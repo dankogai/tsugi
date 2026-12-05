@@ -143,7 +143,8 @@ deno task test                            # golden tests in tests/
   the order written. Every function can use it, function values included,
   and another module writes `config.limit`
 - structs: `struct Point { x: I64, y: I64 }` declares one, `Point { x: 1, y: 2 }`
-  builds one (fields in any order, all required), `p.x` reads a field and
+  builds one (fields in any order; one declared with a default,
+  `n: I64 = 0`, may be left out), `p.x` reads a field and
   `p.x = 3` assigns one. Structs can be generic, as in
   `struct Pair<A, B> { first: A, second: B }`, and like arrays are references
 - modules: every file is one. `import geometry` loads `geometry.tsugi` from
@@ -193,6 +194,11 @@ deno task test                            # golden tests in tests/
   inside `( )` and `[ ]`, or when the line ends with an operator
 - a comma may follow the last item of any list: `[0, 1, 2,]`, arguments,
   parameters, fields, patterns
+- named fields in a constructor, `Call(name: Bytes, args: [Expr])`, built
+  and matched by name: `Call(name: f)` looks at one field and no other
+- `if let x = m[k] { ... } else { ... }` for a value that may be missing
+  (any pattern works: `if let Box(w, h) = s`), and `m[k] ?? 0` for a default
+- `x += 1`, and `-=` `*=` `/=` `%=` `++=`
 - three kinds of type: `struct Point { x: I64, y: I64 }` has all of its
   fields, `union Shape { Dot, Box(I64, I64) }` is one of its alternatives,
   and `enum Signal { Red, Yellow, Green }` is one of a list of names. An
@@ -221,7 +227,7 @@ deno task test                            # golden tests in tests/
   ends in one still needs a final value or `return`
 - a Unicode `String` (code points, validation, conversion to and from
   `Bytes`)
-- struct patterns in `match`, and constructors with named fields
+- struct patterns in `match`, and `while let`
 - private declarations (everything in a module is visible to its importers),
   nested module paths, and importing names so they can be used unqualified
 - the shortest decimal that reads back (`0.1` rather than

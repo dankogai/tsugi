@@ -28,13 +28,15 @@ import type { Tok, TokKind } from "./lexer.ts";
 
 // Binary operators, loosest first. Comparisons do not chain.
 const LEVELS = [
+  ["??"],
   ["||"],
   ["&&"],
   ["==", "!=", "<", "<=", ">", ">="],
   ["+", "-", "++"],
   ["*", "/", "%"],
 ];
-const COMPARISON = 2;
+const COMPARISON = 3;
+const COMPOUND = ["+=", "-=", "*=", "/=", "%=", "++="];
 
 // Expressions that end in `}` and can stand as a statement without `;`.
 function blockLike(e: Expr): boolean {
@@ -121,9 +123,11 @@ export function parse(toks: Tok[], modName: string): Program {
   // A type, and after it any number of `?`: `T?` is `Option<T>`.
   function typeExpr(): TypeExpr {
     let t = typeAtom();
-    while (at("op", "?")) {
+    while (at("op", "?") || at("op", "??")) {
+      const twice = toks[i].text === "??";
       const pos = toks[i++].pos;
       t = { k: "name", pos, name: "Option", args: [t], std: true };
+      if (twice) t = { k: "name", pos, name: "Option", args: [t], std: true };
     }
     return t;
   }
@@ -282,7 +286,13 @@ export function parse(toks: Tok[], modName: string): Program {
       const fields = list("{", "}", (): FieldDecl => {
         const f = expect("lower", undefined, "a field name");
         op(":");
-        return { name: f.text, pos: f.pos, ty: typeExpr() };
+        const ty = typeExpr();
+        return {
+          name: f.text,
+          pos: f.pos,
+          ty,
+          default: defaultOf(name, f.text, tparams, ty),
+        };
       });
       return { name: full, short: name, mod, pos, tparams, ctors: [], fields };
     }
@@ -299,14 +309,58 @@ export function parse(toks: Tok[], modName: string): Program {
             "(...)`",
         );
       }
-      const fields = at("op", "(") ? list("(", ")", typeExpr) : [];
-      return { name: c.text, pos: c.pos, fields };
+      // Fields are all named, `Box(w: I64, h: I64)`, or all not.
+      const names: string[] = [];
+      const defaults: (string | undefined)[] = [];
+      const fields = at("op", "(")
+        ? list("(", ")", () => {
+          const l = fieldLabel();
+          const ty = typeExpr();
+          if (l !== undefined) {
+            names.push(l);
+            defaults.push(defaultOf(c.text, l, tparams, ty));
+          }
+          return ty;
+        })
+        : [];
+      if (names.length > 0 && names.length < fields.length) {
+        fail(c.pos, "name every field of `" + c.text + "` or none");
+      }
+      return names.length > 0
+        ? { name: c.text, pos: c.pos, fields, names, defaults }
+        : { name: c.text, pos: c.pos, fields };
     });
     if (kind === "enum") {
       if (ctors.length === 0) fail(pos, "an `enum` needs at least one value");
       derive(name, ctors, pos);
     }
     return { name: full, short: name, mod, pos, tparams, ctors };
+  }
+
+  // After a field's type, `= value` gives the field a default. It becomes a
+  // hidden function that makes the value, called wherever the field is left
+  // out, so every use gets a value of its own.
+  function defaultOf(
+    owner: string,
+    field: string,
+    tparams: TypeParam[],
+    ty: TypeExpr,
+  ): string | undefined {
+    if (!at("op", "=")) return undefined;
+    const pos = toks[i++].pos;
+    const value = expr();
+    const short = owner + "%default." + field;
+    program.fns.push({
+      name: qualify(modName, short),
+      short,
+      mod,
+      pos,
+      tparams,
+      params: [],
+      ret: ty,
+      body: { k: "block", pos, stmts: [], tail: value },
+    });
+    return qualify(modName, short);
   }
 
   // An enum is equal to itself, ordered as declared, hashed, and printed
@@ -388,8 +442,28 @@ export function parse(toks: Tok[], modName: string): Program {
         });
         continue;
       }
+      const start = i;
       let e = expr();
-      if (at("op", "=")) {
+      if (toks[i].k === "op" && COMPOUND.includes(toks[i].text)) {
+        // `x += y` is `x = x + y`. The target is read again from the
+        // source, so that the two uses are separate expressions.
+        const t = toks[i];
+        if (e.k !== "var" && e.k !== "index" && e.k !== "field") {
+          fail(t.pos, "only a variable, element or field can be assigned to");
+        }
+        const after = i + 1;
+        i = start;
+        const l = expr();
+        i = after;
+        const value: Expr = {
+          k: "binary",
+          pos: t.pos,
+          op: t.text.slice(0, -1),
+          l,
+          r: expr(),
+        };
+        e = { k: "assign", pos: e.pos, target: e, value };
+      } else if (at("op", "=")) {
         const eq = toks[i++];
         if (
           e.k !== "var" && e.k !== "index" && e.k !== "field" &&
@@ -425,6 +499,20 @@ export function parse(toks: Tok[], modName: string): Program {
     return binary(0);
   }
 
+  // At `name:`, consumes it and returns the name.
+  function fieldLabel(): string | undefined {
+    if (
+      toks[i].k !== "lower" || toks[i + 1].k !== "op" ||
+      toks[i + 1].text !== ":"
+    ) return undefined;
+    i += 2;
+    return toks[i - 2].text;
+  }
+
+  function some(p: Pattern): Pattern {
+    return { k: "ctor", pos: p.pos, name: "Some", args: [p], std: true };
+  }
+
   function binary(level: number): Expr {
     if (level === LEVELS.length) return unary();
     let l = binary(level + 1);
@@ -435,6 +523,21 @@ export function parse(toks: Tok[], modName: string): Program {
       !(fresh() && (toks[i].text === "+" || toks[i].text === "-"))
     ) {
       const t = toks[i++];
+      if (t.text === "??") {
+        // `a ?? b` is `a`'s value if it has one, and otherwise `b`, which
+        // is only then worked out. It groups to the right.
+        const r = binary(level);
+        const v: Expr = { k: "var", pos: t.pos, name: "%value" };
+        return {
+          k: "match",
+          pos: t.pos,
+          scrut: l,
+          arms: [
+            { pat: some({ k: "bind", pos: t.pos, name: "%value" }), body: v },
+            { pat: { k: "wild", pos: t.pos }, body: r },
+          ],
+        };
+      }
       const r = binary(level + 1);
       l = { k: "binary", pos: t.pos, op: t.text, l, r };
       if (level === COMPARISON) break;
@@ -537,8 +640,25 @@ export function parse(toks: Tok[], modName: string): Program {
         });
         return { k: "record", pos, name, mod: q, fields };
       }
-      const args = at("op", "(") ? list("(", ")", expr) : [];
-      return { k: "ctor", pos, name, mod: q, args };
+      const labels: string[] = [];
+      const args = at("op", "(")
+        ? list("(", ")", () => {
+          const l = fieldLabel();
+          if (l !== undefined) labels.push(l);
+          return expr();
+        })
+        : [];
+      if (labels.length > 0 && labels.length < args.length) {
+        fail(pos, "name every field of `" + name + "` or none");
+      }
+      return {
+        k: "ctor",
+        pos,
+        name,
+        mod: q,
+        args,
+        labels: labels.length > 0 ? labels : undefined,
+      };
     }
     if (t.k === "lower" || at("kw", "self")) {
       i++;
@@ -600,12 +720,34 @@ export function parse(toks: Tok[], modName: string): Program {
     if (at("op", "{")) return block();
     if (at("kw", "if")) {
       i++;
+      // `if let pattern = value { } else { }` is a `match` with two arms.
+      // A bare name stands for `Some(name)`, as in Swift.
+      let pat: Pattern | undefined = undefined;
+      if (at("kw", "let")) {
+        i++;
+        pat = pattern();
+        if (pat.k === "bind") pat = some(pat);
+        op("=");
+      }
       const cond = expr();
       const then = block();
       let els: Expr | undefined = undefined;
       if (at("kw", "else")) {
         i++;
         els = at("kw", "if") ? primary() : block();
+      }
+      if (pat !== undefined) {
+        const none: Expr = { k: "block", pos, stmts: [] };
+        return {
+          k: "match",
+          pos,
+          scrut: cond,
+          arms: [
+            { pat, body: then },
+            { pat: { k: "wild", pos }, body: els ?? none },
+          ],
+          quiet: els === undefined,
+        };
       }
       return { k: "if", pos, cond, then, else: els };
     }
@@ -675,8 +817,25 @@ export function parse(toks: Tok[], modName: string): Program {
     if (t.k === "upper" || atQualified()) {
       const q = qualifier();
       const name = toks[i++].text;
-      const args = at("op", "(") ? list("(", ")", pattern) : [];
-      return { k: "ctor", pos, name, mod: q, args };
+      const labels: string[] = [];
+      const args = at("op", "(")
+        ? list("(", ")", () => {
+          const l = fieldLabel();
+          if (l !== undefined) labels.push(l);
+          return pattern();
+        })
+        : [];
+      if (labels.length > 0 && labels.length < args.length) {
+        fail(pos, "name every field of `" + name + "` or none");
+      }
+      return {
+        k: "ctor",
+        pos,
+        name,
+        mod: q,
+        args,
+        labels: labels.length > 0 ? labels : undefined,
+      };
     }
     if (t.k === "lower") {
       i++;

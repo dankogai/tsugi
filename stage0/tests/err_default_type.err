@@ -1,0 +1,1 @@
+err_default_type.tsugi:1:19: error: the default of `x` must be Int64, found Bytes

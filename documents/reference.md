@@ -117,6 +117,15 @@ constructors, each with zero or more positional fields. A constructor name
 must be unique within its module. A type may refer to itself and to types
 declared later.
 
+```
+union Name { Ctor(field: Type, field: Type = expr), ... }
+```
+
+A constructor's fields may instead all have names. Such a constructor is
+built by name, `Ctor(field: a, field: b)`, in any order; the values are
+worked out in the order the fields are declared. A field with a default may
+be left out, as in a [struct](#structs).
+
 ### Enums
 
 ```
@@ -145,6 +154,16 @@ struct Name<T> { ... }
 ```
 
 Declares a type whose values have every one of the named fields.
+
+```
+struct Name { field: Type = expr, ... }
+```
+
+A field may have a default value. A literal that leaves the field out gets
+the value of `expr`, worked out anew each time, so a default such as `[]`
+is never shared. The expression can use what the top level of its file
+can: functions, constructors and top-level variables, but not other fields.
+When every field has a default, `Name()` builds the struct.
 
 The word `type` is reserved for giving an existing type another name, which
 is not in the language yet.
@@ -338,6 +357,7 @@ A block `{ ... }` holds statements, optionally followed by a final expression.
 | `name = expr`                | assigns to a `var`                                        |
 | `expr[index] = expr`         | stores into an `Array` or `Bytes`; sets a key of a `Map`  |
 | `expr.field = expr`          | stores into a struct                                      |
+| `target += expr`             | `target = target + expr`; also `-=` `*=` `/=` `%=` `++=`  |
 | `expr`                       | evaluates `expr` and discards the value                   |
 
 - A name is in scope from the end of its own `let` or `var` to the end of the
@@ -368,6 +388,9 @@ A block `{ ... }` holds statements, optionally followed by a final expression.
   by a comma or by the end of a line.
 - `if`, `match`, `while` and nested blocks may be followed by another
   statement on the same line.
+- In `target += expr` the target is written once but worked out twice, as
+  it would be in `target = target + expr`: an index such as `xs[next()]`
+  calls `next` twice.
 - Assignment is a statement, not an expression: it cannot appear inside a
   condition or an argument.
 
@@ -377,6 +400,7 @@ From loosest to tightest binding:
 
 | Operators                   | Operands                             | Notes                         |
 | --------------------------- | ------------------------------------ | ----------------------------- |
+| `??`                        | `T?` and `T`                         | the left side's value, or else the right; groups right to left |
 | `\|\|`                      | `Bool`                               | right side only if needed     |
 | `&&`                        | `Bool`                               | right side only if needed     |
 | `==` `!=`                   | any type with [`Equatable`](#standard-traits) | same level as the next row  |
@@ -416,6 +440,8 @@ struct are evaluated in the order they are written.
 | `{ statements; expr }`                 | a block                                                      |
 | `if c { a } else { b }`                | one branch or the other; both of the same type               |
 | `if c { a }`                           | no value; `a` must produce none                              |
+| `if let p = e { a } else { b }`        | `a` if `e` fits the pattern `p`, whose names `a` can use     |
+| `if let name = e { a }`                | the same with `Some(name)` for `p`: `e` is a `T?`            |
 | `match e { pattern => expr, ... }`     | the first arm whose pattern fits                             |
 | `while c { body }`                     | no value; repeats while `c` holds                            |
 | `for x in xs { body }`                 | no value; `x` is each item of an `Array` or `Bytes` in turn  |
@@ -454,12 +480,16 @@ the comma after it.
 | `42` `-1`             | that `Int64`                                              |
 | `true` `false`        | that `Bool`                                               |
 | `Ctor` `Ctor(p, q)`   | that constructor, if its fields fit the sub-patterns      |
+| `Ctor(field: p)`      | that constructor, if the named fields fit; others are not looked at |
 | `module.Ctor(p)`      | a constructor of an imported module                       |
 
 A `match` must be exhaustive. The check is deliberately simple: it knows that
 all constructors of a type, or both `true` and `false`, cover everything, but
 only when what is inside each constructor pattern is a name or `_`. Anything
 subtler needs a final catch-all arm. Arms are tried in order.
+
+A constructor with named fields can also be matched with a pattern for each
+field in the order declared, or as `Ctor` alone, which looks at none.
 
 There are no patterns for floats, `Bytes`, arrays or structs; a value of type
 `Bytes` cannot be matched on at all.

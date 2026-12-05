@@ -128,6 +128,14 @@ reference to that function or variable. `slice`, `push` and `pop` on
 `Bytes` and arrays are the exception: they go to the emitter's helpers, and
 so does `value.count`, which is read like a field.
 
+**Short forms.** Several things are rewritten before the emitter sees them.
+The parser turns `if let` and `??` into a `match`, `x += y` into an
+assignment (reading the target from the tokens a second time, so the two
+uses are separate nodes), and a field's default into a hidden function
+`Owner%default.field` with the type's parameters. The checker puts named
+constructor arguments and patterns into declared order, filling a missing
+argument with a call of its default and a missing pattern with `_`.
+
 **Loops.** `for` is rewritten by the checker into a block holding a hidden
 counter and a `while`, whose body binds the loop's variable and moves the
 counter on before the written body runs, so `continue` needs no care. A

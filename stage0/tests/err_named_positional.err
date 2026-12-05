@@ -1,0 +1,1 @@
+err_named_positional.tsugi:2:21: error: `Box` takes its fields by name: `Box(w: ..., h: ...)`

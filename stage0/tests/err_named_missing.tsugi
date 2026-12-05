@@ -1,0 +1,2 @@
+union S { Box(w: I64, h: I64) }
+fn main() { let s = Box(w: 1) }

@@ -1,0 +1,2 @@
+struct P { x: I64 = 0, y: I64 = x }
+fn main() {}

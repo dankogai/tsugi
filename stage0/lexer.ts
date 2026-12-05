@@ -39,6 +39,13 @@ const KEYWORDS = [
 
 // Longest first, so "=>" wins over "=".
 const OPS = [
+  "++=",
+  "+=",
+  "-=",
+  "*=",
+  "/=",
+  "%=",
+  "??",
   "..<",
   "...",
   "=>",

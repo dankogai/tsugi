@@ -41,7 +41,7 @@ compiler cannot do without.
 - Trait values, where the extension is chosen at run time.
 - A Unicode `String`: code points, validation, conversion to and from
   `Bytes`.
-- Struct patterns in `match`, and constructors with named fields.
+- Struct patterns in `match`, and `while let`.
 - Full exhaustiveness checking. Nested patterns currently need a catch-all
   arm.
 - `Unit` as a type argument, so that a lambda returning nothing can be passed

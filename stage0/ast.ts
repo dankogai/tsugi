@@ -150,6 +150,10 @@ export type Pattern =
     name: string;
     mod?: string;
     args: Pattern[];
+    // `Ctor(name: pattern)`: the field each argument is for.
+    labels?: string[];
+    // The standard `Some`, whatever the file may call its own.
+    std?: boolean;
     adt?: string;
     ctor?: string;
   };
@@ -214,6 +218,8 @@ export type Expr =
       name: string;
       mod?: string;
       args: Expr[];
+      // `Ctor(name: value)`: the field each argument is for.
+      labels?: string[];
       adt?: string;
       ctor?: string; // full name, set by the checker
       // Set instead of `ctor` when this is a number conversion such as
@@ -249,7 +255,8 @@ export type Expr =
     | { k: "unary"; op: string; e: Expr }
     | { k: "binary"; op: string; l: Expr; r: Expr }
     | { k: "if"; cond: Expr; then: Expr; else?: Expr }
-    | { k: "match"; scrut: Expr; arms: Arm[] }
+    // `quiet`: written as an `if let` without `else`, so it has no value.
+    | { k: "match"; scrut: Expr; arms: Arm[]; quiet?: boolean }
     | { k: "block"; stmts: Stmt[]; tail?: Expr }
     | { k: "while"; cond: Expr; body: Expr; label?: string }
     // `for name in iter { }`, or `for name in iter ..< to { }` (`through`
@@ -283,8 +290,22 @@ export type MapEntry = { key: Expr; value: Expr };
 
 export type FieldInit = { name: string; pos: Pos; value: Expr };
 
-export type CtorDecl = { name: string; pos: Pos; fields: TypeExpr[] };
-export type FieldDecl = { name: string; pos: Pos; ty: TypeExpr };
+// `names` when the fields are written `name: Type`; `defaults` then holds,
+// for each field, the hidden function that makes its default value, if any.
+export type CtorDecl = {
+  name: string;
+  pos: Pos;
+  fields: TypeExpr[];
+  names?: string[];
+  defaults?: (string | undefined)[];
+};
+// `default`: the hidden function that makes the field's default value.
+export type FieldDecl = {
+  name: string;
+  pos: Pos;
+  ty: TypeExpr;
+  default?: string;
+};
 // A type is a record when `fields` is set, and an ADT otherwise.
 export type TypeDecl = {
   name: string; // full name

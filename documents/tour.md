@@ -300,6 +300,32 @@ fn main() {
 15
 ```
 
+A constructor's fields can have names instead of positions. They are then
+given by name, in any order, and a pattern names only the fields it wants.
+A field with a default value can be left out.
+
+```tsugi
+union Node {
+  Leaf(value: I64),
+  Call(name: Bytes, args: [Node], note: Bytes? = None),
+}
+
+fn describe(n: Node): Bytes {
+  match n {
+    Leaf(value: v) => v.text()
+    Call(name: f, args: a) => f ++ " with " ++ a.count.text()
+  }
+}
+
+fn main() {
+  print(describe(Call(args: [Leaf(value: 1)], name: "f")))
+}
+```
+
+```text
+f with 1
+```
+
 ## Enums
 
 An `enum` is a union whose alternatives are only names. Because there is
@@ -365,6 +391,33 @@ fn main() {
 11
 22
 0
+```
+
+A field can have a default value, which a literal may then leave out. The
+default is worked out afresh for each value, so two structs never share one
+array. `x += 1` is short for `x = x + 1`, and there are `-=`, `*=`, `/=`,
+`%=` and `++=` as well.
+
+```tsugi
+struct Counter { name: Bytes, n: I64 = 0, log: [I64] = [] }
+
+fn main() {
+  let a = Counter { name: "a" }
+  let b = Counter { name: "b", n: 10 }
+  a.n += 1
+  a.log ++= [a.n]
+  print(a.n)
+  print(b.n)
+  print(a.log)
+  print(b.log)
+}
+```
+
+```text
+1
+10
+[1]
+[]
 ```
 
 ## Generics
@@ -828,7 +881,36 @@ None
 true
 ```
 
-Reading a map gives an `Option`, because the key may not be there. A map
+Reading a map gives an `Option`, because the key may not be there. Two
+short forms save writing a `match` each time: `if let` runs its block when
+there is a value, binding it to the name, and `a ?? b` is the value of `a`
+if it has one and `b` if not.
+
+```tsugi
+fn main() {
+  let ages = ["ann": 31, "bob": 27]
+  if let age = ages["ann"] {
+    print(age + 1)
+  }
+  if let age = ages["zoe"] {
+    print(age)
+  } else {
+    print("no zoe")
+  }
+  print(ages["zoe"] ?? 0)
+}
+```
+
+```text
+32
+no zoe
+0
+```
+
+`if let` takes any pattern, `if let Rect(w, h) = shape { ... }`; a bare name
+is short for `Some(name)`.
+
+A map
 remembers the order in which its keys were first set. Keys can be integers,
 `Bool`, `Bytes`, arrays of those, or any type that implements the standard
 traits `Hashable` and `Equatable`.

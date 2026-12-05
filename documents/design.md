@@ -51,6 +51,13 @@ tells the parser and the reader what kind of thing it is, which is what makes
 Names of several words are camel case by convention, `startsWith` and
 `HashTable`, so that the first letter is the only thing case is used for.
 
+**Short forms for what is written most.** A value that may be missing is
+everywhere, so it has `if let` and `??` beside `match`. A field that usually
+starts the same way can say so once, with a default. A constructor with more
+than two or three fields can name them, so that two of the same type cannot
+be swapped unnoticed. Each is defined by what it is short for, and adds no
+new rule to the language underneath.
+
 ## One backend: WebAssembly
 
 tsugi compiles to WebAssembly and to nothing else. Native code is expected to

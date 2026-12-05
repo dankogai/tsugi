@@ -43,8 +43,12 @@ export type CtorInfo = {
   short: string;
   adt: string;
   fields: Type[];
+  // Set when the fields have names; `defaults` then holds, for each field,
+  // the function that makes its default value, if it has one.
+  names?: string[];
+  defaults?: (string | undefined)[];
 };
-export type FieldInfo = { name: string; ty: Type };
+export type FieldInfo = { name: string; ty: Type; default?: string };
 // A record when `fields` is set (it then has no constructors).
 export type AdtInfo = {
   name: string;
@@ -416,7 +420,7 @@ export function check(program: Program): Info {
           fail(f.pos, "field `" + f.name + "` is defined twice");
         }
         const ty = resolveType(info, d.mod, adt.params, f.ty);
-        adt.fields.push({ name: f.name, ty });
+        adt.fields.push({ name: f.name, ty, default: f.default });
       }
       continue;
     }
@@ -434,7 +438,22 @@ export function check(program: Program): Info {
       const fields = c.fields.map((t) =>
         resolveType(info, d.mod, adt.params, t)
       );
-      const ctor = { name: full, short: c.name, adt: d.name, fields };
+      for (const [n, name] of (c.names ?? []).entries()) {
+        if (c.names!.indexOf(name) !== n) {
+          fail(
+            c.pos,
+            "field `" + name + "` of `" + c.name + "` is defined twice",
+          );
+        }
+      }
+      const ctor: CtorInfo = {
+        name: full,
+        short: c.name,
+        adt: d.name,
+        fields,
+        names: c.names,
+        defaults: c.defaults,
+      };
       info.ctors.set(full, ctor);
       adt.ctors.push(ctor);
     }
@@ -784,6 +803,22 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   // `skip` is 1 when the first of `es` is the value a function was called
   // on, which is not counted among its arguments.
+  // A call of the hidden function that makes a field's default value.
+  // Its type parameters are those of the type the field belongs to.
+  function defaultCall(name: string, targs: Type[], pos: Pos): Expr {
+    const f = info.fns.get(name)!;
+    const ty = subst(f.ret, bind(f.tparams, targs));
+    return {
+      k: "call",
+      pos,
+      callee: { k: "var", pos, name },
+      args: [],
+      direct: name,
+      targs,
+      ty,
+    };
+  }
+
   function args(pos: Pos, what: string, es: Expr[], want: Type[], skip = 0) {
     if (es.length !== want.length) {
       fail(
@@ -1265,9 +1300,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           expect(init.value, subst(f.ty, env), "field `" + init.name + "`");
         }
         for (const f of decl) {
-          if (!seen.includes(f.name)) {
+          if (seen.includes(f.name)) continue;
+          if (f.default === undefined) {
             fail(e.pos, "missing field `" + f.name + "` of `" + e.name + "`");
           }
+          e.fields.push({
+            name: f.name,
+            pos: e.pos,
+            value: defaultCall(f.default, targs, e.pos),
+          });
         }
         e.adt = full;
         return { k: "adt", name: full, args: targs };
@@ -1463,6 +1504,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           (n) => info.ctors.has(n),
         );
         const c = info.ctors.get(full);
+        if (
+          c === undefined && e.args.length === 0 &&
+          info.adts.get(fullName(mod, e.mod, e.name, e.pos))?.fields
+        ) {
+          // `Point()` is `Point { }`: a struct with every field left to
+          // its default.
+          Object.assign(e, { k: "record", fields: [] });
+          return exprInner(e, hint, drop);
+        }
         if (c === undefined) {
           fail(e.pos, "unknown constructor `" + e.name + "`");
         }
@@ -1470,6 +1520,40 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const targs = adt.params.map(fresh);
         const env = bind(adt.params, targs);
         const fields = c.fields.map((t) => subst(t, env));
+        if (c.names !== undefined) {
+          // Named fields are put in the order declared, and those left out
+          // take their defaults.
+          if (e.labels === undefined && e.args.length > 0) {
+            fail(
+              e.pos,
+              "`" + e.name + "` takes its fields by name: `" + e.name + "(" +
+                c.names.map((n) => n + ": ...").join(", ") + ")`",
+            );
+          }
+          const given = e.labels ?? [];
+          for (const name of given) {
+            if (!c.names.includes(name)) {
+              fail(e.pos, "`" + e.name + "` has no field `" + name + "`");
+            }
+          }
+          const ordered: Expr[] = [];
+          for (const [n, name] of c.names.entries()) {
+            const at = given.indexOf(name);
+            if (at !== given.lastIndexOf(name)) {
+              fail(e.pos, "field `" + name + "` is given twice");
+            }
+            if (at >= 0) ordered.push(e.args[at]);
+            else if (c.defaults![n] !== undefined) {
+              ordered.push(defaultCall(c.defaults![n]!, targs, e.pos));
+            } else {
+              fail(e.pos, "missing field `" + name + "` of `" + e.name + "`");
+            }
+          }
+          e.args = ordered;
+          e.labels = undefined;
+        } else if (e.labels !== undefined) {
+          fail(e.pos, "the fields of `" + e.name + "` have no names");
+        }
         args(e.pos, "`" + e.name + "`", e.args, fields);
         e.adt = c.adt;
         e.ctor = full;
@@ -1599,7 +1683,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         for (const arm of e.arms) {
           pushScope();
           pattern(arm.pat, scrut, new Set());
-          if (drop) {
+          if (drop || e.quiet) {
             // An arm that is a bare expression is put in a block, which
             // can throw its value away.
             if (prune(expr(arm.body, undefined, true)).k !== "unit") {
@@ -1878,7 +1962,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         return;
       case "ctor": {
-        const full = standard(
+        const full = p.std ? "core." + p.name : standard(
           mod,
           p.mod,
           p.name,
@@ -1893,7 +1977,36 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const adt = info.adts.get(c.adt)!;
         const targs = adt.params.map(fresh);
         if (!unify(ty, { k: "adt", name: c.adt, args: targs })) {
-          fail(p.pos, "`" + p.name + "` cannot match " + showType(ty));
+          fail(
+            p.pos,
+            p.std
+              ? "this must be a value that may be missing, a `T?`, but is " +
+                showType(ty)
+              : "`" + p.name + "` cannot match " + showType(ty),
+          );
+        }
+        if (c.names !== undefined && p.labels !== undefined) {
+          // Fields picked by name; the rest match anything.
+          const ordered: Pattern[] = c.names.map(() => ({
+            k: "wild",
+            pos: p.pos,
+          }));
+          for (const [n, name] of p.labels.entries()) {
+            const at = c.names.indexOf(name);
+            if (at < 0) {
+              fail(p.pos, "`" + p.name + "` has no field `" + name + "`");
+            }
+            if (p.labels.indexOf(name) !== n) {
+              fail(p.pos, "field `" + name + "` is matched twice");
+            }
+            ordered[at] = p.args[n];
+          }
+          p.args = ordered;
+          p.labels = undefined;
+        } else if (c.names !== undefined && p.args.length === 0) {
+          p.args = c.names.map(() => ({ k: "wild", pos: p.pos }));
+        } else if (p.labels !== undefined) {
+          fail(p.pos, "the fields of `" + p.name + "` have no names");
         }
         if (p.args.length !== c.fields.length) {
           fail(
@@ -1962,7 +2075,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     fail(
       f.pos,
-      "`" + f.name + "` must return " + showType(sig.ret) + ", found " +
+      (f.short.includes("%default.")
+        ? "the default of `" + f.short.split("%default.")[1] + "` must be "
+        : "`" + f.name + "` must return ") +
+        showType(sig.ret) + ", found " +
         showType(got),
     );
   }

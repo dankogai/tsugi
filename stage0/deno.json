@@ -1,0 +1,10 @@
+{
+  "imports": {
+    "watr": "npm:watr@^5.13.8"
+  },
+  "tasks": {
+    "tsugi0": "deno run --allow-read --allow-write main.ts",
+    "test": "deno test --allow-read",
+    "check": "deno check main.ts test.ts"
+  }
+}

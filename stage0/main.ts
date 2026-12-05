@@ -1,0 +1,44 @@
+// tsugi stage0 command line.
+//
+//   deno task tsugi0 run   FILE.tsugi          compile and run
+//   deno task tsugi0 wat   FILE.tsugi          print the generated WAT
+//   deno task tsugi0 build FILE.tsugi [OUT]    write a .wasm (default: FILE.wasm)
+
+import { CompileError } from "./ast.ts";
+import {
+  compileToWasm,
+  compileToWat,
+  formatError,
+  prettyWat,
+  run,
+} from "./compile.ts";
+
+const USAGE = "usage: tsugi0 (run | wat | build) FILE.tsugi [OUT.wasm]";
+
+function main(args: string[]): number {
+  const [command, file, out] = args;
+  if (file === undefined || !["run", "wat", "build"].includes(command)) {
+    console.error(USAGE);
+    return 2;
+  }
+  const src = Deno.readTextFileSync(file);
+  try {
+    if (command === "wat") {
+      Deno.stdout.writeSync(
+        new TextEncoder().encode(prettyWat(compileToWat(src))),
+      );
+    } else if (command === "build") {
+      const target = out ?? file.replace(/(\.tsugi)?$/, ".wasm");
+      Deno.writeFileSync(target, compileToWasm(src));
+    } else {
+      run(compileToWasm(src), (bytes) => Deno.stdout.writeSync(bytes));
+    }
+  } catch (e) {
+    if (!(e instanceof CompileError)) throw e;
+    console.error(formatError(file, e));
+    return 1;
+  }
+  return 0;
+}
+
+Deno.exit(main(Deno.args));

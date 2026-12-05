@@ -1,0 +1,17 @@
+{
+  "version": "5",
+  "specifiers": {
+    "npm:watr@^5.13.8": "5.13.8"
+  },
+  "npm": {
+    "watr@5.13.8": {
+      "integrity": "sha512-tAxf1z/fbI82fPGX5yvYraRjFsOTxak75Ap/zT4Y1rKM1DfOOamB24jUxd7imUuFgLjFhrNmDv9ykxes57O3uA==",
+      "bin": true
+    }
+  },
+  "workspace": {
+    "dependencies": [
+      "npm:watr@^5.13.8"
+    ]
+  }
+}

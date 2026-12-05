@@ -1,0 +1,85 @@
+// Mutually recursive types, nullary constructors and nested patterns.
+type List {
+  Nil,
+  Cons(Int, List),
+}
+
+type Tree {
+  Leaf,
+  Node(Tree, Int, Tree),
+}
+
+type Shape {
+  Circle(Int),
+  Rect(Int, Int),
+  Named(String, Shape),
+}
+
+fn sum(l: List): Int {
+  match l {
+    Nil => 0,
+    Cons(x, rest) => x + sum(rest),
+  }
+}
+
+fn range(from: Int, to: Int): List {
+  if from >= to { Nil } else { Cons(from, range(from + 1, to)) }
+}
+
+fn insert(t: Tree, v: Int): Tree {
+  match t {
+    Leaf => Node(Leaf, v, Leaf),
+    Node(l, x, r) =>
+      if v < x { Node(insert(l, v), x, r) } else { Node(l, x, insert(r, v)) },
+  }
+}
+
+fn build(l: List, t: Tree): Tree {
+  match l {
+    Nil => t,
+    Cons(x, rest) => build(rest, insert(t, x)),
+  }
+}
+
+fn show(t: Tree) {
+  match t {
+    Leaf => {}
+    Node(l, x, r) => {
+      show(l);
+      print(x);
+      show(r);
+    }
+  }
+}
+
+// Second element, or -1; the catch-all is required by the shallow
+// exhaustiveness check.
+fn second(l: List): Int {
+  match l {
+    Cons(_, Cons(x, _)) => x,
+    _ => -1,
+  }
+}
+
+fn describe(s: Shape): String {
+  match s {
+    Circle(0) => "point",
+    Circle(_) => "circle",
+    Rect(w, h) => if w == h { "square" } else { "rectangle" },
+    Named(name, Named(_, _)) => name,
+    Named(_, inner) => describe(inner),
+  }
+}
+
+fn main() {
+  print(sum(range(0, 101)));
+  show(build(Cons(3, Cons(1, Cons(2, Cons(5, Cons(4, Nil))))), Leaf));
+  print(second(range(7, 10)));
+  print(second(Cons(1, Nil)));
+  print(describe(Circle(0)));
+  print(describe(Circle(3)));
+  print(describe(Rect(2, 2)));
+  print(describe(Rect(2, 3)));
+  print(describe(Named("a", Rect(1, 2))));
+  print(describe(Named("outer", Named("inner", Circle(1)))));
+}

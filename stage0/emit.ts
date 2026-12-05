@@ -236,8 +236,30 @@ export function emit(program: Program, info: Info): string {
     const at = (arr: string, i: string) =>
       "(" + getOp + h + " " + arr + " " +
       i + ")";
+    // How an element sits in the array, and how it travels outside it.
+    const stored = t.k === "array" ? valType(t.elem) : "i32";
+    const passed = t.k === "array" ? valType(t.elem) : "i64";
     const lines: string[] = [];
-    if (op === "get") {
+    if (op === "set") {
+      lines.push(
+        "(func " + name + " (param $a " + ref + ") (param $i i64) (param $v " +
+          passed + ")",
+        "(if (i64.ge_u (local.get $i) (i64.extend_i32_u (array.len " + a +
+          "))) (then (unreachable)))",
+      );
+      if (t.k === "bytes") {
+        lines.push(
+          "(if (i64.gt_u (local.get $v) (i64.const 255)) (then (unreachable)))",
+        );
+      }
+      lines.push(
+        "(array.set " + h + " " + a + " (i32.wrap_i64 (local.get $i)) " +
+          (t.k === "bytes"
+            ? "(i32.wrap_i64 (local.get $v))"
+            : "(local.get $v)") +
+          "))",
+      );
+    } else if (op === "get") {
       const elem = at(a, "(i32.wrap_i64 (local.get $i))");
       lines.push(
         "(func " + name + " (param $a " + ref + ") (param $i i64) (result " +
@@ -272,11 +294,14 @@ export function emit(program: Program, info: Info): string {
         "(local $r (ref null " + h + ")) (local $n i32) (local $m i32)",
         "(local.set $n (array.len " + a + "))",
         "(local.set $m (array.len " + b + "))",
-        "(if (i32.eqz (local.get $n)) (then (return " + b + ")))",
-        "(if (i32.eqz (local.get $m)) (then (return " + a + ")))",
         "(if (i32.lt_u (i32.add (local.get $n) (local.get $m)) (local.get $n))" +
           " (then (unreachable)))",
-        "(local.set $r (array.new " + h + " " + at(a, "(i32.const 0)") +
+        // Always a new array, never an operand: arrays can be assigned to.
+        "(if (i32.eqz (i32.add (local.get $n) (local.get $m)))" +
+          " (then (return (array.new_fixed " + h + " 0))))",
+        "(local.set $r (array.new " + h + " (if (result " + stored +
+          ") (local.get $n) (then " + at(a, "(i32.const 0)") + ") (else " +
+          at(b, "(i32.const 0)") + "))" +
           " (i32.add (local.get $n) (local.get $m))))",
         "(array.copy " + h + " " + h + " (local.get $r) (i32.const 0) " + a +
           " (i32.const 0) (local.get $n))",
@@ -371,6 +396,8 @@ export function emit(program: Program, info: Info): string {
   function emitCode(w: Work): string {
     const locals: string[] = [];
     let fresh = 0;
+    // Labels of the loops around the code being emitted, innermost last.
+    const loops: { brk: string; cont: string }[] = [];
 
     // The concrete type of `e` in this instance.
     function typeOf(e: Expr): Type {
@@ -545,6 +572,34 @@ export function emit(program: Program, info: Info): string {
         case "block": {
           if (e.stmts.length === 0 && e.tail !== undefined) return expr(e.tail);
           return "(block" + result(ty) + " " + body(e) + ")";
+        }
+        case "while": {
+          const brk = label("break");
+          const cont = label("continue");
+          loops.push({ brk, cont });
+          const inner = body(e.body);
+          loops.pop();
+          return "(block " + brk + " (loop " + cont + " (br_if " + brk +
+            " (i32.eqz " + expr(e.cond) + ")) " + inner + " (br " + cont +
+            ")))";
+        }
+        case "break":
+          return "(br " + loops[loops.length - 1].brk + ")";
+        case "continue":
+          return "(br " + loops[loops.length - 1].cont + ")";
+        case "return":
+          return e.value === undefined
+            ? "(return)"
+            : "(return " + expr(e.value) + ")";
+        case "assign": {
+          const target = e.target;
+          if (target.k === "index") {
+            return "(call " + helper(typeOf(target.e), "set") + " " +
+              expr(target.e) + " " + expr(target.i) + " " + expr(e.value) +
+              ")";
+          }
+          if (target.k !== "var") throw new Error("bad assignment target");
+          return "(local.set $" + target.local! + " " + expr(e.value) + ")";
         }
       }
     }

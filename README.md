@@ -34,8 +34,8 @@ fn main() {
   or type that is reachable from `main` is compiled as its own copy, so no
   value is ever boxed. The price is that polymorphic recursion is rejected.
 - **Closures capture by value.** A function value is a GC struct holding its
-  code and a copy of each variable it uses. Bindings are immutable, so a copy
-  is indistinguishable from the original.
+  code and a copy of each variable it uses. Only immutable `let` bindings can
+  be captured, so a copy is indistinguishable from the original.
 - **No C FFI.** The outside world is reached through WASI and host imports.
 - **Self-hosting early.** `stage0/` is a throwaway bootstrap compiler. Once
   tsugi can compile itself, the self-compiled `.wasm` becomes the bootstrap
@@ -72,12 +72,18 @@ deno task test                            # golden tests in tests/
   encoding of its text (three bytes here), and `\xNN` writes any byte. There
   is deliberately no `String` yet: the name is reserved for a Unicode-aware
   type, and until that exists text is just bytes
-- `Array<T>`, written `[1, 2, 3]`; immutable, like everything else so far
+- `Array<T>`, written `[1, 2, 3]`
 - on both `Bytes` and arrays: `len(x)`, `x[i]` (an `Int` in 0..255 for
   `Bytes`), `slice(x, from, to)` and `a ++ b`. A bad index or range traps
 - `array(n, fn(i) { ... })` builds an array from its indices, and
   `bytes(xs)` turns an `Array<Int>` of byte values into `Bytes`
 - `==` and `!=` on `Int`, `Bool` and `Bytes`
+- mutation: `var x = 0;` declares a variable that `x = x + 1;` can assign
+  to (`let` stays immutable), and `xs[i] = v;` stores into an `Array` or
+  `Bytes`. Those two are references: assigning through one name is seen
+  through every other, and `++` and `slice` always make a new one
+- `while cond { ... }` with `break` and `continue`
+- `return` and `return value`, which leave the innermost function or lambda
 - functions with typed parameters; `let` with inferred or annotated type
 - generic types and functions (`type List<T> { Nil, Cons(T, List<T>) }`,
   `fn length<T>(l: List<T>): Int`); type arguments are always inferred, and
@@ -97,7 +103,11 @@ deno task test                            # golden tests in tests/
   passed where `fn(A): B` is expected; take `fn(A)` instead
 - recursive lambdas (a `let` cannot refer to itself)
 - constraints on type parameters (traits / type classes)
-- loops, mutation, early `return`
+- `for` loops, ranges and iterators
+- a `var` inside a function value: closures capture by value, so a `var`
+  has to be copied into a `let` before a lambda can use it
+- noticing that `while true { ... }` never falls through: a function that
+  ends in one still needs a final value or `return`
 - a Unicode `String` (code points, validation, conversion to and from
   `Bytes`); ordering (`<`) and equality beyond `Int`, `Bool` and `Bytes`
 - records with named fields, modules

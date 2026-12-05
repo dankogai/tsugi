@@ -1,0 +1,9 @@
+fn f(n: Int): Int {
+  while true {
+    return n;
+  }
+}
+
+fn main() {
+  print(f(1));
+}

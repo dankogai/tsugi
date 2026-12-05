@@ -46,7 +46,7 @@ export type Info = {
 
 // `level` counts the lambdas a binding sits inside: 0 for the function's own
 // parameters and locals, 1 inside a lambda, 2 inside a lambda in a lambda.
-type Binding = { local: string; ty: Type; level: number };
+type Binding = { local: string; ty: Type; level: number; mut: boolean };
 type Scope = { level: number; vars: Map<string, Binding> };
 
 // `String` is held back for a Unicode-aware string type that does not exist
@@ -60,6 +60,12 @@ let metaCount = 0;
 
 function fresh(): Type {
   return { k: "meta", id: metaCount++ };
+}
+
+// The type of an expression that never finishes: it unifies with whatever
+// its context wants, and counts as Unit if nothing wants anything.
+function diverge(): Type {
+  return { k: "meta", id: metaCount++, div: true };
 }
 
 function occurs(meta: Type, t: Type): boolean {
@@ -80,6 +86,8 @@ function unify(a: Type, b: Type): boolean {
   b = prune(b);
   if (a === b) return true;
   if (a.k === "meta") {
+    // Keep `div` on whichever variable stays unsolved.
+    if (b.k === "meta" && a.div && !b.div) return unify(b, a);
     if (occurs(a, b)) return false;
     a.sol = b;
     return true;
@@ -109,6 +117,7 @@ function unify(a: Type, b: Type): boolean {
 function zonk(t: Type, pos: Pos): Type {
   t = prune(t);
   if (t.k === "meta") {
+    if (t.div) return UNIT;
     fail(pos, "cannot infer a type here; add a type annotation");
   }
   if (t.k === "fn") {
@@ -252,6 +261,12 @@ function checkFn(f: FnDecl, info: Info) {
   // its body has used so far, keyed by local name.
   const capturing: Map<string, Binding>[] = [];
   let lambdaCount = 0;
+  // Innermost last, one entry per function being checked (this one, then
+  // each enclosing lambda): its return type and how many loops deep we are.
+  const rets: Type[] = [sig.ret];
+  const loops: number[] = [0];
+  // Every binding, to reject the ones that turn out to hold no value.
+  const bound: { ty: Type; pos: Pos }[] = [];
 
   function pushScope() {
     scopes.push({ level: capturing.length, vars: new Map() });
@@ -259,13 +274,14 @@ function checkFn(f: FnDecl, info: Info) {
 
   // Returns a wasm local name that no other binding in this function has,
   // lambdas included, so a captured variable keeps its name inside them.
-  function declare(name: string, ty: Type, pos: Pos): string {
+  function declare(name: string, ty: Type, pos: Pos, mut = false): string {
     if (prune(ty).k === "unit") fail(pos, "cannot bind a value of type Unit");
+    bound.push({ ty, pos });
     const n = used.get(name) ?? 0;
     used.set(name, n + 1);
     const local = n === 0 ? name : name + "." + n;
     const scope = scopes[scopes.length - 1];
-    scope.vars.set(name, { local, ty, level: scope.level });
+    scope.vars.set(name, { local, ty, level: scope.level, mut });
     return local;
   }
 
@@ -281,6 +297,18 @@ function checkFn(f: FnDecl, info: Info) {
       return b;
     }
     return undefined;
+  }
+
+  // Closures copy what they capture, which a later assignment would not
+  // reach, so a `var` stays out of them.
+  function noCapture(b: Binding, name: string, pos: Pos) {
+    if (b.mut && b.level < capturing.length) {
+      fail(
+        pos,
+        "`" + name + "` is a `var` and cannot be used inside a function " +
+          "value; copy it into a `let` first",
+      );
+    }
   }
 
   function expect(e: Expr, want: Type, what: string) {
@@ -339,6 +367,7 @@ function checkFn(f: FnDecl, info: Info) {
       case "var": {
         const b = lookup(e.name);
         if (b !== undefined) {
+          noCapture(b, e.name, e.pos);
           e.local = b.local;
           return b.ty;
         }
@@ -440,6 +469,8 @@ function checkFn(f: FnDecl, info: Info) {
           ? fresh()
           : known.ret;
         capturing.push(new Map());
+        rets.push(ret);
+        loops.push(0);
         pushScope();
         const seen: string[] = [];
         for (let i = 0; i < e.params.length; i++) {
@@ -452,6 +483,8 @@ function checkFn(f: FnDecl, info: Info) {
         }
         expect(e.body, ret, "function body");
         scopes.pop();
+        rets.pop();
+        loops.pop();
         e.captures = [...capturing.pop()!.values()];
         e.id = lambdaCount++;
         return { k: "fn", params, ret };
@@ -562,7 +595,7 @@ function checkFn(f: FnDecl, info: Info) {
                 );
               }
             }
-            s.local = declare(s.name, t, s.pos);
+            s.local = declare(s.name, t, s.pos, s.mut);
           } else {
             const t = expr(s.e);
             if (!s.semi && !unify(t, UNIT)) {
@@ -570,9 +603,70 @@ function checkFn(f: FnDecl, info: Info) {
             }
           }
         }
-        const t = e.tail === undefined ? UNIT : expr(e.tail);
+        let t = e.tail === undefined ? UNIT : expr(e.tail);
+        // A block that ends by jumping away fits wherever a value is wanted.
+        const last = e.stmts[e.stmts.length - 1];
+        if (
+          e.tail === undefined && last !== undefined && last.k === "expr" &&
+          (last.e.k === "return" || last.e.k === "break" ||
+            last.e.k === "continue")
+        ) {
+          t = last.e.ty!;
+        }
         scopes.pop();
         return t;
+      }
+      case "while": {
+        expect(e.cond, BOOL, "`while` condition");
+        loops[loops.length - 1]++;
+        const t = expr(e.body);
+        loops[loops.length - 1]--;
+        if (!unify(t, UNIT)) {
+          fail(
+            e.body.pos,
+            "loop body leaves an unused value of type " + showType(t) +
+              "; add `;`",
+          );
+        }
+        return UNIT;
+      }
+      case "break":
+      case "continue":
+        if (loops[loops.length - 1] === 0) {
+          fail(e.pos, "`" + e.k + "` outside of a loop");
+        }
+        return diverge();
+      case "return": {
+        const ret = rets[rets.length - 1];
+        if (e.value !== undefined) {
+          expect(e.value, ret, "returned value");
+        } else if (!unify(ret, UNIT)) {
+          fail(e.pos, "`return` needs a value of type " + showType(ret));
+        }
+        return diverge();
+      }
+      case "assign": {
+        const target = e.target;
+        if (target.k === "var") {
+          const b = lookup(target.name);
+          if (b === undefined) {
+            fail(target.pos, "unknown variable `" + target.name + "`");
+          }
+          if (!b.mut) {
+            fail(
+              target.pos,
+              "cannot assign to `" + target.name + "`: declare it with `var`",
+            );
+          }
+          noCapture(b, target.name, target.pos);
+          target.local = b.local;
+          expect(e.value, b.ty, "assigned value");
+        } else if (target.k === "index") {
+          const t = sequence(target.e, "indexed value");
+          expect(target.i, INT, "index");
+          expect(e.value, t.k === "array" ? t.elem : INT, "assigned value");
+        }
+        return UNIT;
       }
     }
   }
@@ -683,6 +777,11 @@ function checkFn(f: FnDecl, info: Info) {
         local: c.local,
         ty: zonk(c.ty, e.pos),
       }));
+    }
+  }
+  for (const b of bound) {
+    if (zonk(b.ty, b.pos).k === "unit") {
+      fail(b.pos, "cannot bind a value of type Unit");
     }
   }
 }

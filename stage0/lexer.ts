@@ -3,7 +3,21 @@ import { fail, type Pos } from "./ast.ts";
 export type TokKind = "int" | "str" | "lower" | "upper" | "kw" | "op" | "eof";
 export type Tok = { k: TokKind; text: string; pos: Pos };
 
-const KEYWORDS = ["fn", "let", "type", "match", "if", "else", "true", "false"];
+const KEYWORDS = [
+  "fn",
+  "let",
+  "var",
+  "type",
+  "match",
+  "if",
+  "else",
+  "while",
+  "return",
+  "break",
+  "continue",
+  "true",
+  "false",
+];
 
 // Longest first, so "=>" wins over "=".
 const OPS = [

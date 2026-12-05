@@ -25,6 +25,12 @@ const LEVELS = [
 ];
 const COMPARISON = 2;
 
+// Expressions that end in `}` and can stand as a statement without `;`.
+function blockLike(e: Expr): boolean {
+  return e.k === "if" || e.k === "match" || e.k === "block" ||
+    e.k === "while";
+}
+
 export function parse(toks: Tok[]): Program {
   let i = 0;
 
@@ -121,22 +127,30 @@ export function parse(toks: Tok[]): Program {
     const stmts: Stmt[] = [];
     let tail: Expr | undefined = undefined;
     while (!at("op", "}")) {
-      if (at("kw", "let")) {
+      if (at("kw", "let") || at("kw", "var")) {
+        const mut = toks[i].text === "var";
         const letPos = toks[i++].pos;
         const name = expect("lower", undefined, "a variable name").text;
         const ann = accept(":") ? typeExpr() : undefined;
         op("=");
         const init = expr();
         op(";");
-        stmts.push({ k: "let", pos: letPos, name, ann, init });
+        stmts.push({ k: "let", pos: letPos, name, ann, init, mut });
         continue;
       }
-      const e = expr();
+      let e = expr();
+      if (at("op", "=")) {
+        const eq = toks[i++];
+        if (e.k !== "var" && e.k !== "index") {
+          fail(eq.pos, "only a variable or an element can be assigned to");
+        }
+        e = { k: "assign", pos: e.pos, target: e, value: expr() };
+      }
       if (accept(";")) {
         stmts.push({ k: "expr", pos: e.pos, e, semi: true });
       } else if (at("op", "}")) {
         tail = e;
-      } else if (e.k === "if" || e.k === "match" || e.k === "block") {
+      } else if (blockLike(e)) {
         stmts.push({ k: "expr", pos: e.pos, e, semi: false });
       } else {
         fail(toks[i].pos, "expected `;` or `}`, found " + describe(toks[i]));
@@ -176,7 +190,7 @@ export function parse(toks: Tok[]): Program {
   // not glued to a parenthesized expression on the next line.
   function postfix(): Expr {
     let e = primary();
-    if (e.k === "if" || e.k === "match" || e.k === "block") return e;
+    if (blockLike(e)) return e;
     while (at("op", "(") || at("op", "[")) {
       if (at("op", "(")) {
         e = { k: "call", pos: e.pos, callee: e, args: list("(", ")", expr) };
@@ -242,6 +256,20 @@ export function parse(toks: Tok[]): Program {
         els = at("kw", "if") ? primary() : block();
       }
       return { k: "if", pos, cond, then, else: els };
+    }
+    if (at("kw", "while")) {
+      i++;
+      const cond = expr();
+      return { k: "while", pos, cond, body: block() };
+    }
+    if (at("kw", "break") || at("kw", "continue")) {
+      i++;
+      return { k: t.text === "break" ? "break" : "continue", pos };
+    }
+    if (at("kw", "return")) {
+      i++;
+      const bare = at("op", ";") || at("op", "}") || at("op", ",");
+      return { k: "return", pos, value: bare ? undefined : expr() };
     }
     if (at("kw", "match")) {
       i++;

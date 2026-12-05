@@ -22,7 +22,9 @@ export function fail(pos: Pos, message: string): never {
 //   bytes  a sequence of bytes; what a string literal is. There is no
 //          Unicode-aware String type yet
 //   param  a type parameter of the enclosing generic function or type
-//   meta   an inference variable; `sol` is filled in by unification
+//   meta   an inference variable; `sol` is filled in by unification. `div`
+//          marks the type of `return`, `break` and `continue`, which never
+//          produce a value and so fit anywhere
 export type Type =
   | { k: "int" }
   | { k: "bool" }
@@ -32,7 +34,7 @@ export type Type =
   | { k: "adt"; name: string; args: Type[] }
   | { k: "fn"; params: Type[]; ret: Type }
   | { k: "param"; name: string }
-  | { k: "meta"; id: number; sol?: Type };
+  | { k: "meta"; id: number; sol?: Type; div?: boolean };
 
 export const INT: Type = { k: "int" };
 export const BOOL: Type = { k: "bool" };
@@ -118,6 +120,7 @@ export type Stmt =
     name: string;
     ann?: TypeExpr;
     init: Expr;
+    mut: boolean; // `var` rather than `let`
     local?: string; // set by the checker
   }
   // `semi` is false for a block-like expression used as a statement.
@@ -160,6 +163,12 @@ export type Expr =
     | { k: "if"; cond: Expr; then: Expr; else?: Expr }
     | { k: "match"; scrut: Expr; arms: Arm[] }
     | { k: "block"; stmts: Stmt[]; tail?: Expr }
+    | { k: "while"; cond: Expr; body: Expr }
+    // target is a `var` or an `index` expression
+    | { k: "assign"; target: Expr; value: Expr }
+    | { k: "return"; value?: Expr }
+    | { k: "break" }
+    | { k: "continue" }
   );
 
 export type LambdaParam = {

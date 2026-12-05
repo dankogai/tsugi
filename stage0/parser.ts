@@ -3,11 +3,15 @@ import {
   type CtorDecl,
   type Expr,
   fail,
+  type FieldDecl,
+  type FieldInit,
   type FnDecl,
   type LambdaParam,
+  type Module,
   type Param,
   type Pattern,
   type Program,
+  qualify,
   type Stmt,
   type TypeDecl,
   type TypeExpr,
@@ -31,8 +35,23 @@ function blockLike(e: Expr): boolean {
     e.k === "while";
 }
 
-export function parse(toks: Tok[]): Program {
+// `modName` is "" for the file being compiled and the import name for any
+// other; it prefixes the full name of everything the file declares.
+export function parse(toks: Tok[], modName: string): Program {
   let i = 0;
+  const mod: Module = { name: modName, imports: [] };
+
+  // At `module.Name`: a lower-case name, a dot, an upper-case name.
+  function atQualified(): boolean {
+    return toks[i].k === "lower" && toks[i + 1].k === "op" &&
+      toks[i + 1].text === "." && toks[i + 2].k === "upper";
+  }
+  // Consumes the `module.` of a qualified name, if there is one.
+  function qualifier(): string | undefined {
+    if (!atQualified()) return undefined;
+    i += 2;
+    return toks[i - 2].text;
+  }
 
   function at(k: TokKind, text?: string): boolean {
     return toks[i].k === k && (text === undefined || toks[i].text === text);
@@ -76,9 +95,11 @@ export function parse(toks: Tok[]): Program {
       const ret = accept(":") ? typeExpr() : undefined;
       return { k: "fn", pos, params, ret };
     }
+    const pos = toks[i].pos;
+    const q = qualifier();
     const t = expect("upper", undefined, "a type name");
     const args = at("op", "<") ? list("<", ">", typeExpr) : [];
-    return { k: "name", pos: t.pos, name: t.text, args };
+    return { k: "name", pos, name: t.text, mod: q, args };
   }
 
   // Optional `<A, B>` after the name of a generic type or function.
@@ -94,12 +115,22 @@ export function parse(toks: Tok[]): Program {
     const pos = expect("kw", "type", "`type`").pos;
     const name = expect("upper", undefined, "a type name").text;
     const tparams = typeParams();
+    const full = qualify(modName, name);
+    // A lower-case name after `{` starts a record's fields.
+    if (at("op", "{") && toks[i + 1].k === "lower") {
+      const fields = list("{", "}", (): FieldDecl => {
+        const f = expect("lower", undefined, "a field name");
+        op(":");
+        return { name: f.text, pos: f.pos, ty: typeExpr() };
+      });
+      return { name: full, short: name, mod, pos, tparams, ctors: [], fields };
+    }
     const ctors = list("{", "}", (): CtorDecl => {
       const c = expect("upper", undefined, "a constructor name");
       const fields = at("op", "(") ? list("(", ")", typeExpr) : [];
       return { name: c.text, pos: c.pos, fields };
     });
-    return { name, pos, tparams, ctors };
+    return { name: full, short: name, mod, pos, tparams, ctors };
   }
 
   function fnDecl(): FnDecl {
@@ -113,7 +144,9 @@ export function parse(toks: Tok[]): Program {
     });
     const ret = accept(":") ? typeExpr() : undefined;
     return {
-      name: name.text,
+      name: qualify(modName, name.text),
+      short: name.text,
+      mod,
       pos: name.pos,
       tparams,
       params,
@@ -141,8 +174,8 @@ export function parse(toks: Tok[]): Program {
       let e = expr();
       if (at("op", "=")) {
         const eq = toks[i++];
-        if (e.k !== "var" && e.k !== "index") {
-          fail(eq.pos, "only a variable or an element can be assigned to");
+        if (e.k !== "var" && e.k !== "index" && e.k !== "field") {
+          fail(eq.pos, "only a variable, element or field can be assigned to");
         }
         e = { k: "assign", pos: e.pos, target: e, value: expr() };
       }
@@ -184,15 +217,18 @@ export function parse(toks: Tok[]): Program {
     return postfix();
   }
 
-  // Calls and indexing: any expression followed by `(args)` or `[index]`,
-  // repeatedly. Block-like
+  // Calls, indexing and field access: any expression followed by `(args)`,
+  // `[index]` or `.name`, repeatedly. Block-like
   // expressions are excluded so that a statement such as `if c { .. }` is
   // not glued to a parenthesized expression on the next line.
   function postfix(): Expr {
     let e = primary();
     if (blockLike(e)) return e;
-    while (at("op", "(") || at("op", "[")) {
-      if (at("op", "(")) {
+    while (at("op", "(") || at("op", "[") || at("op", ".")) {
+      if (accept(".")) {
+        const f = expect("lower", undefined, "a field name");
+        e = { k: "field", pos: e.pos, e, name: f.text, namePos: f.pos };
+      } else if (at("op", "(")) {
         e = { k: "call", pos: e.pos, callee: e, args: list("(", ")", expr) };
       } else {
         i++;
@@ -219,6 +255,24 @@ export function parse(toks: Tok[]): Program {
       i++;
       return { k: "bool", pos, value: t.text === "true" };
     }
+    if (t.k === "upper" || atQualified()) {
+      const q = qualifier();
+      const name = toks[i++].text;
+      // `Name { field: ...` is a record; nothing else starts that way.
+      if (
+        at("op", "{") && toks[i + 1].k === "lower" && toks[i + 2].k === "op" &&
+        toks[i + 2].text === ":"
+      ) {
+        const fields = list("{", "}", (): FieldInit => {
+          const f = expect("lower", undefined, "a field name");
+          op(":");
+          return { name: f.text, pos: f.pos, value: expr() };
+        });
+        return { k: "record", pos, name, mod: q, fields };
+      }
+      const args = at("op", "(") ? list("(", ")", expr) : [];
+      return { k: "ctor", pos, name, mod: q, args };
+    }
     if (t.k === "lower") {
       i++;
       return { k: "var", pos, name: t.text };
@@ -232,11 +286,6 @@ export function parse(toks: Tok[]): Program {
       });
       const ret = accept(":") ? typeExpr() : undefined;
       return { k: "lambda", pos, params, ret, body: block() };
-    }
-    if (t.k === "upper") {
-      i++;
-      const args = at("op", "(") ? list("(", ")", expr) : [];
-      return { k: "ctor", pos, name: t.text, args };
     }
     if (at("op", "(")) {
       i++;
@@ -293,15 +342,16 @@ export function parse(toks: Tok[]): Program {
   function pattern(): Pattern {
     const t = toks[i];
     const pos = t.pos;
+    if (t.k === "upper" || atQualified()) {
+      const q = qualifier();
+      const name = toks[i++].text;
+      const args = at("op", "(") ? list("(", ")", pattern) : [];
+      return { k: "ctor", pos, name, mod: q, args };
+    }
     if (t.k === "lower") {
       i++;
       if (t.text === "_") return { k: "wild", pos };
       return { k: "bind", pos, name: t.text };
-    }
-    if (t.k === "upper") {
-      i++;
-      const args = at("op", "(") ? list("(", ")", pattern) : [];
-      return { k: "ctor", pos, name: t.text, args };
     }
     if (t.k === "int") {
       i++;
@@ -318,13 +368,21 @@ export function parse(toks: Tok[]): Program {
     return fail(pos, "expected a pattern, found " + describe(t));
   }
 
-  const program: Program = { types: [], fns: [] };
+  const program: Program = { types: [], fns: [], imports: [] };
   while (!at("eof")) {
-    if (at("kw", "type")) program.types.push(typeDecl());
+    if (at("kw", "import")) {
+      i++;
+      const m = expect("lower", undefined, "a module name");
+      op(";");
+      if (!mod.imports.includes(m.text)) {
+        mod.imports.push(m.text);
+        program.imports.push({ name: m.text, pos: m.pos });
+      }
+    } else if (at("kw", "type")) program.types.push(typeDecl());
     else if (at("kw", "fn")) program.fns.push(fnDecl());
     else {fail(
         toks[i].pos,
-        "expected `fn` or `type`, found " + describe(toks[i]),
+        "expected `fn`, `type` or `import`, found " + describe(toks[i]),
       );}
   }
   return program;

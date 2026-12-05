@@ -21,17 +21,24 @@ function main(args: string[]): number {
     console.error(USAGE);
     return 2;
   }
-  const src = Deno.readTextFileSync(file);
+  const read = (path: string): string | undefined => {
+    try {
+      return Deno.readTextFileSync(path);
+    } catch (e) {
+      if (e instanceof Deno.errors.NotFound) return undefined;
+      throw e;
+    }
+  };
   try {
     if (command === "wat") {
       Deno.stdout.writeSync(
-        new TextEncoder().encode(prettyWat(compileToWat(src))),
+        new TextEncoder().encode(prettyWat(compileToWat(file, read))),
       );
     } else if (command === "build") {
       const target = out ?? file.replace(/(\.tsugi)?$/, ".wasm");
-      Deno.writeFileSync(target, compileToWasm(src));
+      Deno.writeFileSync(target, compileToWasm(file, read));
     } else {
-      run(compileToWasm(src), (bytes) => Deno.stdout.writeSync(bytes));
+      run(compileToWasm(file, read), (bytes) => Deno.stdout.writeSync(bytes));
     }
   } catch (e) {
     if (!(e instanceof CompileError)) throw e;

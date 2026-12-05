@@ -62,8 +62,8 @@ deno task test                            # golden tests in tests/
 | `parser.ts`  | tokens to AST (`ast.ts`), recursive descent            |
 | `check.ts`   | name resolution, type inference, match exhaustiveness  |
 | `emit.ts`    | checked AST to WAT: monomorphization, closure lifting  |
-| `runtime.ts` | hand-written WAT prelude: `Bytes` and `print` via WASI  |
-| `compile.ts` | the pipeline, plus a minimal WASI host for running     |
+| `runtime.ts` | hand-written WAT prelude: `Bytes`, `print` via WASI     |
+| `compile.ts` | module loading, the pipeline, a minimal WASI host      |
 
 ### What the language has so far
 
@@ -82,6 +82,15 @@ deno task test                            # golden tests in tests/
   to (`let` stays immutable), and `xs[i] = v;` stores into an `Array` or
   `Bytes`. Those two are references: assigning through one name is seen
   through every other, and `++` and `slice` always make a new one
+- records: `type Point { x: Int, y: Int }` declares one, `Point { x: 1, y: 2 }`
+  builds one (fields in any order, all required), `p.x` reads a field and
+  `p.x = 3;` assigns one. Records can be generic, as in
+  `type Pair<A, B> { first: A, second: B }`, and like arrays are references
+- modules: every file is one. `import geometry;` loads `geometry.tsugi` from
+  the directory of the file being compiled, and its functions, types and
+  constructors are then written `geometry.area(s)`, `geometry.Point`,
+  `geometry.Rect(a, b)`. Unqualified names always mean the current file's
+  own. Only the main file's `main` runs
 - `while cond { ... }` with `break` and `continue`
 - `return` and `return value`, which leave the innermost function or lambda
 - functions with typed parameters; `let` with inferred or annotated type
@@ -110,5 +119,8 @@ deno task test                            # golden tests in tests/
   ends in one still needs a final value or `return`
 - a Unicode `String` (code points, validation, conversion to and from
   `Bytes`); ordering (`<`) and equality beyond `Int`, `Bool` and `Bytes`
-- records with named fields, modules
+- record patterns in `match`, and constructors with named fields
+- private declarations (everything in a module is visible to its importers),
+  nested module paths, and importing names so they can be used unqualified
+- floating-point numbers
 - full exhaustiveness checking: nested patterns currently need a catch-all arm

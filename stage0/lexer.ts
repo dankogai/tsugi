@@ -8,6 +8,7 @@ const KEYWORDS = [
   "let",
   "var",
   "type",
+  "import",
   "match",
   "if",
   "else",
@@ -33,6 +34,7 @@ const OPS = [
   ")",
   "{",
   "}",
+  ".",
   "[",
   "]",
   ",",
@@ -62,7 +64,8 @@ function isIdent(c: string): boolean {
   return isLower(c) || isUpper(c) || isDigit(c);
 }
 
-export function lex(src: string): Tok[] {
+// `file` is recorded in every position, for error messages.
+export function lex(src: string, file?: string): Tok[] {
   const toks: Tok[] = [];
   let i = 0;
   let line = 1;
@@ -90,7 +93,7 @@ export function lex(src: string): Tok[] {
       while (i < src.length && src[i] !== "\n") advance(1);
       continue;
     }
-    const pos: Pos = { line, col };
+    const pos: Pos = { line, col, file };
     if (isDigit(c)) {
       let j = i;
       while (j < src.length && isDigit(src[j])) j++;
@@ -137,12 +140,12 @@ export function lex(src: string): Tok[] {
           else if (e === "x") {
             const hex = src.slice(i + 2, i + 4);
             if (!/^[0-9a-fA-F]{2}$/.test(hex)) {
-              fail({ line, col }, "`\\x` needs two hex digits");
+              fail({ line, col, file }, "`\\x` needs two hex digits");
             }
             value += String.fromCharCode(parseInt(hex, 16));
             advance(4);
             continue;
-          } else fail({ line, col }, "unknown escape in string literal");
+          } else fail({ line, col, file }, "unknown escape in string literal");
           advance(2);
           continue;
         }
@@ -167,6 +170,6 @@ export function lex(src: string): Tok[] {
     }
     if (!matched) fail(pos, "unexpected character `" + c + "`");
   }
-  toks.push({ k: "eof", text: "", pos: { line, col } });
+  toks.push({ k: "eof", text: "", pos: { line, col, file } });
   return toks;
 }

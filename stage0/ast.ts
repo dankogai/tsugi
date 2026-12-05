@@ -4,7 +4,16 @@
 // classes or clever TypeScript, so each file translates near-verbatim into
 // tsugi once the language can compile itself.
 
-export type Pos = { line: number; col: number };
+export type Pos = { line: number; col: number; file?: string };
+
+// One source file. Its top-level names are known everywhere by their full
+// name, `module.name`; the file being compiled is the module "" and its
+// names stay bare.
+export type Module = { name: string; imports: string[] };
+
+export function qualify(mod: string, name: string): string {
+  return mod === "" ? name : mod + "." + name;
+}
 
 export class CompileError extends Error {
   pos: Pos;
@@ -100,7 +109,7 @@ export function showType(t: Type): string {
 
 // A type as written in source: `List<Int>` or `fn(Int, Int): Bool`.
 export type TypeExpr =
-  | { k: "name"; pos: Pos; name: string; args: TypeExpr[] }
+  | { k: "name"; pos: Pos; name: string; mod?: string; args: TypeExpr[] }
   | { k: "fn"; pos: Pos; params: TypeExpr[]; ret?: TypeExpr };
 
 // Fields marked "set by the checker" are absent after parsing.
@@ -109,7 +118,17 @@ export type Pattern =
   | { k: "bind"; pos: Pos; name: string; local?: string }
   | { k: "int"; pos: Pos; text: string }
   | { k: "bool"; pos: Pos; value: boolean }
-  | { k: "ctor"; pos: Pos; name: string; args: Pattern[]; adt?: string };
+  // mod: the module written before the name, as in `shapes.Circle(r)`
+  // ctor: the constructor's full name (set by the checker)
+  | {
+    k: "ctor";
+    pos: Pos;
+    name: string;
+    mod?: string;
+    args: Pattern[];
+    adt?: string;
+    ctor?: string;
+  };
 
 export type Arm = { pat: Pattern; body: Expr };
 
@@ -155,7 +174,32 @@ export type Expr =
       id?: number;
       captures?: Capture[];
     }
-    | { k: "ctor"; name: string; args: Expr[]; adt?: string }
+    | {
+      k: "ctor";
+      name: string;
+      mod?: string;
+      args: Expr[];
+      adt?: string;
+      ctor?: string; // full name, set by the checker
+    }
+    // `Point { x: 1, y: 2 }`; adt is the record type's full name
+    | {
+      k: "record";
+      name: string;
+      mod?: string;
+      fields: FieldInit[];
+      adt?: string;
+    }
+    // `e.name`: a record field or, when `fn` is set by the checker, the
+    // function `name` of module `e` used as a value.
+    | {
+      k: "field";
+      e: Expr;
+      name: string;
+      namePos: Pos;
+      fn?: string;
+      targs?: Type[];
+    }
     | { k: "array"; elems: Expr[] } // `[a, b, c]`
     | { k: "index"; e: Expr; i: Expr } // `e[i]`
     | { k: "unary"; op: string; e: Expr }
@@ -164,7 +208,7 @@ export type Expr =
     | { k: "match"; scrut: Expr; arms: Arm[] }
     | { k: "block"; stmts: Stmt[]; tail?: Expr }
     | { k: "while"; cond: Expr; body: Expr }
-    // target is a `var` or an `index` expression
+    // target is a `var`, `index` or `field` expression
     | { k: "assign"; target: Expr; value: Expr }
     | { k: "return"; value?: Expr }
     | { k: "break" }
@@ -179,9 +223,16 @@ export type LambdaParam = {
 };
 export type Capture = { local: string; ty: Type };
 
+export type FieldInit = { name: string; pos: Pos; value: Expr };
+
 export type CtorDecl = { name: string; pos: Pos; fields: TypeExpr[] };
+export type FieldDecl = { name: string; pos: Pos; ty: TypeExpr };
+// A type is a record when `fields` is set, and an ADT otherwise.
 export type TypeDecl = {
-  name: string;
+  name: string; // full name
+  short: string; // as written
+  mod: Module;
+  fields?: FieldDecl[];
   pos: Pos;
   tparams: TypeParam[];
   ctors: CtorDecl[];
@@ -190,7 +241,9 @@ export type TypeParam = { name: string; pos: Pos };
 
 export type Param = { name: string; pos: Pos; ty: TypeExpr; local?: string };
 export type FnDecl = {
-  name: string;
+  name: string; // full name
+  short: string; // as written
+  mod: Module;
   pos: Pos;
   tparams: TypeParam[];
   params: Param[];
@@ -198,4 +251,7 @@ export type FnDecl = {
   body: Expr; // always a block
 };
 
-export type Program = { types: TypeDecl[]; fns: FnDecl[] };
+export type Import = { name: string; pos: Pos };
+
+// What one file parses to, and what all of a program's files add up to.
+export type Program = { types: TypeDecl[]; fns: FnDecl[]; imports: Import[] };

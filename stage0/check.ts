@@ -17,10 +17,12 @@ import {
   fail,
   type FnDecl,
   INT,
+  type Module,
   type Pattern,
   type Pos,
   type Program,
   prune,
+  qualify,
   showType,
   subst,
   type Type,
@@ -30,12 +32,21 @@ import {
 } from "./ast.ts";
 
 // Field, parameter and return types mention type parameters as `param`.
-export type CtorInfo = { name: string; adt: string; fields: Type[] };
+// Every `name` here is a full name; `short` is the name as declared.
+export type CtorInfo = {
+  name: string;
+  short: string;
+  adt: string;
+  fields: Type[];
+};
+export type FieldInfo = { name: string; ty: Type };
+// A record when `fields` is set (it then has no constructors).
 export type AdtInfo = {
   name: string;
   pos: Pos;
   params: string[];
   ctors: CtorInfo[];
+  fields?: FieldInfo[];
 };
 export type FnSig = { tparams: string[]; params: Type[]; ret: Type };
 export type Info = {
@@ -140,10 +151,27 @@ function zonk(t: Type, pos: Pos): Type {
   return { k: "adt", name: t.name, args };
 }
 
-function typeParams(tparams: TypeParam[], info: Info): string[] {
+// The full name meant by `name`, or by `q.name`, written in module `mod`.
+function fullName(
+  mod: Module,
+  q: string | undefined,
+  name: string,
+  pos: Pos,
+): string {
+  if (q === undefined) return qualify(mod.name, name);
+  if (!mod.imports.includes(q)) {
+    fail(pos, "unknown module `" + q + "`; add `import " + q + ";`");
+  }
+  return q + "." + name;
+}
+
+function typeParams(tparams: TypeParam[], info: Info, mod: Module): string[] {
   const names: string[] = [];
   for (const p of tparams) {
-    if (BUILTIN_TYPES.includes(p.name) || info.adts.has(p.name)) {
+    if (
+      BUILTIN_TYPES.includes(p.name) ||
+      info.adts.has(qualify(mod.name, p.name))
+    ) {
       fail(p.pos, "type parameter `" + p.name + "` shadows a type");
     }
     if (names.includes(p.name)) {
@@ -154,17 +182,30 @@ function typeParams(tparams: TypeParam[], info: Info): string[] {
   return names;
 }
 
-function resolveType(info: Info, tparams: string[], t: TypeExpr): Type {
+function resolveType(
+  info: Info,
+  mod: Module,
+  tparams: string[],
+  t: TypeExpr,
+): Type {
   if (t.k === "fn") {
     return {
       k: "fn",
-      params: t.params.map((p) => resolveType(info, tparams, p)),
-      ret: t.ret === undefined ? UNIT : resolveType(info, tparams, t.ret),
+      params: t.params.map((p) => resolveType(info, mod, tparams, p)),
+      ret: t.ret === undefined ? UNIT : resolveType(info, mod, tparams, t.ret),
     };
   }
   let arity = 0;
   let ty: Type;
-  if (tparams.includes(t.name)) ty = { k: "param", name: t.name };
+  const full = fullName(mod, t.mod, t.name, t.pos);
+  const shown = t.mod === undefined ? t.name : full;
+  if (t.mod !== undefined) {
+    const adt = info.adts.get(full);
+    if (adt === undefined) fail(t.pos, "unknown type `" + full + "`");
+    arity = adt.params.length;
+    const args = t.args.map((a) => resolveType(info, mod, tparams, a));
+    ty = { k: "adt", name: full, args };
+  } else if (tparams.includes(t.name)) ty = { k: "param", name: t.name };
   else if (t.name === "Int") ty = INT;
   else if (t.name === "Bool") ty = BOOL;
   else if (t.name === "Bytes") ty = BYTES;
@@ -172,19 +213,19 @@ function resolveType(info: Info, tparams: string[], t: TypeExpr): Type {
   else if (t.name === "Array") {
     arity = 1;
     if (t.args.length === 1) {
-      ty = { k: "array", elem: resolveType(info, tparams, t.args[0]) };
+      ty = { k: "array", elem: resolveType(info, mod, tparams, t.args[0]) };
     } else ty = BYTES; // replaced by the arity error below
   } else {
-    const adt = info.adts.get(t.name);
+    const adt = info.adts.get(full);
     if (adt === undefined) fail(t.pos, "unknown type `" + t.name + "`");
     arity = adt.params.length;
-    const args = t.args.map((a) => resolveType(info, tparams, a));
-    ty = { k: "adt", name: t.name, args };
+    const args = t.args.map((a) => resolveType(info, mod, tparams, a));
+    ty = { k: "adt", name: full, args };
   }
   if (t.args.length !== arity) {
     fail(
       t.pos,
-      "`" + t.name + "` takes " + arity + " type argument(s), found " +
+      "`" + shown + "` takes " + arity + " type argument(s), found " +
         t.args.length,
     );
   }
@@ -196,9 +237,9 @@ export function check(program: Program): Info {
 
   // Declare every type name first so constructors can refer to any of them.
   for (const d of program.types) {
-    if (d.name === "String") fail(d.pos, NO_STRING);
-    if (BUILTIN_TYPES.includes(d.name)) {
-      fail(d.pos, "`" + d.name + "` is a built-in type");
+    if (d.short === "String") fail(d.pos, NO_STRING);
+    if (BUILTIN_TYPES.includes(d.short)) {
+      fail(d.pos, "`" + d.short + "` is a built-in type");
     }
     if (info.adts.has(d.name)) {
       fail(d.pos, "type `" + d.name + "` is defined twice");
@@ -206,35 +247,49 @@ export function check(program: Program): Info {
     info.adts.set(d.name, { name: d.name, pos: d.pos, params: [], ctors: [] });
   }
   for (const d of program.types) {
-    info.adts.get(d.name)!.params = typeParams(d.tparams, info);
+    info.adts.get(d.name)!.params = typeParams(d.tparams, info, d.mod);
   }
   for (const d of program.types) {
     const adt = info.adts.get(d.name)!;
+    if (d.fields !== undefined) {
+      adt.fields = [];
+      for (const f of d.fields) {
+        if (adt.fields.some((g) => g.name === f.name)) {
+          fail(f.pos, "field `" + f.name + "` is defined twice");
+        }
+        const ty = resolveType(info, d.mod, adt.params, f.ty);
+        adt.fields.push({ name: f.name, ty });
+      }
+      continue;
+    }
     if (d.ctors.length === 0) {
       fail(d.pos, "type `" + d.name + "` has no constructors");
     }
     for (const c of d.ctors) {
-      if (info.ctors.has(c.name)) {
+      const full = qualify(d.mod.name, c.name);
+      if (info.ctors.has(full)) {
         fail(c.pos, "constructor `" + c.name + "` is defined twice");
       }
-      const fields = c.fields.map((t) => resolveType(info, adt.params, t));
-      const ctor = { name: c.name, adt: d.name, fields };
-      info.ctors.set(c.name, ctor);
+      const fields = c.fields.map((t) =>
+        resolveType(info, d.mod, adt.params, t)
+      );
+      const ctor = { name: full, short: c.name, adt: d.name, fields };
+      info.ctors.set(full, ctor);
       adt.ctors.push(ctor);
     }
   }
   for (const f of program.fns) {
-    if (BUILTIN_FNS.includes(f.name)) {
-      fail(f.pos, "`" + f.name + "` is a built-in function");
+    if (BUILTIN_FNS.includes(f.short)) {
+      fail(f.pos, "`" + f.short + "` is a built-in function");
     }
     if (info.fns.has(f.name)) {
       fail(f.pos, "function `" + f.name + "` is defined twice");
     }
-    const tparams = typeParams(f.tparams, info);
+    const tparams = typeParams(f.tparams, info, f.mod);
     info.fns.set(f.name, {
       tparams,
-      params: f.params.map((p) => resolveType(info, tparams, p.ty)),
-      ret: f.ret ? resolveType(info, tparams, f.ret) : UNIT,
+      params: f.params.map((p) => resolveType(info, f.mod, tparams, p.ty)),
+      ret: f.ret ? resolveType(info, f.mod, tparams, f.ret) : UNIT,
     });
   }
   for (const f of program.fns) checkFn(f, info);
@@ -253,6 +308,7 @@ export function check(program: Program): Info {
 
 function checkFn(f: FnDecl, info: Info) {
   const sig = info.fns.get(f.name)!;
+  const mod = f.mod;
   const scopes: Scope[] = [{ level: 0, vars: new Map() }];
   const used = new Map<string, number>();
   // Every expression checked, so their types can be finalized at the end.
@@ -333,6 +389,47 @@ function checkFn(f: FnDecl, info: Info) {
     }
   }
 
+  // The full name of the top-level function that `e` names, if it is written
+  // as one: a name that is not a local, or `module.name`. Locals shadow both.
+  function global(e: Expr): string | undefined {
+    if (e.k === "var" && lookup(e.name) === undefined) {
+      return BUILTIN_FNS.includes(e.name) ? e.name : qualify(mod.name, e.name);
+    }
+    if (
+      e.k === "field" && e.e.k === "var" && lookup(e.e.name) === undefined &&
+      mod.imports.includes(e.e.name)
+    ) {
+      return e.e.name + "." + e.name;
+    }
+    return undefined;
+  }
+
+  function fnType(f: FnSig, targs: Type[]): Type {
+    const env = bind(f.tparams, targs);
+    return {
+      k: "fn",
+      params: f.params.map((t) => subst(t, env)),
+      ret: subst(f.ret, env),
+    };
+  }
+
+  // The type of field `name` in a value of type `t`, which must be a record
+  // type that is already known.
+  function field(t: Type, name: string, pos: Pos): Type {
+    if (t.k === "meta") {
+      fail(pos, "cannot infer the type of the value before `." + name + "`");
+    }
+    const adt = t.k === "adt" ? info.adts.get(t.name)! : undefined;
+    if (adt === undefined || t.k !== "adt" || adt.fields === undefined) {
+      fail(pos, "a value of type " + showType(t) + " has no fields");
+    }
+    const f = adt.fields.find((d) => d.name === name);
+    if (f === undefined) {
+      fail(pos, "`" + showType(t) + "` has no field `" + name + "`");
+    }
+    return subst(f.ty, bind(adt.params, t.args));
+  }
+
   // Checks an expression that must be a `Bytes` or an `Array`. Which of the
   // two decides what the operation means, so it has to be known already.
   function sequence(e: Expr, what: string, hint?: Type): Type {
@@ -372,22 +469,70 @@ function checkFn(f: FnDecl, info: Info) {
           return b.ty;
         }
         // Not a local: a top-level function used as a value.
-        const f = info.fns.get(e.name);
+        const full = qualify(mod.name, e.name);
+        const f = info.fns.get(full);
         if (f === undefined) fail(e.pos, "unknown variable `" + e.name + "`");
         const targs = f.tparams.map(fresh);
-        const env = bind(f.tparams, targs);
-        e.fn = e.name;
+        e.fn = full;
         e.targs = targs;
-        return {
-          k: "fn",
-          params: f.params.map((t) => subst(t, env)),
-          ret: subst(f.ret, env),
-        };
+        return fnType(f, targs);
+      }
+      case "field": {
+        const full = global(e);
+        if (full !== undefined) {
+          const f = info.fns.get(full);
+          if (f === undefined) {
+            fail(e.namePos, "unknown function `" + full + "`");
+          }
+          const targs = f.tparams.map(fresh);
+          e.fn = full;
+          e.targs = targs;
+          return fnType(f, targs);
+        }
+        const base = e.e;
+        if (
+          base.k === "var" && lookup(base.name) === undefined &&
+          !info.fns.has(qualify(mod.name, base.name))
+        ) {
+          fail(base.pos, "unknown variable or module `" + base.name + "`");
+        }
+        return field(prune(expr(e.e)), e.name, e.namePos);
+      }
+      case "record": {
+        const full = fullName(mod, e.mod, e.name, e.pos);
+        const adt = info.adts.get(full);
+        if (adt === undefined) fail(e.pos, "unknown type `" + e.name + "`");
+        const decl = adt.fields;
+        if (decl === undefined) {
+          fail(e.pos, "`" + e.name + "` is not a record type");
+        }
+        const targs = adt.params.map(fresh);
+        const env = bind(adt.params, targs);
+        const seen: string[] = [];
+        for (const init of e.fields) {
+          const f = decl.find((d) => d.name === init.name);
+          if (f === undefined) {
+            fail(
+              init.pos,
+              "`" + e.name + "` has no field `" + init.name + "`",
+            );
+          }
+          if (seen.includes(init.name)) {
+            fail(init.pos, "field `" + init.name + "` is given twice");
+          }
+          seen.push(init.name);
+          expect(init.value, subst(f.ty, env), "field `" + init.name + "`");
+        }
+        for (const f of decl) {
+          if (!seen.includes(f.name)) {
+            fail(e.pos, "missing field `" + f.name + "` of `" + e.name + "`");
+          }
+        }
+        e.adt = full;
+        return { k: "adt", name: full, args: targs };
       }
       case "call": {
-        const name = e.callee.k === "var" && lookup(e.callee.name) === undefined
-          ? e.callee.name
-          : undefined;
+        const name = global(e.callee);
         if (name === "print") {
           if (e.args.length !== 1) fail(e.pos, "`print` takes 1 argument");
           const t = prune(expr(e.args[0]));
@@ -460,11 +605,13 @@ function checkFn(f: FnDecl, info: Info) {
           ? want
           : undefined;
         const params = e.params.map((p, i) => {
-          if (p.ann !== undefined) return resolveType(info, sig.tparams, p.ann);
+          if (p.ann !== undefined) {
+            return resolveType(info, mod, sig.tparams, p.ann);
+          }
           return known === undefined ? fresh() : known.params[i];
         });
         const ret = e.ret !== undefined
-          ? resolveType(info, sig.tparams, e.ret)
+          ? resolveType(info, mod, sig.tparams, e.ret)
           : known === undefined
           ? fresh()
           : known.ret;
@@ -490,7 +637,8 @@ function checkFn(f: FnDecl, info: Info) {
         return { k: "fn", params, ret };
       }
       case "ctor": {
-        const c = info.ctors.get(e.name);
+        const full = fullName(mod, e.mod, e.name, e.pos);
+        const c = info.ctors.get(full);
         if (c === undefined) {
           fail(e.pos, "unknown constructor `" + e.name + "`");
         }
@@ -500,6 +648,7 @@ function checkFn(f: FnDecl, info: Info) {
         const fields = c.fields.map((t) => subst(t, env));
         args(e.pos, "`" + e.name + "`", e.args, fields);
         e.adt = c.adt;
+        e.ctor = full;
         return { k: "adt", name: c.adt, args: targs };
       }
       case "array": {
@@ -586,7 +735,7 @@ function checkFn(f: FnDecl, info: Info) {
           if (s.k === "let") {
             const t = expr(s.init);
             if (s.ann !== undefined) {
-              const want = resolveType(info, sig.tparams, s.ann);
+              const want = resolveType(info, mod, sig.tparams, s.ann);
               if (!unify(t, want)) {
                 fail(
                   s.init.pos,
@@ -665,6 +814,9 @@ function checkFn(f: FnDecl, info: Info) {
           const t = sequence(target.e, "indexed value");
           expect(target.i, INT, "index");
           expect(e.value, t.k === "array" ? t.elem : INT, "assigned value");
+        } else if (target.k === "field") {
+          const t = field(prune(expr(target.e)), target.name, target.namePos);
+          expect(e.value, t, "assigned value");
         }
         return UNIT;
       }
@@ -693,10 +845,12 @@ function checkFn(f: FnDecl, info: Info) {
         }
         return;
       case "ctor": {
-        const c = info.ctors.get(p.name);
+        const full = fullName(mod, p.mod, p.name, p.pos);
+        const c = info.ctors.get(full);
         if (c === undefined) {
           fail(p.pos, "unknown constructor `" + p.name + "`");
         }
+        p.ctor = full;
         const adt = info.adts.get(c.adt)!;
         const targs = adt.params.map(fresh);
         if (!unify(ty, { k: "adt", name: c.adt, args: targs })) {
@@ -728,10 +882,10 @@ function checkFn(f: FnDecl, info: Info) {
     if (ty.k === "adt") {
       for (const c of info.adts.get(ty.name)!.ctors) {
         const covered = arms.some((a) =>
-          a.pat.k === "ctor" && a.pat.name === c.name && a.pat.args.every(open)
+          a.pat.k === "ctor" && a.pat.ctor === c.name && a.pat.args.every(open)
         );
         if (!covered) {
-          fail(pos, "`match` does not cover `" + c.name + "`");
+          fail(pos, "`match` does not cover `" + c.short + "`");
         }
       }
       return;
@@ -766,7 +920,10 @@ function checkFn(f: FnDecl, info: Info) {
   // Inference is per function: everything must be solved by now.
   for (const e of typed) {
     e.ty = zonk(e.ty!, e.pos);
-    if ((e.k === "call" || e.k === "var") && e.targs !== undefined) {
+    if (
+      (e.k === "call" || e.k === "var" || e.k === "field") &&
+      e.targs !== undefined
+    ) {
       e.targs = e.targs.map((t) => zonk(t, e.pos));
       if (e.targs.some((t) => t.k === "unit")) {
         fail(e.pos, "Unit cannot be used as a type argument");

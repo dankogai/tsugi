@@ -1,13 +1,51 @@
 import { compile as assemble, print } from "watr";
-import { CompileError } from "./ast.ts";
+import { CompileError, fail, type Program } from "./ast.ts";
 import { check } from "./check.ts";
 import { emit } from "./emit.ts";
 import { lex } from "./lexer.ts";
 import { parse } from "./parser.ts";
 
-// Source text -> WAT text. Throws CompileError on a bad program.
-export function compileToWat(src: string): string {
-  const program = parse(lex(src));
+// How the compiler gets at source files; undefined means there is none.
+export type Read = (path: string) => string | undefined;
+
+// Parses the file at `path` and every module it imports, directly or not.
+// `import name;` means the file `name.tsugi` next to `path`.
+export function load(path: string, read: Read): Program {
+  const dir = path.slice(0, path.lastIndexOf("/") + 1);
+  const root = path.slice(dir.length).replace(/\.tsugi$/, "");
+  const program: Program = { types: [], fns: [], imports: [] };
+  const loaded: string[] = [];
+
+  function add(file: string, mod: string, src: string) {
+    const parsed = parse(lex(src, file), mod);
+    program.types.push(...parsed.types);
+    program.fns.push(...parsed.fns);
+    for (const imp of parsed.imports) {
+      if (imp.name === root) {
+        fail(imp.pos, "cannot import `" + root + "`: it is the main file");
+      }
+      if (loaded.includes(imp.name)) continue;
+      loaded.push(imp.name);
+      const target = dir + imp.name + ".tsugi";
+      const text = read(target);
+      if (text === undefined) {
+        fail(imp.pos, "cannot find module `" + imp.name + "` at " + target);
+      }
+      add(target, imp.name, text);
+    }
+  }
+
+  const src = read(path);
+  if (src === undefined) {
+    fail({ line: 1, col: 1, file: path }, "cannot read this file");
+  }
+  add(path, "", src);
+  return program;
+}
+
+// Source file -> WAT text. Throws CompileError on a bad program.
+export function compileToWat(path: string, read: Read): string {
+  const program = load(path, read);
   return emit(program, check(program));
 }
 
@@ -16,12 +54,14 @@ export function prettyWat(wat: string): string {
   return print(wat) + "\n";
 }
 
-export function compileToWasm(src: string): Uint8Array {
-  return assemble(compileToWat(src));
+export function compileToWasm(path: string, read: Read): Uint8Array {
+  return assemble(compileToWat(path, read));
 }
 
+// `file` is used for the few errors that belong to no particular place.
 export function formatError(file: string, e: CompileError): string {
-  return file + ":" + e.pos.line + ":" + e.pos.col + ": error: " + e.message;
+  return (e.pos.file ?? file) + ":" + e.pos.line + ":" + e.pos.col +
+    ": error: " + e.message;
 }
 
 // Runs a compiled module against the smallest WASI host that satisfies the

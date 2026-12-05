@@ -5,6 +5,7 @@
 //   Bool    i32
 //   Bytes   (ref $Bytes), a GC array of i8
 //   Array   (ref $Array<T>), a GC array of T's representation
+//   record  (ref $T), a struct with one mutable field per field
 //   ADT T   (ref $T); each constructor C is a final subtype $T.C whose
 //           fields are the constructor's arguments. Matching is ref.test.
 //   fn      (ref $F), a closure: a struct whose field 0 is the code. The
@@ -166,7 +167,7 @@ export function emit(program: Program, info: Info): string {
     const params = sig.params.map((t) => subst(t, env));
     const ret = subst(sig.ret, env);
     const fnType = heapType({ k: "fn", params, ret });
-    const wrapper = target + ".clo";
+    const wrapper = target + "%clo";
     if (!wrappers.has(wrapper)) {
       let header = "(func " + wrapper + " (type " + fnType + ".code)" +
         " (param $%clo (ref " + fnType + "))";
@@ -219,6 +220,23 @@ export function emit(program: Program, info: Info): string {
     if (t.k !== "adt") throw new Error("not an ADT");
     const env = bind(info.adts.get(t.name)!.params, t.args);
     return info.ctors.get(ctor)!.fields.map((f) => subst(f, env));
+  }
+
+  // The wasm struct of constructor `ctor` (a full name) in ADT type `t`.
+  function ctorStruct(t: Type, ctor: string): string {
+    return heapType(t) + "." + info.ctors.get(ctor)!.short;
+  }
+
+  // The fields of the concrete record type `t`, in declaration order.
+  function recordFields(t: Type): { name: string; ty: Type }[] {
+    if (t.k !== "adt") throw new Error("not a record");
+    const adt = info.adts.get(t.name)!;
+    const env = bind(adt.params, t.args);
+    return adt.fields!.map((f) => ({ name: f.name, ty: subst(f.ty, env) }));
+  }
+
+  function fieldIndex(t: Type, name: string): number {
+    return recordFields(t).findIndex((f) => f.name === name);
   }
 
   // Operations on Bytes and on each array type are wasm functions written
@@ -463,16 +481,16 @@ export function emit(program: Program, info: Info): string {
             return "(call " + fnRef(e.direct, targs, e.pos) + args + ")";
           }
           const t = typeOf(e.args[0]);
-          if (t.k === "int") return "(call $rt.print_int" + args + ")";
-          if (t.k === "bytes") return "(call $rt.print_bytes" + args + ")";
-          return "(call $rt.print_bytes (if (result (ref $Bytes))" + args +
+          if (t.k === "int") return "(call $%rt.print_int" + args + ")";
+          if (t.k === "bytes") return "(call $%rt.print_bytes" + args + ")";
+          return "(call $%rt.print_bytes (if (result (ref $Bytes))" + args +
             " (then " + stringLit("true") + ") (else " + stringLit("false") +
             ")))";
         }
         case "lambda": {
           if (ty.k !== "fn") throw new Error("lambda is not a function");
           const fnType = heapType(ty);
-          const name = w.root + ".fn" + e.id!;
+          const name = w.root + "%fn" + e.id!;
           const captures = e.captures!.map((c) => ({
             local: c.local,
             ty: subst(c.ty, w.env),
@@ -507,8 +525,34 @@ export function emit(program: Program, info: Info): string {
           return "(struct.new " + struct + " " + alloc + ")";
         }
         case "ctor":
-          return "(struct.new " + heapType(ty) + "." + e.name + " " +
+          return "(struct.new " + ctorStruct(ty, e.ctor!) + " " +
             e.args.map(expr).join(" ") + ")";
+        case "record": {
+          // Field values are computed in the order written, then put in
+          // the order declared.
+          const fields = recordFields(ty);
+          const out: string[] = [];
+          const temps = new Map<string, string>();
+          for (const init of e.fields) {
+            const t = fields.find((f) => f.name === init.name)!.ty;
+            const tmp = temp(t);
+            temps.set(init.name, get(tmp, t));
+            out.push("(local.set " + tmp + " " + expr(init.value) + ")");
+          }
+          const h = heapType(ty);
+          return "(block (result (ref " + h + ")) " + out.join(" ") +
+            " (struct.new " + h +
+            fields.map((f) => " " + temps.get(f.name)!).join("") + "))";
+        }
+        case "field": {
+          if (e.fn !== undefined) {
+            const targs = e.targs!.map((t) => subst(t, w.env));
+            return fnValue(e.fn, targs, e.pos);
+          }
+          const t = typeOf(e.e);
+          return "(struct.get " + heapType(t) + " " + fieldIndex(t, e.name) +
+            " " + expr(e.e) + ")";
+        }
         case "array":
           return "(array.new_fixed " + heapType(ty) + " " + e.elems.length +
             e.elems.map((x) => " " + expr(x)).join("") + ")";
@@ -598,6 +642,12 @@ export function emit(program: Program, info: Info): string {
               expr(target.e) + " " + expr(target.i) + " " + expr(e.value) +
               ")";
           }
+          if (target.k === "field") {
+            const t = typeOf(target.e);
+            return "(struct.set " + heapType(t) + " " +
+              fieldIndex(t, target.name) + " " + expr(target.e) + " " +
+              expr(e.value) + ")";
+          }
           if (target.k !== "var") throw new Error("bad assignment target");
           return "(local.set $" + target.local! + " " + expr(e.value) + ")";
         }
@@ -644,8 +694,8 @@ export function emit(program: Program, info: Info): string {
             (p.value ? 1 : 0) + ")))",
           ];
         case "ctor": {
-          const fields = fieldTypes(t, p.name);
-          const struct = heapType(t) + "." + p.name;
+          const fields = fieldTypes(t, p.ctor!);
+          const struct = ctorStruct(t, p.ctor!);
           const out = [
             "(br_if " + next + " (i32.eqz (ref.test (ref " + struct + ") " +
             get(v, t) + ")))",
@@ -706,13 +756,17 @@ export function emit(program: Program, info: Info): string {
   for (let i = 0; i < typeInstances.length; i++) {
     const t = typeInstances[i];
     const name = heapType(t);
-    if (t.k === "adt") {
+    if (t.k === "adt" && info.adts.get(t.name)!.fields !== undefined) {
+      const fields = recordFields(t)
+        .map((f) => " (field (mut " + valType(f.ty) + "))").join("");
+      types.push("(type " + name + " (struct" + fields + "))");
+    } else if (t.k === "adt") {
       types.push("(type " + name + " (sub (struct)))");
       for (const c of info.adts.get(t.name)!.ctors) {
         const fields = fieldTypes(t, c.name)
           .map((f) => " (field " + valType(f) + ")").join("");
         types.push(
-          "(type " + name + "." + c.name + " (sub final " + name + " (struct" +
+          "(type " + name + "." + c.short + " (sub final " + name + " (struct" +
             fields + ")))",
         );
       }

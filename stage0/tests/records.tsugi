@@ -1,0 +1,86 @@
+// Records: types with named fields.
+
+type Point { x: Int, y: Int }
+
+type Pair<A, B> { first: A, second: B }
+
+type Shape {
+  Circle(Point, Int),
+  Segment(Point, Point),
+}
+
+type Counter { count: Int, name: Bytes, history: Array<Int> }
+
+// A record can refer to itself through an ADT.
+type Tree { Leaf, Node(Branch) }
+type Branch { left: Tree, value: Int, right: Tree }
+
+fn add(a: Point, b: Point): Point {
+  Point { x: a.x + b.x, y: a.y + b.y }
+}
+
+fn swap<A, B>(p: Pair<A, B>): Pair<B, A> {
+  Pair { first: p.second, second: p.first }
+}
+
+fn width(s: Shape): Int {
+  match s {
+    Circle(_, r) => r * 2,
+    Segment(a, b) => if a.x < b.x { b.x - a.x } else { a.x - b.x },
+  }
+}
+
+fn bump(c: Counter) {
+  c.history = c.history ++ [c.count];
+  c.count = c.count + 1;
+}
+
+fn total(t: Tree): Int {
+  match t {
+    Leaf => 0,
+    Node(b) => total(b.left) + b.value + total(b.right),
+  }
+}
+
+fn noisy(n: Int): Int {
+  print(n);
+  n
+}
+
+fn main() {
+  let p = Point { x: 1, y: 2 };
+  print(p.x);
+  print(add(p, Point { x: 10, y: 20 }).y);
+
+  // Fields may be given in any order; they are computed as written.
+  let q = Point { y: noisy(7), x: noisy(8) };
+  print(q.x - q.y);
+
+  let s = swap(Pair { first: 1, second: "one" });
+  print(s.first);
+  print(s.second);
+  let nested = Pair { first: p, second: [q, p] };
+  print(nested.second[0].x + nested.first.y);
+
+  print(width(Circle(p, 5)));
+  print(width(Segment(Point { x: 9, y: 0 }, p)));
+
+  // Records are references, and their fields can be assigned to.
+  let c = Counter { count: 0, name: "clicks", history: [] };
+  let same = c;
+  bump(c);
+  bump(c);
+  bump(same);
+  print(c.name);
+  print(same.count);
+  print(len(c.history));
+  nested.first.x = 100;
+  print(p.x);
+
+  let leaf = Node(Branch { left: Leaf, value: 3, right: Leaf });
+  print(total(Node(Branch { left: leaf, value: 4, right: leaf })));
+
+  let get = fn(pt: Point): Int { pt.x };
+  print(get(q));
+  if p.x == 100 { print("yes"); }
+}

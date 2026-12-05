@@ -1,4 +1,5 @@
-// Golden tests. Each tests/NAME.tsugi is compiled, then:
+// Golden tests. Each tests/NAME.tsugi is compiled, or tests/NAME/main.tsugi
+// when NAME is a directory (a program made of several modules), then:
 //   tests/NAME.out  the program must run and print exactly this
 //   tests/NAME.err  compilation must fail with exactly this message
 
@@ -25,14 +26,13 @@ function equal(actual: string, expected: string) {
 }
 
 const names = [...Deno.readDirSync(dir)]
-  .map((entry) => entry.name)
-  .filter((name) => name.endsWith(".tsugi"))
+  .filter((entry) => entry.isDirectory || entry.name.endsWith(".tsugi"))
+  .map((entry) => entry.isDirectory ? entry.name + "/main.tsugi" : entry.name)
   .sort();
 
 for (const name of names) {
   Deno.test(name, () => {
-    const base = name.slice(0, -".tsugi".length);
-    const src = read(name)!;
+    const base = name.replace(/(\/main)?\.tsugi$/, "");
     const out = read(base + ".out");
     const err = read(base + ".err");
     if ((out === undefined) === (err === undefined)) {
@@ -42,7 +42,7 @@ for (const name of names) {
     }
     let wasm: Uint8Array;
     try {
-      wasm = compileToWasm(src);
+      wasm = compileToWasm(name, read);
     } catch (e) {
       if (!(e instanceof CompileError) || err === undefined) throw e;
       equal(formatError(name, e) + "\n", err);

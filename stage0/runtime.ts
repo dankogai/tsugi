@@ -5,23 +5,23 @@
 //   0..8   iovec { ptr, len }
 //   8..12  nwritten
 //   16..   byte buffer
-// Names containing `.` cannot clash with user identifiers.
+// Names containing `%` cannot clash with anything a program declares.
 
 export const RUNTIME_TYPES = `
   (type $Bytes (array (mut i8)))`;
 
 export const RUNTIME_FUNCS = `
   (import "wasi_snapshot_preview1" "fd_write"
-    (func $wasi.fd_write (param i32 i32 i32 i32) (result i32)))
+    (func $%wasi.fd_write (param i32 i32 i32 i32) (result i32)))
   (memory (export "memory") 1)
 
-  (func $rt.write (param $ptr i32) (param $len i32)
+  (func $%rt.write (param $ptr i32) (param $len i32)
     (i32.store (i32.const 0) (local.get $ptr))
     (i32.store (i32.const 4) (local.get $len))
-    (drop (call $wasi.fd_write
+    (drop (call $%wasi.fd_write
       (i32.const 1) (i32.const 0) (i32.const 1) (i32.const 8))))
 
-  (func $rt.print_bytes (param $s (ref $Bytes))
+  (func $%rt.print_bytes (param $s (ref $Bytes))
     (local $i i32) (local $n i32) (local $k i32)
     (local.set $n (array.len (local.get $s)))
     (block $done
@@ -38,14 +38,14 @@ export const RUNTIME_FUNCS = `
             (local.set $i (i32.add (local.get $i) (i32.const 1)))
             (local.set $k (i32.add (local.get $k) (i32.const 1)))
             (br $copy)))
-        (call $rt.write (i32.const 16) (local.get $k))
+        (call $%rt.write (i32.const 16) (local.get $k))
         (br $chunk)))
     (i32.store8 (i32.const 16) (i32.const 10))
-    (call $rt.write (i32.const 16) (i32.const 1)))
+    (call $%rt.write (i32.const 16) (i32.const 1)))
 
   ;; Digits are produced from a non-positive value so that the most negative
   ;; Int needs no special case.
-  (func $rt.print_int (param $n i64)
+  (func $%rt.print_int (param $n i64)
     (local $p i32) (local $neg i32)
     (local.set $p (i32.const 47))
     (i32.store8 (local.get $p) (i32.const 10))
@@ -63,4 +63,4 @@ export const RUNTIME_FUNCS = `
       (then
         (local.set $p (i32.sub (local.get $p) (i32.const 1)))
         (i32.store8 (local.get $p) (i32.const 45))))
-    (call $rt.write (local.get $p) (i32.sub (i32.const 48) (local.get $p))))`;
+    (call $%rt.write (local.get $p) (i32.sub (i32.const 48) (local.get $p))))`;

@@ -1,0 +1,37 @@
+// Imported by main.tsugi, and itself imports list.
+
+import list;
+
+type Point { x: Int, y: Int }
+
+type Shape {
+  Dot(Point),
+  Rect(Point, Point),
+}
+
+fn square(n: Int): Int { n * n }
+
+fn area(s: Shape): Int {
+  match s {
+    Dot(_) => 0,
+    Rect(a, b) => (b.x - a.x) * (b.y - a.y),
+  }
+}
+
+fn grow(s: Shape, by: Int): Shape {
+  match s {
+    Dot(p) => Dot(p),
+    Rect(a, b) => Rect(a, Point { x: b.x + by, y: b.y + by }),
+  }
+}
+
+// Unqualified names mean this module's own.
+fn origin_area(): Int {
+  let shapes = list.Cons(Dot(Point { x: 0, y: 0 }), list.Nil);
+  list.sum(list.map(shapes, area)) + list.length(shapes)
+}
+
+// Not the program's entry point: only the main file's `main` is.
+fn main() {
+  print("never printed");
+}

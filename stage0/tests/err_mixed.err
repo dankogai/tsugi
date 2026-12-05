@@ -1,1 +1,1 @@
-err_mixed.tsugi:2:13: error: operand of `+` must be Int, found Float
+err_mixed.tsugi:2:13: error: operand of `+` must be Int64, found Float64

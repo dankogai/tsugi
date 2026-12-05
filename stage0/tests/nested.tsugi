@@ -1,32 +1,32 @@
 // Mutually recursive types, nullary constructors and nested patterns.
 type List {
   Nil,
-  Cons(Int, List),
+  Cons(I64, List),
 }
 
 type Tree {
   Leaf,
-  Node(Tree, Int, Tree),
+  Node(Tree, I64, Tree),
 }
 
 type Shape {
-  Circle(Int),
-  Rect(Int, Int),
+  Circle(I64),
+  Rect(I64, I64),
   Named(Bytes, Shape),
 }
 
-fn sum(l: List): Int {
+fn sum(l: List): I64 {
   match l {
     Nil => 0,
     Cons(x, rest) => x + sum(rest),
   }
 }
 
-fn range(from: Int, to: Int): List {
+fn range(from: I64, to: I64): List {
   if from >= to { Nil } else { Cons(from, range(from + 1, to)) }
 }
 
-fn insert(t: Tree, v: Int): Tree {
+fn insert(t: Tree, v: I64): Tree {
   match t {
     Leaf => Node(Leaf, v, Leaf),
     Node(l, x, r) =>
@@ -54,7 +54,7 @@ fn show(t: Tree) {
 
 // Second element, or -1; the catch-all is required by the shallow
 // exhaustiveness check.
-fn second(l: List): Int {
+fn second(l: List): I64 {
   match l {
     Cons(_, Cons(x, _)) => x,
     _ => -1,

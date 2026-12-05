@@ -1,0 +1,5 @@
+type Number { I64(Bytes), Other }
+
+fn main() {
+  print(1);
+}

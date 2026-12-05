@@ -2,23 +2,23 @@
 
 import list;
 
-type Point { x: Int, y: Int }
+type Point { x: I64, y: I64 }
 
 type Shape {
   Dot(Point),
   Rect(Point, Point),
 }
 
-fn square(n: Int): Int { n * n }
+fn square(n: I64): I64 { n * n }
 
-fn area(s: Shape): Int {
+fn area(s: Shape): I64 {
   match s {
     Dot(_) => 0,
     Rect(a, b) => (b.x - a.x) * (b.y - a.y),
   }
 }
 
-fn grow(s: Shape, by: Int): Shape {
+fn grow(s: Shape, by: I64): Shape {
   match s {
     Dot(p) => Dot(p),
     Rect(a, b) => Rect(a, Point { x: b.x + by, y: b.y + by }),
@@ -26,7 +26,7 @@ fn grow(s: Shape, by: Int): Shape {
 }
 
 // Unqualified names mean this module's own.
-fn origin_area(): Int {
+fn origin_area(): I64 {
   let shapes = list.Cons(Dot(Point { x: 0, y: 0 }), list.Nil);
   list.sum(list.map(shapes, area)) + list.length(shapes)
 }

@@ -1,13 +1,14 @@
-// Float: 64-bit IEEE 754. It is written, read and printed as a hex float,
-// the format of C's printf("%a"), which shows every bit and loses none.
+// Float64, or F64 for short: 64-bit IEEE 754. `print` writes it the way C's
+// printf("%.17g") does: decimal, with enough digits that none are lost.
+// `x.hex` is the same number as a hex float, the sign always written.
 
-type Vec { x: Float, y: Float }
+type Vec { x: F64, y: F64 }
 
-fn dot(a: Vec, b: Vec): Float {
+fn dot(a: Vec, b: Vec): F64 {
   a.x * b.x + a.y * b.y
 }
 
-fn sum(xs: Array<Float>): Float {
+fn sum(xs: Array<F64>): F64 {
   var total = 0.0;
   var i = 0;
   while i < len(xs) {
@@ -18,7 +19,7 @@ fn sum(xs: Array<Float>): Float {
 }
 
 // Newton's method.
-fn sqrt(x: Float): Float {
+fn sqrt(x: F64): F64 {
   var guess = x;
   var i = 0;
   while i < 60 {
@@ -28,12 +29,13 @@ fn sqrt(x: Float): Float {
   guess
 }
 
-fn is_nan(x: Float): Bool {
+fn is_nan(x: F64): Bool {
   x != x
 }
 
 fn main() {
-  // Decimal literals.
+  // Decimal literals, printed as %.17g: 17 significant digits, trailing
+  // zeros dropped.
   print(1.0);
   print(0.5);
   print(0.1);
@@ -43,6 +45,19 @@ fn main() {
   print(1.5E-3);
   print(0.0);
   print(-0.0);
+  // Plain digits for exponents -4 to 16, e-notation outside that.
+  print(100000.0);
+  print(1e16);
+  print(1e17);
+  print(0.0001);
+  print(0.00001);
+  print(123456.789);
+  print(1e23);
+  print(-0x1.fffffffffffffp-1);
+  print(0x1.fffffffffffffp1023);
+  print(0x1p-1074);
+  // Exactly halfway between two 17-digit numbers: goes to the even one.
+  print(0x1p-25);
 
   // Hex float literals: hex digits, then `p` and a power of two.
   print(0x1p0);
@@ -51,15 +66,27 @@ fn main() {
   print(0x.8p1);
   print(0X1.P4);
   print(0x1.921fb54442d18p+1);
-  print(0x1.fffffffffffffp1023);
-  print(0x0.0000000000001p-1022);
-  print(0x1p-1074);
-  // More digits than fit are rounded to nearest, ties to even.
-  print(0x1.00000000000008p0);
-  print(0x1.00000000000018p0);
-  print(0x1.000000000000080001p0);
 
-  // Hex integers came along for the ride.
+  // .hex shows the bits. The value always has its sign; so does the
+  // exponent, except that a zero exponent is plain `p0`.
+  print(1.0.hex);
+  print((+1.0).hex);
+  print((1.0 / (-1.0 / 0.0)).hex);
+  print(+2 + +3);
+  print((-1.0).hex);
+  print(0.1.hex);
+  print(0.0.hex);
+  print((-0.0).hex);
+  print(0x1.921fb54442d18p+1.hex);
+  print(0x1.fffffffffffffp1023.hex);
+  print(0x0.0000000000001p-1022.hex);
+  print(0x1p-1074.hex);
+  // More digits than fit are rounded to nearest, ties to even.
+  print(0x1.00000000000008p0.hex);
+  print(0x1.00000000000018p0.hex);
+  print(0x1.000000000000080001p0.hex);
+
+  // Hex integers.
   print(0xff + 0x10);
 
   // Arithmetic and comparison.
@@ -76,41 +103,83 @@ fn main() {
   let half = fn(x) { x / 2.0 };
   print(half(3.0));
 
-  // Infinities and NaN.
+  // Infinities and NaN. nan never has a sign, in either form.
   print(1.0 / 0.0);
   print(-1.0 / 0.0);
   print(0.0 / 0.0);
+  print(-(0.0 / 0.0));
+  print((1.0 / 0.0).hex);
+  print((-1.0 / 0.0).hex);
+  print((0.0 / 0.0).hex);
+  print((-(0.0 / 0.0)).hex);
   print(is_nan(0.0 / 0.0));
   print(0x1.fffffffffffffp1023 * 2.0);
 
-  // To and from Int.
-  print(float(3));
-  print(float(-7) / 2.0);
-  print(int(2.75));
-  print(int(-2.75));
-  print(int(1e18));
-  print(float(9007199254740993));
+  // The two names of each number type are one type, and each name is also
+  // the conversion to it.
+  let a: Float64 = 1.5;
+  let b: F64 = a;
+  let n: Int64 = Int64(b * 2.0);
+  let m: I64 = n;
+  print(Float64(m) + b);
+  print(F64(3));
+  print(F64(-7) / 2.0);
+  print(I64(2.75));
+  print(I64(-2.75));
+  print(I64(1e18));
+  print(F64(9007199254740993));
 
-  // To and from text.
-  let text = hex(0.1);
-  print(text);
+  // F64(text) reads a number the way C's strtod does. Decimal first: what
+  // print writes always reads back as the same number.
+  print(F64("1.5"));
+  print(F64("0.1") == 0.1);
+  print(F64("0.10000000000000001") == 0.1);
+  print(F64("-2.5e-3"));
+  print(F64(".5"));
+  print(F64("5."));
+  print(F64("1E3"));
+  print(F64("9.9999999999999992e+22") == 1e23);
+  print(F64("4.9406564584124654e-324").hex);
+  print(F64("1.7976931348623157e+308").hex);
+  // Rounded to nearest, however many digits there are; a tie goes to even.
+  print(F64("9007199254740993"));
+  print(F64("9007199254740993.0000000000000000000000000000000000001"));
+  print(F64("1e400"));
+  print(F64("-1e400"));
+  print(F64("1e-400"));
+
+  // Hex floats, with or without the signs and the exponent.
+  let text = 0.1.hex;
   print(len(text));
-  print(float(text) == 0.1);
-  print(float("0x1.8p+1"));
-  print(float("-0x1p-3"));
-  print(float("0XA.8P0"));
-  print(float("0x.1"));
-  print(float("0x1.00000000000018p0"));
-  print(float("0x1p+1024"));
-  print(float("0x1p-1075"));
-  print(float("0x1.8p-1075"));
-  print(float("inf"));
-  print(float("-inf"));
-  print(float("nan"));
-  print(float(hex(-0.0)));
-  // Anything that is not a hex float reads as nan.
-  print(float("1.5"));
-  print(float("0x1.8p"));
-  print(float("0x1p0 "));
-  print(float(""));
+  print(F64(text) == 0.1);
+  print(F64("+0x1.8p+1"));
+  print(F64("0x1.8p1"));
+  print(F64("-0x1p-3"));
+  print(F64("0XA.8P0"));
+  print(F64("0x.1"));
+  print(F64("0x1.00000000000018p0").hex);
+  print(F64("0x1p+1024"));
+  print(F64("0x1p-1075"));
+  print(F64("0x1.8p-1075").hex);
+  print(F64((-0.0).hex));
+
+  // Infinity and NaN, in any case.
+  print(F64("inf"));
+  print(F64("-Infinity"));
+  print(F64("+INF").hex);
+  print(F64("NaN"));
+  print(F64("-nan(0x7ff)"));
+
+  // White space before the number is skipped, and whatever follows it is
+  // ignored.
+  print(F64("  \t42"));
+  print(F64("3.25 metres"));
+  print(F64("1e"));
+  print(F64("0x1p"));
+  print(F64("0xyz"));
+  // With no number at all, the answer is nan.
+  print(F64("metres"));
+  print(F64(""));
+  print(F64("."));
+  print(F64("-"));
 }

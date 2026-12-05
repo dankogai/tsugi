@@ -1,6 +1,6 @@
 type Box<T> { Box(T) }
 
-fn deeper<T>(x: T, n: Int): Int {
+fn deeper<T>(x: T, n: I64): I64 {
   if n == 0 { 0 } else { deeper(Box(x), n - 1) }
 }
 

@@ -1,1 +1,1 @@
-err_noreturn.tsugi:1:4: error: `f` must return Int, found Unit
+err_noreturn.tsugi:1:4: error: `f` must return Int64, found Unit

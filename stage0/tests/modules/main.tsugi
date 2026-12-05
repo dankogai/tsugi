@@ -12,11 +12,11 @@ fn describe(n: Named) {
 }
 
 // A local shadows a module of the same name.
-fn shadow(list: geometry.Point): Int {
+fn shadow(list: geometry.Point): I64 {
   list.x
 }
 
-fn double(n: Int): Int { n * 2 }
+fn double(n: I64): I64 { n * 2 }
 
 fn main() {
   let origin = geometry.Point { x: 0, y: 0 };

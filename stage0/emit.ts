@@ -1,9 +1,9 @@
 // Checked AST -> WAT text. No optimization.
 //
 // Representation:
-//   Int     i64
+//   Int64   i64
 //   Bool    i32
-//   Float   f64
+//   Float64 f64
 //   Bytes   (ref $Bytes), a GC array of i8
 //   Array   (ref $Array<T>), a GC array of T's representation
 //   record  (ref $T), a struct with one mutable field per field
@@ -18,7 +18,7 @@
 //
 // Generics are monomorphized: starting from `main`, every distinct
 // instantiation of a generic function or type that is reached gets its own
-// copy, named like `$length<Int>` or `$Pair<Int|Bytes>`. Nothing that is
+// copy, named like `$length<Int64>` or `$Pair<Int64|Bytes>`. Nothing that is
 // unreachable from `main` is emitted.
 //
 // Reference-typed locals are declared nullable (wasm needs a default value)
@@ -80,11 +80,11 @@ function depth(t: Type): number {
 function mangle(t: Type): string {
   switch (t.k) {
     case "int":
-      return "Int";
+      return "Int64";
     case "bool":
       return "Bool";
     case "float":
-      return "Float";
+      return "Float64";
     case "bytes":
       return "Bytes";
     case "array":
@@ -257,7 +257,7 @@ export function emit(program: Program, info: Info): string {
   }
 
   // Operations on Bytes and on each array type are wasm functions written
-  // out on first use, named like `$Bytes.concat` or `$Array<Int>.get`.
+  // out on first use, named like `$Bytes.concat` or `$Array<Int64>.get`.
   const helpers = new Map<string, string>();
 
   function helper(t: Type, op: string): string {
@@ -496,21 +496,16 @@ export function emit(program: Program, info: Info): string {
           if (e.direct === "bytes") {
             return "(call " + helper(ty, "from") + args + ")";
           }
-          if (!["print", "float", "int", "hex"].includes(e.direct)) {
+          if (e.direct !== "print") {
             const targs = e.targs!.map((t) => subst(t, w.env));
             return "(call " + fnRef(e.direct, targs, e.pos) + args + ")";
           }
           const t = typeOf(e.args[0]);
-          if (e.direct === "float") {
-            return t.k === "int"
-              ? "(f64.convert_i64_s" + args + ")"
-              : "(call $%rt.float_parse" + args + ")";
-          }
-          // Traps on NaN and on anything outside the range of Int.
-          if (e.direct === "int") return "(i64.trunc_f64_s" + args + ")";
-          if (e.direct === "hex") return "(call $%rt.float_hex" + args + ")";
           if (t.k === "float") {
-            return "(call $%rt.print_bytes (call $%rt.float_hex" + args + "))";
+            // Decimal text is the work of `decimal` in core.tsugi.
+            return "(call $%rt.print_bytes (call " +
+              fnRef("core.decimal", [], e.pos) + " (i64.reinterpret_f64" +
+              args + ")))";
           }
           if (t.k === "int") return "(call $%rt.print_int" + args + ")";
           if (t.k === "bytes") return "(call $%rt.print_bytes" + args + ")";
@@ -556,6 +551,18 @@ export function emit(program: Program, info: Info): string {
           return "(struct.new " + struct + " " + alloc + ")";
         }
         case "ctor":
+          // Traps on NaN and on anything outside the range of Int64.
+          if (e.conv === "Int64") {
+            return "(i64.trunc_f64_s " + expr(e.args[0]) + ")";
+          }
+          if (e.conv === "Float64") {
+            // Reading text is the work of `parse` in core.tsugi, which
+            // answers with the bits of the number.
+            return typeOf(e.args[0]).k === "int"
+              ? "(f64.convert_i64_s " + expr(e.args[0]) + ")"
+              : "(f64.reinterpret_i64 (call " +
+                fnRef("core.parse", [], e.pos) + " " + expr(e.args[0]) + "))";
+          }
           return "(struct.new " + ctorStruct(ty, e.ctor!) + " " +
             e.args.map(expr).join(" ") + ")";
         case "record": {
@@ -581,6 +588,7 @@ export function emit(program: Program, info: Info): string {
             return fnValue(e.fn, targs, e.pos);
           }
           const t = typeOf(e.e);
+          if (t.k === "float") return "(call $%rt.float_hex " + expr(e.e) + ")";
           return "(struct.get " + heapType(t) + " " + fieldIndex(t, e.name) +
             " " + expr(e.e) + ")";
         }
@@ -591,6 +599,7 @@ export function emit(program: Program, info: Info): string {
           return "(call " + helper(typeOf(e.e), "get") + " " + expr(e.e) +
             " " + expr(e.i) + ")";
         case "unary":
+          if (e.op === "+") return expr(e.e);
           if (e.op === "-" && ty.k === "float") {
             return "(f64.neg " + expr(e.e) + ")";
           }

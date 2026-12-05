@@ -1,1 +1,1 @@
-err_floatmod.tsugi:2:13: error: `%` is not defined for Float
+err_floatmod.tsugi:2:13: error: `%` is not defined for Float64

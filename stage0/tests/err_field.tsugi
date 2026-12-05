@@ -1,4 +1,4 @@
-type Point { x: Int, y: Int }
+type Point { x: I64, y: I64 }
 
 fn main() {
   let p = Point { x: 1 };

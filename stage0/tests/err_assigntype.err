@@ -1,1 +1,1 @@
-err_assigntype.tsugi:3:11: error: assigned value must be Int, found Bytes
+err_assigntype.tsugi:3:11: error: assigned value must be Int64, found Bytes

@@ -2,7 +2,7 @@
 
 type List<T> { Nil, Cons(T, List<T>) }
 
-fn sum(xs: Array<Int>, i: Int): Int {
+fn sum(xs: Array<I64>, i: I64): I64 {
   if i == len(xs) { 0 } else { xs[i] + sum(xs, i + 1) }
 }
 
@@ -10,7 +10,7 @@ fn map<A, B>(xs: Array<A>, f: fn(A): B): Array<B> {
   array(len(xs), fn(i) { f(xs[i]) })
 }
 
-fn each<T>(xs: Array<T>, i: Int, f: fn(T)) {
+fn each<T>(xs: Array<T>, i: I64, f: fn(T)) {
   if i < len(xs) {
     f(xs[i]);
     each(xs, i + 1, f);
@@ -24,13 +24,13 @@ fn to_array<T>(l: List<T>): Array<T> {
   }
 }
 
-// Decimal digits of a non-negative Int.
-fn digits(n: Int): Bytes {
+// Decimal digits of a non-negative I64.
+fn digits(n: I64): Bytes {
   let last = bytes([48 + n % 10]);
   if n < 10 { last } else { digits(n / 10) ++ last }
 }
 
-fn join(parts: Array<Bytes>, sep: Bytes, i: Int): Bytes {
+fn join(parts: Array<Bytes>, sep: Bytes, i: I64): Bytes {
   if i == len(parts) {
     ""
   } else if i == 0 {
@@ -54,7 +54,7 @@ fn main() {
   print(sum(xs ++ [10, 20], 0));
   print(sum(slice(xs, 1, 3), 0));
   print(len(slice(xs, 2, 2)));
-  let empty: Array<Int> = [];
+  let empty: Array<I64> = [];
   print(len(empty ++ empty));
 
   let squares = map(xs, fn(x) { x * x });
@@ -67,7 +67,7 @@ fn main() {
   print(len(grid[1]));
   print(grid[1][2]);
   print([true, false][1]);
-  let fs = [fn(x: Int): Int { x + 1 }, fn(x) { x * 100 }];
+  let fs = [fn(x: I64): I64 { x + 1 }, fn(x) { x * 100 }];
   print(fs[1](fs[0](2)));
 
   // Bytes are bytes: a literal is the UTF-8 encoding of its text.

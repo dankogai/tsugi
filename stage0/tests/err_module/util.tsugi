@@ -1,6 +1,6 @@
-type Wrap { value: Int }
+type Wrap { value: I64 }
 
-fn twice(n: Int): Int {
+fn twice(n: I64): I64 {
   let w = Wrap { value: n };
   w.valu + w.value
 }

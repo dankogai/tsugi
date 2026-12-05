@@ -41,7 +41,7 @@ fn each<T>(l: List<T>, f: fn(T)) {
   }
 }
 
-fn range(from: Int, to: Int): List<Int> {
+fn range(from: I64, to: I64): List<I64> {
   if from >= to { Nil } else { Cons(from, range(from + 1, to)) }
 }
 
@@ -49,12 +49,12 @@ fn compose<A, B, C>(f: fn(A): B, g: fn(B): C): fn(A): C {
   fn(x) { g(f(x)) }
 }
 
-fn adder(n: Int): fn(Int): Int {
+fn adder(n: I64): fn(I64): I64 {
   fn(x) { x + n }
 }
 
 // Curried: a function returning a function returning a function.
-fn add3(a: Int): fn(Int): fn(Int): Int {
+fn add3(a: I64): fn(I64): fn(I64): I64 {
   fn(b) { fn(c) { a + b + c } }
 }
 
@@ -62,11 +62,11 @@ fn twice<T>(f: fn(T): T): fn(T): T {
   compose(f, f)
 }
 
-fn double(x: Int): Int {
+fn double(x: I64): I64 {
   x * 2
 }
 
-fn is_even(x: Int): Bool {
+fn is_even(x: I64): Bool {
   x % 2 == 0
 }
 
@@ -78,7 +78,7 @@ fn constant<T>(x: T): fn(): T {
   fn() { x }
 }
 
-fn show(x: Int) {
+fn show(x: I64) {
   print(x);
 }
 
@@ -97,7 +97,7 @@ fn main() {
 
   // Closures capture by value, at any depth.
   let base = 100;
-  let add_base = fn(x: Int): Int { x + base };
+  let add_base = fn(x: I64): I64 { x + base };
   print(add_base(1));
   print(adder(10)(5));
   print(add3(1)(2)(3));
@@ -109,11 +109,11 @@ fn main() {
 
   // A lambda inside a lambda reaches variables two levels out.
   let scale = 3;
-  let table = map(xs, fn(x) { fn(y: Int): Int { x * y * scale } });
+  let table = map(xs, fn(x) { fn(y: I64): I64 { x * y * scale } });
   each(map(table, fn(f) { f(10) }), show);
 
   // Function values in data structures and as match results.
-  let pick = fn(o: Option<Int>): fn(Int): Int {
+  let pick = fn(o: Option<I64>): fn(I64): I64 {
     match o {
       Some(n) => adder(n),
       None => double,

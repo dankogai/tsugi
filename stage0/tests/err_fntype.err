@@ -1,1 +1,1 @@
-err_fntype.tsugi:6:21: error: function body must be Int, found Bool
+err_fntype.tsugi:6:21: error: function body must be Int64, found Bool

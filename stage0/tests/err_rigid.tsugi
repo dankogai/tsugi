@@ -1,4 +1,4 @@
-fn bad<T>(x: T): Int {
+fn bad<T>(x: T): I64 {
   x + 1
 }
 

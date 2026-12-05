@@ -63,16 +63,33 @@ type Scope = { level: number; vars: Map<string, Binding> };
 
 // `String` is held back for a Unicode-aware string type that does not exist
 // yet; until then text is `Bytes`.
-const BUILTIN_TYPES = ["Int", "Bool", "Float", "Bytes", "Array", "String"];
+const BUILTIN_TYPES = [
+  "Bool",
+  "Bytes",
+  "Array",
+  "String",
+  "Int",
+  "Float",
+  "Int64",
+  "I64",
+  "Float64",
+  "F64",
+];
+// The number types say their size: `Int64` and `Float64`, with `I64` and
+// `F64` as shorter names for the same two types. Each name also converts to
+// that type when written like a constructor: `F64(n)`.
+const INT_NAMES = ["Int64", "I64"];
+const FLOAT_NAMES = ["Float64", "F64"];
+const UNSIZED: Record<string, string> = {
+  Int: "there is no `Int` type; use `I64` (`Int64`)",
+  Float: "there is no `Float` type; use `F64` (`Float64`)",
+};
 const BUILTIN_FNS = [
   "print",
   "len",
   "slice",
   "array",
   "bytes",
-  "float",
-  "int",
-  "hex",
 ];
 const NO_STRING = "there is no `String` type yet; use `Bytes`";
 const INT_MAX = 9223372036854775807n;
@@ -217,9 +234,10 @@ function resolveType(
     const args = t.args.map((a) => resolveType(info, mod, tparams, a));
     ty = { k: "adt", name: full, args };
   } else if (tparams.includes(t.name)) ty = { k: "param", name: t.name };
-  else if (t.name === "Int") ty = INT;
+  else if (INT_NAMES.includes(t.name)) ty = INT;
+  else if (FLOAT_NAMES.includes(t.name)) ty = FLOAT;
+  else if (UNSIZED[t.name] !== undefined) fail(t.pos, UNSIZED[t.name]);
   else if (t.name === "Bool") ty = BOOL;
-  else if (t.name === "Float") ty = FLOAT;
   else if (t.name === "Bytes") ty = BYTES;
   else if (t.name === "String") fail(t.pos, NO_STRING);
   else if (t.name === "Array") {
@@ -250,6 +268,7 @@ export function check(program: Program): Info {
   // Declare every type name first so constructors can refer to any of them.
   for (const d of program.types) {
     if (d.short === "String") fail(d.pos, NO_STRING);
+    if (UNSIZED[d.short] !== undefined) fail(d.pos, UNSIZED[d.short]);
     if (BUILTIN_TYPES.includes(d.short)) {
       fail(d.pos, "`" + d.short + "` is a built-in type");
     }
@@ -278,6 +297,9 @@ export function check(program: Program): Info {
       fail(d.pos, "type `" + d.name + "` has no constructors");
     }
     for (const c of d.ctors) {
+      if (BUILTIN_TYPES.includes(c.name)) {
+        fail(c.pos, "`" + c.name + "` is a built-in type");
+      }
       const full = qualify(d.mod.name, c.name);
       if (info.ctors.has(full)) {
         fail(c.pos, "constructor `" + c.name + "` is defined twice");
@@ -431,6 +453,8 @@ function checkFn(f: FnDecl, info: Info) {
     if (t.k === "meta") {
       fail(pos, "cannot infer the type of the value before `." + name + "`");
     }
+    // The one built-in property: a Float64 as hex float text.
+    if (t.k === "float" && name === "hex") return BYTES;
     const adt = t.k === "adt" ? info.adts.get(t.name)! : undefined;
     if (adt === undefined || t.k !== "adt" || adt.fields === undefined) {
       fail(pos, "a value of type " + showType(t) + " has no fields");
@@ -581,28 +605,6 @@ function checkFn(f: FnDecl, info: Info) {
           e.direct = name;
           return { k: "array", elem };
         }
-        // float(n) converts an Int; float(text) reads a hex float.
-        if (name === "float") {
-          if (e.args.length !== 1) fail(e.pos, "`float` takes 1 argument");
-          const t = prune(expr(e.args[0]));
-          if (t.k === "meta") {
-            fail(e.args[0].pos, "cannot infer the type of this argument");
-          }
-          if (t.k !== "int" && t.k !== "bytes") {
-            fail(
-              e.args[0].pos,
-              "argument 1 of `float` must be Int or Bytes, found " +
-                showType(t),
-            );
-          }
-          e.direct = name;
-          return FLOAT;
-        }
-        if (name === "int" || name === "hex") {
-          args(e.pos, "`" + name + "`", e.args, [FLOAT]);
-          e.direct = name;
-          return name === "int" ? INT : BYTES;
-        }
         if (name === "bytes") {
           args(e.pos, "`bytes`", e.args, [{ k: "array", elem: INT }]);
           e.direct = name;
@@ -676,6 +678,31 @@ function checkFn(f: FnDecl, info: Info) {
         return { k: "fn", params, ret };
       }
       case "ctor": {
+        // F64(n) converts an integer and F64(text) reads a number, the way
+        // C's strtod does; I64(x) drops the fraction of a float.
+        if (e.mod === undefined && FLOAT_NAMES.includes(e.name)) {
+          if (e.args.length !== 1) {
+            fail(e.pos, "`" + e.name + "` takes 1 argument");
+          }
+          const t = prune(expr(e.args[0]));
+          if (t.k === "meta") {
+            fail(e.args[0].pos, "cannot infer the type of this argument");
+          }
+          if (t.k !== "int" && t.k !== "bytes") {
+            fail(
+              e.args[0].pos,
+              "argument 1 of `" + e.name + "` must be Int64 or Bytes, found " +
+                showType(t),
+            );
+          }
+          e.conv = "Float64";
+          return FLOAT;
+        }
+        if (e.mod === undefined && INT_NAMES.includes(e.name)) {
+          args(e.pos, "`" + e.name + "`", e.args, [FLOAT]);
+          e.conv = "Int64";
+          return INT;
+        }
         const full = fullName(mod, e.mod, e.name, e.pos);
         const c = info.ctors.get(full);
         if (c === undefined) {
@@ -704,14 +731,15 @@ function checkFn(f: FnDecl, info: Info) {
         return t.k === "array" ? t.elem : INT;
       }
       case "unary":
-        if (e.op === "-") {
+        if (e.op === "-" || e.op === "+") {
           const t = prune(expr(e.e));
           // With nothing else to go on, a number is an Int.
           if (t.k === "meta") unify(t, INT);
           else if (t.k !== "int" && t.k !== "float") {
             fail(
               e.e.pos,
-              "operand of `-` must be Int or Float, found " + showType(t),
+              "operand of `" + e.op + "` must be Int64 or Float64, found " +
+                showType(t),
             );
           }
           return prune(t);
@@ -753,18 +781,24 @@ function checkFn(f: FnDecl, info: Info) {
           // if it cannot either, they are Ints.
           const r = prune(expr(e.r));
           if (r.k !== "float" && !unify(r, INT)) {
-            fail(e.r.pos, what + " must be Int or Float, found " + showType(r));
+            fail(
+              e.r.pos,
+              what + " must be Int64 or Float64, found " + showType(r),
+            );
           }
           unify(l, r);
           l = prune(l);
         } else {
           if (l.k !== "int" && l.k !== "float") {
-            fail(e.l.pos, what + " must be Int or Float, found " + showType(l));
+            fail(
+              e.l.pos,
+              what + " must be Int64 or Float64, found " + showType(l),
+            );
           }
           expect(e.r, l, what);
         }
         if (e.op === "%" && l.k === "float") {
-          fail(e.pos, "`%` is not defined for Float");
+          fail(e.pos, "`%` is not defined for Float64");
         }
         return ["<", "<=", ">", ">="].includes(e.op) ? BOOL : l;
       }
@@ -884,7 +918,11 @@ function checkFn(f: FnDecl, info: Info) {
           expect(target.i, INT, "index");
           expect(e.value, t.k === "array" ? t.elem : INT, "assigned value");
         } else if (target.k === "field") {
-          const t = field(prune(expr(target.e)), target.name, target.namePos);
+          const base = prune(expr(target.e));
+          const t = field(base, target.name, target.namePos);
+          if (base.k !== "adt") {
+            fail(target.namePos, "`" + target.name + "` cannot be assigned to");
+          }
           expect(e.value, t, "assigned value");
         }
         return UNIT;

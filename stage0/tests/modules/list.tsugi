@@ -1,6 +1,6 @@
 type List<T> { Nil, Cons(T, List<T>) }
 
-fn length<T>(l: List<T>): Int {
+fn length<T>(l: List<T>): I64 {
   match l {
     Nil => 0,
     Cons(_, rest) => 1 + length(rest),
@@ -14,7 +14,7 @@ fn map<A, B>(l: List<A>, f: fn(A): B): List<B> {
   }
 }
 
-fn sum(l: List<Int>): Int {
+fn sum(l: List<I64>): I64 {
   match l {
     Nil => 0,
     Cons(x, rest) => x + sum(rest),

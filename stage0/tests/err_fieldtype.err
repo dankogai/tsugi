@@ -1,1 +1,1 @@
-err_fieldtype.tsugi:5:9: error: assigned value must be Int, found Bool
+err_fieldtype.tsugi:5:9: error: assigned value must be Int64, found Bool

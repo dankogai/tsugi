@@ -5,6 +5,15 @@ import { emit } from "./emit.ts";
 import { lex } from "./lexer.ts";
 import { parse } from "./parser.ts";
 
+// core.tsugi sits next to the compiler and is part of every program.
+let core: string | undefined = undefined;
+function coreSource(): string {
+  if (core === undefined) {
+    core = Deno.readTextFileSync(new URL("./core.tsugi", import.meta.url));
+  }
+  return core;
+}
+
 // How the compiler gets at source files; undefined means there is none.
 export type Read = (path: string) => string | undefined;
 
@@ -21,6 +30,9 @@ export function load(path: string, read: Read): Program {
     program.types.push(...parsed.types);
     program.fns.push(...parsed.fns);
     for (const imp of parsed.imports) {
+      if (imp.name === "core") {
+        fail(imp.pos, "`core` is the compiler's own module");
+      }
       if (imp.name === root) {
         fail(imp.pos, "cannot import `" + root + "`: it is the main file");
       }
@@ -40,6 +52,7 @@ export function load(path: string, read: Read): Program {
     fail({ line: 1, col: 1, file: path }, "cannot read this file");
   }
   add(path, "", src);
+  add("core.tsugi", "core", coreSource());
   return program;
 }
 

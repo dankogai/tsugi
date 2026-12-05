@@ -1,1 +1,1 @@
-err_return.tsugi:2:15: error: `return` needs a value of type Int
+err_return.tsugi:2:15: error: `return` needs a value of type Int64

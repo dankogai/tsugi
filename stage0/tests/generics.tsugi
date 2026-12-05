@@ -13,7 +13,7 @@ type Pair<A, B> {
   Pair(A, B),
 }
 
-fn length<T>(l: List<T>): Int {
+fn length<T>(l: List<T>): I64 {
   match l {
     Nil => 0,
     Cons(_, rest) => 1 + length(rest),
@@ -72,7 +72,7 @@ fn id<T>(x: T): T {
   x
 }
 
-fn sum(l: List<Int>): Int {
+fn sum(l: List<I64>): I64 {
   match l {
     Nil => 0,
     Cons(x, rest) => x + sum(rest),

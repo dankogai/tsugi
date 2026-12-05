@@ -5,12 +5,12 @@ algebraic data types and pattern matching, compiled to WebAssembly.
 
 ```
 type Expr {
-  Num(Int),
+  Num(I64),
   Add(Expr, Expr),
   Neg(Expr),
 }
 
-fn eval(e: Expr): Int {
+fn eval(e: Expr): I64 {
   match e {
     Num(n)    => n,
     Add(a, b) => eval(a) + eval(b),
@@ -63,36 +63,50 @@ deno task test                            # golden tests in tests/
 | `parser.ts`  | tokens to AST (`ast.ts`), recursive descent            |
 | `check.ts`   | name resolution, type inference, match exhaustiveness  |
 | `emit.ts`    | checked AST to WAT: monomorphization, closure lifting  |
-| `runtime.ts` | hand-written WAT prelude: `print`, hex float text      |
+| `runtime.ts` | hand-written WAT prelude: `print`, `.hex`              |
+| `core.tsugi` | runtime written in tsugi: floats to and from text      |
 | `compile.ts` | module loading, the pipeline, a minimal WASI host      |
 
 ### What the language has so far
 
-- `Int` (64-bit), `Bool`; integer literals may be hex (`0xff`)
-- `Float` (64-bit IEEE 754), with `+ - * /` and comparisons. `Int` and
-  `Float` never mix: convert with `float(n)` and `int(x)` (which drops the
-  fraction and traps on NaN or a value out of range)
+- number types state their size: `Int64` and `Float64` (IEEE 754), with
+  `I64` and `F64` as built-in shorter names for the same two types. There is
+  no `Int` or `Float`. Integer literals may be hex (`0xff`)
+- `+ - * /`, comparisons and `==` on both (`%` on `Int64` only). The two
+  never mix: convert with `F64(n)` and `I64(x)`, or `Float64(n)` and
+  `Int64(x)`; to an integer drops the fraction, and traps on NaN or a value
+  out of range
 - float literals in decimal (`1.5`, `6.02e23`) or as C hex floats
   (`0x1.8p1`, hex digits then a power of two), rounded to nearest, ties to even
-- floats as text use the format of C's `printf("%a")`, such as `0x1.8p+1`,
-  `-0x1p-3`, `0x0.0000000000001p-1022`, `inf`, `nan`: `print(x)` and `hex(x)`
-  write it and `float(text)` reads it back, bit for bit. Text that is not a
-  hex float reads as `nan`
+- `print(x)` writes a float the way C's `printf("%.17g")` does: decimal, and
+  with enough digits to be lossless (`0.1` prints as `0.10000000000000001`)
+- `x.hex` is the float as hex float text. The value always has its sign,
+  and so does the exponent unless it is zero: `+0x1.8p+1`, `-0x1p-3`,
+  `+0x1p0`, `-0x0p0`
+- `F64(text)` reads a float the way C's `strtod` does: optional white space
+  and sign, then decimal (`1.5`, `.5`, `1e-3`), a hex float (`0x1.8p1`),
+  `inf`/`infinity` or `nan` in any case; whatever follows the number is
+  ignored. The result is the nearest float, ties to even, so text from
+  `print` or `.hex` reads back as the same number. Text with no number in it
+  reads as `nan` (where `strtod` returns 0 and reports it another way)
+- `nan` is written `nan` in both forms, never with a sign; infinity is `inf`
+  and `-inf` in decimal, `+inf` and `-inf` in hex
+- `Bool`
 - `Bytes`, a sequence of bytes. A literal such as `"次"` is the UTF-8
   encoding of its text (three bytes here), and `\xNN` writes any byte. There
   is deliberately no `String` yet: the name is reserved for a Unicode-aware
   type, and until that exists text is just bytes
 - `Array<T>`, written `[1, 2, 3]`
-- on both `Bytes` and arrays: `len(x)`, `x[i]` (an `Int` in 0..255 for
+- on both `Bytes` and arrays: `len(x)`, `x[i]` (an `I64` in 0..255 for
   `Bytes`), `slice(x, from, to)` and `a ++ b`. A bad index or range traps
 - `array(n, fn(i) { ... })` builds an array from its indices, and
-  `bytes(xs)` turns an `Array<Int>` of byte values into `Bytes`
-- `==` and `!=` on `Int`, `Bool`, `Float` and `Bytes`
+  `bytes(xs)` turns an `Array<I64>` of byte values into `Bytes`
+- `==` and `!=` on `I64`, `Bool`, `F64` and `Bytes`
 - mutation: `var x = 0;` declares a variable that `x = x + 1;` can assign
   to (`let` stays immutable), and `xs[i] = v;` stores into an `Array` or
   `Bytes`. Those two are references: assigning through one name is seen
   through every other, and `++` and `slice` always make a new one
-- records: `type Point { x: Int, y: Int }` declares one, `Point { x: 1, y: 2 }`
+- records: `type Point { x: I64, y: I64 }` declares one, `Point { x: 1, y: 2 }`
   builds one (fields in any order, all required), `p.x` reads a field and
   `p.x = 3;` assigns one. Records can be generic, as in
   `type Pair<A, B> { first: A, second: B }`, and like arrays are references
@@ -105,16 +119,16 @@ deno task test                            # golden tests in tests/
 - `return` and `return value`, which leave the innermost function or lambda
 - functions with typed parameters; `let` with inferred or annotated type
 - generic types and functions (`type List<T> { Nil, Cons(T, List<T>) }`,
-  `fn length<T>(l: List<T>): Int`); type arguments are always inferred, and
-  an annotation such as `let xs: List<Int> = Nil;` settles the rare case
+  `fn length<T>(l: List<T>): I64`); type arguments are always inferred, and
+  an annotation such as `let xs: List<I64> = Nil;` settles the rare case
   where nothing else does
-- first-class functions: types are written `fn(Int, Int): Bool`, lambdas
+- first-class functions: types are written `fn(I64, I64): Bool`, lambdas
   `fn(x) { x + 1 }` with parameter and return types inferred or annotated,
   and top-level functions (generic ones too) can be passed by name
 - blocks, `if`/`else` and `match` as expressions
 - ADTs with positional fields; nested, literal and wildcard patterns
 - arithmetic, comparison and short-circuit boolean operators
-- `print` for `Int`, `Bool`, `Float` and `Bytes` (written out as they are)
+- `print` for `I64`, `Bool`, `F64` and `Bytes` (written out as they are)
 
 ### Not yet
 
@@ -132,6 +146,7 @@ deno task test                            # golden tests in tests/
 - record patterns in `match`, and constructors with named fields
 - private declarations (everything in a module is visible to its importers),
   nested module paths, and importing names so they can be used unqualified
-- decimal text for floats at run time (printing `0.1` as `0.1`, or reading
-  it); `%` and math functions such as `sqrt` on `Float`
+- the shortest decimal that reads back (`0.1` rather than
+  `0.10000000000000001`); `%` and math functions such as `sqrt` on
+  `Float64`; number types of other sizes
 - full exhaustiveness checking: nested patterns currently need a catch-all arm

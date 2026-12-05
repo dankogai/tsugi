@@ -1,0 +1,5 @@
+import core;
+
+fn main() {
+  print(core.decimal(0));
+}

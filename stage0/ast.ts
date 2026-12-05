@@ -86,11 +86,11 @@ export function showType(t: Type): string {
   t = prune(t);
   switch (t.k) {
     case "int":
-      return "Int";
+      return "Int64";
     case "bool":
       return "Bool";
     case "float":
-      return "Float";
+      return "Float64";
     case "bytes":
       return "Bytes";
     case "array":
@@ -187,6 +187,9 @@ export type Expr =
       args: Expr[];
       adt?: string;
       ctor?: string; // full name, set by the checker
+      // Set instead of `ctor` when this is a number conversion such as
+      // `F64(n)`: the type converted to, "Int64" or "Float64".
+      conv?: string;
     }
     // `Point { x: 1, y: 2 }`; adt is the record type's full name
     | {

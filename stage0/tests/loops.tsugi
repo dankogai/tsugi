@@ -2,7 +2,7 @@
 
 type Option<T> { None, Some(T) }
 
-fn sum_to(n: Int): Int {
+fn sum_to(n: I64): I64 {
   var total = 0;
   var i = 1;
   while i <= n {
@@ -13,7 +13,7 @@ fn sum_to(n: Int): Int {
 }
 
 // Early return out of a loop, and a block that ends in `return`.
-fn find(xs: Array<Int>, want: Int): Option<Int> {
+fn find(xs: Array<I64>, want: I64): Option<I64> {
   var i = 0;
   while i < len(xs) {
     if xs[i] == want {
@@ -24,13 +24,13 @@ fn find(xs: Array<Int>, want: Int): Option<Int> {
   return None;
 }
 
-fn sign(n: Int): Int {
+fn sign(n: I64): I64 {
   if n < 0 { return 0 - 1; }
   if n == 0 { 0 } else { return 1; }
 }
 
 // `return` where a value is expected.
-fn clamp(n: Int): Int {
+fn clamp(n: I64): I64 {
   let low = if n < 0 { return 0 } else { n };
   match low > 100 {
     true => return 100,
@@ -38,7 +38,7 @@ fn clamp(n: Int): Int {
   }
 }
 
-fn skip_odd_until(limit: Int): Int {
+fn skip_odd_until(limit: I64): I64 {
   var i = 0;
   var total = 0;
   while true {
@@ -50,7 +50,7 @@ fn skip_odd_until(limit: Int): Int {
   total
 }
 
-fn nested(): Int {
+fn nested(): I64 {
   var count = 0;
   var i = 0;
   while i < 5 {
@@ -66,7 +66,7 @@ fn nested(): Int {
 }
 
 // Arrays and Bytes can be assigned to, and are shared, not copied.
-fn fill(xs: Array<Int>, v: Int) {
+fn fill(xs: Array<I64>, v: I64) {
   var i = 0;
   while i < len(xs) {
     xs[i] = v;
@@ -88,7 +88,7 @@ fn reverse<T>(xs: Array<T>): Array<T> {
   out
 }
 
-fn digits(n: Int): Bytes {
+fn digits(n: I64): Bytes {
   var out = "";
   var rest = n;
   while true {
@@ -99,7 +99,7 @@ fn digits(n: Int): Bytes {
   out
 }
 
-fn log(n: Int) {
+fn log(n: I64) {
   if n == 0 { return; }
   print(n);
 }
@@ -140,7 +140,7 @@ fn main() {
   log(3);
 
   // `return` inside a lambda leaves the lambda only.
-  let abs = fn(x: Int): Int {
+  let abs = fn(x: I64): I64 {
     if x < 0 { return 0 - x; }
     x
   };
@@ -149,7 +149,7 @@ fn main() {
   // A `let` copy of a `var` can be captured.
   var n = 10;
   let snapshot = n;
-  let add = fn(x: Int): Int { x + snapshot };
+  let add = fn(x: I64): I64 { x + snapshot };
   n = 20;
   print(add(1) + n);
 }

@@ -1,4 +1,4 @@
-fn apply(f: fn(Int): Int, x: Int): Int {
+fn apply(f: fn(I64): I64, x: I64): I64 {
   f(x)
 }
 

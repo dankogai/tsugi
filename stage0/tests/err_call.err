@@ -1,1 +1,1 @@
-err_call.tsugi:3:3: error: cannot call a value of type Int
+err_call.tsugi:3:3: error: cannot call a value of type Int64

@@ -1,8 +1,8 @@
-fn fact(n: Int): Int {
+fn fact(n: I64): I64 {
   if n <= 1 { 1 } else { n * fact(n - 1) }
 }
 
-fn fib(n: Int): Int {
+fn fib(n: I64): I64 {
   match n {
     0 => 0,
     1 => 1,
@@ -10,7 +10,7 @@ fn fib(n: Int): Int {
   }
 }
 
-fn classify(n: Int): Bytes {
+fn classify(n: I64): Bytes {
   if n < 0 {
     "negative"
   } else if n == 0 {
@@ -46,7 +46,7 @@ fn main() {
   print(true || loud(false));
   let x = 1;
   let x = x + 1;
-  let y: Int = { let x = x * 10; x + 1 };
+  let y: I64 = { let x = x * 10; x + 1 };
   print(x);
   print(y);
   if y > 20 { print("big"); }

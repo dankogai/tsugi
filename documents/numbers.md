@@ -123,16 +123,16 @@ fn main() {
 ## Floats as text
 
 A float has two written forms: decimal, which is what `print` gives, and
-hexadecimal, which is what `.hex` gives. `F64(text)` reads either.
+hexadecimal, which is what `.hex()` gives. `F64(text)` reads either.
 
 ```tsugi
 fn main() {
   let x = 0.1;
   print(x);
-  print(x.hex);
+  print(x.hex());
   print(F64("0.1") == x);
   print(F64("0.10000000000000001") == x);
-  print(F64(x.hex) == x);
+  print(F64(x.hex()) == x);
 }
 ```
 
@@ -177,9 +177,9 @@ The digits are honest rather than pretty: `0.1` is not exactly one tenth, and
 seventeen digits show it. Printing the shortest text that reads back, `0.1`,
 is not done yet.
 
-### Hexadecimal: `x.hex`
+### Hexadecimal: `x.hex()`
 
-`x.hex` is a `Bytes` holding the float as a hex float. Nothing is rounded;
+`x.hex()` is a `Bytes` holding the float as a hex float. Nothing is rounded;
 the digits are the bits.
 
 - The value always has a sign, `+` or `-`.
@@ -189,7 +189,7 @@ the digits are the bits.
 - Then `p` and the power of two in decimal. The exponent has a sign too,
   unless it is zero, which is written just `p0`.
 
-| Value                  | `.hex`                        |
+| Value                  | `.hex()`                        |
 | ---------------------- | ----------------------------- |
 | `1.0`                  | `+0x1p0`                      |
 | `-1.0`                 | `-0x1p0`                      |
@@ -204,8 +204,8 @@ the digits are the bits.
 | `-1.0 / 0.0`           | `-inf`                        |
 | `0.0 / 0.0`            | `nan`                         |
 
-`.hex` binds tighter than a minus sign, so write `(-1.0).hex`, not
-`-1.0.hex`.
+`.hex()` binds tighter than a minus sign, so write `(-1.0).hex()`, not
+`-1.0.hex()`.
 
 ### `nan`
 

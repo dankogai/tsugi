@@ -1,1 +1,1 @@
-err_hexassign.tsugi:3:5: error: `hex` cannot be assigned to
+err_hexassign.tsugi:3:5: error: a value of type Float64 has no fields

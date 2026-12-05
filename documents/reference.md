@@ -345,8 +345,8 @@ From loosest to tightest binding:
 
 Binary operators of one level group left to right, except comparisons,
 which cannot be chained at all: `a < b < c` is an error. Both operands of a binary operator have the same type; nothing is
-converted implicitly. Postfix forms bind tighter than unary ones, so `-x.hex`
-means `-(x.hex)`.
+converted implicitly. Postfix forms bind tighter than unary ones, so `-x.hex()`
+means `-(x.hex())`.
 
 Operands, arguments and elements are evaluated left to right. The fields of a
 record are evaluated in the order they are written.
@@ -403,8 +403,21 @@ There are no patterns for floats, `Bytes`, arrays or records; a value of type
 ## Function values
 
 - A function type is written `fn(A, B): R`.
-- A top-level function is a value when named without calling it, including a
-  generic one, which is then used at whatever type the context requires.
+- A name is the function itself and parentheses call it: `f` is a function,
+  `f()` what it returns. That holds for every function, and there is nothing
+  that is called by being named.
+- A top-level function is a value under its name, a generic one included,
+  which is then used at whatever type the context requires.
+- A function of a type is a value under its full name, `Point::norm`, with
+  the value as its first parameter: a `fn(Point): I64`.
+- `value.name`, without a call, is the function `name` of the value's type
+  already holding that value: `let bump = counter.bump;` makes a function
+  for which `bump(5)` is `counter.bump(5)`. The value before the dot is
+  worked out once, when the function is made. This covers `len`, `slice`,
+  `push` and `pop` as well.
+- `array`, `bytes`, `exit` and the conversions `I64(x)` and `F64(x)` are the
+  exceptions: they can be called but are not values, and neither are
+  `Array::push` and the other built-in four by their full names.
 - A lambda is `fn(x, y) { body }`. Parameter and return types may be
   written, `fn(x: I64): I64 { ... }`, and otherwise come from the context.
 - A lambda may use the parameters and `let` variables of the functions around
@@ -450,7 +463,6 @@ them to be `Int64`.
 
 | Function            | Argument                | Result      | Does                                                         |
 | ------------------- | ----------------------- | ----------- | ------------------------------------------------------------ |
-| `print(x)`          | any type with `Printable` | nothing   | writes `x.text()` and a newline to standard output           |
 | `array(n, f)`       | `Int64`, `fn(I64): T`   | `[T]`  | `[f(0), f(1), ..., f(n-1)]`, computed in that order          |
 | `bytes(xs)`         | `[Int64]`          | `Bytes`     | the bytes whose values are `xs`                              |
 | `exit(n)`           | `Int64`                 | never returns | ends the program with status `n`                           |
@@ -467,15 +479,8 @@ Built into `Bytes` and arrays, and called on a value:
 | `xs.push(x)`     | `[T]`            | nothing  | adds `x` at the end of `xs`                                 |
 | `xs.pop()`       | `[T]`            | `T`      | removes the last element of `xs` and returns it             |
 
-And one built-in property: `x.hex`, for a `Float64`, is `x` as hex float text.
-
-`print` writes an `Int64` in decimal, a `Bool` as `true` or `false`, a
-`Float64` as C's `%.17g`, `Bytes` exactly as they are, and anything else as
-its [`Printable`](#standard-traits) extension has it.
-
 The names in the first table cannot be redefined, though a local variable
-may hide one, and none of the built-in functions is a value: `print` can be
-called but not passed.
+may hide one, and they are not values.
 
 ## Standard library
 
@@ -526,6 +531,7 @@ Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
 | `args()`          | `[Bytes]`   | the command line, without the program's name                      |
 | `readFile(path)` | `Bytes?`  | the whole file at `path` (a `Bytes`), or `None` if it cannot be read |
 | `writeFile(path, data)` | `Bool`    | makes the file at `path` hold exactly `data`, creating or replacing it; `false` if it cannot |
+| `print(x)`        | nothing          | writes `x.text()` and a newline to standard output                |
 | `eprint(x)`       | nothing          | as `print(x)`, to standard error                                  |
 | `write(x)`        | nothing          | as `print(x)`, without the newline                                |
 | `ewrite(x)`       | nothing          | as `eprint(x)`, without the newline                               |
@@ -563,6 +569,7 @@ knows about UTF-8 or about upper and lower case.
 | `sep.join(parts)`       | `Bytes`        | `parts` one after another with `sep` between them           |
 | `s.trim()`              | `Bytes`        | `s` without the white space at either end                   |
 | `Int64::parse(s)`       | `I64?`  | the integer that `s` is; a function of `Int64`, not `Bytes` |
+| `x.hex()`               | `Bytes` | the `Float64` `x` as hex float text; see [numbers.md](numbers.md) |
 
 - An empty `part` is at the start, at the end, and found wherever the search
   begins. A negative `i` counts as 0.

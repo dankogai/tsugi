@@ -270,7 +270,7 @@ Types and functions can take type parameters. You never write the type
 arguments at a use; they are inferred.
 
 ```tsugi
-type Option<T> { None, Some(T) }
+type Maybe<T> { Nothing, Just(T) }
 
 type Pair<A, B> { first: A, second: B }
 
@@ -278,10 +278,10 @@ fn swap<A, B>(p: Pair<A, B>): Pair<B, A> {
   Pair { first: p.second, second: p.first }
 }
 
-fn orElse<T>(o: T?, fallback: T): T {
+fn orElse<T>(o: Maybe<T>, fallback: T): T {
   match o {
-    Some(x) => x,
-    None => fallback,
+    Just(x) => x,
+    Nothing => fallback,
   }
 }
 
@@ -289,8 +289,8 @@ fn main() {
   let p = swap(Pair { first: 1, second: "one" });
   print(p.first);
   print(p.second);
-  print(orElse(Some(5), 0));
-  print(orElse(None, "nothing"));
+  print(orElse(Just(5), 0));
+  print(orElse(Nothing, "nothing"));
 }
 ```
 
@@ -578,6 +578,40 @@ fn main() {
 15
 12
 -2
+```
+
+A name is always the function itself, and parentheses are what call it. That
+goes for the standard functions and for the functions of a type: after a
+value, the name gives the function with that value already in hand.
+
+```tsugi
+fn each<T>(xs: [T], f: fn(T)) {
+  var i = 0;
+  while i < xs.len() {
+    f(xs[i]);
+    i = i + 1;
+  }
+}
+
+fn main() {
+  each(["a", "b"], print);        // `print` itself, not a call of it
+  let seen: [I64] = [];
+  each([1, 2, 3], seen.push);     // the `push` of this array
+  print(seen);
+  let size = seen.len;
+  seen.push(4);
+  print(size());
+  let trim = Bytes::trim;         // takes the text as its argument
+  print(trim("  x  "));
+}
+```
+
+```text
+a
+b
+[1, 2, 3]
+4
+x
 ```
 
 ## Bytes and arrays

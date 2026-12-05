@@ -75,7 +75,7 @@ deno task test                            # golden tests in tests/
 | `parser.ts`  | tokens to AST (`ast.ts`), recursive descent            |
 | `check.ts`   | name resolution, type inference, traits, exhaustiveness |
 | `emit.ts`    | checked AST to WAT: monomorphization, closure lifting  |
-| `runtime.ts` | hand-written WAT prelude: `print`, `.hex`              |
+| `runtime.ts` | hand-written WAT prelude: `print`, `.hex()`              |
 | `core.tsugi` | runtime in tsugi: standard traits, floats and text     |
 | `compile.ts` | module loading, the pipeline, a minimal WASI host      |
 
@@ -92,14 +92,14 @@ deno task test                            # golden tests in tests/
   (`0x1.8p1`, hex digits then a power of two), rounded to nearest, ties to even
 - `print(x)` writes a float the way C's `printf("%.17g")` does: decimal, and
   with enough digits to be lossless (`0.1` prints as `0.10000000000000001`)
-- `x.hex` is the float as hex float text. The value always has its sign,
+- `x.hex()` is the float as hex float text. The value always has its sign,
   and so does the exponent unless it is zero: `+0x1.8p+1`, `-0x1p-3`,
   `+0x1p0`, `-0x0p0`
 - `F64(text)` reads a float the way C's `strtod` does: optional white space
   and sign, then decimal (`1.5`, `.5`, `1e-3`), a hex float (`0x1.8p1`),
   `inf`/`infinity` or `nan` in any case; whatever follows the number is
   ignored. The result is the nearest float, ties to even, so text from
-  `print` or `.hex` reads back as the same number. Text with no number in it
+  `print` or `.hex()` reads back as the same number. Text with no number in it
   reads as `nan` (where `strtod` returns 0 and reports it another way)
 - `nan` is written `nan` in both forms, never with a sign; infinity is `inf`
   and `-inf` in decimal, `+inf` and `-inf` in hex
@@ -160,7 +160,10 @@ deno task test                            # golden tests in tests/
   where nothing else does
 - first-class functions: types are written `fn(I64, I64): Bool`, lambdas
   `fn(x) { x + 1 }` with parameter and return types inferred or annotated,
-  and top-level functions (generic ones too) can be passed by name
+  and top-level functions (generic ones too) can be passed by name. A name
+  is always the function and `()` always the call: `print` is a value,
+  `Point::norm` is the function taking a point, and `p.norm` is that
+  function already holding `p`
 - traits: `trait Printable { fn text(self): Bytes; }` declares functions a
   type may promise, `extend Point: Printable { ... }` keeps the promise, and
   `fn f<T: Printable + Zero>(x: T)` requires it of a type parameter, which
@@ -184,7 +187,7 @@ deno task test                            # golden tests in tests/
 - blocks, `if`/`else` and `match` as expressions
 - ADTs with positional fields; nested, literal and wildcard patterns
 - arithmetic, comparison and short-circuit boolean operators
-- `print` for anything with `Printable`; `Bytes` are written out as they are
+- `print(x)` for anything with `Printable`; `Bytes` are written out as they are
 
 ### Not yet
 
@@ -195,8 +198,7 @@ deno task test                            # golden tests in tests/
 - more of traits: default bodies, traits with type parameters, parent
   traits, two traits asking one type for the same name, trait values
   chosen at run time, and deriving the standard traits for records and ADTs
-- `array(n, f)` and `bytes(xs)` as functions of their types, and computed
-  properties (a function called without `()`, as the built-in `x.hex` is)
+- `array(n, f)` and `bytes(xs)` as functions of their types
 - `for` loops, ranges and iterators, and a common trait for sequences
 - a local `var` inside a function value: closures capture by value, so a
   `var` has to be copied into a `let` before a lambda can use it (a

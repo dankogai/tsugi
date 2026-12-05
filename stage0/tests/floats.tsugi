@@ -67,24 +67,24 @@ fn main() {
   print(0X1.P4);
   print(0x1.921fb54442d18p+1);
 
-  // .hex shows the bits. The value always has its sign; so does the
+  // .hex() shows the bits. The value always has its sign; so does the
   // exponent, except that a zero exponent is plain `p0`.
-  print(1.0.hex);
-  print((+1.0).hex);
-  print((1.0 / (-1.0 / 0.0)).hex);
+  print(1.0.hex());
+  print((+1.0).hex());
+  print((1.0 / (-1.0 / 0.0)).hex());
   print(+2 + +3);
-  print((-1.0).hex);
-  print(0.1.hex);
-  print(0.0.hex);
-  print((-0.0).hex);
-  print(0x1.921fb54442d18p+1.hex);
-  print(0x1.fffffffffffffp1023.hex);
-  print(0x0.0000000000001p-1022.hex);
-  print(0x1p-1074.hex);
+  print((-1.0).hex());
+  print(0.1.hex());
+  print(0.0.hex());
+  print((-0.0).hex());
+  print(0x1.921fb54442d18p+1.hex());
+  print(0x1.fffffffffffffp1023.hex());
+  print(0x0.0000000000001p-1022.hex());
+  print(0x1p-1074.hex());
   // More digits than fit are rounded to nearest, ties to even.
-  print(0x1.00000000000008p0.hex);
-  print(0x1.00000000000018p0.hex);
-  print(0x1.000000000000080001p0.hex);
+  print(0x1.00000000000008p0.hex());
+  print(0x1.00000000000018p0.hex());
+  print(0x1.000000000000080001p0.hex());
 
   // Hex integers.
   print(0xff + 0x10);
@@ -108,10 +108,10 @@ fn main() {
   print(-1.0 / 0.0);
   print(0.0 / 0.0);
   print(-(0.0 / 0.0));
-  print((1.0 / 0.0).hex);
-  print((-1.0 / 0.0).hex);
-  print((0.0 / 0.0).hex);
-  print((-(0.0 / 0.0)).hex);
+  print((1.0 / 0.0).hex());
+  print((-1.0 / 0.0).hex());
+  print((0.0 / 0.0).hex());
+  print((-(0.0 / 0.0)).hex());
   print(isNan(0.0 / 0.0));
   print(0x1.fffffffffffffp1023 * 2.0);
 
@@ -139,8 +139,8 @@ fn main() {
   print(F64("5."));
   print(F64("1E3"));
   print(F64("9.9999999999999992e+22") == 1e23);
-  print(F64("4.9406564584124654e-324").hex);
-  print(F64("1.7976931348623157e+308").hex);
+  print(F64("4.9406564584124654e-324").hex());
+  print(F64("1.7976931348623157e+308").hex());
   // Rounded to nearest, however many digits there are; a tie goes to even.
   print(F64("9007199254740993"));
   print(F64("9007199254740993.0000000000000000000000000000000000001"));
@@ -149,7 +149,7 @@ fn main() {
   print(F64("1e-400"));
 
   // Hex floats, with or without the signs and the exponent.
-  let text = 0.1.hex;
+  let text = 0.1.hex();
   print(text.len());
   print(F64(text) == 0.1);
   print(F64("+0x1.8p+1"));
@@ -157,16 +157,16 @@ fn main() {
   print(F64("-0x1p-3"));
   print(F64("0XA.8P0"));
   print(F64("0x.1"));
-  print(F64("0x1.00000000000018p0").hex);
+  print(F64("0x1.00000000000018p0").hex());
   print(F64("0x1p+1024"));
   print(F64("0x1p-1075"));
-  print(F64("0x1.8p-1075").hex);
-  print(F64((-0.0).hex));
+  print(F64("0x1.8p-1075").hex());
+  print(F64((-0.0).hex()));
 
   // Infinity and NaN, in any case.
   print(F64("inf"));
   print(F64("-Infinity"));
-  print(F64("+INF").hex);
+  print(F64("+INF").hex());
   print(F64("NaN"));
   print(F64("-nan(0x7ff)"));
 

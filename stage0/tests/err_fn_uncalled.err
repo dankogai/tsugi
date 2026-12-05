@@ -1,0 +1,1 @@
+err_fn_uncalled.tsugi:1:26: error: `fn(): Bytes` does not implement `Printable`

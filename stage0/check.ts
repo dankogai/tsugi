@@ -125,7 +125,6 @@ const UNSIZED: Record<string, string> = {
   Float: "there is no `Float` type; use `F64` (`Float64`)",
 };
 const BUILTIN_FNS = [
-  "print",
   "array",
   "bytes",
   "exit",
@@ -270,6 +269,7 @@ function standard(
 // Functions of `core` that every module can call by their bare name, along
 // with the functions of core's traits.
 const STANDARD_FNS = [
+  "print",
   "input",
   "args",
   "readFile",
@@ -282,6 +282,7 @@ const STANDARD_FNS = [
 // What core.tsugi alone may call: functions of the hand-written runtime.
 const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   floatBits: { params: [FLOAT], ret: INT },
+  floatHex: { params: [FLOAT], ret: BYTES },
   readFd: { params: [INT], ret: BYTES },
   readOk: { params: [], ret: BOOL },
   open: { params: [BYTES], ret: INT },
@@ -871,8 +872,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (t.k === "meta") {
       fail(pos, "cannot infer the type of the value before `." + name + "`");
     }
-    // The one built-in property: a Float64 as hex float text.
-    if (t.k === "float" && name === "hex") return BYTES;
     const adt = t.k === "adt" ? info.adts.get(t.name)! : undefined;
     if (adt === undefined || t.k !== "adt" || adt.fields === undefined) {
       fail(pos, "a value of type " + showType(t) + " has no fields");
@@ -981,6 +980,74 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       );
     }
     return head + "::" + m;
+  }
+
+  // How many arguments the function `m` of a value of type `t` takes after
+  // the value itself, or -1 if the type has no such function.
+  function methodArity(t: Type, m: string): number {
+    if (t.k === "param") {
+      const i = sig.tparams.indexOf(t.name);
+      for (const trait of i >= 0 ? sig.bounds[i] : []) {
+        const f = info.fns.get(trait + "::" + m);
+        if (f?.self) return f.params.length - 1;
+      }
+      return -1;
+    }
+    if (
+      (t.k === "bytes" && (m === "len" || m === "slice")) ||
+      (t.k === "array" && BUILTIN_METHODS.includes(m))
+    ) {
+      return m === "slice" ? 2 : m === "push" ? 1 : 0;
+    }
+    const head = typeHead(t);
+    const f = head === undefined ? undefined : info.fns.get(head + "::" + m);
+    return f?.self ? f.params.length - 1 : -1;
+  }
+
+  // `value.m` without a call is a function: the function `m` of the
+  // value's type, already holding the value it will be called on. It is
+  // rewritten as `{ let r = value; fn(a, b) { r.m(a, b) } }` and checked as
+  // that. Names with `%` cannot clash with the program's.
+  function boundFn(
+    e: Expr,
+    recv: Expr,
+    m: string,
+    namePos: Pos,
+    n: number,
+    hint?: Type,
+  ): Type {
+    const pos = e.pos;
+    const r = "%" + m;
+    const params: { name: string; pos: Pos }[] = [];
+    const passed: Expr[] = [];
+    for (let i = 0; i < n; i++) {
+      params.push({ name: "%a" + i, pos });
+      passed.push({ k: "var", pos, name: "%a" + i });
+    }
+    const call: Expr = {
+      k: "call",
+      pos,
+      callee: {
+        k: "field",
+        pos,
+        e: { k: "var", pos, name: r },
+        name: m,
+        namePos,
+      },
+      args: passed,
+    };
+    const lambda: Expr = {
+      k: "lambda",
+      pos,
+      params,
+      body: { k: "block", pos, stmts: [], tail: call },
+    };
+    Object.assign(e, {
+      k: "block",
+      stmts: [{ k: "let", pos, name: r, init: recv, mut: false }],
+      tail: lambda,
+    });
+    return exprInner(e, hint);
   }
 
   // What `Type::name` means: a function or a variable of that type. For a
@@ -1101,7 +1168,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           return fnType(f, targs);
         }
         unknownBase(e.e);
-        return field(prune(expr(e.e)), e.name, e.namePos);
+        const t = prune(expr(e.e));
+        const adt = t.k === "adt" ? info.adts.get(t.name) : undefined;
+        const n = methodArity(t, e.name);
+        if (n >= 0 && !adt?.fields?.some((f) => f.name === e.name)) {
+          return boundFn(e, e.e, e.name, e.namePos, n, hint);
+        }
+        return field(t, e.name, e.namePos);
       }
       case "static": {
         const s = typeMember(e);
@@ -1177,17 +1250,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             e.callee = { k: "var", pos: callee.namePos, name: callee.name };
           }
         }
-        if (name === "print") {
-          if (e.args.length !== 1) fail(e.pos, "`print` takes 1 argument");
-          // Anything with a `Printable` impl can be printed.
-          duties.push({
-            trait: "core.Printable",
-            ty: expr(e.args[0]),
-            pos: e.args[0].pos,
-          });
-          e.direct = name;
-          return UNIT;
-        }
         if (name !== undefined && name.startsWith("core.")) {
           const short = name.slice(5);
           const intrinsic = INTRINSICS[short];
@@ -1254,7 +1316,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const at = name.indexOf("::");
           const shown = skip === 1
             ? name.slice(at + 2)
-            : at >= 0 && name.startsWith("core.")
+            : name.startsWith("core.")
             ? name.slice(5)
             : name;
           args(e.pos, "`" + shown + "`", e.args, params, skip);

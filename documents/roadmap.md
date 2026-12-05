@@ -28,7 +28,7 @@ compiler cannot do without.
   traits, generic functions inside a trait, one `extend` for several traits,
   and two traits that ask one type for the same name.
 - More of extensions: `array(n, f)` and `bytes(xs)` as functions of their
-  types, computed properties, an extension for one instance of a generic
+  types, an extension for one instance of a generic
   type (`Array<Bytes>`), and type arguments written out (`Stack<I64>::new()`).
 - Trait values, where the extension is chosen at run time.
 - A Unicode `String`: code points, validation, conversion to and from

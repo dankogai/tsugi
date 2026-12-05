@@ -34,7 +34,7 @@ const FLOAT_FUNCS = `
     (i32.store8 (local.get $p) (local.get $c))
     (i32.add (local.get $p) (i32.const 1)))
 
-  (func $%rt.float_hex (param $x f64) (result (ref $Bytes))
+  (func $%rt.floatHex (param $x f64) (result (ref $Bytes))
     (local $bits i64) (local $exp i32) (local $frac i64) (local $p i32)
     (local $e i32) (local $d i32) (local $n i32) (local $i i32)
     (local $r (ref null $Bytes))

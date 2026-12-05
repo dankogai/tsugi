@@ -100,6 +100,20 @@ belongs to no one type, such as `print` and `main`.
   lookup rules, at the price that two traits cannot both give a type the
   same name.
 
+## A name is the function, parentheses call it
+
+`f` is a function and `f()` is what it returns, for every function there
+is: `print`, `Point::new`, `counter.bump`. Nothing is called by being named,
+so there are no computed properties, and a float's hex text is `x.hex()`.
+
+- A reader can tell work from a stored value at a glance: `p.x` reads a
+  field, `p.norm()` runs code.
+- `value.name` without the call is useful in its own right. It is the
+  function with the value already in hand, ready to be passed along.
+- It keeps the value. JavaScript's `obj.method` forgets `obj` unless bound
+  by hand, which is a well-known trap; here the function that comes back
+  always belongs to the value it was taken from.
+
 ## Traits, resolved at compile time
 
 A trait is a set of functions a type promises to have; a bound on a type
@@ -196,7 +210,7 @@ A float can be written as text and read back without changing, in either of
 two forms:
 
 - `print` writes C's `%.17g`: decimal, and long enough to be lossless.
-- `.hex` writes a hex float, which is the bits themselves.
+- `.hex()` writes a hex float, which is the bits themselves.
 
 `F64(text)` reads both, as flexibly as C's `strtod`, and always produces the
 nearest float. Correct rounding is not optional here: a language that cannot

@@ -584,27 +584,8 @@ export function emit(program: Program, info: Info): string {
           if (e.direct.startsWith("%")) {
             return "(call $%rt." + e.direct.slice(1) + args + ")";
           }
-          if (e.direct !== "print") {
-            const targs = e.targs!.map((t) => subst(t, w.env));
-            return "(call " + fnRef(e.direct, targs, e.pos) + args + ")";
-          }
-          const t = typeOf(e.args[0]);
-          if (t.k === "float") {
-            // Decimal text is the work of `decimal` in core.tsugi.
-            return "(call $%rt.print_bytes (call " +
-              fnRef("core.decimal", [], e.pos) + " (i64.reinterpret_f64" +
-              args + ")))";
-          }
-          if (t.k === "int") return "(call $%rt.print_int" + args + ")";
-          if (t.k === "bytes") return "(call $%rt.print_bytes" + args + ")";
-          if (t.k !== "bool") {
-            // Everything else is printed as its `Printable` impl has it.
-            return "(call $%rt.print_bytes (call " +
-              fnRef("core.Printable::text", [t], e.pos) + args + "))";
-          }
-          return "(call $%rt.print_bytes (if (result (ref $Bytes))" + args +
-            " (then " + stringLit("true") + ") (else " + stringLit("false") +
-            ")))";
+          const targs = e.targs!.map((t) => subst(t, w.env));
+          return "(call " + fnRef(e.direct, targs, e.pos) + args + ")";
         }
         case "lambda": {
           if (ty.k !== "fn") throw new Error("lambda is not a function");
@@ -682,7 +663,6 @@ export function emit(program: Program, info: Info): string {
             return fnValue(e.fn, targs, e.pos);
           }
           const t = typeOf(e.e);
-          if (t.k === "float") return "(call $%rt.float_hex " + expr(e.e) + ")";
           return "(struct.get " + heapType(t) + " " + fieldIndex(t, e.name) +
             " " + expr(e.e) + ")";
         }

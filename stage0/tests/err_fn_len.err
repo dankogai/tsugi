@@ -1,0 +1,1 @@
+err_fn_len.tsugi:1:26: error: `n` is declared Int64 but initialized with fn(): Int64

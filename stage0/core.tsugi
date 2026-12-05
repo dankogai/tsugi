@@ -86,6 +86,11 @@ extend Int64: Printable {
   }
 }
 
+// The number as hex float text, such as `+0x1.8p+1`.
+extend Float64 {
+  fn hex(self): Bytes { floatHex(self) }
+}
+
 extend Float64: Printable { fn text(self): Bytes { decimal(floatBits(self)) } }
 extend Bool: Printable { fn text(self): Bytes { if self { "true" } else { "false" } } }
 extend Bytes: Printable { fn text(self): Bytes { self } }
@@ -351,6 +356,11 @@ fn writeFile(path: Bytes, data: Bytes): Bool {
   let written = writeFd(fd, data);
   let closed = close(fd);
   written && closed
+}
+
+// Writes `x.text()` and a newline to standard output.
+fn print<T: Printable>(x: T) {
+  writeFd(1, x.text() ++ "\n");
 }
 
 // As print, to standard error.

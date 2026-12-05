@@ -368,6 +368,7 @@ them to be `Int64`.
 | `slice(x, a, b)`    | `Bytes` or `Array<T>`   | the same    | a new sequence of elements `a` up to but not including `b`   |
 | `array(n, f)`       | `Int64`, `fn(I64): T`   | `Array<T>`  | `[f(0), f(1), ..., f(n-1)]`, computed in that order          |
 | `bytes(xs)`         | `Array<Int64>`          | `Bytes`     | the bytes whose values are `xs`                              |
+| `exit(n)`           | `Int64`                 | never returns | ends the program with status `n`                           |
 | `I64(x)` `Int64(x)` | `Float64`               | `Int64`     | `x` without its fraction                                     |
 | `F64(n)` `Float64(n)` | `Int64`               | `Float64`   | the nearest float to `n`                                     |
 | `F64(s)` `Float64(s)` | `Bytes`               | `Float64`   | the number that `s` starts with; see [numbers.md](numbers.md) |
@@ -398,6 +399,8 @@ type Option<T> { None, Some(T) }
 | `input()`         | `Bytes`          | reads standard input to its end; what had not been read before    |
 | `args()`          | `Array<Bytes>`   | the command line, without the program's name                      |
 | `read_file(path)` | `Option<Bytes>`  | the whole file at `path` (a `Bytes`), or `None` if it cannot be read |
+| `write_file(path, data)` | `Bool`    | makes the file at `path` hold exactly `data`, creating or replacing it; `false` if it cannot |
+| `eprint(x)`       | nothing          | as `print(x)`, to standard error                                  |
 
 - `input()` returns when input ends, so a second call gives empty `Bytes`.
   There is no reading line by line.
@@ -405,6 +408,12 @@ type Option<T> { None, Some(T) }
   first directory the host has opened for the program; under stage0's own
   `run` it means what it would to the shell.
 - Nothing is decoded: input, arguments and files are the bytes they are.
+- Nothing is buffered: what `print`, `eprint` and `write_file` write has
+  been handed to the host when they return.
+- `exit(n)` ends the program at once. Because it never returns it may stand
+  where a value of any type is expected, like `return`. A program that
+  reaches the end of `main` ends with status 0. The host sees the low bits
+  of `n`; 0 to 125 is the range that means the same everywhere.
 
 Unlike the built-in functions these are ordinary functions and types. They
 can be passed as values, and a file that declares something of the same
@@ -461,6 +470,6 @@ deno task tsugi0 build FILE.tsugi [OUT]    # write FILE.wasm, or OUT
 
 An error is reported as `file:line:column: error: message`, and compilation
 stops at the first one. The compiled module imports `fd_write`, `fd_read`,
-`fd_close`, `path_open`, `args_sizes_get` and `args_get` from
+`fd_close`, `path_open`, `proc_exit`, `args_sizes_get` and `args_get` from
 `wasi_snapshot_preview1`, exports `_start` and `memory`, and needs a runtime
 with the WebAssembly garbage collection proposal.

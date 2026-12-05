@@ -123,6 +123,7 @@ const BUILTIN_FNS = [
   "slice",
   "array",
   "bytes",
+  "exit",
 ];
 const NO_STRING = "there is no `String` type yet; use `Bytes`";
 const INT_MAX = 9223372036854775807n;
@@ -261,7 +262,7 @@ function standard(
 
 // Functions of `core` that every module can call by their bare name, along
 // with the functions of core's traits.
-const STANDARD_FNS = ["input", "args", "read_file"];
+const STANDARD_FNS = ["input", "args", "read_file", "write_file", "eprint"];
 
 // What core.tsugi alone may call: functions of the hand-written runtime.
 const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
@@ -269,7 +270,9 @@ const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   read_fd: { params: [INT], ret: BYTES },
   read_ok: { params: [], ret: BOOL },
   open: { params: [BYTES], ret: INT },
-  close: { params: [INT], ret: UNIT },
+  close: { params: [INT], ret: BOOL },
+  create: { params: [BYTES], ret: INT },
+  write_fd: { params: [INT, BYTES], ret: BOOL },
   arg_count: { params: [], ret: INT },
   arg: { params: [INT], ret: BYTES },
 };
@@ -908,6 +911,12 @@ function checkFn(f: FnDecl, info: Info) {
           args(e.pos, "`array`", e.args, [INT, f]);
           e.direct = name;
           return { k: "array", elem };
+        }
+        if (name === "exit") {
+          // Like `return`, it never comes back, so it fits anywhere.
+          args(e.pos, "`exit`", e.args, [INT]);
+          e.direct = "%exit";
+          return diverge();
         }
         if (name === "bytes") {
           args(e.pos, "`bytes`", e.args, [{ k: "array", elem: INT }]);

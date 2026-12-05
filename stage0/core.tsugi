@@ -143,8 +143,25 @@ fn read_file(path: Bytes): Option<Bytes> {
   if fd < 0 { return None; }
   let data = read_fd(fd);
   let ok = read_ok();
-  close(fd);
+  let closed = close(fd);
   if ok { Some(data) } else { None }
+}
+
+// ---- Writing ----
+
+// Makes the file at `path` hold exactly `data`, replacing what was there.
+// False if that could not be done.
+fn write_file(path: Bytes, data: Bytes): Bool {
+  let fd = create(path);
+  if fd < 0 { return false; }
+  let written = write_fd(fd, data);
+  let closed = close(fd);
+  written && closed
+}
+
+// As print, to standard error.
+fn eprint<T: Show>(x: T) {
+  write_fd(2, show(x) ++ "\n");
 }
 
 // Numbers of many digits: an array of limbs, each 0..999999999, least

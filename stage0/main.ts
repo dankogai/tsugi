@@ -39,8 +39,17 @@ function main(args: string[]): number {
       const target = out ?? file.replace(/(\.tsugi)?$/, ".wasm");
       Deno.writeFileSync(target, compileToWasm(file, read));
     } else {
-      run(compileToWasm(file, read), {
+      return run(compileToWasm(file, read), {
         write: (bytes) => Deno.stdout.writeSync(bytes),
+        error: (bytes) => Deno.stderr.writeSync(bytes),
+        writeFile: (path, data) => {
+          try {
+            Deno.writeFileSync(path, data);
+            return true;
+          } catch (_) {
+            return false;
+          }
+        },
         args: args.slice(1),
         stdin: (into) => Deno.stdin.readSync(into) ?? 0,
         // Paths mean what they mean to the shell: relative to where it is.

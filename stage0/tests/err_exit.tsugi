@@ -1,0 +1,2 @@
+fn exit(n: I64) { }
+fn main() { }

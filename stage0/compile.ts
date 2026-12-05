@@ -91,27 +91,39 @@ export function formatError(file: string, e: CompileError): string {
 //   stdin     fills the buffer and returns how many bytes it put there;
 //             0 at the end of input
 //   readFile  the contents of a file, or undefined if it cannot be read
+//   error     takes every byte written to standard error
+//   writeFile makes a file hold `data`; false if it cannot. It is called
+//             with no data when a file is opened for writing, and with all
+//             of it when the file is closed
 export type Host = {
   write: (bytes: Uint8Array) => void;
+  error: (bytes: Uint8Array) => void;
+  writeFile: (path: string, data: Uint8Array) => boolean;
   args: string[];
   stdin: (into: Uint8Array) => number;
   readFile: (path: string) => Uint8Array | undefined;
 };
 
 // Runs a compiled module against the smallest WASI host that satisfies the
-// runtime prelude: standard input and output, the command line, and reading
-// whole files. Descriptor 3 is the directory that paths are looked up in;
+// runtime prelude: standard input, output and error, the command line, reading
+// and writing whole files, and an exit status, which is the result. Descriptor 3 is the directory that paths are looked up in;
 // which directory that is, is up to `readFile`.
-export function run(wasm: Uint8Array, host: Host) {
+export function run(wasm: Uint8Array, host: Host): number {
   let memory: WebAssembly.Memory;
   const write = host.write;
   const BADF = 8;
   const NOENT = 44;
+  const IO = 29;
+  const ACCES = 2;
   const encoder = new TextEncoder();
   const argv = host.args.map((a) => encoder.encode(a + "\0"));
   // Open files: their contents and how far they have been read.
   const files = new Map<number, { data: Uint8Array; at: number }>();
+  // Files being written: where they go and what has been written so far.
+  const writing = new Map<number, { path: string; chunks: Uint8Array[] }>();
   let nextFd = 4;
+  // Thrown by proc_exit to unwind out of the program.
+  const exiting: { status: number }[] = [];
   const wasi = {
     fd_read(fd: number, iovs: number, iovsLen: number, nread: number) {
       const view = new DataView(memory.buffer);
@@ -136,14 +148,31 @@ export function run(wasm: Uint8Array, host: Host) {
       return 0;
     },
     fd_close(fd: number) {
+      const out = writing.get(fd);
+      if (out !== undefined) {
+        writing.delete(fd);
+        const data = new Uint8Array(
+          out.chunks.reduce((n, c) => n + c.length, 0),
+        );
+        let at = 0;
+        for (const c of out.chunks) {
+          data.set(c, at);
+          at += c.length;
+        }
+        return host.writeFile(out.path, data) ? 0 : IO;
+      }
       return files.delete(fd) ? 0 : BADF;
+    },
+    proc_exit(status: number) {
+      exiting.push({ status });
+      throw exiting[0];
     },
     path_open(
       dir: number,
       _dirflags: number,
       path: number,
       pathLen: number,
-      _oflags: number,
+      oflags: number,
       _rights: bigint,
       _inheriting: bigint,
       _fdflags: number,
@@ -153,6 +182,13 @@ export function run(wasm: Uint8Array, host: Host) {
       const name = new TextDecoder().decode(
         new Uint8Array(memory.buffer, path, pathLen),
       );
+      if ((oflags & 1) !== 0) {
+        if (!host.writeFile(name, new Uint8Array(0))) return ACCES;
+        writing.set(nextFd, { path: name, chunks: [] });
+        new DataView(memory.buffer).setUint32(opened, nextFd, true);
+        nextFd++;
+        return 0;
+      }
       const data = host.readFile(name);
       if (data === undefined) return NOENT;
       files.set(nextFd, { data, at: 0 });
@@ -175,13 +211,18 @@ export function run(wasm: Uint8Array, host: Host) {
       }
       return 0;
     },
-    fd_write(_fd: number, iovs: number, iovsLen: number, nwritten: number) {
+    fd_write(fd: number, iovs: number, iovsLen: number, nwritten: number) {
       const view = new DataView(memory.buffer);
+      const out = writing.get(fd);
+      if (fd !== 1 && fd !== 2 && out === undefined) return BADF;
       let total = 0;
       for (let i = 0; i < iovsLen; i++) {
         const ptr = view.getUint32(iovs + i * 8, true);
         const len = view.getUint32(iovs + i * 8 + 4, true);
-        write(new Uint8Array(memory.buffer, ptr, len).slice());
+        const bytes = new Uint8Array(memory.buffer, ptr, len).slice();
+        if (out !== undefined) out.chunks.push(bytes);
+        else if (fd === 2) host.error(bytes);
+        else write(bytes);
         total += len;
       }
       view.setUint32(nwritten, total, true);
@@ -193,5 +234,11 @@ export function run(wasm: Uint8Array, host: Host) {
     wasi_snapshot_preview1: wasi,
   });
   memory = instance.exports.memory as WebAssembly.Memory;
-  (instance.exports._start as () => void)();
+  try {
+    (instance.exports._start as () => void)();
+  } catch (e) {
+    if (exiting.length === 0 || e !== exiting[0]) throw e;
+    return exiting[0].status;
+  }
+  return 0;
 }

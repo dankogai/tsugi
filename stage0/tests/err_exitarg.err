@@ -1,0 +1,1 @@
+err_exitarg.tsugi:1:18: error: argument 1 of `exit` must be Int64, found Bytes

@@ -8,13 +8,10 @@ each section is rough priority.
 Self-hosting is the first real milestone, and it is blocked on a few things a
 compiler cannot do without.
 
-- **Writing files, and failing.** A program reads standard input, its
-  command line and files, but writes only to standard output. A compiler
-  must also write a file, write to standard error, and end with an exit
-  status.
 - **A map type.** Symbol tables want one. `Eq` and `Ord` are enough for a
   tree; a hash table also needs a hashing trait.
-- **Reading a line at a time**, for programs that talk to someone.
+- **Reading a line at a time**, for programs that talk to someone, and
+  writing without a newline or a little at a time.
 - **Text utilities.** Searching and splitting bytes, and reading an integer
   from text. (`show` already turns numbers into `Bytes`.)
 

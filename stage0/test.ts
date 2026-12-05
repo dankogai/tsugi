@@ -4,7 +4,10 @@
 //   tests/NAME.err  compilation must fail with exactly this message
 // A program that runs gets tests/NAME.in as its standard input and the lines
 // of tests/NAME.args as its command line, where those exist, and reads files
-// from tests/.
+// from tests/. What it writes to standard error must be tests/NAME.stderr
+// and its exit status the number in tests/NAME.status; without those files,
+// nothing and 0. Files it writes are kept in memory, where it can read them
+// back; a path with `forbidden` in it cannot be written.
 
 import { CompileError } from "./ast.ts";
 import { compileToWasm, formatError, run } from "./compile.ts";
@@ -58,7 +61,16 @@ for (const name of names) {
     const decoder = new TextDecoder();
     const stdin = new TextEncoder().encode(read(base + ".in") ?? "");
     let at = 0;
-    run(wasm, {
+    const errors: string[] = [];
+    const errDecoder = new TextDecoder();
+    const written = new Map<string, Uint8Array>();
+    const status = run(wasm, {
+      error: (bytes) => errors.push(errDecoder.decode(bytes, { stream: true })),
+      writeFile: (path, data) => {
+        if (path.includes("forbidden")) return false;
+        written.set(path, data);
+        return true;
+      },
       write: (bytes) => chunks.push(decoder.decode(bytes, { stream: true })),
       args: [name].concat(
         (read(base + ".args") ?? "").split("\n").slice(0, -1),
@@ -70,6 +82,8 @@ for (const name of names) {
         return n;
       },
       readFile: (path) => {
+        const mine = written.get(path);
+        if (mine !== undefined) return mine;
         try {
           return Deno.readFileSync(new URL(path, dir));
         } catch (_) {
@@ -78,5 +92,7 @@ for (const name of names) {
       },
     });
     equal(chunks.join(""), out);
+    equal(errors.join(""), read(base + ".stderr") ?? "");
+    equal(String(status) + "\n", read(base + ".status") ?? "0\n");
   });
 }

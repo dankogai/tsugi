@@ -1,0 +1,47 @@
+// Writing files, standard error and the exit status.
+type Point { x: I64, y: I64 }
+
+impl Show for Point {
+  fn show(p: Point): Bytes { show(p.x) ++ "," ++ show(p.y) }
+}
+
+// exit never returns, so it can stand where a value is expected.
+fn checked(n: I64): I64 {
+  if n < 0 {
+    eprint("negative");
+    exit(3)
+  } else {
+    n
+  }
+}
+
+fn big(n: I64): Bytes {
+  var out = "";
+  var chunk = "0123456789abcdef";
+  var k = n;
+  while k > 0 {
+    if k % 2 == 1 { out = out ++ chunk; }
+    chunk = chunk ++ chunk;
+    k = k / 2;
+  }
+  out
+}
+
+fn main() {
+  print(write_file("output.tmp", "hello\n"));
+  print(read_file("output.tmp"));
+  print(write_file("output.tmp", ""));
+  print(read_file("output.tmp") == Some(""));
+  let data = big(5000);
+  print(len(data));
+  print(write_file("output.tmp", data));
+  print(read_file("output.tmp") == Some(data));
+  print(write_file("forbidden/file", "x"));
+
+  eprint("to standard error");
+  eprint(42);
+  eprint([Point { x: 1, y: 2 }]);
+  print(checked(5));
+  print(checked(-1));
+  print("not reached");
+}

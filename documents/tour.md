@@ -540,6 +540,37 @@ nothing.txt: cannot read
   the file cannot be read. `Option<T>` is a standard type, declared as
   `type Option<T> { None, Some(T) }`.
 
+## Output
+
+`print` writes to standard output. `eprint` does the same to standard error,
+`write_file` writes a whole file, and `exit` ends the program with a status
+for whoever ran it.
+
+```tsugi
+fn main() {
+  let names = args();
+  if len(names) != 2 {
+    eprint("usage: copy FROM TO");
+    exit(2);
+  }
+  let text = match read_file(names[0]) {
+    Some(t) => t,
+    None => {
+      eprint("cannot read " ++ names[0]);
+      exit(1)
+    }
+  };
+  if !write_file(names[1], text) {
+    eprint("cannot write " ++ names[1]);
+    exit(1);
+  }
+}
+```
+
+`exit` never returns, which is why the `None` arm above can end in it where
+`Bytes` is expected. `write_file` replaces the file if it exists and returns
+whether it worked.
+
 ## Modules
 
 Every file is a module. `import` brings in another file from the same
@@ -590,4 +621,4 @@ fn main() {
 - [numbers.md](numbers.md) covers integers, floats and how floats are
   written and read as text.
 - [roadmap.md](roadmap.md) lists what tsugi does not have yet. The big ones
-  are writing files, a Unicode `String`, and `for` loops.
+  are a map type, a Unicode `String`, and `for` loops.

@@ -151,6 +151,9 @@ deno task test                            # golden tests in tests/
   an `Array<Bytes>`, and `read_file(path)` the contents of a file as an
   `Option<Bytes>`, where `type Option<T> { None, Some(T) }` is a standard
   type. `deno task tsugi0 run FILE.tsugi ARG...` passes arguments on
+- output: `print(x)` to standard output, `eprint(x)` to standard error,
+  `write_file(path, data)` to write a whole file (a `Bool` says whether it
+  worked), and `exit(n)` to end the program with a status
 - blocks, `if`/`else` and `match` as expressions
 - ADTs with positional fields; nested, literal and wildcard patterns
 - arithmetic, comparison and short-circuit boolean operators
@@ -158,8 +161,7 @@ deno task test                            # golden tests in tests/
 
 ### Not yet
 
-- writing files or to standard error, an exit status, and reading input a
-  line at a time
+- reading input a line at a time, and writing without a newline
 - `Unit` as a type argument, so a lambda that returns nothing cannot be
   passed where `fn(A): B` is expected; take `fn(A)` instead
 - recursive lambdas (a `let` cannot refer to itself)

@@ -208,7 +208,7 @@ The command line is fetched once, into pages added for it.
 
 **`core.tsugi`** holds the parts written in tsugi: the standard traits `Eq`,
 `Ord` and `Show` with their impls for the built-in types, `Option`, `input`,
-`args` and `read_file`, printing a float in decimal, and reading one from
+`args`, `read_file`, `write_file` and `eprint`, printing a float in decimal, and reading one from
 text. A few functions of the hand-written runtime (`read_fd`, `open`, `arg`
 and so on) can be called from `core.tsugi` and nowhere else. Both need exact arithmetic on integers of
 hundreds of digits, which is far easier to write and to check in tsugi than
@@ -222,8 +222,9 @@ in WebAssembly text. It is also the first tsugi code the compiler depends on.
   power of two, whose leading 55 bits are then rounded once.
 
 `compile.ts` also contains the smallest WASI host that can run a program
-under Deno: output, standard input, the command line and whole files, each
-supplied by the caller as a function.
+under Deno: standard input, output and error, the command line, reading and
+writing whole files, each supplied by the caller as a function, and the exit
+status, which `run` returns.
 
 ## Tests
 
@@ -235,8 +236,11 @@ supplied by the caller as a function.
 | `NAME.tsugi` and `NAME.err`          | must fail to compile with exactly that message  |
 | `NAME/main.tsugi` and `NAME.out` or `.err` | the same, for a program of several modules |
 | `NAME.in`, `NAME.args`               | optional: standard input, and arguments one per line |
+| `NAME.stderr`, `NAME.status`         | optional: what it must write to standard error, and its exit status; otherwise nothing and 0 |
 
-A test program's `read_file` reads from `tests/`.
+A test program's `read_file` reads from `tests/`. What it writes with
+`write_file` is kept in memory, where it can read it back, and a path
+containing `forbidden` cannot be written.
 
 To add a test, write the program and the expected output or error. Tests of
 errors are named `err_*`. `deno task check` type-checks the compiler itself.

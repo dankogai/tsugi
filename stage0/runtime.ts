@@ -126,6 +126,8 @@ export const RUNTIME_FUNCS = `
   (import "wasi_snapshot_preview1" "path_open"
     (func $%wasi.path_open
       (param i32 i32 i32 i32 i32 i64 i64 i32 i32) (result i32)))
+  (import "wasi_snapshot_preview1" "proc_exit"
+    (func $%wasi.proc_exit (param i32)))
   (import "wasi_snapshot_preview1" "args_sizes_get"
     (func $%wasi.args_sizes_get (param i32 i32) (result i32)))
   (import "wasi_snapshot_preview1" "args_get"
@@ -176,10 +178,10 @@ export const RUNTIME_FUNCS = `
   (func $%rt.read_ok (result i32)
     (i32.eqz (global.get $%rt.failed)))
 
-  ;; Opens a file for reading: its descriptor, or -1. The path is looked up
-  ;; in the first directory the host has opened for the program, which is
-  ;; descriptor 3.
-  (func $%rt.open (param $path (ref $Bytes)) (result i64)
+  ;; Opens a file: its descriptor, or -1. The path is looked up in the first
+  ;; directory the host has opened for the program, which is descriptor 3.
+  (func $%rt.open_with (param $path (ref $Bytes))
+      (param $oflags i32) (param $rights i64) (result i64)
     (local $n i32) (local $i i32)
     (local.set $n (array.len (local.get $path)))
     (if (i32.gt_u (local.get $n) (i32.const 32768))
@@ -191,15 +193,64 @@ export const RUNTIME_FUNCS = `
           (array.get_u $Bytes (local.get $path) (local.get $i)))
         (local.set $i (i32.add (local.get $i) (i32.const 1)))
         (br $copy)))
-    ;; Follow symbolic links; ask for the right to read (bit 1) only.
+    ;; Symbolic links are followed.
     (if (call $%wasi.path_open (i32.const 3) (i32.const 1)
-          (i32.const 16) (local.get $n) (i32.const 0)
-          (i64.const 2) (i64.const 0) (i32.const 0) (i32.const 8))
+          (i32.const 16) (local.get $n) (local.get $oflags)
+          (local.get $rights) (i64.const 0) (i32.const 0) (i32.const 8))
       (then (return (i64.const -1))))
     (i64.extend_i32_u (i32.load (i32.const 8))))
 
-  (func $%rt.close (param $fd i64)
-    (drop (call $%wasi.fd_close (i32.wrap_i64 (local.get $fd)))))
+  ;; For reading: no flags, and the right to read (bit 1).
+  (func $%rt.open (param $path (ref $Bytes)) (result i64)
+    (call $%rt.open_with (local.get $path) (i32.const 0) (i64.const 2)))
+
+  ;; For writing: created if missing (flag 1) and emptied if not (flag 8),
+  ;; with the right to write (bit 6).
+  (func $%rt.create (param $path (ref $Bytes)) (result i64)
+    (call $%rt.open_with (local.get $path) (i32.const 9) (i64.const 64)))
+
+  ;; Whether closing went well; for a file being written that is when the
+  ;; host may find it cannot keep the data.
+  (func $%rt.close (param $fd i64) (result i32)
+    (i32.eqz (call $%wasi.fd_close (i32.wrap_i64 (local.get $fd)))))
+
+  ;; Writes all of $s to a descriptor, through the buffer in pieces. The
+  ;; result says whether every byte went out.
+  (func $%rt.write_fd (param $fd i64) (param $s (ref $Bytes)) (result i32)
+    (local $i i32) (local $n i32) (local $k i32) (local $done i32)
+    (local.set $n (array.len (local.get $s)))
+    (block $end
+      (loop $chunk
+        (br_if $end (i32.ge_u (local.get $i) (local.get $n)))
+        (local.set $k (i32.const 0))
+        (block $full
+          (loop $copy
+            (br_if $full (i32.ge_u (local.get $i) (local.get $n)))
+            (br_if $full (i32.ge_u (local.get $k) (i32.const 32768)))
+            (i32.store8
+              (i32.add (i32.const 16) (local.get $k))
+              (array.get_u $Bytes (local.get $s) (local.get $i)))
+            (local.set $i (i32.add (local.get $i) (i32.const 1)))
+            (local.set $k (i32.add (local.get $k) (i32.const 1)))
+            (br $copy)))
+        ;; The host may take less than it is offered.
+        (local.set $done (i32.const 0))
+        (loop $out
+          (i32.store (i32.const 0) (i32.add (i32.const 16) (local.get $done)))
+          (i32.store (i32.const 4) (i32.sub (local.get $k) (local.get $done)))
+          (if (call $%wasi.fd_write (i32.wrap_i64 (local.get $fd))
+                (i32.const 0) (i32.const 1) (i32.const 8))
+            (then (return (i32.const 0))))
+          (if (i32.eqz (i32.load (i32.const 8)))
+            (then (return (i32.const 0))))
+          (local.set $done (i32.add (local.get $done) (i32.load (i32.const 8))))
+          (br_if $out (i32.lt_u (local.get $done) (local.get $k))))
+        (br $chunk)))
+    (i32.const 1))
+
+  ;; Ends the program with a status, of which the host sees the low bits.
+  (func $%rt.exit (param $status i64)
+    (call $%wasi.proc_exit (i32.wrap_i64 (local.get $status))))
 
   ;; How many command-line arguments there are, the program's name included.
   ;; The first call fetches them: pointers to each at $%rt.argv, then the

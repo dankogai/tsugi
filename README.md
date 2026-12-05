@@ -72,7 +72,7 @@ deno task test                            # golden tests in tests/
 | `lexer.ts`   | source text to tokens                                  |
 | `float.ts`   | float literals to their exact bit patterns             |
 | `parser.ts`  | tokens to AST (`ast.ts`), recursive descent            |
-| `check.ts`   | name resolution, type inference, match exhaustiveness  |
+| `check.ts`   | name resolution, type inference, traits, exhaustiveness |
 | `emit.ts`    | checked AST to WAT: monomorphization, closure lifting  |
 | `runtime.ts` | hand-written WAT prelude: `print`, `.hex`              |
 | `core.tsugi` | runtime written in tsugi: floats to and from text      |
@@ -136,6 +136,12 @@ deno task test                            # golden tests in tests/
 - first-class functions: types are written `fn(I64, I64): Bool`, lambdas
   `fn(x) { x + 1 }` with parameter and return types inferred or annotated,
   and top-level functions (generic ones too) can be passed by name
+- traits: `trait Show { fn show(x: Self): Bytes; }` declares functions a
+  type may promise, `impl Show for Point { ... }` keeps the promise, and
+  `fn f<T: Show + Zero>(x: T)` requires it of a type parameter. An impl for
+  a generic type covers all its arguments, `impl<T: Show> Show for List<T>`.
+  A trait's function is called like any other, `show(x)`, and the impl is
+  chosen at compile time
 - blocks, `if`/`else` and `match` as expressions
 - ADTs with positional fields; nested, literal and wildcard patterns
 - arithmetic, comparison and short-circuit boolean operators
@@ -146,7 +152,9 @@ deno task test                            # golden tests in tests/
 - `Unit` as a type argument, so a lambda that returns nothing cannot be
   passed where `fn(A): B` is expected; take `fn(A)` instead
 - recursive lambdas (a `let` cannot refer to itself)
-- constraints on type parameters (traits / type classes)
+- more of traits: default bodies, traits with type parameters, parent
+  traits, `x.method()` calls, trait values chosen at run time, and standard
+  traits behind `==`, `<` and `print`
 - `for` loops, ranges and iterators
 - a `var` inside a function value: closures capture by value, so a `var`
   has to be copied into a `let` before a lambda can use it

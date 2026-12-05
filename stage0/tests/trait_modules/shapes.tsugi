@@ -1,0 +1,20 @@
+// A trait, a type and an impl that other modules use.
+type Circle { r: I64 }
+
+trait Area {
+  fn area(s: Self): I64;
+}
+
+impl Area for Circle {
+  fn area(c: Circle): I64 { 3 * c.r * c.r }
+}
+
+fn total<T: Area>(xs: Array<T>): I64 {
+  var sum = 0;
+  var i = 0;
+  while i < len(xs) {
+    sum = sum + area(xs[i]);
+    i = i + 1;
+  }
+  sum
+}

@@ -1,0 +1,1 @@
+err_trait_noself.tsugi:1:14: error: `f` must mention `Self` in its signature

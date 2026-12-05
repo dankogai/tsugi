@@ -274,6 +274,61 @@ one
 nothing
 ```
 
+## Traits
+
+A trait names functions that a type may promise to have. `impl` keeps the
+promise for one type, and a bound such as `T: Show` lets a generic function
+rely on it.
+
+```tsugi
+type Point { x: I64, y: I64 }
+type List<T> { Nil, Cons(T, List<T>) }
+
+trait Show {
+  fn show(x: Self): Bytes;
+}
+
+impl Show for Bool {
+  fn show(b: Bool): Bytes { if b { "yes" } else { "no" } }
+}
+
+impl Show for Point {
+  fn show(p: Point): Bytes {
+    if p.x == 0 && p.y == 0 { "origin" } else { "a point" }
+  }
+}
+
+impl<T: Show> Show for List<T> {
+  fn show(l: List<T>): Bytes {
+    match l {
+      Nil => "nil",
+      Cons(head, tail) => show(head) ++ ", " ++ show(tail),
+    }
+  }
+}
+
+fn loud<T: Show>(x: T): Bytes {
+  show(x) ++ "!"
+}
+
+fn main() {
+  print(show(true));
+  print(loud(Point { x: 0, y: 0 }));
+  print(show(Cons(true, Cons(false, Nil))));
+}
+```
+
+```text
+yes
+origin!
+yes, no, nil
+```
+
+`show` is an ordinary function, called as `show(x)`; which impl runs is
+settled by the type of `x` when the program is compiled. The impl for
+`List<T>` covers every list whose elements can be shown, and asking for
+`show` of a list of something else is a compile error.
+
 ## Functions as values
 
 Functions can be passed, returned and stored. A lambda is written with `fn`
@@ -412,4 +467,4 @@ fn main() {
 - [numbers.md](numbers.md) covers integers, floats and how floats are
   written and read as text.
 - [roadmap.md](roadmap.md) lists what tsugi does not have yet. The big ones
-  are traits, a Unicode `String`, and `for` loops.
+  are reading input, a Unicode `String`, and `for` loops.

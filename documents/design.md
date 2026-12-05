@@ -75,6 +75,27 @@ separate copy. `length<Int64>` and `length<Bytes>` are two functions.
 Type arguments are never written at a use. Leaving them to inference removes
 a syntax problem (`f<T>(x)` against `a < b`) along with the noise.
 
+## Traits, resolved at compile time
+
+A trait is a set of functions a type promises to have; a bound on a type
+parameter is the only way generic code can do anything with a value it knows
+nothing else about.
+
+- The word is `trait`, not `protocol`. In the languages that say `protocol`,
+  a protocol is also a type whose values carry their functions with them at
+  run time. tsugi's traits are not types: they only constrain type
+  parameters, and every call is resolved while compiling.
+- That fits monomorphization exactly. A generic function is already copied
+  for each type it is used at, so in each copy a trait's function is just a
+  direct call to that type's impl. Nothing is passed along and nothing is
+  looked up.
+- A trait's function is called like any other, `show(x)`. Method syntax
+  would add a second way to call things and a lookup rule to explain; it can
+  come later as sugar.
+- One impl per trait and type, program-wide, and impls for generic types
+  cover all their arguments. So which impl applies never depends on where
+  the question is asked, and the compiler never has to choose between two.
+
 ## Closures capture by value
 
 A function value is a small GC struct: a reference to its code, and a copy of

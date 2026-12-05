@@ -34,8 +34,9 @@ import {
   type Program,
   subst,
   type Type,
+  typeHead,
 } from "./ast.ts";
-import type { Info } from "./check.ts";
+import { implKey, type Info } from "./check.ts";
 import { RUNTIME_FUNCS, RUNTIME_TYPES } from "./runtime.ts";
 
 type Env = Map<string, Type>;
@@ -151,6 +152,20 @@ export function emit(program: Program, info: Info): string {
 
   // The wasm name of function `name` at type arguments `targs`.
   function fnRef(name: string, targs: Type[], pos: Pos): string {
+    // A trait's function is whichever impl fits the type `Self` is here.
+    // The checker has made sure there is one.
+    const method = info.fns.get(name)!.method;
+    if (method !== undefined) {
+      const self = targs[0];
+      const impl = info.impls.get(implKey(method.trait, typeHead(self)!))!;
+      const args = self.k === "adt"
+        ? self.args
+        : self.k === "array"
+        ? [self.elem]
+        : [];
+      const implArgs = impl.tparams.map((p) => args[impl.args.indexOf(p)]);
+      return fnRef(impl.methods.get(method.short)!, implArgs, pos);
+    }
     const wasmName = "$" + name + mangleArgs(targs);
     if (!fnSeen.has(wasmName)) {
       if (targs.some((t) => depth(t) > MAX_TYPE_DEPTH)) {

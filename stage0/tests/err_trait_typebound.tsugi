@@ -1,0 +1,3 @@
+trait Show { fn show(x: Self): Bytes; }
+type L<T: Show> { N, C(T, L<T>) }
+fn main() { }

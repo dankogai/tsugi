@@ -1,0 +1,3 @@
+trait Show { fn show(x: Self): Bytes; }
+fn f<T>(x: T): Bytes { show(x) }
+fn main() { }

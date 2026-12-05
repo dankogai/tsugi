@@ -1,0 +1,4 @@
+trait Show { fn show(x: Self): Bytes; }
+type L<T> { N, C(T, L<T>) }
+impl<T: Show> Show for L<T> { fn show(l: L<T>): Bytes { "l" } }
+fn main() { print(show(C(true, N))); }

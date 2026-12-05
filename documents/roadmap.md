@@ -11,12 +11,11 @@ compiler cannot do without.
 - **Reading input.** A program can only write to standard output. A compiler
   must read source files and its command line, which means more of WASI:
   arguments, opening and reading files, writing files, an exit status.
-- **Traits, or some other way to constrain type parameters.** Without them
-  there is no generic equality, ordering, hashing or printing, so no general
-  map or set.
+- **Standard traits.** Traits exist, but none come with the language: there
+  is no built-in equality, ordering, hashing or printing trait, and `==`,
+  `<` and `print` do not go through one. `==` works on numbers, `Bool` and
+  `Bytes` only; `<` on numbers only.
 - **A map type.** Symbol tables want one; it depends on the item above.
-- **Equality and ordering beyond the basics.** `==` works on numbers, `Bool`
-  and `Bytes` only; `<` on numbers only.
 - **Text utilities.** Formatting an integer as `Bytes`, searching and
   splitting bytes, and getting a float's decimal text as a value rather than
   only printing it.
@@ -24,6 +23,9 @@ compiler cannot do without.
 ## Language
 
 - `for` loops, ranges and iterators.
+- More of traits: default bodies, traits with type parameters, parent
+  traits, generic functions inside a trait, and calling with `x.method()`.
+- Trait values, where the impl is chosen at run time.
 - A Unicode `String`: code points, validation, conversion to and from
   `Bytes`.
 - Record patterns in `match`, and constructors with named fields.

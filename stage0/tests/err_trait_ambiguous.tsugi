@@ -1,0 +1,3 @@
+trait Zero { fn zero(): Self; }
+impl Zero for I64 { fn zero(): I64 { 0 } }
+fn main() { zero(); }

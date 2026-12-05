@@ -26,8 +26,10 @@ import {
   qualify,
   showType,
   subst,
+  type TraitRef,
   type Type,
   type TypeExpr,
+  typeHead,
   type TypeParam,
   UNIT,
 } from "./ast.ts";
@@ -49,12 +51,42 @@ export type AdtInfo = {
   ctors: CtorInfo[];
   fields?: FieldInfo[];
 };
-export type FnSig = { tparams: string[]; params: Type[]; ret: Type };
+// bounds[i] lists the traits (full names) that type parameter i must
+// implement. `method` is set on a trait's method: a function generic in
+// `Self` with no body of its own, standing for whichever impl fits.
+export type FnSig = {
+  tparams: string[];
+  bounds: string[][];
+  params: Type[];
+  ret: Type;
+  method?: { trait: string; short: string };
+};
+export type TraitInfo = { name: string; short: string; methods: string[] };
+// One `impl Trait for Head<A, B>`. `args` are the impl's type parameters in
+// the order the type takes them; `methods` maps a method's short name to
+// the full name of the function that implements it.
+export type ImplInfo = {
+  trait: string;
+  head: string;
+  tparams: string[];
+  bounds: string[][];
+  args: string[];
+  methods: Map<string, string>;
+};
 export type Info = {
   adts: Map<string, AdtInfo>;
   ctors: Map<string, CtorInfo>;
   fns: Map<string, FnSig>;
+  traits: Map<string, TraitInfo>;
+  impls: Map<string, ImplInfo>;
 };
+
+export function implKey(trait: string, head: string): string {
+  return trait + " for " + head;
+}
+
+// What `Self` means in the signature or body being checked, if anything.
+let selfType: Type | undefined = undefined;
 
 // `level` counts the lambdas a binding sits inside: 0 for the function's own
 // parameters and locals, 1 inside a lambda, 2 inside a lambda in a lambda.
@@ -74,6 +106,7 @@ const BUILTIN_TYPES = [
   "I64",
   "Float64",
   "F64",
+  "Self",
 ];
 // The number types say their size: `Int64` and `Float64`, with `I64` and
 // `F64` as shorter names for the same two types. Each name also converts to
@@ -210,6 +243,18 @@ function typeParams(tparams: TypeParam[], info: Info, mod: Module): string[] {
   return names;
 }
 
+function traitName(info: Info, mod: Module, ref: TraitRef): string {
+  const full = fullName(mod, ref.mod, ref.name, ref.pos);
+  if (!info.traits.has(full)) {
+    fail(ref.pos, "unknown trait `" + ref.name + "`");
+  }
+  return full;
+}
+
+function boundsOf(tparams: TypeParam[], info: Info, mod: Module): string[][] {
+  return tparams.map((p) => p.bounds.map((b) => traitName(info, mod, b)));
+}
+
 function resolveType(
   info: Info,
   mod: Module,
@@ -225,6 +270,13 @@ function resolveType(
   }
   let arity = 0;
   let ty: Type;
+  if (t.mod === undefined && t.name === "Self") {
+    if (selfType === undefined) {
+      fail(t.pos, "`Self` only means something inside a trait or an impl");
+    }
+    if (t.args.length !== 0) fail(t.pos, "`Self` takes no type arguments");
+    return selfType;
+  }
   const full = fullName(mod, t.mod, t.name, t.pos);
   const shown = t.mod === undefined ? t.name : full;
   if (t.mod !== undefined) {
@@ -263,7 +315,14 @@ function resolveType(
 }
 
 export function check(program: Program): Info {
-  const info: Info = { adts: new Map(), ctors: new Map(), fns: new Map() };
+  selfType = undefined;
+  const info: Info = {
+    adts: new Map(),
+    ctors: new Map(),
+    fns: new Map(),
+    traits: new Map(),
+    impls: new Map(),
+  };
 
   // Declare every type name first so constructors can refer to any of them.
   for (const d of program.types) {
@@ -278,6 +337,11 @@ export function check(program: Program): Info {
     info.adts.set(d.name, { name: d.name, pos: d.pos, params: [], ctors: [] });
   }
   for (const d of program.types) {
+    for (const p of d.tparams) {
+      if (p.bounds.length > 0) {
+        fail(p.bounds[0].pos, "a type's parameters cannot have bounds");
+      }
+    }
     info.adts.get(d.name)!.params = typeParams(d.tparams, info, d.mod);
   }
   for (const d of program.types) {
@@ -312,6 +376,44 @@ export function check(program: Program): Info {
       adt.ctors.push(ctor);
     }
   }
+  // Traits, and the functions their methods are.
+  for (const d of program.traits) {
+    if (BUILTIN_TYPES.includes(d.short)) {
+      fail(d.pos, "`" + d.short + "` is a built-in type");
+    }
+    if (info.adts.has(d.name) || info.traits.has(d.name)) {
+      fail(d.pos, "`" + d.name + "` is defined twice");
+    }
+    info.traits.set(d.name, { name: d.name, short: d.short, methods: [] });
+  }
+  for (const d of program.traits) {
+    const self: Type = { k: "param", name: "Self" };
+    selfType = self;
+    for (const m of d.methods) {
+      const full = qualify(d.mod.name, m.name);
+      if (BUILTIN_FNS.includes(m.name)) {
+        fail(m.pos, "`" + m.name + "` is a built-in function");
+      }
+      if (info.fns.has(full)) {
+        fail(m.pos, "function `" + full + "` is defined twice");
+      }
+      const params = m.params.map((p) => resolveType(info, d.mod, [], p.ty));
+      const ret = m.ret ? resolveType(info, d.mod, [], m.ret) : UNIT;
+      // Which impl a call means is decided by what `Self` turns out to be.
+      if (!occurs(self, ret) && !params.some((p) => occurs(self, p))) {
+        fail(m.pos, "`" + m.name + "` must mention `Self` in its signature");
+      }
+      info.fns.set(full, {
+        tparams: ["Self"],
+        bounds: [[d.name]],
+        params,
+        ret,
+        method: { trait: d.name, short: m.name },
+      });
+      info.traits.get(d.name)!.methods.push(m.name);
+    }
+    selfType = undefined;
+  }
   for (const f of program.fns) {
     if (BUILTIN_FNS.includes(f.short)) {
       fail(f.pos, "`" + f.short + "` is a built-in function");
@@ -322,9 +424,107 @@ export function check(program: Program): Info {
     const tparams = typeParams(f.tparams, info, f.mod);
     info.fns.set(f.name, {
       tparams,
+      bounds: boundsOf(f.tparams, info, f.mod),
       params: f.params.map((p) => resolveType(info, f.mod, tparams, p.ty)),
       ret: f.ret ? resolveType(info, f.mod, tparams, f.ret) : UNIT,
     });
+  }
+  // Impls. Each method is an ordinary function under a name of its own,
+  // generic in the impl's type parameters.
+  for (const d of program.impls) {
+    const trait = traitName(info, d.mod, d.trait);
+    const tparams = typeParams(d.tparams, info, d.mod);
+    const bounds = boundsOf(d.tparams, info, d.mod);
+    const target = resolveType(info, d.mod, tparams, d.target);
+    const head = typeHead(target);
+    if (head === undefined || target.k === "param") {
+      fail(d.target.pos, "a trait cannot be implemented for this type");
+    }
+    // The type must be given in general form, `List<T>` rather than
+    // `List<Int64>`, so that one impl covers every use of the type.
+    const targetArgs = target.k === "adt"
+      ? target.args
+      : target.k === "array"
+      ? [target.elem]
+      : [];
+    const args: string[] = [];
+    for (const a of targetArgs) {
+      if (a.k !== "param" || args.includes(a.name)) {
+        fail(
+          d.target.pos,
+          "an impl is for a type with type parameters as its arguments, " +
+            "such as `List<T>`",
+        );
+      }
+      args.push(a.name);
+    }
+    for (const p of d.tparams) {
+      if (!args.includes(p.name)) {
+        fail(p.pos, "type parameter `" + p.name + "` is not used by the type");
+      }
+    }
+    const key = implKey(trait, head);
+    if (info.impls.has(key)) {
+      fail(
+        d.pos,
+        "`" + d.trait.name + "` is already implemented for `" + head + "`",
+      );
+    }
+    const impl: ImplInfo = {
+      trait,
+      head,
+      tparams,
+      bounds,
+      args,
+      methods: new Map(),
+    };
+    info.impls.set(key, impl);
+    selfType = target;
+    for (const m of d.methods) {
+      const wanted = info.fns.get(
+        trait.slice(0, trait.length - d.trait.name.length) + m.short,
+      );
+      if (wanted === undefined || wanted.method?.trait !== trait) {
+        fail(m.pos, "`" + d.trait.name + "` has no function `" + m.short + "`");
+      }
+      if (impl.methods.has(m.short)) {
+        fail(m.pos, "function `" + m.short + "` is defined twice");
+      }
+      if (m.tparams.length > 0) {
+        fail(m.tparams[0].pos, "a trait's function cannot be generic");
+      }
+      const params = m.params.map((p) =>
+        resolveType(info, d.mod, tparams, p.ty)
+      );
+      const ret = m.ret ? resolveType(info, d.mod, tparams, m.ret) : UNIT;
+      // It must be the trait's function with `Self` replaced by the type.
+      const env = bind(["Self"], [target]);
+      const want: Type = {
+        k: "fn",
+        params: wanted.params.map((t) => subst(t, env)),
+        ret: subst(wanted.ret, env),
+      };
+      if (!unify({ k: "fn", params, ret }, want)) {
+        fail(
+          m.pos,
+          "`" + m.short + "` must be " + showType(want) + " to implement `" +
+            d.trait.name + "`",
+        );
+      }
+      m.name = trait.slice(0, trait.length - d.trait.name.length) + m.short +
+        "%" + head;
+      m.tparams = d.tparams;
+      m.selfTy = target;
+      impl.methods.set(m.short, m.name);
+      info.fns.set(m.name, { tparams, bounds, params, ret });
+      program.fns.push(m);
+    }
+    selfType = undefined;
+    for (const name of info.traits.get(trait)!.methods) {
+      if (!impl.methods.has(name)) {
+        fail(d.pos, "this impl of `" + d.trait.name + "` lacks `" + name + "`");
+      }
+    }
   }
   for (const f of program.fns) checkFn(f, info);
 
@@ -343,6 +543,49 @@ export function check(program: Program): Info {
 function checkFn(f: FnDecl, info: Info) {
   const sig = info.fns.get(f.name)!;
   const mod = f.mod;
+  selfType = f.selfTy;
+  // Every "this type must implement that trait" that a use of a bounded
+  // function gave rise to; settled once the types are known.
+  const duties: { trait: string; ty: Type; pos: Pos }[] = [];
+
+  // Makes fresh type arguments for a use of `f`, noting what its bounds
+  // demand of them.
+  function instantiate(f: FnSig, pos: Pos): Type[] {
+    const targs = f.tparams.map(fresh);
+    for (let i = 0; i < targs.length; i++) {
+      for (const trait of f.bounds[i]) {
+        duties.push({ trait, ty: targs[i], pos });
+      }
+    }
+    return targs;
+  }
+
+  // Fails unless type `t` implements `trait`, given this function's bounds.
+  function entail(trait: string, t: Type, pos: Pos) {
+    const shown = info.traits.get(trait)!.short;
+    if (t.k === "param") {
+      const i = sig.tparams.indexOf(t.name);
+      if (i >= 0 && sig.bounds[i].includes(trait)) return;
+      fail(
+        pos,
+        "`" + t.name + "` is not known to implement `" + shown +
+          "`; declare it `" + t.name + ": " + shown + "`",
+      );
+    }
+    const head = typeHead(t);
+    const impl = head === undefined
+      ? undefined
+      : info.impls.get(implKey(trait, head));
+    if (impl === undefined) {
+      fail(pos, "`" + showType(t) + "` does not implement `" + shown + "`");
+    }
+    // The impl may ask things of the type's arguments in turn.
+    const args = t.k === "adt" ? t.args : t.k === "array" ? [t.elem] : [];
+    for (let i = 0; i < impl.tparams.length; i++) {
+      const arg = args[impl.args.indexOf(impl.tparams[i])];
+      for (const b of impl.bounds[i]) entail(b, arg, pos);
+    }
+  }
   const scopes: Scope[] = [{ level: 0, vars: new Map() }];
   const used = new Map<string, number>();
   // Every expression checked, so their types can be finalized at the end.
@@ -510,7 +753,7 @@ function checkFn(f: FnDecl, info: Info) {
         const full = qualify(mod.name, e.name);
         const f = info.fns.get(full);
         if (f === undefined) fail(e.pos, "unknown variable `" + e.name + "`");
-        const targs = f.tparams.map(fresh);
+        const targs = instantiate(f, e.pos);
         e.fn = full;
         e.targs = targs;
         return fnType(f, targs);
@@ -522,7 +765,7 @@ function checkFn(f: FnDecl, info: Info) {
           if (f === undefined) {
             fail(e.namePos, "unknown function `" + full + "`");
           }
-          const targs = f.tparams.map(fresh);
+          const targs = instantiate(f, e.pos);
           e.fn = full;
           e.targs = targs;
           return fnType(f, targs);
@@ -615,7 +858,7 @@ function checkFn(f: FnDecl, info: Info) {
           if (callee === undefined) {
             fail(e.pos, "unknown function `" + name + "`");
           }
-          const targs = callee.tparams.map(fresh);
+          const targs = instantiate(callee, e.pos);
           const env = bind(callee.tparams, targs);
           const params = callee.params.map((t) => subst(t, env));
           args(e.pos, "`" + name + "`", e.args, params);
@@ -1048,4 +1291,6 @@ function checkFn(f: FnDecl, info: Info) {
       fail(b.pos, "cannot bind a value of type Unit");
     }
   }
+  for (const d of duties) entail(d.trait, zonk(d.ty, d.pos), d.pos);
+  selfType = undefined;
 }

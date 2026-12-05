@@ -6,13 +6,17 @@ import {
   type FieldDecl,
   type FieldInit,
   type FnDecl,
+  type ImplDecl,
   type LambdaParam,
+  type MethodSig,
   type Module,
   type Param,
   type Pattern,
   type Program,
   qualify,
   type Stmt,
+  type TraitDecl,
+  type TraitRef,
   type TypeDecl,
   type TypeExpr,
   type TypeParam,
@@ -107,8 +111,60 @@ export function parse(toks: Tok[], modName: string): Program {
     if (!at("op", "<")) return [];
     return list("<", ">", (): TypeParam => {
       const t = expect("upper", undefined, "a type parameter name");
-      return { name: t.text, pos: t.pos };
+      const bounds: TraitRef[] = [];
+      if (accept(":")) {
+        bounds.push(traitRef());
+        while (accept("+")) bounds.push(traitRef());
+      }
+      return { name: t.text, pos: t.pos, bounds };
     });
+  }
+
+  function traitRef(): TraitRef {
+    const pos = toks[i].pos;
+    const q = qualifier();
+    const t = expect("upper", undefined, "a trait name");
+    return { name: t.text, mod: q, pos };
+  }
+
+  function params(): Param[] {
+    return list("(", ")", (): Param => {
+      const p = expect("lower", undefined, "a parameter name");
+      op(":");
+      return { name: p.text, pos: p.pos, ty: typeExpr() };
+    });
+  }
+
+  // trait Name { fn method(x: Self, ...): Type; ... }
+  function traitDecl(): TraitDecl {
+    const pos = expect("kw", "trait", "`trait`").pos;
+    const name = expect("upper", undefined, "a trait name").text;
+    const methods: MethodSig[] = [];
+    op("{");
+    while (!at("op", "}")) {
+      expect("kw", "fn", "`fn`");
+      const m = expect("lower", undefined, "a function name");
+      const ps = params();
+      const ret = accept(":") ? typeExpr() : undefined;
+      op(";");
+      methods.push({ name: m.text, pos: m.pos, params: ps, ret });
+    }
+    op("}");
+    return { name: qualify(modName, name), short: name, mod, pos, methods };
+  }
+
+  // impl<T: Bound> Trait for Type { fn method(...) { ... } ... }
+  function implDecl(): ImplDecl {
+    const pos = expect("kw", "impl", "`impl`").pos;
+    const tparams = typeParams();
+    const trait = traitRef();
+    expect("kw", "for", "`for`");
+    const target = typeExpr();
+    const methods: FnDecl[] = [];
+    op("{");
+    while (!at("op", "}")) methods.push(fnDecl());
+    op("}");
+    return { mod, pos, tparams, trait, target, methods };
   }
 
   function typeDecl(): TypeDecl {
@@ -137,11 +193,7 @@ export function parse(toks: Tok[], modName: string): Program {
     expect("kw", "fn", "`fn`");
     const name = expect("lower", undefined, "a function name");
     const tparams = typeParams();
-    const params = list("(", ")", (): Param => {
-      const p = expect("lower", undefined, "a parameter name");
-      op(":");
-      return { name: p.text, pos: p.pos, ty: typeExpr() };
-    });
+    const ps = params();
     const ret = accept(":") ? typeExpr() : undefined;
     return {
       name: qualify(modName, name.text),
@@ -149,7 +201,7 @@ export function parse(toks: Tok[], modName: string): Program {
       mod,
       pos: name.pos,
       tparams,
-      params,
+      params: ps,
       ret,
       body: block(),
     };
@@ -372,7 +424,13 @@ export function parse(toks: Tok[], modName: string): Program {
     return fail(pos, "expected a pattern, found " + describe(t));
   }
 
-  const program: Program = { types: [], fns: [], imports: [] };
+  const program: Program = {
+    types: [],
+    fns: [],
+    traits: [],
+    impls: [],
+    imports: [],
+  };
   while (!at("eof")) {
     if (at("kw", "import")) {
       i++;
@@ -383,10 +441,13 @@ export function parse(toks: Tok[], modName: string): Program {
         program.imports.push({ name: m.text, pos: m.pos });
       }
     } else if (at("kw", "type")) program.types.push(typeDecl());
+    else if (at("kw", "trait")) program.traits.push(traitDecl());
+    else if (at("kw", "impl")) program.impls.push(implDecl());
     else if (at("kw", "fn")) program.fns.push(fnDecl());
     else {fail(
         toks[i].pos,
-        "expected `fn`, `type` or `import`, found " + describe(toks[i]),
+        "expected `fn`, `type`, `trait`, `impl` or `import`, found " +
+          describe(toks[i]),
       );}
   }
   return program;

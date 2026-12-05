@@ -1,0 +1,4 @@
+trait Show { fn show(x: Self): Bytes; }
+impl Show for I64 { fn show(x: I64): Bytes { "a" } }
+impl Show for Int64 { fn show(x: I64): Bytes { "b" } }
+fn main() { }

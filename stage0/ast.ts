@@ -246,7 +246,37 @@ export type TypeDecl = {
   tparams: TypeParam[];
   ctors: CtorDecl[];
 };
-export type TypeParam = { name: string; pos: Pos };
+// `T` or `T: Show + Eq`; bounds name the traits `T` must implement.
+export type TypeParam = { name: string; pos: Pos; bounds: TraitRef[] };
+export type TraitRef = { name: string; mod?: string; pos: Pos };
+
+// `trait Show { fn show(x: Self): Bytes; }`. Each method becomes a function
+// of the trait's module, generic in `Self`.
+export type MethodSig = {
+  name: string;
+  pos: Pos;
+  params: Param[];
+  ret?: TypeExpr;
+};
+export type TraitDecl = {
+  name: string; // full name
+  short: string;
+  mod: Module;
+  pos: Pos;
+  methods: MethodSig[];
+};
+
+// `impl<T: Show> Show for List<T> { fn show(l: List<T>): Bytes { .. } }`.
+// The checker gives each method a full name and adds it to the program's
+// functions.
+export type ImplDecl = {
+  mod: Module;
+  pos: Pos;
+  tparams: TypeParam[];
+  trait: TraitRef;
+  target: TypeExpr;
+  methods: FnDecl[];
+};
 
 export type Param = { name: string; pos: Pos; ty: TypeExpr; local?: string };
 export type FnDecl = {
@@ -258,9 +288,38 @@ export type FnDecl = {
   params: Param[];
   ret?: TypeExpr;
   body: Expr; // always a block
+  // In a method of an impl: the type `Self` stands for (set by the checker).
+  selfTy?: Type;
 };
 
 export type Import = { name: string; pos: Pos };
 
 // What one file parses to, and what all of a program's files add up to.
-export type Program = { types: TypeDecl[]; fns: FnDecl[]; imports: Import[] };
+export type Program = {
+  types: TypeDecl[];
+  fns: FnDecl[];
+  traits: TraitDecl[];
+  impls: ImplDecl[];
+  imports: Import[];
+};
+
+// What decides which impl of a trait a type uses: the type without its
+// arguments. Function types and Unit have none.
+export function typeHead(t: Type): string | undefined {
+  switch (t.k) {
+    case "int":
+      return "Int64";
+    case "float":
+      return "Float64";
+    case "bool":
+      return "Bool";
+    case "bytes":
+      return "Bytes";
+    case "array":
+      return "Array";
+    case "adt":
+      return t.name;
+    default:
+      return undefined;
+  }
+}

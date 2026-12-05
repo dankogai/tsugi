@@ -1,0 +1,1 @@
+err_trait_sig.tsugi:2:24: error: `show` must be fn(Int64): Bytes to implement `Show`

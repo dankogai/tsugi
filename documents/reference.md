@@ -14,10 +14,10 @@ gentler introduction read [tour.md](tour.md) first.
   | Starts with                | Used for                                              |
   | -------------------------- | ----------------------------------------------------- |
   | a lower-case letter or `_` | variables, functions, parameters, fields, modules     |
-  | an upper-case letter       | types, type parameters, constructors                  |
+  | an upper-case letter       | types, type parameters, constructors, traits          |
 
-- These words are reserved: `fn` `let` `var` `type` `import` `match` `if`
-  `else` `while` `return` `break` `continue` `true` `false`.
+- These words are reserved: `fn` `let` `var` `type` `trait` `impl` `for` `import`
+  `match` `if` `else` `while` `return` `break` `continue` `true` `false`.
 
 ## Literals
 
@@ -124,6 +124,55 @@ cannot be assigned to.
 A program must have, in the file being compiled, a function `main` with no
 parameters, no type parameters and no return type. Running the program runs
 it.
+
+### Traits
+
+```
+trait Name {
+  fn method(param: Type, ...): Type;
+  ...
+}
+```
+
+A trait declares functions without bodies. In their signatures `Self` stands
+for the type that implements the trait, and every one of them must mention
+`Self`, in a parameter or in the result. Each is an ordinary function of the
+trait's module: it is called as `method(x)`, or `m.method(x)` from another
+module, and can be passed as a value. There is no `x.method()` form.
+
+A trait has no type parameters, no default bodies and no parent traits, and
+its functions have no type parameters of their own.
+
+### Impls
+
+```
+impl Trait for Type { fn method(...) ... { body } ... }
+impl<T: Bound> Trait for Type<T> { ... }
+```
+
+An impl gives one type the functions of one trait: all of them, no others,
+each with the trait's signature after `Self` is replaced by the type. `Self`
+may be written inside an impl and means that type.
+
+- The type is `Int64`, `Float64`, `Bool`, `Bytes`, `Array<T>`, or a declared
+  type. Function types and type parameters cannot implement a trait.
+- A generic type is implemented once for all its arguments: the type is
+  written with distinct type parameters, `List<T>` and not `List<I64>`. What
+  the impl needs of them is stated as bounds, `impl<T: Show>`.
+- A trait can be implemented for a type at most once in a program. The impl
+  may be in any module of the program, and applies everywhere.
+
+### Bounds
+
+A type parameter of a function or an impl may be followed by the traits it
+must implement: `<T: Show>`, `<T: Show + Zero>`, `<T: m.Show>`. Inside, the
+traits' functions may be used on `T`. At each use of the function the type
+that `T` turns out to be must implement them, or it is an error. Type
+parameters of a `type` cannot have bounds.
+
+Which impl a call uses is decided from the types alone, at compile time. If
+the types do not settle it, as in a bare `zero()`, an annotation is needed:
+`let z: F64 = zero();`.
 
 ## Statements
 
@@ -243,8 +292,8 @@ let empty: List<I64> = Nil;
 ```
 
 Inside a generic function a type parameter is opaque: nothing can be done
-with a value of type `T` except pass it around. There are no constraints on
-type parameters yet.
+with a value of type `T` except pass it around, and call the functions of
+the traits it is [bound](#bounds) by.
 
 Each distinct use of a generic function or type is compiled separately. Two
 consequences are visible: `Unit` cannot be a type argument, and a function

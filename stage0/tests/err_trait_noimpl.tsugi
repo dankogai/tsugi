@@ -1,0 +1,3 @@
+trait Show { fn show(x: Self): Bytes; }
+type P { x: I64 }
+fn main() { print(show(P { x: 1 })); }

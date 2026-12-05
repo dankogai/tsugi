@@ -22,13 +22,21 @@ export type Read = (path: string) => string | undefined;
 export function load(path: string, read: Read): Program {
   const dir = path.slice(0, path.lastIndexOf("/") + 1);
   const root = path.slice(dir.length).replace(/\.tsugi$/, "");
-  const program: Program = { types: [], fns: [], imports: [] };
+  const program: Program = {
+    types: [],
+    fns: [],
+    traits: [],
+    impls: [],
+    imports: [],
+  };
   const loaded: string[] = [];
 
   function add(file: string, mod: string, src: string) {
     const parsed = parse(lex(src, file), mod);
     program.types.push(...parsed.types);
     program.fns.push(...parsed.fns);
+    program.traits.push(...parsed.traits);
+    program.impls.push(...parsed.impls);
     for (const imp of parsed.imports) {
       if (imp.name === "core") {
         fail(imp.pos, "`core` is the compiler's own module");

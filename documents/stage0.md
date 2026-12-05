@@ -99,6 +99,15 @@ how `if c { return 1; } else { 2 }` type-checks.
 up a variable from deeper inside records it as a capture of every lambda in
 between.
 
+**Traits.** A trait's function is entered among the functions as one that is
+generic in `Self`, bound by the trait, and has no body. The functions of an
+impl are entered as ordinary functions under names of their own, generic in
+the impl's type parameters. Using a function with bounds records a duty,
+"this type must implement that trait", for each one; when the function has
+been checked and the types are known, each duty is settled: a type parameter
+needs the bound declared, any other type needs an impl, whose own bounds
+become duties on the type's arguments.
+
 **Exhaustiveness** is checked shallowly, as described in
 [reference.md](reference.md#patterns).
 
@@ -142,6 +151,10 @@ type arguments for the type parameters throughout. Type instances are
 collected the same way. A depth limit on type arguments catches polymorphic
 recursion, which would otherwise never finish.
 
+A reference to a trait's function never becomes an instance itself. By then
+`Self` is a concrete type, so the emitter looks up the impl for it and refers
+to that impl's function instead.
+
 ### Names in the output
 
 | Thing                              | Name                                     |
@@ -151,6 +164,7 @@ recursion, which would otherwise never finish.
 | `length` at `Int64`                | `$length<Int64>`                         |
 | ADT, and its constructor `C`       | `$T`, `$T.C`                             |
 | function type                      | `$fn<A\|B:R>`, code type `$fn<A\|B:R>.code` |
+| `show` as implemented for `Point`  | `$show%Point`, `$show%List<Bool>`        |
 | lambda number 0 inside `$f`        | `$f%fn0`, and `$f%fn0.env` if it captures |
 | wrapper making `$f` a value        | `$f%clo`                                 |
 | array helpers                      | `$Array<Int64>.get`, `.set`, `.slice`, ... |

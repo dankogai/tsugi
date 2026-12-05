@@ -1,7 +1,7 @@
 import geo;
 
 type Point { x: I64, y: I64 }
-type Stack<T> { items: Array<T> }
+type Stack<T> { items: [T] }
 type Shape { Circle(I64), Square(I64) }
 type Button { label: Bytes, action: fn(I64): I64 }
 
@@ -38,7 +38,7 @@ extend Stack<T> {
     .items.push(x);
     self
   }
-  fn top(self): Option<T> {
+  fn top(self): T? {
     if .items.len() == 0 { None } else { Some(.items[.items.len() - 1]) }
   }
   fn map<U>(self, f: fn(T): U): Stack<U> {
@@ -86,7 +86,7 @@ extend Int64: Zero {
 }
 
 // On a type parameter, `.name` and `::name` reach its traits.
-fn zeros<T: Zero + Equatable>(xs: Array<T>): I64 {
+fn zeros<T: Zero + Equatable>(xs: [T]): I64 {
   var n = 0;
   var i = 0;
   while i < xs.len() {

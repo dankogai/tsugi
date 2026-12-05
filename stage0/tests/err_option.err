@@ -1,1 +1,1 @@
-err_option.tsugi:1:26: error: `x` is declared Int64 but initialized with Option<Bytes>
+err_option.tsugi:1:26: error: `x` is declared Int64 but initialized with Bytes?

@@ -332,9 +332,11 @@ function resolveType(
     if (t.args.length !== 0) fail(t.pos, "`Self` takes no type arguments");
     return selfType;
   }
-  const full = standard(mod, t.mod, t.name, t.pos, (n) => info.adts.has(n));
+  const full = t.std
+    ? "core." + t.name
+    : standard(mod, t.mod, t.name, t.pos, (n) => info.adts.has(n));
   const shown = t.mod === undefined ? t.name : full;
-  if (t.mod !== undefined) {
+  if (t.mod !== undefined || t.std) {
     const adt = info.adts.get(full);
     if (adt === undefined) fail(t.pos, "unknown type `" + full + "`");
     arity = adt.params.length;

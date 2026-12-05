@@ -1,1 +1,1 @@
-err_mapget.tsugi:1:44: error: `n` is declared Int64 but initialized with Option<Int64>
+err_mapget.tsugi:1:44: error: `n` is declared Int64 but initialized with Int64?

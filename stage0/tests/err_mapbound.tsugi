@@ -1,2 +1,2 @@
-fn get<K, V>(m: Map<K, V>, k: K): Option<V> { m[k] }
+fn get<K, V>(m: [K: V], k: K): V? { m[k] }
 fn main() { }

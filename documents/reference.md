@@ -59,12 +59,22 @@ Escapes in a `Bytes` literal:
 | `Float64`, or `F64`      | IEEE 754 binary64                                         |
 | `Bool`                   | `true` and `false`                                        |
 | `Bytes`                  | a sequence of bytes                                       |
-| `Array<T>`               | a sequence of `T` that can grow at its end                |
-| `Map<K, V>`              | keys of type `K`, each with a value of type `V`           |
+| `[T]`, or `Array<T>`     | a sequence of `T` that can grow at its end                |
+| `[K: V]`, or `Map<K, V>` | keys of type `K`, each with a value of type `V`           |
+| `T?`, or `Option<T>`     | `Some(x)` with an `x` of type `T`, or `None`              |
+| `( Type )`               | the type itself; for grouping, as in `(fn(A): R)?`        |
 | `fn(A, B): R`            | functions from `A` and `B` to `R`                         |
 | `fn(A)`                  | functions from `A` that return nothing                    |
 | `Name`, `Name<A, B>`     | a declared type, with type arguments if it is generic     |
 | `module.Name`            | a type declared in an imported module                     |
+
+`[T]`, `[K: V]` and `T?` are short forms of `Array<T>`, `Map<K, V>` and
+`Option<T>`. Either may be written and error messages use the short ones.
+`?` applies to the type just before it, so `fn(A): R?` returns an optional
+`R`, and `[T]?` is an optional array where `[T?]` is an array of optionals.
+The long names are still what `extend` and `::` take: `extend Array<T>`,
+`Map<K, V>`, `Int64::parse`. The short forms always mean the standard types,
+even in a file that declares an `Option` of its own.
 
 `I64` and `Int64` are one type under two names, as are `F64` and `Float64`.
 Error messages use the long names. There is no `Int` or `Float`, and no
@@ -174,7 +184,7 @@ An extension gives a type functions and variables of its own. A type may be
 extended any number of times, in any module of the program, and what it is
 given can be used everywhere without an import.
 
-- The type is `Int64`, `Float64`, `Bool`, `Bytes`, `Array<T>`, or a declared
+- The type is `Int64`, `Float64`, `Bool`, `Bytes`, `[T]`, or a declared
   type, written `module.Name` if it is another module's. Function types and
   type parameters cannot be extended.
 - A generic type is extended for all its arguments at once: its arguments
@@ -277,9 +287,9 @@ These types implement them from the start:
 | `Float64`             | `nan` equals nothing     | `nan` is neither below nor above anything     | as C's `%.17g`                      |
 | `Bool`                | yes                      | `false < true`                                | `true`, `false`                     |
 | `Bytes`               | same bytes               | byte by byte; a prefix comes first            | the bytes themselves                |
-| `Array<T>`            | same length and elements | element by element; a prefix comes first      | `[a, b, c]`                         |
+| `[T]`            | same length and elements | element by element; a prefix comes first      | `[a, b, c]`                         |
 
-`Array<T>` implements each trait when `T` does. Records and algebraic data
+`[T]` implements each trait when `T` does. Records and algebraic data
 types implement none until the program says how.
 
 On `Int64` and `Float64` all six comparisons are the machine's own, in
@@ -326,7 +336,7 @@ From loosest to tightest binding:
 | `==` `!=`                   | any type with [`Equatable`](#standard-traits) | same level as the next row  |
 | `<` `<=` `>` `>=`           | any type with [`Comparable`](#standard-traits) | comparisons do not chain   |
 | `+` `-`                     | `Int64`, `Float64`                   |                               |
-| `++`                        | `Bytes`, `Array<T>`                  | concatenation; level of `+`   |
+| `++`                        | `Bytes`, `[T]`                  | concatenation; level of `+`   |
 | `*` `/`                     | `Int64`, `Float64`                   |                               |
 | `%`                         | `Int64`                              | remainder; level of `*`       |
 | unary `-` `+`               | `Int64`, `Float64`                   |                               |
@@ -441,8 +451,8 @@ them to be `Int64`.
 | Function            | Argument                | Result      | Does                                                         |
 | ------------------- | ----------------------- | ----------- | ------------------------------------------------------------ |
 | `print(x)`          | any type with `Printable` | nothing   | writes `x.text()` and a newline to standard output           |
-| `array(n, f)`       | `Int64`, `fn(I64): T`   | `Array<T>`  | `[f(0), f(1), ..., f(n-1)]`, computed in that order          |
-| `bytes(xs)`         | `Array<Int64>`          | `Bytes`     | the bytes whose values are `xs`                              |
+| `array(n, f)`       | `Int64`, `fn(I64): T`   | `[T]`  | `[f(0), f(1), ..., f(n-1)]`, computed in that order          |
+| `bytes(xs)`         | `[Int64]`          | `Bytes`     | the bytes whose values are `xs`                              |
 | `exit(n)`           | `Int64`                 | never returns | ends the program with status `n`                           |
 | `I64(x)` `Int64(x)` | `Float64`               | `Int64`     | `x` without its fraction                                     |
 | `F64(n)` `Float64(n)` | `Int64`               | `Float64`   | the nearest float to `n`                                     |
@@ -452,10 +462,10 @@ Built into `Bytes` and arrays, and called on a value:
 
 | Function         | On                    | Result   | Does                                                        |
 | ---------------- | --------------------- | -------- | ----------------------------------------------------------- |
-| `x.len()`        | `Bytes` or `Array<T>` | `Int64`  | the number of bytes or elements                             |
-| `x.slice(a, b)`  | `Bytes` or `Array<T>` | the same | a new sequence of elements `a` up to but not including `b`  |
-| `xs.push(x)`     | `Array<T>`            | nothing  | adds `x` at the end of `xs`                                 |
-| `xs.pop()`       | `Array<T>`            | `T`      | removes the last element of `xs` and returns it             |
+| `x.len()`        | `Bytes` or `[T]` | `Int64`  | the number of bytes or elements                             |
+| `x.slice(a, b)`  | `Bytes` or `[T]` | the same | a new sequence of elements `a` up to but not including `b`  |
+| `xs.push(x)`     | `[T]`            | nothing  | adds `x` at the end of `xs`                                 |
+| `xs.pop()`       | `[T]`            | `T`      | removes the last element of `xs` and returns it             |
 
 And one built-in property: `x.hex`, for a `Float64`, is `x` as hex float text.
 
@@ -476,12 +486,12 @@ every program and used without a module name:
 type Option<T> { None, Some(T) }
 ```
 
-`Option<T>` implements `Equatable` when `T` does, and `Printable` likewise, as `None` or
+`T?` implements `Equatable` when `T` does, and `Printable` likewise, as `None` or
 `Some(x)`.
 
 ### Maps
 
-`Map<K, V>` is a standard type. Its keys must implement the standard trait
+`[K: V]` is a standard type. Its keys must implement the standard trait
 `Hashable` as well as `Equatable`:
 
 ```
@@ -489,32 +499,32 @@ trait Hashable { fn hash(self): I64; }
 ```
 
 Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
-`Hashable`, and `Array<T>` when `T` does; `Float64` does not.
+`Hashable`, and `[T]` when `T` does; `Float64` does not.
 
 | Written            | Type          | Does                                                        |
 | ------------------ | ------------- | ----------------------------------------------------------- |
-| `[k: v, k: v]`     | `Map<K, V>`   | a new map; a key written twice keeps its last value         |
-| `[:]`              | `Map<K, V>`   | a new empty map; the context must say which `K` and `V`     |
-| `m[k]`             | `Option<V>`   | `Some(v)` if `m` has the key `k`, else `None`               |
+| `[k: v, k: v]`     | `[K: V]`   | a new map; a key written twice keeps its last value         |
+| `[:]`              | `[K: V]`   | a new empty map; the context must say which `K` and `V`     |
+| `m[k]`             | `V?`   | `Some(v)` if `m` has the key `k`, else `None`               |
 | `m[k] = v;`        |               | sets the value of `k`, adding the key if it is new          |
 | `m.len()`          | `Int64`       | the number of keys                                          |
 | `m.has(k)`         | `Bool`        | whether `m` has the key                                     |
 | `m.remove(k)`      | `Bool`        | takes the key out; whether it was there                     |
-| `m.keys()`         | `Array<K>`    | a new array of the keys                                     |
-| `m.values()`       | `Array<V>`    | a new array of the values, in the order of their keys       |
+| `m.keys()`         | `[K]`    | a new array of the keys                                     |
+| `m.values()`       | `[V]`    | a new array of the values, in the order of their keys       |
 
 - A map is a reference, like an array.
 - Keys are kept in the order they were first set. Setting the value of a key
   that is there does not move it; removing it and setting it again does.
 - A key that is itself mutable, such as an array, must not be changed while
   it is in a map.
-- `Map<K, V>` implements `Printable` when `K` and `V` do, as `[k: v, k: v]`.
+- `[K: V]` implements `Printable` when `K` and `V` do, as `[k: v, k: v]`.
 
 | Function          | Result           | Does                                                              |
 | ----------------- | ---------------- | ----------------------------------------------------------------- |
 | `input()`         | `Bytes`          | reads standard input to its end; what had not been read before    |
-| `args()`          | `Array<Bytes>`   | the command line, without the program's name                      |
-| `readFile(path)` | `Option<Bytes>`  | the whole file at `path` (a `Bytes`), or `None` if it cannot be read |
+| `args()`          | `[Bytes]`   | the command line, without the program's name                      |
+| `readFile(path)` | `Bytes?`  | the whole file at `path` (a `Bytes`), or `None` if it cannot be read |
 | `writeFile(path, data)` | `Bool`    | makes the file at `path` hold exactly `data`, creating or replacing it; `false` if it cannot |
 | `eprint(x)`       | nothing          | as `print(x)`, to standard error                                  |
 | `write(x)`        | nothing          | as `print(x)`, without the newline                                |
@@ -546,13 +556,13 @@ knows about UTF-8 or about upper and lower case.
 | ----------------------- | -------------- | ----------------------------------------------------------- |
 | `s.startsWith(part)`   | `Bool`         | whether `s` begins with `part`                              |
 | `s.endsWith(part)`     | `Bool`         | whether `s` ends with `part`                                |
-| `s.find(part)`          | `Option<I64>`  | the index where `part` first appears in `s`                 |
-| `s.findFrom(part, i)`  | `Option<I64>`  | the same, looking only at index `i` and after               |
-| `s.split(sep)`          | `Array<Bytes>` | the pieces of `s` between each `sep`                        |
-| `s.lines()`             | `Array<Bytes>` | the lines of `s`, without their line ends                   |
+| `s.find(part)`          | `I64?`  | the index where `part` first appears in `s`                 |
+| `s.findFrom(part, i)`  | `I64?`  | the same, looking only at index `i` and after               |
+| `s.split(sep)`          | `[Bytes]` | the pieces of `s` between each `sep`                        |
+| `s.lines()`             | `[Bytes]` | the lines of `s`, without their line ends                   |
 | `sep.join(parts)`       | `Bytes`        | `parts` one after another with `sep` between them           |
 | `s.trim()`              | `Bytes`        | `s` without the white space at either end                   |
-| `Int64::parse(s)`       | `Option<I64>`  | the integer that `s` is; a function of `Int64`, not `Bytes` |
+| `Int64::parse(s)`       | `I64?`  | the integer that `s` is; a function of `Int64`, not `Bytes` |
 
 - An empty `part` is at the start, at the end, and found wherever the search
   begins. A negative `i` counts as 0.

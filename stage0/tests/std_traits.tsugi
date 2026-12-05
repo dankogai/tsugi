@@ -55,7 +55,7 @@ fn max<T: Comparable>(a: T, b: T): T {
   if a < b { b } else { a }
 }
 
-fn index<T: Equatable>(xs: Array<T>, x: T): I64 {
+fn index<T: Equatable>(xs: [T], x: T): I64 {
   var i = 0;
   while i < xs.len() {
     if xs[i] == x { return i; }
@@ -65,7 +65,7 @@ fn index<T: Equatable>(xs: Array<T>, x: T): I64 {
 }
 
 // Insertion sort, in place.
-fn sort<T: Comparable>(xs: Array<T>) {
+fn sort<T: Comparable>(xs: [T]) {
   var i = 1;
   while i < xs.len() {
     var j = i;

@@ -8,7 +8,7 @@ fn dot(a: Vec, b: Vec): F64 {
   a.x * b.x + a.y * b.y
 }
 
-fn sum(xs: Array<F64>): F64 {
+fn sum(xs: [F64]): F64 {
   var total = 0.0;
   var i = 0;
   while i < xs.len() {

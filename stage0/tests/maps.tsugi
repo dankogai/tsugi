@@ -13,8 +13,8 @@ extend Point: Printable {
   fn text(self): Bytes { "(" ++ self.x.text() ++ ", " ++ self.y.text() ++ ")" }
 }
 
-fn count<T: Hashable + Equatable>(xs: Array<T>): Map<T, I64> {
-  let seen: Map<T, I64> = [:];
+fn count<T: Hashable + Equatable>(xs: [T]): [T: I64] {
+  let seen: [T: I64] = [:];
   var i = 0;
   while i < xs.len() {
     match seen[xs[i]] {
@@ -28,7 +28,7 @@ fn count<T: Hashable + Equatable>(xs: Array<T>): Map<T, I64> {
 
 fn main() {
   // push and pop
-  let xs: Array<I64> = [];
+  let xs: [I64] = [];
   var i = 0;
   while i < 1000 {
     xs.push(i * i);
@@ -72,7 +72,7 @@ fn main() {
   print(ages);
 
   // the empty map, and many keys
-  let squares: Map<I64, I64> = [:];
+  let squares: [I64: I64] = [:];
   print(squares);
   print(squares.len());
   i = 0;

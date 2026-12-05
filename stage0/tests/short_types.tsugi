@@ -1,0 +1,57 @@
+// `T?` is Option<T>, `[T]` is Array<T> and `[K: V]` is Map<K, V>.
+type Tree { Leaf, Node(Tree, I64, Tree) }
+
+fn first(xs: [I64]): I64? {
+  if xs.len() == 0 { None } else { Some(xs[0]) }
+}
+
+fn count(m: [Bytes: [I64]]): I64 { m.len() }
+
+// A function type needs parentheses to be optional as a whole.
+fn apply(f: (fn(I64): I64)?, x: I64): I64 {
+  match f {
+    Some(g) => g(x),
+    None => x,
+  }
+}
+
+fn maybe(n: I64): fn(I64): I64? {
+  fn(x) { if x > n { Some(x) } else { None } }
+}
+
+// The long names are the same types.
+fn same(a: Array<I64>, b: Option<Bytes>, c: Map<Bytes, I64>): [I64] {
+  let x: [I64] = a;
+  let y: Bytes? = b;
+  let z: [Bytes: I64] = c;
+  x
+}
+
+fn depth(t: Tree?): I64 {
+  match t {
+    None => 0,
+    Some(Leaf) => 1,
+    Some(_) => 2,
+  }
+}
+
+fn main() {
+  let xs: [[I64]] = [[1], []];
+  print(first(xs[0]));
+  print(first(xs[1]));
+  let m: [Bytes: [I64]] = ["a": [1, 2]];
+  print(count(m));
+  let o: I64?? = Some(None);
+  print(o);
+  print(apply(Some(fn(n) { n + 1 }), 1));
+  print(apply(None, 1));
+  print(maybe(3)(5));
+  let e: [I64?] = [Some(1), None];
+  print(e);
+  let empty: [Bytes: I64?] = [:];
+  print(empty);
+  print(same([7], None, [:]));
+  print(depth(Some(Leaf)) + depth(None));
+  let table: [[I64: Bytes]]? = Some([[1: "one"]]);
+  print(table);
+}

@@ -94,12 +94,20 @@ export function showType(t: Type): string {
     case "bytes":
       return "Bytes";
     case "array":
-      return "Array<" + showType(t.elem) + ">";
+      return "[" + showType(t.elem) + "]";
     case "unit":
       return "Unit";
     case "adt": {
       // The standard types are known by their bare names.
       const name = t.name.startsWith("core.") ? t.name.slice(5) : t.name;
+      // Options and maps are shown the short way, as arrays are.
+      if (t.name === "core.Option") {
+        const inner = showType(t.args[0]);
+        return (prune(t.args[0]).k === "fn" ? "(" + inner + ")" : inner) + "?";
+      }
+      if (t.name === "core.Map") {
+        return "[" + showType(t.args[0]) + ": " + showType(t.args[1]) + "]";
+      }
       if (t.args.length === 0) return name;
       return name + "<" + t.args.map(showType).join(", ") + ">";
     }
@@ -114,9 +122,18 @@ export function showType(t: Type): string {
   }
 }
 
-// A type as written in source: `List<Int>` or `fn(Int, Int): Bool`.
+// A type as written in source: `List<Int>` or `fn(Int, Int): Bool`. `std`
+// marks the standard type of that name, which is what the short forms
+// `T?`, `[T]` and `[K: V]` mean whatever else the file declares.
 export type TypeExpr =
-  | { k: "name"; pos: Pos; name: string; mod?: string; args: TypeExpr[] }
+  | {
+    k: "name";
+    pos: Pos;
+    name: string;
+    mod?: string;
+    args: TypeExpr[];
+    std?: boolean;
+  }
   | { k: "fn"; pos: Pos; params: TypeExpr[]; ret?: TypeExpr };
 
 // Fields marked "set by the checker" are absent after parsing.

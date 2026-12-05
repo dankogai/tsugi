@@ -86,6 +86,6 @@ fn main() {
   print(trimAll(["  a ", "b  "]));
 }
 
-fn trimAll(xs: Array<Bytes>): Array<Bytes> {
+fn trimAll(xs: [Bytes]): [Bytes] {
   array(xs.len(), fn(i) { xs[i].trim() })
 }

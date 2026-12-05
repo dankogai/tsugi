@@ -1,12 +1,12 @@
 import store;
 
 let limit = 3;
-let names: Array<Bytes> = ["zero", "one", "two"];
+let names: [Bytes] = ["zero", "one", "two"];
 let table = ["a": 1, "b": 2];
 let twice = fn(x: I64): I64 { x * 2 };
 let big = limit * 1000 + store.base;
 var count = 0;
-var log: Array<Bytes> = [];
+var log: [Bytes] = [];
 
 fn next(): I64 {
   count = count + 1;

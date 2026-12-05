@@ -78,7 +78,7 @@ extend Bytes: Zero {
   fn add(self, b: Bytes): Bytes { self ++ b }
 }
 
-fn sum<T: Zero>(xs: Array<T>): T {
+fn sum<T: Zero>(xs: [T]): T {
   var total = T::zero();
   var i = 0;
   while i < xs.len() {
@@ -88,11 +88,11 @@ fn sum<T: Zero>(xs: Array<T>): T {
   total
 }
 
-fn describe<T: Shown + Zero>(xs: Array<T>): Bytes {
+fn describe<T: Shown + Zero>(xs: [T]): Bytes {
   xs.shown() ++ " sums to " ++ sum(xs).shown()
 }
 
-fn map<A, B>(xs: Array<A>, f: fn(A): B): Array<B> {
+fn map<A, B>(xs: [A], f: fn(A): B): [B] {
   array(xs.len(), fn(i) { f(xs[i]) })
 }
 

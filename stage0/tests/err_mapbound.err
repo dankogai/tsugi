@@ -1,1 +1,1 @@
-err_mapbound.tsugi:1:47: error: `K` is not known to implement `Hashable`; declare it `K: Hashable`
+err_mapbound.tsugi:1:37: error: `K` is not known to implement `Hashable`; declare it `K: Hashable`

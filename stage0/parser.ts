@@ -94,7 +94,35 @@ export function parse(toks: Tok[], modName: string): Program {
     return items;
   }
 
+  // A type, and after it any number of `?`: `T?` is `Option<T>`.
   function typeExpr(): TypeExpr {
+    let t = typeAtom();
+    while (at("op", "?")) {
+      const pos = toks[i++].pos;
+      t = { k: "name", pos, name: "Option", args: [t], std: true };
+    }
+    return t;
+  }
+
+  function typeAtom(): TypeExpr {
+    // `[T]` is `Array<T>` and `[K: V]` is `Map<K, V>`.
+    if (at("op", "[")) {
+      const pos = toks[i++].pos;
+      const first = typeExpr();
+      if (accept(":")) {
+        const value = typeExpr();
+        op("]");
+        return { k: "name", pos, name: "Map", args: [first, value], std: true };
+      }
+      op("]");
+      return { k: "name", pos, name: "Array", args: [first] };
+    }
+    // Parentheses group: `(fn(I64): I64)?`.
+    if (accept("(")) {
+      const t = typeExpr();
+      op(")");
+      return t;
+    }
     if (at("kw", "fn")) {
       const pos = toks[i++].pos;
       const params = list("(", ")", typeExpr);

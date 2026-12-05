@@ -108,17 +108,18 @@ deno task test                            # golden tests in tests/
   encoding of its text (three bytes here), and `\xNN` writes any byte. There
   is deliberately no `String` yet: the name is reserved for a Unicode-aware
   type, and until that exists text is just bytes
-- `Array<T>`, written `[1, 2, 3]`, which grows at its end: `xs.push(x)`
+- arrays: `[T]` (or `Array<T>`), written `[1, 2, 3]`, which grows at its end: `xs.push(x)`
   and `xs.pop()`
-- `Map<K, V>`, written `["a": 1, "b": 2]` or `[:]` when empty. `m[k]` is an
-  `Option<V>`, `m[k] = v;` sets a key, and there are `m.len()`, `m.has(k)`,
+- maps: `[K: V]` (or `Map<K, V>`), written `["a": 1, "b": 2]` or `[:]` when
+  empty. `m[k]` is an
+  `V?`, `m[k] = v;` sets a key, and there are `m.len()`, `m.has(k)`,
   `m.remove(k)`, `m.keys()` and `m.values()`. Keys stay in the order they
   were first set, and may be of any type with the standard traits `Hashable`
   and `Equatable`: integers, `Bool`, `Bytes`, arrays of those, or your own
 - on both `Bytes` and arrays: `x.len()`, `x[i]` (an `I64` in 0..255 for
   `Bytes`), `x.slice(from, to)` and `a ++ b`. A bad index or range traps
 - `array(n, fn(i) { ... })` builds an array from its indices, and
-  `bytes(xs)` turns an `Array<I64>` of byte values into `Bytes`
+  `bytes(xs)` turns a `[I64]` of byte values into `Bytes`
 - functions of a type: `extend Point { ... }` gives a type functions and
   variables of its own, and any type can be extended, built-in ones too. A
   function whose first parameter is `self` is called on a value,
@@ -167,14 +168,14 @@ deno task test                            # golden tests in tests/
   covers all its arguments, `extend List<T: Printable>: Printable`. Which
   extension runs is chosen at compile time
 - input: `input()` is all of standard input, `args()` the command line as
-  an `Array<Bytes>`, and `readFile(path)` the contents of a file as an
-  `Option<Bytes>`, where `type Option<T> { None, Some(T) }` is a standard
+  a `[Bytes]`, and `readFile(path)` the contents of a file as an
+  `Bytes?`, where `type Option<T> { None, Some(T) }` is a standard
   type. `deno task tsugi0 run FILE.tsugi ARG...` passes arguments on
 - text: `s.find(part)` and `s.findFrom(part, i)` give an
-  `Option<I64>`, `startsWith` and `endsWith` a `Bool`; `s.split(sep)`
-  and `s.lines()` give an `Array<Bytes>` that `sep.join(parts)` puts back
+  `I64?`, `startsWith` and `endsWith` a `Bool`; `s.split(sep)`
+  and `s.lines()` give a `[Bytes]` that `sep.join(parts)` puts back
   together; `s.trim()` drops white space at both ends; and `Int64::parse(s)` is
-  an `Option<I64>`, `None` unless all of `s` is an integer that fits
+  an `I64?`, `None` unless all of `s` is an integer that fits
 - output: `write(x)` and `ewrite(x)` are `print` and `eprint` without the
   newline;
   `print(x)` to standard output, `eprint(x)` to standard error,

@@ -31,7 +31,7 @@ extend Bool: Equatable { fn equals(self, b: Bool): Bool { self == b } }
 extend Bytes: Equatable { fn equals(self, b: Bytes): Bool { self == b } }
 
 extend Array<T: Equatable>: Equatable {
-  fn equals(self, b: Array<T>): Bool {
+  fn equals(self, b: [T]): Bool {
     if self.len() != b.len() { return false; }
     var i = 0;
     while i < self.len() {
@@ -60,7 +60,7 @@ extend Bytes: Comparable {
 
 // Element by element, likewise.
 extend Array<T: Comparable>: Comparable {
-  fn less(self, b: Array<T>): Bool {
+  fn less(self, b: [T]): Bool {
     var i = 0;
     while i < self.len() && i < b.len() {
       if self[i] < b[i] { return true; }
@@ -109,7 +109,7 @@ extend Array<T: Printable>: Printable {
 type Option<T> { None, Some(T) }
 
 extend Option<T: Equatable>: Equatable {
-  fn equals(self, b: Option<T>): Bool {
+  fn equals(self, b: T?): Bool {
     match self {
       None => match b { None => true, Some(_) => false },
       Some(x) => match b { None => false, Some(y) => x == y },
@@ -132,13 +132,13 @@ fn input(): Bytes {
 }
 
 // The command line, without the program's own name.
-fn args(): Array<Bytes> {
+fn args(): [Bytes] {
   let n = argCount() - 1;
   array(if n < 0 { 0 } else { n }, fn(i) { arg(i + 1) })
 }
 
 // The whole contents of the file at `path`, or None if it cannot be read.
-fn readFile(path: Bytes): Option<Bytes> {
+fn readFile(path: Bytes): Bytes? {
   let fd = open(path);
   if fd < 0 { return None; }
   let data = readFd(fd);
@@ -191,14 +191,14 @@ extend Array<T: Hashable>: Hashable {
 // always an empty one. Removed entries keep their slots until the table is
 // next rebuilt.
 type Map<K, V> {
-  allKeys: Array<K>,
-  allValues: Array<V>,
-  live: Array<Bool>,
-  slots: Array<I64>,
+  allKeys: [K],
+  allValues: [V],
+  live: [Bool],
+  slots: [I64],
   count: I64,
 }
 
-fn mapNew<K, V>(): Map<K, V> {
+fn mapNew<K, V>(): [K: V] {
   Map { allKeys: [], allValues: [], live: [], slots: array(8, fn(i) { 0 - 1 }), count: 0 }
 }
 
@@ -210,7 +210,7 @@ fn mapSlot<K: Hashable>(k: K, n: I64): I64 {
 }
 
 // The entry holding `k`, or -1.
-fn mapFind<K: Hashable + Equatable, V>(m: Map<K, V>, k: K): I64 {
+fn mapFind<K: Hashable + Equatable, V>(m: [K: V], k: K): I64 {
   let n = m.slots.len();
   var s = mapSlot(k, n);
   var e = m.slots[s];
@@ -223,7 +223,7 @@ fn mapFind<K: Hashable + Equatable, V>(m: Map<K, V>, k: K): I64 {
 }
 
 // Gives entry `e`, whose key is `k`, the first free slot.
-fn mapPlace<K: Hashable, V>(m: Map<K, V>, k: K, e: I64) {
+fn mapPlace<K: Hashable, V>(m: [K: V], k: K, e: I64) {
   let n = m.slots.len();
   var s = mapSlot(k, n);
   while m.slots[s] >= 0 { s = (s + 1) % n; }
@@ -231,7 +231,7 @@ fn mapPlace<K: Hashable, V>(m: Map<K, V>, k: K, e: I64) {
 }
 
 // Drops removed entries and makes a table with room to spare.
-fn mapRebuild<K: Hashable, V>(m: Map<K, V>) {
+fn mapRebuild<K: Hashable, V>(m: [K: V]) {
   let keys = m.allKeys;
   let values = m.allValues;
   let live = m.live;
@@ -254,13 +254,13 @@ fn mapRebuild<K: Hashable, V>(m: Map<K, V>) {
 }
 
 // m[k]
-fn mapGet<K: Hashable + Equatable, V>(m: Map<K, V>, k: K): Option<V> {
+fn mapGet<K: Hashable + Equatable, V>(m: [K: V], k: K): V? {
   let e = mapFind(m, k);
   if e < 0 { None } else { Some(m.allValues[e]) }
 }
 
 // m[k] = v
-fn mapSet<K: Hashable + Equatable, V>(m: Map<K, V>, k: K, v: V) {
+fn mapSet<K: Hashable + Equatable, V>(m: [K: V], k: K, v: V) {
   let e = mapFind(m, k);
   if e >= 0 {
     m.allValues[e] = v;
@@ -275,7 +275,7 @@ fn mapSet<K: Hashable + Equatable, V>(m: Map<K, V>, k: K, v: V) {
 }
 
 // For map literals: sets and hands the map back.
-fn mapWith<K: Hashable + Equatable, V>(m: Map<K, V>, k: K, v: V): Map<K, V> {
+fn mapWith<K: Hashable + Equatable, V>(m: [K: V], k: K, v: V): [K: V] {
   mapSet(m, k, v);
   m
 }
@@ -303,8 +303,8 @@ extend Map<K, V> {
   }
 
   // The keys, in the order they were first set.
-  fn keys(self): Array<K> {
-    let out: Array<K> = [];
+  fn keys(self): [K] {
+    let out: [K] = [];
     var i = 0;
     while i < .allKeys.len() {
       if .live[i] { out.push(.allKeys[i]); }
@@ -314,8 +314,8 @@ extend Map<K, V> {
   }
 
   // The values, in the order of their keys.
-  fn values(self): Array<V> {
-    let out: Array<V> = [];
+  fn values(self): [V] {
+    let out: [V] = [];
     var i = 0;
     while i < .allKeys.len() {
       if .live[i] { out.push(.allValues[i]); }
@@ -406,7 +406,7 @@ extend Bytes {
 
   // Where `part` first appears in the text at index `from` or later. An empty
   // `part` is found wherever the search starts.
-  fn findFrom(self, part: Bytes, from: I64): Option<I64> {
+  fn findFrom(self, part: Bytes, from: I64): I64? {
     var i = if from < 0 { 0 } else { from };
     while i + part.len() <= self.len() {
       if partAt(self, i, part) { return Some(i); }
@@ -415,14 +415,14 @@ extend Bytes {
     None
   }
 
-  fn find(self, part: Bytes): Option<I64> {
+  fn find(self, part: Bytes): I64? {
     self.findFrom(part, 0)
   }
 
   // The pieces of the text between each `sep`: always one more piece than there
   // are separators, so some may be empty. An empty `sep` separates nothing.
-  fn split(self, sep: Bytes): Array<Bytes> {
-    let parts: Array<Bytes> = [];
+  fn split(self, sep: Bytes): [Bytes] {
+    let parts: [Bytes] = [];
     var start = 0;
     while sep.len() > 0 {
       match self.findFrom(sep, start) {
@@ -439,7 +439,7 @@ extend Bytes {
 
   // The lines of the text. Each ends at a newline, which is left out along with a
   // carriage return before it; the last one need not end in a newline.
-  fn lines(self): Array<Bytes> {
+  fn lines(self): [Bytes] {
     let parts = self.split("\n");
     if parts[parts.len() - 1].len() == 0 { parts.pop(); }
     var i = 0;
@@ -462,7 +462,7 @@ extend Bytes {
   }
 
   // `parts` one after another with this text between them.
-  fn join(self, parts: Array<Bytes>): Bytes {
+  fn join(self, parts: [Bytes]): Bytes {
     var total = 0;
     var i = 0;
     while i < parts.len() {
@@ -486,7 +486,7 @@ extend Int64 {
   // The integer that `s` is: an optional sign, then decimal digits, or `0x`
   // and hex digits. None if `s` is anything else, down to a stray space, or
   // if the number does not fit in an Int64.
-  fn parse(s: Bytes): Option<I64> {
+  fn parse(s: Bytes): I64? {
     let min = 0 - 9223372036854775807 - 1;
     var i = 0;
     let neg = s.startsWith("-");
@@ -517,7 +517,7 @@ extend Int64 {
 
 // Multiplies in place by `by` (at most 2^29), adds `add`, and returns the
 // new `n`.
-fn mul(limbs: Array<I64>, n: I64, by: I64, add: I64): I64 {
+fn mul(limbs: [I64], n: I64, by: I64, add: I64): I64 {
   var carry = add;
   var i = 0;
   while i < n {
@@ -536,7 +536,7 @@ fn mul(limbs: Array<I64>, n: I64, by: I64, add: I64): I64 {
 }
 
 // Divides in place by `by` (at most 2^29) and returns the remainder.
-fn div(limbs: Array<I64>, n: I64, by: I64): I64 {
+fn div(limbs: [I64], n: I64, by: I64): I64 {
   var rem = 0;
   var i = n - 1;
   while i >= 0 {
@@ -549,7 +549,7 @@ fn div(limbs: Array<I64>, n: I64, by: I64): I64 {
 }
 
 // `n` without the limbs that are zero at the top.
-fn trimLimbs(limbs: Array<I64>, n: I64): I64 {
+fn trimLimbs(limbs: [I64], n: I64): I64 {
   var used = n;
   while used > 1 && limbs[used - 1] == 0 {
     used = used - 1;
@@ -558,7 +558,7 @@ fn trimLimbs(limbs: Array<I64>, n: I64): I64 {
 }
 
 // The decimal digits of the number, most significant first, each 0..9.
-fn digits(limbs: Array<I64>, n: I64): Array<I64> {
+fn digits(limbs: [I64], n: I64): [I64] {
   let out = array(n * 9, fn(i) { 0 });
   var i = 0;
   while i < n {
@@ -579,7 +579,7 @@ fn digits(limbs: Array<I64>, n: I64): Array<I64> {
 }
 
 // Digits `from` up to `to` of `ds` as text; digits past the end are zeros.
-fn text(ds: Array<I64>, from: I64, to: I64): Bytes {
+fn text(ds: [I64], from: I64, to: I64): Bytes {
   bytes(array(to - from, fn(i) {
     if from + i < ds.len() { 48 + ds[from + i] } else { 48 }
   }))

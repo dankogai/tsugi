@@ -147,7 +147,7 @@ work list. Nothing unreachable is emitted.
 | `Float64`     | `f64`                                                             |
 | `Bool`        | `i32`, 0 or 1                                                     |
 | `Bytes`       | `(ref $Bytes)`, a GC array of `i8`                                |
-| `Array<T>`    | a GC struct of a GC array of `T`'s representation and the number of its elements in use |
+| `[T]`    | a GC struct of a GC array of `T`'s representation and the number of its elements in use |
 | record        | a GC struct with one mutable field per field                      |
 | ADT           | a GC struct type per constructor, each a subtype of the ADT's     |
 | function      | a GC struct whose first field is a reference to the code          |
@@ -191,7 +191,7 @@ to that extension's function instead.
 | lambda number 0 inside `$f`        | `$f%fn0`, and `$f%fn0.env` if it captures |
 | wrapper making `$f` a value        | `$f%clo`                                 |
 | top-level variable `x`             | global `$x`, initializer `$x%init`       |
-| array helpers                      | `$Array<Int64>.get`, `.set`, `.slice`, ... |
+| array helpers                      | `$[Int64].get`, `.set`, `.slice`, ... |
 | runtime functions                  | `$%rt.print_int`, ...                    |
 
 `%` cannot appear in a tsugi name, so the compiler's own names never collide

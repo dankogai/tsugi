@@ -9,7 +9,7 @@ type Shape {
   Segment(Point, Point),
 }
 
-type Counter { count: I64, name: Bytes, history: Array<I64> }
+type Counter { count: I64, name: Bytes, history: [I64] }
 
 // A record can refer to itself through an ADT.
 type Tree { Leaf, Node(Branch) }

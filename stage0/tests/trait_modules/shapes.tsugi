@@ -9,7 +9,7 @@ extend Circle: Area {
   fn area(self): I64 { 3 * self.r * self.r }
 }
 
-fn total<T: Area>(xs: Array<T>): I64 {
+fn total<T: Area>(xs: [T]): I64 {
   var sum = 0;
   var i = 0;
   while i < xs.len() {

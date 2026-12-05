@@ -1,0 +1,4 @@
+fn main() {
+  let f: (fn(I64): I64)? = None;
+  let x: [[Bytes: I64?]] = f;
+}

@@ -278,7 +278,7 @@ fn swap<A, B>(p: Pair<A, B>): Pair<B, A> {
   Pair { first: p.second, second: p.first }
 }
 
-fn orElse<T>(o: Option<T>, fallback: T): T {
+fn orElse<T>(o: T?, fallback: T): T {
   match o {
     Some(x) => x,
     None => fallback,
@@ -353,7 +353,7 @@ Any type can be extended, the built-in ones included, and as often as you
 like. For a generic type the extension is generic too:
 
 ```tsugi
-type Stack<T> { items: Array<T> }
+type Stack<T> { items: [T] }
 
 extend Stack<T> {
   fn new(): Stack<T> { Stack { items: [] } }
@@ -456,7 +456,7 @@ extend Bytes: Zero {
   fn add(self, other: Bytes): Bytes { self ++ other }
 }
 
-fn sum<T: Zero>(xs: Array<T>): T {
+fn sum<T: Zero>(xs: [T]): T {
   var total = T::zero();
   var i = 0;
   while i < xs.len() {
@@ -514,7 +514,7 @@ extend Version: Printable {
   fn text(self): Bytes { .major.text() ++ "." ++ .minor.text() }
 }
 
-fn largest<T: Comparable>(xs: Array<T>): T {
+fn largest<T: Comparable>(xs: [T]): T {
   var best = xs[0];
   var i = 1;
   while i < xs.len() {
@@ -583,11 +583,11 @@ fn main() {
 ## Bytes and arrays
 
 Text is `Bytes`: a sequence of bytes, not of characters. There is no Unicode
-`String` type yet, and the name is reserved for one. `Array<T>` holds any
+`String` type yet, and the name is reserved for one. `[T]` holds any
 number of values of one type. Both share the same handful of operations.
 
 ```tsugi
-fn sum(xs: Array<I64>): I64 {
+fn sum(xs: [I64]): I64 {
   var total = 0;
   var i = 0;
   while i < xs.len() {
@@ -639,14 +639,19 @@ other.
 
 ## Growing arrays, and maps
 
-`push` adds to the end of an array and `pop` takes from it. A `Map<K, V>`
+`push` adds to the end of an array and `pop` takes from it. A `[K: V]`
 takes keys to values; it is written like an array with a `:` in each entry,
 and read and written with `[ ]`.
+
+The types are written the way their values are: `[Bytes]` is an array of
+`Bytes` and `[Bytes: I64]` a map from `Bytes` to `I64`. In the same spirit
+`I64?` is an `I64` that may be missing, `Some(n)` or `None`. Their full
+names are `Array<Bytes>`, `Map<Bytes, I64>` and `Option<I64>`.
 
 ```tsugi
 fn main() {
   // An array grows at its end.
-  let words: Array<Bytes> = [];
+  let words: [Bytes] = [];
   words.push("one");
   words.push("two");
   words.push("one");
@@ -670,7 +675,7 @@ fn main() {
   print(ages.len());
 
   // An empty map needs its type said.
-  let seen: Map<I64, Bool> = [:];
+  let seen: [I64: Bool] = [:];
   seen[42] = true;
   print(seen.has(42));
 }
@@ -744,10 +749,10 @@ nothing.txt: cannot read
 ```
 
 - `input()` is everything left on standard input, as `Bytes`.
-- `args()` is the command line as an `Array<Bytes>`, without the program's
+- `args()` is the command line as a `[Bytes]`, without the program's
   own name.
-- `readFile(path)` is an `Option<Bytes>`: `Some(contents)`, or `None` if
-  the file cannot be read. `Option<T>` is a standard type, declared as
+- `readFile(path)` is an `Bytes?`: `Some(contents)`, or `None` if
+  the file cannot be read. `T?` is short for `Option<T>`, a standard type declared as
   `type Option<T> { None, Some(T) }`.
 
 ## Output

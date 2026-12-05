@@ -1,5 +1,5 @@
 // Standard input, the command line and files.
-fn lines(text: Bytes): Array<Bytes> {
+fn lines(text: Bytes): [Bytes] {
   var count = 0;
   var i = 0;
   while i < text.len() {
@@ -42,7 +42,7 @@ fn main() {
   }
   print(readFile("input.args"));
   print(readFile("input.args") == Some("one\ntwo words\n次\n"));
-  let nothing: Option<I64> = None;
+  let nothing: I64? = None;
   print(nothing);
   print(Some(3) == Some(3));
   print(Some([1]) != None);

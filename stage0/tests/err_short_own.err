@@ -1,0 +1,1 @@
+err_short_own.tsugi:2:27: error: `x` is declared Int64? but initialized with Option<Int64>

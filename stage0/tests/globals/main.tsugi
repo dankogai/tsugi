@@ -14,7 +14,7 @@ fn next(): I64 {
 }
 
 fn note(s: Bytes) {
-  push(log, s);
+  log.push(s);
 }
 
 fn main() {

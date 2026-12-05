@@ -1,1 +1,1 @@
-err_trait_extra.tsugi:2:55: error: `Show` has no function `other`
+err_trait_extra.tsugi:2:53: error: `Named` has no function `other`

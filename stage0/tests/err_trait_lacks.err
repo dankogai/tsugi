@@ -1,1 +1,1 @@
-err_trait_lacks.tsugi:2:1: error: this impl of `Show` lacks `show`
+err_trait_lacks.tsugi:2:1: error: this extension lacks `name`, which `Named` asks for

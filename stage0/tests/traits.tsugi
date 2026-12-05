@@ -3,115 +3,115 @@ type List<T> { Nil, Cons(T, List<T>) }
 type Point { x: I64, y: I64 }
 type Color { Red, Green }
 
-trait Show {
-  fn show(x: Self): Bytes;
+trait Shown {
+  fn shown(self): Bytes;
 }
 
 trait Zero {
   fn zero(): Self;
-  fn add(a: Self, b: Self): Self;
+  fn add(self, b: Self): Self;
 }
 
 fn digits(n: I64): Bytes {
   if n < 10 { bytes([48 + n]) } else { digits(n / 10) ++ bytes([48 + n % 10]) }
 }
 
-impl Show for I64 {
-  fn show(x: I64): Bytes {
-    if x < 0 { "-" ++ digits(0 - x) } else { digits(x) }
+extend I64: Shown {
+  fn shown(self): Bytes {
+    if self < 0 { "-" ++ digits(0 - self) } else { digits(self) }
   }
 }
 
-impl Show for Bool {
-  fn show(x: Bool): Bytes { if x { "yes" } else { "no" } }
+extend Bool: Shown {
+  fn shown(self): Bytes { if self { "yes" } else { "no" } }
 }
 
-impl Show for Bytes {
-  fn show(x: Self): Bytes { "\"" ++ x ++ "\"" }
+extend Bytes: Shown {
+  fn shown(self): Bytes { "\"" ++ self ++ "\"" }
 }
 
-impl Show for Point {
-  fn show(p: Point): Bytes { "(" ++ show(p.x) ++ ", " ++ show(p.y) ++ ")" }
+extend Point: Shown {
+  fn shown(self): Bytes { "(" ++ .x.shown() ++ ", " ++ .y.shown() ++ ")" }
 }
 
-impl Show for Color {
-  fn show(c: Color): Bytes {
-    match c { Red => "red", Green => "green" }
+extend Color: Shown {
+  fn shown(self): Bytes {
+    match self { Red => "red", Green => "green" }
   }
 }
 
-// An impl for every List<T> whose T has one.
-impl<T: Show> Show for List<T> {
-  fn show(l: List<T>): Bytes {
-    match l {
+// An extension for every List<T> whose T has one.
+extend List<T: Shown>: Shown {
+  fn shown(self): Bytes {
+    match self {
       Nil => "nil",
-      Cons(h, t) => show(h) ++ " :: " ++ show(t),
+      Cons(h, t) => h.shown() ++ " :: " ++ t.shown(),
     }
   }
 }
 
-impl<T: Show> Show for Array<T> {
-  fn show(xs: Array<T>): Bytes {
+extend Array<T: Shown>: Shown {
+  fn shown(self): Bytes {
     var out = "[";
     var i = 0;
-    while i < len(xs) {
+    while i < self.len() {
       if i > 0 { out = out ++ ", "; }
-      out = out ++ show(xs[i]);
+      out = out ++ self[i].shown();
       i = i + 1;
     }
     out ++ "]"
   }
 }
 
-impl Zero for I64 {
+extend I64: Zero {
   fn zero(): I64 { 0 }
-  fn add(a: I64, b: I64): I64 { a + b }
+  fn add(self, b: I64): I64 { self + b }
 }
 
-impl Zero for F64 {
+extend F64: Zero {
   fn zero(): F64 { 0.0 }
-  fn add(a: F64, b: F64): F64 { a + b }
+  fn add(self, b: F64): F64 { self + b }
 }
 
-impl Zero for Bytes {
+extend Bytes: Zero {
   fn zero(): Bytes { "" }
-  fn add(a: Bytes, b: Bytes): Bytes { a ++ b }
+  fn add(self, b: Bytes): Bytes { self ++ b }
 }
 
 fn sum<T: Zero>(xs: Array<T>): T {
-  var total: T = zero();
+  var total = T::zero();
   var i = 0;
-  while i < len(xs) {
-    total = add(total, xs[i]);
+  while i < xs.len() {
+    total = total.add(xs[i]);
     i = i + 1;
   }
   total
 }
 
-fn describe<T: Show + Zero>(xs: Array<T>): Bytes {
-  show(xs) ++ " sums to " ++ show(sum(xs))
+fn describe<T: Shown + Zero>(xs: Array<T>): Bytes {
+  xs.shown() ++ " sums to " ++ sum(xs).shown()
 }
 
 fn map<A, B>(xs: Array<A>, f: fn(A): B): Array<B> {
-  array(len(xs), fn(i) { f(xs[i]) })
+  array(xs.len(), fn(i) { f(xs[i]) })
 }
 
 fn main() {
-  print(show(42));
-  print(show(-7));
-  print(show(true));
-  print(show("hi"));
-  print(show(Point { x: 1, y: 2 }));
-  print(show(Cons(Red, Cons(Green, Nil))));
-  print(show([[1, 2], [3]]));
-  print(show(Cons([true], Nil)));
+  print((42).shown());
+  print((-7).shown());
+  print(true.shown());
+  print("hi".shown());
+  print((Point { x: 1, y: 2 }).shown());
+  print(Cons(Red, Cons(Green, Nil)).shown());
+  print([[1, 2], [3]].shown());
+  print(Cons([true], Nil).shown());
   print(sum([1, 2, 3]));
   print(sum([0.5, 0.25]));
   print(sum(["a", "b", "c"]));
   print(describe([10, 20]));
   print(describe(["x", "y"]));
-  // A trait's function is a value like any other.
-  print(show(map([1, 2, 3], show)));
-  let z: F64 = zero();
+  // A type's function is a value like any other.
+  print(map([1, 2, 3], I64::shown).shown());
+  let z = F64::zero();
   print(z);
 }

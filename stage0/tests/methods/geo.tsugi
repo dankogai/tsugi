@@ -1,0 +1,17 @@
+type Vec { x: I64, y: I64 }
+
+extend Vec {
+  let unit = Vec { x: 1, y: 1 };
+  fn new(x: I64, y: I64): Vec { Vec { x: x, y: y } }
+  fn dot(self, o: Vec): I64 { .x * o.x + .y * o.y }
+}
+
+fn longest(vs: Array<Vec>): Vec {
+  var best = vs[0];
+  var i = 1;
+  while i < vs.len() {
+    if vs[i].dot(vs[i]) > best.dot(best) { best = vs[i]; }
+    i = i + 1;
+  }
+  best
+}

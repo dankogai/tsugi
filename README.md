@@ -108,23 +108,31 @@ deno task test                            # golden tests in tests/
   encoding of its text (three bytes here), and `\xNN` writes any byte. There
   is deliberately no `String` yet: the name is reserved for a Unicode-aware
   type, and until that exists text is just bytes
-- `Array<T>`, written `[1, 2, 3]`, which grows at its end: `push(xs, x)`
-  and `pop(xs)`
+- `Array<T>`, written `[1, 2, 3]`, which grows at its end: `xs.push(x)`
+  and `xs.pop()`
 - `Map<K, V>`, written `["a": 1, "b": 2]` or `[:]` when empty. `m[k]` is an
-  `Option<V>`, `m[k] = v;` sets a key, and there are `len(m)`, `has(m, k)`,
-  `remove(m, k)`, `keys(m)` and `values(m)`. Keys stay in the order they
-  were first set, and may be of any type with the standard traits `Hash`
-  and `Eq`: integers, `Bool`, `Bytes`, arrays of those, or your own
-- on both `Bytes` and arrays: `len(x)`, `x[i]` (an `I64` in 0..255 for
-  `Bytes`), `slice(x, from, to)` and `a ++ b`. A bad index or range traps
+  `Option<V>`, `m[k] = v;` sets a key, and there are `m.len()`, `m.has(k)`,
+  `m.remove(k)`, `m.keys()` and `m.values()`. Keys stay in the order they
+  were first set, and may be of any type with the standard traits `Hashable`
+  and `Equatable`: integers, `Bool`, `Bytes`, arrays of those, or your own
+- on both `Bytes` and arrays: `x.len()`, `x[i]` (an `I64` in 0..255 for
+  `Bytes`), `x.slice(from, to)` and `a ++ b`. A bad index or range traps
 - `array(n, fn(i) { ... })` builds an array from its indices, and
   `bytes(xs)` turns an `Array<I64>` of byte values into `Bytes`
-- three standard traits: `Eq` behind `==` and `!=`, `Ord` behind `<`, `>`,
-  `<=` and `>=`, and `Show` behind `print`. Numbers, `Bool`, `Bytes` and
-  arrays of them implement all three (`"apple" < "pear"`,
-  `[1, 2] == [1, 2]`, `print([1.5, 2.5])`); a program's own types do once it
-  writes `impl Eq for Point { fn eq(a: Point, b: Point): Bool { ... } }`,
-  and likewise `lt` for `Ord` and `show` for `Show`. `show(42)` is `"42"`
+- functions of a type: `extend Point { ... }` gives a type functions and
+  variables of its own, and any type can be extended, built-in ones too. A
+  function whose first parameter is `self` is called on a value,
+  `p.plus(q)`; one without belongs to the type, `Point::new(1, 2)`, as a
+  `let` or `var` written there does, `Point::origin`. Inside, `.x` is short
+  for `self.x` and `Self` is the type
+- three standard traits: `Equatable` behind `==` and `!=`, `Comparable`
+  behind `<`, `>`, `<=` and `>=`, and `Printable` behind `print`. Numbers,
+  `Bool`, `Bytes` and arrays of them implement all three
+  (`"apple" < "pear"`, `[1, 2] == [1, 2]`, `print([1.5, 2.5])`); a
+  program's own types do once it writes
+  `extend Point: Equatable { fn equals(self, b: Point): Bool { ... } }`,
+  and likewise `less` for `Comparable` and `text` for `Printable`.
+  `(42).text()` is `"42"`
 - mutation: `var x = 0;` declares a variable that `x = x + 1;` can assign
   to (`let` stays immutable), and `xs[i] = v;` stores into an `Array` or
   `Bytes`. Those two are references: assigning through one name is seen
@@ -152,20 +160,20 @@ deno task test                            # golden tests in tests/
 - first-class functions: types are written `fn(I64, I64): Bool`, lambdas
   `fn(x) { x + 1 }` with parameter and return types inferred or annotated,
   and top-level functions (generic ones too) can be passed by name
-- traits: `trait Show { fn show(x: Self): Bytes; }` declares functions a
-  type may promise, `impl Show for Point { ... }` keeps the promise, and
-  `fn f<T: Show + Zero>(x: T)` requires it of a type parameter. An impl for
-  a generic type covers all its arguments, `impl<T: Show> Show for List<T>`.
-  A trait's function is called like any other, `show(x)`, and the impl is
-  chosen at compile time
+- traits: `trait Printable { fn text(self): Bytes; }` declares functions a
+  type may promise, `extend Point: Printable { ... }` keeps the promise, and
+  `fn f<T: Printable + Zero>(x: T)` requires it of a type parameter, which
+  can then use `x.text()` and `T::zero()`. An extension for a generic type
+  covers all its arguments, `extend List<T: Printable>: Printable`. Which
+  extension runs is chosen at compile time
 - input: `input()` is all of standard input, `args()` the command line as
   an `Array<Bytes>`, and `read_file(path)` the contents of a file as an
   `Option<Bytes>`, where `type Option<T> { None, Some(T) }` is a standard
   type. `deno task tsugi0 run FILE.tsugi ARG...` passes arguments on
-- text: `find(s, part)` and `find_from(s, part, i)` give an
-  `Option<I64>`, `starts_with` and `ends_with` a `Bool`; `split(s, sep)`
-  and `lines(s)` give an `Array<Bytes>` that `join(parts, sep)` puts back
-  together; `trim(s)` drops white space at both ends; and `parse_int(s)` is
+- text: `s.find(part)` and `s.find_from(part, i)` give an
+  `Option<I64>`, `starts_with` and `ends_with` a `Bool`; `s.split(sep)`
+  and `s.lines()` give an `Array<Bytes>` that `sep.join(parts)` puts back
+  together; `s.trim()` drops white space at both ends; and `Int64::parse(s)` is
   an `Option<I64>`, `None` unless all of `s` is an integer that fits
 - output: `write(x)` and `ewrite(x)` are `print` and `eprint` without the
   newline;
@@ -175,17 +183,19 @@ deno task test                            # golden tests in tests/
 - blocks, `if`/`else` and `match` as expressions
 - ADTs with positional fields; nested, literal and wildcard patterns
 - arithmetic, comparison and short-circuit boolean operators
-- `print` for anything with `Show`; `Bytes` are written out as they are
+- `print` for anything with `Printable`; `Bytes` are written out as they are
 
 ### Not yet
 
-- reading input a line at a time (`lines(input())` reads it all first)
+- reading input a line at a time (`input().lines()` reads it all first)
 - `Unit` as a type argument, so a lambda that returns nothing cannot be
   passed where `fn(A): B` is expected; take `fn(A)` instead
 - recursive lambdas (a `let` cannot refer to itself)
 - more of traits: default bodies, traits with type parameters, parent
-  traits, `x.method()` calls, trait values chosen at run time, and deriving
-  the standard traits for records and ADTs
+  traits, two traits asking one type for the same name, trait values
+  chosen at run time, and deriving the standard traits for records and ADTs
+- `array(n, f)` and `bytes(xs)` as functions of their types, and computed
+  properties (a function called without `()`, as the built-in `x.hex` is)
 - `for` loops, ranges and iterators, and a common trait for sequences
 - a local `var` inside a function value: closures capture by value, so a
   `var` has to be copied into a `let` before a lambda can use it (a

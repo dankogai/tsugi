@@ -1,0 +1,1 @@
+err_trait_selfness.tsugi:2:20: error: `z` must be fn(self): Int64 to implement `Z`

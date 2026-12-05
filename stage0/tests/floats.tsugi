@@ -11,7 +11,7 @@ fn dot(a: Vec, b: Vec): F64 {
 fn sum(xs: Array<F64>): F64 {
   var total = 0.0;
   var i = 0;
-  while i < len(xs) {
+  while i < xs.len() {
     total = total + xs[i];
     i = i + 1;
   }
@@ -150,7 +150,7 @@ fn main() {
 
   // Hex floats, with or without the signs and the exponent.
   let text = 0.1.hex;
-  print(len(text));
+  print(text.len());
   print(F64(text) == 0.1);
   print(F64("+0x1.8p+1"));
   print(F64("0x1.8p1"));

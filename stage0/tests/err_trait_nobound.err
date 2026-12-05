@@ -1,1 +1,1 @@
-err_trait_nobound.tsugi:2:24: error: `T` is not known to implement `Show`; declare it `T: Show`
+err_trait_nobound.tsugi:2:26: error: `T` is not known to have a function `text`; give it a trait that does

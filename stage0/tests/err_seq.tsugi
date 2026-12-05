@@ -1,4 +1,4 @@
 fn main() {
-  let f = fn(x) { len(x) };
+  let f = fn(x) { x.len() };
   print(f("abc"));
 }

@@ -1,0 +1,1 @@
+err_self_dot.tsugi:1:19: error: there is no `self` here: only a function whose first parameter is `self` has one

@@ -61,9 +61,11 @@ export type FnSig = {
   params: Type[];
   ret: Type;
   method?: { trait: string; short: string };
+  // The first parameter is `self`: called as `value.name(...)`.
+  self?: boolean;
 };
 export type TraitInfo = { name: string; short: string; methods: string[] };
-// One `impl Trait for Head<A, B>`. `args` are the impl's type parameters in
+// One `extend Head<A, B>: Trait`. `args` are the impl's type parameters in
 // the order the type takes them; `methods` maps a method's short name to
 // the full name of the function that implements it.
 export type ImplInfo = {
@@ -124,14 +126,12 @@ const UNSIZED: Record<string, string> = {
 };
 const BUILTIN_FNS = [
   "print",
-  "len",
-  "slice",
   "array",
   "bytes",
   "exit",
-  "push",
-  "pop",
 ];
+// What `Bytes` and arrays can do that is not written in tsugi.
+const BUILTIN_METHODS = ["len", "slice", "push", "pop"];
 const NO_STRING = "there is no `String` type yet; use `Bytes`";
 const INT_MAX = 9223372036854775807n;
 
@@ -277,19 +277,6 @@ const STANDARD_FNS = [
   "eprint",
   "write",
   "ewrite",
-  "starts_with",
-  "ends_with",
-  "find",
-  "find_from",
-  "split",
-  "lines",
-  "join",
-  "trim",
-  "parse_int",
-  "has",
-  "remove",
-  "keys",
-  "values",
 ];
 
 // What core.tsugi alone may call: functions of the hand-written runtime.
@@ -340,7 +327,7 @@ function resolveType(
   let ty: Type;
   if (t.mod === undefined && t.name === "Self") {
     if (selfType === undefined) {
-      fail(t.pos, "`Self` only means something inside a trait or an impl");
+      fail(t.pos, "`Self` only means something inside a trait or an extension");
     }
     if (t.args.length !== 0) fail(t.pos, "`Self` takes no type arguments");
     return selfType;
@@ -459,25 +446,20 @@ export function check(program: Program): Info {
     const self: Type = { k: "param", name: "Self" };
     selfType = self;
     for (const m of d.methods) {
-      const full = qualify(d.mod.name, m.name);
-      if (BUILTIN_FNS.includes(m.name)) {
-        fail(m.pos, "`" + m.name + "` is a built-in function");
-      }
+      // A trait's functions are named after it: `Printable::text`.
+      const full = d.name + "::" + m.name;
       if (info.fns.has(full)) {
-        fail(m.pos, "function `" + full + "` is defined twice");
+        fail(m.pos, "function `" + m.name + "` is defined twice");
       }
       const params = m.params.map((p) => resolveType(info, d.mod, [], p.ty));
       const ret = m.ret ? resolveType(info, d.mod, [], m.ret) : UNIT;
-      // Which impl a call means is decided by what `Self` turns out to be.
-      if (!occurs(self, ret) && !params.some((p) => occurs(self, p))) {
-        fail(m.pos, "`" + m.name + "` must mention `Self` in its signature");
-      }
       info.fns.set(full, {
         tparams: ["Self"],
         bounds: [[d.name]],
         params,
         ret,
         method: { trait: d.name, short: m.name },
+        self: m.self,
       });
       info.traits.get(d.name)!.methods.push(m.name);
     }
@@ -489,6 +471,9 @@ export function check(program: Program): Info {
     }
     if (info.fns.has(f.name)) {
       fail(f.pos, "function `" + f.name + "` is defined twice");
+    }
+    if (f.self) {
+      fail(f.params[0].pos, "only a function in an extension can take `self`");
     }
     const tparams = typeParams(f.tparams, info, f.mod);
     info.fns.set(f.name, {
@@ -506,110 +491,133 @@ export function check(program: Program): Info {
     program.impls.filter((d) => d.mod.name !== "core"),
   );
   for (const d of impls) {
-    const trait = traitName(info, d.mod, d.trait);
     const tparams = typeParams(d.tparams, info, d.mod);
     const bounds = boundsOf(d.tparams, info, d.mod);
     const target = resolveType(info, d.mod, tparams, d.target);
     const head = typeHead(target);
     if (head === undefined || target.k === "param") {
-      fail(d.target.pos, "a trait cannot be implemented for this type");
+      fail(d.target.pos, "this type cannot be extended");
     }
-    // The type must be given in general form, `List<T>` rather than
-    // `List<Int64>`, so that one impl covers every use of the type.
-    const targetArgs = target.k === "adt"
-      ? target.args
-      : target.k === "array"
-      ? [target.elem]
-      : [];
-    const args: string[] = [];
-    for (const a of targetArgs) {
-      if (a.k !== "param" || args.includes(a.name)) {
+    const shown = head.startsWith("core.") ? head.slice(5) : head;
+    // The type's arguments are the extension's type parameters, in order.
+    const args = tparams;
+    let trait: string | undefined = undefined;
+    let impl: ImplInfo | undefined = undefined;
+    if (d.trait !== undefined) {
+      trait = traitName(info, d.mod, d.trait);
+      const key = implKey(trait, head);
+      if (info.impls.has(key)) {
         fail(
-          d.target.pos,
-          "an impl is for a type with type parameters as its arguments, " +
-            "such as `List<T>`",
+          d.pos,
+          "`" + d.trait.name + "` is already implemented for `" + shown + "`",
         );
       }
-      args.push(a.name);
+      impl = { trait, head, tparams, bounds, args, methods: new Map() };
+      info.impls.set(key, impl);
     }
-    for (const p of d.tparams) {
-      if (!args.includes(p.name)) {
-        fail(p.pos, "type parameter `" + p.name + "` is not used by the type");
-      }
-    }
-    const key = implKey(trait, head);
-    if (info.impls.has(key)) {
-      fail(
-        d.pos,
-        "`" + d.trait.name + "` is already implemented for `" + head + "`",
-      );
-    }
-    const impl: ImplInfo = {
-      trait,
-      head,
-      tparams,
-      bounds,
-      args,
-      methods: new Map(),
-    };
-    info.impls.set(key, impl);
     selfType = target;
     for (const m of d.methods) {
-      const wanted = info.fns.get(
-        trait.slice(0, trait.length - d.trait.name.length) + m.short,
-      );
-      if (wanted === undefined || wanted.method?.trait !== trait) {
-        fail(m.pos, "`" + d.trait.name + "` has no function `" + m.short + "`");
+      // Whether called on a value or on the type, a function of a type is
+      // named after it: `Bytes::split`, `Point::new`.
+      const full = head + "::" + m.short;
+      if (
+        (head === "Bytes" || head === "Array") &&
+        BUILTIN_METHODS.includes(m.short)
+      ) {
+        fail(m.pos, "`" + m.short + "` is built into `" + shown + "`");
       }
-      if (impl.methods.has(m.short)) {
-        fail(m.pos, "function `" + m.short + "` is defined twice");
-      }
-      if (m.tparams.length > 0) {
-        fail(m.tparams[0].pos, "a trait's function cannot be generic");
-      }
-      const params = m.params.map((p) =>
-        resolveType(info, d.mod, tparams, p.ty)
-      );
-      const ret = m.ret ? resolveType(info, d.mod, tparams, m.ret) : UNIT;
-      // It must be the trait's function with `Self` replaced by the type.
-      const env = bind(["Self"], [target]);
-      const want: Type = {
-        k: "fn",
-        params: wanted.params.map((t) => subst(t, env)),
-        ret: subst(wanted.ret, env),
-      };
-      if (!unify({ k: "fn", params, ret }, want)) {
+      if (info.fns.has(full)) {
         fail(
           m.pos,
-          "`" + m.short + "` must be " + showType(want) + " to implement `" +
-            d.trait.name + "`",
+          "`" + shown + "` already has a function `" + m.short + "`",
         );
       }
-      m.name = trait.slice(0, trait.length - d.trait.name.length) + m.short +
-        "%" + head;
-      m.tparams = d.tparams;
+      const wanted = trait === undefined
+        ? undefined
+        : info.fns.get(trait + "::" + m.short);
+      if (d.trait !== undefined) {
+        if (wanted === undefined) {
+          fail(
+            m.pos,
+            "`" + d.trait.name + "` has no function `" + m.short + "`",
+          );
+        }
+        if (m.tparams.length > 0) {
+          fail(m.tparams[0].pos, "a trait's function cannot be generic");
+        }
+      }
+      // A function may add type parameters of its own to the type's.
+      const all = d.tparams.concat(m.tparams);
+      const names = typeParams(all, info, d.mod);
+      const params = m.params.map((p) => resolveType(info, d.mod, names, p.ty));
+      const ret = m.ret ? resolveType(info, d.mod, names, m.ret) : UNIT;
+      if (wanted !== undefined && d.trait !== undefined) {
+        // It must be the trait's function with `Self` replaced by the type.
+        const env = bind(["Self"], [target]);
+        const want: Type = {
+          k: "fn",
+          params: wanted.params.map((t) => subst(t, env)),
+          ret: subst(wanted.ret, env),
+        };
+        if (
+          !unify({ k: "fn", params, ret }, want) ||
+          (m.self === true) !== (wanted.self === true)
+        ) {
+          const all = want.params.map(showType);
+          if (wanted.self) all[0] = "self";
+          const r = want.ret.k === "unit" ? "" : ": " + showType(want.ret);
+          fail(
+            m.pos,
+            "`" + m.short + "` must be fn(" + all.join(", ") + ")" + r +
+              " to implement `" + d.trait.name + "`",
+          );
+        }
+      }
+      m.name = full;
+      m.tparams = all;
       m.selfTy = target;
-      impl.methods.set(m.short, m.name);
-      info.fns.set(m.name, { tparams, bounds, params, ret });
+      if (impl !== undefined) impl.methods.set(m.short, full);
+      info.fns.set(full, {
+        tparams: names,
+        bounds: boundsOf(all, info, d.mod),
+        params,
+        ret,
+        self: m.self,
+      });
       program.fns.push(m);
     }
+    for (const g of d.globals) {
+      if (tparams.length > 0) {
+        fail(g.pos, "a generic type cannot have variables of its own");
+      }
+      g.name = head + "::" + g.short;
+      g.selfTy = target;
+    }
     selfType = undefined;
-    for (const name of info.traits.get(trait)!.methods) {
-      if (!impl.methods.has(name)) {
-        fail(d.pos, "this impl of `" + d.trait.name + "` lacks `" + name + "`");
+    if (impl !== undefined && trait !== undefined && d.trait !== undefined) {
+      for (const name of info.traits.get(trait)!.methods) {
+        if (!impl.methods.has(name)) {
+          fail(
+            d.pos,
+            "this extension lacks `" + name + "`, which `" + d.trait.name +
+              "` asks for",
+          );
+        }
       }
     }
   }
   // Top-level variables. Each one's initializer is checked as the body of
   // a function of its own, `name%init`, which is also how it is compiled.
   for (const g of program.globals) {
-    if (BUILTIN_FNS.includes(g.short)) {
+    if (g.selfTy === undefined && BUILTIN_FNS.includes(g.short)) {
       fail(g.pos, "`" + g.short + "` is a built-in function");
     }
     if (info.fns.has(g.name) || info.globals.has(g.name)) {
       fail(g.pos, "`" + g.name + "` is defined twice");
     }
+    selfType = g.selfTy;
     const ty = g.ann ? resolveType(info, g.mod, [], g.ann) : fresh();
+    selfType = undefined;
     info.globals.set(g.name, { ty, mut: g.mut, ready: false });
   }
   const inits: FnDecl[] = [];
@@ -623,6 +631,7 @@ export function check(program: Program): Info {
       tparams: [],
       params: [],
       body: { k: "block", pos: g.init.pos, stmts: [], tail: g.init },
+      selfTy: g.selfTy,
     };
     const sig: FnSig = { tparams: [], bounds: [], params: [], ret: global.ty };
     info.fns.set(init.name, sig);
@@ -766,15 +775,24 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
   }
 
-  function args(pos: Pos, what: string, es: Expr[], want: Type[]) {
+  // `skip` is 1 when the first of `es` is the value a function was called
+  // on, which is not counted among its arguments.
+  function args(pos: Pos, what: string, es: Expr[], want: Type[], skip = 0) {
     if (es.length !== want.length) {
       fail(
         pos,
-        what + " takes " + want.length + " argument(s), found " + es.length,
+        what + " takes " + (want.length - skip) + " argument(s), found " +
+          (es.length - skip),
       );
     }
     for (let i = 0; i < es.length; i++) {
-      expect(es[i], want[i], "argument " + (i + 1) + " of " + what);
+      expect(
+        es[i],
+        want[i],
+        i < skip
+          ? "the value before the dot"
+          : "argument " + (i + 1 - skip) + " of " + what,
+      );
     }
   }
 
@@ -782,11 +800,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // or failing that a function of one of the standard traits in `core`.
   function own(name: string): string {
     const full = qualify(mod.name, name);
-    if (
-      !info.fns.has(full) &&
-      (STANDARD_FNS.includes(name) ||
-        info.fns.get("core." + name)?.method !== undefined)
-    ) {
+    if (!info.fns.has(full) && STANDARD_FNS.includes(name)) {
       return "core." + name;
     }
     return full;
@@ -896,15 +910,138 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return t;
   }
 
+  function noSelf(pos: Pos): never {
+    return fail(
+      pos,
+      "there is no `self` here: only a function whose first parameter is " +
+        "`self` has one",
+    );
+  }
+
+  // Fails if the name before a dot is nothing at all: where a module may
+  // have been meant, the message says so.
+  function unknownBase(base: Expr) {
+    if (
+      base.k === "var" && base.name === "self" &&
+      lookup("self") === undefined
+    ) {
+      noSelf(base.pos);
+    }
+    if (
+      base.k === "var" && lookup(base.name) === undefined &&
+      !info.fns.has(qualify(mod.name, base.name)) &&
+      !info.globals.has(qualify(mod.name, base.name))
+    ) {
+      fail(base.pos, "unknown variable or module `" + base.name + "`");
+    }
+  }
+
+  // The function meant by `.m` after a value of type `t`: one that the
+  // type has, with `self` as its first parameter.
+  function method(t: Type, m: string, pos: Pos): string {
+    if (t.k === "meta") {
+      fail(
+        pos,
+        "cannot infer the type of the value before `." + m + "`; annotate it",
+      );
+    }
+    if (t.k === "param") {
+      // Only its bounds say what a type parameter can do.
+      const i = sig.tparams.indexOf(t.name);
+      for (const trait of i >= 0 ? sig.bounds[i] : []) {
+        if (info.fns.get(trait + "::" + m)?.self) return trait + "::" + m;
+      }
+      fail(
+        pos,
+        "`" + t.name + "` is not known to have a function `" + m +
+          "`; give it a trait that does",
+      );
+    }
+    if (t.k === "bytes" && (m === "push" || m === "pop")) {
+      fail(pos, "`" + m + "` needs an Array; Bytes cannot grow");
+    }
+    if (
+      (t.k === "bytes" || t.k === "array") && BUILTIN_METHODS.includes(m)
+    ) {
+      return "%" + m;
+    }
+    const head = typeHead(t);
+    const f = head === undefined ? undefined : info.fns.get(head + "::" + m);
+    if (f === undefined) {
+      fail(pos, "`" + showType(t) + "` has no function `" + m + "`");
+    }
+    if (!f.self) {
+      const shown = head!.startsWith("core.") ? head!.slice(5) : head;
+      fail(
+        pos,
+        "`" + m + "` belongs to the type, not to a value: write `" + shown +
+          "::" + m + "`",
+      );
+    }
+    return head + "::" + m;
+  }
+
+  // What `Type::name` means: a function or a variable of that type. For a
+  // type parameter it is a function of one of its traits, and `self` is the
+  // parameter, which is then what `Self` is in the call.
+  function typeMember(
+    e: Expr,
+  ): { fn?: string; global?: string; self?: Type } {
+    if (e.k !== "static") return {};
+    let head: string | undefined = undefined;
+    if (e.mod === undefined && sig.tparams.includes(e.tyName)) {
+      const i = sig.tparams.indexOf(e.tyName);
+      for (const trait of sig.bounds[i]) {
+        if (info.fns.has(trait + "::" + e.name)) {
+          return {
+            fn: trait + "::" + e.name,
+            self: { k: "param", name: e.tyName },
+          };
+        }
+      }
+      fail(
+        e.namePos,
+        "`" + e.tyName + "` is not known to have `" + e.name +
+          "`; give it a trait that does",
+      );
+    }
+    if (e.mod === undefined && e.tyName === "Self") {
+      if (selfType === undefined) {
+        fail(e.pos, "`Self` only means something inside an extension");
+      }
+      head = typeHead(selfType);
+    } else if (e.mod === undefined && INT_NAMES.includes(e.tyName)) {
+      head = "Int64";
+    } else if (e.mod === undefined && FLOAT_NAMES.includes(e.tyName)) {
+      head = "Float64";
+    } else if (
+      e.mod === undefined && ["Bool", "Bytes", "Array"].includes(e.tyName)
+    ) {
+      head = e.tyName;
+    } else {
+      head = standard(mod, e.mod, e.tyName, e.pos, (n) => info.adts.has(n));
+      if (!info.adts.has(head)) {
+        fail(e.pos, "unknown type `" + e.tyName + "`");
+      }
+    }
+    const full = head + "::" + e.name;
+    if (info.globals.has(full)) return { global: full };
+    if (info.fns.has(full)) return { fn: full };
+    return fail(e.namePos, "`" + e.tyName + "` has no `" + e.name + "`");
+  }
+
   // What core's functions on maps ask of the key type.
   function keyDuties(key: Type, pos: Pos) {
-    duties.push({ trait: "core.Hash", ty: key, pos });
-    duties.push({ trait: "core.Eq", ty: key, pos });
+    duties.push({ trait: "core.Hashable", ty: key, pos });
+    duties.push({ trait: "core.Equatable", ty: key, pos });
   }
 
   // `hint` is the type the context wants, when it has one. It only guides
   // inference; the caller still unifies the result with what it needs.
   function expr(e: Expr, hint?: Type): Type {
+    // The value a function is called on is looked at first, to find the
+    // function, and then again as its first argument.
+    if (e.ty !== undefined) return e.ty;
     const ty = exprInner(e, hint);
     e.ty = ty;
     typed.push(e);
@@ -937,6 +1074,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // Not a variable: a top-level function used as a value.
         const full = own(e.name);
         const f = info.fns.get(full);
+        if (f === undefined && e.name === "self") noSelf(e.pos);
         if (f === undefined) fail(e.pos, "unknown variable `" + e.name + "`");
         const targs = instantiate(f, e.pos);
         e.fn = full;
@@ -960,14 +1098,21 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           e.targs = targs;
           return fnType(f, targs);
         }
-        const base = e.e;
-        if (
-          base.k === "var" && lookup(base.name) === undefined &&
-          !info.fns.has(qualify(mod.name, base.name))
-        ) {
-          fail(base.pos, "unknown variable or module `" + base.name + "`");
-        }
+        unknownBase(e.e);
         return field(prune(expr(e.e)), e.name, e.namePos);
+      }
+      case "static": {
+        const s = typeMember(e);
+        if (s.global !== undefined) {
+          const g = useGlobal(s.global, e.name, e.namePos);
+          Object.assign(e, { k: "var", global: s.global });
+          return g.ty;
+        }
+        const f = info.fns.get(s.fn!)!;
+        const targs = instantiate(f, e.pos);
+        if (s.self !== undefined) unify(targs[0], s.self);
+        Object.assign(e, { k: "var", fn: s.fn, targs });
+        return fnType(f, targs);
       }
       case "record": {
         const full = fullName(mod, e.mod, e.name, e.pos);
@@ -1003,12 +1148,38 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return { k: "adt", name: full, args: targs };
       }
       case "call": {
-        const name = global(e.callee);
+        let name = global(e.callee);
+        // Set when the call is `Type::name(...)` on a type parameter.
+        let self: Type | undefined = undefined;
+        // 1 when the call is `value.name(...)`.
+        let skip = 0;
+        const callee = e.callee;
+        if (name === undefined && callee.k === "static") {
+          const s = typeMember(callee);
+          name = s.fn;
+          self = s.self;
+        } else if (
+          name === undefined && callee.k === "field" &&
+          variable(callee) === undefined
+        ) {
+          // Unless it is a record's field holding a function, the name
+          // after the dot is a function of the value's type, and the value
+          // its first argument.
+          unknownBase(callee.e);
+          const t = prune(expr(callee.e));
+          const adt = t.k === "adt" ? info.adts.get(t.name) : undefined;
+          if (!adt?.fields?.some((f) => f.name === callee.name)) {
+            name = method(t, callee.name, callee.namePos);
+            skip = 1;
+            e.args = [callee.e, ...e.args];
+            e.callee = { k: "var", pos: callee.namePos, name: callee.name };
+          }
+        }
         if (name === "print") {
           if (e.args.length !== 1) fail(e.pos, "`print` takes 1 argument");
-          // Anything with a `Show` impl can be printed.
+          // Anything with a `Printable` impl can be printed.
           duties.push({
-            trait: "core.Show",
+            trait: "core.Printable",
             ty: expr(e.args[0]),
             pos: e.args[0].pos,
           });
@@ -1024,19 +1195,31 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             return intrinsic.ret;
           }
         }
-        if (name === "len" || name === "slice") {
-          const n = name === "len" ? 1 : 3;
-          if (e.args.length !== n) {
-            fail(e.pos, "`" + name + "` takes " + n + " argument(s)");
+        if (name !== undefined && name.startsWith("%")) {
+          // Built into Bytes and arrays; `method` has checked which.
+          const short = name.slice(1);
+          const n = short === "slice" ? 2 : short === "push" ? 1 : 0;
+          if (e.args.length !== n + 1) {
+            fail(
+              e.pos,
+              "`" + short + "` takes " + n + " argument(s), found " +
+                (e.args.length - 1),
+            );
           }
-          const t = name === "len"
-            ? container(e.args[0], "argument 1 of `len`")
-            : sequence(e.args[0], "argument 1 of `slice`");
+          const t = prune(expr(e.args[0]));
           e.direct = name;
-          if (name === "len") return INT;
-          expect(e.args[1], INT, "argument 2 of `slice`");
-          expect(e.args[2], INT, "argument 3 of `slice`");
-          return t;
+          if (short === "len") return INT;
+          if (short === "slice") {
+            expect(e.args[1], INT, "argument 1 of `slice`");
+            expect(e.args[2], INT, "argument 2 of `slice`");
+            return t;
+          }
+          if (t.k !== "array") {
+            return fail(e.pos, "`" + short + "` needs an Array");
+          }
+          if (short === "pop") return t.elem;
+          expect(e.args[1], t.elem, "argument 1 of `push`");
+          return UNIT;
         }
         if (name === "array") {
           const elem = fresh();
@@ -1044,23 +1227,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           args(e.pos, "`array`", e.args, [INT, f]);
           e.direct = name;
           return { k: "array", elem };
-        }
-        if (name === "push" || name === "pop") {
-          const n = name === "push" ? 2 : 1;
-          if (e.args.length !== n) {
-            fail(e.pos, "`" + name + "` takes " + n + " argument(s)");
-          }
-          const t = sequence(e.args[0], "argument 1 of `" + name + "`");
-          if (t.k !== "array") {
-            fail(
-              e.args[0].pos,
-              "`" + name + "` needs an Array; Bytes cannot grow",
-            );
-          }
-          e.direct = name;
-          if (name === "pop") return t.elem;
-          expect(e.args[1], t.elem, "argument 2 of `push`");
-          return UNIT;
         }
         if (name === "exit") {
           // Like `return`, it never comes back, so it fits anywhere.
@@ -1074,17 +1240,25 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           return BYTES;
         }
         if (name !== undefined) {
-          const callee = info.fns.get(name);
-          if (callee === undefined) {
+          const f = info.fns.get(name);
+          if (f === undefined) {
             fail(e.pos, "unknown function `" + name + "`");
           }
-          const targs = instantiate(callee, e.pos);
-          const env = bind(callee.tparams, targs);
-          const params = callee.params.map((t) => subst(t, env));
-          args(e.pos, "`" + name + "`", e.args, params);
+          const targs = instantiate(f, e.pos);
+          if (self !== undefined) unify(targs[0], self);
+          const env = bind(f.tparams, targs);
+          const params = f.params.map((t) => subst(t, env));
+          // A function of a type is shown as written: `split`, `Point::new`.
+          const at = name.indexOf("::");
+          const shown = skip === 1
+            ? name.slice(at + 2)
+            : at >= 0 && name.startsWith("core.")
+            ? name.slice(5)
+            : name;
+          args(e.pos, "`" + shown + "`", e.args, params, skip);
           e.direct = name;
           e.targs = targs;
-          return subst(callee.ret, env);
+          return subst(f.ret, env);
         }
         // Anything else is a call through a function value.
         const t = prune(expr(e.callee));
@@ -1244,16 +1418,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (e.op === "==" || e.op === "!=") {
           const l = expr(e.l);
           expect(e.r, l, what);
-          duties.push({ trait: "core.Eq", ty: l, pos: e.pos });
+          duties.push({ trait: "core.Equatable", ty: l, pos: e.pos });
           return BOOL;
         }
         if (["<", "<=", ">", ">="].includes(e.op)) {
-          // Any type with an `Ord` impl. If neither operand says which type
+          // Any type with an `Comparable` impl. If neither operand says which type
           // that is, they are Ints.
           const l = expr(e.l);
           expect(e.r, l, what);
           if (prune(l).k === "meta") unify(l, INT);
-          duties.push({ trait: "core.Ord", ty: l, pos: e.pos });
+          duties.push({ trait: "core.Comparable", ty: l, pos: e.pos });
           return BOOL;
         }
         if (e.op === "++") {
@@ -1387,8 +1561,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       case "assign": {
         const target = e.target;
-        const g = variable(target);
-        if (g !== undefined && (target.k === "var" || target.k === "field")) {
+        const g = target.k === "static"
+          ? typeMember(target).global
+          : variable(target);
+        if (target.k === "static" && g === undefined) {
+          fail(target.pos, "only a variable can be assigned to");
+        }
+        if (
+          g !== undefined &&
+          (target.k === "var" || target.k === "field" || target.k === "static")
+        ) {
           const global = useGlobal(g, target.name, target.pos);
           if (!global.mut) {
             fail(
@@ -1396,7 +1578,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               "cannot assign to `" + target.name + "`: declare it with `var`",
             );
           }
-          target.global = g;
+          Object.assign(target, { k: "var", global: g });
           expect(e.value, global.ty, "assigned value");
         } else if (target.k === "var") {
           const b = lookup(target.name);

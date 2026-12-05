@@ -223,6 +223,9 @@ export type Expr =
       targs?: Type[];
       global?: string;
     }
+    // `Type::name`: something that belongs to a type rather than to one of
+    // its values. The checker turns it into a `var` with `fn` or `global`.
+    | { k: "static"; tyName: string; mod?: string; name: string; namePos: Pos }
     | { k: "array"; elems: Expr[] } // `[a, b, c]`
     | { k: "map"; entries: MapEntry[] } // `[k: v, k: v]`, or `[:]` if empty
     | { k: "index"; e: Expr; i: Expr } // `e[i]`
@@ -232,7 +235,7 @@ export type Expr =
     | { k: "match"; scrut: Expr; arms: Arm[] }
     | { k: "block"; stmts: Stmt[]; tail?: Expr }
     | { k: "while"; cond: Expr; body: Expr }
-    // target is a `var`, `index` or `field` expression
+    // target is a `var`, `index`, `field` or `static` expression
     | { k: "assign"; target: Expr; value: Expr }
     | { k: "return"; value?: Expr }
     | { k: "break" }
@@ -269,11 +272,13 @@ export type TraitRef = { name: string; mod?: string; pos: Pos };
 
 // `trait Show { fn show(x: Self): Bytes; }`. Each method becomes a function
 // of the trait's module, generic in `Self`.
+// `self`: the first parameter is `self`, so it is called on a value.
 export type MethodSig = {
   name: string;
   pos: Pos;
   params: Param[];
   ret?: TypeExpr;
+  self: boolean;
 };
 export type TraitDecl = {
   name: string; // full name
@@ -283,16 +288,19 @@ export type TraitDecl = {
   methods: MethodSig[];
 };
 
-// `impl<T: Show> Show for List<T> { fn show(l: List<T>): Bytes { .. } }`.
-// The checker gives each method a full name and adds it to the program's
-// functions.
+// `extend List<T: Printable>: Printable { fn text(self): Bytes { .. } }`,
+// or without a trait, `extend List<T> { .. }`. The checker gives each
+// function the full name `Type::name` and adds it to the program's
+// functions; `globals` are the `let`s and `var`s written inside, which are
+// also among the program's globals.
 export type ImplDecl = {
   mod: Module;
   pos: Pos;
   tparams: TypeParam[];
-  trait: TraitRef;
+  trait?: TraitRef;
   target: TypeExpr;
   methods: FnDecl[];
+  globals: GlobalDecl[];
 };
 
 export type Param = { name: string; pos: Pos; ty: TypeExpr; local?: string };
@@ -305,8 +313,10 @@ export type FnDecl = {
   params: Param[];
   ret?: TypeExpr;
   body: Expr; // always a block
-  // In a method of an impl: the type `Self` stands for (set by the checker).
+  // In an extension: the type `Self` stands for (set by the checker).
   selfTy?: Type;
+  // The first parameter is `self`.
+  self?: boolean;
 };
 
 // A top-level `let` or `var`: one value for the whole program, made before
@@ -320,6 +330,8 @@ export type GlobalDecl = {
   init: Expr;
   mut: boolean; // `var` rather than `let`
   ty?: Type;
+  // In an extension: the type `Self` stands for (set by the checker).
+  selfTy?: Type;
 };
 
 export type Import = { name: string; pos: Pos };

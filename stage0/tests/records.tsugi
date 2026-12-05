@@ -73,7 +73,7 @@ fn main() {
   bump(same);
   print(c.name);
   print(same.count);
-  print(len(c.history));
+  print(c.history.len());
   nested.first.x = 100;
   print(p.x);
 

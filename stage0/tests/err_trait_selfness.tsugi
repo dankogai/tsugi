@@ -1,0 +1,3 @@
+trait Z { fn z(self): I64; }
+extend I64: Z { fn z(): I64 { 0 } }
+fn main() { }

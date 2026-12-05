@@ -3,36 +3,36 @@ type Point { x: I64, y: I64 }
 type Suit { Clubs, Hearts, Spades }
 type List<T> { Nil, Cons(T, List<T>) }
 
-impl Eq for Point {
-  fn eq(a: Point, b: Point): Bool { a.x == b.x && a.y == b.y }
+extend Point: Equatable {
+  fn equals(self, b: Point): Bool { self.x == b.x && self.y == b.y }
 }
 
 // By x, then by y.
-impl Ord for Point {
-  fn lt(a: Point, b: Point): Bool {
-    if a.x != b.x { a.x < b.x } else { a.y < b.y }
+extend Point: Comparable {
+  fn less(self, b: Point): Bool {
+    if self.x != b.x { self.x < b.x } else { self.y < b.y }
   }
 }
 
-impl Show for Point {
-  fn show(p: Point): Bytes { "(" ++ show(p.x) ++ ", " ++ show(p.y) ++ ")" }
+extend Point: Printable {
+  fn text(self): Bytes { "(" ++ self.x.text() ++ ", " ++ self.y.text() ++ ")" }
 }
 
 fn rank(s: Suit): I64 {
   match s { Clubs => 0, Hearts => 1, Spades => 2 }
 }
 
-impl Eq for Suit { fn eq(a: Suit, b: Suit): Bool { rank(a) == rank(b) } }
-impl Ord for Suit { fn lt(a: Suit, b: Suit): Bool { rank(a) < rank(b) } }
-impl Show for Suit {
-  fn show(s: Suit): Bytes {
-    match s { Clubs => "clubs", Hearts => "hearts", Spades => "spades" }
+extend Suit: Equatable { fn equals(self, b: Suit): Bool { rank(self) == rank(b) } }
+extend Suit: Comparable { fn less(self, b: Suit): Bool { rank(self) < rank(b) } }
+extend Suit: Printable {
+  fn text(self): Bytes {
+    match self { Clubs => "clubs", Hearts => "hearts", Spades => "spades" }
   }
 }
 
-impl<T: Eq> Eq for List<T> {
-  fn eq(a: List<T>, b: List<T>): Bool {
-    match a {
+extend List<T: Equatable>: Equatable {
+  fn equals(self, b: List<T>): Bool {
+    match self {
       Nil => match b { Nil => true, _ => false },
       Cons(x, xs) => match b {
         Cons(y, ys) => x == y && xs == ys,
@@ -42,22 +42,22 @@ impl<T: Eq> Eq for List<T> {
   }
 }
 
-impl<T: Show> Show for List<T> {
-  fn show(l: List<T>): Bytes {
-    match l {
+extend List<T: Printable>: Printable {
+  fn text(self): Bytes {
+    match self {
       Nil => "nil",
-      Cons(h, t) => show(h) ++ " :: " ++ show(t),
+      Cons(h, t) => h.text() ++ " :: " ++ t.text(),
     }
   }
 }
 
-fn max<T: Ord>(a: T, b: T): T {
+fn max<T: Comparable>(a: T, b: T): T {
   if a < b { b } else { a }
 }
 
-fn index<T: Eq>(xs: Array<T>, x: T): I64 {
+fn index<T: Equatable>(xs: Array<T>, x: T): I64 {
   var i = 0;
-  while i < len(xs) {
+  while i < xs.len() {
     if xs[i] == x { return i; }
     i = i + 1;
   }
@@ -65,9 +65,9 @@ fn index<T: Eq>(xs: Array<T>, x: T): I64 {
 }
 
 // Insertion sort, in place.
-fn sort<T: Ord>(xs: Array<T>) {
+fn sort<T: Comparable>(xs: Array<T>) {
   var i = 1;
-  while i < len(xs) {
+  while i < xs.len() {
     var j = i;
     while j > 0 && xs[j] < xs[j - 1] {
       let t = xs[j];
@@ -79,15 +79,15 @@ fn sort<T: Ord>(xs: Array<T>) {
   }
 }
 
-fn labelled<T: Show>(label: Bytes, x: T): Bytes {
-  label ++ ": " ++ show(x)
+fn labelled<T: Printable>(label: Bytes, x: T): Bytes {
+  label ++ ": " ++ x.text()
 }
 
 fn main() {
   let p = Point { x: 1, y: 2 };
   let q = Point { x: 1, y: 3 };
 
-  // print uses Show.
+  // print uses Printable.
   print(p);
   print(Hearts);
   print([1, 2, 3]);
@@ -97,7 +97,7 @@ fn main() {
   print(["x", "y"]);
   print([true, false]);
 
-  // == and != use Eq.
+  // == and != use Equatable.
   print(p == q);
   print(p != q);
   print(p == Point { x: 1, y: 2 });
@@ -108,7 +108,7 @@ fn main() {
   print(Cons(1, Nil) == Cons(2, Nil));
   print([0.0 / 0.0] == [0.0 / 0.0]);
 
-  // < and the rest use Ord.
+  // < and the rest use Comparable.
   print(p < q);
   print(p > q);
   print(p <= p);
@@ -139,11 +139,11 @@ fn main() {
   print(points);
 
   // The traits' functions by name.
-  print(show(-42) ++ "!");
-  print(show(0 - 9223372036854775807 - 1));
-  print(show(0.1));
-  print(show(true) ++ show("?"));
+  print((-42).text() ++ "!");
+  print((0 - 9223372036854775807 - 1).text());
+  print((0.1).text());
+  print(true.text() ++ "?".text());
   print(labelled("p", p));
-  print(eq(1, 1));
-  print(lt("a", "b"));
+  print((1).equals(1));
+  print("a".less("b"));
 }

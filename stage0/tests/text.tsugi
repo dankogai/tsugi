@@ -1,6 +1,6 @@
 fn show_int(s: Bytes) {
   write("[" ++ s ++ "] ");
-  print(parse_int(s));
+  print(Int64::parse(s));
 }
 
 fn main() {
@@ -14,49 +14,49 @@ fn main() {
   ewrite("stderr");
   eprint("");
 
-  print(starts_with("tsugi", "tsu"));
-  print(starts_with("tsugi", "sugi"));
-  print(starts_with("ts", "tsugi"));
-  print(starts_with("tsugi", ""));
-  print(ends_with("tsugi", "ugi"));
-  print(ends_with("tsugi", "tsu"));
-  print(ends_with("gi", "tsugi"));
+  print("tsugi".starts_with("tsu"));
+  print("tsugi".starts_with("sugi"));
+  print("ts".starts_with("tsugi"));
+  print("tsugi".starts_with(""));
+  print("tsugi".ends_with("ugi"));
+  print("tsugi".ends_with("tsu"));
+  print("gi".ends_with("tsugi"));
 
-  print(find("hello world", "o"));
-  print(find("hello world", "world"));
-  print(find("hello world", "xyz"));
-  print(find("hello", ""));
-  print(find("", "a"));
-  print(find_from("hello world", "o", 5));
-  print(find_from("hello world", "o", 8));
-  print(find_from("hello world", "o", 0 - 3));
-  print(find_from("abc", "", 3));
-  print(find_from("abc", "", 4));
+  print("hello world".find("o"));
+  print("hello world".find("world"));
+  print("hello world".find("xyz"));
+  print("hello".find(""));
+  print("".find("a"));
+  print("hello world".find_from("o", 5));
+  print("hello world".find_from("o", 8));
+  print("hello world".find_from("o", 0 - 3));
+  print("abc".find_from("", 3));
+  print("abc".find_from("", 4));
 
-  print(split("a,b,,c", ","));
-  print(len(split("a,b,,c", ",")));
-  print(split(",a,", ","));
-  print(len(split("", ",")));
-  print(split("one::two::three", "::"));
-  print(split("abc", ""));
-  print(split("aaa", "aa"));
+  print("a,b,,c".split(","));
+  print("a,b,,c".split(",").len());
+  print(",a,".split(","));
+  print("".split(",").len());
+  print("one::two::three".split("::"));
+  print("abc".split(""));
+  print("aaa".split("aa"));
 
-  print(lines("one\ntwo\r\n\nfour\n"));
-  print(len(lines("one\ntwo\r\n\nfour\n")));
-  print(lines("no newline"));
-  print(len(lines("")));
-  print(len(lines("\n")));
+  print("one\ntwo\r\n\nfour\n".lines());
+  print("one\ntwo\r\n\nfour\n".lines().len());
+  print("no newline".lines());
+  print("".lines().len());
+  print("\n".lines().len());
 
-  print(join(["a", "b", "c"], ", "));
-  print(join(["solo"], ", "));
-  print(len(join([], ", ")));
-  print(join(["", ""], "-"));
-  print(join(split("a b c", " "), ""));
-  print(join(split("x=1;y=2", ";"), "\n"));
+  print(", ".join(["a", "b", "c"]));
+  print(", ".join(["solo"]));
+  print(", ".join([]).len());
+  print("-".join(["", ""]));
+  print("".join("a b c".split(" ")));
+  print("\n".join("x=1;y=2".split(";")));
 
-  print("[" ++ trim("  \t padded \r\n") ++ "]");
-  print("[" ++ trim("   ") ++ "]");
-  print("[" ++ trim("as is") ++ "]");
+  print("[" ++ "  \t padded \r\n".trim() ++ "]");
+  print("[" ++ "   ".trim() ++ "]");
+  print("[" ++ "as is".trim() ++ "]");
 
   show_int("0");
   show_int("42");
@@ -87,5 +87,5 @@ fn main() {
 }
 
 fn trim_all(xs: Array<Bytes>): Array<Bytes> {
-  array(len(xs), fn(i) { trim(xs[i]) })
+  array(xs.len(), fn(i) { xs[i].trim() })
 }

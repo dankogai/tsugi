@@ -1,3 +1,3 @@
-trait Show { fn show(x: Self): Bytes; }
+trait Printable { fn text(self): Bytes; }
 type P { x: I64 }
-fn main() { print(show(P { x: 1 })); }
+fn main() { print((P { x: 1 }).text()); }

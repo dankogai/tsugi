@@ -1,0 +1,1 @@
+err_static_param.tsugi:1:19: error: `T` is not known to have `zero`; give it a trait that does

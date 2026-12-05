@@ -75,6 +75,29 @@ separate copy. `length<Int64>` and `length<Bytes>` are two functions.
 Type arguments are never written at a use. Leaving them to inference removes
 a syntax problem (`f<T>(x)` against `a < b`) along with the noise.
 
+## Functions belong to types
+
+What can be done with a value is a function of its type: `text.split(",")`,
+`xs.push(x)`, `Point::new(1, 2)`. The top level of a module is left for what
+belongs to no one type, such as `print` and `main`.
+
+- `extend` adds to any type, built-in ones included, as often as wanted, so
+  a type is never closed and there is no difference between what came with
+  it and what a program gave it.
+- A function says whether it is called on a value by taking `self` as its
+  first parameter. There is no `static`: a function without `self` belongs
+  to the type, and so does a `let` or `var`.
+- The two are written differently where they are used: `.` after a value,
+  `::` after a type. A reader never has to know which a name is to see which
+  kind of thing is being asked for.
+- Inside a function, `.x` is `self.x`. Leaving `self` out entirely would make
+  a field look like a local variable; writing it in full every time is
+  noise. The leading dot keeps the difference visible at the cost of one
+  character.
+- A type has one function of each name. That keeps `x.name()` free of
+  lookup rules, at the price that two traits cannot both give a type the
+  same name.
+
 ## Traits, resolved at compile time
 
 A trait is a set of functions a type promises to have; a bound on a type
@@ -85,28 +108,34 @@ nothing else about.
   a protocol is also a type whose values carry their functions with them at
   run time. tsugi's traits are not types: they only constrain type
   parameters, and every call is resolved while compiling.
+- A type takes on a trait with `extend Point: Printable { ... }`, which
+  reads as what it does: the type gains something. The type's own parameters
+  carry the bounds, `extend List<T: Printable>: Printable`, so there is no
+  second parameter list to keep in step.
+- The standard traits are named for what a type becomes: `Equatable`,
+  `Comparable`, `Printable`, `Hashable`. The short names of other languages
+  (`Eq`, `Ord`, `Show`) save letters at the cost of having to be learned.
 - That fits monomorphization exactly. A generic function is already copied
   for each type it is used at, so in each copy a trait's function is just a
-  direct call to that type's impl. Nothing is passed along and nothing is
+  direct call to that type's extension. Nothing is passed along and nothing is
   looked up.
-- A trait's function is called like any other, `show(x)`. Method syntax
-  would add a second way to call things and a lookup rule to explain; it can
-  come later as sugar.
-- One impl per trait and type, program-wide, and impls for generic types
-  cover all their arguments. So which impl applies never depends on where
+- A trait's function becomes a function of each type that implements it,
+  called like any other of the type's functions, `x.text()`.
+- One extension per trait and type, program-wide, and extensions for generic types
+  cover all their arguments. So which extension applies never depends on where
   the question is asked, and the compiler never has to choose between two.
 
 ## Operators are trait functions
 
-`==` is `eq` of the trait `Eq`, `<` is `lt` of `Ord`, and `print` writes what
-`show` of `Show` returns.
+`==` is `equals` of the trait `Equatable`, `<` is `less` of `Comparable`,
+and `print` writes what `text` of `Printable` returns.
 
 - One rule covers built-in and declared types, and generic code says what it
-  needs in the usual way: `T: Ord`.
+  needs in the usual way: `T: Comparable`.
 - Each trait has a single function, because traits have no default bodies
-  yet. `Ord` asks only for `lt` and the other three orderings follow from it.
+  yet. `Comparable` asks only for `less` and the other three orderings follow from it.
 - Nothing is derived. Two records are equal when the program says so, not
-  when their fields happen to be; an impl is a few lines and leaves no doubt.
+  when their fields happen to be; an extension is a few lines and leaves no doubt.
 - It costs nothing on the types the machine compares itself: where the type
   is a number, `Bool` or `Bytes`, the compiler emits the instruction, in each
   copy of a generic function as well.
@@ -186,7 +215,7 @@ round-trip its own numbers cannot be trusted with them. See
 - A map keeps its keys in the order they were set. Output that depends on a
   hash function's whim makes programs, and compilers above all, hard to test.
 - `Map` is written in tsugi, in `core.tsugi`, on top of arrays and the traits
-  `Hash` and `Eq`. Only its literal and its brackets are known to the compiler.
+  `Hashable` and `Equatable`. Only its literal and its brackets are known to the compiler.
 - There is no shared notion of sequence yet. `Bytes`, arrays and maps each
   answer `len` and brackets because the compiler knows the three of them;
   a trait that says what they have in common, and a `for` loop over it, come

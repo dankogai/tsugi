@@ -1,0 +1,1 @@
+err_static_assign.tsugi:3:13: error: cannot assign to `k`: declare it with `var`

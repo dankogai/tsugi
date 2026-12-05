@@ -18,7 +18,8 @@ const KEYWORDS = [
   "var",
   "type",
   "trait",
-  "impl",
+  "extend",
+  "self",
   "for",
   "import",
   "match",
@@ -35,6 +36,7 @@ const KEYWORDS = [
 // Longest first, so "=>" wins over "=".
 const OPS = [
   "=>",
+  "::",
   "==",
   "!=",
   "<=",

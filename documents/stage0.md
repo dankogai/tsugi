@@ -107,21 +107,29 @@ how `if c { return 1; } else { 2 }` type-checks.
 up a variable from deeper inside records it as a capture of every lambda in
 between.
 
-**Traits.** A trait's function is entered among the functions as one that is
-generic in `Self`, bound by the trait, and has no body. The functions of an
-impl are entered as ordinary functions under names of their own, generic in
-the impl's type parameters. Using a function with bounds records a duty,
+**Functions of types.** Every function in an `extend` is an ordinary
+function under the full name `Type::name`, generic in the extension's type
+parameters followed by its own; `self` is just a first parameter of type
+`Self`. A `let` or `var` there is a top-level variable named the same way.
+`value.name(args)` is rewritten into a call of `Type::name` with the value
+as first argument, once the value's type is known, and `Type::name` into a
+reference to that function or variable. `len`, `slice`, `push` and `pop` on
+`Bytes` and arrays are the exception: they go to the emitter's helpers.
+
+**Traits.** A trait's function is entered among the functions as
+`Trait::name`, generic in `Self`, bound by the trait, and without a body. It
+is what `x.name()` and `T::name()` mean when the type is a type parameter. Using a function with bounds records a duty,
 "this type must implement that trait", for each one; when the function has
 been checked and the types are known, each duty is settled: a type parameter
-needs the bound declared, any other type needs an impl, whose own bounds
+needs the bound declared, any other type needs an extension, whose own bounds
 become duties on the type's arguments.
 
 **Operators and `print`** are duties too: `a == b` records that the operands'
-type must implement `core.Eq`, an ordering `core.Ord`, `print(x)`
-`core.Show`. The emitter, which sees concrete types, emits an instruction
-for numbers, `Bool` and `Bytes` and a call to the impl for everything else.
+type must implement `core.Equatable`, an ordering `core.Comparable`, `print(x)`
+`core.Printable`. The emitter, which sees concrete types, emits an instruction
+for numbers, `Bool` and `Bytes` and a call to the extension for everything else.
 A bare name that the module does not define itself falls back to a standard
-trait or one of its functions.
+trait, type or function.
 
 **Exhaustiveness** is checked shallowly, as described in
 [reference.md](reference.md#patterns).
@@ -167,8 +175,8 @@ collected the same way. A depth limit on type arguments catches polymorphic
 recursion, which would otherwise never finish.
 
 A reference to a trait's function never becomes an instance itself. By then
-`Self` is a concrete type, so the emitter looks up the impl for it and refers
-to that impl's function instead.
+`Self` is a concrete type, so the emitter looks up the extension for it and refers
+to that extension's function instead.
 
 ### Names in the output
 
@@ -179,7 +187,7 @@ to that impl's function instead.
 | `length` at `Int64`                | `$length<Int64>`                         |
 | ADT, and its constructor `C`       | `$T`, `$T.C`                             |
 | function type                      | `$fn<A\|B:R>`, code type `$fn<A\|B:R>.code` |
-| `show` as implemented for `Point`  | `$show%Point`, `$show%List<Bool>`        |
+| `text` of `Point`, of a `List<Bool>` | `$Point::text`, `$List::text<Bool>`    |
 | lambda number 0 inside `$f`        | `$f%fn0`, and `$f%fn0.env` if it captures |
 | wrapper making `$f` a value        | `$f%clo`                                 |
 | top-level variable `x`             | global `$x`, initializer `$x%init`       |
@@ -200,9 +208,8 @@ copies of the pushed value until they are used, since WebAssembly has no
 default for a reference that cannot be null.
 
 A map literal becomes calls to `core.map_new` and `core.map_with`, `m[k]` a
-call to `core.map_get`, `m[k] = v` to `core.map_set` and `len(m)` to
-`core.map_len`. The checker records that the key type must implement `Hash`
-and `Eq` at each of them.
+call to `core.map_get` and `m[k] = v` to `core.map_set`. The checker records that the key type must implement `Hashable`
+and `Equatable` at each of them.
 
 ## The runtime
 
@@ -224,10 +231,10 @@ and the outside through one page of scratch memory:
 
 The command line is fetched once, into pages added for it.
 
-**`core.tsugi`** holds the parts written in tsugi: the standard traits `Eq`,
-`Ord` and `Show` with their impls for the built-in types, `Option`, `Hash` and `Map`,
+**`core.tsugi`** holds the parts written in tsugi: the standard traits `Equatable`,
+`Comparable` and `Printable` with their extensions for the built-in types, `Option`, `Hashable` and `Map`,
 `input`, `args`, `read_file`, `write_file`, `eprint`, `write` and `ewrite`,
-the text functions (`find`, `split`, `parse_int` and so on), printing a float
+the text functions (`find`, `split`, `Int64::parse` and so on), printing a float
 in decimal, and reading one from text. A few functions of the hand-written runtime (`read_fd`, `open`, `arg`
 and so on) can be called from `core.tsugi` and nowhere else. Both need exact arithmetic on integers of
 hundreds of digits, which is far easier to write and to check in tsugi than

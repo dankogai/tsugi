@@ -1,1 +1,1 @@
-err_trait_self.tsugi:1:9: error: `Self` only means something inside a trait or an impl
+err_trait_self.tsugi:1:9: error: `Self` only means something inside a trait or an extension

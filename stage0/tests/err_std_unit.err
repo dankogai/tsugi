@@ -1,1 +1,1 @@
-err_std_unit.tsugi:2:19: error: `Unit` does not implement `Show`
+err_std_unit.tsugi:2:19: error: `Unit` does not implement `Printable`

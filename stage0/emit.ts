@@ -532,6 +532,8 @@ export function emit(program: Program, info: Info): string {
           return "(f64.reinterpret_i64 (i64.const " + e.bits + "))";
         case "str":
           return stringLit(e.value);
+        case "static":
+          throw new Error("the checker replaces `Type::name`");
         case "var": {
           if (e.global !== undefined) return globalGet(e.global, ty);
           if (e.fn === undefined) return get("$" + e.local!, ty);
@@ -551,22 +553,19 @@ export function emit(program: Program, info: Info): string {
               clo + " " + expr(e.callee) + "))" + args + " (struct.get " +
               fnType + " 0 " + get(clo, fnTy) + "))";
           }
-          if (e.direct === "len") {
+          if (e.direct === "%len") {
             const t = typeOf(e.args[0]);
-            if (t.k === "adt") {
-              return "(call " + fnRef("core.map_len", t.args, e.pos) + args +
-                ")";
-            }
             if (t.k === "array") {
               return "(i64.extend_i32_u (struct.get " + heapType(t) + " 1" +
                 args + "))";
             }
             return "(i64.extend_i32_u (array.len" + args + "))";
           }
-          if (e.direct === "push" || e.direct === "pop") {
-            return "(call " + helper(typeOf(e.args[0]), e.direct) + args + ")";
+          if (e.direct === "%push" || e.direct === "%pop") {
+            return "(call " + helper(typeOf(e.args[0]), e.direct.slice(1)) +
+              args + ")";
           }
-          if (e.direct === "slice") {
+          if (e.direct === "%slice") {
             return "(call " + helper(typeOf(e.args[0]), "slice") + args + ")";
           }
           if (e.direct === "array") {
@@ -599,9 +598,9 @@ export function emit(program: Program, info: Info): string {
           if (t.k === "int") return "(call $%rt.print_int" + args + ")";
           if (t.k === "bytes") return "(call $%rt.print_bytes" + args + ")";
           if (t.k !== "bool") {
-            // Everything else is printed as its `Show` impl has it.
+            // Everything else is printed as its `Printable` impl has it.
             return "(call $%rt.print_bytes (call " +
-              fnRef("core.show", [t], e.pos) + args + "))";
+              fnRef("core.Printable::text", [t], e.pos) + args + "))";
           }
           return "(call $%rt.print_bytes (if (result (ref $Bytes))" + args +
             " (then " + stringLit("true") + ") (else " + stringLit("false") +
@@ -739,12 +738,12 @@ export function emit(program: Program, info: Info): string {
           const simple = lt.k === "int" || lt.k === "float" ||
             (equality && (lt.k === "bool" || lt.k === "bytes"));
           if ((equality || ordering) && !simple) {
-            // Not a machine comparison: the type's `Eq` or `Ord` impl, or
+            // Not a machine comparison: the type's `Equatable` or `Comparable` impl, or
             // for the other orderings core's functions built on `lt`.
             const fns: Record<string, string> = {
-              "==": "core.eq",
-              "!=": "core.eq",
-              "<": "core.lt",
+              "==": "core.Equatable::equals",
+              "!=": "core.Equatable::equals",
+              "<": "core.Comparable::less",
               ">": "core.gt",
               "<=": "core.le",
               ">=": "core.ge",

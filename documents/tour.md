@@ -71,7 +71,7 @@ fn complain(what: Bytes) {
 }
 
 fn main() {
-  print(len(keywords));
+  print(keywords.len());
   complain("oops");
   print(errors);
 }
@@ -301,47 +301,128 @@ one
 nothing
 ```
 
+## Functions of a type
+
+`extend` gives a type functions and variables of its own. A function whose
+first parameter is `self` is called on a value, with a dot; one without it
+belongs to the type itself and is reached with `::`, as a variable is.
+
+```tsugi
+type Point { x: I64, y: I64 }
+
+extend Point {
+  let origin = Point { x: 0, y: 0 };
+
+  fn new(x: I64, y: I64): Point {
+    Point { x: x, y: y }
+  }
+
+  fn plus(self, other: Point): Point {
+    Point::new(.x + other.x, .y + other.y)
+  }
+
+  fn double(self) {
+    .x = .x * 2;
+    .y = .y * 2;
+  }
+
+  fn is_origin(self): Bool { .x == 0 && .y == 0 }
+}
+
+fn main() {
+  let p = Point::new(1, 2);
+  let q = p.plus(Point::origin).plus(p);
+  q.double();
+  print(q.x);
+  print(q.is_origin());
+  print(Point::origin.is_origin());
+}
+```
+
+```text
+4
+false
+true
+```
+
+Inside such a function `self` is the value it was called on, and `.x` is
+short for `self.x`: a name that starts with a dot belongs to `self`. That
+goes for its functions too, so `.plus(other)` is `self.plus(other)`.
+
+Any type can be extended, the built-in ones included, and as often as you
+like. For a generic type the extension is generic too:
+
+```tsugi
+type Stack<T> { items: Array<T> }
+
+extend Stack<T> {
+  fn new(): Stack<T> { Stack { items: [] } }
+  fn put(self, x: T) { .items.push(x); }
+  fn size(self): I64 { .items.len() }
+}
+
+extend Bytes {
+  fn shout(self): Bytes { self ++ "!" }
+}
+
+fn main() {
+  let s: Stack<Bytes> = Stack::new();
+  s.put("a");
+  s.put("b");
+  print(s.size());
+  print("hey".shout());
+}
+```
+
+```text
+2
+hey!
+```
+
+The standard types work the same way: `xs.len()`, `xs.push(x)`,
+`text.split(",")`, `Int64::parse("42")`.
+
 ## Traits
 
-A trait names functions that a type may promise to have. `impl` keeps the
-promise for one type, and a bound such as `T: Show` lets a generic function
-rely on it.
+A trait names functions that a type may promise to have. `extend Type: Trait`
+keeps the promise for one type, and a bound such as `T: Described` lets a
+generic function rely on it.
 
 ```tsugi
 type Point { x: I64, y: I64 }
 type List<T> { Nil, Cons(T, List<T>) }
 
-trait Show {
-  fn show(x: Self): Bytes;
+trait Described {
+  fn describe(self): Bytes;
 }
 
-impl Show for Bool {
-  fn show(b: Bool): Bytes { if b { "yes" } else { "no" } }
+extend Bool: Described {
+  fn describe(self): Bytes { if self { "yes" } else { "no" } }
 }
 
-impl Show for Point {
-  fn show(p: Point): Bytes {
-    if p.x == 0 && p.y == 0 { "origin" } else { "a point" }
+extend Point: Described {
+  fn describe(self): Bytes {
+    if .x == 0 && .y == 0 { "origin" } else { "a point" }
   }
 }
 
-impl<T: Show> Show for List<T> {
-  fn show(l: List<T>): Bytes {
-    match l {
+extend List<T: Described>: Described {
+  fn describe(self): Bytes {
+    match self {
       Nil => "nil",
-      Cons(head, tail) => show(head) ++ ", " ++ show(tail),
+      Cons(head, tail) => head.describe() ++ ", " ++ tail.describe(),
     }
   }
 }
 
-fn loud<T: Show>(x: T): Bytes {
-  show(x) ++ "!"
+fn loud<T: Described>(x: T): Bytes {
+  x.describe() ++ "!"
 }
 
 fn main() {
-  print(show(true));
+  print(true.describe());
   print(loud(Point { x: 0, y: 0 }));
-  print(show(Cons(true, Cons(false, Nil))));
+  print(Cons(true, Cons(false, Nil)).describe());
 }
 ```
 
@@ -351,21 +432,64 @@ origin!
 yes, no, nil
 ```
 
-`show` is an ordinary function, called as `show(x)`; which impl runs is
-settled by the type of `x` when the program is compiled. The impl for
-`List<T>` covers every list whose elements can be shown, and asking for
-`show` of a list of something else is a compile error.
+Which `describe` runs is settled by the type of the value when the program
+is compiled. The extension for `List<T>` covers every list whose elements
+are `Described`, and asking it of a list of something else is a compile
+error.
+
+A trait can also ask for a function without `self`. A generic function
+reaches it through its type parameter, `T::zero()`:
+
+```tsugi
+trait Zero {
+  fn zero(): Self;
+  fn add(self, other: Self): Self;
+}
+
+extend Int64: Zero {
+  fn zero(): I64 { 0 }
+  fn add(self, other: I64): I64 { self + other }
+}
+
+extend Bytes: Zero {
+  fn zero(): Bytes { "" }
+  fn add(self, other: Bytes): Bytes { self ++ other }
+}
+
+fn sum<T: Zero>(xs: Array<T>): T {
+  var total = T::zero();
+  var i = 0;
+  while i < xs.len() {
+    total = total.add(xs[i]);
+    i = i + 1;
+  }
+  total
+}
+
+fn main() {
+  print(sum([1, 2, 3]));
+  print(sum(["a", "b"]));
+}
+```
+
+```text
+6
+ab
+```
+
+`Self` is the type doing the promising: `Int64` in the first extension,
+`Bytes` in the second.
 
 ### The standard traits
 
 Three traits come with the language, and three familiar things are written
 in terms of them:
 
-| Trait  | Its function                  | Behind                    |
-| ------ | ----------------------------- | ------------------------- |
-| `Eq`   | `eq(a: Self, b: Self): Bool`  | `==` and `!=`             |
-| `Ord`  | `lt(a: Self, b: Self): Bool`  | `<`, `>`, `<=` and `>=`   |
-| `Show` | `show(x: Self): Bytes`        | `print`                   |
+| Trait        | Its function                      | Behind                  |
+| ------------ | --------------------------------- | ----------------------- |
+| `Equatable`  | `fn equals(self, b: Self): Bool`  | `==` and `!=`           |
+| `Comparable` | `fn less(self, b: Self): Bool`    | `<`, `>`, `<=` and `>=` |
+| `Printable`  | `fn text(self): Bytes`            | `print`                 |
 
 Numbers, `Bool`, `Bytes` and arrays of them already implement all three.
 Implement them for a type of your own and the operators and `print` work on
@@ -374,26 +498,26 @@ it, and on arrays of it.
 ```tsugi
 type Version { major: I64, minor: I64 }
 
-impl Eq for Version {
-  fn eq(a: Version, b: Version): Bool {
-    a.major == b.major && a.minor == b.minor
+extend Version: Equatable {
+  fn equals(self, b: Version): Bool {
+    .major == b.major && .minor == b.minor
   }
 }
 
-impl Ord for Version {
-  fn lt(a: Version, b: Version): Bool {
-    if a.major != b.major { a.major < b.major } else { a.minor < b.minor }
+extend Version: Comparable {
+  fn less(self, b: Version): Bool {
+    if .major != b.major { .major < b.major } else { .minor < b.minor }
   }
 }
 
-impl Show for Version {
-  fn show(v: Version): Bytes { show(v.major) ++ "." ++ show(v.minor) }
+extend Version: Printable {
+  fn text(self): Bytes { .major.text() ++ "." ++ .minor.text() }
 }
 
-fn largest<T: Ord>(xs: Array<T>): T {
+fn largest<T: Comparable>(xs: Array<T>): T {
   var best = xs[0];
   var i = 1;
-  while i < len(xs) {
+  while i < xs.len() {
     if xs[i] > best { best = xs[i]; }
     i = i + 1;
   }
@@ -408,7 +532,7 @@ fn main() {
   print([old, new] == [old, new]);
   print(largest([old, new]));
   print(largest(["fig", "pear", "apple"]));
-  print("v" ++ show(new));
+  print("v" ++ new.text());
 }
 ```
 
@@ -421,7 +545,9 @@ pear
 v1.10
 ```
 
-`show` is also how a number becomes text: `show(42)` is `"42"`.
+`text` is also how a number becomes text: `(42).text()` is `"42"`. A type
+can have only one function of a given name, so a trait of your own cannot
+ask `Int64` for another `text`.
 
 ## Functions as values
 
@@ -464,7 +590,7 @@ number of values of one type. Both share the same handful of operations.
 fn sum(xs: Array<I64>): I64 {
   var total = 0;
   var i = 0;
-  while i < len(xs) {
+  while i < xs.len() {
     total = total + xs[i];
     i = i + 1;
   }
@@ -473,10 +599,10 @@ fn sum(xs: Array<I64>): I64 {
 
 fn main() {
   let xs = [3, 1, 4, 1, 5];
-  print(len(xs));
+  print(xs.len());
   print(xs[2]);
   print(sum(xs ++ [9, 2, 6]));
-  print(sum(slice(xs, 1, 3)));
+  print(sum(xs.slice(1, 3)));
 
   let squares = array(5, fn(i) { i * i });
   print(squares[4]);
@@ -485,10 +611,10 @@ fn main() {
   print(sum(xs));
 
   let s = "hello, world";
-  print(len(s));
+  print(s.len());
   print(s[0]);                 // a byte: an Int64 from 0 to 255
-  print(slice(s, 7, 12) ++ "!");
-  print(len("次"));            // three bytes of UTF-8
+  print(s.slice(7, 12) ++ "!");
+  print("次".len());            // three bytes of UTF-8
   print(s == "hello, " ++ "world");
 }
 ```
@@ -521,12 +647,12 @@ and read and written with `[ ]`.
 fn main() {
   // An array grows at its end.
   let words: Array<Bytes> = [];
-  push(words, "one");
-  push(words, "two");
-  push(words, "one");
+  words.push("one");
+  words.push("two");
+  words.push("one");
   print(words);
-  print(pop(words));
-  print(len(words));
+  print(words.pop());
+  print(words.len());
 
   // A map takes keys to values.
   let ages = ["ann": 31, "bob": 27];
@@ -539,14 +665,14 @@ fn main() {
     Some(age) => print(age + 1),
     None => print("who?"),
   }
-  remove(ages, "bob");
-  print(keys(ages));
-  print(len(ages));
+  ages.remove("bob");
+  print(ages.keys());
+  print(ages.len());
 
   // An empty map needs its type said.
   let seen: Map<I64, Bool> = [:];
   seen[42] = true;
-  print(has(seen, 42));
+  print(seen.has(42));
 }
 ```
 
@@ -566,7 +692,7 @@ true
 Reading a map gives an `Option`, because the key may not be there. A map
 remembers the order in which its keys were first set. Keys can be integers,
 `Bool`, `Bytes`, arrays of those, or any type that implements the standard
-traits `Hash` and `Eq`.
+traits `Hashable` and `Equatable`.
 
 ## Input
 
@@ -576,7 +702,7 @@ A program reads three things: standard input, its command line, and files.
 fn count_lines(text: Bytes): I64 {
   var n = 0;
   var i = 0;
-  while i < len(text) {
+  while i < text.len() {
     if text[i] == 10 { n = n + 1; }
     i = i + 1;
   }
@@ -585,14 +711,14 @@ fn count_lines(text: Bytes): I64 {
 
 fn main() {
   let names = args();
-  if len(names) == 0 {
+  if names.len() == 0 {
     print(count_lines(input()));
     return;
   }
   var i = 0;
-  while i < len(names) {
+  while i < names.len() {
     match read_file(names[i]) {
-      Some(text) => print(names[i] ++ ": " ++ show(count_lines(text))),
+      Some(text) => print(names[i] ++ ": " ++ count_lines(text).text()),
       None => print(names[i] ++ ": cannot read"),
     }
     i = i + 1;
@@ -633,7 +759,7 @@ for whoever ran it.
 ```tsugi
 fn main() {
   let names = args();
-  if len(names) != 2 {
+  if names.len() != 2 {
     eprint("usage: copy FROM TO");
     exit(2);
   }
@@ -666,21 +792,21 @@ it together:
 ```tsugi
 fn main() {
   let config = "name = tsugi\nstage = 0\n";
-  let rows = lines(config);
+  let rows = config.lines();
   var i = 0;
-  while i < len(rows) {
-    let pair = split(rows[i], "=");
-    let key = trim(pair[0]);
-    let value = trim(pair[1]);
-    match parse_int(value) {
+  while i < rows.len() {
+    let pair = rows[i].split("=");
+    let key = pair[0].trim();
+    let value = pair[1].trim();
+    match Int64::parse(value) {
       Some(n) => { write(key ++ " is the number "); print(n + 1); }
       None => { print(key ++ " is the text " ++ value); }
     }
     i = i + 1;
   }
-  print(find(config, "stage"));
-  print(starts_with(config, "name"));
-  print(join(["a", "b", "c"], "-"));
+  print(config.find("stage"));
+  print(config.starts_with("name"));
+  print("-".join(["a", "b", "c"]));
 }
 ```
 
@@ -692,7 +818,7 @@ true
 a-b-c
 ```
 
-`find` and `parse_int` answer with an `Option`, since the part may not be
+`find` and `Int64::parse` answer with an `Option`, since the part may not be
 there and the text may not be a number.
 
 ## Modules

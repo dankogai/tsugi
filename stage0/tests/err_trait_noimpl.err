@@ -1,1 +1,1 @@
-err_trait_noimpl.tsugi:3:19: error: `P` does not implement `Show`
+err_trait_noimpl.tsugi:3:32: error: `P` has no function `text`

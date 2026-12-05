@@ -1,2 +1,2 @@
-impl Show for I64 { fn show(n: I64): Bytes { "n" } }
+extend I64: Printable { fn text(self): Bytes { "self" } }
 fn main() { }

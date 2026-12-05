@@ -1,0 +1,2 @@
+extend Bytes { fn len(self): I64 { 0 } }
+fn main() { }

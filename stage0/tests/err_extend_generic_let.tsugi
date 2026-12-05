@@ -1,0 +1,3 @@
+type B<T> { v: T }
+extend B<T> { let n = 1; }
+fn main() { }

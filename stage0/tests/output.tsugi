@@ -1,8 +1,8 @@
 // Writing files, standard error and the exit status.
 type Point { x: I64, y: I64 }
 
-impl Show for Point {
-  fn show(p: Point): Bytes { show(p.x) ++ "," ++ show(p.y) }
+extend Point: Printable {
+  fn text(self): Bytes { self.x.text() ++ "," ++ self.y.text() }
 }
 
 // exit never returns, so it can stand where a value is expected.
@@ -33,7 +33,7 @@ fn main() {
   print(write_file("output.tmp", ""));
   print(read_file("output.tmp") == Some(""));
   let data = big(5000);
-  print(len(data));
+  print(data.len());
   print(write_file("output.tmp", data));
   print(read_file("output.tmp") == Some(data));
   print(write_file("forbidden/file", "x"));

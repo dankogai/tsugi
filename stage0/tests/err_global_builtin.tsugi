@@ -1,2 +1,2 @@
-var len = 1;
+var print = 1;
 fn main() {}

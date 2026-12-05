@@ -1,1 +1,1 @@
-err_mapfloat.tsugi:1:21: error: `Float64` does not implement `Hash`
+err_mapfloat.tsugi:1:21: error: `Float64` does not implement `Hashable`

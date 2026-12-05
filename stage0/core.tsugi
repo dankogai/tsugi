@@ -4,99 +4,99 @@
 
 // ---- The standard traits ----
 //
-// `a == b` is `eq(a, b)`, `a < b` is `lt(a, b)` and `print(x)` prints
-// `show(x)`. The compiler compares and prints numbers, Bool and Bytes
-// directly where it can; the impls here say the same thing, for generic code.
+// `a == b` is `a.equals(b)`, `a < b` is `a.less(b)` and `print(x)` prints
+// `x.text()`. The compiler compares and prints numbers, Bool and Bytes
+// directly where it can; the extensions here say the same thing, for generic code.
 
-trait Eq {
-  fn eq(a: Self, b: Self): Bool;
+trait Equatable {
+  fn equals(self, b: Self): Bool;
 }
 
-trait Ord {
-  fn lt(a: Self, b: Self): Bool;
+trait Comparable {
+  fn less(self, b: Self): Bool;
 }
 
-trait Show {
-  fn show(x: Self): Bytes;
+trait Printable {
+  fn text(self): Bytes;
 }
 
 // `a > b`, `a <= b` and `a >= b` for types whose ordering is not built in.
-fn gt<T: Ord>(a: T, b: T): Bool { lt(b, a) }
-fn le<T: Ord>(a: T, b: T): Bool { !lt(b, a) }
-fn ge<T: Ord>(a: T, b: T): Bool { !lt(a, b) }
+fn gt<T: Comparable>(a: T, b: T): Bool { b.less(a) }
+fn le<T: Comparable>(a: T, b: T): Bool { !b.less(a) }
+fn ge<T: Comparable>(a: T, b: T): Bool { !a.less(b) }
 
-impl Eq for Int64 { fn eq(a: I64, b: I64): Bool { a == b } }
-impl Eq for Float64 { fn eq(a: F64, b: F64): Bool { a == b } }
-impl Eq for Bool { fn eq(a: Bool, b: Bool): Bool { a == b } }
-impl Eq for Bytes { fn eq(a: Bytes, b: Bytes): Bool { a == b } }
+extend Int64: Equatable { fn equals(self, b: I64): Bool { self == b } }
+extend Float64: Equatable { fn equals(self, b: F64): Bool { self == b } }
+extend Bool: Equatable { fn equals(self, b: Bool): Bool { self == b } }
+extend Bytes: Equatable { fn equals(self, b: Bytes): Bool { self == b } }
 
-impl<T: Eq> Eq for Array<T> {
-  fn eq(a: Array<T>, b: Array<T>): Bool {
-    if len(a) != len(b) { return false; }
+extend Array<T: Equatable>: Equatable {
+  fn equals(self, b: Array<T>): Bool {
+    if self.len() != b.len() { return false; }
     var i = 0;
-    while i < len(a) {
-      if a[i] != b[i] { return false; }
+    while i < self.len() {
+      if self[i] != b[i] { return false; }
       i = i + 1;
     }
     true
   }
 }
 
-impl Ord for Int64 { fn lt(a: I64, b: I64): Bool { a < b } }
-impl Ord for Float64 { fn lt(a: F64, b: F64): Bool { a < b } }
-impl Ord for Bool { fn lt(a: Bool, b: Bool): Bool { !a && b } }
+extend Int64: Comparable { fn less(self, b: I64): Bool { self < b } }
+extend Float64: Comparable { fn less(self, b: F64): Bool { self < b } }
+extend Bool: Comparable { fn less(self, b: Bool): Bool { !self && b } }
 
 // Byte by byte; a prefix comes before anything longer.
-impl Ord for Bytes {
-  fn lt(a: Bytes, b: Bytes): Bool {
+extend Bytes: Comparable {
+  fn less(self, b: Bytes): Bool {
     var i = 0;
-    while i < len(a) && i < len(b) {
-      if a[i] != b[i] { return a[i] < b[i]; }
+    while i < self.len() && i < b.len() {
+      if self[i] != b[i] { return self[i] < b[i]; }
       i = i + 1;
     }
-    len(a) < len(b)
+    self.len() < b.len()
   }
 }
 
 // Element by element, likewise.
-impl<T: Ord> Ord for Array<T> {
-  fn lt(a: Array<T>, b: Array<T>): Bool {
+extend Array<T: Comparable>: Comparable {
+  fn less(self, b: Array<T>): Bool {
     var i = 0;
-    while i < len(a) && i < len(b) {
-      if a[i] < b[i] { return true; }
-      if b[i] < a[i] { return false; }
+    while i < self.len() && i < b.len() {
+      if self[i] < b[i] { return true; }
+      if b[i] < self[i] { return false; }
       i = i + 1;
     }
-    len(a) < len(b)
+    self.len() < b.len()
   }
 }
 
 // Digits are produced from a non-positive value so that the most negative
 // Int64 needs no special case.
-impl Show for Int64 {
-  fn show(n: I64): Bytes {
-    var m = if n < 0 { n } else { 0 - n };
+extend Int64: Printable {
+  fn text(self): Bytes {
+    var m = if self < 0 { self } else { 0 - self };
     var out = bytes([48 - m % 10]);
     m = m / 10;
     while m != 0 {
       out = bytes([48 - m % 10]) ++ out;
       m = m / 10;
     }
-    if n < 0 { "-" ++ out } else { out }
+    if self < 0 { "-" ++ out } else { out }
   }
 }
 
-impl Show for Float64 { fn show(x: F64): Bytes { decimal(float_bits(x)) } }
-impl Show for Bool { fn show(b: Bool): Bytes { if b { "true" } else { "false" } } }
-impl Show for Bytes { fn show(s: Bytes): Bytes { s } }
+extend Float64: Printable { fn text(self): Bytes { decimal(float_bits(self)) } }
+extend Bool: Printable { fn text(self): Bytes { if self { "true" } else { "false" } } }
+extend Bytes: Printable { fn text(self): Bytes { self } }
 
-impl<T: Show> Show for Array<T> {
-  fn show(xs: Array<T>): Bytes {
+extend Array<T: Printable>: Printable {
+  fn text(self): Bytes {
     var out = "[";
     var i = 0;
-    while i < len(xs) {
+    while i < self.len() {
       if i > 0 { out = out ++ ", "; }
-      out = out ++ show(xs[i]);
+      out = out ++ self[i].text();
       i = i + 1;
     }
     out ++ "]"
@@ -108,20 +108,20 @@ impl<T: Show> Show for Array<T> {
 // A value that may be missing.
 type Option<T> { None, Some(T) }
 
-impl<T: Eq> Eq for Option<T> {
-  fn eq(a: Option<T>, b: Option<T>): Bool {
-    match a {
+extend Option<T: Equatable>: Equatable {
+  fn equals(self, b: Option<T>): Bool {
+    match self {
       None => match b { None => true, Some(_) => false },
       Some(x) => match b { None => false, Some(y) => x == y },
     }
   }
 }
 
-impl<T: Show> Show for Option<T> {
-  fn show(o: Option<T>): Bytes {
-    match o {
+extend Option<T: Printable>: Printable {
+  fn text(self): Bytes {
+    match self {
       None => "None",
-      Some(x) => "Some(" ++ show(x) ++ ")",
+      Some(x) => "Some(" ++ x.text() ++ ")",
     }
   }
 }
@@ -149,33 +149,33 @@ fn read_file(path: Bytes): Option<Bytes> {
 
 // ---- Map ----
 
-// What a type needs, with Eq, to be the key of a Map: a number that is the
+// What a type needs, with Equatable, to be the key of a Map: a number that is the
 // same for equal values and, as far as possible, different for others.
-trait Hash {
-  fn hash(x: Self): I64;
+trait Hashable {
+  fn hash(self): I64;
 }
 
-impl Hash for Int64 { fn hash(n: I64): I64 { n } }
-impl Hash for Bool { fn hash(b: Bool): I64 { if b { 1 } else { 0 } } }
+extend Int64: Hashable { fn hash(self): I64 { self } }
+extend Bool: Hashable { fn hash(self): I64 { if self { 1 } else { 0 } } }
 
-impl Hash for Bytes {
-  fn hash(s: Bytes): I64 {
+extend Bytes: Hashable {
+  fn hash(self): I64 {
     var h = 0x65f94e7242111192;
     var i = 0;
-    while i < len(s) {
-      h = (h + s[i]) * 0x100000001b3;
+    while i < self.len() {
+      h = (h + self[i]) * 0x100000001b3;
       i = i + 1;
     }
     h
   }
 }
 
-impl<T: Hash> Hash for Array<T> {
-  fn hash(xs: Array<T>): I64 {
-    var h = len(xs);
+extend Array<T: Hashable>: Hashable {
+  fn hash(self): I64 {
+    var h = self.len();
     var i = 0;
-    while i < len(xs) {
-      h = (h + hash(xs[i])) * 0x100000001b3;
+    while i < self.len() {
+      h = (h + self[i].hash()) * 0x100000001b3;
       i = i + 1;
     }
     h
@@ -191,35 +191,31 @@ impl<T: Hash> Hash for Array<T> {
 // always an empty one. Removed entries keep their slots until the table is
 // next rebuilt.
 type Map<K, V> {
-  keys: Array<K>,
-  values: Array<V>,
+  all_keys: Array<K>,
+  all_values: Array<V>,
   live: Array<Bool>,
   slots: Array<I64>,
   count: I64,
 }
 
 fn map_new<K, V>(): Map<K, V> {
-  Map { keys: [], values: [], live: [], slots: array(8, fn(i) { 0 - 1 }), count: 0 }
-}
-
-fn map_len<K, V>(m: Map<K, V>): I64 {
-  m.count
+  Map { all_keys: [], all_values: [], live: [], slots: array(8, fn(i) { 0 - 1 }), count: 0 }
 }
 
 // Where in a table of n slots to start looking for `k`. The high bits of
 // the product depend on every bit of the hash.
-fn map_slot<K: Hash>(k: K, n: I64): I64 {
-  let r = hash(k) * 0x1e3779b97f4a7c15 / 4294967296 % n;
+fn map_slot<K: Hashable>(k: K, n: I64): I64 {
+  let r = k.hash() * 0x1e3779b97f4a7c15 / 4294967296 % n;
   if r < 0 { r + n } else { r }
 }
 
 // The entry holding `k`, or -1.
-fn map_find<K: Hash + Eq, V>(m: Map<K, V>, k: K): I64 {
-  let n = len(m.slots);
+fn map_find<K: Hashable + Equatable, V>(m: Map<K, V>, k: K): I64 {
+  let n = m.slots.len();
   var s = map_slot(k, n);
   var e = m.slots[s];
   while e >= 0 {
-    if m.live[e] && m.keys[e] == k { return e; }
+    if m.live[e] && m.all_keys[e] == k { return e; }
     s = (s + 1) % n;
     e = m.slots[s];
   }
@@ -227,108 +223,117 @@ fn map_find<K: Hash + Eq, V>(m: Map<K, V>, k: K): I64 {
 }
 
 // Gives entry `e`, whose key is `k`, the first free slot.
-fn map_place<K: Hash, V>(m: Map<K, V>, k: K, e: I64) {
-  let n = len(m.slots);
+fn map_place<K: Hashable, V>(m: Map<K, V>, k: K, e: I64) {
+  let n = m.slots.len();
   var s = map_slot(k, n);
   while m.slots[s] >= 0 { s = (s + 1) % n; }
   m.slots[s] = e;
 }
 
 // Drops removed entries and makes a table with room to spare.
-fn map_rebuild<K: Hash, V>(m: Map<K, V>) {
-  let keys = m.keys;
-  let values = m.values;
+fn map_rebuild<K: Hashable, V>(m: Map<K, V>) {
+  let keys = m.all_keys;
+  let values = m.all_values;
   let live = m.live;
   var n = 8;
   while n < m.count * 4 + 4 { n = n * 2; }
-  m.keys = [];
-  m.values = [];
+  m.all_keys = [];
+  m.all_values = [];
   m.live = [];
   m.slots = array(n, fn(i) { 0 - 1 });
   var i = 0;
-  while i < len(keys) {
+  while i < keys.len() {
     if live[i] {
-      map_place(m, keys[i], len(m.keys));
-      push(m.keys, keys[i]);
-      push(m.values, values[i]);
-      push(m.live, true);
+      map_place(m, keys[i], m.all_keys.len());
+      m.all_keys.push(keys[i]);
+      m.all_values.push(values[i]);
+      m.live.push(true);
     }
     i = i + 1;
   }
 }
 
 // m[k]
-fn map_get<K: Hash + Eq, V>(m: Map<K, V>, k: K): Option<V> {
+fn map_get<K: Hashable + Equatable, V>(m: Map<K, V>, k: K): Option<V> {
   let e = map_find(m, k);
-  if e < 0 { None } else { Some(m.values[e]) }
+  if e < 0 { None } else { Some(m.all_values[e]) }
 }
 
 // m[k] = v
-fn map_set<K: Hash + Eq, V>(m: Map<K, V>, k: K, v: V) {
+fn map_set<K: Hashable + Equatable, V>(m: Map<K, V>, k: K, v: V) {
   let e = map_find(m, k);
   if e >= 0 {
-    m.values[e] = v;
+    m.all_values[e] = v;
     return;
   }
-  if (len(m.keys) + 1) * 2 > len(m.slots) { map_rebuild(m); }
-  map_place(m, k, len(m.keys));
-  push(m.keys, k);
-  push(m.values, v);
-  push(m.live, true);
+  if (m.all_keys.len() + 1) * 2 > m.slots.len() { map_rebuild(m); }
+  map_place(m, k, m.all_keys.len());
+  m.all_keys.push(k);
+  m.all_values.push(v);
+  m.live.push(true);
   m.count = m.count + 1;
 }
 
 // For map literals: sets and hands the map back.
-fn map_with<K: Hash + Eq, V>(m: Map<K, V>, k: K, v: V): Map<K, V> {
+fn map_with<K: Hashable + Equatable, V>(m: Map<K, V>, k: K, v: V): Map<K, V> {
   map_set(m, k, v);
   m
 }
 
-// Whether `m` has the key.
-fn has<K: Hash + Eq, V>(m: Map<K, V>, k: K): Bool {
-  map_find(m, k) >= 0
-}
-
-// Takes the key out, and says whether it was there.
-fn remove<K: Hash + Eq, V>(m: Map<K, V>, k: K): Bool {
-  let e = map_find(m, k);
-  if e < 0 { return false; }
-  m.live[e] = false;
-  m.count = m.count - 1;
-  true
-}
-
-// The keys, in the order they were first set.
-fn keys<K, V>(m: Map<K, V>): Array<K> {
-  let out: Array<K> = [];
-  var i = 0;
-  while i < len(m.keys) {
-    if m.live[i] { push(out, m.keys[i]); }
-    i = i + 1;
+extend Map<K: Hashable + Equatable, V> {
+  // Whether the map has the key.
+  fn has(self, k: K): Bool {
+    map_find(self, k) >= 0
   }
-  out
-}
 
-// The values, in the order of their keys.
-fn values<K, V>(m: Map<K, V>): Array<V> {
-  let out: Array<V> = [];
-  var i = 0;
-  while i < len(m.keys) {
-    if m.live[i] { push(out, m.values[i]); }
-    i = i + 1;
+  // Takes the key out, and says whether it was there.
+  fn remove(self, k: K): Bool {
+    let e = map_find(self, k);
+    if e < 0 { return false; }
+    .live[e] = false;
+    .count = .count - 1;
+    true
   }
-  out
 }
 
-impl<K: Show, V: Show> Show for Map<K, V> {
-  fn show(m: Map<K, V>): Bytes {
-    if m.count == 0 { return "[:]"; }
+extend Map<K, V> {
+  // How many keys there are.
+  fn len(self): I64 {
+    .count
+  }
+
+  // The keys, in the order they were first set.
+  fn keys(self): Array<K> {
+    let out: Array<K> = [];
+    var i = 0;
+    while i < .all_keys.len() {
+      if .live[i] { out.push(.all_keys[i]); }
+      i = i + 1;
+    }
+    out
+  }
+
+  // The values, in the order of their keys.
+  fn values(self): Array<V> {
+    let out: Array<V> = [];
+    var i = 0;
+    while i < .all_keys.len() {
+      if .live[i] { out.push(.all_values[i]); }
+      i = i + 1;
+    }
+    out
+  }
+}
+
+extend Map<K: Printable, V: Printable>: Printable {
+  fn text(self): Bytes {
+    if self.count == 0 { return "[:]"; }
     var out = "[";
     var i = 0;
-    while i < len(m.keys) {
-      if m.live[i] {
-        if len(out) > 1 { out = out ++ ", "; }
-        out = out ++ show(m.keys[i]) ++ ": " ++ show(m.values[i]);
+    while i < self.all_keys.len() {
+      if self.live[i] {
+        if out.len() > 1 { out = out ++ ", "; }
+        out = out ++ self.all_keys[i].text() ++ ": " ++ self.all_values[i].text();
       }
       i = i + 1;
     }
@@ -349,116 +354,40 @@ fn write_file(path: Bytes, data: Bytes): Bool {
 }
 
 // As print, to standard error.
-fn eprint<T: Show>(x: T) {
-  write_fd(2, show(x) ++ "\n");
+fn eprint<T: Printable>(x: T) {
+  write_fd(2, x.text() ++ "\n");
 }
 
 // As print and eprint, without the newline.
-fn write<T: Show>(x: T) {
-  write_fd(1, show(x));
+fn write<T: Printable>(x: T) {
+  write_fd(1, x.text());
 }
 
-fn ewrite<T: Show>(x: T) {
-  write_fd(2, show(x));
+fn ewrite<T: Printable>(x: T) {
+  write_fd(2, x.text());
 }
 
 // ---- Text ----
 
 // Whether `part` sits in `s` at index `i`.
 fn part_at(s: Bytes, i: I64, part: Bytes): Bool {
-  if i < 0 || i + len(part) > len(s) { return false; }
+  if i < 0 || i + part.len() > s.len() { return false; }
   var k = 0;
-  while k < len(part) {
+  while k < part.len() {
     if s[i + k] != part[k] { return false; }
     k = k + 1;
   }
   true
 }
 
-fn starts_with(s: Bytes, part: Bytes): Bool {
-  part_at(s, 0, part)
-}
-
-fn ends_with(s: Bytes, part: Bytes): Bool {
-  part_at(s, len(s) - len(part), part)
-}
-
-// Where `part` first appears in `s` at index `from` or later. An empty
-// `part` is found wherever the search starts.
-fn find_from(s: Bytes, part: Bytes, from: I64): Option<I64> {
-  var i = if from < 0 { 0 } else { from };
-  while i + len(part) <= len(s) {
-    if part_at(s, i, part) { return Some(i); }
-    i = i + 1;
-  }
-  None
-}
-
-fn find(s: Bytes, part: Bytes): Option<I64> {
-  find_from(s, part, 0)
-}
-
-// The pieces of `s` between each `sep`: always one more piece than there
-// are separators, so some may be empty. An empty `sep` separates nothing.
-fn split(s: Bytes, sep: Bytes): Array<Bytes> {
-  let parts: Array<Bytes> = [];
-  var start = 0;
-  while len(sep) > 0 {
-    match find_from(s, sep, start) {
-      Some(i) => {
-        push(parts, slice(s, start, i));
-        start = i + len(sep);
-      }
-      None => { break; }
-    }
-  }
-  push(parts, slice(s, start, len(s)));
-  parts
-}
-
-// The lines of `s`. Each ends at a newline, which is left out along with a
-// carriage return before it; the last one need not end in a newline.
-fn lines(s: Bytes): Array<Bytes> {
-  let parts = split(s, "\n");
-  if len(parts[len(parts) - 1]) == 0 { pop(parts); }
-  var i = 0;
-  while i < len(parts) {
-    if ends_with(parts[i], "\r") {
-      parts[i] = slice(parts[i], 0, len(parts[i]) - 1);
-    }
-    i = i + 1;
-  }
-  parts
-}
-
-// `parts` one after another with `sep` between them.
-fn join(parts: Array<Bytes>, sep: Bytes): Bytes {
-  var total = 0;
-  var i = 0;
-  while i < len(parts) {
-    total = total + len(parts[i]);
-    i = i + 1;
-  }
-  if len(parts) > 1 { total = total + len(sep) * (len(parts) - 1); }
-  let out = bytes(array(total, fn(k) { 0 }));
-  var at = 0;
-  i = 0;
-  while i < len(parts) {
-    if i > 0 { at = copy_into(out, at, sep); }
-    at = copy_into(out, at, parts[i]);
-    i = i + 1;
-  }
-  out
-}
-
 // Copies `s` into `out` from index `at` on; returns the index after it.
 fn copy_into(out: Bytes, at: I64, s: Bytes): I64 {
   var k = 0;
-  while k < len(s) {
+  while k < s.len() {
     out[at + k] = s[k];
     k = k + 1;
   }
-  at + len(s)
+  at + s.len()
 }
 
 // Space, and the tab, newline and other controls 9 to 13.
@@ -466,40 +395,120 @@ fn is_space(c: I64): Bool {
   c == 32 || (c >= 9 && c <= 13)
 }
 
-// `s` without the white space at either end.
-fn trim(s: Bytes): Bytes {
-  var from = 0;
-  var to = len(s);
-  while from < to && is_space(s[from]) { from = from + 1; }
-  while to > from && is_space(s[to - 1]) { to = to - 1; }
-  slice(s, from, to)
+extend Bytes {
+  fn starts_with(self, part: Bytes): Bool {
+    part_at(self, 0, part)
+  }
+
+  fn ends_with(self, part: Bytes): Bool {
+    part_at(self, self.len() - part.len(), part)
+  }
+
+  // Where `part` first appears in the text at index `from` or later. An empty
+  // `part` is found wherever the search starts.
+  fn find_from(self, part: Bytes, from: I64): Option<I64> {
+    var i = if from < 0 { 0 } else { from };
+    while i + part.len() <= self.len() {
+      if part_at(self, i, part) { return Some(i); }
+      i = i + 1;
+    }
+    None
+  }
+
+  fn find(self, part: Bytes): Option<I64> {
+    self.find_from(part, 0)
+  }
+
+  // The pieces of the text between each `sep`: always one more piece than there
+  // are separators, so some may be empty. An empty `sep` separates nothing.
+  fn split(self, sep: Bytes): Array<Bytes> {
+    let parts: Array<Bytes> = [];
+    var start = 0;
+    while sep.len() > 0 {
+      match self.find_from(sep, start) {
+        Some(i) => {
+          parts.push(self.slice(start, i));
+          start = i + sep.len();
+        }
+        None => { break; }
+      }
+    }
+    parts.push(self.slice(start, self.len()));
+    parts
+  }
+
+  // The lines of the text. Each ends at a newline, which is left out along with a
+  // carriage return before it; the last one need not end in a newline.
+  fn lines(self): Array<Bytes> {
+    let parts = self.split("\n");
+    if parts[parts.len() - 1].len() == 0 { parts.pop(); }
+    var i = 0;
+    while i < parts.len() {
+      if parts[i].ends_with("\r") {
+        parts[i] = parts[i].slice(0, parts[i].len() - 1);
+      }
+      i = i + 1;
+    }
+    parts
+  }
+
+  // The text without the white space at either end.
+  fn trim(self): Bytes {
+    var from = 0;
+    var to = self.len();
+    while from < to && is_space(self[from]) { from = from + 1; }
+    while to > from && is_space(self[to - 1]) { to = to - 1; }
+    self.slice(from, to)
+  }
+
+  // `parts` one after another with this text between them.
+  fn join(self, parts: Array<Bytes>): Bytes {
+    var total = 0;
+    var i = 0;
+    while i < parts.len() {
+      total = total + parts[i].len();
+      i = i + 1;
+    }
+    if parts.len() > 1 { total = total + self.len() * (parts.len() - 1); }
+    let out = bytes(array(total, fn(k) { 0 }));
+    var at = 0;
+    i = 0;
+    while i < parts.len() {
+      if i > 0 { at = copy_into(out, at, self); }
+      at = copy_into(out, at, parts[i]);
+      i = i + 1;
+    }
+    out
+  }
 }
 
-// The integer that `s` is: an optional sign, then decimal digits, or `0x`
-// and hex digits. None if `s` is anything else, down to a stray space, or
-// if the number does not fit in an Int64.
-fn parse_int(s: Bytes): Option<I64> {
-  let min = 0 - 9223372036854775807 - 1;
-  var i = 0;
-  let neg = starts_with(s, "-");
-  if neg || starts_with(s, "+") { i = 1; }
-  var base = 10;
-  if part_at(s, i, "0x") || part_at(s, i, "0X") {
-    base = 16;
-    i = i + 2;
+extend Int64 {
+  // The integer that `s` is: an optional sign, then decimal digits, or `0x`
+  // and hex digits. None if `s` is anything else, down to a stray space, or
+  // if the number does not fit in an Int64.
+  fn parse(s: Bytes): Option<I64> {
+    let min = 0 - 9223372036854775807 - 1;
+    var i = 0;
+    let neg = s.starts_with("-");
+    if neg || s.starts_with("+") { i = 1; }
+    var base = 10;
+    if part_at(s, i, "0x") || part_at(s, i, "0X") {
+      base = 16;
+      i = i + 2;
+    }
+    if i == s.len() { return None; }
+    // Gathered as a negative number, which has room for one more value.
+    var n = 0;
+    while i < s.len() {
+      let d = hex_value(s[i]);
+      if d < 0 || d >= base { return None; }
+      if n < (min + d) / base { return None; }
+      n = n * base - d;
+      i = i + 1;
+    }
+    if neg { return Some(n); }
+    if n == min { None } else { Some(0 - n) }
   }
-  if i == len(s) { return None; }
-  // Gathered as a negative number, which has room for one more value.
-  var n = 0;
-  while i < len(s) {
-    let d = hex_value(s[i]);
-    if d < 0 || d >= base { return None; }
-    if n < (min + d) / base { return None; }
-    n = n * base - d;
-    i = i + 1;
-  }
-  if neg { return Some(n); }
-  if n == min { None } else { Some(0 - n) }
 }
 
 // Numbers of many digits: an array of limbs, each 0..999999999, least
@@ -563,16 +572,16 @@ fn digits(limbs: Array<I64>, n: I64): Array<I64> {
     i = i + 1;
   }
   var zeros = 0;
-  while zeros < len(out) - 1 && out[zeros] == 0 {
+  while zeros < out.len() - 1 && out[zeros] == 0 {
     zeros = zeros + 1;
   }
-  slice(out, zeros, len(out))
+  out.slice(zeros, out.len())
 }
 
 // Digits `from` up to `to` of `ds` as text; digits past the end are zeros.
 fn text(ds: Array<I64>, from: I64, to: I64): Bytes {
   bytes(array(to - from, fn(i) {
-    if from + i < len(ds) { 48 + ds[from + i] } else { 48 }
+    if from + i < ds.len() { 48 + ds[from + i] } else { 48 }
   }))
 }
 
@@ -640,21 +649,21 @@ fn decimal(bits: I64): Bytes {
   }
   let all = digits(limbs, n);
   // The value is d.ddd... * 10^x.
-  var x = len(all) - 1 - places;
+  var x = all.len() - 1 - places;
 
   // Keep 17 digits, rounding to nearest and a tie to the even digit.
   let sig = array(17, fn(i) { 0 });
   var i = 0;
-  while i < 17 && i < len(all) {
+  while i < 17 && i < all.len() {
     sig[i] = all[i];
     i = i + 1;
   }
-  if len(all) > 17 {
+  if all.len() > 17 {
     var up = all[17] > 5;
     if all[17] == 5 {
       up = sig[16] % 2 == 1;
       var j = 18;
-      while j < len(all) {
+      while j < all.len() {
         if all[j] != 0 { up = true; }
         j = j + 1;
       }
@@ -690,7 +699,7 @@ fn decimal(bits: I64): Bytes {
     return sign ++ text(sig, 0, 1) ++ point ++ mark ++ pad ++ natural(size);
   }
   if x < 0 {
-    let zeros = slice("0.000", 0, 1 - x);
+    let zeros = "0.000".slice(0, 1 - x);
     return sign ++ zeros ++ text(sig, 0, used);
   }
   if used <= x + 1 {
@@ -711,7 +720,7 @@ fn with_sign(neg: Bool, bits: I64): I64 {
 
 // The byte at `i`, or -1 past the end.
 fn at(s: Bytes, i: I64): I64 {
-  if i >= 0 && i < len(s) { s[i] } else { 0 - 1 }
+  if i >= 0 && i < s.len() { s[i] } else { 0 - 1 }
 }
 
 fn lower(c: I64): I64 {
@@ -732,7 +741,7 @@ fn hex_value(c: I64): I64 {
 // Whether `word`, given in lower case, is at `i`, in either case.
 fn has_word(s: Bytes, i: I64, word: Bytes): Bool {
   var k = 0;
-  while k < len(word) {
+  while k < word.len() {
     if lower(at(s, i + k)) != word[k] { return false; }
     k = k + 1;
   }

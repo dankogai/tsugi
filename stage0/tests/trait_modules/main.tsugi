@@ -3,17 +3,17 @@ import shapes;
 type Square { side: I64 }
 
 // Another module's trait, implemented here for a type of this file.
-impl shapes.Area for Square {
-  fn area(s: Square): I64 { s.side * s.side }
+extend Square: shapes.Area {
+  fn area(self): I64 { .side * .side }
 }
 
 fn twice<T: shapes.Area>(x: T): I64 {
-  2 * shapes.area(x)
+  2 * x.area()
 }
 
 fn main() {
-  print(shapes.area(shapes.Circle { r: 2 }));
-  print(shapes.area(Square { side: 3 }));
+  print(shapes.Circle { r: 2 }.area());
+  print(Square { side: 3 }.area());
   print(twice(Square { side: 4 }));
   print(shapes.total([Square { side: 1 }, Square { side: 2 }]));
   print(shapes.total([shapes.Circle { r: 1 }]));

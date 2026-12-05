@@ -1,22 +1,22 @@
 // Arrays that grow, and maps.
 type Point { x: I64, y: I64 }
 
-impl Eq for Point {
-  fn eq(a: Point, b: Point): Bool { a.x == b.x && a.y == b.y }
+extend Point: Equatable {
+  fn equals(self, b: Point): Bool { self.x == b.x && self.y == b.y }
 }
 
-impl Hash for Point {
-  fn hash(p: Point): I64 { p.x * 31 + p.y }
+extend Point: Hashable {
+  fn hash(self): I64 { self.x * 31 + self.y }
 }
 
-impl Show for Point {
-  fn show(p: Point): Bytes { "(" ++ show(p.x) ++ ", " ++ show(p.y) ++ ")" }
+extend Point: Printable {
+  fn text(self): Bytes { "(" ++ self.x.text() ++ ", " ++ self.y.text() ++ ")" }
 }
 
-fn count<T: Hash + Eq>(xs: Array<T>): Map<T, I64> {
+fn count<T: Hashable + Equatable>(xs: Array<T>): Map<T, I64> {
   let seen: Map<T, I64> = [:];
   var i = 0;
-  while i < len(xs) {
+  while i < xs.len() {
     match seen[xs[i]] {
       Some(n) => { seen[xs[i]] = n + 1; }
       None => { seen[xs[i]] = 1; }
@@ -31,50 +31,50 @@ fn main() {
   let xs: Array<I64> = [];
   var i = 0;
   while i < 1000 {
-    push(xs, i * i);
+    xs.push(i * i);
     i = i + 1;
   }
-  print(len(xs));
+  print(xs.len());
   print(xs[999]);
-  print(pop(xs));
-  print(len(xs));
+  print(xs.pop());
+  print(xs.len());
   let ys = ["a"];
   let same = ys;
-  push(same, "b");
+  same.push("b");
   print(ys);
-  print(slice(ys, 1, 2) ++ ys);
+  print(ys.slice(1, 2) ++ ys);
   let one = [1];
-  pop(one);
+  one.pop();
   print(one);
-  push(one, 7);
+  one.push(7);
   print(one);
 
   // literals, reading and writing
   let ages = ["ann": 31, "bob": 27];
   print(ages);
-  print(len(ages));
+  print(ages.len());
   print(ages["ann"]);
   print(ages["zed"]);
   ages["cy"] = 5;
   ages["ann"] = 32;
   print(ages);
-  print(has(ages, "bob"));
-  print(has(ages, "Bob"));
-  print(keys(ages));
-  print(values(ages));
+  print(ages.has("bob"));
+  print(ages.has("Bob"));
+  print(ages.keys());
+  print(ages.values());
 
   // removing; a key set again goes to the end
-  print(remove(ages, "ann"));
-  print(remove(ages, "ann"));
+  print(ages.remove("ann"));
+  print(ages.remove("ann"));
   print(ages);
-  print(len(ages));
+  print(ages.len());
   ages["ann"] = 1;
   print(ages);
 
   // the empty map, and many keys
   let squares: Map<I64, I64> = [:];
   print(squares);
-  print(len(squares));
+  print(squares.len());
   i = 0;
   while i < 5000 {
     squares[i] = i * i;
@@ -82,10 +82,10 @@ fn main() {
   }
   i = 0;
   while i < 5000 {
-    if i % 3 != 0 { remove(squares, i); }
+    if i % 3 != 0 { squares.remove(i); }
     i = i + 1;
   }
-  print(len(squares));
+  print(squares.len());
   print(squares[4998]);
   print(squares[4999]);
   i = 5000;
@@ -93,11 +93,11 @@ fn main() {
     squares[i] = i;
     i = i + 1;
   }
-  print(len(squares));
+  print(squares.len());
   var sum = 0;
-  let ks = keys(squares);
+  let ks = squares.keys();
   i = 0;
-  while i < len(ks) {
+  while i < ks.len() {
     match squares[ks[i]] {
       Some(v) => { if v != ks[i] * ks[i] && v != ks[i] { sum = sum + 1; } }
       None => { sum = sum + 1000; }
@@ -105,7 +105,7 @@ fn main() {
     i = i + 1;
   }
   print(sum);
-  print(ks[0] == 0 && ks[1] == 3 && ks[len(ks) - 1] == 8999);
+  print(ks[0] == 0 && ks[1] == 3 && ks[ks.len() - 1] == 8999);
 
   // other keys: Bool, arrays, a type of the program's own; maps as values
   print([true: "yes", false: "no"][false]);
@@ -119,6 +119,6 @@ fn main() {
   print(nested);
   print(count(["x", "y", "x", "x"]));
   print(count([3, 3, 4]));
-  print(hash("abc") == hash("abc"));
-  print(hash("abc") == hash("abd"));
+  print("abc".hash() == "abc".hash());
+  print("abc".hash() == "abd".hash());
 }

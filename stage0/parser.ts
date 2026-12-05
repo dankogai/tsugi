@@ -129,12 +129,28 @@ export function parse(toks: Tok[], modName: string): Program {
     return { name: t.text, mod: q, pos };
   }
 
+  // A first parameter written `self` is a value of the type being
+  // extended, `Self`, and makes the function one that is called on a value.
   function params(): Param[] {
+    let first = true;
     return list("(", ")", (): Param => {
+      if (first && at("kw", "self")) {
+        const pos = toks[i++].pos;
+        first = false;
+        return {
+          name: "self",
+          pos,
+          ty: { k: "name", pos, name: "Self", args: [] },
+        };
+      }
+      first = false;
       const p = expect("lower", undefined, "a parameter name");
       op(":");
       return { name: p.text, pos: p.pos, ty: typeExpr() };
     });
+  }
+  function hasSelf(ps: Param[]): boolean {
+    return ps.length > 0 && ps[0].name === "self";
   }
 
   // trait Name { fn method(x: Self, ...): Type; ... }
@@ -149,24 +165,55 @@ export function parse(toks: Tok[], modName: string): Program {
       const ps = params();
       const ret = accept(":") ? typeExpr() : undefined;
       op(";");
-      methods.push({ name: m.text, pos: m.pos, params: ps, ret });
+      methods.push({
+        name: m.text,
+        pos: m.pos,
+        params: ps,
+        ret,
+        self: hasSelf(ps),
+      });
     }
     op("}");
     return { name: qualify(modName, name), short: name, mod, pos, methods };
   }
 
-  // impl<T: Bound> Trait for Type { fn method(...) { ... } ... }
+  // extend Type<T: Bound>: Trait { fn method(...) { ... } ... }
+  // The type's arguments are the extension's own type parameters, so that
+  // it covers the type whatever its arguments are.
   function implDecl(): ImplDecl {
-    const pos = expect("kw", "impl", "`impl`").pos;
+    const pos = expect("kw", "extend", "`extend`").pos;
+    const targetPos = toks[i].pos;
+    const q = qualifier();
+    const name = expect("upper", undefined, "a type name").text;
     const tparams = typeParams();
-    const trait = traitRef();
-    expect("kw", "for", "`for`");
-    const target = typeExpr();
+    const target: TypeExpr = {
+      k: "name",
+      pos: targetPos,
+      name,
+      mod: q,
+      args: tparams.map((p): TypeExpr => ({
+        k: "name",
+        pos: p.pos,
+        name: p.name,
+        args: [],
+      })),
+    };
+    const trait = accept(":") ? traitRef() : undefined;
     const methods: FnDecl[] = [];
+    const globals: GlobalDecl[] = [];
     op("{");
-    while (!at("op", "}")) methods.push(fnDecl());
+    while (!at("op", "}")) {
+      if (at("kw", "let") || at("kw", "var")) {
+        if (trait !== undefined) {
+          fail(toks[i].pos, "an extension for a trait holds only functions");
+        }
+        const g = letDecl();
+        globals.push(g);
+        program.globals.push(g);
+      } else methods.push(fnDecl());
+    }
     op("}");
-    return { mod, pos, tparams, trait, target, methods };
+    return { mod, pos, tparams, trait, target, methods, globals };
   }
 
   function typeDecl(): TypeDecl {
@@ -206,6 +253,7 @@ export function parse(toks: Tok[], modName: string): Program {
       params: ps,
       ret,
       body: block(),
+      self: hasSelf(ps),
     };
   }
 
@@ -250,7 +298,10 @@ export function parse(toks: Tok[], modName: string): Program {
       let e = expr();
       if (at("op", "=")) {
         const eq = toks[i++];
-        if (e.k !== "var" && e.k !== "index" && e.k !== "field") {
+        if (
+          e.k !== "var" && e.k !== "index" && e.k !== "field" &&
+          e.k !== "static"
+        ) {
           fail(eq.pos, "only a variable, element or field can be assigned to");
         }
         e = { k: "assign", pos: e.pos, target: e, value: expr() };
@@ -338,6 +389,17 @@ export function parse(toks: Tok[], modName: string): Program {
     if (t.k === "upper" || atQualified()) {
       const q = qualifier();
       const name = toks[i++].text;
+      if (accept("::")) {
+        const member = expect("lower", undefined, "a name after `::`");
+        return {
+          k: "static",
+          pos,
+          tyName: name,
+          mod: q,
+          name: member.text,
+          namePos: member.pos,
+        };
+      }
       // `Name { field: ...` is a record; nothing else starts that way.
       if (
         at("op", "{") && toks[i + 1].k === "lower" && toks[i + 2].k === "op" &&
@@ -353,9 +415,21 @@ export function parse(toks: Tok[], modName: string): Program {
       const args = at("op", "(") ? list("(", ")", expr) : [];
       return { k: "ctor", pos, name, mod: q, args };
     }
-    if (t.k === "lower") {
+    if (t.k === "lower" || at("kw", "self")) {
       i++;
       return { k: "var", pos, name: t.text };
+    }
+    // `.name` is `self.name`.
+    if (at("op", ".")) {
+      i++;
+      const f = expect("lower", undefined, "a name after `.`");
+      return {
+        k: "field",
+        pos,
+        e: { k: "var", pos, name: "self" },
+        name: f.text,
+        namePos: f.pos,
+      };
     }
     if (at("kw", "fn")) {
       i++;
@@ -487,14 +561,14 @@ export function parse(toks: Tok[], modName: string): Program {
       }
     } else if (at("kw", "type")) program.types.push(typeDecl());
     else if (at("kw", "trait")) program.traits.push(traitDecl());
-    else if (at("kw", "impl")) program.impls.push(implDecl());
+    else if (at("kw", "extend")) program.impls.push(implDecl());
     else if (at("kw", "fn")) program.fns.push(fnDecl());
     else if (at("kw", "let") || at("kw", "var")) {
       program.globals.push(letDecl());
     } else {
       fail(
         toks[i].pos,
-        "expected `fn`, `type`, `trait`, `impl`, `let`, `var` or `import`, " +
+        "expected `fn`, `type`, `trait`, `extend`, `let`, `var` or `import`, " +
           "found " + describe(toks[i]),
       );
     }

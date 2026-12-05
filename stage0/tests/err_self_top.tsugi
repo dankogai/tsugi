@@ -1,0 +1,2 @@
+fn f(self): I64 { 1 }
+fn main() { }

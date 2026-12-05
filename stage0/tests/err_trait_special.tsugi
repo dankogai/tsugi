@@ -1,4 +1,4 @@
-trait Show { fn show(x: Self): Bytes; }
+trait Printable { fn text(self): Bytes; }
 type L<T> { N, C(T, L<T>) }
-impl Show for L<I64> { fn show(l: L<I64>): Bytes { "l" } }
+extend L<I64>: Printable { fn text(self): Bytes { "self" } }
 fn main() { }

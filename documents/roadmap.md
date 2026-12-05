@@ -13,19 +13,24 @@ compiler cannot do without.
   that step to an outside tool.
 - **Bitwise operators and shifts**, which writing a binary wants.
 - **Reading a line at a time**, for programs that talk to someone.
-  `lines(input())` only works once input has ended.
+  `input().lines()` only works once input has ended.
 
 ## Language
 
 - A trait for what `Bytes`, `Array` and `Map` have in common (a sequence, or
   something to iterate over), and `for` loops, ranges and iterators on it.
 - More on arrays: inserting and removing in the middle, sorting, searching.
-- Sets, and `Hash` for `Float64`, `Option`, records and ADTs without writing
+- Sets, and `Hashable` for `Float64`, `Option`, records and ADTs without writing
   it out.
-- Deriving `Eq`, `Ord` and `Show` for records and algebraic data types.
+- Deriving `Equatable`, `Comparable` and `Printable` for records and
+  algebraic data types.
 - More of traits: default bodies, traits with type parameters, parent
-  traits, generic functions inside a trait, and calling with `x.method()`.
-- Trait values, where the impl is chosen at run time.
+  traits, generic functions inside a trait, one `extend` for several traits,
+  and two traits that ask one type for the same name.
+- More of extensions: `array(n, f)` and `bytes(xs)` as functions of their
+  types, computed properties, an extension for one instance of a generic
+  type (`Array<Bytes>`), and type arguments written out (`Stack<I64>::new()`).
+- Trait values, where the extension is chosen at run time.
 - A Unicode `String`: code points, validation, conversion to and from
   `Bytes`.
 - Record patterns in `match`, and constructors with named fields.

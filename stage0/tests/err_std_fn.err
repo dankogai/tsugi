@@ -1,1 +1,1 @@
-err_std_fn.tsugi:1:47: error: `fn(Int64): Int64` does not implement `Eq`
+err_std_fn.tsugi:1:47: error: `fn(Int64): Int64` does not implement `Equatable`

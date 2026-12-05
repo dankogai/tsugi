@@ -1,1 +1,1 @@
-err_trait_special.tsugi:3:15: error: an impl is for a type with type parameters as its arguments, such as `List<T>`
+err_trait_special.tsugi:3:10: error: type parameter `I64` shadows a type

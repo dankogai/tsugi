@@ -15,7 +15,7 @@ fn sum_to(n: I64): I64 {
 // Early return out of a loop, and a block that ends in `return`.
 fn find(xs: Array<I64>, want: I64): Option<I64> {
   var i = 0;
-  while i < len(xs) {
+  while i < xs.len() {
     if xs[i] == want {
       return Some(i);
     }
@@ -68,16 +68,16 @@ fn nested(): I64 {
 // Arrays and Bytes can be assigned to, and are shared, not copied.
 fn fill(xs: Array<I64>, v: I64) {
   var i = 0;
-  while i < len(xs) {
+  while i < xs.len() {
     xs[i] = v;
     i = i + 1;
   }
 }
 
 fn reverse<T>(xs: Array<T>): Array<T> {
-  let out = slice(xs, 0, len(xs));
+  let out = xs.slice(0, xs.len());
   var i = 0;
-  var j = len(xs) - 1;
+  var j = xs.len() - 1;
   while i < j {
     let t = out[i];
     out[i] = out[j];

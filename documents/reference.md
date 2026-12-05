@@ -16,8 +16,8 @@ gentler introduction read [tour.md](tour.md) first.
   | a lower-case letter or `_` | variables, functions, parameters, fields, modules     |
   | an upper-case letter       | types, type parameters, constructors, traits          |
 
-- These words are reserved: `fn` `let` `var` `type` `trait` `impl` `for` `import`
-  `match` `if` `else` `while` `return` `break` `continue` `true` `false`.
+- These words are reserved: `fn` `let` `var` `type` `trait` `extend` `self` `for`
+  `import` `match` `if` `else` `while` `return` `break` `continue` `true` `false`.
 
 ## Literals
 
@@ -154,83 +154,120 @@ then finds no value there yet: the program traps if the variable holds
 Unlike a local, a top-level variable is never copied into a function value,
 so a top-level `var` can be read and assigned inside one.
 
+### Extensions
+
+```
+extend Type {
+  fn name(self, param: Type, ...): Type { body }
+  fn name(param: Type, ...): Type { body }
+  let name = expr;
+  var name = expr;
+}
+extend Type<T, U: Bound> { ... }
+```
+
+An extension gives a type functions and variables of its own. A type may be
+extended any number of times, in any module of the program, and what it is
+given can be used everywhere without an import.
+
+- The type is `Int64`, `Float64`, `Bool`, `Bytes`, `Array<T>`, or a declared
+  type, written `module.Name` if it is another module's. Function types and
+  type parameters cannot be extended.
+- A generic type is extended for all its arguments at once: its arguments
+  are written as type parameters, `List<T>` and not `List<I64>`, and what
+  the extension needs of them is stated on them, `extend List<T: Printable>`.
+  A function may add type parameters of its own.
+- A function whose first parameter is `self` is called on a value:
+  `value.name(args)`. `self` has the type being extended and no annotation.
+  Inside the function `.name` means `self.name`, for fields and functions
+  alike. `self` cannot be assigned to.
+- A function without `self` belongs to the type: `Type::name(args)`.
+- A variable belongs to the type: `Type::name`. It is a
+  [top-level variable](#top-level-variables) in every other way, initialized
+  where it is written among the file's others. A generic type cannot have
+  variables.
+- Inside an extension `Self` means the type, so `Self::name` is another way
+  to write `Type::name`.
+- A type has at most one function or variable of a given name, counting all
+  its extensions. `len`, `slice`, `push` and `pop` are taken on `Bytes` and
+  arrays.
+- Any of a type's functions is a value under its full name: `Point::norm`
+  is a `fn(Point): I64`.
+
+A record's field that holds a function is called the same way,
+`button.action(1)`, and a field wins over a function of the same name.
+
 ### Traits
 
 ```
 trait Name {
-  fn method(param: Type, ...): Type;
+  fn name(self, param: Type, ...): Type;
+  fn name(param: Type, ...): Type;
   ...
 }
 ```
 
-A trait declares functions without bodies. In their signatures `Self` stands
-for the type that implements the trait, and every one of them must mention
-`Self`, in a parameter or in the result. Each is an ordinary function of the
-trait's module: it is called as `method(x)`, or `m.method(x)` from another
-module, and can be passed as a value. There is no `x.method()` form.
-
-A trait has no type parameters, no default bodies and no parent traits, and
-its functions have no type parameters of their own.
-
-### Impls
+A trait declares functions without bodies, with or without `self`. In their
+signatures `Self` stands for the type that implements the trait.
 
 ```
-impl Trait for Type { fn method(...) ... { body } ... }
-impl<T: Bound> Trait for Type<T> { ... }
+extend Type: Trait { fn name(...) ... { body } ... }
+extend Type<T: Bound>: Trait { ... }
 ```
 
-An impl gives one type the functions of one trait: all of them, no others,
-each with the trait's signature after `Self` is replaced by the type. `Self`
-may be written inside an impl and means that type.
+An extension that names a trait gives the type the trait's functions: all of
+them, no others, each with the trait's signature after `Self` is replaced by
+the type. They become functions of the type like any other, so
+`value.name()` and `Type::name()` call them directly.
 
-- The type is `Int64`, `Float64`, `Bool`, `Bytes`, `Array<T>`, or a declared
-  type. Function types and type parameters cannot implement a trait.
-- A generic type is implemented once for all its arguments: the type is
-  written with distinct type parameters, `List<T>` and not `List<I64>`. What
-  the impl needs of them is stated as bounds, `impl<T: Show>`.
-- A trait can be implemented for a type at most once in a program. The impl
-  may be in any module of the program, and applies everywhere.
+- A trait can be implemented for a type at most once in a program.
+- Because a type has one function of each name, a type cannot implement two
+  traits that both ask for the same name.
+- A trait has no type parameters, no default bodies and no parent traits,
+  and its functions have no type parameters of their own.
+- One `extend` names at most one trait, and holds no variables when it
+  names one.
 
 ### Bounds
 
-A type parameter of a function or an impl may be followed by the traits it
-must implement: `<T: Show>`, `<T: Show + Zero>`, `<T: m.Show>`. Inside, the
+A type parameter of a function or an extension may be followed by the traits it
+must implement: `<T: Printable>`, `<T: Printable + Zero>`, `<T: m.Printable>`. Inside, the
 traits' functions may be used on `T`. At each use of the function the type
 that `T` turns out to be must implement them, or it is an error. Type
 parameters of a `type` cannot have bounds.
 
-Which impl a call uses is decided from the types alone, at compile time. If
-the types do not settle it, as in a bare `zero()`, an annotation is needed:
-`let z: F64 = zero();`.
+On a value whose type is a type parameter, `x.name()` means the function
+of that name in one of the parameter's traits, and `T::name()` likewise for
+a function without `self`. Which extension runs is decided when the program
+is compiled, from the type `T` turns out to be.
 
 ### Standard traits
 
-Three traits stand behind operators and `print` (a fourth, `Hash`, is for
-[map](#maps) keys). They and their functions are used
-without a module name, in every file:
+Three traits stand behind operators and `print` (a fourth, `Hashable`, is for
+[map](#maps) keys). They are used without a module name, in every file:
 
 ```
-trait Eq   { fn eq(a: Self, b: Self): Bool; }
-trait Ord  { fn lt(a: Self, b: Self): Bool; }
-trait Show { fn show(x: Self): Bytes; }
+trait Equatable  { fn equals(self, b: Self): Bool; }
+trait Comparable { fn less(self, b: Self): Bool; }
+trait Printable  { fn text(self): Bytes; }
 ```
 
-| Written    | Means                 |
-| ---------- | --------------------- |
-| `a == b`   | `eq(a, b)`            |
-| `a != b`   | `!eq(a, b)`           |
-| `a < b`    | `lt(a, b)`            |
-| `a > b`    | `lt(b, a)`            |
-| `a <= b`   | `!lt(b, a)`           |
-| `a >= b`   | `!lt(a, b)`           |
-| `print(x)` | writing out `show(x)` |
+| Written    | Means                  |
+| ---------- | ---------------------- |
+| `a == b`   | `a.equals(b)`          |
+| `a != b`   | `!a.equals(b)`         |
+| `a < b`    | `a.less(b)`            |
+| `a > b`    | `b.less(a)`            |
+| `a <= b`   | `!b.less(a)`           |
+| `a >= b`   | `!a.less(b)`           |
+| `print(x)` | writing out `x.text()` |
 
-The operands are evaluated once each, left first, whichever way round `lt`
+The operands are evaluated once each, left first, whichever way round `less`
 is then called.
 
 These types implement them from the start:
 
-| Type                  | `Eq`                     | `Ord`                                         | `Show`                              |
+| Type                  | `Equatable`              | `Comparable`                                  | `Printable`                         |
 | --------------------- | ------------------------ | --------------------------------------------- | ----------------------------------- |
 | `Int64`               | yes                      | yes                                           | decimal                             |
 | `Float64`             | `nan` equals nothing     | `nan` is neither below nor above anything     | as C's `%.17g`                      |
@@ -243,11 +280,12 @@ types implement none until the program says how.
 
 On `Int64` and `Float64` all six comparisons are the machine's own, in
 generic code too, so `nan <= nan` is false as IEEE 754 has it. For every
-other type `<=` and `>=` are defined by `lt` as above, which for an array
+other type `<=` and `>=` are defined by `less` as above, which for an array
 holding a `nan` makes them true where `<` is false.
 
-A file may declare a trait or function of its own with one of these names;
-within that file the name then means the file's own.
+A file may declare a trait of its own with one of these names; within that
+file the name then means the file's own. Its functions cannot be called
+`equals`, `less`, `text` or `hash` on a type that already has one.
 
 ## Statements
 
@@ -281,8 +319,8 @@ From loosest to tightest binding:
 | --------------------------- | ------------------------------------ | ----------------------------- |
 | `\|\|`                      | `Bool`                               | right side only if needed     |
 | `&&`                        | `Bool`                               | right side only if needed     |
-| `==` `!=`                   | any type with [`Eq`](#standard-traits) | same level as the next row  |
-| `<` `<=` `>` `>=`           | any type with [`Ord`](#standard-traits) | comparisons do not chain   |
+| `==` `!=`                   | any type with [`Equatable`](#standard-traits) | same level as the next row  |
+| `<` `<=` `>` `>=`           | any type with [`Comparable`](#standard-traits) | comparisons do not chain   |
 | `+` `-`                     | `Int64`, `Float64`                   |                               |
 | `++`                        | `Bytes`, `Array<T>`                  | concatenation; level of `+`   |
 | `*` `/`                     | `Int64`, `Float64`                   |                               |
@@ -304,7 +342,11 @@ record are evaluated in the order they are written.
 | Form                                   | Value                                                        |
 | -------------------------------------- | ------------------------------------------------------------ |
 | `name`                                 | a variable, or a top-level function as a value               |
-| `module.name`                          | a function of an imported module                             |
+| `module.name`                          | a function or variable of an imported module                 |
+| `value.name(a, b)`                     | a call of the function `name` of the value's type            |
+| `Type::name` `module.Type::name`       | a function or variable of a type; see [Extensions](#extensions) |
+| `self`                                 | in a function that takes it, the value it was called on      |
+| `.name` `.name(a, b)`                  | `self.name` and `self.name(a, b)`                            |
 | `Ctor` `Ctor(a, b)`                    | a value of an algebraic data type                            |
 | `Name { field: a, field: b }`          | a record; every field, in any order                          |
 | `[a, b, c]`                            | an array                                                     |
@@ -382,7 +424,7 @@ function. Inference proceeds left to right, and a few operations must know
 the type of their operand at the point they are written, because the type
 decides what they mean:
 
-- `len(x)`, `slice(x, a, b)`, `x[i]`, `a ++ b`
+- `x.len()`, `x.slice(a, b)`, `x[i]`, `a ++ b`
 - `x.name`
 - `F64(x)`
 
@@ -394,26 +436,32 @@ them to be `Int64`.
 
 | Function            | Argument                | Result      | Does                                                         |
 | ------------------- | ----------------------- | ----------- | ------------------------------------------------------------ |
-| `print(x)`          | any type with `Show`    | nothing     | writes `show(x)` and a newline to standard output            |
-| `len(x)`            | `Bytes`, `Array<T>`, `Map<K, V>` | `Int64` | the number of bytes, elements or keys                     |
-| `slice(x, a, b)`    | `Bytes` or `Array<T>`   | the same    | a new sequence of elements `a` up to but not including `b`   |
+| `print(x)`          | any type with `Printable` | nothing   | writes `x.text()` and a newline to standard output           |
 | `array(n, f)`       | `Int64`, `fn(I64): T`   | `Array<T>`  | `[f(0), f(1), ..., f(n-1)]`, computed in that order          |
 | `bytes(xs)`         | `Array<Int64>`          | `Bytes`     | the bytes whose values are `xs`                              |
-| `push(xs, x)`       | `Array<T>`, `T`         | nothing     | adds `x` at the end of `xs`                                  |
-| `pop(xs)`           | `Array<T>`              | `T`         | removes the last element of `xs` and returns it              |
 | `exit(n)`           | `Int64`                 | never returns | ends the program with status `n`                           |
 | `I64(x)` `Int64(x)` | `Float64`               | `Int64`     | `x` without its fraction                                     |
 | `F64(n)` `Float64(n)` | `Int64`               | `Float64`   | the nearest float to `n`                                     |
 | `F64(s)` `Float64(s)` | `Bytes`               | `Float64`   | the number that `s` starts with; see [numbers.md](numbers.md) |
 
+Built into `Bytes` and arrays, and called on a value:
+
+| Function         | On                    | Result   | Does                                                        |
+| ---------------- | --------------------- | -------- | ----------------------------------------------------------- |
+| `x.len()`        | `Bytes` or `Array<T>` | `Int64`  | the number of bytes or elements                             |
+| `x.slice(a, b)`  | `Bytes` or `Array<T>` | the same | a new sequence of elements `a` up to but not including `b`  |
+| `xs.push(x)`     | `Array<T>`            | nothing  | adds `x` at the end of `xs`                                 |
+| `xs.pop()`       | `Array<T>`            | `T`      | removes the last element of `xs` and returns it             |
+
 And one built-in property: `x.hex`, for a `Float64`, is `x` as hex float text.
 
 `print` writes an `Int64` in decimal, a `Bool` as `true` or `false`, a
 `Float64` as C's `%.17g`, `Bytes` exactly as they are, and anything else as
-its [`Show`](#standard-traits) impl has it.
+its [`Printable`](#standard-traits) extension has it.
 
-These names cannot be redefined, though a local variable may hide one. They
-are not values: `print` can be called but not passed.
+The names in the first table cannot be redefined, though a local variable
+may hide one, and none of the built-in functions is a value: `print` can be
+called but not passed.
 
 ## Standard library
 
@@ -424,20 +472,20 @@ every program and used without a module name:
 type Option<T> { None, Some(T) }
 ```
 
-`Option<T>` implements `Eq` when `T` does, and `Show` likewise, as `None` or
+`Option<T>` implements `Equatable` when `T` does, and `Printable` likewise, as `None` or
 `Some(x)`.
 
 ### Maps
 
 `Map<K, V>` is a standard type. Its keys must implement the standard trait
-`Hash` as well as `Eq`:
+`Hashable` as well as `Equatable`:
 
 ```
-trait Hash { fn hash(x: Self): I64; }
+trait Hashable { fn hash(self): I64; }
 ```
 
 Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
-`Hash`, and `Array<T>` when `T` does; `Float64` does not.
+`Hashable`, and `Array<T>` when `T` does; `Float64` does not.
 
 | Written            | Type          | Does                                                        |
 | ------------------ | ------------- | ----------------------------------------------------------- |
@@ -445,18 +493,18 @@ Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
 | `[:]`              | `Map<K, V>`   | a new empty map; the context must say which `K` and `V`     |
 | `m[k]`             | `Option<V>`   | `Some(v)` if `m` has the key `k`, else `None`               |
 | `m[k] = v;`        |               | sets the value of `k`, adding the key if it is new          |
-| `len(m)`           | `Int64`       | the number of keys                                          |
-| `has(m, k)`        | `Bool`        | whether `m` has the key                                     |
-| `remove(m, k)`     | `Bool`        | takes the key out; whether it was there                     |
-| `keys(m)`          | `Array<K>`    | a new array of the keys                                     |
-| `values(m)`        | `Array<V>`    | a new array of the values, in the order of their keys       |
+| `m.len()`          | `Int64`       | the number of keys                                          |
+| `m.has(k)`         | `Bool`        | whether `m` has the key                                     |
+| `m.remove(k)`      | `Bool`        | takes the key out; whether it was there                     |
+| `m.keys()`         | `Array<K>`    | a new array of the keys                                     |
+| `m.values()`       | `Array<V>`    | a new array of the values, in the order of their keys       |
 
 - A map is a reference, like an array.
 - Keys are kept in the order they were first set. Setting the value of a key
   that is there does not move it; removing it and setting it again does.
 - A key that is itself mutable, such as an array, must not be changed while
   it is in a map.
-- `Map<K, V>` implements `Show` when `K` and `V` do, as `[k: v, k: v]`.
+- `Map<K, V>` implements `Printable` when `K` and `V` do, as `[k: v, k: v]`.
 
 | Function          | Result           | Does                                                              |
 | ----------------- | ---------------- | ----------------------------------------------------------------- |
@@ -469,7 +517,7 @@ Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
 | `ewrite(x)`       | nothing          | as `eprint(x)`, without the newline                               |
 
 - `input()` returns when input ends, so a second call gives empty `Bytes`.
-  There is no reading line by line; `lines(input())` splits it afterwards.
+  There is no reading line by line; `input().lines()` splits it afterwards.
 - A path is handed to the host as it is. Under WASI it is looked up in the
   first directory the host has opened for the program; under stage0's own
   `run` it means what it would to the shell.
@@ -481,46 +529,43 @@ Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
   reaches the end of `main` ends with status 0. The host sees the low bits
   of `n`; 0 to 125 is the range that means the same everywhere.
 
-Unlike the built-in functions these are ordinary functions and types. They
-can be passed as values, and a file that declares something of the same
-name means its own within that file.
+Unlike the built-in functions these are ordinary functions. They can be
+passed as values, and a file that declares a function of the same name
+means its own within that file.
 
 ### Text
 
-Text is `Bytes`, and these work on bytes: nothing here knows about UTF-8 or
-about upper and lower case.
+Text is `Bytes`, and these functions of `Bytes` work on bytes: nothing here
+knows about UTF-8 or about upper and lower case.
 
-| Function                 | Result         | Does                                                        |
-| ------------------------ | -------------- | ----------------------------------------------------------- |
-| `starts_with(s, part)`   | `Bool`         | whether `s` begins with `part`                              |
-| `ends_with(s, part)`     | `Bool`         | whether `s` ends with `part`                                |
-| `find(s, part)`          | `Option<I64>`  | the index where `part` first appears in `s`                 |
-| `find_from(s, part, i)`  | `Option<I64>`  | the same, looking only at index `i` and after               |
-| `split(s, sep)`          | `Array<Bytes>` | the pieces of `s` between each `sep`                        |
-| `lines(s)`               | `Array<Bytes>` | the lines of `s`, without their line ends                   |
-| `join(parts, sep)`       | `Bytes`        | `parts` one after another with `sep` between them           |
-| `trim(s)`                | `Bytes`        | `s` without the white space at either end                   |
-| `parse_int(s)`           | `Option<I64>`  | the integer that `s` is                                     |
+| Function                | Result         | Does                                                        |
+| ----------------------- | -------------- | ----------------------------------------------------------- |
+| `s.starts_with(part)`   | `Bool`         | whether `s` begins with `part`                              |
+| `s.ends_with(part)`     | `Bool`         | whether `s` ends with `part`                                |
+| `s.find(part)`          | `Option<I64>`  | the index where `part` first appears in `s`                 |
+| `s.find_from(part, i)`  | `Option<I64>`  | the same, looking only at index `i` and after               |
+| `s.split(sep)`          | `Array<Bytes>` | the pieces of `s` between each `sep`                        |
+| `s.lines()`             | `Array<Bytes>` | the lines of `s`, without their line ends                   |
+| `sep.join(parts)`       | `Bytes`        | `parts` one after another with `sep` between them           |
+| `s.trim()`              | `Bytes`        | `s` without the white space at either end                   |
+| `Int64::parse(s)`       | `Option<I64>`  | the integer that `s` is; a function of `Int64`, not `Bytes` |
 
 - An empty `part` is at the start, at the end, and found wherever the search
   begins. A negative `i` counts as 0.
 - `split` always gives one more piece than there are separators, so pieces
-  may be empty: `split(",a,", ",")` is three pieces, and `split("", ",")` is
+  may be empty: `",a,".split(",")` is three pieces, and `"".split(",")` is
   one. Separators are taken left to right and do not overlap. An empty `sep`
   separates nothing: the result is `[s]`.
 - `lines` ends a line at each `\n` and also drops a `\r` just before it. A
   last line need not end in `\n`, and text that does end in one has no empty
-  line after it: `lines("a\nb\n")` is two lines, and `lines("")` is none.
+  line after it: `"a\nb\n".lines()` is two lines, and `"".lines()` is none.
 - White space for `trim` is the space and bytes 9 to 13 (tab, line feed,
   vertical tab, form feed, carriage return).
-- `parse_int` wants all of `s` to be an integer: an optional `+` or `-`,
+- `Int64::parse` wants all of `s` to be an integer: an optional `+` or `-`,
   then decimal digits, or `0x` and hex digits. Anything else gives `None`,
   including white space, an empty `s`, and a number outside `Int64`. This is
   stricter than `F64(s)`, which reads the number at the start and ignores
   the rest.
-
-These, like the functions above, are ordinary functions that a file's own
-function of the same name hides.
 
 ## Traps
 
@@ -529,11 +574,11 @@ happen. There is no way to catch a trap.
 
 | Operation                     | Traps when                                             |
 | ----------------------------- | ------------------------------------------------------ |
-| `x[i]`, `x[i] = v`            | `i` is negative or not less than `len(x)`              |
+| `x[i]`, `x[i] = v`            | `i` is negative or not less than `x.len()`              |
 | `b[i] = v` for `Bytes`        | `v` is not in 0..255                                   |
-| `slice(x, a, b)`              | not `0 <= a <= b <= len(x)`                            |
+| `x.slice(a, b)`              | not `0 <= a <= b <= x.len()`                            |
 | `array(n, f)`                 | `n` is negative or larger than 2^31 - 1                |
-| `pop(xs)`                     | `xs` is empty                                          |
+| `xs.pop()`                     | `xs` is empty                                          |
 | `bytes(xs)`                   | an element is not in 0..255                            |
 | `a / b`, `a % b` on `Int64`   | `b` is zero; for `/`, also if the quotient does not fit |
 | `I64(x)`                      | `x` is NaN or its integer part does not fit            |

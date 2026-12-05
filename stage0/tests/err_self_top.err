@@ -1,0 +1,1 @@
+err_self_top.tsugi:1:6: error: only a function in an extension can take `self`

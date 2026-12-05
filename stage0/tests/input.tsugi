@@ -2,7 +2,7 @@
 fn lines(text: Bytes): Array<Bytes> {
   var count = 0;
   var i = 0;
-  while i < len(text) {
+  while i < text.len() {
     if text[i] == 10 { count = count + 1; }
     i = i + 1;
   }
@@ -10,9 +10,9 @@ fn lines(text: Bytes): Array<Bytes> {
   var end = 0;
   let out = array(count, fn(k) { "" });
   var k = 0;
-  while end < len(text) {
+  while end < text.len() {
     if text[end] == 10 {
-      out[k] = slice(text, start, end);
+      out[k] = text.slice(start, end);
       k = k + 1;
       start = end + 1;
     }
@@ -23,13 +23,13 @@ fn lines(text: Bytes): Array<Bytes> {
 
 fn main() {
   let text = input();
-  print(len(text));
+  print(text.len());
   let ls = lines(text);
   print(ls);
-  print(len(input()));
+  print(input().len());
 
   let a = args();
-  print(len(a));
+  print(a.len());
   print(a);
 
   match read_file("input.in") {

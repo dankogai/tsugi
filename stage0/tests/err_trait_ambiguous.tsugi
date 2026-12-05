@@ -1,3 +1,3 @@
 trait Zero { fn zero(): Self; }
-impl Zero for I64 { fn zero(): I64 { 0 } }
+extend I64: Zero { fn zero(): I64 { 0 } }
 fn main() { zero(); }

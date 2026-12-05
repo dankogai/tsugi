@@ -1,0 +1,1 @@
+err_bits_let.tsugi:3:3: error: cannot assign to `x`: declare it with `var`

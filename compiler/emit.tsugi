@@ -169,6 +169,11 @@ let intOps: [Bytes: Bytes] = [
   ">=": "i64.ge_s",
   "==": "i64.eq",
   "!=": "i64.ne",
+  "&": "i64.and",
+  "|": "i64.or",
+  "^": "i64.xor",
+  "<<": "i64.shl",
+  ">>": "i64.shr_s",
 ]
 
 let floatOps: [Bytes: Bytes] = [
@@ -796,6 +801,9 @@ extend Code {
         }
         if op == "-" {
           return "(i64.sub (i64.const 0) " ++ .expr(inner) ++ ")"
+        }
+        if op == "~" {
+          return "(i64.xor " ++ .expr(inner) ++ " (i64.const -1))"
         }
         "(i32.eqz " ++ .expr(inner) ++ ")"
       }

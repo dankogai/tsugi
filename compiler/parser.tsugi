@@ -9,11 +9,14 @@ let levels = [
   ["||"],
   ["&&"],
   ["==", "!=", "<", "<=", ">", ">="],
-  ["+", "-", "++"],
-  ["*", "/", "%"],
+  ["+", "-", "++", "|", "^"],
+  ["*", "/", "%", "&"],
+  ["<<", ">>"],
 ]
 let comparison = 3
-let compound = ["+=", "-=", "*=", "/=", "%=", "++="]
+let compound = [
+  "+=", "-=", "*=", "/=", "%=", "++=", "&=", "|=", "^=", "<<=", ">>=",
+]
 
 // Expressions that end in `}` and can stand as a statement without `;`.
 fn blockLike(e: ast.Expr): Bool {
@@ -151,6 +154,21 @@ extend Parser {
 
   // The end of a line ends a statement, so a line that could begin a new
   // one is not read as more of the expression before it.
+  // `<<`, `>>`, `<<=` and `>>=` are each two tokens with nothing between
+  // them: whether the next token and the one after make one of those.
+  fn shifted(self): Bool {
+    let t = .tok()
+    if t.kind != lexer.Op || (t.text != "<" && t.text != ">") { return false }
+    let u = .peek(1)
+    u.kind == lexer.Op && (u.text == t.text || u.text == t.text ++ "=") &&
+      u.pos.line == t.pos.line && u.pos.col == t.pos.col + 1
+  }
+
+  // The operator that is next, if the next token is an operator at all.
+  fn operator(self): Bytes {
+    if .shifted() { .tok().text ++ .peek(1).text } else { .tok().text }
+  }
+
   fn newline(self): Bool {
     .i > 0 && .tok().pos.line > .peek(-1).pos.line
   }
@@ -556,19 +574,20 @@ extend Parser {
       }
       let start = .i
       var e = .expr()
-      if .isKind(lexer.Op) && lexer.has(compound, .tok().text) {
+      if .isKind(lexer.Op) && lexer.has(compound, .operator()) {
         // `x += y` is `x = x + y`. The target is read again from the
         // source, so that the two uses are separate expressions.
         let t = .tok()
+        let text = .operator()
         if !assignable(e, false) {
           ast.fail(t.pos, notAssignable)
         }
-        let after = .i + 1
+        let after = .i + if .shifted() { 2 } else { 1 }
         .i = start
         let l = .expr()
         .i = after
         let value = expression(t.pos, ast.BinaryExpr(
-          op: t.text.slice(0, t.text.count - 1),
+          op: text.slice(0, text.count - 1),
           l: l,
           r: .expr(),
         ))
@@ -619,10 +638,12 @@ extend Parser {
     var l = .binary(level + 1)
     // `+` and `-` can also begin an expression, so at the start of a line
     // they do.
-    while .isKind(lexer.Op) && lexer.has(levels[level], .tok().text) &&
+    while .isKind(lexer.Op) && lexer.has(levels[level], .operator()) &&
       !(.fresh() && (.tok().text == "+" || .tok().text == "-")) {
-      let t = .next()
-      if t.text == "??" {
+      let text = .operator()
+      let t = .tok()
+      .i += if .shifted() { 2 } else { 1 }
+      if text == "??" {
         // `a ?? b` is `a`'s value if it has one, and otherwise `b`, which
         // is only then worked out. It groups to the right.
         let r = .binary(level)
@@ -635,14 +656,14 @@ extend Parser {
         ]))
       }
       let r = .binary(level + 1)
-      l = expression(t.pos, ast.BinaryExpr(op: t.text, l: l, r: r))
+      l = expression(t.pos, ast.BinaryExpr(op: text, l: l, r: r))
       if level == comparison { break }
     }
     l
   }
 
   fn unary(self): ast.Expr {
-    if .isOp("-") || .isOp("+") || .isOp("!") {
+    if .isOp("-") || .isOp("+") || .isOp("!") || .isOp("~") {
       let t = .next()
       return expression(t.pos, ast.UnaryExpr(op: t.text, e: .unary()))
     }

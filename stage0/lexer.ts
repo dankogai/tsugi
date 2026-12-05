@@ -37,9 +37,14 @@ const KEYWORDS = [
   "false",
 ];
 
-// Longest first, so "=>" wins over "=".
+// Longest first, so "=>" wins over "=". The shifts `<<` and `>>` are not
+// here: `>>` also ends two lists of type arguments, so the parser makes a
+// shift of two tokens that touch.
 const OPS = [
   "++=",
+  "&=",
+  "|=",
+  "^=",
   "+=",
   "-=",
   "*=",
@@ -77,6 +82,10 @@ const OPS = [
   "<",
   ">",
   "!",
+  "&",
+  "|",
+  "^",
+  "~",
 ];
 
 function isDigit(c: string): boolean {

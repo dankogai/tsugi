@@ -118,7 +118,10 @@ where no value is wanted, under which a call's result is discarded and an
 expression that only computes a value is an error.
 
 The parser is recursive descent with a small precedence table for binary
-operators. It needs no symbol table, because the case of a name's first
+operators. `<<` and `>>` are not tokens: `>>` also ends two lists of type
+arguments, as in `Option<Option<I64>>`, so the lexer gives two `>` either
+way and the parser reads two that touch, where an operator can be, as a
+shift. It needs no symbol table, because the case of a name's first
 letter says whether it is a type or a value. Three points of lookahead keep
 the grammar unambiguous:
 

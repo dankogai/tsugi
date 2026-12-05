@@ -38,6 +38,9 @@ fn main() {
   the sign of the left operand.
 - A sum, difference or product that does not fit wraps around, as the last
   line shows. Dividing by zero traps.
+- `&`, `|`, `^` and `~` work on the 64 bits, and `<<` and `>>` shift them.
+  `>>` keeps the sign: `-1024 >> 3` is `-128`. A shift is by its amount
+  modulo 64.
 - The smallest integer, -9223372036854775808, cannot be written as a literal,
   since `9223372036854775808` alone is too large. Write
   `-9223372036854775807 - 1`.

@@ -32,11 +32,24 @@ const LEVELS = [
   ["||"],
   ["&&"],
   ["==", "!=", "<", "<=", ">", ">="],
-  ["+", "-", "++"],
-  ["*", "/", "%"],
+  ["+", "-", "++", "|", "^"],
+  ["*", "/", "%", "&"],
+  ["<<", ">>"],
 ];
 const COMPARISON = 3;
-const COMPOUND = ["+=", "-=", "*=", "/=", "%=", "++="];
+const COMPOUND = [
+  "+=",
+  "-=",
+  "*=",
+  "/=",
+  "%=",
+  "++=",
+  "&=",
+  "|=",
+  "^=",
+  "<<=",
+  ">>=",
+];
 
 // Expressions that end in `}` and can stand as a statement without `;`.
 function blockLike(e: Expr): boolean {
@@ -83,6 +96,20 @@ export function parse(toks: Tok[], modName: string): Program {
       return true;
     }
     return false;
+  }
+
+  // `<<`, `>>`, `<<=` and `>>=` are each two tokens with nothing between
+  // them: whether the next token and the one after make one of those.
+  function shifted(): boolean {
+    const t = toks[i];
+    if (t.k !== "op" || (t.text !== "<" && t.text !== ">")) return false;
+    const u = toks[i + 1];
+    return u.k === "op" && (u.text === t.text || u.text === t.text + "=") &&
+      u.pos.line === t.pos.line && u.pos.col === t.pos.col + 1;
+  }
+  // The operator that is next, if the next token is an operator at all.
+  function operator(): string {
+    return shifted() ? toks[i].text + toks[i + 1].text : toks[i].text;
   }
 
   // The end of a line ends a statement, so a line that could begin a new
@@ -444,21 +471,22 @@ export function parse(toks: Tok[], modName: string): Program {
       }
       const start = i;
       let e = expr();
-      if (toks[i].k === "op" && COMPOUND.includes(toks[i].text)) {
+      if (toks[i].k === "op" && COMPOUND.includes(operator())) {
         // `x += y` is `x = x + y`. The target is read again from the
         // source, so that the two uses are separate expressions.
         const t = toks[i];
+        const text = operator();
         if (e.k !== "var" && e.k !== "index" && e.k !== "field") {
           fail(t.pos, "only a variable, element or field can be assigned to");
         }
-        const after = i + 1;
+        const after = i + (shifted() ? 2 : 1);
         i = start;
         const l = expr();
         i = after;
         const value: Expr = {
           k: "binary",
           pos: t.pos,
-          op: t.text.slice(0, -1),
+          op: text.slice(0, -1),
           l,
           r: expr(),
         };
@@ -519,11 +547,13 @@ export function parse(toks: Tok[], modName: string): Program {
     // `+` and `-` can also begin an expression, so at the start of a line
     // they do.
     while (
-      toks[i].k === "op" && LEVELS[level].includes(toks[i].text) &&
+      toks[i].k === "op" && LEVELS[level].includes(operator()) &&
       !(fresh() && (toks[i].text === "+" || toks[i].text === "-"))
     ) {
-      const t = toks[i++];
-      if (t.text === "??") {
+      const text = operator();
+      const t = toks[i];
+      i += shifted() ? 2 : 1;
+      if (text === "??") {
         // `a ?? b` is `a`'s value if it has one, and otherwise `b`, which
         // is only then worked out. It groups to the right.
         const r = binary(level);
@@ -539,14 +569,14 @@ export function parse(toks: Tok[], modName: string): Program {
         };
       }
       const r = binary(level + 1);
-      l = { k: "binary", pos: t.pos, op: t.text, l, r };
+      l = { k: "binary", pos: t.pos, op: text, l, r };
       if (level === COMPARISON) break;
     }
     return l;
   }
 
   function unary(): Expr {
-    if (at("op", "-") || at("op", "+") || at("op", "!")) {
+    if (at("op", "-") || at("op", "+") || at("op", "!") || at("op", "~")) {
       const t = toks[i++];
       return { k: "unary", pos: t.pos, op: t.text, e: unary() };
     }

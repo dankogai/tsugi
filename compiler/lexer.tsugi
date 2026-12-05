@@ -16,11 +16,14 @@ let keywords = [
   "break", "continue", "true", "false",
 ]
 
-// Longest first, so that "=>" wins over "=".
+// Longest first, so that "=>" wins over "=". The shifts `<<` and `>>` are
+// not here: `>>` also ends two lists of type arguments, so the parser makes
+// a shift of two tokens that touch.
 let ops = [
-  "++=", "+=", "-=", "*=", "/=", "%=", "??", "..<", "...", "=>", "::", "==",
-  "!=", "<=", ">=", "&&", "++", "||", "(", ")", "{", "}", ".", "[", "]", ",",
-  ":", "?", ";", "=", "+", "-", "*", "/", "%", "<", ">", "!",
+  "++=", "&=", "|=", "^=", "+=", "-=", "*=", "/=", "%=", "??", "..<", "...",
+  "=>", "::", "==", "!=", "<=", ">=", "&&", "++", "||", "(", ")", "{", "}",
+  ".", "[", "]", ",", ":", "?", ";", "=", "+", "-", "*", "/", "%", "<", ">",
+  "!", "&", "|", "^", "~",
 ]
 
 // Bytes that are tested for by number.

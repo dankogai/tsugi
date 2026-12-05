@@ -357,7 +357,7 @@ A block `{ ... }` holds statements, optionally followed by a final expression.
 | `name = expr`                | assigns to a `var`                                        |
 | `expr[index] = expr`         | stores into an `Array` or `Bytes`; sets a key of a `Map`  |
 | `expr.field = expr`          | stores into a struct                                      |
-| `target += expr`             | `target = target + expr`; also `-=` `*=` `/=` `%=` `++=`  |
+| `target += expr`             | `target = target + expr`; also `-=` `*=` `/=` `%=` `++=` `&=` `\|=` `^=` `<<=` `>>=` |
 | `expr`                       | evaluates `expr` and discards the value                   |
 
 - A name is in scope from the end of its own `let` or `var` to the end of the
@@ -407,16 +407,26 @@ From loosest to tightest binding:
 | `<` `<=` `>` `>=`           | any type with [`Comparable`](#standard-traits) | comparisons do not chain   |
 | `+` `-`                     | `Int64`, `Float64`                   |                               |
 | `++`                        | `Bytes`, `[T]`                  | concatenation; level of `+`   |
+| `\|` `^`                    | `Int64`                              | bitwise or, exclusive or; level of `+` |
 | `*` `/`                     | `Int64`, `Float64`                   |                               |
 | `%`                         | `Int64`                              | remainder; level of `*`       |
+| `&`                         | `Int64`                              | bitwise and; level of `*`     |
+| `<<` `>>`                   | `Int64`                              | shifts; `>>` keeps the sign   |
 | unary `-` `+`               | `Int64`, `Float64`                   |                               |
 | unary `!`                   | `Bool`                               | level of unary `-`            |
+| unary `~`                   | `Int64`                              | every bit flipped; level of unary `-` |
 | `f(args)` `x[i]` `x.name`   |                                      | calls, indexing, fields       |
 
 Binary operators of one level group left to right, except comparisons,
 which cannot be chained at all: `a < b < c` is an error. Both operands of a binary operator have the same type; nothing is
 converted implicitly. Postfix forms bind tighter than unary ones, so `-x.hex()`
 means `-(x.hex())`.
+
+The bitwise operators bind as they do in Swift, not as in C: `x & 1 == 0`
+is `(x & 1) == 0`, and `1 + 2 << 3` is `1 + (2 << 3)`. A shift is by its
+right operand modulo 64, so `1 << 64` is `1`. `>>` fills with the sign bit;
+there is no shift that fills with zeros. `<<` and `>>` must be written
+without a space inside.
 
 Operands, arguments and elements are evaluated left to right. The fields of a
 struct are evaluated in the order they are written.

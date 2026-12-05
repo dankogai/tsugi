@@ -1,0 +1,1 @@
+err_bits_float.tsugi:2:9: error: operand of `&` must be Int64, found Float64

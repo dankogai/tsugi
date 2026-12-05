@@ -18,7 +18,6 @@ What it still wants from outside itself:
 - **Its own copy of `core.tsugi`.** stage0 finds the file next to itself.
   The compiler in tsugi reads it from the directory it is run in, and
   should carry it inside itself instead.
-- **Bitwise operators and shifts**, which writing a binary wants.
 - **Reading a line at a time**, for programs that talk to someone.
   `input().lines()` only works once input has ended.
 

@@ -136,6 +136,9 @@ const BUILTIN_FNS = [
 ];
 // What `Bytes` and arrays can do that is not written in tsugi.
 const BUILTIN_METHODS = ["slice", "push", "pop"];
+
+// Operators on the bits of an Int64.
+const BITWISE = ["&", "|", "^", "<<", ">>"];
 // `x.count`, how many items a Bytes or an Array holds, is read like a field:
 // it is kept, not worked out.
 const COUNT = "count";
@@ -1605,6 +1608,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           return prune(t);
         }
+        if (e.op === "~") {
+          expect(e.e, INT, "operand of `~`");
+          return INT;
+        }
         expect(e.e, BOOL, "operand of `!`");
         return BOOL;
       case "binary": {
@@ -1628,6 +1635,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (prune(l).k === "meta") unify(l, INT);
           duties.push({ trait: "core.Comparable", ty: l, pos: e.pos });
           return BOOL;
+        }
+        if (BITWISE.includes(e.op)) {
+          // The bits of an Int64; a shift is by the amount modulo 64.
+          expect(e.l, INT, what);
+          expect(e.r, INT, what);
+          return INT;
         }
         if (e.op === "++") {
           const t = sequence(e.l, what, hint);

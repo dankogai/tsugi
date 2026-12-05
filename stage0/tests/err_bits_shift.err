@@ -1,0 +1,1 @@
+err_bits_shift.tsugi:2:14: error: operand of `<<` must be Int64, found Bytes

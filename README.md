@@ -118,7 +118,8 @@ commands above are run from `stage0`.
 - number types state their size: `Int64` and `Float64` (IEEE 754), with
   `I64` and `F64` as built-in shorter names for the same two types. There is
   no `Int` or `Float`. Integer literals may be hex (`0xff`)
-- `+ - * /`, comparisons and `==` on both (`%` on `Int64` only). The two
+- `+ - * /`, comparisons and `==` on both (`%` on `Int64` only), and on
+  `Int64` the bitwise `& | ^ ~` and the shifts `<< >>`. The two
   never mix: convert with `F64(n)` and `I64(x)`, or `Float64(n)` and
   `Int64(x)`; to an integer drops the fraction, and traps on NaN or a value
   out of range
@@ -232,7 +233,7 @@ commands above are run from `stage0`.
   and matched by name: `Call(name: f)` looks at one field and no other
 - `if let x = m[k] { ... } else { ... }` for a value that may be missing
   (any pattern works: `if let Box(w, h) = s`), and `m[k] ?? 0` for a default
-- `x += 1`, and `-=` `*=` `/=` `%=` `++=`
+- `x += 1`, and `-=` `*=` `/=` `%=` `++=` `&=` `|=` `^=` `<<=` `>>=`
 - three kinds of type: `struct Point { x: I64, y: I64 }` has all of its
   fields, `union Shape { Dot, Box(I64, I64) }` is one of its alternatives,
   and `enum Signal { Red, Yellow, Green }` is one of a list of names. An

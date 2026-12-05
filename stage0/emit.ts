@@ -124,6 +124,11 @@ const INT_OPS: Record<string, string> = {
   ">=": "i64.ge_s",
   "==": "i64.eq",
   "!=": "i64.ne",
+  "&": "i64.and",
+  "|": "i64.or",
+  "^": "i64.xor",
+  "<<": "i64.shl",
+  ">>": "i64.shr_s",
 };
 
 const FLOAT_OPS: Record<string, string> = {
@@ -704,6 +709,7 @@ export function emit(program: Program, info: Info): string {
             return "(f64.neg " + expr(e.e) + ")";
           }
           if (e.op === "-") return "(i64.sub (i64.const 0) " + expr(e.e) + ")";
+          if (e.op === "~") return "(i64.xor " + expr(e.e) + " (i64.const -1))";
           return "(i32.eqz " + expr(e.e) + ")";
         case "binary": {
           const l = expr(e.l);

@@ -118,6 +118,9 @@ let builtinFns = ["array", "bytes", "exit"]
 // What `Bytes` and arrays can do that is not written in tsugi.
 let builtinMethods = ["slice", "push", "pop"]
 
+// Operators on the bits of an Int64.
+let bitwise = ["&", "|", "^", "<<", ">>"]
+
 // `x.count`, how many items a Bytes or an Array holds, is read like a field:
 // it is kept, not worked out.
 let count = "count"
@@ -1571,6 +1574,10 @@ extend Checker {
           }
           return ast.prune(t)
         }
+        if op == "~" {
+          .expect(operand, ast.IntTy, "operand of `~`")
+          return ast.IntTy
+        }
         .expect(operand, ast.BoolTy, "operand of `!`")
         ast.BoolTy
       }
@@ -2126,6 +2133,12 @@ extend Checker {
       if ast.isMeta(t) { unify(t, ast.IntTy) }
       .duties.push(Duty { forTrait: "core.Comparable", ty: t, pos: e.pos })
       return ast.BoolTy
+    }
+    if ast.has(bitwise, op) {
+      // The bits of an Int64; a shift is by the amount modulo 64.
+      .expect(l, ast.IntTy, what)
+      .expect(r, ast.IntTy, what)
+      return ast.IntTy
     }
     if op == "++" {
       let t = .sequence(l, what, hint)

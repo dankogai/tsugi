@@ -5,16 +5,17 @@ each section is rough priority.
 
 ## The compiler in tsugi
 
-Self-hosting is the first real milestone, and the translation of stage0 in
-`compiler/` is whole: the lexer, the parser, the loading of modules, the
-checker, the emitter and the runtime prelude. It writes the same WAT as
-stage0 for every program, its own source included.
+Self-hosting is the first real milestone, and the compiler in `compiler/`
+is whole: the lexer, the parser, the loading of modules, the checker, the
+emitter, the runtime prelude and an assembler. It makes the same wasm module
+as stage0 of every program, and of its own source the module it runs from.
 
-What it still wants from outside itself:
+What it still wants before stage0 can go:
 
-- **An assembler.** stage0 hands its WAT to a JavaScript library. A
-  compiler written in tsugi has to write the wasm binary itself, or leave
-  that step to an outside tool.
+- **A place to run.** The compiler is a WASI program, and so far it is only
+  run by stage0's host, inside Deno. It should run, and be tested, under a
+  standalone WASI runtime, from a module kept in the repository to start
+  from.
 - **Its own copy of `core.tsugi`.** stage0 finds the file next to itself.
   The compiler in tsugi reads it from the directory it is run in, and
   should carry it inside itself instead.
@@ -72,6 +73,5 @@ What it still wants from outside itself:
 
 ## Tooling
 
-- Running and testing under a standalone WASI runtime.
 - More than one error per compilation.
 - A formatter.

@@ -1,12 +1,16 @@
-// The tsugi compiler, written in tsugi. It writes the WAT of a program, and
-// can show its work on the way there:
+// The tsugi compiler, written in tsugi. It makes a wasm module of a program,
+// and can show its work on the way there:
 //
 //   tokens FILE.tsugi   print the file's tokens, one to a line
 //   tree FILE.tsugi     print the file's syntax tree
 //   check FILE.tsugi    print the checked tree of the whole program, and
 //                       what the checker learned of its declarations
 //   wat FILE.tsugi      print the program as WAT
+//   build FILE.tsugi [OUT]
+//                       write the program as a wasm module, to OUT or to
+//                       FILE.wasm
 
+import assemble
 import ast
 import check
 import compile
@@ -26,14 +30,37 @@ fn usage() {
   eprint("usage: tsugi tokens FILE.tsugi\n" ++
     "       tsugi tree FILE.tsugi\n" ++
     "       tsugi check FILE.tsugi\n" ++
-    "       tsugi wat FILE.tsugi")
+    "       tsugi wat FILE.tsugi\n" ++
+    "       tsugi build FILE.tsugi [OUT.wasm]")
   exit(2)
+}
+
+fn build(file: Bytes, target: Bytes) {
+  let program = compile.load(file)
+  let wat = emit.emit(program, check.check(program))
+  if !writeFile(target, assemble.assemble(wat)) {
+    eprint(target ++ ": cannot write")
+    exit(1)
+  }
 }
 
 fn main() {
   let argv = args()
+  if argv.count == 3 && argv[0] == "build" {
+    build(argv[1], argv[2])
+    return
+  }
   if argv.count != 2 { usage() }
   let file = argv[1]
+  if argv[0] == "build" {
+    let stem = if file.endsWith(".tsugi") {
+      file.slice(0, file.count - 6)
+    } else {
+      file
+    }
+    build(file, stem ++ ".wasm")
+    return
+  }
   if argv[0] == "check" {
     let program = compile.load(file)
     let info = check.check(program)

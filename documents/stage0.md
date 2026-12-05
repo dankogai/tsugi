@@ -97,6 +97,21 @@ Some things differ by necessity:
   the prelude as a list of lines. `runtime_tsugi.ts` writes that file from
   `runtime.ts`, and the comparison of WAT shows that it is up to date.
 
+One file is not a translation. stage0 gives its WAT to a library, watr, to
+make a wasm module of; `assemble.tsugi` does that itself. It reads only the
+WAT that the emitter and the prelude are written in: every instruction
+folded, everything known by a `$name`, types before imports before
+functions. It reads the text into lists, numbers the types, functions,
+globals and data segments by name, and then writes the sections, each
+instruction after the instructions it works on. `compiler_test.ts` checks
+that `tsugi build` writes the module watr makes, byte for byte, for every
+program. For that, the assembler makes the choices watr makes where the
+format leaves one: a function type that is not named is a type of its own
+after the named ones, one for each shape; and locals of one number type
+that follow one another are written as a group, but references each alone.
+The last test has the compiler build itself, and the result build itself
+again, and expects the same module both times.
+
 ## Lexer and parser
 
 The lexer produces seven kinds of token: integers, floats, strings,

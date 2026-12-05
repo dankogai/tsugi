@@ -2,7 +2,9 @@
 // checked against the part of stage0 it is a translation of: that the two
 // lexers give the same tokens, the two parsers the same syntax tree, the two
 // checkers the same checked program, and the two emitters the same WAT, or
-// the same error, for every tsugi source in the repository.
+// the same error, for every tsugi source in the repository. Its assembler
+// is checked against the one stage0 uses: that the two make the same wasm
+// module of each program, byte for byte.
 
 import { CompileError } from "./ast.ts";
 import { check } from "./check.ts";
@@ -77,7 +79,13 @@ function wat(file: string): string {
   return compileToWat(file, read);
 }
 
-type Result = { out: string; err: string; status: number };
+// What a command printed, how it ended, and the last file it wrote.
+type Result = {
+  out: string;
+  err: string;
+  status: number;
+  file?: Uint8Array;
+};
 
 // What a command should print, and to where, when `show` is what stage0
 // makes of the file.
@@ -94,10 +102,15 @@ function expected(file: string, show: (file: string) => string): Result {
 function tsugi(wasm: Uint8Array, args: string[]): Result {
   const out: Uint8Array[] = [];
   const err: Uint8Array[] = [];
+  let file: Uint8Array | undefined = undefined;
   const status = run(wasm, {
     write: (bytes) => out.push(bytes.slice()),
     error: (bytes) => err.push(bytes.slice()),
-    writeFile: () => false,
+    // Nothing is written to disk: the file is kept here.
+    writeFile: (_path, data) => {
+      file = data.slice();
+      return true;
+    },
     args: ["tsugi", ...args],
     stdin: () => 0,
     readFile: (path) => {
@@ -112,7 +125,7 @@ function tsugi(wasm: Uint8Array, args: string[]): Result {
   });
   const text = (chunks: Uint8Array[]) =>
     chunks.map((c) => new TextDecoder().decode(c)).join("");
-  return { out: text(out), err: text(err), status };
+  return { out: text(out), err: text(err), status, file };
 }
 
 let compiled: Uint8Array | undefined = undefined;
@@ -167,3 +180,59 @@ Deno.test(
   "compiler: emitter agrees with stage0 on " + files.length + " files",
   () => agree("wat", wat),
 );
+
+// `tsugi build FILE` writes the module that stage0 makes of the file, or
+// stops with the error that stage0 does.
+Deno.test(
+  "compiler: assembler agrees with stage0 on " + files.length + " files",
+  () => {
+    for (const file of files) {
+      let want: Uint8Array | undefined = undefined;
+      let error = "";
+      try {
+        want = compileToWasm(file, read);
+      } catch (e) {
+        if (!(e instanceof CompileError)) throw e;
+        error = formatError(file, e) + "\n";
+      }
+      const got = tsugi(compiler(), ["build", file, "out.wasm"]);
+      if (got.err !== error || got.status !== (want === undefined ? 1 : 0)) {
+        throw new Error(
+          file + ": stage0 says `" + error + "`, tsugi `" + got.err +
+            "`, with status " + got.status,
+        );
+      }
+      if (want === undefined) {
+        if (got.file !== undefined) {
+          throw new Error(file + ": a module was written despite the error");
+        }
+        continue;
+      }
+      const made = got.file;
+      if (made === undefined) throw new Error(file + ": no module written");
+      const at = want.findIndex((b, i) => b !== made[i]);
+      if (at >= 0 || want.length !== made.length) {
+        throw new Error(
+          file + ": the modules differ at byte " +
+            (at >= 0 ? at : want.length) + ", and are " + want.length +
+            " and " + made.length + " bytes long",
+        );
+      }
+    }
+  },
+);
+
+// The compiler that stage0 made builds the compiler, and what it built
+// builds the compiler again: the two must be the same module.
+Deno.test("compiler: builds itself", () => {
+  const build = ["build", "compiler/main.tsugi", "out.wasm"];
+  const second = tsugi(compiler(), build).file;
+  if (second === undefined) throw new Error("no module written");
+  const third = tsugi(second, build).file;
+  if (third === undefined) throw new Error("no module written the second time");
+  if (
+    second.length !== third.length || second.some((b, i) => b !== third[i])
+  ) {
+    throw new Error("the compiler does not build itself into itself");
+  }
+});

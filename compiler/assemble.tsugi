@@ -1,0 +1,946 @@
+// WAT text -> wasm binary.
+//
+// This reads the part of the text format that the emitter and the runtime
+// prelude are written in, and no more: every instruction is folded, as in
+// `(i32.add (local.get $a) (i32.const 1))`, everything is known by a
+// `$name`, and a module's types come before its imports, and those before
+// its functions. Text that is not of that kind is the compiler's own
+// mistake, so it is reported as one.
+
+// WAT is lists within lists.
+union Sexp {
+  Atom(Bytes),
+  Text(Bytes),
+  List([Sexp]),
+}
+
+fn fail(message: Bytes) {
+  eprint("the assembler met what it should not: " ++ message)
+  exit(70)
+}
+
+fn failAs<T>(message: Bytes): T {
+  fail(message)
+  exit(70)
+}
+
+fn found<T>(x: T?, what: Bytes): T {
+  if let v = x { return v }
+  failAs("unknown " ++ what)
+}
+
+// The parts of a form of a known sort.
+fn atom(s: Sexp): Bytes {
+  match s {
+    Atom(text) => text,
+    _ => failAs("a list where a word should be"),
+  }
+}
+
+fn text(s: Sexp): Bytes {
+  match s {
+    Text(value) => value,
+    _ => failAs("a string is missing"),
+  }
+}
+
+fn items(s: Sexp): [Sexp] {
+  match s {
+    List(items) => items,
+    Atom(text) => failAs("`" ++ text ++ "` where a list should be"),
+    _ => failAs("a string where a list should be"),
+  }
+}
+
+// The word a list begins with, or "" if `s` is not a list that begins with
+// one.
+fn head(s: Sexp): Bytes {
+  match s {
+    List(items) => {
+      if items.count == 0 { return "" }
+      match items[0] {
+        Atom(text) => text,
+        _ => "",
+      }
+    }
+    _ => "",
+  }
+}
+
+// Whether `s` is a `$name`.
+fn isName(s: Sexp): Bool {
+  match s {
+    Atom(text) => text.count > 0 && text[0] == 36,
+    _ => false,
+  }
+}
+
+struct Reader { src: Bytes, i: I64 = 0 }
+
+extend Reader {
+  // Past blanks and `;;` comments.
+  fn skip(self) {
+    while .i < .src.count {
+      let c = .src[.i]
+      if c == 32 || c == 10 || c == 9 || c == 13 {
+        .i += 1
+      } else if c == 59 && .i + 1 < .src.count && .src[.i + 1] == 59 {
+        while .i < .src.count && .src[.i] != 10 { .i += 1 }
+      } else {
+        break
+      }
+    }
+  }
+
+  fn read(self): Sexp {
+    .skip()
+    if .i >= .src.count { fail("the text ends early") }
+    let c = .src[.i]
+    if c == 40 {
+      .i += 1
+      let items: [Sexp] = []
+      while true {
+        .skip()
+        if .i >= .src.count { fail("a list is not closed") }
+        if .src[.i] == 41 {
+          .i += 1
+          break
+        }
+        items.push(.read())
+      }
+      return List(items)
+    }
+    if c == 34 { return .string() }
+    let start = .i
+    while .i < .src.count {
+      let d = .src[.i]
+      if d == 32 || d == 10 || d == 9 || d == 13 || d == 40 || d == 41 {
+        break
+      }
+      .i += 1
+    }
+    Atom(.src.slice(start, .i))
+  }
+
+  // A string, in which `\` comes before two hex digits or one of `"`, `\`,
+  // `n`, `t` and `r`.
+  fn string(self): Sexp {
+    .i += 1
+    let out: [I64] = []
+    while true {
+      if .i >= .src.count { fail("a string is not closed") }
+      let c = .src[.i]
+      .i += 1
+      if c == 34 { break }
+      if c != 92 {
+        out.push(c)
+        continue
+      }
+      let d = .src[.i]
+      .i += 1
+      if d == 110 {
+        out.push(10)
+      } else if d == 116 {
+        out.push(9)
+      } else if d == 114 {
+        out.push(13)
+      } else if d == 34 || d == 92 || d == 39 {
+        out.push(d)
+      } else {
+        out.push(digit(d) * 16 + digit(.src[.i]))
+        .i += 1
+      }
+    }
+    Text(bytes(out))
+  }
+}
+
+fn digit(c: I64): I64 {
+  if c >= 48 && c <= 57 { return c - 48 }
+  if c >= 97 && c <= 102 { return c - 87 }
+  if c >= 65 && c <= 70 { return c - 55 }
+  failAs("a digit is not one")
+}
+
+// An integer as WAT writes it: decimal or, after `0x`, hex, with a sign.
+// One too large for 64 bits wraps around, which is what its bits are.
+fn integer(s: Bytes): I64 {
+  var i = 0
+  var negative = false
+  if s.count > 0 && (s[0] == 45 || s[0] == 43) {
+    negative = s[0] == 45
+    i = 1
+  }
+  var base = 10
+  if s.count >= i + 2 && s[i] == 48 && (s[i + 1] == 120 || s[i + 1] == 88) {
+    base = 16
+    i += 2
+  }
+  if i >= s.count { fail("`" ++ s ++ "` is not a number") }
+  var n = 0
+  while i < s.count {
+    if s[i] != 95 {
+      let d = digit(s[i])
+      if d >= base { fail("`" ++ s ++ "` is not a number") }
+      n = n * base + d
+    }
+    i += 1
+  }
+  if negative { 0 - n } else { n }
+}
+
+// A number as LEB128, without a sign.
+fn u(out: [I64], n: I64) {
+  var rest = n
+  while true {
+    let b = rest & 0x7f
+    rest = rest >> 7 & 0x1ffffffffffffff
+    if rest == 0 {
+      out.push(b)
+      return
+    }
+    out.push(b | 0x80)
+  }
+}
+
+// And with one.
+fn s(out: [I64], n: I64) {
+  var rest = n
+  while true {
+    let b = rest & 0x7f
+    rest >>= 7
+    if (rest == 0 && b & 0x40 == 0) || (rest == -1 && b & 0x40 != 0) {
+      out.push(b)
+      return
+    }
+    out.push(b | 0x80)
+  }
+}
+
+fn append(out: [I64], more: [I64]) {
+  for b in more { out.push(b) }
+}
+
+// Text with its length before it.
+fn name(out: [I64], text: Bytes) {
+  u(out, text.count)
+  for b in text { out.push(b) }
+}
+
+// A section: its number, its size, and what is in it. One with nothing in
+// it is left out.
+fn section(out: [I64], id: I64, count: I64, body: [I64]) {
+  if count == 0 { return }
+  let counted: [I64] = []
+  u(counted, count)
+  out.push(id)
+  u(out, counted.count + body.count)
+  append(out, counted)
+  append(out, body)
+}
+
+// An instruction: its code, which is 0xfb00 and more for one that follows
+// the byte 0xfb, and what is written after it.
+//   ""       nothing
+//   local, global, func, type, label, data
+//            the number of one of those
+//   i32, i64, f64
+//            a constant
+//   mem      an alignment, which is `align`, and an offset, which is 0
+//   memory   the number of the memory, which is 0
+//   heap     a type that a reference is to
+//   field    a type and the number of a field
+//   count    a type and a number
+//   bytes    a type and the number of a data segment
+//   types    two types
+//   ref      a reference type; the code is one more if it can be null
+struct Op { code: I64, imm: Bytes, align: I64 = 0 }
+
+fn put(ops: [Bytes: Op], name: Bytes, code: I64, imm: Bytes) {
+  ops[name] = Op { code: code, imm: imm }
+}
+
+// Instructions whose codes follow one another.
+fn run(ops: [Bytes: Op], first: I64, prefix: Bytes, names: [Bytes]) {
+  for i in 0 ..< names.count {
+    put(ops, prefix ++ names[i], first + i, "")
+  }
+}
+
+fn mem(ops: [Bytes: Op], name: Bytes, code: I64, align: I64) {
+  ops[name] = Op { code: code, imm: "mem", align: align }
+}
+
+fn table(): [Bytes: Op] {
+  let ops: [Bytes: Op] = [:]
+  put(ops, "unreachable", 0x00, "")
+  put(ops, "nop", 0x01, "")
+  put(ops, "br", 0x0c, "label")
+  put(ops, "br_if", 0x0d, "label")
+  put(ops, "return", 0x0f, "")
+  put(ops, "call", 0x10, "func")
+  put(ops, "call_ref", 0x14, "type")
+  put(ops, "drop", 0x1a, "")
+  put(ops, "select", 0x1b, "")
+  put(ops, "local.get", 0x20, "local")
+  put(ops, "local.set", 0x21, "local")
+  put(ops, "local.tee", 0x22, "local")
+  put(ops, "global.get", 0x23, "global")
+  put(ops, "global.set", 0x24, "global")
+  mem(ops, "i32.load", 0x28, 2)
+  mem(ops, "i64.load", 0x29, 3)
+  mem(ops, "i32.load8_s", 0x2c, 0)
+  mem(ops, "i32.load8_u", 0x2d, 0)
+  mem(ops, "i32.load16_s", 0x2e, 1)
+  mem(ops, "i32.load16_u", 0x2f, 1)
+  mem(ops, "i32.store", 0x36, 2)
+  mem(ops, "i64.store", 0x37, 3)
+  mem(ops, "i32.store8", 0x3a, 0)
+  mem(ops, "i32.store16", 0x3b, 1)
+  put(ops, "memory.size", 0x3f, "memory")
+  put(ops, "memory.grow", 0x40, "memory")
+  put(ops, "i32.const", 0x41, "i32")
+  put(ops, "i64.const", 0x42, "i64")
+  put(ops, "f64.const", 0x44, "f64")
+  let compare = [
+    "eqz", "eq", "ne", "lt_s", "lt_u", "gt_s", "gt_u", "le_s", "le_u", "ge_s",
+    "ge_u",
+  ]
+  run(ops, 0x45, "i32.", compare)
+  run(ops, 0x50, "i64.", compare)
+  let order = ["eq", "ne", "lt", "gt", "le", "ge"]
+  run(ops, 0x5b, "f32.", order)
+  run(ops, 0x61, "f64.", order)
+  let whole = [
+    "clz", "ctz", "popcnt", "add", "sub", "mul", "div_s", "div_u", "rem_s",
+    "rem_u", "and", "or", "xor", "shl", "shr_s", "shr_u", "rotl", "rotr",
+  ]
+  run(ops, 0x67, "i32.", whole)
+  run(ops, 0x79, "i64.", whole)
+  let real = [
+    "abs", "neg", "ceil", "floor", "trunc", "nearest", "sqrt", "add", "sub",
+    "mul", "div", "min", "max", "copysign",
+  ]
+  run(ops, 0x8b, "f32.", real)
+  run(ops, 0x99, "f64.", real)
+  run(ops, 0xa7, "", [
+    "i32.wrap_i64", "i32.trunc_f32_s", "i32.trunc_f32_u", "i32.trunc_f64_s",
+    "i32.trunc_f64_u", "i64.extend_i32_s", "i64.extend_i32_u",
+    "i64.trunc_f32_s", "i64.trunc_f32_u", "i64.trunc_f64_s",
+    "i64.trunc_f64_u", "f32.convert_i32_s", "f32.convert_i32_u",
+    "f32.convert_i64_s", "f32.convert_i64_u", "f32.demote_f64",
+    "f64.convert_i32_s", "f64.convert_i32_u", "f64.convert_i64_s",
+    "f64.convert_i64_u", "f64.promote_f32", "i32.reinterpret_f32",
+    "i64.reinterpret_f64", "f32.reinterpret_i32", "f64.reinterpret_i64",
+  ])
+  put(ops, "ref.null", 0xd0, "heap")
+  put(ops, "ref.func", 0xd2, "func")
+  put(ops, "ref.as_non_null", 0xd4, "")
+  put(ops, "struct.new", 0xfb00, "type")
+  put(ops, "struct.get", 0xfb02, "field")
+  put(ops, "struct.set", 0xfb05, "field")
+  put(ops, "array.new", 0xfb06, "type")
+  put(ops, "array.new_default", 0xfb07, "type")
+  put(ops, "array.new_fixed", 0xfb08, "count")
+  put(ops, "array.new_data", 0xfb09, "bytes")
+  put(ops, "array.get", 0xfb0b, "type")
+  put(ops, "array.get_s", 0xfb0c, "type")
+  put(ops, "array.get_u", 0xfb0d, "type")
+  put(ops, "array.set", 0xfb0e, "type")
+  put(ops, "array.len", 0xfb0f, "")
+  put(ops, "array.copy", 0xfb11, "types")
+  put(ops, "ref.test", 0xfb14, "ref")
+  put(ops, "ref.cast", 0xfb16, "ref")
+  ops
+}
+
+let ops = table()
+
+// What a function takes and gives, as its text says it.
+//   names     the name of each parameter, "" for one without
+//   params, results
+//             their types, as the binary has them
+//   explicit  the number of the type named by `(type $t)`, or -1
+//   exported  the name the function is exported by, or ""
+//   next      where in the form the rest begins
+struct Sig {
+  names: [Bytes] = [],
+  params: [I64] = [],
+  results: [I64] = [],
+  resultCount: I64 = 0,
+  explicit: I64 = -1,
+  exported: Bytes = "",
+  next: I64 = 0,
+}
+
+// A function whose code is still to be written.
+struct Pending { form: [Sexp], sig: Sig }
+
+// The module being put together: what each name is the number of, and the
+// sections as far as they are written.
+struct Assembler {
+  types: [Bytes: I64] = [:],
+  typeCount: I64 = 0,
+  sigs: [Bytes: I64] = [:],
+  typeSec: [I64] = [],
+  typeEntries: I64 = 0,
+  funcs: [Bytes: I64] = [:],
+  funcCount: I64 = 0,
+  globals: [Bytes: I64] = [:],
+  datas: [Bytes: I64] = [:],
+}
+
+extend Assembler {
+  fn typeIndex(self, s: Sexp): I64 { found(.types[atom(s)], atom(s)) }
+
+  fn valType(self, out: [I64], t: Sexp) {
+    match t {
+      Atom(text) => {
+        out.push(if text == "i32" {
+          0x7f
+        } else if text == "i64" {
+          0x7e
+        } else if text == "f32" {
+          0x7d
+        } else if text == "f64" {
+          0x7c
+        } else {
+          failAs("unknown type " ++ text)
+        })
+      }
+      List(items) => {
+        // `(ref $t)`, or `(ref null $t)`.
+        if head(t) != "ref" { fail("unknown type") }
+        out.push(if items.count == 3 { 0x63 } else { 0x64 })
+        s(out, .typeIndex(items[items.count - 1]))
+      }
+      _ => { fail("a string where a type should be") }
+    }
+  }
+
+  // The type of a field or an element, which may be narrower than a value,
+  // and whether it can be changed.
+  fn fieldType(self, out: [I64], t: Sexp) {
+    let mutable = head(t) == "mut"
+    let inner = if mutable { items(t)[1] } else { t }
+    match inner {
+      Atom(text) => {
+        if text == "i8" {
+          out.push(0x78)
+        } else if text == "i16" {
+          out.push(0x77)
+        } else {
+          .valType(out, inner)
+        }
+      }
+      _ => { .valType(out, inner) }
+    }
+    out.push(if mutable { 1 } else { 0 })
+  }
+
+  // `(array T)`, `(struct (field T)...)` or `(func (param T)... (result T))`.
+  fn compType(self, out: [I64], body: Sexp) {
+    let xs = items(body)
+    let kind = head(body)
+    if kind == "array" {
+      out.push(0x5e)
+      .fieldType(out, xs[1])
+    } else if kind == "struct" {
+      let fields: [I64] = []
+      var n = 0
+      for i in 1 ..< xs.count {
+        let field = items(xs[i])
+        for j in 1 ..< field.count {
+          .fieldType(fields, field[j])
+          n += 1
+        }
+      }
+      out.push(0x5f)
+      u(out, n)
+      append(out, fields)
+    } else if kind == "func" {
+      let sig = .signature(xs, 1)
+      out.push(0x60)
+      u(out, sig.names.count)
+      append(out, sig.params)
+      u(out, sig.resultCount)
+      append(out, sig.results)
+    } else {
+      fail("unknown kind of type " ++ kind)
+    }
+  }
+
+  // `(type $name body)`, where the body may be `(sub final $parent body)`.
+  fn typeDef(self, out: [I64], form: Sexp) {
+    let body = items(form)[2]
+    if head(body) != "sub" {
+      .compType(out, body)
+      return
+    }
+    let xs = items(body)
+    var i = 1
+    var final = false
+    match xs[1] {
+      Atom(word) => {
+        if word == "final" {
+          final = true
+          i = 2
+        }
+      }
+      _ => {}
+    }
+    let parents: [I64] = []
+    while isName(xs[i]) {
+      parents.push(.typeIndex(xs[i]))
+      i += 1
+    }
+    out.push(if final { 0x4f } else { 0x50 })
+    u(out, parents.count)
+    for p in parents { u(out, p) }
+    .compType(out, xs[i])
+  }
+
+  // Reads `(export "name")`, `(type $t)`, `(param ...)` and `(result ...)`
+  // from `xs[from]` on.
+  fn signature(self, xs: [Sexp], from: I64): Sig {
+    let sig = Sig()
+    var i = from
+    while i < xs.count {
+      let part = xs[i]
+      let kind = head(part)
+      if kind == "export" {
+        sig.exported = text(items(part)[1])
+      } else if kind == "type" {
+        sig.explicit = .typeIndex(items(part)[1])
+      } else if kind == "param" {
+        let ps = items(part)
+        if ps.count == 3 && isName(ps[1]) {
+          sig.names.push(atom(ps[1]))
+          .valType(sig.params, ps[2])
+        } else {
+          for j in 1 ..< ps.count {
+            sig.names.push("")
+            .valType(sig.params, ps[j])
+          }
+        }
+      } else if kind == "result" {
+        let rs = items(part)
+        for j in 1 ..< rs.count {
+          .valType(sig.results, rs[j])
+          sig.resultCount += 1
+        }
+      } else {
+        break
+      }
+      i += 1
+    }
+    sig.next = i
+    sig
+  }
+
+  // The number of a function's type. One that is not named is a type of
+  // its own, after the named ones, shared by every function of that shape.
+  fn sigType(self, sig: Sig): I64 {
+    if sig.explicit >= 0 { return sig.explicit }
+    let shape: [I64] = [0x60]
+    u(shape, sig.names.count)
+    append(shape, sig.params)
+    u(shape, sig.resultCount)
+    append(shape, sig.results)
+    let key = bytes(shape)
+    if let known = .sigs[key] { return known }
+    let index = .typeCount
+    .typeCount += 1
+    .sigs[key] = index
+    append(.typeSec, shape)
+    .typeEntries += 1
+    index
+  }
+
+  fn run(self, fields: [Sexp]): [I64] {
+    // The types' names first: a type may mention one that comes later.
+    for f in fields {
+      let kind = head(f)
+      if kind == "type" {
+        .types[atom(items(f)[1])] = .typeCount
+        .typeCount += 1
+      } else if kind == "rec" {
+        let inner = items(f)
+        for i in 1 ..< inner.count {
+          .types[atom(items(inner[i])[1])] = .typeCount
+          .typeCount += 1
+        }
+      }
+    }
+
+    // Then every other name, and the sections that need no more than
+    // names.
+    let imports: [I64] = []
+    var importCount = 0
+    let funcSec: [I64] = []
+    let pending: [Pending] = []
+    let memories: [I64] = []
+    var memoryCount = 0
+    let exports: [I64] = []
+    var exportCount = 0
+    let globalForms: [Sexp] = []
+    let elemForms: [Sexp] = []
+    let dataSec: [I64] = []
+    var dataCount = 0
+    for f in fields {
+      let kind = head(f)
+      let xs = items(f)
+      if kind == "type" {
+        .typeDef(.typeSec, f)
+        .typeEntries += 1
+      } else if kind == "rec" {
+        .typeSec.push(0x4e)
+        u(.typeSec, xs.count - 1)
+        for i in 1 ..< xs.count { .typeDef(.typeSec, xs[i]) }
+        .typeEntries += 1
+      } else if kind == "import" {
+        // `(import "module" "name" (func $f ...))`
+        let what = items(xs[3])
+        if head(xs[3]) != "func" { fail("only functions are imported") }
+        if pending.count > 0 { fail("an import after a function") }
+        let sig = .signature(what, 2)
+        name(imports, text(xs[1]))
+        name(imports, text(xs[2]))
+        imports.push(0x00)
+        u(imports, .sigType(sig))
+        importCount += 1
+        .funcs[atom(what[1])] = .funcCount
+        .funcCount += 1
+      } else if kind == "func" {
+        var from = 1
+        if xs.count > 1 && isName(xs[1]) {
+          .funcs[atom(xs[1])] = .funcCount
+          from = 2
+        }
+        let sig = .signature(xs, from)
+        u(funcSec, .sigType(sig))
+        if sig.exported != "" {
+          name(exports, sig.exported)
+          exports.push(0x00)
+          u(exports, .funcCount)
+          exportCount += 1
+        }
+        .funcCount += 1
+        pending.push(Pending { form: xs, sig: sig })
+      } else if kind == "memory" {
+        // `(memory (export "name") pages)`, or with the most pages too.
+        var i = 1
+        if head(xs[i]) == "export" {
+          name(exports, text(items(xs[i])[1]))
+          exports.push(0x02)
+          u(exports, memoryCount)
+          exportCount += 1
+          i += 1
+        }
+        if xs.count - i == 2 {
+          memories.push(0x01)
+          u(memories, integer(atom(xs[i])))
+          u(memories, integer(atom(xs[i + 1])))
+        } else {
+          memories.push(0x00)
+          u(memories, integer(atom(xs[i])))
+        }
+        memoryCount += 1
+      } else if kind == "global" {
+        .globals[atom(xs[1])] = globalForms.count
+        globalForms.push(f)
+      } else if kind == "data" {
+        // `(data $name "bytes")`: one that is copied from when asked.
+        .datas[atom(xs[1])] = dataCount
+        dataCount += 1
+        let content: [I64] = []
+        for i in 2 ..< xs.count {
+          for b in text(xs[i]) { content.push(b) }
+        }
+        dataSec.push(0x01)
+        u(dataSec, content.count)
+        append(dataSec, content)
+      } else if kind == "elem" {
+        elemForms.push(f)
+      } else {
+        fail("unknown part of a module: " ++ kind)
+      }
+    }
+
+    // `(global $name (mut T) value)`
+    let globalSec: [I64] = []
+    for g in globalForms {
+      let xs = items(g)
+      .fieldType(globalSec, xs[2])
+      let code = Body { asm: self }
+      code.instr(xs[3])
+      append(globalSec, code.out)
+      globalSec.push(0x0b)
+    }
+
+    // `(elem declare func $f ...)`: functions that `ref.func` names.
+    let elemSec: [I64] = []
+    for e in elemForms {
+      let xs = items(e)
+      if xs.count < 3 || atom(xs[1]) != "declare" || atom(xs[2]) != "func" {
+        fail("only `elem declare func` is known")
+      }
+      elemSec.push(0x03)
+      elemSec.push(0x00)
+      u(elemSec, xs.count - 3)
+      for i in 3 ..< xs.count {
+        u(elemSec, found(.funcs[atom(xs[i])], atom(xs[i])))
+      }
+    }
+
+    let codeSec: [I64] = []
+    for p in pending {
+      let code = Body { asm: self }
+      let body = code.function(p)
+      u(codeSec, body.count)
+      append(codeSec, body)
+    }
+
+    // `\0asm`, version 1, and the sections in the order of their numbers,
+    // but for the count of data segments, which the code has to know.
+    let out = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]
+    section(out, 1, .typeEntries, .typeSec)
+    section(out, 2, importCount, imports)
+    section(out, 3, pending.count, funcSec)
+    section(out, 5, memoryCount, memories)
+    section(out, 6, globalForms.count, globalSec)
+    section(out, 7, exportCount, exports)
+    section(out, 9, elemForms.count, elemSec)
+    if dataCount > 0 {
+      let counted: [I64] = []
+      u(counted, dataCount)
+      out.push(12)
+      u(out, counted.count)
+      append(out, counted)
+    }
+    section(out, 10, pending.count, codeSec)
+    section(out, 11, dataCount, dataSec)
+    out
+  }
+}
+
+// The code of one function, or of a global's value. `labels` are the
+// blocks around where it has got to, innermost last, "" for one without a
+// name.
+struct Body {
+  asm: Assembler,
+  locals: [Bytes: I64] = [:],
+  localCount: I64 = 0,
+  labels: [Bytes] = [],
+  out: [I64] = [],
+}
+
+extend Body {
+  // After the opening byte of a block: its label and result, which is at
+  // most one value. Gives where the rest of the block begins.
+  fn open(self, xs: [Sexp], from: I64): I64 {
+    var i = from
+    var label = ""
+    if i < xs.count && isName(xs[i]) {
+      label = atom(xs[i])
+      i += 1
+    }
+    .labels.push(label)
+    if i < xs.count && head(xs[i]) == "result" {
+      .asm.valType(.out, items(xs[i])[1])
+      i += 1
+    } else {
+      .out.push(0x40)
+    }
+    i
+  }
+
+  fn close(self) {
+    .labels.pop()
+    .out.push(0x0b)
+  }
+
+  fn all(self, xs: [Sexp], from: I64) {
+    for i in from ..< xs.count { .instr(xs[i]) }
+  }
+
+  // How many blocks out the one called `label` is.
+  fn depth(self, label: Bytes): I64 {
+    var i = .labels.count - 1
+    while i >= 0 {
+      if .labels[i] == label { return .labels.count - 1 - i }
+      i -= 1
+    }
+    failAs("unknown label " ++ label)
+  }
+
+  fn code(self, code: I64) {
+    if code >= 0xfb00 {
+      .out.push(0xfb)
+      u(.out, code - 0xfb00)
+    } else {
+      .out.push(code)
+    }
+  }
+
+  // One folded instruction: what it works on first, then itself.
+  fn instr(self, form: Sexp) {
+    let xs = items(form)
+    let word = atom(xs[0])
+    if word == "block" || word == "loop" {
+      .out.push(if word == "block" { 0x02 } else { 0x03 })
+      .all(xs, .open(xs, 1))
+      .close()
+      return
+    }
+    if word == "if" {
+      // `(if $label (result T) condition (then ...) (else ...))`
+      var i = 1
+      if isName(xs[i]) { i += 1 }
+      if head(xs[i]) == "result" { i += 1 }
+      while head(xs[i]) != "then" {
+        .instr(xs[i])
+        i += 1
+      }
+      .out.push(0x04)
+      .open(xs, 1)
+      .all(items(xs[i]), 1)
+      if i + 1 < xs.count {
+        if head(xs[i + 1]) != "else" { fail("`else` is missing") }
+        .out.push(0x05)
+        .all(items(xs[i + 1]), 1)
+      }
+      .close()
+      return
+    }
+    let op = found(ops[word], "instruction " ++ word)
+    let imm = op.imm
+    // What follows the code is written before the operands, and so read
+    // first.
+    let after: [I64] = []
+    var i = 1
+    if imm == "local" {
+      u(after, found(.locals[atom(xs[1])], atom(xs[1])))
+      i = 2
+    } else if imm == "global" {
+      u(after, found(.asm.globals[atom(xs[1])], atom(xs[1])))
+      i = 2
+    } else if imm == "func" {
+      u(after, found(.asm.funcs[atom(xs[1])], atom(xs[1])))
+      i = 2
+    } else if imm == "type" {
+      u(after, .asm.typeIndex(xs[1]))
+      i = 2
+    } else if imm == "label" {
+      u(after, .depth(atom(xs[1])))
+      i = 2
+    } else if imm == "i32" {
+      // The 32 bits, as a number with a sign.
+      var n = integer(atom(xs[1])) & 0xffffffff
+      if n >= 0x80000000 { n -= 0x100000000 }
+      s(after, n)
+      i = 2
+    } else if imm == "i64" {
+      s(after, integer(atom(xs[1])))
+      i = 2
+    } else if imm == "f64" {
+      let bits = F64(atom(xs[1])).bits()
+      for k in 0 ..< 8 { after.push(bits >> (8 * k) & 0xff) }
+      i = 2
+    } else if imm == "mem" {
+      u(after, op.align)
+      u(after, 0)
+    } else if imm == "memory" {
+      after.push(0x00)
+    } else if imm == "heap" {
+      s(after, .asm.typeIndex(xs[1]))
+      i = 2
+    } else if imm == "field" || imm == "count" {
+      u(after, .asm.typeIndex(xs[1]))
+      u(after, integer(atom(xs[2])))
+      i = 3
+    } else if imm == "bytes" {
+      u(after, .asm.typeIndex(xs[1]))
+      u(after, found(.asm.datas[atom(xs[2])], atom(xs[2])))
+      i = 3
+    } else if imm == "types" {
+      u(after, .asm.typeIndex(xs[1]))
+      u(after, .asm.typeIndex(xs[2]))
+      i = 3
+    } else if imm == "ref" {
+      let target = items(xs[1])
+      .all(xs, 2)
+      .code(if target.count == 3 { op.code + 1 } else { op.code })
+      s(.out, .asm.typeIndex(target[target.count - 1]))
+      return
+    }
+    .all(xs, i)
+    .code(op.code)
+    append(.out, after)
+  }
+
+  // A function's locals and code, without the size that goes before them.
+  fn function(self, p: Pending): [I64] {
+    for n in p.sig.names {
+      if n != "" { .locals[n] = .localCount }
+      .localCount += 1
+    }
+    // `(local $name T)`, the type of each as the binary has it.
+    let xs = p.form
+    var i = p.sig.next
+    let kinds: [Bytes] = []
+    while i < xs.count && head(xs[i]) == "local" {
+      let ls = items(xs[i])
+      if ls.count == 3 && isName(ls[1]) {
+        .locals[atom(ls[1])] = .localCount
+        .localCount += 1
+        let kind: [I64] = []
+        .asm.valType(kind, ls[2])
+        kinds.push(bytes(kind))
+      } else {
+        for j in 1 ..< ls.count {
+          .localCount += 1
+          let kind: [I64] = []
+          .asm.valType(kind, ls[j])
+          kinds.push(bytes(kind))
+        }
+      }
+      i += 1
+    }
+    // Locals of one number type that follow one another are written once,
+    // with how many they are. References could be too, but stage0's
+    // assembler writes each alone, and the two are compared byte for byte.
+    let groups: [I64] = []
+    var groupCount = 0
+    var k = 0
+    while k < kinds.count {
+      var n = 1
+      while kinds[k].count == 1 && k + n < kinds.count &&
+        kinds[k + n] == kinds[k] {
+        n += 1
+      }
+      u(groups, n)
+      for b in kinds[k] { groups.push(b) }
+      groupCount += 1
+      k += n
+    }
+    .labels.push("")
+    .all(xs, i)
+    let body: [I64] = []
+    u(body, groupCount)
+    append(body, groups)
+    append(body, .out)
+    body.push(0x0b)
+    body
+  }
+}
+
+// The wasm binary of a module written as WAT.
+fn assemble(wat: Bytes): Bytes {
+  let reader = Reader { src: wat }
+  let module = reader.read()
+  if head(module) != "module" { fail("this is not a module") }
+  let fields = items(module)
+  let asm = Assembler()
+  bytes(asm.run(fields.slice(1, fields.count)))
+}

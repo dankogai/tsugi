@@ -1,0 +1,6 @@
+type Box<T> { Box(T) }
+type Nest<T> { Flat(T), Deep(Nest<Box<T>>) }
+
+fn main() {
+  let n = Flat(1);
+}

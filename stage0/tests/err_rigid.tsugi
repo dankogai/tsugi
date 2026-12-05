@@ -1,0 +1,5 @@
+fn bad<T>(x: T): Int {
+  x + 1
+}
+
+fn main() {}

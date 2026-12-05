@@ -1,0 +1,7 @@
+type Box<T> { Box(T) }
+
+fn deeper<T>(x: T, n: Int): Int {
+  if n == 0 { 0 } else { deeper(Box(x), n - 1) }
+}
+
+fn main() { print(deeper(1, 3)); }

@@ -1,0 +1,5 @@
+type List<T> { Nil, Cons(T, List<T>) }
+
+fn length(l: List): Int { 0 }
+
+fn main() {}

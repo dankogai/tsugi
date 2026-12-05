@@ -19,24 +19,46 @@ export function fail(pos: Pos, message: string): never {
 }
 
 // Resolved types, produced by the checker.
+//   param  a type parameter of the enclosing generic function or type
+//   meta   an inference variable; `sol` is filled in by unification
 export type Type =
   | { k: "int" }
   | { k: "bool" }
   | { k: "string" }
   | { k: "unit" }
-  | { k: "adt"; name: string };
+  | { k: "adt"; name: string; args: Type[] }
+  | { k: "param"; name: string }
+  | { k: "meta"; id: number; sol?: Type };
 
 export const INT: Type = { k: "int" };
 export const BOOL: Type = { k: "bool" };
 export const STRING: Type = { k: "string" };
 export const UNIT: Type = { k: "unit" };
 
-export function typeEq(a: Type, b: Type): boolean {
-  if (a.k === "adt" && b.k === "adt") return a.name === b.name;
-  return a.k === b.k;
+// Follows solved inference variables to the type they stand for.
+export function prune(t: Type): Type {
+  while (t.k === "meta" && t.sol !== undefined) t = t.sol;
+  return t;
+}
+
+// Replaces type parameters by their bindings in `env`.
+export function subst(t: Type, env: Map<string, Type>): Type {
+  t = prune(t);
+  if (t.k === "param") return env.get(t.name) ?? t;
+  if (t.k === "adt") {
+    return { k: "adt", name: t.name, args: t.args.map((a) => subst(a, env)) };
+  }
+  return t;
+}
+
+export function bind(params: string[], args: Type[]): Map<string, Type> {
+  const env = new Map<string, Type>();
+  for (let i = 0; i < params.length; i++) env.set(params[i], args[i]);
+  return env;
 }
 
 export function showType(t: Type): string {
+  t = prune(t);
   switch (t.k) {
     case "int":
       return "Int";
@@ -47,12 +69,17 @@ export function showType(t: Type): string {
     case "unit":
       return "Unit";
     case "adt":
+      if (t.args.length === 0) return t.name;
+      return t.name + "<" + t.args.map(showType).join(", ") + ">";
+    case "param":
       return t.name;
+    case "meta":
+      return "_";
   }
 }
 
-// A type as written in source; only bare names exist so far.
-export type TypeExpr = { name: string; pos: Pos };
+// A type as written in source.
+export type TypeExpr = { name: string; pos: Pos; args: TypeExpr[] };
 
 // Fields marked "set by the checker" are absent after parsing.
 export type Pattern =
@@ -83,7 +110,8 @@ export type Expr =
     | { k: "bool"; value: boolean }
     | { k: "str"; value: string }
     | { k: "var"; name: string; local?: string }
-    | { k: "call"; name: string; args: Expr[] }
+    // targs: what the callee's type parameters are here (set by the checker)
+    | { k: "call"; name: string; args: Expr[]; targs?: Type[] }
     | { k: "ctor"; name: string; args: Expr[]; adt?: string }
     | { k: "unary"; op: string; e: Expr }
     | { k: "binary"; op: string; l: Expr; r: Expr }
@@ -93,12 +121,19 @@ export type Expr =
   );
 
 export type CtorDecl = { name: string; pos: Pos; fields: TypeExpr[] };
-export type TypeDecl = { name: string; pos: Pos; ctors: CtorDecl[] };
+export type TypeDecl = {
+  name: string;
+  pos: Pos;
+  tparams: TypeParam[];
+  ctors: CtorDecl[];
+};
+export type TypeParam = { name: string; pos: Pos };
 
 export type Param = { name: string; pos: Pos; ty: TypeExpr; local?: string };
 export type FnDecl = {
   name: string;
   pos: Pos;
+  tparams: TypeParam[];
   params: Param[];
   ret?: TypeExpr;
   body: Expr; // always a block

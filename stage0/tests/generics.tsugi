@@ -1,0 +1,107 @@
+// Generic types and functions; every type argument below is inferred.
+type Option<T> {
+  None,
+  Some(T),
+}
+
+type List<T> {
+  Nil,
+  Cons(T, List<T>),
+}
+
+type Pair<A, B> {
+  Pair(A, B),
+}
+
+fn length<T>(l: List<T>): Int {
+  match l {
+    Nil => 0,
+    Cons(_, rest) => 1 + length(rest),
+  }
+}
+
+fn rev_onto<T>(l: List<T>, acc: List<T>): List<T> {
+  match l {
+    Nil => acc,
+    Cons(x, rest) => rev_onto(rest, Cons(x, acc)),
+  }
+}
+
+fn reverse<T>(l: List<T>): List<T> {
+  rev_onto(l, Nil)
+}
+
+fn head<T>(l: List<T>): Option<T> {
+  match l {
+    Nil => None,
+    Cons(x, _) => Some(x),
+  }
+}
+
+fn unwrap_or<T>(o: Option<T>, default: T): T {
+  match o {
+    Some(x) => x,
+    None => default,
+  }
+}
+
+fn swap<A, B>(p: Pair<A, B>): Pair<B, A> {
+  match p {
+    Pair(a, b) => Pair(b, a),
+  }
+}
+
+fn first<A, B>(p: Pair<A, B>): A {
+  match p {
+    Pair(a, _) => a,
+  }
+}
+
+fn zip<A, B>(a: List<A>, b: List<B>): List<Pair<A, B>> {
+  match a {
+    Nil => Nil,
+    Cons(x, xs) =>
+      match b {
+        Nil => Nil,
+        Cons(y, ys) => Cons(Pair(x, y), zip(xs, ys)),
+      },
+  }
+}
+
+fn id<T>(x: T): T {
+  x
+}
+
+fn sum(l: List<Int>): Int {
+  match l {
+    Nil => 0,
+    Cons(x, rest) => x + sum(rest),
+  }
+}
+
+fn main() {
+  let ints = Cons(1, Cons(2, Cons(3, Nil)));
+  let names = Cons("one", Cons("two", Nil));
+  print(length(ints));
+  print(length(names));
+  print(sum(reverse(ints)));
+  print(unwrap_or(head(reverse(ints)), 0));
+  print(unwrap_or(head(reverse(names)), "none"));
+
+  // An annotation is the only place a type argument is ever written.
+  let empty: List<String> = Nil;
+  print(unwrap_or(head(empty), "none"));
+  print(unwrap_or(None, 42));
+
+  let pairs = zip(ints, names);
+  print(length(pairs));
+  print(first(swap(unwrap_or(head(pairs), Pair(0, "zero")))));
+  print(first(unwrap_or(head(reverse(pairs)), Pair(0, "zero"))));
+
+  // Types nest, and generic functions work at Bool and at other generics.
+  let nested = Cons(ints, Cons(Nil, Nil));
+  print(length(nested));
+  print(length(unwrap_or(head(nested), Nil)));
+  print(id(id(true)));
+  print(length(id(Cons(Some(1), Cons(None, Nil)))));
+}

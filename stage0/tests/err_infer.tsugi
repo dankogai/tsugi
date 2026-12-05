@@ -1,0 +1,5 @@
+type Option<T> { None, Some(T) }
+
+fn main() {
+  let x = None;
+}

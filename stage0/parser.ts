@@ -10,6 +10,7 @@ import {
   type Stmt,
   type TypeDecl,
   type TypeExpr,
+  type TypeParam,
 } from "./ast.ts";
 import type { Tok, TokKind } from "./lexer.ts";
 
@@ -63,30 +64,49 @@ export function parse(toks: Tok[]): Program {
 
   function typeExpr(): TypeExpr {
     const t = expect("upper", undefined, "a type name");
-    return { name: t.text, pos: t.pos };
+    const args = at("op", "<") ? list("<", ">", typeExpr) : [];
+    return { name: t.text, pos: t.pos, args };
+  }
+
+  // Optional `<A, B>` after the name of a generic type or function.
+  function typeParams(): TypeParam[] {
+    if (!at("op", "<")) return [];
+    return list("<", ">", (): TypeParam => {
+      const t = expect("upper", undefined, "a type parameter name");
+      return { name: t.text, pos: t.pos };
+    });
   }
 
   function typeDecl(): TypeDecl {
     const pos = expect("kw", "type", "`type`").pos;
     const name = expect("upper", undefined, "a type name").text;
+    const tparams = typeParams();
     const ctors = list("{", "}", (): CtorDecl => {
       const c = expect("upper", undefined, "a constructor name");
       const fields = at("op", "(") ? list("(", ")", typeExpr) : [];
       return { name: c.text, pos: c.pos, fields };
     });
-    return { name, pos, ctors };
+    return { name, pos, tparams, ctors };
   }
 
   function fnDecl(): FnDecl {
     expect("kw", "fn", "`fn`");
     const name = expect("lower", undefined, "a function name");
+    const tparams = typeParams();
     const params = list("(", ")", (): Param => {
       const p = expect("lower", undefined, "a parameter name");
       op(":");
       return { name: p.text, pos: p.pos, ty: typeExpr() };
     });
     const ret = accept(":") ? typeExpr() : undefined;
-    return { name: name.text, pos: name.pos, params, ret, body: block() };
+    return {
+      name: name.text,
+      pos: name.pos,
+      tparams,
+      params,
+      ret,
+      body: block(),
+    };
   }
 
   function block(): Expr {

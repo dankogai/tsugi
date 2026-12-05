@@ -30,6 +30,9 @@ fn main() {
   through an AOT runtime, not from hand-written arm64/amd64 backends.
 - **WasmGC for memory.** ADT values are GC structs; there is no collector or
   shadow stack in the runtime.
+- **Generics by monomorphization.** Each instantiation of a generic function
+  or type that is reachable from `main` is compiled as its own copy, so no
+  value is ever boxed. The price is that polymorphic recursion is rejected.
 - **No C FFI.** The outside world is reached through WASI and host imports.
 - **Self-hosting early.** `stage0/` is a throwaway bootstrap compiler. Once
   tsugi can compile itself, the self-compiled `.wasm` becomes the bootstrap
@@ -54,8 +57,8 @@ deno task test                            # golden tests in tests/
 | ------------ | ------------------------------------------------------ |
 | `lexer.ts`   | source text to tokens                                  |
 | `parser.ts`  | tokens to AST (`ast.ts`), recursive descent            |
-| `check.ts`   | name resolution, type checking, match exhaustiveness   |
-| `emit.ts`    | checked AST to WAT                                     |
+| `check.ts`   | name resolution, type inference, match exhaustiveness  |
+| `emit.ts`    | checked AST to WAT, monomorphizing generics            |
 | `runtime.ts` | hand-written WAT prelude: strings and `print` via WASI |
 | `compile.ts` | the pipeline, plus a minimal WASI host for running     |
 
@@ -63,6 +66,10 @@ deno task test                            # golden tests in tests/
 
 - `Int` (64-bit), `Bool`, `String` (UTF-8 bytes)
 - functions with typed parameters; `let` with inferred or annotated type
+- generic types and functions (`type List<T> { Nil, Cons(T, List<T>) }`,
+  `fn length<T>(l: List<T>): Int`); type arguments are always inferred, and
+  an annotation such as `let xs: List<Int> = Nil;` settles the rare case
+  where nothing else does
 - blocks, `if`/`else` and `match` as expressions
 - ADTs with positional fields; nested, literal and wildcard patterns
 - arithmetic, comparison and short-circuit boolean operators
@@ -70,7 +77,8 @@ deno task test                            # golden tests in tests/
 
 ### Not yet
 
-- generics, and inference beyond `let`
+- first-class functions and closures, so no `map` or `filter` yet
+- constraints on type parameters (traits / type classes)
 - loops, mutation, early `return`
 - string operations (concatenation, indexing, comparison), arrays
 - records with named fields, modules

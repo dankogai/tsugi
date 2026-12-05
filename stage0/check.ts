@@ -1,9 +1,16 @@
 // Name resolution and type checking. Annotates the AST in place: every
-// expression gets `ty`, and every binding gets a `local` name that is unique
-// within its function, so the emitter never has to think about scopes.
+// expression gets `ty`, every binding gets a `local` name that is unique
+// within its function, and every call gets the type arguments it was
+// inferred to use.
+//
+// Type arguments are never written at use sites. Each use of a generic
+// function or constructor gets fresh inference variables, which unification
+// solves from the surrounding code; whatever is still unsolved at the end of
+// a function is an error asking for an annotation.
 
 import {
   type Arm,
+  bind,
   BOOL,
   type Expr,
   fail,
@@ -12,17 +19,25 @@ import {
   type Pattern,
   type Pos,
   type Program,
+  prune,
   showType,
   STRING,
+  subst,
   type Type,
-  typeEq,
   type TypeExpr,
+  type TypeParam,
   UNIT,
 } from "./ast.ts";
 
+// Field, parameter and return types mention type parameters as `param`.
 export type CtorInfo = { name: string; adt: string; fields: Type[] };
-export type AdtInfo = { name: string; ctors: CtorInfo[] };
-export type FnSig = { params: Type[]; ret: Type };
+export type AdtInfo = {
+  name: string;
+  pos: Pos;
+  params: string[];
+  ctors: CtorInfo[];
+};
+export type FnSig = { tparams: string[]; params: Type[]; ret: Type };
 export type Info = {
   adts: Map<string, AdtInfo>;
   ctors: Map<string, CtorInfo>;
@@ -36,18 +51,95 @@ const BUILTIN_TYPES = ["Int", "Bool", "String"];
 const BUILTIN_FNS = ["print"];
 const INT_MAX = 9223372036854775807n;
 
-function resolveType(info: Info, t: TypeExpr): Type {
-  if (t.name === "Int") return INT;
-  if (t.name === "Bool") return BOOL;
-  if (t.name === "String") return STRING;
-  if (info.adts.has(t.name)) return { k: "adt", name: t.name };
-  return fail(t.pos, "unknown type `" + t.name + "`");
+let metaCount = 0;
+
+function fresh(): Type {
+  return { k: "meta", id: metaCount++ };
+}
+
+function occurs(meta: Type, t: Type): boolean {
+  t = prune(t);
+  if (t === meta) return true;
+  return t.k === "adt" && t.args.some((a) => occurs(meta, a));
+}
+
+// Makes `a` and `b` the same type by solving inference variables, or
+// returns false if that is impossible.
+function unify(a: Type, b: Type): boolean {
+  a = prune(a);
+  b = prune(b);
+  if (a === b) return true;
+  if (a.k === "meta") {
+    if (occurs(a, b)) return false;
+    a.sol = b;
+    return true;
+  }
+  if (b.k === "meta") return unify(b, a);
+  if (a.k === "adt" && b.k === "adt") {
+    if (a.name !== b.name) return false;
+    for (let i = 0; i < a.args.length; i++) {
+      if (!unify(a.args[i], b.args[i])) return false;
+    }
+    return true;
+  }
+  if (a.k === "param" && b.k === "param") return a.name === b.name;
+  return a.k === b.k && a.k !== "adt" && a.k !== "param";
+}
+
+// The fully solved form of `t`; fails if inference left a gap.
+function zonk(t: Type, pos: Pos): Type {
+  t = prune(t);
+  if (t.k === "meta") {
+    fail(pos, "cannot infer a type here; add a type annotation");
+  }
+  if (t.k !== "adt") return t;
+  const args = t.args.map((a) => zonk(a, pos));
+  if (args.some((a) => a.k === "unit")) {
+    fail(pos, "Unit cannot be used as a type argument");
+  }
+  return { k: "adt", name: t.name, args };
+}
+
+function typeParams(tparams: TypeParam[], info: Info): string[] {
+  const names: string[] = [];
+  for (const p of tparams) {
+    if (BUILTIN_TYPES.includes(p.name) || info.adts.has(p.name)) {
+      fail(p.pos, "type parameter `" + p.name + "` shadows a type");
+    }
+    if (names.includes(p.name)) {
+      fail(p.pos, "type parameter `" + p.name + "` is defined twice");
+    }
+    names.push(p.name);
+  }
+  return names;
+}
+
+function resolveType(info: Info, tparams: string[], t: TypeExpr): Type {
+  let arity = 0;
+  let ty: Type;
+  if (tparams.includes(t.name)) ty = { k: "param", name: t.name };
+  else if (t.name === "Int") ty = INT;
+  else if (t.name === "Bool") ty = BOOL;
+  else if (t.name === "String") ty = STRING;
+  else {
+    const adt = info.adts.get(t.name);
+    if (adt === undefined) fail(t.pos, "unknown type `" + t.name + "`");
+    arity = adt.params.length;
+    const args = t.args.map((a) => resolveType(info, tparams, a));
+    ty = { k: "adt", name: t.name, args };
+  }
+  if (t.args.length !== arity) {
+    fail(
+      t.pos,
+      "`" + t.name + "` takes " + arity + " type argument(s), found " +
+        t.args.length,
+    );
+  }
+  return ty;
 }
 
 export function check(program: Program): Info {
   const info: Info = { adts: new Map(), ctors: new Map(), fns: new Map() };
-
-  const resolve = (t: TypeExpr) => resolveType(info, t);
 
   // Declare every type name first so constructors can refer to any of them.
   for (const d of program.types) {
@@ -57,7 +149,10 @@ export function check(program: Program): Info {
     if (info.adts.has(d.name)) {
       fail(d.pos, "type `" + d.name + "` is defined twice");
     }
-    info.adts.set(d.name, { name: d.name, ctors: [] });
+    info.adts.set(d.name, { name: d.name, pos: d.pos, params: [], ctors: [] });
+  }
+  for (const d of program.types) {
+    info.adts.get(d.name)!.params = typeParams(d.tparams, info);
   }
   for (const d of program.types) {
     const adt = info.adts.get(d.name)!;
@@ -68,7 +163,8 @@ export function check(program: Program): Info {
       if (info.ctors.has(c.name)) {
         fail(c.pos, "constructor `" + c.name + "` is defined twice");
       }
-      const ctor = { name: c.name, adt: d.name, fields: c.fields.map(resolve) };
+      const fields = c.fields.map((t) => resolveType(info, adt.params, t));
+      const ctor = { name: c.name, adt: d.name, fields };
       info.ctors.set(c.name, ctor);
       adt.ctors.push(ctor);
     }
@@ -80,16 +176,21 @@ export function check(program: Program): Info {
     if (info.fns.has(f.name)) {
       fail(f.pos, "function `" + f.name + "` is defined twice");
     }
+    const tparams = typeParams(f.tparams, info);
     info.fns.set(f.name, {
-      params: f.params.map((p) => resolve(p.ty)),
-      ret: f.ret ? resolve(f.ret) : UNIT,
+      tparams,
+      params: f.params.map((p) => resolveType(info, tparams, p.ty)),
+      ret: f.ret ? resolveType(info, tparams, f.ret) : UNIT,
     });
   }
   for (const f of program.fns) checkFn(f, info);
 
   const main = info.fns.get("main");
   if (main === undefined) fail({ line: 1, col: 1 }, "no `main` function");
-  if (main.params.length !== 0 || main.ret.k !== "unit") {
+  if (
+    main.tparams.length !== 0 || main.params.length !== 0 ||
+    main.ret.k !== "unit"
+  ) {
     const pos = program.fns.find((f) => f.name === "main")!.pos;
     fail(pos, "`main` must take no parameters and return nothing");
   }
@@ -100,10 +201,12 @@ function checkFn(f: FnDecl, info: Info) {
   const sig = info.fns.get(f.name)!;
   const scopes: Scope[] = [new Map()];
   const used = new Map<string, number>();
+  // Every expression checked, so their types can be finalized at the end.
+  const typed: Expr[] = [];
 
   // Returns a wasm local name that no other binding in this function has.
   function declare(name: string, ty: Type, pos: Pos): string {
-    if (ty.k === "unit") fail(pos, "cannot bind a value of type Unit");
+    if (prune(ty).k === "unit") fail(pos, "cannot bind a value of type Unit");
     const n = used.get(name) ?? 0;
     used.set(name, n + 1);
     const local = n === 0 ? name : name + "." + n;
@@ -121,7 +224,7 @@ function checkFn(f: FnDecl, info: Info) {
 
   function expect(e: Expr, want: Type, what: string) {
     const got = expr(e);
-    if (!typeEq(got, want)) {
+    if (!unify(got, want)) {
       fail(
         e.pos,
         what + " must be " + showType(want) + ", found " + showType(got),
@@ -144,6 +247,7 @@ function checkFn(f: FnDecl, info: Info) {
   function expr(e: Expr): Type {
     const ty = exprInner(e);
     e.ty = ty;
+    typed.push(e);
     return ty;
   }
 
@@ -164,25 +268,38 @@ function checkFn(f: FnDecl, info: Info) {
       case "call": {
         if (e.name === "print") {
           if (e.args.length !== 1) fail(e.pos, "`print` takes 1 argument");
-          const t = expr(e.args[0]);
+          const t = prune(expr(e.args[0]));
+          if (t.k === "meta") {
+            fail(e.args[0].pos, "cannot infer the type of this argument");
+          }
           if (t.k !== "int" && t.k !== "bool" && t.k !== "string") {
             fail(e.args[0].pos, "cannot print a value of type " + showType(t));
           }
           return UNIT;
         }
-        const sig = info.fns.get(e.name);
-        if (sig === undefined) fail(e.pos, "unknown function `" + e.name + "`");
-        args(e.pos, "`" + e.name + "`", e.args, sig.params);
-        return sig.ret;
+        const callee = info.fns.get(e.name);
+        if (callee === undefined) {
+          fail(e.pos, "unknown function `" + e.name + "`");
+        }
+        const targs = callee.tparams.map(fresh);
+        const env = bind(callee.tparams, targs);
+        const params = callee.params.map((t) => subst(t, env));
+        args(e.pos, "`" + e.name + "`", e.args, params);
+        e.targs = targs;
+        return subst(callee.ret, env);
       }
       case "ctor": {
         const c = info.ctors.get(e.name);
         if (c === undefined) {
           fail(e.pos, "unknown constructor `" + e.name + "`");
         }
-        args(e.pos, "`" + e.name + "`", e.args, c.fields);
+        const adt = info.adts.get(c.adt)!;
+        const targs = adt.params.map(fresh);
+        const env = bind(adt.params, targs);
+        const fields = c.fields.map((t) => subst(t, env));
+        args(e.pos, "`" + e.name + "`", e.args, fields);
         e.adt = c.adt;
-        return { k: "adt", name: c.adt };
+        return { k: "adt", name: c.adt, args: targs };
       }
       case "unary":
         if (e.op === "-") {
@@ -200,10 +317,14 @@ function checkFn(f: FnDecl, info: Info) {
         }
         if (e.op === "==" || e.op === "!=") {
           const l = expr(e.l);
-          if (l.k !== "int" && l.k !== "bool") {
-            fail(e.pos, "`" + e.op + "` is not defined for " + showType(l));
-          }
           expect(e.r, l, what);
+          const t = prune(l);
+          if (t.k === "meta") {
+            fail(e.pos, "cannot infer the operand type of `" + e.op + "`");
+          }
+          if (t.k !== "int" && t.k !== "bool") {
+            fail(e.pos, "`" + e.op + "` is not defined for " + showType(t));
+          }
           return BOOL;
         }
         expect(e.l, INT, what);
@@ -214,7 +335,7 @@ function checkFn(f: FnDecl, info: Info) {
         expect(e.cond, BOOL, "`if` condition");
         const then = expr(e.then);
         if (e.else === undefined) {
-          if (then.k !== "unit") {
+          if (!unify(then, UNIT)) {
             fail(e.pos, "`if` without `else` cannot produce a value");
           }
           return UNIT;
@@ -224,12 +345,6 @@ function checkFn(f: FnDecl, info: Info) {
       }
       case "match": {
         const scrut = expr(e.scrut);
-        if (scrut.k === "unit" || scrut.k === "string") {
-          fail(
-            e.scrut.pos,
-            "cannot match on a value of type " + showType(scrut),
-          );
-        }
         if (e.arms.length === 0) fail(e.pos, "`match` has no arms");
         let result: Type | undefined = undefined;
         for (const arm of e.arms) {
@@ -239,7 +354,11 @@ function checkFn(f: FnDecl, info: Info) {
           else expect(arm.body, result, "`match` arm");
           scopes.pop();
         }
-        exhaustive(e.pos, e.arms, scrut);
+        const t = prune(scrut);
+        if (t.k === "unit" || t.k === "string") {
+          fail(e.scrut.pos, "cannot match on a value of type " + showType(t));
+        }
+        exhaustive(e.pos, e.arms, t);
         return result!;
       }
       case "block": {
@@ -248,8 +367,8 @@ function checkFn(f: FnDecl, info: Info) {
           if (s.k === "let") {
             const t = expr(s.init);
             if (s.ann !== undefined) {
-              const want = resolveType(info, s.ann);
-              if (!typeEq(t, want)) {
+              const want = resolveType(info, sig.tparams, s.ann);
+              if (!unify(t, want)) {
                 fail(
                   s.init.pos,
                   "`" + s.name + "` is declared " + showType(want) +
@@ -260,7 +379,7 @@ function checkFn(f: FnDecl, info: Info) {
             s.local = declare(s.name, t, s.pos);
           } else {
             const t = expr(s.e);
-            if (!s.semi && t.k !== "unit") {
+            if (!s.semi && !unify(t, UNIT)) {
               fail(s.pos, "unused value of type " + showType(t) + "; add `;`");
             }
           }
@@ -284,12 +403,12 @@ function checkFn(f: FnDecl, info: Info) {
         p.local = declare(p.name, ty, p.pos);
         return;
       case "int":
-        if (ty.k !== "int") {
+        if (!unify(ty, INT)) {
           fail(p.pos, "integer pattern cannot match " + showType(ty));
         }
         return;
       case "bool":
-        if (ty.k !== "bool") {
+        if (!unify(ty, BOOL)) {
           fail(p.pos, "boolean pattern cannot match " + showType(ty));
         }
         return;
@@ -298,7 +417,9 @@ function checkFn(f: FnDecl, info: Info) {
         if (c === undefined) {
           fail(p.pos, "unknown constructor `" + p.name + "`");
         }
-        if (ty.k !== "adt" || ty.name !== c.adt) {
+        const adt = info.adts.get(c.adt)!;
+        const targs = adt.params.map(fresh);
+        if (!unify(ty, { k: "adt", name: c.adt, args: targs })) {
           fail(p.pos, "`" + p.name + "` cannot match " + showType(ty));
         }
         if (p.args.length !== c.fields.length) {
@@ -309,8 +430,9 @@ function checkFn(f: FnDecl, info: Info) {
           );
         }
         p.adt = c.adt;
+        const env = bind(adt.params, targs);
         for (let i = 0; i < p.args.length; i++) {
-          pattern(p.args[i], c.fields[i], seen);
+          pattern(p.args[i], subst(c.fields[i], env), seen);
         }
         return;
       }
@@ -353,11 +475,22 @@ function checkFn(f: FnDecl, info: Info) {
     p.local = declare(p.name, sig.params[i], p.pos);
   }
   const got = expr(f.body);
-  if (!typeEq(got, sig.ret)) {
+  if (!unify(got, sig.ret)) {
     fail(
       f.pos,
       "`" + f.name + "` must return " + showType(sig.ret) + ", found " +
         showType(got),
     );
+  }
+
+  // Inference is per function: everything must be solved by now.
+  for (const e of typed) {
+    e.ty = zonk(e.ty!, e.pos);
+    if (e.k === "call" && e.targs !== undefined) {
+      e.targs = e.targs.map((t) => zonk(t, e.pos));
+      if (e.targs.some((t) => t.k === "unit")) {
+        fail(e.pos, "Unit cannot be used as a type argument");
+      }
+    }
   }
 }

@@ -192,20 +192,25 @@ The runtime is whatever every program needs that is not the program. It has
 two parts.
 
 **`runtime.ts`** holds hand-written WebAssembly text: the `$Bytes` type, the
-WASI import, `print` for integers and bytes, and `.hex` for floats. WASI
-preview 1 speaks only linear memory, so output is copied out of GC arrays
-through one page of scratch memory:
+WASI imports, `print` for integers and bytes, `.hex` for floats, and reading
+from a file descriptor, opening a file and fetching the command line. WASI
+preview 1 speaks only linear memory, so bytes are copied between GC arrays
+and the outside through one page of scratch memory:
 
 | Offset   | Use                                           |
 | -------- | --------------------------------------------- |
 | 0..8     | the iovec `{ pointer, length }` for `fd_write` |
-| 8..12    | where `fd_write` reports bytes written        |
-| 16..     | the output buffer; `print` of an integer builds its digits here |
+| 8..12    | where WASI reports bytes written or read, or a new descriptor |
+| 16..     | the buffer for output, input and paths; `print` of an integer builds its digits here |
 | 64..     | where `.hex` assembles its text               |
 
+The command line is fetched once, into pages added for it.
+
 **`core.tsugi`** holds the parts written in tsugi: the standard traits `Eq`,
-`Ord` and `Show` with their impls for the built-in types, printing a float in
-decimal, and reading one from text. Both need exact arithmetic on integers of
+`Ord` and `Show` with their impls for the built-in types, `Option`, `input`,
+`args` and `read_file`, printing a float in decimal, and reading one from
+text. A few functions of the hand-written runtime (`read_fd`, `open`, `arg`
+and so on) can be called from `core.tsugi` and nowhere else. Both need exact arithmetic on integers of
 hundreds of digits, which is far easier to write and to check in tsugi than
 in WebAssembly text. It is also the first tsugi code the compiler depends on.
 
@@ -217,7 +222,8 @@ in WebAssembly text. It is also the first tsugi code the compiler depends on.
   power of two, whose leading 55 bits are then rounded once.
 
 `compile.ts` also contains the smallest WASI host that can run a program
-under Deno: an `fd_write` that hands bytes to a callback.
+under Deno: output, standard input, the command line and whole files, each
+supplied by the caller as a function.
 
 ## Tests
 
@@ -228,6 +234,9 @@ under Deno: an `fd_write` that hands bytes to a callback.
 | `NAME.tsugi` and `NAME.out`          | must compile, run, and print exactly `NAME.out` |
 | `NAME.tsugi` and `NAME.err`          | must fail to compile with exactly that message  |
 | `NAME/main.tsugi` and `NAME.out` or `.err` | the same, for a program of several modules |
+| `NAME.in`, `NAME.args`               | optional: standard input, and arguments one per line |
+
+A test program's `read_file` reads from `tests/`.
 
 To add a test, write the program and the expected output or error. Tests of
 errors are named `err_*`. `deno task check` type-checks the compiler itself.

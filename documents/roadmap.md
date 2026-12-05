@@ -8,11 +8,13 @@ each section is rough priority.
 Self-hosting is the first real milestone, and it is blocked on a few things a
 compiler cannot do without.
 
-- **Reading input.** A program can only write to standard output. A compiler
-  must read source files and its command line, which means more of WASI:
-  arguments, opening and reading files, writing files, an exit status.
+- **Writing files, and failing.** A program reads standard input, its
+  command line and files, but writes only to standard output. A compiler
+  must also write a file, write to standard error, and end with an exit
+  status.
 - **A map type.** Symbol tables want one. `Eq` and `Ord` are enough for a
   tree; a hash table also needs a hashing trait.
+- **Reading a line at a time**, for programs that talk to someone.
 - **Text utilities.** Searching and splitting bytes, and reading an integer
   from text. (`show` already turns numbers into `Bytes`.)
 

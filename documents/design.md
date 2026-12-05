@@ -111,6 +111,18 @@ nothing else about.
   is a number, `Bool` or `Bytes`, the compiler emits the instruction, in each
   copy of a generic function as well.
 
+## Input comes whole
+
+`input()` is all of standard input and `read_file(path)` all of a file.
+
+- It is what a compiler, a filter or a test wants, and it needs no notion of
+  an open file, a buffer or a position in the language.
+- A file that cannot be read is not a mistake in the program, so it does not
+  trap: `read_file` returns an `Option`, and the program must say what
+  happens when it is `None`.
+- `Option<T>` is declared in tsugi like any other type. The standard names
+  are ordinary declarations that every file can see, not keywords.
+
 ## Closures capture by value
 
 A function value is a small GC struct: a reference to its code, and a copy of

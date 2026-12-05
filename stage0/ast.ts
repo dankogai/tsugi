@@ -97,9 +97,12 @@ export function showType(t: Type): string {
       return "Array<" + showType(t.elem) + ">";
     case "unit":
       return "Unit";
-    case "adt":
-      if (t.args.length === 0) return t.name;
-      return t.name + "<" + t.args.map(showType).join(", ") + ">";
+    case "adt": {
+      // The standard types are known by their bare names.
+      const name = t.name.startsWith("core.") ? t.name.slice(5) : t.name;
+      if (t.args.length === 0) return name;
+      return name + "<" + t.args.map(showType).join(", ") + ">";
+    }
     case "fn": {
       const ret = prune(t.ret).k === "unit" ? "" : ": " + showType(t.ret);
       return "fn(" + t.params.map(showType).join(", ") + ")" + ret;

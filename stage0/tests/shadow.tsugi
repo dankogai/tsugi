@@ -1,0 +1,16 @@
+// A file's own names win over the standard ones.
+type Option { None, Some(I64), Many }
+
+fn args(): I64 { 7 }
+
+fn input(): Bytes { "mine" }
+
+fn main() {
+  print(args());
+  print(input());
+  match Some(1) {
+    Many => print("many"),
+    Some(n) => print(n),
+    None => print("none"),
+  }
+}

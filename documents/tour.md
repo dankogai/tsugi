@@ -484,6 +484,62 @@ Arrays, `Bytes` and records are references: assigning one to another name
 does not copy it, and a change made through one name is visible through the
 other.
 
+## Input
+
+A program reads three things: standard input, its command line, and files.
+
+```tsugi
+fn count_lines(text: Bytes): I64 {
+  var n = 0;
+  var i = 0;
+  while i < len(text) {
+    if text[i] == 10 { n = n + 1; }
+    i = i + 1;
+  }
+  n
+}
+
+fn main() {
+  let names = args();
+  if len(names) == 0 {
+    print(count_lines(input()));
+    return;
+  }
+  var i = 0;
+  while i < len(names) {
+    match read_file(names[i]) {
+      Some(text) => print(names[i] ++ ": " ++ show(count_lines(text))),
+      None => print(names[i] ++ ": cannot read"),
+    }
+    i = i + 1;
+  }
+}
+```
+
+```bash
+printf 'a\nb\n' | deno task tsugi0 run count.tsugi
+```
+
+```text
+2
+```
+
+```bash
+deno task tsugi0 run count.tsugi main.ts nothing.txt
+```
+
+```text
+main.ts: 64
+nothing.txt: cannot read
+```
+
+- `input()` is everything left on standard input, as `Bytes`.
+- `args()` is the command line as an `Array<Bytes>`, without the program's
+  own name.
+- `read_file(path)` is an `Option<Bytes>`: `Some(contents)`, or `None` if
+  the file cannot be read. `Option<T>` is a standard type, declared as
+  `type Option<T> { None, Some(T) }`.
+
 ## Modules
 
 Every file is a module. `import` brings in another file from the same
@@ -534,4 +590,4 @@ fn main() {
 - [numbers.md](numbers.md) covers integers, floats and how floats are
   written and read as text.
 - [roadmap.md](roadmap.md) lists what tsugi does not have yet. The big ones
-  are reading input, a Unicode `String`, and `for` loops.
+  are writing files, a Unicode `String`, and `for` loops.

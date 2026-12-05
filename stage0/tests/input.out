@@ -1,0 +1,15 @@
+30
+[first line, second, , UTF-8: 次]
+0
+3
+[one, two words, 次]
+true
+no such file
+Some(one
+two words
+次
+)
+true
+None
+true
+true

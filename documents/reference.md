@@ -381,6 +381,35 @@ its [`Show`](#standard-traits) impl has it.
 These names cannot be redefined, though a local variable may hide one. They
 are not values: `print` can be called but not passed.
 
+## Standard library
+
+Besides the [standard traits](#standard-traits), these are declared for
+every program and used without a module name:
+
+```
+type Option<T> { None, Some(T) }
+```
+
+`Option<T>` implements `Eq` when `T` does, and `Show` likewise, as `None` or
+`Some(x)`.
+
+| Function          | Result           | Does                                                              |
+| ----------------- | ---------------- | ----------------------------------------------------------------- |
+| `input()`         | `Bytes`          | reads standard input to its end; what had not been read before    |
+| `args()`          | `Array<Bytes>`   | the command line, without the program's name                      |
+| `read_file(path)` | `Option<Bytes>`  | the whole file at `path` (a `Bytes`), or `None` if it cannot be read |
+
+- `input()` returns when input ends, so a second call gives empty `Bytes`.
+  There is no reading line by line.
+- A path is handed to the host as it is. Under WASI it is looked up in the
+  first directory the host has opened for the program; under stage0's own
+  `run` it means what it would to the shell.
+- Nothing is decoded: input, arguments and files are the bytes they are.
+
+Unlike the built-in functions these are ordinary functions and types. They
+can be passed as values, and a file that declares something of the same
+name means its own within that file.
+
 ## Traps
 
 Some mistakes cannot be caught by the compiler and stop the program when they
@@ -425,12 +454,13 @@ does not fit wraps around. Float arithmetic never traps; it yields `inf` or
 From the `stage0` directory:
 
 ```bash
-deno task tsugi0 run   FILE.tsugi          # compile and run
+deno task tsugi0 run   FILE.tsugi [ARG...] # compile and run, with arguments
 deno task tsugi0 wat   FILE.tsugi          # print the WebAssembly text
 deno task tsugi0 build FILE.tsugi [OUT]    # write FILE.wasm, or OUT
 ```
 
 An error is reported as `file:line:column: error: message`, and compilation
-stops at the first one. The compiled module imports `fd_write` from
+stops at the first one. The compiled module imports `fd_write`, `fd_read`,
+`fd_close`, `path_open`, `args_sizes_get` and `args_get` from
 `wasi_snapshot_preview1`, exports `_start` and `memory`, and needs a runtime
 with the WebAssembly garbage collection proposal.

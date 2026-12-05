@@ -514,6 +514,9 @@ export function emit(program: Program, info: Info): string {
           if (e.direct === "%float_bits") {
             return "(i64.reinterpret_f64" + args + ")";
           }
+          if (e.direct.startsWith("%")) {
+            return "(call $%rt." + e.direct.slice(1) + args + ")";
+          }
           if (e.direct !== "print") {
             const targs = e.targs!.map((t) => subst(t, w.env));
             return "(call " + fnRef(e.direct, targs, e.pos) + args + ")";

@@ -2,6 +2,9 @@
 // when NAME is a directory (a program made of several modules), then:
 //   tests/NAME.out  the program must run and print exactly this
 //   tests/NAME.err  compilation must fail with exactly this message
+// A program that runs gets tests/NAME.in as its standard input and the lines
+// of tests/NAME.args as its command line, where those exist, and reads files
+// from tests/.
 
 import { CompileError } from "./ast.ts";
 import { compileToWasm, formatError, run } from "./compile.ts";
@@ -53,7 +56,27 @@ for (const name of names) {
     }
     const chunks: string[] = [];
     const decoder = new TextDecoder();
-    run(wasm, (bytes) => chunks.push(decoder.decode(bytes, { stream: true })));
+    const stdin = new TextEncoder().encode(read(base + ".in") ?? "");
+    let at = 0;
+    run(wasm, {
+      write: (bytes) => chunks.push(decoder.decode(bytes, { stream: true })),
+      args: [name].concat(
+        (read(base + ".args") ?? "").split("\n").slice(0, -1),
+      ),
+      stdin: (into) => {
+        const n = Math.min(into.length, stdin.length - at);
+        into.set(stdin.subarray(at, at + n));
+        at += n;
+        return n;
+      },
+      readFile: (path) => {
+        try {
+          return Deno.readFileSync(new URL(path, dir));
+        } catch (_) {
+          return undefined;
+        }
+      },
+    });
     equal(chunks.join(""), out);
   });
 }

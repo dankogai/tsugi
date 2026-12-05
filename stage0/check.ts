@@ -243,15 +243,45 @@ function typeParams(tparams: TypeParam[], info: Info, mod: Module): string[] {
   return names;
 }
 
-function traitName(info: Info, mod: Module, ref: TraitRef): string {
-  const full = fullName(mod, ref.mod, ref.name, ref.pos);
-  // The standard traits, which live in `core`, need no module name.
-  if (
-    ref.mod === undefined && !info.traits.has(full) &&
-    info.traits.has("core." + ref.name)
-  ) {
-    return "core." + ref.name;
+// As fullName, for the kinds of thing `core` has standard ones of: a bare
+// name that the module itself does not define means core's, if `has` it.
+function standard(
+  mod: Module,
+  q: string | undefined,
+  name: string,
+  pos: Pos,
+  has: (full: string) => boolean,
+): string {
+  const full = fullName(mod, q, name, pos);
+  if (q === undefined && !has(full) && has("core." + name)) {
+    return "core." + name;
   }
+  return full;
+}
+
+// Functions of `core` that every module can call by their bare name, along
+// with the functions of core's traits.
+const STANDARD_FNS = ["input", "args", "read_file"];
+
+// What core.tsugi alone may call: functions of the hand-written runtime.
+const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
+  float_bits: { params: [FLOAT], ret: INT },
+  read_fd: { params: [INT], ret: BYTES },
+  read_ok: { params: [], ret: BOOL },
+  open: { params: [BYTES], ret: INT },
+  close: { params: [INT], ret: UNIT },
+  arg_count: { params: [], ret: INT },
+  arg: { params: [INT], ret: BYTES },
+};
+
+function traitName(info: Info, mod: Module, ref: TraitRef): string {
+  const full = standard(
+    mod,
+    ref.mod,
+    ref.name,
+    ref.pos,
+    (n) => info.traits.has(n),
+  );
   if (!info.traits.has(full)) {
     fail(ref.pos, "unknown trait `" + ref.name + "`");
   }
@@ -284,7 +314,7 @@ function resolveType(
     if (t.args.length !== 0) fail(t.pos, "`Self` takes no type arguments");
     return selfType;
   }
-  const full = fullName(mod, t.mod, t.name, t.pos);
+  const full = standard(mod, t.mod, t.name, t.pos, (n) => info.adts.has(n));
   const shown = t.mod === undefined ? t.name : full;
   if (t.mod !== undefined) {
     const adt = info.adts.get(full);
@@ -683,7 +713,9 @@ function checkFn(f: FnDecl, info: Info) {
   function own(name: string): string {
     const full = qualify(mod.name, name);
     if (
-      !info.fns.has(full) && info.fns.get("core." + name)?.method !== undefined
+      !info.fns.has(full) &&
+      (STANDARD_FNS.includes(name) ||
+        info.fns.get("core." + name)?.method !== undefined)
     ) {
       return "core." + name;
     }
@@ -849,11 +881,14 @@ function checkFn(f: FnDecl, info: Info) {
           e.direct = name;
           return UNIT;
         }
-        // Only for core.tsugi: the bits of a Float64.
-        if (name === "core.float_bits") {
-          args(e.pos, "`float_bits`", e.args, [FLOAT]);
-          e.direct = "%float_bits";
-          return INT;
+        if (name !== undefined && name.startsWith("core.")) {
+          const short = name.slice(5);
+          const intrinsic = INTRINSICS[short];
+          if (intrinsic !== undefined && mod.name === "core") {
+            args(e.pos, "`" + short + "`", e.args, intrinsic.params);
+            e.direct = "%" + short;
+            return intrinsic.ret;
+          }
         }
         if (name === "len" || name === "slice") {
           const n = name === "len" ? 1 : 3;
@@ -972,7 +1007,13 @@ function checkFn(f: FnDecl, info: Info) {
           e.conv = "Int64";
           return INT;
         }
-        const full = fullName(mod, e.mod, e.name, e.pos);
+        const full = standard(
+          mod,
+          e.mod,
+          e.name,
+          e.pos,
+          (n) => info.ctors.has(n),
+        );
         const c = info.ctors.get(full);
         if (c === undefined) {
           fail(e.pos, "unknown constructor `" + e.name + "`");
@@ -1221,7 +1262,13 @@ function checkFn(f: FnDecl, info: Info) {
         }
         return;
       case "ctor": {
-        const full = fullName(mod, p.mod, p.name, p.pos);
+        const full = standard(
+          mod,
+          p.mod,
+          p.name,
+          p.pos,
+          (n) => info.ctors.has(n),
+        );
         const c = info.ctors.get(full);
         if (c === undefined) {
           fail(p.pos, "unknown constructor `" + p.name + "`");

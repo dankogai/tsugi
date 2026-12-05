@@ -103,6 +103,50 @@ impl<T: Show> Show for Array<T> {
   }
 }
 
+// ---- Option, and reading input ----
+
+// A value that may be missing.
+type Option<T> { None, Some(T) }
+
+impl<T: Eq> Eq for Option<T> {
+  fn eq(a: Option<T>, b: Option<T>): Bool {
+    match a {
+      None => match b { None => true, Some(_) => false },
+      Some(x) => match b { None => false, Some(y) => x == y },
+    }
+  }
+}
+
+impl<T: Show> Show for Option<T> {
+  fn show(o: Option<T>): Bytes {
+    match o {
+      None => "None",
+      Some(x) => "Some(" ++ show(x) ++ ")",
+    }
+  }
+}
+
+// All of standard input that has not been read yet.
+fn input(): Bytes {
+  read_fd(0)
+}
+
+// The command line, without the program's own name.
+fn args(): Array<Bytes> {
+  let n = arg_count() - 1;
+  array(if n < 0 { 0 } else { n }, fn(i) { arg(i + 1) })
+}
+
+// The whole contents of the file at `path`, or None if it cannot be read.
+fn read_file(path: Bytes): Option<Bytes> {
+  let fd = open(path);
+  if fd < 0 { return None; }
+  let data = read_fd(fd);
+  let ok = read_ok();
+  close(fd);
+  if ok { Some(data) } else { None }
+}
+
 // Numbers of many digits: an array of limbs, each 0..999999999, least
 // significant first, of which the first `n` are in use. The array is made
 // large enough up front, since arrays cannot grow.

@@ -1,6 +1,6 @@
 // tsugi stage0 command line.
 //
-//   deno task tsugi0 run   FILE.tsugi          compile and run
+//   deno task tsugi0 run   FILE.tsugi [ARG...] compile and run
 //   deno task tsugi0 wat   FILE.tsugi          print the generated WAT
 //   deno task tsugi0 build FILE.tsugi [OUT]    write a .wasm (default: FILE.wasm)
 
@@ -13,7 +13,8 @@ import {
   run,
 } from "./compile.ts";
 
-const USAGE = "usage: tsugi0 (run | wat | build) FILE.tsugi [OUT.wasm]";
+const USAGE =
+  "usage: tsugi0 run FILE.tsugi [ARG...] | wat FILE.tsugi | build FILE.tsugi [OUT.wasm]";
 
 function main(args: string[]): number {
   const [command, file, out] = args;
@@ -38,7 +39,19 @@ function main(args: string[]): number {
       const target = out ?? file.replace(/(\.tsugi)?$/, ".wasm");
       Deno.writeFileSync(target, compileToWasm(file, read));
     } else {
-      run(compileToWasm(file, read), (bytes) => Deno.stdout.writeSync(bytes));
+      run(compileToWasm(file, read), {
+        write: (bytes) => Deno.stdout.writeSync(bytes),
+        args: args.slice(1),
+        stdin: (into) => Deno.stdin.readSync(into) ?? 0,
+        // Paths mean what they mean to the shell: relative to where it is.
+        readFile: (path) => {
+          try {
+            return Deno.readFileSync(path);
+          } catch (_) {
+            return undefined;
+          }
+        },
+      });
     }
   } catch (e) {
     if (!(e instanceof CompileError)) throw e;

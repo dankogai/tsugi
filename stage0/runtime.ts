@@ -3,8 +3,9 @@
 // Bytes values are WasmGC byte arrays. WASI preview1 only speaks
 // linear memory, so output is copied through one page of scratch memory:
 //   0..8   iovec { ptr, len }
-//   8..12  nwritten
-//   16..   byte buffer
+//   8..12  nwritten, nread, or the file descriptor path_open made
+//   16..   byte buffer, 32768 bytes of it for reading and for paths
+// Command-line arguments are fetched once into pages of their own.
 // Names containing `%` cannot clash with anything a program declares.
 
 export const RUNTIME_TYPES = `
@@ -118,7 +119,133 @@ const FLOAT_FUNCS = `
 export const RUNTIME_FUNCS = `
   (import "wasi_snapshot_preview1" "fd_write"
     (func $%wasi.fd_write (param i32 i32 i32 i32) (result i32)))
+  (import "wasi_snapshot_preview1" "fd_read"
+    (func $%wasi.fd_read (param i32 i32 i32 i32) (result i32)))
+  (import "wasi_snapshot_preview1" "fd_close"
+    (func $%wasi.fd_close (param i32) (result i32)))
+  (import "wasi_snapshot_preview1" "path_open"
+    (func $%wasi.path_open
+      (param i32 i32 i32 i32 i32 i64 i64 i32 i32) (result i32)))
+  (import "wasi_snapshot_preview1" "args_sizes_get"
+    (func $%wasi.args_sizes_get (param i32 i32) (result i32)))
+  (import "wasi_snapshot_preview1" "args_get"
+    (func $%wasi.args_get (param i32 i32) (result i32)))
   (memory (export "memory") 1)
+  (global $%rt.failed (mut i32) (i32.const 0))
+  (global $%rt.argc (mut i32) (i32.const -1))
+  (global $%rt.argv (mut i32) (i32.const 0))
+
+  ;; Everything that can still be read from a file descriptor. Whether the
+  ;; reading went wrong is kept for $%rt.read_ok.
+  (func $%rt.read_fd (param $fd i64) (result (ref $Bytes))
+    (local $buf (ref null $Bytes)) (local $next (ref null $Bytes))
+    (local $len i32) (local $k i32) (local $i i32)
+    (global.set $%rt.failed (i32.const 0))
+    (local.set $buf (array.new_default $Bytes (i32.const 4096)))
+    (block $done
+      (loop $chunk
+        (i32.store (i32.const 0) (i32.const 16))
+        (i32.store (i32.const 4) (i32.const 32768))
+        (if (call $%wasi.fd_read (i32.wrap_i64 (local.get $fd))
+              (i32.const 0) (i32.const 1) (i32.const 8))
+          (then (global.set $%rt.failed (i32.const 1)) (br $done)))
+        (local.set $k (i32.load (i32.const 8)))
+        (br_if $done (i32.eqz (local.get $k)))
+        (if (i32.gt_u (i32.add (local.get $len) (local.get $k))
+              (array.len (local.get $buf)))
+          (then
+            (local.set $next (array.new_default $Bytes (i32.mul
+              (i32.add (local.get $len) (local.get $k)) (i32.const 2))))
+            (array.copy $Bytes $Bytes (local.get $next) (i32.const 0)
+              (local.get $buf) (i32.const 0) (local.get $len))
+            (local.set $buf (local.get $next))))
+        (local.set $i (i32.const 0))
+        (loop $copy
+          (array.set $Bytes (local.get $buf)
+            (i32.add (local.get $len) (local.get $i))
+            (i32.load8_u (i32.add (i32.const 16) (local.get $i))))
+          (local.set $i (i32.add (local.get $i) (i32.const 1)))
+          (br_if $copy (i32.lt_u (local.get $i) (local.get $k))))
+        (local.set $len (i32.add (local.get $len) (local.get $k)))
+        (br $chunk)))
+    (local.set $next (array.new_default $Bytes (local.get $len)))
+    (array.copy $Bytes $Bytes (local.get $next) (i32.const 0)
+      (local.get $buf) (i32.const 0) (local.get $len))
+    (ref.as_non_null (local.get $next)))
+
+  (func $%rt.read_ok (result i32)
+    (i32.eqz (global.get $%rt.failed)))
+
+  ;; Opens a file for reading: its descriptor, or -1. The path is looked up
+  ;; in the first directory the host has opened for the program, which is
+  ;; descriptor 3.
+  (func $%rt.open (param $path (ref $Bytes)) (result i64)
+    (local $n i32) (local $i i32)
+    (local.set $n (array.len (local.get $path)))
+    (if (i32.gt_u (local.get $n) (i32.const 32768))
+      (then (return (i64.const -1))))
+    (block $copied
+      (loop $copy
+        (br_if $copied (i32.ge_u (local.get $i) (local.get $n)))
+        (i32.store8 (i32.add (i32.const 16) (local.get $i))
+          (array.get_u $Bytes (local.get $path) (local.get $i)))
+        (local.set $i (i32.add (local.get $i) (i32.const 1)))
+        (br $copy)))
+    ;; Follow symbolic links; ask for the right to read (bit 1) only.
+    (if (call $%wasi.path_open (i32.const 3) (i32.const 1)
+          (i32.const 16) (local.get $n) (i32.const 0)
+          (i64.const 2) (i64.const 0) (i32.const 0) (i32.const 8))
+      (then (return (i64.const -1))))
+    (i64.extend_i32_u (i32.load (i32.const 8))))
+
+  (func $%rt.close (param $fd i64)
+    (drop (call $%wasi.fd_close (i32.wrap_i64 (local.get $fd)))))
+
+  ;; How many command-line arguments there are, the program's name included.
+  ;; The first call fetches them: pointers to each at $%rt.argv, then the
+  ;; arguments themselves, each ending in a zero byte.
+  (func $%rt.arg_count (result i64)
+    (local $base i32)
+    (if (i32.lt_s (global.get $%rt.argc) (i32.const 0))
+      (then
+        (global.set $%rt.argc (i32.const 0))
+        (if (call $%wasi.args_sizes_get (i32.const 0) (i32.const 4))
+          (then (return (i64.const 0))))
+        (local.set $base (memory.grow (i32.shr_u
+          (i32.add (i32.const 65535) (i32.add (i32.load (i32.const 4))
+            (i32.mul (i32.load (i32.const 0)) (i32.const 4))))
+          (i32.const 16))))
+        (if (i32.eq (local.get $base) (i32.const -1))
+          (then (return (i64.const 0))))
+        (local.set $base (i32.shl (local.get $base) (i32.const 16)))
+        (global.set $%rt.argv (local.get $base))
+        (if (call $%wasi.args_get (local.get $base)
+              (i32.add (local.get $base)
+                (i32.mul (i32.load (i32.const 0)) (i32.const 4))))
+          (then (return (i64.const 0))))
+        (global.set $%rt.argc (i32.load (i32.const 0)))))
+    (i64.extend_i32_u (global.get $%rt.argc)))
+
+  ;; Argument $i, which must be below the count.
+  (func $%rt.arg (param $i i64) (result (ref $Bytes))
+    (local $p i32) (local $n i32) (local $j i32) (local $r (ref null $Bytes))
+    (local.set $p (i32.load (i32.add (global.get $%rt.argv)
+      (i32.mul (i32.wrap_i64 (local.get $i)) (i32.const 4)))))
+    (block $end
+      (loop $scan
+        (br_if $end (i32.eqz
+          (i32.load8_u (i32.add (local.get $p) (local.get $n)))))
+        (local.set $n (i32.add (local.get $n) (i32.const 1)))
+        (br $scan)))
+    (local.set $r (array.new_default $Bytes (local.get $n)))
+    (block $copied
+      (loop $copy
+        (br_if $copied (i32.ge_u (local.get $j) (local.get $n)))
+        (array.set $Bytes (local.get $r) (local.get $j)
+          (i32.load8_u (i32.add (local.get $p) (local.get $j))))
+        (local.set $j (i32.add (local.get $j) (i32.const 1)))
+        (br $copy)))
+    (ref.as_non_null (local.get $r)))
 
   (func $%rt.write (param $ptr i32) (param $len i32)
     (i32.store (i32.const 0) (local.get $ptr))

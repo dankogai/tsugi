@@ -147,6 +147,10 @@ deno task test                            # golden tests in tests/
   a generic type covers all its arguments, `impl<T: Show> Show for List<T>`.
   A trait's function is called like any other, `show(x)`, and the impl is
   chosen at compile time
+- input: `input()` is all of standard input, `args()` the command line as
+  an `Array<Bytes>`, and `read_file(path)` the contents of a file as an
+  `Option<Bytes>`, where `type Option<T> { None, Some(T) }` is a standard
+  type. `deno task tsugi0 run FILE.tsugi ARG...` passes arguments on
 - blocks, `if`/`else` and `match` as expressions
 - ADTs with positional fields; nested, literal and wildcard patterns
 - arithmetic, comparison and short-circuit boolean operators
@@ -154,6 +158,8 @@ deno task test                            # golden tests in tests/
 
 ### Not yet
 
+- writing files or to standard error, an exit status, and reading input a
+  line at a time
 - `Unit` as a type argument, so a lambda that returns nothing cannot be
   passed where `fn(A): B` is expected; take `fn(A)` instead
 - recursive lambdas (a `let` cannot refer to itself)

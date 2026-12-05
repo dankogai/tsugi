@@ -62,12 +62,22 @@ deno task test                            # golden tests in tests/
 | `parser.ts`  | tokens to AST (`ast.ts`), recursive descent            |
 | `check.ts`   | name resolution, type inference, match exhaustiveness  |
 | `emit.ts`    | checked AST to WAT: monomorphization, closure lifting  |
-| `runtime.ts` | hand-written WAT prelude: strings and `print` via WASI |
+| `runtime.ts` | hand-written WAT prelude: `Bytes` and `print` via WASI  |
 | `compile.ts` | the pipeline, plus a minimal WASI host for running     |
 
 ### What the language has so far
 
-- `Int` (64-bit), `Bool`, `String` (UTF-8 bytes)
+- `Int` (64-bit), `Bool`
+- `Bytes`, a sequence of bytes. A literal such as `"次"` is the UTF-8
+  encoding of its text (three bytes here), and `\xNN` writes any byte. There
+  is deliberately no `String` yet: the name is reserved for a Unicode-aware
+  type, and until that exists text is just bytes
+- `Array<T>`, written `[1, 2, 3]`; immutable, like everything else so far
+- on both `Bytes` and arrays: `len(x)`, `x[i]` (an `Int` in 0..255 for
+  `Bytes`), `slice(x, from, to)` and `a ++ b`. A bad index or range traps
+- `array(n, fn(i) { ... })` builds an array from its indices, and
+  `bytes(xs)` turns an `Array<Int>` of byte values into `Bytes`
+- `==` and `!=` on `Int`, `Bool` and `Bytes`
 - functions with typed parameters; `let` with inferred or annotated type
 - generic types and functions (`type List<T> { Nil, Cons(T, List<T>) }`,
   `fn length<T>(l: List<T>): Int`); type arguments are always inferred, and
@@ -79,7 +89,7 @@ deno task test                            # golden tests in tests/
 - blocks, `if`/`else` and `match` as expressions
 - ADTs with positional fields; nested, literal and wildcard patterns
 - arithmetic, comparison and short-circuit boolean operators
-- `print` for `Int`, `Bool` and `String`
+- `print` for `Int`, `Bool` and `Bytes` (written out as they are)
 
 ### Not yet
 
@@ -88,6 +98,7 @@ deno task test                            # golden tests in tests/
 - recursive lambdas (a `let` cannot refer to itself)
 - constraints on type parameters (traits / type classes)
 - loops, mutation, early `return`
-- string operations (concatenation, indexing, comparison), arrays
+- a Unicode `String` (code points, validation, conversion to and from
+  `Bytes`); ordering (`<`) and equality beyond `Int`, `Bool` and `Bytes`
 - records with named fields, modules
 - full exhaustiveness checking: nested patterns currently need a catch-all arm

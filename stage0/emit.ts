@@ -3,7 +3,8 @@
 // Representation:
 //   Int     i64
 //   Bool    i32
-//   String  (ref $String), a GC array of UTF-8 bytes
+//   Bytes   (ref $Bytes), a GC array of i8
+//   Array   (ref $Array<T>), a GC array of T's representation
 //   ADT T   (ref $T); each constructor C is a final subtype $T.C whose
 //           fields are the constructor's arguments. Matching is ref.test.
 //   fn      (ref $F), a closure: a struct whose field 0 is the code. The
@@ -15,7 +16,7 @@
 //
 // Generics are monomorphized: starting from `main`, every distinct
 // instantiation of a generic function or type that is reached gets its own
-// copy, named like `$length<Int>` or `$Pair<Int|String>`. Nothing that is
+// copy, named like `$length<Int>` or `$Pair<Int|Bytes>`. Nothing that is
 // unreachable from `main` is emitted.
 //
 // Reference-typed locals are declared nullable (wasm needs a default value)
@@ -60,7 +61,9 @@ const MAX_TYPE_DEPTH = 32;
 
 function depth(t: Type): number {
   let d = 0;
-  if (t.k === "adt") {
+  if (t.k === "array") {
+    d = depth(t.elem);
+  } else if (t.k === "adt") {
     for (const a of t.args) d = Math.max(d, depth(a));
   } else if (t.k === "fn") {
     for (const p of t.params) d = Math.max(d, depth(p));
@@ -78,8 +81,10 @@ function mangle(t: Type): string {
       return "Int";
     case "bool":
       return "Bool";
-    case "string":
-      return "String";
+    case "bytes":
+      return "Bytes";
+    case "array":
+      return "Array<" + mangle(t.elem) + ">";
     case "unit":
       return "Unit";
     case "adt":
@@ -97,7 +102,7 @@ function mangleArgs(args: Type[]): string {
 }
 
 function isRef(t: Type): boolean {
-  return t.k === "string" || t.k === "adt" || t.k === "fn";
+  return t.k === "bytes" || t.k === "array" || t.k === "adt" || t.k === "fn";
 }
 
 const INT_OPS: Record<string, string> = {
@@ -180,7 +185,7 @@ export function emit(program: Program, info: Info): string {
   }
 
   function heapType(t: Type): string {
-    if (t.k !== "adt" && t.k !== "fn") return "$String";
+    if (t.k === "bytes") return "$Bytes";
     const name = "$" + mangle(t);
     if (!typeSeen.has(name)) {
       // Twice the function limit, so that a runaway function is reported as
@@ -216,19 +221,150 @@ export function emit(program: Program, info: Info): string {
     return info.ctors.get(ctor)!.fields.map((f) => subst(f, env));
   }
 
+  // Operations on Bytes and on each array type are wasm functions written
+  // out on first use, named like `$Bytes.concat` or `$Array<Int>.get`.
+  const helpers = new Map<string, string>();
+
+  function helper(t: Type, op: string): string {
+    const h = heapType(t);
+    const name = h + "." + op;
+    if (helpers.has(name)) return name;
+    helpers.set(name, "");
+    const ref = "(ref " + h + ")";
+    const a = "(local.get $a)";
+    const getOp = t.k === "bytes" ? "array.get_u " : "array.get ";
+    const at = (arr: string, i: string) =>
+      "(" + getOp + h + " " + arr + " " +
+      i + ")";
+    const lines: string[] = [];
+    if (op === "get") {
+      const elem = at(a, "(i32.wrap_i64 (local.get $i))");
+      lines.push(
+        "(func " + name + " (param $a " + ref + ") (param $i i64) (result " +
+          (t.k === "array" ? valType(t.elem) : "i64") + ")",
+        "(if (i64.ge_u (local.get $i) (i64.extend_i32_u (array.len " + a +
+          "))) (then (unreachable)))",
+        t.k === "bytes" ? "(i64.extend_i32_u " + elem + "))" : elem + ")",
+      );
+    } else if (op === "slice") {
+      lines.push(
+        "(func " + name + " (param $a " + ref +
+          ") (param $from i64) (param $to i64) (result " + ref + ")",
+        "(local $r (ref null " + h + ")) (local $n i32) (local $i i32)",
+        "(if (i64.gt_u (local.get $to) (i64.extend_i32_u (array.len " + a +
+          "))) (then (unreachable)))",
+        "(if (i64.gt_u (local.get $from) (local.get $to)) (then (unreachable)))",
+        "(local.set $i (i32.wrap_i64 (local.get $from)))",
+        "(local.set $n (i32.sub (i32.wrap_i64 (local.get $to)) (local.get $i)))",
+        "(if (i32.eqz (local.get $n)) (then (return (array.new_fixed " + h +
+          " 0))))",
+        "(local.set $r (array.new " + h + " " + at(a, "(local.get $i)") +
+          " (local.get $n)))",
+        "(array.copy " + h + " " + h + " (local.get $r) (i32.const 0) " + a +
+          " (local.get $i) (local.get $n))",
+        "(ref.as_non_null (local.get $r)))",
+      );
+    } else if (op === "concat") {
+      const b = "(local.get $b)";
+      lines.push(
+        "(func " + name + " (param $a " + ref + ") (param $b " + ref +
+          ") (result " + ref + ")",
+        "(local $r (ref null " + h + ")) (local $n i32) (local $m i32)",
+        "(local.set $n (array.len " + a + "))",
+        "(local.set $m (array.len " + b + "))",
+        "(if (i32.eqz (local.get $n)) (then (return " + b + ")))",
+        "(if (i32.eqz (local.get $m)) (then (return " + a + ")))",
+        "(if (i32.lt_u (i32.add (local.get $n) (local.get $m)) (local.get $n))" +
+          " (then (unreachable)))",
+        "(local.set $r (array.new " + h + " " + at(a, "(i32.const 0)") +
+          " (i32.add (local.get $n) (local.get $m))))",
+        "(array.copy " + h + " " + h + " (local.get $r) (i32.const 0) " + a +
+          " (i32.const 0) (local.get $n))",
+        "(array.copy " + h + " " + h + " (local.get $r) (local.get $n) " + b +
+          " (i32.const 0) (local.get $m))",
+        "(ref.as_non_null (local.get $r)))",
+      );
+    } else if (op === "make") {
+      // array(n, f): element i is f(i), computed in order.
+      if (t.k !== "array") throw new Error("not an array");
+      const f = heapType({ k: "fn", params: [{ k: "int" }], ret: t.elem });
+      const call = (i: string) =>
+        "(call_ref " + f + ".code (local.get $f) " + i + " (struct.get " + f +
+        " 0 (local.get $f)))";
+      lines.push(
+        "(func " + name + " (param $n i64) (param $f (ref " + f +
+          ")) (result " + ref + ")",
+        "(local $r (ref null " + h + ")) (local $i i32)",
+        "(if (i64.gt_u (local.get $n) (i64.const 0x7fffffff))" +
+          " (then (unreachable)))",
+        "(if (i64.eqz (local.get $n)) (then (return (array.new_fixed " + h +
+          " 0))))",
+        "(local.set $r (array.new " + h + " " + call("(i64.const 0)") +
+          " (i32.wrap_i64 (local.get $n))))",
+        "(local.set $i (i32.const 1))",
+        "(block $done (loop $next",
+        "  (br_if $done (i32.ge_u (local.get $i) (i32.wrap_i64 (local.get $n))))",
+        "  (array.set " + h + " (local.get $r) (local.get $i) " +
+          call("(i64.extend_i32_u (local.get $i))") + ")",
+        "  (local.set $i (i32.add (local.get $i) (i32.const 1)))",
+        "  (br $next)))",
+        "(ref.as_non_null (local.get $r)))",
+      );
+    } else if (op === "from") {
+      // bytes(xs): every element must already be a byte.
+      const ints = heapType({ k: "array", elem: { k: "int" } });
+      lines.push(
+        "(func " + name + " (param $a (ref " + ints + ")) (result " + ref + ")",
+        "(local $r (ref null " + h + ")) (local $i i32) (local $x i64)",
+        "(local.set $r (array.new_default " + h + " (array.len " + a + ")))",
+        "(block $done (loop $next",
+        "  (br_if $done (i32.ge_u (local.get $i) (array.len " + a + ")))",
+        "  (local.set $x (array.get " + ints + " " + a + " (local.get $i)))",
+        "  (if (i64.gt_u (local.get $x) (i64.const 255)) (then (unreachable)))",
+        "  (array.set " + h +
+          " (local.get $r) (local.get $i) (i32.wrap_i64 (local.get $x)))",
+        "  (local.set $i (i32.add (local.get $i) (i32.const 1)))",
+        "  (br $next)))",
+        "(ref.as_non_null (local.get $r)))",
+      );
+    } else if (op === "eq") {
+      const b = "(local.get $b)";
+      lines.push(
+        "(func " + name + " (param $a " + ref + ") (param $b " + ref +
+          ") (result i32)",
+        "(local $i i32)",
+        "(if (i32.ne (array.len " + a + ") (array.len " + b +
+          ")) (then (return (i32.const 0))))",
+        "(block $done (loop $next",
+        "  (br_if $done (i32.ge_u (local.get $i) (array.len " + a + ")))",
+        "  (if (i32.ne " + at(a, "(local.get $i)") + " " +
+          at(b, "(local.get $i)") + ") (then (return (i32.const 0))))",
+        "  (local.set $i (i32.add (local.get $i) (i32.const 1)))",
+        "  (br $next)))",
+        "(i32.const 1))",
+      );
+    } else {
+      throw new Error("unknown helper " + op);
+    }
+    helpers.set(name, "  " + lines.join("\n    "));
+    return name;
+  }
+
   // String literals become passive data segments, one per distinct value.
   const strings = new Map<string, { id: string; len: number; data: string }>();
 
   function stringLit(value: string): string {
     let s = strings.get(value);
     if (s === undefined) {
-      const bytes = new TextEncoder().encode(value);
+      // The lexer left one char per byte.
       let data = "";
-      for (const b of bytes) data += "\\" + b.toString(16).padStart(2, "0");
-      s = { id: "$str." + strings.size, len: bytes.length, data };
+      for (let i = 0; i < value.length; i++) {
+        data += "\\" + value.charCodeAt(i).toString(16).padStart(2, "0");
+      }
+      s = { id: "$str." + strings.size, len: value.length, data };
       strings.set(value, s);
     }
-    return "(array.new_data $String " + s.id + " (i32.const 0) (i32.const " +
+    return "(array.new_data $Bytes " + s.id + " (i32.const 0) (i32.const " +
       s.len + "))";
   }
 
@@ -283,14 +419,26 @@ export function emit(program: Program, info: Info): string {
               clo + " " + expr(e.callee) + "))" + args + " (struct.get " +
               fnType + " 0 " + get(clo, fnTy) + "))";
           }
+          if (e.direct === "len") {
+            return "(i64.extend_i32_u (array.len" + args + "))";
+          }
+          if (e.direct === "slice") {
+            return "(call " + helper(typeOf(e.args[0]), "slice") + args + ")";
+          }
+          if (e.direct === "array") {
+            return "(call " + helper(ty, "make") + args + ")";
+          }
+          if (e.direct === "bytes") {
+            return "(call " + helper(ty, "from") + args + ")";
+          }
           if (e.direct !== "print") {
             const targs = e.targs!.map((t) => subst(t, w.env));
             return "(call " + fnRef(e.direct, targs, e.pos) + args + ")";
           }
           const t = typeOf(e.args[0]);
           if (t.k === "int") return "(call $rt.print_int" + args + ")";
-          if (t.k === "string") return "(call $rt.print_str" + args + ")";
-          return "(call $rt.print_str (if (result (ref $String))" + args +
+          if (t.k === "bytes") return "(call $rt.print_bytes" + args + ")";
+          return "(call $rt.print_bytes (if (result (ref $Bytes))" + args +
             " (then " + stringLit("true") + ") (else " + stringLit("false") +
             ")))";
         }
@@ -334,6 +482,12 @@ export function emit(program: Program, info: Info): string {
         case "ctor":
           return "(struct.new " + heapType(ty) + "." + e.name + " " +
             e.args.map(expr).join(" ") + ")";
+        case "array":
+          return "(array.new_fixed " + heapType(ty) + " " + e.elems.length +
+            e.elems.map((x) => " " + expr(x)).join("") + ")";
+        case "index":
+          return "(call " + helper(typeOf(e.e), "get") + " " + expr(e.e) +
+            " " + expr(e.i) + ")";
         case "unary":
           if (e.op === "-") return "(i64.sub (i64.const 0) " + expr(e.e) + ")";
           return "(i32.eqz " + expr(e.e) + ")";
@@ -347,6 +501,14 @@ export function emit(program: Program, info: Info): string {
           if (e.op === "||") {
             return "(if (result i32) " + l + " (then (i32.const 1)) (else " +
               r + "))";
+          }
+          if (e.op === "++") {
+            return "(call " + helper(ty, "concat") + " " + l + " " + r + ")";
+          }
+          if (typeOf(e.l).k === "bytes") {
+            const eq = "(call " + helper(typeOf(e.l), "eq") + " " + l + " " +
+              r + ")";
+            return e.op === "==" ? eq : "(i32.eqz " + eq + ")";
           }
           if (typeOf(e.l).k === "bool") {
             return "(" + (e.op === "==" ? "i32.eq" : "i32.ne") + " " + l +
@@ -499,6 +661,8 @@ export function emit(program: Program, info: Info): string {
             fields + ")))",
         );
       }
+    } else if (t.k === "array") {
+      types.push("(type " + name + " (array (mut " + valType(t.elem) + ")))");
     } else if (t.k === "fn") {
       const params = t.params.map((p) => " (param " + valType(p) + ")").join(
         "",
@@ -526,6 +690,8 @@ export function emit(program: Program, info: Info): string {
     ? ""
     : "\n  (rec\n    " + types.join("\n    ") + ")";
   return "(module" + RUNTIME_TYPES + rec + RUNTIME_FUNCS + "\n" +
-    [...data, ...elem, ...fns, ...wrappers.values()].join("\n") +
+    [...data, ...elem, ...fns, ...wrappers.values(), ...helpers.values()].join(
+      "\n",
+    ) +
     '\n  (func (export "_start") (call $main)))\n';
 }

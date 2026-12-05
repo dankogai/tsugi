@@ -1,6 +1,6 @@
 type Color { Red, Green, Blue }
 
-fn name(c: Color): String {
+fn name(c: Color): Bytes {
   match c {
     Red => "red",
     Green => "green",

@@ -122,7 +122,7 @@ fn main() {
   print(pick(Some(7))(1));
   print(pick(None)(21));
 
-  // Strings and other references are captured as well.
+  // Bytes and other references are captured as well.
   let greeting = "hello";
   let greet = fn() { print(greeting) };
   greet();

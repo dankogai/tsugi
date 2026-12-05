@@ -10,7 +10,7 @@ fn fib(n: Int): Int {
   }
 }
 
-fn classify(n: Int): String {
+fn classify(n: Int): Bytes {
   if n < 0 {
     "negative"
   } else if n == 0 {

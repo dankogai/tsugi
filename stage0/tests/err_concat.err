@@ -1,0 +1,1 @@
+err_concat.tsugi:2:19: error: operand of `++` must be Bytes, found Int

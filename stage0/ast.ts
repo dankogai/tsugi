@@ -19,13 +19,16 @@ export function fail(pos: Pos, message: string): never {
 }
 
 // Resolved types, produced by the checker.
+//   bytes  a sequence of bytes; what a string literal is. There is no
+//          Unicode-aware String type yet
 //   param  a type parameter of the enclosing generic function or type
 //   meta   an inference variable; `sol` is filled in by unification
 export type Type =
   | { k: "int" }
   | { k: "bool" }
-  | { k: "string" }
+  | { k: "bytes" }
   | { k: "unit" }
+  | { k: "array"; elem: Type }
   | { k: "adt"; name: string; args: Type[] }
   | { k: "fn"; params: Type[]; ret: Type }
   | { k: "param"; name: string }
@@ -33,7 +36,7 @@ export type Type =
 
 export const INT: Type = { k: "int" };
 export const BOOL: Type = { k: "bool" };
-export const STRING: Type = { k: "string" };
+export const BYTES: Type = { k: "bytes" };
 export const UNIT: Type = { k: "unit" };
 
 // Follows solved inference variables to the type they stand for.
@@ -46,6 +49,7 @@ export function prune(t: Type): Type {
 export function subst(t: Type, env: Map<string, Type>): Type {
   t = prune(t);
   if (t.k === "param") return env.get(t.name) ?? t;
+  if (t.k === "array") return { k: "array", elem: subst(t.elem, env) };
   if (t.k === "adt") {
     return { k: "adt", name: t.name, args: t.args.map((a) => subst(a, env)) };
   }
@@ -72,8 +76,10 @@ export function showType(t: Type): string {
       return "Int";
     case "bool":
       return "Bool";
-    case "string":
-      return "String";
+    case "bytes":
+      return "Bytes";
+    case "array":
+      return "Array<" + showType(t.elem) + ">";
     case "unit":
       return "Unit";
     case "adt":
@@ -147,6 +153,8 @@ export type Expr =
       captures?: Capture[];
     }
     | { k: "ctor"; name: string; args: Expr[]; adt?: string }
+    | { k: "array"; elems: Expr[] } // `[a, b, c]`
+    | { k: "index"; e: Expr; i: Expr } // `e[i]`
     | { k: "unary"; op: string; e: Expr }
     | { k: "binary"; op: string; l: Expr; r: Expr }
     | { k: "if"; cond: Expr; then: Expr; else?: Expr }

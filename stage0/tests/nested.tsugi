@@ -12,7 +12,7 @@ type Tree {
 type Shape {
   Circle(Int),
   Rect(Int, Int),
-  Named(String, Shape),
+  Named(Bytes, Shape),
 }
 
 fn sum(l: List): Int {
@@ -61,7 +61,7 @@ fn second(l: List): Int {
   }
 }
 
-fn describe(s: Shape): String {
+fn describe(s: Shape): Bytes {
   match s {
     Circle(0) => "point",
     Circle(_) => "circle",

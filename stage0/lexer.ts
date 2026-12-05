@@ -13,11 +13,14 @@ const OPS = [
   "<=",
   ">=",
   "&&",
+  "++",
   "||",
   "(",
   ")",
   "{",
   "}",
+  "[",
+  "]",
   ",",
   ":",
   ";",
@@ -99,6 +102,7 @@ export function lex(src: string): Tok[] {
     }
     if (c === '"') {
       advance(1);
+      // One char per byte of the literal, each in 0..255.
       let value = "";
       while (true) {
         if (i >= src.length || src[i] === "\n") {
@@ -116,12 +120,24 @@ export function lex(src: string): Tok[] {
           else if (e === "0") value += "\0";
           else if (e === "\\") value += "\\";
           else if (e === '"') value += '"';
-          else fail({ line, col }, "unknown escape in string literal");
+          else if (e === "x") {
+            const hex = src.slice(i + 2, i + 4);
+            if (!/^[0-9a-fA-F]{2}$/.test(hex)) {
+              fail({ line, col }, "`\\x` needs two hex digits");
+            }
+            value += String.fromCharCode(parseInt(hex, 16));
+            advance(4);
+            continue;
+          } else fail({ line, col }, "unknown escape in string literal");
           advance(2);
           continue;
         }
-        value += d;
-        advance(1);
+        // Any other character stands for the bytes of its UTF-8 encoding.
+        const ch = String.fromCodePoint(src.codePointAt(i)!);
+        for (const b of new TextEncoder().encode(ch)) {
+          value += String.fromCharCode(b);
+        }
+        advance(ch.length);
       }
       toks.push({ k: "str", text: value, pos });
       continue;

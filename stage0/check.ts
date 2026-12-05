@@ -12,6 +12,7 @@ import {
   type Arm,
   bind,
   BOOL,
+  BYTES,
   type Expr,
   fail,
   type FnDecl,
@@ -21,7 +22,6 @@ import {
   type Program,
   prune,
   showType,
-  STRING,
   subst,
   type Type,
   type TypeExpr,
@@ -49,8 +49,11 @@ export type Info = {
 type Binding = { local: string; ty: Type; level: number };
 type Scope = { level: number; vars: Map<string, Binding> };
 
-const BUILTIN_TYPES = ["Int", "Bool", "String"];
-const BUILTIN_FNS = ["print"];
+// `String` is held back for a Unicode-aware string type that does not exist
+// yet; until then text is `Bytes`.
+const BUILTIN_TYPES = ["Int", "Bool", "Bytes", "Array", "String"];
+const BUILTIN_FNS = ["print", "len", "slice", "array", "bytes"];
+const NO_STRING = "there is no `String` type yet; use `Bytes`";
 const INT_MAX = 9223372036854775807n;
 
 let metaCount = 0;
@@ -62,6 +65,7 @@ function fresh(): Type {
 function occurs(meta: Type, t: Type): boolean {
   t = prune(t);
   if (t === meta) return true;
+  if (t.k === "array") return occurs(meta, t.elem);
   if (t.k === "adt") return t.args.some((a) => occurs(meta, a));
   if (t.k === "fn") {
     return occurs(meta, t.ret) || t.params.some((p) => occurs(meta, p));
@@ -81,6 +85,7 @@ function unify(a: Type, b: Type): boolean {
     return true;
   }
   if (b.k === "meta") return unify(b, a);
+  if (a.k === "array" && b.k === "array") return unify(a.elem, b.elem);
   if (a.k === "adt" && b.k === "adt") {
     if (a.name !== b.name) return false;
     for (let i = 0; i < a.args.length; i++) {
@@ -96,7 +101,8 @@ function unify(a: Type, b: Type): boolean {
     return unify(a.ret, b.ret);
   }
   if (a.k === "param" && b.k === "param") return a.name === b.name;
-  return a.k === b.k && a.k !== "adt" && a.k !== "fn" && a.k !== "param";
+  return a.k === b.k && (a.k === "int" || a.k === "bool" || a.k === "bytes" ||
+    a.k === "unit");
 }
 
 // The fully solved form of `t`; fails if inference left a gap.
@@ -111,6 +117,11 @@ function zonk(t: Type, pos: Pos): Type {
       params: t.params.map((p) => zonk(p, pos)),
       ret: zonk(t.ret, pos),
     };
+  }
+  if (t.k === "array") {
+    const elem = zonk(t.elem, pos);
+    if (elem.k === "unit") fail(pos, "Unit cannot be used as a type argument");
+    return { k: "array", elem };
   }
   if (t.k !== "adt") return t;
   const args = t.args.map((a) => zonk(a, pos));
@@ -147,8 +158,14 @@ function resolveType(info: Info, tparams: string[], t: TypeExpr): Type {
   if (tparams.includes(t.name)) ty = { k: "param", name: t.name };
   else if (t.name === "Int") ty = INT;
   else if (t.name === "Bool") ty = BOOL;
-  else if (t.name === "String") ty = STRING;
-  else {
+  else if (t.name === "Bytes") ty = BYTES;
+  else if (t.name === "String") fail(t.pos, NO_STRING);
+  else if (t.name === "Array") {
+    arity = 1;
+    if (t.args.length === 1) {
+      ty = { k: "array", elem: resolveType(info, tparams, t.args[0]) };
+    } else ty = BYTES; // replaced by the arity error below
+  } else {
     const adt = info.adts.get(t.name);
     if (adt === undefined) fail(t.pos, "unknown type `" + t.name + "`");
     arity = adt.params.length;
@@ -170,6 +187,7 @@ export function check(program: Program): Info {
 
   // Declare every type name first so constructors can refer to any of them.
   for (const d of program.types) {
+    if (d.name === "String") fail(d.pos, NO_STRING);
     if (BUILTIN_TYPES.includes(d.name)) {
       fail(d.pos, "`" + d.name + "` is a built-in type");
     }
@@ -287,6 +305,19 @@ function checkFn(f: FnDecl, info: Info) {
     }
   }
 
+  // Checks an expression that must be a `Bytes` or an `Array`. Which of the
+  // two decides what the operation means, so it has to be known already.
+  function sequence(e: Expr, what: string, hint?: Type): Type {
+    const t = prune(expr(e, hint));
+    if (t.k === "meta") {
+      fail(e.pos, "cannot infer the type of this value; annotate it");
+    }
+    if (t.k !== "bytes" && t.k !== "array") {
+      fail(e.pos, what + " must be Bytes or an Array, found " + showType(t));
+    }
+    return t;
+  }
+
   // `hint` is the type the context wants, when it has one. It only guides
   // inference; the caller still unifies the result with what it needs.
   function expr(e: Expr, hint?: Type): Type {
@@ -304,7 +335,7 @@ function checkFn(f: FnDecl, info: Info) {
       case "bool":
         return BOOL;
       case "str":
-        return STRING;
+        return BYTES;
       case "var": {
         const b = lookup(e.name);
         if (b !== undefined) {
@@ -334,11 +365,35 @@ function checkFn(f: FnDecl, info: Info) {
           if (t.k === "meta") {
             fail(e.args[0].pos, "cannot infer the type of this argument");
           }
-          if (t.k !== "int" && t.k !== "bool" && t.k !== "string") {
+          if (t.k !== "int" && t.k !== "bool" && t.k !== "bytes") {
             fail(e.args[0].pos, "cannot print a value of type " + showType(t));
           }
           e.direct = name;
           return UNIT;
+        }
+        if (name === "len" || name === "slice") {
+          const n = name === "len" ? 1 : 3;
+          if (e.args.length !== n) {
+            fail(e.pos, "`" + name + "` takes " + n + " argument(s)");
+          }
+          const t = sequence(e.args[0], "argument 1 of `" + name + "`");
+          e.direct = name;
+          if (name === "len") return INT;
+          expect(e.args[1], INT, "argument 2 of `slice`");
+          expect(e.args[2], INT, "argument 3 of `slice`");
+          return t;
+        }
+        if (name === "array") {
+          const elem = fresh();
+          const f: Type = { k: "fn", params: [INT], ret: elem };
+          args(e.pos, "`array`", e.args, [INT, f]);
+          e.direct = name;
+          return { k: "array", elem };
+        }
+        if (name === "bytes") {
+          args(e.pos, "`bytes`", e.args, [{ k: "array", elem: INT }]);
+          e.direct = name;
+          return BYTES;
         }
         if (name !== undefined) {
           const callee = info.fns.get(name);
@@ -414,6 +469,19 @@ function checkFn(f: FnDecl, info: Info) {
         e.adt = c.adt;
         return { k: "adt", name: c.adt, args: targs };
       }
+      case "array": {
+        const want = hint === undefined ? undefined : prune(hint);
+        const elem = want !== undefined && want.k === "array"
+          ? want.elem
+          : fresh();
+        for (const x of e.elems) expect(x, elem, "array element");
+        return { k: "array", elem };
+      }
+      case "index": {
+        const t = sequence(e.e, "indexed value");
+        expect(e.i, INT, "index");
+        return t.k === "array" ? t.elem : INT;
+      }
       case "unary":
         if (e.op === "-") {
           expect(e.e, INT, "operand of `-`");
@@ -435,10 +503,15 @@ function checkFn(f: FnDecl, info: Info) {
           if (t.k === "meta") {
             fail(e.pos, "cannot infer the operand type of `" + e.op + "`");
           }
-          if (t.k !== "int" && t.k !== "bool") {
+          if (t.k !== "int" && t.k !== "bool" && t.k !== "bytes") {
             fail(e.pos, "`" + e.op + "` is not defined for " + showType(t));
           }
           return BOOL;
+        }
+        if (e.op === "++") {
+          const t = sequence(e.l, what, hint);
+          expect(e.r, t, what);
+          return t;
         }
         expect(e.l, INT, what);
         expect(e.r, INT, what);
@@ -468,7 +541,7 @@ function checkFn(f: FnDecl, info: Info) {
           scopes.pop();
         }
         const t = prune(scrut);
-        if (t.k === "unit" || t.k === "string") {
+        if (t.k === "unit" || t.k === "bytes") {
           fail(e.scrut.pos, "cannot match on a value of type " + showType(t));
         }
         exhaustive(e.pos, e.arms, t);

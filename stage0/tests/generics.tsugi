@@ -89,7 +89,7 @@ fn main() {
   print(unwrap_or(head(reverse(names)), "none"));
 
   // An annotation is the only place a type argument is ever written.
-  let empty: List<String> = Nil;
+  let empty: List<Bytes> = Nil;
   print(unwrap_or(head(empty), "none"));
   print(unwrap_or(None, 42));
 

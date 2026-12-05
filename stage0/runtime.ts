@@ -1,6 +1,6 @@
 // Hand-written WAT that every tsugi module starts with.
 //
-// Strings are WasmGC byte arrays holding UTF-8. WASI preview1 only speaks
+// Bytes values are WasmGC byte arrays. WASI preview1 only speaks
 // linear memory, so output is copied through one page of scratch memory:
 //   0..8   iovec { ptr, len }
 //   8..12  nwritten
@@ -8,7 +8,7 @@
 // Names containing `.` cannot clash with user identifiers.
 
 export const RUNTIME_TYPES = `
-  (type $String (array (mut i8)))`;
+  (type $Bytes (array (mut i8)))`;
 
 export const RUNTIME_FUNCS = `
   (import "wasi_snapshot_preview1" "fd_write"
@@ -21,7 +21,7 @@ export const RUNTIME_FUNCS = `
     (drop (call $wasi.fd_write
       (i32.const 1) (i32.const 0) (i32.const 1) (i32.const 8))))
 
-  (func $rt.print_str (param $s (ref $String))
+  (func $rt.print_bytes (param $s (ref $Bytes))
     (local $i i32) (local $n i32) (local $k i32)
     (local.set $n (array.len (local.get $s)))
     (block $done
@@ -34,7 +34,7 @@ export const RUNTIME_FUNCS = `
             (br_if $full (i32.ge_u (local.get $k) (i32.const 32768)))
             (i32.store8
               (i32.add (i32.const 16) (local.get $k))
-              (array.get_u $String (local.get $s) (local.get $i)))
+              (array.get_u $Bytes (local.get $s) (local.get $i)))
             (local.set $i (i32.add (local.get $i) (i32.const 1)))
             (local.set $k (i32.add (local.get $k) (i32.const 1)))
             (br $copy)))

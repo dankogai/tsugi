@@ -1,0 +1,1 @@
+err_index.tsugi:2:9: error: indexed value must be Bytes or an Array, found Int

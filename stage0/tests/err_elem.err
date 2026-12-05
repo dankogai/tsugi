@@ -1,0 +1,1 @@
+err_elem.tsugi:2:16: error: array element must be Int, found Bool

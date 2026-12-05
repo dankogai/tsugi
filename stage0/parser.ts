@@ -20,7 +20,7 @@ const LEVELS = [
   ["||"],
   ["&&"],
   ["==", "!=", "<", "<=", ">", ">="],
-  ["+", "-"],
+  ["+", "-", "++"],
   ["*", "/", "%"],
 ];
 const COMPARISON = 2;
@@ -170,14 +170,22 @@ export function parse(toks: Tok[]): Program {
     return postfix();
   }
 
-  // Calls: any expression followed by `(args)`, repeatedly. Block-like
+  // Calls and indexing: any expression followed by `(args)` or `[index]`,
+  // repeatedly. Block-like
   // expressions are excluded so that a statement such as `if c { .. }` is
   // not glued to a parenthesized expression on the next line.
   function postfix(): Expr {
     let e = primary();
     if (e.k === "if" || e.k === "match" || e.k === "block") return e;
-    while (at("op", "(")) {
-      e = { k: "call", pos: e.pos, callee: e, args: list("(", ")", expr) };
+    while (at("op", "(") || at("op", "[")) {
+      if (at("op", "(")) {
+        e = { k: "call", pos: e.pos, callee: e, args: list("(", ")", expr) };
+      } else {
+        i++;
+        const index = expr();
+        op("]");
+        e = { k: "index", pos: e.pos, e, i: index };
+      }
     }
     return e;
   }
@@ -222,6 +230,7 @@ export function parse(toks: Tok[]): Program {
       op(")");
       return e;
     }
+    if (at("op", "[")) return { k: "array", pos, elems: list("[", "]", expr) };
     if (at("op", "{")) return block();
     if (at("kw", "if")) {
       i++;

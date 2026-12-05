@@ -1,0 +1,87 @@
+// Bytes, arrays, and the operations they share.
+
+type List<T> { Nil, Cons(T, List<T>) }
+
+fn sum(xs: Array<Int>, i: Int): Int {
+  if i == len(xs) { 0 } else { xs[i] + sum(xs, i + 1) }
+}
+
+fn map<A, B>(xs: Array<A>, f: fn(A): B): Array<B> {
+  array(len(xs), fn(i) { f(xs[i]) })
+}
+
+fn each<T>(xs: Array<T>, i: Int, f: fn(T)) {
+  if i < len(xs) {
+    f(xs[i]);
+    each(xs, i + 1, f);
+  }
+}
+
+fn to_array<T>(l: List<T>): Array<T> {
+  match l {
+    Nil => [],
+    Cons(x, rest) => [x] ++ to_array(rest),
+  }
+}
+
+// Decimal digits of a non-negative Int.
+fn digits(n: Int): Bytes {
+  let last = bytes([48 + n % 10]);
+  if n < 10 { last } else { digits(n / 10) ++ last }
+}
+
+fn join(parts: Array<Bytes>, sep: Bytes, i: Int): Bytes {
+  if i == len(parts) {
+    ""
+  } else if i == 0 {
+    parts[0] ++ join(parts, sep, 1)
+  } else {
+    sep ++ parts[i] ++ join(parts, sep, i + 1)
+  }
+}
+
+fn upper(s: Bytes): Bytes {
+  bytes(array(len(s), fn(i) {
+    let c = s[i];
+    if c >= 97 && c <= 122 { c - 32 } else { c }
+  }))
+}
+
+fn main() {
+  let xs = [1, 2, 3, 4];
+  print(len(xs));
+  print(xs[0] + xs[3]);
+  print(sum(xs ++ [10, 20], 0));
+  print(sum(slice(xs, 1, 3), 0));
+  print(len(slice(xs, 2, 2)));
+  let empty: Array<Int> = [];
+  print(len(empty ++ empty));
+
+  let squares = map(xs, fn(x) { x * x });
+  print(sum(squares, 0));
+  each(map(xs, digits), 0, fn(s) { print(s) });
+  print(join(map(to_array(Cons(7, Cons(42, Cons(1000, Nil)))), digits), ", ", 0));
+
+  // Nested arrays, arrays of Bool and of closures.
+  let grid = [[1, 2], [3, 4, 5]];
+  print(len(grid[1]));
+  print(grid[1][2]);
+  print([true, false][1]);
+  let fs = [fn(x: Int): Int { x + 1 }, fn(x) { x * 100 }];
+  print(fs[1](fs[0](2)));
+
+  // Bytes are bytes: a literal is the UTF-8 encoding of its text.
+  let s = "hello, world";
+  print(len(s));
+  print(s[0]);
+  print(slice(s, 7, 12));
+  print(upper(s) ++ "!");
+  print(len("次"));
+  print("次"[0]);
+  print("\xe6\xac\xa1" == "次");
+  print(len("\x00\xff"));
+  print("abc" == "ab" ++ "c");
+  print("abc" != "abd");
+  print("" == slice(s, 3, 3));
+  print(digits(1234567890));
+}

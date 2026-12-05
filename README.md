@@ -24,6 +24,17 @@ fn main() {
 }
 ```
 
+## Documents
+
+The [documents](documents/) folder has the full story:
+
+- [tour](documents/tour.md): the language by example
+- [reference](documents/reference.md): every rule and built-in
+- [numbers](documents/numbers.md): `Int64`, `Float64`, and floats as text
+- [design](documents/design.md): the decisions and their reasons
+- [stage0](documents/stage0.md): inside the bootstrap compiler
+- [roadmap](documents/roadmap.md): what is missing
+
 ## Design
 
 - **One backend: wasm + WASI.** Native code comes from running the wasm

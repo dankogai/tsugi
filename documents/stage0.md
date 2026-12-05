@@ -1,0 +1,214 @@
+# Inside stage0
+
+stage0 is the bootstrap compiler: about 3,300 lines of TypeScript that turn
+tsugi source into WebAssembly. It runs on [Deno](https://deno.com) and uses
+[watr](https://github.com/dy/watr) to assemble WebAssembly text into a
+binary. This document is for people changing it.
+
+## Ground rules
+
+- **It is temporary.** Once tsugi compiles itself, stage0 is deleted. Do not
+  build anything into it that the tsugi-written compiler would not want.
+- **Plain functions over tagged unions.** No classes (one exception, the
+  error type), no generics trickery, no decorators. Each file should
+  translate into tsugi nearly line for line.
+- **No optimization.** The output is as direct as possible.
+- **Stop at the first error.** A `CompileError` carries a position and a
+  message; nothing tries to recover.
+
+## The pipeline
+
+```text
+source files
+   |  lexer.ts      text -> tokens
+   |  parser.ts     tokens -> AST, one module at a time
+   |  compile.ts    follows imports, joins all modules into one Program
+   |  check.ts      resolves names, infers types, annotates the AST in place
+   |  emit.ts       AST -> WebAssembly text, starting from main
+   v  watr          text -> .wasm
+```
+
+| File         | Role                                                          |
+| ------------ | ------------------------------------------------------------- |
+| `ast.ts`     | the AST and type definitions shared by every stage            |
+| `lexer.ts`   | tokens; number and string literals                            |
+| `float.ts`   | float literals to exact bit patterns                          |
+| `parser.ts`  | recursive descent                                             |
+| `check.ts`   | name resolution, type inference, exhaustiveness               |
+| `emit.ts`    | monomorphization and code generation                          |
+| `runtime.ts` | the part of the runtime written in WebAssembly text           |
+| `core.tsugi` | the part of the runtime written in tsugi                      |
+| `compile.ts` | module loading, the pipeline, and a minimal WASI host         |
+| `main.ts`    | the command line                                              |
+| `test.ts`    | the golden-test runner                                        |
+
+## Lexer and parser
+
+The lexer produces seven kinds of token: integers, floats, strings,
+lower-case names, upper-case names, keywords, and operators. Two things are
+resolved there rather than later:
+
+- A string token already holds one character per **byte** of the literal:
+  text is UTF-8 encoded and `\xNN` escapes are applied.
+- A float token holds the bit pattern of the value. `float.ts` converts hex
+  floats itself, with exact rounding, using big integers.
+
+The parser is recursive descent with a small precedence table for binary
+operators. It needs no symbol table, because the case of a name's first
+letter says whether it is a type or a value. Three points of lookahead keep
+the grammar unambiguous:
+
+- `Name {` starts a record only when followed by `field :`.
+- `module.Name` is a qualified type or constructor; `value.name` is a field.
+- A `type` body starting with a lower-case name is a record.
+
+## Names and modules
+
+`compile.ts` parses the main file, then every file it imports, directly or
+not, and joins them into one `Program`. Each declaration gets a **full name**:
+bare for the main file, `module.name` for the others. From then on the
+checker and emitter work in a single global namespace of full names, and a
+module is just a prefix plus the list of modules its file imported.
+
+`core.tsugi` is added to every program as the module `core`. No file can
+import it; the emitter calls into it by full name.
+
+## The checker
+
+`check.ts` first collects every type, constructor and function signature,
+then checks each function body. It annotates the AST in place: every
+expression gets its type, every binding a name unique within its function,
+and every use of a generic function its type arguments.
+
+**Inference** is unification over inference variables ("metas"), scoped to
+one function. A use of a generic function or constructor gets fresh
+variables; unification fills them in; anything still unsolved at the end of
+the function is an error asking for an annotation. Type parameters of the
+enclosing function are rigid: they unify only with themselves.
+
+**Hints** make lambdas pleasant. Checking an expression takes an optional
+expected type, which is passed down to lambdas and array literals so that
+`map(xs, fn(x) { x + 1 })` knows the type of `x` before looking at the body.
+
+**Diverging expressions.** `return`, `break` and `continue` get a special
+inference variable that unifies with anything and, if nothing claims it,
+quietly becomes `Unit`. A block that ends in one takes that type, which is
+how `if c { return 1; } else { 2 }` type-checks.
+
+**Captures.** Each binding records how many lambdas deep it was made. Looking
+up a variable from deeper inside records it as a capture of every lambda in
+between.
+
+**Exhaustiveness** is checked shallowly, as described in
+[reference.md](reference.md#patterns).
+
+## The emitter
+
+`emit.ts` starts at `main` and emits every function it reaches, keeping a
+work list. Nothing unreachable is emitted.
+
+### How values are represented
+
+| tsugi type    | WebAssembly                                                       |
+| ------------- | ----------------------------------------------------------------- |
+| `Int64`       | `i64`                                                             |
+| `Float64`     | `f64`                                                             |
+| `Bool`        | `i32`, 0 or 1                                                     |
+| `Bytes`       | `(ref $Bytes)`, a GC array of `i8`                                |
+| `Array<T>`    | a GC array of `T`'s representation                                |
+| record        | a GC struct with one mutable field per field                      |
+| ADT           | a GC struct type per constructor, each a subtype of the ADT's     |
+| function      | a GC struct whose first field is a reference to the code          |
+| nothing       | no value at all                                                   |
+
+- **ADTs.** `type T { A, B(I64) }` becomes an empty struct type `$T` and
+  final subtypes `$T.A` and `$T.B`. Constructing is `struct.new`; matching is
+  `ref.test` and `ref.cast`.
+- **Closures.** A function type `fn(A): R` becomes a struct type holding a
+  code reference, and the code takes the closure itself as an extra first
+  parameter. A lambda that captures variables allocates a subtype with one
+  more field per capture; its code casts the closure back to that subtype and
+  copies the fields into locals. A top-level function used as a value gets a
+  small wrapper that adapts it to this convention.
+- **Locals.** Reference-typed locals are declared nullable, because
+  WebAssembly wants a default value, and read back through `ref.as_non_null`.
+- All types go into one recursion group so they can refer to one another.
+
+### Monomorphization
+
+Each function instance is a function name plus concrete type arguments. The
+first reference to an instance queues it; emitting its body substitutes the
+type arguments for the type parameters throughout. Type instances are
+collected the same way. A depth limit on type arguments catches polymorphic
+recursion, which would otherwise never finish.
+
+### Names in the output
+
+| Thing                              | Name                                     |
+| ---------------------------------- | ---------------------------------------- |
+| function `f`                       | `$f`                                     |
+| function `f` of module `m`         | `$m.f`                                   |
+| `length` at `Int64`                | `$length<Int64>`                         |
+| ADT, and its constructor `C`       | `$T`, `$T.C`                             |
+| function type                      | `$fn<A\|B:R>`, code type `$fn<A\|B:R>.code` |
+| lambda number 0 inside `$f`        | `$f%fn0`, and `$f%fn0.env` if it captures |
+| wrapper making `$f` a value        | `$f%clo`                                 |
+| array helpers                      | `$Array<Int64>.get`, `.set`, `.slice`, ... |
+| runtime functions                  | `$%rt.print_int`, ...                    |
+
+`%` cannot appear in a tsugi name, so the compiler's own names never collide
+with a program's.
+
+### Array and bytes helpers
+
+Indexing, slicing, concatenation and the like are small WebAssembly
+functions generated per array type on first use, with the bounds checks
+inside them. `Bytes` goes through the same generator.
+
+## The runtime
+
+The runtime is whatever every program needs that is not the program. It has
+two parts.
+
+**`runtime.ts`** holds hand-written WebAssembly text: the `$Bytes` type, the
+WASI import, `print` for integers and bytes, and `.hex` for floats. WASI
+preview 1 speaks only linear memory, so output is copied out of GC arrays
+through one page of scratch memory:
+
+| Offset   | Use                                           |
+| -------- | --------------------------------------------- |
+| 0..8     | the iovec `{ pointer, length }` for `fd_write` |
+| 8..12    | where `fd_write` reports bytes written        |
+| 16..     | the output buffer; `print` of an integer builds its digits here |
+| 64..     | where `.hex` assembles its text               |
+
+**`core.tsugi`** holds the parts written in tsugi: printing a float in
+decimal, and reading one from text. Both need exact arithmetic on integers of
+hundreds of digits, which is far easier to write and to check in tsugi than
+in WebAssembly text. It is also the first tsugi code the compiler depends on.
+
+- `decimal(bits)` produces the `%.17g` text. A float is `m × 2^e`; that is an
+  integer when `e >= 0`, and `m × 5^-e` with the decimal point shifted
+  otherwise, so its exact digits come from multiplying up one long integer.
+- `parse(text)` returns the bits of the nearest float. Decimal digits become
+  one long integer, scaled by powers of five and two into an integer times a
+  power of two, whose leading 55 bits are then rounded once.
+
+`compile.ts` also contains the smallest WASI host that can run a program
+under Deno: an `fd_write` that hands bytes to a callback.
+
+## Tests
+
+`deno task test` runs the golden tests in `tests/`.
+
+| Files                                | Meaning                                         |
+| ------------------------------------ | ----------------------------------------------- |
+| `NAME.tsugi` and `NAME.out`          | must compile, run, and print exactly `NAME.out` |
+| `NAME.tsugi` and `NAME.err`          | must fail to compile with exactly that message  |
+| `NAME/main.tsugi` and `NAME.out` or `.err` | the same, for a program of several modules |
+
+To add a test, write the program and the expected output or error. Tests of
+errors are named `err_*`. `deno task check` type-checks the compiler itself.
+
+Programs are run inside Deno's own WebAssembly engine. Running under a
+standalone WASI runtime has not been tried.

@@ -1,0 +1,342 @@
+# tsugi reference
+
+This states the rules of the language as stage0 implements them. For a
+gentler introduction read [tour.md](tour.md) first.
+
+## Source text
+
+- A program is one or more files of UTF-8 text with the extension `.tsugi`.
+- White space separates tokens and is otherwise ignored.
+- A comment runs from `//` to the end of the line.
+- Names are made of ASCII letters, digits and `_`, and do not start with a
+  digit. Case matters, and the first character decides what a name can be:
+
+  | Starts with                | Used for                                              |
+  | -------------------------- | ----------------------------------------------------- |
+  | a lower-case letter or `_` | variables, functions, parameters, fields, modules     |
+  | an upper-case letter       | types, type parameters, constructors                  |
+
+- These words are reserved: `fn` `let` `var` `type` `import` `match` `if`
+  `else` `while` `return` `break` `continue` `true` `false`.
+
+## Literals
+
+| Kind    | Examples                         | Notes                                                    |
+| ------- | -------------------------------- | -------------------------------------------------------- |
+| integer | `42` `0xff`                      | at most 9223372036854775807                              |
+| float   | `1.5` `1e9` `2.5e-3`             | a point needs a digit on both sides                      |
+| float   | `0x1.8p3` `0x.8p1` `0x1p-1074`   | hex digits, then `p` and a power of two; `p` is required |
+| Bool    | `true` `false`                   |                                                          |
+| Bytes   | `"text"`                         | the UTF-8 bytes of the text; cannot span lines           |
+| array   | `[1, 2, 3]` `[]`                 | all elements of one type                                 |
+
+A minus sign is not part of a number: `-5` is the operator `-` applied to
+`5`. Float literals are rounded to the nearest `Float64`, a tie going to the
+one whose last bit is zero; a literal too large to be a float is an error.
+
+Escapes in a `Bytes` literal:
+
+| Escape | Byte               |
+| ------ | ------------------ |
+| `\n`   | 10, line feed      |
+| `\t`   | 9, tab             |
+| `\0`   | 0                  |
+| `\\`   | a backslash        |
+| `\"`   | a double quote     |
+| `\xNN` | the byte `NN`, hex |
+
+## Types
+
+| Type                     | Values                                                    |
+| ------------------------ | --------------------------------------------------------- |
+| `Int64`, or `I64`        | integers from -2^63 to 2^63 - 1                           |
+| `Float64`, or `F64`      | IEEE 754 binary64                                         |
+| `Bool`                   | `true` and `false`                                        |
+| `Bytes`                  | a sequence of bytes                                       |
+| `Array<T>`               | a sequence of `T`                                         |
+| `fn(A, B): R`            | functions from `A` and `B` to `R`                         |
+| `fn(A)`                  | functions from `A` that return nothing                    |
+| `Name`, `Name<A, B>`     | a declared type, with type arguments if it is generic     |
+| `module.Name`            | a type declared in an imported module                     |
+
+`I64` and `Int64` are one type under two names, as are `F64` and `Float64`.
+Error messages use the long names. There is no `Int` or `Float`, and no
+`String`: text is `Bytes` until a Unicode-aware `String` exists, and the name
+is reserved for it.
+
+A function with no return type returns nothing. "Nothing" is a type of its
+own, shown as `Unit` in error messages, but it cannot be written, bound to a
+variable, or used as a type argument.
+
+`Bytes`, arrays and records are **references**. Binding one to another name,
+passing it, or storing it does not copy it, and a store through one name is
+seen through all of them. Numbers, `Bool`, functions and ADT values cannot be
+changed once made, so the question does not arise for them.
+
+## Declarations
+
+A file is a sequence of declarations, in any order. Everything declared at
+the top level of a file can be used throughout that file, before or after its
+declaration.
+
+### `import`
+
+```
+import name;
+```
+
+Makes the module in `name.tsugi` available. See [Modules](#modules).
+
+### Algebraic data types
+
+```
+type Name { Ctor, Ctor(Type, Type), ... }
+type Name<T, U> { ... }
+```
+
+Declares a type with one or more constructors, each with zero or more
+positional fields. A constructor name must be unique within its module. A
+type may refer to itself and to types declared later.
+
+### Records
+
+```
+type Name { field: Type, field: Type, ... }
+type Name<T> { ... }
+```
+
+Declares a type with named fields. A `type` whose braces begin with a
+lower-case name is a record; one that begins with an upper-case name is an
+algebraic data type.
+
+### Functions
+
+```
+fn name(param: Type, ...): Type { body }
+fn name(param: Type, ...) { body }
+fn name<T, U>(...) ...
+```
+
+Parameters always have types. Without `: Type` the function returns nothing.
+The body is a block, and its value is the function's result. Parameters
+cannot be assigned to.
+
+A program must have, in the file being compiled, a function `main` with no
+parameters, no type parameters and no return type. Running the program runs
+it.
+
+## Statements
+
+A block `{ ... }` holds statements, optionally followed by a final expression.
+
+| Statement                    | Meaning                                                   |
+| ---------------------------- | --------------------------------------------------------- |
+| `let name = expr;`           | binds an immutable variable                               |
+| `let name: Type = expr;`     | the same, checked against `Type`                          |
+| `var name = expr;`           | binds a variable that can be assigned to                  |
+| `name = expr;`               | assigns to a `var`                                        |
+| `expr[index] = expr;`        | stores into an `Array` or `Bytes`                         |
+| `expr.field = expr;`         | stores into a record                                      |
+| `expr;`                      | evaluates `expr` and discards the value                   |
+
+- A name is in scope from the end of its own `let` or `var` to the end of the
+  block, so an initializer cannot refer to the variable it initializes. A
+  later binding of the same name hides the earlier one.
+- The final expression of a block, written without `;`, is the block's value.
+  A block with no final expression has no value.
+- `if`, `match`, `while` and nested blocks may stand as statements without a
+  `;`, provided they produce no value.
+- Assignment is a statement, not an expression: it cannot appear inside a
+  condition or an argument.
+
+## Expressions
+
+From loosest to tightest binding:
+
+| Operators                   | Operands                             | Notes                         |
+| --------------------------- | ------------------------------------ | ----------------------------- |
+| `\|\|`                      | `Bool`                               | right side only if needed     |
+| `&&`                        | `Bool`                               | right side only if needed     |
+| `==` `!=`                   | `Int64`, `Float64`, `Bool`, `Bytes`  | same level as the next row    |
+| `<` `<=` `>` `>=`           | `Int64`, `Float64`                   | comparisons do not chain      |
+| `+` `-`                     | `Int64`, `Float64`                   |                               |
+| `++`                        | `Bytes`, `Array<T>`                  | concatenation; level of `+`   |
+| `*` `/`                     | `Int64`, `Float64`                   |                               |
+| `%`                         | `Int64`                              | remainder; level of `*`       |
+| unary `-` `+`               | `Int64`, `Float64`                   |                               |
+| unary `!`                   | `Bool`                               | level of unary `-`            |
+| `f(args)` `x[i]` `x.name`   |                                      | calls, indexing, fields       |
+
+Binary operators of one level group left to right, except comparisons,
+which cannot be chained at all: `a < b < c` is an error. Both operands of a binary operator have the same type; nothing is
+converted implicitly. Postfix forms bind tighter than unary ones, so `-x.hex`
+means `-(x.hex)`.
+
+Operands, arguments and elements are evaluated left to right. The fields of a
+record are evaluated in the order they are written.
+
+### Other forms
+
+| Form                                   | Value                                                        |
+| -------------------------------------- | ------------------------------------------------------------ |
+| `name`                                 | a variable, or a top-level function as a value               |
+| `module.name`                          | a function of an imported module                             |
+| `Ctor` `Ctor(a, b)`                    | a value of an algebraic data type                            |
+| `Name { field: a, field: b }`          | a record; every field, in any order                          |
+| `[a, b, c]`                            | an array                                                     |
+| `fn(x, y) { body }`                    | a function value; see [Function values](#function-values)    |
+| `( expr )`                             | grouping                                                     |
+| `{ statements; expr }`                 | a block                                                      |
+| `if c { a } else { b }`                | one branch or the other; both of the same type               |
+| `if c { a }`                           | no value; `a` must produce none                              |
+| `match e { pattern => expr, ... }`     | the first arm whose pattern fits                             |
+| `while c { body }`                     | no value; repeats while `c` holds                            |
+| `break` `continue`                     | leave, or restart, the innermost `while`                     |
+| `return` `return expr`                 | leave the innermost function or lambda                       |
+
+`return`, `break` and `continue` never produce a value, so they fit wherever
+any type is expected: `let n = if ok { x } else { return 0 };`.
+
+`else if` chains as usual. An arm of a `match` whose body is a block may omit
+the comma after it.
+
+### Patterns
+
+| Pattern               | Fits                                                      |
+| --------------------- | --------------------------------------------------------- |
+| `_`                   | anything                                                  |
+| `name`                | anything, and binds it                                    |
+| `42` `-1`             | that `Int64`                                              |
+| `true` `false`        | that `Bool`                                               |
+| `Ctor` `Ctor(p, q)`   | that constructor, if its fields fit the sub-patterns      |
+| `module.Ctor(p)`      | a constructor of an imported module                       |
+
+A `match` must be exhaustive. The check is deliberately simple: it knows that
+all constructors of a type, or both `true` and `false`, cover everything, but
+only when what is inside each constructor pattern is a name or `_`. Anything
+subtler needs a final catch-all arm. Arms are tried in order.
+
+There are no patterns for floats, `Bytes`, arrays or records; a value of type
+`Bytes` cannot be matched on at all.
+
+## Function values
+
+- A function type is written `fn(A, B): R`.
+- A top-level function is a value when named without calling it, including a
+  generic one, which is then used at whatever type the context requires.
+- A lambda is `fn(x, y) { body }`. Parameter and return types may be
+  written, `fn(x: I64): I64 { ... }`, and otherwise come from the context.
+- A lambda may use the parameters and `let` variables of the functions around
+  it. It **copies** them when it is created. A `var` cannot be used inside a
+  lambda; copy it into a `let` first.
+- A lambda cannot call itself, because its `let` is not in scope inside it.
+  Recursion needs a top-level function.
+
+## Generics
+
+Types and functions may declare type parameters in `<...>`. Type arguments
+are never written where a generic thing is used; they are inferred from the
+arguments, the expected result, or an annotation:
+
+```
+let empty: List<I64> = Nil;
+```
+
+Inside a generic function a type parameter is opaque: nothing can be done
+with a value of type `T` except pass it around. There are no constraints on
+type parameters yet.
+
+Each distinct use of a generic function or type is compiled separately. Two
+consequences are visible: `Unit` cannot be a type argument, and a function
+that calls itself at an ever-larger type is rejected.
+
+## Type inference
+
+Types of variables, lambdas and type arguments are inferred within each
+function. Inference proceeds left to right, and a few operations must know
+the type of their operand at the point they are written, because the type
+decides what they mean:
+
+- `len(x)`, `slice(x, a, b)`, `x[i]`, `a ++ b`
+- `x.name`
+- `print(x)`, `F64(x)`
+- `==` and `!=`
+
+When the compiler cannot tell, it says so and an annotation fixes it. An
+arithmetic operator whose operands are otherwise unknown takes them to be
+`Int64`.
+
+## Built-in functions
+
+| Function            | Argument                | Result      | Does                                                         |
+| ------------------- | ----------------------- | ----------- | ------------------------------------------------------------ |
+| `print(x)`          | number, `Bool`, `Bytes` | nothing     | writes `x` and a newline to standard output                  |
+| `len(x)`            | `Bytes` or `Array<T>`   | `Int64`     | the number of bytes or elements                              |
+| `slice(x, a, b)`    | `Bytes` or `Array<T>`   | the same    | a new sequence of elements `a` up to but not including `b`   |
+| `array(n, f)`       | `Int64`, `fn(I64): T`   | `Array<T>`  | `[f(0), f(1), ..., f(n-1)]`, computed in that order          |
+| `bytes(xs)`         | `Array<Int64>`          | `Bytes`     | the bytes whose values are `xs`                              |
+| `I64(x)` `Int64(x)` | `Float64`               | `Int64`     | `x` without its fraction                                     |
+| `F64(n)` `Float64(n)` | `Int64`               | `Float64`   | the nearest float to `n`                                     |
+| `F64(s)` `Float64(s)` | `Bytes`               | `Float64`   | the number that `s` starts with; see [numbers.md](numbers.md) |
+
+And one built-in property: `x.hex`, for a `Float64`, is `x` as hex float text.
+
+`print` writes an `Int64` in decimal, a `Bool` as `true` or `false`, a
+`Float64` as C's `%.17g`, and `Bytes` exactly as they are.
+
+These names cannot be redefined, though a local variable may hide one. They
+are not values: `print` can be called but not passed.
+
+## Traps
+
+Some mistakes cannot be caught by the compiler and stop the program when they
+happen. There is no way to catch a trap.
+
+| Operation                     | Traps when                                             |
+| ----------------------------- | ------------------------------------------------------ |
+| `x[i]`, `x[i] = v`            | `i` is negative or not less than `len(x)`              |
+| `b[i] = v` for `Bytes`        | `v` is not in 0..255                                   |
+| `slice(x, a, b)`              | not `0 <= a <= b <= len(x)`                            |
+| `array(n, f)`                 | `n` is negative or larger than 2^31 - 1                |
+| `bytes(xs)`                   | an element is not in 0..255                            |
+| `a / b`, `a % b` on `Int64`   | `b` is zero; for `/`, also if the quotient does not fit |
+| `I64(x)`                      | `x` is NaN or its integer part does not fit            |
+
+`Int64` addition, subtraction and multiplication do not trap: a result that
+does not fit wraps around. Float arithmetic never traps; it yields `inf` or
+`nan` as IEEE 754 says.
+
+## Modules
+
+- Every file is a module, named after the file without `.tsugi`. A module
+  name therefore has to be a lower-case name.
+- `import name;` loads `name.tsugi` from the directory of the file being
+  compiled. Imports are not relative to the importing file's own directory,
+  and there are no nested paths.
+- What an imported module declares is always written with the module's name:
+  `geometry.area(s)`, `geometry.Point`, `geometry.Rect(a, b)`,
+  `geometry.Point { x: 0, y: 0 }`. This holds in expressions, types and
+  patterns.
+- An unqualified name always means the current file's own declaration. Two
+  modules may use the same name for different things.
+- A local variable hides a module of the same name.
+- Everything in a module is visible to its importers; there is no `private`.
+- Modules may import each other in a cycle. The file being compiled cannot be
+  imported, and only its `main` is the program's entry point.
+- The name `core` belongs to the compiler's own runtime module and cannot be
+  imported.
+
+## The compiler
+
+From the `stage0` directory:
+
+```bash
+deno task tsugi0 run   FILE.tsugi          # compile and run
+deno task tsugi0 wat   FILE.tsugi          # print the WebAssembly text
+deno task tsugi0 build FILE.tsugi [OUT]    # write FILE.wasm, or OUT
+```
+
+An error is reported as `file:line:column: error: message`, and compilation
+stops at the first one. The compiled module imports `fd_write` from
+`wasi_snapshot_preview1`, exports `_start` and `memory`, and needs a runtime
+with the WebAssembly garbage collection proposal.

@@ -1,0 +1,145 @@
+# Design
+
+The decisions that shape tsugi, with the reasoning behind each. Some were
+settled before any code was written; the rest were made as the bootstrap
+compiler grew.
+
+## The shape of the language
+
+**Statically typed and garbage-collected.** Types are checked before the
+program runs, and memory is reclaimed automatically. There is no ownership or
+lifetime system to learn, and no manual freeing.
+
+**Algebraic data types, pattern matching and inference.** tsugi sits in the
+family of OCaml, Swift and Rust: data is modelled with sum types and records,
+taken apart with `match`, and the compiler works out most types itself.
+Annotations are required only on function signatures and type declarations,
+where they double as documentation.
+
+**Curly braces and expressions.** The syntax is the familiar braces-and-
+semicolons kind, but blocks, `if` and `match` are expressions, and a
+semicolon is what discards a value. This keeps one rule in place of a
+distinction between statements and expressions.
+
+**Type names are capitalized; everything else is not.** A name's first letter
+tells the parser and the reader what kind of thing it is, which is what makes
+`Name { x: 1 }` and `Name(1)` unambiguous without declarations in scope.
+
+## One backend: WebAssembly
+
+tsugi compiles to WebAssembly and to nothing else. Native code is expected to
+come from running the wasm through an ahead-of-time runtime, not from
+hand-written arm64 and amd64 code generators.
+
+- One backend is one thing to get right, test and keep working.
+- WebAssembly's garbage collection proposal supplies structs, arrays and a
+  collector, so tsugi's runtime contains no allocator, no collector and no
+  shadow stack. A tsugi value is a WasmGC value.
+- The cost is a floor on performance set by the wasm runtime, and a
+  dependency on runtimes that implement WasmGC. For a young language that
+  trade is easy to accept.
+
+**No C FFI.** The outside world is reached through WASI and host imports.
+Calling C would drag in C's memory model, which is exactly what compiling to
+WasmGC avoids.
+
+## Self-hosting early
+
+The plan is to write the tsugi compiler in tsugi as soon as the language can
+bear it.
+
+- `stage0` is a bootstrap compiler in TypeScript. It emits WebAssembly text
+  and does no optimization. It exists to be thrown away.
+- stage0 is written as plain functions over tagged unions, with no classes
+  and nothing clever, so that each file can be translated into tsugi almost
+  line for line.
+- Once the tsugi-written compiler can compile itself, the `.wasm` it
+  produces is committed as the bootstrap, and stage0 is deleted.
+
+Self-hosting early keeps the language honest: features are added because the
+compiler needs them, and the compiler is the first large program to complain
+when something is awkward.
+
+## Generics by monomorphization
+
+Each use of a generic function or type at a new type is compiled as a
+separate copy. `length<Int64>` and `length<Bytes>` are two functions.
+
+- No value is ever boxed to make it fit a generic slot, and generic code is
+  as fast as code written out by hand.
+- It needs nothing from the runtime: no type descriptors, no dictionaries.
+- The price is code size, and one restriction: a function that calls itself
+  at an ever-growing type (polymorphic recursion) would need infinitely many
+  copies, so it is rejected.
+
+Type arguments are never written at a use. Leaving them to inference removes
+a syntax problem (`f<T>(x)` against `a < b`) along with the noise.
+
+## Closures capture by value
+
+A function value is a small GC struct: a reference to its code, and a copy of
+each variable the body uses.
+
+Copying is simple and fast, but a copy can go stale if the original changes.
+tsugi closes that hole from the other side: only immutable `let` bindings and
+parameters can be captured, so a copy can never differ from its original. A
+`var` has to be copied into a `let` first, which makes the snapshot visible
+in the source.
+
+## Text is `Bytes`, for now
+
+There is no `String`. Text is `Bytes`, a sequence of bytes, and a string
+literal is the UTF-8 encoding of what was written.
+
+This is deliberate. A proper string type has to answer hard questions about
+Unicode: what an element is, what length means, what is valid. Calling a byte
+array `String` would have answered them all wrongly by accident. So the name
+`String` is reserved, and using it is an error that points to `Bytes`, until
+there is a type that deserves it.
+
+## Numbers say their size
+
+The number types are `Int64` and `Float64`, with `I64` and `F64` as shorter
+aliases. There is no `Int` or `Float` whose size depends on taste or
+platform. When other sizes arrive they will be named the same way.
+
+Integers and floats never mix implicitly. A conversion is written as the
+target type applied to the value, `F64(n)`, so that every place precision can
+change is visible.
+
+## Floats as text are exact
+
+A float can be written as text and read back without changing, in either of
+two forms:
+
+- `print` writes C's `%.17g`: decimal, and long enough to be lossless.
+- `.hex` writes a hex float, which is the bits themselves.
+
+`F64(text)` reads both, as flexibly as C's `strtod`, and always produces the
+nearest float. Correct rounding is not optional here: a language that cannot
+round-trip its own numbers cannot be trusted with them. See
+[numbers.md](numbers.md).
+
+## Mutation is explicit and local
+
+- `let` is immutable; `var` must be asked for.
+- Arrays, `Bytes` and records are mutable references, like their
+  counterparts in most garbage-collected languages. Operations that build a
+  new sequence (`++`, `slice`) always return a fresh one, so sharing only
+  happens where the program shares.
+- Numbers, `Bool`, functions and ADT values cannot be changed at all.
+
+## Modules are files
+
+Every file is a module, and an imported name is always written with its
+module in front: `geometry.area(s)`. There is no way yet to import a name for
+bare use. That makes every name's origin readable at the point of use, and
+lets two modules use the same name without any ceremony.
+
+## Mistakes trap
+
+An out-of-range index, a bad slice, or a float with no integer value stops
+the program on the spot. tsugi has no exceptions, and silently wrapping an
+index or truncating a byte would hide the bug. Where bad input is ordinary
+rather than a bug, the operation returns something testable instead: `F64` of
+text that is not a number is `nan`.

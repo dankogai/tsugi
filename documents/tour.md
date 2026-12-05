@@ -1,0 +1,415 @@
+# A tour of tsugi
+
+tsugi is a statically typed, garbage-collected language with algebraic data
+types, pattern matching and type inference, compiled to WebAssembly. This
+tour walks through it by example. For the exact rules see
+[reference.md](reference.md).
+
+To run a program, save it as `hello.tsugi` and, from the `stage0` directory:
+
+```bash
+deno task tsugi0 run hello.tsugi
+```
+
+## Hello
+
+```tsugi
+fn main() {
+  print("hello, world");
+}
+```
+
+```text
+hello, world
+```
+
+A program starts at `main`, which takes nothing and returns nothing. `print`
+writes one value and a newline. Comments run from `//` to the end of the line.
+
+## Values and variables
+
+```tsugi
+fn main() {
+  let answer = 42;            // Int64, inferred
+  let ratio: F64 = 1.5;       // an annotation is allowed, rarely needed
+  let ok = answer > 40 && ratio < 2.0;
+  let name = "tsugi";
+
+  var count = 0;              // `var` can be assigned to, `let` cannot
+  count = count + 1;
+
+  print(answer);
+  print(ratio);
+  print(ok);
+  print(name);
+  print(count);
+}
+```
+
+```text
+42
+1.5
+true
+tsugi
+1
+```
+
+The basic types are `Int64`, `Float64`, `Bool` and `Bytes`. `I64` and `F64`
+are shorter names for the two number types. Integers and floats never mix in
+one operation; [numbers.md](numbers.md) has the details.
+
+## Functions
+
+```tsugi
+fn square(n: I64): I64 {
+  n * n
+}
+
+fn describe(n: I64): Bytes {
+  if n < 0 {
+    return "negative";
+  }
+  if n == 0 { "zero" } else { "positive" }
+}
+
+fn main() {
+  print(square(7));
+  print(describe(-3));
+  print(describe(0));
+}
+```
+
+```text
+49
+negative
+zero
+```
+
+Parameter types are always written. The return type follows the parameter
+list; leave it off for a function that returns nothing. The value of a
+function is the value of its body's last expression, written without a
+semicolon, or whatever a `return` hands back earlier.
+
+## Everything is an expression
+
+Blocks, `if` and `match` all produce values, so they can go anywhere a value
+can.
+
+```tsugi
+fn main() {
+  let n = 7;
+  let size = if n < 10 { "small" } else { "large" };
+  let cube = {
+    let sq = n * n;
+    sq * n
+  };
+  print(size);
+  print(cube);
+}
+```
+
+```text
+small
+343
+```
+
+A semicolon turns an expression into a statement and discards its value. That
+is the whole rule: `{ a; b }` has the value of `b`, and `{ a; b; }` has none.
+
+## Loops
+
+```tsugi
+fn main() {
+  var i = 0;
+  var total = 0;
+  while true {
+    i = i + 1;
+    if i > 10 { break; }
+    if i % 2 == 1 { continue; }
+    total = total + i;
+  }
+  print(total);
+}
+```
+
+```text
+30
+```
+
+`while` is the only loop so far.
+
+## Algebraic data types and `match`
+
+A `type` with capitalized alternatives is an algebraic data type. Each
+alternative is a constructor, with or without fields.
+
+```tsugi
+type Shape {
+  Circle(I64),
+  Rect(I64, I64),
+  Empty,
+}
+
+fn area(s: Shape): I64 {
+  match s {
+    Circle(r) => 3 * r * r,
+    Rect(w, h) => w * h,
+    Empty => 0,
+  }
+}
+
+fn main() {
+  print(area(Circle(2)));
+  print(area(Rect(3, 4)));
+  print(area(Empty));
+}
+```
+
+```text
+12
+12
+0
+```
+
+`match` must cover every case, and the compiler says which one is missing.
+Patterns nest, and can hold literals, names to bind, and `_` for "anything":
+
+```tsugi
+type Expr {
+  Num(I64),
+  Add(Expr, Expr),
+  Mul(Expr, Expr),
+}
+
+fn simplify(e: Expr): Expr {
+  match e {
+    Add(Num(0), x) => simplify(x),
+    Mul(Num(1), x) => simplify(x),
+    Mul(Num(0), _) => Num(0),
+    other => other,
+  }
+}
+
+fn eval(e: Expr): I64 {
+  match e {
+    Num(n) => n,
+    Add(a, b) => eval(a) + eval(b),
+    Mul(a, b) => eval(a) * eval(b),
+  }
+}
+
+fn main() {
+  print(eval(simplify(Add(Num(0), Mul(Num(1), Num(9))))));
+  print(eval(Mul(Add(Num(1), Num(2)), Num(5))));
+}
+```
+
+```text
+9
+15
+```
+
+## Records
+
+A `type` with lower-case fields is a record.
+
+```tsugi
+type Point { x: I64, y: I64 }
+
+fn add(a: Point, b: Point): Point {
+  Point { x: a.x + b.x, y: a.y + b.y }
+}
+
+fn main() {
+  let p = Point { x: 1, y: 2 };
+  let q = add(p, Point { y: 20, x: 10 });   // any order, all fields
+  print(q.x);
+  print(q.y);
+
+  q.x = 0;                                  // fields can be assigned
+  print(q.x);
+}
+```
+
+```text
+11
+22
+0
+```
+
+## Generics
+
+Types and functions can take type parameters. You never write the type
+arguments at a use; they are inferred.
+
+```tsugi
+type Option<T> { None, Some(T) }
+
+type Pair<A, B> { first: A, second: B }
+
+fn swap<A, B>(p: Pair<A, B>): Pair<B, A> {
+  Pair { first: p.second, second: p.first }
+}
+
+fn or_else<T>(o: Option<T>, fallback: T): T {
+  match o {
+    Some(x) => x,
+    None => fallback,
+  }
+}
+
+fn main() {
+  let p = swap(Pair { first: 1, second: "one" });
+  print(p.first);
+  print(p.second);
+  print(or_else(Some(5), 0));
+  print(or_else(None, "nothing"));
+}
+```
+
+```text
+one
+1
+5
+nothing
+```
+
+## Functions as values
+
+Functions can be passed, returned and stored. A lambda is written with `fn`
+and no name, and usually needs no types because they come from where it is
+used. A lambda can use the `let` variables and parameters around it.
+
+```tsugi
+fn twice(f: fn(I64): I64): fn(I64): I64 {
+  fn(x) { f(f(x)) }
+}
+
+fn adder(n: I64): fn(I64): I64 {
+  fn(x) { x + n }
+}
+
+fn double(x: I64): I64 { x * 2 }
+
+fn main() {
+  let add10 = adder(10);
+  print(add10(5));
+  print(twice(double)(3));          // a named function is a value too
+  print(twice(fn(x) { x - 1 })(0));
+}
+```
+
+```text
+15
+12
+-2
+```
+
+## Bytes and arrays
+
+Text is `Bytes`: a sequence of bytes, not of characters. There is no Unicode
+`String` type yet, and the name is reserved for one. `Array<T>` holds any
+number of values of one type. Both share the same handful of operations.
+
+```tsugi
+fn sum(xs: Array<I64>): I64 {
+  var total = 0;
+  var i = 0;
+  while i < len(xs) {
+    total = total + xs[i];
+    i = i + 1;
+  }
+  total
+}
+
+fn main() {
+  let xs = [3, 1, 4, 1, 5];
+  print(len(xs));
+  print(xs[2]);
+  print(sum(xs ++ [9, 2, 6]));
+  print(sum(slice(xs, 1, 3)));
+
+  let squares = array(5, fn(i) { i * i });
+  print(squares[4]);
+
+  xs[0] = 100;                 // arrays can be stored into
+  print(sum(xs));
+
+  let s = "hello, world";
+  print(len(s));
+  print(s[0]);                 // a byte: an Int64 from 0 to 255
+  print(slice(s, 7, 12) ++ "!");
+  print(len("次"));            // three bytes of UTF-8
+  print(s == "hello, " ++ "world");
+}
+```
+
+```text
+5
+4
+31
+5
+16
+111
+12
+104
+world!
+3
+true
+```
+
+Arrays, `Bytes` and records are references: assigning one to another name
+does not copy it, and a change made through one name is visible through the
+other.
+
+## Modules
+
+Every file is a module. `import` brings in another file from the same
+directory, and its contents are then written with the module's name in front.
+
+`geometry.tsugi`:
+
+```tsugi
+type Point { x: I64, y: I64 }
+
+type Shape {
+  Dot(Point),
+  Rect(Point, Point),
+}
+
+fn area(s: Shape): I64 {
+  match s {
+    Dot(_) => 0,
+    Rect(a, b) => (b.x - a.x) * (b.y - a.y),
+  }
+}
+```
+
+`main.tsugi`:
+
+```tsugi
+import geometry;
+
+fn main() {
+  let origin = geometry.Point { x: 0, y: 0 };
+  let r = geometry.Rect(origin, geometry.Point { x: 3, y: 4 });
+  print(geometry.area(r));
+  match r {
+    geometry.Rect(_, far) => print(far.x),
+    geometry.Dot(_) => print("a dot"),
+  }
+}
+```
+
+```text
+12
+3
+```
+
+## Where next
+
+- [reference.md](reference.md) states every rule.
+- [numbers.md](numbers.md) covers integers, floats and how floats are
+  written and read as text.
+- [roadmap.md](roadmap.md) lists what tsugi does not have yet. The big ones
+  are traits, a Unicode `String`, and `for` loops.

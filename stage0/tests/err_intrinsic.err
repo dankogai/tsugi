@@ -1,1 +1,1 @@
-err_intrinsic.tsugi:1:19: error: unknown function `read_fd`
+err_intrinsic.tsugi:1:19: error: unknown function `readFd`

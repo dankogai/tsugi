@@ -35,5 +35,5 @@ fn main() {
   let empty: list.List<Bytes> = list.Nil;
   print(f(xs) + list.length(empty));
   print(shadow(geometry.Point { x: 42, y: 0 }));
-  print(geometry.origin_area());
+  print(geometry.originArea());
 }

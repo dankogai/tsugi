@@ -86,7 +86,7 @@ extend Int64: Printable {
   }
 }
 
-extend Float64: Printable { fn text(self): Bytes { decimal(float_bits(self)) } }
+extend Float64: Printable { fn text(self): Bytes { decimal(floatBits(self)) } }
 extend Bool: Printable { fn text(self): Bytes { if self { "true" } else { "false" } } }
 extend Bytes: Printable { fn text(self): Bytes { self } }
 
@@ -128,21 +128,21 @@ extend Option<T: Printable>: Printable {
 
 // All of standard input that has not been read yet.
 fn input(): Bytes {
-  read_fd(0)
+  readFd(0)
 }
 
 // The command line, without the program's own name.
 fn args(): Array<Bytes> {
-  let n = arg_count() - 1;
+  let n = argCount() - 1;
   array(if n < 0 { 0 } else { n }, fn(i) { arg(i + 1) })
 }
 
 // The whole contents of the file at `path`, or None if it cannot be read.
-fn read_file(path: Bytes): Option<Bytes> {
+fn readFile(path: Bytes): Option<Bytes> {
   let fd = open(path);
   if fd < 0 { return None; }
-  let data = read_fd(fd);
-  let ok = read_ok();
+  let data = readFd(fd);
+  let ok = readOk();
   let closed = close(fd);
   if ok { Some(data) } else { None }
 }
@@ -191,31 +191,31 @@ extend Array<T: Hashable>: Hashable {
 // always an empty one. Removed entries keep their slots until the table is
 // next rebuilt.
 type Map<K, V> {
-  all_keys: Array<K>,
-  all_values: Array<V>,
+  allKeys: Array<K>,
+  allValues: Array<V>,
   live: Array<Bool>,
   slots: Array<I64>,
   count: I64,
 }
 
-fn map_new<K, V>(): Map<K, V> {
-  Map { all_keys: [], all_values: [], live: [], slots: array(8, fn(i) { 0 - 1 }), count: 0 }
+fn mapNew<K, V>(): Map<K, V> {
+  Map { allKeys: [], allValues: [], live: [], slots: array(8, fn(i) { 0 - 1 }), count: 0 }
 }
 
 // Where in a table of n slots to start looking for `k`. The high bits of
 // the product depend on every bit of the hash.
-fn map_slot<K: Hashable>(k: K, n: I64): I64 {
+fn mapSlot<K: Hashable>(k: K, n: I64): I64 {
   let r = k.hash() * 0x1e3779b97f4a7c15 / 4294967296 % n;
   if r < 0 { r + n } else { r }
 }
 
 // The entry holding `k`, or -1.
-fn map_find<K: Hashable + Equatable, V>(m: Map<K, V>, k: K): I64 {
+fn mapFind<K: Hashable + Equatable, V>(m: Map<K, V>, k: K): I64 {
   let n = m.slots.len();
-  var s = map_slot(k, n);
+  var s = mapSlot(k, n);
   var e = m.slots[s];
   while e >= 0 {
-    if m.live[e] && m.all_keys[e] == k { return e; }
+    if m.live[e] && m.allKeys[e] == k { return e; }
     s = (s + 1) % n;
     e = m.slots[s];
   }
@@ -223,30 +223,30 @@ fn map_find<K: Hashable + Equatable, V>(m: Map<K, V>, k: K): I64 {
 }
 
 // Gives entry `e`, whose key is `k`, the first free slot.
-fn map_place<K: Hashable, V>(m: Map<K, V>, k: K, e: I64) {
+fn mapPlace<K: Hashable, V>(m: Map<K, V>, k: K, e: I64) {
   let n = m.slots.len();
-  var s = map_slot(k, n);
+  var s = mapSlot(k, n);
   while m.slots[s] >= 0 { s = (s + 1) % n; }
   m.slots[s] = e;
 }
 
 // Drops removed entries and makes a table with room to spare.
-fn map_rebuild<K: Hashable, V>(m: Map<K, V>) {
-  let keys = m.all_keys;
-  let values = m.all_values;
+fn mapRebuild<K: Hashable, V>(m: Map<K, V>) {
+  let keys = m.allKeys;
+  let values = m.allValues;
   let live = m.live;
   var n = 8;
   while n < m.count * 4 + 4 { n = n * 2; }
-  m.all_keys = [];
-  m.all_values = [];
+  m.allKeys = [];
+  m.allValues = [];
   m.live = [];
   m.slots = array(n, fn(i) { 0 - 1 });
   var i = 0;
   while i < keys.len() {
     if live[i] {
-      map_place(m, keys[i], m.all_keys.len());
-      m.all_keys.push(keys[i]);
-      m.all_values.push(values[i]);
+      mapPlace(m, keys[i], m.allKeys.len());
+      m.allKeys.push(keys[i]);
+      m.allValues.push(values[i]);
       m.live.push(true);
     }
     i = i + 1;
@@ -254,41 +254,41 @@ fn map_rebuild<K: Hashable, V>(m: Map<K, V>) {
 }
 
 // m[k]
-fn map_get<K: Hashable + Equatable, V>(m: Map<K, V>, k: K): Option<V> {
-  let e = map_find(m, k);
-  if e < 0 { None } else { Some(m.all_values[e]) }
+fn mapGet<K: Hashable + Equatable, V>(m: Map<K, V>, k: K): Option<V> {
+  let e = mapFind(m, k);
+  if e < 0 { None } else { Some(m.allValues[e]) }
 }
 
 // m[k] = v
-fn map_set<K: Hashable + Equatable, V>(m: Map<K, V>, k: K, v: V) {
-  let e = map_find(m, k);
+fn mapSet<K: Hashable + Equatable, V>(m: Map<K, V>, k: K, v: V) {
+  let e = mapFind(m, k);
   if e >= 0 {
-    m.all_values[e] = v;
+    m.allValues[e] = v;
     return;
   }
-  if (m.all_keys.len() + 1) * 2 > m.slots.len() { map_rebuild(m); }
-  map_place(m, k, m.all_keys.len());
-  m.all_keys.push(k);
-  m.all_values.push(v);
+  if (m.allKeys.len() + 1) * 2 > m.slots.len() { mapRebuild(m); }
+  mapPlace(m, k, m.allKeys.len());
+  m.allKeys.push(k);
+  m.allValues.push(v);
   m.live.push(true);
   m.count = m.count + 1;
 }
 
 // For map literals: sets and hands the map back.
-fn map_with<K: Hashable + Equatable, V>(m: Map<K, V>, k: K, v: V): Map<K, V> {
-  map_set(m, k, v);
+fn mapWith<K: Hashable + Equatable, V>(m: Map<K, V>, k: K, v: V): Map<K, V> {
+  mapSet(m, k, v);
   m
 }
 
 extend Map<K: Hashable + Equatable, V> {
   // Whether the map has the key.
   fn has(self, k: K): Bool {
-    map_find(self, k) >= 0
+    mapFind(self, k) >= 0
   }
 
   // Takes the key out, and says whether it was there.
   fn remove(self, k: K): Bool {
-    let e = map_find(self, k);
+    let e = mapFind(self, k);
     if e < 0 { return false; }
     .live[e] = false;
     .count = .count - 1;
@@ -306,8 +306,8 @@ extend Map<K, V> {
   fn keys(self): Array<K> {
     let out: Array<K> = [];
     var i = 0;
-    while i < .all_keys.len() {
-      if .live[i] { out.push(.all_keys[i]); }
+    while i < .allKeys.len() {
+      if .live[i] { out.push(.allKeys[i]); }
       i = i + 1;
     }
     out
@@ -317,8 +317,8 @@ extend Map<K, V> {
   fn values(self): Array<V> {
     let out: Array<V> = [];
     var i = 0;
-    while i < .all_keys.len() {
-      if .live[i] { out.push(.all_values[i]); }
+    while i < .allKeys.len() {
+      if .live[i] { out.push(.allValues[i]); }
       i = i + 1;
     }
     out
@@ -330,10 +330,10 @@ extend Map<K: Printable, V: Printable>: Printable {
     if self.count == 0 { return "[:]"; }
     var out = "[";
     var i = 0;
-    while i < self.all_keys.len() {
+    while i < self.allKeys.len() {
       if self.live[i] {
         if out.len() > 1 { out = out ++ ", "; }
-        out = out ++ self.all_keys[i].text() ++ ": " ++ self.all_values[i].text();
+        out = out ++ self.allKeys[i].text() ++ ": " ++ self.allValues[i].text();
       }
       i = i + 1;
     }
@@ -345,32 +345,32 @@ extend Map<K: Printable, V: Printable>: Printable {
 
 // Makes the file at `path` hold exactly `data`, replacing what was there.
 // False if that could not be done.
-fn write_file(path: Bytes, data: Bytes): Bool {
+fn writeFile(path: Bytes, data: Bytes): Bool {
   let fd = create(path);
   if fd < 0 { return false; }
-  let written = write_fd(fd, data);
+  let written = writeFd(fd, data);
   let closed = close(fd);
   written && closed
 }
 
 // As print, to standard error.
 fn eprint<T: Printable>(x: T) {
-  write_fd(2, x.text() ++ "\n");
+  writeFd(2, x.text() ++ "\n");
 }
 
 // As print and eprint, without the newline.
 fn write<T: Printable>(x: T) {
-  write_fd(1, x.text());
+  writeFd(1, x.text());
 }
 
 fn ewrite<T: Printable>(x: T) {
-  write_fd(2, x.text());
+  writeFd(2, x.text());
 }
 
 // ---- Text ----
 
 // Whether `part` sits in `s` at index `i`.
-fn part_at(s: Bytes, i: I64, part: Bytes): Bool {
+fn partAt(s: Bytes, i: I64, part: Bytes): Bool {
   if i < 0 || i + part.len() > s.len() { return false; }
   var k = 0;
   while k < part.len() {
@@ -381,7 +381,7 @@ fn part_at(s: Bytes, i: I64, part: Bytes): Bool {
 }
 
 // Copies `s` into `out` from index `at` on; returns the index after it.
-fn copy_into(out: Bytes, at: I64, s: Bytes): I64 {
+fn copyInto(out: Bytes, at: I64, s: Bytes): I64 {
   var k = 0;
   while k < s.len() {
     out[at + k] = s[k];
@@ -391,32 +391,32 @@ fn copy_into(out: Bytes, at: I64, s: Bytes): I64 {
 }
 
 // Space, and the tab, newline and other controls 9 to 13.
-fn is_space(c: I64): Bool {
+fn isSpace(c: I64): Bool {
   c == 32 || (c >= 9 && c <= 13)
 }
 
 extend Bytes {
-  fn starts_with(self, part: Bytes): Bool {
-    part_at(self, 0, part)
+  fn startsWith(self, part: Bytes): Bool {
+    partAt(self, 0, part)
   }
 
-  fn ends_with(self, part: Bytes): Bool {
-    part_at(self, self.len() - part.len(), part)
+  fn endsWith(self, part: Bytes): Bool {
+    partAt(self, self.len() - part.len(), part)
   }
 
   // Where `part` first appears in the text at index `from` or later. An empty
   // `part` is found wherever the search starts.
-  fn find_from(self, part: Bytes, from: I64): Option<I64> {
+  fn findFrom(self, part: Bytes, from: I64): Option<I64> {
     var i = if from < 0 { 0 } else { from };
     while i + part.len() <= self.len() {
-      if part_at(self, i, part) { return Some(i); }
+      if partAt(self, i, part) { return Some(i); }
       i = i + 1;
     }
     None
   }
 
   fn find(self, part: Bytes): Option<I64> {
-    self.find_from(part, 0)
+    self.findFrom(part, 0)
   }
 
   // The pieces of the text between each `sep`: always one more piece than there
@@ -425,7 +425,7 @@ extend Bytes {
     let parts: Array<Bytes> = [];
     var start = 0;
     while sep.len() > 0 {
-      match self.find_from(sep, start) {
+      match self.findFrom(sep, start) {
         Some(i) => {
           parts.push(self.slice(start, i));
           start = i + sep.len();
@@ -444,7 +444,7 @@ extend Bytes {
     if parts[parts.len() - 1].len() == 0 { parts.pop(); }
     var i = 0;
     while i < parts.len() {
-      if parts[i].ends_with("\r") {
+      if parts[i].endsWith("\r") {
         parts[i] = parts[i].slice(0, parts[i].len() - 1);
       }
       i = i + 1;
@@ -456,8 +456,8 @@ extend Bytes {
   fn trim(self): Bytes {
     var from = 0;
     var to = self.len();
-    while from < to && is_space(self[from]) { from = from + 1; }
-    while to > from && is_space(self[to - 1]) { to = to - 1; }
+    while from < to && isSpace(self[from]) { from = from + 1; }
+    while to > from && isSpace(self[to - 1]) { to = to - 1; }
     self.slice(from, to)
   }
 
@@ -474,8 +474,8 @@ extend Bytes {
     var at = 0;
     i = 0;
     while i < parts.len() {
-      if i > 0 { at = copy_into(out, at, self); }
-      at = copy_into(out, at, parts[i]);
+      if i > 0 { at = copyInto(out, at, self); }
+      at = copyInto(out, at, parts[i]);
       i = i + 1;
     }
     out
@@ -489,10 +489,10 @@ extend Int64 {
   fn parse(s: Bytes): Option<I64> {
     let min = 0 - 9223372036854775807 - 1;
     var i = 0;
-    let neg = s.starts_with("-");
-    if neg || s.starts_with("+") { i = 1; }
+    let neg = s.startsWith("-");
+    if neg || s.startsWith("+") { i = 1; }
     var base = 10;
-    if part_at(s, i, "0x") || part_at(s, i, "0X") {
+    if partAt(s, i, "0x") || partAt(s, i, "0X") {
       base = 16;
       i = i + 2;
     }
@@ -500,7 +500,7 @@ extend Int64 {
     // Gathered as a negative number, which has room for one more value.
     var n = 0;
     while i < s.len() {
-      let d = hex_value(s[i]);
+      let d = hexValue(s[i]);
       if d < 0 || d >= base { return None; }
       if n < (min + d) / base { return None; }
       n = n * base - d;
@@ -549,7 +549,7 @@ fn div(limbs: Array<I64>, n: I64, by: I64): I64 {
 }
 
 // `n` without the limbs that are zero at the top.
-fn trim_limbs(limbs: Array<I64>, n: I64): I64 {
+fn trimLimbs(limbs: Array<I64>, n: I64): I64 {
   var used = n;
   while used > 1 && limbs[used - 1] == 0 {
     used = used - 1;
@@ -714,7 +714,7 @@ fn inf(): I64 { 0x7ff0000000000000 }
 fn nan(): I64 { 0x7ff8000000000000 }
 
 // Sets the sign bit: subtracting 2^63 wraps around.
-fn with_sign(neg: Bool, bits: I64): I64 {
+fn withSign(neg: Bool, bits: I64): I64 {
   if neg { bits - 9223372036854775807 - 1 } else { bits }
 }
 
@@ -727,19 +727,19 @@ fn lower(c: I64): I64 {
   if c >= 65 && c <= 90 { c + 32 } else { c }
 }
 
-fn is_digit(c: I64): Bool {
+fn isDigit(c: I64): Bool {
   c >= 48 && c <= 57
 }
 
 // The value of a hex digit, or -1.
-fn hex_value(c: I64): I64 {
-  if is_digit(c) { return c - 48; }
+fn hexValue(c: I64): I64 {
+  if isDigit(c) { return c - 48; }
   let l = lower(c);
   if l >= 97 && l <= 102 { l - 87 } else { 0 - 1 }
 }
 
 // Whether `word`, given in lower case, is at `i`, in either case.
-fn has_word(s: Bytes, i: I64, word: Bytes): Bool {
+fn hasWord(s: Bytes, i: I64, word: Bytes): Bool {
   var k = 0;
   while k < word.len() {
     if lower(at(s, i + k)) != word[k] { return false; }
@@ -758,7 +758,7 @@ fn pow2(n: I64): I64 {
   p
 }
 
-fn bit_length(m: I64): I64 {
+fn bitLength(m: I64): I64 {
   var n = 0;
   var v = m;
   while v > 0 {
@@ -777,7 +777,7 @@ fn exponent(s: Bytes, i: I64, mark: I64): I64 {
   let neg = at(s, j) == 45;
   if neg || at(s, j) == 43 { j = j + 1; }
   var value = 0;
-  while is_digit(at(s, j)) {
+  while isDigit(at(s, j)) {
     // Far past any exponent that matters; just keep it from overflowing.
     if value < 100000 { value = value * 10 + at(s, j) - 48; }
     j = j + 1;
@@ -790,7 +790,7 @@ fn exponent(s: Bytes, i: I64, mark: I64): I64 {
 // by less than one unit of m.
 fn pack(m: I64, more: Bool, ex: I64): I64 {
   if m == 0 { return 0; }
-  let top = bit_length(m) - 1 + ex;
+  let top = bitLength(m) - 1 + ex;
   if top > 1023 { return inf(); }
   if top < 0 - 1080 { return 0; }
   // The answer is q * 2^unit: 53 bits of q for a normal number, fewer once
@@ -821,7 +821,7 @@ fn pack(m: I64, more: Bool, ex: I64): I64 {
 }
 
 // After `0x`: hex digits with an optional point, then an optional p exponent.
-fn parse_hex(s: Bytes, start: I64, neg: Bool): I64 {
+fn parseHex(s: Bytes, start: I64, neg: Bool): I64 {
   var i = start;
   var m = 0;
   var ex = 0;
@@ -835,7 +835,7 @@ fn parse_hex(s: Bytes, start: I64, neg: Bool): I64 {
       i = i + 1;
       continue;
     }
-    let d = hex_value(c);
+    let d = hexValue(c);
     if d < 0 { break; }
     count = count + 1;
     // Bit by bit, so that m fills to exactly 55 bits before any is dropped;
@@ -855,8 +855,8 @@ fn parse_hex(s: Bytes, start: I64, neg: Bool): I64 {
     i = i + 1;
   }
   // No digits: the number was just the `0` before the `x`.
-  if count == 0 { return with_sign(neg, 0); }
-  with_sign(neg, pack(m, more, ex + exponent(s, i, 112)))
+  if count == 0 { return withSign(neg, 0); }
+  withSign(neg, pack(m, more, ex + exponent(s, i, 112)))
 }
 
 // Decimal digits with an optional point, then an optional e exponent.
@@ -867,7 +867,7 @@ fn parse_hex(s: Bytes, start: I64, neg: Bool): I64 {
 // dividing by 5^k leaves plenty of bits, and whatever the division drops is
 // remembered as `more`. Either way the result is one long integer times a
 // power of two, whose leading bits `pack` rounds exactly once.
-fn parse_decimal(s: Bytes, start: I64, neg: Bool): I64 {
+fn parseDecimal(s: Bytes, start: I64, neg: Bool): I64 {
   // No Float64 lies halfway between two others at more than 767 digits, so
   // 800 are kept and the rest only count as "more".
   let ds = array(802, fn(i) { 0 });
@@ -884,7 +884,7 @@ fn parse_decimal(s: Bytes, start: I64, neg: Bool): I64 {
       i = i + 1;
       continue;
     }
-    if !is_digit(c) { break; }
+    if !isDigit(c) { break; }
     count = count + 1;
     let d = c - 48;
     if n == 0 && d == 0 {
@@ -900,15 +900,15 @@ fn parse_decimal(s: Bytes, start: I64, neg: Bool): I64 {
     i = i + 1;
   }
   if count == 0 { return nan(); }
-  if n == 0 { return with_sign(neg, 0); }
+  if n == 0 { return withSign(neg, 0); }
   if extra {
     ds[n] = 1;
     n = n + 1;
     dexp = dexp - 1;
   }
   let e10 = dexp + exponent(s, i, 101);
-  if n + e10 > 310 { return with_sign(neg, inf()); }
-  if n + e10 < 0 - 330 { return with_sign(neg, 0); }
+  if n + e10 > 310 { return withSign(neg, inf()); }
+  if n + e10 < 0 - 330 { return withSign(neg, 0); }
 
   let limbs = array(260, fn(i) { 0 });
   var used = 1;
@@ -945,12 +945,12 @@ fn parse_decimal(s: Bytes, start: I64, neg: Bool): I64 {
     var q = fives;
     while q >= 12 {
       if div(limbs, used, 244140625) != 0 { more = true; }
-      used = trim_limbs(limbs, used);
+      used = trimLimbs(limbs, used);
       q = q - 12;
     }
     while q > 0 {
       if div(limbs, used, 5) != 0 { more = true; }
-      used = trim_limbs(limbs, used);
+      used = trimLimbs(limbs, used);
       q = q - 1;
     }
   }
@@ -960,7 +960,7 @@ fn parse_decimal(s: Bytes, start: I64, neg: Bool): I64 {
   var size = 0;
   while used > 1 || limbs[0] != 0 {
     parts[size] = div(limbs, used, 536870912);
-    used = trim_limbs(limbs, used);
+    used = trimLimbs(limbs, used);
     size = size + 1;
   }
   // The leading 55 bits go into m; the rest are counted, and noted if set.
@@ -981,7 +981,7 @@ fn parse_decimal(s: Bytes, start: I64, neg: Bool): I64 {
     }
     j = j - 1;
   }
-  with_sign(neg, pack(m, more, ex + dropped))
+  withSign(neg, pack(m, more, ex + dropped))
 }
 
 // What F64(text) does: the bits of the number that `s` starts with, read
@@ -1005,10 +1005,10 @@ fn parse(s: Bytes): I64 {
   } else if at(s, i) == 43 {
     i = i + 1;
   }
-  if has_word(s, i, "inf") { return with_sign(neg, inf()); }
-  if has_word(s, i, "nan") { return nan(); }
+  if hasWord(s, i, "inf") { return withSign(neg, inf()); }
+  if hasWord(s, i, "nan") { return nan(); }
   if at(s, i) == 48 && lower(at(s, i + 1)) == 120 {
-    return parse_hex(s, i + 2, neg);
+    return parseHex(s, i + 2, neg);
   }
-  parse_decimal(s, i, neg)
+  parseDecimal(s, i, neg)
 }

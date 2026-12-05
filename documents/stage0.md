@@ -207,8 +207,8 @@ An array's storage doubles when `push` finds it full; the spare elements hold
 copies of the pushed value until they are used, since WebAssembly has no
 default for a reference that cannot be null.
 
-A map literal becomes calls to `core.map_new` and `core.map_with`, `m[k]` a
-call to `core.map_get` and `m[k] = v` to `core.map_set`. The checker records that the key type must implement `Hashable`
+A map literal becomes calls to `core.mapNew` and `core.mapWith`, `m[k]` a
+call to `core.mapGet` and `m[k] = v` to `core.mapSet`. The checker records that the key type must implement `Hashable`
 and `Equatable` at each of them.
 
 ## The runtime
@@ -233,9 +233,9 @@ The command line is fetched once, into pages added for it.
 
 **`core.tsugi`** holds the parts written in tsugi: the standard traits `Equatable`,
 `Comparable` and `Printable` with their extensions for the built-in types, `Option`, `Hashable` and `Map`,
-`input`, `args`, `read_file`, `write_file`, `eprint`, `write` and `ewrite`,
+`input`, `args`, `readFile`, `writeFile`, `eprint`, `write` and `ewrite`,
 the text functions (`find`, `split`, `Int64::parse` and so on), printing a float
-in decimal, and reading one from text. A few functions of the hand-written runtime (`read_fd`, `open`, `arg`
+in decimal, and reading one from text. A few functions of the hand-written runtime (`readFd`, `open`, `arg`
 and so on) can be called from `core.tsugi` and nowhere else. Both need exact arithmetic on integers of
 hundreds of digits, which is far easier to write and to check in tsugi than
 in WebAssembly text. It is also the first tsugi code the compiler depends on.
@@ -264,8 +264,8 @@ status, which `run` returns.
 | `NAME.in`, `NAME.args`               | optional: standard input, and arguments one per line |
 | `NAME.stderr`, `NAME.status`         | optional: what it must write to standard error, and its exit status; otherwise nothing and 0 |
 
-A test program's `read_file` reads from `tests/`. What it writes with
-`write_file` is kept in memory, where it can read it back, and a path
+A test program's `readFile` reads from `tests/`. What it writes with
+`writeFile` is kept in memory, where it can read it back, and a path
 containing `forbidden` cannot be written.
 
 To add a test, write the program and the expected output or error. Tests of

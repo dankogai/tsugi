@@ -2,7 +2,7 @@
 
 type Option<T> { None, Some(T) }
 
-fn sum_to(n: I64): I64 {
+fn sumTo(n: I64): I64 {
   var total = 0;
   var i = 1;
   while i <= n {
@@ -38,7 +38,7 @@ fn clamp(n: I64): I64 {
   }
 }
 
-fn skip_odd_until(limit: I64): I64 {
+fn skipOddUntil(limit: I64): I64 {
   var i = 0;
   var total = 0;
   while true {
@@ -105,7 +105,7 @@ fn log(n: I64) {
 }
 
 fn main() {
-  print(sum_to(100));
+  print(sumTo(100));
   match find([5, 7, 9], 9) {
     Some(i) => print(i),
     None => print("none"),
@@ -120,7 +120,7 @@ fn main() {
   print(clamp(0 - 5));
   print(clamp(50));
   print(clamp(500));
-  print(skip_odd_until(10));
+  print(skipOddUntil(10));
   print(nested());
 
   let xs = [1, 2, 3];

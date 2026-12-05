@@ -20,15 +20,15 @@ fn length<T>(l: List<T>): I64 {
   }
 }
 
-fn rev_onto<T>(l: List<T>, acc: List<T>): List<T> {
+fn revOnto<T>(l: List<T>, acc: List<T>): List<T> {
   match l {
     Nil => acc,
-    Cons(x, rest) => rev_onto(rest, Cons(x, acc)),
+    Cons(x, rest) => revOnto(rest, Cons(x, acc)),
   }
 }
 
 fn reverse<T>(l: List<T>): List<T> {
-  rev_onto(l, Nil)
+  revOnto(l, Nil)
 }
 
 fn head<T>(l: List<T>): Option<T> {
@@ -38,7 +38,7 @@ fn head<T>(l: List<T>): Option<T> {
   }
 }
 
-fn unwrap_or<T>(o: Option<T>, default: T): T {
+fn unwrapOr<T>(o: Option<T>, default: T): T {
   match o {
     Some(x) => x,
     None => default,
@@ -85,23 +85,23 @@ fn main() {
   print(length(ints));
   print(length(names));
   print(sum(reverse(ints)));
-  print(unwrap_or(head(reverse(ints)), 0));
-  print(unwrap_or(head(reverse(names)), "none"));
+  print(unwrapOr(head(reverse(ints)), 0));
+  print(unwrapOr(head(reverse(names)), "none"));
 
   // An annotation is the only place a type argument is ever written.
   let empty: List<Bytes> = Nil;
-  print(unwrap_or(head(empty), "none"));
-  print(unwrap_or(None, 42));
+  print(unwrapOr(head(empty), "none"));
+  print(unwrapOr(None, 42));
 
   let pairs = zip(ints, names);
   print(length(pairs));
-  print(first(swap(unwrap_or(head(pairs), Pair(0, "zero")))));
-  print(first(unwrap_or(head(reverse(pairs)), Pair(0, "zero"))));
+  print(first(swap(unwrapOr(head(pairs), Pair(0, "zero")))));
+  print(first(unwrapOr(head(reverse(pairs)), Pair(0, "zero"))));
 
   // Types nest, and generic functions work at Bool and at other generics.
   let nested = Cons(ints, Cons(Nil, Nil));
   print(length(nested));
-  print(length(unwrap_or(head(nested), Nil)));
+  print(length(unwrapOr(head(nested), Nil)));
   print(id(id(true)));
   print(length(id(Cons(Some(1), Cons(None, Nil)))));
 }

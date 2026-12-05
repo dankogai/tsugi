@@ -77,12 +77,12 @@ extend Array<T> {
 
 trait Zero {
   fn zero(): Self;
-  fn is_zero(self): Bool;
+  fn isZero(self): Bool;
 }
 
 extend Int64: Zero {
   fn zero(): I64 { 0 }
-  fn is_zero(self): Bool { self == 0 }
+  fn isZero(self): Bool { self == 0 }
 }
 
 // On a type parameter, `.name` and `::name` reach its traits.
@@ -90,7 +90,7 @@ fn zeros<T: Zero + Equatable>(xs: Array<T>): I64 {
   var n = 0;
   var i = 0;
   while i < xs.len() {
-    if xs[i].is_zero() && xs[i] == T::zero() { n = n + 1; }
+    if xs[i].isZero() && xs[i] == T::zero() { n = n + 1; }
     i = i + 1;
   }
   n
@@ -123,7 +123,7 @@ fn main() {
   print([1, 2, 3].last());
   print(["a", "b"].last().shout());
   print(zeros([0, 5, 0]));
-  print(I64::zero().is_zero());
+  print(I64::zero().isZero());
 
   // A function of a type is a value under its full name.
   let f = Point::norm1;

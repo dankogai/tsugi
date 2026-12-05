@@ -1,1 +1,1 @@
-fn main() { print(read_fd(0)); }
+fn main() { print(readFd(0)); }

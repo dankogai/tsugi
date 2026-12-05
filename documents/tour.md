@@ -278,7 +278,7 @@ fn swap<A, B>(p: Pair<A, B>): Pair<B, A> {
   Pair { first: p.second, second: p.first }
 }
 
-fn or_else<T>(o: Option<T>, fallback: T): T {
+fn orElse<T>(o: Option<T>, fallback: T): T {
   match o {
     Some(x) => x,
     None => fallback,
@@ -289,8 +289,8 @@ fn main() {
   let p = swap(Pair { first: 1, second: "one" });
   print(p.first);
   print(p.second);
-  print(or_else(Some(5), 0));
-  print(or_else(None, "nothing"));
+  print(orElse(Some(5), 0));
+  print(orElse(None, "nothing"));
 }
 ```
 
@@ -326,7 +326,7 @@ extend Point {
     .y = .y * 2;
   }
 
-  fn is_origin(self): Bool { .x == 0 && .y == 0 }
+  fn isOrigin(self): Bool { .x == 0 && .y == 0 }
 }
 
 fn main() {
@@ -334,8 +334,8 @@ fn main() {
   let q = p.plus(Point::origin).plus(p);
   q.double();
   print(q.x);
-  print(q.is_origin());
-  print(Point::origin.is_origin());
+  print(q.isOrigin());
+  print(Point::origin.isOrigin());
 }
 ```
 
@@ -699,7 +699,7 @@ traits `Hashable` and `Equatable`.
 A program reads three things: standard input, its command line, and files.
 
 ```tsugi
-fn count_lines(text: Bytes): I64 {
+fn countLines(text: Bytes): I64 {
   var n = 0;
   var i = 0;
   while i < text.len() {
@@ -712,13 +712,13 @@ fn count_lines(text: Bytes): I64 {
 fn main() {
   let names = args();
   if names.len() == 0 {
-    print(count_lines(input()));
+    print(countLines(input()));
     return;
   }
   var i = 0;
   while i < names.len() {
-    match read_file(names[i]) {
-      Some(text) => print(names[i] ++ ": " ++ count_lines(text).text()),
+    match readFile(names[i]) {
+      Some(text) => print(names[i] ++ ": " ++ countLines(text).text()),
       None => print(names[i] ++ ": cannot read"),
     }
     i = i + 1;
@@ -746,14 +746,14 @@ nothing.txt: cannot read
 - `input()` is everything left on standard input, as `Bytes`.
 - `args()` is the command line as an `Array<Bytes>`, without the program's
   own name.
-- `read_file(path)` is an `Option<Bytes>`: `Some(contents)`, or `None` if
+- `readFile(path)` is an `Option<Bytes>`: `Some(contents)`, or `None` if
   the file cannot be read. `Option<T>` is a standard type, declared as
   `type Option<T> { None, Some(T) }`.
 
 ## Output
 
 `print` writes to standard output. `eprint` does the same to standard error,
-`write_file` writes a whole file, and `exit` ends the program with a status
+`writeFile` writes a whole file, and `exit` ends the program with a status
 for whoever ran it.
 
 ```tsugi
@@ -763,14 +763,14 @@ fn main() {
     eprint("usage: copy FROM TO");
     exit(2);
   }
-  let text = match read_file(names[0]) {
+  let text = match readFile(names[0]) {
     Some(t) => t,
     None => {
       eprint("cannot read " ++ names[0]);
       exit(1)
     }
   };
-  if !write_file(names[1], text) {
+  if !writeFile(names[1], text) {
     eprint("cannot write " ++ names[1]);
     exit(1);
   }
@@ -778,7 +778,7 @@ fn main() {
 ```
 
 `exit` never returns, which is why the `None` arm above can end in it where
-`Bytes` is expected. `write_file` replaces the file if it exists and returns
+`Bytes` is expected. `writeFile` replaces the file if it exists and returns
 whether it worked.
 
 `write` and `ewrite` are `print` and `eprint` without the newline, for
@@ -805,7 +805,7 @@ fn main() {
     i = i + 1;
   }
   print(config.find("stage"));
-  print(config.starts_with("name"));
+  print(config.startsWith("name"));
   print("-".join(["a", "b", "c"]));
 }
 ```

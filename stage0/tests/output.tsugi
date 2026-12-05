@@ -28,15 +28,15 @@ fn big(n: I64): Bytes {
 }
 
 fn main() {
-  print(write_file("output.tmp", "hello\n"));
-  print(read_file("output.tmp"));
-  print(write_file("output.tmp", ""));
-  print(read_file("output.tmp") == Some(""));
+  print(writeFile("output.tmp", "hello\n"));
+  print(readFile("output.tmp"));
+  print(writeFile("output.tmp", ""));
+  print(readFile("output.tmp") == Some(""));
   let data = big(5000);
   print(data.len());
-  print(write_file("output.tmp", data));
-  print(read_file("output.tmp") == Some(data));
-  print(write_file("forbidden/file", "x"));
+  print(writeFile("output.tmp", data));
+  print(readFile("output.tmp") == Some(data));
+  print(writeFile("forbidden/file", "x"));
 
   eprint("to standard error");
   eprint(42);

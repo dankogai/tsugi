@@ -32,16 +32,16 @@ fn main() {
   print(a.len());
   print(a);
 
-  match read_file("input.in") {
+  match readFile("input.in") {
     Some(data) => print(data == text),
     None => print("cannot read input.in"),
   }
-  match read_file("no/such/file") {
+  match readFile("no/such/file") {
     Some(_) => print("found it?"),
     None => print("no such file"),
   }
-  print(read_file("input.args"));
-  print(read_file("input.args") == Some("one\ntwo words\n次\n"));
+  print(readFile("input.args"));
+  print(readFile("input.args") == Some("one\ntwo words\n次\n"));
   let nothing: Option<I64> = None;
   print(nothing);
   print(Some(3) == Some(3));

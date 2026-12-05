@@ -24,6 +24,8 @@ distinction between statements and expressions.
 **Type names are capitalized; everything else is not.** A name's first letter
 tells the parser and the reader what kind of thing it is, which is what makes
 `Name { x: 1 }` and `Name(1)` unambiguous without declarations in scope.
+Names of several words are camel case by convention, `startsWith` and
+`HashTable`, so that the first letter is the only thing case is used for.
 
 ## One backend: WebAssembly
 
@@ -142,12 +144,12 @@ and `print` writes what `text` of `Printable` returns.
 
 ## Input comes whole
 
-`input()` is all of standard input and `read_file(path)` all of a file.
+`input()` is all of standard input and `readFile(path)` all of a file.
 
 - It is what a compiler, a filter or a test wants, and it needs no notion of
   an open file, a buffer or a position in the language.
 - A file that cannot be read is not a mistake in the program, so it does not
-  trap: `read_file` returns an `Option`, and the program must say what
+  trap: `readFile` returns an `Option`, and the program must say what
   happens when it is `None`.
 - `Option<T>` is declared in tsugi like any other type. The standard names
   are ordinary declarations that every file can see, not keywords.

@@ -138,8 +138,8 @@ export const RUNTIME_FUNCS = `
   (global $%rt.argv (mut i32) (i32.const 0))
 
   ;; Everything that can still be read from a file descriptor. Whether the
-  ;; reading went wrong is kept for $%rt.read_ok.
-  (func $%rt.read_fd (param $fd i64) (result (ref $Bytes))
+  ;; reading went wrong is kept for $%rt.readOk.
+  (func $%rt.readFd (param $fd i64) (result (ref $Bytes))
     (local $buf (ref null $Bytes)) (local $next (ref null $Bytes))
     (local $len i32) (local $k i32) (local $i i32)
     (global.set $%rt.failed (i32.const 0))
@@ -175,7 +175,7 @@ export const RUNTIME_FUNCS = `
       (local.get $buf) (i32.const 0) (local.get $len))
     (ref.as_non_null (local.get $next)))
 
-  (func $%rt.read_ok (result i32)
+  (func $%rt.readOk (result i32)
     (i32.eqz (global.get $%rt.failed)))
 
   ;; Opens a file: its descriptor, or -1. The path is looked up in the first
@@ -216,7 +216,7 @@ export const RUNTIME_FUNCS = `
 
   ;; Writes all of $s to a descriptor, through the buffer in pieces. The
   ;; result says whether every byte went out.
-  (func $%rt.write_fd (param $fd i64) (param $s (ref $Bytes)) (result i32)
+  (func $%rt.writeFd (param $fd i64) (param $s (ref $Bytes)) (result i32)
     (local $i i32) (local $n i32) (local $k i32) (local $done i32)
     (local.set $n (array.len (local.get $s)))
     (block $end
@@ -255,7 +255,7 @@ export const RUNTIME_FUNCS = `
   ;; How many command-line arguments there are, the program's name included.
   ;; The first call fetches them: pointers to each at $%rt.argv, then the
   ;; arguments themselves, each ending in a zero byte.
-  (func $%rt.arg_count (result i64)
+  (func $%rt.argCount (result i64)
     (local $base i32)
     (if (i32.lt_s (global.get $%rt.argc) (i32.const 0))
       (then

@@ -29,7 +29,7 @@ fn sqrt(x: F64): F64 {
   guess
 }
 
-fn is_nan(x: F64): Bool {
+fn isNan(x: F64): Bool {
   x != x
 }
 
@@ -112,7 +112,7 @@ fn main() {
   print((-1.0 / 0.0).hex);
   print((0.0 / 0.0).hex);
   print((-(0.0 / 0.0)).hex);
-  print(is_nan(0.0 / 0.0));
+  print(isNan(0.0 / 0.0));
   print(0x1.fffffffffffffp1023 * 2.0);
 
   // The two names of each number type are one type, and each name is also

@@ -16,6 +16,10 @@ gentler introduction read [tour.md](tour.md) first.
   | a lower-case letter or `_` | variables, functions, parameters, fields, modules     |
   | an upper-case letter       | types, type parameters, constructors, traits          |
 
+- By convention a name of several words is written in camel case:
+  `startsWith`, `readFile`, `HashTable`. The compiler does not insist, but
+  every standard name follows it.
+
 - These words are reserved: `fn` `let` `var` `type` `trait` `extend` `self` `for`
   `import` `match` `if` `else` `while` `return` `break` `continue` `true` `false`.
 
@@ -510,8 +514,8 @@ Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
 | ----------------- | ---------------- | ----------------------------------------------------------------- |
 | `input()`         | `Bytes`          | reads standard input to its end; what had not been read before    |
 | `args()`          | `Array<Bytes>`   | the command line, without the program's name                      |
-| `read_file(path)` | `Option<Bytes>`  | the whole file at `path` (a `Bytes`), or `None` if it cannot be read |
-| `write_file(path, data)` | `Bool`    | makes the file at `path` hold exactly `data`, creating or replacing it; `false` if it cannot |
+| `readFile(path)` | `Option<Bytes>`  | the whole file at `path` (a `Bytes`), or `None` if it cannot be read |
+| `writeFile(path, data)` | `Bool`    | makes the file at `path` hold exactly `data`, creating or replacing it; `false` if it cannot |
 | `eprint(x)`       | nothing          | as `print(x)`, to standard error                                  |
 | `write(x)`        | nothing          | as `print(x)`, without the newline                                |
 | `ewrite(x)`       | nothing          | as `eprint(x)`, without the newline                               |
@@ -523,7 +527,7 @@ Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
   `run` it means what it would to the shell.
 - Nothing is decoded: input, arguments and files are the bytes they are.
 - Nothing is buffered: what `print`, `write`, `eprint`, `ewrite` and
-  `write_file` write has been handed to the host when they return.
+  `writeFile` write has been handed to the host when they return.
 - `exit(n)` ends the program at once. Because it never returns it may stand
   where a value of any type is expected, like `return`. A program that
   reaches the end of `main` ends with status 0. The host sees the low bits
@@ -540,10 +544,10 @@ knows about UTF-8 or about upper and lower case.
 
 | Function                | Result         | Does                                                        |
 | ----------------------- | -------------- | ----------------------------------------------------------- |
-| `s.starts_with(part)`   | `Bool`         | whether `s` begins with `part`                              |
-| `s.ends_with(part)`     | `Bool`         | whether `s` ends with `part`                                |
+| `s.startsWith(part)`   | `Bool`         | whether `s` begins with `part`                              |
+| `s.endsWith(part)`     | `Bool`         | whether `s` ends with `part`                                |
 | `s.find(part)`          | `Option<I64>`  | the index where `part` first appears in `s`                 |
-| `s.find_from(part, i)`  | `Option<I64>`  | the same, looking only at index `i` and after               |
+| `s.findFrom(part, i)`  | `Option<I64>`  | the same, looking only at index `i` and after               |
 | `s.split(sep)`          | `Array<Bytes>` | the pieces of `s` between each `sep`                        |
 | `s.lines()`             | `Array<Bytes>` | the lines of `s`, without their line ends                   |
 | `sep.join(parts)`       | `Bytes`        | `parts` one after another with `sep` between them           |

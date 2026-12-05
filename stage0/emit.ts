@@ -574,7 +574,7 @@ export function emit(program: Program, info: Info): string {
           if (e.direct === "bytes") {
             return "(call " + helper(ty, "from") + args + ")";
           }
-          if (e.direct === "%float_bits") {
+          if (e.direct === "%floatBits") {
             return "(i64.reinterpret_f64" + args + ")";
           }
           if (e.direct === "%exit") {
@@ -695,9 +695,9 @@ export function emit(program: Program, info: Info): string {
           // Starting from an empty map, each entry is added by a function
           // that hands the map back.
           if (ty.k !== "adt") throw new Error("map is not a Map");
-          let m = "(call " + fnRef("core.map_new", ty.args, e.pos) + ")";
+          let m = "(call " + fnRef("core.mapNew", ty.args, e.pos) + ")";
           for (const entry of e.entries) {
-            m = "(call " + fnRef("core.map_with", ty.args, e.pos) + " " + m +
+            m = "(call " + fnRef("core.mapWith", ty.args, e.pos) + " " + m +
               " " + expr(entry.key) + " " + expr(entry.value) + ")";
           }
           return m;
@@ -705,7 +705,7 @@ export function emit(program: Program, info: Info): string {
         case "index": {
           const t = typeOf(e.e);
           if (t.k === "adt") {
-            return "(call " + fnRef("core.map_get", t.args, e.pos) + " " +
+            return "(call " + fnRef("core.mapGet", t.args, e.pos) + " " +
               expr(e.e) + " " + expr(e.i) + ")";
           }
           return "(call " + helper(t, "get") + " " + expr(e.e) +
@@ -819,7 +819,7 @@ export function emit(program: Program, info: Info): string {
           if (target.k === "index") {
             const t = typeOf(target.e);
             if (t.k === "adt") {
-              return "(call " + fnRef("core.map_set", t.args, e.pos) + " " +
+              return "(call " + fnRef("core.mapSet", t.args, e.pos) + " " +
                 expr(target.e) + " " + expr(target.i) + " " + expr(e.value) +
                 ")";
             }

@@ -17,10 +17,10 @@ fn each<T>(xs: Array<T>, i: I64, f: fn(T)) {
   }
 }
 
-fn to_array<T>(l: List<T>): Array<T> {
+fn toArray<T>(l: List<T>): Array<T> {
   match l {
     Nil => [],
-    Cons(x, rest) => [x] ++ to_array(rest),
+    Cons(x, rest) => [x] ++ toArray(rest),
   }
 }
 
@@ -60,7 +60,7 @@ fn main() {
   let squares = map(xs, fn(x) { x * x });
   print(sum(squares, 0));
   each(map(xs, digits), 0, fn(s) { print(s) });
-  print(join(map(to_array(Cons(7, Cons(42, Cons(1000, Nil)))), digits), ", ", 0));
+  print(join(map(toArray(Cons(7, Cons(42, Cons(1000, Nil)))), digits), ", ", 0));
 
   // Nested arrays, arrays of Bool and of closures.
   let grid = [[1, 2], [3, 4, 5]];

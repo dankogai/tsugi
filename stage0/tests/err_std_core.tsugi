@@ -1,1 +1,1 @@
-fn main() { print(float_bits(1.0)); }
+fn main() { print(floatBits(1.0)); }

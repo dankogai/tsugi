@@ -1,1 +1,1 @@
-err_std_core.tsugi:1:19: error: unknown function `float_bits`
+err_std_core.tsugi:1:19: error: unknown function `floatBits`

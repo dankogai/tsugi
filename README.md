@@ -167,18 +167,18 @@ deno task test                            # golden tests in tests/
   covers all its arguments, `extend List<T: Printable>: Printable`. Which
   extension runs is chosen at compile time
 - input: `input()` is all of standard input, `args()` the command line as
-  an `Array<Bytes>`, and `read_file(path)` the contents of a file as an
+  an `Array<Bytes>`, and `readFile(path)` the contents of a file as an
   `Option<Bytes>`, where `type Option<T> { None, Some(T) }` is a standard
   type. `deno task tsugi0 run FILE.tsugi ARG...` passes arguments on
-- text: `s.find(part)` and `s.find_from(part, i)` give an
-  `Option<I64>`, `starts_with` and `ends_with` a `Bool`; `s.split(sep)`
+- text: `s.find(part)` and `s.findFrom(part, i)` give an
+  `Option<I64>`, `startsWith` and `endsWith` a `Bool`; `s.split(sep)`
   and `s.lines()` give an `Array<Bytes>` that `sep.join(parts)` puts back
   together; `s.trim()` drops white space at both ends; and `Int64::parse(s)` is
   an `Option<I64>`, `None` unless all of `s` is an integer that fits
 - output: `write(x)` and `ewrite(x)` are `print` and `eprint` without the
   newline;
   `print(x)` to standard output, `eprint(x)` to standard error,
-  `write_file(path, data)` to write a whole file (a `Bool` says whether it
+  `writeFile(path, data)` to write a whole file (a `Bool` says whether it
   worked), and `exit(n)` to end the program with a status
 - blocks, `if`/`else` and `match` as expressions
 - ADTs with positional fields; nested, literal and wildcard patterns

@@ -272,8 +272,8 @@ function standard(
 const STANDARD_FNS = [
   "input",
   "args",
-  "read_file",
-  "write_file",
+  "readFile",
+  "writeFile",
   "eprint",
   "write",
   "ewrite",
@@ -281,14 +281,14 @@ const STANDARD_FNS = [
 
 // What core.tsugi alone may call: functions of the hand-written runtime.
 const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
-  float_bits: { params: [FLOAT], ret: INT },
-  read_fd: { params: [INT], ret: BYTES },
-  read_ok: { params: [], ret: BOOL },
+  floatBits: { params: [FLOAT], ret: INT },
+  readFd: { params: [INT], ret: BYTES },
+  readOk: { params: [], ret: BOOL },
   open: { params: [BYTES], ret: INT },
   close: { params: [INT], ret: BOOL },
   create: { params: [BYTES], ret: INT },
-  write_fd: { params: [INT, BYTES], ret: BOOL },
-  arg_count: { params: [], ret: INT },
+  writeFd: { params: [INT, BYTES], ret: BOOL },
+  argCount: { params: [], ret: INT },
   arg: { params: [INT], ret: BYTES },
 };
 

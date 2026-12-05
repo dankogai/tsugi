@@ -1,1 +1,1 @@
-fn main() { let x: I64 = read_file("a"); }
+fn main() { let x: I64 = readFile("a"); }

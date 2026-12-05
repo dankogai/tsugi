@@ -1,4 +1,4 @@
-fn show_int(s: Bytes) {
+fn showInt(s: Bytes) {
   write("[" ++ s ++ "] ");
   print(Int64::parse(s));
 }
@@ -14,24 +14,24 @@ fn main() {
   ewrite("stderr");
   eprint("");
 
-  print("tsugi".starts_with("tsu"));
-  print("tsugi".starts_with("sugi"));
-  print("ts".starts_with("tsugi"));
-  print("tsugi".starts_with(""));
-  print("tsugi".ends_with("ugi"));
-  print("tsugi".ends_with("tsu"));
-  print("gi".ends_with("tsugi"));
+  print("tsugi".startsWith("tsu"));
+  print("tsugi".startsWith("sugi"));
+  print("ts".startsWith("tsugi"));
+  print("tsugi".startsWith(""));
+  print("tsugi".endsWith("ugi"));
+  print("tsugi".endsWith("tsu"));
+  print("gi".endsWith("tsugi"));
 
   print("hello world".find("o"));
   print("hello world".find("world"));
   print("hello world".find("xyz"));
   print("hello".find(""));
   print("".find("a"));
-  print("hello world".find_from("o", 5));
-  print("hello world".find_from("o", 8));
-  print("hello world".find_from("o", 0 - 3));
-  print("abc".find_from("", 3));
-  print("abc".find_from("", 4));
+  print("hello world".findFrom("o", 5));
+  print("hello world".findFrom("o", 8));
+  print("hello world".findFrom("o", 0 - 3));
+  print("abc".findFrom("", 3));
+  print("abc".findFrom("", 4));
 
   print("a,b,,c".split(","));
   print("a,b,,c".split(",").len());
@@ -58,34 +58,34 @@ fn main() {
   print("[" ++ "   ".trim() ++ "]");
   print("[" ++ "as is".trim() ++ "]");
 
-  show_int("0");
-  show_int("42");
-  show_int("-42");
-  show_int("+7");
-  show_int("007");
-  show_int("0xff");
-  show_int("-0X10");
-  show_int("9223372036854775807");
-  show_int("9223372036854775808");
-  show_int("-9223372036854775808");
-  show_int("-9223372036854775809");
-  show_int("0x7fffffffffffffff");
-  show_int("0x8000000000000000");
-  show_int("-0x8000000000000000");
-  show_int("99999999999999999999999");
-  show_int("");
-  show_int("-");
-  show_int("0x");
-  show_int(" 1");
-  show_int("1 ");
-  show_int("12a");
-  show_int("1.5");
-  show_int("--1");
+  showInt("0");
+  showInt("42");
+  showInt("-42");
+  showInt("+7");
+  showInt("007");
+  showInt("0xff");
+  showInt("-0X10");
+  showInt("9223372036854775807");
+  showInt("9223372036854775808");
+  showInt("-9223372036854775808");
+  showInt("-9223372036854775809");
+  showInt("0x7fffffffffffffff");
+  showInt("0x8000000000000000");
+  showInt("-0x8000000000000000");
+  showInt("99999999999999999999999");
+  showInt("");
+  showInt("-");
+  showInt("0x");
+  showInt(" 1");
+  showInt("1 ");
+  showInt("12a");
+  showInt("1.5");
+  showInt("--1");
 
   // A file's own function hides the standard one of the same name.
-  print(trim_all(["  a ", "b  "]));
+  print(trimAll(["  a ", "b  "]));
 }
 
-fn trim_all(xs: Array<Bytes>): Array<Bytes> {
+fn trimAll(xs: Array<Bytes>): Array<Bytes> {
   array(xs.len(), fn(i) { xs[i].trim() })
 }

@@ -82,14 +82,37 @@ export function parse(toks: Tok[], modName: string): Program {
     return false;
   }
 
+  // The end of a line ends a statement, so a line that could begin a new
+  // one is not read as more of the expression before it. Inside parentheses
+  // and brackets there are no statements and line ends mean nothing:
+  // `quiet` counts how many of those we are inside, within the nearest block.
+  let quiet = 0;
+  function newline(): boolean {
+    return i > 0 && toks[i].pos.line > toks[i - 1].pos.line;
+  }
+  function fresh(): boolean {
+    return quiet === 0 && newline();
+  }
+  // What ends a declaration or statement: `;`, or the line, or the block.
+  function end() {
+    if (accept(";")) return;
+    if (at("op", "}") || at("eof") || newline()) return;
+    fail(
+      toks[i].pos,
+      "expected `;` or a new line, found " + describe(toks[i]),
+    );
+  }
+
   // Parses `open item, item, close` with an optional trailing comma.
   function list<T>(open: string, close: string, item: () => T): T[] {
     const items: T[] = [];
     op(open);
+    quiet++;
     while (!at("op", close)) {
       items.push(item());
       if (!accept(",")) break;
     }
+    quiet--;
     op(close);
     return items;
   }
@@ -192,7 +215,7 @@ export function parse(toks: Tok[], modName: string): Program {
       const m = expect("lower", undefined, "a function name");
       const ps = params();
       const ret = accept(":") ? typeExpr() : undefined;
-      op(";");
+      end();
       methods.push({
         name: m.text,
         pos: m.pos,
@@ -294,7 +317,7 @@ export function parse(toks: Tok[], modName: string): Program {
     const ann = accept(":") ? typeExpr() : undefined;
     op("=");
     const init = expr();
-    op(";");
+    end();
     return {
       name: qualify(modName, name),
       short: name,
@@ -308,6 +331,8 @@ export function parse(toks: Tok[], modName: string): Program {
 
   function block(): Expr {
     const pos = op("{").pos;
+    const outer = quiet;
+    quiet = 0;
     const stmts: Stmt[] = [];
     let tail: Expr | undefined = undefined;
     while (!at("op", "}")) {
@@ -334,17 +359,25 @@ export function parse(toks: Tok[], modName: string): Program {
         }
         e = { k: "assign", pos: e.pos, target: e, value: expr() };
       }
+      // The last expression of a block, with nothing after it, is the
+      // block's value. Any other is a statement, ended by `;` or its line.
       if (accept(";")) {
         stmts.push({ k: "expr", pos: e.pos, e, semi: true });
       } else if (at("op", "}")) {
         tail = e;
+      } else if (newline()) {
+        stmts.push({ k: "expr", pos: e.pos, e, semi: true });
       } else if (blockLike(e)) {
         stmts.push({ k: "expr", pos: e.pos, e, semi: false });
       } else {
-        fail(toks[i].pos, "expected `;` or `}`, found " + describe(toks[i]));
+        fail(
+          toks[i].pos,
+          "expected `;`, a new line or `}`, found " + describe(toks[i]),
+        );
       }
     }
     op("}");
+    quiet = outer;
     return { k: "block", pos, stmts, tail };
   }
 
@@ -355,7 +388,12 @@ export function parse(toks: Tok[], modName: string): Program {
   function binary(level: number): Expr {
     if (level === LEVELS.length) return unary();
     let l = binary(level + 1);
-    while (toks[i].k === "op" && LEVELS[level].includes(toks[i].text)) {
+    // `+` and `-` can also begin an expression, so at the start of a line
+    // they do.
+    while (
+      toks[i].k === "op" && LEVELS[level].includes(toks[i].text) &&
+      !(fresh() && (toks[i].text === "+" || toks[i].text === "-"))
+    ) {
       const t = toks[i++];
       const r = binary(level + 1);
       l = { k: "binary", pos: t.pos, op: t.text, l, r };
@@ -379,7 +417,9 @@ export function parse(toks: Tok[], modName: string): Program {
   function postfix(): Expr {
     let e = primary();
     if (blockLike(e)) return e;
-    while (at("op", "(") || at("op", "[") || at("op", ".")) {
+    // At the start of a line each of these begins something new: a
+    // parenthesized expression, an array, or `.name` for `self.name`.
+    while ((at("op", "(") || at("op", "[") || at("op", ".")) && !fresh()) {
       if (accept(".")) {
         const f = expect("lower", undefined, "a field name");
         e = { k: "field", pos: e.pos, e, name: f.text, namePos: f.pos };
@@ -387,7 +427,9 @@ export function parse(toks: Tok[], modName: string): Program {
         e = { k: "call", pos: e.pos, callee: e, args: list("(", ")", expr) };
       } else {
         i++;
+        quiet++;
         const index = expr();
+        quiet--;
         op("]");
         e = { k: "index", pos: e.pos, e, i: index };
       }
@@ -471,7 +513,9 @@ export function parse(toks: Tok[], modName: string): Program {
     }
     if (at("op", "(")) {
       i++;
+      quiet++;
       const e = expr();
+      quiet--;
       op(")");
       return e;
     }
@@ -484,6 +528,7 @@ export function parse(toks: Tok[], modName: string): Program {
       }
       const elems: Expr[] = [];
       const entries: MapEntry[] = [];
+      quiet++;
       while (!at("op", "]")) {
         const first = expr();
         if (elems.length === 0 && (entries.length > 0 || at("op", ":"))) {
@@ -492,6 +537,7 @@ export function parse(toks: Tok[], modName: string): Program {
         } else elems.push(first);
         if (!accept(",")) break;
       }
+      quiet--;
       op("]");
       if (entries.length > 0) return { k: "map", pos, entries };
       return { k: "array", pos, elems };
@@ -519,7 +565,8 @@ export function parse(toks: Tok[], modName: string): Program {
     }
     if (at("kw", "return")) {
       i++;
-      const bare = at("op", ";") || at("op", "}") || at("op", ",");
+      const bare = at("op", ";") || at("op", "}") || at("op", ",") ||
+        at("eof") || fresh();
       return { k: "return", pos, value: bare ? undefined : expr() };
     }
     if (at("kw", "match")) {
@@ -527,15 +574,18 @@ export function parse(toks: Tok[], modName: string): Program {
       const scrut = expr();
       const arms: Arm[] = [];
       op("{");
+      const outer = quiet;
+      quiet = 0;
       while (!at("op", "}")) {
         const pat = pattern();
         op("=>");
         const body = expr();
         arms.push({ pat, body });
-        // A block-bodied arm may omit its comma.
-        if (!accept(",") && body.k !== "block") break;
+        // An arm ends at a comma, at the end of its line, or with its block.
+        if (!accept(",") && !newline() && body.k !== "block") break;
       }
       op("}");
+      quiet = outer;
       return { k: "match", pos, scrut, arms };
     }
     return fail(pos, "expected an expression, found " + describe(t));
@@ -582,7 +632,7 @@ export function parse(toks: Tok[], modName: string): Program {
     if (at("kw", "import")) {
       i++;
       const m = expect("lower", undefined, "a module name");
-      op(";");
+      end();
       if (!mod.imports.includes(m.text)) {
         mod.imports.push(m.text);
         program.imports.push({ name: m.text, pos: m.pos });

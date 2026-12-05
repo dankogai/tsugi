@@ -1,0 +1,8 @@
+fn main() {
+  let a = 1
+  let b = a
+  (a + b).text()
+  a
+  - b
+  print(a)
+}

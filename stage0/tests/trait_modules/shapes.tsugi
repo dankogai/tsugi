@@ -2,7 +2,7 @@
 type Circle { r: I64 }
 
 trait Area {
-  fn area(self): I64;
+  fn area(self): I64
 }
 
 extend Circle: Area {
@@ -10,11 +10,11 @@ extend Circle: Area {
 }
 
 fn total<T: Area>(xs: [T]): I64 {
-  var sum = 0;
-  var i = 0;
-  while i < xs.len() {
-    sum = sum + xs[i].area();
-    i = i + 1;
+  var sum = 0
+  var i = 0
+  while i < xs.count {
+    sum = sum + xs[i].area()
+    i = i + 1
   }
   sum
 }

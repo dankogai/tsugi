@@ -3,7 +3,7 @@ type Counter { n: I64 }
 
 extend Counter {
   fn bump(self, by: I64): I64 {
-    .n = .n + by;
+    .n = .n + by
     .n
   }
   fn get(self): I64 { .n }
@@ -12,68 +12,69 @@ extend Counter {
 }
 
 fn each<T>(xs: [T], f: fn(T)) {
-  var i = 0;
-  while i < xs.len() {
-    f(xs[i]);
-    i = i + 1;
+  var i = 0
+  while i < xs.count {
+    f(xs[i])
+    i = i + 1
   }
 }
 
 fn map<A, B>(xs: [A], f: fn(A): B): [B] {
-  array(xs.len(), fn(i) { f(xs[i]) })
+  array(xs.count, fn(i) { f(xs[i]) })
 }
 
 fn label<T: Printable>(x: T): fn(): Bytes { x.text }
 
-var calls = 0;
+var calls = 0
 fn made(): Counter {
-  calls = calls + 1;
+  calls = calls + 1
   Counter { n: 100 }
 }
 
 fn main() {
   // Standard functions are values like any other.
-  each([1, 2, 3], print);
-  each(["a", "b"], print);
-  let say = print;
-  say(1.5);
+  each([1, 2, 3], print)
+  each(["a", "b"], print)
+  let say = print
+  say(1.5)
 
   // `value.name` is the function, holding the value it will be called on.
-  let c = Counter { n: 0 };
-  let bump = c.bump;
-  print(bump(5));
-  print(bump(5));
-  print(c.n);
-  let get = c.get;
-  c.n = 42;
-  print(get());
-  print(c.bumper()(1));
+  let c = Counter { n: 0 }
+  let bump = c.bump
+  print(bump(5))
+  print(bump(5))
+  print(c.n)
+  let get = c.get
+  c.n = 42
+  print(get())
+  print(c.bumper()(1))
 
   // The built-in ones too.
-  let out: [I64] = [];
-  each([3, 4], out.push);
-  print(out);
-  let size = out.len;
-  out.push(5);
-  print(size());
-  print(map([["a", "b"], ["c"]], ",".join));
-  let cut = "hello world".slice;
-  print(cut(0, 5));
+  let out: [I64] = []
+  each([3, 4], out.push)
+  print(out)
+  // `count` is a number, not a function: it does not follow the array.
+  let size = out.count
+  out.push(5)
+  print(size)
+  print(map([["a", "b"], ["c"]], ",".join))
+  let cut = "hello world".slice
+  print(cut(0, 5))
 
   // The value before the dot is worked out once, when the function is made.
-  let f = made().bump;
-  print(f(1));
-  print(f(1));
-  print(calls);
+  let f = made().bump
+  print(f(1))
+  print(f(1))
+  print(calls)
 
   // `Type::name` is the function that takes the value as its first argument.
-  print(map([c, Counter { n: 7 }], Counter::get));
-  print(map(["  x ", "y  "], Bytes::trim));
-  print(map([1.5, 0.25], F64::hex));
-  print(label(12)() ++ label("!")());
+  print(map([c, Counter { n: 7 }], Counter::get))
+  print(map(["  x ", "y  "], Bytes::trim))
+  print(map([1.5, 0.25], F64::hex))
+  print(label(12)() ++ label("!")())
 
-  let x = 1.5;
-  let h = x.hex;
-  print(h());
-  print(x.hex());
+  let x = 1.5
+  let h = x.hex
+  print(h())
+  print(x.hex())
 }

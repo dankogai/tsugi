@@ -1,6 +1,6 @@
 // Imported by main.tsugi, and itself imports list.
 
-import list;
+import list
 
 type Point { x: I64, y: I64 }
 
@@ -27,11 +27,11 @@ fn grow(s: Shape, by: I64): Shape {
 
 // Unqualified names mean this module's own.
 fn originArea(): I64 {
-  let shapes = list.Cons(Dot(Point { x: 0, y: 0 }), list.Nil);
+  let shapes = list.Cons(Dot(Point { x: 0, y: 0 }), list.Nil)
   list.sum(list.map(shapes, area)) + list.length(shapes)
 }
 
 // Not the program's entry point: only the main file's `main` is.
 fn main() {
-  print("never printed");
+  print("never printed")
 }

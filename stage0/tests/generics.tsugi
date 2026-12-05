@@ -80,28 +80,28 @@ fn sum(l: List<I64>): I64 {
 }
 
 fn main() {
-  let ints = Cons(1, Cons(2, Cons(3, Nil)));
-  let names = Cons("one", Cons("two", Nil));
-  print(length(ints));
-  print(length(names));
-  print(sum(reverse(ints)));
-  print(unwrapOr(head(reverse(ints)), 0));
-  print(unwrapOr(head(reverse(names)), "none"));
+  let ints = Cons(1, Cons(2, Cons(3, Nil)))
+  let names = Cons("one", Cons("two", Nil))
+  print(length(ints))
+  print(length(names))
+  print(sum(reverse(ints)))
+  print(unwrapOr(head(reverse(ints)), 0))
+  print(unwrapOr(head(reverse(names)), "none"))
 
   // An annotation is the only place a type argument is ever written.
-  let empty: List<Bytes> = Nil;
-  print(unwrapOr(head(empty), "none"));
-  print(unwrapOr(None, 42));
+  let empty: List<Bytes> = Nil
+  print(unwrapOr(head(empty), "none"))
+  print(unwrapOr(None, 42))
 
-  let pairs = zip(ints, names);
-  print(length(pairs));
-  print(first(swap(unwrapOr(head(pairs), Pair(0, "zero")))));
-  print(first(unwrapOr(head(reverse(pairs)), Pair(0, "zero"))));
+  let pairs = zip(ints, names)
+  print(length(pairs))
+  print(first(swap(unwrapOr(head(pairs), Pair(0, "zero")))))
+  print(first(unwrapOr(head(reverse(pairs)), Pair(0, "zero"))))
 
   // Types nest, and generic functions work at Bool and at other generics.
-  let nested = Cons(ints, Cons(Nil, Nil));
-  print(length(nested));
-  print(length(unwrapOr(head(nested), Nil)));
-  print(id(id(true)));
-  print(length(id(Cons(Some(1), Cons(None, Nil)))));
+  let nested = Cons(ints, Cons(Nil, Nil))
+  print(length(nested))
+  print(length(unwrapOr(head(nested), Nil)))
+  print(id(id(true)))
+  print(length(id(Cons(Some(1), Cons(None, Nil)))))
 }

@@ -14,111 +14,111 @@ extend Point: Printable {
 }
 
 fn count<T: Hashable + Equatable>(xs: [T]): [T: I64] {
-  let seen: [T: I64] = [:];
-  var i = 0;
-  while i < xs.len() {
+  let seen: [T: I64] = [:]
+  var i = 0
+  while i < xs.count {
     match seen[xs[i]] {
-      Some(n) => { seen[xs[i]] = n + 1; }
-      None => { seen[xs[i]] = 1; }
+      Some(n) => { seen[xs[i]] = n + 1 }
+      None => { seen[xs[i]] = 1 }
     }
-    i = i + 1;
+    i = i + 1
   }
   seen
 }
 
 fn main() {
   // push and pop
-  let xs: [I64] = [];
-  var i = 0;
+  let xs: [I64] = []
+  var i = 0
   while i < 1000 {
-    xs.push(i * i);
-    i = i + 1;
+    xs.push(i * i)
+    i = i + 1
   }
-  print(xs.len());
-  print(xs[999]);
-  print(xs.pop());
-  print(xs.len());
-  let ys = ["a"];
-  let same = ys;
-  same.push("b");
-  print(ys);
-  print(ys.slice(1, 2) ++ ys);
-  let one = [1];
-  one.pop();
-  print(one);
-  one.push(7);
-  print(one);
+  print(xs.count)
+  print(xs[999])
+  print(xs.pop())
+  print(xs.count)
+  let ys = ["a"]
+  let same = ys
+  same.push("b")
+  print(ys)
+  print(ys.slice(1, 2) ++ ys)
+  let one = [1]
+  one.pop()
+  print(one)
+  one.push(7)
+  print(one)
 
   // literals, reading and writing
-  let ages = ["ann": 31, "bob": 27];
-  print(ages);
-  print(ages.len());
-  print(ages["ann"]);
-  print(ages["zed"]);
-  ages["cy"] = 5;
-  ages["ann"] = 32;
-  print(ages);
-  print(ages.has("bob"));
-  print(ages.has("Bob"));
-  print(ages.keys());
-  print(ages.values());
+  let ages = ["ann": 31, "bob": 27]
+  print(ages)
+  print(ages.count)
+  print(ages["ann"])
+  print(ages["zed"])
+  ages["cy"] = 5
+  ages["ann"] = 32
+  print(ages)
+  print(ages.has("bob"))
+  print(ages.has("Bob"))
+  print(ages.keys())
+  print(ages.values())
 
   // removing; a key set again goes to the end
-  print(ages.remove("ann"));
-  print(ages.remove("ann"));
-  print(ages);
-  print(ages.len());
-  ages["ann"] = 1;
-  print(ages);
+  print(ages.remove("ann"))
+  print(ages.remove("ann"))
+  print(ages)
+  print(ages.count)
+  ages["ann"] = 1
+  print(ages)
 
   // the empty map, and many keys
-  let squares: [I64: I64] = [:];
-  print(squares);
-  print(squares.len());
-  i = 0;
+  let squares: [I64: I64] = [:]
+  print(squares)
+  print(squares.count)
+  i = 0
   while i < 5000 {
-    squares[i] = i * i;
-    i = i + 1;
+    squares[i] = i * i
+    i = i + 1
   }
-  i = 0;
+  i = 0
   while i < 5000 {
-    if i % 3 != 0 { squares.remove(i); }
-    i = i + 1;
+    if i % 3 != 0 { squares.remove(i) }
+    i = i + 1
   }
-  print(squares.len());
-  print(squares[4998]);
-  print(squares[4999]);
-  i = 5000;
+  print(squares.count)
+  print(squares[4998])
+  print(squares[4999])
+  i = 5000
   while i < 9000 {
-    squares[i] = i;
-    i = i + 1;
+    squares[i] = i
+    i = i + 1
   }
-  print(squares.len());
-  var sum = 0;
-  let ks = squares.keys();
-  i = 0;
-  while i < ks.len() {
+  print(squares.count)
+  var sum = 0
+  let ks = squares.keys()
+  i = 0
+  while i < ks.count {
     match squares[ks[i]] {
-      Some(v) => { if v != ks[i] * ks[i] && v != ks[i] { sum = sum + 1; } }
-      None => { sum = sum + 1000; }
+      Some(v) => { if v != ks[i] * ks[i] && v != ks[i] { sum = sum + 1 } }
+      None => { sum = sum + 1000 }
     }
-    i = i + 1;
+    i = i + 1
   }
-  print(sum);
-  print(ks[0] == 0 && ks[1] == 3 && ks[ks.len() - 1] == 8999);
+  print(sum)
+  print(ks[0] == 0 && ks[1] == 3 && ks[ks.count - 1] == 8999)
 
   // other keys: Bool, arrays, a type of the program's own; maps as values
-  print([true: "yes", false: "no"][false]);
-  let grid = [[0, 0]: "origin", [1, 0]: "east"];
-  print(grid[[1, 0]]);
-  let named = [Point { x: 0, y: 0 }: "origin"];
-  named[Point { x: 1, y: 1 }] = "diagonal";
-  print(named[Point { x: 1, y: 1 }]);
-  print(named);
-  let nested = ["a": [1: 1.5]];
-  print(nested);
-  print(count(["x", "y", "x", "x"]));
-  print(count([3, 3, 4]));
-  print("abc".hash() == "abc".hash());
-  print("abc".hash() == "abd".hash());
+  print([true: "yes", false: "no"][false])
+  let grid = [[0, 0]: "origin", [1, 0]: "east"]
+  print(grid[[1, 0]])
+  let named = [Point { x: 0, y: 0 }: "origin"]
+  named[Point { x: 1, y: 1 }] = "diagonal"
+  print(named[Point { x: 1, y: 1 }])
+  print(named)
+  let nested = ["a": [1: 1.5]]
+  print(nested)
+  print(count(["x", "y", "x", "x"]))
+  print(count([3, 3, 4]))
+  print("abc".hash() == "abc".hash())
+  print("abc".hash() == "abd".hash())
 }

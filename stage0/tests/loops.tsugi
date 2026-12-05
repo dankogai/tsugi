@@ -3,35 +3,35 @@
 type Option<T> { None, Some(T) }
 
 fn sumTo(n: I64): I64 {
-  var total = 0;
-  var i = 1;
+  var total = 0
+  var i = 1
   while i <= n {
-    total = total + i;
-    i = i + 1;
+    total = total + i
+    i = i + 1
   }
   total
 }
 
 // Early return out of a loop, and a block that ends in `return`.
 fn find(xs: [I64], want: I64): Option<I64> {
-  var i = 0;
-  while i < xs.len() {
+  var i = 0
+  while i < xs.count {
     if xs[i] == want {
-      return Some(i);
+      return Some(i)
     }
-    i = i + 1;
+    i = i + 1
   }
-  return None;
+  return None
 }
 
 fn sign(n: I64): I64 {
-  if n < 0 { return 0 - 1; }
-  if n == 0 { 0 } else { return 1; }
+  if n < 0 { return 0 - 1 }
+  if n == 0 { 0 } else { return 1 }
 }
 
 // `return` where a value is expected.
 fn clamp(n: I64): I64 {
-  let low = if n < 0 { return 0 } else { n };
+  let low = if n < 0 { return 0 } else { n }
   match low > 100 {
     true => return 100,
     false => low,
@@ -39,73 +39,73 @@ fn clamp(n: I64): I64 {
 }
 
 fn skipOddUntil(limit: I64): I64 {
-  var i = 0;
-  var total = 0;
+  var i = 0
+  var total = 0
   while true {
-    i = i + 1;
-    if i > limit { break; }
-    if i % 2 == 1 { continue; }
-    total = total + i;
+    i = i + 1
+    if i > limit { break }
+    if i % 2 == 1 { continue }
+    total = total + i
   }
   total
 }
 
 fn nested(): I64 {
-  var count = 0;
-  var i = 0;
+  var count = 0
+  var i = 0
   while i < 5 {
-    var j = 0;
+    var j = 0
     while true {
-      if j == i { break; }
-      j = j + 1;
-      count = count + 1;
+      if j == i { break }
+      j = j + 1
+      count = count + 1
     }
-    i = i + 1;
+    i = i + 1
   }
   count
 }
 
 // Arrays and Bytes can be assigned to, and are shared, not copied.
 fn fill(xs: [I64], v: I64) {
-  var i = 0;
-  while i < xs.len() {
-    xs[i] = v;
-    i = i + 1;
+  var i = 0
+  while i < xs.count {
+    xs[i] = v
+    i = i + 1
   }
 }
 
 fn reverse<T>(xs: [T]): [T] {
-  let out = xs.slice(0, xs.len());
-  var i = 0;
-  var j = xs.len() - 1;
+  let out = xs.slice(0, xs.count)
+  var i = 0
+  var j = xs.count - 1
   while i < j {
-    let t = out[i];
-    out[i] = out[j];
-    out[j] = t;
-    i = i + 1;
-    j = j - 1;
+    let t = out[i]
+    out[i] = out[j]
+    out[j] = t
+    i = i + 1
+    j = j - 1
   }
   out
 }
 
 fn digits(n: I64): Bytes {
-  var out = "";
-  var rest = n;
+  var out = ""
+  var rest = n
   while true {
-    out = bytes([48 + rest % 10]) ++ out;
-    rest = rest / 10;
-    if rest == 0 { return out; }
+    out = bytes([48 + rest % 10]) ++ out
+    rest = rest / 10
+    if rest == 0 { return out }
   }
   out
 }
 
 fn log(n: I64) {
-  if n == 0 { return; }
-  print(n);
+  if n == 0 { return }
+  print(n)
 }
 
 fn main() {
-  print(sumTo(100));
+  print(sumTo(100))
   match find([5, 7, 9], 9) {
     Some(i) => print(i),
     None => print("none"),
@@ -114,42 +114,42 @@ fn main() {
     Some(i) => print(i),
     None => print("none"),
   }
-  print(sign(0 - 7));
-  print(sign(0));
-  print(sign(7));
-  print(clamp(0 - 5));
-  print(clamp(50));
-  print(clamp(500));
-  print(skipOddUntil(10));
-  print(nested());
+  print(sign(0 - 7))
+  print(sign(0))
+  print(sign(7))
+  print(clamp(0 - 5))
+  print(clamp(50))
+  print(clamp(500))
+  print(skipOddUntil(10))
+  print(nested())
 
-  let xs = [1, 2, 3];
-  let same = xs;
-  let copy = xs ++ [];
-  fill(xs, 9);
-  print(same[0] + same[2]);
-  print(copy[0] + copy[2]);
+  let xs = [1, 2, 3]
+  let same = xs
+  let copy = xs ++ []
+  fill(xs, 9)
+  print(same[0] + same[2])
+  print(copy[0] + copy[2])
 
-  let r = reverse(["a", "b", "c"]);
-  print(r[0] ++ r[1] ++ r[2]);
-  let s = "hello";
-  s[0] = 74;
-  print(s);
-  print(digits(2026));
-  log(0);
-  log(3);
+  let r = reverse(["a", "b", "c"])
+  print(r[0] ++ r[1] ++ r[2])
+  let s = "hello"
+  s[0] = 74
+  print(s)
+  print(digits(2026))
+  log(0)
+  log(3)
 
   // `return` inside a lambda leaves the lambda only.
   let abs = fn(x: I64): I64 {
-    if x < 0 { return 0 - x; }
+    if x < 0 { return 0 - x }
     x
-  };
-  print(abs(0 - 4) + abs(4));
+  }
+  print(abs(0 - 4) + abs(4))
 
   // A `let` copy of a `var` can be captured.
-  var n = 10;
-  let snapshot = n;
-  let add = fn(x: I64): I64 { x + snapshot };
-  n = 20;
-  print(add(1) + n);
+  var n = 10
+  let snapshot = n
+  let add = fn(x: I64): I64 { x + snapshot }
+  n = 20
+  print(add(1) + n)
 }

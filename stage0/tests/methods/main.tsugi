@@ -1,4 +1,4 @@
-import geo;
+import geo
 
 type Point { x: I64, y: I64 }
 type Stack<T> { items: [T] }
@@ -8,11 +8,11 @@ type Button { label: Bytes, action: fn(I64): I64 }
 // Functions and variables of a type. With `self` first, a function is
 // called on a value; without, on the type.
 extend Point {
-  let origin = Point { x: 0, y: 0 };
-  var made = 0;
+  let origin = Point { x: 0, y: 0 }
+  var made = 0
 
   fn new(x: I64, y: I64): Point {
-    Point::made = Point::made + 1;
+    Point::made = Point::made + 1
     Point { x: x, y: y }
   }
 
@@ -20,8 +20,8 @@ extend Point {
   fn norm1(self): I64 { .x + .y }
   fn plus(self, o: Point): Point { Self::new(.x + o.x, self.y + o.y) }
   fn scale(self, k: I64) {
-    .x = .x * k;
-    .y = .y * k;
+    .x = .x * k
+    .y = .y * k
   }
   fn doubled(self): Point { .plus(self) }
 }
@@ -35,15 +35,15 @@ extend Point: Printable {
 extend Stack<T> {
   fn new(): Stack<T> { Stack { items: [] } }
   fn put(self, x: T): Stack<T> {
-    .items.push(x);
+    .items.push(x)
     self
   }
   fn top(self): T? {
-    if .items.len() == 0 { None } else { Some(.items[.items.len() - 1]) }
+    if .items.count == 0 { None } else { Some(.items[.items.count - 1]) }
   }
   fn map<U>(self, f: fn(T): U): Stack<U> {
-    let xs = .items;
-    Stack { items: array(xs.len(), fn(i) { f(xs[i]) }) }
+    let xs = .items
+    Stack { items: array(xs.count, fn(i) { f(xs[i]) }) }
   }
 }
 
@@ -67,17 +67,17 @@ extend Bytes {
 }
 
 extend Int64 {
-  let answer = 42;
+  let answer = 42
   fn twice(self): I64 { self * 2 }
 }
 
 extend Array<T> {
-  fn last(self): T { self[.len() - 1] }
+  fn last(self): T { self[.count - 1] }
 }
 
 trait Zero {
-  fn zero(): Self;
-  fn isZero(self): Bool;
+  fn zero(): Self
+  fn isZero(self): Bool
 }
 
 extend Int64: Zero {
@@ -87,71 +87,71 @@ extend Int64: Zero {
 
 // On a type parameter, `.name` and `::name` reach its traits.
 fn zeros<T: Zero + Equatable>(xs: [T]): I64 {
-  var n = 0;
-  var i = 0;
-  while i < xs.len() {
-    if xs[i].isZero() && xs[i] == T::zero() { n = n + 1; }
-    i = i + 1;
+  var n = 0
+  var i = 0
+  while i < xs.count {
+    if xs[i].isZero() && xs[i] == T::zero() { n = n + 1 }
+    i = i + 1
   }
   n
 }
 
-let start = Point { x: 3, y: 4 };
+let start = Point { x: 3, y: 4 }
 
 fn main() {
-  let p = Point::new(1, 2);
-  print(p);
-  print(p.norm1());
-  print(p.plus(Point::origin).doubled());
-  p.scale(10);
-  print(p);
-  print(Point::made);
-  Point::made = 0;
-  print(Point::made);
+  let p = Point::new(1, 2)
+  print(p)
+  print(p.norm1())
+  print(p.plus(Point::origin).doubled())
+  p.scale(10)
+  print(p)
+  print(Point::made)
+  Point::made = 0
+  print(Point::made)
 
-  let s: Stack<I64> = Stack::new();
-  print(s.put(1).put(2).top());
-  print(s.map(fn(n) { F64(n) * 1.5 }).top());
-  print(s.describe());
-  let empty: Stack<Bytes> = Stack::new();
-  print(empty.top());
+  let s: Stack<I64> = Stack::new()
+  print(s.put(1).put(2).top())
+  print(s.map(fn(n) { F64(n) * 1.5 }).top())
+  print(s.describe())
+  let empty: Stack<Bytes> = Stack::new()
+  print(empty.top())
 
-  print(Circle(2).area() + Square(3).area());
-  print("hey".shout().shout());
-  print(I64::answer.twice());
-  print(Int64::answer);
-  print([1, 2, 3].last());
-  print(["a", "b"].last().shout());
-  print(zeros([0, 5, 0]));
-  print(I64::zero().isZero());
+  print(Circle(2).area() + Square(3).area())
+  print("hey".shout().shout())
+  print(I64::answer.twice())
+  print(Int64::answer)
+  print([1, 2, 3].last())
+  print(["a", "b"].last().shout())
+  print(zeros([0, 5, 0]))
+  print(I64::zero().isZero())
 
   // A function of a type is a value under its full name.
-  let f = Point::norm1;
-  print(f(p));
-  let g = Bytes::shout;
-  print(g("so"));
-  let h = Point::new;
-  print(h(7, 8));
+  let f = Point::norm1
+  print(f(p))
+  let g = Bytes::shout
+  print(g("so"))
+  let h = Point::new
+  print(h(7, 8))
 
   // A record's field that holds a function is still called through it.
-  let b = Button { label: "inc", action: fn(n) { n + 1 } };
-  print(b.action(41));
+  let b = Button { label: "inc", action: fn(n) { n + 1 } }
+  print(b.action(41))
 
   // A top-level variable's fields and functions.
-  print(start.x);
-  print(start.norm1());
+  print(start.x)
+  print(start.norm1())
 
   // Another module's type.
-  let v = geo.Vec::new(3, 4);
-  print(v.dot(v));
-  print(geo.Vec::unit.dot(v));
-  print(geo.longest([v, geo.Vec::unit]).dot(geo.Vec::unit));
+  let v = geo.Vec::new(3, 4)
+  print(v.dot(v))
+  print(geo.Vec::unit.dot(v))
+  print(geo.longest([v, geo.Vec::unit]).dot(geo.Vec::unit))
 
   // The standard types' own.
-  print(" a,b , c ".trim().split(",").len());
-  print("-".join(["x", "y", "z"]));
-  print(Int64::parse("0x10"));
-  print(1.equals(1) && "a".less("b"));
-  print([1, 2].text() ++ (3).text());
-  print("ab".hash() == "ab".hash());
+  print(" a,b , c ".trim().split(",").count)
+  print("-".join(["x", "y", "z"]))
+  print(Int64::parse("0x10"))
+  print(1.equals(1) && "a".less("b"))
+  print([1, 2].text() ++ (3).text())
+  print("ab".hash() == "ab".hash())
 }

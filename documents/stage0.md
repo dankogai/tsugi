@@ -53,6 +53,15 @@ resolved there rather than later:
 - A float token holds the bit pattern of the value. `float.ts` converts hex
   floats itself, with exact rounding, using big integers.
 
+There is no token for the end of a line. Each token carries its position,
+and the parser asks whether a token starts a line only where that matters: a
+statement ends there, and a line beginning with `+`, `-`, `(`, `[` or `.`
+is not taken as more of the expression before it. A counter of open
+parentheses and brackets, reset by each block, switches the question off
+inside them. The checker completes the rule: `expr` takes a `drop` flag
+where no value is wanted, under which a call's result is discarded and an
+expression that only computes a value is an error.
+
 The parser is recursive descent with a small precedence table for binary
 operators. It needs no symbol table, because the case of a name's first
 letter says whether it is a type or a value. Three points of lookahead keep
@@ -101,7 +110,7 @@ expected type, which is passed down to lambdas and array literals so that
 **Diverging expressions.** `return`, `break` and `continue` get a special
 inference variable that unifies with anything and, if nothing claims it,
 quietly becomes `Unit`. A block that ends in one takes that type, which is
-how `if c { return 1; } else { 2 }` type-checks.
+how `if c { return 1 } else { 2 }` type-checks.
 
 **Captures.** Each binding records how many lambdas deep it was made. Looking
 up a variable from deeper inside records it as a capture of every lambda in
@@ -113,8 +122,9 @@ parameters followed by its own; `self` is just a first parameter of type
 `Self`. A `let` or `var` there is a top-level variable named the same way.
 `value.name(args)` is rewritten into a call of `Type::name` with the value
 as first argument, once the value's type is known, and `Type::name` into a
-reference to that function or variable. `len`, `slice`, `push` and `pop` on
-`Bytes` and arrays are the exception: they go to the emitter's helpers.
+reference to that function or variable. `slice`, `push` and `pop` on
+`Bytes` and arrays are the exception: they go to the emitter's helpers, and
+so does `value.count`, which is read like a field.
 
 **Traits.** A trait's function is entered among the functions as
 `Trait::name`, generic in `Self`, bound by the trait, and without a body. It

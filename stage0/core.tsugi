@@ -9,15 +9,15 @@
 // directly where it can; the extensions here say the same thing, for generic code.
 
 trait Equatable {
-  fn equals(self, b: Self): Bool;
+  fn equals(self, b: Self): Bool
 }
 
 trait Comparable {
-  fn less(self, b: Self): Bool;
+  fn less(self, b: Self): Bool
 }
 
 trait Printable {
-  fn text(self): Bytes;
+  fn text(self): Bytes
 }
 
 // `a > b`, `a <= b` and `a >= b` for types whose ordering is not built in.
@@ -32,11 +32,11 @@ extend Bytes: Equatable { fn equals(self, b: Bytes): Bool { self == b } }
 
 extend Array<T: Equatable>: Equatable {
   fn equals(self, b: [T]): Bool {
-    if self.len() != b.len() { return false; }
-    var i = 0;
-    while i < self.len() {
-      if self[i] != b[i] { return false; }
-      i = i + 1;
+    if self.count != b.count { return false }
+    var i = 0
+    while i < self.count {
+      if self[i] != b[i] { return false }
+      i = i + 1
     }
     true
   }
@@ -49,25 +49,25 @@ extend Bool: Comparable { fn less(self, b: Bool): Bool { !self && b } }
 // Byte by byte; a prefix comes before anything longer.
 extend Bytes: Comparable {
   fn less(self, b: Bytes): Bool {
-    var i = 0;
-    while i < self.len() && i < b.len() {
-      if self[i] != b[i] { return self[i] < b[i]; }
-      i = i + 1;
+    var i = 0
+    while i < self.count && i < b.count {
+      if self[i] != b[i] { return self[i] < b[i] }
+      i = i + 1
     }
-    self.len() < b.len()
+    self.count < b.count
   }
 }
 
 // Element by element, likewise.
 extend Array<T: Comparable>: Comparable {
   fn less(self, b: [T]): Bool {
-    var i = 0;
-    while i < self.len() && i < b.len() {
-      if self[i] < b[i] { return true; }
-      if b[i] < self[i] { return false; }
-      i = i + 1;
+    var i = 0
+    while i < self.count && i < b.count {
+      if self[i] < b[i] { return true }
+      if b[i] < self[i] { return false }
+      i = i + 1
     }
-    self.len() < b.len()
+    self.count < b.count
   }
 }
 
@@ -75,12 +75,12 @@ extend Array<T: Comparable>: Comparable {
 // Int64 needs no special case.
 extend Int64: Printable {
   fn text(self): Bytes {
-    var m = if self < 0 { self } else { 0 - self };
-    var out = bytes([48 - m % 10]);
-    m = m / 10;
+    var m = if self < 0 { self } else { 0 - self }
+    var out = bytes([48 - m % 10])
+    m = m / 10
     while m != 0 {
-      out = bytes([48 - m % 10]) ++ out;
-      m = m / 10;
+      out = bytes([48 - m % 10]) ++ out
+      m = m / 10
     }
     if self < 0 { "-" ++ out } else { out }
   }
@@ -97,12 +97,12 @@ extend Bytes: Printable { fn text(self): Bytes { self } }
 
 extend Array<T: Printable>: Printable {
   fn text(self): Bytes {
-    var out = "[";
-    var i = 0;
-    while i < self.len() {
-      if i > 0 { out = out ++ ", "; }
-      out = out ++ self[i].text();
-      i = i + 1;
+    var out = "["
+    var i = 0
+    while i < self.count {
+      if i > 0 { out = out ++ ", " }
+      out = out ++ self[i].text()
+      i = i + 1
     }
     out ++ "]"
   }
@@ -138,17 +138,17 @@ fn input(): Bytes {
 
 // The command line, without the program's own name.
 fn args(): [Bytes] {
-  let n = argCount() - 1;
+  let n = argCount() - 1
   array(if n < 0 { 0 } else { n }, fn(i) { arg(i + 1) })
 }
 
 // The whole contents of the file at `path`, or None if it cannot be read.
 fn readFile(path: Bytes): Bytes? {
-  let fd = open(path);
-  if fd < 0 { return None; }
-  let data = readFd(fd);
-  let ok = readOk();
-  let closed = close(fd);
+  let fd = open(path)
+  if fd < 0 { return None }
+  let data = readFd(fd)
+  let ok = readOk()
+  let closed = close(fd)
   if ok { Some(data) } else { None }
 }
 
@@ -157,7 +157,7 @@ fn readFile(path: Bytes): Bytes? {
 // What a type needs, with Equatable, to be the key of a Map: a number that is the
 // same for equal values and, as far as possible, different for others.
 trait Hashable {
-  fn hash(self): I64;
+  fn hash(self): I64
 }
 
 extend Int64: Hashable { fn hash(self): I64 { self } }
@@ -165,11 +165,11 @@ extend Bool: Hashable { fn hash(self): I64 { if self { 1 } else { 0 } } }
 
 extend Bytes: Hashable {
   fn hash(self): I64 {
-    var h = 0x65f94e7242111192;
-    var i = 0;
-    while i < self.len() {
-      h = (h + self[i]) * 0x100000001b3;
-      i = i + 1;
+    var h = 0x65f94e7242111192
+    var i = 0
+    while i < self.count {
+      h = (h + self[i]) * 0x100000001b3
+      i = i + 1
     }
     h
   }
@@ -177,11 +177,11 @@ extend Bytes: Hashable {
 
 extend Array<T: Hashable>: Hashable {
   fn hash(self): I64 {
-    var h = self.len();
-    var i = 0;
-    while i < self.len() {
-      h = (h + self[i].hash()) * 0x100000001b3;
-      i = i + 1;
+    var h = self.count
+    var i = 0
+    while i < self.count {
+      h = (h + self[i].hash()) * 0x100000001b3
+      i = i + 1
     }
     h
   }
@@ -210,78 +210,78 @@ fn mapNew<K, V>(): [K: V] {
 // Where in a table of n slots to start looking for `k`. The high bits of
 // the product depend on every bit of the hash.
 fn mapSlot<K: Hashable>(k: K, n: I64): I64 {
-  let r = k.hash() * 0x1e3779b97f4a7c15 / 4294967296 % n;
+  let r = k.hash() * 0x1e3779b97f4a7c15 / 4294967296 % n
   if r < 0 { r + n } else { r }
 }
 
 // The entry holding `k`, or -1.
 fn mapFind<K: Hashable + Equatable, V>(m: [K: V], k: K): I64 {
-  let n = m.slots.len();
-  var s = mapSlot(k, n);
-  var e = m.slots[s];
+  let n = m.slots.count
+  var s = mapSlot(k, n)
+  var e = m.slots[s]
   while e >= 0 {
-    if m.live[e] && m.allKeys[e] == k { return e; }
-    s = (s + 1) % n;
-    e = m.slots[s];
+    if m.live[e] && m.allKeys[e] == k { return e }
+    s = (s + 1) % n
+    e = m.slots[s]
   }
   0 - 1
 }
 
 // Gives entry `e`, whose key is `k`, the first free slot.
 fn mapPlace<K: Hashable, V>(m: [K: V], k: K, e: I64) {
-  let n = m.slots.len();
-  var s = mapSlot(k, n);
-  while m.slots[s] >= 0 { s = (s + 1) % n; }
-  m.slots[s] = e;
+  let n = m.slots.count
+  var s = mapSlot(k, n)
+  while m.slots[s] >= 0 { s = (s + 1) % n }
+  m.slots[s] = e
 }
 
 // Drops removed entries and makes a table with room to spare.
 fn mapRebuild<K: Hashable, V>(m: [K: V]) {
-  let keys = m.allKeys;
-  let values = m.allValues;
-  let live = m.live;
-  var n = 8;
-  while n < m.count * 4 + 4 { n = n * 2; }
-  m.allKeys = [];
-  m.allValues = [];
-  m.live = [];
-  m.slots = array(n, fn(i) { 0 - 1 });
-  var i = 0;
-  while i < keys.len() {
+  let keys = m.allKeys
+  let values = m.allValues
+  let live = m.live
+  var n = 8
+  while n < m.count * 4 + 4 { n = n * 2 }
+  m.allKeys = []
+  m.allValues = []
+  m.live = []
+  m.slots = array(n, fn(i) { 0 - 1 })
+  var i = 0
+  while i < keys.count {
     if live[i] {
-      mapPlace(m, keys[i], m.allKeys.len());
-      m.allKeys.push(keys[i]);
-      m.allValues.push(values[i]);
-      m.live.push(true);
+      mapPlace(m, keys[i], m.allKeys.count)
+      m.allKeys.push(keys[i])
+      m.allValues.push(values[i])
+      m.live.push(true)
     }
-    i = i + 1;
+    i = i + 1
   }
 }
 
 // m[k]
 fn mapGet<K: Hashable + Equatable, V>(m: [K: V], k: K): V? {
-  let e = mapFind(m, k);
+  let e = mapFind(m, k)
   if e < 0 { None } else { Some(m.allValues[e]) }
 }
 
 // m[k] = v
 fn mapSet<K: Hashable + Equatable, V>(m: [K: V], k: K, v: V) {
-  let e = mapFind(m, k);
+  let e = mapFind(m, k)
   if e >= 0 {
-    m.allValues[e] = v;
-    return;
+    m.allValues[e] = v
+    return
   }
-  if (m.allKeys.len() + 1) * 2 > m.slots.len() { mapRebuild(m); }
-  mapPlace(m, k, m.allKeys.len());
-  m.allKeys.push(k);
-  m.allValues.push(v);
-  m.live.push(true);
-  m.count = m.count + 1;
+  if (m.allKeys.count + 1) * 2 > m.slots.count { mapRebuild(m) }
+  mapPlace(m, k, m.allKeys.count)
+  m.allKeys.push(k)
+  m.allValues.push(v)
+  m.live.push(true)
+  m.count = m.count + 1
 }
 
 // For map literals: sets and hands the map back.
 fn mapWith<K: Hashable + Equatable, V>(m: [K: V], k: K, v: V): [K: V] {
-  mapSet(m, k, v);
+  mapSet(m, k, v)
   m
 }
 
@@ -293,38 +293,33 @@ extend Map<K: Hashable + Equatable, V> {
 
   // Takes the key out, and says whether it was there.
   fn remove(self, k: K): Bool {
-    let e = mapFind(self, k);
-    if e < 0 { return false; }
-    .live[e] = false;
-    .count = .count - 1;
+    let e = mapFind(self, k)
+    if e < 0 { return false }
+    .live[e] = false
+    .count = .count - 1
     true
   }
 }
 
 extend Map<K, V> {
-  // How many keys there are.
-  fn len(self): I64 {
-    .count
-  }
-
   // The keys, in the order they were first set.
   fn keys(self): [K] {
-    let out: [K] = [];
-    var i = 0;
-    while i < .allKeys.len() {
-      if .live[i] { out.push(.allKeys[i]); }
-      i = i + 1;
+    let out: [K] = []
+    var i = 0
+    while i < .allKeys.count {
+      if .live[i] { out.push(.allKeys[i]) }
+      i = i + 1
     }
     out
   }
 
   // The values, in the order of their keys.
   fn values(self): [V] {
-    let out: [V] = [];
-    var i = 0;
-    while i < .allKeys.len() {
-      if .live[i] { out.push(.allValues[i]); }
-      i = i + 1;
+    let out: [V] = []
+    var i = 0
+    while i < .allKeys.count {
+      if .live[i] { out.push(.allValues[i]) }
+      i = i + 1
     }
     out
   }
@@ -332,15 +327,15 @@ extend Map<K, V> {
 
 extend Map<K: Printable, V: Printable>: Printable {
   fn text(self): Bytes {
-    if self.count == 0 { return "[:]"; }
-    var out = "[";
-    var i = 0;
-    while i < self.allKeys.len() {
+    if self.count == 0 { return "[:]" }
+    var out = "["
+    var i = 0
+    while i < self.allKeys.count {
       if self.live[i] {
-        if out.len() > 1 { out = out ++ ", "; }
-        out = out ++ self.allKeys[i].text() ++ ": " ++ self.allValues[i].text();
+        if out.count > 1 { out = out ++ ", " }
+        out = out ++ self.allKeys[i].text() ++ ": " ++ self.allValues[i].text()
       }
-      i = i + 1;
+      i = i + 1
     }
     out ++ "]"
   }
@@ -351,53 +346,53 @@ extend Map<K: Printable, V: Printable>: Printable {
 // Makes the file at `path` hold exactly `data`, replacing what was there.
 // False if that could not be done.
 fn writeFile(path: Bytes, data: Bytes): Bool {
-  let fd = create(path);
-  if fd < 0 { return false; }
-  let written = writeFd(fd, data);
-  let closed = close(fd);
+  let fd = create(path)
+  if fd < 0 { return false }
+  let written = writeFd(fd, data)
+  let closed = close(fd)
   written && closed
 }
 
 // Writes `x.text()` and a newline to standard output.
 fn print<T: Printable>(x: T) {
-  writeFd(1, x.text() ++ "\n");
+  writeFd(1, x.text() ++ "\n")
 }
 
 // As print, to standard error.
 fn eprint<T: Printable>(x: T) {
-  writeFd(2, x.text() ++ "\n");
+  writeFd(2, x.text() ++ "\n")
 }
 
 // As print and eprint, without the newline.
 fn write<T: Printable>(x: T) {
-  writeFd(1, x.text());
+  writeFd(1, x.text())
 }
 
 fn ewrite<T: Printable>(x: T) {
-  writeFd(2, x.text());
+  writeFd(2, x.text())
 }
 
 // ---- Text ----
 
 // Whether `part` sits in `s` at index `i`.
 fn partAt(s: Bytes, i: I64, part: Bytes): Bool {
-  if i < 0 || i + part.len() > s.len() { return false; }
-  var k = 0;
-  while k < part.len() {
-    if s[i + k] != part[k] { return false; }
-    k = k + 1;
+  if i < 0 || i + part.count > s.count { return false }
+  var k = 0
+  while k < part.count {
+    if s[i + k] != part[k] { return false }
+    k = k + 1
   }
   true
 }
 
 // Copies `s` into `out` from index `at` on; returns the index after it.
 fn copyInto(out: Bytes, at: I64, s: Bytes): I64 {
-  var k = 0;
-  while k < s.len() {
-    out[at + k] = s[k];
-    k = k + 1;
+  var k = 0
+  while k < s.count {
+    out[at + k] = s[k]
+    k = k + 1
   }
-  at + s.len()
+  at + s.count
 }
 
 // Space, and the tab, newline and other controls 9 to 13.
@@ -411,16 +406,16 @@ extend Bytes {
   }
 
   fn endsWith(self, part: Bytes): Bool {
-    partAt(self, self.len() - part.len(), part)
+    partAt(self, self.count - part.count, part)
   }
 
   // Where `part` first appears in the text at index `from` or later. An empty
   // `part` is found wherever the search starts.
   fn findFrom(self, part: Bytes, from: I64): I64? {
-    var i = if from < 0 { 0 } else { from };
-    while i + part.len() <= self.len() {
-      if partAt(self, i, part) { return Some(i); }
-      i = i + 1;
+    var i = if from < 0 { 0 } else { from }
+    while i + part.count <= self.count {
+      if partAt(self, i, part) { return Some(i) }
+      i = i + 1
     }
     None
   }
@@ -432,61 +427,61 @@ extend Bytes {
   // The pieces of the text between each `sep`: always one more piece than there
   // are separators, so some may be empty. An empty `sep` separates nothing.
   fn split(self, sep: Bytes): [Bytes] {
-    let parts: [Bytes] = [];
-    var start = 0;
-    while sep.len() > 0 {
+    let parts: [Bytes] = []
+    var start = 0
+    while sep.count > 0 {
       match self.findFrom(sep, start) {
         Some(i) => {
-          parts.push(self.slice(start, i));
-          start = i + sep.len();
+          parts.push(self.slice(start, i))
+          start = i + sep.count
         }
-        None => { break; }
+        None => { break }
       }
     }
-    parts.push(self.slice(start, self.len()));
+    parts.push(self.slice(start, self.count))
     parts
   }
 
   // The lines of the text. Each ends at a newline, which is left out along with a
   // carriage return before it; the last one need not end in a newline.
   fn lines(self): [Bytes] {
-    let parts = self.split("\n");
-    if parts[parts.len() - 1].len() == 0 { parts.pop(); }
-    var i = 0;
-    while i < parts.len() {
+    let parts = self.split("\n")
+    if parts[parts.count - 1].count == 0 { parts.pop() }
+    var i = 0
+    while i < parts.count {
       if parts[i].endsWith("\r") {
-        parts[i] = parts[i].slice(0, parts[i].len() - 1);
+        parts[i] = parts[i].slice(0, parts[i].count - 1)
       }
-      i = i + 1;
+      i = i + 1
     }
     parts
   }
 
   // The text without the white space at either end.
   fn trim(self): Bytes {
-    var from = 0;
-    var to = self.len();
-    while from < to && isSpace(self[from]) { from = from + 1; }
-    while to > from && isSpace(self[to - 1]) { to = to - 1; }
+    var from = 0
+    var to = self.count
+    while from < to && isSpace(self[from]) { from = from + 1 }
+    while to > from && isSpace(self[to - 1]) { to = to - 1 }
     self.slice(from, to)
   }
 
   // `parts` one after another with this text between them.
   fn join(self, parts: [Bytes]): Bytes {
-    var total = 0;
-    var i = 0;
-    while i < parts.len() {
-      total = total + parts[i].len();
-      i = i + 1;
+    var total = 0
+    var i = 0
+    while i < parts.count {
+      total = total + parts[i].count
+      i = i + 1
     }
-    if parts.len() > 1 { total = total + self.len() * (parts.len() - 1); }
-    let out = bytes(array(total, fn(k) { 0 }));
-    var at = 0;
-    i = 0;
-    while i < parts.len() {
-      if i > 0 { at = copyInto(out, at, self); }
-      at = copyInto(out, at, parts[i]);
-      i = i + 1;
+    if parts.count > 1 { total = total + self.count * (parts.count - 1) }
+    let out = bytes(array(total, fn(k) { 0 }))
+    var at = 0
+    i = 0
+    while i < parts.count {
+      if i > 0 { at = copyInto(out, at, self) }
+      at = copyInto(out, at, parts[i])
+      i = i + 1
     }
     out
   }
@@ -497,26 +492,26 @@ extend Int64 {
   // and hex digits. None if `s` is anything else, down to a stray space, or
   // if the number does not fit in an Int64.
   fn parse(s: Bytes): I64? {
-    let min = 0 - 9223372036854775807 - 1;
-    var i = 0;
-    let neg = s.startsWith("-");
-    if neg || s.startsWith("+") { i = 1; }
-    var base = 10;
+    let min = 0 - 9223372036854775807 - 1
+    var i = 0
+    let neg = s.startsWith("-")
+    if neg || s.startsWith("+") { i = 1 }
+    var base = 10
     if partAt(s, i, "0x") || partAt(s, i, "0X") {
-      base = 16;
-      i = i + 2;
+      base = 16
+      i = i + 2
     }
-    if i == s.len() { return None; }
+    if i == s.count { return None }
     // Gathered as a negative number, which has room for one more value.
-    var n = 0;
-    while i < s.len() {
-      let d = hexValue(s[i]);
-      if d < 0 || d >= base { return None; }
-      if n < (min + d) / base { return None; }
-      n = n * base - d;
-      i = i + 1;
+    var n = 0
+    while i < s.count {
+      let d = hexValue(s[i])
+      if d < 0 || d >= base { return None }
+      if n < (min + d) / base { return None }
+      n = n * base - d
+      i = i + 1
     }
-    if neg { return Some(n); }
+    if neg { return Some(n) }
     if n == min { None } else { Some(0 - n) }
   }
 }
@@ -528,76 +523,76 @@ extend Int64 {
 // Multiplies in place by `by` (at most 2^29), adds `add`, and returns the
 // new `n`.
 fn mul(limbs: [I64], n: I64, by: I64, add: I64): I64 {
-  var carry = add;
-  var i = 0;
+  var carry = add
+  var i = 0
   while i < n {
-    let v = limbs[i] * by + carry;
-    limbs[i] = v % 1000000000;
-    carry = v / 1000000000;
-    i = i + 1;
+    let v = limbs[i] * by + carry
+    limbs[i] = v % 1000000000
+    carry = v / 1000000000
+    i = i + 1
   }
-  var used = n;
+  var used = n
   while carry > 0 {
-    limbs[used] = carry % 1000000000;
-    carry = carry / 1000000000;
-    used = used + 1;
+    limbs[used] = carry % 1000000000
+    carry = carry / 1000000000
+    used = used + 1
   }
   used
 }
 
 // Divides in place by `by` (at most 2^29) and returns the remainder.
 fn div(limbs: [I64], n: I64, by: I64): I64 {
-  var rem = 0;
-  var i = n - 1;
+  var rem = 0
+  var i = n - 1
   while i >= 0 {
-    let v = rem * 1000000000 + limbs[i];
-    limbs[i] = v / by;
-    rem = v % by;
-    i = i - 1;
+    let v = rem * 1000000000 + limbs[i]
+    limbs[i] = v / by
+    rem = v % by
+    i = i - 1
   }
   rem
 }
 
 // `n` without the limbs that are zero at the top.
 fn trimLimbs(limbs: [I64], n: I64): I64 {
-  var used = n;
+  var used = n
   while used > 1 && limbs[used - 1] == 0 {
-    used = used - 1;
+    used = used - 1
   }
   used
 }
 
 // The decimal digits of the number, most significant first, each 0..9.
 fn digits(limbs: [I64], n: I64): [I64] {
-  let out = array(n * 9, fn(i) { 0 });
-  var i = 0;
+  let out = array(n * 9, fn(i) { 0 })
+  var i = 0
   while i < n {
-    var v = limbs[n - 1 - i];
-    var j = 8;
+    var v = limbs[n - 1 - i]
+    var j = 8
     while j >= 0 {
-      out[i * 9 + j] = v % 10;
-      v = v / 10;
-      j = j - 1;
+      out[i * 9 + j] = v % 10
+      v = v / 10
+      j = j - 1
     }
-    i = i + 1;
+    i = i + 1
   }
-  var zeros = 0;
-  while zeros < out.len() - 1 && out[zeros] == 0 {
-    zeros = zeros + 1;
+  var zeros = 0
+  while zeros < out.count - 1 && out[zeros] == 0 {
+    zeros = zeros + 1
   }
-  out.slice(zeros, out.len())
+  out.slice(zeros, out.count)
 }
 
 // Digits `from` up to `to` of `ds` as text; digits past the end are zeros.
 fn text(ds: [I64], from: I64, to: I64): Bytes {
   bytes(array(to - from, fn(i) {
-    if from + i < ds.len() { 48 + ds[from + i] } else { 48 }
+    if from + i < ds.count { 48 + ds[from + i] } else { 48 }
   }))
 }
 
 // A non-negative integer as text.
 fn natural(n: I64): Bytes {
-  let last = bytes([48 + n % 10]);
+  let last = bytes([48 + n % 10])
   if n < 10 { last } else { natural(n / 10) ++ last }
 }
 
@@ -609,111 +604,111 @@ fn natural(n: I64): Bytes {
 // and otherwise m * 5^-e with the decimal point moved -e places, so either
 // way its exact decimal digits come from multiplying up one long integer.
 fn decimal(bits: I64): Bytes {
-  let neg = bits < 0;
+  let neg = bits < 0
   // Clear the sign bit: adding 2^63 wraps around.
-  let rest = if neg { bits + 9223372036854775807 + 1 } else { bits };
-  let exp = rest / 4503599627370496;
-  let frac = rest % 4503599627370496;
+  let rest = if neg { bits + 9223372036854775807 + 1 } else { bits }
+  let exp = rest / 4503599627370496
+  let frac = rest % 4503599627370496
   if exp == 2047 {
-    if frac != 0 { return "nan"; }
-    return if neg { "-inf" } else { "inf" };
+    if frac != 0 { return "nan" }
+    return if neg { "-inf" } else { "inf" }
   }
-  let sign = if neg { "-" } else { "" };
-  if exp == 0 && frac == 0 { return sign ++ "0"; }
-  var m = frac;
-  var e = 0 - 1074;
+  let sign = if neg { "-" } else { "" }
+  if exp == 0 && frac == 0 { return sign ++ "0" }
+  var m = frac
+  var e = 0 - 1074
   if exp != 0 {
-    m = frac + 4503599627370496;
-    e = exp - 1075;
+    m = frac + 4503599627370496
+    e = exp - 1075
   }
 
-  let limbs = array(90, fn(i) { 0 });
-  limbs[0] = m % 1000000000;
-  limbs[1] = m / 1000000000;
-  var n = 2;
+  let limbs = array(90, fn(i) { 0 })
+  limbs[0] = m % 1000000000
+  limbs[1] = m / 1000000000
+  var n = 2
   // How many of the digits come after the decimal point.
-  var places = 0;
+  var places = 0
   if e >= 0 {
     while e >= 29 {
-      n = mul(limbs, n, 536870912, 0);
-      e = e - 29;
+      n = mul(limbs, n, 536870912, 0)
+      e = e - 29
     }
     while e > 0 {
-      n = mul(limbs, n, 2, 0);
-      e = e - 1;
+      n = mul(limbs, n, 2, 0)
+      e = e - 1
     }
   } else {
-    places = 0 - e;
-    var k = places;
+    places = 0 - e
+    var k = places
     while k >= 12 {
-      n = mul(limbs, n, 244140625, 0);
-      k = k - 12;
+      n = mul(limbs, n, 244140625, 0)
+      k = k - 12
     }
     while k > 0 {
-      n = mul(limbs, n, 5, 0);
-      k = k - 1;
+      n = mul(limbs, n, 5, 0)
+      k = k - 1
     }
   }
   while n > 1 && limbs[n - 1] == 0 {
-    n = n - 1;
+    n = n - 1
   }
-  let all = digits(limbs, n);
+  let all = digits(limbs, n)
   // The value is d.ddd... * 10^x.
-  var x = all.len() - 1 - places;
+  var x = all.count - 1 - places
 
   // Keep 17 digits, rounding to nearest and a tie to the even digit.
-  let sig = array(17, fn(i) { 0 });
-  var i = 0;
-  while i < 17 && i < all.len() {
-    sig[i] = all[i];
-    i = i + 1;
+  let sig = array(17, fn(i) { 0 })
+  var i = 0
+  while i < 17 && i < all.count {
+    sig[i] = all[i]
+    i = i + 1
   }
-  if all.len() > 17 {
-    var up = all[17] > 5;
+  if all.count > 17 {
+    var up = all[17] > 5
     if all[17] == 5 {
-      up = sig[16] % 2 == 1;
-      var j = 18;
-      while j < all.len() {
-        if all[j] != 0 { up = true; }
-        j = j + 1;
+      up = sig[16] % 2 == 1
+      var j = 18
+      while j < all.count {
+        if all[j] != 0 { up = true }
+        j = j + 1
       }
     }
     if up {
-      var j = 16;
+      var j = 16
       while j >= 0 {
         if sig[j] < 9 {
-          sig[j] = sig[j] + 1;
-          break;
+          sig[j] = sig[j] + 1
+          break
         }
-        sig[j] = 0;
-        j = j - 1;
+        sig[j] = 0
+        j = j - 1
       }
       // All nines rolled over: 9.99... became 10.0...
       if j < 0 {
-        sig[0] = 1;
-        x = x + 1;
+        sig[0] = 1
+        x = x + 1
       }
     }
   }
   // %g drops trailing zeros.
-  var used = 17;
+  var used = 17
   while used > 1 && sig[used - 1] == 0 {
-    used = used - 1;
+    used = used - 1
   }
 
   if x < 0 - 4 || x >= 17 {
-    let point = if used > 1 { "." ++ text(sig, 1, used) } else { "" };
-    let mark = if x < 0 { "e-" } else { "e+" };
-    let size = if x < 0 { 0 - x } else { x };
-    let pad = if size < 10 { "0" } else { "" };
-    return sign ++ text(sig, 0, 1) ++ point ++ mark ++ pad ++ natural(size);
+    let point = if used > 1 { "." ++ text(sig, 1, used) } else { "" }
+    let mark = if x < 0 { "e-" } else { "e+" }
+    let size = if x < 0 { 0 - x } else { x }
+    let pad = if size < 10 { "0" } else { "" }
+    return sign ++ text(sig, 0, 1) ++ point ++ mark ++ pad ++ natural(size)
   }
   if x < 0 {
-    let zeros = "0.000".slice(0, 1 - x);
-    return sign ++ zeros ++ text(sig, 0, used);
+    let zeros = "0.000".slice(0, 1 - x)
+    return sign ++ zeros ++ text(sig, 0, used)
   }
   if used <= x + 1 {
-    return sign ++ text(sig, 0, x + 1);
+    return sign ++ text(sig, 0, x + 1)
   }
   sign ++ text(sig, 0, x + 1) ++ "." ++ text(sig, x + 1, used)
 }
@@ -730,7 +725,7 @@ fn withSign(neg: Bool, bits: I64): I64 {
 
 // The byte at `i`, or -1 past the end.
 fn at(s: Bytes, i: I64): I64 {
-  if i >= 0 && i < s.len() { s[i] } else { 0 - 1 }
+  if i >= 0 && i < s.count { s[i] } else { 0 - 1 }
 }
 
 fn lower(c: I64): I64 {
@@ -743,37 +738,37 @@ fn isDigit(c: I64): Bool {
 
 // The value of a hex digit, or -1.
 fn hexValue(c: I64): I64 {
-  if isDigit(c) { return c - 48; }
-  let l = lower(c);
+  if isDigit(c) { return c - 48 }
+  let l = lower(c)
   if l >= 97 && l <= 102 { l - 87 } else { 0 - 1 }
 }
 
 // Whether `word`, given in lower case, is at `i`, in either case.
 fn hasWord(s: Bytes, i: I64, word: Bytes): Bool {
-  var k = 0;
-  while k < word.len() {
-    if lower(at(s, i + k)) != word[k] { return false; }
-    k = k + 1;
+  var k = 0
+  while k < word.count {
+    if lower(at(s, i + k)) != word[k] { return false }
+    k = k + 1
   }
   true
 }
 
 fn pow2(n: I64): I64 {
-  var p = 1;
-  var i = 0;
+  var p = 1
+  var i = 0
   while i < n {
-    p = p * 2;
-    i = i + 1;
+    p = p * 2
+    i = i + 1
   }
   p
 }
 
 fn bitLength(m: I64): I64 {
-  var n = 0;
-  var v = m;
+  var n = 0
+  var v = m
   while v > 0 {
-    v = v / 2;
-    n = n + 1;
+    v = v / 2
+    n = n + 1
   }
   n
 }
@@ -782,15 +777,15 @@ fn bitLength(m: I64): I64 {
 // optional sign, and decimal digits. Without digits it is not an exponent
 // and counts as 0, as does none at all.
 fn exponent(s: Bytes, i: I64, mark: I64): I64 {
-  if lower(at(s, i)) != mark { return 0; }
-  var j = i + 1;
-  let neg = at(s, j) == 45;
-  if neg || at(s, j) == 43 { j = j + 1; }
-  var value = 0;
+  if lower(at(s, i)) != mark { return 0 }
+  var j = i + 1
+  let neg = at(s, j) == 45
+  if neg || at(s, j) == 43 { j = j + 1 }
+  var value = 0
   while isDigit(at(s, j)) {
     // Far past any exponent that matters; just keep it from overflowing.
-    if value < 100000 { value = value * 10 + at(s, j) - 48; }
-    j = j + 1;
+    if value < 100000 { value = value * 10 + at(s, j) - 48 }
+    j = j + 1
   }
   if neg { 0 - value } else { value }
 }
@@ -799,73 +794,73 @@ fn exponent(s: Bytes, i: I64, mark: I64): I64 {
 // m is below 2^55; `more` says the true value is a little above m * 2^ex,
 // by less than one unit of m.
 fn pack(m: I64, more: Bool, ex: I64): I64 {
-  if m == 0 { return 0; }
-  let top = bitLength(m) - 1 + ex;
-  if top > 1023 { return inf(); }
-  if top < 0 - 1080 { return 0; }
+  if m == 0 { return 0 }
+  let top = bitLength(m) - 1 + ex
+  if top > 1023 { return inf() }
+  if top < 0 - 1080 { return 0 }
   // The answer is q * 2^unit: 53 bits of q for a normal number, fewer once
   // the exponent bottoms out and the number goes subnormal.
-  var unit = top - 52;
-  if unit < 0 - 1074 { unit = 0 - 1074; }
-  let shift = unit - ex;
-  var q = 0;
+  var unit = top - 52
+  if unit < 0 - 1074 { unit = 0 - 1074 }
+  let shift = unit - ex
+  var q = 0
   if shift <= 0 {
-    q = m * pow2(0 - shift);
+    q = m * pow2(0 - shift)
   } else if shift < 57 {
-    let scale = pow2(shift);
-    q = m / scale;
-    let rem = m % scale;
-    let half = scale / 2;
-    if rem > half || (rem == half && (more || q % 2 == 1)) { q = q + 1; }
+    let scale = pow2(shift)
+    q = m / scale
+    let rem = m % scale
+    let half = scale / 2
+    if rem > half || (rem == half && (more || q % 2 == 1)) { q = q + 1 }
   }
   // Rounding up may have carried into a 54th bit.
   if q >= 9007199254740992 {
-    q = q / 2;
-    unit = unit + 1;
+    q = q / 2
+    unit = unit + 1
   }
   if q >= 4503599627370496 {
-    if unit > 971 { return inf(); }
-    return (unit + 1075) * 4503599627370496 + (q - 4503599627370496);
+    if unit > 971 { return inf() }
+    return (unit + 1075) * 4503599627370496 + (q - 4503599627370496)
   }
   q
 }
 
 // After `0x`: hex digits with an optional point, then an optional p exponent.
 fn parseHex(s: Bytes, start: I64, neg: Bool): I64 {
-  var i = start;
-  var m = 0;
-  var ex = 0;
-  var more = false;
-  var count = 0;
-  var dot = false;
+  var i = start
+  var m = 0
+  var ex = 0
+  var more = false
+  var count = 0
+  var dot = false
   while true {
-    let c = at(s, i);
+    let c = at(s, i)
     if c == 46 && !dot {
-      dot = true;
-      i = i + 1;
-      continue;
+      dot = true
+      i = i + 1
+      continue
     }
-    let d = hexValue(c);
-    if d < 0 { break; }
-    count = count + 1;
-    // Bit by bit, so that m fills to exactly 55 bits before any is dropped;
+    let d = hexValue(c)
+    if d < 0 { break }
+    count = count + 1
+    // Bit by bit, so that m fills to exactly 55 bits before any is dropped
     // later bits only say how big the number is, and whether there is more.
-    var bit = 8;
+    var bit = 8
     while bit > 0 {
-      let b = d / bit % 2;
+      let b = d / bit % 2
       if m < 18014398509481984 {
-        m = m * 2 + b;
-        if dot { ex = ex - 1; }
+        m = m * 2 + b
+        if dot { ex = ex - 1 }
       } else {
-        if b == 1 { more = true; }
-        if !dot { ex = ex + 1; }
+        if b == 1 { more = true }
+        if !dot { ex = ex + 1 }
       }
-      bit = bit / 2;
+      bit = bit / 2
     }
-    i = i + 1;
+    i = i + 1
   }
   // No digits: the number was just the `0` before the `x`.
-  if count == 0 { return withSign(neg, 0); }
+  if count == 0 { return withSign(neg, 0) }
   withSign(neg, pack(m, more, ex + exponent(s, i, 112)))
 }
 
@@ -880,116 +875,116 @@ fn parseHex(s: Bytes, start: I64, neg: Bool): I64 {
 fn parseDecimal(s: Bytes, start: I64, neg: Bool): I64 {
   // No Float64 lies halfway between two others at more than 767 digits, so
   // 800 are kept and the rest only count as "more".
-  let ds = array(802, fn(i) { 0 });
-  var n = 0;
-  var dexp = 0;
-  var count = 0;
-  var dot = false;
-  var extra = false;
-  var i = start;
+  let ds = array(802, fn(i) { 0 })
+  var n = 0
+  var dexp = 0
+  var count = 0
+  var dot = false
+  var extra = false
+  var i = start
   while true {
-    let c = at(s, i);
+    let c = at(s, i)
     if c == 46 && !dot {
-      dot = true;
-      i = i + 1;
-      continue;
+      dot = true
+      i = i + 1
+      continue
     }
-    if !isDigit(c) { break; }
-    count = count + 1;
-    let d = c - 48;
+    if !isDigit(c) { break }
+    count = count + 1
+    let d = c - 48
     if n == 0 && d == 0 {
-      if dot { dexp = dexp - 1; }
+      if dot { dexp = dexp - 1 }
     } else if n < 800 {
-      ds[n] = d;
-      n = n + 1;
-      if dot { dexp = dexp - 1; }
+      ds[n] = d
+      n = n + 1
+      if dot { dexp = dexp - 1 }
     } else {
-      if d != 0 { extra = true; }
-      if !dot { dexp = dexp + 1; }
+      if d != 0 { extra = true }
+      if !dot { dexp = dexp + 1 }
     }
-    i = i + 1;
+    i = i + 1
   }
-  if count == 0 { return nan(); }
-  if n == 0 { return withSign(neg, 0); }
+  if count == 0 { return nan() }
+  if n == 0 { return withSign(neg, 0) }
   if extra {
-    ds[n] = 1;
-    n = n + 1;
-    dexp = dexp - 1;
+    ds[n] = 1
+    n = n + 1
+    dexp = dexp - 1
   }
-  let e10 = dexp + exponent(s, i, 101);
-  if n + e10 > 310 { return withSign(neg, inf()); }
-  if n + e10 < 0 - 330 { return withSign(neg, 0); }
+  let e10 = dexp + exponent(s, i, 101)
+  if n + e10 > 310 { return withSign(neg, inf()) }
+  if n + e10 < 0 - 330 { return withSign(neg, 0) }
 
-  let limbs = array(260, fn(i) { 0 });
-  var used = 1;
-  var k = 0;
+  let limbs = array(260, fn(i) { 0 })
+  var used = 1
+  var k = 0
   while k < n {
-    used = mul(limbs, used, 10, ds[k]);
-    k = k + 1;
+    used = mul(limbs, used, 10, ds[k])
+    k = k + 1
   }
-  var ex = e10;
-  var more = false;
+  var ex = e10
+  var more = false
   if e10 >= 0 {
-    var p = e10;
+    var p = e10
     while p >= 12 {
-      used = mul(limbs, used, 244140625, 0);
-      p = p - 12;
+      used = mul(limbs, used, 244140625, 0)
+      p = p - 12
     }
     while p > 0 {
-      used = mul(limbs, used, 5, 0);
-      p = p - 1;
+      used = mul(limbs, used, 5, 0)
+      p = p - 1
     }
   } else {
-    let fives = 0 - e10;
-    let twos = 3 * fives + 70;
-    ex = e10 - twos;
-    var p = twos;
+    let fives = 0 - e10
+    let twos = 3 * fives + 70
+    ex = e10 - twos
+    var p = twos
     while p >= 29 {
-      used = mul(limbs, used, 536870912, 0);
-      p = p - 29;
+      used = mul(limbs, used, 536870912, 0)
+      p = p - 29
     }
     while p > 0 {
-      used = mul(limbs, used, 2, 0);
-      p = p - 1;
+      used = mul(limbs, used, 2, 0)
+      p = p - 1
     }
-    var q = fives;
+    var q = fives
     while q >= 12 {
-      if div(limbs, used, 244140625) != 0 { more = true; }
-      used = trimLimbs(limbs, used);
-      q = q - 12;
+      if div(limbs, used, 244140625) != 0 { more = true }
+      used = trimLimbs(limbs, used)
+      q = q - 12
     }
     while q > 0 {
-      if div(limbs, used, 5) != 0 { more = true; }
-      used = trimLimbs(limbs, used);
-      q = q - 1;
+      if div(limbs, used, 5) != 0 { more = true }
+      used = trimLimbs(limbs, used)
+      q = q - 1
     }
   }
 
   // Into binary, 29 bits at a time, least significant first.
-  let parts = array(260, fn(i) { 0 });
-  var size = 0;
+  let parts = array(260, fn(i) { 0 })
+  var size = 0
   while used > 1 || limbs[0] != 0 {
-    parts[size] = div(limbs, used, 536870912);
-    used = trimLimbs(limbs, used);
-    size = size + 1;
+    parts[size] = div(limbs, used, 536870912)
+    used = trimLimbs(limbs, used)
+    size = size + 1
   }
   // The leading 55 bits go into m; the rest are counted, and noted if set.
-  var m = 0;
-  var dropped = 0;
-  var j = size - 1;
+  var m = 0
+  var dropped = 0
+  var j = size - 1
   while j >= 0 {
-    var bit = 268435456;
+    var bit = 268435456
     while bit > 0 {
-      let b = parts[j] / bit % 2;
+      let b = parts[j] / bit % 2
       if m < 18014398509481984 {
-        m = m * 2 + b;
+        m = m * 2 + b
       } else {
-        dropped = dropped + 1;
-        if b == 1 { more = true; }
+        dropped = dropped + 1
+        if b == 1 { more = true }
       }
-      bit = bit / 2;
+      bit = bit / 2
     }
-    j = j - 1;
+    j = j - 1
   }
   withSign(neg, pack(m, more, ex + dropped))
 }
@@ -1004,21 +999,21 @@ fn parseDecimal(s: Bytes, start: I64, neg: Bool): I64 {
 // Float64, a tie going to the even one; too large is inf. Where strtod
 // would report that nothing could be read, the answer is nan.
 fn parse(s: Bytes): I64 {
-  var i = 0;
+  var i = 0
   while at(s, i) == 32 || (at(s, i) >= 9 && at(s, i) <= 13) {
-    i = i + 1;
+    i = i + 1
   }
-  var neg = false;
+  var neg = false
   if at(s, i) == 45 {
-    neg = true;
-    i = i + 1;
+    neg = true
+    i = i + 1
   } else if at(s, i) == 43 {
-    i = i + 1;
+    i = i + 1
   }
-  if hasWord(s, i, "inf") { return withSign(neg, inf()); }
-  if hasWord(s, i, "nan") { return nan(); }
+  if hasWord(s, i, "inf") { return withSign(neg, inf()) }
+  if hasWord(s, i, "nan") { return nan() }
   if at(s, i) == 48 && lower(at(s, i + 1)) == 120 {
-    return parseHex(s, i + 2, neg);
+    return parseHex(s, i + 2, neg)
   }
   parseDecimal(s, i, neg)
 }

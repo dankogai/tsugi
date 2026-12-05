@@ -1,0 +1,1 @@
+err_semi_sameline.tsugi:2:13: error: expected `;` or a new line, found `let`

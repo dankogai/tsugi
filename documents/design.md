@@ -16,10 +16,24 @@ taken apart with `match`, and the compiler works out most types itself.
 Annotations are required only on function signatures and type declarations,
 where they double as documentation.
 
-**Curly braces and expressions.** The syntax is the familiar braces-and-
-semicolons kind, but blocks, `if` and `match` are expressions, and a
-semicolon is what discards a value. This keeps one rule in place of a
-distinction between statements and expressions.
+**Curly braces and expressions.** The syntax is the familiar kind with
+braces, but blocks, `if` and `match` are expressions, and a block's value is
+its last expression. This keeps one rule in place of a distinction between
+statements and expressions.
+
+**A line is a statement.** As in Swift and Ruby, the end of a line ends a
+statement, and `;` is kept only for putting two on one line. A line break
+inside parentheses or brackets, or after an operator, does not count. The
+one place a reader could be fooled is a second line beginning with `+`, `-`,
+`(`, `[` or `.`, which starts a statement of its own instead of continuing
+the line above; so an expression that merely computes a value where no value
+is wanted is an error, and the mistake cannot pass quietly. For the same
+reason nothing has to be written to throw a value away: where none is wanted,
+what a call returns is simply dropped.
+
+**A list may end with a comma.** Arguments, parameters, fields, array and
+map entries, patterns: each may have a comma after its last item, so adding
+a line to a list changes one line.
 
 **Type names are capitalized; everything else is not.** A name's first letter
 tells the parser and the reader what kind of thing it is, which is what makes
@@ -103,8 +117,13 @@ belongs to no one type, such as `print` and `main`.
 ## A name is the function, parentheses call it
 
 `f` is a function and `f()` is what it returns, for every function there
-is: `print`, `Point::new`, `counter.bump`. Nothing is called by being named,
-so there are no computed properties, and a float's hex text is `x.hex()`.
+is: `print`, `Point::new`, `counter.bump`. A float's hex text takes work to
+make, so it is `x.hex()`.
+
+What a value simply has is a property, read without parentheses. How many
+items a `Bytes`, an array or a map holds is `x.count`: the number is kept,
+not counted. Properties that run code, getters and setters in the manner of
+Swift, are planned, and will be read the same way.
 
 - A reader can tell work from a stored value at a glance: `p.x` reads a
   field, `p.norm()` runs code.
@@ -237,7 +256,7 @@ round-trip its own numbers cannot be trusted with them. See
 - `Map` is written in tsugi, in `core.tsugi`, on top of arrays and the traits
   `Hashable` and `Equatable`. Only its literal and its brackets are known to the compiler.
 - There is no shared notion of sequence yet. `Bytes`, arrays and maps each
-  answer `len` and brackets because the compiler knows the three of them;
+  answer `count` and brackets because the compiler knows the three of them;
   a trait that says what they have in common, and a `for` loop over it, come
   after self-hosting.
 

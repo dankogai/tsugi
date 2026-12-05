@@ -1,0 +1,98 @@
+// A line end ends a statement; `;` is only needed between two on one line.
+type Point { x: I64, y: I64 }
+type Shape { Dot, Box(I64, I64) }
+
+trait Named {
+  fn name(self): Bytes
+  fn blank(): Self
+}
+
+let limit = 3
+var count = 0
+
+extend Point {
+  let origin = Point { x: 0, y: 0 }
+  fn move(self, dx: I64) {
+    .x = .x + dx
+    .y = .y +
+      dx
+  }
+  fn sum(self): I64 { .x + .y }
+}
+
+extend Point: Named {
+  fn name(self): Bytes { "point" }
+  fn blank(): Point { Point { x: 0, y: 0 } }
+}
+
+fn area(s: Shape): I64 {
+  match s {
+    Dot => 0
+    Box(w, h) => w * h
+  }
+}
+
+// Nothing is returned, so what the last call gives back is dropped.
+fn bump() {
+  count = count + 1
+  early(count)
+}
+
+fn early(n: I64): I64 {
+  if n > limit { return limit }
+  n
+}
+
+fn nothing() {
+  if count > 100 { return }
+  count = count + 1
+}
+
+fn main() {
+  let p = Point { x: 1, y: 2 }
+  p.move(10)
+  print(p.sum())
+  let a = 1
+  let b = a
+    * 3
+  print(a); print(b)
+  let xs = [
+    1,
+    2,
+  ]
+  [4, 5].push(6)
+  (xs).push(3)
+  print(xs)
+  let long = "a" ++
+    "b"
+    ++ "c"
+  print(long)
+  let total = xs.
+    count
+  print(total)
+  bump()
+  bump()
+  nothing()
+  print(count)
+  var i = 0
+  while i < 3 {
+    i = i + 1
+    early(i)
+  }
+  if i == 3 { early(i) } else { long.trim() }
+  if i == 3 { long.trim() }
+  match Dot {
+    Dot => early(1)
+    Box(_, _) => long.trim()
+  }
+  let f = fn(x: I64) {
+    count = count + x
+    early(count)
+  }
+  f(5)
+  print(count)
+  print(area(Box(2, 3)))
+  print(early(9))
+  print(Point::blank().name())
+  print(Point::origin.sum())
+}

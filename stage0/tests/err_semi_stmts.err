@@ -1,0 +1,1 @@
+err_semi_stmts.tsugi:2:12: error: expected `;`, a new line or `}`, found `print`

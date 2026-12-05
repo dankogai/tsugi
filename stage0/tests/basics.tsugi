@@ -21,35 +21,35 @@ fn classify(n: I64): Bytes {
 }
 
 fn loud(b: Bool): Bool {
-  print("evaluated");
+  print("evaluated")
   b
 }
 
 fn main() {
-  print("hello, 次");
-  print("");
-  print(1 + 2 * 3);
-  print((1 + 2) * 3);
-  print(7 / 2);
-  print(-7 % 3);
-  print(fact(20));
-  print(fib(20));
-  print(-9223372036854775807 - 1);
-  print(classify(-5));
-  print(classify(0));
-  print(classify(5));
-  print(1 < 2 && 2 < 3);
-  print(!true || false);
-  print(true == false);
+  print("hello, 次")
+  print("")
+  print(1 + 2 * 3)
+  print((1 + 2) * 3)
+  print(7 / 2)
+  print(-7 % 3)
+  print(fact(20))
+  print(fib(20))
+  print(-9223372036854775807 - 1)
+  print(classify(-5))
+  print(classify(0))
+  print(classify(5))
+  print(1 < 2 && 2 < 3)
+  print(!true || false)
+  print(true == false)
   // Short-circuit: neither right-hand side runs.
-  print(false && loud(true));
-  print(true || loud(false));
-  let x = 1;
-  let x = x + 1;
-  let y: I64 = { let x = x * 10; x + 1 };
-  print(x);
-  print(y);
-  if y > 20 { print("big"); }
+  print(false && loud(true))
+  print(true || loud(false))
+  let x = 1
+  let x = x + 1
+  let y: I64 = { let x = x * 10; x + 1 }
+  print(x)
+  print(y)
+  if y > 20 { print("big") }
   match x == 2 {
     true => { print("two") }
     false => { print("not two") }

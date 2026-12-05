@@ -19,6 +19,8 @@ compiler cannot do without.
 
 - A trait for what `Bytes`, `Array` and `Map` have in common (a sequence, or
   something to iterate over), and `for` loops, ranges and iterators on it.
+- Properties with a getter and a setter, as in Swift, read and assigned
+  like fields: `x.count` is the first property, and is built in.
 - More on arrays: inserting and removing in the middle, sorting, searching.
 - Sets, and `Hashable` for `Float64`, `Option`, records and ADTs without writing
   it out.

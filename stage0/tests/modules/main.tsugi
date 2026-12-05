@@ -1,14 +1,14 @@
 // A program made of several files. `import name;` brings in name.tsugi
 // from the same directory; its contents are reached as `name.thing`.
 
-import geometry;
-import list;
+import geometry
+import list
 
 type Named { label: Bytes, shape: geometry.Shape }
 
 fn describe(n: Named) {
-  print(n.label);
-  print(geometry.area(n.shape));
+  print(n.label)
+  print(geometry.area(n.shape))
 }
 
 // A local shadows a module of the same name.
@@ -19,21 +19,21 @@ fn shadow(list: geometry.Point): I64 {
 fn double(n: I64): I64 { n * 2 }
 
 fn main() {
-  let origin = geometry.Point { x: 0, y: 0 };
-  let sq = geometry.Rect(origin, geometry.Point { x: 3, y: 4 });
-  describe(Named { label: "rect", shape: sq });
-  describe(Named { label: "dot", shape: geometry.Dot(origin) });
+  let origin = geometry.Point { x: 0, y: 0 }
+  let sq = geometry.Rect(origin, geometry.Point { x: 3, y: 4 })
+  describe(Named { label: "rect", shape: sq })
+  describe(Named { label: "dot", shape: geometry.Dot(origin) })
   match geometry.grow(sq, 2) {
     geometry.Rect(_, far) => print(far.x + far.y),
     geometry.Dot(_) => print("dot"),
   }
 
-  let xs = list.Cons(1, list.Cons(2, list.Cons(3, list.Nil)));
-  print(list.sum(list.map(xs, double)));
-  print(list.sum(list.map(xs, geometry.square)));
-  let f = list.length;
-  let empty: list.List<Bytes> = list.Nil;
-  print(f(xs) + list.length(empty));
-  print(shadow(geometry.Point { x: 42, y: 0 }));
-  print(geometry.originArea());
+  let xs = list.Cons(1, list.Cons(2, list.Cons(3, list.Nil)))
+  print(list.sum(list.map(xs, double)))
+  print(list.sum(list.map(xs, geometry.square)))
+  let f = list.length
+  let empty: list.List<Bytes> = list.Nil
+  print(f(xs) + list.length(empty))
+  print(shadow(geometry.Point { x: 42, y: 0 }))
+  print(geometry.originArea())
 }

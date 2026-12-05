@@ -15,7 +15,7 @@ deno task tsugi0 run hello.tsugi
 
 ```tsugi
 fn main() {
-  print("hello, world");
+  print("hello, world")
 }
 ```
 
@@ -30,19 +30,19 @@ writes one value and a newline. Comments run from `//` to the end of the line.
 
 ```tsugi
 fn main() {
-  let answer = 42;            // Int64, inferred
-  let ratio: F64 = 1.5;       // an annotation is allowed, rarely needed
-  let ok = answer > 40 && ratio < 2.0;
-  let name = "tsugi";
+  let answer = 42            // Int64, inferred
+  let ratio: F64 = 1.5       // an annotation is allowed, rarely needed
+  let ok = answer > 40 && ratio < 2.0
+  let name = "tsugi"
 
-  var count = 0;              // `var` can be assigned to, `let` cannot
-  count = count + 1;
+  var count = 0              // `var` can be assigned to, `let` cannot
+  count = count + 1
 
-  print(answer);
-  print(ratio);
-  print(ok);
-  print(name);
-  print(count);
+  print(answer)
+  print(ratio)
+  print(ok)
+  print(name)
+  print(count)
 }
 ```
 
@@ -62,18 +62,18 @@ one operation; [numbers.md](numbers.md) has the details.
 once, before `main` runs, and every function in the file can use it:
 
 ```tsugi
-let keywords = ["fn", "let", "var"];
-var errors = 0;
+let keywords = ["fn", "let", "var"]
+var errors = 0
 
 fn complain(what: Bytes) {
-  errors = errors + 1;
-  eprint(what);
+  errors = errors + 1
+  eprint(what)
 }
 
 fn main() {
-  print(keywords.len());
-  complain("oops");
-  print(errors);
+  print(keywords.count)
+  complain("oops")
+  print(errors)
 }
 ```
 
@@ -94,15 +94,15 @@ fn square(n: I64): I64 {
 
 fn describe(n: I64): Bytes {
   if n < 0 {
-    return "negative";
+    return "negative"
   }
   if n == 0 { "zero" } else { "positive" }
 }
 
 fn main() {
-  print(square(7));
-  print(describe(-3));
-  print(describe(0));
+  print(square(7))
+  print(describe(-3))
+  print(describe(0))
 }
 ```
 
@@ -114,8 +114,8 @@ zero
 
 Parameter types are always written. The return type follows the parameter
 list; leave it off for a function that returns nothing. The value of a
-function is the value of its body's last expression, written without a
-semicolon, or whatever a `return` hands back earlier.
+function is the value of its body's last expression, or whatever a `return`
+hands back earlier. A function that returns nothing throws that value away.
 
 ## Everything is an expression
 
@@ -124,14 +124,14 @@ can.
 
 ```tsugi
 fn main() {
-  let n = 7;
-  let size = if n < 10 { "small" } else { "large" };
+  let n = 7
+  let size = if n < 10 { "small" } else { "large" }
   let cube = {
-    let sq = n * n;
+    let sq = n * n
     sq * n
-  };
-  print(size);
-  print(cube);
+  }
+  print(size)
+  print(cube)
 }
 ```
 
@@ -140,22 +140,53 @@ small
 343
 ```
 
-A semicolon turns an expression into a statement and discards its value. That
-is the whole rule: `{ a; b }` has the value of `b`, and `{ a; b; }` has none.
+A statement ends with its line. A semicolon does the same job and is only
+needed to put two statements on one line, `print(a); print(b)`. The value of
+a block is its last expression, unless a semicolon follows it: `{ a; b }` has
+the value of `b`, and `{ a; b }` has none.
+
+An expression can run over several lines if each line but the last ends in
+the middle of it, most simply with an operator:
+
+```tsugi
+fn main() {
+  let total = 1 +
+    2 +
+    3
+  let words = [
+    "one",
+    "two",
+  ]
+  print(total)
+  print(words)
+}
+```
+
+```text
+6
+[one, two]
+```
+
+Inside parentheses and brackets line ends mean nothing, and the last item of
+anything written as a list may be followed by a comma, which keeps a list
+with one item per line tidy. Outside them a new line that begins with `+`,
+`-`, `(`, `[` or `.` starts a new statement, since each of those can begin
+one; the compiler rejects a line whose value nobody uses, so a slip is caught
+rather than run.
 
 ## Loops
 
 ```tsugi
 fn main() {
-  var i = 0;
-  var total = 0;
+  var i = 0
+  var total = 0
   while true {
-    i = i + 1;
-    if i > 10 { break; }
-    if i % 2 == 1 { continue; }
-    total = total + i;
+    i = i + 1
+    if i > 10 { break }
+    if i % 2 == 1 { continue }
+    total = total + i
   }
-  print(total);
+  print(total)
 }
 ```
 
@@ -186,9 +217,9 @@ fn area(s: Shape): I64 {
 }
 
 fn main() {
-  print(area(Circle(2)));
-  print(area(Rect(3, 4)));
-  print(area(Empty));
+  print(area(Circle(2)))
+  print(area(Rect(3, 4)))
+  print(area(Empty))
 }
 ```
 
@@ -226,8 +257,8 @@ fn eval(e: Expr): I64 {
 }
 
 fn main() {
-  print(eval(simplify(Add(Num(0), Mul(Num(1), Num(9))))));
-  print(eval(Mul(Add(Num(1), Num(2)), Num(5))));
+  print(eval(simplify(Add(Num(0), Mul(Num(1), Num(9))))))
+  print(eval(Mul(Add(Num(1), Num(2)), Num(5))))
 }
 ```
 
@@ -248,13 +279,13 @@ fn add(a: Point, b: Point): Point {
 }
 
 fn main() {
-  let p = Point { x: 1, y: 2 };
-  let q = add(p, Point { y: 20, x: 10 });   // any order, all fields
-  print(q.x);
-  print(q.y);
+  let p = Point { x: 1, y: 2 }
+  let q = add(p, Point { y: 20, x: 10 })   // any order, all fields
+  print(q.x)
+  print(q.y)
 
-  q.x = 0;                                  // fields can be assigned
-  print(q.x);
+  q.x = 0                                  // fields can be assigned
+  print(q.x)
 }
 ```
 
@@ -286,11 +317,11 @@ fn orElse<T>(o: Maybe<T>, fallback: T): T {
 }
 
 fn main() {
-  let p = swap(Pair { first: 1, second: "one" });
-  print(p.first);
-  print(p.second);
-  print(orElse(Just(5), 0));
-  print(orElse(Nothing, "nothing"));
+  let p = swap(Pair { first: 1, second: "one" })
+  print(p.first)
+  print(p.second)
+  print(orElse(Just(5), 0))
+  print(orElse(Nothing, "nothing"))
 }
 ```
 
@@ -311,7 +342,7 @@ belongs to the type itself and is reached with `::`, as a variable is.
 type Point { x: I64, y: I64 }
 
 extend Point {
-  let origin = Point { x: 0, y: 0 };
+  let origin = Point { x: 0, y: 0 }
 
   fn new(x: I64, y: I64): Point {
     Point { x: x, y: y }
@@ -322,20 +353,20 @@ extend Point {
   }
 
   fn double(self) {
-    .x = .x * 2;
-    .y = .y * 2;
+    .x = .x * 2
+    .y = .y * 2
   }
 
   fn isOrigin(self): Bool { .x == 0 && .y == 0 }
 }
 
 fn main() {
-  let p = Point::new(1, 2);
-  let q = p.plus(Point::origin).plus(p);
-  q.double();
-  print(q.x);
-  print(q.isOrigin());
-  print(Point::origin.isOrigin());
+  let p = Point::new(1, 2)
+  let q = p.plus(Point::origin).plus(p)
+  q.double()
+  print(q.x)
+  print(q.isOrigin())
+  print(Point::origin.isOrigin())
 }
 ```
 
@@ -357,8 +388,8 @@ type Stack<T> { items: [T] }
 
 extend Stack<T> {
   fn new(): Stack<T> { Stack { items: [] } }
-  fn put(self, x: T) { .items.push(x); }
-  fn size(self): I64 { .items.len() }
+  fn put(self, x: T) { .items.push(x) }
+  fn size(self): I64 { .items.count }
 }
 
 extend Bytes {
@@ -366,11 +397,11 @@ extend Bytes {
 }
 
 fn main() {
-  let s: Stack<Bytes> = Stack::new();
-  s.put("a");
-  s.put("b");
-  print(s.size());
-  print("hey".shout());
+  let s: Stack<Bytes> = Stack::new()
+  s.put("a")
+  s.put("b")
+  print(s.size())
+  print("hey".shout())
 }
 ```
 
@@ -379,7 +410,7 @@ fn main() {
 hey!
 ```
 
-The standard types work the same way: `xs.len()`, `xs.push(x)`,
+The standard types work the same way: `xs.count`, `xs.push(x)`,
 `text.split(",")`, `Int64::parse("42")`.
 
 ## Traits
@@ -393,7 +424,7 @@ type Point { x: I64, y: I64 }
 type List<T> { Nil, Cons(T, List<T>) }
 
 trait Described {
-  fn describe(self): Bytes;
+  fn describe(self): Bytes
 }
 
 extend Bool: Described {
@@ -420,9 +451,9 @@ fn loud<T: Described>(x: T): Bytes {
 }
 
 fn main() {
-  print(true.describe());
-  print(loud(Point { x: 0, y: 0 }));
-  print(Cons(true, Cons(false, Nil)).describe());
+  print(true.describe())
+  print(loud(Point { x: 0, y: 0 }))
+  print(Cons(true, Cons(false, Nil)).describe())
 }
 ```
 
@@ -442,8 +473,8 @@ reaches it through its type parameter, `T::zero()`:
 
 ```tsugi
 trait Zero {
-  fn zero(): Self;
-  fn add(self, other: Self): Self;
+  fn zero(): Self
+  fn add(self, other: Self): Self
 }
 
 extend Int64: Zero {
@@ -457,18 +488,18 @@ extend Bytes: Zero {
 }
 
 fn sum<T: Zero>(xs: [T]): T {
-  var total = T::zero();
-  var i = 0;
-  while i < xs.len() {
-    total = total.add(xs[i]);
-    i = i + 1;
+  var total = T::zero()
+  var i = 0
+  while i < xs.count {
+    total = total.add(xs[i])
+    i = i + 1
   }
   total
 }
 
 fn main() {
-  print(sum([1, 2, 3]));
-  print(sum(["a", "b"]));
+  print(sum([1, 2, 3]))
+  print(sum(["a", "b"]))
 }
 ```
 
@@ -515,24 +546,24 @@ extend Version: Printable {
 }
 
 fn largest<T: Comparable>(xs: [T]): T {
-  var best = xs[0];
-  var i = 1;
-  while i < xs.len() {
-    if xs[i] > best { best = xs[i]; }
-    i = i + 1;
+  var best = xs[0]
+  var i = 1
+  while i < xs.count {
+    if xs[i] > best { best = xs[i] }
+    i = i + 1
   }
   best
 }
 
 fn main() {
-  let old = Version { major: 1, minor: 9 };
-  let new = Version { major: 1, minor: 10 };
-  print(new);
-  print(old < new);
-  print([old, new] == [old, new]);
-  print(largest([old, new]));
-  print(largest(["fig", "pear", "apple"]));
-  print("v" ++ new.text());
+  let old = Version { major: 1, minor: 9 }
+  let new = Version { major: 1, minor: 10 }
+  print(new)
+  print(old < new)
+  print([old, new] == [old, new])
+  print(largest([old, new]))
+  print(largest(["fig", "pear", "apple"]))
+  print("v" ++ new.text())
 }
 ```
 
@@ -567,10 +598,10 @@ fn adder(n: I64): fn(I64): I64 {
 fn double(x: I64): I64 { x * 2 }
 
 fn main() {
-  let add10 = adder(10);
-  print(add10(5));
-  print(twice(double)(3));          // a named function is a value too
-  print(twice(fn(x) { x - 1 })(0));
+  let add10 = adder(10)
+  print(add10(5))
+  print(twice(double)(3))          // a named function is a value too
+  print(twice(fn(x) { x - 1 })(0))
 }
 ```
 
@@ -586,23 +617,21 @@ value, the name gives the function with that value already in hand.
 
 ```tsugi
 fn each<T>(xs: [T], f: fn(T)) {
-  var i = 0;
-  while i < xs.len() {
-    f(xs[i]);
-    i = i + 1;
+  var i = 0
+  while i < xs.count {
+    f(xs[i])
+    i = i + 1
   }
 }
 
 fn main() {
-  each(["a", "b"], print);        // `print` itself, not a call of it
-  let seen: [I64] = [];
-  each([1, 2, 3], seen.push);     // the `push` of this array
-  print(seen);
-  let size = seen.len;
-  seen.push(4);
-  print(size());
-  let trim = Bytes::trim;         // takes the text as its argument
-  print(trim("  x  "));
+  each(["a", "b"], print)        // `print` itself, not a call of it
+  let seen: [I64] = []
+  each([1, 2, 3], seen.push)     // the `push` of this array
+  print(seen)
+  seen.push(4)
+  let trim = Bytes::trim         // takes the text as its argument
+  print(trim("  x  "))
 }
 ```
 
@@ -610,7 +639,6 @@ fn main() {
 a
 b
 [1, 2, 3]
-4
 x
 ```
 
@@ -622,34 +650,34 @@ number of values of one type. Both share the same handful of operations.
 
 ```tsugi
 fn sum(xs: [I64]): I64 {
-  var total = 0;
-  var i = 0;
-  while i < xs.len() {
-    total = total + xs[i];
-    i = i + 1;
+  var total = 0
+  var i = 0
+  while i < xs.count {
+    total = total + xs[i]
+    i = i + 1
   }
   total
 }
 
 fn main() {
-  let xs = [3, 1, 4, 1, 5];
-  print(xs.len());
-  print(xs[2]);
-  print(sum(xs ++ [9, 2, 6]));
-  print(sum(xs.slice(1, 3)));
+  let xs = [3, 1, 4, 1, 5]
+  print(xs.count)
+  print(xs[2])
+  print(sum(xs ++ [9, 2, 6]))
+  print(sum(xs.slice(1, 3)))
 
-  let squares = array(5, fn(i) { i * i });
-  print(squares[4]);
+  let squares = array(5, fn(i) { i * i })
+  print(squares[4])
 
-  xs[0] = 100;                 // arrays can be stored into
-  print(sum(xs));
+  xs[0] = 100                 // arrays can be stored into
+  print(sum(xs))
 
-  let s = "hello, world";
-  print(s.len());
-  print(s[0]);                 // a byte: an Int64 from 0 to 255
-  print(s.slice(7, 12) ++ "!");
-  print("次".len());            // three bytes of UTF-8
-  print(s == "hello, " ++ "world");
+  let s = "hello, world"
+  print(s.count)
+  print(s[0])                 // a byte: an Int64 from 0 to 255
+  print(s.slice(7, 12) ++ "!")
+  print("次".count)            // three bytes of UTF-8
+  print(s == "hello, " ++ "world")
 }
 ```
 
@@ -685,33 +713,33 @@ names are `Array<Bytes>`, `Map<Bytes, I64>` and `Option<I64>`.
 ```tsugi
 fn main() {
   // An array grows at its end.
-  let words: [Bytes] = [];
-  words.push("one");
-  words.push("two");
-  words.push("one");
-  print(words);
-  print(words.pop());
-  print(words.len());
+  let words: [Bytes] = []
+  words.push("one")
+  words.push("two")
+  words.push("one")
+  print(words)
+  print(words.pop())
+  print(words.count)
 
   // A map takes keys to values.
-  let ages = ["ann": 31, "bob": 27];
-  ages["cy"] = 5;
-  ages["ann"] = 32;
-  print(ages);
-  print(ages["bob"]);
-  print(ages["zed"]);
+  let ages = ["ann": 31, "bob": 27]
+  ages["cy"] = 5
+  ages["ann"] = 32
+  print(ages)
+  print(ages["bob"])
+  print(ages["zed"])
   match ages["ann"] {
     Some(age) => print(age + 1),
     None => print("who?"),
   }
-  ages.remove("bob");
-  print(ages.keys());
-  print(ages.len());
+  ages.remove("bob")
+  print(ages.keys())
+  print(ages.count)
 
   // An empty map needs its type said.
-  let seen: [I64: Bool] = [:];
-  seen[42] = true;
-  print(seen.has(42));
+  let seen: [I64: Bool] = [:]
+  seen[42] = true
+  print(seen.has(42))
 }
 ```
 
@@ -739,28 +767,28 @@ A program reads three things: standard input, its command line, and files.
 
 ```tsugi
 fn countLines(text: Bytes): I64 {
-  var n = 0;
-  var i = 0;
-  while i < text.len() {
-    if text[i] == 10 { n = n + 1; }
-    i = i + 1;
+  var n = 0
+  var i = 0
+  while i < text.count {
+    if text[i] == 10 { n = n + 1 }
+    i = i + 1
   }
   n
 }
 
 fn main() {
-  let names = args();
-  if names.len() == 0 {
-    print(countLines(input()));
-    return;
+  let names = args()
+  if names.count == 0 {
+    print(countLines(input()))
+    return
   }
-  var i = 0;
-  while i < names.len() {
+  var i = 0
+  while i < names.count {
     match readFile(names[i]) {
       Some(text) => print(names[i] ++ ": " ++ countLines(text).text()),
       None => print(names[i] ++ ": cannot read"),
     }
-    i = i + 1;
+    i = i + 1
   }
 }
 ```
@@ -797,21 +825,21 @@ for whoever ran it.
 
 ```tsugi
 fn main() {
-  let names = args();
-  if names.len() != 2 {
-    eprint("usage: copy FROM TO");
-    exit(2);
+  let names = args()
+  if names.count != 2 {
+    eprint("usage: copy FROM TO")
+    exit(2)
   }
   let text = match readFile(names[0]) {
     Some(t) => t,
     None => {
-      eprint("cannot read " ++ names[0]);
+      eprint("cannot read " ++ names[0])
       exit(1)
     }
-  };
+  }
   if !writeFile(names[1], text) {
-    eprint("cannot write " ++ names[1]);
-    exit(1);
+    eprint("cannot write " ++ names[1])
+    exit(1)
   }
 }
 ```
@@ -830,22 +858,22 @@ it together:
 
 ```tsugi
 fn main() {
-  let config = "name = tsugi\nstage = 0\n";
-  let rows = config.lines();
-  var i = 0;
-  while i < rows.len() {
-    let pair = rows[i].split("=");
-    let key = pair[0].trim();
-    let value = pair[1].trim();
+  let config = "name = tsugi\nstage = 0\n"
+  let rows = config.lines()
+  var i = 0
+  while i < rows.count {
+    let pair = rows[i].split("=")
+    let key = pair[0].trim()
+    let value = pair[1].trim()
     match Int64::parse(value) {
-      Some(n) => { write(key ++ " is the number "); print(n + 1); }
-      None => { print(key ++ " is the text " ++ value); }
+      Some(n) => { write(key ++ " is the number "); print(n + 1) }
+      None => { print(key ++ " is the text " ++ value) }
     }
-    i = i + 1;
+    i = i + 1
   }
-  print(config.find("stage"));
-  print(config.startsWith("name"));
-  print("-".join(["a", "b", "c"]));
+  print(config.find("stage"))
+  print(config.startsWith("name"))
+  print("-".join(["a", "b", "c"]))
 }
 ```
 
@@ -886,12 +914,12 @@ fn area(s: Shape): I64 {
 `main.tsugi`:
 
 ```tsugi
-import geometry;
+import geometry
 
 fn main() {
-  let origin = geometry.Point { x: 0, y: 0 };
-  let r = geometry.Rect(origin, geometry.Point { x: 3, y: 4 });
-  print(geometry.area(r));
+  let origin = geometry.Point { x: 0, y: 0 }
+  let r = geometry.Rect(origin, geometry.Point { x: 3, y: 4 })
+  print(geometry.area(r))
   match r {
     geometry.Rect(_, far) => print(far.x),
     geometry.Dot(_) => print("a dot"),

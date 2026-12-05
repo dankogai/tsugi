@@ -1,36 +1,36 @@
 // Standard input, the command line and files.
 fn lines(text: Bytes): [Bytes] {
-  var count = 0;
-  var i = 0;
-  while i < text.len() {
-    if text[i] == 10 { count = count + 1; }
-    i = i + 1;
+  var count = 0
+  var i = 0
+  while i < text.count {
+    if text[i] == 10 { count = count + 1 }
+    i = i + 1
   }
-  var start = 0;
-  var end = 0;
-  let out = array(count, fn(k) { "" });
-  var k = 0;
-  while end < text.len() {
+  var start = 0
+  var end = 0
+  let out = array(count, fn(k) { "" })
+  var k = 0
+  while end < text.count {
     if text[end] == 10 {
-      out[k] = text.slice(start, end);
-      k = k + 1;
-      start = end + 1;
+      out[k] = text.slice(start, end)
+      k = k + 1
+      start = end + 1
     }
-    end = end + 1;
+    end = end + 1
   }
   out
 }
 
 fn main() {
-  let text = input();
-  print(text.len());
-  let ls = lines(text);
-  print(ls);
-  print(input().len());
+  let text = input()
+  print(text.count)
+  let ls = lines(text)
+  print(ls)
+  print(input().count)
 
-  let a = args();
-  print(a.len());
-  print(a);
+  let a = args()
+  print(a.count)
+  print(a)
 
   match readFile("input.in") {
     Some(data) => print(data == text),
@@ -40,10 +40,10 @@ fn main() {
     Some(_) => print("found it?"),
     None => print("no such file"),
   }
-  print(readFile("input.args"));
-  print(readFile("input.args") == Some("one\ntwo words\n次\n"));
-  let nothing: I64? = None;
-  print(nothing);
-  print(Some(3) == Some(3));
-  print(Some([1]) != None);
+  print(readFile("input.args"))
+  print(readFile("input.args") == Some("one\ntwo words\n次\n"))
+  let nothing: I64? = None
+  print(nothing)
+  print(Some(3) == Some(3))
+  print(Some([1]) != None)
 }

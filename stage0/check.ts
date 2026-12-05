@@ -130,7 +130,10 @@ const BUILTIN_FNS = [
   "exit",
 ];
 // What `Bytes` and arrays can do that is not written in tsugi.
-const BUILTIN_METHODS = ["len", "slice", "push", "pop"];
+const BUILTIN_METHODS = ["slice", "push", "pop"];
+// `x.count`, how many items a Bytes or an Array holds, is read like a field:
+// it is kept, not worked out.
+const COUNT = "count";
 const NO_STRING = "there is no `String` type yet; use `Bytes`";
 const INT_MAX = 9223372036854775807n;
 
@@ -525,7 +528,7 @@ export function check(program: Program): Info {
       const full = head + "::" + m.short;
       if (
         (head === "Bytes" || head === "Array") &&
-        BUILTIN_METHODS.includes(m.short)
+        (BUILTIN_METHODS.includes(m.short) || m.short === COUNT)
       ) {
         fail(m.pos, "`" + m.short + "` is built into `" + shown + "`");
       }
@@ -969,7 +972,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const head = typeHead(t);
     const f = head === undefined ? undefined : info.fns.get(head + "::" + m);
     if (f === undefined) {
-      fail(pos, "`" + showType(t) + "` has no function `" + m + "`");
+      fail(
+        pos,
+        "`" + showType(t) + "` has no function `" + m + "`" +
+          (m === "len" || m === COUNT
+            ? "; the number of items is `." + COUNT + "`, without `()`"
+            : ""),
+      );
     }
     if (!f.self) {
       const shown = head!.startsWith("core.") ? head!.slice(5) : head;
@@ -994,7 +1003,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       return -1;
     }
     if (
-      (t.k === "bytes" && (m === "len" || m === "slice")) ||
+      (t.k === "bytes" && m === "slice") ||
       (t.k === "array" && BUILTIN_METHODS.includes(m))
     ) {
       return m === "slice" ? 2 : m === "push" ? 1 : 0;
@@ -1107,17 +1116,47 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   // `hint` is the type the context wants, when it has one. It only guides
   // inference; the caller still unifies the result with what it needs.
-  function expr(e: Expr, hint?: Type): Type {
+  // `drop` says that nothing wants the value. An `if`, `match` or block
+  // then produces none: what its branches or its last expression would
+  // have left is thrown away, and they need not agree on a type.
+  const IDLE = [
+    "int",
+    "bool",
+    "float",
+    "str",
+    "var",
+    "lambda",
+    "ctor",
+    "record",
+    "field",
+    "static",
+    "array",
+    "map",
+    "index",
+    "unary",
+    "binary",
+  ];
+  function expr(e: Expr, hint?: Type, drop = false): Type {
     // The value a function is called on is looked at first, to find the
     // function, and then again as its first argument.
     if (e.ty !== undefined) return e.ty;
-    const ty = exprInner(e, hint);
+    // An expression that only computes a value, where no value is wanted,
+    // does nothing. Most often it is the second line of an expression that
+    // was meant to go on, which begins with `+`, `-`, `(`, `[` or `.`.
+    if (drop && IDLE.includes(e.k)) {
+      fail(
+        e.pos,
+        "this value is not used; if the next line continues it, " +
+          "end this one with the operator",
+      );
+    }
+    const ty = exprInner(e, hint, drop);
     e.ty = ty;
     typed.push(e);
     return ty;
   }
 
-  function exprInner(e: Expr, hint?: Type): Type {
+  function exprInner(e: Expr, hint?: Type, drop = false): Type {
     switch (e.k) {
       case "int":
         if (BigInt(e.text) > INT_MAX) fail(e.pos, "integer literal too large");
@@ -1169,6 +1208,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         unknownBase(e.e);
         const t = prune(expr(e.e));
+        if ((t.k === "bytes" || t.k === "array") && e.name === COUNT) {
+          const callee: Expr = { k: "var", pos: e.namePos, name: COUNT };
+          Object.assign(e, {
+            k: "call",
+            callee,
+            args: [e.e],
+            direct: "%len",
+          });
+          return INT;
+        }
         const adt = t.k === "adt" ? info.adts.get(t.name) : undefined;
         const n = methodArity(t, e.name);
         if (n >= 0 && !adt?.fields?.some((f) => f.name === e.name)) {
@@ -1272,7 +1321,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           const t = prune(expr(e.args[0]));
           e.direct = name;
-          if (short === "len") return INT;
           if (short === "slice") {
             expect(e.args[1], INT, "argument 1 of `slice`");
             expect(e.args[2], INT, "argument 2 of `slice`");
@@ -1370,6 +1418,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           seen.push(p.name);
           p.local = declare(p.name, params[i], p.pos);
         }
+        // A function that returns nothing may end in any expression.
+        expr(e.body, ret, prune(ret).k === "unit");
         expect(e.body, ret, "function body");
         scopes.pop();
         rets.pop();
@@ -1530,13 +1580,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       case "if": {
         expect(e.cond, BOOL, "`if` condition");
-        const then = expr(e.then);
-        if (e.else === undefined) {
-          if (!unify(then, UNIT)) {
-            fail(e.pos, "`if` without `else` cannot produce a value");
-          }
+        // Without an `else` there is no value to give when the condition
+        // fails, so there is none at all.
+        if (drop || e.else === undefined) {
+          expr(e.then, undefined, true);
+          if (e.else !== undefined) expr(e.else, undefined, true);
           return UNIT;
         }
+        const then = expr(e.then);
         expect(e.else, then, "`else` branch");
         return then;
       }
@@ -1547,7 +1598,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         for (const arm of e.arms) {
           pushScope();
           pattern(arm.pat, scrut, new Set());
-          if (result === undefined) result = expr(arm.body);
+          if (drop) {
+            // An arm that is a bare expression is put in a block, which
+            // can throw its value away.
+            if (prune(expr(arm.body, undefined, true)).k !== "unit") {
+              const body = arm.body;
+              arm.body = {
+                k: "block",
+                pos: body.pos,
+                stmts: [{ k: "expr", pos: body.pos, e: body, semi: true }],
+                ty: UNIT,
+              };
+            }
+            result = UNIT;
+          } else if (result === undefined) result = expr(arm.body);
           else expect(arm.body, result, "`match` arm");
           scopes.pop();
         }
@@ -1575,13 +1639,23 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             }
             s.local = declare(s.name, t, s.pos, s.mut);
           } else {
-            const t = expr(s.e);
+            // A statement that only computes a value does nothing. Most
+            // often it is the second line of an expression that was meant
+            // to go on, which begins with `+`, `-`, `(`, `[` or `.`.
+            const t = expr(s.e, undefined, true);
             if (!s.semi && !unify(t, UNIT)) {
               fail(s.pos, "unused value of type " + showType(t) + "; add `;`");
             }
           }
         }
-        let t = e.tail === undefined ? UNIT : expr(e.tail);
+        let t = e.tail === undefined ? UNIT : expr(e.tail, hint, drop);
+        if (drop && e.tail !== undefined) {
+          // The last expression becomes one more statement.
+          const tail = e.tail;
+          e.stmts.push({ k: "expr", pos: tail.pos, e: tail, semi: true });
+          e.tail = undefined;
+          t = UNIT;
+        }
         // A block that ends by jumping away fits wherever a value is wanted.
         const last = e.stmts[e.stmts.length - 1];
         if (
@@ -1597,7 +1671,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "while": {
         expect(e.cond, BOOL, "`while` condition");
         loops[loops.length - 1]++;
-        const t = expr(e.body);
+        const t = expr(e.body, undefined, true);
         loops[loops.length - 1]--;
         if (!unify(t, UNIT)) {
           fail(
@@ -1670,6 +1744,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
         } else if (target.k === "field") {
           const base = prune(expr(target.e));
+          if (
+            (base.k === "bytes" || base.k === "array") &&
+            target.name === COUNT
+          ) {
+            fail(
+              target.namePos,
+              "`" + COUNT + "` cannot be assigned to; use `push` and `pop`",
+            );
+          }
           const t = field(base, target.name, target.namePos);
           if (base.k !== "adt") {
             fail(target.namePos, "`" + target.name + "` cannot be assigned to");
@@ -1772,7 +1855,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     p.local = declare(p.name, sig.params[i], p.pos);
   }
-  const got = expr(f.body, isGlobal ? sig.ret : undefined);
+  const got = expr(
+    f.body,
+    isGlobal ? sig.ret : undefined,
+    !isGlobal && sig.ret.k === "unit",
+  );
   if (!unify(got, sig.ret)) {
     if (isGlobal) {
       fail(

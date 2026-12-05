@@ -100,7 +100,7 @@ top-level variables above it.
 ### `import`
 
 ```
-import name;
+import name
 ```
 
 Makes the module in `name.tsugi` available. See [Modules](#modules).
@@ -146,9 +146,9 @@ it.
 ### Top-level variables
 
 ```
-let name = expr;
-let name: Type = expr;
-var name = expr;
+let name = expr
+let name: Type = expr
+var name = expr
 ```
 
 Declares one variable for the whole program. The type is that of the
@@ -174,8 +174,8 @@ so a top-level `var` can be read and assigned inside one.
 extend Type {
   fn name(self, param: Type, ...): Type { body }
   fn name(param: Type, ...): Type { body }
-  let name = expr;
-  var name = expr;
+  let name = expr
+  var name = expr
 }
 extend Type<T, U: Bound> { ... }
 ```
@@ -203,8 +203,11 @@ given can be used everywhere without an import.
 - Inside an extension `Self` means the type, so `Self::name` is another way
   to write `Type::name`.
 - A type has at most one function or variable of a given name, counting all
-  its extensions. `len`, `slice`, `push` and `pop` are taken on `Bytes` and
+  its extensions. `count`, `slice`, `push` and `pop` are taken on `Bytes` and
   arrays.
+- `x.count` is a property: it is read without `()`, like a field, and
+  cannot be assigned to. On a `Bytes`, an array and a map it is the number
+  of items.
 - Any of a type's functions is a value under its full name: `Point::norm`
   is a `fn(Point): I64`.
 
@@ -215,8 +218,8 @@ A record's field that holds a function is called the same way,
 
 ```
 trait Name {
-  fn name(self, param: Type, ...): Type;
-  fn name(param: Type, ...): Type;
+  fn name(self, param: Type, ...): Type
+  fn name(param: Type, ...): Type
   ...
 }
 ```
@@ -261,9 +264,9 @@ Three traits stand behind operators and `print` (a fourth, `Hashable`, is for
 [map](#maps) keys). They are used without a module name, in every file:
 
 ```
-trait Equatable  { fn equals(self, b: Self): Bool; }
-trait Comparable { fn less(self, b: Self): Bool; }
-trait Printable  { fn text(self): Bytes; }
+trait Equatable  { fn equals(self, b: Self): Bool }
+trait Comparable { fn less(self, b: Self): Bool }
+trait Printable  { fn text(self): Bytes }
 ```
 
 | Written    | Means                  |
@@ -307,21 +310,42 @@ A block `{ ... }` holds statements, optionally followed by a final expression.
 
 | Statement                    | Meaning                                                   |
 | ---------------------------- | --------------------------------------------------------- |
-| `let name = expr;`           | binds an immutable variable                               |
-| `let name: Type = expr;`     | the same, checked against `Type`                          |
-| `var name = expr;`           | binds a variable that can be assigned to                  |
-| `name = expr;`               | assigns to a `var`                                        |
-| `expr[index] = expr;`        | stores into an `Array` or `Bytes`; sets a key of a `Map`  |
-| `expr.field = expr;`         | stores into a record                                      |
-| `expr;`                      | evaluates `expr` and discards the value                   |
+| `let name = expr`            | binds an immutable variable                               |
+| `let name: Type = expr`      | the same, checked against `Type`                          |
+| `var name = expr`            | binds a variable that can be assigned to                  |
+| `name = expr`                | assigns to a `var`                                        |
+| `expr[index] = expr`         | stores into an `Array` or `Bytes`; sets a key of a `Map`  |
+| `expr.field = expr`          | stores into a record                                      |
+| `expr`                       | evaluates `expr` and discards the value                   |
 
 - A name is in scope from the end of its own `let` or `var` to the end of the
   block, so an initializer cannot refer to the variable it initializes. A
   later binding of the same name hides the earlier one.
-- The final expression of a block, written without `;`, is the block's value.
-  A block with no final expression has no value.
-- `if`, `match`, `while` and nested blocks may stand as statements without a
-  `;`, provided they produce no value.
+- A statement ends at `;`, at the end of its line, or at the `}` that closes
+  the block. The `;` is needed only between two statements on one line. The
+  same holds for `import`, top-level `let` and `var`, and the functions
+  listed in a `trait`.
+- The end of a line does not end a statement inside `( )` or `[ ]`, or when
+  the line stops in the middle of an expression, as after an operator or a
+  dot. A line that begins with `+`, `-`, `(`, `[` or `.` begins a new
+  statement, and never continues the line before it. Any other operator at
+  the start of a line does continue it.
+- The final expression of a block, with no `;` after it, is the block's
+  value. A block with no final expression has no value.
+- Where no value is wanted, the value of an expression is dropped: in a
+  statement, at the end of a function that declares no return type, in the
+  body of a `while`, and in an `if` without `else`. An `if` or `match`
+  there need not give its branches one type.
+- An expression that only computes a value (a literal, a name, a field, an
+  index, an operator, a function value) is an error where its value is
+  dropped. A call, an assignment, `if`, `match` and a block are not.
+- `return` followed by the end of the line returns nothing.
+- Wherever items are separated by commas, a comma may follow the last one:
+  parameters, arguments, type parameters and arguments, fields, constructors,
+  array and map entries, and patterns. The arms of a `match` are separated
+  by a comma or by the end of a line.
+- `if`, `match`, `while` and nested blocks may be followed by another
+  statement on the same line.
 - Assignment is a statement, not an expression: it cannot appear inside a
   condition or an argument.
 
@@ -411,10 +435,9 @@ There are no patterns for floats, `Bytes`, arrays or records; a value of type
 - A function of a type is a value under its full name, `Point::norm`, with
   the value as its first parameter: a `fn(Point): I64`.
 - `value.name`, without a call, is the function `name` of the value's type
-  already holding that value: `let bump = counter.bump;` makes a function
+  already holding that value: `let bump = counter.bump` makes a function
   for which `bump(5)` is `counter.bump(5)`. The value before the dot is
-  worked out once, when the function is made. This covers `len`, `slice`,
-  `push` and `pop` as well.
+  worked out once, when the function is made. This covers `slice`, `push` and `pop` as well.
 - `array`, `bytes`, `exit` and the conversions `I64(x)` and `F64(x)` are the
   exceptions: they can be called but are not values, and neither are
   `Array::push` and the other built-in four by their full names.
@@ -433,7 +456,7 @@ are never written where a generic thing is used; they are inferred from the
 arguments, the expected result, or an annotation:
 
 ```
-let empty: List<I64> = Nil;
+let empty: List<I64> = Nil
 ```
 
 Inside a generic function a type parameter is opaque: nothing can be done
@@ -451,7 +474,7 @@ function. Inference proceeds left to right, and a few operations must know
 the type of their operand at the point they are written, because the type
 decides what they mean:
 
-- `x.len()`, `x.slice(a, b)`, `x[i]`, `a ++ b`
+- `x.count`, `x.slice(a, b)`, `x[i]`, `a ++ b`
 - `x.name`
 - `F64(x)`
 
@@ -474,7 +497,7 @@ Built into `Bytes` and arrays, and called on a value:
 
 | Function         | On                    | Result   | Does                                                        |
 | ---------------- | --------------------- | -------- | ----------------------------------------------------------- |
-| `x.len()`        | `Bytes` or `[T]` | `Int64`  | the number of bytes or elements                             |
+| `x.count`        | `Bytes` or `[T]` | `Int64`  | the number of bytes or elements                             |
 | `x.slice(a, b)`  | `Bytes` or `[T]` | the same | a new sequence of elements `a` up to but not including `b`  |
 | `xs.push(x)`     | `[T]`            | nothing  | adds `x` at the end of `xs`                                 |
 | `xs.pop()`       | `[T]`            | `T`      | removes the last element of `xs` and returns it             |
@@ -500,7 +523,7 @@ type Option<T> { None, Some(T) }
 `Hashable` as well as `Equatable`:
 
 ```
-trait Hashable { fn hash(self): I64; }
+trait Hashable { fn hash(self): I64 }
 ```
 
 Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
@@ -511,8 +534,8 @@ Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
 | `[k: v, k: v]`     | `[K: V]`   | a new map; a key written twice keeps its last value         |
 | `[:]`              | `[K: V]`   | a new empty map; the context must say which `K` and `V`     |
 | `m[k]`             | `V?`   | `Some(v)` if `m` has the key `k`, else `None`               |
-| `m[k] = v;`        |               | sets the value of `k`, adding the key if it is new          |
-| `m.len()`          | `Int64`       | the number of keys                                          |
+| `m[k] = v`         |               | sets the value of `k`, adding the key if it is new          |
+| `m.count`          | `Int64`       | the number of keys                                          |
 | `m.has(k)`         | `Bool`        | whether `m` has the key                                     |
 | `m.remove(k)`      | `Bool`        | takes the key out; whether it was there                     |
 | `m.keys()`         | `[K]`    | a new array of the keys                                     |
@@ -595,9 +618,9 @@ happen. There is no way to catch a trap.
 
 | Operation                     | Traps when                                             |
 | ----------------------------- | ------------------------------------------------------ |
-| `x[i]`, `x[i] = v`            | `i` is negative or not less than `x.len()`              |
+| `x[i]`, `x[i] = v`            | `i` is negative or not less than `x.count`              |
 | `b[i] = v` for `Bytes`        | `v` is not in 0..255                                   |
-| `x.slice(a, b)`              | not `0 <= a <= b <= x.len()`                            |
+| `x.slice(a, b)`              | not `0 <= a <= b <= x.count`                            |
 | `array(n, f)`                 | `n` is negative or larger than 2^31 - 1                |
 | `xs.pop()`                     | `xs` is empty                                          |
 | `bytes(xs)`                   | an element is not in 0..255                            |
@@ -613,7 +636,7 @@ does not fit wraps around. Float arithmetic never traps; it yields `inf` or
 
 - Every file is a module, named after the file without `.tsugi`. A module
   name therefore has to be a lower-case name.
-- `import name;` loads `name.tsugi` from the directory of the file being
+- `import name` loads `name.tsugi` from the directory of the file being
   compiled. Imports are not relative to the importing file's own directory,
   and there are no nested paths.
 - What an imported module declares is always written with the module's name:
@@ -623,7 +646,7 @@ does not fit wraps around. Float arithmetic never traps; it yields `inf` or
 - An unqualified name always means the current file's own declaration. Two
   modules may use the same name for different things.
 - A module's top-level variables are written the same way, `config.limit`,
-  and its `var`s can be assigned to: `config.verbose = true;`.
+  and its `var`s can be assigned to: `config.verbose = true`.
 - A local variable hides a module of the same name.
 - Everything in a module is visible to its importers; there is no `private`.
 - Modules may import each other in a cycle. The file being compiled cannot be

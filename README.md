@@ -19,8 +19,8 @@ fn eval(e: Expr): I64 {
 }
 
 fn main() {
-  let e = Add(Num(1), Neg(Num(2)));
-  print(eval(e));
+  let e = Add(Num(1), Neg(Num(2)))
+  print(eval(e))
 }
 ```
 
@@ -112,11 +112,11 @@ deno task test                            # golden tests in tests/
   and `xs.pop()`
 - maps: `[K: V]` (or `Map<K, V>`), written `["a": 1, "b": 2]` or `[:]` when
   empty. `m[k]` is an
-  `V?`, `m[k] = v;` sets a key, and there are `m.len()`, `m.has(k)`,
+  `V?`, `m[k] = v` sets a key, and there are `m.count`, `m.has(k)`,
   `m.remove(k)`, `m.keys()` and `m.values()`. Keys stay in the order they
   were first set, and may be of any type with the standard traits `Hashable`
   and `Equatable`: integers, `Bool`, `Bytes`, arrays of those, or your own
-- on both `Bytes` and arrays: `x.len()`, `x[i]` (an `I64` in 0..255 for
+- on both `Bytes` and arrays: `x.count`, `x[i]` (an `I64` in 0..255 for
   `Bytes`), `x.slice(from, to)` and `a ++ b`. A bad index or range traps
 - `array(n, fn(i) { ... })` builds an array from its indices, and
   `bytes(xs)` turns a `[I64]` of byte values into `Bytes`
@@ -134,19 +134,19 @@ deno task test                            # golden tests in tests/
   `extend Point: Equatable { fn equals(self, b: Point): Bool { ... } }`,
   and likewise `less` for `Comparable` and `text` for `Printable`.
   `(42).text()` is `"42"`
-- mutation: `var x = 0;` declares a variable that `x = x + 1;` can assign
-  to (`let` stays immutable), and `xs[i] = v;` stores into an `Array` or
+- mutation: `var x = 0` declares a variable that `x = x + 1` can assign
+  to (`let` stays immutable), and `xs[i] = v` stores into an `Array` or
   `Bytes`. Those two are references: assigning through one name is seen
   through every other, and `++` and `slice` always make a new one
-- top-level variables: `let limit = 100;` or `var count = 0;` outside any
+- top-level variables: `let limit = 100` or `var count = 0` outside any
   function is one value for the whole program, made before `main` runs, in
   the order written. Every function can use it, function values included,
   and another module writes `config.limit`
 - records: `type Point { x: I64, y: I64 }` declares one, `Point { x: 1, y: 2 }`
   builds one (fields in any order, all required), `p.x` reads a field and
-  `p.x = 3;` assigns one. Records can be generic, as in
+  `p.x = 3` assigns one. Records can be generic, as in
   `type Pair<A, B> { first: A, second: B }`, and like arrays are references
-- modules: every file is one. `import geometry;` loads `geometry.tsugi` from
+- modules: every file is one. `import geometry` loads `geometry.tsugi` from
   the directory of the file being compiled, and its functions, types and
   constructors are then written `geometry.area(s)`, `geometry.Point`,
   `geometry.Rect(a, b)`. Unqualified names always mean the current file's
@@ -156,7 +156,7 @@ deno task test                            # golden tests in tests/
 - functions with typed parameters; `let` with inferred or annotated type
 - generic types and functions (`type List<T> { Nil, Cons(T, List<T>) }`,
   `fn length<T>(l: List<T>): I64`); type arguments are always inferred, and
-  an annotation such as `let xs: List<I64> = Nil;` settles the rare case
+  an annotation such as `let xs: List<I64> = Nil` settles the rare case
   where nothing else does
 - first-class functions: types are written `fn(I64, I64): Bool`, lambdas
   `fn(x) { x + 1 }` with parameter and return types inferred or annotated,
@@ -164,7 +164,7 @@ deno task test                            # golden tests in tests/
   is always the function and `()` always the call: `print` is a value,
   `Point::norm` is the function taking a point, and `p.norm` is that
   function already holding `p`
-- traits: `trait Printable { fn text(self): Bytes; }` declares functions a
+- traits: `trait Printable { fn text(self): Bytes }` declares functions a
   type may promise, `extend Point: Printable { ... }` keeps the promise, and
   `fn f<T: Printable + Zero>(x: T)` requires it of a type parameter, which
   can then use `x.text()` and `T::zero()`. An extension for a generic type
@@ -185,6 +185,11 @@ deno task test                            # golden tests in tests/
   `writeFile(path, data)` to write a whole file (a `Bool` says whether it
   worked), and `exit(n)` to end the program with a status
 - blocks, `if`/`else` and `match` as expressions
+- a statement ends with its line, as in Swift and Ruby; `;` is only needed
+  between two statements on one line. An expression goes on to the next line
+  inside `( )` and `[ ]`, or when the line ends with an operator
+- a comma may follow the last item of any list: `[0, 1, 2,]`, arguments,
+  parameters, fields, patterns
 - ADTs with positional fields; nested, literal and wildcard patterns
 - arithmetic, comparison and short-circuit boolean operators
 - `print(x)` for anything with `Printable`; `Bytes` are written out as they are
@@ -199,6 +204,7 @@ deno task test                            # golden tests in tests/
   traits, two traits asking one type for the same name, trait values
   chosen at run time, and deriving the standard traits for records and ADTs
 - `array(n, f)` and `bytes(xs)` as functions of their types
+- properties with a getter and a setter; `x.count` is built in
 - `for` loops, ranges and iterators, and a common trait for sequences
 - a local `var` inside a function value: closures capture by value, so a
   `var` has to be copied into a `let` before a lambda can use it (a

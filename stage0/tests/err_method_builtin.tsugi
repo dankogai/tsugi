@@ -1,2 +1,2 @@
-extend Bytes { fn len(self): I64 { 0 } }
-fn main() { }
+extend Bytes { fn count(self): I64 { 0 } }
+fn main() {}

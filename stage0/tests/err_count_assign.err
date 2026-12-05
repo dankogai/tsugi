@@ -1,0 +1,1 @@
+err_count_assign.tsugi:3:6: error: `count` cannot be assigned to; use `push` and `pop`

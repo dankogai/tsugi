@@ -6,8 +6,8 @@ fn args(): I64 { 7 }
 fn input(): Bytes { "mine" }
 
 fn main() {
-  print(args());
-  print(input());
+  print(args())
+  print(input())
   match Some(1) {
     Many => print("many"),
     Some(n) => print(n),

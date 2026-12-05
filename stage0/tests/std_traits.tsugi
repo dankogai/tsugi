@@ -56,26 +56,26 @@ fn max<T: Comparable>(a: T, b: T): T {
 }
 
 fn index<T: Equatable>(xs: [T], x: T): I64 {
-  var i = 0;
-  while i < xs.len() {
-    if xs[i] == x { return i; }
-    i = i + 1;
+  var i = 0
+  while i < xs.count {
+    if xs[i] == x { return i }
+    i = i + 1
   }
   0 - 1
 }
 
 // Insertion sort, in place.
 fn sort<T: Comparable>(xs: [T]) {
-  var i = 1;
-  while i < xs.len() {
-    var j = i;
+  var i = 1
+  while i < xs.count {
+    var j = i
     while j > 0 && xs[j] < xs[j - 1] {
-      let t = xs[j];
-      xs[j] = xs[j - 1];
-      xs[j - 1] = t;
-      j = j - 1;
+      let t = xs[j]
+      xs[j] = xs[j - 1]
+      xs[j - 1] = t
+      j = j - 1
     }
-    i = i + 1;
+    i = i + 1
   }
 }
 
@@ -84,66 +84,66 @@ fn labelled<T: Printable>(label: Bytes, x: T): Bytes {
 }
 
 fn main() {
-  let p = Point { x: 1, y: 2 };
-  let q = Point { x: 1, y: 3 };
+  let p = Point { x: 1, y: 2 }
+  let q = Point { x: 1, y: 3 }
 
   // print uses Printable.
-  print(p);
-  print(Hearts);
-  print([1, 2, 3]);
-  print([[1.5], [], [0.1, 1e100]]);
-  print([p, q]);
-  print(Cons("a", Cons("b", Nil)));
-  print(["x", "y"]);
-  print([true, false]);
+  print(p)
+  print(Hearts)
+  print([1, 2, 3])
+  print([[1.5], [], [0.1, 1e100]])
+  print([p, q])
+  print(Cons("a", Cons("b", Nil)))
+  print(["x", "y"])
+  print([true, false])
 
   // == and != use Equatable.
-  print(p == q);
-  print(p != q);
-  print(p == Point { x: 1, y: 2 });
-  print([1, 2] == [1, 2]);
-  print([1, 2] == [1, 2, 3]);
-  print([p] != [q]);
-  print(Cons(1, Cons(2, Nil)) == Cons(1, Cons(2, Nil)));
-  print(Cons(1, Nil) == Cons(2, Nil));
-  print([0.0 / 0.0] == [0.0 / 0.0]);
+  print(p == q)
+  print(p != q)
+  print(p == Point { x: 1, y: 2 })
+  print([1, 2] == [1, 2])
+  print([1, 2] == [1, 2, 3])
+  print([p] != [q])
+  print(Cons(1, Cons(2, Nil)) == Cons(1, Cons(2, Nil)))
+  print(Cons(1, Nil) == Cons(2, Nil))
+  print([0.0 / 0.0] == [0.0 / 0.0])
 
   // < and the rest use Comparable.
-  print(p < q);
-  print(p > q);
-  print(p <= p);
-  print(p >= q);
-  print(Clubs < Spades);
-  print("apple" < "apples");
-  print("b" > "apple");
-  print("" >= "");
-  print(false < true);
-  print([1, 2] < [1, 3]);
-  print([1, 2] <= [1]);
-  print(["b"] > ["a", "z"]);
+  print(p < q)
+  print(p > q)
+  print(p <= p)
+  print(p >= q)
+  print(Clubs < Spades)
+  print("apple" < "apples")
+  print("b" > "apple")
+  print("" >= "")
+  print(false < true)
+  print([1, 2] < [1, 3])
+  print([1, 2] <= [1])
+  print(["b"] > ["a", "z"])
 
   // Bounds on the standard traits.
-  print(max(3, 7));
-  print(max(2.5, -1.0));
-  print(max("pear", "peach"));
-  print(max(p, q));
-  print(max(Hearts, Clubs));
-  print(index(["a", "b", "c"], "c"));
-  print(index([p, q], q));
-  print(index([Clubs], Spades));
-  let words = ["pear", "fig", "apple", "figs"];
-  sort(words);
-  print(words);
-  let points = [q, Point { x: 0, y: 9 }, p];
-  sort(points);
-  print(points);
+  print(max(3, 7))
+  print(max(2.5, -1.0))
+  print(max("pear", "peach"))
+  print(max(p, q))
+  print(max(Hearts, Clubs))
+  print(index(["a", "b", "c"], "c"))
+  print(index([p, q], q))
+  print(index([Clubs], Spades))
+  let words = ["pear", "fig", "apple", "figs"]
+  sort(words)
+  print(words)
+  let points = [q, Point { x: 0, y: 9 }, p]
+  sort(points)
+  print(points)
 
   // The traits' functions by name.
-  print((-42).text() ++ "!");
-  print((0 - 9223372036854775807 - 1).text());
-  print((0.1).text());
-  print(true.text() ++ "?".text());
-  print(labelled("p", p));
-  print((1).equals(1));
-  print("a".less("b"));
+  print((-42).text() ++ "!")
+  print((0 - 9223372036854775807 - 1).text())
+  print((0.1).text())
+  print(true.text() ++ "?".text())
+  print(labelled("p", p))
+  print((1).equals(1))
+  print("a".less("b"))
 }

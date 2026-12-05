@@ -4,12 +4,12 @@ type Point { x: I64, y: I64 }
 type Color { Red, Green }
 
 trait Shown {
-  fn shown(self): Bytes;
+  fn shown(self): Bytes
 }
 
 trait Zero {
-  fn zero(): Self;
-  fn add(self, b: Self): Self;
+  fn zero(): Self
+  fn add(self, b: Self): Self
 }
 
 fn digits(n: I64): Bytes {
@@ -52,12 +52,12 @@ extend List<T: Shown>: Shown {
 
 extend Array<T: Shown>: Shown {
   fn shown(self): Bytes {
-    var out = "[";
-    var i = 0;
-    while i < self.len() {
-      if i > 0 { out = out ++ ", "; }
-      out = out ++ self[i].shown();
-      i = i + 1;
+    var out = "["
+    var i = 0
+    while i < self.count {
+      if i > 0 { out = out ++ ", " }
+      out = out ++ self[i].shown()
+      i = i + 1
     }
     out ++ "]"
   }
@@ -79,11 +79,11 @@ extend Bytes: Zero {
 }
 
 fn sum<T: Zero>(xs: [T]): T {
-  var total = T::zero();
-  var i = 0;
-  while i < xs.len() {
-    total = total.add(xs[i]);
-    i = i + 1;
+  var total = T::zero()
+  var i = 0
+  while i < xs.count {
+    total = total.add(xs[i])
+    i = i + 1
   }
   total
 }
@@ -93,25 +93,25 @@ fn describe<T: Shown + Zero>(xs: [T]): Bytes {
 }
 
 fn map<A, B>(xs: [A], f: fn(A): B): [B] {
-  array(xs.len(), fn(i) { f(xs[i]) })
+  array(xs.count, fn(i) { f(xs[i]) })
 }
 
 fn main() {
-  print((42).shown());
-  print((-7).shown());
-  print(true.shown());
-  print("hi".shown());
-  print((Point { x: 1, y: 2 }).shown());
-  print(Cons(Red, Cons(Green, Nil)).shown());
-  print([[1, 2], [3]].shown());
-  print(Cons([true], Nil).shown());
-  print(sum([1, 2, 3]));
-  print(sum([0.5, 0.25]));
-  print(sum(["a", "b", "c"]));
-  print(describe([10, 20]));
-  print(describe(["x", "y"]));
+  print((42).shown())
+  print((-7).shown())
+  print(true.shown())
+  print("hi".shown())
+  print((Point { x: 1, y: 2 }).shown())
+  print(Cons(Red, Cons(Green, Nil)).shown())
+  print([[1, 2], [3]].shown())
+  print(Cons([true], Nil).shown())
+  print(sum([1, 2, 3]))
+  print(sum([0.5, 0.25]))
+  print(sum(["a", "b", "c"]))
+  print(describe([10, 20]))
+  print(describe(["x", "y"]))
   // A type's function is a value like any other.
-  print(map([1, 2, 3], I64::shown).shown());
-  let z = F64::zero();
-  print(z);
+  print(map([1, 2, 3], I64::shown).shown())
+  let z = F64::zero()
+  print(z)
 }

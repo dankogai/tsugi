@@ -1,9 +1,9 @@
 import geo
 
-type Point { x: I64, y: I64 }
-type Stack<T> { items: [T] }
-type Shape { Circle(I64), Square(I64) }
-type Button { label: Bytes, action: fn(I64): I64 }
+struct Point { x: I64, y: I64 }
+struct Stack<T> { items: [T] }
+union Shape { Circle(I64), Square(I64) }
+struct Button { label: Bytes, action: fn(I64): I64 }
 
 // Functions and variables of a type. With `self` first, a function is
 // called on a value; without, on the type.

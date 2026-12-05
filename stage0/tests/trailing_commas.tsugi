@@ -1,6 +1,6 @@
 // A comma may follow the last item of anything written as a list.
-type Pair<A, B,> { first: A, second: B, }
-type Shape { Dot, Box(I64, I64,), }
+struct Pair<A, B,> { first: A, second: B, }
+union Shape { Dot, Box(I64, I64,), }
 
 fn add(a: I64, b: I64,): I64 { a + b }
 

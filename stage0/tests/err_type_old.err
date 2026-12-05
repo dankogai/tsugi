@@ -1,0 +1,1 @@
+err_type_old.tsugi:1:1: error: `type` is kept for naming an existing type; declare a new one with `struct`, `union` or `enum`

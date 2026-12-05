@@ -1,5 +1,5 @@
 // A trait, a type and an extension that other modules use.
-type Circle { r: I64 }
+struct Circle { r: I64 }
 
 trait Area {
   fn area(self): I64

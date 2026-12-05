@@ -1,4 +1,4 @@
-type List<T> { Nil, Cons(T, List<T>) }
+union List<T> { Nil, Cons(T, List<T>) }
 
 fn length<T>(l: List<T>): I64 {
   match l {

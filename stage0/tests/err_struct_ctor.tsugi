@@ -1,0 +1,2 @@
+struct Point { X, Y }
+fn main() {}

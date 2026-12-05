@@ -1,10 +1,10 @@
 # tsugi
 
 The tsugi programming language: statically typed, garbage-collected, with
-algebraic data types and pattern matching, compiled to WebAssembly.
+unions and pattern matching, compiled to WebAssembly.
 
 ```
-type Expr {
+union Expr {
   Num(I64),
   Add(Expr, Expr),
   Neg(Expr),
@@ -39,7 +39,7 @@ The [documents](documents/) folder has the full story:
 
 - **One backend: wasm + WASI.** Native code comes from running the wasm
   through an AOT runtime, not from hand-written arm64/amd64 backends.
-- **WasmGC for memory.** ADT values are GC structs; there is no collector or
+- **WasmGC for memory.** union values are GC structs; there is no collector or
   shadow stack in the runtime.
 - **Generics by monomorphization.** Each instantiation of a generic function
   or type that is reachable from `main` is compiled as its own copy, so no
@@ -142,10 +142,10 @@ deno task test                            # golden tests in tests/
   function is one value for the whole program, made before `main` runs, in
   the order written. Every function can use it, function values included,
   and another module writes `config.limit`
-- records: `type Point { x: I64, y: I64 }` declares one, `Point { x: 1, y: 2 }`
+- structs: `struct Point { x: I64, y: I64 }` declares one, `Point { x: 1, y: 2 }`
   builds one (fields in any order, all required), `p.x` reads a field and
-  `p.x = 3` assigns one. Records can be generic, as in
-  `type Pair<A, B> { first: A, second: B }`, and like arrays are references
+  `p.x = 3` assigns one. Structs can be generic, as in
+  `struct Pair<A, B> { first: A, second: B }`, and like arrays are references
 - modules: every file is one. `import geometry` loads `geometry.tsugi` from
   the directory of the file being compiled, and its functions, types and
   constructors are then written `geometry.area(s)`, `geometry.Point`,
@@ -154,7 +154,7 @@ deno task test                            # golden tests in tests/
 - `while cond { ... }` with `break` and `continue`
 - `return` and `return value`, which leave the innermost function or lambda
 - functions with typed parameters; `let` with inferred or annotated type
-- generic types and functions (`type List<T> { Nil, Cons(T, List<T>) }`,
+- generic types and functions (`union List<T> { Nil, Cons(T, List<T>) }`,
   `fn length<T>(l: List<T>): I64`); type arguments are always inferred, and
   an annotation such as `let xs: List<I64> = Nil` settles the rare case
   where nothing else does
@@ -172,7 +172,7 @@ deno task test                            # golden tests in tests/
   extension runs is chosen at compile time
 - input: `input()` is all of standard input, `args()` the command line as
   a `[Bytes]`, and `readFile(path)` the contents of a file as an
-  `Bytes?`, where `type Option<T> { None, Some(T) }` is a standard
+  `Bytes?`, where `union Option<T> { None, Some(T) }` is a standard
   type. `deno task tsugi0 run FILE.tsugi ARG...` passes arguments on
 - text: `s.find(part)` and `s.findFrom(part, i)` give an
   `I64?`, `startsWith` and `endsWith` a `Bool`; `s.split(sep)`
@@ -190,7 +190,11 @@ deno task test                            # golden tests in tests/
   inside `( )` and `[ ]`, or when the line ends with an operator
 - a comma may follow the last item of any list: `[0, 1, 2,]`, arguments,
   parameters, fields, patterns
-- ADTs with positional fields; nested, literal and wildcard patterns
+- three kinds of type: `struct Point { x: I64, y: I64 }` has all of its
+  fields, `union Shape { Dot, Box(I64, I64) }` is one of its alternatives,
+  and `enum Signal { Red, Yellow, Green }` is one of a list of names. An
+  `enum` has `==`, `<`, `print` and use as a map key without being told
+- unions with positional fields; nested, literal and wildcard patterns
 - arithmetic, comparison and short-circuit boolean operators
 - `print(x)` for anything with `Printable`; `Bytes` are written out as they are
 
@@ -202,7 +206,7 @@ deno task test                            # golden tests in tests/
 - recursive lambdas (a `let` cannot refer to itself)
 - more of traits: default bodies, traits with type parameters, parent
   traits, two traits asking one type for the same name, trait values
-  chosen at run time, and deriving the standard traits for records and ADTs
+  chosen at run time, and deriving the standard traits for structs and unions
 - `array(n, f)` and `bytes(xs)` as functions of their types
 - properties with a getter and a setter; `x.count` is built in
 - `for` loops, ranges and iterators, and a common trait for sequences
@@ -213,7 +217,7 @@ deno task test                            # golden tests in tests/
   ends in one still needs a final value or `return`
 - a Unicode `String` (code points, validation, conversion to and from
   `Bytes`)
-- record patterns in `match`, and constructors with named fields
+- struct patterns in `match`, and constructors with named fields
 - private declarations (everything in a module is visible to its importers),
   nested module paths, and importing names so they can be used unqualified
 - the shortest decimal that reads back (`0.1` rather than

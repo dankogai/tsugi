@@ -1,4 +1,4 @@
-type List<T> { Nil, Cons(T, List<T>) }
+union List<T> { Nil, Cons(T, List<T>) }
 
 fn main() {
   let l = Cons(1, Cons(true, Nil));

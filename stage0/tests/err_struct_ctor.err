@@ -1,0 +1,1 @@
+err_struct_ctor.tsugi:1:16: error: expected a field name, found `X`

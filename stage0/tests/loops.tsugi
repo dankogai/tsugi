@@ -1,6 +1,6 @@
 // var, assignment, while, break, continue, return.
 
-type Option<T> { None, Some(T) }
+union Option<T> { None, Some(T) }
 
 fn sumTo(n: I64): I64 {
   var total = 0

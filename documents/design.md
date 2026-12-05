@@ -10,8 +10,8 @@ compiler grew.
 program runs, and memory is reclaimed automatically. There is no ownership or
 lifetime system to learn, and no manual freeing.
 
-**Algebraic data types, pattern matching and inference.** tsugi sits in the
-family of OCaml, Swift and Rust: data is modelled with sum types and records,
+**Unions, pattern matching and inference.** tsugi sits in the
+family of OCaml, Swift and Rust: data is modelled with sum types and structs,
 taken apart with `match`, and the compiler works out most types itself.
 Annotations are required only on function signatures and type declarations,
 where they double as documentation.
@@ -34,6 +34,16 @@ what a call returns is simply dropped.
 **A list may end with a comma.** Arguments, parameters, fields, array and
 map entries, patterns: each may have a comma after its last item, so adding
 a line to a list changes one line.
+
+**Three words for three kinds of type.** A `struct` has all of its fields,
+a `union` is one of its alternatives, and an `enum` is one of a list of
+names. One word for all three (`type`) left the reader to work out which by
+looking inside the braces. `union` is used rather than `enum` for
+alternatives that carry values, because such a type does not enumerate
+anything; `enum` is kept for the case where it does, as in
+`enum Signal { Red, Yellow, Green }`, and that case gets `==`, an order, a
+hash and a printed name for free. `type` is kept for naming an existing
+type.
 
 **Type names are capitalized; everything else is not.** A name's first letter
 tells the parser and the reader what kind of thing it is, which is what makes
@@ -169,8 +179,10 @@ and `print` writes what `text` of `Printable` returns.
   needs in the usual way: `T: Comparable`.
 - Each trait has a single function, because traits have no default bodies
   yet. `Comparable` asks only for `less` and the other three orderings follow from it.
-- Nothing is derived. Two records are equal when the program says so, not
-  when their fields happen to be; an extension is a few lines and leaves no doubt.
+- Nothing is derived for a struct or a union. Two structs are equal when the
+  program says so, not when their fields happen to be; an extension is a few
+  lines and leaves no doubt. An `enum` is the exception, since for a list of
+  names there is only one thing each trait could mean.
 - It costs nothing on the types the machine compares itself: where the type
   is a number, `Bool` or `Bytes`, the compiler emits the instruction, in each
   copy of a generic function as well.
@@ -263,11 +275,11 @@ round-trip its own numbers cannot be trusted with them. See
 ## Mutation is explicit and local
 
 - `let` is immutable; `var` must be asked for.
-- Arrays, `Bytes` and records are mutable references, like their
+- Arrays, `Bytes` and structs are mutable references, like their
   counterparts in most garbage-collected languages. Operations that build a
   new sequence (`++`, `slice`) always return a fresh one, so sharing only
   happens where the program shares.
-- Numbers, `Bool`, functions and ADT values cannot be changed at all.
+- Numbers, `Bool`, functions and union values cannot be changed at all.
 - A top-level `let` or `var` is allowed, because a compiler is full of
   tables and counters and threading them through every function helps
   nobody. They are initialized in the order written rather than on first

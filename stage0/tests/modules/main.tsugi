@@ -4,7 +4,7 @@
 import geometry
 import list
 
-type Named { label: Bytes, shape: geometry.Shape }
+struct Named { label: Bytes, shape: geometry.Shape }
 
 fn describe(n: Named) {
   print(n.label)

@@ -196,13 +196,13 @@ fn main() {
 
 `while` is the only loop so far.
 
-## Algebraic data types and `match`
+## Unions and `match`
 
-A `type` with capitalized alternatives is an algebraic data type. Each
+A `union` is a type whose values are one of several alternatives. Each
 alternative is a constructor, with or without fields.
 
 ```tsugi
-type Shape {
+union Shape {
   Circle(I64),
   Rect(I64, I64),
   Empty,
@@ -233,7 +233,7 @@ fn main() {
 Patterns nest, and can hold literals, names to bind, and `_` for "anything":
 
 ```tsugi
-type Expr {
+union Expr {
   Num(I64),
   Add(Expr, Expr),
   Mul(Expr, Expr),
@@ -267,12 +267,51 @@ fn main() {
 15
 ```
 
-## Records
+## Enums
 
-A `type` with lower-case fields is a record.
+An `enum` is a union whose alternatives are only names. Because there is
+nothing more to them, the compiler already knows how to compare, order, hash
+and print them.
 
 ```tsugi
-type Point { x: I64, y: I64 }
+enum Signal { Red, Yellow, Green }
+
+extend Signal {
+  fn next(self): Signal {
+    match self {
+      Red => Green
+      Green => Yellow
+      Yellow => Red
+    }
+  }
+}
+
+fn main() {
+  let s = Red
+  print(s.next())
+  print(s == Red)
+  print(Red < Green)
+  let wait = [Red: 30, Green: 25]
+  print(wait.keys())
+}
+```
+
+```text
+Green
+true
+true
+[Red, Green]
+```
+
+A union with fields gets none of that until the program says how, with an
+extension.
+
+## Structs
+
+A `struct` is a type whose values have every one of its named fields.
+
+```tsugi
+struct Point { x: I64, y: I64 }
 
 fn add(a: Point, b: Point): Point {
   Point { x: a.x + b.x, y: a.y + b.y }
@@ -301,9 +340,9 @@ Types and functions can take type parameters. You never write the type
 arguments at a use; they are inferred.
 
 ```tsugi
-type Maybe<T> { Nothing, Just(T) }
+union Maybe<T> { Nothing, Just(T) }
 
-type Pair<A, B> { first: A, second: B }
+struct Pair<A, B> { first: A, second: B }
 
 fn swap<A, B>(p: Pair<A, B>): Pair<B, A> {
   Pair { first: p.second, second: p.first }
@@ -339,7 +378,7 @@ first parameter is `self` is called on a value, with a dot; one without it
 belongs to the type itself and is reached with `::`, as a variable is.
 
 ```tsugi
-type Point { x: I64, y: I64 }
+struct Point { x: I64, y: I64 }
 
 extend Point {
   let origin = Point { x: 0, y: 0 }
@@ -384,7 +423,7 @@ Any type can be extended, the built-in ones included, and as often as you
 like. For a generic type the extension is generic too:
 
 ```tsugi
-type Stack<T> { items: [T] }
+struct Stack<T> { items: [T] }
 
 extend Stack<T> {
   fn new(): Stack<T> { Stack { items: [] } }
@@ -420,8 +459,8 @@ keeps the promise for one type, and a bound such as `T: Described` lets a
 generic function rely on it.
 
 ```tsugi
-type Point { x: I64, y: I64 }
-type List<T> { Nil, Cons(T, List<T>) }
+struct Point { x: I64, y: I64 }
+union List<T> { Nil, Cons(T, List<T>) }
 
 trait Described {
   fn describe(self): Bytes
@@ -527,7 +566,7 @@ Implement them for a type of your own and the operators and `print` work on
 it, and on arrays of it.
 
 ```tsugi
-type Version { major: I64, minor: I64 }
+struct Version { major: I64, minor: I64 }
 
 extend Version: Equatable {
   fn equals(self, b: Version): Bool {
@@ -695,7 +734,7 @@ world!
 true
 ```
 
-Arrays, `Bytes` and records are references: assigning one to another name
+Arrays, `Bytes` and structs are references: assigning one to another name
 does not copy it, and a change made through one name is visible through the
 other.
 
@@ -815,7 +854,7 @@ nothing.txt: cannot read
   own name.
 - `readFile(path)` is an `Bytes?`: `Some(contents)`, or `None` if
   the file cannot be read. `T?` is short for `Option<T>`, a standard type declared as
-  `type Option<T> { None, Some(T) }`.
+  `union Option<T> { None, Some(T) }`.
 
 ## Output
 
@@ -896,9 +935,9 @@ directory, and its contents are then written with the module's name in front.
 `geometry.tsugi`:
 
 ```tsugi
-type Point { x: I64, y: I64 }
+struct Point { x: I64, y: I64 }
 
-type Shape {
+union Shape {
   Dot(Point),
   Rect(Point, Point),
 }

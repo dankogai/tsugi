@@ -1,0 +1,5 @@
+enum Signal { Red, Green }
+extend Signal: Printable {
+  fn text(self): Bytes { "light" }
+}
+fn main() {}

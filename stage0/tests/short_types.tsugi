@@ -1,5 +1,5 @@
 // `T?` is Option<T>, `[T]` is Array<T> and `[K: V]` is Map<K, V>.
-type Tree { Leaf, Node(Tree, I64, Tree) }
+union Tree { Leaf, Node(Tree, I64, Tree) }
 
 fn first(xs: [I64]): I64? {
   if xs.count == 0 { None } else { Some(xs[0]) }

@@ -1,0 +1,1 @@
+err_enum_generic.tsugi:1:11: error: an `enum` has no type parameters; use `union`

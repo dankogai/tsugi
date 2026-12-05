@@ -1,3 +1,3 @@
 trait Printable { fn text(self): Bytes; }
-type P { x: I64 }
+struct P { x: I64 }
 fn main() { print((P { x: 1 }).text()); }

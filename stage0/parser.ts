@@ -23,6 +23,7 @@ import {
   type TypeExpr,
   type TypeParam,
 } from "./ast.ts";
+import { lex } from "./lexer.ts";
 import type { Tok, TokKind } from "./lexer.ts";
 
 // Binary operators, loosest first. Comparisons do not chain.
@@ -267,13 +268,17 @@ export function parse(toks: Tok[], modName: string): Program {
     return { mod, pos, tparams, trait, target, methods, globals };
   }
 
+  // `struct Name { field: Type, ... }` has all of its fields at once;
+  // `union Name { A, B(Type), ... }` is one of its alternatives; and
+  // `enum Name { A, B, ... }` is a union whose alternatives hold nothing,
+  // which is given the standard traits.
   function typeDecl(): TypeDecl {
-    const pos = expect("kw", "type", "`type`").pos;
+    const kind = toks[i].text;
+    const pos = toks[i++].pos;
     const name = expect("upper", undefined, "a type name").text;
-    const tparams = typeParams();
     const full = qualify(modName, name);
-    // A lower-case name after `{` starts a record's fields.
-    if (at("op", "{") && toks[i + 1].k === "lower") {
+    if (kind === "struct") {
+      const tparams = typeParams();
       const fields = list("{", "}", (): FieldDecl => {
         const f = expect("lower", undefined, "a field name");
         op(":");
@@ -281,12 +286,47 @@ export function parse(toks: Tok[], modName: string): Program {
       });
       return { name: full, short: name, mod, pos, tparams, ctors: [], fields };
     }
+    if (kind === "enum" && at("op", "<")) {
+      fail(toks[i].pos, "an `enum` has no type parameters; use `union`");
+    }
+    const tparams = kind === "enum" ? [] : typeParams();
     const ctors = list("{", "}", (): CtorDecl => {
       const c = expect("upper", undefined, "a constructor name");
+      if (kind === "enum" && at("op", "(")) {
+        fail(
+          toks[i].pos,
+          "a value of an `enum` holds nothing; use `union` for `" + c.text +
+            "(...)`",
+        );
+      }
       const fields = at("op", "(") ? list("(", ")", typeExpr) : [];
       return { name: c.text, pos: c.pos, fields };
     });
+    if (kind === "enum") {
+      if (ctors.length === 0) fail(pos, "an `enum` needs at least one value");
+      derive(name, ctors, pos);
+    }
     return { name: full, short: name, mod, pos, tparams, ctors };
+  }
+
+  // An enum is equal to itself, ordered as declared, hashed, and printed
+  // as its name. The extensions that say so are written here as source text
+  // and parsed next, as if they followed the declaration.
+  function derive(name: string, ctors: CtorDecl[], pos: Tok["pos"]) {
+    const names = ctors.map((c) => c.name);
+    const order = (v: string) =>
+      "(match " + v + " { " + names.map((c, n) => c + " => " + n).join(", ") +
+      " })";
+    const src = "extend " + name + ": Equatable { fn equals(self, b: " + name +
+      "): Bool { " + order("self") + " == " + order("b") + " } } " +
+      "extend " + name + ": Comparable { fn less(self, b: " + name +
+      "): Bool { " + order("self") + " < " + order("b") + " } } " +
+      "extend " + name + ": Hashable { fn hash(self): I64 { " +
+      order("self") + ".hash() } } " +
+      "extend " + name + ": Printable { fn text(self): Bytes { match self { " +
+      names.map((c) => c + ' => "' + c + '"').join(", ") + " } } }";
+    const made = lex(src).slice(0, -1).map((t): Tok => ({ ...t, pos }));
+    toks.splice(i, 0, ...made);
   }
 
   function fnDecl(): FnDecl {
@@ -415,8 +455,11 @@ export function parse(toks: Tok[], modName: string): Program {
   // expressions are excluded so that a statement such as `if c { .. }` is
   // not glued to a parenthesized expression on the next line.
   function postfix(): Expr {
+    // An `if`, `match` or block ends where its braces do, unless it was
+    // put in parentheses.
+    const wrapped = at("op", "(");
     let e = primary();
-    if (blockLike(e)) return e;
+    if (blockLike(e) && !wrapped) return e;
     // At the start of a line each of these begins something new: a
     // parenthesized expression, an array, or `.name` for `self.name`.
     while ((at("op", "(") || at("op", "[") || at("op", ".")) && !fresh()) {
@@ -637,8 +680,15 @@ export function parse(toks: Tok[], modName: string): Program {
         mod.imports.push(m.text);
         program.imports.push({ name: m.text, pos: m.pos });
       }
-    } else if (at("kw", "type")) program.types.push(typeDecl());
-    else if (at("kw", "trait")) program.traits.push(traitDecl());
+    } else if (at("kw", "struct") || at("kw", "union") || at("kw", "enum")) {
+      program.types.push(typeDecl());
+    } else if (at("kw", "type")) {
+      fail(
+        toks[i].pos,
+        "`type` is kept for naming an existing type; declare a new one " +
+          "with `struct`, `union` or `enum`",
+      );
+    } else if (at("kw", "trait")) program.traits.push(traitDecl());
     else if (at("kw", "extend")) program.impls.push(implDecl());
     else if (at("kw", "fn")) program.fns.push(fnDecl());
     else if (at("kw", "let") || at("kw", "var")) {
@@ -646,7 +696,8 @@ export function parse(toks: Tok[], modName: string): Program {
     } else {
       fail(
         toks[i].pos,
-        "expected `fn`, `type`, `trait`, `extend`, `let`, `var` or `import`, " +
+        "expected `fn`, `struct`, `union`, `enum`, `trait`, `extend`, `let`, " +
+          "`var` or `import`, " +
           "found " + describe(toks[i]),
       );
     }

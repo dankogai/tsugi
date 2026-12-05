@@ -1,15 +1,15 @@
 // Generic types and functions; every type argument below is inferred.
-type Option<T> {
+union Option<T> {
   None,
   Some(T),
 }
 
-type List<T> {
+union List<T> {
   Nil,
   Cons(T, List<T>),
 }
 
-type Pair<A, B> {
+union Pair<A, B> {
   Pair(A, B),
 }
 

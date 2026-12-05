@@ -20,7 +20,7 @@ gentler introduction read [tour.md](tour.md) first.
   `startsWith`, `readFile`, `HashTable`. The compiler does not insist, but
   every standard name follows it.
 
-- These words are reserved: `fn` `let` `var` `type` `trait` `extend` `self` `for`
+- These words are reserved: `fn` `let` `var` `struct` `union` `enum` `type` `trait` `extend` `self` `for`
   `import` `match` `if` `else` `while` `return` `break` `continue` `true` `false`.
 
 ## Literals
@@ -85,9 +85,9 @@ A function with no return type returns nothing. "Nothing" is a type of its
 own, shown as `Unit` in error messages, but it cannot be written, bound to a
 variable, or used as a type argument.
 
-`Bytes`, arrays and records are **references**. Binding one to another name,
+`Bytes`, arrays and structs are **references**. Binding one to another name,
 passing it, or storing it does not copy it, and a store through one name is
-seen through all of them. Numbers, `Bool`, functions and ADT values cannot be
+seen through all of them. Numbers, `Bool`, functions and union values cannot be
 changed once made, so the question does not arise for them.
 
 ## Declarations
@@ -105,27 +105,49 @@ import name
 
 Makes the module in `name.tsugi` available. See [Modules](#modules).
 
-### Algebraic data types
+### Unions
 
 ```
-type Name { Ctor, Ctor(Type, Type), ... }
-type Name<T, U> { ... }
+union Name { Ctor, Ctor(Type, Type), ... }
+union Name<T, U> { ... }
 ```
 
-Declares a type with one or more constructors, each with zero or more
-positional fields. A constructor name must be unique within its module. A
-type may refer to itself and to types declared later.
+Declares a type whose values are one of several alternatives: one or more
+constructors, each with zero or more positional fields. A constructor name
+must be unique within its module. A type may refer to itself and to types
+declared later.
 
-### Records
+### Enums
 
 ```
-type Name { field: Type, field: Type, ... }
-type Name<T> { ... }
+enum Name { Ctor, Ctor, ... }
 ```
 
-Declares a type with named fields. A `type` whose braces begin with a
-lower-case name is a record; one that begins with an upper-case name is an
-algebraic data type.
+Declares a union whose constructors have no fields, and which has no type
+parameters. It is used like any other union, and in addition implements the
+four standard traits from the start:
+
+| Trait        | Meaning                                         |
+| ------------ | ----------------------------------------------- |
+| `Equatable`  | two values are equal when they are the same one |
+| `Comparable` | in the order the constructors are written       |
+| `Hashable`   | so it can be the key of a map                   |
+| `Printable`  | the constructor's name                          |
+
+Because a type has one function of each name, an `enum` cannot be given its
+own `equals`, `less`, `hash` or `text`; declare a `union` to write them.
+
+### Structs
+
+```
+struct Name { field: Type, field: Type, ... }
+struct Name<T> { ... }
+```
+
+Declares a type whose values have every one of the named fields.
+
+The word `type` is reserved for giving an existing type another name, which
+is not in the language yet.
 
 ### Functions
 
@@ -162,7 +184,7 @@ after those of the modules it imports, and within a file from top to bottom.
 An initializer may be any expression and may call functions. It cannot name
 its own variable or one declared further down. A function it calls can, and
 then finds no value there yet: the program traps if the variable holds
-`Bytes`, an array, a record, an ADT or a function, and reads `0`, `0.0` or
+`Bytes`, an array, a struct, a union or a function, and reads `0`, `0.0` or
 `false` otherwise.
 
 Unlike a local, a top-level variable is never copied into a function value,
@@ -211,7 +233,7 @@ given can be used everywhere without an import.
 - Any of a type's functions is a value under its full name: `Point::norm`
   is a `fn(Point): I64`.
 
-A record's field that holds a function is called the same way,
+A struct's field that holds a function is called the same way,
 `button.action(1)`, and a field wins over a function of the same name.
 
 ### Traits
@@ -292,8 +314,8 @@ These types implement them from the start:
 | `Bytes`               | same bytes               | byte by byte; a prefix comes first            | the bytes themselves                |
 | `[T]`            | same length and elements | element by element; a prefix comes first      | `[a, b, c]`                         |
 
-`[T]` implements each trait when `T` does. Records and algebraic data
-types implement none until the program says how.
+`[T]` implements each trait when `T` does. An `enum` implements them all.
+Structs and other unions implement none until the program says how.
 
 On `Int64` and `Float64` all six comparisons are the machine's own, in
 generic code too, so `nan <= nan` is false as IEEE 754 has it. For every
@@ -315,7 +337,7 @@ A block `{ ... }` holds statements, optionally followed by a final expression.
 | `var name = expr`            | binds a variable that can be assigned to                  |
 | `name = expr`                | assigns to a `var`                                        |
 | `expr[index] = expr`         | stores into an `Array` or `Bytes`; sets a key of a `Map`  |
-| `expr.field = expr`          | stores into a record                                      |
+| `expr.field = expr`          | stores into a struct                                      |
 | `expr`                       | evaluates `expr` and discards the value                   |
 
 - A name is in scope from the end of its own `let` or `var` to the end of the
@@ -373,7 +395,7 @@ converted implicitly. Postfix forms bind tighter than unary ones, so `-x.hex()`
 means `-(x.hex())`.
 
 Operands, arguments and elements are evaluated left to right. The fields of a
-record are evaluated in the order they are written.
+struct are evaluated in the order they are written.
 
 ### Other forms
 
@@ -385,8 +407,8 @@ record are evaluated in the order they are written.
 | `Type::name` `module.Type::name`       | a function or variable of a type; see [Extensions](#extensions) |
 | `self`                                 | in a function that takes it, the value it was called on      |
 | `.name` `.name(a, b)`                  | `self.name` and `self.name(a, b)`                            |
-| `Ctor` `Ctor(a, b)`                    | a value of an algebraic data type                            |
-| `Name { field: a, field: b }`          | a record; every field, in any order                          |
+| `Ctor` `Ctor(a, b)`                    | a value of a union                            |
+| `Name { field: a, field: b }`          | a struct; every field, in any order                          |
 | `[a, b, c]`                            | an array                                                     |
 | `[k: v, k: v]` `[:]`                   | a map; see [Maps](#maps)                                     |
 | `fn(x, y) { body }`                    | a function value; see [Function values](#function-values)    |
@@ -421,7 +443,7 @@ all constructors of a type, or both `true` and `false`, cover everything, but
 only when what is inside each constructor pattern is a name or `_`. Anything
 subtler needs a final catch-all arm. Arms are tried in order.
 
-There are no patterns for floats, `Bytes`, arrays or records; a value of type
+There are no patterns for floats, `Bytes`, arrays or structs; a value of type
 `Bytes` cannot be matched on at all.
 
 ## Function values
@@ -511,7 +533,7 @@ Besides the [standard traits](#standard-traits), these are declared for
 every program and used without a module name:
 
 ```
-type Option<T> { None, Some(T) }
+union Option<T> { None, Some(T) }
 ```
 
 `T?` implements `Equatable` when `T` does, and `Printable` likewise, as `None` or

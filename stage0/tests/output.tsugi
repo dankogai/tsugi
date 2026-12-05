@@ -1,5 +1,5 @@
 // Writing files, standard error and the exit status.
-type Point { x: I64, y: I64 }
+struct Point { x: I64, y: I64 }
 
 extend Point: Printable {
   fn text(self): Bytes { self.x.text() ++ "," ++ self.y.text() }

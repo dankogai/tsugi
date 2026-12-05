@@ -2,9 +2,9 @@
 
 import list
 
-type Point { x: I64, y: I64 }
+struct Point { x: I64, y: I64 }
 
-type Shape {
+union Shape {
   Dot(Point),
   Rect(Point, Point),
 }

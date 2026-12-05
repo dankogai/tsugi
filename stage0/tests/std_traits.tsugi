@@ -1,7 +1,7 @@
 // The standard traits behind `==`, `<` and `print`.
-type Point { x: I64, y: I64 }
-type Suit { Clubs, Hearts, Spades }
-type List<T> { Nil, Cons(T, List<T>) }
+struct Point { x: I64, y: I64 }
+union Suit { Clubs, Hearts, Spades }
+union List<T> { Nil, Cons(T, List<T>) }
 
 extend Point: Equatable {
   fn equals(self, b: Point): Bool { self.x == b.x && self.y == b.y }

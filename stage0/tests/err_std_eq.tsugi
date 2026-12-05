@@ -1,2 +1,2 @@
-type P { x: I64 }
+struct P { x: I64 }
 fn main() { print(P { x: 1 } == P { x: 1 }); }

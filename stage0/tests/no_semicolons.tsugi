@@ -1,6 +1,6 @@
 // A line end ends a statement; `;` is only needed between two on one line.
-type Point { x: I64, y: I64 }
-type Shape { Dot, Box(I64, I64) }
+struct Point { x: I64, y: I64 }
+union Shape { Dot, Box(I64, I64) }
 
 trait Named {
   fn name(self): Bytes

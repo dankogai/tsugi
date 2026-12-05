@@ -2,7 +2,7 @@
 // printf("%.17g") does: decimal, with enough digits that none are lost.
 // `x.hex` is the same number as a hex float, the sign always written.
 
-type Vec { x: F64, y: F64 }
+struct Vec { x: F64, y: F64 }
 
 fn dot(a: Vec, b: Vec): F64 {
   a.x * b.x + a.y * b.y

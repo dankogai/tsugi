@@ -1,4 +1,4 @@
-type P { x: I64 }
+struct P { x: I64 }
 extend P { fn f(self): I64 { 1 } }
 extend P { fn f(self): I64 { 2 } }
 fn main() { }

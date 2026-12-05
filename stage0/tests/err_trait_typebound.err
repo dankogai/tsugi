@@ -1,1 +1,1 @@
-err_trait_typebound.tsugi:2:11: error: a type's parameters cannot have bounds
+err_trait_typebound.tsugi:2:12: error: a type's parameters cannot have bounds

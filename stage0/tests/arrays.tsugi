@@ -1,6 +1,6 @@
 // Bytes, arrays, and the operations they share.
 
-type List<T> { Nil, Cons(T, List<T>) }
+union List<T> { Nil, Cons(T, List<T>) }
 
 fn sum(xs: [I64], i: I64): I64 {
   if i == xs.count { 0 } else { xs[i] + sum(xs, i + 1) }

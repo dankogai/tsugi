@@ -1,15 +1,15 @@
 // Mutually recursive types, nullary constructors and nested patterns.
-type List {
+union List {
   Nil,
   Cons(I64, List),
 }
 
-type Tree {
+union Tree {
   Leaf,
   Node(Tree, I64, Tree),
 }
 
-type Shape {
+union Shape {
   Circle(I64),
   Rect(I64, I64),
   Named(Bytes, Shape),

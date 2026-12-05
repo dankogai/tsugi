@@ -1,0 +1,1 @@
+err_enum_extend.tsugi:2:1: error: `Printable` is already implemented for `Signal`

@@ -1,5 +1,5 @@
 // Arrays that grow, and maps.
-type Point { x: I64, y: I64 }
+struct Point { x: I64, y: I64 }
 
 extend Point: Equatable {
   fn equals(self, b: Point): Bool { self.x == b.x && self.y == b.y }

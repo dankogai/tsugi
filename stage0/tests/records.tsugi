@@ -1,19 +1,19 @@
 // Records: types with named fields.
 
-type Point { x: I64, y: I64 }
+struct Point { x: I64, y: I64 }
 
-type Pair<A, B> { first: A, second: B }
+struct Pair<A, B> { first: A, second: B }
 
-type Shape {
+union Shape {
   Circle(Point, I64),
   Segment(Point, Point),
 }
 
-type Counter { count: I64, name: Bytes, history: [I64] }
+struct Counter { count: I64, name: Bytes, history: [I64] }
 
 // A record can refer to itself through an ADT.
-type Tree { Leaf, Node(Branch) }
-type Branch { left: Tree, value: I64, right: Tree }
+union Tree { Leaf, Node(Branch) }
+struct Branch { left: Tree, value: I64, right: Tree }
 
 fn add(a: Point, b: Point): Point {
   Point { x: a.x + b.x, y: a.y + b.y }

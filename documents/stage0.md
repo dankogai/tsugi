@@ -67,9 +67,11 @@ operators. It needs no symbol table, because the case of a name's first
 letter says whether it is a type or a value. Three points of lookahead keep
 the grammar unambiguous:
 
-- `Name {` starts a record only when followed by `field :`.
+- `Name {` starts a struct only when followed by `field :`.
 - `module.Name` is a qualified type or constructor; `value.name` is a field.
-- A `type` body starting with a lower-case name is a record.
+- `struct`, `union` and `enum` say what kind of type follows. For an `enum`
+  the parser writes the four standard extensions as source text, lexes it
+  and puts the tokens next in line, so nothing later knows the difference.
 
 ## Names and modules
 
@@ -158,12 +160,12 @@ work list. Nothing unreachable is emitted.
 | `Bool`        | `i32`, 0 or 1                                                     |
 | `Bytes`       | `(ref $Bytes)`, a GC array of `i8`                                |
 | `[T]`    | a GC struct of a GC array of `T`'s representation and the number of its elements in use |
-| record        | a GC struct with one mutable field per field                      |
-| ADT           | a GC struct type per constructor, each a subtype of the ADT's     |
+| struct        | a GC struct with one mutable field per field                      |
+| union           | a GC struct type per constructor, each a subtype of the union's     |
 | function      | a GC struct whose first field is a reference to the code          |
 | nothing       | no value at all                                                   |
 
-- **ADTs.** `type T { A, B(I64) }` becomes an empty struct type `$T` and
+- **Unions.** `union T { A, B(I64) }` becomes an empty struct type `$T` and
   final subtypes `$T.A` and `$T.B`. Constructing is `struct.new`; matching is
   `ref.test` and `ref.cast`.
 - **Closures.** A function type `fn(A): R` becomes a struct type holding a
@@ -195,7 +197,7 @@ to that extension's function instead.
 | function `f`                       | `$f`                                     |
 | function `f` of module `m`         | `$m.f`                                   |
 | `length` at `Int64`                | `$length<Int64>`                         |
-| ADT, and its constructor `C`       | `$T`, `$T.C`                             |
+| union, and its constructor `C`       | `$T`, `$T.C`                             |
 | function type                      | `$fn<A\|B:R>`, code type `$fn<A\|B:R>.code` |
 | `text` of `Point`, of a `List<Bool>` | `$Point::text`, `$List::text<Bool>`    |
 | lambda number 0 inside `$f`        | `$f%fn0`, and `$f%fn0.env` if it captures |

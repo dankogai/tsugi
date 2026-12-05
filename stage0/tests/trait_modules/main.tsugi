@@ -1,6 +1,6 @@
 import shapes
 
-type Square { side: I64 }
+struct Square { side: I64 }
 
 // Another module's trait, implemented here for a type of this file.
 extend Square: shapes.Area {

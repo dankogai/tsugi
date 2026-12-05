@@ -1,0 +1,2 @@
+enum Shape { Dot, Box(I64, I64) }
+fn main() {}

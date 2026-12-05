@@ -1,0 +1,2 @@
+union Point { x: I64 }
+fn main() {}

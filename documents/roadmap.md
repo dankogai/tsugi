@@ -21,11 +21,13 @@ compiler cannot do without.
   something to iterate over), and `for` loops, ranges and iterators on it.
 - Properties with a getter and a setter, as in Swift, read and assigned
   like fields: `x.count` is the first property, and is built in.
+- `type Name = Type`, another name for an existing type. The word is
+  already reserved for it.
 - More on arrays: inserting and removing in the middle, sorting, searching.
-- Sets, and `Hashable` for `Float64`, `Option`, records and ADTs without writing
+- Sets, and `Hashable` for `Float64`, `Option`, structs and unions without writing
   it out.
-- Deriving `Equatable`, `Comparable` and `Printable` for records and
-  algebraic data types.
+- Deriving `Equatable`, `Comparable` and `Printable` for structs and
+  unions.
 - More of traits: default bodies, traits with type parameters, parent
   traits, generic functions inside a trait, one `extend` for several traits,
   and two traits that ask one type for the same name.
@@ -35,7 +37,7 @@ compiler cannot do without.
 - Trait values, where the extension is chosen at run time.
 - A Unicode `String`: code points, validation, conversion to and from
   `Bytes`.
-- Record patterns in `match`, and constructors with named fields.
+- Struct patterns in `match`, and constructors with named fields.
 - Full exhaustiveness checking. Nested patterns currently need a catch-all
   arm.
 - `Unit` as a type argument, so that a lambda returning nothing can be passed

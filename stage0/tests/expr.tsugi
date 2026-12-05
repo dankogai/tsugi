@@ -1,5 +1,5 @@
 // The sketch that started stage0: an ADT and a recursive evaluator.
-type Expr {
+union Expr {
   Num(I64),
   Add(Expr, Expr),
   Neg(Expr),

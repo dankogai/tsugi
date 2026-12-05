@@ -111,7 +111,7 @@ extend Array<T: Printable>: Printable {
 // ---- Option, and reading input ----
 
 // A value that may be missing.
-type Option<T> { None, Some(T) }
+union Option<T> { None, Some(T) }
 
 extend Option<T: Equatable>: Equatable {
   fn equals(self, b: T?): Bool {
@@ -195,7 +195,7 @@ extend Array<T: Hashable>: Hashable {
 // until an empty slot. At most half the slots are ever taken, so there is
 // always an empty one. Removed entries keep their slots until the table is
 // next rebuilt.
-type Map<K, V> {
+struct Map<K, V> {
   allKeys: [K],
   allValues: [V],
   live: [Bool],

@@ -1,0 +1,1 @@
+err_union_field.tsugi:1:15: error: expected a constructor name, found `x`

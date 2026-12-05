@@ -1,5 +1,5 @@
 // A file's own names win over the standard ones.
-type Option { None, Some(I64), Many }
+union Option { None, Some(I64), Many }
 
 fn args(): I64 { 7 }
 

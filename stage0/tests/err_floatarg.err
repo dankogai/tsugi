@@ -1,0 +1,1 @@
+err_floatarg.tsugi:2:15: error: argument 1 of `float` must be Int or Bytes, found Bool

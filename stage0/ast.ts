@@ -37,6 +37,7 @@ export function fail(pos: Pos, message: string): never {
 export type Type =
   | { k: "int" }
   | { k: "bool" }
+  | { k: "float" }
   | { k: "bytes" }
   | { k: "unit" }
   | { k: "array"; elem: Type }
@@ -47,6 +48,7 @@ export type Type =
 
 export const INT: Type = { k: "int" };
 export const BOOL: Type = { k: "bool" };
+export const FLOAT: Type = { k: "float" };
 export const BYTES: Type = { k: "bytes" };
 export const UNIT: Type = { k: "unit" };
 
@@ -87,6 +89,8 @@ export function showType(t: Type): string {
       return "Int";
     case "bool":
       return "Bool";
+    case "float":
+      return "Float";
     case "bytes":
       return "Bytes";
     case "array":
@@ -150,6 +154,8 @@ export type Expr =
   & (
     | { k: "int"; text: string }
     | { k: "bool"; value: boolean }
+    // bits: the IEEE 754 binary64 pattern, as a signed decimal integer
+    | { k: "float"; bits: string }
     | { k: "str"; value: string }
     // A variable is either a local or, when `fn` is set by the checker, a
     // top-level function used as a value at type arguments `targs`.

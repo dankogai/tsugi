@@ -59,15 +59,25 @@ deno task test                            # golden tests in tests/
 | File         | Role                                                   |
 | ------------ | ------------------------------------------------------ |
 | `lexer.ts`   | source text to tokens                                  |
+| `float.ts`   | float literals to their exact bit patterns             |
 | `parser.ts`  | tokens to AST (`ast.ts`), recursive descent            |
 | `check.ts`   | name resolution, type inference, match exhaustiveness  |
 | `emit.ts`    | checked AST to WAT: monomorphization, closure lifting  |
-| `runtime.ts` | hand-written WAT prelude: `Bytes`, `print` via WASI     |
+| `runtime.ts` | hand-written WAT prelude: `print`, hex float text      |
 | `compile.ts` | module loading, the pipeline, a minimal WASI host      |
 
 ### What the language has so far
 
-- `Int` (64-bit), `Bool`
+- `Int` (64-bit), `Bool`; integer literals may be hex (`0xff`)
+- `Float` (64-bit IEEE 754), with `+ - * /` and comparisons. `Int` and
+  `Float` never mix: convert with `float(n)` and `int(x)` (which drops the
+  fraction and traps on NaN or a value out of range)
+- float literals in decimal (`1.5`, `6.02e23`) or as C hex floats
+  (`0x1.8p1`, hex digits then a power of two), rounded to nearest, ties to even
+- floats as text use the format of C's `printf("%a")`, such as `0x1.8p+1`,
+  `-0x1p-3`, `0x0.0000000000001p-1022`, `inf`, `nan`: `print(x)` and `hex(x)`
+  write it and `float(text)` reads it back, bit for bit. Text that is not a
+  hex float reads as `nan`
 - `Bytes`, a sequence of bytes. A literal such as `"次"` is the UTF-8
   encoding of its text (three bytes here), and `\xNN` writes any byte. There
   is deliberately no `String` yet: the name is reserved for a Unicode-aware
@@ -77,7 +87,7 @@ deno task test                            # golden tests in tests/
   `Bytes`), `slice(x, from, to)` and `a ++ b`. A bad index or range traps
 - `array(n, fn(i) { ... })` builds an array from its indices, and
   `bytes(xs)` turns an `Array<Int>` of byte values into `Bytes`
-- `==` and `!=` on `Int`, `Bool` and `Bytes`
+- `==` and `!=` on `Int`, `Bool`, `Float` and `Bytes`
 - mutation: `var x = 0;` declares a variable that `x = x + 1;` can assign
   to (`let` stays immutable), and `xs[i] = v;` stores into an `Array` or
   `Bytes`. Those two are references: assigning through one name is seen
@@ -104,7 +114,7 @@ deno task test                            # golden tests in tests/
 - blocks, `if`/`else` and `match` as expressions
 - ADTs with positional fields; nested, literal and wildcard patterns
 - arithmetic, comparison and short-circuit boolean operators
-- `print` for `Int`, `Bool` and `Bytes` (written out as they are)
+- `print` for `Int`, `Bool`, `Float` and `Bytes` (written out as they are)
 
 ### Not yet
 
@@ -118,9 +128,10 @@ deno task test                            # golden tests in tests/
 - noticing that `while true { ... }` never falls through: a function that
   ends in one still needs a final value or `return`
 - a Unicode `String` (code points, validation, conversion to and from
-  `Bytes`); ordering (`<`) and equality beyond `Int`, `Bool` and `Bytes`
+  `Bytes`); ordering (`<`) on `Bytes`, and equality on arrays, records and ADTs
 - record patterns in `match`, and constructors with named fields
 - private declarations (everything in a module is visible to its importers),
   nested module paths, and importing names so they can be used unqualified
-- floating-point numbers
+- decimal text for floats at run time (printing `0.1` as `0.1`, or reading
+  it); `%` and math functions such as `sqrt` on `Float`
 - full exhaustiveness checking: nested patterns currently need a catch-all arm

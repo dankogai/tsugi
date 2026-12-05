@@ -1,0 +1,1 @@
+err_hexfloat.tsugi:2:9: error: a hex float needs an exponent, as in `0x1.8p0`

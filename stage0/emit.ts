@@ -3,6 +3,7 @@
 // Representation:
 //   Int     i64
 //   Bool    i32
+//   Float   f64
 //   Bytes   (ref $Bytes), a GC array of i8
 //   Array   (ref $Array<T>), a GC array of T's representation
 //   record  (ref $T), a struct with one mutable field per field
@@ -82,6 +83,8 @@ function mangle(t: Type): string {
       return "Int";
     case "bool":
       return "Bool";
+    case "float":
+      return "Float";
     case "bytes":
       return "Bytes";
     case "array":
@@ -118,6 +121,19 @@ const INT_OPS: Record<string, string> = {
   ">=": "i64.ge_s",
   "==": "i64.eq",
   "!=": "i64.ne",
+};
+
+const FLOAT_OPS: Record<string, string> = {
+  "+": "f64.add",
+  "-": "f64.sub",
+  "*": "f64.mul",
+  "/": "f64.div",
+  "<": "f64.lt",
+  "<=": "f64.le",
+  ">": "f64.gt",
+  ">=": "f64.ge",
+  "==": "f64.eq",
+  "!=": "f64.ne",
 };
 
 export function emit(program: Program, info: Info): string {
@@ -204,6 +220,7 @@ export function emit(program: Program, info: Info): string {
   function valType(t: Type): string {
     if (t.k === "int") return "i64";
     if (t.k === "bool") return "i32";
+    if (t.k === "float") return "f64";
     return "(ref " + heapType(t) + ")";
   }
 
@@ -444,6 +461,9 @@ export function emit(program: Program, info: Info): string {
           return "(i64.const " + e.text + ")";
         case "bool":
           return "(i32.const " + (e.value ? 1 : 0) + ")";
+        case "float":
+          // Spelled as bits so that no decimal text has to round-trip.
+          return "(f64.reinterpret_i64 (i64.const " + e.bits + "))";
         case "str":
           return stringLit(e.value);
         case "var": {
@@ -476,11 +496,22 @@ export function emit(program: Program, info: Info): string {
           if (e.direct === "bytes") {
             return "(call " + helper(ty, "from") + args + ")";
           }
-          if (e.direct !== "print") {
+          if (!["print", "float", "int", "hex"].includes(e.direct)) {
             const targs = e.targs!.map((t) => subst(t, w.env));
             return "(call " + fnRef(e.direct, targs, e.pos) + args + ")";
           }
           const t = typeOf(e.args[0]);
+          if (e.direct === "float") {
+            return t.k === "int"
+              ? "(f64.convert_i64_s" + args + ")"
+              : "(call $%rt.float_parse" + args + ")";
+          }
+          // Traps on NaN and on anything outside the range of Int.
+          if (e.direct === "int") return "(i64.trunc_f64_s" + args + ")";
+          if (e.direct === "hex") return "(call $%rt.float_hex" + args + ")";
+          if (t.k === "float") {
+            return "(call $%rt.print_bytes (call $%rt.float_hex" + args + "))";
+          }
           if (t.k === "int") return "(call $%rt.print_int" + args + ")";
           if (t.k === "bytes") return "(call $%rt.print_bytes" + args + ")";
           return "(call $%rt.print_bytes (if (result (ref $Bytes))" + args +
@@ -560,6 +591,9 @@ export function emit(program: Program, info: Info): string {
           return "(call " + helper(typeOf(e.e), "get") + " " + expr(e.e) +
             " " + expr(e.i) + ")";
         case "unary":
+          if (e.op === "-" && ty.k === "float") {
+            return "(f64.neg " + expr(e.e) + ")";
+          }
           if (e.op === "-") return "(i64.sub (i64.const 0) " + expr(e.e) + ")";
           return "(i32.eqz " + expr(e.e) + ")";
         case "binary": {
@@ -584,6 +618,9 @@ export function emit(program: Program, info: Info): string {
           if (typeOf(e.l).k === "bool") {
             return "(" + (e.op === "==" ? "i32.eq" : "i32.ne") + " " + l +
               " " + r + ")";
+          }
+          if (typeOf(e.l).k === "float") {
+            return "(" + FLOAT_OPS[e.op] + " " + l + " " + r + ")";
           }
           return "(" + INT_OPS[e.op] + " " + l + " " + r + ")";
         }

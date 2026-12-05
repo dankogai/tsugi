@@ -15,6 +15,7 @@ import {
   BYTES,
   type Expr,
   fail,
+  FLOAT,
   type FnDecl,
   INT,
   type Module,
@@ -62,8 +63,17 @@ type Scope = { level: number; vars: Map<string, Binding> };
 
 // `String` is held back for a Unicode-aware string type that does not exist
 // yet; until then text is `Bytes`.
-const BUILTIN_TYPES = ["Int", "Bool", "Bytes", "Array", "String"];
-const BUILTIN_FNS = ["print", "len", "slice", "array", "bytes"];
+const BUILTIN_TYPES = ["Int", "Bool", "Float", "Bytes", "Array", "String"];
+const BUILTIN_FNS = [
+  "print",
+  "len",
+  "slice",
+  "array",
+  "bytes",
+  "float",
+  "int",
+  "hex",
+];
 const NO_STRING = "there is no `String` type yet; use `Bytes`";
 const INT_MAX = 9223372036854775807n;
 
@@ -120,7 +130,8 @@ function unify(a: Type, b: Type): boolean {
     return unify(a.ret, b.ret);
   }
   if (a.k === "param" && b.k === "param") return a.name === b.name;
-  return a.k === b.k && (a.k === "int" || a.k === "bool" || a.k === "bytes" ||
+  return a.k === b.k && (a.k === "int" || a.k === "bool" || a.k === "float" ||
+    a.k === "bytes" ||
     a.k === "unit");
 }
 
@@ -208,6 +219,7 @@ function resolveType(
   } else if (tparams.includes(t.name)) ty = { k: "param", name: t.name };
   else if (t.name === "Int") ty = INT;
   else if (t.name === "Bool") ty = BOOL;
+  else if (t.name === "Float") ty = FLOAT;
   else if (t.name === "Bytes") ty = BYTES;
   else if (t.name === "String") fail(t.pos, NO_STRING);
   else if (t.name === "Array") {
@@ -459,6 +471,8 @@ function checkFn(f: FnDecl, info: Info) {
         return INT;
       case "bool":
         return BOOL;
+      case "float":
+        return FLOAT;
       case "str":
         return BYTES;
       case "var": {
@@ -539,7 +553,10 @@ function checkFn(f: FnDecl, info: Info) {
           if (t.k === "meta") {
             fail(e.args[0].pos, "cannot infer the type of this argument");
           }
-          if (t.k !== "int" && t.k !== "bool" && t.k !== "bytes") {
+          if (
+            t.k !== "int" && t.k !== "bool" && t.k !== "bytes" &&
+            t.k !== "float"
+          ) {
             fail(e.args[0].pos, "cannot print a value of type " + showType(t));
           }
           e.direct = name;
@@ -563,6 +580,28 @@ function checkFn(f: FnDecl, info: Info) {
           args(e.pos, "`array`", e.args, [INT, f]);
           e.direct = name;
           return { k: "array", elem };
+        }
+        // float(n) converts an Int; float(text) reads a hex float.
+        if (name === "float") {
+          if (e.args.length !== 1) fail(e.pos, "`float` takes 1 argument");
+          const t = prune(expr(e.args[0]));
+          if (t.k === "meta") {
+            fail(e.args[0].pos, "cannot infer the type of this argument");
+          }
+          if (t.k !== "int" && t.k !== "bytes") {
+            fail(
+              e.args[0].pos,
+              "argument 1 of `float` must be Int or Bytes, found " +
+                showType(t),
+            );
+          }
+          e.direct = name;
+          return FLOAT;
+        }
+        if (name === "int" || name === "hex") {
+          args(e.pos, "`" + name + "`", e.args, [FLOAT]);
+          e.direct = name;
+          return name === "int" ? INT : BYTES;
         }
         if (name === "bytes") {
           args(e.pos, "`bytes`", e.args, [{ k: "array", elem: INT }]);
@@ -666,8 +705,16 @@ function checkFn(f: FnDecl, info: Info) {
       }
       case "unary":
         if (e.op === "-") {
-          expect(e.e, INT, "operand of `-`");
-          return INT;
+          const t = prune(expr(e.e));
+          // With nothing else to go on, a number is an Int.
+          if (t.k === "meta") unify(t, INT);
+          else if (t.k !== "int" && t.k !== "float") {
+            fail(
+              e.e.pos,
+              "operand of `-` must be Int or Float, found " + showType(t),
+            );
+          }
+          return prune(t);
         }
         expect(e.e, BOOL, "operand of `!`");
         return BOOL;
@@ -685,7 +732,10 @@ function checkFn(f: FnDecl, info: Info) {
           if (t.k === "meta") {
             fail(e.pos, "cannot infer the operand type of `" + e.op + "`");
           }
-          if (t.k !== "int" && t.k !== "bool" && t.k !== "bytes") {
+          if (
+            t.k !== "int" && t.k !== "bool" && t.k !== "bytes" &&
+            t.k !== "float"
+          ) {
             fail(e.pos, "`" + e.op + "` is not defined for " + showType(t));
           }
           return BOOL;
@@ -695,9 +745,28 @@ function checkFn(f: FnDecl, info: Info) {
           expect(e.r, t, what);
           return t;
         }
-        expect(e.l, INT, what);
-        expect(e.r, INT, what);
-        return ["<", "<=", ">", ">="].includes(e.op) ? BOOL : INT;
+        // Arithmetic and ordering work on two Ints or two Floats; the two are
+        // never mixed, and never converted behind the programmer's back.
+        let l = prune(expr(e.l));
+        if (l.k === "meta") {
+          // The left operand does not say which: the right one decides, and
+          // if it cannot either, they are Ints.
+          const r = prune(expr(e.r));
+          if (r.k !== "float" && !unify(r, INT)) {
+            fail(e.r.pos, what + " must be Int or Float, found " + showType(r));
+          }
+          unify(l, r);
+          l = prune(l);
+        } else {
+          if (l.k !== "int" && l.k !== "float") {
+            fail(e.l.pos, what + " must be Int or Float, found " + showType(l));
+          }
+          expect(e.r, l, what);
+        }
+        if (e.op === "%" && l.k === "float") {
+          fail(e.pos, "`%` is not defined for Float");
+        }
+        return ["<", "<=", ">", ">="].includes(e.op) ? BOOL : l;
       }
       case "if": {
         expect(e.cond, BOOL, "`if` condition");

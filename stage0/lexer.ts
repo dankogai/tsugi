@@ -1,6 +1,15 @@
 import { fail, type Pos } from "./ast.ts";
+import { floatBits } from "./float.ts";
 
-export type TokKind = "int" | "str" | "lower" | "upper" | "kw" | "op" | "eof";
+export type TokKind =
+  | "int"
+  | "float"
+  | "str"
+  | "lower"
+  | "upper"
+  | "kw"
+  | "op"
+  | "eof";
 export type Tok = { k: TokKind; text: string; pos: Pos };
 
 const KEYWORDS = [
@@ -54,6 +63,9 @@ const OPS = [
 function isDigit(c: string): boolean {
   return c >= "0" && c <= "9";
 }
+function isHex(c: string): boolean {
+  return isDigit(c) || (c >= "a" && c <= "f") || (c >= "A" && c <= "F");
+}
 function isLower(c: string): boolean {
   return (c >= "a" && c <= "z") || c === "_";
 }
@@ -95,12 +107,53 @@ export function lex(src: string, file?: string): Tok[] {
     }
     const pos: Pos = { line, col, file };
     if (isDigit(c)) {
-      let j = i;
-      while (j < src.length && isDigit(src[j])) j++;
-      if (j < src.length && isIdent(src[j])) {
+      // Numbers: 42, 0x2a, 1.5, 1e9, 2.5e-3, and hex floats like 0x1.8p3,
+      // where the exponent after `p` is a power of two written in decimal.
+      // `at(k)` is "" past the end, which is no kind of digit.
+      const at = (k: number) => k < src.length ? src[k] : "";
+      const hex = c === "0" && (at(i + 1) === "x" || at(i + 1) === "X");
+      const digit = hex ? isHex : isDigit;
+      let float = false;
+      let j = hex ? i + 2 : i;
+      const start = j;
+      while (digit(at(j))) j++;
+      // A dot belongs to the number only if a digit follows it or, in a hex
+      // float, the exponent does: 0x1.p3 and 0x.8p3 are fine, as they are in C.
+      const exponent = hex && at(j) === "." && j > start &&
+        at(j + 1).toLowerCase() === "p";
+      if (at(j) === "." && (digit(at(j + 1)) || exponent)) {
+        float = true;
+        j++;
+        while (digit(at(j))) j++;
+      }
+      if (j === start) fail(pos, "`0x` needs hex digits after it");
+      const mark = hex ? "p" : "e";
+      if (at(j).toLowerCase() === mark) {
+        const sign = at(j + 1) === "+" || at(j + 1) === "-" ? 1 : 0;
+        if (isDigit(at(j + 1 + sign))) {
+          float = true;
+          j += 1 + sign;
+          while (isDigit(at(j))) j++;
+        }
+      } else if (hex && float) {
+        fail(pos, "a hex float needs an exponent, as in `0x1.8p0`");
+      }
+      if (isIdent(at(j))) {
         fail(pos, "identifier cannot start with a digit");
       }
-      toks.push({ k: "int", text: src.slice(i, j), pos });
+      const text = src.slice(i, j);
+      if (float) {
+        const bits = floatBits(text);
+        if (bits === undefined) fail(pos, "float literal is out of range");
+        toks.push({ k: "float", text: bits.toString(), pos });
+      } else {
+        // Hex integers are handed on in decimal.
+        toks.push({
+          k: "int",
+          text: hex ? BigInt(text).toString() : text,
+          pos,
+        });
+      }
       advance(j - i);
       continue;
     }

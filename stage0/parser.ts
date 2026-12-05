@@ -247,6 +247,10 @@ export function parse(toks: Tok[], modName: string): Program {
       i++;
       return { k: "int", pos, text: t.text };
     }
+    if (t.k === "float") {
+      i++;
+      return { k: "float", pos, bits: t.text };
+    }
     if (t.k === "str") {
       i++;
       return { k: "str", pos, value: t.text };

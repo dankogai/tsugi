@@ -1,0 +1,116 @@
+// Float: 64-bit IEEE 754. It is written, read and printed as a hex float,
+// the format of C's printf("%a"), which shows every bit and loses none.
+
+type Vec { x: Float, y: Float }
+
+fn dot(a: Vec, b: Vec): Float {
+  a.x * b.x + a.y * b.y
+}
+
+fn sum(xs: Array<Float>): Float {
+  var total = 0.0;
+  var i = 0;
+  while i < len(xs) {
+    total = total + xs[i];
+    i = i + 1;
+  }
+  total
+}
+
+// Newton's method.
+fn sqrt(x: Float): Float {
+  var guess = x;
+  var i = 0;
+  while i < 60 {
+    guess = (guess + x / guess) / 2.0;
+    i = i + 1;
+  }
+  guess
+}
+
+fn is_nan(x: Float): Bool {
+  x != x
+}
+
+fn main() {
+  // Decimal literals.
+  print(1.0);
+  print(0.5);
+  print(0.1);
+  print(-2.5);
+  print(1e3);
+  print(6.02214076e23);
+  print(1.5E-3);
+  print(0.0);
+  print(-0.0);
+
+  // Hex float literals: hex digits, then `p` and a power of two.
+  print(0x1p0);
+  print(0x1.8p1);
+  print(0xAp-1);
+  print(0x.8p1);
+  print(0X1.P4);
+  print(0x1.921fb54442d18p+1);
+  print(0x1.fffffffffffffp1023);
+  print(0x0.0000000000001p-1022);
+  print(0x1p-1074);
+  // More digits than fit are rounded to nearest, ties to even.
+  print(0x1.00000000000008p0);
+  print(0x1.00000000000018p0);
+  print(0x1.000000000000080001p0);
+
+  // Hex integers came along for the ride.
+  print(0xff + 0x10);
+
+  // Arithmetic and comparison.
+  print(0.1 + 0.2);
+  print(0.1 + 0.2 == 0.3);
+  print(1.0 / 3.0);
+  print(7.0 - 0.5 * 4.0);
+  print(-(1.5));
+  print(1.5 < 2.5);
+  print(2.5 >= 2.5);
+  print(sqrt(2.0));
+  print(sum([0.25, 0.5, 0.125]));
+  print(dot(Vec { x: 1.0, y: 2.0 }, Vec { x: 3.0, y: 4.0 }));
+  let half = fn(x) { x / 2.0 };
+  print(half(3.0));
+
+  // Infinities and NaN.
+  print(1.0 / 0.0);
+  print(-1.0 / 0.0);
+  print(0.0 / 0.0);
+  print(is_nan(0.0 / 0.0));
+  print(0x1.fffffffffffffp1023 * 2.0);
+
+  // To and from Int.
+  print(float(3));
+  print(float(-7) / 2.0);
+  print(int(2.75));
+  print(int(-2.75));
+  print(int(1e18));
+  print(float(9007199254740993));
+
+  // To and from text.
+  let text = hex(0.1);
+  print(text);
+  print(len(text));
+  print(float(text) == 0.1);
+  print(float("0x1.8p+1"));
+  print(float("-0x1p-3"));
+  print(float("0XA.8P0"));
+  print(float("0x.1"));
+  print(float("0x1.00000000000018p0"));
+  print(float("0x1p+1024"));
+  print(float("0x1p-1075"));
+  print(float("0x1.8p-1075"));
+  print(float("inf"));
+  print(float("-inf"));
+  print(float("nan"));
+  print(float(hex(-0.0)));
+  // Anything that is not a hex float reads as nan.
+  print(float("1.5"));
+  print(float("0x1.8p"));
+  print(float("0x1p0 "));
+  print(float(""));
+}

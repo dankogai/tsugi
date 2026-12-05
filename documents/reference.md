@@ -174,6 +174,51 @@ Which impl a call uses is decided from the types alone, at compile time. If
 the types do not settle it, as in a bare `zero()`, an annotation is needed:
 `let z: F64 = zero();`.
 
+### Standard traits
+
+Three traits are part of the language. They and their functions are used
+without a module name, in every file:
+
+```
+trait Eq   { fn eq(a: Self, b: Self): Bool; }
+trait Ord  { fn lt(a: Self, b: Self): Bool; }
+trait Show { fn show(x: Self): Bytes; }
+```
+
+| Written    | Means                 |
+| ---------- | --------------------- |
+| `a == b`   | `eq(a, b)`            |
+| `a != b`   | `!eq(a, b)`           |
+| `a < b`    | `lt(a, b)`            |
+| `a > b`    | `lt(b, a)`            |
+| `a <= b`   | `!lt(b, a)`           |
+| `a >= b`   | `!lt(a, b)`           |
+| `print(x)` | writing out `show(x)` |
+
+The operands are evaluated once each, left first, whichever way round `lt`
+is then called.
+
+These types implement them from the start:
+
+| Type                  | `Eq`                     | `Ord`                                         | `Show`                              |
+| --------------------- | ------------------------ | --------------------------------------------- | ----------------------------------- |
+| `Int64`               | yes                      | yes                                           | decimal                             |
+| `Float64`             | `nan` equals nothing     | `nan` is neither below nor above anything     | as C's `%.17g`                      |
+| `Bool`                | yes                      | `false < true`                                | `true`, `false`                     |
+| `Bytes`               | same bytes               | byte by byte; a prefix comes first            | the bytes themselves                |
+| `Array<T>`            | same length and elements | element by element; a prefix comes first      | `[a, b, c]`                         |
+
+`Array<T>` implements each trait when `T` does. Records and algebraic data
+types implement none until the program says how.
+
+On `Int64` and `Float64` all six comparisons are the machine's own, in
+generic code too, so `nan <= nan` is false as IEEE 754 has it. For every
+other type `<=` and `>=` are defined by `lt` as above, which for an array
+holding a `nan` makes them true where `<` is false.
+
+A file may declare a trait or function of its own with one of these names;
+within that file the name then means the file's own.
+
 ## Statements
 
 A block `{ ... }` holds statements, optionally followed by a final expression.
@@ -206,8 +251,8 @@ From loosest to tightest binding:
 | --------------------------- | ------------------------------------ | ----------------------------- |
 | `\|\|`                      | `Bool`                               | right side only if needed     |
 | `&&`                        | `Bool`                               | right side only if needed     |
-| `==` `!=`                   | `Int64`, `Float64`, `Bool`, `Bytes`  | same level as the next row    |
-| `<` `<=` `>` `>=`           | `Int64`, `Float64`                   | comparisons do not chain      |
+| `==` `!=`                   | any type with [`Eq`](#standard-traits) | same level as the next row  |
+| `<` `<=` `>` `>=`           | any type with [`Ord`](#standard-traits) | comparisons do not chain   |
 | `+` `-`                     | `Int64`, `Float64`                   |                               |
 | `++`                        | `Bytes`, `Array<T>`                  | concatenation; level of `+`   |
 | `*` `/`                     | `Int64`, `Float64`                   |                               |
@@ -308,18 +353,17 @@ decides what they mean:
 
 - `len(x)`, `slice(x, a, b)`, `x[i]`, `a ++ b`
 - `x.name`
-- `print(x)`, `F64(x)`
-- `==` and `!=`
+- `F64(x)`
 
 When the compiler cannot tell, it says so and an annotation fixes it. An
-arithmetic operator whose operands are otherwise unknown takes them to be
-`Int64`.
+arithmetic or ordering operator whose operands are otherwise unknown takes
+them to be `Int64`.
 
 ## Built-in functions
 
 | Function            | Argument                | Result      | Does                                                         |
 | ------------------- | ----------------------- | ----------- | ------------------------------------------------------------ |
-| `print(x)`          | number, `Bool`, `Bytes` | nothing     | writes `x` and a newline to standard output                  |
+| `print(x)`          | any type with `Show`    | nothing     | writes `show(x)` and a newline to standard output            |
 | `len(x)`            | `Bytes` or `Array<T>`   | `Int64`     | the number of bytes or elements                              |
 | `slice(x, a, b)`    | `Bytes` or `Array<T>`   | the same    | a new sequence of elements `a` up to but not including `b`   |
 | `array(n, f)`       | `Int64`, `fn(I64): T`   | `Array<T>`  | `[f(0), f(1), ..., f(n-1)]`, computed in that order          |
@@ -331,7 +375,8 @@ arithmetic operator whose operands are otherwise unknown takes them to be
 And one built-in property: `x.hex`, for a `Float64`, is `x` as hex float text.
 
 `print` writes an `Int64` in decimal, a `Bool` as `true` or `false`, a
-`Float64` as C's `%.17g`, and `Bytes` exactly as they are.
+`Float64` as C's `%.17g`, `Bytes` exactly as they are, and anything else as
+its [`Show`](#standard-traits) impl has it.
 
 These names cannot be redefined, though a local variable may hide one. They
 are not values: `print` can be called but not passed.

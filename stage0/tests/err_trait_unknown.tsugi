@@ -1,2 +1,2 @@
-fn f<T: Show>(x: T) { }
+fn f<T: Printable>(x: T) { }
 fn main() { }

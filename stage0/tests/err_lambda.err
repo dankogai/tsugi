@@ -1,1 +1,1 @@
-err_lambda.tsugi:2:25: error: cannot infer the type of this argument
+err_lambda.tsugi:2:25: error: cannot infer a type here; add a type annotation

@@ -511,6 +511,9 @@ export function emit(program: Program, info: Info): string {
           if (e.direct === "bytes") {
             return "(call " + helper(ty, "from") + args + ")";
           }
+          if (e.direct === "%float_bits") {
+            return "(i64.reinterpret_f64" + args + ")";
+          }
           if (e.direct !== "print") {
             const targs = e.targs!.map((t) => subst(t, w.env));
             return "(call " + fnRef(e.direct, targs, e.pos) + args + ")";
@@ -524,6 +527,11 @@ export function emit(program: Program, info: Info): string {
           }
           if (t.k === "int") return "(call $%rt.print_int" + args + ")";
           if (t.k === "bytes") return "(call $%rt.print_bytes" + args + ")";
+          if (t.k !== "bool") {
+            // Everything else is printed as its `Show` impl has it.
+            return "(call $%rt.print_bytes (call " +
+              fnRef("core.show", [t], e.pos) + args + "))";
+          }
           return "(call $%rt.print_bytes (if (result (ref $Bytes))" + args +
             " (then " + stringLit("true") + ") (else " + stringLit("false") +
             ")))";
@@ -633,6 +641,26 @@ export function emit(program: Program, info: Info): string {
           }
           if (e.op === "++") {
             return "(call " + helper(ty, "concat") + " " + l + " " + r + ")";
+          }
+          const lt = typeOf(e.l);
+          const equality = e.op === "==" || e.op === "!=";
+          const ordering = [">", "<", "<=", ">="].includes(e.op);
+          const simple = lt.k === "int" || lt.k === "float" ||
+            (equality && (lt.k === "bool" || lt.k === "bytes"));
+          if ((equality || ordering) && !simple) {
+            // Not a machine comparison: the type's `Eq` or `Ord` impl, or
+            // for the other orderings core's functions built on `lt`.
+            const fns: Record<string, string> = {
+              "==": "core.eq",
+              "!=": "core.eq",
+              "<": "core.lt",
+              ">": "core.gt",
+              "<=": "core.le",
+              ">=": "core.ge",
+            };
+            const call = "(call " + fnRef(fns[e.op], [lt], e.pos) + " " + l +
+              " " + r + ")";
+            return e.op === "!=" ? "(i32.eqz " + call + ")" : call;
           }
           if (typeOf(e.l).k === "bytes") {
             const eq = "(call " + helper(typeOf(e.l), "eq") + " " + l + " " +

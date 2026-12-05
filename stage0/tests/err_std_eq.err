@@ -1,0 +1,1 @@
+err_std_eq.tsugi:2:30: error: `P` does not implement `Eq`

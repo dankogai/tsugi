@@ -1,0 +1,2 @@
+impl Show for I64 { fn show(n: I64): Bytes { "n" } }
+fn main() { }

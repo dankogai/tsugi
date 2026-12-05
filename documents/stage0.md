@@ -108,6 +108,13 @@ been checked and the types are known, each duty is settled: a type parameter
 needs the bound declared, any other type needs an impl, whose own bounds
 become duties on the type's arguments.
 
+**Operators and `print`** are duties too: `a == b` records that the operands'
+type must implement `core.Eq`, an ordering `core.Ord`, `print(x)`
+`core.Show`. The emitter, which sees concrete types, emits an instruction
+for numbers, `Bool` and `Bytes` and a call to the impl for everything else.
+A bare name that the module does not define itself falls back to a standard
+trait or one of its functions.
+
 **Exhaustiveness** is checked shallowly, as described in
 [reference.md](reference.md#patterns).
 
@@ -196,7 +203,8 @@ through one page of scratch memory:
 | 16..     | the output buffer; `print` of an integer builds its digits here |
 | 64..     | where `.hex` assembles its text               |
 
-**`core.tsugi`** holds the parts written in tsugi: printing a float in
+**`core.tsugi`** holds the parts written in tsugi: the standard traits `Eq`,
+`Ord` and `Show` with their impls for the built-in types, printing a float in
 decimal, and reading one from text. Both need exact arithmetic on integers of
 hundreds of digits, which is far easier to write and to check in tsugi than
 in WebAssembly text. It is also the first tsugi code the compiler depends on.

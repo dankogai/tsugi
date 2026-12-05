@@ -329,6 +329,73 @@ settled by the type of `x` when the program is compiled. The impl for
 `List<T>` covers every list whose elements can be shown, and asking for
 `show` of a list of something else is a compile error.
 
+### The standard traits
+
+Three traits come with the language, and three familiar things are written
+in terms of them:
+
+| Trait  | Its function                  | Behind                    |
+| ------ | ----------------------------- | ------------------------- |
+| `Eq`   | `eq(a: Self, b: Self): Bool`  | `==` and `!=`             |
+| `Ord`  | `lt(a: Self, b: Self): Bool`  | `<`, `>`, `<=` and `>=`   |
+| `Show` | `show(x: Self): Bytes`        | `print`                   |
+
+Numbers, `Bool`, `Bytes` and arrays of them already implement all three.
+Implement them for a type of your own and the operators and `print` work on
+it, and on arrays of it.
+
+```tsugi
+type Version { major: I64, minor: I64 }
+
+impl Eq for Version {
+  fn eq(a: Version, b: Version): Bool {
+    a.major == b.major && a.minor == b.minor
+  }
+}
+
+impl Ord for Version {
+  fn lt(a: Version, b: Version): Bool {
+    if a.major != b.major { a.major < b.major } else { a.minor < b.minor }
+  }
+}
+
+impl Show for Version {
+  fn show(v: Version): Bytes { show(v.major) ++ "." ++ show(v.minor) }
+}
+
+fn largest<T: Ord>(xs: Array<T>): T {
+  var best = xs[0];
+  var i = 1;
+  while i < len(xs) {
+    if xs[i] > best { best = xs[i]; }
+    i = i + 1;
+  }
+  best
+}
+
+fn main() {
+  let old = Version { major: 1, minor: 9 };
+  let new = Version { major: 1, minor: 10 };
+  print(new);
+  print(old < new);
+  print([old, new] == [old, new]);
+  print(largest([old, new]));
+  print(largest(["fig", "pear", "apple"]));
+  print("v" ++ show(new));
+}
+```
+
+```text
+1.10
+true
+true
+1.10
+pear
+v1.10
+```
+
+`show` is also how a number becomes text: `show(42)` is `"42"`.
+
 ## Functions as values
 
 Functions can be passed, returned and stored. A lambda is written with `fn`

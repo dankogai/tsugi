@@ -245,6 +245,13 @@ function typeParams(tparams: TypeParam[], info: Info, mod: Module): string[] {
 
 function traitName(info: Info, mod: Module, ref: TraitRef): string {
   const full = fullName(mod, ref.mod, ref.name, ref.pos);
+  // The standard traits, which live in `core`, need no module name.
+  if (
+    ref.mod === undefined && !info.traits.has(full) &&
+    info.traits.has("core." + ref.name)
+  ) {
+    return "core." + ref.name;
+  }
   if (!info.traits.has(full)) {
     fail(ref.pos, "unknown trait `" + ref.name + "`");
   }
@@ -431,7 +438,12 @@ export function check(program: Program): Info {
   }
   // Impls. Each method is an ordinary function under a name of its own,
   // generic in the impl's type parameters.
-  for (const d of program.impls) {
+  // core's come first, so that a second impl of a standard trait is
+  // reported where the program wrote it.
+  const impls = program.impls.filter((d) => d.mod.name === "core").concat(
+    program.impls.filter((d) => d.mod.name !== "core"),
+  );
+  for (const d of impls) {
     const trait = traitName(info, d.mod, d.trait);
     const tparams = typeParams(d.tparams, info, d.mod);
     const bounds = boundsOf(d.tparams, info, d.mod);
@@ -666,11 +678,23 @@ function checkFn(f: FnDecl, info: Info) {
     }
   }
 
+  // The full name of the function written as a bare `name`: this module's,
+  // or failing that a function of one of the standard traits in `core`.
+  function own(name: string): string {
+    const full = qualify(mod.name, name);
+    if (
+      !info.fns.has(full) && info.fns.get("core." + name)?.method !== undefined
+    ) {
+      return "core." + name;
+    }
+    return full;
+  }
+
   // The full name of the top-level function that `e` names, if it is written
   // as one: a name that is not a local, or `module.name`. Locals shadow both.
   function global(e: Expr): string | undefined {
     if (e.k === "var" && lookup(e.name) === undefined) {
-      return BUILTIN_FNS.includes(e.name) ? e.name : qualify(mod.name, e.name);
+      return BUILTIN_FNS.includes(e.name) ? e.name : own(e.name);
     }
     if (
       e.k === "field" && e.e.k === "var" && lookup(e.e.name) === undefined &&
@@ -750,7 +774,7 @@ function checkFn(f: FnDecl, info: Info) {
           return b.ty;
         }
         // Not a local: a top-level function used as a value.
-        const full = qualify(mod.name, e.name);
+        const full = own(e.name);
         const f = info.fns.get(full);
         if (f === undefined) fail(e.pos, "unknown variable `" + e.name + "`");
         const targs = instantiate(f, e.pos);
@@ -816,18 +840,20 @@ function checkFn(f: FnDecl, info: Info) {
         const name = global(e.callee);
         if (name === "print") {
           if (e.args.length !== 1) fail(e.pos, "`print` takes 1 argument");
-          const t = prune(expr(e.args[0]));
-          if (t.k === "meta") {
-            fail(e.args[0].pos, "cannot infer the type of this argument");
-          }
-          if (
-            t.k !== "int" && t.k !== "bool" && t.k !== "bytes" &&
-            t.k !== "float"
-          ) {
-            fail(e.args[0].pos, "cannot print a value of type " + showType(t));
-          }
+          // Anything with a `Show` impl can be printed.
+          duties.push({
+            trait: "core.Show",
+            ty: expr(e.args[0]),
+            pos: e.args[0].pos,
+          });
           e.direct = name;
           return UNIT;
+        }
+        // Only for core.tsugi: the bits of a Float64.
+        if (name === "core.float_bits") {
+          args(e.pos, "`float_bits`", e.args, [FLOAT]);
+          e.direct = "%float_bits";
+          return INT;
         }
         if (name === "len" || name === "slice") {
           const n = name === "len" ? 1 : 3;
@@ -999,16 +1025,16 @@ function checkFn(f: FnDecl, info: Info) {
         if (e.op === "==" || e.op === "!=") {
           const l = expr(e.l);
           expect(e.r, l, what);
-          const t = prune(l);
-          if (t.k === "meta") {
-            fail(e.pos, "cannot infer the operand type of `" + e.op + "`");
-          }
-          if (
-            t.k !== "int" && t.k !== "bool" && t.k !== "bytes" &&
-            t.k !== "float"
-          ) {
-            fail(e.pos, "`" + e.op + "` is not defined for " + showType(t));
-          }
+          duties.push({ trait: "core.Eq", ty: l, pos: e.pos });
+          return BOOL;
+        }
+        if (["<", "<=", ">", ">="].includes(e.op)) {
+          // Any type with an `Ord` impl. If neither operand says which type
+          // that is, they are Ints.
+          const l = expr(e.l);
+          expect(e.r, l, what);
+          if (prune(l).k === "meta") unify(l, INT);
+          duties.push({ trait: "core.Ord", ty: l, pos: e.pos });
           return BOOL;
         }
         if (e.op === "++") {
@@ -1016,7 +1042,7 @@ function checkFn(f: FnDecl, info: Info) {
           expect(e.r, t, what);
           return t;
         }
-        // Arithmetic and ordering work on two Ints or two Floats; the two are
+        // Arithmetic works on two Ints or two Floats; the two are
         // never mixed, and never converted behind the programmer's back.
         let l = prune(expr(e.l));
         if (l.k === "meta") {
@@ -1043,7 +1069,7 @@ function checkFn(f: FnDecl, info: Info) {
         if (e.op === "%" && l.k === "float") {
           fail(e.pos, "`%` is not defined for Float64");
         }
-        return ["<", "<=", ">", ">="].includes(e.op) ? BOOL : l;
+        return l;
       }
       case "if": {
         expect(e.cond, BOOL, "`if` condition");

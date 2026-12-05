@@ -1,0 +1,1 @@
+err_std_twice.tsugi:1:1: error: `Show` is already implemented for `Int64`

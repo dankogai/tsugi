@@ -75,7 +75,7 @@ deno task test                            # golden tests in tests/
 | `check.ts`   | name resolution, type inference, traits, exhaustiveness |
 | `emit.ts`    | checked AST to WAT: monomorphization, closure lifting  |
 | `runtime.ts` | hand-written WAT prelude: `print`, `.hex`              |
-| `core.tsugi` | runtime written in tsugi: floats to and from text      |
+| `core.tsugi` | runtime in tsugi: standard traits, floats and text     |
 | `compile.ts` | module loading, the pipeline, a minimal WASI host      |
 
 ### What the language has so far
@@ -112,7 +112,12 @@ deno task test                            # golden tests in tests/
   `Bytes`), `slice(x, from, to)` and `a ++ b`. A bad index or range traps
 - `array(n, fn(i) { ... })` builds an array from its indices, and
   `bytes(xs)` turns an `Array<I64>` of byte values into `Bytes`
-- `==` and `!=` on `I64`, `Bool`, `F64` and `Bytes`
+- three standard traits: `Eq` behind `==` and `!=`, `Ord` behind `<`, `>`,
+  `<=` and `>=`, and `Show` behind `print`. Numbers, `Bool`, `Bytes` and
+  arrays of them implement all three (`"apple" < "pear"`,
+  `[1, 2] == [1, 2]`, `print([1.5, 2.5])`); a program's own types do once it
+  writes `impl Eq for Point { fn eq(a: Point, b: Point): Bool { ... } }`,
+  and likewise `lt` for `Ord` and `show` for `Show`. `show(42)` is `"42"`
 - mutation: `var x = 0;` declares a variable that `x = x + 1;` can assign
   to (`let` stays immutable), and `xs[i] = v;` stores into an `Array` or
   `Bytes`. Those two are references: assigning through one name is seen
@@ -145,7 +150,7 @@ deno task test                            # golden tests in tests/
 - blocks, `if`/`else` and `match` as expressions
 - ADTs with positional fields; nested, literal and wildcard patterns
 - arithmetic, comparison and short-circuit boolean operators
-- `print` for `I64`, `Bool`, `F64` and `Bytes` (written out as they are)
+- `print` for anything with `Show`; `Bytes` are written out as they are
 
 ### Not yet
 
@@ -153,15 +158,15 @@ deno task test                            # golden tests in tests/
   passed where `fn(A): B` is expected; take `fn(A)` instead
 - recursive lambdas (a `let` cannot refer to itself)
 - more of traits: default bodies, traits with type parameters, parent
-  traits, `x.method()` calls, trait values chosen at run time, and standard
-  traits behind `==`, `<` and `print`
+  traits, `x.method()` calls, trait values chosen at run time, and deriving
+  the standard traits for records and ADTs
 - `for` loops, ranges and iterators
 - a `var` inside a function value: closures capture by value, so a `var`
   has to be copied into a `let` before a lambda can use it
 - noticing that `while true { ... }` never falls through: a function that
   ends in one still needs a final value or `return`
 - a Unicode `String` (code points, validation, conversion to and from
-  `Bytes`); ordering (`<`) on `Bytes`, and equality on arrays, records and ADTs
+  `Bytes`)
 - record patterns in `match`, and constructors with named fields
 - private declarations (everything in a module is visible to its importers),
   nested module paths, and importing names so they can be used unqualified

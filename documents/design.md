@@ -96,6 +96,21 @@ nothing else about.
   cover all their arguments. So which impl applies never depends on where
   the question is asked, and the compiler never has to choose between two.
 
+## Operators are trait functions
+
+`==` is `eq` of the trait `Eq`, `<` is `lt` of `Ord`, and `print` writes what
+`show` of `Show` returns.
+
+- One rule covers built-in and declared types, and generic code says what it
+  needs in the usual way: `T: Ord`.
+- Each trait has a single function, because traits have no default bodies
+  yet. `Ord` asks only for `lt` and the other three orderings follow from it.
+- Nothing is derived. Two records are equal when the program says so, not
+  when their fields happen to be; an impl is a few lines and leaves no doubt.
+- It costs nothing on the types the machine compares itself: where the type
+  is a number, `Bool` or `Bytes`, the compiler emits the instruction, in each
+  copy of a generic function as well.
+
 ## Closures capture by value
 
 A function value is a small GC struct: a reference to its code, and a copy of

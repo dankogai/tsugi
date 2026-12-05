@@ -5,12 +5,10 @@ each section is rough priority.
 
 ## The compiler in tsugi
 
-Self-hosting is the first real milestone. The language is ready for it, and
-the translation of stage0 has begun in `compiler/`:
-
-- done: the lexer, with float literals read by `F64(text)`; the syntax
-  tree and the parser; loading a program's modules; the checker
-- next: the emitter and the runtime prelude
+Self-hosting is the first real milestone, and the translation of stage0 in
+`compiler/` is whole: the lexer, the parser, the loading of modules, the
+checker, the emitter and the runtime prelude. It writes the same WAT as
+stage0 for every program, its own source included.
 
 What it still wants from outside itself:
 

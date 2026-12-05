@@ -1,12 +1,18 @@
 // Tests of the compiler written in tsugi, in ../compiler. Each part of it is
 // checked against the part of stage0 it is a translation of: that the two
-// lexers give the same tokens, the two parsers the same syntax tree, and the
-// two checkers the same checked program, or the same error, for every tsugi
-// source in the repository.
+// lexers give the same tokens, the two parsers the same syntax tree, the two
+// checkers the same checked program, and the two emitters the same WAT, or
+// the same error, for every tsugi source in the repository.
 
 import { CompileError } from "./ast.ts";
 import { check } from "./check.ts";
-import { compileToWasm, formatError, load, run } from "./compile.ts";
+import {
+  compileToWasm,
+  compileToWat,
+  formatError,
+  load,
+  run,
+} from "./compile.ts";
 import { dump, dumpInfo } from "./dump.ts";
 import { lex, type TokKind } from "./lexer.ts";
 import { parse } from "./parser.ts";
@@ -64,6 +70,11 @@ function checked(file: string): string {
   const program = load(file, read);
   const info = check(program);
   return dump(program) + dumpInfo(info);
+}
+
+// And `tsugi wat FILE`.
+function wat(file: string): string {
+  return compileToWat(file, read);
 }
 
 type Result = { out: string; err: string; status: number };
@@ -150,4 +161,9 @@ Deno.test(
 Deno.test(
   "compiler: checker agrees with stage0 on " + files.length + " files",
   () => agree("check", checked),
+);
+
+Deno.test(
+  "compiler: emitter agrees with stage0 on " + files.length + " files",
+  () => agree("wat", wat),
 );

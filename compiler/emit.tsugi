@@ -1,0 +1,1328 @@
+// Checked tree -> WAT text. No optimization.
+//
+// Representation:
+//   Int64   i64
+//   Bool    i32
+//   Float64 f64
+//   Bytes   (ref $Bytes), a GC array of i8
+//   Array   (ref $Array<T>), a struct of a GC array of T's representation
+//           ($Array<T>.data) and how many of its elements are in use, so
+//           that an array can grow
+//   struct  (ref $T), a struct with one mutable field per field
+//   union T (ref $T); each constructor C is a final subtype $T.C whose
+//           fields are the constructor's arguments. Matching is ref.test.
+//   fn      (ref $F), a closure: a struct whose field 0 is the code. The
+//           code takes the closure itself as an extra first parameter. A
+//           lambda that captures variables allocates a subtype of $F with
+//           one more field per captured value; its code casts the closure
+//           back to that subtype and copies the fields into locals.
+//   Unit    no value at all
+//
+// Generics are monomorphized: starting from `main`, every distinct
+// instantiation of a generic function or type that is reached gets its own
+// copy, named like `$length<Int64>` or `$Pair<Int64|Bytes>`. Nothing that is
+// unreachable from `main` is emitted.
+//
+// Reference-typed locals are declared nullable (wasm needs a default value)
+// and read back through ref.as_non_null.
+//
+// What is written depends on the order things are first met in, so the
+// order of every step here is the order stage0 takes them in.
+
+import ast
+import check
+import runtime
+
+// Present on lambdas. `fnType` is the wasm closure type the lambda is used
+// as; `shape` is what it allocates, which differs when it captures.
+struct Closure { fnType: Bytes, shape: Bytes, captures: [ast.Capture] }
+
+// One wasm function still to be emitted: an instance of a top-level
+// function, or a lambda lifted out of one. `root` is the top-level instance
+// this code belongs to; it prefixes lambda names.
+struct Work {
+  name: Bytes,
+  root: Bytes,
+  env: [Bytes: ast.Type],
+  params: [ast.Capture],
+  ret: ast.Type,
+  body: ast.Expr,
+  closure: Closure? = None,
+}
+
+// A field of a concrete struct type.
+struct Field { name: Bytes, ty: ast.Type }
+
+// A string literal as a data segment.
+struct Str { id: Bytes, len: I64, data: Bytes }
+
+// Instantiations nested deeper than this are taken to be runaway
+// polymorphic recursion, which monomorphization cannot compile.
+let maxTypeDepth = 32
+
+// The checker left something as it should not be: the compiler is wrong.
+fn stop(message: Bytes) {
+  eprint("the emitter met what it should not: " ++ message)
+  exit(70)
+}
+
+fn bug<T>(message: Bytes): T {
+  stop(message)
+  exit(70)
+}
+
+fn larger(a: I64, b: I64): I64 { if a > b { a } else { b } }
+
+fn depth(t: ast.Type): I64 {
+  var d = 0
+  match t {
+    ast.ArrayTy(elem) => { d = depth(elem) }
+    ast.AdtTy(_, args) => {
+      for a in args { d = larger(d, depth(a)) }
+    }
+    ast.FnTy(params, ret) => {
+      for p in params { d = larger(d, depth(p)) }
+      d = larger(d, depth(ret))
+    }
+    _ => { return 0 }
+  }
+  d + 1
+}
+
+// The name of a concrete type, usable inside a WAT identifier.
+fn mangle(t: ast.Type): Bytes {
+  match t {
+    ast.IntTy => "Int64",
+    ast.BoolTy => "Bool",
+    ast.FloatTy => "Float64",
+    ast.BytesTy => "Bytes",
+    ast.ArrayTy(elem) => "Array<" ++ mangle(elem) ++ ">",
+    ast.UnitTy => "Unit",
+    ast.AdtTy(name, args) => name ++ mangleArgs(args),
+    ast.FnTy(params, ret) => {
+      "fn<" ++ "|".join(mangleAll(params)) ++ ":" ++ mangle(ret) ++ ">"
+    }
+    _ => bug("type is not concrete: " ++ ast.kind(t)),
+  }
+}
+
+fn mangleAll(ts: [ast.Type]): [Bytes] {
+  let out: [Bytes] = []
+  for t in ts { out.push(mangle(t)) }
+  out
+}
+
+fn mangleArgs(args: [ast.Type]): Bytes {
+  if args.count == 0 { "" } else { "<" ++ "|".join(mangleAll(args)) ++ ">" }
+}
+
+fn isRef(t: ast.Type): Bool {
+  let k = ast.kind(t)
+  k == "bytes" || k == "array" || k == "adt" || k == "fn"
+}
+
+// The parts of a type of a known sort.
+fn adtName(t: ast.Type): Bytes {
+  match t {
+    ast.AdtTy(name, _) => name,
+    _ => bug("not a struct or union"),
+  }
+}
+
+fn adtArgs(t: ast.Type): [ast.Type] {
+  match t {
+    ast.AdtTy(_, args) => args,
+    _ => bug("not a struct or union"),
+  }
+}
+
+fn elemOf(t: ast.Type): ast.Type {
+  match t {
+    ast.ArrayTy(elem) => elem,
+    _ => bug("not an array"),
+  }
+}
+
+fn paramsOf(t: ast.Type): [ast.Type] {
+  match t {
+    ast.FnTy(params, _) => params,
+    _ => bug("not a function"),
+  }
+}
+
+fn retOf(t: ast.Type): ast.Type {
+  match t {
+    ast.FnTy(_, ret) => ret,
+    _ => bug("not a function"),
+  }
+}
+
+let intOps: [Bytes: Bytes] = [
+  "+": "i64.add",
+  "-": "i64.sub",
+  "*": "i64.mul",
+  "/": "i64.div_s",
+  "%": "i64.rem_s",
+  "<": "i64.lt_s",
+  "<=": "i64.le_s",
+  ">": "i64.gt_s",
+  ">=": "i64.ge_s",
+  "==": "i64.eq",
+  "!=": "i64.ne",
+]
+
+let floatOps: [Bytes: Bytes] = [
+  "+": "f64.add",
+  "-": "f64.sub",
+  "*": "f64.mul",
+  "/": "f64.div",
+  "<": "f64.lt",
+  "<=": "f64.le",
+  ">": "f64.gt",
+  ">=": "f64.ge",
+  "==": "f64.eq",
+  "!=": "f64.ne",
+]
+
+// The functions that compare what the machine cannot: the type's
+// `Equatable` or `Comparable` extension, or for the other orderings core's
+// functions built on `less`.
+let compareFns: [Bytes: Bytes] = [
+  "==": "core.Equatable::equals",
+  "!=": "core.Equatable::equals",
+  "<": "core.Comparable::less",
+  ">": "core.gt",
+  "<=": "core.le",
+  ">=": "core.ge",
+]
+
+let hexDigits = "0123456789abcdef"
+
+fn bit(value: Bool): Bytes { if value { "1" } else { "0" } }
+
+fn localGet(local: Bytes, t: ast.Type): Bytes {
+  let g = "(local.get " ++ local ++ ")"
+  if isRef(t) { "(ref.as_non_null " ++ g ++ ")" } else { g }
+}
+
+// A top-level variable. Like a local it is nullable if a reference, and
+// null until its initializer has run.
+fn globalGet(name: Bytes, t: ast.Type): Bytes {
+  let g = "(global.get $" ++ name ++ ")"
+  if isRef(t) { "(ref.as_non_null " ++ g ++ ")" } else { g }
+}
+
+fn fieldType(fields: [Field], name: Bytes): ast.Type {
+  for f in fields {
+    if f.name == name { return f.ty }
+  }
+  bug("no field " ++ name)
+}
+
+// How many times `part` is in `text`.
+fn occurrences(text: Bytes, part: Bytes): I64 {
+  var n = 0
+  var i = 0
+  while i + part.count <= text.count {
+    if text.slice(i, i + part.count) == part { n += 1 }
+    i += 1
+  }
+  n
+}
+
+// Bytes is a GC array. An Array is a struct around one, of which only the
+// first `size` elements count. `h` is the type itself and `d` the GC
+// array's type.
+struct Seq { h: Bytes, d: Bytes, isArray: Bool, getOp: Bytes }
+
+extend Seq {
+  // The GC array of `x`.
+  fn data(self, x: Bytes): Bytes {
+    if .isArray { "(struct.get " ++ .h ++ " 0 " ++ x ++ ")" } else { x }
+  }
+
+  fn size(self, x: Bytes): Bytes {
+    if .isArray {
+      "(struct.get " ++ .h ++ " 1 " ++ x ++ ")"
+    } else {
+      "(array.len " ++ x ++ ")"
+    }
+  }
+
+  // A value made of a GC array that is all in use.
+  fn whole(self, x: Bytes): Bytes {
+    if .isArray {
+      "(struct.new " ++ .h ++ " " ++ x ++ " (array.len " ++ x ++ "))"
+    } else {
+      x
+    }
+  }
+
+  fn at(self, arr: Bytes, i: Bytes): Bytes {
+    "(" ++ .getOp ++ .d ++ " " ++ .data(arr) ++ " " ++ i ++ ")"
+  }
+}
+
+// What is being made of the whole program. The lists are work lists:
+// entries are appended as they are first referred to.
+//   decls     every function by its full name
+//   envTypes  closure structs of capturing lambdas, already rendered
+//   wrappers  functions that adapt a top-level function to the closure
+//             convention
+//   funcRefs  every function named by a ref.func; wasm wants them declared
+//   helpers   operations on Bytes and on each array type: wasm functions
+//             written out on first use, named like `$Bytes.concat` or
+//             `$Array<Int64>.get`
+//   strings   string literals, which become passive data segments, one
+//             per distinct value
+struct Emitter {
+  info: check.Info,
+  decls: [Bytes: ast.FnDecl] = [:],
+  work: [Work] = [],
+  fnSeen: [Bytes: Bool] = [:],
+  types: [ast.Type] = [],
+  typeSeen: [Bytes: Bool] = [:],
+  envTypes: [Bytes] = [],
+  wrappers: [Bytes: Bytes] = [:],
+  funcRefs: [Bytes] = [],
+  helpers: [Bytes: Bytes] = [:],
+  strings: [Bytes: Str] = [:],
+}
+
+extend Emitter {
+  // The wasm name of function `name` at type arguments `targs`.
+  fn fnRef(self, name: Bytes, targs: [ast.Type], pos: ast.Pos): Bytes {
+    let sig = ast.sure(.info.fns[name])
+    // A trait's function is whichever extension fits the type `Self` is
+    // here. The checker has made sure there is one.
+    if let method = sig.method {
+      let mine = targs[0]
+      let key = check.implKey(method.forTrait, ast.sure(ast.typeHead(mine)))
+      let impl = ast.sure(.info.impls[key])
+      let given: [ast.Type] = match mine {
+        ast.AdtTy(_, args) => args,
+        ast.ArrayTy(elem) => [elem],
+        _ => [],
+      }
+      let implArgs: [ast.Type] = []
+      for p in impl.tparams {
+        implArgs.push(given[ast.indexOf(impl.args, p)])
+      }
+      return .fnRef(ast.sure(impl.methods[method.short]), implArgs, pos)
+    }
+    let wasmName = "$" ++ name ++ mangleArgs(targs)
+    if !.fnSeen.has(wasmName) {
+      for t in targs {
+        if depth(t) > maxTypeDepth {
+          ast.fail(
+            pos,
+            "`" ++ name ++ "` is instantiated at ever-growing types",
+          )
+        }
+      }
+      .fnSeen[wasmName] = true
+      let decl = ast.sure(.decls[name])
+      let env = ast.bind(sig.tparams, targs)
+      let params: [ast.Capture] = []
+      for i in 0 ..< decl.params.count {
+        params.push(ast.Capture {
+          local: decl.params[i].local,
+          ty: ast.subst(sig.params[i], env),
+        })
+      }
+      .work.push(Work {
+        name: wasmName,
+        root: wasmName,
+        env: env,
+        params: params,
+        ret: ast.subst(sig.ret, env),
+        body: decl.body,
+      })
+    }
+    wasmName
+  }
+
+  // A closure value standing for the top-level function `name`.
+  fn fnValue(self, name: Bytes, targs: [ast.Type], pos: ast.Pos): Bytes {
+    let target = .fnRef(name, targs, pos)
+    let sig = ast.sure(.info.fns[name])
+    let env = ast.bind(sig.tparams, targs)
+    let params = ast.substAll(sig.params, env)
+    let ret = ast.subst(sig.ret, env)
+    let fnType = .heapType(ast.FnTy(params: params, ret: ret))
+    let wrapper = target ++ "%clo"
+    if !.wrappers.has(wrapper) {
+      var header = "(func " ++ wrapper ++ " (type " ++ fnType ++ ".code)" ++
+        " (param $%clo (ref " ++ fnType ++ "))"
+      var call = "(call " ++ target
+      for i in 0 ..< params.count {
+        header ++= " (param $%" ++ i.text() ++ " " ++ .valType(params[i]) ++
+          ")"
+        call ++= " (local.get $%" ++ i.text() ++ ")"
+      }
+      .wrappers[wrapper] = "  " ++ header ++ .result(ret) ++ "\n    " ++
+        call ++ "))"
+      .funcRefs.push(wrapper)
+    }
+    "(struct.new " ++ fnType ++ " (ref.func " ++ wrapper ++ "))"
+  }
+
+  fn heapType(self, t: ast.Type): Bytes {
+    if ast.kind(t) == "bytes" { return "$Bytes" }
+    let name = "$" ++ mangle(t)
+    if !.typeSeen.has(name) {
+      // Twice the function limit, so that a runaway function is reported
+      // as such rather than through the types its instances mention.
+      if ast.kind(t) == "adt" && depth(t) > 2 * maxTypeDepth {
+        let adt = ast.sure(.info.adts[adtName(t)])
+        ast.fail(
+          adt.pos,
+          "`" ++ adtName(t) ++ "` contains itself at ever-growing types",
+        )
+      }
+      .typeSeen[name] = true
+      .types.push(t)
+    }
+    name
+  }
+
+  fn valType(self, t: ast.Type): Bytes {
+    let k = ast.kind(t)
+    if k == "int" { return "i64" }
+    if k == "bool" { return "i32" }
+    if k == "float" { return "f64" }
+    "(ref " ++ .heapType(t) ++ ")"
+  }
+
+  fn localType(self, t: ast.Type): Bytes {
+    if isRef(t) { "(ref null " ++ .heapType(t) ++ ")" } else { .valType(t) }
+  }
+
+  fn result(self, t: ast.Type): Bytes {
+    if ast.kind(t) == "unit" { "" } else { " (result " ++ .valType(t) ++ ")" }
+  }
+
+  // The field types of constructor `ctor` in the concrete union type `t`.
+  fn fieldTypes(self, t: ast.Type, ctor: Bytes): [ast.Type] {
+    let adt = ast.sure(.info.adts[adtName(t)])
+    let env = ast.bind(adt.params, adtArgs(t))
+    ast.substAll(ast.sure(.info.ctors[ctor]).fields, env)
+  }
+
+  // The wasm struct of constructor `ctor` (a full name) in union type `t`.
+  fn ctorStruct(self, t: ast.Type, ctor: Bytes): Bytes {
+    .heapType(t) ++ "." ++ ast.sure(.info.ctors[ctor]).short
+  }
+
+  // The fields of the concrete struct type `t`, in declaration order.
+  fn recordFields(self, t: ast.Type): [Field] {
+    let adt = ast.sure(.info.adts[adtName(t)])
+    let env = ast.bind(adt.params, adtArgs(t))
+    let out: [Field] = []
+    for f in adt.fields {
+      out.push(Field { name: f.name, ty: ast.subst(f.ty, env) })
+    }
+    out
+  }
+
+  fn fieldIndex(self, t: ast.Type, name: Bytes): I64 {
+    let fields = .recordFields(t)
+    for i in 0 ..< fields.count {
+      if fields[i].name == name { return i }
+    }
+    -1
+  }
+
+  // The name of the function that does `op` on the type `t`, which is
+  // written out the first time it is asked for.
+  fn helper(self, t: ast.Type, op: Bytes): Bytes {
+    let h = .heapType(t)
+    let name = h ++ "." ++ op
+    if .helpers.has(name) { return name }
+    .helpers[name] = ""
+    let ref = "(ref " ++ h ++ ")"
+    let a = "(local.get $a)"
+    let b = "(local.get $b)"
+    let isBytes = ast.kind(t) == "bytes"
+    let isArray = ast.kind(t) == "array"
+    let s = Seq {
+      h: h,
+      d: if isArray { h ++ ".data" } else { h },
+      isArray: isArray,
+      getOp: if isBytes { "array.get_u " } else { "array.get " },
+    }
+    let d = s.d
+    let empty = s.whole("(array.new_fixed " ++ d ++ " 0)")
+    // How an element sits in the array, and how it travels outside it.
+    let stored = if isArray { .valType(elemOf(t)) } else { "i32" }
+    let passed = if isArray { .valType(elemOf(t)) } else { "i64" }
+    let lines: [Bytes] = []
+    if op == "set" {
+      lines.push("(func " ++ name ++ " (param $a " ++ ref ++
+        ") (param $i i64) (param $v " ++ passed ++ ")")
+      lines.push("(if (i64.ge_u (local.get $i) (i64.extend_i32_u " ++
+        s.size(a) ++ ")) (then (unreachable)))")
+      if isBytes {
+        lines.push(
+          "(if (i64.gt_u (local.get $v) (i64.const 255)) (then (unreachable)))",
+        )
+      }
+      let value = if isBytes {
+        "(i32.wrap_i64 (local.get $v))"
+      } else {
+        "(local.get $v)"
+      }
+      lines.push("(array.set " ++ d ++ " " ++ s.data(a) ++
+        " (i32.wrap_i64 (local.get $i)) " ++ value ++ "))")
+    } else if op == "get" {
+      let elem = s.at(a, "(i32.wrap_i64 (local.get $i))")
+      let out = if isArray { .valType(elemOf(t)) } else { "i64" }
+      lines.push("(func " ++ name ++ " (param $a " ++ ref ++
+        ") (param $i i64) (result " ++ out ++ ")")
+      lines.push("(if (i64.ge_u (local.get $i) (i64.extend_i32_u " ++
+        s.size(a) ++ ")) (then (unreachable)))")
+      lines.push(if isBytes {
+        "(i64.extend_i32_u " ++ elem ++ "))"
+      } else {
+        elem ++ ")"
+      })
+    } else if op == "slice" {
+      lines.push("(func " ++ name ++ " (param $a " ++ ref ++
+        ") (param $from i64) (param $to i64) (result " ++ ref ++ ")")
+      lines.push("(local $r (ref null " ++ d ++
+        ")) (local $n i32) (local $i i32)")
+      lines.push("(if (i64.gt_u (local.get $to) (i64.extend_i32_u " ++
+        s.size(a) ++ ")) (then (unreachable)))")
+      lines.push(
+        "(if (i64.gt_u (local.get $from) (local.get $to))" ++
+          " (then (unreachable)))",
+      )
+      lines.push("(local.set $i (i32.wrap_i64 (local.get $from)))")
+      lines.push(
+        "(local.set $n (i32.sub (i32.wrap_i64 (local.get $to))" ++
+          " (local.get $i)))",
+      )
+      lines.push("(if (i32.eqz (local.get $n)) (then (return " ++ empty ++
+        ")))")
+      lines.push("(local.set $r (array.new " ++ d ++ " " ++
+        s.at(a, "(local.get $i)") ++ " (local.get $n)))")
+      lines.push("(array.copy " ++ d ++ " " ++ d ++
+        " (local.get $r) (i32.const 0) " ++ s.data(a) ++
+        " (local.get $i) (local.get $n))")
+      lines.push(s.whole("(ref.as_non_null (local.get $r))") ++ ")")
+    } else if op == "concat" {
+      lines.push("(func " ++ name ++ " (param $a " ++ ref ++ ") (param $b " ++
+        ref ++ ") (result " ++ ref ++ ")")
+      lines.push("(local $r (ref null " ++ d ++
+        ")) (local $n i32) (local $m i32)")
+      lines.push("(local.set $n " ++ s.size(a) ++ ")")
+      lines.push("(local.set $m " ++ s.size(b) ++ ")")
+      lines.push(
+        "(if (i32.lt_u (i32.add (local.get $n) (local.get $m))" ++
+          " (local.get $n)) (then (unreachable)))",
+      )
+      // Always a new array, never an operand: arrays can be assigned to.
+      lines.push("(if (i32.eqz (i32.add (local.get $n) (local.get $m)))" ++
+        " (then (return " ++ empty ++ ")))")
+      lines.push("(local.set $r (array.new " ++ d ++ " (if (result " ++
+        stored ++ ") (local.get $n) (then " ++ s.at(a, "(i32.const 0)") ++
+        ") (else " ++ s.at(b, "(i32.const 0)") ++ "))" ++
+        " (i32.add (local.get $n) (local.get $m))))")
+      lines.push("(array.copy " ++ d ++ " " ++ d ++
+        " (local.get $r) (i32.const 0) " ++ s.data(a) ++
+        " (i32.const 0) (local.get $n))")
+      lines.push("(array.copy " ++ d ++ " " ++ d ++
+        " (local.get $r) (local.get $n) " ++ s.data(b) ++
+        " (i32.const 0) (local.get $m))")
+      lines.push(s.whole("(ref.as_non_null (local.get $r))") ++ ")")
+    } else if op == "make" {
+      // array(n, f): element i is f(i), computed in order.
+      let f = .heapType(ast.FnTy(params: [ast.IntTy], ret: elemOf(t)))
+      let first = "(call_ref " ++ f ++ ".code (local.get $f) (i64.const 0)" ++
+        " (struct.get " ++ f ++ " 0 (local.get $f)))"
+      let later = "(call_ref " ++ f ++ ".code (local.get $f) " ++
+        "(i64.extend_i32_u (local.get $i)) (struct.get " ++ f ++
+        " 0 (local.get $f)))"
+      lines.push("(func " ++ name ++ " (param $n i64) (param $f (ref " ++ f ++
+        ")) (result " ++ ref ++ ")")
+      lines.push("(local $r (ref null " ++ d ++ ")) (local $i i32)")
+      lines.push("(if (i64.gt_u (local.get $n) (i64.const 0x7fffffff))" ++
+        " (then (unreachable)))")
+      lines.push("(if (i64.eqz (local.get $n)) (then (return " ++ empty ++
+        ")))")
+      lines.push("(local.set $r (array.new " ++ d ++ " " ++ first ++
+        " (i32.wrap_i64 (local.get $n))))")
+      lines.push("(local.set $i (i32.const 1))")
+      lines.push("(block $done (loop $next")
+      lines.push(
+        "  (br_if $done (i32.ge_u (local.get $i)" ++
+          " (i32.wrap_i64 (local.get $n))))",
+      )
+      lines.push("  (array.set " ++ d ++ " (local.get $r) (local.get $i) " ++
+        later ++ ")")
+      lines.push("  (local.set $i (i32.add (local.get $i) (i32.const 1)))")
+      lines.push("  (br $next)))")
+      lines.push(s.whole("(ref.as_non_null (local.get $r))") ++ ")")
+    } else if op == "from" {
+      // bytes(xs): every element must already be a byte.
+      let ints = .heapType(ast.ArrayTy(elem: ast.IntTy))
+      lines.push("(func " ++ name ++ " (param $a (ref " ++ ints ++
+        ")) (result " ++ ref ++ ")")
+      lines.push("(local $r (ref null " ++ h ++
+        ")) (local $i i32) (local $x i64)")
+      lines.push("(local.set $r (array.new_default " ++ h ++ " (struct.get " ++
+        ints ++ " 1 " ++ a ++ ")))")
+      lines.push("(block $done (loop $next")
+      lines.push("  (br_if $done (i32.ge_u (local.get $i) (struct.get " ++
+        ints ++ " 1 " ++ a ++ ")))")
+      lines.push("  (local.set $x (array.get " ++ ints ++
+        ".data (struct.get " ++ ints ++ " 0 " ++ a ++ ") (local.get $i)))")
+      lines.push(
+        "  (if (i64.gt_u (local.get $x) (i64.const 255)) (then (unreachable)))",
+      )
+      lines.push("  (array.set " ++ h ++
+        " (local.get $r) (local.get $i) (i32.wrap_i64 (local.get $x)))")
+      lines.push("  (local.set $i (i32.add (local.get $i) (i32.const 1)))")
+      lines.push("  (br $next)))")
+      lines.push("(ref.as_non_null (local.get $r)))")
+    } else if op == "push" {
+      // Room is made by doubling, filled with the new element until used.
+      lines.push("(func " ++ name ++ " (param $a " ++ ref ++ ") (param $v " ++
+        stored ++ ")")
+      lines.push("(local $n i32) (local $r (ref null " ++ d ++ "))")
+      lines.push("(local.set $n " ++ s.size(a) ++ ")")
+      lines.push("(if (i32.eq (local.get $n) (array.len " ++ s.data(a) ++
+        ")) (then")
+      lines.push("  (if (i32.ge_u (local.get $n) (i32.const 0x40000000))" ++
+        " (then (unreachable)))")
+      lines.push("  (local.set $r (array.new " ++ d ++
+        " (local.get $v) (select" ++
+        " (i32.const 4) (i32.shl (local.get $n) (i32.const 1))" ++
+        " (i32.lt_u (local.get $n) (i32.const 2)))))")
+      lines.push("  (array.copy " ++ d ++ " " ++ d ++
+        " (local.get $r) (i32.const 0) " ++ s.data(a) ++
+        " (i32.const 0) (local.get $n))")
+      lines.push("  (struct.set " ++ h ++ " 0 " ++ a ++
+        " (ref.as_non_null (local.get $r)))))")
+      lines.push("(array.set " ++ d ++ " " ++ s.data(a) ++
+        " (local.get $n) (local.get $v))")
+      lines.push("(struct.set " ++ h ++ " 1 " ++ a ++
+        " (i32.add (local.get $n) (i32.const 1))))")
+    } else if op == "pop" {
+      lines.push("(func " ++ name ++ " (param $a " ++ ref ++ ") (result " ++
+        stored ++ ")")
+      lines.push("(local $n i32)")
+      lines.push("(local.set $n " ++ s.size(a) ++ ")")
+      lines.push("(if (i32.eqz (local.get $n)) (then (unreachable)))")
+      lines.push("(local.set $n (i32.sub (local.get $n) (i32.const 1)))")
+      lines.push("(struct.set " ++ h ++ " 1 " ++ a ++ " (local.get $n))")
+      lines.push("(array.get " ++ d ++ " " ++ s.data(a) ++
+        " (local.get $n)))")
+    } else if op == "eq" {
+      lines.push("(func " ++ name ++ " (param $a " ++ ref ++ ") (param $b " ++
+        ref ++ ") (result i32)")
+      lines.push("(local $i i32)")
+      lines.push("(if (i32.ne (array.len " ++ a ++ ") (array.len " ++ b ++
+        ")) (then (return (i32.const 0))))")
+      lines.push("(block $done (loop $next")
+      lines.push("  (br_if $done (i32.ge_u (local.get $i) (array.len " ++ a ++
+        ")))")
+      lines.push("  (if (i32.ne " ++ s.at(a, "(local.get $i)") ++ " " ++
+        s.at(b, "(local.get $i)") ++ ") (then (return (i32.const 0))))")
+      lines.push("  (local.set $i (i32.add (local.get $i) (i32.const 1)))")
+      lines.push("  (br $next)))")
+      lines.push("(i32.const 1))")
+    } else {
+      stop("unknown helper " ++ op)
+    }
+    .helpers[name] = "  " ++ "\n    ".join(lines)
+    name
+  }
+
+  fn stringLit(self, value: Bytes): Bytes {
+    if !.strings.has(value) {
+      var data = ""
+      for c in value {
+        data ++= "\\" ++ bytes([hexDigits[c / 16], hexDigits[c % 16]])
+      }
+      .strings[value] = Str {
+        id: "$str." ++ .strings.count.text(),
+        len: value.count,
+        data: data,
+      }
+    }
+    let s = ast.sure(.strings[value])
+    "(array.new_data $Bytes " ++ s.id ++ " (i32.const 0) (i32.const " ++
+      s.len.text() ++ "))"
+  }
+}
+
+// Labels of a loop around the code being emitted.
+struct Loop { brk: Bytes, cont: Bytes, name: Bytes? }
+
+// One wasm function being written. `loops` has the loops around where it
+// has got to, innermost last.
+struct Code {
+  em: Emitter,
+  w: Work,
+  locals: [Bytes] = [],
+  fresh: I64 = 0,
+  loops: [Loop] = [],
+}
+
+extend Code {
+  // The loop a `break` or `continue` means: the innermost, or the one named.
+  fn loop(self, name: Bytes?): Loop {
+    if let wanted = name {
+      var i = .loops.count - 1
+      while i >= 0 {
+        if let n = .loops[i].name {
+          if n == wanted { return .loops[i] }
+        }
+        i -= 1
+      }
+    }
+    .loops[.loops.count - 1]
+  }
+
+  // The concrete type of `e` in this instance.
+  fn typeOf(self, e: ast.Expr): ast.Type { ast.subst(ast.sure(e.ty), .w.env) }
+
+  // `%` cannot appear in a tsugi identifier, so these never collide.
+  fn temp(self, t: ast.Type): Bytes {
+    let name = "$%" ++ .fresh.text()
+    .fresh += 1
+    .locals.push("(local " ++ name ++ " " ++ .em.localType(t) ++ ")")
+    name
+  }
+
+  fn label(self, base: Bytes): Bytes {
+    let name = "$" ++ base ++ "%" ++ .fresh.text()
+    .fresh += 1
+    name
+  }
+
+  // One folded instruction that leaves the value of `e` (nothing for Unit).
+  fn expr(self, e: ast.Expr): Bytes {
+    let ty = .typeOf(e)
+    match e.node {
+      ast.IntExpr(text) => "(i64.const " ++ text ++ ")",
+      ast.BoolExpr(value) => "(i32.const " ++ bit(value) ++ ")",
+      // Spelled as bits so that no decimal text has to round-trip.
+      ast.FloatExpr(bits) => {
+        "(f64.reinterpret_i64 (i64.const " ++ bits ++ "))"
+      }
+      ast.StrExpr(value) => .em.stringLit(value),
+      ast.StaticExpr => bug("the checker replaces `Type::name`"),
+      ast.ForExpr => bug("the checker replaces `for`"),
+      ast.VarExpr(
+        local: local,
+        function: function,
+        targs: targs,
+        global: global,
+      ) => {
+        if let g = global { return globalGet(g, ty) }
+        if let f = function {
+          return .em.fnValue(f, ast.substAll(targs, .w.env), e.pos)
+        }
+        localGet("$" ++ ast.sure(local), ty)
+      }
+      ast.CallExpr(callee, args, direct, targs) => {
+        .call(e, ty, callee, args, direct, targs)
+      }
+      ast.LambdaExpr(
+        params: params,
+        body: body,
+        id: id,
+        captures: captures,
+      ) => {
+        .lambda(ty, params, body, id, captures)
+      }
+      ast.CtorExpr(args: args, ctor: ctor, conv: conv) => {
+        .ctor(e, ty, args, ctor, conv)
+      }
+      ast.RecordExpr(fields: fields) => .record(ty, fields),
+      ast.FieldExpr(
+        e: inner,
+        name: name,
+        function: function,
+        targs: targs,
+        global: global,
+      ) => {
+        if let g = global { return globalGet(g, ty) }
+        if let f = function {
+          return .em.fnValue(f, ast.substAll(targs, .w.env), e.pos)
+        }
+        let t = .typeOf(inner)
+        let h = .em.heapType(t)
+        "(struct.get " ++ h ++ " " ++ .em.fieldIndex(t, name).text() ++ " " ++
+          .expr(inner) ++ ")"
+      }
+      ast.ArrayExpr(elems) => {
+        let h = .em.heapType(ty)
+        var all = ""
+        for x in elems { all ++= " " ++ .expr(x) }
+        let n = elems.count.text()
+        "(struct.new " ++ h ++ " (array.new_fixed " ++ h ++ ".data " ++ n ++
+          all ++ ") (i32.const " ++ n ++ "))"
+      }
+      ast.MapExpr(entries) => {
+        // Starting from an empty map, each entry is added by a function
+        // that hands the map back.
+        let targs = adtArgs(ty)
+        var m = "(call " ++ .em.fnRef("core.mapNew", targs, e.pos) ++ ")"
+        for entry in entries {
+          let with = .em.fnRef("core.mapWith", targs, e.pos)
+          let key = .expr(entry.key)
+          m = "(call " ++ with ++ " " ++ m ++ " " ++ key ++ " " ++
+            .expr(entry.value) ++ ")"
+        }
+        m
+      }
+      ast.IndexExpr(inner, i) => {
+        let t = .typeOf(inner)
+        let f = if ast.kind(t) == "adt" {
+          .em.fnRef("core.mapGet", adtArgs(t), e.pos)
+        } else {
+          .em.helper(t, "get")
+        }
+        let target = .expr(inner)
+        "(call " ++ f ++ " " ++ target ++ " " ++ .expr(i) ++ ")"
+      }
+      ast.UnaryExpr(op, inner) => {
+        if op == "+" { return .expr(inner) }
+        if op == "-" && ast.kind(ty) == "float" {
+          return "(f64.neg " ++ .expr(inner) ++ ")"
+        }
+        if op == "-" {
+          return "(i64.sub (i64.const 0) " ++ .expr(inner) ++ ")"
+        }
+        "(i32.eqz " ++ .expr(inner) ++ ")"
+      }
+      ast.BinaryExpr(op, l, r) => .binary(e, ty, op, l, r),
+      ast.IfExpr(cond, then, otherwise) => {
+        var els = ""
+        if let other = otherwise { els = " (else " ++ .body(other) ++ ")" }
+        let out = .em.result(ty)
+        let test = .expr(cond)
+        "(if" ++ out ++ " " ++ test ++ " (then " ++ .body(then) ++ ")" ++
+          els ++ ")"
+      }
+      ast.MatchExpr(scrut, arms, _) => .matching(ty, scrut, arms),
+      ast.BlockExpr(stmts, tail) => {
+        if stmts.count == 0 {
+          if let t = tail { return .expr(t) }
+        }
+        let out = .em.result(ty)
+        "(block" ++ out ++ " " ++ .seq(stmts, tail) ++ ")"
+      }
+      ast.WhileExpr(cond, body, label) => {
+        let brk = .label("break")
+        let cont = .label("continue")
+        .loops.push(Loop { brk: brk, cont: cont, name: label })
+        let inner = .body(body)
+        .loops.pop()
+        "(block " ++ brk ++ " (loop " ++ cont ++ " (br_if " ++ brk ++
+          " (i32.eqz " ++ .expr(cond) ++ ")) " ++ inner ++ " (br " ++ cont ++
+          ")))"
+      }
+      ast.BreakExpr(label) => "(br " ++ .loop(label).brk ++ ")",
+      ast.ContinueExpr(label) => "(br " ++ .loop(label).cont ++ ")",
+      ast.ReturnExpr(value) => {
+        if let v = value {
+          "(return " ++ .expr(v) ++ ")"
+        } else {
+          "(return)"
+        }
+      }
+      ast.AssignExpr(target, value) => .assign(e, target, value),
+    }
+  }
+
+  fn call(
+    self,
+    e: ast.Expr,
+    ty: ast.Type,
+    callee: ast.Expr,
+    args: [ast.Expr],
+    direct: Bytes?,
+    targs: [ast.Type],
+  ): Bytes {
+    var given = ""
+    for a in args { given ++= " " ++ .expr(a) }
+    if let d = direct {
+      return .direct(e, ty, d, args, given, targs)
+    }
+    // Evaluate the closure once: it is both an argument and the place the
+    // code pointer comes from.
+    let fnTy = .typeOf(callee)
+    let fnType = .em.heapType(fnTy)
+    let clo = .temp(fnTy)
+    "(call_ref " ++ fnType ++ ".code (ref.as_non_null (local.tee " ++ clo ++
+      " " ++ .expr(callee) ++ "))" ++ given ++ " (struct.get " ++ fnType ++
+      " 0 " ++ localGet(clo, fnTy) ++ "))"
+  }
+
+  // A call of the top-level or built-in function `d`, whose arguments are
+  // already written, as `given`.
+  fn direct(
+    self,
+    e: ast.Expr,
+    ty: ast.Type,
+    d: Bytes,
+    args: [ast.Expr],
+    given: Bytes,
+    targs: [ast.Type],
+  ): Bytes {
+    if d == "%len" {
+      let t = .typeOf(args[0])
+      if ast.kind(t) == "array" {
+        return "(i64.extend_i32_u (struct.get " ++ .em.heapType(t) ++ " 1" ++
+          given ++ "))"
+      }
+      return "(i64.extend_i32_u (array.len" ++ given ++ "))"
+    }
+    if d == "%push" || d == "%pop" || d == "%slice" {
+      let op = d.slice(1, d.count)
+      return "(call " ++ .em.helper(.typeOf(args[0]), op) ++ given ++ ")"
+    }
+    if d == "array" {
+      return "(call " ++ .em.helper(ty, "make") ++ given ++ ")"
+    }
+    if d == "bytes" {
+      return "(call " ++ .em.helper(ty, "from") ++ given ++ ")"
+    }
+    if d == "%floatBits" { return "(i64.reinterpret_f64" ++ given ++ ")" }
+    if d == "%exit" {
+      // Nothing follows; saying so lets it stand where a value is due.
+      return "(unreachable (call $%rt.exit" ++ given ++ "))"
+    }
+    if d.startsWith("%") {
+      return "(call $%rt." ++ d.slice(1, d.count) ++ given ++ ")"
+    }
+    let f = .em.fnRef(d, ast.substAll(targs, .w.env), e.pos)
+    "(call " ++ f ++ given ++ ")"
+  }
+
+  fn lambda(
+    self,
+    ty: ast.Type,
+    params: [ast.LambdaParam],
+    body: ast.Expr,
+    id: I64,
+    captures: [ast.Capture],
+  ): Bytes {
+    let fnType = .em.heapType(ty)
+    let name = .w.root ++ "%fn" ++ id.text()
+    let caught: [ast.Capture] = []
+    for c in captures {
+      caught.push(ast.Capture { local: c.local, ty: ast.subst(c.ty, .w.env) })
+    }
+    var shape = fnType
+    var alloc = "(ref.func " ++ name ++ ")"
+    if caught.count > 0 {
+      shape = name ++ ".env"
+      var fields = "(field (ref " ++ fnType ++ ".code))"
+      for c in caught {
+        fields ++= " (field " ++ .em.valType(c.ty) ++ ")"
+        alloc ++= " " ++ localGet("$" ++ c.local, c.ty)
+      }
+      .em.envTypes.push("(type " ++ shape ++ " (sub final " ++ fnType ++
+        " (struct " ++ fields ++ ")))")
+    }
+    .em.funcRefs.push(name)
+    let types = paramsOf(ty)
+    let taken: [ast.Capture] = []
+    for i in 0 ..< params.count {
+      taken.push(ast.Capture { local: params[i].local, ty: types[i] })
+    }
+    .em.work.push(Work {
+      name: name,
+      root: .w.root,
+      env: .w.env,
+      params: taken,
+      ret: retOf(ty),
+      body: body,
+      closure: Some(Closure {
+        fnType: fnType,
+        shape: shape,
+        captures: caught,
+      }),
+    })
+    "(struct.new " ++ shape ++ " " ++ alloc ++ ")"
+  }
+
+  fn ctor(
+    self,
+    e: ast.Expr,
+    ty: ast.Type,
+    args: [ast.Expr],
+    ctor: Bytes,
+    conv: Bytes,
+  ): Bytes {
+    // Traps on NaN and on anything outside the range of Int64.
+    if conv == "Int64" { return "(i64.trunc_f64_s " ++ .expr(args[0]) ++ ")" }
+    if conv == "Float64" {
+      if ast.kind(.typeOf(args[0])) == "int" {
+        return "(f64.convert_i64_s " ++ .expr(args[0]) ++ ")"
+      }
+      // Reading text is the work of `parse` in core.tsugi, which answers
+      // with the bits of the number.
+      let empty: [ast.Type] = []
+      let parse = .em.fnRef("core.parse", empty, e.pos)
+      return "(f64.reinterpret_i64 (call " ++ parse ++ " " ++
+        .expr(args[0]) ++ "))"
+    }
+    let shape = .em.ctorStruct(ty, ctor)
+    let given: [Bytes] = []
+    for a in args { given.push(.expr(a)) }
+    "(struct.new " ++ shape ++ " " ++ " ".join(given) ++ ")"
+  }
+
+  // Field values are computed in the order written, then put in the order
+  // declared.
+  fn record(self, ty: ast.Type, inits: [ast.FieldInit]): Bytes {
+    let fields = .em.recordFields(ty)
+    let out: [Bytes] = []
+    let temps: [Bytes: Bytes] = [:]
+    for i in inits {
+      let t = fieldType(fields, i.name)
+      let tmp = .temp(t)
+      temps[i.name] = localGet(tmp, t)
+      out.push("(local.set " ++ tmp ++ " " ++ .expr(i.value) ++ ")")
+    }
+    let h = .em.heapType(ty)
+    var made = ""
+    for f in fields { made ++= " " ++ ast.sure(temps[f.name]) }
+    "(block (result (ref " ++ h ++ ")) " ++ " ".join(out) ++ " (struct.new " ++
+      h ++ made ++ "))"
+  }
+
+  fn binary(
+    self,
+    e: ast.Expr,
+    ty: ast.Type,
+    op: Bytes,
+    left: ast.Expr,
+    right: ast.Expr,
+  ): Bytes {
+    let l = .expr(left)
+    let r = .expr(right)
+    if op == "&&" {
+      return "(if (result i32) " ++ l ++ " (then " ++ r ++
+        ") (else (i32.const 0)))"
+    }
+    if op == "||" {
+      return "(if (result i32) " ++ l ++ " (then (i32.const 1)) (else " ++
+        r ++ "))"
+    }
+    if op == "++" {
+      return "(call " ++ .em.helper(ty, "concat") ++ " " ++ l ++ " " ++ r ++
+        ")"
+    }
+    let lt = .typeOf(left)
+    let k = ast.kind(lt)
+    let equality = op == "==" || op == "!="
+    let ordering = op == ">" || op == "<" || op == "<=" || op == ">="
+    let simple = k == "int" || k == "float" ||
+      (equality && (k == "bool" || k == "bytes"))
+    if (equality || ordering) && !simple {
+      // Not a machine comparison.
+      let f = .em.fnRef(ast.sure(compareFns[op]), [lt], e.pos)
+      let call = "(call " ++ f ++ " " ++ l ++ " " ++ r ++ ")"
+      return if op == "!=" { "(i32.eqz " ++ call ++ ")" } else { call }
+    }
+    if k == "bytes" {
+      let eq = "(call " ++ .em.helper(lt, "eq") ++ " " ++ l ++ " " ++ r ++ ")"
+      return if op == "==" { eq } else { "(i32.eqz " ++ eq ++ ")" }
+    }
+    if k == "bool" {
+      let code = if op == "==" { "i32.eq" } else { "i32.ne" }
+      return "(" ++ code ++ " " ++ l ++ " " ++ r ++ ")"
+    }
+    let ops = if k == "float" { floatOps } else { intOps }
+    "(" ++ ast.sure(ops[op]) ++ " " ++ l ++ " " ++ r ++ ")"
+  }
+
+  fn matching(self, ty: ast.Type, scrut: ast.Expr, arms: [ast.Arm]): Bytes {
+    let scrutTy = .typeOf(scrut)
+    let v = .temp(scrutTy)
+    let end = .label("end")
+    let out = ["(local.set " ++ v ++ " " ++ .expr(scrut) ++ ")"]
+    for arm in arms {
+      let next = .label("next")
+      let test = " ".join(.pattern(arm.pat, v, scrutTy, next))
+      let value = if ast.kind(ty) == "unit" {
+        .body(arm.body) ++ " (br " ++ end ++ ")"
+      } else {
+        "(br " ++ end ++ " " ++ .expr(arm.body) ++ ")"
+      }
+      out.push("(block " ++ next ++ " " ++ test ++ " " ++ value ++ ")")
+    }
+    // The checker proved the arms exhaustive.
+    out.push("(unreachable)")
+    "(block " ++ end ++ .em.result(ty) ++ " " ++ " ".join(out) ++ ")"
+  }
+
+  fn assign(self, e: ast.Expr, target: ast.Expr, value: ast.Expr): Bytes {
+    match target.node {
+      ast.IndexExpr(inner, i) => {
+        let t = .typeOf(inner)
+        let f = if ast.kind(t) == "adt" {
+          .em.fnRef("core.mapSet", adtArgs(t), e.pos)
+        } else {
+          .em.helper(t, "set")
+        }
+        let whole = .expr(inner)
+        let at = .expr(i)
+        "(call " ++ f ++ " " ++ whole ++ " " ++ at ++ " " ++ .expr(value) ++
+          ")"
+      }
+      ast.VarExpr(local: local, global: global) => {
+        if let g = global {
+          return "(global.set $" ++ g ++ " " ++ .expr(value) ++ ")"
+        }
+        "(local.set $" ++ ast.sure(local) ++ " " ++ .expr(value) ++ ")"
+      }
+      ast.FieldExpr(e: inner, name: name, global: global) => {
+        if let g = global {
+          return "(global.set $" ++ g ++ " " ++ .expr(value) ++ ")"
+        }
+        let t = .typeOf(inner)
+        let h = .em.heapType(t)
+        let whole = .expr(inner)
+        "(struct.set " ++ h ++ " " ++ .em.fieldIndex(t, name).text() ++ " " ++
+          whole ++ " " ++ .expr(value) ++ ")"
+      }
+      _ => bug("bad assignment target"),
+    }
+  }
+
+  // A sequence of instructions for `e`, for places that allow a sequence.
+  fn body(self, e: ast.Expr): Bytes {
+    match e.node {
+      ast.BlockExpr(stmts, tail) => .seq(stmts, tail),
+      _ => .expr(e),
+    }
+  }
+
+  // The same for the statements of a block and the expression it ends in.
+  fn seq(self, stmts: [ast.Stmt], tail: ast.Expr?): Bytes {
+    let out: [Bytes] = []
+    for s in stmts {
+      match s.node {
+        ast.LetStmt(init: init, local: local) => {
+          let t = .typeOf(init)
+          .locals.push("(local $" ++ local ++ " " ++ .em.localType(t) ++ ")")
+          out.push("(local.set $" ++ local ++ " " ++ .expr(init) ++ ")")
+        }
+        ast.ExprStmt(inner, _) => {
+          if ast.kind(.typeOf(inner)) == "unit" {
+            out.push(.expr(inner))
+          } else {
+            out.push("(drop " ++ .expr(inner) ++ ")")
+          }
+        }
+      }
+    }
+    if let t = tail { out.push(.expr(t)) }
+    " ".join(out)
+  }
+
+  // Instructions that fall through with `p`'s variables bound if the value
+  // in local `v` (of concrete type `t`) matches, and branch to `next`
+  // otherwise.
+  fn pattern(
+    self,
+    p: ast.Pattern,
+    v: Bytes,
+    t: ast.Type,
+    next: Bytes,
+  ): [Bytes] {
+    let out: [Bytes] = []
+    match p.node {
+      ast.WildPat => {}
+      ast.BindPat(_, local) => {
+        .locals.push("(local $" ++ local ++ " " ++ .em.localType(t) ++ ")")
+        out.push("(local.set $" ++ local ++ " " ++ localGet(v, t) ++ ")")
+      }
+      ast.IntPat(text) => {
+        out.push("(br_if " ++ next ++ " (i64.ne " ++ localGet(v, t) ++
+          " (i64.const " ++ text ++ ")))")
+      }
+      ast.BoolPat(value) => {
+        out.push("(br_if " ++ next ++ " (i32.ne " ++ localGet(v, t) ++
+          " (i32.const " ++ bit(value) ++ ")))")
+      }
+      ast.CtorPat(args: args, ctor: ctor) => {
+        let fields = .em.fieldTypes(t, ctor)
+        let shape = .em.ctorStruct(t, ctor)
+        out.push("(br_if " ++ next ++ " (i32.eqz (ref.test (ref " ++ shape ++
+          ") " ++ localGet(v, t) ++ ")))")
+        for i in 0 ..< args.count {
+          let sub = args[i]
+          let field = "(struct.get " ++ shape ++ " " ++ i.text() ++
+            " (ref.cast (ref " ++ shape ++ ") " ++ localGet(v, t) ++ "))"
+          match sub.node {
+            ast.WildPat => { continue }
+            ast.BindPat(_, local) => {
+              .locals.push("(local $" ++ local ++ " " ++
+                .em.localType(fields[i]) ++ ")")
+              out.push("(local.set $" ++ local ++ " " ++ field ++ ")")
+            }
+            _ => {
+              let tmp = .temp(fields[i])
+              out.push("(local.set " ++ tmp ++ " " ++ field ++ ")")
+              for x in .pattern(sub, tmp, fields[i], next) { out.push(x) }
+            }
+          }
+        }
+      }
+    }
+    out
+  }
+
+  // The whole function.
+  fn function(self): Bytes {
+    var header = "(func " ++ .w.name
+    let prologue: [Bytes] = []
+    if let c = .w.closure {
+      header ++= " (type " ++ c.fnType ++ ".code) (param $%clo (ref " ++
+        c.fnType ++ "))"
+      // Captured values keep the local names they have outside the lambda.
+      for i in 0 ..< c.captures.count {
+        let cap = c.captures[i]
+        .locals.push("(local $" ++ cap.local ++ " " ++
+          .em.localType(cap.ty) ++ ")")
+        prologue.push("(local.set $" ++ cap.local ++ " (struct.get " ++
+          c.shape ++ " " ++ (i + 1).text() ++ " (ref.cast (ref " ++ c.shape ++
+          ") (local.get $%clo))))")
+      }
+    }
+    for p in .w.params {
+      header ++= " (param $" ++ p.local ++ " " ++ .em.valType(p.ty) ++ ")"
+    }
+    header ++= .em.result(.w.ret)
+    let code = .body(.w.body)
+    let lines: [Bytes] = []
+    for l in .locals { lines.push(l) }
+    for l in prologue { lines.push(l) }
+    lines.push(code)
+    "  " ++ header ++ "\n    " ++ "\n    ".join(lines) ++ ")"
+  }
+}
+
+// The WAT of the whole program, without the newline it ends with.
+fn emit(program: ast.Program, info: check.Info): Bytes {
+  let em = Emitter { info: info }
+  // Of two functions of one name, which the checker does not allow, the
+  // first would be the one.
+  for f in program.fns {
+    if !em.decls.has(f.name) { em.decls[f.name] = f }
+  }
+  let none: [ast.Type] = []
+  let concrete: [Bytes: ast.Type] = [:]
+
+  // Top-level variables are wasm globals, each set once by `_start`, in
+  // order, before it calls `main`.
+  let globals: [Bytes] = []
+  var start = ""
+  for g in program.globals {
+    let t = ast.subst(ast.sure(g.ty), concrete)
+    let k = ast.kind(t)
+    let zero = if k == "int" {
+      "(i64.const 0)"
+    } else if k == "float" {
+      "(f64.const 0)"
+    } else if k == "bool" {
+      "(i32.const 0)"
+    } else {
+      "(ref.null " ++ em.heapType(t) ++ ")"
+    }
+    globals.push("  (global $" ++ g.name ++ " (mut " ++ em.localType(t) ++
+      ") " ++ zero ++ ")")
+    start ++= " (global.set $" ++ g.name ++ " (call " ++
+      em.fnRef(g.name ++ "%init", none, g.pos) ++ "))"
+  }
+
+  // Emitting code may append to any of the work lists.
+  em.fnRef("main", none, ast.Pos { line: 1, col: 1, file: "" })
+  let fns: [Bytes] = []
+  var done = 0
+  while done < em.work.count {
+    fns.push(Code { em: em, w: em.work[done] }.function())
+    done += 1
+  }
+
+  // The types that others extend, a union and a function type, go first.
+  // watr 5.13.8 writes the number of a supertype as a single byte, so it
+  // has to stay under 128.
+  let parents: [Bytes] = []
+  let types: [Bytes] = []
+  var at = 0
+  while at < em.types.count {
+    let t = em.types[at]
+    at += 1
+    let name = em.heapType(t)
+    let k = ast.kind(t)
+    if k == "adt" && ast.sure(info.adts[adtName(t)]).isStruct {
+      var fields = ""
+      for f in em.recordFields(t) {
+        fields ++= " (field (mut " ++ em.valType(f.ty) ++ "))"
+      }
+      types.push("(type " ++ name ++ " (struct" ++ fields ++ "))")
+    } else if k == "adt" {
+      parents.push("(type " ++ name ++ " (sub (struct)))")
+      for c in ast.sure(info.adts[adtName(t)]).ctors {
+        var fields = ""
+        for f in em.fieldTypes(t, c.name) {
+          fields ++= " (field " ++ em.valType(f) ++ ")"
+        }
+        types.push("(type " ++ name ++ "." ++ c.short ++ " (sub final " ++
+          name ++ " (struct" ++ fields ++ ")))")
+      }
+    } else if k == "array" {
+      types.push("(type " ++ name ++ ".data (array (mut " ++
+        em.valType(elemOf(t)) ++ ")))")
+      types.push("(type " ++ name ++ " (struct (field (mut (ref " ++ name ++
+        ".data))) (field (mut i32))))")
+    } else if k == "fn" {
+      var params = ""
+      for p in paramsOf(t) { params ++= " (param " ++ em.valType(p) ++ ")" }
+      types.push("(type " ++ name ++ ".code (func (param (ref " ++ name ++
+        "))" ++ params ++ em.result(retOf(t)) ++ "))")
+      parents.push("(type " ++ name ++ " (sub (struct (field (ref " ++ name ++
+        ".code)))))")
+    }
+  }
+  let before = occurrences(runtime.types, "(type ")
+  if before + parents.count > 128 {
+    stop("too many unions and function types for watr")
+  }
+  let all: [Bytes] = []
+  for t in parents { all.push(t) }
+  for t in types { all.push(t) }
+  for t in em.envTypes { all.push(t) }
+
+  let parts: [Bytes] = []
+  for g in globals { parts.push(g) }
+  for s in em.strings.values() {
+    parts.push("  (data " ++ s.id ++ " \"" ++ s.data ++ "\")")
+  }
+  if em.funcRefs.count > 0 {
+    parts.push("  (elem declare func " ++ " ".join(em.funcRefs) ++ ")")
+  }
+  for f in fns { parts.push(f) }
+  for w in em.wrappers.values() { parts.push(w) }
+  for h in em.helpers.values() { parts.push(h) }
+
+  // All types share one recursion group so they can refer to each other.
+  let rec = if all.count == 0 {
+    ""
+  } else {
+    "\n  (rec\n    " ++ "\n    ".join(all) ++ ")"
+  }
+  "(module" ++ runtime.types ++ rec ++ runtime.funcs ++ "\n" ++
+    "\n".join(parts) ++ "\n  (func (export \"_start\")" ++ start ++
+    " (call $main)))"
+}

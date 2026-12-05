@@ -46,13 +46,16 @@ source files
 
 `compiler/` holds the same compiler in tsugi, one file for each of stage0's.
 `compiler_test.ts` compiles it with stage0 and checks each finished part
-against its original: so far, that `lexer.tsugi` gives the tokens and the
+against its original: that `lexer.tsugi` gives the tokens and the
 errors of `lexer.ts`, `parser.tsugi` the syntax tree and the errors of
-`parser.ts`, and `check.tsugi` the checked program and the errors of
-`check.ts`, for every source in the repository. Trees are compared as
-text, which `dump.ts` and `dump.tsugi` each print from their own: for a
-checked program that is every expression's type, every name the checker
-resolved, and what it learned of each declaration.
+`parser.ts`, `check.tsugi` the checked program and the errors of
+`check.ts`, and `emit.tsugi` the WAT and the errors of `emit.ts`, for every
+source in the repository. Trees are compared as text, which `dump.ts` and
+`dump.tsugi` each print from their own: for a checked program that is
+every expression's type, every name the checker resolved, and what it
+learned of each declaration. WAT is compared byte for byte. The compiler's
+own source is among the programs, so the WAT it writes of itself is the
+WAT stage0 runs it from.
 
 Some things differ by necessity:
 
@@ -83,6 +86,16 @@ Some things differ by necessity:
   it is used; two are the same variable when their numbers are equal.
 - The path of the main file is kept in `ast.mainFile`, for the errors that
   have no place of their own.
+- stage0's emitter is one function whose inner functions share its work
+  lists, and one more per wasm function written. In tsugi those are two
+  structs, `Emitter` and `Code`.
+- What the emitter writes depends on the order in which it first meets each
+  type, function and string, and so on the order in which JavaScript works
+  out the parts of an expression. `emit.tsugi` takes every step in that
+  order, by name where the order would not otherwise show.
+- tsugi has no text that runs over several lines, so `runtime.tsugi` holds
+  the prelude as a list of lines. `runtime_tsugi.ts` writes that file from
+  `runtime.ts`, and the comparison of WAT shows that it is up to date.
 
 ## Lexer and parser
 

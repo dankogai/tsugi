@@ -81,15 +81,17 @@ deno task test                            # golden tests in tests/
 
 ## compiler
 
-The compiler written in tsugi, which will replace stage0 once it can compile
-itself. It is a translation of stage0, file by file, and each part is tested
-against the part it translates.
+The compiler written in tsugi, which will replace stage0. It is a
+translation of stage0, file by file, and each part is tested against the part
+it translates. It compiles every program stage0 does, itself included, into
+the same WAT, byte for byte; what it cannot do yet is turn WAT into wasm.
 
 ```bash
 cd stage0
 deno task tsugi0 run ../compiler/main.tsugi tokens tests/expr.tsugi
 deno task tsugi0 run ../compiler/main.tsugi tree tests/expr.tsugi
 deno task tsugi0 run ../compiler/main.tsugi check tests/expr.tsugi
+deno task tsugi0 run ../compiler/main.tsugi wat tests/expr.tsugi
 ```
 
 | File            | Role                                    | State                              |
@@ -100,13 +102,16 @@ deno task tsugi0 run ../compiler/main.tsugi check tests/expr.tsugi
 | `compile.tsugi` | a main file to its whole program        | loads modules as `compile.ts` does |
 | `check.tsugi`   | names and types                         | same checked program as `check.ts` |
 | `dump.tsugi`    | a tree as text, for comparing           | same text as `dump.ts`             |
-| `main.tsugi`    | command line: `tokens`, `tree`, `check` |                                    |
+| `emit.tsugi`    | the checked tree to WAT                 | same WAT as `emit.ts`              |
+| `runtime.tsugi` | the WAT prelude                         | made from `runtime.ts`             |
+| `main.tsugi`    | command line: `tokens`, `tree`, `check`, `wat` |                             |
 
-Still to come: the emitter and the runtime prelude. `deno task test` compares
-the two lexers, the two parsers and the two checkers on every tsugi source in
-the repository, and on the samples in `compiler/tests`. `check` reads
-`core.tsugi` from the directory it is run in, which is why the commands
-above are run from `stage0`.
+`deno task test` compares the two lexers, the two parsers, the two checkers
+and the two emitters on every tsugi source in the repository, and on the
+samples in `compiler/tests`. `runtime.tsugi` is written by
+`deno task runtime`; run it after changing `runtime.ts`. `check` and `wat`
+read `core.tsugi` from the directory they are run in, which is why the
+commands above are run from `stage0`.
 
 ### What the language has so far
 

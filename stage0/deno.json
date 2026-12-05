@@ -5,6 +5,7 @@
   "tasks": {
     "tsugi0": "deno run --allow-read --allow-write main.ts",
     "test": "deno test --allow-read",
-    "check": "deno check main.ts test.ts compiler_test.ts"
+    "check": "deno check main.ts test.ts compiler_test.ts runtime_tsugi.ts",
+    "runtime": "deno run --allow-write=../compiler/runtime.tsugi runtime_tsugi.ts"
   }
 }

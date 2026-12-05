@@ -1,14 +1,17 @@
-// The tsugi compiler, written in tsugi. So far it can only show its work:
+// The tsugi compiler, written in tsugi. It writes the WAT of a program, and
+// can show its work on the way there:
 //
 //   tokens FILE.tsugi   print the file's tokens, one to a line
 //   tree FILE.tsugi     print the file's syntax tree
 //   check FILE.tsugi    print the checked tree of the whole program, and
 //                       what the checker learned of its declarations
+//   wat FILE.tsugi      print the program as WAT
 
 import ast
 import check
 import compile
 import dump
+import emit
 import lexer
 import parser
 
@@ -22,7 +25,8 @@ fn showTok(t: lexer.Tok): Bytes {
 fn usage() {
   eprint("usage: tsugi tokens FILE.tsugi\n" ++
     "       tsugi tree FILE.tsugi\n" ++
-    "       tsugi check FILE.tsugi")
+    "       tsugi check FILE.tsugi\n" ++
+    "       tsugi wat FILE.tsugi")
   exit(2)
 }
 
@@ -35,6 +39,11 @@ fn main() {
     let info = check.check(program)
     dump.program(program)
     dump.info(info)
+    return
+  }
+  if argv[0] == "wat" {
+    let program = compile.load(file)
+    print(emit.emit(program, check.check(program)))
     return
   }
   if argv[0] != "tokens" && argv[0] != "tree" { usage() }

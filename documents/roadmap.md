@@ -9,16 +9,17 @@ Self-hosting is the first real milestone. The language is ready for it, and
 the translation of stage0 has begun in `compiler/`:
 
 - done: the lexer, with float literals read by `F64(text)`; the syntax
-  tree and the parser
-- next: the checker, then the emitter and the runtime prelude
+  tree and the parser; loading a program's modules; the checker
+- next: the emitter and the runtime prelude
 
 What it still wants from outside itself:
 
 - **An assembler.** stage0 hands its WAT to a JavaScript library. A
   compiler written in tsugi has to write the wasm binary itself, or leave
   that step to an outside tool.
-- **A function that is known not to return**, for `fail`. Where a value is
-  due after an error, the compiler now writes one that is never used.
+- **Its own copy of `core.tsugi`.** stage0 finds the file next to itself.
+  The compiler in tsugi reads it from the directory it is run in, and
+  should carry it inside itself instead.
 - **Bitwise operators and shifts**, which writing a binary wants.
 - **Reading a line at a time**, for programs that talk to someone.
   `input().lines()` only works once input has ended.

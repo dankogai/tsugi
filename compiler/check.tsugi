@@ -1,0 +1,2751 @@
+// Name resolution and type checking. Annotates the syntax tree in place:
+// every expression gets its type, every binding gets a `local` name that is
+// unique within its function, and every call gets the type arguments it was
+// inferred to use.
+//
+// Type arguments are never written at use sites. Each use of a generic
+// function or constructor gets fresh inference variables, which unification
+// solves from the surrounding code; whatever is still unsolved at the end of
+// a function is an error asking for an annotation.
+
+import ast
+
+// Field, parameter and return types mention type parameters as `ParamTy`.
+// Every `name` here is a full name; `short` is the name as declared.
+// `names` is empty unless the fields have names; `defaults` then holds, for
+// each field, the function that makes its default value, if it has one.
+struct CtorInfo {
+  name: Bytes,
+  short: Bytes,
+  adt: Bytes,
+  fields: [ast.Type],
+  names: [Bytes],
+  defaults: [Bytes?],
+}
+
+struct FieldInfo { name: Bytes, ty: ast.Type, default: Bytes? }
+
+// A struct when `isStruct` is set, with `fields` and no constructors.
+struct AdtInfo {
+  name: Bytes,
+  pos: ast.Pos,
+  params: [Bytes] = [],
+  ctors: [CtorInfo] = [],
+  isStruct: Bool = false,
+  fields: [FieldInfo] = [],
+}
+
+// A trait's function: the trait, and the function's name in it.
+struct Method { forTrait: Bytes, short: Bytes }
+
+// bounds[i] lists the traits (full names) that type parameter i must
+// implement. `method` is set on a trait's function: one that is generic in
+// `Self` with no body of its own, standing for whichever extension fits.
+// `takesSelf`: the first parameter is `self`, so it is called on a value.
+struct FnSig {
+  tparams: [Bytes],
+  bounds: [[Bytes]],
+  params: [ast.Type],
+  ret: ast.Type,
+  method: Method? = None,
+  takesSelf: Bool = false,
+}
+
+struct TraitInfo { name: Bytes, short: Bytes, methods: [Bytes] = [] }
+
+// One `extend Head<A, B>: Trait`. `args` are the extension's type
+// parameters in the order the type takes them; `methods` maps a function's
+// short name to the full name of the function that implements it.
+struct ImplInfo {
+  forTrait: Bytes,
+  head: Bytes,
+  tparams: [Bytes],
+  bounds: [[Bytes]],
+  args: [Bytes],
+  methods: [Bytes: Bytes] = [:],
+}
+
+// A top-level `let` or `var`. `ready` is false until its initializer has
+// been checked: the ones before it can be used there, the ones after cannot.
+struct GlobalInfo { ty: ast.Type, mut: Bool, ready: Bool }
+
+struct Info {
+  adts: [Bytes: AdtInfo] = [:],
+  ctors: [Bytes: CtorInfo] = [:],
+  fns: [Bytes: FnSig] = [:],
+  globals: [Bytes: GlobalInfo] = [:],
+  traits: [Bytes: TraitInfo] = [:],
+  impls: [Bytes: ImplInfo] = [:],
+}
+
+fn implKey(forTrait: Bytes, head: Bytes): Bytes { forTrait ++ " for " ++ head }
+
+// What `Self` means in the signature or body being checked, if anything.
+var selfType: ast.Type? = None
+
+// `level` counts the lambdas a binding sits inside: 0 for the function's own
+// parameters and locals, 1 inside a lambda, 2 inside a lambda in a lambda.
+struct Binding { local: Bytes, ty: ast.Type, level: I64, mut: Bool }
+
+struct Scope { level: I64, vars: [Bytes: Binding] = [:] }
+
+// `String` is held back for a Unicode-aware string type that does not exist
+// yet; until then text is `Bytes`.
+let builtinTypes = [
+  "Bool", "Bytes", "Array", "String", "Int", "Float", "Int64", "I64",
+  "Float64", "F64", "Self",
+]
+
+// The number types say their size: `Int64` and `Float64`, with `I64` and
+// `F64` as shorter names for the same two types. Each name also converts to
+// that type when written like a constructor: `F64(n)`.
+let intNames = ["Int64", "I64"]
+let floatNames = ["Float64", "F64"]
+
+// What to say of a number type written without its size.
+fn unsized(name: Bytes): Bytes? {
+  if name == "Int" {
+    return Some("there is no `Int` type; use `I64` (`Int64`)")
+  }
+  if name == "Float" {
+    return Some("there is no `Float` type; use `F64` (`Float64`)")
+  }
+  None
+}
+
+let builtinFns = ["array", "bytes", "exit"]
+
+// What `Bytes` and arrays can do that is not written in tsugi.
+let builtinMethods = ["slice", "push", "pop"]
+
+// `x.count`, how many items a Bytes or an Array holds, is read like a field:
+// it is kept, not worked out.
+let count = "count"
+let noString = "there is no `String` type yet; use `Bytes`"
+let intMax = "9223372036854775807"
+
+var metaCount = 0
+
+fn fresh(): ast.Type {
+  metaCount += 1
+  ast.MetaTy(ast.Meta { id: metaCount - 1, div: false })
+}
+
+fn freshAll(n: I64): [ast.Type] {
+  let out: [ast.Type] = []
+  for i in 0 ..< n { out.push(fresh()) }
+  out
+}
+
+// The type of an expression that never finishes: it unifies with whatever
+// its context wants, and counts as Unit if nothing wants anything.
+fn diverge(): ast.Type {
+  metaCount += 1
+  ast.MetaTy(ast.Meta { id: metaCount - 1, div: true })
+}
+
+fn present<T>(found: T?): Bool {
+  match found {
+    Some(_) => true,
+    None => false,
+  }
+}
+
+// Whether a decimal integer is more than an Int64 can hold.
+fn tooLarge(text: Bytes): Bool {
+  var from = 0
+  while from < text.count - 1 && text[from] == 48 { from += 1 }
+  let digits = text.slice(from, text.count)
+  if digits.count != intMax.count { return digits.count > intMax.count }
+  intMax < digits
+}
+
+fn occurs(meta: ast.Meta, t: ast.Type): Bool {
+  match ast.prune(t) {
+    ast.MetaTy(m) => m.id == meta.id,
+    ast.ArrayTy(elem) => occurs(meta, elem),
+    ast.AdtTy(_, args) => {
+      for a in args {
+        if occurs(meta, a) { return true }
+      }
+      false
+    }
+    ast.FnTy(params, ret) => {
+      if occurs(meta, ret) { return true }
+      for p in params {
+        if occurs(meta, p) { return true }
+      }
+      false
+    }
+    _ => false,
+  }
+}
+
+// Makes `x` and `y` the same type by solving inference variables, or
+// returns false if that is impossible.
+fn unify(x: ast.Type, y: ast.Type): Bool {
+  let a = ast.prune(x)
+  let b = ast.prune(y)
+  match a {
+    ast.MetaTy(m) => {
+      match b {
+        ast.MetaTy(n) => {
+          if m.id == n.id { return true }
+          // Keep `div` on whichever variable stays unsolved.
+          if m.div && !n.div {
+            n.sol = Some(a)
+            return true
+          }
+        }
+        _ => {}
+      }
+      if occurs(m, b) { return false }
+      m.sol = Some(b)
+      return true
+    }
+    _ => {}
+  }
+  match b {
+    ast.MetaTy(_) => { return unify(b, a) }
+    _ => {}
+  }
+  match a {
+    ast.ArrayTy(e1) => match b {
+      ast.ArrayTy(e2) => unify(e1, e2),
+      _ => false,
+    },
+    ast.AdtTy(n1, a1) => match b {
+      ast.AdtTy(n2, a2) => n1 == n2 && unifyAll(a1, a2),
+      _ => false,
+    },
+    ast.FnTy(p1, r1) => match b {
+      ast.FnTy(p2, r2) => {
+        p1.count == p2.count && unifyAll(p1, p2) && unify(r1, r2)
+      }
+      _ => false,
+    },
+    ast.ParamTy(n1) => match b {
+      ast.ParamTy(n2) => n1 == n2,
+      _ => false,
+    },
+    _ => ast.kind(a) == ast.kind(b),
+  }
+}
+
+fn unifyAll(xs: [ast.Type], ys: [ast.Type]): Bool {
+  for i in 0 ..< xs.count {
+    if !unify(xs[i], ys[i]) { return false }
+  }
+  true
+}
+
+// The fully solved form of `t`; fails if inference left a gap.
+fn zonk(t: ast.Type, pos: ast.Pos): ast.Type {
+  match ast.prune(t) {
+    ast.MetaTy(m) => {
+      if m.div { return ast.UnitTy }
+      ast.failAs(pos, "cannot infer a type here; add a type annotation")
+    }
+    ast.FnTy(params, ret) => {
+      let ps = zonkAll(params, pos)
+      ast.FnTy(params: ps, ret: zonk(ret, pos))
+    }
+    ast.ArrayTy(elem) => {
+      let e = zonk(elem, pos)
+      if ast.isUnit(e) {
+        ast.fail(pos, "Unit cannot be used as a type argument")
+      }
+      ast.ArrayTy(elem: e)
+    }
+    ast.AdtTy(name, args) => {
+      let zs = zonkAll(args, pos)
+      if anyUnit(zs) { ast.fail(pos, "Unit cannot be used as a type argument") }
+      ast.AdtTy(name: name, args: zs)
+    }
+    other => other,
+  }
+}
+
+fn zonkAll(ts: [ast.Type], pos: ast.Pos): [ast.Type] {
+  let out: [ast.Type] = []
+  for t in ts { out.push(zonk(t, pos)) }
+  out
+}
+
+fn anyUnit(ts: [ast.Type]): Bool {
+  for t in ts {
+    if ast.isUnit(t) { return true }
+  }
+  false
+}
+
+// The full name meant by `name`, or by `q.name`, written in module `mod`.
+fn fullName(mod: ast.Module, q: Bytes?, name: Bytes, pos: ast.Pos): Bytes {
+  if let m = q {
+    if !ast.has(mod.imports, m) {
+      ast.fail(pos, "unknown module `" ++ m ++ "`; add `import " ++ m ++ ";`")
+    }
+    return m ++ "." ++ name
+  }
+  ast.qualify(mod.name, name)
+}
+
+fn typeParams(tparams: [ast.TypeParam], info: Info, mod: ast.Module): [Bytes] {
+  let names: [Bytes] = []
+  for p in tparams {
+    if ast.has(builtinTypes, p.name) ||
+      info.adts.has(ast.qualify(mod.name, p.name)) {
+      ast.fail(p.pos, "type parameter `" ++ p.name ++ "` shadows a type")
+    }
+    if ast.has(names, p.name) {
+      ast.fail(p.pos, "type parameter `" ++ p.name ++ "` is defined twice")
+    }
+    names.push(p.name)
+  }
+  names
+}
+
+// As fullName, for the kinds of thing `core` has standard ones of: a bare
+// name that the module itself does not define means core's, if `has` it.
+fn standard(
+  mod: ast.Module,
+  q: Bytes?,
+  name: Bytes,
+  pos: ast.Pos,
+  has: fn(Bytes): Bool,
+): Bytes {
+  let full = fullName(mod, q, name, pos)
+  if !present(q) && !has(full) && has("core." ++ name) {
+    return "core." ++ name
+  }
+  full
+}
+
+// Functions of `core` that every module can call by their bare name, along
+// with the functions of core's traits.
+let standardFns = [
+  "print", "input", "args", "readFile", "writeFile", "eprint", "write",
+  "ewrite",
+]
+
+// What core.tsugi alone may call: functions of the hand-written runtime.
+struct Intrinsic { params: [ast.Type], ret: ast.Type }
+
+let intrinsics: [Bytes: Intrinsic] = [
+  "floatBits": Intrinsic { params: [ast.FloatTy], ret: ast.IntTy },
+  "floatHex": Intrinsic { params: [ast.FloatTy], ret: ast.BytesTy },
+  "readFd": Intrinsic { params: [ast.IntTy], ret: ast.BytesTy },
+  "readOk": Intrinsic { params: [], ret: ast.BoolTy },
+  "open": Intrinsic { params: [ast.BytesTy], ret: ast.IntTy },
+  "close": Intrinsic { params: [ast.IntTy], ret: ast.BoolTy },
+  "create": Intrinsic { params: [ast.BytesTy], ret: ast.IntTy },
+  "writeFd": Intrinsic { params: [ast.IntTy, ast.BytesTy], ret: ast.BoolTy },
+  "argCount": Intrinsic { params: [], ret: ast.IntTy },
+  "arg": Intrinsic { params: [ast.IntTy], ret: ast.BytesTy },
+]
+
+fn traitName(info: Info, mod: ast.Module, ref: ast.TraitRef): Bytes {
+  let full = standard(mod, ref.mod, ref.name, ref.pos, fn(n) {
+    info.traits.has(n)
+  })
+  if !info.traits.has(full) {
+    ast.fail(ref.pos, "unknown trait `" ++ ref.name ++ "`")
+  }
+  full
+}
+
+fn boundsOf(
+  tparams: [ast.TypeParam],
+  info: Info,
+  mod: ast.Module,
+): [[Bytes]] {
+  let out: [[Bytes]] = []
+  for p in tparams {
+    let traits: [Bytes] = []
+    for b in p.bounds { traits.push(traitName(info, mod, b)) }
+    out.push(traits)
+  }
+  out
+}
+
+fn typePos(t: ast.TypeExpr): ast.Pos {
+  match t {
+    ast.NamedType(pos: pos) => pos,
+    ast.FnType(pos: pos) => pos,
+  }
+}
+
+fn resolveAll(
+  info: Info,
+  mod: ast.Module,
+  tparams: [Bytes],
+  ts: [ast.TypeExpr],
+): [ast.Type] {
+  let out: [ast.Type] = []
+  for t in ts { out.push(resolveType(info, mod, tparams, t)) }
+  out
+}
+
+// The type of a parameter or result that may not be written: Unit if not.
+fn resolveOr(
+  info: Info,
+  mod: ast.Module,
+  tparams: [Bytes],
+  t: ast.TypeExpr?,
+): ast.Type {
+  if let written = t { return resolveType(info, mod, tparams, written) }
+  ast.UnitTy
+}
+
+fn resolveType(
+  info: Info,
+  mod: ast.Module,
+  tparams: [Bytes],
+  t: ast.TypeExpr,
+): ast.Type {
+  match t {
+    ast.FnType(_, params, ret) => {
+      let ps = resolveAll(info, mod, tparams, params)
+      ast.FnTy(params: ps, ret: resolveOr(info, mod, tparams, ret))
+    }
+    ast.NamedType(pos, name, q, args, std) => {
+      resolveNamed(info, mod, tparams, pos, name, q, args, std)
+    }
+  }
+}
+
+fn resolveNamed(
+  info: Info,
+  mod: ast.Module,
+  tparams: [Bytes],
+  pos: ast.Pos,
+  name: Bytes,
+  q: Bytes?,
+  args: [ast.TypeExpr],
+  std: Bool,
+): ast.Type {
+  let qualified = present(q)
+  if !qualified && name == "Self" {
+    let meant = selfType ?? ast.failAs(
+      pos,
+      "`Self` only means something inside a trait or an extension",
+    )
+    if args.count != 0 { ast.fail(pos, "`Self` takes no type arguments") }
+    return meant
+  }
+  let full = if std {
+    "core." ++ name
+  } else {
+    standard(mod, q, name, pos, fn(n) { info.adts.has(n) })
+  }
+  let shown = if qualified { full } else { name }
+  var arity = 0
+  var ty = ast.BytesTy
+  if qualified || std {
+    let adt = info.adts[full] ?? ast.failAs(
+      pos,
+      "unknown type `" ++ full ++ "`",
+    )
+    arity = adt.params.count
+    ty = ast.AdtTy(name: full, args: resolveAll(info, mod, tparams, args))
+  } else if ast.has(tparams, name) {
+    ty = ast.ParamTy(name: name)
+  } else if ast.has(intNames, name) {
+    ty = ast.IntTy
+  } else if ast.has(floatNames, name) {
+    ty = ast.FloatTy
+  } else if present(unsized(name)) {
+    ast.fail(pos, ast.sure(unsized(name)))
+  } else if name == "Bool" {
+    ty = ast.BoolTy
+  } else if name == "Bytes" {
+    ty = ast.BytesTy
+  } else if name == "String" {
+    ast.fail(pos, noString)
+  } else if name == "Array" {
+    arity = 1
+    // With any other number of arguments, the error below is what is said.
+    if args.count == 1 {
+      ty = ast.ArrayTy(elem: resolveType(info, mod, tparams, args[0]))
+    }
+  } else {
+    let adt = info.adts[full] ?? ast.failAs(
+      pos,
+      "unknown type `" ++ name ++ "`",
+    )
+    arity = adt.params.count
+    ty = ast.AdtTy(name: full, args: resolveAll(info, mod, tparams, args))
+  }
+  if args.count != arity {
+    ast.fail(
+      pos,
+      "`" ++ shown ++ "` takes " ++ arity.text() ++
+        " type argument(s), found " ++ args.count.text(),
+    )
+  }
+  ty
+}
+
+// Declares everything the program has, then checks every function.
+fn check(program: ast.Program): Info {
+  selfType = None
+  let info = Info()
+  declareTypes(program, info)
+  declareTraits(program, info)
+  for f in program.fns {
+    if ast.has(builtinFns, f.short) {
+      ast.fail(f.pos, "`" ++ f.short ++ "` is a built-in function")
+    }
+    if info.fns.has(f.name) {
+      ast.fail(f.pos, "function `" ++ f.name ++ "` is defined twice")
+    }
+    if f.takesSelf {
+      ast.fail(
+        f.params[0].pos,
+        "only a function in an extension can take `self`",
+      )
+    }
+    let tparams = typeParams(f.tparams, info, f.mod)
+    let bounds = boundsOf(f.tparams, info, f.mod)
+    let params: [ast.Type] = []
+    for p in f.params { params.push(resolveType(info, f.mod, tparams, p.ty)) }
+    info.fns[f.name] = FnSig {
+      tparams: tparams,
+      bounds: bounds,
+      params: params,
+      ret: resolveOr(info, f.mod, tparams, f.ret),
+    }
+  }
+  // Extensions. Each function is an ordinary one under a name of its own,
+  // generic in the extension's type parameters. core's come first, so that
+  // a second extension for a standard trait is reported where the program
+  // wrote it.
+  for d in program.impls {
+    if d.mod.name == "core" { declareImpl(program, info, d) }
+  }
+  for d in program.impls {
+    if d.mod.name != "core" { declareImpl(program, info, d) }
+  }
+  // Top-level variables. Each one's initializer is checked as the body of
+  // a function of its own, `name%init`, which is also how it is compiled.
+  for g in program.globals {
+    if !present(g.selfTy) && ast.has(builtinFns, g.short) {
+      ast.fail(g.pos, "`" ++ g.short ++ "` is a built-in function")
+    }
+    if info.fns.has(g.name) || info.globals.has(g.name) {
+      ast.fail(g.pos, "`" ++ g.name ++ "` is defined twice")
+    }
+    selfType = g.selfTy
+    let ty = if let ann = g.ann {
+      resolveType(info, g.mod, [], ann)
+    } else {
+      fresh()
+    }
+    selfType = None
+    info.globals[g.name] = GlobalInfo { ty: ty, mut: g.mut, ready: false }
+  }
+  let inits: [ast.FnDecl] = []
+  for g in program.globals {
+    let global = ast.sure(info.globals[g.name])
+    let body = ast.BlockExpr(stmts: [], tail: Some(g.init))
+    let init = ast.FnDecl {
+      name: g.name ++ "%init",
+      short: g.short,
+      mod: g.mod,
+      pos: g.pos,
+      tparams: [],
+      params: [],
+      ret: None,
+      body: ast.Expr { pos: g.init.pos, node: body },
+      takesSelf: false,
+      selfTy: g.selfTy,
+    }
+    let sig = FnSig { tparams: [], bounds: [], params: [], ret: global.ty }
+    info.fns[init.name] = sig
+    checkFn(init, info, true)
+    global.ty = zonk(global.ty, g.pos)
+    if ast.isUnit(global.ty) {
+      ast.fail(g.pos, "cannot bind a value of type Unit")
+    }
+    sig.ret = global.ty
+    g.ty = Some(global.ty)
+    global.ready = true
+    inits.push(init)
+  }
+  for f in program.fns { checkFn(f, info, false) }
+  for f in inits { program.fns.push(f) }
+
+  let nowhere = ast.Pos { line: 1, col: 1, file: "" }
+  let main = info.fns["main"] ?? ast.failAs(nowhere, "no `main` function")
+  if main.tparams.count != 0 || main.params.count != 0 ||
+    !ast.isUnit(main.ret) {
+    for f in program.fns {
+      if f.name == "main" {
+        ast.fail(f.pos, "`main` must take no parameters and return nothing")
+      }
+    }
+  }
+  info
+}
+
+// Every type name is declared first so that constructors can refer to any
+// of them.
+fn declareTypes(program: ast.Program, info: Info) {
+  for d in program.types {
+    if d.short == "String" { ast.fail(d.pos, noString) }
+    if let message = unsized(d.short) { ast.fail(d.pos, message) }
+    if ast.has(builtinTypes, d.short) {
+      ast.fail(d.pos, "`" ++ d.short ++ "` is a built-in type")
+    }
+    if info.adts.has(d.name) {
+      ast.fail(d.pos, "type `" ++ d.name ++ "` is defined twice")
+    }
+    info.adts[d.name] = AdtInfo { name: d.name, pos: d.pos }
+  }
+  for d in program.types {
+    for p in d.tparams {
+      if p.bounds.count > 0 {
+        ast.fail(p.bounds[0].pos, "a type's parameters cannot have bounds")
+      }
+    }
+    ast.sure(info.adts[d.name]).params = typeParams(d.tparams, info, d.mod)
+  }
+  for d in program.types {
+    let adt = ast.sure(info.adts[d.name])
+    if d.isStruct {
+      adt.isStruct = true
+      for f in d.fields {
+        for g in adt.fields {
+          if g.name == f.name {
+            ast.fail(f.pos, "field `" ++ f.name ++ "` is defined twice")
+          }
+        }
+        let ty = resolveType(info, d.mod, adt.params, f.ty)
+        adt.fields.push(FieldInfo { name: f.name, ty: ty, default: f.default })
+      }
+      continue
+    }
+    if d.ctors.count == 0 {
+      ast.fail(d.pos, "type `" ++ d.name ++ "` has no constructors")
+    }
+    for c in d.ctors {
+      if ast.has(builtinTypes, c.name) {
+        ast.fail(c.pos, "`" ++ c.name ++ "` is a built-in type")
+      }
+      let full = ast.qualify(d.mod.name, c.name)
+      if info.ctors.has(full) {
+        ast.fail(c.pos, "constructor `" ++ c.name ++ "` is defined twice")
+      }
+      let fields = resolveAll(info, d.mod, adt.params, c.fields)
+      for n in 0 ..< c.names.count {
+        if ast.indexOf(c.names, c.names[n]) != n {
+          ast.fail(
+            c.pos,
+            "field `" ++ c.names[n] ++ "` of `" ++ c.name ++
+              "` is defined twice",
+          )
+        }
+      }
+      let ctor = CtorInfo {
+        name: full,
+        short: c.name,
+        adt: d.name,
+        fields: fields,
+        names: c.names,
+        defaults: c.defaults,
+      }
+      info.ctors[full] = ctor
+      adt.ctors.push(ctor)
+    }
+  }
+}
+
+// Traits, and the functions that theirs are.
+fn declareTraits(program: ast.Program, info: Info) {
+  for d in program.traits {
+    if ast.has(builtinTypes, d.short) {
+      ast.fail(d.pos, "`" ++ d.short ++ "` is a built-in type")
+    }
+    if info.adts.has(d.name) || info.traits.has(d.name) {
+      ast.fail(d.pos, "`" ++ d.name ++ "` is defined twice")
+    }
+    info.traits[d.name] = TraitInfo { name: d.name, short: d.short }
+  }
+  for d in program.traits {
+    selfType = Some(ast.ParamTy(name: "Self"))
+    for m in d.methods {
+      // A trait's functions are named after it: `Printable::text`.
+      let full = d.name ++ "::" ++ m.name
+      if info.fns.has(full) {
+        ast.fail(m.pos, "function `" ++ m.name ++ "` is defined twice")
+      }
+      let params: [ast.Type] = []
+      for p in m.params { params.push(resolveType(info, d.mod, [], p.ty)) }
+      info.fns[full] = FnSig {
+        tparams: ["Self"],
+        bounds: [[d.name]],
+        params: params,
+        ret: resolveOr(info, d.mod, [], m.ret),
+        method: Some(Method { forTrait: d.name, short: m.name }),
+        takesSelf: m.takesSelf,
+      }
+      ast.sure(info.traits[d.name]).methods.push(m.name)
+    }
+    selfType = None
+  }
+}
+
+fn declareImpl(program: ast.Program, info: Info, d: ast.ImplDecl) {
+  let tparams = typeParams(d.tparams, info, d.mod)
+  let bounds = boundsOf(d.tparams, info, d.mod)
+  let target = resolveType(info, d.mod, tparams, d.target)
+  let head = ast.typeHead(target) ?? ast.failAs(
+    typePos(d.target),
+    "this type cannot be extended",
+  )
+  let shown = ast.bareName(head)
+  var forTrait: Bytes? = None
+  var impl: ImplInfo? = None
+  // The trait's name as it was written, for messages.
+  var written = ""
+  if let ref = d.forTrait {
+    let full = traitName(info, d.mod, ref)
+    written = ref.name
+    let key = implKey(full, head)
+    if info.impls.has(key) {
+      ast.fail(
+        d.pos,
+        "`" ++ written ++ "` is already implemented for `" ++ shown ++ "`",
+      )
+    }
+    // The type's arguments are the extension's type parameters, in order.
+    let made = ImplInfo {
+      forTrait: full,
+      head: head,
+      tparams: tparams,
+      bounds: bounds,
+      args: tparams,
+    }
+    info.impls[key] = made
+    forTrait = Some(full)
+    impl = Some(made)
+  }
+  selfType = Some(target)
+  for m in d.methods {
+    // Whether called on a value or on the type, a function of a type is
+    // named after it: `Bytes::split`, `Point::new`.
+    let full = head ++ "::" ++ m.short
+    if (head == "Bytes" || head == "Array") &&
+      (ast.has(builtinMethods, m.short) || m.short == count) {
+      ast.fail(m.pos, "`" ++ m.short ++ "` is built into `" ++ shown ++ "`")
+    }
+    if info.fns.has(full) {
+      ast.fail(
+        m.pos,
+        "`" ++ shown ++ "` already has a function `" ++ m.short ++ "`",
+      )
+    }
+    var wanted: FnSig? = None
+    if let t = forTrait {
+      wanted = info.fns[t ++ "::" ++ m.short]
+      if !present(wanted) {
+        ast.fail(
+          m.pos,
+          "`" ++ written ++ "` has no function `" ++ m.short ++ "`",
+        )
+      }
+      if m.tparams.count > 0 {
+        ast.fail(m.tparams[0].pos, "a trait's function cannot be generic")
+      }
+    }
+    // A function may add type parameters of its own to the type's.
+    let all = d.tparams ++ m.tparams
+    let names = typeParams(all, info, d.mod)
+    let params: [ast.Type] = []
+    for p in m.params { params.push(resolveType(info, d.mod, names, p.ty)) }
+    let ret = resolveOr(info, d.mod, names, m.ret)
+    if let w = wanted {
+      // It must be the trait's function with `Self` replaced by the type.
+      let env = ast.bind(["Self"], [target])
+      let wantParams = ast.substAll(w.params, env)
+      let wantRet = ast.subst(w.ret, env)
+      let got = ast.FnTy(params: params, ret: ret)
+      if !unify(got, ast.FnTy(params: wantParams, ret: wantRet)) ||
+        m.takesSelf != w.takesSelf {
+        let shownParams: [Bytes] = []
+        for p in wantParams { shownParams.push(ast.showType(p)) }
+        if w.takesSelf { shownParams[0] = "self" }
+        let r = if ast.isUnit(wantRet) {
+          ""
+        } else {
+          ": " ++ ast.showType(wantRet)
+        }
+        ast.fail(
+          m.pos,
+          "`" ++ m.short ++ "` must be fn(" ++ ", ".join(shownParams) ++ ")" ++
+            r ++ " to implement `" ++ written ++ "`",
+        )
+      }
+    }
+    m.name = full
+    m.tparams = all
+    m.selfTy = Some(target)
+    if let made = impl { made.methods[m.short] = full }
+    info.fns[full] = FnSig {
+      tparams: names,
+      bounds: boundsOf(all, info, d.mod),
+      params: params,
+      ret: ret,
+      takesSelf: m.takesSelf,
+    }
+    program.fns.push(m)
+  }
+  for g in d.globals {
+    if tparams.count > 0 {
+      ast.fail(g.pos, "a generic type cannot have variables of its own")
+    }
+    g.name = head ++ "::" ++ g.short
+    g.selfTy = Some(target)
+  }
+  selfType = None
+  if let made = impl {
+    for name in ast.sure(info.traits[made.forTrait]).methods {
+      if !made.methods.has(name) {
+        ast.fail(
+          d.pos,
+          "this extension lacks `" ++ name ++ "`, which `" ++ written ++
+            "` asks for",
+        )
+      }
+    }
+  }
+}
+
+// A "this type must implement that trait" that a use of a bounded function
+// gave rise to.
+struct Duty { forTrait: Bytes, ty: ast.Type, pos: ast.Pos }
+
+// A binding, to reject the ones that turn out to hold no value.
+struct Bound { ty: ast.Type, pos: ast.Pos }
+
+// What `Type::name` means: a function or a variable of that type. For a
+// type parameter it is a function of one of its traits, and `selfTy` is the
+// parameter, which is then what `Self` is in the call.
+struct Member {
+  function: Bytes? = None,
+  global: Bytes? = None,
+  selfTy: ast.Type? = None,
+}
+
+// Kinds of expression that only compute a value.
+fn idle(node: ast.Node): Bool {
+  match node {
+    ast.IntExpr => true,
+    ast.BoolExpr => true,
+    ast.FloatExpr => true,
+    ast.StrExpr => true,
+    ast.VarExpr => true,
+    ast.LambdaExpr => true,
+    ast.CtorExpr => true,
+    ast.RecordExpr => true,
+    ast.FieldExpr => true,
+    ast.StaticExpr => true,
+    ast.ArrayExpr => true,
+    ast.MapExpr => true,
+    ast.IndexExpr => true,
+    ast.UnaryExpr => true,
+    ast.BinaryExpr => true,
+    _ => false,
+  }
+}
+
+// `return`, `break` and `continue`: what never goes on to the next thing.
+fn jumps(e: ast.Expr): Bool {
+  match e.node {
+    ast.ReturnExpr => true,
+    ast.BreakExpr => true,
+    ast.ContinueExpr => true,
+    _ => false,
+  }
+}
+
+// A pattern that fits anything.
+fn open(p: ast.Pattern): Bool {
+  match p.node {
+    ast.WildPat => true,
+    ast.BindPat => true,
+    _ => false,
+  }
+}
+
+fn variable(pos: ast.Pos, name: Bytes): ast.Expr {
+  ast.Expr { pos: pos, node: ast.VarExpr(name: name) }
+}
+
+fn letStmt(pos: ast.Pos, name: Bytes, init: ast.Expr, mut: Bool): ast.Stmt {
+  ast.Stmt {
+    pos: pos,
+    node: ast.LetStmt(name: name, ann: None, init: init, mut: mut),
+  }
+}
+
+fn exprStmt(pos: ast.Pos, e: ast.Expr): ast.Stmt {
+  ast.Stmt { pos: pos, node: ast.ExprStmt(e: e, semi: true) }
+}
+
+// The state of checking one function.
+//   duties     settled once the types are known
+//   typed      every expression checked, so their types can be finalized
+//   capturing  one entry per lambda being checked, innermost last: the
+//              outer bindings its body has used so far, by local name
+//   rets       innermost last, one entry per function being checked (this
+//              one, then each enclosing lambda): its return type
+//   loops      likewise: the names of the loops we are inside, "" for one
+//              without a name
+struct Checker {
+  info: Info,
+  f: ast.FnDecl,
+  sig: FnSig,
+  mod: ast.Module,
+  rets: [ast.Type],
+  scopes: [Scope],
+  loops: [[Bytes]],
+  duties: [Duty] = [],
+  used: [Bytes: I64] = [:],
+  typed: [ast.Expr] = [],
+  capturing: [[Bytes: Binding]] = [],
+  lambdaCount: I64 = 0,
+  bound: [Bound] = [],
+}
+
+extend Checker {
+  // Makes fresh type arguments for a use of `f`, noting what its bounds
+  // demand of them.
+  fn instantiate(self, f: FnSig, pos: ast.Pos): [ast.Type] {
+    let targs = freshAll(f.tparams.count)
+    for i in 0 ..< targs.count {
+      for t in f.bounds[i] {
+        .duties.push(Duty { forTrait: t, ty: targs[i], pos: pos })
+      }
+    }
+    targs
+  }
+
+  // Fails unless type `t` implements the trait, given this function's
+  // bounds.
+  fn entail(self, forTrait: Bytes, t: ast.Type, pos: ast.Pos) {
+    let shown = ast.sure(.info.traits[forTrait]).short
+    match t {
+      ast.ParamTy(name) => {
+        let i = ast.indexOf(.sig.tparams, name)
+        if i >= 0 && ast.has(.sig.bounds[i], forTrait) { return }
+        ast.fail(
+          pos,
+          "`" ++ name ++ "` is not known to implement `" ++ shown ++
+            "`; declare it `" ++ name ++ ": " ++ shown ++ "`",
+        )
+      }
+      _ => {}
+    }
+    var found: ImplInfo? = None
+    if let head = ast.typeHead(t) {
+      found = .info.impls[implKey(forTrait, head)]
+    }
+    let impl = found ?? ast.failAs(
+      pos,
+      "`" ++ ast.showType(t) ++ "` does not implement `" ++ shown ++ "`",
+    )
+    // The extension may ask things of the type's arguments in turn.
+    let args = match t {
+      ast.AdtTy(_, args) => args,
+      ast.ArrayTy(elem) => [elem],
+      _ => [],
+    }
+    for i in 0 ..< impl.tparams.count {
+      for b in impl.bounds[i] {
+        .entail(b, args[ast.indexOf(impl.args, impl.tparams[i])], pos)
+      }
+    }
+  }
+
+  fn pushScope(self) { .scopes.push(Scope { level: .capturing.count }) }
+
+  // Returns a wasm local name that no other binding in this function has,
+  // lambdas included, so a captured variable keeps its name inside them.
+  fn declare(self, name: Bytes, ty: ast.Type, pos: ast.Pos, mut: Bool): Bytes {
+    if ast.isUnit(ty) { ast.fail(pos, "cannot bind a value of type Unit") }
+    .bound.push(Bound { ty: ty, pos: pos })
+    let n = .used[name] ?? 0
+    .used[name] = n + 1
+    let local = if n == 0 { name } else { name ++ "." ++ n.text() }
+    let scope = .scopes[.scopes.count - 1]
+    scope.vars[name] = Binding {
+      local: local,
+      ty: ty,
+      level: scope.level,
+      mut: mut,
+    }
+    local
+  }
+
+  // Finds a local variable, recording it as a capture of every lambda
+  // between its binding and this use.
+  fn lookup(self, name: Bytes): Binding? {
+    var i = .scopes.count - 1
+    while i >= 0 {
+      if let b = .scopes[i].vars[name] {
+        for k in b.level ..< .capturing.count { .capturing[k][b.local] = b }
+        return Some(b)
+      }
+      i -= 1
+    }
+    None
+  }
+
+  fn isLocal(self, name: Bytes): Bool { present(.lookup(name)) }
+
+  // Closures copy what they capture, which a later assignment would not
+  // reach, so a `var` stays out of them.
+  fn noCapture(self, b: Binding, name: Bytes, pos: ast.Pos) {
+    if b.mut && b.level < .capturing.count {
+      ast.fail(
+        pos,
+        "`" ++ name ++ "` is a `var` and cannot be used inside a function " ++
+          "value; copy it into a `let` first",
+      )
+    }
+  }
+
+  fn expect(self, e: ast.Expr, want: ast.Type, what: Bytes) {
+    let got = .expr(e, Some(want), false)
+    if !unify(got, want) {
+      ast.fail(
+        e.pos,
+        what ++ " must be " ++ ast.showType(want) ++ ", found " ++
+          ast.showType(got),
+      )
+    }
+  }
+
+  // An expression checked with nothing known of what is wanted of it.
+  fn infer(self, e: ast.Expr): ast.Type { .expr(e, None, false) }
+
+  // A call of the hidden function that makes a field's default value.
+  // Its type parameters are those of the type the field belongs to.
+  fn defaultCall(self, name: Bytes, targs: [ast.Type], pos: ast.Pos): ast.Expr {
+    let f = ast.sure(.info.fns[name])
+    let node = ast.CallExpr(
+      callee: variable(pos, name),
+      args: [],
+      direct: Some(name),
+      targs: targs,
+    )
+    let ty = ast.subst(f.ret, ast.bind(f.tparams, targs))
+    ast.Expr { pos: pos, node: node, ty: Some(ty) }
+  }
+
+  // `skip` is 1 when the first of `es` is the value a function was called
+  // on, which is not counted among its arguments.
+  fn args(
+    self,
+    pos: ast.Pos,
+    what: Bytes,
+    es: [ast.Expr],
+    want: [ast.Type],
+    skip: I64,
+  ) {
+    if es.count != want.count {
+      ast.fail(
+        pos,
+        what ++ " takes " ++ (want.count - skip).text() ++
+          " argument(s), found " ++ (es.count - skip).text(),
+      )
+    }
+    for i in 0 ..< es.count {
+      let role = if i < skip {
+        "the value before the dot"
+      } else {
+        "argument " ++ (i + 1 - skip).text() ++ " of " ++ what
+      }
+      .expect(es[i], want[i], role)
+    }
+  }
+
+  // The full name of the function written as a bare `name`: this module's,
+  // or failing that one of the standard functions in `core`.
+  fn own(self, name: Bytes): Bytes {
+    let full = ast.qualify(.mod.name, name)
+    if !.info.fns.has(full) && ast.has(standardFns, name) {
+      return "core." ++ name
+    }
+    full
+  }
+
+  // The module that `e` names, if it is written as one: a name that is not
+  // a local and that this file imports.
+  fn moduleOf(self, e: ast.Expr): Bytes? {
+    match e.node {
+      ast.VarExpr(name: name) => {
+        if !.isLocal(name) && ast.has(.mod.imports, name) { return Some(name) }
+        None
+      }
+      _ => None,
+    }
+  }
+
+  // The full name of the top-level function that `e` names, if it is
+  // written as one: a name that is not a local, or `module.name`. Locals
+  // shadow both.
+  fn global(self, e: ast.Expr): Bytes? {
+    if present(.variable(e)) { return None }
+    match e.node {
+      ast.VarExpr(name: name) => {
+        if .isLocal(name) { return None }
+        if ast.has(builtinFns, name) { Some(name) } else { Some(.own(name)) }
+      }
+      ast.FieldExpr(e: base, name: name) => {
+        if let m = .moduleOf(base) { return Some(m ++ "." ++ name) }
+        None
+      }
+      _ => None,
+    }
+  }
+
+  // The full name of the top-level variable that `e` names, if it is
+  // written as one: `name` or `module.name`. Locals shadow both.
+  fn variable(self, e: ast.Expr): Bytes? {
+    var full: Bytes? = None
+    match e.node {
+      ast.VarExpr(name: name) => {
+        if !.isLocal(name) { full = Some(ast.qualify(.mod.name, name)) }
+      }
+      ast.FieldExpr(e: base, name: name) => {
+        if let m = .moduleOf(base) { full = Some(m ++ "." ++ name) }
+      }
+      _ => {}
+    }
+    if let name = full {
+      if .info.globals.has(name) { return full }
+    }
+    None
+  }
+
+  // The top-level variable `full`, used at `pos`. One that is declared
+  // further down has no value yet while this one's is being worked out.
+  fn useGlobal(self, full: Bytes, name: Bytes, pos: ast.Pos): GlobalInfo {
+    let g = ast.sure(.info.globals[full])
+    if !g.ready {
+      if full ++ "%init" == .f.name {
+        ast.fail(pos, "`" ++ name ++ "` cannot be used in its own initializer")
+      }
+      ast.fail(
+        pos,
+        "`" ++ name ++ "` is declared after `" ++ .f.short ++
+          "`, which cannot use it",
+      )
+    }
+    g
+  }
+
+  fn fnType(self, f: FnSig, targs: [ast.Type]): ast.Type {
+    let env = ast.bind(f.tparams, targs)
+    let params = ast.substAll(f.params, env)
+    ast.FnTy(params: params, ret: ast.subst(f.ret, env))
+  }
+
+  // The struct that `t` is, if it is one.
+  fn structOf(self, t: ast.Type): AdtInfo? {
+    match t {
+      ast.AdtTy(name, _) => {
+        let adt = ast.sure(.info.adts[name])
+        if adt.isStruct { Some(adt) } else { None }
+      }
+      _ => None,
+    }
+  }
+
+  fn hasField(self, t: ast.Type, name: Bytes): Bool {
+    if let adt = .structOf(t) {
+      for f in adt.fields {
+        if f.name == name { return true }
+      }
+    }
+    false
+  }
+
+  // The type of field `name` in a value of type `t`, which must be a struct
+  // that is already known.
+  fn field(self, t: ast.Type, name: Bytes, pos: ast.Pos): ast.Type {
+    if ast.kind(t) == "meta" {
+      ast.fail(
+        pos,
+        "cannot infer the type of the value before `." ++ name ++ "`",
+      )
+    }
+    let adt = .structOf(t) ?? ast.failAs(
+      pos,
+      "a value of type " ++ ast.showType(t) ++ " has no fields",
+    )
+    let args = match t {
+      ast.AdtTy(_, args) => args,
+      _ => [],
+    }
+    for f in adt.fields {
+      if f.name == name { return ast.subst(f.ty, ast.bind(adt.params, args)) }
+    }
+    ast.failAs(
+      pos,
+      "`" ++ ast.showType(t) ++ "` has no field `" ++ name ++ "`",
+    )
+  }
+
+  // Checks an expression that must be a `Bytes` or an `Array`. Which of the
+  // two decides what the operation means, so it has to be known already.
+  fn sequence(self, e: ast.Expr, what: Bytes, hint: ast.Type?): ast.Type {
+    let t = .container(e, what, hint)
+    if ast.kind(t) == "adt" {
+      ast.fail(
+        e.pos,
+        what ++ " must be Bytes or an Array, found " ++ ast.showType(t),
+      )
+    }
+    t
+  }
+
+  // As sequence, but a Map will do too.
+  fn container(self, e: ast.Expr, what: Bytes, hint: ast.Type?): ast.Type {
+    let t = ast.prune(.expr(e, hint, false))
+    let k = ast.kind(t)
+    if k == "meta" {
+      ast.fail(e.pos, "cannot infer the type of this value; annotate it")
+    }
+    if k != "bytes" && k != "array" && !isMap(t) {
+      ast.fail(
+        e.pos,
+        what ++ " must be Bytes, an Array or a Map, found " ++ ast.showType(t),
+      )
+    }
+    t
+  }
+
+  fn noSelf(self, pos: ast.Pos) {
+    ast.fail(
+      pos,
+      "there is no `self` here: only a function whose first parameter is " ++
+        "`self` has one",
+    )
+  }
+
+  // Fails if the name before a dot is nothing at all: where a module may
+  // have been meant, the message says so.
+  fn unknownBase(self, base: ast.Expr) {
+    match base.node {
+      ast.VarExpr(name: name) => {
+        if name == "self" && !.isLocal("self") { .noSelf(base.pos) }
+        if !.isLocal(name) && !.info.fns.has(ast.qualify(.mod.name, name)) &&
+          !.info.globals.has(ast.qualify(.mod.name, name)) {
+          ast.fail(base.pos, "unknown variable or module `" ++ name ++ "`")
+        }
+      }
+      _ => {}
+    }
+  }
+
+  // The function `name`, if there is one and it is called on a value.
+  fn onValue(self, name: Bytes): FnSig? {
+    if let f = .info.fns[name] {
+      if f.takesSelf { return Some(f) }
+    }
+    None
+  }
+
+  // The traits that the type parameter `name` is bound by.
+  fn boundsFor(self, name: Bytes): [Bytes] {
+    let i = ast.indexOf(.sig.tparams, name)
+    if i >= 0 { .sig.bounds[i] } else { [] }
+  }
+
+  // The function meant by `.m` after a value of type `t`: one that the
+  // type has, with `self` as its first parameter.
+  fn method(self, t: ast.Type, m: Bytes, pos: ast.Pos): Bytes {
+    let k = ast.kind(t)
+    if k == "meta" {
+      ast.fail(
+        pos,
+        "cannot infer the type of the value before `." ++ m ++
+          "`; annotate it",
+      )
+    }
+    match t {
+      ast.ParamTy(name) => {
+        // Only its bounds say what a type parameter can do.
+        for b in .boundsFor(name) {
+          if present(.onValue(b ++ "::" ++ m)) { return b ++ "::" ++ m }
+        }
+        ast.fail(
+          pos,
+          "`" ++ name ++ "` is not known to have a function `" ++ m ++
+            "`; give it a trait that does",
+        )
+      }
+      _ => {}
+    }
+    if k == "bytes" && (m == "push" || m == "pop") {
+      ast.fail(pos, "`" ++ m ++ "` needs an Array; Bytes cannot grow")
+    }
+    if (k == "bytes" || k == "array") && ast.has(builtinMethods, m) {
+      return "%" ++ m
+    }
+    let head = ast.typeHead(t)
+    var found: FnSig? = None
+    if let h = head { found = .info.fns[h ++ "::" ++ m] }
+    let hint = if m == "len" || m == count {
+      "; the number of items is `." ++ count ++ "`, without `()`"
+    } else {
+      ""
+    }
+    let f = found ?? ast.failAs(
+      pos,
+      "`" ++ ast.showType(t) ++ "` has no function `" ++ m ++ "`" ++ hint,
+    )
+    let h = ast.sure(head)
+    if !f.takesSelf {
+      ast.fail(
+        pos,
+        "`" ++ m ++ "` belongs to the type, not to a value: write `" ++
+          ast.bareName(h) ++ "::" ++ m ++ "`",
+      )
+    }
+    h ++ "::" ++ m
+  }
+
+  // How many arguments the function `m` of a value of type `t` takes after
+  // the value itself, or -1 if the type has no such function.
+  fn methodArity(self, t: ast.Type, m: Bytes): I64 {
+    match t {
+      ast.ParamTy(name) => {
+        for b in .boundsFor(name) {
+          if let f = .onValue(b ++ "::" ++ m) { return f.params.count - 1 }
+        }
+        return -1
+      }
+      _ => {}
+    }
+    let k = ast.kind(t)
+    if (k == "bytes" && m == "slice") ||
+      (k == "array" && ast.has(builtinMethods, m)) {
+      return builtinArity(m)
+    }
+    if let h = ast.typeHead(t) {
+      if let f = .onValue(h ++ "::" ++ m) { return f.params.count - 1 }
+    }
+    -1
+  }
+
+  // `value.m` without a call is a function: the function `m` of the
+  // value's type, already holding the value it will be called on. It is
+  // rewritten as `{ let r = value; fn(a, b) { r.m(a, b) } }` and checked as
+  // that. Names with `%` cannot clash with the program's.
+  fn boundFn(
+    self,
+    e: ast.Expr,
+    recv: ast.Expr,
+    m: Bytes,
+    namePos: ast.Pos,
+    n: I64,
+    hint: ast.Type?,
+  ): ast.Type {
+    let pos = e.pos
+    let r = "%" ++ m
+    let params: [ast.LambdaParam] = []
+    let passed: [ast.Expr] = []
+    for i in 0 ..< n {
+      let name = "%a" ++ i.text()
+      params.push(ast.LambdaParam { name: name, pos: pos, ann: None })
+      passed.push(variable(pos, name))
+    }
+    let callee = ast.FieldExpr(e: variable(pos, r), name: m, namePos: namePos)
+    let call = ast.CallExpr(
+      callee: ast.Expr { pos: pos, node: callee },
+      args: passed,
+    )
+    let body = ast.BlockExpr(
+      stmts: [],
+      tail: Some(ast.Expr { pos: pos, node: call }),
+    )
+    let lambda = ast.LambdaExpr(
+      params: params,
+      ret: None,
+      body: ast.Expr { pos: pos, node: body },
+    )
+    e.node = ast.BlockExpr(
+      stmts: [letStmt(pos, r, recv, false)],
+      tail: Some(ast.Expr { pos: pos, node: lambda }),
+    )
+    .inner(e, hint, false)
+  }
+
+  // What `Type::name` means, for the `Type::name` written at `pos`.
+  fn typeMember(
+    self,
+    pos: ast.Pos,
+    tyName: Bytes,
+    q: Bytes?,
+    name: Bytes,
+    namePos: ast.Pos,
+  ): Member {
+    let bare = !present(q)
+    var head = ""
+    if bare && ast.has(.sig.tparams, tyName) {
+      for b in .boundsFor(tyName) {
+        if .info.fns.has(b ++ "::" ++ name) {
+          return Member {
+            function: Some(b ++ "::" ++ name),
+            selfTy: Some(ast.ParamTy(name: tyName)),
+          }
+        }
+      }
+      ast.fail(
+        namePos,
+        "`" ++ tyName ++ "` is not known to have `" ++ name ++
+          "`; give it a trait that does",
+      )
+    }
+    if bare && tyName == "Self" {
+      let meant = selfType ?? ast.failAs(
+        pos,
+        "`Self` only means something inside an extension",
+      )
+      head = ast.sure(ast.typeHead(meant))
+    } else if bare && ast.has(intNames, tyName) {
+      head = "Int64"
+    } else if bare && ast.has(floatNames, tyName) {
+      head = "Float64"
+    } else if bare && ast.has(["Bool", "Bytes", "Array"], tyName) {
+      head = tyName
+    } else {
+      let info = .info
+      head = standard(.mod, q, tyName, pos, fn(n) { info.adts.has(n) })
+      if !.info.adts.has(head) {
+        ast.fail(pos, "unknown type `" ++ tyName ++ "`")
+      }
+    }
+    let full = head ++ "::" ++ name
+    if .info.globals.has(full) { return Member { global: Some(full) } }
+    if .info.fns.has(full) { return Member { function: Some(full) } }
+    ast.failAs(namePos, "`" ++ tyName ++ "` has no `" ++ name ++ "`")
+  }
+
+  // What core's functions on maps ask of the key type.
+  fn keyDuties(self, key: ast.Type, pos: ast.Pos) {
+    .duties.push(Duty { forTrait: "core.Hashable", ty: key, pos: pos })
+    .duties.push(Duty { forTrait: "core.Equatable", ty: key, pos: pos })
+  }
+
+  // `hint` is the type the context wants, when it has one. It only guides
+  // inference; the caller still unifies the result with what it needs.
+  // `drop` says that nothing wants the value. An `if`, `match` or block
+  // then produces none: what its branches or its last expression would
+  // have left is thrown away, and they need not agree on a type.
+  fn expr(self, e: ast.Expr, hint: ast.Type?, drop: Bool): ast.Type {
+    // The value a function is called on is looked at first, to find the
+    // function, and then again as its first argument.
+    if let known = e.ty { return known }
+    // An expression that only computes a value, where no value is wanted,
+    // does nothing. Most often it is the second line of an expression that
+    // was meant to go on, which begins with `+`, `-`, `(`, `[` or `.`.
+    if drop && idle(e.node) {
+      ast.fail(
+        e.pos,
+        "this value is not used; if the next line continues it, " ++
+          "end this one with the operator",
+      )
+    }
+    let ty = .inner(e, hint, drop)
+    e.ty = Some(ty)
+    .typed.push(e)
+    ty
+  }
+
+  fn inner(self, e: ast.Expr, hint: ast.Type?, drop: Bool): ast.Type {
+    match e.node {
+      ast.IntExpr(text) => {
+        if tooLarge(text) { ast.fail(e.pos, "integer literal too large") }
+        ast.IntTy
+      }
+      ast.BoolExpr => ast.BoolTy,
+      ast.FloatExpr => ast.FloatTy,
+      ast.StrExpr => ast.BytesTy,
+      ast.VarExpr(name: name) => .varExpr(e, name),
+      ast.FieldExpr(e: base, name: name, namePos: namePos) => {
+        .fieldExpr(e, base, name, namePos, hint)
+      }
+      ast.StaticExpr(tyName, q, name, namePos) => {
+        let s = .typeMember(e.pos, tyName, q, name, namePos)
+        if let g = s.global {
+          let global = .useGlobal(g, name, namePos)
+          e.node = ast.VarExpr(name: name, global: s.global)
+          return global.ty
+        }
+        let f = ast.sure(.info.fns[ast.sure(s.function)])
+        let targs = .instantiate(f, e.pos)
+        if let meant = s.selfTy { unify(targs[0], meant) }
+        e.node = ast.VarExpr(name: name, function: s.function, targs: targs)
+        .fnType(f, targs)
+      }
+      ast.RecordExpr(name: name, mod: q, fields: fields) => {
+        .record(e, name, q, fields)
+      }
+      ast.CallExpr(callee: callee, args: args) => .call(e, callee, args),
+      ast.LambdaExpr(params: params, ret: ret, body: body) => {
+        .lambda(e, params, ret, body, hint)
+      }
+      ast.CtorExpr(name: name, mod: q, args: args, labels: labels) => {
+        .ctor(e, name, q, args, labels, hint, drop)
+      }
+      ast.ArrayExpr(elems) => {
+        var elem = fresh()
+        if let want = hint {
+          match ast.prune(want) {
+            ast.ArrayTy(known) => { elem = known }
+            _ => {}
+          }
+        }
+        for x in elems { .expect(x, elem, "array element") }
+        ast.ArrayTy(elem: elem)
+      }
+      ast.MapExpr(entries) => {
+        var key = fresh()
+        var value = fresh()
+        if let want = hint {
+          let known = ast.prune(want)
+          if isMap(known) {
+            match known {
+              ast.AdtTy(_, args) => {
+                key = args[0]
+                value = args[1]
+              }
+              _ => {}
+            }
+          }
+        }
+        for entry in entries {
+          .expect(entry.key, key, "map key")
+          .expect(entry.value, value, "map value")
+        }
+        .keyDuties(key, e.pos)
+        ast.AdtTy(name: "core.Map", args: [key, value])
+      }
+      ast.IndexExpr(base, i) => {
+        let t = .container(base, "indexed value", None)
+        match t {
+          ast.AdtTy(_, args) => {
+            // A map may not have the key, so what comes back is an Option.
+            .expect(i, args[0], "map key")
+            .keyDuties(args[0], e.pos)
+            ast.AdtTy(name: "core.Option", args: [args[1]])
+          }
+          ast.ArrayTy(elem) => {
+            .expect(i, ast.IntTy, "index")
+            elem
+          }
+          _ => {
+            .expect(i, ast.IntTy, "index")
+            ast.IntTy
+          }
+        }
+      }
+      ast.UnaryExpr(op, operand) => {
+        if op == "-" || op == "+" {
+          let t = ast.prune(.infer(operand))
+          let k = ast.kind(t)
+          // With nothing else to go on, a number is an Int.
+          if k == "meta" {
+            unify(t, ast.IntTy)
+          } else if k != "int" && k != "float" {
+            ast.fail(
+              operand.pos,
+              "operand of `" ++ op ++ "` must be Int64 or Float64, found " ++
+                ast.showType(t),
+            )
+          }
+          return ast.prune(t)
+        }
+        .expect(operand, ast.BoolTy, "operand of `!`")
+        ast.BoolTy
+      }
+      ast.BinaryExpr(op, l, r) => .binary(e, op, l, r, hint),
+      ast.IfExpr(cond, then, otherwise) => {
+        .expect(cond, ast.BoolTy, "`if` condition")
+        // Without an `else` there is no value to give when the condition
+        // fails, so there is none at all.
+        if let other = otherwise {
+          if drop {
+            .expr(then, None, true)
+            .expr(other, None, true)
+            return ast.UnitTy
+          }
+          let t = .infer(then)
+          .expect(other, t, "`else` branch")
+          return t
+        }
+        .expr(then, None, true)
+        ast.UnitTy
+      }
+      ast.MatchExpr(scrut, arms, quiet) => {
+        .matching(e, scrut, arms, drop || quiet)
+      }
+      ast.BlockExpr(stmts, tail) => .block(e, stmts, tail, hint, drop),
+      ast.WhileExpr(cond, body, label) => {
+        .expect(cond, ast.BoolTy, "`while` condition")
+        let around = .loops[.loops.count - 1]
+        if let name = label {
+          if ast.has(around, name) {
+            ast.fail(
+              e.pos,
+              "a loop named `" ++ name ++ "` is already around this",
+            )
+          }
+        }
+        around.push(label ?? "")
+        let t = .expr(body, None, true)
+        around.pop()
+        if !unify(t, ast.UnitTy) {
+          ast.fail(
+            body.pos,
+            "loop body leaves an unused value of type " ++ ast.showType(t) ++
+              "; add `;`",
+          )
+        }
+        ast.UnitTy
+      }
+      ast.BreakExpr(label) => .jump(e, "break", label),
+      ast.ContinueExpr(label) => .jump(e, "continue", label),
+      ast.ForExpr(name, namePos, iter, to, through, body, label) => {
+        .forLoop(e, name, namePos, iter, to, through, body, label)
+      }
+      ast.ReturnExpr(value) => {
+        let ret = .rets[.rets.count - 1]
+        if let v = value {
+          .expect(v, ret, "returned value")
+        } else if !unify(ret, ast.UnitTy) {
+          ast.fail(
+            e.pos,
+            "`return` needs a value of type " ++ ast.showType(ret),
+          )
+        }
+        diverge()
+      }
+      ast.AssignExpr(target, value) => {
+        .assign(e, target, value)
+        ast.UnitTy
+      }
+    }
+  }
+
+  fn varExpr(self, e: ast.Expr, name: Bytes): ast.Type {
+    if let b = .lookup(name) {
+      .noCapture(b, name, e.pos)
+      e.node = ast.VarExpr(name: name, local: Some(b.local))
+      return b.ty
+    }
+    if let g = .variable(e) {
+      e.node = ast.VarExpr(name: name, global: Some(g))
+      return .useGlobal(g, name, e.pos).ty
+    }
+    // Not a variable: a top-level function used as a value.
+    let full = .own(name)
+    let found = .info.fns[full]
+    if !present(found) && name == "self" { .noSelf(e.pos) }
+    let f = found ?? ast.failAs(e.pos, "unknown variable `" ++ name ++ "`")
+    let targs = .instantiate(f, e.pos)
+    e.node = ast.VarExpr(name: name, function: Some(full), targs: targs)
+    .fnType(f, targs)
+  }
+
+  fn fieldExpr(
+    self,
+    e: ast.Expr,
+    base: ast.Expr,
+    name: Bytes,
+    namePos: ast.Pos,
+    hint: ast.Type?,
+  ): ast.Type {
+    if let g = .variable(e) {
+      e.node = ast.FieldExpr(
+        e: base,
+        name: name,
+        namePos: namePos,
+        global: Some(g),
+      )
+      return .useGlobal(g, name, namePos).ty
+    }
+    if let full = .global(e) {
+      let f = .info.fns[full] ?? ast.failAs(
+        namePos,
+        "unknown function `" ++ full ++ "`",
+      )
+      let targs = .instantiate(f, e.pos)
+      e.node = ast.FieldExpr(
+        e: base,
+        name: name,
+        namePos: namePos,
+        function: Some(full),
+        targs: targs,
+      )
+      return .fnType(f, targs)
+    }
+    .unknownBase(base)
+    let t = ast.prune(.infer(base))
+    let k = ast.kind(t)
+    if (k == "bytes" || k == "array") && name == count {
+      e.node = ast.CallExpr(
+        callee: variable(namePos, count),
+        args: [base],
+        direct: Some("%len"),
+      )
+      return ast.IntTy
+    }
+    let n = .methodArity(t, name)
+    if n >= 0 && !.hasField(t, name) {
+      return .boundFn(e, base, name, namePos, n, hint)
+    }
+    .field(t, name, namePos)
+  }
+
+  fn record(
+    self,
+    e: ast.Expr,
+    name: Bytes,
+    q: Bytes?,
+    fields: [ast.FieldInit],
+  ): ast.Type {
+    let full = fullName(.mod, q, name, e.pos)
+    let adt = .info.adts[full] ?? ast.failAs(
+      e.pos,
+      "unknown type `" ++ name ++ "`",
+    )
+    if !adt.isStruct {
+      ast.fail(e.pos, "`" ++ name ++ "` is not a record type")
+    }
+    let targs = freshAll(adt.params.count)
+    let env = ast.bind(adt.params, targs)
+    let seen: [Bytes] = []
+    for init in fields {
+      var found: FieldInfo? = None
+      for d in adt.fields {
+        if d.name == init.name && !present(found) { found = Some(d) }
+      }
+      let f = found ?? ast.failAs(
+        init.pos,
+        "`" ++ name ++ "` has no field `" ++ init.name ++ "`",
+      )
+      if ast.has(seen, init.name) {
+        ast.fail(init.pos, "field `" ++ init.name ++ "` is given twice")
+      }
+      seen.push(init.name)
+      .expect(init.value, ast.subst(f.ty, env), "field `" ++ init.name ++ "`")
+    }
+    for f in adt.fields {
+      if ast.has(seen, f.name) { continue }
+      let made = f.default ?? ast.failAs(
+        e.pos,
+        "missing field `" ++ f.name ++ "` of `" ++ name ++ "`",
+      )
+      fields.push(ast.FieldInit {
+        name: f.name,
+        pos: e.pos,
+        value: .defaultCall(made, targs, e.pos),
+      })
+    }
+    e.node = ast.RecordExpr(name: name, mod: q, fields: fields, adt: full)
+    ast.AdtTy(name: full, args: targs)
+  }
+
+  fn call(self, e: ast.Expr, written: ast.Expr, given: [ast.Expr]): ast.Type {
+    var name = .global(written)
+    // Set when the call is `Type::name(...)` on a type parameter.
+    var selfTy: ast.Type? = None
+    // 1 when the call is `value.name(...)`.
+    var skip = 0
+    var callee = written
+    var args = given
+    match written.node {
+      ast.StaticExpr(tyName, q, member, namePos) => {
+        if !present(name) {
+          let s = .typeMember(written.pos, tyName, q, member, namePos)
+          name = s.function
+          selfTy = s.selfTy
+        }
+      }
+      ast.FieldExpr(e: base, name: m, namePos: namePos) => {
+        if !present(name) && !present(.variable(written)) {
+          // Unless it is a struct's field holding a function, the name
+          // after the dot is a function of the value's type, and the value
+          // its first argument.
+          .unknownBase(base)
+          let t = ast.prune(.infer(base))
+          if !.hasField(t, m) {
+            name = Some(.method(t, m, namePos))
+            skip = 1
+            args = [base] ++ given
+            callee = variable(namePos, m)
+          }
+        }
+      }
+      _ => {}
+    }
+    let called = name ?? ""
+    if called.startsWith("core.") && .mod.name == "core" {
+      let short = called.slice(5, called.count)
+      if let intrinsic = intrinsics[short] {
+        .args(e.pos, "`" ++ short ++ "`", args, intrinsic.params, 0)
+        .direct(e, callee, args, "%" ++ short, [])
+        return intrinsic.ret
+      }
+    }
+    if called.startsWith("%") {
+      // Built into Bytes and arrays; `method` has checked which.
+      let short = called.slice(1, called.count)
+      let n = builtinArity(short)
+      if args.count != n + 1 {
+        ast.fail(
+          e.pos,
+          "`" ++ short ++ "` takes " ++ n.text() ++ " argument(s), found " ++
+            (args.count - 1).text(),
+        )
+      }
+      let t = ast.prune(.infer(args[0]))
+      .direct(e, callee, args, called, [])
+      if short == "slice" {
+        .expect(args[1], ast.IntTy, "argument 1 of `slice`")
+        .expect(args[2], ast.IntTy, "argument 2 of `slice`")
+        return t
+      }
+      let elem = match t {
+        ast.ArrayTy(elem) => elem,
+        _ => ast.failAs(e.pos, "`" ++ short ++ "` needs an Array"),
+      }
+      if short == "pop" { return elem }
+      .expect(args[1], elem, "argument 1 of `push`")
+      return ast.UnitTy
+    }
+    if called == "array" {
+      let elem = fresh()
+      let f = ast.FnTy(params: [ast.IntTy], ret: elem)
+      .args(e.pos, "`array`", args, [ast.IntTy, f], 0)
+      .direct(e, callee, args, called, [])
+      return ast.ArrayTy(elem: elem)
+    }
+    if called == "exit" {
+      // Like `return`, it never comes back, so it fits anywhere.
+      .args(e.pos, "`exit`", args, [ast.IntTy], 0)
+      .direct(e, callee, args, "%exit", [])
+      return diverge()
+    }
+    if called == "bytes" {
+      .args(e.pos, "`bytes`", args, [ast.ArrayTy(elem: ast.IntTy)], 0)
+      .direct(e, callee, args, called, [])
+      return ast.BytesTy
+    }
+    if present(name) {
+      let f = .info.fns[called] ?? ast.failAs(
+        e.pos,
+        "unknown function `" ++ called ++ "`",
+      )
+      let targs = .instantiate(f, e.pos)
+      if let meant = selfTy { unify(targs[0], meant) }
+      let env = ast.bind(f.tparams, targs)
+      let params = ast.substAll(f.params, env)
+      // A function of a type is shown as written: `split`, `Point::new`.
+      var shown = ast.bareName(called)
+      if skip == 1 {
+        let at = called.find("::") ?? -2
+        shown = called.slice(at + 2, called.count)
+      }
+      .args(e.pos, "`" ++ shown ++ "`", args, params, skip)
+      .direct(e, callee, args, called, targs)
+      return ast.subst(f.ret, env)
+    }
+    // Anything else is a call through a function value.
+    let t = ast.prune(.infer(callee))
+    match t {
+      ast.FnTy(params, ret) => {
+        .args(e.pos, "this function", args, params, 0)
+        ret
+      }
+      ast.MetaTy(_) => {
+        let params: [ast.Type] = []
+        for a in args { params.push(.infer(a)) }
+        let ret = fresh()
+        unify(t, ast.FnTy(params: params, ret: ret))
+        ret
+      }
+      _ => ast.failAs(
+        e.pos,
+        "cannot call a value of type " ++ ast.showType(t),
+      ),
+    }
+  }
+
+  // Makes `e` a call of the function `name` itself.
+  fn direct(
+    self,
+    e: ast.Expr,
+    callee: ast.Expr,
+    args: [ast.Expr],
+    name: Bytes,
+    targs: [ast.Type],
+  ) {
+    e.node = ast.CallExpr(
+      callee: callee,
+      args: args,
+      direct: Some(name),
+      targs: targs,
+    )
+  }
+
+  fn lambda(
+    self,
+    e: ast.Expr,
+    written: [ast.LambdaParam],
+    ret: ast.TypeExpr?,
+    body: ast.Expr,
+    hint: ast.Type?,
+  ): ast.Type {
+    // Start from the expected type, if any, so that the body can already
+    // rely on parameter types that only the context knows.
+    var knownParams: [ast.Type] = []
+    var knownRet: ast.Type? = None
+    if let want = hint {
+      match ast.prune(want) {
+        ast.FnTy(ps, r) => {
+          if ps.count == written.count {
+            knownParams = ps
+            knownRet = Some(r)
+          }
+        }
+        _ => {}
+      }
+    }
+    let params: [ast.Type] = []
+    for i in 0 ..< written.count {
+      if let ann = written[i].ann {
+        params.push(resolveType(.info, .mod, .sig.tparams, ann))
+      } else if present(knownRet) {
+        params.push(knownParams[i])
+      } else {
+        params.push(fresh())
+      }
+    }
+    let result = if let r = ret {
+      resolveType(.info, .mod, .sig.tparams, r)
+    } else {
+      knownRet ?? fresh()
+    }
+    .capturing.push([:])
+    .rets.push(result)
+    .loops.push([])
+    .pushScope()
+    let seen: [Bytes] = []
+    for i in 0 ..< written.count {
+      let p = written[i]
+      if ast.has(seen, p.name) {
+        ast.fail(p.pos, "parameter `" ++ p.name ++ "` is defined twice")
+      }
+      seen.push(p.name)
+      p.local = .declare(p.name, params[i], p.pos, false)
+    }
+    // A function that returns nothing may end in any expression.
+    .expr(body, Some(result), ast.isUnit(result))
+    .expect(body, result, "function body")
+    .scopes.pop()
+    .rets.pop()
+    .loops.pop()
+    let captures: [ast.Capture] = []
+    for b in .capturing.pop().values() {
+      captures.push(ast.Capture { local: b.local, ty: b.ty })
+    }
+    e.node = ast.LambdaExpr(
+      params: written,
+      ret: ret,
+      body: body,
+      id: .lambdaCount,
+      captures: captures,
+    )
+    .lambdaCount += 1
+    ast.FnTy(params: params, ret: result)
+  }
+
+  fn ctor(
+    self,
+    e: ast.Expr,
+    name: Bytes,
+    q: Bytes?,
+    given: [ast.Expr],
+    labels: [Bytes],
+    hint: ast.Type?,
+    drop: Bool,
+  ): ast.Type {
+    let bare = !present(q)
+    // F64(n) converts an integer and F64(text) reads a number, the way
+    // C's strtod does; I64(x) drops the fraction of a float.
+    if bare && ast.has(floatNames, name) {
+      if given.count != 1 {
+        ast.fail(e.pos, "`" ++ name ++ "` takes 1 argument")
+      }
+      let t = ast.prune(.infer(given[0]))
+      let k = ast.kind(t)
+      if k == "meta" {
+        ast.fail(given[0].pos, "cannot infer the type of this argument")
+      }
+      if k != "int" && k != "bytes" {
+        ast.fail(
+          given[0].pos,
+          "argument 1 of `" ++ name ++ "` must be Int64 or Bytes, found " ++
+            ast.showType(t),
+        )
+      }
+      e.node = ast.CtorExpr(
+        name: name,
+        mod: q,
+        args: given,
+        labels: labels,
+        conv: "Float64",
+      )
+      return ast.FloatTy
+    }
+    if bare && ast.has(intNames, name) {
+      .args(e.pos, "`" ++ name ++ "`", given, [ast.FloatTy], 0)
+      e.node = ast.CtorExpr(
+        name: name,
+        mod: q,
+        args: given,
+        labels: labels,
+        conv: "Int64",
+      )
+      return ast.IntTy
+    }
+    let info = .info
+    let full = standard(.mod, q, name, e.pos, fn(n) { info.ctors.has(n) })
+    let found = .info.ctors[full]
+    if !present(found) && given.count == 0 {
+      if let adt = .info.adts[fullName(.mod, q, name, e.pos)] {
+        if adt.isStruct {
+          // `Point()` is `Point { }`: a struct with every field left to
+          // its default.
+          e.node = ast.RecordExpr(name: name, mod: q, fields: [])
+          return .inner(e, hint, drop)
+        }
+      }
+    }
+    let c = found ?? ast.failAs(e.pos, "unknown constructor `" ++ name ++ "`")
+    let adt = ast.sure(.info.adts[c.adt])
+    let targs = freshAll(adt.params.count)
+    let env = ast.bind(adt.params, targs)
+    let fields = ast.substAll(c.fields, env)
+    var args = given
+    if c.names.count > 0 {
+      // Named fields are put in the order declared, and those left out
+      // take their defaults.
+      if labels.count == 0 && given.count > 0 {
+        let shown: [Bytes] = []
+        for n in c.names { shown.push(n ++ ": ...") }
+        ast.fail(
+          e.pos,
+          "`" ++ name ++ "` takes its fields by name: `" ++ name ++ "(" ++
+            ", ".join(shown) ++ ")`",
+        )
+      }
+      for label in labels {
+        if !ast.has(c.names, label) {
+          ast.fail(e.pos, "`" ++ name ++ "` has no field `" ++ label ++ "`")
+        }
+      }
+      let ordered: [ast.Expr] = []
+      for n in 0 ..< c.names.count {
+        let field = c.names[n]
+        let at = ast.indexOf(labels, field)
+        for k in at + 1 ..< labels.count {
+          if at >= 0 && labels[k] == field {
+            ast.fail(e.pos, "field `" ++ field ++ "` is given twice")
+          }
+        }
+        if at >= 0 {
+          ordered.push(given[at])
+        } else if let made = c.defaults[n] {
+          ordered.push(.defaultCall(made, targs, e.pos))
+        } else {
+          ast.fail(
+            e.pos,
+            "missing field `" ++ field ++ "` of `" ++ name ++ "`",
+          )
+        }
+      }
+      args = ordered
+    } else if labels.count > 0 {
+      ast.fail(e.pos, "the fields of `" ++ name ++ "` have no names")
+    }
+    .args(e.pos, "`" ++ name ++ "`", args, fields, 0)
+    e.node = ast.CtorExpr(
+      name: name,
+      mod: q,
+      args: args,
+      labels: [],
+      adt: c.adt,
+      ctor: full,
+    )
+    ast.AdtTy(name: c.adt, args: targs)
+  }
+
+  fn binary(
+    self,
+    e: ast.Expr,
+    op: Bytes,
+    l: ast.Expr,
+    r: ast.Expr,
+    hint: ast.Type?,
+  ): ast.Type {
+    let what = "operand of `" ++ op ++ "`"
+    if op == "&&" || op == "||" {
+      .expect(l, ast.BoolTy, what)
+      .expect(r, ast.BoolTy, what)
+      return ast.BoolTy
+    }
+    if op == "==" || op == "!=" {
+      let t = .infer(l)
+      .expect(r, t, what)
+      .duties.push(Duty { forTrait: "core.Equatable", ty: t, pos: e.pos })
+      return ast.BoolTy
+    }
+    if ast.has(["<", "<=", ">", ">="], op) {
+      // Any type that is `Comparable`. If neither operand says which type
+      // that is, they are Ints.
+      let t = .infer(l)
+      .expect(r, t, what)
+      if ast.isMeta(t) { unify(t, ast.IntTy) }
+      .duties.push(Duty { forTrait: "core.Comparable", ty: t, pos: e.pos })
+      return ast.BoolTy
+    }
+    if op == "++" {
+      let t = .sequence(l, what, hint)
+      .expect(r, t, what)
+      return t
+    }
+    // Arithmetic works on two Ints or two Floats; the two are never
+    // mixed, and never converted behind the programmer's back.
+    var left = ast.prune(.infer(l))
+    if ast.kind(left) == "meta" {
+      // The left operand does not say which: the right one decides, and
+      // if it cannot either, they are Ints.
+      let right = ast.prune(.infer(r))
+      if ast.kind(right) != "float" && !unify(right, ast.IntTy) {
+        ast.fail(
+          r.pos,
+          what ++ " must be Int64 or Float64, found " ++ ast.showType(right),
+        )
+      }
+      unify(left, right)
+      left = ast.prune(left)
+    } else {
+      if ast.kind(left) != "int" && ast.kind(left) != "float" {
+        ast.fail(
+          l.pos,
+          what ++ " must be Int64 or Float64, found " ++ ast.showType(left),
+        )
+      }
+      .expect(r, left, what)
+    }
+    if op == "%" && ast.kind(left) == "float" {
+      ast.fail(e.pos, "`%` is not defined for Float64")
+    }
+    left
+  }
+
+  // `quiet`: nothing wants the value.
+  fn matching(
+    self,
+    e: ast.Expr,
+    scrut: ast.Expr,
+    arms: [ast.Arm],
+    quiet: Bool,
+  ): ast.Type {
+    let scrutTy = .infer(scrut)
+    if arms.count == 0 { ast.fail(e.pos, "`match` has no arms") }
+    var result: ast.Type? = None
+    for arm in arms {
+      .pushScope()
+      .pattern(arm.pat, scrutTy, [])
+      if quiet {
+        // An arm that is a bare expression is put in a block, which can
+        // throw its value away.
+        if !ast.isUnit(.expr(arm.body, None, true)) {
+          let body = arm.body
+          arm.body = ast.Expr {
+            pos: body.pos,
+            node: ast.BlockExpr(stmts: [exprStmt(body.pos, body)], tail: None),
+            ty: Some(ast.UnitTy),
+          }
+        }
+        result = Some(ast.UnitTy)
+      } else if let t = result {
+        .expect(arm.body, t, "`match` arm")
+      } else {
+        result = Some(.infer(arm.body))
+      }
+      .scopes.pop()
+    }
+    let t = ast.prune(scrutTy)
+    if ast.kind(t) == "unit" || ast.kind(t) == "bytes" {
+      ast.fail(
+        scrut.pos,
+        "cannot match on a value of type " ++ ast.showType(t),
+      )
+    }
+    .exhaustive(e.pos, arms, t)
+    ast.sure(result)
+  }
+
+  fn block(
+    self,
+    e: ast.Expr,
+    stmts: [ast.Stmt],
+    tail: ast.Expr?,
+    hint: ast.Type?,
+    drop: Bool,
+  ): ast.Type {
+    .pushScope()
+    for s in stmts {
+      match s.node {
+        ast.LetStmt(name: name, ann: ann, init: init, mut: mut) => {
+          let t = .infer(init)
+          if let written = ann {
+            let want = resolveType(.info, .mod, .sig.tparams, written)
+            if !unify(t, want) {
+              ast.fail(
+                init.pos,
+                "`" ++ name ++ "` is declared " ++ ast.showType(want) ++
+                  " but initialized with " ++ ast.showType(t),
+              )
+            }
+          }
+          s.node = ast.LetStmt(
+            name: name,
+            ann: ann,
+            init: init,
+            mut: mut,
+            local: .declare(name, t, s.pos, mut),
+          )
+        }
+        ast.ExprStmt(inner, semi) => {
+          let t = .expr(inner, None, true)
+          if !semi && !unify(t, ast.UnitTy) {
+            ast.fail(
+              s.pos,
+              "unused value of type " ++ ast.showType(t) ++ "; add `;`",
+            )
+          }
+        }
+      }
+    }
+    var t = ast.UnitTy
+    var kept = tail
+    if let last = tail {
+      t = .expr(last, hint, drop)
+      if drop {
+        // The last expression becomes one more statement.
+        stmts.push(exprStmt(last.pos, last))
+        kept = None
+        e.node = ast.BlockExpr(stmts: stmts, tail: None)
+        t = ast.UnitTy
+      }
+    }
+    // A block that ends by jumping away fits wherever a value is wanted.
+    if !present(kept) && stmts.count > 0 {
+      match stmts[stmts.count - 1].node {
+        ast.ExprStmt(e: last) => {
+          if jumps(last) { t = ast.sure(last.ty) }
+        }
+        _ => {}
+      }
+    }
+    .scopes.pop()
+    t
+  }
+
+  fn jump(self, e: ast.Expr, word: Bytes, label: Bytes?): ast.Type {
+    let around = .loops[.loops.count - 1]
+    if around.count == 0 {
+      ast.fail(e.pos, "`" ++ word ++ "` outside of a loop")
+    }
+    if let name = label {
+      if !ast.has(around, name) {
+        ast.fail(e.pos, "no loop named `" ++ name ++ "` is around this")
+      }
+    }
+    diverge()
+  }
+
+  // Rewritten into a `while` over a hidden counter, which is moved on
+  // before the body runs so that `continue` cannot skip it.
+  fn forLoop(
+    self,
+    e: ast.Expr,
+    name: Bytes,
+    namePos: ast.Pos,
+    iter: ast.Expr,
+    to: ast.Expr?,
+    through: Bool,
+    body: ast.Expr,
+    label: Bytes?,
+  ): ast.Type {
+    let pos = e.pos
+    let one = ast.Expr { pos: pos, node: ast.IntExpr(text: "1") }
+    let stmts: [ast.Stmt] = []
+    var item = variable(pos, "%i")
+    var limit = variable(pos, "%n")
+    if let end = to {
+      .expect(iter, ast.IntTy, "start of the range")
+      .expect(end, ast.IntTy, "end of the range")
+      stmts.push(letStmt(pos, "%i", iter, true))
+      stmts.push(letStmt(pos, "%n", end, false))
+    } else {
+      let t = ast.prune(.infer(iter))
+      let k = ast.kind(t)
+      if k == "meta" {
+        ast.fail(iter.pos, "cannot infer the type of what `for` loops over")
+      }
+      if k != "array" && k != "bytes" {
+        let hint = if isMap(t) {
+          "; loop over its `.keys()` or `.values()`"
+        } else {
+          ""
+        }
+        ast.fail(
+          iter.pos,
+          "`for` loops over an Array, a Bytes or a range, not " ++
+            ast.showType(t) ++ hint,
+        )
+      }
+      let zero = ast.Expr { pos: pos, node: ast.IntExpr(text: "0") }
+      stmts.push(letStmt(pos, "%s", iter, false))
+      stmts.push(letStmt(pos, "%i", zero, true))
+      item = ast.Expr {
+        pos: pos,
+        node: ast.IndexExpr(e: variable(pos, "%s"), i: variable(pos, "%i")),
+      }
+      limit = ast.Expr {
+        pos: pos,
+        node: ast.FieldExpr(e: variable(pos, "%s"), name: count, namePos: pos),
+      }
+    }
+    let next = ast.BinaryExpr(op: "+", l: variable(pos, "%i"), r: one)
+    let step = ast.AssignExpr(
+      target: variable(pos, "%i"),
+      value: ast.Expr { pos: pos, node: next },
+    )
+    let turn = ast.BlockExpr(
+      stmts: [
+        letStmt(namePos, name, item, false),
+        exprStmt(pos, ast.Expr { pos: pos, node: step }),
+        exprStmt(body.pos, body),
+      ],
+      tail: None,
+    )
+    let cond = ast.BinaryExpr(
+      op: if through { "<=" } else { "<" },
+      l: variable(pos, "%i"),
+      r: limit,
+    )
+    let loop = ast.WhileExpr(
+      cond: ast.Expr { pos: pos, node: cond },
+      body: ast.Expr { pos: pos, node: turn },
+      label: label,
+    )
+    stmts.push(exprStmt(pos, ast.Expr { pos: pos, node: loop }))
+    e.node = ast.BlockExpr(stmts: stmts, tail: None)
+    .inner(e, None, true)
+  }
+
+  fn assign(self, e: ast.Expr, target: ast.Expr, value: ast.Expr) {
+    let cannot = "only a variable can be assigned to"
+    match target.node {
+      ast.StaticExpr(tyName, q, name, namePos) => {
+        let s = .typeMember(target.pos, tyName, q, name, namePos)
+        let g = s.global ?? ast.failAs(target.pos, cannot)
+        .assignGlobal(target, name, g, value)
+      }
+      ast.VarExpr(name: name) => {
+        if let g = .variable(target) {
+          .assignGlobal(target, name, g, value)
+          return
+        }
+        let b = .lookup(name) ?? ast.failAs(
+          target.pos,
+          "unknown variable `" ++ name ++ "`",
+        )
+        if !b.mut {
+          ast.fail(
+            target.pos,
+            "cannot assign to `" ++ name ++ "`: declare it with `var`",
+          )
+        }
+        .noCapture(b, name, target.pos)
+        target.node = ast.VarExpr(name: name, local: Some(b.local))
+        .expect(value, b.ty, "assigned value")
+      }
+      ast.IndexExpr(base, i) => {
+        let t = .container(base, "indexed value", None)
+        match t {
+          ast.AdtTy(_, args) => {
+            .expect(i, args[0], "map key")
+            .expect(value, args[1], "assigned value")
+            .keyDuties(args[0], e.pos)
+          }
+          ast.ArrayTy(elem) => {
+            .expect(i, ast.IntTy, "index")
+            .expect(value, elem, "assigned value")
+          }
+          _ => {
+            .expect(i, ast.IntTy, "index")
+            .expect(value, ast.IntTy, "assigned value")
+          }
+        }
+      }
+      ast.FieldExpr(e: base, name: name, namePos: namePos) => {
+        if let g = .variable(target) {
+          .assignGlobal(target, name, g, value)
+          return
+        }
+        let t = ast.prune(.infer(base))
+        let k = ast.kind(t)
+        if (k == "bytes" || k == "array") && name == count {
+          ast.fail(
+            namePos,
+            "`" ++ count ++ "` cannot be assigned to; use `push` and `pop`",
+          )
+        }
+        let fieldTy = .field(t, name, namePos)
+        if k != "adt" {
+          ast.fail(namePos, "`" ++ name ++ "` cannot be assigned to")
+        }
+        .expect(value, fieldTy, "assigned value")
+      }
+      _ => {}
+    }
+  }
+
+  // An assignment to the top-level variable `g`, written as `target`.
+  fn assignGlobal(
+    self,
+    target: ast.Expr,
+    name: Bytes,
+    g: Bytes,
+    value: ast.Expr,
+  ) {
+    let global = .useGlobal(g, name, target.pos)
+    if !global.mut {
+      ast.fail(
+        target.pos,
+        "cannot assign to `" ++ name ++ "`: declare it with `var`",
+      )
+    }
+    target.node = ast.VarExpr(name: name, global: Some(g))
+    .expect(value, global.ty, "assigned value")
+  }
+
+  // `seen`: the names the whole pattern has bound so far.
+  fn pattern(self, p: ast.Pattern, ty: ast.Type, seen: [Bytes]) {
+    match p.node {
+      ast.WildPat => {}
+      ast.BindPat(name: name) => {
+        if ast.has(seen, name) {
+          ast.fail(p.pos, "`" ++ name ++ "` is bound twice in one pattern")
+        }
+        seen.push(name)
+        p.node = ast.BindPat(
+          name: name,
+          local: .declare(name, ty, p.pos, false),
+        )
+      }
+      ast.IntPat => {
+        if !unify(ty, ast.IntTy) {
+          ast.fail(p.pos, "integer pattern cannot match " ++ ast.showType(ty))
+        }
+      }
+      ast.BoolPat => {
+        if !unify(ty, ast.BoolTy) {
+          ast.fail(p.pos, "boolean pattern cannot match " ++ ast.showType(ty))
+        }
+      }
+      ast.CtorPat(name: name, mod: q, args: given, labels: labels, std: std) =>
+      {
+        let info = .info
+        let full = if std {
+          "core." ++ name
+        } else {
+          standard(.mod, q, name, p.pos, fn(n) { info.ctors.has(n) })
+        }
+        let c = .info.ctors[full] ?? ast.failAs(
+          p.pos,
+          "unknown constructor `" ++ name ++ "`",
+        )
+        let adt = ast.sure(.info.adts[c.adt])
+        let targs = freshAll(adt.params.count)
+        if !unify(ty, ast.AdtTy(name: c.adt, args: targs)) {
+          if std {
+            ast.fail(
+              p.pos,
+              "this must be a value that may be missing, a `T?`, but is " ++
+                ast.showType(ty),
+            )
+          }
+          ast.fail(p.pos, "`" ++ name ++ "` cannot match " ++ ast.showType(ty))
+        }
+        var args = given
+        if c.names.count > 0 && labels.count > 0 {
+          // Fields picked by name; the rest match anything.
+          let ordered: [ast.Pattern] = []
+          for n in c.names {
+            ordered.push(ast.Pattern { pos: p.pos, node: ast.WildPat })
+          }
+          for n in 0 ..< labels.count {
+            let at = ast.indexOf(c.names, labels[n])
+            if at < 0 {
+              ast.fail(
+                p.pos,
+                "`" ++ name ++ "` has no field `" ++ labels[n] ++ "`",
+              )
+            }
+            if ast.indexOf(labels, labels[n]) != n {
+              ast.fail(p.pos, "field `" ++ labels[n] ++ "` is matched twice")
+            }
+            ordered[at] = given[n]
+          }
+          args = ordered
+        } else if c.names.count > 0 && given.count == 0 {
+          let ordered: [ast.Pattern] = []
+          for n in c.names {
+            ordered.push(ast.Pattern { pos: p.pos, node: ast.WildPat })
+          }
+          args = ordered
+        } else if labels.count > 0 {
+          ast.fail(p.pos, "the fields of `" ++ name ++ "` have no names")
+        }
+        if args.count != c.fields.count {
+          ast.fail(
+            p.pos,
+            "`" ++ name ++ "` has " ++ c.fields.count.text() ++
+              " field(s), found " ++ args.count.text(),
+          )
+        }
+        p.node = ast.CtorPat(
+          name: name,
+          mod: q,
+          args: args,
+          labels: [],
+          std: std,
+          adt: c.adt,
+          ctor: full,
+        )
+        let env = ast.bind(adt.params, targs)
+        for i in 0 ..< args.count {
+          .pattern(args[i], ast.subst(c.fields[i], env), seen)
+        }
+      }
+    }
+  }
+
+  // Deliberately shallow: an arm counts toward coverage only if everything
+  // below its top-level constructor is a binding or wildcard. Nested matches
+  // that are exhaustive in a cleverer way need a catch-all arm for now.
+  fn exhaustive(self, pos: ast.Pos, arms: [ast.Arm], ty: ast.Type) {
+    for a in arms {
+      if open(a.pat) { return }
+    }
+    match ty {
+      ast.AdtTy(name, _) => {
+        for c in ast.sure(.info.adts[name]).ctors {
+          var covered = false
+          for a in arms {
+            match a.pat.node {
+              ast.CtorPat(args: args, ctor: ctor) => {
+                if ctor == c.name && allOpen(args) { covered = true }
+              }
+              _ => {}
+            }
+          }
+          if !covered {
+            ast.fail(pos, "`match` does not cover `" ++ c.short ++ "`")
+          }
+        }
+      }
+      ast.BoolTy => {
+        for v in [true, false] {
+          var covered = false
+          for a in arms {
+            match a.pat.node {
+              ast.BoolPat(value) => {
+                if value == v { covered = true }
+              }
+              _ => {}
+            }
+          }
+          if !covered {
+            ast.fail(pos, "`match` does not cover `" ++ v.text() ++ "`")
+          }
+        }
+      }
+      _ => {
+        ast.fail(
+          pos,
+          "`match` on " ++ ast.showType(ty) ++ " needs a catch-all arm",
+        )
+      }
+    }
+  }
+
+  // The function's own parameters and body, and then everything that had
+  // to wait for the types to be known.
+  fn run(self, isGlobal: Bool) {
+    let f = .f
+    let sig = .sig
+    for i in 0 ..< f.params.count {
+      let p = f.params[i]
+      if .scopes[0].vars.has(p.name) {
+        ast.fail(p.pos, "parameter `" ++ p.name ++ "` is defined twice")
+      }
+      p.local = .declare(p.name, sig.params[i], p.pos, false)
+    }
+    let hint = if isGlobal { Some(sig.ret) } else { None }
+    let got = .expr(f.body, hint, !isGlobal && ast.kind(sig.ret) == "unit")
+    if !unify(got, sig.ret) {
+      if isGlobal {
+        ast.fail(
+          f.body.pos,
+          "`" ++ f.short ++ "` is declared " ++ ast.showType(sig.ret) ++
+            " but initialized with " ++ ast.showType(got),
+        )
+      }
+      let what = if let at = f.short.find("%default.") {
+        "the default of `" ++ f.short.slice(at + 9, f.short.count) ++
+          "` must be "
+      } else {
+        "`" ++ f.name ++ "` must return "
+      }
+      ast.fail(
+        f.pos,
+        what ++ ast.showType(sig.ret) ++ ", found " ++ ast.showType(got),
+      )
+    }
+
+    // Inference is per function: everything must be solved by now.
+    for e in .typed {
+      e.ty = Some(zonk(ast.sure(e.ty), e.pos))
+      match e.node {
+        ast.CallExpr(callee, args, direct, targs) => {
+          if targs.count > 0 {
+            e.node = ast.CallExpr(
+              callee: callee,
+              args: args,
+              direct: direct,
+              targs: solved(targs, e.pos),
+            )
+          }
+        }
+        ast.VarExpr(name, local, function, targs, global) => {
+          if targs.count > 0 {
+            e.node = ast.VarExpr(
+              name: name,
+              local: local,
+              function: function,
+              targs: solved(targs, e.pos),
+              global: global,
+            )
+          }
+        }
+        ast.FieldExpr(base, name, namePos, function, targs, global) => {
+          if targs.count > 0 {
+            e.node = ast.FieldExpr(
+              e: base,
+              name: name,
+              namePos: namePos,
+              function: function,
+              targs: solved(targs, e.pos),
+              global: global,
+            )
+          }
+        }
+        ast.LambdaExpr(params, ret, body, id, captures) => {
+          let known: [ast.Capture] = []
+          for c in captures {
+            known.push(ast.Capture { local: c.local, ty: zonk(c.ty, e.pos) })
+          }
+          e.node = ast.LambdaExpr(
+            params: params,
+            ret: ret,
+            body: body,
+            id: id,
+            captures: known,
+          )
+        }
+        _ => {}
+      }
+    }
+    for b in .bound {
+      if ast.isUnit(zonk(b.ty, b.pos)) {
+        ast.fail(b.pos, "cannot bind a value of type Unit")
+      }
+    }
+    for d in .duties { .entail(d.forTrait, zonk(d.ty, d.pos), d.pos) }
+  }
+}
+
+// Type arguments once inference is over: all known, and none of them Unit.
+fn solved(targs: [ast.Type], pos: ast.Pos): [ast.Type] {
+  let out = zonkAll(targs, pos)
+  if anyUnit(out) { ast.fail(pos, "Unit cannot be used as a type argument") }
+  out
+}
+
+fn allOpen(ps: [ast.Pattern]): Bool {
+  for p in ps {
+    if !open(p) { return false }
+  }
+  true
+}
+
+fn isMap(t: ast.Type): Bool {
+  match t {
+    ast.AdtTy(name, _) => name == "core.Map",
+    _ => false,
+  }
+}
+
+// How many arguments `slice`, `push` and `pop` take.
+fn builtinArity(m: Bytes): I64 {
+  if m == "slice" {
+    2
+  } else if m == "push" {
+    1
+  } else {
+    0
+  }
+}
+
+// `isGlobal`: `f` is the initializer of a top-level variable.
+fn checkFn(f: ast.FnDecl, info: Info, isGlobal: Bool) {
+  let sig = ast.sure(info.fns[f.name])
+  selfType = f.selfTy
+  let checker = Checker {
+    info: info,
+    f: f,
+    sig: sig,
+    mod: f.mod,
+    rets: [sig.ret],
+    scopes: [Scope { level: 0 }],
+    loops: [[]],
+  }
+  checker.run(isGlobal)
+  selfType = None
+}

@@ -1,0 +1,2 @@
+struct Shown { x: I64 }
+trait Shown { }

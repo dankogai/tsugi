@@ -1,0 +1,2 @@
+trait Shown { fn show(self) }
+extend I64: Shown { fn show<T>(self) { } }

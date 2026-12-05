@@ -89,19 +89,24 @@ against the part it translates.
 cd stage0
 deno task tsugi0 run ../compiler/main.tsugi tokens tests/expr.tsugi
 deno task tsugi0 run ../compiler/main.tsugi tree tests/expr.tsugi
+deno task tsugi0 run ../compiler/main.tsugi check tests/expr.tsugi
 ```
 
-| File           | Role                                     | State                       |
-| -------------- | ---------------------------------------- | --------------------------- |
-| `ast.tsugi`    | the syntax tree, and error reporting     | types come with the checker |
-| `lexer.tsugi`  | source text to tokens, floats included   | same tokens as `lexer.ts`   |
-| `parser.tsugi` | tokens to the syntax tree                | same tree as `parser.ts`    |
-| `dump.tsugi`   | a syntax tree as text, for comparing     | same text as `dump.ts`      |
-| `main.tsugi`   | command line: `tokens FILE`, `tree FILE` |                             |
+| File            | Role                                    | State                              |
+| --------------- | --------------------------------------- | ---------------------------------- |
+| `ast.tsugi`     | the syntax tree, types, error reporting | as `ast.ts`                        |
+| `lexer.tsugi`   | source text to tokens, floats included  | same tokens as `lexer.ts`          |
+| `parser.tsugi`  | tokens to the syntax tree               | same tree as `parser.ts`           |
+| `compile.tsugi` | a main file to its whole program        | loads modules as `compile.ts` does |
+| `check.tsugi`   | names and types                         | same checked program as `check.ts` |
+| `dump.tsugi`    | a tree as text, for comparing           | same text as `dump.ts`             |
+| `main.tsugi`    | command line: `tokens`, `tree`, `check` |                                    |
 
-Still to come: the checker, the emitter and the runtime prelude.
-`deno task test` compares the two lexers and the two parsers on every tsugi
-source in the repository, and on the samples in `compiler/tests`.
+Still to come: the emitter and the runtime prelude. `deno task test` compares
+the two lexers, the two parsers and the two checkers on every tsugi source in
+the repository, and on the samples in `compiler/tests`. `check` reads
+`core.tsugi` from the directory it is run in, which is why the commands
+above are run from `stage0`.
 
 ### What the language has so far
 

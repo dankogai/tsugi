@@ -1,0 +1,1 @@
+trait Shown { fn text(self): Bytes; fn text(self): Bytes }

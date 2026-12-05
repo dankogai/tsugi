@@ -1,0 +1,2 @@
+import lib
+fn main() { let p = lib.Point { x: 1, y: 2, z: 3 } }

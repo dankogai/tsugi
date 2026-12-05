@@ -1,0 +1,4 @@
+fn main() {
+  let m: [I64: I64] = [:]
+  let n = m ++ m
+}

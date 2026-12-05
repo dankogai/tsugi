@@ -1,0 +1,2 @@
+extend I64 { fn same(self): Self<I64> { self } }
+fn main() { }

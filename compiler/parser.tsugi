@@ -815,8 +815,7 @@ extend Parser {
       .quiet = outer
       return expression(pos, ast.MatchExpr(scrut: scrut, arms: arms))
     }
-    ast.fail(pos, "expected an expression, found " ++ describe(t))
-    expression(pos, ast.BlockExpr(stmts: [], tail: None))
+    ast.failAs(pos, "expected an expression, found " ++ describe(t))
   }
 
   // What begins with the name of a type or constructor, which may have its
@@ -975,8 +974,7 @@ extend Parser {
       let value = t.text == "true"
       return ast.Pattern { pos: pos, node: ast.BoolPat(value: value) }
     }
-    ast.fail(pos, "expected a pattern, found " ++ describe(t))
-    wild(pos)
+    ast.failAs(pos, "expected a pattern, found " ++ describe(t))
   }
 
   // The declarations of the file, one after another.

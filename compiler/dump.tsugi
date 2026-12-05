@@ -1,8 +1,12 @@
 // A syntax tree as text, one node to a line and children indented under
 // their parent. stage0 prints the same from its own tree, in dump.ts, so
-// that the two parsers can be compared.
+// that the two compilers can be compared.
+//
+// What the checker adds is printed where it is there: the type of an
+// expression after ` : `, and the names it resolved as `key=value`.
 
 import ast
+import check
 
 let hexDigits = "0123456789abcdef"
 
@@ -41,6 +45,25 @@ fn labelled(labels: [Bytes]): Bytes {
   out
 }
 
+// Type arguments, `<A, B>`, if there are any.
+fn typeArgs(ts: [ast.Type]): Bytes {
+  if ts.count == 0 { "" } else { "<" ++ ast.showTypes(ts) ++ ">" }
+}
+
+// ` key=value`, if there is a value.
+fn note(key: Bytes, value: Bytes?): Bytes {
+  if let v = value { " " ++ key ++ "=" ++ v } else { "" }
+}
+
+// The same, where no value is written "".
+fn noted(key: Bytes, value: Bytes): Bytes {
+  if value == "" { "" } else { " " ++ key ++ "=" ++ value }
+}
+
+fn selfTy(t: ast.Type?): Bytes {
+  if let known = t { " selfTy=" ++ ast.showType(known) } else { "" }
+}
+
 fn traitRef(r: ast.TraitRef): Bytes { path(r.mod, r.name) ++ " " ++ at(r.pos) }
 
 fn typeExpr(t: ast.TypeExpr, depth: I64, label: Bytes) {
@@ -67,7 +90,8 @@ fn typeParams(ps: [ast.TypeParam], depth: I64) {
 
 fn params(ps: [ast.Param], depth: I64) {
   for p in ps {
-    line(depth, "param " ++ p.name ++ " " ++ at(p.pos))
+    line(depth, "param " ++ p.name ++ " " ++ at(p.pos) ++
+      noted("local", p.local))
     typeExpr(p.ty, depth + 1, "")
   }
 }
@@ -76,15 +100,18 @@ fn pattern(p: ast.Pattern, depth: I64, label: Bytes) {
   let pos = " " ++ at(p.pos)
   match p.node {
     ast.WildPat => line(depth, label ++ "wild" ++ pos),
-    ast.BindPat(name) => line(depth, label ++ "bind" ++ pos ++ " " ++ name),
+    ast.BindPat(name, local) => {
+      line(depth, label ++ "bind" ++ pos ++ " " ++ name ++
+        noted("local", local))
+    }
     ast.IntPat(text) => line(depth, label ++ "int" ++ pos ++ " " ++ text),
     ast.BoolPat(value) => {
       line(depth, label ++ "bool" ++ pos ++ " " ++ value.text())
     }
-    ast.CtorPat(name, mod, args, labels, std) => {
+    ast.CtorPat(name, mod, args, labels, std, adt, ctor) => {
       let mark = if std { " std" } else { "" }
       line(depth, label ++ "ctor" ++ pos ++ " " ++ path(mod, name) ++ mark ++
-        labelled(labels))
+        labelled(labels) ++ noted("adt", adt) ++ noted("ctor", ctor))
       for a in args { pattern(a, depth + 1, "") }
     }
   }
@@ -92,9 +119,10 @@ fn pattern(p: ast.Pattern, depth: I64, label: Bytes) {
 
 fn stmt(s: ast.Stmt, depth: I64) {
   match s.node {
-    ast.LetStmt(name, ann, init, mut) => {
+    ast.LetStmt(name, ann, init, mut, local) => {
       let word = if mut { " var" } else { " let" }
-      line(depth, "let " ++ at(s.pos) ++ " " ++ name ++ word)
+      line(depth, "let " ++ at(s.pos) ++ " " ++ name ++ word ++
+        noted("local", local))
       if let a = ann { typeExpr(a, depth + 1, "ann: ") }
       expr(init, depth + 1, "init: ")
     }
@@ -106,87 +134,101 @@ fn stmt(s: ast.Stmt, depth: I64) {
   }
 }
 
+// The node's own line: its kind, where it is, `text`, and its type.
+fn head(e: ast.Expr, depth: I64, label: Bytes, kind: Bytes, text: Bytes) {
+  let ty = if let t = e.ty { " : " ++ ast.showType(t) } else { "" }
+  line(depth, label ++ kind ++ " " ++ at(e.pos) ++ text ++ ty)
+}
+
 fn expr(e: ast.Expr, depth: I64, label: Bytes) {
-  let pos = " " ++ at(e.pos)
   let d = depth + 1
   match e.node {
-    ast.IntExpr(text) => line(depth, label ++ "int" ++ pos ++ " " ++ text),
-    ast.BoolExpr(value) => {
-      line(depth, label ++ "bool" ++ pos ++ " " ++ value.text())
+    ast.IntExpr(text) => head(e, depth, label, "int", " " ++ text),
+    ast.BoolExpr(value) => head(e, depth, label, "bool", " " ++ value.text()),
+    ast.FloatExpr(bits) => head(e, depth, label, "float", " " ++ bits),
+    ast.StrExpr(value) => head(e, depth, label, "str", " " ++ hex(value)),
+    ast.VarExpr(name, local, function, targs, global) => {
+      head(e, depth, label, "var", " " ++ name ++ note("local", local) ++
+        note("fn", function) ++ typeArgs(targs) ++ note("global", global))
     }
-    ast.FloatExpr(bits) => line(depth, label ++ "float" ++ pos ++ " " ++ bits),
-    ast.StrExpr(value) => {
-      line(depth, label ++ "str" ++ pos ++ " " ++ hex(value))
-    }
-    ast.VarExpr(name) => line(depth, label ++ "var" ++ pos ++ " " ++ name),
-    ast.CallExpr(callee, args) => {
-      line(depth, label ++ "call" ++ pos)
-      expr(callee, d, "callee: ")
+    ast.CallExpr(callee, args, direct, targs) => {
+      head(e, depth, label, "call", note("direct", direct) ++ typeArgs(targs))
+      if let name = direct {} else { expr(callee, d, "callee: ") }
       for a in args { expr(a, d, "") }
     }
-    ast.LambdaExpr(params, ret, body) => {
-      line(depth, label ++ "lambda" ++ pos)
+    ast.LambdaExpr(params, ret, body, id, captures) => {
+      let shown: [Bytes] = []
+      for c in captures { shown.push(c.local ++ ":" ++ ast.showType(c.ty)) }
+      let made = if id < 0 {
+        ""
+      } else {
+        " id=" ++ id.text() ++ " captures=" ++ ",".join(shown)
+      }
+      head(e, depth, label, "lambda", made)
       for p in params {
-        line(d, "param " ++ p.name ++ " " ++ at(p.pos))
+        line(d, "param " ++ p.name ++ " " ++ at(p.pos) ++
+          noted("local", p.local))
         if let a = p.ann { typeExpr(a, d + 1, "") }
       }
       if let r = ret { typeExpr(r, d, "ret: ") }
       expr(body, d, "body: ")
     }
-    ast.CtorExpr(name, mod, args, labels) => {
-      line(depth, label ++ "ctor" ++ pos ++ " " ++ path(mod, name) ++
-        labelled(labels))
+    ast.CtorExpr(name, mod, args, labels, adt, ctor, conv) => {
+      head(e, depth, label, "ctor", " " ++ path(mod, name) ++
+        labelled(labels) ++ noted("adt", adt) ++ noted("ctor", ctor) ++
+        noted("conv", conv))
       for a in args { expr(a, d, "") }
     }
-    ast.RecordExpr(name, mod, fields) => {
-      line(depth, label ++ "record" ++ pos ++ " " ++ path(mod, name))
+    ast.RecordExpr(name, mod, fields, adt) => {
+      head(e, depth, label, "record", " " ++ path(mod, name) ++
+        noted("adt", adt))
       for f in fields {
         line(d, "field " ++ f.name ++ " " ++ at(f.pos))
         expr(f.value, d + 1, "")
       }
     }
-    ast.FieldExpr(inner, name, namePos) => {
-      line(depth, label ++ "field" ++ pos ++ " " ++ name ++ " " ++ at(namePos))
+    ast.FieldExpr(inner, name, namePos, function, targs, global) => {
+      head(e, depth, label, "field", " " ++ name ++ " " ++ at(namePos) ++
+        note("fn", function) ++ typeArgs(targs) ++ note("global", global))
       expr(inner, d, "")
     }
     ast.StaticExpr(tyName, mod, name, namePos) => {
-      line(depth, label ++ "static" ++ pos ++ " " ++ path(mod, tyName) ++ " " ++
+      head(e, depth, label, "static", " " ++ path(mod, tyName) ++ " " ++
         name ++ " " ++ at(namePos))
     }
     ast.ArrayExpr(elems) => {
-      line(depth, label ++ "array" ++ pos)
+      head(e, depth, label, "array", "")
       for x in elems { expr(x, d, "") }
     }
     ast.MapExpr(entries) => {
-      line(depth, label ++ "map" ++ pos)
+      head(e, depth, label, "map", "")
       for entry in entries {
         expr(entry.key, d, "key: ")
         expr(entry.value, d, "value: ")
       }
     }
     ast.IndexExpr(inner, i) => {
-      line(depth, label ++ "index" ++ pos)
+      head(e, depth, label, "index", "")
       expr(inner, d, "")
       expr(i, d, "index: ")
     }
     ast.UnaryExpr(op, inner) => {
-      line(depth, label ++ "unary" ++ pos ++ " " ++ op)
+      head(e, depth, label, "unary", " " ++ op)
       expr(inner, d, "")
     }
     ast.BinaryExpr(op, l, r) => {
-      line(depth, label ++ "binary" ++ pos ++ " " ++ op)
+      head(e, depth, label, "binary", " " ++ op)
       expr(l, d, "")
       expr(r, d, "")
     }
     ast.IfExpr(cond, then, otherwise) => {
-      line(depth, label ++ "if" ++ pos)
+      head(e, depth, label, "if", "")
       expr(cond, d, "cond: ")
       expr(then, d, "then: ")
       if let other = otherwise { expr(other, d, "else: ") }
     }
     ast.MatchExpr(scrut, arms, quiet) => {
-      let mark = if quiet { " quiet" } else { "" }
-      line(depth, label ++ "match" ++ pos ++ mark)
+      head(e, depth, label, "match", if quiet { " quiet" } else { "" })
       expr(scrut, d, "")
       for arm in arms {
         pattern(arm.pat, d, "arm: ")
@@ -194,45 +236,41 @@ fn expr(e: ast.Expr, depth: I64, label: Bytes) {
       }
     }
     ast.BlockExpr(stmts, tail) => {
-      line(depth, label ++ "block" ++ pos)
+      head(e, depth, label, "block", "")
       for s in stmts { stmt(s, d) }
       if let t = tail { expr(t, d, "tail: ") }
     }
     ast.WhileExpr(cond, body, name) => {
-      line(depth, label ++ "while" ++ pos ++ optional(name))
+      head(e, depth, label, "while", optional(name))
       expr(cond, d, "cond: ")
       expr(body, d, "body: ")
     }
     ast.ForExpr(name, namePos, iter, to, through, body, loop) => {
       let mark = if through { " through" } else { "" }
-      let named = if let l = loop { " label=" ++ l } else { "" }
-      line(depth, label ++ "for" ++ pos ++ " " ++ name ++ " " ++ at(namePos) ++
-        mark ++ named)
+      head(e, depth, label, "for", " " ++ name ++ " " ++ at(namePos) ++
+        mark ++ note("label", loop))
       expr(iter, d, "iter: ")
       if let end = to { expr(end, d, "to: ") }
       expr(body, d, "body: ")
     }
     ast.AssignExpr(target, value) => {
-      line(depth, label ++ "assign" ++ pos)
+      head(e, depth, label, "assign", "")
       expr(target, d, "")
       expr(value, d, "")
     }
     ast.ReturnExpr(value) => {
-      line(depth, label ++ "return" ++ pos)
+      head(e, depth, label, "return", "")
       if let v = value { expr(v, d, "") }
     }
-    ast.BreakExpr(name) => {
-      line(depth, label ++ "break" ++ pos ++ optional(name))
-    }
-    ast.ContinueExpr(name) => {
-      line(depth, label ++ "continue" ++ pos ++ optional(name))
-    }
+    ast.BreakExpr(name) => head(e, depth, label, "break", optional(name)),
+    ast.ContinueExpr(name) => head(e, depth, label, "continue", optional(name)),
   }
 }
 
 fn fnDecl(f: ast.FnDecl, depth: I64) {
   let mark = if f.takesSelf { " self" } else { "" }
-  line(depth, "fn " ++ f.name ++ " " ++ f.short ++ " " ++ at(f.pos) ++ mark)
+  line(depth, "fn " ++ f.name ++ " " ++ f.short ++ " " ++ at(f.pos) ++ mark ++
+    selfTy(f.selfTy))
   typeParams(f.tparams, depth + 1)
   params(f.params, depth + 1)
   if let r = f.ret { typeExpr(r, depth + 1, "ret: ") }
@@ -268,7 +306,9 @@ fn program(p: ast.Program) {
   for f in p.fns { fnDecl(f, 0) }
   for g in p.globals {
     let word = if g.mut { " var" } else { " let" }
-    line(0, "global " ++ g.name ++ " " ++ g.short ++ " " ++ at(g.pos) ++ word)
+    let ty = if let t = g.ty { " ty=" ++ ast.showType(t) } else { "" }
+    line(0, "global " ++ g.name ++ " " ++ g.short ++ " " ++ at(g.pos) ++ word ++
+      ty ++ selfTy(g.selfTy))
     if let a = g.ann { typeExpr(a, 1, "ann: ") }
     expr(g.init, 1, "init: ")
   }
@@ -288,5 +328,75 @@ fn program(p: ast.Program) {
     typeExpr(i.target, 1, "target: ")
     for m in i.methods { fnDecl(m, 1) }
     for g in i.globals { line(1, "global " ++ g.name) }
+  }
+}
+
+fn made(name: Bytes?): Bytes { note("default", name) }
+
+// Type parameters and what each is bound by: `<T:core.Printable,U>`.
+fn generic(tparams: [Bytes], bounds: [[Bytes]]): Bytes {
+  let shown: [Bytes] = []
+  for i in 0 ..< tparams.count {
+    if bounds[i].count > 0 {
+      shown.push(tparams[i] ++ ":" ++ "+".join(bounds[i]))
+    } else {
+      shown.push(tparams[i])
+    }
+  }
+  "<" ++ ",".join(shown) ++ ">"
+}
+
+fn sig(f: check.FnSig): Bytes {
+  let method = if let m = f.method {
+    " method=" ++ m.forTrait ++ "::" ++ m.short
+  } else {
+    ""
+  }
+  generic(f.tparams, f.bounds) ++ " (" ++ ast.showTypes(f.params) ++ ") : " ++
+    ast.showType(f.ret) ++ method ++ if f.takesSelf { " self" } else { "" }
+}
+
+// What the checker learned of a program's declarations, in the order it
+// learned it.
+fn info(info: check.Info) {
+  for a in info.adts.values() {
+    let kind = if a.isStruct { " struct" } else { " union" }
+    print("adt " ++ a.name ++ " <" ++ ",".join(a.params) ++ ">" ++ kind)
+    for f in a.fields {
+      print("  field " ++ f.name ++ " : " ++ ast.showType(f.ty) ++
+        made(f.default))
+    }
+    for c in a.ctors {
+      print("  ctor " ++ c.name ++ " " ++ c.short ++ " of " ++ c.adt)
+      for n in 0 ..< c.fields.count {
+        var text = "    field"
+        if c.names.count > 0 { text ++= " " ++ c.names[n] }
+        text ++= " : " ++ ast.showType(c.fields[n])
+        if c.names.count > 0 { text ++= made(c.defaults[n]) }
+        print(text)
+      }
+    }
+  }
+  for name in info.ctors.keys() { print("ctor " ++ name) }
+  for name in info.fns.keys() {
+    print("sig " ++ name ++ " " ++ sig(ast.sure(info.fns[name])))
+  }
+  for name in info.globals.keys() {
+    let g = ast.sure(info.globals[name])
+    print("var " ++ name ++ " : " ++ ast.showType(g.ty) ++
+      if g.mut { " var" } else { " let" } ++
+      if g.ready { " ready" } else { "" })
+  }
+  for t in info.traits.values() {
+    print("trait " ++ t.name ++ " " ++ t.short ++ " " ++ ",".join(t.methods))
+  }
+  for key in info.impls.keys() {
+    let i = ast.sure(info.impls[key])
+    let methods: [Bytes] = []
+    for short in i.methods.keys() {
+      methods.push(short ++ "=" ++ ast.sure(i.methods[short]))
+    }
+    print("impl " ++ key ++ " " ++ generic(i.tparams, i.bounds) ++ " args=" ++
+      ",".join(i.args) ++ " " ++ ",".join(methods))
   }
 }

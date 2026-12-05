@@ -1,0 +1,2 @@
+union Shape { Circle(I64) }
+fn main() { let x = match Circle(1) { Circle(r: a) => a } }

@@ -1,11 +1,13 @@
 // Tests of the compiler written in tsugi, in ../compiler. Each part of it is
 // checked against the part of stage0 it is a translation of: that the two
-// lexers give the same tokens, and the two parsers the same syntax tree, or
-// the same error, for every tsugi source in the repository.
+// lexers give the same tokens, the two parsers the same syntax tree, and the
+// two checkers the same checked program, or the same error, for every tsugi
+// source in the repository.
 
 import { CompileError } from "./ast.ts";
-import { compileToWasm, formatError, run } from "./compile.ts";
-import { dump } from "./dump.ts";
+import { check } from "./check.ts";
+import { compileToWasm, formatError, load, run } from "./compile.ts";
+import { dump, dumpInfo } from "./dump.ts";
 import { lex, type TokKind } from "./lexer.ts";
 import { parse } from "./parser.ts";
 
@@ -57,6 +59,13 @@ function tree(file: string): string {
   return dump(parse(lex(read(file)!, file), ""));
 }
 
+// And `tsugi check FILE`, which takes the file as the main one of a program.
+function checked(file: string): string {
+  const program = load(file, read);
+  const info = check(program);
+  return dump(program) + dumpInfo(info);
+}
+
 type Result = { out: string; err: string; status: number };
 
 // What a command should print, and to where, when `show` is what stage0
@@ -81,6 +90,8 @@ function tsugi(wasm: Uint8Array, args: string[]): Result {
     args: ["tsugi", ...args],
     stdin: () => 0,
     readFile: (path) => {
+      // The compiler looks for core.tsugi where it is run.
+      if (path === "core.tsugi") path = "stage0/core.tsugi";
       try {
         return Deno.readFileSync(new URL(path, root));
       } catch (_) {
@@ -134,4 +145,9 @@ Deno.test(
 Deno.test(
   "compiler: parser agrees with stage0 on " + files.length + " files",
   () => agree("tree", tree),
+);
+
+Deno.test(
+  "compiler: checker agrees with stage0 on " + files.length + " files",
+  () => agree("check", checked),
 );

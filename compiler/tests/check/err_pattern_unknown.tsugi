@@ -1,0 +1,1 @@
+fn main() { let x = match 1 { Missing => 1, _ => 2 } }

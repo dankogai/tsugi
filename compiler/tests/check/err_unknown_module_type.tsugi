@@ -1,0 +1,3 @@
+import lib
+fn area(p: lib.Missing) { }
+fn main() { }

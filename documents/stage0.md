@@ -47,9 +47,12 @@ source files
 `compiler/` holds the same compiler in tsugi, one file for each of stage0's.
 `compiler_test.ts` compiles it with stage0 and checks each finished part
 against its original: so far, that `lexer.tsugi` gives the tokens and the
-errors of `lexer.ts`, and `parser.tsugi` the syntax tree and the errors of
-`parser.ts`, for every source in the repository. Trees are compared as
-text, which `dump.ts` and `dump.tsugi` each print from their own.
+errors of `lexer.ts`, `parser.tsugi` the syntax tree and the errors of
+`parser.ts`, and `check.tsugi` the checked program and the errors of
+`check.ts`, for every source in the repository. Trees are compared as
+text, which `dump.ts` and `dump.tsugi` each print from their own: for a
+checked program that is every expression's type, every name the checker
+resolved, and what it learned of each declaration.
 
 Some things differ by necessity:
 
@@ -65,7 +68,21 @@ Some things differ by necessity:
 - An expression is a struct holding its position and its node, a union, so
   that the checker can put another node in the same place, as stage0 does
   when it rewrites one.
-- What stage0 leaves out of an object is an `Option` or an empty array.
+- What stage0 leaves out of an object is an `Option`, an empty array or an
+  empty name.
+- The checker fills in a node's fields in place. A union's fields cannot be
+  assigned, so the tsugi checker puts a new node there, with the fields it
+  found; the fields have defaults, so the parser does not mention them.
+- stage0's checker is one function per function checked, whose inner
+  functions share its variables. In tsugi that state is a struct,
+  `Checker`.
+- `fail` never returns, which TypeScript knows. In tsugi it is `fail` where
+  a statement is wanted and `failAs` where a value is: a generic function
+  that ends in `exit`, and so has whatever type the place wants.
+- An inference variable is a struct, so that solving it is seen wherever
+  it is used; two are the same variable when their numbers are equal.
+- The path of the main file is kept in `ast.mainFile`, for the errors that
+  have no place of their own.
 
 ## Lexer and parser
 

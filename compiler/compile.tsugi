@@ -1,0 +1,76 @@
+// From a source file to the whole program it is the main file of.
+
+import ast
+import lexer
+import parser
+
+// core.tsugi is part of every program. For now it is read from the
+// directory the compiler is run in.
+let corePath = "core.tsugi"
+
+// `dir` is where the main file is, and `root` its name without `.tsugi`.
+struct Loader {
+  dir: Bytes,
+  root: Bytes,
+  program: ast.Program,
+  loaded: [Bytes] = [],
+}
+
+extend Loader {
+  // Parses one file as the module `mod`, and then every module it imports
+  // that has not been seen yet. `import name` means the file `name.tsugi`
+  // next to the main file.
+  fn add(self, file: Bytes, mod: Bytes, src: Bytes) {
+    let parsed = parser.parse(lexer.lex(src, file), mod)
+    for t in parsed.types { .program.types.push(t) }
+    for f in parsed.fns { .program.fns.push(f) }
+    for t in parsed.traits { .program.traits.push(t) }
+    for i in parsed.impls { .program.impls.push(i) }
+    for imp in parsed.imports {
+      if imp.name == "core" {
+        ast.fail(imp.pos, "`core` is the compiler's own module")
+      }
+      if imp.name == .root {
+        ast.fail(
+          imp.pos,
+          "cannot import `" ++ .root ++ "`: it is the main file",
+        )
+      }
+      if ast.has(.loaded, imp.name) { continue }
+      .loaded.push(imp.name)
+      let target = .dir ++ imp.name ++ ".tsugi"
+      let text = readFile(target) ?? ast.failAs(
+        imp.pos,
+        "cannot find module `" ++ imp.name ++ "` at " ++ target,
+      )
+      .add(target, imp.name, text)
+    }
+    // Top-level variables are made in this order: a module's after those
+    // of the modules it imports.
+    for g in parsed.globals { .program.globals.push(g) }
+  }
+}
+
+// Parses the file at `path` and every module it imports, directly or not.
+fn load(path: Bytes): ast.Program {
+  ast.mainFile = path
+  var slash = path.count
+  while slash > 0 && path[slash - 1] != 47 { slash -= 1 }
+  let dir = path.slice(0, slash)
+  var root = path.slice(slash, path.count)
+  if root.endsWith(".tsugi") { root = root.slice(0, root.count - 6) }
+  let loader = Loader { dir: dir, root: root, program: ast.Program() }
+  let first = ast.Pos { line: 1, col: 1, file: path }
+  let src = readFile(path) ?? ast.failAs(first, "cannot read this file")
+  loader.add(path, "", src)
+  let mine = loader.program.globals
+  loader.program.globals = []
+  let core = readFile(corePath) ?? ast.failAs(
+    ast.Pos { line: 1, col: 1, file: corePath },
+    "cannot read this file",
+  )
+  loader.add("core.tsugi", "core", core)
+  // core's come before everyone else's.
+  for g in mine { loader.program.globals.push(g) }
+  loader.program
+}

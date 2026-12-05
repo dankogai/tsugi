@@ -1,0 +1,5 @@
+// Every form of number.
+0 42 007 0x2a 0XFF 0xffffffffffffffff 0x123456789abcdef0123456789
+1.5 0.1 1e9 2.5e-3 1E+2 6.02e23 5e-324 1.7976931348623157e308
+0x1.8p3 0x1p-1074 0x1.p3 0X1.FP+2 0x10p0
+1.x 1..<2 3...4 x.0

@@ -663,6 +663,7 @@ knows about UTF-8 or about upper and lower case.
 | `s.trim()`              | `Bytes`        | `s` without the white space at either end                   |
 | `Int64::parse(s)`       | `I64?`  | the integer that `s` is; a function of `Int64`, not `Bytes` |
 | `x.hex()`               | `Bytes` | the `Float64` `x` as hex float text; see [numbers.md](numbers.md) |
+| `x.bits()`              | `Int64` | the 64 bits of the `Float64` `x`, read as an integer |
 
 - An empty `part` is at the start, at the end, and found wherever the search
   begins. A negative `i` counts as 0.

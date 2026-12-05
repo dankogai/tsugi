@@ -1,0 +1,37 @@
+// The tsugi compiler, written in tsugi. So far it can only show its work:
+//
+//   tokens FILE.tsugi   print the file's tokens, one to a line
+
+import ast
+import lexer
+
+let hexDigits = "0123456789abcdef"
+
+// A token as `line:col Kind text`. The text of a string is given as the hex
+// of its bytes, since it may hold anything.
+fn showTok(t: lexer.Tok): Bytes {
+  var text = t.text
+  if t.kind == lexer.StrLit {
+    text = ""
+    for b in t.text {
+      text ++= bytes([hexDigits[b / 16], hexDigits[b % 16]])
+    }
+  }
+  t.pos.line.text() ++ ":" ++ t.pos.col.text() ++ " " ++ t.kind.text() ++
+    " " ++ text
+}
+
+fn main() {
+  let argv = args()
+  if argv.count != 2 || argv[0] != "tokens" {
+    eprint("usage: tsugi tokens FILE.tsugi")
+    exit(2)
+  }
+  let file = argv[1]
+  if let src = readFile(file) {
+    for t in lexer.lex(src, file) { print(showTok(t)) }
+  } else {
+    eprint(file ++ ": cannot read")
+    exit(1)
+  }
+}

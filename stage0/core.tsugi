@@ -89,6 +89,9 @@ extend Int64: Printable {
 // The number as hex float text, such as `+0x1.8p+1`.
 extend Float64 {
   fn hex(self): Bytes { floatHex(self) }
+
+  // The 64 bits of the number, read as an integer.
+  fn bits(self): I64 { floatBits(self) }
 }
 
 extend Float64: Printable { fn text(self): Bytes { decimal(floatBits(self)) } }

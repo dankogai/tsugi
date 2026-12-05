@@ -3,10 +3,16 @@
 What tsugi does not have yet. Nothing here is scheduled; the order within
 each section is rough priority.
 
-## Before the compiler can be written in tsugi
+## The compiler in tsugi
 
-Self-hosting is the first real milestone, and it is blocked on a few things a
-compiler cannot do without.
+Self-hosting is the first real milestone. The language is ready for it, and
+the translation of stage0 has begun in `compiler/`:
+
+- done: the lexer, with float literals read by `F64(text)`
+- next: the syntax tree and the parser, then the checker, the emitter and
+  the runtime prelude
+
+What it still wants from outside itself:
 
 - **An assembler.** stage0 hands its WAT to a JavaScript library. A
   compiler written in tsugi has to write the wasm binary itself, or leave

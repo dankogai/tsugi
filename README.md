@@ -79,6 +79,27 @@ deno task test                            # golden tests in tests/
 | `core.tsugi` | runtime in tsugi: standard traits, floats and text     |
 | `compile.ts` | module loading, the pipeline, a minimal WASI host      |
 
+## compiler
+
+The compiler written in tsugi, which will replace stage0 once it can compile
+itself. It is a translation of stage0, file by file, and each part is tested
+against the part it translates.
+
+```bash
+cd stage0
+deno task tsugi0 run ../compiler/main.tsugi tokens tests/expr.tsugi
+```
+
+| File           | Role                                   | State                     |
+| -------------- | -------------------------------------- | ------------------------- |
+| `ast.tsugi`    | positions and error reporting so far   | grows with the parser     |
+| `lexer.tsugi`  | source text to tokens, floats included | same tokens as `lexer.ts` |
+| `main.tsugi`   | command line: `tokens FILE`            |                           |
+
+Still to come: the parser, the checker, the emitter and the runtime prelude.
+`deno task test` compares the two lexers on every tsugi source in the
+repository, and on the samples in `compiler/tests/lexer`.
+
 ### What the language has so far
 
 - number types state their size: `Int64` and `Float64` (IEEE 754), with

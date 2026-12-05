@@ -1,0 +1,4 @@
+// Strings: escapes, bytes, and text beyond ASCII.
+"" "plain" "tab\there" "line\n" "\r\0\\\"" "\x00\xff\x4A"
+"次" "café" "😀" x  // 次 after 😀
+"😀😀" y "次次" z

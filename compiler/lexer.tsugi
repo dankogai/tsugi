@@ -1,0 +1,292 @@
+// Source text to tokens.
+//
+// A string token holds one byte per byte of the literal, escapes applied.
+// A float token holds the 64 bits of its value, as a decimal integer, and an
+// integer token is in decimal whatever base it was written in.
+
+import ast
+
+enum TokKind { IntLit, FloatLit, StrLit, Lower, Upper, Kw, Op, Eof }
+
+struct Tok { kind: TokKind, text: Bytes, pos: ast.Pos }
+
+let keywords = [
+  "fn", "let", "var", "type", "struct", "union", "enum", "trait", "extend",
+  "self", "for", "in", "import", "match", "if", "else", "while", "return",
+  "break", "continue", "true", "false",
+]
+
+// Longest first, so that "=>" wins over "=".
+let ops = [
+  "++=", "+=", "-=", "*=", "/=", "%=", "??", "..<", "...", "=>", "::", "==",
+  "!=", "<=", ">=", "&&", "++", "||", "(", ")", "{", "}", ".", "[", "]", ",",
+  ":", "?", ";", "=", "+", "-", "*", "/", "%", "<", ">", "!",
+]
+
+// Bytes that are tested for by number.
+let tab = 9
+let newline = 10
+let carriage = 13
+let space = 32
+let quote = 34
+let backslash = 92
+
+fn isDigit(c: I64): Bool { c >= 48 && c <= 57 }
+
+fn isHex(c: I64): Bool {
+  isDigit(c) || (c >= 97 && c <= 102) || (c >= 65 && c <= 70)
+}
+
+// A lower-case letter or `_`.
+fn isLower(c: I64): Bool { (c >= 97 && c <= 122) || c == 95 }
+
+fn isUpper(c: I64): Bool { c >= 65 && c <= 90 }
+
+fn isIdent(c: I64): Bool { isLower(c) || isUpper(c) || isDigit(c) }
+
+// A letter in lower case; any other byte as it is.
+fn lower(c: I64): I64 {
+  if isUpper(c) { c + 32 } else { c }
+}
+
+fn hexDigit(c: I64): I64 {
+  if isDigit(c) { c - 48 } else { lower(c) - 87 }
+}
+
+fn has(xs: [Bytes], x: Bytes): Bool {
+  for y in xs {
+    if y == x { return true }
+  }
+  false
+}
+
+// Hex digits as the same number in decimal, however long it is.
+fn hexToDecimal(digits: Bytes): Bytes {
+  // The number so far in decimal, lowest digit first.
+  var out = [0]
+  for d in digits {
+    var carry = hexDigit(d)
+    for k in 0 ..< out.count {
+      let v = out[k] * 16 + carry
+      out[k] = v % 10
+      carry = v / 10
+    }
+    while carry > 0 {
+      out.push(carry % 10)
+      carry /= 10
+    }
+  }
+  var text = ""
+  for k in 0 ..< out.count {
+    text ++= bytes([48 + out[out.count - 1 - k]])
+  }
+  text
+}
+
+struct Lexer {
+  src: Bytes,
+  file: Bytes,
+  i: I64 = 0,
+  line: I64 = 1,
+  col: I64 = 1,
+  toks: [Tok] = [],
+}
+
+extend Lexer {
+  // The byte at `k`, or 0 past the end, which is no kind of digit or letter.
+  fn at(self, k: I64): I64 {
+    if k < .src.count { .src[k] } else { 0 }
+  }
+
+  fn startsWith(self, part: Bytes): Bool {
+    if .i + part.count > .src.count { return false }
+    for k in 0 ..< part.count {
+      if .src[.i + k] != part[k] { return false }
+    }
+    true
+  }
+
+  fn pos(self): ast.Pos {
+    ast.Pos { line: .line, col: .col, file: .file }
+  }
+
+  // Moves on by `n` bytes, keeping the line and column. A column is counted
+  // the way stage0 counts it, in UTF-16 units: a character outside the basic
+  // plane, which takes four bytes of UTF-8, counts as two, and every other
+  // character as one.
+  fn advance(self, n: I64) {
+    for k in 0 ..< n {
+      let c = .src[.i]
+      if c == newline {
+        .line += 1
+        .col = 1
+      } else if c >= 240 {
+        .col += 2
+      } else if c < 128 || c >= 192 {
+        .col += 1
+      }
+      .i += 1
+    }
+  }
+
+  fn push(self, kind: TokKind, text: Bytes, pos: ast.Pos) {
+    .toks.push(Tok { kind: kind, text: text, pos: pos })
+  }
+
+  // Numbers: 42, 0x2a, 1.5, 1e9, 2.5e-3, and hex floats like 0x1.8p3, where
+  // the exponent after `p` is a power of two written in decimal.
+  fn number(self, pos: ast.Pos) {
+    let i = .i
+    let hex = .at(i) == 48 && lower(.at(i + 1)) == 120
+    let digit = if hex { isHex } else { isDigit }
+    var float = false
+    var j = if hex { i + 2 } else { i }
+    let start = j
+    while digit(.at(j)) { j += 1 }
+    // A dot belongs to the number only if a digit follows it or, in a hex
+    // float, the exponent does: 0x1.p3 is fine, as it is in C.
+    let exponent = hex && .at(j) == 46 && j > start && lower(.at(j + 1)) == 112
+    if .at(j) == 46 && (digit(.at(j + 1)) || exponent) {
+      float = true
+      j += 1
+      while digit(.at(j)) { j += 1 }
+    }
+    if j == start { ast.fail(pos, "`0x` needs hex digits after it") }
+    let mark = if hex { 112 } else { 101 }
+    if lower(.at(j)) == mark {
+      let sign = if .at(j + 1) == 43 || .at(j + 1) == 45 { 1 } else { 0 }
+      if isDigit(.at(j + 1 + sign)) {
+        float = true
+        j += 1 + sign
+        while isDigit(.at(j)) { j += 1 }
+      }
+    } else if hex && float {
+      ast.fail(pos, "a hex float needs an exponent, as in `0x1.8p0`")
+    }
+    if isIdent(.at(j)) {
+      ast.fail(pos, "identifier cannot start with a digit")
+    }
+    let text = .src.slice(i, j)
+    if float {
+      let value = F64(text)
+      // Only infinity is not equal to itself less itself.
+      if value - value != 0.0 {
+        ast.fail(pos, "float literal is out of range")
+      }
+      .push(FloatLit, value.bits().text(), pos)
+    } else if hex {
+      .push(IntLit, hexToDecimal(.src.slice(start, j)), pos)
+    } else {
+      .push(IntLit, text, pos)
+    }
+    .advance(j - i)
+  }
+
+  fn word(self, pos: ast.Pos) {
+    var j = .i
+    while isIdent(.at(j)) { j += 1 }
+    let text = .src.slice(.i, j)
+    let kind = if has(keywords, text) {
+      Kw
+    } else if isUpper(text[0]) {
+      Upper
+    } else {
+      Lower
+    }
+    .push(kind, text, pos)
+    .advance(j - .i)
+  }
+
+  fn string(self, pos: ast.Pos) {
+    .advance(1)
+    var value = ""
+    while true {
+      if .i >= .src.count || .src[.i] == newline {
+        ast.fail(pos, "unterminated string literal")
+      }
+      let d = .src[.i]
+      if d == quote {
+        .advance(1)
+        break
+      }
+      if d != backslash {
+        // The source is UTF-8 already, so its bytes are the literal's.
+        value ++= bytes([d])
+        .advance(1)
+        continue
+      }
+      let e = .at(.i + 1)
+      if e == 120 {
+        if !isHex(.at(.i + 2)) || !isHex(.at(.i + 3)) {
+          ast.fail(.pos(), "`\\x` needs two hex digits")
+        }
+        value ++= bytes([hexDigit(.at(.i + 2)) * 16 + hexDigit(.at(.i + 3))])
+        .advance(4)
+        continue
+      }
+      let byte = if e == 110 {
+        newline
+      } else if e == 116 {
+        tab
+      } else if e == 114 {
+        carriage
+      } else if e == 48 {
+        0
+      } else if e == backslash || e == quote {
+        e
+      } else {
+        ast.fail(.pos(), "unknown escape in string literal")
+        0
+      }
+      value ++= bytes([byte])
+      .advance(2)
+    }
+    .push(StrLit, value, pos)
+  }
+
+  fn operator(self, pos: ast.Pos) {
+    for op in ops {
+      if .startsWith(op) {
+        .push(Op, op, pos)
+        .advance(op.count)
+        return
+      }
+    }
+    // The whole character, not only its first byte.
+    var j = .i + 1
+    while .at(j) >= 128 && .at(j) < 192 { j += 1 }
+    ast.fail(pos, "unexpected character `" ++ .src.slice(.i, j) ++ "`")
+  }
+
+  fn run(self) {
+    while .i < .src.count {
+      let c = .src[.i]
+      if c == space || c == tab || c == carriage || c == newline {
+        .advance(1)
+        continue
+      }
+      if .startsWith("//") {
+        while .i < .src.count && .src[.i] != newline { .advance(1) }
+        continue
+      }
+      let pos = .pos()
+      if isDigit(c) {
+        .number(pos)
+      } else if isLower(c) || isUpper(c) {
+        .word(pos)
+      } else if c == quote {
+        .string(pos)
+      } else {
+        .operator(pos)
+      }
+    }
+    .push(Eof, "", .pos())
+  }
+}
+
+// The tokens of `src`. `file` is recorded in every position, for messages.
+fn lex(src: Bytes, file: Bytes): [Tok] {
+  let lexer = Lexer { src: src, file: file }
+  lexer.run()
+  lexer.toks
+}

@@ -1,0 +1,11 @@
+// What every stage of the compiler shares. For now that is where a thing is
+// in the source, and how to stop with a message about it.
+
+struct Pos { line: I64, col: I64, file: Bytes }
+
+// The compiler stops at the first error.
+fn fail(pos: Pos, message: Bytes) {
+  eprint(pos.file ++ ":" ++ pos.line.text() ++ ":" ++ pos.col.text() ++
+    ": error: " ++ message)
+  exit(1)
+}

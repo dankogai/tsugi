@@ -1,0 +1,7 @@
+// The bits of a float, as an integer.
+fn main() {
+  print((1.0).bits())
+  print((0.0).bits())
+  print((-0.0).bits() < 0)
+  print((0.1).bits())
+}

@@ -207,6 +207,9 @@ the digits are the bits.
 `.hex()` binds tighter than a minus sign, so write `(-1.0).hex()`, not
 `-1.0.hex()`.
 
+`x.bits()` is the same 64 bits as an `Int64`: `(1.0).bits()` is
+`4607182418800017408`, which is `0x3ff0000000000000`.
+
 ### `nan`
 
 A NaN is written `nan` in both forms, never with a sign, whatever its bits.

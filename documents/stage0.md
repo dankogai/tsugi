@@ -42,6 +42,16 @@ source files
 | `main.ts`    | the command line                                              |
 | `test.ts`    | the golden-test runner                                        |
 
+## The translation
+
+`compiler/` holds the same compiler in tsugi, one file for each of stage0's.
+`compiler_test.ts` compiles it with stage0 and checks each finished part
+against its original: so far, that `lexer.tsugi` gives the tokens and the
+errors of `lexer.ts` for every source in the repository. Two things differ
+by necessity. tsugi text is bytes, so the lexer counts a column the way
+JavaScript does, in UTF-16 units, to agree; and it has no `float.ts`,
+because `F64(text)` already reads a float exactly.
+
 ## Lexer and parser
 
 The lexer produces seven kinds of token: integers, floats, strings,

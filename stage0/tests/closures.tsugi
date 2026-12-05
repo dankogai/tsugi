@@ -1,0 +1,130 @@
+// First-class functions: lambdas, captures, and named functions as values.
+type List<T> {
+  Nil,
+  Cons(T, List<T>),
+}
+
+type Option<T> {
+  None,
+  Some(T),
+}
+
+fn map<A, B>(l: List<A>, f: fn(A): B): List<B> {
+  match l {
+    Nil => Nil,
+    Cons(x, rest) => Cons(f(x), map(rest, f)),
+  }
+}
+
+fn filter<T>(l: List<T>, keep: fn(T): Bool): List<T> {
+  match l {
+    Nil => Nil,
+    Cons(x, rest) =>
+      if keep(x) { Cons(x, filter(rest, keep)) } else { filter(rest, keep) },
+  }
+}
+
+fn fold<T, R>(l: List<T>, init: R, step: fn(R, T): R): R {
+  match l {
+    Nil => init,
+    Cons(x, rest) => fold(rest, step(init, x), step),
+  }
+}
+
+fn each<T>(l: List<T>, f: fn(T)) {
+  match l {
+    Nil => {}
+    Cons(x, rest) => {
+      f(x);
+      each(rest, f);
+    }
+  }
+}
+
+fn range(from: Int, to: Int): List<Int> {
+  if from >= to { Nil } else { Cons(from, range(from + 1, to)) }
+}
+
+fn compose<A, B, C>(f: fn(A): B, g: fn(B): C): fn(A): C {
+  fn(x) { g(f(x)) }
+}
+
+fn adder(n: Int): fn(Int): Int {
+  fn(x) { x + n }
+}
+
+// Curried: a function returning a function returning a function.
+fn add3(a: Int): fn(Int): fn(Int): Int {
+  fn(b) { fn(c) { a + b + c } }
+}
+
+fn twice<T>(f: fn(T): T): fn(T): T {
+  compose(f, f)
+}
+
+fn double(x: Int): Int {
+  x * 2
+}
+
+fn is_even(x: Int): Bool {
+  x % 2 == 0
+}
+
+fn id<T>(x: T): T {
+  x
+}
+
+fn constant<T>(x: T): fn(): T {
+  fn() { x }
+}
+
+fn show(x: Int) {
+  print(x);
+}
+
+fn main() {
+  let xs = range(1, 6);
+
+  // Lambdas take their parameter types from the function they are passed to.
+  each(map(xs, fn(x) { x * x }), fn(x) { print(x) });
+  print(fold(xs, 0, fn(acc, x) { acc + x }));
+
+  // Named functions are values too, generic ones included.
+  print(fold(map(xs, double), 0, fn(acc, x) { acc + x }));
+  print(fold(filter(xs, is_even), 0, fn(acc, x) { acc + x }));
+  print(fold(map(xs, id), 0, fn(acc, x) { acc + x }));
+  each(filter(xs, fn(x) { !is_even(x) }), show);
+
+  // Closures capture by value, at any depth.
+  let base = 100;
+  let add_base = fn(x: Int): Int { x + base };
+  print(add_base(1));
+  print(adder(10)(5));
+  print(add3(1)(2)(3));
+  let add5 = adder(5);
+  print(twice(add5)(0));
+  print(twice(twice(double))(1));
+  print(compose(adder(1), is_even)(3));
+  print(constant("captured")());
+
+  // A lambda inside a lambda reaches variables two levels out.
+  let scale = 3;
+  let table = map(xs, fn(x) { fn(y: Int): Int { x * y * scale } });
+  each(map(table, fn(f) { f(10) }), show);
+
+  // Function values in data structures and as match results.
+  let pick = fn(o: Option<Int>): fn(Int): Int {
+    match o {
+      Some(n) => adder(n),
+      None => double,
+    }
+  };
+  print(pick(Some(7))(1));
+  print(pick(None)(21));
+
+  // Strings and other references are captured as well.
+  let greeting = "hello";
+  let greet = fn() { print(greeting) };
+  greet();
+  fn() { print("called immediately") }();
+}

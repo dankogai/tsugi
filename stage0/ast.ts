@@ -27,6 +27,7 @@ export type Type =
   | { k: "string" }
   | { k: "unit" }
   | { k: "adt"; name: string; args: Type[] }
+  | { k: "fn"; params: Type[]; ret: Type }
   | { k: "param"; name: string }
   | { k: "meta"; id: number; sol?: Type };
 
@@ -47,6 +48,13 @@ export function subst(t: Type, env: Map<string, Type>): Type {
   if (t.k === "param") return env.get(t.name) ?? t;
   if (t.k === "adt") {
     return { k: "adt", name: t.name, args: t.args.map((a) => subst(a, env)) };
+  }
+  if (t.k === "fn") {
+    return {
+      k: "fn",
+      params: t.params.map((p) => subst(p, env)),
+      ret: subst(t.ret, env),
+    };
   }
   return t;
 }
@@ -71,6 +79,10 @@ export function showType(t: Type): string {
     case "adt":
       if (t.args.length === 0) return t.name;
       return t.name + "<" + t.args.map(showType).join(", ") + ">";
+    case "fn": {
+      const ret = prune(t.ret).k === "unit" ? "" : ": " + showType(t.ret);
+      return "fn(" + t.params.map(showType).join(", ") + ")" + ret;
+    }
     case "param":
       return t.name;
     case "meta":
@@ -78,8 +90,10 @@ export function showType(t: Type): string {
   }
 }
 
-// A type as written in source.
-export type TypeExpr = { name: string; pos: Pos; args: TypeExpr[] };
+// A type as written in source: `List<Int>` or `fn(Int, Int): Bool`.
+export type TypeExpr =
+  | { k: "name"; pos: Pos; name: string; args: TypeExpr[] }
+  | { k: "fn"; pos: Pos; params: TypeExpr[]; ret?: TypeExpr };
 
 // Fields marked "set by the checker" are absent after parsing.
 export type Pattern =
@@ -109,9 +123,29 @@ export type Expr =
     | { k: "int"; text: string }
     | { k: "bool"; value: boolean }
     | { k: "str"; value: string }
-    | { k: "var"; name: string; local?: string }
-    // targs: what the callee's type parameters are here (set by the checker)
-    | { k: "call"; name: string; args: Expr[]; targs?: Type[] }
+    // A variable is either a local or, when `fn` is set by the checker, a
+    // top-level function used as a value at type arguments `targs`.
+    | { k: "var"; name: string; local?: string; fn?: string; targs?: Type[] }
+    // The checker sets `direct` when the callee is a top-level function (or
+    // the built-in `print`) called by name, with its type arguments in
+    // `targs`; any other call goes through a closure value.
+    | {
+      k: "call";
+      callee: Expr;
+      args: Expr[];
+      direct?: string;
+      targs?: Type[];
+    }
+    // id: unique within the enclosing top-level function (set by the checker)
+    // captures: the enclosing locals the body uses (set by the checker)
+    | {
+      k: "lambda";
+      params: LambdaParam[];
+      ret?: TypeExpr;
+      body: Expr;
+      id?: number;
+      captures?: Capture[];
+    }
     | { k: "ctor"; name: string; args: Expr[]; adt?: string }
     | { k: "unary"; op: string; e: Expr }
     | { k: "binary"; op: string; l: Expr; r: Expr }
@@ -119,6 +153,14 @@ export type Expr =
     | { k: "match"; scrut: Expr; arms: Arm[] }
     | { k: "block"; stmts: Stmt[]; tail?: Expr }
   );
+
+export type LambdaParam = {
+  name: string;
+  pos: Pos;
+  ann?: TypeExpr;
+  local?: string;
+};
+export type Capture = { local: string; ty: Type };
 
 export type CtorDecl = { name: string; pos: Pos; fields: TypeExpr[] };
 export type TypeDecl = {

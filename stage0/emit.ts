@@ -6,6 +6,11 @@
 //   String  (ref $String), a GC array of UTF-8 bytes
 //   ADT T   (ref $T); each constructor C is a final subtype $T.C whose
 //           fields are the constructor's arguments. Matching is ref.test.
+//   fn      (ref $F), a closure: a struct whose field 0 is the code. The
+//           code takes the closure itself as an extra first parameter. A
+//           lambda that captures variables allocates a subtype of $F with
+//           one more field per captured value; its code casts the closure
+//           back to that subtype and copies the fields into locals.
 //   Unit    no value at all
 //
 // Generics are monomorphized: starting from `main`, every distinct
@@ -18,9 +23,9 @@
 
 import {
   bind,
+  type Capture,
   type Expr,
   fail,
-  type FnDecl,
   type Pattern,
   type Pos,
   type Program,
@@ -31,16 +36,38 @@ import type { Info } from "./check.ts";
 import { RUNTIME_FUNCS, RUNTIME_TYPES } from "./runtime.ts";
 
 type Env = Map<string, Type>;
-type FnInstance = { decl: FnDecl; name: string; env: Env };
+
+// One wasm function still to be emitted: an instance of a top-level
+// function, or a lambda lifted out of one.
+type Work = {
+  name: string;
+  // The top-level instance this code belongs to; prefixes lambda names.
+  root: string;
+  env: Env;
+  params: { local: string; ty: Type }[];
+  ret: Type;
+  body: Expr;
+  closure?: Closure;
+};
+
+// Present on lambdas. `fnType` is the wasm closure type the lambda is used
+// as; `struct` is what it allocates, which differs when it captures.
+type Closure = { fnType: string; struct: string; captures: Capture[] };
 
 // Instantiations nested deeper than this are taken to be runaway
 // polymorphic recursion, which monomorphization cannot compile.
 const MAX_TYPE_DEPTH = 32;
 
 function depth(t: Type): number {
-  if (t.k !== "adt") return 0;
   let d = 0;
-  for (const a of t.args) d = Math.max(d, depth(a));
+  if (t.k === "adt") {
+    for (const a of t.args) d = Math.max(d, depth(a));
+  } else if (t.k === "fn") {
+    for (const p of t.params) d = Math.max(d, depth(p));
+    d = Math.max(d, depth(t.ret));
+  } else {
+    return 0;
+  }
   return d + 1;
 }
 
@@ -53,8 +80,13 @@ function mangle(t: Type): string {
       return "Bool";
     case "string":
       return "String";
+    case "unit":
+      return "Unit";
     case "adt":
       return t.name + mangleArgs(t.args);
+    case "fn":
+      return "fn<" + t.params.map(mangle).join("|") + ":" + mangle(t.ret) +
+        ">";
     default:
       throw new Error("type is not concrete: " + t.k);
   }
@@ -65,7 +97,7 @@ function mangleArgs(args: Type[]): string {
 }
 
 function isRef(t: Type): boolean {
-  return t.k === "string" || t.k === "adt";
+  return t.k === "string" || t.k === "adt" || t.k === "fn";
 }
 
 const INT_OPS: Record<string, string> = {
@@ -83,14 +115,17 @@ const INT_OPS: Record<string, string> = {
 };
 
 export function emit(program: Program, info: Info): string {
-  const decls = new Map<string, FnDecl>();
-  for (const f of program.fns) decls.set(f.name, f);
-
-  // Work lists: instances are appended as they are first referred to.
-  const fnInstances: FnInstance[] = [];
+  // Work lists: entries are appended as they are first referred to.
+  const work: Work[] = [];
   const fnSeen = new Set<string>();
-  const adtInstances: Type[] = [];
-  const adtSeen = new Set<string>();
+  const typeInstances: Type[] = [];
+  const typeSeen = new Set<string>();
+  // Closure structs of capturing lambdas, already rendered.
+  const envTypes: string[] = [];
+  // Functions that adapt a top-level function to the closure convention.
+  const wrappers = new Map<string, string>();
+  // Every function named by a ref.func; wasm wants them declared.
+  const funcRefs: string[] = [];
 
   // The wasm name of function `name` at type arguments `targs`.
   function fnRef(name: string, targs: Type[], pos: Pos): string {
@@ -100,25 +135,62 @@ export function emit(program: Program, info: Info): string {
         fail(pos, "`" + name + "` is instantiated at ever-growing types");
       }
       fnSeen.add(wasmName);
-      const decl = decls.get(name)!;
-      const env = bind(info.fns.get(name)!.tparams, targs);
-      fnInstances.push({ decl, name: wasmName, env });
+      const decl = program.fns.find((f) => f.name === name)!;
+      const sig = info.fns.get(name)!;
+      const env = bind(sig.tparams, targs);
+      work.push({
+        name: wasmName,
+        root: wasmName,
+        env,
+        params: decl.params.map((p, i) => ({
+          local: p.local!,
+          ty: subst(sig.params[i], env),
+        })),
+        ret: subst(sig.ret, env),
+        body: decl.body,
+      });
     }
     return wasmName;
   }
 
+  // A closure value standing for the top-level function `name`.
+  function fnValue(name: string, targs: Type[], pos: Pos): string {
+    const target = fnRef(name, targs, pos);
+    const sig = info.fns.get(name)!;
+    const env = bind(sig.tparams, targs);
+    const params = sig.params.map((t) => subst(t, env));
+    const ret = subst(sig.ret, env);
+    const fnType = heapType({ k: "fn", params, ret });
+    const wrapper = target + ".clo";
+    if (!wrappers.has(wrapper)) {
+      let header = "(func " + wrapper + " (type " + fnType + ".code)" +
+        " (param $%clo (ref " + fnType + "))";
+      let call = "(call " + target;
+      for (let i = 0; i < params.length; i++) {
+        header += " (param $%" + i + " " + valType(params[i]) + ")";
+        call += " (local.get $%" + i + ")";
+      }
+      wrappers.set(
+        wrapper,
+        "  " + header + result(ret) + "\n    " + call + "))",
+      );
+      funcRefs.push(wrapper);
+    }
+    return "(struct.new " + fnType + " (ref.func " + wrapper + "))";
+  }
+
   function heapType(t: Type): string {
-    if (t.k !== "adt") return "$String";
+    if (t.k !== "adt" && t.k !== "fn") return "$String";
     const name = "$" + mangle(t);
-    if (!adtSeen.has(name)) {
+    if (!typeSeen.has(name)) {
       // Twice the function limit, so that a runaway function is reported as
       // such rather than through the types its instances mention.
-      if (depth(t) > 2 * MAX_TYPE_DEPTH) {
+      if (t.k === "adt" && depth(t) > 2 * MAX_TYPE_DEPTH) {
         const adt = info.adts.get(t.name)!;
         fail(adt.pos, "`" + t.name + "` contains itself at ever-growing types");
       }
-      adtSeen.add(name);
-      adtInstances.push(t);
+      typeSeen.add(name);
+      typeInstances.push(t);
     }
     return name;
   }
@@ -160,15 +232,13 @@ export function emit(program: Program, info: Info): string {
       s.len + "))";
   }
 
-  function emitFn(inst: FnInstance): string {
-    const f = inst.decl;
-    const sig = info.fns.get(f.name)!;
+  function emitCode(w: Work): string {
     const locals: string[] = [];
     let fresh = 0;
 
     // The concrete type of `e` in this instance.
     function typeOf(e: Expr): Type {
-      return subst(e.ty!, inst.env);
+      return subst(e.ty!, w.env);
     }
 
     // `%` cannot appear in a tsugi identifier, so these never collide.
@@ -195,20 +265,71 @@ export function emit(program: Program, info: Info): string {
           return "(i32.const " + (e.value ? 1 : 0) + ")";
         case "str":
           return stringLit(e.value);
-        case "var":
-          return get("$" + e.local!, ty);
+        case "var": {
+          if (e.fn === undefined) return get("$" + e.local!, ty);
+          const targs = e.targs!.map((t) => subst(t, w.env));
+          return fnValue(e.fn, targs, e.pos);
+        }
         case "call": {
-          const args = e.args.map(expr).join(" ");
-          if (e.name !== "print") {
-            const targs = e.targs!.map((t) => subst(t, inst.env));
-            return "(call " + fnRef(e.name, targs, e.pos) + " " + args + ")";
+          const args = e.args.map((a) => " " + expr(a)).join("");
+          if (e.direct === undefined) {
+            // Evaluate the closure once: it is both an argument and the
+            // place the code pointer comes from.
+            const fnTy = typeOf(e.callee);
+            const fnType = heapType(fnTy);
+            const clo = temp(fnTy);
+            return "(call_ref " + fnType +
+              ".code (ref.as_non_null (local.tee " +
+              clo + " " + expr(e.callee) + "))" + args + " (struct.get " +
+              fnType + " 0 " + get(clo, fnTy) + "))";
+          }
+          if (e.direct !== "print") {
+            const targs = e.targs!.map((t) => subst(t, w.env));
+            return "(call " + fnRef(e.direct, targs, e.pos) + args + ")";
           }
           const t = typeOf(e.args[0]);
-          if (t.k === "int") return "(call $rt.print_int " + args + ")";
-          if (t.k === "string") return "(call $rt.print_str " + args + ")";
-          return "(call $rt.print_str (if (result (ref $String)) " + args +
+          if (t.k === "int") return "(call $rt.print_int" + args + ")";
+          if (t.k === "string") return "(call $rt.print_str" + args + ")";
+          return "(call $rt.print_str (if (result (ref $String))" + args +
             " (then " + stringLit("true") + ") (else " + stringLit("false") +
             ")))";
+        }
+        case "lambda": {
+          if (ty.k !== "fn") throw new Error("lambda is not a function");
+          const fnType = heapType(ty);
+          const name = w.root + ".fn" + e.id!;
+          const captures = e.captures!.map((c) => ({
+            local: c.local,
+            ty: subst(c.ty, w.env),
+          }));
+          let struct = fnType;
+          let alloc = "(ref.func " + name + ")";
+          if (captures.length > 0) {
+            struct = name + ".env";
+            let fields = "(field (ref " + fnType + ".code))";
+            for (const c of captures) {
+              fields += " (field " + valType(c.ty) + ")";
+              alloc += " " + get("$" + c.local, c.ty);
+            }
+            envTypes.push(
+              "(type " + struct + " (sub final " + fnType + " (struct " +
+                fields + ")))",
+            );
+          }
+          funcRefs.push(name);
+          work.push({
+            name,
+            root: w.root,
+            env: w.env,
+            params: e.params.map((p, i) => ({
+              local: p.local!,
+              ty: ty.params[i],
+            })),
+            ret: ty.ret,
+            body: e.body,
+            closure: { fnType, struct, captures },
+          });
+          return "(struct.new " + struct + " " + alloc + ")";
         }
         case "ctor":
           return "(struct.new " + heapType(ty) + "." + e.name + " " +
@@ -333,46 +454,78 @@ export function emit(program: Program, info: Info): string {
       }
     }
 
-    const params = f.params.map((p, i) =>
-      "(param $" + p.local! + " " + valType(subst(sig.params[i], inst.env)) +
-      ")"
-    );
-    const code = body(f.body);
-    const header = ["(func " + inst.name, ...params].join(" ") +
-      result(subst(sig.ret, inst.env));
-    return "  " + header + "\n    " + [...locals, code].join("\n    ") + ")";
+    let header = "(func " + w.name;
+    const prologue: string[] = [];
+    if (w.closure !== undefined) {
+      const c = w.closure;
+      header += " (type " + c.fnType + ".code) (param $%clo (ref " + c.fnType +
+        "))";
+      // Captured values keep the local names they have outside the lambda.
+      for (let i = 0; i < c.captures.length; i++) {
+        const cap = c.captures[i];
+        locals.push("(local $" + cap.local + " " + localType(cap.ty) + ")");
+        prologue.push(
+          "(local.set $" + cap.local + " (struct.get " + c.struct + " " +
+            (i + 1) + " (ref.cast (ref " + c.struct +
+            ") (local.get $%clo))))",
+        );
+      }
+    }
+    for (const p of w.params) {
+      header += " (param $" + p.local + " " + valType(p.ty) + ")";
+    }
+    header += result(w.ret);
+    const code = body(w.body);
+    return "  " + header + "\n    " +
+      [...locals, ...prologue, code].join("\n    ") + ")";
   }
 
-  // Emitting an instance may append further instances to either work list.
-  fnRef("main", [], decls.get("main")!.pos);
+  // Emitting code may append to any of the work lists.
+  fnRef("main", [], { line: 1, col: 1 });
   const fns: string[] = [];
-  for (let i = 0; i < fnInstances.length; i++) {
-    fns.push(emitFn(fnInstances[i]));
-  }
+  for (let i = 0; i < work.length; i++) fns.push(emitCode(work[i]));
+
   const types: string[] = [];
-  for (let i = 0; i < adtInstances.length; i++) {
-    const t = adtInstances[i];
-    if (t.k !== "adt") continue;
+  for (let i = 0; i < typeInstances.length; i++) {
+    const t = typeInstances[i];
     const name = heapType(t);
-    types.push("(type " + name + " (sub (struct)))");
-    for (const c of info.adts.get(t.name)!.ctors) {
-      const fields = fieldTypes(t, c.name)
-        .map((f) => " (field " + valType(f) + ")").join("");
+    if (t.k === "adt") {
+      types.push("(type " + name + " (sub (struct)))");
+      for (const c of info.adts.get(t.name)!.ctors) {
+        const fields = fieldTypes(t, c.name)
+          .map((f) => " (field " + valType(f) + ")").join("");
+        types.push(
+          "(type " + name + "." + c.name + " (sub final " + name + " (struct" +
+            fields + ")))",
+        );
+      }
+    } else if (t.k === "fn") {
+      const params = t.params.map((p) => " (param " + valType(p) + ")").join(
+        "",
+      );
       types.push(
-        "(type " + name + "." + c.name + " (sub final " + name + " (struct" +
-          fields + ")))",
+        "(type " + name + ".code (func (param (ref " + name + "))" + params +
+          result(t.ret) + "))",
+      );
+      types.push(
+        "(type " + name + " (sub (struct (field (ref " + name + ".code)))))",
       );
     }
   }
+  types.push(...envTypes);
+
   const data = [...strings.values()].map((s) =>
     "  (data " + s.id + ' "' + s.data + '")'
   );
+  const elem = funcRefs.length === 0
+    ? []
+    : ["  (elem declare func " + funcRefs.join(" ") + ")"];
 
-  // All ADTs share one recursion group so they can refer to each other.
+  // All types share one recursion group so they can refer to each other.
   const rec = types.length === 0
     ? ""
     : "\n  (rec\n    " + types.join("\n    ") + ")";
   return "(module" + RUNTIME_TYPES + rec + RUNTIME_FUNCS + "\n" +
-    [...data, ...fns].join("\n") +
+    [...data, ...elem, ...fns, ...wrappers.values()].join("\n") +
     '\n  (func (export "_start") (call $main)))\n';
 }

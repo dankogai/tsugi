@@ -4,6 +4,7 @@ import {
   type Expr,
   fail,
   type FnDecl,
+  type LambdaParam,
   type Param,
   type Pattern,
   type Program,
@@ -63,9 +64,15 @@ export function parse(toks: Tok[]): Program {
   }
 
   function typeExpr(): TypeExpr {
+    if (at("kw", "fn")) {
+      const pos = toks[i++].pos;
+      const params = list("(", ")", typeExpr);
+      const ret = accept(":") ? typeExpr() : undefined;
+      return { k: "fn", pos, params, ret };
+    }
     const t = expect("upper", undefined, "a type name");
     const args = at("op", "<") ? list("<", ">", typeExpr) : [];
-    return { name: t.text, pos: t.pos, args };
+    return { k: "name", pos: t.pos, name: t.text, args };
   }
 
   // Optional `<A, B>` after the name of a generic type or function.
@@ -160,7 +167,19 @@ export function parse(toks: Tok[]): Program {
       const t = toks[i++];
       return { k: "unary", pos: t.pos, op: t.text, e: unary() };
     }
-    return primary();
+    return postfix();
+  }
+
+  // Calls: any expression followed by `(args)`, repeatedly. Block-like
+  // expressions are excluded so that a statement such as `if c { .. }` is
+  // not glued to a parenthesized expression on the next line.
+  function postfix(): Expr {
+    let e = primary();
+    if (e.k === "if" || e.k === "match" || e.k === "block") return e;
+    while (at("op", "(")) {
+      e = { k: "call", pos: e.pos, callee: e, args: list("(", ")", expr) };
+    }
+    return e;
   }
 
   function primary(): Expr {
@@ -180,10 +199,17 @@ export function parse(toks: Tok[]): Program {
     }
     if (t.k === "lower") {
       i++;
-      if (at("op", "(")) {
-        return { k: "call", pos, name: t.text, args: list("(", ")", expr) };
-      }
       return { k: "var", pos, name: t.text };
+    }
+    if (at("kw", "fn")) {
+      i++;
+      const params = list("(", ")", (): LambdaParam => {
+        const p = expect("lower", undefined, "a parameter name");
+        const ann = accept(":") ? typeExpr() : undefined;
+        return { name: p.text, pos: p.pos, ann };
+      });
+      const ret = accept(":") ? typeExpr() : undefined;
+      return { k: "lambda", pos, params, ret, body: block() };
     }
     if (t.k === "upper") {
       i++;

@@ -33,6 +33,9 @@ fn main() {
 - **Generics by monomorphization.** Each instantiation of a generic function
   or type that is reachable from `main` is compiled as its own copy, so no
   value is ever boxed. The price is that polymorphic recursion is rejected.
+- **Closures capture by value.** A function value is a GC struct holding its
+  code and a copy of each variable it uses. Bindings are immutable, so a copy
+  is indistinguishable from the original.
 - **No C FFI.** The outside world is reached through WASI and host imports.
 - **Self-hosting early.** `stage0/` is a throwaway bootstrap compiler. Once
   tsugi can compile itself, the self-compiled `.wasm` becomes the bootstrap
@@ -58,7 +61,7 @@ deno task test                            # golden tests in tests/
 | `lexer.ts`   | source text to tokens                                  |
 | `parser.ts`  | tokens to AST (`ast.ts`), recursive descent            |
 | `check.ts`   | name resolution, type inference, match exhaustiveness  |
-| `emit.ts`    | checked AST to WAT, monomorphizing generics            |
+| `emit.ts`    | checked AST to WAT: monomorphization, closure lifting  |
 | `runtime.ts` | hand-written WAT prelude: strings and `print` via WASI |
 | `compile.ts` | the pipeline, plus a minimal WASI host for running     |
 
@@ -70,6 +73,9 @@ deno task test                            # golden tests in tests/
   `fn length<T>(l: List<T>): Int`); type arguments are always inferred, and
   an annotation such as `let xs: List<Int> = Nil;` settles the rare case
   where nothing else does
+- first-class functions: types are written `fn(Int, Int): Bool`, lambdas
+  `fn(x) { x + 1 }` with parameter and return types inferred or annotated,
+  and top-level functions (generic ones too) can be passed by name
 - blocks, `if`/`else` and `match` as expressions
 - ADTs with positional fields; nested, literal and wildcard patterns
 - arithmetic, comparison and short-circuit boolean operators
@@ -77,7 +83,9 @@ deno task test                            # golden tests in tests/
 
 ### Not yet
 
-- first-class functions and closures, so no `map` or `filter` yet
+- `Unit` as a type argument, so a lambda that returns nothing cannot be
+  passed where `fn(A): B` is expected; take `fn(A)` instead
+- recursive lambdas (a `let` cannot refer to itself)
 - constraints on type parameters (traits / type classes)
 - loops, mutation, early `return`
 - string operations (concatenation, indexing, comparison), arrays

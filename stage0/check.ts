@@ -44,8 +44,10 @@ export type Info = {
   fns: Map<string, FnSig>;
 };
 
-type Binding = { local: string; ty: Type };
-type Scope = Map<string, Binding>;
+// `level` counts the lambdas a binding sits inside: 0 for the function's own
+// parameters and locals, 1 inside a lambda, 2 inside a lambda in a lambda.
+type Binding = { local: string; ty: Type; level: number };
+type Scope = { level: number; vars: Map<string, Binding> };
 
 const BUILTIN_TYPES = ["Int", "Bool", "String"];
 const BUILTIN_FNS = ["print"];
@@ -60,7 +62,11 @@ function fresh(): Type {
 function occurs(meta: Type, t: Type): boolean {
   t = prune(t);
   if (t === meta) return true;
-  return t.k === "adt" && t.args.some((a) => occurs(meta, a));
+  if (t.k === "adt") return t.args.some((a) => occurs(meta, a));
+  if (t.k === "fn") {
+    return occurs(meta, t.ret) || t.params.some((p) => occurs(meta, p));
+  }
+  return false;
 }
 
 // Makes `a` and `b` the same type by solving inference variables, or
@@ -82,8 +88,15 @@ function unify(a: Type, b: Type): boolean {
     }
     return true;
   }
+  if (a.k === "fn" && b.k === "fn") {
+    if (a.params.length !== b.params.length) return false;
+    for (let i = 0; i < a.params.length; i++) {
+      if (!unify(a.params[i], b.params[i])) return false;
+    }
+    return unify(a.ret, b.ret);
+  }
   if (a.k === "param" && b.k === "param") return a.name === b.name;
-  return a.k === b.k && a.k !== "adt" && a.k !== "param";
+  return a.k === b.k && a.k !== "adt" && a.k !== "fn" && a.k !== "param";
 }
 
 // The fully solved form of `t`; fails if inference left a gap.
@@ -91,6 +104,13 @@ function zonk(t: Type, pos: Pos): Type {
   t = prune(t);
   if (t.k === "meta") {
     fail(pos, "cannot infer a type here; add a type annotation");
+  }
+  if (t.k === "fn") {
+    return {
+      k: "fn",
+      params: t.params.map((p) => zonk(p, pos)),
+      ret: zonk(t.ret, pos),
+    };
   }
   if (t.k !== "adt") return t;
   const args = t.args.map((a) => zonk(a, pos));
@@ -115,6 +135,13 @@ function typeParams(tparams: TypeParam[], info: Info): string[] {
 }
 
 function resolveType(info: Info, tparams: string[], t: TypeExpr): Type {
+  if (t.k === "fn") {
+    return {
+      k: "fn",
+      params: t.params.map((p) => resolveType(info, tparams, p)),
+      ret: t.ret === undefined ? UNIT : resolveType(info, tparams, t.ret),
+    };
+  }
   let arity = 0;
   let ty: Type;
   if (tparams.includes(t.name)) ty = { k: "param", name: t.name };
@@ -199,31 +226,47 @@ export function check(program: Program): Info {
 
 function checkFn(f: FnDecl, info: Info) {
   const sig = info.fns.get(f.name)!;
-  const scopes: Scope[] = [new Map()];
+  const scopes: Scope[] = [{ level: 0, vars: new Map() }];
   const used = new Map<string, number>();
   // Every expression checked, so their types can be finalized at the end.
   const typed: Expr[] = [];
+  // One entry per lambda being checked, innermost last: the outer bindings
+  // its body has used so far, keyed by local name.
+  const capturing: Map<string, Binding>[] = [];
+  let lambdaCount = 0;
 
-  // Returns a wasm local name that no other binding in this function has.
+  function pushScope() {
+    scopes.push({ level: capturing.length, vars: new Map() });
+  }
+
+  // Returns a wasm local name that no other binding in this function has,
+  // lambdas included, so a captured variable keeps its name inside them.
   function declare(name: string, ty: Type, pos: Pos): string {
     if (prune(ty).k === "unit") fail(pos, "cannot bind a value of type Unit");
     const n = used.get(name) ?? 0;
     used.set(name, n + 1);
     const local = n === 0 ? name : name + "." + n;
-    scopes[scopes.length - 1].set(name, { local, ty });
+    const scope = scopes[scopes.length - 1];
+    scope.vars.set(name, { local, ty, level: scope.level });
     return local;
   }
 
-  function lookup(name: string, pos: Pos): Binding {
+  // Finds a local variable, recording it as a capture of every lambda
+  // between its binding and this use.
+  function lookup(name: string): Binding | undefined {
     for (let i = scopes.length - 1; i >= 0; i--) {
-      const b = scopes[i].get(name);
-      if (b !== undefined) return b;
+      const b = scopes[i].vars.get(name);
+      if (b === undefined) continue;
+      for (let k = b.level; k < capturing.length; k++) {
+        capturing[k].set(b.local, b);
+      }
+      return b;
     }
-    return fail(pos, "unknown variable `" + name + "`");
+    return undefined;
   }
 
   function expect(e: Expr, want: Type, what: string) {
-    const got = expr(e);
+    const got = expr(e, want);
     if (!unify(got, want)) {
       fail(
         e.pos,
@@ -244,14 +287,16 @@ function checkFn(f: FnDecl, info: Info) {
     }
   }
 
-  function expr(e: Expr): Type {
-    const ty = exprInner(e);
+  // `hint` is the type the context wants, when it has one. It only guides
+  // inference; the caller still unifies the result with what it needs.
+  function expr(e: Expr, hint?: Type): Type {
+    const ty = exprInner(e, hint);
     e.ty = ty;
     typed.push(e);
     return ty;
   }
 
-  function exprInner(e: Expr): Type {
+  function exprInner(e: Expr, hint?: Type): Type {
     switch (e.k) {
       case "int":
         if (BigInt(e.text) > INT_MAX) fail(e.pos, "integer literal too large");
@@ -261,12 +306,29 @@ function checkFn(f: FnDecl, info: Info) {
       case "str":
         return STRING;
       case "var": {
-        const b = lookup(e.name, e.pos);
-        e.local = b.local;
-        return b.ty;
+        const b = lookup(e.name);
+        if (b !== undefined) {
+          e.local = b.local;
+          return b.ty;
+        }
+        // Not a local: a top-level function used as a value.
+        const f = info.fns.get(e.name);
+        if (f === undefined) fail(e.pos, "unknown variable `" + e.name + "`");
+        const targs = f.tparams.map(fresh);
+        const env = bind(f.tparams, targs);
+        e.fn = e.name;
+        e.targs = targs;
+        return {
+          k: "fn",
+          params: f.params.map((t) => subst(t, env)),
+          ret: subst(f.ret, env),
+        };
       }
       case "call": {
-        if (e.name === "print") {
+        const name = e.callee.k === "var" && lookup(e.callee.name) === undefined
+          ? e.callee.name
+          : undefined;
+        if (name === "print") {
           if (e.args.length !== 1) fail(e.pos, "`print` takes 1 argument");
           const t = prune(expr(e.args[0]));
           if (t.k === "meta") {
@@ -275,18 +337,69 @@ function checkFn(f: FnDecl, info: Info) {
           if (t.k !== "int" && t.k !== "bool" && t.k !== "string") {
             fail(e.args[0].pos, "cannot print a value of type " + showType(t));
           }
+          e.direct = name;
           return UNIT;
         }
-        const callee = info.fns.get(e.name);
-        if (callee === undefined) {
-          fail(e.pos, "unknown function `" + e.name + "`");
+        if (name !== undefined) {
+          const callee = info.fns.get(name);
+          if (callee === undefined) {
+            fail(e.pos, "unknown function `" + name + "`");
+          }
+          const targs = callee.tparams.map(fresh);
+          const env = bind(callee.tparams, targs);
+          const params = callee.params.map((t) => subst(t, env));
+          args(e.pos, "`" + name + "`", e.args, params);
+          e.direct = name;
+          e.targs = targs;
+          return subst(callee.ret, env);
         }
-        const targs = callee.tparams.map(fresh);
-        const env = bind(callee.tparams, targs);
-        const params = callee.params.map((t) => subst(t, env));
-        args(e.pos, "`" + e.name + "`", e.args, params);
-        e.targs = targs;
-        return subst(callee.ret, env);
+        // Anything else is a call through a function value.
+        const t = prune(expr(e.callee));
+        if (t.k === "fn") {
+          args(e.pos, "this function", e.args, t.params);
+          return t.ret;
+        }
+        if (t.k === "meta") {
+          const params = e.args.map((a) => expr(a));
+          const ret = fresh();
+          unify(t, { k: "fn", params, ret });
+          return ret;
+        }
+        return fail(e.pos, "cannot call a value of type " + showType(t));
+      }
+      case "lambda": {
+        // Start from the expected type, if any, so that the body can already
+        // rely on parameter types that only the context knows.
+        const want = hint === undefined ? undefined : prune(hint);
+        const known = want !== undefined && want.k === "fn" &&
+            want.params.length === e.params.length
+          ? want
+          : undefined;
+        const params = e.params.map((p, i) => {
+          if (p.ann !== undefined) return resolveType(info, sig.tparams, p.ann);
+          return known === undefined ? fresh() : known.params[i];
+        });
+        const ret = e.ret !== undefined
+          ? resolveType(info, sig.tparams, e.ret)
+          : known === undefined
+          ? fresh()
+          : known.ret;
+        capturing.push(new Map());
+        pushScope();
+        const seen: string[] = [];
+        for (let i = 0; i < e.params.length; i++) {
+          const p = e.params[i];
+          if (seen.includes(p.name)) {
+            fail(p.pos, "parameter `" + p.name + "` is defined twice");
+          }
+          seen.push(p.name);
+          p.local = declare(p.name, params[i], p.pos);
+        }
+        expect(e.body, ret, "function body");
+        scopes.pop();
+        e.captures = [...capturing.pop()!.values()];
+        e.id = lambdaCount++;
+        return { k: "fn", params, ret };
       }
       case "ctor": {
         const c = info.ctors.get(e.name);
@@ -348,7 +461,7 @@ function checkFn(f: FnDecl, info: Info) {
         if (e.arms.length === 0) fail(e.pos, "`match` has no arms");
         let result: Type | undefined = undefined;
         for (const arm of e.arms) {
-          scopes.push(new Map());
+          pushScope();
           pattern(arm.pat, scrut, new Set());
           if (result === undefined) result = expr(arm.body);
           else expect(arm.body, result, "`match` arm");
@@ -362,7 +475,7 @@ function checkFn(f: FnDecl, info: Info) {
         return result!;
       }
       case "block": {
-        scopes.push(new Map());
+        pushScope();
         for (const s of e.stmts) {
           if (s.k === "let") {
             const t = expr(s.init);
@@ -469,7 +582,7 @@ function checkFn(f: FnDecl, info: Info) {
 
   for (let i = 0; i < f.params.length; i++) {
     const p = f.params[i];
-    if (scopes[0].has(p.name)) {
+    if (scopes[0].vars.has(p.name)) {
       fail(p.pos, "parameter `" + p.name + "` is defined twice");
     }
     p.local = declare(p.name, sig.params[i], p.pos);
@@ -486,11 +599,17 @@ function checkFn(f: FnDecl, info: Info) {
   // Inference is per function: everything must be solved by now.
   for (const e of typed) {
     e.ty = zonk(e.ty!, e.pos);
-    if (e.k === "call" && e.targs !== undefined) {
+    if ((e.k === "call" || e.k === "var") && e.targs !== undefined) {
       e.targs = e.targs.map((t) => zonk(t, e.pos));
       if (e.targs.some((t) => t.k === "unit")) {
         fail(e.pos, "Unit cannot be used as a type argument");
       }
+    }
+    if (e.k === "lambda") {
+      e.captures = e.captures!.map((c) => ({
+        local: c.local,
+        ty: zonk(c.ty, e.pos),
+      }));
     }
   }
 }

@@ -26,6 +26,7 @@ import {
   prune,
   qualify,
   showType,
+  type Stmt,
   subst,
   type TraitRef,
   type Type,
@@ -724,7 +725,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // Innermost last, one entry per function being checked (this one, then
   // each enclosing lambda): its return type and how many loops deep we are.
   const rets: Type[] = [sig.ret];
-  const loops: number[] = [0];
+  const loops: string[][] = [[]];
   // Every binding, to reject the ones that turn out to hold no value.
   const bound: { ty: Type; pos: Pos }[] = [];
 
@@ -1407,7 +1408,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           : known.ret;
         capturing.push(new Map());
         rets.push(ret);
-        loops.push(0);
+        loops.push([]);
         pushScope();
         const seen: string[] = [];
         for (let i = 0; i < e.params.length; i++) {
@@ -1670,9 +1671,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       case "while": {
         expect(e.cond, BOOL, "`while` condition");
-        loops[loops.length - 1]++;
+        const around = loops[loops.length - 1];
+        if (e.label !== undefined && around.includes(e.label)) {
+          fail(e.pos, "a loop named `" + e.label + "` is already around this");
+        }
+        around.push(e.label ?? "");
         const t = expr(e.body, undefined, true);
-        loops[loops.length - 1]--;
+        around.pop();
         if (!unify(t, UNIT)) {
           fail(
             e.body.pos,
@@ -1684,10 +1689,97 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       case "break":
       case "continue":
-        if (loops[loops.length - 1] === 0) {
+        if (loops[loops.length - 1].length === 0) {
           fail(e.pos, "`" + e.k + "` outside of a loop");
         }
+        if (
+          e.label !== undefined && !loops[loops.length - 1].includes(e.label)
+        ) {
+          fail(e.pos, "no loop named `" + e.label + "` is around this");
+        }
         return diverge();
+      case "for": {
+        // Rewritten into a `while` over a hidden counter, which is moved on
+        // before the body runs so that `continue` cannot skip it.
+        const pos = e.pos;
+        const name = (n: string): Expr => ({ k: "var", pos, name: n });
+        const one: Expr = { k: "int", pos, text: "1" };
+        const stmts: Stmt[] = [];
+        let item: Expr;
+        let limit: Expr;
+        if (e.to !== undefined) {
+          expect(e.iter, INT, "start of the range");
+          expect(e.to, INT, "end of the range");
+          stmts.push({ k: "let", pos, name: "%i", init: e.iter, mut: true });
+          stmts.push({ k: "let", pos, name: "%n", init: e.to, mut: false });
+          item = name("%i");
+          limit = name("%n");
+        } else {
+          const t = prune(expr(e.iter));
+          if (t.k === "meta") {
+            fail(e.iter.pos, "cannot infer the type of what `for` loops over");
+          }
+          if (t.k !== "array" && t.k !== "bytes") {
+            fail(
+              e.iter.pos,
+              "`for` loops over an Array, a Bytes or a range, not " +
+                showType(t) +
+                (typeHead(t) === "core.Map"
+                  ? "; loop over its `.keys()` or `.values()`"
+                  : ""),
+            );
+          }
+          stmts.push({ k: "let", pos, name: "%s", init: e.iter, mut: false });
+          stmts.push({
+            k: "let",
+            pos,
+            name: "%i",
+            init: { k: "int", pos, text: "0" },
+            mut: true,
+          });
+          item = { k: "index", pos, e: name("%s"), i: name("%i") };
+          limit = { k: "field", pos, e: name("%s"), name: COUNT, namePos: pos };
+        }
+        const body: Expr = {
+          k: "block",
+          pos,
+          stmts: [
+            { k: "let", pos: e.namePos, name: e.name, init: item, mut: false },
+            {
+              k: "expr",
+              pos,
+              semi: true,
+              e: {
+                k: "assign",
+                pos,
+                target: name("%i"),
+                value: { k: "binary", pos, op: "+", l: name("%i"), r: one },
+              },
+            },
+            { k: "expr", pos: e.body.pos, e: e.body, semi: true },
+          ],
+        };
+        stmts.push({
+          k: "expr",
+          pos,
+          semi: true,
+          e: {
+            k: "while",
+            pos,
+            cond: {
+              k: "binary",
+              pos,
+              op: e.through ? "<=" : "<",
+              l: name("%i"),
+              r: limit,
+            },
+            body,
+            label: e.label,
+          },
+        });
+        Object.assign(e, { k: "block", stmts, tail: undefined });
+        return exprInner(e, undefined, true);
+      }
       case "return": {
         const ret = rets[rets.length - 1];
         if (e.value !== undefined) {

@@ -1,0 +1,3 @@
+fn main() {
+  for x [1, 2] { print(x) }
+}

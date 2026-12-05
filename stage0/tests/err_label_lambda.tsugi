@@ -1,0 +1,6 @@
+fn main() {
+  a: for i in 0 ..< 3 {
+    let f = fn() { break a }
+    f()
+  }
+}

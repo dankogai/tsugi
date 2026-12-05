@@ -251,12 +251,24 @@ export type Expr =
     | { k: "if"; cond: Expr; then: Expr; else?: Expr }
     | { k: "match"; scrut: Expr; arms: Arm[] }
     | { k: "block"; stmts: Stmt[]; tail?: Expr }
-    | { k: "while"; cond: Expr; body: Expr }
+    | { k: "while"; cond: Expr; body: Expr; label?: string }
+    // `for name in iter { }`, or `for name in iter ..< to { }` (`through`
+    // for `...`). The checker rewrites it into a block around a `while`.
+    | {
+      k: "for";
+      name: string;
+      namePos: Pos;
+      iter: Expr;
+      to?: Expr;
+      through?: boolean;
+      body: Expr;
+      label?: string;
+    }
     // target is a `var`, `index`, `field` or `static` expression
     | { k: "assign"; target: Expr; value: Expr }
     | { k: "return"; value?: Expr }
-    | { k: "break" }
-    | { k: "continue" }
+    | { k: "break"; label?: string }
+    | { k: "continue"; label?: string }
   );
 
 export type LambdaParam = {

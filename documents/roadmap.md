@@ -17,8 +17,12 @@ compiler cannot do without.
 
 ## Language
 
+- `Result<T, E>` and a way to pass a failure up, once the compiler is
+  written in tsugi. Until then a failure is an `Option`, or a message and
+  `exit`.
 - A trait for what `Bytes`, `Array` and `Map` have in common (a sequence, or
-  something to iterate over), and `for` loops, ranges and iterators on it.
+  something to iterate over), so that `for` works on any of them and on a
+  program's own types, and ranges as values.
 - Properties with a getter and a setter, as in Swift, read and assigned
   like fields: `x.count` is the first property, and is built in.
 - `type Name = Type`, another name for an existing type. The word is

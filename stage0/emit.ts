@@ -492,7 +492,12 @@ export function emit(program: Program, info: Info): string {
     const locals: string[] = [];
     let fresh = 0;
     // Labels of the loops around the code being emitted, innermost last.
-    const loops: { brk: string; cont: string }[] = [];
+    const loops: { brk: string; cont: string; name?: string }[] = [];
+    // The loop a `break` or `continue` means: the innermost, or the one named.
+    const loop = (name?: string) =>
+      name === undefined
+        ? loops[loops.length - 1]
+        : loops.findLast((l) => l.name === name)!;
 
     // The concrete type of `e` in this instance.
     function typeOf(e: Expr): Type {
@@ -534,6 +539,8 @@ export function emit(program: Program, info: Info): string {
           return stringLit(e.value);
         case "static":
           throw new Error("the checker replaces `Type::name`");
+        case "for":
+          throw new Error("the checker replaces `for`");
         case "var": {
           if (e.global !== undefined) return globalGet(e.global, ty);
           if (e.fn === undefined) return get("$" + e.local!, ty);
@@ -779,7 +786,7 @@ export function emit(program: Program, info: Info): string {
         case "while": {
           const brk = label("break");
           const cont = label("continue");
-          loops.push({ brk, cont });
+          loops.push({ brk, cont, name: e.label });
           const inner = body(e.body);
           loops.pop();
           return "(block " + brk + " (loop " + cont + " (br_if " + brk +
@@ -787,9 +794,9 @@ export function emit(program: Program, info: Info): string {
             ")))";
         }
         case "break":
-          return "(br " + loops[loops.length - 1].brk + ")";
+          return "(br " + loop(e.label).brk + ")";
         case "continue":
-          return "(br " + loops[loops.length - 1].cont + ")";
+          return "(br " + loop(e.label).cont + ")";
         case "return":
           return e.value === undefined
             ? "(return)"

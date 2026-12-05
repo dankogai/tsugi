@@ -20,7 +20,7 @@ gentler introduction read [tour.md](tour.md) first.
   `startsWith`, `readFile`, `HashTable`. The compiler does not insist, but
   every standard name follows it.
 
-- These words are reserved: `fn` `let` `var` `struct` `union` `enum` `type` `trait` `extend` `self` `for`
+- These words are reserved: `fn` `let` `var` `struct` `union` `enum` `type` `trait` `extend` `self` `for` `in`
   `import` `match` `if` `else` `while` `return` `break` `continue` `true` `false`.
 
 ## Literals
@@ -418,8 +418,26 @@ struct are evaluated in the order they are written.
 | `if c { a }`                           | no value; `a` must produce none                              |
 | `match e { pattern => expr, ... }`     | the first arm whose pattern fits                             |
 | `while c { body }`                     | no value; repeats while `c` holds                            |
-| `break` `continue`                     | leave, or restart, the innermost `while`                     |
+| `for x in xs { body }`                 | no value; `x` is each item of an `Array` or `Bytes` in turn  |
+| `for i in a ..< b { body }`            | no value; `i` is each `Int64` from `a` up to but not `b`     |
+| `for i in a ... b { body }`            | the same, including `b`                                      |
+| `name: while ...` `name: for ...`      | a loop with a name                                           |
+| `break` `continue`                     | leave the innermost loop, or go on to its next turn          |
+| `break name` `continue name`           | the same for the loop of that name                           |
 | `return` `return expr`                 | leave the innermost function or lambda                       |
+
+About loops:
+
+- The variable of a `for` is a `let`, made anew each time round: it cannot
+  be assigned to, and a function value can capture it.
+- `for x in xs` works out `xs` once and reads `xs.count` before every turn,
+  so items pushed during the loop are visited too.
+- Both ends of a range are worked out once, before the first turn. A range
+  is part of the `for`, not a value.
+- A map is not looped over directly: use `m.keys()` or `m.values()`.
+- A loop's name is known only inside that loop, and not inside a function
+  value written there. Two loops, one inside the other, cannot share a
+  name. After `break` or `continue` the name must be on the same line.
 
 `return`, `break` and `continue` never produce a value, so they fit wherever
 any type is expected: `let n = if ok { x } else { return 0 };`.

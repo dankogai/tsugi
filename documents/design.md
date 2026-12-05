@@ -269,8 +269,8 @@ round-trip its own numbers cannot be trusted with them. See
   `Hashable` and `Equatable`. Only its literal and its brackets are known to the compiler.
 - There is no shared notion of sequence yet. `Bytes`, arrays and maps each
   answer `count` and brackets because the compiler knows the three of them;
-  a trait that says what they have in common, and a `for` loop over it, come
-  after self-hosting.
+  a trait that says what they have in common comes after self-hosting.
+  Until then `for` knows arrays, `Bytes` and ranges of integers itself.
 
 ## Mutation is explicit and local
 

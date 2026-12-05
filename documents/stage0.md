@@ -128,6 +128,12 @@ reference to that function or variable. `slice`, `push` and `pop` on
 `Bytes` and arrays are the exception: they go to the emitter's helpers, and
 so does `value.count`, which is read like a field.
 
+**Loops.** `for` is rewritten by the checker into a block holding a hidden
+counter and a `while`, whose body binds the loop's variable and moves the
+counter on before the written body runs, so `continue` needs no care. A
+loop's name travels on the `while` node; the emitter keeps the names beside
+its stack of wasm labels.
+
 **Traits.** A trait's function is entered among the functions as
 `Trait::name`, generic in `Self`, bound by the trait, and without a body. It
 is what `x.name()` and `T::name()` mean when the type is a type parameter. Using a function with bounds records a duty,

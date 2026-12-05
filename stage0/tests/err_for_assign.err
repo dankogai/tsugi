@@ -1,0 +1,1 @@
+err_for_assign.tsugi:2:21: error: cannot assign to `x`: declare it with `var`

@@ -39,7 +39,7 @@ const COMPARISON = 2;
 // Expressions that end in `}` and can stand as a statement without `;`.
 function blockLike(e: Expr): boolean {
   return e.k === "if" || e.k === "match" || e.k === "block" ||
-    e.k === "while";
+    e.k === "while" || e.k === "for";
 }
 
 // `modName` is "" for the file being compiled and the import name for any
@@ -481,8 +481,20 @@ export function parse(toks: Tok[], modName: string): Program {
   }
 
   function primary(): Expr {
+    const pos = toks[i].pos;
+    // `name: while ...` and `name: for ...` name a loop, for `break name`
+    // and `continue name` inside it.
+    let label: string | undefined = undefined;
+    if (
+      toks[i].k === "lower" && toks[i + 1].k === "op" &&
+      toks[i + 1].text === ":" &&
+      toks[i + 2].k === "kw" &&
+      (toks[i + 2].text === "while" || toks[i + 2].text === "for")
+    ) {
+      label = toks[i].text;
+      i += 2;
+    }
     const t = toks[i];
-    const pos = t.pos;
     if (t.k === "int") {
       i++;
       return { k: "int", pos, text: t.text };
@@ -600,11 +612,34 @@ export function parse(toks: Tok[], modName: string): Program {
     if (at("kw", "while")) {
       i++;
       const cond = expr();
-      return { k: "while", pos, cond, body: block() };
+      return { k: "while", pos, cond, body: block(), label };
+    }
+    if (at("kw", "for")) {
+      i++;
+      const name = expect("lower", undefined, "a variable name");
+      expect("kw", "in", "`in`");
+      const iter = expr();
+      const through = at("op", "...");
+      const to = accept("..<") || accept("...") ? expr() : undefined;
+      return {
+        k: "for",
+        pos,
+        name: name.text,
+        namePos: name.pos,
+        iter,
+        to,
+        through,
+        body: block(),
+        label,
+      };
     }
     if (at("kw", "break") || at("kw", "continue")) {
       i++;
-      return { k: t.text === "break" ? "break" : "continue", pos };
+      // A name on the same line says which loop.
+      const to = toks[i].k === "lower" && !newline()
+        ? toks[i++].text
+        : undefined;
+      return { k: t.text === "break" ? "break" : "continue", pos, label: to };
     }
     if (at("kw", "return")) {
       i++;

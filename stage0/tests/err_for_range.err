@@ -1,0 +1,1 @@
+err_for_range.tsugi:2:18: error: end of the range must be Int64, found Float64

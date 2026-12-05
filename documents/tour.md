@@ -176,13 +176,17 @@ rather than run.
 
 ## Loops
 
+`for` takes the items of an array or the bytes of a `Bytes` one at a time,
+or the integers of a range: `a ..< b` stops before `b`, and `a ... b`
+includes it. The loop's variable is a new `let` each time round.
+
 ```tsugi
 fn main() {
-  var i = 0
+  for word in ["one", "two"] {
+    print(word)
+  }
   var total = 0
-  while true {
-    i = i + 1
-    if i > 10 { break }
+  for i in 1 ... 10 {
     if i % 2 == 1 { continue }
     total = total + i
   }
@@ -191,10 +195,39 @@ fn main() {
 ```
 
 ```text
+one
+two
 30
 ```
 
-`while` is the only loop so far.
+`while` repeats for as long as a condition holds. `break` leaves a loop and
+`continue` goes on to its next turn; a loop can be given a name, and then
+either can say which loop is meant.
+
+```tsugi
+fn main() {
+  let rows = [[1, 2, 3], [4, 5, 6]]
+  var found = "nowhere"
+  search: for r in 0 ..< rows.count {
+    for c in 0 ..< rows[r].count {
+      if rows[r][c] == 5 {
+        found = r.text() ++ "," ++ c.text()
+        break search
+      }
+    }
+  }
+  print(found)
+
+  var n = 1
+  while n < 100 { n = n * 2 }
+  print(n)
+}
+```
+
+```text
+1,1
+128
+```
 
 ## Unions and `match`
 

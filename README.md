@@ -151,7 +151,10 @@ deno task test                            # golden tests in tests/
   constructors are then written `geometry.area(s)`, `geometry.Point`,
   `geometry.Rect(a, b)`. Unqualified names always mean the current file's
   own. Only the main file's `main` runs
-- `while cond { ... }` with `break` and `continue`
+- `for x in xs { ... }` over an array or `Bytes`, and over integers with
+  `for i in 0 ..< n` (or `0 ... n` to include `n`); `while cond { ... }`;
+  `break` and `continue`, which can name the loop they mean:
+  `outer: for ... { ... break outer ... }`
 - `return` and `return value`, which leave the innermost function or lambda
 - functions with typed parameters; `let` with inferred or annotated type
 - generic types and functions (`union List<T> { Nil, Cons(T, List<T>) }`,
@@ -209,7 +212,8 @@ deno task test                            # golden tests in tests/
   chosen at run time, and deriving the standard traits for structs and unions
 - `array(n, f)` and `bytes(xs)` as functions of their types
 - properties with a getter and a setter; `x.count` is built in
-- `for` loops, ranges and iterators, and a common trait for sequences
+- `for` over a map or a program's own type (a common trait for sequences),
+  ranges as values, and `Result<T, E>` for failures
 - a local `var` inside a function value: closures capture by value, so a
   `var` has to be copied into a `let` before a lambda can use it (a
   top-level `var` has no such limit)

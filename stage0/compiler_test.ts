@@ -1,11 +1,13 @@
 // Tests of the compiler written in tsugi, in ../compiler. Each part of it is
-// checked against the part of stage0 it is a translation of: here, that the
-// two lexers give the same tokens, or the same error, for every tsugi source
-// in the repository.
+// checked against the part of stage0 it is a translation of: that the two
+// lexers give the same tokens, and the two parsers the same syntax tree, or
+// the same error, for every tsugi source in the repository.
 
 import { CompileError } from "./ast.ts";
 import { compileToWasm, formatError, run } from "./compile.ts";
+import { dump } from "./dump.ts";
 import { lex, type TokKind } from "./lexer.ts";
+import { parse } from "./parser.ts";
 
 const root = new URL("../", import.meta.url);
 
@@ -39,18 +41,29 @@ const KINDS: Record<TokKind, string> = {
   eof: "Eof",
 };
 
-// What `tsugi tokens FILE` should print, and to where, going by stage0.
-function expected(file: string): { out: string; err: string; status: number } {
+// What `tsugi tokens FILE` should print, going by stage0.
+function tokens(file: string): string {
+  return lex(read(file)!, file).map((t) => {
+    const text = t.k === "str"
+      ? [...t.text].map((c) => c.charCodeAt(0).toString(16).padStart(2, "0"))
+        .join("")
+      : t.text;
+    return t.pos.line + ":" + t.pos.col + " " + KINDS[t.k] + " " + text + "\n";
+  }).join("");
+}
+
+// And `tsugi tree FILE`.
+function tree(file: string): string {
+  return dump(parse(lex(read(file)!, file), ""));
+}
+
+type Result = { out: string; err: string; status: number };
+
+// What a command should print, and to where, when `show` is what stage0
+// makes of the file.
+function expected(file: string, show: (file: string) => string): Result {
   try {
-    const out = lex(read(file)!, file).map((t) => {
-      const text = t.k === "str"
-        ? [...t.text].map((c) => c.charCodeAt(0).toString(16).padStart(2, "0"))
-          .join("")
-        : t.text;
-      return t.pos.line + ":" + t.pos.col + " " + KINDS[t.k] + " " + text +
-        "\n";
-    });
-    return { out: out.join(""), err: "", status: 0 };
+    return { out: show(file), err: "", status: 0 };
   } catch (e) {
     if (!(e instanceof CompileError)) throw e;
     return { out: "", err: formatError(file, e) + "\n", status: 1 };
@@ -58,7 +71,7 @@ function expected(file: string): { out: string; err: string; status: number } {
 }
 
 // Runs the compiled compiler with `args`, reading files from the repository.
-function tsugi(wasm: Uint8Array, args: string[]) {
+function tsugi(wasm: Uint8Array, args: string[]): Result {
   const out: Uint8Array[] = [];
   const err: Uint8Array[] = [];
   const status = run(wasm, {
@@ -92,25 +105,33 @@ const files = [
   "stage0/core.tsugi",
 ];
 
+// Runs `command` on every file and compares it with what stage0 says.
+function agree(command: string, show: (file: string) => string) {
+  for (const file of files) {
+    const want = expected(file, show);
+    const got = tsugi(compiler(), [command, file]);
+    if (
+      got.out !== want.out || got.err !== want.err ||
+      got.status !== want.status
+    ) {
+      const a = (want.out + want.err).split("\n");
+      const b = (got.out + got.err).split("\n");
+      const at = a.findIndex((line, n) => line !== b[n]);
+      throw new Error(
+        file + ": line " + (at + 1) + " of the output differs\nstage0: " +
+          a[at] + "\ntsugi:  " + b[at] + "\nstatus " + want.status + " and " +
+          got.status,
+      );
+    }
+  }
+}
+
 Deno.test(
   "compiler: lexer agrees with stage0 on " + files.length + " files",
-  () => {
-    for (const file of files) {
-      const want = expected(file);
-      const got = tsugi(compiler(), ["tokens", file]);
-      if (
-        got.out !== want.out || got.err !== want.err ||
-        got.status !== want.status
-      ) {
-        const a = (want.out + want.err).split("\n");
-        const b = (got.out + got.err).split("\n");
-        const at = a.findIndex((line, n) => line !== b[n]);
-        throw new Error(
-          file + ": line " + (at + 1) + " of the output differs\nstage0: " +
-            a[at] + "\ntsugi:  " + b[at] + "\nstatus " + want.status + " and " +
-            got.status,
-        );
-      }
-    }
-  },
+  () => agree("tokens", tokens),
+);
+
+Deno.test(
+  "compiler: parser agrees with stage0 on " + files.length + " files",
+  () => agree("tree", tree),
 );

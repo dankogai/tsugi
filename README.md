@@ -88,17 +88,20 @@ against the part it translates.
 ```bash
 cd stage0
 deno task tsugi0 run ../compiler/main.tsugi tokens tests/expr.tsugi
+deno task tsugi0 run ../compiler/main.tsugi tree tests/expr.tsugi
 ```
 
-| File           | Role                                   | State                     |
-| -------------- | -------------------------------------- | ------------------------- |
-| `ast.tsugi`    | positions and error reporting so far   | grows with the parser     |
-| `lexer.tsugi`  | source text to tokens, floats included | same tokens as `lexer.ts` |
-| `main.tsugi`   | command line: `tokens FILE`            |                           |
+| File           | Role                                     | State                       |
+| -------------- | ---------------------------------------- | --------------------------- |
+| `ast.tsugi`    | the syntax tree, and error reporting     | types come with the checker |
+| `lexer.tsugi`  | source text to tokens, floats included   | same tokens as `lexer.ts`   |
+| `parser.tsugi` | tokens to the syntax tree                | same tree as `parser.ts`    |
+| `dump.tsugi`   | a syntax tree as text, for comparing     | same text as `dump.ts`      |
+| `main.tsugi`   | command line: `tokens FILE`, `tree FILE` |                             |
 
-Still to come: the parser, the checker, the emitter and the runtime prelude.
-`deno task test` compares the two lexers on every tsugi source in the
-repository, and on the samples in `compiler/tests/lexer`.
+Still to come: the checker, the emitter and the runtime prelude.
+`deno task test` compares the two lexers and the two parsers on every tsugi
+source in the repository, and on the samples in `compiler/tests`.
 
 ### What the language has so far
 

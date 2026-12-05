@@ -47,10 +47,25 @@ source files
 `compiler/` holds the same compiler in tsugi, one file for each of stage0's.
 `compiler_test.ts` compiles it with stage0 and checks each finished part
 against its original: so far, that `lexer.tsugi` gives the tokens and the
-errors of `lexer.ts` for every source in the repository. Two things differ
-by necessity. tsugi text is bytes, so the lexer counts a column the way
-JavaScript does, in UTF-16 units, to agree; and it has no `float.ts`,
-because `F64(text)` already reads a float exactly.
+errors of `lexer.ts`, and `parser.tsugi` the syntax tree and the errors of
+`parser.ts`, for every source in the repository. Trees are compared as
+text, which `dump.ts` and `dump.tsugi` each print from their own.
+
+Some things differ by necessity:
+
+- tsugi text is bytes, so the lexer counts a column the way JavaScript
+  does, in UTF-16 units, to agree.
+- There is no `float.ts`, because `F64(text)` already reads a float exactly.
+- stage0's parser is one function whose inner functions share its
+  variables. A tsugi function value cannot change a variable outside it, so
+  the parser is a struct, `Parser`, and its functions belong to that.
+- stage0 tells the nodes of a tree apart by a tag, and reuses a tag such as
+  `int` for an expression and a pattern. A constructor's name is unique in
+  its module, so they are `IntExpr` and `IntPat`.
+- An expression is a struct holding its position and its node, a union, so
+  that the checker can put another node in the same place, as stage0 does
+  when it rewrites one.
+- What stage0 leaves out of an object is an `Option` or an empty array.
 
 ## Lexer and parser
 
@@ -201,6 +216,9 @@ work list. Nothing unreachable is emitted.
 - **Locals.** Reference-typed locals are declared nullable, because
   WebAssembly wants a default value, and read back through `ref.as_non_null`.
 - All types go into one recursion group so they can refer to one another.
+  The types that others extend, which are unions and function types, come
+  first in it: watr 5.13.8 writes the number of a supertype as one byte, so
+  that number must stay under 128, and the emitter stops if it cannot.
 
 ### Monomorphization
 

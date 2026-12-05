@@ -1,0 +1,1041 @@
+// Tokens to the syntax tree of one file.
+
+import ast
+import lexer
+
+// Binary operators, loosest first. Comparisons do not chain.
+let levels = [
+  ["??"],
+  ["||"],
+  ["&&"],
+  ["==", "!=", "<", "<=", ">", ">="],
+  ["+", "-", "++"],
+  ["*", "/", "%"],
+]
+let comparison = 3
+let compound = ["+=", "-=", "*=", "/=", "%=", "++="]
+
+// Expressions that end in `}` and can stand as a statement without `;`.
+fn blockLike(e: ast.Expr): Bool {
+  match e.node {
+    ast.IfExpr => true,
+    ast.MatchExpr => true,
+    ast.BlockExpr => true,
+    ast.WhileExpr => true,
+    ast.ForExpr => true,
+    _ => false,
+  }
+}
+
+// What can be assigned to. `Type::name` can, but not by `+=`.
+fn assignable(e: ast.Expr, static: Bool): Bool {
+  match e.node {
+    ast.VarExpr => true,
+    ast.IndexExpr => true,
+    ast.FieldExpr => true,
+    ast.StaticExpr => static,
+    _ => false,
+  }
+}
+
+let notAssignable = "only a variable, element or field can be assigned to"
+
+fn describe(t: lexer.Tok): Bytes {
+  if t.kind == lexer.Eof { "end of file" } else { "`" ++ t.text ++ "`" }
+}
+
+fn expression(pos: ast.Pos, node: ast.Node): ast.Expr {
+  ast.Expr { pos: pos, node: node }
+}
+
+// An expression as a statement. `semi` is false for one that ended at its
+// own `}` and had the next statement after it on the same line.
+fn statement(e: ast.Expr, semi: Bool): ast.Stmt {
+  ast.Stmt { pos: e.pos, node: ast.ExprStmt(e: e, semi: semi) }
+}
+
+fn wild(pos: ast.Pos): ast.Pattern {
+  ast.Pattern { pos: pos, node: ast.WildPat }
+}
+
+// The standard `Some` around a pattern.
+fn some(p: ast.Pattern): ast.Pattern {
+  ast.Pattern {
+    pos: p.pos,
+    node: ast.CtorPat(name: "Some", args: [p], std: true),
+  }
+}
+
+// `quiet` counts the parentheses and brackets we are inside, within the
+// nearest block: there are no statements there and line ends mean nothing.
+struct Parser {
+  toks: [lexer.Tok],
+  modName: Bytes,
+  mod: ast.Module,
+  program: ast.Program,
+  i: I64 = 0,
+  quiet: I64 = 0,
+}
+
+extend Parser {
+  fn tok(self): lexer.Tok { .toks[.i] }
+
+  // The token we are at, moving on to the one after it.
+  fn next(self): lexer.Tok {
+    .i += 1
+    .toks[.i - 1]
+  }
+
+  fn peek(self, n: I64): lexer.Tok { .toks[.i + n] }
+
+  fn isKind(self, kind: lexer.TokKind): Bool { .tok().kind == kind }
+
+  fn isOp(self, text: Bytes): Bool {
+    .tok().kind == lexer.Op && .tok().text == text
+  }
+
+  fn isKw(self, text: Bytes): Bool {
+    .tok().kind == lexer.Kw && .tok().text == text
+  }
+
+  fn expect(self, kind: lexer.TokKind, what: Bytes): lexer.Tok {
+    if !.isKind(kind) {
+      ast.fail(
+        .tok().pos,
+        "expected " ++ what ++ ", found " ++ describe(.tok()),
+      )
+    }
+    .next()
+  }
+
+  fn op(self, text: Bytes): lexer.Tok {
+    if !.isOp(text) {
+      ast.fail(
+        .tok().pos,
+        "expected `" ++ text ++ "`, found " ++ describe(.tok()),
+      )
+    }
+    .next()
+  }
+
+  fn kw(self, text: Bytes): lexer.Tok {
+    if !.isKw(text) {
+      ast.fail(
+        .tok().pos,
+        "expected `" ++ text ++ "`, found " ++ describe(.tok()),
+      )
+    }
+    .next()
+  }
+
+  fn accept(self, text: Bytes): Bool {
+    if .isOp(text) {
+      .i += 1
+      return true
+    }
+    false
+  }
+
+  // At `module.Name`: a lower-case name, a dot, an upper-case name.
+  fn atQualified(self): Bool {
+    .isKind(lexer.Lower) && .peek(1).kind == lexer.Op &&
+      .peek(1).text == "." && .peek(2).kind == lexer.Upper
+  }
+
+  // Consumes the `module.` of a qualified name, if there is one.
+  fn qualifier(self): Bytes? {
+    if !.atQualified() { return None }
+    .i += 2
+    Some(.peek(-2).text)
+  }
+
+  // The end of a line ends a statement, so a line that could begin a new
+  // one is not read as more of the expression before it.
+  fn newline(self): Bool {
+    .i > 0 && .tok().pos.line > .peek(-1).pos.line
+  }
+
+  fn fresh(self): Bool { .quiet == 0 && .newline() }
+
+  // What ends a declaration or statement: `;`, or the line, or the block.
+  fn end(self) {
+    if .accept(";") { return }
+    if .isOp("}") || .isKind(lexer.Eof) || .newline() { return }
+    ast.fail(
+      .tok().pos,
+      "expected `;` or a new line, found " ++ describe(.tok()),
+    )
+  }
+
+  // Parses `open item, item, close` with an optional trailing comma.
+  fn list<T>(self, open: Bytes, close: Bytes, item: fn(): T): [T] {
+    let items: [T] = []
+    .op(open)
+    .quiet += 1
+    while !.isOp(close) {
+      items.push(item())
+      if !.accept(",") { break }
+    }
+    .quiet -= 1
+    .op(close)
+    items
+  }
+
+  // A type, and after it any number of `?`: `T?` is `Option<T>`.
+  fn typeExpr(self): ast.TypeExpr {
+    var t = .typeAtom()
+    while .isOp("?") || .isOp("??") {
+      let twice = .tok().text == "??"
+      let pos = .next().pos
+      t = ast.NamedType(pos: pos, name: "Option", args: [t], std: true)
+      if twice {
+        t = ast.NamedType(pos: pos, name: "Option", args: [t], std: true)
+      }
+    }
+    t
+  }
+
+  fn typeAtom(self): ast.TypeExpr {
+    // `[T]` is `Array<T>` and `[K: V]` is `Map<K, V>`.
+    if .isOp("[") {
+      let pos = .next().pos
+      let first = .typeExpr()
+      if .accept(":") {
+        let value = .typeExpr()
+        .op("]")
+        return ast.NamedType(
+          pos: pos,
+          name: "Map",
+          args: [first, value],
+          std: true,
+        )
+      }
+      .op("]")
+      return ast.NamedType(pos: pos, name: "Array", args: [first])
+    }
+    // Parentheses group: `(fn(I64): I64)?`.
+    if .accept("(") {
+      let t = .typeExpr()
+      .op(")")
+      return t
+    }
+    if .isKw("fn") {
+      let pos = .next().pos
+      let params = .list("(", ")", .typeExpr)
+      let ret = if .accept(":") { Some(.typeExpr()) } else { None }
+      return ast.FnType(pos: pos, params: params, ret: ret)
+    }
+    let pos = .tok().pos
+    let q = .qualifier()
+    let t = .expect(lexer.Upper, "a type name")
+    let args = if .isOp("<") { .list("<", ">", .typeExpr) } else { [] }
+    ast.NamedType(pos: pos, name: t.text, mod: q, args: args)
+  }
+
+  // Optional `<A, B>` after the name of a generic type or function.
+  fn typeParams(self): [ast.TypeParam] {
+    if !.isOp("<") { return [] }
+    .list("<", ">", fn() {
+      let t = .expect(lexer.Upper, "a type parameter name")
+      let bounds: [ast.TraitRef] = []
+      if .accept(":") {
+        bounds.push(.traitRef())
+        while .accept("+") { bounds.push(.traitRef()) }
+      }
+      ast.TypeParam { name: t.text, pos: t.pos, bounds: bounds }
+    })
+  }
+
+  fn traitRef(self): ast.TraitRef {
+    let pos = .tok().pos
+    let q = .qualifier()
+    let t = .expect(lexer.Upper, "a trait name")
+    ast.TraitRef { name: t.text, mod: q, pos: pos }
+  }
+
+  // A first parameter written `self` is a value of the type being
+  // extended, `Self`, and makes the function one that is called on a value.
+  fn params(self): [ast.Param] {
+    let ps: [ast.Param] = []
+    .op("(")
+    .quiet += 1
+    while !.isOp(")") {
+      if ps.count == 0 && .isKw("self") {
+        let pos = .next().pos
+        let ty = ast.NamedType(pos: pos, name: "Self")
+        ps.push(ast.Param { name: "self", pos: pos, ty: ty })
+      } else {
+        let p = .expect(lexer.Lower, "a parameter name")
+        .op(":")
+        ps.push(ast.Param { name: p.text, pos: p.pos, ty: .typeExpr() })
+      }
+      if !.accept(",") { break }
+    }
+    .quiet -= 1
+    .op(")")
+    ps
+  }
+
+  // trait Name { fn method(x: Self, ...): Type; ... }
+  fn traitDecl(self): ast.TraitDecl {
+    let pos = .kw("trait").pos
+    let name = .expect(lexer.Upper, "a trait name").text
+    let methods: [ast.MethodSig] = []
+    .op("{")
+    while !.isOp("}") {
+      .kw("fn")
+      let m = .expect(lexer.Lower, "a function name")
+      let ps = .params()
+      let ret = if .accept(":") { Some(.typeExpr()) } else { None }
+      .end()
+      methods.push(ast.MethodSig {
+        name: m.text,
+        pos: m.pos,
+        params: ps,
+        ret: ret,
+        takesSelf: hasSelf(ps),
+      })
+    }
+    .op("}")
+    ast.TraitDecl {
+      name: ast.qualify(.modName, name),
+      short: name,
+      mod: .mod,
+      pos: pos,
+      methods: methods,
+    }
+  }
+
+  // extend Type<T: Bound>: Trait { fn method(...) { ... } ... }
+  // The type's arguments are the extension's own type parameters, so that
+  // it covers the type whatever its arguments are.
+  fn implDecl(self): ast.ImplDecl {
+    let pos = .kw("extend").pos
+    let targetPos = .tok().pos
+    let q = .qualifier()
+    let name = .expect(lexer.Upper, "a type name").text
+    let tparams = .typeParams()
+    let args: [ast.TypeExpr] = []
+    for p in tparams { args.push(ast.NamedType(pos: p.pos, name: p.name)) }
+    let target = ast.NamedType(pos: targetPos, name: name, mod: q, args: args)
+    let forTrait = if .accept(":") { Some(.traitRef()) } else { None }
+    let methods: [ast.FnDecl] = []
+    let globals: [ast.GlobalDecl] = []
+    .op("{")
+    while !.isOp("}") {
+      if .isKw("let") || .isKw("var") {
+        if let t = forTrait {
+          ast.fail(.tok().pos, "an extension for a trait holds only functions")
+        }
+        let g = .letDecl()
+        globals.push(g)
+        .program.globals.push(g)
+      } else {
+        methods.push(.fnDecl())
+      }
+    }
+    .op("}")
+    ast.ImplDecl {
+      mod: .mod,
+      pos: pos,
+      tparams: tparams,
+      forTrait: forTrait,
+      target: target,
+      methods: methods,
+      globals: globals,
+    }
+  }
+
+  // `struct Name { field: Type, ... }` has all of its fields at once;
+  // `union Name { A, B(Type), ... }` is one of its alternatives; and
+  // `enum Name { A, B, ... }` is a union whose alternatives hold nothing,
+  // which is given the standard traits.
+  fn typeDecl(self): ast.TypeDecl {
+    let kind = .tok().text
+    let pos = .next().pos
+    let name = .expect(lexer.Upper, "a type name").text
+    let full = ast.qualify(.modName, name)
+    if kind == "struct" {
+      let tparams = .typeParams()
+      let fields = .list("{", "}", fn() {
+        let f = .expect(lexer.Lower, "a field name")
+        .op(":")
+        let ty = .typeExpr()
+        ast.FieldDecl {
+          name: f.text,
+          pos: f.pos,
+          ty: ty,
+          default: .defaultOf(name, f.text, tparams, ty),
+        }
+      })
+      return ast.TypeDecl {
+        name: full,
+        short: name,
+        mod: .mod,
+        pos: pos,
+        tparams: tparams,
+        isStruct: true,
+        fields: fields,
+      }
+    }
+    let enumerated = kind == "enum"
+    if enumerated && .isOp("<") {
+      ast.fail(.tok().pos, "an `enum` has no type parameters; use `union`")
+    }
+    let tparams: [ast.TypeParam] = if enumerated { [] } else { .typeParams() }
+    let ctors = .list("{", "}", fn() {
+      let c = .expect(lexer.Upper, "a constructor name")
+      if enumerated && .isOp("(") {
+        ast.fail(
+          .tok().pos,
+          "a value of an `enum` holds nothing; use `union` for `" ++ c.text ++
+            "(...)`",
+        )
+      }
+      // Fields are all named, `Box(w: I64, h: I64)`, or all not.
+      let names: [Bytes] = []
+      let defaults: [Bytes?] = []
+      let fields: [ast.TypeExpr] = if .isOp("(") {
+        .list("(", ")", fn() {
+          let l = .fieldLabel()
+          let ty = .typeExpr()
+          if let label = l {
+            names.push(label)
+            defaults.push(.defaultOf(c.text, label, tparams, ty))
+          }
+          ty
+        })
+      } else {
+        []
+      }
+      if names.count > 0 && names.count < fields.count {
+        ast.fail(c.pos, "name every field of `" ++ c.text ++ "` or none")
+      }
+      ast.CtorDecl {
+        name: c.text,
+        pos: c.pos,
+        fields: fields,
+        names: names,
+        defaults: defaults,
+      }
+    })
+    if enumerated {
+      if ctors.count == 0 {
+        ast.fail(pos, "an `enum` needs at least one value")
+      }
+      .derive(name, ctors, pos)
+    }
+    ast.TypeDecl {
+      name: full,
+      short: name,
+      mod: .mod,
+      pos: pos,
+      tparams: tparams,
+      isStruct: false,
+      ctors: ctors,
+    }
+  }
+
+  // After a field's type, `= value` gives the field a default. It becomes a
+  // hidden function that makes the value, called wherever the field is left
+  // out, so every use gets a value of its own.
+  fn defaultOf(
+    self,
+    owner: Bytes,
+    field: Bytes,
+    tparams: [ast.TypeParam],
+    ty: ast.TypeExpr,
+  ): Bytes? {
+    if !.isOp("=") { return None }
+    let pos = .next().pos
+    let value = .expr()
+    let short = owner ++ "%default." ++ field
+    let full = ast.qualify(.modName, short)
+    .program.fns.push(ast.FnDecl {
+      name: full,
+      short: short,
+      mod: .mod,
+      pos: pos,
+      tparams: tparams,
+      params: [],
+      ret: Some(ty),
+      body: expression(pos, ast.BlockExpr(stmts: [], tail: Some(value))),
+      takesSelf: false,
+    })
+    Some(full)
+  }
+
+  // An enum is equal to itself, ordered as declared, hashed, and printed
+  // as its name. The extensions that say so are written here as source text
+  // and parsed next, as if they followed the declaration.
+  fn derive(self, name: Bytes, ctors: [ast.CtorDecl], pos: ast.Pos) {
+    var numbered = ""
+    var named = ""
+    for n in 0 ..< ctors.count {
+      let c = ctors[n].name
+      let comma = if n > 0 { ", " } else { "" }
+      numbered ++= comma ++ c ++ " => " ++ n.text()
+      named ++= comma ++ c ++ " => \"" ++ c ++ "\""
+    }
+    let mine = "(match self { " ++ numbered ++ " })"
+    let theirs = "(match b { " ++ numbered ++ " })"
+    let src = "extend " ++ name ++ ": Equatable { fn equals(self, b: " ++
+      name ++ "): Bool { " ++ mine ++ " == " ++ theirs ++ " } } " ++
+      "extend " ++ name ++ ": Comparable { fn less(self, b: " ++ name ++
+      "): Bool { " ++ mine ++ " < " ++ theirs ++ " } } " ++
+      "extend " ++ name ++ ": Hashable { fn hash(self): I64 { " ++ mine ++
+      ".hash() } } " ++
+      "extend " ++ name ++ ": Printable { fn text(self): Bytes { " ++
+      "match self { " ++ named ++ " } } }"
+    let made: [lexer.Tok] = []
+    for t in lexer.lex(src, pos.file) {
+      if t.kind != lexer.Eof {
+        made.push(lexer.Tok { kind: t.kind, text: t.text, pos: pos })
+      }
+    }
+    .toks = .toks.slice(0, .i) ++ made ++ .toks.slice(.i, .toks.count)
+  }
+
+  fn fnDecl(self): ast.FnDecl {
+    .kw("fn")
+    let name = .expect(lexer.Lower, "a function name")
+    let tparams = .typeParams()
+    let ps = .params()
+    let ret = if .accept(":") { Some(.typeExpr()) } else { None }
+    ast.FnDecl {
+      name: ast.qualify(.modName, name.text),
+      short: name.text,
+      mod: .mod,
+      pos: name.pos,
+      tparams: tparams,
+      params: ps,
+      ret: ret,
+      body: .block(),
+      takesSelf: hasSelf(ps),
+    }
+  }
+
+  // `let name = value` or `var name: Type = value`, in a block or at the
+  // top of a file.
+  fn letDecl(self): ast.GlobalDecl {
+    let mut = .tok().text == "var"
+    let pos = .next().pos
+    let name = .expect(lexer.Lower, "a variable name").text
+    let ann = if .accept(":") { Some(.typeExpr()) } else { None }
+    .op("=")
+    let init = .expr()
+    .end()
+    ast.GlobalDecl {
+      name: ast.qualify(.modName, name),
+      short: name,
+      mod: .mod,
+      pos: pos,
+      ann: ann,
+      init: init,
+      mut: mut,
+    }
+  }
+
+  fn block(self): ast.Expr {
+    let pos = .op("{").pos
+    let outer = .quiet
+    .quiet = 0
+    let stmts: [ast.Stmt] = []
+    var tail: ast.Expr? = None
+    while !.isOp("}") {
+      if .isKw("let") || .isKw("var") {
+        let d = .letDecl()
+        let node = ast.LetStmt(
+          name: d.short,
+          ann: d.ann,
+          init: d.init,
+          mut: d.mut,
+        )
+        stmts.push(ast.Stmt { pos: d.pos, node: node })
+        continue
+      }
+      let start = .i
+      var e = .expr()
+      if .isKind(lexer.Op) && lexer.has(compound, .tok().text) {
+        // `x += y` is `x = x + y`. The target is read again from the
+        // source, so that the two uses are separate expressions.
+        let t = .tok()
+        if !assignable(e, false) {
+          ast.fail(t.pos, notAssignable)
+        }
+        let after = .i + 1
+        .i = start
+        let l = .expr()
+        .i = after
+        let value = expression(t.pos, ast.BinaryExpr(
+          op: t.text.slice(0, t.text.count - 1),
+          l: l,
+          r: .expr(),
+        ))
+        e = expression(e.pos, ast.AssignExpr(target: e, value: value))
+      } else if .isOp("=") {
+        let eq = .next()
+        if !assignable(e, true) {
+          ast.fail(eq.pos, notAssignable)
+        }
+        e = expression(e.pos, ast.AssignExpr(target: e, value: .expr()))
+      }
+      // The last expression of a block, with nothing after it, is the
+      // block's value. Any other is a statement, ended by `;` or its line.
+      if .accept(";") {
+        stmts.push(statement(e, true))
+      } else if .isOp("}") {
+        tail = Some(e)
+      } else if .newline() {
+        stmts.push(statement(e, true))
+      } else if blockLike(e) {
+        stmts.push(statement(e, false))
+      } else {
+        ast.fail(
+          .tok().pos,
+          "expected `;`, a new line or `}`, found " ++ describe(.tok()),
+        )
+      }
+    }
+    .op("}")
+    .quiet = outer
+    expression(pos, ast.BlockExpr(stmts: stmts, tail: tail))
+  }
+
+  fn expr(self): ast.Expr { .binary(0) }
+
+  // At `name:`, consumes it and returns the name.
+  fn fieldLabel(self): Bytes? {
+    if !.isKind(lexer.Lower) || .peek(1).kind != lexer.Op ||
+      .peek(1).text != ":" {
+      return None
+    }
+    .i += 2
+    Some(.peek(-2).text)
+  }
+
+  fn binary(self, level: I64): ast.Expr {
+    if level == levels.count { return .unary() }
+    var l = .binary(level + 1)
+    // `+` and `-` can also begin an expression, so at the start of a line
+    // they do.
+    while .isKind(lexer.Op) && lexer.has(levels[level], .tok().text) &&
+      !(.fresh() && (.tok().text == "+" || .tok().text == "-")) {
+      let t = .next()
+      if t.text == "??" {
+        // `a ?? b` is `a`'s value if it has one, and otherwise `b`, which
+        // is only then worked out. It groups to the right.
+        let r = .binary(level)
+        let name = "%value"
+        let bound = ast.Pattern { pos: t.pos, node: ast.BindPat(name: name) }
+        let v = expression(t.pos, ast.VarExpr(name: name))
+        return expression(t.pos, ast.MatchExpr(scrut: l, arms: [
+          ast.Arm { pat: some(bound), body: v },
+          ast.Arm { pat: wild(t.pos), body: r },
+        ]))
+      }
+      let r = .binary(level + 1)
+      l = expression(t.pos, ast.BinaryExpr(op: t.text, l: l, r: r))
+      if level == comparison { break }
+    }
+    l
+  }
+
+  fn unary(self): ast.Expr {
+    if .isOp("-") || .isOp("+") || .isOp("!") {
+      let t = .next()
+      return expression(t.pos, ast.UnaryExpr(op: t.text, e: .unary()))
+    }
+    .postfix()
+  }
+
+  // Calls, indexing and field access: any expression followed by `(args)`,
+  // `[index]` or `.name`, repeatedly. Block-like expressions are excluded
+  // so that a statement such as `if c { .. }` is not glued to a
+  // parenthesized expression on the next line.
+  fn postfix(self): ast.Expr {
+    // An `if`, `match` or block ends where its braces do, unless it was
+    // put in parentheses.
+    let wrapped = .isOp("(")
+    var e = .primary()
+    if blockLike(e) && !wrapped { return e }
+    // At the start of a line each of these begins something new: a
+    // parenthesized expression, an array, or `.name` for `self.name`.
+    while (.isOp("(") || .isOp("[") || .isOp(".")) && !.fresh() {
+      if .accept(".") {
+        let f = .expect(lexer.Lower, "a field name")
+        e = expression(e.pos, ast.FieldExpr(e: e, name: f.text, namePos: f.pos))
+      } else if .isOp("(") {
+        let args = .list("(", ")", .expr)
+        e = expression(e.pos, ast.CallExpr(callee: e, args: args))
+      } else {
+        .i += 1
+        .quiet += 1
+        let index = .expr()
+        .quiet -= 1
+        .op("]")
+        e = expression(e.pos, ast.IndexExpr(e: e, i: index))
+      }
+    }
+    e
+  }
+
+  fn primary(self): ast.Expr {
+    let pos = .tok().pos
+    // `name: while ...` and `name: for ...` name a loop, for `break name`
+    // and `continue name` inside it.
+    var label: Bytes? = None
+    if .isKind(lexer.Lower) && .peek(1).kind == lexer.Op &&
+      .peek(1).text == ":" && .peek(2).kind == lexer.Kw &&
+      (.peek(2).text == "while" || .peek(2).text == "for") {
+      label = Some(.tok().text)
+      .i += 2
+    }
+    let t = .tok()
+    if t.kind == lexer.IntLit {
+      .i += 1
+      return expression(pos, ast.IntExpr(text: t.text))
+    }
+    if t.kind == lexer.FloatLit {
+      .i += 1
+      return expression(pos, ast.FloatExpr(bits: t.text))
+    }
+    if t.kind == lexer.StrLit {
+      .i += 1
+      return expression(pos, ast.StrExpr(value: t.text))
+    }
+    if .isKw("true") || .isKw("false") {
+      .i += 1
+      return expression(pos, ast.BoolExpr(value: t.text == "true"))
+    }
+    if t.kind == lexer.Upper || .atQualified() { return .named(pos) }
+    if t.kind == lexer.Lower || .isKw("self") {
+      .i += 1
+      return expression(pos, ast.VarExpr(name: t.text))
+    }
+    // `.name` is `self.name`.
+    if .isOp(".") {
+      .i += 1
+      let f = .expect(lexer.Lower, "a name after `.`")
+      return expression(pos, ast.FieldExpr(
+        e: expression(pos, ast.VarExpr(name: "self")),
+        name: f.text,
+        namePos: f.pos,
+      ))
+    }
+    if .isKw("fn") {
+      .i += 1
+      let params = .list("(", ")", fn() {
+        let p = .expect(lexer.Lower, "a parameter name")
+        let ann = if .accept(":") { Some(.typeExpr()) } else { None }
+        ast.LambdaParam { name: p.text, pos: p.pos, ann: ann }
+      })
+      let ret = if .accept(":") { Some(.typeExpr()) } else { None }
+      return expression(pos, ast.LambdaExpr(
+        params: params,
+        ret: ret,
+        body: .block(),
+      ))
+    }
+    if .isOp("(") {
+      .i += 1
+      .quiet += 1
+      let e = .expr()
+      .quiet -= 1
+      .op(")")
+      return e
+    }
+    if .isOp("[") { return .brackets(pos) }
+    if .isOp("{") { return .block() }
+    if .isKw("if") { return .conditional(pos) }
+    if .isKw("while") {
+      .i += 1
+      let cond = .expr()
+      return expression(pos, ast.WhileExpr(
+        cond: cond,
+        body: .block(),
+        label: label,
+      ))
+    }
+    if .isKw("for") {
+      .i += 1
+      let name = .expect(lexer.Lower, "a variable name")
+      .kw("in")
+      let iter = .expr()
+      let through = .isOp("...")
+      let to = if .accept("..<") || .accept("...") {
+        Some(.expr())
+      } else {
+        None
+      }
+      return expression(pos, ast.ForExpr(
+        name: name.text,
+        namePos: name.pos,
+        iter: iter,
+        to: to,
+        through: through,
+        body: .block(),
+        label: label,
+      ))
+    }
+    if .isKw("break") || .isKw("continue") {
+      .i += 1
+      // A name on the same line says which loop.
+      let to = if .isKind(lexer.Lower) && !.newline() {
+        Some(.next().text)
+      } else {
+        None
+      }
+      if t.text == "break" { return expression(pos, ast.BreakExpr(label: to)) }
+      return expression(pos, ast.ContinueExpr(label: to))
+    }
+    if .isKw("return") {
+      .i += 1
+      let bare = .isOp(";") || .isOp("}") || .isOp(",") ||
+        .isKind(lexer.Eof) || .fresh()
+      let value = if bare { None } else { Some(.expr()) }
+      return expression(pos, ast.ReturnExpr(value: value))
+    }
+    if .isKw("match") {
+      .i += 1
+      let scrut = .expr()
+      let arms: [ast.Arm] = []
+      .op("{")
+      let outer = .quiet
+      .quiet = 0
+      while !.isOp("}") {
+        let pat = .pattern()
+        .op("=>")
+        let body = .expr()
+        arms.push(ast.Arm { pat: pat, body: body })
+        // An arm ends at a comma, at the end of its line, or with its block.
+        if !.accept(",") && !.newline() && !isBlock(body) { break }
+      }
+      .op("}")
+      .quiet = outer
+      return expression(pos, ast.MatchExpr(scrut: scrut, arms: arms))
+    }
+    ast.fail(pos, "expected an expression, found " ++ describe(t))
+    expression(pos, ast.BlockExpr(stmts: [], tail: None))
+  }
+
+  // What begins with the name of a type or constructor, which may have its
+  // module before it: `Type::name`, a struct, or a constructor.
+  fn named(self, pos: ast.Pos): ast.Expr {
+    let q = .qualifier()
+    let name = .next().text
+    if .accept("::") {
+      let member = .expect(lexer.Lower, "a name after `::`")
+      return expression(pos, ast.StaticExpr(
+        tyName: name,
+        mod: q,
+        name: member.text,
+        namePos: member.pos,
+      ))
+    }
+    // `Name { field: ...` is a struct; nothing else starts that way.
+    if .isOp("{") && .peek(1).kind == lexer.Lower &&
+      .peek(2).kind == lexer.Op && .peek(2).text == ":" {
+      let fields = .list("{", "}", fn() {
+        let f = .expect(lexer.Lower, "a field name")
+        .op(":")
+        ast.FieldInit { name: f.text, pos: f.pos, value: .expr() }
+      })
+      return expression(pos, ast.RecordExpr(name: name, mod: q, fields: fields))
+    }
+    let labels: [Bytes] = []
+    let args: [ast.Expr] = if .isOp("(") {
+      .list("(", ")", fn() {
+        if let l = .fieldLabel() { labels.push(l) }
+        .expr()
+      })
+    } else {
+      []
+    }
+    if labels.count > 0 && labels.count < args.count {
+      ast.fail(pos, "name every field of `" ++ name ++ "` or none")
+    }
+    expression(pos, ast.CtorExpr(
+      name: name,
+      mod: q,
+      args: args,
+      labels: labels,
+    ))
+  }
+
+  // `[a, b]` is an array; `[k: v, k: v]` and the empty `[:]` are maps.
+  fn brackets(self, pos: ast.Pos): ast.Expr {
+    .op("[")
+    if .accept(":") {
+      .op("]")
+      return expression(pos, ast.MapExpr(entries: []))
+    }
+    let elems: [ast.Expr] = []
+    let entries: [ast.MapEntry] = []
+    .quiet += 1
+    while !.isOp("]") {
+      let first = .expr()
+      if elems.count == 0 && (entries.count > 0 || .isOp(":")) {
+        .op(":")
+        entries.push(ast.MapEntry { key: first, value: .expr() })
+      } else {
+        elems.push(first)
+      }
+      if !.accept(",") { break }
+    }
+    .quiet -= 1
+    .op("]")
+    if entries.count > 0 {
+      return expression(pos, ast.MapExpr(entries: entries))
+    }
+    expression(pos, ast.ArrayExpr(elems: elems))
+  }
+
+  // `if cond { } else { }`, and `if let pattern = value { } else { }`,
+  // which is a `match` with two arms. A bare name there stands for
+  // `Some(name)`, as in Swift.
+  fn conditional(self, pos: ast.Pos): ast.Expr {
+    .i += 1
+    var pat: ast.Pattern? = None
+    if .isKw("let") {
+      .i += 1
+      let p = .pattern()
+      pat = Some(match p.node {
+        ast.BindPat => some(p),
+        _ => p,
+      })
+      .op("=")
+    }
+    let cond = .expr()
+    let then = .block()
+    var otherwise: ast.Expr? = None
+    if .isKw("else") {
+      .i += 1
+      otherwise = Some(if .isKw("if") { .primary() } else { .block() })
+    }
+    if let p = pat {
+      let none = expression(pos, ast.BlockExpr(stmts: [], tail: None))
+      let quiet = match otherwise {
+        Some(_) => false,
+        None => true,
+      }
+      return expression(pos, ast.MatchExpr(
+        scrut: cond,
+        arms: [
+          ast.Arm { pat: p, body: then },
+          ast.Arm { pat: wild(pos), body: otherwise ?? none },
+        ],
+        quiet: quiet,
+      ))
+    }
+    expression(pos, ast.IfExpr(cond: cond, then: then, otherwise: otherwise))
+  }
+
+  fn pattern(self): ast.Pattern {
+    let t = .tok()
+    let pos = t.pos
+    if t.kind == lexer.Upper || .atQualified() {
+      let q = .qualifier()
+      let name = .next().text
+      let labels: [Bytes] = []
+      let args: [ast.Pattern] = if .isOp("(") {
+        .list("(", ")", fn() {
+          if let l = .fieldLabel() { labels.push(l) }
+          .pattern()
+        })
+      } else {
+        []
+      }
+      if labels.count > 0 && labels.count < args.count {
+        ast.fail(pos, "name every field of `" ++ name ++ "` or none")
+      }
+      return ast.Pattern {
+        pos: pos,
+        node: ast.CtorPat(name: name, mod: q, args: args, labels: labels),
+      }
+    }
+    if t.kind == lexer.Lower {
+      .i += 1
+      if t.text == "_" { return wild(pos) }
+      return ast.Pattern { pos: pos, node: ast.BindPat(name: t.text) }
+    }
+    if t.kind == lexer.IntLit {
+      .i += 1
+      return ast.Pattern { pos: pos, node: ast.IntPat(text: t.text) }
+    }
+    if .isOp("-") && .peek(1).kind == lexer.IntLit {
+      .i += 2
+      return ast.Pattern {
+        pos: pos,
+        node: ast.IntPat(text: "-" ++ .peek(-1).text),
+      }
+    }
+    if .isKw("true") || .isKw("false") {
+      .i += 1
+      let value = t.text == "true"
+      return ast.Pattern { pos: pos, node: ast.BoolPat(value: value) }
+    }
+    ast.fail(pos, "expected a pattern, found " ++ describe(t))
+    wild(pos)
+  }
+
+  // The declarations of the file, one after another.
+  fn run(self) {
+    while !.isKind(lexer.Eof) {
+      if .isKw("import") {
+        .i += 1
+        let m = .expect(lexer.Lower, "a module name")
+        .end()
+        if !lexer.has(.mod.imports, m.text) {
+          .mod.imports.push(m.text)
+          .program.imports.push(ast.Import { name: m.text, pos: m.pos })
+        }
+      } else if .isKw("struct") || .isKw("union") || .isKw("enum") {
+        .program.types.push(.typeDecl())
+      } else if .isKw("type") {
+        ast.fail(
+          .tok().pos,
+          "`type` is kept for naming an existing type; declare a new one " ++
+            "with `struct`, `union` or `enum`",
+        )
+      } else if .isKw("trait") {
+        .program.traits.push(.traitDecl())
+      } else if .isKw("extend") {
+        .program.impls.push(.implDecl())
+      } else if .isKw("fn") {
+        .program.fns.push(.fnDecl())
+      } else if .isKw("let") || .isKw("var") {
+        .program.globals.push(.letDecl())
+      } else {
+        ast.fail(
+          .tok().pos,
+          "expected `fn`, `struct`, `union`, `enum`, `trait`, `extend`, " ++
+            "`let`, `var` or `import`, found " ++ describe(.tok()),
+        )
+      }
+    }
+  }
+}
+
+fn hasSelf(ps: [ast.Param]): Bool { ps.count > 0 && ps[0].name == "self" }
+
+fn isBlock(e: ast.Expr): Bool {
+  match e.node {
+    ast.BlockExpr => true,
+    _ => false,
+  }
+}
+
+// The syntax tree of a file's tokens. `modName` is "" for the file being
+// compiled and the import name for any other; it begins the full name of
+// everything the file declares.
+fn parse(toks: [lexer.Tok], modName: Bytes): ast.Program {
+  let parser = Parser {
+    toks: toks,
+    modName: modName,
+    mod: ast.Module { name: modName },
+    program: ast.Program(),
+  }
+  parser.run()
+  parser.program
+}

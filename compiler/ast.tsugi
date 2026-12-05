@@ -1,5 +1,8 @@
-// What every stage of the compiler shares. For now that is where a thing is
-// in the source, and how to stop with a message about it.
+// What every stage of the compiler shares: where a thing is in the source,
+// how to stop with a message about it, and the syntax tree the parser makes.
+//
+// A constructor's name is unique in its module, so the kinds of each sort of
+// node end the same way: `IntExpr` is an expression, `IntPat` a pattern.
 
 struct Pos { line: I64, col: I64, file: Bytes }
 
@@ -8,4 +11,217 @@ fn fail(pos: Pos, message: Bytes) {
   eprint(pos.file ++ ":" ++ pos.line.text() ++ ":" ++ pos.col.text() ++
     ": error: " ++ message)
   exit(1)
+}
+
+// One source file. Its top-level names are known everywhere by their full
+// name, `module.name`; the file being compiled is the module "" and its
+// names stay bare.
+struct Module { name: Bytes, imports: [Bytes] = [] }
+
+fn qualify(mod: Bytes, name: Bytes): Bytes {
+  if mod == "" { name } else { mod ++ "." ++ name }
+}
+
+// A type as written in source: `List<I64>` or `fn(I64, I64): Bool`. `mod` is
+// the module written before the name. `std` marks the standard type of that
+// name, which is what the short forms `T?` and `[K: V]` mean whatever else
+// the file declares.
+union TypeExpr {
+  NamedType(
+    pos: Pos,
+    name: Bytes,
+    mod: Bytes? = None,
+    args: [TypeExpr] = [],
+    std: Bool = false,
+  ),
+  FnType(pos: Pos, params: [TypeExpr], ret: TypeExpr?),
+}
+
+struct Pattern { pos: Pos, node: PatternNode }
+
+union PatternNode {
+  WildPat,
+  BindPat(name: Bytes),
+  IntPat(text: Bytes),
+  BoolPat(value: Bool),
+  // `labels` is empty, or names the field each argument is for, as in
+  // `Ctor(name: pattern)`. `std` marks the standard `Some`, whatever the
+  // file may call its own.
+  CtorPat(
+    name: Bytes,
+    mod: Bytes? = None,
+    args: [Pattern] = [],
+    labels: [Bytes] = [],
+    std: Bool = false,
+  ),
+}
+
+struct Arm { pat: Pattern, body: Expr }
+
+struct Stmt { pos: Pos, node: StmtNode }
+
+union StmtNode {
+  // `mut` for `var` rather than `let`.
+  LetStmt(name: Bytes, ann: TypeExpr?, init: Expr, mut: Bool),
+  // `semi` is false for a block-like expression used as a statement.
+  ExprStmt(e: Expr, semi: Bool),
+}
+
+// An expression is its place and what it is. The two are apart so that a
+// later stage can put another node in the same place.
+struct Expr { pos: Pos, node: Node }
+
+union Node {
+  IntExpr(text: Bytes),
+  BoolExpr(value: Bool),
+  // The 64 bits of the number, as a decimal integer.
+  FloatExpr(bits: Bytes),
+  StrExpr(value: Bytes),
+  VarExpr(name: Bytes),
+  CallExpr(callee: Expr, args: [Expr]),
+  LambdaExpr(params: [LambdaParam], ret: TypeExpr?, body: Expr),
+  // `labels` is empty, or names the field each argument is for.
+  CtorExpr(name: Bytes, mod: Bytes?, args: [Expr], labels: [Bytes]),
+  // `Point { x: 1, y: 2 }`
+  RecordExpr(name: Bytes, mod: Bytes?, fields: [FieldInit]),
+  // `e.name`
+  FieldExpr(e: Expr, name: Bytes, namePos: Pos),
+  // `Type::name`: something that belongs to a type rather than to one of
+  // its values.
+  StaticExpr(tyName: Bytes, mod: Bytes?, name: Bytes, namePos: Pos),
+  ArrayExpr(elems: [Expr]),
+  // `[k: v, k: v]`, or `[:]` if empty
+  MapExpr(entries: [MapEntry]),
+  IndexExpr(e: Expr, i: Expr),
+  UnaryExpr(op: Bytes, e: Expr),
+  BinaryExpr(op: Bytes, l: Expr, r: Expr),
+  IfExpr(cond: Expr, then: Expr, otherwise: Expr?),
+  // `quiet`: written as an `if let` without `else`, so it has no value.
+  MatchExpr(scrut: Expr, arms: [Arm], quiet: Bool = false),
+  BlockExpr(stmts: [Stmt], tail: Expr?),
+  WhileExpr(cond: Expr, body: Expr, label: Bytes?),
+  // `for name in iter { }`, or `for name in iter ..< to { }`, with
+  // `through` for `...`.
+  ForExpr(
+    name: Bytes,
+    namePos: Pos,
+    iter: Expr,
+    to: Expr?,
+    through: Bool,
+    body: Expr,
+    label: Bytes?,
+  ),
+  // The target is a variable, an element, a field or a `Type::name`.
+  AssignExpr(target: Expr, value: Expr),
+  ReturnExpr(value: Expr?),
+  BreakExpr(label: Bytes?),
+  ContinueExpr(label: Bytes?),
+}
+
+struct LambdaParam { name: Bytes, pos: Pos, ann: TypeExpr? }
+
+struct MapEntry { key: Expr, value: Expr }
+
+struct FieldInit { name: Bytes, pos: Pos, value: Expr }
+
+// `names` is empty, or has the name of every field, written `name: Type`;
+// `defaults` then holds, for each field, the hidden function that makes its
+// default value, if it has one.
+struct CtorDecl {
+  name: Bytes,
+  pos: Pos,
+  fields: [TypeExpr],
+  names: [Bytes] = [],
+  defaults: [Bytes?] = [],
+}
+
+// `default`: the hidden function that makes the field's default value.
+struct FieldDecl { name: Bytes, pos: Pos, ty: TypeExpr, default: Bytes? }
+
+// A struct when `isStruct` is set, with `fields`; a union otherwise, with
+// `ctors`. `name` is the full name and `short` the name as written.
+struct TypeDecl {
+  name: Bytes,
+  short: Bytes,
+  mod: Module,
+  pos: Pos,
+  tparams: [TypeParam],
+  isStruct: Bool,
+  fields: [FieldDecl] = [],
+  ctors: [CtorDecl] = [],
+}
+
+// `T` or `T: Printable + Equatable`; bounds name the traits `T` must have.
+struct TypeParam { name: Bytes, pos: Pos, bounds: [TraitRef] }
+
+struct TraitRef { name: Bytes, mod: Bytes?, pos: Pos }
+
+// A function a trait asks for. `takesSelf`: its first parameter is `self`,
+// so it is called on a value.
+struct MethodSig {
+  name: Bytes,
+  pos: Pos,
+  params: [Param],
+  ret: TypeExpr?,
+  takesSelf: Bool,
+}
+
+struct TraitDecl {
+  name: Bytes,
+  short: Bytes,
+  mod: Module,
+  pos: Pos,
+  methods: [MethodSig],
+}
+
+// `extend List<T: Printable>: Printable { fn text(self): Bytes { .. } }`,
+// or without a trait, `extend List<T> { .. }`. `globals` are the `let`s and
+// `var`s written inside, which are also among the program's globals.
+struct ImplDecl {
+  mod: Module,
+  pos: Pos,
+  tparams: [TypeParam],
+  forTrait: TraitRef?,
+  target: TypeExpr,
+  methods: [FnDecl],
+  globals: [GlobalDecl],
+}
+
+struct Param { name: Bytes, pos: Pos, ty: TypeExpr }
+
+// `body` is always a block. `takesSelf`: the first parameter is `self`.
+struct FnDecl {
+  name: Bytes,
+  short: Bytes,
+  mod: Module,
+  pos: Pos,
+  tparams: [TypeParam],
+  params: [Param],
+  ret: TypeExpr?,
+  body: Expr,
+  takesSelf: Bool,
+}
+
+// A top-level `let` or `var`: one value for the whole program, made before
+// `main` runs.
+struct GlobalDecl {
+  name: Bytes,
+  short: Bytes,
+  mod: Module,
+  pos: Pos,
+  ann: TypeExpr?,
+  init: Expr,
+  mut: Bool,
+}
+
+struct Import { name: Bytes, pos: Pos }
+
+// What one file parses to, and what all of a program's files add up to.
+struct Program {
+  types: [TypeDecl] = [],
+  fns: [FnDecl] = [],
+  globals: [GlobalDecl] = [],
+  traits: [TraitDecl] = [],
+  impls: [ImplDecl] = [],
+  imports: [Import] = [],
 }

@@ -950,6 +950,10 @@ export function emit(program: Program, info: Info): string {
   const fns: string[] = [];
   for (let i = 0; i < work.length; i++) fns.push(emitCode(work[i]));
 
+  // The types that others extend, a union and a function type, go first.
+  // watr 5.13.8 writes the number of a supertype as a single byte, so it has
+  // to stay under 128.
+  const parents: string[] = [];
   const types: string[] = [];
   for (let i = 0; i < typeInstances.length; i++) {
     const t = typeInstances[i];
@@ -959,7 +963,7 @@ export function emit(program: Program, info: Info): string {
         .map((f) => " (field (mut " + valType(f.ty) + "))").join("");
       types.push("(type " + name + " (struct" + fields + "))");
     } else if (t.k === "adt") {
-      types.push("(type " + name + " (sub (struct)))");
+      parents.push("(type " + name + " (sub (struct)))");
       for (const c of info.adts.get(t.name)!.ctors) {
         const fields = fieldTypes(t, c.name)
           .map((f) => " (field " + valType(f) + ")").join("");
@@ -982,11 +986,16 @@ export function emit(program: Program, info: Info): string {
         "(type " + name + ".code (func (param (ref " + name + "))" + params +
           result(t.ret) + "))",
       );
-      types.push(
+      parents.push(
         "(type " + name + " (sub (struct (field (ref " + name + ".code)))))",
       );
     }
   }
+  const before = RUNTIME_TYPES.split("(type ").length - 1;
+  if (before + parents.length > 128) {
+    throw new Error("too many unions and function types for watr");
+  }
+  types.unshift(...parents);
   types.push(...envTypes);
 
   const data = [...strings.values()].map((s) =>

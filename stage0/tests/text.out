@@ -1,0 +1,64 @@
+no newline, 42 1.5[true, false]
+true
+false
+false
+true
+true
+false
+false
+Some(4)
+Some(6)
+None
+Some(0)
+None
+Some(7)
+None
+Some(4)
+Some(3)
+None
+[a, b, , c]
+4
+[, a, ]
+1
+[one, two, three]
+[abc]
+[, a]
+[one, two, , four]
+4
+[no newline]
+0
+1
+a, b, c
+solo
+0
+-
+abc
+x=1
+y=2
+[padded]
+[]
+[as is]
+[0] Some(0)
+[42] Some(42)
+[-42] Some(-42)
+[+7] Some(7)
+[007] Some(7)
+[0xff] Some(255)
+[-0X10] Some(-16)
+[9223372036854775807] Some(9223372036854775807)
+[9223372036854775808] None
+[-9223372036854775808] Some(-9223372036854775808)
+[-9223372036854775809] None
+[0x7fffffffffffffff] Some(9223372036854775807)
+[0x8000000000000000] None
+[-0x8000000000000000] Some(-9223372036854775808)
+[99999999999999999999999] None
+[] None
+[-] None
+[0x] None
+[ 1] None
+[1 ] None
+[12a] None
+[1.5] None
+[--1] None
+[a, b]

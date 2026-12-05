@@ -190,6 +190,7 @@ export function lex(src: string, file?: string): Tok[] {
           const e = src[i + 1];
           if (e === "n") value += "\n";
           else if (e === "t") value += "\t";
+          else if (e === "r") value += "\r";
           else if (e === "0") value += "\0";
           else if (e === "\\") value += "\\";
           else if (e === '"') value += '"';

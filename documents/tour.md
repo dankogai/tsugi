@@ -655,6 +655,46 @@ fn main() {
 `Bytes` is expected. `write_file` replaces the file if it exists and returns
 whether it worked.
 
+`write` and `ewrite` are `print` and `eprint` without the newline, for
+output that is put together a piece at a time.
+
+## Text
+
+Text is `Bytes`, and a handful of standard functions take it apart and put
+it together:
+
+```tsugi
+fn main() {
+  let config = "name = tsugi\nstage = 0\n";
+  let rows = lines(config);
+  var i = 0;
+  while i < len(rows) {
+    let pair = split(rows[i], "=");
+    let key = trim(pair[0]);
+    let value = trim(pair[1]);
+    match parse_int(value) {
+      Some(n) => { write(key ++ " is the number "); print(n + 1); }
+      None => { print(key ++ " is the text " ++ value); }
+    }
+    i = i + 1;
+  }
+  print(find(config, "stage"));
+  print(starts_with(config, "name"));
+  print(join(["a", "b", "c"], "-"));
+}
+```
+
+```text
+name is the text tsugi
+stage is the number 1
+Some(13)
+true
+a-b-c
+```
+
+`find` and `parse_int` answer with an `Option`, since the part may not be
+there and the text may not be a number.
+
 ## Modules
 
 Every file is a module. `import` brings in another file from the same

@@ -8,10 +8,12 @@ each section is rough priority.
 Self-hosting is the first real milestone, and it is blocked on a few things a
 compiler cannot do without.
 
-- **Reading a line at a time**, for programs that talk to someone, and
-  writing without a newline or a little at a time.
-- **Text utilities.** Searching and splitting bytes, and reading an integer
-  from text. (`show` already turns numbers into `Bytes`.)
+- **An assembler.** stage0 hands its WAT to a JavaScript library. A
+  compiler written in tsugi has to write the wasm binary itself, or leave
+  that step to an outside tool.
+- **Bitwise operators and shifts**, which writing a binary wants.
+- **Reading a line at a time**, for programs that talk to someone.
+  `lines(input())` only works once input has ended.
 
 ## Language
 
@@ -43,7 +45,6 @@ compiler cannot do without.
 
 - Number types of other sizes, named the same way: `Int32`, `Float32`,
   unsigned integers.
-- Bitwise operators and shifts.
 - `%` and the usual mathematical functions on `Float64`.
 - Printing the shortest decimal that reads back: `0.1` rather than
   `0.10000000000000001`.

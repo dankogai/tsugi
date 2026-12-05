@@ -353,6 +353,155 @@ fn eprint<T: Show>(x: T) {
   write_fd(2, show(x) ++ "\n");
 }
 
+// As print and eprint, without the newline.
+fn write<T: Show>(x: T) {
+  write_fd(1, show(x));
+}
+
+fn ewrite<T: Show>(x: T) {
+  write_fd(2, show(x));
+}
+
+// ---- Text ----
+
+// Whether `part` sits in `s` at index `i`.
+fn part_at(s: Bytes, i: I64, part: Bytes): Bool {
+  if i < 0 || i + len(part) > len(s) { return false; }
+  var k = 0;
+  while k < len(part) {
+    if s[i + k] != part[k] { return false; }
+    k = k + 1;
+  }
+  true
+}
+
+fn starts_with(s: Bytes, part: Bytes): Bool {
+  part_at(s, 0, part)
+}
+
+fn ends_with(s: Bytes, part: Bytes): Bool {
+  part_at(s, len(s) - len(part), part)
+}
+
+// Where `part` first appears in `s` at index `from` or later. An empty
+// `part` is found wherever the search starts.
+fn find_from(s: Bytes, part: Bytes, from: I64): Option<I64> {
+  var i = if from < 0 { 0 } else { from };
+  while i + len(part) <= len(s) {
+    if part_at(s, i, part) { return Some(i); }
+    i = i + 1;
+  }
+  None
+}
+
+fn find(s: Bytes, part: Bytes): Option<I64> {
+  find_from(s, part, 0)
+}
+
+// The pieces of `s` between each `sep`: always one more piece than there
+// are separators, so some may be empty. An empty `sep` separates nothing.
+fn split(s: Bytes, sep: Bytes): Array<Bytes> {
+  let parts: Array<Bytes> = [];
+  var start = 0;
+  while len(sep) > 0 {
+    match find_from(s, sep, start) {
+      Some(i) => {
+        push(parts, slice(s, start, i));
+        start = i + len(sep);
+      }
+      None => { break; }
+    }
+  }
+  push(parts, slice(s, start, len(s)));
+  parts
+}
+
+// The lines of `s`. Each ends at a newline, which is left out along with a
+// carriage return before it; the last one need not end in a newline.
+fn lines(s: Bytes): Array<Bytes> {
+  let parts = split(s, "\n");
+  if len(parts[len(parts) - 1]) == 0 { pop(parts); }
+  var i = 0;
+  while i < len(parts) {
+    if ends_with(parts[i], "\r") {
+      parts[i] = slice(parts[i], 0, len(parts[i]) - 1);
+    }
+    i = i + 1;
+  }
+  parts
+}
+
+// `parts` one after another with `sep` between them.
+fn join(parts: Array<Bytes>, sep: Bytes): Bytes {
+  var total = 0;
+  var i = 0;
+  while i < len(parts) {
+    total = total + len(parts[i]);
+    i = i + 1;
+  }
+  if len(parts) > 1 { total = total + len(sep) * (len(parts) - 1); }
+  let out = bytes(array(total, fn(k) { 0 }));
+  var at = 0;
+  i = 0;
+  while i < len(parts) {
+    if i > 0 { at = copy_into(out, at, sep); }
+    at = copy_into(out, at, parts[i]);
+    i = i + 1;
+  }
+  out
+}
+
+// Copies `s` into `out` from index `at` on; returns the index after it.
+fn copy_into(out: Bytes, at: I64, s: Bytes): I64 {
+  var k = 0;
+  while k < len(s) {
+    out[at + k] = s[k];
+    k = k + 1;
+  }
+  at + len(s)
+}
+
+// Space, and the tab, newline and other controls 9 to 13.
+fn is_space(c: I64): Bool {
+  c == 32 || (c >= 9 && c <= 13)
+}
+
+// `s` without the white space at either end.
+fn trim(s: Bytes): Bytes {
+  var from = 0;
+  var to = len(s);
+  while from < to && is_space(s[from]) { from = from + 1; }
+  while to > from && is_space(s[to - 1]) { to = to - 1; }
+  slice(s, from, to)
+}
+
+// The integer that `s` is: an optional sign, then decimal digits, or `0x`
+// and hex digits. None if `s` is anything else, down to a stray space, or
+// if the number does not fit in an Int64.
+fn parse_int(s: Bytes): Option<I64> {
+  let min = 0 - 9223372036854775807 - 1;
+  var i = 0;
+  let neg = starts_with(s, "-");
+  if neg || starts_with(s, "+") { i = 1; }
+  var base = 10;
+  if part_at(s, i, "0x") || part_at(s, i, "0X") {
+    base = 16;
+    i = i + 2;
+  }
+  if i == len(s) { return None; }
+  // Gathered as a negative number, which has room for one more value.
+  var n = 0;
+  while i < len(s) {
+    let d = hex_value(s[i]);
+    if d < 0 || d >= base { return None; }
+    if n < (min + d) / base { return None; }
+    n = n * base - d;
+    i = i + 1;
+  }
+  if neg { return Some(n); }
+  if n == min { None } else { Some(0 - n) }
+}
+
 // Numbers of many digits: an array of limbs, each 0..999999999, least
 // significant first, of which the first `n` are in use. The array is made
 // large enough up front, since arrays cannot grow.
@@ -391,7 +540,7 @@ fn div(limbs: Array<I64>, n: I64, by: I64): I64 {
 }
 
 // `n` without the limbs that are zero at the top.
-fn trim(limbs: Array<I64>, n: I64): I64 {
+fn trim_limbs(limbs: Array<I64>, n: I64): I64 {
   var used = n;
   while used > 1 && limbs[used - 1] == 0 {
     used = used - 1;
@@ -787,12 +936,12 @@ fn parse_decimal(s: Bytes, start: I64, neg: Bool): I64 {
     var q = fives;
     while q >= 12 {
       if div(limbs, used, 244140625) != 0 { more = true; }
-      used = trim(limbs, used);
+      used = trim_limbs(limbs, used);
       q = q - 12;
     }
     while q > 0 {
       if div(limbs, used, 5) != 0 { more = true; }
-      used = trim(limbs, used);
+      used = trim_limbs(limbs, used);
       q = q - 1;
     }
   }
@@ -802,7 +951,7 @@ fn parse_decimal(s: Bytes, start: I64, neg: Bool): I64 {
   var size = 0;
   while used > 1 || limbs[0] != 0 {
     parts[size] = div(limbs, used, 536870912);
-    used = trim(limbs, used);
+    used = trim_limbs(limbs, used);
     size = size + 1;
   }
   // The leading 55 bits go into m; the rest are counted, and noted if set.

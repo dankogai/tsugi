@@ -1,0 +1,91 @@
+fn show_int(s: Bytes) {
+  write("[" ++ s ++ "] ");
+  print(parse_int(s));
+}
+
+fn main() {
+  write("no newline, ");
+  write(42);
+  write(" ");
+  write(1.5);
+  write([true, false]);
+  print("");
+  ewrite("to ");
+  ewrite("stderr");
+  eprint("");
+
+  print(starts_with("tsugi", "tsu"));
+  print(starts_with("tsugi", "sugi"));
+  print(starts_with("ts", "tsugi"));
+  print(starts_with("tsugi", ""));
+  print(ends_with("tsugi", "ugi"));
+  print(ends_with("tsugi", "tsu"));
+  print(ends_with("gi", "tsugi"));
+
+  print(find("hello world", "o"));
+  print(find("hello world", "world"));
+  print(find("hello world", "xyz"));
+  print(find("hello", ""));
+  print(find("", "a"));
+  print(find_from("hello world", "o", 5));
+  print(find_from("hello world", "o", 8));
+  print(find_from("hello world", "o", 0 - 3));
+  print(find_from("abc", "", 3));
+  print(find_from("abc", "", 4));
+
+  print(split("a,b,,c", ","));
+  print(len(split("a,b,,c", ",")));
+  print(split(",a,", ","));
+  print(len(split("", ",")));
+  print(split("one::two::three", "::"));
+  print(split("abc", ""));
+  print(split("aaa", "aa"));
+
+  print(lines("one\ntwo\r\n\nfour\n"));
+  print(len(lines("one\ntwo\r\n\nfour\n")));
+  print(lines("no newline"));
+  print(len(lines("")));
+  print(len(lines("\n")));
+
+  print(join(["a", "b", "c"], ", "));
+  print(join(["solo"], ", "));
+  print(len(join([], ", ")));
+  print(join(["", ""], "-"));
+  print(join(split("a b c", " "), ""));
+  print(join(split("x=1;y=2", ";"), "\n"));
+
+  print("[" ++ trim("  \t padded \r\n") ++ "]");
+  print("[" ++ trim("   ") ++ "]");
+  print("[" ++ trim("as is") ++ "]");
+
+  show_int("0");
+  show_int("42");
+  show_int("-42");
+  show_int("+7");
+  show_int("007");
+  show_int("0xff");
+  show_int("-0X10");
+  show_int("9223372036854775807");
+  show_int("9223372036854775808");
+  show_int("-9223372036854775808");
+  show_int("-9223372036854775809");
+  show_int("0x7fffffffffffffff");
+  show_int("0x8000000000000000");
+  show_int("-0x8000000000000000");
+  show_int("99999999999999999999999");
+  show_int("");
+  show_int("-");
+  show_int("0x");
+  show_int(" 1");
+  show_int("1 ");
+  show_int("12a");
+  show_int("1.5");
+  show_int("--1");
+
+  // A file's own function hides the standard one of the same name.
+  print(trim_all(["  a ", "b  "]));
+}
+
+fn trim_all(xs: Array<Bytes>): Array<Bytes> {
+  array(len(xs), fn(i) { trim(xs[i]) })
+}

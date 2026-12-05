@@ -226,8 +226,9 @@ The command line is fetched once, into pages added for it.
 
 **`core.tsugi`** holds the parts written in tsugi: the standard traits `Eq`,
 `Ord` and `Show` with their impls for the built-in types, `Option`, `Hash` and `Map`,
-`input`, `args`, `read_file`, `write_file` and `eprint`, printing a float in decimal, and reading one from
-text. A few functions of the hand-written runtime (`read_fd`, `open`, `arg`
+`input`, `args`, `read_file`, `write_file`, `eprint`, `write` and `ewrite`,
+the text functions (`find`, `split`, `parse_int` and so on), printing a float
+in decimal, and reading one from text. A few functions of the hand-written runtime (`read_fd`, `open`, `arg`
 and so on) can be called from `core.tsugi` and nowhere else. Both need exact arithmetic on integers of
 hundreds of digits, which is far easier to write and to check in tsugi than
 in WebAssembly text. It is also the first tsugi code the compiler depends on.

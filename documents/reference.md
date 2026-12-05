@@ -41,6 +41,7 @@ Escapes in a `Bytes` literal:
 | ------ | ------------------ |
 | `\n`   | 10, line feed      |
 | `\t`   | 9, tab             |
+| `\r`   | 13, carriage return |
 | `\0`   | 0                  |
 | `\\`   | a backslash        |
 | `\"`   | a double quote     |
@@ -464,15 +465,17 @@ Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
 | `read_file(path)` | `Option<Bytes>`  | the whole file at `path` (a `Bytes`), or `None` if it cannot be read |
 | `write_file(path, data)` | `Bool`    | makes the file at `path` hold exactly `data`, creating or replacing it; `false` if it cannot |
 | `eprint(x)`       | nothing          | as `print(x)`, to standard error                                  |
+| `write(x)`        | nothing          | as `print(x)`, without the newline                                |
+| `ewrite(x)`       | nothing          | as `eprint(x)`, without the newline                               |
 
 - `input()` returns when input ends, so a second call gives empty `Bytes`.
-  There is no reading line by line.
+  There is no reading line by line; `lines(input())` splits it afterwards.
 - A path is handed to the host as it is. Under WASI it is looked up in the
   first directory the host has opened for the program; under stage0's own
   `run` it means what it would to the shell.
 - Nothing is decoded: input, arguments and files are the bytes they are.
-- Nothing is buffered: what `print`, `eprint` and `write_file` write has
-  been handed to the host when they return.
+- Nothing is buffered: what `print`, `write`, `eprint`, `ewrite` and
+  `write_file` write has been handed to the host when they return.
 - `exit(n)` ends the program at once. Because it never returns it may stand
   where a value of any type is expected, like `return`. A program that
   reaches the end of `main` ends with status 0. The host sees the low bits
@@ -481,6 +484,43 @@ Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
 Unlike the built-in functions these are ordinary functions and types. They
 can be passed as values, and a file that declares something of the same
 name means its own within that file.
+
+### Text
+
+Text is `Bytes`, and these work on bytes: nothing here knows about UTF-8 or
+about upper and lower case.
+
+| Function                 | Result         | Does                                                        |
+| ------------------------ | -------------- | ----------------------------------------------------------- |
+| `starts_with(s, part)`   | `Bool`         | whether `s` begins with `part`                              |
+| `ends_with(s, part)`     | `Bool`         | whether `s` ends with `part`                                |
+| `find(s, part)`          | `Option<I64>`  | the index where `part` first appears in `s`                 |
+| `find_from(s, part, i)`  | `Option<I64>`  | the same, looking only at index `i` and after               |
+| `split(s, sep)`          | `Array<Bytes>` | the pieces of `s` between each `sep`                        |
+| `lines(s)`               | `Array<Bytes>` | the lines of `s`, without their line ends                   |
+| `join(parts, sep)`       | `Bytes`        | `parts` one after another with `sep` between them           |
+| `trim(s)`                | `Bytes`        | `s` without the white space at either end                   |
+| `parse_int(s)`           | `Option<I64>`  | the integer that `s` is                                     |
+
+- An empty `part` is at the start, at the end, and found wherever the search
+  begins. A negative `i` counts as 0.
+- `split` always gives one more piece than there are separators, so pieces
+  may be empty: `split(",a,", ",")` is three pieces, and `split("", ",")` is
+  one. Separators are taken left to right and do not overlap. An empty `sep`
+  separates nothing: the result is `[s]`.
+- `lines` ends a line at each `\n` and also drops a `\r` just before it. A
+  last line need not end in `\n`, and text that does end in one has no empty
+  line after it: `lines("a\nb\n")` is two lines, and `lines("")` is none.
+- White space for `trim` is the space and bytes 9 to 13 (tab, line feed,
+  vertical tab, form feed, carriage return).
+- `parse_int` wants all of `s` to be an integer: an optional `+` or `-`,
+  then decimal digits, or `0x` and hex digits. Anything else gives `None`,
+  including white space, an empty `s`, and a number outside `Int64`. This is
+  stricter than `F64(s)`, which reads the number at the start and ignores
+  the rest.
+
+These, like the functions above, are ordinary functions that a file's own
+function of the same name hides.
 
 ## Traps
 

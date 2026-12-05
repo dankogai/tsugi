@@ -162,7 +162,14 @@ deno task test                            # golden tests in tests/
   an `Array<Bytes>`, and `read_file(path)` the contents of a file as an
   `Option<Bytes>`, where `type Option<T> { None, Some(T) }` is a standard
   type. `deno task tsugi0 run FILE.tsugi ARG...` passes arguments on
-- output: `print(x)` to standard output, `eprint(x)` to standard error,
+- text: `find(s, part)` and `find_from(s, part, i)` give an
+  `Option<I64>`, `starts_with` and `ends_with` a `Bool`; `split(s, sep)`
+  and `lines(s)` give an `Array<Bytes>` that `join(parts, sep)` puts back
+  together; `trim(s)` drops white space at both ends; and `parse_int(s)` is
+  an `Option<I64>`, `None` unless all of `s` is an integer that fits
+- output: `write(x)` and `ewrite(x)` are `print` and `eprint` without the
+  newline;
+  `print(x)` to standard output, `eprint(x)` to standard error,
   `write_file(path, data)` to write a whole file (a `Bool` says whether it
   worked), and `exit(n)` to end the program with a status
 - blocks, `if`/`else` and `match` as expressions
@@ -172,7 +179,7 @@ deno task test                            # golden tests in tests/
 
 ### Not yet
 
-- reading input a line at a time, and writing without a newline
+- reading input a line at a time (`lines(input())` reads it all first)
 - `Unit` as a type argument, so a lambda that returns nothing cannot be
   passed where `fn(A): B` is expected; take `fn(A)` instead
 - recursive lambdas (a `let` cannot refer to itself)

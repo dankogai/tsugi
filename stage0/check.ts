@@ -17,6 +17,7 @@ import {
   fail,
   FLOAT,
   type FnDecl,
+  type GlobalDecl,
   INT,
   type Module,
   type Pattern,
@@ -73,10 +74,14 @@ export type ImplInfo = {
   args: string[];
   methods: Map<string, string>;
 };
+// A top-level `let` or `var`. `ready` is false until its initializer has
+// been checked: the ones before it can be used there, the ones after cannot.
+export type GlobalInfo = { ty: Type; mut: boolean; ready: boolean };
 export type Info = {
   adts: Map<string, AdtInfo>;
   ctors: Map<string, CtorInfo>;
   fns: Map<string, FnSig>;
+  globals: Map<string, GlobalInfo>;
   traits: Map<string, TraitInfo>;
   impls: Map<string, ImplInfo>;
 };
@@ -372,6 +377,7 @@ export function check(program: Program): Info {
     adts: new Map(),
     ctors: new Map(),
     fns: new Map(),
+    globals: new Map(),
     traits: new Map(),
     impls: new Map(),
   };
@@ -583,7 +589,44 @@ export function check(program: Program): Info {
       }
     }
   }
+  // Top-level variables. Each one's initializer is checked as the body of
+  // a function of its own, `name%init`, which is also how it is compiled.
+  for (const g of program.globals) {
+    if (BUILTIN_FNS.includes(g.short)) {
+      fail(g.pos, "`" + g.short + "` is a built-in function");
+    }
+    if (info.fns.has(g.name) || info.globals.has(g.name)) {
+      fail(g.pos, "`" + g.name + "` is defined twice");
+    }
+    const ty = g.ann ? resolveType(info, g.mod, [], g.ann) : fresh();
+    info.globals.set(g.name, { ty, mut: g.mut, ready: false });
+  }
+  const inits: FnDecl[] = [];
+  for (const g of program.globals) {
+    const global = info.globals.get(g.name)!;
+    const init: FnDecl = {
+      name: g.name + "%init",
+      short: g.short,
+      mod: g.mod,
+      pos: g.pos,
+      tparams: [],
+      params: [],
+      body: { k: "block", pos: g.init.pos, stmts: [], tail: g.init },
+    };
+    const sig: FnSig = { tparams: [], bounds: [], params: [], ret: global.ty };
+    info.fns.set(init.name, sig);
+    checkFn(init, info, true);
+    global.ty = zonk(global.ty, g.pos);
+    if (global.ty.k === "unit") {
+      fail(g.pos, "cannot bind a value of type Unit");
+    }
+    sig.ret = global.ty;
+    g.ty = global.ty;
+    global.ready = true;
+    inits.push(init);
+  }
   for (const f of program.fns) checkFn(f, info);
+  program.fns.push(...inits);
 
   const main = info.fns.get("main");
   if (main === undefined) fail({ line: 1, col: 1 }, "no `main` function");
@@ -597,7 +640,8 @@ export function check(program: Program): Info {
   return info;
 }
 
-function checkFn(f: FnDecl, info: Info) {
+// `isGlobal`: `f` is the initializer of a top-level variable.
+function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   const sig = info.fns.get(f.name)!;
   const mod = f.mod;
   selfType = f.selfTy;
@@ -740,6 +784,7 @@ function checkFn(f: FnDecl, info: Info) {
   // The full name of the top-level function that `e` names, if it is written
   // as one: a name that is not a local, or `module.name`. Locals shadow both.
   function global(e: Expr): string | undefined {
+    if (variable(e) !== undefined) return undefined;
     if (e.k === "var" && lookup(e.name) === undefined) {
       return BUILTIN_FNS.includes(e.name) ? e.name : own(e.name);
     }
@@ -750,6 +795,38 @@ function checkFn(f: FnDecl, info: Info) {
       return e.e.name + "." + e.name;
     }
     return undefined;
+  }
+
+  // The full name of the top-level variable that `e` names, if it is
+  // written as one: `name` or `module.name`. Locals shadow both.
+  function variable(e: Expr): string | undefined {
+    let full: string | undefined = undefined;
+    if (e.k === "var" && lookup(e.name) === undefined) {
+      full = qualify(mod.name, e.name);
+    } else if (
+      e.k === "field" && e.e.k === "var" && lookup(e.e.name) === undefined &&
+      mod.imports.includes(e.e.name)
+    ) {
+      full = e.e.name + "." + e.name;
+    }
+    if (full === undefined || !info.globals.has(full)) return undefined;
+    return full;
+  }
+
+  // The top-level variable `full`, used at `pos`. One that is declared
+  // further down has no value yet while this one's is being worked out.
+  function useGlobal(full: string, name: string, pos: Pos): GlobalInfo {
+    const g = info.globals.get(full)!;
+    if (!g.ready) {
+      fail(
+        pos,
+        full + "%init" === f.name
+          ? "`" + name + "` cannot be used in its own initializer"
+          : "`" + name + "` is declared after `" + f.short +
+            "`, which cannot use it",
+      );
+    }
+    return g;
   }
 
   function fnType(f: FnSig, targs: Type[]): Type {
@@ -841,7 +918,12 @@ function checkFn(f: FnDecl, info: Info) {
           e.local = b.local;
           return b.ty;
         }
-        // Not a local: a top-level function used as a value.
+        const g = variable(e);
+        if (g !== undefined) {
+          e.global = g;
+          return useGlobal(g, e.name, e.pos).ty;
+        }
+        // Not a variable: a top-level function used as a value.
         const full = own(e.name);
         const f = info.fns.get(full);
         if (f === undefined) fail(e.pos, "unknown variable `" + e.name + "`");
@@ -851,6 +933,11 @@ function checkFn(f: FnDecl, info: Info) {
         return fnType(f, targs);
       }
       case "field": {
+        const g = variable(e);
+        if (g !== undefined) {
+          e.global = g;
+          return useGlobal(g, e.name, e.namePos).ty;
+        }
         const full = global(e);
         if (full !== undefined) {
           const f = info.fns.get(full);
@@ -1289,7 +1376,18 @@ function checkFn(f: FnDecl, info: Info) {
       }
       case "assign": {
         const target = e.target;
-        if (target.k === "var") {
+        const g = variable(target);
+        if (g !== undefined && (target.k === "var" || target.k === "field")) {
+          const global = useGlobal(g, target.name, target.pos);
+          if (!global.mut) {
+            fail(
+              target.pos,
+              "cannot assign to `" + target.name + "`: declare it with `var`",
+            );
+          }
+          target.global = g;
+          expect(e.value, global.ty, "assigned value");
+        } else if (target.k === "var") {
           const b = lookup(target.name);
           if (b === undefined) {
             fail(target.pos, "unknown variable `" + target.name + "`");
@@ -1417,8 +1515,15 @@ function checkFn(f: FnDecl, info: Info) {
     }
     p.local = declare(p.name, sig.params[i], p.pos);
   }
-  const got = expr(f.body);
+  const got = expr(f.body, isGlobal ? sig.ret : undefined);
   if (!unify(got, sig.ret)) {
+    if (isGlobal) {
+      fail(
+        f.body.pos,
+        "`" + f.short + "` is declared " + showType(sig.ret) +
+          " but initialized with " + showType(got),
+      );
+    }
     fail(
       f.pos,
       "`" + f.name + "` must return " + showType(sig.ret) + ", found " +

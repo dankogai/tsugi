@@ -1,0 +1,1 @@
+err_global_self.tsugi:1:14: error: `a` cannot be used in its own initializer

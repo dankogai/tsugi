@@ -79,7 +79,8 @@ changed once made, so the question does not arise for them.
 
 A file is a sequence of declarations, in any order. Everything declared at
 the top level of a file can be used throughout that file, before or after its
-declaration.
+declaration, except that a top-level variable's initializer can only use the
+top-level variables above it.
 
 ### `import`
 
@@ -126,6 +127,31 @@ cannot be assigned to.
 A program must have, in the file being compiled, a function `main` with no
 parameters, no type parameters and no return type. Running the program runs
 it.
+
+### Top-level variables
+
+```
+let name = expr;
+let name: Type = expr;
+var name = expr;
+```
+
+Declares one variable for the whole program. The type is that of the
+initializer, which an annotation may state and sometimes must (`[]`, `[:]`);
+it cannot be generic or `Unit`. A `var` can be assigned to, from any
+function. The name must differ from every function and other top-level
+variable of the module, and a local variable of the same name hides it.
+
+Initializers run once, before `main`, in this order: a module's variables
+after those of the modules it imports, and within a file from top to bottom.
+An initializer may be any expression and may call functions. It cannot name
+its own variable or one declared further down. A function it calls can, and
+then finds no value there yet: the program traps if the variable holds
+`Bytes`, an array, a record, an ADT or a function, and reads `0`, `0.0` or
+`false` otherwise.
+
+Unlike a local, a top-level variable is never copied into a function value,
+so a top-level `var` can be read and assigned inside one.
 
 ### Traits
 
@@ -471,6 +497,7 @@ happen. There is no way to catch a trap.
 | `bytes(xs)`                   | an element is not in 0..255                            |
 | `a / b`, `a % b` on `Int64`   | `b` is zero; for `/`, also if the quotient does not fit |
 | `I64(x)`                      | `x` is NaN or its integer part does not fit            |
+| reading a top-level variable  | its initializer has not run yet and it holds a reference |
 
 `Int64` addition, subtraction and multiplication do not trap: a result that
 does not fit wraps around. Float arithmetic never traps; it yields `inf` or
@@ -489,6 +516,8 @@ does not fit wraps around. Float arithmetic never traps; it yields `inf` or
   patterns.
 - An unqualified name always means the current file's own declaration. Two
   modules may use the same name for different things.
+- A module's top-level variables are written the same way, `config.limit`,
+  and its `var`s can be assigned to: `config.verbose = true;`.
 - A local variable hides a module of the same name.
 - Everything in a module is visible to its importers; there is no `private`.
 - Modules may import each other in a cycle. The file being compiled cannot be

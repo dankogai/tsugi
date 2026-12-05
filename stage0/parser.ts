@@ -6,6 +6,7 @@ import {
   type FieldDecl,
   type FieldInit,
   type FnDecl,
+  type GlobalDecl,
   type ImplDecl,
   type LambdaParam,
   type MapEntry,
@@ -208,20 +209,42 @@ export function parse(toks: Tok[], modName: string): Program {
     };
   }
 
+  // `let name = value;` or `var name: Type = value;`, in a block or at the
+  // top of a file.
+  function letDecl(): GlobalDecl {
+    const mut = toks[i].text === "var";
+    const pos = toks[i++].pos;
+    const name = expect("lower", undefined, "a variable name").text;
+    const ann = accept(":") ? typeExpr() : undefined;
+    op("=");
+    const init = expr();
+    op(";");
+    return {
+      name: qualify(modName, name),
+      short: name,
+      mod,
+      pos,
+      ann,
+      init,
+      mut,
+    };
+  }
+
   function block(): Expr {
     const pos = op("{").pos;
     const stmts: Stmt[] = [];
     let tail: Expr | undefined = undefined;
     while (!at("op", "}")) {
       if (at("kw", "let") || at("kw", "var")) {
-        const mut = toks[i].text === "var";
-        const letPos = toks[i++].pos;
-        const name = expect("lower", undefined, "a variable name").text;
-        const ann = accept(":") ? typeExpr() : undefined;
-        op("=");
-        const init = expr();
-        op(";");
-        stmts.push({ k: "let", pos: letPos, name, ann, init, mut });
+        const d = letDecl();
+        stmts.push({
+          k: "let",
+          pos: d.pos,
+          name: d.short,
+          ann: d.ann,
+          init: d.init,
+          mut: d.mut,
+        });
         continue;
       }
       let e = expr();
@@ -448,6 +471,7 @@ export function parse(toks: Tok[], modName: string): Program {
   const program: Program = {
     types: [],
     fns: [],
+    globals: [],
     traits: [],
     impls: [],
     imports: [],
@@ -465,11 +489,15 @@ export function parse(toks: Tok[], modName: string): Program {
     else if (at("kw", "trait")) program.traits.push(traitDecl());
     else if (at("kw", "impl")) program.impls.push(implDecl());
     else if (at("kw", "fn")) program.fns.push(fnDecl());
-    else {fail(
+    else if (at("kw", "let") || at("kw", "var")) {
+      program.globals.push(letDecl());
+    } else {
+      fail(
         toks[i].pos,
-        "expected `fn`, `type`, `trait`, `impl` or `import`, found " +
-          describe(toks[i]),
-      );}
+        "expected `fn`, `type`, `trait`, `impl`, `let`, `var` or `import`, " +
+          "found " + describe(toks[i]),
+      );
+    }
   }
   return program;
 }

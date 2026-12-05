@@ -73,6 +73,14 @@ module is just a prefix plus the list of modules its file imported.
 `core.tsugi` is added to every program as the module `core`. No file can
 import it; the emitter calls into it by full name.
 
+Top-level variables are kept in the order they are made: core's first, then
+each module's after those of the modules it imports. The checker turns each
+initializer into the body of a hidden function `name%init` and checks it like
+any other, in that order, before the real functions, so that every variable's
+type is known by then. The emitter declares a wasm global per variable
+(nullable if a reference) and has `_start` set each from its function before
+calling `main`.
+
 ## The checker
 
 `check.ts` first collects every type, constructor and function signature,
@@ -174,6 +182,7 @@ to that impl's function instead.
 | `show` as implemented for `Point`  | `$show%Point`, `$show%List<Bool>`        |
 | lambda number 0 inside `$f`        | `$f%fn0`, and `$f%fn0.env` if it captures |
 | wrapper making `$f` a value        | `$f%clo`                                 |
+| top-level variable `x`             | global `$x`, initializer `$x%init`       |
 | array helpers                      | `$Array<Int64>.get`, `.set`, `.slice`, ... |
 | runtime functions                  | `$%rt.print_int`, ...                    |
 

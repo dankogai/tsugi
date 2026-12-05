@@ -1,0 +1,1 @@
+err_global_order.tsugi:1:9: error: `b` is declared after `a`, which cannot use it

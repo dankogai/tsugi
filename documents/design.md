@@ -134,6 +134,10 @@ parameters can be captured, so a copy can never differ from its original. A
 `var` has to be copied into a `let` first, which makes the snapshot visible
 in the source.
 
+Top-level variables are not captured. There is exactly one of each, so a
+function value reaches it directly, and a top-level `var` is the way to share
+state that changes.
+
 ## Text is `Bytes`, for now
 
 There is no `String`. Text is `Bytes`, a sequence of bytes, and a string
@@ -196,6 +200,11 @@ round-trip its own numbers cannot be trusted with them. See
   new sequence (`++`, `slice`) always return a fresh one, so sharing only
   happens where the program shares.
 - Numbers, `Bool`, functions and ADT values cannot be changed at all.
+- A top-level `let` or `var` is allowed, because a compiler is full of
+  tables and counters and threading them through every function helps
+  nobody. They are initialized in the order written rather than on first
+  use, which keeps the order of side effects obvious. The cost is that a
+  function called too early can see a variable that is not there yet.
 
 ## Modules are files
 

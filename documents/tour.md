@@ -58,6 +58,33 @@ The basic types are `Int64`, `Float64`, `Bool` and `Bytes`. `I64` and `F64`
 are shorter names for the two number types. Integers and floats never mix in
 one operation; [numbers.md](numbers.md) has the details.
 
+`let` and `var` can also stand outside any function. Such a variable is made
+once, before `main` runs, and every function in the file can use it:
+
+```tsugi
+let keywords = ["fn", "let", "var"];
+var errors = 0;
+
+fn complain(what: Bytes) {
+  errors = errors + 1;
+  eprint(what);
+}
+
+fn main() {
+  print(len(keywords));
+  complain("oops");
+  print(errors);
+}
+```
+
+```text
+3
+1
+```
+
+They are made from top to bottom, so one can be built from those above it,
+but not from those below.
+
 ## Functions
 
 ```tsugi

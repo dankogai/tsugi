@@ -1,0 +1,49 @@
+import store;
+
+let limit = 3;
+let names: Array<Bytes> = ["zero", "one", "two"];
+let table = ["a": 1, "b": 2];
+let twice = fn(x: I64): I64 { x * 2 };
+let big = limit * 1000 + store.base;
+var count = 0;
+var log: Array<Bytes> = [];
+
+fn next(): I64 {
+  count = count + 1;
+  count
+}
+
+fn note(s: Bytes) {
+  push(log, s);
+}
+
+fn main() {
+  print(limit);
+  print(names[2]);
+  print(table["b"]);
+  print(twice(21));
+  print(big);
+  next();
+  next();
+  print(next());
+  // A top-level `var` can be used inside a function value.
+  let bump = fn() { count = count + 10; };
+  bump();
+  print(count);
+  note("x");
+  note("y");
+  print(log);
+  // A local of the same name hides it.
+  let limit = "local";
+  print(limit);
+  // Another module's, read and assigned.
+  print(store.base);
+  print(store.greeting);
+  store.hits = store.hits + 1;
+  store.hit();
+  print(store.hits);
+  print(store.pi);
+  print(store.on);
+}
+
+let early = { print("main early"); store.second + 1 };

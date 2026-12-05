@@ -46,7 +46,8 @@ The [documents](documents/) folder has the full story:
   value is ever boxed. The price is that polymorphic recursion is rejected.
 - **Closures capture by value.** A function value is a GC struct holding its
   code and a copy of each variable it uses. Only immutable `let` bindings can
-  be captured, so a copy is indistinguishable from the original.
+  be captured, so a copy is indistinguishable from the original. Top-level
+  variables are not captured at all; there is one of each.
 - **No C FFI.** The outside world is reached through WASI and host imports.
 - **Self-hosting early.** `stage0/` is a throwaway bootstrap compiler. Once
   tsugi can compile itself, the self-compiled `.wasm` becomes the bootstrap
@@ -128,6 +129,10 @@ deno task test                            # golden tests in tests/
   to (`let` stays immutable), and `xs[i] = v;` stores into an `Array` or
   `Bytes`. Those two are references: assigning through one name is seen
   through every other, and `++` and `slice` always make a new one
+- top-level variables: `let limit = 100;` or `var count = 0;` outside any
+  function is one value for the whole program, made before `main` runs, in
+  the order written. Every function can use it, function values included,
+  and another module writes `config.limit`
 - records: `type Point { x: I64, y: I64 }` declares one, `Point { x: 1, y: 2 }`
   builds one (fields in any order, all required), `p.x` reads a field and
   `p.x = 3;` assigns one. Records can be generic, as in
@@ -175,8 +180,9 @@ deno task test                            # golden tests in tests/
   traits, `x.method()` calls, trait values chosen at run time, and deriving
   the standard traits for records and ADTs
 - `for` loops, ranges and iterators, and a common trait for sequences
-- a `var` inside a function value: closures capture by value, so a `var`
-  has to be copied into a `let` before a lambda can use it
+- a local `var` inside a function value: closures capture by value, so a
+  `var` has to be copied into a `let` before a lambda can use it (a
+  top-level `var` has no such limit)
 - noticing that `while true { ... }` never falls through: a function that
   ends in one still needs a final value or `return`
 - a Unicode `String` (code points, validation, conversion to and from

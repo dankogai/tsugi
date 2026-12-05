@@ -512,6 +512,12 @@ export function emit(program: Program, info: Info): string {
       const g = "(local.get " + local + ")";
       return isRef(t) ? "(ref.as_non_null " + g + ")" : g;
     }
+    // A top-level variable. Like a local it is nullable if a reference,
+    // and null until its initializer has run.
+    function globalGet(name: string, t: Type): string {
+      const g = "(global.get $" + name + ")";
+      return isRef(t) ? "(ref.as_non_null " + g + ")" : g;
+    }
 
     // One folded instruction that leaves the value of `e` (nothing for Unit).
     function expr(e: Expr): string {
@@ -527,6 +533,7 @@ export function emit(program: Program, info: Info): string {
         case "str":
           return stringLit(e.value);
         case "var": {
+          if (e.global !== undefined) return globalGet(e.global, ty);
           if (e.fn === undefined) return get("$" + e.local!, ty);
           const targs = e.targs!.map((t) => subst(t, w.env));
           return fnValue(e.fn, targs, e.pos);
@@ -670,6 +677,7 @@ export function emit(program: Program, info: Info): string {
             fields.map((f) => " " + temps.get(f.name)!).join("") + "))";
         }
         case "field": {
+          if (e.global !== undefined) return globalGet(e.global, ty);
           if (e.fn !== undefined) {
             const targs = e.targs!.map((t) => subst(t, w.env));
             return fnValue(e.fn, targs, e.pos);
@@ -820,6 +828,12 @@ export function emit(program: Program, info: Info): string {
               expr(target.e) + " " + expr(target.i) + " " + expr(e.value) +
               ")";
           }
+          if (
+            (target.k === "var" || target.k === "field") &&
+            target.global !== undefined
+          ) {
+            return "(global.set $" + target.global + " " + expr(e.value) + ")";
+          }
           if (target.k === "field") {
             const t = typeOf(target.e);
             return "(struct.set " + heapType(t) + " " +
@@ -925,6 +939,26 @@ export function emit(program: Program, info: Info): string {
       [...locals, ...prologue, code].join("\n    ") + ")";
   }
 
+  // Top-level variables are wasm globals, each set once by `_start`, in
+  // order, before it calls `main`.
+  const globals: string[] = [];
+  let start = "";
+  for (const g of program.globals) {
+    const t = g.ty!;
+    const zero = t.k === "int"
+      ? "(i64.const 0)"
+      : t.k === "float"
+      ? "(f64.const 0)"
+      : t.k === "bool"
+      ? "(i32.const 0)"
+      : "(ref.null " + heapType(t) + ")";
+    globals.push(
+      "  (global $" + g.name + " (mut " + localType(t) + ") " + zero + ")",
+    );
+    start += " (global.set $" + g.name + " (call " +
+      fnRef(g.name + "%init", [], g.pos) + "))";
+  }
+
   // Emitting code may append to any of the work lists.
   fnRef("main", [], { line: 1, col: 1 });
   const fns: string[] = [];
@@ -981,8 +1015,13 @@ export function emit(program: Program, info: Info): string {
     ? ""
     : "\n  (rec\n    " + types.join("\n    ") + ")";
   return "(module" + RUNTIME_TYPES + rec + RUNTIME_FUNCS + "\n" +
-    [...data, ...elem, ...fns, ...wrappers.values(), ...helpers.values()].join(
-      "\n",
-    ) +
-    '\n  (func (export "_start") (call $main)))\n';
+    [
+      ...globals,
+      ...data,
+      ...elem,
+      ...fns,
+      ...wrappers.values(),
+      ...helpers.values(),
+    ].join("\n") +
+    '\n  (func (export "_start")' + start + " (call $main)))\n";
 }

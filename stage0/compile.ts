@@ -25,6 +25,7 @@ export function load(path: string, read: Read): Program {
   const program: Program = {
     types: [],
     fns: [],
+    globals: [],
     traits: [],
     impls: [],
     imports: [],
@@ -53,6 +54,9 @@ export function load(path: string, read: Read): Program {
       }
       add(target, imp.name, text);
     }
+    // Top-level variables are made in this order: a module's after those of
+    // the modules it imports.
+    program.globals.push(...parsed.globals);
   }
 
   const src = read(path);
@@ -60,7 +64,11 @@ export function load(path: string, read: Read): Program {
     fail({ line: 1, col: 1, file: path }, "cannot read this file");
   }
   add(path, "", src);
+  const mine = program.globals;
+  program.globals = [];
   add("core.tsugi", "core", coreSource());
+  // core's come before everyone else's.
+  program.globals.push(...mine);
   return program;
 }
 

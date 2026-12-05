@@ -162,7 +162,16 @@ export type Expr =
     | { k: "str"; value: string }
     // A variable is either a local or, when `fn` is set by the checker, a
     // top-level function used as a value at type arguments `targs`.
-    | { k: "var"; name: string; local?: string; fn?: string; targs?: Type[] }
+    // When `global` is set instead, it is a top-level `let` or `var`, by its
+    // full name.
+    | {
+      k: "var";
+      name: string;
+      local?: string;
+      fn?: string;
+      targs?: Type[];
+      global?: string;
+    }
     // The checker sets `direct` when the callee is a top-level function (or
     // the built-in `print`) called by name, with its type arguments in
     // `targs`; any other call goes through a closure value.
@@ -203,7 +212,8 @@ export type Expr =
       adt?: string;
     }
     // `e.name`: a record field or, when `fn` is set by the checker, the
-    // function `name` of module `e` used as a value.
+    // function `name` of module `e` used as a value, or when `global` is,
+    // that module's top-level `let` or `var`.
     | {
       k: "field";
       e: Expr;
@@ -211,6 +221,7 @@ export type Expr =
       namePos: Pos;
       fn?: string;
       targs?: Type[];
+      global?: string;
     }
     | { k: "array"; elems: Expr[] } // `[a, b, c]`
     | { k: "map"; entries: MapEntry[] } // `[k: v, k: v]`, or `[:]` if empty
@@ -298,12 +309,26 @@ export type FnDecl = {
   selfTy?: Type;
 };
 
+// A top-level `let` or `var`: one value for the whole program, made before
+// `main` runs. The checker sets `ty`.
+export type GlobalDecl = {
+  name: string; // full name
+  short: string; // as written
+  mod: Module;
+  pos: Pos;
+  ann?: TypeExpr;
+  init: Expr;
+  mut: boolean; // `var` rather than `let`
+  ty?: Type;
+};
+
 export type Import = { name: string; pos: Pos };
 
 // What one file parses to, and what all of a program's files add up to.
 export type Program = {
   types: TypeDecl[];
   fns: FnDecl[];
+  globals: GlobalDecl[];
   traits: TraitDecl[];
   impls: ImplDecl[];
   imports: Import[];

@@ -1,0 +1,2 @@
+let a: I64 = a + 1;
+fn main() {}

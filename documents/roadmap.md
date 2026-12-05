@@ -8,8 +8,6 @@ each section is rough priority.
 Self-hosting is the first real milestone, and it is blocked on a few things a
 compiler cannot do without.
 
-- **A map type.** Symbol tables want one. `Eq` and `Ord` are enough for a
-  tree; a hash table also needs a hashing trait.
 - **Reading a line at a time**, for programs that talk to someone, and
   writing without a newline or a little at a time.
 - **Text utilities.** Searching and splitting bytes, and reading an integer
@@ -17,7 +15,11 @@ compiler cannot do without.
 
 ## Language
 
-- `for` loops, ranges and iterators.
+- A trait for what `Bytes`, `Array` and `Map` have in common (a sequence, or
+  something to iterate over), and `for` loops, ranges and iterators on it.
+- More on arrays: inserting and removing in the middle, sorting, searching.
+- Sets, and `Hash` for `Float64`, `Option`, records and ADTs without writing
+  it out.
 - Deriving `Eq`, `Ord` and `Show` for records and algebraic data types.
 - More of traits: default bodies, traits with type parameters, parent
   traits, generic functions inside a trait, and calling with `x.method()`.

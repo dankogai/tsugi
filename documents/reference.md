@@ -29,6 +29,7 @@ gentler introduction read [tour.md](tour.md) first.
 | Bool    | `true` `false`                   |                                                          |
 | Bytes   | `"text"`                         | the UTF-8 bytes of the text; cannot span lines           |
 | array   | `[1, 2, 3]` `[]`                 | all elements of one type                                 |
+| map     | `["a": 1, "b": 2]` `[:]`         | all keys of one type, all values of one type             |
 
 A minus sign is not part of a number: `-5` is the operator `-` applied to
 `5`. Float literals are rounded to the nearest `Float64`, a tie going to the
@@ -53,7 +54,8 @@ Escapes in a `Bytes` literal:
 | `Float64`, or `F64`      | IEEE 754 binary64                                         |
 | `Bool`                   | `true` and `false`                                        |
 | `Bytes`                  | a sequence of bytes                                       |
-| `Array<T>`               | a sequence of `T`                                         |
+| `Array<T>`               | a sequence of `T` that can grow at its end                |
+| `Map<K, V>`              | keys of type `K`, each with a value of type `V`           |
 | `fn(A, B): R`            | functions from `A` and `B` to `R`                         |
 | `fn(A)`                  | functions from `A` that return nothing                    |
 | `Name`, `Name<A, B>`     | a declared type, with type arguments if it is generic     |
@@ -176,7 +178,8 @@ the types do not settle it, as in a bare `zero()`, an annotation is needed:
 
 ### Standard traits
 
-Three traits are part of the language. They and their functions are used
+Three traits stand behind operators and `print` (a fourth, `Hash`, is for
+[map](#maps) keys). They and their functions are used
 without a module name, in every file:
 
 ```
@@ -229,7 +232,7 @@ A block `{ ... }` holds statements, optionally followed by a final expression.
 | `let name: Type = expr;`     | the same, checked against `Type`                          |
 | `var name = expr;`           | binds a variable that can be assigned to                  |
 | `name = expr;`               | assigns to a `var`                                        |
-| `expr[index] = expr;`        | stores into an `Array` or `Bytes`                         |
+| `expr[index] = expr;`        | stores into an `Array` or `Bytes`; sets a key of a `Map`  |
 | `expr.field = expr;`         | stores into a record                                      |
 | `expr;`                      | evaluates `expr` and discards the value                   |
 
@@ -278,6 +281,7 @@ record are evaluated in the order they are written.
 | `Ctor` `Ctor(a, b)`                    | a value of an algebraic data type                            |
 | `Name { field: a, field: b }`          | a record; every field, in any order                          |
 | `[a, b, c]`                            | an array                                                     |
+| `[k: v, k: v]` `[:]`                   | a map; see [Maps](#maps)                                     |
 | `fn(x, y) { body }`                    | a function value; see [Function values](#function-values)    |
 | `( expr )`                             | grouping                                                     |
 | `{ statements; expr }`                 | a block                                                      |
@@ -364,10 +368,12 @@ them to be `Int64`.
 | Function            | Argument                | Result      | Does                                                         |
 | ------------------- | ----------------------- | ----------- | ------------------------------------------------------------ |
 | `print(x)`          | any type with `Show`    | nothing     | writes `show(x)` and a newline to standard output            |
-| `len(x)`            | `Bytes` or `Array<T>`   | `Int64`     | the number of bytes or elements                              |
+| `len(x)`            | `Bytes`, `Array<T>`, `Map<K, V>` | `Int64` | the number of bytes, elements or keys                     |
 | `slice(x, a, b)`    | `Bytes` or `Array<T>`   | the same    | a new sequence of elements `a` up to but not including `b`   |
 | `array(n, f)`       | `Int64`, `fn(I64): T`   | `Array<T>`  | `[f(0), f(1), ..., f(n-1)]`, computed in that order          |
 | `bytes(xs)`         | `Array<Int64>`          | `Bytes`     | the bytes whose values are `xs`                              |
+| `push(xs, x)`       | `Array<T>`, `T`         | nothing     | adds `x` at the end of `xs`                                  |
+| `pop(xs)`           | `Array<T>`              | `T`         | removes the last element of `xs` and returns it              |
 | `exit(n)`           | `Int64`                 | never returns | ends the program with status `n`                           |
 | `I64(x)` `Int64(x)` | `Float64`               | `Int64`     | `x` without its fraction                                     |
 | `F64(n)` `Float64(n)` | `Int64`               | `Float64`   | the nearest float to `n`                                     |
@@ -393,6 +399,37 @@ type Option<T> { None, Some(T) }
 
 `Option<T>` implements `Eq` when `T` does, and `Show` likewise, as `None` or
 `Some(x)`.
+
+### Maps
+
+`Map<K, V>` is a standard type. Its keys must implement the standard trait
+`Hash` as well as `Eq`:
+
+```
+trait Hash { fn hash(x: Self): I64; }
+```
+
+Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
+`Hash`, and `Array<T>` when `T` does; `Float64` does not.
+
+| Written            | Type          | Does                                                        |
+| ------------------ | ------------- | ----------------------------------------------------------- |
+| `[k: v, k: v]`     | `Map<K, V>`   | a new map; a key written twice keeps its last value         |
+| `[:]`              | `Map<K, V>`   | a new empty map; the context must say which `K` and `V`     |
+| `m[k]`             | `Option<V>`   | `Some(v)` if `m` has the key `k`, else `None`               |
+| `m[k] = v;`        |               | sets the value of `k`, adding the key if it is new          |
+| `len(m)`           | `Int64`       | the number of keys                                          |
+| `has(m, k)`        | `Bool`        | whether `m` has the key                                     |
+| `remove(m, k)`     | `Bool`        | takes the key out; whether it was there                     |
+| `keys(m)`          | `Array<K>`    | a new array of the keys                                     |
+| `values(m)`        | `Array<V>`    | a new array of the values, in the order of their keys       |
+
+- A map is a reference, like an array.
+- Keys are kept in the order they were first set. Setting the value of a key
+  that is there does not move it; removing it and setting it again does.
+- A key that is itself mutable, such as an array, must not be changed while
+  it is in a map.
+- `Map<K, V>` implements `Show` when `K` and `V` do, as `[k: v, k: v]`.
 
 | Function          | Result           | Does                                                              |
 | ----------------- | ---------------- | ----------------------------------------------------------------- |
@@ -430,6 +467,7 @@ happen. There is no way to catch a trap.
 | `b[i] = v` for `Bytes`        | `v` is not in 0..255                                   |
 | `slice(x, a, b)`              | not `0 <= a <= b <= len(x)`                            |
 | `array(n, f)`                 | `n` is negative or larger than 2^31 - 1                |
+| `pop(xs)`                     | `xs` is empty                                          |
 | `bytes(xs)`                   | an element is not in 0..255                            |
 | `a / b`, `a % b` on `Int64`   | `b` is zero; for `/`, also if the quotient does not fit |
 | `I64(x)`                      | `x` is NaN or its integer part does not fit            |

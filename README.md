@@ -107,7 +107,13 @@ deno task test                            # golden tests in tests/
   encoding of its text (three bytes here), and `\xNN` writes any byte. There
   is deliberately no `String` yet: the name is reserved for a Unicode-aware
   type, and until that exists text is just bytes
-- `Array<T>`, written `[1, 2, 3]`
+- `Array<T>`, written `[1, 2, 3]`, which grows at its end: `push(xs, x)`
+  and `pop(xs)`
+- `Map<K, V>`, written `["a": 1, "b": 2]` or `[:]` when empty. `m[k]` is an
+  `Option<V>`, `m[k] = v;` sets a key, and there are `len(m)`, `has(m, k)`,
+  `remove(m, k)`, `keys(m)` and `values(m)`. Keys stay in the order they
+  were first set, and may be of any type with the standard traits `Hash`
+  and `Eq`: integers, `Bool`, `Bytes`, arrays of those, or your own
 - on both `Bytes` and arrays: `len(x)`, `x[i]` (an `I64` in 0..255 for
   `Bytes`), `slice(x, from, to)` and `a ++ b`. A bad index or range traps
 - `array(n, fn(i) { ... })` builds an array from its indices, and
@@ -168,7 +174,7 @@ deno task test                            # golden tests in tests/
 - more of traits: default bodies, traits with type parameters, parent
   traits, `x.method()` calls, trait values chosen at run time, and deriving
   the standard traits for records and ADTs
-- `for` loops, ranges and iterators
+- `for` loops, ranges and iterators, and a common trait for sequences
 - a `var` inside a function value: closures capture by value, so a `var`
   has to be copied into a `let` before a lambda can use it
 - noticing that `while true { ... }` never falls through: a function that

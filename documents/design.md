@@ -168,6 +168,26 @@ nearest float. Correct rounding is not optional here: a language that cannot
 round-trip its own numbers cannot be trusted with them. See
 [numbers.md](numbers.md).
 
+## One array, one map
+
+- `Array<T>` grows. A language with a fixed array needs a second, growable
+  type beside it at once, and then every function has to choose between
+  them. Growth is at the end only, by `push` and `pop`, which is what costs
+  nothing extra.
+- `Map<K, V>` is the other collection: what JavaScript calls an object,
+  Python and Swift a dictionary. It is written with brackets and colons,
+  `["a": 1]`, so that the two collections read as relatives.
+- `m[k]` is an `Option`. A missing key is not a mistake, so it does not trap,
+  and it cannot be ignored either.
+- A map keeps its keys in the order they were set. Output that depends on a
+  hash function's whim makes programs, and compilers above all, hard to test.
+- `Map` is written in tsugi, in `core.tsugi`, on top of arrays and the traits
+  `Hash` and `Eq`. Only its literal and its brackets are known to the compiler.
+- There is no shared notion of sequence yet. `Bytes`, arrays and maps each
+  answer `len` and brackets because the compiler knows the three of them;
+  a trait that says what they have in common, and a `for` loop over it, come
+  after self-hosting.
+
 ## Mutation is explicit and local
 
 - `let` is immutable; `var` must be asked for.

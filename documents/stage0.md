@@ -131,7 +131,7 @@ work list. Nothing unreachable is emitted.
 | `Float64`     | `f64`                                                             |
 | `Bool`        | `i32`, 0 or 1                                                     |
 | `Bytes`       | `(ref $Bytes)`, a GC array of `i8`                                |
-| `Array<T>`    | a GC array of `T`'s representation                                |
+| `Array<T>`    | a GC struct of a GC array of `T`'s representation and the number of its elements in use |
 | record        | a GC struct with one mutable field per field                      |
 | ADT           | a GC struct type per constructor, each a subtype of the ADT's     |
 | function      | a GC struct whose first field is a reference to the code          |
@@ -186,6 +186,15 @@ Indexing, slicing, concatenation and the like are small WebAssembly
 functions generated per array type on first use, with the bounds checks
 inside them. `Bytes` goes through the same generator.
 
+An array's storage doubles when `push` finds it full; the spare elements hold
+copies of the pushed value until they are used, since WebAssembly has no
+default for a reference that cannot be null.
+
+A map literal becomes calls to `core.map_new` and `core.map_with`, `m[k]` a
+call to `core.map_get`, `m[k] = v` to `core.map_set` and `len(m)` to
+`core.map_len`. The checker records that the key type must implement `Hash`
+and `Eq` at each of them.
+
 ## The runtime
 
 The runtime is whatever every program needs that is not the program. It has
@@ -207,8 +216,8 @@ and the outside through one page of scratch memory:
 The command line is fetched once, into pages added for it.
 
 **`core.tsugi`** holds the parts written in tsugi: the standard traits `Eq`,
-`Ord` and `Show` with their impls for the built-in types, `Option`, `input`,
-`args`, `read_file`, `write_file` and `eprint`, printing a float in decimal, and reading one from
+`Ord` and `Show` with their impls for the built-in types, `Option`, `Hash` and `Map`,
+`input`, `args`, `read_file`, `write_file` and `eprint`, printing a float in decimal, and reading one from
 text. A few functions of the hand-written runtime (`read_fd`, `open`, `arg`
 and so on) can be called from `core.tsugi` and nowhere else. Both need exact arithmetic on integers of
 hundreds of digits, which is far easier to write and to check in tsugi than

@@ -484,6 +484,63 @@ Arrays, `Bytes` and records are references: assigning one to another name
 does not copy it, and a change made through one name is visible through the
 other.
 
+## Growing arrays, and maps
+
+`push` adds to the end of an array and `pop` takes from it. A `Map<K, V>`
+takes keys to values; it is written like an array with a `:` in each entry,
+and read and written with `[ ]`.
+
+```tsugi
+fn main() {
+  // An array grows at its end.
+  let words: Array<Bytes> = [];
+  push(words, "one");
+  push(words, "two");
+  push(words, "one");
+  print(words);
+  print(pop(words));
+  print(len(words));
+
+  // A map takes keys to values.
+  let ages = ["ann": 31, "bob": 27];
+  ages["cy"] = 5;
+  ages["ann"] = 32;
+  print(ages);
+  print(ages["bob"]);
+  print(ages["zed"]);
+  match ages["ann"] {
+    Some(age) => print(age + 1),
+    None => print("who?"),
+  }
+  remove(ages, "bob");
+  print(keys(ages));
+  print(len(ages));
+
+  // An empty map needs its type said.
+  let seen: Map<I64, Bool> = [:];
+  seen[42] = true;
+  print(has(seen, 42));
+}
+```
+
+```text
+[one, two, one]
+one
+2
+[ann: 32, bob: 27, cy: 5]
+Some(27)
+None
+33
+[ann, cy]
+2
+true
+```
+
+Reading a map gives an `Option`, because the key may not be there. A map
+remembers the order in which its keys were first set. Keys can be integers,
+`Bool`, `Bytes`, arrays of those, or any type that implements the standard
+traits `Hash` and `Eq`.
+
 ## Input
 
 A program reads three things: standard input, its command line, and files.
@@ -621,4 +678,4 @@ fn main() {
 - [numbers.md](numbers.md) covers integers, floats and how floats are
   written and read as text.
 - [roadmap.md](roadmap.md) lists what tsugi does not have yet. The big ones
-  are a map type, a Unicode `String`, and `for` loops.
+  are `for` loops over a common notion of sequence, and a Unicode `String`.

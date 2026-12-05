@@ -1,0 +1,1 @@
+err_mapbound.tsugi:1:47: error: `K` is not known to implement `Hash`; declare it `K: Hash`

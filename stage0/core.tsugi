@@ -147,6 +147,195 @@ fn read_file(path: Bytes): Option<Bytes> {
   if ok { Some(data) } else { None }
 }
 
+// ---- Map ----
+
+// What a type needs, with Eq, to be the key of a Map: a number that is the
+// same for equal values and, as far as possible, different for others.
+trait Hash {
+  fn hash(x: Self): I64;
+}
+
+impl Hash for Int64 { fn hash(n: I64): I64 { n } }
+impl Hash for Bool { fn hash(b: Bool): I64 { if b { 1 } else { 0 } } }
+
+impl Hash for Bytes {
+  fn hash(s: Bytes): I64 {
+    var h = 0x65f94e7242111192;
+    var i = 0;
+    while i < len(s) {
+      h = (h + s[i]) * 0x100000001b3;
+      i = i + 1;
+    }
+    h
+  }
+}
+
+impl<T: Hash> Hash for Array<T> {
+  fn hash(xs: Array<T>): I64 {
+    var h = len(xs);
+    var i = 0;
+    while i < len(xs) {
+      h = (h + hash(xs[i])) * 0x100000001b3;
+      i = i + 1;
+    }
+    h
+  }
+}
+
+// Keys to values, kept in the order the keys were first set.
+//
+// Entry i is keys[i], values[i] and live[i], which turns false when the
+// entry is removed. `slots` is the hash table: each slot is the number of an
+// entry or -1, and a key is looked for from the slot its hash names onward
+// until an empty slot. At most half the slots are ever taken, so there is
+// always an empty one. Removed entries keep their slots until the table is
+// next rebuilt.
+type Map<K, V> {
+  keys: Array<K>,
+  values: Array<V>,
+  live: Array<Bool>,
+  slots: Array<I64>,
+  count: I64,
+}
+
+fn map_new<K, V>(): Map<K, V> {
+  Map { keys: [], values: [], live: [], slots: array(8, fn(i) { 0 - 1 }), count: 0 }
+}
+
+fn map_len<K, V>(m: Map<K, V>): I64 {
+  m.count
+}
+
+// Where in a table of n slots to start looking for `k`. The high bits of
+// the product depend on every bit of the hash.
+fn map_slot<K: Hash>(k: K, n: I64): I64 {
+  let r = hash(k) * 0x1e3779b97f4a7c15 / 4294967296 % n;
+  if r < 0 { r + n } else { r }
+}
+
+// The entry holding `k`, or -1.
+fn map_find<K: Hash + Eq, V>(m: Map<K, V>, k: K): I64 {
+  let n = len(m.slots);
+  var s = map_slot(k, n);
+  var e = m.slots[s];
+  while e >= 0 {
+    if m.live[e] && m.keys[e] == k { return e; }
+    s = (s + 1) % n;
+    e = m.slots[s];
+  }
+  0 - 1
+}
+
+// Gives entry `e`, whose key is `k`, the first free slot.
+fn map_place<K: Hash, V>(m: Map<K, V>, k: K, e: I64) {
+  let n = len(m.slots);
+  var s = map_slot(k, n);
+  while m.slots[s] >= 0 { s = (s + 1) % n; }
+  m.slots[s] = e;
+}
+
+// Drops removed entries and makes a table with room to spare.
+fn map_rebuild<K: Hash, V>(m: Map<K, V>) {
+  let keys = m.keys;
+  let values = m.values;
+  let live = m.live;
+  var n = 8;
+  while n < m.count * 4 + 4 { n = n * 2; }
+  m.keys = [];
+  m.values = [];
+  m.live = [];
+  m.slots = array(n, fn(i) { 0 - 1 });
+  var i = 0;
+  while i < len(keys) {
+    if live[i] {
+      map_place(m, keys[i], len(m.keys));
+      push(m.keys, keys[i]);
+      push(m.values, values[i]);
+      push(m.live, true);
+    }
+    i = i + 1;
+  }
+}
+
+// m[k]
+fn map_get<K: Hash + Eq, V>(m: Map<K, V>, k: K): Option<V> {
+  let e = map_find(m, k);
+  if e < 0 { None } else { Some(m.values[e]) }
+}
+
+// m[k] = v
+fn map_set<K: Hash + Eq, V>(m: Map<K, V>, k: K, v: V) {
+  let e = map_find(m, k);
+  if e >= 0 {
+    m.values[e] = v;
+    return;
+  }
+  if (len(m.keys) + 1) * 2 > len(m.slots) { map_rebuild(m); }
+  map_place(m, k, len(m.keys));
+  push(m.keys, k);
+  push(m.values, v);
+  push(m.live, true);
+  m.count = m.count + 1;
+}
+
+// For map literals: sets and hands the map back.
+fn map_with<K: Hash + Eq, V>(m: Map<K, V>, k: K, v: V): Map<K, V> {
+  map_set(m, k, v);
+  m
+}
+
+// Whether `m` has the key.
+fn has<K: Hash + Eq, V>(m: Map<K, V>, k: K): Bool {
+  map_find(m, k) >= 0
+}
+
+// Takes the key out, and says whether it was there.
+fn remove<K: Hash + Eq, V>(m: Map<K, V>, k: K): Bool {
+  let e = map_find(m, k);
+  if e < 0 { return false; }
+  m.live[e] = false;
+  m.count = m.count - 1;
+  true
+}
+
+// The keys, in the order they were first set.
+fn keys<K, V>(m: Map<K, V>): Array<K> {
+  let out: Array<K> = [];
+  var i = 0;
+  while i < len(m.keys) {
+    if m.live[i] { push(out, m.keys[i]); }
+    i = i + 1;
+  }
+  out
+}
+
+// The values, in the order of their keys.
+fn values<K, V>(m: Map<K, V>): Array<V> {
+  let out: Array<V> = [];
+  var i = 0;
+  while i < len(m.keys) {
+    if m.live[i] { push(out, m.values[i]); }
+    i = i + 1;
+  }
+  out
+}
+
+impl<K: Show, V: Show> Show for Map<K, V> {
+  fn show(m: Map<K, V>): Bytes {
+    if m.count == 0 { return "[:]"; }
+    var out = "[";
+    var i = 0;
+    while i < len(m.keys) {
+      if m.live[i] {
+        if len(out) > 1 { out = out ++ ", "; }
+        out = out ++ show(m.keys[i]) ++ ": " ++ show(m.values[i]);
+      }
+      i = i + 1;
+    }
+    out ++ "]"
+  }
+}
+
 // ---- Writing ----
 
 // Makes the file at `path` hold exactly `data`, replacing what was there.
@@ -392,7 +581,7 @@ fn hex_value(c: I64): I64 {
 }
 
 // Whether `word`, given in lower case, is at `i`, in either case.
-fn has(s: Bytes, i: I64, word: Bytes): Bool {
+fn has_word(s: Bytes, i: I64, word: Bytes): Bool {
   var k = 0;
   while k < len(word) {
     if lower(at(s, i + k)) != word[k] { return false; }
@@ -658,8 +847,8 @@ fn parse(s: Bytes): I64 {
   } else if at(s, i) == 43 {
     i = i + 1;
   }
-  if has(s, i, "inf") { return with_sign(neg, inf()); }
-  if has(s, i, "nan") { return nan(); }
+  if has_word(s, i, "inf") { return with_sign(neg, inf()); }
+  if has_word(s, i, "nan") { return nan(); }
   if at(s, i) == 48 && lower(at(s, i + 1)) == 120 {
     return parse_hex(s, i + 2, neg);
   }

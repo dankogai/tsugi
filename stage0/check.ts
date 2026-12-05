@@ -124,6 +124,8 @@ const BUILTIN_FNS = [
   "array",
   "bytes",
   "exit",
+  "push",
+  "pop",
 ];
 const NO_STRING = "there is no `String` type yet; use `Bytes`";
 const INT_MAX = 9223372036854775807n;
@@ -262,7 +264,17 @@ function standard(
 
 // Functions of `core` that every module can call by their bare name, along
 // with the functions of core's traits.
-const STANDARD_FNS = ["input", "args", "read_file", "write_file", "eprint"];
+const STANDARD_FNS = [
+  "input",
+  "args",
+  "read_file",
+  "write_file",
+  "eprint",
+  "has",
+  "remove",
+  "keys",
+  "values",
+];
 
 // What core.tsugi alone may call: functions of the hand-written runtime.
 const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
@@ -771,14 +783,35 @@ function checkFn(f: FnDecl, info: Info) {
   // Checks an expression that must be a `Bytes` or an `Array`. Which of the
   // two decides what the operation means, so it has to be known already.
   function sequence(e: Expr, what: string, hint?: Type): Type {
+    const t = container(e, what, hint);
+    if (t.k === "adt") {
+      fail(e.pos, what + " must be Bytes or an Array, found " + showType(t));
+    }
+    return t;
+  }
+
+  // As sequence, but a Map will do too.
+  function container(e: Expr, what: string, hint?: Type): Type {
     const t = prune(expr(e, hint));
     if (t.k === "meta") {
       fail(e.pos, "cannot infer the type of this value; annotate it");
     }
-    if (t.k !== "bytes" && t.k !== "array") {
-      fail(e.pos, what + " must be Bytes or an Array, found " + showType(t));
+    if (
+      t.k !== "bytes" && t.k !== "array" &&
+      !(t.k === "adt" && t.name === "core.Map")
+    ) {
+      fail(
+        e.pos,
+        what + " must be Bytes, an Array or a Map, found " + showType(t),
+      );
     }
     return t;
+  }
+
+  // What core's functions on maps ask of the key type.
+  function keyDuties(key: Type, pos: Pos) {
+    duties.push({ trait: "core.Hash", ty: key, pos });
+    duties.push({ trait: "core.Eq", ty: key, pos });
   }
 
   // `hint` is the type the context wants, when it has one. It only guides
@@ -898,7 +931,9 @@ function checkFn(f: FnDecl, info: Info) {
           if (e.args.length !== n) {
             fail(e.pos, "`" + name + "` takes " + n + " argument(s)");
           }
-          const t = sequence(e.args[0], "argument 1 of `" + name + "`");
+          const t = name === "len"
+            ? container(e.args[0], "argument 1 of `len`")
+            : sequence(e.args[0], "argument 1 of `slice`");
           e.direct = name;
           if (name === "len") return INT;
           expect(e.args[1], INT, "argument 2 of `slice`");
@@ -911,6 +946,23 @@ function checkFn(f: FnDecl, info: Info) {
           args(e.pos, "`array`", e.args, [INT, f]);
           e.direct = name;
           return { k: "array", elem };
+        }
+        if (name === "push" || name === "pop") {
+          const n = name === "push" ? 2 : 1;
+          if (e.args.length !== n) {
+            fail(e.pos, "`" + name + "` takes " + n + " argument(s)");
+          }
+          const t = sequence(e.args[0], "argument 1 of `" + name + "`");
+          if (t.k !== "array") {
+            fail(
+              e.args[0].pos,
+              "`" + name + "` needs an Array; Bytes cannot grow",
+            );
+          }
+          e.direct = name;
+          if (name === "pop") return t.elem;
+          expect(e.args[1], t.elem, "argument 2 of `push`");
+          return UNIT;
         }
         if (name === "exit") {
           // Like `return`, it never comes back, so it fits anywhere.
@@ -1044,8 +1096,27 @@ function checkFn(f: FnDecl, info: Info) {
         for (const x of e.elems) expect(x, elem, "array element");
         return { k: "array", elem };
       }
+      case "map": {
+        const want = hint === undefined ? undefined : prune(hint);
+        const known = want !== undefined && want.k === "adt" &&
+          want.name === "core.Map";
+        const key = known ? want.args[0] : fresh();
+        const value = known ? want.args[1] : fresh();
+        for (const entry of e.entries) {
+          expect(entry.key, key, "map key");
+          expect(entry.value, value, "map value");
+        }
+        keyDuties(key, e.pos);
+        return { k: "adt", name: "core.Map", args: [key, value] };
+      }
       case "index": {
-        const t = sequence(e.e, "indexed value");
+        const t = container(e.e, "indexed value");
+        if (t.k === "adt") {
+          // A map may not have the key, so what comes back is an Option.
+          expect(e.i, t.args[0], "map key");
+          keyDuties(t.args[0], e.pos);
+          return { k: "adt", name: "core.Option", args: [t.args[1]] };
+        }
         expect(e.i, INT, "index");
         return t.k === "array" ? t.elem : INT;
       }
@@ -1233,9 +1304,15 @@ function checkFn(f: FnDecl, info: Info) {
           target.local = b.local;
           expect(e.value, b.ty, "assigned value");
         } else if (target.k === "index") {
-          const t = sequence(target.e, "indexed value");
-          expect(target.i, INT, "index");
-          expect(e.value, t.k === "array" ? t.elem : INT, "assigned value");
+          const t = container(target.e, "indexed value");
+          if (t.k === "adt") {
+            expect(target.i, t.args[0], "map key");
+            expect(e.value, t.args[1], "assigned value");
+            keyDuties(t.args[0], e.pos);
+          } else {
+            expect(target.i, INT, "index");
+            expect(e.value, t.k === "array" ? t.elem : INT, "assigned value");
+          }
         } else if (target.k === "field") {
           const base = prune(expr(target.e));
           const t = field(base, target.name, target.namePos);

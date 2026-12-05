@@ -213,6 +213,7 @@ export type Expr =
       targs?: Type[];
     }
     | { k: "array"; elems: Expr[] } // `[a, b, c]`
+    | { k: "map"; entries: MapEntry[] } // `[k: v, k: v]`, or `[:]` if empty
     | { k: "index"; e: Expr; i: Expr } // `e[i]`
     | { k: "unary"; op: string; e: Expr }
     | { k: "binary"; op: string; l: Expr; r: Expr }
@@ -234,6 +235,8 @@ export type LambdaParam = {
   local?: string;
 };
 export type Capture = { local: string; ty: Type };
+
+export type MapEntry = { key: Expr; value: Expr };
 
 export type FieldInit = { name: string; pos: Pos; value: Expr };
 

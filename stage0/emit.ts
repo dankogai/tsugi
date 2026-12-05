@@ -5,7 +5,9 @@
 //   Bool    i32
 //   Float64 f64
 //   Bytes   (ref $Bytes), a GC array of i8
-//   Array   (ref $Array<T>), a GC array of T's representation
+//   Array   (ref $Array<T>), a struct of a GC array of T's representation
+//           ($Array<T>.data) and how many of its elements are in use, so
+//           that an array can grow
 //   record  (ref $T), a struct with one mutable field per field
 //   ADT T   (ref $T); each constructor C is a final subtype $T.C whose
 //           fields are the constructor's arguments. Matching is ref.test.
@@ -283,8 +285,20 @@ export function emit(program: Program, info: Info): string {
     const ref = "(ref " + h + ")";
     const a = "(local.get $a)";
     const getOp = t.k === "bytes" ? "array.get_u " : "array.get ";
+    // Bytes is a GC array. An Array is a struct around one, of which only
+    // the first `size` elements count. `d` is the GC array's type, `data`
+    // gets at it, and `whole` makes a value of a GC array that is all in use.
+    const isArray = t.k === "array";
+    const d = isArray ? h + ".data" : h;
+    const data = (x: string) =>
+      isArray ? "(struct.get " + h + " 0 " + x + ")" : x;
+    const size = (x: string) =>
+      isArray ? "(struct.get " + h + " 1 " + x + ")" : "(array.len " + x + ")";
+    const whole = (x: string) =>
+      isArray ? "(struct.new " + h + " " + x + " (array.len " + x + "))" : x;
+    const empty = whole("(array.new_fixed " + d + " 0)");
     const at = (arr: string, i: string) =>
-      "(" + getOp + h + " " + arr + " " +
+      "(" + getOp + d + " " + data(arr) + " " +
       i + ")";
     // How an element sits in the array, and how it travels outside it.
     const stored = t.k === "array" ? valType(t.elem) : "i32";
@@ -294,8 +308,8 @@ export function emit(program: Program, info: Info): string {
       lines.push(
         "(func " + name + " (param $a " + ref + ") (param $i i64) (param $v " +
           passed + ")",
-        "(if (i64.ge_u (local.get $i) (i64.extend_i32_u (array.len " + a +
-          "))) (then (unreachable)))",
+        "(if (i64.ge_u (local.get $i) (i64.extend_i32_u " + size(a) +
+          ")) (then (unreachable)))",
       );
       if (t.k === "bytes") {
         lines.push(
@@ -303,7 +317,7 @@ export function emit(program: Program, info: Info): string {
         );
       }
       lines.push(
-        "(array.set " + h + " " + a + " (i32.wrap_i64 (local.get $i)) " +
+        "(array.set " + d + " " + data(a) + " (i32.wrap_i64 (local.get $i)) " +
           (t.k === "bytes"
             ? "(i32.wrap_i64 (local.get $v))"
             : "(local.get $v)") +
@@ -314,50 +328,49 @@ export function emit(program: Program, info: Info): string {
       lines.push(
         "(func " + name + " (param $a " + ref + ") (param $i i64) (result " +
           (t.k === "array" ? valType(t.elem) : "i64") + ")",
-        "(if (i64.ge_u (local.get $i) (i64.extend_i32_u (array.len " + a +
-          "))) (then (unreachable)))",
+        "(if (i64.ge_u (local.get $i) (i64.extend_i32_u " + size(a) +
+          ")) (then (unreachable)))",
         t.k === "bytes" ? "(i64.extend_i32_u " + elem + "))" : elem + ")",
       );
     } else if (op === "slice") {
       lines.push(
         "(func " + name + " (param $a " + ref +
           ") (param $from i64) (param $to i64) (result " + ref + ")",
-        "(local $r (ref null " + h + ")) (local $n i32) (local $i i32)",
-        "(if (i64.gt_u (local.get $to) (i64.extend_i32_u (array.len " + a +
-          "))) (then (unreachable)))",
+        "(local $r (ref null " + d + ")) (local $n i32) (local $i i32)",
+        "(if (i64.gt_u (local.get $to) (i64.extend_i32_u " + size(a) +
+          ")) (then (unreachable)))",
         "(if (i64.gt_u (local.get $from) (local.get $to)) (then (unreachable)))",
         "(local.set $i (i32.wrap_i64 (local.get $from)))",
         "(local.set $n (i32.sub (i32.wrap_i64 (local.get $to)) (local.get $i)))",
-        "(if (i32.eqz (local.get $n)) (then (return (array.new_fixed " + h +
-          " 0))))",
-        "(local.set $r (array.new " + h + " " + at(a, "(local.get $i)") +
+        "(if (i32.eqz (local.get $n)) (then (return " + empty + ")))",
+        "(local.set $r (array.new " + d + " " + at(a, "(local.get $i)") +
           " (local.get $n)))",
-        "(array.copy " + h + " " + h + " (local.get $r) (i32.const 0) " + a +
-          " (local.get $i) (local.get $n))",
-        "(ref.as_non_null (local.get $r)))",
+        "(array.copy " + d + " " + d + " (local.get $r) (i32.const 0) " +
+          data(a) + " (local.get $i) (local.get $n))",
+        whole("(ref.as_non_null (local.get $r))") + ")",
       );
     } else if (op === "concat") {
       const b = "(local.get $b)";
       lines.push(
         "(func " + name + " (param $a " + ref + ") (param $b " + ref +
           ") (result " + ref + ")",
-        "(local $r (ref null " + h + ")) (local $n i32) (local $m i32)",
-        "(local.set $n (array.len " + a + "))",
-        "(local.set $m (array.len " + b + "))",
+        "(local $r (ref null " + d + ")) (local $n i32) (local $m i32)",
+        "(local.set $n " + size(a) + ")",
+        "(local.set $m " + size(b) + ")",
         "(if (i32.lt_u (i32.add (local.get $n) (local.get $m)) (local.get $n))" +
           " (then (unreachable)))",
         // Always a new array, never an operand: arrays can be assigned to.
         "(if (i32.eqz (i32.add (local.get $n) (local.get $m)))" +
-          " (then (return (array.new_fixed " + h + " 0))))",
-        "(local.set $r (array.new " + h + " (if (result " + stored +
+          " (then (return " + empty + ")))",
+        "(local.set $r (array.new " + d + " (if (result " + stored +
           ") (local.get $n) (then " + at(a, "(i32.const 0)") + ") (else " +
           at(b, "(i32.const 0)") + "))" +
           " (i32.add (local.get $n) (local.get $m))))",
-        "(array.copy " + h + " " + h + " (local.get $r) (i32.const 0) " + a +
-          " (i32.const 0) (local.get $n))",
-        "(array.copy " + h + " " + h + " (local.get $r) (local.get $n) " + b +
-          " (i32.const 0) (local.get $m))",
-        "(ref.as_non_null (local.get $r)))",
+        "(array.copy " + d + " " + d + " (local.get $r) (i32.const 0) " +
+          data(a) + " (i32.const 0) (local.get $n))",
+        "(array.copy " + d + " " + d + " (local.get $r) (local.get $n) " +
+          data(b) + " (i32.const 0) (local.get $m))",
+        whole("(ref.as_non_null (local.get $r))") + ")",
       );
     } else if (op === "make") {
       // array(n, f): element i is f(i), computed in order.
@@ -369,21 +382,20 @@ export function emit(program: Program, info: Info): string {
       lines.push(
         "(func " + name + " (param $n i64) (param $f (ref " + f +
           ")) (result " + ref + ")",
-        "(local $r (ref null " + h + ")) (local $i i32)",
+        "(local $r (ref null " + d + ")) (local $i i32)",
         "(if (i64.gt_u (local.get $n) (i64.const 0x7fffffff))" +
           " (then (unreachable)))",
-        "(if (i64.eqz (local.get $n)) (then (return (array.new_fixed " + h +
-          " 0))))",
-        "(local.set $r (array.new " + h + " " + call("(i64.const 0)") +
+        "(if (i64.eqz (local.get $n)) (then (return " + empty + ")))",
+        "(local.set $r (array.new " + d + " " + call("(i64.const 0)") +
           " (i32.wrap_i64 (local.get $n))))",
         "(local.set $i (i32.const 1))",
         "(block $done (loop $next",
         "  (br_if $done (i32.ge_u (local.get $i) (i32.wrap_i64 (local.get $n))))",
-        "  (array.set " + h + " (local.get $r) (local.get $i) " +
+        "  (array.set " + d + " (local.get $r) (local.get $i) " +
           call("(i64.extend_i32_u (local.get $i))") + ")",
         "  (local.set $i (i32.add (local.get $i) (i32.const 1)))",
         "  (br $next)))",
-        "(ref.as_non_null (local.get $r)))",
+        whole("(ref.as_non_null (local.get $r))") + ")",
       );
     } else if (op === "from") {
       // bytes(xs): every element must already be a byte.
@@ -391,16 +403,49 @@ export function emit(program: Program, info: Info): string {
       lines.push(
         "(func " + name + " (param $a (ref " + ints + ")) (result " + ref + ")",
         "(local $r (ref null " + h + ")) (local $i i32) (local $x i64)",
-        "(local.set $r (array.new_default " + h + " (array.len " + a + ")))",
+        "(local.set $r (array.new_default " + h + " (struct.get " + ints +
+          " 1 " + a + ")))",
         "(block $done (loop $next",
-        "  (br_if $done (i32.ge_u (local.get $i) (array.len " + a + ")))",
-        "  (local.set $x (array.get " + ints + " " + a + " (local.get $i)))",
+        "  (br_if $done (i32.ge_u (local.get $i) (struct.get " + ints + " 1 " +
+          a + ")))",
+        "  (local.set $x (array.get " + ints + ".data (struct.get " + ints +
+          " 0 " + a + ") (local.get $i)))",
         "  (if (i64.gt_u (local.get $x) (i64.const 255)) (then (unreachable)))",
         "  (array.set " + h +
           " (local.get $r) (local.get $i) (i32.wrap_i64 (local.get $x)))",
         "  (local.set $i (i32.add (local.get $i) (i32.const 1)))",
         "  (br $next)))",
         "(ref.as_non_null (local.get $r)))",
+      );
+    } else if (op === "push") {
+      // Room is made by doubling, filled with the new element until used.
+      lines.push(
+        "(func " + name + " (param $a " + ref + ") (param $v " + stored + ")",
+        "(local $n i32) (local $r (ref null " + d + "))",
+        "(local.set $n " + size(a) + ")",
+        "(if (i32.eq (local.get $n) (array.len " + data(a) + ")) (then",
+        "  (if (i32.ge_u (local.get $n) (i32.const 0x40000000))" +
+          " (then (unreachable)))",
+        "  (local.set $r (array.new " + d + " (local.get $v) (select" +
+          " (i32.const 4) (i32.shl (local.get $n) (i32.const 1))" +
+          " (i32.lt_u (local.get $n) (i32.const 2)))))",
+        "  (array.copy " + d + " " + d + " (local.get $r) (i32.const 0) " +
+          data(a) + " (i32.const 0) (local.get $n))",
+        "  (struct.set " + h + " 0 " + a +
+          " (ref.as_non_null (local.get $r)))))",
+        "(array.set " + d + " " + data(a) + " (local.get $n) (local.get $v))",
+        "(struct.set " + h + " 1 " + a +
+          " (i32.add (local.get $n) (i32.const 1))))",
+      );
+    } else if (op === "pop") {
+      lines.push(
+        "(func " + name + " (param $a " + ref + ") (result " + stored + ")",
+        "(local $n i32)",
+        "(local.set $n " + size(a) + ")",
+        "(if (i32.eqz (local.get $n)) (then (unreachable)))",
+        "(local.set $n (i32.sub (local.get $n) (i32.const 1)))",
+        "(struct.set " + h + " 1 " + a + " (local.get $n))",
+        "(array.get " + d + " " + data(a) + " (local.get $n)))",
       );
     } else if (op === "eq") {
       const b = "(local.get $b)";
@@ -500,7 +545,19 @@ export function emit(program: Program, info: Info): string {
               fnType + " 0 " + get(clo, fnTy) + "))";
           }
           if (e.direct === "len") {
+            const t = typeOf(e.args[0]);
+            if (t.k === "adt") {
+              return "(call " + fnRef("core.map_len", t.args, e.pos) + args +
+                ")";
+            }
+            if (t.k === "array") {
+              return "(i64.extend_i32_u (struct.get " + heapType(t) + " 1" +
+                args + "))";
+            }
             return "(i64.extend_i32_u (array.len" + args + "))";
+          }
+          if (e.direct === "push" || e.direct === "pop") {
+            return "(call " + helper(typeOf(e.args[0]), e.direct) + args + ")";
           }
           if (e.direct === "slice") {
             return "(call " + helper(typeOf(e.args[0]), "slice") + args + ")";
@@ -623,11 +680,30 @@ export function emit(program: Program, info: Info): string {
             " " + expr(e.e) + ")";
         }
         case "array":
-          return "(array.new_fixed " + heapType(ty) + " " + e.elems.length +
-            e.elems.map((x) => " " + expr(x)).join("") + ")";
-        case "index":
-          return "(call " + helper(typeOf(e.e), "get") + " " + expr(e.e) +
+          return "(struct.new " + heapType(ty) + " (array.new_fixed " +
+            heapType(ty) + ".data " + e.elems.length +
+            e.elems.map((x) => " " + expr(x)).join("") + ") (i32.const " +
+            e.elems.length + "))";
+        case "map": {
+          // Starting from an empty map, each entry is added by a function
+          // that hands the map back.
+          if (ty.k !== "adt") throw new Error("map is not a Map");
+          let m = "(call " + fnRef("core.map_new", ty.args, e.pos) + ")";
+          for (const entry of e.entries) {
+            m = "(call " + fnRef("core.map_with", ty.args, e.pos) + " " + m +
+              " " + expr(entry.key) + " " + expr(entry.value) + ")";
+          }
+          return m;
+        }
+        case "index": {
+          const t = typeOf(e.e);
+          if (t.k === "adt") {
+            return "(call " + fnRef("core.map_get", t.args, e.pos) + " " +
+              expr(e.e) + " " + expr(e.i) + ")";
+          }
+          return "(call " + helper(t, "get") + " " + expr(e.e) +
             " " + expr(e.i) + ")";
+        }
         case "unary":
           if (e.op === "+") return expr(e.e);
           if (e.op === "-" && ty.k === "float") {
@@ -734,6 +810,12 @@ export function emit(program: Program, info: Info): string {
         case "assign": {
           const target = e.target;
           if (target.k === "index") {
+            const t = typeOf(target.e);
+            if (t.k === "adt") {
+              return "(call " + fnRef("core.map_set", t.args, e.pos) + " " +
+                expr(target.e) + " " + expr(target.i) + " " + expr(e.value) +
+                ")";
+            }
             return "(call " + helper(typeOf(target.e), "set") + " " +
               expr(target.e) + " " + expr(target.i) + " " + expr(e.value) +
               ")";
@@ -867,7 +949,11 @@ export function emit(program: Program, info: Info): string {
         );
       }
     } else if (t.k === "array") {
-      types.push("(type " + name + " (array (mut " + valType(t.elem) + ")))");
+      types.push(
+        "(type " + name + ".data (array (mut " + valType(t.elem) + ")))",
+        "(type " + name + " (struct (field (mut (ref " + name +
+          ".data))) (field (mut i32))))",
+      );
     } else if (t.k === "fn") {
       const params = t.params.map((p) => " (param " + valType(p) + ")").join(
         "",

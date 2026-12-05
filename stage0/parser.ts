@@ -8,6 +8,7 @@ import {
   type FnDecl,
   type ImplDecl,
   type LambdaParam,
+  type MapEntry,
   type MethodSig,
   type Module,
   type Param,
@@ -349,7 +350,27 @@ export function parse(toks: Tok[], modName: string): Program {
       op(")");
       return e;
     }
-    if (at("op", "[")) return { k: "array", pos, elems: list("[", "]", expr) };
+    if (at("op", "[")) {
+      // `[a, b]` is an array; `[k: v, k: v]` and the empty `[:]` are maps.
+      op("[");
+      if (accept(":")) {
+        op("]");
+        return { k: "map", pos, entries: [] };
+      }
+      const elems: Expr[] = [];
+      const entries: MapEntry[] = [];
+      while (!at("op", "]")) {
+        const first = expr();
+        if (elems.length === 0 && (entries.length > 0 || at("op", ":"))) {
+          op(":");
+          entries.push({ key: first, value: expr() });
+        } else elems.push(first);
+        if (!accept(",")) break;
+      }
+      op("]");
+      if (entries.length > 0) return { k: "map", pos, entries };
+      return { k: "array", pos, elems };
+    }
     if (at("op", "{")) return block();
     if (at("kw", "if")) {
       i++;

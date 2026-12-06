@@ -134,6 +134,8 @@ export function dump(program: Program): string {
         return head(" " + e.bits);
       case "str":
         return head(" " + hex(e.value));
+      case "typename":
+        return head(" " + showType(e.of));
       case "var":
         return head(
           " " + e.name + note("local", e.local) + note("fn", e.fn) +
@@ -296,6 +298,10 @@ export function dump(program: Program): string {
         type(f, 3, "");
       });
     }
+  }
+  for (const a of program.aliases) {
+    line(0, "typealias " + a.name + " " + a.short + " " + at(a.pos));
+    type(a.target, 1, "");
   }
   for (const f of program.fns) fn(f, 0);
   for (const g of program.globals) {

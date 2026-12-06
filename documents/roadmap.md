@@ -26,8 +26,10 @@ golden tests there. What is left before stage0 can go:
   program's own types, and ranges as values.
 - Properties with a getter and a setter, as in Swift, read and assigned
   like fields: `x.count` is the first property, and is built in.
-- `type Name = Type`, another name for an existing type. The word is
-  already reserved for it.
+- A `typealias` with type parameters, `typealias Pairs<T> = [Pair<T, T>]`.
+- `Type.name` on a type written with its arguments, on `T?` and on a
+  function type, which can now be asked only by way of a `typealias` or a
+  type parameter; and more to ask of a type than its name.
 - More on arrays: inserting and removing in the middle, sorting, searching.
 - Sets, and `Hashable` for `Float64`, `Option`, structs and unions without writing
   it out.
@@ -51,7 +53,6 @@ golden tests there. What is left before stage0 can go:
   in one needs no dummy result.
 - Private declarations, nested module paths, and importing a name for bare
   use.
-- Type aliases declared by the programmer.
 
 ## Numbers
 

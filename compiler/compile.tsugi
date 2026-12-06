@@ -20,6 +20,7 @@ extend Loader {
   fn add(self, file: Bytes, mod: Bytes, src: Bytes) {
     let parsed = parser.parse(lexer.lex(src, file), mod)
     for t in parsed.types { .program.types.push(t) }
+    for a in parsed.aliases { .program.aliases.push(a) }
     for f in parsed.fns { .program.fns.push(f) }
     for t in parsed.traits { .program.traits.push(t) }
     for i in parsed.impls { .program.impls.push(i) }

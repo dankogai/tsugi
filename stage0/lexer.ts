@@ -17,6 +17,7 @@ const KEYWORDS = [
   "let",
   "var",
   "type",
+  "typealias",
   "struct",
   "union",
   "enum",

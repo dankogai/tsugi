@@ -36,6 +36,7 @@ import {
   type Pattern,
   type Pos,
   type Program,
+  showType,
   subst,
   type Type,
   typeHead,
@@ -557,6 +558,8 @@ export function emit(program: Program, info: Info): string {
           return "(f64.reinterpret_i64 (i64.const " + e.bits + "))";
         case "str":
           return stringLit(e.value);
+        case "typename":
+          return stringLit(showType(subst(e.of, w.env)));
         case "static":
           throw new Error("the checker replaces `Type::name`");
         case "for":

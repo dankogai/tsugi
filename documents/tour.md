@@ -539,6 +539,35 @@ hey!
 The standard types work the same way: `xs.count`, `xs.push(x)`,
 `text.split(",")`, `Int64::parse("42")`.
 
+A type can be given another name, and asked for its own:
+
+```tsugi
+typealias Path = [Point]
+
+fn describe<T>(x: T): Bytes { "a " ++ T.name }
+
+fn main() {
+  let path: Path = [Point::origin]
+  say(Path.name)
+  say([I64].name)
+  say([Bytes: I64].name)
+  say(describe(path))
+  say(describe(1.5))
+}
+```
+
+```text
+[Point]
+[Int64]
+[Bytes: Int64]
+a [Point]
+a Float64
+```
+
+`typealias` makes no new type: a `Path` is a `[Point]`, and that is its
+name. `Type.name` is the name of a type as `Bytes`; inside a generic
+function, `T.name` is the name of whatever `T` is.
+
 ## Traits
 
 A trait names functions that a type may promise to have. `extend Type: Trait`

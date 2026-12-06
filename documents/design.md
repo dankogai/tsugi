@@ -42,8 +42,9 @@ looking inside the braces. `union` is used rather than `enum` for
 alternatives that carry values, because such a type does not enumerate
 anything; `enum` is kept for the case where it does, as in
 `enum Signal { Red, Yellow, Green }`, and that case gets `==`, an order, a
-hash and a printed name for free. `type` is kept for naming an existing
-type.
+hash and a printed name for free. Naming an existing type is
+`typealias Name = Type`, as in Swift, which says what it is: the type gets
+no new name of its own, and `Name.name` is that of the type it stands for.
 
 **Type names are capitalized; everything else is not.** A name's first letter
 tells the parser and the reader what kind of thing it is, which is what makes

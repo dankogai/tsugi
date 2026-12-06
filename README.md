@@ -276,6 +276,13 @@ and runs every golden test in `stage0/tests`.
   fields, `union Shape { Dot, Box(I64, I64) }` is one of its alternatives,
   and `enum Signal { Red, Yellow, Green }` is one of a list of names. An
   `enum` has `==`, `<`, `print` and use as a map key without being told
+- `typealias Path = [Point]` gives a type that exists another name, which
+  can be used wherever the type can
+- `Type.name` is the name of a type as `Bytes`: `I64.name` is `"Int64"`,
+  `[I64].name` is `"[Int64]"`, `[Bytes: I64].name` is `"[Bytes: Int64]"`.
+  It is the type's one name whatever it was asked by, so `Path.name` is
+  `"[Point]"`, and inside a generic function `T.name` is the name of what
+  `T` is there
 - unions with positional fields; nested, literal and wildcard patterns
 - arithmetic, comparison and short-circuit boolean operators
 - `say(x)` for anything with `Printable`; `Bytes` are written out as they are

@@ -69,8 +69,20 @@ struct ImplInfo {
 // been checked: the ones before it can be used there, the ones after cannot.
 struct GlobalInfo { ty: ast.Type, mut: Bool, ready: Bool }
 
+// `typealias Name = Type`. `ty` is what it stands for, once that has been
+// worked out; `busy` is true while it is, to catch one that names itself.
+struct AliasInfo {
+  name: Bytes,
+  mod: ast.Module,
+  pos: ast.Pos,
+  target: ast.TypeExpr,
+  ty: ast.Type? = None,
+  busy: Bool = false,
+}
+
 struct Info {
   adts: [Bytes: AdtInfo] = [:],
+  aliases: [Bytes: AliasInfo] = [:],
   ctors: [Bytes: CtorInfo] = [:],
   fns: [Bytes: FnSig] = [:],
   globals: [Bytes: GlobalInfo] = [:],
@@ -290,7 +302,7 @@ fn typeParams(tparams: [ast.TypeParam], info: Info, mod: ast.Module): [Bytes] {
   let names: [Bytes] = []
   for p in tparams {
     if ast.has(builtinTypes, p.name) ||
-      info.adts.has(ast.qualify(mod.name, p.name)) {
+      isType(info, ast.qualify(mod.name, p.name)) {
       ast.fail(p.pos, "type parameter `" ++ p.name ++ "` shadows a type")
     }
     if ast.has(names, p.name) {
@@ -411,6 +423,27 @@ fn resolveType(
   }
 }
 
+// Whether `full` is the name of a type or of another name for one.
+fn isType(info: Info, full: Bytes): Bool {
+  info.adts.has(full) || info.aliases.has(full)
+}
+
+// The type a `typealias` stands for.
+fn aliasType(info: Info, a: AliasInfo): ast.Type {
+  if let known = a.ty { return known }
+  if a.busy {
+    ast.fail(a.pos, "`" ++ a.name ++ "` is another name for itself")
+  }
+  a.busy = true
+  let outer = selfType
+  selfType = None
+  let ty = resolveType(info, a.mod, [], a.target)
+  a.ty = Some(ty)
+  selfType = outer
+  a.busy = false
+  ty
+}
+
 fn resolveNamed(
   info: Info,
   mod: ast.Module,
@@ -433,9 +466,21 @@ fn resolveNamed(
   let full = if std {
     "core." ++ name
   } else {
-    standard(mod, q, name, pos, fn(n) { info.adts.has(n) })
+    standard(mod, q, name, pos, fn(n) { isType(info, n) })
   }
   let shown = if qualified { full } else { name }
+  if !std && !(!qualified && ast.has(tparams, name)) {
+    if let alias = info.aliases[full] {
+      if args.count != 0 {
+        ast.fail(
+          pos,
+          "`" ++ shown ++ "` takes 0 type argument(s), found " ++
+            args.count.text(),
+        )
+      }
+      return aliasType(info, alias)
+    }
+  }
   var arity = 0
   var ty = ast.BytesTy
   if qualified || std {
@@ -601,6 +646,22 @@ fn declareTypes(program: ast.Program, info: Info) {
     }
     info.adts[d.name] = AdtInfo { name: d.name, pos: d.pos }
   }
+  for d in program.aliases {
+    if d.short == "String" { ast.fail(d.pos, noString) }
+    if let message = unsized(d.short) { ast.fail(d.pos, message) }
+    if ast.has(builtinTypes, d.short) {
+      ast.fail(d.pos, "`" ++ d.short ++ "` is a built-in type")
+    }
+    if isType(info, d.name) {
+      ast.fail(d.pos, "type `" ++ d.name ++ "` is defined twice")
+    }
+    info.aliases[d.name] = AliasInfo {
+      name: d.name,
+      mod: d.mod,
+      pos: d.pos,
+      target: d.target,
+    }
+  }
   for d in program.types {
     for p in d.tparams {
       if p.bounds.count > 0 {
@@ -609,6 +670,9 @@ fn declareTypes(program: ast.Program, info: Info) {
     }
     ast.sure(info.adts[d.name]).params = typeParams(d.tparams, info, d.mod)
   }
+  // Every type now has its name and its parameters, which is all that
+  // another name for one needs.
+  for a in info.aliases.values() { aliasType(info, a) }
   for d in program.types {
     let adt = ast.sure(info.adts[d.name])
     if d.isStruct {
@@ -665,7 +729,7 @@ fn declareTraits(program: ast.Program, info: Info) {
     if ast.has(builtinTypes, d.short) {
       ast.fail(d.pos, "`" ++ d.short ++ "` is a built-in type")
     }
-    if info.adts.has(d.name) || info.traits.has(d.name) {
+    if isType(info, d.name) || info.traits.has(d.name) {
       ast.fail(d.pos, "`" ++ d.name ++ "` is defined twice")
     }
     info.traits[d.name] = TraitInfo { name: d.name, short: d.short }
@@ -1423,8 +1487,14 @@ extend Checker {
       head = tyName
     } else {
       let info = .info
-      head = standard(.mod, q, tyName, pos, fn(n) { info.adts.has(n) })
-      if !.info.adts.has(head) {
+      head = standard(.mod, q, tyName, pos, fn(n) { isType(info, n) })
+      if let alias = info.aliases[head] {
+        // The functions of a type are found by any of its names.
+        head = ast.typeHead(aliasType(info, alias)) ?? ast.failAs(
+          namePos,
+          "`" ++ tyName ++ "` has no `" ++ name ++ "`",
+        )
+      } else if !.info.adts.has(head) {
         ast.fail(pos, "unknown type `" ++ tyName ++ "`")
       }
     }
@@ -1474,6 +1544,7 @@ extend Checker {
       ast.BoolExpr => ast.BoolTy,
       ast.FloatExpr => ast.FloatTy,
       ast.StrExpr => ast.BytesTy,
+      ast.TypeNameExpr => ast.BytesTy,
       ast.VarExpr(name: name) => .varExpr(e, name),
       ast.FieldExpr(e: base, name: name, namePos: namePos) => {
         .fieldExpr(e, base, name, namePos, hint)
@@ -1672,6 +1743,45 @@ extend Checker {
     .fnType(f, targs)
   }
 
+  // The type that `e` is, if it is one written where a value is expected:
+  // the name of a type, `[T]` or `[K: V]`. A name with type arguments, a
+  // `T?` and a function type cannot be written there; a `typealias` of one
+  // can.
+  fn typeWritten(self, e: ast.Expr): ast.TypeExpr? {
+    let pos = e.pos
+    match e.node {
+      ast.ArrayExpr(elems) => {
+        if elems.count != 1 { return None }
+        let elem = try .typeWritten(elems[0])
+        Some(ast.NamedType(pos: pos, name: "Array", args: [elem]))
+      }
+      ast.MapExpr(entries) => {
+        if entries.count != 1 { return None }
+        let key = try .typeWritten(entries[0].key)
+        let value = try .typeWritten(entries[0].value)
+        Some(ast.NamedType(
+          pos: pos,
+          name: "Map",
+          args: [key, value],
+          std: true,
+        ))
+      }
+      ast.CtorExpr(name: name, mod: q, args: args, std: std) => {
+        if args.count != 0 || std { return None }
+        let bare = !present(q)
+        let known = bare && (ast.has(.sig.tparams, name) ||
+          ast.has(builtinTypes, name) || present(unsized(name)))
+        if !known && !(bare && name == "Self") {
+          let info = .info
+          let full = standard(.mod, q, name, pos, fn(n) { isType(info, n) })
+          if !isType(info, full) { return None }
+        }
+        Some(ast.NamedType(pos: pos, name: name, mod: q))
+      }
+      _ => None,
+    }
+  }
+
   fn fieldExpr(
     self,
     e: ast.Expr,
@@ -1680,6 +1790,14 @@ extend Checker {
     namePos: ast.Pos,
     hint: ast.Type?,
   ): ast.Type {
+    // `Type.name` is the name of the type.
+    if name == "name" {
+      if let written = .typeWritten(base) {
+        let of = resolveType(.info, .mod, .sig.tparams, written)
+        e.node = ast.TypeNameExpr(of: of)
+        return ast.BytesTy
+      }
+    }
     if let g = .variable(e) {
       e.node = ast.FieldExpr(
         e: base,
@@ -1729,7 +1847,13 @@ extend Checker {
     q: Bytes?,
     fields: [ast.FieldInit],
   ): ast.Type {
-    let full = fullName(.mod, q, name, e.pos)
+    var full = fullName(.mod, q, name, e.pos)
+    if let alias = .info.aliases[full] {
+      match aliasType(.info, alias) {
+        ast.AdtTy(meant, _) => { full = meant }
+        _ => {}
+      }
+    }
     let adt = .info.adts[full] ?? ast.failAs(
       e.pos,
       "unknown type `" ++ name ++ "`",

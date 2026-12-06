@@ -734,6 +734,9 @@ extend Code {
         "(f64.reinterpret_i64 (i64.const " ++ bits ++ "))"
       }
       ast.StrExpr(value) => .em.stringLit(value),
+      ast.TypeNameExpr(of) => {
+        .em.stringLit(ast.showType(ast.subst(of, .w.env)))
+      }
       ast.StaticExpr => bug("the checker replaces `Type::name`"),
       ast.ForExpr => bug("the checker replaces `for`"),
       ast.TryExpr => bug("the checker replaces `try`"),

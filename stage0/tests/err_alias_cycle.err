@@ -1,0 +1,1 @@
+err_alias_cycle.tsugi:1:1: error: `A` is another name for itself

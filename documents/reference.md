@@ -20,7 +20,7 @@ gentler introduction read [tour.md](tour.md) first.
   `startsWith`, `readFile`, `HashTable`. The compiler does not insist, but
   every standard name follows it.
 
-- These words are reserved: `fn` `let` `var` `struct` `union` `enum` `type` `trait` `extend` `self` `for` `in`
+- These words are reserved: `fn` `let` `var` `struct` `union` `enum` `type` `typealias` `trait` `extend` `self` `for` `in`
   `import` `match` `if` `else` `while` `return` `break` `continue` `true` `false` `try`.
 
 ## Literals
@@ -89,6 +89,34 @@ passed where `fn(A): T` is expected. A `Unit` can be bound to a local
 variable, passed and stored like any other value; it implements
 `Equatable`, every one being equal to every other, and `Printable`, as
 `()`. `Unit` cannot be the name of a constructor.
+
+### The name of a type
+
+`Type.name` is the name of a type, as `Bytes`.
+
+| Written                 | Is                    |
+| ----------------------- | --------------------- |
+| `I64.name`, `Int64.name` | `Int64`              |
+| `F64.name`              | `Float64`             |
+| `Bool.name`, `Bytes.name`, `Unit.name` | `Bool`, `Bytes`, `Unit` |
+| `[I64].name`            | `[Int64]`             |
+| `[Bytes: I64].name`     | `[Bytes: Int64]`      |
+| `Point.name`            | `Point`               |
+| `shapes.Point.name`     | `shapes.Point`        |
+
+- It is the name error messages use: a type has one, however it was
+  written. A [type alias](#type-aliases) has the name of what it stands
+  for, so with `typealias Maybe = I64?`, `Maybe.name` is `Int64?`; one for
+  `Pair<Bytes, I64>` gives `Pair<Bytes, Int64>`, and one for
+  `fn(I64): Bool` gives `fn(Int64): Bool`.
+- Inside a generic function, `T.name` is the name of what `T` is in that
+  use of it, and `[T].name` of an array of them. `Self.name` works where
+  `Self` does.
+- Only a name, `[T]` and `[K: V]` can be written before `.name`. A type
+  with arguments, a `T?` and a function type are asked by way of an alias
+  or a type parameter.
+- On a value, `.name` is a field or a function as before: a type is meant
+  only when what is written is the name of one.
 
 `Bytes`, arrays and structs are **references**. Binding one to another name,
 passing it, or storing it does not copy it, and a store through one name is
@@ -170,8 +198,24 @@ is never shared. The expression can use what the top level of its file
 can: functions, constructors and top-level variables, but not other fields.
 When every field has a default, `Name()` builds the struct.
 
-The word `type` is reserved for giving an existing type another name, which
-is not in the language yet.
+### Type aliases
+
+```
+typealias Name = Type
+```
+
+Gives a type that exists another name. The two are one type: a value of
+either is a value of the other, what is declared for one is there for the
+other, and error messages use the type's own name.
+
+- `Type` is any type: `[Point]`, `[Bytes: I64]`, `I64?`,
+  `Pair<Bytes, I64>`, `fn(I64): Bool`, or another alias. It cannot be
+  defined by way of itself, and it takes no type parameters.
+- The name can be used wherever that of a type can: in a type, as
+  `Name { field: ... }` if it names a struct, as `Name::function()`, and
+  in `extend Name`. Other modules write `module.Name`.
+- It must differ from every type and trait of its module.
+- The word `type` is reserved but means nothing.
 
 ### Functions
 

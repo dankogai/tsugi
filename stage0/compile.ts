@@ -24,6 +24,7 @@ export function load(path: string, read: Read): Program {
   const root = path.slice(dir.length).replace(/\.tsugi$/, "");
   const program: Program = {
     types: [],
+    aliases: [],
     fns: [],
     globals: [],
     traits: [],
@@ -35,6 +36,7 @@ export function load(path: string, read: Read): Program {
   function add(file: string, mod: string, src: string) {
     const parsed = parse(lex(src, file), mod);
     program.types.push(...parsed.types);
+    program.aliases.push(...parsed.aliases);
     program.fns.push(...parsed.fns);
     program.traits.push(...parsed.traits);
     program.impls.push(...parsed.impls);

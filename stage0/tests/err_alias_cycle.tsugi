@@ -1,0 +1,3 @@
+typealias A = B?
+typealias B = [Bytes: A]
+fn main() { }

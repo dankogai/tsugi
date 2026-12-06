@@ -191,6 +191,17 @@ inference variable that unifies with anything and, if nothing claims it,
 quietly becomes `Unit`. A block that ends in one takes that type, which is
 how `if c { return 1 } else { 2 }` type-checks.
 
+**Aliases and the names of types.** A `typealias` is gone once types
+are resolved: `resolveType` gives the type it stands for, worked out once
+all types have their names and parameters, and nothing after the checker
+knows the alias was there. `Type.name` is written as a field of a value,
+so the parser needs no notion of a type in an expression: the checker
+looks at what stands before `.name`, and if that is the name of a type,
+or `[T]` or `[K: V]` of such, it reads it as a type and leaves a
+`typename` node holding it. The emitter writes the name out as a string
+literal for each copy of a generic function, after putting the copy's
+types in place of its parameters.
+
 **Captures.** Each binding records how many lambdas deep it was made. Looking
 up a variable from deeper inside records it as a capture of every lambda in
 between.

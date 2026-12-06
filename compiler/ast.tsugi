@@ -272,6 +272,9 @@ union Node {
   // The 64 bits of the number, as a decimal integer.
   FloatExpr(bits: Bytes),
   StrExpr(value: Bytes),
+  // `Type.name`, made by the checker: the name of the type `of`, which
+  // inside a generic function may be one of its type parameters.
+  TypeNameExpr(of: Type),
   // A variable is a local, by the name `local` that is unique within its
   // function; or a top-level function used as a value, `function`, at the
   // type arguments `targs`; or a top-level `let` or `var`, `global`. The
@@ -404,6 +407,16 @@ struct TypeDecl {
   ctors: [CtorDecl] = [],
 }
 
+// `typealias Name = Type`: another name for a type that exists. `name` is
+// the full name and `short` the name as written.
+struct AliasDecl {
+  name: Bytes,
+  short: Bytes,
+  mod: Module,
+  pos: Pos,
+  target: TypeExpr,
+}
+
 // `T` or `T: Printable + Equatable`; bounds name the traits `T` must have.
 struct TypeParam { name: Bytes, pos: Pos, bounds: [TraitRef] }
 
@@ -478,6 +491,7 @@ struct Import { name: Bytes, pos: Pos }
 // What one file parses to, and what all of a program's files add up to.
 struct Program {
   types: [TypeDecl] = [],
+  aliases: [AliasDecl] = [],
   fns: [FnDecl] = [],
   globals: [GlobalDecl] = [],
   traits: [TraitDecl] = [],

@@ -474,7 +474,14 @@ extend Assembler {
   fn typeDef(self, out: [I64], form: Sexp) {
     let body = items(form)[2]
     if head(body) != "sub" {
+      let start = out.count
       .compType(out, body)
+      // A function written with its parameters and results, and no type,
+      // has the first type of that shape, a named one included.
+      if head(body) == "func" {
+        let key = bytes(out.slice(start, out.count))
+        if !.sigs.has(key) { .sigs[key] = .typeIndex(items(form)[1]) }
+      }
       return
     }
     let xs = items(body)

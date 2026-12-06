@@ -181,6 +181,9 @@ export type Expr =
     // bits: the IEEE 754 binary64 pattern, as a signed decimal integer
     | { k: "float"; bits: string }
     | { k: "str"; value: string }
+    // `Type.name`, made by the checker: the name of the type `of`, which
+    // inside a generic function may be one of its type parameters.
+    | { k: "typename"; of: Type }
     // A variable is either a local or, when `fn` is set by the checker, a
     // top-level function used as a value at type arguments `targs`.
     // When `global` is set instead, it is a top-level `let` or `var`, by its
@@ -323,6 +326,14 @@ export type TypeDecl = {
   tparams: TypeParam[];
   ctors: CtorDecl[];
 };
+// `typealias Name = Type`: another name for a type that exists.
+export type AliasDecl = {
+  name: string; // full name
+  short: string; // as written
+  mod: Module;
+  pos: Pos;
+  target: TypeExpr;
+};
 // `T` or `T: Show + Eq`; bounds name the traits `T` must implement.
 export type TypeParam = { name: string; pos: Pos; bounds: TraitRef[] };
 export type TraitRef = { name: string; mod?: string; pos: Pos };
@@ -396,6 +407,7 @@ export type Import = { name: string; pos: Pos };
 // What one file parses to, and what all of a program's files add up to.
 export type Program = {
   types: TypeDecl[];
+  aliases: AliasDecl[];
   fns: FnDecl[];
   globals: GlobalDecl[];
   traits: TraitDecl[];

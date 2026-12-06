@@ -1,0 +1,1 @@
+err_alias_self_type.tsugi:1:16: error: `Self` only means something inside a trait or an extension

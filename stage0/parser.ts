@@ -1,4 +1,5 @@
 import {
+  type AliasDecl,
   type Arm,
   type CtorDecl,
   type Expr,
@@ -297,6 +298,25 @@ export function parse(toks: Tok[], modName: string): Program {
     }
     op("}");
     return { mod, pos, tparams, trait, target, methods, globals };
+  }
+
+  // `typealias Name = Type` gives a type that exists another name.
+  function aliasDecl(): AliasDecl {
+    const pos = toks[i++].pos;
+    const name = expect("upper", undefined, "a name for the type");
+    if (at("op", "<")) {
+      fail(toks[i].pos, "a `typealias` takes no type parameters");
+    }
+    op("=");
+    const target = typeExpr();
+    end();
+    return {
+      name: qualify(modName, name.text),
+      short: name.text,
+      mod,
+      pos,
+      target,
+    };
   }
 
   // `struct Name { field: Type, ... }` has all of its fields at once;
@@ -895,6 +915,7 @@ export function parse(toks: Tok[], modName: string): Program {
 
   const program: Program = {
     types: [],
+    aliases: [],
     fns: [],
     globals: [],
     traits: [],
@@ -912,11 +933,12 @@ export function parse(toks: Tok[], modName: string): Program {
       }
     } else if (at("kw", "struct") || at("kw", "union") || at("kw", "enum")) {
       program.types.push(typeDecl());
-    } else if (at("kw", "type")) {
+    } else if (at("kw", "typealias")) program.aliases.push(aliasDecl());
+    else if (at("kw", "type")) {
       fail(
         toks[i].pos,
-        "`type` is kept for naming an existing type; declare a new one " +
-          "with `struct`, `union` or `enum`",
+        "there is no `type`: name an existing type with `typealias`, or " +
+          "declare a new one with `struct`, `union` or `enum`",
       );
     } else if (at("kw", "trait")) program.traits.push(traitDecl());
     else if (at("kw", "extend")) program.impls.push(implDecl());
@@ -926,8 +948,8 @@ export function parse(toks: Tok[], modName: string): Program {
     } else {
       fail(
         toks[i].pos,
-        "expected `fn`, `struct`, `union`, `enum`, `trait`, `extend`, `let`, " +
-          "`var` or `import`, " +
+        "expected `fn`, `struct`, `union`, `enum`, `typealias`, `trait`, " +
+          "`extend`, `let`, `var` or `import`, " +
           "found " + describe(toks[i]),
       );
     }

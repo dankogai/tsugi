@@ -1,0 +1,2 @@
+typealias N = Nope
+fn main() { }

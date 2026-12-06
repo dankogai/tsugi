@@ -84,8 +84,19 @@ export type ImplInfo = {
 // A top-level `let` or `var`. `ready` is false until its initializer has
 // been checked: the ones before it can be used there, the ones after cannot.
 export type GlobalInfo = { ty: Type; mut: boolean; ready: boolean };
+// `typealias Name = Type`. `ty` is what it stands for, once that has been
+// worked out; `busy` is true while it is, to catch one that names itself.
+export type AliasInfo = {
+  name: string;
+  mod: Module;
+  pos: Pos;
+  target: TypeExpr;
+  ty?: Type;
+  busy: boolean;
+};
 export type Info = {
   adts: Map<string, AdtInfo>;
+  aliases: Map<string, AliasInfo>;
   ctors: Map<string, CtorInfo>;
   fns: Map<string, FnSig>;
   globals: Map<string, GlobalInfo>;
@@ -244,7 +255,8 @@ function typeParams(tparams: TypeParam[], info: Info, mod: Module): string[] {
   for (const p of tparams) {
     if (
       BUILTIN_TYPES.includes(p.name) ||
-      info.adts.has(qualify(mod.name, p.name))
+      info.adts.has(qualify(mod.name, p.name)) ||
+      info.aliases.has(qualify(mod.name, p.name))
     ) {
       fail(p.pos, "type parameter `" + p.name + "` shadows a type");
     }
@@ -319,6 +331,26 @@ function boundsOf(tparams: TypeParam[], info: Info, mod: Module): string[][] {
   return tparams.map((p) => p.bounds.map((b) => traitName(info, mod, b)));
 }
 
+// Whether `full` is the name of a type or of another name for one.
+function isType(info: Info, full: string): boolean {
+  return info.adts.has(full) || info.aliases.has(full);
+}
+
+// The type a `typealias` stands for.
+function aliasType(info: Info, a: AliasInfo): Type {
+  if (a.ty !== undefined) return a.ty;
+  if (a.busy) {
+    fail(a.pos, "`" + a.name + "` is another name for itself");
+  }
+  a.busy = true;
+  const outer = selfType;
+  selfType = undefined;
+  a.ty = resolveType(info, a.mod, [], a.target);
+  selfType = outer;
+  a.busy = false;
+  return a.ty;
+}
+
 function resolveType(
   info: Info,
   mod: Module,
@@ -343,8 +375,20 @@ function resolveType(
   }
   const full = t.std
     ? "core." + t.name
-    : standard(mod, t.mod, t.name, t.pos, (n) => info.adts.has(n));
+    : standard(mod, t.mod, t.name, t.pos, (n) => isType(info, n));
   const shown = t.mod === undefined ? t.name : full;
+  const alias = t.std || (t.mod === undefined && tparams.includes(t.name))
+    ? undefined
+    : info.aliases.get(full);
+  if (alias !== undefined) {
+    if (t.args.length !== 0) {
+      fail(
+        t.pos,
+        "`" + shown + "` takes 0 type argument(s), found " + t.args.length,
+      );
+    }
+    return aliasType(info, alias);
+  }
   if (t.mod !== undefined || t.std) {
     const adt = info.adts.get(full);
     if (adt === undefined) fail(t.pos, "unknown type `" + full + "`");
@@ -385,6 +429,7 @@ export function check(program: Program): Info {
   selfType = undefined;
   const info: Info = {
     adts: new Map(),
+    aliases: new Map(),
     ctors: new Map(),
     fns: new Map(),
     globals: new Map(),
@@ -404,6 +449,23 @@ export function check(program: Program): Info {
     }
     info.adts.set(d.name, { name: d.name, pos: d.pos, params: [], ctors: [] });
   }
+  for (const d of program.aliases) {
+    if (d.short === "String") fail(d.pos, NO_STRING);
+    if (UNSIZED[d.short] !== undefined) fail(d.pos, UNSIZED[d.short]);
+    if (BUILTIN_TYPES.includes(d.short)) {
+      fail(d.pos, "`" + d.short + "` is a built-in type");
+    }
+    if (isType(info, d.name)) {
+      fail(d.pos, "type `" + d.name + "` is defined twice");
+    }
+    info.aliases.set(d.name, {
+      name: d.name,
+      mod: d.mod,
+      pos: d.pos,
+      target: d.target,
+      busy: false,
+    });
+  }
   for (const d of program.types) {
     for (const p of d.tparams) {
       if (p.bounds.length > 0) {
@@ -412,6 +474,9 @@ export function check(program: Program): Info {
     }
     info.adts.get(d.name)!.params = typeParams(d.tparams, info, d.mod);
   }
+  // Every type now has its name and its parameters, which is all that
+  // another name for one needs.
+  for (const a of info.aliases.values()) aliasType(info, a);
   for (const d of program.types) {
     const adt = info.adts.get(d.name)!;
     if (d.fields !== undefined) {
@@ -464,7 +529,7 @@ export function check(program: Program): Info {
     if (BUILTIN_TYPES.includes(d.short)) {
       fail(d.pos, "`" + d.short + "` is a built-in type");
     }
-    if (info.adts.has(d.name) || info.traits.has(d.name)) {
+    if (isType(info, d.name) || info.traits.has(d.name)) {
       fail(d.pos, "`" + d.name + "` is defined twice");
     }
     info.traits.set(d.name, { name: d.name, short: d.short, methods: [] });
@@ -1133,8 +1198,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     ) {
       head = e.tyName;
     } else {
-      head = standard(mod, e.mod, e.tyName, e.pos, (n) => info.adts.has(n));
-      if (!info.adts.has(head)) {
+      head = standard(mod, e.mod, e.tyName, e.pos, (n) => isType(info, n));
+      const alias = info.aliases.get(head);
+      if (alias !== undefined) {
+        // The functions of a type are found by any of its names.
+        head = typeHead(aliasType(info, alias)) ??
+          fail(e.namePos, "`" + e.tyName + "` has no `" + e.name + "`");
+      } else if (!info.adts.has(head)) {
         fail(e.pos, "unknown type `" + e.tyName + "`");
       }
     }
@@ -1142,6 +1212,39 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (info.globals.has(full)) return { global: full };
     if (info.fns.has(full)) return { fn: full };
     return fail(e.namePos, "`" + e.tyName + "` has no `" + e.name + "`");
+  }
+
+  // The type that `e` is, if it is one written where a value is expected:
+  // the name of a type, `[T]` or `[K: V]`. A name with type arguments, a
+  // `T?` and a function type cannot be written there; a `typealias` of one
+  // can.
+  function typeWritten(e: Expr): TypeExpr | undefined {
+    const pos = e.pos;
+    if (e.k === "array" && e.elems.length === 1) {
+      const elem = typeWritten(e.elems[0]);
+      if (elem === undefined) return undefined;
+      return { k: "name", pos, name: "Array", args: [elem] };
+    }
+    if (e.k === "map" && e.entries.length === 1) {
+      const key = typeWritten(e.entries[0].key);
+      const value = typeWritten(e.entries[0].value);
+      if (key === undefined || value === undefined) return undefined;
+      return { k: "name", pos, name: "Map", args: [key, value], std: true };
+    }
+    if (e.k !== "ctor" || e.args.length !== 0 || e.std) return undefined;
+    const known = e.mod === undefined &&
+      (sig.tparams.includes(e.name) || BUILTIN_TYPES.includes(e.name) ||
+        UNSIZED[e.name] !== undefined);
+    if (
+      !known && !(e.mod === undefined && e.name === "Self") &&
+      !isType(
+        info,
+        standard(mod, e.mod, e.name, e.pos, (n) => isType(info, n)),
+      )
+    ) {
+      return undefined;
+    }
+    return { k: "name", pos, name: e.name, mod: e.mod, args: [] };
   }
 
   // What core's functions on maps ask of the key type.
@@ -1202,6 +1305,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "float":
         return FLOAT;
       case "str":
+      case "typename":
         return BYTES;
       case "var": {
         const b = lookup(e.name);
@@ -1226,6 +1330,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return fnType(f, targs);
       }
       case "field": {
+        // `Type.name` is the name of the type.
+        if (e.name === "name") {
+          const written = typeWritten(e.e);
+          if (written !== undefined) {
+            const of = resolveType(info, mod, sig.tparams, written);
+            Object.assign(e, { k: "typename", of });
+            return BYTES;
+          }
+        }
         const g = variable(e);
         if (g !== undefined) {
           e.global = g;
@@ -1275,7 +1388,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return fnType(f, targs);
       }
       case "record": {
-        const full = fullName(mod, e.mod, e.name, e.pos);
+        const named = fullName(mod, e.mod, e.name, e.pos);
+        const alias = info.aliases.get(named);
+        const meant = alias === undefined ? undefined : aliasType(info, alias);
+        const full = meant?.k === "adt" ? meant.name : named;
         const adt = info.adts.get(full);
         if (adt === undefined) fail(e.pos, "unknown type `" + e.name + "`");
         const decl = adt.fields;

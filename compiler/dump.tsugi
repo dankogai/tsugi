@@ -147,6 +147,9 @@ fn expr(e: ast.Expr, depth: I64, label: Bytes) {
     ast.BoolExpr(value) => head(e, depth, label, "bool", " " ++ value.text()),
     ast.FloatExpr(bits) => head(e, depth, label, "float", " " ++ bits),
     ast.StrExpr(value) => head(e, depth, label, "str", " " ++ hex(value)),
+    ast.TypeNameExpr(of) => {
+      head(e, depth, label, "typename", " " ++ ast.showType(of))
+    }
     ast.VarExpr(name, local, function, targs, global) => {
       head(e, depth, label, "var", " " ++ name ++ note("local", local) ++
         note("fn", function) ++ typeArgs(targs) ++ note("global", global))
@@ -307,6 +310,10 @@ fn typeDecl(t: ast.TypeDecl) {
 fn program(p: ast.Program) {
   for i in p.imports { line(0, "import " ++ i.name ++ " " ++ at(i.pos)) }
   for t in p.types { typeDecl(t) }
+  for a in p.aliases {
+    line(0, "typealias " ++ a.name ++ " " ++ a.short ++ " " ++ at(a.pos))
+    typeExpr(a.target, 1, "")
+  }
   for f in p.fns { fnDecl(f, 0) }
   for g in p.globals {
     let word = if g.mut { " var" } else { " let" }

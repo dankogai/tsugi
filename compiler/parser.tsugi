@@ -364,6 +364,25 @@ extend Parser {
     }
   }
 
+  // `typealias Name = Type` gives a type that exists another name.
+  fn aliasDecl(self): ast.AliasDecl {
+    let pos = .next().pos
+    let name = .expect(lexer.Upper, "a name for the type")
+    if .isOp("<") {
+      ast.fail(.tok().pos, "a `typealias` takes no type parameters")
+    }
+    .op("=")
+    let target = .typeExpr()
+    .end()
+    ast.AliasDecl {
+      name: ast.qualify(.modName, name.text),
+      short: name.text,
+      mod: .mod,
+      pos: pos,
+      target: target,
+    }
+  }
+
   // `struct Name { field: Type, ... }` has all of its fields at once;
   // `union Name { A, B(Type), ... }` is one of its alternatives; and
   // `enum Name { A, B, ... }` is a union whose alternatives hold nothing,
@@ -1019,11 +1038,13 @@ extend Parser {
         }
       } else if .isKw("struct") || .isKw("union") || .isKw("enum") {
         .program.types.push(.typeDecl())
+      } else if .isKw("typealias") {
+        .program.aliases.push(.aliasDecl())
       } else if .isKw("type") {
         ast.fail(
           .tok().pos,
-          "`type` is kept for naming an existing type; declare a new one " ++
-            "with `struct`, `union` or `enum`",
+          "there is no `type`: name an existing type with `typealias`, or " ++
+            "declare a new one with `struct`, `union` or `enum`",
         )
       } else if .isKw("trait") {
         .program.traits.push(.traitDecl())
@@ -1036,8 +1057,8 @@ extend Parser {
       } else {
         ast.fail(
           .tok().pos,
-          "expected `fn`, `struct`, `union`, `enum`, `trait`, `extend`, " ++
-            "`let`, `var` or `import`, found " ++ describe(.tok()),
+          "expected `fn`, `struct`, `union`, `enum`, `typealias`, `trait`, " ++
+            "`extend`, `let`, `var` or `import`, found " ++ describe(.tok()),
         )
       }
     }

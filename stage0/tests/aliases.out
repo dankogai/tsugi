@@ -1,0 +1,50 @@
+6
+12
+[a: [1, 2, 3]]
+k=7
+s=1
+3
+0
+Some(42)
+2
+Int64
+Int64
+Float64
+Bool
+Bytes
+Unit
+[Int64]
+[[Bytes]]
+[Bytes: Int64]
+[Bytes: [Int64: Bool]]
+Tree
+Color
+shapes.Point
+[shapes.Point]
+Int64
+Bytes
+[Int64]
+[Bytes: [Int64]]
+Int64?
+Pair<Bytes, Int64>
+fn(Int64): Int64
+fn(Bytes)
+shapes.Point
+Pair<Bytes, Int64>
+Result<Unit, Bytes>
+[shapes.Point]
+[Int64?]
+true
+Int64
+Bytes
+[Float64]
+Color?
+Pair<Bytes, Int64>
+fn([Int64]): Int64
+Unit
+[Bool] and Tree
+[Bytes] of Bytes
+Pair<Bytes, Int64>
+Pair<Int64, Float64>
+a field
+5

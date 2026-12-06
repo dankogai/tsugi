@@ -1,0 +1,2 @@
+typealias Bytes = [I64]
+fn main() { }

@@ -1,0 +1,118 @@
+// `typealias`, another name for a type, and `Type.name`, the name of a
+// type, which is the same whatever name it was asked by.
+import shapes
+
+struct Pair<A, B> { first: A, second: B }
+
+union Tree { Leaf, Node(Tree, I64, Tree) }
+
+enum Color { Red, Green }
+
+typealias Count = I64
+typealias Text = Bytes
+typealias Counts = [Count]
+typealias Index = [Text: Counts]
+typealias Maybe = Count?
+typealias Entry = Pair<Text, Count>
+typealias Step = fn(Count): Count
+typealias Check = fn(Text)
+typealias Dot = shapes.Point
+typealias Same = Entry
+typealias Outcome = Result<Unit, Text>
+
+// An alias is the type itself: what is declared by one name is used by
+// the other.
+fn total(xs: Counts): Count {
+  var sum: I64 = 0
+  for x in xs { sum += x }
+  sum
+}
+
+fn twice(f: Step, n: Count): I64 { f(f(n)) }
+
+fn nameOf<T>(x: T): Bytes { T.name }
+
+fn names<A, B>(p: Pair<A, B>): Text { A.name ++ " and " ++ B.name }
+
+fn elements<T>(xs: [T]): Bytes { [T].name ++ " of " ++ T.name }
+
+extend Entry: Printable {
+  fn text(self): Bytes { .first ++ "=" ++ .second.text() }
+}
+
+extend Pair<A, B> {
+  fn kind(self): Bytes { Self.name }
+}
+
+fn main() {
+  let n: Count = 3
+  let xs: Counts = [1, 2, n]
+  say(total(xs))
+  say(twice(fn(k) { k * 2 }, n))
+  let index: Index = ["a": xs]
+  say(index)
+  let e: Entry = Pair { first: "k", second: 7 }
+  say(e)
+  // A struct is made, and the functions of a type are found, by any of
+  // its names.
+  let same = Same { first: "s", second: 1 }
+  say(same)
+  let d = Dot { x: 1, y: 2 }
+  say(d.x + d.y)
+  say(Dot::origin().x)
+  say(Count::parse("42"))
+  let path: shapes.Path = [d, shapes.Point::origin()]
+  say(path.count)
+
+  // The names of types.
+  say(I64.name)
+  say(Int64.name)
+  say(F64.name)
+  say(Bool.name)
+  say(Bytes.name)
+  say(Unit.name)
+  say([I64].name)
+  say([[Bytes]].name)
+  say([Bytes: I64].name)
+  say([Bytes: [I64: Bool]].name)
+  say(Tree.name)
+  say(Color.name)
+  say(shapes.Point.name)
+  say([shapes.Point].name)
+
+  // An alias has the name of what it stands for.
+  say(Count.name)
+  say(Text.name)
+  say(Counts.name)
+  say(Index.name)
+  say(Maybe.name)
+  say(Entry.name)
+  say(Step.name)
+  say(Check.name)
+  say(Dot.name)
+  say(Same.name)
+  say(Outcome.name)
+  say(shapes.Path.name)
+  say([Maybe].name)
+  say(Count.name == I64.name)
+
+  // Inside a generic function, the name of what the parameter is.
+  say(nameOf(1))
+  say(nameOf("text"))
+  say(nameOf([1.5]))
+  say(nameOf(Some(Red)))
+  say(nameOf(e))
+  say(nameOf(total))
+  say(nameOf(()))
+  say(names(Pair { first: [true], second: Leaf }))
+  say(elements(["a"]))
+  say(e.kind())
+  say(Pair { first: 1, second: 2.5 }.kind())
+
+  // A value is not a type: this is a field, as ever.
+  let named = Named { name: "a field" }
+  say(named.name)
+  say(I64.name.count)
+}
+
+struct Named { name: Bytes }

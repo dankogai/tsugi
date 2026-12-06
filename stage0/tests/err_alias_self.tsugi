@@ -1,0 +1,2 @@
+typealias Loop = [Loop]
+fn main() { }

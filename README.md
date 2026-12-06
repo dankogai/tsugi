@@ -277,7 +277,8 @@ and runs every golden test in `stage0/tests`.
   and `enum Signal { Red, Yellow, Green }` is one of a list of names. An
   `enum` has `==`, `<`, `print` and use as a map key without being told
 - `typealias Path = [Point]` gives a type that exists another name, which
-  can be used wherever the type can
+  can be used wherever the type can; with type parameters,
+  `typealias Try<T> = Result<T, Bytes>` names one type for each `T`
 - `Type.name` is the name of a type as `Bytes`: `I64.name` is `"Int64"`,
   `[I64].name` is `"[Int64]"`, `[Bytes: I64].name` is `"[Bytes: Int64]"`.
   It is the type's one name whatever it was asked by, so `Path.name` is

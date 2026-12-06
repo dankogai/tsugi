@@ -300,13 +300,12 @@ export function parse(toks: Tok[], modName: string): Program {
     return { mod, pos, tparams, trait, target, methods, globals };
   }
 
-  // `typealias Name = Type` gives a type that exists another name.
+  // `typealias Name = Type` gives a type that exists another name, and
+  // `typealias Name<T> = Type` one to each type that `Type` is for some `T`.
   function aliasDecl(): AliasDecl {
     const pos = toks[i++].pos;
     const name = expect("upper", undefined, "a name for the type");
-    if (at("op", "<")) {
-      fail(toks[i].pos, "a `typealias` takes no type parameters");
-    }
+    const tparams = typeParams();
     op("=");
     const target = typeExpr();
     end();
@@ -315,6 +314,7 @@ export function parse(toks: Tok[], modName: string): Program {
       short: name.text,
       mod,
       pos,
+      tparams,
       target,
     };
   }

@@ -202,6 +202,7 @@ When every field has a default, `Name()` builds the struct.
 
 ```
 typealias Name = Type
+typealias Name<T, ...> = Type
 ```
 
 Gives a type that exists another name. The two are one type: a value of
@@ -210,10 +211,22 @@ other, and error messages use the type's own name.
 
 - `Type` is any type: `[Point]`, `[Bytes: I64]`, `I64?`,
   `Pair<Bytes, I64>`, `fn(I64): Bool`, or another alias. It cannot be
-  defined by way of itself, and it takes no type parameters.
+  defined by way of itself.
+- With type parameters, the name stands for one type for each choice of
+  them: after `typealias Try<T> = Result<T, Bytes>`, `Try<I64>` is
+  `Result<Int64, Bytes>`. It is always written with all of its arguments.
+  The parameters cannot have bounds, need not all be used, and may come
+  in any order on the right: `typealias Swapped<A, B> = Pair<B, A>`.
 - The name can be used wherever that of a type can: in a type, as
   `Name { field: ... }` if it names a struct, as `Name::function()`, and
-  in `extend Name`. Other modules write `module.Name`.
+  in `extend Name`. Other modules write `module.Name`. A struct made by
+  an alias has the types the alias gives it: with
+  `typealias Named<V> = Pair<Bytes, V>`, the `first` of
+  `Named { first: ..., second: ... }` must be `Bytes`.
+- An extension is for a type whatever its arguments, so one written by an
+  alias must stand for just that: `extend Duo<A, B>` after
+  `typealias Duo<A, B> = Pair<A, B>`, but not `extend Entry` after
+  `typealias Entry = Pair<Bytes, I64>`.
 - It must differ from every type and trait of its module.
 - The word `type` is reserved but means nothing.
 

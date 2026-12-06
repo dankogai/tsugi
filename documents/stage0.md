@@ -193,7 +193,8 @@ how `if c { return 1 } else { 2 }` type-checks.
 
 **Aliases and the names of types.** A `typealias` is gone once types
 are resolved: `resolveType` gives the type it stands for, worked out once
-all types have their names and parameters, and nothing after the checker
+all types have their names and parameters, with the arguments it is given
+put in place of its own parameters, and nothing after the checker
 knows the alias was there. `Type.name` is written as a field of a value,
 so the parser needs no notion of a type in an expression: the checker
 looks at what stands before `.name`, and if that is the name of a type,

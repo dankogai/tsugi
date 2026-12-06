@@ -407,13 +407,15 @@ struct TypeDecl {
   ctors: [CtorDecl] = [],
 }
 
-// `typealias Name = Type`: another name for a type that exists. `name` is
+// `typealias Name = Type` or `typealias Name<T> = Type`: another name for
+// a type that exists, or for one of several according to `T`. `name` is
 // the full name and `short` the name as written.
 struct AliasDecl {
   name: Bytes,
   short: Bytes,
   mod: Module,
   pos: Pos,
+  tparams: [TypeParam],
   target: TypeExpr,
 }
 

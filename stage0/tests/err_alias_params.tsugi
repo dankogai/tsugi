@@ -1,2 +1,0 @@
-typealias Box<T> = [T]
-fn main() { }

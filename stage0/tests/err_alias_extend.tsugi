@@ -1,0 +1,6 @@
+struct Pair<A, B> { first: A, second: B }
+typealias Entry = Pair<Bytes, I64>
+extend Entry {
+  fn key(self): Bytes { .first }
+}
+fn main() { }

@@ -1,0 +1,2 @@
+typealias Shown<T: Printable> = [T]
+fn main() { }

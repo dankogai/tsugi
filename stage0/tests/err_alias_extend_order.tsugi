@@ -1,0 +1,6 @@
+struct Pair<A, B> { first: A, second: B }
+typealias Swapped<A, B> = Pair<B, A>
+extend Swapped<A, B> {
+  fn key(self): B { .first }
+}
+fn main() { }

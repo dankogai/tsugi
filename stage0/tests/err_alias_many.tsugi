@@ -1,0 +1,3 @@
+typealias Pairs<T> = [[T]]
+fn f(x: Pairs<I64, Bool>) { }
+fn main() { }

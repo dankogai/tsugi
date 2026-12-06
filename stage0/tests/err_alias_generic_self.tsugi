@@ -1,0 +1,2 @@
+typealias Deep<T> = [Deep<T>]
+fn main() { }

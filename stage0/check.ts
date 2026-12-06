@@ -84,12 +84,14 @@ export type ImplInfo = {
 // A top-level `let` or `var`. `ready` is false until its initializer has
 // been checked: the ones before it can be used there, the ones after cannot.
 export type GlobalInfo = { ty: Type; mut: boolean; ready: boolean };
-// `typealias Name = Type`. `ty` is what it stands for, once that has been
-// worked out; `busy` is true while it is, to catch one that names itself.
+// `typealias Name<T> = Type`. `ty` is what it stands for, in terms of its
+// `params`, once that has been worked out; `busy` is true while it is, to
+// catch one that names itself.
 export type AliasInfo = {
   name: string;
   mod: Module;
   pos: Pos;
+  params: string[];
   target: TypeExpr;
   ty?: Type;
   busy: boolean;
@@ -345,7 +347,7 @@ function aliasType(info: Info, a: AliasInfo): Type {
   a.busy = true;
   const outer = selfType;
   selfType = undefined;
-  a.ty = resolveType(info, a.mod, [], a.target);
+  a.ty = resolveType(info, a.mod, a.params, a.target);
   selfType = outer;
   a.busy = false;
   return a.ty;
@@ -381,13 +383,15 @@ function resolveType(
     ? undefined
     : info.aliases.get(full);
   if (alias !== undefined) {
-    if (t.args.length !== 0) {
+    if (t.args.length !== alias.params.length) {
       fail(
         t.pos,
-        "`" + shown + "` takes 0 type argument(s), found " + t.args.length,
+        "`" + shown + "` takes " + alias.params.length +
+          " type argument(s), found " + t.args.length,
       );
     }
-    return aliasType(info, alias);
+    const args = t.args.map((a) => resolveType(info, mod, tparams, a));
+    return subst(aliasType(info, alias), bind(alias.params, args));
   }
   if (t.mod !== undefined || t.std) {
     const adt = info.adts.get(full);
@@ -462,6 +466,7 @@ export function check(program: Program): Info {
       name: d.name,
       mod: d.mod,
       pos: d.pos,
+      params: [],
       target: d.target,
       busy: false,
     });
@@ -473,6 +478,14 @@ export function check(program: Program): Info {
       }
     }
     info.adts.get(d.name)!.params = typeParams(d.tparams, info, d.mod);
+  }
+  for (const d of program.aliases) {
+    for (const p of d.tparams) {
+      if (p.bounds.length > 0) {
+        fail(p.bounds[0].pos, "a type's parameters cannot have bounds");
+      }
+    }
+    info.aliases.get(d.name)!.params = typeParams(d.tparams, info, d.mod);
   }
   // Every type now has its name and its parameters, which is all that
   // another name for one needs.
@@ -592,6 +605,22 @@ export function check(program: Program): Info {
     }
     const shown = head.startsWith("core.") ? head.slice(5) : head;
     // The type's arguments are the extension's type parameters, in order.
+    // Written out they always are; by another name they may not be.
+    const given = target.k === "adt"
+      ? target.args
+      : target.k === "array"
+      ? [target.elem]
+      : [];
+    if (
+      given.length !== tparams.length ||
+      given.some((a, n) => a.k !== "param" || a.name !== tparams[n])
+    ) {
+      fail(
+        d.target.pos,
+        "an extension is for every `" + shown + "`, and this is only for `" +
+          showType(target) + "`",
+      );
+    }
     const args = tparams;
     let trait: string | undefined = undefined;
     let impl: ImplInfo | undefined = undefined;
@@ -1389,8 +1418,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       case "record": {
         const named = fullName(mod, e.mod, e.name, e.pos);
+        // By another name, the struct is the one that name stands for, at
+        // the types it gives it.
         const alias = info.aliases.get(named);
-        const meant = alias === undefined ? undefined : aliasType(info, alias);
+        const meant = alias === undefined ? undefined : subst(
+          aliasType(info, alias),
+          bind(alias.params, alias.params.map(fresh)),
+        );
         const full = meant?.k === "adt" ? meant.name : named;
         const adt = info.adts.get(full);
         if (adt === undefined) fail(e.pos, "unknown type `" + e.name + "`");
@@ -1399,6 +1433,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           fail(e.pos, "`" + e.name + "` is not a record type");
         }
         const targs = adt.params.map(fresh);
+        if (meant !== undefined) {
+          unify({ k: "adt", name: full, args: targs }, meant);
+        }
         const env = bind(adt.params, targs);
         const seen: string[] = [];
         for (const init of e.fields) {

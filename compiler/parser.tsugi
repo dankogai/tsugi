@@ -364,13 +364,12 @@ extend Parser {
     }
   }
 
-  // `typealias Name = Type` gives a type that exists another name.
+  // `typealias Name = Type` gives a type that exists another name, and
+  // `typealias Name<T> = Type` one to each type that `Type` is for some `T`.
   fn aliasDecl(self): ast.AliasDecl {
     let pos = .next().pos
     let name = .expect(lexer.Upper, "a name for the type")
-    if .isOp("<") {
-      ast.fail(.tok().pos, "a `typealias` takes no type parameters")
-    }
+    let tparams = .typeParams()
     .op("=")
     let target = .typeExpr()
     .end()
@@ -379,6 +378,7 @@ extend Parser {
       short: name.text,
       mod: .mod,
       pos: pos,
+      tparams: tparams,
       target: target,
     }
   }

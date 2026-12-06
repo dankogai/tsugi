@@ -1,0 +1,1 @@
+err_alias_param_shadow.tsugi:2:15: error: type parameter `P` shadows a type

@@ -301,6 +301,7 @@ export function dump(program: Program): string {
   }
   for (const a of program.aliases) {
     line(0, "typealias " + a.name + " " + a.short + " " + at(a.pos));
+    typeParams(a.tparams, 1);
     type(a.target, 1, "");
   }
   for (const f of program.fns) fn(f, 0);

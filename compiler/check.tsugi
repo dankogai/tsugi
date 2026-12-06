@@ -69,12 +69,14 @@ struct ImplInfo {
 // been checked: the ones before it can be used there, the ones after cannot.
 struct GlobalInfo { ty: ast.Type, mut: Bool, ready: Bool }
 
-// `typealias Name = Type`. `ty` is what it stands for, once that has been
-// worked out; `busy` is true while it is, to catch one that names itself.
+// `typealias Name<T> = Type`. `ty` is what it stands for, in terms of its
+// `params`, once that has been worked out; `busy` is true while it is, to
+// catch one that names itself.
 struct AliasInfo {
   name: Bytes,
   mod: ast.Module,
   pos: ast.Pos,
+  params: [Bytes] = [],
   target: ast.TypeExpr,
   ty: ast.Type? = None,
   busy: Bool = false,
@@ -437,7 +439,7 @@ fn aliasType(info: Info, a: AliasInfo): ast.Type {
   a.busy = true
   let outer = selfType
   selfType = None
-  let ty = resolveType(info, a.mod, [], a.target)
+  let ty = resolveType(info, a.mod, a.params, a.target)
   a.ty = Some(ty)
   selfType = outer
   a.busy = false
@@ -471,14 +473,15 @@ fn resolveNamed(
   let shown = if qualified { full } else { name }
   if !std && !(!qualified && ast.has(tparams, name)) {
     if let alias = info.aliases[full] {
-      if args.count != 0 {
+      if args.count != alias.params.count {
         ast.fail(
           pos,
-          "`" ++ shown ++ "` takes 0 type argument(s), found " ++
-            args.count.text(),
+          "`" ++ shown ++ "` takes " ++ alias.params.count.text() ++
+            " type argument(s), found " ++ args.count.text(),
         )
       }
-      return aliasType(info, alias)
+      let given = resolveAll(info, mod, tparams, args)
+      return ast.subst(aliasType(info, alias), ast.bind(alias.params, given))
     }
   }
   var arity = 0
@@ -670,6 +673,14 @@ fn declareTypes(program: ast.Program, info: Info) {
     }
     ast.sure(info.adts[d.name]).params = typeParams(d.tparams, info, d.mod)
   }
+  for d in program.aliases {
+    for p in d.tparams {
+      if p.bounds.count > 0 {
+        ast.fail(p.bounds[0].pos, "a type's parameters cannot have bounds")
+      }
+    }
+    ast.sure(info.aliases[d.name]).params = typeParams(d.tparams, info, d.mod)
+  }
   // Every type now has its name and its parameters, which is all that
   // another name for one needs.
   for a in info.aliases.values() { aliasType(info, a) }
@@ -767,6 +778,29 @@ fn declareImpl(program: ast.Program, info: Info, d: ast.ImplDecl) {
     "this type cannot be extended",
   )
   let shown = ast.bareName(head)
+  // The type's arguments are the extension's type parameters, in order.
+  // Written out they always are; by another name they may not be.
+  let given: [ast.Type] = match target {
+    ast.AdtTy(_, args) => args,
+    ast.ArrayTy(elem) => [elem],
+    _ => [],
+  }
+  var own = given.count == tparams.count
+  if own {
+    for n in 0 ..< given.count {
+      match given[n] {
+        ast.ParamTy(name) => { if name != tparams[n] { own = false } }
+        _ => { own = false }
+      }
+    }
+  }
+  if !own {
+    ast.fail(
+      typePos(d.target),
+      "an extension is for every `" ++ shown ++ "`, and this is only for `" ++
+        ast.showType(target) ++ "`",
+    )
+  }
   var forTrait: Bytes? = None
   var impl: ImplInfo? = None
   // The trait's name as it was written, for messages.
@@ -1847,10 +1881,18 @@ extend Checker {
     q: Bytes?,
     fields: [ast.FieldInit],
   ): ast.Type {
+    // By another name, the struct is the one that name stands for, at the
+    // types it gives it.
     var full = fullName(.mod, q, name, e.pos)
+    var meant: ast.Type? = None
     if let alias = .info.aliases[full] {
-      match aliasType(.info, alias) {
-        ast.AdtTy(meant, _) => { full = meant }
+      let at = ast.subst(
+        aliasType(.info, alias),
+        ast.bind(alias.params, freshAll(alias.params.count)),
+      )
+      meant = Some(at)
+      match at {
+        ast.AdtTy(real, _) => { full = real }
         _ => {}
       }
     }
@@ -1862,6 +1904,7 @@ extend Checker {
       ast.fail(e.pos, "`" ++ name ++ "` is not a record type")
     }
     let targs = freshAll(adt.params.count)
+    if let m = meant { unify(ast.AdtTy(name: full, args: targs), m) }
     let env = ast.bind(adt.params, targs)
     let seen: [Bytes] = []
     for init in fields {

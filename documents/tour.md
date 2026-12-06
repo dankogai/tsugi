@@ -565,7 +565,9 @@ a Float64
 ```
 
 `typealias` makes no new type: a `Path` is a `[Point]`, and that is its
-name. `Type.name` is the name of a type as `Bytes`; inside a generic
+name. An alias may have type parameters of its own:
+`typealias Try<T> = Result<T, Bytes>` makes `Try<I64>` another name for
+`Result<I64, Bytes>`. `Type.name` is the name of a type as `Bytes`; inside a generic
 function, `T.name` is the name of whatever `T` is.
 
 ## Traits

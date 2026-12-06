@@ -326,12 +326,14 @@ export type TypeDecl = {
   tparams: TypeParam[];
   ctors: CtorDecl[];
 };
-// `typealias Name = Type`: another name for a type that exists.
+// `typealias Name = Type` or `typealias Name<T> = Type`: another name for
+// a type that exists, or for one of several according to `T`.
 export type AliasDecl = {
   name: string; // full name
   short: string; // as written
   mod: Module;
   pos: Pos;
+  tparams: TypeParam[];
   target: TypeExpr;
 };
 // `T` or `T: Show + Eq`; bounds name the traits `T` must implement.

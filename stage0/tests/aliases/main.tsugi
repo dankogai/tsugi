@@ -19,6 +19,20 @@ typealias Check = fn(Text)
 typealias Dot = shapes.Point
 typealias Same = Entry
 typealias Outcome = Result<Unit, Text>
+typealias Hue = Color
+
+// With type parameters, a name for each of the types that the right side
+// is for some arguments.
+typealias Pairs<T> = [Pair<T, T>]
+typealias Named<V> = Pair<Text, V>
+typealias Table<K, V> = [K: [V]]
+typealias Duo<A, B> = Pair<A, B>
+typealias Swapped<A, B> = Pair<B, A>
+typealias Try<T> = Result<T, Text>
+typealias Maker<T> = fn(): T
+typealias Same2<T> = T
+typealias Fixed<T> = I64
+typealias Nest<T> = Pairs<Named<T>>
 
 // An alias is the type itself: what is declared by one name is used by
 // the other.
@@ -36,13 +50,36 @@ fn names<A, B>(p: Pair<A, B>): Text { A.name ++ " and " ++ B.name }
 
 fn elements<T>(xs: [T]): Bytes { [T].name ++ " of " ++ T.name }
 
-extend Entry: Printable {
-  fn text(self): Bytes { .first ++ "=" ++ .second.text() }
+// An extension by another name is one for the type.
+extend Hue {
+  fn warm(self): Bool { self == Red }
 }
+
+extend Duo<A: Printable, B: Printable>: Printable {
+  fn text(self): Bytes { .first.text() ++ "=" ++ .second.text() }
+}
+
+fn halves(n: Count): Try<Count> {
+  if n % 2 == 0 { Ok(n / 2) } else { Err("odd") }
+}
+
+fn quarter(n: Count): Try<Count> { halves(try halves(n)) }
+
+fn firsts<T>(ps: Pairs<T>): [T] {
+  let out: [T] = []
+  for p in ps { out.push(p.first) }
+  out
+}
+
+fn make<T>(f: Maker<T>): Same2<T> { f() }
+
 
 extend Pair<A, B> {
   fn kind(self): Bytes { Self.name }
 }
+
+typealias PairsOfInt = Pairs<I64>
+typealias Tries = Try<[Bytes]>
 
 fn main() {
   let n: Count = 3
@@ -63,6 +100,28 @@ fn main() {
   say(Count::parse("42"))
   let path: shapes.Path = [d, shapes.Point::origin()]
   say(path.count)
+
+  say(Green.warm())
+
+  // Aliases with type parameters.
+  let ps: Pairs<I64> = [Pair { first: 1, second: 2 }]
+  say(firsts(ps))
+  let named: Named<Bool> = Named { first: "yes", second: true }
+  say(named)
+  let swapped = Swapped { first: 1.5, second: "b" }
+  say(swapped)
+  let table: Table<Bytes, I64> = ["a": [1, 2]]
+  say(table)
+  say(quarter(12))
+  say(quarter(6))
+  say(make(fn() { "made" }))
+  let k: Fixed<Bytes> = 5
+  say(k + 1)
+  let nest: Nest<I64> = [Pair {
+    first: Named { first: "a", second: 1 },
+    second: Pair { first: "b", second: 2 },
+  }]
+  say(nest)
 
   // The names of types.
   say(I64.name)
@@ -92,6 +151,10 @@ fn main() {
   say(Dot.name)
   say(Same.name)
   say(Outcome.name)
+  say(PairsOfInt.name)
+  say(Tries.name)
+  say(nameOf(nest))
+  say(nameOf(named))
   say(shapes.Path.name)
   say([Maybe].name)
   say(Count.name == I64.name)
@@ -110,9 +173,9 @@ fn main() {
   say(Pair { first: 1, second: 2.5 }.kind())
 
   // A value is not a type: this is a field, as ever.
-  let named = Named { name: "a field" }
-  say(named.name)
+  let field = Labelled { name: "a field" }
+  say(field.name)
   say(I64.name.count)
 }
 
-struct Named { name: Bytes }
+struct Labelled { name: Bytes }

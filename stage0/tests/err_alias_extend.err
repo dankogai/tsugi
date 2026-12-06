@@ -1,0 +1,1 @@
+err_alias_extend.tsugi:3:8: error: an extension is for every `Pair`, and this is only for `Pair<Bytes, Int64>`

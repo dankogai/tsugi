@@ -1,0 +1,2 @@
+typealias Two<T, T> = [T]
+fn main() { }

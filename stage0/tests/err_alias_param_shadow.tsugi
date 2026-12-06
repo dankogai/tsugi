@@ -1,0 +1,3 @@
+struct P { x: I64 }
+typealias Box<P> = [P]
+fn main() { }

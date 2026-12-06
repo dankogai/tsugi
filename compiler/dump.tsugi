@@ -312,6 +312,7 @@ fn program(p: ast.Program) {
   for t in p.types { typeDecl(t) }
   for a in p.aliases {
     line(0, "typealias " ++ a.name ++ " " ++ a.short ++ " " ++ at(a.pos))
+    typeParams(a.tparams, 1)
     typeExpr(a.target, 1, "")
   }
   for f in p.fns { fnDecl(f, 0) }

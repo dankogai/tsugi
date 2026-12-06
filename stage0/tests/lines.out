@@ -1,9 +1,9 @@
-Some(first line)
-Some()
+some(first line)
+some()
 13
 5001
 113890
 45
 [after the end, and the last, without a newline]
-None
+nil
 0

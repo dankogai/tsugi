@@ -27,8 +27,8 @@ fn main() {
 ```text
 [ada: 37, bob: 41, cy: 29]
 3
-Some(41)
-None
+some(41)
+nil
 0
 cy is 29
 true
@@ -43,7 +43,7 @@ false
 | -------------- | -------- | ------------------------------------------------------- |
 | `[k: v, k: v]` | `[K: V]` | a new map; a key written twice keeps its last value     |
 | `[:]`          | `[K: V]` | a new empty map; the context must say which `K` and `V` |
-| `m[k]`         | `V?`     | `Some(v)` if `m` has the key `k`, else `None`           |
+| `m[k]`         | `V?`     | `.some(v)` if `m` has the key `k`, else `nil`           |
 | `m[k] = v`     |          | sets the value of `k`, adding the key if it is new      |
 | `m.count`      | `Int64`  | the number of keys                                      |
 | `m.has(k)`     | `Bool`   | whether `m` has the key                                 |
@@ -114,7 +114,7 @@ its members do. The floats do not. A type of your own can, by giving
 itself the [property](reference.md#properties) `hashValue`:
 
 ```tsugi
-struct Point { x: I64, y: I64 }
+struct Point { .x: I64, .y: I64 }
 
 extend Point: Equatable {
   fn equals(self, b: Point): Bool { .x == b.x && .y == b.y }
@@ -135,9 +135,9 @@ fn main() {
 ```
 
 ```text
-Some(origin)
-None
-Some(east)
+some(origin)
+nil
+some(east)
 ```
 
 - Equal keys must have equal hashes.

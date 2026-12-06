@@ -1,6 +1,6 @@
 // `Float32`, or `F32`: the IEEE 754 float of 32 bits. A float literal is
 // one where one is wanted, and a `Float64` where nothing says.
-struct Vec { x: F32, y: F32 }
+struct Vec { .x: F32, .y: F32 }
 
 extend Vec {
   fn dot(self, b: Vec): F32 { .x * b.x + .y * b.y }
@@ -131,7 +131,7 @@ fn main() {
   say(sum(1.5, 2.5, 4.0))
   let t: (F32, F64) = (0.1, 0.1)
   say(t)
-  let maybe: F32? = Some(2.5)
+  let maybe: F32? = .some(2.5)
   say(maybe ?? 0.0)
   say([x, 0.5] == [0.1, 0.5])
   say(x < 0.5 && [x] < [0.5])

@@ -41,6 +41,14 @@ import {
 
 // Field, parameter and return types mention type parameters as `param`.
 // Every `name` here is a full name; `short` is the name as declared.
+// The unions whose choices `try`, `if let`, `??` and `nil` mean.
+const STD_CHOICES: Record<string, string> = {
+  some: "core.Option",
+  nil: "core.Option",
+  ok: "core.Result",
+  err: "core.Result",
+};
+
 export type CtorInfo = {
   name: string;
   short: string;
@@ -560,12 +568,10 @@ export function check(program: Program): Info {
       fail(d.pos, "type `" + d.name + "` has no constructors");
     }
     for (const c of d.ctors) {
-      if (BUILTIN_TYPES.includes(c.name)) {
-        fail(c.pos, "`" + c.name + "` is a built-in type");
-      }
-      const full = qualify(d.mod.name, c.name);
+      // A choice is named after its union: `Option.some`.
+      const full = d.name + "." + c.name;
       if (info.ctors.has(full)) {
-        fail(c.pos, "constructor `" + c.name + "` is defined twice");
+        fail(c.pos, "choice `." + c.name + "` is defined twice");
       }
       const fields = c.fields.map((t) =>
         resolveType(info, d.mod, adt.params, t)
@@ -574,7 +580,7 @@ export function check(program: Program): Info {
         if (c.names!.indexOf(name) !== n) {
           fail(
             c.pos,
-            "field `" + name + "` of `" + c.name + "` is defined twice",
+            "field `" + name + "` of `." + c.name + "` is defined twice",
           );
         }
       }
@@ -981,6 +987,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   function literal(e: Expr): boolean {
     if (e.k === "float") return true;
     if (e.k === "ctor" && e.std === true && e.name === "nil") return true;
+    // `.name` may be a choice of the union on the other side.
+    if (e.k === "field" && e.dot) return true;
+    if (e.k === "call" && e.callee.k === "field" && e.callee.dot) return true;
     if (e.k === "unary") return (e.op === "-" || e.op === "+") && literal(e.e);
     return e.k === "binary" && ["+", "-", "*", "/"].includes(e.op) &&
       literal(e.l) && literal(e.r);
@@ -1480,13 +1489,94 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return ty;
   }
 
-  function exprInner(e: Expr, hint?: Type, drop = false): Type {
-    if (e.k === "ctor" && e.std && e.name === "nil") {
-      // `nil` is `None` where an optional is wanted, and the one value of
-      // `Nil` anywhere else.
-      const h = hint === undefined ? undefined : prune(hint);
-      e.name = h?.k === "adt" && h.name === "core.Option" ? "None" : "Nil";
+  // The choice `name` of the union `t`, if `t` is one that has it.
+  function choiceOf(t: Type | undefined, name: string): CtorInfo | undefined {
+    if (t === undefined) return undefined;
+    const u = prune(t);
+    if (u.k !== "adt") return undefined;
+    return info.adts.get(u.name)?.ctors.find((c) => c.short === name);
+  }
+
+  // The union that is written as `e`, with new type arguments if it has
+  // parameters and none are given: the `Option` of `Option.some(1)`.
+  function unionWritten(e: Expr): Type | undefined {
+    const written = typeWritten(e);
+    if (written === undefined || written.k !== "name") return undefined;
+    let t: Type;
+    if (
+      written.args.length === 0 && !written.std &&
+      !(written.mod === undefined &&
+        (written.name === "Self" || sig.tparams.includes(written.name)))
+    ) {
+      const full = standard(
+        mod,
+        written.mod,
+        written.name,
+        written.pos,
+        (n) => isType(info, n),
+      );
+      const adt = info.adts.get(full);
+      if (adt === undefined) return undefined;
+      t = { k: "adt", name: full, args: adt.params.map(fresh) };
+    } else t = prune(resolveType(info, mod, sig.tparams, written));
+    if (t.k !== "adt" || info.adts.get(t.name)?.fields !== undefined) {
+      return undefined;
     }
+    return t;
+  }
+
+  // `Type.name(...)` makes the choice `name` of a union, and so does
+  // `.name(...)` where a union that has that choice is wanted. Either
+  // becomes a constructor here.
+  function asChoice(e: Expr, hint: Type | undefined) {
+    let target: Expr;
+    let args: Expr[] = [];
+    let labels: string[] | undefined = undefined;
+    if (e.k === "field") target = e;
+    else if (e.k === "call" && e.callee.k === "field" && !e.reads) {
+      target = e.callee;
+      args = e.args;
+      labels = e.labels;
+    } else return;
+    if (target.k !== "field") return;
+    const name = target.name;
+    let of: Type | undefined = undefined;
+    if (target.dot) {
+      if (choiceOf(hint, name) !== undefined) of = prune(hint!);
+      else if (lookup("self") === undefined) {
+        fail(
+          target.pos,
+          "cannot tell which type `." + name + "` is of here: write `Type." +
+            name + "`",
+        );
+      }
+    } else if (name !== "name") {
+      of = unionWritten(target.e);
+      if (of !== undefined && choiceOf(of, name) === undefined) {
+        fail(
+          target.namePos,
+          "`" + showType(of).replace(/<.*/, "") + "` has no choice `." + name +
+            "`",
+        );
+      }
+    }
+    if (of === undefined) return;
+    const made: Expr = { k: "ctor", pos: e.pos, name, args, labels, of };
+    for (const key of Object.keys(e)) {
+      delete (e as Record<string, unknown>)[key];
+    }
+    Object.assign(e, made);
+  }
+
+  function exprInner(e: Expr, hint?: Type, drop = false): Type {
+    if (e.k === "ctor" && e.std && e.name === "nil" && e.of === undefined) {
+      // `nil` is the choice `nil` of the union that is wanted, an optional
+      // most often, and the one value of `Nil` anywhere else.
+      e.of = choiceOf(hint, "nil") !== undefined
+        ? prune(hint!)
+        : { k: "adt", name: "core.Nil", args: [] };
+    }
+    asChoice(e, hint);
     switch (e.k) {
       case "int":
         if (BigInt(e.text) > INT_MAX) fail(e.pos, "integer literal too large");
@@ -1966,15 +2056,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const t = exprInner(e, hint, drop);
           return t.k === "adt" && labels !== undefined ? { ...t, labels } : t;
         }
-        const full = e.std ? "core." + e.name : standard(
-          mod,
-          e.mod,
-          e.name,
-          e.pos,
-          (n) => info.ctors.has(n),
-        );
-        // A name with type arguments is that of a type, not a constructor.
-        const c = e.written === undefined ? info.ctors.get(full) : undefined;
+        // A choice is of the union it was written with or wanted as; the
+        // ones `try` and `if let` make are the standard ones.
+        if (e.std && e.of === undefined) {
+          const adt = info.adts.get(STD_CHOICES[e.name])!;
+          e.of = { k: "adt", name: adt.name, args: adt.params.map(fresh) };
+        }
+        const c = choiceOf(e.of, e.name);
         if (c === undefined) {
           // The name of a struct makes one: `Point(1, 2)` gives its fields
           // in the order declared, `Point(y: 2, x: 1)` by name in any
@@ -2027,13 +2115,19 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                 "` is not one",
             );
           }
-          fail(e.pos, "unknown constructor `" + e.name + "`");
+          fail(
+            e.pos,
+            "unknown constructor `" + e.name +
+              "`: a choice of a union is written with a dot",
+          );
         }
+        const shown = "." + e.name;
         if (e.labels !== undefined && e.labels.length < e.args.length) {
-          fail(e.pos, "name every field of `" + e.name + "` or none");
+          fail(e.pos, "name every field of `" + shown + "` or none");
         }
         const adt = info.adts.get(c.adt)!;
-        const targs = adt.params.map(fresh);
+        const of = prune(e.of!);
+        const targs = of.k === "adt" ? of.args : [];
         // Not for what `try` makes, which is no one's to get wrong.
         if (!e.std) wantedArgs(c.adt, targs, hint);
         const env = bind(adt.params, targs);
@@ -2045,14 +2139,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (e.labels === undefined && e.args.length > c.names.length) {
             fail(
               e.pos,
-              "`" + e.name + "` has " + c.names.length + " field(s), found " +
+              "`" + shown + "` has " + c.names.length + " field(s), found " +
                 e.args.length,
             );
           }
           const given = e.labels ?? c.names.slice(0, e.args.length);
           for (const name of given) {
             if (!c.names.includes(name)) {
-              fail(e.pos, "`" + e.name + "` has no field `" + name + "`");
+              fail(e.pos, "`" + shown + "` has no field `" + name + "`");
             }
           }
           const ordered: Expr[] = [];
@@ -2065,17 +2159,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             else if (c.defaults![n] !== undefined) {
               ordered.push(defaultCall(c.defaults![n]!, targs, e.pos));
             } else {
-              fail(e.pos, "missing field `" + name + "` of `" + e.name + "`");
+              fail(e.pos, "missing field `" + name + "` of `" + shown + "`");
             }
           }
           e.args = ordered;
           e.labels = undefined;
         } else if (e.labels !== undefined) {
-          fail(e.pos, "the fields of `" + e.name + "` have no names");
+          fail(e.pos, "the fields of `" + shown + "` have no names");
         }
-        args(e.pos, "`" + e.name + "`", e.args, fields);
+        args(e.pos, "`" + shown + "`", e.args, fields);
         e.adt = c.adt;
-        e.ctor = full;
+        e.ctor = c.name;
         return { k: "adt", name: c.adt, args: targs };
       }
       case "array": {
@@ -2475,28 +2569,35 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           ? {
             k: "ctor",
             pos,
-            name: "Err",
+            name: "err",
             args: [{ k: "var", pos, name: "%error" }],
             std: true,
           }
-          : { k: "ctor", pos, name: "None", args: [], std: true };
+          : {
+            k: "ctor",
+            pos,
+            name: "nil",
+            args: [],
+            std: true,
+            of: { k: "adt", name: "core.Option", args: [fresh()] },
+          };
         const arms: Arm[] = [
           // As a statement, `try` keeps nothing of a success.
           drop
             ? {
-              pat: ctor(result ? "Ok" : "Some", [{ k: "wild", pos }]),
+              pat: ctor(result ? "ok" : "some", [{ k: "wild", pos }]),
               body: { k: "block", pos, stmts: [] },
             }
             : {
-              pat: ctor(result ? "Ok" : "Some", [
+              pat: ctor(result ? "ok" : "some", [
                 { k: "bind", pos, name: "%value" },
               ]),
               body: v,
             },
           {
             pat: result
-              ? ctor("Err", [{ k: "bind", pos, name: "%error" }])
-              : ctor("None", []),
+              ? ctor("err", [{ k: "bind", pos, name: "%error" }])
+              : ctor("nil", []),
             body: { k: "return", pos, value: failure },
           },
         ];
@@ -2607,10 +2708,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   }
 
   function pattern(p: Pattern, ty: Type, seen: Set<string>) {
-    if (p.k === "ctor" && p.std && p.name === "nil") {
-      const t = prune(ty);
-      p.name = t.k === "adt" && t.name === "core.Nil" ? "Nil" : "None";
-    }
     switch (p.k) {
       case "wild":
         return;
@@ -2649,18 +2746,34 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return;
       }
       case "ctor": {
-        const full = p.std ? "core." + p.name : standard(
-          mod,
-          p.mod,
-          p.name,
-          p.pos,
-          (n) => info.ctors.has(n),
-        );
-        const c = info.ctors.get(full);
-        if (c === undefined) {
-          fail(p.pos, "unknown constructor `" + p.name + "`");
+        // A choice is one of the type that is matched, which must be
+        // known by now. `if let`, `try` and `nil` mean an optional's
+        // unless the type has such a choice of its own.
+        const shown = p.name === "nil" ? "nil" : "." + p.name;
+        let c = choiceOf(ty, p.name);
+        if (c === undefined && p.std) {
+          c = info.adts.get(STD_CHOICES[p.name])!.ctors.find((c) =>
+            c.short === p.name
+          );
         }
-        p.ctor = full;
+        if (c === undefined) {
+          const t = prune(ty);
+          if (t.k === "meta") {
+            fail(
+              p.pos,
+              "cannot tell which type `" + shown + "` is of here: say what " +
+                "is matched",
+            );
+          }
+          fail(
+            p.pos,
+            t.k === "adt" && info.adts.get(t.name)?.fields === undefined &&
+              !isTupleName(t.name)
+              ? "`" + showType(t) + "` has no choice `" + shown + "`"
+              : "`" + shown + "` cannot match " + showType(t),
+          );
+        }
+        p.ctor = c.name;
         const adt = info.adts.get(c.adt)!;
         const targs = adt.params.map(fresh);
         if (!unify(ty, { k: "adt", name: c.adt, args: targs })) {
@@ -2669,7 +2782,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             p.std
               ? "this must be a value that may be missing, a `T?`, but is " +
                 showType(ty)
-              : "`" + p.name + "` cannot match " + showType(ty),
+              : "`" + shown + "` cannot match " + showType(ty),
           );
         }
         if (c.names !== undefined && p.labels !== undefined) {
@@ -2681,7 +2794,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           for (const [n, name] of p.labels.entries()) {
             const at = c.names.indexOf(name);
             if (at < 0) {
-              fail(p.pos, "`" + p.name + "` has no field `" + name + "`");
+              fail(p.pos, "`" + shown + "` has no field `" + name + "`");
             }
             if (p.labels.indexOf(name) !== n) {
               fail(p.pos, "field `" + name + "` is matched twice");
@@ -2693,12 +2806,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         } else if (c.names !== undefined && p.args.length === 0) {
           p.args = c.names.map(() => ({ k: "wild", pos: p.pos }));
         } else if (p.labels !== undefined) {
-          fail(p.pos, "the fields of `" + p.name + "` have no names");
+          fail(p.pos, "the fields of `" + shown + "` have no names");
         }
         if (p.args.length !== c.fields.length) {
           fail(
             p.pos,
-            "`" + p.name + "` has " + c.fields.length + " field(s), found " +
+            "`" + shown + "` has " + c.fields.length + " field(s), found " +
               p.args.length,
           );
         }
@@ -2727,7 +2840,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           a.pat.k === "ctor" && a.pat.ctor === c.name && a.pat.args.every(open)
         );
         if (!covered) {
-          fail(pos, "`match` does not cover `" + c.short + "`");
+          fail(
+            pos,
+            "`match` does not cover `" + (c.short === "nil" ? "" : ".") +
+              c.short + "`",
+          );
         }
       }
       return;

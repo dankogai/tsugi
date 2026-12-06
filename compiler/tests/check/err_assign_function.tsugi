@@ -1,3 +1,3 @@
-struct Point { x: I64 }
+struct Point { .x: I64 }
 extend Point { fn zero(): Point { Point { x: 0 } } }
 fn main() { Point::zero = 1 }

@@ -1,15 +1,15 @@
 // The name of a struct makes one, as in Swift: its fields in the order
 // declared, or by name in any order.
 
-struct Point { x: I64, y: I64 }
+struct Point { .x: I64, .y: I64 }
 
-struct Pair<A, B> { first: A, second: B }
+struct Pair<A, B> { .first: A, .second: B }
 
-struct Options { name: Bytes, depth: I64 = 1, tags: [Bytes] = [] }
+struct Options { .name: Bytes, .depth: I64 = 1, .tags: [Bytes] = [] }
 
-struct Stack<T> { items: [T] = [] }
+struct Stack<T> { .items: [T] = [] }
 
-union Shape { Dot, Box(w: I64, h: I64 = 1), Line(I64) }
+union Shape { .dot, .box(w: I64, h: I64 = 1), .line(I64) }
 
 typealias Spot = Point
 typealias Named<V> = Pair<Bytes, V>
@@ -73,7 +73,7 @@ fn main() {
   let empty: [Pair<Bytes, I64>] = []
   say(empty.count)
   say([Pair<I64, I64>(1, 2), Pair(3, 4)])
-  say(Pair<Point, [I64]?>(Point(0, 0), Some([1])).second)
+  say(Pair<Point, [I64]?>(Point(0, 0), .some([1])).second)
 
   // By another name for the type.
   say(Spot(5, 6))
@@ -82,12 +82,14 @@ fn main() {
   say(Named<I64>(second: 7, first: "seven"))
 
   // A union's constructor with named fields takes them the same way.
-  let shapes = [Box(2, 3), Box(h: 3, w: 2), Box(2), Box(w: 2), Dot, Line(9)]
+  let shapes = [
+    Shape.box(2, 3), .box(h: 3, w: 2), .box(2), .box(w: 2), .dot, .line(9),
+  ]
   for s in shapes {
     match s {
-      Box(w, h) => say("box " ++ w.text() ++ " by " ++ h.text()),
-      Dot => say("dot"),
-      Line(n) => say("line " ++ n.text()),
+      .box(w, h) => say("box " ++ w.text() ++ " by " ++ h.text()),
+      .dot => say("dot"),
+      .line(n) => say("line " ++ n.text()),
     }
   }
 
@@ -100,7 +102,7 @@ fn main() {
 
 // Values are worked out in the order the fields are declared, however
 // they are written.
-struct Trace { a: I64, b: I64 = note(20), c: I64 }
+struct Trace { .a: I64, .b: I64 = note(20), .c: I64 }
 
 fn note(n: I64): I64 {
   say(n)

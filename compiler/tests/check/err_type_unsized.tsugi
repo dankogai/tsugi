@@ -1,1 +1,1 @@
-union Int { A }
+union Int { .a }

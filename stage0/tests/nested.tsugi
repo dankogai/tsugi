@@ -1,50 +1,50 @@
 // Mutually recursive types, nullary constructors and nested patterns.
 union List {
-  Nil,
-  Cons(I64, List),
+  nil,
+  .cons(I64, List),
 }
 
 union Tree {
-  Leaf,
-  Node(Tree, I64, Tree),
+  .leaf,
+  .node(Tree, I64, Tree),
 }
 
 union Shape {
-  Circle(I64),
-  Rect(I64, I64),
-  Named(Bytes, Shape),
+  .circle(I64),
+  .rect(I64, I64),
+  .named(Bytes, Shape),
 }
 
 fn sum(l: List): I64 {
   match l {
-    Nil => 0,
-    Cons(x, rest) => x + sum(rest),
+    nil => 0,
+    .cons(x, rest) => x + sum(rest),
   }
 }
 
 fn range(from: I64, to: I64): List {
-  if from >= to { Nil } else { Cons(from, range(from + 1, to)) }
+  if from >= to { nil } else { .cons(from, range(from + 1, to)) }
 }
 
 fn insert(t: Tree, v: I64): Tree {
   match t {
-    Leaf => Node(Leaf, v, Leaf),
-    Node(l, x, r) =>
-      if v < x { Node(insert(l, v), x, r) } else { Node(l, x, insert(r, v)) },
+    .leaf => .node(.leaf, v, .leaf),
+    .node(l, x, r) =>
+      if v < x { .node(insert(l, v), x, r) } else { .node(l, x, insert(r, v)) },
   }
 }
 
 fn build(l: List, t: Tree): Tree {
   match l {
-    Nil => t,
-    Cons(x, rest) => build(rest, insert(t, x)),
+    nil => t,
+    .cons(x, rest) => build(rest, insert(t, x)),
   }
 }
 
 fn show(t: Tree) {
   match t {
-    Leaf => {}
-    Node(l, x, r) => {
+    .leaf => {}
+    .node(l, x, r) => {
       show(l)
       say(x)
       show(r)
@@ -56,30 +56,30 @@ fn show(t: Tree) {
 // exhaustiveness check.
 fn second(l: List): I64 {
   match l {
-    Cons(_, Cons(x, _)) => x,
+    .cons(_, .cons(x, _)) => x,
     _ => -1,
   }
 }
 
 fn describe(s: Shape): Bytes {
   match s {
-    Circle(0) => "point",
-    Circle(_) => "circle",
-    Rect(w, h) => if w == h { "square" } else { "rectangle" },
-    Named(name, Named(_, _)) => name,
-    Named(_, inner) => describe(inner),
+    .circle(0) => "point",
+    .circle(_) => "circle",
+    .rect(w, h) => if w == h { "square" } else { "rectangle" },
+    .named(name, .named(_, _)) => name,
+    .named(_, inner) => describe(inner),
   }
 }
 
 fn main() {
   say(sum(range(0, 101)))
-  show(build(Cons(3, Cons(1, Cons(2, Cons(5, Cons(4, Nil))))), Leaf))
+  show(build(.cons(3, .cons(1, .cons(2, .cons(5, .cons(4, nil))))), .leaf))
   say(second(range(7, 10)))
-  say(second(Cons(1, Nil)))
-  say(describe(Circle(0)))
-  say(describe(Circle(3)))
-  say(describe(Rect(2, 2)))
-  say(describe(Rect(2, 3)))
-  say(describe(Named("a", Rect(1, 2))))
-  say(describe(Named("outer", Named("inner", Circle(1)))))
+  say(second(.cons(1, nil)))
+  say(describe(.circle(0)))
+  say(describe(.circle(3)))
+  say(describe(.rect(2, 2)))
+  say(describe(.rect(2, 3)))
+  say(describe(.named("a", .rect(1, 2))))
+  say(describe(.named("outer", .named("inner", .circle(1)))))
 }

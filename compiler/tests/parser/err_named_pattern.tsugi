@@ -1,1 +1,1 @@
-fn main() { match b { Box(w: a, c) => a } }
+fn main() { match b { .box(w: a, c) => a } }

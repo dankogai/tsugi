@@ -1,0 +1,1 @@
+err_choice_old.tsugi:2:11: error: unknown constructor `Some`: a choice of a union is written with a dot

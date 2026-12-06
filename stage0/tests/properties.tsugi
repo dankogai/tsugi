@@ -1,7 +1,7 @@
 // `let .name: Type { ... }` in an extension is a property: worked out each
 // time it is read, as `value.name`. `let ::name = value` is a variable of
 // the type, and `::name` is `Self::name`.
-struct Point { x: I64, y: I64 }
+struct Point { .x: I64, .y: I64 }
 
 extend Point {
   let ::origin = Point(0, 0)
@@ -50,18 +50,18 @@ extend Array<T: Named>: Named {
 
 fn show<T: Named>(x: T): Bytes { "a " ++ x.title }
 
-union Shape { Dot, Line(I64) }
+union Shape { .dot, .line(I64) }
 
 extend Shape {
   let .length: I64 {
     match self {
-      Dot => 0,
-      Line(n) => n,
+      .dot => 0,
+      .line(n) => n,
     }
   }
 }
 
-enum Suit { Hearts, Spades }
+enum Suit { .hearts, .spades }
 
 fn main() {
   let p = Point(3, 4)
@@ -86,7 +86,7 @@ fn main() {
   say([p].title)
   let none: [I64] = []
   say(show(none))
-  say(Line(5).length + Dot.length)
+  say(Shape.line(5).length + Shape.dot.length)
   // `Hashable` asks for `.hashValue`.
   say(p.hashValue)
   say("ab".hashValue == "ab".hashValue)
@@ -95,7 +95,7 @@ fn main() {
   say(true.hashValue)
   say([1, 2].hashValue == [1, 2].hashValue)
   say((1, "a").hashValue == (1, "a").hashValue)
-  say(Hearts.hashValue != Spades.hashValue)
+  say(Suit.hearts.hashValue != Suit.spades.hashValue)
   let m = [p: "here"]
   say(m[Point(6, 4)])
 }

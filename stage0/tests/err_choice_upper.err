@@ -1,0 +1,1 @@
+err_choice_upper.tsugi:5:5: error: a choice is written with a dot in a pattern: `.name`

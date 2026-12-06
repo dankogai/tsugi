@@ -9,9 +9,9 @@
 
 // WAT is lists within lists.
 union Sexp {
-  Atom(Bytes),
-  Text(Bytes),
-  List([Sexp]),
+  .atom(Bytes),
+  .text(Bytes),
+  .list([Sexp]),
 }
 
 fn fail(message: Bytes) {
@@ -32,22 +32,22 @@ fn found<T>(x: T?, what: Bytes): T {
 // The parts of a form of a known sort.
 fn atom(s: Sexp): Bytes {
   match s {
-    Atom(text) => text,
+    .atom(text) => text,
     _ => failAs("a list where a word should be"),
   }
 }
 
 fn text(s: Sexp): Bytes {
   match s {
-    Text(value) => value,
+    .text(value) => value,
     _ => failAs("a string is missing"),
   }
 }
 
 fn items(s: Sexp): [Sexp] {
   match s {
-    List(items) => items,
-    Atom(text) => failAs("`" ++ text ++ "` where a list should be"),
+    .list(items) => items,
+    .atom(text) => failAs("`" ++ text ++ "` where a list should be"),
     _ => failAs("a string where a list should be"),
   }
 }
@@ -56,10 +56,10 @@ fn items(s: Sexp): [Sexp] {
 // one.
 fn head(s: Sexp): Bytes {
   match s {
-    List(items) => {
+    .list(items) => {
       if items.count == 0 { return "" }
       match items[0] {
-        Atom(text) => text,
+        .atom(text) => text,
         _ => "",
       }
     }
@@ -70,12 +70,12 @@ fn head(s: Sexp): Bytes {
 // Whether `s` is a `$name`.
 fn isName(s: Sexp): Bool {
   match s {
-    Atom(text) => text.count > 0 && text[0] == 36,
+    .atom(text) => text.count > 0 && text[0] == 36,
     _ => false,
   }
 }
 
-struct Reader { src: Bytes, i: I64 = 0 }
+struct Reader { .src: Bytes, .i: I64 = 0 }
 
 extend Reader {
   // Past blanks and `;;` comments.
@@ -108,7 +108,7 @@ extend Reader {
         }
         items.push(.read())
       }
-      return List(items)
+      return .list(items)
     }
     if c == 34 { return .string() }
     let start = .i
@@ -119,7 +119,7 @@ extend Reader {
       }
       .i += 1
     }
-    Atom(.src.slice(start, .i))
+    .atom(.src.slice(start, .i))
   }
 
   // A string, in which `\` comes before two hex digits or one of `"`, `\`,
@@ -151,7 +151,7 @@ extend Reader {
         .i += 1
       }
     }
-    Text(bytes(out))
+    .text(bytes(out))
   }
 }
 
@@ -254,7 +254,7 @@ fn section(out: [I64], id: I64, count: I64, body: [I64]) {
 //   bytes    a type and the number of a data segment
 //   types    two types
 //   ref      a reference type; the code is one more if it can be null
-struct Op { code: I64, imm: Bytes, align: I64 = 0 }
+struct Op { .code: I64, .imm: Bytes, .align: I64 = 0 }
 
 fn put(ops: [Bytes: Op], name: Bytes, code: I64, imm: Bytes) {
   ops[name] = Op { code: code, imm: imm }
@@ -366,30 +366,30 @@ let ops = table()
 //   exported  the name the function is exported by, or ""
 //   next      where in the form the rest begins
 struct Sig {
-  names: [Bytes] = [],
-  params: [I64] = [],
-  results: [I64] = [],
-  resultCount: I64 = 0,
-  explicit: I64 = -1,
-  exported: Bytes = "",
-  next: I64 = 0,
+  .names: [Bytes] = [],
+  .params: [I64] = [],
+  .results: [I64] = [],
+  .resultCount: I64 = 0,
+  .explicit: I64 = -1,
+  .exported: Bytes = "",
+  .next: I64 = 0,
 }
 
 // A function whose code is still to be written.
-struct Pending { form: [Sexp], sig: Sig }
+struct Pending { .form: [Sexp], .sig: Sig }
 
 // The module being put together: what each name is the number of, and the
 // sections as far as they are written.
 struct Assembler {
-  types: [Bytes: I64] = [:],
-  typeCount: I64 = 0,
-  sigs: [Bytes: I64] = [:],
-  typeSec: [I64] = [],
-  typeEntries: I64 = 0,
-  funcs: [Bytes: I64] = [:],
-  funcCount: I64 = 0,
-  globals: [Bytes: I64] = [:],
-  datas: [Bytes: I64] = [:],
+  .types: [Bytes: I64] = [:],
+  .typeCount: I64 = 0,
+  .sigs: [Bytes: I64] = [:],
+  .typeSec: [I64] = [],
+  .typeEntries: I64 = 0,
+  .funcs: [Bytes: I64] = [:],
+  .funcCount: I64 = 0,
+  .globals: [Bytes: I64] = [:],
+  .datas: [Bytes: I64] = [:],
 }
 
 extend Assembler {
@@ -397,7 +397,7 @@ extend Assembler {
 
   fn valType(self, out: [I64], t: Sexp) {
     match t {
-      Atom(text) => {
+      .atom(text) => {
         out.push(if text == "i32" {
           0x7f
         } else if text == "i64" {
@@ -410,7 +410,7 @@ extend Assembler {
           failAs("unknown type " ++ text)
         })
       }
-      List(items) => {
+      .list(items) => {
         // `(ref $t)`, or `(ref null $t)`.
         if head(t) != "ref" { fail("unknown type") }
         out.push(if items.count == 3 { 0x63 } else { 0x64 })
@@ -426,7 +426,7 @@ extend Assembler {
     let mutable = head(t) == "mut"
     let inner = if mutable { items(t)[1] } else { t }
     match inner {
-      Atom(text) => {
+      .atom(text) => {
         if text == "i8" {
           out.push(0x78)
         } else if text == "i16" {
@@ -490,7 +490,7 @@ extend Assembler {
     var i = 1
     var final = false
     match xs[1] {
-      Atom(word) => {
+      .atom(word) => {
         if word == "final" {
           final = true
           i = 2
@@ -737,11 +737,11 @@ extend Assembler {
 // blocks around where it has got to, innermost last, "" for one without a
 // name.
 struct Body {
-  asm: Assembler,
-  locals: [Bytes: I64] = [:],
-  localCount: I64 = 0,
-  labels: [Bytes] = [],
-  out: [I64] = [],
+  .asm: Assembler,
+  .locals: [Bytes: I64] = [:],
+  .localCount: I64 = 0,
+  .labels: [Bytes] = [],
+  .out: [I64] = [],
 }
 
 extend Body {

@@ -1,12 +1,12 @@
-Ok(())
-Ok(hello
+ok(())
+ok(hello
 )
-Ok(())
+ok(())
 true
 80000
-Ok(())
+ok(())
 true
-Err(permission denied)
+err(permission denied)
 true
 not allowed
 5

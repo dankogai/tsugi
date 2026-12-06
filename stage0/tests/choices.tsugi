@@ -1,0 +1,99 @@
+// A choice of a union is written with a dot: `.name` where the union is
+// already wanted, `Type.name` anywhere, and `.name` in a pattern.
+struct Point { .x: I64, .y: I64 = 0 }
+
+union Shape { .dot(Point), .rect(w: I64, h: I64), .empty }
+
+// Two unions may use the same word.
+union Slot { .empty, .full(I64) }
+
+enum Color { .red, .green }
+
+// `nil` can be a choice of any union.
+union Tree { .node(Tree, I64, Tree), nil }
+
+struct Box { .shape: Shape, .rect: I64 }
+
+extend Box {
+  // `.rect` is the field here, and a choice where a Shape is wanted.
+  fn side(self): I64 { .rect }
+  fn reset(self) { .shape = .rect(w: .rect, h: .rect) }
+  fn clear(self) { .shape = .empty }
+}
+
+extend Shape {
+  fn area(self): I64 {
+    match self {
+      .dot(_) => 0,
+      .rect(w, h) => w * h,
+      .empty => 0,
+    }
+  }
+  fn unit(): Shape { .rect(w: 1, h: 1) }
+  fn isEmpty(self): Bool { self === .empty }
+}
+
+fn sum(t: Tree): I64 {
+  match t {
+    .node(l, v, r) => sum(l) + v + sum(r),
+    nil => 0,
+  }
+}
+
+fn half(n: I64): I64? {
+  if n % 2 == 0 { .some(n / 2) } else { nil }
+}
+
+fn show(s: Slot): Bytes {
+  match s {
+    .empty => "empty",
+    .full(n) => "full of " ++ n.text(),
+  }
+}
+
+fn main() {
+  let s: Shape = .rect(2, 3)
+  say(s.area())
+  say(Shape.dot(Point(1)).area())
+  say(Shape::unit().area())
+  say(Shape.empty.isEmpty())
+  say(show(.empty))
+  say(show(.full(3)))
+
+  let c = Color.green
+  say(c)
+  say(c == .red)
+  say(.red == c)
+  say([Color.red, .green])
+  var colors = [Color.red]
+  colors.push(.green)
+  say(colors)
+  let named = ["stop": Color.red, "go": .green]
+  say(named["go"])
+
+  say(half(4))
+  say(half(3))
+  say(Option.some(1))
+  say(Option<I64>.nil)
+  let none = Option<Bytes>.nil
+  say(none ?? "nothing")
+  let r: Result<I64, Bytes> = .ok(3)
+  say(r)
+  say(Result<I64, Bytes>.err("no"))
+
+  let t: Tree = .node(.node(nil, 1, nil), 2, nil)
+  say(sum(t))
+  say(sum(Tree.nil))
+
+  let b = Box(.empty, 4)
+  say(b.side())
+  b.reset()
+  say(b.shape.area())
+  b.clear()
+  say(b.shape.area())
+
+  // What an `if` or a `match` gives follows its first branch.
+  let pick = if b.side() > 3 { Color.red } else { .green }
+  say(pick)
+  say(Shape.name)
+}

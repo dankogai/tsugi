@@ -41,7 +41,7 @@ names. One word for all three (`type`) left the reader to work out which by
 looking inside the braces. `union` is used rather than `enum` for
 alternatives that carry values, because such a type does not enumerate
 anything; `enum` is kept for the case where it does, as in
-`enum Signal { Red, Yellow, Green }`, and that case gets `==`, an order, a
+`enum Signal { .red, .yellow, .green }`, and that case gets `==`, an order, a
 hash and a printed name for free. Naming an existing type is
 `typealias Name = Type`, as in Swift, which says what it is: the type gets
 no new name of its own, and `Name.name` is that of the type it stands for.
@@ -49,12 +49,25 @@ no new name of its own, and `Name.name` is that of the type it stands for.
 **Type names are capitalized; everything else is not.** A name's first letter
 tells the parser and the reader what kind of thing it is, which is what makes
 `Name { x: 1 }` and `Name(1)` unambiguous without declarations in scope.
+A type name makes only a struct; the choices of a union are lower case,
+like the fields of a struct.
 Names of several words are camel case by convention, `startsWith` and
 `HashTable`, so that the first letter is the only thing case is used for.
 
+**A member is written with a dot.** `.x` inside a type's function is
+`self.x`, so a struct declares its fields the same way, `.x: I64`, and a
+union its choices, `.some(T)`. A choice is then matched as `.some(x)` and
+made as `.some(1)` wherever its union is already wanted, as in Swift, or
+as `Option.some(1)` where it is not. Because a choice belongs to its
+union, two unions can use the same word, a pattern never needs a module's
+name, and a lower-case name in a pattern is always a binding: the dot,
+not the case of a letter, tells the two apart. `nil` is the one choice
+without a dot, the empty one, and `T?` is `union Option<T> { .some(T),
+nil }`.
+
 **Short forms for what is written most.** A value that may be missing is
 everywhere, so it has `if let` and `??` beside `match`. A field that usually
-starts the same way can say so once, with a default. A constructor with more
+starts the same way can say so once, with a default. A choice with more
 than two or three fields can name them, so that two of the same type cannot
 be swapped unnoticed. Each is defined by what it is short for, and adds no
 new rule to the language underneath.
@@ -207,7 +220,7 @@ and `print` writes what `text` of `Printable` returns.
   and `input()` gives it back with the rest.
 - A file that cannot be read is not a mistake in the program, so it does not
   trap: `readFile` returns a `Result`, and the program must say what
-  happens when it is an `Err`. The reason in it is a `FileError`, a union
+  happens when it is an `.err`. The reason in it is a `FileError`, a union
   of the few reasons a program might act on, with the host's own number
   for the rest.
 - `Option<T>`, written `T?`, is declared in tsugi like any other type. The standard names

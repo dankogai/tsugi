@@ -1,6 +1,6 @@
 // `var .name: Type { get { ... } set { ... } }`: a property that can be
 // assigned to as well as read.
-struct Celsius { degrees: F64 }
+struct Celsius { .degrees: F64 }
 
 extend Celsius {
   var .fahrenheit: F64 {
@@ -20,7 +20,7 @@ trait Seen {
   let .seen: I64
 }
 
-struct Box { w: I64, log: [I64] }
+struct Box { .w: I64, .log: [I64] }
 
 // `set` may come first.
 extend Box: Sized {
@@ -48,7 +48,7 @@ fn grow<T: Sized>(x: T) {
 
 fn seen<T: Seen>(x: T): I64 { x.seen }
 
-struct Pair { left: Box, right: Box }
+struct Pair { .left: Box, .right: Box }
 
 extend Array<T> {
   var .last: T {

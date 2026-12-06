@@ -1,0 +1,8 @@
+union Shape { .dot, .line(I64) }
+fn main() {
+  let s = Shape.dot
+  match s {
+    Dot => say(0),
+    _ => say(1),
+  }
+}

@@ -1,6 +1,6 @@
 // Bytes, arrays, and the operations they share.
 
-union List<T> { Nil, Cons(T, List<T>) }
+union List<T> { nil, .cons(T, List<T>) }
 
 fn sum(xs: [I64], i: I64): I64 {
   if i == xs.count { 0 } else { xs[i] + sum(xs, i + 1) }
@@ -19,8 +19,8 @@ fn each<T>(xs: [T], i: I64, f: fn(T)) {
 
 fn toArray<T>(l: List<T>): [T] {
   match l {
-    Nil => [],
-    Cons(x, rest) => [x] ++ toArray(rest),
+    nil => [],
+    .cons(x, rest) => [x] ++ toArray(rest),
   }
 }
 
@@ -60,7 +60,8 @@ fn main() {
   let squares = map(xs, fn(x) { x * x })
   say(sum(squares, 0))
   each(map(xs, digits), 0, fn(s) { say(s) })
-  say(join(map(toArray(Cons(7, Cons(42, Cons(1000, Nil)))), digits), ", ", 0))
+  let list: List<I64> = .cons(7, .cons(42, .cons(1000, nil)))
+  say(join(map(toArray(list), digits), ", ", 0))
 
   // Nested arrays, arrays of Bool and of closures.
   let grid = [[1, 2], [3, 4, 5]]

@@ -1,5 +1,5 @@
 // `for` over arrays, Bytes and ranges, and loops with names.
-struct Grid { rows: [[I64]] }
+struct Grid { .rows: [[I64]] }
 
 fn total(xs: [I64]): I64 {
   var sum = 0

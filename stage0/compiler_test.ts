@@ -43,14 +43,14 @@ function sources(dir: string): string[] {
 }
 
 const KINDS: Record<TokKind, string> = {
-  int: "IntLit",
-  float: "FloatLit",
-  str: "StrLit",
-  lower: "Lower",
-  upper: "Upper",
-  kw: "Kw",
-  op: "Op",
-  eof: "Eof",
+  int: "intLit",
+  float: "floatLit",
+  str: "strLit",
+  lower: "lower",
+  upper: "upper",
+  kw: "kw",
+  op: "op",
+  eof: "eof",
 };
 
 // What `tsugi tokens FILE` should print, going by stage0.

@@ -1,2 +1,2 @@
-struct Pair<A, B> { first: A, second: B }
+struct Pair<A, B> { .first: A, .second: B }
 fn main() { let p = Pair<I64, Bool>(1, 2) }

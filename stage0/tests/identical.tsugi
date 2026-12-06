@@ -1,7 +1,7 @@
 // `===` is "identical to" and `!==` "not identical to": the same number
 // bit for bit, or the same object.
-struct Point { x: I64, y: I64 }
-union Shape { Dot, Line(I64) }
+struct Point { .x: I64, .y: I64 }
+union Shape { .dot, .line(I64) }
 
 extend Point: Equatable {
   fn equals(self, b: Point): Bool { .x == b.x && .y == b.y }
@@ -49,19 +49,19 @@ fn main() {
   let f = fn(x: I64) { x }
   say(f === f)
   // A constructor without fields is identical to itself wherever made.
-  let n: I64? = None
-  say(n === None)
-  say(Dot === Dot)
-  say(Dot !== Line(1))
-  say(Line(1) === Line(1))
-  let some = Some(1)
+  let n: I64? = nil
+  say(n === nil)
+  say(Shape.dot === .dot)
+  say(Shape.dot !== .line(1))
+  say(Shape.line(1) === .line(1))
+  let some = Option.some(1)
   say(some === some)
-  say(some === Some(1))
+  say(some === .some(1))
   // It asks nothing of a type, so it holds for any.
   say(same(0.0, -0.0))
   say(same(F64::nan, F64::nan))
   say(same(xs, xs))
-  say(same(Dot, Dot))
+  say(same(Shape.dot, .dot))
   // It binds as `==` does.
   say(1 + 1 === 2 && 2 !== 3)
 }

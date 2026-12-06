@@ -2,32 +2,32 @@
 
 import list
 
-struct Point { x: I64, y: I64 }
+struct Point { .x: I64, .y: I64 }
 
 union Shape {
-  Dot(Point),
-  Rect(Point, Point),
+  .dot(Point),
+  .rect(Point, Point),
 }
 
 fn square(n: I64): I64 { n * n }
 
 fn area(s: Shape): I64 {
   match s {
-    Dot(_) => 0,
-    Rect(a, b) => (b.x - a.x) * (b.y - a.y),
+    .dot(_) => 0,
+    .rect(a, b) => (b.x - a.x) * (b.y - a.y),
   }
 }
 
 fn grow(s: Shape, by: I64): Shape {
   match s {
-    Dot(p) => Dot(p),
-    Rect(a, b) => Rect(a, Point { x: b.x + by, y: b.y + by }),
+    .dot(p) => .dot(p),
+    .rect(a, b) => .rect(a, Point { x: b.x + by, y: b.y + by }),
   }
 }
 
 // Unqualified names mean this module's own.
 fn originArea(): I64 {
-  let shapes = list.Cons(Dot(Point { x: 0, y: 0 }), list.Nil)
+  let shapes = list.List.cons(Shape.dot(Point { x: 0, y: 0 }), nil)
   list.sum(list.map(shapes, area)) + list.length(shapes)
 }
 

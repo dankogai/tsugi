@@ -5,19 +5,19 @@ import shapes
 import shapes
 
 struct Pair<A, B: Printable + shapes.Named> {
-  first: A,
-  second: B = make(),
-  both: [A: B]?? = None,
+  .first: A,
+  .second: B = make(),
+  .both: [A: B]?? = Option.nil,
 }
 
 union Shape<T> {
-  Dot,
-  Circle(T),
-  Box(w: T, h: T = zero(), tags: [Bytes] = []),
-  Deep((fn(I64, T): T)?, fn(), shapes.Area<T>),
+  .dot,
+  .circle(T),
+  .box(w: T, h: T = zero(), tags: [Bytes] = []),
+  .deep((fn(I64, T): T)?, fn(), shapes.Area<T>),
 }
 
-enum Signal { Red, Green, Blue, }
+enum Signal { .red, .green, .blue, }
 
 trait Shown {
   fn text(self): Bytes
@@ -40,12 +40,12 @@ var ratio: Float64 = 1.5e3
 
 fn patterns(s: Shape<I64>, n: I64, ok: Bool): I64 {
   let a = match s {
-    Dot => 0,
-    Circle(r) => r,
-    Box(h: h, w: _) => h
-    Box(w, h, _) => { w + h }
-    shapes.Square(side: 1) => -1,
-    Deep(_, _, shapes.Area(x),) => x,
+    .dot => 0,
+    .circle(r) => r,
+    .box(h: h, w: _) => h
+    .box(w, h, _) => { w + h }
+    .square(side: 1) => -1,
+    .deep(_, _, .area(x),) => x,
   }
   let b = match n { 0 => 1, -1 => 2, _ => 3 }
   match ok { true => a, false => b }
@@ -80,7 +80,7 @@ fn statements(p: shapes.Point, xs: [I64]) {
   shapes.Point::origin = p
   Counter::n = 1
   if let x = xs.pop() { say(x.text()) }
-  if let Some(1) = xs.pop() { i = 1 } else if i > 0 { i = 2 } else { i = 3 }
+  if let .some(1) = xs.pop() { i = 1 } else if i > 0 { i = 2 } else { i = 3 }
   outer: while true {
     inner: for x in xs {
       if x > 1 { break outer }
@@ -97,11 +97,11 @@ fn statements(p: shapes.Point, xs: [I64]) {
   let g = fn() { }
   let h = f
   let r = shapes.Point { x: 1, y: f(1, 2) }
-  let s = Box(h: 1, w: 2)
+  let s = Shape.box(h: 1, w: 2)
   let t = shapes.Circle(1)
   let u = Pair()
   let v = Signal::first
-  let w = Dot
+  let w = Shape.dot
 }
 
 fn main() { statements(shapes.origin, []) }

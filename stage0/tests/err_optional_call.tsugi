@@ -1,1 +1,1 @@
-fn main() { say(Some(1)?.name) }
+fn main() { say(Option.some(1)?.name) }

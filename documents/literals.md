@@ -163,8 +163,8 @@ where the context gives it, and the body may use the variables around it.
 
 ## Values that are not literals
 
-A struct, a union's constructor and an optional are made by name, not by a
-literal form: `Point(1, 2)`, `Point { x: 1, y: 2 }`, `Some(1)`, `None`. See the
-[reference](reference.md#structs). `nil` is the one exception: it is `None`
+A struct and a choice of a union are made by name, not by a
+literal form: `Point(1, 2)`, `Point { x: 1, y: 2 }`, `.some(1)`. See
+[struct.md](struct.md) and [union.md](union.md). `nil` is the one exception: it is the empty optional
 where an optional is wanted, and otherwise the value of
 [`Nil`](Optional.md#nil).

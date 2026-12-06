@@ -1,45 +1,45 @@
 // The three kinds of type: all of its fields, one of its alternatives,
 // and one of a list of names.
-struct Point { x: I64, y: I64 }
-union Shape { Dot, Box(Point, Point) }
-enum Signal { Red, Yellow, Green }
+struct Point { .x: I64, .y: I64 }
+union Shape { .dot, .box(Point, Point) }
+enum Signal { .red, .yellow, .green }
 
 extend Signal {
   fn next(self): Signal {
     match self {
-      Red => Green
-      Green => Yellow
-      Yellow => Red
+      .red => .green
+      .green => .yellow
+      .yellow => .red
     }
   }
 }
 
 fn width(s: Shape): I64 {
   match s {
-    Dot => 0
-    Box(a, b) => b.x - a.x
+    .dot => 0
+    .box(a, b) => b.x - a.x
   }
 }
 
 fn main() {
-  let s = Red
+  let s = Signal.red
   // An enum has the standard traits without being told.
   say(s)
-  say(s == Red)
-  say(s != Green)
-  say(Red < Yellow)
-  say(Green >= Yellow)
-  say([Red, Green].text())
-  say([Red, Green] == [Red, Green])
+  say(s == .red)
+  say(s != .green)
+  say(Signal.red < .yellow)
+  say(Signal.green >= .yellow)
+  say([Signal.red, .green].text())
+  say([Signal.red, .green] == [.red, .green])
   say(s.next().next())
-  let wait: [Signal: I64] = [Red: 30, Green: 25]
-  wait[Yellow] = 5
+  let wait: [Signal: I64] = [.red: 30, .green: 25]
+  wait[.yellow] = 5
   say(wait.keys())
   match wait[s.next()] {
-    Some(n) => say(n)
-    None => say("never")
+    .some(n) => say(n)
+    nil => say("never")
   }
-  say(width(Box(Point { x: 1, y: 2 }, Point { x: 4, y: 6 })))
+  say(width(.box(Point { x: 1, y: 2 }, Point { x: 4, y: 6 })))
   // A parenthesized `match` is a value like any other.
-  say((match s { Red => 1, _ => 2 }).text() ++ "!")
+  say((match s { .red => 1, _ => 2 }).text() ++ "!")
 }

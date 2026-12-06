@@ -1,16 +1,16 @@
 # Optional
 
-`T?`, or `Option<T>`, is a `T` that may be missing: `Some(x)` with an `x`
-of type `T`, or `None`. It is an ordinary union, declared for every
-program:
+`T?`, or `Option<T>`, is a `T` that may be missing: `.some(x)` with an `x`
+of type `T`, or `nil`. It is an ordinary [union](union.md), declared for
+every program:
 
 ```
-union Option<T> { None, Some(T) }
+union Option<T> { .some(T), nil }
 ```
 
 ```tsugi
 fn half(n: I64): I64? {
-  if n % 2 == 0 { Some(n / 2) } else { None }
+  if n % 2 == 0 { .some(n / 2) } else { nil }
 }
 
 fn main() {
@@ -18,22 +18,22 @@ fn main() {
   say(half(7))
   say(half(7) ?? -1)
   if let h = half(10) { say("half is " ++ h.text()) }
-  if let Some(h) = half(7) { say(h) } else { say("odd") }
+  if let .some(h) = half(7) { say(h) } else { say("odd") }
   let words = match half(4) {
-    Some(2) => "two",
-    Some(n) => n.text(),
-    None => "nothing",
+    .some(2) => "two",
+    .some(n) => n.text(),
+    nil => "nothing",
   }
   say(words)
-  say(half(4) == Some(2))
-  say(half(3) == None)
-  say(half(3) === None)
+  say(half(4) == .some(2))
+  say(half(3) == nil)
+  say(half(3) === nil)
 }
 ```
 
 ```text
-Some(5)
-None
+some(5)
+nil
 -1
 half is 5
 odd
@@ -45,41 +45,42 @@ true
 
 | Written                         | Does                                                   |
 | ------------------------------- | ------------------------------------------------------ |
-| `Some(x)` `None`                | makes one                                              |
-| `e ?? other`                    | the `x` of `Some(x)`, or else `other`                  |
-| `if let name = e { ... }`       | runs with `name` as the `x` of `Some(x)`               |
-| `if let Some(p) = e { ... } else { ... }` | the same with any pattern `p`, and an `else` |
-| `match e { Some(p) => ..., None => ... }` | one arm or the other                         |
-| `try e`                         | the `x` of `Some(x)`; a `None` is returned from the function instead |
+| `.some(x)` `nil`                | makes one, where a `T?` is wanted                      |
+| `Option.some(x)` `Option.nil`   | makes one anywhere                                     |
+| `e ?? other`                    | the `x` of `.some(x)`, or else `other`                 |
+| `if let name = e { ... }`       | runs with `name` as the `x` of `.some(x)`              |
+| `if let .some(p) = e { ... } else { ... }` | the same with any pattern `p`, and an `else` |
+| `match e { .some(p) => ..., nil => ... }` | one arm or the other                         |
+| `try e`                         | the `x` of `.some(x)`; a `nil` is returned from the function instead |
 
-- `??` works out its right side only when the left is `None`, and groups
+- `??` works out its right side only when the left is `nil`, and groups
   right to left: `a ?? b ?? 0`.
 - An optional is never used as its value without one of these: `half(10) + 1`
-  is an error. Nor is it a condition: write `x != None`.
-- `T?` is `Equatable` when `T` is and `Printable` likewise, as `None` or
-  `Some(x)`.
+  is an error. Nor is it a condition: write `x != nil`.
+- `T?` is `Equatable` when `T` is and `Printable` likewise, as `nil` or
+  `some(x)`.
 - `?` applies to the type just before it, so `fn(A): R?` returns an
   optional `R`, and `[T]?` is an optional array where `[T?]` is an array
   of optionals.
-- `x === None` is true of any `None`.
+- `x === nil` is true of any empty optional.
 
 ## `nil`
 
-`nil` is another way to write `None`: wherever a `T?` is wanted, as a
+`nil` is the empty choice of `Option`: wherever a `T?` is wanted, as a
 declared type, a parameter, a returned value, the other side of `==` or a
-pattern for an optional, `nil` is the `None` of that type.
+pattern for an optional, `nil` is the empty optional of that type.
 
 ```tsugi
 fn find(xs: [I64], x: I64): I64? {
   for i in 0 ..< xs.count {
-    if xs[i] == x { return Some(i) }
+    if xs[i] == x { return .some(i) }
   }
   nil
 }
 
 fn show(x: I64?): Bytes {
   match x {
-    Some(v) => "at " ++ v.text(),
+    .some(v) => "at " ++ v.text(),
     nil => "nowhere",
   }
 }
@@ -89,7 +90,7 @@ fn main() {
   say(show(find([5, 6], 7)))
   var x: I64? = nil
   say(x == nil)
-  x = Some(1)
+  x = .some(1)
   say(x != nil)
   let n = nil
   say(n)
@@ -107,23 +108,25 @@ Nil
 ```
 
 Where nothing asks for an optional, `nil` is the one value of the standard
-type `Nil`, as `None` is of Python's `NoneType`. `let n = nil` therefore
+type `Nil`, as `nil` is of Python's `NoneType`. `let n = nil` therefore
 makes a `Nil`, which is not an optional and does not become one later:
-give the variable its type, `let n: I64? = nil`.
+give the variable its type, `let n: I64? = nil`, or say whose `nil` it
+is, `let n = Option.nil`.
 
 - `Nil` is `Equatable`, `Comparable`, `Hashable` and `Printable`: `nil`
   equals `nil`, and prints as `nil`.
-- An optional still prints its `None` as `None`.
+- A union of your own may have a `nil` among its choices too; `nil` is
+  then that choice wherever the union is wanted. See [union.md](union.md).
 - `nil` is a keyword, so it cannot name a variable.
 
 ## `try`
 
 In a function that itself returns an optional, `try e` is the value of
-`e` if there is one, and otherwise returns `None` at once.
+`e` if there is one, and otherwise returns `nil` at once.
 
 ```tsugi
 fn half(n: I64): I64? {
-  if n % 2 == 0 { Some(n / 2) } else { None }
+  if n % 2 == 0 { .some(n / 2) } else { nil }
 }
 
 fn quarter(n: I64): I64? {
@@ -139,17 +142,17 @@ fn main() {
 ```
 
 ```text
-Some(3)
-None
-None
+some(3)
+nil
+nil
 ```
 
 `try` on an optional needs a function that returns an optional; it does
-not turn a `None` into the `Err` of a [`Result`](Result.md).
+not turn a `nil` into the `.err` of a [`Result`](Result.md).
 
 ## Where optionals come from
 
-| Written               | Is       | `None` when                |
+| Written               | Is       | `nil` when                 |
 | --------------------- | -------- | -------------------------- |
 | `m[k]` on a map       | `V?`     | `m` has no key `k`         |
 | `s.find(part)`        | `I64?`   | `part` is not in `s`       |

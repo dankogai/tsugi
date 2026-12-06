@@ -209,13 +209,13 @@ extend Array<T: Printable>: Printable {
 // ---- Option, and reading input ----
 
 // A value that may be missing.
-union Option<T> { None, Some(T) }
+union Option<T> { .some(T), nil }
 
 extend Option<T: Equatable>: Equatable {
   fn equals(self, b: T?): Bool {
     match self {
-      None => match b { None => true, Some(_) => false },
-      Some(x) => match b { None => false, Some(y) => x == y },
+      nil => match b { nil => true, .some(_) => false },
+      .some(x) => match b { nil => false, .some(y) => x == y },
     }
   }
 }
@@ -223,15 +223,16 @@ extend Option<T: Equatable>: Equatable {
 extend Option<T: Printable>: Printable {
   fn text(self): Bytes {
     match self {
-      None => "None",
-      Some(x) => "Some(" ++ x.text() ++ ")",
+      nil => "nil",
+      .some(x) => "some(" ++ x.text() ++ ")",
     }
   }
 }
 
 // `nil`, the value that stands for nothing, is the one value of `Nil`.
-// Where an optional is wanted, `nil` is `None` instead.
-union Nil { Nil }
+// Where a union with a `nil` of its own is wanted, an optional most
+// often, `nil` is that instead.
+union Nil { nil }
 
 extend Nil: Equatable {
   fn equals(self, b: Nil): Bool { true }
@@ -255,13 +256,13 @@ var held = ""
 var heldAt = 0
 
 // What may have failed: the value, or else what went wrong.
-union Result<T, E> { Ok(T), Err(E) }
+union Result<T, E> { .ok(T), .err(E) }
 
 extend Result<T: Equatable, E: Equatable>: Equatable {
   fn equals(self, b: Result<T, E>): Bool {
     match self {
-      Ok(x) => match b { Ok(y) => x == y, Err(_) => false },
-      Err(x) => match b { Ok(_) => false, Err(y) => x == y },
+      .ok(x) => match b { .ok(y) => x == y, .err(_) => false },
+      .err(x) => match b { .ok(_) => false, .err(y) => x == y },
     }
   }
 }
@@ -269,8 +270,8 @@ extend Result<T: Equatable, E: Equatable>: Equatable {
 extend Result<T: Printable, E: Printable>: Printable {
   fn text(self): Bytes {
     match self {
-      Ok(x) => "Ok(" ++ x.text() ++ ")",
-      Err(x) => "Err(" ++ x.text() ++ ")",
+      .ok(x) => "ok(" ++ x.text() ++ ")",
+      .err(x) => "err(" ++ x.text() ++ ")",
     }
   }
 }
@@ -283,7 +284,7 @@ fn input(): Bytes {
   rest ++ readFd(0)
 }
 
-// The next line of standard input, or None when there is no more. A line
+// The next line of standard input, or nil when there is no more. A line
 // ends at a newline, which is left out along with a carriage return before
 // it; the last one need not end in a newline. It waits for no more input
 // than the line, so a program can answer what it is told.
@@ -293,19 +294,19 @@ fn readLine(): Bytes? {
       var line = held.slice(heldAt, end)
       heldAt = end + 1
       if line.endsWith("\r") { line = line.slice(0, line.count - 1) }
-      return Some(line)
+      return .some(line)
     }
     let more = readSome(0)
     if more.count == 0 {
-      if heldAt == held.count { return None }
+      if heldAt == held.count { return nil }
       let line = held.slice(heldAt, held.count)
       heldAt = held.count
-      return Some(line)
+      return .some(line)
     }
     held = held.slice(heldAt, held.count) ++ more
     heldAt = 0
   }
-  None
+  nil
 }
 
 // The command line, without the program's own name.
@@ -317,15 +318,15 @@ fn args(): [Bytes] {
 // Why a file could not be read or written.
 union FileError {
   // There is no such file, or no such directory to hold it.
-  NotFound,
+  .notFound,
   // The program is not allowed to.
-  Denied,
+  .denied,
   // The path is that of a directory.
-  IsDirectory,
+  .isDirectory,
   // There is no room left for the data.
-  NoSpace,
+  .noSpace,
   // Anything else, by the number WASI gives it.
-  Other(I64),
+  .other(I64),
 }
 
 extend FileError: Equatable {
@@ -335,11 +336,11 @@ extend FileError: Equatable {
 extend FileError: Printable {
   fn text(self): Bytes {
     match self {
-      NotFound => "no such file or directory",
-      Denied => "permission denied",
-      IsDirectory => "is a directory",
-      NoSpace => "no space left",
-      Other(n) => "error " ++ n.text(),
+      .notFound => "no such file or directory",
+      .denied => "permission denied",
+      .isDirectory => "is a directory",
+      .noSpace => "no space left",
+      .other(n) => "error " ++ n.text(),
     }
   }
 }
@@ -347,11 +348,11 @@ extend FileError: Printable {
 // One number for each FileError: WASI's for it, or the one it holds.
 fn errorNumber(e: FileError): I64 {
   match e {
-    NotFound => 44,
-    Denied => 2,
-    IsDirectory => 31,
-    NoSpace => 51,
-    Other(n) => n,
+    .notFound => 44,
+    .denied => 2,
+    .isDirectory => 31,
+    .noSpace => 51,
+    .other(n) => n,
   }
 }
 
@@ -361,22 +362,22 @@ fn errorNumber(e: FileError): I64 {
 // system that is read only (69) are denied; a quota (19) or a size (22)
 // that would be passed is no space.
 fn fileError(n: I64): FileError {
-  if n == 44 || n == 54 { return NotFound }
-  if n == 2 || n == 63 || n == 69 || n == 76 { return Denied }
-  if n == 31 { return IsDirectory }
-  if n == 51 || n == 19 || n == 22 { return NoSpace }
-  Other(n)
+  if n == 44 || n == 54 { return .notFound }
+  if n == 2 || n == 63 || n == 69 || n == 76 { return .denied }
+  if n == 31 { return .isDirectory }
+  if n == 51 || n == 19 || n == 22 { return .noSpace }
+  .other(n)
 }
 
 // The whole contents of the file at `path`, or why it cannot be read.
 fn readFile(path: Bytes): Result<Bytes, FileError> {
   let fd = open(path)
-  if fd < 0 { return Err(fileError(-fd)) }
+  if fd < 0 { return .err(fileError(-fd)) }
   let data = readFd(fd)
   let failed = readError()
   let closed = close(fd)
-  if failed != 0 { return Err(fileError(failed)) }
-  Ok(data)
+  if failed != 0 { return .err(fileError(failed)) }
+  .ok(data)
 }
 
 // ---- Map ----
@@ -423,11 +424,11 @@ extend Array<T: Hashable>: Hashable {
 // always an empty one. Removed entries keep their slots until the table is
 // next rebuilt.
 struct Map<K, V> {
-  allKeys: [K],
-  allValues: [V],
-  live: [Bool],
-  slots: [I64],
-  count: I64,
+  .allKeys: [K],
+  .allValues: [V],
+  .live: [Bool],
+  .slots: [I64],
+  .count: I64,
 }
 
 fn mapNew<K, V>(): [K: V] {
@@ -488,7 +489,7 @@ fn mapRebuild<K: Hashable, V>(m: [K: V]) {
 // m[k]
 fn mapGet<K: Hashable + Equatable, V>(m: [K: V], k: K): V? {
   let e = mapFind(m, k)
-  if e < 0 { None } else { Some(m.allValues[e]) }
+  if e < 0 { nil } else { .some(m.allValues[e]) }
 }
 
 // m[k] = v
@@ -574,12 +575,12 @@ extend Map<K: Printable, V: Printable>: Printable {
 // or says why that could not be done.
 fn writeFile(path: Bytes, data: Bytes): Result<Unit, FileError> {
   let fd = create(path)
-  if fd < 0 { return Err(fileError(-fd)) }
+  if fd < 0 { return .err(fileError(-fd)) }
   let written = writeFd(fd, data)
   let closed = close(fd)
-  if written != 0 { return Err(fileError(written)) }
-  if closed != 0 { return Err(fileError(closed)) }
-  Ok(())
+  if written != 0 { return .err(fileError(written)) }
+  if closed != 0 { return .err(fileError(closed)) }
+  .ok(())
 }
 
 // Writes `x.text()` to standard output.
@@ -644,10 +645,10 @@ extend Bytes {
   fn findFrom(self, part: Bytes, from: I64): I64? {
     var i = if from < 0 { 0 } else { from }
     while i + part.count <= self.count {
-      if partAt(self, i, part) { return Some(i) }
+      if partAt(self, i, part) { return .some(i) }
       i = i + 1
     }
-    None
+    nil
   }
 
   fn find(self, part: Bytes): I64? {
@@ -661,11 +662,11 @@ extend Bytes {
     var start = 0
     while sep.count > 0 {
       match self.findFrom(sep, start) {
-        Some(i) => {
+        .some(i) => {
           parts.push(self.slice(start, i))
           start = i + sep.count
         }
-        None => { break }
+        nil => { break }
       }
     }
     parts.push(self.slice(start, self.count))
@@ -719,7 +720,7 @@ extend Bytes {
 
 extend Int64 {
   // The integer that `s` is: an optional sign, then decimal digits, or `0x`
-  // and hex digits. None if `s` is anything else, down to a stray space, or
+  // and hex digits. nil if `s` is anything else, down to a stray space, or
   // if the number does not fit in an Int64.
   fn parse(s: Bytes): I64? {
     let min = 0 - 9223372036854775807 - 1
@@ -731,18 +732,18 @@ extend Int64 {
       base = 16
       i = i + 2
     }
-    if i == s.count { return None }
+    if i == s.count { return nil }
     // Gathered as a negative number, which has room for one more value.
     var n = 0
     while i < s.count {
       let d = hexValue(s[i])
-      if d < 0 || d >= base { return None }
-      if n < (min + d) / base { return None }
+      if d < 0 || d >= base { return nil }
+      if n < (min + d) / base { return nil }
       n = n * base - d
       i = i + 1
     }
-    if neg { return Some(n) }
-    if n == min { None } else { Some(0 - n) }
+    if neg { return .some(n) }
+    if n == min { nil } else { .some(0 - n) }
   }
 }
 
@@ -1387,19 +1388,28 @@ fn parseAs(s: Bytes, single: Bool): I64 {
 // fields `_0` and `_1`; so on up to eight. They are printed, compared and
 // hashed member by member.
 
-struct Tuple2<A, B> { _0: A, _1: B }
+struct Tuple2<A, B> { ._0: A, ._1: B }
 
-struct Tuple3<A, B, C> { _0: A, _1: B, _2: C }
+struct Tuple3<A, B, C> { ._0: A, ._1: B, ._2: C }
 
-struct Tuple4<A, B, C, D> { _0: A, _1: B, _2: C, _3: D }
+struct Tuple4<A, B, C, D> { ._0: A, ._1: B, ._2: C, ._3: D }
 
-struct Tuple5<A, B, C, D, E> { _0: A, _1: B, _2: C, _3: D, _4: E }
+struct Tuple5<A, B, C, D, E> { ._0: A, ._1: B, ._2: C, ._3: D, ._4: E }
 
-struct Tuple6<A, B, C, D, E, F> { _0: A, _1: B, _2: C, _3: D, _4: E, _5: F }
+struct Tuple6<A, B, C, D, E, F> {
+  ._0: A, ._1: B, ._2: C, ._3: D,
+  ._4: E, ._5: F,
+}
 
-struct Tuple7<A, B, C, D, E, F, G> { _0: A, _1: B, _2: C, _3: D, _4: E, _5: F, _6: G }
+struct Tuple7<A, B, C, D, E, F, G> {
+  ._0: A, ._1: B, ._2: C, ._3: D,
+  ._4: E, ._5: F, ._6: G,
+}
 
-struct Tuple8<A, B, C, D, E, F, G, H> { _0: A, _1: B, _2: C, _3: D, _4: E, _5: F, _6: G, _7: H }
+struct Tuple8<A, B, C, D, E, F, G, H> {
+  ._0: A, ._1: B, ._2: C, ._3: D,
+  ._4: E, ._5: F, ._6: G, ._7: H,
+}
 
 
 extend Tuple2<

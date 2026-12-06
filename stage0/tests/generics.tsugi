@@ -1,69 +1,69 @@
 // Generic types and functions; every type argument below is inferred.
 union Option<T> {
-  None,
-  Some(T),
+  .none,
+  .some(T),
 }
 
 union List<T> {
-  Nil,
-  Cons(T, List<T>),
+  nil,
+  .cons(T, List<T>),
 }
 
 union Pair<A, B> {
-  Pair(A, B),
+  .pair(A, B),
 }
 
 fn length<T>(l: List<T>): I64 {
   match l {
-    Nil => 0,
-    Cons(_, rest) => 1 + length(rest),
+    nil => 0,
+    .cons(_, rest) => 1 + length(rest),
   }
 }
 
 fn revOnto<T>(l: List<T>, acc: List<T>): List<T> {
   match l {
-    Nil => acc,
-    Cons(x, rest) => revOnto(rest, Cons(x, acc)),
+    nil => acc,
+    .cons(x, rest) => revOnto(rest, .cons(x, acc)),
   }
 }
 
 fn reverse<T>(l: List<T>): List<T> {
-  revOnto(l, Nil)
+  revOnto(l, nil)
 }
 
 fn head<T>(l: List<T>): Option<T> {
   match l {
-    Nil => None,
-    Cons(x, _) => Some(x),
+    nil => .none,
+    .cons(x, _) => .some(x),
   }
 }
 
 fn unwrapOr<T>(o: Option<T>, default: T): T {
   match o {
-    Some(x) => x,
-    None => default,
+    .some(x) => x,
+    .none => default,
   }
 }
 
 fn swap<A, B>(p: Pair<A, B>): Pair<B, A> {
   match p {
-    Pair(a, b) => Pair(b, a),
+    .pair(a, b) => .pair(b, a),
   }
 }
 
 fn first<A, B>(p: Pair<A, B>): A {
   match p {
-    Pair(a, _) => a,
+    .pair(a, _) => a,
   }
 }
 
 fn zip<A, B>(a: List<A>, b: List<B>): List<Pair<A, B>> {
   match a {
-    Nil => Nil,
-    Cons(x, xs) =>
+    nil => nil,
+    .cons(x, xs) =>
       match b {
-        Nil => Nil,
-        Cons(y, ys) => Cons(Pair(x, y), zip(xs, ys)),
+        nil => nil,
+        .cons(y, ys) => .cons(.pair(x, y), zip(xs, ys)),
       },
   }
 }
@@ -74,14 +74,14 @@ fn id<T>(x: T): T {
 
 fn sum(l: List<I64>): I64 {
   match l {
-    Nil => 0,
-    Cons(x, rest) => x + sum(rest),
+    nil => 0,
+    .cons(x, rest) => x + sum(rest),
   }
 }
 
 fn main() {
-  let ints = Cons(1, Cons(2, Cons(3, Nil)))
-  let names = Cons("one", Cons("two", Nil))
+  let ints = List.cons(1, .cons(2, .cons(3, nil)))
+  let names = List.cons("one", .cons("two", nil))
   say(length(ints))
   say(length(names))
   say(sum(reverse(ints)))
@@ -89,19 +89,19 @@ fn main() {
   say(unwrapOr(head(reverse(names)), "none"))
 
   // An annotation is the only place a type argument is ever written.
-  let empty: List<Bytes> = Nil
+  let empty: List<Bytes> = nil
   say(unwrapOr(head(empty), "none"))
-  say(unwrapOr(None, 42))
+  say(unwrapOr(.none, 42))
 
   let pairs = zip(ints, names)
   say(length(pairs))
-  say(first(swap(unwrapOr(head(pairs), Pair(0, "zero")))))
-  say(first(unwrapOr(head(reverse(pairs)), Pair(0, "zero"))))
+  say(first(swap(unwrapOr(head(pairs), .pair(0, "zero")))))
+  say(first(unwrapOr(head(reverse(pairs)), .pair(0, "zero"))))
 
   // Types nest, and generic functions work at Bool and at other generics.
-  let nested = Cons(ints, Cons(Nil, Nil))
+  let nested = List.cons(ints, .cons(nil, nil))
   say(length(nested))
-  say(length(unwrapOr(head(nested), Nil)))
+  say(length(unwrapOr(head(nested), nil)))
   say(id(id(true)))
-  say(length(id(Cons(Some(1), Cons(None, Nil)))))
+  say(length(id(List.cons(Option.some(1), .cons(.none, nil)))))
 }

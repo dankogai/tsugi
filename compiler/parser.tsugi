@@ -21,11 +21,11 @@ let compound = [
 // Expressions that end in `}` and can stand as a statement without `;`.
 fn blockLike(e: ast.Expr): Bool {
   match e.node {
-    ast.IfExpr => true,
-    ast.MatchExpr => true,
-    ast.BlockExpr => true,
-    ast.WhileExpr => true,
-    ast.ForExpr => true,
+    .ifExpr => true,
+    .matchExpr => true,
+    .blockExpr => true,
+    .whileExpr => true,
+    .forExpr => true,
     _ => false,
   }
 }
@@ -33,10 +33,10 @@ fn blockLike(e: ast.Expr): Bool {
 // What can be assigned to. `Type::name` can, but not by `+=`.
 fn assignable(e: ast.Expr, static: Bool): Bool {
   match e.node {
-    ast.VarExpr => true,
-    ast.IndexExpr => true,
-    ast.FieldExpr => true,
-    ast.StaticExpr => static,
+    .varExpr => true,
+    .indexExpr => true,
+    .fieldExpr => true,
+    .staticExpr => static,
     _ => false,
   }
 }
@@ -44,7 +44,7 @@ fn assignable(e: ast.Expr, static: Bool): Bool {
 let notAssignable = "only a variable, element or field can be assigned to"
 
 fn describe(t: lexer.Tok): Bytes {
-  if t.kind == lexer.Eof { "end of file" } else { "`" ++ t.text ++ "`" }
+  if t.kind == .eof { "end of file" } else { "`" ++ t.text ++ "`" }
 }
 
 fn expression(pos: ast.Pos, node: ast.Node): ast.Expr {
@@ -54,50 +54,57 @@ fn expression(pos: ast.Pos, node: ast.Node): ast.Expr {
 // An expression as a statement. `semi` is false for one that ended at its
 // own `}` and had the next statement after it on the same line.
 fn statement(e: ast.Expr, semi: Bool): ast.Stmt {
-  ast.Stmt { pos: e.pos, node: ast.ExprStmt(e: e, semi: semi) }
+  ast.Stmt { pos: e.pos, node: .exprStmt(e: e, semi: semi) }
 }
 
 fn wild(pos: ast.Pos): ast.Pattern {
-  ast.Pattern { pos: pos, node: ast.WildPat }
+  ast.Pattern { pos: pos, node: .wildPat }
 }
 
-// The standard `Some` around a pattern.
+// A name with its first letter in lower case.
+fn lowerFirst(name: Bytes): Bytes {
+  let c = name[0]
+  if c < 65 || c > 90 { return name }
+  bytes([c + 32]) ++ name.slice(1, name.count)
+}
+
+// The standard `some` around a pattern.
 fn some(p: ast.Pattern): ast.Pattern {
   ast.Pattern {
     pos: p.pos,
-    node: ast.CtorPat(name: "Some", args: [p], std: true),
+    node: .ctorPat(name: "some", args: [p], std: true),
   }
 }
 
 // `quiet` counts the parentheses and brackets we are inside, within the
 // nearest block: there are no statements there and line ends mean nothing.
 struct Parser {
-  toks: [lexer.Tok],
-  modName: Bytes,
-  mod: ast.Module,
-  program: ast.Program,
-  i: I64 = 0,
-  quiet: I64 = 0,
+  .toks: [lexer.Tok],
+  .modName: Bytes,
+  .mod: ast.Module,
+  .program: ast.Program,
+  .i: I64 = 0,
+  .quiet: I64 = 0,
   // A `let` being read is in an extension, where it may be `let ::name`.
-  inExtension: Bool = false,
+  .inExtension: Bool = false,
   // Counts the hidden variables made for tuples.
-  temps: I64 = 0,
+  .temps: I64 = 0,
 }
 
 // `let (a, (b, _)) = value`: the names in the parentheses. One name, or
 // `parts` when it is a tuple of them.
-struct Names { pos: ast.Pos, name: Bytes = "", parts: [Names] = [] }
+struct Names { .pos: ast.Pos, .name: Bytes = "", .parts: [Names] = [] }
 
 fn isTupleExpr(e: ast.Expr): Bool {
   match e.node {
-    ast.CtorExpr(name: name, std: std) => std && name.startsWith("Tuple"),
+    .ctorExpr(name: name, std: std) => std && name.startsWith("Tuple"),
     _ => false,
   }
 }
 
 fn member(of: Bytes, n: I64, pos: ast.Pos): ast.Expr {
-  let e = expression(pos, ast.VarExpr(name: of))
-  expression(pos, ast.FieldExpr(e: e, name: "_" ++ n.text(), namePos: pos))
+  let e = expression(pos, .varExpr(name: of))
+  expression(pos, .fieldExpr(e: e, name: "_" ++ n.text(), namePos: pos))
 }
 
 // What a tuple of `n` members, of which `labels` are named, must be.
@@ -132,11 +139,11 @@ extend Parser {
   fn isKind(self, kind: lexer.TokKind): Bool { .tok().kind == kind }
 
   fn isOp(self, text: Bytes): Bool {
-    .tok().kind == lexer.Op && .tok().text == text
+    .tok().kind == .op && .tok().text == text
   }
 
   fn isKw(self, text: Bytes): Bool {
-    .tok().kind == lexer.Kw && .tok().text == text
+    .tok().kind == .kw && .tok().text == text
   }
 
   fn expect(self, kind: lexer.TokKind, what: Bytes): lexer.Tok {
@@ -179,15 +186,15 @@ extend Parser {
 
   // At `module.Name`: a lower-case name, a dot, an upper-case name.
   fn atQualified(self): Bool {
-    .isKind(lexer.Lower) && .peek(1).kind == lexer.Op &&
-      .peek(1).text == "." && .peek(2).kind == lexer.Upper
+    .isKind(.lower) && .peek(1).kind == .op &&
+      .peek(1).text == "." && .peek(2).kind == .upper
   }
 
   // Consumes the `module.` of a qualified name, if there is one.
   fn qualifier(self): Bytes? {
-    if !.atQualified() { return None }
+    if !.atQualified() { return nil }
     .i += 2
-    Some(.peek(-2).text)
+    .some(.peek(-2).text)
   }
 
   // The end of a line ends a statement, so a line that could begin a new
@@ -196,9 +203,9 @@ extend Parser {
   // them: whether the next token and the one after make one of those.
   fn shifted(self): Bool {
     let t = .tok()
-    if t.kind != lexer.Op || (t.text != "<" && t.text != ">") { return false }
+    if t.kind != .op || (t.text != "<" && t.text != ">") { return false }
     let u = .peek(1)
-    u.kind == lexer.Op && (u.text == t.text || u.text == t.text ++ "=") &&
+    u.kind == .op && (u.text == t.text || u.text == t.text ++ "=") &&
       u.pos.line == t.pos.line && u.pos.col == t.pos.col + 1
   }
 
@@ -216,7 +223,7 @@ extend Parser {
   // What ends a declaration or statement: `;`, or the line, or the block.
   fn end(self) {
     if .accept(";") { return }
-    if .isOp("}") || .isKind(lexer.Eof) || .newline() { return }
+    if .isOp("}") || .isKind(.eof) || .newline() { return }
     ast.fail(
       .tok().pos,
       "expected `;` or a new line, found " ++ describe(.tok()),
@@ -238,7 +245,7 @@ extend Parser {
   }
 
   fn opAt(self, j: I64, text: Bytes): Bool {
-    .toks[j].kind == lexer.Op && .toks[j].text == text
+    .toks[j].kind == .op && .toks[j].text == text
   }
 
   // After a list of types from the bracket at `j` to its `close`, or -1.
@@ -267,7 +274,7 @@ extend Parser {
       // One type in parentheses, or the members of a tuple.
       j += 1
       while !.opAt(j, ")") {
-        if .toks[j].kind == lexer.Lower && .opAt(j + 1, ":") { j += 2 }
+        if .toks[j].kind == .lower && .opAt(j + 1, ":") { j += 2 }
         j = .typeEnd(j)
         if j < 0 { return -1 }
         if !.opAt(j, ",") { break }
@@ -275,17 +282,17 @@ extend Parser {
       }
       if !.opAt(j, ")") { return -1 }
       j += 1
-    } else if .toks[j].kind == lexer.Kw && .toks[j].text == "fn" {
+    } else if .toks[j].kind == .kw && .toks[j].text == "fn" {
       if !.opAt(j + 1, "(") { return -1 }
       j = .typesEnd(j + 1, ")")
       if j >= 0 && .opAt(j, ":") { j = .typeEnd(j + 1) }
       if j < 0 { return -1 }
     } else {
-      if .toks[j].kind == lexer.Lower && .opAt(j + 1, ".") &&
-        .toks[j + 2].kind == lexer.Upper {
+      if .toks[j].kind == .lower && .opAt(j + 1, ".") &&
+        .toks[j + 2].kind == .upper {
         j += 2
       }
-      if .toks[j].kind != lexer.Upper { return -1 }
+      if .toks[j].kind != .upper { return -1 }
       j += 1
       if .opAt(j, "<") {
         j = .typesEnd(j, ">")
@@ -298,7 +305,7 @@ extend Parser {
 
   // Whether token `j` is the `{` of `{ field: ...`.
   fn recordAt(self, j: I64): Bool {
-    .opAt(j, "{") && .toks[j + 1].kind == lexer.Lower && .opAt(j + 2, ":")
+    .opAt(j, "{") && .toks[j + 1].kind == .lower && .opAt(j + 2, ":")
   }
 
   // Whether the `<` here opens the arguments of a type: they must be
@@ -308,7 +315,7 @@ extend Parser {
     if !.isOp("<") { return false }
     if .opAt(.i + 1, ">") { return false }
     let end = .typeEnd(.i - 1)
-    if end < 0 || .toks[end].kind != lexer.Op { return false }
+    if end < 0 || .toks[end].kind != .op { return false }
     // `Name<A> { field: ...` is a record, as `Name { field: ...` is.
     if .toks[end].text == "{" { return .recordAt(end) }
     lexer.has([".", "]", ":", ",", ")", "("], .toks[end].text)
@@ -320,9 +327,9 @@ extend Parser {
     while .isOp("?") || .isOp("??") {
       let twice = .tok().text == "??"
       let pos = .next().pos
-      t = ast.NamedType(pos: pos, name: "Option", args: [t], std: true)
+      t = .namedType(pos: pos, name: "Option", args: [t], std: true)
       if twice {
-        t = ast.NamedType(pos: pos, name: "Option", args: [t], std: true)
+        t = .namedType(pos: pos, name: "Option", args: [t], std: true)
       }
     }
     t
@@ -336,7 +343,7 @@ extend Parser {
       if .accept(":") {
         let value = .typeExpr()
         .op("]")
-        return ast.NamedType(
+        return .namedType(
           pos: pos,
           name: "Map",
           args: [first, value],
@@ -344,7 +351,7 @@ extend Parser {
         )
       }
       .op("]")
-      return ast.NamedType(pos: pos, name: "Array", args: [first])
+      return .namedType(pos: pos, name: "Array", args: [first])
     }
     // Parentheses group, `(fn(I64): I64)?`, and with two types or more
     // they make a tuple: `(I64, Bytes)`, `(name: Bytes, value: I64)`.
@@ -358,10 +365,10 @@ extend Parser {
         if !.accept(",") { break }
       }
       .op(")")
-      if args.count == 0 { return ast.NamedType(pos: pos, name: "Unit") }
+      if args.count == 0 { return .namedType(pos: pos, name: "Unit") }
       if args.count == 1 && labels.count == 0 { return args[0] }
       tupleShape(pos, args.count, labels)
-      return ast.NamedType(
+      return .namedType(
         pos: pos,
         name: "Tuple" ++ args.count.text(),
         args: args,
@@ -372,21 +379,21 @@ extend Parser {
     if .isKw("fn") {
       let pos = .next().pos
       let params = .list("(", ")", .typeExpr)
-      let ret = if .accept(":") { Some(.typeExpr()) } else { None }
-      return ast.FnType(pos: pos, params: params, ret: ret)
+      let ret = if .accept(":") { Option.some(.typeExpr()) } else { nil }
+      return .fnType(pos: pos, params: params, ret: ret)
     }
     let pos = .tok().pos
     let q = .qualifier()
-    let t = .expect(lexer.Upper, "a type name")
+    let t = .expect(.upper, "a type name")
     let args = if .isOp("<") { .list("<", ">", .typeExpr) } else { [] }
-    ast.NamedType(pos: pos, name: t.text, mod: q, args: args)
+    .namedType(pos: pos, name: t.text, mod: q, args: args)
   }
 
   // Optional `<A, B>` after the name of a generic type or function.
   fn typeParams(self): [ast.TypeParam] {
     if !.isOp("<") { return [] }
     .list("<", ">", fn() {
-      let t = .expect(lexer.Upper, "a type parameter name")
+      let t = .expect(.upper, "a type parameter name")
       let bounds: [ast.TraitRef] = []
       if .accept(":") {
         bounds.push(.traitRef())
@@ -399,7 +406,7 @@ extend Parser {
   fn traitRef(self): ast.TraitRef {
     let pos = .tok().pos
     let q = .qualifier()
-    let t = .expect(lexer.Upper, "a trait name")
+    let t = .expect(.upper, "a trait name")
     ast.TraitRef { name: t.text, mod: q, pos: pos }
   }
 
@@ -412,15 +419,15 @@ extend Parser {
     while !.isOp(")") {
       if ps.count == 0 && .isKw("self") {
         let pos = .next().pos
-        let ty = ast.NamedType(pos: pos, name: "Self")
+        let ty = ast.TypeExpr.namedType(pos: pos, name: "Self")
         ps.push(ast.Param { name: "self", pos: pos, ty: ty })
       } else {
-        let p = .expect(lexer.Lower, "a parameter name")
+        let p = .expect(.lower, "a parameter name")
         .op(":")
         let of = .typeExpr()
         if .accept("...") {
           // `zs: T...` is a `[T]` of the arguments that follow the others.
-          let ty = ast.NamedType(pos: p.pos, name: "Array", args: [of])
+          let ty = ast.TypeExpr.namedType(pos: p.pos, name: "Array", args: [of])
           ps.push(ast.Param(p.text, p.pos, ty, "", true))
         } else {
           ps.push(ast.Param { name: p.text, pos: p.pos, ty: of })
@@ -441,7 +448,7 @@ extend Parser {
   // trait Name { fn method(x: Self, ...): Type; ... }
   fn traitDecl(self): ast.TraitDecl {
     let pos = .kw("trait").pos
-    let name = .expect(lexer.Upper, "a trait name").text
+    let name = .expect(.upper, "a trait name").text
     let methods: [ast.MethodSig] = []
     .op("{")
     while !.isOp("}") {
@@ -451,7 +458,7 @@ extend Parser {
         let settable = .tok().text == "var"
         let own = selfParam(.next().pos)
         .op(".")
-        let m = .expect(lexer.Lower, "a property name")
+        let m = .expect(.lower, "a property name")
         .op(":")
         let ret = .typeExpr()
         .end()
@@ -459,7 +466,7 @@ extend Parser {
           name: m.text,
           pos: m.pos,
           params: [own],
-          ret: Some(ret),
+          ret: .some(ret),
           takesSelf: true,
           prop: true,
         })
@@ -469,16 +476,16 @@ extend Parser {
             name: m.text ++ "=",
             pos: m.pos,
             params: [own, value],
-            ret: None,
+            ret: nil,
             takesSelf: true,
           })
         }
         continue
       }
       .kw("fn")
-      let m = .expect(lexer.Lower, "a function name")
+      let m = .expect(.lower, "a function name")
       let ps = .params()
-      let ret = if .accept(":") { Some(.typeExpr()) } else { None }
+      let ret = if .accept(":") { Option.some(.typeExpr()) } else { nil }
       .end()
       methods.push(ast.MethodSig {
         name: m.text,
@@ -505,17 +512,22 @@ extend Parser {
     let pos = .kw("extend").pos
     let targetPos = .tok().pos
     let q = .qualifier()
-    let name = .expect(lexer.Upper, "a type name").text
+    let name = .expect(.upper, "a type name").text
     let tparams = .typeParams()
     let args: [ast.TypeExpr] = []
-    for p in tparams { args.push(ast.NamedType(pos: p.pos, name: p.name)) }
-    let target = ast.NamedType(pos: targetPos, name: name, mod: q, args: args)
-    let forTrait = if .accept(":") { Some(.traitRef()) } else { None }
+    for p in tparams { args.push(.namedType(pos: p.pos, name: p.name)) }
+    let target: ast.TypeExpr = .namedType(
+      pos: targetPos,
+      name: name,
+      mod: q,
+      args: args,
+    )
+    let forTrait = if .accept(":") { Option.some(.traitRef()) } else { nil }
     let methods: [ast.FnDecl] = []
     let globals: [ast.GlobalDecl] = []
     .op("{")
     while !.isOp("}") {
-      if (.isKw("let") || .isKw("var")) && .peek(1).kind == lexer.Op &&
+      if (.isKw("let") || .isKw("var")) && .peek(1).kind == .op &&
         .peek(1).text == "." {
         for m in .propDecl() { methods.push(m) }
       } else if .isKw("let") || .isKw("var") {
@@ -547,7 +559,7 @@ extend Parser {
   // `typealias Name<T> = Type` one to each type that `Type` is for some `T`.
   fn aliasDecl(self): ast.AliasDecl {
     let pos = .next().pos
-    let name = .expect(lexer.Upper, "a name for the type")
+    let name = .expect(.upper, "a name for the type")
     let tparams = .typeParams()
     .op("=")
     let target = .typeExpr()
@@ -569,12 +581,20 @@ extend Parser {
   fn typeDecl(self): ast.TypeDecl {
     let kind = .tok().text
     let pos = .next().pos
-    let name = .expect(lexer.Upper, "a type name").text
+    let name = .expect(.upper, "a type name").text
     let full = ast.qualify(.modName, name)
     if kind == "struct" {
       let tparams = .typeParams()
       let fields = .list("{", "}", fn() {
-        let f = .expect(lexer.Lower, "a field name")
+        // A field is declared as it is read inside the type: `.x: I64`.
+        if .isKind(.lower) {
+          ast.fail(
+            .tok().pos,
+            "a field is declared with a dot: `." ++ .tok().text ++ "`",
+          )
+        }
+        .op(".")
+        let f = .expect(.lower, "a field name")
         .op(":")
         let of = .typeExpr()
         if !.isOp("...") {
@@ -586,8 +606,8 @@ extend Parser {
         if .isOp("=") {
           ast.fail(.tok().pos, "a variadic field has no default: it is empty")
         }
-        let ty = ast.NamedType(pos: f.pos, name: "Array", args: [of])
-        ast.FieldDecl(f.text, f.pos, ty, None, true)
+        let ty = ast.TypeExpr.namedType(pos: f.pos, name: "Array", args: [of])
+        ast.FieldDecl(f.text, f.pos, ty, nil, true)
       })
       for n in 0 ..< fields.count - 1 {
         if fields[n].variadic {
@@ -610,12 +630,31 @@ extend Parser {
     }
     let tparams: [ast.TypeParam] = if enumerated { [] } else { .typeParams() }
     let ctors = .list("{", "}", fn() {
-      let c = .expect(lexer.Upper, "a constructor name")
+      // A choice is declared as it is matched: `.some(T)`, or `nil`.
+      if .isKind(.upper) || .isKind(.lower) {
+        ast.fail(
+          .tok().pos,
+          "a choice is declared with a dot: `." ++ lowerFirst(.tok().text) ++
+            "`",
+        )
+      }
+      let c = if .isKw("nil") {
+        .next()
+      } else {
+        .op(".")
+        .expect(.lower, "the name of a choice")
+      }
+      if c.text == "name" {
+        ast.fail(
+          c.pos,
+          "a choice cannot be called `name`, which every type has",
+        )
+      }
       if enumerated && .isOp("(") {
         ast.fail(
           .tok().pos,
-          "a value of an `enum` holds nothing; use `union` for `" ++ c.text ++
-            "(...)`",
+          "a value of an `enum` holds nothing; use `union` for `." ++
+            c.text ++ "(...)`",
         )
       }
       // Fields are all named, `Box(w: I64, h: I64)`, or all not.
@@ -635,7 +674,7 @@ extend Parser {
         []
       }
       if names.count > 0 && names.count < fields.count {
-        ast.fail(c.pos, "name every field of `" ++ c.text ++ "` or none")
+        ast.fail(c.pos, "name every field of `." ++ c.text ++ "` or none")
       }
       ast.CtorDecl {
         name: c.text,
@@ -672,7 +711,7 @@ extend Parser {
     tparams: [ast.TypeParam],
     ty: ast.TypeExpr,
   ): Bytes? {
-    if !.isOp("=") { return None }
+    if !.isOp("=") { return nil }
     let pos = .next().pos
     let value = .expr()
     let short = owner ++ "%default." ++ field
@@ -684,11 +723,11 @@ extend Parser {
       pos: pos,
       tparams: tparams,
       params: [],
-      ret: Some(ty),
-      body: expression(pos, ast.BlockExpr(stmts: [], tail: Some(value))),
+      ret: .some(ty),
+      body: expression(pos, .blockExpr(stmts: [], tail: .some(value))),
       takesSelf: false,
     })
-    Some(full)
+    .some(full)
   }
 
   // An enum is equal to itself, ordered as declared, hashed, and printed
@@ -699,9 +738,10 @@ extend Parser {
     var named = ""
     for n in 0 ..< ctors.count {
       let c = ctors[n].name
+      let pat = if c == "nil" { c } else { "." ++ c }
       let comma = if n > 0 { ", " } else { "" }
-      numbered ++= comma ++ c ++ " => " ++ n.text()
-      named ++= comma ++ c ++ " => \"" ++ c ++ "\""
+      numbered ++= comma ++ pat ++ " => " ++ n.text()
+      named ++= comma ++ pat ++ " => \"" ++ c ++ "\""
     }
     let mine = "(match self { " ++ numbered ++ " })"
     let theirs = "(match b { " ++ numbered ++ " })"
@@ -715,7 +755,7 @@ extend Parser {
       "match self { " ++ named ++ " } } }"
     let made: [lexer.Tok] = []
     for t in lexer.lex(src, pos.file) {
-      if t.kind != lexer.Eof {
+      if t.kind != .eof {
         made.push(lexer.Tok { kind: t.kind, text: t.text, pos: pos })
       }
     }
@@ -724,10 +764,10 @@ extend Parser {
 
   fn fnDecl(self): ast.FnDecl {
     .kw("fn")
-    let name = .expect(lexer.Lower, "a function name")
+    let name = .expect(.lower, "a function name")
     let tparams = .typeParams()
     let ps = .params()
-    let ret = if .accept(":") { Some(.typeExpr()) } else { None }
+    let ret = if .accept(":") { Option.some(.typeExpr()) } else { nil }
     ast.FnDecl {
       name: ast.qualify(.modName, name.text),
       short: name.text,
@@ -753,26 +793,26 @@ extend Parser {
     let settable = .tok().text == "var"
     let own = selfParam(.next().pos)
     .op(".")
-    let name = .expect(lexer.Lower, "a property name")
+    let name = .expect(.lower, "a property name")
     .op(":")
     let ret = .typeExpr()
-    var getter: ast.Expr? = None
-    var setter: ast.Expr? = None
+    var getter: ast.Expr? = nil
+    var setter: ast.Expr? = nil
     var hasGet = false
     var hasSet = false
     if settable {
       .op("{")
       while !.isOp("}") {
         let t = .tok()
-        if t.kind == lexer.Lower && t.text == "get" {
+        if t.kind == .lower && t.text == "get" {
           if hasGet { ast.fail(t.pos, "`get` is written twice") }
           .next()
-          getter = Some(.block())
+          getter = .some(.block())
           hasGet = true
-        } else if t.kind == lexer.Lower && t.text == "set" {
+        } else if t.kind == .lower && t.text == "set" {
           if hasSet { ast.fail(t.pos, "`set` is written twice") }
           .next()
-          setter = Some(.block())
+          setter = .some(.block())
           hasSet = true
         } else {
           ast.fail(t.pos, "expected `get` or `set`")
@@ -793,9 +833,9 @@ extend Parser {
     } else if .accept("=") {
       let value = .expr()
       .end()
-      getter = Some(expression(
+      getter = .some(expression(
         value.pos,
-        ast.BlockExpr(stmts: [], tail: Some(value)),
+        .blockExpr(stmts: [], tail: .some(value)),
       ))
     }
     let made = [ast.FnDecl {
@@ -805,7 +845,7 @@ extend Parser {
       pos: name.pos,
       tparams: [],
       params: [own],
-      ret: Some(ret),
+      ret: .some(ret),
       body: getter ?? .block(),
       takesSelf: true,
       prop: true,
@@ -818,7 +858,7 @@ extend Parser {
         pos: name.pos,
         tparams: [],
         params: [own, ast.Param { name: "newValue", pos: name.pos, ty: ret }],
-        ret: None,
+        ret: nil,
         body: body,
         takesSelf: true,
       })
@@ -833,8 +873,8 @@ extend Parser {
     let pos = .next().pos
     // In an extension, `let ::name` says outright that it is the type's.
     if .inExtension { .accept("::") }
-    let name = .expect(lexer.Lower, "a variable name").text
-    let ann = if .accept(":") { Some(.typeExpr()) } else { None }
+    let name = .expect(.lower, "a variable name").text
+    let ann = if .accept(":") { Option.some(.typeExpr()) } else { nil }
     .op("=")
     let init = .expr()
     .end()
@@ -854,13 +894,13 @@ extend Parser {
     let outer = .quiet
     .quiet = 0
     let stmts: [ast.Stmt] = []
-    var tail: ast.Expr? = None
+    var tail: ast.Expr? = nil
     while !.isOp("}") {
       if (.isKw("let") || .isKw("var")) && .opAt(.i + 1, "(") {
         // `let (a, b) = pair` names the members of a tuple.
         let mut = .next().text == "var"
         let to = .names()
-        let ann = if .accept(":") { Some(.typeExpr()) } else { None }
+        let ann = if .accept(":") { Option.some(.typeExpr()) } else { nil }
         .op("=")
         let init = .expr()
         .end()
@@ -869,7 +909,7 @@ extend Parser {
       }
       if .isKw("let") || .isKw("var") {
         let d = .letDecl()
-        let node = ast.LetStmt(
+        let node = ast.StmtNode.letStmt(
           name: d.short,
           ann: d.ann,
           init: d.init,
@@ -880,7 +920,7 @@ extend Parser {
       }
       let start = .i
       var e = .expr()
-      if .isKind(lexer.Op) && lexer.has(compound, .operator()) {
+      if .isKind(.op) && lexer.has(compound, .operator()) {
         // `x += y` is `x = x + y`. The target is read again from the
         // source, so that the two uses are separate expressions.
         let t = .tok()
@@ -892,12 +932,12 @@ extend Parser {
         .i = start
         let l = .expr()
         .i = after
-        let value = expression(t.pos, ast.BinaryExpr(
+        let value = expression(t.pos, .binaryExpr(
           op: text.slice(0, text.count - 1),
           l: l,
           r: .expr(),
         ))
-        e = expression(e.pos, ast.AssignExpr(target: e, value: value))
+        e = expression(e.pos, .assignExpr(target: e, value: value))
       } else if .isOp("=") {
         let eq = .next()
         if isTupleExpr(e) {
@@ -906,7 +946,7 @@ extend Parser {
           if !assignable(e, true) {
             ast.fail(eq.pos, notAssignable)
           }
-          e = expression(e.pos, ast.AssignExpr(target: e, value: .expr()))
+          e = expression(e.pos, .assignExpr(target: e, value: .expr()))
         }
       }
       // The last expression of a block, with nothing after it, is the
@@ -914,7 +954,7 @@ extend Parser {
       if .accept(";") {
         stmts.push(statement(e, true))
       } else if .isOp("}") {
-        tail = Some(e)
+        tail = .some(e)
       } else if .newline() {
         stmts.push(statement(e, true))
       } else if blockLike(e) {
@@ -928,7 +968,7 @@ extend Parser {
     }
     .op("}")
     .quiet = outer
-    expression(pos, ast.BlockExpr(stmts: stmts, tail: tail))
+    expression(pos, .blockExpr(stmts: stmts, tail: tail))
   }
 
   fn expr(self): ast.Expr { .binary(0) }
@@ -940,7 +980,7 @@ extend Parser {
     let pos = target.pos
     var args: [ast.Expr] = []
     match target.node {
-      ast.CtorExpr(args: given, labels: labels) => {
+      .ctorExpr(args: given, labels: labels) => {
         if labels.count > 0 {
           ast.fail(pos, "the tuple that is assigned to has no names")
         }
@@ -950,9 +990,9 @@ extend Parser {
     }
     let tmp = "%t" ++ .temps.text()
     .temps += 1
-    let first = ast.LetStmt(
+    let first = ast.StmtNode.letStmt(
       name: tmp,
-      ann: None,
+      ann: nil,
       init: value,
       mut: false,
       arity: args.count,
@@ -962,7 +1002,7 @@ extend Parser {
       let a = args[n]
       let from = member(tmp, n, a.pos)
       let skipped = match a.node {
-        ast.VarExpr(name: name) => name == "_",
+        .varExpr(name: name) => name == "_",
         _ => false,
       }
       if skipped { continue }
@@ -972,11 +1012,11 @@ extend Parser {
       let e = if isTupleExpr(a) {
         .assignTuple(a, from)
       } else {
-        expression(a.pos, ast.AssignExpr(target: a, value: from))
+        expression(a.pos, .assignExpr(target: a, value: from))
       }
-      stmts.push(ast.Stmt { pos: a.pos, node: ast.ExprStmt(e: e, semi: true) })
+      stmts.push(ast.Stmt { pos: a.pos, node: .exprStmt(e: e, semi: true) })
     }
-    expression(pos, ast.BlockExpr(stmts: stmts, tail: None))
+    expression(pos, .blockExpr(stmts: stmts, tail: nil))
   }
 
   fn names(self): Names {
@@ -986,7 +1026,7 @@ extend Parser {
       if parts.count < 2 { ast.fail(pos, "a tuple has two or more members") }
       return Names { pos: pos, parts: parts }
     }
-    let t = .expect(lexer.Lower, "a variable name")
+    let t = .expect(.lower, "a variable name")
     Names { pos: t.pos, name: t.text }
   }
 
@@ -1000,7 +1040,7 @@ extend Parser {
   ) {
     let tmp = "%t" ++ .temps.text()
     .temps += 1
-    let first = ast.LetStmt(
+    let first = ast.StmtNode.letStmt(
       name: tmp,
       ann: ann,
       init: init,
@@ -1012,21 +1052,26 @@ extend Parser {
       let part = to.parts[n]
       let from = member(tmp, n, part.pos)
       if part.parts.count > 0 {
-        .letTuple(part, from, None, mut, out)
+        .letTuple(part, from, nil, mut, out)
       } else if part.name != "_" {
-        let node = ast.LetStmt(name: part.name, ann: None, init: from, mut: mut)
+        let node: ast.StmtNode = .letStmt(
+          name: part.name,
+          ann: nil,
+          init: from,
+          mut: mut,
+        )
         out.push(ast.Stmt { pos: part.pos, node: node })
       }
     }
   }
 
   fn fieldLabel(self): Bytes? {
-    if !.isKind(lexer.Lower) || .peek(1).kind != lexer.Op ||
+    if !.isKind(.lower) || .peek(1).kind != .op ||
       .peek(1).text != ":" {
-      return None
+      return nil
     }
     .i += 2
-    Some(.peek(-2).text)
+    .some(.peek(-2).text)
   }
 
   fn binary(self, level: I64): ast.Expr {
@@ -1034,7 +1079,7 @@ extend Parser {
     var l = .binary(level + 1)
     // `+` and `-` can also begin an expression, so at the start of a line
     // they do.
-    while .isKind(lexer.Op) && lexer.has(levels[level], .operator()) &&
+    while .isKind(.op) && lexer.has(levels[level], .operator()) &&
       !(.fresh() && (.tok().text == "+" || .tok().text == "-")) {
       let text = .operator()
       let t = .tok()
@@ -1044,15 +1089,15 @@ extend Parser {
         // is only then worked out. It groups to the right.
         let r = .binary(level)
         let name = "%value"
-        let bound = ast.Pattern { pos: t.pos, node: ast.BindPat(name: name) }
-        let v = expression(t.pos, ast.VarExpr(name: name))
-        return expression(t.pos, ast.MatchExpr(scrut: l, arms: [
+        let bound = ast.Pattern { pos: t.pos, node: .bindPat(name: name) }
+        let v = expression(t.pos, .varExpr(name: name))
+        return expression(t.pos, .matchExpr(scrut: l, arms: [
           ast.Arm { pat: some(bound), body: v },
           ast.Arm { pat: wild(t.pos), body: r },
         ]))
       }
       let r = .binary(level + 1)
-      l = expression(t.pos, ast.BinaryExpr(op: text, l: l, r: r))
+      l = expression(t.pos, .binaryExpr(op: text, l: l, r: r))
       if level == comparison { break }
     }
     l
@@ -1061,11 +1106,11 @@ extend Parser {
   fn unary(self): ast.Expr {
     if .isKw("try") {
       let t = .next()
-      return expression(t.pos, ast.TryExpr(e: .unary()))
+      return expression(t.pos, .tryExpr(e: .unary()))
     }
     if .isOp("-") || .isOp("+") || .isOp("!") || .isOp("~") {
       let t = .next()
-      return expression(t.pos, ast.UnaryExpr(op: t.text, e: .unary()))
+      return expression(t.pos, .unaryExpr(op: t.text, e: .unary()))
     }
     .postfix()
   }
@@ -1086,26 +1131,35 @@ extend Parser {
       !.fresh() {
       // `T?` is a type: the Option of the type before it.
       if .accept("?") {
-        e = expression(e.pos, ast.OptionalExpr(e: e))
+        e = expression(e.pos, .optionalExpr(e: e))
       } else if .accept(".") {
         // `t.0` is the first member of a tuple, its field `_0`.
-        let f = if .isKind(lexer.IntLit) {
+        // `Type.nil` is the choice `nil` of a union.
+        let f = if .isKind(.intLit) || .isKw("nil") {
           .next()
         } else {
-          .expect(lexer.Lower, "a field name")
+          .expect(.lower, "a field name")
         }
-        let name = if f.kind == lexer.IntLit { "_" ++ f.text } else { f.text }
-        e = expression(e.pos, ast.FieldExpr(e: e, name: name, namePos: f.pos))
+        let name = if f.kind == .intLit { "_" ++ f.text } else { f.text }
+        e = expression(e.pos, .fieldExpr(e: e, name: name, namePos: f.pos))
       } else if .isOp("(") {
-        let args = .list("(", ")", .expr)
-        e = expression(e.pos, ast.CallExpr(callee: e, args: args))
+        // Only the fields of a choice have names: `.rect(w: 1, h: 2)`.
+        let labels: [Bytes] = []
+        let args = .list("(", ")", fn() {
+          if let l = .fieldLabel() { labels.push(l) }
+          .expr()
+        })
+        e = expression(
+          e.pos,
+          .callExpr(callee: e, args: args, labels: labels),
+        )
       } else {
         .i += 1
         .quiet += 1
         let index = .expr()
         .quiet -= 1
         .op("]")
-        e = expression(e.pos, ast.IndexExpr(e: e, i: index))
+        e = expression(e.pos, .indexExpr(e: e, i: index))
       }
     }
     e
@@ -1115,80 +1169,82 @@ extend Parser {
     let pos = .tok().pos
     // `name: while ...` and `name: for ...` name a loop, for `break name`
     // and `continue name` inside it.
-    var label: Bytes? = None
-    if .isKind(lexer.Lower) && .peek(1).kind == lexer.Op &&
-      .peek(1).text == ":" && .peek(2).kind == lexer.Kw &&
+    var label: Bytes? = nil
+    if .isKind(.lower) && .peek(1).kind == .op &&
+      .peek(1).text == ":" && .peek(2).kind == .kw &&
       (.peek(2).text == "while" || .peek(2).text == "for") {
-      label = Some(.tok().text)
+      label = .some(.tok().text)
       .i += 2
     }
     let t = .tok()
-    if t.kind == lexer.IntLit {
+    if t.kind == .intLit {
       .i += 1
-      return expression(pos, ast.IntExpr(text: t.text))
+      return expression(pos, .intExpr(text: t.text))
     }
-    if t.kind == lexer.FloatLit {
+    if t.kind == .floatLit {
       .i += 1
       let at = t.text.find(" ") ?? t.text.count
-      return expression(pos, ast.FloatExpr(
+      return expression(pos, .floatExpr(
         bits: t.text.slice(0, at),
         bits32: t.text.slice(at + 1, t.text.count),
       ))
     }
-    if t.kind == lexer.StrLit {
+    if t.kind == .strLit {
       .i += 1
-      return expression(pos, ast.StrExpr(value: t.text))
+      return expression(pos, .strExpr(value: t.text))
     }
     if .isKw("true") || .isKw("false") {
       .i += 1
-      return expression(pos, ast.BoolExpr(value: t.text == "true"))
+      return expression(pos, .boolExpr(value: t.text == "true"))
     }
     if .isKw("nil") {
-      // The checker makes it `None` or `Nil`, as the place wants.
+      // The checker says whose `nil` it is, as the place wants.
       .i += 1
-      return expression(pos, ast.CtorExpr(
+      return expression(pos, .ctorExpr(
         name: "nil",
-        mod: None,
+        mod: nil,
         args: [],
         labels: [],
         std: true,
       ))
     }
-    if t.kind == lexer.Upper || .atQualified() { return .named(pos) }
-    if t.kind == lexer.Lower || .isKw("self") {
+    if t.kind == .upper || .atQualified() { return .named(pos) }
+    if t.kind == .lower || .isKw("self") {
       .i += 1
-      return expression(pos, ast.VarExpr(name: t.text))
+      return expression(pos, .varExpr(name: t.text))
     }
     // `::name` is `Self::name`.
     if .isOp("::") {
       .i += 1
-      let member = .expect(lexer.Lower, "a name after `::`")
-      return expression(pos, ast.StaticExpr(
+      let member = .expect(.lower, "a name after `::`")
+      return expression(pos, .staticExpr(
         tyName: "Self",
-        mod: None,
+        mod: nil,
         name: member.text,
         namePos: member.pos,
       ))
     }
-    // `.name` is `self.name`.
+    // `.name` is `self.name`, or the choice `name` of the union that is
+    // wanted here; the checker tells which.
     if .isOp(".") {
       .i += 1
-      let f = .expect(lexer.Lower, "a name after `.`")
-      return expression(pos, ast.FieldExpr(
-        e: expression(pos, ast.VarExpr(name: "self")),
+      let f = .expect(.lower, "a name after `.`")
+      return expression(pos, .fieldExpr(
+        e: expression(pos, .varExpr(name: "self")),
         name: f.text,
         namePos: f.pos,
+        dot: true,
       ))
     }
     if .isKw("fn") {
       .i += 1
       let params = .list("(", ")", fn() {
-        let p = .expect(lexer.Lower, "a parameter name")
-        let ann = if .accept(":") { Some(.typeExpr()) } else { None }
+        let p = .expect(.lower, "a parameter name")
+        let ann = if .accept(":") { Option.some(.typeExpr()) } else { nil }
         ast.LambdaParam { name: p.text, pos: p.pos, ann: ann }
       })
-      let ret = if .accept(":") { Some(.typeExpr()) } else { None }
-      return expression(pos, ast.LambdaExpr(
+      let ret = if .accept(":") { Option.some(.typeExpr()) } else { nil }
+      return expression(pos, .lambdaExpr(
         params: params,
         ret: ret,
         body: .block(),
@@ -1198,7 +1254,7 @@ extend Parser {
       .i += 1
       // `()` is the value of type Unit: a block with nothing in it.
       if .accept(")") {
-        return ast.Expr { pos: pos, node: ast.BlockExpr(stmts: [], tail: None) }
+        return ast.Expr { pos: pos, node: .blockExpr(stmts: [], tail: nil) }
       }
       // With two values or more it is a tuple: `(1, "one")`,
       // `(name: "tsugi", value: 42)`.
@@ -1214,9 +1270,9 @@ extend Parser {
       .op(")")
       if args.count == 1 && labels.count == 0 { return args[0] }
       tupleShape(pos, args.count, labels)
-      return expression(pos, ast.CtorExpr(
+      return expression(pos, .ctorExpr(
         name: "Tuple" ++ args.count.text(),
-        mod: None,
+        mod: nil,
         args: args,
         labels: labels,
         std: true,
@@ -1228,7 +1284,7 @@ extend Parser {
     if .isKw("while") {
       .i += 1
       let cond = .expr()
-      return expression(pos, ast.WhileExpr(
+      return expression(pos, .whileExpr(
         cond: cond,
         body: .block(),
         label: label,
@@ -1245,21 +1301,21 @@ extend Parser {
       let iter = .expr()
       let through = .isOp("...")
       let to = if .accept("..<") || .accept("...") {
-        Some(.expr())
+        Option.some(.expr())
       } else {
-        None
+        nil
       }
       let body = .block()
       let first: [ast.Stmt] = []
-      let each = expression(members.pos, ast.VarExpr(name: name))
-      .letTuple(members, each, None, false, first)
+      let each = expression(members.pos, .varExpr(name: name))
+      .letTuple(members, each, nil, false, first)
       match body.node {
-        ast.BlockExpr(stmts, tail) => {
-          body.node = ast.BlockExpr(stmts: first ++ stmts, tail: tail)
+        .blockExpr(stmts, tail) => {
+          body.node = .blockExpr(stmts: first ++ stmts, tail: tail)
         }
         _ => {}
       }
-      return expression(pos, ast.ForExpr(
+      return expression(pos, .forExpr(
         name: name,
         namePos: members.pos,
         iter: iter,
@@ -1271,16 +1327,16 @@ extend Parser {
     }
     if .isKw("for") {
       .i += 1
-      let name = .expect(lexer.Lower, "a variable name")
+      let name = .expect(.lower, "a variable name")
       .kw("in")
       let iter = .expr()
       let through = .isOp("...")
       let to = if .accept("..<") || .accept("...") {
-        Some(.expr())
+        Option.some(.expr())
       } else {
-        None
+        nil
       }
-      return expression(pos, ast.ForExpr(
+      return expression(pos, .forExpr(
         name: name.text,
         namePos: name.pos,
         iter: iter,
@@ -1293,20 +1349,20 @@ extend Parser {
     if .isKw("break") || .isKw("continue") {
       .i += 1
       // A name on the same line says which loop.
-      let to = if .isKind(lexer.Lower) && !.newline() {
-        Some(.next().text)
+      let to = if .isKind(.lower) && !.newline() {
+        Option.some(.next().text)
       } else {
-        None
+        nil
       }
-      if t.text == "break" { return expression(pos, ast.BreakExpr(label: to)) }
-      return expression(pos, ast.ContinueExpr(label: to))
+      if t.text == "break" { return expression(pos, .breakExpr(label: to)) }
+      return expression(pos, .continueExpr(label: to))
     }
     if .isKw("return") {
       .i += 1
       let bare = .isOp(";") || .isOp("}") || .isOp(",") ||
-        .isKind(lexer.Eof) || .fresh()
-      let value = if bare { None } else { Some(.expr()) }
-      return expression(pos, ast.ReturnExpr(value: value))
+        .isKind(.eof) || .fresh()
+      let value = if bare { Option.nil } else { .some(.expr()) }
+      return expression(pos, .returnExpr(value: value))
     }
     if .isKw("match") {
       .i += 1
@@ -1325,7 +1381,7 @@ extend Parser {
       }
       .op("}")
       .quiet = outer
-      return expression(pos, ast.MatchExpr(scrut: scrut, arms: arms))
+      return expression(pos, .matchExpr(scrut: scrut, arms: arms))
     }
     ast.failAs(pos, "expected an expression, found " ++ describe(t))
   }
@@ -1341,13 +1397,18 @@ extend Parser {
     if .atTypeArgs() {
       written = .list("<", ">", .typeExpr)
       if !.isOp("(") && !.recordAt(.i) {
-        let t = ast.NamedType(pos: pos, name: name, mod: q, args: written)
-        return expression(pos, ast.WrittenType(t: t))
+        let t: ast.TypeExpr = .namedType(
+          pos: pos,
+          name: name,
+          mod: q,
+          args: written,
+        )
+        return expression(pos, .writtenType(t: t))
       }
     }
     if .accept("::") {
-      let member = .expect(lexer.Lower, "a name after `::`")
-      return expression(pos, ast.StaticExpr(
+      let member = .expect(.lower, "a name after `::`")
+      return expression(pos, .staticExpr(
         tyName: name,
         mod: q,
         name: member.text,
@@ -1357,11 +1418,11 @@ extend Parser {
     // `Name { field: ...` is a struct; nothing else starts that way.
     if .recordAt(.i) {
       let fields = .list("{", "}", fn() {
-        let f = .expect(lexer.Lower, "a field name")
+        let f = .expect(.lower, "a field name")
         .op(":")
         ast.FieldInit { name: f.text, pos: f.pos, value: .expr() }
       })
-      return expression(pos, ast.RecordExpr(
+      return expression(pos, .recordExpr(
         name: name,
         mod: q,
         fields: fields,
@@ -1387,7 +1448,7 @@ extend Parser {
     } else {
       []
     }
-    expression(pos, ast.CtorExpr(
+    expression(pos, .ctorExpr(
       name: name,
       mod: q,
       args: args,
@@ -1401,7 +1462,7 @@ extend Parser {
     .op("[")
     if .accept(":") {
       .op("]")
-      return expression(pos, ast.MapExpr(entries: []))
+      return expression(pos, .mapExpr(entries: []))
     }
     let elems: [ast.Expr] = []
     let entries: [ast.MapEntry] = []
@@ -1419,40 +1480,40 @@ extend Parser {
     .quiet -= 1
     .op("]")
     if entries.count > 0 {
-      return expression(pos, ast.MapExpr(entries: entries))
+      return expression(pos, .mapExpr(entries: entries))
     }
-    expression(pos, ast.ArrayExpr(elems: elems))
+    expression(pos, .arrayExpr(elems: elems))
   }
 
   // `if cond { } else { }`, and `if let pattern = value { } else { }`,
   // which is a `match` with two arms. A bare name there stands for
-  // `Some(name)`, as in Swift.
+  // `.some(name)`, as in Swift.
   fn conditional(self, pos: ast.Pos): ast.Expr {
     .i += 1
-    var pat: ast.Pattern? = None
+    var pat: ast.Pattern? = nil
     if .isKw("let") {
       .i += 1
       let p = .pattern()
-      pat = Some(match p.node {
-        ast.BindPat => some(p),
+      pat = .some(match p.node {
+        .bindPat => some(p),
         _ => p,
       })
       .op("=")
     }
     let cond = .expr()
     let then = .block()
-    var otherwise: ast.Expr? = None
+    var otherwise: ast.Expr? = nil
     if .isKw("else") {
       .i += 1
-      otherwise = Some(if .isKw("if") { .primary() } else { .block() })
+      otherwise = .some(if .isKw("if") { .primary() } else { .block() })
     }
     if let p = pat {
-      let none = expression(pos, ast.BlockExpr(stmts: [], tail: None))
+      let none = expression(pos, .blockExpr(stmts: [], tail: nil))
       let quiet = match otherwise {
-        Some(_) => false,
-        None => true,
+        .some(_) => false,
+        nil => true,
       }
-      return expression(pos, ast.MatchExpr(
+      return expression(pos, .matchExpr(
         scrut: cond,
         arms: [
           ast.Arm { pat: p, body: then },
@@ -1461,15 +1522,18 @@ extend Parser {
         quiet: quiet,
       ))
     }
-    expression(pos, ast.IfExpr(cond: cond, then: then, otherwise: otherwise))
+    expression(pos, .ifExpr(cond: cond, then: then, otherwise: otherwise))
   }
 
   fn pattern(self): ast.Pattern {
     let t = .tok()
     let pos = t.pos
-    if t.kind == lexer.Upper || .atQualified() {
-      let q = .qualifier()
-      let name = .next().text
+    if t.kind == .upper || .atQualified() {
+      ast.fail(pos, "a choice is written with a dot in a pattern: `.name`")
+    }
+    if .isOp(".") {
+      .i += 1
+      let name = .expect(.lower, "the name of a choice").text
       let labels: [Bytes] = []
       let args: [ast.Pattern] = if .isOp("(") {
         .list("(", ")", fn() {
@@ -1484,35 +1548,35 @@ extend Parser {
       }
       return ast.Pattern {
         pos: pos,
-        node: ast.CtorPat(name: name, mod: q, args: args, labels: labels),
+        node: .ctorPat(name: name, args: args, labels: labels),
       }
     }
-    if t.kind == lexer.Lower {
+    if t.kind == .lower {
       .i += 1
       if t.text == "_" { return wild(pos) }
-      return ast.Pattern { pos: pos, node: ast.BindPat(name: t.text) }
+      return ast.Pattern { pos: pos, node: .bindPat(name: t.text) }
     }
-    if t.kind == lexer.IntLit {
+    if t.kind == .intLit {
       .i += 1
-      return ast.Pattern { pos: pos, node: ast.IntPat(text: t.text) }
+      return ast.Pattern { pos: pos, node: .intPat(text: t.text) }
     }
-    if .isOp("-") && .peek(1).kind == lexer.IntLit {
+    if .isOp("-") && .peek(1).kind == .intLit {
       .i += 2
       return ast.Pattern {
         pos: pos,
-        node: ast.IntPat(text: "-" ++ .peek(-1).text),
+        node: .intPat(text: "-" ++ .peek(-1).text),
       }
     }
     if .isKw("true") || .isKw("false") {
       .i += 1
       let value = t.text == "true"
-      return ast.Pattern { pos: pos, node: ast.BoolPat(value: value) }
+      return ast.Pattern { pos: pos, node: .boolPat(value: value) }
     }
     if .isKw("nil") {
       .i += 1
       return ast.Pattern {
         pos: pos,
-        node: ast.CtorPat(name: "nil", std: true),
+        node: .ctorPat(name: "nil", std: true),
       }
     }
     if .isOp("(") {
@@ -1520,17 +1584,17 @@ extend Parser {
       let args = .list("(", ")", .pattern)
       if args.count == 1 { return args[0] }
       tupleShape(pos, args.count, [])
-      return ast.Pattern { pos: pos, node: ast.TuplePat(args: args) }
+      return ast.Pattern { pos: pos, node: .tuplePat(args: args) }
     }
     ast.failAs(pos, "expected a pattern, found " ++ describe(t))
   }
 
   // The declarations of the file, one after another.
   fn run(self) {
-    while !.isKind(lexer.Eof) {
+    while !.isKind(.eof) {
       if .isKw("import") {
         .i += 1
-        let m = .expect(lexer.Lower, "a module name")
+        let m = .expect(.lower, "a module name")
         .end()
         if !lexer.has(.mod.imports, m.text) {
           .mod.imports.push(m.text)
@@ -1566,7 +1630,7 @@ extend Parser {
 }
 
 fn selfParam(pos: ast.Pos): ast.Param {
-  let ty = ast.NamedType(pos: pos, name: "Self")
+  let ty = ast.TypeExpr.namedType(pos: pos, name: "Self")
   ast.Param { name: "self", pos: pos, ty: ty }
 }
 
@@ -1574,7 +1638,7 @@ fn hasSelf(ps: [ast.Param]): Bool { ps.count > 0 && ps[0].name == "self" }
 
 fn isBlock(e: ast.Expr): Bool {
   match e.node {
-    ast.BlockExpr => true,
+    .blockExpr => true,
     _ => false,
   }
 }

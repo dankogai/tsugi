@@ -134,7 +134,7 @@ true
 true
 true
 [[a], [b, c]]
-Some(first)
+some(first)
 ```
 
 `[T]` is `Equatable`, `Comparable`, `Printable` and `Hashable` when `T`
@@ -150,7 +150,7 @@ the key of a [map](Map.md) must not be changed while it is in the map.
 ```tsugi
 extend Array<T> {
   fn last(self): T? {
-    if .count == 0 { None } else { Some(self[.count - 1]) }
+    if .count == 0 { nil } else { .some(self[.count - 1]) }
   }
 }
 
@@ -169,8 +169,8 @@ fn main() {
 ```
 
 ```text
-Some(3)
-None
+some(3)
+nil
 6
 ```
 

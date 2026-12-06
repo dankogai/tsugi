@@ -2,11 +2,11 @@
 // type, which is the same whatever name it was asked by.
 import shapes
 
-struct Pair<A, B> { first: A, second: B }
+struct Pair<A, B> { .first: A, .second: B }
 
-union Tree { Leaf, Node(Tree, I64, Tree) }
+union Tree { .leaf, .node(Tree, I64, Tree) }
 
-enum Color { Red, Green }
+enum Color { .red, .green }
 
 typealias Count = I64
 typealias Text = Bytes
@@ -52,7 +52,7 @@ fn elements<T>(xs: [T]): Bytes { [T].name ++ " of " ++ T.name }
 
 // An extension by another name is one for the type.
 extend Hue {
-  fn warm(self): Bool { self == Red }
+  fn warm(self): Bool { self == .red }
 }
 
 extend Duo<A: Printable, B: Printable>: Printable {
@@ -60,7 +60,7 @@ extend Duo<A: Printable, B: Printable>: Printable {
 }
 
 fn halves(n: Count): Try<Count> {
-  if n % 2 == 0 { Ok(n / 2) } else { Err("odd") }
+  if n % 2 == 0 { .ok(n / 2) } else { .err("odd") }
 }
 
 fn quarter(n: Count): Try<Count> { halves(try halves(n)) }
@@ -101,7 +101,7 @@ fn main() {
   let path: shapes.Path = [d, shapes.Point::origin()]
   say(path.count)
 
-  say(Green.warm())
+  say(Color.green.warm())
 
   // Aliases with type parameters.
   let ps: Pairs<I64> = [Pair { first: 1, second: 2 }]
@@ -163,11 +163,11 @@ fn main() {
   say(nameOf(1))
   say(nameOf("text"))
   say(nameOf([1.5]))
-  say(nameOf(Some(Red)))
+  say(nameOf(Option.some(Color.red)))
   say(nameOf(e))
   say(nameOf(total))
   say(nameOf(()))
-  say(names(Pair { first: [true], second: Leaf }))
+  say(names(Pair { first: [true], second: Tree.leaf }))
   say(elements(["a"]))
   say(e.kind())
   say(Pair { first: 1, second: 2.5 }.kind())
@@ -178,4 +178,4 @@ fn main() {
   say(I64.name.count)
 }
 
-struct Labelled { name: Bytes }
+struct Labelled { .name: Bytes }

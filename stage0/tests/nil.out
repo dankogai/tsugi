@@ -2,7 +2,7 @@ nil
 Nil
 true
 true
-None
+nil
 true
 true
 false
@@ -10,7 +10,7 @@ nothing
 found 1
 nothing
 7
-Some(1)
+some(1)
 matched
-[None, Some(1), None]
+[nil, some(1), nil]
 0

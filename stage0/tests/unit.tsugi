@@ -3,14 +3,14 @@
 fn log(message: Bytes): Unit { say("log: " ++ message) }
 
 fn store(n: I64): Result<Unit, Bytes> {
-  if n < 0 { return Err("negative") }
+  if n < 0 { return .err("negative") }
   say("stored " ++ n.text())
-  Ok(())
+  .ok(())
 }
 
 fn storeAll(ns: [I64]): Result<Unit, Bytes> {
   for n in ns { try store(n) }
-  Ok(())
+  .ok(())
 }
 
 fn twice<T>(f: fn(): T): [T] { [f(), f()] }
@@ -23,16 +23,16 @@ fn each<T, U>(xs: [T], f: fn(T): U): [U] {
 
 fn same<T>(x: T): T { x }
 
-struct Pair<A, B> { first: A, second: B }
+struct Pair<A, B> { .first: A, .second: B }
 
 fn main() {
   match storeAll([1, 2]) {
-    Ok(_) => say("all stored"),
-    Err(why) => say(why),
+    .ok(_) => say("all stored"),
+    .err(why) => say(why),
   }
   match storeAll([3, -1, 4]) {
-    Ok(_) => say("all stored"),
-    Err(why) => say(why),
+    .ok(_) => say("all stored"),
+    .err(why) => say(why),
   }
 
   // A value of type Unit can be bound and passed like any other.
@@ -41,7 +41,7 @@ fn main() {
   same(again)
   same(log("passed"))
   let unit = ()
-  if let Ok(u) = store(5) { same(u) }
+  if let .ok(u) = store(5) { same(u) }
 
   // And kept: there are as many of them as were made.
   let done = twice(fn() { say("called") })
@@ -66,12 +66,12 @@ fn main() {
   say(m.has("seen"))
   say(m.has("never"))
   say(m.keys())
-  if let Some(u) = m["also"] { say("there") }
+  if let .some(u) = m["also"] { say("there") }
 
-  let maybe: Unit? = Some(())
+  let maybe: Unit? = .some(())
   match maybe {
-    Some(_) => say("some nothing"),
-    None => say("no nothing"),
+    .some(_) => say("some nothing"),
+    nil => say("no nothing"),
   }
   let run = fn(u: Unit): I64 { 1 }
   say(run(()) + run(log("argument")))
@@ -82,7 +82,7 @@ fn main() {
   say(nothing == ())
   say(store(6))
   say(store(-6))
-  say(store(7) == Ok(()))
+  say(store(7) == .ok(()))
   say(maybe)
   say(logged)
 }

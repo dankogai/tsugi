@@ -1,0 +1,4 @@
+fn main() {
+  let f = fn(x) { match x { .some(v) => v, nil => 0 } }
+  say(f(nil))
+}

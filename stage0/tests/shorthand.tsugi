@@ -1,6 +1,6 @@
 // `+=` and its relatives, `if let`, and `??`.
-struct Counter { n: I64 }
-union Shape { Dot, Box(I64, I64) }
+struct Counter { .n: I64 }
+union Shape { .dot, .box(I64, I64) }
 
 fn main() {
   var x = 1
@@ -25,11 +25,11 @@ fn main() {
   if let a = ages["ann"] { say(a) }
   if let a = ages["bob"] { say(a) } else { say("no bob") }
   // Any pattern will do.
-  let shape = Box(2, 3)
-  if let Box(w, h) = shape { say(w * h) }
-  if let Dot = shape {
+  let shape = Shape.box(2, 3)
+  if let .box(w, h) = shape { say(w * h) }
+  if let .dot = shape {
     say("dot")
-  } else if let Box(1, _) = shape {
+  } else if let .box(1, _) = shape {
     say("thin")
   } else {
     say("other")
@@ -42,6 +42,6 @@ fn main() {
   say(ages["bob"] ?? ages["ann"] ?? 1)
   // The right side is only worked out when it is needed.
   say(ages["ann"] ?? { say("not printed"); 0 })
-  let deep: I64?? = Some(None)
-  say((deep ?? Some(1)) ?? 2)
+  let deep: I64?? = .some(nil)
+  say((deep ?? .some(1)) ?? 2)
 }

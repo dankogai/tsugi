@@ -1,6 +1,6 @@
 // var, assignment, while, break, continue, return.
 
-union Option<T> { None, Some(T) }
+union Option<T> { .none, .some(T) }
 
 fn sumTo(n: I64): I64 {
   var total = 0
@@ -17,11 +17,11 @@ fn find(xs: [I64], want: I64): Option<I64> {
   var i = 0
   while i < xs.count {
     if xs[i] == want {
-      return Some(i)
+      return .some(i)
     }
     i = i + 1
   }
-  return None
+  return .none
 }
 
 fn sign(n: I64): I64 {
@@ -107,12 +107,12 @@ fn log(n: I64) {
 fn main() {
   say(sumTo(100))
   match find([5, 7, 9], 9) {
-    Some(i) => say(i),
-    None => say("none"),
+    .some(i) => say(i),
+    .none => say("none"),
   }
   match find([5, 7, 9], 4) {
-    Some(i) => say(i),
-    None => say("none"),
+    .some(i) => say(i),
+    .none => say("none"),
   }
   say(sign(0 - 7))
   say(sign(0))

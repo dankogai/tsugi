@@ -1,1 +1,1 @@
-err_try_error.tsugi:4:6: error: returned value must be Result<Int64, Int64>, found Result<Int64, Bytes>
+err_try_error.tsugi:4:7: error: returned value must be Result<Int64, Int64>, found Result<Int64, Bytes>

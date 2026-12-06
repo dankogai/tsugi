@@ -1,0 +1,237 @@
+# Types
+
+Every value in tsugi has one type, known when the program is compiled.
+This page is the map: the types that are there from the start, the ones
+a program declares, and how types are written.
+
+## The standard types
+
+| Type                     | Is                                   | Page                                 |
+| ------------------------ | ------------------------------------ | ------------------------------------ |
+| `Int64`, or `I64`        | a whole number                       | [Integers.md](Integers.md)           |
+| `Float64`, `Float32`     | a floating-point number              | [FloatingPoint.md](FloatingPoint.md) |
+| `Bool`                   | `true` or `false`                    | [Bool.md](Bool.md)                   |
+| `Bytes`                  | bytes, which is also text            | [Bytes.md](Bytes.md)                 |
+| `[T]`, or `Array<T>`     | values of `T` in a row               | [Array.md](Array.md)                 |
+| `[K: V]`, or `Map<K, V>` | a `V` for each key `K`               | [Map.md](Map.md)                     |
+| `T?`, or `Option<T>`     | a `T`, or `nil`                      | [Optional.md](Optional.md)           |
+| `Result<T, E>`           | a `T`, or an `E` that says why not   | [Result.md](Result.md)               |
+| `(A, B)`                 | a tuple of an `A` and a `B`          | [Tuple.md](Tuple.md)                 |
+| `fn(A, B): R`            | a function                           | [reference](reference.md#function-values) |
+| `Unit`                   | nothing; its one value is `()`       |                                      |
+| `Nil`                    | nothing; its one value is `nil`      | [Optional.md](Optional.md#nil)       |
+
+## The types a program declares
+
+| Keyword     | Declares                                        | Page                   |
+| ----------- | ----------------------------------------------- | ---------------------- |
+| `struct`    | a type with every one of its fields             | [struct.md](struct.md) |
+| `union`     | a type that is one of its choices               | [union.md](union.md)   |
+| `enum`      | a union whose choices are only names            | below                  |
+| `typealias` | another name for a type that exists             | below                  |
+| `trait`     | not a type: what types may promise to have      | [trait.md](trait.md)   |
+
+```tsugi
+struct Point { .x: I64, .y: I64 }
+
+union Shape { .dot(Point), .line(Point, Point) }
+
+enum Color { .red, .green, .blue }
+
+typealias Path = [Point]
+
+fn main() {
+  let p = Point(1, 2)
+  let s: Shape = .line(p, Point(3, 4))
+  let c = Color.green
+  let path: Path = [p]
+  say(c)
+  say(path.count)
+  match s {
+    .dot(_) => say("a dot"),
+    .line(a, b) => say(b.x - a.x),
+  }
+}
+```
+
+```text
+green
+1
+2
+```
+
+A member is declared with a dot, a field of a struct and a choice of a
+union alike, because that is how it is written afterwards: `.x` inside
+the type's functions, `.red` where the type is wanted.
+
+## `enum`
+
+An `enum` is a union whose choices hold nothing, and which has no type
+parameters. Because there is nothing more to it, it can be compared,
+ordered, printed and used as the key of a map without being told how.
+
+```tsugi
+enum Signal { .red, .yellow, .green }
+
+extend Signal {
+  fn next(self): Signal {
+    match self {
+      .red => .green,
+      .green => .yellow,
+      .yellow => .red,
+    }
+  }
+}
+
+fn main() {
+  let s = Signal.red
+  say(s)
+  say(s.next())
+  say(s == .red)
+  say(Signal.red < .green)
+  let wait = [Signal.red: 30, .yellow: 5]
+  say(wait[.yellow])
+  say([Signal.green, .red])
+}
+```
+
+```text
+red
+green
+true
+true
+some(5)
+[green, red]
+```
+
+| Trait        | For an `enum`                                   |
+| ------------ | ----------------------------------------------- |
+| `Equatable`  | two values are equal when they are the same one |
+| `Comparable` | in the order the choices are written            |
+| `Hashable`   | so it can be the key of a map                   |
+| `Printable`  | the choice's name, without the dot              |
+
+It is otherwise a union like any other: made as `Signal.red` or `.red`,
+taken apart with `match`, and extended with functions of its own. Since
+it already has `equals`, `less`, `hashValue` and `text`, it cannot be
+given others; declare a `union` to write them yourself. A choice that
+holds something, `.box(I64)`, also needs a `union`.
+
+## `typealias`
+
+`typealias` gives a type that exists another name. It makes no new type:
+the two names can be used for each other everywhere, and `Type.name` is
+the one name the type has.
+
+```tsugi
+struct Point { .x: I64, .y: I64 }
+
+typealias Path = [Point]
+typealias Try<T> = Result<T, Bytes>
+
+fn first(p: Path): Try<Point> {
+  if p.count == 0 { .err("empty") } else { .ok(p[0]) }
+}
+
+fn main() {
+  let path: Path = [Point(1, 2)]
+  if let .ok(p) = first(path) { say(p.x) }
+  say(Path.name)
+  say(Try<I64>.name)
+}
+```
+
+```text
+1
+[Point]
+Result<Int64, Bytes>
+```
+
+## Generic types
+
+A struct, a union and an alias may have type parameters, written after
+the name. The arguments are worked out from the values and from what is
+wanted, or written out.
+
+```tsugi
+struct Pair<A, B> { .first: A, .second: B }
+
+union Tree<T> { .node(Tree<T>, T, Tree<T>), nil }
+
+fn size<T>(t: Tree<T>): I64 {
+  match t {
+    .node(l, _, r) => size(l) + 1 + size(r),
+    nil => 0,
+  }
+}
+
+fn main() {
+  let p = Pair("one", 1)
+  let t: Tree<Bytes> = .node(nil, p.first, nil)
+  say(size(t))
+  say(size(Tree<I64>.nil))
+  say(Pair<Bytes, I64>.name)
+}
+```
+
+```text
+1
+0
+Pair<Bytes, Int64>
+```
+
+## Writing a type
+
+| Written                  | Means                                              |
+| ------------------------ | -------------------------------------------------- |
+| `Name`                   | a standard or declared type                        |
+| `Name<A, B>`             | a generic type with its arguments                  |
+| `module.Name`            | a type declared in an imported module              |
+| `[T]`                    | `Array<T>`                                         |
+| `[K: V]`                 | `Map<K, V>`                                        |
+| `T?`                     | `Option<T>`; applies to the type just before it    |
+| `(A, B)` `(a: A, b: B)`  | a tuple, two members to eight                      |
+| `fn(A, B): R` `fn(A)`    | a function, and one that returns nothing           |
+| `( Type )`               | the type itself, for grouping: `(fn(A): R)?`       |
+| `Self`                   | inside a trait or an extension, the type itself    |
+
+A type's name begins with a capital letter, and nothing else does:
+variables, functions, fields, choices and modules are lower case.
+
+## The name of a type
+
+`Type.name` is the name of a type as `Bytes`, and inside a generic
+function `T.name` is the name of what `T` is there.
+
+```tsugi
+fn describe<T>(x: T): Bytes { "a " ++ T.name }
+
+fn main() {
+  say(I64.name)
+  say([Bytes: I64?].name)
+  say((I64, Bool).name)
+  say(describe(1.5))
+  say(describe([nil]))
+}
+```
+
+```text
+Int64
+[Bytes: Int64?]
+(Int64, Bool)
+a Float64
+a [Nil]
+```
+
+For that reason no choice of a union can be called `name`.
+
+## What types do not do
+
+- Nothing is converted without being asked: `1 + 2.0` is an error, and
+  `F64(1) + 2.0` is not.
+- There are no subtypes and no inheritance. A value of a union is one of
+  its choices; what several types have in common is a [trait](trait.md).
+- There is no `null`: a value that may be missing has the type `T?`, and
+  must be looked at before it is used.
+
+The rules are stated in full in the [reference](reference.md#types).

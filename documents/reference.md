@@ -13,8 +13,8 @@ gentler introduction read [tour.md](tour.md) first.
 
   | Starts with                | Used for                                              |
   | -------------------------- | ----------------------------------------------------- |
-  | a lower-case letter or `_` | variables, functions, parameters, fields, modules     |
-  | an upper-case letter       | types, type parameters, constructors, traits          |
+  | a lower-case letter or `_` | variables, functions, parameters, fields, choices, modules |
+  | an upper-case letter       | types, type parameters, traits                        |
 
 - By convention a name of several words is written in camel case:
   `startsWith`, `readFile`, `HashTable`. The compiler does not insist, but
@@ -31,7 +31,7 @@ gentler introduction read [tour.md](tour.md) first.
 | float   | `1.5` `1e9` `2.5e-3`             | a point needs a digit on both sides                      |
 | float   | `0x1.8p3` `0x.8p1` `0x1p-1074`   | hex digits, then `p` and a power of two; `p` is required |
 | Bool    | `true` `false`                   |                                                          |
-| nil     | `nil`                            | `None` where a `T?` is wanted, else the value of `Nil`   |
+| nil     | `nil`                            | `nil` where a `T?` is wanted, else the value of `Nil`   |
 | Bytes   | `"text"`                         | the UTF-8 bytes of the text; cannot span lines           |
 | array   | `[1, 2, 3]` `[]`                 | all elements of one type                                 |
 | map     | `["a": 1, "b": 2]` `[:]`         | all keys of one type, all values of one type             |
@@ -65,7 +65,7 @@ Escapes in a `Bytes` literal:
 | `Bytes`                  | a sequence of bytes                                       |
 | `[T]`, or `Array<T>`     | a sequence of `T` that can grow at its end                |
 | `[K: V]`, or `Map<K, V>` | keys of type `K`, each with a value of type `V`           |
-| `T?`, or `Option<T>`     | `Some(x)` with an `x` of type `T`, or `None`, also written `nil` |
+| `T?`, or `Option<T>`     | `.some(x)` with an `x` of type `T`, or `nil`, also written `nil` |
 | `( Type )`               | the type itself; for grouping, as in `(fn(A): R)?`        |
 | `(A, B)`, `(a: A, b: B)` | a [tuple](#tuples) of an `A` and a `B`, two to eight      |
 | `()`                     | `Unit`                                                    |
@@ -78,6 +78,9 @@ Each of the standard types has a page of its own, with examples:
 [Integers](Integers.md), [FloatingPoint](FloatingPoint.md),
 [Bool](Bool.md), [Bytes](Bytes.md), [Array](Array.md), [Map](Map.md),
 [Optional](Optional.md), [Result](Result.md) and [Tuple](Tuple.md).
+[type.md](type.md) maps them all, and [struct.md](struct.md),
+[union.md](union.md) and [trait.md](trait.md) go through what a program
+declares.
 [literals.md](literals.md) and [operators.md](operators.md) show every
 literal and operator at work.
 
@@ -102,7 +105,7 @@ return, and it is what `T` becomes when a function that returns nothing is
 passed where `fn(A): T` is expected. A `Unit` can be bound to a local
 variable, passed and stored like any other value; it implements
 `Equatable`, every one being equal to every other, and `Printable`, as
-`()`. `Unit` cannot be the name of a constructor.
+`()`.
 
 ### The name of a type
 
@@ -165,41 +168,64 @@ Makes the module in `name.tsugi` available. See [Modules](#modules).
 ### Unions
 
 ```
-union Name { Ctor, Ctor(Type, Type), ... }
+union Name { .choice, .choice(Type, Type), nil, ... }
 union Name<T, U> { ... }
 ```
 
-Declares a type whose values are one of several alternatives: one or more
-constructors, each with zero or more positional fields. A constructor name
-must be unique within its module. A type may refer to itself and to types
-declared later.
+Declares a type whose values are one of several choices, each with zero
+or more positional fields. A choice is declared with a dot and a
+lower-case name, which must be unique within its union; two unions may
+use the same name. One choice may be `nil`, with no dot and no fields. A
+choice cannot be called `name`. A type may refer to itself and to types
+declared later. [union.md](union.md) has examples.
 
 ```
-union Name { Ctor(field: Type, field: Type = expr), ... }
+union Name { .choice(field: Type, field: Type = expr), ... }
 ```
 
-A constructor's fields may instead all have names. Such a constructor is
-built as a [struct](#structs) is: `Ctor(a, b)`, the fields in the order
-declared, or by name, `Ctor(field: a, field: b)`, in any order; the
+A choice's fields may instead all have names. Such a choice is
+built as a [struct](#structs) is: `.choice(a, b)`, the fields in the order
+declared, or by name, `.choice(field: a, field: b)`, in any order; the
 values are worked out in the order the fields are declared. A field with a
 default may be left out.
+
+```
+Name.choice    Name.choice(a, b)    Name.nil
+.choice        .choice(a, b)        nil
+```
+
+A choice makes a value of its union. It is written after the name of the
+union, or with the dot alone where that union is already what is wanted:
+
+- A union is wanted by a declared type (of a variable, parameter, field
+  or result), by the other operand of `==`, `!=`, `===` and the
+  comparisons, by the other branch of an `if` or `match`, by the other
+  elements of an array, and by the field or argument the value is for.
+- Where nothing wants one, as in `let s = .dot`, the dot alone is an
+  error: write `Shape.dot`, or give the variable its type.
+- Inside a function that has `self`, `.name` is a choice when the union
+  that is wanted has one of that name, and `self.name` otherwise.
+- The type arguments of a generic union are inferred, or written:
+  `Option<I64>.nil`.
+- `nil` is the choice `nil` of the union that is wanted, and the value of
+  [`Nil`](Optional.md#nil) where none is.
 
 ### Enums
 
 ```
-enum Name { Ctor, Ctor, ... }
+enum Name { .choice, .choice, ... }
 ```
 
-Declares a union whose constructors have no fields, and which has no type
+Declares a union whose choices have no fields, and which has no type
 parameters. It is used like any other union, and in addition implements the
 four standard traits from the start:
 
 | Trait        | Meaning                                         |
 | ------------ | ----------------------------------------------- |
 | `Equatable`  | two values are equal when they are the same one |
-| `Comparable` | in the order the constructors are written       |
+| `Comparable` | in the order the choices are written            |
 | `Hashable`   | so it can be the key of a map                   |
-| `Printable`  | the constructor's name                          |
+| `Printable`  | the choice's name, without the dot              |
 
 Because a type has one function of each name, an `enum` cannot be given its
 own `equals`, `less`, `hashValue` or `text`; declare a `union` to write them.
@@ -207,18 +233,20 @@ own `equals`, `less`, `hashValue` or `text`; declare a `union` to write them.
 ### Structs
 
 ```
-struct Name { field: Type, field: Type, ... }
+struct Name { .field: Type, .field: Type, ... }
 struct Name<T> { ... }
 ```
 
-Declares a type whose values have every one of the named fields.
+Declares a type whose values have every one of the named fields. A field
+is declared with a dot, as it is read inside the type's own functions.
+[struct.md](struct.md) has examples.
 
 ```
-struct Name { field: Type = expr, ... }
+struct Name { .field: Type = expr, ... }
 ```
 
 ```
-struct Name { field: Type, rest: Type... }
+struct Name { .field: Type, .rest: Type... }
 ```
 
 The last field may be variadic. Its type is `[Type]`, and it holds the
@@ -228,7 +256,7 @@ is empty, so it takes no default. No other field can be variadic.
 A field may have a default value. A literal that leaves the field out gets
 the value of `expr`, worked out anew each time, so a default such as `[]`
 is never shared. The expression can use what the top level of its file
-can: functions, constructors and top-level variables, but not other fields.
+can: functions, types and top-level variables, but not other fields.
 
 ```
 Name(a, b)
@@ -258,8 +286,8 @@ The name of the type makes a value of it. There is no `new`.
 - An [alias](#type-aliases) of a struct makes one the same way.
 - The form in braces is the same value written as a literal, always by
   name.
-- A union constructor in scope with the same name as the struct is what
-  the name without type arguments means.
+- Only a struct is made by the name of its type; a value of a union is
+  made by one of its [choices](#unions).
 
 ### Tuples
 
@@ -475,7 +503,7 @@ read as a field is, `value.name`, and inside the type's own functions as
   assignment. What they keep, they keep in fields.
 
 ```tsugi
-struct Celsius { degrees: F64 }
+struct Celsius { .degrees: F64 }
 
 extend Celsius {
   var .fahrenheit: F64 {
@@ -635,7 +663,7 @@ A block `{ ... }` holds statements, optionally followed by a final expression.
   dropped. A call, an assignment, `if`, `match` and a block are not.
 - `return` followed by the end of the line returns nothing.
 - Wherever items are separated by commas, a comma may follow the last one:
-  parameters, arguments, type parameters and arguments, fields, constructors,
+  parameters, arguments, type parameters and arguments, fields, choices,
   array and map entries, and patterns. The arms of a `match` are separated
   by a comma or by the end of a line.
 - `if`, `match`, `while` and nested blocks may be followed by another
@@ -684,7 +712,7 @@ type, and never calls `equals`:
 | ----------------------------- | ----------------------------------------------- |
 | `Int64`, `Bool`, `Unit`       | they are equal                                  |
 | `Float64`, `Float32`          | they have the same bits, or both are `nan`      |
-| a union                       | they are the same object, or the same constructor without fields: `None === None` |
+| a union                       | they are the same object, or the same choice without fields: `nil === nil` |
 | any other type                | they are the same object                        |
 
 - So `F64::zero == -F64::zero` and `F64::zero !== -F64::zero`, and
@@ -700,7 +728,7 @@ there is no shift that fills with zeros. `<<` and `>>` must be written
 without a space inside.
 
 Operands, arguments and elements are evaluated left to right. The fields of a
-struct or constructor are evaluated in the order they are declared,
+struct or choice are evaluated in the order they are declared,
 however they are written.
 
 ### Other forms
@@ -712,8 +740,9 @@ however they are written.
 | `value.name(a, b)`                     | a call of the function `name` of the value's type            |
 | `Type::name` `module.Type::name`       | a function or variable of a type; see [Extensions](#extensions) |
 | `self`                                 | in a function that takes it, the value it was called on      |
-| `.name` `.name(a, b)`                  | `self.name` and `self.name(a, b)`                            |
-| `Ctor` `Ctor(a, b)`                    | a value of a union                            |
+| `.name` `.name(a, b)`                  | `self.name` and `self.name(a, b)`, or a choice of the union that is wanted |
+| `Type.choice` `Type.choice(a, b)`      | a value of a [union](#unions)                                |
+| `Name(a, b)`                           | a [struct](#structs), by the name of its type                |
 | `Name { field: a, field: b }`          | a struct; every field, in any order                          |
 | `[a, b, c]`                            | an array                                                     |
 | `[k: v, k: v]` `[:]`                   | a map; see [Maps](#maps)                                     |
@@ -723,7 +752,7 @@ however they are written.
 | `if c { a } else { b }`                | one branch or the other; both of the same type               |
 | `if c { a }`                           | no value; `a` must produce none                              |
 | `if let p = e { a } else { b }`        | `a` if `e` fits the pattern `p`, whose names `a` can use     |
-| `if let name = e { a }`                | the same with `Some(name)` for `p`: `e` is a `T?`            |
+| `if let name = e { a }`                | the same with `.some(name)` for `p`: `e` is a `T?`            |
 | `match e { pattern => expr, ... }`     | the first arm whose pattern fits                             |
 | `while c { body }`                     | no value; repeats while `c` holds                            |
 | `for x in xs { body }`                 | no value; `x` is each item of an `Array` or `Bytes` in turn  |
@@ -734,17 +763,17 @@ however they are written.
 | `break` `continue`                     | leave the innermost loop, or go on to its next turn          |
 | `break name` `continue name`           | the same for the loop of that name                           |
 | `return` `return expr`                 | leave the innermost function or lambda                       |
-| `try expr`                             | the `x` of `Ok(x)` or `Some(x)`; an `Err(e)` or `None` is returned from the innermost function or lambda instead |
+| `try expr`                             | the `x` of `.ok(x)` or `.some(x)`; an `.err(e)` or `nil` is returned from the innermost function or lambda instead |
 
 About `try`:
 
 - As a statement, `try e` keeps nothing of a success, whatever its type:
   `try writeFile(path, data)` goes on if the file was written and returns
-  the `Err` if not.
-- `try e` on a `Result<T, E>` is `match e { Ok(x) => x, Err(e) => return
-  Err(e) }`, so the function around it must return a `Result` with the same
-  `E`; what its `T` is does not matter. On a `T?` it is `match e { Some(x)
-  => x, None => return None }`, and the function must return an `Option`.
+  the `.err` if not.
+- `try e` on a `Result<T, E>` is `match e { .ok(x) => x, .err(e) => return
+  .err(e) }`, so the function around it must return a `Result` with the same
+  `E`; what its `T` is does not matter. On a `T?` it is `match e { .some(x)
+  => x, nil => return nil }`, and the function must return an `Option`.
   The two do not mix, and nothing is converted.
 - It applies to what follows it as a unary operator does: `try f(x) + 1`
   is `(try f(x)) + 1`, and each call that may fail gets its own `try`.
@@ -776,25 +805,28 @@ the comma after it.
 | `name`                | anything, and binds it                                    |
 | `42` `-1`             | that `Int64`                                              |
 | `true` `false`        | that `Bool`                                               |
-| `nil`                 | a `None`, or the `nil` of `Nil`                           |
+| `nil`                 | the choice `nil` of the union matched, or the `nil` of `Nil` |
 | `(p, q)`              | a tuple, if its members fit the sub-patterns              |
 | `( p )`               | what `p` fits                                             |
-| `Ctor` `Ctor(p, q)`   | that constructor, if its fields fit the sub-patterns      |
-| `Ctor(field: p)`      | that constructor, if the named fields fit; others are not looked at |
-| `module.Ctor(p)`      | a constructor of an imported module                       |
+| `.choice` `.choice(p, q)` | that choice, if its fields fit the sub-patterns       |
+| `.choice(field: p)`   | that choice, if the named fields fit; others are not looked at |
+
+A choice in a pattern is one of the union that is matched, so the union
+is not named, whichever module declares it; the type of what is matched
+must be known by then. A name with no dot always binds.
 
 A `match` must be exhaustive. The check is deliberately simple: it knows that
-all constructors of a type, or both `true` and `false`, cover everything, but
-only when what is inside each constructor pattern is a name or `_`. Anything
+all choices of a type, or both `true` and `false`, cover everything, but
+only when what is inside each choice's pattern is a name or `_`. Anything
 subtler needs a final catch-all arm. Arms are tried in order.
 
 A tuple pattern whose members are all names, `_` or such tuple patterns
 fits every tuple, so it is a catch-all, and it counts as a name inside a
-constructor pattern: `Some((a, b))` and `None` cover an optional tuple.
+choice's pattern: `.some((a, b))` and `nil` cover an optional tuple.
 Any other `match` on a tuple needs a catch-all arm.
 
-A constructor with named fields can also be matched with a pattern for each
-field in the order declared, or as `Ctor` alone, which looks at none.
+A choice with named fields can also be matched with a pattern for each
+field in the order declared, or as `.choice` alone, which looks at none.
 
 There are no patterns for floats, `Bytes`, arrays or structs, and a tuple
 pattern has no names for its members; a value of type
@@ -891,14 +923,14 @@ Besides the [standard traits](#standard-traits), these are declared for
 every program and used without a module name:
 
 ```
-union Option<T> { None, Some(T) }
-union Result<T, E> { Ok(T), Err(E) }
-union FileError { NotFound, Denied, IsDirectory, NoSpace, Other(I64) }
+union Option<T> { .some(T), nil }
+union Result<T, E> { .ok(T), .err(E) }
+union FileError { .notFound, .denied, .isDirectory, .noSpace, .other(I64) }
 ```
 
-`T?` implements `Equatable` when `T` does, and `Printable` likewise, as `None` or
-`Some(x)`. `Result<T, E>` does when both `T` and `E` do, and prints as
-`Ok(x)` or `Err(e)`. An `Option` says that a value may be missing; a
+`T?` implements `Equatable` when `T` does, and `Printable` likewise, as `nil` or
+`some(x)`. `Result<T, E>` does when both `T` and `E` do, and prints as
+`ok(x)` or `err(e)`. An `Option` says that a value may be missing; a
 `Result` also says why, with an `E` of the program's choosing: a message, an
 `enum` of what can go wrong, or a struct with the details. Both are
 ordinary unions, taken apart with `match` and `if let`, and [`try`](#other-forms)
@@ -920,7 +952,7 @@ Equal keys must have equal `hashValue`s. `Int64`, `Bool` and `Bytes` implement
 | ------------------ | ------------- | ----------------------------------------------------------- |
 | `[k: v, k: v]`     | `[K: V]`   | a new map; a key written twice keeps its last value         |
 | `[:]`              | `[K: V]`   | a new empty map; the context must say which `K` and `V`     |
-| `m[k]`             | `V?`   | `Some(v)` if `m` has the key `k`, else `None`               |
+| `m[k]`             | `V?`   | `.some(v)` if `m` has the key `k`, else `nil`               |
 | `m[k] = v`         |               | sets the value of `k`, adding the key if it is new          |
 | `m.count`          | `Int64`       | the number of keys                                          |
 | `m.has(k)`         | `Bool`        | whether `m` has the key                                     |
@@ -938,7 +970,7 @@ Equal keys must have equal `hashValue`s. `Int64`, `Bool` and `Bytes` implement
 | Function          | Result           | Does                                                              |
 | ----------------- | ---------------- | ----------------------------------------------------------------- |
 | `input()`         | `Bytes`          | reads standard input to its end; what had not been read before    |
-| `readLine()`      | `Bytes?`         | the next line of standard input, or `None` when there is no more  |
+| `readLine()`      | `Bytes?`         | the next line of standard input, or `nil` when there is no more  |
 | `args()`          | `[Bytes]`   | the command line, without the program's name                      |
 | `readFile(path)` | `Result<Bytes, FileError>` | the whole file at `path`, or why it cannot be read |
 | `writeFile(path, data)` | `Result<Unit, FileError>` | makes the file at `path` hold exactly `data`, creating or replacing it, or says why it cannot |
@@ -965,14 +997,14 @@ Equal keys must have equal `hashValue`s. `Int64`, `Bool` and `Bytes` implement
 
   | Value         | Prints as                   | When                                             |
   | ------------- | --------------------------- | ------------------------------------------------ |
-  | `NotFound`    | `no such file or directory` | there is no such file, or no such directory to hold it |
-  | `Denied`      | `permission denied`         | the program may not: by the file's permissions, because the file system is read only, or because the path is in no directory the host opened |
-  | `IsDirectory` | `is a directory`            | the path is that of a directory                  |
-  | `NoSpace`     | `no space left`             | there is no room for the data, or a quota or size limit would be passed |
-  | `Other(n)`    | `error n`                   | anything else; `n` is WASI's number for the error |
+  | `.notFound`    | `no such file or directory` | there is no such file, or no such directory to hold it |
+  | `.denied`      | `permission denied`         | the program may not: by the file's permissions, because the file system is read only, or because the path is in no directory the host opened |
+  | `.isDirectory` | `is a directory`            | the path is that of a directory                  |
+  | `.noSpace`     | `no space left`             | there is no room for the data, or a quota or size limit would be passed |
+  | `.other(n)`    | `error n`                   | anything else; `n` is WASI's number for the error |
 
   It implements `Equatable` and `Printable`, so
-  `readFile(path) == Err(NotFound)` and `say(why)` work, and `match`
+  `readFile(path) == .err(.notFound)` and `say(why)` work, and `match`
   tells the reasons apart.
 - Nothing is decoded: input, arguments and files are the bytes they are.
 - Nothing is buffered: what `print`, `say`, `warn`, `eprint` and
@@ -1024,7 +1056,7 @@ knows about UTF-8 or about upper and lower case.
 - White space for `trim` is the space and bytes 9 to 13 (tab, line feed,
   vertical tab, form feed, carriage return).
 - `Int64::parse` wants all of `s` to be an integer: an optional `+` or `-`,
-  then decimal digits, or `0x` and hex digits. Anything else gives `None`,
+  then decimal digits, or `0x` and hex digits. Anything else gives `nil`,
   including white space, an empty `s`, and a number outside `Int64`. This is
   stricter than `F64(s)`, which reads the number at the start and ignores
   the rest.
@@ -1058,9 +1090,10 @@ does not fit wraps around. Float arithmetic never traps; it yields `inf` or
   compiled. Imports are not relative to the importing file's own directory,
   and there are no nested paths.
 - What an imported module declares is always written with the module's name:
-  `geometry.area(s)`, `geometry.Point`, `geometry.Rect(a, b)`,
-  `geometry.Point { x: 0, y: 0 }`. This holds in expressions, types and
-  patterns.
+  `geometry.area(s)`, `geometry.Point`, `geometry.Point(0, 0)`,
+  `geometry.Shape.rect(a, b)`. This holds in expressions and types. A
+  choice written with the dot alone, `.rect(a, b)`, needs no module name,
+  in a pattern or where its union is wanted.
 - An unqualified name always means the current file's own declaration. Two
   modules may use the same name for different things.
 - A module's top-level variables are written the same way, `config.limit`,

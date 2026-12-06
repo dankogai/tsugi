@@ -4,7 +4,7 @@
 import geometry
 import list
 
-struct Named { label: Bytes, shape: geometry.Shape }
+struct Named { .label: Bytes, .shape: geometry.Shape }
 
 fn describe(n: Named) {
   say(n.label)
@@ -20,19 +20,19 @@ fn double(n: I64): I64 { n * 2 }
 
 fn main() {
   let origin = geometry.Point { x: 0, y: 0 }
-  let sq = geometry.Rect(origin, geometry.Point { x: 3, y: 4 })
+  let sq = geometry.Shape.rect(origin, geometry.Point { x: 3, y: 4 })
   describe(Named { label: "rect", shape: sq })
-  describe(Named { label: "dot", shape: geometry.Dot(origin) })
+  describe(Named { label: "dot", shape: .dot(origin) })
   match geometry.grow(sq, 2) {
-    geometry.Rect(_, far) => say(far.x + far.y),
-    geometry.Dot(_) => say("dot"),
+    .rect(_, far) => say(far.x + far.y),
+    .dot(_) => say("dot"),
   }
 
-  let xs = list.Cons(1, list.Cons(2, list.Cons(3, list.Nil)))
+  let xs = list.List.cons(1, .cons(2, .cons(3, nil)))
   say(list.sum(list.map(xs, double)))
   say(list.sum(list.map(xs, geometry.square)))
   let f = list.length
-  let empty: list.List<Bytes> = list.Nil
+  let empty: list.List<Bytes> = nil
   say(f(xs) + list.length(empty))
   say(shadow(geometry.Point { x: 42, y: 0 }))
   say(geometry.originArea())

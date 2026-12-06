@@ -6,7 +6,7 @@ fn first<A, B>(p: (A, B)): A { p.0 }
 
 typealias Entry = (name: Bytes, value: I64)
 
-struct Holder { at: (I64, I64), all: [(Bytes, I64)] = [] }
+struct Holder { .at: (I64, I64), .all: [(Bytes, I64)] = [] }
 
 fn main() {
   let t = (1, "one", 2.5)

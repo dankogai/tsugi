@@ -1,1 +1,1 @@
-err_enum_payload.tsugi:1:22: error: a value of an `enum` holds nothing; use `union` for `Box(...)`
+err_enum_payload.tsugi:1:24: error: a value of an `enum` holds nothing; use `union` for `.box(...)`

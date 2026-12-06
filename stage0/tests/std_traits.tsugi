@@ -1,7 +1,7 @@
 // The standard traits behind `==`, `<` and `say`.
-struct Point { x: I64, y: I64 }
-union Suit { Clubs, Hearts, Spades }
-union List<T> { Nil, Cons(T, List<T>) }
+struct Point { .x: I64, .y: I64 }
+union Suit { .clubs, .hearts, .spades }
+union List<T> { nil, .cons(T, List<T>) }
 
 extend Point: Equatable {
   fn equals(self, b: Point): Bool { self.x == b.x && self.y == b.y }
@@ -19,23 +19,27 @@ extend Point: Printable {
 }
 
 fn rank(s: Suit): I64 {
-  match s { Clubs => 0, Hearts => 1, Spades => 2 }
+  match s { .clubs => 0, .hearts => 1, .spades => 2 }
 }
 
-extend Suit: Equatable { fn equals(self, b: Suit): Bool { rank(self) == rank(b) } }
-extend Suit: Comparable { fn less(self, b: Suit): Bool { rank(self) < rank(b) } }
+extend Suit: Equatable {
+  fn equals(self, b: Suit): Bool { rank(self) == rank(b) }
+}
+extend Suit: Comparable {
+  fn less(self, b: Suit): Bool { rank(self) < rank(b) }
+}
 extend Suit: Printable {
   fn text(self): Bytes {
-    match self { Clubs => "clubs", Hearts => "hearts", Spades => "spades" }
+    match self { .clubs => "clubs", .hearts => "hearts", .spades => "spades" }
   }
 }
 
 extend List<T: Equatable>: Equatable {
   fn equals(self, b: List<T>): Bool {
     match self {
-      Nil => match b { Nil => true, _ => false },
-      Cons(x, xs) => match b {
-        Cons(y, ys) => x == y && xs == ys,
+      nil => match b { nil => true, _ => false },
+      .cons(x, xs) => match b {
+        .cons(y, ys) => x == y && xs == ys,
         _ => false,
       },
     }
@@ -45,8 +49,8 @@ extend List<T: Equatable>: Equatable {
 extend List<T: Printable>: Printable {
   fn text(self): Bytes {
     match self {
-      Nil => "nil",
-      Cons(h, t) => h.text() ++ " :: " ++ t.text(),
+      nil => "nil",
+      .cons(h, t) => h.text() ++ " :: " ++ t.text(),
     }
   }
 }
@@ -89,11 +93,11 @@ fn main() {
 
   // say uses Printable.
   say(p)
-  say(Hearts)
+  say(Suit.hearts)
   say([1, 2, 3])
   say([[1.5], [], [0.1, 1e100]])
   say([p, q])
-  say(Cons("a", Cons("b", Nil)))
+  say(List.cons("a", .cons("b", nil)))
   say(["x", "y"])
   say([true, false])
 
@@ -104,8 +108,8 @@ fn main() {
   say([1, 2] == [1, 2])
   say([1, 2] == [1, 2, 3])
   say([p] != [q])
-  say(Cons(1, Cons(2, Nil)) == Cons(1, Cons(2, Nil)))
-  say(Cons(1, Nil) == Cons(2, Nil))
+  say(List.cons(1, .cons(2, nil)) == .cons(1, .cons(2, nil)))
+  say(List.cons(1, nil) == .cons(2, nil))
   say([0.0 / 0.0] == [0.0 / 0.0])
 
   // < and the rest use Comparable.
@@ -113,7 +117,7 @@ fn main() {
   say(p > q)
   say(p <= p)
   say(p >= q)
-  say(Clubs < Spades)
+  say(Suit.clubs < .spades)
   say("apple" < "apples")
   say("b" > "apple")
   say("" >= "")
@@ -127,10 +131,10 @@ fn main() {
   say(max(2.5, -1.0))
   say(max("pear", "peach"))
   say(max(p, q))
-  say(max(Hearts, Clubs))
+  say(max(Suit.hearts, .clubs))
   say(index(["a", "b", "c"], "c"))
   say(index([p, q], q))
-  say(index([Clubs], Spades))
+  say(index([Suit.clubs], .spades))
   let words = ["pear", "fig", "apple", "figs"]
   sort(words)
   say(words)

@@ -63,7 +63,7 @@ fn main() {
   say(leb(0))
 
   // `>>` still ends two lists of type arguments.
-  let nested: [Option<Option<I64>>] = [Some(Some(1 >> 0))]
+  let nested: [Option<Option<I64>>] = [.some(.some(1 >> 0))]
   say(nested.count)
   say((3 > 2) == (2 < 3))
   let bits: [I64] = []

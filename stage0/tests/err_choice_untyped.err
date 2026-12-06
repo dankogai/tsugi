@@ -1,0 +1,1 @@
+err_choice_untyped.tsugi:3:11: error: cannot tell which type `.line` is of here: write `Type.line`

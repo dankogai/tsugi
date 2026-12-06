@@ -1,4 +1,4 @@
-union List<T> { Nil, Cons(T, List<T>) }
+union List<T> { nil, .cons(T, List<T>) }
 
 fn length(l: List): I64 { 0 }
 

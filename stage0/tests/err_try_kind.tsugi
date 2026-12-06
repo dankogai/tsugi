@@ -1,7 +1,7 @@
-fn f(): I64? { Some(1) }
+fn f(): I64? { .some(1) }
 
 fn g(): Result<I64, Bytes> {
-  Ok(try f())
+  .ok(try f())
 }
 
 fn main() {

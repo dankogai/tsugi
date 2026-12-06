@@ -21,7 +21,7 @@ import parser
 
 // A token as `line:col Kind text`, with the text of a string in hex.
 fn showTok(t: lexer.Tok): Bytes {
-  let text = if t.kind == lexer.StrLit { dump.hex(t.text) } else { t.text }
+  let text = if t.kind == .strLit { dump.hex(t.text) } else { t.text }
   t.pos.line.text() ++ ":" ++ t.pos.col.text() ++ " " ++ t.kind.text() ++
     " " ++ text
 }
@@ -38,7 +38,7 @@ fn usage() {
 fn build(file: Bytes, target: Bytes) {
   let program = compile.load(file)
   let wat = emit.emit(program, check.check(program))
-  if let Err(why) = writeFile(target, assemble.assemble(wat)) {
+  if let .err(why) = writeFile(target, assemble.assemble(wat)) {
     warn(target ++ ": cannot write: " ++ why.text())
     exit(1)
   }
@@ -75,7 +75,7 @@ fn main() {
   }
   if argv[0] != "tokens" && argv[0] != "tree" { usage() }
   match readFile(file) {
-    Ok(src) => {
+    .ok(src) => {
       let toks = lexer.lex(src, file)
       if argv[0] == "tokens" {
         for t in toks { say(showTok(t)) }
@@ -83,7 +83,7 @@ fn main() {
         dump.program(parser.parse(toks, ""))
       }
     }
-    Err(why) => {
+    .err(why) => {
       warn(file ++ ": cannot read: " ++ why.text())
       exit(1)
     }

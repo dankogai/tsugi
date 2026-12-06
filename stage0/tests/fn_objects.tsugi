@@ -1,5 +1,5 @@
 // A name is the function itself; parentheses call it.
-struct Counter { n: I64 }
+struct Counter { .n: I64 }
 
 extend Counter {
   fn bump(self, by: I64): I64 {

@@ -1,1 +1,1 @@
-err_variadic_last.tsugi:1:16: error: a variadic field must be the last one
+err_variadic_last.tsugi:1:17: error: a variadic field must be the last one

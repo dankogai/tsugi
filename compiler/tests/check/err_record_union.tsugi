@@ -1,2 +1,2 @@
-union U { A }
+union U { .a }
 fn main() { let p = U { x: 1 } }

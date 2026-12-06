@@ -91,9 +91,9 @@ fn main() {
 ```text
 [name, tsugi]
 true
-Some(7)
-None
-Some(6)
+some(7)
+nil
+some(6)
 a, b, c
 [, a, ]
 [one, two, three]

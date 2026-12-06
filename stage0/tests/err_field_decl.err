@@ -1,0 +1,1 @@
+err_field_decl.tsugi:1:16: error: a field is declared with a dot: `.x`

@@ -1,2 +1,2 @@
-struct Pair<A, B> { first: A, second: B }
+struct Pair<A, B> { .first: A, .second: B }
 fn main() { say(Pair<I64, I64>.count) }

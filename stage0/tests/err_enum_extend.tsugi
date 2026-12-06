@@ -1,4 +1,4 @@
-enum Signal { Red, Green }
+enum Signal { .red, .green }
 extend Signal: Printable {
   fn text(self): Bytes { "light" }
 }

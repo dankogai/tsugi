@@ -33,9 +33,9 @@ log: printed
 ()
 true
 stored 6
-Ok(())
-Err(negative)
+ok(())
+err(negative)
 stored 7
 true
-Some(())
+some(())
 [(), (), ()]

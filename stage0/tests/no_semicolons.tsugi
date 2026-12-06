@@ -1,6 +1,6 @@
 // A line end ends a statement; `;` is only needed between two on one line.
-struct Point { x: I64, y: I64 }
-union Shape { Dot, Box(I64, I64) }
+struct Point { .x: I64, .y: I64 }
+union Shape { .dot, .box(I64, I64) }
 
 trait Named {
   fn name(self): Bytes
@@ -27,8 +27,8 @@ extend Point: Named {
 
 fn area(s: Shape): I64 {
   match s {
-    Dot => 0
-    Box(w, h) => w * h
+    .dot => 0
+    .box(w, h) => w * h
   }
 }
 
@@ -81,9 +81,9 @@ fn main() {
   }
   if i == 3 { early(i) } else { long.trim() }
   if i == 3 { long.trim() }
-  match Dot {
-    Dot => early(1)
-    Box(_, _) => long.trim()
+  match Shape.dot {
+    .dot => early(1)
+    .box(_, _) => long.trim()
   }
   let f = fn(x: I64) {
     count = count + x
@@ -91,7 +91,7 @@ fn main() {
   }
   f(5)
   say(count)
-  say(area(Box(2, 3)))
+  say(area(.box(2, 3)))
   say(early(9))
   say(Point::blank().name())
   say(Point::origin.sum())

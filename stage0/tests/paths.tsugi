@@ -3,8 +3,8 @@
 fn main() {
   for path in args() {
     match readFile(path) {
-      Ok(text) => say(path ++ ": " ++ text.count.text() ++ " bytes"),
-      Err(why) => say(path ++ ": " ++ why.text()),
+      .ok(text) => say(path ++ ": " ++ text.count.text() ++ " bytes"),
+      .err(why) => say(path ++ ": " ++ why.text()),
     }
   }
 }

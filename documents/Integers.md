@@ -136,10 +136,10 @@ fn main() {
 8.4000000000000004
 8
 -8
-Some(42)
-Some(-42)
-None
-None
+some(42)
+some(-42)
+nil
+nil
 12
 ```
 
@@ -151,7 +151,7 @@ None
   writes.
 - `Int64::parse(s)` is the integer that all of `s` is, as an `I64?`: an
   optional `+` or `-`, then decimal digits, or `0x` and hex digits.
-  Anything else gives `None`, including white space, an empty `s`, and a
+  Anything else gives `nil`, including white space, an empty `s`, and a
   number outside `Int64`. It is a function of the type, so it is written
   with the long name.
 

@@ -6,11 +6,11 @@
 true
 no such file or directory
 true
-Ok(one
+ok(one
 two words
 次
 )
 true
-None
+nil
 true
 true

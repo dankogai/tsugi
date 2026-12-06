@@ -10,7 +10,7 @@ fn join(sep: Bytes, parts: Bytes...): Bytes { sep.join(parts) }
 
 fn count<T>(xs: T...): I64 { xs.count }
 
-struct Stack<T> { items: T... }
+struct Stack<T> { .items: T... }
 
 extend Stack<T> {
   fn of(xs: T...): Stack<T> { Stack { items: xs } }
@@ -21,7 +21,7 @@ extend Stack<T> {
 
 trait Sink { fn take(self, xs: I64...) }
 
-struct Tally { n: I64 = 0 }
+struct Tally { .n: I64 = 0 }
 
 extend Tally: Sink {
   fn take(self, xs: I64...) { .n += sum() + xs.count }

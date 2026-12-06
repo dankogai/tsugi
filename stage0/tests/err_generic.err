@@ -1,1 +1,1 @@
-err_generic.tsugi:4:24: error: argument 1 of `Cons` must be Int64, found Bool
+err_generic.tsugi:4:30: error: argument 1 of `.cons` must be Int64, found Bool

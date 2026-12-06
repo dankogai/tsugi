@@ -83,19 +83,19 @@ y=2
 ```tsugi
 fn both(a: I64?, b: I64?): I64 {
   match (a, b) {
-    (Some(x), Some(y)) => x + y,
-    (Some(x), None) => x,
-    (None, Some(y)) => y,
+    (.some(x), .some(y)) => x + y,
+    (.some(x), nil) => x,
+    (nil, .some(y)) => y,
     _ => 0,
   }
 }
 
 fn main() {
-  say(both(Some(1), Some(2)))
-  say(both(None, Some(2)))
-  say(both(None, None))
-  let found: (I64, Bytes)? = Some((7, "seven"))
-  if let Some((n, name)) = found { say(name ++ ": " ++ n.text()) }
+  say(both(.some(1), .some(2)))
+  say(both(nil, .some(2)))
+  say(both(nil, nil))
+  let found: (I64, Bytes)? = .some((7, "seven"))
+  if let .some((n, name)) = found { say(name ++ ": " ++ n.text()) }
 }
 ```
 
@@ -132,7 +132,7 @@ true
 true
 true
 false
-Some(origin)
+some(origin)
 (Int64, Bytes)
 ```
 

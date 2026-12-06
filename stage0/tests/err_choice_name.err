@@ -1,0 +1,1 @@
+err_choice_name.tsugi:1:17: error: a choice cannot be called `name`, which every type has

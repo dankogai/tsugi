@@ -1,4 +1,4 @@
-fn f(): Result<I64, Bytes> { Ok(1) }
+fn f(): Result<I64, Bytes> { .ok(1) }
 
 fn main() {
   say(try f())

@@ -6,9 +6,9 @@
 
 import ast
 
-enum TokKind { IntLit, FloatLit, StrLit, Lower, Upper, Kw, Op, Eof }
+enum TokKind { .intLit, .floatLit, .strLit, .lower, .upper, .kw, .op, .eof }
 
-struct Tok { kind: TokKind, text: Bytes, pos: ast.Pos }
+struct Tok { .kind: TokKind, .text: Bytes, .pos: ast.Pos }
 
 let keywords = [
   "fn", "let", "var", "type", "typealias", "struct", "union", "enum", "trait",
@@ -88,12 +88,12 @@ fn hexToDecimal(digits: Bytes): Bytes {
 }
 
 struct Lexer {
-  src: Bytes,
-  file: Bytes,
-  i: I64 = 0,
-  line: I64 = 1,
-  col: I64 = 1,
-  toks: [Tok] = [],
+  .src: Bytes,
+  .file: Bytes,
+  .i: I64 = 0,
+  .line: I64 = 1,
+  .col: I64 = 1,
+  .toks: [Tok] = [],
 }
 
 extend Lexer {
@@ -137,7 +137,7 @@ extend Lexer {
   fn afterDot(self): Bool {
     if .toks.count == 0 { return false }
     let last = .toks[.toks.count - 1]
-    last.kind == Op && last.text == "."
+    last.kind == .op && last.text == "."
   }
 
   fn push(self, kind: TokKind, text: Bytes, pos: ast.Pos) {
@@ -186,11 +186,11 @@ extend Lexer {
       }
       // Both of what it may be: a Float64, and a Float32.
       let both = value.bits().text() ++ " " ++ F32(text).bits().text()
-      .push(FloatLit, both, pos)
+      .push(.floatLit, both, pos)
     } else if hex {
-      .push(IntLit, hexToDecimal(.src.slice(start, j)), pos)
+      .push(.intLit, hexToDecimal(.src.slice(start, j)), pos)
     } else {
-      .push(IntLit, text, pos)
+      .push(.intLit, text, pos)
     }
     .advance(j - i)
   }
@@ -200,11 +200,11 @@ extend Lexer {
     while isIdent(.at(j)) { j += 1 }
     let text = .src.slice(.i, j)
     let kind = if has(keywords, text) {
-      Kw
+      TokKind.kw
     } else if isUpper(text[0]) {
-      Upper
+      .upper
     } else {
-      Lower
+      .lower
     }
     .push(kind, text, pos)
     .advance(j - .i)
@@ -254,13 +254,13 @@ extend Lexer {
       value ++= bytes([byte])
       .advance(2)
     }
-    .push(StrLit, value, pos)
+    .push(.strLit, value, pos)
   }
 
   fn operator(self, pos: ast.Pos) {
     for op in ops {
       if .startsWith(op) {
-        .push(Op, op, pos)
+        .push(.op, op, pos)
         .advance(op.count)
         return
       }
@@ -288,7 +288,7 @@ extend Lexer {
         // ends it: `t.0.1` is two of them, not a float.
         var j = .i
         while isDigit(.at(j)) { j += 1 }
-        .push(IntLit, .src.slice(.i, j), pos)
+        .push(.intLit, .src.slice(.i, j), pos)
         .advance(j - .i)
       } else if isDigit(c) {
         .number(pos)
@@ -300,7 +300,7 @@ extend Lexer {
         .operator(pos)
       }
     }
-    .push(Eof, "", .pos())
+    .push(.eof, "", .pos())
   }
 }
 

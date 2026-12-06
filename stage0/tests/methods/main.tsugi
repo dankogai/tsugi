@@ -1,9 +1,9 @@
 import geo
 
-struct Point { x: I64, y: I64 }
-struct Stack<T> { items: [T] }
-union Shape { Circle(I64), Square(I64) }
-struct Button { label: Bytes, action: fn(I64): I64 }
+struct Point { .x: I64, .y: I64 }
+struct Stack<T> { .items: [T] }
+union Shape { .circle(I64), .square(I64) }
+struct Button { .label: Bytes, .action: fn(I64): I64 }
 
 // Functions and variables of a type. With `self` first, a function is
 // called on a value; without, on the type.
@@ -39,7 +39,7 @@ extend Stack<T> {
     self
   }
   fn top(self): T? {
-    if .items.count == 0 { None } else { Some(.items[.items.count - 1]) }
+    if .items.count == 0 { nil } else { .some(.items[.items.count - 1]) }
   }
   fn map<U>(self, f: fn(T): U): Stack<U> {
     let xs = .items
@@ -55,8 +55,8 @@ extend Stack<T: Printable> {
 extend Shape {
   fn area(self): I64 {
     match self {
-      Circle(r) => 3 * r * r,
-      Square(s) => s * s,
+      .circle(r) => 3 * r * r,
+      .square(s) => s * s,
     }
   }
 }
@@ -116,7 +116,7 @@ fn main() {
   let empty: Stack<Bytes> = Stack::empty()
   say(empty.top())
 
-  say(Circle(2).area() + Square(3).area())
+  say(Shape.circle(2).area() + Shape.square(3).area())
   say("hey".shout().shout())
   say(I64::answer.twice())
   say(Int64::answer)

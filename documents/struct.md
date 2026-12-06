@@ -1,0 +1,196 @@
+# struct
+
+A `struct` is a type whose values have every one of its fields. A field is
+declared with a dot, the way it is read inside the type's own functions.
+
+```tsugi
+struct Point { .x: I64, .y: I64 }
+
+fn main() {
+  let p = Point(3, 4)
+  say(p.x + p.y)
+  p.x = 10
+  say(p.x)
+  let q = Point(y: 2, x: 1)
+  let r = Point { x: 5, y: 6 }
+  say(q.x * 10 + r.y)
+}
+```
+
+```text
+7
+10
+16
+```
+
+## Making one
+
+The name of the type makes a value of it. There is no `new`.
+
+| Written                | Gives the fields                               |
+| ---------------------- | ---------------------------------------------- |
+| `Point(3, 4)`          | in the order declared                          |
+| `Point(y: 4, x: 3)`    | by name, in any order                          |
+| `Point { x: 3, y: 4 }` | by name, as a literal                          |
+| `Pair<Bytes, I64>(...)` | with the type arguments of a generic struct   |
+
+Every value has a name or none has: `Point(3, y: 4)` is an error. The
+values are worked out in the order the fields are declared, however they
+are written. No dot is written when a field is given a value.
+
+## Defaults
+
+A field may have a default, and can then be left out. The default is
+worked out anew for each value, so two structs never share one array.
+
+```tsugi
+struct Counter { .name: Bytes, .n: I64 = 0, .log: [I64] = [] }
+
+fn main() {
+  let a = Counter("a")
+  let b = Counter(name: "b", n: 5)
+  a.log.push(1)
+  say(a.n + b.n)
+  say(a.log.count + b.log.count)
+}
+```
+
+```text
+5
+1
+```
+
+## A variadic last field
+
+The last field may take all the values that are left, as an array.
+
+```tsugi
+struct Path { .name: Bytes, .closed: Bool = false, .points: I64... }
+
+fn main() {
+  let a = Path("a", true, 1, 2, 3)
+  let b = Path(name: "b", 4, 5)
+  let c = Path("c")
+  say(a.points)
+  say(b.points)
+  say(c.points.count)
+}
+```
+
+```text
+[1, 2, 3]
+[4, 5]
+0
+```
+
+## Generic structs
+
+A struct may have type parameters, which are worked out from the values
+it is made of, or written after the name.
+
+```tsugi
+struct Pair<A, B> { .first: A, .second: B }
+
+fn swap<A, B>(p: Pair<A, B>): Pair<B, A> { Pair(p.second, p.first) }
+
+fn main() {
+  let p = Pair("one", 1)
+  let q = swap(p)
+  say(q.first)
+  say(q.second)
+  let empty = Pair<[I64], Bytes>([], "none")
+  say(empty.first.count)
+  say(Pair<Bytes, I64>.name)
+}
+```
+
+```text
+1
+one
+0
+Pair<Bytes, Int64>
+```
+
+## A struct is a reference
+
+Giving a struct another name does not copy it: both names mean the same
+object, and a change through one is seen through the other. `===` says
+whether two are the same object.
+
+```tsugi
+struct Point { .x: I64, .y: I64 }
+
+fn move(p: Point) { p.x = p.x + 1 }
+
+fn main() {
+  let p = Point(1, 2)
+  let q = p
+  move(q)
+  say(p.x)
+  say(p === q)
+  say(p === Point(2, 2))
+}
+```
+
+```text
+2
+true
+false
+```
+
+A field can be assigned to whether the struct was declared with `let` or
+`var`: `let` only says that the name always means the same object.
+
+## Functions and properties
+
+`extend` gives a struct functions, properties and variables of its own.
+Inside them `.x` is `self.x`, and `::name` is something of the type.
+
+```tsugi
+struct Point { .x: I64, .y: I64 }
+
+extend Point {
+  let ::origin = Point(0, 0)
+
+  let .norm: I64 { .x * .x + .y * .y }
+
+  var .both: I64 {
+    get { .x + .y }
+    set {
+      .x = newValue
+      .y = 0
+    }
+  }
+
+  fn plus(self, other: Point): Point { Point(.x + other.x, .y + other.y) }
+
+  fn diagonal(n: I64): Point { Point(n, n) }
+}
+
+fn main() {
+  let p = Point::diagonal(3).plus(Point::origin)
+  say(p.norm)
+  p.both = 7
+  say(p.x)
+  say(p.both)
+}
+```
+
+```text
+18
+7
+7
+```
+
+A struct is not `Equatable`, `Comparable`, `Hashable` or `Printable`
+until the program says how; see [trait.md](trait.md).
+
+## What a struct does not have
+
+- There is no pattern for a struct in `match`: read its fields.
+- There is no inheritance. One struct can hold another, and
+  [traits](trait.md) say what types have in common.
+- Fields are all visible; there is no `private`.
+
+The rules are stated in full in the
+[reference](reference.md#structs).

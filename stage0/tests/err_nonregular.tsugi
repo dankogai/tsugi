@@ -1,6 +1,6 @@
-union Box<T> { Box(T) }
-union Nest<T> { Flat(T), Deep(Nest<Box<T>>) }
+union Box<T> { .box(T) }
+union Nest<T> { .flat(T), .deep(Nest<Box<T>>) }
 
 fn main() {
-  let n = Flat(1);
+  let n = Nest.flat(1);
 }

@@ -4,10 +4,10 @@
 (10, 20)
 3
 0
-Some(2)
-Some(3)
+some(2)
+some(3)
 stack of [1, 2]
-None
+nil
 21
 hey!!
 84
@@ -27,7 +27,7 @@ so!
 7
 3
 x-y-z
-Some(16)
+some(16)
 true
 [1, 2]3
 true

@@ -1,2 +1,2 @@
-struct Point { x: I64 }
+struct Point { .x: I64 }
 fn main() { let p = Point { x: 1, x: 2 } }

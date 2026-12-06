@@ -22,6 +22,15 @@ Each standard type has a page of its own:
 | [Result.md](Result.md)               | `Result<T, E>`                               |
 | [Tuple.md](Tuple.md)                 | `(A, B)`                                     |
 
+And so has each kind of declaration:
+
+| Document               | Covers                                             |
+| ---------------------- | -------------------------------------------------- |
+| [type.md](type.md)     | the types at a glance, `enum` and `typealias`      |
+| [struct.md](struct.md) | `struct`: fields, constructing, functions          |
+| [union.md](union.md)   | `union`: choices, `match`, `nil`                   |
+| [trait.md](trait.md)   | `trait`: promises, bounds, the standard traits     |
+
 And two pages cut across the types:
 
 | Document                     | Covers                                         |

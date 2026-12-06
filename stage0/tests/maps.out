@@ -8,8 +8,8 @@
 [7]
 [ann: 31, bob: 27]
 2
-Some(31)
-None
+some(31)
+nil
 [ann: 32, bob: 27, cy: 5]
 true
 false
@@ -23,14 +23,14 @@ false
 [:]
 0
 1667
-Some(24980004)
-None
+some(24980004)
+nil
 5667
 0
 true
-Some(no)
-Some(east)
-Some(diagonal)
+some(no)
+some(east)
+some(diagonal)
 [(0, 0): origin, (1, 1): diagonal]
 [a: [1: 1.5]]
 [x: 3, y: 1]

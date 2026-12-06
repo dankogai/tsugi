@@ -1,4 +1,4 @@
-struct P { x: I64 }
+struct P { .x: I64 }
 extend P {
   let .double: I64 { .x * 2 }
   fn double(self): I64 { .x * 2 }

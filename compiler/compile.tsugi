@@ -7,10 +7,10 @@ import parser
 
 // `dir` is where the main file is, and `root` its name without `.tsugi`.
 struct Loader {
-  dir: Bytes,
-  root: Bytes,
-  program: ast.Program,
-  loaded: [Bytes] = [],
+  .dir: Bytes,
+  .root: Bytes,
+  .program: ast.Program,
+  .loaded: [Bytes] = [],
 }
 
 extend Loader {
@@ -38,8 +38,8 @@ extend Loader {
       .loaded.push(imp.name)
       let target = .dir ++ imp.name ++ ".tsugi"
       let text = match readFile(target) {
-        Ok(found) => found,
-        Err(_) => ast.failAs(
+        .ok(found) => found,
+        .err(_) => ast.failAs(
           imp.pos,
           "cannot find module `" ++ imp.name ++ "` at " ++ target,
         ),
@@ -63,8 +63,8 @@ fn load(path: Bytes): ast.Program {
   let loader = Loader { dir: dir, root: root, program: ast.Program() }
   let first = ast.Pos { line: 1, col: 1, file: path }
   let src = match readFile(path) {
-    Ok(found) => found,
-    Err(_) => ast.failAs(first, "cannot read this file"),
+    .ok(found) => found,
+    .err(_) => ast.failAs(first, "cannot read this file"),
   }
   loader.add(path, "", src)
   let mine = loader.program.globals

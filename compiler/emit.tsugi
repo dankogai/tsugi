@@ -37,26 +37,26 @@ import runtime
 
 // Present on lambdas. `fnType` is the wasm closure type the lambda is used
 // as; `shape` is what it allocates, which differs when it captures.
-struct Closure { fnType: Bytes, shape: Bytes, captures: [ast.Capture] }
+struct Closure { .fnType: Bytes, .shape: Bytes, .captures: [ast.Capture] }
 
 // One wasm function still to be emitted: an instance of a top-level
 // function, or a lambda lifted out of one. `root` is the top-level instance
 // this code belongs to; it prefixes lambda names.
 struct Work {
-  name: Bytes,
-  root: Bytes,
-  env: [Bytes: ast.Type],
-  params: [ast.Capture],
-  ret: ast.Type,
-  body: ast.Expr,
-  closure: Closure? = None,
+  .name: Bytes,
+  .root: Bytes,
+  .env: [Bytes: ast.Type],
+  .params: [ast.Capture],
+  .ret: ast.Type,
+  .body: ast.Expr,
+  .closure: Closure? = nil,
 }
 
 // A field of a concrete struct type.
-struct Field { name: Bytes, ty: ast.Type }
+struct Field { .name: Bytes, .ty: ast.Type }
 
 // A string literal as a data segment.
-struct Str { id: Bytes, len: I64, data: Bytes }
+struct Str { .id: Bytes, .len: I64, .data: Bytes }
 
 // Instantiations nested deeper than this are taken to be runaway
 // polymorphic recursion, which monomorphization cannot compile.
@@ -78,11 +78,11 @@ fn larger(a: I64, b: I64): I64 { if a > b { a } else { b } }
 fn depth(t: ast.Type): I64 {
   var d = 0
   match t {
-    ast.ArrayTy(elem) => { d = depth(elem) }
-    ast.AdtTy(_, args, _) => {
+    .arrayTy(elem) => { d = depth(elem) }
+    .adtTy(_, args, _) => {
       for a in args { d = larger(d, depth(a)) }
     }
-    ast.FnTy(params, ret) => {
+    .fnTy(params, ret) => {
       for p in params { d = larger(d, depth(p)) }
       d = larger(d, depth(ret))
     }
@@ -94,15 +94,15 @@ fn depth(t: ast.Type): I64 {
 // The name of a concrete type, usable inside a WAT identifier.
 fn mangle(t: ast.Type): Bytes {
   match t {
-    ast.IntTy => "Int64",
-    ast.BoolTy => "Bool",
-    ast.FloatTy => "Float64",
-    ast.Float32Ty => "Float32",
-    ast.BytesTy => "Bytes",
-    ast.ArrayTy(elem) => "Array<" ++ mangle(elem) ++ ">",
-    ast.UnitTy => "Unit",
-    ast.AdtTy(name, args, _) => name ++ mangleArgs(args),
-    ast.FnTy(params, ret) => {
+    .intTy => "Int64",
+    .boolTy => "Bool",
+    .floatTy => "Float64",
+    .float32Ty => "Float32",
+    .bytesTy => "Bytes",
+    .arrayTy(elem) => "Array<" ++ mangle(elem) ++ ">",
+    .unitTy => "Unit",
+    .adtTy(name, args, _) => name ++ mangleArgs(args),
+    .fnTy(params, ret) => {
       "fn<" ++ "|".join(mangleAll(params)) ++ ":" ++ mangle(ret) ++ ">"
     }
     _ => bug("type is not concrete: " ++ ast.kind(t)),
@@ -127,35 +127,35 @@ fn isRef(t: ast.Type): Bool {
 // The parts of a type of a known sort.
 fn adtName(t: ast.Type): Bytes {
   match t {
-    ast.AdtTy(name, _, _) => name,
+    .adtTy(name, _, _) => name,
     _ => bug("not a struct or union"),
   }
 }
 
 fn adtArgs(t: ast.Type): [ast.Type] {
   match t {
-    ast.AdtTy(_, args, _) => args,
+    .adtTy(_, args, _) => args,
     _ => bug("not a struct or union"),
   }
 }
 
 fn elemOf(t: ast.Type): ast.Type {
   match t {
-    ast.ArrayTy(elem) => elem,
+    .arrayTy(elem) => elem,
     _ => bug("not an array"),
   }
 }
 
 fn paramsOf(t: ast.Type): [ast.Type] {
   match t {
-    ast.FnTy(params, _) => params,
+    .fnTy(params, _) => params,
     _ => bug("not a function"),
   }
 }
 
 fn retOf(t: ast.Type): ast.Type {
   match t {
-    ast.FnTy(_, ret) => ret,
+    .fnTy(_, ret) => ret,
     _ => bug("not a function"),
   }
 }
@@ -217,7 +217,7 @@ fn bit(value: Bool): Bytes { if value { "1" } else { "0" } }
 // Whether a pattern is `_`, which looks at nothing.
 fn open0(p: ast.Pattern): Bool {
   match p.node {
-    ast.WildPat => true,
+    .wildPat => true,
     _ => false,
   }
 }
@@ -255,7 +255,7 @@ fn occurrences(text: Bytes, part: Bytes): I64 {
 // Bytes is a GC array. An Array is a struct around one, of which only the
 // first `size` elements count. `h` is the type itself and `d` the GC
 // array's type.
-struct Seq { h: Bytes, d: Bytes, isArray: Bool, getOp: Bytes }
+struct Seq { .h: Bytes, .d: Bytes, .isArray: Bool, .getOp: Bytes }
 
 extend Seq {
   // The GC array of `x`.
@@ -298,17 +298,17 @@ extend Seq {
 //   strings   string literals, which become passive data segments, one
 //             per distinct value
 struct Emitter {
-  info: check.Info,
-  decls: [Bytes: ast.FnDecl] = [:],
-  work: [Work] = [],
-  fnSeen: [Bytes: Bool] = [:],
-  types: [ast.Type] = [],
-  typeSeen: [Bytes: Bool] = [:],
-  envTypes: [Bytes] = [],
-  wrappers: [Bytes: Bytes] = [:],
-  funcRefs: [Bytes] = [],
-  helpers: [Bytes: Bytes] = [:],
-  strings: [Bytes: Str] = [:],
+  .info: check.Info,
+  .decls: [Bytes: ast.FnDecl] = [:],
+  .work: [Work] = [],
+  .fnSeen: [Bytes: Bool] = [:],
+  .types: [ast.Type] = [],
+  .typeSeen: [Bytes: Bool] = [:],
+  .envTypes: [Bytes] = [],
+  .wrappers: [Bytes: Bytes] = [:],
+  .funcRefs: [Bytes] = [],
+  .helpers: [Bytes: Bytes] = [:],
+  .strings: [Bytes: Str] = [:],
 }
 
 extend Emitter {
@@ -322,8 +322,8 @@ extend Emitter {
       let key = check.implKey(method.forTrait, ast.sure(ast.typeHead(mine)))
       let impl = ast.sure(.info.impls[key])
       let given: [ast.Type] = match mine {
-        ast.AdtTy(_, args, _) => args,
-        ast.ArrayTy(elem) => [elem],
+        .adtTy(_, args, _) => args,
+        .arrayTy(elem) => [elem],
         _ => [],
       }
       let implArgs: [ast.Type] = []
@@ -371,7 +371,7 @@ extend Emitter {
     let env = ast.bind(sig.tparams, targs)
     let params = ast.substAll(sig.params, env)
     let ret = ast.subst(sig.ret, env)
-    let fnType = .heapType(ast.FnTy(params: params, ret: ret))
+    let fnType = .heapType(.fnTy(params: params, ret: ret))
     let wrapper = target ++ "%clo"
     if !.wrappers.has(wrapper) {
       var header = "(func " ++ wrapper ++ " (type " ++ fnType ++ ".code)" ++
@@ -561,7 +561,7 @@ extend Emitter {
       lines.push(s.whole("(ref.as_non_null (local.get $r))") ++ ")")
     } else if op == "make" {
       // array(n, f): element i is f(i), computed in order.
-      let f = .heapType(ast.FnTy(params: [ast.IntTy], ret: elemOf(t)))
+      let f = .heapType(.fnTy(params: [.intTy], ret: elemOf(t)))
       // A function that returns nothing still fills the element.
       let fill = if ast.isUnit(elemOf(t)) { " (i32.const 0)" } else { "" }
       let first = "(call_ref " ++ f ++ ".code (local.get $f) (i64.const 0)" ++
@@ -591,7 +591,7 @@ extend Emitter {
       lines.push(s.whole("(ref.as_non_null (local.get $r))") ++ ")")
     } else if op == "from" {
       // bytes(xs): every element must already be a byte.
-      let ints = .heapType(ast.ArrayTy(elem: ast.IntTy))
+      let ints = .heapType(.arrayTy(elem: .intTy))
       lines.push("(func " ++ name ++ " (param $a (ref " ++ ints ++
         ")) (result " ++ ref ++ ")")
       lines.push("(local $r (ref null " ++ h ++
@@ -684,16 +684,16 @@ extend Emitter {
 }
 
 // Labels of a loop around the code being emitted.
-struct Loop { brk: Bytes, cont: Bytes, name: Bytes? }
+struct Loop { .brk: Bytes, .cont: Bytes, .name: Bytes? }
 
 // One wasm function being written. `loops` has the loops around where it
 // has got to, innermost last.
 struct Code {
-  em: Emitter,
-  w: Work,
-  locals: [Bytes] = [],
-  fresh: I64 = 0,
-  loops: [Loop] = [],
+  .em: Emitter,
+  .w: Work,
+  .locals: [Bytes] = [],
+  .fresh: I64 = 0,
+  .loops: [Loop] = [],
 }
 
 extend Code {
@@ -783,25 +783,25 @@ extend Code {
       if ast.isUnit(ty) { "(drop " ++ code ++ ")" } else { code }
     }
     match e.node {
-      ast.IntExpr(text) => "(i64.const " ++ text ++ ")",
-      ast.BoolExpr(value) => "(i32.const " ++ bit(value) ++ ")",
+      .intExpr(text) => "(i64.const " ++ text ++ ")",
+      .boolExpr(value) => "(i32.const " ++ bit(value) ++ ")",
       // Spelled as bits so that no decimal text has to round-trip.
-      ast.FloatExpr(bits, bits32) => {
+      .floatExpr(bits, bits32) => {
         if ast.kind(ty) == "float32" {
           return "(f32.reinterpret_i32 (i32.const " ++ bits32 ++ "))"
         }
         "(f64.reinterpret_i64 (i64.const " ++ bits ++ "))"
       }
-      ast.StrExpr(value) => .em.stringLit(value),
-      ast.TypeNameExpr(of) => {
+      .strExpr(value) => .em.stringLit(value),
+      .typeNameExpr(of) => {
         .em.stringLit(ast.showType(ast.subst(of, .w.env)))
       }
-      ast.StaticExpr => bug("the checker replaces `Type::name`"),
-      ast.ForExpr => bug("the checker replaces `for`"),
-      ast.TryExpr => bug("the checker replaces `try`"),
-      ast.WrittenType => bug("the checker replaces a type"),
-      ast.OptionalExpr => bug("the checker replaces a type"),
-      ast.VarExpr(
+      .staticExpr => bug("the checker replaces `Type::name`"),
+      .forExpr => bug("the checker replaces `for`"),
+      .tryExpr => bug("the checker replaces `try`"),
+      .writtenType => bug("the checker replaces a type"),
+      .optionalExpr => bug("the checker replaces a type"),
+      .varExpr(
         local: local,
         function: function,
         targs: targs,
@@ -814,10 +814,10 @@ extend Code {
         if ast.isUnit(ty) { return "" }
         localGet("$" ++ ast.sure(local), ty)
       }
-      ast.CallExpr(callee, args, direct, targs, _) => {
+      .callExpr(callee, args, direct, targs, _, _) => {
         .call(e, ty, callee, args, direct, targs)
       }
-      ast.LambdaExpr(
+      .lambdaExpr(
         params: params,
         body: body,
         id: id,
@@ -825,11 +825,11 @@ extend Code {
       ) => {
         .lambda(ty, params, body, id, captures)
       }
-      ast.CtorExpr(args: args, ctor: ctor, conv: conv) => {
+      .ctorExpr(args: args, ctor: ctor, conv: conv) => {
         .ctor(e, ty, args, ctor, conv)
       }
-      ast.RecordExpr(fields: fields) => .record(ty, fields),
-      ast.FieldExpr(
+      .recordExpr(fields: fields) => .record(ty, fields),
+      .fieldExpr(
         e: inner,
         name: name,
         function: function,
@@ -845,7 +845,7 @@ extend Code {
         read("(struct.get " ++ h ++ " " ++ .em.fieldIndex(t, name).text() ++
           " " ++ .expr(inner) ++ ")")
       }
-      ast.ArrayExpr(elems) => {
+      .arrayExpr(elems) => {
         let h = .em.heapType(ty)
         var all = ""
         for x in elems { all ++= " " ++ .value(x) }
@@ -853,7 +853,7 @@ extend Code {
         "(struct.new " ++ h ++ " (array.new_fixed " ++ h ++ ".data " ++ n ++
           all ++ ") (i32.const " ++ n ++ "))"
       }
-      ast.MapExpr(entries) => {
+      .mapExpr(entries) => {
         // Starting from an empty map, each entry is added by a function
         // that hands the map back.
         let targs = adtArgs(ty)
@@ -866,7 +866,7 @@ extend Code {
         }
         m
       }
-      ast.IndexExpr(inner, i) => {
+      .indexExpr(inner, i) => {
         let t = .typeOf(inner)
         let f = if ast.kind(t) == "adt" {
           .em.fnRef("core.mapGet", adtArgs(t), e.pos)
@@ -876,7 +876,7 @@ extend Code {
         let target = .expr(inner)
         read("(call " ++ f ++ " " ++ target ++ " " ++ .expr(i) ++ ")")
       }
-      ast.UnaryExpr(op, inner) => {
+      .unaryExpr(op, inner) => {
         if op == "+" { return .expr(inner) }
         if op == "-" && ast.kind(ty) == "float32" {
           return "(f32.neg " ++ .expr(inner) ++ ")"
@@ -892,8 +892,8 @@ extend Code {
         }
         "(i32.eqz " ++ .expr(inner) ++ ")"
       }
-      ast.BinaryExpr(op, l, r) => .binary(e, ty, op, l, r),
-      ast.IfExpr(cond, then, otherwise) => {
+      .binaryExpr(op, l, r) => .binary(e, ty, op, l, r),
+      .ifExpr(cond, then, otherwise) => {
         var els = ""
         if let other = otherwise { els = " (else " ++ .body(other) ++ ")" }
         let out = .em.result(ty)
@@ -901,15 +901,15 @@ extend Code {
         "(if" ++ out ++ " " ++ test ++ " (then " ++ .body(then) ++ ")" ++
           els ++ ")"
       }
-      ast.MatchExpr(scrut, arms, _) => .matching(ty, scrut, arms),
-      ast.BlockExpr(stmts, tail) => {
+      .matchExpr(scrut, arms, _) => .matching(ty, scrut, arms),
+      .blockExpr(stmts, tail) => {
         if stmts.count == 0 {
           if let t = tail { return .expr(t) }
         }
         let out = .em.result(ty)
         "(block" ++ out ++ " " ++ .seq(stmts, tail) ++ ")"
       }
-      ast.WhileExpr(cond, body, label) => {
+      .whileExpr(cond, body, label) => {
         let brk = .label("break")
         let cont = .label("continue")
         .loops.push(Loop { brk: brk, cont: cont, name: label })
@@ -919,16 +919,16 @@ extend Code {
           " (i32.eqz " ++ .expr(cond) ++ ")) " ++ inner ++ " (br " ++ cont ++
           ")))"
       }
-      ast.BreakExpr(label) => "(br " ++ .loop(label).brk ++ ")",
-      ast.ContinueExpr(label) => "(br " ++ .loop(label).cont ++ ")",
-      ast.ReturnExpr(value) => {
+      .breakExpr(label) => "(br " ++ .loop(label).brk ++ ")",
+      .continueExpr(label) => "(br " ++ .loop(label).cont ++ ")",
+      .returnExpr(value) => {
         if let v = value {
           "(return " ++ .expr(v) ++ ")"
         } else {
           "(return)"
         }
       }
-      ast.AssignExpr(target, value) => .assign(e, target, value),
+      .assignExpr(target, value) => .assign(e, target, value),
     }
   }
 
@@ -1050,7 +1050,7 @@ extend Code {
       params: taken,
       ret: retOf(ty),
       body: body,
-      closure: Some(Closure {
+      closure: .some(Closure {
         fnType: fnType,
         shape: shape,
         captures: caught,
@@ -1204,7 +1204,7 @@ extend Code {
 
   fn assign(self, e: ast.Expr, target: ast.Expr, value: ast.Expr): Bytes {
     match target.node {
-      ast.IndexExpr(inner, i) => {
+      .indexExpr(inner, i) => {
         let t = .typeOf(inner)
         let f = if ast.kind(t) == "adt" {
           .em.fnRef("core.mapSet", adtArgs(t), e.pos)
@@ -1216,13 +1216,13 @@ extend Code {
         "(call " ++ f ++ " " ++ whole ++ " " ++ at ++ " " ++ .value(value) ++
           ")"
       }
-      ast.VarExpr(local: local, global: global) => {
+      .varExpr(local: local, global: global) => {
         if let g = global {
           return "(global.set $" ++ g ++ " " ++ .value(value) ++ ")"
         }
         "(local.set $" ++ ast.sure(local) ++ " " ++ .value(value) ++ ")"
       }
-      ast.FieldExpr(e: inner, name: name, global: global) => {
+      .fieldExpr(e: inner, name: name, global: global) => {
         if let g = global {
           return "(global.set $" ++ g ++ " " ++ .value(value) ++ ")"
         }
@@ -1239,7 +1239,7 @@ extend Code {
   // A sequence of instructions for `e`, for places that allow a sequence.
   fn body(self, e: ast.Expr): Bytes {
     match e.node {
-      ast.BlockExpr(stmts, tail) => .seq(stmts, tail),
+      .blockExpr(stmts, tail) => .seq(stmts, tail),
       _ => .expr(e),
     }
   }
@@ -1249,12 +1249,12 @@ extend Code {
     let out: [Bytes] = []
     for s in stmts {
       match s.node {
-        ast.LetStmt(init: init, local: local) => {
+        .letStmt(init: init, local: local) => {
           let t = .typeOf(init)
           .locals.push("(local $" ++ local ++ " " ++ .em.localType(t) ++ ")")
           out.push("(local.set $" ++ local ++ " " ++ .value(init) ++ ")")
         }
-        ast.ExprStmt(inner, _) => {
+        .exprStmt(inner, _) => {
           if ast.kind(.typeOf(inner)) == "unit" {
             out.push(.expr(inner))
           } else {
@@ -1279,20 +1279,20 @@ extend Code {
   ): [Bytes] {
     let out: [Bytes] = []
     match p.node {
-      ast.WildPat => {}
-      ast.BindPat(_, local) => {
+      .wildPat => {}
+      .bindPat(_, local) => {
         .locals.push("(local $" ++ local ++ " " ++ .em.localType(t) ++ ")")
         out.push("(local.set $" ++ local ++ " " ++ localGet(v, t) ++ ")")
       }
-      ast.IntPat(text) => {
+      .intPat(text) => {
         out.push("(br_if " ++ next ++ " (i64.ne " ++ localGet(v, t) ++
           " (i64.const " ++ text ++ ")))")
       }
-      ast.BoolPat(value) => {
+      .boolPat(value) => {
         out.push("(br_if " ++ next ++ " (i32.ne " ++ localGet(v, t) ++
           " (i32.const " ++ bit(value) ++ ")))")
       }
-      ast.TuplePat(args) => {
+      .tuplePat(args) => {
         // Each member that is looked at goes to a local of its own.
         let fields = .em.recordFields(t)
         for i in 0 ..< args.count {
@@ -1305,7 +1305,7 @@ extend Code {
           for x in .pattern(sub, tmp, fields[i].ty, next) { out.push(x) }
         }
       }
-      ast.CtorPat(args: args, ctor: ctor) => {
+      .ctorPat(args: args, ctor: ctor) => {
         let fields = .em.fieldTypes(t, ctor)
         let shape = .em.ctorStruct(t, ctor)
         out.push("(br_if " ++ next ++ " (i32.eqz (ref.test (ref " ++ shape ++
@@ -1315,8 +1315,8 @@ extend Code {
           let field = "(struct.get " ++ shape ++ " " ++ i.text() ++
             " (ref.cast (ref " ++ shape ++ ") " ++ localGet(v, t) ++ "))"
           match sub.node {
-            ast.WildPat => { continue }
-            ast.BindPat(_, local) => {
+            .wildPat => { continue }
+            .bindPat(_, local) => {
               .locals.push("(local $" ++ local ++ " " ++
                 .em.localType(fields[i]) ++ ")")
               out.push("(local.set $" ++ local ++ " " ++ field ++ ")")

@@ -244,6 +244,9 @@ export type Expr =
       targs?: Type[];
       // What was written is a property, which this call reads.
       reads?: boolean;
+      // `.rect(w: 1, h: 2)`: the names given, when what is called turns
+      // out to be a choice of a union.
+      labels?: string[];
     }
     // id: unique within the enclosing top-level function (set by the checker)
     // captures: the enclosing locals the body uses (set by the checker)
@@ -264,9 +267,12 @@ export type Expr =
       labels?: string[];
       // `Pair<Bytes, I64>(...)`: the type arguments, if they are written.
       written?: TypeExpr[];
-      // The standard constructor of that name, whatever the file may call
-      // its own; only the checker writes these.
+      // The standard choice of that name, `some`, `ok`, `err` or `nil`;
+      // only the parser and the checker write these.
       std?: boolean;
+      // The union this is a choice of: the checker makes one of these
+      // from `Type.name(...)` and from `.name(...)` where a union is wanted.
+      of?: Type;
       adt?: string;
       ctor?: string; // full name, set by the checker
       // Set instead of `ctor` when this is a number conversion such as
@@ -292,6 +298,8 @@ export type Expr =
       e: Expr;
       name: string;
       namePos: Pos;
+      // Written `.name`, with nothing before the dot.
+      dot?: boolean;
       fn?: string;
       targs?: Type[];
       global?: string;

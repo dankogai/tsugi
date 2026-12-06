@@ -1,14 +1,14 @@
 // `nil` is the one value of `Nil`, and `None` where a `T?` is wanted.
 fn find(xs: [I64], x: I64): I64? {
   for i in 0 ..< xs.count {
-    if xs[i] == x { return Some(i) }
+    if xs[i] == x { return .some(i) }
   }
   nil
 }
 
 fn show(x: I64?): Bytes {
   match x {
-    Some(v) => "found " ++ v.text(),
+    .some(v) => "found " ++ v.text(),
     nil => "nothing",
   }
 }
@@ -24,7 +24,7 @@ fn main() {
   var x: I64? = nil
   say(x)
   say(x == nil)
-  x = Some(3)
+  x = Option.some(3)
   say(x != nil)
   say(nil == x)
   x = nil
@@ -35,7 +35,7 @@ fn main() {
   let m = [nil: 1]
   say(m[nil])
   match n { nil => say("matched") }
-  let xs: [I64?] = [nil, Some(1), nil]
+  let xs: [I64?] = [nil, Option.some(1), nil]
   say(xs)
   if let v = find([5], 5) { say(v) }
 }

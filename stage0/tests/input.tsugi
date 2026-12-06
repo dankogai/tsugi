@@ -33,18 +33,18 @@ fn main() {
   say(a)
 
   match readFile("input.in") {
-    Ok(data) => say(data == text),
-    Err(why) => say("cannot read input.in: " ++ why.text()),
+    .ok(data) => say(data == text),
+    .err(why) => say("cannot read input.in: " ++ why.text()),
   }
   match readFile("no/such/file") {
-    Ok(_) => say("found it?"),
-    Err(why) => say(why),
+    .ok(_) => say("found it?"),
+    .err(why) => say(why),
   }
-  say(readFile("no/such/file") == Err(NotFound))
+  say(readFile("no/such/file") == .err(.notFound))
   say(readFile("input.args"))
-  say(readFile("input.args") == Ok("one\ntwo words\n次\n"))
-  let nothing: I64? = None
+  say(readFile("input.args") == .ok("one\ntwo words\n次\n"))
+  let nothing: I64? = nil
   say(nothing)
-  say(Some(3) == Some(3))
-  say(Some([1]) != None)
+  say(Option.some(3) == .some(3))
+  say(Option.some([1]) != nil)
 }

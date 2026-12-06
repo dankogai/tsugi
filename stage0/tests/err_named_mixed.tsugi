@@ -1,2 +1,2 @@
-union S { Box(w: I64, I64) }
+union S { .box(w: I64, I64) }
 fn main() {}

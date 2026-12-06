@@ -552,6 +552,14 @@ export function parse(toks: Tok[], modName: string): Program {
     if (kind === "struct") {
       const tparams = typeParams();
       const fields = list("{", "}", (): FieldDecl => {
+        // A field is declared as it is read inside the type: `.x: I64`.
+        if (toks[i].k === "lower") {
+          fail(
+            toks[i].pos,
+            "a field is declared with a dot: `." + toks[i].text + "`",
+          );
+        }
+        op(".");
         const f = expect("lower", undefined, "a field name");
         op(":");
         const of = typeExpr();
@@ -582,11 +590,24 @@ export function parse(toks: Tok[], modName: string): Program {
     }
     const tparams = kind === "enum" ? [] : typeParams();
     const ctors = list("{", "}", (): CtorDecl => {
-      const c = expect("upper", undefined, "a constructor name");
+      // A choice is declared as it is matched: `.some(T)`, or `nil`.
+      if (toks[i].k === "upper" || toks[i].k === "lower") {
+        const first = toks[i].text[0].toLowerCase() + toks[i].text.slice(1);
+        fail(toks[i].pos, "a choice is declared with a dot: `." + first + "`");
+      }
+      let c: Tok;
+      if (at("kw", "nil")) c = toks[i++];
+      else {
+        op(".");
+        c = expect("lower", undefined, "the name of a choice");
+      }
+      if (c.text === "name") {
+        fail(c.pos, "a choice cannot be called `name`, which every type has");
+      }
       if (kind === "enum" && at("op", "(")) {
         fail(
           toks[i].pos,
-          "a value of an `enum` holds nothing; use `union` for `" + c.text +
+          "a value of an `enum` holds nothing; use `union` for `." + c.text +
             "(...)`",
         );
       }
@@ -605,7 +626,7 @@ export function parse(toks: Tok[], modName: string): Program {
         })
         : [];
       if (names.length > 0 && names.length < fields.length) {
-        fail(c.pos, "name every field of `" + c.text + "` or none");
+        fail(c.pos, "name every field of `." + c.text + "` or none");
       }
       return names.length > 0
         ? { name: c.text, pos: c.pos, fields, names, defaults }
@@ -649,8 +670,10 @@ export function parse(toks: Tok[], modName: string): Program {
   // and parsed next, as if they followed the declaration.
   function derive(name: string, ctors: CtorDecl[], pos: Tok["pos"]) {
     const names = ctors.map((c) => c.name);
+    const pat = (c: string) => c === "nil" ? c : "." + c;
     const order = (v: string) =>
-      "(match " + v + " { " + names.map((c, n) => c + " => " + n).join(", ") +
+      "(match " + v + " { " +
+      names.map((c, n) => pat(c) + " => " + n).join(", ") +
       " })";
     const src = "extend " + name + ": Equatable { fn equals(self, b: " + name +
       "): Bool { " + order("self") + " == " + order("b") + " } } " +
@@ -659,7 +682,7 @@ export function parse(toks: Tok[], modName: string): Program {
       "extend " + name + ": Hashable { let .hashValue: I64 { " +
       order("self") + ".hashValue } } " +
       "extend " + name + ": Printable { fn text(self): Bytes { match self { " +
-      names.map((c) => c + ' => "' + c + '"').join(", ") + " } } }";
+      names.map((c) => pat(c) + ' => "' + c + '"').join(", ") + " } } }";
     const made = lex(src).slice(0, -1).map((t): Tok => ({ ...t, pos }));
     toks.splice(i, 0, ...made);
   }
@@ -922,7 +945,7 @@ export function parse(toks: Tok[], modName: string): Program {
   }
 
   function some(p: Pattern): Pattern {
-    return { k: "ctor", pos: p.pos, name: "Some", args: [p], std: true };
+    return { k: "ctor", pos: p.pos, name: "some", args: [p], std: true };
   }
 
   function binary(level: number): Expr {
@@ -991,13 +1014,23 @@ export function parse(toks: Tok[], modName: string): Program {
       if (accept("?")) e = { k: "optional", pos: e.pos, e };
       else if (accept(".")) {
         // `t.0` is the first member of a tuple, its field `_0`.
-        const f = at("int")
+        // `Type.nil` is the choice `nil` of a union.
+        const f = at("int") || at("kw", "nil")
           ? toks[i++]
           : expect("lower", undefined, "a field name");
         const name = f.k === "int" ? "_" + f.text : f.text;
         e = { k: "field", pos: e.pos, e, name, namePos: f.pos };
       } else if (at("op", "(")) {
-        e = { k: "call", pos: e.pos, callee: e, args: list("(", ")", expr) };
+        // Only the fields of a choice have names: `.rect(w: 1, h: 2)`.
+        const labels: string[] = [];
+        const callee = e;
+        const args = list("(", ")", () => {
+          const l = fieldLabel();
+          if (l !== undefined) labels.push(l);
+          return expr();
+        });
+        e = { k: "call", pos: e.pos, callee, args };
+        if (labels.length > 0) e.labels = labels;
       } else {
         i++;
         quiet++;
@@ -1043,7 +1076,7 @@ export function parse(toks: Tok[], modName: string): Program {
       return { k: "bool", pos, value: t.text === "true" };
     }
     if (at("kw", "nil")) {
-      // The checker makes it `None` or `Nil`, as the place wants.
+      // The checker says whose `nil` it is, as the place wants.
       i++;
       return { k: "ctor", pos, name: "nil", args: [], std: true };
     }
@@ -1120,7 +1153,8 @@ export function parse(toks: Tok[], modName: string): Program {
         namePos: member.pos,
       };
     }
-    // `.name` is `self.name`.
+    // `.name` is `self.name`, or the choice `name` of the union that is
+    // wanted here; the checker tells which.
     if (at("op", ".")) {
       i++;
       const f = expect("lower", undefined, "a name after `.`");
@@ -1130,6 +1164,7 @@ export function parse(toks: Tok[], modName: string): Program {
         e: { k: "var", pos, name: "self" },
         name: f.text,
         namePos: f.pos,
+        dot: true,
       };
     }
     if (at("kw", "fn")) {
@@ -1309,8 +1344,11 @@ export function parse(toks: Tok[], modName: string): Program {
     const t = toks[i];
     const pos = t.pos;
     if (t.k === "upper" || atQualified()) {
-      const q = qualifier();
-      const name = toks[i++].text;
+      fail(pos, "a choice is written with a dot in a pattern: `.name`");
+    }
+    if (at("op", ".")) {
+      i++;
+      const name = expect("lower", undefined, "the name of a choice").text;
       const labels: string[] = [];
       const args = at("op", "(")
         ? list("(", ")", () => {
@@ -1326,7 +1364,6 @@ export function parse(toks: Tok[], modName: string): Program {
         k: "ctor",
         pos,
         name,
-        mod: q,
         args,
         labels: labels.length > 0 ? labels : undefined,
       };

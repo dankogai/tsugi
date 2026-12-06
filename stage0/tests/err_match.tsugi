@@ -1,10 +1,10 @@
-enum Color { Red, Green, Blue }
+enum Color { .red, .green, .blue }
 
 fn name(c: Color): Bytes {
   match c {
-    Red => "red",
-    Green => "green",
+    .red => "red",
+    .green => "green",
   }
 }
 
-fn main() { say(name(Red)); }
+fn main() { say(name(Color.red)); }

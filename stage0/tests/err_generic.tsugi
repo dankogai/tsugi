@@ -1,5 +1,5 @@
-union List<T> { Nil, Cons(T, List<T>) }
+union List<T> { nil, .cons(T, List<T>) }
 
 fn main() {
-  let l = Cons(1, Cons(true, Nil));
+  let l = List.cons(1, .cons(true, List.nil));
 }

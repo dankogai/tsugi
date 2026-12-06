@@ -253,28 +253,28 @@ fn main() {
 
 ## Unions and `match`
 
-A `union` is a type whose values are one of several alternatives. Each
-alternative is a constructor, with or without fields.
+A `union` is a type whose values are one of several choices. A choice is
+written with a dot and a lower-case name, and may hold fields.
 
 ```tsugi
 union Shape {
-  Circle(I64),
-  Rect(I64, I64),
-  Empty,
+  .circle(I64),
+  .rect(I64, I64),
+  .empty,
 }
 
 fn area(s: Shape): I64 {
   match s {
-    Circle(r) => 3 * r * r,
-    Rect(w, h) => w * h,
-    Empty => 0,
+    .circle(r) => 3 * r * r,
+    .rect(w, h) => w * h,
+    .empty => 0,
   }
 }
 
 fn main() {
-  say(area(Circle(2)))
-  say(area(Rect(3, 4)))
-  say(area(Empty))
+  say(area(.circle(2)))
+  say(area(.rect(3, 4)))
+  say(area(.empty))
 }
 ```
 
@@ -284,36 +284,41 @@ fn main() {
 0
 ```
 
+`area` wants a `Shape`, so `.circle(2)` is enough there. Where nothing
+says which union is meant, name it: `let s = Shape.circle(2)`. In a
+pattern the dot alone always does, because the type of what is matched is
+known. [union.md](union.md) has the whole story.
+
 `match` must cover every case, and the compiler says which one is missing.
 Patterns nest, and can hold literals, names to bind, and `_` for "anything":
 
 ```tsugi
 union Expr {
-  Num(I64),
-  Add(Expr, Expr),
-  Mul(Expr, Expr),
+  .num(I64),
+  .add(Expr, Expr),
+  .mul(Expr, Expr),
 }
 
 fn simplify(e: Expr): Expr {
   match e {
-    Add(Num(0), x) => simplify(x),
-    Mul(Num(1), x) => simplify(x),
-    Mul(Num(0), _) => Num(0),
+    .add(.num(0), x) => simplify(x),
+    .mul(.num(1), x) => simplify(x),
+    .mul(.num(0), _) => .num(0),
     other => other,
   }
 }
 
 fn eval(e: Expr): I64 {
   match e {
-    Num(n) => n,
-    Add(a, b) => eval(a) + eval(b),
-    Mul(a, b) => eval(a) * eval(b),
+    .num(n) => n,
+    .add(a, b) => eval(a) + eval(b),
+    .mul(a, b) => eval(a) * eval(b),
   }
 }
 
 fn main() {
-  say(eval(simplify(Add(Num(0), Mul(Num(1), Num(9))))))
-  say(eval(Mul(Add(Num(1), Num(2)), Num(5))))
+  say(eval(simplify(.add(.num(0), .mul(.num(1), .num(9))))))
+  say(eval(.mul(.add(.num(1), .num(2)), .num(5))))
 }
 ```
 
@@ -322,25 +327,25 @@ fn main() {
 15
 ```
 
-A constructor's fields can have names instead of positions. They are then
+A choice's fields can have names instead of positions. They are then
 given by name, in any order, and a pattern names only the fields it wants.
 A field with a default value can be left out.
 
 ```tsugi
 union Node {
-  Leaf(value: I64),
-  Call(name: Bytes, args: [Node], note: Bytes? = None),
+  .leaf(value: I64),
+  .call(name: Bytes, args: [Node], note: Bytes? = nil),
 }
 
 fn describe(n: Node): Bytes {
   match n {
-    Leaf(value: v) => v.text()
-    Call(name: f, args: a) => f ++ " with " ++ a.count.text()
+    .leaf(value: v) => v.text()
+    .call(name: f, args: a) => f ++ " with " ++ a.count.text()
   }
 }
 
 fn main() {
-  say(describe(Call(args: [Leaf(value: 1)], name: "f")))
+  say(describe(.call(args: [.leaf(value: 1)], name: "f")))
 }
 ```
 
@@ -350,38 +355,38 @@ f with 1
 
 ## Enums
 
-An `enum` is a union whose alternatives are only names. Because there is
+An `enum` is a union whose choices are only names. Because there is
 nothing more to them, the compiler already knows how to compare, order, hash
 and print them.
 
 ```tsugi
-enum Signal { Red, Yellow, Green }
+enum Signal { .red, .yellow, .green }
 
 extend Signal {
   fn next(self): Signal {
     match self {
-      Red => Green
-      Green => Yellow
-      Yellow => Red
+      .red => .green
+      .green => .yellow
+      .yellow => .red
     }
   }
 }
 
 fn main() {
-  let s = Red
+  let s = Signal.red
   say(s.next())
-  say(s == Red)
-  say(Red < Green)
-  let wait = [Red: 30, Green: 25]
+  say(s == .red)
+  say(Signal.red < .green)
+  let wait = [Signal.red: 30, .green: 25]
   say(wait.keys())
 }
 ```
 
 ```text
-Green
+green
 true
 true
-[Red, Green]
+[red, green]
 ```
 
 A union with fields gets none of that until the program says how, with an
@@ -389,10 +394,12 @@ extension.
 
 ## Structs
 
-A `struct` is a type whose values have every one of its named fields.
+A `struct` is a type whose values have every one of its named fields. A
+field is declared with a dot, the way it is read inside the type's own
+functions.
 
 ```tsugi
-struct Point { x: I64, y: I64 }
+struct Point { .x: I64, .y: I64 }
 
 fn add(a: Point, b: Point): Point {
   Point(a.x + b.x, a.y + b.y)
@@ -428,7 +435,7 @@ an array of the values that come, with no name, after the others, however
 those were given, and empty when none come:
 
 ```tsugi
-struct Path { name: Bytes, closed: Bool, points: I64... }
+struct Path { .name: Bytes, .closed: Bool, .points: I64... }
 
 fn main() {
   let a = Path("a", false, 1, 2, 3)
@@ -456,7 +463,7 @@ that is not a comparison has its own: `-=`, `*=`, `/=`, `%=`, `++=`, `&=`,
 `|=`, `^=`, `<<=` and `>>=`.
 
 ```tsugi
-struct Counter { name: Bytes, n: I64 = 0, log: [I64] = [] }
+struct Counter { .name: Bytes, .n: I64 = 0, .log: [I64] = [] }
 
 fn main() {
   let a = Counter("a")
@@ -556,16 +563,16 @@ in a tuple is how to `match` on both at once:
 ```tsugi
 fn both(a: I64?, b: I64?): I64 {
   match (a, b) {
-    (Some(x), Some(y)) => x + y,
-    (Some(x), None) => x,
-    (None, Some(y)) => y,
+    (.some(x), .some(y)) => x + y,
+    (.some(x), nil) => x,
+    (nil, .some(y)) => y,
     _ => 0,
   }
 }
 
 fn main() {
-  say(both(Some(1), Some(2)))
-  say(both(None, Some(2)))
+  say(both(.some(1), .some(2)))
+  say(both(nil, .some(2)))
   for (name, n) in [("a", 1), ("b", 2)] {
     say(name ++ "=" ++ n.text())
   }
@@ -585,9 +592,9 @@ Types and functions can take type parameters. You never write the type
 arguments at a use; they are inferred.
 
 ```tsugi
-union Maybe<T> { Nothing, Just(T) }
+union Maybe<T> { .nothing, .just(T) }
 
-struct Pair<A, B> { first: A, second: B }
+struct Pair<A, B> { .first: A, .second: B }
 
 fn swap<A, B>(p: Pair<A, B>): Pair<B, A> {
   Pair { first: p.second, second: p.first }
@@ -595,8 +602,8 @@ fn swap<A, B>(p: Pair<A, B>): Pair<B, A> {
 
 fn orElse<T>(o: Maybe<T>, fallback: T): T {
   match o {
-    Just(x) => x,
-    Nothing => fallback,
+    .just(x) => x,
+    .nothing => fallback,
   }
 }
 
@@ -604,8 +611,8 @@ fn main() {
   let p = swap(Pair { first: 1, second: "one" })
   say(p.first)
   say(p.second)
-  say(orElse(Just(5), 0))
-  say(orElse(Nothing, "nothing"))
+  say(orElse(.just(5), 0))
+  say(orElse(.nothing, "nothing"))
 }
 ```
 
@@ -625,7 +632,7 @@ variable is. A property, `let .name`, is worked out from the value each
 time it is read, and is read like a field.
 
 ```tsugi
-struct Point { x: I64, y: I64 }
+struct Point { .x: I64, .y: I64 }
 
 extend Point {
   let ::origin = Point(0, 0)
@@ -675,7 +682,7 @@ A property declared with `var` can be assigned to as well. It says how to
 `newValue`:
 
 ```tsugi
-struct Celsius { degrees: F64 }
+struct Celsius { .degrees: F64 }
 
 extend Celsius {
   var .fahrenheit: F64 {
@@ -701,7 +708,7 @@ Any type can be extended, the built-in ones included, and as often as you
 like. For a generic type the extension is generic too:
 
 ```tsugi
-struct Stack<T> { items: [T] = [] }
+struct Stack<T> { .items: [T] = [] }
 
 extend Stack<T> {
   fn put(self, x: T) { .items.push(x) }
@@ -732,12 +739,14 @@ The standard types work the same way: `xs.count`, `xs.push(x)`,
 A type can be given another name, and asked for its own:
 
 ```tsugi
+struct Point { .x: I64, .y: I64 }
+
 typealias Path = [Point]
 
 fn describe<T>(x: T): Bytes { "a " ++ T.name }
 
 fn main() {
-  let path: Path = [Point::origin]
+  let path: Path = [Point(0, 0)]
   say(Path.name)
   say([I64].name)
   say([Bytes: I64].name)
@@ -767,8 +776,8 @@ keeps the promise for one type, and a bound such as `T: Described` lets a
 generic function rely on it.
 
 ```tsugi
-struct Point { x: I64, y: I64 }
-union List<T> { Nil, Cons(T, List<T>) }
+struct Point { .x: I64, .y: I64 }
+union List<T> { nil, .cons(T, List<T>) }
 
 trait Described {
   fn describe(self): Bytes
@@ -787,8 +796,8 @@ extend Point: Described {
 extend List<T: Described>: Described {
   fn describe(self): Bytes {
     match self {
-      Nil => "nil",
-      Cons(head, tail) => head.describe() ++ ", " ++ tail.describe(),
+      nil => "nil",
+      .cons(head, tail) => head.describe() ++ ", " ++ tail.describe(),
     }
   }
 }
@@ -800,7 +809,7 @@ fn loud<T: Described>(x: T): Bytes {
 fn main() {
   say(true.describe())
   say(loud(Point { x: 0, y: 0 }))
-  say(Cons(true, Cons(false, Nil)).describe())
+  say(List.cons(true, .cons(false, nil)).describe())
 }
 ```
 
@@ -878,7 +887,7 @@ Implement them for a type of your own and the operators and `say` work on
 it, and on arrays of it.
 
 ```tsugi
-struct Version { major: I64, minor: I64 }
+struct Version { .major: I64, .minor: I64 }
 
 extend Version: Equatable {
   fn equals(self, b: Version): Bool {
@@ -936,7 +945,7 @@ whether two values are identical, the same number bit for bit or the very
 same object, and `!==` that they are not.
 
 ```tsugi
-struct Point { x: I64, y: I64 }
+struct Point { .x: I64, .y: I64 }
 
 extend Point: Equatable {
   fn equals(self, b: Point): Bool { .x == b.x && .y == b.y }
@@ -1089,7 +1098,7 @@ and read and written with `[ ]`.
 
 The types are written the way their values are: `[Bytes]` is an array of
 `Bytes` and `[Bytes: I64]` a map from `Bytes` to `I64`. In the same spirit
-`I64?` is an `I64` that may be missing, `Some(n)` or `None`, which may
+`I64?` is an `I64` that may be missing, `.some(n)` or `nil`, which may
 also be written `nil`. Their full
 names are `Array<Bytes>`, `Map<Bytes, I64>` and `Option<I64>`.
 
@@ -1112,8 +1121,8 @@ fn main() {
   say(ages["bob"])
   say(ages["zed"])
   match ages["ann"] {
-    Some(age) => say(age + 1),
-    None => say("who?"),
+    .some(age) => say(age + 1),
+    nil => say("who?"),
   }
   ages.remove("bob")
   say(ages.keys())
@@ -1131,8 +1140,8 @@ fn main() {
 one
 2
 [ann: 32, bob: 27, cy: 5]
-Some(27)
-None
+some(27)
+nil
 33
 [ann, cy]
 2
@@ -1166,7 +1175,7 @@ no zoe
 ```
 
 `if let` takes any pattern, `if let Rect(w, h) = shape { ... }`; a bare name
-is short for `Some(name)`.
+is short for `.some(name)`.
 
 A map
 remembers the order in which its keys were first set. Keys can be integers,
@@ -1197,8 +1206,8 @@ fn main() {
   var i = 0
   while i < names.count {
     match readFile(names[i]) {
-      Ok(text) => say(names[i] ++ ": " ++ countLines(text).text()),
-      Err(why) => say(names[i] ++ ": " ++ why.text()),
+      .ok(text) => say(names[i] ++ ": " ++ countLines(text).text()),
+      .err(why) => say(names[i] ++ ": " ++ why.text()),
     }
     i = i + 1
   }
@@ -1224,18 +1233,18 @@ nothing.txt: no such file or directory
 
 - `input()` is everything left on standard input, as `Bytes`.
 - `readLine()` is the next line of it, as a `Bytes?` without the newline,
-  and `None` once there is no more. It waits for that line only, so a
+  and `nil` once there is no more. It waits for that line only, so a
   program can answer each line as it comes:
   `while true { if let line = readLine() { say(line) } else { break } }`.
   `T?` is short for `Option<T>`, a standard type declared as
-  `union Option<T> { None, Some(T) }`.
+  `union Option<T> { .some(T), nil }`.
 - `args()` is the command line as a `[Bytes]`, without the program's
   own name.
-- `readFile(path)` is a `Result<Bytes, FileError>`: `Ok(contents)`, or
-  `Err(why)` if the file cannot be read. `Result` is another standard type,
-  `union Result<T, E> { Ok(T), Err(E) }`, of which [Failures](#failures)
-  says more. A `FileError` is one of `NotFound`, `Denied`, `IsDirectory`,
-  `NoSpace` and `Other(n)`; its `text()` is the reason in words.
+- `readFile(path)` is a `Result<Bytes, FileError>`: `.ok(contents)`, or
+  `.err(why)` if the file cannot be read. `Result` is another standard type,
+  `union Result<T, E> { .ok(T), .err(E) }`, of which [Failures](#failures)
+  says more. A `FileError` is one of `.notFound`, `.denied`, `.isDirectory`,
+  `.noSpace` and `.other(n)`; its `text()` is the reason in words.
 
 ## Output
 
@@ -1251,20 +1260,20 @@ fn main() {
     exit(2)
   }
   let text = match readFile(names[0]) {
-    Ok(t) => t,
-    Err(why) => {
+    .ok(t) => t,
+    .err(why) => {
       warn(names[0] ++ ": " ++ why.text())
       exit(1)
     }
   }
-  if let Err(why) = writeFile(names[1], text) {
+  if let .err(why) = writeFile(names[1], text) {
     warn(names[1] ++ ": " ++ why.text())
     exit(1)
   }
 }
 ```
 
-`exit` never returns, which is why the `Err` arm above can end in it where
+`exit` never returns, which is why the `.err` arm above can end in it where
 `Bytes` is expected. `writeFile` replaces the file if it exists. It has
 nothing to hand back when it works, only a reason when it does not, so it
 returns a `Result<Unit, FileError>`.
@@ -1274,46 +1283,46 @@ output that is put together a piece at a time.
 
 ## Failures
 
-`None` says that there is no value, but not why. `Result<T, E>` does: it is
-`Ok(value)`, or `Err(reason)` with a reason of whatever type the program
+`nil` says that there is no value, but not why. `Result<T, E>` does: it is
+`.ok(value)`, or `.err(reason)` with a reason of whatever type the program
 likes.
 
 ```
 fn digit(c: I64): Result<I64, Bytes> {
   if c >= 48 && c <= 57 {
-    Ok(c - 48)
+    .ok(c - 48)
   } else {
-    Err("not a digit: " ++ bytes([c]))
+    .err("not a digit: " ++ bytes([c]))
   }
 }
 
 fn number(text: Bytes): Result<I64, Bytes> {
-  if text.count == 0 { return Err("no digits") }
+  if text.count == 0 { return .err("no digits") }
   var n = 0
   for c in text { n = n * 10 + try digit(c) }
-  Ok(n)
+  .ok(n)
 }
 
 fn main() {
   say(number("1234"))
   match number("12x4") {
-    Ok(n) => say(n),
-    Err(why) => say("no number, because " ++ why),
+    .ok(n) => say(n),
+    .err(why) => say("no number, because " ++ why),
   }
 }
 ```
 
 ```
-Ok(1234)
+.ok(1234)
 no number, because not a digit: x
 ```
 
-- `Result` is a union like any other: `match` and `if let Ok(n) = ...` take
+- `Result` is a union like any other: `match` and `if let .ok(n) = ...` take
   it apart.
 - `try digit(c)` is the digit if there is one. If there is not, `number`
-  returns that `Err` at once, to its own caller. A function that uses `try`
+  returns that `.err` at once, to its own caller. A function that uses `try`
   on a `Result` must itself return a `Result` with the same kind of reason.
-- `try` works on an `Option` too, in a function that returns one: a `None`
+- `try` works on an `Option` too, in a function that returns one: a `nil`
   is passed up.
 
 A function that can fail but has nothing to return when it does not returns
@@ -1324,14 +1333,14 @@ without a return type has, and `()` is its value:
 fn copy(from: Bytes, to: Bytes): Result<Unit, FileError> {
   let text = try readFile(from)
   try writeFile(to, text)
-  Ok(())
+  .ok(())
 }
 
 fn main() {
   match copy("notes.txt", "notes.bak") {
-    Ok(_) => say("copied"),
-    Err(NotFound) => say("nothing to copy"),
-    Err(why) => say(why),
+    .ok(_) => say("copied"),
+    .err(.notFound) => say("nothing to copy"),
+    .err(why) => say(why),
   }
 }
 ```
@@ -1354,8 +1363,8 @@ fn main() {
     let key = pair[0].trim()
     let value = pair[1].trim()
     match Int64::parse(value) {
-      Some(n) => { print(key ++ " is the number "); say(n + 1) }
-      None => { say(key ++ " is the text " ++ value) }
+      .some(n) => { print(key ++ " is the number "); say(n + 1) }
+      nil => { say(key ++ " is the text " ++ value) }
     }
     i = i + 1
   }
@@ -1368,7 +1377,7 @@ fn main() {
 ```text
 name is the text tsugi
 stage is the number 1
-Some(13)
+some(13)
 true
 a-b-c
 ```
@@ -1379,22 +1388,23 @@ there and the text may not be a number.
 ## Modules
 
 Every file is a module. `import` brings in another file from the same
-directory, and its contents are then written with the module's name in front.
+directory, and its functions and types are then written with the module's
+name in front.
 
 `geometry.tsugi`:
 
 ```tsugi
-struct Point { x: I64, y: I64 }
+struct Point { .x: I64, .y: I64 }
 
 union Shape {
-  Dot(Point),
-  Rect(Point, Point),
+  .dot(Point),
+  .rect(Point, Point),
 }
 
 fn area(s: Shape): I64 {
   match s {
-    Dot(_) => 0,
-    Rect(a, b) => (b.x - a.x) * (b.y - a.y),
+    .dot(_) => 0,
+    .rect(a, b) => (b.x - a.x) * (b.y - a.y),
   }
 }
 ```
@@ -1405,20 +1415,25 @@ fn area(s: Shape): I64 {
 import geometry
 
 fn main() {
-  let origin = geometry.Point { x: 0, y: 0 }
-  let r = geometry.Rect(origin, geometry.Point { x: 3, y: 4 })
+  let origin = geometry.Point(0, 0)
+  let r = geometry.Shape.rect(origin, geometry.Point(3, 4))
   say(geometry.area(r))
+  say(geometry.area(.dot(origin)))
   match r {
-    geometry.Rect(_, far) => say(far.x),
-    geometry.Dot(_) => say("a dot"),
+    .rect(_, far) => say(far.x),
+    .dot(_) => say("a dot"),
   }
 }
 ```
 
 ```text
 12
+0
 3
 ```
+
+A choice written with the dot alone needs no module name: the union it
+belongs to is known from the pattern's value, or from what `area` takes.
 
 ## Where next
 
@@ -1428,6 +1443,9 @@ fn main() {
   [Bytes.md](Bytes.md), [Array.md](Array.md), [Map.md](Map.md),
   [Optional.md](Optional.md), [Result.md](Result.md) and
   [Tuple.md](Tuple.md).
+- [type.md](type.md) is the map of the types, with `enum` and
+  `typealias`; [struct.md](struct.md), [union.md](union.md) and
+  [trait.md](trait.md) go through what a program declares.
 - [literals.md](literals.md) and [operators.md](operators.md) list every
   literal and operator.
 - [roadmap.md](roadmap.md) lists what tsugi does not have yet. The big ones

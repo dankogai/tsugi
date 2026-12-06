@@ -1,8 +1,8 @@
 // Types written out where a value is expected, for their names: a name
 // with its arguments, and `T?`.
 
-struct Pair<A, B> { first: A, second: B }
-enum Color { Red, Green }
+struct Pair<A, B> { .first: A, .second: B }
+enum Color { .red, .green }
 fn name2<T>(x: T): Bytes { Pair<T, [T]?>.name ++ " / " ++ T?.name }
 fn main() {
   say(Pair<Bytes, I64>.name)
@@ -20,11 +20,11 @@ fn main() {
   say(name2(1.5))
   // A `<` after a name is still a comparison when no type follows, and
   // `??` still gives a default.
-  say(Red < Green)
+  say(Color.red < .green)
   let a = 1
   let b = 2
   say(a < b)
-  say([Red < Green, Green > Red])
-  say(Some(3) ?? 4)
+  say([Color.red < .green, Color.green > .red])
+  say(Option.some(3) ?? 4)
   say(Pair<Bytes, I64>.name.count)
 }

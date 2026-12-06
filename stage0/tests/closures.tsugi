@@ -1,40 +1,40 @@
 // First-class functions: lambdas, captures, and named functions as values.
 union List<T> {
-  Nil,
-  Cons(T, List<T>),
+  nil,
+  .cons(T, List<T>),
 }
 
 union Option<T> {
-  None,
-  Some(T),
+  .none,
+  .some(T),
 }
 
 fn map<A, B>(l: List<A>, f: fn(A): B): List<B> {
   match l {
-    Nil => Nil,
-    Cons(x, rest) => Cons(f(x), map(rest, f)),
+    nil => nil,
+    .cons(x, rest) => .cons(f(x), map(rest, f)),
   }
 }
 
 fn filter<T>(l: List<T>, keep: fn(T): Bool): List<T> {
   match l {
-    Nil => Nil,
-    Cons(x, rest) =>
-      if keep(x) { Cons(x, filter(rest, keep)) } else { filter(rest, keep) },
+    nil => nil,
+    .cons(x, rest) =>
+      if keep(x) { .cons(x, filter(rest, keep)) } else { filter(rest, keep) },
   }
 }
 
 fn fold<T, R>(l: List<T>, init: R, step: fn(R, T): R): R {
   match l {
-    Nil => init,
-    Cons(x, rest) => fold(rest, step(init, x), step),
+    nil => init,
+    .cons(x, rest) => fold(rest, step(init, x), step),
   }
 }
 
 fn each<T>(l: List<T>, f: fn(T)) {
   match l {
-    Nil => {}
-    Cons(x, rest) => {
+    nil => {}
+    .cons(x, rest) => {
       f(x)
       each(rest, f)
     }
@@ -42,7 +42,7 @@ fn each<T>(l: List<T>, f: fn(T)) {
 }
 
 fn range(from: I64, to: I64): List<I64> {
-  if from >= to { Nil } else { Cons(from, range(from + 1, to)) }
+  if from >= to { nil } else { .cons(from, range(from + 1, to)) }
 }
 
 fn compose<A, B, C>(f: fn(A): B, g: fn(B): C): fn(A): C {
@@ -115,12 +115,12 @@ fn main() {
   // Function values in data structures and as match results.
   let pick = fn(o: Option<I64>): fn(I64): I64 {
     match o {
-      Some(n) => adder(n),
-      None => double,
+      .some(n) => adder(n),
+      .none => double,
     }
   }
-  say(pick(Some(7))(1))
-  say(pick(None)(21))
+  say(pick(.some(7))(1))
+  say(pick(.none)(21))
 
   // Bytes and other references are captured as well.
   let greeting = "hello"

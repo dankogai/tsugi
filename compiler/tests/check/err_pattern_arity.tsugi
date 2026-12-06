@@ -1,2 +1,2 @@
-union Shape { Circle(I64) }
-fn main() { let x = match Circle(1) { Circle(a, b) => a } }
+union Shape { .circle(I64) }
+fn main() { let x = match Shape.circle(1) { .circle(a, b) => a } }

@@ -1,5 +1,5 @@
 // Writing files, standard error and the exit status.
-struct Point { x: I64, y: I64 }
+struct Point { .x: I64, .y: I64 }
 
 extend Point: Printable {
   fn text(self): Bytes { self.x.text() ++ "," ++ self.y.text() }
@@ -31,17 +31,17 @@ fn main() {
   say(writeFile("output.tmp", "hello\n"))
   say(readFile("output.tmp"))
   say(writeFile("output.tmp", ""))
-  say(readFile("output.tmp") == Ok(""))
+  say(readFile("output.tmp") == .ok(""))
   let data = big(5000)
   say(data.count)
   say(writeFile("output.tmp", data))
-  say(readFile("output.tmp") == Ok(data))
+  say(readFile("output.tmp") == .ok(data))
   say(writeFile("forbidden/file", "x"))
-  say(writeFile("forbidden/file", "x") == Err(Denied))
+  say(writeFile("forbidden/file", "x") == .err(.denied))
   match writeFile("forbidden/file", "x") {
-    Ok(_) => say("written?"),
-    Err(Denied) => say("not allowed"),
-    Err(why) => say(why),
+    .ok(_) => say("written?"),
+    .err(.denied) => say("not allowed"),
+    .err(why) => say(why),
   }
 
   warn("to standard error")

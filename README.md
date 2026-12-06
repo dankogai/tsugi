@@ -5,21 +5,21 @@ unions and pattern matching, compiled to WebAssembly.
 
 ```
 union Expr {
-  Num(I64),
-  Add(Expr, Expr),
-  Neg(Expr),
+  .num(I64),
+  .add(Expr, Expr),
+  .neg(Expr),
 }
 
 fn eval(e: Expr): I64 {
   match e {
-    Num(n)    => n,
-    Add(a, b) => eval(a) + eval(b),
-    Neg(a)    => 0 - eval(a),
+    .num(n)    => n,
+    .add(a, b) => eval(a) + eval(b),
+    .neg(a)    => 0 - eval(a),
   }
 }
 
 fn main() {
-  let e = Add(Num(1), Neg(Num(2)))
+  let e: Expr = .add(.num(1), .neg(.num(2)))
   say(eval(e))
 }
 ```
@@ -37,6 +37,9 @@ The [documents](documents/) folder has the full story:
   [Array](documents/Array.md), [Map](documents/Map.md),
   [Optional](documents/Optional.md), [Result](documents/Result.md) and
   [Tuple](documents/Tuple.md)
+- [types](documents/type.md), and what a program declares:
+  [struct](documents/struct.md), [union](documents/union.md) and
+  [trait](documents/trait.md)
 - [literals](documents/literals.md) and
   [operators](documents/operators.md): every one, by example
 - [design](documents/design.md): the decisions and their reasons
@@ -245,7 +248,7 @@ and runs every golden test in `stage0/tests`.
   `for (key, value) in pairs` names the members of each element. Tuples
   of two to eight members are printed,
   compared, ordered and used as keys of a map, member by member
-- structs: `struct Point { x: I64, y: I64 }` declares one, and the name
+- structs: `struct Point { .x: I64, .y: I64 }` declares one, and the name
   of the type makes one: `Point(3, 4)`, the fields in the order declared,
   or `Point(x: 3, y: 4)`, by name, and then in any order, so
   `Point(y: 4, x: 3)` is the same value. There is no `new`. A field
@@ -257,11 +260,11 @@ and runs every golden test in `stage0/tests`.
   `zs == [0, 1, 2]`.
   `Point { x: 3, y: 4 }` is the same thing written as a literal. `p.x`
   reads a field and `p.x = 3` assigns one. Structs can be generic, as in
-  `struct Pair<A, B> { first: A, second: B }`, and like arrays are references
+  `struct Pair<A, B> { .first: A, .second: B }`, and like arrays are references
 - modules: every file is one. `import geometry` loads `geometry.tsugi` from
   the directory of the file being compiled, and its functions, types and
-  constructors are then written `geometry.area(s)`, `geometry.Point`,
-  `geometry.Rect(a, b)`. Unqualified names always mean the current file's
+  the choices of its unions are then written `geometry.area(s)`,
+  `geometry.Point`, `geometry.Shape.rect(a, b)`. Unqualified names always mean the current file's
   own. Only the main file's `main` runs
 - `for x in xs { ... }` over an array or `Bytes`, and over integers with
   `for i in 0 ..< n` (or `0 ... n` to include `n`); `while cond { ... }`;
@@ -272,9 +275,9 @@ and runs every golden test in `stage0/tests`.
 - a variadic last parameter, `fn sum(xs: I64...)`, a `[I64]` of the
   arguments that follow the others: `sum()`, `sum(1, 2, 3)`; a trait's
   function and the extension's agree on it
-- generic types and functions (`union List<T> { Nil, Cons(T, List<T>) }`,
+- generic types and functions (`union List<T> { .cons(T, List<T>), nil }`,
   `fn length<T>(l: List<T>): I64`); type arguments are always inferred, and
-  an annotation such as `let xs: List<I64> = Nil` settles the rare case
+  an annotation such as `let xs: List<I64> = nil` settles the rare case
   where nothing else does
 - first-class functions: types are written `fn(I64, I64): Bool`, lambdas
   `fn(x) { x + 1 }` with parameter and return types inferred or annotated,
@@ -291,19 +294,19 @@ and runs every golden test in `stage0/tests`.
 - input: `input()` is all of standard input, `readLine()` its next line as
   a `Bytes?`, `args()` the command line as
   a `[Bytes]`, and `readFile(path)` the contents of a file as a
-  `Result<Bytes, FileError>`. `union Option<T> { None, Some(T) }`, written
-  `T?`, is a standard type, and `nil` is its `None` wherever a `T?` is
-  wanted (elsewhere `nil` is the one value of the type `Nil`);
-  `union Result<T, E> { Ok(T), Err(E) }` is
+  `Result<Bytes, FileError>`. `union Option<T> { .some(T), nil }`, written
+  `T?`, is a standard type, and `nil` is its empty choice wherever a `T?`
+  is wanted (elsewhere `nil` is the one value of the type `Nil`);
+  `union Result<T, E> { .ok(T), .err(E) }` is
   another, for a failure that says why, and `try parse(text)` gives the
   value of either or else returns the failure from the function it is in.
-  A `FileError` is `NotFound`, `Denied`, `IsDirectory`, `NoSpace` or
-  `Other(n)`, and prints as the reason. `deno task tsugi0 run FILE.tsugi ARG...` passes arguments on
+  A `FileError` is `.notFound`, `.denied`, `.isDirectory`, `.noSpace` or
+  `.other(n)`, and prints as the reason. `deno task tsugi0 run FILE.tsugi ARG...` passes arguments on
 - text: `s.find(part)` and `s.findFrom(part, i)` give an
   `I64?`, `startsWith` and `endsWith` a `Bool`; `s.split(sep)`
   and `s.lines()` give a `[Bytes]` that `sep.join(parts)` puts back
   together; `s.trim()` drops white space at both ends; and `Int64::parse(s)` is
-  an `I64?`, `None` unless all of `s` is an integer that fits
+  an `I64?`, `nil` unless all of `s` is an integer that fits
 - output: `say(x)` writes `x` and a newline to standard output, and
   `warn(x)` to standard error, as in Perl; `print(x)` and `eprint(x)` are
   the two without the newline;
@@ -312,24 +315,28 @@ and runs every golden test in `stage0/tests`.
   `exit(n)` to end the program with a status
 - `Unit`, the type of nothing, where a type is wanted: `Result<Unit, E>`,
   `[Unit]`, a lambda that returns nothing passed where `fn(A): B` is
-  expected. `()` is its value, as in `Ok(())`
+  expected. `()` is its value, as in `.ok(())`
 - blocks, `if`/`else` and `match` as expressions
 - a statement ends with its line, as in Swift and Ruby; `;` is only needed
   between two statements on one line. An expression goes on to the next line
   inside `( )` and `[ ]`, or when the line ends with an operator
 - a comma may follow the last item of any list: `[0, 1, 2,]`, arguments,
   parameters, fields, patterns
-- named fields in a constructor, `Call(name: Bytes, args: [Expr])`, built
-  in order, `Call("f", [])`, or by name in any order,
-  `Call(args: [], name: "f")`, and matched by name: `Call(name: f)` looks
+- named fields in a choice, `.call(name: Bytes, args: [Expr])`, built
+  in order, `.call("f", [])`, or by name in any order,
+  `.call(args: [], name: "f")`, and matched by name: `.call(name: f)` looks
   at one field and no other
 - `if let x = m[k] { ... } else { ... }` for a value that may be missing
-  (any pattern works: `if let Box(w, h) = s`), and `m[k] ?? 0` for a default
+  (any pattern works: `if let .box(w, h) = s`), and `m[k] ?? 0` for a default
 - `x += 1`, and `-=` `*=` `/=` `%=` `++=` `&=` `|=` `^=` `<<=` `>>=`
-- three kinds of type: `struct Point { x: I64, y: I64 }` has all of its
-  fields, `union Shape { Dot, Box(I64, I64) }` is one of its alternatives,
-  and `enum Signal { Red, Yellow, Green }` is one of a list of names. An
+- three kinds of type: `struct Point { .x: I64, .y: I64 }` has all of its
+  fields, `union Shape { .dot, .box(I64, I64) }` is one of its choices,
+  and `enum Signal { .red, .yellow, .green }` is one of a list of names. An
   `enum` has `==`, `<`, `print` and use as a map key without being told
+- a choice is written with a dot: `.box(2, 3)` and `.red` where the type
+  is already known (a declared type, a parameter, the other side of `==`),
+  `Shape.box(2, 3)` and `Signal.red` anywhere, and `.box(w, h)` in a
+  pattern. A field of a struct is declared the same way, `.x: I64`
 - `typealias Path = [Point]` gives a type that exists another name, which
   can be used wherever the type can; with type parameters,
   `typealias Try<T> = Result<T, Bytes>` names one type for each `T`

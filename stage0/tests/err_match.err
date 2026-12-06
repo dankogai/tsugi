@@ -1,1 +1,1 @@
-err_match.tsugi:4:3: error: `match` does not cover `Blue`
+err_match.tsugi:4:3: error: `match` does not cover `.blue`

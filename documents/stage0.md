@@ -66,8 +66,8 @@ Some things differ by necessity:
   variables. A tsugi function value cannot change a variable outside it, so
   the parser is a struct, `Parser`, and its functions belong to that.
 - stage0 tells the nodes of a tree apart by a tag, and reuses a tag such as
-  `int` for an expression and a pattern. A constructor's name is unique in
-  its module, so they are `IntExpr` and `IntPat`.
+  `int` for an expression and a pattern. In tsugi they are the choices
+  `.intExpr` of `Node` and `.intPat` of `PatternNode`.
 - An expression is a struct holding its position and its node, a union, so
   that the checker can put another node in the same place, as stage0 does
   when it rewrites one.
@@ -145,7 +145,9 @@ letter says whether it is a type or a value. Three points of lookahead keep
 the grammar unambiguous:
 
 - `Name {` starts a struct only when followed by `field :`.
-- `module.Name` is a qualified type or constructor; `value.name` is a field.
+- `module.Name` is a qualified type; `value.name` is a field. A name after
+  a dot with nothing before it, `.name`, is marked as such: it is
+  `self.name` or a choice of a union, which only the checker can tell.
 - `struct`, `union` and `enum` say what kind of type follows. For an `enum`
   the parser writes the four standard extensions as source text, lexes it
   and puts the tokens next in line, so nothing later knows the difference.
@@ -227,12 +229,24 @@ is looked at into a local and matching that.
 
 **Making a struct.** `Point(3, 4)` reaches the checker as what the parser
 makes of any upper-case name with arguments, a constructor node, which
-also holds the type arguments if any were `written`. When no union
-constructor has the name, or type arguments were written, and the name
+also holds the type arguments if any were `written`. When the name
 is a struct's or an alias of one, the checker pairs the arguments with
 the fields, by position or by label, and puts a record literal in the
 node's place, which it then checks as any other: defaults, missing
-fields and inference are the literal's. A variadic parameter is likewise a parameter of `[T]` with a mark, and
+fields and inference are the literal's.
+
+**Making a choice.** `Shape.rect(1, 2)` is parsed as a call of the field
+`rect` of `Shape`, and `.rect(1, 2)` as one of `self.rect`. Before it
+looks at any field or call, the checker asks whether this is a choice: for
+`Type.name`, whether `Type` is a union; for `.name`, whether the type that
+is wanted here is a union with a choice `name`. If so it puts a
+constructor node in the same place, holding the union it is `of`, and
+checks that. In a pattern `.name` is always a choice, looked up in the
+type of what is matched. A choice's full name is `Type.name`, so two
+unions can share a name. `nil` is a choice like any other, of the union
+that is wanted or else of core's `Nil`.
+
+A variadic parameter is likewise a parameter of `[T]` with a mark, and
 the checker makes one array literal of the arguments left for it where
 the function is called by name; an extension's function must carry the
 mark exactly when the trait's does. A variadic field is, from the parser on, a field of
@@ -273,14 +287,14 @@ reading `value.name` is rewritten into a call of it. A `var` property's
 `try e` has to wait for the checker, which knows whether `e` is a `Result`
 or an `Option`: once it has the type of `e`, it puts a `match` in the
 place of the `try`, whose failing arm is a `return`, and checks that. The
-constructors it writes there are marked as the standard ones, so that a
-file with an `Err` of its own changes nothing.
+choices it writes there are marked as the standard ones, `Result`'s and
+`Option`'s.
 
 The parser turns `if let` and `??` into a `match`, `x += y` into an
 assignment (reading the target from the tokens a second time, so the two
 uses are separate nodes), and a field's default into a hidden function
 `Owner%default.field` with the type's parameters. The checker puts named
-constructor arguments and patterns into declared order, filling a missing
+arguments and patterns of a choice into declared order, filling a missing
 argument with a call of its default and a missing pattern with `_`.
 
 **Loops.** `for` is rewritten by the checker into a block holding a hidden
@@ -323,12 +337,12 @@ work list. Nothing unreachable is emitted.
 | `Bytes`       | `(ref $Bytes)`, a GC array of `i8`                                |
 | `[T]`    | a GC struct of a GC array of `T`'s representation and the number of its elements in use |
 | struct        | a GC struct with one mutable field per field                      |
-| union           | a GC struct type per constructor, each a subtype of the union's     |
+| union           | a GC struct type per choice, each a subtype of the union's          |
 | function      | a GC struct whose first field is a reference to the code          |
 | nothing       | no value at all                                                   |
 
-- **Unions.** `union T { A, B(I64) }` becomes an empty struct type `$T` and
-  final subtypes `$T.A` and `$T.B`. Constructing is `struct.new`; matching is
+- **Unions.** `union T { .a, .b(I64) }` becomes an empty struct type `$T` and
+  final subtypes `$T.a` and `$T.b`. Constructing is `struct.new`; matching is
   `ref.test` and `ref.cast`.
 - **Closures.** A function type `fn(A): R` becomes a struct type holding a
   code reference, and the code takes the closure itself as an extra first
@@ -362,7 +376,7 @@ to that extension's function instead.
 | function `f`                       | `$f`                                     |
 | function `f` of module `m`         | `$m.f`                                   |
 | `length` at `Int64`                | `$length<Int64>`                         |
-| union, and its constructor `C`       | `$T`, `$T.C`                             |
+| union, and its choice `.c`           | `$T`, `$T.c`                             |
 | function type                      | `$fn<A\|B:R>`, code type `$fn<A\|B:R>.code` |
 | `text` of `Point`, of a `List<Bool>` | `$Point::text`, `$List::text<Bool>`    |
 | lambda number 0 inside `$f`        | `$f%fn0`, and `$f%fn0.env` if it captures |
@@ -468,7 +482,7 @@ status, which `run` returns.
 
 A test program's `readFile` reads from `tests/`. What it writes with
 `writeFile` is kept in memory, where it can read it back, and a path
-containing `forbidden` cannot be written: that is `Denied`. Under
+containing `forbidden` cannot be written: that is `.denied`. Under
 `bootstrap/test.sh` the files are real, and `forbidden` is a directory
 that may not be written to.
 

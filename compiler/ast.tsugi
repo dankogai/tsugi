@@ -2,9 +2,9 @@
 // how to stop with a message about it, and the syntax tree the parser makes.
 //
 // A constructor's name is unique in its module, so the kinds of each sort of
-// node end the same way: `IntExpr` is an expression, `IntPat` a pattern.
+// node end the same way: `.intExpr` is an expression, `.intPat` a pattern.
 
-struct Pos { line: I64, col: I64, file: Bytes }
+struct Pos { .line: I64, .col: I64, .file: Bytes }
 
 // The file being compiled, for the few errors that belong to no place in
 // particular: their position has no file.
@@ -45,43 +45,43 @@ fn indexOf(xs: [Bytes], x: Bytes): I64 {
 // One source file. Its top-level names are known everywhere by their full
 // name, `module.name`; the file being compiled is the module "" and its
 // names stay bare.
-struct Module { name: Bytes, imports: [Bytes] = [] }
+struct Module { .name: Bytes, .imports: [Bytes] = [] }
 
 fn qualify(mod: Bytes, name: Bytes): Bytes {
   if mod == "" { name } else { mod ++ "." ++ name }
 }
 
 // Resolved types, made by the checker.
-//   BytesTy  a sequence of bytes; what a string literal is
-//   ParamTy  a type parameter of the enclosing generic function or type
-//   MetaTy   an inference variable
+//   .bytesTy  a sequence of bytes; what a string literal is
+//   .paramTy  a type parameter of the enclosing generic function or type
+//   .metaTy   an inference variable
 union Type {
-  IntTy,
-  BoolTy,
-  FloatTy,
-  Float32Ty,
-  BytesTy,
-  UnitTy,
-  ArrayTy(elem: Type),
+  .intTy,
+  .boolTy,
+  .floatTy,
+  .float32Ty,
+  .bytesTy,
+  .unitTy,
+  .arrayTy(elem: Type),
   // `labels`: the names of a tuple's members, where the type was written
   // with them. They are no part of the type: two tuples are one type
   // whatever the names.
-  AdtTy(name: Bytes, args: [Type], labels: [Bytes] = []),
-  FnTy(params: [Type], ret: Type),
-  ParamTy(name: Bytes),
-  MetaTy(Meta),
+  .adtTy(name: Bytes, args: [Type], labels: [Bytes] = []),
+  .fnTy(params: [Type], ret: Type),
+  .paramTy(name: Bytes),
+  .metaTy(Meta),
 }
 
 // `sol` is filled in by unification. `div` marks the type of `return`,
 // `break` and `continue`, which never produce a value and so fit anywhere.
-struct Meta { id: I64, div: Bool, sol: Type? = None }
+struct Meta { .id: I64, .div: Bool, .sol: Type? = nil }
 
 // Follows solved inference variables to the type they stand for.
 fn prune(t: Type): Type {
   var u = t
   while true {
     match u {
-      MetaTy(m) => {
+      .metaTy(m) => {
         if let s = m.sol { u = s } else { return u }
       }
       _ => { return u }
@@ -94,30 +94,30 @@ fn prune(t: Type): Type {
 // see through solved variables.
 fn kind(t: Type): Bytes {
   match t {
-    IntTy => "int",
-    BoolTy => "bool",
-    FloatTy => "float",
-    Float32Ty => "float32",
-    BytesTy => "bytes",
-    UnitTy => "unit",
-    ArrayTy => "array",
-    AdtTy => "adt",
-    FnTy => "fn",
-    ParamTy => "param",
-    MetaTy(_) => "meta",
+    .intTy => "int",
+    .boolTy => "bool",
+    .floatTy => "float",
+    .float32Ty => "float32",
+    .bytesTy => "bytes",
+    .unitTy => "unit",
+    .arrayTy => "array",
+    .adtTy => "adt",
+    .fnTy => "fn",
+    .paramTy => "param",
+    .metaTy(_) => "meta",
   }
 }
 
 fn isUnit(t: Type): Bool {
   match prune(t) {
-    UnitTy => true,
+    .unitTy => true,
     _ => false,
   }
 }
 
 fn isMeta(t: Type): Bool {
   match prune(t) {
-    MetaTy(_) => true,
+    .metaTy(_) => true,
     _ => false,
   }
 }
@@ -125,13 +125,13 @@ fn isMeta(t: Type): Bool {
 // Replaces type parameters by what `env` has for them.
 fn subst(t: Type, env: [Bytes: Type]): Type {
   match prune(t) {
-    ParamTy(name) => env[name] ?? ParamTy(name: name),
-    ArrayTy(elem) => ArrayTy(elem: subst(elem, env)),
-    AdtTy(name, args, labels) => {
-      AdtTy(name: name, args: substAll(args, env), labels: labels)
+    .paramTy(name) => env[name] ?? .paramTy(name: name),
+    .arrayTy(elem) => .arrayTy(elem: subst(elem, env)),
+    .adtTy(name, args, labels) => {
+      .adtTy(name: name, args: substAll(args, env), labels: labels)
     }
-    FnTy(params, ret) => {
-      FnTy(params: substAll(params, env), ret: subst(ret, env))
+    .fnTy(params, ret) => {
+      .fnTy(params: substAll(params, env), ret: subst(ret, env))
     }
     other => other,
   }
@@ -153,7 +153,7 @@ fn isTupleName(name: Bytes): Bool {
 
 fn isTuple(t: Type): Bool {
   match prune(t) {
-    AdtTy(name, _, _) => isTupleName(name),
+    .adtTy(name, _, _) => isTupleName(name),
     _ => false,
   }
 }
@@ -172,21 +172,21 @@ fn showTypes(ts: [Type]): Bytes {
 
 fn isFn(t: Type): Bool {
   match prune(t) {
-    FnTy => true,
+    .fnTy => true,
     _ => false,
   }
 }
 
 fn showType(t: Type): Bytes {
   match prune(t) {
-    IntTy => "Int64",
-    BoolTy => "Bool",
-    FloatTy => "Float64",
-    Float32Ty => "Float32",
-    BytesTy => "Bytes",
-    UnitTy => "Unit",
-    ArrayTy(elem) => "[" ++ showType(elem) ++ "]",
-    AdtTy(name, args, _) => {
+    .intTy => "Int64",
+    .boolTy => "Bool",
+    .floatTy => "Float64",
+    .float32Ty => "Float32",
+    .bytesTy => "Bytes",
+    .unitTy => "Unit",
+    .arrayTy(elem) => "[" ++ showType(elem) ++ "]",
+    .adtTy(name, args, _) => {
       // Options and maps are shown the short way, as arrays are.
       if name == "core.Option" {
         let inner = showType(args[0])
@@ -200,12 +200,12 @@ fn showType(t: Type): Bytes {
       let bare = bareName(name)
       if args.count == 0 { bare } else { bare ++ "<" ++ showTypes(args) ++ ">" }
     }
-    FnTy(params, ret) => {
+    .fnTy(params, ret) => {
       let result = if isUnit(ret) { "" } else { ": " ++ showType(ret) }
       "fn(" ++ showTypes(params) ++ ")" ++ result
     }
-    ParamTy(name) => name,
-    MetaTy(_) => "_",
+    .paramTy(name) => name,
+    .metaTy(_) => "_",
   }
 }
 
@@ -218,15 +218,15 @@ fn bareName(name: Bytes): Bytes {
 // its arguments. Function types have none.
 fn typeHead(t: Type): Bytes? {
   match t {
-    IntTy => Some("Int64"),
-    FloatTy => Some("Float64"),
-    Float32Ty => Some("Float32"),
-    BoolTy => Some("Bool"),
-    BytesTy => Some("Bytes"),
-    UnitTy => Some("Unit"),
-    ArrayTy => Some("Array"),
-    AdtTy(name, _, _) => Some(name),
-    _ => None,
+    .intTy => .some("Int64"),
+    .floatTy => .some("Float64"),
+    .float32Ty => .some("Float32"),
+    .boolTy => .some("Bool"),
+    .bytesTy => .some("Bytes"),
+    .unitTy => .some("Unit"),
+    .arrayTy => .some("Array"),
+    .adtTy(name, _, _) => .some(name),
+    _ => nil,
   }
 }
 
@@ -235,35 +235,35 @@ fn typeHead(t: Type): Bytes? {
 // name, which is what the short forms `T?` and `[K: V]` mean whatever else
 // the file declares.
 union TypeExpr {
-  NamedType(
+  .namedType(
     pos: Pos,
     name: Bytes,
-    mod: Bytes? = None,
+    mod: Bytes? = nil,
     args: [TypeExpr] = [],
     std: Bool = false,
     // The names of a tuple's members: `(x: I64, y: I64)`.
     labels: [Bytes] = [],
   ),
-  FnType(pos: Pos, params: [TypeExpr], ret: TypeExpr?),
+  .fnType(pos: Pos, params: [TypeExpr], ret: TypeExpr?),
 }
 
-struct Pattern { pos: Pos, node: PatternNode }
+struct Pattern { .pos: Pos, .node: PatternNode }
 
 // The checker gives a name its `local`, and a constructor its full name,
 // `ctor`, and that of its type, `adt`.
 union PatternNode {
-  WildPat,
-  BindPat(name: Bytes, local: Bytes = ""),
-  IntPat(text: Bytes),
-  BoolPat(value: Bool),
+  .wildPat,
+  .bindPat(name: Bytes, local: Bytes = ""),
+  .intPat(text: Bytes),
+  .boolPat(value: Bool),
   // `(p, q)`: a tuple whose members fit the patterns.
-  TuplePat(args: [Pattern]),
+  .tuplePat(args: [Pattern]),
   // `labels` is empty, or names the field each argument is for, as in
-  // `Ctor(name: pattern)`. `std` marks the standard `Some`, whatever the
+  // `.choice(name: pattern)`. `std` marks the standard `.some`, whatever the
   // file may call its own.
-  CtorPat(
+  .ctorPat(
     name: Bytes,
-    mod: Bytes? = None,
+    mod: Bytes? = nil,
     args: [Pattern] = [],
     labels: [Bytes] = [],
     std: Bool = false,
@@ -272,13 +272,13 @@ union PatternNode {
   ),
 }
 
-struct Arm { pat: Pattern, body: Expr }
+struct Arm { .pat: Pattern, .body: Expr }
 
-struct Stmt { pos: Pos, node: StmtNode }
+struct Stmt { .pos: Pos, .node: StmtNode }
 
 union StmtNode {
   // `mut` for `var` rather than `let`. `local` comes from the checker.
-  LetStmt(
+  .letStmt(
     name: Bytes,
     ann: TypeExpr?,
     init: Expr,
@@ -289,55 +289,58 @@ union StmtNode {
     arity: I64 = 0,
   ),
   // `semi` is false for a block-like expression used as a statement.
-  ExprStmt(e: Expr, semi: Bool),
+  .exprStmt(e: Expr, semi: Bool),
 }
 
 // An expression is its place and what it is. The two are apart so that the
 // checker can put another node in the same place. The checker also gives
 // every expression its type, `ty`, and fills in the fields of a node that
 // are said below to be its own; they are empty after parsing.
-struct Expr { pos: Pos, node: Node, ty: Type? = None }
+struct Expr { .pos: Pos, .node: Node, .ty: Type? = nil }
 
 union Node {
-  IntExpr(text: Bytes),
-  BoolExpr(value: Bool),
+  .intExpr(text: Bytes),
+  .boolExpr(value: Bool),
   // The 64 bits of the number, as a decimal integer.
   // `bits32` is the literal as a Float32, should it turn out to be one.
-  FloatExpr(bits: Bytes, bits32: Bytes),
-  StrExpr(value: Bytes),
+  .floatExpr(bits: Bytes, bits32: Bytes),
+  .strExpr(value: Bytes),
   // A type written where a value is expected, which only `.name` may
   // follow: `Pair<Bytes, I64>`, a name with its arguments, and `e?`, the
   // Option of the type that `e` is.
-  WrittenType(t: TypeExpr),
-  OptionalExpr(e: Expr),
+  .writtenType(t: TypeExpr),
+  .optionalExpr(e: Expr),
   // `Type.name`, made by the checker: the name of the type `of`, which
   // inside a generic function may be one of its type parameters.
-  TypeNameExpr(of: Type),
+  .typeNameExpr(of: Type),
   // A variable is a local, by the name `local` that is unique within its
   // function; or a top-level function used as a value, `function`, at the
   // type arguments `targs`; or a top-level `let` or `var`, `global`. The
   // checker says which, by full name.
-  VarExpr(
+  .varExpr(
     name: Bytes,
-    local: Bytes? = None,
-    function: Bytes? = None,
+    local: Bytes? = nil,
+    function: Bytes? = nil,
     targs: [Type] = [],
-    global: Bytes? = None,
+    global: Bytes? = nil,
   ),
   // The checker sets `direct` when what is called is a top-level function
   // or a built-in one, with its type arguments in `targs`; any other call
   // goes through a function value.
-  CallExpr(
+  .callExpr(
     callee: Expr,
     args: [Expr],
-    direct: Bytes? = None,
+    direct: Bytes? = nil,
     targs: [Type] = [],
     // What was written is a property, which this call reads.
     reads: Bool = false,
+    // `.rect(w: 1, h: 2)`: the names given, when what is called turns out
+    // to be a choice of a union.
+    labels: [Bytes] = [],
   ),
   // `id` is unique within the enclosing top-level function, and `captures`
   // are the locals around it that the body uses; both from the checker.
-  LambdaExpr(
+  .lambdaExpr(
     params: [LambdaParam],
     ret: TypeExpr?,
     body: Expr,
@@ -348,7 +351,7 @@ union Node {
   // checker: the full names of the constructor and its type, or else
   // `conv` when this is a number conversion such as `F64(n)`, the type
   // converted to.
-  CtorExpr(
+  .ctorExpr(
     name: Bytes,
     mod: Bytes?,
     args: [Expr],
@@ -356,15 +359,18 @@ union Node {
     adt: Bytes = "",
     ctor: Bytes = "",
     conv: Bytes = "",
-    // The standard constructor of that name, whatever the file may call
-    // its own; only the checker writes these.
+    // The standard choice of that name, `some`, `ok`, `err` or `nil`;
+    // only the parser and the checker write these.
     std: Bool = false,
     // `Pair<Bytes, I64>(...)`: the type arguments, if they are written.
     written: [TypeExpr] = [],
+    // The union this is a choice of: the checker makes one of these from
+    // `Type.name(...)` and from `.name(...)` where a union is wanted.
+    of: Type? = nil,
   ),
   // `Point { x: 1, y: 2 }`; `adt` is the struct's full name, from the
   // checker.
-  RecordExpr(
+  .recordExpr(
     name: Bytes,
     mod: Bytes?,
     fields: [FieldInit],
@@ -374,36 +380,38 @@ union Node {
   // `e.name`: a field of a struct or, when the checker sets `function`, the
   // function `name` of module `e` used as a value, or when it sets
   // `global`, that module's top-level `let` or `var`.
-  FieldExpr(
+  .fieldExpr(
     e: Expr,
     name: Bytes,
     namePos: Pos,
-    function: Bytes? = None,
+    function: Bytes? = nil,
     targs: [Type] = [],
-    global: Bytes? = None,
+    global: Bytes? = nil,
+    // Written `.name`, with nothing before the dot.
+    dot: Bool = false,
   ),
   // `Type::name`: something that belongs to a type rather than to one of
-  // its values. The checker turns it into a `VarExpr`.
-  StaticExpr(tyName: Bytes, mod: Bytes?, name: Bytes, namePos: Pos),
-  ArrayExpr(elems: [Expr]),
+  // its values. The checker turns it into a `.varExpr`.
+  .staticExpr(tyName: Bytes, mod: Bytes?, name: Bytes, namePos: Pos),
+  .arrayExpr(elems: [Expr]),
   // `[k: v, k: v]`, or `[:]` if empty
-  MapExpr(entries: [MapEntry]),
-  IndexExpr(e: Expr, i: Expr),
-  UnaryExpr(op: Bytes, e: Expr),
+  .mapExpr(entries: [MapEntry]),
+  .indexExpr(e: Expr, i: Expr),
+  .unaryExpr(op: Bytes, e: Expr),
   // `try e`: the value of a `Result` or an `Option`, or else the failure is
   // what the function around it returns. The checker turns it into a
   // `match`.
-  TryExpr(e: Expr),
-  BinaryExpr(op: Bytes, l: Expr, r: Expr),
-  IfExpr(cond: Expr, then: Expr, otherwise: Expr?),
+  .tryExpr(e: Expr),
+  .binaryExpr(op: Bytes, l: Expr, r: Expr),
+  .ifExpr(cond: Expr, then: Expr, otherwise: Expr?),
   // `quiet`: written as an `if let` without `else`, so it has no value.
-  MatchExpr(scrut: Expr, arms: [Arm], quiet: Bool = false),
-  BlockExpr(stmts: [Stmt], tail: Expr?),
-  WhileExpr(cond: Expr, body: Expr, label: Bytes?),
+  .matchExpr(scrut: Expr, arms: [Arm], quiet: Bool = false),
+  .blockExpr(stmts: [Stmt], tail: Expr?),
+  .whileExpr(cond: Expr, body: Expr, label: Bytes?),
   // `for name in iter { }`, or `for name in iter ..< to { }`, with
   // `through` for `...`. The checker rewrites it into a block around a
   // `while`.
-  ForExpr(
+  .forExpr(
     name: Bytes,
     namePos: Pos,
     iter: Expr,
@@ -413,115 +421,120 @@ union Node {
     label: Bytes?,
   ),
   // The target is a variable, an element, a field or a `Type::name`.
-  AssignExpr(target: Expr, value: Expr),
-  ReturnExpr(value: Expr?),
-  BreakExpr(label: Bytes?),
-  ContinueExpr(label: Bytes?),
+  .assignExpr(target: Expr, value: Expr),
+  .returnExpr(value: Expr?),
+  .breakExpr(label: Bytes?),
+  .continueExpr(label: Bytes?),
 }
 
 // `local` comes from the checker.
-struct LambdaParam { name: Bytes, pos: Pos, ann: TypeExpr?, local: Bytes = "" }
+struct LambdaParam {
+  .name: Bytes,
+  .pos: Pos,
+  .ann: TypeExpr?,
+  .local: Bytes = "",
+}
 
-struct Capture { local: Bytes, ty: Type }
+struct Capture { .local: Bytes, .ty: Type }
 
-struct MapEntry { key: Expr, value: Expr }
+struct MapEntry { .key: Expr, .value: Expr }
 
-struct FieldInit { name: Bytes, pos: Pos, value: Expr }
+struct FieldInit { .name: Bytes, .pos: Pos, .value: Expr }
 
 // `names` is empty, or has the name of every field, written `name: Type`;
 // `defaults` then holds, for each field, the hidden function that makes its
 // default value, if it has one.
 struct CtorDecl {
-  name: Bytes,
-  pos: Pos,
-  fields: [TypeExpr],
-  names: [Bytes] = [],
-  defaults: [Bytes?] = [],
+  .name: Bytes,
+  .pos: Pos,
+  .fields: [TypeExpr],
+  .names: [Bytes] = [],
+  .defaults: [Bytes?] = [],
 }
 
 // `default`: the hidden function that makes the field's default value.
 // `variadic` for a field declared `name: T...`: the last one, a `[T]`
 // that takes the values given after the others.
 struct FieldDecl {
-  name: Bytes,
-  pos: Pos,
-  ty: TypeExpr,
-  default: Bytes?,
-  variadic: Bool = false,
+  .name: Bytes,
+  .pos: Pos,
+  .ty: TypeExpr,
+  .default: Bytes?,
+  .variadic: Bool = false,
 }
 
 // A struct when `isStruct` is set, with `fields`; a union otherwise, with
 // `ctors`. `name` is the full name and `short` the name as written.
 struct TypeDecl {
-  name: Bytes,
-  short: Bytes,
-  mod: Module,
-  pos: Pos,
-  tparams: [TypeParam],
-  isStruct: Bool,
-  fields: [FieldDecl] = [],
-  ctors: [CtorDecl] = [],
+  .name: Bytes,
+  .short: Bytes,
+  .mod: Module,
+  .pos: Pos,
+  .tparams: [TypeParam],
+  .isStruct: Bool,
+  .fields: [FieldDecl] = [],
+  .ctors: [CtorDecl] = [],
 }
 
 // `typealias Name = Type` or `typealias Name<T> = Type`: another name for
 // a type that exists, or for one of several according to `T`. `name` is
 // the full name and `short` the name as written.
 struct AliasDecl {
-  name: Bytes,
-  short: Bytes,
-  mod: Module,
-  pos: Pos,
-  tparams: [TypeParam],
-  target: TypeExpr,
+  .name: Bytes,
+  .short: Bytes,
+  .mod: Module,
+  .pos: Pos,
+  .tparams: [TypeParam],
+  .target: TypeExpr,
 }
 
 // `T` or `T: Printable + Equatable`; bounds name the traits `T` must have.
-struct TypeParam { name: Bytes, pos: Pos, bounds: [TraitRef] }
+struct TypeParam { .name: Bytes, .pos: Pos, .bounds: [TraitRef] }
 
-struct TraitRef { name: Bytes, mod: Bytes?, pos: Pos }
+struct TraitRef { .name: Bytes, .mod: Bytes?, .pos: Pos }
 
 // A function a trait asks for. `takesSelf`: its first parameter is `self`,
 // so it is called on a value.
 struct MethodSig {
-  name: Bytes,
-  pos: Pos,
-  params: [Param],
-  ret: TypeExpr?,
-  takesSelf: Bool,
+  .name: Bytes,
+  .pos: Pos,
+  .params: [Param],
+  .ret: TypeExpr?,
+  .takesSelf: Bool,
   // `let .name: T`: a property.
-  prop: Bool = false,
+  .prop: Bool = false,
 }
 
 struct TraitDecl {
-  name: Bytes,
-  short: Bytes,
-  mod: Module,
-  pos: Pos,
-  methods: [MethodSig],
+  .name: Bytes,
+  .short: Bytes,
+  .mod: Module,
+  .pos: Pos,
+  .methods: [MethodSig],
 }
 
 // `extend List<T: Printable>: Printable { fn text(self): Bytes { .. } }`,
 // or without a trait, `extend List<T> { .. }`. `globals` are the `let`s and
 // `var`s written inside, which are also among the program's globals.
 struct ImplDecl {
-  mod: Module,
-  pos: Pos,
-  tparams: [TypeParam],
-  forTrait: TraitRef?,
-  target: TypeExpr,
-  methods: [FnDecl],
-  globals: [GlobalDecl],
+  .mod: Module,
+  .pos: Pos,
+  .tparams: [TypeParam],
+  .forTrait: TraitRef?,
+  .target: TypeExpr,
+  .methods: [FnDecl],
+  .globals: [GlobalDecl],
 }
 
 // `local` comes from the checker.
 // `variadic` for one declared `name: T...`: the last parameter, a `[T]` of
 // the arguments that follow the others.
 struct Param {
-  name: Bytes,
-  pos: Pos,
-  ty: TypeExpr,
-  local: Bytes = "",
-  variadic: Bool = false,
+  .name: Bytes,
+  .pos: Pos,
+  .ty: TypeExpr,
+  .local: Bytes = "",
+  .variadic: Bool = false,
 }
 
 fn variadic(ps: [Param]): Bool {
@@ -531,44 +544,44 @@ fn variadic(ps: [Param]): Bool {
 // `body` is always a block. `takesSelf`: the first parameter is `self`.
 // `selfTy`: in an extension, the type `Self` stands for, from the checker.
 struct FnDecl {
-  name: Bytes,
-  short: Bytes,
-  mod: Module,
-  pos: Pos,
-  tparams: [TypeParam],
-  params: [Param],
-  ret: TypeExpr?,
-  body: Expr,
-  takesSelf: Bool,
-  selfTy: Type? = None,
+  .name: Bytes,
+  .short: Bytes,
+  .mod: Module,
+  .pos: Pos,
+  .tparams: [TypeParam],
+  .params: [Param],
+  .ret: TypeExpr?,
+  .body: Expr,
+  .takesSelf: Bool,
+  .selfTy: Type? = nil,
   // `let .name: T { ... }`: a property, read as `value.name`.
-  prop: Bool = false,
+  .prop: Bool = false,
 }
 
 // A top-level `let` or `var`: one value for the whole program, made before
 // `main` runs. The checker sets `ty` and, in an extension, `selfTy`, the
 // type `Self` stands for.
 struct GlobalDecl {
-  name: Bytes,
-  short: Bytes,
-  mod: Module,
-  pos: Pos,
-  ann: TypeExpr?,
-  init: Expr,
-  mut: Bool,
-  ty: Type? = None,
-  selfTy: Type? = None,
+  .name: Bytes,
+  .short: Bytes,
+  .mod: Module,
+  .pos: Pos,
+  .ann: TypeExpr?,
+  .init: Expr,
+  .mut: Bool,
+  .ty: Type? = nil,
+  .selfTy: Type? = nil,
 }
 
-struct Import { name: Bytes, pos: Pos }
+struct Import { .name: Bytes, .pos: Pos }
 
 // What one file parses to, and what all of a program's files add up to.
 struct Program {
-  types: [TypeDecl] = [],
-  aliases: [AliasDecl] = [],
-  fns: [FnDecl] = [],
-  globals: [GlobalDecl] = [],
-  traits: [TraitDecl] = [],
-  impls: [ImplDecl] = [],
-  imports: [Import] = [],
+  .types: [TypeDecl] = [],
+  .aliases: [AliasDecl] = [],
+  .fns: [FnDecl] = [],
+  .globals: [GlobalDecl] = [],
+  .traits: [TraitDecl] = [],
+  .impls: [ImplDecl] = [],
+  .imports: [Import] = [],
 }

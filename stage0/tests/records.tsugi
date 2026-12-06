@@ -1,19 +1,19 @@
 // Records: types with named fields.
 
-struct Point { x: I64, y: I64 }
+struct Point { .x: I64, .y: I64 }
 
-struct Pair<A, B> { first: A, second: B }
+struct Pair<A, B> { .first: A, .second: B }
 
 union Shape {
-  Circle(Point, I64),
-  Segment(Point, Point),
+  .circle(Point, I64),
+  .segment(Point, Point),
 }
 
-struct Counter { count: I64, name: Bytes, history: [I64] }
+struct Counter { .count: I64, .name: Bytes, .history: [I64] }
 
 // A record can refer to itself through an ADT.
-union Tree { Leaf, Node(Branch) }
-struct Branch { left: Tree, value: I64, right: Tree }
+union Tree { .leaf, .node(Branch) }
+struct Branch { .left: Tree, .value: I64, .right: Tree }
 
 fn add(a: Point, b: Point): Point {
   Point { x: a.x + b.x, y: a.y + b.y }
@@ -25,8 +25,8 @@ fn swap<A, B>(p: Pair<A, B>): Pair<B, A> {
 
 fn width(s: Shape): I64 {
   match s {
-    Circle(_, r) => r * 2,
-    Segment(a, b) => if a.x < b.x { b.x - a.x } else { a.x - b.x },
+    .circle(_, r) => r * 2,
+    .segment(a, b) => if a.x < b.x { b.x - a.x } else { a.x - b.x },
   }
 }
 
@@ -37,8 +37,8 @@ fn bump(c: Counter) {
 
 fn total(t: Tree): I64 {
   match t {
-    Leaf => 0,
-    Node(b) => total(b.left) + b.value + total(b.right),
+    .leaf => 0,
+    .node(b) => total(b.left) + b.value + total(b.right),
   }
 }
 
@@ -62,8 +62,8 @@ fn main() {
   let nested = Pair { first: p, second: [q, p] }
   say(nested.second[0].x + nested.first.y)
 
-  say(width(Circle(p, 5)))
-  say(width(Segment(Point { x: 9, y: 0 }, p)))
+  say(width(.circle(p, 5)))
+  say(width(.segment(Point { x: 9, y: 0 }, p)))
 
   // Records are references, and their fields can be assigned to.
   let c = Counter { count: 0, name: "clicks", history: [] }
@@ -77,8 +77,8 @@ fn main() {
   nested.first.x = 100
   say(p.x)
 
-  let leaf = Node(Branch { left: Leaf, value: 3, right: Leaf })
-  say(total(Node(Branch { left: leaf, value: 4, right: leaf })))
+  let leaf = Tree.node(Branch { left: .leaf, value: 3, right: .leaf })
+  say(total(.node(Branch { left: leaf, value: 4, right: leaf })))
 
   let get = fn(pt: Point): I64 { pt.x }
   say(get(q))

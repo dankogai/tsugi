@@ -1,2 +1,2 @@
-union Shape { Box(w: I64, h: I64) }
-fn main() { let x = match Box(w: 1, h: 2) { Box(w: a, w: b) => a } }
+union Shape { .box(w: I64, h: I64) }
+fn main() { let x = match Shape.box(w: 1, h: 2) { .box(w: a, w: b) => a } }

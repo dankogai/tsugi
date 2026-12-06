@@ -1,22 +1,22 @@
-Ok(1234)
-Err(not a digit: x)
-Err(no digits)
+ok(1234)
+err(not a digit: x)
+err(no digits)
 the number 42
 nothing, because not a digit:  
-Ok(321)
-Err(no digits)
+ok(321)
+err(no digits)
 true
 false
 true
 true
 100
 not a digit: z
-Some(42)
-None
+some(42)
+nil
 line 3 is empty
 ab
-Ok(3)
-Err(3 is odd)
-Err(5 is odd)
-Ok(Err(inner))
-[Ok(1), Err(not a digit: b), Ok(3)]
+ok(3)
+err(3 is odd)
+err(5 is odd)
+ok(err(inner))
+[ok(1), err(not a digit: b), ok(3)]

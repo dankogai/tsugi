@@ -1,6 +1,6 @@
 // A comma may follow the last item of anything written as a list.
-struct Pair<A, B,> { first: A, second: B, }
-union Shape { Dot, Box(I64, I64,), }
+struct Pair<A, B,> { .first: A, .second: B, }
+union Shape { .dot, .box(I64, I64,), }
 
 fn add(a: I64, b: I64,): I64 { a + b }
 
@@ -17,8 +17,8 @@ fn main() {
   say(first(p,))
   say(add(1, 2,))
   say(g(3, 4,))
-  match Box(2, 3,) {
-    Dot => say(0),
-    Box(w, h,) => say(w * h),
+  match Shape.box(2, 3,) {
+    .dot => say(0),
+    .box(w, h,) => say(w * h),
   }
 }

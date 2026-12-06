@@ -1,4 +1,4 @@
-struct Point { x: I64, y: I64 }
+struct Point { .x: I64, .y: I64 }
 
 extend Point {
   fn origin(): Point { Point { x: 0, y: 0 } }

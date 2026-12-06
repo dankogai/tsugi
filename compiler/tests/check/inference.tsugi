@@ -2,7 +2,7 @@
 
 import lib
 
-struct Counter { n: I64 = 0, step: fn(I64): I64 }
+struct Counter { .n: I64 = 0, .step: fn(I64): I64 }
 
 extend Counter {
   var made = 0
@@ -47,7 +47,7 @@ fn leaves(): I64 {
 fn main() {
   let c = Counter::fresh()
   let bump = c.bump
-  let p = lib.Point { x: bump(), y: orZero(None) }
+  let p = lib.Point { x: bump(), y: orZero(Option.nil) }
   let counts: [Bytes: [I64]] = [:]
   counts["a"] = [p.x, p.y]
   let total = fn() { c.n + Counter::made }

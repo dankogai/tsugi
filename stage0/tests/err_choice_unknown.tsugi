@@ -1,0 +1,4 @@
+union Shape { .dot, .line(I64) }
+fn main() {
+  let s = Shape.box(1)
+}

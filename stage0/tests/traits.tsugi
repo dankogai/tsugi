@@ -1,7 +1,7 @@
 // Traits: functions a type promises to have, chosen at compile time.
-union List<T> { Nil, Cons(T, List<T>) }
-struct Point { x: I64, y: I64 }
-enum Color { Red, Green }
+union List<T> { nil, .cons(T, List<T>) }
+struct Point { .x: I64, .y: I64 }
+enum Color { .red, .green }
 
 trait Shown {
   fn shown(self): Bytes
@@ -36,7 +36,7 @@ extend Point: Shown {
 
 extend Color: Shown {
   fn shown(self): Bytes {
-    match self { Red => "red", Green => "green" }
+    match self { .red => "red", .green => "green" }
   }
 }
 
@@ -44,8 +44,8 @@ extend Color: Shown {
 extend List<T: Shown>: Shown {
   fn shown(self): Bytes {
     match self {
-      Nil => "nil",
-      Cons(h, t) => h.shown() ++ " :: " ++ t.shown(),
+      nil => "nil",
+      .cons(h, t) => h.shown() ++ " :: " ++ t.shown(),
     }
   }
 }
@@ -102,9 +102,9 @@ fn main() {
   say(true.shown())
   say("hi".shown())
   say((Point { x: 1, y: 2 }).shown())
-  say(Cons(Red, Cons(Green, Nil)).shown())
+  say(List.cons(Color.red, .cons(.green, nil)).shown())
   say([[1, 2], [3]].shown())
-  say(Cons([true], Nil).shown())
+  say(List.cons([true], nil).shown())
   say(sum([1, 2, 3]))
   say(sum([0.5, 0.25]))
   say(sum(["a", "b", "c"]))

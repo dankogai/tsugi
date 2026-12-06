@@ -1,2 +1,2 @@
-union A { One }
-union B { One }
+union A { .one, .two, .one }
+fn main() {}

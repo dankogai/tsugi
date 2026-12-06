@@ -1,2 +1,2 @@
-enum Maybe<T> { Nothing }
+enum Maybe<T> { .nothing }
 fn main() {}

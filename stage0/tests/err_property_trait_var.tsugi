@@ -1,4 +1,4 @@
-struct Box { w: I64 }
+struct Box { .w: I64 }
 trait Sized { var .size: I64 }
 trait Seen { let .seen: I64 }
 extend Box: Sized { let .size: I64 { .w } }

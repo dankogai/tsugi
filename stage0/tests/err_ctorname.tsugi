@@ -1,5 +1,0 @@
-union Number { I64(Bytes), Other }
-
-fn main() {
-  say(1);
-}

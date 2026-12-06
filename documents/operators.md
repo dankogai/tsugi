@@ -60,7 +60,7 @@ operand, and a result that does not fit wraps around. On
 ## Comparing
 
 ```tsugi
-struct Point { x: I64, y: I64 }
+struct Point { .x: I64, .y: I64 }
 
 extend Point: Equatable {
   fn equals(self, b: Point): Bool { .x == b.x && .y == b.y }
@@ -171,10 +171,10 @@ with zeros. `<<` and `>>` are written with nothing between their two characters.
 fn main() {
   say("ab" ++ "cd")
   say([1, 2] ++ [3])
-  let found: I64? = None
+  let found: I64? = nil
   say(found ?? 0)
-  say(Some(7) ?? 0)
-  let other: I64? = Some(2)
+  say(Option.some(7) ?? 0)
+  let other: I64? = .some(2)
   say(found ?? other ?? 1)
 }
 ```
@@ -187,7 +187,7 @@ abcd
 2
 ```
 
-`a ++ b` is a new `Bytes` or array of both. `a ?? b` is the `x` of a `Some(x)`,
+`a ++ b` is a new `Bytes` or array of both. `a ?? b` is the `x` of a `.some(x)`,
 or else `b`, which is worked out only then.
 
 ## Assigning
@@ -248,7 +248,7 @@ an index such as `xs[next()]` calls `next` twice. Assigning to a
 | `Type.name`  | the name of the type, as `Bytes`                   |
 
 ```tsugi
-struct Point { x: I64, y: I64 }
+struct Point { .x: I64, .y: I64 }
 
 extend Point {
   let ::origin = Point(0, 0)

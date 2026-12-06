@@ -1,1 +1,1 @@
-err_self_dot.tsugi:1:17: error: there is no `self` here: only a function whose first parameter is `self` has one
+err_self_dot.tsugi:1:17: error: cannot tell which type `.x` is of here: write `Type.x`

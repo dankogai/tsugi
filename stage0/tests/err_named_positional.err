@@ -1,1 +1,1 @@
-err_named_positional.tsugi:2:21: error: `Box` has 2 field(s), found 3
+err_named_positional.tsugi:2:21: error: `.box` has 2 field(s), found 3

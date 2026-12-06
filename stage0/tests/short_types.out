@@ -1,12 +1,12 @@
-Some(1)
-None
+some(1)
+nil
 1
-Some(None)
+some(nil)
 2
 1
-Some(5)
-[Some(1), None]
+some(5)
+[some(1), nil]
 [:]
 [7]
 1
-Some([[1: one]])
+some([[1: one]])

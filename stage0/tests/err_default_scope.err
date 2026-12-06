@@ -1,1 +1,1 @@
-err_default_scope.tsugi:1:33: error: unknown variable `x`
+err_default_scope.tsugi:1:35: error: unknown variable `x`

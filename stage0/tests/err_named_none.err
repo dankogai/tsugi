@@ -1,1 +1,1 @@
-err_named_none.tsugi:2:21: error: the fields of `Box` have no names
+err_named_none.tsugi:2:21: error: the fields of `.box` have no names

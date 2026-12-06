@@ -1,2 +1,2 @@
-struct P { x: I64 }
+struct P { .x: I64 }
 fn main() { say([P { x: 1 }]); }

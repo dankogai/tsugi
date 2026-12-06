@@ -46,7 +46,7 @@ true!
   is never called above.
 - The condition of an `if` or a `while` is a `Bool` and nothing else. A
   number, an optional or an array is not one: write `n != 0`,
-  `x != None` or `xs.count > 0`.
+  `x != nil` or `xs.count > 0`.
 - `true` and `false` are patterns, and the two together cover a `match`.
 - A `Bool` is `Equatable`, `Comparable` with `false < true`, `Printable`
   as `true` or `false`, and `Hashable`, so it can be the key of a

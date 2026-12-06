@@ -21,7 +21,7 @@ gentler introduction read [tour.md](tour.md) first.
   every standard name follows it.
 
 - These words are reserved: `fn` `let` `var` `struct` `union` `enum` `type` `typealias` `trait` `extend` `self` `for` `in`
-  `import` `match` `if` `else` `while` `return` `break` `continue` `true` `false` `try`.
+  `import` `match` `if` `else` `while` `return` `break` `continue` `true` `false` `nil` `try`.
 
 ## Literals
 
@@ -31,6 +31,7 @@ gentler introduction read [tour.md](tour.md) first.
 | float   | `1.5` `1e9` `2.5e-3`             | a point needs a digit on both sides                      |
 | float   | `0x1.8p3` `0x.8p1` `0x1p-1074`   | hex digits, then `p` and a power of two; `p` is required |
 | Bool    | `true` `false`                   |                                                          |
+| nil     | `nil`                            | `None` where a `T?` is wanted, else the value of `Nil`   |
 | Bytes   | `"text"`                         | the UTF-8 bytes of the text; cannot span lines           |
 | array   | `[1, 2, 3]` `[]`                 | all elements of one type                                 |
 | map     | `["a": 1, "b": 2]` `[:]`         | all keys of one type, all values of one type             |
@@ -60,10 +61,11 @@ Escapes in a `Bytes` literal:
 | `Float64`, or `F64`      | IEEE 754 binary64; see [FloatingPoint.md](FloatingPoint.md) |
 | `Float32`, or `F32`      | IEEE 754 binary32; see [FloatingPoint.md](FloatingPoint.md#float32)   |
 | `Bool`                   | `true` and `false`                                        |
+| `Nil`                    | `nil` and nothing else; see [Optional.md](Optional.md#nil) |
 | `Bytes`                  | a sequence of bytes                                       |
 | `[T]`, or `Array<T>`     | a sequence of `T` that can grow at its end                |
 | `[K: V]`, or `Map<K, V>` | keys of type `K`, each with a value of type `V`           |
-| `T?`, or `Option<T>`     | `Some(x)` with an `x` of type `T`, or `None`              |
+| `T?`, or `Option<T>`     | `Some(x)` with an `x` of type `T`, or `None`, also written `nil` |
 | `( Type )`               | the type itself; for grouping, as in `(fn(A): R)?`        |
 | `(A, B)`, `(a: A, b: B)` | a [tuple](#tuples) of an `A` and a `B`, two to eight      |
 | `()`                     | `Unit`                                                    |
@@ -774,6 +776,7 @@ the comma after it.
 | `name`                | anything, and binds it                                    |
 | `42` `-1`             | that `Int64`                                              |
 | `true` `false`        | that `Bool`                                               |
+| `nil`                 | a `None`, or the `nil` of `Nil`                           |
 | `(p, q)`              | a tuple, if its members fit the sub-patterns              |
 | `( p )`               | what `p` fits                                             |
 | `Ctor` `Ctor(p, q)`   | that constructor, if its fields fit the sub-patterns      |

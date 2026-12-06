@@ -8,6 +8,7 @@ page for each type says what can be done with the value.
 | integer  | `42` `0xff`                    | [`Int64`](Integers.md)                      |
 | float    | `1.5` `1e9` `2.5e-3` `0x1.8p3` | [`Float64`, or `Float32`](FloatingPoint.md) |
 | Bool     | `true` `false`                 | [`Bool`](Bool.md)                           |
+| nil      | `nil`                          | [`T?`, or `Nil`](Optional.md#nil)           |
 | text     | `"text"`                       | [`Bytes`](Bytes.md)                         |
 | array    | `[1, 2, 3]` `[]`               | [`[T]`](Array.md)                           |
 | map      | `["a": 1, "b": 2]` `[:]`       | [`[K: V]`](Map.md)                          |
@@ -164,4 +165,6 @@ where the context gives it, and the body may use the variables around it.
 
 A struct, a union's constructor and an optional are made by name, not by a
 literal form: `Point(1, 2)`, `Point { x: 1, y: 2 }`, `Some(1)`, `None`. See the
-[reference](reference.md#structs).
+[reference](reference.md#structs). `nil` is the one exception: it is `None`
+where an optional is wanted, and otherwise the value of
+[`Nil`](Optional.md#nil).

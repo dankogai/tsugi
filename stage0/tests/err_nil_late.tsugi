@@ -1,0 +1,5 @@
+fn main() {
+  let x = nil
+  let y: I64? = x
+  say(y)
+}

@@ -36,6 +36,7 @@ const KEYWORDS = [
   "continue",
   "true",
   "false",
+  "nil",
   "try",
 ];
 

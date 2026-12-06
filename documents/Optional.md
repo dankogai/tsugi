@@ -63,6 +63,59 @@ true
   of optionals.
 - `x === None` is true of any `None`.
 
+## `nil`
+
+`nil` is another way to write `None`: wherever a `T?` is wanted, as a
+declared type, a parameter, a returned value, the other side of `==` or a
+pattern for an optional, `nil` is the `None` of that type.
+
+```tsugi
+fn find(xs: [I64], x: I64): I64? {
+  for i in 0 ..< xs.count {
+    if xs[i] == x { return Some(i) }
+  }
+  nil
+}
+
+fn show(x: I64?): Bytes {
+  match x {
+    Some(v) => "at " ++ v.text(),
+    nil => "nowhere",
+  }
+}
+
+fn main() {
+  say(show(find([5, 6], 6)))
+  say(show(find([5, 6], 7)))
+  var x: I64? = nil
+  say(x == nil)
+  x = Some(1)
+  say(x != nil)
+  let n = nil
+  say(n)
+  say(Nil.name)
+}
+```
+
+```text
+at 1
+nowhere
+true
+true
+nil
+Nil
+```
+
+Where nothing asks for an optional, `nil` is the one value of the standard
+type `Nil`, as `None` is of Python's `NoneType`. `let n = nil` therefore
+makes a `Nil`, which is not an optional and does not become one later:
+give the variable its type, `let n: I64? = nil`.
+
+- `Nil` is `Equatable`, `Comparable`, `Hashable` and `Printable`: `nil`
+  equals `nil`, and prints as `nil`.
+- An optional still prints its `None` as `None`.
+- `nil` is a keyword, so it cannot name a variable.
+
 ## `try`
 
 In a function that itself returns an optional, `try e` is the value of

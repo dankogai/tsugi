@@ -1,0 +1,4 @@
+fn main() {
+  let nil = 1
+  say(nil)
+}

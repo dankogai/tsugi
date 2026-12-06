@@ -292,7 +292,9 @@ and runs every golden test in `stage0/tests`.
   a `Bytes?`, `args()` the command line as
   a `[Bytes]`, and `readFile(path)` the contents of a file as a
   `Result<Bytes, FileError>`. `union Option<T> { None, Some(T) }`, written
-  `T?`, is a standard type; `union Result<T, E> { Ok(T), Err(E) }` is
+  `T?`, is a standard type, and `nil` is its `None` wherever a `T?` is
+  wanted (elsewhere `nil` is the one value of the type `Nil`);
+  `union Result<T, E> { Ok(T), Err(E) }` is
   another, for a failure that says why, and `try parse(text)` gives the
   value of either or else returns the failure from the function it is in.
   A `FileError` is `NotFound`, `Denied`, `IsDirectory`, `NoSpace` or

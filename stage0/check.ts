@@ -980,6 +980,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // whichever float is wanted.
   function literal(e: Expr): boolean {
     if (e.k === "float") return true;
+    if (e.k === "ctor" && e.std === true && e.name === "nil") return true;
     if (e.k === "unary") return (e.op === "-" || e.op === "+") && literal(e.e);
     return e.k === "binary" && ["+", "-", "*", "/"].includes(e.op) &&
       literal(e.l) && literal(e.r);
@@ -1480,6 +1481,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   }
 
   function exprInner(e: Expr, hint?: Type, drop = false): Type {
+    if (e.k === "ctor" && e.std && e.name === "nil") {
+      // `nil` is `None` where an optional is wanted, and the one value of
+      // `Nil` anywhere else.
+      const h = hint === undefined ? undefined : prune(hint);
+      e.name = h?.k === "adt" && h.name === "core.Option" ? "None" : "Nil";
+    }
     switch (e.k) {
       case "int":
         if (BigInt(e.text) > INT_MAX) fail(e.pos, "integer literal too large");
@@ -2600,6 +2607,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   }
 
   function pattern(p: Pattern, ty: Type, seen: Set<string>) {
+    if (p.k === "ctor" && p.std && p.name === "nil") {
+      const t = prune(ty);
+      p.name = t.k === "adt" && t.name === "core.Nil" ? "Nil" : "None";
+    }
     switch (p.k) {
       case "wild":
         return;

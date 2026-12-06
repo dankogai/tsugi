@@ -1054,9 +1054,18 @@ fn wantedArgs(name: Bytes, targs: [ast.Type], hint: ast.Type?) {
 
 // Whether `e` is made of float literals alone, so that its type is
 // whichever float is wanted.
+// Whether `e` is `nil` as the parser left it.
+fn isNil(e: ast.Expr): Bool {
+  match e.node {
+    ast.CtorExpr(name: name, std: std) => std && name == "nil",
+    _ => false,
+  }
+}
+
 fn literal(e: ast.Expr): Bool {
   match e.node {
     ast.FloatExpr => true,
+    ast.CtorExpr(name: name, std: std) => std && name == "nil",
     ast.UnaryExpr(op, operand) => (op == "-" || op == "+") && literal(operand),
     ast.BinaryExpr(op, l, r) => {
       ast.has(["+", "-", "*", "/"], op) && literal(l) && literal(r)
@@ -1761,6 +1770,21 @@ extend Checker {
   }
 
   fn inner(self, e: ast.Expr, hint: ast.Type?, drop: Bool): ast.Type {
+    if isNil(e) {
+      // `nil` is `None` where an optional is wanted, and the one value of
+      // `Nil` anywhere else.
+      var name = "Nil"
+      if let h = hint {
+        if standardOf(ast.prune(h)) == "core.Option" { name = "None" }
+      }
+      e.node = ast.CtorExpr(
+        name: name,
+        mod: None,
+        args: [],
+        labels: [],
+        std: true,
+      )
+    }
     match e.node {
       ast.IntExpr(text) => {
         if tooLarge(text) { ast.fail(e.pos, "integer literal too large") }
@@ -3287,6 +3311,21 @@ extend Checker {
 
   // `seen`: the names the whole pattern has bound so far.
   fn pattern(self, p: ast.Pattern, ty: ast.Type, seen: [Bytes]) {
+    match p.node {
+      ast.CtorPat(name: name, std: std) => {
+        if std && name == "nil" {
+          let one = match ast.prune(ty) {
+            ast.AdtTy(name: adt) => adt == "core.Nil",
+            _ => false,
+          }
+          p.node = ast.CtorPat(
+            name: if one { "Nil" } else { "None" },
+            std: true,
+          )
+        }
+      }
+      _ => {}
+    }
     match p.node {
       ast.WildPat => {}
       ast.BindPat(name: name) => {

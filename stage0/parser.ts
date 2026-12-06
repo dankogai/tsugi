@@ -1042,6 +1042,11 @@ export function parse(toks: Tok[], modName: string): Program {
       i++;
       return { k: "bool", pos, value: t.text === "true" };
     }
+    if (at("kw", "nil")) {
+      // The checker makes it `None` or `Nil`, as the place wants.
+      i++;
+      return { k: "ctor", pos, name: "nil", args: [], std: true };
+    }
     if (t.k === "upper" || atQualified()) {
       const q = qualifier();
       const name = toks[i++].text;
@@ -1342,6 +1347,10 @@ export function parse(toks: Tok[], modName: string): Program {
     if (at("kw", "true") || at("kw", "false")) {
       i++;
       return { k: "bool", pos, value: t.text === "true" };
+    }
+    if (at("kw", "nil")) {
+      i++;
+      return { k: "ctor", pos, name: "nil", args: [], std: true };
     }
     if (at("op", "(")) {
       // One pattern in parentheses, or those of a tuple's members.

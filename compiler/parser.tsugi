@@ -1143,6 +1143,17 @@ extend Parser {
       .i += 1
       return expression(pos, ast.BoolExpr(value: t.text == "true"))
     }
+    if .isKw("nil") {
+      // The checker makes it `None` or `Nil`, as the place wants.
+      .i += 1
+      return expression(pos, ast.CtorExpr(
+        name: "nil",
+        mod: None,
+        args: [],
+        labels: [],
+        std: true,
+      ))
+    }
     if t.kind == lexer.Upper || .atQualified() { return .named(pos) }
     if t.kind == lexer.Lower || .isKw("self") {
       .i += 1
@@ -1496,6 +1507,13 @@ extend Parser {
       .i += 1
       let value = t.text == "true"
       return ast.Pattern { pos: pos, node: ast.BoolPat(value: value) }
+    }
+    if .isKw("nil") {
+      .i += 1
+      return ast.Pattern {
+        pos: pos,
+        node: ast.CtorPat(name: "nil", std: true),
+      }
     }
     if .isOp("(") {
       // One pattern in parentheses, or those of a tuple's members.

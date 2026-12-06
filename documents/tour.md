@@ -1089,7 +1089,8 @@ and read and written with `[ ]`.
 
 The types are written the way their values are: `[Bytes]` is an array of
 `Bytes` and `[Bytes: I64]` a map from `Bytes` to `I64`. In the same spirit
-`I64?` is an `I64` that may be missing, `Some(n)` or `None`. Their full
+`I64?` is an `I64` that may be missing, `Some(n)` or `None`, which may
+also be written `nil`. Their full
 names are `Array<Bytes>`, `Map<Bytes, I64>` and `Option<I64>`.
 
 ```tsugi

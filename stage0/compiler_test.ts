@@ -16,6 +16,7 @@ import {
   run,
 } from "./compile.ts";
 import { dump, dumpInfo } from "./dump.ts";
+import { corelibTsugi, runtimeTsugi } from "./embed.ts";
 import { lex, type TokKind } from "./lexer.ts";
 import { parse } from "./parser.ts";
 
@@ -114,8 +115,6 @@ function tsugi(wasm: Uint8Array, args: string[]): Result {
     args: ["tsugi", ...args],
     stdin: () => 0,
     readFile: (path) => {
-      // The compiler looks for core.tsugi where it is run.
-      if (path === "core.tsugi") path = "stage0/core.tsugi";
       try {
         return Deno.readFileSync(new URL(path, root));
       } catch (_) {
@@ -234,5 +233,20 @@ Deno.test("compiler: builds itself", () => {
     second.length !== third.length || second.some((b, i) => b !== third[i])
   ) {
     throw new Error("the compiler does not build itself into itself");
+  }
+});
+
+// The text the compiler carries inside itself is written by `deno task
+// embed`, which has to be run again when what it is made from changes.
+Deno.test("compiler: the embedded files are up to date", () => {
+  for (
+    const [name, text] of [
+      ["runtime.tsugi", runtimeTsugi()],
+      ["corelib.tsugi", corelibTsugi()],
+    ]
+  ) {
+    if (read("compiler/" + name) !== text) {
+      throw new Error("compiler/" + name + " is stale: run `deno task embed`");
+    }
   }
 });

@@ -1,12 +1,9 @@
 // From a source file to the whole program it is the main file of.
 
 import ast
+import corelib
 import lexer
 import parser
-
-// core.tsugi is part of every program. For now it is read from the
-// directory the compiler is run in.
-let corePath = "core.tsugi"
 
 // `dir` is where the main file is, and `root` its name without `.tsugi`.
 struct Loader {
@@ -65,11 +62,8 @@ fn load(path: Bytes): ast.Program {
   loader.add(path, "", src)
   let mine = loader.program.globals
   loader.program.globals = []
-  let core = readFile(corePath) ?? ast.failAs(
-    ast.Pos { line: 1, col: 1, file: corePath },
-    "cannot read this file",
-  )
-  loader.add("core.tsugi", "core", core)
+  // core.tsugi is part of every program, and the compiler carries its text.
+  loader.add("core.tsugi", "core", corelib.source)
   // core's come before everyone else's.
   for g in mine { loader.program.globals.push(g) }
   loader.program

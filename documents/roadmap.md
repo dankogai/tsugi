@@ -16,9 +16,6 @@ What it still wants before stage0 can go:
   run by stage0's host, inside Deno. It should run, and be tested, under a
   standalone WASI runtime, from a module kept in the repository to start
   from.
-- **Its own copy of `core.tsugi`.** stage0 finds the file next to itself.
-  The compiler in tsugi reads it from the directory it is run in, and
-  should carry it inside itself instead.
 - **Reading a line at a time**, for programs that talk to someone.
   `input().lines()` only works once input has ended.
 

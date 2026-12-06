@@ -1,6 +1,6 @@
 // The WAT that every tsugi module starts with.
 //
-// This file is made from stage0/runtime.ts by `deno task runtime`, and
+// This file is made from stage0/runtime.ts by `deno task embed`, and
 // that is where it is explained. Change it there.
 
 let types = "\n".join([

@@ -107,16 +107,17 @@ deno task tsugi0 run ../compiler/main.tsugi build tests/expr.tsugi
 | `dump.tsugi`    | a tree as text, for comparing           | same text as `dump.ts`             |
 | `emit.tsugi`    | the checked tree to WAT                 | same WAT as `emit.ts`              |
 | `runtime.tsugi` | the WAT prelude                         | made from `runtime.ts`             |
+| `corelib.tsugi` | the source of `core`                    | made from `core.tsugi`             |
 | `assemble.tsugi` | WAT to a wasm module                   | same bytes as stage0's assembler   |
 | `main.tsugi`    | command line: `tokens`, `tree`, `check`, `wat`, `build` |                    |
 
 `deno task test` compares the two lexers, the two parsers, the two checkers,
 the two emitters and the two assemblers on every tsugi source in the
 repository, and on the samples in `compiler/tests`, and has the compiler
-build itself twice over. `runtime.tsugi` is written by
-`deno task runtime`; run it after changing `runtime.ts`. `check`, `wat` and
-`build` read `core.tsugi` from the directory they are run in, which is why the
-commands above are run from `stage0`.
+build itself twice over. The compiler carries the runtime prelude and the
+source of `core` inside itself: `runtime.tsugi` and `corelib.tsugi` are
+written by `deno task embed`, which is to be run after changing `runtime.ts`
+or `core.tsugi`, and a test fails if it was not.
 
 ### What the language has so far
 

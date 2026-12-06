@@ -1,0 +1,65 @@
+// Writes the two files of ../compiler that hold text the compiler carries
+// inside itself, as tsugi strings, line for line:
+//
+//   runtime.tsugi  the runtime prelude, the WAT of runtime.ts
+//   corelib.tsugi  the source of core.tsugi
+//
+// Run it with `deno task embed` after changing runtime.ts or core.tsugi.
+
+import { RUNTIME_FUNCS, RUNTIME_TYPES } from "./runtime.ts";
+
+const WIDTH = 80;
+
+// One line of text as a tsugi string, in pieces joined by `++` if it is too
+// long for one line of source.
+function literal(line: string): string[] {
+  const text = line.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+  const room = WIDTH - 4 - 2 - 4;
+  const pieces: string[] = [];
+  for (let at = 0; at < text.length || pieces.length === 0;) {
+    let end = Math.min(text.length, at + room);
+    // An escape is not cut in two.
+    let slashes = 0;
+    while (end - 1 - slashes >= at && text[end - 1 - slashes] === "\\") {
+      slashes++;
+    }
+    if (end < text.length && slashes % 2 === 1) end--;
+    pieces.push('"' + text.slice(at, end) + '"');
+    at = end;
+  }
+  return pieces.map((p, i) =>
+    (i === 0 ? "  " : "    ") + p + (i < pieces.length - 1 ? " ++" : ",")
+  );
+}
+
+function lines(name: string, text: string): string {
+  return "let " + name + ' = "\\n".join([\n' +
+    text.split("\n").flatMap(literal).join("\n") + "\n])\n";
+}
+
+export function runtimeTsugi(): string {
+  return "// The WAT that every tsugi module starts with.\n" +
+    "//\n" +
+    "// This file is made from stage0/runtime.ts by `deno task embed`, and\n" +
+    "// that is where it is explained. Change it there.\n\n" +
+    lines("types", RUNTIME_TYPES) + "\n" + lines("funcs", RUNTIME_FUNCS);
+}
+
+export function corelibTsugi(): string {
+  const core = Deno.readTextFileSync(new URL("core.tsugi", import.meta.url));
+  return "// The source of `core`, the module that is part of every program.\n" +
+    "//\n" +
+    "// This file is made from stage0/core.tsugi by `deno task embed`. Change\n" +
+    "// it there.\n\n" +
+    lines("source", core);
+}
+
+if (import.meta.main) {
+  const write = (name: string, text: string) =>
+    Deno.writeTextFileSync(
+      new URL("../compiler/" + name, import.meta.url),
+      text,
+    );
+  write("runtime.tsugi", runtimeTsugi());
+  write("corelib.tsugi", corelibTsugi());
+}

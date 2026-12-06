@@ -94,8 +94,12 @@ Some things differ by necessity:
   out the parts of an expression. `emit.tsugi` takes every step in that
   order, by name where the order would not otherwise show.
 - tsugi has no text that runs over several lines, so `runtime.tsugi` holds
-  the prelude as a list of lines. `runtime_tsugi.ts` writes that file from
-  `runtime.ts`, and the comparison of WAT shows that it is up to date.
+  the prelude as a list of lines. `embed.ts` writes that file from
+  `runtime.ts`.
+- stage0 reads `core.tsugi` from where it is itself. A wasm module is not
+  anywhere in particular, so the compiler carries the text of `core.tsugi`
+  in `corelib.tsugi`, which `embed.ts` also writes. A test checks that
+  both files are what `embed.ts` would write now.
 
 One file is not a translation. stage0 gives its WAT to a library, watr, to
 make a wasm module of; `assemble.tsugi` does that itself. It reads only the

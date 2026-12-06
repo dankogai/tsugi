@@ -63,6 +63,8 @@ Escapes in a `Bytes` literal:
 | `[K: V]`, or `Map<K, V>` | keys of type `K`, each with a value of type `V`           |
 | `T?`, or `Option<T>`     | `Some(x)` with an `x` of type `T`, or `None`              |
 | `( Type )`               | the type itself; for grouping, as in `(fn(A): R)?`        |
+| `(A, B)`, `(a: A, b: B)` | a [tuple](#tuples) of an `A` and a `B`, two to eight      |
+| `()`                     | `Unit`                                                    |
 | `fn(A, B): R`            | functions from `A` and `B` to `R`                         |
 | `fn(A)`                  | functions from `A` that return nothing                    |
 | `Name`, `Name<A, B>`     | a declared type, with type arguments if it is generic     |
@@ -246,6 +248,43 @@ The name of the type makes a value of it. There is no `new`.
   name.
 - A union constructor in scope with the same name as the struct is what
   the name without type arguments means.
+
+### Tuples
+
+```
+(Type, Type, ...)
+(name: Type, name: Type, ...)
+```
+
+A tuple type is not declared: it is there once it is written. It has two
+members or more, and at most eight.
+
+- `(a, b, c)` makes a value of it and `(name: a, other: b)` one whose
+  members have names. Every member is named or none is, and no name
+  twice. The values are worked out from left to right.
+- `t.0`, `t.1` and so on are the members, counted from zero, and
+  `t.0.1` is a member of a member. A named member is also `t.name`.
+- The names are no part of the type: `(x: T, y: U)` is the type `(T, U)`,
+  and a value written with other names, or none, is a value of it. A
+  member can be reached by a name where the type of the value was written
+  with it: in the tuple itself, the declared type of a variable,
+  parameter, field or result, or an alias. `Type.name` leaves them out:
+  `(x: I64, y: Bytes).name` is `"(Int64, Bytes)"`.
+- `let (a, b) = t` and `var (a, b) = t` declare a variable for each
+  member; `_` in place of a name declares none, and parentheses nest:
+  `let ((a, b), _) = t`. The value must be a tuple of as many members.
+  This is for a block, not the top level.
+- `(a, b) = t` assigns each member to what stands in its place: a
+  variable, element or field, `_`, or parentheses again. The right side
+  is worked out whole before anything is assigned, so `(x, y) = (y, x)`
+  swaps `x` and `y`.
+- A member cannot be assigned to: `t.0 = 1` is an error.
+- A tuple is `Printable`, `Equatable`, `Comparable` and `Hashable` when
+  all its members are. It is printed as `(1, one)`, without names, and
+  ordered by its first member, then its second, and so on.
+- A tuple is a reference, as a struct is. Since it cannot be changed,
+  that cannot be observed.
+- There is no pattern for a tuple in `match` or `if let` yet.
 
 ### Type aliases
 

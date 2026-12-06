@@ -62,7 +62,10 @@ union Type {
   BytesTy,
   UnitTy,
   ArrayTy(elem: Type),
-  AdtTy(name: Bytes, args: [Type]),
+  // `labels`: the names of a tuple's members, where the type was written
+  // with them. They are no part of the type: two tuples are one type
+  // whatever the names.
+  AdtTy(name: Bytes, args: [Type], labels: [Bytes] = []),
   FnTy(params: [Type], ret: Type),
   ParamTy(name: Bytes),
   MetaTy(Meta),
@@ -122,7 +125,9 @@ fn subst(t: Type, env: [Bytes: Type]): Type {
   match prune(t) {
     ParamTy(name) => env[name] ?? ParamTy(name: name),
     ArrayTy(elem) => ArrayTy(elem: subst(elem, env)),
-    AdtTy(name, args) => AdtTy(name: name, args: substAll(args, env)),
+    AdtTy(name, args, labels) => {
+      AdtTy(name: name, args: substAll(args, env), labels: labels)
+    }
     FnTy(params, ret) => {
       FnTy(params: substAll(params, env), ret: subst(ret, env))
     }
@@ -134,6 +139,21 @@ fn substAll(ts: [Type], env: [Bytes: Type]): [Type] {
   let out: [Type] = []
   for t in ts { out.push(subst(t, env)) }
   out
+}
+
+// A tuple of n members is the struct `core.Tuple`n, with fields `_0`, `_1`
+// and so on, for n from 2 to 8.
+let maxTuple = 8
+
+fn isTupleName(name: Bytes): Bool {
+  name.count == 11 && name.startsWith("core.Tuple")
+}
+
+fn isTuple(t: Type): Bool {
+  match prune(t) {
+    AdtTy(name, _, _) => isTupleName(name),
+    _ => false,
+  }
 }
 
 fn bind(params: [Bytes], args: [Type]): [Bytes: Type] {
@@ -163,7 +183,7 @@ fn showType(t: Type): Bytes {
     BytesTy => "Bytes",
     UnitTy => "Unit",
     ArrayTy(elem) => "[" ++ showType(elem) ++ "]",
-    AdtTy(name, args) => {
+    AdtTy(name, args, _) => {
       // Options and maps are shown the short way, as arrays are.
       if name == "core.Option" {
         let inner = showType(args[0])
@@ -172,6 +192,7 @@ fn showType(t: Type): Bytes {
       if name == "core.Map" {
         return "[" ++ showType(args[0]) ++ ": " ++ showType(args[1]) ++ "]"
       }
+      if isTupleName(name) { return "(" ++ showTypes(args) ++ ")" }
       // The standard types are known by their bare names.
       let bare = bareName(name)
       if args.count == 0 { bare } else { bare ++ "<" ++ showTypes(args) ++ ">" }
@@ -200,7 +221,7 @@ fn typeHead(t: Type): Bytes? {
     BytesTy => Some("Bytes"),
     UnitTy => Some("Unit"),
     ArrayTy => Some("Array"),
-    AdtTy(name, _) => Some(name),
+    AdtTy(name, _, _) => Some(name),
     _ => None,
   }
 }
@@ -216,6 +237,8 @@ union TypeExpr {
     mod: Bytes? = None,
     args: [TypeExpr] = [],
     std: Bool = false,
+    // The names of a tuple's members: `(x: I64, y: I64)`.
+    labels: [Bytes] = [],
   ),
   FnType(pos: Pos, params: [TypeExpr], ret: TypeExpr?),
 }
@@ -255,6 +278,9 @@ union StmtNode {
     init: Expr,
     mut: Bool,
     local: Bytes = "",
+    // The value must be a tuple of this many members, `let (a, b) = ...`;
+    // 0 for any other.
+    arity: I64 = 0,
   ),
   // `semi` is false for a block-like expression used as a statement.
   ExprStmt(e: Expr, semi: Bool),

@@ -41,7 +41,10 @@ export type Type =
   | { k: "bytes" }
   | { k: "unit" }
   | { k: "array"; elem: Type }
-  | { k: "adt"; name: string; args: Type[] }
+  // `labels`: the names of a tuple's members, where the type was written
+  // with them. They are no part of the type: two tuples are one type
+  // whatever the names.
+  | { k: "adt"; name: string; args: Type[]; labels?: string[] }
   | { k: "fn"; params: Type[]; ret: Type }
   | { k: "param"; name: string }
   | { k: "meta"; id: number; sol?: Type; div?: boolean };
@@ -64,7 +67,12 @@ export function subst(t: Type, env: Map<string, Type>): Type {
   if (t.k === "param") return env.get(t.name) ?? t;
   if (t.k === "array") return { k: "array", elem: subst(t.elem, env) };
   if (t.k === "adt") {
-    return { k: "adt", name: t.name, args: t.args.map((a) => subst(a, env)) };
+    return {
+      k: "adt",
+      name: t.name,
+      args: t.args.map((a) => subst(a, env)),
+      labels: t.labels,
+    };
   }
   if (t.k === "fn") {
     return {
@@ -80,6 +88,16 @@ export function bind(params: string[], args: Type[]): Map<string, Type> {
   const env = new Map<string, Type>();
   for (let i = 0; i < params.length; i++) env.set(params[i], args[i]);
   return env;
+}
+
+// A tuple of n members is the struct `core.Tuple`n, with fields `_0`, `_1`
+// and so on, for n from 2 to 8.
+export const MAX_TUPLE = 8;
+export function isTupleName(name: string): boolean {
+  return name.length === 11 && name.startsWith("core.Tuple");
+}
+export function isTuple(t: Type): boolean {
+  return t.k === "adt" && isTupleName(t.name);
 }
 
 export function showType(t: Type): string {
@@ -108,6 +126,9 @@ export function showType(t: Type): string {
       if (t.name === "core.Map") {
         return "[" + showType(t.args[0]) + ": " + showType(t.args[1]) + "]";
       }
+      if (isTupleName(t.name)) {
+        return "(" + t.args.map(showType).join(", ") + ")";
+      }
       if (t.args.length === 0) return name;
       return name + "<" + t.args.map(showType).join(", ") + ">";
     }
@@ -133,6 +154,8 @@ export type TypeExpr =
     mod?: string;
     args: TypeExpr[];
     std?: boolean;
+    // The names of a tuple's members: `(x: I64, y: I64)`.
+    labels?: string[];
   }
   | { k: "fn"; pos: Pos; params: TypeExpr[]; ret?: TypeExpr };
 
@@ -169,6 +192,8 @@ export type Stmt =
     init: Expr;
     mut: boolean; // `var` rather than `let`
     local?: string; // set by the checker
+    // The value must be a tuple of this many members: `let (a, b) = ...`.
+    arity?: number;
   }
   // `semi` is false for a block-like expression used as a statement.
   | { k: "expr"; pos: Pos; e: Expr; semi: boolean };
@@ -247,6 +272,8 @@ export type Expr =
       fields: FieldInit[];
       written?: TypeExpr[];
       adt?: string;
+      // A tuple, whose struct is core's whatever the file declares.
+      std?: boolean;
     }
     // `e.name`: a record field or, when `fn` is set by the checker, the
     // function `name` of module `e` used as a value, or when `global` is,

@@ -53,9 +53,10 @@ export function dump(program: Program): string {
   function type(t: TypeExpr, depth: number, label: string) {
     if (t.k === "name") {
       const std = t.std ? " std" : "";
+      const labels = t.labels ? " labels=" + t.labels.join(",") : "";
       line(
         depth,
-        label + "name " + at(t.pos) + " " + path(t.mod, t.name) + std,
+        label + "name " + at(t.pos) + " " + path(t.mod, t.name) + std + labels,
       );
       for (const a of t.args) type(a, depth + 1, "");
     } else {
@@ -112,7 +113,8 @@ export function dump(program: Program): string {
       const word = s.mut ? " var" : " let";
       line(
         depth,
-        "let " + at(s.pos) + " " + s.name + word + note("local", s.local),
+        "let " + at(s.pos) + " " + s.name + word + note("local", s.local) +
+          (s.arity !== undefined ? " arity=" + s.arity : ""),
       );
       if (s.ann !== undefined) type(s.ann, depth + 1, "ann: ");
       expr(s.init, depth + 1, "init: ");

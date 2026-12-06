@@ -1,0 +1,1 @@
+err_tuple_assign.tsugi:5:5: error: a member of a tuple cannot be assigned to

@@ -78,6 +78,42 @@ struct Parser {
   program: ast.Program,
   i: I64 = 0,
   quiet: I64 = 0,
+  // Counts the hidden variables made for tuples.
+  temps: I64 = 0,
+}
+
+// `let (a, (b, _)) = value`: the names in the parentheses. One name, or
+// `parts` when it is a tuple of them.
+struct Names { pos: ast.Pos, name: Bytes = "", parts: [Names] = [] }
+
+fn isTupleExpr(e: ast.Expr): Bool {
+  match e.node {
+    ast.CtorExpr(name: name, std: std) => std && name.startsWith("Tuple"),
+    _ => false,
+  }
+}
+
+fn member(of: Bytes, n: I64, pos: ast.Pos): ast.Expr {
+  let e = expression(pos, ast.VarExpr(name: of))
+  expression(pos, ast.FieldExpr(e: e, name: "_" ++ n.text(), namePos: pos))
+}
+
+// What a tuple of `n` members, of which `labels` are named, must be.
+fn tupleShape(pos: ast.Pos, n: I64, labels: [Bytes]) {
+  if labels.count > 0 && labels.count < n {
+    ast.fail(pos, "name every member of a tuple or none")
+  }
+  if n < 2 { ast.fail(pos, "a tuple has two or more members") }
+  if n > ast.maxTuple {
+    ast.fail(pos, "a tuple has at most " ++ ast.maxTuple.text() ++ " members")
+  }
+  for k in 0 ..< labels.count {
+    for j in 0 ..< k {
+      if labels[j] == labels[k] {
+        ast.fail(pos, "member `" ++ labels[k] ++ "` is named twice")
+      }
+    }
+  }
 }
 
 extend Parser {
@@ -226,8 +262,16 @@ extend Parser {
       if j < 0 || !.opAt(j, "]") { return -1 }
       j += 1
     } else if .opAt(j, "(") {
-      j = .typeEnd(j + 1)
-      if j < 0 || !.opAt(j, ")") { return -1 }
+      // One type in parentheses, or the members of a tuple.
+      j += 1
+      while !.opAt(j, ")") {
+        if .toks[j].kind == lexer.Lower && .opAt(j + 1, ":") { j += 2 }
+        j = .typeEnd(j)
+        if j < 0 { return -1 }
+        if !.opAt(j, ",") { break }
+        j += 1
+      }
+      if !.opAt(j, ")") { return -1 }
       j += 1
     } else if .toks[j].kind == lexer.Kw && .toks[j].text == "fn" {
       if !.opAt(j + 1, "(") { return -1 }
@@ -300,11 +344,28 @@ extend Parser {
       .op("]")
       return ast.NamedType(pos: pos, name: "Array", args: [first])
     }
-    // Parentheses group: `(fn(I64): I64)?`.
-    if .accept("(") {
-      let t = .typeExpr()
+    // Parentheses group, `(fn(I64): I64)?`, and with two types or more
+    // they make a tuple: `(I64, Bytes)`, `(name: Bytes, value: I64)`.
+    if .isOp("(") {
+      let pos = .next().pos
+      let labels: [Bytes] = []
+      let args: [ast.TypeExpr] = []
+      while !.isOp(")") {
+        if let l = .fieldLabel() { labels.push(l) }
+        args.push(.typeExpr())
+        if !.accept(",") { break }
+      }
       .op(")")
-      return t
+      if args.count == 0 { return ast.NamedType(pos: pos, name: "Unit") }
+      if args.count == 1 && labels.count == 0 { return args[0] }
+      tupleShape(pos, args.count, labels)
+      return ast.NamedType(
+        pos: pos,
+        name: "Tuple" ++ args.count.text(),
+        args: args,
+        std: true,
+        labels: labels,
+      )
     }
     if .isKw("fn") {
       let pos = .next().pos
@@ -671,6 +732,17 @@ extend Parser {
     let stmts: [ast.Stmt] = []
     var tail: ast.Expr? = None
     while !.isOp("}") {
+      if (.isKw("let") || .isKw("var")) && .opAt(.i + 1, "(") {
+        // `let (a, b) = pair` names the members of a tuple.
+        let mut = .next().text == "var"
+        let to = .names()
+        let ann = if .accept(":") { Some(.typeExpr()) } else { None }
+        .op("=")
+        let init = .expr()
+        .end()
+        .letTuple(to, init, ann, mut, stmts)
+        continue
+      }
       if .isKw("let") || .isKw("var") {
         let d = .letDecl()
         let node = ast.LetStmt(
@@ -704,10 +776,14 @@ extend Parser {
         e = expression(e.pos, ast.AssignExpr(target: e, value: value))
       } else if .isOp("=") {
         let eq = .next()
-        if !assignable(e, true) {
-          ast.fail(eq.pos, notAssignable)
+        if isTupleExpr(e) {
+          e = .assignTuple(e, .expr())
+        } else {
+          if !assignable(e, true) {
+            ast.fail(eq.pos, notAssignable)
+          }
+          e = expression(e.pos, ast.AssignExpr(target: e, value: .expr()))
         }
-        e = expression(e.pos, ast.AssignExpr(target: e, value: .expr()))
       }
       // The last expression of a block, with nothing after it, is the
       // block's value. Any other is a statement, ended by `;` or its line.
@@ -734,6 +810,92 @@ extend Parser {
   fn expr(self): ast.Expr { .binary(0) }
 
   // At `name:`, consumes it and returns the name.
+  // `(a, b) = value`: the value is made first, and then each of its
+  // members is assigned, so `(x, y) = (y, x)` swaps the two.
+  fn assignTuple(self, target: ast.Expr, value: ast.Expr): ast.Expr {
+    let pos = target.pos
+    var args: [ast.Expr] = []
+    match target.node {
+      ast.CtorExpr(args: given, labels: labels) => {
+        if labels.count > 0 {
+          ast.fail(pos, "the tuple that is assigned to has no names")
+        }
+        args = given
+      }
+      _ => {}
+    }
+    let tmp = "%t" ++ .temps.text()
+    .temps += 1
+    let first = ast.LetStmt(
+      name: tmp,
+      ann: None,
+      init: value,
+      mut: false,
+      arity: args.count,
+    )
+    let stmts = [ast.Stmt { pos: pos, node: first }]
+    for n in 0 ..< args.count {
+      let a = args[n]
+      let from = member(tmp, n, a.pos)
+      let skipped = match a.node {
+        ast.VarExpr(name: name) => name == "_",
+        _ => false,
+      }
+      if skipped { continue }
+      if !isTupleExpr(a) && !assignable(a, true) {
+        ast.fail(a.pos, notAssignable)
+      }
+      let e = if isTupleExpr(a) {
+        .assignTuple(a, from)
+      } else {
+        expression(a.pos, ast.AssignExpr(target: a, value: from))
+      }
+      stmts.push(ast.Stmt { pos: a.pos, node: ast.ExprStmt(e: e, semi: true) })
+    }
+    expression(pos, ast.BlockExpr(stmts: stmts, tail: None))
+  }
+
+  fn names(self): Names {
+    if .isOp("(") {
+      let pos = .tok().pos
+      let parts = .list("(", ")", .names)
+      if parts.count < 2 { ast.fail(pos, "a tuple has two or more members") }
+      return Names { pos: pos, parts: parts }
+    }
+    let t = .expect(lexer.Lower, "a variable name")
+    Names { pos: t.pos, name: t.text }
+  }
+
+  fn letTuple(
+    self,
+    to: Names,
+    init: ast.Expr,
+    ann: ast.TypeExpr?,
+    mut: Bool,
+    out: [ast.Stmt],
+  ) {
+    let tmp = "%t" ++ .temps.text()
+    .temps += 1
+    let first = ast.LetStmt(
+      name: tmp,
+      ann: ann,
+      init: init,
+      mut: false,
+      arity: to.parts.count,
+    )
+    out.push(ast.Stmt { pos: to.pos, node: first })
+    for n in 0 ..< to.parts.count {
+      let part = to.parts[n]
+      let from = member(tmp, n, part.pos)
+      if part.parts.count > 0 {
+        .letTuple(part, from, None, mut, out)
+      } else if part.name != "_" {
+        let node = ast.LetStmt(name: part.name, ann: None, init: from, mut: mut)
+        out.push(ast.Stmt { pos: part.pos, node: node })
+      }
+    }
+  }
+
   fn fieldLabel(self): Bytes? {
     if !.isKind(lexer.Lower) || .peek(1).kind != lexer.Op ||
       .peek(1).text != ":" {
@@ -802,8 +964,14 @@ extend Parser {
       if .accept("?") {
         e = expression(e.pos, ast.OptionalExpr(e: e))
       } else if .accept(".") {
-        let f = .expect(lexer.Lower, "a field name")
-        e = expression(e.pos, ast.FieldExpr(e: e, name: f.text, namePos: f.pos))
+        // `t.0` is the first member of a tuple, its field `_0`.
+        let f = if .isKind(lexer.IntLit) {
+          .next()
+        } else {
+          .expect(lexer.Lower, "a field name")
+        }
+        let name = if f.kind == lexer.IntLit { "_" ++ f.text } else { f.text }
+        e = expression(e.pos, ast.FieldExpr(e: e, name: name, namePos: f.pos))
       } else if .isOp("(") {
         let args = .list("(", ")", .expr)
         e = expression(e.pos, ast.CallExpr(callee: e, args: args))
@@ -882,11 +1050,27 @@ extend Parser {
       if .accept(")") {
         return ast.Expr { pos: pos, node: ast.BlockExpr(stmts: [], tail: None) }
       }
+      // With two values or more it is a tuple: `(1, "one")`,
+      // `(name: "tsugi", value: 42)`.
       .quiet += 1
-      let e = .expr()
+      let labels: [Bytes] = []
+      let args: [ast.Expr] = []
+      while !.isOp(")") {
+        if let l = .fieldLabel() { labels.push(l) }
+        args.push(.expr())
+        if !.accept(",") { break }
+      }
       .quiet -= 1
       .op(")")
-      return e
+      if args.count == 1 && labels.count == 0 { return args[0] }
+      tupleShape(pos, args.count, labels)
+      return expression(pos, ast.CtorExpr(
+        name: "Tuple" ++ args.count.text(),
+        mod: None,
+        args: args,
+        labels: labels,
+        std: true,
+      ))
     }
     if .isOp("[") { return .brackets(pos) }
     if .isOp("{") { return .block() }

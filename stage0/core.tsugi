@@ -1134,3 +1134,512 @@ fn parse(s: Bytes): I64 {
   }
   parseDecimal(s, i, neg)
 }
+
+// Tuples. `(A, B)` is `Tuple2<A, B>`, and its members `.0` and `.1` are the
+// fields `_0` and `_1`; so on up to eight. They are printed, compared and
+// hashed member by member.
+
+struct Tuple2<A, B> { _0: A, _1: B }
+
+struct Tuple3<A, B, C> { _0: A, _1: B, _2: C }
+
+struct Tuple4<A, B, C, D> { _0: A, _1: B, _2: C, _3: D }
+
+struct Tuple5<A, B, C, D, E> { _0: A, _1: B, _2: C, _3: D, _4: E }
+
+struct Tuple6<A, B, C, D, E, F> { _0: A, _1: B, _2: C, _3: D, _4: E, _5: F }
+
+struct Tuple7<A, B, C, D, E, F, G> { _0: A, _1: B, _2: C, _3: D, _4: E, _5: F, _6: G }
+
+struct Tuple8<A, B, C, D, E, F, G, H> { _0: A, _1: B, _2: C, _3: D, _4: E, _5: F, _6: G, _7: H }
+
+
+extend Tuple2<
+  A: Printable,
+  B: Printable,
+>: Printable {
+  fn text(self): Bytes {
+    "(" ++ ._0.text() ++ ", " ++
+      ._1.text() ++ ")"
+  }
+}
+
+extend Tuple2<
+  A: Equatable,
+  B: Equatable,
+>: Equatable {
+  fn equals(self, b: Tuple2<A, B>): Bool {
+    ._0 == b._0 &&
+      ._1 == b._1
+  }
+}
+
+extend Tuple2<
+  A: Comparable,
+  B: Comparable,
+>: Comparable {
+  fn less(self, b: Tuple2<A, B>): Bool {
+    if ._0 < b._0 { return true }
+    if b._0 < ._0 { return false }
+    ._1 < b._1
+  }
+}
+
+extend Tuple2<
+  A: Hashable,
+  B: Hashable,
+>: Hashable {
+  fn hash(self): I64 {
+    var h = 2
+    h = (h + ._0.hash()) * 0x100000001b3
+    h = (h + ._1.hash()) * 0x100000001b3
+    h
+  }
+}
+
+extend Tuple3<
+  A: Printable,
+  B: Printable,
+  C: Printable,
+>: Printable {
+  fn text(self): Bytes {
+    "(" ++ ._0.text() ++ ", " ++
+      ._1.text() ++ ", " ++
+      ._2.text() ++ ")"
+  }
+}
+
+extend Tuple3<
+  A: Equatable,
+  B: Equatable,
+  C: Equatable,
+>: Equatable {
+  fn equals(self, b: Tuple3<A, B, C>): Bool {
+    ._0 == b._0 &&
+      ._1 == b._1 &&
+      ._2 == b._2
+  }
+}
+
+extend Tuple3<
+  A: Comparable,
+  B: Comparable,
+  C: Comparable,
+>: Comparable {
+  fn less(self, b: Tuple3<A, B, C>): Bool {
+    if ._0 < b._0 { return true }
+    if b._0 < ._0 { return false }
+    if ._1 < b._1 { return true }
+    if b._1 < ._1 { return false }
+    ._2 < b._2
+  }
+}
+
+extend Tuple3<
+  A: Hashable,
+  B: Hashable,
+  C: Hashable,
+>: Hashable {
+  fn hash(self): I64 {
+    var h = 3
+    h = (h + ._0.hash()) * 0x100000001b3
+    h = (h + ._1.hash()) * 0x100000001b3
+    h = (h + ._2.hash()) * 0x100000001b3
+    h
+  }
+}
+
+extend Tuple4<
+  A: Printable,
+  B: Printable,
+  C: Printable,
+  D: Printable,
+>: Printable {
+  fn text(self): Bytes {
+    "(" ++ ._0.text() ++ ", " ++
+      ._1.text() ++ ", " ++
+      ._2.text() ++ ", " ++
+      ._3.text() ++ ")"
+  }
+}
+
+extend Tuple4<
+  A: Equatable,
+  B: Equatable,
+  C: Equatable,
+  D: Equatable,
+>: Equatable {
+  fn equals(self, b: Tuple4<A, B, C, D>): Bool {
+    ._0 == b._0 &&
+      ._1 == b._1 &&
+      ._2 == b._2 &&
+      ._3 == b._3
+  }
+}
+
+extend Tuple4<
+  A: Comparable,
+  B: Comparable,
+  C: Comparable,
+  D: Comparable,
+>: Comparable {
+  fn less(self, b: Tuple4<A, B, C, D>): Bool {
+    if ._0 < b._0 { return true }
+    if b._0 < ._0 { return false }
+    if ._1 < b._1 { return true }
+    if b._1 < ._1 { return false }
+    if ._2 < b._2 { return true }
+    if b._2 < ._2 { return false }
+    ._3 < b._3
+  }
+}
+
+extend Tuple4<
+  A: Hashable,
+  B: Hashable,
+  C: Hashable,
+  D: Hashable,
+>: Hashable {
+  fn hash(self): I64 {
+    var h = 4
+    h = (h + ._0.hash()) * 0x100000001b3
+    h = (h + ._1.hash()) * 0x100000001b3
+    h = (h + ._2.hash()) * 0x100000001b3
+    h = (h + ._3.hash()) * 0x100000001b3
+    h
+  }
+}
+
+extend Tuple5<
+  A: Printable,
+  B: Printable,
+  C: Printable,
+  D: Printable,
+  E: Printable,
+>: Printable {
+  fn text(self): Bytes {
+    "(" ++ ._0.text() ++ ", " ++
+      ._1.text() ++ ", " ++
+      ._2.text() ++ ", " ++
+      ._3.text() ++ ", " ++
+      ._4.text() ++ ")"
+  }
+}
+
+extend Tuple5<
+  A: Equatable,
+  B: Equatable,
+  C: Equatable,
+  D: Equatable,
+  E: Equatable,
+>: Equatable {
+  fn equals(self, b: Tuple5<A, B, C, D, E>): Bool {
+    ._0 == b._0 &&
+      ._1 == b._1 &&
+      ._2 == b._2 &&
+      ._3 == b._3 &&
+      ._4 == b._4
+  }
+}
+
+extend Tuple5<
+  A: Comparable,
+  B: Comparable,
+  C: Comparable,
+  D: Comparable,
+  E: Comparable,
+>: Comparable {
+  fn less(self, b: Tuple5<A, B, C, D, E>): Bool {
+    if ._0 < b._0 { return true }
+    if b._0 < ._0 { return false }
+    if ._1 < b._1 { return true }
+    if b._1 < ._1 { return false }
+    if ._2 < b._2 { return true }
+    if b._2 < ._2 { return false }
+    if ._3 < b._3 { return true }
+    if b._3 < ._3 { return false }
+    ._4 < b._4
+  }
+}
+
+extend Tuple5<
+  A: Hashable,
+  B: Hashable,
+  C: Hashable,
+  D: Hashable,
+  E: Hashable,
+>: Hashable {
+  fn hash(self): I64 {
+    var h = 5
+    h = (h + ._0.hash()) * 0x100000001b3
+    h = (h + ._1.hash()) * 0x100000001b3
+    h = (h + ._2.hash()) * 0x100000001b3
+    h = (h + ._3.hash()) * 0x100000001b3
+    h = (h + ._4.hash()) * 0x100000001b3
+    h
+  }
+}
+
+extend Tuple6<
+  A: Printable,
+  B: Printable,
+  C: Printable,
+  D: Printable,
+  E: Printable,
+  F: Printable,
+>: Printable {
+  fn text(self): Bytes {
+    "(" ++ ._0.text() ++ ", " ++
+      ._1.text() ++ ", " ++
+      ._2.text() ++ ", " ++
+      ._3.text() ++ ", " ++
+      ._4.text() ++ ", " ++
+      ._5.text() ++ ")"
+  }
+}
+
+extend Tuple6<
+  A: Equatable,
+  B: Equatable,
+  C: Equatable,
+  D: Equatable,
+  E: Equatable,
+  F: Equatable,
+>: Equatable {
+  fn equals(self, b: Tuple6<A, B, C, D, E, F>): Bool {
+    ._0 == b._0 &&
+      ._1 == b._1 &&
+      ._2 == b._2 &&
+      ._3 == b._3 &&
+      ._4 == b._4 &&
+      ._5 == b._5
+  }
+}
+
+extend Tuple6<
+  A: Comparable,
+  B: Comparable,
+  C: Comparable,
+  D: Comparable,
+  E: Comparable,
+  F: Comparable,
+>: Comparable {
+  fn less(self, b: Tuple6<A, B, C, D, E, F>): Bool {
+    if ._0 < b._0 { return true }
+    if b._0 < ._0 { return false }
+    if ._1 < b._1 { return true }
+    if b._1 < ._1 { return false }
+    if ._2 < b._2 { return true }
+    if b._2 < ._2 { return false }
+    if ._3 < b._3 { return true }
+    if b._3 < ._3 { return false }
+    if ._4 < b._4 { return true }
+    if b._4 < ._4 { return false }
+    ._5 < b._5
+  }
+}
+
+extend Tuple6<
+  A: Hashable,
+  B: Hashable,
+  C: Hashable,
+  D: Hashable,
+  E: Hashable,
+  F: Hashable,
+>: Hashable {
+  fn hash(self): I64 {
+    var h = 6
+    h = (h + ._0.hash()) * 0x100000001b3
+    h = (h + ._1.hash()) * 0x100000001b3
+    h = (h + ._2.hash()) * 0x100000001b3
+    h = (h + ._3.hash()) * 0x100000001b3
+    h = (h + ._4.hash()) * 0x100000001b3
+    h = (h + ._5.hash()) * 0x100000001b3
+    h
+  }
+}
+
+extend Tuple7<
+  A: Printable,
+  B: Printable,
+  C: Printable,
+  D: Printable,
+  E: Printable,
+  F: Printable,
+  G: Printable,
+>: Printable {
+  fn text(self): Bytes {
+    "(" ++ ._0.text() ++ ", " ++
+      ._1.text() ++ ", " ++
+      ._2.text() ++ ", " ++
+      ._3.text() ++ ", " ++
+      ._4.text() ++ ", " ++
+      ._5.text() ++ ", " ++
+      ._6.text() ++ ")"
+  }
+}
+
+extend Tuple7<
+  A: Equatable,
+  B: Equatable,
+  C: Equatable,
+  D: Equatable,
+  E: Equatable,
+  F: Equatable,
+  G: Equatable,
+>: Equatable {
+  fn equals(self, b: Tuple7<A, B, C, D, E, F, G>): Bool {
+    ._0 == b._0 &&
+      ._1 == b._1 &&
+      ._2 == b._2 &&
+      ._3 == b._3 &&
+      ._4 == b._4 &&
+      ._5 == b._5 &&
+      ._6 == b._6
+  }
+}
+
+extend Tuple7<
+  A: Comparable,
+  B: Comparable,
+  C: Comparable,
+  D: Comparable,
+  E: Comparable,
+  F: Comparable,
+  G: Comparable,
+>: Comparable {
+  fn less(self, b: Tuple7<A, B, C, D, E, F, G>): Bool {
+    if ._0 < b._0 { return true }
+    if b._0 < ._0 { return false }
+    if ._1 < b._1 { return true }
+    if b._1 < ._1 { return false }
+    if ._2 < b._2 { return true }
+    if b._2 < ._2 { return false }
+    if ._3 < b._3 { return true }
+    if b._3 < ._3 { return false }
+    if ._4 < b._4 { return true }
+    if b._4 < ._4 { return false }
+    if ._5 < b._5 { return true }
+    if b._5 < ._5 { return false }
+    ._6 < b._6
+  }
+}
+
+extend Tuple7<
+  A: Hashable,
+  B: Hashable,
+  C: Hashable,
+  D: Hashable,
+  E: Hashable,
+  F: Hashable,
+  G: Hashable,
+>: Hashable {
+  fn hash(self): I64 {
+    var h = 7
+    h = (h + ._0.hash()) * 0x100000001b3
+    h = (h + ._1.hash()) * 0x100000001b3
+    h = (h + ._2.hash()) * 0x100000001b3
+    h = (h + ._3.hash()) * 0x100000001b3
+    h = (h + ._4.hash()) * 0x100000001b3
+    h = (h + ._5.hash()) * 0x100000001b3
+    h = (h + ._6.hash()) * 0x100000001b3
+    h
+  }
+}
+
+extend Tuple8<
+  A: Printable,
+  B: Printable,
+  C: Printable,
+  D: Printable,
+  E: Printable,
+  F: Printable,
+  G: Printable,
+  H: Printable,
+>: Printable {
+  fn text(self): Bytes {
+    "(" ++ ._0.text() ++ ", " ++
+      ._1.text() ++ ", " ++
+      ._2.text() ++ ", " ++
+      ._3.text() ++ ", " ++
+      ._4.text() ++ ", " ++
+      ._5.text() ++ ", " ++
+      ._6.text() ++ ", " ++
+      ._7.text() ++ ")"
+  }
+}
+
+extend Tuple8<
+  A: Equatable,
+  B: Equatable,
+  C: Equatable,
+  D: Equatable,
+  E: Equatable,
+  F: Equatable,
+  G: Equatable,
+  H: Equatable,
+>: Equatable {
+  fn equals(self, b: Tuple8<A, B, C, D, E, F, G, H>): Bool {
+    ._0 == b._0 &&
+      ._1 == b._1 &&
+      ._2 == b._2 &&
+      ._3 == b._3 &&
+      ._4 == b._4 &&
+      ._5 == b._5 &&
+      ._6 == b._6 &&
+      ._7 == b._7
+  }
+}
+
+extend Tuple8<
+  A: Comparable,
+  B: Comparable,
+  C: Comparable,
+  D: Comparable,
+  E: Comparable,
+  F: Comparable,
+  G: Comparable,
+  H: Comparable,
+>: Comparable {
+  fn less(self, b: Tuple8<A, B, C, D, E, F, G, H>): Bool {
+    if ._0 < b._0 { return true }
+    if b._0 < ._0 { return false }
+    if ._1 < b._1 { return true }
+    if b._1 < ._1 { return false }
+    if ._2 < b._2 { return true }
+    if b._2 < ._2 { return false }
+    if ._3 < b._3 { return true }
+    if b._3 < ._3 { return false }
+    if ._4 < b._4 { return true }
+    if b._4 < ._4 { return false }
+    if ._5 < b._5 { return true }
+    if b._5 < ._5 { return false }
+    if ._6 < b._6 { return true }
+    if b._6 < ._6 { return false }
+    ._7 < b._7
+  }
+}
+
+extend Tuple8<
+  A: Hashable,
+  B: Hashable,
+  C: Hashable,
+  D: Hashable,
+  E: Hashable,
+  F: Hashable,
+  G: Hashable,
+  H: Hashable,
+>: Hashable {
+  fn hash(self): I64 {
+    var h = 8
+    h = (h + ._0.hash()) * 0x100000001b3
+    h = (h + ._1.hash()) * 0x100000001b3
+    h = (h + ._2.hash()) * 0x100000001b3
+    h = (h + ._3.hash()) * 0x100000001b3
+    h = (h + ._4.hash()) * 0x100000001b3
+    h = (h + ._5.hash()) * 0x100000001b3
+    h = (h + ._6.hash()) * 0x100000001b3
+    h = (h + ._7.hash()) * 0x100000001b3
+    h
+  }
+}

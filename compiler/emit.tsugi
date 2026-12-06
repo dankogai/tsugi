@@ -79,7 +79,7 @@ fn depth(t: ast.Type): I64 {
   var d = 0
   match t {
     ast.ArrayTy(elem) => { d = depth(elem) }
-    ast.AdtTy(_, args) => {
+    ast.AdtTy(_, args, _) => {
       for a in args { d = larger(d, depth(a)) }
     }
     ast.FnTy(params, ret) => {
@@ -100,7 +100,7 @@ fn mangle(t: ast.Type): Bytes {
     ast.BytesTy => "Bytes",
     ast.ArrayTy(elem) => "Array<" ++ mangle(elem) ++ ">",
     ast.UnitTy => "Unit",
-    ast.AdtTy(name, args) => name ++ mangleArgs(args),
+    ast.AdtTy(name, args, _) => name ++ mangleArgs(args),
     ast.FnTy(params, ret) => {
       "fn<" ++ "|".join(mangleAll(params)) ++ ":" ++ mangle(ret) ++ ">"
     }
@@ -126,14 +126,14 @@ fn isRef(t: ast.Type): Bool {
 // The parts of a type of a known sort.
 fn adtName(t: ast.Type): Bytes {
   match t {
-    ast.AdtTy(name, _) => name,
+    ast.AdtTy(name, _, _) => name,
     _ => bug("not a struct or union"),
   }
 }
 
 fn adtArgs(t: ast.Type): [ast.Type] {
   match t {
-    ast.AdtTy(_, args) => args,
+    ast.AdtTy(_, args, _) => args,
     _ => bug("not a struct or union"),
   }
 }
@@ -307,7 +307,7 @@ extend Emitter {
       let key = check.implKey(method.forTrait, ast.sure(ast.typeHead(mine)))
       let impl = ast.sure(.info.impls[key])
       let given: [ast.Type] = match mine {
-        ast.AdtTy(_, args) => args,
+        ast.AdtTy(_, args, _) => args,
         ast.ArrayTy(elem) => [elem],
         _ => [],
       }

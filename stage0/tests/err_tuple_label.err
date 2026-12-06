@@ -1,0 +1,1 @@
+err_tuple_label.tsugi:4:20: error: `(Int64, Int64)` has no member `c`

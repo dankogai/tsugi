@@ -68,9 +68,15 @@ fn traitRef(r: ast.TraitRef): Bytes { path(r.mod, r.name) ++ " " ++ at(r.pos) }
 
 fn typeExpr(t: ast.TypeExpr, depth: I64, label: Bytes) {
   match t {
-    ast.NamedType(pos, name, mod, args, std) => {
+    ast.NamedType(pos, name, mod, args, std, labels) => {
       let mark = if std { " std" } else { "" }
-      line(depth, label ++ "name " ++ at(pos) ++ " " ++ path(mod, name) ++ mark)
+      let names = if labels.count > 0 {
+        " labels=" ++ ",".join(labels)
+      } else {
+        ""
+      }
+      line(depth, label ++ "name " ++ at(pos) ++ " " ++ path(mod, name) ++
+        mark ++ names)
       for a in args { typeExpr(a, depth + 1, "") }
     }
     ast.FnType(pos, params, ret) => {
@@ -120,10 +126,11 @@ fn pattern(p: ast.Pattern, depth: I64, label: Bytes) {
 
 fn stmt(s: ast.Stmt, depth: I64) {
   match s.node {
-    ast.LetStmt(name, ann, init, mut, local) => {
+    ast.LetStmt(name, ann, init, mut, local, arity) => {
       let word = if mut { " var" } else { " let" }
+      let many = if arity > 0 { " arity=" ++ arity.text() } else { "" }
       line(depth, "let " ++ at(s.pos) ++ " " ++ name ++ word ++
-        noted("local", local))
+        noted("local", local) ++ many)
       if let a = ann { typeExpr(a, depth + 1, "ann: ") }
       expr(init, depth + 1, "init: ")
     }

@@ -11,10 +11,12 @@ import {
   type ImplDecl,
   type LambdaParam,
   type MapEntry,
+  MAX_TUPLE,
   type MethodSig,
   type Module,
   type Param,
   type Pattern,
+  type Pos,
   type Program,
   qualify,
   type Stmt,
@@ -171,8 +173,16 @@ export function parse(toks: Tok[], modName: string): Program {
       if (j < 0 || !isOp(j, "]")) return -1;
       j++;
     } else if (isOp(j, "(")) {
-      j = typeEnd(j + 1);
-      if (j < 0 || !isOp(j, ")")) return -1;
+      // One type in parentheses, or the members of a tuple.
+      j++;
+      while (!isOp(j, ")")) {
+        if (toks[j].k === "lower" && isOp(j + 1, ":")) j += 2;
+        j = typeEnd(j);
+        if (j < 0) return -1;
+        if (!isOp(j, ",")) break;
+        j++;
+      }
+      if (!isOp(j, ")")) return -1;
       j++;
     } else if (toks[j].k === "kw" && toks[j].text === "fn") {
       if (!isOp(j + 1, "(")) return -1;
@@ -241,11 +251,30 @@ export function parse(toks: Tok[], modName: string): Program {
       op("]");
       return { k: "name", pos, name: "Array", args: [first] };
     }
-    // Parentheses group: `(fn(I64): I64)?`.
-    if (accept("(")) {
-      const t = typeExpr();
+    // Parentheses group, `(fn(I64): I64)?`, and with two types or more
+    // they make a tuple: `(I64, Bytes)`, `(name: Bytes, value: I64)`.
+    if (at("op", "(")) {
+      const pos = toks[i++].pos;
+      const labels: string[] = [];
+      const args: TypeExpr[] = [];
+      while (!at("op", ")")) {
+        const l = fieldLabel();
+        if (l !== undefined) labels.push(l);
+        args.push(typeExpr());
+        if (!accept(",")) break;
+      }
       op(")");
-      return t;
+      if (args.length === 0) return { k: "name", pos, name: "Unit", args };
+      if (args.length === 1 && labels.length === 0) return args[0];
+      tupleShape(pos, args.length, labels);
+      return {
+        k: "name",
+        pos,
+        name: "Tuple" + args.length,
+        args,
+        std: true,
+        labels: labels.length > 0 ? labels : undefined,
+      };
     }
     if (at("kw", "fn")) {
       const pos = toks[i++].pos;
@@ -566,6 +595,20 @@ export function parse(toks: Tok[], modName: string): Program {
     const stmts: Stmt[] = [];
     let tail: Expr | undefined = undefined;
     while (!at("op", "}")) {
+      if (
+        (at("kw", "let") || at("kw", "var")) && toks[i + 1].k === "op" &&
+        toks[i + 1].text === "("
+      ) {
+        // `let (a, b) = pair` names the members of a tuple.
+        const mut = toks[i++].text === "var";
+        const to = names();
+        const ann = accept(":") ? typeExpr() : undefined;
+        op("=");
+        const init = expr();
+        end();
+        letTuple(to, init, ann, mut, stmts);
+        continue;
+      }
       if (at("kw", "let") || at("kw", "var")) {
         const d = letDecl();
         stmts.push({
@@ -602,13 +645,19 @@ export function parse(toks: Tok[], modName: string): Program {
         e = { k: "assign", pos: e.pos, target: e, value };
       } else if (at("op", "=")) {
         const eq = toks[i++];
-        if (
-          e.k !== "var" && e.k !== "index" && e.k !== "field" &&
-          e.k !== "static"
-        ) {
-          fail(eq.pos, "only a variable, element or field can be assigned to");
+        if (isTupleExpr(e)) e = assignTuple(e, expr());
+        else {
+          if (
+            e.k !== "var" && e.k !== "index" && e.k !== "field" &&
+            e.k !== "static"
+          ) {
+            fail(
+              eq.pos,
+              "only a variable, element or field can be assigned to",
+            );
+          }
+          e = { k: "assign", pos: e.pos, target: e, value: expr() };
         }
-        e = { k: "assign", pos: e.pos, target: e, value: expr() };
       }
       // The last expression of a block, with nothing after it, is the
       // block's value. Any other is a statement, ended by `;` or its line.
@@ -637,6 +686,113 @@ export function parse(toks: Tok[], modName: string): Program {
   }
 
   // At `name:`, consumes it and returns the name.
+  // Counts the hidden variables made for tuples.
+  let temps = 0;
+
+  // What a tuple of `n` members, of which `labels` are named, must be.
+  function tupleShape(pos: Pos, n: number, labels: string[]) {
+    if (labels.length > 0 && labels.length < n) {
+      fail(pos, "name every member of a tuple or none");
+    }
+    if (n < 2) fail(pos, "a tuple has two or more members");
+    if (n > MAX_TUPLE) {
+      fail(pos, "a tuple has at most " + MAX_TUPLE + " members");
+    }
+    for (const [k, l] of labels.entries()) {
+      if (labels.indexOf(l) !== k) {
+        fail(pos, "member `" + l + "` is named twice");
+      }
+    }
+  }
+  function isTupleExpr(e: Expr): boolean {
+    return e.k === "ctor" && e.std === true && e.name.startsWith("Tuple");
+  }
+  function member(of: string, n: number, pos: Pos): Expr {
+    const e: Expr = { k: "var", pos, name: of };
+    return { k: "field", pos, e, name: "_" + n, namePos: pos };
+  }
+
+  // `(a, b) = value`: the value is made first, and then each of its
+  // members is assigned, so `(x, y) = (y, x)` swaps the two.
+  function assignTuple(target: Expr, value: Expr): Expr {
+    if (target.k !== "ctor") throw new Error("not a tuple");
+    const pos = target.pos;
+    if (target.labels !== undefined) {
+      fail(pos, "the tuple that is assigned to has no names");
+    }
+    const tmp = "%t" + temps++;
+    const stmts: Stmt[] = [
+      {
+        k: "let",
+        pos,
+        name: tmp,
+        init: value,
+        mut: false,
+        arity: target.args.length,
+      },
+    ];
+    for (const [n, a] of target.args.entries()) {
+      const from = member(tmp, n, a.pos);
+      if (a.k === "var" && a.name === "_") continue;
+      if (
+        !isTupleExpr(a) && a.k !== "var" && a.k !== "index" &&
+        a.k !== "field" && a.k !== "static"
+      ) {
+        fail(a.pos, "only a variable, element or field can be assigned to");
+      }
+      const e: Expr = isTupleExpr(a)
+        ? assignTuple(a, from)
+        : { k: "assign", pos: a.pos, target: a, value: from };
+      stmts.push({ k: "expr", pos: a.pos, e, semi: true });
+    }
+    return { k: "block", pos, stmts };
+  }
+
+  // `let (a, (b, _)) = value`: the names in the parentheses.
+  type Names = { pos: Pos; name?: string; parts?: Names[] };
+  function names(): Names {
+    if (at("op", "(")) {
+      const pos = toks[i].pos;
+      const parts = list("(", ")", names);
+      if (parts.length < 2) fail(pos, "a tuple has two or more members");
+      return { pos, parts };
+    }
+    const t = expect("lower", undefined, "a variable name");
+    return { pos: t.pos, name: t.text };
+  }
+  function letTuple(
+    to: Names,
+    init: Expr,
+    ann: TypeExpr | undefined,
+    mut: boolean,
+    out: Stmt[],
+  ) {
+    const tmp = "%t" + temps++;
+    const arity = to.parts!.length;
+    out.push({
+      k: "let",
+      pos: to.pos,
+      name: tmp,
+      ann,
+      init,
+      mut: false,
+      arity,
+    });
+    for (const [n, part] of to.parts!.entries()) {
+      const from = member(tmp, n, part.pos);
+      if (part.parts !== undefined) letTuple(part, from, undefined, mut, out);
+      else if (part.name !== "_") {
+        out.push({
+          k: "let",
+          pos: part.pos,
+          name: part.name!,
+          init: from,
+          mut,
+        });
+      }
+    }
+  }
+
   function fieldLabel(): string | undefined {
     if (
       toks[i].k !== "lower" || toks[i + 1].k !== "op" ||
@@ -715,8 +871,12 @@ export function parse(toks: Tok[], modName: string): Program {
       // `T?` is a type: the Option of the type before it.
       if (accept("?")) e = { k: "optional", pos: e.pos, e };
       else if (accept(".")) {
-        const f = expect("lower", undefined, "a field name");
-        e = { k: "field", pos: e.pos, e, name: f.text, namePos: f.pos };
+        // `t.0` is the first member of a tuple, its field `_0`.
+        const f = at("int")
+          ? toks[i++]
+          : expect("lower", undefined, "a field name");
+        const name = f.k === "int" ? "_" + f.text : f.text;
+        e = { k: "field", pos: e.pos, e, name, namePos: f.pos };
       } else if (at("op", "(")) {
         e = { k: "call", pos: e.pos, callee: e, args: list("(", ")", expr) };
       } else {
@@ -849,11 +1009,29 @@ export function parse(toks: Tok[], modName: string): Program {
       const pos = toks[i++].pos;
       // `()` is the value of type Unit: a block with nothing in it.
       if (accept(")")) return { k: "block", pos, stmts: [] };
+      // With two values or more it is a tuple: `(1, "one")`,
+      // `(name: "tsugi", value: 42)`.
       quiet++;
-      const e = expr();
+      const labels: string[] = [];
+      const args: Expr[] = [];
+      while (!at("op", ")")) {
+        const l = fieldLabel();
+        if (l !== undefined) labels.push(l);
+        args.push(expr());
+        if (!accept(",")) break;
+      }
       quiet--;
       op(")");
-      return e;
+      if (args.length === 1 && labels.length === 0) return args[0];
+      tupleShape(pos, args.length, labels);
+      return {
+        k: "ctor",
+        pos,
+        name: "Tuple" + args.length,
+        args,
+        labels: labels.length > 0 ? labels : undefined,
+        std: true,
+      };
     }
     if (at("op", "[")) {
       // `[a, b]` is an array; `[k: v, k: v]` and the empty `[:]` are maps.

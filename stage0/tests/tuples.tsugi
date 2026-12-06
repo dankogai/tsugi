@@ -1,0 +1,60 @@
+// Tuples: `(a, b)` is a value of the type `(A, B)`, its members `.0` and
+// `.1`, or the names they were given.
+fn divmod(a: I64, b: I64): (q: I64, r: I64) { (a / b, a % b) }
+
+fn first<A, B>(p: (A, B)): A { p.0 }
+
+typealias Entry = (name: Bytes, value: I64)
+
+struct Holder { at: (I64, I64), all: [(Bytes, I64)] = [] }
+
+fn main() {
+  let t = (1, "one", 2.5)
+  say(t.0)
+  say(t.1)
+  say(t.2)
+  say(t)
+  let named = (name: "tsugi", value: 42)
+  say(named.value)
+  say(named.name)
+  say(named.1)
+  say((name: "tsugi", value: 42).value)
+  var x = 1
+  var y = 2
+  (x, y) = (y, x)
+  say(x)
+  say(y)
+  let (q, r) = divmod(17, 5)
+  say(q + r)
+  say(divmod(17, 5).r)
+  let d: (I64, I64) = divmod(9, 4)
+  say(d)
+  let e: Entry = ("k", 7)
+  say(e.name)
+  say(first(("a", 1)))
+  let nested = ((1, 2), (3, (4, 5)))
+  say(nested.1.1.0)
+  let ((a, b), (c, _)) = nested
+  say(a + b + c)
+  var (m, n) = (10, 20)
+  m += n
+  say(m)
+  let xs = [3, 4]
+  (xs[0], xs[1]) = (xs[1], xs[0])
+  say(xs)
+  say((1, 2) == (1, 2))
+  say((1, 2) < (1, 3))
+  let seen: [(I64, I64): Bytes] = [(0, 0): "origin"]
+  say(seen[(0, 0)] ?? "none")
+  let h = Holder(at: (1, 2))
+  h.all.push(("a", 1))
+  say(h.at.1)
+  say(h.all)
+  say((I64, Bytes).name)
+  say(Entry.name)
+  say([(I64, F64)].name)
+  let u: () = ()
+  say(u)
+  let pairs = [(name: "a", n: 1), (name: "b", n: 2)]
+  for p in pairs { say(p.name ++ "=" ++ p.n.text()) }
+}

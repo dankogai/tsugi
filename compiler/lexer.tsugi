@@ -132,6 +132,13 @@ extend Lexer {
     }
   }
 
+  // Whether the token before this place is a `.`.
+  fn afterDot(self): Bool {
+    if .toks.count == 0 { return false }
+    let last = .toks[.toks.count - 1]
+    last.kind == Op && last.text == "."
+  }
+
   fn push(self, kind: TokKind, text: Bytes, pos: ast.Pos) {
     .toks.push(Tok { kind: kind, text: text, pos: pos })
   }
@@ -273,7 +280,14 @@ extend Lexer {
         continue
       }
       let pos = .pos()
-      if isDigit(c) {
+      if isDigit(c) && .afterDot() {
+        // After a dot it is a member of a tuple, `t.0`, and the next dot
+        // ends it: `t.0.1` is two of them, not a float.
+        var j = .i
+        while isDigit(.at(j)) { j += 1 }
+        .push(IntLit, .src.slice(.i, j), pos)
+        .advance(j - .i)
+      } else if isDigit(c) {
         .number(pos)
       } else if isLower(c) || isUpper(c) {
         .word(pos)

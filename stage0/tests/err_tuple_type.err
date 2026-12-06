@@ -1,0 +1,1 @@
+err_tuple_type.tsugi:4:25: error: `t` is declared (Int64, Bytes) but initialized with (Int64, Int64)

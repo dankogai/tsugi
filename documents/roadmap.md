@@ -41,6 +41,7 @@ golden tests there. What is left before stage0 can go:
   types, an extension for one instance of a generic
   type (`Array<Bytes>`), and type arguments written out before `::`
   (`Stack<I64>::empty`).
+- Patterns for tuples in `match`, `if let` and `for`.
 - Trait values, where the extension is chosen at run time.
 - A Unicode `String`: code points, validation, conversion to and from
   `Bytes`.

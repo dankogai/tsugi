@@ -1,0 +1,6 @@
+fn main() {
+  var x = 1
+  var y = 2
+  let t = (1, 2)
+  t.0 = 3
+}

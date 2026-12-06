@@ -476,6 +476,78 @@ fn main() {
 []
 ```
 
+## Tuples
+
+A tuple is two values or more in parentheses, and a type of its own: no
+declaration comes first. Its members are reached by their places, counted
+from zero.
+
+```tsugi
+fn divmod(a: I64, b: I64): (I64, I64) { (a / b, a % b) }
+
+fn main() {
+  let t = (1, "one", 2.5)
+  say(t.0)
+  say(t.1)
+  say(t)
+
+  let (q, r) = divmod(17, 5)       // names for the members
+  say(q)
+  say(r)
+
+  var x = 1
+  var y = 2
+  (x, y) = (y, x)                  // swaps the two
+  say(x)
+  say(y)
+}
+```
+
+```text
+1
+one
+(1, one, 2.5)
+3
+2
+2
+1
+```
+
+Members can be given names, which are then another way to reach them. The
+names are no part of the type: `(name: Bytes, value: I64)` is the type
+`(Bytes, I64)`, and a value of one is a value of the other.
+
+```tsugi
+typealias Entry = (name: Bytes, value: I64)
+
+fn largest(entries: [Entry]): Entry {
+  var best = entries[0]
+  for e in entries {
+    if e.value > best.value { best = e }
+  }
+  best
+}
+
+fn main() {
+  let e = largest([("a", 1), (name: "b", value: 3), ("c", 2)])
+  say(e.name)
+  say(e.1)
+  say((1, 2) == (1, 2))
+  say((1, "b") < (1, "c"))
+}
+```
+
+```text
+b
+3
+true
+true
+```
+
+A tuple is printed, compared with `==` and `<`, and can be the key of a
+map, whenever its members can. Its members cannot be assigned to: make
+another tuple.
+
 ## Generics
 
 Types and functions can take type parameters. You never write the type

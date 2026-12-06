@@ -136,6 +136,16 @@ export function lex(src: string, file?: string): Tok[] {
       continue;
     }
     const pos: Pos = { line, col, file };
+    const last = toks[toks.length - 1];
+    if (isDigit(c) && last?.k === "op" && last.text === ".") {
+      // After a dot it is a member of a tuple, `t.0`, and the next dot ends
+      // it: `t.0.1` is two of them, not a float.
+      let j = i;
+      while (j < src.length && isDigit(src[j])) j++;
+      toks.push({ k: "int", text: src.slice(i, j), pos });
+      advance(j - i);
+      continue;
+    }
     if (isDigit(c)) {
       // Numbers: 42, 0x2a, 1.5, 1e9, 2.5e-3, and hex floats like 0x1.8p3,
       // where the exponent after `p` is a power of two written in decimal.

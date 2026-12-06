@@ -206,6 +206,12 @@ and runs every golden test in `stage0/tests`.
   function is one value for the whole program, made before `main` runs, in
   the order written. Every function can use it, function values included,
   and another module writes `config.limit`
+- tuples: `(1, "one")` is a value of the type `(I64, Bytes)`, with members
+  `t.0` and `t.1`. Members may be named, `(name: "tsugi", value: 42).value`,
+  and the names are no part of the type: `(x: T, y: U)` is `(T, U)`.
+  `let (q, r) = divmod(7, 2)` names the members and `(x, y) = (y, x)`
+  swaps two variables. Tuples of two to eight members are printed,
+  compared, ordered and used as keys of a map, member by member
 - structs: `struct Point { x: I64, y: I64 }` declares one, and the name
   of the type makes one: `Point(3, 4)`, the fields in the order declared,
   or `Point(x: 3, y: 4)`, by name, and then in any order, so

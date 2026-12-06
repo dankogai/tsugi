@@ -20,6 +20,7 @@ import {
   type FnDecl,
   type GlobalDecl,
   INT,
+  isTupleName,
   type Module,
   type Pattern,
   type Pos,
@@ -248,7 +249,12 @@ function zonk(t: Type, pos: Pos): Type {
     return { k: "array", elem: zonk(t.elem, pos) };
   }
   if (t.k !== "adt") return t;
-  return { k: "adt", name: t.name, args: t.args.map((a) => zonk(a, pos)) };
+  return {
+    k: "adt",
+    name: t.name,
+    args: t.args.map((a) => zonk(a, pos)),
+    labels: t.labels,
+  };
 }
 
 // The full name meant by `name`, or by `q.name`, written in module `mod`.
@@ -411,7 +417,7 @@ function resolveType(
     if (adt === undefined) fail(t.pos, "unknown type `" + full + "`");
     arity = adt.params.length;
     const args = t.args.map((a) => resolveType(info, mod, tparams, a));
-    ty = { k: "adt", name: full, args };
+    ty = { k: "adt", name: full, args, labels: t.labels };
   } else if (tparams.includes(t.name)) ty = { k: "param", name: t.name };
   else if (INT_NAMES.includes(t.name)) ty = INT;
   else if (FLOAT_NAMES.includes(t.name)) ty = FLOAT;
@@ -1031,6 +1037,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       fail(pos, "a value of type " + showType(t) + " has no fields");
     }
     const f = adt.fields.find((d) => d.name === name);
+    if (f === undefined && isTupleName(t.name)) {
+      const shown = name.startsWith("_") ? name.slice(1) : name;
+      fail(pos, "`" + showType(t) + "` has no member `" + shown + "`");
+    }
     if (f === undefined) {
       fail(pos, "`" + showType(t) + "` has no field `" + name + "`");
     }
@@ -1287,6 +1297,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       if (key === undefined || value === undefined) return undefined;
       return { k: "name", pos, name: "Map", args: [key, value], std: true };
     }
+    if (e.k === "ctor" && e.std && e.name.startsWith("Tuple")) {
+      // `(I64, Bytes)` is read as a tuple of two values that are types.
+      const args: TypeExpr[] = [];
+      for (const a of e.args) {
+        const t = typeWritten(a);
+        if (t === undefined) return undefined;
+        args.push(t);
+      }
+      return { k: "name", pos, name: e.name, args, std: true };
+    }
     if (e.k !== "ctor" || e.args.length !== 0 || e.std) return undefined;
     const known = e.mod === undefined &&
       (sig.tparams.includes(e.name) || BUILTIN_TYPES.includes(e.name) ||
@@ -1418,6 +1438,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         unknownBase(e.e);
         const t = prune(expr(e.e));
+        if (t.k === "adt" && isTupleName(t.name)) {
+          // A member of a tuple by its name is the member at its place.
+          const at = t.labels?.indexOf(e.name) ?? -1;
+          if (at >= 0) e.name = "_" + at;
+        }
         if ((t.k === "bytes" || t.k === "array") && e.name === COUNT) {
           const callee: Expr = { k: "var", pos: e.namePos, name: COUNT };
           Object.assign(e, {
@@ -1449,7 +1474,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return fnType(f, targs);
       }
       case "record": {
-        const named = fullName(mod, e.mod, e.name, e.pos);
+        const named = e.std
+          ? "core." + e.name
+          : fullName(mod, e.mod, e.name, e.pos);
         // By another name, the struct is the one that name stands for, at
         // the types it gives it.
         const alias = info.aliases.get(named);
@@ -1716,6 +1743,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           args(e.pos, "`" + e.name + "`", e.args, [FLOAT]);
           e.conv = "Int64";
           return INT;
+        }
+        if (e.std && e.name.startsWith("Tuple")) {
+          // A tuple is a struct of core's, its members the fields `_0`,
+          // `_1` and so on. The names it was written with stay with its
+          // type, for `.name` to find.
+          const labels = e.labels;
+          const fields = e.args.map((a, n): FieldInit => ({
+            name: "_" + n,
+            pos: a.pos,
+            value: a,
+          }));
+          Object.assign(e, { k: "record", fields, labels: undefined });
+          const t = exprInner(e, hint, drop);
+          return t.k === "adt" && labels !== undefined ? { ...t, labels } : t;
         }
         const full = e.std ? "core." + e.name : standard(
           mod,
@@ -1990,8 +2031,26 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         for (const s of e.stmts) {
           if (s.k === "let") {
             const t = expr(s.init);
+            if (s.arity !== undefined) {
+              const want: Type = {
+                k: "adt",
+                name: "core.Tuple" + s.arity,
+                args: Array.from({ length: s.arity }, fresh),
+              };
+              if (!unify(t, want)) {
+                fail(
+                  s.init.pos,
+                  "expected a tuple of " + s.arity + " members, found " +
+                    showType(t),
+                );
+              }
+            }
+            // The declared type is the variable's, with the names it
+            // gives the members of a tuple.
+            let declared = t;
             if (s.ann !== undefined) {
               const want = resolveType(info, mod, sig.tparams, s.ann);
+              declared = want;
               if (!unify(t, want)) {
                 fail(
                   s.init.pos,
@@ -2000,7 +2059,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                 );
               }
             }
-            s.local = declare(s.name, t, s.pos, s.mut);
+            s.local = declare(s.name, declared, s.pos, s.mut);
           } else {
             // A statement that only computes a value does nothing. Most
             // often it is the second line of an expression that was meant
@@ -2275,6 +2334,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               target.namePos,
               "`" + COUNT + "` cannot be assigned to; use `push` and `pop`",
             );
+          }
+          if (base.k === "adt" && isTupleName(base.name)) {
+            fail(target.namePos, "a member of a tuple cannot be assigned to");
           }
           const t = field(base, target.name, target.namePos);
           if (base.k !== "adt") {

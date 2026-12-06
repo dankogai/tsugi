@@ -142,7 +142,7 @@ let builtinMethods = ["slice", "push", "pop"]
 // "core.Result" or "core.Option" if `t` is one of those, and "" if not.
 fn standardOf(t: ast.Type): Bytes {
   match t {
-    ast.AdtTy(name, _) => {
+    ast.AdtTy(name, _, _) => {
       if name == "core.Result" || name == "core.Option" { name } else { "" }
     }
     _ => "",
@@ -201,7 +201,7 @@ fn occurs(meta: ast.Meta, t: ast.Type): Bool {
   match ast.prune(t) {
     ast.MetaTy(m) => m.id == meta.id,
     ast.ArrayTy(elem) => occurs(meta, elem),
-    ast.AdtTy(_, args) => {
+    ast.AdtTy(_, args, _) => {
       for a in args {
         if occurs(meta, a) { return true }
       }
@@ -251,8 +251,8 @@ fn unify(x: ast.Type, y: ast.Type): Bool {
       ast.ArrayTy(e2) => unify(e1, e2),
       _ => false,
     },
-    ast.AdtTy(n1, a1) => match b {
-      ast.AdtTy(n2, a2) => n1 == n2 && unifyAll(a1, a2),
+    ast.AdtTy(n1, a1, _) => match b {
+      ast.AdtTy(n2, a2, _) => n1 == n2 && unifyAll(a1, a2),
       _ => false,
     },
     ast.FnTy(p1, r1) => match b {
@@ -288,7 +288,9 @@ fn zonk(t: ast.Type, pos: ast.Pos): ast.Type {
       ast.FnTy(params: ps, ret: zonk(ret, pos))
     }
     ast.ArrayTy(elem) => ast.ArrayTy(elem: zonk(elem, pos)),
-    ast.AdtTy(name, args) => ast.AdtTy(name: name, args: zonkAll(args, pos)),
+    ast.AdtTy(name, args, labels) => {
+      ast.AdtTy(name: name, args: zonkAll(args, pos), labels: labels)
+    }
     other => other,
   }
 }
@@ -297,6 +299,20 @@ fn zonkAll(ts: [ast.Type], pos: ast.Pos): [ast.Type] {
   let out: [ast.Type] = []
   for t in ts { out.push(zonk(t, pos)) }
   out
+}
+
+// Where a tuple type has a member named `name`, if it has.
+fn tupleMember(t: ast.Type, name: Bytes): I64? {
+  match t {
+    ast.AdtTy(full, _, labels) => {
+      if !ast.isTupleName(full) { return None }
+      for n in 0 ..< labels.count {
+        if labels[n] == name { return Some(n) }
+      }
+      None
+    }
+    _ => None,
+  }
 }
 
 // The full name meant by `name`, or by `q.name`, written in module `mod`.
@@ -429,8 +445,8 @@ fn resolveType(
       let ps = resolveAll(info, mod, tparams, params)
       ast.FnTy(params: ps, ret: resolveOr(info, mod, tparams, ret))
     }
-    ast.NamedType(pos, name, q, args, std) => {
-      resolveNamed(info, mod, tparams, pos, name, q, args, std)
+    ast.NamedType(pos, name, q, args, std, labels) => {
+      resolveNamed(info, mod, tparams, pos, name, q, args, std, labels)
     }
   }
 }
@@ -465,6 +481,7 @@ fn resolveNamed(
   q: Bytes?,
   args: [ast.TypeExpr],
   std: Bool,
+  labels: [Bytes],
 ): ast.Type {
   let qualified = present(q)
   if !qualified && name == "Self" {
@@ -502,7 +519,11 @@ fn resolveNamed(
       "unknown type `" ++ full ++ "`",
     )
     arity = adt.params.count
-    ty = ast.AdtTy(name: full, args: resolveAll(info, mod, tparams, args))
+    ty = ast.AdtTy(
+      name: full,
+      args: resolveAll(info, mod, tparams, args),
+      labels: labels,
+    )
   } else if ast.has(tparams, name) {
     ty = ast.ParamTy(name: name)
   } else if ast.has(intNames, name) {
@@ -793,7 +814,7 @@ fn declareImpl(program: ast.Program, info: Info, d: ast.ImplDecl) {
   // The type's arguments are the extension's type parameters, in order.
   // Written out they always are; by another name they may not be.
   let given: [ast.Type] = match target {
-    ast.AdtTy(_, args) => args,
+    ast.AdtTy(_, args, _) => args,
     ast.ArrayTy(elem) => [elem],
     _ => [],
   }
@@ -1067,7 +1088,7 @@ extend Checker {
     )
     // The extension may ask things of the type's arguments in turn.
     let args = match t {
-      ast.AdtTy(_, args) => args,
+      ast.AdtTy(_, args, _) => args,
       ast.ArrayTy(elem) => [elem],
       _ => [],
     }
@@ -1265,7 +1286,7 @@ extend Checker {
   // The struct that `t` is, if it is one.
   fn structOf(self, t: ast.Type): AdtInfo? {
     match t {
-      ast.AdtTy(name, _) => {
+      ast.AdtTy(name, _, _) => {
         let adt = ast.sure(.info.adts[name])
         if adt.isStruct { Some(adt) } else { None }
       }
@@ -1296,11 +1317,22 @@ extend Checker {
       "a value of type " ++ ast.showType(t) ++ " has no fields",
     )
     let args = match t {
-      ast.AdtTy(_, args) => args,
+      ast.AdtTy(_, args, _) => args,
       _ => [],
     }
     for f in adt.fields {
       if f.name == name { return ast.subst(f.ty, ast.bind(adt.params, args)) }
+    }
+    if ast.isTuple(t) {
+      let shown = if name.startsWith("_") {
+        name.slice(1, name.count)
+      } else {
+        name
+      }
+      ast.fail(
+        pos,
+        "`" ++ ast.showType(t) ++ "` has no member `" ++ shown ++ "`",
+      )
     }
     ast.failAs(
       pos,
@@ -1615,7 +1647,7 @@ extend Checker {
         .fnType(f, targs)
       }
       ast.RecordExpr(name: name, mod: q, fields: fields, written: written) => {
-        .record(e, name, q, fields, written)
+        .record(e, name, q, fields, written, false)
       }
       ast.CallExpr(callee: callee, args: args) => .call(e, callee, args),
       ast.LambdaExpr(params: params, ret: ret, body: body) => {
@@ -1649,7 +1681,7 @@ extend Checker {
           let known = ast.prune(want)
           if isMap(known) {
             match known {
-              ast.AdtTy(_, args) => {
+              ast.AdtTy(_, args, _) => {
                 key = args[0]
                 value = args[1]
               }
@@ -1667,7 +1699,7 @@ extend Checker {
       ast.IndexExpr(base, i) => {
         let t = .container(base, "indexed value", None)
         match t {
-          ast.AdtTy(_, args) => {
+          ast.AdtTy(_, args, _) => {
             // A map may not have the key, so what comes back is an Option.
             .expect(i, args[0], "map key")
             .keyDuties(args[0], e.pos)
@@ -1825,6 +1857,20 @@ extend Checker {
         ))
       }
       ast.CtorExpr(name: name, mod: q, args: args, std: std) => {
+        if std && name.startsWith("Tuple") {
+          // `(I64, Bytes)` is read as a tuple of two values that are
+          // types.
+          let types: [ast.TypeExpr] = []
+          for a in args {
+            if let t = .typeWritten(a) { types.push(t) } else { return None }
+          }
+          return Some(ast.NamedType(
+            pos: pos,
+            name: name,
+            args: types,
+            std: true,
+          ))
+        }
         if args.count != 0 || std { return None }
         let bare = !present(q)
         let known = bare && (ast.has(.sig.tparams, name) ||
@@ -1882,6 +1928,12 @@ extend Checker {
     }
     .unknownBase(base)
     let t = ast.prune(.infer(base))
+    if let at = tupleMember(t, name) {
+      // A member of a tuple by its name is the member at its place.
+      let place = "_" ++ at.text()
+      e.node = ast.FieldExpr(e: base, name: place, namePos: namePos)
+      return .field(t, place, namePos)
+    }
     let k = ast.kind(t)
     if (k == "bytes" || k == "array") && name == count {
       e.node = ast.CallExpr(
@@ -1905,10 +1957,16 @@ extend Checker {
     q: Bytes?,
     fields: [ast.FieldInit],
     written: [ast.TypeExpr],
+    std: Bool,
   ): ast.Type {
     // By another name, the struct is the one that name stands for, at the
-    // types it gives it.
-    var full = fullName(.mod, q, name, e.pos)
+    // types it gives it. A tuple's struct is core's whatever the file
+    // declares.
+    var full = if std {
+      "core." ++ name
+    } else {
+      fullName(.mod, q, name, e.pos)
+    }
     var meant: ast.Type? = None
     if written.count > 0 {
       // With its type arguments written, it is that type.
@@ -1921,6 +1979,7 @@ extend Checker {
         q,
         written,
         false,
+        [],
       ))
     } else if let alias = .info.aliases[full] {
       meant = Some(ast.subst(
@@ -1930,7 +1989,7 @@ extend Checker {
     }
     if let at = meant {
       match at {
-        ast.AdtTy(real, _) => { full = real }
+        ast.AdtTy(real, _, _) => { full = real }
         _ => {}
       }
     }
@@ -2358,6 +2417,27 @@ extend Checker {
       )
       return ast.IntTy
     }
+    if std && name.startsWith("Tuple") {
+      // A tuple is a struct of core's, its members the fields `_0`, `_1`
+      // and so on. The names it was written with stay with its type, for
+      // `.name` to find.
+      let fields: [ast.FieldInit] = []
+      for n in 0 ..< given.count {
+        fields.push(ast.FieldInit {
+          name: "_" ++ n.text(),
+          pos: given[n].pos,
+          value: given[n],
+        })
+      }
+      let t = .record(e, name, q, fields, [], true)
+      if labels.count == 0 { return t }
+      return match t {
+        ast.AdtTy(full, args, _) => {
+          ast.AdtTy(name: full, args: args, labels: labels)
+        }
+        other => other,
+      }
+    }
     let info = .info
     let full = if std {
       "core." ++ name
@@ -2373,7 +2453,7 @@ extend Checker {
       var named = fullName(.mod, q, name, e.pos)
       if let alias = .info.aliases[named] {
         match aliasType(.info, alias) {
-          ast.AdtTy(real, _) => { named = real }
+          ast.AdtTy(real, _, _) => { named = real }
           _ => {}
         }
       }
@@ -2634,10 +2714,33 @@ extend Checker {
     .pushScope()
     for s in stmts {
       match s.node {
-        ast.LetStmt(name: name, ann: ann, init: init, mut: mut) => {
+        ast.LetStmt(
+          name: name,
+          ann: ann,
+          init: init,
+          mut: mut,
+          arity: arity,
+        ) => {
           let t = .infer(init)
+          if arity > 0 {
+            let want = ast.AdtTy(
+              name: "core.Tuple" ++ arity.text(),
+              args: freshAll(arity),
+            )
+            if !unify(t, want) {
+              ast.fail(
+                init.pos,
+                "expected a tuple of " ++ arity.text() ++
+                  " members, found " ++ ast.showType(t),
+              )
+            }
+          }
+          // The declared type is the variable's, with the names it gives
+          // the members of a tuple.
+          var declared = t
           if let written = ann {
             let want = resolveType(.info, .mod, .sig.tparams, written)
+            declared = want
             if !unify(t, want) {
               ast.fail(
                 init.pos,
@@ -2651,7 +2754,8 @@ extend Checker {
             ann: ann,
             init: init,
             mut: mut,
-            local: .declare(name, t, s.pos, mut),
+            local: .declare(name, declared, s.pos, mut),
+            arity: arity,
           )
         }
         ast.ExprStmt(inner, semi) => {
@@ -2814,7 +2918,7 @@ extend Checker {
       ast.IndexExpr(base, i) => {
         let t = .container(base, "indexed value", None)
         match t {
-          ast.AdtTy(_, args) => {
+          ast.AdtTy(_, args, _) => {
             .expect(i, args[0], "map key")
             .expect(value, args[1], "assigned value")
             .keyDuties(args[0], e.pos)
@@ -2841,6 +2945,9 @@ extend Checker {
             namePos,
             "`" ++ count ++ "` cannot be assigned to; use `push` and `pop`",
           )
+        }
+        if ast.isTuple(t) {
+          ast.fail(namePos, "a member of a tuple cannot be assigned to")
         }
         let fieldTy = .field(t, name, namePos)
         if k != "adt" {
@@ -2981,7 +3088,7 @@ extend Checker {
       if open(a.pat) { return }
     }
     match ty {
-      ast.AdtTy(name, _) => {
+      ast.AdtTy(name, _, _) => {
         for c in ast.sure(.info.adts[name]).ctors {
           var covered = false
           for a in arms {
@@ -3123,7 +3230,7 @@ fn allOpen(ps: [ast.Pattern]): Bool {
 
 fn isMap(t: ast.Type): Bool {
   match t {
-    ast.AdtTy(name, _) => name == "core.Map",
+    ast.AdtTy(name, _, _) => name == "core.Map",
     _ => false,
   }
 }

@@ -1,0 +1,5 @@
+fn main() {
+  var x = 1
+  var y = 2
+  say((a: 1, b: 2).c)
+}

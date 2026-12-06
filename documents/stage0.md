@@ -208,6 +208,20 @@ it as a type and leaves a `typename` node holding it. A `type` or
 literal for each copy of a generic function, after putting the copy's
 types in place of its parameters.
 
+**Tuples.** A tuple of n members is a value of the generic struct
+`Tuple`n that core declares, for n from 2 to 8, with the fields `_0`,
+`_1` and so on, and core's extensions make it `Printable`, `Equatable`,
+`Comparable` and `Hashable`. So nothing after the checker knows of
+tuples. The parser reads `(A, B)` as the type `Tuple2<A, B>` marked as
+the standard one, `(a, b)` as a constructor of that name, and `t.0` as
+the field `_0`; the lexer reads the digits after a dot as an integer, so
+that `t.0.1` is not a float. Names of members ride on the type, where
+unification does not look, and `t.name` is turned into the field at
+that place. `let (a, b) = e` and `(a, b) = e` are written out by the
+parser as a hidden variable for `e` and a `let` or an assignment for
+each member; the hidden `let` is marked with the number of members,
+which the checker holds the value to.
+
 **Making a struct.** `Point(3, 4)` reaches the checker as what the parser
 makes of any upper-case name with arguments, a constructor node, which
 also holds the type arguments if any were `written`. When no union

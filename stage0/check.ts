@@ -1986,6 +1986,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           duties.push({ trait: "core.Equatable", ty: l, pos: e.pos });
           return BOOL;
         }
+        if (e.op === "===" || e.op === "!==") {
+          // Identical: the same number, bit for bit, or the same object.
+          // It asks nothing of the type.
+          expect(e.r, expr(e.l), what);
+          return BOOL;
+        }
         if (["<", "<=", ">", ">="].includes(e.op)) {
           // Any type with an `Comparable` impl. If neither operand says which type
           // that is, they are Ints.

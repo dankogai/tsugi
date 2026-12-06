@@ -714,6 +714,42 @@ extend Code {
     name
   }
 
+  // Whether `l` and `r`, of type `t`, are identical, which is `===`.
+  fn identical(self, t: ast.Type, l: Bytes, r: Bytes): Bytes {
+    let k = ast.kind(t)
+    if k == "int" { return "(i64.eq " ++ l ++ " " ++ r ++ ")" }
+    if k == "bool" || k == "unit" {
+      return "(i32.eq " ++ l ++ " " ++ r ++ ")"
+    }
+    let a = .temp(t)
+    let b = .temp(t)
+    let ga = localGet(a, t)
+    let gb = localGet(b, t)
+    let set = "(block (result i32) (local.set " ++ a ++ " " ++ l ++
+      ") (local.set " ++ b ++ " " ++ r ++ ") "
+    if k == "float" {
+      // The same bits, or both nan, whatever a nan's bits are.
+      return set ++ "(i32.or (i64.eq (i64.reinterpret_f64 " ++ ga ++
+        ") (i64.reinterpret_f64 " ++ gb ++ ")) (i32.and (f64.ne " ++ ga ++
+        " " ++ ga ++ ") (f64.ne " ++ gb ++ " " ++ gb ++ "))))"
+    }
+    // The same object. A constructor without fields makes a new object
+    // every time, and any two of them are the same nonetheless.
+    var same = "(ref.eq " ++ ga ++ " " ++ gb ++ ")"
+    if k == "adt" {
+      let adt = ast.sure(.em.info.adts[adtName(t)])
+      if !adt.isStruct {
+        for c in adt.ctors {
+          if c.fields.count > 0 { continue }
+          let shape = "(ref.test (ref " ++ .em.ctorStruct(t, c.name) ++ ") "
+          same = "(i32.or " ++ same ++ " (i32.and " ++ shape ++ ga ++ ") " ++
+            shape ++ gb ++ ")))"
+        }
+      }
+    }
+    set ++ same ++ ")"
+  }
+
   fn label(self, base: Bytes): Bytes {
     let name = "$" ++ base ++ "%" ++ .fresh.text()
     .fresh += 1
@@ -1073,6 +1109,10 @@ extend Code {
     }
     let lt = .typeOf(left)
     let k = ast.kind(lt)
+    if op == "===" || op == "!==" {
+      let same = .identical(lt, l, r)
+      return if op == "===" { same } else { "(i32.eqz " ++ same ++ ")" }
+    }
     let equality = op == "==" || op == "!="
     let ordering = op == ">" || op == "<" || op == "<=" || op == ">="
     let simple = k == "int" || k == "float" ||

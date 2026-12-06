@@ -164,6 +164,9 @@ and runs every golden test in `stage0/tests`.
   nearest, `inf` when too large, and `nan` when `sign` is 0
 - `x.sign`, `x.exponent` and `x.significand` take a float apart into
   those integers, the significand odd: `1.5` is 1, -1 and 3
+- `F64::zero`, `F64::nan`, `F64::infinity`, and the constants of JavaScript's `Math`:
+  `F64::pi`, `F64::e`, `F64::ln2`, `F64::ln10`, `F64::log2e`,
+  `F64::log10e`, `F64::sqrt2` and `F64::sqrt1_2`
 - `F64(text)` reads a float the way C's `strtod` does: optional white space
   and sign, then decimal (`1.5`, `.5`, `1e-3`), a hex float (`0x1.8p1`),
   `inf`/`infinity` or `nan` in any case; whatever follows the number is
@@ -195,6 +198,9 @@ and runs every golden test in `stage0/tests`.
   `p.plus(q)`; one without belongs to the type, `Point::diagonal(3)`, as
   a `let` or `var` written there does, `Point::origin`. Inside, `.x` is short
   for `self.x` and `Self` is the type
+- `===` and `!==`, identical and not, for any type, as JavaScript's
+  `Object.is`: numbers bit for bit (`F64::zero !== -F64::zero`,
+  `F64::nan === F64::nan`), anything else when it is the same object
 - three standard traits: `Equatable` behind `==` and `!=`, `Comparable`
   behind `<`, `>`, `<=` and `>=`, and `Printable` behind `print`. Numbers,
   `Bool`, `Bytes` and arrays of them implement all three

@@ -91,6 +91,75 @@ for floats. Arithmetic follows IEEE 754: it never traps, and yields `inf`,
 `-inf` or `nan` where the mathematics has no finite answer. `nan` is not
 equal to anything, itself included, which makes `x != x` the test for it.
 
+### Constants
+
+`Float64` has constants of its own, reached with `::` by either of its
+names: `F64::pi` or `Float64::pi`.
+
+| Constant        | Is                         | Prints as              |
+| --------------- | -------------------------- | ---------------------- |
+| `F64::zero`     | zero, with a positive sign | `0`                    |
+| `F64::nan`      | not a number               | `nan`                  |
+| `F64::infinity` | above every number         | `inf`                  |
+| `F64::pi`       | π                          | `3.1415926535897931`   |
+| `F64::e`        | e, the base of `ln`        | `2.7182818284590451`   |
+| `F64::ln2`      | the natural logarithm of 2 | `0.69314718055994529`  |
+| `F64::ln10`     | and of 10                  | `2.3025850929940459`   |
+| `F64::log2e`    | the logarithm of e, base 2 | `1.4426950408889634`   |
+| `F64::log10e`   | and base 10                | `0.43429448190325182`  |
+| `F64::sqrt2`    | the square root of 2       | `1.4142135623730951`   |
+| `F64::sqrt1_2`  | and of one half            | `0.70710678118654757`  |
+
+```tsugi
+fn area(r: F64): F64 { F64::pi * r * r }
+
+fn main() {
+  say(area(2.0))
+  say(-F64::infinity)
+  say(F64::nan == F64::nan)
+}
+```
+
+```text
+12.566370614359172
+-inf
+false
+```
+
+- The last eight are the constants of JavaScript's `Math`, under its
+  names in lower case, and each is the nearest float to its number.
+- They cannot be assigned to, and an extension of `Float64` cannot
+  define one of these names again.
+- `-F64::zero` is the negative zero, said outright.
+
+### Identical: `===`
+
+`==` is equality as IEEE 754 has it, where the two zeros are equal and
+`nan` equals nothing. `===` asks instead whether two floats are
+identical, as JavaScript's `Object.is` does: the same bits, except that
+any `nan` is identical to any other. `!==` is its opposite.
+
+```tsugi
+fn main() {
+  say(F64::zero == -F64::zero)
+  say(F64::zero === -F64::zero)
+  say(F64::zero !== -F64::zero)
+  say(F64::nan == F64::nan)
+  say(F64::nan === F64::nan)
+}
+```
+
+```text
+true
+false
+true
+false
+true
+```
+
+`===` holds for every type; the [reference](reference.md#expressions) says
+what it means for each.
+
 ## The two do not mix
 
 ```

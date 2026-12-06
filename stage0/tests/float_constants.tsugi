@@ -1,0 +1,33 @@
+// The constants of `Float64`, reached with `::` by either of its names.
+fn area(r: F64): F64 { F64::pi * r * r }
+
+fn main() {
+  say(F64::nan)
+  say(F64::infinity)
+  say(0.0 - Float64::infinity)
+  say(F64::nan == F64::nan)
+  say(F64::nan.sign)
+  say(F64::infinity.exponent)
+  say(F64::zero)
+  say(-F64::zero)
+  say(F64::pi)
+  say(F64::e)
+  say(F64::ln2)
+  say(F64::ln10)
+  say(F64::log2e)
+  say(F64::log10e)
+  say(F64::sqrt2)
+  say(F64::sqrt1_2)
+  // Each is the nearest float to the number it is named for.
+  say(F64::pi.hex())
+  say(F64::e.hex())
+  say(F64::ln2.hex())
+  say(F64::ln10.hex())
+  say(F64::log2e.hex())
+  say(F64::log10e.hex())
+  say(F64::sqrt2.hex())
+  say(F64::sqrt1_2.hex())
+  say(area(2.0))
+  say(F64::sqrt2 * F64::sqrt1_2)
+  say(F64::ln2 * F64::log2e)
+}

@@ -8,7 +8,7 @@ trait Shown {
 }
 
 trait Zero {
-  fn zero(): Self
+  fn neutral(): Self
   fn add(self, b: Self): Self
 }
 
@@ -64,22 +64,22 @@ extend Array<T: Shown>: Shown {
 }
 
 extend I64: Zero {
-  fn zero(): I64 { 0 }
+  fn neutral(): I64 { 0 }
   fn add(self, b: I64): I64 { self + b }
 }
 
 extend F64: Zero {
-  fn zero(): F64 { 0.0 }
+  fn neutral(): F64 { 0.0 }
   fn add(self, b: F64): F64 { self + b }
 }
 
 extend Bytes: Zero {
-  fn zero(): Bytes { "" }
+  fn neutral(): Bytes { "" }
   fn add(self, b: Bytes): Bytes { self ++ b }
 }
 
 fn sum<T: Zero>(xs: [T]): T {
-  var total = T::zero()
+  var total = T::neutral()
   var i = 0
   while i < xs.count {
     total = total.add(xs[i])
@@ -112,6 +112,6 @@ fn main() {
   say(describe(["x", "y"]))
   // A type's function is a value like any other.
   say(map([1, 2, 3], I64::shown).shown())
-  let z = F64::zero()
+  let z = F64::neutral()
   say(z)
 }

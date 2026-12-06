@@ -575,6 +575,7 @@ From loosest to tightest binding:
 | `\|\|`                      | `Bool`                               | right side only if needed     |
 | `&&`                        | `Bool`                               | right side only if needed     |
 | `==` `!=`                   | any type with [`Equatable`](#standard-traits) | same level as the next row  |
+| `===` `!==`                 | any type                             | identical, and not; same level |
 | `<` `<=` `>` `>=`           | any type with [`Comparable`](#standard-traits) | comparisons do not chain   |
 | `+` `-`                     | `Int64`, `Float64`                   |                               |
 | `++`                        | `Bytes`, `[T]`                  | concatenation; level of `+`   |
@@ -593,6 +594,23 @@ Binary operators of one level group left to right, except comparisons,
 which cannot be chained at all: `a < b < c` is an error. Both operands of a binary operator have the same type; nothing is
 converted implicitly. Postfix forms bind tighter than unary ones, so `-x.hex()`
 means `-(x.hex())`.
+
+`a === b` says whether the two are identical, and `a !== b` that they
+are not. It is what JavaScript's `Object.is` is, asks nothing of the
+type, and never calls `equals`:
+
+| Type                          | `a === b` when                                  |
+| ----------------------------- | ----------------------------------------------- |
+| `Int64`, `Bool`, `Unit`       | they are equal                                  |
+| `Float64`                     | they have the same bits, or both are `nan`      |
+| a union                       | they are the same object, or the same constructor without fields: `None === None` |
+| any other type                | they are the same object                        |
+
+- So `F64::zero == -F64::zero` and `F64::zero !== -F64::zero`, and
+  `F64::nan != F64::nan` and `F64::nan === F64::nan`.
+- A struct, an array, `Bytes`, a tuple or a function is identical to
+  itself alone: after `let q = p`, `p === q`, while `Point(1, 2)` written
+  twice makes two objects, and so do `[1]` and `"a"`.
 
 The bitwise operators bind as they do in Swift, not as in C: `x & 1 == 0`
 is `(x & 1) == 0`, and `1 + 2 << 3` is `1 + (2 << 3)`. A shift is by its
@@ -903,6 +921,8 @@ knows about UTF-8 or about upper and lower case.
 | `x.bits()`              | `Int64` | the 64 bits of the `Float64` `x`, read as an integer |
 | `x.sign`                | `Int64` | 1 or -1 for the `Float64` `x`, and 0 for `nan`; no `()` |
 | `x.exponent` `x.significand` | `Int64` | the integers with `x == sign * significand * 2^exponent`, the significand odd; see [numbers.md](numbers.md) |
+| `F64::zero` `F64::nan` `F64::infinity` | `Float64` | positive zero, not a number, and what lies above every number |
+| `F64::pi` `F64::e` `F64::ln2` `F64::ln10` `F64::log2e` `F64::log10e` `F64::sqrt2` `F64::sqrt1_2` | `Float64` | the constants of JavaScript's `Math`; see [numbers.md](numbers.md) |
 
 - An empty `part` is at the start, at the end, and found wherever the search
   begins. A negative `i` counts as 0.

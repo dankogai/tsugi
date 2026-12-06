@@ -1,0 +1,2 @@
+extend F64 { let pi = 3.0 }
+fn main() { }

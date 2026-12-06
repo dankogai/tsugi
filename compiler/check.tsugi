@@ -2675,6 +2675,12 @@ extend Checker {
       .duties.push(Duty { forTrait: "core.Equatable", ty: t, pos: e.pos })
       return ast.BoolTy
     }
+    if op == "===" || op == "!==" {
+      // Identical: the same number, bit for bit, or the same object. It
+      // asks nothing of the type.
+      .expect(r, .infer(l), what)
+      return ast.BoolTy
+    }
     if ast.has(["<", "<=", ">", ">="], op) {
       // Any type that is `Comparable`. If neither operand says which type
       // that is, they are Ints.

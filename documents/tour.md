@@ -895,6 +895,37 @@ v1.10
 can have only one function of a given name, so a trait of your own cannot
 ask `Int64` for another `text`.
 
+`==` asks a type's `equals`. `===` asks nothing of the type: it says
+whether two values are identical, the same number bit for bit or the very
+same object, and `!==` that they are not.
+
+```tsugi
+struct Point { x: I64, y: I64 }
+
+extend Point: Equatable {
+  fn equals(self, b: Point): Bool { .x == b.x && .y == b.y }
+}
+
+fn main() {
+  let p = Point(1, 2)
+  let q = Point(1, 2)
+  let r = p
+  say(p == q)
+  say(p === q)
+  say(p === r)
+  say(F64::zero == -F64::zero)
+  say(F64::zero === -F64::zero)
+}
+```
+
+```text
+true
+false
+true
+true
+false
+```
+
 ## Functions as values
 
 Functions can be passed, returned and stored. A lambda is written with `fn`

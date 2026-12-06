@@ -335,6 +335,7 @@ fn table(): [Bytes: Op] {
   ])
   put(ops, "ref.null", 0xd0, "heap")
   put(ops, "ref.func", 0xd2, "func")
+  put(ops, "ref.eq", 0xd3, "")
   put(ops, "ref.as_non_null", 0xd4, "")
   put(ops, "struct.new", 0xfb00, "type")
   put(ops, "struct.get", 0xfb02, "field")

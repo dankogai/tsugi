@@ -1,0 +1,67 @@
+// `===` is "identical to" and `!==` "not identical to": the same number
+// bit for bit, or the same object.
+struct Point { x: I64, y: I64 }
+union Shape { Dot, Line(I64) }
+
+extend Point: Equatable {
+  fn equals(self, b: Point): Bool { .x == b.x && .y == b.y }
+}
+
+fn same<T>(a: T, b: T): Bool { a === b }
+
+fn main() {
+  // The two zeros are equal and not identical.
+  say(F64::zero == -F64::zero)
+  say(F64::zero === -F64::zero)
+  say(F64::zero !== -F64::zero)
+  say(F64::zero === 0.0)
+  say(-F64::zero === -0.0)
+  say((-F64::zero).hex())
+  // nan is identical to itself and equal to nothing.
+  say(F64::nan == F64::nan)
+  say(F64::nan === F64::nan)
+  say(F64::nan === 0.0 / 0.0)
+  say(1.5 === 1.5)
+  say(1.5 !== 2.5)
+  // Integers, Bool and Unit are identical when equal.
+  say(1 === 1)
+  say(1 !== 2)
+  say(true === true)
+  say(true !== false)
+  say(() === ())
+  // Anything else is identical to itself alone.
+  let p = Point(1, 2)
+  let q = Point(1, 2)
+  let r = p
+  say(p == q)
+  say(p === q)
+  say(p === r)
+  say(p !== q)
+  let xs = [1, 2]
+  say(xs === xs)
+  say(xs === [1, 2])
+  let s = "tsugi"
+  say(s === s)
+  say(s === "tsugi")
+  let t = (1, 2)
+  say(t === t)
+  say(t === (1, 2))
+  let f = fn(x: I64) { x }
+  say(f === f)
+  // A constructor without fields is identical to itself wherever made.
+  let n: I64? = None
+  say(n === None)
+  say(Dot === Dot)
+  say(Dot !== Line(1))
+  say(Line(1) === Line(1))
+  let some = Some(1)
+  say(some === some)
+  say(some === Some(1))
+  // It asks nothing of a type, so it holds for any.
+  say(same(0.0, -0.0))
+  say(same(F64::nan, F64::nan))
+  say(same(xs, xs))
+  say(same(Dot, Dot))
+  // It binds as `==` does.
+  say(1 + 1 === 2 && 2 !== 3)
+}

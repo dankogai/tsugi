@@ -520,6 +520,36 @@ export function emit(program: Program, info: Info): string {
       locals.push("(local " + name + " " + localType(t) + ")");
       return name;
     }
+    // Whether `l` and `r`, of type `t`, are identical, which is `===`.
+    function identical(t: Type, l: string, r: string): string {
+      if (t.k === "int") return "(i64.eq " + l + " " + r + ")";
+      if (t.k === "bool" || t.k === "unit") {
+        return "(i32.eq " + l + " " + r + ")";
+      }
+      const a = temp(t);
+      const b = temp(t);
+      const set = "(block (result i32) (local.set " + a + " " + l +
+        ") (local.set " + b + " " + r + ") ";
+      if (t.k === "float") {
+        // The same bits, or both nan, whatever a nan's bits are.
+        const bits = (x: string) => "(i64.reinterpret_f64 " + get(x, t) + ")";
+        const nan = (x: string) =>
+          "(f64.ne " + get(x, t) + " " + get(x, t) + ")";
+        return set + "(i32.or (i64.eq " + bits(a) + " " + bits(b) +
+          ") (i32.and " + nan(a) + " " + nan(b) + ")))";
+      }
+      // The same object. A constructor without fields makes a new object
+      // every time, and any two of them are the same nonetheless.
+      let same = "(ref.eq " + get(a, t) + " " + get(b, t) + ")";
+      const adt = t.k === "adt" ? info.adts.get(t.name) : undefined;
+      for (const c of adt?.fields === undefined ? adt?.ctors ?? [] : []) {
+        if (c.fields.length > 0) continue;
+        const is = (x: string) =>
+          "(ref.test (ref " + ctorStruct(t, c.name) + ") " + get(x, t) + ")";
+        same = "(i32.or " + same + " (i32.and " + is(a) + " " + is(b) + "))";
+      }
+      return set + same + ")";
+    }
     function label(base: string): string {
       return "$" + base + "%" + fresh++;
     }
@@ -762,6 +792,10 @@ export function emit(program: Program, info: Info): string {
             return "(call " + helper(ty, "concat") + " " + l + " " + r + ")";
           }
           const lt = typeOf(e.l);
+          if (e.op === "===" || e.op === "!==") {
+            const same = identical(lt, l, r);
+            return e.op === "===" ? same : "(i32.eqz " + same + ")";
+          }
           const equality = e.op === "==" || e.op === "!=";
           const ordering = [">", "<", "<=", ">="].includes(e.op);
           const simple = lt.k === "int" || lt.k === "float" ||

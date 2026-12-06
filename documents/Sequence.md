@@ -32,6 +32,11 @@ let main() {
 | `s.reduce(start, f)` | `A`           | `f(f(f(start, a), b), c)` for `a`, `b`, `c`    |
 | `s.flatMap(f)`       | `[U]`         | the elements of every sequence `f` makes       |
 | `s.prefix(n)`        | `[Element]`   | the first `n` elements, or all if fewer        |
+| `s.prefix(while: keep)` | `[Element]` | the elements before the first that `keep` says `false` to |
+| `s.first`            | `Element?`    | the first element, `nil` if there is none      |
+| `s.shift()`          | `[Element]`   | every element but the first                    |
+| `s.zip(other)`       | `[(Element, U)]` | each element with the one at its place in `other` |
+| `s.enumerated()`     | `[(offset:I64, element:Element)]` | each element with its place, from 0 |
 | `s.array()`          | `[Element]`   | every element                                  |
 | `s.lazy`             | `Lazy<Element>` | the same elements, [worked on lazily](#lazy) |
 | `s.iterator()`       | `Iterator<Element>` | a new walk over the elements             |
@@ -39,12 +44,44 @@ let main() {
 - `map`, `filter` and `flatMap` always give an array, and `reduce`
   whatever `start` is, never a map or a set.
 - `prefix` asks for no more than `n` elements, so it can be asked of a
-  sequence without an end.
+  sequence without an end. So can `prefix(while:)`, if `keep` ever says
+  `false`, and `first`.
+- The names are JavaScript's where it has one: `shift` leaves out the
+  first element as `Array.prototype.shift` does. But nothing here changes
+  the sequence it is asked of: `xs.shift()` is a new array, and `xs` is as
+  it was. `xs.first` is the element that `shift` leaves out.
+- `zip` ends with the shorter of the two, and `other` may be any
+  sequence.
 - `f` in `flatMap` may make any sequence: an array, a set, another
   sequence of your own.
 - They are written once, for the trait, in an
   [extension of it](trait.md#extending-a-trait): a type only has to give
   `iterator`.
+
+```tsugi
+let main() {
+  let xs = [3, 1, 4, 1, 5]
+  say(xs.first)
+  say(xs.shift())
+  say(xs.prefix(while: { $0 != 4 }))
+  say(xs.zip('abc'))
+  for (i, x) in xs.enumerated() {
+    if i % 2 == 0 { print(x) }
+  }
+  say('')
+  // Each element with the one after it.
+  say(xs.zip(xs.shift()).map { $0.1 - $0.0 })
+}
+```
+
+```text
+some(3)
+[1, 4, 1, 5]
+[3, 1]
+[(3, a), (1, b), (4, c)]
+345
+[-2, 3, -3, 4]
+```
 
 ## The trait and the iterator
 
@@ -243,6 +280,10 @@ nothing yet
 | `l.map(f)`           | `Lazy<U>`         | what `f` makes of each element            |
 | `l.filter(keep)`     | `Lazy<Element>`   | the elements `keep` says `true` to        |
 | `l.prefix(n)`        | `Lazy<Element>`   | the first `n` elements                    |
+| `l.prefix(while: keep)` | `Lazy<Element>` | the elements before the first `false`    |
+| `l.shift()`          | `Lazy<Element>`   | every element but the first               |
+| `l.zip(other)`       | `Lazy<(Element, U)>` | each element with one of `other`       |
+| `l.enumerated()`     | `Lazy<(offset:I64, element:Element)>` | each element with its place |
 | `l.lazy`             | `Lazy<Element>`   | `l` itself                                |
 
 - A `Lazy<Element>` is a `Sequence<Element>`: `for` walks it, and
@@ -271,8 +312,8 @@ nothing yet
 
 ## What a sequence does not have
 
-- No lazy `flatMap`, and no `first`, `dropFirst`, `prefix(while:)`,
-  `zip` or `enumerated` yet.
+- No lazy `flatMap` yet, no `shift(n)` that leaves out more than one,
+  and no `last`, `pop` or `reversed` of a sequence that is not an array.
 
 The rules are stated in full in the
 [reference](reference.md#sequences).

@@ -176,6 +176,15 @@ let unsized(name:Bytes):Bytes? {
 }
 
 let builtinFns = ['array', 'bytes', 'exit', 'sequence']
+
+// `name` with its first letter in upper case.
+let capital(name:Bytes):Bytes {
+  if name.count == 0 { return name }
+  let c = I64(name[0])
+  if c < 97 || c > 122 { return name }
+  bytes([Byte(c - 32)]) ++ name.slice(1, name.count)
+}
+
 let sequenceTakes = '`sequence` takes `first:` or `state:`, and then `next:`'
 
 // What `Bytes` and arrays can do that is not written in tsugi.
@@ -2033,6 +2042,23 @@ extend Checker {
   }
 
   // Whether `m` of a value of type `t` is a property.
+  // Whether `m` of a value of type `t` is a function to call.
+  let .isFunction(t:ast.Type, m:Bytes):Bool {
+    match t {
+      .paramTy(name) => {
+        for b in .boundsFor(name) {
+          if let f = .onValue(b ++ '::' ++ m) { return !f.prop }
+        }
+        return false
+      }
+      _ => {}
+    }
+    if let h = ast.typeHead(t) {
+      if let f = .onValue(.named(h, m)) { return !f.prop }
+    }
+    false
+  }
+
   let .isProperty(t:ast.Type, m:Bytes):Bool {
     match t {
       .paramTy(name) => {
@@ -2941,7 +2967,7 @@ extend Checker {
           }
         }
       }
-      .fieldExpr(e: base, name: m, namePos: namePos) => {
+      .fieldExpr(e: base, name: short, namePos: namePos) => {
         if !present(name) && !present(.variable(written)) {
           // Unless it is a struct's field holding a function, the name
           // after the dot is a function of the value's type, and the value
@@ -2949,7 +2975,20 @@ extend Checker {
           // The value of a property has been looked at already.
           if !reads { .unknownBase(base) }
           let t = ast.prune(.infer(base))
-          if !.hasField(t, m) {
+          if !.hasField(t, short) {
+            // `xs.prefix(while: f)` is the function `prefixWhile`, if
+            // the type has one: the name of the first argument tells
+            // functions of one name apart.
+            var m = short
+            match e.node {
+              .callExpr(labels: labels) => {
+                if labels.count > 0 {
+                  let long = short ++ capital(labels[0])
+                  if .isFunction(t, long) { m = long }
+                }
+              }
+              _ => {}
+            }
             name = .some(.method(t, m, namePos))
             if .isProperty(t, m) && !reads {
               ast.fail(

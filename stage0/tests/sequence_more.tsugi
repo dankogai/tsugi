@@ -1,0 +1,116 @@
+// `first`, `shift`, `prefix(while:)`, `zip` and `enumerated`, of every
+// sequence and of a lazy one.
+
+let naturals():Iterator<I64> { sequence(first: 1) { .some($0 + 1) } }
+
+struct Words { .text:Bytes }
+
+extend Words:Sequence<Bytes> {
+  let .iterator():Iterator<Bytes> { .text.split(' ').iterator() }
+}
+
+// A type of the program's own may tell functions apart the same way.
+struct Tank { .level:I64 }
+
+extend Tank {
+  let .fill():I64 { 100 }
+  let .fillBy(n:I64):I64 { .level + n }
+  let .fillTo(n:I64):I64 { n }
+}
+
+let main() {
+  let xs = [3, 1, 4, 1, 5, 9]
+  let none:[I64] = []
+
+  // first
+  say(xs.first)
+  say(none.first)
+  say('tsugi'.first)
+  say(Set([8]).first)
+  say(['k': 2].first)
+  say(naturals().first)
+  say(xs.first ?? 0)
+  if let pair = ['a': 1].first { say(pair.key ++ pair.value.text()) }
+
+  // shift
+  say(xs.shift())
+  say(none.shift())
+  say([7].shift())
+  say(xs.shift().shift().first)
+  say('tsugi'.shift())
+  say(Words('a b c').shift())
+  say(xs)
+
+  // prefix(while:), beside prefix
+  say(xs.prefix(while: { $0 != 5 }))
+  say(xs.prefix(while: { $0 > 9 }))
+  say(xs.prefix(while: { $0 < 99 }))
+  say(xs.prefix(2))
+  say(naturals().prefix(while: { $0 * $0 < 50 }))
+  say(Words('to be or not').prefix(while: { $0 != 'or' }))
+  let small = { (n:I64):Bool in n < 4 }
+  say(xs.prefix(while: small))
+  say(xs.prefixWhile(small))
+
+  // zip
+  say(xs.zip('abc'))
+  say('abc'.zip(xs))
+  say(xs.zip(none))
+  say(xs.zip(naturals()))
+  say(Words('x y').zip(xs.shift()))
+  for (a, b) in xs.zip(xs.shift()) {
+    print(b - a)
+    print(' ')
+  }
+  say('')
+  say(xs.zip(xs).map { $0.0 * $0.1 })
+
+  // enumerated
+  say(['a', 'b'].enumerated())
+  say(none.enumerated())
+  for (i, x) in xs.enumerated() {
+    if i % 2 == 0 { print(x) }
+  }
+  say('')
+  let e = Words('p q').enumerated()
+  say(e[1].offset)
+  say(e[1].element)
+
+  // The same of a lazy sequence are lazy.
+  let seen = xs.lazy.map { n in
+    print('<' ++ n.text() ++ '>')
+    n
+  }
+  let rest = seen.shift()
+  let low = seen.prefix(while: { $0 < 4 })
+  let pairs = seen.zip('ab')
+  let counted = seen.enumerated()
+  say('made')
+  say(rest.prefix(2).array())
+  say(low.array())
+  say(pairs.array())
+  say(counted.prefix(1).array())
+  say(seen.first)
+
+  // Without an end.
+  let n = naturals().lazy
+  say(n.shift().shift().first)
+  say(naturals().lazy.map { $0 * $0 }.prefix(while: { $0 < 30 }).array())
+  say(naturals().lazy.zip(naturals().lazy.shift()).prefix(3).array())
+  say(naturals().lazy.zip('xy').array())
+  say(naturals().lazy.filter { $0 % 5 == 0 }.enumerated().prefix(3).array())
+  let squares = naturals().lazy.map { $0 * $0 }
+  for (i, sq) in squares.enumerated() {
+    if i == 3 {
+      say(sq)
+      break
+    }
+  }
+
+  // Labels on a type of the program's own.
+  let t = Tank(40)
+  say(t.fill())
+  say(t.fill(by: 5))
+  say(t.fill(to: 70))
+  say(t.fillBy(1))
+}

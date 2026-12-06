@@ -1256,9 +1256,10 @@ export function parse(toks: Tok[], modName: string): Program {
     }
   }
 
+  // A word of the language can be a label: `xs.prefix(while: f)`.
   function fieldLabel(): string | undefined {
     if (
-      toks[i].k !== "lower" || toks[i + 1].k !== "op" ||
+      (toks[i].k !== "lower" && !wordAt(i)) || toks[i + 1].k !== "op" ||
       toks[i + 1].text !== ":"
     ) return undefined;
     i += 2;

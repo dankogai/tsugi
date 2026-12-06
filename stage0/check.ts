@@ -2173,6 +2173,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const t = prune(expr(callee.e));
           const adt = t.k === "adt" ? info.adts.get(t.name) : undefined;
           if (!adt?.fields?.some((f) => f.name === callee.name)) {
+            // `xs.prefix(while: f)` is the function `prefixWhile`, if
+            // the type has one: the name of the first argument tells
+            // functions of one name apart.
+            const label = e.labels?.[0];
+            if (label !== undefined) {
+              const long = callee.name + label[0].toUpperCase() +
+                label.slice(1);
+              const f = onValue(t, long);
+              if (f !== undefined && !f.prop) callee.name = long;
+            }
             name = method(t, callee.name, callee.namePos);
             if (isProperty(t, callee.name) && !e.reads) {
               fail(

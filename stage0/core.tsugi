@@ -821,6 +821,71 @@ extend Sequence {
     out
   }
 
+  // The elements from the first up to, and without, the one that `keep`
+  // first says no to: `xs.prefix(while: keep)`.
+  let .prefixWhile(keep:(Element):Bool):[Element] {
+    let out:[Element] = []
+    let it = .iterator()
+    while true {
+      match it.next() {
+        .some(x) => {
+          if !keep(x) { break }
+          out.push(x)
+        }
+        nil => break,
+      }
+    }
+    out
+  }
+
+  // The first element, or nil if there is none.
+  let .first:Element? { .iterator().next() }
+
+  // Every element but the first.
+  let .shift():[Element] {
+    let out:[Element] = []
+    let it = .iterator()
+    it.next()
+    while true {
+      match it.next() {
+        .some(x) => out.push(x),
+        nil => break,
+      }
+    }
+    out
+  }
+
+  // Each element with the one at the same place in `other`, for as long
+  // as both have one.
+  let .zip<U, S:Sequence<U>>(other:S):[(Element, U)] {
+    let out:[(Element, U)] = []
+    let mine = .iterator()
+    let theirs = other.iterator()
+    while true {
+      match mine.next() {
+        .some(x) => match theirs.next() {
+          .some(y) => out.push((x, y)),
+          nil => break,
+        },
+        nil => break,
+      }
+    }
+    out
+  }
+
+  // Each element with how many come before it.
+  let .enumerated():[(offset:I64, element:Element)] {
+    let out:[(offset:I64, element:Element)] = []
+    let it = .iterator()
+    while true {
+      match it.next() {
+        .some(x) => out.push((offset: out.count, element: x)),
+        nil => break,
+      }
+    }
+    out
+  }
+
   // Every element, in an array.
   let .array():[Element] {
     let out:[Element] = []
@@ -879,6 +944,67 @@ extend Lazy<Element> {
         if given[0] >= n { return nil }
         given[0] += 1
         it.next()
+      })
+    })
+  }
+
+  // After the first no of `keep` nothing more is asked for.
+  let .prefixWhile(keep:(Element):Bool):Lazy<Element> {
+    let walk = .walk
+    Lazy({
+      let it = walk()
+      let done = [false]
+      Iterator({
+        if done[0] { return nil }
+        if let x = it.next() {
+          if keep(x) { return .some(x) }
+        }
+        done[0] = true
+        nil
+      })
+    })
+  }
+
+  let .shift():Lazy<Element> {
+    let walk = .walk
+    Lazy({
+      let it = walk()
+      let begun = [false]
+      Iterator({
+        if !begun[0] {
+          begun[0] = true
+          it.next()
+        }
+        it.next()
+      })
+    })
+  }
+
+  let .zip<U, S:Sequence<U>>(other:S):Lazy<(Element, U)> {
+    let walk = .walk
+    Lazy({
+      let mine = walk()
+      let theirs = other.iterator()
+      Iterator({
+        if let x = mine.next() {
+          if let y = theirs.next() { return .some((x, y)) }
+        }
+        nil
+      })
+    })
+  }
+
+  let .enumerated():Lazy<(offset:I64, element:Element)> {
+    let walk = .walk
+    Lazy({
+      let it = walk()
+      let count = [0]
+      Iterator({
+        if let x = it.next() {
+          count[0] += 1
+          return .some((offset: count[0] - 1, element: x))
+        }
+        nil
       })
     })
   }

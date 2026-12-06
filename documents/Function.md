@@ -488,6 +488,10 @@ true
   one.
 - `extend Type:Trait { ... }` is still how a type keeps a
   [trait](trait.md)'s promise.
+- The name of the first argument can pick among functions of one name:
+  `tank.fill(by: 5)` calls `fillBy` if the type has it, as
+  `xs.prefix(while: f)` calls `prefixWhile`. The
+  [reference](reference.md#functions) has the rule.
 
 See [struct.md](struct.md) for more, and [trait.md](trait.md).
 

@@ -439,6 +439,24 @@ the arguments that follow, none or more, make the array.
   and called by way of a [function value](#function-values) it is given
   one: after `let f = sum`, `f([1, 2])`.
 
+An argument may be given a name, `f(count: 3)`, which may be a word of
+the language: `xs.prefix(while: f)`. The name says nothing about which
+parameter it is for; arguments go to parameters in order. But in a call
+on a value, `value.name(label: x)`, the name of the first argument picks
+the function: if the type has a function `nameLabel`, the label with its
+first letter in upper case after the name, that is the one called.
+
+- `xs.prefix(2)` is `prefix`, and `xs.prefix(while: f)` is `prefixWhile`,
+  which can also be called by that name.
+- So a type has several functions of one name by declaring
+  `let .fill()`, `let .fillBy(n:I64)` and `let .fillTo(n:I64)`:
+  `tank.fill()`, `tank.fill(by: 5)`, `tank.fill(to: 70)`.
+- Where the type has no such function the label means nothing, and the
+  call is of `name`.
+- It holds only for a call on a value. Of the functions called by a bare
+  name, [`sequence`](#built-in-functions) alone is told apart by its
+  labels.
+
 ### The program
 
 Running a program runs the file that was compiled:
@@ -1131,7 +1149,7 @@ Built into `Bytes` and arrays, and called on a value:
 The names in the first table cannot be redefined, though a local variable
 may hide one, and they are not values.
 
-`sequence` is the one function that is told apart by its labels: the
+`sequence` is the one of these that is told apart by its labels: the
 first, `first:` or `state:`, must be written and picks the form. `next:`
 may be written or left out, and its function may be a trailing closure.
 [Toplevel.md](Toplevel.md) has every bare name in one place.
@@ -1178,12 +1196,18 @@ order its keys were first set, `Set<T>` a `Sequence<T>`, `Bytes` a
 | `s.reduce(start, f)` | `A`, `(A, Element):A`           | `A`         | `start` combined with each element in turn   |
 | `s.flatMap(f)`       | `(Element):S`, `S:Sequence<U>`  | `[U]`       | the elements of each `f(x)`, one after another |
 | `s.prefix(n)`        | `Int64`                         | `[Element]` | the first `n` elements, all of them if there are fewer, none if `n` is less than 1 |
+| `s.prefix(while: keep)` | `(Element):Bool`             | `[Element]` | the elements before the first that `keep` is `false` of; it is the function `prefixWhile` |
+| `s.first`            | a property                      | `Element?`  | the first element, or `nil`                  |
+| `s.shift()`          |                                 | `[Element]` | every element but the first; `s` is not changed |
+| `s.zip(other)`       | `S`, `S:Sequence<U>`            | `[(Element, U)]` | each element with the one at the same place in `other`, as many as the shorter has |
+| `s.enumerated()`     |                                 | `[(offset:I64, element:Element)]` | each element with the number of those before it |
 | `s.array()`          |                                 | `[Element]` | every element                                |
 | `s.lazy`             | a property                      | `Lazy<Element>` | the same elements, as a lazy sequence    |
 
 Each asks the sequence for a new iterator and walks it to its end, but
-for `prefix`, which stops asking after `n` elements, and `lazy`, which
-asks for nothing.
+for `prefix`, which stops asking after `n` elements, `prefix(while:)`,
+which stops at the first `false`, `first`, which asks for one, `zip`,
+which stops when either sequence ends, and `lazy`, which asks for nothing.
 
 ```
 struct Lazy<Element> { .walk:():Iterator<Element> }
@@ -1198,6 +1222,10 @@ trait:
 | `l.map(f)`       | `(Element):U`        | `Lazy<U>`       | `f` of each element                       |
 | `l.filter(keep)` | `(Element):Bool`     | `Lazy<Element>` | the elements `keep` is `true` of          |
 | `l.prefix(n)`    | `Int64`              | `Lazy<Element>` | the first `n` elements                    |
+| `l.prefix(while: keep)` | `(Element):Bool` | `Lazy<Element>` | the elements before the first `false`  |
+| `l.shift()`      |                      | `Lazy<Element>` | every element but the first               |
+| `l.zip(other)`   | `S`, `S:Sequence<U>` | `Lazy<(Element, U)>` | each element with one of `other`     |
+| `l.enumerated()` |                      | `Lazy<(offset:I64, element:Element)>` | each element with its place |
 | `l.lazy`         | a property           | `Lazy<Element>` | `l`                                       |
 
 None of them walks anything. A walk over the result walks what it was

@@ -1,0 +1,1 @@
+err_first_called.tsugi:2:14: error: `first` is a property: read it without `()`

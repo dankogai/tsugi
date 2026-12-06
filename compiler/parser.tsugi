@@ -1471,8 +1471,9 @@ extend Parser {
     }
   }
 
+  // A word of the language can be a label: `xs.prefix(while: f)`.
   let .fieldLabel():Bytes? {
-    if !.isKind(.lower) || .peek(1).kind != .op ||
+    if (!.isKind(.lower) && !.wordAt(.i)) || .peek(1).kind != .op ||
       .peek(1).text != ':' {
       return nil
     }

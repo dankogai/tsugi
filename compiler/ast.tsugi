@@ -439,11 +439,13 @@ union Node {
 }
 
 // `local` comes from the checker.
+// `mut` for one declared `var name`: it can be assigned to in the body.
 struct LambdaParam {
   .name:Bytes,
   .pos:Pos,
   .ann:TypeExpr?,
   .local:Bytes = "",
+  .mut:Bool = false,
 }
 
 struct Capture { .local:Bytes, .ty:Type }
@@ -539,13 +541,15 @@ struct ImplDecl {
 
 // `local` comes from the checker.
 // `variadic` for one declared `name: T...`: the last parameter, a `[T]` of
-// the arguments that follow the others.
+// the arguments that follow the others. `mut` for one declared `var name`:
+// it can be assigned to in the body, which the caller does not see.
 struct Param {
   .name:Bytes,
   .pos:Pos,
   .ty:TypeExpr,
   .local:Bytes = "",
   .variadic:Bool = false,
+  .mut:Bool = false,
 }
 
 let variadic(ps:[Param]):Bool {

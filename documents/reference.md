@@ -378,7 +378,12 @@ let name<T, U>(...) ...
 A function is a value, and `let` declares it as it declares any other.
 Parameters always have types. Without `:Type` the function returns nothing.
 The body holds statements, and its last expression is the function's
-result. Parameters cannot be assigned to.
+result.
+
+A parameter cannot be assigned to unless it is declared `var name:Type`.
+Then the body may assign to it as to a local `var`, which changes nothing
+for the caller. `let name:Type` may be written and is the same as
+`name:Type`. Neither word is part of the function's type.
 
 ```
 let name:(Type, ...):Type = { param, ... in body }
@@ -953,6 +958,16 @@ A function value is written in braces, a closure:
   call itself by its name, and so can the closures inside it. One
   declared with `var`, or a closure given to a variable with `=`, cannot:
   that variable is not yet in scope inside it, and `$` is the way.
+- A closure that is the last argument of a call may follow it, on the
+  line where the call ends: `array(5) { i in i * i }` is
+  `array(5, { i in i * i })`. With no other argument the parentheses may
+  be left out, `xs.each { say($0) }`, when what is called is a name, a
+  member `a.b` or `T::b`, or `$`. Only one closure follows a call. In the
+  condition of an `if` or `while`, and in what a `for` or `match` goes
+  over, a `{` begins the body instead, unless the call is inside
+  parentheses or brackets.
+- A closure's parameter is declared `var` in the parenthesized form:
+  `{ (var n:I64) in ... }`.
 - Braces where a statement or a value is expected are always a closure.
   `{ ... }()` calls it at once, and that is how a few statements are used
   as a value. After the `=>` of a `match` braces hold the arm's statements,

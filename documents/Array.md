@@ -15,7 +15,7 @@ let main() {
   say(xs.pop())
   say(xs.slice(1, 3))
   say(xs ++ [1, 2])
-  let squares = array(5, { i in i * i })
+  let squares = array(5) { i in i * i }
   say(squares)
   let none:[Bytes] = []
   say(none.count)

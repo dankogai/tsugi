@@ -136,6 +136,27 @@ list; leave it off for a function that returns nothing. The value of a
 function is the value of its body's last expression, or whatever a `return`
 hands back earlier. A function that returns nothing throws that value away.
 
+A parameter is a `let`: the body cannot assign to it. Declared with `var`
+it can, and the caller's value stays as it was:
+
+```tsugi
+let gcd(var a:I64, var b:I64):I64 {
+  while b != 0 { (a, b) = (b, a % b) }
+  a
+}
+
+let main() {
+  let x = 48
+  say(gcd(x, 18))
+  say(x)
+}
+```
+
+```text
+6
+48
+```
+
 A function is a value like any other, which is why `let` declares it. The
 declaration above is the short way to write a name, a type and a function
 in braces, with its parameters before `in`, or with none named and `$0`,
@@ -1060,6 +1081,28 @@ let main() {
 81
 ```
 
+A closure that is the last argument of a call may be written after it,
+and if it is the only one the parentheses may go:
+
+```tsugi
+let each(xs:[I64], f:(I64):Unit) { for x in xs { f(x) } }
+
+let main() {
+  let squares = array(4) { i in i * i }
+  each(squares) { say($0) }
+  let report:(():Bytes):Unit = { say(">> " ++ $0()) }
+  report { "done" }
+}
+```
+
+```text
+0
+1
+4
+9
+>> done
+```
+
 `$` alone is the function it is written in, so `$(...)` calls it again.
 That is how a function with no name calls itself, and a declared one may
 do the same:
@@ -1134,7 +1177,7 @@ let main() {
   say(sum(xs ++ [9, 2, 6]))
   say(sum(xs.slice(1, 3)))
 
-  let squares = array(5, { i in i * i })
+  let squares = array(5) { i in i * i }
   say(squares[4])
 
   xs[0] = 100                 // arrays can be stored into

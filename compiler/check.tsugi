@@ -2710,7 +2710,7 @@ extend Checker {
         ast.fail(p.pos, "parameter `" ++ p.name ++ "` is defined twice")
       }
       seen.push(p.name)
-      p.local = .declare(p.name, params[i], p.pos, false)
+      p.local = .declare(p.name, params[i], p.pos, p.mut)
     }
     // A function that returns nothing may end in any expression.
     .expr(body, .some(result), ast.isUnit(result))
@@ -3747,7 +3747,7 @@ extend Checker {
       if .scopes[0].vars.has(p.name) {
         ast.fail(p.pos, "parameter `" ++ p.name ++ "` is defined twice")
       }
-      p.local = .declare(p.name, sig.params[i], p.pos, false)
+      p.local = .declare(p.name, sig.params[i], p.pos, p.mut)
     }
     let hint = if isGlobal || ast.kind(sig.ret) != "unit" {
       Option.some(sig.ret)

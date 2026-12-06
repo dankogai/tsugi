@@ -120,6 +120,27 @@ export function parse(toks: Tok[], modName: string): Program {
   // and brackets there are no statements and line ends mean nothing:
   // `quiet` counts how many of those we are inside, within the nearest block.
   let quiet = 0;
+  // `bare`: we are in the condition of an `if` or `while`, the value a
+  // `match` or `for` goes over, where a `{` begins the body and not a
+  // closure handed to a call. Parentheses, brackets and braces end that.
+  let bare = false;
+  function plain(): Expr {
+    const outer = bare;
+    bare = true;
+    const e = expr();
+    bare = outer;
+    return e;
+  }
+  // Runs `f` between brackets of some kind, where line ends mean nothing.
+  function within<T>(f: () => T): T {
+    const outer = bare;
+    bare = false;
+    quiet++;
+    const made = f();
+    quiet--;
+    bare = outer;
+    return made;
+  }
   function newline(): boolean {
     return i > 0 && toks[i].pos.line > toks[i - 1].pos.line;
   }
@@ -140,12 +161,12 @@ export function parse(toks: Tok[], modName: string): Program {
   function list<T>(open: string, close: string, item: () => T): T[] {
     const items: T[] = [];
     op(open);
-    quiet++;
-    while (!at("op", close)) {
-      items.push(item());
-      if (!accept(",")) break;
-    }
-    quiet--;
+    within(() => {
+      while (!at("op", close)) {
+        items.push(item());
+        if (!accept(",")) break;
+      }
+    });
     op(close);
     return items;
   }
@@ -316,6 +337,17 @@ export function parse(toks: Tok[], modName: string): Program {
     return { name: t.text, mod: q, pos };
   }
 
+  // A parameter may begin with `var`, which lets the body assign to it,
+  // or with `let`, which says what it is anyway.
+  function paramWord(): boolean {
+    if (at("kw", "var")) {
+      i++;
+      return true;
+    }
+    if (at("kw", "let")) i++;
+    return false;
+  }
+
   function params(): Param[] {
     const ps = list("(", ")", (): Param => {
       if (at("kw", "self")) {
@@ -325,13 +357,14 @@ export function parse(toks: Tok[], modName: string): Program {
             "value is declared with a dot, `let .name(...)`",
         );
       }
+      const mut = paramWord();
       const p = expect("lower", undefined, "a parameter name");
       op(":");
       const of = typeExpr();
-      if (!accept("...")) return { name: p.text, pos: p.pos, ty: of };
+      if (!accept("...")) return { name: p.text, pos: p.pos, ty: of, mut };
       // `zs: T...` is a `[T]` of the arguments that follow the others.
       const ty: TypeExpr = { k: "name", pos: p.pos, name: "Array", args: [of] };
-      return { name: p.text, pos: p.pos, ty, variadic: true };
+      return { name: p.text, pos: p.pos, ty, variadic: true, mut };
     });
     for (const p of ps.slice(0, -1)) {
       if (p.variadic) fail(p.pos, "a variadic parameter must be the last one");
@@ -415,6 +448,7 @@ export function parse(toks: Tok[], modName: string): Program {
       name: p.name,
       pos: p.pos,
       ann: p.ty,
+      mut: p.mut,
     }));
     return { k: "lambda", pos, params: params_, ret, body, name };
   }
@@ -459,9 +493,10 @@ export function parse(toks: Tok[], modName: string): Program {
     let ret: TypeExpr | undefined = undefined;
     if (at("op", "(")) {
       params.push(...list("(", ")", (): LambdaParam => {
+        const mut = paramWord();
         const p = expect("lower", undefined, "a parameter name");
         const ann = accept(":") ? typeExpr() : undefined;
-        return { name: p.text, pos: p.pos, ann };
+        return { name: p.text, pos: p.pos, ann, mut };
       }));
       if (accept(":")) ret = typeExpr();
     } else {
@@ -968,7 +1003,9 @@ export function parse(toks: Tok[], modName: string): Program {
   function block(from?: Pos): Expr {
     const pos = from ?? op("{").pos;
     const outer = quiet;
+    const outerBare = bare;
     quiet = 0;
+    bare = false;
     const stmts: Stmt[] = [];
     let tail: Expr | undefined = undefined;
     while (!at("op", "}")) {
@@ -1036,6 +1073,7 @@ export function parse(toks: Tok[], modName: string): Program {
     }
     op("}");
     quiet = outer;
+    bare = outerBare;
     return { k: "block", pos, stmts, tail };
   }
 
@@ -1222,10 +1260,28 @@ export function parse(toks: Tok[], modName: string): Program {
     if (blockLike(e) && !wrapped) return e;
     // At the start of a line each of these begins something new: a
     // parenthesized expression, an array, or `.name` for `self.name`.
-    while (
-      (at("op", "(") || at("op", "[") || at("op", ".") || at("op", "?")) &&
-      !fresh()
-    ) {
+    let trailed = false;
+    while (true) {
+      // A closure after a call, on its line, is the call's last argument:
+      // `array(5) { i in i * i }`, and `xs.map { $0 * 2 }` with no others.
+      // Only one is.
+      if (at("op", "{") && !bare && !newline()) {
+        if (trailed) break;
+        if (e.k === "call") e.args.push(closure());
+        else if (
+          e.k === "var" || e.k === "field" || e.k === "static" ||
+          e.k === "callee"
+        ) {
+          e = { k: "call", pos: e.pos, callee: e, args: [closure()] };
+        } else break;
+        trailed = true;
+        continue;
+      }
+      if (
+        !(at("op", "(") || at("op", "[") || at("op", ".") || at("op", "?")) ||
+        fresh()
+      ) break;
+      trailed = false;
       // `T?` is a type: the Option of the type before it.
       if (accept("?")) e = { k: "optional", pos: e.pos, e };
       else if (accept(".")) {
@@ -1249,9 +1305,7 @@ export function parse(toks: Tok[], modName: string): Program {
         if (labels.length > 0) e.labels = labels;
       } else {
         i++;
-        quiet++;
-        const index = expr();
-        quiet--;
+        const index = within(expr);
         op("]");
         e = { k: "index", pos: e.pos, e, i: index };
       }
@@ -1428,16 +1482,16 @@ export function parse(toks: Tok[], modName: string): Program {
       if (accept(")")) return { k: "block", pos, stmts: [] };
       // With two values or more it is a tuple: `(1, "one")`,
       // `(name: "tsugi", value: 42)`.
-      quiet++;
       const labels: string[] = [];
       const args: Expr[] = [];
-      while (!at("op", ")")) {
-        const l = fieldLabel();
-        if (l !== undefined) labels.push(l);
-        args.push(expr());
-        if (!accept(",")) break;
-      }
-      quiet--;
+      within(() => {
+        while (!at("op", ")")) {
+          const l = fieldLabel();
+          if (l !== undefined) labels.push(l);
+          args.push(expr());
+          if (!accept(",")) break;
+        }
+      });
       op(")");
       if (args.length === 1 && labels.length === 0) return args[0];
       tupleShape(pos, args.length, labels);
@@ -1459,16 +1513,16 @@ export function parse(toks: Tok[], modName: string): Program {
       }
       const elems: Expr[] = [];
       const entries: MapEntry[] = [];
-      quiet++;
-      while (!at("op", "]")) {
-        const first = expr();
-        if (elems.length === 0 && (entries.length > 0 || at("op", ":"))) {
-          op(":");
-          entries.push({ key: first, value: expr() });
-        } else elems.push(first);
-        if (!accept(",")) break;
-      }
-      quiet--;
+      within(() => {
+        while (!at("op", "]")) {
+          const first = expr();
+          if (elems.length === 0 && (entries.length > 0 || at("op", ":"))) {
+            op(":");
+            entries.push({ key: first, value: expr() });
+          } else elems.push(first);
+          if (!accept(",")) break;
+        }
+      });
       op("]");
       if (entries.length > 0) return { k: "map", pos, entries };
       return { k: "array", pos, elems };
@@ -1485,7 +1539,7 @@ export function parse(toks: Tok[], modName: string): Program {
         if (pat.k === "bind") pat = some(pat);
         op("=");
       }
-      const cond = expr();
+      const cond = plain();
       const then = block();
       let els: Expr | undefined = undefined;
       if (at("kw", "else")) {
@@ -1509,7 +1563,7 @@ export function parse(toks: Tok[], modName: string): Program {
     }
     if (at("kw", "while")) {
       i++;
-      const cond = expr();
+      const cond = plain();
       return { k: "while", pos, cond, body: block(), label };
     }
     if (at("kw", "for") && toks[i + 1].k === "op" && toks[i + 1].text === "(") {
@@ -1519,9 +1573,9 @@ export function parse(toks: Tok[], modName: string): Program {
       const members = names();
       const name = "%t" + temps++;
       expect("kw", "in", "`in`");
-      const iter = expr();
+      const iter = plain();
       const through = at("op", "...");
-      const to = accept("..<") || accept("...") ? expr() : undefined;
+      const to = accept("..<") || accept("...") ? plain() : undefined;
       const body = block();
       const first: Stmt[] = [];
       const each: Expr = { k: "var", pos: members.pos, name };
@@ -1534,9 +1588,9 @@ export function parse(toks: Tok[], modName: string): Program {
       i++;
       const name = expect("lower", undefined, "a variable name");
       expect("kw", "in", "`in`");
-      const iter = expr();
+      const iter = plain();
       const through = at("op", "...");
-      const to = accept("..<") || accept("...") ? expr() : undefined;
+      const to = accept("..<") || accept("...") ? plain() : undefined;
       return {
         k: "for",
         pos,
@@ -1565,11 +1619,13 @@ export function parse(toks: Tok[], modName: string): Program {
     }
     if (at("kw", "match")) {
       i++;
-      const scrut = expr();
+      const scrut = plain();
       const arms: Arm[] = [];
       op("{");
       const outer = quiet;
+      const outerBare = bare;
       quiet = 0;
+      bare = false;
       while (!at("op", "}")) {
         const pat = pattern();
         op("=>");
@@ -1581,6 +1637,7 @@ export function parse(toks: Tok[], modName: string): Program {
       }
       op("}");
       quiet = outer;
+      bare = outerBare;
       return { k: "match", pos, scrut, arms };
     }
     return fail(pos, "expected an expression, found " + describe(t));

@@ -1,0 +1,4 @@
+let twice(f:():Unit) { f(); f() }
+let main() {
+  1 { say(2) }
+}

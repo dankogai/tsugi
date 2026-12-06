@@ -1,0 +1,1 @@
+err_trailing_two.tsugi:3:20: error: expected `;`, a new line or `}`, found `{`

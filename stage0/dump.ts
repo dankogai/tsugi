@@ -75,7 +75,7 @@ export function dump(program: Program): string {
 
   function params(ps: Param[], depth: number) {
     for (const p of ps) {
-      const rest = p.variadic ? " variadic" : "";
+      const rest = (p.variadic ? " variadic" : "") + (p.mut ? " var" : "");
       line(
         depth,
         "param " + p.name + " " + at(p.pos) + note("local", p.local) + rest,
@@ -169,7 +169,11 @@ export function dump(program: Program): string {
               note("self", e.nameLocal),
         );
         for (const p of e.params) {
-          line(d, "param " + p.name + " " + at(p.pos) + note("local", p.local));
+          line(
+            d,
+            "param " + p.name + " " + at(p.pos) + note("local", p.local) +
+              (p.mut ? " var" : ""),
+          );
           if (p.ann !== undefined) type(p.ann, d + 1, "");
         }
         if (e.ret !== undefined) type(e.ret, d, "ret: ");

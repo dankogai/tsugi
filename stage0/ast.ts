@@ -350,11 +350,13 @@ export type Expr =
     | { k: "continue"; label?: string }
   );
 
+// `mut` for one declared `var name`: it can be assigned to in the body.
 export type LambdaParam = {
   name: string;
   pos: Pos;
   ann?: TypeExpr;
   local?: string;
+  mut?: boolean;
 };
 export type Capture = { local: string; ty: Type };
 
@@ -441,13 +443,15 @@ export type ImplDecl = {
 };
 
 // `variadic` for one declared `name: T...`: the last parameter, a `[T]` of
-// the arguments that follow the others.
+// the arguments that follow the others. `mut` for one declared `var name`:
+// it can be assigned to in the body, which the caller does not see.
 export type Param = {
   name: string;
   pos: Pos;
   ty: TypeExpr;
   local?: string;
   variadic?: boolean;
+  mut?: boolean;
 };
 export type FnDecl = {
   name: string; // full name

@@ -97,8 +97,9 @@ let typeParams(ps:[ast.TypeParam], depth:I64) {
 let params(ps:[ast.Param], depth:I64) {
   for p in ps {
     let rest = if p.variadic { " variadic" } else { "" }
+    let mut = if p.mut { " var" } else { "" }
     line(depth, "param " ++ p.name ++ " " ++ at(p.pos) ++
-      noted("local", p.local) ++ rest)
+      noted("local", p.local) ++ rest ++ mut)
     typeExpr(p.ty, depth + 1, "")
   }
 }
@@ -184,7 +185,7 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
       head(e, depth, label, "lambda", made)
       for p in params {
         line(d, "param " ++ p.name ++ " " ++ at(p.pos) ++
-          noted("local", p.local))
+          noted("local", p.local) ++ if p.mut { " var" } else { "" })
         if let a = p.ann { typeExpr(a, d + 1, "") }
       }
       if let r = ret { typeExpr(r, d, "ret: ") }

@@ -205,7 +205,7 @@ and runs every golden test in `stage0/tests`.
   and `Equatable`: integers, `Bool`, `Bytes`, arrays of those, or your own
 - on both `Bytes` and arrays: `x.count`, `x[i]` (an `I64` in 0..255 for
   `Bytes`), `x.slice(from, to)` and `a ++ b`. A bad index or range traps
-- `array(n, { i in ... })` builds an array from its indices, and
+- `array(n) { i in ... }` builds an array from its indices, and
   `bytes(xs)` turns a `[I64]` of byte values into `Bytes`
 - functions of a type: `let Point.plus(q:Point):Point { ... }` gives a
   type a function called on a value, `p.plus(q)`, with `self` in its
@@ -295,7 +295,12 @@ and runs every golden test in `stage0/tests`.
   in a closure and in a declared function alike; one declared in a
   body, `let fact(n:I64):I64 { ... }`, can use its name too. A function's
   type is written `(I64, I64):Bool`, and `(A):Unit` when it returns
-  nothing.
+  nothing. A closure that is the last argument may follow the call,
+  `array(5) { i in i * i }`, and alone needs no parentheses,
+  `xs.each { say($0) }`.
+- parameters are immutable, `let` by default; `var n:I64` makes one a
+  variable of the function, which the caller does not see change:
+  `let gcd(var a:I64, var b:I64):I64 { ... }`
   Declared functions (generic ones too) can be passed by name. A name
   is always the function and `()` always the call: `print` is a value,
   `Point::norm` is the function taking a point, and `p.norm` is that

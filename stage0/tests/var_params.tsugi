@@ -1,0 +1,59 @@
+// A parameter is immutable, as if declared `let`, unless it says `var`.
+let plusequal(var n:Int64, m:Int64):() { n += m; say(n) }
+let gcd(var a:I64, var b:I64):I64 {
+  while b != 0 { (a, b) = (b, a % b) }
+  a
+}
+// `let` may be written, and changes nothing.
+let scaled(let n:I64, var by:I64):I64 {
+  by *= 2
+  n * by
+}
+let sum(var xs:I64...):I64 {
+  var total = 0
+  while xs.count > 0 { total += xs.pop() }
+  xs = [total]
+  xs[0]
+}
+
+struct Counter { .n:I64 }
+let Counter.add(var by:I64, times:I64) {
+  while by > 0 { .n += times; by -= 1 }
+}
+let Counter::from(var n:I64):Counter {
+  if n < 0 { n = 0 }
+  Counter(n)
+}
+
+trait Shrinking { let .shrunk(var by:I64):I64 }
+extend Counter:Shrinking {
+  let .shrunk(var by:I64):I64 {
+    if by > .n { by = .n }
+    .n - by
+  }
+}
+
+let main() {
+  // The caller's value stays as it was.
+  let x = 1
+  plusequal(x, 2)
+  say(x)
+  say(gcd(48, 18))
+  say(scaled(3, 4))
+  say(sum(1, 2, 3))
+  let c = Counter(0)
+  c.add(3, 5)
+  say(c.n)
+  say(Counter::from(-4).n)
+  say(c.shrunk(100))
+  // Closures and local functions take them too.
+  let down = { (var n:I64):I64 in while n > 10 { n -= 10 }; n }
+  say(down(47))
+  let countdown(var n:I64) { while n > 0 { print(n); n -= 1 }; say("") }
+  countdown(3)
+  // An array is still the caller's own: only the name is new.
+  let grow(var xs:[I64]) { xs.push(1); xs = []; xs.push(2) }
+  let kept = [0]
+  grow(kept)
+  say(kept)
+}

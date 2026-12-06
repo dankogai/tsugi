@@ -100,6 +100,50 @@ let main() {
 [0, 1, 4, 9]
 ```
 
+## A closure after the call
+
+When the last argument of a call is a closure, it may be written after
+the parentheses instead of inside them. If it is the only argument, the
+parentheses may go as well.
+
+```tsugi
+let each(xs:[I64], f:(I64):Unit) { for x in xs { f(x) } }
+let twice(f:():Unit) { f(); f() }
+
+let main() {
+  let squares = array(5) { i in i * i }
+  say(squares)
+  each(squares) { x in
+    if x > 3 { say(x) }
+  }
+  twice { say("hi") }
+  say(array(3) { $0 + 1 }.count)
+}
+```
+
+```text
+[0, 1, 4, 9, 16]
+4
+9
+16
+hi
+hi
+3
+```
+
+- `array(5) { i in i * i }` is `array(5, { i in i * i })`, and
+  `twice { ... }` is `twice({ ... })`.
+- Only one closure follows a call, the last argument. Any other stays
+  inside the parentheses: `pick(flag, { "yes" }) { "no" }`.
+- The `{` is on the line where the call ends. On a line of its own,
+  braces are a statement of their own.
+- Where a `{` begins a body, it does that: in the condition of an `if`
+  or `while`, and in what a `for` or `match` goes over, the closure
+  stays inside the parentheses, `if holds(xs, { $0 > 3 }) { ... }`, or the
+  whole call is put in parentheses.
+- What is called is a name, `f { }`, a function of a value or of a
+  type, `xs.each { }`, `Box::of(3) { }`, or `$`.
+
 ## `$0`, `$1`, and `$`
 
 In a closure that names no parameters they are `$0`, `$1` and so on. It
@@ -304,6 +348,50 @@ note: starting
 2
 100
 ```
+
+## `var` parameters
+
+A parameter cannot be assigned to: it is a `let`, and may say so. One
+declared with `var` can be, and the body uses it as a variable of its
+own.
+
+```tsugi
+let plusequal(var n:Int64, m:Int64):() { n += m; say(n) }
+
+let gcd(var a:I64, var b:I64):I64 {
+  while b != 0 { (a, b) = (b, a % b) }
+  a
+}
+
+let main() {
+  let x = 1
+  plusequal(x, 2)
+  say(x)
+  say(gcd(48, 18))
+  let down = { (var n:I64):I64 in while n > 10 { n -= 10 }; n }
+  say(down(47))
+}
+```
+
+```text
+3
+1
+6
+7
+```
+
+- The caller sees nothing of it: `x` is still 1. Only the name inside
+  the function is given a new value. An array, a struct or `Bytes` is
+  still the same one the caller has, so `xs.push(1)` shows there, with
+  `var` or without, and `xs = []` does not.
+- `let n:I64` may be written for a parameter, and means what `n:I64`
+  does.
+- It is not part of the function's type: `(I64, I64):I64` either way,
+  and a trait's function and the one that implements it need not agree
+  on it.
+- A closure writes it in its parenthesized form, `{ (var n:I64) in ... }`.
+- Like any `var`, such a parameter cannot be used inside a closure;
+  copy it into a `let` first.
 
 ## What only a declaration can do
 

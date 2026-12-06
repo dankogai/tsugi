@@ -167,6 +167,14 @@ and a language needs one way to give a value a name:
   recursion does not depend on what the function happens to be called.
   A function declared with a name can still use it, at the top of a file
   or in a body.
+- A closure that is the last argument follows its call, as in Swift:
+  `array(5) { i in i * i }`. A function that takes a function then reads
+  like a statement of the language, `xs.each { ... }`. The price is that
+  a `{` after a condition has to mean the body, so there the closure
+  stays in parentheses.
+- Parameters are `let`s. Assigning to one is nearly always a slip, and
+  where it is meant, `var n:I64` says so in the one place a reader looks.
+  It is a variable of the function and not a way to hand a value back.
 - A program needs no `main`, as in Swift and most scripting languages: the
   statements at the top of the file being compiled are the program. A
   file that only declares starts at its `main`, which is how a program of

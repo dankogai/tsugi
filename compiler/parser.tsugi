@@ -85,6 +85,10 @@ struct Parser {
   .program:ast.Program,
   .i:I64 = 0,
   .quiet:I64 = 0,
+  // We are in the condition of an `if` or `while`, or the value a `match`
+  // or `for` goes over, where a `{` begins the body and not a closure
+  // handed to a call. Parentheses, brackets and braces end that.
+  .bare:Bool = false,
   // What `$` and `$0` mean where we are. `owner` says whose body this is:
   // "fn", "method" or "static" for a declared function called `ownerName`,
   // "" for none. `closures` has one entry per closure we are inside,
@@ -228,6 +232,24 @@ extend Parser {
 
   let .fresh():Bool { .quiet == 0 && .newline() }
 
+  // An expression that a `{` ends.
+  let .plain():ast.Expr {
+    let outer = .bare
+    .bare = true
+    let e = .expr()
+    .bare = outer
+    e
+  }
+
+  // An expression between brackets of some kind.
+  let .inner():ast.Expr {
+    let outer = .bare
+    .bare = false
+    let e = .expr()
+    .bare = outer
+    e
+  }
+
   // What ends a declaration or statement: `;`, or the line, or the block.
   let .end() {
     if .accept(";") { return }
@@ -242,12 +264,15 @@ extend Parser {
   let .list<T>(open:Bytes, close:Bytes, item:():T):[T] {
     let items:[T] = []
     .op(open)
+    let outer = .bare
+    .bare = false
     .quiet += 1
     while !.isOp(close) {
       items.push(item())
       if !.accept(",") { break }
     }
     .quiet -= 1
+    .bare = outer
     .op(close)
     items
   }
@@ -427,6 +452,17 @@ extend Parser {
     ast.TraitRef { name: t.text, mod: q, pos: pos }
   }
 
+  // A parameter may begin with `var`, which lets the body assign to it,
+  // or with `let`, which says what it is anyway.
+  let .paramWord():Bool {
+    if .isKw("var") {
+      .i += 1
+      return true
+    }
+    if .isKw("let") { .i += 1 }
+    false
+  }
+
   let .params():[ast.Param] {
     let ps:[ast.Param] = []
     .op("(")
@@ -439,15 +475,16 @@ extend Parser {
             "value is declared with a dot, `let .name(...)`",
         )
       }
+      let mut = .paramWord()
       let p = .expect(.lower, "a parameter name")
       .op(":")
       let of = .typeExpr()
       if .accept("...") {
         // `zs:T...` is a `[T]` of the arguments that follow the others.
         let ty = ast.TypeExpr.namedType(pos: p.pos, name: "Array", args: [of])
-        ps.push(ast.Param(p.text, p.pos, ty, "", true))
+        ps.push(ast.Param(p.text, p.pos, ty, "", true, mut))
       } else {
-        ps.push(ast.Param { name: p.text, pos: p.pos, ty: of })
+        ps.push(ast.Param { name: p.text, pos: p.pos, ty: of, mut: mut })
       }
       if !.accept(",") { break }
     }
@@ -525,6 +562,7 @@ extend Parser {
         name: p.name,
         pos: p.pos,
         ann: .some(p.ty),
+        mut: p.mut,
       })
     }
     let ret = if .accept(":") {
@@ -600,9 +638,10 @@ extend Parser {
     var ret:ast.TypeExpr? = nil
     if .isOp("(") {
       params = .list("(", ")", {
+        let mut = .paramWord()
         let p = .expect(.lower, "a parameter name")
         let ann = if .accept(":") { Option.some(.typeExpr()) } else { nil }
-        ast.LambdaParam { name: p.text, pos: p.pos, ann: ann }
+        ast.LambdaParam { name: p.text, pos: p.pos, ann: ann, mut: mut }
       })
       if .accept(":") { ret = .some(.typeExpr()) }
     } else {
@@ -1188,7 +1227,9 @@ extend Parser {
   // A block from what follows its `{`, which is at `pos`.
   let .blockFrom(pos:ast.Pos):ast.Expr {
     let outer = .quiet
+    let outerBare = .bare
     .quiet = 0
+    .bare = false
     let stmts:[ast.Stmt] = []
     var tail:ast.Expr? = nil
     while !.isOp("}") {
@@ -1251,6 +1292,7 @@ extend Parser {
     }
     .op("}")
     .quiet = outer
+    .bare = outerBare
     expression(pos, .blockExpr(stmts: stmts, tail: tail))
   }
 
@@ -1409,8 +1451,32 @@ extend Parser {
     if blockLike(e) && !wrapped { return e }
     // At the start of a line each of these begins something new: a
     // parenthesized expression, an array, or `.name` for `self.name`.
-    while (.isOp("(") || .isOp("[") || .isOp(".") || .isOp("?")) &&
-      !.fresh() {
+    var trailed = false
+    while true {
+      // A closure after a call, on its line, is the call's last argument:
+      // `array(5) { i in i * i }`, and `xs.map { $0 * 2 }` with no others.
+      // Only one is.
+      if .isOp("{") && !.bare && !.newline() {
+        if trailed { break }
+        match e.node {
+          .callExpr(callee, args, _, _, _, labels) => {
+            args.push(.closure())
+            e.node = .callExpr(callee: callee, args: args, labels: labels)
+          }
+          .varExpr => { e = .trailing(e) }
+          .fieldExpr => { e = .trailing(e) }
+          .staticExpr => { e = .trailing(e) }
+          .calleeExpr => { e = .trailing(e) }
+          _ => { break }
+        }
+        trailed = true
+        continue
+      }
+      if !(.isOp("(") || .isOp("[") || .isOp(".") || .isOp("?")) ||
+        .fresh() {
+        break
+      }
+      trailed = false
       // `T?` is a type: the Option of the type before it.
       if .accept("?") {
         e = expression(e.pos, .optionalExpr(e: e))
@@ -1438,13 +1504,18 @@ extend Parser {
       } else {
         .i += 1
         .quiet += 1
-        let index = .expr()
+        let index = .inner()
         .quiet -= 1
         .op("]")
         e = expression(e.pos, .indexExpr(e: e, i: index))
       }
     }
     e
+  }
+
+  // `f { ... }` is `f({ ... })`.
+  let .trailing(callee:ast.Expr):ast.Expr {
+    expression(callee.pos, .callExpr(callee: callee, args: [.closure()]))
   }
 
   let .primary():ast.Expr {
@@ -1548,7 +1619,7 @@ extend Parser {
       let args:[ast.Expr] = []
       while !.isOp(")") {
         if let l = .fieldLabel() { labels.push(l) }
-        args.push(.expr())
+        args.push(.inner())
         if !.accept(",") { break }
       }
       .quiet -= 1
@@ -1568,7 +1639,7 @@ extend Parser {
     if .isKw("if") { return .conditional(pos) }
     if .isKw("while") {
       .i += 1
-      let cond = .expr()
+      let cond = .plain()
       return expression(pos, .whileExpr(
         cond: cond,
         body: .block(),
@@ -1583,10 +1654,10 @@ extend Parser {
       let name = "%t" ++ .temps.text()
       .temps += 1
       .kw("in")
-      let iter = .expr()
+      let iter = .plain()
       let through = .isOp("...")
       let to = if .accept("..<") || .accept("...") {
-        Option.some(.expr())
+        Option.some(.plain())
       } else {
         nil
       }
@@ -1614,10 +1685,10 @@ extend Parser {
       .i += 1
       let name = .expect(.lower, "a variable name")
       .kw("in")
-      let iter = .expr()
+      let iter = .plain()
       let through = .isOp("...")
       let to = if .accept("..<") || .accept("...") {
-        Option.some(.expr())
+        Option.some(.plain())
       } else {
         nil
       }
@@ -1651,11 +1722,13 @@ extend Parser {
     }
     if .isKw("match") {
       .i += 1
-      let scrut = .expr()
+      let scrut = .plain()
       let arms:[ast.Arm] = []
       .op("{")
       let outer = .quiet
+      let outerBare = .bare
       .quiet = 0
+      .bare = false
       while !.isOp("}") {
         let pat = .pattern()
         .op("=>")
@@ -1671,6 +1744,7 @@ extend Parser {
       }
       .op("}")
       .quiet = outer
+      .bare = outerBare
       return expression(pos, .matchExpr(scrut: scrut, arms: arms))
     }
     ast.failAs(pos, "expected an expression, found " ++ describe(t))
@@ -1758,10 +1832,10 @@ extend Parser {
     let entries:[ast.MapEntry] = []
     .quiet += 1
     while !.isOp("]") {
-      let first = .expr()
+      let first = .inner()
       if elems.count == 0 && (entries.count > 0 || .isOp(":")) {
         .op(":")
-        entries.push(ast.MapEntry { key: first, value: .expr() })
+        entries.push(ast.MapEntry { key: first, value: .inner() })
       } else {
         elems.push(first)
       }
@@ -1790,7 +1864,7 @@ extend Parser {
       })
       .op("=")
     }
-    let cond = .expr()
+    let cond = .plain()
     let then = .block()
     var otherwise:ast.Expr? = nil
     if .isKw("else") {

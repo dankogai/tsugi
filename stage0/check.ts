@@ -2012,7 +2012,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             fail(p.pos, "parameter `" + p.name + "` is defined twice");
           }
           seen.push(p.name);
-          p.local = declare(p.name, params[i], p.pos);
+          p.local = declare(p.name, params[i], p.pos, p.mut);
         }
         // A function that returns nothing may end in any expression.
         expr(e.body, ret, prune(ret).k === "unit");
@@ -2926,7 +2926,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (scopes[0].vars.has(p.name)) {
       fail(p.pos, "parameter `" + p.name + "` is defined twice");
     }
-    p.local = declare(p.name, sig.params[i], p.pos);
+    p.local = declare(p.name, sig.params[i], p.pos, p.mut);
   }
   const got = expr(
     f.body,

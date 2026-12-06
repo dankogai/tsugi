@@ -326,6 +326,9 @@ and runs every golden test in `stage0/tests`.
 - parameters are immutable, `let` by default; `var n:I64` makes one a
   variable of the function, which the caller does not see change:
   `let gcd(var a:I64, var b:I64):I64 { ... }`
+- the last parameters may have default values,
+  `let greet(name:Bytes, greeting:Bytes = 'hello')`, and a call may
+  leave them out: `greet('tsugi')`
   Declared functions (generic ones too) can be passed by name. A name
   is always the function and `()` always the call: `print` is a value,
   `Point::norm` is the function taking a point, and `p.norm` is that

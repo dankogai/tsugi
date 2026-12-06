@@ -841,11 +841,17 @@ extend Sequence {
   // The first element, or nil if there is none.
   let .first:Element? { .iterator().next() }
 
-  // Every element but the first.
-  let .shift():[Element] {
+  // Every element but the first, or but the first `n`.
+  let .shift(n:I64 = 1):[Element] {
     let out:[Element] = []
     let it = .iterator()
-    it.next()
+    var left = n
+    while left > 0 {
+      match it.next() {
+        .some(_) => { left -= 1 }
+        nil => { return out }
+      }
+    }
     while true {
       match it.next() {
         .some(x) => out.push(x),
@@ -965,15 +971,17 @@ extend Lazy<Element> {
     })
   }
 
-  let .shift():Lazy<Element> {
+  let .shift(n:I64 = 1):Lazy<Element> {
     let walk = .walk
     Lazy({
       let it = walk()
-      let begun = [false]
+      let left = [n]
       Iterator({
-        if !begun[0] {
-          begun[0] = true
-          it.next()
+        while left[0] > 0 {
+          left[0] -= 1
+          if let _ = it.next() { continue }
+          left[0] = 0
+          return nil
         }
         it.next()
       })

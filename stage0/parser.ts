@@ -349,7 +349,26 @@ export function parse(toks: Tok[], modName: string): Program {
     return false;
   }
 
-  function params(): Param[] {
+  // Whether the type `t` is written with the name `name` in it.
+  function mentions(t: TypeExpr, name: string): boolean {
+    if (t.k === "fn") {
+      return t.params.some((p) => mentions(p, name)) ||
+        (t.ret !== undefined && mentions(t.ret, name));
+    }
+    return (t.mod === undefined && t.name === name) ||
+      t.args.some((a) => mentions(a, name));
+  }
+
+  // The type parameters of the extension we are in.
+  let extending: TypeParam[] = [];
+
+  // `owner` is the declared function whose parameters these are, which
+  // can give them default values, `name:T = value`; or else why they have
+  // none. A default is a hidden function that takes nothing: it sees what
+  // the top of the file sees, and no other parameter.
+  function params(
+    owner: { name: string; tparams: TypeParam[] } | string,
+  ): Param[] {
     const ps = list("(", ")", (): Param => {
       if (at("kw", "self")) {
         fail(
@@ -362,13 +381,56 @@ export function parse(toks: Tok[], modName: string): Program {
       const p = expect("lower", undefined, "a parameter name");
       op(":");
       const of = typeExpr();
+      if (at("op", "=")) {
+        const pos = toks[i++].pos;
+        if (typeof owner === "string") fail(pos, owner);
+        const value = expr();
+        // The place keeps apart the functions of one name that types have.
+        const short = owner.name + "%" + p.pos.line + "." + p.pos.col +
+          "%default." + p.text;
+        program.fns.push({
+          name: qualify(modName, short),
+          short,
+          mod,
+          pos,
+          tparams: [...extending, ...owner.tparams].filter((t) =>
+            mentions(of, t.name)
+          ),
+          params: [],
+          ret: of,
+          body: { k: "block", pos, stmts: [], tail: value },
+        });
+        const made = qualify(modName, short);
+        return { name: p.text, pos: p.pos, ty: of, mut, default: made };
+      }
       if (!accept("...")) return { name: p.text, pos: p.pos, ty: of, mut };
+      if (at("op", "=")) {
+        fail(toks[i].pos, "a variadic parameter has no default: it is empty");
+      }
       // `zs: T...` is a `[T]` of the arguments that follow the others.
       const ty: TypeExpr = { k: "name", pos: p.pos, name: "Array", args: [of] };
       return { name: p.text, pos: p.pos, ty, variadic: true, mut };
     });
     for (const p of ps.slice(0, -1)) {
       if (p.variadic) fail(p.pos, "a variadic parameter must be the last one");
+    }
+    // An argument left out is one at the end, so the parameters with a
+    // default are the last ones.
+    const first = ps.findIndex((p) => p.default !== undefined);
+    for (const p of first < 0 ? [] : ps.slice(first)) {
+      if (p.variadic) {
+        fail(
+          p.pos,
+          "a variadic parameter cannot follow one with a default value",
+        );
+      }
+      if (p.default === undefined) {
+        fail(
+          p.pos,
+          "`" + p.name + "` follows a parameter with a default value, " +
+            "and needs one too",
+        );
+      }
     }
     return ps;
   }
@@ -400,7 +462,7 @@ export function parse(toks: Tok[], modName: string): Program {
       ? expect("lower", undefined, "a function name")
       : memberName("a function name");
     const tparams = typeParams();
-    const ps = params();
+    const ps = params({ name: name.text, tparams });
     if (kind === "method") ps.unshift(selfParam(name.pos));
     const ret = accept(":") ? typeExpr() : undefined;
     const outer = owner;
@@ -433,7 +495,10 @@ export function parse(toks: Tok[], modName: string): Program {
           "top of a file",
       );
     }
-    const ps = params();
+    const ps = params(
+      "only a function declared at the top of a file or in an extension " +
+        "has default values",
+    );
     for (const p of ps) {
       if (p.variadic) {
         fail(
@@ -645,7 +710,10 @@ export function parse(toks: Tok[], modName: string): Program {
         // `let .name(...)` is called on a value and `let ::name(...)` on
         // the type.
         if (settable) fail(kw.pos, FN_LET);
-        const ps = params();
+        const ps = params(
+          "a trait asks for no default values: the function that keeps " +
+            "the promise may give them",
+        );
         if (dotted) ps.unshift(selfParam(m.pos));
         const ret = accept(":") ? typeExpr() : undefined;
         end();
@@ -802,9 +870,11 @@ export function parse(toks: Tok[], modName: string): Program {
     const methods: FnDecl[] = [];
     const globals: GlobalDecl[] = [];
     op("{");
+    extending = tparams;
     while (!at("op", "}")) {
       typeMember(letOrVar(), trait !== undefined, methods, globals);
     }
+    extending = [];
     op("}");
     return { mod, pos, tparams, trait, target, methods, globals };
   }
@@ -822,7 +892,9 @@ export function parse(toks: Tok[], modName: string): Program {
     }
     const methods: FnDecl[] = [];
     const globals: GlobalDecl[] = [];
+    extending = tparams;
     typeMember(kw, false, methods, globals);
+    extending = [];
     return {
       mod,
       pos: kw.pos,

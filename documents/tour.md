@@ -204,6 +204,25 @@ let main() {
 6
 ```
 
+A parameter may have a default value, and a call may then leave it out.
+Those with one come last:
+
+```tsugi
+let greet(name:Bytes, greeting:Bytes = 'hello'):Bytes {
+  greeting ++ ', ' ++ name
+}
+
+let main() {
+  say(greet('tsugi'))
+  say(greet('tsugi', 'welcome'))
+}
+```
+
+```text
+hello, tsugi
+welcome, tsugi
+```
+
 ## Everything is an expression
 
 `if` and `match` produce values, so they can go anywhere a value can.

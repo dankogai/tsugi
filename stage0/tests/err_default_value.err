@@ -1,0 +1,1 @@
+err_default_value.tsugi:2:15: error: only a function declared at the top of a file or in an extension has default values

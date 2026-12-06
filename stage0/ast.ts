@@ -485,10 +485,13 @@ export type ImplDecl = {
 // `variadic` for one declared `name: T...`: the last parameter, a `[T]` of
 // the arguments that follow the others. `mut` for one declared `var name`:
 // it can be assigned to in the body, which the caller does not see.
+// `default` for one declared `name:T = value`: the full name of the hidden
+// function that makes the value for a call that gives none.
 export type Param = {
   name: string;
   pos: Pos;
   ty: TypeExpr;
+  default?: string;
   local?: string;
   variadic?: boolean;
   mut?: boolean;

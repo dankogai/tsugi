@@ -94,6 +94,9 @@ export type FnSig = {
   self?: boolean;
   // The last parameter takes the arguments left over, as an array.
   variadic?: boolean;
+  // For each parameter, the hidden function that makes its value in a
+  // call that gives none, if it has one.
+  defaults?: (string | undefined)[];
   // A property: read as `value.name`, never called.
   prop?: boolean;
 };
@@ -326,6 +329,16 @@ function fullName(
     fail(pos, "unknown module `" + q + "`; add `import " + q + ";`");
   }
   return q + "." + name;
+}
+
+// The hidden functions that make the default values of `params`, if any
+// has one.
+function defaultsOf(
+  params: { default?: string }[],
+): (string | undefined)[] | undefined {
+  return params.some((p) => p.default !== undefined)
+    ? params.map((p) => p.default)
+    : undefined;
 }
 
 function typeParams(tparams: TypeParam[], info: Info, mod: Module): string[] {
@@ -729,6 +742,7 @@ export function check(program: Program): Info {
         method: { trait: d.name, short: m.name },
         self: m.self,
         variadic: m.params.at(-1)?.variadic,
+        defaults: defaultsOf(m.params),
         prop: m.prop,
       });
       info.traits.get(d.name)!.methods.push(m.name);
@@ -753,6 +767,7 @@ export function check(program: Program): Info {
       params: f.params.map((p) => resolveType(info, f.mod, tparams, p.ty)),
       ret: f.ret ? resolveType(info, f.mod, tparams, f.ret) : UNIT,
       variadic: f.params.at(-1)?.variadic,
+      defaults: defaultsOf(f.params),
     });
   }
   // Impls. Each method is an ordinary function under a name of its own,
@@ -839,6 +854,7 @@ export function check(program: Program): Info {
         ret: m.ret ? resolveType(info, d.mod, names, m.ret) : UNIT,
         self: true,
         variadic: m.params.at(-1)?.variadic,
+        defaults: defaultsOf(m.params),
         prop: m.prop,
       });
       m.name = name;
@@ -996,6 +1012,7 @@ export function check(program: Program): Info {
         ret,
         self: m.self,
         variadic: m.params.at(-1)?.variadic,
+        defaults: defaultsOf(m.params),
         prop: m.prop,
       });
       program.fns.push(m);
@@ -2264,6 +2281,38 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             : name.startsWith("core.")
             ? name.slice(5)
             : name;
+          if (f.defaults !== undefined && e.args.length < params.length) {
+            // The arguments left out take their default values, each
+            // made by a call of its hidden function.
+            const least = f.defaults.findIndex((d) => d !== undefined);
+            if (e.args.length < least) {
+              fail(
+                e.pos,
+                "`" + shown + "` takes " + (least - skip) + " to " +
+                  (params.length - skip) + " argument(s), found " +
+                  (e.args.length - skip),
+              );
+            }
+            for (let n = e.args.length; n < params.length; n++) {
+              const made = f.defaults[n]!;
+              e.args.push({
+                k: "call",
+                pos: e.pos,
+                callee: { k: "var", pos: e.pos, name: made },
+                args: [],
+              });
+            }
+          } else if (
+            f.defaults !== undefined && e.args.length > params.length
+          ) {
+            const least = f.defaults.findIndex((d) => d !== undefined);
+            fail(
+              e.pos,
+              "`" + shown + "` takes " + (least - skip) + " to " +
+                (params.length - skip) + " argument(s), found " +
+                (e.args.length - skip),
+            );
+          }
           if (f.variadic) {
             // The arguments past the other parameters make one array.
             const own = params.length - 1;

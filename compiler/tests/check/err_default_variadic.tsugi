@@ -1,0 +1,2 @@
+let f(a:I64 = 1, rest:I64...):I64 { a }
+let main() { say(f(1, 2)) }

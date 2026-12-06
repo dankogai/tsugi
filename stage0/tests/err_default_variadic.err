@@ -1,0 +1,1 @@
+err_default_variadic.tsugi:1:18: error: a variadic parameter cannot follow one with a default value

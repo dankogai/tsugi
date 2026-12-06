@@ -1,0 +1,143 @@
+// Default values for parameters: `name:T = value`.
+
+let greet(name:Bytes, greeting:Bytes = 'hello', mark:Bytes = '!'):Bytes {
+  greeting ++ ', ' ++ name ++ mark
+}
+
+// Every parameter may have one, and a type parameter may be in its type.
+let range(from:I64 = 0, to:I64 = 3):[I64] { array(to - from) { from + $0 } }
+
+let pad<T:Printable>(x:T, width:I64 = 5, with:[T] = []):Bytes {
+  var out = x.text()
+  while out.count < width { out = ' ' ++ out }
+  out ++ with.count.text()
+}
+
+let orElse<T>(x:T?, other:T? = nil):T? {
+  if let found = x { .some(found) } else { other }
+}
+
+// A default is worked out at each call that needs it, and sees what the
+// top of the file has.
+var calls = 0
+let limit = 10
+
+let tick():I64 {
+  calls += 1
+  calls
+}
+
+let stamp(n:I64 = tick() + limit):I64 { n }
+let twice(f:(I64):I64 = { $0 * 2 }, x:I64 = limit):I64 { f(f(x)) }
+let late(n:I64 = after()):I64 { n }
+let after():I64 { 7 }
+
+// A `var` parameter with a default, and a closure given after the call.
+let countdown(var n:I64 = 3, each:(I64):Unit = { _ in }):I64 {
+  var steps = 0
+  while n > 0 {
+    each(n)
+    n -= 1
+    steps += 1
+  }
+  steps
+}
+
+// Functions of a type, of the type itself, and in an extension.
+struct Box<T> { .items:[T] }
+
+extend Box<T> {
+  let .take(n:I64 = 1, or:[T] = []):[T] {
+    if .items.count < n { or } else { .items.slice(0, n) }
+  }
+  let .fill(n:I64 = 2):Bytes { 'fill' }
+  let .fillBy(n:I64 = 3):Bytes { 'by ' ++ n.text() }
+  let ::empty(size:I64 = 0):Box<T> { Box([]) }
+}
+
+let Bytes.wrap(l:Bytes = '(', r:Bytes = ')'):Bytes { l ++ self ++ r }
+
+trait Named {
+  let .named(prefix:Bytes):Bytes
+}
+
+extend I64:Named {
+  let .named(prefix:Bytes = 'n'):Bytes { prefix ++ .text() }
+}
+
+extend Named {
+  let .loud(mark:Bytes = '!'):Bytes { .named('<') ++ mark }
+}
+
+let main() {
+  say(greet('a'))
+  say(greet('a', 'hi'))
+  say(greet('a', 'hi', '?'))
+  say(greet(name: 'a', greeting: 'yo'))
+  say(range())
+  say(range(1))
+  say(range(1, 2))
+  say(pad(42))
+  say(pad(42, 3))
+  say(pad(42, 3, [1, 2]))
+  say(pad('x', 2))
+  say(orElse(Option.some(1)))
+  say(orElse(nil, .some('b')))
+  let nothing:I64? = orElse(nil)
+  say(nothing)
+
+  say(stamp())
+  say(stamp())
+  say(stamp(9))
+  say(stamp())
+  say(twice())
+  say(twice({ $0 + 1 }))
+  say(twice({ $0 + 1 }, 0))
+  say(late())
+
+  say(countdown())
+  say(countdown(2))
+  say(countdown(2) { print($0) })
+
+  let b = Box([1, 2, 3])
+  say(b.take())
+  say(b.take(2))
+  say(b.take(9))
+  say(b.take(9, [0]))
+  say(b.fill())
+  say(b.fill(by: 5))
+  say(b.fillBy())
+  let e:Box<Bytes> = Box::empty()
+  say(e.items)
+  let sized:Box<I64> = Box::empty(4)
+  say(sized.take(1, [5]))
+  say('x'.wrap())
+  say('x'.wrap('['))
+  say('x'.wrap('[', ']'))
+  say((5).named())
+  say((5).named('#'))
+  say((5).loud())
+  say((5).loud('?'))
+
+  // As a value a function takes every argument: the defaults belong to
+  // the call by name.
+  let g = greet
+  say(g('b', 'yo', '.'))
+  say(['p', 'q'].map { $0.wrap() })
+
+  // shift, which leaves out one element unless told how many.
+  let xs = [3, 1, 4, 1, 5]
+  say(xs.shift())
+  say(xs.shift(1))
+  say(xs.shift(3))
+  say(xs.shift(0))
+  say(xs.shift(9))
+  say(xs.shift(0 - 2))
+  say('tsugi'.shift(2))
+  say(xs.lazy.shift().array())
+  say(xs.lazy.shift(2).array())
+  say(xs.lazy.shift(9).array())
+  say(xs.lazy.shift(0).array())
+  let naturals = sequence(first: 1) { .some($0 + 1) }
+  say(naturals.lazy.shift(100).prefix(3).array())
+}

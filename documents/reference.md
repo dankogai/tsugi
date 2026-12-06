@@ -439,6 +439,37 @@ the arguments that follow, none or more, make the array.
   and called by way of a [function value](#function-values) it is given
   one: after `let f = sum`, `f([1, 2])`.
 
+```
+let name(param:Type, other:Type = value) { body }
+```
+
+A parameter may have a default value, and a call may then leave its
+argument out: `name(1)` is `name(1, value)`.
+
+- The parameters with a default are the last ones: after one, each has
+  one. A call leaves out arguments from the end only, so with defaults
+  for `b` and `c`, `f(a, b)` leaves out `c`, and nothing leaves out `b`
+  alone.
+- The value is any expression of the parameter's type. It is worked out
+  at each call that leaves the argument out, before the function is
+  entered, and not otherwise.
+- It sees what the top of its file sees: functions, top-level variables,
+  types. It does not see the other parameters, nor `self`.
+- A function declared at the top of a file has them, and so has a
+  function of a type, called on a value or on the type. A function
+  declared in a body, a closure and what a trait asks for have none; the
+  function that keeps a trait's promise may, for calls on its own type.
+- A function with a default value has no variadic parameter.
+- Defaults are not part of the function's type. As a
+  [function value](#function-values) it takes every argument: after
+  `let f = name`, `f(1)` is an error.
+- The parameter's type may have the function's type parameters in it, or
+  those of the type an extension is written for: `xs:[T] = []`,
+  `other:T? = nil`. In an extension of a trait it cannot yet have the
+  trait's own, such as `Element`.
+- A call with too few or too many arguments is an error that says how
+  many the function takes: `takes 1 to 3 argument(s)`.
+
 An argument may be given a name, `f(count: 3)`, which may be a word of
 the language: `xs.prefix(while: f)`. The name says nothing about which
 parameter it is for; arguments go to parameters in order. But in a call
@@ -1198,7 +1229,7 @@ order its keys were first set, `Set<T>` a `Sequence<T>`, `Bytes` a
 | `s.prefix(n)`        | `Int64`                         | `[Element]` | the first `n` elements, all of them if there are fewer, none if `n` is less than 1 |
 | `s.prefix(while: keep)` | `(Element):Bool`             | `[Element]` | the elements before the first that `keep` is `false` of; it is the function `prefixWhile` |
 | `s.first`            | a property                      | `Element?`  | the first element, or `nil`                  |
-| `s.shift()`          |                                 | `[Element]` | every element but the first; `s` is not changed |
+| `s.shift()` `s.shift(n)` | `Int64`, 1 if left out      | `[Element]` | every element but the first `n`; all of them if `n` is less than 1, none if there are no more than `n`; `s` is not changed |
 | `s.zip(other)`       | `S`, `S:Sequence<U>`            | `[(Element, U)]` | each element with the one at the same place in `other`, as many as the shorter has |
 | `s.enumerated()`     |                                 | `[(offset:I64, element:Element)]` | each element with the number of those before it |
 | `s.array()`          |                                 | `[Element]` | every element                                |
@@ -1223,7 +1254,7 @@ trait:
 | `l.filter(keep)` | `(Element):Bool`     | `Lazy<Element>` | the elements `keep` is `true` of          |
 | `l.prefix(n)`    | `Int64`              | `Lazy<Element>` | the first `n` elements                    |
 | `l.prefix(while: keep)` | `(Element):Bool` | `Lazy<Element>` | the elements before the first `false`  |
-| `l.shift()`      |                      | `Lazy<Element>` | every element but the first               |
+| `l.shift()` `l.shift(n)` | `Int64`, 1 if left out | `Lazy<Element>` | every element but the first `n`     |
 | `l.zip(other)`   | `S`, `S:Sequence<U>` | `Lazy<(Element, U)>` | each element with one of `other`     |
 | `l.enumerated()` |                      | `Lazy<(offset:I64, element:Element)>` | each element with its place |
 | `l.lazy`         | a property           | `Lazy<Element>` | `l`                                       |

@@ -1,0 +1,5 @@
+let f(a:I64 = 1):I64 { a }
+let main() {
+  let g = f
+  say(g())
+}

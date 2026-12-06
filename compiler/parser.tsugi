@@ -97,6 +97,8 @@ struct Parser {
   .owner:Bytes = '',
   .ownerName:Bytes = '',
   .closures:[I64] = [],
+  // The type parameters of the extension we are in.
+  .extending:[ast.TypeParam] = [],
   // Counts the hidden variables made for tuples.
   .temps:I64 = 0,
   // Counts the statements at the top of the file.
@@ -464,7 +466,16 @@ extend Parser {
     false
   }
 
-  let .params():[ast.Param] {
+  // `owner` is the declared function whose parameters these are, which
+  // can give them default values, `name:T = value`, and `tparams` its
+  // type parameters; or else `why` says why they have none. A default is
+  // a hidden function that takes nothing: it sees what the top of the
+  // file sees, and no other parameter.
+  let .params(
+    owner:Bytes,
+    tparams:[ast.TypeParam],
+    why:Bytes,
+  ):[ast.Param] {
     let ps:[ast.Param] = []
     .op('(')
     .quiet += 1
@@ -480,7 +491,39 @@ extend Parser {
       let p = .expect(.lower, 'a parameter name')
       .op(':')
       let of = .typeExpr()
-      if .accept('...') {
+      if .isOp('=') {
+        let pos = .next().pos
+        if why != '' { ast.fail(pos, why) }
+        let value = .expr()
+        // The place keeps apart the functions of one name that types have.
+        let short = owner ++ '%' ++ p.pos.line.text() ++ '.' ++
+          p.pos.col.text() ++ '%default.' ++ p.text
+        let full = ast.qualify(.modName, short)
+        .program.fns.push(ast.FnDecl {
+          name: full,
+          short: short,
+          mod: .mod,
+          pos: pos,
+          tparams: (.extending ++ tparams).filter { ast.mentions(of, $0.name) },
+          params: [],
+          ret: .some(of),
+          body: expression(pos, .blockExpr(stmts: [], tail: .some(value))),
+          takesSelf: false,
+        })
+        ps.push(ast.Param {
+          name: p.text,
+          pos: p.pos,
+          ty: of,
+          mut: mut,
+          default: full,
+        })
+      } else if .accept('...') {
+        if .isOp('=') {
+          ast.fail(
+            .tok().pos,
+            'a variadic parameter has no default: it is empty',
+          )
+        }
         // `zs:T...` is a `[T]` of the arguments that follow the others.
         let ty = ast.TypeExpr.namedType(pos: p.pos, name: 'Array', args: [of])
         ps.push(ast.Param(p.text, p.pos, ty, '', true, mut))
@@ -494,6 +537,25 @@ extend Parser {
     for n in 0 ..< ps.count - 1 {
       if ps[n].variadic {
         ast.fail(ps[n].pos, 'a variadic parameter must be the last one')
+      }
+    }
+    // An argument left out is one at the end, so the parameters with a
+    // default are the last ones.
+    var begun = false
+    for p in ps {
+      if p.default != '' {
+        begun = true
+      } else if begun && p.variadic {
+        ast.fail(
+          p.pos,
+          'a variadic parameter cannot follow one with a default value',
+        )
+      } else if begun {
+        ast.fail(
+          p.pos,
+          '`' ++ p.name ++ '` follows a parameter with a default value, ' ++
+            'and needs one too',
+        )
       }
     }
     ps
@@ -519,7 +581,7 @@ extend Parser {
       .memberName('a function name')
     }
     let tparams = .typeParams()
-    var ps = .params()
+    var ps = .params(name.text, tparams, '')
     if kind == 'method' { ps = [selfParam(name.pos)] ++ ps }
     let ret = if .accept(':') { Option.some(.typeExpr()) } else { nil }
     let outer = .owner
@@ -556,7 +618,9 @@ extend Parser {
       )
     }
     let params:[ast.LambdaParam] = []
-    for p in .params() {
+    let valueOnly = 'only a function declared at the top of a file or in ' ++
+      'an extension has default values'
+    for p in .params('', [], valueOnly) {
       if p.variadic {
         ast.fail(
           p.pos,
@@ -757,7 +821,12 @@ extend Parser {
         // `let .name(...)` is called on a value and `let ::name(...)` on
         // the type.
         if settable { ast.fail(kw.pos, fnLet) }
-        var ps = .params()
+        var ps = .params(
+          '',
+          [],
+          'a trait asks for no default values: the function that keeps ' ++
+            'the promise may give them',
+        )
         if dotted { ps = [selfParam(m.pos)] ++ ps }
         let ret = if .accept(':') { Option.some(.typeExpr()) } else { nil }
         .end()
@@ -916,9 +985,11 @@ extend Parser {
     let methods:[ast.FnDecl] = []
     let globals:[ast.GlobalDecl] = []
     .op('{')
+    .extending = of.tparams
     while !.isOp('}') {
       .typeMember(.letOrVar(), named, methods, globals)
     }
+    .extending = []
     .op('}')
     ast.ImplDecl {
       mod: .mod,
@@ -944,7 +1015,9 @@ extend Parser {
     }
     let methods:[ast.FnDecl] = []
     let globals:[ast.GlobalDecl] = []
+    .extending = of.tparams
     .typeMember(kw, false, methods, globals)
+    .extending = []
     ast.ImplDecl {
       mod: .mod,
       pos: kw.pos,

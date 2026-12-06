@@ -594,10 +594,44 @@ struct Param {
   .local:Bytes = '',
   .variadic:Bool = false,
   .mut:Bool = false,
+  // For one declared `name:T = value`: the full name of the hidden
+  // function that makes the value for a call that gives none.
+  .default:Bytes = '',
 }
 
 let variadic(ps:[Param]):Bool {
   ps.count > 0 && ps[ps.count - 1].variadic
+}
+
+// The hidden functions that make the default values of `ps`, '' for a
+// parameter without one; empty if none has one.
+let defaults(ps:[Param]):[Bytes] {
+  let out:[Bytes] = []
+  var any = false
+  for p in ps {
+    out.push(p.default)
+    if p.default != '' { any = true }
+  }
+  if any { out } else { [] }
+}
+
+// Whether the type `t` is written with the name `name` in it.
+let mentions(t:TypeExpr, name:Bytes):Bool {
+  match t {
+    .namedType(_, written, mod, args, _, _) => {
+      if written == name && mod == nil { return true }
+      for a in args {
+        if mentions(a, name) { return true }
+      }
+      false
+    }
+    .fnType(_, params, ret) => {
+      for p in params {
+        if mentions(p, name) { return true }
+      }
+      if let r = ret { mentions(r, name) } else { false }
+    }
+  }
 }
 
 // `body` is always a block. `takesSelf`: the first parameter is `self`.

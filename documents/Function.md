@@ -394,11 +394,74 @@ let main() {
 - Like any `var`, such a parameter cannot be used inside a closure;
   copy it into a `let` first.
 
+## Default values
+
+A parameter of a declared function may have a default value, and a call
+may then leave it out.
+
+```tsugi
+let greet(name:Bytes, greeting:Bytes = 'hello', mark:Bytes = '!'):Bytes {
+  greeting ++ ', ' ++ name ++ mark
+}
+
+var served = 0
+
+let ticket():I64 {
+  served += 1
+  served
+}
+
+let queue(number:I64 = ticket()):Bytes { 'number ' ++ number.text() }
+
+let Bytes.wrap(left:Bytes = '(', right:Bytes = ')'):Bytes {
+  left ++ self ++ right
+}
+
+let orElse<T>(x:T?, other:T? = nil):T? {
+  if let found = x { .some(found) } else { other }
+}
+
+let main() {
+  say(greet('tsugi'))
+  say(greet('tsugi', 'hi'))
+  say(greet('tsugi', 'hi', '?'))
+  say(queue())
+  say(queue(40))
+  say(queue())
+  say('x'.wrap())
+  say('x'.wrap('['))
+  say(orElse(Option.some(1)))
+}
+```
+
+```text
+hello, tsugi!
+hi, tsugi!
+hi, tsugi?
+number 1
+number 40
+number 2
+(x)
+[x)
+some(1)
+```
+
+- The parameters with a default come last, and arguments are left out
+  from the end: `greet('tsugi', 'hi')` leaves out `mark`, and there is no
+  way to give `mark` without `greeting`.
+- The value is worked out at each call that leaves the argument out:
+  `queue()` takes a new ticket every time, and `queue(40)` takes none.
+- It sees what the top of the file sees, not the other parameters:
+  `let f(a:I64, b:I64 = a)` is an error.
+- Functions of a type have them too, as `wrap` has.
+- A closure has none, and neither has a function as a value: after
+  `let g = greet`, `g` takes all three arguments.
+
 ## What only a declaration can do
 
 A closure's type has no room for type parameters, so a generic function
 is declared, at the top of a file. So is one whose last parameter is
-variadic.
+variadic, and one with default values.
 
 ```tsugi
 let first<T>(xs:[T], other:T):T {
@@ -534,8 +597,9 @@ bodies of `if`, `else`, `while` and `for` are not functions either.
 ## What functions do not have
 
 - No `fn`: `let` declares, braces make.
-- No default values for parameters, and no names for arguments at a call:
-  `add(1, 2)`, never `add(a: 1, b: 2)`.
+- Names for arguments at a call do not say which parameter is meant:
+  arguments go in order, and `add(b: 2, a: 1)` is `add(2, 1)`. So no
+  argument but the last ones can be left to its default.
 - No overloading: one function of each name in a module, and one of each
   name on a type.
 - No type parameters on a closure, and none written at a call:

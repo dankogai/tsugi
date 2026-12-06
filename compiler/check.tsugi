@@ -59,6 +59,9 @@ struct FnSig {
   .takesSelf:Bool = false,
   // The last parameter takes the arguments left over, as an array.
   .variadic:Bool = false,
+  // For each parameter, the hidden function that makes its value in a
+  // call that gives none, '' if it has none; empty if none has one.
+  .defaults:[Bytes] = [],
   // A property: read as `value.name`, never called.
   .prop:Bool = false,
 }
@@ -774,6 +777,7 @@ let check(program:ast.Program):Info {
       params: params,
       ret: resolveOr(info, f.mod, tparams, f.ret),
       variadic: ast.variadic(f.params),
+      defaults: ast.defaults(f.params),
     }
   }
   // Extensions. Each function is an ordinary one under a name of its own,
@@ -1019,6 +1023,7 @@ let declareTraits(program:ast.Program, info:Info) {
         method: .some(Method { forTrait: d.name, short: m.name }),
         takesSelf: m.takesSelf,
         variadic: ast.variadic(m.params),
+        defaults: ast.defaults(m.params),
         prop: m.prop,
       }
       ast.sure(info.traits[d.name]).methods.push(m.name)
@@ -1113,6 +1118,7 @@ let declareDefaults(
       ret: resolveOr(info, d.mod, names, m.ret),
       takesSelf: true,
       variadic: ast.variadic(m.params),
+      defaults: ast.defaults(m.params),
       prop: m.prop,
     }
     m.name = name
@@ -1292,6 +1298,7 @@ let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
       ret: ret,
       takesSelf: m.takesSelf,
       variadic: ast.variadic(m.params),
+      defaults: ast.defaults(m.params),
       prop: m.prop,
     }
     program.fns.push(m)
@@ -3076,6 +3083,28 @@ extend Checker {
         shown = called.slice(at + 2, called.count)
       }
       var given = args
+      if f.defaults.count > 0 && args.count != params.count {
+        var least = 0
+        while f.defaults[least] == '' { least += 1 }
+        if args.count < least || args.count > params.count {
+          ast.fail(
+            e.pos,
+            '`' ++ shown ++ '` takes ' ++ (least - skip).text() ++ ' to ' ++
+              (params.count - skip).text() ++ ' argument(s), found ' ++
+              (args.count - skip).text(),
+          )
+        }
+        // The arguments left out take their default values, each made
+        // by a call of its hidden function.
+        given = args.slice(0, args.count)
+        for n in args.count ..< params.count {
+          let made = ast.Node.callExpr(
+            callee: variable(e.pos, f.defaults[n]),
+            args: [],
+          )
+          given.push(ast.Expr { pos: e.pos, node: made })
+        }
+      }
       if f.variadic {
         // The arguments past the other parameters make one array.
         let own = params.count - 1

@@ -35,6 +35,7 @@ let main() {
 | `s.prefix(while: keep)` | `[Element]` | the elements before the first that `keep` says `false` to |
 | `s.first`            | `Element?`    | the first element, `nil` if there is none      |
 | `s.shift()`          | `[Element]`   | every element but the first                    |
+| `s.shift(n)`         | `[Element]`   | every element but the first `n`                |
 | `s.zip(other)`       | `[(Element, U)]` | each element with the one at its place in `other` |
 | `s.enumerated()`     | `[(offset:I64, element:Element)]` | each element with its place, from 0 |
 | `s.array()`          | `[Element]`   | every element                                  |
@@ -63,6 +64,7 @@ let main() {
   let xs = [3, 1, 4, 1, 5]
   say(xs.first)
   say(xs.shift())
+  say(xs.shift(3))
   say(xs.prefix(while: { $0 != 4 }))
   say(xs.zip('abc'))
   for (i, x) in xs.enumerated() {
@@ -77,6 +79,7 @@ let main() {
 ```text
 some(3)
 [1, 4, 1, 5]
+[1, 5]
 [3, 1]
 [(3, a), (1, b), (4, c)]
 345
@@ -281,7 +284,7 @@ nothing yet
 | `l.filter(keep)`     | `Lazy<Element>`   | the elements `keep` says `true` to        |
 | `l.prefix(n)`        | `Lazy<Element>`   | the first `n` elements                    |
 | `l.prefix(while: keep)` | `Lazy<Element>` | the elements before the first `false`    |
-| `l.shift()`          | `Lazy<Element>`   | every element but the first               |
+| `l.shift()` `l.shift(n)` | `Lazy<Element>` | every element but the first, or the first `n` |
 | `l.zip(other)`       | `Lazy<(Element, U)>` | each element with one of `other`       |
 | `l.enumerated()`     | `Lazy<(offset:I64, element:Element)>` | each element with its place |
 | `l.lazy`             | `Lazy<Element>`   | `l` itself                                |
@@ -312,8 +315,8 @@ nothing yet
 
 ## What a sequence does not have
 
-- No lazy `flatMap` yet, no `shift(n)` that leaves out more than one,
-  and no `last`, `pop` or `reversed` of a sequence that is not an array.
+- No lazy `flatMap` yet, and no `last`, `pop` or `reversed` of a
+  sequence that is not an array.
 
 The rules are stated in full in the
 [reference](reference.md#sequences).

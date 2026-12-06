@@ -1,0 +1,1 @@
+err_default_order.tsugi:1:18: error: `b` follows a parameter with a default value, and needs one too

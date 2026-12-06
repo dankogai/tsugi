@@ -1,2 +1,2 @@
-struct P { .x:I64 = 'one' }
-let main() {}
+let f(a:I64, b:I64 = 'x'):I64 { a + b }
+let main() { say(f(1)) }

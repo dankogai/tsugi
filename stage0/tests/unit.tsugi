@@ -1,10 +1,10 @@
 // `Unit`, the type of nothing, where a type is wanted, and `()`, its value.
 
-fn log(message: Bytes): Unit { print("log: " ++ message) }
+fn log(message: Bytes): Unit { say("log: " ++ message) }
 
 fn store(n: I64): Result<Unit, Bytes> {
   if n < 0 { return Err("negative") }
-  print("stored " ++ n.text())
+  say("stored " ++ n.text())
   Ok(())
 }
 
@@ -27,12 +27,12 @@ struct Pair<A, B> { first: A, second: B }
 
 fn main() {
   match storeAll([1, 2]) {
-    Ok(_) => print("all stored"),
-    Err(why) => print(why),
+    Ok(_) => say("all stored"),
+    Err(why) => say(why),
   }
   match storeAll([3, -1, 4]) {
-    Ok(_) => print("all stored"),
-    Err(why) => print(why),
+    Ok(_) => say("all stored"),
+    Err(why) => say(why),
   }
 
   // A value of type Unit can be bound and passed like any other.
@@ -44,45 +44,45 @@ fn main() {
   if let Ok(u) = store(5) { same(u) }
 
   // And kept: there are as many of them as were made.
-  let done = twice(fn() { print("called") })
-  print(done.count)
+  let done = twice(fn() { say("called") })
+  say(done.count)
   let logged = each(["a", "b", "c"], log)
-  print(logged.count)
+  say(logged.count)
   logged.push(())
   logged[0] = log("assigned")
   let last = logged.pop()
-  print(logged.count)
-  let made = array(3, fn(i) { print(i) })
-  print(made.count)
+  say(logged.count)
+  let made = array(3, fn(i) { say(i) })
+  say(made.count)
   for u in made { same(u) }
 
   let p = Pair { first: (), second: 7 }
-  print(p.second)
+  say(p.second)
   p.first = log("field")
   same(p.first)
 
   let m: [Bytes: Unit] = ["seen": ()]
   m["also"] = ()
-  print(m.has("seen"))
-  print(m.has("never"))
-  print(m.keys())
-  if let Some(u) = m["also"] { print("there") }
+  say(m.has("seen"))
+  say(m.has("never"))
+  say(m.keys())
+  if let Some(u) = m["also"] { say("there") }
 
   let maybe: Unit? = Some(())
   match maybe {
-    Some(_) => print("some nothing"),
-    None => print("no nothing"),
+    Some(_) => say("some nothing"),
+    None => say("no nothing"),
   }
   let run = fn(u: Unit): I64 { 1 }
-  print(run(()) + run(log("argument")))
+  say(run(()) + run(log("argument")))
 
   // It prints as it is written, and every one equals every other.
-  print(())
-  print(log("printed"))
-  print(nothing == ())
-  print(store(6))
-  print(store(-6))
-  print(store(7) == Ok(()))
-  print(maybe)
-  print(logged)
+  say(())
+  say(log("printed"))
+  say(nothing == ())
+  say(store(6))
+  say(store(-6))
+  say(store(7) == Ok(()))
+  say(maybe)
+  say(logged)
 }

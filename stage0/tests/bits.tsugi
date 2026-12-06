@@ -19,54 +19,54 @@ fn leb(n: I64): [I64] {
 }
 
 fn main() {
-  print(12 & 10)
-  print(12 | 10)
-  print(12 ^ 10)
-  print(~0)
-  print(~12)
-  print(1 << 10)
-  print(-1024 >> 3)
-  print(1024 >> 3)
+  say(12 & 10)
+  say(12 | 10)
+  say(12 ^ 10)
+  say(~0)
+  say(~12)
+  say(1 << 10)
+  say(-1024 >> 3)
+  say(1024 >> 3)
 
   // A shift binds tighter than `*`, `&` as `*` does, `|` and `^` as `+`.
-  print(1 + 2 << 3)
-  print(1 | 2 & 3)
-  print(6 ^ 3 * 2)
-  print(1 << 2 + 1 == 5)
-  print(7 & 3 == 3)
-  print(~1 & 7)
-  print(- ~5)
+  say(1 + 2 << 3)
+  say(1 | 2 & 3)
+  say(6 ^ 3 * 2)
+  say(1 << 2 + 1 == 5)
+  say(7 & 3 == 3)
+  say(~1 & 7)
+  say(- ~5)
 
   // A shift is by its amount modulo 64.
-  print(1 << 64)
-  print(1 << 65)
-  print(1 << -1 == -9223372036854775807 - 1)
-  print(-1 >> 63)
+  say(1 << 64)
+  say(1 << 65)
+  say(1 << -1 == -9223372036854775807 - 1)
+  say(-1 >> 63)
 
   var x = 0xff
   x &= 0x0f
-  print(x)
+  say(x)
   x |= 0x30
-  print(x)
+  say(x)
   x ^= 0x11
-  print(x)
+  say(x)
   x <<= 4
-  print(x)
+  say(x)
   x >>= 2
-  print(x)
+  say(x)
   let flags = [1, 2]
   flags[1] <<= 3
-  print(flags[1])
+  say(flags[1])
 
-  print(low(0x1234, 8))
-  print(leb(624485))
-  print(leb(0))
+  say(low(0x1234, 8))
+  say(leb(624485))
+  say(leb(0))
 
   // `>>` still ends two lists of type arguments.
   let nested: [Option<Option<I64>>] = [Some(Some(1 >> 0))]
-  print(nested.count)
-  print((3 > 2) == (2 < 3))
+  say(nested.count)
+  say((3 > 2) == (2 < 3))
   let bits: [I64] = []
   for i in 0 ..< 8 { bits.push(0xa5 >> i & 1) }
-  print(bits)
+  say(bits)
 }

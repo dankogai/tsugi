@@ -1,1 +1,1 @@
-err_static_type.tsugi:1:19: error: unknown type `Nope`
+err_static_type.tsugi:1:17: error: unknown type `Nope`

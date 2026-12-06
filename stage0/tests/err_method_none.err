@@ -1,1 +1,1 @@
-err_method_none.tsugi:1:23: error: `Int64` has no function `nope`
+err_method_none.tsugi:1:21: error: `Int64` has no function `nope`

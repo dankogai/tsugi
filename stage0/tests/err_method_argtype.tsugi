@@ -1,1 +1,1 @@
-fn main() { print("a,b".split(1)); }
+fn main() { say("a,b".split(1)); }

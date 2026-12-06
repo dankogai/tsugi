@@ -1,1 +1,1 @@
-err_floatrange.tsugi:2:9: error: float literal is out of range
+err_floatrange.tsugi:2:7: error: float literal is out of range

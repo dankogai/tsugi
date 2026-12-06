@@ -33,5 +33,5 @@ fn originArea(): I64 {
 
 // Not the program's entry point: only the main file's `main` is.
 fn main() {
-  print("never printed")
+  say("never printed")
 }

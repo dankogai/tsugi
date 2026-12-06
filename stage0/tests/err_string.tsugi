@@ -1,5 +1,5 @@
 fn greet(name: String) {
-  print(name);
+  say(name);
 }
 
 fn main() {

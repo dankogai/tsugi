@@ -5,5 +5,5 @@ fn f(n: I64): I64 {
 }
 
 fn main() {
-  print(f(1));
+  say(f(1));
 }

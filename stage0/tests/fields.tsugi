@@ -35,23 +35,23 @@ fn main() {
   let n = Node { name: "a" }
   n.kids.push(Node { name: "b", depth: 5 })
   let m = Node { name: "c" }
-  print(n.kids.count)
-  print(m.kids.count)
-  print(n.depth)
-  print(n.kids[0].depth)
+  say(n.kids.count)
+  say(m.kids.count)
+  say(n.depth)
+  say(n.kids[0].depth)
   // With every field defaulted there is nothing to write.
   let b: Box<I64> = Box()
   b.items.push(3)
-  print(b.items)
-  print(b.label)
+  say(b.items)
+  say(b.label)
 
   // Named fields are given in any order.
   let c = Call(args: [Num(value: 1)], callee: "f")
-  print(show(c))
-  print(show(Num(value: 7)))
-  print(show(Empty))
-  print(isCall(c))
-  print(isCall(Empty))
-  print(typed(c))
-  print(typed(Call(callee: "g", args: [], ty: Some("I64"))))
+  say(show(c))
+  say(show(Num(value: 7)))
+  say(show(Empty))
+  say(isCall(c))
+  say(isCall(Empty))
+  say(typed(c))
+  say(typed(Call(callee: "g", args: [], ty: Some("I64"))))
 }

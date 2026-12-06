@@ -9,5 +9,5 @@ fn hit() {
 }
 
 // Initializers run in order, a module's after those it imports.
-let first = { print("store first"); 1 }
-let second = { print("store second"); first + 1 }
+let first = { say("store first"); 1 }
+let second = { say("store second"); first + 1 }

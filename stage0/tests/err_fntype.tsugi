@@ -3,5 +3,5 @@ fn apply(f: fn(I64): I64, x: I64): I64 {
 }
 
 fn main() {
-  print(apply(fn(x) { x > 0 }, 1));
+  say(apply(fn(x) { x > 0 }, 1));
 }

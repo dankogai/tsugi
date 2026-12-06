@@ -1,0 +1,2 @@
+struct P { x: I64 }
+fn main() { warn(P { x: 1 }); }

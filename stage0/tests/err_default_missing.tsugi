@@ -1,2 +1,2 @@
 struct P { x: I64, y: I64 = 0 }
-fn main() { let p = P { y: 1 }; print(p.x) }
+fn main() { let p = P { y: 1 }; say(p.x) }

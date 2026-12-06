@@ -1,4 +1,4 @@
 fn main() {
   let x = try 5
-  print(x)
+  say(x)
 }

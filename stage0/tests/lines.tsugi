@@ -2,9 +2,9 @@
 
 fn main() {
   // A line comes without its newline, or the carriage return before it.
-  print(readLine())
-  print(readLine())
-  if let line = readLine() { print(line.count) }
+  say(readLine())
+  say(readLine())
+  if let line = readLine() { say(line.count) }
 
   var n = 0
   var sum = 0
@@ -17,13 +17,13 @@ fn main() {
       break
     }
   }
-  print(n)
-  print(sum)
+  say(n)
+  say(sum)
 
   // `input` is everything that is left, and after it there is nothing.
   let rest = input()
-  print(rest.count)
-  print(rest.lines())
-  print(readLine())
-  print(input().count)
+  say(rest.count)
+  say(rest.lines())
+  say(readLine())
+  say(input().count)
 }

@@ -1,1 +1,1 @@
-fn main() { let xs = [print(1)] }
+fn main() { let xs = [say(1)] }

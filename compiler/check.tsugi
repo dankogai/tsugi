@@ -320,8 +320,8 @@ fn standard(
 // Functions of `core` that every module can call by their bare name, along
 // with the functions of core's traits.
 let standardFns = [
-  "print", "input", "readLine", "args", "readFile", "writeFile", "eprint",
-  "write", "ewrite",
+  "say", "input", "readLine", "args", "readFile", "writeFile", "warn",
+  "print", "ewrite",
 ]
 
 // What core.tsugi alone may call: functions of the hand-written runtime.

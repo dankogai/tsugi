@@ -1,1 +1,1 @@
-err_self_none.tsugi:1:19: error: there is no `self` here: only a function whose first parameter is `self` has one
+err_self_none.tsugi:1:17: error: there is no `self` here: only a function whose first parameter is `self` has one

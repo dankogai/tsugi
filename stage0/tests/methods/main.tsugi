@@ -100,58 +100,58 @@ let start = Point { x: 3, y: 4 }
 
 fn main() {
   let p = Point::new(1, 2)
-  print(p)
-  print(p.norm1())
-  print(p.plus(Point::origin).doubled())
+  say(p)
+  say(p.norm1())
+  say(p.plus(Point::origin).doubled())
   p.scale(10)
-  print(p)
-  print(Point::made)
+  say(p)
+  say(Point::made)
   Point::made = 0
-  print(Point::made)
+  say(Point::made)
 
   let s: Stack<I64> = Stack::new()
-  print(s.put(1).put(2).top())
-  print(s.map(fn(n) { F64(n) * 1.5 }).top())
-  print(s.describe())
+  say(s.put(1).put(2).top())
+  say(s.map(fn(n) { F64(n) * 1.5 }).top())
+  say(s.describe())
   let empty: Stack<Bytes> = Stack::new()
-  print(empty.top())
+  say(empty.top())
 
-  print(Circle(2).area() + Square(3).area())
-  print("hey".shout().shout())
-  print(I64::answer.twice())
-  print(Int64::answer)
-  print([1, 2, 3].last())
-  print(["a", "b"].last().shout())
-  print(zeros([0, 5, 0]))
-  print(I64::zero().isZero())
+  say(Circle(2).area() + Square(3).area())
+  say("hey".shout().shout())
+  say(I64::answer.twice())
+  say(Int64::answer)
+  say([1, 2, 3].last())
+  say(["a", "b"].last().shout())
+  say(zeros([0, 5, 0]))
+  say(I64::zero().isZero())
 
   // A function of a type is a value under its full name.
   let f = Point::norm1
-  print(f(p))
+  say(f(p))
   let g = Bytes::shout
-  print(g("so"))
+  say(g("so"))
   let h = Point::new
-  print(h(7, 8))
+  say(h(7, 8))
 
   // A record's field that holds a function is still called through it.
   let b = Button { label: "inc", action: fn(n) { n + 1 } }
-  print(b.action(41))
+  say(b.action(41))
 
   // A top-level variable's fields and functions.
-  print(start.x)
-  print(start.norm1())
+  say(start.x)
+  say(start.norm1())
 
   // Another module's type.
   let v = geo.Vec::new(3, 4)
-  print(v.dot(v))
-  print(geo.Vec::unit.dot(v))
-  print(geo.longest([v, geo.Vec::unit]).dot(geo.Vec::unit))
+  say(v.dot(v))
+  say(geo.Vec::unit.dot(v))
+  say(geo.longest([v, geo.Vec::unit]).dot(geo.Vec::unit))
 
   // The standard types' own.
-  print(" a,b , c ".trim().split(",").count)
-  print("-".join(["x", "y", "z"]))
-  print(Int64::parse("0x10"))
-  print(1.equals(1) && "a".less("b"))
-  print([1, 2].text() ++ (3).text())
-  print("ab".hash() == "ab".hash())
+  say(" a,b , c ".trim().split(",").count)
+  say("-".join(["x", "y", "z"]))
+  say(Int64::parse("0x10"))
+  say(1.equals(1) && "a".less("b"))
+  say([1, 2].text() ++ (3).text())
+  say("ab".hash() == "ab".hash())
 }

@@ -49,39 +49,39 @@ fn upper(s: Bytes): Bytes {
 
 fn main() {
   let xs = [1, 2, 3, 4]
-  print(xs.count)
-  print(xs[0] + xs[3])
-  print(sum(xs ++ [10, 20], 0))
-  print(sum(xs.slice(1, 3), 0))
-  print(xs.slice(2, 2).count)
+  say(xs.count)
+  say(xs[0] + xs[3])
+  say(sum(xs ++ [10, 20], 0))
+  say(sum(xs.slice(1, 3), 0))
+  say(xs.slice(2, 2).count)
   let empty: [I64] = []
-  print((empty ++ empty).count)
+  say((empty ++ empty).count)
 
   let squares = map(xs, fn(x) { x * x })
-  print(sum(squares, 0))
-  each(map(xs, digits), 0, fn(s) { print(s) })
-  print(join(map(toArray(Cons(7, Cons(42, Cons(1000, Nil)))), digits), ", ", 0))
+  say(sum(squares, 0))
+  each(map(xs, digits), 0, fn(s) { say(s) })
+  say(join(map(toArray(Cons(7, Cons(42, Cons(1000, Nil)))), digits), ", ", 0))
 
   // Nested arrays, arrays of Bool and of closures.
   let grid = [[1, 2], [3, 4, 5]]
-  print(grid[1].count)
-  print(grid[1][2])
-  print([true, false][1])
+  say(grid[1].count)
+  say(grid[1][2])
+  say([true, false][1])
   let fs = [fn(x: I64): I64 { x + 1 }, fn(x) { x * 100 }]
-  print(fs[1](fs[0](2)))
+  say(fs[1](fs[0](2)))
 
   // Bytes are bytes: a literal is the UTF-8 encoding of its text.
   let s = "hello, world"
-  print(s.count)
-  print(s[0])
-  print(s.slice(7, 12))
-  print(upper(s) ++ "!")
-  print("次".count)
-  print("次"[0])
-  print("\xe6\xac\xa1" == "次")
-  print("\x00\xff".count)
-  print("abc" == "ab" ++ "c")
-  print("abc" != "abd")
-  print("" == s.slice(3, 3))
-  print(digits(1234567890))
+  say(s.count)
+  say(s[0])
+  say(s.slice(7, 12))
+  say(upper(s) ++ "!")
+  say("次".count)
+  say("次"[0])
+  say("\xe6\xac\xa1" == "次")
+  say("\x00\xff".count)
+  say("abc" == "ab" ++ "c")
+  say("abc" != "abd")
+  say("" == s.slice(3, 3))
+  say(digits(1234567890))
 }

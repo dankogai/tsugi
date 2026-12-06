@@ -2,4 +2,4 @@ fn f(): I64 {
   1
   + 2
 }
-fn main() { print(f()) }
+fn main() { say(f()) }

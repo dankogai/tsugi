@@ -79,7 +79,7 @@ fn statements(p: shapes.Point, xs: [I64]) {
   p.y /= i; i %= 2
   shapes.Point::origin = p
   Counter::n = 1
-  if let x = xs.pop() { print(x.text()) }
+  if let x = xs.pop() { say(x.text()) }
   if let Some(1) = xs.pop() { i = 1 } else if i > 0 { i = 2 } else { i = 3 }
   outer: while true {
     inner: for x in xs {

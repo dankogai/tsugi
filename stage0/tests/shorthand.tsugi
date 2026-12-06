@@ -9,39 +9,39 @@ fn main() {
   x -= 1
   x /= 2
   x %= 4
-  print(x)
+  say(x)
   var s = "a"
   s ++= "b"
-  print(s)
+  say(s)
   let xs = [1, 2]
   xs[0] += 10
   let c = Counter { n: 1 }
   c.n += 1
-  print(xs)
-  print(c.n)
+  say(xs)
+  say(c.n)
 
   let ages = ["ann": 30]
   // A bare name stands for `Some(name)`.
-  if let a = ages["ann"] { print(a) }
-  if let a = ages["bob"] { print(a) } else { print("no bob") }
+  if let a = ages["ann"] { say(a) }
+  if let a = ages["bob"] { say(a) } else { say("no bob") }
   // Any pattern will do.
   let shape = Box(2, 3)
-  if let Box(w, h) = shape { print(w * h) }
+  if let Box(w, h) = shape { say(w * h) }
   if let Dot = shape {
-    print("dot")
+    say("dot")
   } else if let Box(1, _) = shape {
-    print("thin")
+    say("thin")
   } else {
-    print("other")
+    say("other")
   }
   // With an `else` it is a value.
   let size = if let a = ages["ann"] { a * 2 } else { 0 }
-  print(size)
+  say(size)
 
-  print(ages["bob"] ?? 0)
-  print(ages["bob"] ?? ages["ann"] ?? 1)
+  say(ages["bob"] ?? 0)
+  say(ages["bob"] ?? ages["ann"] ?? 1)
   // The right side is only worked out when it is needed.
-  print(ages["ann"] ?? { print("not printed"); 0 })
+  say(ages["ann"] ?? { say("not printed"); 0 })
   let deep: I64?? = Some(None)
-  print((deep ?? Some(1)) ?? 2)
+  say((deep ?? Some(1)) ?? 2)
 }

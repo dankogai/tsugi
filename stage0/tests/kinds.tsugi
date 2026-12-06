@@ -24,22 +24,22 @@ fn width(s: Shape): I64 {
 fn main() {
   let s = Red
   // An enum has the standard traits without being told.
-  print(s)
-  print(s == Red)
-  print(s != Green)
-  print(Red < Yellow)
-  print(Green >= Yellow)
-  print([Red, Green].text())
-  print([Red, Green] == [Red, Green])
-  print(s.next().next())
+  say(s)
+  say(s == Red)
+  say(s != Green)
+  say(Red < Yellow)
+  say(Green >= Yellow)
+  say([Red, Green].text())
+  say([Red, Green] == [Red, Green])
+  say(s.next().next())
   let wait: [Signal: I64] = [Red: 30, Green: 25]
   wait[Yellow] = 5
-  print(wait.keys())
+  say(wait.keys())
   match wait[s.next()] {
-    Some(n) => print(n)
-    None => print("never")
+    Some(n) => say(n)
+    None => say("never")
   }
-  print(width(Box(Point { x: 1, y: 2 }, Point { x: 4, y: 6 })))
+  say(width(Box(Point { x: 1, y: 2 }, Point { x: 4, y: 6 })))
   // A parenthesized `match` is a value like any other.
-  print((match s { Red => 1, _ => 2 }).text() ++ "!")
+  say((match s { Red => 1, _ => 2 }).text() ++ "!")
 }

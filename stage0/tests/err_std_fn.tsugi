@@ -1,1 +1,1 @@
-fn main() { let f = fn(x: I64) { x }; print(f == f); }
+fn main() { let f = fn(x: I64) { x }; say(f == f); }

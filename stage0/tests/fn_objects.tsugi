@@ -33,48 +33,48 @@ fn made(): Counter {
 
 fn main() {
   // Standard functions are values like any other.
-  each([1, 2, 3], print)
-  each(["a", "b"], print)
-  let say = print
-  say(1.5)
+  each([1, 2, 3], say)
+  each(["a", "b"], say)
+  let tell = say
+  tell(1.5)
 
   // `value.name` is the function, holding the value it will be called on.
   let c = Counter { n: 0 }
   let bump = c.bump
-  print(bump(5))
-  print(bump(5))
-  print(c.n)
+  say(bump(5))
+  say(bump(5))
+  say(c.n)
   let get = c.get
   c.n = 42
-  print(get())
-  print(c.bumper()(1))
+  say(get())
+  say(c.bumper()(1))
 
   // The built-in ones too.
   let out: [I64] = []
   each([3, 4], out.push)
-  print(out)
+  say(out)
   // `count` is a number, not a function: it does not follow the array.
   let size = out.count
   out.push(5)
-  print(size)
-  print(map([["a", "b"], ["c"]], ",".join))
+  say(size)
+  say(map([["a", "b"], ["c"]], ",".join))
   let cut = "hello world".slice
-  print(cut(0, 5))
+  say(cut(0, 5))
 
   // The value before the dot is worked out once, when the function is made.
   let f = made().bump
-  print(f(1))
-  print(f(1))
-  print(calls)
+  say(f(1))
+  say(f(1))
+  say(calls)
 
   // `Type::name` is the function that takes the value as its first argument.
-  print(map([c, Counter { n: 7 }], Counter::get))
-  print(map(["  x ", "y  "], Bytes::trim))
-  print(map([1.5, 0.25], F64::hex))
-  print(label(12)() ++ label("!")())
+  say(map([c, Counter { n: 7 }], Counter::get))
+  say(map(["  x ", "y  "], Bytes::trim))
+  say(map([1.5, 0.25], F64::hex))
+  say(label(12)() ++ label("!")())
 
   let x = 1.5
   let h = x.hex
-  print(h())
-  print(x.hex())
+  say(h())
+  say(x.hex())
 }

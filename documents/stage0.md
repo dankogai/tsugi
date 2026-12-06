@@ -234,7 +234,7 @@ needs the bound declared, any other type needs an extension, whose own bounds
 become duties on the type's arguments.
 
 **Operators and `print`** are duties too: `a == b` records that the operands'
-type must implement `core.Equatable`, an ordering `core.Comparable`, `print(x)`
+type must implement `core.Equatable`, an ordering `core.Comparable`, `say(x)`
 `core.Printable`. The emitter, which sees concrete types, emits an instruction
 for numbers, `Bool` and `Bytes` and a call to the extension for everything else.
 A bare name that the module does not define itself falls back to a standard
@@ -370,7 +370,7 @@ passed, and drops it where one is read back.
 **`core.tsugi`** holds the parts written in tsugi: the standard traits `Equatable`,
 `Comparable` and `Printable` with their extensions for the built-in types, `Option`, `Hashable` and `Map`,
 `Result`, `FileError`,
-`input`, `args`, `readFile`, `writeFile`, `eprint`, `write` and `ewrite`,
+`input`, `args`, `readFile`, `writeFile`, `print`, `say`, `warn` and `ewrite`,
 the text functions (`find`, `split`, `Int64::parse` and so on), printing a float
 in decimal, and reading one from text. A few functions of the hand-written runtime (`readFd`, `open`, `arg`
 and so on) can be called from `core.tsugi` and nowhere else. Both need exact arithmetic on integers of

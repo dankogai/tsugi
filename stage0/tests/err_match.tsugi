@@ -7,4 +7,4 @@ fn name(c: Color): Bytes {
   }
 }
 
-fn main() { print(name(Red)); }
+fn main() { say(name(Red)); }

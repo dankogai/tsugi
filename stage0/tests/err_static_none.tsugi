@@ -1,2 +1,2 @@
 struct P { x: I64 }
-fn main() { print(P::nope); }
+fn main() { say(P::nope); }

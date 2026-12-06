@@ -1,5 +1,5 @@
 import core;
 
 fn main() {
-  print(core.decimal(0));
+  say(core.decimal(0));
 }

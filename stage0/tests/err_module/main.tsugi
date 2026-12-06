@@ -1,5 +1,5 @@
 import util;
 
 fn main() {
-  print(util.twice(2));
+  say(util.twice(2));
 }

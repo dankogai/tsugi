@@ -101,41 +101,41 @@ fn digits(n: I64): Bytes {
 
 fn log(n: I64) {
   if n == 0 { return }
-  print(n)
+  say(n)
 }
 
 fn main() {
-  print(sumTo(100))
+  say(sumTo(100))
   match find([5, 7, 9], 9) {
-    Some(i) => print(i),
-    None => print("none"),
+    Some(i) => say(i),
+    None => say("none"),
   }
   match find([5, 7, 9], 4) {
-    Some(i) => print(i),
-    None => print("none"),
+    Some(i) => say(i),
+    None => say("none"),
   }
-  print(sign(0 - 7))
-  print(sign(0))
-  print(sign(7))
-  print(clamp(0 - 5))
-  print(clamp(50))
-  print(clamp(500))
-  print(skipOddUntil(10))
-  print(nested())
+  say(sign(0 - 7))
+  say(sign(0))
+  say(sign(7))
+  say(clamp(0 - 5))
+  say(clamp(50))
+  say(clamp(500))
+  say(skipOddUntil(10))
+  say(nested())
 
   let xs = [1, 2, 3]
   let same = xs
   let copy = xs ++ []
   fill(xs, 9)
-  print(same[0] + same[2])
-  print(copy[0] + copy[2])
+  say(same[0] + same[2])
+  say(copy[0] + copy[2])
 
   let r = reverse(["a", "b", "c"])
-  print(r[0] ++ r[1] ++ r[2])
+  say(r[0] ++ r[1] ++ r[2])
   let s = "hello"
   s[0] = 74
-  print(s)
-  print(digits(2026))
+  say(s)
+  say(digits(2026))
   log(0)
   log(3)
 
@@ -144,12 +144,12 @@ fn main() {
     if x < 0 { return 0 - x }
     x
   }
-  print(abs(0 - 4) + abs(4))
+  say(abs(0 - 4) + abs(4))
 
   // A `let` copy of a `var` can be captured.
   var n = 10
   let snapshot = n
   let add = fn(x: I64): I64 { x + snapshot }
   n = 20
-  print(add(1) + n)
+  say(add(1) + n)
 }

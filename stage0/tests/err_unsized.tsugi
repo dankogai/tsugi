@@ -3,5 +3,5 @@ fn double(n: Int): Int {
 }
 
 fn main() {
-  print(double(2));
+  say(double(2));
 }

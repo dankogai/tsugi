@@ -1,1 +1,1 @@
-err_semi_stmts.tsugi:2:12: error: expected `;`, a new line or `}`, found `print`
+err_semi_stmts.tsugi:2:10: error: expected `;`, a new line or `}`, found `say`

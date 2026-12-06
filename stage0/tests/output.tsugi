@@ -8,7 +8,7 @@ extend Point: Printable {
 // exit never returns, so it can stand where a value is expected.
 fn checked(n: I64): I64 {
   if n < 0 {
-    eprint("negative")
+    warn("negative")
     exit(3)
   } else {
     n
@@ -28,26 +28,26 @@ fn big(n: I64): Bytes {
 }
 
 fn main() {
-  print(writeFile("output.tmp", "hello\n"))
-  print(readFile("output.tmp"))
-  print(writeFile("output.tmp", ""))
-  print(readFile("output.tmp") == Ok(""))
+  say(writeFile("output.tmp", "hello\n"))
+  say(readFile("output.tmp"))
+  say(writeFile("output.tmp", ""))
+  say(readFile("output.tmp") == Ok(""))
   let data = big(5000)
-  print(data.count)
-  print(writeFile("output.tmp", data))
-  print(readFile("output.tmp") == Ok(data))
-  print(writeFile("forbidden/file", "x"))
-  print(writeFile("forbidden/file", "x") == Err(Denied))
+  say(data.count)
+  say(writeFile("output.tmp", data))
+  say(readFile("output.tmp") == Ok(data))
+  say(writeFile("forbidden/file", "x"))
+  say(writeFile("forbidden/file", "x") == Err(Denied))
   match writeFile("forbidden/file", "x") {
-    Ok(_) => print("written?"),
-    Err(Denied) => print("not allowed"),
-    Err(why) => print(why),
+    Ok(_) => say("written?"),
+    Err(Denied) => say("not allowed"),
+    Err(why) => say(why),
   }
 
-  eprint("to standard error")
-  eprint(42)
-  eprint([Point { x: 1, y: 2 }])
-  print(checked(5))
-  print(checked(-1))
-  print("not reached")
+  warn("to standard error")
+  warn(42)
+  warn([Point { x: 1, y: 2 }])
+  say(checked(5))
+  say(checked(-1))
+  say("not reached")
 }

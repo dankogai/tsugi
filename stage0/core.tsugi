@@ -4,7 +4,7 @@
 
 // ---- The standard traits ----
 //
-// `a == b` is `a.equals(b)`, `a < b` is `a.less(b)` and `print(x)` prints
+// `a == b` is `a.equals(b)`, `a < b` is `a.less(b)` and `say(x)` prints
 // `x.text()`. The compiler compares and prints numbers, Bool and Bytes
 // directly where it can; the extensions here say the same thing, for generic code.
 
@@ -469,21 +469,22 @@ fn writeFile(path: Bytes, data: Bytes): Result<Unit, FileError> {
   Ok(())
 }
 
-// Writes `x.text()` and a newline to standard output.
+// Writes `x.text()` to standard output.
 fn print<T: Printable>(x: T) {
-  writeFd(1, x.text() ++ "\n")
-}
-
-// As print, to standard error.
-fn eprint<T: Printable>(x: T) {
-  writeFd(2, x.text() ++ "\n")
-}
-
-// As print and eprint, without the newline.
-fn write<T: Printable>(x: T) {
   writeFd(1, x.text())
 }
 
+// As print, with a newline after it.
+fn say<T: Printable>(x: T) {
+  writeFd(1, x.text() ++ "\n")
+}
+
+// As say, to standard error.
+fn warn<T: Printable>(x: T) {
+  writeFd(2, x.text() ++ "\n")
+}
+
+// As print, to standard error.
 fn ewrite<T: Printable>(x: T) {
   writeFd(2, x.text())
 }

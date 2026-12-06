@@ -13,7 +13,7 @@ var mainFile = ""
 // The compiler stops at the first error.
 fn fail(pos: Pos, message: Bytes) {
   let file = if pos.file == "" { mainFile } else { pos.file }
-  eprint(file ++ ":" ++ pos.line.text() ++ ":" ++ pos.col.text() ++
+  warn(file ++ ":" ++ pos.line.text() ++ ":" ++ pos.col.text() ++
     ": error: " ++ message)
   exit(1)
 }
@@ -28,7 +28,7 @@ fn failAs<T>(pos: Pos, message: Bytes): T {
 // What is known to be there. If it is not, the compiler itself is wrong.
 fn sure<T>(found: T?): T {
   if let x = found { return x }
-  eprint("the compiler expected something that is missing")
+  warn("the compiler expected something that is missing")
   exit(70)
 }
 

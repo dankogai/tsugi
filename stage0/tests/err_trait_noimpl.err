@@ -1,1 +1,1 @@
-err_trait_noimpl.tsugi:3:32: error: `P` has no function `text`
+err_trait_noimpl.tsugi:3:30: error: `P` has no function `text`

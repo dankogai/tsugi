@@ -1,4 +1,4 @@
 fn main() {
   let f = fn(x) { 1 }
-  f(print(1))
+  f(say(1))
 }

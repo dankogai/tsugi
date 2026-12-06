@@ -275,14 +275,14 @@ function standard(
 // Functions of `core` that every module can call by their bare name, along
 // with the functions of core's traits.
 const STANDARD_FNS = [
-  "print",
+  "say",
   "input",
   "readLine",
   "args",
   "readFile",
   "writeFile",
-  "eprint",
-  "write",
+  "warn",
+  "print",
   "ewrite",
 ];
 

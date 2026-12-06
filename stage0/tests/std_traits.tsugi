@@ -1,4 +1,4 @@
-// The standard traits behind `==`, `<` and `print`.
+// The standard traits behind `==`, `<` and `say`.
 struct Point { x: I64, y: I64 }
 union Suit { Clubs, Hearts, Spades }
 union List<T> { Nil, Cons(T, List<T>) }
@@ -87,63 +87,63 @@ fn main() {
   let p = Point { x: 1, y: 2 }
   let q = Point { x: 1, y: 3 }
 
-  // print uses Printable.
-  print(p)
-  print(Hearts)
-  print([1, 2, 3])
-  print([[1.5], [], [0.1, 1e100]])
-  print([p, q])
-  print(Cons("a", Cons("b", Nil)))
-  print(["x", "y"])
-  print([true, false])
+  // say uses Printable.
+  say(p)
+  say(Hearts)
+  say([1, 2, 3])
+  say([[1.5], [], [0.1, 1e100]])
+  say([p, q])
+  say(Cons("a", Cons("b", Nil)))
+  say(["x", "y"])
+  say([true, false])
 
   // == and != use Equatable.
-  print(p == q)
-  print(p != q)
-  print(p == Point { x: 1, y: 2 })
-  print([1, 2] == [1, 2])
-  print([1, 2] == [1, 2, 3])
-  print([p] != [q])
-  print(Cons(1, Cons(2, Nil)) == Cons(1, Cons(2, Nil)))
-  print(Cons(1, Nil) == Cons(2, Nil))
-  print([0.0 / 0.0] == [0.0 / 0.0])
+  say(p == q)
+  say(p != q)
+  say(p == Point { x: 1, y: 2 })
+  say([1, 2] == [1, 2])
+  say([1, 2] == [1, 2, 3])
+  say([p] != [q])
+  say(Cons(1, Cons(2, Nil)) == Cons(1, Cons(2, Nil)))
+  say(Cons(1, Nil) == Cons(2, Nil))
+  say([0.0 / 0.0] == [0.0 / 0.0])
 
   // < and the rest use Comparable.
-  print(p < q)
-  print(p > q)
-  print(p <= p)
-  print(p >= q)
-  print(Clubs < Spades)
-  print("apple" < "apples")
-  print("b" > "apple")
-  print("" >= "")
-  print(false < true)
-  print([1, 2] < [1, 3])
-  print([1, 2] <= [1])
-  print(["b"] > ["a", "z"])
+  say(p < q)
+  say(p > q)
+  say(p <= p)
+  say(p >= q)
+  say(Clubs < Spades)
+  say("apple" < "apples")
+  say("b" > "apple")
+  say("" >= "")
+  say(false < true)
+  say([1, 2] < [1, 3])
+  say([1, 2] <= [1])
+  say(["b"] > ["a", "z"])
 
   // Bounds on the standard traits.
-  print(max(3, 7))
-  print(max(2.5, -1.0))
-  print(max("pear", "peach"))
-  print(max(p, q))
-  print(max(Hearts, Clubs))
-  print(index(["a", "b", "c"], "c"))
-  print(index([p, q], q))
-  print(index([Clubs], Spades))
+  say(max(3, 7))
+  say(max(2.5, -1.0))
+  say(max("pear", "peach"))
+  say(max(p, q))
+  say(max(Hearts, Clubs))
+  say(index(["a", "b", "c"], "c"))
+  say(index([p, q], q))
+  say(index([Clubs], Spades))
   let words = ["pear", "fig", "apple", "figs"]
   sort(words)
-  print(words)
+  say(words)
   let points = [q, Point { x: 0, y: 9 }, p]
   sort(points)
-  print(points)
+  say(points)
 
   // The traits' functions by name.
-  print((-42).text() ++ "!")
-  print((0 - 9223372036854775807 - 1).text())
-  print((0.1).text())
-  print(true.text() ++ "?".text())
-  print(labelled("p", p))
-  print((1).equals(1))
-  print("a".less("b"))
+  say((-42).text() ++ "!")
+  say((0 - 9223372036854775807 - 1).text())
+  say((0.1).text())
+  say(true.text() ++ "?".text())
+  say(labelled("p", p))
+  say((1).equals(1))
+  say("a".less("b"))
 }

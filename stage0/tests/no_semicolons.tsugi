@@ -51,29 +51,29 @@ fn nothing() {
 fn main() {
   let p = Point { x: 1, y: 2 }
   p.move(10)
-  print(p.sum())
+  say(p.sum())
   let a = 1
   let b = a
     * 3
-  print(a); print(b)
+  say(a); say(b)
   let xs = [
     1,
     2,
   ]
   [4, 5].push(6)
   (xs).push(3)
-  print(xs)
+  say(xs)
   let long = "a" ++
     "b"
     ++ "c"
-  print(long)
+  say(long)
   let total = xs.
     count
-  print(total)
+  say(total)
   bump()
   bump()
   nothing()
-  print(count)
+  say(count)
   var i = 0
   while i < 3 {
     i = i + 1
@@ -90,9 +90,9 @@ fn main() {
     early(count)
   }
   f(5)
-  print(count)
-  print(area(Box(2, 3)))
-  print(early(9))
-  print(Point::blank().name())
-  print(Point::origin.sum())
+  say(count)
+  say(area(Box(2, 3)))
+  say(early(9))
+  say(Point::blank().name())
+  say(Point::origin.sum())
 }

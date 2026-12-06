@@ -1,1 +1,1 @@
-err_bits_not.tsugi:2:10: error: operand of `~` must be Int64, found Bool
+err_bits_not.tsugi:2:8: error: operand of `~` must be Int64, found Bool

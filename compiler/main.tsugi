@@ -27,7 +27,7 @@ fn showTok(t: lexer.Tok): Bytes {
 }
 
 fn usage() {
-  eprint("usage: tsugi tokens FILE.tsugi\n" ++
+  warn("usage: tsugi tokens FILE.tsugi\n" ++
     "       tsugi tree FILE.tsugi\n" ++
     "       tsugi check FILE.tsugi\n" ++
     "       tsugi wat FILE.tsugi\n" ++
@@ -39,7 +39,7 @@ fn build(file: Bytes, target: Bytes) {
   let program = compile.load(file)
   let wat = emit.emit(program, check.check(program))
   if let Err(why) = writeFile(target, assemble.assemble(wat)) {
-    eprint(target ++ ": cannot write: " ++ why.text())
+    warn(target ++ ": cannot write: " ++ why.text())
     exit(1)
   }
 }
@@ -70,7 +70,7 @@ fn main() {
   }
   if argv[0] == "wat" {
     let program = compile.load(file)
-    print(emit.emit(program, check.check(program)))
+    say(emit.emit(program, check.check(program)))
     return
   }
   if argv[0] != "tokens" && argv[0] != "tree" { usage() }
@@ -78,13 +78,13 @@ fn main() {
     Ok(src) => {
       let toks = lexer.lex(src, file)
       if argv[0] == "tokens" {
-        for t in toks { print(showTok(t)) }
+        for t in toks { say(showTok(t)) }
       } else {
         dump.program(parser.parse(toks, ""))
       }
     }
     Err(why) => {
-      eprint(file ++ ": cannot read: " ++ why.text())
+      warn(file ++ ": cannot read: " ++ why.text())
       exit(1)
     }
   }

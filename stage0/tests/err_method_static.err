@@ -1,1 +1,1 @@
-err_method_static.tsugi:3:23: error: `f` belongs to the type, not to a value: write `Int64::f`
+err_method_static.tsugi:3:21: error: `f` belongs to the type, not to a value: write `Int64::f`

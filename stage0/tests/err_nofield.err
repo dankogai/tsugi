@@ -1,1 +1,1 @@
-err_nofield.tsugi:3:11: error: a value of type Int64 has no fields
+err_nofield.tsugi:3:9: error: a value of type Int64 has no fields

@@ -15,12 +15,12 @@ or `Float`; a size is always stated.
 
 ```tsugi
 fn main() {
-  print(7 / 2)
-  print(-7 / 2)
-  print(7 % 2)
-  print(-7 % 2)
-  print(0xff)
-  print(9223372036854775807 + 1)
+  say(7 / 2)
+  say(-7 / 2)
+  say(7 % 2)
+  say(-7 % 2)
+  say(0xff)
+  say(9223372036854775807 + 1)
 }
 ```
 
@@ -49,14 +49,14 @@ fn main() {
 
 ```tsugi
 fn main() {
-  print(0.1 + 0.2)
-  print(1.0 / 3.0)
-  print(1e23)
-  print(0x1.8p1)
-  print(1.0 / 0.0)
-  print(-1.0 / 0.0)
-  print(0.0 / 0.0)
-  print(0.1 + 0.2 == 0.3)
+  say(0.1 + 0.2)
+  say(1.0 / 3.0)
+  say(1e23)
+  say(0x1.8p1)
+  say(1.0 / 0.0)
+  say(-1.0 / 0.0)
+  say(0.0 / 0.0)
+  say(0.1 + 0.2 == 0.3)
 }
 ```
 
@@ -94,7 +94,7 @@ equal to anything, itself included, which makes `x != x` the test for it.
 ## The two do not mix
 
 ```
-print(1 + 2.0)   // error: operand of `+` must be Int64, found Float64
+say(1 + 2.0)   // error: operand of `+` must be Int64, found Float64
 ```
 
 Nothing converts a number behind your back. Convert explicitly, by writing
@@ -104,10 +104,10 @@ the type you want as if it were a function:
 fn main() {
   let n = 7
   let x = F64(n) / 2.0
-  print(x)
-  print(I64(x))
-  print(I64(-3.99))
-  print(Float64(9007199254740993))
+  say(x)
+  say(I64(x))
+  say(I64(-3.99))
+  say(Float64(9007199254740993))
 }
 ```
 
@@ -131,11 +131,11 @@ hexadecimal, which is what `.hex()` gives. `F64(text)` reads either.
 ```tsugi
 fn main() {
   let x = 0.1
-  print(x)
-  print(x.hex())
-  print(F64("0.1") == x)
-  print(F64("0.10000000000000001") == x)
-  print(F64(x.hex()) == x)
+  say(x)
+  say(x.hex())
+  say(F64("0.1") == x)
+  say(F64("0.10000000000000001") == x)
+  say(F64(x.hex()) == x)
 }
 ```
 
@@ -147,7 +147,7 @@ true
 true
 ```
 
-### Decimal: `print(x)`
+### Decimal: `say(x)`
 
 `print` writes a float exactly as C's `printf("%.17g", x)` does.
 
@@ -245,14 +245,14 @@ failure separately.
 
 ```tsugi
 fn main() {
-  print(F64("  42"))
-  print(F64("3.25 metres"))
-  print(F64("-1e-3"))
-  print(F64("0x1.8p1"))
-  print(F64("-Infinity"))
-  print(F64("9007199254740993"))
-  print(F64("1e400"))
-  print(F64("metres"))
+  say(F64("  42"))
+  say(F64("3.25 metres"))
+  say(F64("-1e-3"))
+  say(F64("0x1.8p1"))
+  say(F64("-Infinity"))
+  say(F64("9007199254740993"))
+  say(F64("1e400"))
+  say(F64("metres"))
 }
 ```
 

@@ -18,32 +18,32 @@ fn note(s: Bytes) {
 }
 
 fn main() {
-  print(limit)
-  print(names[2])
-  print(table["b"])
-  print(twice(21))
-  print(big)
+  say(limit)
+  say(names[2])
+  say(table["b"])
+  say(twice(21))
+  say(big)
   next()
   next()
-  print(next())
+  say(next())
   // A top-level `var` can be used inside a function value.
   let bump = fn() { count = count + 10 }
   bump()
-  print(count)
+  say(count)
   note("x")
   note("y")
-  print(log)
+  say(log)
   // A local of the same name hides it.
   let limit = "local"
-  print(limit)
+  say(limit)
   // Another module's, read and assigned.
-  print(store.base)
-  print(store.greeting)
+  say(store.base)
+  say(store.greeting)
   store.hits = store.hits + 1
   store.hit()
-  print(store.hits)
-  print(store.pi)
-  print(store.on)
+  say(store.hits)
+  say(store.pi)
+  say(store.on)
 }
 
-let early = { print("main early"); store.second + 1 }
+let early = { say("main early"); store.second + 1 }

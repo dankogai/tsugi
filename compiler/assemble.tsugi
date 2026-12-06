@@ -15,7 +15,7 @@ union Sexp {
 }
 
 fn fail(message: Bytes) {
-  eprint("the assembler met what it should not: " ++ message)
+  warn("the assembler met what it should not: " ++ message)
   exit(70)
 }
 

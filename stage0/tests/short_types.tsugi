@@ -37,21 +37,21 @@ fn depth(t: Tree?): I64 {
 
 fn main() {
   let xs: [[I64]] = [[1], []]
-  print(first(xs[0]))
-  print(first(xs[1]))
+  say(first(xs[0]))
+  say(first(xs[1]))
   let m: [Bytes: [I64]] = ["a": [1, 2]]
-  print(count(m))
+  say(count(m))
   let o: I64?? = Some(None)
-  print(o)
-  print(apply(Some(fn(n) { n + 1 }), 1))
-  print(apply(None, 1))
-  print(maybe(3)(5))
+  say(o)
+  say(apply(Some(fn(n) { n + 1 }), 1))
+  say(apply(None, 1))
+  say(maybe(3)(5))
   let e: [I64?] = [Some(1), None]
-  print(e)
+  say(e)
   let empty: [Bytes: I64?] = [:]
-  print(empty)
-  print(same([7], None, [:]))
-  print(depth(Some(Leaf)) + depth(None))
+  say(empty)
+  say(same([7], None, [:]))
+  say(depth(Some(Leaf)) + depth(None))
   let table: [[I64: Bytes]]? = Some([[1: "one"]])
-  print(table)
+  say(table)
 }

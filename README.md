@@ -20,7 +20,7 @@ fn eval(e: Expr): I64 {
 
 fn main() {
   let e = Add(Num(1), Neg(Num(2)))
-  print(eval(e))
+  say(eval(e))
 }
 ```
 
@@ -154,7 +154,7 @@ and runs every golden test in `stage0/tests`.
   out of range
 - float literals in decimal (`1.5`, `6.02e23`) or as C hex floats
   (`0x1.8p1`, hex digits then a power of two), rounded to nearest, ties to even
-- `print(x)` writes a float the way C's `printf("%.17g")` does: decimal, and
+- `say(x)` writes a float the way C's `printf("%.17g")` does: decimal, and
   with enough digits to be lossless (`0.1` prints as `0.10000000000000001`)
 - `x.hex()` is the float as hex float text. The value always has its sign,
   and so does the exponent unless it is zero: `+0x1.8p+1`, `-0x1p-3`,
@@ -193,7 +193,7 @@ and runs every golden test in `stage0/tests`.
 - three standard traits: `Equatable` behind `==` and `!=`, `Comparable`
   behind `<`, `>`, `<=` and `>=`, and `Printable` behind `print`. Numbers,
   `Bool`, `Bytes` and arrays of them implement all three
-  (`"apple" < "pear"`, `[1, 2] == [1, 2]`, `print([1.5, 2.5])`); a
+  (`"apple" < "pear"`, `[1, 2] == [1, 2]`, `say([1.5, 2.5])`); a
   program's own types do once it writes
   `extend Point: Equatable { fn equals(self, b: Point): Bool { ... } }`,
   and likewise `less` for `Comparable` and `text` for `Printable`.
@@ -252,9 +252,9 @@ and runs every golden test in `stage0/tests`.
   and `s.lines()` give a `[Bytes]` that `sep.join(parts)` puts back
   together; `s.trim()` drops white space at both ends; and `Int64::parse(s)` is
   an `I64?`, `None` unless all of `s` is an integer that fits
-- output: `write(x)` and `ewrite(x)` are `print` and `eprint` without the
-  newline;
-  `print(x)` to standard output, `eprint(x)` to standard error,
+- output: `say(x)` writes `x` and a newline to standard output, and
+  `warn(x)` to standard error, as in Perl; `print(x)` and `ewrite(x)` are
+  the two without the newline;
   `writeFile(path, data)` to write a whole file (a
   `Result<Unit, FileError>` says whether it worked, and why not), and
   `exit(n)` to end the program with a status
@@ -278,7 +278,7 @@ and runs every golden test in `stage0/tests`.
   `enum` has `==`, `<`, `print` and use as a map key without being told
 - unions with positional fields; nested, literal and wildcard patterns
 - arithmetic, comparison and short-circuit boolean operators
-- `print(x)` for anything with `Printable`; `Bytes` are written out as they are
+- `say(x)` for anything with `Printable`; `Bytes` are written out as they are
 
 ### Not yet
 

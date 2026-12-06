@@ -1,1 +1,1 @@
-err_method_argtype.tsugi:1:31: error: argument 1 of `split` must be Bytes, found Int64
+err_method_argtype.tsugi:1:29: error: argument 1 of `split` must be Bytes, found Int64

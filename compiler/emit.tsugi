@@ -64,7 +64,7 @@ let maxTypeDepth = 32
 
 // The checker left something as it should not be: the compiler is wrong.
 fn stop(message: Bytes) {
-  eprint("the emitter met what it should not: " ++ message)
+  warn("the emitter met what it should not: " ++ message)
   exit(70)
 }
 

@@ -20,7 +20,7 @@ fn hex(text: Bytes): Bytes {
 fn line(depth: I64, text: Bytes) {
   var pad = ""
   for k in 0 ..< depth { pad ++= "  " }
-  print(pad ++ text)
+  say(pad ++ text)
 }
 
 fn at(pos: ast.Pos): Bytes { pos.line.text() ++ ":" ++ pos.col.text() }
@@ -365,34 +365,34 @@ fn sig(f: check.FnSig): Bytes {
 fn info(info: check.Info) {
   for a in info.adts.values() {
     let kind = if a.isStruct { " struct" } else { " union" }
-    print("adt " ++ a.name ++ " <" ++ ",".join(a.params) ++ ">" ++ kind)
+    say("adt " ++ a.name ++ " <" ++ ",".join(a.params) ++ ">" ++ kind)
     for f in a.fields {
-      print("  field " ++ f.name ++ " : " ++ ast.showType(f.ty) ++
+      say("  field " ++ f.name ++ " : " ++ ast.showType(f.ty) ++
         made(f.default))
     }
     for c in a.ctors {
-      print("  ctor " ++ c.name ++ " " ++ c.short ++ " of " ++ c.adt)
+      say("  ctor " ++ c.name ++ " " ++ c.short ++ " of " ++ c.adt)
       for n in 0 ..< c.fields.count {
         var text = "    field"
         if c.names.count > 0 { text ++= " " ++ c.names[n] }
         text ++= " : " ++ ast.showType(c.fields[n])
         if c.names.count > 0 { text ++= made(c.defaults[n]) }
-        print(text)
+        say(text)
       }
     }
   }
-  for name in info.ctors.keys() { print("ctor " ++ name) }
+  for name in info.ctors.keys() { say("ctor " ++ name) }
   for name in info.fns.keys() {
-    print("sig " ++ name ++ " " ++ sig(ast.sure(info.fns[name])))
+    say("sig " ++ name ++ " " ++ sig(ast.sure(info.fns[name])))
   }
   for name in info.globals.keys() {
     let g = ast.sure(info.globals[name])
-    print("var " ++ name ++ " : " ++ ast.showType(g.ty) ++
+    say("var " ++ name ++ " : " ++ ast.showType(g.ty) ++
       if g.mut { " var" } else { " let" } ++
       if g.ready { " ready" } else { "" })
   }
   for t in info.traits.values() {
-    print("trait " ++ t.name ++ " " ++ t.short ++ " " ++ ",".join(t.methods))
+    say("trait " ++ t.name ++ " " ++ t.short ++ " " ++ ",".join(t.methods))
   }
   for key in info.impls.keys() {
     let i = ast.sure(info.impls[key])
@@ -400,7 +400,7 @@ fn info(info: check.Info) {
     for short in i.methods.keys() {
       methods.push(short ++ "=" ++ ast.sure(i.methods[short]))
     }
-    print("impl " ++ key ++ " " ++ generic(i.tparams, i.bounds) ++ " args=" ++
+    say("impl " ++ key ++ " " ++ generic(i.tparams, i.bounds) ++ " args=" ++
       ",".join(i.args) ++ " " ++ ",".join(methods))
   }
 }

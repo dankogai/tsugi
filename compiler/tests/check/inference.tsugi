@@ -51,7 +51,7 @@ fn main() {
   let counts: [Bytes: [I64]] = [:]
   counts["a"] = [p.x, p.y]
   let total = fn() { c.n + Counter::made }
-  print(apply() + leaves() + total())
-  print(defaults())
-  print((counts["a"] ?? []).count)
+  say(apply() + leaves() + total())
+  say(defaults())
+  say((counts["a"] ?? []).count)
 }

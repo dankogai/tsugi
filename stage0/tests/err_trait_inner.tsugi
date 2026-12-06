@@ -1,4 +1,4 @@
 trait Printable { fn text(self): Bytes; }
 union L<T> { N, C(T, L<T>) }
 extend L<T: Printable>: Printable { fn text(self): Bytes { "self" } }
-fn main() { print(C(true, N).text()); }
+fn main() { say(C(true, N).text()); }

@@ -1,1 +1,1 @@
-err_trait_inner.tsugi:4:19: error: `Bool` does not implement `Printable`
+err_trait_inner.tsugi:4:17: error: `Bool` does not implement `Printable`

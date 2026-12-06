@@ -1,2 +1,0 @@
-struct P { x: I64 }
-fn main() { eprint(P { x: 1 }); }

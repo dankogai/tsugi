@@ -1,2 +1,2 @@
-let u = print(1);
+let u = say(1);
 fn main() {}

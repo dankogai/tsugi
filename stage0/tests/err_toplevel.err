@@ -1,1 +1,1 @@
-err_toplevel.tsugi:1:1: error: expected `fn`, `struct`, `union`, `enum`, `trait`, `extend`, `let`, `var` or `import`, found `print`
+err_toplevel.tsugi:1:1: error: expected `fn`, `struct`, `union`, `enum`, `trait`, `extend`, `let`, `var` or `import`, found `say`

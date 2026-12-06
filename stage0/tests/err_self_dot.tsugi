@@ -1,1 +1,1 @@
-fn main() { print(.x); }
+fn main() { say(.x); }

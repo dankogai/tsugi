@@ -6,11 +6,11 @@ fn args(): I64 { 7 }
 fn input(): Bytes { "mine" }
 
 fn main() {
-  print(args())
-  print(input())
+  say(args())
+  say(input())
   match Some(1) {
-    Many => print("many"),
-    Some(n) => print(n),
-    None => print("none"),
+    Many => say("many"),
+    Some(n) => say(n),
+    None => say("none"),
   }
 }

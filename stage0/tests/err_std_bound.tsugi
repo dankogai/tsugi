@@ -1,2 +1,2 @@
 fn same<T>(a: T, b: T): Bool { a == b }
-fn main() { print(same(1, 2)); }
+fn main() { say(same(1, 2)); }

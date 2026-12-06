@@ -15,7 +15,7 @@ deno task tsugi0 run hello.tsugi
 
 ```tsugi
 fn main() {
-  print("hello, world")
+  say("hello, world")
 }
 ```
 
@@ -23,7 +23,7 @@ fn main() {
 hello, world
 ```
 
-A program starts at `main`, which takes nothing and returns nothing. `print`
+A program starts at `main`, which takes nothing and returns nothing. `say`
 writes one value and a newline. Comments run from `//` to the end of the line.
 
 ## Values and variables
@@ -38,11 +38,11 @@ fn main() {
   var count = 0              // `var` can be assigned to, `let` cannot
   count = count + 1
 
-  print(answer)
-  print(ratio)
-  print(ok)
-  print(name)
-  print(count)
+  say(answer)
+  say(ratio)
+  say(ok)
+  say(name)
+  say(count)
 }
 ```
 
@@ -67,13 +67,13 @@ var errors = 0
 
 fn complain(what: Bytes) {
   errors = errors + 1
-  eprint(what)
+  warn(what)
 }
 
 fn main() {
-  print(keywords.count)
+  say(keywords.count)
   complain("oops")
-  print(errors)
+  say(errors)
 }
 ```
 
@@ -100,9 +100,9 @@ fn describe(n: I64): Bytes {
 }
 
 fn main() {
-  print(square(7))
-  print(describe(-3))
-  print(describe(0))
+  say(square(7))
+  say(describe(-3))
+  say(describe(0))
 }
 ```
 
@@ -130,8 +130,8 @@ fn main() {
     let sq = n * n
     sq * n
   }
-  print(size)
-  print(cube)
+  say(size)
+  say(cube)
 }
 ```
 
@@ -141,7 +141,7 @@ small
 ```
 
 A statement ends with its line. A semicolon does the same job and is only
-needed to put two statements on one line, `print(a); print(b)`. The value of
+needed to put two statements on one line, `say(a); say(b)`. The value of
 a block is its last expression, unless a semicolon follows it: `{ a; b }` has
 the value of `b`, and `{ a; b }` has none.
 
@@ -157,8 +157,8 @@ fn main() {
     "one",
     "two",
   ]
-  print(total)
-  print(words)
+  say(total)
+  say(words)
 }
 ```
 
@@ -183,14 +183,14 @@ includes it. The loop's variable is a new `let` each time round.
 ```tsugi
 fn main() {
   for word in ["one", "two"] {
-    print(word)
+    say(word)
   }
   var total = 0
   for i in 1 ... 10 {
     if i % 2 == 1 { continue }
     total = total + i
   }
-  print(total)
+  say(total)
 }
 ```
 
@@ -216,11 +216,11 @@ fn main() {
       }
     }
   }
-  print(found)
+  say(found)
 
   var n = 1
   while n < 100 { n = n * 2 }
-  print(n)
+  say(n)
 }
 ```
 
@@ -250,9 +250,9 @@ fn area(s: Shape): I64 {
 }
 
 fn main() {
-  print(area(Circle(2)))
-  print(area(Rect(3, 4)))
-  print(area(Empty))
+  say(area(Circle(2)))
+  say(area(Rect(3, 4)))
+  say(area(Empty))
 }
 ```
 
@@ -290,8 +290,8 @@ fn eval(e: Expr): I64 {
 }
 
 fn main() {
-  print(eval(simplify(Add(Num(0), Mul(Num(1), Num(9))))))
-  print(eval(Mul(Add(Num(1), Num(2)), Num(5))))
+  say(eval(simplify(Add(Num(0), Mul(Num(1), Num(9))))))
+  say(eval(Mul(Add(Num(1), Num(2)), Num(5))))
 }
 ```
 
@@ -318,7 +318,7 @@ fn describe(n: Node): Bytes {
 }
 
 fn main() {
-  print(describe(Call(args: [Leaf(value: 1)], name: "f")))
+  say(describe(Call(args: [Leaf(value: 1)], name: "f")))
 }
 ```
 
@@ -347,11 +347,11 @@ extend Signal {
 
 fn main() {
   let s = Red
-  print(s.next())
-  print(s == Red)
-  print(Red < Green)
+  say(s.next())
+  say(s == Red)
+  say(Red < Green)
   let wait = [Red: 30, Green: 25]
-  print(wait.keys())
+  say(wait.keys())
 }
 ```
 
@@ -379,11 +379,11 @@ fn add(a: Point, b: Point): Point {
 fn main() {
   let p = Point { x: 1, y: 2 }
   let q = add(p, Point { y: 20, x: 10 })   // any order, all fields
-  print(q.x)
-  print(q.y)
+  say(q.x)
+  say(q.y)
 
   q.x = 0                                  // fields can be assigned
-  print(q.x)
+  say(q.x)
 }
 ```
 
@@ -407,10 +407,10 @@ fn main() {
   let b = Counter { name: "b", n: 10 }
   a.n += 1
   a.log ++= [a.n]
-  print(a.n)
-  print(b.n)
-  print(a.log)
-  print(b.log)
+  say(a.n)
+  say(b.n)
+  say(a.log)
+  say(b.log)
 }
 ```
 
@@ -444,10 +444,10 @@ fn orElse<T>(o: Maybe<T>, fallback: T): T {
 
 fn main() {
   let p = swap(Pair { first: 1, second: "one" })
-  print(p.first)
-  print(p.second)
-  print(orElse(Just(5), 0))
-  print(orElse(Nothing, "nothing"))
+  say(p.first)
+  say(p.second)
+  say(orElse(Just(5), 0))
+  say(orElse(Nothing, "nothing"))
 }
 ```
 
@@ -490,9 +490,9 @@ fn main() {
   let p = Point::new(1, 2)
   let q = p.plus(Point::origin).plus(p)
   q.double()
-  print(q.x)
-  print(q.isOrigin())
-  print(Point::origin.isOrigin())
+  say(q.x)
+  say(q.isOrigin())
+  say(Point::origin.isOrigin())
 }
 ```
 
@@ -526,8 +526,8 @@ fn main() {
   let s: Stack<Bytes> = Stack::new()
   s.put("a")
   s.put("b")
-  print(s.size())
-  print("hey".shout())
+  say(s.size())
+  say("hey".shout())
 }
 ```
 
@@ -577,9 +577,9 @@ fn loud<T: Described>(x: T): Bytes {
 }
 
 fn main() {
-  print(true.describe())
-  print(loud(Point { x: 0, y: 0 }))
-  print(Cons(true, Cons(false, Nil)).describe())
+  say(true.describe())
+  say(loud(Point { x: 0, y: 0 }))
+  say(Cons(true, Cons(false, Nil)).describe())
 }
 ```
 
@@ -624,8 +624,8 @@ fn sum<T: Zero>(xs: [T]): T {
 }
 
 fn main() {
-  print(sum([1, 2, 3]))
-  print(sum(["a", "b"]))
+  say(sum([1, 2, 3]))
+  say(sum(["a", "b"]))
 }
 ```
 
@@ -646,10 +646,10 @@ in terms of them:
 | ------------ | --------------------------------- | ----------------------- |
 | `Equatable`  | `fn equals(self, b: Self): Bool`  | `==` and `!=`           |
 | `Comparable` | `fn less(self, b: Self): Bool`    | `<`, `>`, `<=` and `>=` |
-| `Printable`  | `fn text(self): Bytes`            | `print`                 |
+| `Printable`  | `fn text(self): Bytes`            | `say`, `print`          |
 
 Numbers, `Bool`, `Bytes` and arrays of them already implement all three.
-Implement them for a type of your own and the operators and `print` work on
+Implement them for a type of your own and the operators and `say` work on
 it, and on arrays of it.
 
 ```tsugi
@@ -684,12 +684,12 @@ fn largest<T: Comparable>(xs: [T]): T {
 fn main() {
   let old = Version { major: 1, minor: 9 }
   let new = Version { major: 1, minor: 10 }
-  print(new)
-  print(old < new)
-  print([old, new] == [old, new])
-  print(largest([old, new]))
-  print(largest(["fig", "pear", "apple"]))
-  print("v" ++ new.text())
+  say(new)
+  say(old < new)
+  say([old, new] == [old, new])
+  say(largest([old, new]))
+  say(largest(["fig", "pear", "apple"]))
+  say("v" ++ new.text())
 }
 ```
 
@@ -725,9 +725,9 @@ fn double(x: I64): I64 { x * 2 }
 
 fn main() {
   let add10 = adder(10)
-  print(add10(5))
-  print(twice(double)(3))          // a named function is a value too
-  print(twice(fn(x) { x - 1 })(0))
+  say(add10(5))
+  say(twice(double)(3))          // a named function is a value too
+  say(twice(fn(x) { x - 1 })(0))
 }
 ```
 
@@ -751,13 +751,13 @@ fn each<T>(xs: [T], f: fn(T)) {
 }
 
 fn main() {
-  each(["a", "b"], print)        // `print` itself, not a call of it
+  each(["a", "b"], say)          // `say` itself, not a call of it
   let seen: [I64] = []
   each([1, 2, 3], seen.push)     // the `push` of this array
-  print(seen)
+  say(seen)
   seen.push(4)
   let trim = Bytes::trim         // takes the text as its argument
-  print(trim("  x  "))
+  say(trim("  x  "))
 }
 ```
 
@@ -787,23 +787,23 @@ fn sum(xs: [I64]): I64 {
 
 fn main() {
   let xs = [3, 1, 4, 1, 5]
-  print(xs.count)
-  print(xs[2])
-  print(sum(xs ++ [9, 2, 6]))
-  print(sum(xs.slice(1, 3)))
+  say(xs.count)
+  say(xs[2])
+  say(sum(xs ++ [9, 2, 6]))
+  say(sum(xs.slice(1, 3)))
 
   let squares = array(5, fn(i) { i * i })
-  print(squares[4])
+  say(squares[4])
 
   xs[0] = 100                 // arrays can be stored into
-  print(sum(xs))
+  say(sum(xs))
 
   let s = "hello, world"
-  print(s.count)
-  print(s[0])                 // a byte: an Int64 from 0 to 255
-  print(s.slice(7, 12) ++ "!")
-  print("次".count)            // three bytes of UTF-8
-  print(s == "hello, " ++ "world")
+  say(s.count)
+  say(s[0])                 // a byte: an Int64 from 0 to 255
+  say(s.slice(7, 12) ++ "!")
+  say("次".count)            // three bytes of UTF-8
+  say(s == "hello, " ++ "world")
 }
 ```
 
@@ -843,29 +843,29 @@ fn main() {
   words.push("one")
   words.push("two")
   words.push("one")
-  print(words)
-  print(words.pop())
-  print(words.count)
+  say(words)
+  say(words.pop())
+  say(words.count)
 
   // A map takes keys to values.
   let ages = ["ann": 31, "bob": 27]
   ages["cy"] = 5
   ages["ann"] = 32
-  print(ages)
-  print(ages["bob"])
-  print(ages["zed"])
+  say(ages)
+  say(ages["bob"])
+  say(ages["zed"])
   match ages["ann"] {
-    Some(age) => print(age + 1),
-    None => print("who?"),
+    Some(age) => say(age + 1),
+    None => say("who?"),
   }
   ages.remove("bob")
-  print(ages.keys())
-  print(ages.count)
+  say(ages.keys())
+  say(ages.count)
 
   // An empty map needs its type said.
   let seen: [I64: Bool] = [:]
   seen[42] = true
-  print(seen.has(42))
+  say(seen.has(42))
 }
 ```
 
@@ -891,14 +891,14 @@ if it has one and `b` if not.
 fn main() {
   let ages = ["ann": 31, "bob": 27]
   if let age = ages["ann"] {
-    print(age + 1)
+    say(age + 1)
   }
   if let age = ages["zoe"] {
-    print(age)
+    say(age)
   } else {
-    print("no zoe")
+    say("no zoe")
   }
-  print(ages["zoe"] ?? 0)
+  say(ages["zoe"] ?? 0)
 }
 ```
 
@@ -934,14 +934,14 @@ fn countLines(text: Bytes): I64 {
 fn main() {
   let names = args()
   if names.count == 0 {
-    print(countLines(input()))
+    say(countLines(input()))
     return
   }
   var i = 0
   while i < names.count {
     match readFile(names[i]) {
-      Ok(text) => print(names[i] ++ ": " ++ countLines(text).text()),
-      Err(why) => print(names[i] ++ ": " ++ why.text()),
+      Ok(text) => say(names[i] ++ ": " ++ countLines(text).text()),
+      Err(why) => say(names[i] ++ ": " ++ why.text()),
     }
     i = i + 1
   }
@@ -969,7 +969,7 @@ nothing.txt: no such file or directory
 - `readLine()` is the next line of it, as a `Bytes?` without the newline,
   and `None` once there is no more. It waits for that line only, so a
   program can answer each line as it comes:
-  `while true { if let line = readLine() { print(line) } else { break } }`.
+  `while true { if let line = readLine() { say(line) } else { break } }`.
   `T?` is short for `Option<T>`, a standard type declared as
   `union Option<T> { None, Some(T) }`.
 - `args()` is the command line as a `[Bytes]`, without the program's
@@ -982,7 +982,7 @@ nothing.txt: no such file or directory
 
 ## Output
 
-`print` writes to standard output. `eprint` does the same to standard error,
+`say` writes to standard output. `warn` does the same to standard error,
 `writeFile` writes a whole file, and `exit` ends the program with a status
 for whoever ran it.
 
@@ -990,18 +990,18 @@ for whoever ran it.
 fn main() {
   let names = args()
   if names.count != 2 {
-    eprint("usage: copy FROM TO")
+    warn("usage: copy FROM TO")
     exit(2)
   }
   let text = match readFile(names[0]) {
     Ok(t) => t,
     Err(why) => {
-      eprint(names[0] ++ ": " ++ why.text())
+      warn(names[0] ++ ": " ++ why.text())
       exit(1)
     }
   }
   if let Err(why) = writeFile(names[1], text) {
-    eprint(names[1] ++ ": " ++ why.text())
+    warn(names[1] ++ ": " ++ why.text())
     exit(1)
   }
 }
@@ -1012,7 +1012,7 @@ fn main() {
 nothing to hand back when it works, only a reason when it does not, so it
 returns a `Result<Unit, FileError>`.
 
-`write` and `ewrite` are `print` and `eprint` without the newline, for
+`print` and `ewrite` are `say` and `warn` without the newline, for
 output that is put together a piece at a time.
 
 ## Failures
@@ -1038,10 +1038,10 @@ fn number(text: Bytes): Result<I64, Bytes> {
 }
 
 fn main() {
-  print(number("1234"))
+  say(number("1234"))
   match number("12x4") {
-    Ok(n) => print(n),
-    Err(why) => print("no number, because " ++ why),
+    Ok(n) => say(n),
+    Err(why) => say("no number, because " ++ why),
   }
 }
 ```
@@ -1072,9 +1072,9 @@ fn copy(from: Bytes, to: Bytes): Result<Unit, FileError> {
 
 fn main() {
   match copy("notes.txt", "notes.bak") {
-    Ok(_) => print("copied"),
-    Err(NotFound) => print("nothing to copy"),
-    Err(why) => print(why),
+    Ok(_) => say("copied"),
+    Err(NotFound) => say("nothing to copy"),
+    Err(why) => say(why),
   }
 }
 ```
@@ -1097,14 +1097,14 @@ fn main() {
     let key = pair[0].trim()
     let value = pair[1].trim()
     match Int64::parse(value) {
-      Some(n) => { write(key ++ " is the number "); print(n + 1) }
-      None => { print(key ++ " is the text " ++ value) }
+      Some(n) => { print(key ++ " is the number "); say(n + 1) }
+      None => { say(key ++ " is the text " ++ value) }
     }
     i = i + 1
   }
-  print(config.find("stage"))
-  print(config.startsWith("name"))
-  print("-".join(["a", "b", "c"]))
+  say(config.find("stage"))
+  say(config.startsWith("name"))
+  say("-".join(["a", "b", "c"]))
 }
 ```
 
@@ -1150,10 +1150,10 @@ import geometry
 fn main() {
   let origin = geometry.Point { x: 0, y: 0 }
   let r = geometry.Rect(origin, geometry.Point { x: 3, y: 4 })
-  print(geometry.area(r))
+  say(geometry.area(r))
   match r {
-    geometry.Rect(_, far) => print(far.x),
-    geometry.Dot(_) => print("a dot"),
+    geometry.Rect(_, far) => say(far.x),
+    geometry.Dot(_) => say("a dot"),
   }
 }
 ```

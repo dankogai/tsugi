@@ -46,7 +46,7 @@ fn show(t: Tree) {
     Leaf => {}
     Node(l, x, r) => {
       show(l)
-      print(x)
+      say(x)
       show(r)
     }
   }
@@ -72,14 +72,14 @@ fn describe(s: Shape): Bytes {
 }
 
 fn main() {
-  print(sum(range(0, 101)))
+  say(sum(range(0, 101)))
   show(build(Cons(3, Cons(1, Cons(2, Cons(5, Cons(4, Nil))))), Leaf))
-  print(second(range(7, 10)))
-  print(second(Cons(1, Nil)))
-  print(describe(Circle(0)))
-  print(describe(Circle(3)))
-  print(describe(Rect(2, 2)))
-  print(describe(Rect(2, 3)))
-  print(describe(Named("a", Rect(1, 2))))
-  print(describe(Named("outer", Named("inner", Circle(1)))))
+  say(second(range(7, 10)))
+  say(second(Cons(1, Nil)))
+  say(describe(Circle(0)))
+  say(describe(Circle(3)))
+  say(describe(Rect(2, 2)))
+  say(describe(Rect(2, 3)))
+  say(describe(Named("a", Rect(1, 2))))
+  say(describe(Named("outer", Named("inner", Circle(1)))))
 }

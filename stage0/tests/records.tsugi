@@ -43,27 +43,27 @@ fn total(t: Tree): I64 {
 }
 
 fn noisy(n: I64): I64 {
-  print(n)
+  say(n)
   n
 }
 
 fn main() {
   let p = Point { x: 1, y: 2 }
-  print(p.x)
-  print(add(p, Point { x: 10, y: 20 }).y)
+  say(p.x)
+  say(add(p, Point { x: 10, y: 20 }).y)
 
   // Fields may be given in any order; they are computed as written.
   let q = Point { y: noisy(7), x: noisy(8) }
-  print(q.x - q.y)
+  say(q.x - q.y)
 
   let s = swap(Pair { first: 1, second: "one" })
-  print(s.first)
-  print(s.second)
+  say(s.first)
+  say(s.second)
   let nested = Pair { first: p, second: [q, p] }
-  print(nested.second[0].x + nested.first.y)
+  say(nested.second[0].x + nested.first.y)
 
-  print(width(Circle(p, 5)))
-  print(width(Segment(Point { x: 9, y: 0 }, p)))
+  say(width(Circle(p, 5)))
+  say(width(Segment(Point { x: 9, y: 0 }, p)))
 
   // Records are references, and their fields can be assigned to.
   let c = Counter { count: 0, name: "clicks", history: [] }
@@ -71,16 +71,16 @@ fn main() {
   bump(c)
   bump(c)
   bump(same)
-  print(c.name)
-  print(same.count)
-  print(c.history.count)
+  say(c.name)
+  say(same.count)
+  say(c.history.count)
   nested.first.x = 100
-  print(p.x)
+  say(p.x)
 
   let leaf = Node(Branch { left: Leaf, value: 3, right: Leaf })
-  print(total(Node(Branch { left: leaf, value: 4, right: leaf })))
+  say(total(Node(Branch { left: leaf, value: 4, right: leaf })))
 
   let get = fn(pt: Point): I64 { pt.x }
-  print(get(q))
-  if p.x == 100 { print("yes") }
+  say(get(q))
+  if p.x == 100 { say("yes") }
 }

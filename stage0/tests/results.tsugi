@@ -57,30 +57,30 @@ fn joined(lines: [Bytes]): Result<Bytes, Problem> {
 }
 
 fn main() {
-  print(number("1234"))
-  print(number("12x4"))
-  print(number(""))
-  print(describe(number("42")))
-  print(describe(number("4 2")))
-  print(sum(["1", "20", "300"]))
-  print(sum(["1", "", "300"]))
+  say(number("1234"))
+  say(number("12x4"))
+  say(number(""))
+  say(describe(number("42")))
+  say(describe(number("4 2")))
+  say(sum(["1", "20", "300"]))
+  say(sum(["1", "", "300"]))
 
-  print(number("7") == Ok(7))
-  print(number("7") == Ok(8))
-  print(number("x") == Err("not a digit: x"))
-  print(number("x") != number("7"))
+  say(number("7") == Ok(7))
+  say(number("7") == Ok(8))
+  say(number("x") == Err("not a digit: x"))
+  say(number("x") != number("7"))
 
-  if let Ok(n) = number("99") { print(n + 1) }
-  if let Err(why) = number("9z") { print(why) }
+  if let Ok(n) = number("99") { say(n + 1) }
+  if let Err(why) = number("9z") { say(why) }
 
-  print(firstTwice([21, 1]))
-  print(firstTwice([]))
+  say(firstTwice([21, 1]))
+  say(firstTwice([]))
 
   match joined(["a", "b", "", "d"]) {
-    Ok(text) => print(text),
-    Err(p) => print("line " ++ p.line.text() ++ " is " ++ p.what),
+    Ok(text) => say(text),
+    Err(p) => say("line " ++ p.line.text() ++ " is " ++ p.what),
   }
-  if let Ok(text) = joined(["a", "b"]) { print(text) }
+  if let Ok(text) = joined(["a", "b"]) { say(text) }
 
   // In a lambda, it is the lambda that returns.
   let halve = fn(n: I64): Result<I64, Bytes> {
@@ -88,13 +88,13 @@ fn main() {
     Ok(n / 2)
   }
   let quarter = fn(n: I64): Result<I64, Bytes> { halve(try halve(n)) }
-  print(quarter(12))
-  print(quarter(6))
-  print(quarter(5))
+  say(quarter(12))
+  say(quarter(6))
+  say(quarter(5))
 
   // A Result in a Result, and one as a value like any other.
   let nested: Result<Result<I64, Bytes>, Bytes> = Ok(Err("inner"))
-  print(nested)
+  say(nested)
   let all = [number("1"), number("b"), number("3")]
-  print(all)
+  say(all)
 }

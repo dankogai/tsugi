@@ -1,1 +1,1 @@
-fn main() { print(len("abc")); }
+fn main() { say(len("abc")); }

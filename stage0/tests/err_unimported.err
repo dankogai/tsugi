@@ -1,1 +1,1 @@
-err_unimported.tsugi:2:9: error: unknown variable or module `math`
+err_unimported.tsugi:2:7: error: unknown variable or module `math`

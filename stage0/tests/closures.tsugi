@@ -79,33 +79,33 @@ fn constant<T>(x: T): fn(): T {
 }
 
 fn show(x: I64) {
-  print(x)
+  say(x)
 }
 
 fn main() {
   let xs = range(1, 6)
 
   // Lambdas take their parameter types from the function they are passed to.
-  each(map(xs, fn(x) { x * x }), fn(x) { print(x) })
-  print(fold(xs, 0, fn(acc, x) { acc + x }))
+  each(map(xs, fn(x) { x * x }), fn(x) { say(x) })
+  say(fold(xs, 0, fn(acc, x) { acc + x }))
 
   // Named functions are values too, generic ones included.
-  print(fold(map(xs, double), 0, fn(acc, x) { acc + x }))
-  print(fold(filter(xs, isEven), 0, fn(acc, x) { acc + x }))
-  print(fold(map(xs, id), 0, fn(acc, x) { acc + x }))
+  say(fold(map(xs, double), 0, fn(acc, x) { acc + x }))
+  say(fold(filter(xs, isEven), 0, fn(acc, x) { acc + x }))
+  say(fold(map(xs, id), 0, fn(acc, x) { acc + x }))
   each(filter(xs, fn(x) { !isEven(x) }), show)
 
   // Closures capture by value, at any depth.
   let base = 100
   let addBase = fn(x: I64): I64 { x + base }
-  print(addBase(1))
-  print(adder(10)(5))
-  print(add3(1)(2)(3))
+  say(addBase(1))
+  say(adder(10)(5))
+  say(add3(1)(2)(3))
   let add5 = adder(5)
-  print(twice(add5)(0))
-  print(twice(twice(double))(1))
-  print(compose(adder(1), isEven)(3))
-  print(constant("captured")())
+  say(twice(add5)(0))
+  say(twice(twice(double))(1))
+  say(compose(adder(1), isEven)(3))
+  say(constant("captured")())
 
   // A lambda inside a lambda reaches variables two levels out.
   let scale = 3
@@ -119,12 +119,12 @@ fn main() {
       None => double,
     }
   }
-  print(pick(Some(7))(1))
-  print(pick(None)(21))
+  say(pick(Some(7))(1))
+  say(pick(None)(21))
 
   // Bytes and other references are captured as well.
   let greeting = "hello"
-  let greet = fn() { print(greeting) }
+  let greet = fn() { say(greeting) }
   greet()
-  fn() { print("called immediately") }()
+  fn() { say("called immediately") }()
 }

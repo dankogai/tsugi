@@ -323,7 +323,7 @@ trait Printable  { fn text(self): Bytes }
 | `a > b`    | `b.less(a)`            |
 | `a <= b`   | `!b.less(a)`           |
 | `a >= b`   | `!a.less(b)`           |
-| `print(x)` | writing out `x.text()` |
+| `say(x)` | writing out `x.text()` |
 
 The operands are evaluated once each, left first, whichever way round `less`
 is then called.
@@ -662,10 +662,10 @@ Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
 | `args()`          | `[Bytes]`   | the command line, without the program's name                      |
 | `readFile(path)` | `Result<Bytes, FileError>` | the whole file at `path`, or why it cannot be read |
 | `writeFile(path, data)` | `Result<Unit, FileError>` | makes the file at `path` hold exactly `data`, creating or replacing it, or says why it cannot |
-| `print(x)`        | nothing          | writes `x.text()` and a newline to standard output                |
-| `eprint(x)`       | nothing          | as `print(x)`, to standard error                                  |
-| `write(x)`        | nothing          | as `print(x)`, without the newline                                |
-| `ewrite(x)`       | nothing          | as `eprint(x)`, without the newline                               |
+| `print(x)`        | nothing          | writes `x.text()` to standard output                              |
+| `say(x)`          | nothing          | as `print(x)`, with a newline after it                            |
+| `warn(x)`         | nothing          | as `say(x)`, to standard error                                    |
+| `ewrite(x)`       | nothing          | as `warn(x)`, without the newline                                 |
 
 - `input()` returns when input ends, so a second call gives empty `Bytes`.
 - `readLine()` returns as soon as a line has come. The line is without its
@@ -692,10 +692,10 @@ Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
   | `Other(n)`    | `error n`                   | anything else; `n` is WASI's number for the error |
 
   It implements `Equatable` and `Printable`, so
-  `readFile(path) == Err(NotFound)` and `print(why)` work, and `match`
+  `readFile(path) == Err(NotFound)` and `say(why)` work, and `match`
   tells the reasons apart.
 - Nothing is decoded: input, arguments and files are the bytes they are.
-- Nothing is buffered: what `print`, `write`, `eprint`, `ewrite` and
+- Nothing is buffered: what `print`, `say`, `warn`, `ewrite` and
   `writeFile` write has been handed to the host when they return.
 - `exit(n)` ends the program at once. Because it never returns it may stand
   where a value of any type is expected, like `return`. A program that

@@ -5,5 +5,5 @@ fn g(): Result<I64, Bytes> {
 }
 
 fn main() {
-  print(g())
+  say(g())
 }

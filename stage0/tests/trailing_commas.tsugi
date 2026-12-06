@@ -12,13 +12,13 @@ fn main() {
   let p = Pair { first: 1, second: "x", }
   let f = fn(a, b,) { a + b }
   let g: fn(I64, I64,): I64 = f
-  print(xs)
-  print(m.count)
-  print(first(p,))
-  print(add(1, 2,))
-  print(g(3, 4,))
+  say(xs)
+  say(m.count)
+  say(first(p,))
+  say(add(1, 2,))
+  say(g(3, 4,))
   match Box(2, 3,) {
-    Dot => print(0),
-    Box(w, h,) => print(w * h),
+    Dot => say(0),
+    Box(w, h,) => say(w * h),
   }
 }

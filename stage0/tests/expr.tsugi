@@ -15,5 +15,5 @@ fn eval(e: Expr): I64 {
 
 fn main() {
   let e = Add(Num(1), Neg(Num(2)))
-  print(eval(e))
+  say(eval(e))
 }

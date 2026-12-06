@@ -1,0 +1,35 @@
+// `x.sign`, `x.exponent` and `x.significand`: the integers that
+// `F64(sign:exponent:significand:)` makes `x` of, the significand odd.
+fn show(x: F64) {
+  let s = x.sign
+  let e = x.exponent
+  let m = x.significand
+  let again = F64(sign: s, exponent: e, significand: m)
+  let same = again.bits() == x.bits() || (x != x && again != again)
+  let parts = [s.text(), e.text(), m.text(), same.text()]
+  say(x.text() ++ ": " ++ " ".join(parts))
+}
+
+fn main() {
+  show(1.0)
+  show(1.5)
+  show(-20.0)
+  show(0.1)
+  show(1024.0)
+  show(9007199254740993.0)
+  // Zero keeps its sign.
+  show(0.0)
+  show(-0.0)
+  // The largest, and the smallest, which is subnormal.
+  show(0x1.fffffffffffffp1023)
+  show(0x1p-1022)
+  show(0x0.0000000000001p-1022)
+  show(0x0.8000000000001p-1022)
+  // An infinity has a sign and nan has none.
+  show(F64("inf"))
+  show(F64("-inf"))
+  show(F64("nan"))
+  // They are members of any float, whatever it comes from.
+  say((1.0 / 8.0).exponent)
+  say(F64(3).significand + 1)
+}

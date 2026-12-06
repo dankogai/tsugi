@@ -901,6 +901,8 @@ knows about UTF-8 or about upper and lower case.
 | `Int64::parse(s)`       | `I64?`  | the integer that `s` is; a function of `Int64`, not `Bytes` |
 | `x.hex()`               | `Bytes` | the `Float64` `x` as hex float text; see [numbers.md](numbers.md) |
 | `x.bits()`              | `Int64` | the 64 bits of the `Float64` `x`, read as an integer |
+| `x.sign`                | `Int64` | 1 or -1 for the `Float64` `x`, and 0 for `nan`; no `()` |
+| `x.exponent` `x.significand` | `Int64` | the integers with `x == sign * significand * 2^exponent`, the significand odd; see [numbers.md](numbers.md) |
 
 - An empty `part` is at the start, at the end, and found wherever the search
   begins. A negative `i` counts as 0.

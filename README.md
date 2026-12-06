@@ -162,6 +162,8 @@ and runs every golden test in `stage0/tests`.
 - `F64(sign: 1, exponent: -1, significand: 3)` makes a float of three
   integers, `sign * significand * 2^exponent`, here `1.5`: rounded to
   nearest, `inf` when too large, and `nan` when `sign` is 0
+- `x.sign`, `x.exponent` and `x.significand` take a float apart into
+  those integers, the significand odd: `1.5` is 1, -1 and 3
 - `F64(text)` reads a float the way C's `strtod` does: optional white space
   and sign, then decimal (`1.5`, `.5`, `1e-3`), a hex float (`0x1.8p1`),
   `inf`/`infinity` or `nan` in any case; whatever follows the number is

@@ -1,0 +1,1 @@
+fn main() { say(3.sign) }

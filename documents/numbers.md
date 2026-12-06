@@ -156,6 +156,42 @@ nan
 - The three are given by name in any order, or by position as
   `F64(1, -1, 3)`, and are worked out in the order above either way.
 
+`x.sign`, `x.exponent` and `x.significand`, with no `()`, take a float
+apart again. Many triples make the same float; these are the one whose
+significand is odd, so as small as can be.
+
+```tsugi
+fn main() {
+  let x = 0.1
+  say(x.sign)
+  say(x.exponent)
+  say(x.significand)
+  say(F64(sign: x.sign, exponent: x.exponent, significand: x.significand) == x)
+  say(F64("-inf").sign)
+  say(F64("nan").sign)
+}
+```
+
+```text
+1
+-55
+3602879701896397
+true
+-1
+0
+```
+
+| `x`             | `.sign` | `.exponent` | `.significand` |
+| --------------- | ------- | ----------- | -------------- |
+| `1.5`           | 1       | -1          | 3              |
+| `-20.0`         | -1      | 2           | 5              |
+| `0.0`, `-0.0`   | 1, -1   | 0           | 0              |
+| `inf`, `-inf`   | 1, -1   | 1024        | 1              |
+| `nan`           | 0       | 0           | 0              |
+
+The constructor makes `x` of its three parts again, zero with its sign
+and `nan` included. They cannot be assigned to.
+
 ## Floats as text
 
 A float has two written forms: decimal, which is what `print` gives, and

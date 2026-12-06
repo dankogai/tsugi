@@ -1,0 +1,1 @@
+err_float_member_int.tsugi:1:19: error: a value of type Int64 has no fields

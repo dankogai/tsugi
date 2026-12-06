@@ -126,6 +126,9 @@ let floatNames = ["Float64", "F64"]
 // What a float is made of: sign * significand * 2^exponent.
 let floatParts = ["sign", "exponent", "significand"]
 
+// The functions of core.tsugi that take a float apart, in that order.
+let partFns = ["floatSign", "floatExponent", "floatSignificand"]
+
 // What to say of a number type written without its size.
 fn unsized(name: Bytes): Bytes? {
   if name == "Int" {
@@ -1957,6 +1960,17 @@ extend Checker {
       )
       return ast.IntTy
     }
+    if k == "float" && ast.has(floatParts, name) {
+      // What a float is made of is worked out by core.tsugi.
+      let none: [ast.Type] = []
+      e.node = ast.CallExpr(
+        callee: variable(namePos, name),
+        args: [base],
+        direct: Some("core." ++ partFns[ast.indexOf(floatParts, name)]),
+        targs: none,
+      )
+      return ast.IntTy
+    }
     let n = .methodArity(t, name)
     if n >= 0 && !.hasField(t, name) {
       return .boundFn(e, base, name, namePos, n, hint)
@@ -2997,6 +3011,9 @@ extend Checker {
             namePos,
             "`" ++ count ++ "` cannot be assigned to; use `push` and `pop`",
           )
+        }
+        if k == "float" && ast.has(floatParts, name) {
+          ast.fail(namePos, "`" ++ name ++ "` cannot be assigned to")
         }
         if ast.isTuple(t) {
           ast.fail(namePos, "a member of a tuple cannot be assigned to")

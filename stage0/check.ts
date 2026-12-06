@@ -1460,6 +1460,18 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           });
           return INT;
         }
+        if (t.k === "float" && FLOAT_PARTS.includes(e.name)) {
+          // What a float is made of is worked out by core.tsugi.
+          const callee: Expr = { k: "var", pos: e.namePos, name: e.name };
+          Object.assign(e, {
+            k: "call",
+            callee,
+            args: [e.e],
+            direct: "core.float" + e.name[0].toUpperCase() + e.name.slice(1),
+            targs: [],
+          });
+          return INT;
+        }
         const adt = t.k === "adt" ? info.adts.get(t.name) : undefined;
         const n = methodArity(t, e.name);
         if (n >= 0 && !adt?.fields?.some((f) => f.name === e.name)) {
@@ -2375,6 +2387,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               target.namePos,
               "`" + COUNT + "` cannot be assigned to; use `push` and `pop`",
             );
+          }
+          if (base.k === "float" && FLOAT_PARTS.includes(target.name)) {
+            fail(target.namePos, "`" + target.name + "` cannot be assigned to");
           }
           if (base.k === "adt" && isTupleName(base.name)) {
             fail(target.namePos, "a member of a tuple cannot be assigned to");

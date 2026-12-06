@@ -2737,6 +2737,36 @@ let stringFrom<S:Sequence<Character>>(xs:S):String {
   String { bytes: out }
 }
 
+// Where in the UTF-8 `bs` the character `n` characters after the one at
+// `from` begins: the end, if those `n` are the last. With fewer left, or
+// `n` negative, it traps, as a slice that cannot be does.
+let stringStep(bs:Bytes, from:I64, n:I64):I64 {
+  if n < 0 { return bs.slice(1, 0).count }
+  var i = from
+  var left = n
+  while left > 0 {
+    if i >= bs.count { return bs.slice(1, 0).count }
+    i = graphemeEnd(bs, i)
+    left -= 1
+  }
+  i
+}
+
+// `s[n]`: the character at place `n`, counted in characters from zero.
+let stringAt(s:String, n:I64):Character {
+  let bs = s.bytes
+  let i = stringStep(bs, 0, n)
+  if i >= bs.count { return Character { bytes: bs.slice(1, 0) } }
+  Character { bytes: bs.slice(i, graphemeEnd(bs, i)) }
+}
+
+// `s[r]`: the characters at the places in `r`, as a String.
+let stringSlice(s:String, r:Range<I64>):String {
+  let bs = s.bytes
+  let i = stringStep(bs, 0, r.lowerBound)
+  String { bytes: bs.slice(i, stringStep(bs, i, r.count)) }
+}
+
 // What a String literal is: the compiler has seen that it is UTF-8.
 let stringLiteral(utf8:Bytes):String { String { bytes: utf8 } }
 

@@ -320,8 +320,9 @@ The answers `String` gives are Swift's. An element is a `Character`, a
 grapheme cluster, because that is what a reader counts; so `count` is the
 number of those, and costs a walk. Code points and UTF-8 are views, asked
 for by name, and there is no UTF-16. What is in a String is valid always:
-making one of Bytes repairs or refuses. And `s[n]` is not there yet,
-because a number is not where a character is.
+making one of Bytes repairs or refuses. `s[n]` is the character at
+place `n`, found by walking there: a number is not where a character is,
+and the cost is stated instead of hidden behind an index type.
 
 The two do not mix by accident. `'a'` is never a String and `"a"` never
 Bytes, `++` joins two of one kind, and going from one to the other is

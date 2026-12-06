@@ -16,6 +16,8 @@ let main() {
   say(`こんにちは、${name}！ ${name.count} characters`)
   for ch in "né🇯🇵" { print(`[${ch}]`) }
   say("")
+  say(name[1])
+  say("tsugi 次"[0..<5])
 }
 ```
 
@@ -26,6 +28,8 @@ let main() {
 18
 こんにちは、世界！ 2 characters
 [n][é][🇯🇵]
+界
+tsugi
 ```
 
 [`Bytes`](Bytes.md) is the other kind of text: bytes, in single quotes,
@@ -327,12 +331,63 @@ some(t)
 tsugi次
 ```
 
+## Places and slices
+
+`s[n]` is the character at place `n`, and `s[m..<n]` the String of the
+characters at the places of a [range](Range.md). A place is counted in
+characters, from zero.
+
+```tsugi
+let main() {
+  let s = "naïve 👨‍👩‍👧 café"
+  say(s.count)
+  say(s[2])
+  say(s[6])
+  say(s[6].codepoints.count)
+  say(s[s.count - 1])
+  say(s[0..<5])
+  say(s[8...11])
+  say(s[8...11] == "café")
+  let word = 0..<5
+  say(`${s[word]} has ${s[word].count} characters`)
+  say("🇯🇵🇺🇸"[1])
+  say("abc"[1..<1].isEmpty)
+}
+```
+
+```text
+12
+ï
+👨‍👩‍👧
+5
+é
+naïve
+café
+true
+naïve has 5 characters
+🇺🇸
+true
+```
+
+- `s[n]` is a `Character`, and `s[m..<n]` and `s[m...n]` are Strings, new
+  ones.
+- The place is an `Int64`, and the range one of `Int64`, a literal or a
+  value: `s[word]`.
+- A place must be there. `s[n]` traps unless `0 <= n < s.count`, and
+  `s[m..<n]` unless `0 <= m <= n <= s.count`, as with an
+  [array](Array.md).
+- Finding a place means walking from the start: a character is as many
+  bytes as it is. `s[n]` costs as much as `n` characters do, so a loop
+  over `s[i]` for every `i` is slow where `for ch in s` is not.
+- A String is not changed: `s[0] = c` is an error.
+- The views are not indexed. `s.utf8` is `Bytes`, which is, by byte:
+  `s.utf8[0]`.
+
 ## What a String does not have
 
-- `s[n]`. A character is not at a place that can be worked out: finding
-  the `n`th means walking from the start. It will come, with a way of
-  saying where in a String a character is. Until then, `s.shift(n).first`.
-- Slices, searching, splitting, trimming, and upper and lower case.
+- A way of keeping where a character is, so that going back there is
+  free.
+- Searching, splitting, trimming, and upper and lower case.
 - Normalization, and so equality that sees `é` and `e` with an accent
   as one.
 - A literal for a `Character`, and patterns that are String literals.

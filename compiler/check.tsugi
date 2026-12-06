@@ -207,6 +207,7 @@ let standardOf(t:ast.Type):Bytes {
 // Operators on the bits of an Int64.
 let bitwise = ['&', '|', '~', '<<', '>>']
 let rangeName = 'core.Range'
+let stringName = 'core.String'
 let setOps = ['|': 'union', '&': 'intersection', '~': 'difference']
 
 // `x.count`, how many items a Bytes or an Array holds, is read like a field:
@@ -2526,6 +2527,8 @@ extend Checker {
         .adtTy(name: 'core.Map', args: [key, value])
       }
       .indexExpr(base, i) => {
+        let on = ast.prune(.infer(base))
+        if isNamed(on, stringName) { return .place(e, base, i, on) }
         let t = .container(base, 'indexed value', nil)
         match t {
           .adtTy(_, args, _) => {
@@ -3491,6 +3494,32 @@ extend Checker {
     .adtTy(name: rangeName, args: [targs[0]])
   }
 
+  // `s[n]` is a character and `s[a ..< b]` a String: the work of
+  // `stringAt` and `stringSlice` in core.tsugi.
+  let .place(e:ast.Expr, base:ast.Expr, i:ast.Expr, on:ast.Type):ast.Type {
+    let at = ast.prune(.expr(i, .some(.intTy), false))
+    let ranged = isNamed(at, rangeName)
+    let of = match at {
+      .adtTy(_, args, _) => if ranged { args[0] } else { at },
+      _ => at,
+    }
+    if !unify(of, .intTy) {
+      ast.fail(
+        i.pos,
+        'the place in a String must be Int64 or a Range of it, found ' ++
+          ast.showType(at),
+      )
+    }
+    let name = if ranged { 'stringSlice' } else { 'stringAt' }
+    e.node = .callExpr(
+      callee: variable(e.pos, name),
+      args: [base, i],
+      direct: .some('core.' ++ name),
+      targs: [],
+    )
+    if ranged { on } else { .adtTy(name: 'core.Character', args: []) }
+  }
+
   // Whether the index `i` of `base[i]` is a range. `xs[a ..< b]` is the
   // elements at those places: the work of `arraySlice` and `bytesSlice`
   // in core.tsugi.
@@ -4377,6 +4406,12 @@ extend Checker {
         .expect(value, b.ty, 'assigned value')
       }
       .indexExpr(base, i) => {
+        if isNamed(ast.prune(.infer(base)), stringName) {
+          ast.fail(
+            target.pos,
+            'a String is not changed: `s[n]` cannot be assigned to',
+          )
+        }
         let t = .container(base, 'indexed value', nil)
         match t {
           .adtTy(_, args, _) => {
@@ -4759,6 +4794,14 @@ let allOpen(ps:[ast.Pattern]):Bool {
     if !open(p) { return false }
   }
   true
+}
+
+// Whether `t` is the type of that full name.
+let isNamed(t:ast.Type, full:Bytes):Bool {
+  match t {
+    .adtTy(name, _, _) => name == full,
+    _ => false,
+  }
 }
 
 let isMap(t:ast.Type):Bool {

@@ -212,6 +212,7 @@ const BUILTIN_METHODS = ["slice", "push", "pop"];
 // Operators on the bits of an Int64.
 const BITWISE = ["&", "|", "~", "<<", ">>"];
 const RANGE = "core.Range";
+const STRING = "core.String";
 // On anything but integers `a | b` is `a.union(b)`, and so on: a set's,
 // or those of a type of the program's.
 const SET_OPS: Record<string, string> = {
@@ -2790,6 +2791,30 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return { k: "adt", name: "core.Map", args: [key, value] };
       }
       case "index": {
+        const on = prune(expr(e.e));
+        if (on.k === "adt" && on.name === STRING) {
+          // `s[n]` is a character and `s[a ..< b]` a String: the work of
+          // `stringAt` and `stringSlice` in core.tsugi.
+          const at = prune(expr(e.i, INT));
+          const ranged = at.k === "adt" && at.name === RANGE;
+          if (!unify(ranged ? at.args[0] : at, INT)) {
+            fail(
+              e.i.pos,
+              "the place in a String must be Int64 or a Range of it, " +
+                "found " + showType(at),
+            );
+          }
+          const name = ranged ? "stringSlice" : "stringAt";
+          const args = [e.e, e.i];
+          Object.assign(e, {
+            k: "call",
+            callee: { k: "var", pos: e.pos, name },
+            args,
+            direct: "core." + name,
+            targs: [],
+          });
+          return ranged ? on : { k: "adt", name: "core.Character", args: [] };
+        }
         const t = container(e.e, "indexed value");
         if (t.k === "adt") {
           // A map may not have the key, so what comes back is an Option.
@@ -3467,6 +3492,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           target.local = b.local;
           expect(e.value, b.ty, "assigned value");
         } else if (target.k === "index") {
+          const on = prune(expr(target.e));
+          if (on.k === "adt" && on.name === STRING) {
+            fail(
+              target.pos,
+              "a String is not changed: `s[n]` cannot be assigned to",
+            );
+          }
           const t = container(target.e, "indexed value");
           if (t.k === "adt") {
             expect(target.i, t.args[0], "map key");

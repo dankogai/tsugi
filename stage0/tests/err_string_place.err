@@ -1,0 +1,1 @@
+err_string_place.tsugi:3:9: error: the place in a String must be Int64 or a Range of it, found Float64

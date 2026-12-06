@@ -1,0 +1,5 @@
+let main() {
+  var s = String('abc')
+  say(s[U8(0)..<U8(1)])
+  say(s)
+}

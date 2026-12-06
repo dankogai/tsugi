@@ -1,0 +1,24 @@
+// `s[n]` and `s[a ..< b]` on String literals: places are characters.
+
+let main() {
+  let s = "naïve 👨‍👩‍👧 café 次"
+  say(s.count)
+  say(s[2])
+  say(s[6])
+  say(s[6].codepoints.count)
+  say(s[s.count - 1])
+  say(s[0..<5])
+  say(s[6...6])
+  say(s[8...11])
+  say(s[8...11] == "café")
+  say("e\u{301}x"[0])
+  say("e\u{301}x"[1])
+  say("🇯🇵🇺🇸"[1])
+  say("日本語"[1...2])
+  let word = 0..<5
+  say(`${s[word]} has ${s[word].count} characters, the last ${s[4]}`)
+  var out = ""
+  for i in 0..<5 { out = s[i].string ++ out }
+  say(out)
+  say("abc"[1..<1].isEmpty)
+}

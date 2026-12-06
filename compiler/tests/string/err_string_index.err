@@ -1,1 +1,0 @@
-err_string_index.tsugi:2:7: error: indexed value must be Bytes, an Array or a Map, found String

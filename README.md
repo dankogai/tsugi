@@ -221,7 +221,9 @@ and runs every golden test in `stage0/tests`.
 - `String`, text as characters, each a grapheme cluster as in Swift:
   `"次"`, `"""` over several lines, and a template between
   backticks, `` `n is ${n}` ``, where `${value}` is the text of a value.
-  `s.codepoints` and `s.utf8` are its other two views. stage0 has the
+  `s.codepoints` and `s.utf8` are its other two views. `s[n]` is the
+  character at place `n` and `s[m ..< n]` the String of a
+  [range](documents/Range.md) of places, counted in characters. stage0 has the
   type but reads no literal of it
 - arrays: `[T]` (or `Array<T>`), written `[1, 2, 3]`, which grows at its end: `xs.push(x)`
   and `xs.pop()`
@@ -445,7 +447,7 @@ and runs every golden test in `stage0/tests`.
   top-level `var` has no such limit)
 - noticing that `while true { ... }` never falls through: a function that
   ends in one still needs a final value or `return`
-- more of `String`: `s[n]`, slices, searching, case and normalization
+- more of `String`: searching, splitting, case and normalization
 - struct patterns in `match`, and `while let`
 - private declarations (everything in a module is visible to its importers),
   nested module paths, and importing names so they can be used unqualified

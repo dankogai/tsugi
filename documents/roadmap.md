@@ -48,9 +48,9 @@ golden tests there. What is left before stage0 can go:
   type (`Array<Bytes>`), and type arguments written out before `::`
   (`Stack<I64>::empty`).
 - Trait values, where the extension is chosen at run time.
-- More of `String`: `s[n]` and a way of saying where a character is,
-  slices, searching, splitting, case, normalization, a literal for a
-  `Character`, and String literals as patterns.
+- More of `String`: searching, splitting, case, normalization, a
+  literal for a `Character`, String literals as patterns, and a way of
+  keeping where a character is, so that `s[n]` need not walk.
 - Struct patterns in `match`, and `while let`.
 - Full exhaustiveness checking. Nested patterns currently need a catch-all
   arm.

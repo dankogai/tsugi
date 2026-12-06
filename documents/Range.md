@@ -237,8 +237,9 @@ world
   `0 <= m <= n <= xs.count`. An empty range takes an empty slice, and
   still traps if it begins outside.
 - A slice is read and not assigned to: `xs[0..<2] = ys` is an error.
-- A [`String`](String.md) is not sliced yet, and a map is not: its
-  brackets take a key.
+- A [`String`](String.md#places-and-slices) is sliced too, by places
+  counted in characters: `s[m..<n]` is a String.
+- A map is not sliced: its brackets take a key.
 
 ## What a range does not have
 

@@ -1334,6 +1334,8 @@ where `"` and a backtick are errors:
 | `s.codepoints`                   | `CodePoints` | a `Sequence<U32>` of its code points, with a `count` |
 | `s.utf8`                         | `Bytes`      | a copy of its UTF-8                             |
 | `s.concat(t)`, `s ++ t`          | `String`     | `s` and then `t`                                |
+| `s[n]`                           | `Character`  | the character at place `n`, an `Int64`; traps unless `0 <= n < s.count` |
+| `s[r]`                           | `String`     | with `r` a `Range<Int64>`, the characters at its places; traps unless `0 <= a <= b <= s.count` for `a ..< b` |
 | `c.codepoints` `c.utf8`          | as above     | of a `Character`                                |
 | `c.string`                       | `String`     | the String of the one `Character`               |
 
@@ -1343,7 +1345,8 @@ where `"` and a backtick are errors:
   points; nothing is normalized. `text()` is the UTF-8.
 - `a ++ b` on a value of any type that has a function `concat` is
   `a.concat(b)`.
-- A String is not indexed: `s[n]` is an error.
+- A place is counted in characters from zero, and found by walking
+  from the start of the String. `s[n]` and `s[r]` are not assigned to.
 
 ### Ranges
 

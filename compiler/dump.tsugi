@@ -300,7 +300,8 @@ fn typeDecl(t: ast.TypeDecl) {
   typeParams(t.tparams, 1)
   for f in t.fields {
     let made = if let name = f.default { " default=" ++ name } else { "" }
-    line(1, "field " ++ f.name ++ " " ++ at(f.pos) ++ made)
+    let rest = if f.variadic { " variadic" } else { "" }
+    line(1, "field " ++ f.name ++ " " ++ at(f.pos) ++ made ++ rest)
     typeExpr(f.ty, 2, "")
   }
   for c in t.ctors {
@@ -385,8 +386,9 @@ fn info(info: check.Info) {
     let kind = if a.isStruct { " struct" } else { " union" }
     say("adt " ++ a.name ++ " <" ++ ",".join(a.params) ++ ">" ++ kind)
     for f in a.fields {
+      let rest = if f.variadic { " variadic" } else { "" }
       say("  field " ++ f.name ++ " : " ++ ast.showType(f.ty) ++
-        made(f.default))
+        made(f.default) ++ rest)
     }
     for c in a.ctors {
       say("  ctor " ++ c.name ++ " " ++ c.short ++ " of " ++ c.adt)

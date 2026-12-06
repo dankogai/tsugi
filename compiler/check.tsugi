@@ -23,7 +23,12 @@ struct CtorInfo {
   defaults: [Bytes?],
 }
 
-struct FieldInfo { name: Bytes, ty: ast.Type, default: Bytes? }
+struct FieldInfo {
+  name: Bytes,
+  ty: ast.Type,
+  default: Bytes?,
+  variadic: Bool = false,
+}
 
 // A struct when `isStruct` is set, with `fields` and no constructors.
 struct AdtInfo {
@@ -698,7 +703,7 @@ fn declareTypes(program: ast.Program, info: Info) {
           }
         }
         let ty = resolveType(info, d.mod, adt.params, f.ty)
-        adt.fields.push(FieldInfo { name: f.name, ty: ty, default: f.default })
+        adt.fields.push(FieldInfo(f.name, ty, f.default, f.variadic))
       }
       continue
     }
@@ -1952,6 +1957,13 @@ extend Checker {
     }
     for f in adt.fields {
       if ast.has(seen, f.name) { continue }
+      if f.variadic {
+        // No values were given for it.
+        let value = ast.Expr { pos: e.pos, node: ast.ArrayExpr(elems: []) }
+        .expect(value, ast.subst(f.ty, env), "field `" ++ f.name ++ "`")
+        fields.push(ast.FieldInit { name: f.name, pos: e.pos, value: value })
+        continue
+      }
       let made = f.default ?? ast.failAs(
         e.pos,
         "missing field `" ++ f.name ++ "` of `" ++ name ++ "`",
@@ -2346,15 +2358,30 @@ extend Checker {
       }
       if let adt = .info.adts[named] {
         if adt.isStruct {
-          if labels.count == 0 && given.count > adt.fields.count {
+          // A variadic field, the last, takes the values with no name
+          // that are left when the others have theirs.
+          let count = adt.fields.count
+          let rest = count > 0 && adt.fields[count - 1].variadic
+          let own = if labels.count > 0 {
+            labels.count
+          } else if rest {
+            count - 1
+          } else {
+            count
+          }
+          if given.count > own && !rest {
+            if labels.count > 0 {
+              ast.fail(e.pos, "name every field of `" ++ name ++ "` or none")
+            }
             ast.fail(
               e.pos,
-              "`" ++ name ++ "` has " ++ adt.fields.count.text() ++
+              "`" ++ name ++ "` has " ++ count.text() ++
                 " field(s), found " ++ given.count.text(),
             )
           }
           let fields: [ast.FieldInit] = []
-          for n in 0 ..< given.count {
+          let named = if given.count < own { given.count } else { own }
+          for n in 0 ..< named {
             let field = if labels.count == 0 {
               adt.fields[n].name
             } else {
@@ -2364,6 +2391,18 @@ extend Checker {
               name: field,
               pos: given[n].pos,
               value: given[n],
+            })
+          }
+          if given.count > own {
+            let tail = given.slice(own, given.count)
+            let value = ast.Expr {
+              pos: tail[0].pos,
+              node: ast.ArrayExpr(elems: tail),
+            }
+            fields.push(ast.FieldInit {
+              name: adt.fields[count - 1].name,
+              pos: tail[0].pos,
+              value: value,
             })
           }
           e.node = ast.RecordExpr(
@@ -2384,6 +2423,9 @@ extend Checker {
       }
     }
     let c = found ?? ast.failAs(e.pos, "unknown constructor `" ++ name ++ "`")
+    if labels.count > 0 && labels.count < given.count {
+      ast.fail(e.pos, "name every field of `" ++ name ++ "` or none")
+    }
     let adt = ast.sure(.info.adts[c.adt])
     let targs = freshAll(adt.params.count)
     let env = ast.bind(adt.params, targs)

@@ -466,14 +466,24 @@ extend Parser {
       let fields = .list("{", "}", fn() {
         let f = .expect(lexer.Lower, "a field name")
         .op(":")
-        let ty = .typeExpr()
-        ast.FieldDecl {
-          name: f.text,
-          pos: f.pos,
-          ty: ty,
-          default: .defaultOf(name, f.text, tparams, ty),
+        let of = .typeExpr()
+        if !.isOp("...") {
+          let made = .defaultOf(name, f.text, tparams, of)
+          return ast.FieldDecl(f.text, f.pos, of, made)
         }
+        // `zs: T...` is a `[T]` of the values that follow the others.
+        .i += 1
+        if .isOp("=") {
+          ast.fail(.tok().pos, "a variadic field has no default: it is empty")
+        }
+        let ty = ast.NamedType(pos: f.pos, name: "Array", args: [of])
+        ast.FieldDecl(f.text, f.pos, ty, None, true)
       })
+      for n in 0 ..< fields.count - 1 {
+        if fields[n].variadic {
+          ast.fail(fields[n].pos, "a variadic field must be the last one")
+        }
+      }
       return ast.TypeDecl {
         name: full,
         short: name,
@@ -977,17 +987,24 @@ extend Parser {
         written: written,
       ))
     }
+    // Values with no name may follow the named ones, for a variadic field,
+    // but never come before them.
     let labels: [Bytes] = []
+    let bare: [Bool] = []
     let args: [ast.Expr] = if .isOp("(") {
       .list("(", ")", fn() {
-        if let l = .fieldLabel() { labels.push(l) }
+        if let l = .fieldLabel() {
+          if bare.count > 0 {
+            ast.fail(pos, "name every field of `" ++ name ++ "` or none")
+          }
+          labels.push(l)
+        } else {
+          bare.push(true)
+        }
         .expr()
       })
     } else {
       []
-    }
-    if labels.count > 0 && labels.count < args.count {
-      ast.fail(pos, "name every field of `" ++ name ++ "` or none")
     }
     expression(pos, ast.CtorExpr(
       name: name,

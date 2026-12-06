@@ -323,6 +323,9 @@ export type FieldDecl = {
   pos: Pos;
   ty: TypeExpr;
   default?: string;
+  // Declared `name: T...`: the last field, a `[T]` that takes the values
+  // given after the others.
+  variadic?: boolean;
 };
 // A type is a record when `fields` is set, and an ADT otherwise.
 export type TypeDecl = {

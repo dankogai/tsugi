@@ -1,0 +1,1 @@
+err_variadic_union.tsugi:2:21: error: name every field of `Box` or none

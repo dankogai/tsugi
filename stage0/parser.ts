@@ -401,14 +401,27 @@ export function parse(toks: Tok[], modName: string): Program {
       const fields = list("{", "}", (): FieldDecl => {
         const f = expect("lower", undefined, "a field name");
         op(":");
-        const ty = typeExpr();
-        return {
-          name: f.text,
+        const of = typeExpr();
+        if (!at("op", "...")) {
+          const made = defaultOf(name, f.text, tparams, of);
+          return { name: f.text, pos: f.pos, ty: of, default: made };
+        }
+        // `zs: T...` is a `[T]` of the values that follow the others.
+        i++;
+        if (at("op", "=")) {
+          fail(toks[i].pos, "a variadic field has no default: it is empty");
+        }
+        const ty: TypeExpr = {
+          k: "name",
           pos: f.pos,
-          ty,
-          default: defaultOf(name, f.text, tparams, ty),
+          name: "Array",
+          args: [of],
         };
+        return { name: f.text, pos: f.pos, ty, variadic: true };
       });
+      for (const f of fields.slice(0, -1)) {
+        if (f.variadic) fail(f.pos, "a variadic field must be the last one");
+      }
       return { name: full, short: name, mod, pos, tparams, ctors: [], fields };
     }
     if (kind === "enum" && at("op", "<")) {
@@ -774,17 +787,20 @@ export function parse(toks: Tok[], modName: string): Program {
         });
         return { k: "record", pos, name, mod: q, fields, written };
       }
+      // Values with no name may follow the named ones, for a variadic
+      // field, but never come before them.
       const labels: string[] = [];
+      let bare = false;
       const args = at("op", "(")
         ? list("(", ")", () => {
           const l = fieldLabel();
-          if (l !== undefined) labels.push(l);
+          if (l === undefined) bare = true;
+          else if (bare) {
+            fail(pos, "name every field of `" + name + "` or none");
+          } else labels.push(l);
           return expr();
         })
         : [];
-      if (labels.length > 0 && labels.length < args.length) {
-        fail(pos, "name every field of `" + name + "` or none");
-      }
       return {
         k: "ctor",
         pos,

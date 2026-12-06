@@ -401,6 +401,32 @@ struct the type arguments are worked out from the values, or written:
 `Pair<I64, I64>(1, 2)`. The same value can be written as a literal,
 `Point { x: 1, y: 2 }`.
 
+The last field may be variadic, written with `...` after its type. It is
+an array of the values that come, with no name, after the others, however
+those were given, and empty when none come:
+
+```tsugi
+struct Path { name: Bytes, closed: Bool, points: I64... }
+
+fn main() {
+  let a = Path("a", false, 1, 2, 3)
+  let b = Path(closed: true, name: "b", 4, 5)
+  let c = Path("c", true)
+  say(a.points)
+  say(b.points)
+  say(c.points.count)
+}
+```
+
+```text
+[1, 2, 3]
+[4, 5]
+0
+```
+
+That is the one place where values with and without names meet:
+`Path("a", closed: false)` is an error.
+
 A field can have a default value, and may then be left out. The
 default is worked out afresh for each value, so two structs never share one
 array. `x += 1` is short for `x = x + 1`, and every other binary operator

@@ -212,6 +212,10 @@ and runs every golden test in `stage0/tests`.
   `Point(y: 4, x: 3)` is the same value. There is no `new`. A field
   declared with a default, `n: I64 = 0`, may be left out. Type arguments
   are worked out, or written: `Pair<I64, I64>(1, 2)`, `Stack<Bytes>()`.
+  Values are all named or all not, with one exception: the last field
+  may be variadic, `zs: I64...`, a `[I64]` of the values given with no
+  name after the others, so `Point(y: 4, x: 3, 0, 1, 2)` has
+  `zs == [0, 1, 2]`.
   `Point { x: 3, y: 4 }` is the same thing written as a literal. `p.x`
   reads a field and `p.x = 3` assigns one. Structs can be generic, as in
   `struct Pair<A, B> { first: A, second: B }`, and like arrays are references

@@ -1,0 +1,26 @@
+// A variadic field, `zs: T...`: the last field of a struct, a `[T]` of the
+// values given with no name after the others.
+struct Point { x: I64, y: I64, zs: I64... }
+struct Stack<T> { items: T... }
+struct Log { name: Bytes = "log", lines: Bytes... }
+
+fn note(n: I64): I64 {
+  say(n)
+  n
+}
+
+fn main() {
+  say(Point(y: 4, x: 3, 0, 1, 2, 3).zs)
+  say(Point(3, 4, 5, 6).zs)
+  say(Point(3, 4).zs)
+  say(Point(x: 3, y: 4).zs)
+  say(Point(x: 3, y: 4, zs: [9]).zs)
+  say(Point { x: 3, y: 4 }.zs)
+  say(Stack(1.5, 2.5).items)
+  say(Stack<Bytes>().items.count)
+  say(Stack<Bytes>("a").items)
+  say(Log("x", "a", "b").lines)
+  say(Log(name: "x", "a").lines)
+  let p = Point(y: note(2), x: note(1), note(3), note(4))
+  say(p.zs.count)
+}

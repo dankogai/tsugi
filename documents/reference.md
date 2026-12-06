@@ -203,6 +203,14 @@ Declares a type whose values have every one of the named fields.
 struct Name { field: Type = expr, ... }
 ```
 
+```
+struct Name { field: Type, rest: Type... }
+```
+
+The last field may be variadic. Its type is `[Type]`, and it holds the
+values given with no name after those of the other fields; with none it
+is empty, so it takes no default. No other field can be variadic.
+
 A field may have a default value. A literal that leaves the field out gets
 the value of `expr`, worked out anew each time, so a default such as `[]`
 is never shared. The expression can use what the top level of its file
@@ -223,7 +231,13 @@ The name of the type makes a value of it. There is no `new`.
 - With labels the order is free: `Point(y: 4, x: 3)` is `Point(x: 3, y: 4)`.
   The values are worked out in the order the fields are declared,
   whichever way they are written, defaults in their places.
-- Every value has a label or none has.
+- Every value has a label or none has: `Point(3, y: 4)` is an error. The
+  one exception is a [variadic](#structs) last field, which takes the
+  values with no label that follow the others, labelled or not:
+  `Point(y: 4, x: 3, 0, 1, 2)`. They always come last. Given by its
+  label, or in a literal, the field takes an array: `zs: [0, 1, 2]`.
+- Without labels and with a variadic field, the values go to the other
+  fields first, every one of them, and what is left to the variadic one.
 - The type arguments of a generic struct are inferred from the values and
   from what is expected, or written after the name, when they are checked
   against the values.

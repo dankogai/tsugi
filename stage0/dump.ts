@@ -289,7 +289,8 @@ export function dump(program: Program): string {
     typeParams(t.tparams, 1);
     for (const f of t.fields ?? []) {
       const made = f.default !== undefined ? " default=" + f.default : "";
-      line(1, "field " + f.name + " " + at(f.pos) + made);
+      const rest = f.variadic ? " variadic" : "";
+      line(1, "field " + f.name + " " + at(f.pos) + made + rest);
       type(f.ty, 2, "");
     }
     for (const c of t.ctors) {
@@ -364,7 +365,8 @@ export function dumpInfo(info: Info): string {
     );
     for (const f of a.fields ?? []) {
       lines.push(
-        "  field " + f.name + " : " + showType(f.ty) + made(f.default),
+        "  field " + f.name + " : " + showType(f.ty) + made(f.default) +
+          (f.variadic ? " variadic" : ""),
       );
     }
     for (const c of a.ctors) {

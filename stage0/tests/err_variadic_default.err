@@ -1,0 +1,1 @@
+err_variadic_default.tsugi:1:35: error: a variadic field has no default: it is empty

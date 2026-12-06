@@ -405,7 +405,15 @@ struct CtorDecl {
 }
 
 // `default`: the hidden function that makes the field's default value.
-struct FieldDecl { name: Bytes, pos: Pos, ty: TypeExpr, default: Bytes? }
+// `variadic` for a field declared `name: T...`: the last one, a `[T]`
+// that takes the values given after the others.
+struct FieldDecl {
+  name: Bytes,
+  pos: Pos,
+  ty: TypeExpr,
+  default: Bytes?,
+  variadic: Bool = false,
+}
 
 // A struct when `isStruct` is set, with `fields`; a union otherwise, with
 // `ctors`. `name` is the full name and `short` the name as written.

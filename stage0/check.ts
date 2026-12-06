@@ -49,7 +49,12 @@ export type CtorInfo = {
   names?: string[];
   defaults?: (string | undefined)[];
 };
-export type FieldInfo = { name: string; ty: Type; default?: string };
+export type FieldInfo = {
+  name: string;
+  ty: Type;
+  default?: string;
+  variadic?: boolean;
+};
 // A record when `fields` is set (it then has no constructors).
 export type AdtInfo = {
   name: string;
@@ -505,7 +510,12 @@ export function check(program: Program): Info {
           fail(f.pos, "field `" + f.name + "` is defined twice");
         }
         const ty = resolveType(info, d.mod, adt.params, f.ty);
-        adt.fields.push({ name: f.name, ty, default: f.default });
+        adt.fields.push({
+          name: f.name,
+          ty,
+          default: f.default,
+          variadic: f.variadic,
+        });
       }
       continue;
     }
@@ -1482,6 +1492,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         for (const f of decl) {
           if (seen.includes(f.name)) continue;
+          if (f.variadic) {
+            // No values were given for it.
+            const value: Expr = { k: "array", pos: e.pos, elems: [] };
+            expect(value, subst(f.ty, env), "field `" + f.name + "`");
+            e.fields.push({ name: f.name, pos: e.pos, value });
+            continue;
+          }
           if (f.default === undefined) {
             fail(e.pos, "missing field `" + f.name + "` of `" + e.name + "`");
           }
@@ -1702,19 +1719,36 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const decl = info.adts.get(meant?.k === "adt" ? meant.name : named)
             ?.fields;
           if (decl !== undefined) {
-            if (e.labels === undefined && e.args.length > decl.length) {
+            // A variadic field, the last, takes the values with no name
+            // that are left when the others have theirs.
+            const last = decl[decl.length - 1];
+            const rest = last?.variadic === true;
+            const labels = e.labels;
+            const own = labels?.length ??
+              (rest ? decl.length - 1 : decl.length);
+            if (e.args.length > own && !rest) {
               fail(
                 e.pos,
-                "`" + e.name + "` has " + decl.length + " field(s), found " +
-                  e.args.length,
+                labels !== undefined
+                  ? "name every field of `" + e.name + "` or none"
+                  : "`" + e.name + "` has " + decl.length +
+                    " field(s), found " + e.args.length,
               );
             }
-            const labels = e.labels;
-            const fields = e.args.map((a, n): FieldInit => ({
+            const fields = e.args.slice(0, own).map((a, n): FieldInit => ({
               name: labels === undefined ? decl[n].name : labels[n],
               pos: a.pos,
               value: a,
             }));
+            const tail = e.args.slice(own);
+            if (tail.length > 0) {
+              const pos = tail[0].pos;
+              fields.push({
+                name: last.name,
+                pos,
+                value: { k: "array", pos, elems: tail },
+              });
+            }
             Object.assign(e, { k: "record", fields });
             return exprInner(e, hint, drop);
           }
@@ -1726,6 +1760,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             );
           }
           fail(e.pos, "unknown constructor `" + e.name + "`");
+        }
+        if (e.labels !== undefined && e.labels.length < e.args.length) {
+          fail(e.pos, "name every field of `" + e.name + "` or none");
         }
         const adt = info.adts.get(c.adt)!;
         const targs = adt.params.map(fresh);

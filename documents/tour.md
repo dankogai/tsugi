@@ -266,7 +266,8 @@ rather than run.
 
 `for` takes the items of an array or the bytes of a `Bytes` one at a time,
 or the integers of a range: `a ..< b` stops before `b`, and `a ... b`
-includes it. The loop's variable is a new `let` each time round.
+includes it. It takes the elements of a map, a set or any other
+[sequence](#sequences-and-sets) the same way. The loop's variable is a new `let` each time round.
 
 ```tsugi
 let main() {
@@ -1612,4 +1613,4 @@ belongs to is known from the pattern's value, or from what `area` takes.
 - [literals.md](literals.md) and [operators.md](operators.md) list every
   literal and operator.
 - [roadmap.md](roadmap.md) lists what tsugi does not have yet. The big ones
-  are `for` loops over any sequence, and a Unicode `String`.
+  are lazy sequences, and a Unicode `String`.

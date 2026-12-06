@@ -895,7 +895,11 @@ About loops:
   so items pushed during the loop are visited too.
 - Both ends of a range are worked out once, before the first turn. A range
   is part of the `for`, not a value.
-- A map is not looped over directly: use `m.keys()` or `m.values()`.
+- `for x in s` takes any [`Sequence`](#sequences) as well: a map, whose
+  elements are `(key:K, value:V)`, a set, an iterator, or a type of the
+  program's. It asks for `s.iterator()` once and takes what `next()`
+  hands out until that is `nil`. A type parameter bound by `Sequence`
+  will do.
 - A loop's name is known only inside that loop, and not inside a function
   value written there. Two loops, one inside the other, cannot share a
   name. After `break` or `continue` the name must be on the same line.
@@ -999,8 +1003,8 @@ A function value is written in braces, a closure:
   condition of an `if` or `while`, and in what a `for` or `match` goes
   over, a `{` begins the body instead, unless the call is inside
   parentheses or brackets.
-- A closure's parameter is declared `var` in the parenthesized form:
-  `{ (var n:I64) in ... }`.
+- A closure's parameter may be declared `var`, or `let`, in either form:
+  `{ (var n:I64) in ... }`, `{ var total, x in ... }`.
 - Braces where a statement or a value is expected are always a closure.
   `{ ... }()` calls it at once, and that is how a few statements are used
   as a value. After the `=>` of a `match` braces hold the arm's statements,

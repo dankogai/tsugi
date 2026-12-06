@@ -272,8 +272,10 @@ and runs every golden test in `stage0/tests`.
   the choices of its unions are then written `geometry.area(s)`,
   `geometry.Point`, `geometry.Shape.rect(a, b)`. Unqualified names always mean the current file's
   own. Only the main file's statements, or else its `main`, run
-- `for x in xs { ... }` over an array or `Bytes`, and over integers with
-  `for i in 0 ..< n` (or `0 ... n` to include `n`); `while cond { ... }`;
+- `for x in xs { ... }` over an array, `Bytes`, a map
+  (`for (k, v) in m`), a set or any other `Sequence`, and over integers
+  with `for i in 0 ..< n` (or `0 ... n` to include `n`);
+  `while cond { ... }`;
   `break` and `continue`, which can name the loop they mean:
   `outer: for ... { ... break outer ... }`
 - `return` and `return value`, which leave the innermost function
@@ -393,7 +395,7 @@ and runs every golden test in `stage0/tests`.
   chosen at run time, and deriving the standard traits for structs and unions
 - `array(n, f)` and `bytes(xs)` as functions of their types
 - properties with a getter and a setter; `x.count` is built in
-- `for` over a map, a set or a program's own sequence; ranges as values
+- ranges as values, and lazy sequences
 - a local `var` inside a function value: closures capture by value, so a
   `var` has to be copied into a `let` before a closure can use it (a
   top-level `var` has no such limit)

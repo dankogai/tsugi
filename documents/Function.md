@@ -389,7 +389,8 @@ let main() {
 - It is not part of the function's type: `(I64, I64):I64` either way,
   and a trait's function and the one that implements it need not agree
   on it.
-- A closure writes it in its parenthesized form, `{ (var n:I64) in ... }`.
+- A closure takes it in either form: `{ (var n:I64) in ... }`, or
+  `{ var total, x in total += x; total }` with each name on its own.
 - Like any `var`, such a parameter cannot be used inside a closure;
   copy it into a `let` first.
 

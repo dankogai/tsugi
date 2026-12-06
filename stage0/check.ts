@@ -2838,14 +2838,78 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             fail(e.iter.pos, "cannot infer the type of what `for` loops over");
           }
           if (t.k !== "array" && t.k !== "bytes") {
-            fail(
-              e.iter.pos,
-              "`for` loops over an Array, a Bytes or a range, not " +
-                showType(t) +
-                (typeHead(t) === "core.Map"
-                  ? "; loop over its `.keys()` or `.values()`"
-                  : ""),
-            );
+            if (traitArgsOf("core.Sequence", t) === undefined) {
+              fail(
+                e.iter.pos,
+                "`for` loops over an Array, a Bytes, a range or a " +
+                  "Sequence, not " + showType(t),
+              );
+            }
+            // Any other sequence is walked with its iterator:
+            // `let w = s.iterator()`, then `match w.next()` until `nil`.
+            const call = (on: Expr, m: string): Expr => ({
+              k: "call",
+              pos,
+              callee: { k: "field", pos, e: on, name: m, namePos: pos },
+              args: [],
+            });
+            const turn: Expr = {
+              k: "match",
+              pos,
+              scrut: call(name("%w"), "next"),
+              arms: [
+                {
+                  pat: {
+                    k: "ctor",
+                    pos,
+                    name: "some",
+                    args: [{ k: "bind", pos: e.namePos, name: e.name }],
+                    std: true,
+                  },
+                  body: {
+                    k: "block",
+                    pos,
+                    stmts: [
+                      { k: "expr", pos: e.body.pos, e: e.body, semi: true },
+                    ],
+                  },
+                },
+                {
+                  pat: { k: "ctor", pos, name: "nil", args: [], std: true },
+                  body: { k: "break", pos },
+                },
+              ],
+            };
+            Object.assign(e, {
+              k: "block",
+              stmts: [
+                {
+                  k: "let",
+                  pos,
+                  name: "%w",
+                  init: call(e.iter, "iterator"),
+                  mut: false,
+                },
+                {
+                  k: "expr",
+                  pos,
+                  semi: true,
+                  e: {
+                    k: "while",
+                    pos,
+                    cond: { k: "bool", pos, value: true },
+                    body: {
+                      k: "block",
+                      pos,
+                      stmts: [{ k: "expr", pos, e: turn, semi: true }],
+                    },
+                    label: e.label,
+                  },
+                },
+              ],
+              tail: undefined,
+            });
+            return exprInner(e, undefined, true);
           }
           stmts.push({ k: "let", pos, name: "%s", init: e.iter, mut: false });
           stmts.push({

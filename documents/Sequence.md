@@ -134,6 +134,50 @@ let main() {
 [4, 3, 2, 1, 3, 2, 1, 2, 1, 1]
 ```
 
+## `for`
+
+`for` goes over any sequence. `break`, `continue` and the names of loops
+work as in any other loop.
+
+```tsugi
+struct Countdown { .from:I64 }
+
+extend Countdown:Sequence<I64> {
+  let .iterator():Iterator<I64> {
+    let left = [.from]
+    Iterator({
+      if left[0] <= 0 { return nil }
+      left[0] -= 1
+      .some(left[0] + 1)
+    })
+  }
+}
+
+let main() {
+  for n in Countdown(3) { say(n) }
+  for (name, age) in ["ada": 36, "bob": 41] {
+    say(name ++ " is " ++ age.text())
+  }
+  for x in Set([2, 7, 2]) {
+    if x == 2 { continue }
+    say(x)
+  }
+}
+```
+
+```text
+3
+2
+1
+ada is 36
+bob is 41
+7
+```
+
+The loop asks for one iterator and takes what `next` hands out until it
+is `nil`. Over an array or `Bytes` it counts along instead, which comes
+to the same elements.
+
 ## Functions over any sequence
 
 A bound says what the sequence holds, with a type or with another type
@@ -161,8 +205,6 @@ let main() {
 
 ## What a sequence does not have
 
-- `for x in s` takes an array, `Bytes` or a range of integers, not yet
-  any sequence: write `for x in s.map { $0 }`, or use `m.keys()`.
 - Nothing is lazy: `map` and the others build their whole array at once.
 - `Bytes` is not a sequence.
 

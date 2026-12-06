@@ -586,11 +586,25 @@ extend Parser {
 
   // Where the `in` of a closure's parameters is, if the closure whose
   // first token is `from` names them: `x, y in` or `(x:T, y:U):R in`.
+  // Where the name of a bare parameter is: after its `var` or `let`, if
+  // it has one.
+  let .bareName(j:I64):I64 {
+    let t = .toks[j]
+    if t.kind == .kw && (t.text == "var" || t.text == "let") {
+      j + 1
+    } else {
+      j
+    }
+  }
+
   let .closureHead(from:I64):I64 {
     var j = from
-    if .toks[j].kind == .lower {
-      while .toks[j].kind == .lower && .opAt(j + 1, ",") { j += 2 }
-      return if .toks[j].kind == .lower && .inAt(j + 1) { j + 1 } else { -1 }
+    var k = .bareName(j)
+    if .toks[k].kind == .lower {
+      while .toks[k].kind == .lower && .opAt(k + 1, ",") {
+        k = .bareName(k + 2)
+      }
+      return if .toks[k].kind == .lower && .inAt(k + 1) { k + 1 } else { -1 }
     }
     if !.opAt(j, "(") { return -1 }
     var depth = 0
@@ -647,8 +661,14 @@ extend Parser {
       if .accept(":") { ret = .some(.typeExpr()) }
     } else {
       while true {
+        let mut = .paramWord()
         let p = .expect(.lower, "a parameter name")
-        params.push(ast.LambdaParam { name: p.text, pos: p.pos, ann: nil })
+        params.push(ast.LambdaParam {
+          name: p.text,
+          pos: p.pos,
+          ann: nil,
+          mut: mut,
+        })
         if !.accept(",") { break }
       }
     }

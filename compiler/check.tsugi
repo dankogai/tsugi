@@ -1403,6 +1403,15 @@ let variable(pos:ast.Pos, name:Bytes):ast.Expr {
   ast.Expr { pos: pos, node: .varExpr(name: name) }
 }
 
+// `on.m()`.
+let called(pos:ast.Pos, on:ast.Expr, m:Bytes):ast.Expr {
+  let callee = ast.Node.fieldExpr(e: on, name: m, namePos: pos)
+  ast.Expr {
+    pos: pos,
+    node: .callExpr(callee: ast.Expr { pos: pos, node: callee }, args: []),
+  }
+}
+
 let letStmt(pos:ast.Pos, name:Bytes, init:ast.Expr, mut:Bool):ast.Stmt {
   ast.Stmt {
     pos: pos,
@@ -3732,6 +3741,59 @@ extend Checker {
 
   // Rewritten into a `while` over a hidden counter, which is moved on
   // before the body runs so that `continue` cannot skip it.
+  // A sequence that is not an array is walked with its iterator:
+  // `let w = s.iterator()`, then `match w.next()` until `nil`.
+  let .forEach(
+    e:ast.Expr,
+    name:Bytes,
+    namePos:ast.Pos,
+    iter:ast.Expr,
+    body:ast.Expr,
+    label:Bytes?,
+  ):ast.Type {
+    let pos = e.pos
+    let each = ast.Pattern {
+      pos: pos,
+      node: .ctorPat(
+        name: "some",
+        args: [ast.Pattern { pos: namePos, node: .bindPat(name: name) }],
+        std: true,
+      ),
+    }
+    let done = ast.Pattern {
+      pos: pos,
+      node: .ctorPat(name: "nil", args: [], std: true),
+    }
+    let run = ast.Node.blockExpr(stmts: [exprStmt(body.pos, body)], tail: nil)
+    let turn = ast.Node.matchExpr(
+      scrut: called(pos, variable(pos, "%w"), "next"),
+      arms: [
+        ast.Arm { pat: each, body: ast.Expr { pos: pos, node: run } },
+        ast.Arm {
+          pat: done,
+          body: ast.Expr { pos: pos, node: .breakExpr(label: nil) },
+        },
+      ],
+    )
+    let turns = ast.Node.blockExpr(
+      stmts: [exprStmt(pos, ast.Expr { pos: pos, node: turn })],
+      tail: nil,
+    )
+    let loop = ast.Node.whileExpr(
+      cond: ast.Expr { pos: pos, node: .boolExpr(value: true) },
+      body: ast.Expr { pos: pos, node: turns },
+      label: label,
+    )
+    e.node = .blockExpr(
+      stmts: [
+        letStmt(pos, "%w", called(pos, iter, "iterator"), false),
+        exprStmt(pos, ast.Expr { pos: pos, node: loop }),
+      ],
+      tail: nil,
+    )
+    .inner(e, nil, true)
+  }
+
   let .forLoop(
     e:ast.Expr,
     name:Bytes,
@@ -3759,16 +3821,14 @@ extend Checker {
         ast.fail(iter.pos, "cannot infer the type of what `for` loops over")
       }
       if k != "array" && k != "bytes" {
-        let hint = if isMap(t) {
-          "; loop over its `.keys()` or `.values()`"
-        } else {
-          ""
+        if !present(.traitArgsOf("core.Sequence", t)) {
+          ast.fail(
+            iter.pos,
+            "`for` loops over an Array, a Bytes, a range or a Sequence, " ++
+              "not " ++ ast.showType(t),
+          )
         }
-        ast.fail(
-          iter.pos,
-          "`for` loops over an Array, a Bytes or a range, not " ++
-            ast.showType(t) ++ hint,
-        )
+        return .forEach(e, name, namePos, iter, body, label)
       }
       let zero = ast.Expr { pos: pos, node: .intExpr(text: "0") }
       stmts.push(letStmt(pos, "%s", iter, false))

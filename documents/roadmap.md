@@ -32,7 +32,7 @@ golden tests there. What is left before stage0 can go:
 - More on arrays: inserting and removing in the middle, sorting, searching.
 - `Hashable` for `Float64`, `Option`, sets, structs and unions without
   writing it out.
-- `for` over any `Sequence`, lazy sequences, and `Bytes` as one.
+- Lazy sequences, and `Bytes` as a `Sequence`.
 - Deriving `Equatable`, `Comparable` and `Printable` for structs and
   unions.
 - More of traits: parent traits, generic functions inside a trait, bounds

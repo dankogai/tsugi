@@ -460,9 +460,15 @@ export function parse(toks: Tok[], modName: string): Program {
     const isOp = (j: number, text: string) =>
       toks[j].k === "op" && toks[j].text === text;
     const isIn = (j: number) => toks[j].k === "kw" && toks[j].text === "in";
-    if (toks[j].k === "lower") {
-      while (toks[j].k === "lower" && isOp(j + 1, ",")) j += 2;
-      return toks[j].k === "lower" && isIn(j + 1) ? j + 1 : -1;
+    // A name may have `var` or `let` before it.
+    const named = (j: number) =>
+      toks[j].k === "kw" && (toks[j].text === "var" || toks[j].text === "let")
+        ? j + 1
+        : j;
+    let k = named(j);
+    if (toks[k].k === "lower") {
+      while (toks[k].k === "lower" && isOp(k + 1, ",")) k = named(k + 2);
+      return toks[k].k === "lower" && isIn(k + 1) ? k + 1 : -1;
     }
     if (!isOp(j, "(")) return -1;
     let depth = 0;
@@ -502,8 +508,9 @@ export function parse(toks: Tok[], modName: string): Program {
       if (accept(":")) ret = typeExpr();
     } else {
       do {
+        const mut = paramWord();
         const p = expect("lower", undefined, "a parameter name");
-        params.push({ name: p.text, pos: p.pos, ann: undefined });
+        params.push({ name: p.text, pos: p.pos, ann: undefined, mut });
       } while (accept(","));
     }
     expect("kw", "in", "`in`");

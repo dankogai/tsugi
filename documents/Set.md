@@ -106,6 +106,8 @@ Set([the, cat, saw, other])
 Set([3, 5])
 ```
 
+`for x in s` goes over the elements in the same order.
+
 ## What a set does not have
 
 - No literal of its own: a set is made from an array.

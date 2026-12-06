@@ -62,15 +62,17 @@ false
 
 ## Loops
 
-A `for` does not go over a map directly: use `m.keys()` or `m.values()`.
+A `for` goes over a map's keys with their values, in the order the keys
+were first set. Each is a tuple, `(key:K, value:V)`, which the loop can
+take apart.
 
 ```tsugi
 let main() {
   let stock = ["apples": 3, "pears": 0, "plums": 12]
-  for name in stock.keys() {
-    let n = stock[name] ?? 0
+  for (name, n) in stock {
     if n > 0 { say(name ++ ": " ++ n.text()) }
   }
+  for each in stock { say(each.key) }
   var total = 0
   for n in stock.values() { total += n }
   say(total)
@@ -80,10 +82,14 @@ let main() {
 ```text
 apples: 3
 plums: 12
+apples
+pears
+plums
 15
 ```
 
-Both are new arrays, so the map can be changed inside the loop.
+`m.keys()` and `m.values()` are new arrays, so the map can be changed
+inside a loop over one of them.
 
 ## A sequence
 

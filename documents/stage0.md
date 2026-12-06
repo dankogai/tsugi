@@ -340,6 +340,10 @@ through the traits the type implements. The emitter treats it as any
 generic function; the calls inside it to what the trait asks for are
 resolved for each instance, as above.
 
+A `for` over a sequence that is not an array or `Bytes` is rewritten
+into `let w = s.iterator()` and a `while true` around
+`match w.next() { .some(x) => body, nil => break }`.
+
 `Set(xs)` is rewritten by the checker to a call of `setOf` in
 `core.tsugi`, the one constructor that is not a struct's fields.
 

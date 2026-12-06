@@ -1,0 +1,41 @@
+say([0,1,2,3].reduce(0){ var a,v in a += v; a })
+let m = ["a": 1, "b": 2]
+for e in m { say(e.key ++ "=" ++ e.value.text()) }
+for (k, v) in m { say(k ++ ":" ++ v.text()) }
+let s = Set([3, 1, 2])
+for x in s { if x == 1 { continue }; say(x) }
+outer: for x in s {
+  for y in s {
+    if y == 2 { continue outer }
+    if x == 2 { break outer }
+    say(x * 10 + y)
+  }
+}
+struct Countdown { .from:I64 }
+extend Countdown:Sequence<I64> {
+  let .iterator():Iterator<I64> {
+    let left = [.from]
+    Iterator({
+      if left[0] <= 0 { return nil }
+      left[0] -= 1
+      .some(left[0] + 1)
+    })
+  }
+}
+for n in Countdown(3) { say(n) }
+let total<S:Sequence<I64>>(s:S):I64 {
+  var sum = 0
+  for x in s { sum += x }
+  sum
+}
+say(total(s))
+say(total([1, 2]))
+say(total(Countdown(4)))
+let it = [7, 8, 9].iterator()
+it.next()
+for x in it { say(x) }
+let first(s:Set<Bytes>):Bytes {
+  for w in s { return w }
+  "none"
+}
+say(first(Set(["q"])))

@@ -1,1 +1,0 @@
-err_for_map.tsugi:2:12: error: `for` loops over an Array, a Bytes or a range, not [Bytes:Int64]; loop over its `.keys()` or `.values()`

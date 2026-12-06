@@ -1,0 +1,10 @@
+#!/bin/sh
+# The tsugi compiler, run by wasmtime from the module kept in bootstrap/.
+#
+#   bin/tsugi build FILE.tsugi [OUT.wasm]
+#   wasmtime run --dir . FILE.wasm
+#
+# A program sees the directory it is run in and nothing above it, so the
+# files it is given are named from there, without `..` or a leading `/`.
+here=$(dirname "$0")
+exec wasmtime run --dir . "${TSUGI_WASM:-$here/../bootstrap/tsugi.wasm}" "$@"

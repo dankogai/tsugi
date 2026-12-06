@@ -6,6 +6,7 @@
     "tsugi0": "deno run --allow-read --allow-write main.ts",
     "test": "deno test --allow-read",
     "check": "deno check main.ts test.ts compiler_test.ts embed.ts",
-    "embed": "deno run --allow-read=. --allow-write=../compiler embed.ts"
+    "embed": "deno run --allow-read=. --allow-write=../compiler embed.ts",
+    "bootstrap": "deno run --allow-read --allow-write main.ts build ../compiler/main.tsugi ../bootstrap/tsugi.wasm"
   }
 }

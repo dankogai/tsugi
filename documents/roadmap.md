@@ -10,12 +10,15 @@ is whole: the lexer, the parser, the loading of modules, the checker, the
 emitter, the runtime prelude and an assembler. It makes the same wasm module
 as stage0 of every program, and of its own source the module it runs from.
 
-What it still wants before stage0 can go:
+It runs under wasmtime, from a module kept in `bootstrap/`, and passes the
+golden tests there. What is left before stage0 can go:
 
-- **A place to run.** The compiler is a WASI program, and so far it is only
-  run by stage0's host, inside Deno. It should run, and be tested, under a
-  standalone WASI runtime, from a module kept in the repository to start
-  from.
+- **Moving house.** `core.tsugi`, the runtime prelude and the golden tests
+  live in `stage0/`, and the files made from them are made by a Deno
+  script. They move to the compiler, and the comparisons with stage0 end.
+- **More than the directory a program is run in.** The runtime opens files
+  from the first directory wasmtime gives it and no other, so a path cannot
+  be absolute or lead upwards.
 - **Reading a line at a time**, for programs that talk to someone.
   `input().lines()` only works once input has ended.
 

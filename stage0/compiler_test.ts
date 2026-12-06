@@ -250,3 +250,24 @@ Deno.test("compiler: the embedded files are up to date", () => {
     }
   }
 });
+
+// bootstrap/tsugi.wasm is a compiler built some time ago, kept so that the
+// compiler can be built without stage0. It need not be the newest, but it
+// must still build today's compiler, and that one must build itself into
+// what stage0 makes of it. `deno task bootstrap` writes it anew.
+Deno.test("compiler: the bootstrap module builds the compiler", () => {
+  const build = ["build", "compiler/main.tsugi", "out.wasm"];
+  const kept = Deno.readFileSync(new URL("bootstrap/tsugi.wasm", root));
+  const first = tsugi(kept, build);
+  if (first.file === undefined) {
+    throw new Error("the bootstrap module cannot build: " + first.err);
+  }
+  const second = tsugi(first.file, build).file;
+  const want = compiler();
+  if (
+    second === undefined || second.length !== want.length ||
+    second.some((b, i) => b !== want[i])
+  ) {
+    throw new Error("built from the bootstrap module, the compiler differs");
+  }
+});

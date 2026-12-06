@@ -377,5 +377,8 @@ containing `forbidden` cannot be written.
 To add a test, write the program and the expected output or error. Tests of
 errors are named `err_*`. `deno task check` type-checks the compiler itself.
 
-Programs are run inside Deno's own WebAssembly engine. Running under a
-standalone WASI runtime has not been tried.
+These tests run programs inside Deno's own WebAssembly engine, with the
+small WASI host in `compile.ts`. `bootstrap/test.sh` puts the same golden
+tests through the compiler in tsugi under wasmtime, a standalone WASI
+runtime: there a program's files are real ones, in a copy of `tests/` that
+is thrown away afterwards.

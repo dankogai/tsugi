@@ -1,0 +1,85 @@
+#!/bin/sh
+# Builds and tests the compiler with wasmtime alone, without stage0:
+#
+#   1. bootstrap/tsugi.wasm builds the compiler from compiler/main.tsugi;
+#   2. what it built builds the compiler again, twice, and the last two
+#      must be the same module;
+#   3. that compiler is put through the golden tests in stage0/tests, which
+#      stage0/test.ts describes.
+#
+# Run it from anywhere: sh bootstrap/test.sh
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+cd "$root"
+mkdir -p "$work/build"
+cp -R compiler "$work/compiler"
+cd "$work"
+wasmtime run --dir . "$root/bootstrap/tsugi.wasm" \
+  build compiler/main.tsugi build/1.wasm
+wasmtime run --dir . build/1.wasm build compiler/main.tsugi build/2.wasm
+wasmtime run --dir . build/2.wasm build compiler/main.tsugi build/3.wasm
+if ! cmp -s build/2.wasm build/3.wasm; then
+  echo "the compiler does not build itself into itself" >&2
+  exit 1
+fi
+echo "ok   the compiler builds itself"
+
+# Compiled once for the machine, so that each test starts at once.
+wasmtime compile -o "$work/tsugi.cwasm" build/3.wasm
+tsugi() {
+  wasmtime run --allow-precompiled --dir . "$work/tsugi.cwasm" "$@"
+}
+
+cp -R "$root/stage0/tests" "$work/tests"
+cd "$work/tests"
+passed=0
+failed=0
+for source in *.tsugi */main.tsugi; do
+  base=${source%.tsugi}
+  base=${base%/main}
+  rm -f "$work/out" "$work/err"
+  status=0
+  tsugi build "$source" "$base.wasm" >"$work/out" 2>"$work/err" || status=$?
+  if [ -f "$base.err" ]; then
+    # It must not compile, and say why.
+    if [ "$status" -eq 1 ] && cmp -s "$work/err" "$base.err"; then
+      passed=$((passed + 1))
+    else
+      failed=$((failed + 1))
+      echo "FAIL $source: the error differs" >&2
+    fi
+    continue
+  fi
+  if [ "$status" -ne 0 ]; then
+    failed=$((failed + 1))
+    echo "FAIL $source: does not compile" >&2
+    continue
+  fi
+  # Its arguments are the lines of NAME.args.
+  set --
+  if [ -f "$base.args" ]; then
+    while IFS= read -r arg; do set -- "$@" "$arg"; done <"$base.args"
+  fi
+  input=/dev/null
+  if [ -f "$base.in" ]; then input=$base.in; fi
+  status=0
+  wasmtime run --dir . "$base.wasm" "$@" \
+    <"$input" >"$work/out" 2>"$work/err" || status=$?
+  want=0
+  if [ -f "$base.status" ]; then want=$(cat "$base.status"); fi
+  wanted=/dev/null
+  if [ -f "$base.stderr" ]; then wanted=$base.stderr; fi
+  if cmp -s "$work/out" "$base.out" && cmp -s "$work/err" "$wanted" &&
+    [ "$status" -eq "$want" ]; then
+    passed=$((passed + 1))
+  else
+    failed=$((failed + 1))
+    echo "FAIL $source: status $status" >&2
+  fi
+done
+echo "$passed passed, $failed failed"
+[ "$failed" -eq 0 ]

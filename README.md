@@ -79,6 +79,20 @@ deno task test                            # golden tests in tests/
 | `core.tsugi` | runtime in tsugi: standard traits, floats and text     |
 | `compile.ts` | module loading, the pipeline, a minimal WASI host      |
 
+## Using it
+
+The compiler is a WASI program, kept built in `bootstrap/tsugi.wasm`. With
+[wasmtime](https://wasmtime.dev) installed, nothing else is needed:
+
+```bash
+bin/tsugi build hello.tsugi       # write hello.wasm
+wasmtime run --dir . hello.wasm   # run it
+sh bootstrap/test.sh              # build the compiler with itself and test it
+```
+
+`--dir .` lets a program see the directory it is run in, and that is all it
+sees: files are named from there, without `..` or a leading `/`.
+
 ## compiler
 
 The compiler written in tsugi, which will replace stage0. It is a
@@ -118,6 +132,14 @@ build itself twice over. The compiler carries the runtime prelude and the
 source of `core` inside itself: `runtime.tsugi` and `corelib.tsugi` are
 written by `deno task embed`, which is to be run after changing `runtime.ts`
 or `core.tsugi`, and a test fails if it was not.
+
+`bootstrap/tsugi.wasm` is a compiler built earlier, kept so that the
+compiler can be built without stage0. It need not be the newest, only able
+to build today's source; `deno task bootstrap` writes it anew. Apart from
+the tests under Deno, `bootstrap/test.sh` uses wasmtime and nothing of
+stage0 but its test programs: the kept module builds the compiler, the
+result builds itself until it no longer changes, and that compiler compiles
+and runs every golden test in `stage0/tests`.
 
 ### What the language has so far
 

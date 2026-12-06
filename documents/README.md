@@ -4,10 +4,26 @@
 | ---------------------------- | -------------------------------------------------------- |
 | [tour.md](tour.md)           | the language by example, start here                      |
 | [reference.md](reference.md) | every construct, rule and built-in, stated precisely     |
-| [numbers.md](numbers.md)     | `Int64` and `Float64`, and floats as text                |
 | [design.md](design.md)       | the decisions behind the language and why they were made |
 | [stage0.md](stage0.md)       | how the bootstrap compiler works inside                  |
 | [roadmap.md](roadmap.md)     | what is missing, and what self-hosting still needs       |
+
+Each standard type has a page of its own:
+
+| Document                             | Type                                         |
+| ------------------------------------ | -------------------------------------------- |
+| [Integers.md](Integers.md)           | `Int64`                                      |
+| [FloatingPoint.md](FloatingPoint.md) | `Float64` and `Float32`, and floats as text  |
+| [Bool.md](Bool.md)                   | `Bool`                                       |
+| [Bytes.md](Bytes.md)                 | `Bytes`, which is also text                  |
+| [Array.md](Array.md)                 | `[T]`                                        |
+| [Map.md](Map.md)                     | `[K: V]`                                     |
+| [Optional.md](Optional.md)           | `T?`                                         |
+| [Result.md](Result.md)               | `Result<T, E>`                               |
+| [Tuple.md](Tuple.md)                 | `(A, B)`                                     |
+
+Structs, unions, enums and functions are types a program declares; the
+tour and the reference cover them.
 
 These describe the language as the stage0 compiler in [`../stage0`](../stage0)
 implements it today. tsugi is young and still changing; where a document and

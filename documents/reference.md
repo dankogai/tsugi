@@ -56,9 +56,9 @@ Escapes in a `Bytes` literal:
 
 | Type                     | Values                                                    |
 | ------------------------ | --------------------------------------------------------- |
-| `Int64`, or `I64`        | integers from -2^63 to 2^63 - 1                           |
-| `Float64`, or `F64`      | IEEE 754 binary64                                         |
-| `Float32`, or `F32`      | IEEE 754 binary32; see [numbers.md](numbers.md#float32)   |
+| `Int64`, or `I64`        | integers from -2^63 to 2^63 - 1; see [Integers.md](Integers.md) |
+| `Float64`, or `F64`      | IEEE 754 binary64; see [FloatingPoint.md](FloatingPoint.md) |
+| `Float32`, or `F32`      | IEEE 754 binary32; see [FloatingPoint.md](FloatingPoint.md#float32)   |
 | `Bool`                   | `true` and `false`                                        |
 | `Bytes`                  | a sequence of bytes                                       |
 | `[T]`, or `Array<T>`     | a sequence of `T` that can grow at its end                |
@@ -71,6 +71,11 @@ Escapes in a `Bytes` literal:
 | `fn(A)`                  | functions from `A` that return nothing                    |
 | `Name`, `Name<A, B>`     | a declared type, with type arguments if it is generic     |
 | `module.Name`            | a type declared in an imported module                     |
+
+Each of the standard types has a page of its own, with examples:
+[Integers](Integers.md), [FloatingPoint](FloatingPoint.md),
+[Bool](Bool.md), [Bytes](Bytes.md), [Array](Array.md), [Map](Map.md),
+[Optional](Optional.md), [Result](Result.md) and [Tuple](Tuple.md).
 
 `[T]`, `[K: V]` and `T?` are short forms of `Array<T>`, `Map<K, V>` and
 `Option<T>`. Either may be written and error messages use the short ones.
@@ -792,8 +797,8 @@ them to be `Int64`.
 | `F64(x)` `Float64(x)` | `Float32`             | `Float64`   | the same number                                              |
 | `F32(x)` `Float32(x)` | `Float64`             | `Float32`   | the nearest `Float32` to `x`, `inf` if too large             |
 | `F32(...)` `Float32(...)` | as `F64`          | `Float32`   | from an `Int64`, from `Bytes`, and from a sign, an exponent and a significand, as `F64` |
-| `F64(s)` `Float64(s)` | `Bytes`               | `Float64`   | the number that `s` starts with; see [numbers.md](numbers.md) |
-| `F64(sign: s, exponent: e, significand: m)` | three `Int64` | `Float64` | the nearest float to `s * m * 2^e`, and `nan` when `s` is 0; by name in any order or by position; see [numbers.md](numbers.md) |
+| `F64(s)` `Float64(s)` | `Bytes`               | `Float64`   | the number that `s` starts with; see [FloatingPoint.md](FloatingPoint.md) |
+| `F64(sign: s, exponent: e, significand: m)` | three `Int64` | `Float64` | the nearest float to `s * m * 2^e`, and `nan` when `s` is 0; by name in any order or by position; see [FloatingPoint.md](FloatingPoint.md) |
 
 Built into `Bytes` and arrays, and called on a value:
 
@@ -924,13 +929,13 @@ knows about UTF-8 or about upper and lower case.
 | `sep.join(parts)`       | `Bytes`        | `parts` one after another with `sep` between them           |
 | `s.trim()`              | `Bytes`        | `s` without the white space at either end                   |
 | `Int64::parse(s)`       | `I64?`  | the integer that `s` is; a function of `Int64`, not `Bytes` |
-| `x.hex()`               | `Bytes` | the `Float64` `x` as hex float text; see [numbers.md](numbers.md) |
+| `x.hex()`               | `Bytes` | the `Float64` `x` as hex float text; see [FloatingPoint.md](FloatingPoint.md) |
 | `x.bits()`              | `Int64` | the 64 bits of the `Float64` `x`, read as an integer |
 | `x.sign`                | `Int64` | 1 or -1 for the `Float64` `x`, and 0 for `nan`; no `()` |
-| `x.exponent` `x.significand` | `Int64` | the integers with `x == sign * significand * 2^exponent`, the significand odd; see [numbers.md](numbers.md) |
+| `x.exponent` `x.significand` | `Int64` | the integers with `x == sign * significand * 2^exponent`, the significand odd; see [FloatingPoint.md](FloatingPoint.md) |
 | `F64::zero` `F64::nan` `F64::infinity` | `Float64` | positive zero, not a number, and what lies above every number |
-| `F64::pi` `F64::e` `F64::ln2` `F64::ln10` `F64::log2e` `F64::log10e` `F64::sqrt2` `F64::sqrt1_2` | `Float64` | the constants of JavaScript's `Math`; see [numbers.md](numbers.md) |
-| the same of `F32`       | as `F64` | `x.hex()`, `x.bits()` (32 bits), `x.sign`, `x.exponent`, `x.significand`, and `F32::zero` to `F32::sqrt1_2`; see [numbers.md](numbers.md#float32) |
+| `F64::pi` `F64::e` `F64::ln2` `F64::ln10` `F64::log2e` `F64::log10e` `F64::sqrt2` `F64::sqrt1_2` | `Float64` | the constants of JavaScript's `Math`; see [FloatingPoint.md](FloatingPoint.md) |
+| the same of `F32`       | as `F64` | `x.hex()`, `x.bits()` (32 bits), `x.sign`, `x.exponent`, `x.significand`, and `F32::zero` to `F32::sqrt1_2`; see [FloatingPoint.md](FloatingPoint.md#float32) |
 
 - An empty `part` is at the start, at the end, and found wherever the search
   begins. A negative `i` counts as 0.

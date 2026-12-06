@@ -1,53 +1,19 @@
-# Numbers
+# Floating point
 
-tsugi has three number types, and each says its size in its name.
+tsugi has two floating-point types, and each says its size in its name.
 
 | Type      | Short name | What it is                                      |
 | --------- | ---------- | ----------------------------------------------- |
-| `Int64`   | `I64`      | a signed 64-bit integer                         |
 | `Float64` | `F64`      | an IEEE 754 binary64 floating-point number      |
 | `Float32` | `F32`      | an IEEE 754 binary32 floating-point number      |
 
+The short name is an alias: `F64` and `Float64` are the same type, and can
+be mixed freely. The compiler's messages use the long names. There is no
+`Float`; a size is always stated.
+
 Most of this page speaks of `Float64`; [`Float32`](#float32) has all of
-it too, and a section of its own for where it differs.
-
-The short name is an alias: `I64` and `Int64` are the same type, and can be
-mixed freely. The compiler's messages use the long names. There is no `Int`
-or `Float`; a size is always stated.
-
-## Integers
-
-```tsugi
-fn main() {
-  say(7 / 2)
-  say(-7 / 2)
-  say(7 % 2)
-  say(-7 % 2)
-  say(0xff)
-  say(9223372036854775807 + 1)
-}
-```
-
-```text
-3
--3
-1
--1
-255
--9223372036854775808
-```
-
-- Literals are decimal or, after `0x`, hexadecimal.
-- Division drops the fraction, rounding toward zero. The remainder `%` has
-  the sign of the left operand.
-- A sum, difference or product that does not fit wraps around, as the last
-  line shows. Dividing by zero traps.
-- `&`, `|`, `^` and `~` work on the 64 bits, and `<<` and `>>` shift them.
-  `>>` keeps the sign: `-1024 >> 3` is `-128`. A shift is by its amount
-  modulo 64.
-- The smallest integer, -9223372036854775808, cannot be written as a literal,
-  since `9223372036854775808` alone is too large. Write
-  `-9223372036854775807 - 1`.
+it too, and a section of its own for where it differs. Integers have a
+page of their own, [Integers.md](Integers.md).
 
 ## Floats
 
@@ -222,7 +188,7 @@ true
 - `==`, `<` and the others, `===`, `say`, arrays, structs and tuples all
   take a `Float32` as they take a `Float64`. There is no `%`.
 
-## The two do not mix
+## Floats and integers do not mix
 
 ```
 say(1 + 2.0)   // error: operand of `+` must be Int64, found Float64

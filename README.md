@@ -30,7 +30,13 @@ The [documents](documents/) folder has the full story:
 
 - [tour](documents/tour.md): the language by example
 - [reference](documents/reference.md): every rule and built-in
-- [numbers](documents/numbers.md): `Int64`, `Float64`, and floats as text
+- a page for each standard type:
+  [Integers](documents/Integers.md),
+  [FloatingPoint](documents/FloatingPoint.md),
+  [Bool](documents/Bool.md), [Bytes](documents/Bytes.md),
+  [Array](documents/Array.md), [Map](documents/Map.md),
+  [Optional](documents/Optional.md), [Result](documents/Result.md) and
+  [Tuple](documents/Tuple.md)
 - [design](documents/design.md): the decisions and their reasons
 - [stage0](documents/stage0.md): inside the bootstrap compiler
 - [roadmap](documents/roadmap.md): what is missing

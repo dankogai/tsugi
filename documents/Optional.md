@@ -1,0 +1,104 @@
+# Optional
+
+`T?`, or `Option<T>`, is a `T` that may be missing: `Some(x)` with an `x`
+of type `T`, or `None`. It is an ordinary union, declared for every
+program:
+
+```
+union Option<T> { None, Some(T) }
+```
+
+```tsugi
+fn half(n: I64): I64? {
+  if n % 2 == 0 { Some(n / 2) } else { None }
+}
+
+fn main() {
+  say(half(10))
+  say(half(7))
+  say(half(7) ?? -1)
+  if let h = half(10) { say("half is " ++ h.text()) }
+  if let Some(h) = half(7) { say(h) } else { say("odd") }
+  let words = match half(4) {
+    Some(2) => "two",
+    Some(n) => n.text(),
+    None => "nothing",
+  }
+  say(words)
+  say(half(4) == Some(2))
+  say(half(3) == None)
+  say(half(3) === None)
+}
+```
+
+```text
+Some(5)
+None
+-1
+half is 5
+odd
+two
+true
+true
+true
+```
+
+| Written                         | Does                                                   |
+| ------------------------------- | ------------------------------------------------------ |
+| `Some(x)` `None`                | makes one                                              |
+| `e ?? other`                    | the `x` of `Some(x)`, or else `other`                  |
+| `if let name = e { ... }`       | runs with `name` as the `x` of `Some(x)`               |
+| `if let Some(p) = e { ... } else { ... }` | the same with any pattern `p`, and an `else` |
+| `match e { Some(p) => ..., None => ... }` | one arm or the other                         |
+| `try e`                         | the `x` of `Some(x)`; a `None` is returned from the function instead |
+
+- `??` works out its right side only when the left is `None`, and groups
+  right to left: `a ?? b ?? 0`.
+- An optional is never used as its value without one of these: `half(10) + 1`
+  is an error. Nor is it a condition: write `x != None`.
+- `T?` is `Equatable` when `T` is and `Printable` likewise, as `None` or
+  `Some(x)`.
+- `?` applies to the type just before it, so `fn(A): R?` returns an
+  optional `R`, and `[T]?` is an optional array where `[T?]` is an array
+  of optionals.
+- `x === None` is true of any `None`.
+
+## `try`
+
+In a function that itself returns an optional, `try e` is the value of
+`e` if there is one, and otherwise returns `None` at once.
+
+```tsugi
+fn half(n: I64): I64? {
+  if n % 2 == 0 { Some(n / 2) } else { None }
+}
+
+fn quarter(n: I64): I64? {
+  let h = try half(n)
+  half(h)
+}
+
+fn main() {
+  say(quarter(12))
+  say(quarter(6))
+  say(quarter(5))
+}
+```
+
+```text
+Some(3)
+None
+None
+```
+
+`try` on an optional needs a function that returns an optional; it does
+not turn a `None` into the `Err` of a [`Result`](Result.md).
+
+## Where optionals come from
+
+| Written               | Is       | `None` when                |
+| --------------------- | -------- | -------------------------- |
+| `m[k]` on a map       | `V?`     | `m` has no key `k`         |
+| `s.find(part)`        | `I64?`   | `part` is not in `s`       |
+| `Int64::parse(s)`     | `I64?`   | `s` is not an integer      |
+| `readLine()`          | `Bytes?` | there is no more input     |

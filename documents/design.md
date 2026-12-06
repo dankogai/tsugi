@@ -260,7 +260,7 @@ two forms:
 `F64(text)` reads both, as flexibly as C's `strtod`, and always produces the
 nearest float. Correct rounding is not optional here: a language that cannot
 round-trip its own numbers cannot be trusted with them. See
-[numbers.md](numbers.md).
+[FloatingPoint.md](FloatingPoint.md).
 
 ## One array, one map
 

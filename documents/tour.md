@@ -56,7 +56,8 @@ tsugi
 
 The basic types are `Int64`, `Float64`, `Bool` and `Bytes`. `I64` and `F64`
 are shorter names for the two number types. There is a `Float32` too, `F32`. Integers and floats never mix in
-one operation; [numbers.md](numbers.md) has the details.
+one operation; [Integers.md](Integers.md) and
+[FloatingPoint.md](FloatingPoint.md) have the details.
 
 `let` and `var` can also stand outside any function. Such a variable is made
 once, before `main` runs, and every function in the file can use it:
@@ -1386,7 +1387,10 @@ fn main() {
 ## Where next
 
 - [reference.md](reference.md) states every rule.
-- [numbers.md](numbers.md) covers integers, floats and how floats are
-  written and read as text.
+- Each standard type has a page of its own: [Integers.md](Integers.md),
+  [FloatingPoint.md](FloatingPoint.md), [Bool.md](Bool.md),
+  [Bytes.md](Bytes.md), [Array.md](Array.md), [Map.md](Map.md),
+  [Optional.md](Optional.md), [Result.md](Result.md) and
+  [Tuple.md](Tuple.md).
 - [roadmap.md](roadmap.md) lists what tsugi does not have yet. The big ones
   are `for` loops over a common notion of sequence, and a Unicode `String`.

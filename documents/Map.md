@@ -1,0 +1,144 @@
+# Map
+
+`[K: V]`, or `Map<K, V>`, holds keys of type `K`, each with a value of
+type `V`.
+
+```tsugi
+fn main() {
+  let ages = ["ada": 36, "bob": 41]
+  ages["cy"] = 29
+  ages["ada"] = 37
+  say(ages)
+  say(ages.count)
+  say(ages["bob"])
+  say(ages["dee"])
+  say(ages["dee"] ?? 0)
+  if let age = ages["cy"] { say("cy is " ++ age.text()) }
+  say(ages.has("ada"))
+  say(ages.remove("bob"))
+  say(ages.remove("bob"))
+  say(ages.keys())
+  say(ages.values())
+  let empty: [I64: Bool] = [:]
+  say(empty.count)
+}
+```
+
+```text
+[ada: 37, bob: 41, cy: 29]
+3
+Some(41)
+None
+0
+cy is 29
+true
+true
+false
+[ada, cy]
+[37, 29]
+0
+```
+
+| Written        | Type     | Does                                                    |
+| -------------- | -------- | ------------------------------------------------------- |
+| `[k: v, k: v]` | `[K: V]` | a new map; a key written twice keeps its last value     |
+| `[:]`          | `[K: V]` | a new empty map; the context must say which `K` and `V` |
+| `m[k]`         | `V?`     | `Some(v)` if `m` has the key `k`, else `None`           |
+| `m[k] = v`     |          | sets the value of `k`, adding the key if it is new      |
+| `m.count`      | `Int64`  | the number of keys                                      |
+| `m.has(k)`     | `Bool`   | whether `m` has the key                                 |
+| `m.remove(k)`  | `Bool`   | takes the key out; whether it was there                 |
+| `m.keys()`     | `[K]`    | a new array of the keys                                 |
+| `m.values()`   | `[V]`    | a new array of the values, in the order of their keys   |
+
+- `m[k]` is an [optional](Optional.md), since the key may not be there.
+  `??` gives a value to use instead, and `if let` runs only when it is.
+- Keys are kept in the order they were first set. Setting the value of a
+  key that is there does not move it; removing it and setting it again
+  does.
+- A map is a **reference**, like an array: binding it to another name
+  does not copy it.
+- `[K: V]` is `Printable` when `K` and `V` are, as `[k: v, k: v]`.
+
+## Loops
+
+A map is not looped over directly: use `m.keys()` or `m.values()`.
+
+```tsugi
+fn main() {
+  let stock = ["apples": 3, "pears": 0, "plums": 12]
+  for name in stock.keys() {
+    let n = stock[name] ?? 0
+    if n > 0 { say(name ++ ": " ++ n.text()) }
+  }
+  var total = 0
+  for n in stock.values() { total += n }
+  say(total)
+}
+```
+
+```text
+apples: 3
+plums: 12
+15
+```
+
+Both are new arrays, so the map can be changed inside the loop.
+
+## Counting things
+
+```tsugi
+fn main() {
+  let counts: [Bytes: I64] = [:]
+  for word in "the cat and the hat and the bat".split(" ") {
+    counts[word] = (counts[word] ?? 0) + 1
+  }
+  say(counts)
+}
+```
+
+```text
+[the: 3, cat: 1, and: 2, hat: 1, bat: 1]
+```
+
+## Keys
+
+A key type must implement two standard traits, `Hashable` and `Equatable`:
+
+```
+trait Hashable { fn hash(self): I64 }
+```
+
+`Int64`, `Bool` and `Bytes` do, `[T]` when `T` does, and a tuple when all
+its members do. The floats do not. A type of your own can:
+
+```tsugi
+struct Point { x: I64, y: I64 }
+
+extend Point: Equatable {
+  fn equals(self, b: Point): Bool { .x == b.x && .y == b.y }
+}
+
+extend Point: Hashable {
+  fn hash(self): I64 { .x * 31 + .y }
+}
+
+fn main() {
+  let names = [Point(0, 0): "origin"]
+  names[Point(1, 0)] = "east"
+  say(names[Point(0, 0)])
+  say(names[Point(5, 5)])
+  let grid = [(0, 0): "origin", (1, 0): "east"]
+  say(grid[(1, 0)])
+}
+```
+
+```text
+Some(origin)
+None
+Some(east)
+```
+
+- Equal keys must have equal hashes.
+- A key that is itself mutable, such as an array or a struct, must not be
+  changed while it is in a map.

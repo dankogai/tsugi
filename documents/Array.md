@@ -1,0 +1,186 @@
+# Array
+
+`[T]`, or `Array<T>`, is a sequence of values of one type that can grow at
+its end.
+
+```tsugi
+fn main() {
+  let xs = [10, 20, 30]
+  say(xs)
+  say(xs.count)
+  say(xs[0] + xs[2])
+  xs[1] = 25
+  xs.push(40)
+  say(xs)
+  say(xs.pop())
+  say(xs.slice(1, 3))
+  say(xs ++ [1, 2])
+  let squares = array(5, fn(i) { i * i })
+  say(squares)
+  let none: [Bytes] = []
+  say(none.count)
+}
+```
+
+```text
+[10, 20, 30]
+3
+40
+[10, 25, 30, 40]
+40
+[25, 30]
+[10, 25, 30, 1, 2]
+[0, 1, 4, 9, 16]
+0
+```
+
+| Written          | Result  | Does                                                    |
+| ---------------- | ------- | ------------------------------------------------------- |
+| `[a, b, c]`      | `[T]`   | a new array; all elements of one type                   |
+| `[]`             | `[T]`   | a new empty array; the context must say which `T`       |
+| `array(n, f)`    | `[T]`   | `[f(0), f(1), ..., f(n-1)]`, computed in that order     |
+| `xs.count`       | `Int64` | the number of elements; no `()`                         |
+| `xs[i]`          | `T`     | the element at `i`, counted from zero                   |
+| `xs[i] = x`      |         | stores `x` at `i`                                       |
+| `xs.push(x)`     |         | adds `x` at the end                                     |
+| `xs.pop()`       | `T`     | removes the last element and returns it                 |
+| `xs.slice(a, b)` | `[T]`   | a new array of elements `a` up to but not including `b` |
+| `xs ++ ys`       | `[T]`   | a new array of the elements of both                     |
+
+- `let` does not make an array fixed: `xs` above is a `let`, and still
+  takes `push` and `xs[1] = 25`. It is the name that cannot be bound
+  again.
+- `xs.count` cannot be assigned to; use `push` and `pop`.
+- An array of arrays is `[[T]]`, and `[T]?` is an optional array where
+  `[T?]` is an array of optionals.
+
+## Loops
+
+```tsugi
+fn main() {
+  let names = ["ada", "bob"]
+  for name in names { say(name) }
+  for i in 0 ..< names.count { say(i.text() ++ ": " ++ names[i]) }
+  let pairs = [("x", 1), ("y", 2)]
+  for (key, value) in pairs { say(key ++ "=" ++ value.text()) }
+  let queue = [3]
+  for n in queue {
+    if n > 0 { queue.push(n - 1) }
+  }
+  say(queue)
+}
+```
+
+```text
+ada
+bob
+0: ada
+1: bob
+x=1
+y=2
+[3, 2, 1, 0]
+```
+
+`for x in xs` works out `xs` once and reads `xs.count` before every turn,
+so items pushed during the loop are visited too.
+
+## A reference
+
+```tsugi
+fn fill(xs: [I64]) { xs.push(99) }
+
+fn main() {
+  let a = [1, 2]
+  let b = a
+  fill(b)
+  say(a)
+  say(a === b)
+  say(a == [1, 2, 99])
+  say(a === [1, 2, 99])
+  let copy = a.slice(0, a.count)
+  copy.push(0)
+  say(a.count)
+}
+```
+
+```text
+[1, 2, 99]
+true
+true
+false
+3
+```
+
+An array is a **reference**. Binding one to another name, passing it, or
+storing it does not copy it, and a change through one name is seen through
+all of them. `xs.slice(0, xs.count)` is a copy. `===` asks whether two are
+the very same array.
+
+## Comparing and printing
+
+```tsugi
+fn main() {
+  say([1, 2] == [1, 2])
+  say([1, 2] < [1, 3])
+  say([1, 2] < [1, 2, 0])
+  say([["a"], ["b", "c"]])
+  let seen = [[1, 2]: "first"]
+  say(seen[[1, 2]])
+}
+```
+
+```text
+true
+true
+true
+[[a], [b, c]]
+Some(first)
+```
+
+`[T]` is `Equatable`, `Comparable`, `Printable` and `Hashable` when `T`
+is: equal when the length and elements are, ordered element by element
+with a prefix coming first, and printed as `[a, b, c]`. An array that is
+the key of a [map](Map.md) must not be changed while it is in the map.
+
+## Functions of your own
+
+`extend Array<T>` gives every array a function. The long name is what
+`extend` takes.
+
+```tsugi
+extend Array<T> {
+  fn last(self): T? {
+    if .count == 0 { None } else { Some(self[.count - 1]) }
+  }
+}
+
+fn sum(xs: I64...): I64 {
+  var total = 0
+  for x in xs { total += x }
+  total
+}
+
+fn main() {
+  say([1, 2, 3].last())
+  let none: [I64] = []
+  say(none.last())
+  say(sum(1, 2, 3))
+}
+```
+
+```text
+Some(3)
+None
+6
+```
+
+A variadic parameter, `xs: I64...`, is an array of the arguments given.
+
+## Traps
+
+| Operation        | Traps when                                  |
+| ---------------- | ------------------------------------------- |
+| `xs[i]`, `xs[i] = x` | `i` is negative or not less than `xs.count` |
+| `xs.pop()`       | `xs` is empty                               |
+| `xs.slice(a, b)` | not `0 <= a <= b <= xs.count`               |
+| `array(n, f)`    | `n` is negative or larger than 2³¹ - 1      |

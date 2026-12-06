@@ -74,7 +74,11 @@ export function dump(program: Program): string {
 
   function params(ps: Param[], depth: number) {
     for (const p of ps) {
-      line(depth, "param " + p.name + " " + at(p.pos) + note("local", p.local));
+      const rest = p.variadic ? " variadic" : "";
+      line(
+        depth,
+        "param " + p.name + " " + at(p.pos) + note("local", p.local) + rest,
+      );
       type(p.ty, depth + 1, "");
     }
   }
@@ -357,7 +361,7 @@ export function dumpInfo(info: Info): string {
     generic(f.tparams, f.bounds) + " (" + f.params.map(showType).join(", ") +
     ") : " + showType(f.ret) +
     (f.method ? " method=" + f.method.trait + "::" + f.method.short : "") +
-    (f.self ? " self" : "");
+    (f.self ? " self" : "") + (f.variadic ? " variadic" : "");
   for (const a of info.adts.values()) {
     lines.push(
       "adt " + a.name + " <" + a.params.join(",") + ">" +

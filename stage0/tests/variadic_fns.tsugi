@@ -1,0 +1,52 @@
+// A variadic parameter, `xs: T...`: the last one, a `[T]` of the arguments
+// that follow the others.
+fn sum(xs: I64...): I64 {
+  var total = 0
+  for x in xs { total += x }
+  total
+}
+
+fn join(sep: Bytes, parts: Bytes...): Bytes { sep.join(parts) }
+
+fn count<T>(xs: T...): I64 { xs.count }
+
+struct Stack<T> { items: T... }
+
+extend Stack<T> {
+  fn of(xs: T...): Stack<T> { Stack { items: xs } }
+  fn put(self, xs: T...) {
+    for x in xs { .items.push(x) }
+  }
+}
+
+trait Sink { fn take(self, xs: I64...) }
+
+struct Tally { n: I64 = 0 }
+
+extend Tally: Sink {
+  fn take(self, xs: I64...) { .n += sum() + xs.count }
+}
+
+fn feed<S: Sink>(s: S) { s.take(1, 2, 3) }
+
+fn main() {
+  say(sum())
+  say(sum(1))
+  say(sum(1, 2, 3))
+  say(join("-", "a", "b", "c"))
+  say(join("-"))
+  say(count(1.5, 2.5))
+  let s = Stack::of("a")
+  s.put("b", "c")
+  s.put()
+  say(s.items)
+  let t = Tally()
+  feed(t)
+  t.take(4)
+  say(t.n)
+  // As a value, it is a function of an array.
+  let f = sum
+  say(f([4, 5]))
+  let g = fn(x: I64) { sum(x, x) }
+  say(g(4))
+}

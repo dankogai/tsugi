@@ -384,7 +384,15 @@ export type ImplDecl = {
   globals: GlobalDecl[];
 };
 
-export type Param = { name: string; pos: Pos; ty: TypeExpr; local?: string };
+// `variadic` for one declared `name: T...`: the last parameter, a `[T]` of
+// the arguments that follow the others.
+export type Param = {
+  name: string;
+  pos: Pos;
+  ty: TypeExpr;
+  local?: string;
+  variadic?: boolean;
+};
 export type FnDecl = {
   name: string; // full name
   short: string; // as written

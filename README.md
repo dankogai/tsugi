@@ -230,6 +230,8 @@ and runs every golden test in `stage0/tests`.
   `outer: for ... { ... break outer ... }`
 - `return` and `return value`, which leave the innermost function or lambda
 - functions with typed parameters; `let` with inferred or annotated type
+- a variadic last parameter, `fn sum(xs: I64...)`, a `[I64]` of the
+  arguments that follow the others: `sum()`, `sum(1, 2, 3)`
 - generic types and functions (`union List<T> { Nil, Cons(T, List<T>) }`,
   `fn length<T>(l: List<T>): I64`); type arguments are always inferred, and
   an annotation such as `let xs: List<I64> = Nil` settles the rare case

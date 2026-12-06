@@ -291,6 +291,23 @@ Parameters always have types. Without `: Type` the function returns nothing.
 The body is a block, and its value is the function's result. Parameters
 cannot be assigned to.
 
+```
+fn name(param: Type, rest: Type...) { body }
+```
+
+The last parameter may be variadic. In the body it is a `[Type]`. A call
+gives the other parameters their arguments first, every one of them, and
+the arguments that follow, none or more, make the array.
+
+- No other parameter can be variadic, and a lambda has none.
+- It holds for functions of a type and of a trait as well:
+  `stack.put(1, 2, 3)`.
+- An array is not spread into it: `sum([1, 2])` is an error for a
+  `fn sum(xs: I64...)`.
+- The function's type is that of one taking an array, `fn([I64]): I64`,
+  and called by way of a [function value](#function-values) it is given
+  one: after `let f = sum`, `f([1, 2])`.
+
 A program must have, in the file being compiled, a function `main` with no
 parameters, no type parameters and no return type. Running the program runs
 it.

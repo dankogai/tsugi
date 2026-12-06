@@ -90,8 +90,9 @@ fn typeParams(ps: [ast.TypeParam], depth: I64) {
 
 fn params(ps: [ast.Param], depth: I64) {
   for p in ps {
+    let rest = if p.variadic { " variadic" } else { "" }
     line(depth, "param " ++ p.name ++ " " ++ at(p.pos) ++
-      noted("local", p.local))
+      noted("local", p.local) ++ rest)
     typeExpr(p.ty, depth + 1, "")
   }
 }
@@ -376,7 +377,8 @@ fn sig(f: check.FnSig): Bytes {
     ""
   }
   generic(f.tparams, f.bounds) ++ " (" ++ ast.showTypes(f.params) ++ ") : " ++
-    ast.showType(f.ret) ++ method ++ if f.takesSelf { " self" } else { "" }
+    ast.showType(f.ret) ++ method ++ if f.takesSelf { " self" } else { "" } ++
+    if f.variadic { " variadic" } else { "" }
 }
 
 // What the checker learned of a program's declarations, in the order it

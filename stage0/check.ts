@@ -74,6 +74,8 @@ export type FnSig = {
   method?: { trait: string; short: string };
   // The first parameter is `self`: called as `value.name(...)`.
   self?: boolean;
+  // The last parameter takes the arguments left over, as an array.
+  variadic?: boolean;
 };
 export type TraitInfo = { name: string; short: string; methods: string[] };
 // One `extend Head<A, B>: Trait`. `args` are the impl's type parameters in
@@ -581,6 +583,7 @@ export function check(program: Program): Info {
         ret,
         method: { trait: d.name, short: m.name },
         self: m.self,
+        variadic: m.params.at(-1)?.variadic,
       });
       info.traits.get(d.name)!.methods.push(m.name);
     }
@@ -602,6 +605,7 @@ export function check(program: Program): Info {
       bounds: boundsOf(f.tparams, info, f.mod),
       params: f.params.map((p) => resolveType(info, f.mod, tparams, p.ty)),
       ret: f.ret ? resolveType(info, f.mod, tparams, f.ret) : UNIT,
+      variadic: f.params.at(-1)?.variadic,
     });
   }
   // Impls. Each method is an ordinary function under a name of its own,
@@ -720,6 +724,7 @@ export function check(program: Program): Info {
         params,
         ret,
         self: m.self,
+        variadic: m.params.at(-1)?.variadic,
       });
       program.fns.push(m);
     }
@@ -1611,6 +1616,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             : name.startsWith("core.")
             ? name.slice(5)
             : name;
+          if (f.variadic) {
+            // The arguments past the other parameters make one array.
+            const own = params.length - 1;
+            if (e.args.length < own) {
+              fail(
+                e.pos,
+                "`" + shown + "` takes " + (own - skip) +
+                  " or more argument(s), found " + (e.args.length - skip),
+              );
+            }
+            const rest = e.args.splice(own);
+            const pos = rest.length > 0 ? rest[0].pos : e.pos;
+            e.args.push({ k: "array", pos, elems: rest });
+          }
           args(e.pos, "`" + shown + "`", e.args, params, skip);
           e.direct = name;
           e.targs = targs;

@@ -117,6 +117,27 @@ list; leave it off for a function that returns nothing. The value of a
 function is the value of its body's last expression, or whatever a `return`
 hands back earlier. A function that returns nothing throws that value away.
 
+The last parameter may be variadic, written with `...` after its type. It
+is an array of however many arguments follow the others, none included:
+
+```tsugi
+fn sum(xs: I64...): I64 {
+  var total = 0
+  for x in xs { total += x }
+  total
+}
+
+fn main() {
+  say(sum())
+  say(sum(1, 2, 3))
+}
+```
+
+```text
+0
+6
+```
+
 ## Everything is an expression
 
 Blocks, `if` and `match` all produce values, so they can go anywhere a value

@@ -54,6 +54,8 @@ struct FnSig {
   ret: ast.Type,
   method: Method? = None,
   takesSelf: Bool = false,
+  // The last parameter takes the arguments left over, as an array.
+  variadic: Bool = false,
 }
 
 struct TraitInfo { name: Bytes, short: Bytes, methods: [Bytes] = [] }
@@ -569,6 +571,7 @@ fn check(program: ast.Program): Info {
       bounds: bounds,
       params: params,
       ret: resolveOr(info, f.mod, tparams, f.ret),
+      variadic: ast.variadic(f.params),
     }
   }
   // Extensions. Each function is an ordinary one under a name of its own,
@@ -770,6 +773,7 @@ fn declareTraits(program: ast.Program, info: Info) {
         ret: resolveOr(info, d.mod, [], m.ret),
         method: Some(Method { forTrait: d.name, short: m.name }),
         takesSelf: m.takesSelf,
+        variadic: ast.variadic(m.params),
       }
       ast.sure(info.traits[d.name]).methods.push(m.name)
     }
@@ -902,6 +906,7 @@ fn declareImpl(program: ast.Program, info: Info, d: ast.ImplDecl) {
       params: params,
       ret: ret,
       takesSelf: m.takesSelf,
+      variadic: ast.variadic(m.params),
     }
     program.fns.push(m)
   }
@@ -2093,8 +2098,24 @@ extend Checker {
         let at = called.find("::") ?? -2
         shown = called.slice(at + 2, called.count)
       }
-      .args(e.pos, "`" ++ shown ++ "`", args, params, skip)
-      .direct(e, callee, args, called, targs)
+      var given = args
+      if f.variadic {
+        // The arguments past the other parameters make one array.
+        let own = params.count - 1
+        if args.count < own {
+          ast.fail(
+            e.pos,
+            "`" ++ shown ++ "` takes " ++ (own - skip).text() ++
+              " or more argument(s), found " ++ (args.count - skip).text(),
+          )
+        }
+        let rest = args.slice(own, args.count)
+        let pos = if rest.count > 0 { rest[0].pos } else { e.pos }
+        given = args.slice(0, own)
+        given.push(ast.Expr { pos: pos, node: ast.ArrayExpr(elems: rest) })
+      }
+      .args(e.pos, "`" ++ shown ++ "`", given, params, skip)
+      .direct(e, callee, given, called, targs)
       return ast.subst(f.ret, env)
     }
     // Anything else is a call through a function value.

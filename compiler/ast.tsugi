@@ -477,7 +477,19 @@ struct ImplDecl {
 }
 
 // `local` comes from the checker.
-struct Param { name: Bytes, pos: Pos, ty: TypeExpr, local: Bytes = "" }
+// `variadic` for one declared `name: T...`: the last parameter, a `[T]` of
+// the arguments that follow the others.
+struct Param {
+  name: Bytes,
+  pos: Pos,
+  ty: TypeExpr,
+  local: Bytes = "",
+  variadic: Bool = false,
+}
+
+fn variadic(ps: [Param]): Bool {
+  ps.count > 0 && ps[ps.count - 1].variadic
+}
 
 // `body` is always a block. `takesSelf`: the first parameter is `self`.
 // `selfTy`: in an extension, the type `Self` stands for, from the checker.

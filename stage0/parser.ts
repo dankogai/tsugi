@@ -285,7 +285,7 @@ export function parse(toks: Tok[], modName: string): Program {
   // extended, `Self`, and makes the function one that is called on a value.
   function params(): Param[] {
     let first = true;
-    return list("(", ")", (): Param => {
+    const ps = list("(", ")", (): Param => {
       if (first && at("kw", "self")) {
         const pos = toks[i++].pos;
         first = false;
@@ -298,8 +298,16 @@ export function parse(toks: Tok[], modName: string): Program {
       first = false;
       const p = expect("lower", undefined, "a parameter name");
       op(":");
-      return { name: p.text, pos: p.pos, ty: typeExpr() };
+      const of = typeExpr();
+      if (!accept("...")) return { name: p.text, pos: p.pos, ty: of };
+      // `zs: T...` is a `[T]` of the arguments that follow the others.
+      const ty: TypeExpr = { k: "name", pos: p.pos, name: "Array", args: [of] };
+      return { name: p.text, pos: p.pos, ty, variadic: true };
     });
+    for (const p of ps.slice(0, -1)) {
+      if (p.variadic) fail(p.pos, "a variadic parameter must be the last one");
+    }
+    return ps;
   }
   function hasSelf(ps: Param[]): boolean {
     return ps.length > 0 && ps[0].name === "self";

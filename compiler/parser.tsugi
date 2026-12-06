@@ -354,12 +354,24 @@ extend Parser {
       } else {
         let p = .expect(lexer.Lower, "a parameter name")
         .op(":")
-        ps.push(ast.Param { name: p.text, pos: p.pos, ty: .typeExpr() })
+        let of = .typeExpr()
+        if .accept("...") {
+          // `zs: T...` is a `[T]` of the arguments that follow the others.
+          let ty = ast.NamedType(pos: p.pos, name: "Array", args: [of])
+          ps.push(ast.Param(p.text, p.pos, ty, "", true))
+        } else {
+          ps.push(ast.Param { name: p.text, pos: p.pos, ty: of })
+        }
       }
       if !.accept(",") { break }
     }
     .quiet -= 1
     .op(")")
+    for n in 0 ..< ps.count - 1 {
+      if ps[n].variadic {
+        ast.fail(ps[n].pos, "a variadic parameter must be the last one")
+      }
+    }
     ps
   }
 

@@ -24,8 +24,8 @@ golden tests there. What is left before stage0 can go:
 - A trait for what `Bytes`, `Array` and `Map` have in common (a sequence, or
   something to iterate over), so that `for` works on any of them and on a
   program's own types. That is `Sequence`, and a range is a value now.
-- More of `Range`: one-sided ranges, a step, ends that are not integers,
-  ranges as patterns, and assigning to a slice.
+- More of `Range`: a step, ends that are not integers, ranges as
+  patterns, and assigning to a slice.
 - Properties with a getter and a setter, as in Swift, read and assigned
   like fields: `x.count` is the first property, and is built in.
 - `Type.name` on a function type and on `T??`, which can now be asked

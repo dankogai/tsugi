@@ -213,6 +213,13 @@ const BUILTIN_METHODS = ["slice", "push", "pop"];
 const BITWISE = ["&", "|", "~", "<<", ">>"];
 const RANGE = "core.Range";
 const STRING = "core.String";
+// The ranges with one end, as the parser names them, and what in
+// core.tsugi makes each.
+const ONE_SIDED: Record<string, string> = {
+  "x...": "rangeFrom",
+  "...x": "rangeEndingThrough",
+  "..<x": "rangeEndingUpTo",
+};
 // On anything but integers `a | b` is `a.union(b)`, and so on: a set's,
 // or those of a type of the program's.
 const SET_OPS: Record<string, string> = {
@@ -1325,6 +1332,48 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const t = expr(l);
     expect(r, t, what);
     return t;
+  }
+
+  // A range of integers, `e`, of one end or two: the work of `name` in
+  // core.tsugi.
+  function range(e: Expr, name: string, ends: Expr[], hint?: Type): Type {
+    const f = info.fns.get("core." + name)!;
+    const targs = instantiate(f, e.pos);
+    const want = hint === undefined ? undefined : prune(hint);
+    const whole = ends.length === 2;
+    const end = name === "rangeFrom" ? "start" : "end";
+    if (want !== undefined && want.k === "adt" && want.name === RANGE) {
+      unify(targs[0], want.args[0]);
+      const wanted = prune(targs[0]);
+      if (
+        wanted.k !== "meta" && wanted.k !== "param" && !isInteger(wanted)
+      ) {
+        fail(e.pos, "a range is of integers, not of " + showType(wanted));
+      }
+      if (whole) {
+        expect(ends[0], targs[0], "start of the range");
+        expect(ends[1], targs[0], "end of the range");
+      } else {
+        expect(ends[0], targs[0], end + " of the range");
+      }
+    } else if (whole) {
+      unify(targs[0], sides(ends[0], ends[1], "end of the range"));
+    } else {
+      unify(targs[0], expr(ends[0]));
+    }
+    const of = prune(targs[0]);
+    if (of.k === "meta") unify(of, INT);
+    else if (!isInteger(of) && of.k !== "param") {
+      fail(e.pos, "a range is of integers, not of " + showType(of));
+    }
+    Object.assign(e, {
+      k: "call",
+      callee: { k: "var", pos: e.pos, name },
+      args: ends,
+      direct: "core." + name,
+      targs,
+    });
+    return { k: "adt", name: RANGE, args: [targs[0]] };
   }
 
   function expect(e: Expr, want: Type, what: string) {
@@ -2855,6 +2904,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return t.k === "array" ? t.elem : BYTE;
       }
       case "unary":
+        if (ONE_SIDED[e.op] !== undefined) {
+          return range(e, ONE_SIDED[e.op], [e.e], hint);
+        }
         if (e.op === "-" || e.op === "+") {
           // `-128` fits an Int8 though `128` does not.
           negated = e.op === "-" && e.e.k === "int";
@@ -2895,47 +2947,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           return BOOL;
         }
         if (e.op === "..<" || e.op === "...") {
-          // A range of integers: the work of `rangeUpTo` and
-          // `rangeThrough` in core.tsugi.
           const name = e.op === "..." ? "rangeThrough" : "rangeUpTo";
-          const f = info.fns.get("core." + name)!;
-          const targs = instantiate(f, e.pos);
-          const want = hint === undefined ? undefined : prune(hint);
-          if (want !== undefined && want.k === "adt" && want.name === RANGE) {
-            unify(targs[0], want.args[0]);
-            const wanted = prune(targs[0]);
-            if (
-              wanted.k !== "meta" && wanted.k !== "param" &&
-              !isInteger(wanted)
-            ) {
-              fail(
-                e.pos,
-                "a range is of integers, not of " + showType(wanted),
-              );
-            }
-            expect(e.l, targs[0], "start of the range");
-            expect(e.r, targs[0], "end of the range");
-          } else {
-            const t = sides(e.l, e.r, "end of the range");
-            unify(targs[0], t);
-          }
-          const of = prune(targs[0]);
-          if (of.k === "meta") unify(of, INT);
-          else if (!isInteger(of) && of.k !== "param") {
-            fail(
-              e.pos,
-              "a range is of integers, not of " + showType(of),
-            );
-          }
-          const args = [e.l, e.r];
-          Object.assign(e, {
-            k: "call",
-            callee: { k: "var", pos: e.pos, name },
-            args,
-            direct: "core." + name,
-            targs,
-          });
-          return { k: "adt", name: RANGE, args: [targs[0]] };
+          return range(e, name, [e.l, e.r], hint);
         }
         if (e.op === "==" || e.op === "!=") {
           const l = sides(e.l, e.r, what);

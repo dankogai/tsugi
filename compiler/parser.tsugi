@@ -1607,8 +1607,21 @@ extend Parser {
     .some(.peek(-2).text)
   }
 
+  // Whether what comes next ends an expression instead of going on with
+  // it: a closing bracket, a comma, a `{`, or a new line.
+  let .closing():Bool {
+    .isKind(.eof) || .fresh() || .isKind(.tmplMid) || .isKind(.tmplTail) ||
+      lexer.has([')', ']', '}', ',', ';', '{'], .tok().text) && .isKind(.op)
+  }
+
   let .binary(level:I64):ast.Expr {
     if level == levels.count { return .unary() }
+    if level == rangeLevel && (.isOp('...') || .isOp('..<')) {
+      // `...b` and `..<b`: a range with no start of its own.
+      let t = .next()
+      let e = .binary(level + 1)
+      return expression(t.pos, .unaryExpr(op: t.text ++ 'x', e: e))
+    }
     var l = .binary(level + 1)
     // `+`, `-` and `~` can also begin an expression, so at the start of a
     // line they do.
@@ -1628,6 +1641,10 @@ extend Parser {
           ast.Arm { pat: some(bound), body: v },
           ast.Arm { pat: wild(t.pos), body: r },
         ]))
+      }
+      if text == '...' && .closing() {
+        // `a...`: a range with no end of its own.
+        return expression(t.pos, .unaryExpr(op: 'x...', e: l))
       }
       let r = .binary(level + 1)
       l = expression(t.pos, .binaryExpr(op: text, l: l, r: r))

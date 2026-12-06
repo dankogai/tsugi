@@ -1199,7 +1199,7 @@ Built into `Bytes` and arrays, and called on a value:
 | ---------------- | --------------------- | -------- | ----------------------------------------------------------- |
 | `x.count`        | `Bytes` or `[T]` | `Int64`  | the number of bytes or elements                             |
 | `x.slice(a, b)`  | `Bytes` or `[T]` | the same | a new sequence of elements `a` up to but not including `b`  |
-| `x[r]`           | `Bytes` or `[T]` | the same | with `r` a `Range<Int64>`: `x.slice(a, b)` for `a ..< b`, and `x.slice(a, b + 1)` for `a ... b` |
+| `x[r]`           | `Bytes` or `[T]` | the same | with `r` a `Range<Int64>`: `x.slice(a, b)` for `a ..< b`, and `x.slice(a, b + 1)` for `a ... b`; a start of `Int64::min` is 0, and an end through `Int64::max` is `x.count`, so `x[a...]` is `x.slice(a, x.count)` and `x[..<b]` is `x.slice(0, b)` |
 | `xs.push(x)`     | `[T]`            | nothing  | adds `x` at the end of `xs`                                 |
 | `xs.pop()`       | `[T]`            | `T`      | removes the last element of `xs` and returns it             |
 
@@ -1335,7 +1335,7 @@ where `"` and a backtick are errors:
 | `s.utf8`                         | `Bytes`      | a copy of its UTF-8                             |
 | `s.concat(t)`, `s ++ t`          | `String`     | `s` and then `t`                                |
 | `s[n]`                           | `Character`  | the character at place `n`, an `Int64`; traps unless `0 <= n < s.count` |
-| `s[r]`                           | `String`     | with `r` a `Range<Int64>`, the characters at its places; traps unless `0 <= a <= b <= s.count` for `a ..< b` |
+| `s[r]`                           | `String`     | with `r` a `Range<Int64>`, the characters at its places; traps unless `0 <= a <= b <= s.count` for `a ..< b`. `s[a...]`, `s[...b]` and `s[..<b]` are as for an array |
 | `c.codepoints` `c.utf8`          | as above     | of a `Character`                                |
 | `c.string`                       | `String`     | the String of the one `Character`               |
 
@@ -1360,10 +1360,23 @@ expression is wanted as, or else that of the end that is not a literal,
 or else `Int64`. Anything else at an end is an error. The operators bind
 tighter than comparisons and looser than `+`, and do not chain.
 
+A range may be written with one end. With `I` the type of the end that
+is written:
+
+| Written   | Is                         |
+| --------- | -------------------------- |
+| `a...`    | `Range(a, I::max, true)`   |
+| `...b`    | `Range(I::min, b, true)`   |
+| `..<b`    | `Range(I::min, b, false)`  |
+
+`a...` is that where what follows `...` is `)`, `]`, `}`, `,`, `;`, `{`,
+the end of a template's `${`, or a new line; anywhere else `...` goes on
+to the other end. There is no `a..<`.
+
 | Function         | Result    | Is                                              |
 | ---------------- | --------- | ----------------------------------------------- |
 | `r.isEmpty`      | `Bool`    | `b <= a` for `a ..< b`, and `b < a` for `a ... b` |
-| `r.count`        | `Int64`   | how many integers are in it; 0 if it is empty   |
+| `r.count`        | `Int64`   | how many integers are in it; 0 if it is empty, and `Int64::max` if there are more than that |
 | `r.has(x)`       | `Bool`    | whether `x` is one of them                      |
 
 - These, and `Sequence<I>`, are of a `Range<I>` where `I` is `Integer`

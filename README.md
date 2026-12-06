@@ -240,7 +240,8 @@ and runs every golden test in `stage0/tests`.
   `first ... last` includes `last` and `first ..< finish` stops before
   `finish`, of any integer type and with any sign, `-1 ... +1`. A range
   is a `Sequence`, with `count` and `has(x)`, and as an index it takes a
-  slice, `xs[m ..< n]`
+  slice, `xs[m ..< n]`. One end may be left out: `first...`, `...last`
+  and `..<finish`, so `xs[n...]` is the rest of `xs`
 - `array(n) { i in ... }` builds an array from its indices, and
   `bytes(xs)` turns a `[Byte]` into `Bytes`
 - functions of a type: `let Point.plus(q:Point):Point { ... }` gives a
@@ -440,8 +441,7 @@ and runs every golden test in `stage0/tests`.
   chosen at run time, and deriving the standard traits for structs and unions
 - `array(n, f)` and `bytes(xs)` as functions of their types
 - properties with a getter and a setter; `x.count` is built in
-- more of ranges: one-sided ones, a step, floats, and ranges as
-  patterns
+- more of ranges: a step, floats, and ranges as patterns
 - a local `var` inside a function value: closures capture by value, so a
   `var` has to be copied into a `let` before a closure can use it (a
   top-level `var` has no such limit)

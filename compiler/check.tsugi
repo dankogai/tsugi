@@ -208,6 +208,14 @@ let standardOf(t:ast.Type):Bytes {
 let bitwise = ['&', '|', '~', '<<', '>>']
 let rangeName = 'core.Range'
 let stringName = 'core.String'
+
+// The ranges with one end, as the parser names them, and what in
+// core.tsugi makes each.
+let oneSided = [
+  'x...': 'rangeFrom',
+  '...x': 'rangeEndingThrough',
+  '..<x': 'rangeEndingUpTo',
+]
 let setOps = ['|': 'union', '&': 'intersection', '~': 'difference']
 
 // `x.count`, how many items a Bytes or an Array holds, is read like a field:
@@ -2542,6 +2550,9 @@ extend Checker {
         }
       }
       .unaryExpr(op, operand) => {
+        if let name = oneSided[op] {
+          return .range(e, name, [operand], hint)
+        }
         if op == '-' || op == '+' {
           // `-128` fits an Int8 though `128` does not.
           negated = op == '-' && match operand.node {
@@ -3440,18 +3451,18 @@ extend Checker {
     .inner(e, hint, drop)
   }
 
-  // A range of integers: the work of `rangeUpTo` and `rangeThrough` in
+  // A range of integers, `e`, of one end or two: the work of `name` in
   // core.tsugi.
   let .range(
     e:ast.Expr,
-    op:Bytes,
-    l:ast.Expr,
-    r:ast.Expr,
+    name:Bytes,
+    ends:[ast.Expr],
     hint:ast.Type?,
   ):ast.Type {
-    let name = if op == '...' { 'rangeThrough' } else { 'rangeUpTo' }
     let f = ast.sure(.info.fns['core.' ++ name])
     let targs = .instantiate(f, e.pos)
+    let whole = ends.count == 2
+    let end = if name == 'rangeFrom' { 'start' } else { 'end' }
     var hinted = false
     if let want = hint {
       match ast.prune(want) {
@@ -3473,10 +3484,16 @@ extend Checker {
       }
     }
     if hinted {
-      .expect(l, targs[0], 'start of the range')
-      .expect(r, targs[0], 'end of the range')
+      if whole {
+        .expect(ends[0], targs[0], 'start of the range')
+        .expect(ends[1], targs[0], 'end of the range')
+      } else {
+        .expect(ends[0], targs[0], end ++ ' of the range')
+      }
+    } else if whole {
+      unify(targs[0], .sides(ends[0], ends[1], 'end of the range'))
     } else {
-      unify(targs[0], .sides(l, r, 'end of the range'))
+      unify(targs[0], .infer(ends[0]))
     }
     let of = ast.prune(targs[0])
     let k = ast.kind(of)
@@ -3487,7 +3504,7 @@ extend Checker {
     }
     e.node = .callExpr(
       callee: variable(e.pos, name),
-      args: [l, r],
+      args: ends,
       direct: .some('core.' ++ name),
       targs: targs,
     )
@@ -3947,7 +3964,10 @@ extend Checker {
       .expect(r, .boolTy, what)
       return .boolTy
     }
-    if op == '..<' || op == '...' { return .range(e, op, l, r, hint) }
+    if op == '..<' || op == '...' {
+      let name = if op == '...' { 'rangeThrough' } else { 'rangeUpTo' }
+      return .range(e, name, [l, r], hint)
+    }
     if op == '==' || op == '!=' {
       let t = .sides(l, r, what)
       .duties.push(Duty { forTrait: 'core.Equatable', ty: t, pos: e.pos })

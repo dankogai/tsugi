@@ -47,7 +47,8 @@ let main() {
   arithmetic, so `n - 1...n + 1` is `(n - 1)...(n + 1)`, and
   `1..<n == 1..<3` compares two ranges.
 - They do not chain: `1..<2...3` is an error.
-- Both ends are always written. There is no `...last` and no `first...`.
+- One end may be [left out](#one-end): `first...`, `...last` and
+  `..<finish`.
 
 ```tsugi
 let main() {
@@ -112,7 +113,7 @@ let main() {
 | `r.lowerBound`   | `I`       | where it begins                              |
 | `r.upperBound`   | `I`       | where it ends                                |
 | `r.closed`       | `Bool`    | whether `upperBound` is in it: `...` or `..<` |
-| `r.count`        | `Int64`   | how many integers are in it                  |
+| `r.count`        | `Int64`   | how many integers are in it, or `Int64::max` if there are more |
 | `r.isEmpty`      | `Bool`    | whether there are none                       |
 | `r.has(x)`       | `Bool`    | whether `x` is one of them                   |
 
@@ -152,6 +153,71 @@ false
   integers are.
 - `Range(first, last, closed)` makes one as any struct is made, which is
   what the two literals do.
+
+## One end
+
+A range may be written with one end. The other is then as far as the
+type goes: its greatest integer, or its least.
+
+| Written      | Is                                   | Of `Int64`, the same as |
+| ------------ | ------------------------------------ | ----------------------- |
+| `first...`   | from `first` on                      | `first...I64::max`      |
+| `...last`    | everything through `last`            | `I64::min...last`       |
+| `..<finish`  | everything before `finish`           | `I64::min..<finish`     |
+
+```tsugi
+let main() {
+  let xs = [10, 20, 30, 40, 50]
+  say(xs[2...])
+  say(xs[...2])
+  say(xs[..<2])
+  say('hello, world'[7...])
+  let from = 3...
+  say(from.prefix(3))
+  say(from.has(1000000))
+  say((...3).has(-1000000))
+  say((1...).lazy.map { $0 * $0 }.prefix(4).array())
+  for i in 7... {
+    if i > 9 { break }
+    print(i)
+  }
+  say('')
+  say((U8(253)...).array())
+  say((..<U8(3)).array())
+  say((3...) == 3...I64::max)
+  say(from)
+}
+```
+
+```text
+[30, 40, 50]
+[10, 20, 30]
+[10, 20]
+world
+[3, 4, 5]
+true
+true
+[1, 4, 9, 16]
+789
+[253, 254, 255]
+[0, 1, 2]
+true
+3...9223372036854775807
+```
+
+- It is a `Range` like any other, of the type of the end that is
+  written: nothing about it says that an end was left out. So it prints
+  with both, as the last line shows.
+- As an index it means what it looks like: `xs[n...]` goes through the
+  last place and `xs[..<n]` begins at the first, wherever those are.
+  That is the rule for any range of `Int64` that begins at `I64::min`
+  or ends through `I64::max`.
+- `first...` ends where an expression can: before `)`, `]`, `}`, a
+  comma, the `{` of a `for`, or the end of the line. Anywhere else the
+  `...` goes on to the other end, so `a... + 1` is `a...(+1)`.
+- There is no `first..<`: it would be `first...` less one integer.
+- Walking `first...` to its end takes as long as it sounds. Take what is
+  wanted with `prefix`, `lazy`, or a `break`.
 
 ## A sequence
 
@@ -236,6 +302,9 @@ world
 - The places must be there: `xs[m..<n]` traps unless
   `0 <= m <= n <= xs.count`. An empty range takes an empty slice, and
   still traps if it begins outside.
+- With [one end](#one-end) a slice takes the rest: `xs[n...]` is from
+  place `n` through the last, and `xs[..<n]` and `xs[...n]` begin at the
+  first.
 - A slice is read and not assigned to: `xs[0..<2] = ys` is an error.
 - A [`String`](String.md#places-and-slices) is sliced too, by places
   counted in characters: `s[m..<n]` is a String.
@@ -244,7 +313,6 @@ world
 ## What a range does not have
 
 - Ends that are not integers: floats, `Byte`, `Character`.
-- One-sided ranges, `first...` and `...last`.
 - A step other than one, and a walk from the end.
 - Patterns: `match n { 1...9 => ... }`.
 - Assigning to a slice.

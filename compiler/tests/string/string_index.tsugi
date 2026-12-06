@@ -21,4 +21,14 @@ let main() {
   for i in 0..<5 { out = s[i].string ++ out }
   say(out)
   say("abc"[1..<1].isEmpty)
+  slices()
+}
+
+// With one end.
+let slices() {
+  let s = "naïve café 次"
+  say(s[6...])
+  say(s[...4])
+  say(s[..<2])
+  say(`${s[11...]}: ${s[s.count...].isEmpty}`)
 }

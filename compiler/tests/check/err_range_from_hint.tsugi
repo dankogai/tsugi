@@ -1,0 +1,5 @@
+let main() {
+  let a = [1, 2, 3]
+  let r:Range<U8> = I8(1)...
+  say(a)
+}

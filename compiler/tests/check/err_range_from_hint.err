@@ -1,0 +1,1 @@
+err_range_from_hint.tsugi:3:21: error: start of the range must be UInt8, found Int8

@@ -1,0 +1,40 @@
+// Ranges with one end: `a...` goes on to the greatest integer of its
+// type, and `...b` and `..<b` begin at the least. As an index each takes
+// a slice from the first place or through the last.
+
+let main() {
+  let xs = [10, 20, 30, 40, 50]
+  say(xs[2...])
+  say(xs[...2])
+  say(xs[..<2])
+  say(xs[5...])
+  say(xs[..<0])
+  let from = 3...
+  say(from)
+  say(from.prefix(3))
+  say(from.count)
+  say((...3).has(-100))
+  say((..<3).has(3))
+  say(...3)
+  let u:Range<U8> = 250...
+  say(u.array())
+  say((U8(253)...).array())
+  say((...U8(2)).array())
+  say((..<U8(2)).array())
+  for i in 7... {
+    if i > 9 { break }
+    print(i)
+  }
+  say('')
+  say('hello, world'[7...])
+  say('hello, world'[..<5])
+  let s = String('caf\xc3\xa9 au lait')
+  say(s[5...])
+  say(s[...3])
+  say(s[..<3])
+  say(s[s.count...].isEmpty)
+  say((3...) == 3...I64::max)
+  say((1...).lazy.map { $0 * $0 }.prefix(4).array())
+  say([(1...).first, (...1).first])
+  say((-5...).lowerBound)
+}

@@ -1353,8 +1353,20 @@ export function parse(toks: Tok[], modName: string): Program {
     return { iter: e, to: undefined, through: false };
   }
 
+  // Whether what comes next ends an expression instead of going on with
+  // it: a closing bracket, a comma, a `{`, or a new line.
+  function closing(): boolean {
+    return at("eof") || fresh() ||
+      [")", "]", "}", ",", ";", "{"].some((c) => at("op", c));
+  }
+
   function binary(level: number): Expr {
     if (level === LEVELS.length) return unary();
+    if (level === RANGE && (at("op", "...") || at("op", "..<"))) {
+      // `...b` and `..<b`: a range with no start of its own.
+      const t = toks[i++];
+      return { k: "unary", pos: t.pos, op: t.text + "x", e: binary(level + 1) };
+    }
     let l = binary(level + 1);
     // `+`, `-` and `~` can also begin an expression, so at the start of a
     // line they do.
@@ -1381,6 +1393,10 @@ export function parse(toks: Tok[], modName: string): Program {
             { pat: { k: "wild", pos: t.pos }, body: r },
           ],
         };
+      }
+      if (text === "..." && closing()) {
+        // `a...`: a range with no end of its own.
+        return { k: "unary", pos: t.pos, op: "x...", e: l };
       }
       const r = binary(level + 1);
       l = { k: "binary", pos: t.pos, op: text, l, r };

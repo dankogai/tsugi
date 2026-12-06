@@ -352,6 +352,8 @@ let main() {
   say(`${s[word]} has ${s[word].count} characters`)
   say("🇯🇵🇺🇸"[1])
   say("abc"[1..<1].isEmpty)
+  say(s[6...])
+  say(s[..<5])
 }
 ```
 
@@ -367,6 +369,8 @@ true
 naïve has 5 characters
 🇺🇸
 true
+👨‍👩‍👧 café
+naïve
 ```
 
 - `s[n]` is a `Character`, and `s[m..<n]` and `s[m...n]` are Strings, new
@@ -376,6 +380,8 @@ true
 - A place must be there. `s[n]` traps unless `0 <= n < s.count`, and
   `s[m..<n]` unless `0 <= m <= n <= s.count`, as with an
   [array](Array.md).
+- A range with [one end](Range.md#one-end) takes the rest: `s[n...]` is
+  from place `n` on, and `s[..<n]` the first `n` characters.
 - Finding a place means walking from the start: a character is as many
   bytes as it is. `s[n]` costs as much as `n` characters do, so a loop
   over `s[i]` for every `i` is slow where `for ch in s` is not.

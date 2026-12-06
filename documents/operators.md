@@ -291,6 +291,7 @@ Point
 
 `a ..< b` and `a ... b` are operators, in the table at the top: each
 makes a [`Range`](Range.md). They do not chain, as comparisons do not.
+One end may be left out: `a...`, `...b` and `..<b`.
 
 ## Lines
 

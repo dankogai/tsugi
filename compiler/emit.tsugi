@@ -720,6 +720,7 @@ extend Code {
       ast.StrExpr(value) => .em.stringLit(value),
       ast.StaticExpr => bug("the checker replaces `Type::name`"),
       ast.ForExpr => bug("the checker replaces `for`"),
+      ast.TryExpr => bug("the checker replaces `try`"),
       ast.VarExpr(
         local: local,
         function: function,

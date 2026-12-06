@@ -35,6 +35,7 @@ const KEYWORDS = [
   "continue",
   "true",
   "false",
+  "try",
 ];
 
 // Longest first, so "=>" wins over "=". The shifts `<<` and `>>` are not

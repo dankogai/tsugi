@@ -139,6 +139,27 @@ extend Option<T: Printable>: Printable {
 var held = ""
 var heldAt = 0
 
+// What may have failed: the value, or else what went wrong.
+union Result<T, E> { Ok(T), Err(E) }
+
+extend Result<T: Equatable, E: Equatable>: Equatable {
+  fn equals(self, b: Result<T, E>): Bool {
+    match self {
+      Ok(x) => match b { Ok(y) => x == y, Err(_) => false },
+      Err(x) => match b { Ok(_) => false, Err(y) => x == y },
+    }
+  }
+}
+
+extend Result<T: Printable, E: Printable>: Printable {
+  fn text(self): Bytes {
+    match self {
+      Ok(x) => "Ok(" ++ x.text() ++ ")",
+      Err(x) => "Err(" ++ x.text() ++ ")",
+    }
+  }
+}
+
 // All of standard input that has not been read yet.
 fn input(): Bytes {
   let rest = held.slice(heldAt, held.count)

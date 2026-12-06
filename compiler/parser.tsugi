@@ -663,6 +663,10 @@ extend Parser {
   }
 
   fn unary(self): ast.Expr {
+    if .isKw("try") {
+      let t = .next()
+      return expression(t.pos, ast.TryExpr(e: .unary()))
+    }
     if .isOp("-") || .isOp("+") || .isOp("!") || .isOp("~") {
       let t = .next()
       return expression(t.pos, ast.UnaryExpr(op: t.text, e: .unary()))

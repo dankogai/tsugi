@@ -1,0 +1,22 @@
+Ok(1234)
+Err(not a digit: x)
+Err(no digits)
+the number 42
+nothing, because not a digit:  
+Ok(321)
+Err(no digits)
+true
+false
+true
+true
+100
+not a digit: z
+Some(42)
+None
+line 3 is empty
+ab
+Ok(3)
+Err(3 is odd)
+Err(5 is odd)
+Ok(Err(inner))
+[Ok(1), Err(not a digit: b), Ok(3)]

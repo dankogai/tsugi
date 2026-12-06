@@ -118,6 +118,16 @@ let builtinFns = ["array", "bytes", "exit"]
 // What `Bytes` and arrays can do that is not written in tsugi.
 let builtinMethods = ["slice", "push", "pop"]
 
+// "core.Result" or "core.Option" if `t` is one of those, and "" if not.
+fn standardOf(t: ast.Type): Bytes {
+  match t {
+    ast.AdtTy(name, _) => {
+      if name == "core.Result" || name == "core.Option" { name } else { "" }
+    }
+    _ => "",
+  }
+}
+
 // Operators on the bits of an Int64.
 let bitwise = ["&", "|", "^", "<<", ">>"]
 
@@ -1504,8 +1514,14 @@ extend Checker {
       ast.LambdaExpr(params: params, ret: ret, body: body) => {
         .lambda(e, params, ret, body, hint)
       }
-      ast.CtorExpr(name: name, mod: q, args: args, labels: labels) => {
-        .ctor(e, name, q, args, labels, hint, drop)
+      ast.CtorExpr(
+        name: name,
+        mod: q,
+        args: args,
+        labels: labels,
+        std: std,
+      ) => {
+        .ctor(e, name, q, args, labels, std, hint, drop)
       }
       ast.ArrayExpr(elems) => {
         var elem = fresh()
@@ -1632,6 +1648,7 @@ extend Checker {
       ast.ForExpr(name, namePos, iter, to, through, body, label) => {
         .forLoop(e, name, namePos, iter, to, through, body, label)
       }
+      ast.TryExpr(operand) => .passUp(e, operand, hint, drop),
       ast.ReturnExpr(value) => {
         let ret = .rets[.rets.count - 1]
         if let v = value {
@@ -1985,6 +2002,76 @@ extend Checker {
     ast.FnTy(params: params, ret: result)
   }
 
+  // `try e` is `match e { Ok(v) => v, Err(x) => return Err(x) }`, or for an
+  // Option `match e { Some(v) => v, None => return None }`.
+  fn passUp(
+    self,
+    e: ast.Expr,
+    operand: ast.Expr,
+    hint: ast.Type?,
+    drop: Bool,
+  ): ast.Type {
+    let pos = e.pos
+    let t = ast.prune(.expr(operand, None, false))
+    let ret = ast.prune(.rets[.rets.count - 1])
+    // If the operand does not say which it is, the function does.
+    var which = standardOf(t)
+    if which == "" && ast.isMeta(t) { which = standardOf(ret) }
+    if which == "" {
+      ast.fail(
+        operand.pos,
+        "`try` needs a Result or an Option, found " ++ ast.showType(t),
+      )
+    }
+    let result = which == "core.Result"
+    if !ast.isMeta(ret) && standardOf(ret) != which {
+      ast.fail(
+        pos,
+        "`try` on " ++ (if result { "a Result" } else { "an Option" }) ++
+          " needs a function that returns one, but this one returns " ++
+          ast.showType(ret),
+      )
+    }
+    let value = ast.Pattern { pos: pos, node: ast.BindPat(name: "%value") }
+    let error = ast.Pattern { pos: pos, node: ast.BindPat(name: "%error") }
+    let good = ast.Pattern {
+      pos: pos,
+      node: ast.CtorPat(
+        name: if result { "Ok" } else { "Some" },
+        args: [value],
+        std: true,
+      ),
+    }
+    let bad = ast.Pattern {
+      pos: pos,
+      node: if result {
+        ast.CtorPat(name: "Err", args: [error], std: true)
+      } else {
+        ast.CtorPat(name: "None", std: true)
+      },
+    }
+    let failure = ast.Expr {
+      pos: pos,
+      node: if result {
+        ast.CtorExpr(
+          name: "Err",
+          mod: None,
+          args: [variable(pos, "%error")],
+          labels: [],
+          std: true,
+        )
+      } else {
+        ast.CtorExpr(name: "None", mod: None, args: [], labels: [], std: true)
+      },
+    }
+    let back = ast.Expr { pos: pos, node: ast.ReturnExpr(value: Some(failure)) }
+    e.node = ast.MatchExpr(scrut: operand, arms: [
+      ast.Arm { pat: good, body: variable(pos, "%value") },
+      ast.Arm { pat: bad, body: back },
+    ])
+    .inner(e, hint, drop)
+  }
+
   fn ctor(
     self,
     e: ast.Expr,
@@ -1992,6 +2079,7 @@ extend Checker {
     q: Bytes?,
     given: [ast.Expr],
     labels: [Bytes],
+    std: Bool,
     hint: ast.Type?,
     drop: Bool,
   ): ast.Type {
@@ -2035,7 +2123,11 @@ extend Checker {
       return ast.IntTy
     }
     let info = .info
-    let full = standard(.mod, q, name, e.pos, fn(n) { info.ctors.has(n) })
+    let full = if std {
+      "core." ++ name
+    } else {
+      standard(.mod, q, name, e.pos, fn(n) { info.ctors.has(n) })
+    }
     let found = .info.ctors[full]
     if !present(found) && given.count == 0 {
       if let adt = .info.adts[fullName(.mod, q, name, e.pos)] {

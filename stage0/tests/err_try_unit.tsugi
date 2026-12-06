@@ -1,0 +1,5 @@
+fn f(): Result<I64, Bytes> { Ok(1) }
+
+fn main() {
+  print(try f())
+}

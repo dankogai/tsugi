@@ -206,6 +206,12 @@ reference to that function or variable. `slice`, `push` and `pop` on
 so does `value.count`, which is read like a field.
 
 **Short forms.** Several things are rewritten before the emitter sees them.
+`try e` has to wait for the checker, which knows whether `e` is a `Result`
+or an `Option`: once it has the type of `e`, it puts a `match` in the
+place of the `try`, whose failing arm is a `return`, and checks that. The
+constructors it writes there are marked as the standard ones, so that a
+file with an `Err` of its own changes nothing.
+
 The parser turns `if let` and `??` into a `match`, `x += y` into an
 assignment (reading the target from the tokens a second time, so the two
 uses are separate nodes), and a field's default into a hidden function

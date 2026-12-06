@@ -1,0 +1,1 @@
+err_try_plain.tsugi:2:15: error: `try` needs a Result or an Option, found Int64

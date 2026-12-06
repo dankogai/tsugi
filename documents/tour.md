@@ -1010,6 +1010,50 @@ whether it worked.
 `write` and `ewrite` are `print` and `eprint` without the newline, for
 output that is put together a piece at a time.
 
+## Failures
+
+`None` says that there is no value, but not why. `Result<T, E>` does: it is
+`Ok(value)`, or `Err(reason)` with a reason of whatever type the program
+likes.
+
+```
+fn digit(c: I64): Result<I64, Bytes> {
+  if c >= 48 && c <= 57 {
+    Ok(c - 48)
+  } else {
+    Err("not a digit: " ++ bytes([c]))
+  }
+}
+
+fn number(text: Bytes): Result<I64, Bytes> {
+  if text.count == 0 { return Err("no digits") }
+  var n = 0
+  for c in text { n = n * 10 + try digit(c) }
+  Ok(n)
+}
+
+fn main() {
+  print(number("1234"))
+  match number("12x4") {
+    Ok(n) => print(n),
+    Err(why) => print("no number, because " ++ why),
+  }
+}
+```
+
+```
+Ok(1234)
+no number, because not a digit: x
+```
+
+- `Result` is a union like any other: `match` and `if let Ok(n) = ...` take
+  it apart.
+- `try digit(c)` is the digit if there is one. If there is not, `number`
+  returns that `Err` at once, to its own caller. A function that uses `try`
+  on a `Result` must itself return a `Result` with the same kind of reason.
+- `try` works on an `Option` too, in a function that returns one: a `None`
+  is passed up.
+
 ## Text
 
 Text is `Bytes`, and a handful of standard functions take it apart and put

@@ -173,7 +173,7 @@ fn expr(e: ast.Expr, depth: I64, label: Bytes) {
       if let r = ret { typeExpr(r, d, "ret: ") }
       expr(body, d, "body: ")
     }
-    ast.CtorExpr(name, mod, args, labels, adt, ctor, conv) => {
+    ast.CtorExpr(name, mod, args, labels, adt, ctor, conv, _) => {
       head(e, depth, label, "ctor", " " ++ path(mod, name) ++
         labelled(labels) ++ noted("adt", adt) ++ noted("ctor", ctor) ++
         noted("conv", conv))
@@ -214,6 +214,10 @@ fn expr(e: ast.Expr, depth: I64, label: Bytes) {
     }
     ast.UnaryExpr(op, inner) => {
       head(e, depth, label, "unary", " " ++ op)
+      expr(inner, d, "")
+    }
+    ast.TryExpr(inner) => {
+      head(e, depth, label, "try", "")
       expr(inner, d, "")
     }
     ast.BinaryExpr(op, l, r) => {

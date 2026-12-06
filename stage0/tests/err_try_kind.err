@@ -1,0 +1,1 @@
+err_try_kind.tsugi:4:6: error: `try` on an Option needs a function that returns one, but this one returns Result<Int64, Bytes>

@@ -21,7 +21,7 @@ gentler introduction read [tour.md](tour.md) first.
   every standard name follows it.
 
 - These words are reserved: `fn` `let` `var` `struct` `union` `enum` `type` `trait` `extend` `self` `for` `in`
-  `import` `match` `if` `else` `while` `return` `break` `continue` `true` `false`.
+  `import` `match` `if` `else` `while` `return` `break` `continue` `true` `false` `try`.
 
 ## Literals
 
@@ -415,6 +415,7 @@ From loosest to tightest binding:
 | unary `-` `+`               | `Int64`, `Float64`                   |                               |
 | unary `!`                   | `Bool`                               | level of unary `-`            |
 | unary `~`                   | `Int64`                              | every bit flipped; level of unary `-` |
+| `try`                       | `Result<T, E>`, `T?`                 | the value, or else the function returns the failure; level of unary `-` |
 | `f(args)` `x[i]` `x.name`   |                                      | calls, indexing, fields       |
 
 Binary operators of one level group left to right, except comparisons,
@@ -461,6 +462,17 @@ struct are evaluated in the order they are written.
 | `break` `continue`                     | leave the innermost loop, or go on to its next turn          |
 | `break name` `continue name`           | the same for the loop of that name                           |
 | `return` `return expr`                 | leave the innermost function or lambda                       |
+| `try expr`                             | the `x` of `Ok(x)` or `Some(x)`; an `Err(e)` or `None` is returned from the innermost function or lambda instead |
+
+About `try`:
+
+- `try e` on a `Result<T, E>` is `match e { Ok(x) => x, Err(e) => return
+  Err(e) }`, so the function around it must return a `Result` with the same
+  `E`; what its `T` is does not matter. On a `T?` it is `match e { Some(x)
+  => x, None => return None }`, and the function must return an `Option`.
+  The two do not mix, and nothing is converted.
+- It applies to what follows it as a unary operator does: `try f(x) + 1`
+  is `(try f(x)) + 1`, and each call that may fail gets its own `try`.
 
 About loops:
 
@@ -592,10 +604,16 @@ every program and used without a module name:
 
 ```
 union Option<T> { None, Some(T) }
+union Result<T, E> { Ok(T), Err(E) }
 ```
 
 `T?` implements `Equatable` when `T` does, and `Printable` likewise, as `None` or
-`Some(x)`.
+`Some(x)`. `Result<T, E>` does when both `T` and `E` do, and prints as
+`Ok(x)` or `Err(e)`. An `Option` says that a value may be missing; a
+`Result` also says why, with an `E` of the program's choosing: a message, an
+`enum` of what can go wrong, or a struct with the details. Both are
+ordinary unions, taken apart with `match` and `if let`, and [`try`](#other-forms)
+passes the failure of either to the caller.
 
 ### Maps
 

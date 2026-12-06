@@ -220,6 +220,9 @@ export type Expr =
       args: Expr[];
       // `Ctor(name: value)`: the field each argument is for.
       labels?: string[];
+      // The standard constructor of that name, whatever the file may call
+      // its own; only the checker writes these.
+      std?: boolean;
       adt?: string;
       ctor?: string; // full name, set by the checker
       // Set instead of `ctor` when this is a number conversion such as
@@ -253,6 +256,10 @@ export type Expr =
     | { k: "map"; entries: MapEntry[] } // `[k: v, k: v]`, or `[:]` if empty
     | { k: "index"; e: Expr; i: Expr } // `e[i]`
     | { k: "unary"; op: string; e: Expr }
+    // `try e`: the value of a `Result` or an `Option`, or else the failure
+    // is what the function around it returns. The checker turns it into a
+    // `match`.
+    | { k: "try"; e: Expr }
     | { k: "binary"; op: string; l: Expr; r: Expr }
     | { k: "if"; cond: Expr; then: Expr; else?: Expr }
     // `quiet`: written as an `if let` without `else`, so it has no value.

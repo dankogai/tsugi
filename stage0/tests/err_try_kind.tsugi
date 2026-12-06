@@ -1,0 +1,9 @@
+fn f(): I64? { Some(1) }
+
+fn g(): Result<I64, Bytes> {
+  Ok(try f())
+}
+
+fn main() {
+  print(g())
+}

@@ -13,7 +13,7 @@ struct Tok { kind: TokKind, text: Bytes, pos: ast.Pos }
 let keywords = [
   "fn", "let", "var", "type", "struct", "union", "enum", "trait", "extend",
   "self", "for", "in", "import", "match", "if", "else", "while", "return",
-  "break", "continue", "true", "false",
+  "break", "continue", "true", "false", "try",
 ]
 
 // Longest first, so that "=>" wins over "=". The shifts `<<` and `>>` are

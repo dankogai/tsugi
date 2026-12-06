@@ -312,6 +312,9 @@ union Node {
     adt: Bytes = "",
     ctor: Bytes = "",
     conv: Bytes = "",
+    // The standard constructor of that name, whatever the file may call
+    // its own; only the checker writes these.
+    std: Bool = false,
   ),
   // `Point { x: 1, y: 2 }`; `adt` is the struct's full name, from the
   // checker.
@@ -335,6 +338,10 @@ union Node {
   MapExpr(entries: [MapEntry]),
   IndexExpr(e: Expr, i: Expr),
   UnaryExpr(op: Bytes, e: Expr),
+  // `try e`: the value of a `Result` or an `Option`, or else the failure is
+  // what the function around it returns. The checker turns it into a
+  // `match`.
+  TryExpr(e: Expr),
   BinaryExpr(op: Bytes, l: Expr, r: Expr),
   IfExpr(cond: Expr, then: Expr, otherwise: Expr?),
   // `quiet`: written as an `if let` without `else`, so it has no value.

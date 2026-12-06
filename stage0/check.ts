@@ -1501,7 +1501,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           e.conv = "Int64";
           return INT;
         }
-        const full = standard(
+        const full = e.std ? "core." + e.name : standard(
           mod,
           e.mod,
           e.name,
@@ -1878,6 +1878,69 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         });
         Object.assign(e, { k: "block", stmts, tail: undefined });
         return exprInner(e, undefined, true);
+      }
+      case "try": {
+        // `try e` is `match e { Ok(v) => v, Err(x) => return Err(x) }`, or
+        // for an Option `match e { Some(v) => v, None => return None }`.
+        const pos = e.pos;
+        const standardOf = (t: Type) =>
+          t.k === "adt" && (t.name === "core.Result" ||
+              t.name === "core.Option")
+            ? t.name
+            : undefined;
+        const t = prune(expr(e.e));
+        const ret = prune(rets[rets.length - 1]);
+        // If the operand does not say which it is, the function does.
+        const which = standardOf(t) ??
+          (t.k === "meta" ? standardOf(ret) : undefined);
+        if (which === undefined) {
+          fail(
+            e.e.pos,
+            "`try` needs a Result or an Option, found " + showType(t),
+          );
+        }
+        const result = which === "core.Result";
+        if (ret.k !== "meta" && standardOf(ret) !== which) {
+          fail(
+            pos,
+            "`try` on " + (result ? "a Result" : "an Option") +
+              " needs a function that returns one, but this one returns " +
+              showType(ret),
+          );
+        }
+        const ctor = (name: string, args: Pattern[]): Pattern => ({
+          k: "ctor",
+          pos,
+          name,
+          args,
+          std: true,
+        });
+        const v: Expr = { k: "var", pos, name: "%value" };
+        const failure: Expr = result
+          ? {
+            k: "ctor",
+            pos,
+            name: "Err",
+            args: [{ k: "var", pos, name: "%error" }],
+            std: true,
+          }
+          : { k: "ctor", pos, name: "None", args: [], std: true };
+        const arms: Arm[] = [
+          {
+            pat: ctor(result ? "Ok" : "Some", [
+              { k: "bind", pos, name: "%value" },
+            ]),
+            body: v,
+          },
+          {
+            pat: result
+              ? ctor("Err", [{ k: "bind", pos, name: "%error" }])
+              : ctor("None", []),
+            body: { k: "return", pos, value: failure },
+          },
+        ];
+        Object.assign(e, { k: "match", scrut: e.e, arms });
+        return exprInner(e, hint, drop);
       }
       case "return": {
         const ret = rets[rets.length - 1];

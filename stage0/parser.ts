@@ -576,6 +576,10 @@ export function parse(toks: Tok[], modName: string): Program {
   }
 
   function unary(): Expr {
+    if (at("kw", "try")) {
+      const t = toks[i++];
+      return { k: "try", pos: t.pos, e: unary() };
+    }
     if (at("op", "-") || at("op", "+") || at("op", "!") || at("op", "~")) {
       const t = toks[i++];
       return { k: "unary", pos: t.pos, op: t.text, e: unary() };

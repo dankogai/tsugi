@@ -546,6 +546,8 @@ export function emit(program: Program, info: Info): string {
           throw new Error("the checker replaces `Type::name`");
         case "for":
           throw new Error("the checker replaces `for`");
+        case "try":
+          throw new Error("the checker replaces `try`");
         case "var": {
           if (e.global !== undefined) return globalGet(e.global, ty);
           if (e.fn === undefined) return get("$" + e.local!, ty);

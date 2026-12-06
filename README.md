@@ -242,7 +242,9 @@ and runs every golden test in `stage0/tests`.
   a `Bytes?`, `args()` the command line as
   a `[Bytes]`, and `readFile(path)` the contents of a file as an
   `Bytes?`, where `union Option<T> { None, Some(T) }` is a standard
-  type. `deno task tsugi0 run FILE.tsugi ARG...` passes arguments on
+  type; `union Result<T, E> { Ok(T), Err(E) }` is another, for a failure
+  that says why, and `try parse(text)` gives the value of either or else
+  returns the failure from the function it is in. `deno task tsugi0 run FILE.tsugi ARG...` passes arguments on
 - text: `s.find(part)` and `s.findFrom(part, i)` give an
   `I64?`, `startsWith` and `endsWith` a `Bool`; `s.split(sep)`
   and `s.lines()` give a `[Bytes]` that `sep.join(parts)` puts back
@@ -283,7 +285,7 @@ and runs every golden test in `stage0/tests`.
 - `array(n, f)` and `bytes(xs)` as functions of their types
 - properties with a getter and a setter; `x.count` is built in
 - `for` over a map or a program's own type (a common trait for sequences),
-  ranges as values, and `Result<T, E>` for failures
+  ranges as values
 - a local `var` inside a function value: closures capture by value, so a
   `var` has to be copied into a `let` before a lambda can use it (a
   top-level `var` has no such limit)

@@ -19,9 +19,9 @@ golden tests there. What is left before stage0 can go:
 
 ## Language
 
-- `Result<T, E>` and a way to pass a failure up, once the compiler is
-  written in tsugi. Until then a failure is an `Option`, or a message and
-  `exit`.
+- The standard functions that can fail still answer with an `Option` or a
+  `Bool`: `readFile` and `writeFile` could say why with a `Result`. The
+  compiler itself still stops at the first error with `exit`.
 - A trait for what `Bytes`, `Array` and `Map` have in common (a sequence, or
   something to iterate over), so that `for` works on any of them and on a
   program's own types, and ranges as values.

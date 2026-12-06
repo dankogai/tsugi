@@ -204,6 +204,9 @@ export function dump(program: Program): string {
       case "unary":
         head(" " + e.op);
         return expr(e.e, d, "");
+      case "try":
+        head("");
+        return expr(e.e, d, "");
       case "binary":
         head(" " + e.op);
         expr(e.l, d, "");

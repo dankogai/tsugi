@@ -548,6 +548,36 @@ A tuple is printed, compared with `==` and `<`, and can be the key of a
 map, whenever its members can. Its members cannot be assigned to: make
 another tuple.
 
+A pattern in parentheses takes a tuple apart, in `match` and `if let`, and
+`for` names the members of each element the same way. Putting two values
+in a tuple is how to `match` on both at once:
+
+```tsugi
+fn both(a: I64?, b: I64?): I64 {
+  match (a, b) {
+    (Some(x), Some(y)) => x + y,
+    (Some(x), None) => x,
+    (None, Some(y)) => y,
+    _ => 0,
+  }
+}
+
+fn main() {
+  say(both(Some(1), Some(2)))
+  say(both(None, Some(2)))
+  for (name, n) in [("a", 1), ("b", 2)] {
+    say(name ++ "=" ++ n.text())
+  }
+}
+```
+
+```text
+3
+2
+a=1
+b=2
+```
+
 ## Generics
 
 Types and functions can take type parameters. You never write the type

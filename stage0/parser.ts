@@ -1095,6 +1095,24 @@ export function parse(toks: Tok[], modName: string): Program {
       const cond = expr();
       return { k: "while", pos, cond, body: block(), label };
     }
+    if (at("kw", "for") && toks[i + 1].k === "op" && toks[i + 1].text === "(") {
+      // `for (a, b) in pairs` names the members of each element: a hidden
+      // variable is the element, and the body begins by naming them.
+      i++;
+      const members = names();
+      const name = "%t" + temps++;
+      expect("kw", "in", "`in`");
+      const iter = expr();
+      const through = at("op", "...");
+      const to = accept("..<") || accept("...") ? expr() : undefined;
+      const body = block();
+      const first: Stmt[] = [];
+      const each: Expr = { k: "var", pos: members.pos, name };
+      letTuple(members, each, undefined, false, first);
+      if (body.k === "block") body.stmts.unshift(...first);
+      const namePos = members.pos;
+      return { k: "for", pos, name, namePos, iter, to, through, body, label };
+    }
     if (at("kw", "for")) {
       i++;
       const name = expect("lower", undefined, "a variable name");
@@ -1192,6 +1210,13 @@ export function parse(toks: Tok[], modName: string): Program {
     if (at("kw", "true") || at("kw", "false")) {
       i++;
       return { k: "bool", pos, value: t.text === "true" };
+    }
+    if (at("op", "(")) {
+      // One pattern in parentheses, or those of a tuple's members.
+      const args = list("(", ")", pattern);
+      if (args.length === 1) return args[0];
+      tupleShape(pos, args.length, []);
+      return { k: "tuple", pos, args };
     }
     return fail(pos, "expected a pattern, found " + describe(t));
   }

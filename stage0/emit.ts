@@ -906,6 +906,22 @@ export function emit(program: Program, info: Info): string {
             "(br_if " + next + " (i32.ne " + get(v, t) + " (i32.const " +
             (p.value ? 1 : 0) + ")))",
           ];
+        case "tuple": {
+          // Each member that is looked at goes to a local of its own.
+          const fields = recordFields(t);
+          const out: string[] = [];
+          for (let i = 0; i < p.args.length; i++) {
+            const sub = p.args[i];
+            if (sub.k === "wild") continue;
+            const tmp = temp(fields[i].ty);
+            out.push(
+              "(local.set " + tmp + " (struct.get " + heapType(t) + " " + i +
+                " " + get(v, t) + "))",
+            );
+            out.push(...pattern(sub, tmp, fields[i].ty, next));
+          }
+          return out;
+        }
         case "ctor": {
           const fields = fieldTypes(t, p.ctor!);
           const struct = ctorStruct(t, p.ctor!);

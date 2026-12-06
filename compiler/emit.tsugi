@@ -207,6 +207,14 @@ let hexDigits = "0123456789abcdef"
 
 fn bit(value: Bool): Bytes { if value { "1" } else { "0" } }
 
+// Whether a pattern is `_`, which looks at nothing.
+fn open0(p: ast.Pattern): Bool {
+  match p.node {
+    ast.WildPat => true,
+    _ => false,
+  }
+}
+
 fn localGet(local: Bytes, t: ast.Type): Bytes {
   let g = "(local.get " ++ local ++ ")"
   if isRef(t) { "(ref.as_non_null " ++ g ++ ")" } else { g }
@@ -1186,6 +1194,19 @@ extend Code {
       ast.BoolPat(value) => {
         out.push("(br_if " ++ next ++ " (i32.ne " ++ localGet(v, t) ++
           " (i32.const " ++ bit(value) ++ ")))")
+      }
+      ast.TuplePat(args) => {
+        // Each member that is looked at goes to a local of its own.
+        let fields = .em.recordFields(t)
+        for i in 0 ..< args.count {
+          let sub = args[i]
+          if open0(sub) { continue }
+          let tmp = .temp(fields[i].ty)
+          out.push("(local.set " ++ tmp ++ " (struct.get " ++
+            .em.heapType(t) ++ " " ++ i.text() ++ " " ++ localGet(v, t) ++
+            "))")
+          for x in .pattern(sub, tmp, fields[i].ty, next) { out.push(x) }
+        }
       }
       ast.CtorPat(args: args, ctor: ctor) => {
         let fields = .em.fieldTypes(t, ctor)

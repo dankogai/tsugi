@@ -2370,6 +2370,23 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           fail(p.pos, "boolean pattern cannot match " + showType(ty));
         }
         return;
+      case "tuple": {
+        const args = p.args.map(fresh);
+        const want: Type = {
+          k: "adt",
+          name: "core.Tuple" + args.length,
+          args,
+        };
+        if (!unify(ty, want)) {
+          fail(
+            p.pos,
+            "a pattern of " + args.length + " members cannot match " +
+              showType(ty),
+          );
+        }
+        for (const [n, a] of p.args.entries()) pattern(a, args[n], seen);
+        return;
+      }
       case "ctor": {
         const full = p.std ? "core." + p.name : standard(
           mod,
@@ -2438,9 +2455,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // below its top-level constructor is a binding or wildcard. Nested matches
   // that are exhaustive in a cleverer way need a catch-all arm for now.
   function exhaustive(pos: Pos, arms: Arm[], ty: Type) {
-    const open = (p: Pattern) => p.k === "wild" || p.k === "bind";
+    // A tuple of patterns that fit anything fits any tuple.
+    const open = (p: Pattern): boolean =>
+      p.k === "wild" || p.k === "bind" ||
+      (p.k === "tuple" && p.args.every(open));
     if (arms.some((a) => open(a.pat))) return;
-    if (ty.k === "adt") {
+    if (ty.k === "adt" && !isTupleName(ty.name)) {
       for (const c of info.adts.get(ty.name)!.ctors) {
         const covered = arms.some((a) =>
           a.pat.k === "ctor" && a.pat.ctor === c.name && a.pat.args.every(open)

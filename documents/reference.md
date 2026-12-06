@@ -284,7 +284,9 @@ members or more, and at most eight.
   ordered by its first member, then its second, and so on.
 - A tuple is a reference, as a struct is. Since it cannot be changed,
   that cannot be observed.
-- There is no pattern for a tuple in `match` or `if let` yet.
+- `(p, q)` is a [pattern](#patterns) for a tuple in `match` and `if let`.
+  In `for (a, b) in xs` the parentheses hold names, `_` and parentheses
+  again, as after `let`.
 
 ### Type aliases
 
@@ -624,6 +626,7 @@ however they are written.
 | `match e { pattern => expr, ... }`     | the first arm whose pattern fits                             |
 | `while c { body }`                     | no value; repeats while `c` holds                            |
 | `for x in xs { body }`                 | no value; `x` is each item of an `Array` or `Bytes` in turn  |
+| `for (a, b) in xs { body }`            | no value; `a` and `b` are the members of each tuple in turn  |
 | `for i in a ..< b { body }`            | no value; `i` is each `Int64` from `a` up to but not `b`     |
 | `for i in a ... b { body }`            | the same, including `b`                                      |
 | `name: while ...` `name: for ...`      | a loop with a name                                           |
@@ -672,6 +675,8 @@ the comma after it.
 | `name`                | anything, and binds it                                    |
 | `42` `-1`             | that `Int64`                                              |
 | `true` `false`        | that `Bool`                                               |
+| `(p, q)`              | a tuple, if its members fit the sub-patterns              |
+| `( p )`               | what `p` fits                                             |
 | `Ctor` `Ctor(p, q)`   | that constructor, if its fields fit the sub-patterns      |
 | `Ctor(field: p)`      | that constructor, if the named fields fit; others are not looked at |
 | `module.Ctor(p)`      | a constructor of an imported module                       |
@@ -681,10 +686,16 @@ all constructors of a type, or both `true` and `false`, cover everything, but
 only when what is inside each constructor pattern is a name or `_`. Anything
 subtler needs a final catch-all arm. Arms are tried in order.
 
+A tuple pattern whose members are all names, `_` or such tuple patterns
+fits every tuple, so it is a catch-all, and it counts as a name inside a
+constructor pattern: `Some((a, b))` and `None` cover an optional tuple.
+Any other `match` on a tuple needs a catch-all arm.
+
 A constructor with named fields can also be matched with a pattern for each
 field in the order declared, or as `Ctor` alone, which looks at none.
 
-There are no patterns for floats, `Bytes`, arrays or structs; a value of type
+There are no patterns for floats, `Bytes`, arrays or structs, and a tuple
+pattern has no names for its members; a value of type
 `Bytes` cannot be matched on at all.
 
 ## Function values

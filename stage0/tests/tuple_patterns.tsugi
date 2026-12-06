@@ -1,0 +1,59 @@
+// Patterns for tuples, in `match`, `if let` and `for`.
+union Shape { Dot, Box(I64, I64) }
+
+fn describe(p: (I64, I64)): Bytes {
+  match p {
+    (0, 0) => "origin",
+    (x, 0) => "on x at " ++ x.text(),
+    (0, y) => "on y at " ++ y.text(),
+    (_, _) => "elsewhere",
+  }
+}
+
+fn both(a: I64?, b: I64?): I64 {
+  match (a, b) {
+    (Some(x), Some(y)) => x + y,
+    (Some(x), None) => x,
+    (None, Some(y)) => y,
+    _ => 0,
+  }
+}
+
+fn area(s: (Bytes, Shape)): I64 {
+  match s {
+    (_, Dot) => 0,
+    (_, Box(w, h)) => w * h,
+    _ => -1,
+  }
+}
+
+fn main() {
+  say(describe((0, 0)))
+  say(describe((3, 0)))
+  say(describe((0, 4)))
+  say(describe((1, 1)))
+  say(both(Some(1), Some(2)))
+  say(both(None, Some(2)))
+  say(both(None, None))
+  say(area(("a", Box(2, 3))))
+  let t = (1, (true, "deep"))
+  match t {
+    (n, (true, text)) => say(text ++ n.text()),
+    (_, _) => say("no"),
+  }
+  if let (a, b) = (10, 20) { say(a + b) }
+  let maybe: (I64, Bytes)? = Some((7, "seven"))
+  if let Some((n, name)) = maybe { say(name ++ "=" ++ n.text()) }
+  match maybe {
+    Some((n, _)) => say(n),
+    None => say("none"),
+  }
+  let pairs = [("a", 1), ("b", 2)]
+  var total = 0
+  for (name, n) in pairs {
+    say(name)
+    total += n
+  }
+  say(total)
+  for ((a, b), _) in [((1, 2), "x"), ((3, 4), "y")] { say(a * b) }
+}

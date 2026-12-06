@@ -1,0 +1,1 @@
+err_tuple_pattern_cover.tsugi:2:3: error: `match` on (Int64, Int64) needs a catch-all arm

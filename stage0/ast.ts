@@ -165,6 +165,8 @@ export type Pattern =
   | { k: "bind"; pos: Pos; name: string; local?: string }
   | { k: "int"; pos: Pos; text: string }
   | { k: "bool"; pos: Pos; value: boolean }
+  // `(p, q)`: a tuple whose members fit the patterns
+  | { k: "tuple"; pos: Pos; args: Pattern[] }
   // mod: the module written before the name, as in `shapes.Circle(r)`
   // ctor: the constructor's full name (set by the checker)
   | {

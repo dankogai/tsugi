@@ -115,6 +115,10 @@ fn pattern(p: ast.Pattern, depth: I64, label: Bytes) {
     ast.BoolPat(value) => {
       line(depth, label ++ "bool" ++ pos ++ " " ++ value.text())
     }
+    ast.TuplePat(args) => {
+      line(depth, label ++ "tuple" ++ pos)
+      for a in args { pattern(a, depth + 1, "") }
+    }
     ast.CtorPat(name, mod, args, labels, std, adt, ctor) => {
       let mark = if std { " std" } else { "" }
       line(depth, label ++ "ctor" ++ pos ++ " " ++ path(mod, name) ++ mark ++

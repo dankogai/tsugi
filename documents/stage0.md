@@ -220,7 +220,10 @@ unification does not look, and `t.name` is turned into the field at
 that place. `let (a, b) = e` and `(a, b) = e` are written out by the
 parser as a hidden variable for `e` and a `let` or an assignment for
 each member; the hidden `let` is marked with the number of members,
-which the checker holds the value to.
+which the checker holds the value to. `for (a, b) in xs` is a `for` over
+a hidden variable whose body begins with that `let`. A tuple pattern is
+a node of its own, which the emitter matches by reading each member that
+is looked at into a local and matching that.
 
 **Making a struct.** `Point(3, 4)` reaches the checker as what the parser
 makes of any upper-case name with arguments, a constructor node, which

@@ -252,6 +252,8 @@ union PatternNode {
   BindPat(name: Bytes, local: Bytes = ""),
   IntPat(text: Bytes),
   BoolPat(value: Bool),
+  // `(p, q)`: a tuple whose members fit the patterns.
+  TuplePat(args: [Pattern]),
   // `labels` is empty, or names the field each argument is for, as in
   // `Ctor(name: pattern)`. `std` marks the standard `Some`, whatever the
   // file may call its own.

@@ -1084,6 +1084,41 @@ extend Parser {
         label: label,
       ))
     }
+    if .isKw("for") && .opAt(.i + 1, "(") {
+      // `for (a, b) in pairs` names the members of each element: a hidden
+      // variable is the element, and the body begins by naming them.
+      .i += 1
+      let members = .names()
+      let name = "%t" ++ .temps.text()
+      .temps += 1
+      .kw("in")
+      let iter = .expr()
+      let through = .isOp("...")
+      let to = if .accept("..<") || .accept("...") {
+        Some(.expr())
+      } else {
+        None
+      }
+      let body = .block()
+      let first: [ast.Stmt] = []
+      let each = expression(members.pos, ast.VarExpr(name: name))
+      .letTuple(members, each, None, false, first)
+      match body.node {
+        ast.BlockExpr(stmts, tail) => {
+          body.node = ast.BlockExpr(stmts: first ++ stmts, tail: tail)
+        }
+        _ => {}
+      }
+      return expression(pos, ast.ForExpr(
+        name: name,
+        namePos: members.pos,
+        iter: iter,
+        to: to,
+        through: through,
+        body: body,
+        label: label,
+      ))
+    }
     if .isKw("for") {
       .i += 1
       let name = .expect(lexer.Lower, "a variable name")
@@ -1322,6 +1357,13 @@ extend Parser {
       .i += 1
       let value = t.text == "true"
       return ast.Pattern { pos: pos, node: ast.BoolPat(value: value) }
+    }
+    if .isOp("(") {
+      // One pattern in parentheses, or those of a tuple's members.
+      let args = .list("(", ")", .pattern)
+      if args.count == 1 { return args[0] }
+      tupleShape(pos, args.count, [])
+      return ast.Pattern { pos: pos, node: ast.TuplePat(args: args) }
     }
     ast.failAs(pos, "expected a pattern, found " ++ describe(t))
   }

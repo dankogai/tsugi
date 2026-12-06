@@ -1,0 +1,5 @@
+fn main() {
+  match 5 {
+    (a, b) => say(a),
+  }
+}

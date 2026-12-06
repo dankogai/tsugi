@@ -1000,11 +1000,12 @@ fn jumps(e: ast.Expr): Bool {
   }
 }
 
-// A pattern that fits anything.
+// A pattern that fits anything. A tuple of such fits any tuple.
 fn open(p: ast.Pattern): Bool {
   match p.node {
     ast.WildPat => true,
     ast.BindPat => true,
+    ast.TuplePat(args) => allOpen(args),
     _ => false,
   }
 }
@@ -3002,6 +3003,21 @@ extend Checker {
           ast.fail(p.pos, "boolean pattern cannot match " ++ ast.showType(ty))
         }
       }
+      ast.TuplePat(given) => {
+        let args = freshAll(given.count)
+        let want = ast.AdtTy(
+          name: "core.Tuple" ++ given.count.text(),
+          args: args,
+        )
+        if !unify(ty, want) {
+          ast.fail(
+            p.pos,
+            "a pattern of " ++ given.count.text() ++
+              " members cannot match " ++ ast.showType(ty),
+          )
+        }
+        for n in 0 ..< given.count { .pattern(given[n], args[n], seen) }
+      }
       ast.CtorPat(name: name, mod: q, args: given, labels: labels, std: std) =>
       {
         let info = .info
@@ -3087,8 +3103,15 @@ extend Checker {
     for a in arms {
       if open(a.pat) { return }
     }
+    let tuple = ast.isTuple(ty)
     match ty {
       ast.AdtTy(name, _, _) => {
+        if tuple {
+          ast.fail(
+            pos,
+            "`match` on " ++ ast.showType(ty) ++ " needs a catch-all arm",
+          )
+        }
         for c in ast.sure(.info.adts[name]).ctors {
           var covered = false
           for a in arms {

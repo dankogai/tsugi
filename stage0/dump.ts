@@ -95,6 +95,10 @@ export function dump(program: Program): string {
         return line(depth, head + " " + p.text);
       case "bool":
         return line(depth, head + " " + p.value);
+      case "tuple":
+        line(depth, head);
+        for (const a of p.args) pattern(a, depth + 1, "");
+        return;
       case "ctor": {
         const std = p.std ? " std" : "";
         const labels = p.labels ? " labels=" + p.labels.join(",") : "";

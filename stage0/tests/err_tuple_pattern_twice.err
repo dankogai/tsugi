@@ -1,0 +1,1 @@
+err_tuple_pattern_twice.tsugi:3:9: error: `a` is bound twice in one pattern

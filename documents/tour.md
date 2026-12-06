@@ -966,6 +966,10 @@ nothing.txt: cannot read
 ```
 
 - `input()` is everything left on standard input, as `Bytes`.
+- `readLine()` is the next line of it, as a `Bytes?` without the newline,
+  and `None` once there is no more. It waits for that line only, so a
+  program can answer each line as it comes:
+  `while true { if let line = readLine() { print(line) } else { break } }`.
 - `args()` is the command line as a `[Bytes]`, without the program's
   own name.
 - `readFile(path)` is an `Bytes?`: `Some(contents)`, or `None` if

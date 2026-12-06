@@ -200,6 +200,10 @@ and `print` writes what `text` of `Printable` returns.
 
 - It is what a compiler, a filter or a test wants, and it needs no notion of
   an open file, a buffer or a position in the language.
+- The one exception is `readLine()`, for a program that answers what it
+  is told and so cannot wait for input to end. It still needs none of
+  those notions: what it has read ahead is kept in `core`, out of sight,
+  and `input()` gives it back with the rest.
 - A file that cannot be read is not a mistake in the program, so it does not
   trap: `readFile` returns an `Option`, and the program must say what
   happens when it is `None`.

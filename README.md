@@ -238,7 +238,8 @@ and runs every golden test in `stage0/tests`.
   can then use `x.text()` and `T::zero()`. An extension for a generic type
   covers all its arguments, `extend List<T: Printable>: Printable`. Which
   extension runs is chosen at compile time
-- input: `input()` is all of standard input, `args()` the command line as
+- input: `input()` is all of standard input, `readLine()` its next line as
+  a `Bytes?`, `args()` the command line as
   a `[Bytes]`, and `readFile(path)` the contents of a file as an
   `Bytes?`, where `union Option<T> { None, Some(T) }` is a standard
   type. `deno task tsugi0 run FILE.tsugi ARG...` passes arguments on
@@ -273,7 +274,6 @@ and runs every golden test in `stage0/tests`.
 
 ### Not yet
 
-- reading input a line at a time (`input().lines()` reads it all first)
 - `Unit` as a type argument, so a lambda that returns nothing cannot be
   passed where `fn(A): B` is expected; take `fn(A)` instead
 - recursive lambdas (a `let` cannot refer to itself)

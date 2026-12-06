@@ -1,0 +1,29 @@
+// Standard input, a line at a time.
+
+fn main() {
+  // A line comes without its newline, or the carriage return before it.
+  print(readLine())
+  print(readLine())
+  if let line = readLine() { print(line.count) }
+
+  var n = 0
+  var sum = 0
+  while true {
+    if let line = readLine() {
+      if line == "end" { break }
+      n += 1
+      sum += line.count
+    } else {
+      break
+    }
+  }
+  print(n)
+  print(sum)
+
+  // `input` is everything that is left, and after it there is nothing.
+  let rest = input()
+  print(rest.count)
+  print(rest.lines())
+  print(readLine())
+  print(input().count)
+}

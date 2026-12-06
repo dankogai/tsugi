@@ -16,8 +16,6 @@ golden tests there. What is left before stage0 can go:
 - **Moving house.** `core.tsugi`, the runtime prelude and the golden tests
   live in `stage0/`, and the files made from them are made by a Deno
   script. They move to the compiler, and the comparisons with stage0 end.
-- **Reading a line at a time**, for programs that talk to someone.
-  `input().lines()` only works once input has ended.
 
 ## Language
 

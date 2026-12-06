@@ -631,6 +631,7 @@ Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
 | Function          | Result           | Does                                                              |
 | ----------------- | ---------------- | ----------------------------------------------------------------- |
 | `input()`         | `Bytes`          | reads standard input to its end; what had not been read before    |
+| `readLine()`      | `Bytes?`         | the next line of standard input, or `None` when there is no more  |
 | `args()`          | `[Bytes]`   | the command line, without the program's name                      |
 | `readFile(path)` | `Bytes?`  | the whole file at `path` (a `Bytes`), or `None` if it cannot be read |
 | `writeFile(path, data)` | `Bool`    | makes the file at `path` hold exactly `data`, creating or replacing it; `false` if it cannot |
@@ -640,7 +641,10 @@ Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
 | `ewrite(x)`       | nothing          | as `eprint(x)`, without the newline                               |
 
 - `input()` returns when input ends, so a second call gives empty `Bytes`.
-  There is no reading line by line; `input().lines()` splits it afterwards.
+- `readLine()` returns as soon as a line has come. The line is without its
+  newline and without a carriage return before that, as the lines of
+  `text.lines()` are; the last line need not end in a newline. The two can
+  be mixed: `input()` gives what `readLine()` has not yet given.
 - A WASI program has no directory of its own: the host opens some for it,
   each under a name, as `wasmtime run --dir . --dir .. --dir /tmp` opens
   three. A path belongs to the directory whose name it begins with, the

@@ -181,6 +181,25 @@ export const RUNTIME_FUNCS = `
       (local.get $buf) (i32.const 0) (local.get $len))
     (ref.as_non_null (local.get $next)))
 
+  ;; One read from a descriptor: what the host has ready, 32768 bytes at
+  ;; most. That is nothing at the end of input, or if reading failed.
+  (func $%rt.readSome (param $fd i64) (result (ref $Bytes))
+    (local $r (ref null $Bytes)) (local $k i32) (local $i i32)
+    (i32.store (i32.const 0) (i32.const 16))
+    (i32.store (i32.const 4) (i32.const 32768))
+    (if (i32.eqz (call $%wasi.fd_read (i32.wrap_i64 (local.get $fd))
+          (i32.const 0) (i32.const 1) (i32.const 8)))
+      (then (local.set $k (i32.load (i32.const 8)))))
+    (local.set $r (array.new_default $Bytes (local.get $k)))
+    (block $copied
+      (loop $copy
+        (br_if $copied (i32.ge_u (local.get $i) (local.get $k)))
+        (array.set $Bytes (local.get $r) (local.get $i)
+          (i32.load8_u (i32.add (i32.const 16) (local.get $i))))
+        (local.set $i (i32.add (local.get $i) (i32.const 1)))
+        (br $copy)))
+    (ref.as_non_null (local.get $r)))
+
   (func $%rt.readOk (result i32)
     (i32.eqz (global.get $%rt.failed)))
 

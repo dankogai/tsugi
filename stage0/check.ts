@@ -282,6 +282,7 @@ function standard(
 const STANDARD_FNS = [
   "print",
   "input",
+  "readLine",
   "args",
   "readFile",
   "writeFile",
@@ -295,6 +296,7 @@ const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   floatBits: { params: [FLOAT], ret: INT },
   floatHex: { params: [FLOAT], ret: BYTES },
   readFd: { params: [INT], ret: BYTES },
+  readSome: { params: [INT], ret: BYTES },
   readOk: { params: [], ret: BOOL },
   open: { params: [BYTES], ret: INT },
   close: { params: [INT], ret: BOOL },

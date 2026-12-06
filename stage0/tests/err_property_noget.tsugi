@@ -1,0 +1,5 @@
+struct Box { w: I64 }
+trait Sized { var .size: I64 }
+trait Seen { let .seen: I64 }
+extend Box { var .size: I64 { set { .w = newValue } } }
+fn main() {}

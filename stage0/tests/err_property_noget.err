@@ -1,0 +1,1 @@
+err_property_noget.tsugi:4:53: error: a `var` property needs a `get`

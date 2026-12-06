@@ -1,0 +1,92 @@
+// `var .name: Type { get { ... } set { ... } }`: a property that can be
+// assigned to as well as read.
+struct Celsius { degrees: F64 }
+
+extend Celsius {
+  var .fahrenheit: F64 {
+    get { .degrees * 1.8 + 32.0 }
+    set { .degrees = (newValue - 32.0) / 1.8 }
+  }
+
+  // Inside the type, `.name = value` sets it too.
+  fn freeze(self) { .fahrenheit = 32.0 }
+}
+
+trait Sized {
+  var .size: I64
+}
+
+trait Seen {
+  let .seen: I64
+}
+
+struct Box { w: I64, log: [I64] }
+
+// `set` may come first.
+extend Box: Sized {
+  var .size: I64 {
+    set {
+      .log.push(newValue)
+      .w = newValue
+    }
+    get { .w }
+  }
+}
+
+// A trait that only reads a property is content with one that has a `set`.
+extend Box: Seen {
+  var .seen: I64 {
+    get { .log.count }
+    set { .log = array(newValue, fn(i) { i }) }
+  }
+}
+
+fn grow<T: Sized>(x: T) {
+  x.size = x.size + 1
+  x.size += 10
+}
+
+fn seen<T: Seen>(x: T): I64 { x.seen }
+
+struct Pair { left: Box, right: Box }
+
+extend Array<T> {
+  var .last: T {
+    get { self[.count - 1] }
+    set { self[.count - 1] = newValue }
+  }
+}
+
+fn main() {
+  let c = Celsius(100.0)
+  say(c.fahrenheit)
+  c.fahrenheit = 32.0
+  say(c.degrees)
+  c.fahrenheit += 18.0
+  say(c.degrees)
+  c.degrees = 37.0
+  c.freeze()
+  say(c.degrees)
+
+  let b = Box(1, [])
+  grow(b)
+  say(b.size)
+  say(b.log)
+  say(seen(b))
+  b.seen = 4
+  say(b.log)
+
+  // Through other members and elements.
+  let p = Pair(Box(1, []), Box(2, []))
+  p.right.size = 20
+  p.left.size *= 7
+  say(p.left.w + p.right.w)
+  let boxes = [Box(1, []), Box(2, [])]
+  boxes[1].size = 9
+  say(boxes[1].w)
+
+  let xs = [1, 2, 3]
+  xs.last = 30
+  xs.last += 3
+  say(xs)
+}

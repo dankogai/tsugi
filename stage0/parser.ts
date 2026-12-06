@@ -350,19 +350,49 @@ export function parse(toks: Tok[], modName: string): Program {
   // extension: a property of every value of the type, worked out each
   // time it is read. It is a function of `self` that is called without
   // being written as a call.
-  function propDecl(): FnDecl {
+  //
+  // `var .name: Type { get { ... } set { ... } }` can be assigned to as
+  // well: `value.name = x` runs `set` with `x` as `newValue`. The setter
+  // is a second function, named `name=`.
+  function propDecl(): FnDecl[] {
+    const settable = toks[i].text === "var";
     const self = selfParam(toks[i++].pos);
     op(".");
     const name = expect("lower", undefined, "a property name");
     op(":");
     const ret = typeExpr();
-    let body: Expr;
-    if (accept("=")) {
+    let body: Expr | undefined;
+    let setter: Expr | undefined;
+    if (settable) {
+      op("{");
+      while (!at("op", "}")) {
+        const t = toks[i];
+        if (at("lower", "get")) {
+          if (body !== undefined) fail(t.pos, "`get` is written twice");
+          i++;
+          body = block();
+        } else if (at("lower", "set")) {
+          if (setter !== undefined) fail(t.pos, "`set` is written twice");
+          i++;
+          setter = block();
+        } else fail(t.pos, "expected `get` or `set`");
+      }
+      const close = toks[i].pos;
+      op("}");
+      if (body === undefined) fail(close, "a `var` property needs a `get`");
+      if (setter === undefined) {
+        fail(
+          close,
+          "a `var` property needs a `set`: declare it with `let` if it " +
+            "has none",
+        );
+      }
+    } else if (accept("=")) {
       const value = expr();
       end();
       body = { k: "block", pos: value.pos, stmts: [], tail: value };
     } else body = block();
-    return {
+    const made: FnDecl[] = [{
       name: qualify(modName, name.text),
       short: name.text,
       mod,
@@ -370,10 +400,23 @@ export function parse(toks: Tok[], modName: string): Program {
       tparams: [],
       params: [self],
       ret,
-      body,
+      body: body!,
       self: true,
       prop: true,
-    };
+    }];
+    if (setter !== undefined) {
+      made.push({
+        name: qualify(modName, name.text + "="),
+        short: name.text + "=",
+        mod,
+        pos: name.pos,
+        tparams: [],
+        params: [self, { name: "newValue", pos: name.pos, ty: ret }],
+        body: setter,
+        self: true,
+      });
+    }
+    return made;
   }
 
   function hasSelf(ps: Param[]): boolean {
@@ -387,8 +430,10 @@ export function parse(toks: Tok[], modName: string): Program {
     const methods: MethodSig[] = [];
     op("{");
     while (!at("op", "}")) {
-      if (at("kw", "let")) {
-        // `let .name: Type` asks for a property of that name.
+      if (at("kw", "let") || at("kw", "var")) {
+        // `let .name: Type` asks for a property of that name, and
+        // `var .name: Type` for one that can be assigned to as well.
+        const settable = toks[i].text === "var";
         const self = selfParam(toks[i++].pos);
         op(".");
         const m = expect("lower", undefined, "a property name");
@@ -403,6 +448,14 @@ export function parse(toks: Tok[], modName: string): Program {
           self: true,
           prop: true,
         });
+        if (settable) {
+          methods.push({
+            name: m.text + "=",
+            pos: m.pos,
+            params: [self, { name: "newValue", pos: m.pos, ty: ret }],
+            self: true,
+          });
+        }
         continue;
       }
       expect("kw", "fn", "`fn`");
@@ -449,9 +502,10 @@ export function parse(toks: Tok[], modName: string): Program {
     op("{");
     while (!at("op", "}")) {
       if (
-        at("kw", "let") && toks[i + 1].k === "op" && toks[i + 1].text === "."
+        (at("kw", "let") || at("kw", "var")) && toks[i + 1].k === "op" &&
+        toks[i + 1].text === "."
       ) {
-        methods.push(propDecl());
+        methods.push(...propDecl());
       } else if (at("kw", "let") || at("kw", "var")) {
         if (trait !== undefined) {
           fail(toks[i].pos, "an extension for a trait holds only functions");

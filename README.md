@@ -214,8 +214,10 @@ and runs every golden test in `stage0/tests`.
   Inside, `.x` is short for `self.x`, `::origin` for `Self::origin`, and
   `Self` is the type
 - properties: `let .norm: I64 { .x * .x + .y * .y }` in an extension is
-  worked out at each read, `p.norm`, and cannot be assigned to. A trait
-  can ask for one: `trait Hashable { let .hashValue: I64 }`
+  worked out at each read, `p.norm`, and cannot be assigned to.
+  `var .name: T { get { ... } set { ... } }` can be: `p.name = x` runs
+  `set` with `x` as `newValue`. A trait can ask for either:
+  `trait Hashable { let .hashValue: I64 }`
 - `===` and `!==`, identical and not, for any type, as JavaScript's
   `Object.is`: numbers bit for bit (`F64::zero !== -F64::zero`,
   `F64::nan === F64::nan`), anything else when it is the same object

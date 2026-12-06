@@ -1,0 +1,1 @@
+err_property_assign_type.tsugi:6:12: error: assigned value must be Int64, found Bytes

@@ -915,7 +915,13 @@ fn declareImpl(program: ast.Program, info: Info, d: ast.ImplDecl) {
     var wanted: FnSig? = None
     if let t = forTrait {
       wanted = info.fns[t ++ "::" ++ m.short]
-      if !present(wanted) {
+      // A property the trait only reads may still have a `set`.
+      var extra = false
+      if m.short.endsWith("=") {
+        let read = t ++ "::" ++ m.short.slice(0, m.short.count - 1)
+        if let f = info.fns[read] { extra = f.prop }
+      }
+      if !present(wanted) && !extra {
         ast.fail(
           m.pos,
           "`" ++ written ++ "` has no function `" ++ m.short ++ "`",
@@ -996,6 +1002,13 @@ fn declareImpl(program: ast.Program, info: Info, d: ast.ImplDecl) {
   selfType = None
   if let made = impl {
     for name in ast.sure(info.traits[made.forTrait]).methods {
+      if !made.methods.has(name) && name.endsWith("=") {
+        ast.fail(
+          d.pos,
+          "`" ++ name.slice(0, name.count - 1) ++
+            "` must be a `var` with a `set` to implement `" ++ written ++ "`",
+        )
+      }
       if !made.methods.has(name) {
         ast.fail(
           d.pos,
@@ -1291,6 +1304,8 @@ extend Checker {
     for i in 0 ..< es.count {
       let role = if i < skip {
         "the value before the dot"
+      } else if what.endsWith("=`") {
+        "assigned value"
       } else {
         "argument " ++ (i + 1 - skip).text() ++ " of " ++ what
       }
@@ -1557,8 +1572,23 @@ extend Checker {
     h ++ "::" ++ m
   }
 
-  // How many arguments the function `m` of a value of type `t` takes after
-  // the value itself, or -1 if the type has no such function.
+  // Whether the property `m` of a value of type `t` has a `set`.
+  fn settable(self, t: ast.Type, m: Bytes): Bool {
+    match t {
+      ast.ParamTy(name) => {
+        for b in .boundsFor(name) {
+          if present(.onValue(b ++ "::" ++ m ++ "=")) { return true }
+        }
+        return false
+      }
+      _ => {}
+    }
+    if let h = ast.typeHead(t) {
+      return present(.onValue(h ++ "::" ++ m ++ "="))
+    }
+    false
+  }
+
   // Whether `m` of a value of type `t` is a property.
   fn isProperty(self, t: ast.Type, m: Bytes): Bool {
     match t {
@@ -3207,6 +3237,17 @@ extend Checker {
             namePos,
             "`" ++ count ++ "` cannot be assigned to; use `push` and `pop`",
           )
+        }
+        if !.hasField(t, name) && .isProperty(t, name) &&
+          .settable(t, name) {
+          // Assigning to a `var` property calls its `set`.
+          let callee = ast.Expr {
+            pos: target.pos,
+            node: ast.FieldExpr(e: base, name: name ++ "=", namePos: namePos),
+          }
+          e.node = ast.CallExpr(callee: callee, args: [value], reads: true)
+          .call(e, callee, [value], true)
+          return
         }
         if (isFloat(t) && ast.has(floatParts, name)) ||
           (!.hasField(t, name) && .isProperty(t, name)) {

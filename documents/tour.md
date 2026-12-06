@@ -670,6 +670,33 @@ goes for its functions too, so `.plus(other)` is `self.plus(other)`.
 Likewise a name that starts with `::` belongs to the type: `::origin` is
 `Point::origin` here.
 
+A property declared with `var` can be assigned to as well. It says how to
+`get` its value and what to do when one is `set`, which arrives as
+`newValue`:
+
+```tsugi
+struct Celsius { degrees: F64 }
+
+extend Celsius {
+  var .fahrenheit: F64 {
+    get { .degrees * 1.8 + 32.0 }
+    set { .degrees = (newValue - 32.0) / 1.8 }
+  }
+}
+
+fn main() {
+  let c = Celsius(100.0)
+  say(c.fahrenheit)
+  c.fahrenheit = 50.0
+  say(c.degrees)
+}
+```
+
+```text
+212
+10
+```
+
 Any type can be extended, the built-in ones included, and as often as you
 like. For a generic type the extension is generic too:
 

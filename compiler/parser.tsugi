@@ -445,8 +445,10 @@ extend Parser {
     let methods: [ast.MethodSig] = []
     .op("{")
     while !.isOp("}") {
-      if .isKw("let") {
-        // `let .name: Type` asks for a property of that name.
+      if .isKw("let") || .isKw("var") {
+        // `let .name: Type` asks for a property of that name, and
+        // `var .name: Type` for one that can be assigned to as well.
+        let settable = .tok().text == "var"
         let own = selfParam(.next().pos)
         .op(".")
         let m = .expect(lexer.Lower, "a property name")
@@ -461,6 +463,16 @@ extend Parser {
           takesSelf: true,
           prop: true,
         })
+        if settable {
+          let value = ast.Param { name: "newValue", pos: m.pos, ty: ret }
+          methods.push(ast.MethodSig {
+            name: m.text ++ "=",
+            pos: m.pos,
+            params: [own, value],
+            ret: None,
+            takesSelf: true,
+          })
+        }
         continue
       }
       .kw("fn")
@@ -503,8 +515,9 @@ extend Parser {
     let globals: [ast.GlobalDecl] = []
     .op("{")
     while !.isOp("}") {
-      if .isKw("let") && .peek(1).kind == lexer.Op && .peek(1).text == "." {
-        methods.push(.propDecl())
+      if (.isKw("let") || .isKw("var")) && .peek(1).kind == lexer.Op &&
+        .peek(1).text == "." {
+        for m in .propDecl() { methods.push(m) }
       } else if .isKw("let") || .isKw("var") {
         if let t = forTrait {
           ast.fail(.tok().pos, "an extension for a trait holds only functions")
@@ -732,22 +745,60 @@ extend Parser {
   // extension: a property of every value of the type, worked out each time
   // it is read. It is a function of `self` that is called without being
   // written as a call.
-  fn propDecl(self): ast.FnDecl {
+  //
+  // `var .name: Type { get { ... } set { ... } }` can be assigned to as
+  // well: `value.name = x` runs `set` with `x` as `newValue`. The setter is
+  // a second function, named `name=`.
+  fn propDecl(self): [ast.FnDecl] {
+    let settable = .tok().text == "var"
     let own = selfParam(.next().pos)
     .op(".")
     let name = .expect(lexer.Lower, "a property name")
     .op(":")
     let ret = .typeExpr()
-    var made: ast.Expr? = None
-    if .accept("=") {
+    var getter: ast.Expr? = None
+    var setter: ast.Expr? = None
+    var hasGet = false
+    var hasSet = false
+    if settable {
+      .op("{")
+      while !.isOp("}") {
+        let t = .tok()
+        if t.kind == lexer.Lower && t.text == "get" {
+          if hasGet { ast.fail(t.pos, "`get` is written twice") }
+          .next()
+          getter = Some(.block())
+          hasGet = true
+        } else if t.kind == lexer.Lower && t.text == "set" {
+          if hasSet { ast.fail(t.pos, "`set` is written twice") }
+          .next()
+          setter = Some(.block())
+          hasSet = true
+        } else {
+          ast.fail(t.pos, "expected `get` or `set`")
+        }
+      }
+      let close = .tok().pos
+      .op("}")
+      if !hasGet {
+        ast.fail(close, "a `var` property needs a `get`")
+      }
+      if !hasSet {
+        ast.fail(
+          close,
+          "a `var` property needs a `set`: declare it with `let` if it " ++
+            "has none",
+        )
+      }
+    } else if .accept("=") {
       let value = .expr()
       .end()
-      made = Some(expression(
+      getter = Some(expression(
         value.pos,
         ast.BlockExpr(stmts: [], tail: Some(value)),
       ))
     }
-    ast.FnDecl {
+    let made = [ast.FnDecl {
       name: ast.qualify(.modName, name.text),
       short: name.text,
       mod: .mod,
@@ -755,10 +806,24 @@ extend Parser {
       tparams: [],
       params: [own],
       ret: Some(ret),
-      body: made ?? .block(),
+      body: getter ?? .block(),
       takesSelf: true,
       prop: true,
+    }]
+    if let body = setter {
+      made.push(ast.FnDecl {
+        name: ast.qualify(.modName, name.text ++ "="),
+        short: name.text ++ "=",
+        mod: .mod,
+        pos: name.pos,
+        tparams: [],
+        params: [own, ast.Param { name: "newValue", pos: name.pos, ty: ret }],
+        ret: None,
+        body: body,
+        takesSelf: true,
+      })
     }
+    made
   }
 
   // `let name = value` or `var name: Type = value`, in a block or at the

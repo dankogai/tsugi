@@ -265,7 +265,9 @@ reference to that function or variable. `slice`, `push` and `pop` on
 `Bytes` and arrays are the exception: they go to the emitter's helpers, and
 so does `value.count`, which is read like a field. A property,
 `let .name: Type { body }`, is a function of `self` marked as one, and
-reading `value.name` is rewritten into a call of it.
+reading `value.name` is rewritten into a call of it. A `var` property's
+`set` is a second function, `name=`, of `self` and `newValue`, and
+`value.name = x` is rewritten into a call of that.
 
 **Short forms.** Several things are rewritten before the emitter sees them.
 `try e` has to wait for the checker, which knows whether `e` is a `Result`

@@ -713,7 +713,10 @@ export function check(program: Program): Info {
         ? undefined
         : info.fns.get(trait + "::" + m.short);
       if (d.trait !== undefined) {
-        if (wanted === undefined) {
+        // A property the trait only reads may still have a `set`.
+        const extra = m.short.endsWith("=") &&
+          info.fns.get(trait + "::" + m.short.slice(0, -1))?.prop === true;
+        if (wanted === undefined && !extra) {
           fail(
             m.pos,
             "`" + d.trait.name + "` has no function `" + m.short + "`",
@@ -789,6 +792,13 @@ export function check(program: Program): Info {
     selfType = undefined;
     if (impl !== undefined && trait !== undefined && d.trait !== undefined) {
       for (const name of info.traits.get(trait)!.methods) {
+        if (!impl.methods.has(name) && name.endsWith("=")) {
+          fail(
+            d.pos,
+            "`" + name.slice(0, -1) + "` must be a `var` with a `set` to " +
+              "implement `" + d.trait.name + "`",
+          );
+        }
         if (!impl.methods.has(name)) {
           fail(
             d.pos,
@@ -1030,6 +1040,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         want[i],
         i < skip
           ? "the value before the dot"
+          : what.endsWith("=`")
+          ? "assigned value"
           : "argument " + (i + 1 - skip) + " of " + what,
       );
     }
@@ -1228,18 +1240,22 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return head + "::" + m;
   }
 
-  // Whether `m` of a value of type `t` is a property.
-  function isProperty(t: Type, m: string): boolean {
+  // The function `m` of a value of type `t`, if it has one.
+  function onValue(t: Type, m: string): FnSig | undefined {
     if (t.k === "param") {
       const i = sig.tparams.indexOf(t.name);
       for (const trait of i >= 0 ? sig.bounds[i] : []) {
         const f = info.fns.get(trait + "::" + m);
-        if (f?.self) return f.prop === true;
+        if (f?.self) return f;
       }
-      return false;
+      return undefined;
     }
     const head = typeHead(t);
-    return head !== undefined && info.fns.get(head + "::" + m)?.prop === true;
+    return head === undefined ? undefined : info.fns.get(head + "::" + m);
+  }
+  // Whether `m` of a value of type `t` is a property.
+  function isProperty(t: Type, m: string): boolean {
+    return onValue(t, m)?.prop === true;
   }
 
   // How many arguments the function `m` of a value of type `t` takes after
@@ -2549,6 +2565,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             info.adts.get(base.name)?.fields?.some((f) =>
               f.name === target.name
             );
+          if (
+            !stored && isProperty(base, target.name) &&
+            onValue(base, target.name + "=") !== undefined
+          ) {
+            // Assigning to a `var` property calls its `set`.
+            const callee: Expr = { ...target, name: target.name + "=" };
+            Object.assign(e, {
+              k: "call",
+              callee,
+              args: [e.value],
+              reads: true,
+            });
+            return exprInner(e, hint, drop);
+          }
           if (
             (isFloat(base) && FLOAT_PARTS.includes(target.name)) ||
             (!stored && isProperty(base, target.name))

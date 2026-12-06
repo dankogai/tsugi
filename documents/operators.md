@@ -230,7 +230,8 @@ ab
 
 `target op= value` is `target = target op value`, for `+` `-` `*` `/` `%` `++`
 `&` `|` `^` `<<` and `>>`. The target is written once but worked out twice, so
-an index such as `xs[next()]` calls `next` twice.
+an index such as `xs[next()]` calls `next` twice. Assigning to a
+[`var` property](reference.md#properties) runs its `set`.
 
 ## Reaching in
 

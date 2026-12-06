@@ -398,6 +398,7 @@ extend Type {
   fn name(param: Type, ...): Type { body }
   let .name: Type { body }
   let .name: Type = expr
+  var .name: Type { get { body } set { body } }
   let ::name = expr
   var ::name = expr
 }
@@ -420,7 +421,8 @@ given can be used everywhere without an import.
   Inside the function `.name` means `self.name`, for fields and functions
   alike. `self` cannot be assigned to.
 - A function without `self` belongs to the type: `Type::name(args)`.
-- `let .name: Type` is a [property](#properties) of each value.
+- `let .name: Type` and `var .name: Type` are [properties](#properties)
+  of each value.
 - `let ::name` and `var ::name` declare a variable that belongs to the
   type: `Type::name`. The `::` may be left out. It is a
   [top-level variable](#top-level-variables) in every other way, initialized
@@ -446,6 +448,10 @@ A struct's field that holds a function is called the same way,
 extend Type {
   let .name: Type { body }
   let .name: Type = expr
+  var .name: Type {
+    get { body }
+    set { body }
+  }
 }
 ```
 
@@ -455,11 +461,42 @@ read as a field is, `value.name`, and inside the type's own functions as
 
 - The type after the colon is required. The body is a function's body with
   `self` in scope; `= expr` is short for `{ expr }`.
-- A property is read-only: assigning to it is an error, and so is calling
-  it, `value.name()`.
-- Nothing is stored: the body runs at every read.
-- A property that can also be assigned to, `var .name` with `get` and
-  `set`, is not there yet.
+- A `let` property is read-only: assigning to it is an error.
+- A `var` property can be assigned to as well. It has a `get`, which is
+  the body that reads it, and a `set`, which runs when `value.name = x` is
+  written, with `x` as `newValue`. Both are required, in either order;
+  `newValue` has the property's type and cannot be assigned to.
+- `value.name += x` reads with `get` and then writes with `set`, as every
+  compound assignment does.
+- Calling a property, `value.name()`, is an error.
+- Nothing is stored: `get` runs at every read and `set` at every
+  assignment. What they keep, they keep in fields.
+
+```tsugi
+struct Celsius { degrees: F64 }
+
+extend Celsius {
+  var .fahrenheit: F64 {
+    get { .degrees * 1.8 + 32.0 }
+    set { .degrees = (newValue - 32.0) / 1.8 }
+  }
+}
+
+fn main() {
+  let c = Celsius(100.0)
+  say(c.fahrenheit)
+  c.fahrenheit = 32.0
+  say(c.degrees)
+  c.fahrenheit += 18.0
+  say(c.degrees)
+}
+```
+
+```text
+212
+0
+10
+```
 
 ### Traits
 
@@ -468,6 +505,7 @@ trait Name {
   fn name(self, param: Type, ...): Type
   fn name(param: Type, ...): Type
   let .name: Type
+  var .name: Type
   ...
 }
 ```
@@ -475,7 +513,8 @@ trait Name {
 A trait declares functions without bodies, with or without `self`, and
 properties without bodies. In their signatures `Self` stands for the type
 that implements the trait. A function does not stand in for a property,
-nor a property for a function.
+nor a property for a function. `var .name: Type` asks for a property
+with a `set`; `let .name: Type` is content with either kind.
 
 ```
 extend Type: Trait { fn name(...) ... { body } ... }

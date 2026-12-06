@@ -185,7 +185,7 @@ let typeOf<T>(x:T):Bytes { T.name }
 ```
 
 Inside brackets the first colon is a map's, so `[(A):R]` is the map
-`[A: R]`; an array of functions takes the extra parentheses. The
+`[A:R]`; an array of functions takes the extra parentheses. The
 parameters of a function type have no names.
 
 ## A name is the function

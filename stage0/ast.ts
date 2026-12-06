@@ -130,7 +130,7 @@ export function showType(t: Type): string {
         return (prune(t.args[0]).k === "fn" ? "(" + inner + ")" : inner) + "?";
       }
       if (t.name === "core.Map") {
-        return "[" + showType(t.args[0]) + ": " + showType(t.args[1]) + "]";
+        return "[" + showType(t.args[0]) + ":" + showType(t.args[1]) + "]";
       }
       if (isTupleName(t.name)) {
         return "(" + t.args.map(showType).join(", ") + ")";
@@ -149,7 +149,7 @@ export function showType(t: Type): string {
 
 // A type as written in source: `List<Int>` or `fn(Int, Int): Bool`. `std`
 // marks the standard type of that name, which is what the short forms
-// `T?`, `[T]` and `[K: V]` mean whatever else the file declares.
+// `T?`, `[T]` and `[K:V]` mean whatever else the file declares.
 export type TypeExpr =
   | {
     k: "name";

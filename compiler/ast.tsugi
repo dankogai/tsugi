@@ -123,7 +123,7 @@ let isMeta(t:Type):Bool {
 }
 
 // Replaces type parameters by what `env` has for them.
-let subst(t:Type, env:[Bytes: Type]):Type {
+let subst(t:Type, env:[Bytes:Type]):Type {
   match prune(t) {
     .paramTy(name) => env[name] ?? .paramTy(name: name),
     .arrayTy(elem) => .arrayTy(elem: subst(elem, env)),
@@ -137,7 +137,7 @@ let subst(t:Type, env:[Bytes: Type]):Type {
   }
 }
 
-let substAll(ts:[Type], env:[Bytes: Type]):[Type] {
+let substAll(ts:[Type], env:[Bytes:Type]):[Type] {
   let out:[Type] = []
   for t in ts { out.push(subst(t, env)) }
   out
@@ -158,8 +158,8 @@ let isTuple(t:Type):Bool {
   }
 }
 
-let bind(params:[Bytes], args:[Type]):[Bytes: Type] {
-  let env:[Bytes: Type] = [:]
+let bind(params:[Bytes], args:[Type]):[Bytes:Type] {
+  let env:[Bytes:Type] = [:]
   for i in 0 ..< params.count { env[params[i]] = args[i] }
   env
 }
@@ -199,7 +199,7 @@ let showType(t:Type):Bytes {
         return if isFn(args[0]) { "(" ++ inner ++ ")?" } else { inner ++ "?" }
       }
       if name == "core.Map" {
-        return "[" ++ showType(args[0]) ++ ": " ++ showType(args[1]) ++ "]"
+        return "[" ++ showType(args[0]) ++ ":" ++ showType(args[1]) ++ "]"
       }
       if isTupleName(name) { return "(" ++ showTypes(args) ++ ")" }
       // The standard types are known by their bare names.
@@ -235,7 +235,7 @@ let typeHead(t:Type):Bytes? {
 
 // A type as written in source: `List<I64>` or `fn(I64, I64): Bool`. `mod` is
 // the module written before the name. `std` marks the standard type of that
-// name, which is what the short forms `T?` and `[K: V]` mean whatever else
+// name, which is what the short forms `T?` and `[K:V]` mean whatever else
 // the file declares.
 union TypeExpr {
   .namedType(

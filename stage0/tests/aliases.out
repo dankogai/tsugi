@@ -25,8 +25,8 @@ Bytes
 Unit
 [Int64]
 [[Bytes]]
-[Bytes: Int64]
-[Bytes: [Int64: Bool]]
+[Bytes:Int64]
+[Bytes:[Int64:Bool]]
 Tree
 Color
 shapes.Point
@@ -34,7 +34,7 @@ shapes.Point
 Int64
 Bytes
 [Int64]
-[Bytes: [Int64]]
+[Bytes:[Int64]]
 Int64?
 Pair<Bytes, Int64>
 (Int64):Int64

@@ -313,13 +313,13 @@ round-trip its own numbers cannot be trusted with them. See
   type beside it at once, and then every function has to choose between
   them. Growth is at the end only, by `push` and `pop`, which is what costs
   nothing extra.
-- `[K: V]` is the other collection: what JavaScript calls an object,
+- `[K:V]` is the other collection: what JavaScript calls an object,
   Python and Swift a dictionary. It is written with brackets and colons,
   `["a": 1]`, so that the two collections read as relatives.
 - `m[k]` is an `Option`. A missing key is not a mistake, so it does not trap,
   and it cannot be ignored either.
 - The three types met most often have short forms that look like their
-  values: `[T]` beside `[1, 2]`, `[K: V]` beside `["a": 1]`, and `T?` for a
+  values: `[T]` beside `[1, 2]`, `[K:V]` beside `["a": 1]`, and `T?` for a
   `T` that may be missing. They are spellings and nothing more: the types
   are still `Array`, `Map` and `Option`, declared and extended by name.
 - A map keeps its keys in the order they were set. Output that depends on a

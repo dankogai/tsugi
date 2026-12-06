@@ -199,7 +199,7 @@ and runs every golden test in `stage0/tests`.
   type, and until that exists text is just bytes
 - arrays: `[T]` (or `Array<T>`), written `[1, 2, 3]`, which grows at its end: `xs.push(x)`
   and `xs.pop()`
-- maps: `[K: V]` (or `Map<K, V>`), written `["a": 1, "b": 2]` or `[:]` when
+- maps: `[K:V]` (or `Map<K, V>`), written `["a": 1, "b": 2]` or `[:]` when
   empty. `m[k]` is an
   `V?`, `m[k] = v` sets a key, and there are `m.count`, `m.has(k)`,
   `m.remove(k)`, `m.keys()` and `m.values()`. Keys stay in the order they
@@ -353,7 +353,7 @@ and runs every golden test in `stage0/tests`.
   can be used wherever the type can; with type parameters,
   `typealias Try<T> = Result<T, Bytes>` names one type for each `T`
 - `Type.name` is the name of a type as `Bytes`: `I64.name` is `"Int64"`,
-  `[I64].name` is `"[Int64]"`, `[Bytes: I64].name` is `"[Bytes: Int64]"`,
+  `[I64].name` is `"[Int64]"`, `[Bytes:I64].name` is `"[Bytes:Int64]"`,
   `Pair<Bytes, I64>.name` is `"Pair<Bytes, Int64>"`, `I64?.name` is
   `"Int64?"`.
   It is the type's one name whatever it was asked by, so `Path.name` is

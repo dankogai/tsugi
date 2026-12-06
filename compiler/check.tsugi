@@ -71,7 +71,7 @@ struct ImplInfo {
   .tparams:[Bytes],
   .bounds:[[Bytes]],
   .args:[Bytes],
-  .methods:[Bytes: Bytes] = [:],
+  .methods:[Bytes:Bytes] = [:],
 }
 
 // A top-level `let` or `var`. `ready` is false until its initializer has
@@ -92,13 +92,13 @@ struct AliasInfo {
 }
 
 struct Info {
-  .adts:[Bytes: AdtInfo] = [:],
-  .aliases:[Bytes: AliasInfo] = [:],
-  .ctors:[Bytes: CtorInfo] = [:],
-  .fns:[Bytes: FnSig] = [:],
-  .globals:[Bytes: GlobalInfo] = [:],
-  .traits:[Bytes: TraitInfo] = [:],
-  .impls:[Bytes: ImplInfo] = [:],
+  .adts:[Bytes:AdtInfo] = [:],
+  .aliases:[Bytes:AliasInfo] = [:],
+  .ctors:[Bytes:CtorInfo] = [:],
+  .fns:[Bytes:FnSig] = [:],
+  .globals:[Bytes:GlobalInfo] = [:],
+  .traits:[Bytes:TraitInfo] = [:],
+  .impls:[Bytes:ImplInfo] = [:],
 }
 
 let implKey(forTrait:Bytes, head:Bytes):Bytes { forTrait ++ " for " ++ head }
@@ -110,7 +110,7 @@ var selfType:ast.Type? = nil
 // parameters and locals, 1 inside a lambda, 2 inside a lambda in a lambda.
 struct Binding { .local:Bytes, .ty:ast.Type, .level:I64, .mut:Bool }
 
-struct Scope { .level:I64, .vars:[Bytes: Binding] = [:] }
+struct Scope { .level:I64, .vars:[Bytes:Binding] = [:] }
 
 // `String` is held back for a Unicode-aware string type that does not exist
 // yet; until then text is `Bytes`.
@@ -382,7 +382,7 @@ let standardFns = [
 // What core.tsugi alone may call: functions of the hand-written runtime.
 struct Intrinsic { .params:[ast.Type], .ret:ast.Type }
 
-let intrinsics:[Bytes: Intrinsic] = [
+let intrinsics:[Bytes:Intrinsic] = [
   "floatBits": Intrinsic { params: [.floatTy], ret: .intTy },
   "floatBits32": Intrinsic { params: [.float32Ty], ret: .intTy },
   "floatHex": Intrinsic { params: [.floatTy], ret: .bytesTy },
@@ -1180,9 +1180,9 @@ struct Checker {
   .scopes:[Scope],
   .loops:[[Bytes]],
   .duties:[Duty] = [],
-  .used:[Bytes: I64] = [:],
+  .used:[Bytes:I64] = [:],
   .typed:[ast.Expr] = [],
-  .capturing:[[Bytes: Binding]] = [],
+  .capturing:[[Bytes:Binding]] = [],
   // The type of each of those lambdas, which is what `$` is inside it.
   .selves:[ast.Type] = [],
   .lambdaCount:I64 = 0,
@@ -1213,7 +1213,7 @@ extend Checker {
         ast.fail(
           pos,
           "`" ++ name ++ "` is not known to implement `" ++ shown ++
-            "`; declare it `" ++ name ++ ": " ++ shown ++ "`",
+            "`; declare it `" ++ name ++ ":" ++ shown ++ "`",
         )
       }
       _ => {}
@@ -2181,7 +2181,7 @@ extend Checker {
   }
 
   // The type that `e` is, if it is one written where a value is expected:
-  // the name of a type, `[T]` or `[K: V]`. A name with type arguments, a
+  // the name of a type, `[T]` or `[K:V]`. A name with type arguments, a
   // `T?` and a function type cannot be written there; a `typealias` of one
   // can.
   let .typeWritten(e:ast.Expr):ast.TypeExpr? {

@@ -900,7 +900,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       fail(
         pos,
         "`" + t.name + "` is not known to implement `" + shown +
-          "`; declare it `" + t.name + ": " + shown + "`",
+          "`; declare it `" + t.name + ":" + shown + "`",
       );
     }
     const head = typeHead(t);
@@ -1396,7 +1396,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   }
 
   // The type that `e` is, if it is one written where a value is expected:
-  // the name of a type, `[T]` or `[K: V]`. A name with type arguments, a
+  // the name of a type, `[T]` or `[K:V]`. A name with type arguments, a
   // `T?` and a function type cannot be written there; a `typealias` of one
   // can.
   function typeWritten(e: Expr): TypeExpr | undefined {

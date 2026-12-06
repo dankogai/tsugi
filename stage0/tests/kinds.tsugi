@@ -32,7 +32,7 @@ let main() {
   say([Signal.red, .green].text())
   say([Signal.red, .green] == [.red, .green])
   say(s.next().next())
-  let wait:[Signal: I64] = [.red: 30, .green: 25]
+  let wait:[Signal:I64] = [.red: 30, .green: 25]
   wait[.yellow] = 5
   say(wait.keys())
   match wait[s.next()] {

@@ -17,7 +17,7 @@ Each standard type has a page of its own:
 | [Bool.md](Bool.md)                   | `Bool`                                       |
 | [Bytes.md](Bytes.md)                 | `Bytes`, which is also text                  |
 | [Array.md](Array.md)                 | `[T]`                                        |
-| [Map.md](Map.md)                     | `[K: V]`                                     |
+| [Map.md](Map.md)                     | `[K:V]`                                     |
 | [Optional.md](Optional.md)           | `T?`                                         |
 | [Result.md](Result.md)               | `Result<T, E>`                               |
 | [Tuple.md](Tuple.md)                 | `(A, B)`                                     |

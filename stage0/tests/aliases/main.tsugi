@@ -11,7 +11,7 @@ enum Color { .red, .green }
 typealias Count = I64
 typealias Text = Bytes
 typealias Counts = [Count]
-typealias Index = [Text: Counts]
+typealias Index = [Text:Counts]
 typealias Maybe = Count?
 typealias Entry = Pair<Text, Count>
 typealias Step = (Count):Count
@@ -25,7 +25,7 @@ typealias Hue = Color
 // is for some arguments.
 typealias Pairs<T> = [Pair<T, T>]
 typealias Named<V> = Pair<Text, V>
-typealias Table<K, V> = [K: [V]]
+typealias Table<K, V> = [K:[V]]
 typealias Duo<A, B> = Pair<A, B>
 typealias Swapped<A, B> = Pair<B, A>
 typealias Try<T> = Result<T, Text>
@@ -132,8 +132,8 @@ let main() {
   say(Unit.name)
   say([I64].name)
   say([[Bytes]].name)
-  say([Bytes: I64].name)
-  say([Bytes: [I64: Bool]].name)
+  say([Bytes:I64].name)
+  say([Bytes:[I64:Bool]].name)
   say(Tree.name)
   say(Color.name)
   say(shapes.Point.name)

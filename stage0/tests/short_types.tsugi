@@ -1,11 +1,11 @@
-// `T?` is Option<T>, `[T]` is Array<T> and `[K: V]` is Map<K, V>.
+// `T?` is Option<T>, `[T]` is Array<T> and `[K:V]` is Map<K, V>.
 union Tree { .leaf, .node(Tree, I64, Tree) }
 
 let first(xs:[I64]):I64? {
   if xs.count == 0 { nil } else { .some(xs[0]) }
 }
 
-let count(m:[Bytes: [I64]]):I64 { m.count }
+let count(m:[Bytes:[I64]]):I64 { m.count }
 
 // A function type needs parentheses to be optional as a whole.
 let apply(f:((I64):I64)?, x:I64):I64 {
@@ -23,7 +23,7 @@ let maybe(n:I64):(I64):I64? {
 let same(a:Array<I64>, b:Option<Bytes>, c:Map<Bytes, I64>):[I64] {
   let x:[I64] = a
   let y:Bytes? = b
-  let z:[Bytes: I64] = c
+  let z:[Bytes:I64] = c
   x
 }
 
@@ -39,7 +39,7 @@ let main() {
   let xs:[[I64]] = [[1], []]
   say(first(xs[0]))
   say(first(xs[1]))
-  let m:[Bytes: [I64]] = ["a": [1, 2]]
+  let m:[Bytes:[I64]] = ["a": [1, 2]]
   say(count(m))
   let o:I64?? = .some(nil)
   say(o)
@@ -48,10 +48,10 @@ let main() {
   say(maybe(3)(5))
   let e:[I64?] = [.some(1), nil]
   say(e)
-  let empty:[Bytes: I64?] = [:]
+  let empty:[Bytes:I64?] = [:]
   say(empty)
   say(same([7], nil, [:]))
   say(depth(.some(.leaf)) + depth(nil))
-  let table:[[I64: Bytes]]? = .some([[1: "one"]])
+  let table:[[I64:Bytes]]? = .some([[1: "one"]])
   say(table)
 }

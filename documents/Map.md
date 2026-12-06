@@ -1,6 +1,6 @@
 # Map
 
-`[K: V]`, or `Map<K, V>`, holds keys of type `K`, each with a value of
+`[K:V]`, or `Map<K, V>`, holds keys of type `K`, each with a value of
 type `V`.
 
 ```tsugi
@@ -19,7 +19,7 @@ let main() {
   say(ages.remove("bob"))
   say(ages.keys())
   say(ages.values())
-  let empty:[I64: Bool] = [:]
+  let empty:[I64:Bool] = [:]
   say(empty.count)
 }
 ```
@@ -41,8 +41,8 @@ false
 
 | Written        | Type     | Does                                                    |
 | -------------- | -------- | ------------------------------------------------------- |
-| `[k: v, k: v]` | `[K: V]` | a new map; a key written twice keeps its last value     |
-| `[:]`          | `[K: V]` | a new empty map; the context must say which `K` and `V` |
+| `[k: v, k: v]` | `[K:V]` | a new map; a key written twice keeps its last value     |
+| `[:]`          | `[K:V]` | a new empty map; the context must say which `K` and `V` |
 | `m[k]`         | `V?`     | `.some(v)` if `m` has the key `k`, else `nil`           |
 | `m[k] = v`     |          | sets the value of `k`, adding the key if it is new      |
 | `m.count`      | `Int64`  | the number of keys                                      |
@@ -58,7 +58,7 @@ false
   does.
 - A map is a **reference**, like an array: binding it to another name
   does not copy it.
-- `[K: V]` is `Printable` when `K` and `V` are, as `[k: v, k: v]`.
+- `[K:V]` is `Printable` when `K` and `V` are, as `[k: v, k: v]`.
 
 ## Loops
 
@@ -89,7 +89,7 @@ Both are new arrays, so the map can be changed inside the loop.
 
 ```tsugi
 let main() {
-  let counts:[Bytes: I64] = [:]
+  let counts:[Bytes:I64] = [:]
   for word in "the cat and the hat and the bat".split(" ") {
     counts[word] = (counts[word] ?? 0) + 1
   }

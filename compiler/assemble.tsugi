@@ -256,23 +256,23 @@ let section(out:[I64], id:I64, count:I64, body:[I64]) {
 //   ref      a reference type; the code is one more if it can be null
 struct Op { .code:I64, .imm:Bytes, .align:I64 = 0 }
 
-let put(ops:[Bytes: Op], name:Bytes, code:I64, imm:Bytes) {
+let put(ops:[Bytes:Op], name:Bytes, code:I64, imm:Bytes) {
   ops[name] = Op { code: code, imm: imm }
 }
 
 // Instructions whose codes follow one another.
-let run(ops:[Bytes: Op], first:I64, prefix:Bytes, names:[Bytes]) {
+let run(ops:[Bytes:Op], first:I64, prefix:Bytes, names:[Bytes]) {
   for i in 0 ..< names.count {
     put(ops, prefix ++ names[i], first + i, "")
   }
 }
 
-let mem(ops:[Bytes: Op], name:Bytes, code:I64, align:I64) {
+let mem(ops:[Bytes:Op], name:Bytes, code:I64, align:I64) {
   ops[name] = Op { code: code, imm: "mem", align: align }
 }
 
-let table():[Bytes: Op] {
-  let ops:[Bytes: Op] = [:]
+let table():[Bytes:Op] {
+  let ops:[Bytes:Op] = [:]
   put(ops, "unreachable", 0x00, "")
   put(ops, "nop", 0x01, "")
   put(ops, "br", 0x0c, "label")
@@ -381,15 +381,15 @@ struct Pending { .form:[Sexp], .sig:Sig }
 // The module being put together: what each name is the number of, and the
 // sections as far as they are written.
 struct Assembler {
-  .types:[Bytes: I64] = [:],
+  .types:[Bytes:I64] = [:],
   .typeCount:I64 = 0,
-  .sigs:[Bytes: I64] = [:],
+  .sigs:[Bytes:I64] = [:],
   .typeSec:[I64] = [],
   .typeEntries:I64 = 0,
-  .funcs:[Bytes: I64] = [:],
+  .funcs:[Bytes:I64] = [:],
   .funcCount:I64 = 0,
-  .globals:[Bytes: I64] = [:],
-  .datas:[Bytes: I64] = [:],
+  .globals:[Bytes:I64] = [:],
+  .datas:[Bytes:I64] = [:],
 }
 
 extend Assembler {
@@ -738,7 +738,7 @@ extend Assembler {
 // name.
 struct Body {
   .asm:Assembler,
-  .locals:[Bytes: I64] = [:],
+  .locals:[Bytes:I64] = [:],
   .localCount:I64 = 0,
   .labels:[Bytes] = [],
   .out:[I64] = [],

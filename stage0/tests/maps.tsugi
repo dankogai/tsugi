@@ -13,8 +13,8 @@ extend Point:Printable {
   let .text():Bytes { "(" ++ self.x.text() ++ ", " ++ self.y.text() ++ ")" }
 }
 
-let count<T:Hashable + Equatable>(xs:[T]):[T: I64] {
-  let seen:[T: I64] = [:]
+let count<T:Hashable + Equatable>(xs:[T]):[T:I64] {
+  let seen:[T:I64] = [:]
   var i = 0
   while i < xs.count {
     match seen[xs[i]] {
@@ -72,7 +72,7 @@ let main() {
   say(ages)
 
   // the empty map, and many keys
-  let squares:[I64: I64] = [:]
+  let squares:[I64:I64] = [:]
   say(squares)
   say(squares.count)
   i = 0

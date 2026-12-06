@@ -160,7 +160,7 @@ let retOf(t:ast.Type):ast.Type {
   }
 }
 
-let intOps:[Bytes: Bytes] = [
+let intOps:[Bytes:Bytes] = [
   "+": "i64.add",
   "-": "i64.sub",
   "*": "i64.mul",
@@ -185,7 +185,7 @@ let mathOps = [
   "copysign",
 ]
 
-let floatOps:[Bytes: Bytes] = [
+let floatOps:[Bytes:Bytes] = [
   "+": "f64.add",
   "-": "f64.sub",
   "*": "f64.mul",
@@ -201,7 +201,7 @@ let floatOps:[Bytes: Bytes] = [
 // The functions that compare what the machine cannot: the type's
 // `Equatable` or `Comparable` extension, or for the other orderings core's
 // functions built on `less`.
-let compareFns:[Bytes: Bytes] = [
+let compareFns:[Bytes:Bytes] = [
   "==": "core.Equatable::equals",
   "!=": "core.Equatable::equals",
   "<": "core.Comparable::less",
@@ -301,14 +301,14 @@ struct Emitter {
   .info:check.Info,
   .decls:[Bytes: ast.FnDecl] = [:],
   .work:[Work] = [],
-  .fnSeen:[Bytes: Bool] = [:],
+  .fnSeen:[Bytes:Bool] = [:],
   .types:[ast.Type] = [],
-  .typeSeen:[Bytes: Bool] = [:],
+  .typeSeen:[Bytes:Bool] = [:],
   .envTypes:[Bytes] = [],
-  .wrappers:[Bytes: Bytes] = [:],
+  .wrappers:[Bytes:Bytes] = [:],
   .funcRefs:[Bytes] = [],
-  .helpers:[Bytes: Bytes] = [:],
-  .strings:[Bytes: Str] = [:],
+  .helpers:[Bytes:Bytes] = [:],
+  .strings:[Bytes:Str] = [:],
 }
 
 extend Emitter {
@@ -1110,7 +1110,7 @@ extend Code {
   let .record(ty:ast.Type, inits:[ast.FieldInit]):Bytes {
     let fields = .em.recordFields(ty)
     let out:[Bytes] = []
-    let temps:[Bytes: Bytes] = [:]
+    let temps:[Bytes:Bytes] = [:]
     for i in inits {
       let t = fieldType(fields, i.name)
       let tmp = .temp(t)

@@ -11,7 +11,7 @@ page for each type says what can be done with the value.
 | nil      | `nil`                          | [`T?`, or `Nil`](Optional.md#nil)           |
 | text     | `"text"`                       | [`Bytes`](Bytes.md)                         |
 | array    | `[1, 2, 3]` `[]`               | [`[T]`](Array.md)                           |
-| map      | `["a": 1, "b": 2]` `[:]`       | [`[K: V]`](Map.md)                          |
+| map      | `["a": 1, "b": 2]` `[:]`       | [`[K:V]`](Map.md)                          |
 | tuple    | `(1, "one")` `(x: 1, y: 2)`    | [`(A, B)`](Tuple.md)                        |
 | unit     | `()`                           | `Unit`                                      |
 | function | `{ x in x + 1 }` `{ $0 + 1 }`  | [`(A):R`](Function.md)                      |
@@ -109,7 +109,7 @@ let main() {
   say((1, "one"))
   say((name: "tsugi", value: 42).value)
   let none:[I64] = []
-  let empty:[Bytes: I64] = [:]
+  let empty:[Bytes:I64] = [:]
   say(none.count + empty.count)
   let trailing = [
     1,

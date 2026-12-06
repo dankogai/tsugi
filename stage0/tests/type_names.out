@@ -3,8 +3,8 @@ Int64?
 [Int64]?
 [Int64?]
 [Pair<Bytes, Int64>]
-[Bytes: Pair<Int64, Int64>?]
-Pair<Pair<Int64, Bool>, [Bytes: Float64]>?
+[Bytes:Pair<Int64, Int64>?]
+Pair<Pair<Int64, Bool>, [Bytes:Float64]>?
 Int64?
 Result<Unit, Bytes>
 Color?

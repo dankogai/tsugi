@@ -71,7 +71,7 @@ Escapes in a `Bytes` literal:
 | `Nil`                    | `nil` and nothing else; see [Optional.md](Optional.md#nil) |
 | `Bytes`                  | a sequence of bytes                                       |
 | `[T]`, or `Array<T>`     | a sequence of `T` that can grow at its end                |
-| `[K: V]`, or `Map<K, V>` | keys of type `K`, each with a value of type `V`           |
+| `[K:V]`, or `Map<K, V>` | keys of type `K`, each with a value of type `V`           |
 | `T?`, or `Option<T>`     | `.some(x)` with an `x` of type `T`, or `nil`, also written `nil` |
 | `( Type )`               | the type itself; for grouping, as in `((A):R)?`           |
 | `(A, B)`, `(a:A, b:B)` | a [tuple](#tuples) of an `A` and a `B`, two to eight      |
@@ -91,7 +91,7 @@ through what a program declares.
 [literals.md](literals.md) and [operators.md](operators.md) show every
 literal and operator at work.
 
-`[T]`, `[K: V]` and `T?` are short forms of `Array<T>`, `Map<K, V>` and
+`[T]`, `[K:V]` and `T?` are short forms of `Array<T>`, `Map<K, V>` and
 `Option<T>`. Either may be written and error messages use the short ones.
 `?` applies to the type just before it, so `(A):R?` returns an optional
 `R`, and `[T]?` is an optional array where `[T?]` is an array of optionals.
@@ -124,7 +124,7 @@ variable, passed and stored like any other value; it implements
 | `F64.name`              | `Float64`             |
 | `Bool.name`, `Bytes.name`, `Unit.name` | `Bool`, `Bytes`, `Unit` |
 | `[I64].name`            | `[Int64]`             |
-| `[Bytes: I64].name`     | `[Bytes: Int64]`      |
+| `[Bytes:I64].name`     | `[Bytes:Int64]`      |
 | `I64?.name`, `Option<I64>.name` | `Int64?`      |
 | `Pair<Bytes, I64>.name` | `Pair<Bytes, Int64>`  |
 | `[Pair<I64, Bool>?].name` | `[Pair<Int64, Bool>?]` |
@@ -140,7 +140,7 @@ variable, passed and stored like any other value; it implements
   use of it, and `[T].name` of an array of them. `Self.name` works where
   `Self` does.
 - What is written before `.name` is a name, a name with its type
-  arguments, `[T]`, `[K: V]` or any of these followed by `?`, and the
+  arguments, `[T]`, `[K:V]` or any of these followed by `?`, and the
   arguments may be any types. A function type and a `T??` are asked by
   way of an alias or a type parameter: `??` there is the operator.
 - A `<` after a name opens type arguments when types follow it up to a
@@ -346,7 +346,7 @@ Gives a type that exists another name. The two are one type: a value of
 either is a value of the other, what is declared for one is there for the
 other, and error messages use the type's own name.
 
-- `Type` is any type: `[Point]`, `[Bytes: I64]`, `I64?`,
+- `Type` is any type: `[Point]`, `[Bytes:I64]`, `I64?`,
   `Pair<Bytes, I64>`, `(I64):Bool`, or another alias. It cannot be
   defined by way of itself.
 - With type parameters, the name stands for one type for each choice of
@@ -880,7 +880,7 @@ pattern has no names for its members; a value of type
   parentheses, a colon, and what is returned, which is `Unit` for a
   function that returns nothing, `(A):Unit`. `():R` takes nothing.
 - The first colon inside brackets is a map's, so `[(A):R]` is the map
-  `[A: R]`. An array of functions is `[((A):R)]`.
+  `[A:R]`. An array of functions is `[((A):R)]`.
 - A name is the function itself and parentheses call it: `f` is a function,
   `f()` what it returns. That holds for every function, and there is nothing
   that is called by being named.
@@ -1010,7 +1010,7 @@ passes the failure of either to the caller.
 
 ### Maps
 
-`[K: V]` is a standard type. Its keys must implement the standard trait
+`[K:V]` is a standard type. Its keys must implement the standard trait
 `Hashable` as well as `Equatable`:
 
 ```
@@ -1022,8 +1022,8 @@ Equal keys must have equal `hashValue`s. `Int64`, `Bool` and `Bytes` implement
 
 | Written            | Type          | Does                                                        |
 | ------------------ | ------------- | ----------------------------------------------------------- |
-| `[k: v, k: v]`     | `[K: V]`   | a new map; a key written twice keeps its last value         |
-| `[:]`              | `[K: V]`   | a new empty map; the context must say which `K` and `V`     |
+| `[k: v, k: v]`     | `[K:V]`   | a new map; a key written twice keeps its last value         |
+| `[:]`              | `[K:V]`   | a new empty map; the context must say which `K` and `V`     |
 | `m[k]`             | `V?`   | `.some(v)` if `m` has the key `k`, else `nil`               |
 | `m[k] = v`         |               | sets the value of `k`, adding the key if it is new          |
 | `m.count`          | `Int64`       | the number of keys                                          |
@@ -1037,7 +1037,7 @@ Equal keys must have equal `hashValue`s. `Int64`, `Bool` and `Bytes` implement
   that is there does not move it; removing it and setting it again does.
 - A key that is itself mutable, such as an array, must not be changed while
   it is in a map.
-- `[K: V]` implements `Printable` when `K` and `V` do, as `[k: v, k: v]`.
+- `[K:V]` implements `Printable` when `K` and `V` do, as `[k: v, k: v]`.
 
 | Function          | Result           | Does                                                              |
 | ----------------- | ---------------- | ----------------------------------------------------------------- |

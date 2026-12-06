@@ -61,7 +61,7 @@ let main() {
   p.first = log("field")
   same(p.first)
 
-  let m:[Bytes: Unit] = ["seen": ()]
+  let m:[Bytes:Unit] = ["seen": ()]
   m["also"] = ()
   say(m.has("seen"))
   say(m.has("never"))

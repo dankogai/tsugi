@@ -1,2 +1,2 @@
-let get<K, V>(m:[K: V], k:K):V? { m[k] }
+let get<K, V>(m:[K:V], k:K):V? { m[k] }
 let main() { }

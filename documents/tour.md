@@ -786,7 +786,7 @@ let main() {
   let path:Path = [Point(0, 0)]
   say(Path.name)
   say([I64].name)
-  say([Bytes: I64].name)
+  say([Bytes:I64].name)
   say(describe(path))
   say(describe(1.5))
 }
@@ -795,7 +795,7 @@ let main() {
 ```text
 [Point]
 [Int64]
-[Bytes: Int64]
+[Bytes:Int64]
 a [Point]
 a Float64
 ```
@@ -1152,12 +1152,12 @@ other.
 
 ## Growing arrays, and maps
 
-`push` adds to the end of an array and `pop` takes from it. A `[K: V]`
+`push` adds to the end of an array and `pop` takes from it. A `[K:V]`
 takes keys to values; it is written like an array with a `:` in each entry,
 and read and written with `[ ]`.
 
 The types are written the way their values are: `[Bytes]` is an array of
-`Bytes` and `[Bytes: I64]` a map from `Bytes` to `I64`. In the same spirit
+`Bytes` and `[Bytes:I64]` a map from `Bytes` to `I64`. In the same spirit
 `I64?` is an `I64` that may be missing, `.some(n)` or `nil`, which may
 also be written `nil`. Their full
 names are `Array<Bytes>`, `Map<Bytes, I64>` and `Option<I64>`.
@@ -1189,7 +1189,7 @@ let main() {
   say(ages.count)
 
   // An empty map needs its type said.
-  let seen:[I64: Bool] = [:]
+  let seen:[I64:Bool] = [:]
   seen[42] = true
   say(seen.has(42))
 }

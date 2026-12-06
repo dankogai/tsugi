@@ -8,7 +8,7 @@ let first<A, B,>(p:Pair<A, B,>,):A { p.first }
 
 let main() {
   let xs = [0, 1, 2,]
-  let m:[Bytes: I64] = ["a": 1, "b": 2,]
+  let m:[Bytes:I64] = ["a": 1, "b": 2,]
   let p = Pair { first: 1, second: "x", }
   let f = { (a, b,) in a + b }
   let g:(I64, I64,):I64 = f

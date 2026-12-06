@@ -269,7 +269,7 @@ extend Parser {
   // Where the type that starts at token `from` ends, or -1 if none starts
   // there. It looks without reading: an expression may begin as a type
   // does, `Pair<Bytes, I64>.name`, or as a comparison does, `a < b`.
-  // `key` is set for the key of `[K: V]`, whose colon is the map's.
+  // `key` is set for the key of `[K:V]`, whose colon is the map's.
   let .typeEnd(from:I64, key:Bool):I64 {
     var j = from
     if .opAt(j, "[") {
@@ -331,7 +331,7 @@ extend Parser {
   // A type, and after it any number of `?`: `T?` is `Option<T>`.
   let .typeExpr():ast.TypeExpr { .typeIn(false) }
 
-  // `key` is set for the key of `[K: V]`, whose colon is the map's: there
+  // `key` is set for the key of `[K:V]`, whose colon is the map's: there
   // `(A):R` is not read as a function.
   let .typeIn(key:Bool):ast.TypeExpr {
     var t = .typeAtom(key)
@@ -347,7 +347,7 @@ extend Parser {
   }
 
   let .typeAtom(key:Bool):ast.TypeExpr {
-    // `[T]` is `Array<T>` and `[K: V]` is `Map<K, V>`.
+    // `[T]` is `Array<T>` and `[K:V]` is `Map<K, V>`.
     if .isOp("[") {
       let pos = .next().pos
       let first = .typeIn(true)

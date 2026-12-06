@@ -13,7 +13,7 @@ a program declares, and how types are written.
 | `Bool`                   | `true` or `false`                    | [Bool.md](Bool.md)                   |
 | `Bytes`                  | bytes, which is also text            | [Bytes.md](Bytes.md)                 |
 | `[T]`, or `Array<T>`     | values of `T` in a row               | [Array.md](Array.md)                 |
-| `[K: V]`, or `Map<K, V>` | a `V` for each key `K`               | [Map.md](Map.md)                     |
+| `[K:V]`, or `Map<K, V>` | a `V` for each key `K`               | [Map.md](Map.md)                     |
 | `T?`, or `Option<T>`     | a `T`, or `nil`                      | [Optional.md](Optional.md)           |
 | `Result<T, E>`           | a `T`, or an `E` that says why not   | [Result.md](Result.md)               |
 | `(A, B)`                 | a tuple of an `A` and a `B`          | [Tuple.md](Tuple.md)                 |
@@ -189,7 +189,7 @@ Pair<Bytes, Int64>
 | `Name<A, B>`             | a generic type with its arguments                  |
 | `module.Name`            | a type declared in an imported module              |
 | `[T]`                    | `Array<T>`                                         |
-| `[K: V]`                 | `Map<K, V>`                                        |
+| `[K:V]`                 | `Map<K, V>`                                        |
 | `T?`                     | `Option<T>`; applies to the type just before it    |
 | `(A, B)` `(a:A, b:B)`  | a tuple, two members to eight                      |
 | `(A, B):R` `(A):Unit`    | a function, and one that returns nothing           |
@@ -209,7 +209,7 @@ let describe<T>(x:T):Bytes { "a " ++ T.name }
 
 let main() {
   say(I64.name)
-  say([Bytes: I64?].name)
+  say([Bytes:I64?].name)
   say((I64, Bool).name)
   say(describe(1.5))
   say(describe([nil]))
@@ -218,7 +218,7 @@ let main() {
 
 ```text
 Int64
-[Bytes: Int64?]
+[Bytes:Int64?]
 (Int64, Bool)
 a Float64
 a [Nil]

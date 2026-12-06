@@ -7,7 +7,7 @@ import shapes
 struct Pair<A, B:Printable + shapes.Named> {
   .first:A,
   .second:B = make(),
-  .both:[A: B]?? = Option.nil,
+  .both:[A:B]?? = Option.nil,
 }
 
 union Shape<T> {
@@ -61,7 +61,7 @@ let operators(a:I64, b:I64, xs:[I64], o:I64?):Bool {
   let h = (if d { a } else { b }).text().count
   let k = xs[a + 1][0].field.call(a, b,)(c)
   let m = [1: "one", 2: "two",]
-  let n:[Bytes: I64] = [:]
+  let n:[Bytes:I64] = [:]
   let p = [a, b, c,]
   -a
   +b

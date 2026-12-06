@@ -227,7 +227,7 @@ export function parse(toks: Tok[], modName: string): Program {
   }
 
   // A type, and after it any number of `?`: `T?` is `Option<T>`.
-  // `key` is set for the key of `[K: V]`, whose colon is the map's: there
+  // `key` is set for the key of `[K:V]`, whose colon is the map's: there
   // `(A):R` is not read as a function.
   function typeExpr(key = false): TypeExpr {
     let t = typeAtom(key);
@@ -241,7 +241,7 @@ export function parse(toks: Tok[], modName: string): Program {
   }
 
   function typeAtom(key: boolean): TypeExpr {
-    // `[T]` is `Array<T>` and `[K: V]` is `Map<K, V>`.
+    // `[T]` is `Array<T>` and `[K:V]` is `Map<K, V>`.
     if (at("op", "[")) {
       const pos = toks[i++].pos;
       const first = typeExpr(true);

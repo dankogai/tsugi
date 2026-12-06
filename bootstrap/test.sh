@@ -37,6 +37,9 @@ tsugi() {
 
 cp -R "$root/stage0/tests" "$work/tests"
 cd "$work/tests"
+# Where output.tsugi must find that it may not write.
+mkdir forbidden
+chmod 555 forbidden
 passed=0
 failed=0
 for source in *.tsugi */main.tsugi; do
@@ -94,8 +97,8 @@ got=$(wasmtime run --dir . --dir .. --dir "$work" ../paths.wasm \
   sed 's/: [0-9]* bytes$/: read/')
 want="../paths.args: read
 $work/tests/paths.args: read
-../../build/1.wasm: cannot read
-/etc/hosts: cannot read"
+../../build/1.wasm: permission denied
+/etc/hosts: permission denied"
 if [ "$got" != "$want" ]; then
   echo "FAIL paths out of the directory: $got" >&2
   exit 1

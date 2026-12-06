@@ -128,6 +128,8 @@ export const RUNTIME_FUNCS = `
   (import "wasi_snapshot_preview1" "path_open"
     (func $%wasi.path_open
       (param i32 i32 i32 i32 i32 i64 i64 i32 i32) (result i32)))
+  (import "wasi_snapshot_preview1" "fd_fdstat_get"
+    (func $%wasi.fd_fdstat_get (param i32 i32) (result i32)))
   (import "wasi_snapshot_preview1" "fd_prestat_get"
     (func $%wasi.fd_prestat_get (param i32 i32) (result i32)))
   (import "wasi_snapshot_preview1" "fd_prestat_dir_name"
@@ -143,8 +145,9 @@ export const RUNTIME_FUNCS = `
   (global $%rt.argc (mut i32) (i32.const -1))
   (global $%rt.argv (mut i32) (i32.const 0))
 
-  ;; Everything that can still be read from a file descriptor. Whether the
-  ;; reading went wrong is kept for $%rt.readOk.
+  ;; Everything that can still be read from a file descriptor. If the
+  ;; reading went wrong, the host's number for how is kept for
+  ;; $%rt.readError.
   (func $%rt.readFd (param $fd i64) (result (ref $Bytes))
     (local $buf (ref null $Bytes)) (local $next (ref null $Bytes))
     (local $len i32) (local $k i32) (local $i i32)
@@ -154,9 +157,10 @@ export const RUNTIME_FUNCS = `
       (loop $chunk
         (i32.store (i32.const 0) (i32.const 16))
         (i32.store (i32.const 4) (i32.const 32768))
-        (if (call $%wasi.fd_read (i32.wrap_i64 (local.get $fd))
-              (i32.const 0) (i32.const 1) (i32.const 8))
-          (then (global.set $%rt.failed (i32.const 1)) (br $done)))
+        (global.set $%rt.failed
+          (call $%wasi.fd_read (i32.wrap_i64 (local.get $fd))
+            (i32.const 0) (i32.const 1) (i32.const 8)))
+        (br_if $done (global.get $%rt.failed))
         (local.set $k (i32.load (i32.const 8)))
         (br_if $done (i32.eqz (local.get $k)))
         (if (i32.gt_u (i32.add (local.get $len) (local.get $k))
@@ -200,10 +204,12 @@ export const RUNTIME_FUNCS = `
         (br $copy)))
     (ref.as_non_null (local.get $r)))
 
-  (func $%rt.readOk (result i32)
-    (i32.eqz (global.get $%rt.failed)))
+  ;; 0 if the last $%rt.readFd read all there was.
+  (func $%rt.readError (result i64)
+    (i64.extend_i32_u (global.get $%rt.failed)))
 
-  ;; Opens a file: its descriptor, or -1. A program has no directory of its
+  ;; Opens a file: its descriptor, or if it cannot, less than 0: the host's
+  ;; number for why not, negated. A program has no directory of its
   ;; own: the host opens some for it, descriptors 3 and up, each under a
   ;; name such as '.', '..' or '/tmp'. A path belongs to the directory whose
   ;; name it begins with, the longest such name if there are several, and is
@@ -214,8 +220,9 @@ export const RUNTIME_FUNCS = `
     (local $n i32) (local $i i32) (local $fd i32) (local $p i32) (local $m i32)
     (local $dir i32) (local $skip i32)
     (local.set $n (array.len (local.get $path)))
+    ;; 37 is the number for a name that is too long.
     (if (i32.gt_u (local.get $n) (i32.const 32768))
-      (then (return (i64.const -1))))
+      (then (return (i64.const -37))))
     (block $copied
       (loop $copy
         (br_if $copied (i32.ge_u (local.get $i) (local.get $n)))
@@ -297,8 +304,9 @@ export const RUNTIME_FUNCS = `
           (local.set $skip (local.get $m)))
         (local.set $fd (i32.add (local.get $fd) (i32.const 1)))
         (br $each)))
+    ;; 76 is the number for what the program has not been let into.
     (if (i32.lt_s (local.get $dir) (i32.const 0))
-      (then (return (i64.const -1))))
+      (then (return (i64.const -76))))
     ;; What is left of the path, without the '/' it may begin with. If that
     ;; is nothing, the path is the directory, which is '.' there.
     (local.set $i (local.get $skip))
@@ -316,31 +324,50 @@ export const RUNTIME_FUNCS = `
         (local.set $i (i32.const 0))
         (local.set $n (i32.const 1))))
     ;; Symbolic links are followed.
-    (if (call $%wasi.path_open (local.get $dir) (i32.const 1)
+    (if (local.tee $m (call $%wasi.path_open (local.get $dir) (i32.const 1)
           (i32.add (i32.const 16) (local.get $i))
           (i32.sub (local.get $n) (local.get $i)) (local.get $oflags)
-          (local.get $rights) (i64.const 0) (i32.const 0) (i32.const 8))
-      (then (return (i64.const -1))))
+          (local.get $rights) (i64.const 0) (i32.const 0) (i32.const 8)))
+      (then (return
+        (i64.sub (i64.const 0) (i64.extend_i32_u (local.get $m))))))
     (i64.extend_i32_u (i32.load (i32.const 8))))
 
-  ;; For reading: no flags, and the right to read (bit 1).
+  ;; For reading: no flags, and the right to read (bit 1). A host may open
+  ;; a directory this way and only refuse to read it, without saying why,
+  ;; so what was opened is asked for its kind, the first byte of what
+  ;; fd_fdstat_get writes, which is 3 for a directory. 31 is the number for
+  ;; that.
   (func $%rt.open (param $path (ref $Bytes)) (result i64)
-    (call $%rt.open_with (local.get $path) (i32.const 0) (i64.const 2)))
+    (local $fd i64)
+    (local.set $fd
+      (call $%rt.open_with (local.get $path) (i32.const 0) (i64.const 2)))
+    (if (i64.lt_s (local.get $fd) (i64.const 0))
+      (then (return (local.get $fd))))
+    (if (call $%wasi.fd_fdstat_get
+          (i32.wrap_i64 (local.get $fd)) (i32.const 16))
+      (then (return (local.get $fd))))
+    (if (i32.ne (i32.load8_u (i32.const 16)) (i32.const 3))
+      (then (return (local.get $fd))))
+    (drop (call $%wasi.fd_close (i32.wrap_i64 (local.get $fd))))
+    (i64.const -31))
 
   ;; For writing: created if missing (flag 1) and emptied if not (flag 8),
   ;; with the right to write (bit 6).
   (func $%rt.create (param $path (ref $Bytes)) (result i64)
     (call $%rt.open_with (local.get $path) (i32.const 9) (i64.const 64)))
 
-  ;; Whether closing went well; for a file being written that is when the
-  ;; host may find it cannot keep the data.
-  (func $%rt.close (param $fd i64) (result i32)
-    (i32.eqz (call $%wasi.fd_close (i32.wrap_i64 (local.get $fd)))))
+  ;; 0 if closing went well, or the host's number for what went wrong; for
+  ;; a file being written that is when the host may find it cannot keep the
+  ;; data.
+  (func $%rt.close (param $fd i64) (result i64)
+    (i64.extend_i32_u (call $%wasi.fd_close (i32.wrap_i64 (local.get $fd)))))
 
   ;; Writes all of $s to a descriptor, through the buffer in pieces. The
-  ;; result says whether every byte went out.
-  (func $%rt.writeFd (param $fd i64) (param $s (ref $Bytes)) (result i32)
+  ;; result is 0 if every byte went out, or the host's number for what went
+  ;; wrong.
+  (func $%rt.writeFd (param $fd i64) (param $s (ref $Bytes)) (result i64)
     (local $i i32) (local $n i32) (local $k i32) (local $done i32)
+    (local $e i32)
     (local.set $n (array.len (local.get $s)))
     (block $end
       (loop $chunk
@@ -361,15 +388,18 @@ export const RUNTIME_FUNCS = `
         (loop $out
           (i32.store (i32.const 0) (i32.add (i32.const 16) (local.get $done)))
           (i32.store (i32.const 4) (i32.sub (local.get $k) (local.get $done)))
-          (if (call $%wasi.fd_write (i32.wrap_i64 (local.get $fd))
-                (i32.const 0) (i32.const 1) (i32.const 8))
-            (then (return (i32.const 0))))
+          (if (local.tee $e
+                (call $%wasi.fd_write (i32.wrap_i64 (local.get $fd))
+                  (i32.const 0) (i32.const 1) (i32.const 8)))
+            (then (return (i64.extend_i32_u (local.get $e)))))
+          ;; A host that takes nothing and says nothing: 29, an error of
+          ;; input and output.
           (if (i32.eqz (i32.load (i32.const 8)))
-            (then (return (i32.const 0))))
+            (then (return (i64.const 29))))
           (local.set $done (i32.add (local.get $done) (i32.load (i32.const 8))))
           (br_if $out (i32.lt_u (local.get $done) (local.get $k))))
         (br $chunk)))
-    (i32.const 1))
+    (i64.const 0))
 
   ;; Ends the program with a status, of which the host sees the low bits.
   (func $%rt.exit (param $status i64)

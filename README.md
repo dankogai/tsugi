@@ -240,11 +240,13 @@ and runs every golden test in `stage0/tests`.
   extension runs is chosen at compile time
 - input: `input()` is all of standard input, `readLine()` its next line as
   a `Bytes?`, `args()` the command line as
-  a `[Bytes]`, and `readFile(path)` the contents of a file as an
-  `Bytes?`, where `union Option<T> { None, Some(T) }` is a standard
-  type; `union Result<T, E> { Ok(T), Err(E) }` is another, for a failure
-  that says why, and `try parse(text)` gives the value of either or else
-  returns the failure from the function it is in. `deno task tsugi0 run FILE.tsugi ARG...` passes arguments on
+  a `[Bytes]`, and `readFile(path)` the contents of a file as a
+  `Result<Bytes, FileError>`. `union Option<T> { None, Some(T) }`, written
+  `T?`, is a standard type; `union Result<T, E> { Ok(T), Err(E) }` is
+  another, for a failure that says why, and `try parse(text)` gives the
+  value of either or else returns the failure from the function it is in.
+  A `FileError` is `NotFound`, `Denied`, `IsDirectory`, `NoSpace` or
+  `Other(n)`, and prints as the reason. `deno task tsugi0 run FILE.tsugi ARG...` passes arguments on
 - text: `s.find(part)` and `s.findFrom(part, i)` give an
   `I64?`, `startsWith` and `endsWith` a `Bool`; `s.split(sep)`
   and `s.lines()` give a `[Bytes]` that `sep.join(parts)` puts back
@@ -253,8 +255,12 @@ and runs every golden test in `stage0/tests`.
 - output: `write(x)` and `ewrite(x)` are `print` and `eprint` without the
   newline;
   `print(x)` to standard output, `eprint(x)` to standard error,
-  `writeFile(path, data)` to write a whole file (a `Bool` says whether it
-  worked), and `exit(n)` to end the program with a status
+  `writeFile(path, data)` to write a whole file (a
+  `Result<Unit, FileError>` says whether it worked, and why not), and
+  `exit(n)` to end the program with a status
+- `Unit`, the type of nothing, where a type is wanted: `Result<Unit, E>`,
+  `[Unit]`, a lambda that returns nothing passed where `fn(A): B` is
+  expected. `()` is its value, as in `Ok(())`
 - blocks, `if`/`else` and `match` as expressions
 - a statement ends with its line, as in Swift and Ruby; `;` is only needed
   between two statements on one line. An expression goes on to the next line
@@ -276,8 +282,6 @@ and runs every golden test in `stage0/tests`.
 
 ### Not yet
 
-- `Unit` as a type argument, so a lambda that returns nothing cannot be
-  passed where `fn(A): B` is expected; take `fn(A)` instead
 - recursive lambdas (a `let` cannot refer to itself)
 - more of traits: default bodies, traits with type parameters, parent
   traits, two traits asking one type for the same name, trait values

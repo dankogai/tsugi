@@ -33,15 +33,16 @@ fn main() {
   print(a)
 
   match readFile("input.in") {
-    Some(data) => print(data == text),
-    None => print("cannot read input.in"),
+    Ok(data) => print(data == text),
+    Err(why) => print("cannot read input.in: " ++ why.text()),
   }
   match readFile("no/such/file") {
-    Some(_) => print("found it?"),
-    None => print("no such file"),
+    Ok(_) => print("found it?"),
+    Err(why) => print(why),
   }
+  print(readFile("no/such/file") == Err(NotFound))
   print(readFile("input.args"))
-  print(readFile("input.args") == Some("one\ntwo words\n次\n"))
+  print(readFile("input.args") == Ok("one\ntwo words\n次\n"))
   let nothing: I64? = None
   print(nothing)
   print(Some(3) == Some(3))

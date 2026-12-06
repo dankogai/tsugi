@@ -191,13 +191,14 @@ fn bareName(name: Bytes): Bytes {
 }
 
 // What decides which extension of a trait a type uses: the type without
-// its arguments. Function types and Unit have none.
+// its arguments. Function types have none.
 fn typeHead(t: Type): Bytes? {
   match t {
     IntTy => Some("Int64"),
     FloatTy => Some("Float64"),
     BoolTy => Some("Bool"),
     BytesTy => Some("Bytes"),
+    UnitTy => Some("Unit"),
     ArrayTy => Some("Array"),
     AdtTy(name, _) => Some(name),
     _ => None,

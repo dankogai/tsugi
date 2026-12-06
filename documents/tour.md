@@ -940,8 +940,8 @@ fn main() {
   var i = 0
   while i < names.count {
     match readFile(names[i]) {
-      Some(text) => print(names[i] ++ ": " ++ countLines(text).text()),
-      None => print(names[i] ++ ": cannot read"),
+      Ok(text) => print(names[i] ++ ": " ++ countLines(text).text()),
+      Err(why) => print(names[i] ++ ": " ++ why.text()),
     }
     i = i + 1
   }
@@ -962,7 +962,7 @@ deno task tsugi0 run count.tsugi main.ts nothing.txt
 
 ```text
 main.ts: 64
-nothing.txt: cannot read
+nothing.txt: no such file or directory
 ```
 
 - `input()` is everything left on standard input, as `Bytes`.
@@ -970,11 +970,15 @@ nothing.txt: cannot read
   and `None` once there is no more. It waits for that line only, so a
   program can answer each line as it comes:
   `while true { if let line = readLine() { print(line) } else { break } }`.
+  `T?` is short for `Option<T>`, a standard type declared as
+  `union Option<T> { None, Some(T) }`.
 - `args()` is the command line as a `[Bytes]`, without the program's
   own name.
-- `readFile(path)` is an `Bytes?`: `Some(contents)`, or `None` if
-  the file cannot be read. `T?` is short for `Option<T>`, a standard type declared as
-  `union Option<T> { None, Some(T) }`.
+- `readFile(path)` is a `Result<Bytes, FileError>`: `Ok(contents)`, or
+  `Err(why)` if the file cannot be read. `Result` is another standard type,
+  `union Result<T, E> { Ok(T), Err(E) }`, of which [Failures](#failures)
+  says more. A `FileError` is one of `NotFound`, `Denied`, `IsDirectory`,
+  `NoSpace` and `Other(n)`; its `text()` is the reason in words.
 
 ## Output
 
@@ -990,22 +994,23 @@ fn main() {
     exit(2)
   }
   let text = match readFile(names[0]) {
-    Some(t) => t,
-    None => {
-      eprint("cannot read " ++ names[0])
+    Ok(t) => t,
+    Err(why) => {
+      eprint(names[0] ++ ": " ++ why.text())
       exit(1)
     }
   }
-  if !writeFile(names[1], text) {
-    eprint("cannot write " ++ names[1])
+  if let Err(why) = writeFile(names[1], text) {
+    eprint(names[1] ++ ": " ++ why.text())
     exit(1)
   }
 }
 ```
 
-`exit` never returns, which is why the `None` arm above can end in it where
-`Bytes` is expected. `writeFile` replaces the file if it exists and returns
-whether it worked.
+`exit` never returns, which is why the `Err` arm above can end in it where
+`Bytes` is expected. `writeFile` replaces the file if it exists. It has
+nothing to hand back when it works, only a reason when it does not, so it
+returns a `Result<Unit, FileError>`.
 
 `write` and `ewrite` are `print` and `eprint` without the newline, for
 output that is put together a piece at a time.
@@ -1053,6 +1058,29 @@ no number, because not a digit: x
   on a `Result` must itself return a `Result` with the same kind of reason.
 - `try` works on an `Option` too, in a function that returns one: a `None`
   is passed up.
+
+A function that can fail but has nothing to return when it does not returns
+a `Result<Unit, E>`. `Unit` is the type of nothing, the one a function
+without a return type has, and `()` is its value:
+
+```
+fn copy(from: Bytes, to: Bytes): Result<Unit, FileError> {
+  let text = try readFile(from)
+  try writeFile(to, text)
+  Ok(())
+}
+
+fn main() {
+  match copy("notes.txt", "notes.bak") {
+    Ok(_) => print("copied"),
+    Err(NotFound) => print("nothing to copy"),
+    Err(why) => print(why),
+  }
+}
+```
+
+`try` on a line of its own keeps nothing of a success and passes a failure
+up, as `try writeFile(to, text)` does here.
 
 ## Text
 

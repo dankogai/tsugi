@@ -119,6 +119,7 @@ const BUILTIN_TYPES = [
   "Float64",
   "F64",
   "Self",
+  "Unit",
 ];
 // The number types say their size: `Int64` and `Float64`, with `I64` and
 // `F64` as shorter names for the same two types. Each name also converts to
@@ -218,16 +219,10 @@ function zonk(t: Type, pos: Pos): Type {
     };
   }
   if (t.k === "array") {
-    const elem = zonk(t.elem, pos);
-    if (elem.k === "unit") fail(pos, "Unit cannot be used as a type argument");
-    return { k: "array", elem };
+    return { k: "array", elem: zonk(t.elem, pos) };
   }
   if (t.k !== "adt") return t;
-  const args = t.args.map((a) => zonk(a, pos));
-  if (args.some((a) => a.k === "unit")) {
-    fail(pos, "Unit cannot be used as a type argument");
-  }
-  return { k: "adt", name: t.name, args };
+  return { k: "adt", name: t.name, args: t.args.map((a) => zonk(a, pos)) };
 }
 
 // The full name meant by `name`, or by `q.name`, written in module `mod`.
@@ -297,11 +292,11 @@ const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   floatHex: { params: [FLOAT], ret: BYTES },
   readFd: { params: [INT], ret: BYTES },
   readSome: { params: [INT], ret: BYTES },
-  readOk: { params: [], ret: BOOL },
+  readError: { params: [], ret: INT },
   open: { params: [BYTES], ret: INT },
-  close: { params: [INT], ret: BOOL },
+  close: { params: [INT], ret: INT },
   create: { params: [BYTES], ret: INT },
-  writeFd: { params: [INT, BYTES], ret: BOOL },
+  writeFd: { params: [INT, BYTES], ret: INT },
   argCount: { params: [], ret: INT },
   arg: { params: [INT], ret: BYTES },
 };
@@ -362,6 +357,7 @@ function resolveType(
   else if (UNSIZED[t.name] !== undefined) fail(t.pos, UNSIZED[t.name]);
   else if (t.name === "Bool") ty = BOOL;
   else if (t.name === "Bytes") ty = BYTES;
+  else if (t.name === "Unit") ty = UNIT;
   else if (t.name === "String") fail(t.pos, NO_STRING);
   else if (t.name === "Array") {
     arity = 1;
@@ -760,7 +756,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // Returns a wasm local name that no other binding in this function has,
   // lambdas included, so a captured variable keeps its name inside them.
   function declare(name: string, ty: Type, pos: Pos, mut = false): string {
-    if (prune(ty).k === "unit") fail(pos, "cannot bind a value of type Unit");
     bound.push({ ty, pos });
     const n = used.get(name) ?? 0;
     used.set(name, n + 1);
@@ -1926,12 +1921,18 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           : { k: "ctor", pos, name: "None", args: [], std: true };
         const arms: Arm[] = [
-          {
-            pat: ctor(result ? "Ok" : "Some", [
-              { k: "bind", pos, name: "%value" },
-            ]),
-            body: v,
-          },
+          // As a statement, `try` keeps nothing of a success.
+          drop
+            ? {
+              pat: ctor(result ? "Ok" : "Some", [{ k: "wild", pos }]),
+              body: { k: "block", pos, stmts: [] },
+            }
+            : {
+              pat: ctor(result ? "Ok" : "Some", [
+                { k: "bind", pos, name: "%value" },
+              ]),
+              body: v,
+            },
           {
             pat: result
               ? ctor("Err", [{ k: "bind", pos, name: "%error" }])
@@ -2169,9 +2170,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       e.targs !== undefined
     ) {
       e.targs = e.targs.map((t) => zonk(t, e.pos));
-      if (e.targs.some((t) => t.k === "unit")) {
-        fail(e.pos, "Unit cannot be used as a type argument");
-      }
     }
     if (e.k === "lambda") {
       e.captures = e.captures!.map((c) => ({
@@ -2180,11 +2178,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }));
     }
   }
-  for (const b of bound) {
-    if (zonk(b.ty, b.pos).k === "unit") {
-      fail(b.pos, "cannot bind a value of type Unit");
-    }
-  }
+  for (const b of bound) zonk(b.ty, b.pos);
   for (const d of duties) entail(d.trait, zonk(d.ty, d.pos), d.pos);
   selfType = undefined;
 }

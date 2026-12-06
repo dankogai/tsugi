@@ -82,8 +82,13 @@ Error messages use the long names. There is no `Int` or `Float`, and no
 is reserved for it.
 
 A function with no return type returns nothing. "Nothing" is a type of its
-own, shown as `Unit` in error messages, but it cannot be written, bound to a
-variable, or used as a type argument.
+own, `Unit`, with one value, `()`. It is seldom written: its use is as a
+type argument, as in `Result<Unit, E>` for what may fail but has nothing to
+return, and it is what `T` becomes when a function that returns nothing is
+passed where `fn(A): T` is expected. A `Unit` can be bound to a local
+variable, passed and stored like any other value; it implements
+`Equatable`, every one being equal to every other, and `Printable`, as
+`()`. `Unit` cannot be the name of a constructor.
 
 `Bytes`, arrays and structs are **references**. Binding one to another name,
 passing it, or storing it does not copy it, and a store through one name is
@@ -466,6 +471,9 @@ struct are evaluated in the order they are written.
 
 About `try`:
 
+- As a statement, `try e` keeps nothing of a success, whatever its type:
+  `try writeFile(path, data)` goes on if the file was written and returns
+  the `Err` if not.
 - `try e` on a `Result<T, E>` is `match e { Ok(x) => x, Err(e) => return
   Err(e) }`, so the function around it must return a `Result` with the same
   `E`; what its `T` is does not matter. On a `T?` it is `match e { Some(x)
@@ -555,9 +563,9 @@ Inside a generic function a type parameter is opaque: nothing can be done
 with a value of type `T` except pass it around, and call the functions of
 the traits it is [bound](#bounds) by.
 
-Each distinct use of a generic function or type is compiled separately. Two
-consequences are visible: `Unit` cannot be a type argument, and a function
-that calls itself at an ever-larger type is rejected.
+Each distinct use of a generic function or type is compiled separately. One
+consequence is visible: a function that calls itself at an ever-larger type
+is rejected.
 
 ## Type inference
 
@@ -605,6 +613,7 @@ every program and used without a module name:
 ```
 union Option<T> { None, Some(T) }
 union Result<T, E> { Ok(T), Err(E) }
+union FileError { NotFound, Denied, IsDirectory, NoSpace, Other(I64) }
 ```
 
 `T?` implements `Equatable` when `T` does, and `Printable` likewise, as `None` or
@@ -651,8 +660,8 @@ Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
 | `input()`         | `Bytes`          | reads standard input to its end; what had not been read before    |
 | `readLine()`      | `Bytes?`         | the next line of standard input, or `None` when there is no more  |
 | `args()`          | `[Bytes]`   | the command line, without the program's name                      |
-| `readFile(path)` | `Bytes?`  | the whole file at `path` (a `Bytes`), or `None` if it cannot be read |
-| `writeFile(path, data)` | `Bool`    | makes the file at `path` hold exactly `data`, creating or replacing it; `false` if it cannot |
+| `readFile(path)` | `Result<Bytes, FileError>` | the whole file at `path`, or why it cannot be read |
+| `writeFile(path, data)` | `Result<Unit, FileError>` | makes the file at `path` hold exactly `data`, creating or replacing it, or says why it cannot |
 | `print(x)`        | nothing          | writes `x.text()` and a newline to standard output                |
 | `eprint(x)`       | nothing          | as `print(x)`, to standard error                                  |
 | `write(x)`        | nothing          | as `print(x)`, without the newline                                |
@@ -672,6 +681,19 @@ Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
   `../notes.txt` wants `--dir ..` and `/etc/hosts` wants `--dir /` or
   `--dir /etc`. A path that belongs to none cannot be opened. Under stage0's
   own `run` every path means what it would to the shell.
+- A `FileError` is the reason a file could not be read or written:
+
+  | Value         | Prints as                   | When                                             |
+  | ------------- | --------------------------- | ------------------------------------------------ |
+  | `NotFound`    | `no such file or directory` | there is no such file, or no such directory to hold it |
+  | `Denied`      | `permission denied`         | the program may not: by the file's permissions, because the file system is read only, or because the path is in no directory the host opened |
+  | `IsDirectory` | `is a directory`            | the path is that of a directory                  |
+  | `NoSpace`     | `no space left`             | there is no room for the data, or a quota or size limit would be passed |
+  | `Other(n)`    | `error n`                   | anything else; `n` is WASI's number for the error |
+
+  It implements `Equatable` and `Printable`, so
+  `readFile(path) == Err(NotFound)` and `print(why)` work, and `match`
+  tells the reasons apart.
 - Nothing is decoded: input, arguments and files are the bytes they are.
 - Nothing is buffered: what `print`, `write`, `eprint`, `ewrite` and
   `writeFile` write has been handed to the host when they return.
@@ -775,7 +797,8 @@ deno task tsugi0 build FILE.tsugi [OUT]    # write FILE.wasm, or OUT
 
 An error is reported as `file:line:column: error: message`, and compilation
 stops at the first one. The compiled module imports `fd_write`, `fd_read`,
-`fd_close`, `path_open`, `fd_prestat_get`, `fd_prestat_dir_name`,
+`fd_close`, `path_open`, `fd_fdstat_get`, `fd_prestat_get`,
+`fd_prestat_dir_name`,
 `proc_exit`, `args_sizes_get` and `args_get` from
 `wasi_snapshot_preview1`, exports `_start` and `memory`, and needs a runtime
 with the WebAssembly garbage collection proposal.

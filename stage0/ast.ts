@@ -404,7 +404,7 @@ export type Program = {
 };
 
 // What decides which impl of a trait a type uses: the type without its
-// arguments. Function types and Unit have none.
+// arguments. Function types have none.
 export function typeHead(t: Type): string | undefined {
   switch (t.k) {
     case "int":
@@ -415,6 +415,8 @@ export function typeHead(t: Type): string | undefined {
       return "Bool";
     case "bytes":
       return "Bytes";
+    case "unit":
+      return "Unit";
     case "array":
       return "Array";
     case "adt":

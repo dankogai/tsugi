@@ -93,7 +93,7 @@ struct Scope { level: I64, vars: [Bytes: Binding] = [:] }
 // yet; until then text is `Bytes`.
 let builtinTypes = [
   "Bool", "Bytes", "Array", "String", "Int", "Float", "Int64", "I64",
-  "Float64", "F64", "Self",
+  "Float64", "F64", "Self", "Unit",
 ]
 
 // The number types say their size: `Int64` and `Float64`, with `I64` and
@@ -263,18 +263,8 @@ fn zonk(t: ast.Type, pos: ast.Pos): ast.Type {
       let ps = zonkAll(params, pos)
       ast.FnTy(params: ps, ret: zonk(ret, pos))
     }
-    ast.ArrayTy(elem) => {
-      let e = zonk(elem, pos)
-      if ast.isUnit(e) {
-        ast.fail(pos, "Unit cannot be used as a type argument")
-      }
-      ast.ArrayTy(elem: e)
-    }
-    ast.AdtTy(name, args) => {
-      let zs = zonkAll(args, pos)
-      if anyUnit(zs) { ast.fail(pos, "Unit cannot be used as a type argument") }
-      ast.AdtTy(name: name, args: zs)
-    }
+    ast.ArrayTy(elem) => ast.ArrayTy(elem: zonk(elem, pos)),
+    ast.AdtTy(name, args) => ast.AdtTy(name: name, args: zonkAll(args, pos)),
     other => other,
   }
 }
@@ -283,13 +273,6 @@ fn zonkAll(ts: [ast.Type], pos: ast.Pos): [ast.Type] {
   let out: [ast.Type] = []
   for t in ts { out.push(zonk(t, pos)) }
   out
-}
-
-fn anyUnit(ts: [ast.Type]): Bool {
-  for t in ts {
-    if ast.isUnit(t) { return true }
-  }
-  false
 }
 
 // The full name meant by `name`, or by `q.name`, written in module `mod`.
@@ -349,11 +332,11 @@ let intrinsics: [Bytes: Intrinsic] = [
   "floatHex": Intrinsic { params: [ast.FloatTy], ret: ast.BytesTy },
   "readFd": Intrinsic { params: [ast.IntTy], ret: ast.BytesTy },
   "readSome": Intrinsic { params: [ast.IntTy], ret: ast.BytesTy },
-  "readOk": Intrinsic { params: [], ret: ast.BoolTy },
+  "readError": Intrinsic { params: [], ret: ast.IntTy },
   "open": Intrinsic { params: [ast.BytesTy], ret: ast.IntTy },
-  "close": Intrinsic { params: [ast.IntTy], ret: ast.BoolTy },
+  "close": Intrinsic { params: [ast.IntTy], ret: ast.IntTy },
   "create": Intrinsic { params: [ast.BytesTy], ret: ast.IntTy },
-  "writeFd": Intrinsic { params: [ast.IntTy, ast.BytesTy], ret: ast.BoolTy },
+  "writeFd": Intrinsic { params: [ast.IntTy, ast.BytesTy], ret: ast.IntTy },
   "argCount": Intrinsic { params: [], ret: ast.IntTy },
   "arg": Intrinsic { params: [ast.IntTy], ret: ast.BytesTy },
 ]
@@ -474,6 +457,8 @@ fn resolveNamed(
     ty = ast.BoolTy
   } else if name == "Bytes" {
     ty = ast.BytesTy
+  } else if name == "Unit" {
+    ty = ast.UnitTy
   } else if name == "String" {
     ast.fail(pos, noString)
   } else if name == "Array" {
@@ -987,7 +972,6 @@ extend Checker {
   // Returns a wasm local name that no other binding in this function has,
   // lambdas included, so a captured variable keeps its name inside them.
   fn declare(self, name: Bytes, ty: ast.Type, pos: ast.Pos, mut: Bool): Bytes {
-    if ast.isUnit(ty) { ast.fail(pos, "cannot bind a value of type Unit") }
     .bound.push(Bound { ty: ty, pos: pos })
     let n = .used[name] ?? 0
     .used[name] = n + 1
@@ -2034,13 +2018,20 @@ extend Checker {
     }
     let value = ast.Pattern { pos: pos, node: ast.BindPat(name: "%value") }
     let error = ast.Pattern { pos: pos, node: ast.BindPat(name: "%error") }
+    let wild = ast.Pattern { pos: pos, node: ast.WildPat }
+    // As a statement, `try` keeps nothing of a success.
     let good = ast.Pattern {
       pos: pos,
       node: ast.CtorPat(
         name: if result { "Ok" } else { "Some" },
-        args: [value],
+        args: [if drop { wild } else { value }],
         std: true,
       ),
+    }
+    let kept = if drop {
+      ast.Expr { pos: pos, node: ast.BlockExpr(stmts: [], tail: None) }
+    } else {
+      variable(pos, "%value")
     }
     let bad = ast.Pattern {
       pos: pos,
@@ -2066,7 +2057,7 @@ extend Checker {
     }
     let back = ast.Expr { pos: pos, node: ast.ReturnExpr(value: Some(failure)) }
     e.node = ast.MatchExpr(scrut: operand, arms: [
-      ast.Arm { pat: good, body: variable(pos, "%value") },
+      ast.Arm { pat: good, body: kept },
       ast.Arm { pat: bad, body: back },
     ])
     .inner(e, hint, drop)
@@ -2755,7 +2746,7 @@ extend Checker {
               callee: callee,
               args: args,
               direct: direct,
-              targs: solved(targs, e.pos),
+              targs: zonkAll(targs, e.pos),
             )
           }
         }
@@ -2765,7 +2756,7 @@ extend Checker {
               name: name,
               local: local,
               function: function,
-              targs: solved(targs, e.pos),
+              targs: zonkAll(targs, e.pos),
               global: global,
             )
           }
@@ -2777,7 +2768,7 @@ extend Checker {
               name: name,
               namePos: namePos,
               function: function,
-              targs: solved(targs, e.pos),
+              targs: zonkAll(targs, e.pos),
               global: global,
             )
           }
@@ -2798,20 +2789,9 @@ extend Checker {
         _ => {}
       }
     }
-    for b in .bound {
-      if ast.isUnit(zonk(b.ty, b.pos)) {
-        ast.fail(b.pos, "cannot bind a value of type Unit")
-      }
-    }
+    for b in .bound { zonk(b.ty, b.pos) }
     for d in .duties { .entail(d.forTrait, zonk(d.ty, d.pos), d.pos) }
   }
-}
-
-// Type arguments once inference is over: all known, and none of them Unit.
-fn solved(targs: [ast.Type], pos: ast.Pos): [ast.Type] {
-  let out = zonkAll(targs, pos)
-  if anyUnit(out) { ast.fail(pos, "Unit cannot be used as a type argument") }
-  out
 }
 
 fn allOpen(ps: [ast.Pattern]): Bool {

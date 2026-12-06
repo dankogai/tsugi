@@ -38,8 +38,8 @@ fn usage() {
 fn build(file: Bytes, target: Bytes) {
   let program = compile.load(file)
   let wat = emit.emit(program, check.check(program))
-  if !writeFile(target, assemble.assemble(wat)) {
-    eprint(target ++ ": cannot write")
+  if let Err(why) = writeFile(target, assemble.assemble(wat)) {
+    eprint(target ++ ": cannot write: " ++ why.text())
     exit(1)
   }
 }
@@ -74,15 +74,18 @@ fn main() {
     return
   }
   if argv[0] != "tokens" && argv[0] != "tree" { usage() }
-  if let src = readFile(file) {
-    let toks = lexer.lex(src, file)
-    if argv[0] == "tokens" {
-      for t in toks { print(showTok(t)) }
-    } else {
-      dump.program(parser.parse(toks, ""))
+  match readFile(file) {
+    Ok(src) => {
+      let toks = lexer.lex(src, file)
+      if argv[0] == "tokens" {
+        for t in toks { print(showTok(t)) }
+      } else {
+        dump.program(parser.parse(toks, ""))
+      }
     }
-  } else {
-    eprint(file ++ ": cannot read")
-    exit(1)
+    Err(why) => {
+      eprint(file ++ ": cannot read: " ++ why.text())
+      exit(1)
+    }
   }
 }

@@ -19,9 +19,8 @@ golden tests there. What is left before stage0 can go:
 
 ## Language
 
-- The standard functions that can fail still answer with an `Option` or a
-  `Bool`: `readFile` and `writeFile` could say why with a `Result`. The
-  compiler itself still stops at the first error with `exit`.
+- The compiler itself still stops at the first error with `exit`, where it
+  could hand a `Result` up to `main`.
 - A trait for what `Bytes`, `Array` and `Map` have in common (a sequence, or
   something to iterate over), so that `for` works on any of them and on a
   program's own types, and ranges as values.
@@ -46,8 +45,6 @@ golden tests there. What is left before stage0 can go:
 - Struct patterns in `match`, and `while let`.
 - Full exhaustiveness checking. Nested patterns currently need a catch-all
   arm.
-- `Unit` as a type argument, so that a lambda returning nothing can be passed
-  where `fn(A): B` is expected.
 - Recursive lambdas.
 - Capturing a `var` in a lambda.
 - Knowing that `while true { ... }` never falls through, so a function ending

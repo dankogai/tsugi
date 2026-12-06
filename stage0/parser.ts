@@ -721,7 +721,9 @@ export function parse(toks: Tok[], modName: string): Program {
       return { k: "lambda", pos, params, ret, body: block() };
     }
     if (at("op", "(")) {
-      i++;
+      const pos = toks[i++].pos;
+      // `()` is the value of type Unit: a block with nothing in it.
+      if (accept(")")) return { k: "block", pos, stmts: [] };
       quiet++;
       const e = expr();
       quiet--;

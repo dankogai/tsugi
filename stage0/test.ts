@@ -10,7 +10,7 @@
 // back; a path with `forbidden` in it cannot be written.
 
 import { CompileError } from "./ast.ts";
-import { compileToWasm, formatError, run } from "./compile.ts";
+import { compileToWasm, errno, formatError, run } from "./compile.ts";
 
 const dir = new URL("./tests/", import.meta.url);
 
@@ -67,9 +67,10 @@ for (const name of names) {
     const status = run(wasm, {
       error: (bytes) => errors.push(errDecoder.decode(bytes, { stream: true })),
       writeFile: (path, data) => {
-        if (path.includes("forbidden")) return false;
+        // 2 is WASI's number for what is not allowed.
+        if (path.includes("forbidden")) return 2;
         written.set(path, data);
-        return true;
+        return 0;
       },
       write: (bytes) => chunks.push(decoder.decode(bytes, { stream: true })),
       args: [name].concat(
@@ -86,8 +87,8 @@ for (const name of names) {
         if (mine !== undefined) return mine;
         try {
           return Deno.readFileSync(new URL(path, dir));
-        } catch (_) {
-          return undefined;
+        } catch (e) {
+          return errno(e);
         }
       },
     });

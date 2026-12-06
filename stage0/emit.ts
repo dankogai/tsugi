@@ -16,7 +16,9 @@
 //           lambda that captures variables allocates a subtype of $F with
 //           one more field per captured value; its code casts the closure
 //           back to that subtype and copies the fields into locals.
-//   Unit    no value at all
+//   Unit    no value at all where it is worked out or returned; an i32
+//           that is always 0 where it is kept, in a variable, a field, an
+//           element or a parameter, which generic code may ask for
 //
 // Generics are monomorphized: starting from `main`, every distinct
 // instantiation of a generic function or type that is reached gets its own
@@ -243,6 +245,7 @@ export function emit(program: Program, info: Info): string {
     if (t.k === "int") return "i64";
     if (t.k === "bool") return "i32";
     if (t.k === "float") return "f64";
+    if (t.k === "unit") return "i32";
     return "(ref " + heapType(t) + ")";
   }
 
@@ -381,9 +384,10 @@ export function emit(program: Program, info: Info): string {
       // array(n, f): element i is f(i), computed in order.
       if (t.k !== "array") throw new Error("not an array");
       const f = heapType({ k: "fn", params: [{ k: "int" }], ret: t.elem });
+      // A function that returns nothing still fills the element.
       const call = (i: string) =>
         "(call_ref " + f + ".code (local.get $f) " + i + " (struct.get " + f +
-        " 0 (local.get $f)))";
+        " 0 (local.get $f)))" + (t.elem.k === "unit" ? " (i32.const 0)" : "");
       lines.push(
         "(func " + name + " (param $n i64) (param $f (ref " + f +
           ")) (result " + ref + ")",
@@ -529,9 +533,20 @@ export function emit(program: Program, info: Info): string {
       return isRef(t) ? "(ref.as_non_null " + g + ")" : g;
     }
 
+    // The value of `e` to keep or pass on: for Unit, the 0 that stands for
+    // it, after whatever `e` does.
+    function value(e: Expr): string {
+      const code = expr(e);
+      return typeOf(e).k === "unit" ? code + " (i32.const 0)" : code;
+    }
+
     // One folded instruction that leaves the value of `e` (nothing for Unit).
     function expr(e: Expr): string {
       const ty = typeOf(e);
+      // What is read from where a Unit is kept is the 0, which is not
+      // wanted.
+      const read = (code: string) =>
+        ty.k === "unit" ? "(drop " + code + ")" : code;
       switch (e.k) {
         case "int":
           return "(i64.const " + e.text + ")";
@@ -550,12 +565,14 @@ export function emit(program: Program, info: Info): string {
           throw new Error("the checker replaces `try`");
         case "var": {
           if (e.global !== undefined) return globalGet(e.global, ty);
-          if (e.fn === undefined) return get("$" + e.local!, ty);
+          if (e.fn === undefined) {
+            return ty.k === "unit" ? "" : get("$" + e.local!, ty);
+          }
           const targs = e.targs!.map((t) => subst(t, w.env));
           return fnValue(e.fn, targs, e.pos);
         }
         case "call": {
-          const args = e.args.map((a) => " " + expr(a)).join("");
+          const args = e.args.map((a) => " " + value(a)).join("");
           if (e.direct === undefined) {
             // Evaluate the closure once: it is both an argument and the
             // place the code pointer comes from.
@@ -576,8 +593,9 @@ export function emit(program: Program, info: Info): string {
             return "(i64.extend_i32_u (array.len" + args + "))";
           }
           if (e.direct === "%push" || e.direct === "%pop") {
-            return "(call " + helper(typeOf(e.args[0]), e.direct.slice(1)) +
-              args + ")";
+            const code = "(call " +
+              helper(typeOf(e.args[0]), e.direct.slice(1)) + args + ")";
+            return e.direct === "%pop" ? read(code) : code;
           }
           if (e.direct === "%slice") {
             return "(call " + helper(typeOf(e.args[0]), "slice") + args + ")";
@@ -652,7 +670,7 @@ export function emit(program: Program, info: Info): string {
                 fnRef("core.parse", [], e.pos) + " " + expr(e.args[0]) + "))";
           }
           return "(struct.new " + ctorStruct(ty, e.ctor!) + " " +
-            e.args.map(expr).join(" ") + ")";
+            e.args.map(value).join(" ") + ")";
         case "record": {
           // Field values are computed in the order written, then put in
           // the order declared.
@@ -663,7 +681,7 @@ export function emit(program: Program, info: Info): string {
             const t = fields.find((f) => f.name === init.name)!.ty;
             const tmp = temp(t);
             temps.set(init.name, get(tmp, t));
-            out.push("(local.set " + tmp + " " + expr(init.value) + ")");
+            out.push("(local.set " + tmp + " " + value(init.value) + ")");
           }
           const h = heapType(ty);
           return "(block (result (ref " + h + ")) " + out.join(" ") +
@@ -677,13 +695,15 @@ export function emit(program: Program, info: Info): string {
             return fnValue(e.fn, targs, e.pos);
           }
           const t = typeOf(e.e);
-          return "(struct.get " + heapType(t) + " " + fieldIndex(t, e.name) +
-            " " + expr(e.e) + ")";
+          return read(
+            "(struct.get " + heapType(t) + " " + fieldIndex(t, e.name) +
+              " " + expr(e.e) + ")",
+          );
         }
         case "array":
           return "(struct.new " + heapType(ty) + " (array.new_fixed " +
             heapType(ty) + ".data " + e.elems.length +
-            e.elems.map((x) => " " + expr(x)).join("") + ") (i32.const " +
+            e.elems.map((x) => " " + value(x)).join("") + ") (i32.const " +
             e.elems.length + "))";
         case "map": {
           // Starting from an empty map, each entry is added by a function
@@ -692,7 +712,7 @@ export function emit(program: Program, info: Info): string {
           let m = "(call " + fnRef("core.mapNew", ty.args, e.pos) + ")";
           for (const entry of e.entries) {
             m = "(call " + fnRef("core.mapWith", ty.args, e.pos) + " " + m +
-              " " + expr(entry.key) + " " + expr(entry.value) + ")";
+              " " + expr(entry.key) + " " + value(entry.value) + ")";
           }
           return m;
         }
@@ -702,8 +722,10 @@ export function emit(program: Program, info: Info): string {
             return "(call " + fnRef("core.mapGet", t.args, e.pos) + " " +
               expr(e.e) + " " + expr(e.i) + ")";
           }
-          return "(call " + helper(t, "get") + " " + expr(e.e) +
-            " " + expr(e.i) + ")";
+          return read(
+            "(call " + helper(t, "get") + " " + expr(e.e) +
+              " " + expr(e.i) + ")",
+          );
         }
         case "unary":
           if (e.op === "+") return expr(e.e);
@@ -714,8 +736,8 @@ export function emit(program: Program, info: Info): string {
           if (e.op === "~") return "(i64.xor " + expr(e.e) + " (i64.const -1))";
           return "(i32.eqz " + expr(e.e) + ")";
         case "binary": {
-          const l = expr(e.l);
-          const r = expr(e.r);
+          const l = value(e.l);
+          const r = value(e.r);
           if (e.op === "&&") {
             return "(if (result i32) " + l + " (then " + r +
               ") (else (i32.const 0)))";
@@ -815,27 +837,27 @@ export function emit(program: Program, info: Info): string {
             const t = typeOf(target.e);
             if (t.k === "adt") {
               return "(call " + fnRef("core.mapSet", t.args, e.pos) + " " +
-                expr(target.e) + " " + expr(target.i) + " " + expr(e.value) +
+                expr(target.e) + " " + expr(target.i) + " " + value(e.value) +
                 ")";
             }
             return "(call " + helper(typeOf(target.e), "set") + " " +
-              expr(target.e) + " " + expr(target.i) + " " + expr(e.value) +
+              expr(target.e) + " " + expr(target.i) + " " + value(e.value) +
               ")";
           }
           if (
             (target.k === "var" || target.k === "field") &&
             target.global !== undefined
           ) {
-            return "(global.set $" + target.global + " " + expr(e.value) + ")";
+            return "(global.set $" + target.global + " " + value(e.value) + ")";
           }
           if (target.k === "field") {
             const t = typeOf(target.e);
             return "(struct.set " + heapType(t) + " " +
               fieldIndex(t, target.name) + " " + expr(target.e) + " " +
-              expr(e.value) + ")";
+              value(e.value) + ")";
           }
           if (target.k !== "var") throw new Error("bad assignment target");
-          return "(local.set $" + target.local! + " " + expr(e.value) + ")";
+          return "(local.set $" + target.local! + " " + value(e.value) + ")";
         }
       }
     }
@@ -848,7 +870,7 @@ export function emit(program: Program, info: Info): string {
         if (s.k === "let") {
           const t = typeOf(s.init);
           locals.push("(local $" + s.local! + " " + localType(t) + ")");
-          out.push("(local.set $" + s.local! + " " + expr(s.init) + ")");
+          out.push("(local.set $" + s.local! + " " + value(s.init) + ")");
         } else if (typeOf(s.e).k === "unit") {
           out.push(expr(s.e));
         } else {

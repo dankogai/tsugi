@@ -16,7 +16,9 @@
 //           lambda that captures variables allocates a subtype of $F with
 //           one more field per captured value; its code casts the closure
 //           back to that subtype and copies the fields into locals.
-//   Unit    no value at all
+//   Unit    no value at all where it is worked out or returned; an i32
+//           that is always 0 where it is kept, in a variable, a field, an
+//           element or a parameter, which generic code may ask for
 //
 // Generics are monomorphized: starting from `main`, every distinct
 // instantiation of a generic function or type that is reached gets its own
@@ -396,6 +398,7 @@ extend Emitter {
     if k == "int" { return "i64" }
     if k == "bool" { return "i32" }
     if k == "float" { return "f64" }
+    if k == "unit" { return "i32" }
     "(ref " ++ .heapType(t) ++ ")"
   }
 
@@ -543,11 +546,13 @@ extend Emitter {
     } else if op == "make" {
       // array(n, f): element i is f(i), computed in order.
       let f = .heapType(ast.FnTy(params: [ast.IntTy], ret: elemOf(t)))
+      // A function that returns nothing still fills the element.
+      let fill = if ast.isUnit(elemOf(t)) { " (i32.const 0)" } else { "" }
       let first = "(call_ref " ++ f ++ ".code (local.get $f) (i64.const 0)" ++
-        " (struct.get " ++ f ++ " 0 (local.get $f)))"
+        " (struct.get " ++ f ++ " 0 (local.get $f)))" ++ fill
       let later = "(call_ref " ++ f ++ ".code (local.get $f) " ++
         "(i64.extend_i32_u (local.get $i)) (struct.get " ++ f ++
-        " 0 (local.get $f)))"
+        " 0 (local.get $f)))" ++ fill
       lines.push("(func " ++ name ++ " (param $n i64) (param $f (ref " ++ f ++
         ")) (result " ++ ref ++ ")")
       lines.push("(local $r (ref null " ++ d ++ ")) (local $i i32)")
@@ -707,9 +712,20 @@ extend Code {
     name
   }
 
+  // The value of `e` to keep or pass on: for Unit, the 0 that stands for
+  // it, after whatever `e` does.
+  fn value(self, e: ast.Expr): Bytes {
+    let code = .expr(e)
+    if ast.isUnit(.typeOf(e)) { code ++ " (i32.const 0)" } else { code }
+  }
+
   // One folded instruction that leaves the value of `e` (nothing for Unit).
   fn expr(self, e: ast.Expr): Bytes {
     let ty = .typeOf(e)
+    // What is read from where a Unit is kept is the 0, which is not wanted.
+    let read = fn(code: Bytes): Bytes {
+      if ast.isUnit(ty) { "(drop " ++ code ++ ")" } else { code }
+    }
     match e.node {
       ast.IntExpr(text) => "(i64.const " ++ text ++ ")",
       ast.BoolExpr(value) => "(i32.const " ++ bit(value) ++ ")",
@@ -731,6 +747,7 @@ extend Code {
         if let f = function {
           return .em.fnValue(f, ast.substAll(targs, .w.env), e.pos)
         }
+        if ast.isUnit(ty) { return "" }
         localGet("$" ++ ast.sure(local), ty)
       }
       ast.CallExpr(callee, args, direct, targs) => {
@@ -761,13 +778,13 @@ extend Code {
         }
         let t = .typeOf(inner)
         let h = .em.heapType(t)
-        "(struct.get " ++ h ++ " " ++ .em.fieldIndex(t, name).text() ++ " " ++
-          .expr(inner) ++ ")"
+        read("(struct.get " ++ h ++ " " ++ .em.fieldIndex(t, name).text() ++
+          " " ++ .expr(inner) ++ ")")
       }
       ast.ArrayExpr(elems) => {
         let h = .em.heapType(ty)
         var all = ""
-        for x in elems { all ++= " " ++ .expr(x) }
+        for x in elems { all ++= " " ++ .value(x) }
         let n = elems.count.text()
         "(struct.new " ++ h ++ " (array.new_fixed " ++ h ++ ".data " ++ n ++
           all ++ ") (i32.const " ++ n ++ "))"
@@ -781,7 +798,7 @@ extend Code {
           let with = .em.fnRef("core.mapWith", targs, e.pos)
           let key = .expr(entry.key)
           m = "(call " ++ with ++ " " ++ m ++ " " ++ key ++ " " ++
-            .expr(entry.value) ++ ")"
+            .value(entry.value) ++ ")"
         }
         m
       }
@@ -793,7 +810,7 @@ extend Code {
           .em.helper(t, "get")
         }
         let target = .expr(inner)
-        "(call " ++ f ++ " " ++ target ++ " " ++ .expr(i) ++ ")"
+        read("(call " ++ f ++ " " ++ target ++ " " ++ .expr(i) ++ ")")
       }
       ast.UnaryExpr(op, inner) => {
         if op == "+" { return .expr(inner) }
@@ -858,7 +875,7 @@ extend Code {
     targs: [ast.Type],
   ): Bytes {
     var given = ""
-    for a in args { given ++= " " ++ .expr(a) }
+    for a in args { given ++= " " ++ .value(a) }
     if let d = direct {
       return .direct(e, ty, d, args, given, targs)
     }
@@ -893,7 +910,10 @@ extend Code {
     }
     if d == "%push" || d == "%pop" || d == "%slice" {
       let op = d.slice(1, d.count)
-      return "(call " ++ .em.helper(.typeOf(args[0]), op) ++ given ++ ")"
+      let code = "(call " ++ .em.helper(.typeOf(args[0]), op) ++ given ++ ")"
+      // What `pop` hands back of an array of Unit is the 0 kept there.
+      if d == "%pop" && ast.isUnit(ty) { return "(drop " ++ code ++ ")" }
+      return code
     }
     if d == "array" {
       return "(call " ++ .em.helper(ty, "make") ++ given ++ ")"
@@ -984,7 +1004,7 @@ extend Code {
     }
     let shape = .em.ctorStruct(ty, ctor)
     let given: [Bytes] = []
-    for a in args { given.push(.expr(a)) }
+    for a in args { given.push(.value(a)) }
     "(struct.new " ++ shape ++ " " ++ " ".join(given) ++ ")"
   }
 
@@ -998,7 +1018,7 @@ extend Code {
       let t = fieldType(fields, i.name)
       let tmp = .temp(t)
       temps[i.name] = localGet(tmp, t)
-      out.push("(local.set " ++ tmp ++ " " ++ .expr(i.value) ++ ")")
+      out.push("(local.set " ++ tmp ++ " " ++ .value(i.value) ++ ")")
     }
     let h = .em.heapType(ty)
     var made = ""
@@ -1015,8 +1035,8 @@ extend Code {
     left: ast.Expr,
     right: ast.Expr,
   ): Bytes {
-    let l = .expr(left)
-    let r = .expr(right)
+    let l = .value(left)
+    let r = .value(right)
     if op == "&&" {
       return "(if (result i32) " ++ l ++ " (then " ++ r ++
         ") (else (i32.const 0)))"
@@ -1084,24 +1104,24 @@ extend Code {
         }
         let whole = .expr(inner)
         let at = .expr(i)
-        "(call " ++ f ++ " " ++ whole ++ " " ++ at ++ " " ++ .expr(value) ++
+        "(call " ++ f ++ " " ++ whole ++ " " ++ at ++ " " ++ .value(value) ++
           ")"
       }
       ast.VarExpr(local: local, global: global) => {
         if let g = global {
-          return "(global.set $" ++ g ++ " " ++ .expr(value) ++ ")"
+          return "(global.set $" ++ g ++ " " ++ .value(value) ++ ")"
         }
-        "(local.set $" ++ ast.sure(local) ++ " " ++ .expr(value) ++ ")"
+        "(local.set $" ++ ast.sure(local) ++ " " ++ .value(value) ++ ")"
       }
       ast.FieldExpr(e: inner, name: name, global: global) => {
         if let g = global {
-          return "(global.set $" ++ g ++ " " ++ .expr(value) ++ ")"
+          return "(global.set $" ++ g ++ " " ++ .value(value) ++ ")"
         }
         let t = .typeOf(inner)
         let h = .em.heapType(t)
         let whole = .expr(inner)
         "(struct.set " ++ h ++ " " ++ .em.fieldIndex(t, name).text() ++ " " ++
-          whole ++ " " ++ .expr(value) ++ ")"
+          whole ++ " " ++ .value(value) ++ ")"
       }
       _ => bug("bad assignment target"),
     }
@@ -1123,7 +1143,7 @@ extend Code {
         ast.LetStmt(init: init, local: local) => {
           let t = .typeOf(init)
           .locals.push("(local $" ++ local ++ " " ++ .em.localType(t) ++ ")")
-          out.push("(local.set $" ++ local ++ " " ++ .expr(init) ++ ")")
+          out.push("(local.set $" ++ local ++ " " ++ .value(init) ++ ")")
         }
         ast.ExprStmt(inner, _) => {
           if ast.kind(.typeOf(inner)) == "unit" {

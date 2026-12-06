@@ -98,19 +98,33 @@ export function formatError(file: string, e: CompileError): string {
 //   args      the command line, the program's name first
 //   stdin     fills the buffer and returns how many bytes it put there;
 //             0 at the end of input
-//   readFile  the contents of a file, or undefined if it cannot be read
+//   readFile  the contents of a file, or if it cannot be read, WASI's
+//             number for why not
 //   error     takes every byte written to standard error
-//   writeFile makes a file hold `data`; false if it cannot. It is called
-//             with no data when a file is opened for writing, and with all
-//             of it when the file is closed
+//   writeFile makes a file hold `data`: 0, or if it cannot, WASI's number
+//             for why not. It is called with no data when a file is opened
+//             for writing, and with all of it when the file is closed
 export type Host = {
   write: (bytes: Uint8Array) => void;
   error: (bytes: Uint8Array) => void;
-  writeFile: (path: string, data: Uint8Array) => boolean;
+  writeFile: (path: string, data: Uint8Array) => number;
   args: string[];
   stdin: (into: Uint8Array) => number;
-  readFile: (path: string) => Uint8Array | undefined;
+  readFile: (path: string) => Uint8Array | number;
 };
+
+// WASI's number for what Deno threw on reading or writing a file.
+export function errno(e: unknown): number {
+  if (e instanceof Deno.errors.NotFound) return 44;
+  if (e instanceof Deno.errors.PermissionDenied) return 2;
+  if (e instanceof Deno.errors.NotCapable) return 76;
+  if (e instanceof Deno.errors.IsADirectory) return 31;
+  if (e instanceof Deno.errors.NotADirectory) return 54;
+  const code = (e as { code?: string }).code;
+  if (code === "ENOSPC") return 51;
+  if (code === "EROFS") return 69;
+  return 29;
+}
 
 // Runs a compiled module against the smallest WASI host that satisfies the
 // runtime prelude: standard input, output and error, the command line, reading
@@ -123,9 +137,6 @@ export function run(wasm: Uint8Array, host: Host): number {
   let memory: WebAssembly.Memory;
   const write = host.write;
   const BADF = 8;
-  const NOENT = 44;
-  const IO = 29;
-  const ACCES = 2;
   const encoder = new TextEncoder();
   const argv = host.args.map((a) => encoder.encode(a + "\0"));
   // Open files: their contents and how far they have been read.
@@ -171,9 +182,16 @@ export function run(wasm: Uint8Array, host: Host): number {
           data.set(c, at);
           at += c.length;
         }
-        return host.writeFile(out.path, data) ? 0 : IO;
+        return host.writeFile(out.path, data);
       }
       return files.delete(fd) ? 0 : BADF;
+    },
+    // Only the kind is asked for: 4, a regular file, which is all that
+    // `readFile` hands over.
+    fd_fdstat_get(fd: number, into: number) {
+      if (!files.has(fd) && !writing.has(fd)) return BADF;
+      new Uint8Array(memory.buffer, into, 24).fill(0)[0] = 4;
+      return 0;
     },
     fd_prestat_get(fd: number, into: number) {
       const name = DIRS.get(fd);
@@ -211,14 +229,15 @@ export function run(wasm: Uint8Array, host: Host): number {
         new Uint8Array(memory.buffer, path, pathLen),
       );
       if ((oflags & 1) !== 0) {
-        if (!host.writeFile(name, new Uint8Array(0))) return ACCES;
+        const failed = host.writeFile(name, new Uint8Array(0));
+        if (failed !== 0) return failed;
         writing.set(nextFd, { path: name, chunks: [] });
         new DataView(memory.buffer).setUint32(opened, nextFd, true);
         nextFd++;
         return 0;
       }
       const data = host.readFile(name);
-      if (data === undefined) return NOENT;
+      if (typeof data === "number") return data;
       files.set(nextFd, { data, at: 0 });
       new DataView(memory.buffer).setUint32(opened, nextFd, true);
       nextFd++;

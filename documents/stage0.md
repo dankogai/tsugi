@@ -353,8 +353,23 @@ nothing, so `.` is the directory of every path that does not begin with
 host in `compile.ts` has two directories, `.` and `/`, and hands
 `readFile` and `writeFile` the path as the program wrote it.
 
+When the host refuses, its number for why comes up with the refusal: `open`
+and `create` return it negated where a descriptor would be, `close` and
+`writeFd` return it or 0, and `readError` gives that of the last `readFd`.
+`fileError` in `core.tsugi` makes a `FileError` of it. A file opened for
+reading is asked for its kind with `fd_fdstat_get`, because a host may open
+a directory and only then refuse to read it, with a number that does not
+say so.
+
+`Unit` is no value at all where it is worked out or returned, and an `i32`
+that is always 0 where it is kept: in a local variable, a parameter, a
+field or an element, which generic code may ask for at `Unit`. The emitter
+puts the 0 after an expression of type `Unit` whose value is stored or
+passed, and drops it where one is read back.
+
 **`core.tsugi`** holds the parts written in tsugi: the standard traits `Equatable`,
 `Comparable` and `Printable` with their extensions for the built-in types, `Option`, `Hashable` and `Map`,
+`Result`, `FileError`,
 `input`, `args`, `readFile`, `writeFile`, `eprint`, `write` and `ewrite`,
 the text functions (`find`, `split`, `Int64::parse` and so on), printing a float
 in decimal, and reading one from text. A few functions of the hand-written runtime (`readFd`, `open`, `arg`
@@ -388,7 +403,9 @@ status, which `run` returns.
 
 A test program's `readFile` reads from `tests/`. What it writes with
 `writeFile` is kept in memory, where it can read it back, and a path
-containing `forbidden` cannot be written.
+containing `forbidden` cannot be written: that is `Denied`. Under
+`bootstrap/test.sh` the files are real, and `forbidden` is a directory
+that may not be written to.
 
 To add a test, write the program and the expected output or error. Tests of
 errors are named `err_*`. `deno task check` type-checks the compiler itself.

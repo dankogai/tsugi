@@ -36,10 +36,13 @@ extend Loader {
       if ast.has(.loaded, imp.name) { continue }
       .loaded.push(imp.name)
       let target = .dir ++ imp.name ++ ".tsugi"
-      let text = readFile(target) ?? ast.failAs(
-        imp.pos,
-        "cannot find module `" ++ imp.name ++ "` at " ++ target,
-      )
+      let text = match readFile(target) {
+        Ok(found) => found,
+        Err(_) => ast.failAs(
+          imp.pos,
+          "cannot find module `" ++ imp.name ++ "` at " ++ target,
+        ),
+      }
       .add(target, imp.name, text)
     }
     // Top-level variables are made in this order: a module's after those
@@ -58,7 +61,10 @@ fn load(path: Bytes): ast.Program {
   if root.endsWith(".tsugi") { root = root.slice(0, root.count - 6) }
   let loader = Loader { dir: dir, root: root, program: ast.Program() }
   let first = ast.Pos { line: 1, col: 1, file: path }
-  let src = readFile(path) ?? ast.failAs(first, "cannot read this file")
+  let src = match readFile(path) {
+    Ok(found) => found,
+    Err(_) => ast.failAs(first, "cannot read this file"),
+  }
   loader.add(path, "", src)
   let mine = loader.program.globals
   loader.program.globals = []

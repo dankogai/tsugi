@@ -8,6 +8,7 @@ import { CompileError } from "./ast.ts";
 import {
   compileToWasm,
   compileToWat,
+  errno,
   formatError,
   prettyWat,
   run,
@@ -45,9 +46,9 @@ function main(args: string[]): number {
         writeFile: (path, data) => {
           try {
             Deno.writeFileSync(path, data);
-            return true;
-          } catch (_) {
-            return false;
+            return 0;
+          } catch (e) {
+            return errno(e);
           }
         },
         args: args.slice(1),
@@ -56,8 +57,8 @@ function main(args: string[]): number {
         readFile: (path) => {
           try {
             return Deno.readFileSync(path);
-          } catch (_) {
-            return undefined;
+          } catch (e) {
+            return errno(e);
           }
         },
       });

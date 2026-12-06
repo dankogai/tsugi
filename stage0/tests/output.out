@@ -1,10 +1,12 @@
-true
-Some(hello
+Ok(())
+Ok(hello
 )
-true
+Ok(())
 true
 80000
+Ok(())
 true
+Err(permission denied)
 true
-false
+not allowed
 5

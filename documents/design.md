@@ -205,8 +205,10 @@ and `print` writes what `text` of `Printable` returns.
   those notions: what it has read ahead is kept in `core`, out of sight,
   and `input()` gives it back with the rest.
 - A file that cannot be read is not a mistake in the program, so it does not
-  trap: `readFile` returns an `Option`, and the program must say what
-  happens when it is `None`.
+  trap: `readFile` returns a `Result`, and the program must say what
+  happens when it is an `Err`. The reason in it is a `FileError`, a union
+  of the few reasons a program might act on, with the host's own number
+  for the rest.
 - `Option<T>`, written `T?`, is declared in tsugi like any other type. The standard names
   are ordinary declarations that every file can see, not keywords.
 

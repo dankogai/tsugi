@@ -764,6 +764,10 @@ extend Parser {
     }
     if .isOp("(") {
       .i += 1
+      // `()` is the value of type Unit: a block with nothing in it.
+      if .accept(")") {
+        return ast.Expr { pos: pos, node: ast.BlockExpr(stmts: [], tail: None) }
+      }
       .quiet += 1
       let e = .expr()
       .quiet -= 1

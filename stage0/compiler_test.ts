@@ -11,6 +11,7 @@ import { check } from "./check.ts";
 import {
   compileToWasm,
   compileToWat,
+  errno,
   formatError,
   load,
   run,
@@ -110,15 +111,15 @@ function tsugi(wasm: Uint8Array, args: string[]): Result {
     // Nothing is written to disk: the file is kept here.
     writeFile: (_path, data) => {
       file = data.slice();
-      return true;
+      return 0;
     },
     args: ["tsugi", ...args],
     stdin: () => 0,
     readFile: (path) => {
       try {
         return Deno.readFileSync(new URL(path, root));
-      } catch (_) {
-        return undefined;
+      } catch (e) {
+        return errno(e);
       }
     },
   });

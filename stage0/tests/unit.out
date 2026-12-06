@@ -1,0 +1,41 @@
+stored 1
+stored 2
+all stored
+stored 3
+negative
+log: bound
+log: passed
+stored 5
+called
+called
+2
+log: a
+log: b
+log: c
+3
+log: assigned
+3
+0
+1
+2
+3
+7
+log: field
+true
+false
+[seen, also]
+there
+some nothing
+log: argument
+2
+()
+log: printed
+()
+true
+stored 6
+Ok(())
+Err(negative)
+stored 7
+true
+Some(())
+[(), (), ()]

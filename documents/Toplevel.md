@@ -1,0 +1,316 @@
+# Top level
+
+What a program can use by its bare name without declaring or importing
+anything: a handful of functions, three values, and the standard types.
+
+```tsugi
+let main() {
+  say('hello')
+  let squares = array(5) { $0 * $0 }
+  say(squares)
+  let powers = sequence(first: 1) {
+    if $0 < 100 { .some($0 * 2) } else { nil }
+  }
+  say(powers.map { $0 })
+}
+```
+
+```text
+hello
+[0, 1, 4, 9, 16]
+[1, 2, 4, 8, 16, 32, 64, 128]
+```
+
+## At a glance
+
+| Name                          | Result                     | Does                                     |
+| ----------------------------- | -------------------------- | ---------------------------------------- |
+| `say(x)`                      | nothing                    | writes `x` and a newline                 |
+| `print(x)`                    | nothing                    | writes `x`                               |
+| `warn(x)`                     | nothing                    | as `say`, to standard error              |
+| `eprint(x)`                   | nothing                    | as `print`, to standard error            |
+| `input()`                     | `Bytes`                    | all of standard input that is left       |
+| `readLine()`                  | `Bytes?`                   | the next line of it, `nil` at the end    |
+| `args()`                      | `[Bytes]`                  | the command line                         |
+| `readFile(path)`              | `Result<Bytes, FileError>` | the whole file                           |
+| `writeFile(path, data)`       | `Result<Unit, FileError>`  | makes the file hold `data`               |
+| `exit(n)`                     | never returns              | ends the program with status `n`         |
+| `array(n, f)`                 | `[T]`                      | `[f(0), f(1), ..., f(n-1)]`              |
+| `bytes(xs)`                   | `Bytes`                    | the bytes of `xs`, a `[Byte]`            |
+| `sequence(first: x, next: f)` | `Iterator<T>`              | `x`, `f(x)`, `f(f(x))`, ... until `nil`  |
+| `sequence(state: s, next: f)` | `Iterator<T>`              | `f(s)`, `f(s)`, ... until `nil`          |
+| `true` `false`                | `Bool`                     | the two truths                           |
+| `nil`                         | any `T?`                   | no value: `.none` of `Option`            |
+
+A type's name called as a function converts to that type: `I64(x)`,
+`U8(x)`, `F64(x)`, `Byte(n)`, `Set(xs)`. Those are listed with their
+types, [further down](#types-and-conversions).
+
+## Two kinds of name
+
+The names above are of two kinds, and the difference shows only when a
+program tries to reuse one.
+
+- `array`, `bytes`, `exit` and `sequence` are **built in**. The compiler
+  knows them, a program cannot declare a function of the same name, and
+  they are not values: `let f = exit` is an error. A local variable may
+  still hide one.
+- The rest are **standard functions**, written in tsugi in the core
+  library that comes with every program. They are values like any other
+  function, `xs.map(say)` say, and a file that declares its own `say`
+  means its own within that file.
+
+`true`, `false` and `nil` are keywords.
+
+## Writing
+
+`say`, `print`, `warn` and `eprint` take anything that is `Printable`, and
+write its `.text()`.
+
+```tsugi
+let main() {
+  print('one ')
+  print(2)
+  say(' three')
+  say([1.5, 2.5])
+  say((name: 'tsugi', year: 2026))
+  warn('this goes to standard error')
+}
+```
+
+```text
+one 2 three
+[1.5, 2.5]
+(tsugi, 2026)
+```
+
+Nothing is buffered: what they write has been handed to the host when
+they return.
+
+## Reading
+
+`input()` gives everything that is left of standard input, `readLine()`
+one line of it without its line end, and `args()` the command line
+without the program's name.
+
+```tsugi
+let main() {
+  var total = 0
+  while true {
+    match readLine() {
+      .some(line) => if let n = I64::parse(line.trim()) { total += n },
+      nil => break,
+    }
+  }
+  say(total)
+  say(args().count)
+}
+```
+
+Nothing is decoded: input and arguments are the bytes they are.
+
+## Files
+
+`readFile` and `writeFile` give a `Result`, whose failure is a
+`FileError`: `.notFound`, `.denied`, `.isDirectory`, `.noSpace` or
+`.other(n)`.
+
+```tsugi
+let main() {
+  match readFile('no/such/file') {
+    .ok(text) => say(text.count),
+    .err(why) => warn(why),
+  }
+}
+```
+
+Under WASI a program sees only the directories its host opens for it;
+the [reference](reference.md#standard-library) says how a path finds
+its directory.
+
+## `exit`
+
+`exit(n)` ends the program at once with status `n`. It never returns, so
+it may stand where a value of any type is expected, as `return` may.
+
+```tsugi
+let main() {
+  let n = if let n = I64::parse('42') { n } else { exit(1) }
+  say(n)
+  exit(0)
+  say('never')
+}
+```
+
+```text
+42
+```
+
+A program that reaches its end ends with status 0.
+
+## `array` and `bytes`
+
+`array(n, f)` makes an array of `n` elements by asking `f` for each, in
+order, with its index. `bytes(xs)` makes `Bytes` of an array of `Byte`.
+
+```tsugi
+let main() {
+  say(array(4) { $0 * 10 })
+  say(array(3) { i in 'ab'.slice(0, i) })
+  say(bytes([Byte(116), Byte(115), Byte(117), Byte(103), Byte(105)]))
+  say(bytes(array(26) { Byte(97 + $0) }))
+}
+```
+
+```text
+[0, 10, 20, 30]
+[, a, ab]
+tsugi
+abcdefghijklmnopqrstuvwxyz
+```
+
+## `sequence`
+
+Both forms come from Swift, and both make a sequence whose elements are
+worked out one at a time, as they are asked for.
+
+`sequence(first: x, next: f)` begins with `x`, and each element after
+that is what `f` makes of the one before. It ends when `f` gives `nil`.
+
+```tsugi
+let main() {
+  let halves = sequence(first: 40) { n in
+    if n > 1 { .some(n / 2) } else { nil }
+  }
+  say(halves.map { $0 })
+
+  // The path from a node of a tree up to its root.
+  let parent = [3: 2, 2: 1, 1: 0]
+  for node in sequence(first: 3, next: { parent[$0] }) { print(node) }
+  say('')
+}
+```
+
+```text
+[40, 20, 10, 5, 2, 1]
+3210
+```
+
+`sequence(state: s, next: f)` asks `f` for each element, handing it `s`
+every time. `f` keeps what it must remember in `s`, so `s` has to be
+something that can be changed in place: an array, a map, a struct. tsugi
+has no `inout`, and a number passed as `state` would be the same number
+at every call.
+
+```tsugi
+struct Countdown { .left:I64 }
+
+let main() {
+  let fibonacci = sequence(state: [0, 1]) { s in
+    let now = s[0]
+    s[0] = s[1]
+    s[1] = now + s[1]
+    Option.some(now)
+  }
+  let small:[I64] = []
+  for n in fibonacci {
+    if n > 100 { break }
+    small.push(n)
+  }
+  say(small)
+
+  let down = sequence(state: Countdown(3), next: { c in
+    if c.left == 0 { return nil }
+    c.left -= 1
+    .some(c.left + 1)
+  })
+  say(down.map { $0 })
+}
+```
+
+```text
+[0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89]
+[3, 2, 1]
+```
+
+- The result is an `Iterator<T>`, which is a `Sequence<T>`: `for` walks
+  it, and `map`, `filter`, `reduce` and `flatMap` work on it. See
+  [Sequence.md](Sequence.md).
+- It is lazy. `fibonacci` above never ends, and that is fine as long as
+  the loop that walks it does. `map` and the others are not lazy: they
+  walk to the end, so on a sequence without one they never return.
+- It is walked once. An iterator that has given its elements has no
+  more to give; call `sequence` again for another walk.
+- The first label, `first:` or `state:`, picks the form, and must be
+  written. `next:` may be written, or its function given as a trailing
+  closure.
+- `sequence`, like `array`, cannot be redefined.
+
+## Values
+
+`true` and `false` are the two values of [`Bool`](Bool.md). `nil` is the
+`.none` of an [`Option`](Optional.md), and takes its type from where it
+stands.
+
+```tsugi
+let main() {
+  let found:I64? = nil
+  say(found)
+  say(found ?? 0)
+  say(true && !false)
+}
+```
+
+```text
+nil
+0
+true
+```
+
+## Types and conversions
+
+Every standard type is known by its bare name, and several by two:
+
+| Types                                             | Page                                 |
+| ------------------------------------------------- | ------------------------------------ |
+| `I8` `I16` `I32` `I64`, `Int8` ... `Int64`        | [Integers.md](Integers.md)           |
+| `U8` `U16` `U32` `U64`, `UInt8` ... `UInt64`      | [Integers.md](Integers.md)           |
+| `F32` `F64`, `Float32` `Float64`                  | [FloatingPoint.md](FloatingPoint.md) |
+| `Bool`                                            | [Bool.md](Bool.md)                   |
+| `Byte`, `Bytes`                                   | [Bytes.md](Bytes.md)                 |
+| `[T]`, `Array<T>`                                 | [Array.md](Array.md)                 |
+| `[K:V]`, `Map<K, V>`                              | [Map.md](Map.md)                     |
+| `Set<T>`                                          | [Set.md](Set.md)                     |
+| `T?`, `Option<T>`                                 | [Optional.md](Optional.md)           |
+| `Result<T, E>`, `FileError`                       | [Result.md](Result.md)               |
+| `Sequence<T>`, `Iterator<T>`                      | [Sequence.md](Sequence.md)           |
+| `Unit`                                            | [type.md](type.md)                   |
+
+and so is every standard trait: `Printable`, `Equatable`, `Comparable`,
+`Hashable`, `Sequence`, `Numeric`, `Integer`, `SignedInteger`,
+`UnsignedInteger` and `FloatingPoint`. [trait.md](trait.md) has them.
+
+A type's name, called, converts to it:
+
+```tsugi
+let main() {
+  say(I64(3.99))
+  say(U8(200) + U8(100))
+  say(F64(7) / 2.0)
+  say(F64('1.5e3'))
+  say(Byte(65))
+  say(Set([3, 1, 3]).count)
+}
+```
+
+```text
+3
+44
+3.5
+1500
+A
+2
+```
+
+A conversion to an integer type traps when the number does not fit; the
+[reference](reference.md#built-in-functions) has every one.

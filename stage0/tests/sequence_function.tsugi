@@ -1,0 +1,27 @@
+for n in sequence(first: 1, next: { if $0 < 100 { .some($0 * 2) } else { nil } }) {
+  print(n); print(' ')
+}
+say('')
+let halves = sequence(first: 40) { n in if n > 1 { .some(n / 2) } else { nil } }
+say(halves.map { $0 })
+let fib = sequence(state: [0, 1]) { s in
+  let now = s[0]
+  s[0] = s[1]
+  s[1] = now + s[1]
+  Option.some(now)
+}
+for f in fib {
+  if f > 100 { break }
+  print(f); print(' ')
+}
+say('')
+struct Count { .left:I64 }
+let down = sequence(state: Count(3), next: { c in
+  if c.left == 0 { return nil }
+  c.left -= 1
+  .some(c.left + 1)
+})
+say(down.reduce(0) { $0 + $1 })
+say(sequence(first: 'a') { s in if s.count < 4 { .some(s ++ s) } else { nil } }.filter { $0.count > 1 })
+let it = sequence(first: 7) { _ in nil }
+say(it.next()); say(it.next()); say(it.next())

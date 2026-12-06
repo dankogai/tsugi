@@ -1,0 +1,1 @@
+say(sequence(first: 1, then: { n in nil }).next())

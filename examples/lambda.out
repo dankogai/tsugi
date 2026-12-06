@@ -1,0 +1,17 @@
+Every step of (\x y. y x) a b:
+  (\x. \y. y x) a b
+  (\y. y a) b
+  b a
+A name that would be captured is changed:
+  \y_. y y_
+Numbers and truth, made of functions:
+succ two = 3
+plus two three = 5
+times two three = 6
+power two three = 8
+pred three = 2
+isZero zero = true
+isZero two = false
+if (isZero zero) one two = 1
+fact three = 6
+fact (plus two two) = 24

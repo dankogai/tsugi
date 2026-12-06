@@ -1,0 +1,1 @@
+err_sequence_next.tsugi:1:5: error: `sequence` takes `first:` or `state:`, and then `next:`

@@ -8,11 +8,16 @@
 // and its exit status the number in tests/NAME.status; without those files,
 // nothing and 0. Files it writes are kept in memory, where it can read them
 // back; a path with `forbidden` in it cannot be written.
+//
+// The programs of ../examples are tested the same way, each against the
+// NAME.out beside it.
 
 import { CompileError } from "./ast.ts";
 import { compileToWasm, errno, formatError, run } from "./compile.ts";
 
-const dir = new URL("./tests/", import.meta.url);
+const tests = new URL("./tests/", import.meta.url);
+const examples = new URL("../examples/", import.meta.url);
+let dir = tests;
 
 function read(name: string): string | undefined {
   try {
@@ -31,13 +36,19 @@ function equal(actual: string, expected: string) {
   }
 }
 
-const names = [...Deno.readDirSync(dir)]
-  .filter((entry) => entry.isDirectory || entry.name.endsWith(".tsugi"))
-  .map((entry) => entry.isDirectory ? entry.name + "/main.tsugi" : entry.name)
-  .sort();
+function programs(of: URL): string[] {
+  return [...Deno.readDirSync(of)]
+    .filter((entry) => entry.isDirectory || entry.name.endsWith(".tsugi"))
+    .map((entry) => entry.isDirectory ? entry.name + "/main.tsugi" : entry.name)
+    .sort();
+}
+const all = programs(tests).map((name) => ({ name, from: tests })).concat(
+  programs(examples).map((name) => ({ name, from: examples })),
+);
 
-for (const name of names) {
-  Deno.test(name, () => {
+for (const { name, from } of all) {
+  Deno.test(from === examples ? "examples/" + name : name, () => {
+    dir = from;
     const base = name.replace(/(\/main)?\.tsugi$/, "");
     const out = read(base + ".out");
     const err = read(base + ".err");

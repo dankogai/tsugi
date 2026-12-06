@@ -200,7 +200,9 @@ const BUILTIN_FNS = [
   "array",
   "bytes",
   "exit",
+  "sequence",
 ];
+const SEQUENCE = "`sequence` takes `first:` or `state:`, and then `next:`";
 // What `Bytes` and arrays can do that is not written in tsugi.
 const BUILTIN_METHODS = ["slice", "push", "pop"];
 
@@ -2127,6 +2129,23 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       case "call": {
         let name = global(e.callee);
+        if (name === "sequence") {
+          // `sequence(first: x, next: f)` and `sequence(state: s, next: f)`
+          // are two functions of core.tsugi, told apart by the name of
+          // the first argument.
+          const given = e.labels ?? [];
+          if (
+            e.args.length !== 2 ||
+            (given[0] !== "first" && given[0] !== "state") ||
+            (given.length > 1 && given[1] !== "next")
+          ) {
+            fail(e.pos, SEQUENCE);
+          }
+          name = given[0] === "first"
+            ? "core.sequenceFirst"
+            : "core.sequenceState";
+          e.labels = undefined;
+        }
         // Set when the call is `Type::name(...)` on a type parameter.
         let self: Type | undefined = undefined;
         // 1 when the call is `value.name(...)`.

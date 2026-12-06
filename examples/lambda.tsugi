@@ -1,0 +1,252 @@
+// The untyped lambda calculus: terms, a reader, and reduction to normal
+// form in normal order, with numbers and a factorial made of nothing but
+// functions.
+//
+// A term is written as it is on paper, with `\` for the lambda:
+//   \x. x            a function
+//   \f x. f (f x)    of two arguments
+//   f a b            f applied to a, and the result to b
+
+union Term {
+  .variable(Bytes),
+  .lambda(Bytes, Term),
+  .apply(Term, Term),
+}
+
+// ---- Reading ----
+
+struct Reader { .text:Bytes, .at:I64 = 0 }
+
+extend Reader {
+  let .peek():I64 {
+    while .at < .text.count && .text[.at].u8 == 32 { .at += 1 }
+    if .at < .text.count { I64(.text[.at]) } else { 0 }
+  }
+
+  // A name: letters and digits.
+  let .name():Bytes {
+    .peek()
+    let from = .at
+    while .at < .text.count && isLetter(I64(.text[.at])) { .at += 1 }
+    .text.slice(from, .at)
+  }
+
+  // One term that is not an application: a name, a lambda, or a term in
+  // brackets.
+  let .atom():Term {
+    let c = .peek()
+    if c == 40 {
+      .at += 1
+      let inner = .term()
+      .peek()
+      .at += 1
+      return inner
+    }
+    if c == 92 {
+      .at += 1
+      let params:[Bytes] = []
+      while .peek() != 46 { params.push(.name()) }
+      .at += 1
+      var body = .term()
+      while params.count > 0 { body = .lambda(params.pop(), body) }
+      return body
+    }
+    .variable(.name())
+  }
+
+  // Atoms one after another, applied from the left.
+  let .term():Term {
+    var t = .atom()
+    while true {
+      let c = .peek()
+      if c == 0 || c == 41 { break }
+      t = .apply(t, .atom())
+    }
+    t
+  }
+}
+
+let isLetter(c:I64):Bool {
+  (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57)
+}
+
+let read(text:Bytes):Term { Reader(text).term() }
+
+// ---- Writing ----
+
+extend Term:Printable {
+  let .text():Bytes {
+    match self {
+      .variable(name) => name,
+      .lambda(param, body) => '\\' ++ param ++ '. ' ++ body.text(),
+      .apply(f, a) => {
+        let left = match f {
+          .lambda(_, _) => '(' ++ f.text() ++ ')',
+          _ => f.text(),
+        }
+        let right = match a {
+          .variable(_) => a.text(),
+          _ => '(' ++ a.text() ++ ')',
+        }
+        left ++ ' ' ++ right
+      }
+    }
+  }
+}
+
+// ---- Reducing ----
+
+// Whether `name` is free in `t`.
+let free(name:Bytes, t:Term):Bool {
+  match t {
+    .variable(n) => n == name,
+    .lambda(param, body) => param != name && free(name, body),
+    .apply(f, a) => free(name, f) || free(name, a),
+  }
+}
+
+// `t` with `value` in place of `name`. A parameter that would capture a
+// name of `value` is given another name first.
+let replace(t:Term, name:Bytes, value:Term):Term {
+  match t {
+    .variable(n) => if n == name { value } else { t },
+    .apply(f, a) => .apply(replace(f, name, value), replace(a, name, value)),
+    .lambda(param, body) => {
+      if param == name || !free(name, body) { return t }
+      if !free(param, value) {
+        return .lambda(param, replace(body, name, value))
+      }
+      var other = param ++ '_'
+      while free(other, value) || free(other, body) { other ++= '_' }
+      let renamed = replace(body, param, .variable(other))
+      .lambda(other, replace(renamed, name, value))
+    }
+  }
+}
+
+// One step, leftmost and outermost first; nil when there is none to take.
+let step(t:Term):Term? {
+  match t {
+    .variable(_) => nil,
+    .lambda(param, body) => {
+      let next = try step(body)
+      .some(.lambda(param, next))
+    }
+    .apply(f, a) => {
+      match f {
+        .lambda(param, body) => { return .some(replace(body, param, a)) }
+        _ => {}
+      }
+      if let next = step(f) { return .some(.apply(next, a)) }
+      let next = try step(a)
+      .some(.apply(f, next))
+    }
+  }
+}
+
+// Every term on the way from `t` to its normal form.
+let reductions(t:Term):Iterator<Term> { sequence(first: t, next: step) }
+
+let normal(t:Term):Term {
+  var last = t
+  for next in reductions(t) { last = next }
+  last
+}
+
+// ---- Numbers ----
+
+// The number a term is, if it is `\f x. f (f ... (f x))`.
+let number(t:Term):I64? {
+  match t {
+    .lambda(f, inner) => match inner {
+      .lambda(x, body) => {
+        var n = 0
+        var rest = body
+        while true {
+          match rest {
+            .apply(.variable(g), more) => {
+              if g != f { return nil }
+              n += 1
+              rest = more
+            }
+            .variable(y) => { return if y == x { .some(n) } else { nil } }
+            _ => { return nil }
+          }
+        }
+        nil
+      }
+      _ => nil,
+    },
+    _ => nil,
+  }
+}
+
+// The names a program may use, each defined with those before it.
+let names = [
+  ('id', '\\x. x'),
+  ('true', '\\a b. a'),
+  ('false', '\\a b. b'),
+  ('if', '\\c a b. c a b'),
+  ('zero', '\\f x. x'),
+  ('succ', '\\n f x. f (n f x)'),
+  ('one', 'succ zero'),
+  ('two', 'succ one'),
+  ('three', 'succ two'),
+  ('plus', '\\m n f x. m f (n f x)'),
+  ('times', '\\m n f. m (n f)'),
+  ('power', '\\m n. n m'),
+  ('pred', '\\n f x. n (\\g h. h (g f)) (\\u. x) (\\u. u)'),
+  ('isZero', '\\n. n (\\x. false) true'),
+  ('Y', '\\f. (\\x. f (x x)) (\\x. f (x x))'),
+  ('fact', 'Y (\\r n. if (isZero n) one (times n (r (pred n))))'),
+]
+
+// `text` as a term, with every name above replaced by what it stands for.
+let program(text:Bytes):Term {
+  var t = read(text)
+  var at = names.count
+  while at > 0 {
+    at -= 1
+    t = replace(t, names[at].0, read(names[at].1))
+  }
+  t
+}
+
+let show(text:Bytes) {
+  let result = normal(program(text))
+  match number(result) {
+    .some(n) => say(text ++ ' = ' ++ n.text()),
+    nil => say(text ++ ' = ' ++ result.text()),
+  }
+}
+
+// The same for a term that is `true` or `false`.
+let showTruth(text:Bytes) {
+  let result = normal(program(text)).text()
+  let truth = if result == normal(program('true')).text() {
+    'true'
+  } else if result == normal(program('false')).text() {
+    'false'
+  } else {
+    result
+  }
+  say(text ++ ' = ' ++ truth)
+}
+
+say('Every step of (\\x y. y x) a b:')
+for t in reductions(read('(\\x y. y x) a b')) { say('  ' ++ t.text()) }
+
+say('A name that would be captured is changed:')
+say('  ' ++ normal(read('(\\x y. x y) y')).text())
+
+say('Numbers and truth, made of functions:')
+show('succ two')
+show('plus two three')
+show('times two three')
+show('power two three')
+show('pred three')
+showTruth('isZero zero')
+showTruth('isZero two')
+show('if (isZero zero) one two')
+show('fact three')
+show('fact (plus two two)')

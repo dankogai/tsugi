@@ -1107,6 +1107,8 @@ them to be `Int64`.
 | `array(n, f)`       | `Int64`, `(I64):T`     | `[T]`  | `[f(0), f(1), ..., f(n-1)]`, computed in that order          |
 | `bytes(xs)`         | `[Byte]`           | `Bytes`     | the bytes `xs`                                               |
 | `exit(n)`           | `Int64`                 | never returns | ends the program with status `n`                           |
+| `sequence(first: x, next: f)` | `T`, `(T):T?` | `Iterator<T>` | `x`, `f(x)`, `f(f(x))` and so on until `f` gives `nil`, each worked out when it is asked for |
+| `sequence(state: s, next: f)` | `S`, `(S):T?` | `Iterator<T>` | `f(s)` again and again until it gives `nil`; `f` changes `s` in place to remember |
 | `I64(x)` `Int64(x)` | `Float64` or `Float32`  | `Int64`     | `x` without its fraction                                     |
 | `I64(x)` `U8(x)` and each other integer type | any integer, a float or a `Byte` | that type | the same number; traps if it does not fit          |
 | `Byte(n)`           | any integer             | `Byte`      | the byte with that number; traps unless 0 to 255             |
@@ -1128,6 +1130,11 @@ Built into `Bytes` and arrays, and called on a value:
 
 The names in the first table cannot be redefined, though a local variable
 may hide one, and they are not values.
+
+`sequence` is the one function that is told apart by its labels: the
+first, `first:` or `state:`, must be written and picks the form. `next:`
+may be written or left out, and its function may be a trailing closure.
+[Toplevel.md](Toplevel.md) has every bare name in one place.
 
 ## Standard library
 

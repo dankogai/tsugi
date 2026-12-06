@@ -36,6 +36,8 @@ tsugi() {
 }
 
 cp -R "$root/stage0/tests" "$work/tests"
+# The examples are tested with them, each against the NAME.out beside it.
+cp "$root"/examples/*.tsugi "$root"/examples/*.out "$work/tests/"
 cd "$work/tests"
 # Where output.tsugi must find that it may not write.
 mkdir forbidden

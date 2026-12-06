@@ -1,0 +1,28 @@
+// A quine: a program that writes out its own text.
+//
+// The text is kept twice: once as the lines below, to be written as
+// they are, and once as the program around them, which writes them
+// again in quotes. A quote, a comma and a space are made from their
+// numbers, so that no line needs an escape.
+let quote = bytes([Byte(39)])
+let comma = bytes([Byte(44)])
+let indent = bytes([Byte(32), Byte(32)])
+let lines = [
+  '// A quine: a program that writes out its own text.',
+  '//',
+  '// The text is kept twice: once as the lines below, to be written as',
+  '// they are, and once as the program around them, which writes them',
+  '// again in quotes. A quote, a comma and a space are made from their',
+  '// numbers, so that no line needs an escape.',
+  'let quote = bytes([Byte(39)])',
+  'let comma = bytes([Byte(44)])',
+  'let indent = bytes([Byte(32), Byte(32)])',
+  'let lines = [',
+  ']',
+  'for i in 0 ..< 10 { say(lines[i]) }',
+  'for line in lines { say(indent ++ quote ++ line ++ quote ++ comma) }',
+  'for i in 10 ..< lines.count { say(lines[i]) }',
+]
+for i in 0 ..< 10 { say(lines[i]) }
+for line in lines { say(indent ++ quote ++ line ++ quote ++ comma) }
+for i in 10 ..< lines.count { say(lines[i]) }

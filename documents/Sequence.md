@@ -206,7 +206,12 @@ let main() {
 
 ## What a sequence does not have
 
-- Nothing is lazy: `map` and the others build their whole array at once.
+- `map` and the others are not lazy: they build their whole array at
+  once. A sequence itself may be: one made by
+  [`sequence(first:next:)` or `sequence(state:next:)`](Toplevel.md#sequence)
+  works out each element as it is asked for.
+- No `prefix` or `first`: to take the beginning of a sequence without an
+  end, walk it with `for` and `break`.
 
 The rules are stated in full in the
 [reference](reference.md#sequences).

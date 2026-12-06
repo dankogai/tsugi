@@ -32,15 +32,19 @@ And so has each kind of declaration:
 | [union.md](union.md)   | `union`: choices, `match`, `nil`                   |
 | [trait.md](trait.md)   | `trait`: promises, bounds, the standard traits     |
 
-And two pages cut across the types:
+And three pages cut across the types:
 
 | Document                     | Covers                                         |
 | ---------------------------- | ---------------------------------------------- |
 | [literals.md](literals.md)   | every way to write a value out                 |
 | [operators.md](operators.md) | every operator, its binding and its meaning    |
+| [Toplevel.md](Toplevel.md)   | the functions and values known by bare name    |
 
 Structs, unions, enums and functions are types a program declares; the
 tour and the reference cover them.
+
+Whole programs, longer than a document has room for, are in
+[`../examples`](../examples).
 
 These describe the language as the stage0 compiler in [`../stage0`](../stage0)
 implements it today. tsugi is young and still changing; where a document and

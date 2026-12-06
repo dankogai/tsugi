@@ -175,7 +175,8 @@ let unsized(name:Bytes):Bytes? {
   nil
 }
 
-let builtinFns = ['array', 'bytes', 'exit']
+let builtinFns = ['array', 'bytes', 'exit', 'sequence']
+let sequenceTakes = '`sequence` takes `first:` or `state:`, and then `next:`'
 
 // What `Bytes` and arrays can do that is not written in tsugi.
 let builtinMethods = ['slice', 'push', 'pop']
@@ -2899,6 +2900,25 @@ extend Checker {
     reads:Bool,
   ):ast.Type {
     var name = .global(written)
+    if (name ?? '') == 'sequence' {
+      // `sequence(first: x, next: f)` and `sequence(state: s, next: f)`
+      // are two functions of core.tsugi, told apart by the name of the
+      // first argument.
+      let names = match e.node {
+        .callExpr(labels: labels) => labels,
+        _ => [],
+      }
+      let first = if names.count > 0 { names[0] } else { '' }
+      if given.count != 2 || (first != 'first' && first != 'state') ||
+        (names.count > 1 && names[1] != 'next') {
+        ast.fail(e.pos, sequenceTakes)
+      }
+      name = .some(if first == 'first' {
+        'core.sequenceFirst'
+      } else {
+        'core.sequenceState'
+      })
+    }
     // Set when the call is `Type::name(...)` on a type parameter.
     var selfTy:ast.Type? = nil
     // 1 when the call is `value.name(...)`.

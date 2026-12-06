@@ -1,0 +1,208 @@
+// The SKI combinator calculus: three combinators, and nothing else, do
+// what the lambda calculus does.
+//
+//   I x     = x
+//   K x y   = x
+//   S x y z = x z (y z)
+//
+// A term is written as on paper: `S K K a` is S applied to K, then to K,
+// then to a. A lower-case name is something that only stands for itself.
+
+union Term {
+  .s,
+  .k,
+  .i,
+  .atom(Bytes),
+  .apply(Term, Term),
+}
+
+// ---- Reading ----
+
+struct Reader { .text:Bytes, .at:I64 = 0 }
+
+extend Reader {
+  let .peek():I64 {
+    while .at < .text.count && .text[.at].u8 == 32 { .at += 1 }
+    if .at < .text.count { I64(.text[.at]) } else { 0 }
+  }
+
+  let .one():Term {
+    let c = .peek()
+    .at += 1
+    if c == 40 {
+      let inner = .term()
+      .peek()
+      .at += 1
+      return inner
+    }
+    if c == 83 { return .s }
+    if c == 75 { return .k }
+    if c == 73 { return .i }
+    .atom(.text.slice(.at - 1, .at))
+  }
+
+  let .term():Term {
+    var t = .one()
+    while true {
+      let c = .peek()
+      if c == 0 || c == 41 { break }
+      t = .apply(t, .one())
+    }
+    t
+  }
+}
+
+let read(text:Bytes):Term { Reader(text).term() }
+
+// ---- Writing ----
+
+extend Term:Printable {
+  let .text():Bytes {
+    match self {
+      .s => 'S',
+      .k => 'K',
+      .i => 'I',
+      .atom(name) => name,
+      .apply(f, a) => {
+        let right = match a {
+          .apply(_, _) => '(' ++ a.text() ++ ')',
+          _ => a.text(),
+        }
+        f.text() ++ ' ' ++ right
+      }
+    }
+  }
+}
+
+// ---- Reducing ----
+
+// One step, leftmost and outermost first; nil when there is none to take.
+let step(t:Term):Term? {
+  // The term is a head applied to arguments, the last of them first here.
+  let args:[Term] = []
+  var head = t
+  while true {
+    match head {
+      .apply(f, a) => {
+        args.push(a)
+        head = f
+      }
+      _ => break,
+    }
+  }
+  let n = args.count
+  var reduced:Term? = nil
+  var used = 0
+  match head {
+    .i => if n >= 1 {
+      reduced = .some(args[n - 1])
+      used = 1
+    }
+    .k => if n >= 2 {
+      reduced = .some(args[n - 1])
+      used = 2
+    }
+    .s => if n >= 3 {
+      let x = args[n - 1]
+      let y = args[n - 2]
+      let z = args[n - 3]
+      reduced = .some(.apply(.apply(x, z), .apply(y, z)))
+      used = 3
+    }
+    _ => {}
+  }
+  if let done = reduced {
+    var out = done
+    for k in used ..< n { out = .apply(out, args[n - 1 - k]) }
+    return .some(out)
+  }
+  // The head has nothing to do: the first argument that has does it.
+  for k in 0 ..< n {
+    if let next = step(args[n - 1 - k]) {
+      var out = head
+      for j in 0 ..< n {
+        out = .apply(out, if j == k { next } else { args[n - 1 - j] })
+      }
+      return .some(out)
+    }
+  }
+  nil
+}
+
+let reductions(t:Term):Iterator<Term> { sequence(first: t, next: step) }
+
+let normal(t:Term):Term {
+  var last = t
+  for next in reductions(t) { last = next }
+  last
+}
+
+// ---- From functions to combinators ----
+
+let mentions(name:Bytes, t:Term):Bool {
+  match t {
+    .atom(n) => n == name,
+    .apply(f, a) => mentions(name, f) || mentions(name, a),
+    _ => false,
+  }
+}
+
+// The term that, applied to a value, is `t` with that value for `name`:
+// what `\name. t` is, without the lambda.
+let abstract(name:Bytes, t:Term):Term {
+  if !mentions(name, t) { return .apply(.k, t) }
+  match t {
+    .apply(f, a) => {
+      // `\x. f x` is `f` when `f` does not mention `x`.
+      match a {
+        .atom(n) => if n == name && !mentions(name, f) { return f }
+        _ => {}
+      }
+      .apply(.apply(.s, abstract(name, f)), abstract(name, a))
+    }
+    _ => .i,
+  }
+}
+
+// `\a b c. body`, for the names in `params`.
+let function(params:Bytes, body:Bytes):Term {
+  var t = read(body)
+  var at = params.count
+  while at > 0 {
+    at -= 1
+    t = abstract(params.slice(at, at + 1), t)
+  }
+  t
+}
+
+// `f` applied to each of the names in `to`, in turn.
+let applied(f:Term, to:Bytes):Term {
+  var t = f
+  for k in 0 ..< to.count { t = .apply(t, .atom(to.slice(k, k + 1))) }
+  t
+}
+
+let show(text:Bytes) { say(text ++ ' = ' ++ normal(read(text)).text()) }
+
+say('Every step of S K K a:')
+for t in reductions(read('S K K a')) { say('  ' ++ t.text()) }
+
+say('The three rules, and what follows from them:')
+show('I a')
+show('K a b')
+show('S a b c')
+show('S K K a')
+show('S I I a')
+show('S (K (S I)) K a b')
+show('K I a b')
+
+say('Functions, written without variables:')
+let swap = function('xy', 'y x')
+say('\\x y. y x = ' ++ swap.text())
+say('  applied to a b: ' ++ normal(applied(swap, 'ab')).text())
+let compose = function('fgx', 'f (g x)')
+say('\\f g x. f (g x) = ' ++ compose.text())
+say('  applied to a b c: ' ++ normal(applied(compose, 'abc')).text())
+let twice = function('fx', 'f (f x)')
+say('\\f x. f (f x) = ' ++ twice.text())
+say('  twice twice f x: ' ++ normal(applied(.apply(twice, twice), 'fx')).text())

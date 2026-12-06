@@ -1,0 +1,19 @@
+Every step of S K K a:
+  S K K a
+  K a (K a)
+  a
+The three rules, and what follows from them:
+I a = a
+K a b = a
+S a b c = a c (b c)
+S K K a = a
+S I I a = a a
+S (K (S I)) K a b = b a
+K I a b = b
+Functions, written without variables:
+\x y. y x = S (K (S I)) K
+  applied to a b: b a
+\f g x. f (g x) = S (K S) K
+  applied to a b c: a (b c)
+\f x. f (f x) = S (S (K S) K) I
+  twice twice f x: f (f (f (f x)))

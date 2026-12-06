@@ -41,9 +41,14 @@ The [documents](documents/) folder has the full story:
   [union](documents/union.md) and [trait](documents/trait.md)
 - [literals](documents/literals.md) and
   [operators](documents/operators.md): every one, by example
+- [top level](documents/Toplevel.md): `say`, `sequence` and the other
+  functions and values every program has
 - [design](documents/design.md): the decisions and their reasons
 - [stage0](documents/stage0.md): inside the bootstrap compiler
 - [roadmap](documents/roadmap.md): what is missing
+
+And the [examples](examples/) folder has whole programs: a quine, the
+lambda calculus and the SKI combinators.
 
 ## Design
 

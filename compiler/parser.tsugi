@@ -250,14 +250,22 @@ extend Parser {
     j
   }
 
+  // Whether token `j` is the `{` of `{ field: ...`.
+  fn recordAt(self, j: I64): Bool {
+    .opAt(j, "{") && .toks[j + 1].kind == lexer.Lower && .opAt(j + 2, ":")
+  }
+
   // Whether the `<` here opens the arguments of a type: they must be
   // types, and what follows their `>` must be something that cannot
   // follow a comparison.
   fn atTypeArgs(self): Bool {
     if !.isOp("<") { return false }
+    if .opAt(.i + 1, ">") { return false }
     let end = .typeEnd(.i - 1)
-    end >= 0 && .toks[end].kind == lexer.Op &&
-      lexer.has([".", "]", ":", ",", ")"], .toks[end].text)
+    if end < 0 || .toks[end].kind != lexer.Op { return false }
+    // `Name<A> { field: ...` is a record, as `Name { field: ...` is.
+    if .toks[end].text == "{" { return .recordAt(end) }
+    lexer.has([".", "]", ":", ",", ")", "("], .toks[end].text)
   }
 
   // A type, and after it any number of `?`: `T?` is `Option<T>`.
@@ -934,13 +942,17 @@ extend Parser {
   // What begins with the name of a type or constructor, which may have its
   // module before it: `Type::name`, a struct, or a constructor.
   fn named(self, pos: ast.Pos): ast.Expr {
-    let start = .i
     let q = .qualifier()
     let name = .next().text
-    // `Name<A, B>` is a type, with its arguments.
+    // `Name<A, B>` is a type, with its arguments; called, or given its
+    // fields, it makes a value of that type.
+    var written: [ast.TypeExpr] = []
     if .atTypeArgs() {
-      .i = start
-      return expression(pos, ast.WrittenType(t: .typeAtom()))
+      written = .list("<", ">", .typeExpr)
+      if !.isOp("(") && !.recordAt(.i) {
+        let t = ast.NamedType(pos: pos, name: name, mod: q, args: written)
+        return expression(pos, ast.WrittenType(t: t))
+      }
     }
     if .accept("::") {
       let member = .expect(lexer.Lower, "a name after `::`")
@@ -952,14 +964,18 @@ extend Parser {
       ))
     }
     // `Name { field: ...` is a struct; nothing else starts that way.
-    if .isOp("{") && .peek(1).kind == lexer.Lower &&
-      .peek(2).kind == lexer.Op && .peek(2).text == ":" {
+    if .recordAt(.i) {
       let fields = .list("{", "}", fn() {
         let f = .expect(lexer.Lower, "a field name")
         .op(":")
         ast.FieldInit { name: f.text, pos: f.pos, value: .expr() }
       })
-      return expression(pos, ast.RecordExpr(name: name, mod: q, fields: fields))
+      return expression(pos, ast.RecordExpr(
+        name: name,
+        mod: q,
+        fields: fields,
+        written: written,
+      ))
     }
     let labels: [Bytes] = []
     let args: [ast.Expr] = if .isOp("(") {
@@ -978,6 +994,7 @@ extend Parser {
       mod: q,
       args: args,
       labels: labels,
+      written: written,
     ))
   }
 

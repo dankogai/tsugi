@@ -1,0 +1,1 @@
+err_make_arity.tsugi:2:21: error: `Pair` takes 2 type argument(s), found 1

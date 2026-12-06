@@ -168,11 +168,13 @@ export function dump(program: Program): string {
           " " + path(e.mod, e.name) + labels + note("adt", e.adt) +
             note("ctor", e.ctor) + note("conv", e.conv),
         );
+        for (const t of e.written ?? []) type(t, d, "of: ");
         for (const a of e.args) expr(a, d, "");
         return;
       }
       case "record":
         head(" " + path(e.mod, e.name) + note("adt", e.adt));
+        for (const t of e.written ?? []) type(t, d, "of: ");
         for (const f of e.fields) {
           line(d, "field " + f.name + " " + at(f.pos));
           expr(f.value, d + 1, "");

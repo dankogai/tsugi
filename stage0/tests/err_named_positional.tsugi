@@ -1,2 +1,2 @@
 union S { Box(w: I64, h: I64) }
-fn main() { let s = Box(1, 2) }
+fn main() { let s = Box(1, 2, 3) }

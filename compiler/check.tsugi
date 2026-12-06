@@ -833,7 +833,7 @@ fn declareImpl(program: ast.Program, info: Info, d: ast.ImplDecl) {
   selfType = Some(target)
   for m in d.methods {
     // Whether called on a value or on the type, a function of a type is
-    // named after it: `Bytes::split`, `Point::new`.
+    // named after it: `Bytes::split`, `Point::origin`.
     let full = head ++ "::" ++ m.short
     if (head == "Bytes" || head == "Array") &&
       (ast.has(builtinMethods, m.short) || m.short == count) {
@@ -1604,8 +1604,8 @@ extend Checker {
         e.node = ast.VarExpr(name: name, function: s.function, targs: targs)
         .fnType(f, targs)
       }
-      ast.RecordExpr(name: name, mod: q, fields: fields) => {
-        .record(e, name, q, fields)
+      ast.RecordExpr(name: name, mod: q, fields: fields, written: written) => {
+        .record(e, name, q, fields, written)
       }
       ast.CallExpr(callee: callee, args: args) => .call(e, callee, args),
       ast.LambdaExpr(params: params, ret: ret, body: body) => {
@@ -1617,8 +1617,9 @@ extend Checker {
         args: args,
         labels: labels,
         std: std,
+        written: written,
       ) => {
-        .ctor(e, name, q, args, labels, std, hint, drop)
+        .ctor(e, name, q, args, labels, std, written, hint, drop)
       }
       ast.ArrayExpr(elems) => {
         var elem = fresh()
@@ -1893,17 +1894,31 @@ extend Checker {
     name: Bytes,
     q: Bytes?,
     fields: [ast.FieldInit],
+    written: [ast.TypeExpr],
   ): ast.Type {
     // By another name, the struct is the one that name stands for, at the
     // types it gives it.
     var full = fullName(.mod, q, name, e.pos)
     var meant: ast.Type? = None
-    if let alias = .info.aliases[full] {
-      let at = ast.subst(
+    if written.count > 0 {
+      // With its type arguments written, it is that type.
+      meant = Some(resolveNamed(
+        .info,
+        .mod,
+        .sig.tparams,
+        e.pos,
+        name,
+        q,
+        written,
+        false,
+      ))
+    } else if let alias = .info.aliases[full] {
+      meant = Some(ast.subst(
         aliasType(.info, alias),
         ast.bind(alias.params, freshAll(alias.params.count)),
-      )
-      meant = Some(at)
+      ))
+    }
+    if let at = meant {
       match at {
         ast.AdtTy(real, _) => { full = real }
         _ => {}
@@ -1947,7 +1962,13 @@ extend Checker {
         value: .defaultCall(made, targs, e.pos),
       })
     }
-    e.node = ast.RecordExpr(name: name, mod: q, fields: fields, adt: full)
+    e.node = ast.RecordExpr(
+      name: name,
+      mod: q,
+      fields: fields,
+      adt: full,
+      written: written,
+    )
     ast.AdtTy(name: full, args: targs)
   }
 
@@ -2046,7 +2067,7 @@ extend Checker {
       if let meant = selfTy { unify(targs[0], meant) }
       let env = ast.bind(f.tparams, targs)
       let params = ast.substAll(f.params, env)
-      // A function of a type is shown as written: `split`, `Point::new`.
+      // A function of a type is shown as written: `split`, `Point::origin`.
       var shown = ast.bareName(called)
       if skip == 1 {
         let at = called.find("::") ?? -2
@@ -2251,6 +2272,7 @@ extend Checker {
     given: [ast.Expr],
     labels: [Bytes],
     std: Bool,
+    written: [ast.TypeExpr],
     hint: ast.Type?,
     drop: Bool,
   ): ast.Type {
@@ -2279,6 +2301,7 @@ extend Checker {
         args: given,
         labels: labels,
         conv: "Float64",
+        written: written,
       )
       return ast.FloatTy
     }
@@ -2290,6 +2313,7 @@ extend Checker {
         args: given,
         labels: labels,
         conv: "Int64",
+        written: written,
       )
       return ast.IntTy
     }
@@ -2299,15 +2323,56 @@ extend Checker {
     } else {
       standard(.mod, q, name, e.pos, fn(n) { info.ctors.has(n) })
     }
-    let found = .info.ctors[full]
-    if !present(found) && given.count == 0 {
-      if let adt = .info.adts[fullName(.mod, q, name, e.pos)] {
+    // A name with type arguments is that of a type, not a constructor.
+    let found = if written.count == 0 { .info.ctors[full] } else { None }
+    if !present(found) {
+      // The name of a struct makes one: `Point(1, 2)` gives its fields in
+      // the order declared, `Point(y: 2, x: 1)` by name in any order, and
+      // a field left out takes its default.
+      var named = fullName(.mod, q, name, e.pos)
+      if let alias = .info.aliases[named] {
+        match aliasType(.info, alias) {
+          ast.AdtTy(real, _) => { named = real }
+          _ => {}
+        }
+      }
+      if let adt = .info.adts[named] {
         if adt.isStruct {
-          // `Point()` is `Point { }`: a struct with every field left to
-          // its default.
-          e.node = ast.RecordExpr(name: name, mod: q, fields: [])
+          if labels.count == 0 && given.count > adt.fields.count {
+            ast.fail(
+              e.pos,
+              "`" ++ name ++ "` has " ++ adt.fields.count.text() ++
+                " field(s), found " ++ given.count.text(),
+            )
+          }
+          let fields: [ast.FieldInit] = []
+          for n in 0 ..< given.count {
+            let field = if labels.count == 0 {
+              adt.fields[n].name
+            } else {
+              labels[n]
+            }
+            fields.push(ast.FieldInit {
+              name: field,
+              pos: given[n].pos,
+              value: given[n],
+            })
+          }
+          e.node = ast.RecordExpr(
+            name: name,
+            mod: q,
+            fields: fields,
+            written: written,
+          )
           return .inner(e, hint, drop)
         }
+      }
+      if written.count > 0 {
+        ast.fail(
+          e.pos,
+          "only a struct is made by the name of its type, and `" ++ name ++
+            "` is not one",
+        )
       }
     }
     let c = found ?? ast.failAs(e.pos, "unknown constructor `" ++ name ++ "`")
@@ -2319,14 +2384,18 @@ extend Checker {
     if c.names.count > 0 {
       // Named fields are put in the order declared, and those left out
       // take their defaults.
-      if labels.count == 0 && given.count > 0 {
-        let shown: [Bytes] = []
-        for n in c.names { shown.push(n ++ ": ...") }
+      // Without names they are given in that order, from the first.
+      if labels.count == 0 && given.count > c.names.count {
         ast.fail(
           e.pos,
-          "`" ++ name ++ "` takes its fields by name: `" ++ name ++ "(" ++
-            ", ".join(shown) ++ ")`",
+          "`" ++ name ++ "` has " ++ c.names.count.text() ++
+            " field(s), found " ++ given.count.text(),
         )
+      }
+      let labels = if labels.count == 0 {
+        c.names.slice(0, given.count)
+      } else {
+        labels
       }
       for label in labels {
         if !ast.has(c.names, label) {

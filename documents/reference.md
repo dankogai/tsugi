@@ -120,10 +120,11 @@ variable, passed and stored like any other value; it implements
   arguments may be any types. A function type and a `T??` are asked by
   way of an alias or a type parameter: `??` there is the operator.
 - A `<` after a name opens type arguments when types follow it up to a
-  `>`, and after that comes `.`, `]`, `:`, `,` or `)`; otherwise it is a
-  comparison. Nothing is lost by this, since comparisons do not chain.
-- A type written this way is not a value. Anything but `.name` after it
-  is an error, as is `?` after a value.
+  `>`, and after that comes `.`, `]`, `:`, `,`, `)`, `(` or `{ field:`;
+  otherwise it is a comparison. Nothing is lost by this, since comparisons do not chain.
+- A type written this way is not a value. Anything but `.name` after it,
+  or the `(` or `{` that [makes a struct](#structs), is an error, as is
+  `?` after a value.
 - On a value, `.name` is a field or a function as before: a type is meant
   only when what is written is the name of one.
 
@@ -164,9 +165,10 @@ union Name { Ctor(field: Type, field: Type = expr), ... }
 ```
 
 A constructor's fields may instead all have names. Such a constructor is
-built by name, `Ctor(field: a, field: b)`, in any order; the values are
-worked out in the order the fields are declared. A field with a default may
-be left out, as in a [struct](#structs).
+built as a [struct](#structs) is: `Ctor(a, b)`, the fields in the order
+declared, or by name, `Ctor(field: a, field: b)`, in any order; the
+values are worked out in the order the fields are declared. A field with a
+default may be left out.
 
 ### Enums
 
@@ -205,7 +207,30 @@ A field may have a default value. A literal that leaves the field out gets
 the value of `expr`, worked out anew each time, so a default such as `[]`
 is never shared. The expression can use what the top level of its file
 can: functions, constructors and top-level variables, but not other fields.
-When every field has a default, `Name()` builds the struct.
+
+```
+Name(a, b)
+Name(field: a, field: b)
+Name<A, B>(a, b)
+Name { field: a, field: b }
+```
+
+The name of the type makes a value of it. There is no `new`.
+
+- Without labels, the values are the fields in the order declared. There
+  may be fewer values than fields if the fields left over have defaults,
+  so `Name()` builds a struct whose fields all have them.
+- With labels the order is free: `Point(y: 4, x: 3)` is `Point(x: 3, y: 4)`.
+  The values are still worked out in the order written.
+- Every value has a label or none has.
+- The type arguments of a generic struct are inferred from the values and
+  from what is expected, or written after the name, when they are checked
+  against the values.
+- An [alias](#type-aliases) of a struct makes one the same way.
+- The form in braces is the same value written as a literal, always by
+  name.
+- A union constructor in scope with the same name as the struct is what
+  the name without type arguments means.
 
 ### Type aliases
 

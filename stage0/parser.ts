@@ -196,14 +196,24 @@ export function parse(toks: Tok[], modName: string): Program {
     return j;
   }
 
+  // Whether token `j` is the `{` of `{ field: ...`.
+  function recordAt(j: number): boolean {
+    return toks[j].k === "op" && toks[j].text === "{" &&
+      toks[j + 1].k === "lower" && toks[j + 2].k === "op" &&
+      toks[j + 2].text === ":";
+  }
+
   // Whether the `<` here opens the arguments of a type: they must be
   // types, and what follows their `>` must be something that cannot
   // follow a comparison.
   function atTypeArgs(): boolean {
     if (!at("op", "<")) return false;
+    if (toks[i + 1].k === "op" && toks[i + 1].text === ">") return false;
     const end = typeEnd(i - 1);
-    return end >= 0 && toks[end].k === "op" &&
-      [".", "]", ":", ",", ")"].includes(toks[end].text);
+    if (end < 0 || toks[end].k !== "op") return false;
+    // `Name<A> { field: ...` is a record, as `Name { field: ...` is.
+    if (toks[end].text === "{") return recordAt(end);
+    return [".", "]", ":", ",", ")", "("].includes(toks[end].text);
   }
 
   // A type, and after it any number of `?`: `T?` is `Option<T>`.
@@ -732,13 +742,17 @@ export function parse(toks: Tok[], modName: string): Program {
       return { k: "bool", pos, value: t.text === "true" };
     }
     if (t.k === "upper" || atQualified()) {
-      const start = i;
       const q = qualifier();
       const name = toks[i++].text;
-      // `Name<A, B>` is a type, with its arguments.
+      // `Name<A, B>` is a type, with its arguments; called, or given its
+      // fields, it makes a value of that type.
+      let written: TypeExpr[] | undefined = undefined;
       if (atTypeArgs()) {
-        i = start;
-        return { k: "type", pos, t: typeAtom() };
+        written = list("<", ">", typeExpr);
+        if (!at("op", "(") && !recordAt(i)) {
+          const t: TypeExpr = { k: "name", pos, name, mod: q, args: written };
+          return { k: "type", pos, t };
+        }
       }
       if (accept("::")) {
         const member = expect("lower", undefined, "a name after `::`");
@@ -752,16 +766,13 @@ export function parse(toks: Tok[], modName: string): Program {
         };
       }
       // `Name { field: ...` is a record; nothing else starts that way.
-      if (
-        at("op", "{") && toks[i + 1].k === "lower" && toks[i + 2].k === "op" &&
-        toks[i + 2].text === ":"
-      ) {
+      if (recordAt(i)) {
         const fields = list("{", "}", (): FieldInit => {
           const f = expect("lower", undefined, "a field name");
           op(":");
           return { name: f.text, pos: f.pos, value: expr() };
         });
-        return { k: "record", pos, name, mod: q, fields };
+        return { k: "record", pos, name, mod: q, fields, written };
       }
       const labels: string[] = [];
       const args = at("op", "(")
@@ -781,6 +792,7 @@ export function parse(toks: Tok[], modName: string): Program {
         mod: q,
         args,
         labels: labels.length > 0 ? labels : undefined,
+        written,
       };
     }
     if (t.k === "lower" || at("kw", "self")) {

@@ -208,6 +208,16 @@ it as a type and leaves a `typename` node holding it. A `type` or
 literal for each copy of a generic function, after putting the copy's
 types in place of its parameters.
 
+**Making a struct.** `Point(3, 4)` reaches the checker as what the parser
+makes of any upper-case name with arguments, a constructor node, which
+also holds the type arguments if any were `written`. When no union
+constructor has the name, or type arguments were written, and the name
+is a struct's or an alias of one, the checker pairs the arguments with
+the fields, by position or by label, and puts a record literal in the
+node's place, which it then checks as any other: defaults, missing
+fields and inference are the literal's. Nothing after the checker knows
+which way a struct was written.
+
 **Captures.** Each binding records how many lambdas deep it was made. Looking
 up a variable from deeper inside records it as a capture of every lambda in
 between.

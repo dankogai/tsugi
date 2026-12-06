@@ -2,7 +2,7 @@ struct Vec { x: I64, y: I64 }
 
 extend Vec {
   let unit = Vec { x: 1, y: 1 }
-  fn new(x: I64, y: I64): Vec { Vec { x: x, y: y } }
+  fn of(x: I64, y: I64): Vec { Vec { x: x, y: y } }
   fn dot(self, o: Vec): I64 { .x * o.x + .y * o.y }
 }
 

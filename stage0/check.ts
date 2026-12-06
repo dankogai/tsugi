@@ -15,6 +15,7 @@ import {
   BYTES,
   type Expr,
   fail,
+  type FieldInit,
   FLOAT,
   type FnDecl,
   type GlobalDecl,
@@ -644,7 +645,7 @@ export function check(program: Program): Info {
     selfType = target;
     for (const m of d.methods) {
       // Whether called on a value or on the type, a function of a type is
-      // named after it: `Bytes::split`, `Point::new`.
+      // named after it: `Bytes::split`, `Point::origin`.
       const full = head + "::" + m.short;
       if (
         (head === "Bytes" || head === "Array") &&
@@ -1437,10 +1438,21 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // By another name, the struct is the one that name stands for, at
         // the types it gives it.
         const alias = info.aliases.get(named);
-        const meant = alias === undefined ? undefined : subst(
-          aliasType(info, alias),
-          bind(alias.params, alias.params.map(fresh)),
-        );
+        const meant = e.written !== undefined
+          // With its type arguments written, it is that type.
+          ? resolveType(info, mod, sig.tparams, {
+            k: "name",
+            pos: e.pos,
+            name: e.name,
+            mod: e.mod,
+            args: e.written,
+          })
+          : alias === undefined
+          ? undefined
+          : subst(
+            aliasType(info, alias),
+            bind(alias.params, alias.params.map(fresh)),
+          );
         const full = meant?.k === "adt" ? meant.name : named;
         const adt = info.adts.get(full);
         if (adt === undefined) fail(e.pos, "unknown type `" + e.name + "`");
@@ -1571,7 +1583,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (self !== undefined) unify(targs[0], self);
           const env = bind(f.tparams, targs);
           const params = f.params.map((t) => subst(t, env));
-          // A function of a type is shown as written: `split`, `Point::new`.
+          // A function of a type is shown as written: `split`, `Point::origin`.
           const at = name.indexOf("::");
           const shown = skip === 1
             ? name.slice(at + 2)
@@ -1672,17 +1684,43 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           e.pos,
           (n) => info.ctors.has(n),
         );
-        const c = info.ctors.get(full);
-        if (
-          c === undefined && e.args.length === 0 &&
-          info.adts.get(fullName(mod, e.mod, e.name, e.pos))?.fields
-        ) {
-          // `Point()` is `Point { }`: a struct with every field left to
-          // its default.
-          Object.assign(e, { k: "record", fields: [] });
-          return exprInner(e, hint, drop);
-        }
+        // A name with type arguments is that of a type, not a constructor.
+        const c = e.written === undefined ? info.ctors.get(full) : undefined;
         if (c === undefined) {
+          // The name of a struct makes one: `Point(1, 2)` gives its fields
+          // in the order declared, `Point(y: 2, x: 1)` by name in any
+          // order, and a field left out takes its default.
+          const named = fullName(mod, e.mod, e.name, e.pos);
+          const alias = info.aliases.get(named);
+          const meant = alias === undefined
+            ? undefined
+            : aliasType(info, alias);
+          const decl = info.adts.get(meant?.k === "adt" ? meant.name : named)
+            ?.fields;
+          if (decl !== undefined) {
+            if (e.labels === undefined && e.args.length > decl.length) {
+              fail(
+                e.pos,
+                "`" + e.name + "` has " + decl.length + " field(s), found " +
+                  e.args.length,
+              );
+            }
+            const labels = e.labels;
+            const fields = e.args.map((a, n): FieldInit => ({
+              name: labels === undefined ? decl[n].name : labels[n],
+              pos: a.pos,
+              value: a,
+            }));
+            Object.assign(e, { k: "record", fields });
+            return exprInner(e, hint, drop);
+          }
+          if (e.written !== undefined) {
+            fail(
+              e.pos,
+              "only a struct is made by the name of its type, and `" + e.name +
+                "` is not one",
+            );
+          }
           fail(e.pos, "unknown constructor `" + e.name + "`");
         }
         const adt = info.adts.get(c.adt)!;
@@ -1692,14 +1730,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (c.names !== undefined) {
           // Named fields are put in the order declared, and those left out
           // take their defaults.
-          if (e.labels === undefined && e.args.length > 0) {
+          // Without names they are given in that order, from the first.
+          if (e.labels === undefined && e.args.length > c.names.length) {
             fail(
               e.pos,
-              "`" + e.name + "` takes its fields by name: `" + e.name + "(" +
-                c.names.map((n) => n + ": ...").join(", ") + ")`",
+              "`" + e.name + "` has " + c.names.length + " field(s), found " +
+                e.args.length,
             );
           }
-          const given = e.labels ?? [];
+          const given = e.labels ?? c.names.slice(0, e.args.length);
           for (const name of given) {
             if (!c.names.includes(name)) {
               fail(e.pos, "`" + e.name + "` has no field `" + name + "`");

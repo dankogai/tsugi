@@ -1,1 +1,1 @@
-err_named_positional.tsugi:2:21: error: `Box` takes its fields by name: `Box(w: ..., h: ...)`
+err_named_positional.tsugi:2:21: error: `Box` has 2 field(s), found 3

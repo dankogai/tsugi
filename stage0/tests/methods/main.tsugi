@@ -11,14 +11,14 @@ extend Point {
   let origin = Point { x: 0, y: 0 }
   var made = 0
 
-  fn new(x: I64, y: I64): Point {
+  fn at(x: I64, y: I64): Point {
     Point::made = Point::made + 1
     Point { x: x, y: y }
   }
 
   // `.x` is `self.x`.
   fn norm1(self): I64 { .x + .y }
-  fn plus(self, o: Point): Point { Self::new(.x + o.x, self.y + o.y) }
+  fn plus(self, o: Point): Point { Self::at(.x + o.x, self.y + o.y) }
   fn scale(self, k: I64) {
     .x = .x * k
     .y = .y * k
@@ -33,7 +33,7 @@ extend Point: Printable {
 // A generic type's functions are generic in its parameters, and may add
 // their own.
 extend Stack<T> {
-  fn new(): Stack<T> { Stack { items: [] } }
+  fn empty(): Stack<T> { Stack { items: [] } }
   fn put(self, x: T): Stack<T> {
     .items.push(x)
     self
@@ -99,7 +99,7 @@ fn zeros<T: Zero + Equatable>(xs: [T]): I64 {
 let start = Point { x: 3, y: 4 }
 
 fn main() {
-  let p = Point::new(1, 2)
+  let p = Point::at(1, 2)
   say(p)
   say(p.norm1())
   say(p.plus(Point::origin).doubled())
@@ -109,11 +109,11 @@ fn main() {
   Point::made = 0
   say(Point::made)
 
-  let s: Stack<I64> = Stack::new()
+  let s: Stack<I64> = Stack::empty()
   say(s.put(1).put(2).top())
   say(s.map(fn(n) { F64(n) * 1.5 }).top())
   say(s.describe())
-  let empty: Stack<Bytes> = Stack::new()
+  let empty: Stack<Bytes> = Stack::empty()
   say(empty.top())
 
   say(Circle(2).area() + Square(3).area())
@@ -130,7 +130,7 @@ fn main() {
   say(f(p))
   let g = Bytes::shout
   say(g("so"))
-  let h = Point::new
+  let h = Point::at
   say(h(7, 8))
 
   // A record's field that holds a function is still called through it.
@@ -142,7 +142,7 @@ fn main() {
   say(start.norm1())
 
   // Another module's type.
-  let v = geo.Vec::new(3, 4)
+  let v = geo.Vec::of(3, 4)
   say(v.dot(v))
   say(geo.Vec::unit.dot(v))
   say(geo.longest([v, geo.Vec::unit]).dot(geo.Vec::unit))

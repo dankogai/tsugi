@@ -373,12 +373,12 @@ A `struct` is a type whose values have every one of its named fields.
 struct Point { x: I64, y: I64 }
 
 fn add(a: Point, b: Point): Point {
-  Point { x: a.x + b.x, y: a.y + b.y }
+  Point(a.x + b.x, a.y + b.y)
 }
 
 fn main() {
-  let p = Point { x: 1, y: 2 }
-  let q = add(p, Point { y: 20, x: 10 })   // any order, all fields
+  let p = Point(1, 2)                      // in the order declared
+  let q = add(p, Point(y: 20, x: 10))      // by name, in any order
   say(q.x)
   say(q.y)
 
@@ -393,7 +393,15 @@ fn main() {
 0
 ```
 
-A field can have a default value, which a literal may then leave out. The
+The name of a type is what makes a value of it, as in Swift, and there is
+no `new`. Without labels the values are the fields in the order they were
+declared. With them the order is free: `Point(y: 20, x: 10)` is
+`Point(x: 10, y: 20)`. It is every field by name or none. For a generic
+struct the type arguments are worked out from the values, or written:
+`Pair<I64, I64>(1, 2)`. The same value can be written as a literal,
+`Point { x: 1, y: 2 }`.
+
+A field can have a default value, and may then be left out. The
 default is worked out afresh for each value, so two structs never share one
 array. `x += 1` is short for `x = x + 1`, and every other binary operator
 that is not a comparison has its own: `-=`, `*=`, `/=`, `%=`, `++=`, `&=`,
@@ -403,8 +411,8 @@ that is not a comparison has its own: `-=`, `*=`, `/=`, `%=`, `++=`, `&=`,
 struct Counter { name: Bytes, n: I64 = 0, log: [I64] = [] }
 
 fn main() {
-  let a = Counter { name: "a" }
-  let b = Counter { name: "b", n: 10 }
+  let a = Counter("a")
+  let b = Counter(name: "b", n: 10)
   a.n += 1
   a.log ++= [a.n]
   say(a.n)
@@ -468,14 +476,12 @@ belongs to the type itself and is reached with `::`, as a variable is.
 struct Point { x: I64, y: I64 }
 
 extend Point {
-  let origin = Point { x: 0, y: 0 }
+  let origin = Point(0, 0)
 
-  fn new(x: I64, y: I64): Point {
-    Point { x: x, y: y }
-  }
+  fn diagonal(n: I64): Point { Point(n, n) }
 
   fn plus(self, other: Point): Point {
-    Point::new(.x + other.x, .y + other.y)
+    Point(.x + other.x, .y + other.y)
   }
 
   fn double(self) {
@@ -487,7 +493,7 @@ extend Point {
 }
 
 fn main() {
-  let p = Point::new(1, 2)
+  let p = Point::diagonal(1)
   let q = p.plus(Point::origin).plus(p)
   q.double()
   say(q.x)
@@ -510,10 +516,9 @@ Any type can be extended, the built-in ones included, and as often as you
 like. For a generic type the extension is generic too:
 
 ```tsugi
-struct Stack<T> { items: [T] }
+struct Stack<T> { items: [T] = [] }
 
 extend Stack<T> {
-  fn new(): Stack<T> { Stack { items: [] } }
   fn put(self, x: T) { .items.push(x) }
   fn size(self): I64 { .items.count }
 }
@@ -523,7 +528,7 @@ extend Bytes {
 }
 
 fn main() {
-  let s: Stack<Bytes> = Stack::new()
+  let s = Stack<Bytes>()
   s.put("a")
   s.put("b")
   say(s.size())

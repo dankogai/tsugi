@@ -39,7 +39,8 @@ golden tests there. What is left before stage0 can go:
   and two traits that ask one type for the same name.
 - More of extensions: `array(n, f)` and `bytes(xs)` as functions of their
   types, an extension for one instance of a generic
-  type (`Array<Bytes>`), and type arguments written out (`Stack<I64>::new()`).
+  type (`Array<Bytes>`), and type arguments written out before `::`
+  (`Stack<I64>::empty`).
 - Trait values, where the extension is chosen at run time.
 - A Unicode `String`: code points, validation, conversion to and from
   `Bytes`.

@@ -112,7 +112,7 @@ a syntax problem (`f<T>(x)` against `a < b`) along with the noise.
 ## Functions belong to types
 
 What can be done with a value is a function of its type: `text.split(",")`,
-`xs.push(x)`, `Point::new(1, 2)`. The top level of a module is left for what
+`xs.push(x)`, `Int64::parse("42")`. The top level of a module is left for what
 belongs to no one type, such as `print` and `main`.
 
 - `extend` adds to any type, built-in ones included, as often as wanted, so
@@ -135,7 +135,7 @@ belongs to no one type, such as `print` and `main`.
 ## A name is the function, parentheses call it
 
 `f` is a function and `f()` is what it returns, for every function there
-is: `print`, `Point::new`, `counter.bump`. A float's hex text takes work to
+is: `print`, `Int64::parse`, `counter.bump`. A float's hex text takes work to
 make, so it is `x.hex()`.
 
 What a value simply has is a property, read without parentheses. How many

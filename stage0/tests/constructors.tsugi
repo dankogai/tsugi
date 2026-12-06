@@ -1,0 +1,98 @@
+// The name of a struct makes one, as in Swift: its fields in the order
+// declared, or by name in any order.
+
+struct Point { x: I64, y: I64 }
+
+struct Pair<A, B> { first: A, second: B }
+
+struct Options { name: Bytes, depth: I64 = 1, tags: [Bytes] = [] }
+
+struct Stack<T> { items: [T] = [] }
+
+union Shape { Dot, Box(w: I64, h: I64 = 1), Line(I64) }
+
+typealias Spot = Point
+typealias Named<V> = Pair<Bytes, V>
+
+extend Point: Printable {
+  fn text(self): Bytes { "(" ++ .x.text() ++ ", " ++ .y.text() ++ ")" }
+}
+
+extend Point {
+  fn plus(self, other: Point): Point { Point(.x + other.x, .y + other.y) }
+}
+
+extend Pair<A: Printable, B: Printable>: Printable {
+  fn text(self): Bytes { .first.text() ++ "=" ++ .second.text() }
+}
+
+extend Stack<T> {
+  fn pushed(self, x: T): Stack<T> {
+    .items.push(x)
+    self
+  }
+}
+
+fn log(n: I64): I64 {
+  say("worked out " ++ n.text())
+  n
+}
+
+fn pairOf<T>(x: T): Pair<T, T> { Pair<T, T>(x, x) }
+
+fn main() {
+  // With and without names it is the same value.
+  say(Point(3, 4))
+  say(Point(x: 3, y: 4))
+  say(Point { x: 3, y: 4 })
+  // By name the order is free; the values are worked out as written.
+  say(Point(y: 4, x: 3))
+  say(Point(y: log(4), x: log(3)))
+  say(Point(1, 2).plus(Point(y: 20, x: 10)))
+
+  // Fields left out take their defaults.
+  let o = Options("plain")
+  say(o.name ++ " " ++ o.depth.text() ++ " " ++ o.tags.count.text())
+  let deep = Options(depth: 3, name: "deep")
+  say(deep.name ++ " " ++ deep.depth.text())
+  let all = Options("all", 2, ["a", "b"])
+  say(all.tags)
+
+  // Type arguments are inferred, or written out.
+  say(Pair(1, "one"))
+  say(Pair<Bytes, I64>("two", 2))
+  say(Pair<Bytes, I64>(second: 3, first: "three"))
+  say(Pair<Bytes, I64> { first: "four", second: 4 })
+  say(Pair<F64, Bool>(1.5, true).first + 1.0)
+  say(pairOf("twin"))
+  say(Pair<Bytes, I64>.name)
+  let none = Stack<I64>()
+  say(none.items.count)
+  say(Stack<Bytes>().pushed("a").pushed("b").items)
+  let empty: [Pair<Bytes, I64>] = []
+  say(empty.count)
+  say([Pair<I64, I64>(1, 2), Pair(3, 4)])
+  say(Pair<Point, [I64]?>(Point(0, 0), Some([1])).second)
+
+  // By another name for the type.
+  say(Spot(5, 6))
+  say(Spot(y: 6, x: 5))
+  say(Named("n", true))
+  say(Named<I64>(second: 7, first: "seven"))
+
+  // A union's constructor with named fields takes them the same way.
+  let shapes = [Box(2, 3), Box(h: 3, w: 2), Box(2), Box(w: 2), Dot, Line(9)]
+  for s in shapes {
+    match s {
+      Box(w, h) => say("box " ++ w.text() ++ " by " ++ h.text()),
+      Dot => say("dot"),
+      Line(n) => say("line " ++ n.text()),
+    }
+  }
+
+  // Comparisons are still comparisons.
+  let a = 1
+  let b = 2
+  say(a < b)
+  say([a < b, b > (a)])
+}

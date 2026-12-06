@@ -187,8 +187,8 @@ and runs every golden test in `stage0/tests`.
 - functions of a type: `extend Point { ... }` gives a type functions and
   variables of its own, and any type can be extended, built-in ones too. A
   function whose first parameter is `self` is called on a value,
-  `p.plus(q)`; one without belongs to the type, `Point::new(1, 2)`, as a
-  `let` or `var` written there does, `Point::origin`. Inside, `.x` is short
+  `p.plus(q)`; one without belongs to the type, `Point::diagonal(3)`, as
+  a `let` or `var` written there does, `Point::origin`. Inside, `.x` is short
   for `self.x` and `Self` is the type
 - three standard traits: `Equatable` behind `==` and `!=`, `Comparable`
   behind `<`, `>`, `<=` and `>=`, and `Printable` behind `print`. Numbers,
@@ -206,10 +206,14 @@ and runs every golden test in `stage0/tests`.
   function is one value for the whole program, made before `main` runs, in
   the order written. Every function can use it, function values included,
   and another module writes `config.limit`
-- structs: `struct Point { x: I64, y: I64 }` declares one, `Point { x: 1, y: 2 }`
-  builds one (fields in any order; one declared with a default,
-  `n: I64 = 0`, may be left out), `p.x` reads a field and
-  `p.x = 3` assigns one. Structs can be generic, as in
+- structs: `struct Point { x: I64, y: I64 }` declares one, and the name
+  of the type makes one: `Point(3, 4)`, the fields in the order declared,
+  or `Point(x: 3, y: 4)`, by name, and then in any order, so
+  `Point(y: 4, x: 3)` is the same value. There is no `new`. A field
+  declared with a default, `n: I64 = 0`, may be left out. Type arguments
+  are worked out, or written: `Pair<I64, I64>(1, 2)`, `Stack<Bytes>()`.
+  `Point { x: 3, y: 4 }` is the same thing written as a literal. `p.x`
+  reads a field and `p.x = 3` assigns one. Structs can be generic, as in
   `struct Pair<A, B> { first: A, second: B }`, and like arrays are references
 - modules: every file is one. `import geometry` loads `geometry.tsugi` from
   the directory of the file being compiled, and its functions, types and
@@ -268,7 +272,9 @@ and runs every golden test in `stage0/tests`.
 - a comma may follow the last item of any list: `[0, 1, 2,]`, arguments,
   parameters, fields, patterns
 - named fields in a constructor, `Call(name: Bytes, args: [Expr])`, built
-  and matched by name: `Call(name: f)` looks at one field and no other
+  in order, `Call("f", [])`, or by name in any order,
+  `Call(args: [], name: "f")`, and matched by name: `Call(name: f)` looks
+  at one field and no other
 - `if let x = m[k] { ... } else { ... }` for a value that may be missing
   (any pattern works: `if let Box(w, h) = s`), and `m[k] ?? 0` for a default
 - `x += 1`, and `-=` `*=` `/=` `%=` `++=` `&=` `|=` `^=` `<<=` `>>=`

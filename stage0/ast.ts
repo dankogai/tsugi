@@ -228,6 +228,8 @@ export type Expr =
       args: Expr[];
       // `Ctor(name: value)`: the field each argument is for.
       labels?: string[];
+      // `Pair<Bytes, I64>(...)`: the type arguments, if they are written.
+      written?: TypeExpr[];
       // The standard constructor of that name, whatever the file may call
       // its own; only the checker writes these.
       std?: boolean;
@@ -243,6 +245,7 @@ export type Expr =
       name: string;
       mod?: string;
       fields: FieldInit[];
+      written?: TypeExpr[];
       adt?: string;
     }
     // `e.name`: a record field or, when `fn` is set by the checker, the

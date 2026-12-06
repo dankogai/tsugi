@@ -324,10 +324,18 @@ union Node {
     // The standard constructor of that name, whatever the file may call
     // its own; only the checker writes these.
     std: Bool = false,
+    // `Pair<Bytes, I64>(...)`: the type arguments, if they are written.
+    written: [TypeExpr] = [],
   ),
   // `Point { x: 1, y: 2 }`; `adt` is the struct's full name, from the
   // checker.
-  RecordExpr(name: Bytes, mod: Bytes?, fields: [FieldInit], adt: Bytes = ""),
+  RecordExpr(
+    name: Bytes,
+    mod: Bytes?,
+    fields: [FieldInit],
+    adt: Bytes = "",
+    written: [TypeExpr] = [],
+  ),
   // `e.name`: a field of a struct or, when the checker sets `function`, the
   // function `name` of module `e` used as a value, or when it sets
   // `global`, that module's top-level `let` or `var`.

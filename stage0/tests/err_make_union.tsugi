@@ -1,0 +1,2 @@
+union Tree<T> { Leaf, Node(T) }
+fn main() { let t = Tree<I64>(1) }

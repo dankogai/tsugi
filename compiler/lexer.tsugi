@@ -1,12 +1,28 @@
 // Source text to tokens.
 //
 // A string token holds one byte per byte of the literal, escapes applied.
+// So does the token of a `String` literal, whose bytes are its UTF-8. A
+// template, `a ${x} b` between backticks, is a head, the tokens of each
+// value, a middle between two values, and a tail.
 // A float token holds the 64 bits of its value, as a decimal integer, and an
 // integer token is in decimal whatever base it was written in.
 
 import ast
 
-enum TokKind { .intLit, .floatLit, .strLit, .lower, .upper, .kw, .op, .eof }
+enum TokKind {
+  .intLit,
+  .floatLit,
+  .strLit,
+  .lower,
+  .upper,
+  .kw,
+  .op,
+  .eof,
+  .textLit,
+  .tmplHead,
+  .tmplMid,
+  .tmplTail,
+}
 
 struct Tok { .kind:TokKind, .text:Bytes, .pos:ast.Pos }
 
@@ -36,10 +52,9 @@ let quote = 34
 let apostrophe = 39
 let hexDigits = '0123456789abcdef'
 
-// Double quotes are kept for `String`, a type of text that knows about
-// Unicode and does not exist yet.
-let noString = '`"` is for a `String`, which does not exist yet: ' ++
-  '`Bytes` are quoted with `\'`'
+let backtick = 96
+let noHex = 'there is no `\\x` in a `String` literal: write the code ' ++
+  'point, as in `\\u{e9}`'
 let noUnicode = 'there is no `\\u` in a `Bytes` literal: write the ' ++
   'bytes, as in `\\xe6\\xac\\xa1`'
 let backslash = 92
@@ -73,6 +88,25 @@ let has(xs:[Bytes], x:Bytes):Bool {
   false
 }
 
+let isUTF8(s:Bytes):Bool {
+  match String::fromUTF8(s) {
+    .some(_) => true,
+    nil => false,
+  }
+}
+
+// `n` in hex, without leading zeros.
+let hexOf(n:I64):Bytes {
+  var out = ''
+  var rest = n
+  while true {
+    out = bytes([hexDigits[rest % 16]]) ++ out
+    rest /= 16
+    if rest == 0 { return out }
+  }
+  out
+}
+
 // Hex digits as the same number in decimal, however long it is.
 let hexToDecimal(digits:Bytes):Bytes {
   // The number so far in decimal, lowest digit first.
@@ -103,6 +137,11 @@ struct Lexer {
   .line:I64 = 1,
   .col:I64 = 1,
   .toks:[Tok] = [],
+  // One entry for each template we are in a `${` of: how many `{` are
+  // open within it.
+  .braces:[I64] = [],
+  // Whether the piece of a template just read ended at a `${`.
+  .more:Bool = false,
 }
 
 extend Lexer {
@@ -290,6 +329,149 @@ extend Lexer {
     .push(.strLit, value, pos)
   }
 
+  // The text of a `String` literal from here to `close`, which is passed
+  // over; or, in a template, to a `${`, passed over too, and `more` says
+  // which it was. Over several lines if `many`.
+  let .piece(pos:ast.Pos, close:Bytes, many:Bool, template:Bool):Bytes {
+    var value = ''
+    .more = false
+    while true {
+      if .i >= .src.count || (!many && I64(.src[.i]) == newline) {
+        if template {
+          ast.fail(
+            pos,
+            'unterminated template: its closing backtick is missing',
+          )
+        }
+        ast.fail(
+          pos,
+          'unterminated literal: its closing `' ++ close ++ '` is missing',
+        )
+      }
+      if .startsWith(close) {
+        .advance(close.count)
+        break
+      }
+      if template && .startsWith('${') {
+        .advance(2)
+        .more = true
+        break
+      }
+      let d = I64(.src[.i])
+      // A line ends with one byte, however the file ends its lines.
+      if many && d == carriage && .at(.i + 1) == newline {
+        .advance(1)
+        continue
+      }
+      if d != backslash {
+        if d == 127 || (d < 32 && !(many && d == newline)) {
+          ast.fail(
+            .pos(),
+            'a control character is not written as it is: in a `String` ' ++
+              'literal it is `\\u{' ++ hexOf(d) ++ '}`',
+          )
+        }
+        // Anything else is itself, a character of one byte or several.
+        let size = if d >= 240 {
+          4
+        } else if d >= 224 {
+          3
+        } else if d >= 192 {
+          2
+        } else {
+          1
+        }
+        let end = if .i + size > .src.count { .src.count } else { .i + size }
+        let ch = .src.slice(.i, end)
+        if !isUTF8(ch) {
+          ast.fail(.pos(), 'this is not UTF-8, which a `String` is')
+        }
+        value ++= ch
+        .advance(ch.count)
+        continue
+      }
+      let e = .at(.i + 1)
+      // A backslash at the end of a line joins it to the next.
+      if many && e == newline {
+        .advance(2)
+        continue
+      }
+      if many && e == carriage && .at(.i + 2) == newline {
+        .advance(3)
+        continue
+      }
+      if e == 120 { ast.fail(.pos(), noHex) }
+      if e == 117 {
+        // `\u{1f600}`: a code point, in one to six hex digits.
+        var j = .i + 3
+        var cp = 0
+        while isHex(.at(j)) && j < .i + 9 {
+          cp = cp * 16 + hexDigit(.at(j))
+          j += 1
+        }
+        if .at(.i + 2) != 123 || j == .i + 3 || .at(j) != 125 {
+          ast.fail(
+            .pos(),
+            '`\\u` needs one to six hex digits in braces: `\\u{e9}`',
+          )
+        }
+        match String::fromCodePoints([U32(cp)]) {
+          .some(one) => { value ++= one.utf8 }
+          nil => ast.fail(
+            .pos(),
+            '`\\u{' ++ hexOf(cp) ++ '}` is not a code point a `String` ' ++
+              'can hold',
+          ),
+        }
+        .advance(j + 1 - .i)
+        continue
+      }
+      let byte = if e == 110 {
+        newline
+      } else if e == 116 {
+        tab
+      } else if e == 114 {
+        carriage
+      } else if e == 48 {
+        0
+      } else if e == backslash || e == quote || e == apostrophe ||
+        e == backtick || e == 36 {
+        e
+      } else {
+        ast.fail(.pos(), 'unknown escape in a literal')
+        0
+      }
+      value ++= bytes([Byte(byte)])
+      .advance(2)
+    }
+    value
+  }
+
+  // `"..."` on one line, or `"""..."""` over several: a `String`.
+  let .text(pos:ast.Pos) {
+    let close = if .startsWith('"""') { '"""' } else { '"' }
+    .advance(close.count)
+    .push(.textLit, .piece(pos, close, close.count == 3, false), pos)
+  }
+
+  // A template, from its backtick or from the `}` that ends a value, to
+  // the next `${` or to its end. `first` is false after a value.
+  let .template(pos:ast.Pos, first:Bool) {
+    .advance(1)
+    let value = .piece(pos, bytes([Byte(backtick)]), true, true)
+    if first && .more {
+      .push(.tmplHead, value, pos)
+      .braces.push(0)
+    } else if first {
+      .push(.textLit, value, pos)
+    } else if .more {
+      .push(.tmplMid, value, pos)
+    } else {
+      .push(.tmplTail, value, pos)
+      .braces.pop()
+    }
+  }
+
   // Fails for the character at `.i`, whose first byte is `d`: it is not
   // printable ASCII, and has to be written as its bytes.
   let .unprintable(d:I64) {
@@ -362,9 +544,21 @@ extend Lexer {
       } else if isLower(c) || isUpper(c) {
         .word(pos)
       } else if c == quote {
-        ast.fail(pos, noString)
+        .text(pos)
+      } else if c == backtick {
+        .template(pos, true)
       } else if c == apostrophe {
         .string(pos)
+      } else if .braces.count > 0 && (c == 123 || c == 125) {
+        // Braces within a `${`, of which the last ends it.
+        let open = .braces[.braces.count - 1]
+        if c == 125 && open == 0 {
+          .template(pos, false)
+        } else {
+          let now = if c == 123 { open + 1 } else { open - 1 }
+          .braces[.braces.count - 1] = now
+          .operator(pos)
+        }
       } else {
         .operator(pos)
       }

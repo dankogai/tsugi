@@ -120,6 +120,9 @@ some(1)
 
 ## The standard sequences
 
+A [`String`](String.md) is one too, of its characters, and its
+`codepoints` another, of `U32`.
+
 | Type        | Its elements                                              |
 | ----------- | --------------------------------------------------------- |
 | `[T]`       | each `T`, from the first                                  |

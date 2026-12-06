@@ -172,15 +172,12 @@ let selfType: Type | undefined = undefined;
 type Binding = { local: string; ty: Type; level: number; mut: boolean };
 type Scope = { level: number; vars: Map<string, Binding> };
 
-// `String` is held back for a Unicode-aware string type that does not exist
-// yet; until then text is `Bytes`.
 const BUILTIN_TYPES = [
   ...Object.keys(INT_TYPES),
   "Bool",
   "Byte",
   "Bytes",
   "Array",
-  "String",
   "Int",
   "Float",
   "Float64",
@@ -224,7 +221,6 @@ const SET_OPS: Record<string, string> = {
 // `x.count`, how many items a Bytes or an Array holds, is read like a field:
 // it is kept, not worked out.
 const COUNT = "count";
-const NO_STRING = "there is no `String` type yet; use `Bytes`";
 const INT_MAX = 9223372036854775807n;
 
 let metaCount = 0;
@@ -566,7 +562,6 @@ function resolveType(
   else if (t.name === "Bool") ty = BOOL;
   else if (t.name === "Bytes") ty = BYTES;
   else if (t.name === "Unit") ty = UNIT;
-  else if (t.name === "String") fail(t.pos, NO_STRING);
   else if (t.name === "Array") {
     arity = 1;
     if (t.args.length === 1) {
@@ -604,7 +599,6 @@ export function check(program: Program): Info {
 
   // Declare every type name first so constructors can refer to any of them.
   for (const d of program.types) {
-    if (d.short === "String") fail(d.pos, NO_STRING);
     if (UNSIZED[d.short] !== undefined) fail(d.pos, UNSIZED[d.short]);
     if (BUILTIN_TYPES.includes(d.short)) {
       fail(d.pos, "`" + d.short + "` is a built-in type");
@@ -615,7 +609,6 @@ export function check(program: Program): Info {
     info.adts.set(d.name, { name: d.name, pos: d.pos, params: [], ctors: [] });
   }
   for (const d of program.aliases) {
-    if (d.short === "String") fail(d.pos, NO_STRING);
     if (UNSIZED[d.short] !== undefined) fail(d.pos, UNSIZED[d.short]);
     if (BUILTIN_TYPES.includes(d.short)) {
       fail(d.pos, "`" + d.short + "` is a built-in type");
@@ -1386,6 +1379,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // The full name of the function written as a bare `name`: this module's,
   // or failing that a function of one of the standard traits in `core`.
   function own(name: string): string {
+    // A name with a dot in it is one the compiler made, and is full
+    // already: the hidden function of a default value, or one of core's.
+    if (name.includes(".")) return name;
     const full = qualify(mod.name, name);
     if (!info.fns.has(full) && STANDARD_FNS.includes(name)) {
       return "core." + name;
@@ -2620,6 +2616,25 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const made = meant?.k === "adt" ? meant.name : named;
           const decl = info.adts.get(made)?.fields;
           if (
+            made === "core.String" && e.labels === undefined &&
+            e.args.length === 1
+          ) {
+            // `String(x)` is the text of `x`, the work of `stringOf` in
+            // core.tsugi; or, of a sequence of characters, all of them
+            // joined, the work of `stringFrom`.
+            const of = traitArgsOf("core.Sequence", prune(expr(e.args[0])));
+            const element = of === undefined ? undefined : prune(of[0]);
+            const joins = element?.k === "adt" &&
+              element.name === "core.Character";
+            const name = joins ? "core.stringFrom" : "core.stringOf";
+            Object.assign(e, {
+              k: "call",
+              callee: { k: "var", pos: e.pos, name },
+              args: e.args,
+            });
+            return exprInner(e, hint, drop);
+          }
+          if (
             made === "core.Set" && e.labels === undefined &&
             e.args.length === 1
           ) {
@@ -2885,6 +2900,23 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           return INT;
         }
         if (e.op === "++") {
+          // On a type that has `concat`, a String, `a ++ b` is
+          // `a.concat(b)`.
+          const on = prune(expr(e.l, hint));
+          if (
+            (on.k === "adt" || on.k === "param") &&
+            onValue(on, "concat")?.self
+          ) {
+            const callee: Expr = {
+              k: "field",
+              pos: e.pos,
+              e: e.l,
+              name: "concat",
+              namePos: e.pos,
+            };
+            Object.assign(e, { k: "call", callee, args: [e.r] });
+            return exprInner(e, hint, drop);
+          }
           const t = sequence(e.l, what, hint);
           expect(e.r, t, what);
           return t;

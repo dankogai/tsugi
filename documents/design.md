@@ -304,17 +304,33 @@ Top-level variables are not captured. There is exactly one of each, so a
 function value reaches it directly, and a top-level `var` is the way to share
 state that changes.
 
-## Text is `Bytes`, for now
+## Two kinds of text
 
-There is no `String`. Text is `Bytes`, a sequence of bytes, and a literal
-in single quotes is exactly the bytes written: printable ASCII as it is,
-anything else as an escape. Double quotes are kept for `String`.
+`Bytes` is a sequence of bytes, and a literal in single quotes is exactly
+the bytes written: printable ASCII as it is, anything else as an escape.
+`String` is text that knows about Unicode, in double quotes.
 
-This is deliberate. A proper string type has to answer hard questions about
-Unicode: what an element is, what length means, what is valid. Calling a byte
-array `String` would have answered them all wrongly by accident. So the name
-`String` is reserved, and using it is an error that points to `Bytes`, until
-there is a type that deserves it.
+For a long time there was only `Bytes`, and that was deliberate. A proper
+string type has to answer hard questions about Unicode: what an element
+is, what length means, what is valid. Calling a byte array `String` would
+have answered them all wrongly by accident, so the name was reserved until
+there was a type that deserved it.
+
+The answers `String` gives are Swift's. An element is a `Character`, a
+grapheme cluster, because that is what a reader counts; so `count` is the
+number of those, and costs a walk. Code points and UTF-8 are views, asked
+for by name, and there is no UTF-16. What is in a String is valid always:
+making one of Bytes repairs or refuses. And `s[n]` is not there yet,
+because a number is not where a character is.
+
+The two do not mix by accident. `'a'` is never a String and `"a"` never
+Bytes, `++` joins two of one kind, and going from one to the other is
+written: `String(bytes)`, `s.utf8`.
+
+A template is JavaScript's, backticks and `${}`, since a language whose
+functions are braces has no better use for `\(`. Only stage0 is left
+behind: it has the type, which is written in tsugi, but reads no literal
+of it. Its world stays ASCII, and so does the compiler's own source.
 
 ## Numbers say their size
 

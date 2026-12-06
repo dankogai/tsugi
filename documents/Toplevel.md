@@ -43,7 +43,7 @@ hello
 | `nil`                         | any `T?`                   | no value: `.none` of `Option`            |
 
 A type's name called as a function converts to that type: `I64(x)`,
-`U8(x)`, `F64(x)`, `Byte(n)`, `Set(xs)`. Those are listed with their
+`U8(x)`, `F64(x)`, `Byte(n)`, `Set(xs)`, `String(x)`. Those are listed with their
 types, [further down](#types-and-conversions).
 
 ## Two kinds of name
@@ -280,6 +280,7 @@ Every standard type is known by its bare name, and several by two:
 | `F32` `F64`, `Float32` `Float64`                  | [FloatingPoint.md](FloatingPoint.md) |
 | `Bool`                                            | [Bool.md](Bool.md)                   |
 | `Byte`, `Bytes`                                   | [Bytes.md](Bytes.md)                 |
+| `String`, `Character`, `CodePoints`               | [String.md](String.md)               |
 | `[T]`, `Array<T>`                                 | [Array.md](Array.md)                 |
 | `[K:V]`, `Map<K, V>`                              | [Map.md](Map.md)                     |
 | `Set<T>`                                          | [Set.md](Set.md)                     |

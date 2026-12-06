@@ -1,0 +1,76 @@
+// String literals: "..." on one line, """...""" over several, and
+// templates between backticks, where `${value}` is the text of a value.
+// Only the compiler written in tsugi reads these; stage0 does not.
+
+struct Point { .x:I64, .y:I64 }
+
+extend Point:Printable {
+  let .text():Bytes { '(' ++ .x.text() ++ ', ' ++ .y.text() ++ ')' }
+}
+
+let greet(name:String, greeting:String = "こんにちは"):String {
+  `${greeting}、${name}！`
+}
+
+let main() {
+  // Anything that is UTF-8 is written as it is.
+  let cafe = "café"
+  say(cafe)
+  say(cafe.count)
+  say(cafe.utf8.count)
+  say("次 means next")
+  say("👨‍👩‍👧".count)
+  say("👨‍👩‍👧".codepoints.count)
+  say("")
+  say("".isEmpty)
+
+  // Escapes: the usual ones, a quote, and a code point by its number.
+  say("tab\there, \"quoted\", 'single', back\\slash")
+  say("\u{e9}\u{6B21}\u{1F600}")
+  say("\u{65}\u{301}".count)
+  say("a\u{0}b".utf8.count)
+  say("\`\$\'")
+  say("café" == "caf\u{e9}")
+  say("café" == "cafe\u{301}")
+
+  // Over several lines, as it is written.
+  say("""one
+  two "quoted" ""
+three \
+still three""")
+
+  // Templates.
+  let n = 42
+  let name = "世界"
+  say(`plain`)
+  say(`${n}`)
+  say(`n is ${n}, twice ${n * 2}, and ${name}`)
+  say(`${name}${name}`)
+  say(`a point ${Point(1, 2)}, an array ${[1, 2]}, a float ${1.5}`)
+  say(`Bytes ${'as they are'} and a String ${"次"}`)
+  say(`cost: \$${n} \${n} $ {n} \`ticks\``)
+  say(`braces { } and a struct ${Point { x: 3, y: 4 }} and a closure ${
+    { (k:I64):I64 in k + 1 }(n)
+  }`)
+  say(`nested ${`inner ${n + 1} ${"deep"}`} outer`)
+  say(`a call ${greet("世界")} and ${greet(name: "you", greeting: "hi")}`)
+  say(`over
+lines ${n}
+`.count)
+  say(`${cafe}`.count)
+  say(`é${""}`.codepoints)
+
+  // A literal is a String like any other.
+  for ch in "e\u{301}🇯🇵!" { print(`[${ch}]`) }
+  say("")
+  say("naïve".codepoints)
+  say("naïve".map { $0.utf8.count })
+  say("tsugi" ++ " " ++ "次")
+  say(["b", "a", "é"].map { $0 < "c" })
+  let seen = ["次": 1]
+  say(seen["次"])
+  say(String("日本".shift()))
+  var all = ""
+  for word in ["a", "b"] { all ++= `<${word}>` }
+  say(all)
+}

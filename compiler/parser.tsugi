@@ -51,6 +51,13 @@ let expression(pos:ast.Pos, node:ast.Node):ast.Expr {
   ast.Expr { pos: pos, node: node }
 }
 
+// A `String` literal: a call of `stringLiteral` in core.tsugi on its
+// UTF-8, which the lexer has seen to be that.
+let stringOf(pos:ast.Pos, utf8:ast.Expr):ast.Expr {
+  let callee = expression(pos, .varExpr(name: 'core.stringLiteral'))
+  expression(pos, .callExpr(callee: callee, args: [utf8]))
+}
+
 // An expression as a statement. `semi` is false for one that ended at its
 // own `}` and had the next statement after it on the same line.
 let statement(e:ast.Expr, semi:Bool):ast.Stmt {
@@ -244,6 +251,38 @@ extend Parser {
   }
 
   // An expression between brackets of some kind.
+  // A template: its pieces with the `text()` of each value between them,
+  // one after another, as a `String`.
+  let .template():ast.Expr {
+    let head = .next()
+    var all = expression(head.pos, .strExpr(value: head.text))
+    while true {
+      .quiet += 1
+      let value = .inner()
+      .quiet -= 1
+      let piece = .tok()
+      if piece.kind != .tmplMid && piece.kind != .tmplTail {
+        ast.fail(
+          piece.pos,
+          'expected `}` after the value in a template, found ' ++
+            describe(piece),
+        )
+      }
+      .i += 1
+      let at = value.pos
+      let text = expression(
+        at,
+        .fieldExpr(e: value, name: 'text', namePos: at),
+      )
+      let shown = expression(at, .callExpr(callee: text, args: []))
+      all = expression(at, .binaryExpr(op: '++', l: all, r: shown))
+      let rest = expression(piece.pos, .strExpr(value: piece.text))
+      all = expression(piece.pos, .binaryExpr(op: '++', l: all, r: rest))
+      if piece.kind == .tmplTail { break }
+    }
+    stringOf(head.pos, all)
+  }
+
   let .inner():ast.Expr {
     let outer = .bare
     .bare = false
@@ -1714,6 +1753,11 @@ extend Parser {
       .i += 1
       return expression(pos, .strExpr(value: t.text))
     }
+    if t.kind == .textLit {
+      .i += 1
+      return stringOf(pos, expression(pos, .strExpr(value: t.text)))
+    }
+    if t.kind == .tmplHead { return .template() }
     if .isKw('true') || .isKw('false') {
       .i += 1
       return expression(pos, .boolExpr(value: t.text == 'true'))

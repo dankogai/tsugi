@@ -1,9 +1,9 @@
 # Bytes
 
 `Bytes` is a sequence of bytes, each a [`Byte`](#byte). It is also
-what text is: a literal in single quotes, `'text'`, is the bytes that
-were written. There is no `String` yet; the name, and the double quotes,
-are reserved for a type that knows about Unicode.
+what text is when nothing is assumed about it: a literal in single
+quotes, `'text'`, is the bytes that were written. Text that knows about
+Unicode is a [`String`](String.md), in double quotes.
 
 ```tsugi
 let main() {
@@ -125,8 +125,9 @@ TSUGI
 - `'''` begins a literal of several lines, which ends at the next `'''`.
   Each line end in it is one byte, 10, and a `\` at the end of a line
   joins it to the next. One or two `'` in it are themselves.
-- `"..."` and `"""..."""` are kept for `String`, which does not exist
-  yet, and are an error until it does.
+- `"..."` and `"""..."""` are a [`String`](String.md), not Bytes.
+  `String(bytes)` makes one of Bytes, and `s.utf8` gives the Bytes of
+  one.
 
 ```tsugi
 let main() {

@@ -1,0 +1,1 @@
+err_string_control.tsugi:2:9: error: a control character is not written as it is: in a `String` literal it is `\u{9}`

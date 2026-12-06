@@ -21,7 +21,9 @@ import parser
 
 // A token as `line:col Kind text`, with the text of a string in hex.
 let showTok(t:lexer.Tok):Bytes {
-  let text = if t.kind == .strLit { dump.hex(t.text) } else { t.text }
+  let quoted = t.kind == .strLit || t.kind == .textLit ||
+    t.kind == .tmplHead || t.kind == .tmplMid || t.kind == .tmplTail
+  let text = if quoted { dump.hex(t.text) } else { t.text }
   t.pos.line.text() ++ ':' ++ t.pos.col.text() ++ ' ' ++ t.kind.text() ++
     ' ' ++ text
 }

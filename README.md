@@ -32,6 +32,7 @@ The [documents](documents/) folder has the full story:
   [Integers](documents/Integers.md),
   [FloatingPoint](documents/FloatingPoint.md),
   [Bool](documents/Bool.md), [Bytes](documents/Bytes.md),
+  [String](documents/String.md),
   [Array](documents/Array.md), [Map](documents/Map.md),
   [Set](documents/Set.md), [Sequence](documents/Sequence.md),
   [Optional](documents/Optional.md), [Result](documents/Result.md) and
@@ -215,9 +216,12 @@ and runs every golden test in `stage0/tests`.
 - `Bytes`, a sequence of bytes, quoted with `'`: `'text'`, or
   `'''text'''` over several lines. Only printable ASCII is written as it
   is; anything else is an escape, `\t` or `\xNN`, so `次` is
-  `'\xe6\xac\xa1'`. There is deliberately no `String` yet: the name and
-  the double quotes are reserved for a Unicode-aware type, and until
-  that exists text is just bytes
+  `'\xe6\xac\xa1'`
+- `String`, text as characters, each a grapheme cluster as in Swift:
+  `"次"`, `"""` over several lines, and a template between
+  backticks, `` `n is ${n}` ``, where `${value}` is the text of a value.
+  `s.codepoints` and `s.utf8` are its other two views. stage0 has the
+  type but reads no literal of it
 - arrays: `[T]` (or `Array<T>`), written `[1, 2, 3]`, which grows at its end: `xs.push(x)`
   and `xs.pop()`
 - maps: `[K:V]` (or `Map<K, V>`), written `['a': 1, 'b': 2]` or `[:]` when
@@ -432,8 +436,7 @@ and runs every golden test in `stage0/tests`.
   top-level `var` has no such limit)
 - noticing that `while true { ... }` never falls through: a function that
   ends in one still needs a final value or `return`
-- a Unicode `String` (code points, validation, conversion to and from
-  `Bytes`)
+- more of `String`: `s[n]`, slices, searching, case and normalization
 - struct patterns in `match`, and `while let`
 - private declarations (everything in a module is visible to its importers),
   nested module paths, and importing names so they can be used unqualified

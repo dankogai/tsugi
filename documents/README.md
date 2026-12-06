@@ -16,6 +16,7 @@ Each standard type has a page of its own:
 | [FloatingPoint.md](FloatingPoint.md) | `Float64` and `Float32`, and floats as text  |
 | [Bool.md](Bool.md)                   | `Bool`                                       |
 | [Bytes.md](Bytes.md)                 | `Bytes`, which is also text                  |
+| [String.md](String.md)               | `String`, `Character`, literals and templates |
 | [Array.md](Array.md)                 | `[T]`                                        |
 | [Map.md](Map.md)                     | `[K:V]`                                     |
 | [Optional.md](Optional.md)           | `T?`                                         |

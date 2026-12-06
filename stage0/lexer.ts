@@ -43,10 +43,13 @@ const KEYWORDS = [
 // Longest first, so "=>" wins over "=". The shifts `<<` and `>>` are not
 // here: `>>` also ends two lists of type arguments, so the parser makes a
 // shift of two tokens that touch.
-// Double quotes are kept for `String`, a type of text that knows about
-// Unicode and does not exist yet.
-const NO_STRING = '`"` is for a `String`, which does not exist yet: ' +
-  "`Bytes` are quoted with `'`";
+// Double quotes and backticks are for a `String`, text that knows about
+// Unicode. stage0 has the type, which core.tsugi gives, but reads no
+// literal of it: its world is ASCII.
+const NO_STRING = (quote: string) =>
+  (quote === "`" ? "a backtick" : "`" + quote + "`") +
+  " begins a `String` literal, which stage0 does not " +
+  "read: use the compiler written in tsugi, or `String('...')`";
 const NO_UNICODE = "there is no `\\u` in a `Bytes` literal: write the " +
   "bytes, as in `\\xe6\\xac\\xa1`";
 const OPS = [
@@ -233,7 +236,7 @@ export function lex(src: string, file?: string): Tok[] {
       advance(j - i);
       continue;
     }
-    if (c === '"') fail(pos, NO_STRING);
+    if (c === '"' || c === "`") fail(pos, NO_STRING(c));
     if (c === "'") {
       // `'...'` on one line, or `'''...'''` over several.
       const close = src.startsWith("'''", i) ? "'''" : "'";

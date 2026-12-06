@@ -42,6 +42,7 @@ gentler introduction read [tour.md](tour.md) first.
 | Bool    | `true` `false`                   |                                                          |
 | nil     | `nil`                            | `nil` where a `T?` is wanted, else the value of `Nil`   |
 | Bytes   | `'text'` `'''text'''`            | printable ASCII and escapes; `'''` may span lines        |
+| String  | `"text"` `"""text"""` `` `n: ${n}` `` | UTF-8 and escapes; see [Strings](#strings). Not read by stage0 |
 | array   | `[1, 2, 3]` `[]`                 | all elements of one type                                 |
 | map     | `['a': 1, 'b': 2]` `[:]`         | all keys of one type, all values of one type             |
 
@@ -67,8 +68,8 @@ Between the quotes a byte from the space to `~` stands for itself, except
 `\` and, in `'...'`, the `'`. Any other byte must be an escape, and there is
 no `\u`. `'''...'''` ends at the next `'''` and may hold line ends, each
 the byte 10 however the file ends its lines; a `\` before a line end
-removes it. `"` begins a `String` literal, which is an error: there is no
-`String` yet.
+removes it. `"` begins a [`String`](#strings) literal, and so does a
+backtick.
 
 ## Types
 
@@ -114,9 +115,7 @@ even in a file that declares an `Option` of its own.
 
 `I64` and `Int64` are one type under two names, as are `F64` and `Float64`,
 and `F32` and `Float32`.
-Error messages use the long names. There is no `Int` or `Float`, and no
-`String`: text is `Bytes` until a Unicode-aware `String` exists, and the name
-is reserved for it.
+Error messages use the long names. There is no `Int` or `Float`.
 
 A function with no return type returns nothing. "Nothing" is a type of its
 own, `Unit`, with one value, `()`. It is seldom written: its use is as a
@@ -1285,6 +1284,59 @@ made from, calling `f` or `keep` for each element as it comes to it, and
 after `n` elements `prefix` asks for no more. Nothing is remembered from
 one walk to the next. `reduce`, `flatMap`, `array` and `for` are those of
 every sequence, and walk it.
+
+### Strings
+
+```
+struct String { .bytes:Bytes }
+struct Character { .bytes:Bytes }
+struct CodePoints { .bytes:Bytes }
+```
+
+A `String` is text as a sequence of characters. It holds UTF-8 that is
+well formed, always, and is not changed once made; `bytes` is not for a
+program to touch. A `Character` is one extended grapheme cluster of
+Unicode Standard Annex #29, by the properties of Unicode 16.0.
+
+A literal is read by the compiler written in tsugi, and not by stage0,
+where `"` and a backtick are errors:
+
+| Written       | Is                                                        |
+| ------------- | --------------------------------------------------------- |
+| `"..."`       | a String on one line                                      |
+| `"""..."""` | one that may hold line ends, each the code point 10; a `\` before a line end removes it |
+| `` `...` ``   | a template, which may hold line ends, and `${e}` for any expression `e` |
+
+- Between the quotes, UTF-8 stands for itself, except `\`, the quote
+  that would end the literal, a control character, and in a template a
+  `${`. The escapes are `\n`, `\t`, `\r`, `\0`, `\\`, `\"`, `\'`,
+  `` \` ``, `\$`, and `\u{H}` with one to six hex digits for the code
+  point of that number, which must not be a surrogate nor past 10FFFF.
+  There is no `\x`.
+- A template is the String of its pieces with `e.text()` for each
+  `${e}` between them, so every `e` is `Printable`. Inside `${...}`
+  braces pair up, and the `}` that has no `{` ends it.
+
+| Function                         | Result       | Is                                              |
+| -------------------------------- | ------------ | ----------------------------------------------- |
+| `String(x)`                      | `String`     | of a `Printable` `x`, `x.text()` with U+FFFD for each byte that is not part of well-formed UTF-8; of a `Sequence<Character>`, the characters joined |
+| `String::fromUTF8(utf8)`         | `String?`    | the String of those Bytes, `nil` unless they are well-formed UTF-8 |
+| `String::fromCodePoints(us)`     | `String?`    | of a `Sequence<U32>`, `nil` if one is a surrogate or past 0x10FFFF |
+| `s.count`                        | `Int64`      | how many characters; counted at each call       |
+| `s.isEmpty`                      | `Bool`       | whether it has none                             |
+| `s.codepoints`                   | `CodePoints` | a `Sequence<U32>` of its code points, with a `count` |
+| `s.utf8`                         | `Bytes`      | a copy of its UTF-8                             |
+| `s.concat(t)`, `s ++ t`          | `String`     | `s` and then `t`                                |
+| `c.codepoints` `c.utf8`          | as above     | of a `Character`                                |
+| `c.string`                       | `String`     | the String of the one `Character`               |
+
+- `String` is a `Sequence<Character>`, and with `Character` is
+  `Equatable`, `Comparable`, `Hashable` and `Printable`. Equality and
+  order are those of the UTF-8 bytes, which is the order of the code
+  points; nothing is normalized. `text()` is the UTF-8.
+- `a ++ b` on a value of any type that has a function `concat` is
+  `a.concat(b)`.
+- A String is not indexed: `s[n]` is an error.
 
 ### Sets
 

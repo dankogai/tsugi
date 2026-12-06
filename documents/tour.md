@@ -1181,9 +1181,8 @@ x
 ## Bytes and arrays
 
 Text is `Bytes`: a sequence of bytes, not of characters, written in single
-quotes with anything that is not printable ASCII as an escape. There is no
-Unicode `String` type yet, and the name and the double quotes are reserved
-for one. `[T]` holds any
+quotes with anything that is not printable ASCII as an escape. Text as
+characters is a [`String`](String.md), in double quotes. `[T]` holds any
 number of values of one type. Both share the same handful of operations.
 
 ```tsugi
@@ -1638,5 +1637,4 @@ belongs to is known from the pattern's value, or from what `area` takes.
   declares.
 - [literals.md](literals.md) and [operators.md](operators.md) list every
   literal and operator.
-- [roadmap.md](roadmap.md) lists what tsugi does not have yet. The big one
-  is a Unicode `String`.
+- [roadmap.md](roadmap.md) lists what tsugi does not have yet.

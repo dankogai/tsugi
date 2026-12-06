@@ -145,11 +145,9 @@ let intNames = [
   'UInt16', 'I32', 'Int32', 'U32', 'UInt32', 'U64', 'UInt64',
 ]
 
-// `String` is held back for a Unicode-aware string type that does not exist
-// yet; until then text is `Bytes`.
 let builtinTypes = intNames ++ [
-  'Bool', 'Byte', 'Bytes', 'Array', 'String', 'Int', 'Float', 'Float64',
-  'F64', 'Float32', 'F32', 'Self', 'Unit',
+  'Bool', 'Byte', 'Bytes', 'Array', 'Int', 'Float', 'Float64', 'F64',
+  'Float32', 'F32', 'Self', 'Unit',
 ]
 
 // The number types say their size: `Int64` and `Float64`, with `I64` and
@@ -213,7 +211,6 @@ let setOps = ['|': 'union', '&': 'intersection', '~': 'difference']
 // `x.count`, how many items a Bytes or an Array holds, is read like a field:
 // it is kept, not worked out.
 let count = 'count'
-let noString = 'there is no `String` type yet; use `Bytes`'
 let notValue = 'this is a type, not a value: only its `.name` can be asked for'
 let notOptional = '`?` makes a type of a type, and this is a value; to ' ++
   'give a default use `??`'
@@ -724,8 +721,6 @@ let resolveNamed(
     ty = .bytesTy
   } else if name == 'Unit' {
     ty = .unitTy
-  } else if name == 'String' {
-    ast.fail(pos, noString)
   } else if name == 'Array' {
     arity = 1
     // With any other number of arguments, the error below is what is said.
@@ -885,7 +880,6 @@ let check(program:ast.Program):Info {
 // of them.
 let declareTypes(program:ast.Program, info:Info) {
   for d in program.types {
-    if d.short == 'String' { ast.fail(d.pos, noString) }
     if let message = unsized(d.short) { ast.fail(d.pos, message) }
     if ast.has(builtinTypes, d.short) {
       ast.fail(d.pos, '`' ++ d.short ++ '` is a built-in type')
@@ -896,7 +890,6 @@ let declareTypes(program:ast.Program, info:Info) {
     info.adts[d.name] = AdtInfo { name: d.name, pos: d.pos }
   }
   for d in program.aliases {
-    if d.short == 'String' { ast.fail(d.pos, noString) }
     if let message = unsized(d.short) { ast.fail(d.pos, message) }
     if ast.has(builtinTypes, d.short) {
       ast.fail(d.pos, '`' ++ d.short ++ '` is a built-in type')
@@ -1775,6 +1768,9 @@ extend Checker {
   // The full name of the function written as a bare `name`: this module's,
   // or failing that one of the standard functions in `core`.
   let .own(name:Bytes):Bytes {
+    // A name with a dot in it is one the compiler made, and is full
+    // already: the hidden function of a default value, or one of core's.
+    if present(name.find('.')) { return name }
     let full = ast.qualify(.mod.name, name)
     if !.info.fns.has(full) && ast.has(standardFns, name) {
       return 'core.' ++ name
@@ -3656,6 +3652,23 @@ extend Checker {
           _ => {}
         }
       }
+      if named == 'core.String' && labels.count == 0 && given.count == 1 {
+        // `String(x)` is the text of `x`, the work of `stringOf` in
+        // core.tsugi; or, of a sequence of characters, all of them
+        // joined, the work of `stringFrom`.
+        var made = 'core.stringOf'
+        let t = ast.prune(.expr(given[0], nil, false))
+        if let of = .traitArgsOf('core.Sequence', t) {
+          match ast.prune(of[0]) {
+            .adtTy(element, _, _) => {
+              if element == 'core.Character' { made = 'core.stringFrom' }
+            }
+            _ => {}
+          }
+        }
+        e.node = .callExpr(callee: variable(e.pos, made), args: given)
+        return .inner(e, hint, drop)
+      }
       if named == 'core.Set' && labels.count == 0 && given.count == 1 {
         return .setOf(e, name, q, given, written, hint)
       }
@@ -3869,6 +3882,21 @@ extend Checker {
       return .intTy
     }
     if op == '++' {
+      // On a type that has `concat`, a String, `a ++ b` is `a.concat(b)`.
+      let on = ast.prune(.expr(l, hint, false))
+      let onType = match on {
+        .adtTy(_, _, _) => true,
+        .paramTy(_) => true,
+        _ => false,
+      }
+      if onType && .isFunction(on, 'concat') {
+        let callee = ast.Node.fieldExpr(e: l, name: 'concat', namePos: e.pos)
+        e.node = .callExpr(
+          callee: ast.Expr { pos: e.pos, node: callee },
+          args: [r],
+        )
+        return .inner(e, hint, false)
+      }
       let t = .sequence(l, what, hint)
       .expect(r, t, what)
       return t

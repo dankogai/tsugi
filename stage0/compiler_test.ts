@@ -134,8 +134,12 @@ function compiler(): Uint8Array {
   return compiled;
 }
 
+// The tests in compiler/tests/string have `String` literals in them, which
+// stage0 does not read: bootstrap/test.sh runs those.
 const files = [
-  ...sources("compiler/"),
+  ...sources("compiler/").filter((f) =>
+    !f.startsWith("compiler/tests/string/")
+  ),
   ...sources("stage0/tests/"),
   "stage0/core.tsugi",
 ];

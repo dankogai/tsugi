@@ -5,7 +5,8 @@
 #   2. what it built builds the compiler again, twice, and the last two
 #      must be the same module;
 #   3. that compiler is put through the golden tests in stage0/tests, which
-#      stage0/test.ts describes;
+#      stage0/test.ts describes, the examples, and the tests of `String`
+#      literals in compiler/tests/string;
 #   4. a program reads files by paths that begin with `..` and with `/`.
 #
 # Run it from anywhere: sh bootstrap/test.sh
@@ -38,6 +39,8 @@ tsugi() {
 cp -R "$root/stage0/tests" "$work/tests"
 # The examples are tested with them, each against the NAME.out beside it.
 cp "$root"/examples/*.tsugi "$root"/examples/*.out "$work/tests/"
+# And so are the tests of `String` literals, which stage0 does not read.
+cp "$root"/compiler/tests/string/* "$work/tests/"
 cd "$work/tests"
 # Where output.tsugi must find that it may not write.
 mkdir forbidden

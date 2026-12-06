@@ -1,0 +1,1 @@
+err_string_many_unterminated.tsugi:2:7: error: unterminated literal: its closing `"""` is missing

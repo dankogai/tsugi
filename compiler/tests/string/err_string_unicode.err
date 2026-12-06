@@ -1,0 +1,1 @@
+err_string_unicode.tsugi:2:8: error: `\u` needs one to six hex digits in braces: `\u{e9}`

@@ -88,7 +88,8 @@ bytes: AB
 
 Text in single quotes is a `Bytes`: only printable ASCII stands for
 itself, and anything else is an escape. `'''` begins one of several
-lines. Double quotes are kept for `String`, which does not exist yet.
+lines. Double quotes are a [`String`](String.md#literals), and backticks
+a String with values in it, `` `n is ${n}` ``.
 There is nothing written inside a literal that is worked out: join pieces
 with `++`. [Bytes.md](Bytes.md#escapes) has the rules.
 

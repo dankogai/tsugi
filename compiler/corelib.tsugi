@@ -529,7 +529,7 @@ let source = "\n".join([
   "}",
   "",
   "// As print, to standard error.",
-  "fn ewrite<T: Printable>(x: T) {",
+  "fn eprint<T: Printable>(x: T) {",
   "  writeFd(2, x.text())",
   "}",
   "",

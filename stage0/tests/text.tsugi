@@ -10,8 +10,8 @@ fn main() {
   print(1.5)
   print([true, false])
   say("")
-  ewrite("to ")
-  ewrite("stderr")
+  eprint("to ")
+  eprint("stderr")
   warn("")
 
   say("tsugi".startsWith("tsu"))

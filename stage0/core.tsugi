@@ -485,7 +485,7 @@ fn warn<T: Printable>(x: T) {
 }
 
 // As print, to standard error.
-fn ewrite<T: Printable>(x: T) {
+fn eprint<T: Printable>(x: T) {
   writeFd(2, x.text())
 }
 

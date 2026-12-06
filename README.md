@@ -253,7 +253,7 @@ and runs every golden test in `stage0/tests`.
   together; `s.trim()` drops white space at both ends; and `Int64::parse(s)` is
   an `I64?`, `None` unless all of `s` is an integer that fits
 - output: `say(x)` writes `x` and a newline to standard output, and
-  `warn(x)` to standard error, as in Perl; `print(x)` and `ewrite(x)` are
+  `warn(x)` to standard error, as in Perl; `print(x)` and `eprint(x)` are
   the two without the newline;
   `writeFile(path, data)` to write a whole file (a
   `Result<Unit, FileError>` says whether it worked, and why not), and

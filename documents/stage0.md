@@ -370,7 +370,7 @@ passed, and drops it where one is read back.
 **`core.tsugi`** holds the parts written in tsugi: the standard traits `Equatable`,
 `Comparable` and `Printable` with their extensions for the built-in types, `Option`, `Hashable` and `Map`,
 `Result`, `FileError`,
-`input`, `args`, `readFile`, `writeFile`, `print`, `say`, `warn` and `ewrite`,
+`input`, `args`, `readFile`, `writeFile`, `print`, `say`, `warn` and `eprint`,
 the text functions (`find`, `split`, `Int64::parse` and so on), printing a float
 in decimal, and reading one from text. A few functions of the hand-written runtime (`readFd`, `open`, `arg`
 and so on) can be called from `core.tsugi` and nowhere else. Both need exact arithmetic on integers of

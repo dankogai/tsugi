@@ -283,7 +283,7 @@ const STANDARD_FNS = [
   "writeFile",
   "warn",
   "print",
-  "ewrite",
+  "eprint",
 ];
 
 // What core.tsugi alone may call: functions of the hand-written runtime.

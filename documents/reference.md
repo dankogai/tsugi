@@ -665,7 +665,7 @@ Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
 | `print(x)`        | nothing          | writes `x.text()` to standard output                              |
 | `say(x)`          | nothing          | as `print(x)`, with a newline after it                            |
 | `warn(x)`         | nothing          | as `say(x)`, to standard error                                    |
-| `ewrite(x)`       | nothing          | as `warn(x)`, without the newline                                 |
+| `eprint(x)`       | nothing          | as `warn(x)`, without the newline                                 |
 
 - `input()` returns when input ends, so a second call gives empty `Bytes`.
 - `readLine()` returns as soon as a line has come. The line is without its
@@ -695,7 +695,7 @@ Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
   `readFile(path) == Err(NotFound)` and `say(why)` work, and `match`
   tells the reasons apart.
 - Nothing is decoded: input, arguments and files are the bytes they are.
-- Nothing is buffered: what `print`, `say`, `warn`, `ewrite` and
+- Nothing is buffered: what `print`, `say`, `warn`, `eprint` and
   `writeFile` write has been handed to the host when they return.
 - `exit(n)` ends the program at once. Because it never returns it may stand
   where a value of any type is expected, like `return`. A program that

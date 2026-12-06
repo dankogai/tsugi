@@ -1012,7 +1012,7 @@ fn main() {
 nothing to hand back when it works, only a reason when it does not, so it
 returns a `Result<Unit, FileError>`.
 
-`print` and `ewrite` are `say` and `warn` without the newline, for
+`print` and `eprint` are `say` and `warn` without the newline, for
 output that is put together a piece at a time.
 
 ## Failures

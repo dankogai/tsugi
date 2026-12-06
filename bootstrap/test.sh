@@ -5,7 +5,8 @@
 #   2. what it built builds the compiler again, twice, and the last two
 #      must be the same module;
 #   3. that compiler is put through the golden tests in stage0/tests, which
-#      stage0/test.ts describes.
+#      stage0/test.ts describes;
+#   4. a program reads files by paths that begin with `..` and with `/`.
 #
 # Run it from anywhere: sh bootstrap/test.sh
 set -eu
@@ -83,3 +84,20 @@ for source in *.tsugi */main.tsugi; do
 done
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]
+
+# A program is given directories by name, and finds a file in the one whose
+# name its path begins with: here `.`, `..` and the whole path of $work.
+mkdir "$work/tests/inner"
+cd "$work/tests/inner"
+got=$(wasmtime run --dir . --dir .. --dir "$work" ../paths.wasm \
+  ../paths.args "$work/tests/paths.args" ../../build/1.wasm /etc/hosts |
+  sed 's/: [0-9]* bytes$/: read/')
+want="../paths.args: read
+$work/tests/paths.args: read
+../../build/1.wasm: cannot read
+/etc/hosts: cannot read"
+if [ "$got" != "$want" ]; then
+  echo "FAIL paths out of the directory: $got" >&2
+  exit 1
+fi
+echo "ok   paths out of the directory"

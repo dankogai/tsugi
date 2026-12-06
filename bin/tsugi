@@ -4,7 +4,9 @@
 #   bin/tsugi build FILE.tsugi [OUT.wasm]
 #   wasmtime run --dir . FILE.wasm
 #
-# A program sees the directory it is run in and nothing above it, so the
-# files it is given are named from there, without `..` or a leading `/`.
+# The compiler is let into the directory it is run in, the one above, and
+# `/`, so a file can be named from here, by a path that begins with `..`, or
+# by its whole path. One that begins with `../..` cannot.
 here=$(dirname "$0")
-exec wasmtime run --dir . "${TSUGI_WASM:-$here/../bootstrap/tsugi.wasm}" "$@"
+exec wasmtime run --dir . --dir .. --dir / \
+  "${TSUGI_WASM:-$here/../bootstrap/tsugi.wasm}" "$@"

@@ -90,8 +90,9 @@ wasmtime run --dir . hello.wasm   # run it
 sh bootstrap/test.sh              # build the compiler with itself and test it
 ```
 
-`--dir .` lets a program see the directory it is run in, and that is all it
-sees: files are named from there, without `..` or a leading `/`.
+`--dir .` lets a program see the directory it is run in. To open
+`../notes.txt` it has to be given `--dir ..` as well, and `--dir /` for a
+whole path such as `/etc/hosts`. `bin/tsugi` gives the compiler all three.
 
 ## compiler
 

@@ -114,8 +114,11 @@ export type Host = {
 
 // Runs a compiled module against the smallest WASI host that satisfies the
 // runtime prelude: standard input, output and error, the command line, reading
-// and writing whole files, and an exit status, which is the result. Descriptor 3 is the directory that paths are looked up in;
-// which directory that is, is up to `readFile`.
+// and writing whole files, and an exit status, which is the result. It has
+// opened two directories for the program: descriptor 3 is `.`, where paths
+// that do not begin with `/` are looked up, and descriptor 4 is `/`, for
+// those that do. Which directories those are is up to `readFile` and
+// `writeFile`, which get the path as the program wrote it.
 export function run(wasm: Uint8Array, host: Host): number {
   let memory: WebAssembly.Memory;
   const write = host.write;
@@ -129,7 +132,8 @@ export function run(wasm: Uint8Array, host: Host): number {
   const files = new Map<number, { data: Uint8Array; at: number }>();
   // Files being written: where they go and what has been written so far.
   const writing = new Map<number, { path: string; chunks: Uint8Array[] }>();
-  let nextFd = 4;
+  const DIRS = new Map([[3, "."], [4, "/"]]);
+  let nextFd = 5;
   // Thrown by proc_exit to unwind out of the program.
   const exiting: { status: number }[] = [];
   const wasi = {
@@ -171,6 +175,22 @@ export function run(wasm: Uint8Array, host: Host): number {
       }
       return files.delete(fd) ? 0 : BADF;
     },
+    fd_prestat_get(fd: number, into: number) {
+      const name = DIRS.get(fd);
+      if (name === undefined) return BADF;
+      const view = new DataView(memory.buffer);
+      view.setUint32(into, 0, true);
+      view.setUint32(into + 4, name.length, true);
+      return 0;
+    },
+    fd_prestat_dir_name(fd: number, into: number, len: number) {
+      const name = DIRS.get(fd);
+      if (name === undefined) return BADF;
+      new Uint8Array(memory.buffer, into, len).set(
+        encoder.encode(name).subarray(0, len),
+      );
+      return 0;
+    },
     proc_exit(status: number) {
       exiting.push({ status });
       throw exiting[0];
@@ -186,8 +206,8 @@ export function run(wasm: Uint8Array, host: Host): number {
       _fdflags: number,
       opened: number,
     ) {
-      if (dir !== 3) return BADF;
-      const name = new TextDecoder().decode(
+      if (!DIRS.has(dir)) return BADF;
+      const name = (dir === 4 ? "/" : "") + new TextDecoder().decode(
         new Uint8Array(memory.buffer, path, pathLen),
       );
       if ((oflags & 1) !== 0) {

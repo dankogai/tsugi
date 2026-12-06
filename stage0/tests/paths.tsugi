@@ -1,0 +1,11 @@
+// Paths that are more than a name: each argument is a file to read.
+
+fn main() {
+  for path in args() {
+    if let text = readFile(path) {
+      print(path ++ ": " ++ text.count.text() ++ " bytes")
+    } else {
+      print(path ++ ": cannot read")
+    }
+  }
+}

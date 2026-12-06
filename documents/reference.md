@@ -641,9 +641,15 @@ Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
 
 - `input()` returns when input ends, so a second call gives empty `Bytes`.
   There is no reading line by line; `input().lines()` splits it afterwards.
-- A path is handed to the host as it is. Under WASI it is looked up in the
-  first directory the host has opened for the program; under stage0's own
-  `run` it means what it would to the shell.
+- A WASI program has no directory of its own: the host opens some for it,
+  each under a name, as `wasmtime run --dir . --dir .. --dir /tmp` opens
+  three. A path belongs to the directory whose name it begins with, the
+  longest such name if there are several, and is looked up there by the
+  rest of it. `.` is the directory of every path that does not begin with
+  `/`, so `--dir .` is enough for `notes.txt` and `sub/../notes.txt`;
+  `../notes.txt` wants `--dir ..` and `/etc/hosts` wants `--dir /` or
+  `--dir /etc`. A path that belongs to none cannot be opened. Under stage0's
+  own `run` every path means what it would to the shell.
 - Nothing is decoded: input, arguments and files are the bytes they are.
 - Nothing is buffered: what `print`, `write`, `eprint`, `ewrite` and
   `writeFile` write has been handed to the host when they return.
@@ -747,6 +753,7 @@ deno task tsugi0 build FILE.tsugi [OUT]    # write FILE.wasm, or OUT
 
 An error is reported as `file:line:column: error: message`, and compilation
 stops at the first one. The compiled module imports `fd_write`, `fd_read`,
-`fd_close`, `path_open`, `proc_exit`, `args_sizes_get` and `args_get` from
+`fd_close`, `path_open`, `fd_prestat_get`, `fd_prestat_dir_name`,
+`proc_exit`, `args_sizes_get` and `args_get` from
 `wasi_snapshot_preview1`, exports `_start` and `memory`, and needs a runtime
 with the WebAssembly garbage collection proposal.

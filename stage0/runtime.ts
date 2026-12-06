@@ -5,6 +5,8 @@
 //   0..8   iovec { ptr, len }
 //   8..12  nwritten, nread, or the file descriptor path_open made
 //   16..   byte buffer, 32768 bytes of it for reading and for paths
+//   32784..  the name of a directory the host has opened, while a path is
+//          being looked up
 // Command-line arguments are fetched once into pages of their own.
 // Names containing `%` cannot clash with anything a program declares.
 
@@ -126,6 +128,10 @@ export const RUNTIME_FUNCS = `
   (import "wasi_snapshot_preview1" "path_open"
     (func $%wasi.path_open
       (param i32 i32 i32 i32 i32 i64 i64 i32 i32) (result i32)))
+  (import "wasi_snapshot_preview1" "fd_prestat_get"
+    (func $%wasi.fd_prestat_get (param i32 i32) (result i32)))
+  (import "wasi_snapshot_preview1" "fd_prestat_dir_name"
+    (func $%wasi.fd_prestat_dir_name (param i32 i32 i32) (result i32)))
   (import "wasi_snapshot_preview1" "proc_exit"
     (func $%wasi.proc_exit (param i32)))
   (import "wasi_snapshot_preview1" "args_sizes_get"
@@ -178,11 +184,16 @@ export const RUNTIME_FUNCS = `
   (func $%rt.readOk (result i32)
     (i32.eqz (global.get $%rt.failed)))
 
-  ;; Opens a file: its descriptor, or -1. The path is looked up in the first
-  ;; directory the host has opened for the program, which is descriptor 3.
+  ;; Opens a file: its descriptor, or -1. A program has no directory of its
+  ;; own: the host opens some for it, descriptors 3 and up, each under a
+  ;; name such as '.', '..' or '/tmp'. A path belongs to the directory whose
+  ;; name it begins with, the longest such name if there are several, and is
+  ;; looked up there by what is left of it. '.' is the directory of every
+  ;; path that does not begin with '/'.
   (func $%rt.open_with (param $path (ref $Bytes))
       (param $oflags i32) (param $rights i64) (result i64)
-    (local $n i32) (local $i i32)
+    (local $n i32) (local $i i32) (local $fd i32) (local $p i32) (local $m i32)
+    (local $dir i32) (local $skip i32)
     (local.set $n (array.len (local.get $path)))
     (if (i32.gt_u (local.get $n) (i32.const 32768))
       (then (return (i64.const -1))))
@@ -193,9 +204,102 @@ export const RUNTIME_FUNCS = `
           (array.get_u $Bytes (local.get $path) (local.get $i)))
         (local.set $i (i32.add (local.get $i) (i32.const 1)))
         (br $copy)))
+    (local.set $dir (i32.const -1))
+    (local.set $skip (i32.const -1))
+    (local.set $fd (i32.const 3))
+    (block $known
+      (loop $each
+        ;; What the host says of a descriptor it opened: its kind at 0, which
+        ;; is 0 for a directory, and the length of its name at 4. The first
+        ;; descriptor it did not open ends the list.
+        (br_if $known
+          (call $%wasi.fd_prestat_get (local.get $fd) (i32.const 0)))
+        (block $no
+          (br_if $no (i32.load8_u (i32.const 0)))
+          (local.set $m (i32.load (i32.const 4)))
+          (br_if $no (i32.gt_u (local.get $m) (i32.const 32000)))
+          (br_if $no (call $%wasi.fd_prestat_dir_name
+            (local.get $fd) (i32.const 32784) (local.get $m)))
+          (local.set $p (i32.const 32784))
+          ;; './name' is 'name', and '.' is the empty name.
+          (block $bare
+            (loop $dot
+              (br_if $bare (i32.lt_u (local.get $m) (i32.const 2)))
+              (br_if $bare
+                (i32.ne (i32.load8_u (local.get $p)) (i32.const 46)))
+              (br_if $bare (i32.ne
+                (i32.load8_u (i32.add (local.get $p) (i32.const 1)))
+                (i32.const 47)))
+              (local.set $p (i32.add (local.get $p) (i32.const 2)))
+              (local.set $m (i32.sub (local.get $m) (i32.const 2)))
+              (br $dot)))
+          (if (i32.eq (local.get $m) (i32.const 1))
+            (then (if (i32.eq (i32.load8_u (local.get $p)) (i32.const 46))
+              (then (local.set $m (i32.const 0))))))
+          ;; 'name/' is 'name', but '/' stays.
+          (block $trimmed
+            (loop $trim
+              (br_if $trimmed (i32.lt_u (local.get $m) (i32.const 2)))
+              (br_if $trimmed (i32.ne
+                (i32.load8_u (i32.add (local.get $p)
+                  (i32.sub (local.get $m) (i32.const 1))))
+                (i32.const 47)))
+              (local.set $m (i32.sub (local.get $m) (i32.const 1)))
+              (br $trim)))
+          ;; Only a longer name than the one found so far is of use.
+          (br_if $no (i32.le_s (local.get $m) (local.get $skip)))
+          (if (i32.eqz (local.get $m))
+            (then
+              (if (local.get $n)
+                (then (br_if $no
+                  (i32.eq (i32.load8_u (i32.const 16)) (i32.const 47))))))
+            (else
+              (br_if $no (i32.lt_u (local.get $n) (local.get $m)))
+              (local.set $i (i32.const 0))
+              (block $same
+                (loop $compare
+                  (br_if $same (i32.ge_u (local.get $i) (local.get $m)))
+                  (br_if $no (i32.ne
+                    (i32.load8_u (i32.add (i32.const 16) (local.get $i)))
+                    (i32.load8_u (i32.add (local.get $p) (local.get $i)))))
+                  (local.set $i (i32.add (local.get $i) (i32.const 1)))
+                  (br $compare)))
+              ;; The name must end where a part of the path does: at the
+              ;; path's end, before a '/', or with one, as '/' itself does.
+              (if (i32.lt_u (local.get $m) (local.get $n))
+                (then
+                  (if (i32.ne
+                        (i32.load8_u (i32.add (i32.const 16) (local.get $m)))
+                        (i32.const 47))
+                    (then (br_if $no (i32.ne
+                      (i32.load8_u (i32.add (i32.const 15) (local.get $m)))
+                      (i32.const 47)))))))))
+          (local.set $dir (local.get $fd))
+          (local.set $skip (local.get $m)))
+        (local.set $fd (i32.add (local.get $fd) (i32.const 1)))
+        (br $each)))
+    (if (i32.lt_s (local.get $dir) (i32.const 0))
+      (then (return (i64.const -1))))
+    ;; What is left of the path, without the '/' it may begin with. If that
+    ;; is nothing, the path is the directory, which is '.' there.
+    (local.set $i (local.get $skip))
+    (block $rest
+      (loop $slash
+        (br_if $rest (i32.ge_u (local.get $i) (local.get $n)))
+        (br_if $rest (i32.ne
+          (i32.load8_u (i32.add (i32.const 16) (local.get $i)))
+          (i32.const 47)))
+        (local.set $i (i32.add (local.get $i) (i32.const 1)))
+        (br $slash)))
+    (if (i32.eq (local.get $i) (local.get $n))
+      (then
+        (i32.store8 (i32.const 16) (i32.const 46))
+        (local.set $i (i32.const 0))
+        (local.set $n (i32.const 1))))
     ;; Symbolic links are followed.
-    (if (call $%wasi.path_open (i32.const 3) (i32.const 1)
-          (i32.const 16) (local.get $n) (local.get $oflags)
+    (if (call $%wasi.path_open (local.get $dir) (i32.const 1)
+          (i32.add (i32.const 16) (local.get $i))
+          (i32.sub (local.get $n) (local.get $i)) (local.get $oflags)
           (local.get $rights) (i64.const 0) (i32.const 0) (i32.const 8))
       (then (return (i64.const -1))))
     (i64.extend_i32_u (i32.load (i32.const 8))))

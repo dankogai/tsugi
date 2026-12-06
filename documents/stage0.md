@@ -334,8 +334,18 @@ and the outside through one page of scratch memory:
 | 8..12    | where WASI reports bytes written or read, or a new descriptor |
 | 16..     | the buffer for output, input and paths; `print` of an integer builds its digits here |
 | 64..     | where `.hex()` assembles its text               |
+| 32784..  | the name of a directory the host opened, while a path is looked up |
 
 The command line is fetched once, into pages added for it.
+
+To open a file, the runtime asks the host for the directories it has
+opened, descriptors 3 and up, with `fd_prestat_get` and
+`fd_prestat_dir_name`, and takes the one whose name the path begins with,
+the longest if several do. `.` and `./` at the front of a name count for
+nothing, so `.` is the directory of every path that does not begin with
+`/`. The rest of the path goes to `path_open` with that descriptor. The
+host in `compile.ts` has two directories, `.` and `/`, and hands
+`readFile` and `writeFile` the path as the program wrote it.
 
 **`core.tsugi`** holds the parts written in tsugi: the standard traits `Equatable`,
 `Comparable` and `Printable` with their extensions for the built-in types, `Option`, `Hashable` and `Map`,

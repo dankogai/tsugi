@@ -376,7 +376,7 @@ Five more traits say what kind of number a type is.
 
 | Trait             | Types                               | Asks for                      |
 | ----------------- | ----------------------------------- | ----------------------------- |
-| `Numerics`        | every integer and float type        | `x.abs()`                     |
+| `Numeric`         | every integer and float type        | `x.abs()`                     |
 | `Integer`         | `I8` to `I64`, `U8` to `U64`        | `T::max`, `T::min`            |
 | `SignedInteger`   | `I8`, `I16`, `I32`, `I64`           | nothing                       |
 | `UnsignedInteger` | `U8`, `U16`, `U32`, `U64`           | nothing                       |
@@ -387,7 +387,7 @@ let span<T:Integer + Printable>(x:T):Bytes {
   T::min.text() ++ ' to ' ++ T::max.text()
 }
 
-let size<T:Numerics>(x:T):T { x.abs() }
+let size<T:Numeric>(x:T):T { x.abs() }
 
 let top<T:FloatingPoint>(x:T):T { T::greatestFiniteMagnitude }
 

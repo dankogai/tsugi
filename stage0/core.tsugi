@@ -109,7 +109,7 @@ extend Int64:Printable {
 
 // What every number has: the number without its sign. The least of a
 // signed integer type has none of its own, and stays what it is.
-trait Numerics {
+trait Numeric {
   let .abs():Self
 }
 
@@ -137,16 +137,16 @@ trait FloatingPoint {
   let ::ulpOfOne:Self
 }
 
-extend I8:Numerics { let .abs():I8 { if self < 0 { -self } else { self } } }
-extend I16:Numerics { let .abs():I16 { if self < 0 { -self } else { self } } }
-extend I32:Numerics { let .abs():I32 { if self < 0 { -self } else { self } } }
-extend I64:Numerics { let .abs():I64 { if self < 0 { 0 - self } else { self } } }
-extend U8:Numerics { let .abs():U8 { self } }
-extend U16:Numerics { let .abs():U16 { self } }
-extend U32:Numerics { let .abs():U32 { self } }
-extend U64:Numerics { let .abs():U64 { self } }
-extend F64:Numerics { let .abs():F64 { abs64(self) } }
-extend F32:Numerics { let .abs():F32 { abs32(self) } }
+extend I8:Numeric { let .abs():I8 { if self < 0 { -self } else { self } } }
+extend I16:Numeric { let .abs():I16 { if self < 0 { -self } else { self } } }
+extend I32:Numeric { let .abs():I32 { if self < 0 { -self } else { self } } }
+extend I64:Numeric { let .abs():I64 { if self < 0 { 0 - self } else { self } } }
+extend U8:Numeric { let .abs():U8 { self } }
+extend U16:Numeric { let .abs():U16 { self } }
+extend U32:Numeric { let .abs():U32 { self } }
+extend U64:Numeric { let .abs():U64 { self } }
+extend F64:Numeric { let .abs():F64 { abs64(self) } }
+extend F32:Numeric { let .abs():F32 { abs32(self) } }
 
 extend I8:Integer {
   let ::max = 127

@@ -161,7 +161,7 @@ and runs every golden test in `stage0/tests`.
   `U64` (`Int8`, `UInt8` and so on). A literal is the type wanted of it
   (`let a:U8 = 200`), arithmetic wraps at the size, and nothing mixes:
   `I64(a)`, `U16(a)` convert, and trap if the number does not fit
-- the number traits: every number is `Numerics`, with `x.abs()`; the
+- the number traits: every number is `Numeric`, with `x.abs()`; the
   integers are `Integer`, with `T::max` and `T::min`, and
   `SignedInteger` or `UnsignedInteger`; the floats are `FloatingPoint`,
   with `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`,

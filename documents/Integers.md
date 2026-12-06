@@ -257,7 +257,7 @@ let main() {
 - Every integer type is an [`Integer`](trait.md#the-number-traits), with
   `T::max` and `T::min`, the greatest and the least value it holds, and a
   `SignedInteger` or an `UnsignedInteger`.
-- Every number is a `Numerics`, with `x.abs()`, the number without its
+- Every number is a `Numeric`, with `x.abs()`, the number without its
   sign. The least value of a signed type has no positive, and stays.
 
 ## Traps

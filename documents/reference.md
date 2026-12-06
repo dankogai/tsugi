@@ -758,7 +758,7 @@ Five traits sort the number types, and each type implements those that
 fit it:
 
 ```
-trait Numerics        { let .abs():Self }
+trait Numeric         { let .abs():Self }
 trait Integer         { let ::max:Self; let ::min:Self }
 trait SignedInteger   {}
 trait UnsignedInteger {}
@@ -773,7 +773,7 @@ trait FloatingPoint {
 }
 ```
 
-`Numerics` is every integer and float type; `Integer` every integer type,
+`Numeric` is every integer and float type; `Integer` every integer type,
 each of which is also `SignedInteger` or `UnsignedInteger`; and
 `FloatingPoint` is `Float64` and `Float32`. `x.abs()` of the least value
 of a signed integer type is that value. See

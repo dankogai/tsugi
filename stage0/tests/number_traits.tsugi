@@ -21,7 +21,7 @@ say(F64::radix + F64::exponentBitCount + F32::significandBitCount)
 let span<T:Integer + Printable>(x:T):Bytes { T::min.text() ++ '..' ++ T::max.text() }
 say(span(U16(0)))
 say(span(0))
-let size<T:Numerics>(x:T):T { x.abs() }
+let size<T:Numeric>(x:T):T { x.abs() }
 say(size(-3))
 say(size(-3.5))
 let top<T:FloatingPoint>(x:T):T { T::greatestFiniteMagnitude }

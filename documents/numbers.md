@@ -123,6 +123,39 @@ fn main() {
 - `I64(x)` drops the fraction, rounding toward zero. It traps if `x` is
   `nan`, or too large or too small for an `Int64`.
 
+### From a sign, an exponent and a significand
+
+`F64(sign: s, exponent: e, significand: m)` makes the float
+`s * m * 2^e` out of three integers, much as Swift's
+`init(sign:exponent:significand:)` does.
+
+```tsugi
+fn main() {
+  say(F64(sign: 1, exponent: -1, significand: 3))
+  say(F64(sign: -1, exponent: 2, significand: 5))
+  say(F64(sign: 1, exponent: 1024, significand: 1))
+  say(F64(sign: 0, exponent: 0, significand: 1))
+  say(F64(sign: 1, exponent: 0, significand: 9007199254740993))
+}
+```
+
+```text
+1.5
+-20
+inf
+nan
+9007199254740992
+```
+
+- `sign` is `1` or `-1`, and `0` makes `nan`, whatever the rest. Of any
+  other number only its sign counts.
+- The result is the nearest float, a tie going to the even one, as the
+  last line shows. One too large is `inf`, or `-inf` with a sign of `-1`;
+  one too small is zero, which keeps its sign.
+- A negative `significand` turns the sign around.
+- The three are given by name in any order, or by position as
+  `F64(1, -1, 3)`, and are worked out in the order above either way.
+
 ## Floats as text
 
 A float has two written forms: decimal, which is what `print` gives, and

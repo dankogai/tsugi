@@ -153,6 +153,8 @@ const BUILTIN_TYPES = [
 // that type when written like a constructor: `F64(n)`.
 const INT_NAMES = ["Int64", "I64"];
 const FLOAT_NAMES = ["Float64", "F64"];
+// What a float is made of: sign * significand * 2^exponent.
+const FLOAT_PARTS = ["sign", "exponent", "significand"];
 const UNSIZED: Record<string, string> = {
   Int: "there is no `Int` type; use `I64` (`Int64`)",
   Float: "there is no `Float` type; use `F64` (`Float64`)",
@@ -1727,8 +1729,42 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // F64(n) converts an integer and F64(text) reads a number, the way
         // C's strtod does; I64(x) drops the fraction of a float.
         if (e.mod === undefined && FLOAT_NAMES.includes(e.name)) {
+          // F64(sign: s, exponent: e, significand: m) is s * m * 2^e,
+          // the work of `compose` in core.tsugi; by position too.
+          const labels = e.labels;
+          if (labels !== undefined || e.args.length === 3) {
+            if (labels !== undefined && labels.length < e.args.length) {
+              fail(e.pos, "name every part of `" + e.name + "` or none");
+            }
+            if (e.args.length !== 3) {
+              fail(
+                e.pos,
+                "`" + e.name +
+                  "` takes `sign`, `exponent` and `significand`",
+              );
+            }
+            if (labels !== undefined) {
+              for (let i = 0; i < 3; i++) {
+                if (!FLOAT_PARTS.includes(labels[i])) {
+                  fail(
+                    e.pos,
+                    "`" + e.name + "` has no `" + labels[i] + "`",
+                  );
+                }
+                if (labels.indexOf(labels[i]) < i) {
+                  fail(e.pos, "`" + labels[i] + "` is given twice");
+                }
+              }
+              // They are worked out in the order declared.
+              e.args = FLOAT_PARTS.map((p) => e.args[labels.indexOf(p)]);
+              e.labels = undefined;
+            }
+            args(e.pos, "`" + e.name + "`", e.args, [INT, INT, INT]);
+            e.conv = "Float64";
+            return FLOAT;
+          }
           if (e.args.length !== 1) {
-            fail(e.pos, "`" + e.name + "` takes 1 argument");
+            fail(e.pos, "`" + e.name + "` takes 1 or 3 arguments");
           }
           const t = prune(expr(e.args[0]));
           if (t.k === "meta") {

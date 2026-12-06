@@ -159,6 +159,9 @@ and runs every golden test in `stage0/tests`.
 - `x.hex()` is the float as hex float text. The value always has its sign,
   and so does the exponent unless it is zero: `+0x1.8p+1`, `-0x1p-3`,
   `+0x1p0`, `-0x0p0`
+- `F64(sign: 1, exponent: -1, significand: 3)` makes a float of three
+  integers, `sign * significand * 2^exponent`, here `1.5`: rounded to
+  nearest, `inf` when too large, and `nan` when `sign` is 0
 - `F64(text)` reads a float the way C's `strtod` does: optional white space
   and sign, then decimal (`1.5`, `.5`, `1e-3`), a hex float (`0x1.8p1`),
   `inf`/`infinity` or `nan` in any case; whatever follows the number is

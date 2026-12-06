@@ -1004,6 +1004,16 @@ extend Code {
   ): Bytes {
     // Traps on NaN and on anything outside the range of Int64.
     if conv == "Int64" { return "(i64.trunc_f64_s " ++ .expr(args[0]) ++ ")" }
+    if conv == "Float64" && args.count == 3 {
+      // Of a sign, an exponent and a significand: `compose` in core.tsugi
+      // answers with the bits.
+      let none: [ast.Type] = []
+      let given: [Bytes] = []
+      for a in args { given.push(.expr(a)) }
+      return "(f64.reinterpret_i64 (call " ++
+        .em.fnRef("core.compose", none, e.pos) ++ " " ++
+        " ".join(given) ++ "))"
+    }
     if conv == "Float64" {
       if ast.kind(.typeOf(args[0])) == "int" {
         return "(f64.convert_i64_s " ++ .expr(args[0]) ++ ")"

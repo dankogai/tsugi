@@ -768,6 +768,7 @@ them to be `Int64`.
 | `I64(x)` `Int64(x)` | `Float64`               | `Int64`     | `x` without its fraction                                     |
 | `F64(n)` `Float64(n)` | `Int64`               | `Float64`   | the nearest float to `n`                                     |
 | `F64(s)` `Float64(s)` | `Bytes`               | `Float64`   | the number that `s` starts with; see [numbers.md](numbers.md) |
+| `F64(sign: s, exponent: e, significand: m)` | three `Int64` | `Float64` | the nearest float to `s * m * 2^e`, and `nan` when `s` is 0; by name in any order or by position; see [numbers.md](numbers.md) |
 
 Built into `Bytes` and arrays, and called on a value:
 

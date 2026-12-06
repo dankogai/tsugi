@@ -123,6 +123,9 @@ let builtinTypes = [
 let intNames = ["Int64", "I64"]
 let floatNames = ["Float64", "F64"]
 
+// What a float is made of: sign * significand * 2^exponent.
+let floatParts = ["sign", "exponent", "significand"]
+
 // What to say of a number type written without its size.
 fn unsized(name: Bytes): Bytes? {
   if name == "Int" {
@@ -2391,8 +2394,46 @@ extend Checker {
     // F64(n) converts an integer and F64(text) reads a number, the way
     // C's strtod does; I64(x) drops the fraction of a float.
     if bare && ast.has(floatNames, name) {
+      // F64(sign: s, exponent: e, significand: m) is s * m * 2^e, the
+      // work of `compose` in core.tsugi; by position too.
+      if labels.count > 0 || given.count == 3 {
+        if labels.count > 0 && labels.count < given.count {
+          ast.fail(e.pos, "name every part of `" ++ name ++ "` or none")
+        }
+        if given.count != 3 {
+          ast.fail(
+            e.pos,
+            "`" ++ name ++ "` takes `sign`, `exponent` and `significand`",
+          )
+        }
+        var sorted = given
+        if labels.count > 0 {
+          for i in 0 ..< 3 {
+            if !ast.has(floatParts, labels[i]) {
+              ast.fail(e.pos, "`" ++ name ++ "` has no `" ++ labels[i] ++ "`")
+            }
+            if ast.indexOf(labels, labels[i]) < i {
+              ast.fail(e.pos, "`" ++ labels[i] ++ "` is given twice")
+            }
+          }
+          // They are worked out in the order declared.
+          sorted = []
+          for p in floatParts { sorted.push(given[ast.indexOf(labels, p)]) }
+        }
+        let ints = [ast.IntTy, ast.IntTy, ast.IntTy]
+        .args(e.pos, "`" ++ name ++ "`", sorted, ints, 0)
+        e.node = ast.CtorExpr(
+          name: name,
+          mod: q,
+          args: sorted,
+          labels: [],
+          conv: "Float64",
+          written: written,
+        )
+        return ast.FloatTy
+      }
       if given.count != 1 {
-        ast.fail(e.pos, "`" ++ name ++ "` takes 1 argument")
+        ast.fail(e.pos, "`" ++ name ++ "` takes 1 or 3 arguments")
       }
       let t = ast.prune(.infer(given[0]))
       let k = ast.kind(t)

@@ -667,6 +667,13 @@ export function emit(program: Program, info: Info): string {
           if (e.conv === "Int64") {
             return "(i64.trunc_f64_s " + expr(e.args[0]) + ")";
           }
+          if (e.conv === "Float64" && e.args.length === 3) {
+            // Of a sign, an exponent and a significand: `compose` in
+            // core.tsugi answers with the bits.
+            return "(f64.reinterpret_i64 (call " +
+              fnRef("core.compose", [], e.pos) + " " +
+              e.args.map(expr).join(" ") + "))";
+          }
           if (e.conv === "Float64") {
             // Reading text is the work of `parse` in core.tsugi, which
             // answers with the bits of the number.

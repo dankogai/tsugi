@@ -942,6 +942,34 @@ fn pack(m: I64, more: Bool, ex: I64): I64 {
   q
 }
 
+// What F64(sign: s, exponent: ex, significand: m) does: the bits of the
+// Float64 nearest to s * m * 2^ex, a tie going to the even one. Only the
+// sign of `s` counts, and none at all, 0, makes nan. Too large is inf.
+fn compose(s: I64, ex: I64, m: I64): I64 {
+  if s == 0 { return nan() }
+  var neg = s < 0
+  var sig = m
+  // Past these the answer is inf or 0 whatever the significand.
+  var e = if ex > 4096 { 4096 } else if ex < 0 - 4096 { 0 - 4096 } else { ex }
+  if sig < 0 {
+    neg = !neg
+    if sig == 0 - sig {
+      // -2^63 has no positive twin; halve it first.
+      sig = sig / 2
+      e = e + 1
+    }
+    sig = 0 - sig
+  }
+  // `pack` wants fewer than 56 bits, and to know of any it does not see.
+  var more = false
+  while sig >= 36028797018963968 {
+    if sig % 2 == 1 { more = true }
+    sig = sig / 2
+    e = e + 1
+  }
+  withSign(neg, pack(sig, more, e))
+}
+
 // After `0x`: hex digits with an optional point, then an optional p exponent.
 fn parseHex(s: Bytes, start: I64, neg: Bool): I64 {
   var i = start

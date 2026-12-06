@@ -1,0 +1,1 @@
+err_float_parts_some.tsugi:1:17: error: `F64` takes `sign`, `exponent` and `significand`

@@ -1,0 +1,1 @@
+err_float_parts_type.tsugi:1:56: error: argument 3 of `F64` must be Int64, found Float64

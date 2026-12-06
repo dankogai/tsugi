@@ -215,7 +215,9 @@ constructor has the name, or type arguments were written, and the name
 is a struct's or an alias of one, the checker pairs the arguments with
 the fields, by position or by label, and puts a record literal in the
 node's place, which it then checks as any other: defaults, missing
-fields and inference are the literal's. Nothing after the checker knows
+fields and inference are the literal's. The checker leaves a literal's
+values in the order the fields are declared, so that is the order they
+are worked out in. Nothing after the checker knows
 which way a struct was written.
 
 **Captures.** Each binding records how many lambdas deep it was made. Looking

@@ -41,6 +41,7 @@ fn log(n: I64): I64 {
 fn pairOf<T>(x: T): Pair<T, T> { Pair<T, T>(x, x) }
 
 fn main() {
+  order()
   // With and without names it is the same value.
   say(Point(3, 4))
   say(Point(x: 3, y: 4))
@@ -95,4 +96,19 @@ fn main() {
   let b = 2
   say(a < b)
   say([a < b, b > (a)])
+}
+
+// Values are worked out in the order the fields are declared, however
+// they are written.
+struct Trace { a: I64, b: I64 = note(20), c: I64 }
+
+fn note(n: I64): I64 {
+  say(n)
+  n
+}
+
+fn order() {
+  let t = Trace(c: note(30), a: note(10))
+  let u = Trace { c: note(3), b: note(2), a: note(1) }
+  say(t.a + t.b + t.c + u.a + u.b + u.c)
 }

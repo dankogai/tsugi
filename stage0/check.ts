@@ -1491,6 +1491,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             value: defaultCall(f.default, targs, e.pos),
           });
         }
+        // The values are worked out in the order the fields are declared,
+        // however they were written.
+        const at = (i: FieldInit) => decl.findIndex((d) => d.name === i.name);
+        e.fields.sort((a, b) => at(a) - at(b));
         e.adt = full;
         return { k: "adt", name: full, args: targs };
       }

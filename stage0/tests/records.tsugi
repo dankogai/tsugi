@@ -52,7 +52,7 @@ fn main() {
   say(p.x)
   say(add(p, Point { x: 10, y: 20 }).y)
 
-  // Fields may be given in any order; they are computed as written.
+  // Fields may be given in any order; they are computed as declared.
   let q = Point { y: noisy(7), x: noisy(8) }
   say(q.x - q.y)
 

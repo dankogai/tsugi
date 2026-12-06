@@ -1962,10 +1962,18 @@ extend Checker {
         value: .defaultCall(made, targs, e.pos),
       })
     }
+    // The values are worked out in the order the fields are declared,
+    // however they were written.
+    let ordered: [ast.FieldInit] = []
+    for f in adt.fields {
+      for init in fields {
+        if init.name == f.name { ordered.push(init) }
+      }
+    }
     e.node = ast.RecordExpr(
       name: name,
       mod: q,
-      fields: fields,
+      fields: ordered,
       adt: full,
       written: written,
     )

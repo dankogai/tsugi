@@ -221,7 +221,8 @@ The name of the type makes a value of it. There is no `new`.
   may be fewer values than fields if the fields left over have defaults,
   so `Name()` builds a struct whose fields all have them.
 - With labels the order is free: `Point(y: 4, x: 3)` is `Point(x: 3, y: 4)`.
-  The values are still worked out in the order written.
+  The values are worked out in the order the fields are declared,
+  whichever way they are written, defaults in their places.
 - Every value has a label or none has.
 - The type arguments of a generic struct are inferred from the values and
   from what is expected, or written after the name, when they are checked
@@ -526,7 +527,8 @@ there is no shift that fills with zeros. `<<` and `>>` must be written
 without a space inside.
 
 Operands, arguments and elements are evaluated left to right. The fields of a
-struct are evaluated in the order they are written.
+struct or constructor are evaluated in the order they are declared,
+however they are written.
 
 ### Other forms
 

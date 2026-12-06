@@ -678,8 +678,7 @@ export function emit(program: Program, info: Info): string {
           return "(struct.new " + ctorStruct(ty, e.ctor!) + " " +
             e.args.map(value).join(" ") + ")";
         case "record": {
-          // Field values are computed in the order written, then put in
-          // the order declared.
+          // The checker has put the values in the order declared.
           const fields = recordFields(ty);
           const out: string[] = [];
           const temps = new Map<string, string>();

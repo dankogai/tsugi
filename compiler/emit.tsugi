@@ -1013,8 +1013,7 @@ extend Code {
     "(struct.new " ++ shape ++ " " ++ " ".join(given) ++ ")"
   }
 
-  // Field values are computed in the order written, then put in the order
-  // declared.
+  // The checker has put the values in the order declared.
   fn record(self, ty: ast.Type, inits: [ast.FieldInit]): Bytes {
     let fields = .em.recordFields(ty)
     let out: [Bytes] = []

@@ -1,0 +1,3 @@
+struct Dog { .n:I64 }
+extend Dog:Sequence { let .iterator():Iterator<I64> { [.n].iterator() } }
+let main() {}

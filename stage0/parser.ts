@@ -334,7 +334,8 @@ export function parse(toks: Tok[], modName: string): Program {
     const pos = toks[i].pos;
     const q = qualifier();
     const t = expect("upper", undefined, "a trait name");
-    return { name: t.text, mod: q, pos };
+    const args = at("op", "<") ? list("<", ">", () => typeExpr()) : [];
+    return { name: t.text, mod: q, pos, args };
   }
 
   // A parameter may begin with `var`, which lets the body assign to it,
@@ -610,6 +611,7 @@ export function parse(toks: Tok[], modName: string): Program {
   function traitDecl(): TraitDecl {
     const pos = expect("kw", "trait", "`trait`").pos;
     const name = expect("upper", undefined, "a trait name").text;
+    const tparams = typeParams();
     const methods: MethodSig[] = [];
     op("{");
     while (!at("op", "}")) {
@@ -666,7 +668,14 @@ export function parse(toks: Tok[], modName: string): Program {
       }
     }
     op("}");
-    return { name: qualify(modName, name), short: name, mod, pos, methods };
+    return {
+      name: qualify(modName, name),
+      short: name,
+      mod,
+      pos,
+      tparams,
+      methods,
+    };
   }
 
   // One thing a type is given, after its `let` or `var`:

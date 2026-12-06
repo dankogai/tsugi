@@ -1,0 +1,115 @@
+# Set
+
+A `Set<T>` holds values of type `T`, each at most once.
+
+```tsugi
+let main() {
+  let seen = Set([3, 1, 3, 2, 1])
+  say(seen)
+  say(seen.count)
+  say(seen.has(2))
+  say(seen.has(7))
+  say(seen.insert(7))
+  say(seen.insert(7))
+  say(seen.remove(1))
+  say(seen.remove(1))
+  say(seen)
+  let empty = Set<Bytes>()
+  say(empty.count)
+}
+```
+
+```text
+Set([3, 1, 2])
+3
+true
+false
+true
+false
+true
+false
+Set([3, 2, 7])
+0
+```
+
+| Written              | Result    | Does                                              |
+| -------------------- | --------- | ------------------------------------------------- |
+| `Set(xs)`            | `Set<T>`  | a new set of the elements of the array `xs`       |
+| `Set<T>()`           | `Set<T>`  | a new empty set                                   |
+| `s.count`            | `Int64`   | how many elements there are                       |
+| `s.has(x)`           | `Bool`    | whether `x` is an element                         |
+| `s.insert(x)`        | `Bool`    | puts `x` in; `true` if it was not there           |
+| `s.remove(x)`        | `Bool`    | takes `x` out; `true` if it was there             |
+| `s.united(t)`        | `Set<T>`  | the elements of either                            |
+| `s.intersection(t)`  | `Set<T>`  | the elements of both                              |
+| `s.subtracting(t)`   | `Set<T>`  | the elements of `s` that `t` does not have        |
+| `s.isSubset(t)`      | `Bool`    | whether `t` has every element of `s`              |
+
+- The elements are what the keys of a [map](Map.md) may be: types that
+  are `Hashable` and `Equatable`.
+- A set keeps the order its elements were first put in, which is the
+  order it prints them and hands them out.
+- A set is a reference, like an array: `insert` and `remove` change the
+  set itself, seen through every name it has. `united`, `intersection`
+  and `subtracting` make a new one.
+- `Set([])` needs the context to say what it holds:
+  `let s:Set<I64> = Set([])`, or `Set<I64>()`.
+
+## Putting sets together
+
+```tsugi
+let main() {
+  let a = Set([1, 2, 3, 4])
+  let b = Set([3, 4, 5])
+  say(a.united(b))
+  say(a.intersection(b))
+  say(a.subtracting(b))
+  say(Set([3, 4]).isSubset(a))
+  say(b.isSubset(a))
+  say(Set([1, 2]) == Set([2, 1]))
+}
+```
+
+```text
+Set([1, 2, 3, 4, 5])
+Set([3, 4])
+Set([1, 2])
+true
+false
+true
+```
+
+Two sets are equal when they have the same elements, in whatever order
+they were put in.
+
+## A sequence
+
+A set is a [sequence](Sequence.md) of its elements, so it has `map`,
+`filter`, `reduce` and `flatMap`, which give arrays.
+
+```tsugi
+let main() {
+  let words = Set("the cat saw the other cat".split(" "))
+  say(words)
+  say(words.count)
+  say(words.map { $0.count })
+  say(words.filter { $0.count > 3 })
+  say(Set(words.map { $0.count }))
+}
+```
+
+```text
+Set([the, cat, saw, other])
+4
+[3, 3, 3, 5]
+[other]
+Set([3, 5])
+```
+
+## What a set does not have
+
+- No literal of its own: a set is made from an array.
+- `union` is a word of the language, so the function is `united`.
+- A set is not `Hashable`, so there are no sets of sets.
+
+The rules are stated in full in the [reference](reference.md#sets).

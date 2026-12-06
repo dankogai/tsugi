@@ -1,0 +1,46 @@
+let xs = [1, 2, 3, 4]
+say(xs.map { $0 * $0 })
+say(xs.filter { $0 % 2 == 0 })
+say(xs.reduce(0) { $0 + $1 })
+say(xs.flatMap { [$0, $0 * 10] })
+say(xs.map { $0.text() }.reduce("") { $0 ++ $1 })
+let m = ["a": 1, "b": 2, "c": 3]
+say(m.map { $0.key ++ "=" ++ $0.value.text() })
+say(m.filter { $0.value > 1 }.map { $0.key })
+say(m.reduce(0) { sum, e in sum + e.value })
+let it = xs.iterator()
+say(it.next())
+say(it.next())
+say(it.map { $0 + 100 })
+say(it.next())
+
+// A type of your own is a sequence once it can hand out an iterator.
+struct Countdown { .from:I64 }
+extend Countdown:Sequence<I64> {
+  let .iterator():Iterator<I64> {
+    let left = [.from]
+    Iterator({
+      if left[0] <= 0 { return nil }
+      left[0] -= 1
+      .some(left[0] + 1)
+    })
+  }
+}
+let c = Countdown(4)
+say(c.map { $0 * 2 })
+say(c.filter { $0 % 2 == 1 })
+say(c.reduce("") { $0 ++ $1.text() })
+say(c.flatMap { n in Countdown(n) })
+// It can be walked again, and two walks do not disturb each other.
+say(c.map { a in c.reduce(0) { $0 + $1 } + a })
+
+// Generic over any sequence, and over what it holds.
+let count<E, S:Sequence<E>>(s:S):I64 { s.reduce(0) { n, x in n + 1 } }
+let longest<S:Sequence<Bytes>>(s:S):Bytes {
+  s.reduce("") { best, x in if x.count > best.count { x } else { best } }
+}
+say(count(c))
+say(count(["a": 1]))
+say(count(Set([1, 1, 2])))
+say(longest(["a", "ccc", "bb"]))
+say(longest(Set(["xx", "y"])))

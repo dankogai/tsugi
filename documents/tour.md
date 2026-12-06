@@ -1302,6 +1302,47 @@ remembers the order in which its keys were first set. Keys can be integers,
 `Bool`, `Bytes`, arrays of those, or any type that implements the standard
 traits `Hashable` and `Equatable`.
 
+## Sequences and sets
+
+Arrays and maps are sequences: things whose elements can be walked over.
+Every sequence has `map`, `filter`, `reduce` and `flatMap`, which take a
+function and give an array, or for `reduce` one value. A `Set` holds each
+value once, and is a sequence too.
+
+```tsugi
+let main() {
+  let xs = [3, 1, 4, 1, 5]
+  say(xs.map { $0 * 2 })
+  say(xs.filter { $0 > 1 }.reduce(0) { $0 + $1 })
+  say(xs.flatMap { [$0, $0] }.count)
+
+  let ages = ["ada": 36, "bob": 41]
+  say(ages.filter { $0.value > 40 }.map { $0.key })
+
+  let seen = Set(xs)
+  say(seen)
+  say(seen.has(4))
+  seen.insert(9)
+  say(seen.count)
+}
+```
+
+```text
+[6, 2, 8, 2, 10]
+12
+10
+[bob]
+Set([3, 1, 4, 5])
+true
+5
+```
+
+Those four functions are written once, for the trait `Sequence`, in an
+extension of the trait itself: `extend Sequence { ... }`. A type of your
+own has them as soon as it says how to walk over it.
+[Sequence.md](Sequence.md) and [trait.md](trait.md#extending-a-trait)
+show how.
+
 ## Input
 
 A program reads three things: standard input, its command line, and files.
@@ -1561,6 +1602,7 @@ belongs to is known from the pattern's value, or from what `area` takes.
 - Each standard type has a page of its own: [Integers.md](Integers.md),
   [FloatingPoint.md](FloatingPoint.md), [Bool.md](Bool.md),
   [Bytes.md](Bytes.md), [Array.md](Array.md), [Map.md](Map.md),
+  [Set.md](Set.md), [Sequence.md](Sequence.md),
   [Optional.md](Optional.md), [Result.md](Result.md) and
   [Tuple.md](Tuple.md).
 - [type.md](type.md) is the map of the types, with `enum` and
@@ -1570,4 +1612,4 @@ belongs to is known from the pattern's value, or from what `area` takes.
 - [literals.md](literals.md) and [operators.md](operators.md) list every
   literal and operator.
 - [roadmap.md](roadmap.md) lists what tsugi does not have yet. The big ones
-  are `for` loops over a common notion of sequence, and a Unicode `String`.
+  are `for` loops over any sequence, and a Unicode `String`.

@@ -46,8 +46,9 @@ export function dump(program: Program): string {
   function note(key: string, value: string | undefined): string {
     return value === undefined ? "" : " " + key + "=" + value;
   }
-  function traitRef(r: TraitRef): string {
-    return path(r.mod, r.name) + " " + at(r.pos);
+  function traitRef(r: TraitRef, depth: number, label: string) {
+    line(depth, label + path(r.mod, r.name) + " " + at(r.pos));
+    for (const a of r.args) type(a, depth + 1, "");
   }
 
   function type(t: TypeExpr, depth: number, label: string) {
@@ -69,7 +70,7 @@ export function dump(program: Program): string {
   function typeParams(ps: TypeParam[], depth: number) {
     for (const p of ps) {
       line(depth, "tparam " + p.name + " " + at(p.pos));
-      for (const b of p.bounds) line(depth + 1, "bound " + traitRef(b));
+      for (const b of p.bounds) traitRef(b, depth + 1, "bound ");
     }
   }
 
@@ -342,6 +343,7 @@ export function dump(program: Program): string {
   }
   for (const t of program.traits) {
     line(0, "trait " + t.name + " " + t.short + " " + at(t.pos));
+    typeParams(t.tparams, 1);
     for (const m of t.methods) {
       line(1, "method " + m.name + " " + at(m.pos) + (m.self ? " self" : ""));
       params(m.params, 2);
@@ -351,7 +353,7 @@ export function dump(program: Program): string {
   for (const i of program.impls) {
     line(0, "extend " + at(i.pos));
     typeParams(i.tparams, 1);
-    if (i.trait !== undefined) line(1, "trait: " + traitRef(i.trait));
+    if (i.trait !== undefined) traitRef(i.trait, 1, "trait: ");
     type(i.target, 1, "target: ");
     for (const m of i.methods) fn(m, 1);
     for (const g of i.globals) line(1, "global " + g.name);
@@ -365,13 +367,26 @@ export function dumpInfo(info: Info): string {
   const lines: string[] = [];
   const made = (name: string | undefined) =>
     name === undefined ? "" : " default=" + name;
-  const generic = (tparams: string[], bounds: string[][]) =>
+  const given = (args: Type[] | undefined) =>
+    args === undefined || args.length === 0
+      ? ""
+      : "<" + args.map(showType).join(",") + ">";
+  const generic = (
+    tparams: string[],
+    bounds: string[][],
+    boundArgs: Type[][][] | undefined,
+  ) =>
     "<" +
     tparams.map((p, i) =>
-      p + (bounds[i].length > 0 ? ":" + bounds[i].join("+") : "")
+      p +
+      (bounds[i].length > 0
+        ? ":" +
+          bounds[i].map((b, j) => b + given(boundArgs?.[i]?.[j])).join("+")
+        : "")
     ).join(",") + ">";
   const sig = (f: FnSig): string =>
-    generic(f.tparams, f.bounds) + " (" + f.params.map(showType).join(", ") +
+    generic(f.tparams, f.bounds, f.boundArgs) + " (" +
+    f.params.map(showType).join(", ") +
     ") : " + showType(f.ret) +
     (f.method ? " method=" + f.method.trait + "::" + f.method.short : "") +
     (f.self ? " self" : "") + (f.variadic ? " variadic" : "");
@@ -405,12 +420,19 @@ export function dumpInfo(info: Info): string {
     );
   }
   for (const t of info.traits.values()) {
-    lines.push("trait " + t.name + " " + t.short + " " + t.methods.join(","));
+    lines.push(
+      "trait " + t.name + " " + t.short + " " + t.methods.join(",") +
+        (t.params.length > 0 ? " <" + t.params.join(",") + ">" : "") +
+        (t.defaults.size > 0
+          ? " gives " + [...t.defaults.keys()].join(",")
+          : ""),
+    );
   }
   for (const [key, i] of info.impls) {
     const methods = [...i.methods].map(([short, full]) => short + "=" + full);
     lines.push(
-      "impl " + key + " " + generic(i.tparams, i.bounds) + " args=" +
+      "impl " + key + given(i.traitArgs) + " " +
+        generic(i.tparams, i.bounds, i.boundArgs) + " args=" +
         i.args.join(",") + " " + methods.join(","),
     );
   }

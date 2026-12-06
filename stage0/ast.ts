@@ -405,7 +405,14 @@ export type AliasDecl = {
 };
 // `T` or `T: Show + Eq`; bounds name the traits `T` must implement.
 export type TypeParam = { name: string; pos: Pos; bounds: TraitRef[] };
-export type TraitRef = { name: string; mod?: string; pos: Pos };
+// `args` are the types a trait with parameters is given:
+// `Sequence<I64>`.
+export type TraitRef = {
+  name: string;
+  mod?: string;
+  pos: Pos;
+  args: TypeExpr[];
+};
 
 // `trait Show { fn show(x: Self): Bytes; }`. Each method becomes a function
 // of the trait's module, generic in `Self`.
@@ -424,6 +431,8 @@ export type TraitDecl = {
   short: string;
   mod: Module;
   pos: Pos;
+  // `trait Sequence<Element>`: types that each extension settles.
+  tparams: TypeParam[];
   methods: MethodSig[];
 };
 

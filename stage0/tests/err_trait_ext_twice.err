@@ -1,0 +1,1 @@
+err_trait_ext_twice.tsugi:2:21: error: `Named` already has a function `name`

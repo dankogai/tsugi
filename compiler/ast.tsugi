@@ -504,7 +504,14 @@ struct AliasDecl {
 // `T` or `T: Printable + Equatable`; bounds name the traits `T` must have.
 struct TypeParam { .name:Bytes, .pos:Pos, .bounds:[TraitRef] }
 
-struct TraitRef { .name:Bytes, .mod:Bytes?, .pos:Pos }
+// `args` are the types a trait with parameters is given:
+// `Sequence<I64>`.
+struct TraitRef {
+  .name:Bytes,
+  .mod:Bytes?,
+  .pos:Pos,
+  .args:[TypeExpr] = [],
+}
 
 // A function a trait asks for. `takesSelf`: its first parameter is `self`,
 // so it is called on a value.
@@ -523,6 +530,8 @@ struct TraitDecl {
   .short:Bytes,
   .mod:Module,
   .pos:Pos,
+  // `trait Sequence<Element>`: types that each extension settles.
+  .tparams:[TypeParam],
   .methods:[MethodSig],
 }
 

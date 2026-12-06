@@ -1,0 +1,4 @@
+trait Named { let .name():Bytes }
+extend Named { let .loud():Bytes { .name() ++ "!" } }
+struct Dog { .n:I64 }
+let main() { say(Dog(1).loud()) }

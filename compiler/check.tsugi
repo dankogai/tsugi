@@ -47,9 +47,12 @@ struct Method { .forTrait:Bytes, .short:Bytes }
 // implement. `method` is set on a trait's function: one that is generic in
 // `Self` with no body of its own, standing for whichever extension fits.
 // `takesSelf`: the first parameter is `self`, so it is called on a value.
+// `boundArgs[i][j]` are the types that bound j of parameter i gives its
+// trait, `S:Sequence<E>`, in terms of the function's type parameters.
 struct FnSig {
   .tparams:[Bytes],
   .bounds:[[Bytes]],
+  .boundArgs:[[[ast.Type]]] = [],
   .params:[ast.Type],
   .ret:ast.Type,
   .method:Method? = nil,
@@ -60,7 +63,16 @@ struct FnSig {
   .prop:Bool = false,
 }
 
-struct TraitInfo { .name:Bytes, .short:Bytes, .methods:[Bytes] = [] }
+// `params` are the trait's own type parameters. `defaults` maps the short
+// name of each function an extension of the trait gives to its full name:
+// a function generic in `Self`, which every type of the trait then has.
+struct TraitInfo {
+  .name:Bytes,
+  .short:Bytes,
+  .methods:[Bytes] = [],
+  .params:[Bytes] = [],
+  .defaults:[Bytes:Bytes] = [:],
+}
 
 // One `extend Head<A, B>: Trait`. `args` are the extension's type
 // parameters in the order the type takes them; `methods` maps a function's
@@ -70,7 +82,11 @@ struct ImplInfo {
   .head:Bytes,
   .tparams:[Bytes],
   .bounds:[[Bytes]],
+  .boundArgs:[[[ast.Type]]],
   .args:[Bytes],
+  // What the trait's own parameters are for this type, in terms of
+  // `tparams`: `[T]` for `extend Array<T>:Sequence<T>`.
+  .traitArgs:[ast.Type],
   .methods:[Bytes:Bytes] = [:],
 }
 
@@ -99,6 +115,8 @@ struct Info {
   .globals:[Bytes:GlobalInfo] = [:],
   .traits:[Bytes:TraitInfo] = [:],
   .impls:[Bytes:ImplInfo] = [:],
+  // The traits each type implements, by the type's head, in order.
+  .conforms:[Bytes:[Bytes]] = [:],
 }
 
 let implKey(forTrait:Bytes, head:Bytes):Bytes { forTrait ++ " for " ++ head }
@@ -428,6 +446,77 @@ let traitName(info:Info, mod:ast.Module, ref:ast.TraitRef):Bytes {
   full
 }
 
+// The types a trait is given where it is named, `Sequence<E>`; `names` are
+// the type parameters in scope.
+let traitArgs(
+  ref:ast.TraitRef,
+  info:Info,
+  mod:ast.Module,
+  names:[Bytes],
+):[ast.Type] {
+  let t = ast.sure(info.traits[traitName(info, mod, ref)])
+  if ref.args.count != t.params.count {
+    ast.fail(
+      ref.pos,
+      "`" ++ ref.name ++ "` takes " ++ t.params.count.text() ++
+        " type argument(s), found " ++ ref.args.count.text(),
+    )
+  }
+  let out:[ast.Type] = []
+  for a in ref.args { out.push(resolveType(info, mod, names, a)) }
+  out
+}
+
+let boundArgsOf(
+  tparams:[ast.TypeParam],
+  info:Info,
+  mod:ast.Module,
+  names:[Bytes],
+):[[[ast.Type]]] {
+  let out:[[[ast.Type]]] = []
+  for p in tparams {
+    let each:[[ast.Type]] = []
+    for b in p.bounds { each.push(traitArgs(b, info, mod, names)) }
+    out.push(each)
+  }
+  out
+}
+
+// What bound j of type parameter i gives its trait, if anything.
+let boundArgsAt(all:[[[ast.Type]]], i:I64, j:I64):[ast.Type] {
+  if i < all.count && j < all[i].count { all[i][j] } else { [] }
+}
+
+// The function that `head` has through one of its traits' extensions.
+let inherited(info:Info, head:Bytes, m:Bytes):Bytes? {
+  let none:[Bytes] = []
+  for t in info.conforms[head] ?? none {
+    if let full = ast.sure(info.traits[t]).defaults[m] { return .some(full) }
+  }
+  nil
+}
+
+// `Trait<A, B>` as it is shown in an error.
+let showTrait(short:Bytes, args:[ast.Type]):Bytes {
+  if args.count == 0 {
+    short
+  } else {
+    short ++ "<" ++ ast.showTypes(args) ++ ">"
+  }
+}
+
+// The extension's type parameters, as the type `t` gives them.
+let implEnv(impl:ImplInfo, t:ast.Type):[Bytes:ast.Type] {
+  let args = match t {
+    .adtTy(_, args, _) => args,
+    .arrayTy(elem) => [elem],
+    _ => [],
+  }
+  let given:[ast.Type] = []
+  for p in impl.tparams { given.push(args[ast.indexOf(impl.args, p)]) }
+  ast.bind(impl.tparams, given)
+}
+
 let boundsOf(
   tparams:[ast.TypeParam],
   info:Info,
@@ -629,6 +718,7 @@ let check(program:ast.Program):Info {
     info.fns[f.name] = FnSig {
       tparams: tparams,
       bounds: bounds,
+      boundArgs: boundArgsOf(f.tparams, info, f.mod, tparams),
       params: params,
       ret: resolveOr(info, f.mod, tparams, f.ret),
       variadic: ast.variadic(f.params),
@@ -638,11 +728,19 @@ let check(program:ast.Program):Info {
   // generic in the extension's type parameters. core's come first, so that
   // a second extension for a standard trait is reported where the program
   // wrote it.
-  for d in program.impls {
-    if d.mod.name == "core" { declareImpl(program, info, d) }
+  let ordered:[ast.ImplDecl] = []
+  for d in program.impls { if d.mod.name == "core" { ordered.push(d) } }
+  for d in program.impls { if d.mod.name != "core" { ordered.push(d) } }
+  // An extension of a trait gives functions to every type of the trait.
+  // They are known before the types' own extensions are looked at.
+  let ofTrait:[Bytes] = []
+  for d in ordered {
+    let full = extendedTrait(info, d)
+    ofTrait.push(full)
+    if full != "" { declareDefaults(program, info, d, full) }
   }
-  for d in program.impls {
-    if d.mod.name != "core" { declareImpl(program, info, d) }
+  for n in 0 ..< ordered.count {
+    if ofTrait[n] == "" { declareImpl(program, info, ordered[n]) }
   }
   // Top-level variables. Each one's initializer is checked as the body of
   // a function of its own, `name%init`, which is also how it is compiled.
@@ -833,6 +931,23 @@ let declareTraits(program:ast.Program, info:Info) {
   }
   for d in program.traits {
     selfType = .some(.paramTy(name: "Self"))
+    for p in d.tparams {
+      if p.bounds.count > 0 {
+        ast.fail(p.bounds[0].pos, "a trait's parameters cannot have bounds")
+      }
+    }
+    let names = typeParams(d.tparams, info, d.mod)
+    ast.sure(info.traits[d.name]).params = names
+    let given:[ast.Type] = []
+    for name in names { given.push(.paramTy(name: name)) }
+    let none:[Bytes] = []
+    let nothing:[[ast.Type]] = []
+    let bounds:[[Bytes]] = [[d.name]]
+    let boundArgs:[[[ast.Type]]] = [[given]]
+    for name in names {
+      bounds.push(none)
+      boundArgs.push(nothing)
+    }
     for m in d.methods {
       // A trait's functions are named after it: `Printable::text`.
       let full = d.name ++ "::" ++ m.name
@@ -840,12 +955,15 @@ let declareTraits(program:ast.Program, info:Info) {
         ast.fail(m.pos, "function `" ++ m.name ++ "` is defined twice")
       }
       let params:[ast.Type] = []
-      for p in m.params { params.push(resolveType(info, d.mod, [], p.ty)) }
+      for p in m.params {
+        params.push(resolveType(info, d.mod, names, p.ty))
+      }
       info.fns[full] = FnSig {
-        tparams: ["Self"],
-        bounds: [[d.name]],
+        tparams: ["Self"] ++ names,
+        bounds: bounds,
+        boundArgs: boundArgs,
         params: params,
-        ret: resolveOr(info, d.mod, [], m.ret),
+        ret: resolveOr(info, d.mod, names, m.ret),
         method: .some(Method { forTrait: d.name, short: m.name }),
         takesSelf: m.takesSelf,
         variadic: ast.variadic(m.params),
@@ -855,6 +973,103 @@ let declareTraits(program:ast.Program, info:Info) {
     }
     selfType = nil
   }
+}
+
+// The trait that `d` extends, if it is an extension of one and not of a
+// type; "" otherwise.
+let extendedTrait(info:Info, d:ast.ImplDecl):Bytes {
+  if present(d.forTrait) { return "" }
+  match d.target {
+    .namedType(pos, name, q, args, _, _) => {
+      if args.count > 0 { return "" }
+      if !present(q) && isType(info, ast.qualify(d.mod.name, name)) {
+        return ""
+      }
+      let full = standard(d.mod, q, name, pos, { n in info.traits.has(n) })
+      if info.traits.has(full) { full } else { "" }
+    }
+    _ => "",
+  }
+}
+
+// An extension of the trait `full`: each of its functions is generic in
+// `Self`, the trait's parameters and its own.
+let declareDefaults(
+  program:ast.Program,
+  info:Info,
+  d:ast.ImplDecl,
+  full:Bytes,
+) {
+  let t = ast.sure(info.traits[full])
+  if d.tparams.count > 0 {
+    ast.fail(
+      d.tparams[0].pos,
+      "an extension of a trait has the trait's own type parameters",
+    )
+  }
+  if d.globals.count > 0 {
+    ast.fail(d.globals[0].pos, "a trait cannot have variables of its own")
+  }
+  let me = ast.Type.paramTy(name: "Self")
+  selfType = .some(me)
+  for m in d.methods {
+    if !m.takesSelf {
+      ast.fail(
+        m.pos,
+        "an extension of a trait gives functions of values: `let ." ++
+          m.short ++ "`",
+      )
+    }
+    let name = full ++ "::" ++ m.short
+    if info.fns.has(name) {
+      ast.fail(
+        m.pos,
+        "`" ++ t.short ++ "` already has a function `" ++ m.short ++ "`",
+      )
+    }
+    let outer = [ast.TypeParam { name: "Self", pos: m.pos, bounds: [] }]
+    for p in t.params {
+      outer.push(ast.TypeParam { name: p, pos: m.pos, bounds: [] })
+    }
+    let all = outer ++ m.tparams
+    let names = ["Self"] ++ t.params ++ typeParams(m.tparams, info, d.mod)
+    for p in m.tparams {
+      if ast.indexOf(names, p.name) < outer.count {
+        ast.fail(
+          p.pos,
+          "type parameter `" ++ p.name ++ "` is defined twice",
+        )
+      }
+    }
+    let given:[ast.Type] = []
+    for p in t.params { given.push(.paramTy(name: p)) }
+    let none:[Bytes] = []
+    let nothing:[[ast.Type]] = []
+    let bounds:[[Bytes]] = [[full]]
+    let boundArgs:[[[ast.Type]]] = [[given]]
+    for p in t.params {
+      bounds.push(none)
+      boundArgs.push(nothing)
+    }
+    let params:[ast.Type] = []
+    for p in m.params { params.push(resolveType(info, d.mod, names, p.ty)) }
+    info.fns[name] = FnSig {
+      tparams: names,
+      bounds: bounds ++ boundsOf(m.tparams, info, d.mod),
+      boundArgs: boundArgs ++ boundArgsOf(m.tparams, info, d.mod, names),
+      params: params,
+      ret: resolveOr(info, d.mod, names, m.ret),
+      takesSelf: true,
+      variadic: ast.variadic(m.params),
+      prop: m.prop,
+    }
+    m.name = name
+    m.tparams = all
+    m.selfTy = .some(me)
+    t.defaults[m.short] = name
+    program.fns.push(m)
+  }
+  selfType = nil
 }
 
 let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
@@ -909,9 +1124,13 @@ let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
       head: head,
       tparams: tparams,
       bounds: bounds,
+      boundArgs: boundArgsOf(d.tparams, info, d.mod, tparams),
       args: tparams,
+      traitArgs: traitArgs(ref, info, d.mod, tparams),
     }
     info.impls[key] = made
+    let none:[Bytes] = []
+    info.conforms[head] = (info.conforms[head] ?? none) ++ [full]
     forTrait = .some(full)
     impl = .some(made)
   }
@@ -939,13 +1158,15 @@ let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
         let read = t ++ "::" ++ m.short.slice(0, m.short.count - 1)
         if let f = info.fns[read] { extra = f.prop }
       }
-      if !present(wanted) && !extra {
+      // A function the trait's extension gives may be the type's own.
+      let given = ast.sure(info.traits[t]).defaults.has(m.short)
+      if !present(wanted) && !extra && !given {
         ast.fail(
           m.pos,
           "`" ++ written ++ "` has no function `" ++ m.short ++ "`",
         )
       }
-      if m.tparams.count > 0 {
+      if m.tparams.count > 0 && present(wanted) {
         ast.fail(m.tparams[0].pos, "a trait's function cannot be generic")
       }
     }
@@ -957,7 +1178,11 @@ let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
     let ret = resolveOr(info, d.mod, names, m.ret)
     if let w = wanted {
       // It must be the trait's function with `Self` replaced by the type.
-      let env = ast.bind(["Self"], [target])
+      let kept = ast.sure(impl)
+      let env = ast.bind(
+        ["Self"] ++ ast.sure(info.traits[kept.forTrait]).params,
+        [target] ++ kept.traitArgs,
+      )
       let wantParams = ast.substAll(w.params, env)
       let wantRet = ast.subst(w.ret, env)
       let got = ast.Type.fnTy(params: params, ret: ret)
@@ -1008,6 +1233,7 @@ let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
     info.fns[full] = FnSig {
       tparams: names,
       bounds: boundsOf(all, info, d.mod),
+      boundArgs: boundArgsOf(all, info, d.mod, names),
       params: params,
       ret: ret,
       takesSelf: m.takesSelf,
@@ -1046,7 +1272,13 @@ let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
 
 // A "this type must implement that trait" that a use of a bounded function
 // gave rise to.
-struct Duty { .forTrait:Bytes, .ty:ast.Type, .pos:ast.Pos }
+// `args` are the types the trait is given, `Sequence<E>`.
+struct Duty {
+  .forTrait:Bytes,
+  .args:[ast.Type] = [],
+  .ty:ast.Type,
+  .pos:ast.Pos,
+}
 
 // A binding, to reject the ones that turn out to hold no value.
 struct Bound { .ty:ast.Type, .pos:ast.Pos }
@@ -1200,6 +1432,10 @@ struct Checker {
   .scopes:[Scope],
   .loops:[[Bytes]],
   .duties:[Duty] = [],
+  // Those whose trait has parameters and whose type is not yet known.
+  // Once it is, the trait's arguments follow from it: the `Element` of a
+  // `Sequence` that turns out to be `[I64]` is `I64`.
+  .open:[Duty] = [],
   .used:[Bytes:I64] = [:],
   .typed:[ast.Expr] = [],
   .capturing:[[Bytes:Binding]] = [],
@@ -1214,22 +1450,95 @@ extend Checker {
   // demand of them.
   let .instantiate(f:FnSig, pos:ast.Pos):[ast.Type] {
     let targs = freshAll(f.tparams.count)
+    let env = ast.bind(f.tparams, targs)
     for i in 0 ..< targs.count {
-      for t in f.bounds[i] {
-        .duties.push(Duty { forTrait: t, ty: targs[i], pos: pos })
+      for j in 0 ..< f.bounds[i].count {
+        let args = ast.substAll(boundArgsAt(f.boundArgs, i, j), env)
+        let duty = Duty {
+          forTrait: f.bounds[i][j],
+          args: args,
+          ty: targs[i],
+          pos: pos,
+        }
+        .duties.push(duty)
+        if args.count > 0 { .open.push(duty) }
       }
     }
     targs
   }
 
-  // Fails unless type `t` implements the trait, given this function's
-  // bounds.
-  let .entail(forTrait:Bytes, t:ast.Type, pos:ast.Pos) {
-    let shown = ast.sure(.info.traits[forTrait]).short
+  // What the trait's parameters are for the type `t`, if it is one of the
+  // trait: from this function's bounds, or from the type's extension.
+  let .traitArgsOf(forTrait:Bytes, t:ast.Type):[ast.Type]? {
     match t {
       .paramTy(name) => {
         let i = ast.indexOf(.sig.tparams, name)
-        if i >= 0 && ast.has(.sig.bounds[i], forTrait) { return }
+        if i < 0 { return nil }
+        let j = ast.indexOf(.sig.bounds[i], forTrait)
+        if j < 0 { return nil }
+        return .some(boundArgsAt(.sig.boundArgs, i, j))
+      }
+      _ => {}
+    }
+    if let head = ast.typeHead(t) {
+      if let impl = .info.impls[implKey(forTrait, head)] {
+        return .some(ast.substAll(impl.traitArgs, implEnv(impl, t)))
+      }
+    }
+    nil
+  }
+
+  // Settles what can be of `open`, as often as that settles more.
+  let .improve() {
+    var again = true
+    while again {
+      again = false
+      var n = 0
+      while n < .open.count {
+        let d = .open[n]
+        let t = ast.prune(d.ty)
+        if ast.kind(t) == "meta" {
+          n += 1
+          continue
+        }
+        .open = .open.slice(0, n) ++ .open.slice(n + 1, .open.count)
+        if let have = .traitArgsOf(d.forTrait, t) {
+          for k in 0 ..< d.args.count { unify(d.args[k], have[k]) }
+          again = true
+        }
+      }
+    }
+  }
+
+  // The trait's arguments must be what the type makes them.
+  let .agree(
+    shown:Bytes,
+    args:[ast.Type],
+    have:[ast.Type],
+    t:ast.Type,
+    pos:ast.Pos,
+  ) {
+    for k in 0 ..< have.count {
+      if !unify(args[k], have[k]) {
+        ast.fail(
+          pos,
+          "`" ++ ast.showType(t) ++ "` is a `" ++ showTrait(shown, have) ++
+            "`, not a `" ++ showTrait(shown, args) ++ "`",
+        )
+      }
+    }
+  }
+
+  // Fails unless type `t` implements the trait, given this function's
+  // bounds.
+  let .entail(forTrait:Bytes, args:[ast.Type], t:ast.Type, pos:ast.Pos) {
+    let shown = ast.sure(.info.traits[forTrait]).short
+    match t {
+      .paramTy(name) => {
+        if let have = .traitArgsOf(forTrait, t) {
+          .agree(shown, args, have, t, pos)
+          return
+        }
         ast.fail(
           pos,
           "`" ++ name ++ "` is not known to implement `" ++ shown ++
@@ -1246,15 +1555,17 @@ extend Checker {
       pos,
       "`" ++ ast.showType(t) ++ "` does not implement `" ++ shown ++ "`",
     )
+    let env = implEnv(impl, t)
+    .agree(shown, args, ast.substAll(impl.traitArgs, env), t, pos)
     // The extension may ask things of the type's arguments in turn.
-    let args = match t {
-      .adtTy(_, args, _) => args,
-      .arrayTy(elem) => [elem],
-      _ => [],
-    }
     for i in 0 ..< impl.tparams.count {
-      for b in impl.bounds[i] {
-        .entail(b, args[ast.indexOf(impl.args, impl.tparams[i])], pos)
+      for j in 0 ..< impl.bounds[i].count {
+        .entail(
+          impl.bounds[i][j],
+          ast.substAll(boundArgsAt(impl.boundArgs, i, j), env),
+          ast.sure(env[impl.tparams[i]]),
+          pos,
+        )
       }
     }
   }
@@ -1372,6 +1683,8 @@ extend Checker {
         "argument " ++ (i + 1 - skip).text() ++ " of " ++ what
       }
       .expect(es[i], want[i], role)
+      // What this argument is may say what the next one takes.
+      .improve()
     }
   }
 
@@ -1574,6 +1887,14 @@ extend Checker {
     nil
   }
 
+  // The full name of `m` for the type whose head is `h`: its own, or the
+  // one an extension of a trait of the type gives it.
+  let .named(h:Bytes, m:Bytes):Bytes {
+    let own = h ++ "::" ++ m
+    if .info.fns.has(own) { return own }
+    inherited(.info, h, m) ?? own
+  }
+
   // The traits that the type parameter `name` is bound by.
   let .boundsFor(name:Bytes):[Bytes] {
     let i = ast.indexOf(.sig.tparams, name)
@@ -1613,7 +1934,12 @@ extend Checker {
     }
     let head = ast.typeHead(t)
     var found:FnSig? = nil
-    if let h = head { found = .info.fns[h ++ "::" ++ m] }
+    if let h = head {
+      found = .info.fns[h ++ "::" ++ m]
+      if !present(found) {
+        if let given = inherited(.info, h, m) { return given }
+      }
+    }
     let hint = if m == "len" || m == count {
       "; the number of items is `." ++ count ++ "`, without `()`"
     } else {
@@ -1646,7 +1972,7 @@ extend Checker {
       _ => {}
     }
     if let h = ast.typeHead(t) {
-      return present(.onValue(h ++ "::" ++ m ++ "="))
+      return present(.onValue(.named(h, m ++ "=")))
     }
     false
   }
@@ -1663,7 +1989,7 @@ extend Checker {
       _ => {}
     }
     if let h = ast.typeHead(t) {
-      if let f = .onValue(h ++ "::" ++ m) { return f.prop }
+      if let f = .onValue(.named(h, m)) { return f.prop }
     }
     false
   }
@@ -1684,7 +2010,7 @@ extend Checker {
       return builtinArity(m)
     }
     if let h = ast.typeHead(t) {
-      if let f = .onValue(h ++ "::" ++ m) { return f.params.count - 1 }
+      if let f = .onValue(.named(h, m)) { return f.params.count - 1 }
     }
     -1
   }
@@ -1994,6 +2320,7 @@ extend Checker {
         let f = ast.sure(.info.fns[ast.sure(s.function)])
         let targs = .instantiate(f, e.pos)
         if let meant = s.selfTy { unify(targs[0], meant) }
+        .improve()
         e.node = .varExpr(name: name, function: s.function, targs: targs)
         .fnType(f, targs)
       }
@@ -2358,10 +2685,11 @@ extend Checker {
     // By another name, the struct is the one that name stands for, at the
     // types it gives it. A tuple's struct is core's whatever the file
     // declares.
+    let info = .info
     var full = if std {
       "core." ++ name
     } else {
-      fullName(.mod, q, name, e.pos)
+      standard(.mod, q, name, e.pos, { n in isType(info, n) })
     }
     var meant:ast.Type? = nil
     if written.count > 0 {
@@ -2566,6 +2894,7 @@ extend Checker {
       )
       let targs = .instantiate(f, e.pos)
       if let meant = selfTy { unify(targs[0], meant) }
+      .improve()
       let env = ast.bind(f.tparams, targs)
       let params = ast.substAll(f.params, env)
       // A function of a type is shown as written: `split`, `Point::origin`.
@@ -2819,6 +3148,49 @@ extend Checker {
     .inner(e, hint, drop)
   }
 
+  // `Set(xs)` is the set of an array's elements: the work of `setOf` in
+  // core.tsugi.
+  let .setOf(
+    e:ast.Expr,
+    name:Bytes,
+    q:Bytes?,
+    given:[ast.Expr],
+    written:[ast.TypeExpr],
+    hint:ast.Type?,
+  ):ast.Type {
+    let f = ast.sure(.info.fns["core.setOf"])
+    let targs = .instantiate(f, e.pos)
+    let env = ast.bind(f.tparams, targs)
+    let ret = ast.subst(f.ret, env)
+    if written.count > 0 {
+      unify(ret, resolveNamed(
+        .info,
+        .mod,
+        .sig.tparams,
+        e.pos,
+        name,
+        q,
+        written,
+        false,
+        [],
+      ))
+    }
+    if let want = hint {
+      match ast.prune(want) {
+        .adtTy(n, _, _) => { if n == "core.Set" { unify(ret, want) } }
+        _ => {}
+      }
+    }
+    .args(e.pos, "`Set`", given, ast.substAll(f.params, env), 0)
+    e.node = .callExpr(
+      callee: variable(e.pos, "setOf"),
+      args: given,
+      direct: .some("core.setOf"),
+      targs: targs,
+    )
+    ret
+  }
+
   let .ctor(
     e:ast.Expr,
     name:Bytes,
@@ -2959,12 +3331,17 @@ extend Checker {
       // The name of a struct makes one: `Point(1, 2)` gives its fields in
       // the order declared, `Point(y: 2, x: 1)` by name in any order, and
       // a field left out takes its default.
-      var named = fullName(.mod, q, name, e.pos)
+      // The module's own type of that name, or else core's.
+      let info = .info
+      var named = standard(.mod, q, name, e.pos, { n in isType(info, n) })
       if let alias = .info.aliases[named] {
         match aliasType(.info, alias) {
           .adtTy(real, _, _) => { named = real }
           _ => {}
         }
+      }
+      if named == "core.Set" && labels.count == 0 && given.count == 1 {
+        return .setOf(e, name, q, given, written, hint)
       }
       if let adt = .info.adts[named] {
         if adt.isStruct {
@@ -3776,6 +4153,7 @@ extend Checker {
     }
 
     // Inference is per function: everything must be solved by now.
+    .improve()
     for e in .typed {
       e.ty = .some(zonk(ast.sure(e.ty), e.pos))
       match e.node {
@@ -3831,7 +4209,9 @@ extend Checker {
       }
     }
     for b in .bound { zonk(b.ty, b.pos) }
-    for d in .duties { .entail(d.forTrait, zonk(d.ty, d.pos), d.pos) }
+    for d in .duties {
+      .entail(d.forTrait, d.args, zonk(d.ty, d.pos), d.pos)
+    }
   }
 }
 

@@ -1,0 +1,1 @@
+err_trait_ext_missing.tsugi:4:1: error: this extension lacks `name`, which `Named` asks for

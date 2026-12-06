@@ -1,0 +1,1 @@
+err_trait_param_bound.tsugi:1:13: error: a trait's parameters cannot have bounds

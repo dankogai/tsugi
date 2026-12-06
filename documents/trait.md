@@ -170,6 +170,131 @@ let main() {
 nothing
 ```
 
+## Extending a trait
+
+`extend Trait { ... }`, with no type before the colon and none after,
+gives functions and properties to every type that implements the trait.
+Their bodies use what the trait asks for, so a type writes the one
+function the trait needs and has all the others.
+
+```tsugi
+trait Named {
+  let .name():Bytes
+}
+
+extend Named {
+  let .greeting():Bytes { "hello, " ++ .name() }
+  let .initial:Bytes { .name().slice(0, 1) }
+  let .tagged<T:Printable>(tag:T):Bytes { .name() ++ "#" ++ tag.text() }
+}
+
+struct Person { .first:Bytes }
+extend Person:Named {
+  let .name():Bytes { .first }
+}
+
+struct Robot { .serial:I64 }
+extend Robot:Named {
+  let .name():Bytes { "unit " ++ .serial.text() }
+  // A type's own function is used in place of the one given.
+  let .greeting():Bytes { "BEEP" }
+}
+
+let welcome<T:Named>(x:T) { say(x.greeting() ++ "!") }
+
+let main() {
+  let ada = Person("ada")
+  say(ada.greeting())
+  say(ada.initial)
+  say(ada.tagged(7))
+  say(Robot(9).greeting())
+  welcome(ada)
+  welcome(Robot(9))
+}
+```
+
+```text
+hello, ada
+a
+ada#7
+BEEP
+hello, ada!
+hello, unit 9!
+```
+
+- Inside, `self` is a value of whatever type implements the trait, and
+  `Self` is that type: only what the trait asks for, and what its
+  extensions give, can be used on it.
+- A function given this way may have type parameters of its own.
+- A type that declares a function of the same name has its own, and
+  `value.name()` on a value of that type calls it. Where the type is
+  only known as a type parameter, as in `welcome` above, the trait's
+  is called: which function runs is settled from what is known where
+  the call is written.
+- Only functions and properties of values are given, `let .name`; not
+  functions of the type, and not variables.
+- A trait may be extended in any file, any number of times, but with
+  each name once.
+
+## Traits with parameters
+
+A trait may take types of its own, which each type that implements it
+settles. `Sequence<Element>` is the standard one: an array of `T` is a
+`Sequence<T>`.
+
+```tsugi
+trait Container<Item> {
+  let .items():[Item]
+}
+
+extend Container {
+  let .first:Item? {
+    if .items().count > 0 { .some(.items()[0]) } else { nil }
+  }
+}
+
+struct Pair { .a:I64, .b:I64 }
+extend Pair:Container<I64> {
+  let .items():[I64] { [.a, .b] }
+}
+
+struct Box<T> { .held:T }
+extend Box<T>:Container<T> {
+  let .items():[T] { [.held] }
+}
+
+let size<T, C:Container<T>>(c:C):I64 { c.items().count }
+let sum<C:Container<I64>>(c:C):I64 {
+  var total = 0
+  for x in c.items() { total += x }
+  total
+}
+
+let main() {
+  say(Pair(7, 8).first)
+  say(Box("x").first)
+  say(size(Pair(1, 2)))
+  say(size(Box(true)))
+  say(sum(Pair(3, 4)))
+}
+```
+
+```text
+some(7)
+some(x)
+2
+1
+7
+```
+
+- The parameters are named in the trait's functions and in its
+  extensions, like `Item` above.
+- `extend Type:Trait<Args>` says what they are for that type, and a
+  bound says what they must be: `C:Container<I64>`, or `C:Container<T>`
+  with a type parameter that is then whatever the type makes it.
+- A type implements a trait once, so its arguments follow from the
+  type: a `Pair` is a `Container<I64>` and nothing else.
+
 ## The standard traits
 
 Four traits are known to every program, and stand behind operators,
@@ -240,10 +365,15 @@ when what they hold does, an [`enum`](type.md#enum) implements all four
 without being told, and a struct or union none until the program says
 how.
 
+A fifth, [`Sequence<Element>`](Sequence.md), is what arrays, maps and
+sets have in common, and gives them `map`, `filter`, `reduce` and
+`flatMap`.
+
 ## What a trait does not have
 
-- A trait has no type parameters, no default bodies and no parent
-  traits, and its functions have no type parameters of their own.
+- A trait has no parent traits, and the functions it asks for have no
+  type parameters of their own; the ones an extension gives may.
+- A trait's parameters cannot have bounds.
 - A trait is not a type: there is no value "of some `Described`", only
   generic functions over types that implement it.
 - A type has one function of each name, so it cannot implement two

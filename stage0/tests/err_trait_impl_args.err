@@ -1,0 +1,1 @@
+err_trait_impl_args.tsugi:2:12: error: `Sequence` takes 1 type argument(s), found 0

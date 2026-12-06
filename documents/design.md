@@ -234,6 +234,22 @@ nothing else about.
   looked up.
 - A trait's function becomes a function of each type that implements it,
   called like any other of the type's functions, `x.text()`.
+- A trait is extended as a type is: `extend Sequence { ... }` gives every
+  sequence `map` and `filter`, written once, as Swift's protocol
+  extensions do. What it gives is a generic function over `Self`, copied
+  for each type like any other, so it costs nothing that a function
+  written out for the type would not.
+- A type's own function of the same name wins on a value of that type.
+  Through a type parameter the trait's is called, since nothing there
+  says the type has another. That is Swift's rule for what an extension
+  adds, and it keeps every call settled where it is written.
+- A trait's parameters, `Sequence<Element>`, are settled by each type and
+  so follow from it, which is what Swift's associated types say. Written
+  as parameters they need no new syntax: `S:Sequence<I64>` reads like any
+  other type with arguments.
+- A sequence hands out an iterator, and the iterator has the position.
+  An array with a position of its own would let one loop disturb
+  another over the same array.
 - One extension per trait and type, program-wide, and extensions for generic types
   cover all their arguments. So which extension applies never depends on where
   the question is asked, and the compiler never has to choose between two.

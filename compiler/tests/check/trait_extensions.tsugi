@@ -1,0 +1,67 @@
+struct Iter<Element> { .step:():Element? }
+let Iter<Element>.next():Element? { (.step)() }
+
+trait Seq<Element> {
+  let .iter():Iter<Element>
+}
+
+extend Seq {
+  let .mapped<U>(f:(Element):U):[U] {
+    let it = .iter()
+    let out:[U] = []
+    while true {
+      match it.next() {
+        .some(x) => out.push(f(x)),
+        nil => break,
+      }
+    }
+    out
+  }
+  let .total<A>(start:A, f:(A, Element):A):A {
+    let it = .iter()
+    var acc = start
+    while true {
+      match it.next() {
+        .some(x) => { acc = f(acc, x) }
+        nil => break,
+      }
+    }
+    acc
+  }
+  let .size:I64 { .total(0) { n, x in n + 1 } }
+}
+
+extend Array<T>:Seq<T> {
+  let .iter():Iter<T> {
+    let at = [0]
+    let xs = self
+    Iter { step: {
+      if at[0] < xs.count { at[0] += 1; .some(xs[at[0] - 1]) } else { nil }
+    } }
+  }
+}
+
+struct Countdown { .from:I64 }
+extend Countdown:Seq<I64> {
+  let .iter():Iter<I64> {
+    let at = [.from]
+    Iter { step: {
+      if at[0] > 0 { at[0] -= 1; .some(at[0] + 1) } else { nil }
+    } }
+  }
+  let .size:I64 { .from }
+}
+
+let sum<S:Seq<I64>>(s:S):I64 { s.total(0) { $0 + $1 } }
+let firstOf<E, S:Seq<E>>(s:S):E? { s.iter().next() }
+
+say([1, 2, 3].mapped { $0 * 2 })
+say(["a", "bb"].mapped { $0.count })
+say(Countdown(3).mapped { x in x.text() ++ "!" })
+say([1, 2, 3].total(0) { $0 + $1 })
+say(sum([4, 5]))
+say(sum(Countdown(4)))
+say(firstOf(["x", "y"]))
+say(firstOf(Countdown(9)))
+say([1, 2, 3].size)
+say(Countdown(7).size)

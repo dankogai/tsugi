@@ -20,6 +20,7 @@ import {
   FLOAT32,
   type FnDecl,
   type GlobalDecl,
+  type ImplDecl,
   INT,
   isTupleName,
   type Module,
@@ -76,9 +77,12 @@ export type AdtInfo = {
 // bounds[i] lists the traits (full names) that type parameter i must
 // implement. `method` is set on a trait's method: a function generic in
 // `Self` with no body of its own, standing for whichever impl fits.
+// `boundArgs[i][j]` are the types that bound j of parameter i gives its
+// trait, `S:Sequence<E>`, in terms of the function's type parameters.
 export type FnSig = {
   tparams: string[];
   bounds: string[][];
+  boundArgs?: Type[][][];
   params: Type[];
   ret: Type;
   method?: { trait: string; short: string };
@@ -89,7 +93,16 @@ export type FnSig = {
   // A property: read as `value.name`, never called.
   prop?: boolean;
 };
-export type TraitInfo = { name: string; short: string; methods: string[] };
+// `params` are the trait's own type parameters. `defaults` maps the short
+// name of each function an extension of the trait gives to its full name:
+// a function generic in `Self`, which every type of the trait then has.
+export type TraitInfo = {
+  name: string;
+  short: string;
+  methods: string[];
+  params: string[];
+  defaults: Map<string, string>;
+};
 // One `extend Head<A, B>: Trait`. `args` are the impl's type parameters in
 // the order the type takes them; `methods` maps a method's short name to
 // the full name of the function that implements it.
@@ -98,7 +111,11 @@ export type ImplInfo = {
   head: string;
   tparams: string[];
   bounds: string[][];
+  boundArgs: Type[][][];
   args: string[];
+  // What the trait's own parameters are for this type, in terms of
+  // `tparams`: `[T]` for `extend Array<T>:Sequence<T>`.
+  traitArgs: Type[];
   methods: Map<string, string>;
 };
 // A top-level `let` or `var`. `ready` is false until its initializer has
@@ -124,6 +141,8 @@ export type Info = {
   globals: Map<string, GlobalInfo>;
   traits: Map<string, TraitInfo>;
   impls: Map<string, ImplInfo>;
+  // The traits each type implements, by the type's head, in order.
+  conforms: Map<string, string[]>;
 };
 
 export function implKey(trait: string, head: string): string {
@@ -388,6 +407,57 @@ function boundsOf(tparams: TypeParam[], info: Info, mod: Module): string[][] {
   return tparams.map((p) => p.bounds.map((b) => traitName(info, mod, b)));
 }
 
+// The types a trait is given where it is named, `Sequence<E>`; `names` are
+// the type parameters in scope.
+function traitArgs(
+  ref: TraitRef,
+  info: Info,
+  mod: Module,
+  names: string[],
+): Type[] {
+  const trait = info.traits.get(traitName(info, mod, ref))!;
+  if (ref.args.length !== trait.params.length) {
+    fail(
+      ref.pos,
+      "`" + ref.name + "` takes " + trait.params.length +
+        " type argument(s), found " + ref.args.length,
+    );
+  }
+  return ref.args.map((a) => resolveType(info, mod, names, a));
+}
+
+function boundArgsOf(
+  tparams: TypeParam[],
+  info: Info,
+  mod: Module,
+  names: string[],
+): Type[][][] {
+  return tparams.map((p) =>
+    p.bounds.map((b) => traitArgs(b, info, mod, names))
+  );
+}
+
+// The function that `head` has through one of its traits' extensions.
+function inherited(
+  info: Info,
+  head: string | undefined,
+  m: string,
+): string | undefined {
+  if (head === undefined) return undefined;
+  for (const trait of info.conforms.get(head) ?? []) {
+    const full = info.traits.get(trait)!.defaults.get(m);
+    if (full !== undefined) return full;
+  }
+  return undefined;
+}
+
+// `Trait<A, B>` as it is shown in an error.
+function showTrait(short: string, args: Type[]): string {
+  return args.length === 0
+    ? short
+    : short + "<" + args.map(showType).join(", ") + ">";
+}
+
 // Whether `full` is the name of a type or of another name for one.
 function isType(info: Info, full: string): boolean {
   return info.adts.has(full) || info.aliases.has(full);
@@ -495,6 +565,7 @@ export function check(program: Program): Info {
     globals: new Map(),
     traits: new Map(),
     impls: new Map(),
+    conforms: new Map(),
   };
 
   // Declare every type name first so constructors can refer to any of them.
@@ -604,22 +675,37 @@ export function check(program: Program): Info {
     if (isType(info, d.name) || info.traits.has(d.name)) {
       fail(d.pos, "`" + d.name + "` is defined twice");
     }
-    info.traits.set(d.name, { name: d.name, short: d.short, methods: [] });
+    info.traits.set(d.name, {
+      name: d.name,
+      short: d.short,
+      methods: [],
+      params: [],
+      defaults: new Map(),
+    });
   }
   for (const d of program.traits) {
     const self: Type = { k: "param", name: "Self" };
     selfType = self;
+    for (const p of d.tparams) {
+      if (p.bounds.length > 0) {
+        fail(p.bounds[0].pos, "a trait's parameters cannot have bounds");
+      }
+    }
+    const names = typeParams(d.tparams, info, d.mod);
+    info.traits.get(d.name)!.params = names;
+    const given = names.map((name): Type => ({ k: "param", name }));
     for (const m of d.methods) {
       // A trait's functions are named after it: `Printable::text`.
       const full = d.name + "::" + m.name;
       if (info.fns.has(full)) {
         fail(m.pos, "function `" + m.name + "` is defined twice");
       }
-      const params = m.params.map((p) => resolveType(info, d.mod, [], p.ty));
-      const ret = m.ret ? resolveType(info, d.mod, [], m.ret) : UNIT;
+      const params = m.params.map((p) => resolveType(info, d.mod, names, p.ty));
+      const ret = m.ret ? resolveType(info, d.mod, names, m.ret) : UNIT;
       info.fns.set(full, {
-        tparams: ["Self"],
-        bounds: [[d.name]],
+        tparams: ["Self", ...names],
+        bounds: [[d.name], ...names.map(() => [])],
+        boundArgs: [[given], ...names.map(() => [])],
         params,
         ret,
         method: { trait: d.name, short: m.name },
@@ -645,6 +731,7 @@ export function check(program: Program): Info {
     info.fns.set(f.name, {
       tparams,
       bounds: boundsOf(f.tparams, info, f.mod),
+      boundArgs: boundArgsOf(f.tparams, info, f.mod, tparams),
       params: f.params.map((p) => resolveType(info, f.mod, tparams, p.ty)),
       ret: f.ret ? resolveType(info, f.mod, tparams, f.ret) : UNIT,
       variadic: f.params.at(-1)?.variadic,
@@ -657,7 +744,95 @@ export function check(program: Program): Info {
   const impls = program.impls.filter((d) => d.mod.name === "core").concat(
     program.impls.filter((d) => d.mod.name !== "core"),
   );
+  // An extension of a trait gives functions to every type of the trait.
+  // Each is a function generic in `Self`, the trait's parameters and its
+  // own. They are known before the types' own extensions are looked at.
+  const extended = (d: ImplDecl): string | undefined => {
+    const t = d.target;
+    if (d.trait !== undefined || t.k !== "name" || t.args.length > 0) {
+      return undefined;
+    }
+    if (t.mod === undefined && isType(info, qualify(d.mod.name, t.name))) {
+      return undefined;
+    }
+    const full = standard(
+      d.mod,
+      t.mod,
+      t.name,
+      t.pos,
+      (n) => info.traits.has(n),
+    );
+    return info.traits.has(full) ? full : undefined;
+  };
   for (const d of impls) {
+    const full = extended(d);
+    if (full === undefined) continue;
+    const trait = info.traits.get(full)!;
+    if (d.tparams.length > 0) {
+      fail(
+        d.tparams[0].pos,
+        "an extension of a trait has the trait's own type parameters",
+      );
+    }
+    if (d.globals.length > 0) {
+      fail(d.globals[0].pos, "a trait cannot have variables of its own");
+    }
+    const self: Type = { k: "param", name: "Self" };
+    selfType = self;
+    for (const m of d.methods) {
+      if (!m.self) {
+        fail(
+          m.pos,
+          "an extension of a trait gives functions of values: `let ." +
+            m.short + "`",
+        );
+      }
+      const name = full + "::" + m.short;
+      if (info.fns.has(name)) {
+        fail(
+          m.pos,
+          "`" + trait.short + "` already has a function `" + m.short + "`",
+        );
+      }
+      const outer: TypeParam[] = ["Self", ...trait.params].map((name) => ({
+        name,
+        pos: m.pos,
+        bounds: [],
+      }));
+      const all = outer.concat(m.tparams);
+      const names = ["Self", ...trait.params].concat(
+        typeParams(m.tparams, info, d.mod),
+      );
+      for (const p of m.tparams) {
+        if (names.indexOf(p.name) < outer.length) {
+          fail(p.pos, "type parameter `" + p.name + "` is defined twice");
+        }
+      }
+      const given = trait.params.map((name): Type => ({ k: "param", name }));
+      info.fns.set(name, {
+        tparams: names,
+        bounds: [[full], ...trait.params.map(() => [])].concat(
+          boundsOf(m.tparams, info, d.mod),
+        ),
+        boundArgs: [[given], ...trait.params.map(() => [])].concat(
+          boundArgsOf(m.tparams, info, d.mod, names),
+        ),
+        params: m.params.map((p) => resolveType(info, d.mod, names, p.ty)),
+        ret: m.ret ? resolveType(info, d.mod, names, m.ret) : UNIT,
+        self: true,
+        variadic: m.params.at(-1)?.variadic,
+        prop: m.prop,
+      });
+      m.name = name;
+      m.tparams = all;
+      m.selfTy = self;
+      trait.defaults.set(m.short, name);
+      program.fns.push(m);
+    }
+    selfType = undefined;
+  }
+  for (const d of impls) {
+    if (extended(d) !== undefined) continue;
     const tparams = typeParams(d.tparams, info, d.mod);
     const bounds = boundsOf(d.tparams, info, d.mod);
     const target = resolveType(info, d.mod, tparams, d.target);
@@ -695,8 +870,18 @@ export function check(program: Program): Info {
           "`" + d.trait.name + "` is already implemented for `" + shown + "`",
         );
       }
-      impl = { trait, head, tparams, bounds, args, methods: new Map() };
+      impl = {
+        trait,
+        head,
+        tparams,
+        bounds,
+        boundArgs: boundArgsOf(d.tparams, info, d.mod, tparams),
+        args,
+        traitArgs: traitArgs(d.trait, info, d.mod, tparams),
+        methods: new Map(),
+      };
       info.impls.set(key, impl);
+      info.conforms.set(head, [...(info.conforms.get(head) ?? []), trait]);
     }
     selfType = target;
     for (const m of d.methods) {
@@ -722,13 +907,15 @@ export function check(program: Program): Info {
         // A property the trait only reads may still have a `set`.
         const extra = m.short.endsWith("=") &&
           info.fns.get(trait + "::" + m.short.slice(0, -1))?.prop === true;
-        if (wanted === undefined && !extra) {
+        // A function the trait's extension gives may be the type's own.
+        const given = info.traits.get(trait!)!.defaults.has(m.short);
+        if (wanted === undefined && !extra && !given) {
           fail(
             m.pos,
             "`" + d.trait.name + "` has no function `" + m.short + "`",
           );
         }
-        if (m.tparams.length > 0) {
+        if (m.tparams.length > 0 && wanted !== undefined) {
           fail(m.tparams[0].pos, "a trait's function cannot be generic");
         }
       }
@@ -739,7 +926,10 @@ export function check(program: Program): Info {
       const ret = m.ret ? resolveType(info, d.mod, names, m.ret) : UNIT;
       if (wanted !== undefined && d.trait !== undefined) {
         // It must be the trait's function with `Self` replaced by the type.
-        const env = bind(["Self"], [target]);
+        const env = bind(
+          ["Self", ...info.traits.get(trait!)!.params],
+          [target, ...impl!.traitArgs],
+        );
         const want: Type = {
           k: "fn",
           params: wanted.params.map((t) => subst(t, env)),
@@ -781,6 +971,7 @@ export function check(program: Program): Info {
       info.fns.set(full, {
         tparams: names,
         bounds: boundsOf(all, info, d.mod),
+        boundArgs: boundArgsOf(all, info, d.mod, names),
         params,
         ret,
         self: m.self,
@@ -899,26 +1090,85 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   selfType = f.selfTy;
   // Every "this type must implement that trait" that a use of a bounded
   // function gave rise to; settled once the types are known.
-  const duties: { trait: string; ty: Type; pos: Pos }[] = [];
+  type Duty = { trait: string; args: Type[]; ty: Type; pos: Pos };
+  const duties: Duty[] = [];
+  // Those whose trait has parameters and whose type is not yet known.
+  // Once it is, the trait's arguments follow from it: the `Element` of a
+  // `Sequence` that turns out to be `[I64]` is `I64`.
+  const open: Duty[] = [];
 
   // Makes fresh type arguments for a use of `f`, noting what its bounds
   // demand of them.
   function instantiate(f: FnSig, pos: Pos): Type[] {
     const targs = f.tparams.map(fresh);
+    const env = bind(f.tparams, targs);
     for (let i = 0; i < targs.length; i++) {
-      for (const trait of f.bounds[i]) {
-        duties.push({ trait, ty: targs[i], pos });
-      }
+      f.bounds[i].forEach((trait, j) => {
+        const args = (f.boundArgs?.[i]?.[j] ?? []).map((a) => subst(a, env));
+        const duty = { trait, args, ty: targs[i], pos };
+        duties.push(duty);
+        if (args.length > 0) open.push(duty);
+      });
     }
     return targs;
   }
 
-  // Fails unless type `t` implements `trait`, given this function's bounds.
-  function entail(trait: string, t: Type, pos: Pos) {
-    const shown = info.traits.get(trait)!.short;
+  // What `trait`'s parameters are for the type `t`, if it is one of the
+  // trait: from this function's bounds, or from the type's extension.
+  function traitArgsOf(trait: string, t: Type): Type[] | undefined {
     if (t.k === "param") {
       const i = sig.tparams.indexOf(t.name);
-      if (i >= 0 && sig.bounds[i].includes(trait)) return;
+      const j = i >= 0 ? sig.bounds[i].indexOf(trait) : -1;
+      return j < 0 ? undefined : sig.boundArgs?.[i]?.[j] ?? [];
+    }
+    const head = typeHead(t);
+    const impl = head === undefined
+      ? undefined
+      : info.impls.get(implKey(trait, head));
+    if (impl === undefined) return undefined;
+    return impl.traitArgs.map((a) => subst(a, implEnv(impl, t)));
+  }
+  // The extension's type parameters, as the type `t` gives them.
+  function implEnv(impl: ImplInfo, t: Type): Map<string, Type> {
+    const args = t.k === "adt" ? t.args : t.k === "array" ? [t.elem] : [];
+    return bind(
+      impl.tparams,
+      impl.tparams.map((p) => args[impl.args.indexOf(p)]),
+    );
+  }
+  // Settles what can be of `open`, as often as that settles more.
+  function improve() {
+    for (let again = true; again;) {
+      again = false;
+      for (let n = 0; n < open.length; n++) {
+        const d = open[n];
+        const t = prune(d.ty);
+        if (t.k === "meta") continue;
+        open.splice(n--, 1);
+        const have = traitArgsOf(d.trait, t);
+        if (have === undefined) continue;
+        d.args.forEach((a, k) => unify(a, have[k]));
+        again = true;
+      }
+    }
+  }
+
+  // Fails unless type `t` implements `trait`, given this function's bounds.
+  function entail(trait: string, args: Type[], t: Type, pos: Pos) {
+    const shown = info.traits.get(trait)!.short;
+    // The trait's arguments must be what the type makes them.
+    const agree = (have: Type[]) => {
+      if (have.every((h, k) => unify(args[k], h))) return;
+      fail(
+        pos,
+        "`" + showType(t) + "` is a `" + showTrait(shown, have) +
+          "`, not a `" + showTrait(shown, args) + "`",
+      );
+    };
+    if (t.k === "param") {
+      const i = sig.tparams.indexOf(t.name);
+      const have = traitArgsOf(trait, t);
+      if (i >= 0 && have !== undefined) return agree(have);
       fail(
         pos,
         "`" + t.name + "` is not known to implement `" + shown +
@@ -932,11 +1182,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (impl === undefined) {
       fail(pos, "`" + showType(t) + "` does not implement `" + shown + "`");
     }
+    const env = implEnv(impl, t);
+    agree(impl.traitArgs.map((a) => subst(a, env)));
     // The impl may ask things of the type's arguments in turn.
-    const args = t.k === "adt" ? t.args : t.k === "array" ? [t.elem] : [];
     for (let i = 0; i < impl.tparams.length; i++) {
-      const arg = args[impl.args.indexOf(impl.tparams[i])];
-      for (const b of impl.bounds[i]) entail(b, arg, pos);
+      const arg = env.get(impl.tparams[i])!;
+      impl.bounds[i].forEach((b, j) => {
+        entail(b, impl.boundArgs[i][j].map((a) => subst(a, env)), arg, pos);
+      });
     }
   }
   const scopes: Scope[] = [{ level: 0, vars: new Map() }];
@@ -1079,6 +1332,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           ? "assigned value"
           : "argument " + (i + 1 - skip) + " of " + what,
       );
+      // What this argument is may say what the next one takes.
+      improve();
     }
   }
 
@@ -1255,6 +1510,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     const head = typeHead(t);
     const f = head === undefined ? undefined : info.fns.get(head + "::" + m);
+    const given = f === undefined ? inherited(info, head, m) : undefined;
+    if (given !== undefined) return given;
     if (f === undefined) {
       fail(
         pos,
@@ -1286,7 +1543,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       return undefined;
     }
     const head = typeHead(t);
-    return head === undefined ? undefined : info.fns.get(head + "::" + m);
+    if (head === undefined) return undefined;
+    return info.fns.get(head + "::" + m) ??
+      info.fns.get(inherited(info, head, m) ?? "");
   }
   // Whether `m` of a value of type `t` is a property.
   function isProperty(t: Type, m: string): boolean {
@@ -1310,8 +1569,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     ) {
       return m === "slice" ? 2 : m === "push" ? 1 : 0;
     }
-    const head = typeHead(t);
-    const f = head === undefined ? undefined : info.fns.get(head + "::" + m);
+    const f = onValue(t, m);
     return f?.self ? f.params.length - 1 : -1;
   }
 
@@ -1468,8 +1726,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   // What core's functions on maps ask of the key type.
   function keyDuties(key: Type, pos: Pos) {
-    duties.push({ trait: "core.Hashable", ty: key, pos });
-    duties.push({ trait: "core.Equatable", ty: key, pos });
+    duties.push({ trait: "core.Hashable", args: [], ty: key, pos });
+    duties.push({ trait: "core.Equatable", args: [], ty: key, pos });
   }
 
   // `hint` is the type the context wants, when it has one. It only guides
@@ -1731,13 +1989,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const f = info.fns.get(s.fn!)!;
         const targs = instantiate(f, e.pos);
         if (s.self !== undefined) unify(targs[0], s.self);
+        improve();
         Object.assign(e, { k: "var", fn: s.fn, targs });
         return fnType(f, targs);
       }
       case "record": {
         const named = e.std
           ? "core." + e.name
-          : fullName(mod, e.mod, e.name, e.pos);
+          : standard(mod, e.mod, e.name, e.pos, (n) => isType(info, n));
         // By another name, the struct is the one that name stands for, at
         // the types it gives it.
         const alias = info.aliases.get(named);
@@ -1909,6 +2168,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           const targs = instantiate(f, e.pos);
           if (self !== undefined) unify(targs[0], self);
+          improve();
           const env = bind(f.tparams, targs);
           const params = f.params.map((t) => subst(t, env));
           // A function of a type is shown as written: `split`, `Point::origin`.
@@ -2125,13 +2385,55 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // The name of a struct makes one: `Point(1, 2)` gives its fields
           // in the order declared, `Point(y: 2, x: 1)` by name in any
           // order, and a field left out takes its default.
-          const named = fullName(mod, e.mod, e.name, e.pos);
+          // The module's own type of that name, or else core's.
+          const named = standard(
+            mod,
+            e.mod,
+            e.name,
+            e.pos,
+            (n) => isType(info, n),
+          );
           const alias = info.aliases.get(named);
           const meant = alias === undefined
             ? undefined
             : aliasType(info, alias);
-          const decl = info.adts.get(meant?.k === "adt" ? meant.name : named)
-            ?.fields;
+          const made = meant?.k === "adt" ? meant.name : named;
+          const decl = info.adts.get(made)?.fields;
+          if (
+            made === "core.Set" && e.labels === undefined &&
+            e.args.length === 1
+          ) {
+            // `Set(xs)` is the set of an array's elements: the work of
+            // `setOf` in core.tsugi.
+            const f = info.fns.get("core.setOf")!;
+            const targs = instantiate(f, e.pos);
+            const env = bind(f.tparams, targs);
+            const ret = subst(f.ret, env);
+            if (e.written !== undefined) {
+              unify(
+                ret,
+                resolveType(info, mod, sig.tparams, {
+                  k: "name",
+                  pos: e.pos,
+                  name: e.name,
+                  mod: e.mod,
+                  args: e.written,
+                }),
+              );
+            }
+            if (hint !== undefined) {
+              const want = prune(hint);
+              if (want.k === "adt" && want.name === made) unify(ret, want);
+            }
+            args(e.pos, "`Set`", e.args, f.params.map((t) => subst(t, env)));
+            Object.assign(e, {
+              k: "call",
+              callee: { k: "var", pos: e.pos, name: "setOf" },
+              direct: "core.setOf",
+              targs,
+            });
+            return ret;
+          }
           if (decl !== undefined) {
             // A variadic field, the last, takes the values with no name
             // that are left when the others have theirs.
@@ -2291,7 +2593,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         if (e.op === "==" || e.op === "!=") {
           const l = sides(e.l, e.r, what);
-          duties.push({ trait: "core.Equatable", ty: l, pos: e.pos });
+          duties.push({
+            trait: "core.Equatable",
+            args: [],
+            ty: l,
+            pos: e.pos,
+          });
           return BOOL;
         }
         if (e.op === "===" || e.op === "!==") {
@@ -2305,7 +2612,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // that is, they are Ints.
           const l = sides(e.l, e.r, what);
           if (prune(l).k === "meta") unify(l, INT);
-          duties.push({ trait: "core.Comparable", ty: l, pos: e.pos });
+          duties.push({
+            trait: "core.Comparable",
+            args: [],
+            ty: l,
+            pos: e.pos,
+          });
           return BOOL;
         }
         if (BITWISE.includes(e.op)) {
@@ -2952,6 +3264,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   }
 
   // Inference is per function: everything must be solved by now.
+  improve();
   for (const e of typed) {
     e.ty = zonk(e.ty!, e.pos);
     if (
@@ -2968,6 +3281,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
   }
   for (const b of bound) zonk(b.ty, b.pos);
-  for (const d of duties) entail(d.trait, zonk(d.ty, d.pos), d.pos);
+  for (const d of duties) entail(d.trait, d.args, zonk(d.ty, d.pos), d.pos);
   selfType = undefined;
 }

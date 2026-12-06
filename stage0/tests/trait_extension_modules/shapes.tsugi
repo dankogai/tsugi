@@ -1,0 +1,17 @@
+// A trait with a parameter, and what every type of it is given.
+trait Container<Item> {
+  let .items():[Item]
+}
+
+extend Container {
+  let .first:Item? { if .items().count > 0 { .some(.items()[0]) } else { nil } }
+  let .size():I64 { .items().count }
+  let .described<T:Printable>(label:T):Bytes {
+    label.text() ++ " of " ++ .size().text()
+  }
+}
+
+struct Bag { .held:[Bytes] }
+extend Bag:Container<Bytes> {
+  let .items():[Bytes] { .held }
+}

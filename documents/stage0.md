@@ -324,6 +324,25 @@ been checked and the types are known, each duty is settled: a type parameter
 needs the bound declared, any other type needs an extension, whose own bounds
 become duties on the type's arguments.
 
+A trait's own type parameters follow `Self` among the type parameters of
+its functions, and every bound carries the types its trait is given. A
+duty carries them as well. As soon as the type of a duty is known, the
+trait's arguments are unified with what that type makes them: from the
+function's own bounds for a type parameter, from the extension for any
+other type. That is done after each argument of a call is checked, so
+that in `xs.map { $0 * 2 }` the closure already knows `$0` is an element
+of `xs`.
+
+An extension of a trait enters each of its functions as `Trait::name`
+too, generic in `Self`, the trait's parameters and its own, with a body.
+`value.name()` on a type with no function `name` of its own finds it
+through the traits the type implements. The emitter treats it as any
+generic function; the calls inside it to what the trait asks for are
+resolved for each instance, as above.
+
+`Set(xs)` is rewritten by the checker to a call of `setOf` in
+`core.tsugi`, the one constructor that is not a struct's fields.
+
 **Operators and `print`** are duties too: `a == b` records that the operands'
 type must implement `core.Equatable`, an ordering `core.Comparable`, `say(x)`
 `core.Printable`. The emitter, which sees concrete types, emits an instruction

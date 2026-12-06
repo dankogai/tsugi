@@ -33,6 +33,7 @@ The [documents](documents/) folder has the full story:
   [FloatingPoint](documents/FloatingPoint.md),
   [Bool](documents/Bool.md), [Bytes](documents/Bytes.md),
   [Array](documents/Array.md), [Map](documents/Map.md),
+  [Set](documents/Set.md), [Sequence](documents/Sequence.md),
   [Optional](documents/Optional.md), [Result](documents/Result.md) and
   [Tuple](documents/Tuple.md)
 - [types](documents/type.md), and what a program declares:
@@ -311,6 +312,19 @@ and runs every golden test in `stage0/tests`.
   can then use `x.text()` and `T::zero()`. An extension for a generic type
   covers all its arguments, `extend List<T:Printable>:Printable`. Which
   extension runs is chosen at compile time
+- trait extensions: `extend Sequence { let .map<U>(f:(Element):U):[U] { ... } }`
+  gives a function to every type of a trait, written once in terms of
+  what the trait asks for; a type's own function of that name wins. A
+  trait may take types, `trait Sequence<Element>`, which each type
+  settles (`extend Array<T>:Sequence<T>`) and a bound may ask for
+  (`<S:Sequence<I64>>`)
+- sequences: arrays, maps and sets are `Sequence`s, and so is any type
+  with `iterator()`. Every one has `map`, `filter`, `reduce` and
+  `flatMap`: `xs.filter { $0 > 1 }.map { $0 * 2 }`,
+  `m.reduce(0) { sum, each in sum + each.value }`. `s.iterator()` is one
+  walk, whose `next()` is the next element or `nil`
+- sets: `Set([3, 1, 3])` holds each value once, with `has`, `insert`,
+  `remove`, `united`, `intersection`, `subtracting` and `isSubset`
 - input: `input()` is all of standard input, `readLine()` its next line as
   a `Bytes?`, `args()` the command line as
   a `[Bytes]`, and `readFile(path)` the contents of a file as a
@@ -379,8 +393,7 @@ and runs every golden test in `stage0/tests`.
   chosen at run time, and deriving the standard traits for structs and unions
 - `array(n, f)` and `bytes(xs)` as functions of their types
 - properties with a getter and a setter; `x.count` is built in
-- `for` over a map or a program's own type (a common trait for sequences),
-  ranges as values
+- `for` over a map, a set or a program's own sequence; ranges as values
 - a local `var` inside a function value: closures capture by value, so a
   `var` has to be copied into a `let` before a closure can use it (a
   top-level `var` has no such limit)

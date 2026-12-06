@@ -142,6 +142,31 @@ is: equal when the length and elements are, ordered element by element
 with a prefix coming first, and printed as `[a, b, c]`. An array that is
 the key of a [map](Map.md) must not be changed while it is in the map.
 
+## A sequence
+
+An array is a [sequence](Sequence.md) of its elements, so it has `map`,
+`filter`, `reduce` and `flatMap`. Each gives a new array, or for
+`reduce` one value.
+
+```tsugi
+let main() {
+  let xs = [3, 1, 4, 1, 5]
+  say(xs.map { $0 * 2 })
+  say(xs.filter { $0 > 1 })
+  say(xs.reduce(0) { $0 + $1 })
+  say(xs.flatMap { [$0, $0] })
+  say(Set(xs))
+}
+```
+
+```text
+[6, 2, 8, 2, 10]
+[3, 4, 5]
+14
+[3, 3, 1, 1, 4, 4, 1, 1, 5, 5]
+Set([3, 1, 4, 5])
+```
+
 ## Functions of your own
 
 `extend Array<T>` gives every array a function. The long name is what

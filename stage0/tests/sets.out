@@ -1,0 +1,26 @@
+Set([3, 1, 2])
+3
+true
+false
+true
+false
+true
+false
+Set([3, 2, 7])
+Set([])
+0
+Set([3, 2, 7, 9])
+Set([2])
+Set([3, 7])
+true
+true
+false
+[6, 4, 14]
+[3, 7]
+12
+Set([b, a])
+[b, b, a, a]
+0
+12
+3
+5

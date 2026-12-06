@@ -633,15 +633,48 @@ the type. They become functions of the type like any other, so
 - A trait can be implemented for a type at most once in a program.
 - Because a type has one function of each name, a type cannot implement two
   traits that both ask for the same name.
-- A trait has no type parameters, no default bodies and no parent traits,
-  and its functions have no type parameters of their own.
+- A trait has no parent traits, and the functions it asks for have no
+  type parameters of their own.
 - One `extend` names at most one trait, and holds no variables when it
   names one.
+
+```
+trait Name<A, B> { ... }
+extend Type:Name<Type, ...> { ... }
+```
+
+A trait may have type parameters, named in its functions. An extension
+that names the trait gives each a type, in terms of its own type
+parameters: `extend Array<T>:Sequence<T>`. Since a type implements a
+trait once, the trait's arguments follow from the type. A trait's
+parameters have no bounds.
+
+```
+extend Trait { let .name(...) ... { body } ... }
+```
+
+An extension whose target is a trait, with no type parameters and no
+second trait, gives functions and properties of values to every type
+that implements the trait.
+
+- In it `self` has the type `Self`, a type parameter bound by the trait,
+  and the trait's own parameters are in scope by their names. Its
+  functions may have type parameters of their own.
+- On a value of a type that implements the trait, `value.name()` means
+  the type's own function of that name if it has one, and otherwise the
+  one given by the trait's extension. On a value whose type is a type
+  parameter bound by the trait it always means the trait's.
+- It holds only `let .name`: no functions of the type, no variables.
+- A trait has each such name once, and none that it also asks for.
+- An extension that names the trait may declare a function that an
+  extension of the trait gives; it is then the type's own.
 
 ### Bounds
 
 A type parameter of a function or an extension may be followed by the traits it
-must implement: `<T:Printable>`, `<T:Printable + Zero>`, `<T: m.Printable>`. Inside, the
+must implement: `<T:Printable>`, `<T:Printable + Zero>`, `<T: m.Printable>`,
+and `<S:Sequence<I64>>` or `<E, S:Sequence<E>>` for a trait with
+parameters, whose arguments must be what the type makes them. Inside, the
 traits' functions may be used on `T`. At each use of the function the type
 that `T` turns out to be must implement them, or it is an error. Type
 parameters of a `type` cannot have bounds.
@@ -1047,6 +1080,8 @@ every program and used without a module name:
 union Option<T> { .some(T), nil }
 union Result<T, E> { .ok(T), .err(E) }
 union FileError { .notFound, .denied, .isDirectory, .noSpace, .other(I64) }
+struct Iterator<Element> { ... }
+struct Set<T> { ... }
 ```
 
 `T?` implements `Equatable` when `T` does, and `Printable` likewise, as `nil` or
@@ -1056,6 +1091,54 @@ union FileError { .notFound, .denied, .isDirectory, .noSpace, .other(I64) }
 `enum` of what can go wrong, or a struct with the details. Both are
 ordinary unions, taken apart with `match` and `if let`, and [`try`](#other-forms)
 passes the failure of either to the caller.
+
+### Sequences
+
+```
+struct Iterator<Element> { .step:():Element? }
+trait Sequence<Element> { let .iterator():Iterator<Element> }
+```
+
+`it.next()` calls `step`: the next element, or `nil` when none is left.
+`[T]` is a `Sequence<T>`, `[K:V]` a `Sequence<(key:K, value:V)>` in the
+order its keys were first set, `Set<T>` a `Sequence<T>`, and
+`Iterator<T>` a `Sequence<T>` of what is left of it. An
+[extension of the trait](#traits) gives every sequence:
+
+| Function             | Type of the argument            | Result      | Is                                           |
+| -------------------- | ------------------------------- | ----------- | -------------------------------------------- |
+| `s.map(f)`           | `(Element):U`                   | `[U]`       | `f` of each element, in order                |
+| `s.filter(keep)`     | `(Element):Bool`                | `[Element]` | the elements `keep` is `true` of             |
+| `s.reduce(start, f)` | `A`, `(A, Element):A`           | `A`         | `start` combined with each element in turn   |
+| `s.flatMap(f)`       | `(Element):S`, `S:Sequence<U>`  | `[U]`       | the elements of each `f(x)`, one after another |
+
+Each asks the sequence for a new iterator and walks it to its end.
+
+### Sets
+
+```
+struct Set<T> { ... }
+```
+
+`Set<T>` holds values of `T`, which must be `Hashable` and `Equatable`,
+each at most once, in the order they were first put in.
+
+| Written              | Result    | Does                                              |
+| -------------------- | --------- | ------------------------------------------------- |
+| `Set(xs)`            | `Set<T>`  | a new set of the elements of the array `xs`       |
+| `Set<T>()`           | `Set<T>`  | a new empty set                                   |
+| `s.count`            | `Int64`   | the number of elements                            |
+| `s.has(x)`           | `Bool`    | whether `x` is an element                         |
+| `s.insert(x)`        | `Bool`    | puts `x` in; `true` if it was not there           |
+| `s.remove(x)`        | `Bool`    | takes `x` out; `true` if it was there             |
+| `s.united(t)`        | `Set<T>`  | a new set of the elements of either               |
+| `s.intersection(t)`  | `Set<T>`  | a new set of the elements of both                 |
+| `s.subtracting(t)`   | `Set<T>`  | a new set of the elements of `s` not in `t`       |
+| `s.isSubset(t)`      | `Bool`    | whether `t` has every element of `s`              |
+
+A set is a reference, like an array. `Set<T>` is `Equatable`, two sets
+being equal when they have the same elements in any order, and
+`Printable` when `T` is, as `Set([a, b])`. It is not `Hashable`.
 
 ### Maps
 

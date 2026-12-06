@@ -1,0 +1,1 @@
+err_trait_impl_shape.tsugi:2:33: error: `iterator` must be `let .iterator():Iterator<Int64>` to implement `Sequence`

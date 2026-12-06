@@ -62,7 +62,7 @@ false
 
 ## Loops
 
-A map is not looped over directly: use `m.keys()` or `m.values()`.
+A `for` does not go over a map directly: use `m.keys()` or `m.values()`.
 
 ```tsugi
 let main() {
@@ -84,6 +84,27 @@ plums: 12
 ```
 
 Both are new arrays, so the map can be changed inside the loop.
+
+## A sequence
+
+A map is a [sequence](Sequence.md) of its keys with their values, each a
+tuple `(key:K, value:V)`, so it has `map`, `filter`, `reduce` and
+`flatMap`. They give arrays.
+
+```tsugi
+let main() {
+  let stock = ["apples": 3, "pears": 0, "plums": 12]
+  say(stock.map { $0.key ++ ": " ++ $0.value.text() })
+  say(stock.filter { $0.value > 0 }.map { $0.key })
+  say(stock.reduce(0) { sum, each in sum + each.value })
+}
+```
+
+```text
+[apples: 3, pears: 0, plums: 12]
+[apples, plums]
+15
+```
 
 ## Counting things
 

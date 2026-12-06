@@ -449,7 +449,8 @@ extend Parser {
     let pos = .tok().pos
     let q = .qualifier()
     let t = .expect(.upper, "a trait name")
-    ast.TraitRef { name: t.text, mod: q, pos: pos }
+    let args = if .isOp("<") { .list("<", ">", .typeExpr) } else { [] }
+    ast.TraitRef { name: t.text, mod: q, pos: pos, args: args }
   }
 
   // A parameter may begin with `var`, which lets the body assign to it,
@@ -702,6 +703,7 @@ extend Parser {
   let .traitDecl():ast.TraitDecl {
     let pos = .kw("trait").pos
     let name = .expect(.upper, "a trait name").text
+    let tparams = .typeParams()
     let methods:[ast.MethodSig] = []
     .op("{")
     while !.isOp("}") {
@@ -765,6 +767,7 @@ extend Parser {
       short: name,
       mod: .mod,
       pos: pos,
+      tparams: tparams,
       methods: methods,
     }
   }

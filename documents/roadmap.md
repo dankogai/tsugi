@@ -30,13 +30,17 @@ golden tests there. What is left before stage0 can go:
   only by way of a `typealias` or a type parameter; and more to ask of a
   type than its name.
 - More on arrays: inserting and removing in the middle, sorting, searching.
-- Sets, and `Hashable` for `Float64`, `Option`, structs and unions without writing
-  it out.
+- `Hashable` for `Float64`, `Option`, sets, structs and unions without
+  writing it out.
+- `for` over any `Sequence`, lazy sequences, and `Bytes` as one.
 - Deriving `Equatable`, `Comparable` and `Printable` for structs and
   unions.
-- More of traits: default bodies, traits with type parameters, parent
-  traits, generic functions inside a trait, one `extend` for several traits,
-  and two traits that ask one type for the same name.
+- More of traits: parent traits, generic functions inside a trait, bounds
+  on a trait's parameters, functions of the type in an extension of a
+  trait, one `extend` for several traits, and two traits that ask one type
+  for the same name.
+- A word of the language as a name after a dot, so that a set can have
+  `union`.
 - More of extensions: `array(n, f)` and `bytes(xs)` as functions of their
   types, an extension for one instance of a generic
   type (`Array<Bytes>`), and type arguments written out before `::`

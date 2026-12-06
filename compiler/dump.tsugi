@@ -64,8 +64,6 @@ let selfTy(t:ast.Type?):Bytes {
   if let known = t { " selfTy=" ++ ast.showType(known) } else { "" }
 }
 
-let traitRef(r:ast.TraitRef):Bytes { path(r.mod, r.name) ++ " " ++ at(r.pos) }
-
 let typeExpr(t:ast.TypeExpr, depth:I64, label:Bytes) {
   match t {
     .namedType(pos, name, mod, args, std, labels) => {
@@ -90,8 +88,13 @@ let typeExpr(t:ast.TypeExpr, depth:I64, label:Bytes) {
 let typeParams(ps:[ast.TypeParam], depth:I64) {
   for p in ps {
     line(depth, "tparam " ++ p.name ++ " " ++ at(p.pos))
-    for b in p.bounds { line(depth + 1, "bound " ++ traitRef(b)) }
+    for b in p.bounds { traitRef(b, depth + 1, "bound ") }
   }
+}
+
+let traitRef(r:ast.TraitRef, depth:I64, label:Bytes) {
+  line(depth, label ++ path(r.mod, r.name) ++ " " ++ at(r.pos))
+  for a in r.args { typeExpr(a, depth + 1, "") }
 }
 
 let params(ps:[ast.Param], depth:I64) {
@@ -352,6 +355,7 @@ let program(p:ast.Program) {
   }
   for t in p.traits {
     line(0, "trait " ++ t.name ++ " " ++ t.short ++ " " ++ at(t.pos))
+    typeParams(t.tparams, 1)
     for m in t.methods {
       let mark = if m.takesSelf { " self" } else { "" }
       line(1, "method " ++ m.name ++ " " ++ at(m.pos) ++ mark)
@@ -362,7 +366,7 @@ let program(p:ast.Program) {
   for i in p.impls {
     line(0, "extend " ++ at(i.pos))
     typeParams(i.tparams, 1)
-    if let t = i.forTrait { line(1, "trait: " ++ traitRef(t)) }
+    if let t = i.forTrait { traitRef(t, 1, "trait: ") }
     typeExpr(i.target, 1, "target: ")
     for m in i.methods { fnDecl(m, 1) }
     for g in i.globals { line(1, "global " ++ g.name) }
@@ -371,12 +375,28 @@ let program(p:ast.Program) {
 
 let made(name:Bytes?):Bytes { note("default", name) }
 
+// The types a trait is given, if any: `<Int64>`.
+let given(args:[ast.Type]):Bytes {
+  if args.count == 0 { return "" }
+  let shown:[Bytes] = []
+  for a in args { shown.push(ast.showType(a)) }
+  "<" ++ ",".join(shown) ++ ">"
+}
+
 // Type parameters and what each is bound by: `<T:core.Printable,U>`.
-let generic(tparams:[Bytes], bounds:[[Bytes]]):Bytes {
+let generic(
+  tparams:[Bytes],
+  bounds:[[Bytes]],
+  boundArgs:[[[ast.Type]]],
+):Bytes {
   let shown:[Bytes] = []
   for i in 0 ..< tparams.count {
     if bounds[i].count > 0 {
-      shown.push(tparams[i] ++ ":" ++ "+".join(bounds[i]))
+      let each:[Bytes] = []
+      for j in 0 ..< bounds[i].count {
+        each.push(bounds[i][j] ++ given(check.boundArgsAt(boundArgs, i, j)))
+      }
+      shown.push(tparams[i] ++ ":" ++ "+".join(each))
     } else {
       shown.push(tparams[i])
     }
@@ -390,8 +410,9 @@ let sig(f:check.FnSig):Bytes {
   } else {
     ""
   }
-  generic(f.tparams, f.bounds) ++ " (" ++ ast.showTypes(f.params) ++ ") : " ++
-    ast.showType(f.ret) ++ method ++ if f.takesSelf { " self" } else { "" } ++
+  generic(f.tparams, f.bounds, f.boundArgs) ++ " (" ++
+    ast.showTypes(f.params) ++ ") : " ++ ast.showType(f.ret) ++ method ++
+    if f.takesSelf { " self" } else { "" } ++
     if f.variadic { " variadic" } else { "" }
 }
 
@@ -428,7 +449,18 @@ let info(info:check.Info) {
       if g.ready { " ready" } else { "" })
   }
   for t in info.traits.values() {
-    say("trait " ++ t.name ++ " " ++ t.short ++ " " ++ ",".join(t.methods))
+    let params = if t.params.count > 0 {
+      " <" ++ ",".join(t.params) ++ ">"
+    } else {
+      ""
+    }
+    let gives = if t.defaults.count > 0 {
+      " gives " ++ ",".join(t.defaults.keys())
+    } else {
+      ""
+    }
+    say("trait " ++ t.name ++ " " ++ t.short ++ " " ++ ",".join(t.methods) ++
+      params ++ gives)
   }
   for key in info.impls.keys() {
     let i = ast.sure(info.impls[key])
@@ -436,7 +468,8 @@ let info(info:check.Info) {
     for short in i.methods.keys() {
       methods.push(short ++ "=" ++ ast.sure(i.methods[short]))
     }
-    say("impl " ++ key ++ " " ++ generic(i.tparams, i.bounds) ++ " args=" ++
+    say("impl " ++ key ++ given(i.traitArgs) ++ " " ++
+      generic(i.tparams, i.bounds, i.boundArgs) ++ " args=" ++
       ",".join(i.args) ++ " " ++ ",".join(methods))
   }
 }

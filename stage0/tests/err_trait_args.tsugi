@@ -1,0 +1,2 @@
+let total<S:Sequence>(s:S):I64 { 0 }
+let main() {}

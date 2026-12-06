@@ -14,6 +14,7 @@ a program declares, and how types are written.
 | `Bytes`                  | bytes, which is also text            | [Bytes.md](Bytes.md)                 |
 | `[T]`, or `Array<T>`     | values of `T` in a row               | [Array.md](Array.md)                 |
 | `[K:V]`, or `Map<K, V>` | a `V` for each key `K`               | [Map.md](Map.md)                     |
+| `Set<T>`                 | values of `T`, each at most once     | [Set.md](Set.md)                     |
 | `T?`, or `Option<T>`     | a `T`, or `nil`                      | [Optional.md](Optional.md)           |
 | `Result<T, E>`           | a `T`, or an `E` that says why not   | [Result.md](Result.md)               |
 | `(A, B)`                 | a tuple of an `A` and a `B`          | [Tuple.md](Tuple.md)                 |

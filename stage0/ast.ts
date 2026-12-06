@@ -242,6 +242,8 @@ export type Expr =
       args: Expr[];
       direct?: string;
       targs?: Type[];
+      // What was written is a property, which this call reads.
+      reads?: boolean;
     }
     // id: unique within the enclosing top-level function (set by the checker)
     // captures: the enclosing locals the body uses (set by the checker)
@@ -394,6 +396,8 @@ export type MethodSig = {
   params: Param[];
   ret?: TypeExpr;
   self: boolean;
+  // `let .name: T`: a property.
+  prop?: boolean;
 };
 export type TraitDecl = {
   name: string; // full name
@@ -440,6 +444,8 @@ export type FnDecl = {
   selfTy?: Type;
   // The first parameter is `self`.
   self?: boolean;
+  // `let .name: T { ... }`: a property, read as `value.name`.
+  prop?: boolean;
 };
 
 // A top-level `let` or `var`: one value for the whole program, made before

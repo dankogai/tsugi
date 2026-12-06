@@ -153,5 +153,5 @@ fn main() {
   say(Int64::parse("0x10"))
   say(1.equals(1) && "a".less("b"))
   say([1, 2].text() ++ (3).text())
-  say("ab".hash() == "ab".hash())
+  say("ab".hashValue == "ab".hashValue)
 }

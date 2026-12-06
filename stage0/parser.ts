@@ -338,6 +338,44 @@ export function parse(toks: Tok[], modName: string): Program {
     }
     return ps;
   }
+  function selfParam(pos: Pos): Param {
+    return {
+      name: "self",
+      pos,
+      ty: { k: "name", pos, name: "Self", args: [] },
+    };
+  }
+
+  // `let .name: Type { ... }` or `let .name: Type = value`, in an
+  // extension: a property of every value of the type, worked out each
+  // time it is read. It is a function of `self` that is called without
+  // being written as a call.
+  function propDecl(): FnDecl {
+    const self = selfParam(toks[i++].pos);
+    op(".");
+    const name = expect("lower", undefined, "a property name");
+    op(":");
+    const ret = typeExpr();
+    let body: Expr;
+    if (accept("=")) {
+      const value = expr();
+      end();
+      body = { k: "block", pos: value.pos, stmts: [], tail: value };
+    } else body = block();
+    return {
+      name: qualify(modName, name.text),
+      short: name.text,
+      mod,
+      pos: name.pos,
+      tparams: [],
+      params: [self],
+      ret,
+      body,
+      self: true,
+      prop: true,
+    };
+  }
+
   function hasSelf(ps: Param[]): boolean {
     return ps.length > 0 && ps[0].name === "self";
   }
@@ -349,6 +387,24 @@ export function parse(toks: Tok[], modName: string): Program {
     const methods: MethodSig[] = [];
     op("{");
     while (!at("op", "}")) {
+      if (at("kw", "let")) {
+        // `let .name: Type` asks for a property of that name.
+        const self = selfParam(toks[i++].pos);
+        op(".");
+        const m = expect("lower", undefined, "a property name");
+        op(":");
+        const ret = typeExpr();
+        end();
+        methods.push({
+          name: m.text,
+          pos: m.pos,
+          params: [self],
+          ret,
+          self: true,
+          prop: true,
+        });
+        continue;
+      }
       expect("kw", "fn", "`fn`");
       const m = expect("lower", undefined, "a function name");
       const ps = params();
@@ -392,11 +448,17 @@ export function parse(toks: Tok[], modName: string): Program {
     const globals: GlobalDecl[] = [];
     op("{");
     while (!at("op", "}")) {
-      if (at("kw", "let") || at("kw", "var")) {
+      if (
+        at("kw", "let") && toks[i + 1].k === "op" && toks[i + 1].text === "."
+      ) {
+        methods.push(propDecl());
+      } else if (at("kw", "let") || at("kw", "var")) {
         if (trait !== undefined) {
           fail(toks[i].pos, "an extension for a trait holds only functions");
         }
+        inExtension = true;
         const g = letDecl();
+        inExtension = false;
         globals.push(g);
         program.globals.push(g);
       } else methods.push(fnDecl());
@@ -540,8 +602,8 @@ export function parse(toks: Tok[], modName: string): Program {
       "): Bool { " + order("self") + " == " + order("b") + " } } " +
       "extend " + name + ": Comparable { fn less(self, b: " + name +
       "): Bool { " + order("self") + " < " + order("b") + " } } " +
-      "extend " + name + ": Hashable { fn hash(self): I64 { " +
-      order("self") + ".hash() } } " +
+      "extend " + name + ": Hashable { let .hashValue: I64 { " +
+      order("self") + ".hashValue } } " +
       "extend " + name + ": Printable { fn text(self): Bytes { match self { " +
       names.map((c) => c + ' => "' + c + '"').join(", ") + " } } }";
     const made = lex(src).slice(0, -1).map((t): Tok => ({ ...t, pos }));
@@ -569,9 +631,12 @@ export function parse(toks: Tok[], modName: string): Program {
 
   // `let name = value;` or `var name: Type = value;`, in a block or at the
   // top of a file.
+  let inExtension = false;
   function letDecl(): GlobalDecl {
     const mut = toks[i].text === "var";
     const pos = toks[i++].pos;
+    // In an extension, `let ::name` says outright that it is the type's.
+    if (inExtension) accept("::");
     const name = expect("lower", undefined, "a variable name").text;
     const ann = accept(":") ? typeExpr() : undefined;
     op("=");
@@ -983,6 +1048,18 @@ export function parse(toks: Tok[], modName: string): Program {
     if (t.k === "lower" || at("kw", "self")) {
       i++;
       return { k: "var", pos, name: t.text };
+    }
+    // `::name` is `Self::name`.
+    if (at("op", "::")) {
+      i++;
+      const member = expect("lower", undefined, "a name after `::`");
+      return {
+        k: "static",
+        pos,
+        tyName: "Self",
+        name: member.text,
+        namePos: member.pos,
+      };
     }
     // `.name` is `self.name`.
     if (at("op", ".")) {

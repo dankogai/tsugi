@@ -78,6 +78,8 @@ struct Parser {
   program: ast.Program,
   i: I64 = 0,
   quiet: I64 = 0,
+  // A `let` being read is in an extension, where it may be `let ::name`.
+  inExtension: Bool = false,
   // Counts the hidden variables made for tuples.
   temps: I64 = 0,
 }
@@ -443,6 +445,24 @@ extend Parser {
     let methods: [ast.MethodSig] = []
     .op("{")
     while !.isOp("}") {
+      if .isKw("let") {
+        // `let .name: Type` asks for a property of that name.
+        let own = selfParam(.next().pos)
+        .op(".")
+        let m = .expect(lexer.Lower, "a property name")
+        .op(":")
+        let ret = .typeExpr()
+        .end()
+        methods.push(ast.MethodSig {
+          name: m.text,
+          pos: m.pos,
+          params: [own],
+          ret: Some(ret),
+          takesSelf: true,
+          prop: true,
+        })
+        continue
+      }
       .kw("fn")
       let m = .expect(lexer.Lower, "a function name")
       let ps = .params()
@@ -483,11 +503,15 @@ extend Parser {
     let globals: [ast.GlobalDecl] = []
     .op("{")
     while !.isOp("}") {
-      if .isKw("let") || .isKw("var") {
+      if .isKw("let") && .peek(1).kind == lexer.Op && .peek(1).text == "." {
+        methods.push(.propDecl())
+      } else if .isKw("let") || .isKw("var") {
         if let t = forTrait {
           ast.fail(.tok().pos, "an extension for a trait holds only functions")
         }
+        .inExtension = true
         let g = .letDecl()
+        .inExtension = false
         globals.push(g)
         .program.globals.push(g)
       } else {
@@ -672,8 +696,8 @@ extend Parser {
       name ++ "): Bool { " ++ mine ++ " == " ++ theirs ++ " } } " ++
       "extend " ++ name ++ ": Comparable { fn less(self, b: " ++ name ++
       "): Bool { " ++ mine ++ " < " ++ theirs ++ " } } " ++
-      "extend " ++ name ++ ": Hashable { fn hash(self): I64 { " ++ mine ++
-      ".hash() } } " ++
+      "extend " ++ name ++ ": Hashable { let .hashValue: I64 { " ++
+      mine ++ ".hashValue } } " ++
       "extend " ++ name ++ ": Printable { fn text(self): Bytes { " ++
       "match self { " ++ named ++ " } } }"
     let made: [lexer.Tok] = []
@@ -704,11 +728,46 @@ extend Parser {
     }
   }
 
+  // `let .name: Type { ... }` or `let .name: Type = value`, in an
+  // extension: a property of every value of the type, worked out each time
+  // it is read. It is a function of `self` that is called without being
+  // written as a call.
+  fn propDecl(self): ast.FnDecl {
+    let own = selfParam(.next().pos)
+    .op(".")
+    let name = .expect(lexer.Lower, "a property name")
+    .op(":")
+    let ret = .typeExpr()
+    var made: ast.Expr? = None
+    if .accept("=") {
+      let value = .expr()
+      .end()
+      made = Some(expression(
+        value.pos,
+        ast.BlockExpr(stmts: [], tail: Some(value)),
+      ))
+    }
+    ast.FnDecl {
+      name: ast.qualify(.modName, name.text),
+      short: name.text,
+      mod: .mod,
+      pos: name.pos,
+      tparams: [],
+      params: [own],
+      ret: Some(ret),
+      body: made ?? .block(),
+      takesSelf: true,
+      prop: true,
+    }
+  }
+
   // `let name = value` or `var name: Type = value`, in a block or at the
   // top of a file.
   fn letDecl(self): ast.GlobalDecl {
     let mut = .tok().text == "var"
     let pos = .next().pos
+    // In an extension, `let ::name` says outright that it is the type's.
+    if .inExtension { .accept("::") }
     let name = .expect(lexer.Lower, "a variable name").text
     let ann = if .accept(":") { Some(.typeExpr()) } else { None }
     .op("=")
@@ -1023,6 +1082,17 @@ extend Parser {
     if t.kind == lexer.Lower || .isKw("self") {
       .i += 1
       return expression(pos, ast.VarExpr(name: t.text))
+    }
+    // `::name` is `Self::name`.
+    if .isOp("::") {
+      .i += 1
+      let member = .expect(lexer.Lower, "a name after `::`")
+      return expression(pos, ast.StaticExpr(
+        tyName: "Self",
+        mod: None,
+        name: member.text,
+        namePos: member.pos,
+      ))
     }
     // `.name` is `self.name`.
     if .isOp(".") {
@@ -1410,6 +1480,11 @@ extend Parser {
       }
     }
   }
+}
+
+fn selfParam(pos: ast.Pos): ast.Param {
+  let ty = ast.NamedType(pos: pos, name: "Self")
+  ast.Param { name: "self", pos: pos, ty: ty }
 }
 
 fn hasSelf(ps: [ast.Param]): Bool { ps.count > 0 && ps[0].name == "self" }

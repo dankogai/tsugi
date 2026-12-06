@@ -166,7 +166,7 @@ fn expr(e: ast.Expr, depth: I64, label: Bytes) {
       head(e, depth, label, "var", " " ++ name ++ note("local", local) ++
         note("fn", function) ++ typeArgs(targs) ++ note("global", global))
     }
-    ast.CallExpr(callee, args, direct, targs) => {
+    ast.CallExpr(callee, args, direct, targs, _) => {
       head(e, depth, label, "call", note("direct", direct) ++ typeArgs(targs))
       if let name = direct {} else { expr(callee, d, "callee: ") }
       for a in args { expr(a, d, "") }

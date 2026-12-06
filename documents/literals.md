@@ -1,0 +1,167 @@
+# Literals
+
+A literal is a value written out in the source. This page lists every kind; the
+page for each type says what can be done with the value.
+
+| Kind     | Examples                       | Type                                        |
+| -------- | ------------------------------ | ------------------------------------------- |
+| integer  | `42` `0xff`                    | [`Int64`](Integers.md)                      |
+| float    | `1.5` `1e9` `2.5e-3` `0x1.8p3` | [`Float64`, or `Float32`](FloatingPoint.md) |
+| Bool     | `true` `false`                 | [`Bool`](Bool.md)                           |
+| text     | `"text"`                       | [`Bytes`](Bytes.md)                         |
+| array    | `[1, 2, 3]` `[]`               | [`[T]`](Array.md)                           |
+| map      | `["a": 1, "b": 2]` `[:]`       | [`[K: V]`](Map.md)                          |
+| tuple    | `(1, "one")` `(x: 1, y: 2)`    | [`(A, B)`](Tuple.md)                        |
+| unit     | `()`                           | `Unit`                                      |
+| function | `fn(x) { x + 1 }`              | `fn(A): R`                                  |
+
+## Numbers
+
+```tsugi
+fn main() {
+  say(42)
+  say(0xff)
+  say(-5)
+  say(9223372036854775807)
+  say(1.5)
+  say(6.02e23)
+  say(2.5e-3)
+  say(0x1.8p3)
+  let single: F32 = 0.1
+  say(single)
+  say(0.1)
+}
+```
+
+```text
+42
+255
+-5
+9223372036854775807
+1.5
+6.02e+23
+0.0025000000000000001
+12
+0.100000001
+0.10000000000000001
+```
+
+- An integer is decimal or, after `0x`, hexadecimal. The largest is
+  9223372036854775807; one more is an error.
+- A minus sign is not part of a number: `-5` is the operator `-` applied to `5`.
+  The smallest integer is therefore written `-9223372036854775807 - 1`.
+- A float has a point with a digit on both sides, an exponent after `e`, or
+  both: `1.5`, `1e9`, `2.5e-3`. `1.` and `.5` are not floats.
+- A hex float is hex digits with an optional point, then `p` and a power of two
+  in decimal: `0x1.8p3` is 1.5 × 2³. The `p` is required. It names a float
+  exactly.
+- A float literal is a `Float32` where one is wanted and a `Float64` where
+  nothing says. It is rounded once to the nearest float of that type, a tie
+  going to the even one, and one too large for the type is an error.
+- There are no digit separators, no octal or binary forms, and no suffixes that
+  pick a type.
+
+## Bool and text
+
+```tsugi
+fn main() {
+  say(true)
+  say(false)
+  say("plain text")
+  say("a tab\tand \"quotes\"")
+  say("bytes: \x41\x42")
+  say("次".count)
+  say("".count)
+}
+```
+
+```text
+true
+false
+plain text
+a tab	and "quotes"
+bytes: AB
+3
+0
+```
+
+Text in double quotes is a `Bytes` of its UTF-8 bytes. It cannot span lines, and
+there is nothing written inside it that is worked out: join pieces with `++`.
+
+| Escape | Byte                |
+| ------ | ------------------- |
+| `\n`   | 10, line feed       |
+| `\t`   | 9, tab              |
+| `\r`   | 13, carriage return |
+| `\0`   | 0                   |
+| `\\`   | a backslash         |
+| `\"`   | a double quote      |
+| `\xNN` | the byte `NN`, hex  |
+
+## Arrays, maps and tuples
+
+```tsugi
+fn main() {
+  say([1, 2, 3])
+  say([[1], [2, 3]])
+  say(["one": 1, "two": 2])
+  say((1, "one"))
+  say((name: "tsugi", value: 42).value)
+  let none: [I64] = []
+  let empty: [Bytes: I64] = [:]
+  say(none.count + empty.count)
+  let trailing = [
+    1,
+    2,
+  ]
+  say(trailing)
+}
+```
+
+```text
+[1, 2, 3]
+[[1], [2, 3]]
+[one: 1, two: 2]
+(1, one)
+42
+0
+[1, 2]
+```
+
+- All elements of an array are of one type, as are all keys of a map and all its
+  values. A key written twice keeps its last value.
+- `[]` and `[:]` have nothing to say what they hold, so the context must: a
+  declared type, a parameter, a field.
+- A tuple has two to eight members. `(x)` is just `x`, and `()` is the one value
+  of `Unit`.
+- A comma may follow the last item, so a list can be written a line each.
+- The values are worked out from left to right.
+
+## Functions
+
+```tsugi
+fn apply(f: fn(I64): I64, x: I64): I64 { f(x) }
+
+fn main() {
+  let double = fn(x: I64) { x * 2 }
+  say(double(21))
+  say(apply(fn(x) { x + 1 }, 41))
+  let base = 40
+  say(apply(fn(x) { x + base }, 2))
+}
+```
+
+```text
+42
+42
+42
+```
+
+`fn(x, y) { body }` is a function value. A parameter's type may be left out
+where the context gives it, and the body may use the variables around it.
+
+## Values that are not literals
+
+A struct, a union's constructor and an optional are made by name, not by a
+literal form: `Point(1, 2)`, `Point { x: 1, y: 2 }`, `Some(1)`, `None`. See the
+[reference](reference.md#structs).

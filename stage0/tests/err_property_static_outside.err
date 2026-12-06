@@ -1,0 +1,1 @@
+err_property_static_outside.tsugi:1:17: error: `Self` only means something inside an extension

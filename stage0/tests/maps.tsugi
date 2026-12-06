@@ -6,7 +6,7 @@ extend Point: Equatable {
 }
 
 extend Point: Hashable {
-  fn hash(self): I64 { self.x * 31 + self.y }
+  let .hashValue: I64 { self.x * 31 + self.y }
 }
 
 extend Point: Printable {
@@ -119,6 +119,6 @@ fn main() {
   say(nested)
   say(count(["x", "y", "x", "x"]))
   say(count([3, 3, 4]))
-  say("abc".hash() == "abc".hash())
-  say("abc".hash() == "abd".hash())
+  say("abc".hashValue == "abc".hashValue)
+  say("abc".hashValue == "abd".hashValue)
 }

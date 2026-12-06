@@ -332,6 +332,8 @@ union Node {
     args: [Expr],
     direct: Bytes? = None,
     targs: [Type] = [],
+    // What was written is a property, which this call reads.
+    reads: Bool = false,
   ),
   // `id` is unique within the enclosing top-level function, and `captures`
   // are the locals around it that the body uses; both from the checker.
@@ -486,6 +488,8 @@ struct MethodSig {
   params: [Param],
   ret: TypeExpr?,
   takesSelf: Bool,
+  // `let .name: T`: a property.
+  prop: Bool = false,
 }
 
 struct TraitDecl {
@@ -537,6 +541,8 @@ struct FnDecl {
   body: Expr,
   takesSelf: Bool,
   selfTy: Type? = None,
+  // `let .name: T { ... }`: a property, read as `value.name`.
+  prop: Bool = false,
 }
 
 // A top-level `let` or `var`: one value for the whole program, made before

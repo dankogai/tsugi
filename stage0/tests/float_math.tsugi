@@ -1,0 +1,50 @@
+// The math functions of the floats, each an instruction of WebAssembly.
+fn hypot(a: F64, b: F64): F64 { (a * a + b * b).sqrt() }
+
+fn main() {
+  say(2.0.sqrt())
+  say(hypot(3.0, 4.0))
+  say((-1.0).sqrt())
+  say((-0.0).sqrt().hex())
+  say(F64::infinity.sqrt())
+  say((-2.5).abs())
+  say((-0.0).abs().hex())
+  say(F64::nan.abs())
+  // To a whole number, four ways and a fifth.
+  for x in [2.5, -2.5, 1.5, -1.5, 0.4, -0.4, 7.0] {
+    let all = [x.ceil(), x.floor(), x.trunc(), x.round(), x.roundEven()]
+    say(x.text() ++ ": " ++ all.text())
+  }
+  say(0.49999999999999994.round())
+  say((-0.4).round().hex())
+  say((-0.4).ceil().hex())
+  say(4503599627370497.0.round())
+  say(F64::nan.round())
+  say(F64::infinity.floor())
+  say(1e300.ceil() == 1e300)
+  // The lesser and the greater.
+  say(1.5.min(2.5))
+  say(1.5.max(2.5))
+  say(0.0.min(-0.0).hex())
+  say(0.0.max(-0.0).hex())
+  say(1.0.min(F64::nan))
+  say(F64::nan.max(1.0))
+  say(3.0.copysign(-0.0))
+  say((-3.0).copysign(1.0))
+  say(I64(7.9.floor()))
+  // The same of a Float32.
+  let y: F32 = 2.0
+  say(y.sqrt())
+  say(F32(-2.5).abs())
+  say(F32(2.5).round())
+  say(F32(-2.5).round())
+  say(F32(2.5).roundEven())
+  say(F32(-1.5).ceil())
+  say(F32(-1.5).floor())
+  say(F32(-1.5).trunc())
+  say(y.min(1.5))
+  say(y.max(1.5))
+  say(y.copysign(-1.0))
+  say(F32::nan.sqrt())
+  say(y.sqrt() * y.sqrt() == y)
+}

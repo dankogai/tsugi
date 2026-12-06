@@ -1,0 +1,295 @@
+# Operators
+
+From loosest to tightest binding:
+
+| Operators                        | Operands              | Does                                  |
+| -------------------------------- | --------------------- | ------------------------------------- |
+| `??`                             | `T?` and `T`          | the value, or else the right side     |
+| `\|\|`                           | `Bool`                | or                                    |
+| `&&`                             | `Bool`                | and                                   |
+| `==` `!=`                        | any `Equatable` type  | equal, not equal                      |
+| `===` `!==`                      | any type              | identical, not identical              |
+| `<` `<=` `>` `>=`                | any `Comparable` type | ordering                              |
+| `+` `-`                          | numbers               | sum, difference                       |
+| `++`                             | `Bytes`, `[T]`        | one after the other                   |
+| `\|` `^`                         | `Int64`               | bitwise or, exclusive or              |
+| `*` `/`                          | numbers               | product, quotient                     |
+| `%`                              | `Int64`               | remainder                             |
+| `&`                              | `Int64`               | bitwise and                           |
+| `<<` `>>`                        | `Int64`               | shifts                                |
+| unary `-` `+` `!` `~` and `try`  |                       | negate, keep, not, flip bits, pass up |
+| `f(x)` `x[i]` `x.name` `T::name` |                       | call, index, member                   |
+
+- The comparisons, `==` and `===` share one level and do not chain: `a < b < c`
+  is an error. Every other level groups left to right, except `??`, which groups
+  right to left.
+- `++`, `|` and `^` bind as `+` does, and `%` and `&` as `*` does.
+- Both operands of a binary operator have the same type. Nothing is converted:
+  `1 + 2.0` is an error.
+- Postfix forms bind tighter than unary ones, so `-x.abs()` is `-(x.abs())`.
+
+## Arithmetic
+
+```tsugi
+fn main() {
+  say(1 + 2 * 3)
+  say((1 + 2) * 3)
+  say(7 / 2)
+  say(7 % 2)
+  say(7.0 / 2.0)
+  say(-7 / 2)
+  let x = 3
+  say(-x + +x)
+}
+```
+
+```text
+7
+9
+3
+1
+3.5
+-3
+0
+```
+
+On [integers](Integers.md), `/` drops the fraction, `%` has the sign of its left
+operand, and a result that does not fit wraps around. On
+[floats](FloatingPoint.md) there is no `%`, and nothing traps.
+
+## Comparing
+
+```tsugi
+struct Point { x: I64, y: I64 }
+
+extend Point: Equatable {
+  fn equals(self, b: Point): Bool { .x == b.x && .y == b.y }
+}
+
+fn main() {
+  say(1 < 2)
+  say("apple" < "pear")
+  say([1, 2] == [1, 2])
+  let p = Point(1, 2)
+  let q = Point(1, 2)
+  say(p == q)
+  say(p != q)
+  say(p === q)
+  say(p === p)
+  say(0.0 == -0.0)
+  say(0.0 === -0.0)
+}
+```
+
+```text
+true
+true
+true
+true
+false
+false
+true
+true
+false
+```
+
+| Written             | Means                                                    |
+| ------------------- | -------------------------------------------------------- |
+| `a == b` `a != b`   | `a.equals(b)`, and not                                   |
+| `a < b` `a > b`     | `a.less(b)`, `b.less(a)`                                 |
+| `a <= b` `a >= b`   | `!b.less(a)`, `!a.less(b)`                               |
+| `a === b` `a !== b` | the same number bit for bit, or the same object; and not |
+
+`==` and `<` work on any type that implements `Equatable` and `Comparable`: the
+standard types do, and a type of your own once it says how. `===` asks nothing
+of the type. It is what JavaScript's `Object.is` is: for a float, the same bits
+or both `nan`; for a struct, an array, `Bytes`, a tuple or a function, the very
+same object.
+
+## Logic
+
+```tsugi
+fn loud(): Bool {
+  say("asked")
+  true
+}
+
+fn main() {
+  say(true && false)
+  say(true || loud())
+  say(false && loud())
+  say(!true)
+  say(1 < 2 && 2 < 3)
+}
+```
+
+```text
+false
+true
+false
+false
+true
+```
+
+`&&` and `||` work out their right side only when the left has not settled the
+answer. Their operands are `Bool` and nothing else.
+
+## Bits
+
+```tsugi
+fn main() {
+  say(0xf0 & 0x3c)
+  say(0xf0 | 0x0f)
+  say(0xff ^ 0x0f)
+  say(~0)
+  say(1 << 10)
+  say(-1024 >> 3)
+  say(6 & 1 == 0)
+  say(1 + 2 << 3)
+}
+```
+
+```text
+48
+255
+240
+-1
+1024
+-128
+true
+17
+```
+
+The bitwise operators bind as they do in Swift, not as in C: `x & 1 == 0` is
+`(x & 1) == 0`, and `1 + 2 << 3` is `1 + (2 << 3)`. A shift is by its right
+operand modulo 64. `>>` fills with the sign bit; there is no shift that fills
+with zeros. `<<` and `>>` are written with nothing between their two characters.
+
+## Joining and falling back
+
+```tsugi
+fn main() {
+  say("ab" ++ "cd")
+  say([1, 2] ++ [3])
+  let found: I64? = None
+  say(found ?? 0)
+  say(Some(7) ?? 0)
+  let other: I64? = Some(2)
+  say(found ?? other ?? 1)
+}
+```
+
+```text
+abcd
+[1, 2, 3]
+0
+7
+2
+```
+
+`a ++ b` is a new `Bytes` or array of both. `a ?? b` is the `x` of a `Some(x)`,
+or else `b`, which is worked out only then.
+
+## Assigning
+
+Assignment is a statement, not an operator: it has no value and cannot stand
+inside a condition or an argument.
+
+```tsugi
+fn main() {
+  var n = 10
+  n += 5
+  n -= 3
+  n *= 2
+  n /= 4
+  n %= 4
+  say(n)
+  var bits = 0xf0
+  bits &= 0x3c
+  bits |= 1
+  bits ^= 0xff
+  bits <<= 1
+  bits >>= 2
+  say(bits)
+  var s = "a"
+  s ++= "b"
+  say(s)
+  var x = 1
+  var y = 2
+  (x, y) = (y, x)
+  say(x * 10 + y)
+}
+```
+
+```text
+2
+103
+ab
+21
+```
+
+`target op= value` is `target = target op value`, for `+` `-` `*` `/` `%` `++`
+`&` `|` `^` `<<` and `>>`. The target is written once but worked out twice, so
+an index such as `xs[next()]` calls `next` twice.
+
+## Reaching in
+
+| Written      | Is                                                 |
+| ------------ | -------------------------------------------------- |
+| `x.name`     | a field of `x`, or a property of its type          |
+| `x.name(a)`  | a call of the function `name` of the type of `x`   |
+| `x.0`        | a member of a tuple                                |
+| `x[i]`       | an element of an array or `Bytes`, or a map's `V?` |
+| `f(a, b)`    | a call                                             |
+| `Type::name` | a function or variable of a type                   |
+| `.name`      | `self.name`, inside a function of a type           |
+| `::name`     | `Self::name`, inside an extension                  |
+| `Type.name`  | the name of the type, as `Bytes`                   |
+
+```tsugi
+struct Point { x: I64, y: I64 }
+
+extend Point {
+  let ::origin = Point(0, 0)
+  let .norm: I64 { .x * .x + .y * .y }
+  fn isHome(self): Bool { .norm == ::origin.norm }
+}
+
+fn main() {
+  let p = Point(3, 4)
+  say(p.x)
+  say(p.norm)
+  say(p.isHome())
+  say(Point::origin.isHome())
+  say(Point.name)
+}
+```
+
+```text
+3
+25
+false
+true
+Point
+```
+
+## Other marks
+
+| Mark      | Where                                                     |
+| --------- | --------------------------------------------------------- |
+| `a ..< b` | in `for i in a ..< b`: from `a` up to but not `b`         |
+| `a ... b` | in `for i in a ... b`: from `a` through `b`               |
+| `T...`    | after a parameter's or last field's type: variadic        |
+| `=>`      | between a pattern and its arm in `match`                  |
+| `T?`      | in a type: an optional `T`                                |
+| `:`       | before a type, after a label, and between a key and value |
+
+A range is part of the `for`, not a value.
+
+## Lines
+
+A line that stops in the middle of an expression, as after an operator or a dot,
+goes on to the next. A line that begins with `+`, `-`, `(`, `[` or `.` begins a
+new statement and never continues the one before; any other operator at the
+start of a line does continue it. So a long expression is broken after its
+operators, not before them.

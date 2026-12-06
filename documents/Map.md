@@ -106,11 +106,12 @@ fn main() {
 A key type must implement two standard traits, `Hashable` and `Equatable`:
 
 ```
-trait Hashable { fn hash(self): I64 }
+trait Hashable { let .hashValue: I64 }
 ```
 
 `Int64`, `Bool` and `Bytes` do, `[T]` when `T` does, and a tuple when all
-its members do. The floats do not. A type of your own can:
+its members do. The floats do not. A type of your own can, by giving
+itself the [property](reference.md#properties) `hashValue`:
 
 ```tsugi
 struct Point { x: I64, y: I64 }
@@ -120,7 +121,7 @@ extend Point: Equatable {
 }
 
 extend Point: Hashable {
-  fn hash(self): I64 { .x * 31 + .y }
+  let .hashValue: I64 { .x * 31 + .y }
 }
 
 fn main() {

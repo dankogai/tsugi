@@ -618,15 +618,19 @@ nothing
 
 ## Functions of a type
 
-`extend` gives a type functions and variables of its own. A function whose
-first parameter is `self` is called on a value, with a dot; one without it
-belongs to the type itself and is reached with `::`, as a variable is.
+`extend` gives a type functions, properties and variables of its own. A
+function whose first parameter is `self` is called on a value, with a dot;
+one without it belongs to the type itself and is reached with `::`, as a
+variable is. A property, `let .name`, is worked out from the value each
+time it is read, and is read like a field.
 
 ```tsugi
 struct Point { x: I64, y: I64 }
 
 extend Point {
-  let origin = Point(0, 0)
+  let ::origin = Point(0, 0)
+
+  let .norm: I64 { .x * .x + .y * .y }
 
   fn diagonal(n: I64): Point { Point(n, n) }
 
@@ -639,7 +643,7 @@ extend Point {
     .y = .y * 2
   }
 
-  fn isOrigin(self): Bool { .x == 0 && .y == 0 }
+  fn isOrigin(self): Bool { .norm == ::origin.norm }
 }
 
 fn main() {
@@ -647,6 +651,7 @@ fn main() {
   let q = p.plus(Point::origin).plus(p)
   q.double()
   say(q.x)
+  say(q.norm)
   say(q.isOrigin())
   say(Point::origin.isOrigin())
 }
@@ -654,6 +659,7 @@ fn main() {
 
 ```text
 4
+32
 false
 true
 ```
@@ -661,6 +667,8 @@ true
 Inside such a function `self` is the value it was called on, and `.x` is
 short for `self.x`: a name that starts with a dot belongs to `self`. That
 goes for its functions too, so `.plus(other)` is `self.plus(other)`.
+Likewise a name that starts with `::` belongs to the type: `::origin` is
+`Point::origin` here.
 
 Any type can be extended, the built-in ones included, and as often as you
 like. For a generic type the extension is generic too:
@@ -1392,5 +1400,7 @@ fn main() {
   [Bytes.md](Bytes.md), [Array.md](Array.md), [Map.md](Map.md),
   [Optional.md](Optional.md), [Result.md](Result.md) and
   [Tuple.md](Tuple.md).
+- [literals.md](literals.md) and [operators.md](operators.md) list every
+  literal and operator.
 - [roadmap.md](roadmap.md) lists what tsugi does not have yet. The big ones
   are `for` loops over a common notion of sequence, and a Unicode `String`.

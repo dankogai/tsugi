@@ -41,7 +41,7 @@ import {
   type Type,
   typeHead,
 } from "./ast.ts";
-import { implKey, type Info } from "./check.ts";
+import { implKey, type Info, MATH_ONE, MATH_TWO } from "./check.ts";
 import { RUNTIME_FUNCS, RUNTIME_TYPES } from "./runtime.ts";
 
 type Env = Map<string, Type>;
@@ -649,6 +649,11 @@ export function emit(program: Program, info: Info): string {
           }
           if (e.direct === "bytes") {
             return "(call " + helper(ty, "from") + args + ")";
+          }
+          const math = /^%([a-z]+)(64|32)$/.exec(e.direct);
+          if (math !== null && [...MATH_ONE, ...MATH_TWO].includes(math[1])) {
+            // An instruction of WebAssembly's own.
+            return "(f" + math[2] + "." + math[1] + args + ")";
           }
           if (e.direct === "%floatBits32") {
             return "(i64.extend_i32_u (i32.reinterpret_f32" + args + "))";

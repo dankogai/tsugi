@@ -263,7 +263,9 @@ parameters followed by its own; `self` is just a first parameter of type
 as first argument, once the value's type is known, and `Type::name` into a
 reference to that function or variable. `slice`, `push` and `pop` on
 `Bytes` and arrays are the exception: they go to the emitter's helpers, and
-so does `value.count`, which is read like a field.
+so does `value.count`, which is read like a field. A property,
+`let .name: Type { body }`, is a function of `self` marked as one, and
+reading `value.name` is rewritten into a call of it.
 
 **Short forms.** Several things are rewritten before the emitter sees them.
 `try e` has to wait for the checker, which knows whether `e` is a `Result`

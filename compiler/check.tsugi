@@ -56,6 +56,8 @@ struct FnSig {
   takesSelf: Bool = false,
   // The last parameter takes the arguments left over, as an array.
   variadic: Bool = false,
+  // A property: read as `value.name`, never called.
+  prop: Bool = false,
 }
 
 struct TraitInfo { name: Bytes, short: Bytes, methods: [Bytes] = [] }
@@ -394,6 +396,24 @@ let intrinsics: [Bytes: Intrinsic] = [
   "argCount": Intrinsic { params: [], ret: ast.IntTy },
   "arg": Intrinsic { params: [ast.IntTy], ret: ast.BytesTy },
 ]
+
+// The instructions WebAssembly has for a float, of one operand and of two,
+// which core.tsugi calls as `sqrt64`, `min32` and so on.
+let mathOne = ["sqrt", "abs", "ceil", "floor", "trunc", "nearest"]
+let mathTwo = ["min", "max", "copysign"]
+
+fn mathIntrinsic(name: Bytes): Intrinsic? {
+  if name.count < 3 { return None }
+  let size = name.slice(name.count - 2, name.count)
+  let op = name.slice(0, name.count - 2)
+  if size != "64" && size != "32" { return None }
+  let t = if size == "64" { ast.FloatTy } else { ast.Float32Ty }
+  if ast.has(mathOne, op) { return Some(Intrinsic { params: [t], ret: t }) }
+  if ast.has(mathTwo, op) {
+    return Some(Intrinsic { params: [t, t], ret: t })
+  }
+  None
+}
 
 fn traitName(info: Info, mod: ast.Module, ref: ast.TraitRef): Bytes {
   let full = standard(mod, ref.mod, ref.name, ref.pos, fn(n) {
@@ -811,6 +831,7 @@ fn declareTraits(program: ast.Program, info: Info) {
         method: Some(Method { forTrait: d.name, short: m.name }),
         takesSelf: m.takesSelf,
         variadic: ast.variadic(m.params),
+        prop: m.prop,
       }
       ast.sure(info.traits[d.name]).methods.push(m.name)
     }
@@ -918,7 +939,14 @@ fn declareImpl(program: ast.Program, info: Info, d: ast.ImplDecl) {
       let got = ast.FnTy(params: params, ret: ret)
       if !unify(got, ast.FnTy(params: wantParams, ret: wantRet)) ||
         m.takesSelf != w.takesSelf ||
-        ast.variadic(m.params) != w.variadic {
+        ast.variadic(m.params) != w.variadic || m.prop != w.prop {
+        if w.prop {
+          ast.fail(
+            m.pos,
+            "`" ++ m.short ++ "` must be let ." ++ m.short ++ ": " ++
+              ast.showType(wantRet) ++ " to implement `" ++ written ++ "`",
+          )
+        }
         let shownParams: [Bytes] = []
         for p in wantParams { shownParams.push(ast.showType(p)) }
         if w.variadic {
@@ -954,6 +982,7 @@ fn declareImpl(program: ast.Program, info: Info, d: ast.ImplDecl) {
       ret: ret,
       takesSelf: m.takesSelf,
       variadic: ast.variadic(m.params),
+      prop: m.prop,
     }
     program.fns.push(m)
   }
@@ -1530,6 +1559,23 @@ extend Checker {
 
   // How many arguments the function `m` of a value of type `t` takes after
   // the value itself, or -1 if the type has no such function.
+  // Whether `m` of a value of type `t` is a property.
+  fn isProperty(self, t: ast.Type, m: Bytes): Bool {
+    match t {
+      ast.ParamTy(name) => {
+        for b in .boundsFor(name) {
+          if let f = .onValue(b ++ "::" ++ m) { return f.prop }
+        }
+        return false
+      }
+      _ => {}
+    }
+    if let h = ast.typeHead(t) {
+      if let f = .onValue(h ++ "::" ++ m) { return f.prop }
+    }
+    false
+  }
+
   fn methodArity(self, t: ast.Type, m: Bytes): I64 {
     match t {
       ast.ParamTy(name) => {
@@ -1731,7 +1777,9 @@ extend Checker {
       ast.RecordExpr(name: name, mod: q, fields: fields, written: written) => {
         .record(e, name, q, fields, written, false, hint)
       }
-      ast.CallExpr(callee: callee, args: args) => .call(e, callee, args),
+      ast.CallExpr(callee: callee, args: args, reads: reads) => {
+        .call(e, callee, args, reads)
+      }
       ast.LambdaExpr(params: params, ret: ret, body: body) => {
         .lambda(e, params, ret, body, hint)
       }
@@ -2037,6 +2085,15 @@ extend Checker {
       )
       return ast.IntTy
     }
+    if .isProperty(t, name) && !.hasField(t, name) {
+      // A property is its function, called on the value.
+      let callee = ast.Expr {
+        pos: e.pos,
+        node: ast.FieldExpr(e: base, name: name, namePos: namePos),
+      }
+      e.node = ast.CallExpr(callee: callee, args: [], reads: true)
+      return .call(e, callee, [], true)
+    }
     let n = .methodArity(t, name)
     if n >= 0 && !.hasField(t, name) {
       return .boundFn(e, base, name, namePos, n, hint)
@@ -2157,7 +2214,14 @@ extend Checker {
     ast.AdtTy(name: full, args: targs)
   }
 
-  fn call(self, e: ast.Expr, written: ast.Expr, given: [ast.Expr]): ast.Type {
+  // `reads`: what was written is a property, and this call reads it.
+  fn call(
+    self,
+    e: ast.Expr,
+    written: ast.Expr,
+    given: [ast.Expr],
+    reads: Bool,
+  ): ast.Type {
     var name = .global(written)
     // Set when the call is `Type::name(...)` on a type parameter.
     var selfTy: ast.Type? = None
@@ -2178,10 +2242,17 @@ extend Checker {
           // Unless it is a struct's field holding a function, the name
           // after the dot is a function of the value's type, and the value
           // its first argument.
-          .unknownBase(base)
+          // The value of a property has been looked at already.
+          if !reads { .unknownBase(base) }
           let t = ast.prune(.infer(base))
           if !.hasField(t, m) {
             name = Some(.method(t, m, namePos))
+            if .isProperty(t, m) && !reads {
+              ast.fail(
+                namePos,
+                "`" ++ m ++ "` is a property: read it without `()`",
+              )
+            }
             skip = 1
             args = [base] ++ given
             callee = variable(namePos, m)
@@ -2193,7 +2264,9 @@ extend Checker {
     let called = name ?? ""
     if called.startsWith("core.") && .mod.name == "core" {
       let short = called.slice(5, called.count)
-      if let intrinsic = intrinsics[short] {
+      var known = intrinsics[short]
+      if !present(known) { known = mathIntrinsic(short) }
+      if let intrinsic = known {
         .args(e.pos, "`" ++ short ++ "`", args, intrinsic.params, 0)
         .direct(e, callee, args, "%" ++ short, [])
         return intrinsic.ret
@@ -3135,7 +3208,8 @@ extend Checker {
             "`" ++ count ++ "` cannot be assigned to; use `push` and `pop`",
           )
         }
-        if isFloat(t) && ast.has(floatParts, name) {
+        if (isFloat(t) && ast.has(floatParts, name)) ||
+          (!.hasField(t, name) && .isProperty(t, name)) {
           ast.fail(namePos, "`" ++ name ++ "` cannot be assigned to")
         }
         if ast.isTuple(t) {
@@ -3385,7 +3459,7 @@ extend Checker {
     for e in .typed {
       e.ty = Some(zonk(ast.sure(e.ty), e.pos))
       match e.node {
-        ast.CallExpr(callee, args, direct, targs) => {
+        ast.CallExpr(callee, args, direct, targs, _) => {
           if targs.count > 0 {
             e.node = ast.CallExpr(
               callee: callee,

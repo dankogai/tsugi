@@ -1,0 +1,101 @@
+// `let .name: Type { ... }` in an extension is a property: worked out each
+// time it is read, as `value.name`. `let ::name = value` is a variable of
+// the type, and `::name` is `Self::name`.
+struct Point { x: I64, y: I64 }
+
+extend Point {
+  let ::origin = Point(0, 0)
+  let unit = Point(1, 1)
+  var ::made = 0
+  let .norm: I64 { .x * .x + .y * .y }
+  let .dimensions: I64 = 2
+  let .flipped: Point { Point(.y, .x) }
+  fn far(self): Bool { .norm > ::unit.norm }
+  fn home(): Point {
+    ::made = ::made + 1
+    ::origin
+  }
+}
+
+extend Point: Equatable {
+  fn equals(self, b: Point): Bool { .x == b.x && .y == b.y }
+}
+
+extend Point: Hashable {
+  let .hashValue: I64 { .x * 31 + .y }
+}
+
+// A trait asks for a property the same way.
+trait Named {
+  let .title: Bytes
+  fn shout(self): Bytes
+}
+
+extend Point: Named {
+  let .title: Bytes { "point" }
+  fn shout(self): Bytes { .title ++ "!" }
+}
+
+extend I64: Named {
+  let .title: Bytes = "integer"
+  fn shout(self): Bytes { .title ++ " " ++ .text() }
+}
+
+extend Array<T: Named>: Named {
+  let .title: Bytes {
+    if .count == 0 { "nothing" } else { "some " ++ self[0].title }
+  }
+  fn shout(self): Bytes { .title }
+}
+
+fn show<T: Named>(x: T): Bytes { "a " ++ x.title }
+
+union Shape { Dot, Line(I64) }
+
+extend Shape {
+  let .length: I64 {
+    match self {
+      Dot => 0,
+      Line(n) => n,
+    }
+  }
+}
+
+enum Suit { Hearts, Spades }
+
+fn main() {
+  let p = Point(3, 4)
+  say(p.norm)
+  say(p.dimensions)
+  say(p.flipped.x)
+  say(p.flipped.flipped == p)
+  say(p.far())
+  say(Point::origin.norm)
+  say(Point::home() == Point::origin)
+  say(Point::home().norm + Point::unit.norm)
+  say(Point::made)
+  // It is read anew each time.
+  p.x = 6
+  say(p.norm)
+  // Through a trait, and a bound.
+  say(p.title)
+  say(p.shout())
+  say(7.shout())
+  say(show(p))
+  say(show(7))
+  say([p].title)
+  let none: [I64] = []
+  say(show(none))
+  say(Line(5).length + Dot.length)
+  // `Hashable` asks for `.hashValue`.
+  say(p.hashValue)
+  say("ab".hashValue == "ab".hashValue)
+  say("ab".hashValue == "ba".hashValue)
+  say(7.hashValue)
+  say(true.hashValue)
+  say([1, 2].hashValue == [1, 2].hashValue)
+  say((1, "a").hashValue == (1, "a").hashValue)
+  say(Hearts.hashValue != Spades.hashValue)
+  let m = [p: "here"]
+  say(m[Point(6, 4)])
+}

@@ -1,0 +1,1 @@
+err_property_call.tsugi:3:22: error: `double` is a property: read it without `()`

@@ -76,6 +76,8 @@ Each of the standard types has a page of its own, with examples:
 [Integers](Integers.md), [FloatingPoint](FloatingPoint.md),
 [Bool](Bool.md), [Bytes](Bytes.md), [Array](Array.md), [Map](Map.md),
 [Optional](Optional.md), [Result](Result.md) and [Tuple](Tuple.md).
+[literals.md](literals.md) and [operators.md](operators.md) show every
+literal and operator at work.
 
 `[T]`, `[K: V]` and `T?` are short forms of `Array<T>`, `Map<K, V>` and
 `Option<T>`. Either may be written and error messages use the short ones.
@@ -198,7 +200,7 @@ four standard traits from the start:
 | `Printable`  | the constructor's name                          |
 
 Because a type has one function of each name, an `enum` cannot be given its
-own `equals`, `less`, `hash` or `text`; declare a `union` to write them.
+own `equals`, `less`, `hashValue` or `text`; declare a `union` to write them.
 
 ### Structs
 
@@ -394,13 +396,15 @@ so a top-level `var` can be read and assigned inside one.
 extend Type {
   fn name(self, param: Type, ...): Type { body }
   fn name(param: Type, ...): Type { body }
-  let name = expr
-  var name = expr
+  let .name: Type { body }
+  let .name: Type = expr
+  let ::name = expr
+  var ::name = expr
 }
 extend Type<T, U: Bound> { ... }
 ```
 
-An extension gives a type functions and variables of its own. A type may be
+An extension gives a type functions, properties and variables of its own. A type may be
 extended any number of times, in any module of the program, and what it is
 given can be used everywhere without an import.
 
@@ -416,23 +420,46 @@ given can be used everywhere without an import.
   Inside the function `.name` means `self.name`, for fields and functions
   alike. `self` cannot be assigned to.
 - A function without `self` belongs to the type: `Type::name(args)`.
-- A variable belongs to the type: `Type::name`. It is a
+- `let .name: Type` is a [property](#properties) of each value.
+- `let ::name` and `var ::name` declare a variable that belongs to the
+  type: `Type::name`. The `::` may be left out. It is a
   [top-level variable](#top-level-variables) in every other way, initialized
   where it is written among the file's others. A generic type cannot have
   variables.
 - Inside an extension `Self` means the type, so `Self::name` is another way
-  to write `Type::name`.
-- A type has at most one function or variable of a given name, counting all
+  to write `Type::name`, and `::name` alone is a shorter one: `.name` is
+  to `self` what `::name` is to `Self`.
+- A type has at most one function, property or variable of a given name, counting all
   its extensions. `count`, `slice`, `push` and `pop` are taken on `Bytes` and
   arrays.
-- `x.count` is a property: it is read without `()`, like a field, and
-  cannot be assigned to. On a `Bytes`, an array and a map it is the number
-  of items.
+- `x.count` is a built-in property: on a `Bytes`, an array and a map it is
+  the number of items.
 - Any of a type's functions is a value under its full name: `Point::norm`
   is a `fn(Point): I64`.
 
 A struct's field that holds a function is called the same way,
 `button.action(1)`, and a field wins over a function of the same name.
+
+### Properties
+
+```
+extend Type {
+  let .name: Type { body }
+  let .name: Type = expr
+}
+```
+
+A property is a value worked out from `self` each time it is read. It is
+read as a field is, `value.name`, and inside the type's own functions as
+`.name`.
+
+- The type after the colon is required. The body is a function's body with
+  `self` in scope; `= expr` is short for `{ expr }`.
+- A property is read-only: assigning to it is an error, and so is calling
+  it, `value.name()`.
+- Nothing is stored: the body runs at every read.
+- A property that can also be assigned to, `var .name` with `get` and
+  `set`, is not there yet.
 
 ### Traits
 
@@ -440,19 +467,23 @@ A struct's field that holds a function is called the same way,
 trait Name {
   fn name(self, param: Type, ...): Type
   fn name(param: Type, ...): Type
+  let .name: Type
   ...
 }
 ```
 
-A trait declares functions without bodies, with or without `self`. In their
-signatures `Self` stands for the type that implements the trait.
+A trait declares functions without bodies, with or without `self`, and
+properties without bodies. In their signatures `Self` stands for the type
+that implements the trait. A function does not stand in for a property,
+nor a property for a function.
 
 ```
 extend Type: Trait { fn name(...) ... { body } ... }
 extend Type<T: Bound>: Trait { ... }
 ```
 
-An extension that names a trait gives the type the trait's functions: all of
+An extension that names a trait gives the type the trait's functions and
+properties: all of
 them, no others, each with the trait's signature after `Self` is replaced by
 the type. They become functions of the type like any other, so
 `value.name()` and `Type::name()` call them directly.
@@ -523,7 +554,7 @@ holding a `nan` makes them true where `<` is false.
 
 A file may declare a trait of its own with one of these names; within that
 file the name then means the file's own. Its functions cannot be called
-`equals`, `less`, `text` or `hash` on a type that already has one.
+`equals`, `less`, `text` or `hashValue` on a type that already has one.
 
 ## Statements
 
@@ -837,10 +868,10 @@ passes the failure of either to the caller.
 `Hashable` as well as `Equatable`:
 
 ```
-trait Hashable { fn hash(self): I64 }
+trait Hashable { let .hashValue: I64 }
 ```
 
-Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
+Equal keys must have equal `hashValue`s. `Int64`, `Bool` and `Bytes` implement
 `Hashable`, and `[T]` when `T` does; `Float64` and `Float32` do not.
 
 | Written            | Type          | Does                                                        |
@@ -931,6 +962,8 @@ knows about UTF-8 or about upper and lower case.
 | `Int64::parse(s)`       | `I64?`  | the integer that `s` is; a function of `Int64`, not `Bytes` |
 | `x.hex()`               | `Bytes` | the `Float64` `x` as hex float text; see [FloatingPoint.md](FloatingPoint.md) |
 | `x.bits()`              | `Int64` | the 64 bits of the `Float64` `x`, read as an integer |
+| `x.sqrt()` `x.abs()` `x.ceil()` `x.floor()` `x.trunc()` `x.round()` `x.roundEven()` | as `x` | of a float: the square root, the number without its sign, and the whole number above, below, toward zero and nearest; see [FloatingPoint.md](FloatingPoint.md#math) |
+| `x.min(y)` `x.max(y)` `x.copysign(y)` | as `x` | of two floats: the lesser, the greater, and `x` with the sign of `y` |
 | `x.sign`                | `Int64` | 1 or -1 for the `Float64` `x`, and 0 for `nan`; no `()` |
 | `x.exponent` `x.significand` | `Int64` | the integers with `x == sign * significand * 2^exponent`, the significand odd; see [FloatingPoint.md](FloatingPoint.md) |
 | `F64::zero` `F64::nan` `F64::infinity` | `Float64` | positive zero, not a number, and what lies above every number |

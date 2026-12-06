@@ -1,0 +1,1 @@
+err_property_trait_prop.tsugi:3:24: error: `title` must be fn(self): Bytes to implement `Named`

@@ -1,0 +1,1 @@
+err_property_old_hash.tsugi:1:22: error: `Bytes` has no function `hash`

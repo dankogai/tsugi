@@ -1,0 +1,1 @@
+err_property_twice.tsugi:4:6: error: `P` already has a function `double`

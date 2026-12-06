@@ -78,6 +78,8 @@ export type FnSig = {
   self?: boolean;
   // The last parameter takes the arguments left over, as an array.
   variadic?: boolean;
+  // A property: read as `value.name`, never called.
+  prop?: boolean;
 };
 export type TraitInfo = { name: string; short: string; methods: string[] };
 // One `extend Head<A, B>: Trait`. `args` are the impl's type parameters in
@@ -330,11 +332,25 @@ const STANDARD_FNS = [
   "eprint",
 ];
 
+// The instructions WebAssembly has for a float, of one operand and of two,
+// which core.tsugi calls as `sqrt64`, `min32` and so on.
+export const MATH_ONE = ["sqrt", "abs", "ceil", "floor", "trunc", "nearest"];
+export const MATH_TWO = ["min", "max", "copysign"];
+function mathIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
+  const out: Record<string, { params: Type[]; ret: Type }> = {};
+  for (const [size, t] of [["64", FLOAT], ["32", FLOAT32]] as const) {
+    for (const op of MATH_ONE) out[op + size] = { params: [t], ret: t };
+    for (const op of MATH_TWO) out[op + size] = { params: [t, t], ret: t };
+  }
+  return out;
+}
+
 // What core.tsugi alone may call: functions of the hand-written runtime.
 const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   floatBits: { params: [FLOAT], ret: INT },
   floatBits32: { params: [FLOAT32], ret: INT },
   floatHex: { params: [FLOAT], ret: BYTES },
+  ...mathIntrinsics(),
   readFd: { params: [INT], ret: BYTES },
   readSome: { params: [INT], ret: BYTES },
   readError: { params: [], ret: INT },
@@ -603,6 +619,7 @@ export function check(program: Program): Info {
         method: { trait: d.name, short: m.name },
         self: m.self,
         variadic: m.params.at(-1)?.variadic,
+        prop: m.prop,
       });
       info.traits.get(d.name)!.methods.push(m.name);
     }
@@ -722,8 +739,17 @@ export function check(program: Program): Info {
         if (
           !unify({ k: "fn", params, ret }, want) ||
           (m.self === true) !== (wanted.self === true) ||
-          (m.params.at(-1)?.variadic === true) !== (wanted.variadic === true)
+          (m.params.at(-1)?.variadic === true) !==
+            (wanted.variadic === true) ||
+          (m.prop === true) !== (wanted.prop === true)
         ) {
+          if (wanted.prop) {
+            fail(
+              m.pos,
+              "`" + m.short + "` must be let ." + m.short + ": " +
+                showType(want.ret) + " to implement `" + d.trait.name + "`",
+            );
+          }
           const all = want.params.map(showType);
           const last = want.params.at(-1);
           if (wanted.variadic && last?.k === "array") {
@@ -749,6 +775,7 @@ export function check(program: Program): Info {
         ret,
         self: m.self,
         variadic: m.params.at(-1)?.variadic,
+        prop: m.prop,
       });
       program.fns.push(m);
     }
@@ -1201,6 +1228,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return head + "::" + m;
   }
 
+  // Whether `m` of a value of type `t` is a property.
+  function isProperty(t: Type, m: string): boolean {
+    if (t.k === "param") {
+      const i = sig.tparams.indexOf(t.name);
+      for (const trait of i >= 0 ? sig.bounds[i] : []) {
+        const f = info.fns.get(trait + "::" + m);
+        if (f?.self) return f.prop === true;
+      }
+      return false;
+    }
+    const head = typeHead(t);
+    return head !== undefined && info.fns.get(head + "::" + m)?.prop === true;
+  }
+
   // How many arguments the function `m` of a value of type `t` takes after
   // the value itself, or -1 if the type has no such function.
   function methodArity(t: Type, m: string): number {
@@ -1527,6 +1568,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         const adt = t.k === "adt" ? info.adts.get(t.name) : undefined;
         const n = methodArity(t, e.name);
+        if (
+          isProperty(t, e.name) &&
+          !adt?.fields?.some((f) => f.name === e.name)
+        ) {
+          // A property is its function, called on the value.
+          const callee: Expr = { ...e };
+          Object.assign(e, { k: "call", callee, args: [], reads: true });
+          return exprInner(e, hint, drop);
+        }
         if (n >= 0 && !adt?.fields?.some((f) => f.name === e.name)) {
           return boundFn(e, e.e, e.name, e.namePos, n, hint);
         }
@@ -1644,11 +1694,18 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // Unless it is a record's field holding a function, the name
           // after the dot is a function of the value's type, and the value
           // its first argument.
-          unknownBase(callee.e);
+          // The value of a property has been looked at already.
+          if (!e.reads) unknownBase(callee.e);
           const t = prune(expr(callee.e));
           const adt = t.k === "adt" ? info.adts.get(t.name) : undefined;
           if (!adt?.fields?.some((f) => f.name === callee.name)) {
             name = method(t, callee.name, callee.namePos);
+            if (isProperty(t, callee.name) && !e.reads) {
+              fail(
+                callee.namePos,
+                "`" + callee.name + "` is a property: read it without `()`",
+              );
+            }
             skip = 1;
             e.args = [callee.e, ...e.args];
             e.callee = { k: "var", pos: callee.namePos, name: callee.name };
@@ -2488,7 +2545,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               "`" + COUNT + "` cannot be assigned to; use `push` and `pop`",
             );
           }
-          if (isFloat(base) && FLOAT_PARTS.includes(target.name)) {
+          const stored = base.k === "adt" &&
+            info.adts.get(base.name)?.fields?.some((f) =>
+              f.name === target.name
+            );
+          if (
+            (isFloat(base) && FLOAT_PARTS.includes(target.name)) ||
+            (!stored && isProperty(base, target.name))
+          ) {
             fail(target.namePos, "`" + target.name + "` cannot be assigned to");
           }
           if (base.k === "adt" && isTupleName(base.name)) {

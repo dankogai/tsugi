@@ -1,0 +1,4 @@
+fn main() {
+  let x: F32 = 2.0
+  say(x.min(F64::pi))
+}

@@ -1,0 +1,4 @@
+trait Named { fn title(self): Bytes }
+struct P { x: I64 }
+extend P: Named { let .title: Bytes { "p" } }
+fn main() { }

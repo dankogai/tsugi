@@ -1,0 +1,1 @@
+err_property_lacks.tsugi:2:1: error: this extension lacks `hashValue`, which `Hashable` asks for

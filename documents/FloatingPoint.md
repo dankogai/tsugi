@@ -102,6 +102,65 @@ false
   define one of these names again.
 - `-F64::zero` is the negative zero, said outright.
 
+### Math
+
+```tsugi
+fn hypot(a: F64, b: F64): F64 { (a * a + b * b).sqrt() }
+
+fn main() {
+  say(2.0.sqrt())
+  say(hypot(3.0, 4.0))
+  say((-2.5).abs())
+  say(2.5.ceil())
+  say(2.5.floor())
+  say((-2.5).trunc())
+  say(2.5.round())
+  say(2.5.roundEven())
+  say(1.5.min(2.5))
+  say(1.5.max(2.5))
+  say(3.0.copysign(-1.0))
+  say((-1.0).sqrt())
+}
+```
+
+```text
+1.4142135623730951
+5
+2.5
+3
+2
+-2
+3
+2
+1.5
+2.5
+-3
+nan
+```
+
+| Function        | Is                                                        |
+| --------------- | --------------------------------------------------------- |
+| `x.sqrt()`      | the square root; `nan` for a negative `x`                 |
+| `x.abs()`       | `x` without its sign                                      |
+| `x.ceil()`      | the whole number at or above `x`                          |
+| `x.floor()`     | the whole number at or below `x`                          |
+| `x.trunc()`     | the whole number toward zero: `x` without its fraction    |
+| `x.round()`     | the nearest whole number, a half going away from zero     |
+| `x.roundEven()` | the nearest whole number, a half going to the even one    |
+| `x.min(y)`      | the lesser of the two                                     |
+| `x.max(y)`      | the greater of the two                                    |
+| `x.copysign(y)` | `x` with the sign of `y`                                  |
+
+- Each is a float of the same type as `x`: `I64(x.floor())` makes an
+  integer of one.
+- All are exact, `sqrt` being the nearest float to the true root, as
+  IEEE 754 asks. They are the instructions WebAssembly has.
+- `min` and `max` give `nan` if either is `nan`, and take `-0.0` as less
+  than `0.0`.
+- A negative literal needs parentheses, since `-2.5.abs()` is
+  `-(2.5.abs())`.
+- There is no `exp`, `log`, `sin` or `pow` yet.
+
 ### Identical: `===`
 
 `==` is equality as IEEE 754 has it, where the two zeros are equal and
@@ -185,6 +244,8 @@ true
   exponent is 128, one more than any a `Float32` has.
 - `F32::zero`, `F32::nan`, `F32::infinity`, `F32::pi` and the rest are
   each the nearest `Float32` to the number: `F32::pi` is `3.14159274`.
+- `x.sqrt()`, `x.abs()` and the other [math functions](#math) are there
+  for a `Float32`, and give one.
 - `==`, `<` and the others, `===`, `say`, arrays, structs and tuples all
   take a `Float32` as they take a `Float64`. There is no `%`.
 

@@ -1,0 +1,1 @@
+err_float_math_mix.tsugi:3:13: error: argument 1 of `min` must be Float32, found Float64

@@ -22,6 +22,13 @@ Each standard type has a page of its own:
 | [Result.md](Result.md)               | `Result<T, E>`                               |
 | [Tuple.md](Tuple.md)                 | `(A, B)`                                     |
 
+And two pages cut across the types:
+
+| Document                     | Covers                                         |
+| ---------------------------- | ---------------------------------------------- |
+| [literals.md](literals.md)   | every way to write a value out                 |
+| [operators.md](operators.md) | every operator, its binding and its meaning    |
+
 Structs, unions, enums and functions are types a program declares; the
 tour and the reference cover them.
 

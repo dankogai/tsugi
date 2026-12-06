@@ -179,6 +179,12 @@ let intOps: [Bytes: Bytes] = [
   ">>": "i64.shr_s",
 ]
 
+// The instructions core.tsugi calls as `sqrt64`, `min32` and so on.
+let mathOps = [
+  "sqrt", "abs", "ceil", "floor", "trunc", "nearest", "min", "max",
+  "copysign",
+]
+
 let floatOps: [Bytes: Bytes] = [
   "+": "f64.add",
   "-": "f64.sub",
@@ -808,7 +814,7 @@ extend Code {
         if ast.isUnit(ty) { return "" }
         localGet("$" ++ ast.sure(local), ty)
       }
-      ast.CallExpr(callee, args, direct, targs) => {
+      ast.CallExpr(callee, args, direct, targs, _) => {
         .call(e, ty, callee, args, direct, targs)
       }
       ast.LambdaExpr(
@@ -981,6 +987,14 @@ extend Code {
     }
     if d == "bytes" {
       return "(call " ++ .em.helper(ty, "from") ++ given ++ ")"
+    }
+    if d.count > 3 {
+      // An instruction of WebAssembly's own, such as `%sqrt64`.
+      let size = d.slice(d.count - 2, d.count)
+      let op = d.slice(1, d.count - 2)
+      if (size == "64" || size == "32") && ast.has(mathOps, op) {
+        return "(f" ++ size ++ "." ++ op ++ given ++ ")"
+      }
     }
     if d == "%floatBits32" {
       return "(i64.extend_i32_u (i32.reinterpret_f32" ++ given ++ "))"

@@ -37,6 +37,8 @@ The [documents](documents/) folder has the full story:
   [Array](documents/Array.md), [Map](documents/Map.md),
   [Optional](documents/Optional.md), [Result](documents/Result.md) and
   [Tuple](documents/Tuple.md)
+- [literals](documents/literals.md) and
+  [operators](documents/operators.md): every one, by example
 - [design](documents/design.md): the decisions and their reasons
 - [stage0](documents/stage0.md): inside the bootstrap compiler
 - [roadmap](documents/roadmap.md): what is missing
@@ -176,6 +178,9 @@ and runs every golden test in `stage0/tests`.
 - `Float32` has all that `Float64` has: a float literal is one where one
   is wanted (`let x: F32 = 0.1`, `2.0 * x`), `F32(y)` and `F64(x)` convert
   between the two, and `say(x)` writes nine digits, as C's `%.9g`
+- math functions of the floats: `x.sqrt()`, `x.abs()`, `x.ceil()`,
+  `x.floor()`, `x.trunc()`, `x.round()`, `x.roundEven()`, `x.min(y)`,
+  `x.max(y)` and `x.copysign(y)`
 - `F64(text)` reads a float the way C's `strtod` does: optional white space
   and sign, then decimal (`1.5`, `.5`, `1e-3`), a hex float (`0x1.8p1`),
   `inf`/`infinity` or `nan` in any case; whatever follows the number is
@@ -205,8 +210,12 @@ and runs every golden test in `stage0/tests`.
   variables of its own, and any type can be extended, built-in ones too. A
   function whose first parameter is `self` is called on a value,
   `p.plus(q)`; one without belongs to the type, `Point::diagonal(3)`, as
-  a `let` or `var` written there does, `Point::origin`. Inside, `.x` is short
-  for `self.x` and `Self` is the type
+  a `let ::origin` or `var ::count` written there does, `Point::origin`.
+  Inside, `.x` is short for `self.x`, `::origin` for `Self::origin`, and
+  `Self` is the type
+- properties: `let .norm: I64 { .x * .x + .y * .y }` in an extension is
+  worked out at each read, `p.norm`, and cannot be assigned to. A trait
+  can ask for one: `trait Hashable { let .hashValue: I64 }`
 - `===` and `!==`, identical and not, for any type, as JavaScript's
   `Object.is`: numbers bit for bit (`F64::zero !== -F64::zero`,
   `F64::nan === F64::nan`), anything else when it is the same object
@@ -352,6 +361,6 @@ and runs every golden test in `stage0/tests`.
 - private declarations (everything in a module is visible to its importers),
   nested module paths, and importing names so they can be used unqualified
 - the shortest decimal that reads back (`0.1` rather than
-  `0.10000000000000001`); `%` and math functions such as `sqrt` on
+  `0.10000000000000001`); `%` and functions such as `exp`, `log` and `sin` on
   floats; integer types of other sizes
 - full exhaustiveness checking: nested patterns currently need a catch-all arm

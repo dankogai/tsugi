@@ -1,0 +1,251 @@
+# Range
+
+A `Range<I>` is the integers from one to another, as a value. It is a type
+of its own: a range is kept in a variable, handed to a function, walked,
+and asked what is in it.
+
+```tsugi
+let main() {
+  let upTo = 1..<5
+  let through = 1...5
+  say(upTo)
+  say(through)
+  say(upTo.array())
+  say(through.array())
+  say(through.count)
+  say(through.map { $0 * $0 })
+  for i in -1...+1 { print(i) }
+  say('')
+  let xs = [10, 20, 30, 40, 50]
+  say(xs[1..<3])
+}
+```
+
+```text
+1..<5
+1...5
+[1, 2, 3, 4]
+[1, 2, 3, 4, 5]
+5
+[1, 4, 9, 16, 25]
+-101
+[20, 30]
+```
+
+## Literals
+
+| Written           | Is                                              |
+| ----------------- | ----------------------------------------------- |
+| `first...last`    | from `first` through `last`, which is included  |
+| `first..<finish`  | from `first` up to `finish`, which is not       |
+
+- The two ends are any expressions, of one integer type. A sign is fine
+  at either: `-1...+1`, `-3 ..< -1`.
+- Spaces around the dots are as you like: `0..<n` and `0 ..< n` are the
+  same.
+- `..<` and `...` bind tighter than a comparison and looser than
+  arithmetic, so `n - 1...n + 1` is `(n - 1)...(n + 1)`, and
+  `1..<n == 1..<3` compares two ranges.
+- They do not chain: `1..<2...3` is an error.
+- Both ends are always written. There is no `...last` and no `first...`.
+
+```tsugi
+let main() {
+  let n = 3
+  say(-1...+1)
+  say((-3 ..< -1).array())
+  say((n - 1...n + 1).array())
+  say(1..<n == 1..<3)
+  say(1..<3 == 1...2)
+}
+```
+
+```text
+-1...1
+[-3, -2]
+[2, 3, 4]
+true
+false
+```
+
+The last line is `false`. Two ranges are equal when they are written
+alike: the same ends, and the same kind. `1..<3` and `1...2` hold the same
+integers and are not equal.
+
+## Integers only
+
+For the time being a range is of integers, and of nothing else:
+`1.0..<2.0` and `'a'...'z'` are errors. Any integer type will do.
+
+```tsugi
+let main() {
+  let small = U8(250)...U8(255)
+  say(small.array())
+  let signed:Range<I8> = -128...-126
+  say(signed.array())
+  let high:U8 = 3
+  say((0..<high).array())
+  say((I64::max - 1...I64::max).array())
+  say((U64::max - 2 ..< U64::max).count)
+}
+```
+
+```text
+[250, 251, 252, 253, 254, 255]
+[-128, -127, -126]
+[0, 1, 2]
+[9223372036854775806, 9223372036854775807]
+2
+```
+
+- With nothing else to go on the ends are `Int64`, as any integer literal
+  is. A literal takes the type of the other end, `0..<high`, or of what
+  the range is wanted as, `let r:Range<I8> = ...`.
+- The two ends are of the same type: `U8(1)..<I8(2)` is an error.
+- A range can reach the greatest integer of its type. `250...255` of
+  `U8` is walked without ever working out 256.
+
+## What a range has
+
+| Written          | Result    | Is                                           |
+| ---------------- | --------- | -------------------------------------------- |
+| `r.lowerBound`   | `I`       | where it begins                              |
+| `r.upperBound`   | `I`       | where it ends                                |
+| `r.closed`       | `Bool`    | whether `upperBound` is in it: `...` or `..<` |
+| `r.count`        | `Int64`   | how many integers are in it                  |
+| `r.isEmpty`      | `Bool`    | whether there are none                       |
+| `r.has(x)`       | `Bool`    | whether `x` is one of them                   |
+
+```tsugi
+let main() {
+  let r = -1...+1
+  say(r.lowerBound)
+  say(r.upperBound)
+  say(r.closed)
+  say(r.count)
+  say(r.has(1))
+  say(r.has(2))
+  say((3..<3).isEmpty)
+  say((3...3).isEmpty)
+  say((5..<1).array())
+  say((5...1).count)
+}
+```
+
+```text
+-1
+1
+true
+3
+true
+false
+true
+false
+[]
+0
+```
+
+- A range whose end comes before its start is empty. Writing one is not
+  an error, and walking it does nothing.
+- `count` and `has` are worked out from the two ends, without a walk.
+- A range is `Printable`, as it is written, and `Equatable` where its
+  integers are.
+- `Range(first, last, closed)` makes one as any struct is made, which is
+  what the two literals do.
+
+## A sequence
+
+A range is a `Sequence<I>`, so it has everything
+[a sequence has](Sequence.md#what-every-sequence-has), and a `for` takes
+one.
+
+```tsugi
+let total(r:Range<I64>):I64 { r.reduce(0) { $0 + $1 } }
+
+let main() {
+  say(total(1...100))
+  say((1...10).filter { $0 % 3 == 0 })
+  say((1...3).first)
+  say((1...5).shift(2))
+  say((1...3).zip(4...6))
+  say((1...1000000).lazy.map { $0 * 2 }.prefix(3).array())
+  let countdown = 0..<3
+  for i in countdown { print(i) }
+  say('')
+  for i in U8(254)...U8(255) { print(i) }
+  say('')
+}
+```
+
+```text
+5050
+[3, 6, 9]
+some(1)
+[3, 4, 5]
+[(1, 4), (2, 5), (3, 6)]
+[2, 4, 6]
+012
+254255
+```
+
+`for i in a ..< b` with the range written there, of `Int64`, makes no
+range at all: it counts. Any other is walked as a sequence is.
+
+## A slice
+
+As an index, a range takes the elements at its places: `a[m..<n]` is a
+new array of `a[m]` up to but not `a[n]`, and `a[m...n]` includes `a[n]`.
+[`Bytes`](Bytes.md) are sliced the same way.
+
+```tsugi
+let main() {
+  let xs = [10, 20, 30, 40, 50]
+  let n = 3
+  say(xs[1..<n])
+  say(xs[1...n])
+  say(xs[n..<xs.count])
+  say(xs[2..<2])
+  let middle = 1..<4
+  say(xs[middle])
+  let text = 'hello, world'
+  say(text[0..<5])
+  say(text[7...11])
+  var ys = xs[0...1]
+  ys.push(99)
+  say(ys)
+  say(xs)
+}
+```
+
+```text
+[20, 30]
+[20, 30, 40]
+[40, 50]
+[]
+[20, 30, 40]
+hello
+world
+[10, 20, 99]
+[10, 20, 30, 40, 50]
+```
+
+- `xs[m..<n]` is `xs.slice(m, n)`: a copy, so changing it does not change
+  `xs`.
+- The range is of `Int64`, as an index is, and it may be a value as well
+  as a literal: `xs[middle]`.
+- The places must be there: `xs[m..<n]` traps unless
+  `0 <= m <= n <= xs.count`. An empty range takes an empty slice, and
+  still traps if it begins outside.
+- A slice is read and not assigned to: `xs[0..<2] = ys` is an error.
+- A [`String`](String.md) is not sliced yet, and a map is not: its
+  brackets take a key.
+
+## What a range does not have
+
+- Ends that are not integers: floats, `Byte`, `Character`.
+- One-sided ranges, `first...` and `...last`.
+- A step other than one, and a walk from the end.
+- Patterns: `match n { 1...9 => ... }`.
+- Assigning to a slice.
+
+The rules are stated in full in the [reference](reference.md#ranges).

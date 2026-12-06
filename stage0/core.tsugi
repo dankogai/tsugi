@@ -113,10 +113,13 @@ trait Numeric {
   let .abs():Self
 }
 
-// The integers: the greatest and the least of the type.
+// The integers: the greatest and the least of the type, the integer
+// `by` steps away, and how many steps away `to` is.
 trait Integer {
   let ::max:Self
   let ::min:Self
+  let .advanced(by:I64):Self
+  let .distance(to:Self):I64
 }
 
 // The integers with a sign, and those without.
@@ -151,41 +154,61 @@ extend F32:Numeric { let .abs():F32 { abs32(self) } }
 extend I8:Integer {
   let ::max = 127
   let ::min = -128
+  let .advanced(by:I64):I8 { I8(I64(self) + by) }
+  let .distance(to:I8):I64 { I64(to) - I64(self) }
 }
 extend I8:SignedInteger {}
 extend I16:Integer {
   let ::max = 32767
   let ::min = -32768
+  let .advanced(by:I64):I16 { I16(I64(self) + by) }
+  let .distance(to:I16):I64 { I64(to) - I64(self) }
 }
 extend I16:SignedInteger {}
 extend I32:Integer {
   let ::max = 2147483647
   let ::min = -2147483648
+  let .advanced(by:I64):I32 { I32(I64(self) + by) }
+  let .distance(to:I32):I64 { I64(to) - I64(self) }
 }
 extend I32:SignedInteger {}
 extend I64:Integer {
   let ::max = 9223372036854775807
   let ::min = 0 - 9223372036854775807 - 1
+  let .advanced(by:I64):I64 { self + by }
+  let .distance(to:I64):I64 { to - self }
 }
 extend I64:SignedInteger {}
 extend U8:Integer {
   let ::max = 255
   let ::min = 0
+  let .advanced(by:I64):U8 { U8(I64(self) + by) }
+  let .distance(to:U8):I64 { I64(to) - I64(self) }
 }
 extend U8:UnsignedInteger {}
 extend U16:Integer {
   let ::max = 65535
   let ::min = 0
+  let .advanced(by:I64):U16 { U16(I64(self) + by) }
+  let .distance(to:U16):I64 { I64(to) - I64(self) }
 }
 extend U16:UnsignedInteger {}
 extend U32:Integer {
   let ::max = 4294967295
   let ::min = 0
+  let .advanced(by:I64):U32 { U32(I64(self) + by) }
+  let .distance(to:U32):I64 { I64(to) - I64(self) }
 }
 extend U32:UnsignedInteger {}
 extend U64:Integer {
   let ::max = 18446744073709551615
   let ::min = 0
+  let .advanced(by:I64):U64 {
+    if by < 0 { self - U64(0 - by) } else { self + U64(by) }
+  }
+  let .distance(to:U64):I64 {
+    if self <= to { I64(to - self) } else { 0 - I64(self - to) }
+  }
 }
 extend U64:UnsignedInteger {}
 
@@ -1092,6 +1115,89 @@ extend Map<K, V>:Sequence<(key:K, value:V)> {
 }
 
 // ---- Set ----
+
+// ---- Ranges ----
+
+// The integers from `lowerBound` up to `upperBound`, which is one of them
+// if the range is `closed`: `a ..< b` is not, and `a ... b` is. One whose
+// end comes before its start is empty.
+struct Range<I> { .lowerBound:I, .upperBound:I, .closed:Bool }
+
+// `a ..< b` and `a ... b`.
+let rangeUpTo<I:Integer + Comparable>(lower:I, upper:I):Range<I> {
+  Range(lower, upper, false)
+}
+
+let rangeThrough<I:Integer + Comparable>(lower:I, upper:I):Range<I> {
+  Range(lower, upper, true)
+}
+
+extend Range<I:Integer + Comparable> {
+  let .isEmpty:Bool {
+    if .closed { .upperBound < .lowerBound } else {
+      .upperBound <= .lowerBound
+    }
+  }
+
+  // How many integers are in it.
+  let .count:I64 {
+    if .isEmpty { return 0 }
+    let n = .lowerBound.distance(to: .upperBound)
+    if .closed { n + 1 } else { n }
+  }
+
+  let .has(x:I):Bool {
+    if x < .lowerBound { return false }
+    if .closed { x <= .upperBound } else { x < .upperBound }
+  }
+}
+
+extend Range<I:Integer + Comparable>:Sequence<I> {
+  let .iterator():Iterator<I> {
+    let last = .upperBound
+    let closed = .closed
+    let at = [.lowerBound]
+    let done = [.isEmpty]
+    Iterator({
+      if done[0] { return nil }
+      let x = at[0]
+      // The step past the last is never taken: it may not exist.
+      if closed {
+        if x < last { at[0] = x.advanced(by: 1) } else { done[0] = true }
+      } else {
+        at[0] = x.advanced(by: 1)
+        if at[0] >= last { done[0] = true }
+      }
+      .some(x)
+    })
+  }
+}
+
+// Two ranges are equal when they are written alike.
+extend Range<I:Equatable>:Equatable {
+  let .equals(b:Range<I>):Bool {
+    .lowerBound == b.lowerBound && .upperBound == b.upperBound &&
+      .closed == b.closed
+  }
+}
+
+extend Range<I:Printable>:Printable {
+  let .text():Bytes {
+    let dots = if .closed { '...' } else { '..<' }
+    .lowerBound.text() ++ dots ++ .upperBound.text()
+  }
+}
+
+// `xs[r]` and `bs[r]`: the elements at the places in `r`.
+let arraySlice<T>(xs:[T], r:Range<I64>):[T] {
+  if r.isEmpty { return xs.slice(r.lowerBound, r.lowerBound) }
+  xs.slice(r.lowerBound, r.lowerBound + r.count)
+}
+
+let bytesSlice(bs:Bytes, r:Range<I64>):Bytes {
+  if r.isEmpty { return bs.slice(r.lowerBound, r.lowerBound) }
+  bs.slice(r.lowerBound, r.lowerBound + r.count)
+}
 
 // Values of one type, each at most once, in the order they were first
 // put in. They are the keys of a map.

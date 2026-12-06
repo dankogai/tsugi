@@ -1,0 +1,1 @@
+err_range_index.tsugi:3:14: error: a range of places must be of Int64, found Range<UInt8>

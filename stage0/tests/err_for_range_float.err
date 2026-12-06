@@ -1,0 +1,1 @@
+err_for_range_float.tsugi:3:12: error: a range is of integers, not of Float64

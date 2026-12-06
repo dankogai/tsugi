@@ -1,0 +1,1 @@
+err_index_float.tsugi:3:9: error: index must be Int64 or a Range of it, found Float64

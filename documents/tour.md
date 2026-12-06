@@ -289,8 +289,9 @@ rather than run.
 ## Loops
 
 `for` takes the items of an array or the bytes of a `Bytes` one at a time,
-or the integers of a range: `a ..< b` stops before `b`, and `a ... b`
-includes it. It takes the elements of a map, a set or any other
+or the integers of a [range](Range.md): `a ..< b` stops before `b`, and
+`a ... b` includes it. A range is a value too, and as an index it takes a
+slice, `xs[1 ..< 3]`. `for` takes the elements of a map, a set or any other
 [sequence](#sequences-and-sets) the same way. The loop's variable is a new `let` each time round.
 
 ```tsugi

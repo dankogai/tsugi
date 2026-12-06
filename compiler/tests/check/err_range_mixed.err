@@ -1,0 +1,1 @@
+err_range_mixed.tsugi:3:15: error: end of the range must be UInt8, found Int8

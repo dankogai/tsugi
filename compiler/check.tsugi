@@ -206,6 +206,7 @@ let standardOf(t:ast.Type):Bytes {
 
 // Operators on the bits of an Int64.
 let bitwise = ['&', '|', '~', '<<', '>>']
+let rangeName = 'core.Range'
 let setOps = ['|': 'union', '&': 'intersection', '~': 'difference']
 
 // `x.count`, how many items a Bytes or an Array holds, is read like a field:
@@ -2533,14 +2534,8 @@ extend Checker {
             .keyDuties(args[0], e.pos)
             .adtTy(name: 'core.Option', args: [args[1]])
           }
-          .arrayTy(elem) => {
-            .expect(i, .intTy, 'index')
-            elem
-          }
-          _ => {
-            .expect(i, .intTy, 'index')
-            .byteTy
-          }
+          .arrayTy(elem) => if .sliced(e, base, i, t) { t } else { elem },
+          _ => if .sliced(e, base, i, t) { t } else { .byteTy },
         }
       }
       .unaryExpr(op, operand) => {
@@ -3442,6 +3437,105 @@ extend Checker {
     .inner(e, hint, drop)
   }
 
+  // A range of integers: the work of `rangeUpTo` and `rangeThrough` in
+  // core.tsugi.
+  let .range(
+    e:ast.Expr,
+    op:Bytes,
+    l:ast.Expr,
+    r:ast.Expr,
+    hint:ast.Type?,
+  ):ast.Type {
+    let name = if op == '...' { 'rangeThrough' } else { 'rangeUpTo' }
+    let f = ast.sure(.info.fns['core.' ++ name])
+    let targs = .instantiate(f, e.pos)
+    var hinted = false
+    if let want = hint {
+      match ast.prune(want) {
+        .adtTy(n, args, _) => {
+          if n == rangeName {
+            unify(targs[0], args[0])
+            hinted = true
+            let wanted = ast.prune(targs[0])
+            let k = ast.kind(wanted)
+            if k != 'meta' && k != 'param' && !ast.isInteger(wanted) {
+              ast.fail(
+                e.pos,
+                'a range is of integers, not of ' ++ ast.showType(wanted),
+              )
+            }
+          }
+        }
+        _ => {}
+      }
+    }
+    if hinted {
+      .expect(l, targs[0], 'start of the range')
+      .expect(r, targs[0], 'end of the range')
+    } else {
+      unify(targs[0], .sides(l, r, 'end of the range'))
+    }
+    let of = ast.prune(targs[0])
+    let k = ast.kind(of)
+    if k == 'meta' {
+      unify(of, .intTy)
+    } else if !ast.isInteger(of) && k != 'param' {
+      ast.fail(e.pos, 'a range is of integers, not of ' ++ ast.showType(of))
+    }
+    e.node = .callExpr(
+      callee: variable(e.pos, name),
+      args: [l, r],
+      direct: .some('core.' ++ name),
+      targs: targs,
+    )
+    .adtTy(name: rangeName, args: [targs[0]])
+  }
+
+  // Whether the index `i` of `base[i]` is a range. `xs[a ..< b]` is the
+  // elements at those places: the work of `arraySlice` and `bytesSlice`
+  // in core.tsugi.
+  let .sliced(e:ast.Expr, base:ast.Expr, i:ast.Expr, t:ast.Type):Bool {
+    let at = ast.prune(.expr(i, .some(.intTy), false))
+    match at {
+      .adtTy(n, args, _) => {
+        if n == rangeName {
+          if !unify(args[0], .intTy) {
+            ast.fail(
+              i.pos,
+              'a range of places must be of Int64, found ' ++
+                ast.showType(at),
+            )
+          }
+          let name = match t {
+            .arrayTy => 'arraySlice',
+            _ => 'bytesSlice',
+          }
+          let f = ast.sure(.info.fns['core.' ++ name])
+          let targs = .instantiate(f, e.pos)
+          match t {
+            .arrayTy(elem) => { unify(targs[0], elem) }
+            _ => {}
+          }
+          e.node = .callExpr(
+            callee: variable(e.pos, name),
+            args: [base, i],
+            direct: .some('core.' ++ name),
+            targs: targs,
+          )
+          return true
+        }
+      }
+      _ => {}
+    }
+    if !unify(at, .intTy) {
+      ast.fail(
+        i.pos,
+        'index must be Int64 or a Range of it, found ' ++ ast.showType(at),
+      )
+    }
+    false
+  }
+
   // `Set(xs)` is the set of an array's elements: the work of `setOf` in
   // core.tsugi.
   let .setOf(
@@ -3824,6 +3918,7 @@ extend Checker {
       .expect(r, .boolTy, what)
       return .boolTy
     }
+    if op == '..<' || op == '...' { return .range(e, op, l, r, hint) }
     if op == '==' || op == '!=' {
       let t = .sides(l, r, what)
       .duties.push(Duty { forTrait: 'core.Equatable', ty: t, pos: e.pos })
@@ -4178,12 +4273,27 @@ extend Checker {
     let stmts:[ast.Stmt] = []
     var item = variable(pos, '%i')
     var limit = variable(pos, '%n')
+    var whole = iter
+    var counted = false
     if let end = to {
-      .expect(iter, .intTy, 'start of the range')
-      .expect(end, .intTy, 'end of the range')
-      stmts.push(letStmt(pos, '%i', iter, true))
-      stmts.push(letStmt(pos, '%n', end, false))
-    } else {
+      // A range of Int64 is counted through. Of another integer it is
+      // made, and walked as any sequence is.
+      let of = ast.prune(.sides(iter, end, 'end of the range'))
+      if ast.kind(of) == 'meta' { unify(of, .intTy) }
+      if ast.kind(ast.prune(of)) == 'int' {
+        counted = true
+        stmts.push(letStmt(pos, '%i', iter, true))
+        stmts.push(letStmt(pos, '%n', end, false))
+      } else {
+        let dots = if through { '...' } else { '..<' }
+        whole = ast.Expr {
+          pos: iter.pos,
+          node: .binaryExpr(op: dots, l: iter, r: end),
+        }
+      }
+    }
+    if !counted {
+      let iter = whole
       let t = ast.prune(.infer(iter))
       let k = ast.kind(t)
       if k == 'meta' {

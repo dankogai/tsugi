@@ -10,6 +10,7 @@ From loosest to tightest binding:
 | `==` `!=`                        | any `Equatable` type  | equal, not equal                      |
 | `===` `!==`                      | any type              | identical, not identical              |
 | `<` `<=` `>` `>=`                | any `Comparable` type | ordering                              |
+| `..<` `...`                      | integers              | a [range](Range.md), up to or through |
 | `+` `-`                          | numbers               | sum, difference                       |
 | `++`                             | `Bytes`, `[T]`        | one after the other                   |
 | `\|` `~`                         | `Int64`, sets         | bitwise or, exclusive or              |
@@ -283,14 +284,13 @@ Point
 
 | Mark      | Where                                                     |
 | --------- | --------------------------------------------------------- |
-| `a ..< b` | in `for i in a ..< b`: from `a` up to but not `b`         |
-| `a ... b` | in `for i in a ... b`: from `a` through `b`               |
 | `T...`    | after a parameter's or last field's type: variadic        |
 | `=>`      | between a pattern and its arm in `match`                  |
 | `T?`      | in a type: an optional `T`                                |
 | `:`       | before a type, after a label, and between a key and value |
 
-A range is part of the `for`, not a value.
+`a ..< b` and `a ... b` are operators, in the table at the top: each
+makes a [`Range`](Range.md). They do not chain, as comparisons do not.
 
 ## Lines
 

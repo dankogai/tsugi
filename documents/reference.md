@@ -828,7 +828,10 @@ fit it:
 
 ```
 trait Numeric         { let .abs():Self }
-trait Integer         { let ::max:Self; let ::min:Self }
+trait Integer         {
+  let ::max:Self; let ::min:Self
+  let .advanced(by:Int64):Self; let .distance(to:Self):Int64
+}
 trait SignedInteger   {}
 trait UnsignedInteger {}
 trait FloatingPoint {
@@ -915,6 +918,7 @@ From loosest to tightest binding:
 | `==` `!=`                   | any type with [`Equatable`](#standard-traits) | same level as the next row  |
 | `===` `!==`                 | any type                             | identical, and not; same level |
 | `<` `<=` `>` `>=`           | any type with [`Comparable`](#standard-traits) | comparisons do not chain   |
+| `..<` `...`                 | two integers of one type             | a [`Range`](#ranges); they do not chain |
 | `+` `-`                     | `Int64`, `Float64`, `Float32`        |                               |
 | `++`                        | `Bytes`, `[T]`                  | concatenation; level of `+`   |
 | `\|` `~`                    | `Int64`, or a type with `union`, `difference` | bitwise or, exclusive or; level of `+` |
@@ -987,7 +991,7 @@ however they are written.
 | `while c { body }`                     | no value; repeats while `c` holds                            |
 | `for x in xs { body }`                 | no value; `x` is each item of an `Array` or `Bytes` in turn  |
 | `for (a, b) in xs { body }`            | no value; `a` and `b` are the members of each tuple in turn  |
-| `for i in a ..< b { body }`            | no value; `i` is each `Int64` from `a` up to but not `b`     |
+| `for i in a ..< b { body }`            | no value; `i` is each integer from `a` up to but not `b`     |
 | `for i in a ... b { body }`            | the same, including `b`                                      |
 | `name: while ...` `name: for ...`      | a loop with a name                                           |
 | `break` `continue`                     | leave the innermost loop, or go on to its next turn          |
@@ -1014,8 +1018,9 @@ About loops:
   be assigned to, and a function value can capture it.
 - `for x in xs` works out `xs` once and reads `xs.count` before every turn,
   so items pushed during the loop are visited too.
-- Both ends of a range are worked out once, before the first turn. A range
-  is part of the `for`, not a value.
+- Both ends of a range are worked out once, before the first turn. A
+  [range](#ranges) of `Int64` written in the `for` is counted through,
+  and no `Range` is made; any other is walked as a sequence.
 - `for x in s` takes any [`Sequence`](#sequences) as well: a map, whose
   elements are `(key:K, value:V)`, a set, an iterator, or a type of the
   program's. It asks for `s.iterator()` once and takes what `next()`
@@ -1194,6 +1199,7 @@ Built into `Bytes` and arrays, and called on a value:
 | ---------------- | --------------------- | -------- | ----------------------------------------------------------- |
 | `x.count`        | `Bytes` or `[T]` | `Int64`  | the number of bytes or elements                             |
 | `x.slice(a, b)`  | `Bytes` or `[T]` | the same | a new sequence of elements `a` up to but not including `b`  |
+| `x[r]`           | `Bytes` or `[T]` | the same | with `r` a `Range<Int64>`: `x.slice(a, b)` for `a ..< b`, and `x.slice(a, b + 1)` for `a ... b` |
 | `xs.push(x)`     | `[T]`            | nothing  | adds `x` at the end of `xs`                                 |
 | `xs.pop()`       | `[T]`            | `T`      | removes the last element of `xs` and returns it             |
 
@@ -1235,7 +1241,8 @@ trait Sequence<Element> { let .iterator():Iterator<Element> }
 
 `it.next()` calls `step`: the next element, or `nil` when none is left.
 `[T]` is a `Sequence<T>`, `[K:V]` a `Sequence<(key:K, value:V)>` in the
-order its keys were first set, `Set<T>` a `Sequence<T>`, `Bytes` a
+order its keys were first set, `Set<T>` a `Sequence<T>`, `Range<I>` a
+`Sequence<I>`, `Bytes` a
 `Sequence<Byte>`, and
 `Iterator<T>` a `Sequence<T>` of what is left of it. An
 [extension of the trait](#traits) gives every sequence:
@@ -1337,6 +1344,34 @@ where `"` and a backtick are errors:
 - `a ++ b` on a value of any type that has a function `concat` is
   `a.concat(b)`.
 - A String is not indexed: `s[n]` is an error.
+
+### Ranges
+
+```
+struct Range<I> { .lowerBound:I, .upperBound:I, .closed:Bool }
+```
+
+`a ..< b` is `Range(a, b, false)` and `a ... b` is `Range(a, b, true)`,
+where `a` and `b` are of one integer type: that of the `Range` the
+expression is wanted as, or else that of the end that is not a literal,
+or else `Int64`. Anything else at an end is an error. The operators bind
+tighter than comparisons and looser than `+`, and do not chain.
+
+| Function         | Result    | Is                                              |
+| ---------------- | --------- | ----------------------------------------------- |
+| `r.isEmpty`      | `Bool`    | `b <= a` for `a ..< b`, and `b < a` for `a ... b` |
+| `r.count`        | `Int64`   | how many integers are in it; 0 if it is empty   |
+| `r.has(x)`       | `Bool`    | whether `x` is one of them                      |
+
+- These, and `Sequence<I>`, are of a `Range<I>` where `I` is `Integer`
+  and `Comparable`. The elements are the integers from `a` up, each
+  `x.advanced(by: 1)` of the one before; none past the last is worked
+  out.
+- A `Range<I>` is `Equatable` where `I` is: equal are two with equal
+  bounds and the same `closed`. It is `Printable` where `I` is, as
+  `a..<b` or `a...b`.
+- `x[r]` on `Bytes` or an array, with `r` a `Range<Int64>`, is a
+  [slice](#built-in-functions). It is not assigned to.
 
 ### Sets
 
@@ -1501,7 +1536,7 @@ happen. There is no way to catch a trap.
 | Operation                     | Traps when                                             |
 | ----------------------------- | ------------------------------------------------------ |
 | `x[i]`, `x[i] = v`            | `i` is negative or not less than `x.count`              |
-| `x.slice(a, b)`              | not `0 <= a <= b <= x.count`                            |
+| `x.slice(a, b)`, `x[a ..< b]` | not `0 <= a <= b <= x.count`                           |
 | `array(n, f)`                 | `n` is negative or larger than 2^31 - 1                |
 | `xs.pop()`                     | `xs` is empty                                          |
 | `a / b`, `a % b` on `Int64`   | `b` is zero; for `/`, also if the quotient does not fit |

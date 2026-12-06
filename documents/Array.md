@@ -45,6 +45,7 @@ let main() {
 | `xs.push(x)`     |         | adds `x` at the end                                     |
 | `xs.pop()`       | `T`     | removes the last element and returns it                 |
 | `xs.slice(a, b)` | `[T]`   | a new array of elements `a` up to but not including `b` |
+| `xs[a ..< b]`, `xs[a ... b]` | `[T]` | the same, by a [range](Range.md#a-slice) |
 | `xs ++ ys`       | `[T]`   | a new array of the elements of both                     |
 
 - `let` does not make an array fixed: `xs` above is a `let`, and still
@@ -207,5 +208,5 @@ A variadic parameter, `xs:I64...`, is an array of the arguments given.
 | ---------------- | ------------------------------------------- |
 | `xs[i]`, `xs[i] = x` | `i` is negative or not less than `xs.count` |
 | `xs.pop()`       | `xs` is empty                               |
-| `xs.slice(a, b)` | not `0 <= a <= b <= xs.count`               |
+| `xs.slice(a, b)`, `xs[a ..< b]` | not `0 <= a <= b <= xs.count` |
 | `array(n, f)`    | `n` is negative or larger than 2³¹ - 1      |

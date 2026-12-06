@@ -112,7 +112,7 @@ many
 - `==`, `!=`, `<`, `<=`, `>` and `>=` are the machine's own. `===` on
   integers is the same as `==`.
 - `for i in a ..< b` counts from `a` up to but not `b`, and `a ... b`
-  includes `b`.
+  includes `b`. Each is a [`Range`](Range.md), a value of its own.
 - An integer literal, with or without `-`, is a pattern. A `match` on an
   integer needs a catch-all arm.
 - An `Int64` is `Hashable`, so it can be the key of a [map](Map.md).
@@ -227,7 +227,8 @@ true
 - A `U64` divides, compares and shifts to the right without a sign.
 - All are `Equatable`, `Comparable`, `Hashable` and `Printable`, and an
   integer pattern in `match` matches any of them.
-- An index, a count and the ends of a range are always `Int64`.
+- An index and a count are always `Int64`. The ends of a
+  [range](Range.md) are of any integer type, both of the same one.
 - `U8` has `n.byte`, the [`Byte`](Bytes.md#byte) with that number.
 
 ## Greatest, least and without a sign
@@ -256,7 +257,10 @@ let main() {
 
 - Every integer type is an [`Integer`](trait.md#the-number-traits), with
   `T::max` and `T::min`, the greatest and the least value it holds, and a
-  `SignedInteger` or an `UnsignedInteger`.
+  `SignedInteger` or an `UnsignedInteger`. It has `x.advanced(by: n)`,
+  the integer `n` steps on, and `x.distance(to: y)`, how many steps away
+  `y` is, an `Int64`: what a [range](Range.md) is walked and counted
+  with.
 - Every number is a `Numeric`, with `x.abs()`, the number without its
   sign. The least value of a signed type has no positive, and stays.
 

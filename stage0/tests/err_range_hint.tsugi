@@ -1,0 +1,5 @@
+let main() {
+  var a = [1, 2, 3]
+  let r:Range<F64> = 1...2
+  say(a)
+}

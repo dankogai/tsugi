@@ -211,6 +211,7 @@ const BUILTIN_METHODS = ["slice", "push", "pop"];
 
 // Operators on the bits of an Int64.
 const BITWISE = ["&", "|", "~", "<<", ">>"];
+const RANGE = "core.Range";
 // On anything but integers `a | b` is `a.union(b)`, and so on: a set's,
 // or those of a type of the program's.
 const SET_OPS: Record<string, string> = {
@@ -2796,7 +2797,36 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           keyDuties(t.args[0], e.pos);
           return { k: "adt", name: "core.Option", args: [t.args[1]] };
         }
-        expect(e.i, INT, "index");
+        const at = prune(expr(e.i, INT));
+        if (at.k === "adt" && at.name === RANGE) {
+          // `xs[a ..< b]` is the elements at those places: the work of
+          // `arraySlice` and `bytesSlice` in core.tsugi.
+          if (!unify(at.args[0], INT)) {
+            fail(
+              e.i.pos,
+              "a range of places must be of Int64, found " + showType(at),
+            );
+          }
+          const name = t.k === "array" ? "arraySlice" : "bytesSlice";
+          const f = info.fns.get("core." + name)!;
+          const targs = instantiate(f, e.pos);
+          if (t.k === "array") unify(targs[0], t.elem);
+          const args = [e.e, e.i];
+          Object.assign(e, {
+            k: "call",
+            callee: { k: "var", pos: e.pos, name },
+            args,
+            direct: "core." + name,
+            targs,
+          });
+          return t;
+        }
+        if (!unify(at, INT)) {
+          fail(
+            e.i.pos,
+            "index must be Int64 or a Range of it, found " + showType(at),
+          );
+        }
         return t.k === "array" ? t.elem : BYTE;
       }
       case "unary":
@@ -2838,6 +2868,49 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           expect(e.l, BOOL, what);
           expect(e.r, BOOL, what);
           return BOOL;
+        }
+        if (e.op === "..<" || e.op === "...") {
+          // A range of integers: the work of `rangeUpTo` and
+          // `rangeThrough` in core.tsugi.
+          const name = e.op === "..." ? "rangeThrough" : "rangeUpTo";
+          const f = info.fns.get("core." + name)!;
+          const targs = instantiate(f, e.pos);
+          const want = hint === undefined ? undefined : prune(hint);
+          if (want !== undefined && want.k === "adt" && want.name === RANGE) {
+            unify(targs[0], want.args[0]);
+            const wanted = prune(targs[0]);
+            if (
+              wanted.k !== "meta" && wanted.k !== "param" &&
+              !isInteger(wanted)
+            ) {
+              fail(
+                e.pos,
+                "a range is of integers, not of " + showType(wanted),
+              );
+            }
+            expect(e.l, targs[0], "start of the range");
+            expect(e.r, targs[0], "end of the range");
+          } else {
+            const t = sides(e.l, e.r, "end of the range");
+            unify(targs[0], t);
+          }
+          const of = prune(targs[0]);
+          if (of.k === "meta") unify(of, INT);
+          else if (!isInteger(of) && of.k !== "param") {
+            fail(
+              e.pos,
+              "a range is of integers, not of " + showType(of),
+            );
+          }
+          const args = [e.l, e.r];
+          Object.assign(e, {
+            k: "call",
+            callee: { k: "var", pos: e.pos, name },
+            args,
+            direct: "core." + name,
+            targs,
+          });
+          return { k: "adt", name: RANGE, args: [targs[0]] };
         }
         if (e.op === "==" || e.op === "!=") {
           const l = sides(e.l, e.r, what);
@@ -3120,8 +3193,22 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         let item: Expr;
         let limit: Expr;
         if (e.to !== undefined) {
-          expect(e.iter, INT, "start of the range");
-          expect(e.to, INT, "end of the range");
+          // A range of Int64 is counted through. Of another integer it
+          // is made, and walked as any sequence is.
+          const of = prune(sides(e.iter, e.to, "end of the range"));
+          if (of.k === "meta") unify(of, INT);
+          if (prune(of).k !== "int") {
+            e.iter = {
+              k: "binary",
+              pos: e.iter.pos,
+              op: e.through ? "..." : "..<",
+              l: e.iter,
+              r: e.to,
+            };
+            e.to = undefined;
+          }
+        }
+        if (e.to !== undefined) {
           stmts.push({ k: "let", pos, name: "%i", init: e.iter, mut: true });
           stmts.push({ k: "let", pos, name: "%n", init: e.to, mut: false });
           item = name("%i");

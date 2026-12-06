@@ -1,0 +1,5 @@
+let main() {
+  var a = [1, 2, 3]
+  say(U8(1)..<I8(2))
+  say(a)
+}

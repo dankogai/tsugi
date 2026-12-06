@@ -38,7 +38,8 @@ tab	here, quote ", byte A
 - `s[i]` is the `Byte` at `i`, counted from zero. `s[i] = v` stores
   one.
 - `s.slice(a, b)` is a new `Bytes` of the bytes from `a` up to but not
-  including `b`.
+  including `b`, and so is `s[a ..< b]`, with a
+  [range](Range.md#a-slice); `s[a ... b]` includes `b`.
 - `a ++ b` joins two into a new one, and `a ++= b` is `a = a ++ b`.
 - `bytes(xs)` makes one of a `[Byte]`.
 - `for b in s` gives each byte in turn. `Bytes` is a
@@ -268,4 +269,4 @@ true
 | --------------- | ------------------------------------------ |
 | `s[i]`          | `i` is negative or not less than `s.count` |
 | `s[i] = v`      | the same                                   |
-| `s.slice(a, b)` | not `0 <= a <= b <= s.count`               |
+| `s.slice(a, b)`, `s[a ..< b]` | not `0 <= a <= b <= s.count` |

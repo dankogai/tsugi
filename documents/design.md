@@ -379,6 +379,8 @@ round-trip its own numbers cannot be trusted with them. See
   answer `count` and brackets because the compiler knows the three of them;
   a trait that says what they have in common comes after self-hosting.
   Until then `for` knows arrays, `Bytes` and ranges of integers itself.
+  (That trait is `Sequence` now, and a range is a value: a `Range`, which
+  is one. `for` still counts through a range written in it.)
 
 ## Mutation is explicit and local
 

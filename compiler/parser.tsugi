@@ -9,11 +9,25 @@ let levels = [
   ['||'],
   ['&&'],
   ['==', '!=', '===', '!==', '<', '<=', '>', '>='],
+  ['..<', '...'],
   ['+', '-', '++', '|', '~'],
   ['*', '/', '%', '&'],
   ['<<', '>>'],
 ]
 let comparison = 3
+let rangeLevel = 4
+
+// What a `for` loops over. A range written there is taken apart, so that
+// the loop can count without making one.
+let ranged(e:ast.Expr):(ast.Expr, ast.Expr?, Bool) {
+  match e.node {
+    .binaryExpr(op, l, r) => {
+      if op == '..<' || op == '...' { return (l, .some(r), op == '...') }
+    }
+    _ => {}
+  }
+  (e, nil, false)
+}
 let compound = [
   '+=', '-=', '*=', '/=', '%=', '++=', '&=', '|=', '~=', '<<=', '>>=',
 ]
@@ -1617,7 +1631,7 @@ extend Parser {
       }
       let r = .binary(level + 1)
       l = expression(t.pos, .binaryExpr(op: text, l: l, r: r))
-      if level == comparison { break }
+      if level == comparison || level == rangeLevel { break }
     }
     if .isOp('^') {
       ast.fail(
@@ -1866,13 +1880,7 @@ extend Parser {
       let name = '%t' ++ .temps.text()
       .temps += 1
       .kw('in')
-      let iter = .plain()
-      let through = .isOp('...')
-      let to = if .accept('..<') || .accept('...') {
-        Option.some(.plain())
-      } else {
-        nil
-      }
+      let (iter, to, through) = ranged(.plain())
       let body = .block()
       let first:[ast.Stmt] = []
       let each = expression(members.pos, .varExpr(name: name))
@@ -1897,13 +1905,7 @@ extend Parser {
       .i += 1
       let name = .expect(.lower, 'a variable name')
       .kw('in')
-      let iter = .plain()
-      let through = .isOp('...')
-      let to = if .accept('..<') || .accept('...') {
-        Option.some(.plain())
-      } else {
-        nil
-      }
+      let (iter, to, through) = ranged(.plain())
       return expression(pos, .forExpr(
         name: name.text,
         namePos: name.pos,

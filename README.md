@@ -34,7 +34,8 @@ The [documents](documents/) folder has the full story:
   [Bool](documents/Bool.md), [Bytes](documents/Bytes.md),
   [String](documents/String.md),
   [Array](documents/Array.md), [Map](documents/Map.md),
-  [Set](documents/Set.md), [Sequence](documents/Sequence.md),
+  [Set](documents/Set.md), [Range](documents/Range.md),
+  [Sequence](documents/Sequence.md),
   [Optional](documents/Optional.md), [Result](documents/Result.md) and
   [Tuple](documents/Tuple.md)
 - [types](documents/type.md), and what a program declares:
@@ -231,7 +232,13 @@ and runs every golden test in `stage0/tests`.
   were first set, and may be of any type with the standard traits `Hashable`
   and `Equatable`: integers, `Bool`, `Bytes`, arrays of those, or your own
 - on both `Bytes` and arrays: `x.count`, `x[i]` (a `Byte` for
-  `Bytes`), `x.slice(from, to)` and `a ++ b`. A bad index or range traps
+  `Bytes`), `x.slice(from, to)`, which is also `x[from ..< to]`, and
+  `a ++ b`. A bad index or range traps
+- `Range<I>`, the integers from one to another, as a value:
+  `first ... last` includes `last` and `first ..< finish` stops before
+  `finish`, of any integer type and with any sign, `-1 ... +1`. A range
+  is a `Sequence`, with `count` and `has(x)`, and as an index it takes a
+  slice, `xs[m ..< n]`
 - `array(n) { i in ... }` builds an array from its indices, and
   `bytes(xs)` turns a `[Byte]` into `Bytes`
 - functions of a type: `let Point.plus(q:Point):Point { ... }` gives a
@@ -300,7 +307,8 @@ and runs every golden test in `stage0/tests`.
   own. Only the main file's statements, or else its `main`, run
 - `for x in xs { ... }` over an array, `Bytes`, a map
   (`for (k, v) in m`), a set or any other `Sequence`, and over integers
-  with `for i in 0 ..< n` (or `0 ... n` to include `n`);
+  with `for i in 0 ..< n` (or `0 ... n` to include `n`), a
+  [range](documents/Range.md) like any other;
   `while cond { ... }`;
   `break` and `continue`, which can name the loop they mean:
   `outer: for ... { ... break outer ... }`
@@ -430,7 +438,8 @@ and runs every golden test in `stage0/tests`.
   chosen at run time, and deriving the standard traits for structs and unions
 - `array(n, f)` and `bytes(xs)` as functions of their types
 - properties with a getter and a setter; `x.count` is built in
-- ranges as values
+- more of ranges: one-sided ones, a step, floats, and ranges as
+  patterns
 - a local `var` inside a function value: closures capture by value, so a
   `var` has to be copied into a `let` before a closure can use it (a
   top-level `var` has no such limit)

@@ -377,7 +377,7 @@ Five more traits say what kind of number a type is.
 | Trait             | Types                               | Asks for                      |
 | ----------------- | ----------------------------------- | ----------------------------- |
 | `Numeric`         | every integer and float type        | `x.abs()`                     |
-| `Integer`         | `I8` to `I64`, `U8` to `U64`        | `T::max`, `T::min`            |
+| `Integer`         | `I8` to `I64`, `U8` to `U64`        | `T::max`, `T::min`, `x.advanced(by: n)`, `x.distance(to: y)` |
 | `SignedInteger`   | `I8`, `I16`, `I32`, `I64`           | nothing                       |
 | `UnsignedInteger` | `U8`, `U16`, `U32`, `U64`           | nothing                       |
 | `FloatingPoint`   | `F64`, `F32`                        | `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`, `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude`, `T::ulpOfOne` |

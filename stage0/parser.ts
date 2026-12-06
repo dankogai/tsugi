@@ -35,11 +35,13 @@ const LEVELS = [
   ["||"],
   ["&&"],
   ["==", "!=", "===", "!==", "<", "<=", ">", ">="],
+  ["..<", "..."],
   ["+", "-", "++", "|", "~"],
   ["*", "/", "%", "&"],
   ["<<", ">>"],
 ];
 const COMPARISON = 3;
+const RANGE = 4;
 const COMPOUND = [
   "+=",
   "-=",
@@ -1342,6 +1344,15 @@ export function parse(toks: Tok[], modName: string): Program {
     return { k: "ctor", pos: p.pos, name: "some", args: [p], std: true };
   }
 
+  // What a `for` loops over. A range written there is taken apart, so
+  // that the loop can count without making one.
+  function ranged(e: Expr): { iter: Expr; to?: Expr; through: boolean } {
+    if (e.k === "binary" && (e.op === "..<" || e.op === "...")) {
+      return { iter: e.l, to: e.r, through: e.op === "..." };
+    }
+    return { iter: e, to: undefined, through: false };
+  }
+
   function binary(level: number): Expr {
     if (level === LEVELS.length) return unary();
     let l = binary(level + 1);
@@ -1373,7 +1384,7 @@ export function parse(toks: Tok[], modName: string): Program {
       }
       const r = binary(level + 1);
       l = { k: "binary", pos: t.pos, op: text, l, r };
-      if (level === COMPARISON) break;
+      if (level === COMPARISON || level === RANGE) break;
     }
     if (at("op", "^")) {
       fail(
@@ -1724,9 +1735,7 @@ export function parse(toks: Tok[], modName: string): Program {
       const members = names();
       const name = "%t" + temps++;
       expect("kw", "in", "`in`");
-      const iter = plain();
-      const through = at("op", "...");
-      const to = accept("..<") || accept("...") ? plain() : undefined;
+      const { iter, to, through } = ranged(plain());
       const body = block();
       const first: Stmt[] = [];
       const each: Expr = { k: "var", pos: members.pos, name };
@@ -1739,9 +1748,7 @@ export function parse(toks: Tok[], modName: string): Program {
       i++;
       const name = expect("lower", undefined, "a variable name");
       expect("kw", "in", "`in`");
-      const iter = plain();
-      const through = at("op", "...");
-      const to = accept("..<") || accept("...") ? plain() : undefined;
+      const { iter, to, through } = ranged(plain());
       return {
         k: "for",
         pos,

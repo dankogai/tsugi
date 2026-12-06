@@ -181,6 +181,11 @@ export type Expr =
     // bits: the IEEE 754 binary64 pattern, as a signed decimal integer
     | { k: "float"; bits: string }
     | { k: "str"; value: string }
+    // A type written where a value is expected, which only `.name` may
+    // follow: `Pair<Bytes, I64>`, a name with its arguments, and `e?`, the
+    // Option of the type that `e` is.
+    | { k: "type"; t: TypeExpr }
+    | { k: "optional"; e: Expr }
     // `Type.name`, made by the checker: the name of the type `of`, which
     // inside a generic function may be one of its type parameters.
     | { k: "typename"; of: Type }

@@ -562,6 +562,9 @@ export function emit(program: Program, info: Info): string {
           return stringLit(showType(subst(e.of, w.env)));
         case "static":
           throw new Error("the checker replaces `Type::name`");
+        case "type":
+        case "optional":
+          throw new Error("the checker replaces a type");
         case "for":
           throw new Error("the checker replaces `for`");
         case "try":

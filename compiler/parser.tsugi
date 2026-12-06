@@ -199,6 +199,67 @@ extend Parser {
     items
   }
 
+  fn opAt(self, j: I64, text: Bytes): Bool {
+    .toks[j].kind == lexer.Op && .toks[j].text == text
+  }
+
+  // After a list of types from the bracket at `j` to its `close`, or -1.
+  fn typesEnd(self, from: I64, close: Bytes): I64 {
+    var j = from + 1
+    while !.opAt(j, close) {
+      j = .typeEnd(j)
+      if j < 0 { return -1 }
+      if !.opAt(j, ",") { break }
+      j += 1
+    }
+    if .opAt(j, close) { j + 1 } else { -1 }
+  }
+
+  // Where the type that starts at token `from` ends, or -1 if none starts
+  // there. It looks without reading: an expression may begin as a type
+  // does, `Pair<Bytes, I64>.name`, or as a comparison does, `a < b`.
+  fn typeEnd(self, from: I64): I64 {
+    var j = from
+    if .opAt(j, "[") {
+      j = .typeEnd(j + 1)
+      if j >= 0 && .opAt(j, ":") { j = .typeEnd(j + 1) }
+      if j < 0 || !.opAt(j, "]") { return -1 }
+      j += 1
+    } else if .opAt(j, "(") {
+      j = .typeEnd(j + 1)
+      if j < 0 || !.opAt(j, ")") { return -1 }
+      j += 1
+    } else if .toks[j].kind == lexer.Kw && .toks[j].text == "fn" {
+      if !.opAt(j + 1, "(") { return -1 }
+      j = .typesEnd(j + 1, ")")
+      if j >= 0 && .opAt(j, ":") { j = .typeEnd(j + 1) }
+      if j < 0 { return -1 }
+    } else {
+      if .toks[j].kind == lexer.Lower && .opAt(j + 1, ".") &&
+        .toks[j + 2].kind == lexer.Upper {
+        j += 2
+      }
+      if .toks[j].kind != lexer.Upper { return -1 }
+      j += 1
+      if .opAt(j, "<") {
+        j = .typesEnd(j, ">")
+        if j < 0 { return -1 }
+      }
+    }
+    while .opAt(j, "?") || .opAt(j, "??") { j += 1 }
+    j
+  }
+
+  // Whether the `<` here opens the arguments of a type: they must be
+  // types, and what follows their `>` must be something that cannot
+  // follow a comparison.
+  fn atTypeArgs(self): Bool {
+    if !.isOp("<") { return false }
+    let end = .typeEnd(.i - 1)
+    end >= 0 && .toks[end].kind == lexer.Op &&
+      lexer.has([".", "]", ":", ",", ")"], .toks[end].text)
+  }
+
   // A type, and after it any number of `?`: `T?` is `Option<T>`.
   fn typeExpr(self): ast.TypeExpr {
     var t = .typeAtom()
@@ -705,8 +766,12 @@ extend Parser {
     if blockLike(e) && !wrapped { return e }
     // At the start of a line each of these begins something new: a
     // parenthesized expression, an array, or `.name` for `self.name`.
-    while (.isOp("(") || .isOp("[") || .isOp(".")) && !.fresh() {
-      if .accept(".") {
+    while (.isOp("(") || .isOp("[") || .isOp(".") || .isOp("?")) &&
+      !.fresh() {
+      // `T?` is a type: the Option of the type before it.
+      if .accept("?") {
+        e = expression(e.pos, ast.OptionalExpr(e: e))
+      } else if .accept(".") {
         let f = .expect(lexer.Lower, "a field name")
         e = expression(e.pos, ast.FieldExpr(e: e, name: f.text, namePos: f.pos))
       } else if .isOp("(") {
@@ -869,8 +934,14 @@ extend Parser {
   // What begins with the name of a type or constructor, which may have its
   // module before it: `Type::name`, a struct, or a constructor.
   fn named(self, pos: ast.Pos): ast.Expr {
+    let start = .i
     let q = .qualifier()
     let name = .next().text
+    // `Name<A, B>` is a type, with its arguments.
+    if .atTypeArgs() {
+      .i = start
+      return expression(pos, ast.WrittenType(t: .typeAtom()))
+    }
     if .accept("::") {
       let member = .expect(lexer.Lower, "a name after `::`")
       return expression(pos, ast.StaticExpr(

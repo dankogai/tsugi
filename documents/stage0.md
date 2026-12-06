@@ -196,10 +196,15 @@ are resolved: `resolveType` gives the type it stands for, worked out once
 all types have their names and parameters, with the arguments it is given
 put in place of its own parameters, and nothing after the checker
 knows the alias was there. `Type.name` is written as a field of a value,
-so the parser needs no notion of a type in an expression: the checker
-looks at what stands before `.name`, and if that is the name of a type,
-or `[T]` or `[K: V]` of such, it reads it as a type and leaves a
-`typename` node holding it. The emitter writes the name out as a string
+and for a bare name, `[T]` and `[K: V]` the parser sees nothing but a
+constructor, an array and a map. It knows two forms as types: a name
+followed by `<`, if looking ahead finds types up to the `>` and then a
+token that cannot follow a comparison, which it reads with the parser for
+types into a `type` node; and a `?` after any expression, an `optional`
+node. The checker looks at what stands before `.name`, and if that is one
+of these, or the name of a type, or `[T]` or `[K: V]` of such, it reads
+it as a type and leaves a `typename` node holding it. A `type` or
+`optional` node met anywhere else is an error. The emitter writes the name out as a string
 literal for each copy of a generic function, after putting the copy's
 types in place of its parameters.
 

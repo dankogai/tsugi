@@ -149,6 +149,9 @@ let bitwise = ["&", "|", "^", "<<", ">>"]
 // it is kept, not worked out.
 let count = "count"
 let noString = "there is no `String` type yet; use `Bytes`"
+let notValue = "this is a type, not a value: only its `.name` can be asked for"
+let notOptional = "`?` makes a type of a type, and this is a value; to " ++
+  "give a default use `??`"
 let intMax = "9223372036854775807"
 
 var metaCount = 0
@@ -1579,6 +1582,11 @@ extend Checker {
       ast.FloatExpr => ast.FloatTy,
       ast.StrExpr => ast.BytesTy,
       ast.TypeNameExpr => ast.BytesTy,
+      ast.OptionalExpr => {
+        if !present(.typeWritten(e)) { ast.fail(e.pos, notOptional) }
+        ast.failAs(e.pos, notValue)
+      }
+      ast.WrittenType => ast.failAs(e.pos, notValue),
       ast.VarExpr(name: name) => .varExpr(e, name),
       ast.FieldExpr(e: base, name: name, namePos: namePos) => {
         .fieldExpr(e, base, name, namePos, hint)
@@ -1784,6 +1792,11 @@ extend Checker {
   fn typeWritten(self, e: ast.Expr): ast.TypeExpr? {
     let pos = e.pos
     match e.node {
+      ast.WrittenType(t) => Some(t),
+      ast.OptionalExpr(of) => {
+        let inner = .typeWritten(of) ?? ast.failAs(e.pos, notOptional)
+        Some(ast.NamedType(pos: pos, name: "Option", args: [inner], std: true))
+      }
       ast.ArrayExpr(elems) => {
         if elems.count != 1 { return None }
         let elem = try .typeWritten(elems[0])

@@ -110,6 +110,11 @@ export function implKey(trait: string, head: string): string {
   return trait + " for " + head;
 }
 
+const NOT_VALUE =
+  "this is a type, not a value: only its `.name` can be asked for";
+const NOT_OPTIONAL =
+  "`?` makes a type of a type, and this is a value; to give a default " +
+  "use `??`";
 // What `Self` means in the signature or body being checked, if anything.
 let selfType: Type | undefined = undefined;
 
@@ -1249,6 +1254,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // can.
   function typeWritten(e: Expr): TypeExpr | undefined {
     const pos = e.pos;
+    if (e.k === "type") return e.t;
+    if (e.k === "optional") {
+      const inner = typeWritten(e.e);
+      if (inner === undefined) fail(e.pos, NOT_OPTIONAL);
+      return { k: "name", pos, name: "Option", args: [inner], std: true };
+    }
     if (e.k === "array" && e.elems.length === 1) {
       const elem = typeWritten(e.elems[0]);
       if (elem === undefined) return undefined;
@@ -1336,6 +1347,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "str":
       case "typename":
         return BYTES;
+      case "optional":
+        if (typeWritten(e) === undefined) fail(e.pos, NOT_OPTIONAL);
+        return fail(e.pos, NOT_VALUE);
+      case "type":
+        return fail(e.pos, NOT_VALUE);
       case "var": {
         const b = lookup(e.name);
         if (b !== undefined) {

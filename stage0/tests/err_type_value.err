@@ -1,0 +1,1 @@
+err_type_value.tsugi:2:17: error: this is a type, not a value: only its `.name` can be asked for

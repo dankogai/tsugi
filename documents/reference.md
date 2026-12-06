@@ -101,6 +101,9 @@ variable, passed and stored like any other value; it implements
 | `Bool.name`, `Bytes.name`, `Unit.name` | `Bool`, `Bytes`, `Unit` |
 | `[I64].name`            | `[Int64]`             |
 | `[Bytes: I64].name`     | `[Bytes: Int64]`      |
+| `I64?.name`, `Option<I64>.name` | `Int64?`      |
+| `Pair<Bytes, I64>.name` | `Pair<Bytes, Int64>`  |
+| `[Pair<I64, Bool>?].name` | `[Pair<Int64, Bool>?]` |
 | `Point.name`            | `Point`               |
 | `shapes.Point.name`     | `shapes.Point`        |
 
@@ -112,9 +115,15 @@ variable, passed and stored like any other value; it implements
 - Inside a generic function, `T.name` is the name of what `T` is in that
   use of it, and `[T].name` of an array of them. `Self.name` works where
   `Self` does.
-- Only a name, `[T]` and `[K: V]` can be written before `.name`. A type
-  with arguments, a `T?` and a function type are asked by way of an alias
-  or a type parameter.
+- What is written before `.name` is a name, a name with its type
+  arguments, `[T]`, `[K: V]` or any of these followed by `?`, and the
+  arguments may be any types. A function type and a `T??` are asked by
+  way of an alias or a type parameter: `??` there is the operator.
+- A `<` after a name opens type arguments when types follow it up to a
+  `>`, and after that comes `.`, `]`, `:`, `,` or `)`; otherwise it is a
+  comparison. Nothing is lost by this, since comparisons do not chain.
+- A type written this way is not a value. Anything but `.name` after it
+  is an error, as is `?` after a value.
 - On a value, `.name` is a field or a function as before: a type is meant
   only when what is written is the name of one.
 

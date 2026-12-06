@@ -740,6 +740,8 @@ extend Code {
       ast.StaticExpr => bug("the checker replaces `Type::name`"),
       ast.ForExpr => bug("the checker replaces `for`"),
       ast.TryExpr => bug("the checker replaces `try`"),
+      ast.WrittenType => bug("the checker replaces a type"),
+      ast.OptionalExpr => bug("the checker replaces a type"),
       ast.VarExpr(
         local: local,
         function: function,

@@ -207,8 +207,12 @@ export function dump(program: Program): string {
         head(" " + e.op);
         return expr(e.e, d, "");
       case "try":
+      case "optional":
         head("");
         return expr(e.e, d, "");
+      case "type":
+        head("");
+        return type(e.t, d, "");
       case "binary":
         head(" " + e.op);
         expr(e.l, d, "");

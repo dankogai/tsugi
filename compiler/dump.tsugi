@@ -223,6 +223,14 @@ fn expr(e: ast.Expr, depth: I64, label: Bytes) {
       head(e, depth, label, "try", "")
       expr(inner, d, "")
     }
+    ast.OptionalExpr(inner) => {
+      head(e, depth, label, "optional", "")
+      expr(inner, d, "")
+    }
+    ast.WrittenType(t) => {
+      head(e, depth, label, "type", "")
+      typeExpr(t, d, "")
+    }
     ast.BinaryExpr(op, l, r) => {
       head(e, depth, label, "binary", " " ++ op)
       expr(l, d, "")

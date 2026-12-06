@@ -148,6 +148,64 @@ export function parse(toks: Tok[], modName: string): Program {
     return items;
   }
 
+  // Where the type that starts at token `j` ends, or -1 if none starts
+  // there. It looks without reading: an expression may begin as a type
+  // does, `Pair<Bytes, I64>.name`, or as a comparison does, `a < b`.
+  function typeEnd(j: number): number {
+    const isOp = (j: number, text: string) =>
+      toks[j].k === "op" && toks[j].text === text;
+    // After a list of types from the bracket at `j` to its `close`.
+    const listEnd = (j: number, close: string): number => {
+      j++;
+      while (!isOp(j, close)) {
+        j = typeEnd(j);
+        if (j < 0) return -1;
+        if (!isOp(j, ",")) break;
+        j++;
+      }
+      return isOp(j, close) ? j + 1 : -1;
+    };
+    if (isOp(j, "[")) {
+      j = typeEnd(j + 1);
+      if (j >= 0 && isOp(j, ":")) j = typeEnd(j + 1);
+      if (j < 0 || !isOp(j, "]")) return -1;
+      j++;
+    } else if (isOp(j, "(")) {
+      j = typeEnd(j + 1);
+      if (j < 0 || !isOp(j, ")")) return -1;
+      j++;
+    } else if (toks[j].k === "kw" && toks[j].text === "fn") {
+      if (!isOp(j + 1, "(")) return -1;
+      j = listEnd(j + 1, ")");
+      if (j >= 0 && isOp(j, ":")) j = typeEnd(j + 1);
+      if (j < 0) return -1;
+    } else {
+      if (
+        toks[j].k === "lower" && isOp(j + 1, ".") && toks[j + 2].k === "upper"
+      ) {
+        j += 2;
+      }
+      if (toks[j].k !== "upper") return -1;
+      j++;
+      if (isOp(j, "<")) {
+        j = listEnd(j, ">");
+        if (j < 0) return -1;
+      }
+    }
+    while (isOp(j, "?") || isOp(j, "??")) j++;
+    return j;
+  }
+
+  // Whether the `<` here opens the arguments of a type: they must be
+  // types, and what follows their `>` must be something that cannot
+  // follow a comparison.
+  function atTypeArgs(): boolean {
+    if (!at("op", "<")) return false;
+    const end = typeEnd(i - 1);
+    return end >= 0 && toks[end].k === "op" &&
+      [".", "]", ":", ",", ")"].includes(toks[end].text);
+  }
+
   // A type, and after it any number of `?`: `T?` is `Option<T>`.
   function typeExpr(): TypeExpr {
     let t = typeAtom();
@@ -619,8 +677,13 @@ export function parse(toks: Tok[], modName: string): Program {
     if (blockLike(e) && !wrapped) return e;
     // At the start of a line each of these begins something new: a
     // parenthesized expression, an array, or `.name` for `self.name`.
-    while ((at("op", "(") || at("op", "[") || at("op", ".")) && !fresh()) {
-      if (accept(".")) {
+    while (
+      (at("op", "(") || at("op", "[") || at("op", ".") || at("op", "?")) &&
+      !fresh()
+    ) {
+      // `T?` is a type: the Option of the type before it.
+      if (accept("?")) e = { k: "optional", pos: e.pos, e };
+      else if (accept(".")) {
         const f = expect("lower", undefined, "a field name");
         e = { k: "field", pos: e.pos, e, name: f.text, namePos: f.pos };
       } else if (at("op", "(")) {
@@ -669,8 +732,14 @@ export function parse(toks: Tok[], modName: string): Program {
       return { k: "bool", pos, value: t.text === "true" };
     }
     if (t.k === "upper" || atQualified()) {
+      const start = i;
       const q = qualifier();
       const name = toks[i++].text;
+      // `Name<A, B>` is a type, with its arguments.
+      if (atTypeArgs()) {
+        i = start;
+        return { k: "type", pos, t: typeAtom() };
+      }
       if (accept("::")) {
         const member = expect("lower", undefined, "a name after `::`");
         return {

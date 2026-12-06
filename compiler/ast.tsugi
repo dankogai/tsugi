@@ -272,6 +272,11 @@ union Node {
   // The 64 bits of the number, as a decimal integer.
   FloatExpr(bits: Bytes),
   StrExpr(value: Bytes),
+  // A type written where a value is expected, which only `.name` may
+  // follow: `Pair<Bytes, I64>`, a name with its arguments, and `e?`, the
+  // Option of the type that `e` is.
+  WrittenType(t: TypeExpr),
+  OptionalExpr(e: Expr),
   // `Type.name`, made by the checker: the name of the type `of`, which
   // inside a generic function may be one of its type parameters.
   TypeNameExpr(of: Type),

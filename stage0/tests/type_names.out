@@ -1,0 +1,18 @@
+Pair<Bytes, Int64>
+Int64?
+[Int64]?
+[Int64?]
+[Pair<Bytes, Int64>]
+[Bytes: Pair<Int64, Int64>?]
+Pair<Pair<Int64, Bool>, [Bytes: Float64]>?
+Int64?
+Result<Unit, Bytes>
+Color?
+Int64?
+Pair<fn(Int64): Bool, (fn())?>
+Pair<Float64, [Float64]?> / Float64?
+true
+true
+[true, true]
+3
+18

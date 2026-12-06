@@ -1,0 +1,2 @@
+let sum(xs:I64...):I64 { xs.count }
+let main() { say(sum(xs: 1)) }

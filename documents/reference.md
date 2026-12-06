@@ -447,9 +447,9 @@ A parameter may have a default value, and a call may then leave its
 argument out: `name(1)` is `name(1, value)`.
 
 - The parameters with a default are the last ones: after one, each has
-  one. A call leaves out arguments from the end only, so with defaults
-  for `b` and `c`, `f(a, b)` leaves out `c`, and nothing leaves out `b`
-  alone.
+  one. A call that gives its arguments in order leaves them out from the
+  end, so with defaults for `b` and `c`, `f(a, b)` leaves out `c`. Given
+  by name, any may be left out: `f(a, c: 3)` leaves out `b`.
 - The value is any expression of the parameter's type. It is worked out
   at each call that leaves the argument out, before the function is
   entered, and not otherwise.
@@ -470,23 +470,44 @@ argument out: `name(1)` is `name(1, value)`.
 - A call with too few or too many arguments is an error that says how
   many the function takes: `takes 1 to 3 argument(s)`.
 
-An argument may be given a name, `f(count: 3)`, which may be a word of
-the language: `xs.prefix(while: f)`. The name says nothing about which
-parameter it is for; arguments go to parameters in order. But in a call
-on a value, `value.name(label: x)`, the name of the first argument picks
-the function: if the type has a function `nameLabel`, the label with its
-first letter in upper case after the name, that is the one called.
+```
+name(value, param: value, other: value)
+```
+
+An argument may be given by the name of its parameter, and those given
+by name may come in any order: for `let box(width:I64, height:I64)`,
+`box(height: 2, width: 1)` is `box(1, 2)`.
+
+- Arguments without a name may come first, and go to the first
+  parameters in order: `box(1, height: 2)`. The rest are by name.
+- An argument without a name after a named one, which a
+  [closure after the call](#function-values) is, goes to the first
+  parameter that has no argument yet.
+- A parameter left without an argument takes its default value, whichever
+  parameter it is; one that has none is an error, as are a name the
+  function has no parameter of, and a parameter given twice.
+- The arguments are worked out in the order of the parameters, not in
+  the order written.
+- A name may be a word of the language: `xs.prefix(while: f)`.
+- A declared function called by its name takes them: one at the top of
+  a file, of a type, of a trait, by the names the trait gives, or of an
+  extension. A function value does not, since its type has no names, and
+  neither does a variadic function, nor a built-in one but
+  [`sequence`](#built-in-functions).
+
+In a call on a value, `value.name(label: x)`, the name of the first
+argument may instead pick the function: if the type has a function
+`nameLabel`, the label with its first letter in upper case after the
+name, that is the one called, and the argument is its first.
 
 - `xs.prefix(2)` is `prefix`, and `xs.prefix(while: f)` is `prefixWhile`,
   which can also be called by that name.
 - So a type has several functions of one name by declaring
   `let .fill()`, `let .fillBy(n:I64)` and `let .fillTo(n:I64)`:
   `tank.fill()`, `tank.fill(by: 5)`, `tank.fill(to: 70)`.
-- Where the type has no such function the label means nothing, and the
-  call is of `name`.
-- It holds only for a call on a value. Of the functions called by a bare
-  name, [`sequence`](#built-in-functions) alone is told apart by its
-  labels.
+- Where the type has no such function, the name is that of a parameter
+  of `name`.
+- It holds only for a call on a value.
 
 ### The program
 

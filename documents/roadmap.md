@@ -33,9 +33,8 @@ golden tests there. What is left before stage0 can go:
 - `Hashable` for `Float64`, `Option`, sets, structs and unions without
   writing it out.
 - More of sequences: a lazy `flatMap`.
-- Arguments given by name in any order, so that any parameter with a
-  default can be left out, not only the last; and a default for a
-  parameter whose type has a trait's own parameter in it.
+- A default for a parameter whose type has a trait's own parameter in
+  it, and arguments by name for a variadic function.
 - Deriving `Equatable`, `Comparable` and `Printable` for structs and
   unions.
 - More of traits: parent traits, generic functions inside a trait, bounds

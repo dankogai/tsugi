@@ -1,0 +1,106 @@
+// Arguments given by name, in any order.
+
+let greet(name:Bytes, greeting:Bytes = 'hello', mark:Bytes = '!'):Bytes {
+  greeting ++ ', ' ++ name ++ mark
+}
+
+let box(width:I64, height:I64, depth:I64):Bytes {
+  width.text() ++ 'x' ++ height.text() ++ 'x' ++ depth.text()
+}
+
+let pair<A:Printable, B:Printable>(first:A, second:B):Bytes {
+  first.text() ++ '/' ++ second.text()
+}
+
+let countdown(var n:I64 = 3, each:(I64):Unit = { _ in }):I64 {
+  var steps = 0
+  while n > 0 {
+    each(n)
+    n -= 1
+    steps += 1
+  }
+  steps
+}
+
+let trace(label:Bytes, value:I64):I64 {
+  print(label)
+  value
+}
+
+struct Tank { .level:I64 }
+
+extend Tank {
+  let .fill(to:I64 = 100, slowly:Bool = false):Bytes {
+    .level.text() ++ '>' ++ to.text() ++ (if slowly { ' slowly' } else { '' })
+  }
+  let .fillBy(n:I64, twice:Bool = false):Bytes {
+    'by ' ++ (if twice { n * 2 } else { n }).text()
+  }
+  let ::sized(width:I64, height:I64 = 1):Tank { Tank(width * height) }
+}
+
+trait Shape {
+  let .scaled(by:I64, plus:I64):I64
+}
+
+extend I64:Shape {
+  let .scaled(by:I64, plus:I64 = 0):I64 { self * by + plus }
+}
+
+extend Shape {
+  let .grown(times:I64 = 2, then:I64 = 0):I64 { .scaled(times, then) }
+}
+
+let viaBound<S:Shape>(s:S):I64 { s.scaled(plus: 1, by: 10) }
+
+let main() {
+  // Every argument by name, in any order.
+  say(box(width: 1, height: 2, depth: 3))
+  say(box(depth: 3, width: 1, height: 2))
+  // The first ones in order, the rest by name.
+  say(box(1, depth: 3, height: 2))
+  say(box(1, 2, depth: 3))
+  say(pair(second: 'b', first: 1))
+
+  // A name reaches a default that is not the last.
+  say(greet('tsugi'))
+  say(greet('tsugi', mark: '?'))
+  say(greet(mark: '.', name: 'tsugi'))
+  say(greet(greeting: 'hi', name: 'tsugi'))
+  say(greet(name: 'tsugi', greeting: 'yo', mark: ''))
+
+  // A closure after the call takes the first parameter not yet given.
+  say(countdown(n: 2) { print($0) })
+  say(countdown(each: { print($0) }))
+  say(countdown(each: { print($0) }, n: 1))
+
+  // Arguments are worked out in the order of the parameters.
+  say(box(depth: trace('d', 3), height: trace('h', 2), width: trace('w', 1)))
+
+  // Functions of a type, and of the type itself.
+  let t = Tank(40)
+  say(t.fill())
+  say(t.fill(slowly: true))
+  say(t.fill(to: 70))
+  say(t.fill(slowly: true, to: 70))
+  say(t.fill(by: 5))
+  say(t.fill(by: 5, twice: true))
+  say(t.fillBy(twice: true, n: 6))
+  say(Tank::sized(height: 3, width: 2).level)
+  say(Tank::sized(width: 5).level)
+
+  // Of a trait, by the names the trait gives, and of its extension.
+  say((3).scaled(plus: 1, by: 2))
+  say((3).scaled(by: 2))
+  say(viaBound(3))
+  say((3).grown())
+  say((3).grown(then: 4))
+
+  // The standard library is called the same way.
+  let xs = [3, 1, 4]
+  say(xs.reduce(f: { $0 + $1 }, start: 0))
+  say(xs.prefix(n: 2))
+  say(xs.prefix(while: { $0 != 4 }))
+  say(xs.shift(n: 2))
+  say(', '.join(parts: ['a', 'b']))
+}

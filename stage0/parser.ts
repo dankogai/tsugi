@@ -1441,14 +1441,17 @@ export function parse(toks: Tok[], modName: string): Program {
         const name = f.k === "int" ? "_" + f.text : f.text;
         e = { k: "field", pos: e.pos, e, name, namePos: f.pos };
       } else if (at("op", "(")) {
-        // Only the fields of a choice have names: `.rect(w: 1, h: 2)`.
+        // An argument may be given the name of its parameter, and a
+        // choice the names of its fields: `.rect(w: 1, h: 2)`. `labels`
+        // has one for each argument up to the last named one, "" where
+        // none is written.
         const labels: string[] = [];
         const callee = e;
         const args = list("(", ")", () => {
-          const l = fieldLabel();
-          if (l !== undefined) labels.push(l);
+          labels.push(fieldLabel() ?? "");
           return expr();
         });
+        while (labels.length > 0 && labels.at(-1) === "") labels.pop();
         e = { k: "call", pos: e.pos, callee, args };
         if (labels.length > 0) e.labels = labels;
       } else {

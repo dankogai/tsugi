@@ -1,0 +1,1 @@
+err_named_value.tsugi:4:7: error: only a declared function, called by its name, takes arguments by name

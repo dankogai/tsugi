@@ -62,6 +62,9 @@ struct FnSig {
   // For each parameter, the hidden function that makes its value in a
   // call that gives none, '' if it has none; empty if none has one.
   .defaults:[Bytes] = [],
+  // The names of the parameters, by which a call may give its arguments;
+  // empty for what is built in.
+  .names:[Bytes] = [],
   // A property: read as `value.name`, never called.
   .prop:Bool = false,
 }
@@ -778,6 +781,7 @@ let check(program:ast.Program):Info {
       ret: resolveOr(info, f.mod, tparams, f.ret),
       variadic: ast.variadic(f.params),
       defaults: ast.defaults(f.params),
+      names: ast.names(f.params),
     }
   }
   // Extensions. Each function is an ordinary one under a name of its own,
@@ -1024,6 +1028,7 @@ let declareTraits(program:ast.Program, info:Info) {
         takesSelf: m.takesSelf,
         variadic: ast.variadic(m.params),
         defaults: ast.defaults(m.params),
+        names: ast.names(m.params),
         prop: m.prop,
       }
       ast.sure(info.traits[d.name]).methods.push(m.name)
@@ -1119,6 +1124,7 @@ let declareDefaults(
       takesSelf: true,
       variadic: ast.variadic(m.params),
       defaults: ast.defaults(m.params),
+      names: ast.names(m.params),
       prop: m.prop,
     }
     m.name = name
@@ -1299,6 +1305,7 @@ let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
       takesSelf: m.takesSelf,
       variadic: ast.variadic(m.params),
       defaults: ast.defaults(m.params),
+      names: ast.names(m.params),
       prop: m.prop,
     }
     program.fns.push(m)
@@ -1727,6 +1734,12 @@ extend Checker {
     )
     let ty = ast.subst(f.ret, ast.bind(f.tparams, targs))
     ast.Expr { pos: pos, node: node, ty: .some(ty) }
+  }
+
+  // A call of the hidden function that makes a default value.
+  let .made(pos:ast.Pos, name:Bytes):ast.Expr {
+    let node = ast.Node.callExpr(callee: variable(pos, name), args: [])
+    ast.Expr { pos: pos, node: node }
   }
 
   // `skip` is 1 when the first of `es` is the value a function was called
@@ -2306,7 +2319,8 @@ extend Checker {
         if reads { return }
         target = callee
         args = given
-        labels = names
+        // The fields of a choice are all named or none is.
+        labels = names.filter { $0 != '' }
       }
       _ => { return }
     }
@@ -2933,14 +2947,18 @@ extend Checker {
     reads:Bool,
   ):ast.Type {
     var name = .global(written)
+    // The names the arguments are given, one for each up to the last
+    // named one, '' where none is written.
+    var labels = match e.node {
+      .callExpr(labels: labels) => labels,
+      _ => [],
+    }
     if (name ?? '') == 'sequence' {
       // `sequence(first: x, next: f)` and `sequence(state: s, next: f)`
       // are two functions of core.tsugi, told apart by the name of the
       // first argument.
-      let names = match e.node {
-        .callExpr(labels: labels) => labels,
-        _ => [],
-      }
+      let names = labels
+      labels = []
       let first = if names.count > 0 { names[0] } else { '' }
       if given.count != 2 || (first != 'first' && first != 'state') ||
         (names.count > 1 && names[1] != 'next') {
@@ -2987,14 +3005,13 @@ extend Checker {
             // the type has one: the name of the first argument tells
             // functions of one name apart.
             var m = short
-            match e.node {
-              .callExpr(labels: labels) => {
-                if labels.count > 0 {
-                  let long = short ++ capital(labels[0])
-                  if .isFunction(t, long) { m = long }
-                }
+            if labels.count > 0 && labels[0] != '' {
+              let long = short ++ capital(labels[0])
+              if .isFunction(t, long) {
+                // The name has done its work, and is not a parameter's.
+                m = long
+                labels = [''] ++ labels.slice(1, labels.count)
               }
-              _ => {}
             }
             name = .some(.method(t, m, namePos))
             if .isProperty(t, m) && !reads {
@@ -3083,26 +3100,97 @@ extend Checker {
         shown = called.slice(at + 2, called.count)
       }
       var given = args
-      if f.defaults.count > 0 && args.count != params.count {
-        var least = 0
-        while f.defaults[least] == '' { least += 1 }
-        if args.count < least || args.count > params.count {
+      var least = params.count
+      for n in 0 ..< f.defaults.count {
+        if f.defaults[n] != '' && n < least { least = n }
+      }
+      var takes = '`' ++ shown ++ '` takes '
+      if least < params.count { takes ++= (least - skip).text() ++ ' to ' }
+      takes ++= (params.count - skip).text() ++ ' argument(s), found ' ++
+        (args.count - skip).text()
+      var byName = false
+      for l in labels {
+        if l != '' { byName = true }
+      }
+      if f.names.count > 0 && byName {
+        // Arguments given by name go to the parameters of those names,
+        // in whatever order. Those before the first name go to the first
+        // parameters, and those after the last, a closure that follows
+        // the call, to the parameters still left. What is then left takes
+        // its default value.
+        if f.variadic {
           ast.fail(
             e.pos,
-            '`' ++ shown ++ '` takes ' ++ (least - skip).text() ++ ' to ' ++
-              (params.count - skip).text() ++ ' argument(s), found ' ++
-              (args.count - skip).text(),
+            '`' ++ shown ++ '` takes any number of arguments, and none ' ++
+              'by name',
           )
         }
-        // The arguments left out take their default values, each made
-        // by a call of its hidden function.
+        let slots:[ast.Expr?] = []
+        for n in 0 ..< params.count {
+          slots.push(if n < skip { .some(args[n]) } else { nil })
+        }
+        let rest:[ast.Expr] = []
+        var named = false
+        for n in skip ..< args.count {
+          let at = n - skip
+          let label = if at < labels.count { labels[at] } else { '' }
+          let arg = args[n]
+          if label == '' {
+            if named {
+              rest.push(arg)
+            } else if n < slots.count {
+              slots[n] = .some(arg)
+            } else {
+              ast.fail(e.pos, takes)
+            }
+            continue
+          }
+          named = true
+          var to = -1
+          for k in skip ..< f.names.count {
+            if to < 0 && f.names[k] == label { to = k }
+          }
+          if to < 0 {
+            ast.fail(
+              arg.pos,
+              '`' ++ shown ++ '` has no parameter `' ++ label ++ '`',
+            )
+          }
+          if present(slots[to]) {
+            ast.fail(arg.pos, '`' ++ label ++ '` is given twice')
+          }
+          slots[to] = .some(arg)
+        }
+        for arg in rest {
+          var at = -1
+          for k in 0 ..< slots.count {
+            if at < 0 && !present(slots[k]) { at = k }
+          }
+          if at < 0 { ast.fail(e.pos, takes) }
+          slots[at] = .some(arg)
+        }
+        given = []
+        for n in 0 ..< slots.count {
+          if let arg = slots[n] {
+            given.push(arg)
+          } else if n < f.defaults.count && f.defaults[n] != '' {
+            given.push(.made(e.pos, f.defaults[n]))
+          } else {
+            ast.fail(
+              e.pos,
+              '`' ++ shown ++ '` is given no `' ++ f.names[n] ++ '`',
+            )
+          }
+        }
+      } else if f.defaults.count > 0 && args.count != params.count {
+        // The arguments left out, the last ones, take their default
+        // values.
+        if args.count < least || args.count > params.count {
+          ast.fail(e.pos, takes)
+        }
         given = args.slice(0, args.count)
         for n in args.count ..< params.count {
-          let made = ast.Node.callExpr(
-            callee: variable(e.pos, f.defaults[n]),
-            args: [],
-          )
-          given.push(ast.Expr { pos: e.pos, node: made })
+          given.push(.made(e.pos, f.defaults[n]))
         }
       }
       if f.variadic {
@@ -3126,6 +3214,15 @@ extend Checker {
     }
     // Anything else is a call through a function value.
     let t = ast.prune(.infer(callee))
+    for l in labels {
+      if l != '' {
+        ast.fail(
+          e.pos,
+          'only a declared function, called by its name, takes ' ++
+            'arguments by name',
+        )
+      }
+    }
     match t {
       .fnTy(params, ret) => {
         .args(e.pos, 'this function', args, params, 0)

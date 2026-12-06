@@ -1,2 +1,2 @@
-union S { .box(w:I64, h:I64) }
-let main() { let s = S.box(w: 1) }
+let box(width:I64, height:I64, depth:I64 = 1):I64 { width * height * depth }
+let main() { say(box(depth: 2, width: 3)) }

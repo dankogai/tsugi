@@ -447,8 +447,9 @@ some(1)
 ```
 
 - The parameters with a default come last, and arguments are left out
-  from the end: `greet('tsugi', 'hi')` leaves out `mark`, and there is no
-  way to give `mark` without `greeting`.
+  from the end: `greet('tsugi', 'hi')` leaves out `mark`. To give `mark`
+  without `greeting`, [name it](#arguments-by-name):
+  `greet('tsugi', mark: '?')`.
 - The value is worked out at each call that leaves the argument out:
   `queue()` takes a new ticket every time, and `queue(40)` takes none.
 - It sees what the top of the file sees, not the other parameters:
@@ -456,6 +457,56 @@ some(1)
 - Functions of a type have them too, as `wrap` has.
 - A closure has none, and neither has a function as a value: after
   `let g = greet`, `g` takes all three arguments.
+
+## Arguments by name
+
+An argument may be given by the name of its parameter. Named arguments
+come in any order, and the ones not given take their defaults.
+
+```tsugi
+let box(width:I64, height:I64, depth:I64 = 1):Bytes {
+  width.text() ++ 'x' ++ height.text() ++ 'x' ++ depth.text()
+}
+
+let greet(name:Bytes, greeting:Bytes = 'hello', mark:Bytes = '!'):Bytes {
+  greeting ++ ', ' ++ name ++ mark
+}
+
+let repeat(times:I64 = 2, each:(I64):Unit = { _ in }) {
+  for i in 0 ..< times { each(i) }
+}
+
+let main() {
+  say(box(width: 1, height: 2))
+  say(box(depth: 3, height: 2, width: 1))
+  say(box(1, depth: 3, height: 2))
+  say(greet('tsugi', mark: '?'))
+  say(greet(greeting: 'hi', name: 'tsugi'))
+  repeat(times: 3) { print($0) }
+  say('')
+}
+```
+
+```text
+1x2x1
+1x2x3
+1x2x3
+hello, tsugi?
+hi, tsugi!
+012
+```
+
+- Arguments without a name come first and go to the first parameters;
+  after the first name, the rest are named. A closure after the call
+  goes to the first parameter not yet given: `each`, above.
+- A name the function has no parameter of is an error, and so is a
+  parameter given twice, or one given nothing that has no default.
+- The arguments are worked out in the order of the parameters, whatever
+  the order they are written in.
+- Only a declared function called by its name takes them. After
+  `let f = box`, `f` is a value of type `(I64, I64, I64):Bytes`, which
+  has no names: `f(1, 2, 3)`.
+- A variadic function takes none by name.
 
 ## What only a declaration can do
 
@@ -553,8 +604,8 @@ true
   [trait](trait.md)'s promise.
 - The name of the first argument can pick among functions of one name:
   `tank.fill(by: 5)` calls `fillBy` if the type has it, as
-  `xs.prefix(while: f)` calls `prefixWhile`. The
-  [reference](reference.md#functions) has the rule.
+  `xs.prefix(while: f)` calls `prefixWhile`. Otherwise it is the name of
+  a parameter. The [reference](reference.md#functions) has the rule.
 
 See [struct.md](struct.md) for more, and [trait.md](trait.md).
 
@@ -597,9 +648,8 @@ bodies of `if`, `else`, `while` and `for` are not functions either.
 ## What functions do not have
 
 - No `fn`: `let` declares, braces make.
-- Names for arguments at a call do not say which parameter is meant:
-  arguments go in order, and `add(b: 2, a: 1)` is `add(2, 1)`. So no
-  argument but the last ones can be left to its default.
+- No names that a call must write: every argument can be given in
+  order, without one.
 - No overloading: one function of each name in a module, and one of each
   name on a type.
 - No type parameters on a closure, and none written at a call:

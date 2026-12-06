@@ -97,6 +97,9 @@ export type FnSig = {
   // For each parameter, the hidden function that makes its value in a
   // call that gives none, if it has one.
   defaults?: (string | undefined)[];
+  // The names of the parameters, by which a call may give its arguments;
+  // absent for what is built in.
+  names?: string[];
   // A property: read as `value.name`, never called.
   prop?: boolean;
 };
@@ -743,6 +746,7 @@ export function check(program: Program): Info {
         self: m.self,
         variadic: m.params.at(-1)?.variadic,
         defaults: defaultsOf(m.params),
+        names: m.params.map((p) => p.name),
         prop: m.prop,
       });
       info.traits.get(d.name)!.methods.push(m.name);
@@ -768,6 +772,7 @@ export function check(program: Program): Info {
       ret: f.ret ? resolveType(info, f.mod, tparams, f.ret) : UNIT,
       variadic: f.params.at(-1)?.variadic,
       defaults: defaultsOf(f.params),
+      names: f.params.map((p) => p.name),
     });
   }
   // Impls. Each method is an ordinary function under a name of its own,
@@ -855,6 +860,7 @@ export function check(program: Program): Info {
         self: true,
         variadic: m.params.at(-1)?.variadic,
         defaults: defaultsOf(m.params),
+        names: m.params.map((p) => p.name),
         prop: m.prop,
       });
       m.name = name;
@@ -1013,6 +1019,7 @@ export function check(program: Program): Info {
         self: m.self,
         variadic: m.params.at(-1)?.variadic,
         defaults: defaultsOf(m.params),
+        names: m.params.map((p) => p.name),
         prop: m.prop,
       });
       program.fns.push(m);
@@ -1860,7 +1867,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     else if (e.k === "call" && e.callee.k === "field" && !e.reads) {
       target = e.callee;
       args = e.args;
-      labels = e.labels;
+      // The fields of a choice are all named or none is.
+      labels = e.labels?.filter((l) => l !== "");
     } else return;
     if (target.k !== "field") return;
     const name = target.name;
@@ -2193,12 +2201,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             // `xs.prefix(while: f)` is the function `prefixWhile`, if
             // the type has one: the name of the first argument tells
             // functions of one name apart.
-            const label = e.labels?.[0];
-            if (label !== undefined) {
+            const label = e.labels?.[0] ?? "";
+            if (label !== "") {
               const long = callee.name + label[0].toUpperCase() +
                 label.slice(1);
               const f = onValue(t, long);
-              if (f !== undefined && !f.prop) callee.name = long;
+              if (f !== undefined && !f.prop) {
+                // The name has done its work, and is not a parameter's.
+                callee.name = long;
+                e.labels = ["", ...e.labels!.slice(1)];
+              }
             }
             name = method(t, callee.name, callee.namePos);
             if (isProperty(t, callee.name) && !e.reads) {
@@ -2281,37 +2293,90 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             : name.startsWith("core.")
             ? name.slice(5)
             : name;
-          if (f.defaults !== undefined && e.args.length < params.length) {
-            // The arguments left out take their default values, each
-            // made by a call of its hidden function.
-            const least = f.defaults.findIndex((d) => d !== undefined);
-            if (e.args.length < least) {
+          const written = e.labels ?? [];
+          const takes = () => {
+            const least = f.defaults?.findIndex((d) => d !== undefined) ??
+              params.length;
+            return "`" + shown + "` takes " +
+              (least < params.length ? (least - skip) + " to " : "") +
+              (params.length - skip) + " argument(s), found " +
+              (e.args.length - skip);
+          };
+          // A call of the hidden function that makes a default value.
+          const made = (name: string): Expr => ({
+            k: "call",
+            pos: e.pos,
+            callee: { k: "var", pos: e.pos, name },
+            args: [],
+          });
+          if (f.names !== undefined && written.some((l) => l !== "")) {
+            // Arguments given by name go to the parameters of those
+            // names, in whatever order. Those before the first name go to
+            // the first parameters, and those after the last, a closure
+            // that follows the call, to the parameters still left. What
+            // is then left takes its default value.
+            if (f.variadic) {
               fail(
                 e.pos,
-                "`" + shown + "` takes " + (least - skip) + " to " +
-                  (params.length - skip) + " argument(s), found " +
-                  (e.args.length - skip),
+                "`" + shown + "` takes any number of arguments, and none " +
+                  "by name",
               );
             }
-            for (let n = e.args.length; n < params.length; n++) {
-              const made = f.defaults[n]!;
-              e.args.push({
-                k: "call",
-                pos: e.pos,
-                callee: { k: "var", pos: e.pos, name: made },
-                args: [],
-              });
-            }
-          } else if (
-            f.defaults !== undefined && e.args.length > params.length
-          ) {
-            const least = f.defaults.findIndex((d) => d !== undefined);
-            fail(
-              e.pos,
-              "`" + shown + "` takes " + (least - skip) + " to " +
-                (params.length - skip) + " argument(s), found " +
-                (e.args.length - skip),
+            const names = f.names;
+            const slots: (Expr | undefined)[] = params.map((_, n) =>
+              n < skip ? e.args[n] : undefined
             );
+            const rest: Expr[] = [];
+            let named = false;
+            for (let n = skip; n < e.args.length; n++) {
+              const label = written[n - skip] ?? "";
+              const arg = e.args[n];
+              if (label === "") {
+                if (named) rest.push(arg);
+                else if (n < slots.length) slots[n] = arg;
+                else fail(e.pos, takes());
+                continue;
+              }
+              named = true;
+              const at = names.indexOf(label, skip);
+              if (at < 0) {
+                fail(
+                  arg.pos,
+                  "`" + shown + "` has no parameter `" + label + "`",
+                );
+              }
+              if (slots[at] !== undefined) {
+                fail(arg.pos, "`" + label + "` is given twice");
+              }
+              slots[at] = arg;
+            }
+            for (const arg of rest) {
+              const at = slots.indexOf(undefined);
+              if (at < 0) fail(e.pos, takes());
+              slots[at] = arg;
+            }
+            e.args = slots.map((arg, n) => {
+              if (arg !== undefined) return arg;
+              const d = f.defaults?.[n];
+              if (d !== undefined) return made(d);
+              return fail(
+                e.pos,
+                "`" + shown + "` is given no `" + names[n] + "`",
+              );
+            });
+            e.labels = undefined;
+          } else if (
+            f.defaults !== undefined && e.args.length !== params.length
+          ) {
+            // The arguments left out, the last ones, take their default
+            // values.
+            const least = f.defaults.findIndex((d) => d !== undefined);
+            if (e.args.length < least || e.args.length > params.length) {
+              fail(e.pos, takes());
+            }
+            for (let n = e.args.length; n < params.length; n++) {
+              e.args.push(made(f.defaults[n]!));
+            }
           }
           if (f.variadic) {
             // The arguments past the other parameters make one array.
@@ -2334,6 +2399,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         // Anything else is a call through a function value.
         const t = prune(expr(e.callee));
+        if (e.labels?.some((l) => l !== "")) {
+          fail(
+            e.pos,
+            "only a declared function, called by its name, takes " +
+              "arguments by name",
+          );
+        }
         if (t.k === "fn") {
           args(e.pos, "this function", e.args, t.params);
           return t.ret;

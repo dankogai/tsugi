@@ -1653,12 +1653,18 @@ extend Parser {
         let name = if f.kind == .intLit { '_' ++ f.text } else { f.text }
         e = expression(e.pos, .fieldExpr(e: e, name: name, namePos: f.pos))
       } else if .isOp('(') {
-        // Only the fields of a choice have names: `.rect(w: 1, h: 2)`.
+        // An argument may be given the name of its parameter, and a
+        // choice the names of its fields: `.rect(w: 1, h: 2)`. `labels`
+        // has one for each argument up to the last named one, '' where
+        // none is written.
         let labels:[Bytes] = []
         let args = .list('(', ')', {
-          if let l = .fieldLabel() { labels.push(l) }
+          labels.push(.fieldLabel() ?? '')
           .expr()
         })
+        while labels.count > 0 && labels[labels.count - 1] == '' {
+          labels.pop()
+        }
         e = expression(
           e.pos,
           .callExpr(callee: e, args: args, labels: labels),

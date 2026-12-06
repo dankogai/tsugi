@@ -603,6 +603,13 @@ let variadic(ps:[Param]):Bool {
   ps.count > 0 && ps[ps.count - 1].variadic
 }
 
+// The names of `ps`.
+let names(ps:[Param]):[Bytes] {
+  let out:[Bytes] = []
+  for p in ps { out.push(p.name) }
+  out
+}
+
 // The hidden functions that make the default values of `ps`, '' for a
 // parameter without one; empty if none has one.
 let defaults(ps:[Param]):[Bytes] {

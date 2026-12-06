@@ -1,0 +1,2 @@
+let box(width:I64, height:I64, depth:I64 = 1):I64 { width * height * depth }
+let main() { say(box(1, 2, 3, depth: 4)) }

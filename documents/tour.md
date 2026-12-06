@@ -205,22 +205,27 @@ let main() {
 ```
 
 A parameter may have a default value, and a call may then leave it out.
-Those with one come last:
+Those with one come last. An argument may also be given by the name of
+its parameter, and then in any order:
 
 ```tsugi
-let greet(name:Bytes, greeting:Bytes = 'hello'):Bytes {
-  greeting ++ ', ' ++ name
+let greet(name:Bytes, greeting:Bytes = 'hello', mark:Bytes = '!'):Bytes {
+  greeting ++ ', ' ++ name ++ mark
 }
 
 let main() {
   say(greet('tsugi'))
   say(greet('tsugi', 'welcome'))
+  say(greet('tsugi', mark: '?'))
+  say(greet(mark: '.', greeting: 'bye', name: 'tsugi'))
 }
 ```
 
 ```text
-hello, tsugi
-welcome, tsugi
+hello, tsugi!
+welcome, tsugi!
+hello, tsugi?
+bye, tsugi.
 ```
 
 ## Everything is an expression

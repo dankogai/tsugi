@@ -329,6 +329,8 @@ and runs every golden test in `stage0/tests`.
 - the last parameters may have default values,
   `let greet(name:Bytes, greeting:Bytes = 'hello')`, and a call may
   leave them out: `greet('tsugi')`
+- an argument may be given by the name of its parameter, and then in any
+  order: `greet(greeting: 'hi', name: 'tsugi')`
   Declared functions (generic ones too) can be passed by name. A name
   is always the function and `()` always the call: `print` is a value,
   `Point::norm` is the function taking a point, and `p.norm` is that

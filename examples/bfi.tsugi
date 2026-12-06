@@ -1,0 +1,102 @@
+// A Brainf*ck interpreter.
+//
+// The language has a tape of 30000 cells, each a byte that begins at 0,
+// one cell that is the current one, and eight commands:
+//
+//   >  <   move to the cell on the right, on the left
+//   +  -   add one to the current cell, take one from it
+//   .  ,   write the current cell as a byte, read a byte into it
+//   [  ]   while the current cell is not 0, do what is in between
+//
+// Anything else is a comment. A cell wraps around from 255 to 0, the tape
+// from its last cell to its first, and `,` at the end of input reads 0.
+//
+//   bfi FILE     runs the program in FILE
+//   bfi          runs the one below
+
+let hello = '''
+++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]
+>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++.
+'''
+
+let cells = 30000
+
+// For each `[` where its `]` is, and for each `]` its `[`.
+let partners(code:Bytes):Result<[I64], Bytes> {
+  let to = array(code.count) { _ in 0 }
+  let open:[I64] = []
+  for i in 0 ..< code.count {
+    let c = I64(code[i])
+    if c == 91 {
+      open.push(i)
+    } else if c == 93 {
+      if open.count == 0 { return .err('`]` without a `[`') }
+      let j = open.pop()
+      to[i] = j
+      to[j] = i
+    }
+  }
+  if open.count > 0 { return .err('`[` without a `]`') }
+  .ok(to)
+}
+
+let run(code:Bytes, to:[I64]) {
+  let tape = array(cells) { _ in 0 }
+  var at = 0
+  var pc = 0
+  // Input is read only when the program first asks for some.
+  var given = ''
+  var asked = false
+  var taken = 0
+  while pc < code.count {
+    let c = I64(code[pc])
+    if c == 62 {
+      at = (at + 1) % cells
+    } else if c == 60 {
+      at = (at + cells - 1) % cells
+    } else if c == 43 {
+      tape[at] = (tape[at] + 1) % 256
+    } else if c == 45 {
+      tape[at] = (tape[at] + 255) % 256
+    } else if c == 46 {
+      print(bytes([Byte(tape[at])]))
+    } else if c == 44 {
+      if !asked {
+        given = input()
+        asked = true
+      }
+      if taken < given.count {
+        tape[at] = I64(given[taken])
+        taken += 1
+      } else {
+        tape[at] = 0
+      }
+    } else if c == 91 {
+      if tape[at] == 0 { pc = to[pc] }
+    } else if c == 93 {
+      if tape[at] != 0 { pc = to[pc] }
+    }
+    pc += 1
+  }
+}
+
+let fail(what:Bytes):Bytes {
+  warn('bfi: ' ++ what)
+  exit(1)
+}
+
+let main() {
+  let named = args()
+  let code = if named.count == 0 {
+    hello
+  } else {
+    match readFile(named[0]) {
+      .ok(text) => text,
+      .err(why) => fail(named[0] ++ ': ' ++ why.text()),
+    }
+  }
+  match partners(code) {
+    .ok(to) => run(code, to),
+    .err(why) => { fail(why) },
+  }
+}

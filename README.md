@@ -48,7 +48,8 @@ The [documents](documents/) folder has the full story:
 - [roadmap](documents/roadmap.md): what is missing
 
 And the [examples](examples/) folder has whole programs: a quine, the
-lambda calculus and the SKI combinators.
+lambda calculus, the SKI combinators, and a Brainf*ck interpreter and
+compiler.
 
 ## Design
 

@@ -7,6 +7,8 @@ Whole programs in tsugi, each with what it prints beside it in `NAME.out`.
 | [quine.tsugi](quine.tsugi)   | a program that prints its own source                  |
 | [lambda.tsugi](lambda.tsugi) | the untyped lambda calculus: a reader, normal-order reduction, Church numerals and a factorial by way of the Y combinator |
 | [ski.tsugi](ski.tsugi)       | the SKI combinator calculus: a reducer, and lambda terms compiled to combinators by bracket abstraction |
+| [bfi.tsugi](bfi.tsugi)       | a Brainf*ck interpreter: `bfi FILE` runs a program, and with no file it runs Hello World |
+| [bfc.tsugi](bfc.tsugi)       | a Brainf*ck compiler to WebAssembly: `bfc FILE` writes a WASI module as text, which `wasmtime` runs |
 
 ## Running one
 
@@ -28,6 +30,18 @@ The quine can be checked against itself:
 ```sh
 bin/tsugi build examples/quine.tsugi quine.wasm
 wasmtime run quine.wasm | cmp - examples/quine.tsugi
+```
+
+The two Brainf*ck programs take the file to run or compile as an argument,
+and a built program sees only the directories its host opens:
+
+```sh
+bin/tsugi build examples/bfi.tsugi bfi.wasm
+wasmtime run --dir . bfi.wasm program.bf
+
+bin/tsugi build examples/bfc.tsugi bfc.wasm
+wasmtime run --dir . bfc.wasm program.bf > program.wat
+wasmtime run program.wat
 ```
 
 ## Tests

@@ -1,11 +1,15 @@
 # Numbers
 
-tsugi has two number types, and each says its size in its name.
+tsugi has three number types, and each says its size in its name.
 
 | Type      | Short name | What it is                                      |
 | --------- | ---------- | ----------------------------------------------- |
 | `Int64`   | `I64`      | a signed 64-bit integer                         |
 | `Float64` | `F64`      | an IEEE 754 binary64 floating-point number      |
+| `Float32` | `F32`      | an IEEE 754 binary32 floating-point number      |
+
+Most of this page speaks of `Float64`; [`Float32`](#float32) has all of
+it too, and a section of its own for where it differs.
 
 The short name is an alias: `I64` and `Int64` are the same type, and can be
 mixed freely. The compiler's messages use the long names. There is no `Int`
@@ -159,6 +163,64 @@ true
 
 `===` holds for every type; the [reference](reference.md#expressions) says
 what it means for each.
+
+## Float32
+
+`Float32`, or `F32`, is the float of 32 bits: 24 of significand where a
+`Float64` has 53. A float literal is a `Float32` wherever one is wanted,
+and a `Float64` where nothing says.
+
+```tsugi
+fn half(x: F32): F32 { x / 2.0 }
+
+fn main() {
+  let x: F32 = 0.1
+  let y = 0.1
+  say(x)
+  say(y)
+  say(2.0 * x + 1.5)
+  say(half(3.0))
+  say(F64(x))
+  say(F32(y) == x)
+  say(x.hex())
+}
+```
+
+```text
+0.100000001
+0.10000000000000001
+1.70000005
+1.5
+0.10000000149011612
+true
++0x1.99999ap-4
+```
+
+- What is wanted comes from a declared type (`let x: F32 = 0.1`), a
+  parameter, a field, a function's result, or the other operand of an
+  operator, on either side: `2.0 * x`. With nothing to go on, as in
+  `let y = 0.1`, the literal is a `Float64`.
+- A literal is rounded once, from what was written to the nearest
+  `Float32`, a tie going to the even one. One too large for a `Float32`,
+  such as `1e39`, is an error where a `Float32` is wanted.
+- The two floats do not mix any more than a float and an integer do:
+  `x + y` above is an error. `F32(y)` is the nearest `Float32` to a
+  `Float64`, and `inf` if it is too large; `F64(x)` is the same number
+  exactly. `F32(n)` and `I64(x)` convert to and from `Int64` as they do
+  for a `Float64`.
+- `say(x)` writes nine significant digits, as C's `printf("%.9g")` does:
+  enough to tell any two `Float32` apart, so the text reads back as the
+  same number with `F32(text)`.
+- `F32(text)` reads as `F64(text)` does, and rounds once, to a `Float32`.
+- `x.hex()` is the hex float text of the number, the same as that of
+  `F64(x)`. `x.bits()` is its 32 bits as an integer from 0 to 2³² - 1.
+- `F32(sign: s, exponent: e, significand: m)`, `x.sign`, `x.exponent`
+  and `x.significand` are as for a `Float64`, except that an infinity's
+  exponent is 128, one more than any a `Float32` has.
+- `F32::zero`, `F32::nan`, `F32::infinity`, `F32::pi` and the rest are
+  each the nearest `Float32` to the number: `F32::pi` is `3.14159274`.
+- `==`, `<` and the others, `===`, `say`, arrays, structs and tuples all
+  take a `Float32` as they take a `Float64`. There is no `%`.
 
 ## The two do not mix
 

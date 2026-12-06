@@ -241,8 +241,8 @@ there is a type that deserves it.
 
 ## Numbers say their size
 
-The number types are `Int64` and `Float64`, with `I64` and `F64` as shorter
-aliases. There is no `Int` or `Float` whose size depends on taste or
+The number types are `Int64`, `Float64` and `Float32`, with `I64`, `F64`
+and `F32` as shorter aliases. There is no `Int` or `Float` whose size depends on taste or
 platform. When other sizes arrive they will be named the same way.
 
 Integers and floats never mix implicitly. A conversion is written as the

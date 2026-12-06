@@ -144,8 +144,8 @@ and runs every golden test in `stage0/tests`.
 
 ### What the language has so far
 
-- number types state their size: `Int64` and `Float64` (IEEE 754), with
-  `I64` and `F64` as built-in shorter names for the same two types. There is
+- number types state their size: `Int64`, `Float64` and `Float32` (IEEE
+  754), with `I64`, `F64` and `F32` as built-in shorter names for them. There is
   no `Int` or `Float`. Integer literals may be hex (`0xff`)
 - `+ - * /`, comparisons and `==` on both (`%` on `Int64` only), and on
   `Int64` the bitwise `& | ^ ~` and the shifts `<< >>`. The two
@@ -167,6 +167,9 @@ and runs every golden test in `stage0/tests`.
 - `F64::zero`, `F64::nan`, `F64::infinity`, and the constants of JavaScript's `Math`:
   `F64::pi`, `F64::e`, `F64::ln2`, `F64::ln10`, `F64::log2e`,
   `F64::log10e`, `F64::sqrt2` and `F64::sqrt1_2`
+- `Float32` has all that `Float64` has: a float literal is one where one
+  is wanted (`let x: F32 = 0.1`, `2.0 * x`), `F32(y)` and `F64(x)` convert
+  between the two, and `say(x)` writes nine digits, as C's `%.9g`
 - `F64(text)` reads a float the way C's `strtod` does: optional white space
   and sign, then decimal (`1.5`, `.5`, `1e-3`), a hex float (`0x1.8p1`),
   `inf`/`infinity` or `nan` in any case; whatever follows the number is
@@ -344,5 +347,5 @@ and runs every golden test in `stage0/tests`.
   nested module paths, and importing names so they can be used unqualified
 - the shortest decimal that reads back (`0.1` rather than
   `0.10000000000000001`); `%` and math functions such as `sqrt` on
-  `Float64`; number types of other sizes
+  floats; integer types of other sizes
 - full exhaustiveness checking: nested patterns currently need a catch-all arm

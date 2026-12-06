@@ -1,1 +1,1 @@
-err_rigid.tsugi:2:3: error: operand of `+` must be Int64 or Float64, found T
+err_rigid.tsugi:2:3: error: operand of `+` must be a number, found T

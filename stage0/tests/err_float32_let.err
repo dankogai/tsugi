@@ -1,0 +1,1 @@
+err_float32_let.tsugi:3:16: error: `y` is declared Float32 but initialized with Float64

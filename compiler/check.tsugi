@@ -114,7 +114,7 @@ struct Scope { level: I64, vars: [Bytes: Binding] = [:] }
 // yet; until then text is `Bytes`.
 let builtinTypes = [
   "Bool", "Bytes", "Array", "String", "Int", "Float", "Int64", "I64",
-  "Float64", "F64", "Self", "Unit",
+  "Float64", "F64", "Float32", "F32", "Self", "Unit",
 ]
 
 // The number types say their size: `Int64` and `Float64`, with `I64` and
@@ -122,12 +122,19 @@ let builtinTypes = [
 // that type when written like a constructor: `F64(n)`.
 let intNames = ["Int64", "I64"]
 let floatNames = ["Float64", "F64"]
+let float32Names = ["Float32", "F32"]
+
+fn isFloat(t: ast.Type): Bool {
+  let k = ast.kind(t)
+  k == "float" || k == "float32"
+}
 
 // What a float is made of: sign * significand * 2^exponent.
 let floatParts = ["sign", "exponent", "significand"]
 
 // The functions of core.tsugi that take a float apart, in that order.
 let partFns = ["floatSign", "floatExponent", "floatSignificand"]
+let part32Fns = ["float32Sign", "float32Exponent", "float32Significand"]
 
 // What to say of a number type written without its size.
 fn unsized(name: Bytes): Bytes? {
@@ -375,6 +382,7 @@ struct Intrinsic { params: [ast.Type], ret: ast.Type }
 
 let intrinsics: [Bytes: Intrinsic] = [
   "floatBits": Intrinsic { params: [ast.FloatTy], ret: ast.IntTy },
+  "floatBits32": Intrinsic { params: [ast.Float32Ty], ret: ast.IntTy },
   "floatHex": Intrinsic { params: [ast.FloatTy], ret: ast.BytesTy },
   "readFd": Intrinsic { params: [ast.IntTy], ret: ast.BytesTy },
   "readSome": Intrinsic { params: [ast.IntTy], ret: ast.BytesTy },
@@ -536,6 +544,8 @@ fn resolveNamed(
     ty = ast.IntTy
   } else if ast.has(floatNames, name) {
     ty = ast.FloatTy
+  } else if ast.has(float32Names, name) {
+    ty = ast.Float32Ty
   } else if present(unsized(name)) {
     ast.fail(pos, ast.sure(unsized(name)))
   } else if name == "Bool" {
@@ -985,6 +995,34 @@ struct Member {
 }
 
 // Kinds of expression that only compute a value.
+// Where a value of the type `name` is wanted at some type arguments,
+// those are the ones it is made at, so that what it is made of knows what
+// is wanted of it in turn.
+fn wantedArgs(name: Bytes, targs: [ast.Type], hint: ast.Type?) {
+  if let want = hint {
+    match ast.prune(want) {
+      ast.AdtTy(n, args, _) => {
+        if n != name { return }
+        for i in 0 ..< targs.count { unify(targs[i], args[i]) }
+      }
+      _ => {}
+    }
+  }
+}
+
+// Whether `e` is made of float literals alone, so that its type is
+// whichever float is wanted.
+fn literal(e: ast.Expr): Bool {
+  match e.node {
+    ast.FloatExpr => true,
+    ast.UnaryExpr(op, operand) => (op == "-" || op == "+") && literal(operand),
+    ast.BinaryExpr(op, l, r) => {
+      ast.has(["+", "-", "*", "/"], op) && literal(l) && literal(r)
+    }
+    _ => false,
+  }
+}
+
 fn idle(node: ast.Node): Bool {
   match node {
     ast.IntExpr => true,
@@ -1172,6 +1210,19 @@ extend Checker {
           ast.showType(got),
       )
     }
+  }
+
+  // The type of the two operands of a comparison, which is one type.
+  // Float literals on the left take theirs from the right.
+  fn sides(self, l: ast.Expr, r: ast.Expr, what: Bytes): ast.Type {
+    if literal(l) && !literal(r) {
+      let t = .infer(r)
+      .expect(l, t, what)
+      return t
+    }
+    let t = .infer(l)
+    .expect(r, t, what)
+    t
   }
 
   // An expression checked with nothing known of what is wanted of it.
@@ -1579,6 +1630,8 @@ extend Checker {
       head = "Int64"
     } else if bare && ast.has(floatNames, tyName) {
       head = "Float64"
+    } else if bare && ast.has(float32Names, tyName) {
+      head = "Float32"
     } else if bare && ast.has(["Bool", "Bytes", "Array"], tyName) {
       head = tyName
     } else {
@@ -1638,7 +1691,19 @@ extend Checker {
         ast.IntTy
       }
       ast.BoolExpr => ast.BoolTy,
-      ast.FloatExpr => ast.FloatTy,
+      ast.FloatExpr(_, bits32) => {
+        // A float literal is the float that is wanted of it, and a
+        // Float64 when nothing says.
+        if let want = hint {
+          if ast.kind(ast.prune(want)) == "float32" {
+            if bits32 == "2139095040" {
+              ast.fail(e.pos, "float literal is out of range for Float32")
+            }
+            return ast.Float32Ty
+          }
+        }
+        ast.FloatTy
+      }
       ast.StrExpr => ast.BytesTy,
       ast.TypeNameExpr => ast.BytesTy,
       ast.OptionalExpr => {
@@ -1664,7 +1729,7 @@ extend Checker {
         .fnType(f, targs)
       }
       ast.RecordExpr(name: name, mod: q, fields: fields, written: written) => {
-        .record(e, name, q, fields, written, false)
+        .record(e, name, q, fields, written, false, hint)
       }
       ast.CallExpr(callee: callee, args: args) => .call(e, callee, args),
       ast.LambdaExpr(params: params, ret: ret, body: body) => {
@@ -1734,15 +1799,15 @@ extend Checker {
       }
       ast.UnaryExpr(op, operand) => {
         if op == "-" || op == "+" {
-          let t = ast.prune(.infer(operand))
+          let t = ast.prune(.expr(operand, hint, false))
           let k = ast.kind(t)
           // With nothing else to go on, a number is an Int.
           if k == "meta" {
             unify(t, ast.IntTy)
-          } else if k != "int" && k != "float" {
+          } else if k != "int" && !isFloat(t) {
             ast.fail(
               operand.pos,
-              "operand of `" ++ op ++ "` must be Int64 or Float64, found " ++
+              "operand of `" ++ op ++ "` must be a number, found " ++
                 ast.showType(t),
             )
           }
@@ -1766,7 +1831,7 @@ extend Checker {
             .expr(other, None, true)
             return ast.UnitTy
           }
-          let t = .infer(then)
+          let t = .expr(then, hint, false)
           .expect(other, t, "`else` branch")
           return t
         }
@@ -1774,7 +1839,7 @@ extend Checker {
         ast.UnitTy
       }
       ast.MatchExpr(scrut, arms, quiet) => {
-        .matching(e, scrut, arms, drop || quiet)
+        .matching(e, scrut, arms, drop || quiet, hint)
       }
       ast.BlockExpr(stmts, tail) => .block(e, stmts, tail, hint, drop),
       ast.WhileExpr(cond, body, label) => {
@@ -1960,13 +2025,14 @@ extend Checker {
       )
       return ast.IntTy
     }
-    if k == "float" && ast.has(floatParts, name) {
+    if isFloat(t) && ast.has(floatParts, name) {
       // What a float is made of is worked out by core.tsugi.
       let none: [ast.Type] = []
+      let fns = if k == "float32" { part32Fns } else { partFns }
       e.node = ast.CallExpr(
         callee: variable(namePos, name),
         args: [base],
-        direct: Some("core." ++ partFns[ast.indexOf(floatParts, name)]),
+        direct: Some("core." ++ fns[ast.indexOf(floatParts, name)]),
         targs: none,
       )
       return ast.IntTy
@@ -1986,6 +2052,7 @@ extend Checker {
     fields: [ast.FieldInit],
     written: [ast.TypeExpr],
     std: Bool,
+    hint: ast.Type?,
   ): ast.Type {
     // By another name, the struct is the one that name stands for, at the
     // types it gives it. A tuple's struct is core's whatever the file
@@ -2030,6 +2097,7 @@ extend Checker {
     }
     let targs = freshAll(adt.params.count)
     if let m = meant { unify(ast.AdtTy(name: full, args: targs), m) }
+    wantedArgs(full, targs, hint)
     let env = ast.bind(adt.params, targs)
     let seen: [Bytes] = []
     for init in fields {
@@ -2045,7 +2113,12 @@ extend Checker {
         ast.fail(init.pos, "field `" ++ init.name ++ "` is given twice")
       }
       seen.push(init.name)
-      .expect(init.value, ast.subst(f.ty, env), "field `" ++ init.name ++ "`")
+      let what = if std && ast.isTupleName(full) {
+        "member `" ++ init.name.slice(1, init.name.count) ++ "`"
+      } else {
+        "field `" ++ init.name ++ "`"
+      }
+      .expect(init.value, ast.subst(f.ty, env), what)
     }
     for f in adt.fields {
       if ast.has(seen, f.name) { continue }
@@ -2407,7 +2480,9 @@ extend Checker {
     let bare = !present(q)
     // F64(n) converts an integer and F64(text) reads a number, the way
     // C's strtod does; I64(x) drops the fraction of a float.
-    if bare && ast.has(floatNames, name) {
+    let single = ast.has(float32Names, name)
+    if bare && (single || ast.has(floatNames, name)) {
+      let made = if single { ast.Float32Ty } else { ast.FloatTy }
       // F64(sign: s, exponent: e, significand: m) is s * m * 2^e, the
       // work of `compose` in core.tsugi; by position too.
       if labels.count > 0 || given.count == 3 {
@@ -2441,10 +2516,10 @@ extend Checker {
           mod: q,
           args: sorted,
           labels: [],
-          conv: "Float64",
+          conv: ast.showType(made),
           written: written,
         )
-        return ast.FloatTy
+        return made
       }
       if given.count != 1 {
         ast.fail(e.pos, "`" ++ name ++ "` takes 1 or 3 arguments")
@@ -2454,11 +2529,14 @@ extend Checker {
       if k == "meta" {
         ast.fail(given[0].pos, "cannot infer the type of this argument")
       }
-      if k != "int" && k != "bytes" {
+      // The other float converts as well: to the nearest Float32, or to
+      // the same number as a Float64.
+      let other = if single { ast.FloatTy } else { ast.Float32Ty }
+      if k != "int" && k != "bytes" && k != ast.kind(other) {
         ast.fail(
           given[0].pos,
-          "argument 1 of `" ++ name ++ "` must be Int64 or Bytes, found " ++
-            ast.showType(t),
+          "argument 1 of `" ++ name ++ "` must be Int64, " ++
+            ast.showType(other) ++ " or Bytes, found " ++ ast.showType(t),
         )
       }
       e.node = ast.CtorExpr(
@@ -2466,13 +2544,23 @@ extend Checker {
         mod: q,
         args: given,
         labels: labels,
-        conv: "Float64",
+        conv: ast.showType(made),
         written: written,
       )
-      return ast.FloatTy
+      return made
     }
     if bare && ast.has(intNames, name) {
-      .args(e.pos, "`" ++ name ++ "`", given, [ast.FloatTy], 0)
+      if given.count != 1 {
+        .args(e.pos, "`" ++ name ++ "`", given, [ast.FloatTy], 0)
+      }
+      let t = ast.prune(.infer(given[0]))
+      if ast.kind(t) != "float32" && !unify(t, ast.FloatTy) {
+        ast.fail(
+          given[0].pos,
+          "argument 1 of `" ++ name ++
+            "` must be Float64 or Float32, found " ++ ast.showType(t),
+        )
+      }
       e.node = ast.CtorExpr(
         name: name,
         mod: q,
@@ -2495,7 +2583,7 @@ extend Checker {
           value: given[n],
         })
       }
-      let t = .record(e, name, q, fields, [], true)
+      let t = .record(e, name, q, fields, [], true, hint)
       if labels.count == 0 { return t }
       return match t {
         ast.AdtTy(full, args, _) => {
@@ -2595,6 +2683,8 @@ extend Checker {
     }
     let adt = ast.sure(.info.adts[c.adt])
     let targs = freshAll(adt.params.count)
+    // Not for what `try` makes, which is no one's to get wrong.
+    if !std { wantedArgs(c.adt, targs, hint) }
     let env = ast.bind(adt.params, targs)
     let fields = ast.substAll(c.fields, env)
     var args = given
@@ -2670,22 +2760,20 @@ extend Checker {
       return ast.BoolTy
     }
     if op == "==" || op == "!=" {
-      let t = .infer(l)
-      .expect(r, t, what)
+      let t = .sides(l, r, what)
       .duties.push(Duty { forTrait: "core.Equatable", ty: t, pos: e.pos })
       return ast.BoolTy
     }
     if op == "===" || op == "!==" {
       // Identical: the same number, bit for bit, or the same object. It
       // asks nothing of the type.
-      .expect(r, .infer(l), what)
+      .sides(l, r, what)
       return ast.BoolTy
     }
     if ast.has(["<", "<=", ">", ">="], op) {
       // Any type that is `Comparable`. If neither operand says which type
       // that is, they are Ints.
-      let t = .infer(l)
-      .expect(r, t, what)
+      let t = .sides(l, r, what)
       if ast.isMeta(t) { unify(t, ast.IntTy) }
       .duties.push(Duty { forTrait: "core.Comparable", ty: t, pos: e.pos })
       return ast.BoolTy
@@ -2703,30 +2791,51 @@ extend Checker {
     }
     // Arithmetic works on two Ints or two Floats; the two are never
     // mixed, and never converted behind the programmer's back.
-    var left = ast.prune(.infer(l))
+    // A float literal takes its type from what is wanted, and failing
+    // that from the other operand.
+    var wanted: ast.Type? = None
+    if let want = hint {
+      if isFloat(ast.prune(want)) { wanted = hint }
+    }
+    if !present(wanted) && literal(l) && !literal(r) {
+      let right = ast.prune(.infer(r))
+      if isFloat(right) {
+        .expect(l, right, what)
+        return right
+      }
+      let first = ast.prune(.infer(l))
+      if !unify(right, first) {
+        ast.fail(
+          r.pos,
+          what ++ " must be Float64, found " ++ ast.showType(right),
+        )
+      }
+      return first
+    }
+    var left = ast.prune(.expr(l, wanted, false))
     if ast.kind(left) == "meta" {
       // The left operand does not say which: the right one decides, and
       // if it cannot either, they are Ints.
       let right = ast.prune(.infer(r))
-      if ast.kind(right) != "float" && !unify(right, ast.IntTy) {
+      if !isFloat(right) && !unify(right, ast.IntTy) {
         ast.fail(
           r.pos,
-          what ++ " must be Int64 or Float64, found " ++ ast.showType(right),
+          what ++ " must be a number, found " ++ ast.showType(right),
         )
       }
       unify(left, right)
       left = ast.prune(left)
     } else {
-      if ast.kind(left) != "int" && ast.kind(left) != "float" {
+      if ast.kind(left) != "int" && !isFloat(left) {
         ast.fail(
           l.pos,
-          what ++ " must be Int64 or Float64, found " ++ ast.showType(left),
+          what ++ " must be a number, found " ++ ast.showType(left),
         )
       }
       .expect(r, left, what)
     }
-    if op == "%" && ast.kind(left) == "float" {
-      ast.fail(e.pos, "`%` is not defined for Float64")
+    if op == "%" && isFloat(left) {
+      ast.fail(e.pos, "`%` is not defined for " ++ ast.showType(left))
     }
     left
   }
@@ -2738,6 +2847,7 @@ extend Checker {
     scrut: ast.Expr,
     arms: [ast.Arm],
     quiet: Bool,
+    hint: ast.Type?,
   ): ast.Type {
     let scrutTy = .infer(scrut)
     if arms.count == 0 { ast.fail(e.pos, "`match` has no arms") }
@@ -2760,7 +2870,7 @@ extend Checker {
       } else if let t = result {
         .expect(arm.body, t, "`match` arm")
       } else {
-        result = Some(.infer(arm.body))
+        result = Some(.expr(arm.body, hint, false))
       }
       .scopes.pop()
     }
@@ -2793,7 +2903,14 @@ extend Checker {
           mut: mut,
           arity: arity,
         ) => {
-          let t = .infer(init)
+          // What it is declared to be is what is wanted of its value.
+          var wanted: ast.Type? = None
+          if let written = ann {
+            if arity == 0 {
+              wanted = Some(resolveType(.info, .mod, .sig.tparams, written))
+            }
+          }
+          let t = .expr(init, wanted, false)
           if arity > 0 {
             let want = ast.AdtTy(
               name: "core.Tuple" ++ arity.text(),
@@ -3018,7 +3135,7 @@ extend Checker {
             "`" ++ count ++ "` cannot be assigned to; use `push` and `pop`",
           )
         }
-        if k == "float" && ast.has(floatParts, name) {
+        if isFloat(t) && ast.has(floatParts, name) {
           ast.fail(namePos, "`" ++ name ++ "` cannot be assigned to")
         }
         if ast.isTuple(t) {
@@ -3238,7 +3355,11 @@ extend Checker {
       }
       p.local = .declare(p.name, sig.params[i], p.pos, false)
     }
-    let hint = if isGlobal { Some(sig.ret) } else { None }
+    let hint = if isGlobal || ast.kind(sig.ret) != "unit" {
+      Some(sig.ret)
+    } else {
+      None
+    }
     let got = .expr(f.body, hint, !isGlobal && ast.kind(sig.ret) == "unit")
     if !unify(got, sig.ret) {
       if isGlobal {

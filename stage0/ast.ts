@@ -38,6 +38,7 @@ export type Type =
   | { k: "int" }
   | { k: "bool" }
   | { k: "float" }
+  | { k: "float32" }
   | { k: "bytes" }
   | { k: "unit" }
   | { k: "array"; elem: Type }
@@ -52,6 +53,7 @@ export type Type =
 export const INT: Type = { k: "int" };
 export const BOOL: Type = { k: "bool" };
 export const FLOAT: Type = { k: "float" };
+export const FLOAT32: Type = { k: "float32" };
 export const BYTES: Type = { k: "bytes" };
 export const UNIT: Type = { k: "unit" };
 
@@ -109,6 +111,8 @@ export function showType(t: Type): string {
       return "Bool";
     case "float":
       return "Float64";
+    case "float32":
+      return "Float32";
     case "bytes":
       return "Bytes";
     case "array":
@@ -206,7 +210,8 @@ export type Expr =
     | { k: "int"; text: string }
     | { k: "bool"; value: boolean }
     // bits: the IEEE 754 binary64 pattern, as a signed decimal integer
-    | { k: "float"; bits: string }
+    // `bits32` is the literal as a Float32, should it turn out to be one.
+    | { k: "float"; bits: string; bits32: string }
     | { k: "str"; value: string }
     // A type written where a value is expected, which only `.name` may
     // follow: `Pair<Bytes, I64>`, a name with its arguments, and `e?`, the
@@ -473,6 +478,8 @@ export function typeHead(t: Type): string | undefined {
       return "Int64";
     case "float":
       return "Float64";
+    case "float32":
+      return "Float32";
     case "bool":
       return "Bool";
     case "bytes":

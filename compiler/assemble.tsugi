@@ -244,7 +244,7 @@ fn section(out: [I64], id: I64, count: I64, body: [I64]) {
 //   ""       nothing
 //   local, global, func, type, label, data
 //            the number of one of those
-//   i32, i64, f64
+//   i32, i64, f32, f64
 //            a constant
 //   mem      an alignment, which is `align`, and an offset, which is 0
 //   memory   the number of the memory, which is 0
@@ -301,6 +301,7 @@ fn table(): [Bytes: Op] {
   put(ops, "memory.grow", 0x40, "memory")
   put(ops, "i32.const", 0x41, "i32")
   put(ops, "i64.const", 0x42, "i64")
+  put(ops, "f32.const", 0x43, "f32")
   put(ops, "f64.const", 0x44, "f64")
   let compare = [
     "eqz", "eq", "ne", "lt_s", "lt_u", "gt_s", "gt_u", "le_s", "le_u", "ge_s",
@@ -850,6 +851,10 @@ extend Body {
       i = 2
     } else if imm == "i64" {
       s(after, integer(atom(xs[1])))
+      i = 2
+    } else if imm == "f32" {
+      let bits = F32(atom(xs[1])).bits()
+      for k in 0 ..< 4 { after.push(bits >> (8 * k) & 0xff) }
       i = 2
     } else if imm == "f64" {
       let bits = F64(atom(xs[1])).bits()

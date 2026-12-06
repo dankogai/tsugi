@@ -97,6 +97,7 @@ fn mangle(t: ast.Type): Bytes {
     ast.IntTy => "Int64",
     ast.BoolTy => "Bool",
     ast.FloatTy => "Float64",
+    ast.Float32Ty => "Float32",
     ast.BytesTy => "Bytes",
     ast.ArrayTy(elem) => "Array<" ++ mangle(elem) ++ ">",
     ast.UnitTy => "Unit",
@@ -406,6 +407,7 @@ extend Emitter {
     if k == "int" { return "i64" }
     if k == "bool" { return "i32" }
     if k == "float" { return "f64" }
+    if k == "float32" { return "f32" }
     if k == "unit" { return "i32" }
     "(ref " ++ .heapType(t) ++ ")"
   }
@@ -727,11 +729,15 @@ extend Code {
     let gb = localGet(b, t)
     let set = "(block (result i32) (local.set " ++ a ++ " " ++ l ++
       ") (local.set " ++ b ++ " " ++ r ++ ") "
-    if k == "float" {
+    if k == "float" || k == "float32" {
       // The same bits, or both nan, whatever a nan's bits are.
-      return set ++ "(i32.or (i64.eq (i64.reinterpret_f64 " ++ ga ++
-        ") (i64.reinterpret_f64 " ++ gb ++ ")) (i32.and (f64.ne " ++ ga ++
-        " " ++ ga ++ ") (f64.ne " ++ gb ++ " " ++ gb ++ "))))"
+      let f = if k == "float" { "f64" } else { "f32" }
+      let i = if k == "float" { "i64" } else { "i32" }
+      let bits = "(" ++ i ++ ".reinterpret_" ++ f ++ " "
+      let ne = "(" ++ f ++ ".ne "
+      return set ++ "(i32.or (" ++ i ++ ".eq " ++ bits ++ ga ++ ") " ++
+        bits ++ gb ++ ")) (i32.and " ++ ne ++ ga ++ " " ++ ga ++ ") " ++
+        ne ++ gb ++ " " ++ gb ++ "))))"
     }
     // The same object. A constructor without fields makes a new object
     // every time, and any two of them are the same nonetheless.
@@ -774,7 +780,10 @@ extend Code {
       ast.IntExpr(text) => "(i64.const " ++ text ++ ")",
       ast.BoolExpr(value) => "(i32.const " ++ bit(value) ++ ")",
       // Spelled as bits so that no decimal text has to round-trip.
-      ast.FloatExpr(bits) => {
+      ast.FloatExpr(bits, bits32) => {
+        if ast.kind(ty) == "float32" {
+          return "(f32.reinterpret_i32 (i32.const " ++ bits32 ++ "))"
+        }
         "(f64.reinterpret_i64 (i64.const " ++ bits ++ "))"
       }
       ast.StrExpr(value) => .em.stringLit(value),
@@ -863,6 +872,9 @@ extend Code {
       }
       ast.UnaryExpr(op, inner) => {
         if op == "+" { return .expr(inner) }
+        if op == "-" && ast.kind(ty) == "float32" {
+          return "(f32.neg " ++ .expr(inner) ++ ")"
+        }
         if op == "-" && ast.kind(ty) == "float" {
           return "(f64.neg " ++ .expr(inner) ++ ")"
         }
@@ -970,6 +982,9 @@ extend Code {
     if d == "bytes" {
       return "(call " ++ .em.helper(ty, "from") ++ given ++ ")"
     }
+    if d == "%floatBits32" {
+      return "(i64.extend_i32_u (i32.reinterpret_f32" ++ given ++ "))"
+    }
     if d == "%floatBits" { return "(i64.reinterpret_f64" ++ given ++ ")" }
     if d == "%exit" {
       // Nothing follows; saying so lets it stand where a value is due.
@@ -1039,27 +1054,39 @@ extend Code {
     conv: Bytes,
   ): Bytes {
     // Traps on NaN and on anything outside the range of Int64.
-    if conv == "Int64" { return "(i64.trunc_f64_s " ++ .expr(args[0]) ++ ")" }
-    if conv == "Float64" && args.count == 3 {
-      // Of a sign, an exponent and a significand: `compose` in core.tsugi
-      // answers with the bits.
-      let none: [ast.Type] = []
-      let given: [Bytes] = []
-      for a in args { given.push(.expr(a)) }
-      return "(f64.reinterpret_i64 (call " ++
-        .em.fnRef("core.compose", none, e.pos) ++ " " ++
-        " ".join(given) ++ "))"
+    if conv == "Int64" {
+      let single = ast.kind(.typeOf(args[0])) == "float32"
+      let f = if single { "f32" } else { "f64" }
+      return "(i64.trunc_" ++ f ++ "_s " ++ .expr(args[0]) ++ ")"
     }
-    if conv == "Float64" {
-      if ast.kind(.typeOf(args[0])) == "int" {
-        return "(f64.convert_i64_s " ++ .expr(args[0]) ++ ")"
+    if conv == "Float64" || conv == "Float32" {
+      // core.tsugi answers with the bits of the number: `compose` of a
+      // sign, an exponent and a significand, and `parse` of text. The
+      // names of the Float32 ones end in 32.
+      let single = conv == "Float32"
+      let from = ast.kind(.typeOf(args[0]))
+      if args.count == 3 || from == "bytes" {
+        let name = if args.count == 3 { "compose" } else { "parse" }
+        let none: [ast.Type] = []
+        let given: [Bytes] = []
+        for a in args { given.push(.expr(a)) }
+        let full = "core." ++ name ++ if single { "32" } else { "" }
+        let call = "(call " ++ .em.fnRef(full, none, e.pos) ++ " " ++
+          " ".join(given) ++ ")"
+        if single {
+          return "(f32.reinterpret_i32 (i32.wrap_i64 " ++ call ++ "))"
+        }
+        return "(f64.reinterpret_i64 " ++ call ++ ")"
       }
-      // Reading text is the work of `parse` in core.tsugi, which answers
-      // with the bits of the number.
-      let empty: [ast.Type] = []
-      let parse = .em.fnRef("core.parse", empty, e.pos)
-      return "(f64.reinterpret_i64 (call " ++ parse ++ " " ++
-        .expr(args[0]) ++ "))"
+      let f = if single { "f32" } else { "f64" }
+      let how = if from == "int" {
+        f ++ ".convert_i64_s"
+      } else if single {
+        "f32.demote_f64"
+      } else {
+        "f64.promote_f32"
+      }
+      return "(" ++ how ++ " " ++ .expr(args[0]) ++ ")"
     }
     let shape = .em.ctorStruct(ty, ctor)
     let given: [Bytes] = []
@@ -1115,7 +1142,7 @@ extend Code {
     }
     let equality = op == "==" || op == "!="
     let ordering = op == ">" || op == "<" || op == "<=" || op == ">="
-    let simple = k == "int" || k == "float" ||
+    let simple = k == "int" || k == "float" || k == "float32" ||
       (equality && (k == "bool" || k == "bytes"))
     if (equality || ordering) && !simple {
       // Not a machine comparison.
@@ -1130,6 +1157,12 @@ extend Code {
     if k == "bool" {
       let code = if op == "==" { "i32.eq" } else { "i32.ne" }
       return "(" ++ code ++ " " ++ l ++ " " ++ r ++ ")"
+    }
+    if k == "float32" {
+      // The same instructions as a Float64's, of an f32.
+      let code = ast.sure(floatOps[op])
+      return "(f32" ++ code.slice(3, code.count) ++ " " ++ l ++ " " ++ r ++
+        ")"
     }
     let ops = if k == "float" { floatOps } else { intOps }
     "(" ++ ast.sure(ops[op]) ++ " " ++ l ++ " " ++ r ++ ")"
@@ -1338,6 +1371,8 @@ fn emit(program: ast.Program, info: check.Info): Bytes {
       "(i64.const 0)"
     } else if k == "float" {
       "(f64.const 0)"
+    } else if k == "float32" {
+      "(f32.const 0)"
     } else if k == "bool" {
       "(i32.const 0)"
     } else {

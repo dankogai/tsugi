@@ -59,6 +59,7 @@ union Type {
   IntTy,
   BoolTy,
   FloatTy,
+  Float32Ty,
   BytesTy,
   UnitTy,
   ArrayTy(elem: Type),
@@ -96,6 +97,7 @@ fn kind(t: Type): Bytes {
     IntTy => "int",
     BoolTy => "bool",
     FloatTy => "float",
+    Float32Ty => "float32",
     BytesTy => "bytes",
     UnitTy => "unit",
     ArrayTy => "array",
@@ -180,6 +182,7 @@ fn showType(t: Type): Bytes {
     IntTy => "Int64",
     BoolTy => "Bool",
     FloatTy => "Float64",
+    Float32Ty => "Float32",
     BytesTy => "Bytes",
     UnitTy => "Unit",
     ArrayTy(elem) => "[" ++ showType(elem) ++ "]",
@@ -217,6 +220,7 @@ fn typeHead(t: Type): Bytes? {
   match t {
     IntTy => Some("Int64"),
     FloatTy => Some("Float64"),
+    Float32Ty => Some("Float32"),
     BoolTy => Some("Bool"),
     BytesTy => Some("Bytes"),
     UnitTy => Some("Unit"),
@@ -298,7 +302,8 @@ union Node {
   IntExpr(text: Bytes),
   BoolExpr(value: Bool),
   // The 64 bits of the number, as a decimal integer.
-  FloatExpr(bits: Bytes),
+  // `bits32` is the literal as a Float32, should it turn out to be one.
+  FloatExpr(bits: Bytes, bits32: Bytes),
   StrExpr(value: Bytes),
   // A type written where a value is expected, which only `.name` may
   // follow: `Pair<Bytes, I64>`, a name with its arguments, and `e?`, the

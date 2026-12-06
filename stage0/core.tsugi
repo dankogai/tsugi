@@ -27,6 +27,7 @@ fn ge<T: Comparable>(a: T, b: T): Bool { !a.less(b) }
 
 extend Int64: Equatable { fn equals(self, b: I64): Bool { self == b } }
 extend Float64: Equatable { fn equals(self, b: F64): Bool { self == b } }
+extend Float32: Equatable { fn equals(self, b: F32): Bool { self == b } }
 extend Bool: Equatable { fn equals(self, b: Bool): Bool { self == b } }
 extend Bytes: Equatable { fn equals(self, b: Bytes): Bool { self == b } }
 
@@ -44,6 +45,7 @@ extend Array<T: Equatable>: Equatable {
 
 extend Int64: Comparable { fn less(self, b: I64): Bool { self < b } }
 extend Float64: Comparable { fn less(self, b: F64): Bool { self < b } }
+extend Float32: Comparable { fn less(self, b: F32): Bool { self < b } }
 extend Bool: Comparable { fn less(self, b: Bool): Bool { !self && b } }
 
 // Byte by byte; a prefix comes before anything longer.
@@ -111,7 +113,31 @@ extend Float64 {
   let sqrt1_2 = 0.7071067811865476
 }
 
+// The same of a Float32. Its hex float text is that of the Float64 it is
+// exactly, and its bits are 32, read as an integer that is not negative.
+extend Float32 {
+  fn hex(self): Bytes { floatHex(F64(self)) }
+  fn bits(self): I64 { floatBits32(self) }
+
+  let zero: F32 = 0.0
+  let nan: F32 = 0.0 / 0.0
+  let infinity: F32 = 1.0 / 0.0
+  let pi: F32 = 3.141592653589793
+  let e: F32 = 2.718281828459045
+  let ln2: F32 = 0.6931471805599453
+  let ln10: F32 = 2.302585092994046
+  let log2e: F32 = 1.4426950408889634
+  let log10e: F32 = 0.4342944819032518
+  let sqrt2: F32 = 1.4142135623730951
+  let sqrt1_2: F32 = 0.7071067811865476
+}
+
 extend Float64: Printable { fn text(self): Bytes { decimal(floatBits(self)) } }
+
+// A Float32 is a Float64 exactly, so its digits are that one's: nine.
+extend Float32: Printable {
+  fn text(self): Bytes { digitsOf(floatBits(F64(self)), 9) }
+}
 extend Bool: Printable { fn text(self): Bytes { if self { "true" } else { "false" } } }
 extend Bytes: Printable { fn text(self): Bytes { self } }
 extend Unit: Printable { fn text(self): Bytes { "()" } }
@@ -737,7 +763,11 @@ fn natural(n: I64): Bytes {
 // The value is m * 2^e for integers m and e. That is an integer when e >= 0,
 // and otherwise m * 5^-e with the decimal point moved -e places, so either
 // way its exact decimal digits come from multiplying up one long integer.
-fn decimal(bits: I64): Bytes {
+fn decimal(bits: I64): Bytes { digitsOf(bits, 17) }
+
+// The same with `keep` significant digits. Nine tell any two Float32
+// apart, as printf("%.9g") has it.
+fn digitsOf(bits: I64, keep: I64): Bytes {
   let neg = bits < 0
   // Clear the sign bit: adding 2^63 wraps around.
   let rest = if neg { bits + 9223372036854775807 + 1 } else { bits }
@@ -790,25 +820,25 @@ fn decimal(bits: I64): Bytes {
   // The value is d.ddd... * 10^x.
   var x = all.count - 1 - places
 
-  // Keep 17 digits, rounding to nearest and a tie to the even digit.
-  let sig = array(17, fn(i) { 0 })
+  // Keep that many digits, rounding to nearest and a tie to the even digit.
+  let sig = array(keep, fn(i) { 0 })
   var i = 0
-  while i < 17 && i < all.count {
+  while i < keep && i < all.count {
     sig[i] = all[i]
     i = i + 1
   }
-  if all.count > 17 {
-    var up = all[17] > 5
-    if all[17] == 5 {
-      up = sig[16] % 2 == 1
-      var j = 18
+  if all.count > keep {
+    var up = all[keep] > 5
+    if all[keep] == 5 {
+      up = sig[keep - 1] % 2 == 1
+      var j = keep + 1
       while j < all.count {
         if all[j] != 0 { up = true }
         j = j + 1
       }
     }
     if up {
-      var j = 16
+      var j = keep - 1
       while j >= 0 {
         if sig[j] < 9 {
           sig[j] = sig[j] + 1
@@ -825,12 +855,12 @@ fn decimal(bits: I64): Bytes {
     }
   }
   // %g drops trailing zeros.
-  var used = 17
+  var used = keep
   while used > 1 && sig[used - 1] == 0 {
     used = used - 1
   }
 
-  if x < 0 - 4 || x >= 17 {
+  if x < 0 - 4 || x >= keep {
     let point = if used > 1 { "." ++ text(sig, 1, used) } else { "" }
     let mark = if x < 0 { "e-" } else { "e+" }
     let size = if x < 0 { 0 - x } else { x }
@@ -855,6 +885,19 @@ fn nan(): I64 { 0x7ff8000000000000 }
 // Sets the sign bit: subtracting 2^63 wraps around.
 fn withSign(neg: Bool, bits: I64): I64 {
   if neg { bits - 9223372036854775807 - 1 } else { bits }
+}
+
+// The same for whichever float is being read: a Float32 when `single`.
+fn infOf(single: Bool): I64 { if single { 0x7f800000 } else { inf() } }
+fn nanOf(single: Bool): I64 { if single { 0x7fc00000 } else { nan() } }
+
+fn signed(neg: Bool, bits: I64, single: Bool): I64 {
+  if !single { return withSign(neg, bits) }
+  if neg { bits + 0x80000000 } else { bits }
+}
+
+fn round(m: I64, more: Bool, ex: I64, single: Bool): I64 {
+  if single { pack32(m, more, ex) } else { pack(m, more, ex) }
 }
 
 // The byte at `i`, or -1 past the end.
@@ -959,11 +1002,46 @@ fn pack(m: I64, more: Bool, ex: I64): I64 {
   q
 }
 
+// The same for a Float32: its 32 bits, 24 of them the significand.
+fn pack32(m: I64, more: Bool, ex: I64): I64 {
+  if m == 0 { return 0 }
+  let top = bitLength(m) - 1 + ex
+  if top > 127 { return infOf(true) }
+  if top < 0 - 160 { return 0 }
+  var unit = top - 23
+  if unit < 0 - 149 { unit = 0 - 149 }
+  let shift = unit - ex
+  var q = 0
+  if shift <= 0 {
+    q = m * pow2(0 - shift)
+  } else if shift < 57 {
+    let scale = pow2(shift)
+    q = m / scale
+    let rem = m % scale
+    let half = scale / 2
+    if rem > half || (rem == half && (more || q % 2 == 1)) { q = q + 1 }
+  }
+  if q >= 16777216 {
+    q = q / 2
+    unit = unit + 1
+  }
+  if q >= 8388608 {
+    if unit > 104 { return infOf(true) }
+    return (unit + 150) * 8388608 + (q - 8388608)
+  }
+  q
+}
+
 // What F64(sign: s, exponent: ex, significand: m) does: the bits of the
 // Float64 nearest to s * m * 2^ex, a tie going to the even one. Only the
 // sign of `s` counts, and none at all, 0, makes nan. Too large is inf.
-fn compose(s: I64, ex: I64, m: I64): I64 {
-  if s == 0 { return nan() }
+fn compose(s: I64, ex: I64, m: I64): I64 { composeAs(s, ex, m, false) }
+
+// And F32(sign: s, exponent: ex, significand: m), of a Float32.
+fn compose32(s: I64, ex: I64, m: I64): I64 { composeAs(s, ex, m, true) }
+
+fn composeAs(s: I64, ex: I64, m: I64, single: Bool): I64 {
+  if s == 0 { return nanOf(single) }
   var neg = s < 0
   var sig = m
   // Past these the answer is inf or 0 whatever the significand.
@@ -984,7 +1062,7 @@ fn compose(s: I64, ex: I64, m: I64): I64 {
     sig = sig / 2
     e = e + 1
   }
-  withSign(neg, pack(sig, more, e))
+  signed(neg, round(sig, more, e, single), single)
 }
 
 // What `x.sign`, `x.exponent` and `x.significand` are: the integers with
@@ -1025,8 +1103,19 @@ fn floatSignificand(x: F64): I64 {
   m
 }
 
+// The same of a Float32, which is the same number as a Float64, but for
+// the exponent of an infinity: one more than any a Float32 has.
+fn float32Sign(x: F32): I64 { floatSign(F64(x)) }
+
+fn float32Exponent(x: F32): I64 {
+  let e = floatExponent(F64(x))
+  if e == 1024 { 128 } else { e }
+}
+
+fn float32Significand(x: F32): I64 { floatSignificand(F64(x)) }
+
 // After `0x`: hex digits with an optional point, then an optional p exponent.
-fn parseHex(s: Bytes, start: I64, neg: Bool): I64 {
+fn parseHex(s: Bytes, start: I64, neg: Bool, single: Bool): I64 {
   var i = start
   var m = 0
   var ex = 0
@@ -1060,8 +1149,8 @@ fn parseHex(s: Bytes, start: I64, neg: Bool): I64 {
     i = i + 1
   }
   // No digits: the number was just the `0` before the `x`.
-  if count == 0 { return withSign(neg, 0) }
-  withSign(neg, pack(m, more, ex + exponent(s, i, 112)))
+  if count == 0 { return signed(neg, 0, single) }
+  signed(neg, round(m, more, ex + exponent(s, i, 112), single), single)
 }
 
 // Decimal digits with an optional point, then an optional e exponent.
@@ -1072,7 +1161,7 @@ fn parseHex(s: Bytes, start: I64, neg: Bool): I64 {
 // dividing by 5^k leaves plenty of bits, and whatever the division drops is
 // remembered as `more`. Either way the result is one long integer times a
 // power of two, whose leading bits `pack` rounds exactly once.
-fn parseDecimal(s: Bytes, start: I64, neg: Bool): I64 {
+fn parseDecimal(s: Bytes, start: I64, neg: Bool, single: Bool): I64 {
   // No Float64 lies halfway between two others at more than 767 digits, so
   // 800 are kept and the rest only count as "more".
   let ds = array(802, fn(i) { 0 })
@@ -1104,16 +1193,16 @@ fn parseDecimal(s: Bytes, start: I64, neg: Bool): I64 {
     }
     i = i + 1
   }
-  if count == 0 { return nan() }
-  if n == 0 { return withSign(neg, 0) }
+  if count == 0 { return nanOf(single) }
+  if n == 0 { return signed(neg, 0, single) }
   if extra {
     ds[n] = 1
     n = n + 1
     dexp = dexp - 1
   }
   let e10 = dexp + exponent(s, i, 101)
-  if n + e10 > 310 { return withSign(neg, inf()) }
-  if n + e10 < 0 - 330 { return withSign(neg, 0) }
+  if n + e10 > 310 { return signed(neg, infOf(single), single) }
+  if n + e10 < 0 - 330 { return signed(neg, 0, single) }
 
   let limbs = array(260, fn(i) { 0 })
   var used = 1
@@ -1186,7 +1275,7 @@ fn parseDecimal(s: Bytes, start: I64, neg: Bool): I64 {
     }
     j = j - 1
   }
-  withSign(neg, pack(m, more, ex + dropped))
+  signed(neg, round(m, more, ex + dropped, single), single)
 }
 
 // What F64(text) does: the bits of the number that `s` starts with, read
@@ -1198,7 +1287,13 @@ fn parseDecimal(s: Bytes, start: I64, neg: Bool): I64 {
 // Whatever follows the number is ignored. The result is the nearest
 // Float64, a tie going to the even one; too large is inf. Where strtod
 // would report that nothing could be read, the answer is nan.
-fn parse(s: Bytes): I64 {
+fn parse(s: Bytes): I64 { parseAs(s, false) }
+
+// What F32(text) does: the same of a Float32, its 32 bits rounded once
+// from the text and not by way of a Float64.
+fn parse32(s: Bytes): I64 { parseAs(s, true) }
+
+fn parseAs(s: Bytes, single: Bool): I64 {
   var i = 0
   while at(s, i) == 32 || (at(s, i) >= 9 && at(s, i) <= 13) {
     i = i + 1
@@ -1210,12 +1305,12 @@ fn parse(s: Bytes): I64 {
   } else if at(s, i) == 43 {
     i = i + 1
   }
-  if hasWord(s, i, "inf") { return withSign(neg, inf()) }
-  if hasWord(s, i, "nan") { return nan() }
+  if hasWord(s, i, "inf") { return signed(neg, infOf(single), single) }
+  if hasWord(s, i, "nan") { return nanOf(single) }
   if at(s, i) == 48 && lower(at(s, i + 1)) == 120 {
-    return parseHex(s, i + 2, neg)
+    return parseHex(s, i + 2, neg, single)
   }
-  parseDecimal(s, i, neg)
+  parseDecimal(s, i, neg, single)
 }
 
 // Tuples. `(A, B)` is `Tuple2<A, B>`, and its members `.0` and `.1` are the

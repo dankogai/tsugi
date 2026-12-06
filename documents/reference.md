@@ -36,8 +36,9 @@ gentler introduction read [tour.md](tour.md) first.
 | map     | `["a": 1, "b": 2]` `[:]`         | all keys of one type, all values of one type             |
 
 A minus sign is not part of a number: `-5` is the operator `-` applied to
-`5`. Float literals are rounded to the nearest `Float64`, a tie going to the
-one whose last bit is zero; a literal too large to be a float is an error.
+`5`. A float literal is a `Float32` where one is wanted and a `Float64`
+otherwise; it is rounded to the nearest float of that type, a tie going to the
+one whose last bit is zero, and a literal too large for it is an error.
 
 Escapes in a `Bytes` literal:
 
@@ -57,6 +58,7 @@ Escapes in a `Bytes` literal:
 | ------------------------ | --------------------------------------------------------- |
 | `Int64`, or `I64`        | integers from -2^63 to 2^63 - 1                           |
 | `Float64`, or `F64`      | IEEE 754 binary64                                         |
+| `Float32`, or `F32`      | IEEE 754 binary32; see [numbers.md](numbers.md#float32)   |
 | `Bool`                   | `true` and `false`                                        |
 | `Bytes`                  | a sequence of bytes                                       |
 | `[T]`, or `Array<T>`     | a sequence of `T` that can grow at its end                |
@@ -78,7 +80,8 @@ The long names are still what `extend` and `::` take: `extend Array<T>`,
 `Map<K, V>`, `Int64::parse`. The short forms always mean the standard types,
 even in a file that declares an `Option` of its own.
 
-`I64` and `Int64` are one type under two names, as are `F64` and `Float64`.
+`I64` and `Int64` are one type under two names, as are `F64` and `Float64`,
+and `F32` and `Float32`.
 Error messages use the long names. There is no `Int` or `Float`, and no
 `String`: text is `Bytes` until a Unicode-aware `String` exists, and the name
 is reserved for it.
@@ -500,6 +503,7 @@ These types implement them from the start:
 | --------------------- | ------------------------ | --------------------------------------------- | ----------------------------------- |
 | `Int64`               | yes                      | yes                                           | decimal                             |
 | `Float64`             | `nan` equals nothing     | `nan` is neither below nor above anything     | as C's `%.17g`                      |
+| `Float32`             | `nan` equals nothing     | `nan` is neither below nor above anything     | as C's `%.9g`                       |
 | `Bool`                | yes                      | `false < true`                                | `true`, `false`                     |
 | `Bytes`               | same bytes               | byte by byte; a prefix comes first            | the bytes themselves                |
 | `[T]`            | same length and elements | element by element; a prefix comes first      | `[a, b, c]`                         |
@@ -507,7 +511,7 @@ These types implement them from the start:
 `[T]` implements each trait when `T` does. An `enum` implements them all.
 Structs and other unions implement none until the program says how.
 
-On `Int64` and `Float64` all six comparisons are the machine's own, in
+On `Int64`, `Float64` and `Float32` all six comparisons are the machine's own, in
 generic code too, so `nan <= nan` is false as IEEE 754 has it. For every
 other type `<=` and `>=` are defined by `less` as above, which for an array
 holding a `nan` makes them true where `<` is false.
@@ -577,14 +581,14 @@ From loosest to tightest binding:
 | `==` `!=`                   | any type with [`Equatable`](#standard-traits) | same level as the next row  |
 | `===` `!==`                 | any type                             | identical, and not; same level |
 | `<` `<=` `>` `>=`           | any type with [`Comparable`](#standard-traits) | comparisons do not chain   |
-| `+` `-`                     | `Int64`, `Float64`                   |                               |
+| `+` `-`                     | `Int64`, `Float64`, `Float32`        |                               |
 | `++`                        | `Bytes`, `[T]`                  | concatenation; level of `+`   |
 | `\|` `^`                    | `Int64`                              | bitwise or, exclusive or; level of `+` |
-| `*` `/`                     | `Int64`, `Float64`                   |                               |
+| `*` `/`                     | `Int64`, `Float64`, `Float32`        |                               |
 | `%`                         | `Int64`                              | remainder; level of `*`       |
 | `&`                         | `Int64`                              | bitwise and; level of `*`     |
 | `<<` `>>`                   | `Int64`                              | shifts; `>>` keeps the sign   |
-| unary `-` `+`               | `Int64`, `Float64`                   |                               |
+| unary `-` `+`               | `Int64`, `Float64`, `Float32`        |                               |
 | unary `!`                   | `Bool`                               | level of unary `-`            |
 | unary `~`                   | `Int64`                              | every bit flipped; level of unary `-` |
 | `try`                       | `Result<T, E>`, `T?`                 | the value, or else the function returns the failure; level of unary `-` |
@@ -602,7 +606,7 @@ type, and never calls `equals`:
 | Type                          | `a === b` when                                  |
 | ----------------------------- | ----------------------------------------------- |
 | `Int64`, `Bool`, `Unit`       | they are equal                                  |
-| `Float64`                     | they have the same bits, or both are `nan`      |
+| `Float64`, `Float32`          | they have the same bits, or both are `nan`      |
 | a union                       | they are the same object, or the same constructor without fields: `None === None` |
 | any other type                | they are the same object                        |
 
@@ -783,8 +787,11 @@ them to be `Int64`.
 | `array(n, f)`       | `Int64`, `fn(I64): T`   | `[T]`  | `[f(0), f(1), ..., f(n-1)]`, computed in that order          |
 | `bytes(xs)`         | `[Int64]`          | `Bytes`     | the bytes whose values are `xs`                              |
 | `exit(n)`           | `Int64`                 | never returns | ends the program with status `n`                           |
-| `I64(x)` `Int64(x)` | `Float64`               | `Int64`     | `x` without its fraction                                     |
+| `I64(x)` `Int64(x)` | `Float64` or `Float32`  | `Int64`     | `x` without its fraction                                     |
 | `F64(n)` `Float64(n)` | `Int64`               | `Float64`   | the nearest float to `n`                                     |
+| `F64(x)` `Float64(x)` | `Float32`             | `Float64`   | the same number                                              |
+| `F32(x)` `Float32(x)` | `Float64`             | `Float32`   | the nearest `Float32` to `x`, `inf` if too large             |
+| `F32(...)` `Float32(...)` | as `F64`          | `Float32`   | from an `Int64`, from `Bytes`, and from a sign, an exponent and a significand, as `F64` |
 | `F64(s)` `Float64(s)` | `Bytes`               | `Float64`   | the number that `s` starts with; see [numbers.md](numbers.md) |
 | `F64(sign: s, exponent: e, significand: m)` | three `Int64` | `Float64` | the nearest float to `s * m * 2^e`, and `nan` when `s` is 0; by name in any order or by position; see [numbers.md](numbers.md) |
 
@@ -829,7 +836,7 @@ trait Hashable { fn hash(self): I64 }
 ```
 
 Equal keys must have equal hashes. `Int64`, `Bool` and `Bytes` implement
-`Hashable`, and `[T]` when `T` does; `Float64` does not.
+`Hashable`, and `[T]` when `T` does; `Float64` and `Float32` do not.
 
 | Written            | Type          | Does                                                        |
 | ------------------ | ------------- | ----------------------------------------------------------- |
@@ -923,6 +930,7 @@ knows about UTF-8 or about upper and lower case.
 | `x.exponent` `x.significand` | `Int64` | the integers with `x == sign * significand * 2^exponent`, the significand odd; see [numbers.md](numbers.md) |
 | `F64::zero` `F64::nan` `F64::infinity` | `Float64` | positive zero, not a number, and what lies above every number |
 | `F64::pi` `F64::e` `F64::ln2` `F64::ln10` `F64::log2e` `F64::log10e` `F64::sqrt2` `F64::sqrt1_2` | `Float64` | the constants of JavaScript's `Math`; see [numbers.md](numbers.md) |
+| the same of `F32`       | as `F64` | `x.hex()`, `x.bits()` (32 bits), `x.sign`, `x.exponent`, `x.significand`, and `F32::zero` to `F32::sqrt1_2`; see [numbers.md](numbers.md#float32) |
 
 - An empty `part` is at the start, at the end, and found wherever the search
   begins. A negative `i` counts as 0.

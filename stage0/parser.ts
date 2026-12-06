@@ -912,7 +912,8 @@ export function parse(toks: Tok[], modName: string): Program {
     }
     if (t.k === "float") {
       i++;
-      return { k: "float", pos, bits: t.text };
+      const [bits, bits32] = t.text.split(" ");
+      return { k: "float", pos, bits, bits32 };
     }
     if (t.k === "str") {
       i++;

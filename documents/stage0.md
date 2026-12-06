@@ -242,6 +242,15 @@ values in the order the fields are declared, so that is the order they
 are worked out in. Nothing after the checker knows
 which way a struct was written.
 
+**Float literals.** The lexer works out both floats a literal may be, the
+64 bits and the 32, each rounded once from the text. The checker settles
+which: a `Float32` where the type wanted of the expression is one, a
+`Float64` otherwise. What is wanted is handed down from a declared type, a
+parameter, a field, a function's result and the type arguments of a value
+being made, through `if`, `match`, blocks, unary minus and arithmetic; a
+comparison or arithmetic whose left side is all literals looks at its
+right side first. The emitter writes the bits of the type it finds.
+
 **Captures.** Each binding records how many lambdas deep it was made. Looking
 up a variable from deeper inside records it as a capture of every lambda in
 between.
@@ -305,6 +314,7 @@ work list. Nothing unreachable is emitted.
 | ------------- | ----------------------------------------------------------------- |
 | `Int64`       | `i64`                                                             |
 | `Float64`     | `f64`                                                             |
+| `Float32`     | `f32`                                                             |
 | `Bool`        | `i32`, 0 or 1                                                     |
 | `Bytes`       | `(ref $Bytes)`, a GC array of `i8`                                |
 | `[T]`    | a GC struct of a GC array of `T`'s representation and the number of its elements in use |

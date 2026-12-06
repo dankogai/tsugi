@@ -1,5 +1,5 @@
 import { fail, type Pos } from "./ast.ts";
-import { floatBits } from "./float.ts";
+import { floatBits, floatBits32 } from "./float.ts";
 
 export type TokKind =
   | "int"
@@ -187,7 +187,12 @@ export function lex(src: string, file?: string): Tok[] {
       if (float) {
         const bits = floatBits(text);
         if (bits === undefined) fail(pos, "float literal is out of range");
-        toks.push({ k: "float", text: bits.toString(), pos });
+        // Both of what it may be: a Float64, and a Float32.
+        toks.push({
+          k: "float",
+          text: bits.toString() + " " + floatBits32(text).toString(),
+          pos,
+        });
       } else {
         // Hex integers are handed on in decimal.
         toks.push({

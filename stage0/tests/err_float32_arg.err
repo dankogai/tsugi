@@ -1,0 +1,1 @@
+err_float32_arg.tsugi:1:21: error: argument 1 of `F32` must be Int64, Float64 or Bytes, found Bool

@@ -1,0 +1,1 @@
+err_float32_mod.tsugi:3:9: error: `%` is not defined for Float32

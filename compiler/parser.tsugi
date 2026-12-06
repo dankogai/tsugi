@@ -1005,7 +1005,11 @@ extend Parser {
     }
     if t.kind == lexer.FloatLit {
       .i += 1
-      return expression(pos, ast.FloatExpr(bits: t.text))
+      let at = t.text.find(" ") ?? t.text.count
+      return expression(pos, ast.FloatExpr(
+        bits: t.text.slice(0, at),
+        bits32: t.text.slice(at + 1, t.text.count),
+      ))
     }
     if t.kind == lexer.StrLit {
       .i += 1

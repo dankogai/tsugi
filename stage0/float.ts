@@ -48,3 +48,55 @@ export function floatBits(text: string): bigint | undefined {
   view.setFloat64(0, v);
   return view.getBigInt64(0);
 }
+
+// The bits of the float literal `text` as a Float32, rounded once from
+// what was written, a tie going to the even one. Too large is infinity.
+export function floatBits32(text: string): bigint {
+  const INF = 0x7f800000n;
+  const t = text.toLowerCase();
+  // The value is n / d exactly.
+  let n: bigint;
+  let d = 1n;
+  if (t.startsWith("0x")) {
+    const body = t.slice(2);
+    const p = body.indexOf("p");
+    const mant = p < 0 ? body : body.slice(0, p);
+    const dot = mant.indexOf(".");
+    const frac = dot < 0 ? "" : mant.slice(dot + 1);
+    n = BigInt("0x0" + (dot < 0 ? mant : mant.slice(0, dot)) + frac);
+    const e = (p < 0 ? 0 : parseInt(body.slice(p + 1), 10)) - 4 * frac.length;
+    if (e >= 0) n <<= BigInt(e);
+    else d <<= BigInt(-e);
+  } else {
+    const at = t.indexOf("e");
+    const mant = at < 0 ? t : t.slice(0, at);
+    const dot = mant.indexOf(".");
+    const places = dot < 0 ? 0 : mant.length - dot - 1;
+    n = BigInt(mant.replace(".", "") || "0");
+    const e = (at < 0 ? 0 : parseInt(t.slice(at + 1), 10)) - places;
+    if (e >= 0) n *= 10n ** BigInt(e);
+    else d = 10n ** BigInt(-e);
+  }
+  if (n === 0n) return 0n;
+  // 2^top <= n / d < 2^(top + 1)
+  let top = n.toString(2).length - d.toString(2).length;
+  const below = top >= 0 ? n < d << BigInt(top) : n << BigInt(-top) < d;
+  if (below) top--;
+  if (top > 127) return INF;
+  // The answer is q * 2^unit: 24 bits of q for a normal number, fewer once
+  // the exponent bottoms out and the number goes subnormal.
+  let unit = Math.max(top - 23, -149);
+  const num = unit >= 0 ? n : n << BigInt(-unit);
+  const den = unit >= 0 ? d << BigInt(unit) : d;
+  let q = num / den;
+  const twice = (num % den) * 2n;
+  if (twice > den || (twice === den && (q & 1n) === 1n)) q++;
+  // Rounding up may have carried into a 25th bit.
+  if (q === 1n << 24n) {
+    q >>= 1n;
+    unit++;
+  }
+  if (q < 1n << 23n) return q;
+  if (unit > 104) return INF;
+  return BigInt(unit + 150) << 23n | (q - (1n << 23n));
+}

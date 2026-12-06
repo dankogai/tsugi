@@ -91,6 +91,8 @@ function mangle(t: Type): string {
       return "Bool";
     case "float":
       return "Float64";
+    case "float32":
+      return "Float32";
     case "bytes":
       return "Bytes";
     case "array":
@@ -246,6 +248,7 @@ export function emit(program: Program, info: Info): string {
     if (t.k === "int") return "i64";
     if (t.k === "bool") return "i32";
     if (t.k === "float") return "f64";
+    if (t.k === "float32") return "f32";
     if (t.k === "unit") return "i32";
     return "(ref " + heapType(t) + ")";
   }
@@ -530,12 +533,14 @@ export function emit(program: Program, info: Info): string {
       const b = temp(t);
       const set = "(block (result i32) (local.set " + a + " " + l +
         ") (local.set " + b + " " + r + ") ";
-      if (t.k === "float") {
+      if (t.k === "float" || t.k === "float32") {
         // The same bits, or both nan, whatever a nan's bits are.
-        const bits = (x: string) => "(i64.reinterpret_f64 " + get(x, t) + ")";
+        const [f, i] = t.k === "float" ? ["f64", "i64"] : ["f32", "i32"];
+        const bits = (x: string) =>
+          "(" + i + ".reinterpret_" + f + " " + get(x, t) + ")";
         const nan = (x: string) =>
-          "(f64.ne " + get(x, t) + " " + get(x, t) + ")";
-        return set + "(i32.or (i64.eq " + bits(a) + " " + bits(b) +
+          "(" + f + ".ne " + get(x, t) + " " + get(x, t) + ")";
+        return set + "(i32.or (" + i + ".eq " + bits(a) + " " + bits(b) +
           ") (i32.and " + nan(a) + " " + nan(b) + ")))";
       }
       // The same object. A constructor without fields makes a new object
@@ -585,6 +590,9 @@ export function emit(program: Program, info: Info): string {
           return "(i32.const " + (e.value ? 1 : 0) + ")";
         case "float":
           // Spelled as bits so that no decimal text has to round-trip.
+          if (ty.k === "float32") {
+            return "(f32.reinterpret_i32 (i32.const " + e.bits32 + "))";
+          }
           return "(f64.reinterpret_i64 (i64.const " + e.bits + "))";
         case "str":
           return stringLit(e.value);
@@ -642,6 +650,9 @@ export function emit(program: Program, info: Info): string {
           if (e.direct === "bytes") {
             return "(call " + helper(ty, "from") + args + ")";
           }
+          if (e.direct === "%floatBits32") {
+            return "(i64.extend_i32_u (i32.reinterpret_f32" + args + "))";
+          }
           if (e.direct === "%floatBits") {
             return "(i64.reinterpret_f64" + args + ")";
           }
@@ -695,22 +706,32 @@ export function emit(program: Program, info: Info): string {
         case "ctor":
           // Traps on NaN and on anything outside the range of Int64.
           if (e.conv === "Int64") {
-            return "(i64.trunc_f64_s " + expr(e.args[0]) + ")";
+            const f = typeOf(e.args[0]).k === "float32" ? "f32" : "f64";
+            return "(i64.trunc_" + f + "_s " + expr(e.args[0]) + ")";
           }
-          if (e.conv === "Float64" && e.args.length === 3) {
-            // Of a sign, an exponent and a significand: `compose` in
-            // core.tsugi answers with the bits.
-            return "(f64.reinterpret_i64 (call " +
-              fnRef("core.compose", [], e.pos) + " " +
-              e.args.map(expr).join(" ") + "))";
-          }
-          if (e.conv === "Float64") {
-            // Reading text is the work of `parse` in core.tsugi, which
-            // answers with the bits of the number.
-            return typeOf(e.args[0]).k === "int"
-              ? "(f64.convert_i64_s " + expr(e.args[0]) + ")"
-              : "(f64.reinterpret_i64 (call " +
-                fnRef("core.parse", [], e.pos) + " " + expr(e.args[0]) + "))";
+          if (e.conv === "Float64" || e.conv === "Float32") {
+            // core.tsugi answers with the bits of the number: `compose`
+            // of a sign, an exponent and a significand, and `parse` of
+            // text. The names of the Float32 ones end in 32.
+            const single = e.conv === "Float32";
+            const from = typeOf(e.args[0]).k;
+            const of = (name: string) =>
+              "(call " +
+              fnRef("core." + name + (single ? "32" : ""), [], e.pos) +
+              " " + e.args.map(expr).join(" ") + ")";
+            const bits = (code: string) =>
+              single
+                ? "(f32.reinterpret_i32 (i32.wrap_i64 " + code + "))"
+                : "(f64.reinterpret_i64 " + code + ")";
+            if (e.args.length === 3) return bits(of("compose"));
+            if (from === "bytes") return bits(of("parse"));
+            const f = single ? "f32" : "f64";
+            const how = from === "int"
+              ? f + ".convert_i64_s"
+              : single
+              ? "f32.demote_f64"
+              : "f64.promote_f32";
+            return "(" + how + " " + expr(e.args[0]) + ")";
           }
           return "(struct.new " + ctorStruct(ty, e.ctor!) + " " +
             e.args.map(value).join(" ") + ")";
@@ -774,6 +795,9 @@ export function emit(program: Program, info: Info): string {
           if (e.op === "-" && ty.k === "float") {
             return "(f64.neg " + expr(e.e) + ")";
           }
+          if (e.op === "-" && ty.k === "float32") {
+            return "(f32.neg " + expr(e.e) + ")";
+          }
           if (e.op === "-") return "(i64.sub (i64.const 0) " + expr(e.e) + ")";
           if (e.op === "~") return "(i64.xor " + expr(e.e) + " (i64.const -1))";
           return "(i32.eqz " + expr(e.e) + ")";
@@ -799,6 +823,7 @@ export function emit(program: Program, info: Info): string {
           const equality = e.op === "==" || e.op === "!=";
           const ordering = [">", "<", "<=", ">="].includes(e.op);
           const simple = lt.k === "int" || lt.k === "float" ||
+            lt.k === "float32" ||
             (equality && (lt.k === "bool" || lt.k === "bytes"));
           if ((equality || ordering) && !simple) {
             // Not a machine comparison: the type's `Equatable` or `Comparable` impl, or
@@ -826,6 +851,10 @@ export function emit(program: Program, info: Info): string {
           }
           if (typeOf(e.l).k === "float") {
             return "(" + FLOAT_OPS[e.op] + " " + l + " " + r + ")";
+          }
+          if (typeOf(e.l).k === "float32") {
+            return "(" + FLOAT_OPS[e.op].replace("f64", "f32") + " " + l +
+              " " + r + ")";
           }
           return "(" + INT_OPS[e.op] + " " + l + " " + r + ")";
         }
@@ -1027,6 +1056,8 @@ export function emit(program: Program, info: Info): string {
       ? "(i64.const 0)"
       : t.k === "float"
       ? "(f64.const 0)"
+      : t.k === "float32"
+      ? "(f32.const 0)"
       : t.k === "bool"
       ? "(i32.const 0)"
       : "(ref.null " + heapType(t) + ")";

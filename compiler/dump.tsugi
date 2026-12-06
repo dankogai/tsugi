@@ -157,7 +157,7 @@ fn expr(e: ast.Expr, depth: I64, label: Bytes) {
   match e.node {
     ast.IntExpr(text) => head(e, depth, label, "int", " " ++ text),
     ast.BoolExpr(value) => head(e, depth, label, "bool", " " ++ value.text()),
-    ast.FloatExpr(bits) => head(e, depth, label, "float", " " ++ bits),
+    ast.FloatExpr(bits, _) => head(e, depth, label, "float", " " ++ bits),
     ast.StrExpr(value) => head(e, depth, label, "str", " " ++ hex(value)),
     ast.TypeNameExpr(of) => {
       head(e, depth, label, "typename", " " ++ ast.showType(of))

@@ -55,7 +55,7 @@ tsugi
 ```
 
 The basic types are `Int64`, `Float64`, `Bool` and `Bytes`. `I64` and `F64`
-are shorter names for the two number types. Integers and floats never mix in
+are shorter names for the two number types. There is a `Float32` too, `F32`. Integers and floats never mix in
 one operation; [numbers.md](numbers.md) has the details.
 
 `let` and `var` can also stand outside any function. Such a variable is made

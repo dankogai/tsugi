@@ -1,0 +1,4 @@
+fn main() {
+  let x: F32 = 1.5
+  say(x + F64::pi)
+}

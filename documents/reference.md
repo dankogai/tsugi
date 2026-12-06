@@ -343,6 +343,8 @@ the arguments that follow, none or more, make the array.
 - No other parameter can be variadic, and a lambda has none.
 - It holds for functions of a type and of a trait as well:
   `stack.put(1, 2, 3)`.
+- A trait's function and the extension's that implements it agree on
+  it: both take `xs: I64...`, or both take `xs: [I64]`.
 - An array is not spread into it: `sum([1, 2])` is an error for a
   `fn sum(xs: I64...)`.
 - The function's type is that of one taking an array, `fn([I64]): I64`,

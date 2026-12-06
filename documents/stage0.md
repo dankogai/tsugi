@@ -234,7 +234,8 @@ the fields, by position or by label, and puts a record literal in the
 node's place, which it then checks as any other: defaults, missing
 fields and inference are the literal's. A variadic parameter is likewise a parameter of `[T]` with a mark, and
 the checker makes one array literal of the arguments left for it where
-the function is called by name. A variadic field is, from the parser on, a field of
+the function is called by name; an extension's function must carry the
+mark exactly when the trait's does. A variadic field is, from the parser on, a field of
 `[T]` with a mark; the checker gathers the values left for it into an
 array literal, or an empty one. The checker leaves a literal's
 values in the order the fields are declared, so that is the order they

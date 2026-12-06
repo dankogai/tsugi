@@ -901,9 +901,19 @@ fn declareImpl(program: ast.Program, info: Info, d: ast.ImplDecl) {
       let wantRet = ast.subst(w.ret, env)
       let got = ast.FnTy(params: params, ret: ret)
       if !unify(got, ast.FnTy(params: wantParams, ret: wantRet)) ||
-        m.takesSelf != w.takesSelf {
+        m.takesSelf != w.takesSelf ||
+        ast.variadic(m.params) != w.variadic {
         let shownParams: [Bytes] = []
         for p in wantParams { shownParams.push(ast.showType(p)) }
+        if w.variadic {
+          let last = shownParams.count - 1
+          match wantParams[last] {
+            ast.ArrayTy(elem) => {
+              shownParams[last] = ast.showType(elem) ++ "..."
+            }
+            _ => {}
+          }
+        }
         if w.takesSelf { shownParams[0] = "self" }
         let r = if ast.isUnit(wantRet) {
           ""

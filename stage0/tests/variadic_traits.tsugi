@@ -1,0 +1,26 @@
+// A trait's function and the extension's agree on `...`.
+trait Summing {
+  fn sum(self, xs: I64...): I64;
+}
+
+extend I64: Summing {
+  fn sum(self, xs: I64...): I64 {
+    var total = self
+    for x in xs { total += x }
+    total
+  }
+}
+
+extend Bytes: Summing {
+  fn sum(self, xs: I64...): I64 { self.count + xs.count }
+}
+
+fn total<T: Summing>(x: T): I64 { x.sum(1, 2, 3) }
+
+fn main() {
+  say(10.sum())
+  say(10.sum(1, 2))
+  say("abc".sum(7, 8, 9))
+  say(total(100))
+  say(total("ab"))
+}

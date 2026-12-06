@@ -708,9 +708,14 @@ export function check(program: Program): Info {
         };
         if (
           !unify({ k: "fn", params, ret }, want) ||
-          (m.self === true) !== (wanted.self === true)
+          (m.self === true) !== (wanted.self === true) ||
+          (m.params.at(-1)?.variadic === true) !== (wanted.variadic === true)
         ) {
           const all = want.params.map(showType);
+          const last = want.params.at(-1);
+          if (wanted.variadic && last?.k === "array") {
+            all[all.length - 1] = showType(last.elem) + "...";
+          }
           if (wanted.self) all[0] = "self";
           const r = want.ret.k === "unit" ? "" : ": " + showType(want.ret);
           fail(

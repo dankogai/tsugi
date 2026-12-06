@@ -822,6 +822,10 @@ ab
 `Self` is the type doing the promising: `Int64` in the first extension,
 `Bytes` in the second.
 
+An extension's function has the trait's parameters and result exactly,
+`...` included: where the trait writes `xs: I64...`, so does the
+extension, and `xs: [I64]` there is an error.
+
 ### The standard traits
 
 Three traits come with the language, and three familiar things are written

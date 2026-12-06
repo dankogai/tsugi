@@ -1,0 +1,84 @@
+// `prefix`, `array`, and `lazy` with its `map`, `filter` and `prefix`.
+
+struct Evens { .below:I64 }
+
+extend Evens:Sequence<I64> {
+  let .iterator():Iterator<I64> {
+    let at = [0]
+    let below = .below
+    Iterator({
+      if at[0] >= below { return nil }
+      at[0] += 2
+      .some(at[0] - 2)
+    })
+  }
+}
+
+let naturals():Iterator<I64> { sequence(first: 1) { .some($0 + 1) } }
+
+let main() {
+  let xs = [1, 2, 3, 4, 5, 6]
+
+  // prefix: eager, an array, and never more than is there.
+  say(xs.prefix(2))
+  say(xs.prefix(0))
+  say(xs.prefix(0 - 1))
+  say(xs.prefix(99))
+  say('tsugi'.prefix(3))
+  say(Set([7]).prefix(5))
+  say(['a': 1].prefix(1))
+  say(Evens(10).prefix(3))
+  say(naturals().prefix(5))
+
+  // array
+  say(Evens(7).array())
+  say(naturals().prefix(3).array())
+
+  // Nothing is done until the elements are asked for.
+  let squares = xs.lazy.map { n in
+    print('<')
+    print(n)
+    print('>')
+    n * n
+  }
+  say('made')
+  for s in squares {
+    if s > 9 { break }
+    say(s)
+  }
+  say(squares.prefix(2).array())
+
+  // It is done again at every walk, and sees what the array has become.
+  let big = xs.lazy.filter { $0 > 4 }
+  say(big.array())
+  xs.push(7)
+  say(big.array())
+
+  // Chains, and the eager functions of every sequence at the end.
+  let chain = xs.lazy.filter { $0 % 2 == 1 }.map { $0 * 10 }
+  say(chain.array())
+  say(chain.reduce(0) { $0 + $1 })
+  say(chain.flatMap { [$0, $0 + 1] })
+  say(chain.prefix(1).map { $0.text() ++ '!' }.array())
+  say(chain.lazy.lazy.prefix(2).array())
+
+  // Without an end.
+  say(naturals().lazy.filter { $0 % 7 == 0 }.map { $0 * 2 }.prefix(4).array())
+  let odd = naturals().lazy.map { $0 * 2 - 1 }
+  for n in odd {
+    if n > 9 { break }
+    print(n)
+  }
+  say('')
+  say(naturals().lazy.prefix(0).array())
+  say(naturals().lazy.map { $0 * $0 }.prefix(3).reduce(0) { $0 + $1 })
+
+  // Other sequences, and another type of element.
+  say(Evens(9).lazy.map { $0.text() ++ '.' }.array())
+  say('abc'.lazy.map { $0.u8 }.filter { $0 != 98 }.array())
+  say(Set([5]).lazy.map { $0 + 1 }.array())
+
+  // A lazy sequence is a value like any other.
+  let twice = { (l:Lazy<I64>):Lazy<I64> in l.map { $0 * 2 } }
+  say(twice(twice(xs.lazy)).prefix(3).array())
+}

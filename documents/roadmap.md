@@ -32,8 +32,8 @@ golden tests there. What is left before stage0 can go:
 - More on arrays: inserting and removing in the middle, sorting, searching.
 - `Hashable` for `Float64`, `Option`, sets, structs and unions without
   writing it out.
-- Lazy `map`, `filter` and `prefix`: `sequence(first:next:)` makes a lazy
-  sequence, but everything that works on one walks it to its end.
+- More of sequences: a lazy `flatMap`, `first`, `dropFirst`,
+  `prefix(while:)`, `zip` and `enumerated`.
 - Deriving `Equatable`, `Comparable` and `Printable` for structs and
   unions.
 - More of traits: parent traits, generic functions inside a trait, bounds

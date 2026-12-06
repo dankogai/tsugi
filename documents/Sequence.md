@@ -31,10 +31,15 @@ let main() {
 | `s.filter(keep)`     | `[Element]`   | the elements `keep` says `true` to, in order   |
 | `s.reduce(start, f)` | `A`           | `f(f(f(start, a), b), c)` for `a`, `b`, `c`    |
 | `s.flatMap(f)`       | `[U]`         | the elements of every sequence `f` makes       |
+| `s.prefix(n)`        | `[Element]`   | the first `n` elements, or all if fewer        |
+| `s.array()`          | `[Element]`   | every element                                  |
+| `s.lazy`             | `Lazy<Element>` | the same elements, [worked on lazily](#lazy) |
 | `s.iterator()`       | `Iterator<Element>` | a new walk over the elements             |
 
-- The first four always give an array, or for `reduce` whatever `start`
-  is, never a map or a set.
+- `map`, `filter` and `flatMap` always give an array, and `reduce`
+  whatever `start` is, never a map or a set.
+- `prefix` asks for no more than `n` elements, so it can be asked of a
+  sequence without an end.
 - `f` in `flatMap` may make any sequence: an array, a set, another
   sequence of your own.
 - They are written once, for the trait, in an
@@ -204,14 +209,70 @@ let main() {
 3
 ```
 
+## `lazy`
+
+`map` and `filter` build their whole array at once. After `.lazy` they do
+not: they give another sequence, and call their function for an element
+only when a walk comes to it.
+
+```tsugi
+let main() {
+  let xs = [1, 2, 3, 4, 5, 6]
+  let squares = xs.lazy.map { n in
+    print('<' ++ n.text() ++ '>')
+    n * n
+  }
+  say('nothing yet')
+  for s in squares {
+    if s > 5 { break }
+    say(s)
+  }
+  say(squares.filter { $0 % 2 == 0 }.prefix(1).array())
+}
+```
+
+```text
+nothing yet
+<1>1
+<2>4
+<3><1><2>[4]
+```
+
+| Function             | Result            | Is                                        |
+| -------------------- | ----------------- | ----------------------------------------- |
+| `l.map(f)`           | `Lazy<U>`         | what `f` makes of each element            |
+| `l.filter(keep)`     | `Lazy<Element>`   | the elements `keep` says `true` to        |
+| `l.prefix(n)`        | `Lazy<Element>`   | the first `n` elements                    |
+| `l.lazy`             | `Lazy<Element>`   | `l` itself                                |
+
+- A `Lazy<Element>` is a `Sequence<Element>`: `for` walks it, and
+  `reduce`, `flatMap` and `array` end the chain with a value. `array()`
+  is how a lazy sequence becomes an array.
+- Laziness is what lets a chain begin with a sequence that has no end:
+
+  ```tsugi
+  let main() {
+    let naturals = sequence(first: 1) { .some($0 + 1) }
+    let sevens = naturals.lazy.filter { $0 % 7 == 0 }.map { $0 * $0 }
+    say(sevens.prefix(4).array())
+  }
+  ```
+
+  ```text
+  [49, 196, 441, 784]
+  ```
+
+  It has to end with a `prefix`, or in a loop that leaves: `array()` and
+  `reduce` of `sevens` itself would never return.
+- Nothing is kept. Each walk does the work again, and sees the array or
+  the map as it then is; a function that prints, prints at every walk.
+- Over an `Iterator`, such as `sequence` gives, there is one walk: what
+  one has taken the next will not see.
+
 ## What a sequence does not have
 
-- `map` and the others are not lazy: they build their whole array at
-  once. A sequence itself may be: one made by
-  [`sequence(first:next:)` or `sequence(state:next:)`](Toplevel.md#sequence)
-  works out each element as it is asked for.
-- No `prefix` or `first`: to take the beginning of a sequence without an
-  end, walk it with `for` and `break`.
+- No lazy `flatMap`, and no `first`, `dropFirst`, `prefix(while:)`,
+  `zip` or `enumerated` yet.
 
 The rules are stated in full in the
 [reference](reference.md#sequences).

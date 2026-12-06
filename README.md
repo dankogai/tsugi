@@ -421,7 +421,7 @@ and runs every golden test in `stage0/tests`.
   chosen at run time, and deriving the standard traits for structs and unions
 - `array(n, f)` and `bytes(xs)` as functions of their types
 - properties with a getter and a setter; `x.count` is built in
-- ranges as values, and lazy sequences
+- ranges as values
 - a local `var` inside a function value: closures capture by value, so a
   `var` has to be copied into a `let` before a closure can use it (a
   top-level `var` has no such limit)

@@ -237,8 +237,10 @@ let main() {
   it, and `map`, `filter`, `reduce` and `flatMap` work on it. See
   [Sequence.md](Sequence.md).
 - It is lazy. `fibonacci` above never ends, and that is fine as long as
-  the loop that walks it does. `map` and the others are not lazy: they
-  walk to the end, so on a sequence without one they never return.
+  the loop that walks it does. `fibonacci.prefix(12)` takes the first
+  twelve as an array. `map` and `filter` walk to the end, so on a
+  sequence without one they never return; `fibonacci.lazy.map(f)` does
+  not walk at all. See [`lazy`](Sequence.md#lazy).
 - It is walked once. An iterator that has given its elements has no
   more to give; call `sequence` again for another walk.
 - The first label, `first:` or `state:`, picks the form, and must be
@@ -283,7 +285,7 @@ Every standard type is known by its bare name, and several by two:
 | `Set<T>`                                          | [Set.md](Set.md)                     |
 | `T?`, `Option<T>`                                 | [Optional.md](Optional.md)           |
 | `Result<T, E>`, `FileError`                       | [Result.md](Result.md)               |
-| `Sequence<T>`, `Iterator<T>`                      | [Sequence.md](Sequence.md)           |
+| `Sequence<T>`, `Iterator<T>`, `Lazy<T>`           | [Sequence.md](Sequence.md)           |
 | `Unit`                                            | [type.md](type.md)                   |
 
 and so is every standard trait: `Printable`, `Equatable`, `Comparable`,

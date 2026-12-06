@@ -1177,8 +1177,34 @@ order its keys were first set, `Set<T>` a `Sequence<T>`, `Bytes` a
 | `s.filter(keep)`     | `(Element):Bool`                | `[Element]` | the elements `keep` is `true` of             |
 | `s.reduce(start, f)` | `A`, `(A, Element):A`           | `A`         | `start` combined with each element in turn   |
 | `s.flatMap(f)`       | `(Element):S`, `S:Sequence<U>`  | `[U]`       | the elements of each `f(x)`, one after another |
+| `s.prefix(n)`        | `Int64`                         | `[Element]` | the first `n` elements, all of them if there are fewer, none if `n` is less than 1 |
+| `s.array()`          |                                 | `[Element]` | every element                                |
+| `s.lazy`             | a property                      | `Lazy<Element>` | the same elements, as a lazy sequence    |
 
-Each asks the sequence for a new iterator and walks it to its end.
+Each asks the sequence for a new iterator and walks it to its end, but
+for `prefix`, which stops asking after `n` elements, and `lazy`, which
+asks for nothing.
+
+```
+struct Lazy<Element> { .walk:():Iterator<Element> }
+```
+
+A `Lazy<Element>` is a `Sequence<Element>` whose `iterator()` calls
+`walk`. It has functions of its own, which are found before those of the
+trait:
+
+| Function         | Type of the argument | Result          | Is                                        |
+| ---------------- | -------------------- | --------------- | ----------------------------------------- |
+| `l.map(f)`       | `(Element):U`        | `Lazy<U>`       | `f` of each element                       |
+| `l.filter(keep)` | `(Element):Bool`     | `Lazy<Element>` | the elements `keep` is `true` of          |
+| `l.prefix(n)`    | `Int64`              | `Lazy<Element>` | the first `n` elements                    |
+| `l.lazy`         | a property           | `Lazy<Element>` | `l`                                       |
+
+None of them walks anything. A walk over the result walks what it was
+made from, calling `f` or `keep` for each element as it comes to it, and
+after `n` elements `prefix` asks for no more. Nothing is remembered from
+one walk to the next. `reduce`, `flatMap`, `array` and `for` are those of
+every sequence, and walk it.
 
 ### Sets
 

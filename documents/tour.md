@@ -1614,5 +1614,5 @@ belongs to is known from the pattern's value, or from what `area` takes.
   declares.
 - [literals.md](literals.md) and [operators.md](operators.md) list every
   literal and operator.
-- [roadmap.md](roadmap.md) lists what tsugi does not have yet. The big ones
-  are lazy sequences, and a Unicode `String`.
+- [roadmap.md](roadmap.md) lists what tsugi does not have yet. The big one
+  is a Unicode `String`.

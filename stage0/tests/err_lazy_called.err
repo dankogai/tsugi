@@ -1,0 +1,1 @@
+err_lazy_called.tsugi:2:14: error: `lazy` is a property: read it without `()`

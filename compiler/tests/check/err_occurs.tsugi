@@ -1,1 +1,1 @@
-fn main() { let f = fn(x) { x(x) } }
+let main() { let f = { x in x(x) } }

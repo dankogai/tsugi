@@ -1,2 +1,2 @@
-let a: Bytes = 1;
-fn main() {}
+let a:Bytes = 1;
+let main() {}

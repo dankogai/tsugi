@@ -1,1 +1,1 @@
-fn main() { let o = Option.some(say(1)) }
+let main() { let o = Option.some(say(1)) }

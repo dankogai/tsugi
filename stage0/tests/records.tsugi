@@ -1,53 +1,53 @@
 // Records: types with named fields.
 
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
-struct Pair<A, B> { .first: A, .second: B }
+struct Pair<A, B> { .first:A, .second:B }
 
 union Shape {
   .circle(Point, I64),
   .segment(Point, Point),
 }
 
-struct Counter { .count: I64, .name: Bytes, .history: [I64] }
+struct Counter { .count:I64, .name:Bytes, .history:[I64] }
 
 // A record can refer to itself through an ADT.
 union Tree { .leaf, .node(Branch) }
-struct Branch { .left: Tree, .value: I64, .right: Tree }
+struct Branch { .left:Tree, .value:I64, .right:Tree }
 
-fn add(a: Point, b: Point): Point {
+let add(a:Point, b:Point):Point {
   Point { x: a.x + b.x, y: a.y + b.y }
 }
 
-fn swap<A, B>(p: Pair<A, B>): Pair<B, A> {
+let swap<A, B>(p:Pair<A, B>):Pair<B, A> {
   Pair { first: p.second, second: p.first }
 }
 
-fn width(s: Shape): I64 {
+let width(s:Shape):I64 {
   match s {
     .circle(_, r) => r * 2,
     .segment(a, b) => if a.x < b.x { b.x - a.x } else { a.x - b.x },
   }
 }
 
-fn bump(c: Counter) {
+let bump(c:Counter) {
   c.history = c.history ++ [c.count]
   c.count = c.count + 1
 }
 
-fn total(t: Tree): I64 {
+let total(t:Tree):I64 {
   match t {
     .leaf => 0,
     .node(b) => total(b.left) + b.value + total(b.right),
   }
 }
 
-fn noisy(n: I64): I64 {
+let noisy(n:I64):I64 {
   say(n)
   n
 }
 
-fn main() {
+let main() {
   let p = Point { x: 1, y: 2 }
   say(p.x)
   say(add(p, Point { x: 10, y: 20 }).y)
@@ -80,7 +80,7 @@ fn main() {
   let leaf = Tree.node(Branch { left: .leaf, value: 3, right: .leaf })
   say(total(.node(Branch { left: leaf, value: 4, right: leaf })))
 
-  let get = fn(pt: Point): I64 { pt.x }
+  let get = { (pt:Point):I64 in pt.x }
   say(get(q))
   if p.x == 100 { say("yes") }
 }

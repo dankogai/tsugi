@@ -1,1 +1,1 @@
-fn main() { say(Option.some(1)?.name) }
+let main() { say(Option.some(1)?.name) }

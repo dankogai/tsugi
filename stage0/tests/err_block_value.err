@@ -1,0 +1,1 @@
+err_block_value.tsugi:2:15: error: braces make a function, and Int64 is wanted here: call it, `{ ... }()`, to have what it returns

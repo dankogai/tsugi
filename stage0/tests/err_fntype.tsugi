@@ -1,7 +1,7 @@
-fn apply(f: fn(I64): I64, x: I64): I64 {
+let apply(f:(I64):I64, x:I64):I64 {
   f(x)
 }
 
-fn main() {
-  say(apply(fn(x) { x > 0 }, 1));
+let main() {
+  say(apply({ x in x > 0 }, 1));
 }

@@ -1,6 +1,6 @@
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
-fn main() {
+let main() {
   let p = Point { x: 1 };
   say(p.x);
 }

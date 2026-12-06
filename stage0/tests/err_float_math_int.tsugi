@@ -1,1 +1,1 @@
-fn main() { say(2.sqrt()) }
+let main() { say(2.sqrt()) }

@@ -1,1 +1,1 @@
-fn main() { let p = Missing { x: 1 } }
+let main() { let p = Missing { x: 1 } }

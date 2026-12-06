@@ -17,7 +17,7 @@ a program declares, and how types are written.
 | `T?`, or `Option<T>`     | a `T`, or `nil`                      | [Optional.md](Optional.md)           |
 | `Result<T, E>`           | a `T`, or an `E` that says why not   | [Result.md](Result.md)               |
 | `(A, B)`                 | a tuple of an `A` and a `B`          | [Tuple.md](Tuple.md)                 |
-| `fn(A, B): R`            | a function                           | [reference](reference.md#function-values) |
+| `(A, B):R`               | a function                           | [Function.md](Function.md)           |
 | `Unit`                   | nothing; its one value is `()`       |                                      |
 | `Nil`                    | nothing; its one value is `nil`      | [Optional.md](Optional.md#nil)       |
 
@@ -30,9 +30,10 @@ a program declares, and how types are written.
 | `enum`      | a union whose choices are only names            | below                  |
 | `typealias` | another name for a type that exists             | below                  |
 | `trait`     | not a type: what types may promise to have      | [trait.md](trait.md)   |
+| `let`       | not a type: a value, and a function is one      | [Function.md](Function.md) |
 
 ```tsugi
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
 union Shape { .dot(Point), .line(Point, Point) }
 
@@ -40,11 +41,11 @@ enum Color { .red, .green, .blue }
 
 typealias Path = [Point]
 
-fn main() {
+let main() {
   let p = Point(1, 2)
-  let s: Shape = .line(p, Point(3, 4))
+  let s:Shape = .line(p, Point(3, 4))
   let c = Color.green
-  let path: Path = [p]
+  let path:Path = [p]
   say(c)
   say(path.count)
   match s {
@@ -74,7 +75,7 @@ ordered, printed and used as the key of a map without being told how.
 enum Signal { .red, .yellow, .green }
 
 extend Signal {
-  fn next(self): Signal {
+  let .next():Signal {
     match self {
       .red => .green,
       .green => .yellow,
@@ -83,7 +84,7 @@ extend Signal {
   }
 }
 
-fn main() {
+let main() {
   let s = Signal.red
   say(s)
   say(s.next())
@@ -124,17 +125,17 @@ the two names can be used for each other everywhere, and `Type.name` is
 the one name the type has.
 
 ```tsugi
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
 typealias Path = [Point]
 typealias Try<T> = Result<T, Bytes>
 
-fn first(p: Path): Try<Point> {
+let first(p:Path):Try<Point> {
   if p.count == 0 { .err("empty") } else { .ok(p[0]) }
 }
 
-fn main() {
-  let path: Path = [Point(1, 2)]
+let main() {
+  let path:Path = [Point(1, 2)]
   if let .ok(p) = first(path) { say(p.x) }
   say(Path.name)
   say(Try<I64>.name)
@@ -154,20 +155,20 @@ the name. The arguments are worked out from the values and from what is
 wanted, or written out.
 
 ```tsugi
-struct Pair<A, B> { .first: A, .second: B }
+struct Pair<A, B> { .first:A, .second:B }
 
 union Tree<T> { .node(Tree<T>, T, Tree<T>), nil }
 
-fn size<T>(t: Tree<T>): I64 {
+let size<T>(t:Tree<T>):I64 {
   match t {
     .node(l, _, r) => size(l) + 1 + size(r),
     nil => 0,
   }
 }
 
-fn main() {
+let main() {
   let p = Pair("one", 1)
-  let t: Tree<Bytes> = .node(nil, p.first, nil)
+  let t:Tree<Bytes> = .node(nil, p.first, nil)
   say(size(t))
   say(size(Tree<I64>.nil))
   say(Pair<Bytes, I64>.name)
@@ -190,9 +191,9 @@ Pair<Bytes, Int64>
 | `[T]`                    | `Array<T>`                                         |
 | `[K: V]`                 | `Map<K, V>`                                        |
 | `T?`                     | `Option<T>`; applies to the type just before it    |
-| `(A, B)` `(a: A, b: B)`  | a tuple, two members to eight                      |
-| `fn(A, B): R` `fn(A)`    | a function, and one that returns nothing           |
-| `( Type )`               | the type itself, for grouping: `(fn(A): R)?`       |
+| `(A, B)` `(a:A, b:B)`  | a tuple, two members to eight                      |
+| `(A, B):R` `(A):Unit`    | a function, and one that returns nothing           |
+| `( Type )`               | the type itself, for grouping: `((A):R)?`          |
 | `Self`                   | inside a trait or an extension, the type itself    |
 
 A type's name begins with a capital letter, and nothing else does:
@@ -204,9 +205,9 @@ variables, functions, fields, choices and modules are lower case.
 function `T.name` is the name of what `T` is there.
 
 ```tsugi
-fn describe<T>(x: T): Bytes { "a " ++ T.name }
+let describe<T>(x:T):Bytes { "a " ++ T.name }
 
-fn main() {
+let main() {
   say(I64.name)
   say([Bytes: I64?].name)
   say((I64, Bool).name)

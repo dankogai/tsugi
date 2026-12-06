@@ -1,1 +1,1 @@
-err_trait_sig.tsugi:2:24: error: `name` must be fn(self): Bytes to implement `Named`
+err_trait_sig.tsugi:2:25: error: `name` must be `let .name():Bytes` to implement `Named`

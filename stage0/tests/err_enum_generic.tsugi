@@ -1,2 +1,2 @@
 enum Maybe<T> { .nothing }
-fn main() {}
+let main() {}

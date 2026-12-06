@@ -1,1 +1,1 @@
-fn main() { let n = 1; say(n?.name) }
+let main() { let n = 1; say(n?.name) }

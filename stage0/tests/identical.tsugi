@@ -1,15 +1,15 @@
 // `===` is "identical to" and `!==` "not identical to": the same number
 // bit for bit, or the same object.
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 union Shape { .dot, .line(I64) }
 
-extend Point: Equatable {
-  fn equals(self, b: Point): Bool { .x == b.x && .y == b.y }
+extend Point:Equatable {
+  let .equals(b:Point):Bool { .x == b.x && .y == b.y }
 }
 
-fn same<T>(a: T, b: T): Bool { a === b }
+let same<T>(a:T, b:T):Bool { a === b }
 
-fn main() {
+let main() {
   // The two zeros are equal and not identical.
   say(F64::zero == -F64::zero)
   say(F64::zero === -F64::zero)
@@ -46,10 +46,10 @@ fn main() {
   let t = (1, 2)
   say(t === t)
   say(t === (1, 2))
-  let f = fn(x: I64) { x }
+  let f = { (x:I64) in x }
   say(f === f)
   // A constructor without fields is identical to itself wherever made.
-  let n: I64? = nil
+  let n:I64? = nil
   say(n === nil)
   say(Shape.dot === .dot)
   say(Shape.dot !== .line(1))

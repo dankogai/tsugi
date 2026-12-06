@@ -1,1 +1,1 @@
-fn main() { say(readFd(0)); }
+let main() { say(readFd(0)); }

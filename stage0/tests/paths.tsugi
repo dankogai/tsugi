@@ -1,6 +1,6 @@
 // Paths that are more than a name: each argument is a file to read.
 
-fn main() {
+let main() {
   for path in args() {
     match readFile(path) {
       .ok(text) => say(path ++ ": " ++ text.count.text() ++ " bytes"),

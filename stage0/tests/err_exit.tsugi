@@ -1,2 +1,2 @@
-fn exit(n: I64) { }
-fn main() { }
+let exit(n:I64) { }
+let main() { }

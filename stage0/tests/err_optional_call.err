@@ -1,1 +1,1 @@
-err_optional_call.tsugi:1:17: error: `?` makes a type of a type, and this is a value; to give a default use `??`
+err_optional_call.tsugi:1:18: error: `?` makes a type of a type, and this is a value; to give a default use `??`

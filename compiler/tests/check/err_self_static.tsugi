@@ -1,1 +1,1 @@
-fn main() { let a = Self::limit }
+let main() { let a = Self::limit }

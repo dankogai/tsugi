@@ -4,21 +4,21 @@
 import geometry
 import list
 
-struct Named { .label: Bytes, .shape: geometry.Shape }
+struct Named { .label:Bytes, .shape:geometry.Shape }
 
-fn describe(n: Named) {
+let describe(n:Named) {
   say(n.label)
   say(geometry.area(n.shape))
 }
 
 // A local shadows a module of the same name.
-fn shadow(list: geometry.Point): I64 {
+let shadow(list:geometry.Point):I64 {
   list.x
 }
 
-fn double(n: I64): I64 { n * 2 }
+let double(n:I64):I64 { n * 2 }
 
-fn main() {
+let main() {
   let origin = geometry.Point { x: 0, y: 0 }
   let sq = geometry.Shape.rect(origin, geometry.Point { x: 3, y: 4 })
   describe(Named { label: "rect", shape: sq })
@@ -32,7 +32,7 @@ fn main() {
   say(list.sum(list.map(xs, double)))
   say(list.sum(list.map(xs, geometry.square)))
   let f = list.length
-  let empty: list.List<Bytes> = nil
+  let empty:list.List<Bytes> = nil
   say(f(xs) + list.length(empty))
   say(shadow(geometry.Point { x: 42, y: 0 }))
   say(geometry.originArea())

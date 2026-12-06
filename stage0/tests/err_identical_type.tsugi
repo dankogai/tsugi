@@ -1,1 +1,1 @@
-fn main() { say(1 === 1.0) }
+let main() { say(1 === 1.0) }

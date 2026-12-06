@@ -2,55 +2,55 @@
 
 import lib
 
-struct Counter { .n: I64 = 0, .step: fn(I64): I64 }
+struct Counter { .n:I64 = 0, .step:(I64):I64 }
 
 extend Counter {
   var made = 0
-  fn bump(self): I64 {
+  let .bump():I64 {
     .n = .step(.n)
     Self::made = Self::made + 1
     .n
   }
-  fn fresh(): Counter { Counter { step: lib.double } }
+  let ::fresh():Counter { Counter { step: lib.double } }
 }
 
-trait Zero { fn zero(): Self }
-extend I64: Zero { fn zero(): I64 { 0 } }
+trait Zero { let ::zero():Self }
+extend I64:Zero { let ::zero():I64 { 0 } }
 
-fn orZero<T: Zero + Equatable>(x: T?): T {
+let orZero<T:Zero + Equatable>(x:T?):T {
   let zero = T::zero
   x ?? zero()
 }
 
 // A function value that is called before anything says what it is.
-fn apply(): I64 {
-  let f = fn(g) { g(1) }
-  f(fn(x) { x + 1 })
+let apply():I64 {
+  let f = { g in g(1) }
+  f({ x in x + 1 })
 }
 
 // Numbers that nothing gives a type to are Int64.
-fn defaults(): Bool {
-  let negate = fn(x) { -x }
-  let less = fn(a, b) { a < b }
+let defaults():Bool {
+  let negate = { x in -x }
+  let less = { a, b in a < b }
   less(negate(1), 2)
 }
 
 // A branch that leaves fits whatever the other branch is.
-fn leaves(): I64 {
-  let f = fn(x) {
+let leaves():I64 {
+  let f = { x in
     let y = if true { x } else { return 0 }
     y + 1
   }
   f(1)
 }
 
-fn main() {
+let main() {
   let c = Counter::fresh()
   let bump = c.bump
   let p = lib.Point { x: bump(), y: orZero(Option.nil) }
-  let counts: [Bytes: [I64]] = [:]
+  let counts:[Bytes: [I64]] = [:]
   counts["a"] = [p.x, p.y]
-  let total = fn() { c.n + Counter::made }
+  let total = { c.n + Counter::made }
   say(apply() + leaves() + total())
   say(defaults())
   say((counts["a"] ?? []).count)

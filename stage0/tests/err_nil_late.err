@@ -1,1 +1,1 @@
-err_nil_late.tsugi:3:17: error: `y` is declared Int64? but initialized with Nil
+err_nil_late.tsugi:3:16: error: `y` is declared Int64? but initialized with Nil

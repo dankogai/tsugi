@@ -2,13 +2,13 @@
 // printf("%.17g") does: decimal, with enough digits that none are lost.
 // `x.hex` is the same number as a hex float, the sign always written.
 
-struct Vec { .x: F64, .y: F64 }
+struct Vec { .x:F64, .y:F64 }
 
-fn dot(a: Vec, b: Vec): F64 {
+let dot(a:Vec, b:Vec):F64 {
   a.x * b.x + a.y * b.y
 }
 
-fn sum(xs: [F64]): F64 {
+let sum(xs:[F64]):F64 {
   var total = 0.0
   var i = 0
   while i < xs.count {
@@ -19,7 +19,7 @@ fn sum(xs: [F64]): F64 {
 }
 
 // Newton's method.
-fn sqrt(x: F64): F64 {
+let sqrt(x:F64):F64 {
   var guess = x
   var i = 0
   while i < 60 {
@@ -29,11 +29,11 @@ fn sqrt(x: F64): F64 {
   guess
 }
 
-fn isNan(x: F64): Bool {
+let isNan(x:F64):Bool {
   x != x
 }
 
-fn main() {
+let main() {
   // Decimal literals, printed as %.17g: 17 significant digits, trailing
   // zeros dropped.
   say(1.0)
@@ -100,7 +100,7 @@ fn main() {
   say(sqrt(2.0))
   say(sum([0.25, 0.5, 0.125]))
   say(dot(Vec { x: 1.0, y: 2.0 }, Vec { x: 3.0, y: 4.0 }))
-  let half = fn(x) { x / 2.0 }
+  let half = { x in x / 2.0 }
   say(half(3.0))
 
   // Infinities and NaN. nan never has a sign, in either form.
@@ -117,10 +117,10 @@ fn main() {
 
   // The two names of each number type are one type, and each name is also
   // the conversion to it.
-  let a: Float64 = 1.5
-  let b: F64 = a
-  let n: Int64 = Int64(b * 2.0)
-  let m: I64 = n
+  let a:Float64 = 1.5
+  let b:F64 = a
+  let n:Int64 = Int64(b * 2.0)
+  let m:I64 = n
   say(Float64(m) + b)
   say(F64(3))
   say(F64(-7) / 2.0)

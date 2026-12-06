@@ -1,1 +1,1 @@
-err_break.tsugi:3:20: error: `break` outside of a loop
+err_break.tsugi:3:15: error: `break` outside of a loop

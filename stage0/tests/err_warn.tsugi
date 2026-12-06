@@ -1,2 +1,2 @@
-struct P { .x: I64 }
-fn main() { warn(P { x: 1 }); }
+struct P { .x:I64 }
+let main() { warn(P { x: 1 }); }

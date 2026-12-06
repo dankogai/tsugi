@@ -1,1 +1,1 @@
-err_mapempty.tsugi:1:21: error: cannot infer a type here; add a type annotation
+err_mapempty.tsugi:1:22: error: cannot infer a type here; add a type annotation

@@ -1,1 +1,1 @@
-err_make_union.tsugi:2:21: error: only a struct is made by the name of its type, and `Tree` is not one
+err_make_union.tsugi:2:22: error: only a struct is made by the name of its type, and `Tree` is not one

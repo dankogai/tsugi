@@ -1,7 +1,7 @@
 // `Result<T, E>`: a value, or else what went wrong; and `try`, which hands
 // the failure to the caller.
 
-fn digit(c: I64): Result<I64, Bytes> {
+let digit(c:I64):Result<I64, Bytes> {
   if c >= 48 && c <= 57 {
     .ok(c - 48)
   } else {
@@ -9,7 +9,7 @@ fn digit(c: I64): Result<I64, Bytes> {
   }
 }
 
-fn number(text: Bytes): Result<I64, Bytes> {
+let number(text:Bytes):Result<I64, Bytes> {
   if text.count == 0 { return .err("no digits") }
   var n = 0
   for c in text { n = n * 10 + try digit(c) }
@@ -17,13 +17,13 @@ fn number(text: Bytes): Result<I64, Bytes> {
 }
 
 // The failure is passed up as it is, whatever the value would have been.
-fn sum(parts: [Bytes]): Result<I64, Bytes> {
+let sum(parts:[Bytes]):Result<I64, Bytes> {
   var total = 0
   for p in parts { total += try number(p) }
   .ok(total)
 }
 
-fn describe(r: Result<I64, Bytes>): Bytes {
+let describe(r:Result<I64, Bytes>):Bytes {
   match r {
     .ok(n) => "the number " ++ n.text(),
     .err(why) => "nothing, because " ++ why,
@@ -31,18 +31,18 @@ fn describe(r: Result<I64, Bytes>): Bytes {
 }
 
 // `try` does the same for an Option: `None` is passed up.
-fn first(xs: [I64]): I64? {
+let first(xs:[I64]):I64? {
   if xs.count == 0 { nil } else { .some(xs[0]) }
 }
 
-fn firstTwice(xs: [I64]): I64? {
+let firstTwice(xs:[I64]):I64? {
   let x = try first(xs)
   .some(x * 2)
 }
 
-struct Problem { .line: I64, .what: Bytes }
+struct Problem { .line:I64, .what:Bytes }
 
-fn check(line: I64, text: Bytes): Result<Bytes, Problem> {
+let check(line:I64, text:Bytes):Result<Bytes, Problem> {
   if text == "" {
     .err(Problem { line: line, what: "empty" })
   } else {
@@ -50,13 +50,13 @@ fn check(line: I64, text: Bytes): Result<Bytes, Problem> {
   }
 }
 
-fn joined(lines: [Bytes]): Result<Bytes, Problem> {
+let joined(lines:[Bytes]):Result<Bytes, Problem> {
   var out = ""
   for i in 0 ..< lines.count { out ++= try check(i + 1, lines[i]) }
   .ok(out)
 }
 
-fn main() {
+let main() {
   say(number("1234"))
   say(number("12x4"))
   say(number(""))
@@ -83,17 +83,17 @@ fn main() {
   if let .ok(text) = joined(["a", "b"]) { say(text) }
 
   // In a lambda, it is the lambda that returns.
-  let halve = fn(n: I64): Result<I64, Bytes> {
+  let halve = { (n:I64):Result<I64, Bytes> in
     if n % 2 != 0 { return .err(n.text() ++ " is odd") }
     .ok(n / 2)
   }
-  let quarter = fn(n: I64): Result<I64, Bytes> { halve(try halve(n)) }
+  let quarter = { (n:I64):Result<I64, Bytes> in halve(try halve(n)) }
   say(quarter(12))
   say(quarter(6))
   say(quarter(5))
 
   // A Result in a Result, and one as a value like any other.
-  let nested: Result<Result<I64, Bytes>, Bytes> = .ok(.err("inner"))
+  let nested:Result<Result<I64, Bytes>, Bytes> = .ok(.err("inner"))
   say(nested)
   let all = [number("1"), number("b"), number("3")]
   say(all)

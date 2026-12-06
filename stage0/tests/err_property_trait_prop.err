@@ -1,1 +1,1 @@
-err_property_trait_prop.tsugi:3:24: error: `title` must be fn(self): Bytes to implement `Named`
+err_property_trait_prop.tsugi:3:23: error: `title` must be `let .title():Bytes` to implement `Named`

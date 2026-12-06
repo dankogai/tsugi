@@ -1,4 +1,4 @@
-fn main() {
+let main() {
   let xs = [1, 2]
   xs.count = 3
 }

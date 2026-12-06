@@ -1,4 +1,4 @@
-fn main() {
+let main() {
   var x = 1
   var y = 2
   (a: x, b: y) = (1, 2)

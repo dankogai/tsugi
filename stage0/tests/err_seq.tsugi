@@ -1,4 +1,4 @@
-fn main() {
-  let f = fn(x) { x.count };
+let main() {
+  let f = { x in x.count };
   say(f("abc"));
 }

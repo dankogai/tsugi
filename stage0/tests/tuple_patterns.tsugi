@@ -1,7 +1,7 @@
 // Patterns for tuples, in `match`, `if let` and `for`.
 union Shape { .dot, .box(I64, I64) }
 
-fn describe(p: (I64, I64)): Bytes {
+let describe(p:(I64, I64)):Bytes {
   match p {
     (0, 0) => "origin",
     (x, 0) => "on x at " ++ x.text(),
@@ -10,7 +10,7 @@ fn describe(p: (I64, I64)): Bytes {
   }
 }
 
-fn both(a: I64?, b: I64?): I64 {
+let both(a:I64?, b:I64?):I64 {
   match (a, b) {
     (.some(x), .some(y)) => x + y,
     (.some(x), nil) => x,
@@ -19,7 +19,7 @@ fn both(a: I64?, b: I64?): I64 {
   }
 }
 
-fn area(s: (Bytes, Shape)): I64 {
+let area(s:(Bytes, Shape)):I64 {
   match s {
     (_, .dot) => 0,
     (_, .box(w, h)) => w * h,
@@ -27,7 +27,7 @@ fn area(s: (Bytes, Shape)): I64 {
   }
 }
 
-fn main() {
+let main() {
   say(describe((0, 0)))
   say(describe((3, 0)))
   say(describe((0, 4)))
@@ -42,7 +42,7 @@ fn main() {
     (_, _) => say("no"),
   }
   if let (a, b) = (10, 20) { say(a + b) }
-  let maybe: (I64, Bytes)? = .some((7, "seven"))
+  let maybe:(I64, Bytes)? = .some((7, "seven"))
   if let .some((n, name)) = maybe { say(name ++ "=" ++ n.text()) }
   match maybe {
     .some((n, _)) => say(n),

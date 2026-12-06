@@ -1,1 +1,1 @@
-err_type_arity.tsugi:2:17: error: `Pair` takes 2 type argument(s), found 1
+err_type_arity.tsugi:2:18: error: `Pair` takes 2 type argument(s), found 1

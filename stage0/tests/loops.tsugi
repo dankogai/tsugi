@@ -2,7 +2,7 @@
 
 union Option<T> { .none, .some(T) }
 
-fn sumTo(n: I64): I64 {
+let sumTo(n:I64):I64 {
   var total = 0
   var i = 1
   while i <= n {
@@ -13,7 +13,7 @@ fn sumTo(n: I64): I64 {
 }
 
 // Early return out of a loop, and a block that ends in `return`.
-fn find(xs: [I64], want: I64): Option<I64> {
+let find(xs:[I64], want:I64):Option<I64> {
   var i = 0
   while i < xs.count {
     if xs[i] == want {
@@ -24,13 +24,13 @@ fn find(xs: [I64], want: I64): Option<I64> {
   return .none
 }
 
-fn sign(n: I64): I64 {
+let sign(n:I64):I64 {
   if n < 0 { return 0 - 1 }
   if n == 0 { 0 } else { return 1 }
 }
 
 // `return` where a value is expected.
-fn clamp(n: I64): I64 {
+let clamp(n:I64):I64 {
   let low = if n < 0 { return 0 } else { n }
   match low > 100 {
     true => return 100,
@@ -38,7 +38,7 @@ fn clamp(n: I64): I64 {
   }
 }
 
-fn skipOddUntil(limit: I64): I64 {
+let skipOddUntil(limit:I64):I64 {
   var i = 0
   var total = 0
   while true {
@@ -50,7 +50,7 @@ fn skipOddUntil(limit: I64): I64 {
   total
 }
 
-fn nested(): I64 {
+let nested():I64 {
   var count = 0
   var i = 0
   while i < 5 {
@@ -66,7 +66,7 @@ fn nested(): I64 {
 }
 
 // Arrays and Bytes can be assigned to, and are shared, not copied.
-fn fill(xs: [I64], v: I64) {
+let fill(xs:[I64], v:I64) {
   var i = 0
   while i < xs.count {
     xs[i] = v
@@ -74,7 +74,7 @@ fn fill(xs: [I64], v: I64) {
   }
 }
 
-fn reverse<T>(xs: [T]): [T] {
+let reverse<T>(xs:[T]):[T] {
   let out = xs.slice(0, xs.count)
   var i = 0
   var j = xs.count - 1
@@ -88,7 +88,7 @@ fn reverse<T>(xs: [T]): [T] {
   out
 }
 
-fn digits(n: I64): Bytes {
+let digits(n:I64):Bytes {
   var out = ""
   var rest = n
   while true {
@@ -99,12 +99,12 @@ fn digits(n: I64): Bytes {
   out
 }
 
-fn log(n: I64) {
+let log(n:I64) {
   if n == 0 { return }
   say(n)
 }
 
-fn main() {
+let main() {
   say(sumTo(100))
   match find([5, 7, 9], 9) {
     .some(i) => say(i),
@@ -140,7 +140,7 @@ fn main() {
   log(3)
 
   // `return` inside a lambda leaves the lambda only.
-  let abs = fn(x: I64): I64 {
+  let abs = { (x:I64):I64 in
     if x < 0 { return 0 - x }
     x
   }
@@ -149,7 +149,7 @@ fn main() {
   // A `let` copy of a `var` can be captured.
   var n = 10
   let snapshot = n
-  let add = fn(x: I64): I64 { x + snapshot }
+  let add = { (x:I64):I64 in x + snapshot }
   n = 20
   say(add(1) + n)
 }

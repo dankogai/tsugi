@@ -1,7 +1,7 @@
 union Box<T> { .box(T) }
 
-fn deeper<T>(x: T, n: I64): I64 {
+let deeper<T>(x:T, n:I64):I64 {
   if n == 0 { 0 } else { deeper(Box.box(x), n - 1) }
 }
 
-fn main() { say(deeper(1, 3)); }
+let main() { say(deeper(1, 3)); }

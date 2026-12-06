@@ -1,6 +1,6 @@
 var n = 0
-fn bump() {
+let bump() {
   n = n + 1
   n
 }
-fn main() { bump() }
+let main() { bump() }

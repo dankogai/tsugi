@@ -1,3 +1,3 @@
 typealias N = I64
-fn f(x: N<Bool>) { }
-fn main() { }
+let f(x:N<Bool>) { }
+let main() { }

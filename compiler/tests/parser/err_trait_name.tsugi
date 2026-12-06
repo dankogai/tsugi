@@ -1,1 +1,1 @@
-extend Point: printable { }
+extend Point:printable { }

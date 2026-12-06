@@ -10,7 +10,7 @@ union Expr {
   .neg(Expr),
 }
 
-fn eval(e: Expr): I64 {
+let eval(e:Expr):I64 {
   match e {
     .num(n)    => n,
     .add(a, b) => eval(a) + eval(b),
@@ -18,8 +18,8 @@ fn eval(e: Expr): I64 {
   }
 }
 
-fn main() {
-  let e: Expr = .add(.num(1), .neg(.num(2)))
+let main() {
+  let e:Expr = .add(.num(1), .neg(.num(2)))
   say(eval(e))
 }
 ```
@@ -38,8 +38,8 @@ The [documents](documents/) folder has the full story:
   [Optional](documents/Optional.md), [Result](documents/Result.md) and
   [Tuple](documents/Tuple.md)
 - [types](documents/type.md), and what a program declares:
-  [struct](documents/struct.md), [union](documents/union.md) and
-  [trait](documents/trait.md)
+  [Function](documents/Function.md), [struct](documents/struct.md),
+  [union](documents/union.md) and [trait](documents/trait.md)
 - [literals](documents/literals.md) and
   [operators](documents/operators.md): every one, by example
 - [design](documents/design.md): the decisions and their reasons
@@ -179,7 +179,7 @@ and runs every golden test in `stage0/tests`.
   `F64::pi`, `F64::e`, `F64::ln2`, `F64::ln10`, `F64::log2e`,
   `F64::log10e`, `F64::sqrt2` and `F64::sqrt1_2`
 - `Float32` has all that `Float64` has: a float literal is one where one
-  is wanted (`let x: F32 = 0.1`, `2.0 * x`), `F32(y)` and `F64(x)` convert
+  is wanted (`let x:F32 = 0.1`, `2.0 * x`), `F32(y)` and `F64(x)` convert
   between the two, and `say(x)` writes nine digits, as C's `%.9g`
 - math functions of the floats: `x.sqrt()`, `x.abs()`, `x.ceil()`,
   `x.floor()`, `x.trunc()`, `x.round()`, `x.roundEven()`, `x.min(y)`,
@@ -207,20 +207,23 @@ and runs every golden test in `stage0/tests`.
   and `Equatable`: integers, `Bool`, `Bytes`, arrays of those, or your own
 - on both `Bytes` and arrays: `x.count`, `x[i]` (an `I64` in 0..255 for
   `Bytes`), `x.slice(from, to)` and `a ++ b`. A bad index or range traps
-- `array(n, fn(i) { ... })` builds an array from its indices, and
+- `array(n, { i in ... })` builds an array from its indices, and
   `bytes(xs)` turns a `[I64]` of byte values into `Bytes`
-- functions of a type: `extend Point { ... }` gives a type functions and
-  variables of its own, and any type can be extended, built-in ones too. A
-  function whose first parameter is `self` is called on a value,
-  `p.plus(q)`; one without belongs to the type, `Point::diagonal(3)`, as
-  a `let ::origin` or `var ::count` written there does, `Point::origin`.
-  Inside, `.x` is short for `self.x`, `::origin` for `Self::origin`, and
-  `Self` is the type
-- properties: `let .norm: I64 { .x * .x + .y * .y }` in an extension is
+- functions of a type: `let Point.plus(q:Point):Point { ... }` gives a
+  type a function called on a value, `p.plus(q)`, with `self` in its
+  body; `let Point::diagonal(n:I64):Point { ... }` one that belongs to
+  the type, `Point::diagonal(3)`, as `let Point::origin = Point(0, 0)`
+  or `var Point::count = 0` gives it a variable. Any type can be given
+  them, built-in ones too, and `extend Point { ... }` holds several at
+  once, each without the type's name: `let .plus(q:Point):Point`,
+  `let ::origin = Point(0, 0)`. Inside, `.x` is short for `self.x`,
+  `::origin` for `Self::origin`, and `Self` is the type
+- properties: `let Point.norm:I64 { .x * .x + .y * .y }`, or
+  `let .norm:I64 { ... }` in an extension, is
   worked out at each read, `p.norm`, and cannot be assigned to.
-  `var .name: T { get { ... } set { ... } }` can be: `p.name = x` runs
+  `var .name:T { get { ... } set { ... } }` can be: `p.name = x` runs
   `set` with `x` as `newValue`. A trait can ask for either:
-  `trait Hashable { let .hashValue: I64 }`
+  `trait Hashable { let .hashValue:I64 }`
 - `===` and `!==`, identical and not, for any type, as JavaScript's
   `Object.is`: numbers bit for bit (`F64::zero !== -F64::zero`,
   `F64::nan === F64::nan`), anything else when it is the same object
@@ -229,7 +232,7 @@ and runs every golden test in `stage0/tests`.
   `Bool`, `Bytes` and arrays of them implement all three
   (`"apple" < "pear"`, `[1, 2] == [1, 2]`, `say([1.5, 2.5])`); a
   program's own types do once it writes
-  `extend Point: Equatable { fn equals(self, b: Point): Bool { ... } }`,
+  `extend Point:Equatable { let .equals(b:Point):Bool { ... } }`,
   and likewise `less` for `Comparable` and `text` for `Printable`.
   `(42).text()` is `"42"`
 - mutation: `var x = 0` declares a variable that `x = x + 1` can assign
@@ -242,25 +245,25 @@ and runs every golden test in `stage0/tests`.
   and another module writes `config.limit`
 - tuples: `(1, "one")` is a value of the type `(I64, Bytes)`, with members
   `t.0` and `t.1`. Members may be named, `(name: "tsugi", value: 42).value`,
-  and the names are no part of the type: `(x: T, y: U)` is `(T, U)`.
+  and the names are no part of the type: `(x:T, y:U)` is `(T, U)`.
   `let (q, r) = divmod(7, 2)` names the members and `(x, y) = (y, x)`
   swaps two variables. `(p, q)` is a pattern in `match` and `if let`, and
   `for (key, value) in pairs` names the members of each element. Tuples
   of two to eight members are printed,
   compared, ordered and used as keys of a map, member by member
-- structs: `struct Point { .x: I64, .y: I64 }` declares one, and the name
+- structs: `struct Point { .x:I64, .y:I64 }` declares one, and the name
   of the type makes one: `Point(3, 4)`, the fields in the order declared,
   or `Point(x: 3, y: 4)`, by name, and then in any order, so
   `Point(y: 4, x: 3)` is the same value. There is no `new`. A field
-  declared with a default, `n: I64 = 0`, may be left out. Type arguments
+  declared with a default, `n:I64 = 0`, may be left out. Type arguments
   are worked out, or written: `Pair<I64, I64>(1, 2)`, `Stack<Bytes>()`.
   Values are all named or all not, with one exception: the last field
-  may be variadic, `zs: I64...`, a `[I64]` of the values given with no
+  may be variadic, `zs:I64...`, a `[I64]` of the values given with no
   name after the others, so `Point(y: 4, x: 3, 0, 1, 2)` has
   `zs == [0, 1, 2]`.
   `Point { x: 3, y: 4 }` is the same thing written as a literal. `p.x`
   reads a field and `p.x = 3` assigns one. Structs can be generic, as in
-  `struct Pair<A, B> { .first: A, .second: B }`, and like arrays are references
+  `struct Pair<A, B> { .first:A, .second:B }`, and like arrays are references
 - modules: every file is one. `import geometry` loads `geometry.tsugi` from
   the directory of the file being compiled, and its functions, types and
   the choices of its unions are then written `geometry.area(s)`,
@@ -270,26 +273,34 @@ and runs every golden test in `stage0/tests`.
   `for i in 0 ..< n` (or `0 ... n` to include `n`); `while cond { ... }`;
   `break` and `continue`, which can name the loop they mean:
   `outer: for ... { ... break outer ... }`
-- `return` and `return value`, which leave the innermost function or lambda
-- functions with typed parameters; `let` with inferred or annotated type
-- a variadic last parameter, `fn sum(xs: I64...)`, a `[I64]` of the
+- `return` and `return value`, which leave the innermost function
+- functions are values declared with `let`, as everything else is:
+  `let add(a:I64, b:I64):I64 { a + b }`, which is
+  `let add:(I64, I64):I64 = { a, b in a + b }` written the short way;
+  `var` instead makes a variable that can be given another function
+  later. `let` with inferred or annotated type
+- a variadic last parameter, `let sum(xs:I64...)`, a `[I64]` of the
   arguments that follow the others: `sum()`, `sum(1, 2, 3)`; a trait's
   function and the extension's agree on it
 - generic types and functions (`union List<T> { .cons(T, List<T>), nil }`,
-  `fn length<T>(l: List<T>): I64`); type arguments are always inferred, and
-  an annotation such as `let xs: List<I64> = nil` settles the rare case
+  `let length<T>(l:List<T>):I64`); type arguments are always inferred, and
+  an annotation such as `let xs:List<I64> = nil` settles the rare case
   where nothing else does
-- first-class functions: types are written `fn(I64, I64): Bool`, lambdas
-  `fn(x) { x + 1 }` with parameter and return types inferred or annotated,
-  and top-level functions (generic ones too) can be passed by name. A name
+- closures: a function is written in braces, `{ x in x + 1 }`, with
+  types where they are wanted, `{ (x:I64):I64 in x + 1 }`, or with no
+  names at all, `{ $0 + 1 }`, where `$0`, `$1`... are the parameters.
+  `$` is the function it is written in, so `$(n - 1)` calls it again,
+  in a closure and in a declared function alike. A function's type is
+  written `(I64, I64):Bool`, and `(A):Unit` when it returns nothing.
+  Declared functions (generic ones too) can be passed by name. A name
   is always the function and `()` always the call: `print` is a value,
   `Point::norm` is the function taking a point, and `p.norm` is that
   function already holding `p`
-- traits: `trait Printable { fn text(self): Bytes }` declares functions a
-  type may promise, `extend Point: Printable { ... }` keeps the promise, and
-  `fn f<T: Printable + Zero>(x: T)` requires it of a type parameter, which
+- traits: `trait Printable { let .text():Bytes }` declares functions a
+  type may promise, `extend Point:Printable { ... }` keeps the promise, and
+  `let f<T:Printable + Zero>(x:T)` requires it of a type parameter, which
   can then use `x.text()` and `T::zero()`. An extension for a generic type
-  covers all its arguments, `extend List<T: Printable>: Printable`. Which
+  covers all its arguments, `extend List<T:Printable>:Printable`. Which
   extension runs is chosen at compile time
 - input: `input()` is all of standard input, `readLine()` its next line as
   a `Bytes?`, `args()` the command line as
@@ -314,29 +325,30 @@ and runs every golden test in `stage0/tests`.
   `Result<Unit, FileError>` says whether it worked, and why not), and
   `exit(n)` to end the program with a status
 - `Unit`, the type of nothing, where a type is wanted: `Result<Unit, E>`,
-  `[Unit]`, a lambda that returns nothing passed where `fn(A): B` is
+  `[Unit]`, a closure that returns nothing passed where `(A):B` is
   expected. `()` is its value, as in `.ok(())`
-- blocks, `if`/`else` and `match` as expressions
+- `if`/`else` and `match` as expressions; braces alone are a function,
+  so a block's value is had by calling it: `{ ... }()`
 - a statement ends with its line, as in Swift and Ruby; `;` is only needed
   between two statements on one line. An expression goes on to the next line
   inside `( )` and `[ ]`, or when the line ends with an operator
 - a comma may follow the last item of any list: `[0, 1, 2,]`, arguments,
   parameters, fields, patterns
-- named fields in a choice, `.call(name: Bytes, args: [Expr])`, built
+- named fields in a choice, `.call(name:Bytes, args:[Expr])`, built
   in order, `.call("f", [])`, or by name in any order,
   `.call(args: [], name: "f")`, and matched by name: `.call(name: f)` looks
   at one field and no other
 - `if let x = m[k] { ... } else { ... }` for a value that may be missing
   (any pattern works: `if let .box(w, h) = s`), and `m[k] ?? 0` for a default
 - `x += 1`, and `-=` `*=` `/=` `%=` `++=` `&=` `|=` `^=` `<<=` `>>=`
-- three kinds of type: `struct Point { .x: I64, .y: I64 }` has all of its
+- three kinds of type: `struct Point { .x:I64, .y:I64 }` has all of its
   fields, `union Shape { .dot, .box(I64, I64) }` is one of its choices,
   and `enum Signal { .red, .yellow, .green }` is one of a list of names. An
   `enum` has `==`, `<`, `print` and use as a map key without being told
 - a choice is written with a dot: `.box(2, 3)` and `.red` where the type
   is already known (a declared type, a parameter, the other side of `==`),
   `Shape.box(2, 3)` and `Signal.red` anywhere, and `.box(w, h)` in a
-  pattern. A field of a struct is declared the same way, `.x: I64`
+  pattern. A field of a struct is declared the same way, `.x:I64`
 - `typealias Path = [Point]` gives a type that exists another name, which
   can be used wherever the type can; with type parameters,
   `typealias Try<T> = Result<T, Bytes>` names one type for each `T`
@@ -353,7 +365,6 @@ and runs every golden test in `stage0/tests`.
 
 ### Not yet
 
-- recursive lambdas (a `let` cannot refer to itself)
 - more of traits: default bodies, traits with type parameters, parent
   traits, two traits asking one type for the same name, trait values
   chosen at run time, and deriving the standard traits for structs and unions
@@ -362,7 +373,7 @@ and runs every golden test in `stage0/tests`.
 - `for` over a map or a program's own type (a common trait for sequences),
   ranges as values
 - a local `var` inside a function value: closures capture by value, so a
-  `var` has to be copied into a `let` before a lambda can use it (a
+  `var` has to be copied into a `let` before a closure can use it (a
   top-level `var` has no such limit)
 - noticing that `while true { ... }` never falls through: a function that
   ends in one still needs a final value or `return`

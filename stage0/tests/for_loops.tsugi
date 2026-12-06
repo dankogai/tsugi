@@ -1,13 +1,13 @@
 // `for` over arrays, Bytes and ranges, and loops with names.
-struct Grid { .rows: [[I64]] }
+struct Grid { .rows:[[I64]] }
 
-fn total(xs: [I64]): I64 {
+let total(xs:[I64]):I64 {
   var sum = 0
   for x in xs { sum = sum + x }
   sum
 }
 
-fn find(g: Grid, want: I64): Bytes {
+let find(g:Grid, want:I64):Bytes {
   var where = "nowhere"
   rows: for r in 0 ..< g.rows.count {
     for c in 0 ..< g.rows[r].count {
@@ -20,7 +20,7 @@ fn find(g: Grid, want: I64): Bytes {
   where
 }
 
-fn main() {
+let main() {
   for word in ["a", "b", "c"] { print(word) }
   say("")
   for b in "AB" { say(b) }
@@ -44,8 +44,8 @@ fn main() {
   say(xs)
 
   // A loop variable can be captured: each time round has its own.
-  var fs: [fn(): I64] = []
-  for i in 0 ..< 3 { fs.push(fn() { i * 10 }) }
+  var fs:[(():I64)] = []
+  for i in 0 ..< 3 { fs.push({ i * 10 }) }
   for f in fs { print(f()); print(" ") }
   say("")
 

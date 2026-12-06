@@ -1,1 +1,1 @@
-fn main() { if a { } else b }
+let main() { if a { } else b }

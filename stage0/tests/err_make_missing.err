@@ -1,1 +1,1 @@
-err_make_missing.tsugi:2:21: error: missing field `y` of `Point`
+err_make_missing.tsugi:2:22: error: missing field `y` of `Point`

@@ -1,1 +1,1 @@
-fn main() { say(F64(sign: 1, exponent: 2, mantissa: 3)) }
+let main() { say(F64(sign: 1, exponent: 2, mantissa: 3)) }

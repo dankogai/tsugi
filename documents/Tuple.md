@@ -4,11 +4,11 @@
 of its own. A tuple type is not declared; it is there once it is written.
 
 ```tsugi
-fn divide(a: I64, b: I64): (quotient: I64, remainder: I64) {
+let divide(a:I64, b:I64):(quotient:I64, remainder:I64) {
   (a / b, a % b)
 }
 
-fn main() {
+let main() {
   let pair = (1, "one")
   say(pair)
   say(pair.0)
@@ -39,7 +39,7 @@ one
   is a member of a member.
 - Members may have names: `(name: a, other: b)`. Every member is named or
   none is. A named member is also `t.name`.
-- The names are no part of the type: `(x: T, y: U)` is the type `(T, U)`,
+- The names are no part of the type: `(x:T, y:U)` is the type `(T, U)`,
   and a value written with other names, or none, is a value of it. A
   member can be reached by a name where the type of the value was written
   with it, as the result of `divide` is.
@@ -49,7 +49,7 @@ one
 ## Taking one apart
 
 ```tsugi
-fn main() {
+let main() {
   let (a, b) = (1, "one")
   say(b ++ " is " ++ a.text())
   let ((x, y), _) = ((3, 4), "unused")
@@ -81,7 +81,7 @@ y=2
 ## Patterns
 
 ```tsugi
-fn both(a: I64?, b: I64?): I64 {
+let both(a:I64?, b:I64?):I64 {
   match (a, b) {
     (.some(x), .some(y)) => x + y,
     (.some(x), nil) => x,
@@ -90,11 +90,11 @@ fn both(a: I64?, b: I64?): I64 {
   }
 }
 
-fn main() {
+let main() {
   say(both(.some(1), .some(2)))
   say(both(nil, .some(2)))
   say(both(nil, nil))
-  let found: (I64, Bytes)? = .some((7, "seven"))
+  let found:(I64, Bytes)? = .some((7, "seven"))
   if let .some((n, name)) = found { say(name ++ ": " ++ n.text()) }
 }
 ```
@@ -113,7 +113,7 @@ A tuple pattern has no names for its members.
 ## Comparing and printing
 
 ```tsugi
-fn main() {
+let main() {
   say((1, "a") == (1, "a"))
   say((1, "a") < (1, "b"))
   say((1, 9) < (2, 0))
@@ -122,7 +122,7 @@ fn main() {
   say(t === (1, 2))
   let grid = [(0, 0): "origin"]
   say(grid[(0, 0)])
-  say((x: I64, y: Bytes).name)
+  say((x:I64, y:Bytes).name)
 }
 ```
 

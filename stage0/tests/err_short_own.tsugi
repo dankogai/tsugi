@@ -1,2 +1,2 @@
 union Option<T> { .none, .some(T) }
-fn main() { let x: I64? = Option.some(1); }
+let main() { let x:I64? = Option.some(1); }

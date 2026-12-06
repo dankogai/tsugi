@@ -1,1 +1,1 @@
-err_variadic_twice.tsugi:2:42: error: field `zs` is given twice
+err_variadic_twice.tsugi:2:43: error: field `zs` is given twice

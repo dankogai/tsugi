@@ -1,1 +1,1 @@
-err_global_assign.tsugi:2:13: error: cannot assign to `x`: declare it with `var`
+err_global_assign.tsugi:2:14: error: cannot assign to `x`: declare it with `var`

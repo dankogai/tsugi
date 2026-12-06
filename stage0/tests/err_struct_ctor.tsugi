@@ -1,2 +1,2 @@
 struct Point { X, Y }
-fn main() {}
+let main() {}

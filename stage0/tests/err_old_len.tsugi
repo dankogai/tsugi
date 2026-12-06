@@ -1,1 +1,1 @@
-fn main() { say(len("abc")); }
+let main() { say(len("abc")); }

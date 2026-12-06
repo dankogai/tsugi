@@ -1,4 +1,4 @@
 union Shape { .dot, .line(I64) }
-fn main() {
+let main() {
   let s = .line(1)
 }

@@ -27,6 +27,7 @@ And so has each kind of declaration:
 | Document               | Covers                                             |
 | ---------------------- | -------------------------------------------------- |
 | [type.md](type.md)     | the types at a glance, `enum` and `typealias`      |
+| [Function.md](Function.md) | functions: `let`, closures, `$0` and `$`, types |
 | [struct.md](struct.md) | `struct`: fields, constructing, functions          |
 | [union.md](union.md)   | `union`: choices, `match`, `nil`                   |
 | [trait.md](trait.md)   | `trait`: promises, bounds, the standard traits     |

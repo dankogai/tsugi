@@ -1,20 +1,20 @@
 union List<T> { nil, .cons(T, List<T>) }
 
-fn length<T>(l: List<T>): I64 {
+let length<T>(l:List<T>):I64 {
   match l {
     nil => 0,
     .cons(_, rest) => 1 + length(rest),
   }
 }
 
-fn map<A, B>(l: List<A>, f: fn(A): B): List<B> {
+let map<A, B>(l:List<A>, f:(A):B):List<B> {
   match l {
     nil => nil,
     .cons(x, rest) => .cons(f(x), map(rest, f)),
   }
 }
 
-fn sum(l: List<I64>): I64 {
+let sum(l:List<I64>):I64 {
   match l {
     nil => 0,
     .cons(x, rest) => x + sum(rest),

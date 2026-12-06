@@ -1,2 +1,2 @@
-trait Shown { fn show(self) }
-extend I64: Shown { fn show<T>(self) { } }
+trait Shown { let .show() }
+extend I64:Shown { let .show<T>() { } }

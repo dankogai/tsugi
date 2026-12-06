@@ -1,1 +1,1 @@
-err_seq.tsugi:2:21: error: cannot infer the type of the value before `.count`
+err_seq.tsugi:2:20: error: cannot infer the type of the value before `.count`

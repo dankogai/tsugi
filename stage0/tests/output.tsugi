@@ -1,12 +1,12 @@
 // Writing files, standard error and the exit status.
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
-extend Point: Printable {
-  fn text(self): Bytes { self.x.text() ++ "," ++ self.y.text() }
+extend Point:Printable {
+  let .text():Bytes { self.x.text() ++ "," ++ self.y.text() }
 }
 
 // exit never returns, so it can stand where a value is expected.
-fn checked(n: I64): I64 {
+let checked(n:I64):I64 {
   if n < 0 {
     warn("negative")
     exit(3)
@@ -15,7 +15,7 @@ fn checked(n: I64): I64 {
   }
 }
 
-fn big(n: I64): Bytes {
+let big(n:I64):Bytes {
   var out = ""
   var chunk = "0123456789abcdef"
   var k = n
@@ -27,7 +27,7 @@ fn big(n: I64): Bytes {
   out
 }
 
-fn main() {
+let main() {
   say(writeFile("output.tmp", "hello\n"))
   say(readFile("output.tmp"))
   say(writeFile("output.tmp", ""))

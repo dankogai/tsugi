@@ -1,7 +1,7 @@
-fn double(n: Int): Int {
+let double(n:Int):Int {
   n * 2
 }
 
-fn main() {
+let main() {
   say(double(2));
 }

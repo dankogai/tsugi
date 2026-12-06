@@ -115,8 +115,10 @@ export function showType(t: Type): string {
       return "Float32";
     case "bytes":
       return "Bytes";
-    case "array":
-      return "[" + showType(t.elem) + "]";
+    case "array": {
+      const elem = showType(t.elem);
+      return prune(t.elem).k === "fn" ? "[(" + elem + ")]" : "[" + elem + "]";
+    }
     case "unit":
       return "Unit";
     case "adt": {
@@ -136,10 +138,8 @@ export function showType(t: Type): string {
       if (t.args.length === 0) return name;
       return name + "<" + t.args.map(showType).join(", ") + ">";
     }
-    case "fn": {
-      const ret = prune(t.ret).k === "unit" ? "" : ": " + showType(t.ret);
-      return "fn(" + t.params.map(showType).join(", ") + ")" + ret;
-    }
+    case "fn":
+      return "(" + t.params.map(showType).join(", ") + "):" + showType(t.ret);
     case "param":
       return t.name;
     case "meta":
@@ -257,7 +257,13 @@ export type Expr =
       body: Expr;
       id?: number;
       captures?: Capture[];
+      // Its parameters are `$0`, `$1`...: as many as the body uses, or
+      // as many as are wanted where it stands.
+      implicit?: boolean;
     }
+    // `$`: the function it is written in. `fn` and `targs` are set by the
+    // checker when that is a declared one, and not a closure.
+    | { k: "callee"; fn?: string; targs?: Type[] }
     | {
       k: "ctor";
       name: string;

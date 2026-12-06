@@ -1,2 +1,2 @@
 var exit = 1;
-fn main() {}
+let main() {}

@@ -1,1 +1,1 @@
-err_tuple_type.tsugi:4:29: error: member `1` must be Bytes, found Int64
+err_tuple_type.tsugi:4:28: error: member `1` must be Bytes, found Int64

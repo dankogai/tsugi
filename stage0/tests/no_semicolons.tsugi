@@ -1,10 +1,10 @@
 // A line end ends a statement; `;` is only needed between two on one line.
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 union Shape { .dot, .box(I64, I64) }
 
 trait Named {
-  fn name(self): Bytes
-  fn blank(): Self
+  let .name():Bytes
+  let ::blank():Self
 }
 
 let limit = 3
@@ -12,20 +12,20 @@ var count = 0
 
 extend Point {
   let origin = Point { x: 0, y: 0 }
-  fn move(self, dx: I64) {
+  let .move(dx:I64) {
     .x = .x + dx
     .y = .y +
       dx
   }
-  fn sum(self): I64 { .x + .y }
+  let .sum():I64 { .x + .y }
 }
 
-extend Point: Named {
-  fn name(self): Bytes { "point" }
-  fn blank(): Point { Point { x: 0, y: 0 } }
+extend Point:Named {
+  let .name():Bytes { "point" }
+  let ::blank():Point { Point { x: 0, y: 0 } }
 }
 
-fn area(s: Shape): I64 {
+let area(s:Shape):I64 {
   match s {
     .dot => 0
     .box(w, h) => w * h
@@ -33,22 +33,22 @@ fn area(s: Shape): I64 {
 }
 
 // Nothing is returned, so what the last call gives back is dropped.
-fn bump() {
+let bump() {
   count = count + 1
   early(count)
 }
 
-fn early(n: I64): I64 {
+let early(n:I64):I64 {
   if n > limit { return limit }
   n
 }
 
-fn nothing() {
+let nothing() {
   if count > 100 { return }
   count = count + 1
 }
 
-fn main() {
+let main() {
   let p = Point { x: 1, y: 2 }
   p.move(10)
   say(p.sum())
@@ -85,7 +85,7 @@ fn main() {
     .dot => early(1)
     .box(_, _) => long.trim()
   }
-  let f = fn(x: I64) {
+  let f = { (x:I64) in
     count = count + x
     early(count)
   }

@@ -1,3 +1,3 @@
-trait Printable { fn text(self): Bytes; }
-extend fn: Printable(I64): I64 { fn text(self): I64): Bytes { "self" } }
-fn main() { }
+trait Printable { let .text():Bytes }
+extend (I64):I64:Printable { let .text():Bytes { "self" } }
+let main() { }

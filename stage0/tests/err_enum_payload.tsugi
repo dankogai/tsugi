@@ -1,2 +1,2 @@
 enum Shape { .dot, .box(I64, I64) }
-fn main() {}
+let main() {}

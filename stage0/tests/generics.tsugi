@@ -13,51 +13,51 @@ union Pair<A, B> {
   .pair(A, B),
 }
 
-fn length<T>(l: List<T>): I64 {
+let length<T>(l:List<T>):I64 {
   match l {
     nil => 0,
     .cons(_, rest) => 1 + length(rest),
   }
 }
 
-fn revOnto<T>(l: List<T>, acc: List<T>): List<T> {
+let revOnto<T>(l:List<T>, acc:List<T>):List<T> {
   match l {
     nil => acc,
     .cons(x, rest) => revOnto(rest, .cons(x, acc)),
   }
 }
 
-fn reverse<T>(l: List<T>): List<T> {
+let reverse<T>(l:List<T>):List<T> {
   revOnto(l, nil)
 }
 
-fn head<T>(l: List<T>): Option<T> {
+let head<T>(l:List<T>):Option<T> {
   match l {
     nil => .none,
     .cons(x, _) => .some(x),
   }
 }
 
-fn unwrapOr<T>(o: Option<T>, default: T): T {
+let unwrapOr<T>(o:Option<T>, default:T):T {
   match o {
     .some(x) => x,
     .none => default,
   }
 }
 
-fn swap<A, B>(p: Pair<A, B>): Pair<B, A> {
+let swap<A, B>(p:Pair<A, B>):Pair<B, A> {
   match p {
     .pair(a, b) => .pair(b, a),
   }
 }
 
-fn first<A, B>(p: Pair<A, B>): A {
+let first<A, B>(p:Pair<A, B>):A {
   match p {
     .pair(a, _) => a,
   }
 }
 
-fn zip<A, B>(a: List<A>, b: List<B>): List<Pair<A, B>> {
+let zip<A, B>(a:List<A>, b:List<B>):List<Pair<A, B>> {
   match a {
     nil => nil,
     .cons(x, xs) =>
@@ -68,18 +68,18 @@ fn zip<A, B>(a: List<A>, b: List<B>): List<Pair<A, B>> {
   }
 }
 
-fn id<T>(x: T): T {
+let id<T>(x:T):T {
   x
 }
 
-fn sum(l: List<I64>): I64 {
+let sum(l:List<I64>):I64 {
   match l {
     nil => 0,
     .cons(x, rest) => x + sum(rest),
   }
 }
 
-fn main() {
+let main() {
   let ints = List.cons(1, .cons(2, .cons(3, nil)))
   let names = List.cons("one", .cons("two", nil))
   say(length(ints))
@@ -89,7 +89,7 @@ fn main() {
   say(unwrapOr(head(reverse(names)), "none"))
 
   // An annotation is the only place a type argument is ever written.
-  let empty: List<Bytes> = nil
+  let empty:List<Bytes> = nil
   say(unwrapOr(head(empty), "none"))
   say(unwrapOr(.none, 42))
 

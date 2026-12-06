@@ -1,1 +1,1 @@
-fn main() { say(I64?) }
+let main() { say(I64?) }

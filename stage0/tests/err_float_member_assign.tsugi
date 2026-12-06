@@ -1,4 +1,4 @@
-fn main() {
+let main() {
   var x = 1.5
   x.sign = -1
 }

@@ -1,11 +1,11 @@
 // A file's own names win over the standard ones.
 union Option { .none, .some(I64), .many }
 
-fn args(): I64 { 7 }
+let args():I64 { 7 }
 
-fn input(): Bytes { "mine" }
+let input():Bytes { "mine" }
 
-fn main() {
+let main() {
   say(args())
   say(input())
   match Option.some(1) {

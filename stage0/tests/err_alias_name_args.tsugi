@@ -1,2 +1,2 @@
 typealias Pairs<T> = [[T]]
-fn main() { say(Pairs.name) }
+let main() { say(Pairs.name) }

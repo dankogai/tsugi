@@ -1,2 +1,2 @@
 import lib
-fn main() { let f = lib.missing }
+let main() { let f = lib.missing }

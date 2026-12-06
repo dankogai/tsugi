@@ -1,2 +1,2 @@
-struct P { .x: I64 }
-fn main() { say(P::nope); }
+struct P { .x:I64 }
+let main() { say(P::nope); }

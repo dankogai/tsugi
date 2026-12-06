@@ -55,7 +55,7 @@ Names of several words are camel case by convention, `startsWith` and
 `HashTable`, so that the first letter is the only thing case is used for.
 
 **A member is written with a dot.** `.x` inside a type's function is
-`self.x`, so a struct declares its fields the same way, `.x: I64`, and a
+`self.x`, so a struct declares its fields the same way, `.x:I64`, and a
 union its choices, `.some(T)`. A choice is then matched as `.some(x)` and
 made as `.some(1)` wherever its union is already wanted, as in Swift, or
 as `Option.some(1)` where it is not. Because a choice belongs to its
@@ -131,9 +131,13 @@ belongs to no one type, such as `print` and `main`.
 - `extend` adds to any type, built-in ones included, as often as wanted, so
   a type is never closed and there is no difference between what came with
   it and what a program gave it.
-- A function says whether it is called on a value by taking `self` as its
-  first parameter. There is no `static`: a function without `self` belongs
-  to the type, and so does a `let` or `var`.
+- A function says whether it is called on a value by the mark before its
+  name, the one it is used with: `let Point.norm()` is called as `p.norm()`
+  and has `self`, `let Point::origin()` as `Point::origin()` and has none.
+  There is no `static`, and `self` is never written as a parameter.
+- One thing is given to a type in one line, `let Point.norm():I64 { ... }`,
+  with no block around it. `extend` remains for giving several at once and
+  for keeping a trait's promise, where the trait has to be named.
 - The two are written differently where they are used: `.` after a value,
   `::` after a type. A reader never has to know which a name is to see which
   kind of thing is being asked for.
@@ -145,6 +149,34 @@ belongs to no one type, such as `print` and `main`.
   lookup rules, at the price that two traits cannot both give a type the
   same name.
 
+## A function is a value, declared like one
+
+There is no `fn`. `let` declares a function because a function is a value,
+and a language needs one way to give a value a name:
+`let add(a:I64, b:I64):I64 { a + b }` is the short way to write
+`let add:(I64, I64):I64 = { a, b in a + b }`.
+
+- A function without a name is the ordinary case, not the special one, so
+  it is the light form: braces. `{ x in x + 1 }` names its parameter and
+  `{ $0 + 1 }` does not bother, as in Swift.
+- Braces are therefore always a function. A few statements used as a value
+  are a function called on the spot, `{ ... }()`, and need no rule of
+  their own.
+- `$` is the function it is written in, as `arguments.callee` was in
+  JavaScript. A function with no name can call itself, `$(n - 1)`, and
+  recursion does not depend on what the function happens to be called.
+- A function's type is written the way its declaration reads, parameters
+  and then `:` and the result: `(I64, I64):I64`.
+- The one thing only a declaration can do is take type parameters, since
+  they have to be written somewhere: `let id<T>(x:T):T { x }`.
+- `var` in place of `let` means what it always means: the name can be
+  given another function later.
+
+Style: no space between a name and its type, `x:I64`, which keeps a
+function's type in one piece, `(I64):I64`. A space does follow the colon
+after a label, a key or the name of a loop: `Point(x: 1)`, `["a": 1]`,
+`outer: for ...`.
+
 ## A name is the function, parentheses call it
 
 `f` is a function and `f()` is what it returns, for every function there
@@ -153,8 +185,8 @@ make, so it is `x.hex()`.
 
 What a value simply has is a property, read without parentheses. How many
 items a `Bytes`, an array or a map holds is `x.count`: the number is kept,
-not counted. Properties that run code, getters and setters in the manner of
-Swift, are planned, and will be read the same way.
+not counted. A property that runs code, `let Point.norm:I64 { ... }`, is
+read the same way.
 
 - A reader can tell work from a stored value at a glance: `p.x` reads a
   field, `p.norm()` runs code.
@@ -174,9 +206,9 @@ nothing else about.
   a protocol is also a type whose values carry their functions with them at
   run time. tsugi's traits are not types: they only constrain type
   parameters, and every call is resolved while compiling.
-- A type takes on a trait with `extend Point: Printable { ... }`, which
+- A type takes on a trait with `extend Point:Printable { ... }`, which
   reads as what it does: the type gains something. The type's own parameters
-  carry the bounds, `extend List<T: Printable>: Printable`, so there is no
+  carry the bounds, `extend List<T:Printable>:Printable`, so there is no
   second parameter list to keep in step.
 - The standard traits are named for what a type becomes: `Equatable`,
   `Comparable`, `Printable`, `Hashable`. The short names of other languages
@@ -197,7 +229,7 @@ nothing else about.
 and `print` writes what `text` of `Printable` returns.
 
 - One rule covers built-in and declared types, and generic code says what it
-  needs in the usual way: `T: Comparable`.
+  needs in the usual way: `T:Comparable`.
 - Each trait has a single function, because traits have no default bodies
   yet. `Comparable` asks only for `less` and the other three orderings follow from it.
 - Nothing is derived for a struct or a union. Two structs are equal when the

@@ -4,41 +4,41 @@
 import shapes
 import shapes
 
-struct Pair<A, B: Printable + shapes.Named> {
-  .first: A,
-  .second: B = make(),
-  .both: [A: B]?? = Option.nil,
+struct Pair<A, B:Printable + shapes.Named> {
+  .first:A,
+  .second:B = make(),
+  .both:[A: B]?? = Option.nil,
 }
 
 union Shape<T> {
   .dot,
   .circle(T),
-  .box(w: T, h: T = zero(), tags: [Bytes] = []),
-  .deep((fn(I64, T): T)?, fn(), shapes.Area<T>),
+  .box(w:T, h:T = zero(), tags:[Bytes] = []),
+  .deep(((I64, T):T)?, ():Unit, shapes.Area<T>),
 }
 
 enum Signal { .red, .green, .blue, }
 
 trait Shown {
-  fn text(self): Bytes
-  fn make(): Self; fn join(self, other: Self, with: Bytes): Bytes
+  let .text():Bytes
+  let ::make():Self; let .join(other:Self, with:Bytes):Bytes
 }
 
-extend Pair<A: Shown, B>: Shown {
-  fn text(self): Bytes { .first.text() ++ .second.text() }
+extend Pair<A:Shown, B>:Shown {
+  let .text():Bytes { .first.text() ++ .second.text() }
 }
 
 extend shapes.Area<T> {
   let unit = 1
-  var made: [I64] = []
-  fn twice<U>(self, f: fn(T): U): [U] { [f(.side), f(self.side)] }
-  fn count(): I64 { Self::made.count }
+  var made:[I64] = []
+  let .twice<U>(f:(T):U):[U] { [f(.side), f(self.side)] }
+  let ::count():I64 { Self::made.count }
 }
 
 let limit = 0x10
-var ratio: Float64 = 1.5e3
+var ratio:Float64 = 1.5e3
 
-fn patterns(s: Shape<I64>, n: I64, ok: Bool): I64 {
+let patterns(s:Shape<I64>, n:I64, ok:Bool):I64 {
   let a = match s {
     .dot => 0,
     .circle(r) => r,
@@ -51,7 +51,7 @@ fn patterns(s: Shape<I64>, n: I64, ok: Bool): I64 {
   match ok { true => a, false => b }
 }
 
-fn operators(a: I64, b: I64, xs: [I64], o: I64?): Bool {
+let operators(a:I64, b:I64, xs:[I64], o:I64?):Bool {
   let c = a + b * -a % 3 - (a / b)
   let d = !(a < b) && a != b || a >= b
   let e = o ?? xs.pop() ?? 0
@@ -61,7 +61,7 @@ fn operators(a: I64, b: I64, xs: [I64], o: I64?): Bool {
   let h = (if d { a } else { b }).text().count
   let k = xs[a + 1][0].field.call(a, b,)(c)
   let m = [1: "one", 2: "two",]
-  let n: [Bytes: I64] = [:]
+  let n:[Bytes: I64] = [:]
   let p = [a, b, c,]
   -a
   +b
@@ -71,7 +71,7 @@ fn operators(a: I64, b: I64, xs: [I64], o: I64?): Bool {
   c == e && d
 }
 
-fn statements(p: shapes.Point, xs: [I64]) {
+let statements(p:shapes.Point, xs:[I64]) {
   var i = 0; var j = 1;
   i = j
   i += 1; xs[i] -= 2
@@ -92,9 +92,9 @@ fn statements(p: shapes.Point, xs: [I64]) {
     for k in 1 ... 3 { i += k }
     return
   }
-  { i = 1 } if i > 0 { return }
-  let f = fn(x, y: I64): I64 { return x + y }
-  let g = fn() { }
+  { i = 1 }() if i > 0 { return }
+  let f = { (x, y:I64):I64 in return x + y }
+  let g = { }
   let h = f
   let r = shapes.Point { x: 1, y: f(1, 2) }
   let s = Shape.box(h: 1, w: 2)
@@ -104,4 +104,4 @@ fn statements(p: shapes.Point, xs: [I64]) {
   let w = Shape.dot
 }
 
-fn main() { statements(shapes.origin, []) }
+let main() { statements(shapes.origin, []) }

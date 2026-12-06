@@ -1,0 +1,2 @@
+trait T { var .f():I64 }
+let main() { }

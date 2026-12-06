@@ -1,2 +1,2 @@
 typealias Count = I64
-fn main() { let n: Count = "three" }
+let main() { let n:Count = "three" }

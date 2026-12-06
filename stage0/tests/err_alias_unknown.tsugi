@@ -1,2 +1,2 @@
 typealias N = Nope
-fn main() { }
+let main() { }

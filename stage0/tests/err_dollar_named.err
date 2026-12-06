@@ -1,0 +1,1 @@
+err_dollar_named.tsugi:2:28: error: `$0` is a parameter of a closure that names none: `{ $0 }`

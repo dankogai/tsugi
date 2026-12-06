@@ -1,1 +1,1 @@
-fn main() { let f = fn(x) { x.text() } }
+let main() { let f = { x in x.text() } }

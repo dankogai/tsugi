@@ -20,13 +20,13 @@ import lexer
 import parser
 
 // A token as `line:col Kind text`, with the text of a string in hex.
-fn showTok(t: lexer.Tok): Bytes {
+let showTok(t:lexer.Tok):Bytes {
   let text = if t.kind == .strLit { dump.hex(t.text) } else { t.text }
   t.pos.line.text() ++ ":" ++ t.pos.col.text() ++ " " ++ t.kind.text() ++
     " " ++ text
 }
 
-fn usage() {
+let usage() {
   warn("usage: tsugi tokens FILE.tsugi\n" ++
     "       tsugi tree FILE.tsugi\n" ++
     "       tsugi check FILE.tsugi\n" ++
@@ -35,7 +35,7 @@ fn usage() {
   exit(2)
 }
 
-fn build(file: Bytes, target: Bytes) {
+let build(file:Bytes, target:Bytes) {
   let program = compile.load(file)
   let wat = emit.emit(program, check.check(program))
   if let .err(why) = writeFile(target, assemble.assemble(wat)) {
@@ -44,7 +44,7 @@ fn build(file: Bytes, target: Bytes) {
   }
 }
 
-fn main() {
+let main() {
   let argv = args()
   if argv.count == 3 && argv[0] == "build" {
     build(argv[1], argv[2])

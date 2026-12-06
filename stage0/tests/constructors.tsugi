@@ -1,46 +1,46 @@
 // The name of a struct makes one, as in Swift: its fields in the order
 // declared, or by name in any order.
 
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
-struct Pair<A, B> { .first: A, .second: B }
+struct Pair<A, B> { .first:A, .second:B }
 
-struct Options { .name: Bytes, .depth: I64 = 1, .tags: [Bytes] = [] }
+struct Options { .name:Bytes, .depth:I64 = 1, .tags:[Bytes] = [] }
 
-struct Stack<T> { .items: [T] = [] }
+struct Stack<T> { .items:[T] = [] }
 
-union Shape { .dot, .box(w: I64, h: I64 = 1), .line(I64) }
+union Shape { .dot, .box(w:I64, h:I64 = 1), .line(I64) }
 
 typealias Spot = Point
 typealias Named<V> = Pair<Bytes, V>
 
-extend Point: Printable {
-  fn text(self): Bytes { "(" ++ .x.text() ++ ", " ++ .y.text() ++ ")" }
+extend Point:Printable {
+  let .text():Bytes { "(" ++ .x.text() ++ ", " ++ .y.text() ++ ")" }
 }
 
 extend Point {
-  fn plus(self, other: Point): Point { Point(.x + other.x, .y + other.y) }
+  let .plus(other:Point):Point { Point(.x + other.x, .y + other.y) }
 }
 
-extend Pair<A: Printable, B: Printable>: Printable {
-  fn text(self): Bytes { .first.text() ++ "=" ++ .second.text() }
+extend Pair<A:Printable, B:Printable>:Printable {
+  let .text():Bytes { .first.text() ++ "=" ++ .second.text() }
 }
 
 extend Stack<T> {
-  fn pushed(self, x: T): Stack<T> {
+  let .pushed(x:T):Stack<T> {
     .items.push(x)
     self
   }
 }
 
-fn log(n: I64): I64 {
+let log(n:I64):I64 {
   say("worked out " ++ n.text())
   n
 }
 
-fn pairOf<T>(x: T): Pair<T, T> { Pair<T, T>(x, x) }
+let pairOf<T>(x:T):Pair<T, T> { Pair<T, T>(x, x) }
 
-fn main() {
+let main() {
   order()
   // With and without names it is the same value.
   say(Point(3, 4))
@@ -70,7 +70,7 @@ fn main() {
   let none = Stack<I64>()
   say(none.items.count)
   say(Stack<Bytes>().pushed("a").pushed("b").items)
-  let empty: [Pair<Bytes, I64>] = []
+  let empty:[Pair<Bytes, I64>] = []
   say(empty.count)
   say([Pair<I64, I64>(1, 2), Pair(3, 4)])
   say(Pair<Point, [I64]?>(Point(0, 0), .some([1])).second)
@@ -102,14 +102,14 @@ fn main() {
 
 // Values are worked out in the order the fields are declared, however
 // they are written.
-struct Trace { .a: I64, .b: I64 = note(20), .c: I64 }
+struct Trace { .a:I64, .b:I64 = note(20), .c:I64 }
 
-fn note(n: I64): I64 {
+let note(n:I64):I64 {
   say(n)
   n
 }
 
-fn order() {
+let order() {
   let t = Trace(c: note(30), a: note(10))
   let u = Trace { c: note(3), b: note(2), a: note(1) }
   say(t.a + t.b + t.c + u.a + u.b + u.c)

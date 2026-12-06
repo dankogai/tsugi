@@ -9,14 +9,14 @@ union Option<T> {
   .some(T),
 }
 
-fn map<A, B>(l: List<A>, f: fn(A): B): List<B> {
+let map<A, B>(l:List<A>, f:(A):B):List<B> {
   match l {
     nil => nil,
     .cons(x, rest) => .cons(f(x), map(rest, f)),
   }
 }
 
-fn filter<T>(l: List<T>, keep: fn(T): Bool): List<T> {
+let filter<T>(l:List<T>, keep:(T):Bool):List<T> {
   match l {
     nil => nil,
     .cons(x, rest) =>
@@ -24,14 +24,14 @@ fn filter<T>(l: List<T>, keep: fn(T): Bool): List<T> {
   }
 }
 
-fn fold<T, R>(l: List<T>, init: R, step: fn(R, T): R): R {
+let fold<T, R>(l:List<T>, init:R, step:(R, T):R):R {
   match l {
     nil => init,
     .cons(x, rest) => fold(rest, step(init, x), step),
   }
 }
 
-fn each<T>(l: List<T>, f: fn(T)) {
+let each<T>(l:List<T>, f:(T):Unit) {
   match l {
     nil => {}
     .cons(x, rest) => {
@@ -41,63 +41,63 @@ fn each<T>(l: List<T>, f: fn(T)) {
   }
 }
 
-fn range(from: I64, to: I64): List<I64> {
+let range(from:I64, to:I64):List<I64> {
   if from >= to { nil } else { .cons(from, range(from + 1, to)) }
 }
 
-fn compose<A, B, C>(f: fn(A): B, g: fn(B): C): fn(A): C {
-  fn(x) { g(f(x)) }
+let compose<A, B, C>(f:(A):B, g:(B):C):(A):C {
+  { x in g(f(x)) }
 }
 
-fn adder(n: I64): fn(I64): I64 {
-  fn(x) { x + n }
+let adder(n:I64):(I64):I64 {
+  { x in x + n }
 }
 
 // Curried: a function returning a function returning a function.
-fn add3(a: I64): fn(I64): fn(I64): I64 {
-  fn(b) { fn(c) { a + b + c } }
+let add3(a:I64):(I64):(I64):I64 {
+  { b in { c in a + b + c } }
 }
 
-fn twice<T>(f: fn(T): T): fn(T): T {
+let twice<T>(f:(T):T):(T):T {
   compose(f, f)
 }
 
-fn double(x: I64): I64 {
+let double(x:I64):I64 {
   x * 2
 }
 
-fn isEven(x: I64): Bool {
+let isEven(x:I64):Bool {
   x % 2 == 0
 }
 
-fn id<T>(x: T): T {
+let id<T>(x:T):T {
   x
 }
 
-fn constant<T>(x: T): fn(): T {
-  fn() { x }
+let constant<T>(x:T):():T {
+  { x }
 }
 
-fn show(x: I64) {
+let show(x:I64) {
   say(x)
 }
 
-fn main() {
+let main() {
   let xs = range(1, 6)
 
   // Lambdas take their parameter types from the function they are passed to.
-  each(map(xs, fn(x) { x * x }), fn(x) { say(x) })
-  say(fold(xs, 0, fn(acc, x) { acc + x }))
+  each(map(xs, { x in x * x }), { x in say(x) })
+  say(fold(xs, 0, { acc, x in acc + x }))
 
   // Named functions are values too, generic ones included.
-  say(fold(map(xs, double), 0, fn(acc, x) { acc + x }))
-  say(fold(filter(xs, isEven), 0, fn(acc, x) { acc + x }))
-  say(fold(map(xs, id), 0, fn(acc, x) { acc + x }))
-  each(filter(xs, fn(x) { !isEven(x) }), show)
+  say(fold(map(xs, double), 0, { acc, x in acc + x }))
+  say(fold(filter(xs, isEven), 0, { acc, x in acc + x }))
+  say(fold(map(xs, id), 0, { acc, x in acc + x }))
+  each(filter(xs, { x in !isEven(x) }), show)
 
   // Closures capture by value, at any depth.
   let base = 100
-  let addBase = fn(x: I64): I64 { x + base }
+  let addBase = { (x:I64):I64 in x + base }
   say(addBase(1))
   say(adder(10)(5))
   say(add3(1)(2)(3))
@@ -109,11 +109,11 @@ fn main() {
 
   // A lambda inside a lambda reaches variables two levels out.
   let scale = 3
-  let table = map(xs, fn(x) { fn(y: I64): I64 { x * y * scale } })
-  each(map(table, fn(f) { f(10) }), show)
+  let table = map(xs, { x in { (y:I64):I64 in x * y * scale } })
+  each(map(table, { f in f(10) }), show)
 
   // Function values in data structures and as match results.
-  let pick = fn(o: Option<I64>): fn(I64): I64 {
+  let pick = { (o:Option<I64>):(I64):I64 in
     match o {
       .some(n) => adder(n),
       .none => double,
@@ -124,7 +124,7 @@ fn main() {
 
   // Bytes and other references are captured as well.
   let greeting = "hello"
-  let greet = fn() { say(greeting) }
+  let greet = { say(greeting) }
   greet()
-  fn() { say("called immediately") }()
+  { say("called immediately") }()
 }

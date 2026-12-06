@@ -1,17 +1,17 @@
 import shapes
 
-struct Square { .side: I64 }
+struct Square { .side:I64 }
 
 // Another module's trait, implemented here for a type of this file.
-extend Square: shapes.Area {
-  fn area(self): I64 { .side * .side }
+extend Square:shapes.Area {
+  let .area():I64 { .side * .side }
 }
 
-fn twice<T: shapes.Area>(x: T): I64 {
+let twice<T:shapes.Area>(x:T):I64 {
   2 * x.area()
 }
 
-fn main() {
+let main() {
   say(shapes.Circle { r: 2 }.area())
   say(Square { side: 3 }.area())
   say(twice(Square { side: 4 }))

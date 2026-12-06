@@ -1,1 +1,1 @@
-err_float_constant_unknown.tsugi:1:22: error: `F64` has no `tau`
+err_float_constant_unknown.tsugi:1:23: error: `F64` has no `tau`

@@ -4,9 +4,9 @@ A `struct` is a type whose values have every one of its fields. A field is
 declared with a dot, the way it is read inside the type's own functions.
 
 ```tsugi
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
-fn main() {
+let main() {
   let p = Point(3, 4)
   say(p.x + p.y)
   p.x = 10
@@ -44,9 +44,9 @@ A field may have a default, and can then be left out. The default is
 worked out anew for each value, so two structs never share one array.
 
 ```tsugi
-struct Counter { .name: Bytes, .n: I64 = 0, .log: [I64] = [] }
+struct Counter { .name:Bytes, .n:I64 = 0, .log:[I64] = [] }
 
-fn main() {
+let main() {
   let a = Counter("a")
   let b = Counter(name: "b", n: 5)
   a.log.push(1)
@@ -65,9 +65,9 @@ fn main() {
 The last field may take all the values that are left, as an array.
 
 ```tsugi
-struct Path { .name: Bytes, .closed: Bool = false, .points: I64... }
+struct Path { .name:Bytes, .closed:Bool = false, .points:I64... }
 
-fn main() {
+let main() {
   let a = Path("a", true, 1, 2, 3)
   let b = Path(name: "b", 4, 5)
   let c = Path("c")
@@ -89,11 +89,11 @@ A struct may have type parameters, which are worked out from the values
 it is made of, or written after the name.
 
 ```tsugi
-struct Pair<A, B> { .first: A, .second: B }
+struct Pair<A, B> { .first:A, .second:B }
 
-fn swap<A, B>(p: Pair<A, B>): Pair<B, A> { Pair(p.second, p.first) }
+let swap<A, B>(p:Pair<A, B>):Pair<B, A> { Pair(p.second, p.first) }
 
-fn main() {
+let main() {
   let p = Pair("one", 1)
   let q = swap(p)
   say(q.first)
@@ -118,11 +118,11 @@ object, and a change through one is seen through the other. `===` says
 whether two are the same object.
 
 ```tsugi
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
-fn move(p: Point) { p.x = p.x + 1 }
+let move(p:Point) { p.x = p.x + 1 }
 
-fn main() {
+let main() {
   let p = Point(1, 2)
   let q = p
   move(q)
@@ -143,18 +143,19 @@ A field can be assigned to whether the struct was declared with `let` or
 
 ## Functions and properties
 
-`extend` gives a struct functions, properties and variables of its own.
+`let Type.name` gives a struct a function, a property or a variable of
+its own, and `extend` several at once.
 Inside them `.x` is `self.x`, and `::name` is something of the type.
 
 ```tsugi
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
 extend Point {
   let ::origin = Point(0, 0)
 
-  let .norm: I64 { .x * .x + .y * .y }
+  let .norm:I64 { .x * .x + .y * .y }
 
-  var .both: I64 {
+  var .both:I64 {
     get { .x + .y }
     set {
       .x = newValue
@@ -162,12 +163,12 @@ extend Point {
     }
   }
 
-  fn plus(self, other: Point): Point { Point(.x + other.x, .y + other.y) }
+  let .plus(other:Point):Point { Point(.x + other.x, .y + other.y) }
 
-  fn diagonal(n: I64): Point { Point(n, n) }
+  let ::diagonal(n:I64):Point { Point(n, n) }
 }
 
-fn main() {
+let main() {
   let p = Point::diagonal(3).plus(Point::origin)
   say(p.norm)
   p.both = 7

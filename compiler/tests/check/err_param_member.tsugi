@@ -1,2 +1,2 @@
-fn f<T>(x: T) { let y = x.missing }
-fn main() { }
+let f<T>(x:T) { let y = x.missing }
+let main() { }

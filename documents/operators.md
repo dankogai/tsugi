@@ -31,7 +31,7 @@ From loosest to tightest binding:
 ## Arithmetic
 
 ```tsugi
-fn main() {
+let main() {
   say(1 + 2 * 3)
   say((1 + 2) * 3)
   say(7 / 2)
@@ -60,13 +60,13 @@ operand, and a result that does not fit wraps around. On
 ## Comparing
 
 ```tsugi
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
-extend Point: Equatable {
-  fn equals(self, b: Point): Bool { .x == b.x && .y == b.y }
+extend Point:Equatable {
+  let .equals(b:Point):Bool { .x == b.x && .y == b.y }
 }
 
-fn main() {
+let main() {
   say(1 < 2)
   say("apple" < "pear")
   say([1, 2] == [1, 2])
@@ -109,12 +109,12 @@ same object.
 ## Logic
 
 ```tsugi
-fn loud(): Bool {
+let loud():Bool {
   say("asked")
   true
 }
 
-fn main() {
+let main() {
   say(true && false)
   say(true || loud())
   say(false && loud())
@@ -137,7 +137,7 @@ answer. Their operands are `Bool` and nothing else.
 ## Bits
 
 ```tsugi
-fn main() {
+let main() {
   say(0xf0 & 0x3c)
   say(0xf0 | 0x0f)
   say(0xff ^ 0x0f)
@@ -168,13 +168,13 @@ with zeros. `<<` and `>>` are written with nothing between their two characters.
 ## Joining and falling back
 
 ```tsugi
-fn main() {
+let main() {
   say("ab" ++ "cd")
   say([1, 2] ++ [3])
-  let found: I64? = nil
+  let found:I64? = nil
   say(found ?? 0)
   say(Option.some(7) ?? 0)
-  let other: I64? = .some(2)
+  let other:I64? = .some(2)
   say(found ?? other ?? 1)
 }
 ```
@@ -196,7 +196,7 @@ Assignment is a statement, not an operator: it has no value and cannot stand
 inside a condition or an argument.
 
 ```tsugi
-fn main() {
+let main() {
   var n = 10
   n += 5
   n -= 3
@@ -248,15 +248,15 @@ an index such as `xs[next()]` calls `next` twice. Assigning to a
 | `Type.name`  | the name of the type, as `Bytes`                   |
 
 ```tsugi
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
 extend Point {
   let ::origin = Point(0, 0)
-  let .norm: I64 { .x * .x + .y * .y }
-  fn isHome(self): Bool { .norm == ::origin.norm }
+  let .norm:I64 { .x * .x + .y * .y }
+  let .isHome():Bool { .norm == ::origin.norm }
 }
 
-fn main() {
+let main() {
   let p = Point(3, 4)
   say(p.x)
   say(p.norm)

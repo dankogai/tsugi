@@ -1,5 +1,5 @@
-fn f(): I64 {
+let f():I64 {
   1
   + 2
 }
-fn main() { say(f()) }
+let main() { say(f()) }

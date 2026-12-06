@@ -1,1 +1,1 @@
-err_identical_type.tsugi:1:23: error: operand of `===` must be Int64, found Float64
+err_identical_type.tsugi:1:24: error: operand of `===` must be Int64, found Float64

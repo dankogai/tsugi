@@ -1,7 +1,7 @@
 // The math functions of the floats, each an instruction of WebAssembly.
-fn hypot(a: F64, b: F64): F64 { (a * a + b * b).sqrt() }
+let hypot(a:F64, b:F64):F64 { (a * a + b * b).sqrt() }
 
-fn main() {
+let main() {
   say(2.0.sqrt())
   say(hypot(3.0, 4.0))
   say((-1.0).sqrt())
@@ -33,7 +33,7 @@ fn main() {
   say((-3.0).copysign(1.0))
   say(I64(7.9.floor()))
   // The same of a Float32.
-  let y: F32 = 2.0
+  let y:F32 = 2.0
   say(y.sqrt())
   say(F32(-2.5).abs())
   say(F32(2.5).round())

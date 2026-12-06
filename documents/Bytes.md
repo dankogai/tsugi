@@ -6,7 +6,7 @@ written. There is no `String` yet; the name is reserved for a type that
 knows about Unicode.
 
 ```tsugi
-fn main() {
+let main() {
   let s = "tsugi"
   say(s.count)
   say(s[0])
@@ -74,7 +74,7 @@ upper and lower case.
 | `s.trim()`             | `Bytes`   | `s` without the white space at either end         |
 
 ```tsugi
-fn main() {
+let main() {
   let line = "  name = tsugi  "
   let parts = line.trim().split(" = ")
   say(parts)
@@ -110,7 +110,7 @@ a, b, c
 ## Text and other types
 
 ```tsugi
-fn main() {
+let main() {
   let n = 42
   say("n is " ++ n.text())
   say("pi is about " ++ 3.14.text())
@@ -135,7 +135,7 @@ numbers back.
 ## Comparing
 
 ```tsugi
-fn main() {
+let main() {
   let a = "pear"
   let b = "pear"
   say(a == b)

@@ -20,8 +20,15 @@ gentler introduction read [tour.md](tour.md) first.
   `startsWith`, `readFile`, `HashTable`. The compiler does not insist, but
   every standard name follows it.
 
-- These words are reserved: `fn` `let` `var` `struct` `union` `enum` `type` `typealias` `trait` `extend` `self` `for` `in`
-  `import` `match` `if` `else` `while` `return` `break` `continue` `true` `false` `nil` `try`.
+- By convention no space stands between a name and its type, `x:I64`,
+  while one follows the colon after a label, a key or a loop's name:
+  `Point(x: 1)`, `["a": 1]`, `outer: for ...`. Either is accepted.
+
+- These words are reserved: `let` `var` `struct` `union` `enum` `type` `typealias` `trait` `extend` `self` `for` `in`
+  `import` `match` `if` `else` `while` `return` `break` `continue` `true` `false` `nil` `try`,
+  and `fn`, which means nothing.
+- `$0`, `$1` and so on are the parameters of a [closure](#function-values)
+  that names none, and `$` is the function it is written in.
 
 ## Literals
 
@@ -66,11 +73,11 @@ Escapes in a `Bytes` literal:
 | `[T]`, or `Array<T>`     | a sequence of `T` that can grow at its end                |
 | `[K: V]`, or `Map<K, V>` | keys of type `K`, each with a value of type `V`           |
 | `T?`, or `Option<T>`     | `.some(x)` with an `x` of type `T`, or `nil`, also written `nil` |
-| `( Type )`               | the type itself; for grouping, as in `(fn(A): R)?`        |
-| `(A, B)`, `(a: A, b: B)` | a [tuple](#tuples) of an `A` and a `B`, two to eight      |
+| `( Type )`               | the type itself; for grouping, as in `((A):R)?`           |
+| `(A, B)`, `(a:A, b:B)` | a [tuple](#tuples) of an `A` and a `B`, two to eight      |
 | `()`                     | `Unit`                                                    |
-| `fn(A, B): R`            | functions from `A` and `B` to `R`                         |
-| `fn(A)`                  | functions from `A` that return nothing                    |
+| `(A, B):R`               | functions from `A` and `B` to `R`                         |
+| `(A):Unit`               | functions from `A` that return nothing                    |
 | `Name`, `Name<A, B>`     | a declared type, with type arguments if it is generic     |
 | `module.Name`            | a type declared in an imported module                     |
 
@@ -78,15 +85,15 @@ Each of the standard types has a page of its own, with examples:
 [Integers](Integers.md), [FloatingPoint](FloatingPoint.md),
 [Bool](Bool.md), [Bytes](Bytes.md), [Array](Array.md), [Map](Map.md),
 [Optional](Optional.md), [Result](Result.md) and [Tuple](Tuple.md).
-[type.md](type.md) maps them all, and [struct.md](struct.md),
-[union.md](union.md) and [trait.md](trait.md) go through what a program
-declares.
+[type.md](type.md) maps them all, and [Function.md](Function.md),
+[struct.md](struct.md), [union.md](union.md) and [trait.md](trait.md) go
+through what a program declares.
 [literals.md](literals.md) and [operators.md](operators.md) show every
 literal and operator at work.
 
 `[T]`, `[K: V]` and `T?` are short forms of `Array<T>`, `Map<K, V>` and
 `Option<T>`. Either may be written and error messages use the short ones.
-`?` applies to the type just before it, so `fn(A): R?` returns an optional
+`?` applies to the type just before it, so `(A):R?` returns an optional
 `R`, and `[T]?` is an optional array where `[T?]` is an array of optionals.
 The long names are still what `extend` and `::` take: `extend Array<T>`,
 `Map<K, V>`, `Int64::parse`. The short forms always mean the standard types,
@@ -102,7 +109,7 @@ A function with no return type returns nothing. "Nothing" is a type of its
 own, `Unit`, with one value, `()`. It is seldom written: its use is as a
 type argument, as in `Result<Unit, E>` for what may fail but has nothing to
 return, and it is what `T` becomes when a function that returns nothing is
-passed where `fn(A): T` is expected. A `Unit` can be bound to a local
+passed where `(A):T` is expected. A `Unit` can be bound to a local
 variable, passed and stored like any other value; it implements
 `Equatable`, every one being equal to every other, and `Printable`, as
 `()`.
@@ -128,7 +135,7 @@ variable, passed and stored like any other value; it implements
   written. A [type alias](#type-aliases) has the name of what it stands
   for, so with `typealias Maybe = I64?`, `Maybe.name` is `Int64?`; one for
   `Pair<Bytes, I64>` gives `Pair<Bytes, Int64>`, and one for
-  `fn(I64): Bool` gives `fn(Int64): Bool`.
+  `(I64):Bool` gives `(Int64):Bool`.
 - Inside a generic function, `T.name` is the name of what `T` is in that
   use of it, and `[T].name` of an array of them. `Self.name` works where
   `Self` does.
@@ -180,7 +187,7 @@ choice cannot be called `name`. A type may refer to itself and to types
 declared later. [union.md](union.md) has examples.
 
 ```
-union Name { .choice(field: Type, field: Type = expr), ... }
+union Name { .choice(field:Type, field:Type = expr), ... }
 ```
 
 A choice's fields may instead all have names. Such a choice is
@@ -233,7 +240,7 @@ own `equals`, `less`, `hashValue` or `text`; declare a `union` to write them.
 ### Structs
 
 ```
-struct Name { .field: Type, .field: Type, ... }
+struct Name { .field:Type, .field:Type, ... }
 struct Name<T> { ... }
 ```
 
@@ -242,11 +249,11 @@ is declared with a dot, as it is read inside the type's own functions.
 [struct.md](struct.md) has examples.
 
 ```
-struct Name { .field: Type = expr, ... }
+struct Name { .field:Type = expr, ... }
 ```
 
 ```
-struct Name { .field: Type, .rest: Type... }
+struct Name { .field:Type, .rest:Type... }
 ```
 
 The last field may be variadic. Its type is `[Type]`, and it holds the
@@ -293,7 +300,7 @@ The name of the type makes a value of it. There is no `new`.
 
 ```
 (Type, Type, ...)
-(name: Type, name: Type, ...)
+(name:Type, name:Type, ...)
 ```
 
 A tuple type is not declared: it is there once it is written. It has two
@@ -304,12 +311,12 @@ members or more, and at most eight.
   twice. The values are worked out from left to right.
 - `t.0`, `t.1` and so on are the members, counted from zero, and
   `t.0.1` is a member of a member. A named member is also `t.name`.
-- The names are no part of the type: `(x: T, y: U)` is the type `(T, U)`,
+- The names are no part of the type: `(x:T, y:U)` is the type `(T, U)`,
   and a value written with other names, or none, is a value of it. A
   member can be reached by a name where the type of the value was written
   with it: in the tuple itself, the declared type of a variable,
   parameter, field or result, or an alias. `Type.name` leaves them out:
-  `(x: I64, y: Bytes).name` is `"(Int64, Bytes)"`.
+  `(x:I64, y:Bytes).name` is `"(Int64, Bytes)"`.
 - `let (a, b) = t` and `var (a, b) = t` declare a variable for each
   member; `_` in place of a name declares none, and parentheses nest:
   `let ((a, b), _) = t`. The value must be a tuple of as many members.
@@ -340,7 +347,7 @@ either is a value of the other, what is declared for one is there for the
 other, and error messages use the type's own name.
 
 - `Type` is any type: `[Point]`, `[Bytes: I64]`, `I64?`,
-  `Pair<Bytes, I64>`, `fn(I64): Bool`, or another alias. It cannot be
+  `Pair<Bytes, I64>`, `(I64):Bool`, or another alias. It cannot be
   defined by way of itself.
 - With type parameters, the name stands for one type for each choice of
   them: after `typealias Try<T> = Result<T, Bytes>`, `Try<I64>` is
@@ -363,31 +370,45 @@ other, and error messages use the type's own name.
 ### Functions
 
 ```
-fn name(param: Type, ...): Type { body }
-fn name(param: Type, ...) { body }
-fn name<T, U>(...) ...
+let name(param:Type, ...):Type { body }
+let name(param:Type, ...) { body }
+let name<T, U>(...) ...
 ```
 
-Parameters always have types. Without `: Type` the function returns nothing.
-The body is a block, and its value is the function's result. Parameters
-cannot be assigned to.
+A function is a value, and `let` declares it as it declares any other.
+Parameters always have types. Without `:Type` the function returns nothing.
+The body holds statements, and its last expression is the function's
+result. Parameters cannot be assigned to.
 
 ```
-fn name(param: Type, rest: Type...) { body }
+let name:(Type, ...):Type = { param, ... in body }
+var name(param:Type, ...):Type { body }
+```
+
+The first is the same function written as a variable with a
+[function value](#function-values); the declaration is the short way to
+write it, and the only way for a function with type parameters, or with a
+variadic one. `var` declares a variable that holds the function and can be
+assigned another of its type. In a body, `let name(...) { ... }` and
+`var name(...) { ... }` declare a local variable the same way.
+
+```
+let name(param:Type, rest:Type...) { body }
 ```
 
 The last parameter may be variadic. In the body it is a `[Type]`. A call
 gives the other parameters their arguments first, every one of them, and
 the arguments that follow, none or more, make the array.
 
-- No other parameter can be variadic, and a lambda has none.
+- No other parameter can be variadic, and only a function declared at
+  the top of a file, or one of a type, has one.
 - It holds for functions of a type and of a trait as well:
   `stack.put(1, 2, 3)`.
 - A trait's function and the extension's that implements it agree on
-  it: both take `xs: I64...`, or both take `xs: [I64]`.
+  it: both take `xs:I64...`, or both take `xs:[I64]`.
 - An array is not spread into it: `sum([1, 2])` is an error for a
-  `fn sum(xs: I64...)`.
-- The function's type is that of one taking an array, `fn([I64]): I64`,
+  `let sum(xs:I64...)`.
+- The function's type is that of one taking an array, `([I64]):I64`,
   and called by way of a [function value](#function-values) it is given
   one: after `let f = sum`, `f([1, 2])`.
 
@@ -399,7 +420,7 @@ it.
 
 ```
 let name = expr
-let name: Type = expr
+let name:Type = expr
 var name = expr
 ```
 
@@ -423,42 +444,59 @@ so a top-level `var` can be read and assigned inside one.
 ### Extensions
 
 ```
-extend Type {
-  fn name(self, param: Type, ...): Type { body }
-  fn name(param: Type, ...): Type { body }
-  let .name: Type { body }
-  let .name: Type = expr
-  var .name: Type { get { body } set { body } }
-  let ::name = expr
-  var ::name = expr
-}
-extend Type<T, U: Bound> { ... }
+let Type.name(param:Type, ...):Type { body }
+let Type::name(param:Type, ...):Type { body }
+let Type.name:Type { body }
+let Type.name:Type = expr
+var Type.name:Type { get { body } set { body } }
+let Type::name = expr
+var Type::name = expr
+let Type<T, U:Bound>.name ...
 ```
 
-An extension gives a type functions, properties and variables of its own. A type may be
-extended any number of times, in any module of the program, and what it is
-given can be used everywhere without an import.
+A type is given functions, properties and variables of its own by writing
+it before the name: a dot for what every value of the type has, `::` for
+what the type itself has. A type may be given things any number of times,
+in any module of the program, and what it is given can be used everywhere
+without an import.
+
+```
+extend Type {
+  let .name(param:Type, ...):Type { body }
+  let ::name(param:Type, ...):Type { body }
+  let .name:Type { body }
+  let ::name = expr
+  ...
+}
+extend Type<T, U:Bound> { ... }
+```
+
+`extend` holds several of them at once, each written without the type. It
+means the same, and is needed only to implement a [trait](#traits).
 
 - The type is `Int64`, `Float64`, `Bool`, `Bytes`, `[T]`, or a declared
   type, written `module.Name` if it is another module's. Function types and
   type parameters cannot be extended.
 - A generic type is extended for all its arguments at once: its arguments
   are written as type parameters, `List<T>` and not `List<I64>`, and what
-  the extension needs of them is stated on them, `extend List<T: Printable>`.
-  A function may add type parameters of its own.
-- A function whose first parameter is `self` is called on a value:
-  `value.name(args)`. `self` has the type being extended and no annotation.
-  Inside the function `.name` means `self.name`, for fields and functions
-  alike. `self` cannot be assigned to.
-- A function without `self` belongs to the type: `Type::name(args)`.
-- `let .name: Type` and `var .name: Type` are [properties](#properties)
+  the extension needs of them is stated on them, `extend List<T:Printable>`
+  or `let List<T:Printable>.name`. A function may add type parameters of
+  its own.
+- A function declared with a dot is called on a value: `value.name(args)`.
+  In its body `self` is that value; it is not written among the
+  parameters. `.name` means `self.name`, for fields and functions alike.
+  `self` cannot be assigned to.
+- A function declared with `::` belongs to the type: `Type::name(args)`.
+- A function of a type is declared with `let`, never `var`: which one a
+  call means is settled when the program is compiled.
+- `let .name:Type` and `var .name:Type` are [properties](#properties)
   of each value.
 - `let ::name` and `var ::name` declare a variable that belongs to the
-  type: `Type::name`. The `::` may be left out. It is a
+  type: `Type::name`. Inside `extend` the `::` may be left out. It is a
   [top-level variable](#top-level-variables) in every other way, initialized
   where it is written among the file's others. A generic type cannot have
   variables.
-- Inside an extension `Self` means the type, so `Self::name` is another way
+- Inside these declarations `Self` means the type, so `Self::name` is another way
   to write `Type::name`, and `::name` alone is a shorter one: `.name` is
   to `self` what `::name` is to `Self`.
 - A type has at most one function, property or variable of a given name, counting all
@@ -467,7 +505,7 @@ given can be used everywhere without an import.
 - `x.count` is a built-in property: on a `Bytes`, an array and a map it is
   the number of items.
 - Any of a type's functions is a value under its full name: `Point::norm`
-  is a `fn(Point): I64`.
+  is a `(Point):I64`.
 
 A struct's field that holds a function is called the same way,
 `button.action(1)`, and a field wins over a function of the same name.
@@ -475,13 +513,11 @@ A struct's field that holds a function is called the same way,
 ### Properties
 
 ```
-extend Type {
-  let .name: Type { body }
-  let .name: Type = expr
-  var .name: Type {
-    get { body }
-    set { body }
-  }
+let Type.name:Type { body }
+let Type.name:Type = expr
+var Type.name:Type {
+  get { body }
+  set { body }
 }
 ```
 
@@ -503,16 +539,16 @@ read as a field is, `value.name`, and inside the type's own functions as
   assignment. What they keep, they keep in fields.
 
 ```tsugi
-struct Celsius { .degrees: F64 }
+struct Celsius { .degrees:F64 }
 
 extend Celsius {
-  var .fahrenheit: F64 {
+  var .fahrenheit:F64 {
     get { .degrees * 1.8 + 32.0 }
     set { .degrees = (newValue - 32.0) / 1.8 }
   }
 }
 
-fn main() {
+let main() {
   let c = Celsius(100.0)
   say(c.fahrenheit)
   c.fahrenheit = 32.0
@@ -532,23 +568,23 @@ fn main() {
 
 ```
 trait Name {
-  fn name(self, param: Type, ...): Type
-  fn name(param: Type, ...): Type
-  let .name: Type
-  var .name: Type
+  let .name(param:Type, ...):Type
+  let ::name(param:Type, ...):Type
+  let .name:Type
+  var .name:Type
   ...
 }
 ```
 
-A trait declares functions without bodies, with or without `self`, and
-properties without bodies. In their signatures `Self` stands for the type
+A trait declares functions without bodies, of a value (`.name`) or of the
+type (`::name`), and properties without bodies. In their signatures `Self` stands for the type
 that implements the trait. A function does not stand in for a property,
-nor a property for a function. `var .name: Type` asks for a property
-with a `set`; `let .name: Type` is content with either kind.
+nor a property for a function. `var .name:Type` asks for a property
+with a `set`; `let .name:Type` is content with either kind.
 
 ```
-extend Type: Trait { fn name(...) ... { body } ... }
-extend Type<T: Bound>: Trait { ... }
+extend Type:Trait { let .name(...) ... { body } ... }
+extend Type<T:Bound>:Trait { ... }
 ```
 
 An extension that names a trait gives the type the trait's functions and
@@ -568,14 +604,14 @@ the type. They become functions of the type like any other, so
 ### Bounds
 
 A type parameter of a function or an extension may be followed by the traits it
-must implement: `<T: Printable>`, `<T: Printable + Zero>`, `<T: m.Printable>`. Inside, the
+must implement: `<T:Printable>`, `<T:Printable + Zero>`, `<T: m.Printable>`. Inside, the
 traits' functions may be used on `T`. At each use of the function the type
 that `T` turns out to be must implement them, or it is an error. Type
 parameters of a `type` cannot have bounds.
 
 On a value whose type is a type parameter, `x.name()` means the function
 of that name in one of the parameter's traits, and `T::name()` likewise for
-a function without `self`. Which extension runs is decided when the program
+a function of the type. Which extension runs is decided when the program
 is compiled, from the type `T` turns out to be.
 
 ### Standard traits
@@ -584,9 +620,9 @@ Three traits stand behind operators and `print` (a fourth, `Hashable`, is for
 [map](#maps) keys). They are used without a module name, in every file:
 
 ```
-trait Equatable  { fn equals(self, b: Self): Bool }
-trait Comparable { fn less(self, b: Self): Bool }
-trait Printable  { fn text(self): Bytes }
+trait Equatable  { let .equals(b:Self):Bool }
+trait Comparable { let .less(b:Self):Bool }
+trait Printable  { let .text():Bytes }
 ```
 
 | Written    | Means                  |
@@ -627,12 +663,14 @@ file the name then means the file's own. Its functions cannot be called
 
 ## Statements
 
-A block `{ ... }` holds statements, optionally followed by a final expression.
+The body of a function, a closure, a loop or a branch holds statements
+between its braces, optionally followed by a final expression.
 
 | Statement                    | Meaning                                                   |
 | ---------------------------- | --------------------------------------------------------- |
 | `let name = expr`            | binds an immutable variable                               |
-| `let name: Type = expr`      | the same, checked against `Type`                          |
+| `let name:Type = expr`      | the same, checked against `Type`                          |
+| `let name(p:T):R { body }`   | binds a [function](#functions): `let name = { (p:T):R in body }` |
 | `var name = expr`            | binds a variable that can be assigned to                  |
 | `name = expr`                | assigns to a `var`                                        |
 | `expr[index] = expr`         | stores into an `Array` or `Bytes`; sets a key of a `Map`  |
@@ -652,21 +690,21 @@ A block `{ ... }` holds statements, optionally followed by a final expression.
   dot. A line that begins with `+`, `-`, `(`, `[` or `.` begins a new
   statement, and never continues the line before it. Any other operator at
   the start of a line does continue it.
-- The final expression of a block, with no `;` after it, is the block's
-  value. A block with no final expression has no value.
+- The final expression of a body, with no `;` after it, is its value. A
+  body with no final expression has no value.
 - Where no value is wanted, the value of an expression is dropped: in a
   statement, at the end of a function that declares no return type, in the
   body of a `while`, and in an `if` without `else`. An `if` or `match`
   there need not give its branches one type.
 - An expression that only computes a value (a literal, a name, a field, an
   index, an operator, a function value) is an error where its value is
-  dropped. A call, an assignment, `if`, `match` and a block are not.
+  dropped. A call, an assignment, `if` and `match` are not.
 - `return` followed by the end of the line returns nothing.
 - Wherever items are separated by commas, a comma may follow the last one:
   parameters, arguments, type parameters and arguments, fields, choices,
   array and map entries, and patterns. The arms of a `match` are separated
   by a comma or by the end of a line.
-- `if`, `match`, `while` and nested blocks may be followed by another
+- `if`, `match`, `while` and `for` may be followed by another
   statement on the same line.
 - In `target += expr` the target is written once but worked out twice, as
   it would be in `target = target + expr`: an index such as `xs[next()]`
@@ -739,16 +777,17 @@ however they are written.
 | `module.name`                          | a function or variable of an imported module                 |
 | `value.name(a, b)`                     | a call of the function `name` of the value's type            |
 | `Type::name` `module.Type::name`       | a function or variable of a type; see [Extensions](#extensions) |
-| `self`                                 | in a function that takes it, the value it was called on      |
+| `self`                                 | in a function of a type declared with a dot, the value it was called on |
 | `.name` `.name(a, b)`                  | `self.name` and `self.name(a, b)`, or a choice of the union that is wanted |
 | `Type.choice` `Type.choice(a, b)`      | a value of a [union](#unions)                                |
 | `Name(a, b)`                           | a [struct](#structs), by the name of its type                |
 | `Name { field: a, field: b }`          | a struct; every field, in any order                          |
 | `[a, b, c]`                            | an array                                                     |
 | `[k: v, k: v]` `[:]`                   | a map; see [Maps](#maps)                                     |
-| `fn(x, y) { body }`                    | a function value; see [Function values](#function-values)    |
+| `{ x, y in body }` `{ $0 + $1 }`       | a function value; see [Function values](#function-values)    |
+| `$` `$(a, b)`                          | the function it is written in, and a call of it              |
 | `( expr )`                             | grouping                                                     |
-| `{ statements; expr }`                 | a block                                                      |
+| `{ statements; expr }()`               | a function called on the spot: the value of `expr`           |
 | `if c { a } else { b }`                | one branch or the other; both of the same type               |
 | `if c { a }`                           | no value; `a` must produce none                              |
 | `if let p = e { a } else { b }`        | `a` if `e` fits the pattern `p`, whose names `a` can use     |
@@ -762,8 +801,8 @@ however they are written.
 | `name: while ...` `name: for ...`      | a loop with a name                                           |
 | `break` `continue`                     | leave the innermost loop, or go on to its next turn          |
 | `break name` `continue name`           | the same for the loop of that name                           |
-| `return` `return expr`                 | leave the innermost function or lambda                       |
-| `try expr`                             | the `x` of `.ok(x)` or `.some(x)`; an `.err(e)` or `nil` is returned from the innermost function or lambda instead |
+| `return` `return expr`                 | leave the innermost function, declared or in braces          |
+| `try expr`                             | the `x` of `.ok(x)` or `.some(x)`; an `.err(e)` or `nil` is returned from the innermost function instead |
 
 About `try`:
 
@@ -794,8 +833,9 @@ About loops:
 `return`, `break` and `continue` never produce a value, so they fit wherever
 any type is expected: `let n = if ok { x } else { return 0 };`.
 
-`else if` chains as usual. An arm of a `match` whose body is a block may omit
-the comma after it.
+`else if` chains as usual. After `=>` braces hold the statements of the arm,
+and the comma after them may be omitted; they are a function there only if
+they name parameters, `=> { x in ... }`, or stand in parentheses.
 
 ### Patterns
 
@@ -834,28 +874,60 @@ pattern has no names for its members; a value of type
 
 ## Function values
 
-- A function type is written `fn(A, B): R`.
+[Function.md](Function.md) goes through all of this by example.
+
+- A function type is written `(A, B):R`: the parameters' types in
+  parentheses, a colon, and what is returned, which is `Unit` for a
+  function that returns nothing, `(A):Unit`. `():R` takes nothing.
+- The first colon inside brackets is a map's, so `[(A):R]` is the map
+  `[A: R]`. An array of functions is `[((A):R)]`.
 - A name is the function itself and parentheses call it: `f` is a function,
   `f()` what it returns. That holds for every function, and there is nothing
   that is called by being named.
-- A top-level function is a value under its name, a generic one included,
+- A declared function is a value under its name, a generic one included,
   which is then used at whatever type the context requires.
 - A function of a type is a value under its full name, `Point::norm`, with
-  the value as its first parameter: a `fn(Point): I64`.
+  the value as its first parameter: a `(Point):I64`.
 - `value.name`, without a call, is the function `name` of the value's type
   already holding that value: `let bump = counter.bump` makes a function
   for which `bump(5)` is `counter.bump(5)`. The value before the dot is
-  worked out once, when the function is made. This covers `slice`, `push` and `pop` as well.
+  worked out once, when the function is made. This covers `slice`, `push`
+  and `pop` as well.
 - `array`, `bytes`, `exit` and the conversions `I64(x)` and `F64(x)` are the
   exceptions: they can be called but are not values, and neither are
   `Array::push` and the other built-in four by their full names.
-- A lambda is `fn(x, y) { body }`. Parameter and return types may be
-  written, `fn(x: I64): I64 { ... }`, and otherwise come from the context.
-- A lambda may use the parameters and `let` variables of the functions around
-  it. It **copies** them when it is created. A `var` cannot be used inside a
-  lambda; copy it into a `let` first.
-- A lambda cannot call itself, because its `let` is not in scope inside it.
-  Recursion needs a top-level function.
+
+A function value is written in braces, a closure:
+
+| Written                        | Is a function                                  |
+| ------------------------------ | ---------------------------------------------- |
+| `{ x, y in body }`             | of `x` and `y`, their types from the context   |
+| `{ (x:T, y:U):R in body }`     | of `x` and `y`, with the types stated          |
+| `{ (x, y) in body }`           | the first again; any type may be left out      |
+| `{ body }`                     | of `$0`, `$1`..., as many as `body` uses       |
+| `{ () in body }`               | of nothing                                     |
+
+- Types that are not written come from where the closure is used: an
+  annotation, a parameter it is passed to, what is done with it.
+- In a closure that names no parameters, `$0` is the first and `$1` the
+  second. It takes as many as the highest it uses, or as many as are
+  wanted of it where it stands if that is more: where a `(I64, I64):I64`
+  is wanted, `{ $1 }` and `{ 7 }` both take two. `$0` cannot be used in a
+  closure that names its parameters, nor in a declared function.
+- `$` is the function it is written in, so `$(args)` calls it again: the
+  innermost closure, or else the declared function, which for a function
+  of a type is called on the same `self`. A closure has no other way to
+  call itself, since the variable it is given to is not yet in scope
+  inside it.
+- Braces where a statement or a value is expected are always a closure.
+  `{ ... }()` calls it at once, and that is how a few statements are used
+  as a value. After the `=>` of a `match` braces hold the arm's statements,
+  unless they name parameters.
+- A closure may use the parameters and `let` variables of the functions
+  around it. It **copies** them when it is created. A `var` cannot be used
+  inside a closure; copy it into a `let` first. A top-level variable is
+  not copied, and can be read and assigned.
+- `return` in a closure leaves the closure.
 
 ## Generics
 
@@ -864,7 +936,7 @@ are never written where a generic thing is used; they are inferred from the
 arguments, the expected result, or an annotation:
 
 ```
-let empty: List<I64> = Nil
+let empty:List<I64> = nil
 ```
 
 Inside a generic function a type parameter is opaque: nothing can be done
@@ -877,7 +949,7 @@ is rejected.
 
 ## Type inference
 
-Types of variables, lambdas and type arguments are inferred within each
+Types of variables, closures and type arguments are inferred within each
 function. Inference proceeds left to right, and a few operations must know
 the type of their operand at the point they are written, because the type
 decides what they mean:
@@ -894,7 +966,7 @@ them to be `Int64`.
 
 | Function            | Argument                | Result      | Does                                                         |
 | ------------------- | ----------------------- | ----------- | ------------------------------------------------------------ |
-| `array(n, f)`       | `Int64`, `fn(I64): T`   | `[T]`  | `[f(0), f(1), ..., f(n-1)]`, computed in that order          |
+| `array(n, f)`       | `Int64`, `(I64):T`     | `[T]`  | `[f(0), f(1), ..., f(n-1)]`, computed in that order          |
 | `bytes(xs)`         | `[Int64]`          | `Bytes`     | the bytes whose values are `xs`                              |
 | `exit(n)`           | `Int64`                 | never returns | ends the program with status `n`                           |
 | `I64(x)` `Int64(x)` | `Float64` or `Float32`  | `Int64`     | `x` without its fraction                                     |
@@ -942,7 +1014,7 @@ passes the failure of either to the caller.
 `Hashable` as well as `Equatable`:
 
 ```
-trait Hashable { let .hashValue: I64 }
+trait Hashable { let .hashValue:I64 }
 ```
 
 Equal keys must have equal `hashValue`s. `Int64`, `Bool` and `Bytes` implement

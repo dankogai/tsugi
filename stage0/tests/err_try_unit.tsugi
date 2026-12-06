@@ -1,5 +1,5 @@
-fn f(): Result<I64, Bytes> { .ok(1) }
+let f():Result<I64, Bytes> { .ok(1) }
 
-fn main() {
+let main() {
   say(try f())
 }

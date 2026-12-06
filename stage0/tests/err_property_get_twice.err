@@ -1,1 +1,1 @@
-err_property_get_twice.tsugi:4:42: error: `get` is written twice
+err_property_get_twice.tsugi:4:41: error: `get` is written twice

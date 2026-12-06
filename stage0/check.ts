@@ -755,8 +755,8 @@ export function check(program: Program): Info {
           if (wanted.prop) {
             fail(
               m.pos,
-              "`" + m.short + "` must be let ." + m.short + ": " +
-                showType(want.ret) + " to implement `" + d.trait.name + "`",
+              "`" + m.short + "` must be `let ." + m.short + ":" +
+                showType(want.ret) + "` to implement `" + d.trait.name + "`",
             );
           }
           const all = want.params.map(showType);
@@ -764,12 +764,13 @@ export function check(program: Program): Info {
           if (wanted.variadic && last?.k === "array") {
             all[all.length - 1] = showType(last.elem) + "...";
           }
-          if (wanted.self) all[0] = "self";
-          const r = want.ret.k === "unit" ? "" : ": " + showType(want.ret);
+          if (wanted.self) all.shift();
+          const r = want.ret.k === "unit" ? "" : ":" + showType(want.ret);
           fail(
             m.pos,
-            "`" + m.short + "` must be fn(" + all.join(", ") + ")" + r +
-              " to implement `" + d.trait.name + "`",
+            "`" + m.short + "` must be `let " + (wanted.self ? "." : "::") +
+              m.short + "(" + all.join(", ") + ")" + r + "` to implement `" +
+              d.trait.name + "`",
           );
         }
       }
@@ -923,6 +924,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // One entry per lambda being checked, innermost last: the outer bindings
   // its body has used so far, keyed by local name.
   const capturing: Map<string, Binding>[] = [];
+  // The type of each of those lambdas, which is what `$` is inside it.
+  const selves: Type[] = [];
   let lambdaCount = 0;
   // Innermost last, one entry per function being checked (this one, then
   // each enclosing lambda): its return type and how many loops deep we are.
@@ -1458,6 +1461,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     "float",
     "str",
     "var",
+    "callee",
     "lambda",
     "ctor",
     "record",
@@ -1925,10 +1929,35 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         return fail(e.pos, "cannot call a value of type " + showType(t));
       }
+      case "callee": {
+        // `$` is the function it is written in: the closure, or else the
+        // declared function, at the types it was itself called with.
+        if (selves.length > 0) return selves[selves.length - 1];
+        const targs = sig.tparams.map((name): Type => ({ k: "param", name }));
+        Object.assign(e, { k: "var", name: f.short, fn: f.name, targs });
+        return fnType(sig, targs);
+      }
       case "lambda": {
         // Start from the expected type, if any, so that the body can already
         // rely on parameter types that only the context knows.
         const want = hint === undefined ? undefined : prune(hint);
+        // A closure that names no parameters has `$0`, `$1`... for as many
+        // as its body uses, and as many more as are wanted of it here.
+        if (
+          e.implicit && e.params.length === 0 && want !== undefined &&
+          want.k !== "fn" && want.k !== "meta"
+        ) {
+          fail(
+            e.pos,
+            "braces make a function, and " + showType(want) + " is wanted " +
+              "here: call it, `{ ... }()`, to have what it returns",
+          );
+        }
+        if (e.implicit && want !== undefined && want.k === "fn") {
+          for (let n = e.params.length; n < want.params.length; n++) {
+            e.params.push({ name: "$" + n, pos: e.pos });
+          }
+        }
         const known = want !== undefined && want.k === "fn" &&
             want.params.length === e.params.length
           ? want
@@ -1944,7 +1973,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           : known === undefined
           ? fresh()
           : known.ret;
+        const made: Type = { k: "fn", params, ret };
         capturing.push(new Map());
+        selves.push(made);
         rets.push(ret);
         loops.push([]);
         pushScope();
@@ -1964,8 +1995,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         rets.pop();
         loops.pop();
         e.captures = [...capturing.pop()!.values()];
+        selves.pop();
         e.id = lambdaCount++;
-        return { k: "fn", params, ret };
+        return made;
       }
       case "ctor": {
         // F64(n) converts an integer and F64(text) reads a number, the way

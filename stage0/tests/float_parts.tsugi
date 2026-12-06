@@ -1,12 +1,12 @@
 // F64(sign: s, exponent: e, significand: m) is s * m * 2^e.
-var order: [Bytes] = []
+var order:[Bytes] = []
 
-fn note(what: Bytes, n: I64): I64 {
+let note(what:Bytes, n:I64):I64 {
   order.push(what)
   n
 }
 
-fn main() {
+let main() {
   say(F64(sign: 1, exponent: 0, significand: 3))
   say(Float64(sign: -1, exponent: 2, significand: 5))
   // By position, or by name in any order.

@@ -1,31 +1,31 @@
 // `Unit`, the type of nothing, where a type is wanted, and `()`, its value.
 
-fn log(message: Bytes): Unit { say("log: " ++ message) }
+let log(message:Bytes):Unit { say("log: " ++ message) }
 
-fn store(n: I64): Result<Unit, Bytes> {
+let store(n:I64):Result<Unit, Bytes> {
   if n < 0 { return .err("negative") }
   say("stored " ++ n.text())
   .ok(())
 }
 
-fn storeAll(ns: [I64]): Result<Unit, Bytes> {
+let storeAll(ns:[I64]):Result<Unit, Bytes> {
   for n in ns { try store(n) }
   .ok(())
 }
 
-fn twice<T>(f: fn(): T): [T] { [f(), f()] }
+let twice<T>(f:():T):[T] { [f(), f()] }
 
-fn each<T, U>(xs: [T], f: fn(T): U): [U] {
-  let out: [U] = []
+let each<T, U>(xs:[T], f:(T):U):[U] {
+  let out:[U] = []
   for x in xs { out.push(f(x)) }
   out
 }
 
-fn same<T>(x: T): T { x }
+let same<T>(x:T):T { x }
 
-struct Pair<A, B> { .first: A, .second: B }
+struct Pair<A, B> { .first:A, .second:B }
 
-fn main() {
+let main() {
   match storeAll([1, 2]) {
     .ok(_) => say("all stored"),
     .err(why) => say(why),
@@ -37,14 +37,14 @@ fn main() {
 
   // A value of type Unit can be bound and passed like any other.
   let nothing = log("bound")
-  let again: Unit = nothing
+  let again:Unit = nothing
   same(again)
   same(log("passed"))
   let unit = ()
   if let .ok(u) = store(5) { same(u) }
 
   // And kept: there are as many of them as were made.
-  let done = twice(fn() { say("called") })
+  let done = twice({ say("called") })
   say(done.count)
   let logged = each(["a", "b", "c"], log)
   say(logged.count)
@@ -52,7 +52,7 @@ fn main() {
   logged[0] = log("assigned")
   let last = logged.pop()
   say(logged.count)
-  let made = array(3, fn(i) { say(i) })
+  let made = array(3, { i in say(i) })
   say(made.count)
   for u in made { same(u) }
 
@@ -61,19 +61,19 @@ fn main() {
   p.first = log("field")
   same(p.first)
 
-  let m: [Bytes: Unit] = ["seen": ()]
+  let m:[Bytes: Unit] = ["seen": ()]
   m["also"] = ()
   say(m.has("seen"))
   say(m.has("never"))
   say(m.keys())
   if let .some(u) = m["also"] { say("there") }
 
-  let maybe: Unit? = .some(())
+  let maybe:Unit? = .some(())
   match maybe {
     .some(_) => say("some nothing"),
     nil => say("no nothing"),
   }
-  let run = fn(u: Unit): I64 { 1 }
+  let run = { (u:Unit):I64 in 1 }
   say(run(()) + run(log("argument")))
 
   // It prints as it is written, and every one equals every other.

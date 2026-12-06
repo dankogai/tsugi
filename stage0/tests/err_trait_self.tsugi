@@ -1,2 +1,2 @@
-fn f(x: Self) { }
-fn main() { }
+let f(x:Self) { }
+let main() { }

@@ -1,1 +1,1 @@
-fn main() { y = 1 }
+let main() { y = 1 }

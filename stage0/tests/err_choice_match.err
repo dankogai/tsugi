@@ -1,1 +1,1 @@
-err_choice_match.tsugi:2:29: error: cannot tell which type `.some` is of here: say what is matched
+err_choice_match.tsugi:2:28: error: cannot tell which type `.some` is of here: say what is matched

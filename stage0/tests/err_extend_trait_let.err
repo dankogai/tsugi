@@ -1,1 +1,1 @@
-err_extend_trait_let.tsugi:2:17: error: an extension for a trait holds only functions
+err_extend_trait_let.tsugi:2:16: error: an extension for a trait holds only functions

@@ -1,1 +1,1 @@
-err_variadic_fn_few.tsugi:2:13: error: `f` takes 2 or more argument(s), found 1
+err_variadic_fn_few.tsugi:2:14: error: `f` takes 2 or more argument(s), found 1

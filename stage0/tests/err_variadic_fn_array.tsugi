@@ -1,2 +1,2 @@
-fn f(xs: I64...) {}
-fn main() { f([1, 2]) }
+let f(xs:I64...) {}
+let main() { f([1, 2]) }

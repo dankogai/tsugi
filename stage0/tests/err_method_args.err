@@ -1,1 +1,1 @@
-err_method_args.tsugi:1:17: error: `split` takes 1 argument(s), found 0
+err_method_args.tsugi:1:18: error: `split` takes 1 argument(s), found 0

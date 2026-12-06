@@ -3,19 +3,19 @@
 `Bool` has two values, `true` and `false`.
 
 ```tsugi
-fn describe(ok: Bool): Bytes {
+let describe(ok:Bool):Bytes {
   match ok {
     true => "yes",
     false => "no",
   }
 }
 
-fn loud(): Bool {
+let loud():Bool {
   say("asked")
   true
 }
 
-fn main() {
+let main() {
   let a = 3 < 5
   say(a)
   say(!a)

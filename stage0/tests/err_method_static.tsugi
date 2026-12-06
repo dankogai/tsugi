@@ -1,3 +1,3 @@
-trait T { fn f(x: I64): I64; }
-extend I64: T { fn f(x: I64): I64 { x } }
-fn main() { say((1).f(2)); }
+trait T { let ::f(x:I64):I64; }
+extend I64:T { let ::f(x:I64):I64 { x } }
+let main() { say((1).f(2)); }

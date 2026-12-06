@@ -1,2 +1,2 @@
-fn pair<T, T>() { }
-fn main() { }
+let pair<T, T>() { }
+let main() { }

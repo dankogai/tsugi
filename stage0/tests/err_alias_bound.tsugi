@@ -1,2 +1,2 @@
-typealias Shown<T: Printable> = [T]
-fn main() { }
+typealias Shown<T:Printable> = [T]
+let main() { }

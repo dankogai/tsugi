@@ -1,10 +1,10 @@
 // Operators on the bits of an Int64.
 
-fn low(n: I64, bits: I64): I64 { n & ((1 << bits) - 1) }
+let low(n:I64, bits:I64):I64 { n & ((1 << bits) - 1) }
 
 // The bytes of `n` as an unsigned LEB128 number, as wasm writes them.
-fn leb(n: I64): [I64] {
-  let out: [I64] = []
+let leb(n:I64):[I64] {
+  let out:[I64] = []
   var rest = n
   while true {
     let byte = rest & 0x7f
@@ -18,7 +18,7 @@ fn leb(n: I64): [I64] {
   out
 }
 
-fn main() {
+let main() {
   say(12 & 10)
   say(12 | 10)
   say(12 ^ 10)
@@ -63,10 +63,10 @@ fn main() {
   say(leb(0))
 
   // `>>` still ends two lists of type arguments.
-  let nested: [Option<Option<I64>>] = [.some(.some(1 >> 0))]
+  let nested:[Option<Option<I64>>] = [.some(.some(1 >> 0))]
   say(nested.count)
   say((3 > 2) == (2 < 3))
-  let bits: [I64] = []
+  let bits:[I64] = []
   for i in 0 ..< 8 { bits.push(0xa5 >> i & 1) }
   say(bits)
 }

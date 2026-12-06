@@ -1,1 +1,1 @@
-err_identical_chain.tsugi:1:25: error: expected `)`, found `===`
+err_identical_chain.tsugi:1:26: error: expected `)`, found `===`

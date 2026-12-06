@@ -15,102 +15,102 @@ import ast
 // `names` is empty unless the fields have names; `defaults` then holds, for
 // each field, the function that makes its default value, if it has one.
 struct CtorInfo {
-  .name: Bytes,
-  .short: Bytes,
-  .adt: Bytes,
-  .fields: [ast.Type],
-  .names: [Bytes],
-  .defaults: [Bytes?],
+  .name:Bytes,
+  .short:Bytes,
+  .adt:Bytes,
+  .fields:[ast.Type],
+  .names:[Bytes],
+  .defaults:[Bytes?],
 }
 
 struct FieldInfo {
-  .name: Bytes,
-  .ty: ast.Type,
-  .default: Bytes?,
-  .variadic: Bool = false,
+  .name:Bytes,
+  .ty:ast.Type,
+  .default:Bytes?,
+  .variadic:Bool = false,
 }
 
 // A struct when `isStruct` is set, with `fields` and no constructors.
 struct AdtInfo {
-  .name: Bytes,
-  .pos: ast.Pos,
-  .params: [Bytes] = [],
-  .ctors: [CtorInfo] = [],
-  .isStruct: Bool = false,
-  .fields: [FieldInfo] = [],
+  .name:Bytes,
+  .pos:ast.Pos,
+  .params:[Bytes] = [],
+  .ctors:[CtorInfo] = [],
+  .isStruct:Bool = false,
+  .fields:[FieldInfo] = [],
 }
 
 // A trait's function: the trait, and the function's name in it.
-struct Method { .forTrait: Bytes, .short: Bytes }
+struct Method { .forTrait:Bytes, .short:Bytes }
 
 // bounds[i] lists the traits (full names) that type parameter i must
 // implement. `method` is set on a trait's function: one that is generic in
 // `Self` with no body of its own, standing for whichever extension fits.
 // `takesSelf`: the first parameter is `self`, so it is called on a value.
 struct FnSig {
-  .tparams: [Bytes],
-  .bounds: [[Bytes]],
-  .params: [ast.Type],
-  .ret: ast.Type,
-  .method: Method? = nil,
-  .takesSelf: Bool = false,
+  .tparams:[Bytes],
+  .bounds:[[Bytes]],
+  .params:[ast.Type],
+  .ret:ast.Type,
+  .method:Method? = nil,
+  .takesSelf:Bool = false,
   // The last parameter takes the arguments left over, as an array.
-  .variadic: Bool = false,
+  .variadic:Bool = false,
   // A property: read as `value.name`, never called.
-  .prop: Bool = false,
+  .prop:Bool = false,
 }
 
-struct TraitInfo { .name: Bytes, .short: Bytes, .methods: [Bytes] = [] }
+struct TraitInfo { .name:Bytes, .short:Bytes, .methods:[Bytes] = [] }
 
 // One `extend Head<A, B>: Trait`. `args` are the extension's type
 // parameters in the order the type takes them; `methods` maps a function's
 // short name to the full name of the function that implements it.
 struct ImplInfo {
-  .forTrait: Bytes,
-  .head: Bytes,
-  .tparams: [Bytes],
-  .bounds: [[Bytes]],
-  .args: [Bytes],
-  .methods: [Bytes: Bytes] = [:],
+  .forTrait:Bytes,
+  .head:Bytes,
+  .tparams:[Bytes],
+  .bounds:[[Bytes]],
+  .args:[Bytes],
+  .methods:[Bytes: Bytes] = [:],
 }
 
 // A top-level `let` or `var`. `ready` is false until its initializer has
 // been checked: the ones before it can be used there, the ones after cannot.
-struct GlobalInfo { .ty: ast.Type, .mut: Bool, .ready: Bool }
+struct GlobalInfo { .ty:ast.Type, .mut:Bool, .ready:Bool }
 
 // `typealias Name<T> = Type`. `ty` is what it stands for, in terms of its
 // `params`, once that has been worked out; `busy` is true while it is, to
 // catch one that names itself.
 struct AliasInfo {
-  .name: Bytes,
-  .mod: ast.Module,
-  .pos: ast.Pos,
-  .params: [Bytes] = [],
-  .target: ast.TypeExpr,
-  .ty: ast.Type? = nil,
-  .busy: Bool = false,
+  .name:Bytes,
+  .mod:ast.Module,
+  .pos:ast.Pos,
+  .params:[Bytes] = [],
+  .target:ast.TypeExpr,
+  .ty:ast.Type? = nil,
+  .busy:Bool = false,
 }
 
 struct Info {
-  .adts: [Bytes: AdtInfo] = [:],
-  .aliases: [Bytes: AliasInfo] = [:],
-  .ctors: [Bytes: CtorInfo] = [:],
-  .fns: [Bytes: FnSig] = [:],
-  .globals: [Bytes: GlobalInfo] = [:],
-  .traits: [Bytes: TraitInfo] = [:],
-  .impls: [Bytes: ImplInfo] = [:],
+  .adts:[Bytes: AdtInfo] = [:],
+  .aliases:[Bytes: AliasInfo] = [:],
+  .ctors:[Bytes: CtorInfo] = [:],
+  .fns:[Bytes: FnSig] = [:],
+  .globals:[Bytes: GlobalInfo] = [:],
+  .traits:[Bytes: TraitInfo] = [:],
+  .impls:[Bytes: ImplInfo] = [:],
 }
 
-fn implKey(forTrait: Bytes, head: Bytes): Bytes { forTrait ++ " for " ++ head }
+let implKey(forTrait:Bytes, head:Bytes):Bytes { forTrait ++ " for " ++ head }
 
 // What `Self` means in the signature or body being checked, if anything.
-var selfType: ast.Type? = nil
+var selfType:ast.Type? = nil
 
 // `level` counts the lambdas a binding sits inside: 0 for the function's own
 // parameters and locals, 1 inside a lambda, 2 inside a lambda in a lambda.
-struct Binding { .local: Bytes, .ty: ast.Type, .level: I64, .mut: Bool }
+struct Binding { .local:Bytes, .ty:ast.Type, .level:I64, .mut:Bool }
 
-struct Scope { .level: I64, .vars: [Bytes: Binding] = [:] }
+struct Scope { .level:I64, .vars:[Bytes: Binding] = [:] }
 
 // `String` is held back for a Unicode-aware string type that does not exist
 // yet; until then text is `Bytes`.
@@ -126,7 +126,7 @@ let intNames = ["Int64", "I64"]
 let floatNames = ["Float64", "F64"]
 let float32Names = ["Float32", "F32"]
 
-fn isFloat(t: ast.Type): Bool {
+let isFloat(t:ast.Type):Bool {
   let k = ast.kind(t)
   k == "float" || k == "float32"
 }
@@ -139,7 +139,7 @@ let partFns = ["floatSign", "floatExponent", "floatSignificand"]
 let part32Fns = ["float32Sign", "float32Exponent", "float32Significand"]
 
 // What to say of a number type written without its size.
-fn unsized(name: Bytes): Bytes? {
+let unsized(name:Bytes):Bytes? {
   if name == "Int" {
     return .some("there is no `Int` type; use `I64` (`Int64`)")
   }
@@ -155,7 +155,7 @@ let builtinFns = ["array", "bytes", "exit"]
 let builtinMethods = ["slice", "push", "pop"]
 
 // "core.Result" or "core.Option" if `t` is one of those, and "" if not.
-fn standardOf(t: ast.Type): Bytes {
+let standardOf(t:ast.Type):Bytes {
   match t {
     .adtTy(name, _, _) => {
       if name == "core.Result" || name == "core.Option" { name } else { "" }
@@ -178,25 +178,25 @@ let intMax = "9223372036854775807"
 
 var metaCount = 0
 
-fn fresh(): ast.Type {
+let fresh():ast.Type {
   metaCount += 1
   .metaTy(ast.Meta { id: metaCount - 1, div: false })
 }
 
-fn freshAll(n: I64): [ast.Type] {
-  let out: [ast.Type] = []
+let freshAll(n:I64):[ast.Type] {
+  let out:[ast.Type] = []
   for i in 0 ..< n { out.push(fresh()) }
   out
 }
 
 // The type of an expression that never finishes: it unifies with whatever
 // its context wants, and counts as Unit if nothing wants anything.
-fn diverge(): ast.Type {
+let diverge():ast.Type {
   metaCount += 1
   .metaTy(ast.Meta { id: metaCount - 1, div: true })
 }
 
-fn present<T>(found: T?): Bool {
+let present<T>(found:T?):Bool {
   match found {
     .some(_) => true,
     nil => false,
@@ -204,7 +204,7 @@ fn present<T>(found: T?): Bool {
 }
 
 // Whether a decimal integer is more than an Int64 can hold.
-fn tooLarge(text: Bytes): Bool {
+let tooLarge(text:Bytes):Bool {
   var from = 0
   while from < text.count - 1 && text[from] == 48 { from += 1 }
   let digits = text.slice(from, text.count)
@@ -212,7 +212,7 @@ fn tooLarge(text: Bytes): Bool {
   intMax < digits
 }
 
-fn occurs(meta: ast.Meta, t: ast.Type): Bool {
+let occurs(meta:ast.Meta, t:ast.Type):Bool {
   match ast.prune(t) {
     .metaTy(m) => m.id == meta.id,
     .arrayTy(elem) => occurs(meta, elem),
@@ -235,7 +235,7 @@ fn occurs(meta: ast.Meta, t: ast.Type): Bool {
 
 // Makes `x` and `y` the same type by solving inference variables, or
 // returns false if that is impossible.
-fn unify(x: ast.Type, y: ast.Type): Bool {
+let unify(x:ast.Type, y:ast.Type):Bool {
   let a = ast.prune(x)
   let b = ast.prune(y)
   match a {
@@ -284,7 +284,7 @@ fn unify(x: ast.Type, y: ast.Type): Bool {
   }
 }
 
-fn unifyAll(xs: [ast.Type], ys: [ast.Type]): Bool {
+let unifyAll(xs:[ast.Type], ys:[ast.Type]):Bool {
   for i in 0 ..< xs.count {
     if !unify(xs[i], ys[i]) { return false }
   }
@@ -292,7 +292,7 @@ fn unifyAll(xs: [ast.Type], ys: [ast.Type]): Bool {
 }
 
 // The fully solved form of `t`; fails if inference left a gap.
-fn zonk(t: ast.Type, pos: ast.Pos): ast.Type {
+let zonk(t:ast.Type, pos:ast.Pos):ast.Type {
   match ast.prune(t) {
     .metaTy(m) => {
       if m.div { return .unitTy }
@@ -310,14 +310,14 @@ fn zonk(t: ast.Type, pos: ast.Pos): ast.Type {
   }
 }
 
-fn zonkAll(ts: [ast.Type], pos: ast.Pos): [ast.Type] {
-  let out: [ast.Type] = []
+let zonkAll(ts:[ast.Type], pos:ast.Pos):[ast.Type] {
+  let out:[ast.Type] = []
   for t in ts { out.push(zonk(t, pos)) }
   out
 }
 
 // Where a tuple type has a member named `name`, if it has.
-fn tupleMember(t: ast.Type, name: Bytes): I64? {
+let tupleMember(t:ast.Type, name:Bytes):I64? {
   match t {
     .adtTy(full, _, labels) => {
       if !ast.isTupleName(full) { return nil }
@@ -331,7 +331,7 @@ fn tupleMember(t: ast.Type, name: Bytes): I64? {
 }
 
 // The full name meant by `name`, or by `q.name`, written in module `mod`.
-fn fullName(mod: ast.Module, q: Bytes?, name: Bytes, pos: ast.Pos): Bytes {
+let fullName(mod:ast.Module, q:Bytes?, name:Bytes, pos:ast.Pos):Bytes {
   if let m = q {
     if !ast.has(mod.imports, m) {
       ast.fail(pos, "unknown module `" ++ m ++ "`; add `import " ++ m ++ ";`")
@@ -341,8 +341,8 @@ fn fullName(mod: ast.Module, q: Bytes?, name: Bytes, pos: ast.Pos): Bytes {
   ast.qualify(mod.name, name)
 }
 
-fn typeParams(tparams: [ast.TypeParam], info: Info, mod: ast.Module): [Bytes] {
-  let names: [Bytes] = []
+let typeParams(tparams:[ast.TypeParam], info:Info, mod:ast.Module):[Bytes] {
+  let names:[Bytes] = []
   for p in tparams {
     if ast.has(builtinTypes, p.name) ||
       isType(info, ast.qualify(mod.name, p.name)) {
@@ -358,13 +358,13 @@ fn typeParams(tparams: [ast.TypeParam], info: Info, mod: ast.Module): [Bytes] {
 
 // As fullName, for the kinds of thing `core` has standard ones of: a bare
 // name that the module itself does not define means core's, if `has` it.
-fn standard(
-  mod: ast.Module,
-  q: Bytes?,
-  name: Bytes,
-  pos: ast.Pos,
-  has: fn(Bytes): Bool,
-): Bytes {
+let standard(
+  mod:ast.Module,
+  q:Bytes?,
+  name:Bytes,
+  pos:ast.Pos,
+  has:(Bytes):Bool,
+):Bytes {
   let full = fullName(mod, q, name, pos)
   if !present(q) && !has(full) && has("core." ++ name) {
     return "core." ++ name
@@ -380,9 +380,9 @@ let standardFns = [
 ]
 
 // What core.tsugi alone may call: functions of the hand-written runtime.
-struct Intrinsic { .params: [ast.Type], .ret: ast.Type }
+struct Intrinsic { .params:[ast.Type], .ret:ast.Type }
 
-let intrinsics: [Bytes: Intrinsic] = [
+let intrinsics:[Bytes: Intrinsic] = [
   "floatBits": Intrinsic { params: [.floatTy], ret: .intTy },
   "floatBits32": Intrinsic { params: [.float32Ty], ret: .intTy },
   "floatHex": Intrinsic { params: [.floatTy], ret: .bytesTy },
@@ -402,7 +402,7 @@ let intrinsics: [Bytes: Intrinsic] = [
 let mathOne = ["sqrt", "abs", "ceil", "floor", "trunc", "nearest"]
 let mathTwo = ["min", "max", "copysign"]
 
-fn mathIntrinsic(name: Bytes): Intrinsic? {
+let mathIntrinsic(name:Bytes):Intrinsic? {
   if name.count < 3 { return nil }
   let size = name.slice(name.count - 2, name.count)
   let op = name.slice(0, name.count - 2)
@@ -415,8 +415,8 @@ fn mathIntrinsic(name: Bytes): Intrinsic? {
   nil
 }
 
-fn traitName(info: Info, mod: ast.Module, ref: ast.TraitRef): Bytes {
-  let full = standard(mod, ref.mod, ref.name, ref.pos, fn(n) {
+let traitName(info:Info, mod:ast.Module, ref:ast.TraitRef):Bytes {
+  let full = standard(mod, ref.mod, ref.name, ref.pos, { n in
     info.traits.has(n)
   })
   if !info.traits.has(full) {
@@ -425,55 +425,55 @@ fn traitName(info: Info, mod: ast.Module, ref: ast.TraitRef): Bytes {
   full
 }
 
-fn boundsOf(
-  tparams: [ast.TypeParam],
-  info: Info,
-  mod: ast.Module,
-): [[Bytes]] {
-  let out: [[Bytes]] = []
+let boundsOf(
+  tparams:[ast.TypeParam],
+  info:Info,
+  mod:ast.Module,
+):[[Bytes]] {
+  let out:[[Bytes]] = []
   for p in tparams {
-    let traits: [Bytes] = []
+    let traits:[Bytes] = []
     for b in p.bounds { traits.push(traitName(info, mod, b)) }
     out.push(traits)
   }
   out
 }
 
-fn typePos(t: ast.TypeExpr): ast.Pos {
+let typePos(t:ast.TypeExpr):ast.Pos {
   match t {
     .namedType(pos: pos) => pos,
     .fnType(pos: pos) => pos,
   }
 }
 
-fn resolveAll(
-  info: Info,
-  mod: ast.Module,
-  tparams: [Bytes],
-  ts: [ast.TypeExpr],
-): [ast.Type] {
-  let out: [ast.Type] = []
+let resolveAll(
+  info:Info,
+  mod:ast.Module,
+  tparams:[Bytes],
+  ts:[ast.TypeExpr],
+):[ast.Type] {
+  let out:[ast.Type] = []
   for t in ts { out.push(resolveType(info, mod, tparams, t)) }
   out
 }
 
 // The type of a parameter or result that may not be written: Unit if not.
-fn resolveOr(
-  info: Info,
-  mod: ast.Module,
-  tparams: [Bytes],
-  t: ast.TypeExpr?,
-): ast.Type {
+let resolveOr(
+  info:Info,
+  mod:ast.Module,
+  tparams:[Bytes],
+  t:ast.TypeExpr?,
+):ast.Type {
   if let written = t { return resolveType(info, mod, tparams, written) }
   .unitTy
 }
 
-fn resolveType(
-  info: Info,
-  mod: ast.Module,
-  tparams: [Bytes],
-  t: ast.TypeExpr,
-): ast.Type {
+let resolveType(
+  info:Info,
+  mod:ast.Module,
+  tparams:[Bytes],
+  t:ast.TypeExpr,
+):ast.Type {
   match t {
     .fnType(_, params, ret) => {
       let ps = resolveAll(info, mod, tparams, params)
@@ -486,12 +486,12 @@ fn resolveType(
 }
 
 // Whether `full` is the name of a type or of another name for one.
-fn isType(info: Info, full: Bytes): Bool {
+let isType(info:Info, full:Bytes):Bool {
   info.adts.has(full) || info.aliases.has(full)
 }
 
 // The type a `typealias` stands for.
-fn aliasType(info: Info, a: AliasInfo): ast.Type {
+let aliasType(info:Info, a:AliasInfo):ast.Type {
   if let known = a.ty { return known }
   if a.busy {
     ast.fail(a.pos, "`" ++ a.name ++ "` is another name for itself")
@@ -506,17 +506,17 @@ fn aliasType(info: Info, a: AliasInfo): ast.Type {
   ty
 }
 
-fn resolveNamed(
-  info: Info,
-  mod: ast.Module,
-  tparams: [Bytes],
-  pos: ast.Pos,
-  name: Bytes,
-  q: Bytes?,
-  args: [ast.TypeExpr],
-  std: Bool,
-  labels: [Bytes],
-): ast.Type {
+let resolveNamed(
+  info:Info,
+  mod:ast.Module,
+  tparams:[Bytes],
+  pos:ast.Pos,
+  name:Bytes,
+  q:Bytes?,
+  args:[ast.TypeExpr],
+  std:Bool,
+  labels:[Bytes],
+):ast.Type {
   let qualified = present(q)
   if !qualified && name == "Self" {
     let meant = selfType ?? ast.failAs(
@@ -529,7 +529,7 @@ fn resolveNamed(
   let full = if std {
     "core." ++ name
   } else {
-    standard(mod, q, name, pos, fn(n) { isType(info, n) })
+    standard(mod, q, name, pos, { n in isType(info, n) })
   }
   let shown = if qualified { full } else { name }
   if !std && !(!qualified && ast.has(tparams, name)) {
@@ -601,7 +601,7 @@ fn resolveNamed(
 }
 
 // Declares everything the program has, then checks every function.
-fn check(program: ast.Program): Info {
+let check(program:ast.Program):Info {
   selfType = nil
   let info = Info()
   declareTypes(program, info)
@@ -621,7 +621,7 @@ fn check(program: ast.Program): Info {
     }
     let tparams = typeParams(f.tparams, info, f.mod)
     let bounds = boundsOf(f.tparams, info, f.mod)
-    let params: [ast.Type] = []
+    let params:[ast.Type] = []
     for p in f.params { params.push(resolveType(info, f.mod, tparams, p.ty)) }
     info.fns[f.name] = FnSig {
       tparams: tparams,
@@ -659,7 +659,7 @@ fn check(program: ast.Program): Info {
     selfType = nil
     info.globals[g.name] = GlobalInfo { ty: ty, mut: g.mut, ready: false }
   }
-  let inits: [ast.FnDecl] = []
+  let inits:[ast.FnDecl] = []
   for g in program.globals {
     let global = ast.sure(info.globals[g.name])
     let body = ast.Node.blockExpr(stmts: [], tail: .some(g.init))
@@ -705,7 +705,7 @@ fn check(program: ast.Program): Info {
 
 // Every type name is declared first so that constructors can refer to any
 // of them.
-fn declareTypes(program: ast.Program, info: Info) {
+let declareTypes(program:ast.Program, info:Info) {
   for d in program.types {
     if d.short == "String" { ast.fail(d.pos, noString) }
     if let message = unsized(d.short) { ast.fail(d.pos, message) }
@@ -801,7 +801,7 @@ fn declareTypes(program: ast.Program, info: Info) {
 }
 
 // Traits, and the functions that theirs are.
-fn declareTraits(program: ast.Program, info: Info) {
+let declareTraits(program:ast.Program, info:Info) {
   for d in program.traits {
     if ast.has(builtinTypes, d.short) {
       ast.fail(d.pos, "`" ++ d.short ++ "` is a built-in type")
@@ -819,7 +819,7 @@ fn declareTraits(program: ast.Program, info: Info) {
       if info.fns.has(full) {
         ast.fail(m.pos, "function `" ++ m.name ++ "` is defined twice")
       }
-      let params: [ast.Type] = []
+      let params:[ast.Type] = []
       for p in m.params { params.push(resolveType(info, d.mod, [], p.ty)) }
       info.fns[full] = FnSig {
         tparams: ["Self"],
@@ -837,7 +837,7 @@ fn declareTraits(program: ast.Program, info: Info) {
   }
 }
 
-fn declareImpl(program: ast.Program, info: Info, d: ast.ImplDecl) {
+let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
   let tparams = typeParams(d.tparams, info, d.mod)
   let bounds = boundsOf(d.tparams, info, d.mod)
   let target = resolveType(info, d.mod, tparams, d.target)
@@ -848,7 +848,7 @@ fn declareImpl(program: ast.Program, info: Info, d: ast.ImplDecl) {
   let shown = ast.bareName(head)
   // The type's arguments are the extension's type parameters, in order.
   // Written out they always are; by another name they may not be.
-  let given: [ast.Type] = match target {
+  let given:[ast.Type] = match target {
     .adtTy(_, args, _) => args,
     .arrayTy(elem) => [elem],
     _ => [],
@@ -869,8 +869,8 @@ fn declareImpl(program: ast.Program, info: Info, d: ast.ImplDecl) {
         ast.showType(target) ++ "`",
     )
   }
-  var forTrait: Bytes? = nil
-  var impl: ImplInfo? = nil
+  var forTrait:Bytes? = nil
+  var impl:ImplInfo? = nil
   // The trait's name as it was written, for messages.
   var written = ""
   if let ref = d.forTrait {
@@ -910,7 +910,7 @@ fn declareImpl(program: ast.Program, info: Info, d: ast.ImplDecl) {
         "`" ++ shown ++ "` already has a function `" ++ m.short ++ "`",
       )
     }
-    var wanted: FnSig? = nil
+    var wanted:FnSig? = nil
     if let t = forTrait {
       wanted = info.fns[t ++ "::" ++ m.short]
       // A property the trait only reads may still have a `set`.
@@ -932,7 +932,7 @@ fn declareImpl(program: ast.Program, info: Info, d: ast.ImplDecl) {
     // A function may add type parameters of its own to the type's.
     let all = d.tparams ++ m.tparams
     let names = typeParams(all, info, d.mod)
-    let params: [ast.Type] = []
+    let params:[ast.Type] = []
     for p in m.params { params.push(resolveType(info, d.mod, names, p.ty)) }
     let ret = resolveOr(info, d.mod, names, m.ret)
     if let w = wanted {
@@ -947,11 +947,11 @@ fn declareImpl(program: ast.Program, info: Info, d: ast.ImplDecl) {
         if w.prop {
           ast.fail(
             m.pos,
-            "`" ++ m.short ++ "` must be let ." ++ m.short ++ ": " ++
-              ast.showType(wantRet) ++ " to implement `" ++ written ++ "`",
+            "`" ++ m.short ++ "` must be `let ." ++ m.short ++ ":" ++
+              ast.showType(wantRet) ++ "` to implement `" ++ written ++ "`",
           )
         }
-        let shownParams: [Bytes] = []
+        let shownParams:[Bytes] = []
         for p in wantParams { shownParams.push(ast.showType(p)) }
         if w.variadic {
           let last = shownParams.count - 1
@@ -962,16 +962,22 @@ fn declareImpl(program: ast.Program, info: Info, d: ast.ImplDecl) {
             _ => {}
           }
         }
-        if w.takesSelf { shownParams[0] = "self" }
+        let shown = if w.takesSelf {
+          shownParams.slice(1, shownParams.count)
+        } else {
+          shownParams
+        }
         let r = if ast.isUnit(wantRet) {
           ""
         } else {
-          ": " ++ ast.showType(wantRet)
+          ":" ++ ast.showType(wantRet)
         }
+        let head = if w.takesSelf { "." } else { "::" }
         ast.fail(
           m.pos,
-          "`" ++ m.short ++ "` must be fn(" ++ ", ".join(shownParams) ++ ")" ++
-            r ++ " to implement `" ++ written ++ "`",
+          "`" ++ m.short ++ "` must be `let " ++ head ++ m.short ++ "(" ++
+            ", ".join(shown) ++ ")" ++ r ++ "` to implement `" ++ written ++
+            "`",
         )
       }
     }
@@ -1020,25 +1026,25 @@ fn declareImpl(program: ast.Program, info: Info, d: ast.ImplDecl) {
 
 // A "this type must implement that trait" that a use of a bounded function
 // gave rise to.
-struct Duty { .forTrait: Bytes, .ty: ast.Type, .pos: ast.Pos }
+struct Duty { .forTrait:Bytes, .ty:ast.Type, .pos:ast.Pos }
 
 // A binding, to reject the ones that turn out to hold no value.
-struct Bound { .ty: ast.Type, .pos: ast.Pos }
+struct Bound { .ty:ast.Type, .pos:ast.Pos }
 
 // What `Type::name` means: a function or a variable of that type. For a
 // type parameter it is a function of one of its traits, and `selfTy` is the
 // parameter, which is then what `Self` is in the call.
 struct Member {
-  .function: Bytes? = nil,
-  .global: Bytes? = nil,
-  .selfTy: ast.Type? = nil,
+  .function:Bytes? = nil,
+  .global:Bytes? = nil,
+  .selfTy:ast.Type? = nil,
 }
 
 // Kinds of expression that only compute a value.
 // Where a value of the type `name` is wanted at some type arguments,
 // those are the ones it is made at, so that what it is made of knows what
 // is wanted of it in turn.
-fn wantedArgs(name: Bytes, targs: [ast.Type], hint: ast.Type?) {
+let wantedArgs(name:Bytes, targs:[ast.Type], hint:ast.Type?) {
   if let want = hint {
     match ast.prune(want) {
       .adtTy(n, args, _) => {
@@ -1053,7 +1059,7 @@ fn wantedArgs(name: Bytes, targs: [ast.Type], hint: ast.Type?) {
 // Whether `e` is made of float literals alone, so that its type is
 // whichever float is wanted.
 // Whether `e` is `nil` as the parser left it.
-fn isNil(e: ast.Expr): Bool {
+let isNil(e:ast.Expr):Bool {
   match e.node {
     .ctorExpr(name: name, std: std, of: of) => {
       std && name == "nil" && !present(of)
@@ -1063,12 +1069,12 @@ fn isNil(e: ast.Expr): Bool {
 }
 
 // The union whose choices `try`, `if let`, `??` and `nil` mean.
-fn stdChoice(name: Bytes): Bytes {
+let stdChoice(name:Bytes):Bytes {
   if name == "ok" || name == "err" { "core.Result" } else { "core.Option" }
 }
 
 // The type arguments of `t`, if it is a declared type.
-fn argsOf(t: ast.Type?): [ast.Type] {
+let argsOf(t:ast.Type?):[ast.Type] {
   let known = t ?? ast.Type.unitTy
   match ast.prune(known) {
     .adtTy(_, args, _) => args,
@@ -1077,14 +1083,14 @@ fn argsOf(t: ast.Type?): [ast.Type] {
 }
 
 // Whether `e` was written `.name`, with nothing before the dot.
-fn dotted(e: ast.Expr): Bool {
+let dotted(e:ast.Expr):Bool {
   match e.node {
     .fieldExpr(dot: dot) => dot,
     _ => false,
   }
 }
 
-fn literal(e: ast.Expr): Bool {
+let literal(e:ast.Expr):Bool {
   match e.node {
     .floatExpr => true,
     .ctorExpr(name: name, std: std) => std && name == "nil",
@@ -1099,13 +1105,14 @@ fn literal(e: ast.Expr): Bool {
   }
 }
 
-fn idle(node: ast.Node): Bool {
+let idle(node:ast.Node):Bool {
   match node {
     .intExpr => true,
     .boolExpr => true,
     .floatExpr => true,
     .strExpr => true,
     .varExpr => true,
+    .calleeExpr => true,
     .lambdaExpr => true,
     .ctorExpr => true,
     .recordExpr => true,
@@ -1121,7 +1128,7 @@ fn idle(node: ast.Node): Bool {
 }
 
 // `return`, `break` and `continue`: what never goes on to the next thing.
-fn jumps(e: ast.Expr): Bool {
+let jumps(e:ast.Expr):Bool {
   match e.node {
     .returnExpr => true,
     .breakExpr => true,
@@ -1131,7 +1138,7 @@ fn jumps(e: ast.Expr): Bool {
 }
 
 // A pattern that fits anything. A tuple of such fits any tuple.
-fn open(p: ast.Pattern): Bool {
+let open(p:ast.Pattern):Bool {
   match p.node {
     .wildPat => true,
     .bindPat => true,
@@ -1140,18 +1147,18 @@ fn open(p: ast.Pattern): Bool {
   }
 }
 
-fn variable(pos: ast.Pos, name: Bytes): ast.Expr {
+let variable(pos:ast.Pos, name:Bytes):ast.Expr {
   ast.Expr { pos: pos, node: .varExpr(name: name) }
 }
 
-fn letStmt(pos: ast.Pos, name: Bytes, init: ast.Expr, mut: Bool): ast.Stmt {
+let letStmt(pos:ast.Pos, name:Bytes, init:ast.Expr, mut:Bool):ast.Stmt {
   ast.Stmt {
     pos: pos,
     node: .letStmt(name: name, ann: nil, init: init, mut: mut),
   }
 }
 
-fn exprStmt(pos: ast.Pos, e: ast.Expr): ast.Stmt {
+let exprStmt(pos:ast.Pos, e:ast.Expr):ast.Stmt {
   ast.Stmt { pos: pos, node: .exprStmt(e: e, semi: true) }
 }
 
@@ -1165,25 +1172,27 @@ fn exprStmt(pos: ast.Pos, e: ast.Expr): ast.Stmt {
 //   loops      likewise: the names of the loops we are inside, "" for one
 //              without a name
 struct Checker {
-  .info: Info,
-  .f: ast.FnDecl,
-  .sig: FnSig,
-  .mod: ast.Module,
-  .rets: [ast.Type],
-  .scopes: [Scope],
-  .loops: [[Bytes]],
-  .duties: [Duty] = [],
-  .used: [Bytes: I64] = [:],
-  .typed: [ast.Expr] = [],
-  .capturing: [[Bytes: Binding]] = [],
-  .lambdaCount: I64 = 0,
-  .bound: [Bound] = [],
+  .info:Info,
+  .f:ast.FnDecl,
+  .sig:FnSig,
+  .mod:ast.Module,
+  .rets:[ast.Type],
+  .scopes:[Scope],
+  .loops:[[Bytes]],
+  .duties:[Duty] = [],
+  .used:[Bytes: I64] = [:],
+  .typed:[ast.Expr] = [],
+  .capturing:[[Bytes: Binding]] = [],
+  // The type of each of those lambdas, which is what `$` is inside it.
+  .selves:[ast.Type] = [],
+  .lambdaCount:I64 = 0,
+  .bound:[Bound] = [],
 }
 
 extend Checker {
   // Makes fresh type arguments for a use of `f`, noting what its bounds
   // demand of them.
-  fn instantiate(self, f: FnSig, pos: ast.Pos): [ast.Type] {
+  let .instantiate(f:FnSig, pos:ast.Pos):[ast.Type] {
     let targs = freshAll(f.tparams.count)
     for i in 0 ..< targs.count {
       for t in f.bounds[i] {
@@ -1195,7 +1204,7 @@ extend Checker {
 
   // Fails unless type `t` implements the trait, given this function's
   // bounds.
-  fn entail(self, forTrait: Bytes, t: ast.Type, pos: ast.Pos) {
+  let .entail(forTrait:Bytes, t:ast.Type, pos:ast.Pos) {
     let shown = ast.sure(.info.traits[forTrait]).short
     match t {
       .paramTy(name) => {
@@ -1209,7 +1218,7 @@ extend Checker {
       }
       _ => {}
     }
-    var found: ImplInfo? = nil
+    var found:ImplInfo? = nil
     if let head = ast.typeHead(t) {
       found = .info.impls[implKey(forTrait, head)]
     }
@@ -1230,11 +1239,11 @@ extend Checker {
     }
   }
 
-  fn pushScope(self) { .scopes.push(Scope { level: .capturing.count }) }
+  let .pushScope() { .scopes.push(Scope { level: .capturing.count }) }
 
   // Returns a wasm local name that no other binding in this function has,
   // lambdas included, so a captured variable keeps its name inside them.
-  fn declare(self, name: Bytes, ty: ast.Type, pos: ast.Pos, mut: Bool): Bytes {
+  let .declare(name:Bytes, ty:ast.Type, pos:ast.Pos, mut:Bool):Bytes {
     .bound.push(Bound { ty: ty, pos: pos })
     let n = .used[name] ?? 0
     .used[name] = n + 1
@@ -1251,7 +1260,7 @@ extend Checker {
 
   // Finds a local variable, recording it as a capture of every lambda
   // between its binding and this use.
-  fn lookup(self, name: Bytes): Binding? {
+  let .lookup(name:Bytes):Binding? {
     var i = .scopes.count - 1
     while i >= 0 {
       if let b = .scopes[i].vars[name] {
@@ -1263,11 +1272,11 @@ extend Checker {
     nil
   }
 
-  fn isLocal(self, name: Bytes): Bool { present(.lookup(name)) }
+  let .isLocal(name:Bytes):Bool { present(.lookup(name)) }
 
   // Closures copy what they capture, which a later assignment would not
   // reach, so a `var` stays out of them.
-  fn noCapture(self, b: Binding, name: Bytes, pos: ast.Pos) {
+  let .noCapture(b:Binding, name:Bytes, pos:ast.Pos) {
     if b.mut && b.level < .capturing.count {
       ast.fail(
         pos,
@@ -1277,7 +1286,7 @@ extend Checker {
     }
   }
 
-  fn expect(self, e: ast.Expr, want: ast.Type, what: Bytes) {
+  let .expect(e:ast.Expr, want:ast.Type, what:Bytes) {
     let got = .expr(e, .some(want), false)
     if !unify(got, want) {
       ast.fail(
@@ -1290,7 +1299,7 @@ extend Checker {
 
   // The type of the two operands of a comparison, which is one type.
   // Float literals on the left take theirs from the right.
-  fn sides(self, l: ast.Expr, r: ast.Expr, what: Bytes): ast.Type {
+  let .sides(l:ast.Expr, r:ast.Expr, what:Bytes):ast.Type {
     if literal(l) && !literal(r) {
       let t = .infer(r)
       .expect(l, t, what)
@@ -1302,11 +1311,11 @@ extend Checker {
   }
 
   // An expression checked with nothing known of what is wanted of it.
-  fn infer(self, e: ast.Expr): ast.Type { .expr(e, nil, false) }
+  let .infer(e:ast.Expr):ast.Type { .expr(e, nil, false) }
 
   // A call of the hidden function that makes a field's default value.
   // Its type parameters are those of the type the field belongs to.
-  fn defaultCall(self, name: Bytes, targs: [ast.Type], pos: ast.Pos): ast.Expr {
+  let .defaultCall(name:Bytes, targs:[ast.Type], pos:ast.Pos):ast.Expr {
     let f = ast.sure(.info.fns[name])
     let node = ast.Node.callExpr(
       callee: variable(pos, name),
@@ -1320,13 +1329,12 @@ extend Checker {
 
   // `skip` is 1 when the first of `es` is the value a function was called
   // on, which is not counted among its arguments.
-  fn args(
-    self,
-    pos: ast.Pos,
-    what: Bytes,
-    es: [ast.Expr],
-    want: [ast.Type],
-    skip: I64,
+  let .args(
+    pos:ast.Pos,
+    what:Bytes,
+    es:[ast.Expr],
+    want:[ast.Type],
+    skip:I64,
   ) {
     if es.count != want.count {
       ast.fail(
@@ -1349,7 +1357,7 @@ extend Checker {
 
   // The full name of the function written as a bare `name`: this module's,
   // or failing that one of the standard functions in `core`.
-  fn own(self, name: Bytes): Bytes {
+  let .own(name:Bytes):Bytes {
     let full = ast.qualify(.mod.name, name)
     if !.info.fns.has(full) && ast.has(standardFns, name) {
       return "core." ++ name
@@ -1359,7 +1367,7 @@ extend Checker {
 
   // The module that `e` names, if it is written as one: a name that is not
   // a local and that this file imports.
-  fn moduleOf(self, e: ast.Expr): Bytes? {
+  let .moduleOf(e:ast.Expr):Bytes? {
     match e.node {
       .varExpr(name: name) => {
         if !.isLocal(name) && ast.has(.mod.imports, name) { return .some(name) }
@@ -1372,7 +1380,7 @@ extend Checker {
   // The full name of the top-level function that `e` names, if it is
   // written as one: a name that is not a local, or `module.name`. Locals
   // shadow both.
-  fn global(self, e: ast.Expr): Bytes? {
+  let .global(e:ast.Expr):Bytes? {
     if present(.variable(e)) { return nil }
     match e.node {
       .varExpr(name: name) => {
@@ -1389,8 +1397,8 @@ extend Checker {
 
   // The full name of the top-level variable that `e` names, if it is
   // written as one: `name` or `module.name`. Locals shadow both.
-  fn variable(self, e: ast.Expr): Bytes? {
-    var full: Bytes? = nil
+  let .variable(e:ast.Expr):Bytes? {
+    var full:Bytes? = nil
     match e.node {
       .varExpr(name: name) => {
         if !.isLocal(name) { full = .some(ast.qualify(.mod.name, name)) }
@@ -1408,7 +1416,7 @@ extend Checker {
 
   // The top-level variable `full`, used at `pos`. One that is declared
   // further down has no value yet while this one's is being worked out.
-  fn useGlobal(self, full: Bytes, name: Bytes, pos: ast.Pos): GlobalInfo {
+  let .useGlobal(full:Bytes, name:Bytes, pos:ast.Pos):GlobalInfo {
     let g = ast.sure(.info.globals[full])
     if !g.ready {
       if full ++ "%init" == .f.name {
@@ -1423,14 +1431,14 @@ extend Checker {
     g
   }
 
-  fn fnType(self, f: FnSig, targs: [ast.Type]): ast.Type {
+  let .fnType(f:FnSig, targs:[ast.Type]):ast.Type {
     let env = ast.bind(f.tparams, targs)
     let params = ast.substAll(f.params, env)
     .fnTy(params: params, ret: ast.subst(f.ret, env))
   }
 
   // The struct that `t` is, if it is one.
-  fn structOf(self, t: ast.Type): AdtInfo? {
+  let .structOf(t:ast.Type):AdtInfo? {
     match t {
       .adtTy(name, _, _) => {
         let adt = ast.sure(.info.adts[name])
@@ -1440,7 +1448,7 @@ extend Checker {
     }
   }
 
-  fn hasField(self, t: ast.Type, name: Bytes): Bool {
+  let .hasField(t:ast.Type, name:Bytes):Bool {
     if let adt = .structOf(t) {
       for f in adt.fields {
         if f.name == name { return true }
@@ -1451,7 +1459,7 @@ extend Checker {
 
   // The type of field `name` in a value of type `t`, which must be a struct
   // that is already known.
-  fn field(self, t: ast.Type, name: Bytes, pos: ast.Pos): ast.Type {
+  let .field(t:ast.Type, name:Bytes, pos:ast.Pos):ast.Type {
     if ast.kind(t) == "meta" {
       ast.fail(
         pos,
@@ -1488,7 +1496,7 @@ extend Checker {
 
   // Checks an expression that must be a `Bytes` or an `Array`. Which of the
   // two decides what the operation means, so it has to be known already.
-  fn sequence(self, e: ast.Expr, what: Bytes, hint: ast.Type?): ast.Type {
+  let .sequence(e:ast.Expr, what:Bytes, hint:ast.Type?):ast.Type {
     let t = .container(e, what, hint)
     if ast.kind(t) == "adt" {
       ast.fail(
@@ -1500,7 +1508,7 @@ extend Checker {
   }
 
   // As sequence, but a Map will do too.
-  fn container(self, e: ast.Expr, what: Bytes, hint: ast.Type?): ast.Type {
+  let .container(e:ast.Expr, what:Bytes, hint:ast.Type?):ast.Type {
     let t = ast.prune(.expr(e, hint, false))
     let k = ast.kind(t)
     if k == "meta" {
@@ -1515,7 +1523,7 @@ extend Checker {
     t
   }
 
-  fn noSelf(self, pos: ast.Pos) {
+  let .noSelf(pos:ast.Pos) {
     ast.fail(
       pos,
       "there is no `self` here: only a function whose first parameter is " ++
@@ -1525,7 +1533,7 @@ extend Checker {
 
   // Fails if the name before a dot is nothing at all: where a module may
   // have been meant, the message says so.
-  fn unknownBase(self, base: ast.Expr) {
+  let .unknownBase(base:ast.Expr) {
     match base.node {
       .varExpr(name: name) => {
         if name == "self" && !.isLocal("self") { .noSelf(base.pos) }
@@ -1539,7 +1547,7 @@ extend Checker {
   }
 
   // The function `name`, if there is one and it is called on a value.
-  fn onValue(self, name: Bytes): FnSig? {
+  let .onValue(name:Bytes):FnSig? {
     if let f = .info.fns[name] {
       if f.takesSelf { return .some(f) }
     }
@@ -1547,14 +1555,14 @@ extend Checker {
   }
 
   // The traits that the type parameter `name` is bound by.
-  fn boundsFor(self, name: Bytes): [Bytes] {
+  let .boundsFor(name:Bytes):[Bytes] {
     let i = ast.indexOf(.sig.tparams, name)
     if i >= 0 { .sig.bounds[i] } else { [] }
   }
 
   // The function meant by `.m` after a value of type `t`: one that the
   // type has, with `self` as its first parameter.
-  fn method(self, t: ast.Type, m: Bytes, pos: ast.Pos): Bytes {
+  let .method(t:ast.Type, m:Bytes, pos:ast.Pos):Bytes {
     let k = ast.kind(t)
     if k == "meta" {
       ast.fail(
@@ -1584,7 +1592,7 @@ extend Checker {
       return "%" ++ m
     }
     let head = ast.typeHead(t)
-    var found: FnSig? = nil
+    var found:FnSig? = nil
     if let h = head { found = .info.fns[h ++ "::" ++ m] }
     let hint = if m == "len" || m == count {
       "; the number of items is `." ++ count ++ "`, without `()`"
@@ -1607,7 +1615,7 @@ extend Checker {
   }
 
   // Whether the property `m` of a value of type `t` has a `set`.
-  fn settable(self, t: ast.Type, m: Bytes): Bool {
+  let .settable(t:ast.Type, m:Bytes):Bool {
     match t {
       .paramTy(name) => {
         for b in .boundsFor(name) {
@@ -1624,7 +1632,7 @@ extend Checker {
   }
 
   // Whether `m` of a value of type `t` is a property.
-  fn isProperty(self, t: ast.Type, m: Bytes): Bool {
+  let .isProperty(t:ast.Type, m:Bytes):Bool {
     match t {
       .paramTy(name) => {
         for b in .boundsFor(name) {
@@ -1640,7 +1648,7 @@ extend Checker {
     false
   }
 
-  fn methodArity(self, t: ast.Type, m: Bytes): I64 {
+  let .methodArity(t:ast.Type, m:Bytes):I64 {
     match t {
       .paramTy(name) => {
         for b in .boundsFor(name) {
@@ -1665,25 +1673,24 @@ extend Checker {
   // value's type, already holding the value it will be called on. It is
   // rewritten as `{ let r = value; fn(a, b) { r.m(a, b) } }` and checked as
   // that. Names with `%` cannot clash with the program's.
-  fn boundFn(
-    self,
-    e: ast.Expr,
-    recv: ast.Expr,
-    m: Bytes,
-    namePos: ast.Pos,
-    n: I64,
-    hint: ast.Type?,
-  ): ast.Type {
+  let .boundFn(
+    e:ast.Expr,
+    recv:ast.Expr,
+    m:Bytes,
+    namePos:ast.Pos,
+    n:I64,
+    hint:ast.Type?,
+  ):ast.Type {
     let pos = e.pos
     let r = "%" ++ m
-    let params: [ast.LambdaParam] = []
-    let passed: [ast.Expr] = []
+    let params:[ast.LambdaParam] = []
+    let passed:[ast.Expr] = []
     for i in 0 ..< n {
       let name = "%a" ++ i.text()
       params.push(ast.LambdaParam { name: name, pos: pos, ann: nil })
       passed.push(variable(pos, name))
     }
-    let callee: ast.Node = .fieldExpr(
+    let callee:ast.Node = .fieldExpr(
       e: variable(pos, r),
       name: m,
       namePos: namePos,
@@ -1709,14 +1716,13 @@ extend Checker {
   }
 
   // What `Type::name` means, for the `Type::name` written at `pos`.
-  fn typeMember(
-    self,
-    pos: ast.Pos,
-    tyName: Bytes,
-    q: Bytes?,
-    name: Bytes,
-    namePos: ast.Pos,
-  ): Member {
+  let .typeMember(
+    pos:ast.Pos,
+    tyName:Bytes,
+    q:Bytes?,
+    name:Bytes,
+    namePos:ast.Pos,
+  ):Member {
     let bare = !present(q)
     var head = ""
     if bare && ast.has(.sig.tparams, tyName) {
@@ -1750,7 +1756,7 @@ extend Checker {
       head = tyName
     } else {
       let info = .info
-      head = standard(.mod, q, tyName, pos, fn(n) { isType(info, n) })
+      head = standard(.mod, q, tyName, pos, { n in isType(info, n) })
       if let alias = info.aliases[head] {
         // The functions of a type are found by any of its names.
         head = ast.typeHead(aliasType(info, alias)) ?? ast.failAs(
@@ -1768,7 +1774,7 @@ extend Checker {
   }
 
   // What core's functions on maps ask of the key type.
-  fn keyDuties(self, key: ast.Type, pos: ast.Pos) {
+  let .keyDuties(key:ast.Type, pos:ast.Pos) {
     .duties.push(Duty { forTrait: "core.Hashable", ty: key, pos: pos })
     .duties.push(Duty { forTrait: "core.Equatable", ty: key, pos: pos })
   }
@@ -1778,7 +1784,7 @@ extend Checker {
   // `drop` says that nothing wants the value. An `if`, `match` or block
   // then produces none: what its branches or its last expression would
   // have left is thrown away, and they need not agree on a type.
-  fn expr(self, e: ast.Expr, hint: ast.Type?, drop: Bool): ast.Type {
+  let .expr(e:ast.Expr, hint:ast.Type?, drop:Bool):ast.Type {
     // The value a function is called on is looked at first, to find the
     // function, and then again as its first argument.
     if let known = e.ty { return known }
@@ -1799,7 +1805,7 @@ extend Checker {
   }
 
   // The choice `name` of the union `t`, if `t` is one that has it.
-  fn choiceOf(self, t: ast.Type?, name: Bytes): CtorInfo? {
+  let .choiceOf(t:ast.Type?, name:Bytes):CtorInfo? {
     let known = try t
     match ast.prune(known) {
       .adtTy(name: adt) => {
@@ -1815,7 +1821,7 @@ extend Checker {
   }
 
   // Whether `t` is a union: a declared type that is not a struct.
-  fn isUnion(self, t: ast.Type): Bool {
+  let .isUnion(t:ast.Type):Bool {
     match t {
       .adtTy(name: adt) => {
         if let found = .info.adts[adt] { return !found.isStruct }
@@ -1827,16 +1833,16 @@ extend Checker {
 
   // The union that is written as `e`, with new type arguments if it has
   // parameters and none are given: the `Option` of `Option.some(1)`.
-  fn unionWritten(self, e: ast.Expr): ast.Type? {
+  let .unionWritten(e:ast.Expr):ast.Type? {
     let written = try .typeWritten(e)
-    var made: ast.Type? = nil
+    var made:ast.Type? = nil
     match written {
       .namedType(pos: pos, name: name, mod: q, args: args, std: std) => {
         let own = !present(q) &&
           (name == "Self" || ast.has(.sig.tparams, name))
         if args.count == 0 && !std && !own {
           let info = .info
-          let full = standard(.mod, q, name, pos, fn(n) { isType(info, n) })
+          let full = standard(.mod, q, name, pos, { n in isType(info, n) })
           let adt = try info.adts[full]
           made = .some(.adtTy(name: full, args: freshAll(adt.params.count)))
         }
@@ -1855,10 +1861,10 @@ extend Checker {
   // `Type.name(...)` makes the choice `name` of a union, and so does
   // `.name(...)` where a union that has that choice is wanted. Either
   // becomes a constructor here.
-  fn asChoice(self, e: ast.Expr, hint: ast.Type?) {
+  let .asChoice(e:ast.Expr, hint:ast.Type?) {
     var target = e
-    var args: [ast.Expr] = []
-    var labels: [Bytes] = []
+    var args:[ast.Expr] = []
+    var labels:[Bytes] = []
     match e.node {
       .fieldExpr => {}
       .callExpr(callee: callee, args: given, reads: reads, labels: names) =>
@@ -1872,7 +1878,7 @@ extend Checker {
     }
     match target.node {
       .fieldExpr(e: base, name: name, namePos: namePos, dot: dot) => {
-        var of: ast.Type? = nil
+        var of:ast.Type? = nil
         if dot {
           if present(.choiceOf(hint, name)) {
             if let h = hint { of = .some(ast.prune(h)) }
@@ -1910,11 +1916,11 @@ extend Checker {
     }
   }
 
-  fn inner(self, e: ast.Expr, hint: ast.Type?, drop: Bool): ast.Type {
+  let .inner(e:ast.Expr, hint:ast.Type?, drop:Bool):ast.Type {
     if isNil(e) {
       // `nil` is the choice `nil` of the union that is wanted, an optional
       // most often, and the one value of `Nil` anywhere else.
-      var of: ast.Type = .adtTy(name: "core.Nil", args: [])
+      var of:ast.Type = .adtTy(name: "core.Nil", args: [])
       if present(.choiceOf(hint, "nil")) {
         if let h = hint { of = ast.prune(h) }
       }
@@ -1977,8 +1983,26 @@ extend Checker {
       .callExpr(callee: callee, args: args, reads: reads) => {
         .call(e, callee, args, reads)
       }
-      .lambdaExpr(params: params, ret: ret, body: body) => {
-        .lambda(e, params, ret, body, hint)
+      .calleeExpr => {
+        // `$` is the function it is written in: the closure, or else the
+        // declared function, at the types it was itself called with.
+        if .selves.count > 0 { return .selves[.selves.count - 1] }
+        let targs:[ast.Type] = []
+        for name in .sig.tparams { targs.push(.paramTy(name: name)) }
+        e.node = .varExpr(
+          name: .f.short,
+          function: .some(.f.name),
+          targs: targs,
+        )
+        .fnType(.sig, targs)
+      }
+      .lambdaExpr(
+        params: params,
+        ret: ret,
+        body: body,
+        implicit: implicit,
+      ) => {
+        .lambda(e, params, ret, body, implicit, hint)
       }
       .ctorExpr(
         name: name,
@@ -2136,7 +2160,7 @@ extend Checker {
     }
   }
 
-  fn varExpr(self, e: ast.Expr, name: Bytes): ast.Type {
+  let .varExpr(e:ast.Expr, name:Bytes):ast.Type {
     if let b = .lookup(name) {
       .noCapture(b, name, e.pos)
       e.node = .varExpr(name: name, local: .some(b.local))
@@ -2160,7 +2184,7 @@ extend Checker {
   // the name of a type, `[T]` or `[K: V]`. A name with type arguments, a
   // `T?` and a function type cannot be written there; a `typealias` of one
   // can.
-  fn typeWritten(self, e: ast.Expr): ast.TypeExpr? {
+  let .typeWritten(e:ast.Expr):ast.TypeExpr? {
     let pos = e.pos
     match e.node {
       .writtenType(t) => .some(t),
@@ -2188,7 +2212,7 @@ extend Checker {
         if std && name.startsWith("Tuple") {
           // `(I64, Bytes)` is read as a tuple of two values that are
           // types.
-          let types: [ast.TypeExpr] = []
+          let types:[ast.TypeExpr] = []
           for a in args {
             if let t = .typeWritten(a) { types.push(t) } else { return nil }
           }
@@ -2205,7 +2229,7 @@ extend Checker {
           ast.has(builtinTypes, name) || present(unsized(name)))
         if !known && !(bare && name == "Self") {
           let info = .info
-          let full = standard(.mod, q, name, pos, fn(n) { isType(info, n) })
+          let full = standard(.mod, q, name, pos, { n in isType(info, n) })
           if !isType(info, full) { return nil }
         }
         .some(.namedType(pos: pos, name: name, mod: q))
@@ -2214,14 +2238,13 @@ extend Checker {
     }
   }
 
-  fn fieldExpr(
-    self,
-    e: ast.Expr,
-    base: ast.Expr,
-    name: Bytes,
-    namePos: ast.Pos,
-    hint: ast.Type?,
-  ): ast.Type {
+  let .fieldExpr(
+    e:ast.Expr,
+    base:ast.Expr,
+    name:Bytes,
+    namePos:ast.Pos,
+    hint:ast.Type?,
+  ):ast.Type {
     // `Type.name` is the name of the type.
     if name == "name" {
       if let written = .typeWritten(base) {
@@ -2273,7 +2296,7 @@ extend Checker {
     }
     if isFloat(t) && ast.has(floatParts, name) {
       // What a float is made of is worked out by core.tsugi.
-      let none: [ast.Type] = []
+      let none:[ast.Type] = []
       let fns = if k == "float32" { part32Fns } else { partFns }
       e.node = .callExpr(
         callee: variable(namePos, name),
@@ -2299,16 +2322,15 @@ extend Checker {
     .field(t, name, namePos)
   }
 
-  fn record(
-    self,
-    e: ast.Expr,
-    name: Bytes,
-    q: Bytes?,
-    fields: [ast.FieldInit],
-    written: [ast.TypeExpr],
-    std: Bool,
-    hint: ast.Type?,
-  ): ast.Type {
+  let .record(
+    e:ast.Expr,
+    name:Bytes,
+    q:Bytes?,
+    fields:[ast.FieldInit],
+    written:[ast.TypeExpr],
+    std:Bool,
+    hint:ast.Type?,
+  ):ast.Type {
     // By another name, the struct is the one that name stands for, at the
     // types it gives it. A tuple's struct is core's whatever the file
     // declares.
@@ -2317,7 +2339,7 @@ extend Checker {
     } else {
       fullName(.mod, q, name, e.pos)
     }
-    var meant: ast.Type? = nil
+    var meant:ast.Type? = nil
     if written.count > 0 {
       // With its type arguments written, it is that type.
       meant = .some(resolveNamed(
@@ -2354,9 +2376,9 @@ extend Checker {
     if let m = meant { unify(.adtTy(name: full, args: targs), m) }
     wantedArgs(full, targs, hint)
     let env = ast.bind(adt.params, targs)
-    let seen: [Bytes] = []
+    let seen:[Bytes] = []
     for init in fields {
-      var found: FieldInfo? = nil
+      var found:FieldInfo? = nil
       for d in adt.fields {
         if d.name == init.name && !present(found) { found = .some(d) }
       }
@@ -2396,7 +2418,7 @@ extend Checker {
     }
     // The values are worked out in the order the fields are declared,
     // however they were written.
-    let ordered: [ast.FieldInit] = []
+    let ordered:[ast.FieldInit] = []
     for f in adt.fields {
       for init in fields {
         if init.name == f.name { ordered.push(init) }
@@ -2413,16 +2435,15 @@ extend Checker {
   }
 
   // `reads`: what was written is a property, and this call reads it.
-  fn call(
-    self,
-    e: ast.Expr,
-    written: ast.Expr,
-    given: [ast.Expr],
-    reads: Bool,
-  ): ast.Type {
+  let .call(
+    e:ast.Expr,
+    written:ast.Expr,
+    given:[ast.Expr],
+    reads:Bool,
+  ):ast.Type {
     var name = .global(written)
     // Set when the call is `Type::name(...)` on a type parameter.
-    var selfTy: ast.Type? = nil
+    var selfTy:ast.Type? = nil
     // 1 when the call is `value.name(...)`.
     var skip = 0
     var callee = written
@@ -2557,7 +2578,7 @@ extend Checker {
         ret
       }
       .metaTy(_) => {
-        let params: [ast.Type] = []
+        let params:[ast.Type] = []
         for a in args { params.push(.infer(a)) }
         let ret = fresh()
         unify(t, .fnTy(params: params, ret: ret))
@@ -2571,13 +2592,12 @@ extend Checker {
   }
 
   // Makes `e` a call of the function `name` itself.
-  fn direct(
-    self,
-    e: ast.Expr,
-    callee: ast.Expr,
-    args: [ast.Expr],
-    name: Bytes,
-    targs: [ast.Type],
+  let .direct(
+    e:ast.Expr,
+    callee:ast.Expr,
+    args:[ast.Expr],
+    name:Bytes,
+    targs:[ast.Type],
   ) {
     e.node = .callExpr(
       callee: callee,
@@ -2587,30 +2607,51 @@ extend Checker {
     )
   }
 
-  fn lambda(
-    self,
-    e: ast.Expr,
-    written: [ast.LambdaParam],
-    ret: ast.TypeExpr?,
-    body: ast.Expr,
-    hint: ast.Type?,
-  ): ast.Type {
+  let .lambda(
+    e:ast.Expr,
+    written:[ast.LambdaParam],
+    ret:ast.TypeExpr?,
+    body:ast.Expr,
+    implicit:Bool,
+    hint:ast.Type?,
+  ):ast.Type {
     // Start from the expected type, if any, so that the body can already
     // rely on parameter types that only the context knows.
-    var knownParams: [ast.Type] = []
-    var knownRet: ast.Type? = nil
+    var knownParams:[ast.Type] = []
+    var knownRet:ast.Type? = nil
     if let want = hint {
       match ast.prune(want) {
         .fnTy(ps, r) => {
+          // A closure that names no parameters has `$0`, `$1`... for as
+          // many as its body uses, and as many more as are wanted here.
+          if implicit {
+            for n in written.count ..< ps.count {
+              written.push(ast.LambdaParam {
+                name: "$" ++ n.text(),
+                pos: e.pos,
+                ann: nil,
+              })
+            }
+          }
           if ps.count == written.count {
             knownParams = ps
             knownRet = .some(r)
           }
         }
-        _ => {}
+        .metaTy(_) => {}
+        known => {
+          if implicit && written.count == 0 {
+            ast.fail(
+              e.pos,
+              "braces make a function, and " ++ ast.showType(known) ++
+                " is wanted here: call it, `{ ... }()`, to have what it " ++
+                "returns",
+            )
+          }
+        }
       }
     }
-    let params: [ast.Type] = []
+    let params:[ast.Type] = []
     for i in 0 ..< written.count {
       if let ann = written[i].ann {
         params.push(resolveType(.info, .mod, .sig.tparams, ann))
@@ -2625,11 +2666,13 @@ extend Checker {
     } else {
       knownRet ?? fresh()
     }
+    let made = ast.Type.fnTy(params: params, ret: result)
     .capturing.push([:])
+    .selves.push(made)
     .rets.push(result)
     .loops.push([])
     .pushScope()
-    let seen: [Bytes] = []
+    let seen:[Bytes] = []
     for i in 0 ..< written.count {
       let p = written[i]
       if ast.has(seen, p.name) {
@@ -2644,10 +2687,11 @@ extend Checker {
     .scopes.pop()
     .rets.pop()
     .loops.pop()
-    let captures: [ast.Capture] = []
+    let captures:[ast.Capture] = []
     for b in .capturing.pop().values() {
       captures.push(ast.Capture { local: b.local, ty: b.ty })
     }
+    .selves.pop()
     e.node = .lambdaExpr(
       params: written,
       ret: ret,
@@ -2656,18 +2700,17 @@ extend Checker {
       captures: captures,
     )
     .lambdaCount += 1
-    .fnTy(params: params, ret: result)
+    made
   }
 
   // `try e` is `match e { .ok(v) => v, .err(x) => return .err(x) }`, or for an
   // Option `match e { .some(v) => v, nil => return nil }`.
-  fn passUp(
-    self,
-    e: ast.Expr,
-    operand: ast.Expr,
-    hint: ast.Type?,
-    drop: Bool,
-  ): ast.Type {
+  let .passUp(
+    e:ast.Expr,
+    operand:ast.Expr,
+    hint:ast.Type?,
+    drop:Bool,
+  ):ast.Type {
     let pos = e.pos
     let t = ast.prune(.expr(operand, nil, false))
     let ret = ast.prune(.rets[.rets.count - 1])
@@ -2743,19 +2786,18 @@ extend Checker {
     .inner(e, hint, drop)
   }
 
-  fn ctor(
-    self,
-    e: ast.Expr,
-    name: Bytes,
-    q: Bytes?,
-    given: [ast.Expr],
-    labels: [Bytes],
-    std: Bool,
-    written: [ast.TypeExpr],
-    of: ast.Type?,
-    hint: ast.Type?,
-    drop: Bool,
-  ): ast.Type {
+  let .ctor(
+    e:ast.Expr,
+    name:Bytes,
+    q:Bytes?,
+    given:[ast.Expr],
+    labels:[Bytes],
+    std:Bool,
+    written:[ast.TypeExpr],
+    of:ast.Type?,
+    hint:ast.Type?,
+    drop:Bool,
+  ):ast.Type {
     let bare = !present(q)
     // F64(n) converts an integer and F64(text) reads a number, the way
     // C's strtod does; I64(x) drops the fraction of a float.
@@ -2854,7 +2896,7 @@ extend Checker {
       // A tuple is a struct of core's, its members the fields `_0`, `_1`
       // and so on. The names it was written with stay with its type, for
       // `.name` to find.
-      let fields: [ast.FieldInit] = []
+      let fields:[ast.FieldInit] = []
       for n in 0 ..< given.count {
         fields.push(ast.FieldInit {
           name: "_" ++ n.text(),
@@ -2914,7 +2956,7 @@ extend Checker {
                 " field(s), found " ++ given.count.text(),
             )
           }
-          let fields: [ast.FieldInit] = []
+          let fields:[ast.FieldInit] = []
           let named = if given.count < own { given.count } else { own }
           for n in 0 ..< named {
             let field = if labels.count == 0 {
@@ -2994,7 +3036,7 @@ extend Checker {
           ast.fail(e.pos, "`" ++ shown ++ "` has no field `" ++ label ++ "`")
         }
       }
-      let ordered: [ast.Expr] = []
+      let ordered:[ast.Expr] = []
       for n in 0 ..< c.names.count {
         let field = c.names[n]
         let at = ast.indexOf(labels, field)
@@ -3030,14 +3072,13 @@ extend Checker {
     .adtTy(name: c.adt, args: targs)
   }
 
-  fn binary(
-    self,
-    e: ast.Expr,
-    op: Bytes,
-    l: ast.Expr,
-    r: ast.Expr,
-    hint: ast.Type?,
-  ): ast.Type {
+  let .binary(
+    e:ast.Expr,
+    op:Bytes,
+    l:ast.Expr,
+    r:ast.Expr,
+    hint:ast.Type?,
+  ):ast.Type {
     let what = "operand of `" ++ op ++ "`"
     if op == "&&" || op == "||" {
       .expect(l, .boolTy, what)
@@ -3078,7 +3119,7 @@ extend Checker {
     // mixed, and never converted behind the programmer's back.
     // A float literal takes its type from what is wanted, and failing
     // that from the other operand.
-    var wanted: ast.Type? = nil
+    var wanted:ast.Type? = nil
     if let want = hint {
       if isFloat(ast.prune(want)) { wanted = hint }
     }
@@ -3126,17 +3167,16 @@ extend Checker {
   }
 
   // `quiet`: nothing wants the value.
-  fn matching(
-    self,
-    e: ast.Expr,
-    scrut: ast.Expr,
-    arms: [ast.Arm],
-    quiet: Bool,
-    hint: ast.Type?,
-  ): ast.Type {
+  let .matching(
+    e:ast.Expr,
+    scrut:ast.Expr,
+    arms:[ast.Arm],
+    quiet:Bool,
+    hint:ast.Type?,
+  ):ast.Type {
     let scrutTy = .infer(scrut)
     if arms.count == 0 { ast.fail(e.pos, "`match` has no arms") }
-    var result: ast.Type? = nil
+    var result:ast.Type? = nil
     for arm in arms {
       .pushScope()
       .pattern(arm.pat, scrutTy, [])
@@ -3170,14 +3210,13 @@ extend Checker {
     ast.sure(result)
   }
 
-  fn block(
-    self,
-    e: ast.Expr,
-    stmts: [ast.Stmt],
-    tail: ast.Expr?,
-    hint: ast.Type?,
-    drop: Bool,
-  ): ast.Type {
+  let .block(
+    e:ast.Expr,
+    stmts:[ast.Stmt],
+    tail:ast.Expr?,
+    hint:ast.Type?,
+    drop:Bool,
+  ):ast.Type {
     .pushScope()
     for s in stmts {
       match s.node {
@@ -3189,7 +3228,7 @@ extend Checker {
           arity: arity,
         ) => {
           // What it is declared to be is what is wanted of its value.
-          var wanted: ast.Type? = nil
+          var wanted:ast.Type? = nil
           if let written = ann {
             if arity == 0 {
               wanted = .some(resolveType(.info, .mod, .sig.tparams, written))
@@ -3268,7 +3307,7 @@ extend Checker {
     t
   }
 
-  fn jump(self, e: ast.Expr, word: Bytes, label: Bytes?): ast.Type {
+  let .jump(e:ast.Expr, word:Bytes, label:Bytes?):ast.Type {
     let around = .loops[.loops.count - 1]
     if around.count == 0 {
       ast.fail(e.pos, "`" ++ word ++ "` outside of a loop")
@@ -3283,20 +3322,19 @@ extend Checker {
 
   // Rewritten into a `while` over a hidden counter, which is moved on
   // before the body runs so that `continue` cannot skip it.
-  fn forLoop(
-    self,
-    e: ast.Expr,
-    name: Bytes,
-    namePos: ast.Pos,
-    iter: ast.Expr,
-    to: ast.Expr?,
-    through: Bool,
-    body: ast.Expr,
-    label: Bytes?,
-  ): ast.Type {
+  let .forLoop(
+    e:ast.Expr,
+    name:Bytes,
+    namePos:ast.Pos,
+    iter:ast.Expr,
+    to:ast.Expr?,
+    through:Bool,
+    body:ast.Expr,
+    label:Bytes?,
+  ):ast.Type {
     let pos = e.pos
     let one = ast.Expr { pos: pos, node: .intExpr(text: "1") }
-    let stmts: [ast.Stmt] = []
+    let stmts:[ast.Stmt] = []
     var item = variable(pos, "%i")
     var limit = variable(pos, "%n")
     if let end = to {
@@ -3362,7 +3400,7 @@ extend Checker {
     .inner(e, nil, true)
   }
 
-  fn assign(self, e: ast.Expr, target: ast.Expr, value: ast.Expr) {
+  let .assign(e:ast.Expr, target:ast.Expr, value:ast.Expr) {
     let cannot = "only a variable can be assigned to"
     match target.node {
       .staticExpr(tyName, q, name, namePos) => {
@@ -3449,12 +3487,11 @@ extend Checker {
   }
 
   // An assignment to the top-level variable `g`, written as `target`.
-  fn assignGlobal(
-    self,
-    target: ast.Expr,
-    name: Bytes,
-    g: Bytes,
-    value: ast.Expr,
+  let .assignGlobal(
+    target:ast.Expr,
+    name:Bytes,
+    g:Bytes,
+    value:ast.Expr,
   ) {
     let global = .useGlobal(g, name, target.pos)
     if !global.mut {
@@ -3468,7 +3505,7 @@ extend Checker {
   }
 
   // `seen`: the names the whole pattern has bound so far.
-  fn pattern(self, p: ast.Pattern, ty: ast.Type, seen: [Bytes]) {
+  let .pattern(p:ast.Pattern, ty:ast.Type, seen:[Bytes]) {
     match p.node {
       .wildPat => {}
       .bindPat(name: name) => {
@@ -3514,7 +3551,7 @@ extend Checker {
         let shown = if name == "nil" { name } else { "." ++ name }
         var found = .choiceOf(.some(ty), name)
         if !present(found) && std {
-          let home: ast.Type = .adtTy(name: stdChoice(name), args: [])
+          let home:ast.Type = .adtTy(name: stdChoice(name), args: [])
           found = .choiceOf(.some(home), name)
         }
         if !present(found) {
@@ -3556,7 +3593,7 @@ extend Checker {
         var args = given
         if c.names.count > 0 && labels.count > 0 {
           // Fields picked by name; the rest match anything.
-          let ordered: [ast.Pattern] = []
+          let ordered:[ast.Pattern] = []
           for n in c.names {
             ordered.push(ast.Pattern { pos: p.pos, node: .wildPat })
           }
@@ -3575,7 +3612,7 @@ extend Checker {
           }
           args = ordered
         } else if c.names.count > 0 && given.count == 0 {
-          let ordered: [ast.Pattern] = []
+          let ordered:[ast.Pattern] = []
           for n in c.names {
             ordered.push(ast.Pattern { pos: p.pos, node: .wildPat })
           }
@@ -3610,7 +3647,7 @@ extend Checker {
   // Deliberately shallow: an arm counts toward coverage only if everything
   // below its top-level constructor is a binding or wildcard. Nested matches
   // that are exhaustive in a cleverer way need a catch-all arm for now.
-  fn exhaustive(self, pos: ast.Pos, arms: [ast.Arm], ty: ast.Type) {
+  let .exhaustive(pos:ast.Pos, arms:[ast.Arm], ty:ast.Type) {
     for a in arms {
       if open(a.pat) { return }
     }
@@ -3669,7 +3706,7 @@ extend Checker {
 
   // The function's own parameters and body, and then everything that had
   // to wait for the types to be known.
-  fn run(self, isGlobal: Bool) {
+  let .run(isGlobal:Bool) {
     let f = .f
     let sig = .sig
     for i in 0 ..< f.params.count {
@@ -3742,8 +3779,8 @@ extend Checker {
             )
           }
         }
-        .lambdaExpr(params, ret, body, id, captures) => {
-          let known: [ast.Capture] = []
+        .lambdaExpr(params, ret, body, id, captures, _) => {
+          let known:[ast.Capture] = []
           for c in captures {
             known.push(ast.Capture { local: c.local, ty: zonk(c.ty, e.pos) })
           }
@@ -3763,14 +3800,14 @@ extend Checker {
   }
 }
 
-fn allOpen(ps: [ast.Pattern]): Bool {
+let allOpen(ps:[ast.Pattern]):Bool {
   for p in ps {
     if !open(p) { return false }
   }
   true
 }
 
-fn isMap(t: ast.Type): Bool {
+let isMap(t:ast.Type):Bool {
   match t {
     .adtTy(name, _, _) => name == "core.Map",
     _ => false,
@@ -3778,7 +3815,7 @@ fn isMap(t: ast.Type): Bool {
 }
 
 // How many arguments `slice`, `push` and `pop` take.
-fn builtinArity(m: Bytes): I64 {
+let builtinArity(m:Bytes):I64 {
   if m == "slice" {
     2
   } else if m == "push" {
@@ -3789,7 +3826,7 @@ fn builtinArity(m: Bytes): I64 {
 }
 
 // `isGlobal`: `f` is the initializer of a top-level variable.
-fn checkFn(f: ast.FnDecl, info: Info, isGlobal: Bool) {
+let checkFn(f:ast.FnDecl, info:Info, isGlobal:Bool) {
   let sig = ast.sure(info.fns[f.name])
   selfType = f.selfTy
   let checker = Checker {

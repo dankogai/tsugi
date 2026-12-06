@@ -1,1 +1,1 @@
-err_method_value.tsugi:3:39: error: `f` belongs to the type, not to a value: write `P::f`
+err_method_value.tsugi:3:40: error: `f` belongs to the type, not to a value: write `P::f`

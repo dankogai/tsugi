@@ -1,1 +1,1 @@
-err_make_written.tsugi:2:40: error: field `second` must be Bool, found Int64
+err_make_written.tsugi:2:41: error: field `second` must be Bool, found Int64

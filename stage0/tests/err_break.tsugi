@@ -1,6 +1,6 @@
-fn main() {
+let main() {
   while true {
-    let f = fn() { break; };
+    let f = { break; };
     f();
   }
 }

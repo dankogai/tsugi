@@ -1,2 +1,2 @@
-struct P { .x: I64 }
-fn main() { say(P { x: 1 } == P { x: 1 }); }
+struct P { .x:I64 }
+let main() { say(P { x: 1 } == P { x: 1 }); }

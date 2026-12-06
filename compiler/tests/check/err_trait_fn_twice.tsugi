@@ -1,1 +1,1 @@
-trait Shown { fn text(self): Bytes; fn text(self): Bytes }
+trait Shown { let .text():Bytes; let .text():Bytes }

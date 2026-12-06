@@ -1,1 +1,1 @@
-fn main() { say(Nope::x); }
+let main() { say(Nope::x); }

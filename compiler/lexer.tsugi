@@ -8,7 +8,7 @@ import ast
 
 enum TokKind { .intLit, .floatLit, .strLit, .lower, .upper, .kw, .op, .eof }
 
-struct Tok { .kind: TokKind, .text: Bytes, .pos: ast.Pos }
+struct Tok { .kind:TokKind, .text:Bytes, .pos:ast.Pos }
 
 let keywords = [
   "fn", "let", "var", "type", "typealias", "struct", "union", "enum", "trait",
@@ -35,29 +35,29 @@ let space = 32
 let quote = 34
 let backslash = 92
 
-fn isDigit(c: I64): Bool { c >= 48 && c <= 57 }
+let isDigit(c:I64):Bool { c >= 48 && c <= 57 }
 
-fn isHex(c: I64): Bool {
+let isHex(c:I64):Bool {
   isDigit(c) || (c >= 97 && c <= 102) || (c >= 65 && c <= 70)
 }
 
 // A lower-case letter or `_`.
-fn isLower(c: I64): Bool { (c >= 97 && c <= 122) || c == 95 }
+let isLower(c:I64):Bool { (c >= 97 && c <= 122) || c == 95 }
 
-fn isUpper(c: I64): Bool { c >= 65 && c <= 90 }
+let isUpper(c:I64):Bool { c >= 65 && c <= 90 }
 
-fn isIdent(c: I64): Bool { isLower(c) || isUpper(c) || isDigit(c) }
+let isIdent(c:I64):Bool { isLower(c) || isUpper(c) || isDigit(c) }
 
 // A letter in lower case; any other byte as it is.
-fn lower(c: I64): I64 {
+let lower(c:I64):I64 {
   if isUpper(c) { c + 32 } else { c }
 }
 
-fn hexDigit(c: I64): I64 {
+let hexDigit(c:I64):I64 {
   if isDigit(c) { c - 48 } else { lower(c) - 87 }
 }
 
-fn has(xs: [Bytes], x: Bytes): Bool {
+let has(xs:[Bytes], x:Bytes):Bool {
   for y in xs {
     if y == x { return true }
   }
@@ -65,7 +65,7 @@ fn has(xs: [Bytes], x: Bytes): Bool {
 }
 
 // Hex digits as the same number in decimal, however long it is.
-fn hexToDecimal(digits: Bytes): Bytes {
+let hexToDecimal(digits:Bytes):Bytes {
   // The number so far in decimal, lowest digit first.
   var out = [0]
   for d in digits {
@@ -88,21 +88,21 @@ fn hexToDecimal(digits: Bytes): Bytes {
 }
 
 struct Lexer {
-  .src: Bytes,
-  .file: Bytes,
-  .i: I64 = 0,
-  .line: I64 = 1,
-  .col: I64 = 1,
-  .toks: [Tok] = [],
+  .src:Bytes,
+  .file:Bytes,
+  .i:I64 = 0,
+  .line:I64 = 1,
+  .col:I64 = 1,
+  .toks:[Tok] = [],
 }
 
 extend Lexer {
   // The byte at `k`, or 0 past the end, which is no kind of digit or letter.
-  fn at(self, k: I64): I64 {
+  let .at(k:I64):I64 {
     if k < .src.count { .src[k] } else { 0 }
   }
 
-  fn startsWith(self, part: Bytes): Bool {
+  let .startsWith(part:Bytes):Bool {
     if .i + part.count > .src.count { return false }
     for k in 0 ..< part.count {
       if .src[.i + k] != part[k] { return false }
@@ -110,7 +110,7 @@ extend Lexer {
     true
   }
 
-  fn pos(self): ast.Pos {
+  let .pos():ast.Pos {
     ast.Pos { line: .line, col: .col, file: .file }
   }
 
@@ -118,7 +118,7 @@ extend Lexer {
   // the way stage0 counts it, in UTF-16 units: a character outside the basic
   // plane, which takes four bytes of UTF-8, counts as two, and every other
   // character as one.
-  fn advance(self, n: I64) {
+  let .advance(n:I64) {
     for k in 0 ..< n {
       let c = .src[.i]
       if c == newline {
@@ -134,19 +134,19 @@ extend Lexer {
   }
 
   // Whether the token before this place is a `.`.
-  fn afterDot(self): Bool {
+  let .afterDot():Bool {
     if .toks.count == 0 { return false }
     let last = .toks[.toks.count - 1]
     last.kind == .op && last.text == "."
   }
 
-  fn push(self, kind: TokKind, text: Bytes, pos: ast.Pos) {
+  let .push(kind:TokKind, text:Bytes, pos:ast.Pos) {
     .toks.push(Tok { kind: kind, text: text, pos: pos })
   }
 
   // Numbers: 42, 0x2a, 1.5, 1e9, 2.5e-3, and hex floats like 0x1.8p3, where
   // the exponent after `p` is a power of two written in decimal.
-  fn number(self, pos: ast.Pos) {
+  let .number(pos:ast.Pos) {
     let i = .i
     let hex = .at(i) == 48 && lower(.at(i + 1)) == 120
     let digit = if hex { isHex } else { isDigit }
@@ -195,7 +195,7 @@ extend Lexer {
     .advance(j - i)
   }
 
-  fn word(self, pos: ast.Pos) {
+  let .word(pos:ast.Pos) {
     var j = .i
     while isIdent(.at(j)) { j += 1 }
     let text = .src.slice(.i, j)
@@ -210,7 +210,7 @@ extend Lexer {
     .advance(j - .i)
   }
 
-  fn string(self, pos: ast.Pos) {
+  let .string(pos:ast.Pos) {
     .advance(1)
     var value = ""
     while true {
@@ -257,7 +257,7 @@ extend Lexer {
     .push(.strLit, value, pos)
   }
 
-  fn operator(self, pos: ast.Pos) {
+  let .operator(pos:ast.Pos) {
     for op in ops {
       if .startsWith(op) {
         .push(.op, op, pos)
@@ -271,7 +271,7 @@ extend Lexer {
     ast.fail(pos, "unexpected character `" ++ .src.slice(.i, j) ++ "`")
   }
 
-  fn run(self) {
+  let .run() {
     while .i < .src.count {
       let c = .src[.i]
       if c == space || c == tab || c == carriage || c == newline {
@@ -292,6 +292,13 @@ extend Lexer {
         .advance(j - .i)
       } else if isDigit(c) {
         .number(pos)
+      } else if c == 36 {
+        // `$0`, `$1`: the parameters of a closure that names none. `$`
+        // alone is the function it is written in.
+        var j = .i + 1
+        while isDigit(.at(j)) { j += 1 }
+        .push(.lower, .src.slice(.i, j), pos)
+        .advance(j - .i)
       } else if isLower(c) || isUpper(c) {
         .word(pos)
       } else if c == quote {
@@ -305,7 +312,7 @@ extend Lexer {
 }
 
 // The tokens of `src`. `file` is recorded in every position, for messages.
-fn lex(src: Bytes, file: Bytes): [Tok] {
+let lex(src:Bytes, file:Bytes):[Tok] {
   let lexer = Lexer { src: src, file: file }
   lexer.run()
   lexer.toks

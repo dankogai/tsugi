@@ -14,7 +14,7 @@ deno task tsugi0 run hello.tsugi
 ## Hello
 
 ```tsugi
-fn main() {
+let main() {
   say("hello, world")
 }
 ```
@@ -23,15 +23,16 @@ fn main() {
 hello, world
 ```
 
-A program starts at `main`, which takes nothing and returns nothing. `say`
-writes one value and a newline. Comments run from `//` to the end of the line.
+A program starts at `main`, which takes nothing and returns nothing. `let`
+declares it, as it declares everything that has a name. `say` writes one
+value and a newline. Comments run from `//` to the end of the line.
 
 ## Values and variables
 
 ```tsugi
-fn main() {
+let main() {
   let answer = 42            // Int64, inferred
-  let ratio: F64 = 1.5       // an annotation is allowed, rarely needed
+  let ratio:F64 = 1.5       // an annotation is allowed, rarely needed
   let ok = answer > 40 && ratio < 2.0
   let name = "tsugi"
 
@@ -63,15 +64,15 @@ one operation; [Integers.md](Integers.md) and
 once, before `main` runs, and every function in the file can use it:
 
 ```tsugi
-let keywords = ["fn", "let", "var"]
+let keywords = ["let", "var", "if"]
 var errors = 0
 
-fn complain(what: Bytes) {
+let complain(what:Bytes) {
   errors = errors + 1
   warn(what)
 }
 
-fn main() {
+let main() {
   say(keywords.count)
   complain("oops")
   say(errors)
@@ -89,18 +90,18 @@ but not from those below.
 ## Functions
 
 ```tsugi
-fn square(n: I64): I64 {
+let square(n:I64):I64 {
   n * n
 }
 
-fn describe(n: I64): Bytes {
+let describe(n:I64):Bytes {
   if n < 0 {
     return "negative"
   }
   if n == 0 { "zero" } else { "positive" }
 }
 
-fn main() {
+let main() {
   say(square(7))
   say(describe(-3))
   say(describe(0))
@@ -118,17 +119,43 @@ list; leave it off for a function that returns nothing. The value of a
 function is the value of its body's last expression, or whatever a `return`
 hands back earlier. A function that returns nothing throws that value away.
 
+A function is a value like any other, which is why `let` declares it. The
+declaration above is the short way to write a name, a type and a function
+in braces, with its parameters before `in`, or with none named and `$0`,
+`$1` in their places:
+
+```tsugi
+let add(a:I64, b:I64):I64 { a + b }
+let plus:(I64, I64):I64 = { a, b in a + b }
+let times:(I64, I64):I64 = { $0 * $1 }
+
+let main() {
+  say(add(1, 2))
+  say(plus(1, 2))
+  say(times(3, 4))
+}
+```
+
+```text
+3
+3
+12
+```
+
+`(I64, I64):I64` is the type of all three. There is more about functions
+in braces [further on](#functions-as-values).
+
 The last parameter may be variadic, written with `...` after its type. It
 is an array of however many arguments follow the others, none included:
 
 ```tsugi
-fn sum(xs: I64...): I64 {
+let sum(xs:I64...):I64 {
   var total = 0
   for x in xs { total += x }
   total
 }
 
-fn main() {
+let main() {
   say(sum())
   say(sum(1, 2, 3))
 }
@@ -141,17 +168,18 @@ fn main() {
 
 ## Everything is an expression
 
-Blocks, `if` and `match` all produce values, so they can go anywhere a value
-can.
+`if` and `match` produce values, so they can go anywhere a value can.
+Braces on their own are a function, so a few statements that work out a
+value are written as one and called on the spot.
 
 ```tsugi
-fn main() {
+let main() {
   let n = 7
   let size = if n < 10 { "small" } else { "large" }
   let cube = {
     let sq = n * n
     sq * n
-  }
+  }()
   say(size)
   say(cube)
 }
@@ -171,7 +199,7 @@ An expression can run over several lines if each line but the last ends in
 the middle of it, most simply with an operator:
 
 ```tsugi
-fn main() {
+let main() {
   let total = 1 +
     2 +
     3
@@ -203,7 +231,7 @@ or the integers of a range: `a ..< b` stops before `b`, and `a ... b`
 includes it. The loop's variable is a new `let` each time round.
 
 ```tsugi
-fn main() {
+let main() {
   for word in ["one", "two"] {
     say(word)
   }
@@ -227,7 +255,7 @@ two
 either can say which loop is meant.
 
 ```tsugi
-fn main() {
+let main() {
   let rows = [[1, 2, 3], [4, 5, 6]]
   var found = "nowhere"
   search: for r in 0 ..< rows.count {
@@ -263,7 +291,7 @@ union Shape {
   .empty,
 }
 
-fn area(s: Shape): I64 {
+let area(s:Shape):I64 {
   match s {
     .circle(r) => 3 * r * r,
     .rect(w, h) => w * h,
@@ -271,7 +299,7 @@ fn area(s: Shape): I64 {
   }
 }
 
-fn main() {
+let main() {
   say(area(.circle(2)))
   say(area(.rect(3, 4)))
   say(area(.empty))
@@ -299,7 +327,7 @@ union Expr {
   .mul(Expr, Expr),
 }
 
-fn simplify(e: Expr): Expr {
+let simplify(e:Expr):Expr {
   match e {
     .add(.num(0), x) => simplify(x),
     .mul(.num(1), x) => simplify(x),
@@ -308,7 +336,7 @@ fn simplify(e: Expr): Expr {
   }
 }
 
-fn eval(e: Expr): I64 {
+let eval(e:Expr):I64 {
   match e {
     .num(n) => n,
     .add(a, b) => eval(a) + eval(b),
@@ -316,7 +344,7 @@ fn eval(e: Expr): I64 {
   }
 }
 
-fn main() {
+let main() {
   say(eval(simplify(.add(.num(0), .mul(.num(1), .num(9))))))
   say(eval(.mul(.add(.num(1), .num(2)), .num(5))))
 }
@@ -333,18 +361,18 @@ A field with a default value can be left out.
 
 ```tsugi
 union Node {
-  .leaf(value: I64),
-  .call(name: Bytes, args: [Node], note: Bytes? = nil),
+  .leaf(value:I64),
+  .call(name:Bytes, args:[Node], note:Bytes? = nil),
 }
 
-fn describe(n: Node): Bytes {
+let describe(n:Node):Bytes {
   match n {
     .leaf(value: v) => v.text()
     .call(name: f, args: a) => f ++ " with " ++ a.count.text()
   }
 }
 
-fn main() {
+let main() {
   say(describe(.call(args: [.leaf(value: 1)], name: "f")))
 }
 ```
@@ -363,7 +391,7 @@ and print them.
 enum Signal { .red, .yellow, .green }
 
 extend Signal {
-  fn next(self): Signal {
+  let .next():Signal {
     match self {
       .red => .green
       .green => .yellow
@@ -372,7 +400,7 @@ extend Signal {
   }
 }
 
-fn main() {
+let main() {
   let s = Signal.red
   say(s.next())
   say(s == .red)
@@ -399,13 +427,13 @@ field is declared with a dot, the way it is read inside the type's own
 functions.
 
 ```tsugi
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
-fn add(a: Point, b: Point): Point {
+let add(a:Point, b:Point):Point {
   Point(a.x + b.x, a.y + b.y)
 }
 
-fn main() {
+let main() {
   let p = Point(1, 2)                      // in the order declared
   let q = add(p, Point(y: 20, x: 10))      // by name, in any order
   say(q.x)
@@ -435,9 +463,9 @@ an array of the values that come, with no name, after the others, however
 those were given, and empty when none come:
 
 ```tsugi
-struct Path { .name: Bytes, .closed: Bool, .points: I64... }
+struct Path { .name:Bytes, .closed:Bool, .points:I64... }
 
-fn main() {
+let main() {
   let a = Path("a", false, 1, 2, 3)
   let b = Path(closed: true, name: "b", 4, 5)
   let c = Path("c", true)
@@ -463,9 +491,9 @@ that is not a comparison has its own: `-=`, `*=`, `/=`, `%=`, `++=`, `&=`,
 `|=`, `^=`, `<<=` and `>>=`.
 
 ```tsugi
-struct Counter { .name: Bytes, .n: I64 = 0, .log: [I64] = [] }
+struct Counter { .name:Bytes, .n:I64 = 0, .log:[I64] = [] }
 
-fn main() {
+let main() {
   let a = Counter("a")
   let b = Counter(name: "b", n: 10)
   a.n += 1
@@ -491,9 +519,9 @@ declaration comes first. Its members are reached by their places, counted
 from zero.
 
 ```tsugi
-fn divmod(a: I64, b: I64): (I64, I64) { (a / b, a % b) }
+let divmod(a:I64, b:I64):(I64, I64) { (a / b, a % b) }
 
-fn main() {
+let main() {
   let t = (1, "one", 2.5)
   say(t.0)
   say(t.1)
@@ -522,13 +550,13 @@ one
 ```
 
 Members can be given names, which are then another way to reach them. The
-names are no part of the type: `(name: Bytes, value: I64)` is the type
+names are no part of the type: `(name:Bytes, value:I64)` is the type
 `(Bytes, I64)`, and a value of one is a value of the other.
 
 ```tsugi
-typealias Entry = (name: Bytes, value: I64)
+typealias Entry = (name:Bytes, value:I64)
 
-fn largest(entries: [Entry]): Entry {
+let largest(entries:[Entry]):Entry {
   var best = entries[0]
   for e in entries {
     if e.value > best.value { best = e }
@@ -536,7 +564,7 @@ fn largest(entries: [Entry]): Entry {
   best
 }
 
-fn main() {
+let main() {
   let e = largest([("a", 1), (name: "b", value: 3), ("c", 2)])
   say(e.name)
   say(e.1)
@@ -561,7 +589,7 @@ A pattern in parentheses takes a tuple apart, in `match` and `if let`, and
 in a tuple is how to `match` on both at once:
 
 ```tsugi
-fn both(a: I64?, b: I64?): I64 {
+let both(a:I64?, b:I64?):I64 {
   match (a, b) {
     (.some(x), .some(y)) => x + y,
     (.some(x), nil) => x,
@@ -570,7 +598,7 @@ fn both(a: I64?, b: I64?): I64 {
   }
 }
 
-fn main() {
+let main() {
   say(both(.some(1), .some(2)))
   say(both(nil, .some(2)))
   for (name, n) in [("a", 1), ("b", 2)] {
@@ -594,20 +622,20 @@ arguments at a use; they are inferred.
 ```tsugi
 union Maybe<T> { .nothing, .just(T) }
 
-struct Pair<A, B> { .first: A, .second: B }
+struct Pair<A, B> { .first:A, .second:B }
 
-fn swap<A, B>(p: Pair<A, B>): Pair<B, A> {
+let swap<A, B>(p:Pair<A, B>):Pair<B, A> {
   Pair { first: p.second, second: p.first }
 }
 
-fn orElse<T>(o: Maybe<T>, fallback: T): T {
+let orElse<T>(o:Maybe<T>, fallback:T):T {
   match o {
     .just(x) => x,
     .nothing => fallback,
   }
 }
 
-fn main() {
+let main() {
   let p = swap(Pair { first: 1, second: "one" })
   say(p.first)
   say(p.second)
@@ -625,39 +653,47 @@ nothing
 
 ## Functions of a type
 
-`extend` gives a type functions, properties and variables of its own. A
-function whose first parameter is `self` is called on a value, with a dot;
-one without it belongs to the type itself and is reached with `::`, as a
-variable is. A property, `let .name`, is worked out from the value each
-time it is read, and is read like a field.
+A type is given functions, properties and variables of its own with `let`,
+by writing the type before the name. `let Point.plus(...)`, with a dot, is
+called on a value, which is `self` in its body. `let Point::diagonal(...)`,
+with `::`, belongs to the type itself, as a variable `let Point::origin`
+does. A property, `let Point.norm:I64 { ... }`, is worked out from the
+value each time it is read, and is read like a field.
+
+`extend Point { ... }` holds several of them at once, each written without
+the type's name:
 
 ```tsugi
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
 extend Point {
   let ::origin = Point(0, 0)
 
-  let .norm: I64 { .x * .x + .y * .y }
+  let .norm:I64 { .x * .x + .y * .y }
 
-  fn diagonal(n: I64): Point { Point(n, n) }
+  let ::diagonal(n:I64):Point { Point(n, n) }
 
-  fn plus(self, other: Point): Point {
+  let .plus(other:Point):Point {
     Point(.x + other.x, .y + other.y)
   }
 
-  fn double(self) {
+  let .double() {
     .x = .x * 2
     .y = .y * 2
   }
 
-  fn isOrigin(self): Bool { .norm == ::origin.norm }
+  let .isOrigin():Bool { .norm == ::origin.norm }
 }
 
-fn main() {
+// One at a time, the type goes before the name.
+let Point.scaled(k:I64):Point { Point(.x * k, .y * k) }
+
+let main() {
   let p = Point::diagonal(1)
   let q = p.plus(Point::origin).plus(p)
   q.double()
   say(q.x)
+  say(q.scaled(2).x)
   say(q.norm)
   say(q.isOrigin())
   say(Point::origin.isOrigin())
@@ -666,6 +702,7 @@ fn main() {
 
 ```text
 4
+8
 32
 false
 true
@@ -682,16 +719,16 @@ A property declared with `var` can be assigned to as well. It says how to
 `newValue`:
 
 ```tsugi
-struct Celsius { .degrees: F64 }
+struct Celsius { .degrees:F64 }
 
 extend Celsius {
-  var .fahrenheit: F64 {
+  var .fahrenheit:F64 {
     get { .degrees * 1.8 + 32.0 }
     set { .degrees = (newValue - 32.0) / 1.8 }
   }
 }
 
-fn main() {
+let main() {
   let c = Celsius(100.0)
   say(c.fahrenheit)
   c.fahrenheit = 50.0
@@ -708,18 +745,18 @@ Any type can be extended, the built-in ones included, and as often as you
 like. For a generic type the extension is generic too:
 
 ```tsugi
-struct Stack<T> { .items: [T] = [] }
+struct Stack<T> { .items:[T] = [] }
 
 extend Stack<T> {
-  fn put(self, x: T) { .items.push(x) }
-  fn size(self): I64 { .items.count }
+  let .put(x:T) { .items.push(x) }
+  let .size():I64 { .items.count }
 }
 
 extend Bytes {
-  fn shout(self): Bytes { self ++ "!" }
+  let .shout():Bytes { self ++ "!" }
 }
 
-fn main() {
+let main() {
   let s = Stack<Bytes>()
   s.put("a")
   s.put("b")
@@ -739,14 +776,14 @@ The standard types work the same way: `xs.count`, `xs.push(x)`,
 A type can be given another name, and asked for its own:
 
 ```tsugi
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
 typealias Path = [Point]
 
-fn describe<T>(x: T): Bytes { "a " ++ T.name }
+let describe<T>(x:T):Bytes { "a " ++ T.name }
 
-fn main() {
-  let path: Path = [Point(0, 0)]
+let main() {
+  let path:Path = [Point(0, 0)]
   say(Path.name)
   say([I64].name)
   say([Bytes: I64].name)
@@ -771,30 +808,30 @@ function, `T.name` is the name of whatever `T` is.
 
 ## Traits
 
-A trait names functions that a type may promise to have. `extend Type: Trait`
-keeps the promise for one type, and a bound such as `T: Described` lets a
+A trait names functions that a type may promise to have. `extend Type:Trait`
+keeps the promise for one type, and a bound such as `T:Described` lets a
 generic function rely on it.
 
 ```tsugi
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 union List<T> { nil, .cons(T, List<T>) }
 
 trait Described {
-  fn describe(self): Bytes
+  let .describe():Bytes
 }
 
-extend Bool: Described {
-  fn describe(self): Bytes { if self { "yes" } else { "no" } }
+extend Bool:Described {
+  let .describe():Bytes { if self { "yes" } else { "no" } }
 }
 
-extend Point: Described {
-  fn describe(self): Bytes {
+extend Point:Described {
+  let .describe():Bytes {
     if .x == 0 && .y == 0 { "origin" } else { "a point" }
   }
 }
 
-extend List<T: Described>: Described {
-  fn describe(self): Bytes {
+extend List<T:Described>:Described {
+  let .describe():Bytes {
     match self {
       nil => "nil",
       .cons(head, tail) => head.describe() ++ ", " ++ tail.describe(),
@@ -802,11 +839,11 @@ extend List<T: Described>: Described {
   }
 }
 
-fn loud<T: Described>(x: T): Bytes {
+let loud<T:Described>(x:T):Bytes {
   x.describe() ++ "!"
 }
 
-fn main() {
+let main() {
   say(true.describe())
   say(loud(Point { x: 0, y: 0 }))
   say(List.cons(true, .cons(false, nil)).describe())
@@ -824,26 +861,26 @@ is compiled. The extension for `List<T>` covers every list whose elements
 are `Described`, and asking it of a list of something else is a compile
 error.
 
-A trait can also ask for a function without `self`. A generic function
+A trait can also ask for a function of the type itself, `let ::name`. A generic function
 reaches it through its type parameter, `T::zero()`:
 
 ```tsugi
 trait Zero {
-  fn zero(): Self
-  fn add(self, other: Self): Self
+  let ::zero():Self
+  let .add(other:Self):Self
 }
 
-extend Int64: Zero {
-  fn zero(): I64 { 0 }
-  fn add(self, other: I64): I64 { self + other }
+extend Int64:Zero {
+  let ::zero():I64 { 0 }
+  let .add(other:I64):I64 { self + other }
 }
 
-extend Bytes: Zero {
-  fn zero(): Bytes { "" }
-  fn add(self, other: Bytes): Bytes { self ++ other }
+extend Bytes:Zero {
+  let ::zero():Bytes { "" }
+  let .add(other:Bytes):Bytes { self ++ other }
 }
 
-fn sum<T: Zero>(xs: [T]): T {
+let sum<T:Zero>(xs:[T]):T {
   var total = T::zero()
   var i = 0
   while i < xs.count {
@@ -853,7 +890,7 @@ fn sum<T: Zero>(xs: [T]): T {
   total
 }
 
-fn main() {
+let main() {
   say(sum([1, 2, 3]))
   say(sum(["a", "b"]))
 }
@@ -868,8 +905,8 @@ ab
 `Bytes` in the second.
 
 An extension's function has the trait's parameters and result exactly,
-`...` included: where the trait writes `xs: I64...`, so does the
-extension, and `xs: [I64]` there is an error.
+`...` included: where the trait writes `xs:I64...`, so does the
+extension, and `xs:[I64]` there is an error.
 
 ### The standard traits
 
@@ -878,34 +915,34 @@ in terms of them:
 
 | Trait        | Its function                      | Behind                  |
 | ------------ | --------------------------------- | ----------------------- |
-| `Equatable`  | `fn equals(self, b: Self): Bool`  | `==` and `!=`           |
-| `Comparable` | `fn less(self, b: Self): Bool`    | `<`, `>`, `<=` and `>=` |
-| `Printable`  | `fn text(self): Bytes`            | `say`, `print`          |
+| `Equatable`  | `let .equals(b:Self):Bool`      | `==` and `!=`           |
+| `Comparable` | `let .less(b:Self):Bool`        | `<`, `>`, `<=` and `>=` |
+| `Printable`  | `let .text():Bytes`             | `say`, `print`          |
 
 Numbers, `Bool`, `Bytes` and arrays of them already implement all three.
 Implement them for a type of your own and the operators and `say` work on
 it, and on arrays of it.
 
 ```tsugi
-struct Version { .major: I64, .minor: I64 }
+struct Version { .major:I64, .minor:I64 }
 
-extend Version: Equatable {
-  fn equals(self, b: Version): Bool {
+extend Version:Equatable {
+  let .equals(b:Version):Bool {
     .major == b.major && .minor == b.minor
   }
 }
 
-extend Version: Comparable {
-  fn less(self, b: Version): Bool {
+extend Version:Comparable {
+  let .less(b:Version):Bool {
     if .major != b.major { .major < b.major } else { .minor < b.minor }
   }
 }
 
-extend Version: Printable {
-  fn text(self): Bytes { .major.text() ++ "." ++ .minor.text() }
+extend Version:Printable {
+  let .text():Bytes { .major.text() ++ "." ++ .minor.text() }
 }
 
-fn largest<T: Comparable>(xs: [T]): T {
+let largest<T:Comparable>(xs:[T]):T {
   var best = xs[0]
   var i = 1
   while i < xs.count {
@@ -915,7 +952,7 @@ fn largest<T: Comparable>(xs: [T]): T {
   best
 }
 
-fn main() {
+let main() {
   let old = Version { major: 1, minor: 9 }
   let new = Version { major: 1, minor: 10 }
   say(new)
@@ -945,13 +982,13 @@ whether two values are identical, the same number bit for bit or the very
 same object, and `!==` that they are not.
 
 ```tsugi
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
-extend Point: Equatable {
-  fn equals(self, b: Point): Bool { .x == b.x && .y == b.y }
+extend Point:Equatable {
+  let .equals(b:Point):Bool { .x == b.x && .y == b.y }
 }
 
-fn main() {
+let main() {
   let p = Point(1, 2)
   let q = Point(1, 2)
   let r = p
@@ -973,26 +1010,29 @@ false
 
 ## Functions as values
 
-Functions can be passed, returned and stored. A lambda is written with `fn`
-and no name, and usually needs no types because they come from where it is
-used. A lambda can use the `let` variables and parameters around it.
+Functions can be passed, returned and stored. One is written in braces:
+`{ x in x + n }` names its parameter before `in`, and usually needs no
+types because they come from where it is used. With no names at all, the
+parameters are `$0`, `$1` and so on. It can use the `let` variables and
+parameters around it.
 
 ```tsugi
-fn twice(f: fn(I64): I64): fn(I64): I64 {
-  fn(x) { f(f(x)) }
+let twice(f:(I64):I64):(I64):I64 {
+  { x in f(f(x)) }
 }
 
-fn adder(n: I64): fn(I64): I64 {
-  fn(x) { x + n }
+let adder(n:I64):(I64):I64 {
+  { x in x + n }
 }
 
-fn double(x: I64): I64 { x * 2 }
+let double(x:I64):I64 { x * 2 }
 
-fn main() {
+let main() {
   let add10 = adder(10)
   say(add10(5))
   say(twice(double)(3))          // a named function is a value too
-  say(twice(fn(x) { x - 1 })(0))
+  say(twice({ x in x - 1 })(0))
+  say(twice({ $0 * $0 })(3))
 }
 ```
 
@@ -1000,6 +1040,26 @@ fn main() {
 15
 12
 -2
+81
+```
+
+`$` alone is the function it is written in, so `$(...)` calls it again.
+That is how a function with no name calls itself, and a declared one may
+do the same:
+
+```tsugi
+let fib(n:I64):I64 { if n < 2 { n } else { $(n - 1) + $(n - 2) } }
+
+let main() {
+  let factorial:(I64):I64 = { if $0 < 2 { 1 } else { $0 * $($0 - 1) } }
+  say(factorial(10))
+  say(fib(20))
+}
+```
+
+```text
+3628800
+6765
 ```
 
 A name is always the function itself, and parentheses are what call it. That
@@ -1007,7 +1067,7 @@ goes for the standard functions and for the functions of a type: after a
 value, the name gives the function with that value already in hand.
 
 ```tsugi
-fn each<T>(xs: [T], f: fn(T)) {
+let each<T>(xs:[T], f:(T):Unit) {
   var i = 0
   while i < xs.count {
     f(xs[i])
@@ -1015,9 +1075,9 @@ fn each<T>(xs: [T], f: fn(T)) {
   }
 }
 
-fn main() {
+let main() {
   each(["a", "b"], say)          // `say` itself, not a call of it
-  let seen: [I64] = []
+  let seen:[I64] = []
   each([1, 2, 3], seen.push)     // the `push` of this array
   say(seen)
   seen.push(4)
@@ -1040,7 +1100,7 @@ Text is `Bytes`: a sequence of bytes, not of characters. There is no Unicode
 number of values of one type. Both share the same handful of operations.
 
 ```tsugi
-fn sum(xs: [I64]): I64 {
+let sum(xs:[I64]):I64 {
   var total = 0
   var i = 0
   while i < xs.count {
@@ -1050,14 +1110,14 @@ fn sum(xs: [I64]): I64 {
   total
 }
 
-fn main() {
+let main() {
   let xs = [3, 1, 4, 1, 5]
   say(xs.count)
   say(xs[2])
   say(sum(xs ++ [9, 2, 6]))
   say(sum(xs.slice(1, 3)))
 
-  let squares = array(5, fn(i) { i * i })
+  let squares = array(5, { i in i * i })
   say(squares[4])
 
   xs[0] = 100                 // arrays can be stored into
@@ -1103,9 +1163,9 @@ also be written `nil`. Their full
 names are `Array<Bytes>`, `Map<Bytes, I64>` and `Option<I64>`.
 
 ```tsugi
-fn main() {
+let main() {
   // An array grows at its end.
-  let words: [Bytes] = []
+  let words:[Bytes] = []
   words.push("one")
   words.push("two")
   words.push("one")
@@ -1129,7 +1189,7 @@ fn main() {
   say(ages.count)
 
   // An empty map needs its type said.
-  let seen: [I64: Bool] = [:]
+  let seen:[I64: Bool] = [:]
   seen[42] = true
   say(seen.has(42))
 }
@@ -1154,7 +1214,7 @@ there is a value, binding it to the name, and `a ?? b` is the value of `a`
 if it has one and `b` if not.
 
 ```tsugi
-fn main() {
+let main() {
   let ages = ["ann": 31, "bob": 27]
   if let age = ages["ann"] {
     say(age + 1)
@@ -1187,7 +1247,7 @@ traits `Hashable` and `Equatable`.
 A program reads three things: standard input, its command line, and files.
 
 ```tsugi
-fn countLines(text: Bytes): I64 {
+let countLines(text:Bytes):I64 {
   var n = 0
   var i = 0
   while i < text.count {
@@ -1197,7 +1257,7 @@ fn countLines(text: Bytes): I64 {
   n
 }
 
-fn main() {
+let main() {
   let names = args()
   if names.count == 0 {
     say(countLines(input()))
@@ -1253,7 +1313,7 @@ nothing.txt: no such file or directory
 for whoever ran it.
 
 ```tsugi
-fn main() {
+let main() {
   let names = args()
   if names.count != 2 {
     warn("usage: copy FROM TO")
@@ -1288,7 +1348,7 @@ output that is put together a piece at a time.
 likes.
 
 ```
-fn digit(c: I64): Result<I64, Bytes> {
+let digit(c:I64):Result<I64, Bytes> {
   if c >= 48 && c <= 57 {
     .ok(c - 48)
   } else {
@@ -1296,14 +1356,14 @@ fn digit(c: I64): Result<I64, Bytes> {
   }
 }
 
-fn number(text: Bytes): Result<I64, Bytes> {
+let number(text:Bytes):Result<I64, Bytes> {
   if text.count == 0 { return .err("no digits") }
   var n = 0
   for c in text { n = n * 10 + try digit(c) }
   .ok(n)
 }
 
-fn main() {
+let main() {
   say(number("1234"))
   match number("12x4") {
     .ok(n) => say(n),
@@ -1313,7 +1373,7 @@ fn main() {
 ```
 
 ```
-.ok(1234)
+ok(1234)
 no number, because not a digit: x
 ```
 
@@ -1330,13 +1390,13 @@ a `Result<Unit, E>`. `Unit` is the type of nothing, the one a function
 without a return type has, and `()` is its value:
 
 ```
-fn copy(from: Bytes, to: Bytes): Result<Unit, FileError> {
+let copy(from:Bytes, to:Bytes):Result<Unit, FileError> {
   let text = try readFile(from)
   try writeFile(to, text)
   .ok(())
 }
 
-fn main() {
+let main() {
   match copy("notes.txt", "notes.bak") {
     .ok(_) => say("copied"),
     .err(.notFound) => say("nothing to copy"),
@@ -1354,7 +1414,7 @@ Text is `Bytes`, and a handful of standard functions take it apart and put
 it together:
 
 ```tsugi
-fn main() {
+let main() {
   let config = "name = tsugi\nstage = 0\n"
   let rows = config.lines()
   var i = 0
@@ -1394,14 +1454,14 @@ name in front.
 `geometry.tsugi`:
 
 ```tsugi
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
 union Shape {
   .dot(Point),
   .rect(Point, Point),
 }
 
-fn area(s: Shape): I64 {
+let area(s:Shape):I64 {
   match s {
     .dot(_) => 0,
     .rect(a, b) => (b.x - a.x) * (b.y - a.y),
@@ -1414,7 +1474,7 @@ fn area(s: Shape): I64 {
 ```tsugi
 import geometry
 
-fn main() {
+let main() {
   let origin = geometry.Point(0, 0)
   let r = geometry.Shape.rect(origin, geometry.Point(3, 4))
   say(geometry.area(r))
@@ -1444,8 +1504,9 @@ belongs to is known from the pattern's value, or from what `area` takes.
   [Optional.md](Optional.md), [Result.md](Result.md) and
   [Tuple.md](Tuple.md).
 - [type.md](type.md) is the map of the types, with `enum` and
-  `typealias`; [struct.md](struct.md), [union.md](union.md) and
-  [trait.md](trait.md) go through what a program declares.
+  `typealias`; [Function.md](Function.md), [struct.md](struct.md),
+  [union.md](union.md) and [trait.md](trait.md) go through what a program
+  declares.
 - [literals.md](literals.md) and [operators.md](operators.md) list every
   literal and operator.
 - [roadmap.md](roadmap.md) lists what tsugi does not have yet. The big ones

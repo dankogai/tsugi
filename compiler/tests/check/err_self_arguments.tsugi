@@ -1,2 +1,2 @@
-extend I64 { fn same(self): Self<I64> { self } }
-fn main() { }
+extend I64 { let .same():Self<I64> { self } }
+let main() { }

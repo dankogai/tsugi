@@ -1,0 +1,1 @@
+err_local_variadic.tsugi:2:9: error: only a function declared at the top of a file is variadic

@@ -1,6 +1,6 @@
 // `x.sign`, `x.exponent` and `x.significand`: the integers that
 // `F64(sign:exponent:significand:)` makes `x` of, the significand odd.
-fn show(x: F64) {
+let show(x:F64) {
   let s = x.sign
   let e = x.exponent
   let m = x.significand
@@ -10,7 +10,7 @@ fn show(x: F64) {
   say(x.text() ++ ": " ++ " ".join(parts))
 }
 
-fn main() {
+let main() {
   show(1.0)
   show(1.5)
   show(-20.0)

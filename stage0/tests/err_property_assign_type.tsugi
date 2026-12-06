@@ -1,6 +1,6 @@
-struct Box { .w: I64 }
-trait Sized { var .size: I64 }
-trait Seen { let .seen: I64 }
-extend Box { var .size: I64 { get { .w } set { .w = newValue } } }
-fn main() { let b = Box(1)
+struct Box { .w:I64 }
+trait Sized { var .size:I64 }
+trait Seen { let .seen:I64 }
+extend Box { var .size:I64 { get { .w } set { .w = newValue } } }
+let main() { let b = Box(1)
   b.size = "x" }

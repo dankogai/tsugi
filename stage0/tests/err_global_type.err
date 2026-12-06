@@ -1,1 +1,1 @@
-err_global_type.tsugi:1:16: error: `a` is declared Bytes but initialized with Int64
+err_global_type.tsugi:1:15: error: `a` is declared Bytes but initialized with Int64

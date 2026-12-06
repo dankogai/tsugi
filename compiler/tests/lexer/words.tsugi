@@ -1,5 +1,5 @@
 // Words, keywords and every operator.
-fn let var type struct union enum trait extend self for in import match
+let let var type struct union enum trait extend self for in import match
 if else while return break continue true false
 fnx Fn _ _a a_b A1 selfish inner
 ++= += -= *= /= %= ?? ..< ... => :: == != <= >= && ++ || ( ) { } . [ ] , : ? ; = + - * / % < > !

@@ -1,1 +1,1 @@
-err_property_trait_let_assign.tsugi:4:28: error: `seen` cannot be assigned to
+err_property_trait_let_assign.tsugi:4:27: error: `seen` cannot be assigned to

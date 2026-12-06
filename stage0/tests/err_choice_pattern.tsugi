@@ -1,5 +1,5 @@
 union Shape { .dot, .line(I64) }
-fn main() {
+let main() {
   let s = Shape.dot
   match s {
     .dot => say(0),

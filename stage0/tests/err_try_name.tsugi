@@ -1,4 +1,4 @@
-fn main() {
+let main() {
   let try = 1
   say(try)
 }

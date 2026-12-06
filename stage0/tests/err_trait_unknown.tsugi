@@ -1,2 +1,2 @@
-fn f<T: Drawable>(x: T) { }
-fn main() { }
+let f<T:Drawable>(x:T) { }
+let main() { }

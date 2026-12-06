@@ -1,1 +1,1 @@
-fn main() { F64::pi = 3.0 }
+let main() { F64::pi = 3.0 }

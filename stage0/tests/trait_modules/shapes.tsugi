@@ -1,15 +1,15 @@
 // A trait, a type and an extension that other modules use.
-struct Circle { .r: I64 }
+struct Circle { .r:I64 }
 
 trait Area {
-  fn area(self): I64
+  let .area():I64
 }
 
-extend Circle: Area {
-  fn area(self): I64 { 3 * self.r * self.r }
+extend Circle:Area {
+  let .area():I64 { 3 * self.r * self.r }
 }
 
-fn total<T: Area>(xs: [T]): I64 {
+let total<T:Area>(xs:[T]):I64 {
   var sum = 0
   var i = 0
   while i < xs.count {

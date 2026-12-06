@@ -1,5 +1,5 @@
-fn main() {
+let main() {
   var n = 1;
-  let f = fn(): I64 { n + 1 };
+  let f = { ():I64 in n + 1 };
   say(f());
 }

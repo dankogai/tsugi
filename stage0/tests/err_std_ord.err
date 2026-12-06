@@ -1,1 +1,1 @@
-err_std_ord.tsugi:3:52: error: `P` does not implement `Comparable`
+err_std_ord.tsugi:3:53: error: `P` does not implement `Comparable`

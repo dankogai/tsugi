@@ -1,1 +1,1 @@
-err_method_twice.tsugi:3:15: error: `P` already has a function `f`
+err_method_twice.tsugi:3:17: error: `P` already has a function `f`

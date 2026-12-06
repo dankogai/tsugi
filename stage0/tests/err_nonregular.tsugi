@@ -1,6 +1,6 @@
 union Box<T> { .box(T) }
 union Nest<T> { .flat(T), .deep(Nest<Box<T>>) }
 
-fn main() {
+let main() {
   let n = Nest.flat(1);
 }

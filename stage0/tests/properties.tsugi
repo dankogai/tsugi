@@ -1,59 +1,59 @@
 // `let .name: Type { ... }` in an extension is a property: worked out each
 // time it is read, as `value.name`. `let ::name = value` is a variable of
 // the type, and `::name` is `Self::name`.
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
 extend Point {
   let ::origin = Point(0, 0)
   let unit = Point(1, 1)
   var ::made = 0
-  let .norm: I64 { .x * .x + .y * .y }
-  let .dimensions: I64 = 2
-  let .flipped: Point { Point(.y, .x) }
-  fn far(self): Bool { .norm > ::unit.norm }
-  fn home(): Point {
+  let .norm:I64 { .x * .x + .y * .y }
+  let .dimensions:I64 = 2
+  let .flipped:Point { Point(.y, .x) }
+  let .far():Bool { .norm > ::unit.norm }
+  let ::home():Point {
     ::made = ::made + 1
     ::origin
   }
 }
 
-extend Point: Equatable {
-  fn equals(self, b: Point): Bool { .x == b.x && .y == b.y }
+extend Point:Equatable {
+  let .equals(b:Point):Bool { .x == b.x && .y == b.y }
 }
 
-extend Point: Hashable {
-  let .hashValue: I64 { .x * 31 + .y }
+extend Point:Hashable {
+  let .hashValue:I64 { .x * 31 + .y }
 }
 
 // A trait asks for a property the same way.
 trait Named {
-  let .title: Bytes
-  fn shout(self): Bytes
+  let .title:Bytes
+  let .shout():Bytes
 }
 
-extend Point: Named {
-  let .title: Bytes { "point" }
-  fn shout(self): Bytes { .title ++ "!" }
+extend Point:Named {
+  let .title:Bytes { "point" }
+  let .shout():Bytes { .title ++ "!" }
 }
 
-extend I64: Named {
-  let .title: Bytes = "integer"
-  fn shout(self): Bytes { .title ++ " " ++ .text() }
+extend I64:Named {
+  let .title:Bytes = "integer"
+  let .shout():Bytes { .title ++ " " ++ .text() }
 }
 
-extend Array<T: Named>: Named {
-  let .title: Bytes {
+extend Array<T:Named>:Named {
+  let .title:Bytes {
     if .count == 0 { "nothing" } else { "some " ++ self[0].title }
   }
-  fn shout(self): Bytes { .title }
+  let .shout():Bytes { .title }
 }
 
-fn show<T: Named>(x: T): Bytes { "a " ++ x.title }
+let show<T:Named>(x:T):Bytes { "a " ++ x.title }
 
 union Shape { .dot, .line(I64) }
 
 extend Shape {
-  let .length: I64 {
+  let .length:I64 {
     match self {
       .dot => 0,
       .line(n) => n,
@@ -63,7 +63,7 @@ extend Shape {
 
 enum Suit { .hearts, .spades }
 
-fn main() {
+let main() {
   let p = Point(3, 4)
   say(p.norm)
   say(p.dimensions)
@@ -84,7 +84,7 @@ fn main() {
   say(show(p))
   say(show(7))
   say([p].title)
-  let none: [I64] = []
+  let none:[I64] = []
   say(show(none))
   say(Shape.line(5).length + Shape.dot.length)
   // `Hashable` asks for `.hashValue`.

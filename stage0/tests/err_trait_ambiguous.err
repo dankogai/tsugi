@@ -1,1 +1,1 @@
-err_trait_ambiguous.tsugi:3:13: error: unknown function `zero`
+err_trait_ambiguous.tsugi:3:14: error: unknown function `zero`

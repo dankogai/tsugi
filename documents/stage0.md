@@ -184,9 +184,9 @@ variables; unification fills them in; anything still unsolved at the end of
 the function is an error asking for an annotation. Type parameters of the
 enclosing function are rigid: they unify only with themselves.
 
-**Hints** make lambdas pleasant. Checking an expression takes an optional
-expected type, which is passed down to lambdas and array literals so that
-`map(xs, fn(x) { x + 1 })` knows the type of `x` before looking at the body.
+**Hints** make closures pleasant. Checking an expression takes an optional
+expected type, which is passed down to closures and array literals so that
+`map(xs, { x in x + 1 })` knows the type of `x` before looking at the body.
 
 **Diverging expressions.** `return`, `break` and `continue` get a special
 inference variable that unifies with anything and, if nothing claims it,
@@ -265,20 +265,21 @@ being made, through `if`, `match`, blocks, unary minus and arithmetic; a
 comparison or arithmetic whose left side is all literals looks at its
 right side first. The emitter writes the bits of the type it finds.
 
-**Captures.** Each binding records how many lambdas deep it was made. Looking
-up a variable from deeper inside records it as a capture of every lambda in
+**Captures.** Each binding records how many closures deep it was made. Looking
+up a variable from deeper inside records it as a capture of every closure in
 between.
 
-**Functions of types.** Every function in an `extend` is an ordinary
+**Functions of types.** `let Type.name` is parsed as an `extend Type` that
+holds that one thing. Every function of a type is an ordinary
 function under the full name `Type::name`, generic in the extension's type
-parameters followed by its own; `self` is just a first parameter of type
-`Self`. A `let` or `var` there is a top-level variable named the same way.
+parameters followed by its own; one declared with a dot gets `self` as a
+first parameter of type `Self`. A `let` or `var` there is a top-level variable named the same way.
 `value.name(args)` is rewritten into a call of `Type::name` with the value
 as first argument, once the value's type is known, and `Type::name` into a
 reference to that function or variable. `slice`, `push` and `pop` on
 `Bytes` and arrays are the exception: they go to the emitter's helpers, and
 so does `value.count`, which is read like a field. A property,
-`let .name: Type { body }`, is a function of `self` marked as one, and
+`let .name:Type { body }`, is a function of `self` marked as one, and
 reading `value.name` is rewritten into a call of it. A `var` property's
 `set` is a second function, `name=`, of `self` and `newValue`, and
 `value.name = x` is rewritten into a call of that.
@@ -344,9 +345,9 @@ work list. Nothing unreachable is emitted.
 - **Unions.** `union T { .a, .b(I64) }` becomes an empty struct type `$T` and
   final subtypes `$T.a` and `$T.b`. Constructing is `struct.new`; matching is
   `ref.test` and `ref.cast`.
-- **Closures.** A function type `fn(A): R` becomes a struct type holding a
+- **Closures.** A function type `(A):R` becomes a struct type holding a
   code reference, and the code takes the closure itself as an extra first
-  parameter. A lambda that captures variables allocates a subtype with one
+  parameter. A closure that captures variables allocates a subtype with one
   more field per capture; its code casts the closure back to that subtype and
   copies the fields into locals. A top-level function used as a value gets a
   small wrapper that adapts it to this convention.
@@ -379,7 +380,7 @@ to that extension's function instead.
 | union, and its choice `.c`           | `$T`, `$T.c`                             |
 | function type                      | `$fn<A\|B:R>`, code type `$fn<A\|B:R>.code` |
 | `text` of `Point`, of a `List<Bool>` | `$Point::text`, `$List::text<Bool>`    |
-| lambda number 0 inside `$f`        | `$f%fn0`, and `$f%fn0.env` if it captures |
+| closure number 0 inside `$f`       | `$f%fn0`, and `$f%fn0.env` if it captures |
 | wrapper making `$f` a value        | `$f%clo`                                 |
 | top-level variable `x`             | global `$x`, initializer `$x%init`       |
 | array helpers                      | `$[Int64].get`, `.set`, `.slice`, ... |

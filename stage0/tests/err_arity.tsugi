@@ -1,5 +1,5 @@
 union List<T> { nil, .cons(T, List<T>) }
 
-fn length(l: List): I64 { 0 }
+let length(l:List):I64 { 0 }
 
-fn main() {}
+let main() {}

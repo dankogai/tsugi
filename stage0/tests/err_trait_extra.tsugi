@@ -1,3 +1,3 @@
-trait Named { fn name(self): Bytes; }
-extend I64: Named { fn name(self): Bytes { "a" } fn other(x: I64) { } }
-fn main() { }
+trait Named { let .name():Bytes; }
+extend I64:Named { let .name():Bytes { "a" } let ::other(x:I64) { } }
+let main() { }

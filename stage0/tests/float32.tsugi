@@ -1,44 +1,44 @@
 // `Float32`, or `F32`: the IEEE 754 float of 32 bits. A float literal is
 // one where one is wanted, and a `Float64` where nothing says.
-struct Vec { .x: F32, .y: F32 }
+struct Vec { .x:F32, .y:F32 }
 
 extend Vec {
-  fn dot(self, b: Vec): F32 { .x * b.x + .y * b.y }
+  let .dot(b:Vec):F32 { .x * b.x + .y * b.y }
 }
 
-fn half(x: F32): F32 { x / 2.0 }
-fn third(): F32 { 1.0 / 3.0 }
-fn pick(first: Bool): F32 { if first { 0.25 } else { 0.75 } }
+let half(x:F32):F32 { x / 2.0 }
+let third():F32 { 1.0 / 3.0 }
+let pick(first:Bool):F32 { if first { 0.25 } else { 0.75 } }
 
-fn name(x: F32): Bytes {
+let name(x:F32):Bytes {
   match x == 0.0 {
     true => "zero",
     false => "more",
   }
 }
 
-fn sum(xs: F32...): F32 {
-  var total: F32 = 0.0
+let sum(xs:F32...):F32 {
+  var total:F32 = 0.0
   for x in xs { total += x }
   total
 }
 
-fn same<T>(a: T, b: T): Bool { a === b }
+let same<T>(a:T, b:T):Bool { a === b }
 
-fn main() {
+let main() {
   // Literals, and what is printed: nine digits, as C's %.9g.
-  let x: F32 = 0.1
+  let x:F32 = 0.1
   say(x)
   say(F32::pi)
   say(third())
   say(half(3.0))
   say(pick(true) + pick(false))
-  let big: F32 = 16777217.0
+  let big:F32 = 16777217.0
   say(big)
-  let tiny: F32 = 1e-45
+  let tiny:F32 = 1e-45
   say(tiny)
   say(tiny.hex())
-  let h: F32 = 0x1.8p1
+  let h:F32 = 0x1.8p1
   say(h)
   // Arithmetic, with the literal on either side.
   say(x + 1.5)
@@ -46,7 +46,7 @@ fn main() {
   say(1.0 - x * 2.0)
   say(-x)
   say(-(1.5 + x))
-  var y: F32 = 1.0
+  var y:F32 = 1.0
   y += 0.5
   y *= 2.0
   say(y)
@@ -123,18 +123,18 @@ fn main() {
   // In structs, arrays, tuples, optionals and maps.
   let v = Vec(1.5, 2.0)
   say(v.dot(Vec(y: 0.5, x: 2.0)))
-  let xs: [F32] = [1.5, 2.5, -0.5]
+  let xs:[F32] = [1.5, 2.5, -0.5]
   say(xs)
   say(xs[1] + xs[2])
   xs.push(4.0)
   say(xs.count)
   say(sum(1.5, 2.5, 4.0))
-  let t: (F32, F64) = (0.1, 0.1)
+  let t:(F32, F64) = (0.1, 0.1)
   say(t)
-  let maybe: F32? = .some(2.5)
+  let maybe:F32? = .some(2.5)
   say(maybe ?? 0.0)
   say([x, 0.5] == [0.1, 0.5])
   say(x < 0.5 && [x] < [0.5])
-  let f = fn(a: F32): F32 { a * 2.0 }
+  let f = { (a:F32):F32 in a * 2.0 }
   say(f(0.75))
 }

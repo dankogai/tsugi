@@ -1,1 +1,1 @@
-fn main() { let x = match 1 { } }
+let main() { let x = match 1 { } }

@@ -1,4 +1,4 @@
-fn main() {
-  let x: I64 = nil
+let main() {
+  let x:I64 = nil
   say(x)
 }

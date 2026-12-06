@@ -1,2 +1,2 @@
-fn f(self): I64 { 1 }
-fn main() { }
+let f(self):I64 { 1 }
+let main() { }

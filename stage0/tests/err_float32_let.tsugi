@@ -1,4 +1,4 @@
-fn main() {
+let main() {
   let x = 1.5
-  let y: F32 = x
+  let y:F32 = x
 }

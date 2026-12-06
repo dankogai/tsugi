@@ -1,1 +1,1 @@
-err_float_parts_mixed.tsugi:1:17: error: name every part of `F64` or none
+err_float_parts_mixed.tsugi:1:18: error: name every part of `F64` or none

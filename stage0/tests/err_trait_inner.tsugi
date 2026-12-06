@@ -1,4 +1,4 @@
-trait Printable { fn text(self): Bytes; }
+trait Printable { let .text():Bytes; }
 union L<T> { .n, .c(T, L<T>) }
-extend L<T: Printable>: Printable { fn text(self): Bytes { "self" } }
-fn main() { say(L.c(true, .n).text()); }
+extend L<T:Printable>:Printable { let .text():Bytes { "self" } }
+let main() { say(L.c(true, .n).text()); }

@@ -1,3 +1,3 @@
-union S { .box(w: I64, h: I64) }
-fn f(s: S): I64 { match s { .box(d: x) => x } }
-fn main() {}
+union S { .box(w:I64, h:I64) }
+let f(s:S):I64 { match s { .box(d: x) => x } }
+let main() {}

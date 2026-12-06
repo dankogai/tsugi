@@ -1,1 +1,1 @@
-err_float_constant_assign.tsugi:1:13: error: cannot assign to `pi`: declare it with `var`
+err_float_constant_assign.tsugi:1:14: error: cannot assign to `pi`: declare it with `var`

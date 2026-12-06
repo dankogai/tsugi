@@ -1,1 +1,1 @@
-err_property_trait_fn.tsugi:2:25: error: `hashValue` must be let .hashValue: Int64 to implement `Hashable`
+err_property_trait_fn.tsugi:2:26: error: `hashValue` must be `let .hashValue:Int64` to implement `Hashable`

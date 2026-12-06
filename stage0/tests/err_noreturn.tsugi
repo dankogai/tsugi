@@ -1,9 +1,9 @@
-fn f(n: I64): I64 {
+let f(n:I64):I64 {
   while true {
     return n;
   }
 }
 
-fn main() {
+let main() {
   say(f(1));
 }

@@ -1,2 +1,2 @@
 union Point { x: I64 }
-fn main() {}
+let main() {}

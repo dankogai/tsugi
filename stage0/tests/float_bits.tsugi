@@ -1,5 +1,5 @@
 // The bits of a float, as an integer.
-fn main() {
+let main() {
   say((1.0).bits())
   say((0.0).bits())
   say((-0.0).bits() < 0)

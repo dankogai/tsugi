@@ -1,2 +1,2 @@
-struct Point { .x: I64 }
+struct Point { .x:I64 }
 union Point { .a }

@@ -1,1 +1,1 @@
-err_property_var_other.tsugi:4:42: error: expected `get` or `set`
+err_property_var_other.tsugi:4:41: error: expected `get` or `set`

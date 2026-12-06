@@ -1,1 +1,1 @@
-err_make_twice.tsugi:2:36: error: field `x` is given twice
+err_make_twice.tsugi:2:37: error: field `x` is given twice

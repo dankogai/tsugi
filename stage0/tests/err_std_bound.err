@@ -1,1 +1,1 @@
-err_std_bound.tsugi:1:34: error: `T` is not known to implement `Equatable`; declare it `T: Equatable`
+err_std_bound.tsugi:1:32: error: `T` is not known to implement `Equatable`; declare it `T: Equatable`

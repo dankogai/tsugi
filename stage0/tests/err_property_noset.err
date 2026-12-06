@@ -1,1 +1,1 @@
-err_property_noset.tsugi:4:42: error: a `var` property needs a `set`: declare it with `let` if it has none
+err_property_noset.tsugi:4:41: error: a `var` property needs a `set`: declare it with `let` if it has none

@@ -1,3 +1,3 @@
-trait Printable { fn text(self): Bytes; }
-union L<T: Printable> { .n, .c(T, L<T>) }
-fn main() { }
+trait Printable { let .text():Bytes; }
+union L<T:Printable> { .n, .c(T, L<T>) }
+let main() { }

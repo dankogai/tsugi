@@ -1,5 +1,5 @@
 union List<T> { nil, .cons(T, List<T>) }
 
-fn main() {
+let main() {
   let l = List.cons(1, .cons(true, List.nil));
 }

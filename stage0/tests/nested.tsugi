@@ -15,18 +15,18 @@ union Shape {
   .named(Bytes, Shape),
 }
 
-fn sum(l: List): I64 {
+let sum(l:List):I64 {
   match l {
     nil => 0,
     .cons(x, rest) => x + sum(rest),
   }
 }
 
-fn range(from: I64, to: I64): List {
+let range(from:I64, to:I64):List {
   if from >= to { nil } else { .cons(from, range(from + 1, to)) }
 }
 
-fn insert(t: Tree, v: I64): Tree {
+let insert(t:Tree, v:I64):Tree {
   match t {
     .leaf => .node(.leaf, v, .leaf),
     .node(l, x, r) =>
@@ -34,14 +34,14 @@ fn insert(t: Tree, v: I64): Tree {
   }
 }
 
-fn build(l: List, t: Tree): Tree {
+let build(l:List, t:Tree):Tree {
   match l {
     nil => t,
     .cons(x, rest) => build(rest, insert(t, x)),
   }
 }
 
-fn show(t: Tree) {
+let show(t:Tree) {
   match t {
     .leaf => {}
     .node(l, x, r) => {
@@ -54,14 +54,14 @@ fn show(t: Tree) {
 
 // Second element, or -1; the catch-all is required by the shallow
 // exhaustiveness check.
-fn second(l: List): I64 {
+let second(l:List):I64 {
   match l {
     .cons(_, .cons(x, _)) => x,
     _ => -1,
   }
 }
 
-fn describe(s: Shape): Bytes {
+let describe(s:Shape):Bytes {
   match s {
     .circle(0) => "point",
     .circle(_) => "circle",
@@ -71,7 +71,7 @@ fn describe(s: Shape): Bytes {
   }
 }
 
-fn main() {
+let main() {
   say(sum(range(0, 101)))
   show(build(.cons(3, .cons(1, .cons(2, .cons(5, .cons(4, nil))))), .leaf))
   say(second(range(7, 10)))

@@ -1,0 +1,1 @@
+err_member_var.tsugi:2:1: error: a function of a type is declared with `let`

@@ -1,1 +1,1 @@
-fn main() { let x = match 1 { .missing => 1, _ => 2 } }
+let main() { let x = match 1 { .missing => 1, _ => 2 } }

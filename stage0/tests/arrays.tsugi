@@ -2,22 +2,22 @@
 
 union List<T> { nil, .cons(T, List<T>) }
 
-fn sum(xs: [I64], i: I64): I64 {
+let sum(xs:[I64], i:I64):I64 {
   if i == xs.count { 0 } else { xs[i] + sum(xs, i + 1) }
 }
 
-fn map<A, B>(xs: [A], f: fn(A): B): [B] {
-  array(xs.count, fn(i) { f(xs[i]) })
+let map<A, B>(xs:[A], f:(A):B):[B] {
+  array(xs.count, { i in f(xs[i]) })
 }
 
-fn each<T>(xs: [T], i: I64, f: fn(T)) {
+let each<T>(xs:[T], i:I64, f:(T):Unit) {
   if i < xs.count {
     f(xs[i])
     each(xs, i + 1, f)
   }
 }
 
-fn toArray<T>(l: List<T>): [T] {
+let toArray<T>(l:List<T>):[T] {
   match l {
     nil => [],
     .cons(x, rest) => [x] ++ toArray(rest),
@@ -25,12 +25,12 @@ fn toArray<T>(l: List<T>): [T] {
 }
 
 // Decimal digits of a non-negative I64.
-fn digits(n: I64): Bytes {
+let digits(n:I64):Bytes {
   let last = bytes([48 + n % 10])
   if n < 10 { last } else { digits(n / 10) ++ last }
 }
 
-fn join(parts: [Bytes], sep: Bytes, i: I64): Bytes {
+let join(parts:[Bytes], sep:Bytes, i:I64):Bytes {
   if i == parts.count {
     ""
   } else if i == 0 {
@@ -40,27 +40,27 @@ fn join(parts: [Bytes], sep: Bytes, i: I64): Bytes {
   }
 }
 
-fn upper(s: Bytes): Bytes {
-  bytes(array(s.count, fn(i) {
+let upper(s:Bytes):Bytes {
+  bytes(array(s.count, { i in
     let c = s[i]
     if c >= 97 && c <= 122 { c - 32 } else { c }
   }))
 }
 
-fn main() {
+let main() {
   let xs = [1, 2, 3, 4]
   say(xs.count)
   say(xs[0] + xs[3])
   say(sum(xs ++ [10, 20], 0))
   say(sum(xs.slice(1, 3), 0))
   say(xs.slice(2, 2).count)
-  let empty: [I64] = []
+  let empty:[I64] = []
   say((empty ++ empty).count)
 
-  let squares = map(xs, fn(x) { x * x })
+  let squares = map(xs, { x in x * x })
   say(sum(squares, 0))
-  each(map(xs, digits), 0, fn(s) { say(s) })
-  let list: List<I64> = .cons(7, .cons(42, .cons(1000, nil)))
+  each(map(xs, digits), 0, { s in say(s) })
+  let list:List<I64> = .cons(7, .cons(42, .cons(1000, nil)))
   say(join(map(toArray(list), digits), ", ", 0))
 
   // Nested arrays, arrays of Bool and of closures.
@@ -68,7 +68,7 @@ fn main() {
   say(grid[1].count)
   say(grid[1][2])
   say([true, false][1])
-  let fs = [fn(x: I64): I64 { x + 1 }, fn(x) { x * 100 }]
+  let fs = [{ (x:I64):I64 in x + 1 }, { x in x * 100 }]
   say(fs[1](fs[0](2)))
 
   // Bytes are bytes: a literal is the UTF-8 encoding of its text.

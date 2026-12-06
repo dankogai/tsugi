@@ -1,1 +1,1 @@
-err_fn_nomethod.tsugi:1:27: error: a value of type Bytes has no fields
+err_fn_nomethod.tsugi:1:28: error: a value of type Bytes has no fields

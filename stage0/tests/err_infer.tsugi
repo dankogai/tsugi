@@ -1,5 +1,5 @@
 union Option<T> { .none, .some(T) }
 
-fn main() {
+let main() {
   let x = Option.none;
 }

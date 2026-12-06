@@ -1,2 +1,2 @@
 union A { .one, .two, .one }
-fn main() {}
+let main() {}

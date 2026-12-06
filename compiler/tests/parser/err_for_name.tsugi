@@ -1,1 +1,1 @@
-fn main() { for X in xs { } }
+let main() { for X in xs { } }

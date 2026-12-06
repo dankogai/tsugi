@@ -1,33 +1,33 @@
 // `T?` is Option<T>, `[T]` is Array<T> and `[K: V]` is Map<K, V>.
 union Tree { .leaf, .node(Tree, I64, Tree) }
 
-fn first(xs: [I64]): I64? {
+let first(xs:[I64]):I64? {
   if xs.count == 0 { nil } else { .some(xs[0]) }
 }
 
-fn count(m: [Bytes: [I64]]): I64 { m.count }
+let count(m:[Bytes: [I64]]):I64 { m.count }
 
 // A function type needs parentheses to be optional as a whole.
-fn apply(f: (fn(I64): I64)?, x: I64): I64 {
+let apply(f:((I64):I64)?, x:I64):I64 {
   match f {
     .some(g) => g(x),
     nil => x,
   }
 }
 
-fn maybe(n: I64): fn(I64): I64? {
-  fn(x) { if x > n { .some(x) } else { nil } }
+let maybe(n:I64):(I64):I64? {
+  { x in if x > n { .some(x) } else { nil } }
 }
 
 // The long names are the same types.
-fn same(a: Array<I64>, b: Option<Bytes>, c: Map<Bytes, I64>): [I64] {
-  let x: [I64] = a
-  let y: Bytes? = b
-  let z: [Bytes: I64] = c
+let same(a:Array<I64>, b:Option<Bytes>, c:Map<Bytes, I64>):[I64] {
+  let x:[I64] = a
+  let y:Bytes? = b
+  let z:[Bytes: I64] = c
   x
 }
 
-fn depth(t: Tree?): I64 {
+let depth(t:Tree?):I64 {
   match t {
     nil => 0,
     .some(.leaf) => 1,
@@ -35,23 +35,23 @@ fn depth(t: Tree?): I64 {
   }
 }
 
-fn main() {
-  let xs: [[I64]] = [[1], []]
+let main() {
+  let xs:[[I64]] = [[1], []]
   say(first(xs[0]))
   say(first(xs[1]))
-  let m: [Bytes: [I64]] = ["a": [1, 2]]
+  let m:[Bytes: [I64]] = ["a": [1, 2]]
   say(count(m))
-  let o: I64?? = .some(nil)
+  let o:I64?? = .some(nil)
   say(o)
-  say(apply(.some(fn(n) { n + 1 }), 1))
+  say(apply(.some({ n in n + 1 }), 1))
   say(apply(nil, 1))
   say(maybe(3)(5))
-  let e: [I64?] = [.some(1), nil]
+  let e:[I64?] = [.some(1), nil]
   say(e)
-  let empty: [Bytes: I64?] = [:]
+  let empty:[Bytes: I64?] = [:]
   say(empty)
   say(same([7], nil, [:]))
   say(depth(.some(.leaf)) + depth(nil))
-  let table: [[I64: Bytes]]? = .some([[1: "one"]])
+  let table:[[I64: Bytes]]? = .some([[1: "one"]])
   say(table)
 }

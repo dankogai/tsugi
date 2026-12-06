@@ -1,1 +1,1 @@
-err_self_top.tsugi:1:6: error: only a function in an extension can take `self`
+err_self_top.tsugi:1:7: error: `self` is not written as a parameter: a function called on a value is declared with a dot, `let .name(...)`

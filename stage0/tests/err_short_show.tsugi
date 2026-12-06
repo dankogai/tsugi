@@ -1,4 +1,4 @@
-fn main() {
-  let f: (fn(I64): I64)? = nil;
-  let x: [[Bytes: I64?]] = f;
+let main() {
+  let f:((I64):I64)? = nil;
+  let x:[[Bytes: I64?]] = f;
 }

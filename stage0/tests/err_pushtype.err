@@ -1,1 +1,1 @@
-err_pushtype.tsugi:1:35: error: argument 1 of `push` must be Int64, found Bytes
+err_pushtype.tsugi:1:36: error: argument 1 of `push` must be Int64, found Bytes

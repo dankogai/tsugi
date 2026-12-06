@@ -1,48 +1,48 @@
 // Traits: functions a type promises to have, chosen at compile time.
 union List<T> { nil, .cons(T, List<T>) }
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 enum Color { .red, .green }
 
 trait Shown {
-  fn shown(self): Bytes
+  let .shown():Bytes
 }
 
 trait Zero {
-  fn neutral(): Self
-  fn add(self, b: Self): Self
+  let ::neutral():Self
+  let .add(b:Self):Self
 }
 
-fn digits(n: I64): Bytes {
+let digits(n:I64):Bytes {
   if n < 10 { bytes([48 + n]) } else { digits(n / 10) ++ bytes([48 + n % 10]) }
 }
 
-extend I64: Shown {
-  fn shown(self): Bytes {
+extend I64:Shown {
+  let .shown():Bytes {
     if self < 0 { "-" ++ digits(0 - self) } else { digits(self) }
   }
 }
 
-extend Bool: Shown {
-  fn shown(self): Bytes { if self { "yes" } else { "no" } }
+extend Bool:Shown {
+  let .shown():Bytes { if self { "yes" } else { "no" } }
 }
 
-extend Bytes: Shown {
-  fn shown(self): Bytes { "\"" ++ self ++ "\"" }
+extend Bytes:Shown {
+  let .shown():Bytes { "\"" ++ self ++ "\"" }
 }
 
-extend Point: Shown {
-  fn shown(self): Bytes { "(" ++ .x.shown() ++ ", " ++ .y.shown() ++ ")" }
+extend Point:Shown {
+  let .shown():Bytes { "(" ++ .x.shown() ++ ", " ++ .y.shown() ++ ")" }
 }
 
-extend Color: Shown {
-  fn shown(self): Bytes {
+extend Color:Shown {
+  let .shown():Bytes {
     match self { .red => "red", .green => "green" }
   }
 }
 
 // An extension for every List<T> whose T has one.
-extend List<T: Shown>: Shown {
-  fn shown(self): Bytes {
+extend List<T:Shown>:Shown {
+  let .shown():Bytes {
     match self {
       nil => "nil",
       .cons(h, t) => h.shown() ++ " :: " ++ t.shown(),
@@ -50,8 +50,8 @@ extend List<T: Shown>: Shown {
   }
 }
 
-extend Array<T: Shown>: Shown {
-  fn shown(self): Bytes {
+extend Array<T:Shown>:Shown {
+  let .shown():Bytes {
     var out = "["
     var i = 0
     while i < self.count {
@@ -63,22 +63,22 @@ extend Array<T: Shown>: Shown {
   }
 }
 
-extend I64: Zero {
-  fn neutral(): I64 { 0 }
-  fn add(self, b: I64): I64 { self + b }
+extend I64:Zero {
+  let ::neutral():I64 { 0 }
+  let .add(b:I64):I64 { self + b }
 }
 
-extend F64: Zero {
-  fn neutral(): F64 { 0.0 }
-  fn add(self, b: F64): F64 { self + b }
+extend F64:Zero {
+  let ::neutral():F64 { 0.0 }
+  let .add(b:F64):F64 { self + b }
 }
 
-extend Bytes: Zero {
-  fn neutral(): Bytes { "" }
-  fn add(self, b: Bytes): Bytes { self ++ b }
+extend Bytes:Zero {
+  let ::neutral():Bytes { "" }
+  let .add(b:Bytes):Bytes { self ++ b }
 }
 
-fn sum<T: Zero>(xs: [T]): T {
+let sum<T:Zero>(xs:[T]):T {
   var total = T::neutral()
   var i = 0
   while i < xs.count {
@@ -88,15 +88,15 @@ fn sum<T: Zero>(xs: [T]): T {
   total
 }
 
-fn describe<T: Shown + Zero>(xs: [T]): Bytes {
+let describe<T:Shown + Zero>(xs:[T]):Bytes {
   xs.shown() ++ " sums to " ++ sum(xs).shown()
 }
 
-fn map<A, B>(xs: [A], f: fn(A): B): [B] {
-  array(xs.count, fn(i) { f(xs[i]) })
+let map<A, B>(xs:[A], f:(A):B):[B] {
+  array(xs.count, { i in f(xs[i]) })
 }
 
-fn main() {
+let main() {
   say((42).shown())
   say((-7).shown())
   say(true.shown())

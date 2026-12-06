@@ -1,5 +1,5 @@
 // Standard input, the command line and files.
-fn lines(text: Bytes): [Bytes] {
+let lines(text:Bytes):[Bytes] {
   var count = 0
   var i = 0
   while i < text.count {
@@ -8,7 +8,7 @@ fn lines(text: Bytes): [Bytes] {
   }
   var start = 0
   var end = 0
-  let out = array(count, fn(k) { "" })
+  let out = array(count, { k in "" })
   var k = 0
   while end < text.count {
     if text[end] == 10 {
@@ -21,7 +21,7 @@ fn lines(text: Bytes): [Bytes] {
   out
 }
 
-fn main() {
+let main() {
   let text = input()
   say(text.count)
   let ls = lines(text)
@@ -43,7 +43,7 @@ fn main() {
   say(readFile("no/such/file") == .err(.notFound))
   say(readFile("input.args"))
   say(readFile("input.args") == .ok("one\ntwo words\n次\n"))
-  let nothing: I64? = nil
+  let nothing:I64? = nil
   say(nothing)
   say(Option.some(3) == .some(3))
   say(Option.some([1]) != nil)

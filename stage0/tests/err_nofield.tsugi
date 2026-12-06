@@ -1,4 +1,4 @@
-fn main() {
+let main() {
   let n = 5;
   say(n.size);
 }

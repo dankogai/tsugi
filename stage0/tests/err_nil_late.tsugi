@@ -1,5 +1,5 @@
-fn main() {
+let main() {
   let x = nil
-  let y: I64? = x
+  let y:I64? = x
   say(y)
 }

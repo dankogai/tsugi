@@ -1,2 +1,2 @@
-fn f(x: Array) { }
-fn main() { }
+let f(x:Array) { }
+let main() { }

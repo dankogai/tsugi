@@ -156,6 +156,8 @@ export function dump(program: Program): string {
         if (e.direct === undefined) expr(e.callee, d, "callee: ");
         for (const a of e.args) expr(a, d, "");
         return;
+      case "callee":
+        return head("");
       case "lambda": {
         const captures = (e.captures ?? []).map((c) =>
           c.local + ":" + showType(c.ty)

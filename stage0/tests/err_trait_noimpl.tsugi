@@ -1,3 +1,3 @@
-trait Printable { fn text(self): Bytes; }
-struct P { .x: I64 }
-fn main() { say((P { x: 1 }).text()); }
+trait Printable { let .text():Bytes; }
+struct P { .x:I64 }
+let main() { say((P { x: 1 }).text()); }

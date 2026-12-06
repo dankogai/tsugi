@@ -1,0 +1,1 @@
+err_local_generic.tsugi:2:8: error: a function with type parameters is declared with `let` at the top of a file

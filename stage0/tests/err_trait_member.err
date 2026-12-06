@@ -1,0 +1,1 @@
+err_trait_member.tsugi:1:15: error: a trait asks for functions and properties: `let .x:Type`

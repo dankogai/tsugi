@@ -1,20 +1,20 @@
 // Arrays that grow, and maps.
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
-extend Point: Equatable {
-  fn equals(self, b: Point): Bool { self.x == b.x && self.y == b.y }
+extend Point:Equatable {
+  let .equals(b:Point):Bool { self.x == b.x && self.y == b.y }
 }
 
-extend Point: Hashable {
-  let .hashValue: I64 { self.x * 31 + self.y }
+extend Point:Hashable {
+  let .hashValue:I64 { self.x * 31 + self.y }
 }
 
-extend Point: Printable {
-  fn text(self): Bytes { "(" ++ self.x.text() ++ ", " ++ self.y.text() ++ ")" }
+extend Point:Printable {
+  let .text():Bytes { "(" ++ self.x.text() ++ ", " ++ self.y.text() ++ ")" }
 }
 
-fn count<T: Hashable + Equatable>(xs: [T]): [T: I64] {
-  let seen: [T: I64] = [:]
+let count<T:Hashable + Equatable>(xs:[T]):[T: I64] {
+  let seen:[T: I64] = [:]
   var i = 0
   while i < xs.count {
     match seen[xs[i]] {
@@ -26,9 +26,9 @@ fn count<T: Hashable + Equatable>(xs: [T]): [T: I64] {
   seen
 }
 
-fn main() {
+let main() {
   // push and pop
-  let xs: [I64] = []
+  let xs:[I64] = []
   var i = 0
   while i < 1000 {
     xs.push(i * i)
@@ -72,7 +72,7 @@ fn main() {
   say(ages)
 
   // the empty map, and many keys
-  let squares: [I64: I64] = [:]
+  let squares:[I64: I64] = [:]
   say(squares)
   say(squares.count)
   i = 0

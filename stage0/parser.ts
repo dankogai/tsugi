@@ -153,7 +153,7 @@ export function parse(toks: Tok[], modName: string): Program {
   // Where the type that starts at token `j` ends, or -1 if none starts
   // there. It looks without reading: an expression may begin as a type
   // does, `Pair<Bytes, I64>.name`, or as a comparison does, `a < b`.
-  function typeEnd(j: number): number {
+  function typeEnd(j: number, key = false): number {
     const isOp = (j: number, text: string) =>
       toks[j].k === "op" && toks[j].text === text;
     // After a list of types from the bracket at `j` to its `close`.
@@ -168,7 +168,7 @@ export function parse(toks: Tok[], modName: string): Program {
       return isOp(j, close) ? j + 1 : -1;
     };
     if (isOp(j, "[")) {
-      j = typeEnd(j + 1);
+      j = typeEnd(j + 1, true);
       if (j >= 0 && isOp(j, ":")) j = typeEnd(j + 1);
       if (j < 0 || !isOp(j, "]")) return -1;
       j++;
@@ -184,11 +184,11 @@ export function parse(toks: Tok[], modName: string): Program {
       }
       if (!isOp(j, ")")) return -1;
       j++;
-    } else if (toks[j].k === "kw" && toks[j].text === "fn") {
-      if (!isOp(j + 1, "(")) return -1;
-      j = listEnd(j + 1, ")");
-      if (j >= 0 && isOp(j, ":")) j = typeEnd(j + 1);
-      if (j < 0) return -1;
+      // `(A, B):R` is a function.
+      if (!key && isOp(j, ":")) {
+        j = typeEnd(j + 1);
+        if (j < 0) return -1;
+      }
     } else {
       if (
         toks[j].k === "lower" && isOp(j + 1, ".") && toks[j + 2].k === "upper"
@@ -227,8 +227,10 @@ export function parse(toks: Tok[], modName: string): Program {
   }
 
   // A type, and after it any number of `?`: `T?` is `Option<T>`.
-  function typeExpr(): TypeExpr {
-    let t = typeAtom();
+  // `key` is set for the key of `[K: V]`, whose colon is the map's: there
+  // `(A):R` is not read as a function.
+  function typeExpr(key = false): TypeExpr {
+    let t = typeAtom(key);
     while (at("op", "?") || at("op", "??")) {
       const twice = toks[i].text === "??";
       const pos = toks[i++].pos;
@@ -238,11 +240,11 @@ export function parse(toks: Tok[], modName: string): Program {
     return t;
   }
 
-  function typeAtom(): TypeExpr {
+  function typeAtom(key: boolean): TypeExpr {
     // `[T]` is `Array<T>` and `[K: V]` is `Map<K, V>`.
     if (at("op", "[")) {
       const pos = toks[i++].pos;
-      const first = typeExpr();
+      const first = typeExpr(true);
       if (accept(":")) {
         const value = typeExpr();
         op("]");
@@ -251,8 +253,11 @@ export function parse(toks: Tok[], modName: string): Program {
       op("]");
       return { k: "name", pos, name: "Array", args: [first] };
     }
-    // Parentheses group, `(fn(I64): I64)?`, and with two types or more
-    // they make a tuple: `(I64, Bytes)`, `(name: Bytes, value: I64)`.
+    // Parentheses group, `((I64):I64)?`, and with two types or more
+    // they make a tuple: `(I64, Bytes)`, `(name:Bytes, value:I64)`.
+    // Followed by `:` and a type they are the parameters of a function:
+    // `(I64, I64):Bool`.
+    if (at("kw", "fn")) noFn();
     if (at("op", "(")) {
       const pos = toks[i++].pos;
       const labels: string[] = [];
@@ -264,6 +269,13 @@ export function parse(toks: Tok[], modName: string): Program {
         if (!accept(",")) break;
       }
       op(")");
+      if (!key && at("op", ":")) {
+        if (labels.length > 0) {
+          fail(pos, "the parameters of a function type have no names");
+        }
+        i++;
+        return { k: "fn", pos, params: args, ret: typeExpr() };
+      }
       if (args.length === 0) return { k: "name", pos, name: "Unit", args };
       if (args.length === 1 && labels.length === 0) return args[0];
       tupleShape(pos, args.length, labels);
@@ -276,16 +288,10 @@ export function parse(toks: Tok[], modName: string): Program {
         labels: labels.length > 0 ? labels : undefined,
       };
     }
-    if (at("kw", "fn")) {
-      const pos = toks[i++].pos;
-      const params = list("(", ")", typeExpr);
-      const ret = accept(":") ? typeExpr() : undefined;
-      return { k: "fn", pos, params, ret };
-    }
     const pos = toks[i].pos;
     const q = qualifier();
     const t = expect("upper", undefined, "a type name");
-    const args = at("op", "<") ? list("<", ">", typeExpr) : [];
+    const args = at("op", "<") ? list("<", ">", () => typeExpr()) : [];
     return { k: "name", pos, name: t.text, mod: q, args };
   }
 
@@ -310,21 +316,15 @@ export function parse(toks: Tok[], modName: string): Program {
     return { name: t.text, mod: q, pos };
   }
 
-  // A first parameter written `self` is a value of the type being
-  // extended, `Self`, and makes the function one that is called on a value.
   function params(): Param[] {
-    let first = true;
     const ps = list("(", ")", (): Param => {
-      if (first && at("kw", "self")) {
-        const pos = toks[i++].pos;
-        first = false;
-        return {
-          name: "self",
-          pos,
-          ty: { k: "name", pos, name: "Self", args: [] },
-        };
+      if (at("kw", "self")) {
+        fail(
+          toks[i].pos,
+          "`self` is not written as a parameter: a function called on a " +
+            "value is declared with a dot, `let .name(...)`",
+        );
       }
-      first = false;
       const p = expect("lower", undefined, "a parameter name");
       op(":");
       const of = typeExpr();
@@ -338,6 +338,145 @@ export function parse(toks: Tok[], modName: string): Program {
     }
     return ps;
   }
+
+  function noFn(): never {
+    return fail(
+      toks[i].pos,
+      "there is no `fn`: a function is declared with `let`, " +
+        "`let name(x:T):R { ... }`, and written as a value in braces, " +
+        "`{ x in ... }`",
+    );
+  }
+  const FN_LET = "a function of a type is declared with `let`";
+
+  // What `$` and `$0` mean where we are. `owner` is the declared function
+  // whose body this is. `closures` has one entry per closure we are
+  // inside, innermost last: the highest `$n` its body has used so far, -1
+  // for none, or -2 if it names its parameters.
+  type Owner = { kind: "fn" | "method" | "static"; name: string };
+  let owner: Owner | undefined = undefined;
+  let closures: number[] = [];
+
+  // The rest of `let name<T>(params):Ret { body }`, from the name on.
+  // `kind` says whose function it is: nobody's, every value's of a type
+  // (`let .name`), which gives it `self`, or the type's own (`let ::name`).
+  function fnRest(kind: Owner["kind"]): FnDecl {
+    const name = expect("lower", undefined, "a function name");
+    const tparams = typeParams();
+    const ps = params();
+    if (kind === "method") ps.unshift(selfParam(name.pos));
+    const ret = accept(":") ? typeExpr() : undefined;
+    const outer = owner;
+    const inside = closures;
+    owner = { kind, name: name.text };
+    closures = [];
+    const body = block();
+    owner = outer;
+    closures = inside;
+    return {
+      name: qualify(modName, name.text),
+      short: name.text,
+      mod,
+      pos: name.pos,
+      tparams,
+      params: ps,
+      ret,
+      body,
+      self: kind === "method",
+    };
+  }
+
+  // `(params):Ret { body }` after `let name` in a block, or after
+  // `var name` anywhere: a function value that the variable holds.
+  function fnValue(pos: Pos): Expr {
+    if (at("op", "<")) {
+      fail(
+        toks[i].pos,
+        "a function with type parameters is declared with `let` at the " +
+          "top of a file",
+      );
+    }
+    const ps = params();
+    for (const p of ps) {
+      if (p.variadic) {
+        fail(
+          p.pos,
+          "only a function declared at the top of a file is variadic",
+        );
+      }
+    }
+    const ret: TypeExpr = accept(":")
+      ? typeExpr()
+      : { k: "name", pos, name: "Unit", args: [] };
+    closures.push(-2);
+    const body = block();
+    closures.pop();
+    const params_ = ps.map((p): LambdaParam => ({
+      name: p.name,
+      pos: p.pos,
+      ann: p.ty,
+    }));
+    return { k: "lambda", pos, params: params_, ret, body };
+  }
+
+  // Where the `in` of a closure's parameters is, if the closure whose
+  // first token is `j` names them: `x, y in` or `(x:T, y:U):R in`.
+  function closureHead(j: number): number {
+    const isOp = (j: number, text: string) =>
+      toks[j].k === "op" && toks[j].text === text;
+    const isIn = (j: number) => toks[j].k === "kw" && toks[j].text === "in";
+    if (toks[j].k === "lower") {
+      while (toks[j].k === "lower" && isOp(j + 1, ",")) j += 2;
+      return toks[j].k === "lower" && isIn(j + 1) ? j + 1 : -1;
+    }
+    if (!isOp(j, "(")) return -1;
+    let depth = 0;
+    for (;; j++) {
+      if (toks[j].k === "eof") return -1;
+      if (isOp(j, "(")) depth++;
+      else if (isOp(j, ")") && --depth === 0) break;
+    }
+    j++;
+    if (isOp(j, ":")) j = typeEnd(j + 1);
+    return j >= 0 && isIn(j) ? j : -1;
+  }
+
+  // `{ x, y in body }`, `{ (x:T, y:U):R in body }`, or `{ body }` whose
+  // parameters are `$0`, `$1` and so on, as many as the body uses.
+  function closure(): Expr {
+    const pos = toks[i].pos;
+    const head = closureHead(i + 1);
+    i++;
+    if (head < 0) {
+      closures.push(-1);
+      const body = block(pos);
+      const top = closures.pop()!;
+      const params: LambdaParam[] = [];
+      for (let n = 0; n <= top; n++) params.push({ name: "$" + n, pos });
+      return { k: "lambda", pos, params, body, implicit: true };
+    }
+    const params: LambdaParam[] = [];
+    let ret: TypeExpr | undefined = undefined;
+    if (at("op", "(")) {
+      params.push(...list("(", ")", (): LambdaParam => {
+        const p = expect("lower", undefined, "a parameter name");
+        const ann = accept(":") ? typeExpr() : undefined;
+        return { name: p.text, pos: p.pos, ann };
+      }));
+      if (accept(":")) ret = typeExpr();
+    } else {
+      do {
+        const p = expect("lower", undefined, "a parameter name");
+        params.push({ name: p.text, pos: p.pos, ann: undefined });
+      } while (accept(","));
+    }
+    expect("kw", "in", "`in`");
+    closures.push(-2);
+    const body = block(pos);
+    closures.pop();
+    return { k: "lambda", pos, params, ret, body };
+  }
+
   function selfParam(pos: Pos): Param {
     return {
       name: "self",
@@ -346,17 +485,15 @@ export function parse(toks: Tok[], modName: string): Program {
     };
   }
 
-  // `let .name: Type { ... }` or `let .name: Type = value`, in an
-  // extension: a property of every value of the type, worked out each
-  // time it is read. It is a function of `self` that is called without
-  // being written as a call.
+  // `let .name:Type { ... }` or `let .name:Type = value`: a property of
+  // every value of the type, worked out each time it is read. It is a
+  // function of `self` that is called without being written as a call.
   //
-  // `var .name: Type { get { ... } set { ... } }` can be assigned to as
+  // `var .name:Type { get { ... } set { ... } }` can be assigned to as
   // well: `value.name = x` runs `set` with `x` as `newValue`. The setter
   // is a second function, named `name=`.
-  function propDecl(): FnDecl[] {
-    const settable = toks[i].text === "var";
-    const self = selfParam(toks[i++].pos);
+  function propDecl(settable: boolean, pos: Pos): FnDecl[] {
+    const self = selfParam(pos);
     op(".");
     const name = expect("lower", undefined, "a property name");
     op(":");
@@ -419,67 +556,123 @@ export function parse(toks: Tok[], modName: string): Program {
     return made;
   }
 
-  function hasSelf(ps: Param[]): boolean {
-    return ps.length > 0 && ps[0].name === "self";
+  // Whether token `j` is a name with parameters after it: a function.
+  function called(j: number): boolean {
+    return toks[j].k === "lower" && toks[j + 1].k === "op" &&
+      (toks[j + 1].text === "(" || toks[j + 1].text === "<");
   }
 
-  // trait Name { fn method(x: Self, ...): Type; ... }
+  // `let` or `var`, which begins everything a trait or an extension holds.
+  function letOrVar(): Tok {
+    if (at("kw", "fn")) noFn();
+    if (!at("kw", "let") && !at("kw", "var")) {
+      fail(toks[i].pos, "expected `let` or `var`, found " + describe(toks[i]));
+    }
+    return toks[i++];
+  }
+
+  // trait Name { let .method(x:Self, ...):Type; let .prop:Type; ... }
   function traitDecl(): TraitDecl {
     const pos = expect("kw", "trait", "`trait`").pos;
     const name = expect("upper", undefined, "a trait name").text;
     const methods: MethodSig[] = [];
     op("{");
     while (!at("op", "}")) {
-      if (at("kw", "let") || at("kw", "var")) {
-        // `let .name: Type` asks for a property of that name, and
-        // `var .name: Type` for one that can be assigned to as well.
-        const settable = toks[i].text === "var";
-        const self = selfParam(toks[i++].pos);
-        op(".");
-        const m = expect("lower", undefined, "a property name");
-        op(":");
-        const ret = typeExpr();
+      const kw = letOrVar();
+      const settable = kw.text === "var";
+      const dotted = accept(".");
+      if (!dotted) accept("::");
+      const m = expect("lower", undefined, "a name");
+      if (at("op", "(")) {
+        // `let .name(...)` is called on a value and `let ::name(...)` on
+        // the type.
+        if (settable) fail(kw.pos, FN_LET);
+        const ps = params();
+        if (dotted) ps.unshift(selfParam(m.pos));
+        const ret = accept(":") ? typeExpr() : undefined;
         end();
         methods.push({
           name: m.text,
           pos: m.pos,
-          params: [self],
+          params: ps,
           ret,
-          self: true,
-          prop: true,
+          self: dotted,
         });
-        if (settable) {
-          methods.push({
-            name: m.text + "=",
-            pos: m.pos,
-            params: [self, { name: "newValue", pos: m.pos, ty: ret }],
-            self: true,
-          });
-        }
         continue;
       }
-      expect("kw", "fn", "`fn`");
-      const m = expect("lower", undefined, "a function name");
-      const ps = params();
-      const ret = accept(":") ? typeExpr() : undefined;
+      // `let .name:Type` asks for a property of that name, and
+      // `var .name:Type` for one that can be assigned to as well.
+      if (!dotted) {
+        fail(
+          m.pos,
+          "a trait asks for functions and properties: `let ." + m.text +
+            ":Type`",
+        );
+      }
+      const self = selfParam(kw.pos);
+      op(":");
+      const ret = typeExpr();
       end();
       methods.push({
         name: m.text,
         pos: m.pos,
-        params: ps,
+        params: [self],
         ret,
-        self: hasSelf(ps),
+        self: true,
+        prop: true,
       });
+      if (settable) {
+        methods.push({
+          name: m.text + "=",
+          pos: m.pos,
+          params: [self, { name: "newValue", pos: m.pos, ty: ret }],
+          self: true,
+        });
+      }
     }
     op("}");
     return { name: qualify(modName, name), short: name, mod, pos, methods };
   }
 
-  // extend Type<T: Bound>: Trait { fn method(...) { ... } ... }
-  // The type's arguments are the extension's own type parameters, so that
-  // it covers the type whatever its arguments are.
-  function implDecl(): ImplDecl {
-    const pos = expect("kw", "extend", "`extend`").pos;
+  // One thing a type is given, after its `let` or `var`:
+  //   let .name(...) { }     a function called on a value
+  //   let ::name(...) { }    a function of the type
+  //   let .name:Type { }     a property
+  //   let ::name = value     a variable of the type
+  function typeMember(
+    kw: Tok,
+    forTrait: boolean,
+    methods: FnDecl[],
+    globals: GlobalDecl[],
+  ) {
+    const settable = kw.text === "var";
+    if (at("op", ".")) {
+      if (called(i + 1)) {
+        if (settable) fail(kw.pos, FN_LET);
+        i++;
+        methods.push(fnRest("method"));
+      } else methods.push(...propDecl(settable, kw.pos));
+      return;
+    }
+    if (called(at("op", "::") ? i + 1 : i)) {
+      if (settable) fail(kw.pos, FN_LET);
+      accept("::");
+      methods.push(fnRest("static"));
+      return;
+    }
+    if (forTrait) {
+      fail(kw.pos, "an extension for a trait holds only functions");
+    }
+    accept("::");
+    const g = letDecl(kw);
+    globals.push(g);
+    program.globals.push(g);
+  }
+
+  // The type an extension is of, `Type<T: Bound>`. Its arguments are the
+  // extension's own type parameters, so that it covers the type whatever
+  // its arguments are.
+  function extended(): { tparams: TypeParam[]; target: TypeExpr } {
     const targetPos = toks[i].pos;
     const q = qualifier();
     const name = expect("upper", undefined, "a type name").text;
@@ -496,29 +689,47 @@ export function parse(toks: Tok[], modName: string): Program {
         args: [],
       })),
     };
+    return { tparams, target };
+  }
+
+  // extend Type<T: Bound>: Trait { let .method(...) { ... } ... }
+  function implDecl(): ImplDecl {
+    const pos = expect("kw", "extend", "`extend`").pos;
+    const { tparams, target } = extended();
     const trait = accept(":") ? traitRef() : undefined;
     const methods: FnDecl[] = [];
     const globals: GlobalDecl[] = [];
     op("{");
     while (!at("op", "}")) {
-      if (
-        (at("kw", "let") || at("kw", "var")) && toks[i + 1].k === "op" &&
-        toks[i + 1].text === "."
-      ) {
-        methods.push(...propDecl());
-      } else if (at("kw", "let") || at("kw", "var")) {
-        if (trait !== undefined) {
-          fail(toks[i].pos, "an extension for a trait holds only functions");
-        }
-        inExtension = true;
-        const g = letDecl();
-        inExtension = false;
-        globals.push(g);
-        program.globals.push(g);
-      } else methods.push(fnDecl());
+      typeMember(letOrVar(), trait !== undefined, methods, globals);
     }
     op("}");
     return { mod, pos, tparams, trait, target, methods, globals };
+  }
+
+  // `let Type.name(...) { }`, `let Type::name = value` and the like, at
+  // the top of a file: an extension of `Type` that holds that one thing.
+  function memberDecl(kw: Tok): ImplDecl {
+    const { tparams, target } = extended();
+    if (!at("op", ".") && !at("op", "::")) {
+      fail(
+        toks[i].pos,
+        "expected `.` or `::` and a name after the type, found " +
+          describe(toks[i]),
+      );
+    }
+    const methods: FnDecl[] = [];
+    const globals: GlobalDecl[] = [];
+    typeMember(kw, false, methods, globals);
+    return {
+      mod,
+      pos: kw.pos,
+      tparams,
+      trait: undefined,
+      target,
+      methods,
+      globals,
+    };
   }
 
   // `typealias Name = Type` gives a type that exists another name, and
@@ -675,45 +886,23 @@ export function parse(toks: Tok[], modName: string): Program {
       "(match " + v + " { " +
       names.map((c, n) => pat(c) + " => " + n).join(", ") +
       " })";
-    const src = "extend " + name + ": Equatable { fn equals(self, b: " + name +
-      "): Bool { " + order("self") + " == " + order("b") + " } } " +
-      "extend " + name + ": Comparable { fn less(self, b: " + name +
-      "): Bool { " + order("self") + " < " + order("b") + " } } " +
-      "extend " + name + ": Hashable { let .hashValue: I64 { " +
+    const src = "extend " + name + ":Equatable { let .equals(b:" + name +
+      "):Bool { " + order("self") + " == " + order("b") + " } } " +
+      "extend " + name + ":Comparable { let .less(b:" + name +
+      "):Bool { " + order("self") + " < " + order("b") + " } } " +
+      "extend " + name + ":Hashable { let .hashValue:I64 { " +
       order("self") + ".hashValue } } " +
-      "extend " + name + ": Printable { fn text(self): Bytes { match self { " +
+      "extend " + name + ":Printable { let .text():Bytes { match self { " +
       names.map((c) => pat(c) + ' => "' + c + '"').join(", ") + " } } }";
     const made = lex(src).slice(0, -1).map((t): Tok => ({ ...t, pos }));
     toks.splice(i, 0, ...made);
   }
 
-  function fnDecl(): FnDecl {
-    expect("kw", "fn", "`fn`");
-    const name = expect("lower", undefined, "a function name");
-    const tparams = typeParams();
-    const ps = params();
-    const ret = accept(":") ? typeExpr() : undefined;
-    return {
-      name: qualify(modName, name.text),
-      short: name.text,
-      mod,
-      pos: name.pos,
-      tparams,
-      params: ps,
-      ret,
-      body: block(),
-      self: hasSelf(ps),
-    };
-  }
-
-  // `let name = value;` or `var name: Type = value;`, in a block or at the
-  // top of a file.
-  let inExtension = false;
-  function letDecl(): GlobalDecl {
-    const mut = toks[i].text === "var";
-    const pos = toks[i++].pos;
-    // In an extension, `let ::name` says outright that it is the type's.
-    if (inExtension) accept("::");
+  // The rest of `let name = value` or `var name:Type = value`, in a
+  // block or at the top of a file.
+  function letDecl(kw: Tok): GlobalDecl {
+    const mut = kw.text === "var";
+    const pos = kw.pos;
     const name = expect("lower", undefined, "a variable name").text;
     const ann = accept(":") ? typeExpr() : undefined;
     op("=");
@@ -730,8 +919,10 @@ export function parse(toks: Tok[], modName: string): Program {
     };
   }
 
-  function block(): Expr {
-    const pos = op("{").pos;
+  // A block, from its `{`; or from what follows the `{` of a closure,
+  // which is at `from`.
+  function block(from?: Pos): Expr {
+    const pos = from ?? op("{").pos;
     const outer = quiet;
     quiet = 0;
     const stmts: Stmt[] = [];
@@ -751,8 +942,22 @@ export function parse(toks: Tok[], modName: string): Program {
         letTuple(to, init, ann, mut, stmts);
         continue;
       }
+      if ((at("kw", "let") || at("kw", "var")) && called(i + 1)) {
+        // `let name(x:T):R { ... }` is `let name = { (x:T):R in ... }`.
+        const kw = toks[i++];
+        const name = toks[i++];
+        stmts.push({
+          k: "let",
+          pos: kw.pos,
+          name: name.text,
+          ann: undefined,
+          init: fnValue(name.pos),
+          mut: kw.text === "var",
+        });
+        continue;
+      }
       if (at("kw", "let") || at("kw", "var")) {
-        const d = letDecl();
+        const d = letDecl(toks[i++]);
         stmts.push({
           k: "let",
           pos: d.pos,
@@ -1087,7 +1292,7 @@ export function parse(toks: Tok[], modName: string): Program {
       // fields, it makes a value of that type.
       let written: TypeExpr[] | undefined = undefined;
       if (atTypeArgs()) {
-        written = list("<", ">", typeExpr);
+        written = list("<", ">", () => typeExpr());
         if (!at("op", "(") && !recordAt(i)) {
           const t: TypeExpr = { k: "name", pos, name, mod: q, args: written };
           return { k: "type", pos, t };
@@ -1137,6 +1342,44 @@ export function parse(toks: Tok[], modName: string): Program {
         written,
       };
     }
+    if (t.k === "lower" && t.text[0] === "$") {
+      i++;
+      if (t.text === "$") {
+        // `$` is the function it is written in, so `$(n - 1)` calls it.
+        if (closures.length > 0) return { k: "callee", pos };
+        if (owner === undefined) {
+          fail(pos, "`$` is the function it is written in: there is none here");
+        }
+        if (owner.kind === "fn") return { k: "callee", pos };
+        if (owner.kind === "static") {
+          return {
+            k: "static",
+            pos,
+            tyName: "Self",
+            name: owner.name,
+            namePos: pos,
+          };
+        }
+        return {
+          k: "field",
+          pos,
+          e: { k: "var", pos, name: "self" },
+          name: owner.name,
+          namePos: pos,
+        };
+      }
+      // `$0` is the first parameter of a closure that names none.
+      const top = closures.length - 1;
+      if (top < 0 || closures[top] === -2) {
+        fail(
+          pos,
+          "`" + t.text + "` is a parameter of a closure that names none: `{ " +
+            t.text + " }`",
+        );
+      }
+      closures[top] = Math.max(closures[top], Number(t.text.slice(1)));
+      return { k: "var", pos, name: t.text };
+    }
     if (t.k === "lower" || at("kw", "self")) {
       i++;
       return { k: "var", pos, name: t.text };
@@ -1167,16 +1410,7 @@ export function parse(toks: Tok[], modName: string): Program {
         dot: true,
       };
     }
-    if (at("kw", "fn")) {
-      i++;
-      const params = list("(", ")", (): LambdaParam => {
-        const p = expect("lower", undefined, "a parameter name");
-        const ann = accept(":") ? typeExpr() : undefined;
-        return { name: p.text, pos: p.pos, ann };
-      });
-      const ret = accept(":") ? typeExpr() : undefined;
-      return { k: "lambda", pos, params, ret, body: block() };
-    }
+    if (at("kw", "fn")) noFn();
     if (at("op", "(")) {
       const pos = toks[i++].pos;
       // `()` is the value of type Unit: a block with nothing in it.
@@ -1228,7 +1462,7 @@ export function parse(toks: Tok[], modName: string): Program {
       if (entries.length > 0) return { k: "map", pos, entries };
       return { k: "array", pos, elems };
     }
-    if (at("op", "{")) return block();
+    if (at("op", "{")) return closure();
     if (at("kw", "if")) {
       i++;
       // `if let pattern = value { } else { }` is a `match` with two arms.
@@ -1328,7 +1562,8 @@ export function parse(toks: Tok[], modName: string): Program {
       while (!at("op", "}")) {
         const pat = pattern();
         op("=>");
-        const body = expr();
+        // After `=>` braces are a block, unless they name parameters.
+        const body = at("op", "{") && closureHead(i + 1) < 0 ? block() : expr();
         arms.push({ pat, body });
         // An arm ends at a comma, at the end of its line, or with its block.
         if (!accept(",") && !newline() && body.k !== "block") break;
@@ -1428,13 +1663,30 @@ export function parse(toks: Tok[], modName: string): Program {
       );
     } else if (at("kw", "trait")) program.traits.push(traitDecl());
     else if (at("kw", "extend")) program.impls.push(implDecl());
-    else if (at("kw", "fn")) program.fns.push(fnDecl());
+    else if (at("kw", "fn")) noFn();
     else if (at("kw", "let") || at("kw", "var")) {
-      program.globals.push(letDecl());
+      const kw = toks[i++];
+      if (toks[i].k === "upper" || atQualified()) {
+        program.impls.push(memberDecl(kw));
+      } else if (called(i) && kw.text === "let") {
+        program.fns.push(fnRest("fn"));
+      } else if (called(i)) {
+        // `var name(x:T):R { ... }` is a variable that holds a function.
+        const name = toks[i++];
+        program.globals.push({
+          name: qualify(modName, name.text),
+          short: name.text,
+          mod,
+          pos: kw.pos,
+          ann: undefined,
+          init: fnValue(name.pos),
+          mut: true,
+        });
+      } else program.globals.push(letDecl(kw));
     } else {
       fail(
         toks[i].pos,
-        "expected `fn`, `struct`, `union`, `enum`, `typealias`, `trait`, " +
+        "expected `struct`, `union`, `enum`, `typealias`, `trait`, " +
           "`extend`, `let`, `var` or `import`, " +
           "found " + describe(toks[i]),
       );

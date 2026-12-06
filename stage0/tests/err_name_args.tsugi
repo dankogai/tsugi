@@ -1,2 +1,2 @@
-struct Box<T> { .item: T }
-fn main() { say(Box.name) }
+struct Box<T> { .item:T }
+let main() { say(Box.name) }

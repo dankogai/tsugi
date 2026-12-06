@@ -1,9 +1,9 @@
-fn f(): Result<I64, Bytes> { .ok(1) }
+let f():Result<I64, Bytes> { .ok(1) }
 
-fn g(): Result<I64, I64> {
+let g():Result<I64, I64> {
   .ok(try f())
 }
 
-fn main() {
+let main() {
   say(g())
 }

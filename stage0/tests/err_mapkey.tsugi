@@ -1,2 +1,2 @@
-struct P { .x: I64 }
-fn main() { let m = [P { x: 1 }: 1]; }
+struct P { .x:I64 }
+let main() { let m = [P { x: 1 }: 1]; }

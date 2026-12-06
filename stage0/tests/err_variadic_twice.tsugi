@@ -1,2 +1,2 @@
-struct Point { .x: I64, .zs: I64... }
-fn main() { let p = Point(x: 1, zs: [2], 3) }
+struct Point { .x:I64, .zs:I64... }
+let main() { let p = Point(x: 1, zs: [2], 3) }

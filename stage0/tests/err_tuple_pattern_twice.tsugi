@@ -1,4 +1,4 @@
-fn main() {
+let main() {
   match (1, 2) {
     (a, a) => say(a),
   }

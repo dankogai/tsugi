@@ -1,7 +1,7 @@
 // The constants of `Float64`, reached with `::` by either of its names.
-fn area(r: F64): F64 { F64::pi * r * r }
+let area(r:F64):F64 { F64::pi * r * r }
 
-fn main() {
+let main() {
   say(F64::nan)
   say(F64::infinity)
   say(0.0 - Float64::infinity)

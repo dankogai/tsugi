@@ -1,2 +1,2 @@
 union Pair { .two(I64, I64) }
-fn main() { let x = match Pair.two(1, 2) { .two(a, a) => a } }
+let main() { let x = match Pair.two(1, 2) { .two(a, a) => a } }

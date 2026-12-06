@@ -1,9 +1,9 @@
-fn showInt(s: Bytes) {
+let showInt(s:Bytes) {
   print("[" ++ s ++ "] ")
   say(Int64::parse(s))
 }
 
-fn main() {
+let main() {
   print("no newline, ")
   print(42)
   print(" ")
@@ -86,6 +86,6 @@ fn main() {
   say(trimAll(["  a ", "b  "]))
 }
 
-fn trimAll(xs: [Bytes]): [Bytes] {
-  array(xs.count, fn(i) { xs[i].trim() })
+let trimAll(xs:[Bytes]):[Bytes] {
+  array(xs.count, { i in xs[i].trim() })
 }

@@ -1,1 +1,1 @@
-err_variadic_fn_array.tsugi:2:15: error: array element must be Int64, found [Int64]
+err_variadic_fn_array.tsugi:2:16: error: array element must be Int64, found [Int64]

@@ -1,0 +1,2 @@
+let f(x:I64):I64 { $0 }
+let main() { }

@@ -671,6 +671,9 @@ export function emit(program: Program, info: Info): string {
           const targs = e.targs!.map((t) => subst(t, w.env));
           return "(call " + fnRef(e.direct, targs, e.pos) + args + ")";
         }
+        case "callee":
+          // Inside a closure, `$` is the closure it was called through.
+          return "(local.get $%clo)";
         case "lambda": {
           if (ty.k !== "fn") throw new Error("lambda is not a function");
           const fnType = heapType(ty);

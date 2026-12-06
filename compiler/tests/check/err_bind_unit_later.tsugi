@@ -1,4 +1,4 @@
-fn main() {
-  let f = fn(x) { 1 }
+let main() {
+  let f = { x in 1 }
   f(say(1))
 }

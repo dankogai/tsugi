@@ -1,8 +1,8 @@
 // `+=` and its relatives, `if let`, and `??`.
-struct Counter { .n: I64 }
+struct Counter { .n:I64 }
 union Shape { .dot, .box(I64, I64) }
 
-fn main() {
+let main() {
   var x = 1
   x += 2
   x *= 5
@@ -41,7 +41,7 @@ fn main() {
   say(ages["bob"] ?? 0)
   say(ages["bob"] ?? ages["ann"] ?? 1)
   // The right side is only worked out when it is needed.
-  say(ages["ann"] ?? { say("not printed"); 0 })
-  let deep: I64?? = .some(nil)
+  say(ages["ann"] ?? { say("not printed"); 0 }())
+  let deep:I64?? = .some(nil)
   say((deep ?? .some(1)) ?? 2)
 }

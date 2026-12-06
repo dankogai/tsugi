@@ -1,2 +1,2 @@
 typealias Loop = [Loop]
-fn main() { }
+let main() { }

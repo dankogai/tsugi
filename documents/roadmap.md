@@ -47,8 +47,8 @@ golden tests there. What is left before stage0 can go:
 - Struct patterns in `match`, and `while let`.
 - Full exhaustiveness checking. Nested patterns currently need a catch-all
   arm.
-- Recursive lambdas.
-- Capturing a `var` in a lambda.
+- Capturing a `var` in a closure.
+- A local function that calls itself by its name; `$()` does it today.
 - Knowing that `while true { ... }` never falls through, so a function ending
   in one needs no dummy result.
 - Private declarations, nested module paths, and importing a name for bare

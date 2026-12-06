@@ -37,8 +37,8 @@ Bytes
 [Bytes: [Int64]]
 Int64?
 Pair<Bytes, Int64>
-fn(Int64): Int64
-fn(Bytes)
+(Int64):Int64
+(Bytes):Unit
 shapes.Point
 Pair<Bytes, Int64>
 Result<Unit, Bytes>
@@ -54,7 +54,7 @@ Bytes
 [Float64]
 Color?
 Pair<Bytes, Int64>
-fn([Int64]): Int64
+([Int64]):Int64
 Unit
 [Bool] and Tree
 [Bytes] of Bytes

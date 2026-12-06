@@ -1,0 +1,4 @@
+let main() {
+  let y:I64 = { 1 }
+  say(y)
+}

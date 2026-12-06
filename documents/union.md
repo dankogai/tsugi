@@ -10,7 +10,7 @@ union Shape {
   .empty,
 }
 
-fn area(s: Shape): I64 {
+let area(s:Shape):I64 {
   match s {
     .circle(r) => 3 * r * r,
     .rect(w, h) => w * h,
@@ -18,8 +18,8 @@ fn area(s: Shape): I64 {
   }
 }
 
-fn main() {
-  let s: Shape = .rect(3, 4)
+let main() {
+  let s:Shape = .rect(3, 4)
   say(area(s))
   say(area(.circle(2)))
   let t = Shape.empty
@@ -49,10 +49,10 @@ a field or a result; by the other side of `==`; by the other branch of an
 ```tsugi
 enum Color { .red, .green }
 
-fn name(c: Color): Bytes { if c == .red { "stop" } else { "go" } }
+let name(c:Color):Bytes { if c == .red { "stop" } else { "go" } }
 
-fn main() {
-  let a: Color = .red
+let main() {
+  let a:Color = .red
   let b = Color.green
   say(name(a))
   say(name(.green))
@@ -81,15 +81,15 @@ a choice when the union that is wanted has one of that name, and
 ```tsugi
 union State { .idle, .busy(I64) }
 
-struct Worker { .state: State, .jobs: I64 }
+struct Worker { .state:State, .jobs:I64 }
 
 extend Worker {
-  fn start(self) { .state = .busy(.jobs) }
-  fn stop(self) { .state = .idle }
-  fn isIdle(self): Bool { .state === .idle }
+  let .start() { .state = .busy(.jobs) }
+  let .stop() { .state = .idle }
+  let .isIdle():Bool { .state === .idle }
 }
 
-fn main() {
+let main() {
   let w = Worker(.idle, 3)
   w.start()
   say(w.isIdle())
@@ -117,7 +117,7 @@ union Expr {
   .mul(Expr, Expr),
 }
 
-fn eval(e: Expr): I64 {
+let eval(e:Expr):I64 {
   match e {
     .num(n) => n,
     .add(.num(0), x) => eval(x),
@@ -126,8 +126,8 @@ fn eval(e: Expr): I64 {
   }
 }
 
-fn main() {
-  let e: Expr = .add(.num(1), .mul(.num(2), .num(3)))
+let main() {
+  let e:Expr = .add(.num(1), .mul(.num(2), .num(3)))
   say(eval(e))
   if let .add(first, _) = e { say(eval(first)) }
 }
@@ -148,18 +148,18 @@ pattern names only the fields it wants.
 
 ```tsugi
 union Node {
-  .leaf(value: I64),
-  .call(name: Bytes, args: [Node], note: Bytes? = nil),
+  .leaf(value:I64),
+  .call(name:Bytes, args:[Node], note:Bytes? = nil),
 }
 
-fn describe(n: Node): Bytes {
+let describe(n:Node):Bytes {
   match n {
     .leaf(value: v) => v.text(),
     .call(name: f, args: a) => f ++ " with " ++ a.count.text(),
   }
 }
 
-fn main() {
+let main() {
   say(describe(.call(args: [.leaf(1)], name: "f")))
   say(describe(.call("g", [])))
 }
@@ -178,17 +178,17 @@ It is written without a dot, and holds no fields.
 ```tsugi
 union List<T> { .cons(T, List<T>), nil }
 
-fn length<T>(l: List<T>): I64 {
+let length<T>(l:List<T>):I64 {
   match l {
     .cons(_, rest) => 1 + length(rest),
     nil => 0,
   }
 }
 
-fn main() {
-  let l: List<I64> = .cons(1, .cons(2, nil))
+let main() {
+  let l:List<I64> = .cons(1, .cons(2, nil))
   say(length(l))
-  let none: List<Bytes> = nil
+  let none:List<Bytes> = nil
   say(length(none))
   say(length(List<I64>.nil))
 }
@@ -219,7 +219,7 @@ pattern never needs the name of a module.
 union Door { .open, .closed }
 union File { .open(Bytes), .missing }
 
-fn main() {
+let main() {
   let d = Door.open
   let f = File.open("notes.txt")
   match d {
@@ -248,8 +248,8 @@ fields.
 ```tsugi
 union Shape { .circle(I64), .square(I64) }
 
-extend Shape: Printable {
-  fn text(self): Bytes {
+extend Shape:Printable {
+  let .text():Bytes {
     match self {
       .circle(r) => "circle of " ++ r.text(),
       .square(s) => "square of " ++ s.text(),
@@ -258,7 +258,7 @@ extend Shape: Printable {
 }
 
 extend Shape {
-  fn grown(self): Shape {
+  let .grown():Shape {
     match self {
       .circle(r) => .circle(r + 1),
       .square(s) => .square(s + 1),
@@ -266,7 +266,7 @@ extend Shape {
   }
 }
 
-fn main() {
+let main() {
   say(Shape.circle(1).grown())
   say([Shape.square(2), .circle(3)])
 }

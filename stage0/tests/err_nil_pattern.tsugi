@@ -1,4 +1,4 @@
-fn main() {
+let main() {
   match 1 {
     nil => say("no"),
     _ => say("yes"),

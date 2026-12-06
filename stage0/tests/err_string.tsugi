@@ -1,7 +1,7 @@
-fn greet(name: String) {
+let greet(name:String) {
   say(name);
 }
 
-fn main() {
+let main() {
   greet("x");
 }

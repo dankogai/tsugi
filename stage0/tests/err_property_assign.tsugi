@@ -1,6 +1,6 @@
-struct P { .x: I64 }
-extend P { let .double: I64 { .x * 2 } }
-fn main() {
+struct P { .x:I64 }
+extend P { let .double:I64 { .x * 2 } }
+let main() {
   let p = P(1)
   p.double = 4
 }

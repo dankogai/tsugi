@@ -1,0 +1,1 @@
+err_fn_old.tsugi:1:1: error: there is no `fn`: a function is declared with `let`, `let name(x:T):R { ... }`, and written as a value in braces, `{ x in ... }`

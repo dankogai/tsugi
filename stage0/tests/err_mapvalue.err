@@ -1,1 +1,1 @@
-err_mapvalue.tsugi:1:40: error: assigned value must be Int64, found Bytes
+err_mapvalue.tsugi:1:41: error: assigned value must be Int64, found Bytes

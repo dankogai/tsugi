@@ -1,1 +1,1 @@
-fn main() { let f: fn(I64): I64 = fn(x: Bool): I64 { 1 } }
+let main() { let f:(I64):I64 = { (x:Bool):I64 in 1 } }

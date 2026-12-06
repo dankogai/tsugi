@@ -4,7 +4,7 @@
 type `V`.
 
 ```tsugi
-fn main() {
+let main() {
   let ages = ["ada": 36, "bob": 41]
   ages["cy"] = 29
   ages["ada"] = 37
@@ -19,7 +19,7 @@ fn main() {
   say(ages.remove("bob"))
   say(ages.keys())
   say(ages.values())
-  let empty: [I64: Bool] = [:]
+  let empty:[I64: Bool] = [:]
   say(empty.count)
 }
 ```
@@ -65,7 +65,7 @@ false
 A map is not looped over directly: use `m.keys()` or `m.values()`.
 
 ```tsugi
-fn main() {
+let main() {
   let stock = ["apples": 3, "pears": 0, "plums": 12]
   for name in stock.keys() {
     let n = stock[name] ?? 0
@@ -88,8 +88,8 @@ Both are new arrays, so the map can be changed inside the loop.
 ## Counting things
 
 ```tsugi
-fn main() {
-  let counts: [Bytes: I64] = [:]
+let main() {
+  let counts:[Bytes: I64] = [:]
   for word in "the cat and the hat and the bat".split(" ") {
     counts[word] = (counts[word] ?? 0) + 1
   }
@@ -106,7 +106,7 @@ fn main() {
 A key type must implement two standard traits, `Hashable` and `Equatable`:
 
 ```
-trait Hashable { let .hashValue: I64 }
+trait Hashable { let .hashValue:I64 }
 ```
 
 `Int64`, `Bool` and `Bytes` do, `[T]` when `T` does, and a tuple when all
@@ -114,17 +114,17 @@ its members do. The floats do not. A type of your own can, by giving
 itself the [property](reference.md#properties) `hashValue`:
 
 ```tsugi
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
-extend Point: Equatable {
-  fn equals(self, b: Point): Bool { .x == b.x && .y == b.y }
+extend Point:Equatable {
+  let .equals(b:Point):Bool { .x == b.x && .y == b.y }
 }
 
-extend Point: Hashable {
-  let .hashValue: I64 { .x * 31 + .y }
+extend Point:Hashable {
+  let .hashValue:I64 { .x * 31 + .y }
 }
 
-fn main() {
+let main() {
   let names = [Point(0, 0): "origin"]
   names[Point(1, 0)] = "east"
   say(names[Point(0, 0)])

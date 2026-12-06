@@ -1,1 +1,1 @@
-fn main() { Counter::n += 1 }
+let main() { Counter::n += 1 }

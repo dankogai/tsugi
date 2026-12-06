@@ -2,7 +2,7 @@
 // type, which is the same whatever name it was asked by.
 import shapes
 
-struct Pair<A, B> { .first: A, .second: B }
+struct Pair<A, B> { .first:A, .second:B }
 
 union Tree { .leaf, .node(Tree, I64, Tree) }
 
@@ -14,8 +14,8 @@ typealias Counts = [Count]
 typealias Index = [Text: Counts]
 typealias Maybe = Count?
 typealias Entry = Pair<Text, Count>
-typealias Step = fn(Count): Count
-typealias Check = fn(Text)
+typealias Step = (Count):Count
+typealias Check = (Text):Unit
 typealias Dot = shapes.Point
 typealias Same = Entry
 typealias Outcome = Result<Unit, Text>
@@ -29,66 +29,66 @@ typealias Table<K, V> = [K: [V]]
 typealias Duo<A, B> = Pair<A, B>
 typealias Swapped<A, B> = Pair<B, A>
 typealias Try<T> = Result<T, Text>
-typealias Maker<T> = fn(): T
+typealias Maker<T> = ():T
 typealias Same2<T> = T
 typealias Fixed<T> = I64
 typealias Nest<T> = Pairs<Named<T>>
 
 // An alias is the type itself: what is declared by one name is used by
 // the other.
-fn total(xs: Counts): Count {
-  var sum: I64 = 0
+let total(xs:Counts):Count {
+  var sum:I64 = 0
   for x in xs { sum += x }
   sum
 }
 
-fn twice(f: Step, n: Count): I64 { f(f(n)) }
+let twice(f:Step, n:Count):I64 { f(f(n)) }
 
-fn nameOf<T>(x: T): Bytes { T.name }
+let nameOf<T>(x:T):Bytes { T.name }
 
-fn names<A, B>(p: Pair<A, B>): Text { A.name ++ " and " ++ B.name }
+let names<A, B>(p:Pair<A, B>):Text { A.name ++ " and " ++ B.name }
 
-fn elements<T>(xs: [T]): Bytes { [T].name ++ " of " ++ T.name }
+let elements<T>(xs:[T]):Bytes { [T].name ++ " of " ++ T.name }
 
 // An extension by another name is one for the type.
 extend Hue {
-  fn warm(self): Bool { self == .red }
+  let .warm():Bool { self == .red }
 }
 
-extend Duo<A: Printable, B: Printable>: Printable {
-  fn text(self): Bytes { .first.text() ++ "=" ++ .second.text() }
+extend Duo<A:Printable, B:Printable>:Printable {
+  let .text():Bytes { .first.text() ++ "=" ++ .second.text() }
 }
 
-fn halves(n: Count): Try<Count> {
+let halves(n:Count):Try<Count> {
   if n % 2 == 0 { .ok(n / 2) } else { .err("odd") }
 }
 
-fn quarter(n: Count): Try<Count> { halves(try halves(n)) }
+let quarter(n:Count):Try<Count> { halves(try halves(n)) }
 
-fn firsts<T>(ps: Pairs<T>): [T] {
-  let out: [T] = []
+let firsts<T>(ps:Pairs<T>):[T] {
+  let out:[T] = []
   for p in ps { out.push(p.first) }
   out
 }
 
-fn make<T>(f: Maker<T>): Same2<T> { f() }
+let make<T>(f:Maker<T>):Same2<T> { f() }
 
 
 extend Pair<A, B> {
-  fn kind(self): Bytes { Self.name }
+  let .kind():Bytes { Self.name }
 }
 
 typealias PairsOfInt = Pairs<I64>
 typealias Tries = Try<[Bytes]>
 
-fn main() {
-  let n: Count = 3
-  let xs: Counts = [1, 2, n]
+let main() {
+  let n:Count = 3
+  let xs:Counts = [1, 2, n]
   say(total(xs))
-  say(twice(fn(k) { k * 2 }, n))
-  let index: Index = ["a": xs]
+  say(twice({ k in k * 2 }, n))
+  let index:Index = ["a": xs]
   say(index)
-  let e: Entry = Pair { first: "k", second: 7 }
+  let e:Entry = Pair { first: "k", second: 7 }
   say(e)
   // A struct is made, and the functions of a type are found, by any of
   // its names.
@@ -98,26 +98,26 @@ fn main() {
   say(d.x + d.y)
   say(Dot::origin().x)
   say(Count::parse("42"))
-  let path: shapes.Path = [d, shapes.Point::origin()]
+  let path:shapes.Path = [d, shapes.Point::origin()]
   say(path.count)
 
   say(Color.green.warm())
 
   // Aliases with type parameters.
-  let ps: Pairs<I64> = [Pair { first: 1, second: 2 }]
+  let ps:Pairs<I64> = [Pair { first: 1, second: 2 }]
   say(firsts(ps))
-  let named: Named<Bool> = Named { first: "yes", second: true }
+  let named:Named<Bool> = Named { first: "yes", second: true }
   say(named)
   let swapped = Swapped { first: 1.5, second: "b" }
   say(swapped)
-  let table: Table<Bytes, I64> = ["a": [1, 2]]
+  let table:Table<Bytes, I64> = ["a": [1, 2]]
   say(table)
   say(quarter(12))
   say(quarter(6))
-  say(make(fn() { "made" }))
-  let k: Fixed<Bytes> = 5
+  say(make({ "made" }))
+  let k:Fixed<Bytes> = 5
   say(k + 1)
-  let nest: Nest<I64> = [Pair {
+  let nest:Nest<I64> = [Pair {
     first: Named { first: "a", second: 1 },
     second: Pair { first: "b", second: 2 },
   }]
@@ -178,4 +178,4 @@ fn main() {
   say(I64.name.count)
 }
 
-struct Labelled { .name: Bytes }
+struct Labelled { .name:Bytes }

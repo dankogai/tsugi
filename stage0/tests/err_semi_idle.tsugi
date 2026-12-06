@@ -1,4 +1,4 @@
-fn main() {
+let main() {
   let a = 1
   let b = a
   (a + b).text()

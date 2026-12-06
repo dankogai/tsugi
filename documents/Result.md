@@ -13,11 +13,11 @@ also says why, with an `E` of the program's choosing: a message, an `enum`
 of what can go wrong, or a struct with the details.
 
 ```tsugi
-fn divide(a: I64, b: I64): Result<I64, Bytes> {
+let divide(a:I64, b:I64):Result<I64, Bytes> {
   if b == 0 { .err("division by zero") } else { .ok(a / b) }
 }
 
-fn main() {
+let main() {
   say(divide(7, 2))
   say(divide(7, 0))
   match divide(9, 3) {
@@ -51,22 +51,22 @@ In a function that itself returns a `Result`, `try e` is the `x` of an
 ```tsugi
 enum Problem { .empty, .notANumber, .tooBig }
 
-fn read(s: Bytes): Result<I64, Problem> {
+let read(s:Bytes):Result<I64, Problem> {
   if s.count == 0 { return .err(.empty) }
   if let n = Int64::parse(s) { .ok(n) } else { .err(.notANumber) }
 }
 
-fn small(s: Bytes): Result<I64, Problem> {
+let small(s:Bytes):Result<I64, Problem> {
   let n = try read(s)
   if n > 100 { return .err(.tooBig) }
   .ok(n)
 }
 
-fn sum(a: Bytes, b: Bytes): Result<I64, Problem> {
+let sum(a:Bytes, b:Bytes):Result<I64, Problem> {
   .ok(try small(a) + try small(b))
 }
 
-fn main() {
+let main() {
   say(sum("40", "2"))
   say(sum("40", "two"))
   say(sum("", "2"))
@@ -94,18 +94,18 @@ What may fail but has nothing to give back returns `Result<Unit, E>`, and
 succeeds with `.ok(())`. As a statement, `try` keeps nothing of a success.
 
 ```tsugi
-fn check(n: I64): Result<Unit, Bytes> {
+let check(n:I64):Result<Unit, Bytes> {
   if n < 0 { return .err("negative") }
   .ok(())
 }
 
-fn both(a: I64, b: I64): Result<Unit, Bytes> {
+let both(a:I64, b:I64):Result<Unit, Bytes> {
   try check(a)
   try check(b)
   .ok(())
 }
 
-fn main() {
+let main() {
   say(both(1, 2))
   say(both(1, -2))
 }

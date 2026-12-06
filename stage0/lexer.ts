@@ -205,6 +205,15 @@ export function lex(src: string, file?: string): Tok[] {
       advance(j - i);
       continue;
     }
+    if (c === "$") {
+      // `$0`, `$1`: the parameters of a closure that names none. `$` alone
+      // is the function it is written in.
+      let j = i + 1;
+      while (j < src.length && isDigit(src[j])) j++;
+      toks.push({ k: "lower", text: src.slice(i, j), pos });
+      advance(j - i);
+      continue;
+    }
     if (isLower(c) || isUpper(c)) {
       let j = i;
       while (j < src.length && isIdent(src[j])) j++;

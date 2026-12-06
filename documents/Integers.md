@@ -10,7 +10,7 @@ always stated.
 ## Arithmetic
 
 ```tsugi
-fn main() {
+let main() {
   say(7 / 2)
   say(-7 / 2)
   say(7 % 2)
@@ -44,7 +44,7 @@ fn main() {
 ## Bits
 
 ```tsugi
-fn main() {
+let main() {
   say(0xf0 & 0x3c)
   say(0xf0 | 0x0f)
   say(0xff ^ 0x0f)
@@ -73,7 +73,7 @@ true
 ## Comparing, counting and matching
 
 ```tsugi
-fn kind(n: I64): Bytes {
+let kind(n:I64):Bytes {
   match n {
     0 => "none",
     1 => "one",
@@ -82,7 +82,7 @@ fn kind(n: I64): Bytes {
   }
 }
 
-fn main() {
+let main() {
   say(3 < 5)
   say(3 == 3 && 3 !== 4)
   var total = 0
@@ -117,7 +117,7 @@ many
 ## To and from other types
 
 ```tsugi
-fn main() {
+let main() {
   let n = 42
   say(n.text() ++ "!")
   say(F64(n) / 5.0)

@@ -1,0 +1,439 @@
+# Function
+
+A function is a value, so `let` declares it, as it declares every other
+value. Its type is written `(A, B):R`: what it takes, a colon, and what it
+returns.
+
+```tsugi
+let add(a:I64, b:I64):I64 { a + b }
+
+let greet(name:Bytes) { say("hello, " ++ name) }
+
+let main() {
+  say(add(1, 2))
+  greet("tsugi")
+  let f = add
+  say(f(3, 4))
+  say(typeOf(add))
+}
+
+let typeOf<T>(x:T):Bytes { T.name }
+```
+
+```text
+3
+hello, tsugi
+7
+(Int64, Int64):Int64
+```
+
+- Parameters always have types. The result's type follows the parameters;
+  without one the function returns nothing, which is the type `Unit`.
+- The value of the body's last expression is the result, or whatever a
+  `return` hands back earlier.
+- A program starts at `let main() { ... }`.
+
+## Closures
+
+A function without a name is written in braces. It is the same thing: the
+declaration above is the short way to write a name, a type and a closure.
+
+```tsugi
+let add(a:I64, b:I64):I64 { a + b }
+let plus:(I64, I64):I64 = { a, b in a + b }
+let sum = { (a:I64, b:I64):I64 in a + b }
+let total:(I64, I64):I64 = { $0 + $1 }
+
+let main() {
+  say(add(1, 2))
+  say(plus(1, 2))
+  say(sum(1, 2))
+  say(total(1, 2))
+}
+```
+
+```text
+3
+3
+3
+3
+```
+
+| Written                      | Is a function                                    |
+| ---------------------------- | ------------------------------------------------ |
+| `{ x, y in body }`           | of `x` and `y`, their types from where it stands |
+| `{ (x:T, y:U):R in body }`   | of `x` and `y`, with the types stated            |
+| `{ (x, y) in body }`         | the first again: any of the types may be left out |
+| `{ body }`                   | of `$0`, `$1`..., as many as `body` uses         |
+| `{ () in body }`             | of nothing, said outright                        |
+
+Types that are not written come from where the closure is used: the type
+of the variable it is given to, the parameter it is passed for, or what is
+done with it.
+
+```tsugi
+let apply(f:(I64):I64, x:I64):I64 { f(x) }
+
+let each(xs:[I64], f:(I64):Unit) {
+  for x in xs { f(x) }
+}
+
+let main() {
+  say(apply({ x in x * 2 }, 21))
+  say(apply({ $0 + 1 }, 41))
+  each([1, 2], { say($0 * 10) })
+  each([3], { x in
+    let y = x * x
+    say(y)
+  })
+  say(array(4, { $0 * $0 }))
+}
+```
+
+```text
+42
+42
+10
+20
+9
+[0, 1, 4, 9]
+```
+
+## `$0`, `$1`, and `$`
+
+In a closure that names no parameters they are `$0`, `$1` and so on. It
+takes as many as the highest one it uses, or as many as are wanted of it
+if that is more, so parameters at the end can simply be ignored.
+
+`$` alone is the function it is written in, and `$(...)` calls it. That
+is how a function with no name calls itself, as `arguments.callee` did in
+JavaScript, and a declared function may do the same.
+
+```tsugi
+let fib(n:I64):I64 { if n < 2 { n } else { $(n - 1) + $(n - 2) } }
+
+let main() {
+  let second:(I64, I64):I64 = { $1 }
+  let seven:(I64, I64):I64 = { 7 }
+  say(second(1, 2))
+  say(seven(1, 2))
+
+  let factorial:(I64):I64 = { if $0 < 2 { 1 } else { $0 * $($0 - 1) } }
+  say(factorial(10))
+  say(fib(20))
+
+  let gcd:(I64, I64):I64 = { a, b in if b == 0 { a } else { $(b, a % b) } }
+  say(gcd(48, 18))
+}
+```
+
+```text
+2
+7
+3628800
+6765
+6
+```
+
+- `$0` belongs to the innermost closure, which must be one that names no
+  parameters; it cannot be used in a declared function.
+- `$` is the innermost closure, or else the declared function. In a
+  function of a type, `$(...)` is called on the same `self`.
+- A closure has no other way to call itself: the variable it is being
+  given to is not yet in scope inside it.
+
+## Function types
+
+| Written          | Is the type of a function                          |
+| ---------------- | -------------------------------------------------- |
+| `(A, B):R`       | from an `A` and a `B` to an `R`                    |
+| `(A):Unit`       | from an `A`, returning nothing                     |
+| `():R`           | from nothing to an `R`                             |
+| `(A):(B):R`      | from an `A` to a function from a `B` to an `R`     |
+| `(A):R?`         | from an `A` to an optional `R`                     |
+| `((A):R)?`       | that may be missing                                |
+| `[((A):R)]`      | in an array: parentheses keep the colon its own    |
+
+```tsugi
+let adder(n:I64):(I64):I64 { { $0 + n } }
+
+let compose(f:(I64):I64, g:(I64):I64):(I64):I64 { { x in g(f(x)) } }
+
+let main() {
+  let add2 = adder(2)
+  let steps:[((I64):I64)] = [add2, { $0 * 10 }, adder(-1)]
+  var x = 1
+  for step in steps { x = step(x) }
+  say(x)
+  say(compose(add2, add2)(0))
+  say(adder(1)(1))
+
+  let maybe:((I64):I64)? = .some(add2)
+  if let f = maybe { say(f(40)) }
+  say(typeOf(steps))
+}
+
+let typeOf<T>(x:T):Bytes { T.name }
+```
+
+```text
+29
+4
+2
+42
+[((Int64):Int64)]
+```
+
+Inside brackets the first colon is a map's, so `[(A):R]` is the map
+`[A: R]`; an array of functions takes the extra parentheses. The
+parameters of a function type have no names.
+
+## A name is the function
+
+`f` is a function and `f()` is what it returns, for every function there
+is. A function of a type is a value under its full name, and after a
+value its name is the function with that value already in hand.
+
+```tsugi
+struct Counter { .n:I64 = 0 }
+
+let Counter.bump(by:I64):I64 {
+  .n += by
+  .n
+}
+
+let main() {
+  let show:(Bytes):Unit = say
+  show("say is a value")
+
+  let c = Counter()
+  let bump = c.bump                 // the `bump` of this counter
+  bump(5)
+  say(bump(1))
+
+  let general = Counter::bump       // takes the counter first
+  say(general(c, 10))
+
+  let trim = Bytes::trim
+  say(trim("  x  "))
+}
+```
+
+```text
+say is a value
+6
+16
+x
+```
+
+## What a closure can use
+
+A closure may use the parameters and `let` variables around it. It copies
+them when it is made, so a `var` cannot be used inside one: copy it into a
+`let` first. A top-level variable is not copied. There is one of it, and a
+closure reads and assigns it like any other function.
+
+```tsugi
+var calls = 0
+
+let counted(f:(I64):I64):(I64):I64 {
+  { x in
+    calls += 1
+    f(x)
+  }
+}
+
+let main() {
+  var base = 10
+  let now = base
+  let addBase:(I64):I64 = { $0 + now }
+  base = 20
+  say(addBase(1))
+
+  let double = counted({ $0 * 2 })
+  say(double(double(3)))
+  say(calls)
+}
+```
+
+```text
+11
+12
+2
+```
+
+`return` in a closure leaves the closure, not the function around it.
+
+## `var`
+
+`var` in place of `let` makes a variable that holds a function and can be
+given another one of the same type later, at the top of a file or in a
+body.
+
+```tsugi
+var report(what:Bytes) { say("note: " ++ what) }
+
+let main() {
+  report("starting")
+  report = { warn("error: " ++ $0) }
+  report("this goes to standard error")
+
+  var step(x:I64):I64 { x + 1 }
+  say(step(1))
+  step = { $0 * 100 }
+  say(step(1))
+}
+```
+
+```text
+note: starting
+2
+100
+```
+
+## What only a declaration can do
+
+A closure's type has no room for type parameters, so a generic function
+is declared, at the top of a file. So is one whose last parameter is
+variadic.
+
+```tsugi
+let first<T>(xs:[T], other:T):T {
+  if xs.count > 0 { xs[0] } else { other }
+}
+
+let sum(xs:I64...):I64 {
+  var total = 0
+  for x in xs { total += x }
+  total
+}
+
+let main() {
+  say(first(["a", "b"], "none"))
+  say(first([], 0))
+  say(sum())
+  say(sum(1, 2, 3))
+  let pick:([Bytes], Bytes):Bytes = first
+  say(pick([], "empty"))
+}
+```
+
+```text
+a
+0
+0
+6
+empty
+```
+
+A generic function is still a value: where it is used, it is the function
+at the types wanted there.
+
+## Functions of a type
+
+A type is given a function by writing the type before the name. With a
+dot the function is called on a value, which is `self` in its body; with
+`::` it belongs to the type itself. Properties and variables are given
+the same way, and `extend` holds several at once.
+
+```tsugi
+struct Point { .x:I64, .y:I64 }
+
+let Point.plus(other:Point):Point { Point(.x + other.x, .y + other.y) }
+let Point::diagonal(n:I64):Point { Point(n, n) }
+let Point.norm:I64 { .x * .x + .y * .y }
+let Point::origin = Point(0, 0)
+
+let Bytes.shout():Bytes { self ++ "!" }
+let Int64.isEven:Bool { self % 2 == 0 }
+
+extend Point {
+  let .scaled(k:I64):Point { Point(.x * k, .y * k) }
+  let ::unit():Point { Point(1, 1) }
+}
+
+let main() {
+  let p = Point::diagonal(2).plus(Point::unit())
+  say(p.norm)
+  say(p.scaled(2).x)
+  say(Point::origin.norm)
+  say("hey".shout())
+  say((4).isEven)
+}
+```
+
+```text
+18
+6
+0
+hey!
+true
+```
+
+| Written                              | Gives the type                         |
+| ------------------------------------ | -------------------------------------- |
+| `let Type.name(a:A):R { ... }`       | a function called on a value           |
+| `let Type::name(a:A):R { ... }`      | a function of the type                 |
+| `let Type.name:R { ... }`            | a property that is read                |
+| `var Type.name:R { get { } set { } }` | a property that is read and assigned  |
+| `let Type::name = value`             | a variable of the type; `var` likewise |
+| `let Type<T:Bound>.name ...`         | any of them, for a generic type        |
+
+- `self` is never written among the parameters: the dot says it is there.
+- A function of a type is declared with `let`. Which function a call
+  means is settled when the program is compiled, so there is no `var`
+  one.
+- `extend Type:Trait { ... }` is still how a type keeps a
+  [trait](trait.md)'s promise.
+
+See [struct.md](struct.md) for more, and [trait.md](trait.md).
+
+## Braces as a value
+
+Braces are always a function. To use a few statements as a value, call
+the function on the spot.
+
+```tsugi
+let main() {
+  let n = 7
+  let cube = {
+    let square = n * n
+    square * n
+  }()
+  say(cube)
+
+  let size = match n {
+    0 => "none",
+    7 => {
+      say("lucky")
+      "seven"
+    }
+    _ => "some",
+  }
+  say(size)
+}
+```
+
+```text
+343
+lucky
+seven
+```
+
+After the `=>` of a `match`, braces hold the statements of the arm, and
+are a function only if they name parameters, `=> { x in ... }`. The
+bodies of `if`, `else`, `while` and `for` are not functions either.
+
+## What functions do not have
+
+- No `fn`: `let` declares, braces make.
+- No default values for parameters, and no names for arguments at a call:
+  `add(1, 2)`, never `add(a: 1, b: 2)`.
+- No overloading: one function of each name in a module, and one of each
+  name on a type.
+- No type parameters on a closure, and none written at a call:
+  `first(xs, 0)`, never `first<I64>(xs, 0)`.
+- A local function cannot call itself by its name; `$(...)` does that.
+
+The rules are stated in full in the
+[reference](reference.md#function-values).

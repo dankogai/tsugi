@@ -1,1 +1,1 @@
-err_self_dot.tsugi:1:17: error: cannot tell which type `.x` is of here: write `Type.x`
+err_self_dot.tsugi:1:18: error: cannot tell which type `.x` is of here: write `Type.x`

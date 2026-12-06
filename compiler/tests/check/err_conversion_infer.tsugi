@@ -1,1 +1,1 @@
-fn main() { let f = fn(x) { F64(x) } }
+let main() { let f = { x in F64(x) } }

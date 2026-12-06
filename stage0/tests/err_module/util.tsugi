@@ -1,6 +1,6 @@
-struct Wrap { .value: I64 }
+struct Wrap { .value:I64 }
 
-fn twice(n: I64): I64 {
+let twice(n:I64):I64 {
   let w = Wrap { value: n };
   w.valu + w.value
 }

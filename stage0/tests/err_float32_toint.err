@@ -1,1 +1,1 @@
-err_float32_toint.tsugi:1:21: error: argument 1 of `I64` must be Float64 or Float32, found Int64
+err_float32_toint.tsugi:1:22: error: argument 1 of `I64` must be Float64 or Float32, found Int64

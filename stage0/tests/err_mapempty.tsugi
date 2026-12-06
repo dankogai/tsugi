@@ -1,1 +1,1 @@
-fn main() { let m = [:]; }
+let main() { let m = [:]; }

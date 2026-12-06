@@ -1,5 +1,5 @@
 enum Signal { .red, .green }
-extend Signal: Printable {
-  fn text(self): Bytes { "light" }
+extend Signal:Printable {
+  let .text():Bytes { "light" }
 }
-fn main() {}
+let main() {}

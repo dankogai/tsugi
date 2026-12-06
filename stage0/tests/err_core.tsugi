@@ -1,5 +1,5 @@
 import core;
 
-fn main() {
+let main() {
   say(core.decimal(0));
 }

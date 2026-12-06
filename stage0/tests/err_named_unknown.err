@@ -1,1 +1,1 @@
-err_named_unknown.tsugi:2:21: error: `.box` has no field `d`
+err_named_unknown.tsugi:2:22: error: `.box` has no field `d`

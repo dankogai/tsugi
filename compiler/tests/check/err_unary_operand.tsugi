@@ -1,1 +1,1 @@
-fn main() { let x = -true }
+let main() { let x = -true }

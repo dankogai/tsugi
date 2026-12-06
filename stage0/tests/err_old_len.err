@@ -1,1 +1,1 @@
-err_old_len.tsugi:1:17: error: unknown function `len`
+err_old_len.tsugi:1:18: error: unknown function `len`

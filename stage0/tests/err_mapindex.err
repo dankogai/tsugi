@@ -1,1 +1,1 @@
-err_mapindex.tsugi:1:37: error: map key must be Bytes, found Int64
+err_mapindex.tsugi:1:38: error: map key must be Bytes, found Int64

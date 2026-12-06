@@ -1,2 +1,2 @@
 typealias Me = Self
-fn main() { }
+let main() { }

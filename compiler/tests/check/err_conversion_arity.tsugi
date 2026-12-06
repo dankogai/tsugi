@@ -1,1 +1,1 @@
-fn main() { let x = F64() }
+let main() { let x = F64() }

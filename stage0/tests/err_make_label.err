@@ -1,1 +1,1 @@
-err_make_label.tsugi:2:36: error: `Point` has no field `z`
+err_make_label.tsugi:2:37: error: `Point` has no field `z`

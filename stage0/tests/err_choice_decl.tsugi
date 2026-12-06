@@ -1,2 +1,2 @@
 union Shape { Dot, Line(I64) }
-fn main() {}
+let main() {}

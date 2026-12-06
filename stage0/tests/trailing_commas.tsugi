@@ -1,17 +1,17 @@
 // A comma may follow the last item of anything written as a list.
-struct Pair<A, B,> { .first: A, .second: B, }
+struct Pair<A, B,> { .first:A, .second:B, }
 union Shape { .dot, .box(I64, I64,), }
 
-fn add(a: I64, b: I64,): I64 { a + b }
+let add(a:I64, b:I64,):I64 { a + b }
 
-fn first<A, B,>(p: Pair<A, B,>,): A { p.first }
+let first<A, B,>(p:Pair<A, B,>,):A { p.first }
 
-fn main() {
+let main() {
   let xs = [0, 1, 2,]
-  let m: [Bytes: I64] = ["a": 1, "b": 2,]
+  let m:[Bytes: I64] = ["a": 1, "b": 2,]
   let p = Pair { first: 1, second: "x", }
-  let f = fn(a, b,) { a + b }
-  let g: fn(I64, I64,): I64 = f
+  let f = { (a, b,) in a + b }
+  let g:(I64, I64,):I64 = f
   say(xs)
   say(m.count)
   say(first(p,))

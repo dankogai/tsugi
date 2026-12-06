@@ -1,1 +1,1 @@
-err_nil_type.tsugi:2:16: error: `x` is declared Int64 but initialized with Nil
+err_nil_type.tsugi:2:15: error: `x` is declared Int64 but initialized with Nil

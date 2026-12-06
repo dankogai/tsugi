@@ -1,1 +1,1 @@
-fn main() { say(3.sign) }
+let main() { say(3.sign) }

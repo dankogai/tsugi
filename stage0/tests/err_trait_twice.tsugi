@@ -1,4 +1,4 @@
-trait Named { fn name(self): Bytes; }
-extend I64: Named { fn name(self): Bytes { "a" } }
-extend Int64: Named { fn name(self): Bytes { "b" } }
-fn main() { }
+trait Named { let .name():Bytes; }
+extend I64:Named { let .name():Bytes { "a" } }
+extend Int64:Named { let .name():Bytes { "b" } }
+let main() { }

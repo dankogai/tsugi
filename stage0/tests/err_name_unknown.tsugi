@@ -1,1 +1,1 @@
-fn main() { say(Nope.name) }
+let main() { say(Nope.name) }

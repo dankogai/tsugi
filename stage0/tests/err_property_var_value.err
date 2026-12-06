@@ -1,1 +1,1 @@
-err_property_var_value.tsugi:4:29: error: expected `{`, found `=`
+err_property_var_value.tsugi:4:28: error: expected `{`, found `=`

@@ -1,23 +1,23 @@
 import store
 
 let limit = 3
-let names: [Bytes] = ["zero", "one", "two"]
+let names:[Bytes] = ["zero", "one", "two"]
 let table = ["a": 1, "b": 2]
-let twice = fn(x: I64): I64 { x * 2 }
+let twice = { (x:I64):I64 in x * 2 }
 let big = limit * 1000 + store.base
 var count = 0
-var log: [Bytes] = []
+var log:[Bytes] = []
 
-fn next(): I64 {
+let next():I64 {
   count = count + 1
   count
 }
 
-fn note(s: Bytes) {
+let note(s:Bytes) {
   log.push(s)
 }
 
-fn main() {
+let main() {
   say(limit)
   say(names[2])
   say(table["b"])
@@ -27,7 +27,7 @@ fn main() {
   next()
   say(next())
   // A top-level `var` can be used inside a function value.
-  let bump = fn() { count = count + 10 }
+  let bump = { count = count + 10 }
   bump()
   say(count)
   note("x")
@@ -46,4 +46,4 @@ fn main() {
   say(store.on)
 }
 
-let early = { say("main early"); store.second + 1 }
+let early = { say("main early"); store.second + 1 }()

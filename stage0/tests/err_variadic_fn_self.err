@@ -1,1 +1,1 @@
-err_variadic_fn_self.tsugi:3:13: error: `add` takes 1 or more argument(s), found 0
+err_variadic_fn_self.tsugi:3:14: error: `add` takes 1 or more argument(s), found 0

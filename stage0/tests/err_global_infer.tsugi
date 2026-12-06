@@ -1,2 +1,2 @@
 let xs = [];
-fn main() {}
+let main() {}

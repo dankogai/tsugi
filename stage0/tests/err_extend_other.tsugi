@@ -1,0 +1,3 @@
+struct P { .x:I64 }
+extend P { say(1) }
+let main() { }

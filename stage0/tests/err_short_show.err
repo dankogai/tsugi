@@ -1,1 +1,1 @@
-err_short_show.tsugi:3:28: error: `x` is declared [[Bytes: Int64?]] but initialized with (fn(Int64): Int64)?
+err_short_show.tsugi:3:27: error: `x` is declared [[Bytes: Int64?]] but initialized with ((Int64):Int64)?

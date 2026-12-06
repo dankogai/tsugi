@@ -2,23 +2,23 @@
 
 import list
 
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
 union Shape {
   .dot(Point),
   .rect(Point, Point),
 }
 
-fn square(n: I64): I64 { n * n }
+let square(n:I64):I64 { n * n }
 
-fn area(s: Shape): I64 {
+let area(s:Shape):I64 {
   match s {
     .dot(_) => 0,
     .rect(a, b) => (b.x - a.x) * (b.y - a.y),
   }
 }
 
-fn grow(s: Shape, by: I64): Shape {
+let grow(s:Shape, by:I64):Shape {
   match s {
     .dot(p) => .dot(p),
     .rect(a, b) => .rect(a, Point { x: b.x + by, y: b.y + by }),
@@ -26,12 +26,12 @@ fn grow(s: Shape, by: I64): Shape {
 }
 
 // Unqualified names mean this module's own.
-fn originArea(): I64 {
+let originArea():I64 {
   let shapes = list.List.cons(Shape.dot(Point { x: 0, y: 0 }), nil)
   list.sum(list.map(shapes, area)) + list.length(shapes)
 }
 
 // Not the program's entry point: only the main file's `main` is.
-fn main() {
+let main() {
   say("never printed")
 }

@@ -4,7 +4,7 @@
 its end.
 
 ```tsugi
-fn main() {
+let main() {
   let xs = [10, 20, 30]
   say(xs)
   say(xs.count)
@@ -15,9 +15,9 @@ fn main() {
   say(xs.pop())
   say(xs.slice(1, 3))
   say(xs ++ [1, 2])
-  let squares = array(5, fn(i) { i * i })
+  let squares = array(5, { i in i * i })
   say(squares)
-  let none: [Bytes] = []
+  let none:[Bytes] = []
   say(none.count)
 }
 ```
@@ -57,7 +57,7 @@ fn main() {
 ## Loops
 
 ```tsugi
-fn main() {
+let main() {
   let names = ["ada", "bob"]
   for name in names { say(name) }
   for i in 0 ..< names.count { say(i.text() ++ ": " ++ names[i]) }
@@ -87,9 +87,9 @@ so items pushed during the loop are visited too.
 ## A reference
 
 ```tsugi
-fn fill(xs: [I64]) { xs.push(99) }
+let fill(xs:[I64]) { xs.push(99) }
 
-fn main() {
+let main() {
   let a = [1, 2]
   let b = a
   fill(b)
@@ -119,7 +119,7 @@ the very same array.
 ## Comparing and printing
 
 ```tsugi
-fn main() {
+let main() {
   say([1, 2] == [1, 2])
   say([1, 2] < [1, 3])
   say([1, 2] < [1, 2, 0])
@@ -149,20 +149,20 @@ the key of a [map](Map.md) must not be changed while it is in the map.
 
 ```tsugi
 extend Array<T> {
-  fn last(self): T? {
+  let .last():T? {
     if .count == 0 { nil } else { .some(self[.count - 1]) }
   }
 }
 
-fn sum(xs: I64...): I64 {
+let sum(xs:I64...):I64 {
   var total = 0
   for x in xs { total += x }
   total
 }
 
-fn main() {
+let main() {
   say([1, 2, 3].last())
-  let none: [I64] = []
+  let none:[I64] = []
   say(none.last())
   say(sum(1, 2, 3))
 }
@@ -174,7 +174,7 @@ nil
 6
 ```
 
-A variadic parameter, `xs: I64...`, is an array of the arguments given.
+A variadic parameter, `xs:I64...`, is an array of the arguments given.
 
 ## Traps
 

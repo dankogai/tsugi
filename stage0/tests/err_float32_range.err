@@ -1,1 +1,1 @@
-err_float32_range.tsugi:2:16: error: float literal is out of range for Float32
+err_float32_range.tsugi:2:15: error: float literal is out of range for Float32

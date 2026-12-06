@@ -1,10 +1,10 @@
 // Types written out where a value is expected, for their names: a name
 // with its arguments, and `T?`.
 
-struct Pair<A, B> { .first: A, .second: B }
+struct Pair<A, B> { .first:A, .second:B }
 enum Color { .red, .green }
-fn name2<T>(x: T): Bytes { Pair<T, [T]?>.name ++ " / " ++ T?.name }
-fn main() {
+let name2<T>(x:T):Bytes { Pair<T, [T]?>.name ++ " / " ++ T?.name }
+let main() {
   say(Pair<Bytes, I64>.name)
   say(I64?.name)
   say([I64]?.name)
@@ -16,7 +16,7 @@ fn main() {
   say(Result<Unit, Bytes>.name)
   say(Color?.name)
   say((I64?).name)
-  say(Pair<fn(I64): Bool, (fn())?>.name)
+  say(Pair<(I64):Bool, (():Unit)?>.name)
   say(name2(1.5))
   // A `<` after a name is still a comparison when no type follows, and
   // `??` still gives a default.

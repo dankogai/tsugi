@@ -1,12 +1,12 @@
-struct Vec { .x: I64, .y: I64 }
+struct Vec { .x:I64, .y:I64 }
 
 extend Vec {
   let unit = Vec { x: 1, y: 1 }
-  fn of(x: I64, y: I64): Vec { Vec { x: x, y: y } }
-  fn dot(self, o: Vec): I64 { .x * o.x + .y * o.y }
+  let ::of(x:I64, y:I64):Vec { Vec { x: x, y: y } }
+  let .dot(o:Vec):I64 { .x * o.x + .y * o.y }
 }
 
-fn longest(vs: [Vec]): Vec {
+let longest(vs:[Vec]):Vec {
   var best = vs[0]
   var i = 1
   while i < vs.count {

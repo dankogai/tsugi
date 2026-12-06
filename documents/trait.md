@@ -1,27 +1,27 @@
 # trait
 
 A `trait` names what a type may promise to have: functions and
-properties, without bodies. `extend Type: Trait` keeps the promise, and a
+properties, without bodies. `extend Type:Trait` keeps the promise, and a
 generic function can then ask for it.
 
 ```tsugi
 trait Described {
-  fn describe(self): Bytes
+  let .describe():Bytes
 }
 
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 
-extend Point: Described {
-  fn describe(self): Bytes { "a point at " ++ .x.text() ++ "," ++ .y.text() }
+extend Point:Described {
+  let .describe():Bytes { "a point at " ++ .x.text() ++ "," ++ .y.text() }
 }
 
-extend Bool: Described {
-  fn describe(self): Bytes { if self { "yes" } else { "no" } }
+extend Bool:Described {
+  let .describe():Bytes { if self { "yes" } else { "no" } }
 }
 
-fn announce<T: Described>(x: T) { say("this is " ++ x.describe()) }
+let announce<T:Described>(x:T) { say("this is " ++ x.describe()) }
 
-fn main() {
+let main() {
   announce(Point(1, 2))
   announce(true)
   say(Point(3, 4).describe())
@@ -38,39 +38,39 @@ a point at 3,4
 
 | Written in the trait        | Asks the type for                            |
 | --------------------------- | -------------------------------------------- |
-| `fn name(self, a: A): R`    | a function called on a value, `x.name(a)`    |
-| `fn name(a: A): R`          | a function of the type, `T::name(a)`         |
-| `let .name: R`              | a property that is read, `x.name`            |
-| `var .name: R`              | a property that is read and assigned to      |
+| `let .name(a:A):R`          | a function called on a value, `x.name(a)`    |
+| `let ::name(a:A):R`         | a function of the type, `T::name(a)`         |
+| `let .name:R`              | a property that is read, `x.name`            |
+| `var .name:R`              | a property that is read and assigned to      |
 
 `Self` in a trait stands for the type that implements it.
 
 ```tsugi
 trait Shape {
-  let .area: I64
-  var .side: I64
-  fn unit(): Self
-  fn bigger(self, other: Self): Bool
+  let .area:I64
+  var .side:I64
+  let ::unit():Self
+  let .bigger(other:Self):Bool
 }
 
-struct Square { .s: I64 }
+struct Square { .s:I64 }
 
-extend Square: Shape {
-  let .area: I64 { .s * .s }
-  var .side: I64 {
+extend Square:Shape {
+  let .area:I64 { .s * .s }
+  var .side:I64 {
     get { .s }
     set { .s = newValue }
   }
-  fn unit(): Square { Square(1) }
-  fn bigger(self, other: Square): Bool { .area > other.area }
+  let ::unit():Square { Square(1) }
+  let .bigger(other:Square):Bool { .area > other.area }
 }
 
-fn grown<T: Shape>(x: T): T {
+let grown<T:Shape>(x:T):T {
   x.side = x.side + 1
   x
 }
 
-fn main() {
+let main() {
   let u = Square::unit()
   let g = grown(Square(2))
   say(g.area)
@@ -97,36 +97,36 @@ through the parameter: `T::zero()`.
 
 ```tsugi
 trait Zero {
-  fn zero(): Self
+  let ::zero():Self
 }
 
 trait Plus {
-  fn plus(self, other: Self): Self
+  let .plus(other:Self):Self
 }
 
-extend Int64: Zero {
-  fn zero(): I64 { 0 }
+extend Int64:Zero {
+  let ::zero():I64 { 0 }
 }
 
-extend Int64: Plus {
-  fn plus(self, other: I64): I64 { self + other }
+extend Int64:Plus {
+  let .plus(other:I64):I64 { self + other }
 }
 
-extend Bytes: Zero {
-  fn zero(): Bytes { "" }
+extend Bytes:Zero {
+  let ::zero():Bytes { "" }
 }
 
-extend Bytes: Plus {
-  fn plus(self, other: Bytes): Bytes { self ++ other }
+extend Bytes:Plus {
+  let .plus(other:Bytes):Bytes { self ++ other }
 }
 
-fn total<T: Zero + Plus>(xs: [T]): T {
+let total<T:Zero + Plus>(xs:[T]):T {
   var sum = T::zero()
   for x in xs { sum = sum.plus(x) }
   sum
 }
 
-fn main() {
+let main() {
   say(total([1, 2, 3]))
   say(total(["a", "b", "c"]))
 }
@@ -148,8 +148,8 @@ says what it needs of them.
 ```tsugi
 union List<T> { .cons(T, List<T>), nil }
 
-extend List<T: Printable>: Printable {
-  fn text(self): Bytes {
+extend List<T:Printable>:Printable {
+  let .text():Bytes {
     match self {
       .cons(head, nil) => head.text(),
       .cons(head, rest) => head.text() ++ " then " ++ rest.text(),
@@ -158,8 +158,8 @@ extend List<T: Printable>: Printable {
   }
 }
 
-fn main() {
-  let l: List<I64> = .cons(1, .cons(2, .cons(3, nil)))
+let main() {
+  let l:List<I64> = .cons(1, .cons(2, .cons(3, nil)))
   say(l)
   say(List<Bytes>.nil)
 }
@@ -176,10 +176,10 @@ Four traits are known to every program, and stand behind operators,
 `say` and maps:
 
 ```
-trait Equatable  { fn equals(self, b: Self): Bool }
-trait Comparable { fn less(self, b: Self): Bool }
-trait Hashable   { let .hashValue: I64 }
-trait Printable  { fn text(self): Bytes }
+trait Equatable  { let .equals(b:Self):Bool }
+trait Comparable { let .less(b:Self):Bool }
+trait Hashable   { let .hashValue:I64 }
+trait Printable  { let .text():Bytes }
 ```
 
 | Trait        | Gives a type                                  |
@@ -190,29 +190,29 @@ trait Printable  { fn text(self): Bytes }
 | `Printable`  | `say`, `print`, `warn` and `x.text()`         |
 
 ```tsugi
-struct Version { .major: I64, .minor: I64 }
+struct Version { .major:I64, .minor:I64 }
 
-extend Version: Equatable {
-  fn equals(self, b: Version): Bool {
+extend Version:Equatable {
+  let .equals(b:Version):Bool {
     .major == b.major && .minor == b.minor
   }
 }
 
-extend Version: Comparable {
-  fn less(self, b: Version): Bool {
+extend Version:Comparable {
+  let .less(b:Version):Bool {
     .major < b.major || (.major == b.major && .minor < b.minor)
   }
 }
 
-extend Version: Hashable {
-  let .hashValue: I64 { .major * 1000 + .minor }
+extend Version:Hashable {
+  let .hashValue:I64 { .major * 1000 + .minor }
 }
 
-extend Version: Printable {
-  fn text(self): Bytes { .major.text() ++ "." ++ .minor.text() }
+extend Version:Printable {
+  let .text():Bytes { .major.text() ++ "." ++ .minor.text() }
 }
 
-fn main() {
+let main() {
   let a = Version(1, 2)
   let b = Version(1, 10)
   say(a)

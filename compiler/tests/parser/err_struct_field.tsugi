@@ -1,1 +1,1 @@
-fn main() { Point { x: 1, Y: 2 } }
+let main() { Point { x: 1, Y: 2 } }

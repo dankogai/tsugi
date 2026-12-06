@@ -1,5 +1,5 @@
 import util;
 
-fn main() {
+let main() {
   say(util.twice(2));
 }

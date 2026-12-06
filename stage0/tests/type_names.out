@@ -9,7 +9,7 @@ Int64?
 Result<Unit, Bytes>
 Color?
 Int64?
-Pair<fn(Int64): Bool, (fn())?>
+Pair<(Int64):Bool, (():Unit)?>
 Pair<Float64, [Float64]?> / Float64?
 true
 true

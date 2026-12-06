@@ -9,11 +9,11 @@ union Option<T> { .some(T), nil }
 ```
 
 ```tsugi
-fn half(n: I64): I64? {
+let half(n:I64):I64? {
   if n % 2 == 0 { .some(n / 2) } else { nil }
 }
 
-fn main() {
+let main() {
   say(half(10))
   say(half(7))
   say(half(7) ?? -1)
@@ -59,7 +59,7 @@ true
   is an error. Nor is it a condition: write `x != nil`.
 - `T?` is `Equatable` when `T` is and `Printable` likewise, as `nil` or
   `some(x)`.
-- `?` applies to the type just before it, so `fn(A): R?` returns an
+- `?` applies to the type just before it, so `(A):R?` returns an
   optional `R`, and `[T]?` is an optional array where `[T?]` is an array
   of optionals.
 - `x === nil` is true of any empty optional.
@@ -71,24 +71,24 @@ declared type, a parameter, a returned value, the other side of `==` or a
 pattern for an optional, `nil` is the empty optional of that type.
 
 ```tsugi
-fn find(xs: [I64], x: I64): I64? {
+let find(xs:[I64], x:I64):I64? {
   for i in 0 ..< xs.count {
     if xs[i] == x { return .some(i) }
   }
   nil
 }
 
-fn show(x: I64?): Bytes {
+let show(x:I64?):Bytes {
   match x {
     .some(v) => "at " ++ v.text(),
     nil => "nowhere",
   }
 }
 
-fn main() {
+let main() {
   say(show(find([5, 6], 6)))
   say(show(find([5, 6], 7)))
-  var x: I64? = nil
+  var x:I64? = nil
   say(x == nil)
   x = .some(1)
   say(x != nil)
@@ -110,7 +110,7 @@ Nil
 Where nothing asks for an optional, `nil` is the one value of the standard
 type `Nil`, as `nil` is of Python's `NoneType`. `let n = nil` therefore
 makes a `Nil`, which is not an optional and does not become one later:
-give the variable its type, `let n: I64? = nil`, or say whose `nil` it
+give the variable its type, `let n:I64? = nil`, or say whose `nil` it
 is, `let n = Option.nil`.
 
 - `Nil` is `Equatable`, `Comparable`, `Hashable` and `Printable`: `nil`
@@ -125,16 +125,16 @@ In a function that itself returns an optional, `try e` is the value of
 `e` if there is one, and otherwise returns `nil` at once.
 
 ```tsugi
-fn half(n: I64): I64? {
+let half(n:I64):I64? {
   if n % 2 == 0 { .some(n / 2) } else { nil }
 }
 
-fn quarter(n: I64): I64? {
+let quarter(n:I64):I64? {
   let h = try half(n)
   half(h)
 }
 
-fn main() {
+let main() {
   say(quarter(12))
   say(quarter(6))
   say(quarter(5))

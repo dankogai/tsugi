@@ -1,17 +1,17 @@
 // A name is the function itself; parentheses call it.
-struct Counter { .n: I64 }
+struct Counter { .n:I64 }
 
 extend Counter {
-  fn bump(self, by: I64): I64 {
+  let .bump(by:I64):I64 {
     .n = .n + by
     .n
   }
-  fn get(self): I64 { .n }
+  let .get():I64 { .n }
   // `.bump` is `self.bump`, the function, here too.
-  fn bumper(self): fn(I64): I64 { .bump }
+  let .bumper():(I64):I64 { .bump }
 }
 
-fn each<T>(xs: [T], f: fn(T)) {
+let each<T>(xs:[T], f:(T):Unit) {
   var i = 0
   while i < xs.count {
     f(xs[i])
@@ -19,19 +19,19 @@ fn each<T>(xs: [T], f: fn(T)) {
   }
 }
 
-fn map<A, B>(xs: [A], f: fn(A): B): [B] {
-  array(xs.count, fn(i) { f(xs[i]) })
+let map<A, B>(xs:[A], f:(A):B):[B] {
+  array(xs.count, { i in f(xs[i]) })
 }
 
-fn label<T: Printable>(x: T): fn(): Bytes { x.text }
+let label<T:Printable>(x:T):():Bytes { x.text }
 
 var calls = 0
-fn made(): Counter {
+let made():Counter {
   calls = calls + 1
   Counter { n: 100 }
 }
 
-fn main() {
+let main() {
   // Standard functions are values like any other.
   each([1, 2, 3], say)
   each(["a", "b"], say)
@@ -50,7 +50,7 @@ fn main() {
   say(c.bumper()(1))
 
   // The built-in ones too.
-  let out: [I64] = []
+  let out:[I64] = []
   each([3, 4], out.push)
   say(out)
   // `count` is a number, not a function: it does not follow the array.

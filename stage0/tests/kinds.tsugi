@@ -1,11 +1,11 @@
 // The three kinds of type: all of its fields, one of its alternatives,
 // and one of a list of names.
-struct Point { .x: I64, .y: I64 }
+struct Point { .x:I64, .y:I64 }
 union Shape { .dot, .box(Point, Point) }
 enum Signal { .red, .yellow, .green }
 
 extend Signal {
-  fn next(self): Signal {
+  let .next():Signal {
     match self {
       .red => .green
       .green => .yellow
@@ -14,14 +14,14 @@ extend Signal {
   }
 }
 
-fn width(s: Shape): I64 {
+let width(s:Shape):I64 {
   match s {
     .dot => 0
     .box(a, b) => b.x - a.x
   }
 }
 
-fn main() {
+let main() {
   let s = Signal.red
   // An enum has the standard traits without being told.
   say(s)
@@ -32,7 +32,7 @@ fn main() {
   say([Signal.red, .green].text())
   say([Signal.red, .green] == [.red, .green])
   say(s.next().next())
-  let wait: [Signal: I64] = [.red: 30, .green: 25]
+  let wait:[Signal: I64] = [.red: 30, .green: 25]
   wait[.yellow] = 5
   say(wait.keys())
   match wait[s.next()] {

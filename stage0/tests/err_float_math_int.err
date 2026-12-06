@@ -1,1 +1,1 @@
-err_float_math_int.tsugi:1:19: error: `Int64` has no function `sqrt`
+err_float_math_int.tsugi:1:20: error: `Int64` has no function `sqrt`

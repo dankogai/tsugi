@@ -7,17 +7,17 @@ import parser
 
 // `dir` is where the main file is, and `root` its name without `.tsugi`.
 struct Loader {
-  .dir: Bytes,
-  .root: Bytes,
-  .program: ast.Program,
-  .loaded: [Bytes] = [],
+  .dir:Bytes,
+  .root:Bytes,
+  .program:ast.Program,
+  .loaded:[Bytes] = [],
 }
 
 extend Loader {
   // Parses one file as the module `mod`, and then every module it imports
   // that has not been seen yet. `import name` means the file `name.tsugi`
   // next to the main file.
-  fn add(self, file: Bytes, mod: Bytes, src: Bytes) {
+  let .add(file:Bytes, mod:Bytes, src:Bytes) {
     let parsed = parser.parse(lexer.lex(src, file), mod)
     for t in parsed.types { .program.types.push(t) }
     for a in parsed.aliases { .program.aliases.push(a) }
@@ -53,7 +53,7 @@ extend Loader {
 }
 
 // Parses the file at `path` and every module it imports, directly or not.
-fn load(path: Bytes): ast.Program {
+let load(path:Bytes):ast.Program {
   ast.mainFile = path
   var slash = path.count
   while slash > 0 && path[slash - 1] != 47 { slash -= 1 }

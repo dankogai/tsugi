@@ -18,7 +18,7 @@ page of their own, [Integers.md](Integers.md).
 ## Floats
 
 ```tsugi
-fn main() {
+let main() {
   say(0.1 + 0.2)
   say(1.0 / 3.0)
   say(1e23)
@@ -81,9 +81,9 @@ names: `F64::pi` or `Float64::pi`.
 | `F64::sqrt1_2`  | and of one half            | `0.70710678118654757`  |
 
 ```tsugi
-fn area(r: F64): F64 { F64::pi * r * r }
+let area(r:F64):F64 { F64::pi * r * r }
 
-fn main() {
+let main() {
   say(area(2.0))
   say(-F64::infinity)
   say(F64::nan == F64::nan)
@@ -105,9 +105,9 @@ false
 ### Math
 
 ```tsugi
-fn hypot(a: F64, b: F64): F64 { (a * a + b * b).sqrt() }
+let hypot(a:F64, b:F64):F64 { (a * a + b * b).sqrt() }
 
-fn main() {
+let main() {
   say(2.0.sqrt())
   say(hypot(3.0, 4.0))
   say((-2.5).abs())
@@ -169,7 +169,7 @@ identical, as JavaScript's `Object.is` does: the same bits, except that
 any `nan` is identical to any other. `!==` is its opposite.
 
 ```tsugi
-fn main() {
+let main() {
   say(F64::zero == -F64::zero)
   say(F64::zero === -F64::zero)
   say(F64::zero !== -F64::zero)
@@ -196,10 +196,10 @@ what it means for each.
 and a `Float64` where nothing says.
 
 ```tsugi
-fn half(x: F32): F32 { x / 2.0 }
+let half(x:F32):F32 { x / 2.0 }
 
-fn main() {
-  let x: F32 = 0.1
+let main() {
+  let x:F32 = 0.1
   let y = 0.1
   say(x)
   say(y)
@@ -221,7 +221,7 @@ true
 +0x1.99999ap-4
 ```
 
-- What is wanted comes from a declared type (`let x: F32 = 0.1`), a
+- What is wanted comes from a declared type (`let x:F32 = 0.1`), a
   parameter, a field, a function's result, or the other operand of an
   operator, on either side: `2.0 * x`. With nothing to go on, as in
   `let y = 0.1`, the literal is a `Float64`.
@@ -259,7 +259,7 @@ Nothing converts a number behind your back. Convert explicitly, by writing
 the type you want as if it were a function:
 
 ```tsugi
-fn main() {
+let main() {
   let n = 7
   let x = F64(n) / 2.0
   say(x)
@@ -288,7 +288,7 @@ fn main() {
 `init(sign:exponent:significand:)` does.
 
 ```tsugi
-fn main() {
+let main() {
   say(F64(sign: 1, exponent: -1, significand: 3))
   say(F64(sign: -1, exponent: 2, significand: 5))
   say(F64(sign: 1, exponent: 1024, significand: 1))
@@ -319,7 +319,7 @@ apart again. Many triples make the same float; these are the one whose
 significand is odd, so as small as can be.
 
 ```tsugi
-fn main() {
+let main() {
   let x = 0.1
   say(x.sign)
   say(x.exponent)
@@ -356,7 +356,7 @@ A float has two written forms: decimal, which is what `print` gives, and
 hexadecimal, which is what `.hex()` gives. `F64(text)` reads either.
 
 ```tsugi
-fn main() {
+let main() {
   let x = 0.1
   say(x)
   say(x.hex())
@@ -471,7 +471,7 @@ is the one place `F64` differs from `strtod`, which returns 0 and reports the
 failure separately.
 
 ```tsugi
-fn main() {
+let main() {
   say(F64("  42"))
   say(F64("3.25 metres"))
   say(F64("-1e-3"))

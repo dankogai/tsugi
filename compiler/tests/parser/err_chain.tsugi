@@ -1,1 +1,1 @@
-fn main() { let c = a < b < c }
+let main() { let c = a < b < c }

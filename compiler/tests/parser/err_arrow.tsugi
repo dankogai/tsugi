@@ -1,1 +1,1 @@
-fn main() { match x { a 1 } }
+let main() { match x { a 1 } }

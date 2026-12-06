@@ -1,2 +1,2 @@
-let a: I64 = a + 1;
-fn main() {}
+let a:I64 = a + 1;
+let main() {}

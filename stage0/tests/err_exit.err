@@ -1,1 +1,1 @@
-err_exit.tsugi:1:4: error: `exit` is a built-in function
+err_exit.tsugi:1:5: error: `exit` is a built-in function

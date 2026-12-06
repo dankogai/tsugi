@@ -1,6 +1,6 @@
 // Standard input, a line at a time.
 
-fn main() {
+let main() {
   // A line comes without its newline, or the carriage return before it.
   say(readLine())
   say(readLine())

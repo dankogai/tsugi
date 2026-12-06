@@ -1,0 +1,2 @@
+let start = 20
+let twice(n:I64):I64 { n * 2 }

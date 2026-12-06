@@ -31,7 +31,8 @@ hello, tsugi
   without one the function returns nothing, which is the type `Unit`.
 - The value of the body's last expression is the result, or whatever a
   `return` hands back earlier.
-- A program starts at `let main() { ... }`.
+- A program is the statements at the top of its file, run in order. A
+  file with none starts at `let main() { ... }` instead.
 
 ## Closures
 
@@ -139,8 +140,21 @@ let main() {
   parameters; it cannot be used in a declared function.
 - `$` is the innermost closure, or else the declared function. In a
   function of a type, `$(...)` is called on the same `self`.
-- A closure has no other way to call itself: the variable it is being
-  given to is not yet in scope inside it.
+- A closure given to a variable with `=` has no other way to call
+  itself: that variable is not yet in scope inside it.
+- A function declared with `let name(...)` in a body can use its name as
+  well, and so can the closures inside it:
+
+```tsugi
+let main() {
+  let fact(n:I64):I64 { if n < 2 { 1 } else { n * fact(n - 1) } }
+  say(fact(10))
+}
+```
+
+```text
+3628800
+```
 
 ## Function types
 
@@ -433,7 +447,8 @@ bodies of `if`, `else`, `while` and `for` are not functions either.
   name on a type.
 - No type parameters on a closure, and none written at a call:
   `first(xs, 0)`, never `first<I64>(xs, 0)`.
-- A local function cannot call itself by its name; `$(...)` does that.
+- A function held by a `var`, or a closure given to a name with `=`,
+  cannot call itself by that name; `$(...)` does that.
 
 The rules are stated in full in the
 [reference](reference.md#function-values).

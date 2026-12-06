@@ -1,0 +1,24 @@
+// A function declared in a body with `let` can call itself by its name.
+let outer(n:I64):I64 {
+  let fact(k:I64):I64 { if k < 2 { 1 } else { k * fact(k - 1) } }
+  // A closure inside it sees the name too.
+  let even(k:I64):Bool {
+    let odd:(I64):Bool = { j in if j == 0 { false } else { even(j - 1) } }
+    if k == 0 { true } else { odd(k - 1) }
+  }
+  if even(n) { fact(n) } else { 0 }
+}
+
+let main() {
+  say(outer(4))
+  say(outer(5))
+  let fib(n:I64):I64 { if n < 2 { n } else { fib(n - 1) + fib(n - 2) } }
+  say(fib(20))
+  // It captures what is around it as well.
+  let step = 3
+  let down(n:I64):[I64] { if n < 0 { [] } else { [n] ++ down(n - step) } }
+  say(down(10))
+  // Its name can be passed on.
+  let count(n:I64, f:(I64, (I64):I64):I64):I64 { f(n, { count($0, f) }) }
+  say(count(5, { n, again in if n == 0 { 0 } else { 1 + again(n - 1) } }))
+}

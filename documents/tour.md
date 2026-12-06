@@ -14,6 +14,21 @@ deno task tsugi0 run hello.tsugi
 ## Hello
 
 ```tsugi
+say("hello, world")
+```
+
+```text
+hello, world
+```
+
+That is a whole program: the statements at the top of a file run from the
+first to the last. `say` writes one value and a newline. Comments run from
+`//` to the end of the line.
+
+A file that only declares things, with no statement at its top, starts at
+its function `main` instead, which takes nothing and returns nothing:
+
+```tsugi
 let main() {
   say("hello, world")
 }
@@ -23,9 +38,10 @@ let main() {
 hello, world
 ```
 
-A program starts at `main`, which takes nothing and returns nothing. `let`
-declares it, as it declares everything that has a name. `say` writes one
-value and a newline. Comments run from `//` to the end of the line.
+`let` declares it, as it declares everything that has a name. Most of this
+tour is written that way; either will do. Only the file given to the
+compiler has statements at its top, so a program split into several files
+keeps them, or its `main`, in the one that is run.
 
 ## Values and variables
 
@@ -61,7 +77,8 @@ one operation; [Integers.md](Integers.md) and
 [FloatingPoint.md](FloatingPoint.md) have the details.
 
 `let` and `var` can also stand outside any function. Such a variable is made
-once, before `main` runs, and every function in the file can use it:
+once, in its place among the statements at the top and before `main` runs,
+and every function in the file can use it:
 
 ```tsugi
 let keywords = ["let", "var", "if"]

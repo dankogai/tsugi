@@ -260,6 +260,10 @@ export type Expr =
       // Its parameters are `$0`, `$1`...: as many as the body uses, or
       // as many as are wanted where it stands.
       implicit?: boolean;
+      // `let name(...) { }` in a body: the function's own name, which
+      // its body can call. `nameLocal` is set by the checker.
+      name?: string;
+      nameLocal?: string;
     }
     // `$`: the function it is written in. `fn` and `targs` are set by the
     // checker when that is a declared one, and not a closure.
@@ -472,6 +476,9 @@ export type GlobalDecl = {
   ann?: TypeExpr;
   init: Expr;
   mut: boolean; // `var` rather than `let`
+  // A statement at the top of the file being compiled, run in its place
+  // among the variables: `init` is the statement and there is no value.
+  stmt?: boolean;
   ty?: Type;
   // In an extension: the type `Self` stands for (set by the checker).
   selfTy?: Type;

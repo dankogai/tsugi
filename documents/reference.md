@@ -412,9 +412,40 @@ the arguments that follow, none or more, make the array.
   and called by way of a [function value](#function-values) it is given
   one: after `let f = sum`, `f([1, 2])`.
 
-A program must have, in the file being compiled, a function `main` with no
-parameters, no type parameters and no return type. Running the program runs
-it.
+### The program
+
+Running a program runs the file that was compiled:
+
+- Its top-level variables are made and its top-level statements run, in
+  the order written. A statement is whatever may stand in a function's
+  body and declares nothing: a call, an assignment, an `if`, `for`,
+  `while` or `match`.
+- If it has no statement at its top and declares a function `main`, that
+  is then called. Such a `main` has no parameters, no type parameters and
+  no return type.
+- If it has statements, `main` is a function like any other, and runs only
+  if they call it.
+- A file with neither is a program that does nothing.
+
+```tsugi
+var total = 0
+for n in [1, 2, 3] { total += n }
+let report() { say(total) }
+report()
+```
+
+```text
+6
+```
+
+- A statement ends at `;` or the end of its line, as in a body.
+- `return` cannot stand at the top of a file; `exit(0)` ends the program
+  there.
+- What a statement declares inside its own braces is local to them.
+  `let` and `var` at the top are top-level variables, seen by every
+  function.
+- Only the file being compiled has statements at its top. An imported
+  module declares, and its variables are made first.
 
 ### Top-level variables
 
@@ -431,7 +462,8 @@ function. The name must differ from every function and other top-level
 variable of the module, and a local variable of the same name hides it.
 
 Initializers run once, before `main`, in this order: a module's variables
-after those of the modules it imports, and within a file from top to bottom.
+after those of the modules it imports, and within a file from top to bottom,
+each in its place among the [statements](#the-program) there.
 An initializer may be any expression and may call functions. It cannot name
 its own variable or one declared further down. A function it calls can, and
 then finds no value there yet: the program traps if the variable holds
@@ -916,9 +948,11 @@ A function value is written in braces, a closure:
   closure that names its parameters, nor in a declared function.
 - `$` is the function it is written in, so `$(args)` calls it again: the
   innermost closure, or else the declared function, which for a function
-  of a type is called on the same `self`. A closure has no other way to
-  call itself, since the variable it is given to is not yet in scope
-  inside it.
+  of a type is called on the same `self`.
+- A function declared in a body, `let fact(n:I64):I64 { ... }`, can also
+  call itself by its name, and so can the closures inside it. One
+  declared with `var`, or a closure given to a variable with `=`, cannot:
+  that variable is not yet in scope inside it, and `$` is the way.
 - Braces where a statement or a value is expected are always a closure.
   `{ ... }()` calls it at once, and that is how a few statements are used
   as a value. After the `=>` of a `match` braces hold the arm's statements,
@@ -1083,7 +1117,7 @@ Equal keys must have equal `hashValue`s. `Int64`, `Bool` and `Bytes` implement
   `writeFile` write has been handed to the host when they return.
 - `exit(n)` ends the program at once. Because it never returns it may stand
   where a value of any type is expected, like `return`. A program that
-  reaches the end of `main` ends with status 0. The host sees the low bits
+  reaches its end ends with status 0. The host sees the low bits
   of `n`; 0 to 125 is the range that means the same everywhere.
 
 Unlike the built-in functions these are ordinary functions. They can be
@@ -1173,7 +1207,8 @@ does not fit wraps around. Float arithmetic never traps; it yields `inf` or
 - A local variable hides a module of the same name.
 - Everything in a module is visible to its importers; there is no `private`.
 - Modules may import each other in a cycle. The file being compiled cannot be
-  imported, and only its `main` is the program's entry point.
+  imported, and only its statements, or else its `main`, are
+  [the program](#the-program).
 - The name `core` belongs to the compiler's own runtime module and cannot be
   imported.
 

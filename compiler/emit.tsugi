@@ -37,7 +37,13 @@ import runtime
 
 // Present on lambdas. `fnType` is the wasm closure type the lambda is used
 // as; `shape` is what it allocates, which differs when it captures.
-struct Closure { .fnType:Bytes, .shape:Bytes, .captures:[ast.Capture] }
+struct Closure {
+  .fnType:Bytes,
+  .shape:Bytes,
+  .captures:[ast.Capture],
+  // The local that holds the closure itself, for one that has a name.
+  .named:Bytes,
+}
 
 // One wasm function still to be emitted: an instance of a top-level
 // function, or a lambda lifted out of one. `root` is the top-level instance
@@ -824,8 +830,9 @@ extend Code {
         body: body,
         id: id,
         captures: captures,
+        nameLocal: nameLocal,
       ) => {
-        .lambda(ty, params, body, id, captures)
+        .lambda(ty, params, body, id, captures, nameLocal)
       }
       .ctorExpr(args: args, ctor: ctor, conv: conv) => {
         .ctor(e, ty, args, ctor, conv)
@@ -1017,6 +1024,7 @@ extend Code {
     body:ast.Expr,
     id:I64,
     captures:[ast.Capture],
+    nameLocal:Bytes,
   ):Bytes {
     let fnType = .em.heapType(ty)
     let name = .w.root ++ "%fn" ++ id.text()
@@ -1053,6 +1061,7 @@ extend Code {
         fnType: fnType,
         shape: shape,
         captures: caught,
+        named: nameLocal,
       }),
     })
     "(struct.new " ++ shape ++ " " ++ alloc ++ ")"
@@ -1345,6 +1354,11 @@ extend Code {
           c.shape ++ " " ++ (i + 1).text() ++ " (ref.cast (ref " ++ c.shape ++
           ") (local.get $%clo))))")
       }
+      if c.named != "" {
+        .locals.push("(local $" ++ c.named ++ " (ref null " ++ c.fnType ++
+          "))")
+        prologue.push("(local.set $" ++ c.named ++ " (local.get $%clo))")
+      }
     }
     for p in .w.params {
       header ++= " (param $" ++ p.local ++ " " ++ .em.valType(p.ty) ++ ")"
@@ -1375,6 +1389,11 @@ let emit(program:ast.Program, info:check.Info):Bytes {
   let globals:[Bytes] = []
   var start = ""
   for g in program.globals {
+    // A statement at the top of the file is run, and leaves nothing.
+    if g.stmt {
+      start ++= " (call " ++ em.fnRef(g.name ++ "%init", none, g.pos) ++ ")"
+      continue
+    }
     let t = ast.subst(ast.sure(g.ty), concrete)
     let k = ast.kind(t)
     let zero = if k == "int" {
@@ -1395,7 +1414,16 @@ let emit(program:ast.Program, info:check.Info):Bytes {
   }
 
   // Emitting code may append to any of the work lists.
-  em.fnRef("main", none, ast.Pos { line: 1, col: 1, file: "" })
+  // A file with statements at its top is its own program. One without
+  // them runs its `main`, if it has one.
+  var runsMain = match info.fns["main"] {
+    .some(_) => true,
+    nil => false,
+  }
+  for g in program.globals { if g.stmt { runsMain = false } }
+  if runsMain {
+    em.fnRef("main", none, ast.Pos { line: 1, col: 1, file: "" })
+  }
   let fns:[Bytes] = []
   var done = 0
   while done < em.work.count {
@@ -1473,5 +1501,5 @@ let emit(program:ast.Program, info:check.Info):Bytes {
   }
   "(module" ++ runtime.types ++ rec ++ runtime.funcs ++ "\n" ++
     "\n".join(parts) ++ "\n  (func (export \"_start\")" ++ start ++
-    " (call $main)))"
+    if runsMain { " (call $main)))" } else { "))" }
 }

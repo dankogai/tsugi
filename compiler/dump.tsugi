@@ -172,13 +172,14 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
       for a in args { expr(a, d, "") }
     }
     .calleeExpr => head(e, depth, label, "callee", ""),
-    .lambdaExpr(params, ret, body, id, captures, _) => {
+    .lambdaExpr(params, ret, body, id, captures, _, _, nameLocal) => {
       let shown:[Bytes] = []
       for c in captures { shown.push(c.local ++ ":" ++ ast.showType(c.ty)) }
       let made = if id < 0 {
         ""
       } else {
-        " id=" ++ id.text() ++ " captures=" ++ ",".join(shown)
+        " id=" ++ id.text() ++ " captures=" ++ ",".join(shown) ++
+          noted("self", nameLocal)
       }
       head(e, depth, label, "lambda", made)
       for p in params {

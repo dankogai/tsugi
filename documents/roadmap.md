@@ -48,7 +48,6 @@ golden tests there. What is left before stage0 can go:
 - Full exhaustiveness checking. Nested patterns currently need a catch-all
   arm.
 - Capturing a `var` in a closure.
-- A local function that calls itself by its name; `$()` does it today.
 - Knowing that `while true { ... }` never falls through, so a function ending
   in one needs no dummy result.
 - Private declarations, nested module paths, and importing a name for bare

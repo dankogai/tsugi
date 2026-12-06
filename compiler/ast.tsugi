@@ -350,6 +350,10 @@ union Node {
     id:I64 = -1,
     captures:[Capture] = [],
     implicit:Bool = false,
+    // A local `let name(...) { }` knows its own name, so that it can call
+    // itself; `nameLocal` is the local the checker gives it inside.
+    name:Bytes = "",
+    nameLocal:Bytes = "",
   ),
   // `$`: the function it is written in. Inside a closure it stays; in a
   // declared function the checker turns it into a `.varExpr`.
@@ -578,6 +582,9 @@ struct GlobalDecl {
   .mut:Bool,
   .ty:Type? = nil,
   .selfTy:Type? = nil,
+  // A statement at the top of the file being compiled, kept in its place
+  // among the variables.
+  .stmt:Bool = false,
 }
 
 struct Import { .name:Bytes, .pos:Pos }

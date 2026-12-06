@@ -165,7 +165,8 @@ export function dump(program: Program): string {
         head(
           e.id === undefined
             ? ""
-            : " id=" + e.id + " captures=" + captures.join(","),
+            : " id=" + e.id + " captures=" + captures.join(",") +
+              note("self", e.nameLocal),
         );
         for (const p of e.params) {
           line(d, "param " + p.name + " " + at(p.pos) + note("local", p.local));

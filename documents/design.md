@@ -165,6 +165,13 @@ and a language needs one way to give a value a name:
 - `$` is the function it is written in, as `arguments.callee` was in
   JavaScript. A function with no name can call itself, `$(n - 1)`, and
   recursion does not depend on what the function happens to be called.
+  A function declared with a name can still use it, at the top of a file
+  or in a body.
+- A program needs no `main`, as in Swift and most scripting languages: the
+  statements at the top of the file being compiled are the program. A
+  file that only declares starts at its `main`, which is how a program of
+  several files reads best, and only the file that is run has statements,
+  so importing a module never runs anything but its initializers.
 - A function's type is written the way its declaration reads, parameters
   and then `:` and the result: `(I64, I64):I64`.
 - The one thing only a declaration can do is take type parameters, since

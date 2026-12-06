@@ -61,7 +61,13 @@ type Work = {
 
 // Present on lambdas. `fnType` is the wasm closure type the lambda is used
 // as; `struct` is what it allocates, which differs when it captures.
-type Closure = { fnType: string; struct: string; captures: Capture[] };
+type Closure = {
+  fnType: string;
+  struct: string;
+  captures: Capture[];
+  // The local that holds the closure itself, for one that has a name.
+  self?: string;
+};
 
 // Instantiations nested deeper than this are taken to be runaway
 // polymorphic recursion, which monomorphization cannot compile.
@@ -707,7 +713,7 @@ export function emit(program: Program, info: Info): string {
             })),
             ret: ty.ret,
             body: e.body,
-            closure: { fnType, struct, captures },
+            closure: { fnType, struct, captures, self: e.nameLocal },
           });
           return "(struct.new " + struct + " " + alloc + ")";
         }
@@ -1045,6 +1051,11 @@ export function emit(program: Program, info: Info): string {
         );
       }
     }
+    if (w.closure?.self !== undefined) {
+      const c = w.closure;
+      locals.push("(local $" + c.self + " (ref null " + c.fnType + "))");
+      prologue.push("(local.set $" + c.self + " (local.get $%clo))");
+    }
     for (const p of w.params) {
       header += " (param $" + p.local + " " + valType(p.ty) + ")";
     }
@@ -1059,6 +1070,11 @@ export function emit(program: Program, info: Info): string {
   const globals: string[] = [];
   let start = "";
   for (const g of program.globals) {
+    // A statement at the top of the file is run, and leaves nothing.
+    if (g.stmt) {
+      start += " (call " + fnRef(g.name + "%init", [], g.pos) + ")";
+      continue;
+    }
     const t = g.ty!;
     const zero = t.k === "int"
       ? "(i64.const 0)"
@@ -1077,7 +1093,11 @@ export function emit(program: Program, info: Info): string {
   }
 
   // Emitting code may append to any of the work lists.
-  fnRef("main", [], { line: 1, col: 1 });
+  // A file with statements at its top is its own program. One without
+  // them runs its `main`, if it has one.
+  const runsMain = info.fns.has("main") &&
+    !program.globals.some((g) => g.stmt);
+  if (runsMain) fnRef("main", [], { line: 1, col: 1 });
   const fns: string[] = [];
   for (let i = 0; i < work.length; i++) fns.push(emitCode(work[i]));
 
@@ -1149,5 +1169,6 @@ export function emit(program: Program, info: Info): string {
       ...wrappers.values(),
       ...helpers.values(),
     ].join("\n") +
-    '\n  (func (export "_start")' + start + " (call $main)))\n";
+    '\n  (func (export "_start")' + start + (runsMain ? " (call $main)" : "") +
+    "))\n";
 }

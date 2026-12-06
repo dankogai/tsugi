@@ -1,0 +1,2 @@
+// Nothing to run is a program too.
+let unused():I64 { 1 }

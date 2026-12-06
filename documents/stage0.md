@@ -171,6 +171,18 @@ type is known by then. The emitter declares a wasm global per variable
 (nullable if a reference) and has `_start` set each from its function before
 calling `main`.
 
+A statement at the top of the file being compiled is kept among those
+variables, as a hidden one named `%stmt0`, `%stmt1` and so on whose
+function returns nothing: `_start` calls it in its place and sets no
+global. When there is any, `_start` does not call `main`; when there is
+none, it calls `main` if the file has one. The parser refuses a statement
+at the top of any other file.
+
+A function declared in a body with `let` carries its name on its lambda.
+The checker declares that name inside the lambda, before its parameters,
+and the emitter sets the local from the closure the function was called
+through, so that closures further in capture it like any other local.
+
 ## The checker
 
 `check.ts` first collects every type, constructor and function signature,

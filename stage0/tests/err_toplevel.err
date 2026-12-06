@@ -1,1 +1,0 @@
-err_toplevel.tsugi:1:1: error: expected `struct`, `union`, `enum`, `typealias`, `trait`, `extend`, `let`, `var` or `import`, found `say`

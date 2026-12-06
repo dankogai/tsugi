@@ -1,0 +1,32 @@
+// A file may be a script: statements at its top run in order, among its
+// variables, and no `main` is needed.
+struct Point { .x:I64, .y:I64 }
+let Point.norm:I64 { .x * .x + .y * .y }
+
+var count = 0
+count = count + 1
+let later = count
+say(later)
+
+let bump() { count += 10 }
+bump()
+say(count)
+
+for i in 0 ..< 3 { say(i) }
+if count > 5 { say("big") } else { say("small") }
+let p = Point(3, 4)
+say(p.norm)
+p.x = 0; say(p.norm)
+
+var total = 0
+for x in [1, 2, 3] { total += x }
+say(total)
+match p.y { 4 => say("four"), _ => say("other") }
+while total > 0 { total -= 4 }
+say(total)
+
+// With statements, `main` is a function like any other.
+let main(times:I64) { for _ in 0 ..< times { say("main") } }
+main(2)
+let double = { (n:I64):I64 in n * 2 }
+say(double(21)); say(double(count))

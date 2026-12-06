@@ -388,7 +388,7 @@ export function parse(toks: Tok[], modName: string): Program {
 
   // `(params):Ret { body }` after `let name` in a block, or after
   // `var name` anywhere: a function value that the variable holds.
-  function fnValue(pos: Pos): Expr {
+  function fnValue(pos: Pos, name?: string): Expr {
     if (at("op", "<")) {
       fail(
         toks[i].pos,
@@ -416,7 +416,7 @@ export function parse(toks: Tok[], modName: string): Program {
       pos: p.pos,
       ann: p.ty,
     }));
-    return { k: "lambda", pos, params: params_, ret, body };
+    return { k: "lambda", pos, params: params_, ret, body, name };
   }
 
   // Where the `in` of a closure's parameters is, if the closure whose
@@ -919,6 +919,50 @@ export function parse(toks: Tok[], modName: string): Program {
     };
   }
 
+  // An expression, or an assignment to one: what a statement is when it
+  // declares nothing.
+  function exprStmt(): Expr {
+    const start = i;
+    let e = expr();
+    if (toks[i].k === "op" && COMPOUND.includes(operator())) {
+      // `x += y` is `x = x + y`. The target is read again from the
+      // source, so that the two uses are separate expressions.
+      const t = toks[i];
+      const text = operator();
+      if (e.k !== "var" && e.k !== "index" && e.k !== "field") {
+        fail(t.pos, "only a variable, element or field can be assigned to");
+      }
+      const after = i + (shifted() ? 2 : 1);
+      i = start;
+      const l = expr();
+      i = after;
+      const value: Expr = {
+        k: "binary",
+        pos: t.pos,
+        op: text.slice(0, -1),
+        l,
+        r: expr(),
+      };
+      e = { k: "assign", pos: e.pos, target: e, value };
+    } else if (at("op", "=")) {
+      const eq = toks[i++];
+      if (isTupleExpr(e)) e = assignTuple(e, expr());
+      else {
+        if (
+          e.k !== "var" && e.k !== "index" && e.k !== "field" &&
+          e.k !== "static"
+        ) {
+          fail(
+            eq.pos,
+            "only a variable, element or field can be assigned to",
+          );
+        }
+        e = { k: "assign", pos: e.pos, target: e, value: expr() };
+      }
+    }
+    return e;
+  }
+
   // A block, from its `{`; or from what follows the `{` of a closure,
   // which is at `from`.
   function block(from?: Pos): Expr {
@@ -951,7 +995,11 @@ export function parse(toks: Tok[], modName: string): Program {
           pos: kw.pos,
           name: name.text,
           ann: undefined,
-          init: fnValue(name.pos),
+          // A `let` one can call itself by its name.
+          init: fnValue(
+            name.pos,
+            kw.text === "let" ? name.text : undefined,
+          ),
           mut: kw.text === "var",
         });
         continue;
@@ -968,44 +1016,7 @@ export function parse(toks: Tok[], modName: string): Program {
         });
         continue;
       }
-      const start = i;
-      let e = expr();
-      if (toks[i].k === "op" && COMPOUND.includes(operator())) {
-        // `x += y` is `x = x + y`. The target is read again from the
-        // source, so that the two uses are separate expressions.
-        const t = toks[i];
-        const text = operator();
-        if (e.k !== "var" && e.k !== "index" && e.k !== "field") {
-          fail(t.pos, "only a variable, element or field can be assigned to");
-        }
-        const after = i + (shifted() ? 2 : 1);
-        i = start;
-        const l = expr();
-        i = after;
-        const value: Expr = {
-          k: "binary",
-          pos: t.pos,
-          op: text.slice(0, -1),
-          l,
-          r: expr(),
-        };
-        e = { k: "assign", pos: e.pos, target: e, value };
-      } else if (at("op", "=")) {
-        const eq = toks[i++];
-        if (isTupleExpr(e)) e = assignTuple(e, expr());
-        else {
-          if (
-            e.k !== "var" && e.k !== "index" && e.k !== "field" &&
-            e.k !== "static"
-          ) {
-            fail(
-              eq.pos,
-              "only a variable, element or field can be assigned to",
-            );
-          }
-          e = { k: "assign", pos: e.pos, target: e, value: expr() };
-        }
-      }
+      const e = exprStmt();
       // The last expression of a block, with nothing after it, is the
       // block's value. Any other is a statement, ended by `;` or its line.
       if (accept(";")) {
@@ -1643,6 +1654,7 @@ export function parse(toks: Tok[], modName: string): Program {
     impls: [],
     imports: [],
   };
+  let statements = 0;
   while (!at("eof")) {
     if (at("kw", "import")) {
       i++;
@@ -1684,12 +1696,37 @@ export function parse(toks: Tok[], modName: string): Program {
         });
       } else program.globals.push(letDecl(kw));
     } else {
-      fail(
-        toks[i].pos,
-        "expected `struct`, `union`, `enum`, `typealias`, `trait`, " +
-          "`extend`, `let`, `var` or `import`, " +
-          "found " + describe(toks[i]),
-      );
+      // Anything else is a statement, which the file being compiled may
+      // have at its top: they run in order, among its variables.
+      if (modName !== "") {
+        fail(
+          toks[i].pos,
+          "expected `struct`, `union`, `enum`, `typealias`, `trait`, " +
+            "`extend`, `let`, `var` or `import`, found " + describe(toks[i]) +
+            ": only the file being compiled has statements at its top",
+        );
+      }
+      const e = exprStmt();
+      if (!accept(";") && !at("eof") && !newline() && !blockLike(e)) {
+        fail(
+          toks[i].pos,
+          "expected `;` or a new line, found " + describe(toks[i]),
+        );
+      }
+      const short = "%stmt" + statements++;
+      program.globals.push({
+        name: short,
+        short,
+        mod,
+        pos: e.pos,
+        init: {
+          k: "block",
+          pos: e.pos,
+          stmts: [{ k: "expr", pos: e.pos, e, semi: true }],
+        },
+        mut: false,
+        stmt: true,
+      });
     }
   }
   return program;

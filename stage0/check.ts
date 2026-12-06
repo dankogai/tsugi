@@ -845,6 +845,22 @@ export function check(program: Program): Info {
     };
     const sig: FnSig = { tparams: [], bounds: [], params: [], ret: global.ty };
     info.fns.set(init.name, sig);
+    if (g.stmt) {
+      // A statement: a function of nothing that returns nothing.
+      init.body = g.init;
+      sig.ret = UNIT;
+      atTop = true;
+      try {
+        checkFn(init, info);
+      } finally {
+        atTop = false;
+      }
+      g.ty = UNIT;
+      global.ty = UNIT;
+      global.ready = true;
+      inits.push(init);
+      continue;
+    }
     checkFn(init, info, true);
     global.ty = zonk(global.ty, g.pos);
     if (global.ty.k === "unit") {
@@ -858,17 +874,23 @@ export function check(program: Program): Info {
   for (const f of program.fns) checkFn(f, info);
   program.fns.push(...inits);
 
+  // A file with statements at its top is its own program. One without
+  // them runs its `main`, if it has one.
   const main = info.fns.get("main");
-  if (main === undefined) fail({ line: 1, col: 1 }, "no `main` function");
   if (
-    main.tparams.length !== 0 || main.params.length !== 0 ||
-    main.ret.k !== "unit"
+    main !== undefined && !program.globals.some((g) => g.stmt) && (
+      main.tparams.length !== 0 || main.params.length !== 0 ||
+      main.ret.k !== "unit"
+    )
   ) {
     const pos = program.fns.find((f) => f.name === "main")!.pos;
     fail(pos, "`main` must take no parameters and return nothing");
   }
   return info;
 }
+
+// Set while a statement at the top of a file is checked.
+let atTop = false;
 
 // `isGlobal`: `f` is the initializer of a top-level variable.
 function checkFn(f: FnDecl, info: Info, isGlobal = false) {
@@ -1979,6 +2001,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         rets.push(ret);
         loops.push([]);
         pushScope();
+        // A function declared in a body knows its own name.
+        if (e.name !== undefined) {
+          e.nameLocal = declare(e.name, made, e.pos);
+        }
         const seen: string[] = [];
         for (let i = 0; i < e.params.length; i++) {
           const p = e.params[i];
@@ -2637,6 +2663,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return exprInner(e, hint, drop);
       }
       case "return": {
+        if (atTop && rets.length === 1) {
+          fail(e.pos, "`return` outside of a function");
+        }
         const ret = rets[rets.length - 1];
         if (e.value !== undefined) {
           expect(e.value, ret, "returned value");

@@ -18,10 +18,8 @@ let eval(e:Expr):I64 {
   }
 }
 
-let main() {
-  let e:Expr = .add(.num(1), .neg(.num(2)))
-  say(eval(e))
-}
+let e:Expr = .add(.num(1), .neg(.num(2)))
+say(eval(e))
 ```
 
 ## Documents
@@ -239,6 +237,10 @@ and runs every golden test in `stage0/tests`.
   to (`let` stays immutable), and `xs[i] = v` stores into an `Array` or
   `Bytes`. Those two are references: assigning through one name is seen
   through every other, and `++` and `slice` always make a new one
+- no `main` needed: the statements at the top of the file being compiled
+  are the program, run in order among its variables. A file that only
+  declares starts at `let main() { ... }` instead, and with statements
+  `main` is a function like any other
 - top-level variables: `let limit = 100` or `var count = 0` outside any
   function is one value for the whole program, made before `main` runs, in
   the order written. Every function can use it, function values included,
@@ -268,7 +270,7 @@ and runs every golden test in `stage0/tests`.
   the directory of the file being compiled, and its functions, types and
   the choices of its unions are then written `geometry.area(s)`,
   `geometry.Point`, `geometry.Shape.rect(a, b)`. Unqualified names always mean the current file's
-  own. Only the main file's `main` runs
+  own. Only the main file's statements, or else its `main`, run
 - `for x in xs { ... }` over an array or `Bytes`, and over integers with
   `for i in 0 ..< n` (or `0 ... n` to include `n`); `while cond { ... }`;
   `break` and `continue`, which can name the loop they mean:
@@ -290,8 +292,10 @@ and runs every golden test in `stage0/tests`.
   types where they are wanted, `{ (x:I64):I64 in x + 1 }`, or with no
   names at all, `{ $0 + 1 }`, where `$0`, `$1`... are the parameters.
   `$` is the function it is written in, so `$(n - 1)` calls it again,
-  in a closure and in a declared function alike. A function's type is
-  written `(I64, I64):Bool`, and `(A):Unit` when it returns nothing.
+  in a closure and in a declared function alike; one declared in a
+  body, `let fact(n:I64):I64 { ... }`, can use its name too. A function's
+  type is written `(I64, I64):Bool`, and `(A):Unit` when it returns
+  nothing.
   Declared functions (generic ones too) can be passed by name. A name
   is always the function and `()` always the call: `print` is a value,
   `Point::norm` is the function taking a point, and `p.norm` is that

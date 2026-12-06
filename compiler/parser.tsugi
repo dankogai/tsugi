@@ -95,6 +95,8 @@ struct Parser {
   .closures:[I64] = [],
   // Counts the hidden variables made for tuples.
   .temps:I64 = 0,
+  // Counts the statements at the top of the file.
+  .statements:I64 = 0,
 }
 
 // `let (a, (b, _)) = value`: the names in the parentheses. One name, or
@@ -503,7 +505,7 @@ extend Parser {
 
   // `(params):Ret { body }` after `let name` in a block, or after
   // `var name` anywhere: a function value that the variable holds.
-  let .fnValue(pos:ast.Pos):ast.Expr {
+  let .fnValue(pos:ast.Pos, name:Bytes):ast.Expr {
     if .isOp("<") {
       ast.fail(
         .tok().pos,
@@ -533,7 +535,12 @@ extend Parser {
     .closures.push(-2)
     let body = .block()
     .closures.pop()
-    expression(pos, .lambdaExpr(params: params, ret: .some(ret), body: body))
+    expression(pos, .lambdaExpr(
+      params: params,
+      ret: .some(ret),
+      body: body,
+      name: name,
+    ))
   }
 
   let .inAt(j:I64):Bool { .toks[j].kind == .kw && .toks[j].text == "in" }
@@ -1139,6 +1146,43 @@ extend Parser {
     }
   }
 
+  // An expression, or an assignment to one: what a statement is when it
+  // declares nothing.
+  let .exprStmt():ast.Expr {
+    let start = .i
+    var e = .expr()
+    if .isKind(.op) && lexer.has(compound, .operator()) {
+      // `x += y` is `x = x + y`. The target is read again from the
+      // source, so that the two uses are separate expressions.
+      let t = .tok()
+      let text = .operator()
+      if !assignable(e, false) {
+        ast.fail(t.pos, notAssignable)
+      }
+      let after = .i + if .shifted() { 2 } else { 1 }
+      .i = start
+      let l = .expr()
+      .i = after
+      let value = expression(t.pos, .binaryExpr(
+        op: text.slice(0, text.count - 1),
+        l: l,
+        r: .expr(),
+      ))
+      e = expression(e.pos, .assignExpr(target: e, value: value))
+    } else if .isOp("=") {
+      let eq = .next()
+      if isTupleExpr(e) {
+        e = .assignTuple(e, .expr())
+      } else {
+        if !assignable(e, true) {
+          ast.fail(eq.pos, notAssignable)
+        }
+        e = expression(e.pos, .assignExpr(target: e, value: .expr()))
+      }
+    }
+    e
+  }
+
   let .block():ast.Expr { .blockFrom(.op("{").pos) }
 
   // A block from what follows its `{`, which is at `pos`.
@@ -1166,7 +1210,11 @@ extend Parser {
         let node = ast.StmtNode.letStmt(
           name: name.text,
           ann: nil,
-          init: .fnValue(name.pos),
+          // A `let` one can call itself by its name.
+          init: .fnValue(
+            name.pos,
+            if kw.text == "let" { name.text } else { "" },
+          ),
           mut: kw.text == "var",
         )
         stmts.push(ast.Stmt { pos: kw.pos, node: node })
@@ -1183,37 +1231,7 @@ extend Parser {
         stmts.push(ast.Stmt { pos: d.pos, node: node })
         continue
       }
-      let start = .i
-      var e = .expr()
-      if .isKind(.op) && lexer.has(compound, .operator()) {
-        // `x += y` is `x = x + y`. The target is read again from the
-        // source, so that the two uses are separate expressions.
-        let t = .tok()
-        let text = .operator()
-        if !assignable(e, false) {
-          ast.fail(t.pos, notAssignable)
-        }
-        let after = .i + if .shifted() { 2 } else { 1 }
-        .i = start
-        let l = .expr()
-        .i = after
-        let value = expression(t.pos, .binaryExpr(
-          op: text.slice(0, text.count - 1),
-          l: l,
-          r: .expr(),
-        ))
-        e = expression(e.pos, .assignExpr(target: e, value: value))
-      } else if .isOp("=") {
-        let eq = .next()
-        if isTupleExpr(e) {
-          e = .assignTuple(e, .expr())
-        } else {
-          if !assignable(e, true) {
-            ast.fail(eq.pos, notAssignable)
-          }
-          e = expression(e.pos, .assignExpr(target: e, value: .expr()))
-        }
-      }
+      let e = .exprStmt()
       // The last expression of a block, with nothing after it, is the
       // block's value. Any other is a statement, ended by `;` or its line.
       if .accept(";") {
@@ -1903,18 +1921,46 @@ extend Parser {
             mod: .mod,
             pos: kw.pos,
             ann: nil,
-            init: .fnValue(name.pos),
+            init: .fnValue(name.pos, ""),
             mut: true,
           })
         } else {
           .program.globals.push(.letDecl(kw))
         }
       } else {
-        ast.fail(
-          .tok().pos,
-          "expected `struct`, `union`, `enum`, `typealias`, `trait`, " ++
-            "`extend`, `let`, `var` or `import`, found " ++ describe(.tok()),
-        )
+        // Anything else is a statement, which the file being compiled may
+        // have at its top: they run in order, among its variables.
+        if .modName != "" {
+          ast.fail(
+            .tok().pos,
+            "expected `struct`, `union`, `enum`, `typealias`, `trait`, " ++
+              "`extend`, `let`, `var` or `import`, found " ++
+              describe(.tok()) ++
+              ": only the file being compiled has statements at its top",
+          )
+        }
+        let e = .exprStmt()
+        if !.accept(";") && !.isKind(.eof) && !.newline() && !blockLike(e) {
+          ast.fail(
+            .tok().pos,
+            "expected `;` or a new line, found " ++ describe(.tok()),
+          )
+        }
+        let short = "%stmt" ++ .statements.text()
+        .statements += 1
+        .program.globals.push(ast.GlobalDecl {
+          name: short,
+          short: short,
+          mod: .mod,
+          pos: e.pos,
+          ann: nil,
+          init: expression(
+            e.pos,
+            .blockExpr(stmts: [statement(e, true)], tail: nil),
+          ),
+          mut: false,
+          stmt: true,
+        })
       }
     }
   }

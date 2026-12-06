@@ -106,6 +106,9 @@ let implKey(forTrait:Bytes, head:Bytes):Bytes { forTrait ++ " for " ++ head }
 // What `Self` means in the signature or body being checked, if anything.
 var selfType:ast.Type? = nil
 
+// Set while a statement at the top of a file is checked.
+var atTop = false
+
 // `level` counts the lambdas a binding sits inside: 0 for the function's own
 // parameters and locals, 1 inside a lambda, 2 inside a lambda in a lambda.
 struct Binding { .local:Bytes, .ty:ast.Type, .level:I64, .mut:Bool }
@@ -677,6 +680,19 @@ let check(program:ast.Program):Info {
     }
     let sig = FnSig { tparams: [], bounds: [], params: [], ret: global.ty }
     info.fns[init.name] = sig
+    if g.stmt {
+      // A statement: a function of nothing that returns nothing.
+      init.body = g.init
+      sig.ret = .unitTy
+      atTop = true
+      checkFn(init, info, false)
+      atTop = false
+      g.ty = .some(.unitTy)
+      global.ty = .unitTy
+      global.ready = true
+      inits.push(init)
+      continue
+    }
     checkFn(init, info, true)
     global.ty = zonk(global.ty, g.pos)
     if ast.isUnit(global.ty) {
@@ -690,13 +706,17 @@ let check(program:ast.Program):Info {
   for f in program.fns { checkFn(f, info, false) }
   for f in inits { program.fns.push(f) }
 
-  let nowhere = ast.Pos { line: 1, col: 1, file: "" }
-  let main = info.fns["main"] ?? ast.failAs(nowhere, "no `main` function")
-  if main.tparams.count != 0 || main.params.count != 0 ||
-    !ast.isUnit(main.ret) {
-    for f in program.fns {
-      if f.name == "main" {
-        ast.fail(f.pos, "`main` must take no parameters and return nothing")
+  // A file with statements at its top is its own program. One without
+  // them runs its `main`, if it has one.
+  var scripted = false
+  for g in program.globals { if g.stmt { scripted = true } }
+  if let main = info.fns["main"] {
+    if !scripted && (main.tparams.count != 0 || main.params.count != 0 ||
+      !ast.isUnit(main.ret)) {
+      for f in program.fns {
+        if f.name == "main" {
+          ast.fail(f.pos, "`main` must take no parameters and return nothing")
+        }
       }
     }
   }
@@ -2001,8 +2021,9 @@ extend Checker {
         ret: ret,
         body: body,
         implicit: implicit,
+        name: name,
       ) => {
-        .lambda(e, params, ret, body, implicit, hint)
+        .lambda(e, params, ret, body, implicit, name, hint)
       }
       .ctorExpr(
         name: name,
@@ -2142,6 +2163,9 @@ extend Checker {
       }
       .tryExpr(operand) => .passUp(e, operand, hint, drop),
       .returnExpr(value) => {
+        if atTop && .rets.count == 1 {
+          ast.fail(e.pos, "`return` outside of a function")
+        }
         let ret = .rets[.rets.count - 1]
         if let v = value {
           .expect(v, ret, "returned value")
@@ -2613,6 +2637,7 @@ extend Checker {
     ret:ast.TypeExpr?,
     body:ast.Expr,
     implicit:Bool,
+    name:Bytes,
     hint:ast.Type?,
   ):ast.Type {
     // Start from the expected type, if any, so that the body can already
@@ -2672,6 +2697,12 @@ extend Checker {
     .rets.push(result)
     .loops.push([])
     .pushScope()
+    // A function declared in a body knows its own name.
+    let nameLocal = if name == "" {
+      ""
+    } else {
+      .declare(name, made, e.pos, false)
+    }
     let seen:[Bytes] = []
     for i in 0 ..< written.count {
       let p = written[i]
@@ -2698,6 +2729,8 @@ extend Checker {
       body: body,
       id: .lambdaCount,
       captures: captures,
+      name: name,
+      nameLocal: nameLocal,
     )
     .lambdaCount += 1
     made
@@ -3779,7 +3812,7 @@ extend Checker {
             )
           }
         }
-        .lambdaExpr(params, ret, body, id, captures, _) => {
+        .lambdaExpr(params, ret, body, id, captures, _, name, nameLocal) => {
           let known:[ast.Capture] = []
           for c in captures {
             known.push(ast.Capture { local: c.local, ty: zonk(c.ty, e.pos) })
@@ -3790,6 +3823,8 @@ extend Checker {
             body: body,
             id: id,
             captures: known,
+            name: name,
+            nameLocal: nameLocal,
           )
         }
         _ => {}

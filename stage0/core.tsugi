@@ -26,6 +26,14 @@ let le<T:Comparable>(a:T, b:T):Bool { !b.less(a) }
 let ge<T:Comparable>(a:T, b:T):Bool { !a.less(b) }
 
 extend Int64:Equatable { let .equals(b:I64):Bool { self == b } }
+extend U8:Equatable { let .equals(b:U8):Bool { self == b } }
+extend U16:Equatable { let .equals(b:U16):Bool { self == b } }
+extend U32:Equatable { let .equals(b:U32):Bool { self == b } }
+extend U64:Equatable { let .equals(b:U64):Bool { self == b } }
+extend I8:Equatable { let .equals(b:I8):Bool { self == b } }
+extend I16:Equatable { let .equals(b:I16):Bool { self == b } }
+extend I32:Equatable { let .equals(b:I32):Bool { self == b } }
+extend Byte:Equatable { let .equals(b:Byte):Bool { self == b } }
 extend Float64:Equatable { let .equals(b:F64):Bool { self == b } }
 extend Float32:Equatable { let .equals(b:F32):Bool { self == b } }
 extend Bool:Equatable { let .equals(b:Bool):Bool { self == b } }
@@ -44,6 +52,14 @@ extend Array<T:Equatable>:Equatable {
 }
 
 extend Int64:Comparable { let .less(b:I64):Bool { self < b } }
+extend U8:Comparable { let .less(b:U8):Bool { self < b } }
+extend U16:Comparable { let .less(b:U16):Bool { self < b } }
+extend U32:Comparable { let .less(b:U32):Bool { self < b } }
+extend U64:Comparable { let .less(b:U64):Bool { self < b } }
+extend I8:Comparable { let .less(b:I8):Bool { self < b } }
+extend I16:Comparable { let .less(b:I16):Bool { self < b } }
+extend I32:Comparable { let .less(b:I32):Bool { self < b } }
+extend Byte:Comparable { let .less(b:Byte):Bool { self < b } }
 extend Float64:Comparable { let .less(b:F64):Bool { self < b } }
 extend Float32:Comparable { let .less(b:F32):Bool { self < b } }
 extend Bool:Comparable { let .less(b:Bool):Bool { !self && b } }
@@ -78,26 +94,128 @@ extend Array<T:Comparable>:Comparable {
 extend Int64:Printable {
   let .text():Bytes {
     var m = if self < 0 { self } else { 0 - self }
-    var out = bytes([48 - m % 10])
+    var out = bytes([Byte(48 - m % 10)])
     m = m / 10
     while m != 0 {
-      out = bytes([48 - m % 10]) ++ out
+      out = bytes([Byte(48 - m % 10)]) ++ out
       m = m / 10
     }
-    if self < 0 { "-" ++ out } else { out }
+    if self < 0 { '-' ++ out } else { out }
   }
 }
 
 // The number as hex float text, such as `+0x1.8p+1`.
+// ---- Numbers ----
+
+// What every number has: the number without its sign. The least of a
+// signed integer type has none of its own, and stays what it is.
+trait Numerics {
+  let .abs():Self
+}
+
+// The integers: the greatest and the least of the type.
+trait Integer {
+  let ::max:Self
+  let ::min:Self
+}
+
+// The integers with a sign, and those without.
+trait SignedInteger {}
+trait UnsignedInteger {}
+
+// The floats. `greatestFiniteMagnitude` is the last number before
+// infinity, `leastNormalMagnitude` the least with a full significand,
+// `leastNonzeroMagnitude` the least above zero, and `ulpOfOne` the step
+// from 1 to the next number.
+trait FloatingPoint {
+  let ::nan:Self
+  let ::infinity:Self
+  let ::pi:Self
+  let ::greatestFiniteMagnitude:Self
+  let ::leastNormalMagnitude:Self
+  let ::leastNonzeroMagnitude:Self
+  let ::ulpOfOne:Self
+}
+
+extend I8:Numerics { let .abs():I8 { if self < 0 { -self } else { self } } }
+extend I16:Numerics { let .abs():I16 { if self < 0 { -self } else { self } } }
+extend I32:Numerics { let .abs():I32 { if self < 0 { -self } else { self } } }
+extend I64:Numerics { let .abs():I64 { if self < 0 { 0 - self } else { self } } }
+extend U8:Numerics { let .abs():U8 { self } }
+extend U16:Numerics { let .abs():U16 { self } }
+extend U32:Numerics { let .abs():U32 { self } }
+extend U64:Numerics { let .abs():U64 { self } }
+extend F64:Numerics { let .abs():F64 { abs64(self) } }
+extend F32:Numerics { let .abs():F32 { abs32(self) } }
+
+extend I8:Integer {
+  let ::max = 127
+  let ::min = -128
+}
+extend I8:SignedInteger {}
+extend I16:Integer {
+  let ::max = 32767
+  let ::min = -32768
+}
+extend I16:SignedInteger {}
+extend I32:Integer {
+  let ::max = 2147483647
+  let ::min = -2147483648
+}
+extend I32:SignedInteger {}
+extend I64:Integer {
+  let ::max = 9223372036854775807
+  let ::min = 0 - 9223372036854775807 - 1
+}
+extend I64:SignedInteger {}
+extend U8:Integer {
+  let ::max = 255
+  let ::min = 0
+}
+extend U8:UnsignedInteger {}
+extend U16:Integer {
+  let ::max = 65535
+  let ::min = 0
+}
+extend U16:UnsignedInteger {}
+extend U32:Integer {
+  let ::max = 4294967295
+  let ::min = 0
+}
+extend U32:UnsignedInteger {}
+extend U64:Integer {
+  let ::max = 18446744073709551615
+  let ::min = 0
+}
+extend U64:UnsignedInteger {}
+
+extend F64:FloatingPoint {
+  let ::nan = 0.0 / 0.0
+  let ::infinity = 1.0 / 0.0
+  let ::pi = 3.141592653589793
+  let ::greatestFiniteMagnitude = 0x1.fffffffffffffp1023
+  let ::leastNormalMagnitude = 0x1p-1022
+  let ::leastNonzeroMagnitude = 0x1p-1074
+  let ::ulpOfOne = 0x1p-52
+}
+extend F32:FloatingPoint {
+  let ::nan = 0.0 / 0.0
+  let ::infinity = 1.0 / 0.0
+  let ::pi = 3.141592653589793
+  let ::greatestFiniteMagnitude = 0x1.fffffep127
+  let ::leastNormalMagnitude = 0x1p-126
+  let ::leastNonzeroMagnitude = 0x1p-149
+  let ::ulpOfOne = 0x1p-23
+}
+
 extend Float64 {
   let .hex():Bytes { floatHex(self) }
 
   // The 64 bits of the number, read as an integer.
   let .bits():I64 { floatBits(self) }
 
-  // The square root, and the number without its sign.
+  // The square root.
   let .sqrt():F64 { sqrt64(self) }
-  let .abs():F64 { abs64(self) }
 
   // The whole number at or above, at or below, and toward zero.
   let .ceil():F64 { ceil64(self) }
@@ -123,12 +241,14 @@ extend Float64 {
   // Zero with the sign of a positive number; `-F64::zero` has the other.
   let zero = 0.0
 
-  // Not a number, and what lies above every number.
-  let nan = 0.0 / 0.0
-  let infinity = 1.0 / 0.0
+  // The base of the exponent, and how many bits the exponent and the
+  // significand take.
+  let radix = 2
+  let exponentBitCount = 11
+  let significandBitCount = 52
 
-  // The constants of JavaScript's `Math`, each the nearest float.
-  let pi = 3.141592653589793
+  // The constants of JavaScript's `Math`, each the nearest float; `pi`
+  // is with `nan` and `infinity`, which every float type has.
   let e = 2.718281828459045
   let ln2 = 0.6931471805599453
   let ln10 = 2.302585092994046
@@ -144,9 +264,8 @@ extend Float32 {
   let .hex():Bytes { floatHex(F64(self)) }
   let .bits():I64 { floatBits32(self) }
 
-  // The square root, and the number without its sign.
+  // The square root.
   let .sqrt():F32 { sqrt32(self) }
-  let .abs():F32 { abs32(self) }
 
   // The whole number at or above, at or below, and toward zero.
   let .ceil():F32 { ceil32(self) }
@@ -170,9 +289,9 @@ extend Float32 {
   let .copysign(b:F32):F32 { copysign32(self, b) }
 
   let zero:F32 = 0.0
-  let nan:F32 = 0.0 / 0.0
-  let infinity:F32 = 1.0 / 0.0
-  let pi:F32 = 3.141592653589793
+  let radix = 2
+  let exponentBitCount = 8
+  let significandBitCount = 23
   let e:F32 = 2.718281828459045
   let ln2:F32 = 0.6931471805599453
   let ln10:F32 = 2.302585092994046
@@ -185,24 +304,50 @@ extend Float32 {
 extend Float64:Printable { let .text():Bytes { decimal(floatBits(self)) } }
 
 // A Float32 is a Float64 exactly, so its digits are that one's: nine.
+extend U8:Printable { let .text():Bytes { I64(self).text() } }
+extend U16:Printable { let .text():Bytes { I64(self).text() } }
+extend U32:Printable { let .text():Bytes { I64(self).text() } }
+extend I8:Printable { let .text():Bytes { I64(self).text() } }
+extend I16:Printable { let .text():Bytes { I64(self).text() } }
+extend I32:Printable { let .text():Bytes { I64(self).text() } }
+extend U64:Printable {
+  let .text():Bytes {
+    var m = self
+    var out = bytes([Byte(48 + m % 10)])
+    m = m / 10
+    while m != 0 {
+      out = bytes([Byte(48 + m % 10)]) ++ out
+      m = m / 10
+    }
+    out
+  }
+}
+
+// A byte is the character it stands for.
+extend Byte:Printable { let .text():Bytes { bytes([self]) } }
+
+// A byte as a number, and the number as a byte.
+extend Byte { let .u8:U8 { U8(self) } }
+extend U8 { let .byte:Byte { Byte(self) } }
+
 extend Float32:Printable {
   let .text():Bytes { digitsOf(floatBits(F64(self)), 9) }
 }
-extend Bool:Printable { let .text():Bytes { if self { "true" } else { "false" } } }
+extend Bool:Printable { let .text():Bytes { if self { 'true' } else { 'false' } } }
 extend Bytes:Printable { let .text():Bytes { self } }
-extend Unit:Printable { let .text():Bytes { "()" } }
+extend Unit:Printable { let .text():Bytes { '()' } }
 extend Unit:Equatable { let .equals(b:Unit):Bool { true } }
 
 extend Array<T:Printable>:Printable {
   let .text():Bytes {
-    var out = "["
+    var out = '['
     var i = 0
     while i < self.count {
-      if i > 0 { out = out ++ ", " }
+      if i > 0 { out = out ++ ', ' }
       out = out ++ self[i].text()
       i = i + 1
     }
-    out ++ "]"
+    out ++ ']'
   }
 }
 
@@ -223,8 +368,8 @@ extend Option<T:Equatable>:Equatable {
 extend Option<T:Printable>:Printable {
   let .text():Bytes {
     match self {
-      nil => "nil",
-      .some(x) => "some(" ++ x.text() ++ ")",
+      nil => 'nil',
+      .some(x) => 'some(' ++ x.text() ++ ')',
     }
   }
 }
@@ -247,12 +392,12 @@ extend Nil:Hashable {
 }
 
 extend Nil:Printable {
-  let .text():Bytes { "nil" }
+  let .text():Bytes { 'nil' }
 }
 
 // What `readLine` has taken from standard input and not yet given out:
 // `held` from `heldAt` on.
-var held = ""
+var held = ''
 var heldAt = 0
 
 // What may have failed: the value, or else what went wrong.
@@ -270,8 +415,8 @@ extend Result<T:Equatable, E:Equatable>:Equatable {
 extend Result<T:Printable, E:Printable>:Printable {
   let .text():Bytes {
     match self {
-      .ok(x) => "ok(" ++ x.text() ++ ")",
-      .err(x) => "err(" ++ x.text() ++ ")",
+      .ok(x) => 'ok(' ++ x.text() ++ ')',
+      .err(x) => 'err(' ++ x.text() ++ ')',
     }
   }
 }
@@ -279,7 +424,7 @@ extend Result<T:Printable, E:Printable>:Printable {
 // All of standard input that has not been read yet.
 let input():Bytes {
   let rest = held.slice(heldAt, held.count)
-  held = ""
+  held = ''
   heldAt = 0
   rest ++ readFd(0)
 }
@@ -290,10 +435,10 @@ let input():Bytes {
 // than the line, so a program can answer what it is told.
 let readLine():Bytes? {
   while true {
-    if let end = held.findFrom("\n", heldAt) {
+    if let end = held.findFrom('\n', heldAt) {
       var line = held.slice(heldAt, end)
       heldAt = end + 1
-      if line.endsWith("\r") { line = line.slice(0, line.count - 1) }
+      if line.endsWith('\r') { line = line.slice(0, line.count - 1) }
       return .some(line)
     }
     let more = readSome(0)
@@ -336,11 +481,11 @@ extend FileError:Equatable {
 extend FileError:Printable {
   let .text():Bytes {
     match self {
-      .notFound => "no such file or directory",
-      .denied => "permission denied",
-      .isDirectory => "is a directory",
-      .noSpace => "no space left",
-      .other(n) => "error " ++ n.text(),
+      .notFound => 'no such file or directory',
+      .denied => 'permission denied',
+      .isDirectory => 'is a directory',
+      .noSpace => 'no space left',
+      .other(n) => 'error ' ++ n.text(),
     }
   }
 }
@@ -389,6 +534,18 @@ trait Hashable {
 }
 
 extend Int64:Hashable { let .hashValue:I64 { self } }
+extend U8:Hashable { let .hashValue:I64 { I64(self) } }
+extend U16:Hashable { let .hashValue:I64 { I64(self) } }
+extend U32:Hashable { let .hashValue:I64 { I64(self) } }
+extend I8:Hashable { let .hashValue:I64 { I64(self) } }
+extend I16:Hashable { let .hashValue:I64 { I64(self) } }
+extend I32:Hashable { let .hashValue:I64 { I64(self) } }
+extend U64:Hashable {
+  let .hashValue:I64 {
+    I64(self >> 32) * 0x100000001b3 + I64(self & 0xffffffff)
+  }
+}
+extend Byte:Hashable { let .hashValue:I64 { I64(self) } }
 extend Bool:Hashable { let .hashValue:I64 { if self { 1 } else { 0 } } }
 
 extend Bytes:Hashable {
@@ -396,7 +553,7 @@ extend Bytes:Hashable {
     var h = 0x65f94e7242111192
     var i = 0
     while i < self.count {
-      h = (h + self[i]) * 0x100000001b3
+      h = (h + I64(self[i])) * 0x100000001b3
       i = i + 1
     }
     h
@@ -555,17 +712,17 @@ extend Map<K, V> {
 
 extend Map<K:Printable, V:Printable>:Printable {
   let .text():Bytes {
-    if self.count == 0 { return "[:]" }
-    var out = "["
+    if self.count == 0 { return '[:]' }
+    var out = '['
     var i = 0
     while i < self.allKeys.count {
       if self.live[i] {
-        if out.count > 1 { out = out ++ ", " }
-        out = out ++ self.allKeys[i].text() ++ ": " ++ self.allValues[i].text()
+        if out.count > 1 { out = out ++ ', ' }
+        out = out ++ self.allKeys[i].text() ++ ': ' ++ self.allValues[i].text()
       }
       i = i + 1
     }
-    out ++ "]"
+    out ++ ']'
   }
 }
 
@@ -655,6 +812,19 @@ extend Iterator<Element>:Sequence<Element> {
   let .iterator():Iterator<Element> { self }
 }
 
+// The bytes, each a `Byte`.
+extend Bytes:Sequence<Byte> {
+  let .iterator():Iterator<Byte> {
+    let bs = self
+    let at = [0]
+    Iterator({
+      if at[0] >= bs.count { return nil }
+      at[0] += 1
+      .some(bs[at[0] - 1])
+    })
+  }
+}
+
 extend Array<T>:Sequence<T> {
   let .iterator():Iterator<T> {
     let xs = self
@@ -715,7 +885,7 @@ extend Set<T:Hashable + Equatable> {
   let .remove(x:T):Bool { .index.remove(x) }
 
   // The elements of either.
-  let .united(other:Set<T>):Set<T> {
+  let .union(other:Set<T>):Set<T> {
     let out = Set<T>()
     for x in .index.keys() { out.index[x] = true }
     for x in other.index.keys() { out.index[x] = true }
@@ -730,7 +900,7 @@ extend Set<T:Hashable + Equatable> {
   }
 
   // The elements that `other` does not have.
-  let .subtracting(other:Set<T>):Set<T> {
+  let .difference(other:Set<T>):Set<T> {
     let out = Set<T>()
     for x in .index.keys() { if !other.index.has(x) { out.index[x] = true } }
     out
@@ -754,12 +924,12 @@ extend Set<T:Hashable + Equatable>:Equatable {
 
 extend Set<T:Printable>:Printable {
   let .text():Bytes {
-    var out = "Set(["
+    var out = 'Set(['
     for x in .index.keys() {
-      if out.count > 5 { out = out ++ ", " }
+      if out.count > 5 { out = out ++ ', ' }
       out = out ++ x.text()
     }
-    out ++ "])"
+    out ++ '])'
   }
 }
 
@@ -784,12 +954,12 @@ let print<T:Printable>(x:T) {
 
 // As print, with a newline after it.
 let say<T:Printable>(x:T) {
-  writeFd(1, x.text() ++ "\n")
+  writeFd(1, x.text() ++ '\n')
 }
 
 // As say, to standard error.
 let warn<T:Printable>(x:T) {
-  writeFd(2, x.text() ++ "\n")
+  writeFd(2, x.text() ++ '\n')
 }
 
 // As print, to standard error.
@@ -821,7 +991,8 @@ let copyInto(out:Bytes, at:I64, s:Bytes):I64 {
 }
 
 // Space, and the tab, newline and other controls 9 to 13.
-let isSpace(c:I64):Bool {
+let isSpace(b:Byte):Bool {
+  let c = b.u8
   c == 32 || (c >= 9 && c <= 13)
 }
 
@@ -870,11 +1041,11 @@ extend Bytes {
   // The lines of the text. Each ends at a newline, which is left out along with a
   // carriage return before it; the last one need not end in a newline.
   let .lines():[Bytes] {
-    let parts = self.split("\n")
+    let parts = self.split('\n')
     if parts[parts.count - 1].count == 0 { parts.pop() }
     var i = 0
     while i < parts.count {
-      if parts[i].endsWith("\r") {
+      if parts[i].endsWith('\r') {
         parts[i] = parts[i].slice(0, parts[i].count - 1)
       }
       i = i + 1
@@ -900,7 +1071,7 @@ extend Bytes {
       i = i + 1
     }
     if parts.count > 1 { total = total + self.count * (parts.count - 1) }
-    let out = bytes(array(total, { k in 0 }))
+    let out = bytes(array(total, { k in Byte(0) }))
     var at = 0
     i = 0
     while i < parts.count {
@@ -919,10 +1090,10 @@ extend Int64 {
   let ::parse(s:Bytes):I64? {
     let min = 0 - 9223372036854775807 - 1
     var i = 0
-    let neg = s.startsWith("-")
-    if neg || s.startsWith("+") { i = 1 }
+    let neg = s.startsWith('-')
+    if neg || s.startsWith('+') { i = 1 }
     var base = 10
-    if partAt(s, i, "0x") || partAt(s, i, "0X") {
+    if partAt(s, i, '0x') || partAt(s, i, '0X') {
       base = 16
       i = i + 2
     }
@@ -930,7 +1101,7 @@ extend Int64 {
     // Gathered as a negative number, which has room for one more value.
     var n = 0
     while i < s.count {
-      let d = hexValue(s[i])
+      let d = hexValue(I64(s[i]))
       if d < 0 || d >= base { return nil }
       if n < (min + d) / base { return nil }
       n = n * base - d
@@ -1011,13 +1182,13 @@ let digits(limbs:[I64], n:I64):[I64] {
 // Digits `from` up to `to` of `ds` as text; digits past the end are zeros.
 let text(ds:[I64], from:I64, to:I64):Bytes {
   bytes(array(to - from, { i in
-    if from + i < ds.count { 48 + ds[from + i] } else { 48 }
+    Byte(if from + i < ds.count { 48 + ds[from + i] } else { 48 })
   }))
 }
 
 // A non-negative integer as text.
 let natural(n:I64):Bytes {
-  let last = bytes([48 + n % 10])
+  let last = bytes([Byte(48 + n % 10)])
   if n < 10 { last } else { natural(n / 10) ++ last }
 }
 
@@ -1039,11 +1210,11 @@ let digitsOf(bits:I64, keep:I64):Bytes {
   let exp = rest / 4503599627370496
   let frac = rest % 4503599627370496
   if exp == 2047 {
-    if frac != 0 { return "nan" }
-    return if neg { "-inf" } else { "inf" }
+    if frac != 0 { return 'nan' }
+    return if neg { '-inf' } else { 'inf' }
   }
-  let sign = if neg { "-" } else { "" }
-  if exp == 0 && frac == 0 { return sign ++ "0" }
+  let sign = if neg { '-' } else { '' }
+  if exp == 0 && frac == 0 { return sign ++ '0' }
   var m = frac
   var e = 0 - 1074
   if exp != 0 {
@@ -1126,20 +1297,20 @@ let digitsOf(bits:I64, keep:I64):Bytes {
   }
 
   if x < 0 - 4 || x >= keep {
-    let point = if used > 1 { "." ++ text(sig, 1, used) } else { "" }
-    let mark = if x < 0 { "e-" } else { "e+" }
+    let point = if used > 1 { '.' ++ text(sig, 1, used) } else { '' }
+    let mark = if x < 0 { 'e-' } else { 'e+' }
     let size = if x < 0 { 0 - x } else { x }
-    let pad = if size < 10 { "0" } else { "" }
+    let pad = if size < 10 { '0' } else { '' }
     return sign ++ text(sig, 0, 1) ++ point ++ mark ++ pad ++ natural(size)
   }
   if x < 0 {
-    let zeros = "0.000".slice(0, 1 - x)
+    let zeros = '0.000'.slice(0, 1 - x)
     return sign ++ zeros ++ text(sig, 0, used)
   }
   if used <= x + 1 {
     return sign ++ text(sig, 0, x + 1)
   }
-  sign ++ text(sig, 0, x + 1) ++ "." ++ text(sig, x + 1, used)
+  sign ++ text(sig, 0, x + 1) ++ '.' ++ text(sig, x + 1, used)
 }
 
 // ---- Reading a Float64 from text ----
@@ -1167,7 +1338,7 @@ let round(m:I64, more:Bool, ex:I64, single:Bool):I64 {
 
 // The byte at `i`, or -1 past the end.
 let at(s:Bytes, i:I64):I64 {
-  if i >= 0 && i < s.count { s[i] } else { 0 - 1 }
+  if i >= 0 && i < s.count { I64(s[i]) } else { 0 - 1 }
 }
 
 let lower(c:I64):I64 {
@@ -1189,7 +1360,7 @@ let hexValue(c:I64):I64 {
 let hasWord(s:Bytes, i:I64, word:Bytes):Bool {
   var k = 0
   while k < word.count {
-    if lower(at(s, i + k)) != word[k] { return false }
+    if lower(at(s, i + k)) != I64(word[k]) { return false }
     k = k + 1
   }
   true
@@ -1570,8 +1741,8 @@ let parseAs(s:Bytes, single:Bool):I64 {
   } else if at(s, i) == 43 {
     i = i + 1
   }
-  if hasWord(s, i, "inf") { return signed(neg, infOf(single), single) }
-  if hasWord(s, i, "nan") { return nanOf(single) }
+  if hasWord(s, i, 'inf') { return signed(neg, infOf(single), single) }
+  if hasWord(s, i, 'nan') { return nanOf(single) }
   if at(s, i) == 48 && lower(at(s, i + 1)) == 120 {
     return parseHex(s, i + 2, neg, single)
   }
@@ -1611,8 +1782,8 @@ extend Tuple2<
   B:Printable,
 >:Printable {
   let .text():Bytes {
-    "(" ++ ._0.text() ++ ", " ++
-      ._1.text() ++ ")"
+    '(' ++ ._0.text() ++ ', ' ++
+      ._1.text() ++ ')'
   }
 }
 
@@ -1655,9 +1826,9 @@ extend Tuple3<
   C:Printable,
 >:Printable {
   let .text():Bytes {
-    "(" ++ ._0.text() ++ ", " ++
-      ._1.text() ++ ", " ++
-      ._2.text() ++ ")"
+    '(' ++ ._0.text() ++ ', ' ++
+      ._1.text() ++ ', ' ++
+      ._2.text() ++ ')'
   }
 }
 
@@ -1708,10 +1879,10 @@ extend Tuple4<
   D:Printable,
 >:Printable {
   let .text():Bytes {
-    "(" ++ ._0.text() ++ ", " ++
-      ._1.text() ++ ", " ++
-      ._2.text() ++ ", " ++
-      ._3.text() ++ ")"
+    '(' ++ ._0.text() ++ ', ' ++
+      ._1.text() ++ ', ' ++
+      ._2.text() ++ ', ' ++
+      ._3.text() ++ ')'
   }
 }
 
@@ -1770,11 +1941,11 @@ extend Tuple5<
   E:Printable,
 >:Printable {
   let .text():Bytes {
-    "(" ++ ._0.text() ++ ", " ++
-      ._1.text() ++ ", " ++
-      ._2.text() ++ ", " ++
-      ._3.text() ++ ", " ++
-      ._4.text() ++ ")"
+    '(' ++ ._0.text() ++ ', ' ++
+      ._1.text() ++ ', ' ++
+      ._2.text() ++ ', ' ++
+      ._3.text() ++ ', ' ++
+      ._4.text() ++ ')'
   }
 }
 
@@ -1841,12 +2012,12 @@ extend Tuple6<
   F:Printable,
 >:Printable {
   let .text():Bytes {
-    "(" ++ ._0.text() ++ ", " ++
-      ._1.text() ++ ", " ++
-      ._2.text() ++ ", " ++
-      ._3.text() ++ ", " ++
-      ._4.text() ++ ", " ++
-      ._5.text() ++ ")"
+    '(' ++ ._0.text() ++ ', ' ++
+      ._1.text() ++ ', ' ++
+      ._2.text() ++ ', ' ++
+      ._3.text() ++ ', ' ++
+      ._4.text() ++ ', ' ++
+      ._5.text() ++ ')'
   }
 }
 
@@ -1921,13 +2092,13 @@ extend Tuple7<
   G:Printable,
 >:Printable {
   let .text():Bytes {
-    "(" ++ ._0.text() ++ ", " ++
-      ._1.text() ++ ", " ++
-      ._2.text() ++ ", " ++
-      ._3.text() ++ ", " ++
-      ._4.text() ++ ", " ++
-      ._5.text() ++ ", " ++
-      ._6.text() ++ ")"
+    '(' ++ ._0.text() ++ ', ' ++
+      ._1.text() ++ ', ' ++
+      ._2.text() ++ ', ' ++
+      ._3.text() ++ ', ' ++
+      ._4.text() ++ ', ' ++
+      ._5.text() ++ ', ' ++
+      ._6.text() ++ ')'
   }
 }
 
@@ -2010,14 +2181,14 @@ extend Tuple8<
   H:Printable,
 >:Printable {
   let .text():Bytes {
-    "(" ++ ._0.text() ++ ", " ++
-      ._1.text() ++ ", " ++
-      ._2.text() ++ ", " ++
-      ._3.text() ++ ", " ++
-      ._4.text() ++ ", " ++
-      ._5.text() ++ ", " ++
-      ._6.text() ++ ", " ++
-      ._7.text() ++ ")"
+    '(' ++ ._0.text() ++ ', ' ++
+      ._1.text() ++ ', ' ++
+      ._2.text() ++ ', ' ++
+      ._3.text() ++ ', ' ++
+      ._4.text() ++ ', ' ++
+      ._5.text() ++ ', ' ++
+      ._6.text() ++ ', ' ++
+      ._7.text() ++ ')'
   }
 }
 

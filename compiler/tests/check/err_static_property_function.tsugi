@@ -1,0 +1,2 @@
+trait Top { let ::top:Self }
+extend I64:Top { let ::top():I64 { 1 } }

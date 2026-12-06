@@ -35,7 +35,7 @@ const LEVELS = [
   ["||"],
   ["&&"],
   ["==", "!=", "===", "!==", "<", "<=", ">", ">="],
-  ["+", "-", "++", "|", "^"],
+  ["+", "-", "++", "|", "~"],
   ["*", "/", "%", "&"],
   ["<<", ">>"],
 ];
@@ -49,7 +49,7 @@ const COMPOUND = [
   "++=",
   "&=",
   "|=",
-  "^=",
+  "~=",
   "<<=",
   ">>=",
 ];
@@ -381,6 +381,7 @@ export function parse(toks: Tok[], modName: string): Program {
         "`{ x in ... }`",
     );
   }
+  const STATIC_LET = "a property of the type is declared with `let`";
   const FN_LET = "a function of a type is declared with `let`";
 
   // What `$` and `$0` mean where we are. `owner` is the declared function
@@ -395,7 +396,9 @@ export function parse(toks: Tok[], modName: string): Program {
   // `kind` says whose function it is: nobody's, every value's of a type
   // (`let .name`), which gives it `self`, or the type's own (`let ::name`).
   function fnRest(kind: Owner["kind"]): FnDecl {
-    const name = expect("lower", undefined, "a function name");
+    const name = kind === "fn"
+      ? expect("lower", undefined, "a function name")
+      : memberName("a function name");
     const tparams = typeParams();
     const ps = params();
     if (kind === "method") ps.unshift(selfParam(name.pos));
@@ -538,7 +541,7 @@ export function parse(toks: Tok[], modName: string): Program {
   function propDecl(settable: boolean, pos: Pos): FnDecl[] {
     const self = selfParam(pos);
     op(".");
-    const name = expect("lower", undefined, "a property name");
+    const name = memberName("a property name");
     op(":");
     const ret = typeExpr();
     let body: Expr | undefined;
@@ -600,9 +603,20 @@ export function parse(toks: Tok[], modName: string): Program {
   }
 
   // Whether token `j` is a name with parameters after it: a function.
-  function called(j: number): boolean {
-    return toks[j].k === "lower" && toks[j + 1].k === "op" &&
+  // After a `.` or `::` the name may be a word of the language.
+  function called(j: number, member = false): boolean {
+    return (toks[j].k === "lower" || (member && wordAt(j))) &&
+      toks[j + 1].k === "op" &&
       (toks[j + 1].text === "(" || toks[j + 1].text === "<");
+  }
+
+  // A word of the language can be the name of a function or property of
+  // a type, since there it follows a `.` or `::`: `a.union(b)`.
+  function wordAt(j: number): boolean {
+    return toks[j].k === "kw" && toks[j].text !== "nil";
+  }
+  function memberName(what: string): Tok {
+    return wordAt(i) ? toks[i++] : expect("lower", undefined, what);
   }
 
   // `let` or `var`, which begins everything a trait or an extension holds.
@@ -625,8 +639,8 @@ export function parse(toks: Tok[], modName: string): Program {
       const kw = letOrVar();
       const settable = kw.text === "var";
       const dotted = accept(".");
-      if (!dotted) accept("::");
-      const m = expect("lower", undefined, "a name");
+      const typed = !dotted && accept("::");
+      const m = memberName("a name");
       if (at("op", "(")) {
         // `let .name(...)` is called on a value and `let ::name(...)` on
         // the type.
@@ -647,11 +661,27 @@ export function parse(toks: Tok[], modName: string): Program {
       // `let .name:Type` asks for a property of that name, and
       // `var .name:Type` for one that can be assigned to as well.
       if (!dotted) {
-        fail(
-          m.pos,
-          "a trait asks for functions and properties: `let ." + m.text +
-            ":Type`",
-        );
+        if (!typed) {
+          fail(
+            m.pos,
+            "a trait asks for functions and properties: `let ." + m.text +
+              ":Type`",
+          );
+        }
+        // `let ::name:Type` asks for a property of the type itself.
+        if (settable) fail(kw.pos, STATIC_LET);
+        op(":");
+        const ret = typeExpr();
+        end();
+        methods.push({
+          name: m.text,
+          pos: m.pos,
+          params: [],
+          ret,
+          self: false,
+          prop: true,
+        });
+        continue;
       }
       const self = selfParam(kw.pos);
       op(":");
@@ -698,21 +728,42 @@ export function parse(toks: Tok[], modName: string): Program {
   ) {
     const settable = kw.text === "var";
     if (at("op", ".")) {
-      if (called(i + 1)) {
+      if (called(i + 1, true)) {
         if (settable) fail(kw.pos, FN_LET);
         i++;
         methods.push(fnRest("method"));
       } else methods.push(...propDecl(settable, kw.pos));
       return;
     }
-    if (called(at("op", "::") ? i + 1 : i)) {
+    if (at("op", "::") ? called(i + 1, true) : called(i)) {
       if (settable) fail(kw.pos, FN_LET);
       accept("::");
       methods.push(fnRest("static"));
       return;
     }
     if (forTrait) {
-      fail(kw.pos, "an extension for a trait holds only functions");
+      // `let ::name = value`: a property of the type, which the trait
+      // asks for. It is worked out each time it is read.
+      if (settable) fail(kw.pos, STATIC_LET);
+      accept("::");
+      const name = memberName("a property name");
+      // With no type written it has the type the trait says.
+      const ret = accept(":") ? typeExpr() : undefined;
+      op("=");
+      const value = expr();
+      end();
+      methods.push({
+        name: qualify(modName, name.text),
+        short: name.text,
+        mod,
+        pos: name.pos,
+        tparams: [],
+        params: [],
+        ret,
+        body: { k: "block", pos: value.pos, stmts: [], tail: value },
+        prop: true,
+      });
+      return;
     }
     accept("::");
     const g = letDecl(kw);
@@ -822,7 +873,7 @@ export function parse(toks: Tok[], modName: string): Program {
           );
         }
         op(".");
-        const f = expect("lower", undefined, "a field name");
+        const f = memberName("a field name");
         op(":");
         const of = typeExpr();
         if (!at("op", "...")) {
@@ -944,7 +995,7 @@ export function parse(toks: Tok[], modName: string): Program {
       "extend " + name + ":Hashable { let .hashValue:I64 { " +
       order("self") + ".hashValue } } " +
       "extend " + name + ":Printable { let .text():Bytes { match self { " +
-      names.map((c) => pat(c) + ' => "' + c + '"').join(", ") + " } } }";
+      names.map((c) => pat(c) + " => '" + c + "'").join(", ") + " } } }";
     const made = lex(src).slice(0, -1).map((t): Tok => ({ ...t, pos }));
     toks.splice(i, 0, ...made);
   }
@@ -1221,11 +1272,13 @@ export function parse(toks: Tok[], modName: string): Program {
   function binary(level: number): Expr {
     if (level === LEVELS.length) return unary();
     let l = binary(level + 1);
-    // `+` and `-` can also begin an expression, so at the start of a line
-    // they do.
+    // `+`, `-` and `~` can also begin an expression, so at the start of a
+    // line they do.
     while (
       toks[i].k === "op" && LEVELS[level].includes(operator()) &&
-      !(fresh() && (toks[i].text === "+" || toks[i].text === "-"))
+      !(fresh() &&
+        (toks[i].text === "+" || toks[i].text === "-" ||
+          toks[i].text === "~"))
     ) {
       const text = operator();
       const t = toks[i];
@@ -1248,6 +1301,12 @@ export function parse(toks: Tok[], modName: string): Program {
       const r = binary(level + 1);
       l = { k: "binary", pos: t.pos, op: text, l, r };
       if (level === COMPARISON) break;
+    }
+    if (at("op", "^")) {
+      fail(
+        toks[i].pos,
+        "there is no `^`: the exclusive or of two integers is `a ~ b`",
+      );
     }
     return l;
   }
@@ -1305,7 +1364,7 @@ export function parse(toks: Tok[], modName: string): Program {
         // `Type.nil` is the choice `nil` of a union.
         const f = at("int") || at("kw", "nil")
           ? toks[i++]
-          : expect("lower", undefined, "a field name");
+          : memberName("a field name");
         const name = f.k === "int" ? "_" + f.text : f.text;
         e = { k: "field", pos: e.pos, e, name, namePos: f.pos };
       } else if (at("op", "(")) {
@@ -1380,7 +1439,7 @@ export function parse(toks: Tok[], modName: string): Program {
         }
       }
       if (accept("::")) {
-        const member = expect("lower", undefined, "a name after `::`");
+        const member = memberName("a name after `::`");
         return {
           k: "static",
           pos,
@@ -1468,7 +1527,7 @@ export function parse(toks: Tok[], modName: string): Program {
     // `::name` is `Self::name`.
     if (at("op", "::")) {
       i++;
-      const member = expect("lower", undefined, "a name after `::`");
+      const member = memberName("a name after `::`");
       return {
         k: "static",
         pos,
@@ -1481,7 +1540,7 @@ export function parse(toks: Tok[], modName: string): Program {
     // wanted here; the checker tells which.
     if (at("op", ".")) {
       i++;
-      const f = expect("lower", undefined, "a name after `.`");
+      const f = memberName("a name after `.`");
       return {
         k: "field",
         pos,

@@ -14,15 +14,15 @@ of what can go wrong, or a struct with the details.
 
 ```tsugi
 let divide(a:I64, b:I64):Result<I64, Bytes> {
-  if b == 0 { .err("division by zero") } else { .ok(a / b) }
+  if b == 0 { .err('division by zero') } else { .ok(a / b) }
 }
 
 let main() {
   say(divide(7, 2))
   say(divide(7, 0))
   match divide(9, 3) {
-    .ok(n) => say("got " ++ n.text()),
-    .err(why) => say("failed: " ++ why),
+    .ok(n) => say('got ' ++ n.text()),
+    .err(why) => say('failed: ' ++ why),
   }
   if let .err(why) = divide(1, 0) { say(why) }
   say(divide(8, 2) == .ok(4))
@@ -67,10 +67,10 @@ let sum(a:Bytes, b:Bytes):Result<I64, Problem> {
 }
 
 let main() {
-  say(sum("40", "2"))
-  say(sum("40", "two"))
-  say(sum("", "2"))
-  say(sum("400", "2"))
+  say(sum('40', '2'))
+  say(sum('40', 'two'))
+  say(sum('', '2'))
+  say(sum('400', '2'))
 }
 ```
 
@@ -95,7 +95,7 @@ succeeds with `.ok(())`. As a statement, `try` keeps nothing of a success.
 
 ```tsugi
 let check(n:I64):Result<Unit, Bytes> {
-  if n < 0 { return .err("negative") }
+  if n < 0 { return .err('negative') }
   .ok(())
 }
 

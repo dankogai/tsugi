@@ -32,15 +32,13 @@ golden tests there. What is left before stage0 can go:
 - More on arrays: inserting and removing in the middle, sorting, searching.
 - `Hashable` for `Float64`, `Option`, sets, structs and unions without
   writing it out.
-- Lazy sequences, and `Bytes` as a `Sequence`.
+- Lazy sequences.
 - Deriving `Equatable`, `Comparable` and `Printable` for structs and
   unions.
 - More of traits: parent traits, generic functions inside a trait, bounds
   on a trait's parameters, functions of the type in an extension of a
   trait, one `extend` for several traits, and two traits that ask one type
   for the same name.
-- A word of the language as a name after a dot, so that a set can have
-  `union`.
 - More of extensions: `array(n, f)` and `bytes(xs)` as functions of their
   types, an extension for one instance of a generic
   type (`Array<Bytes>`), and type arguments written out before `::`
@@ -59,8 +57,8 @@ golden tests there. What is left before stage0 can go:
 
 ## Numbers
 
-- Number types of other sizes, named the same way: `Int32`, `Float32`,
-  unsigned integers.
+- `parse` for the integer types other than `Int64`; a literal for one
+  `Byte`; arithmetic through a trait, so that generic code can add.
 - `%` and the usual mathematical functions on `Float64`.
 - Printing the shortest decimal that reads back: `0.1` rather than
   `0.10000000000000001`.

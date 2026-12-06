@@ -5,18 +5,18 @@ type `V`.
 
 ```tsugi
 let main() {
-  let ages = ["ada": 36, "bob": 41]
-  ages["cy"] = 29
-  ages["ada"] = 37
+  let ages = ['ada': 36, 'bob': 41]
+  ages['cy'] = 29
+  ages['ada'] = 37
   say(ages)
   say(ages.count)
-  say(ages["bob"])
-  say(ages["dee"])
-  say(ages["dee"] ?? 0)
-  if let age = ages["cy"] { say("cy is " ++ age.text()) }
-  say(ages.has("ada"))
-  say(ages.remove("bob"))
-  say(ages.remove("bob"))
+  say(ages['bob'])
+  say(ages['dee'])
+  say(ages['dee'] ?? 0)
+  if let age = ages['cy'] { say('cy is ' ++ age.text()) }
+  say(ages.has('ada'))
+  say(ages.remove('bob'))
+  say(ages.remove('bob'))
   say(ages.keys())
   say(ages.values())
   let empty:[I64:Bool] = [:]
@@ -68,9 +68,9 @@ take apart.
 
 ```tsugi
 let main() {
-  let stock = ["apples": 3, "pears": 0, "plums": 12]
+  let stock = ['apples': 3, 'pears': 0, 'plums': 12]
   for (name, n) in stock {
-    if n > 0 { say(name ++ ": " ++ n.text()) }
+    if n > 0 { say(name ++ ': ' ++ n.text()) }
   }
   for each in stock { say(each.key) }
   var total = 0
@@ -99,8 +99,8 @@ tuple `(key:K, value:V)`, so it has `map`, `filter`, `reduce` and
 
 ```tsugi
 let main() {
-  let stock = ["apples": 3, "pears": 0, "plums": 12]
-  say(stock.map { $0.key ++ ": " ++ $0.value.text() })
+  let stock = ['apples': 3, 'pears': 0, 'plums': 12]
+  say(stock.map { $0.key ++ ': ' ++ $0.value.text() })
   say(stock.filter { $0.value > 0 }.map { $0.key })
   say(stock.reduce(0) { sum, each in sum + each.value })
 }
@@ -117,7 +117,7 @@ let main() {
 ```tsugi
 let main() {
   let counts:[Bytes:I64] = [:]
-  for word in "the cat and the hat and the bat".split(" ") {
+  for word in 'the cat and the hat and the bat'.split(' ') {
     counts[word] = (counts[word] ?? 0) + 1
   }
   say(counts)
@@ -152,11 +152,11 @@ extend Point:Hashable {
 }
 
 let main() {
-  let names = [Point(0, 0): "origin"]
-  names[Point(1, 0)] = "east"
+  let names = [Point(0, 0): 'origin']
+  names[Point(1, 0)] = 'east'
   say(names[Point(0, 0)])
   say(names[Point(5, 5)])
-  let grid = [(0, 0): "origin", (1, 0): "east"]
+  let grid = [(0, 0): 'origin', (1, 0): 'east']
   say(grid[(1, 0)])
 }
 ```

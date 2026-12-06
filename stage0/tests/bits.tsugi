@@ -21,17 +21,17 @@ let leb(n:I64):[I64] {
 let main() {
   say(12 & 10)
   say(12 | 10)
-  say(12 ^ 10)
+  say(12 ~ 10)
   say(~0)
   say(~12)
   say(1 << 10)
   say(-1024 >> 3)
   say(1024 >> 3)
 
-  // A shift binds tighter than `*`, `&` as `*` does, `|` and `^` as `+`.
+  // A shift binds tighter than `*`, `&` as `*` does, `|` and `~` as `+`.
   say(1 + 2 << 3)
   say(1 | 2 & 3)
-  say(6 ^ 3 * 2)
+  say(6 ~ 3 * 2)
   say(1 << 2 + 1 == 5)
   say(7 & 3 == 3)
   say(~1 & 7)
@@ -48,7 +48,7 @@ let main() {
   say(x)
   x |= 0x30
   say(x)
-  x ^= 0x11
+  x ~= 0x11
   say(x)
   x <<= 4
   say(x)

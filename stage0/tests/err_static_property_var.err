@@ -1,0 +1,1 @@
+err_static_property_var.tsugi:1:13: error: a property of the type is declared with `let`

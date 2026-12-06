@@ -5,14 +5,14 @@ page for each type says what can be done with the value.
 
 | Kind     | Examples                       | Type                                        |
 | -------- | ------------------------------ | ------------------------------------------- |
-| integer  | `42` `0xff`                    | [`Int64`](Integers.md)                      |
+| integer  | `42` `0xff`                    | [`Int64`](Integers.md), or the integer type wanted |
 | float    | `1.5` `1e9` `2.5e-3` `0x1.8p3` | [`Float64`, or `Float32`](FloatingPoint.md) |
 | Bool     | `true` `false`                 | [`Bool`](Bool.md)                           |
 | nil      | `nil`                          | [`T?`, or `Nil`](Optional.md#nil)           |
-| text     | `"text"`                       | [`Bytes`](Bytes.md)                         |
+| text     | `'text'`                       | [`Bytes`](Bytes.md)                         |
 | array    | `[1, 2, 3]` `[]`               | [`[T]`](Array.md)                           |
-| map      | `["a": 1, "b": 2]` `[:]`       | [`[K:V]`](Map.md)                          |
-| tuple    | `(1, "one")` `(x: 1, y: 2)`    | [`(A, B)`](Tuple.md)                        |
+| map      | `['a': 1, 'b': 2]` `[:]`       | [`[K:V]`](Map.md)                          |
+| tuple    | `(1, 'one')` `(x: 1, y: 2)`    | [`(A, B)`](Tuple.md)                        |
 | unit     | `()`                           | `Unit`                                      |
 | function | `{ x in x + 1 }` `{ $0 + 1 }`  | [`(A):R`](Function.md)                      |
 
@@ -68,11 +68,11 @@ let main() {
 let main() {
   say(true)
   say(false)
-  say("plain text")
-  say("a tab\tand \"quotes\"")
-  say("bytes: \x41\x42")
-  say("次".count)
-  say("".count)
+  say('plain text')
+  say('a tab\tand "quotes"')
+  say('bytes: \x41\x42')
+  say('\xe6\xac\xa1'.count)
+  say(''.count)
 }
 ```
 
@@ -86,8 +86,11 @@ bytes: AB
 0
 ```
 
-Text in double quotes is a `Bytes` of its UTF-8 bytes. It cannot span lines, and
-there is nothing written inside it that is worked out: join pieces with `++`.
+Text in single quotes is a `Bytes`: only printable ASCII stands for
+itself, and anything else is an escape. `'''` begins one of several
+lines. Double quotes are kept for `String`, which does not exist yet.
+There is nothing written inside a literal that is worked out: join pieces
+with `++`. [Bytes.md](Bytes.md#escapes) has the rules.
 
 | Escape | Byte                |
 | ------ | ------------------- |
@@ -96,6 +99,7 @@ there is nothing written inside it that is worked out: join pieces with `++`.
 | `\r`   | 13, carriage return |
 | `\0`   | 0                   |
 | `\\`   | a backslash         |
+| `\'`   | a single quote      |
 | `\"`   | a double quote      |
 | `\xNN` | the byte `NN`, hex  |
 
@@ -105,9 +109,9 @@ there is nothing written inside it that is worked out: join pieces with `++`.
 let main() {
   say([1, 2, 3])
   say([[1], [2, 3]])
-  say(["one": 1, "two": 2])
-  say((1, "one"))
-  say((name: "tsugi", value: 42).value)
+  say(['one': 1, 'two': 2])
+  say((1, 'one'))
+  say((name: 'tsugi', value: 42).value)
   let none:[I64] = []
   let empty:[Bytes:I64] = [:]
   say(none.count + empty.count)

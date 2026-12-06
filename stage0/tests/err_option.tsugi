@@ -1,1 +1,1 @@
-let main() { let x:I64 = readFile("a"); }
+let main() { let x:I64 = readFile('a'); }

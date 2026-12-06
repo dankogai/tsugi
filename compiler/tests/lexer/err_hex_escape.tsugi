@@ -1,1 +1,1 @@
-let s = "bad \xZ1 hex"
+let s = 'bad \xZ1 hex'

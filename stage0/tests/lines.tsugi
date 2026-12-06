@@ -10,7 +10,7 @@ let main() {
   var sum = 0
   while true {
     if let line = readLine() {
-      if line == "end" { break }
+      if line == 'end' { break }
       n += 1
       sum += line.count
     } else {

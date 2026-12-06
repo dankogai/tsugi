@@ -33,6 +33,7 @@ import {
   type Capture,
   type Expr,
   fail,
+  intRange,
   type Pattern,
   type Pos,
   type Program,
@@ -88,11 +89,32 @@ function depth(t: Type): number {
   return d + 1;
 }
 
+// Whether a value of `t` is an i64: an integer of any size, kept as the
+// number it is, or a byte.
+function wide(t: Type): boolean {
+  return t.k === "int" || t.k === "sized" || t.k === "byte";
+}
+
+// `code`, the result of arithmetic on integers of type `t`, brought back
+// into the range of `t`: what does not fit wraps around.
+function wrapped(t: Type, code: string): string {
+  if (t.k !== "sized" || t.bits === 64) return code;
+  if (!t.signed) {
+    return "(i64.and " + code + " (i64.const " +
+      ((1n << BigInt(t.bits)) - 1n) + "))";
+  }
+  const by = " (i64.const " + (64 - t.bits) + "))";
+  return "(i64.shr_s (i64.shl " + code + by + by;
+}
+
 // The name of a concrete type, usable inside a WAT identifier.
 function mangle(t: Type): string {
   switch (t.k) {
     case "int":
       return "Int64";
+    case "sized":
+    case "byte":
+      return showType(t);
     case "bool":
       return "Bool";
     case "float":
@@ -137,7 +159,7 @@ const INT_OPS: Record<string, string> = {
   "!=": "i64.ne",
   "&": "i64.and",
   "|": "i64.or",
-  "^": "i64.xor",
+  "~": "i64.xor",
   "<<": "i64.shl",
   ">>": "i64.shr_s",
 };
@@ -251,7 +273,7 @@ export function emit(program: Program, info: Info): string {
   }
 
   function valType(t: Type): string {
-    if (t.k === "int") return "i64";
+    if (wide(t)) return "i64";
     if (t.k === "bool") return "i32";
     if (t.k === "float") return "f64";
     if (t.k === "float32") return "f32";
@@ -418,7 +440,7 @@ export function emit(program: Program, info: Info): string {
       );
     } else if (op === "from") {
       // bytes(xs): every element must already be a byte.
-      const ints = heapType({ k: "array", elem: { k: "int" } });
+      const ints = heapType({ k: "array", elem: { k: "byte" } });
       lines.push(
         "(func " + name + " (param $a (ref " + ints + ")) (result " + ref + ")",
         "(local $r (ref null " + h + ")) (local $i i32) (local $x i64)",
@@ -531,7 +553,7 @@ export function emit(program: Program, info: Info): string {
     }
     // Whether `l` and `r`, of type `t`, are identical, which is `===`.
     function identical(t: Type, l: string, r: string): string {
-      if (t.k === "int") return "(i64.eq " + l + " " + r + ")";
+      if (wide(t)) return "(i64.eq " + l + " " + r + ")";
       if (t.k === "bool" || t.k === "unit") {
         return "(i32.eq " + l + " " + r + ")";
       }
@@ -591,6 +613,11 @@ export function emit(program: Program, info: Info): string {
         ty.k === "unit" ? "(drop " + code + ")" : code;
       switch (e.k) {
         case "int":
+          // A UInt64 past the greatest Int64 is written as the Int64 of
+          // the same bits.
+          if (ty.k === "sized" && ty.bits === 64) {
+            return "(i64.const " + BigInt.asIntN(64, BigInt(e.text)) + ")";
+          }
           return "(i64.const " + e.text + ")";
         case "bool":
           return "(i32.const " + (e.value ? 1 : 0) + ")";
@@ -719,16 +746,45 @@ export function emit(program: Program, info: Info): string {
         }
         case "ctor":
           // Traps on NaN and on anything outside the range of Int64.
-          if (e.conv === "Int64") {
-            const f = typeOf(e.args[0]).k === "float32" ? "f32" : "f64";
-            return "(i64.trunc_" + f + "_s " + expr(e.args[0]) + ")";
+          if (e.conv !== undefined && wide(ty)) {
+            // To an integer, or a byte: traps if the number does not fit,
+            // or is not one.
+            const from = typeOf(e.args[0]);
+            const unsigned = (t: Type) => t.k === "sized" && t.bits === 64;
+            const [low, high] = intRange(ty);
+            const max = "(i64.const " + 9223372036854775807n + ")";
+            let code = expr(e.args[0]);
+            let big = unsigned(from);
+            if (from.k === "float" || from.k === "float32") {
+              const f = from.k === "float32" ? "f32" : "f64";
+              big = unsigned(ty);
+              code = "(i64.trunc_" + f + (big ? "_u " : "_s ") + code + ")";
+            }
+            if (big) {
+              // An unsigned 64 bits, which fit a UInt64 as they are.
+              if (unsigned(ty)) return code;
+              return "(call $%rt.fitu " + code + " (i64.const " + high + "))";
+            }
+            if (ty.k === "int") return code;
+            if (unsigned(ty)) {
+              return "(call $%rt.fit " + code + " (i64.const 0) " + max + ")";
+            }
+            if (
+              from.k !== "int" && from.k !== "float" && from.k !== "float32"
+            ) {
+              const [l, h] = intRange(from);
+              if (l >= low && h <= high) return code;
+            }
+            return "(call $%rt.fit " + code + " (i64.const " + low +
+              ") (i64.const " + high + "))";
           }
           if (e.conv === "Float64" || e.conv === "Float32") {
             // core.tsugi answers with the bits of the number: `compose`
             // of a sign, an exponent and a significand, and `parse` of
             // text. The names of the Float32 ones end in 32.
             const single = e.conv === "Float32";
-            const from = typeOf(e.args[0]).k;
+            const source = typeOf(e.args[0]);
+            const from = source.k;
             const of = (name: string) =>
               "(call " +
               fnRef("core." + name + (single ? "32" : ""), [], e.pos) +
@@ -740,7 +796,9 @@ export function emit(program: Program, info: Info): string {
             if (e.args.length === 3) return bits(of("compose"));
             if (from === "bytes") return bits(of("parse"));
             const f = single ? "f32" : "f64";
-            const how = from === "int"
+            const how = from === "sized" && source.bits === 64
+              ? f + ".convert_i64_u"
+              : from === "int" || from === "sized"
               ? f + ".convert_i64_s"
               : single
               ? "f32.demote_f64"
@@ -812,8 +870,12 @@ export function emit(program: Program, info: Info): string {
           if (e.op === "-" && ty.k === "float32") {
             return "(f32.neg " + expr(e.e) + ")";
           }
-          if (e.op === "-") return "(i64.sub (i64.const 0) " + expr(e.e) + ")";
-          if (e.op === "~") return "(i64.xor " + expr(e.e) + " (i64.const -1))";
+          if (e.op === "-") {
+            return wrapped(ty, "(i64.sub (i64.const 0) " + expr(e.e) + ")");
+          }
+          if (e.op === "~") {
+            return wrapped(ty, "(i64.xor " + expr(e.e) + " (i64.const -1))");
+          }
           return "(i32.eqz " + expr(e.e) + ")";
         case "binary": {
           const l = value(e.l);
@@ -836,7 +898,7 @@ export function emit(program: Program, info: Info): string {
           }
           const equality = e.op === "==" || e.op === "!=";
           const ordering = [">", "<", "<=", ">="].includes(e.op);
-          const simple = lt.k === "int" || lt.k === "float" ||
+          const simple = wide(lt) || lt.k === "float" ||
             lt.k === "float32" ||
             (equality && (lt.k === "bool" || lt.k === "bytes"));
           if ((equality || ordering) && !simple) {
@@ -869,6 +931,22 @@ export function emit(program: Program, info: Info): string {
           if (typeOf(e.l).k === "float32") {
             return "(" + FLOAT_OPS[e.op].replace("f64", "f32") + " " + l +
               " " + r + ")";
+          }
+          if (lt.k === "sized") {
+            // A UInt64 has its own division, ordering and shift to the
+            // right; the smaller ones are numbers an Int64 holds. A shift
+            // is by the amount modulo the number of bits.
+            const op = lt.bits === 64
+              ? INT_OPS[e.op].replace("_s", "_u")
+              : INT_OPS[e.op];
+            const shift = e.op === "<<" || e.op === ">>";
+            const by = shift && lt.bits < 64
+              ? "(i64.and " + r + " (i64.const " + (lt.bits - 1) + "))"
+              : r;
+            const code = "(" + op + " " + l + " " + by + ")";
+            return ["+", "-", "*", "/", "<<"].includes(e.op)
+              ? wrapped(lt, code)
+              : code;
           }
           return "(" + INT_OPS[e.op] + " " + l + " " + r + ")";
         }
@@ -1076,7 +1154,7 @@ export function emit(program: Program, info: Info): string {
       continue;
     }
     const t = g.ty!;
-    const zero = t.k === "int"
+    const zero = wide(t)
       ? "(i64.const 0)"
       : t.k === "float"
       ? "(f64.const 0)"

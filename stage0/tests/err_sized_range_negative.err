@@ -1,0 +1,1 @@
+err_sized_range_negative.tsugi:1:13: error: integer literal is out of range for Int8

@@ -3,10 +3,10 @@ union Shape { .dot, .box(I64, I64) }
 
 let describe(p:(I64, I64)):Bytes {
   match p {
-    (0, 0) => "origin",
-    (x, 0) => "on x at " ++ x.text(),
-    (0, y) => "on y at " ++ y.text(),
-    (_, _) => "elsewhere",
+    (0, 0) => 'origin',
+    (x, 0) => 'on x at ' ++ x.text(),
+    (0, y) => 'on y at ' ++ y.text(),
+    (_, _) => 'elsewhere',
   }
 }
 
@@ -35,25 +35,25 @@ let main() {
   say(both(.some(1), .some(2)))
   say(both(nil, .some(2)))
   say(both(nil, nil))
-  say(area(("a", .box(2, 3))))
-  let t = (1, (true, "deep"))
+  say(area(('a', .box(2, 3))))
+  let t = (1, (true, 'deep'))
   match t {
     (n, (true, text)) => say(text ++ n.text()),
-    (_, _) => say("no"),
+    (_, _) => say('no'),
   }
   if let (a, b) = (10, 20) { say(a + b) }
-  let maybe:(I64, Bytes)? = .some((7, "seven"))
-  if let .some((n, name)) = maybe { say(name ++ "=" ++ n.text()) }
+  let maybe:(I64, Bytes)? = .some((7, 'seven'))
+  if let .some((n, name)) = maybe { say(name ++ '=' ++ n.text()) }
   match maybe {
     .some((n, _)) => say(n),
-    nil => say("none"),
+    nil => say('none'),
   }
-  let pairs = [("a", 1), ("b", 2)]
+  let pairs = [('a', 1), ('b', 2)]
   var total = 0
   for (name, n) in pairs {
     say(name)
     total += n
   }
   say(total)
-  for ((a, b), _) in [((1, 2), "x"), ((3, 4), "y")] { say(a * b) }
+  for ((a, b), _) in [((1, 2), 'x'), ((3, 4), 'y')] { say(a * b) }
 }

@@ -481,6 +481,16 @@ export const RUNTIME_FUNCS = `
 
   ;; Digits are produced from a non-positive value so that the most negative
   ;; Int needs no special case.
+  (func $%rt.fit (param $n i64) (param $low i64) (param $high i64)
+    (result i64)
+    (if (i64.lt_s (local.get $n) (local.get $low)) (then (unreachable)))
+    (if (i64.gt_s (local.get $n) (local.get $high)) (then (unreachable)))
+    (local.get $n))
+
+  (func $%rt.fitu (param $n i64) (param $high i64) (result i64)
+    (if (i64.gt_u (local.get $n) (local.get $high)) (then (unreachable)))
+    (local.get $n))
+
   (func $%rt.print_int (param $n i64)
     (local $p i32) (local $neg i32)
     (local.set $p (i32.const 47))

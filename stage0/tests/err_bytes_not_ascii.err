@@ -1,0 +1,1 @@
+err_bytes_not_ascii.tsugi:1:6: error: `次` is not printable ASCII: in a `Bytes` literal it is written `\xe6\xac\xa1`

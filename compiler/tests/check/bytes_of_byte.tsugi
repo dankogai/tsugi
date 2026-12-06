@@ -1,0 +1,31 @@
+let x = 'hey'
+say(x[0])
+say(x[0].u8)
+say(x[0].u8.byte)
+say(x.map { $0 })
+say(x.map { $0.u8 })
+say(bytes(x.map { Byte($0.u8 - 32) }))
+say(x[1] == 'e'[0])
+say(x[1] < x[2])
+say(Byte(65))
+say(I64(x[0]) + 1)
+let buf = bytes([x[0], Byte(105)])
+buf[1] = x[2]
+say(buf)
+for ch in x { print(ch.u8); print(' ') }
+let counts:[Byte:I64] = [:]
+for ch in 'banana' { counts[ch] = (counts[ch] ?? 0) + 1 }
+say(counts)
+say(Set('banana'.map { $0 }))
+say('b'[0] < 'c'[0])
+say(['z'[0], 'a'[0]] < ['z'[0], 'b'[0]])
+let upper(s:Bytes):Bytes {
+  bytes(s.map { b in
+    let c = b.u8
+    if c >= 97 && c <= 122 { (c - 32).byte } else { b }
+  })
+}
+say(upper('Hello, world'))
+say(Byte(0x41).text() ++ '!')
+say(U8(x[0]) + 1)
+say(Byte(I64(x[0]) + 1))

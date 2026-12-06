@@ -1,0 +1,1 @@
+err_static_property_function.tsugi:2:24: error: `top` must be `let ::top:Int64` to implement `Top`

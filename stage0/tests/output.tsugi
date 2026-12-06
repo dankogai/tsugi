@@ -2,13 +2,13 @@
 struct Point { .x:I64, .y:I64 }
 
 extend Point:Printable {
-  let .text():Bytes { self.x.text() ++ "," ++ self.y.text() }
+  let .text():Bytes { self.x.text() ++ ',' ++ self.y.text() }
 }
 
 // exit never returns, so it can stand where a value is expected.
 let checked(n:I64):I64 {
   if n < 0 {
-    warn("negative")
+    warn('negative')
     exit(3)
   } else {
     n
@@ -16,8 +16,8 @@ let checked(n:I64):I64 {
 }
 
 let big(n:I64):Bytes {
-  var out = ""
-  var chunk = "0123456789abcdef"
+  var out = ''
+  var chunk = '0123456789abcdef'
   var k = n
   while k > 0 {
     if k % 2 == 1 { out = out ++ chunk }
@@ -28,26 +28,26 @@ let big(n:I64):Bytes {
 }
 
 let main() {
-  say(writeFile("output.tmp", "hello\n"))
-  say(readFile("output.tmp"))
-  say(writeFile("output.tmp", ""))
-  say(readFile("output.tmp") == .ok(""))
+  say(writeFile('output.tmp', 'hello\n'))
+  say(readFile('output.tmp'))
+  say(writeFile('output.tmp', ''))
+  say(readFile('output.tmp') == .ok(''))
   let data = big(5000)
   say(data.count)
-  say(writeFile("output.tmp", data))
-  say(readFile("output.tmp") == .ok(data))
-  say(writeFile("forbidden/file", "x"))
-  say(writeFile("forbidden/file", "x") == .err(.denied))
-  match writeFile("forbidden/file", "x") {
-    .ok(_) => say("written?"),
-    .err(.denied) => say("not allowed"),
+  say(writeFile('output.tmp', data))
+  say(readFile('output.tmp') == .ok(data))
+  say(writeFile('forbidden/file', 'x'))
+  say(writeFile('forbidden/file', 'x') == .err(.denied))
+  match writeFile('forbidden/file', 'x') {
+    .ok(_) => say('written?'),
+    .err(.denied) => say('not allowed'),
     .err(why) => say(why),
   }
 
-  warn("to standard error")
+  warn('to standard error')
   warn(42)
   warn([Point { x: 1, y: 2 }])
   say(checked(5))
   say(checked(-1))
-  say("not reached")
+  say('not reached')
 }

@@ -12,14 +12,14 @@ trait Described {
 struct Point { .x:I64, .y:I64 }
 
 extend Point:Described {
-  let .describe():Bytes { "a point at " ++ .x.text() ++ "," ++ .y.text() }
+  let .describe():Bytes { 'a point at ' ++ .x.text() ++ ',' ++ .y.text() }
 }
 
 extend Bool:Described {
-  let .describe():Bytes { if self { "yes" } else { "no" } }
+  let .describe():Bytes { if self { 'yes' } else { 'no' } }
 }
 
-let announce<T:Described>(x:T) { say("this is " ++ x.describe()) }
+let announce<T:Described>(x:T) { say('this is ' ++ x.describe()) }
 
 let main() {
   announce(Point(1, 2))
@@ -41,6 +41,7 @@ a point at 3,4
 | `let .name(a:A):R`          | a function called on a value, `x.name(a)`    |
 | `let ::name(a:A):R`         | a function of the type, `T::name(a)`         |
 | `let .name:R`              | a property that is read, `x.name`            |
+| `let ::name:R`             | a property of the type, `T::name`            |
 | `var .name:R`              | a property that is read and assigned to      |
 
 `Self` in a trait stands for the type that implements it.
@@ -113,7 +114,7 @@ extend Int64:Plus {
 }
 
 extend Bytes:Zero {
-  let ::zero():Bytes { "" }
+  let ::zero():Bytes { '' }
 }
 
 extend Bytes:Plus {
@@ -128,7 +129,7 @@ let total<T:Zero + Plus>(xs:[T]):T {
 
 let main() {
   say(total([1, 2, 3]))
-  say(total(["a", "b", "c"]))
+  say(total(['a', 'b', 'c']))
 }
 ```
 
@@ -152,8 +153,8 @@ extend List<T:Printable>:Printable {
   let .text():Bytes {
     match self {
       .cons(head, nil) => head.text(),
-      .cons(head, rest) => head.text() ++ " then " ++ rest.text(),
-      nil => "nothing",
+      .cons(head, rest) => head.text() ++ ' then ' ++ rest.text(),
+      nil => 'nothing',
     }
   }
 }
@@ -183,9 +184,9 @@ trait Named {
 }
 
 extend Named {
-  let .greeting():Bytes { "hello, " ++ .name() }
+  let .greeting():Bytes { 'hello, ' ++ .name() }
   let .initial:Bytes { .name().slice(0, 1) }
-  let .tagged<T:Printable>(tag:T):Bytes { .name() ++ "#" ++ tag.text() }
+  let .tagged<T:Printable>(tag:T):Bytes { .name() ++ '#' ++ tag.text() }
 }
 
 struct Person { .first:Bytes }
@@ -195,15 +196,15 @@ extend Person:Named {
 
 struct Robot { .serial:I64 }
 extend Robot:Named {
-  let .name():Bytes { "unit " ++ .serial.text() }
+  let .name():Bytes { 'unit ' ++ .serial.text() }
   // A type's own function is used in place of the one given.
-  let .greeting():Bytes { "BEEP" }
+  let .greeting():Bytes { 'BEEP' }
 }
 
-let welcome<T:Named>(x:T) { say(x.greeting() ++ "!") }
+let welcome<T:Named>(x:T) { say(x.greeting() ++ '!') }
 
 let main() {
-  let ada = Person("ada")
+  let ada = Person('ada')
   say(ada.greeting())
   say(ada.initial)
   say(ada.tagged(7))
@@ -272,7 +273,7 @@ let sum<C:Container<I64>>(c:C):I64 {
 
 let main() {
   say(Pair(7, 8).first)
-  say(Box("x").first)
+  say(Box('x').first)
   say(size(Pair(1, 2)))
   say(size(Box(true)))
   say(sum(Pair(3, 4)))
@@ -334,7 +335,7 @@ extend Version:Hashable {
 }
 
 extend Version:Printable {
-  let .text():Bytes { .major.text() ++ "." ++ .minor.text() }
+  let .text():Bytes { .major.text() ++ '.' ++ .minor.text() }
 }
 
 let main() {
@@ -344,7 +345,7 @@ let main() {
   say(a == b)
   say(a < b)
   say(a >= b)
-  let names = [a: "old", b: "new"]
+  let names = [a: 'old', b: 'new']
   say(names[Version(1, 10)])
   say([b, a])
 }
@@ -368,6 +369,60 @@ how.
 A fifth, [`Sequence<Element>`](Sequence.md), is what arrays, maps and
 sets have in common, and gives them `map`, `filter`, `reduce` and
 `flatMap`.
+
+## The number traits
+
+Five more traits say what kind of number a type is.
+
+| Trait             | Types                               | Asks for                      |
+| ----------------- | ----------------------------------- | ----------------------------- |
+| `Numerics`        | every integer and float type        | `x.abs()`                     |
+| `Integer`         | `I8` to `I64`, `U8` to `U64`        | `T::max`, `T::min`            |
+| `SignedInteger`   | `I8`, `I16`, `I32`, `I64`           | nothing                       |
+| `UnsignedInteger` | `U8`, `U16`, `U32`, `U64`           | nothing                       |
+| `FloatingPoint`   | `F64`, `F32`                        | `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`, `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude`, `T::ulpOfOne` |
+
+```tsugi
+let span<T:Integer + Printable>(x:T):Bytes {
+  T::min.text() ++ ' to ' ++ T::max.text()
+}
+
+let size<T:Numerics>(x:T):T { x.abs() }
+
+let top<T:FloatingPoint>(x:T):T { T::greatestFiniteMagnitude }
+
+let main() {
+  say(U8::max)
+  say(I8::min)
+  say(span(U16(0)))
+  say(span(0))
+  say(size(-3))
+  say(size(-3.5))
+  say(I8::min.abs())
+  say(top(1.0))
+  say(top(F32(1.0)))
+}
+```
+
+```text
+255
+-128
+0 to 65535
+-9223372036854775808 to 9223372036854775807
+3
+3.5
+-128
+1.7976931348623157e+308
+3.40282347e+38
+```
+
+- `T::max` and `T::min` are [properties of the type](#what-a-trait-can-ask-for),
+  which a trait asks for as `let ::max:Self` and an extension gives as
+  `let ::max = 255`. A trait of your own can ask for one the same way.
+- `x.abs()` of the least value of a signed integer type is that value
+  again: it has no positive of its type.
+- The traits ask for no arithmetic: `+` and the rest still need a type
+  that is known.
 
 ## What a trait does not have
 

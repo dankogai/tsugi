@@ -14,11 +14,11 @@ let main() {
   say(F64(significand: 3, sign: 1, exponent: -2))
   // Whatever order they are written in, they are worked out as declared.
   say(F64(
-    significand: note("m", 1),
-    exponent: note("e", 4),
-    sign: note("s", 1),
+    significand: note('m', 1),
+    exponent: note('e', 4),
+    sign: note('s', 1),
   ))
-  say(" ".join(order))
+  say(' '.join(order))
   // No sign is nan; too large is inf.
   say(F64(sign: 0, exponent: 0, significand: 1))
   say(F64(sign: 1, exponent: 1024, significand: 1))

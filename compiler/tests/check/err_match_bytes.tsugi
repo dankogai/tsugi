@@ -1,1 +1,1 @@
-let main() { let x = match "a" { _ => 1 } }
+let main() { let x = match 'a' { _ => 1 } }

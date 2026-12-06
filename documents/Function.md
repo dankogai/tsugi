@@ -7,11 +7,11 @@ returns.
 ```tsugi
 let add(a:I64, b:I64):I64 { a + b }
 
-let greet(name:Bytes) { say("hello, " ++ name) }
+let greet(name:Bytes) { say('hello, ' ++ name) }
 
 let main() {
   say(add(1, 2))
-  greet("tsugi")
+  greet('tsugi')
   let f = add
   say(f(3, 4))
   say(typeOf(add))
@@ -116,7 +116,7 @@ let main() {
   each(squares) { x in
     if x > 3 { say(x) }
   }
-  twice { say("hi") }
+  twice { say('hi') }
   say(array(3) { $0 + 1 }.count)
 }
 ```
@@ -134,7 +134,7 @@ hi
 - `array(5) { i in i * i }` is `array(5, { i in i * i })`, and
   `twice { ... }` is `twice({ ... })`.
 - Only one closure follows a call, the last argument. Any other stays
-  inside the parentheses: `pick(flag, { "yes" }) { "no" }`.
+  inside the parentheses: `pick(flag, { 'yes' }) { 'no' }`.
 - The `{` is on the line where the call ends. On a line of its own,
   braces are a statement of their own.
 - Where a `{` begins a body, it does that: in the condition of an `if`
@@ -262,7 +262,7 @@ let Counter.bump(by:I64):I64 {
 
 let main() {
   let show:(Bytes):Unit = say
-  show("say is a value")
+  show('say is a value')
 
   let c = Counter()
   let bump = c.bump                 // the `bump` of this counter
@@ -273,7 +273,7 @@ let main() {
   say(general(c, 10))
 
   let trim = Bytes::trim
-  say(trim("  x  "))
+  say(trim('  x  '))
 }
 ```
 
@@ -329,12 +329,12 @@ given another one of the same type later, at the top of a file or in a
 body.
 
 ```tsugi
-var report(what:Bytes) { say("note: " ++ what) }
+var report(what:Bytes) { say('note: ' ++ what) }
 
 let main() {
-  report("starting")
-  report = { warn("error: " ++ $0) }
-  report("this goes to standard error")
+  report('starting')
+  report = { warn('error: ' ++ $0) }
+  report('this goes to standard error')
 
   var step(x:I64):I64 { x + 1 }
   say(step(1))
@@ -412,12 +412,12 @@ let sum(xs:I64...):I64 {
 }
 
 let main() {
-  say(first(["a", "b"], "none"))
+  say(first(['a', 'b'], 'none'))
   say(first([], 0))
   say(sum())
   say(sum(1, 2, 3))
   let pick:([Bytes], Bytes):Bytes = first
-  say(pick([], "empty"))
+  say(pick([], 'empty'))
 }
 ```
 
@@ -447,7 +447,7 @@ let Point::diagonal(n:I64):Point { Point(n, n) }
 let Point.norm:I64 { .x * .x + .y * .y }
 let Point::origin = Point(0, 0)
 
-let Bytes.shout():Bytes { self ++ "!" }
+let Bytes.shout():Bytes { self ++ '!' }
 let Int64.isEven:Bool { self % 2 == 0 }
 
 extend Point {
@@ -460,7 +460,7 @@ let main() {
   say(p.norm)
   say(p.scaled(2).x)
   say(Point::origin.norm)
-  say("hey".shout())
+  say('hey'.shout())
   say((4).isEven)
 }
 ```
@@ -506,12 +506,12 @@ let main() {
   say(cube)
 
   let size = match n {
-    0 => "none",
+    0 => 'none',
     7 => {
-      say("lucky")
-      "seven"
+      say('lucky')
+      'seven'
     }
-    _ => "some",
+    _ => 'some',
   }
   say(size)
 }

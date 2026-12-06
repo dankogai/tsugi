@@ -9,12 +9,12 @@ extend Pair:shapes.Container<I64> {
 }
 
 let show<T:Printable, C:shapes.Container<T>>(c:C) {
-  say(c.described("holds"))
+  say(c.described('holds'))
   say(c.first)
 }
 
 let main() {
-  let bag = shapes.Bag(["x", "y", "z"])
+  let bag = shapes.Bag(['x', 'y', 'z'])
   say(bag.size())
   say(bag.first)
   say(bag.described(1))

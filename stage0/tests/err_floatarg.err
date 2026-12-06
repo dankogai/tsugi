@@ -1,1 +1,1 @@
-err_floatarg.tsugi:2:11: error: argument 1 of `F64` must be Int64, Float32 or Bytes, found Bool
+err_floatarg.tsugi:2:11: error: argument 1 of `F64` must be an integer, Float32 or Bytes, found Bool

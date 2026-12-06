@@ -1,2 +1,2 @@
-struct P { .x:I64 = "one" }
+struct P { .x:I64 = 'one' }
 let main() {}

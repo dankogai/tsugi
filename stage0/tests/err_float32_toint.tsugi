@@ -1,1 +1,0 @@
-let main() { say(I64(1)) }

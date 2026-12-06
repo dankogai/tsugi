@@ -7,7 +7,7 @@ trait Described {
 }
 
 extend Point:Described {
-  let .describe():Bytes { "p " ++ .x.text() ++ "," ++ .y.text() }
+  let .describe():Bytes { 'p ' ++ .x.text() ++ ',' ++ .y.text() }
   let ::origin():Point { Point(0, 0) }
 }
 
@@ -29,7 +29,7 @@ var Point.twice:I64 {
 
 struct Box<T> { .value:T }
 let Box<T>.get():T { .value }
-let Box<T:Printable>.shown:Bytes { "[" ++ .value.text() ++ "]" }
+let Box<T:Printable>.shown:Bytes { '[' ++ .value.text() ++ ']' }
 
 let twice(f:(I64):I64, x:I64):I64 { f(f(x)) }
 let fib(n:I64):I64 { if n < 2 { n } else { $(n - 1) + $(n - 2) } }
@@ -39,13 +39,13 @@ let inc:(I64):I64 = { $0 + 1 }
 let dec = { (x:I64):I64 in x - 1 }
 var op(a:I64, b:I64):I64 { a + b }
 let adder(n:I64):(I64):I64 { { $0 + n } }
-let hello():Bytes { "hello" }
+let hello():Bytes { 'hello' }
 let nothing(f:():Unit) { f() }
 let pick(n:I64):(I64):I64 {
   match n {
     0 => { x in x },
     1 => inc,
-    _ => { say("other"); dec }
+    _ => { say('other'); dec }
   }
 }
 
@@ -77,9 +77,9 @@ let main() {
   let p = Point::make(7)
   p.twice = 20
   say(p.x + Point::made)
-  say(Box("b").get())
+  say(Box('b').get())
   say(Box(1).shown)
-  say(id("x"))
+  say(id('x'))
   say(depth(true, 3))
   let fs:[((I64):I64)] = [inc, sq, { $0 }]
   say(fs[1](5))
@@ -91,7 +91,7 @@ let main() {
   say({ 42 }())
   say({ (a:I64, b:I64):I64 in a - b }(5, 3))
   say(hello())
-  nothing({ say("called") })
+  nothing({ say('called') })
   let n = 10
   let nested:(I64):(I64):I64 = { a in { $0 + a + n } }
   say(nested(1)(2))

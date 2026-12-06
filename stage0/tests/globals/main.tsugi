@@ -1,8 +1,8 @@
 import store
 
 let limit = 3
-let names:[Bytes] = ["zero", "one", "two"]
-let table = ["a": 1, "b": 2]
+let names:[Bytes] = ['zero', 'one', 'two']
+let table = ['a': 1, 'b': 2]
 let twice = { (x:I64):I64 in x * 2 }
 let big = limit * 1000 + store.base
 var count = 0
@@ -20,7 +20,7 @@ let note(s:Bytes) {
 let main() {
   say(limit)
   say(names[2])
-  say(table["b"])
+  say(table['b'])
   say(twice(21))
   say(big)
   next()
@@ -30,11 +30,11 @@ let main() {
   let bump = { count = count + 10 }
   bump()
   say(count)
-  note("x")
-  note("y")
+  note('x')
+  note('y')
   say(log)
   // A local of the same name hides it.
-  let limit = "local"
+  let limit = 'local'
   say(limit)
   // Another module's, read and assigned.
   say(store.base)
@@ -46,4 +46,4 @@ let main() {
   say(store.on)
 }
 
-let early = { say("main early"); store.second + 1 }()
+let early = { say('main early'); store.second + 1 }()

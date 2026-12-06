@@ -26,13 +26,13 @@ let toArray<T>(l:List<T>):[T] {
 
 // Decimal digits of a non-negative I64.
 let digits(n:I64):Bytes {
-  let last = bytes([48 + n % 10])
+  let last = bytes([Byte(48 + n % 10)])
   if n < 10 { last } else { digits(n / 10) ++ last }
 }
 
 let join(parts:[Bytes], sep:Bytes, i:I64):Bytes {
   if i == parts.count {
-    ""
+    ''
   } else if i == 0 {
     parts[0] ++ join(parts, sep, 1)
   } else {
@@ -42,8 +42,8 @@ let join(parts:[Bytes], sep:Bytes, i:I64):Bytes {
 
 let upper(s:Bytes):Bytes {
   bytes(array(s.count, { i in
-    let c = s[i]
-    if c >= 97 && c <= 122 { c - 32 } else { c }
+    let c = s[i].u8
+    (if c >= 97 && c <= 122 { c - 32 } else { c }).byte
   }))
 }
 
@@ -61,7 +61,7 @@ let main() {
   say(sum(squares, 0))
   each(map(xs, digits), 0, { s in say(s) })
   let list:List<I64> = .cons(7, .cons(42, .cons(1000, nil)))
-  say(join(map(toArray(list), digits), ", ", 0))
+  say(join(map(toArray(list), digits), ', ', 0))
 
   // Nested arrays, arrays of Bool and of closures.
   let grid = [[1, 2], [3, 4, 5]]
@@ -72,17 +72,17 @@ let main() {
   say(fs[1](fs[0](2)))
 
   // Bytes are bytes: a literal is the UTF-8 encoding of its text.
-  let s = "hello, world"
+  let s = 'hello, world'
   say(s.count)
   say(s[0])
   say(s.slice(7, 12))
-  say(upper(s) ++ "!")
-  say("次".count)
-  say("次"[0])
-  say("\xe6\xac\xa1" == "次")
-  say("\x00\xff".count)
-  say("abc" == "ab" ++ "c")
-  say("abc" != "abd")
-  say("" == s.slice(3, 3))
+  say(upper(s) ++ '!')
+  say('\xe6\xac\xa1'.count)
+  say('\xe6\xac\xa1'[0].u8)
+  say('\xe6\xac\xa1' == '\xe6\xac\xa1')
+  say('\x00\xff'.count)
+  say('abc' == 'ab' ++ 'c')
+  say('abc' != 'abd')
+  say('' == s.slice(3, 3))
   say(digits(1234567890))
 }

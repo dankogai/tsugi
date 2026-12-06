@@ -10,30 +10,39 @@ import { RUNTIME_FUNCS, RUNTIME_TYPES } from "./runtime.ts";
 
 const WIDTH = 80;
 
-// One line of text as a tsugi string, in pieces joined by `++` if it is too
-// long for one line of source.
+// One line of text as a tsugi literal, in pieces joined by `++` if it is too
+// long for one line of source. Only printable ASCII is written as it is.
 function literal(line: string): string[] {
-  const text = line.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+  const units: string[] = [];
+  for (const b of new TextEncoder().encode(line)) {
+    const ch = String.fromCharCode(b);
+    units.push(
+      ch === "\\" || ch === "'"
+        ? "\\" + ch
+        : b < 32 || b > 126
+        ? "\\x" + b.toString(16).padStart(2, "0")
+        : ch,
+    );
+  }
   const room = WIDTH - 4 - 2 - 4;
   const pieces: string[] = [];
-  for (let at = 0; at < text.length || pieces.length === 0;) {
-    let end = Math.min(text.length, at + room);
+  let piece = "";
+  for (const u of units) {
     // An escape is not cut in two.
-    let slashes = 0;
-    while (end - 1 - slashes >= at && text[end - 1 - slashes] === "\\") {
-      slashes++;
+    if (piece.length + u.length > room) {
+      pieces.push("'" + piece + "'");
+      piece = "";
     }
-    if (end < text.length && slashes % 2 === 1) end--;
-    pieces.push('"' + text.slice(at, end) + '"');
-    at = end;
+    piece += u;
   }
+  if (piece.length > 0 || pieces.length === 0) pieces.push("'" + piece + "'");
   return pieces.map((p, i) =>
     (i === 0 ? "  " : "    ") + p + (i < pieces.length - 1 ? " ++" : ",")
   );
 }
 
 function lines(name: string, text: string): string {
-  return "let " + name + ' = "\\n".join([\n' +
+  return "let " + name + " = '\\n'.join([\n" +
     text.split("\n").flatMap(literal).join("\n") + "\n])\n";
 }
 

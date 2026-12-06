@@ -1,4 +1,4 @@
 trait Printable { let .text():Bytes; }
 union L<T> { .n, .c(T, L<T>) }
-extend L<T:Printable>:Printable { let .text():Bytes { "self" } }
+extend L<T:Printable>:Printable { let .text():Bytes { 'self' } }
 let main() { say(L.c(true, .n).text()); }

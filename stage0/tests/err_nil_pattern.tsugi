@@ -1,6 +1,6 @@
 let main() {
   match 1 {
-    nil => say("no"),
-    _ => say("yes"),
+    nil => say('no'),
+    _ => say('yes'),
   }
 }

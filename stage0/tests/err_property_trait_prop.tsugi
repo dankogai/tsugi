@@ -1,4 +1,4 @@
 trait Named { let .title():Bytes }
 struct P { .x:I64 }
-extend P:Named { let .title:Bytes { "p" } }
+extend P:Named { let .title:Bytes { 'p' } }
 let main() { }

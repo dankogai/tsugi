@@ -14,7 +14,7 @@ deno task tsugi0 run hello.tsugi
 ## Hello
 
 ```tsugi
-say("hello, world")
+say('hello, world')
 ```
 
 ```text
@@ -30,7 +30,7 @@ its function `main` instead, which takes nothing and returns nothing:
 
 ```tsugi
 let main() {
-  say("hello, world")
+  say('hello, world')
 }
 ```
 
@@ -50,7 +50,7 @@ let main() {
   let answer = 42            // Int64, inferred
   let ratio:F64 = 1.5       // an annotation is allowed, rarely needed
   let ok = answer > 40 && ratio < 2.0
-  let name = "tsugi"
+  let name = 'tsugi'
 
   var count = 0              // `var` can be assigned to, `let` cannot
   count = count + 1
@@ -81,7 +81,7 @@ once, in its place among the statements at the top and before `main` runs,
 and every function in the file can use it:
 
 ```tsugi
-let keywords = ["let", "var", "if"]
+let keywords = ['let', 'var', 'if']
 var errors = 0
 
 let complain(what:Bytes) {
@@ -91,7 +91,7 @@ let complain(what:Bytes) {
 
 let main() {
   say(keywords.count)
-  complain("oops")
+  complain('oops')
   say(errors)
 }
 ```
@@ -113,9 +113,9 @@ let square(n:I64):I64 {
 
 let describe(n:I64):Bytes {
   if n < 0 {
-    return "negative"
+    return 'negative'
   }
-  if n == 0 { "zero" } else { "positive" }
+  if n == 0 { 'zero' } else { 'positive' }
 }
 
 let main() {
@@ -213,7 +213,7 @@ value are written as one and called on the spot.
 ```tsugi
 let main() {
   let n = 7
-  let size = if n < 10 { "small" } else { "large" }
+  let size = if n < 10 { 'small' } else { 'large' }
   let cube = {
     let sq = n * n
     sq * n
@@ -242,8 +242,8 @@ let main() {
     2 +
     3
   let words = [
-    "one",
-    "two",
+    'one',
+    'two',
   ]
   say(total)
   say(words)
@@ -271,7 +271,7 @@ includes it. It takes the elements of a map, a set or any other
 
 ```tsugi
 let main() {
-  for word in ["one", "two"] {
+  for word in ['one', 'two'] {
     say(word)
   }
   var total = 0
@@ -296,11 +296,11 @@ either can say which loop is meant.
 ```tsugi
 let main() {
   let rows = [[1, 2, 3], [4, 5, 6]]
-  var found = "nowhere"
+  var found = 'nowhere'
   search: for r in 0 ..< rows.count {
     for c in 0 ..< rows[r].count {
       if rows[r][c] == 5 {
-        found = r.text() ++ "," ++ c.text()
+        found = r.text() ++ ',' ++ c.text()
         break search
       }
     }
@@ -407,12 +407,12 @@ union Node {
 let describe(n:Node):Bytes {
   match n {
     .leaf(value: v) => v.text()
-    .call(name: f, args: a) => f ++ " with " ++ a.count.text()
+    .call(name: f, args: a) => f ++ ' with ' ++ a.count.text()
   }
 }
 
 let main() {
-  say(describe(.call(args: [.leaf(value: 1)], name: "f")))
+  say(describe(.call(args: [.leaf(value: 1)], name: 'f')))
 }
 ```
 
@@ -505,9 +505,9 @@ those were given, and empty when none come:
 struct Path { .name:Bytes, .closed:Bool, .points:I64... }
 
 let main() {
-  let a = Path("a", false, 1, 2, 3)
-  let b = Path(closed: true, name: "b", 4, 5)
-  let c = Path("c", true)
+  let a = Path('a', false, 1, 2, 3)
+  let b = Path(closed: true, name: 'b', 4, 5)
+  let c = Path('c', true)
   say(a.points)
   say(b.points)
   say(c.points.count)
@@ -521,20 +521,20 @@ let main() {
 ```
 
 That is the one place where values with and without names meet:
-`Path("a", closed: false)` is an error.
+`Path('a', closed: false)` is an error.
 
 A field can have a default value, and may then be left out. The
 default is worked out afresh for each value, so two structs never share one
 array. `x += 1` is short for `x = x + 1`, and every other binary operator
 that is not a comparison has its own: `-=`, `*=`, `/=`, `%=`, `++=`, `&=`,
-`|=`, `^=`, `<<=` and `>>=`.
+`|=`, `~=`, `<<=` and `>>=`.
 
 ```tsugi
 struct Counter { .name:Bytes, .n:I64 = 0, .log:[I64] = [] }
 
 let main() {
-  let a = Counter("a")
-  let b = Counter(name: "b", n: 10)
+  let a = Counter('a')
+  let b = Counter(name: 'b', n: 10)
   a.n += 1
   a.log ++= [a.n]
   say(a.n)
@@ -561,7 +561,7 @@ from zero.
 let divmod(a:I64, b:I64):(I64, I64) { (a / b, a % b) }
 
 let main() {
-  let t = (1, "one", 2.5)
+  let t = (1, 'one', 2.5)
   say(t.0)
   say(t.1)
   say(t)
@@ -604,11 +604,11 @@ let largest(entries:[Entry]):Entry {
 }
 
 let main() {
-  let e = largest([("a", 1), (name: "b", value: 3), ("c", 2)])
+  let e = largest([('a', 1), (name: 'b', value: 3), ('c', 2)])
   say(e.name)
   say(e.1)
   say((1, 2) == (1, 2))
-  say((1, "b") < (1, "c"))
+  say((1, 'b') < (1, 'c'))
 }
 ```
 
@@ -640,8 +640,8 @@ let both(a:I64?, b:I64?):I64 {
 let main() {
   say(both(.some(1), .some(2)))
   say(both(nil, .some(2)))
-  for (name, n) in [("a", 1), ("b", 2)] {
-    say(name ++ "=" ++ n.text())
+  for (name, n) in [('a', 1), ('b', 2)] {
+    say(name ++ '=' ++ n.text())
   }
 }
 ```
@@ -675,11 +675,11 @@ let orElse<T>(o:Maybe<T>, fallback:T):T {
 }
 
 let main() {
-  let p = swap(Pair { first: 1, second: "one" })
+  let p = swap(Pair { first: 1, second: 'one' })
   say(p.first)
   say(p.second)
   say(orElse(.just(5), 0))
-  say(orElse(.nothing, "nothing"))
+  say(orElse(.nothing, 'nothing'))
 }
 ```
 
@@ -792,15 +792,15 @@ extend Stack<T> {
 }
 
 extend Bytes {
-  let .shout():Bytes { self ++ "!" }
+  let .shout():Bytes { self ++ '!' }
 }
 
 let main() {
   let s = Stack<Bytes>()
-  s.put("a")
-  s.put("b")
+  s.put('a')
+  s.put('b')
   say(s.size())
-  say("hey".shout())
+  say('hey'.shout())
 }
 ```
 
@@ -810,7 +810,7 @@ hey!
 ```
 
 The standard types work the same way: `xs.count`, `xs.push(x)`,
-`text.split(",")`, `Int64::parse("42")`.
+`text.split(',')`, `Int64::parse('42')`.
 
 A type can be given another name, and asked for its own:
 
@@ -819,7 +819,7 @@ struct Point { .x:I64, .y:I64 }
 
 typealias Path = [Point]
 
-let describe<T>(x:T):Bytes { "a " ++ T.name }
+let describe<T>(x:T):Bytes { 'a ' ++ T.name }
 
 let main() {
   let path:Path = [Point(0, 0)]
@@ -860,26 +860,26 @@ trait Described {
 }
 
 extend Bool:Described {
-  let .describe():Bytes { if self { "yes" } else { "no" } }
+  let .describe():Bytes { if self { 'yes' } else { 'no' } }
 }
 
 extend Point:Described {
   let .describe():Bytes {
-    if .x == 0 && .y == 0 { "origin" } else { "a point" }
+    if .x == 0 && .y == 0 { 'origin' } else { 'a point' }
   }
 }
 
 extend List<T:Described>:Described {
   let .describe():Bytes {
     match self {
-      nil => "nil",
-      .cons(head, tail) => head.describe() ++ ", " ++ tail.describe(),
+      nil => 'nil',
+      .cons(head, tail) => head.describe() ++ ', ' ++ tail.describe(),
     }
   }
 }
 
 let loud<T:Described>(x:T):Bytes {
-  x.describe() ++ "!"
+  x.describe() ++ '!'
 }
 
 let main() {
@@ -915,7 +915,7 @@ extend Int64:Zero {
 }
 
 extend Bytes:Zero {
-  let ::zero():Bytes { "" }
+  let ::zero():Bytes { '' }
   let .add(other:Bytes):Bytes { self ++ other }
 }
 
@@ -931,7 +931,7 @@ let sum<T:Zero>(xs:[T]):T {
 
 let main() {
   say(sum([1, 2, 3]))
-  say(sum(["a", "b"]))
+  say(sum(['a', 'b']))
 }
 ```
 
@@ -978,7 +978,7 @@ extend Version:Comparable {
 }
 
 extend Version:Printable {
-  let .text():Bytes { .major.text() ++ "." ++ .minor.text() }
+  let .text():Bytes { .major.text() ++ '.' ++ .minor.text() }
 }
 
 let largest<T:Comparable>(xs:[T]):T {
@@ -998,8 +998,8 @@ let main() {
   say(old < new)
   say([old, new] == [old, new])
   say(largest([old, new]))
-  say(largest(["fig", "pear", "apple"]))
-  say("v" ++ new.text())
+  say(largest(['fig', 'pear', 'apple']))
+  say('v' ++ new.text())
 }
 ```
 
@@ -1012,7 +1012,7 @@ pear
 v1.10
 ```
 
-`text` is also how a number becomes text: `(42).text()` is `"42"`. A type
+`text` is also how a number becomes text: `(42).text()` is `'42'`. A type
 can have only one function of a given name, so a trait of your own cannot
 ask `Int64` for another `text`.
 
@@ -1091,8 +1091,8 @@ let each(xs:[I64], f:(I64):Unit) { for x in xs { f(x) } }
 let main() {
   let squares = array(4) { i in i * i }
   each(squares) { say($0) }
-  let report:(():Bytes):Unit = { say(">> " ++ $0()) }
-  report { "done" }
+  let report:(():Bytes):Unit = { say('>> ' ++ $0()) }
+  report { 'done' }
 }
 ```
 
@@ -1137,13 +1137,13 @@ let each<T>(xs:[T], f:(T):Unit) {
 }
 
 let main() {
-  each(["a", "b"], say)          // `say` itself, not a call of it
+  each(['a', 'b'], say)          // `say` itself, not a call of it
   let seen:[I64] = []
   each([1, 2, 3], seen.push)     // the `push` of this array
   say(seen)
   seen.push(4)
   let trim = Bytes::trim         // takes the text as its argument
-  say(trim("  x  "))
+  say(trim('  x  '))
 }
 ```
 
@@ -1156,8 +1156,10 @@ x
 
 ## Bytes and arrays
 
-Text is `Bytes`: a sequence of bytes, not of characters. There is no Unicode
-`String` type yet, and the name is reserved for one. `[T]` holds any
+Text is `Bytes`: a sequence of bytes, not of characters, written in single
+quotes with anything that is not printable ASCII as an escape. There is no
+Unicode `String` type yet, and the name and the double quotes are reserved
+for one. `[T]` holds any
 number of values of one type. Both share the same handful of operations.
 
 ```tsugi
@@ -1184,12 +1186,12 @@ let main() {
   xs[0] = 100                 // arrays can be stored into
   say(sum(xs))
 
-  let s = "hello, world"
+  let s = 'hello, world'
   say(s.count)
-  say(s[0])                 // a byte: an Int64 from 0 to 255
-  say(s.slice(7, 12) ++ "!")
-  say("次".count)            // three bytes of UTF-8
-  say(s == "hello, " ++ "world")
+  say(s[0].u8)              // the number of a byte, a U8
+  say(s.slice(7, 12) ++ '!')
+  say('\xe6\xac\xa1'.count)            // three bytes of UTF-8
+  say(s == 'hello, ' ++ 'world')
 }
 ```
 
@@ -1227,25 +1229,25 @@ names are `Array<Bytes>`, `Map<Bytes, I64>` and `Option<I64>`.
 let main() {
   // An array grows at its end.
   let words:[Bytes] = []
-  words.push("one")
-  words.push("two")
-  words.push("one")
+  words.push('one')
+  words.push('two')
+  words.push('one')
   say(words)
   say(words.pop())
   say(words.count)
 
   // A map takes keys to values.
-  let ages = ["ann": 31, "bob": 27]
-  ages["cy"] = 5
-  ages["ann"] = 32
+  let ages = ['ann': 31, 'bob': 27]
+  ages['cy'] = 5
+  ages['ann'] = 32
   say(ages)
-  say(ages["bob"])
-  say(ages["zed"])
-  match ages["ann"] {
+  say(ages['bob'])
+  say(ages['zed'])
+  match ages['ann'] {
     .some(age) => say(age + 1),
-    nil => say("who?"),
+    nil => say('who?'),
   }
-  ages.remove("bob")
+  ages.remove('bob')
   say(ages.keys())
   say(ages.count)
 
@@ -1276,16 +1278,16 @@ if it has one and `b` if not.
 
 ```tsugi
 let main() {
-  let ages = ["ann": 31, "bob": 27]
-  if let age = ages["ann"] {
+  let ages = ['ann': 31, 'bob': 27]
+  if let age = ages['ann'] {
     say(age + 1)
   }
-  if let age = ages["zoe"] {
+  if let age = ages['zoe'] {
     say(age)
   } else {
-    say("no zoe")
+    say('no zoe')
   }
-  say(ages["zoe"] ?? 0)
+  say(ages['zoe'] ?? 0)
 }
 ```
 
@@ -1317,7 +1319,7 @@ let main() {
   say(xs.filter { $0 > 1 }.reduce(0) { $0 + $1 })
   say(xs.flatMap { [$0, $0] }.count)
 
-  let ages = ["ada": 36, "bob": 41]
+  let ages = ['ada': 36, 'bob': 41]
   say(ages.filter { $0.value > 40 }.map { $0.key })
 
   let seen = Set(xs)
@@ -1353,7 +1355,7 @@ let countLines(text:Bytes):I64 {
   var n = 0
   var i = 0
   while i < text.count {
-    if text[i] == 10 { n = n + 1 }
+    if text[i].u8 == 10 { n = n + 1 }
     i = i + 1
   }
   n
@@ -1368,8 +1370,8 @@ let main() {
   var i = 0
   while i < names.count {
     match readFile(names[i]) {
-      .ok(text) => say(names[i] ++ ": " ++ countLines(text).text()),
-      .err(why) => say(names[i] ++ ": " ++ why.text()),
+      .ok(text) => say(names[i] ++ ': ' ++ countLines(text).text()),
+      .err(why) => say(names[i] ++ ': ' ++ why.text()),
     }
     i = i + 1
   }
@@ -1418,18 +1420,18 @@ for whoever ran it.
 let main() {
   let names = args()
   if names.count != 2 {
-    warn("usage: copy FROM TO")
+    warn('usage: copy FROM TO')
     exit(2)
   }
   let text = match readFile(names[0]) {
     .ok(t) => t,
     .err(why) => {
-      warn(names[0] ++ ": " ++ why.text())
+      warn(names[0] ++ ': ' ++ why.text())
       exit(1)
     }
   }
   if let .err(why) = writeFile(names[1], text) {
-    warn(names[1] ++ ": " ++ why.text())
+    warn(names[1] ++ ': ' ++ why.text())
     exit(1)
   }
 }
@@ -1454,22 +1456,22 @@ let digit(c:I64):Result<I64, Bytes> {
   if c >= 48 && c <= 57 {
     .ok(c - 48)
   } else {
-    .err("not a digit: " ++ bytes([c]))
+    .err('not a digit: ' ++ bytes([Byte(c)]))
   }
 }
 
 let number(text:Bytes):Result<I64, Bytes> {
-  if text.count == 0 { return .err("no digits") }
+  if text.count == 0 { return .err('no digits') }
   var n = 0
-  for c in text { n = n * 10 + try digit(c) }
+  for c in text { n = n * 10 + try digit(I64(c)) }
   .ok(n)
 }
 
 let main() {
-  say(number("1234"))
-  match number("12x4") {
+  say(number('1234'))
+  match number('12x4') {
     .ok(n) => say(n),
-    .err(why) => say("no number, because " ++ why),
+    .err(why) => say('no number, because ' ++ why),
   }
 }
 ```
@@ -1499,9 +1501,9 @@ let copy(from:Bytes, to:Bytes):Result<Unit, FileError> {
 }
 
 let main() {
-  match copy("notes.txt", "notes.bak") {
-    .ok(_) => say("copied"),
-    .err(.notFound) => say("nothing to copy"),
+  match copy('notes.txt', 'notes.bak') {
+    .ok(_) => say('copied'),
+    .err(.notFound) => say('nothing to copy'),
     .err(why) => say(why),
   }
 }
@@ -1517,22 +1519,22 @@ it together:
 
 ```tsugi
 let main() {
-  let config = "name = tsugi\nstage = 0\n"
+  let config = 'name = tsugi\nstage = 0\n'
   let rows = config.lines()
   var i = 0
   while i < rows.count {
-    let pair = rows[i].split("=")
+    let pair = rows[i].split('=')
     let key = pair[0].trim()
     let value = pair[1].trim()
     match Int64::parse(value) {
-      .some(n) => { print(key ++ " is the number "); say(n + 1) }
-      nil => { say(key ++ " is the text " ++ value) }
+      .some(n) => { print(key ++ ' is the number '); say(n + 1) }
+      nil => { say(key ++ ' is the text ' ++ value) }
     }
     i = i + 1
   }
-  say(config.find("stage"))
-  say(config.startsWith("name"))
-  say("-".join(["a", "b", "c"]))
+  say(config.find('stage'))
+  say(config.startsWith('name'))
+  say('-'.join(['a', 'b', 'c']))
 }
 ```
 
@@ -1583,7 +1585,7 @@ let main() {
   say(geometry.area(.dot(origin)))
   match r {
     .rect(_, far) => say(far.x),
-    .dot(_) => say("a dot"),
+    .dot(_) => say('a dot'),
   }
 }
 ```

@@ -1,1 +1,1 @@
-let main() { let m = ["a": 1, "b"] }
+let main() { let m = ['a': 1, 'b'] }

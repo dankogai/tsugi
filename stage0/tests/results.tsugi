@@ -5,14 +5,14 @@ let digit(c:I64):Result<I64, Bytes> {
   if c >= 48 && c <= 57 {
     .ok(c - 48)
   } else {
-    .err("not a digit: " ++ bytes([c]))
+    .err('not a digit: ' ++ bytes([Byte(c)]))
   }
 }
 
 let number(text:Bytes):Result<I64, Bytes> {
-  if text.count == 0 { return .err("no digits") }
+  if text.count == 0 { return .err('no digits') }
   var n = 0
-  for c in text { n = n * 10 + try digit(c) }
+  for c in text { n = n * 10 + try digit(I64(c)) }
   .ok(n)
 }
 
@@ -25,8 +25,8 @@ let sum(parts:[Bytes]):Result<I64, Bytes> {
 
 let describe(r:Result<I64, Bytes>):Bytes {
   match r {
-    .ok(n) => "the number " ++ n.text(),
-    .err(why) => "nothing, because " ++ why,
+    .ok(n) => 'the number ' ++ n.text(),
+    .err(why) => 'nothing, because ' ++ why,
   }
 }
 
@@ -43,48 +43,48 @@ let firstTwice(xs:[I64]):I64? {
 struct Problem { .line:I64, .what:Bytes }
 
 let check(line:I64, text:Bytes):Result<Bytes, Problem> {
-  if text == "" {
-    .err(Problem { line: line, what: "empty" })
+  if text == '' {
+    .err(Problem { line: line, what: 'empty' })
   } else {
     .ok(text)
   }
 }
 
 let joined(lines:[Bytes]):Result<Bytes, Problem> {
-  var out = ""
+  var out = ''
   for i in 0 ..< lines.count { out ++= try check(i + 1, lines[i]) }
   .ok(out)
 }
 
 let main() {
-  say(number("1234"))
-  say(number("12x4"))
-  say(number(""))
-  say(describe(number("42")))
-  say(describe(number("4 2")))
-  say(sum(["1", "20", "300"]))
-  say(sum(["1", "", "300"]))
+  say(number('1234'))
+  say(number('12x4'))
+  say(number(''))
+  say(describe(number('42')))
+  say(describe(number('4 2')))
+  say(sum(['1', '20', '300']))
+  say(sum(['1', '', '300']))
 
-  say(number("7") == .ok(7))
-  say(number("7") == .ok(8))
-  say(number("x") == .err("not a digit: x"))
-  say(number("x") != number("7"))
+  say(number('7') == .ok(7))
+  say(number('7') == .ok(8))
+  say(number('x') == .err('not a digit: x'))
+  say(number('x') != number('7'))
 
-  if let .ok(n) = number("99") { say(n + 1) }
-  if let .err(why) = number("9z") { say(why) }
+  if let .ok(n) = number('99') { say(n + 1) }
+  if let .err(why) = number('9z') { say(why) }
 
   say(firstTwice([21, 1]))
   say(firstTwice([]))
 
-  match joined(["a", "b", "", "d"]) {
+  match joined(['a', 'b', '', 'd']) {
     .ok(text) => say(text),
-    .err(p) => say("line " ++ p.line.text() ++ " is " ++ p.what),
+    .err(p) => say('line ' ++ p.line.text() ++ ' is ' ++ p.what),
   }
-  if let .ok(text) = joined(["a", "b"]) { say(text) }
+  if let .ok(text) = joined(['a', 'b']) { say(text) }
 
   // In a lambda, it is the lambda that returns.
   let halve = { (n:I64):Result<I64, Bytes> in
-    if n % 2 != 0 { return .err(n.text() ++ " is odd") }
+    if n % 2 != 0 { return .err(n.text() ++ ' is odd') }
     .ok(n / 2)
   }
   let quarter = { (n:I64):Result<I64, Bytes> in halve(try halve(n)) }
@@ -93,8 +93,8 @@ let main() {
   say(quarter(5))
 
   // A Result in a Result, and one as a value like any other.
-  let nested:Result<Result<I64, Bytes>, Bytes> = .ok(.err("inner"))
+  let nested:Result<Result<I64, Bytes>, Bytes> = .ok(.err('inner'))
   say(nested)
-  let all = [number("1"), number("b"), number("3")]
+  let all = [number('1'), number('b'), number('3')]
   say(all)
 }

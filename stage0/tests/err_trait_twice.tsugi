@@ -1,4 +1,4 @@
 trait Named { let .name():Bytes; }
-extend I64:Named { let .name():Bytes { "a" } }
-extend Int64:Named { let .name():Bytes { "b" } }
+extend I64:Named { let .name():Bytes { 'a' } }
+extend Int64:Named { let .name():Bytes { 'b' } }
 let main() { }

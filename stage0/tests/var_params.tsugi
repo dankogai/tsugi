@@ -52,7 +52,7 @@ let main() {
   // Without parentheses each name may have it.
   say([0, 1, 2, 3].reduce(0) { var a, v in a += v; a })
   say([1, 2].map { let x in x + 1 })
-  let countdown(var n:I64) { while n > 0 { print(n); n -= 1 }; say("") }
+  let countdown(var n:I64) { while n > 0 { print(n); n -= 1 }; say('') }
   countdown(3)
   // An array is still the caller's own: only the name is new.
   let grow(var xs:[I64]) { xs.push(1); xs = []; xs.push(2) }

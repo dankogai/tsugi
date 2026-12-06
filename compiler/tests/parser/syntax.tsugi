@@ -55,12 +55,12 @@ let operators(a:I64, b:I64, xs:[I64], o:I64?):Bool {
   let c = a + b * -a % 3 - (a / b)
   let d = !(a < b) && a != b || a >= b
   let e = o ?? xs.pop() ?? 0
-  let f = "a\n" ++ "\x00b" ++ 1.text()
+  let f = 'a\n' ++ '\x00b' ++ 1.text()
   let g = +a
     - b
   let h = (if d { a } else { b }).text().count
   let k = xs[a + 1][0].field.call(a, b,)(c)
-  let m = [1: "one", 2: "two",]
+  let m = [1: 'one', 2: 'two',]
   let n:[Bytes:I64] = [:]
   let p = [a, b, c,]
   -a

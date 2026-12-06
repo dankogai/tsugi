@@ -1,4 +1,4 @@
 let main() {
   let f = { x in x.count };
-  say(f("abc"));
+  say(f('abc'));
 }

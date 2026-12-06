@@ -9,6 +9,8 @@ a program declares, and how types are written.
 | Type                     | Is                                   | Page                                 |
 | ------------------------ | ------------------------------------ | ------------------------------------ |
 | `Int64`, or `I64`        | a whole number                       | [Integers.md](Integers.md)           |
+| `I8` to `I32`, `U8` to `U64` | a whole number of another size   | [Integers.md](Integers.md#other-sizes) |
+| `Byte`                   | one byte of a `Bytes`                | [Bytes.md](Bytes.md#byte)            |
 | `Float64`, `Float32`     | a floating-point number              | [FloatingPoint.md](FloatingPoint.md) |
 | `Bool`                   | `true` or `false`                    | [Bool.md](Bool.md)                   |
 | `Bytes`                  | bytes, which is also text            | [Bytes.md](Bytes.md)                 |
@@ -50,7 +52,7 @@ let main() {
   say(c)
   say(path.count)
   match s {
-    .dot(_) => say("a dot"),
+    .dot(_) => say('a dot'),
     .line(a, b) => say(b.x - a.x),
   }
 }
@@ -132,7 +134,7 @@ typealias Path = [Point]
 typealias Try<T> = Result<T, Bytes>
 
 let first(p:Path):Try<Point> {
-  if p.count == 0 { .err("empty") } else { .ok(p[0]) }
+  if p.count == 0 { .err('empty') } else { .ok(p[0]) }
 }
 
 let main() {
@@ -168,7 +170,7 @@ let size<T>(t:Tree<T>):I64 {
 }
 
 let main() {
-  let p = Pair("one", 1)
+  let p = Pair('one', 1)
   let t:Tree<Bytes> = .node(nil, p.first, nil)
   say(size(t))
   say(size(Tree<I64>.nil))
@@ -206,7 +208,7 @@ variables, functions, fields, choices and modules are lower case.
 function `T.name` is the name of what `T` is there.
 
 ```tsugi
-let describe<T>(x:T):Bytes { "a " ++ T.name }
+let describe<T>(x:T):Bytes { 'a ' ++ T.name }
 
 let main() {
   say(I64.name)

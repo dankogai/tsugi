@@ -21,7 +21,7 @@ extend Point {
 }
 
 extend Point:Named {
-  let .name():Bytes { "point" }
+  let .name():Bytes { 'point' }
   let ::blank():Point { Point { x: 0, y: 0 } }
 }
 
@@ -63,9 +63,9 @@ let main() {
   [4, 5].push(6)
   (xs).push(3)
   say(xs)
-  let long = "a" ++
-    "b"
-    ++ "c"
+  let long = 'a' ++
+    'b'
+    ++ 'c'
   say(long)
   let total = xs.
     count

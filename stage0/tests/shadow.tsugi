@@ -3,14 +3,14 @@ union Option { .none, .some(I64), .many }
 
 let args():I64 { 7 }
 
-let input():Bytes { "mine" }
+let input():Bytes { 'mine' }
 
 let main() {
   say(args())
   say(input())
   match Option.some(1) {
-    .many => say("many"),
+    .many => say('many'),
     .some(n) => say(n),
-    .none => say("none"),
+    .none => say('none'),
   }
 }

@@ -46,8 +46,8 @@ let half(n:I64):I64? {
 
 let show(s:Slot):Bytes {
   match s {
-    .empty => "empty",
-    .full(n) => "full of " ++ n.text(),
+    .empty => 'empty',
+    .full(n) => 'full of ' ++ n.text(),
   }
 }
 
@@ -68,18 +68,18 @@ let main() {
   var colors = [Color.red]
   colors.push(.green)
   say(colors)
-  let named = ["stop": Color.red, "go": .green]
-  say(named["go"])
+  let named = ['stop': Color.red, 'go': .green]
+  say(named['go'])
 
   say(half(4))
   say(half(3))
   say(Option.some(1))
   say(Option<I64>.nil)
   let none = Option<Bytes>.nil
-  say(none ?? "nothing")
+  say(none ?? 'nothing')
   let r:Result<I64, Bytes> = .ok(3)
   say(r)
-  say(Result<I64, Bytes>.err("no"))
+  say(Result<I64, Bytes>.err('no'))
 
   let t:Tree = .node(.node(nil, 1, nil), 2, nil)
   say(sum(t))

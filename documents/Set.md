@@ -40,9 +40,9 @@ Set([3, 2, 7])
 | `s.has(x)`           | `Bool`    | whether `x` is an element                         |
 | `s.insert(x)`        | `Bool`    | puts `x` in; `true` if it was not there           |
 | `s.remove(x)`        | `Bool`    | takes `x` out; `true` if it was there             |
-| `s.united(t)`        | `Set<T>`  | the elements of either                            |
-| `s.intersection(t)`  | `Set<T>`  | the elements of both                              |
-| `s.subtracting(t)`   | `Set<T>`  | the elements of `s` that `t` does not have        |
+| `s.union(t)`         | `Set<T>`  | the elements of either; also `s \| t`             |
+| `s.intersection(t)`  | `Set<T>`  | the elements of both; also `s & t`                |
+| `s.difference(t)`    | `Set<T>`  | those of `s` that `t` does not have; also `s ~ t` |
 | `s.isSubset(t)`      | `Bool`    | whether `t` has every element of `s`              |
 
 - The elements are what the keys of a [map](Map.md) may be: types that
@@ -50,8 +50,8 @@ Set([3, 2, 7])
 - A set keeps the order its elements were first put in, which is the
   order it prints them and hands them out.
 - A set is a reference, like an array: `insert` and `remove` change the
-  set itself, seen through every name it has. `united`, `intersection`
-  and `subtracting` make a new one.
+  set itself, seen through every name it has. `union`, `intersection`
+  and `difference` make a new one.
 - `Set([])` needs the context to say what it holds:
   `let s:Set<I64> = Set([])`, or `Set<I64>()`.
 
@@ -61,9 +61,9 @@ Set([3, 2, 7])
 let main() {
   let a = Set([1, 2, 3, 4])
   let b = Set([3, 4, 5])
-  say(a.united(b))
+  say(a.union(b))
   say(a.intersection(b))
-  say(a.subtracting(b))
+  say(a.difference(b))
   say(Set([3, 4]).isSubset(a))
   say(b.isSubset(a))
   say(Set([1, 2]) == Set([2, 1]))
@@ -82,6 +82,41 @@ true
 Two sets are equal when they have the same elements, in whatever order
 they were put in.
 
+## Operators
+
+`a | b` is `a.union(b)`, `a & b` is `a.intersection(b)` and `a ~ b` is
+`a.difference(b)`. They bind as they do on integers, `&` tighter than
+the other two, and `|=`, `&=` and `~=` put the result back.
+
+```tsugi
+let main() {
+  let a = Set([1, 2, 3, 4])
+  let b = Set([3, 4, 5])
+  say(a | b)
+  say(a & b)
+  say(a ~ b)
+  say(b ~ a)
+  say((a ~ b) | (b ~ a))
+  var seen = Set<I64>()
+  seen |= a
+  seen ~= Set([1, 2])
+  say(seen)
+}
+```
+
+```text
+Set([1, 2, 3, 4, 5])
+Set([3, 4])
+Set([1, 2])
+Set([5])
+Set([1, 2, 5])
+Set([3, 4])
+```
+
+The operators are only another way to write the three functions, so
+they work on any type of yours that has a `union`, an `intersection` or
+a `difference`.
+
 ## A sequence
 
 A set is a [sequence](Sequence.md) of its elements, so it has `map`,
@@ -89,7 +124,7 @@ A set is a [sequence](Sequence.md) of its elements, so it has `map`,
 
 ```tsugi
 let main() {
-  let words = Set("the cat saw the other cat".split(" "))
+  let words = Set('the cat saw the other cat'.split(' '))
   say(words)
   say(words.count)
   say(words.map { $0.count })
@@ -111,7 +146,8 @@ Set([3, 5])
 ## What a set does not have
 
 - No literal of its own: a set is made from an array.
-- `union` is a word of the language, so the function is `united`.
+- No operator for the elements of one or the other but not both:
+  `a ~ b` is the difference, so that is `(a ~ b) | (b ~ a)`.
 - A set is not `Hashable`, so there are no sets of sets.
 
 The rules are stated in full in the [reference](reference.md#sets).

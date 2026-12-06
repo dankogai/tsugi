@@ -43,11 +43,17 @@ const KEYWORDS = [
 // Longest first, so "=>" wins over "=". The shifts `<<` and `>>` are not
 // here: `>>` also ends two lists of type arguments, so the parser makes a
 // shift of two tokens that touch.
+// Double quotes are kept for `String`, a type of text that knows about
+// Unicode and does not exist yet.
+const NO_STRING = '`"` is for a `String`, which does not exist yet: ' +
+  "`Bytes` are quoted with `'`";
+const NO_UNICODE = "there is no `\\u` in a `Bytes` literal: write the " +
+  "bytes, as in `\\xe6\\xac\\xa1`";
 const OPS = [
   "++=",
   "&=",
   "|=",
-  "^=",
+  "~=",
   "+=",
   "-=",
   "*=",
@@ -227,18 +233,35 @@ export function lex(src: string, file?: string): Tok[] {
       advance(j - i);
       continue;
     }
-    if (c === '"') {
-      advance(1);
+    if (c === '"') fail(pos, NO_STRING);
+    if (c === "'") {
+      // `'...'` on one line, or `'''...'''` over several.
+      const close = src.startsWith("'''", i) ? "'''" : "'";
+      const many = close.length === 3;
+      advance(close.length);
       // One char per byte of the literal, each in 0..255.
       let value = "";
       while (true) {
-        if (i >= src.length || src[i] === "\n") {
-          fail(pos, "unterminated string literal");
+        if (i >= src.length || (!many && src[i] === "\n")) {
+          fail(
+            pos,
+            "unterminated literal: its closing `" + close + "` is missing",
+          );
+        }
+        if (src.startsWith(close, i)) {
+          advance(close.length);
+          break;
         }
         const d = src[i];
-        if (d === '"') {
+        // A line ends with one byte, however the file ends its lines.
+        if (many && d === "\r" && src[i + 1] === "\n") {
           advance(1);
-          break;
+          continue;
+        }
+        if (many && d === "\n") {
+          value += "\n";
+          advance(1);
+          continue;
         }
         if (d === "\\") {
           const e = src[i + 1];
@@ -248,6 +271,7 @@ export function lex(src: string, file?: string): Tok[] {
           else if (e === "0") value += "\0";
           else if (e === "\\") value += "\\";
           else if (e === '"') value += '"';
+          else if (e === "'") value += "'";
           else if (e === "x") {
             const hex = src.slice(i + 2, i + 4);
             if (!/^[0-9a-fA-F]{2}$/.test(hex)) {
@@ -256,16 +280,35 @@ export function lex(src: string, file?: string): Tok[] {
             value += String.fromCharCode(parseInt(hex, 16));
             advance(4);
             continue;
-          } else fail({ line, col, file }, "unknown escape in string literal");
+          } else if (many && e === "\n") {
+            // A backslash at the end of a line joins it to the next.
+          } else if (many && e === "\r" && src[i + 2] === "\n") {
+            advance(1);
+          } else if (e === "u") {
+            fail({ line, col, file }, NO_UNICODE);
+          } else fail({ line, col, file }, "unknown escape in a literal");
           advance(2);
           continue;
         }
-        // Any other character stands for the bytes of its UTF-8 encoding.
-        const ch = String.fromCodePoint(src.codePointAt(i)!);
-        for (const b of new TextEncoder().encode(ch)) {
-          value += String.fromCharCode(b);
+        // Only printable ASCII is written as it is.
+        const code = src.codePointAt(i)!;
+        if (code < 32 || code > 126) {
+          const ch = String.fromCodePoint(code);
+          let escaped = "";
+          for (const b of new TextEncoder().encode(ch)) {
+            escaped += "\\x" + b.toString(16).padStart(2, "0");
+          }
+          const what = code < 32 || code === 127
+            ? "a control character"
+            : "`" + ch + "`";
+          fail(
+            { line, col, file },
+            what + " is not printable ASCII: in a `Bytes` literal it is " +
+              "written `" + escaped + "`",
+          );
         }
-        advance(ch.length);
+        value += d;
+        advance(1);
       }
       toks.push({ k: "str", text: value, pos });
       continue;

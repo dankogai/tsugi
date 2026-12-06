@@ -37,9 +37,9 @@ let main() {
   say(wait.keys())
   match wait[s.next()] {
     .some(n) => say(n)
-    nil => say("never")
+    nil => say('never')
   }
   say(width(.box(Point { x: 1, y: 2 }, Point { x: 4, y: 6 })))
   // A parenthesized `match` is a value like any other.
-  say((match s { .red => 1, _ => 2 }).text() ++ "!")
+  say((match s { .red => 1, _ => 2 }).text() ++ '!')
 }

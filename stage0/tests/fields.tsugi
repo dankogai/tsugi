@@ -5,7 +5,7 @@ struct Node {
   .ty:Bytes? = nil,
   .depth:I64 = 1 + 1,
 }
-struct Box<T> { .items:[T] = [], .label:Bytes = "box" }
+struct Box<T> { .items:[T] = [], .label:Bytes = 'box' }
 
 union Expr {
   .num(value:I64),
@@ -17,8 +17,8 @@ let show(e:Expr):Bytes {
   match e {
     .num(value: v) => v.text()
     // Fields that are not named match anything.
-    .call(callee: c, args: a) => c ++ "/" ++ a.count.text()
-    .empty => "empty"
+    .call(callee: c, args: a) => c ++ '/' ++ a.count.text()
+    .empty => 'empty'
   }
 }
 
@@ -30,16 +30,16 @@ let typed(e:Expr):Bytes {
   match e {
     .call(ty: .some(t)) => t
     // Without names, every field in the order declared.
-    .call(c, _, _) => c ++ " has no type"
-    _ => "?"
+    .call(c, _, _) => c ++ ' has no type'
+    _ => '?'
   }
 }
 
 let main() {
   // Each value gets a default of its own.
-  let n = Node { name: "a" }
-  n.kids.push(Node { name: "b", depth: 5 })
-  let m = Node { name: "c" }
+  let n = Node { name: 'a' }
+  n.kids.push(Node { name: 'b', depth: 5 })
+  let m = Node { name: 'c' }
   say(n.kids.count)
   say(m.kids.count)
   say(n.depth)
@@ -51,12 +51,12 @@ let main() {
   say(b.label)
 
   // Named fields are given in any order.
-  let c = Expr.call(args: [.num(value: 1)], callee: "f")
+  let c = Expr.call(args: [.num(value: 1)], callee: 'f')
   say(show(c))
   say(show(.num(value: 7)))
   say(show(.empty))
   say(isCall(c))
   say(isCall(.empty))
   say(typed(c))
-  say(typed(.call(callee: "g", args: [], ty: .some("I64"))))
+  say(typed(.call(callee: 'g', args: [], ty: .some('I64'))))
 }

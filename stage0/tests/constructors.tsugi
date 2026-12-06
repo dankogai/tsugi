@@ -15,7 +15,7 @@ typealias Spot = Point
 typealias Named<V> = Pair<Bytes, V>
 
 extend Point:Printable {
-  let .text():Bytes { "(" ++ .x.text() ++ ", " ++ .y.text() ++ ")" }
+  let .text():Bytes { '(' ++ .x.text() ++ ', ' ++ .y.text() ++ ')' }
 }
 
 extend Point {
@@ -23,7 +23,7 @@ extend Point {
 }
 
 extend Pair<A:Printable, B:Printable>:Printable {
-  let .text():Bytes { .first.text() ++ "=" ++ .second.text() }
+  let .text():Bytes { .first.text() ++ '=' ++ .second.text() }
 }
 
 extend Stack<T> {
@@ -34,7 +34,7 @@ extend Stack<T> {
 }
 
 let log(n:I64):I64 {
-  say("worked out " ++ n.text())
+  say('worked out ' ++ n.text())
   n
 }
 
@@ -52,24 +52,24 @@ let main() {
   say(Point(1, 2).plus(Point(y: 20, x: 10)))
 
   // Fields left out take their defaults.
-  let o = Options("plain")
-  say(o.name ++ " " ++ o.depth.text() ++ " " ++ o.tags.count.text())
-  let deep = Options(depth: 3, name: "deep")
-  say(deep.name ++ " " ++ deep.depth.text())
-  let all = Options("all", 2, ["a", "b"])
+  let o = Options('plain')
+  say(o.name ++ ' ' ++ o.depth.text() ++ ' ' ++ o.tags.count.text())
+  let deep = Options(depth: 3, name: 'deep')
+  say(deep.name ++ ' ' ++ deep.depth.text())
+  let all = Options('all', 2, ['a', 'b'])
   say(all.tags)
 
   // Type arguments are inferred, or written out.
-  say(Pair(1, "one"))
-  say(Pair<Bytes, I64>("two", 2))
-  say(Pair<Bytes, I64>(second: 3, first: "three"))
-  say(Pair<Bytes, I64> { first: "four", second: 4 })
+  say(Pair(1, 'one'))
+  say(Pair<Bytes, I64>('two', 2))
+  say(Pair<Bytes, I64>(second: 3, first: 'three'))
+  say(Pair<Bytes, I64> { first: 'four', second: 4 })
   say(Pair<F64, Bool>(1.5, true).first + 1.0)
-  say(pairOf("twin"))
+  say(pairOf('twin'))
   say(Pair<Bytes, I64>.name)
   let none = Stack<I64>()
   say(none.items.count)
-  say(Stack<Bytes>().pushed("a").pushed("b").items)
+  say(Stack<Bytes>().pushed('a').pushed('b').items)
   let empty:[Pair<Bytes, I64>] = []
   say(empty.count)
   say([Pair<I64, I64>(1, 2), Pair(3, 4)])
@@ -78,8 +78,8 @@ let main() {
   // By another name for the type.
   say(Spot(5, 6))
   say(Spot(y: 6, x: 5))
-  say(Named("n", true))
-  say(Named<I64>(second: 7, first: "seven"))
+  say(Named('n', true))
+  say(Named<I64>(second: 7, first: 'seven'))
 
   // A union's constructor with named fields takes them the same way.
   let shapes = [
@@ -87,9 +87,9 @@ let main() {
   ]
   for s in shapes {
     match s {
-      .box(w, h) => say("box " ++ w.text() ++ " by " ++ h.text()),
-      .dot => say("dot"),
-      .line(n) => say("line " ++ n.text()),
+      .box(w, h) => say('box ' ++ w.text() ++ ' by ' ++ h.text()),
+      .dot => say('dot'),
+      .line(n) => say('line ' ++ n.text()),
     }
   }
 

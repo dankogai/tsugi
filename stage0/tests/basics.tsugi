@@ -12,22 +12,22 @@ let fib(n:I64):I64 {
 
 let classify(n:I64):Bytes {
   if n < 0 {
-    "negative"
+    'negative'
   } else if n == 0 {
-    "zero"
+    'zero'
   } else {
-    "positive"
+    'positive'
   }
 }
 
 let loud(b:Bool):Bool {
-  say("evaluated")
+  say('evaluated')
   b
 }
 
 let main() {
-  say("hello, 次")
-  say("")
+  say('hello, \xe6\xac\xa1')
+  say('')
   say(1 + 2 * 3)
   say((1 + 2) * 3)
   say(7 / 2)
@@ -49,9 +49,9 @@ let main() {
   let y:I64 = { let x = x * 10; x + 1 }()
   say(x)
   say(y)
-  if y > 20 { say("big") }
+  if y > 20 { say('big') }
   match x == 2 {
-    true => { say("two") }
-    false => { say("not two") }
+    true => { say('two') }
+    false => { say('not two') }
   }
 }

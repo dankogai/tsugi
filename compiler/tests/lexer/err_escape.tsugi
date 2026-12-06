@@ -1,1 +1,1 @@
-let s = "bad \q escape"
+let s = 'bad \q escape'

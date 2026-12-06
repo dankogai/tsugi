@@ -32,23 +32,23 @@ trait Named {
 }
 
 extend Point:Named {
-  let .title:Bytes { "point" }
-  let .shout():Bytes { .title ++ "!" }
+  let .title:Bytes { 'point' }
+  let .shout():Bytes { .title ++ '!' }
 }
 
 extend I64:Named {
-  let .title:Bytes = "integer"
-  let .shout():Bytes { .title ++ " " ++ .text() }
+  let .title:Bytes = 'integer'
+  let .shout():Bytes { .title ++ ' ' ++ .text() }
 }
 
 extend Array<T:Named>:Named {
   let .title:Bytes {
-    if .count == 0 { "nothing" } else { "some " ++ self[0].title }
+    if .count == 0 { 'nothing' } else { 'some ' ++ self[0].title }
   }
   let .shout():Bytes { .title }
 }
 
-let show<T:Named>(x:T):Bytes { "a " ++ x.title }
+let show<T:Named>(x:T):Bytes { 'a ' ++ x.title }
 
 union Shape { .dot, .line(I64) }
 
@@ -89,13 +89,13 @@ let main() {
   say(Shape.line(5).length + Shape.dot.length)
   // `Hashable` asks for `.hashValue`.
   say(p.hashValue)
-  say("ab".hashValue == "ab".hashValue)
-  say("ab".hashValue == "ba".hashValue)
+  say('ab'.hashValue == 'ab'.hashValue)
+  say('ab'.hashValue == 'ba'.hashValue)
   say(7.hashValue)
   say(true.hashValue)
   say([1, 2].hashValue == [1, 2].hashValue)
-  say((1, "a").hashValue == (1, "a").hashValue)
+  say((1, 'a').hashValue == (1, 'a').hashValue)
   say(Suit.hearts.hashValue != Suit.spades.hashValue)
-  let m = [p: "here"]
+  let m = [p: 'here']
   say(m[Point(6, 4)])
 }

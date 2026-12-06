@@ -1,1 +1,1 @@
-let main() { let xs = [1]; xs.push("two"); }
+let main() { let xs = [1]; xs.push('two'); }

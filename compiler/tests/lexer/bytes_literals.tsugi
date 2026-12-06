@@ -1,0 +1,17 @@
+say('plain')
+say('it\'s "quoted"')
+say('tab\there, byte \x41, backslash \\')
+say('\xe6\xac\xa1'.count)
+say('''one line''')
+let poem = '''roses are red
+  violets are 'blue'
+a "quote", and '' two
+'''
+print(poem)
+say(poem.lines().count)
+say('''joined \
+to this, with \t a tab''')
+say(''''''.count)
+say('' ++ '''
+''' == '\n')
+say('a' ++ '''b''' ++ 'c')

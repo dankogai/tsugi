@@ -49,9 +49,9 @@ let main() {
   let bump = c.bump
   let p = lib.Point { x: bump(), y: orZero(Option.nil) }
   let counts:[Bytes:[I64]] = [:]
-  counts["a"] = [p.x, p.y]
+  counts['a'] = [p.x, p.y]
   let total = { c.n + Counter::made }
   say(apply() + leaves() + total())
   say(defaults())
-  say((counts["a"] ?? []).count)
+  say((counts['a'] ?? []).count)
 }

@@ -1,7 +1,7 @@
 say([0,1,2,3].reduce(0){ var a,v in a += v; a })
-let m = ["a": 1, "b": 2]
-for e in m { say(e.key ++ "=" ++ e.value.text()) }
-for (k, v) in m { say(k ++ ":" ++ v.text()) }
+let m = ['a': 1, 'b': 2]
+for e in m { say(e.key ++ '=' ++ e.value.text()) }
+for (k, v) in m { say(k ++ ':' ++ v.text()) }
 let s = Set([3, 1, 2])
 for x in s { if x == 1 { continue }; say(x) }
 outer: for x in s {
@@ -36,6 +36,6 @@ it.next()
 for x in it { say(x) }
 let first(s:Set<Bytes>):Bytes {
   for w in s { return w }
-  "none"
+  'none'
 }
-say(first(Set(["q"])))
+say(first(Set(['q'])))

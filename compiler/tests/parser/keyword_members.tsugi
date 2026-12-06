@@ -1,0 +1,47 @@
+// A word of the language can be the name of a function or property of
+// a type: it follows a `.` or `::`, so it cannot be taken for the word.
+struct Flags { .bits:I64 }
+
+let Flags.union(o:Flags):Flags { Flags(.bits | o.bits) }
+let Flags.in(o:Flags):Bool { .bits & o.bits == .bits }
+let Flags::if(n:I64):Flags { Flags(n) }
+let Flags.match:I64 { .bits }
+
+extend Flags {
+  let .for(n:I64):Flags { Flags(.bits << n) }
+  let ::struct():Flags { ::if(0) }
+  let .let:Bool { .bits == 0 }
+  var .var:I64 {
+    get { .bits }
+    set { .bits = newValue }
+  }
+  let .while():I64 { .for(1).match + .match }
+}
+
+trait Named {
+  let .type():Bytes
+  let ::import():Self
+}
+
+extend Flags:Named {
+  let .type():Bytes { 'flags' }
+  let ::import():Flags { Flags(7) }
+}
+
+let name<T:Named>(x:T):Bytes { x.type() ++ T::import().type() }
+
+struct Row { .return:I64, .else:Bytes }
+
+let f = Flags(1).union(Flags(4))
+say(f.bits)
+say(Flags(1).in(Flags(3)))
+say(Flags::if(9).match)
+say(f.for(2).bits)
+say(Flags::struct().let)
+f.var = 6
+say(f.var)
+say(f.while())
+say(name(f))
+let r = Row(1, 'x')
+say(r.return)
+say(Row(2, 'y').else)

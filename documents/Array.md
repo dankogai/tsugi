@@ -58,11 +58,11 @@ let main() {
 
 ```tsugi
 let main() {
-  let names = ["ada", "bob"]
+  let names = ['ada', 'bob']
   for name in names { say(name) }
-  for i in 0 ..< names.count { say(i.text() ++ ": " ++ names[i]) }
-  let pairs = [("x", 1), ("y", 2)]
-  for (key, value) in pairs { say(key ++ "=" ++ value.text()) }
+  for i in 0 ..< names.count { say(i.text() ++ ': ' ++ names[i]) }
+  let pairs = [('x', 1), ('y', 2)]
+  for (key, value) in pairs { say(key ++ '=' ++ value.text()) }
   let queue = [3]
   for n in queue {
     if n > 0 { queue.push(n - 1) }
@@ -123,8 +123,8 @@ let main() {
   say([1, 2] == [1, 2])
   say([1, 2] < [1, 3])
   say([1, 2] < [1, 2, 0])
-  say([["a"], ["b", "c"]])
-  let seen = [[1, 2]: "first"]
+  say([['a'], ['b', 'c']])
+  let seen = [[1, 2]: 'first']
   say(seen[[1, 2]])
 }
 ```

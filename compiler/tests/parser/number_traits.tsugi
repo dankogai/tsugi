@@ -1,0 +1,50 @@
+say(U8::max)
+say(I8::min)
+say(I64::min)
+say(U64::max)
+say(I32::max)
+say(I8(-5).abs())
+say(I8::min.abs())
+say(U16(7).abs())
+say((-2.5).abs())
+say(F64::greatestFiniteMagnitude)
+say(F64::leastNonzeroMagnitude)
+say(F64::leastNormalMagnitude)
+say(F64::ulpOfOne)
+say(F32::greatestFiniteMagnitude)
+say(F32::leastNonzeroMagnitude)
+say(F32::ulpOfOne)
+say(F64::pi)
+say(F32::infinity)
+say(F64::nan)
+say(F64::radix + F64::exponentBitCount + F32::significandBitCount)
+let span<T:Integer + Printable>(x:T):Bytes { T::min.text() ++ '..' ++ T::max.text() }
+say(span(U16(0)))
+say(span(0))
+let size<T:Numerics>(x:T):T { x.abs() }
+say(size(-3))
+say(size(-3.5))
+let top<T:FloatingPoint>(x:T):T { T::greatestFiniteMagnitude }
+say(top(F32(1.0)))
+let pos<T:UnsignedInteger + Integer>(x:T):T { T::max }
+say(pos(U8(1)))
+
+// A trait of the program's can ask for a property of the type too.
+trait Named {
+  let ::label:Bytes
+  let ::zero:Self
+}
+extend I64:Named {
+  let ::label = 'integer'
+  let ::zero:I64 = 0
+}
+extend Bool:Named {
+  let ::label:Bytes = 'truth'
+  let ::zero = false
+}
+let describe<T:Named + Printable>(x:T):Bytes {
+  T::label ++ ' ' ++ x.text() ++ ', from ' ++ T::zero.text()
+}
+say(describe(7))
+say(describe(true))
+say(I64::label.count)

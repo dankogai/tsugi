@@ -64,7 +64,7 @@ equal to anything, itself included, which makes `x != x` the test for it.
 ### Constants
 
 `Float64` has constants of its own, reached with `::` by either of its
-names: `F64::pi` or `Float64::pi`.
+names: `F64::pi` or `Float64::pi`. `Float32` has the same, as `F32`s.
 
 | Constant        | Is                         | Prints as              |
 | --------------- | -------------------------- | ---------------------- |
@@ -72,6 +72,13 @@ names: `F64::pi` or `Float64::pi`.
 | `F64::nan`      | not a number               | `nan`                  |
 | `F64::infinity` | above every number         | `inf`                  |
 | `F64::pi`       | π                          | `3.1415926535897931`   |
+| `F64::greatestFiniteMagnitude` | the last number below infinity | `1.7976931348623157e+308` |
+| `F64::leastNormalMagnitude` | the least with a full significand | `2.2250738585072014e-308` |
+| `F64::leastNonzeroMagnitude` | the least above zero | `4.9406564584124654e-324` |
+| `F64::ulpOfOne` | the step from 1 to the next number | `2.2204460492503131e-16` |
+| `F64::radix`    | the base of the exponent, an `Int64` | `2`          |
+| `F64::exponentBitCount` | the bits of the exponent, an `Int64` | `11` |
+| `F64::significandBitCount` | and of the significand | `52`            |
 | `F64::e`        | e, the base of `ln`        | `2.7182818284590451`   |
 | `F64::ln2`      | the natural logarithm of 2 | `0.69314718055994529`  |
 | `F64::ln10`     | and of 10                  | `2.3025850929940459`   |
@@ -96,8 +103,15 @@ let main() {
 false
 ```
 
-- The last eight are the constants of JavaScript's `Math`, under its
-  names in lower case, and each is the nearest float to its number.
+- `pi` and the last seven are the constants of JavaScript's `Math`,
+  under its names in lower case, and each is the nearest float to its
+  number. The ones from `greatestFiniteMagnitude` to
+  `significandBitCount` are named as Swift's `Double` names them; for
+  `F32` they are `3.40282347e+38`, `1.17549435e-38`, `1.40129846e-45`,
+  `1.1920929e-07`, 2, 8 and 23.
+- `nan`, `infinity`, `pi` and the four magnitudes are what the trait
+  [`FloatingPoint`](trait.md#the-number-traits) asks of a float type, so
+  generic code reaches them as `T::pi`. There is no signaling nan.
 - They cannot be assigned to, and an extension of `Float64` cannot
   define one of these names again.
 - `-F64::zero` is the negative zero, said outright.
@@ -233,7 +247,7 @@ true
   `Float64`, and `inf` if it is too large; `F64(x)` is the same number
   exactly. `F32(n)` and `I64(x)` convert to and from `Int64` as they do
   for a `Float64`.
-- `say(x)` writes nine significant digits, as C's `printf("%.9g")` does:
+- `say(x)` writes nine significant digits, as C's `printf('%.9g')` does:
   enough to tell any two `Float32` apart, so the text reads back as the
   same number with `F32(text)`.
 - `F32(text)` reads as `F64(text)` does, and rounds once, to a `Float32`.
@@ -325,8 +339,8 @@ let main() {
   say(x.exponent)
   say(x.significand)
   say(F64(sign: x.sign, exponent: x.exponent, significand: x.significand) == x)
-  say(F64("-inf").sign)
-  say(F64("nan").sign)
+  say(F64('-inf').sign)
+  say(F64('nan').sign)
 }
 ```
 
@@ -360,8 +374,8 @@ let main() {
   let x = 0.1
   say(x)
   say(x.hex())
-  say(F64("0.1") == x)
-  say(F64("0.10000000000000001") == x)
+  say(F64('0.1') == x)
+  say(F64('0.10000000000000001') == x)
   say(F64(x.hex()) == x)
 }
 ```
@@ -376,7 +390,7 @@ true
 
 ### Decimal: `say(x)`
 
-`print` writes a float exactly as C's `printf("%.17g", x)` does.
+`print` writes a float exactly as C's `printf('%.17g', x)` does.
 
 - Seventeen significant digits, correctly rounded, with trailing zeros
   dropped. Seventeen is the number that guarantees no two different floats
@@ -460,7 +474,7 @@ in order:
    - `nan`, in any mix of case.
 
 It reads the longest number it can and **ignores whatever follows**, so
-`"3.25 metres"` reads as 3.25, and `"1e"` as 1.
+`'3.25 metres'` reads as 3.25, and `'1e'` as 1.
 
 The result is the float nearest to the number written, a tie going to the one
 whose last bit is zero. This holds for any number of digits; nothing is
@@ -472,14 +486,14 @@ failure separately.
 
 ```tsugi
 let main() {
-  say(F64("  42"))
-  say(F64("3.25 metres"))
-  say(F64("-1e-3"))
-  say(F64("0x1.8p1"))
-  say(F64("-Infinity"))
-  say(F64("9007199254740993"))
-  say(F64("1e400"))
-  say(F64("metres"))
+  say(F64('  42'))
+  say(F64('3.25 metres'))
+  say(F64('-1e-3'))
+  say(F64('0x1.8p1'))
+  say(F64('-Infinity'))
+  say(F64('9007199254740993'))
+  say(F64('1e400'))
+  say(F64('metres'))
 }
 ```
 

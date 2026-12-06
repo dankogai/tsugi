@@ -1,0 +1,14 @@
+let word = 'hello'
+say(word.map { $0 })
+say(word.filter { $0.u8 != 108 })
+say(word.reduce(0) { $0 + I64($1) })
+say(word.flatMap { [$0, $0] }.count)
+for b in word { say(b) }
+let it = 'ab'.iterator()
+say(it.next()); say(it.next()); say(it.next())
+say(Set('mississippi'.map { $0 }).count)
+let total<S:Sequence<Byte>>(s:S):I64 { s.reduce(0) { $0 + I64($1) } }
+say(total('abc'))
+say(total([Byte(1), Byte(2)]))
+say(word.map { $0.u8 })
+say(''.map { $0 })

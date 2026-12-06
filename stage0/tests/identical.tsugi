@@ -40,9 +40,9 @@ let main() {
   let xs = [1, 2]
   say(xs === xs)
   say(xs === [1, 2])
-  let s = "tsugi"
+  let s = 'tsugi'
   say(s === s)
-  say(s === "tsugi")
+  say(s === 'tsugi')
   let t = (1, 2)
   say(t === t)
   say(t === (1, 2))

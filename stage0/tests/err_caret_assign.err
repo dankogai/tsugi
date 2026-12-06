@@ -1,0 +1,1 @@
+err_caret_assign.tsugi:2:3: error: there is no `^`: the exclusive or of two integers is `a ~ b`

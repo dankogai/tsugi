@@ -9,11 +9,11 @@ let divide(a:I64, b:I64):(quotient:I64, remainder:I64) {
 }
 
 let main() {
-  let pair = (1, "one")
+  let pair = (1, 'one')
   say(pair)
   say(pair.0)
   say(pair.1)
-  let entry = (name: "tsugi", value: 42)
+  let entry = (name: 'tsugi', value: 42)
   say(entry.value)
   say(entry.1)
   let d = divide(17, 5)
@@ -50,16 +50,16 @@ one
 
 ```tsugi
 let main() {
-  let (a, b) = (1, "one")
-  say(b ++ " is " ++ a.text())
-  let ((x, y), _) = ((3, 4), "unused")
+  let (a, b) = (1, 'one')
+  say(b ++ ' is ' ++ a.text())
+  let ((x, y), _) = ((3, 4), 'unused')
   say(x * y)
-  var first = "left"
-  var second = "right"
+  var first = 'left'
+  var second = 'right'
   (first, second) = (second, first)
-  say(first ++ " " ++ second)
-  let pairs = [("x", 1), ("y", 2)]
-  for (key, value) in pairs { say(key ++ "=" ++ value.text()) }
+  say(first ++ ' ' ++ second)
+  let pairs = [('x', 1), ('y', 2)]
+  for (key, value) in pairs { say(key ++ '=' ++ value.text()) }
 }
 ```
 
@@ -94,8 +94,8 @@ let main() {
   say(both(.some(1), .some(2)))
   say(both(nil, .some(2)))
   say(both(nil, nil))
-  let found:(I64, Bytes)? = .some((7, "seven"))
-  if let .some((n, name)) = found { say(name ++ ": " ++ n.text()) }
+  let found:(I64, Bytes)? = .some((7, 'seven'))
+  if let .some((n, name)) = found { say(name ++ ': ' ++ n.text()) }
 }
 ```
 
@@ -114,13 +114,13 @@ A tuple pattern has no names for its members.
 
 ```tsugi
 let main() {
-  say((1, "a") == (1, "a"))
-  say((1, "a") < (1, "b"))
+  say((1, 'a') == (1, 'a'))
+  say((1, 'a') < (1, 'b'))
   say((1, 9) < (2, 0))
   let t = (1, 2)
   say(t === t)
   say(t === (1, 2))
-  let grid = [(0, 0): "origin"]
+  let grid = [(0, 0): 'origin']
   say(grid[(0, 0)])
   say((x:I64, y:Bytes).name)
 }

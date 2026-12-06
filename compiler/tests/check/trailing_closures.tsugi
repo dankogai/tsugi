@@ -23,15 +23,15 @@ let main() {
   say(squares)
   say(build(3) { $0 + 10 })
   // With no other argument the parentheses may go too.
-  twice { say("hi") }
+  twice { say('hi') }
   let b = Box(squares)
   b.each { print($0) }
-  say("")
+  say('')
   say(b.fold(0) { $0 + $1 })
   say(b.fold(1) { (acc:I64, x:I64):I64 in acc + x * 2 })
   say(Box::of(3) { $0 * 3 }.items)
   // Only the last one moves out.
-  say(pick(false, { "yes" }) { "no" })
+  say(pick(false, { 'yes' }) { 'no' })
   // The closure may span lines, and the result is used as any other.
   let total = b.fold(0) { acc, x in
     let doubled = x * 2
@@ -40,13 +40,13 @@ let main() {
   say(total)
   say(build(4) { $0 }.count)
   // Where a `{` begins a body, a closure goes in parentheses.
-  if b.fold(0, { $0 + $1 }) > 10 { say("more") }
-  if (b.fold(0) { $0 + $1 }) > 10 { say("more") }
+  if b.fold(0, { $0 + $1 }) > 10 { say('more') }
+  if (b.fold(0) { $0 + $1 }) > 10 { say('more') }
   for x in build(2, { $0 }) { say(x) }
   // On the next line braces are their own statement.
   let f = twice
-  { say("alone") }()
-  f { say("called") }
+  { say('alone') }()
+  f { say('called') }
   // `$` with a closure calls the function it is written in.
   let nest:(():I64):I64 = { g in if g() > 2 { g() } else { $ { g() + 1 } } }
   say(nest { 0 })

@@ -25,23 +25,23 @@ extend Loader {
     for t in parsed.traits { .program.traits.push(t) }
     for i in parsed.impls { .program.impls.push(i) }
     for imp in parsed.imports {
-      if imp.name == "core" {
-        ast.fail(imp.pos, "`core` is the compiler's own module")
+      if imp.name == 'core' {
+        ast.fail(imp.pos, '`core` is the compiler\'s own module')
       }
       if imp.name == .root {
         ast.fail(
           imp.pos,
-          "cannot import `" ++ .root ++ "`: it is the main file",
+          'cannot import `' ++ .root ++ '`: it is the main file',
         )
       }
       if ast.has(.loaded, imp.name) { continue }
       .loaded.push(imp.name)
-      let target = .dir ++ imp.name ++ ".tsugi"
+      let target = .dir ++ imp.name ++ '.tsugi'
       let text = match readFile(target) {
         .ok(found) => found,
         .err(_) => ast.failAs(
           imp.pos,
-          "cannot find module `" ++ imp.name ++ "` at " ++ target,
+          'cannot find module `' ++ imp.name ++ '` at ' ++ target,
         ),
       }
       .add(target, imp.name, text)
@@ -56,21 +56,21 @@ extend Loader {
 let load(path:Bytes):ast.Program {
   ast.mainFile = path
   var slash = path.count
-  while slash > 0 && path[slash - 1] != 47 { slash -= 1 }
+  while slash > 0 && path[slash - 1].u8 != 47 { slash -= 1 }
   let dir = path.slice(0, slash)
   var root = path.slice(slash, path.count)
-  if root.endsWith(".tsugi") { root = root.slice(0, root.count - 6) }
+  if root.endsWith('.tsugi') { root = root.slice(0, root.count - 6) }
   let loader = Loader { dir: dir, root: root, program: ast.Program() }
   let first = ast.Pos { line: 1, col: 1, file: path }
   let src = match readFile(path) {
     .ok(found) => found,
-    .err(_) => ast.failAs(first, "cannot read this file"),
+    .err(_) => ast.failAs(first, 'cannot read this file'),
   }
-  loader.add(path, "", src)
+  loader.add(path, '', src)
   let mine = loader.program.globals
   loader.program.globals = []
   // core.tsugi is part of every program, and the compiler carries its text.
-  loader.add("core.tsugi", "core", corelib.source)
+  loader.add('core.tsugi', 'core', corelib.source)
   // core's come before everyone else's.
   for g in mine { loader.program.globals.push(g) }
   loader.program

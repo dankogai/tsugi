@@ -8,13 +8,13 @@ struct Pos { .line:I64, .col:I64, .file:Bytes }
 
 // The file being compiled, for the few errors that belong to no place in
 // particular: their position has no file.
-var mainFile = ""
+var mainFile = ''
 
 // The compiler stops at the first error.
 let fail(pos:Pos, message:Bytes) {
-  let file = if pos.file == "" { mainFile } else { pos.file }
-  warn(file ++ ":" ++ pos.line.text() ++ ":" ++ pos.col.text() ++
-    ": error: " ++ message)
+  let file = if pos.file == '' { mainFile } else { pos.file }
+  warn(file ++ ':' ++ pos.line.text() ++ ':' ++ pos.col.text() ++
+    ': error: ' ++ message)
   exit(1)
 }
 
@@ -28,7 +28,7 @@ let failAs<T>(pos:Pos, message:Bytes):T {
 // What is known to be there. If it is not, the compiler itself is wrong.
 let sure<T>(found:T?):T {
   if let x = found { return x }
-  warn("the compiler expected something that is missing")
+  warn('the compiler expected something that is missing')
   exit(70)
 }
 
@@ -48,7 +48,7 @@ let indexOf(xs:[Bytes], x:Bytes):I64 {
 struct Module { .name:Bytes, .imports:[Bytes] = [] }
 
 let qualify(mod:Bytes, name:Bytes):Bytes {
-  if mod == "" { name } else { mod ++ "." ++ name }
+  if mod == '' { name } else { mod ++ '.' ++ name }
 }
 
 // Resolved types, made by the checker.
@@ -57,6 +57,10 @@ let qualify(mod:Bytes, name:Bytes):Bytes {
 //   .metaTy   an inference variable
 union Type {
   .intTy,
+  // An integer of another size than Int64: `UInt8`, `Int32` and so on.
+  .sizedTy(bits:I64, signed:Bool),
+  // One element of a Bytes.
+  .byteTy,
   .boolTy,
   .floatTy,
   .float32Ty,
@@ -94,17 +98,19 @@ let prune(t:Type):Type {
 // see through solved variables.
 let kind(t:Type):Bytes {
   match t {
-    .intTy => "int",
-    .boolTy => "bool",
-    .floatTy => "float",
-    .float32Ty => "float32",
-    .bytesTy => "bytes",
-    .unitTy => "unit",
-    .arrayTy => "array",
-    .adtTy => "adt",
-    .fnTy => "fn",
-    .paramTy => "param",
-    .metaTy(_) => "meta",
+    .intTy => 'int',
+    .sizedTy => 'sized',
+    .byteTy => 'byte',
+    .boolTy => 'bool',
+    .floatTy => 'float',
+    .float32Ty => 'float32',
+    .bytesTy => 'bytes',
+    .unitTy => 'unit',
+    .arrayTy => 'array',
+    .adtTy => 'adt',
+    .fnTy => 'fn',
+    .paramTy => 'param',
+    .metaTy(_) => 'meta',
   }
 }
 
@@ -148,7 +154,7 @@ let substAll(ts:[Type], env:[Bytes:Type]):[Type] {
 let maxTuple = 8
 
 let isTupleName(name:Bytes):Bool {
-  name.count == 11 && name.startsWith("core.Tuple")
+  name.count == 11 && name.startsWith('core.Tuple')
 }
 
 let isTuple(t:Type):Bool {
@@ -167,7 +173,7 @@ let bind(params:[Bytes], args:[Type]):[Bytes:Type] {
 let showTypes(ts:[Type]):Bytes {
   let shown:[Bytes] = []
   for t in ts { shown.push(showType(t)) }
-  ", ".join(shown)
+  ', '.join(shown)
 }
 
 let isFn(t:Type):Bool {
@@ -177,57 +183,86 @@ let isFn(t:Type):Bool {
   }
 }
 
+// The integer type that `name` is one of the names of. `Int64` is the one
+// that is not `sized`.
+let intType(name:Bytes):Type? {
+  if name == 'Int64' || name == 'I64' { return .some(.intTy) }
+  for bits in [8, 16, 32, 64] {
+    let size = bits.text()
+    if name == 'U' ++ size || name == 'UInt' ++ size {
+      return .some(.sizedTy(bits: bits, signed: false))
+    }
+    if bits < 64 && (name == 'I' ++ size || name == 'Int' ++ size) {
+      return .some(.sizedTy(bits: bits, signed: true))
+    }
+  }
+  nil
+}
+
+let isInteger(t:Type):Bool {
+  let k = kind(t)
+  k == 'int' || k == 'sized'
+}
+
+let sizedName(bits:I64, signed:Bool):Bytes {
+  (if signed { 'Int' } else { 'UInt' }) ++ bits.text()
+}
+
 let showType(t:Type):Bytes {
   match prune(t) {
-    .intTy => "Int64",
-    .boolTy => "Bool",
-    .floatTy => "Float64",
-    .float32Ty => "Float32",
-    .bytesTy => "Bytes",
-    .unitTy => "Unit",
+    .intTy => 'Int64',
+    .sizedTy(bits, signed) => sizedName(bits, signed),
+    .byteTy => 'Byte',
+    .boolTy => 'Bool',
+    .floatTy => 'Float64',
+    .float32Ty => 'Float32',
+    .bytesTy => 'Bytes',
+    .unitTy => 'Unit',
     .arrayTy(elem) => {
       if isFn(elem) {
-        "[(" ++ showType(elem) ++ ")]"
+        '[(' ++ showType(elem) ++ ')]'
       } else {
-        "[" ++ showType(elem) ++ "]"
+        '[' ++ showType(elem) ++ ']'
       }
     }
     .adtTy(name, args, _) => {
       // Options and maps are shown the short way, as arrays are.
-      if name == "core.Option" {
+      if name == 'core.Option' {
         let inner = showType(args[0])
-        return if isFn(args[0]) { "(" ++ inner ++ ")?" } else { inner ++ "?" }
+        return if isFn(args[0]) { '(' ++ inner ++ ')?' } else { inner ++ '?' }
       }
-      if name == "core.Map" {
-        return "[" ++ showType(args[0]) ++ ":" ++ showType(args[1]) ++ "]"
+      if name == 'core.Map' {
+        return '[' ++ showType(args[0]) ++ ':' ++ showType(args[1]) ++ ']'
       }
-      if isTupleName(name) { return "(" ++ showTypes(args) ++ ")" }
+      if isTupleName(name) { return '(' ++ showTypes(args) ++ ')' }
       // The standard types are known by their bare names.
       let bare = bareName(name)
-      if args.count == 0 { bare } else { bare ++ "<" ++ showTypes(args) ++ ">" }
+      if args.count == 0 { bare } else { bare ++ '<' ++ showTypes(args) ++ '>' }
     }
-    .fnTy(params, ret) => "(" ++ showTypes(params) ++ "):" ++ showType(ret),
+    .fnTy(params, ret) => '(' ++ showTypes(params) ++ '):' ++ showType(ret),
     .paramTy(name) => name,
-    .metaTy(_) => "_",
+    .metaTy(_) => '_',
   }
 }
 
 // A full name without the `core.` that the standard ones begin with.
 let bareName(name:Bytes):Bytes {
-  if name.startsWith("core.") { name.slice(5, name.count) } else { name }
+  if name.startsWith('core.') { name.slice(5, name.count) } else { name }
 }
 
 // What decides which extension of a trait a type uses: the type without
 // its arguments. Function types have none.
 let typeHead(t:Type):Bytes? {
   match t {
-    .intTy => .some("Int64"),
-    .floatTy => .some("Float64"),
-    .float32Ty => .some("Float32"),
-    .boolTy => .some("Bool"),
-    .bytesTy => .some("Bytes"),
-    .unitTy => .some("Unit"),
-    .arrayTy => .some("Array"),
+    .intTy => .some('Int64'),
+    .sizedTy(bits, signed) => .some(sizedName(bits, signed)),
+    .byteTy => .some('Byte'),
+    .floatTy => .some('Float64'),
+    .float32Ty => .some('Float32'),
+    .boolTy => .some('Bool'),
+    .bytesTy => .some('Bytes'),
+    .unitTy => .some('Unit'),
+    .arrayTy => .some('Array'),
     .adtTy(name, _, _) => .some(name),
     _ => nil,
   }
@@ -256,7 +291,7 @@ struct Pattern { .pos:Pos, .node:PatternNode }
 // `ctor`, and that of its type, `adt`.
 union PatternNode {
   .wildPat,
-  .bindPat(name:Bytes, local:Bytes = ""),
+  .bindPat(name:Bytes, local:Bytes = ''),
   .intPat(text:Bytes),
   .boolPat(value:Bool),
   // `(p, q)`: a tuple whose members fit the patterns.
@@ -270,8 +305,8 @@ union PatternNode {
     args:[Pattern] = [],
     labels:[Bytes] = [],
     std:Bool = false,
-    adt:Bytes = "",
-    ctor:Bytes = "",
+    adt:Bytes = '',
+    ctor:Bytes = '',
   ),
 }
 
@@ -286,7 +321,7 @@ union StmtNode {
     ann:TypeExpr?,
     init:Expr,
     mut:Bool,
-    local:Bytes = "",
+    local:Bytes = '',
     // The value must be a tuple of this many members, `let (a, b) = ...`;
     // 0 for any other.
     arity:I64 = 0,
@@ -352,8 +387,8 @@ union Node {
     implicit:Bool = false,
     // A local `let name(...) { }` knows its own name, so that it can call
     // itself; `nameLocal` is the local the checker gives it inside.
-    name:Bytes = "",
-    nameLocal:Bytes = "",
+    name:Bytes = '',
+    nameLocal:Bytes = '',
   ),
   // `$`: the function it is written in. Inside a closure it stays; in a
   // declared function the checker turns it into a `.varExpr`.
@@ -367,9 +402,9 @@ union Node {
     mod:Bytes?,
     args:[Expr],
     labels:[Bytes],
-    adt:Bytes = "",
-    ctor:Bytes = "",
-    conv:Bytes = "",
+    adt:Bytes = '',
+    ctor:Bytes = '',
+    conv:Bytes = '',
     // The standard choice of that name, `some`, `ok`, `err` or `nil`;
     // only the parser and the checker write these.
     std:Bool = false,
@@ -385,7 +420,7 @@ union Node {
     name:Bytes,
     mod:Bytes?,
     fields:[FieldInit],
-    adt:Bytes = "",
+    adt:Bytes = '',
     written:[TypeExpr] = [],
   ),
   // `e.name`: a field of a struct or, when the checker sets `function`, the
@@ -444,7 +479,7 @@ struct LambdaParam {
   .name:Bytes,
   .pos:Pos,
   .ann:TypeExpr?,
-  .local:Bytes = "",
+  .local:Bytes = '',
   .mut:Bool = false,
 }
 
@@ -556,7 +591,7 @@ struct Param {
   .name:Bytes,
   .pos:Pos,
   .ty:TypeExpr,
-  .local:Bytes = "",
+  .local:Bytes = '',
   .variadic:Bool = false,
   .mut:Bool = false,
 }

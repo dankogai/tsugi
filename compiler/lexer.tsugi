@@ -11,20 +11,20 @@ enum TokKind { .intLit, .floatLit, .strLit, .lower, .upper, .kw, .op, .eof }
 struct Tok { .kind:TokKind, .text:Bytes, .pos:ast.Pos }
 
 let keywords = [
-  "fn", "let", "var", "type", "typealias", "struct", "union", "enum", "trait",
-  "extend", "self", "for", "in", "import", "match", "if", "else", "while",
-  "return", "break", "continue", "true", "false", "nil",
-  "try",
+  'fn', 'let', 'var', 'type', 'typealias', 'struct', 'union', 'enum', 'trait',
+  'extend', 'self', 'for', 'in', 'import', 'match', 'if', 'else', 'while',
+  'return', 'break', 'continue', 'true', 'false', 'nil',
+  'try',
 ]
 
 // Longest first, so that "=>" wins over "=". The shifts `<<` and `>>` are
 // not here: `>>` also ends two lists of type arguments, so the parser makes
 // a shift of two tokens that touch.
 let ops = [
-  "++=", "&=", "|=", "^=", "+=", "-=", "*=", "/=", "%=", "??", "..<", "...",
-  "=>", "::", "===", "!==", "==", "!=", "<=", ">=", "&&", "++", "||", "(",
-  ")", "{", "}", ".", "[", "]", ",", ":", "?", ";", "=", "+", "-", "*", "/",
-  "%", "<", ">", "!", "&", "|", "^", "~",
+  '++=', '&=', '|=', '~=', '+=', '-=', '*=', '/=', '%=', '??', '..<', '...',
+  '=>', '::', '===', '!==', '==', '!=', '<=', '>=', '&&', '++', '||', '(',
+  ')', '{', '}', '.', '[', ']', ',', ':', '?', ';', '=', '+', '-', '*', '/',
+  '%', '<', '>', '!', '&', '|', '^', '~',
 ]
 
 // Bytes that are tested for by number.
@@ -33,6 +33,15 @@ let newline = 10
 let carriage = 13
 let space = 32
 let quote = 34
+let apostrophe = 39
+let hexDigits = '0123456789abcdef'
+
+// Double quotes are kept for `String`, a type of text that knows about
+// Unicode and does not exist yet.
+let noString = '`"` is for a `String`, which does not exist yet: ' ++
+  '`Bytes` are quoted with `\'`'
+let noUnicode = 'there is no `\\u` in a `Bytes` literal: write the ' ++
+  'bytes, as in `\\xe6\\xac\\xa1`'
 let backslash = 92
 
 let isDigit(c:I64):Bool { c >= 48 && c <= 57 }
@@ -69,7 +78,7 @@ let hexToDecimal(digits:Bytes):Bytes {
   // The number so far in decimal, lowest digit first.
   var out = [0]
   for d in digits {
-    var carry = hexDigit(d)
+    var carry = hexDigit(I64(d))
     for k in 0 ..< out.count {
       let v = out[k] * 16 + carry
       out[k] = v % 10
@@ -80,9 +89,9 @@ let hexToDecimal(digits:Bytes):Bytes {
       carry /= 10
     }
   }
-  var text = ""
+  var text = ''
   for k in 0 ..< out.count {
-    text ++= bytes([48 + out[out.count - 1 - k]])
+    text ++= bytes([Byte(48 + out[out.count - 1 - k])])
   }
   text
 }
@@ -99,7 +108,7 @@ struct Lexer {
 extend Lexer {
   // The byte at `k`, or 0 past the end, which is no kind of digit or letter.
   let .at(k:I64):I64 {
-    if k < .src.count { .src[k] } else { 0 }
+    if k < .src.count { I64(.src[k]) } else { 0 }
   }
 
   let .startsWith(part:Bytes):Bool {
@@ -120,7 +129,7 @@ extend Lexer {
   // character as one.
   let .advance(n:I64) {
     for k in 0 ..< n {
-      let c = .src[.i]
+      let c = I64(.src[.i])
       if c == newline {
         .line += 1
         .col = 1
@@ -137,7 +146,7 @@ extend Lexer {
   let .afterDot():Bool {
     if .toks.count == 0 { return false }
     let last = .toks[.toks.count - 1]
-    last.kind == .op && last.text == "."
+    last.kind == .op && last.text == '.'
   }
 
   let .push(kind:TokKind, text:Bytes, pos:ast.Pos) {
@@ -162,7 +171,7 @@ extend Lexer {
       j += 1
       while digit(.at(j)) { j += 1 }
     }
-    if j == start { ast.fail(pos, "`0x` needs hex digits after it") }
+    if j == start { ast.fail(pos, '`0x` needs hex digits after it') }
     let mark = if hex { 112 } else { 101 }
     if lower(.at(j)) == mark {
       let sign = if .at(j + 1) == 43 || .at(j + 1) == 45 { 1 } else { 0 }
@@ -172,20 +181,20 @@ extend Lexer {
         while isDigit(.at(j)) { j += 1 }
       }
     } else if hex && float {
-      ast.fail(pos, "a hex float needs an exponent, as in `0x1.8p0`")
+      ast.fail(pos, 'a hex float needs an exponent, as in `0x1.8p0`')
     }
     if isIdent(.at(j)) {
-      ast.fail(pos, "identifier cannot start with a digit")
+      ast.fail(pos, 'identifier cannot start with a digit')
     }
     let text = .src.slice(i, j)
     if float {
       let value = F64(text)
       // Only infinity is not equal to itself less itself.
       if value - value != 0.0 {
-        ast.fail(pos, "float literal is out of range")
+        ast.fail(pos, 'float literal is out of range')
       }
       // Both of what it may be: a Float64, and a Float32.
-      let both = value.bits().text() ++ " " ++ F32(text).bits().text()
+      let both = value.bits().text() ++ ' ' ++ F32(text).bits().text()
       .push(.floatLit, both, pos)
     } else if hex {
       .push(.intLit, hexToDecimal(.src.slice(start, j)), pos)
@@ -201,7 +210,7 @@ extend Lexer {
     let text = .src.slice(.i, j)
     let kind = if has(keywords, text) {
       TokKind.kw
-    } else if isUpper(text[0]) {
+    } else if isUpper(I64(text[0])) {
       .upper
     } else {
       .lower
@@ -211,32 +220,56 @@ extend Lexer {
   }
 
   let .string(pos:ast.Pos) {
-    .advance(1)
-    var value = ""
+    // `'...'` on one line, or `'''...'''` over several.
+    let close = if .startsWith('\'\'\'') { '\'\'\'' } else { '\'' }
+    let many = close.count == 3
+    .advance(close.count)
+    var value = ''
     while true {
-      if .i >= .src.count || .src[.i] == newline {
-        ast.fail(pos, "unterminated string literal")
+      if .i >= .src.count || (!many && I64(.src[.i]) == newline) {
+        ast.fail(
+          pos,
+          'unterminated literal: its closing `' ++ close ++ '` is missing',
+        )
       }
-      let d = .src[.i]
-      if d == quote {
-        .advance(1)
+      if .startsWith(close) {
+        .advance(close.count)
         break
       }
+      let d = I64(.src[.i])
+      // A line ends with one byte, however the file ends its lines.
+      if many && d == carriage && .at(.i + 1) == newline {
+        .advance(1)
+        continue
+      }
       if d != backslash {
-        // The source is UTF-8 already, so its bytes are the literal's.
-        value ++= bytes([d])
+        // Only printable ASCII is written as it is.
+        if d > 126 || (d < 32 && !(many && d == newline)) { .unprintable(d) }
+        value ++= bytes([Byte(d)])
         .advance(1)
         continue
       }
       let e = .at(.i + 1)
       if e == 120 {
         if !isHex(.at(.i + 2)) || !isHex(.at(.i + 3)) {
-          ast.fail(.pos(), "`\\x` needs two hex digits")
+          ast.fail(.pos(), '`\\x` needs two hex digits')
         }
-        value ++= bytes([hexDigit(.at(.i + 2)) * 16 + hexDigit(.at(.i + 3))])
+        value ++= bytes([
+          Byte(hexDigit(.at(.i + 2)) * 16 + hexDigit(.at(.i + 3))),
+        ])
         .advance(4)
         continue
       }
+      // A backslash at the end of a line joins it to the next.
+      if many && e == newline {
+        .advance(2)
+        continue
+      }
+      if many && e == carriage && .at(.i + 2) == newline {
+        .advance(3)
+        continue
+      }
+      if e == 117 { ast.fail(.pos(), noUnicode) }
       let byte = if e == 110 {
         newline
       } else if e == 116 {
@@ -245,16 +278,43 @@ extend Lexer {
         carriage
       } else if e == 48 {
         0
-      } else if e == backslash || e == quote {
+      } else if e == backslash || e == quote || e == apostrophe {
         e
       } else {
-        ast.fail(.pos(), "unknown escape in string literal")
+        ast.fail(.pos(), 'unknown escape in a literal')
         0
       }
-      value ++= bytes([byte])
+      value ++= bytes([Byte(byte)])
       .advance(2)
     }
     .push(.strLit, value, pos)
+  }
+
+  // Fails for the character at `.i`, whose first byte is `d`: it is not
+  // printable ASCII, and has to be written as its bytes.
+  let .unprintable(d:I64) {
+    let size = if d >= 240 {
+      4
+    } else if d >= 224 {
+      3
+    } else if d >= 192 {
+      2
+    } else {
+      1
+    }
+    let end = if .i + size > .src.count { .src.count } else { .i + size }
+    let ch = .src.slice(.i, end)
+    var escaped = ''
+    for b in ch {
+      let n = I64(b)
+      escaped ++= '\\x' ++ bytes([hexDigits[n / 16], hexDigits[n % 16]])
+    }
+    let what = if d < 128 { 'a control character' } else { '`' ++ ch ++ '`' }
+    ast.fail(
+      .pos(),
+      what ++ ' is not printable ASCII: in a `Bytes` literal it is ' ++
+        'written `' ++ escaped ++ '`',
+    )
   }
 
   let .operator(pos:ast.Pos) {
@@ -268,18 +328,18 @@ extend Lexer {
     // The whole character, not only its first byte.
     var j = .i + 1
     while .at(j) >= 128 && .at(j) < 192 { j += 1 }
-    ast.fail(pos, "unexpected character `" ++ .src.slice(.i, j) ++ "`")
+    ast.fail(pos, 'unexpected character `' ++ .src.slice(.i, j) ++ '`')
   }
 
   let .run() {
     while .i < .src.count {
-      let c = .src[.i]
+      let c = I64(.src[.i])
       if c == space || c == tab || c == carriage || c == newline {
         .advance(1)
         continue
       }
-      if .startsWith("//") {
-        while .i < .src.count && .src[.i] != newline { .advance(1) }
+      if .startsWith('//') {
+        while .i < .src.count && I64(.src[.i]) != newline { .advance(1) }
         continue
       }
       let pos = .pos()
@@ -302,12 +362,14 @@ extend Lexer {
       } else if isLower(c) || isUpper(c) {
         .word(pos)
       } else if c == quote {
+        ast.fail(pos, noString)
+      } else if c == apostrophe {
         .string(pos)
       } else {
         .operator(pos)
       }
     }
-    .push(.eof, "", .pos())
+    .push(.eof, '', .pos())
   }
 }
 

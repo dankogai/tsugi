@@ -3,15 +3,15 @@ let lines(text:Bytes):[Bytes] {
   var count = 0
   var i = 0
   while i < text.count {
-    if text[i] == 10 { count = count + 1 }
+    if text[i].u8 == 10 { count = count + 1 }
     i = i + 1
   }
   var start = 0
   var end = 0
-  let out = array(count, { k in "" })
+  let out = array(count, { k in '' })
   var k = 0
   while end < text.count {
-    if text[end] == 10 {
+    if text[end].u8 == 10 {
       out[k] = text.slice(start, end)
       k = k + 1
       start = end + 1
@@ -32,17 +32,17 @@ let main() {
   say(a.count)
   say(a)
 
-  match readFile("input.in") {
+  match readFile('input.in') {
     .ok(data) => say(data == text),
-    .err(why) => say("cannot read input.in: " ++ why.text()),
+    .err(why) => say('cannot read input.in: ' ++ why.text()),
   }
-  match readFile("no/such/file") {
-    .ok(_) => say("found it?"),
+  match readFile('no/such/file') {
+    .ok(_) => say('found it?'),
     .err(why) => say(why),
   }
-  say(readFile("no/such/file") == .err(.notFound))
-  say(readFile("input.args"))
-  say(readFile("input.args") == .ok("one\ntwo words\n次\n"))
+  say(readFile('no/such/file') == .err(.notFound))
+  say(readFile('input.args'))
+  say(readFile('input.args') == .ok('one\ntwo words\n\xe6\xac\xa1\n'))
   let nothing:I64? = nil
   say(nothing)
   say(Option.some(3) == .some(3))

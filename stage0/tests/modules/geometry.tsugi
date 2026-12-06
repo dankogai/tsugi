@@ -33,5 +33,5 @@ let originArea():I64 {
 
 // Not the program's entry point: only the main file's `main` is.
 let main() {
-  say("never printed")
+  say('never printed')
 }

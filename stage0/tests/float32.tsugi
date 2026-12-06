@@ -12,8 +12,8 @@ let pick(first:Bool):F32 { if first { 0.25 } else { 0.75 } }
 
 let name(x:F32):Bytes {
   match x == 0.0 {
-    true => "zero",
-    false => "more",
+    true => 'zero',
+    false => 'more',
   }
 }
 
@@ -73,19 +73,19 @@ let main() {
   say(I64(F32(7.9)))
   say(I64(-x))
   // Read from text, rounded once.
-  say(F32("0.1") === x)
-  say(F32("16777217"))
-  say(F32("0x1.000001p0").hex())
-  say(F32("0x1.0000011p0").hex())
-  say(F32("1e39"))
-  say(F32("-1e39"))
-  say(F32("1e-46").hex())
-  say(F32("-1e-46").hex())
-  say(F32("3.4028235e38").hex())
-  say(F32("3.4028236e38"))
-  say(F32("nan"))
-  say(F32("nonsense"))
-  say(F32("  -2.5 metres"))
+  say(F32('0.1') === x)
+  say(F32('16777217'))
+  say(F32('0x1.000001p0').hex())
+  say(F32('0x1.0000011p0').hex())
+  say(F32('1e39'))
+  say(F32('-1e39'))
+  say(F32('1e-46').hex())
+  say(F32('-1e-46').hex())
+  say(F32('3.4028235e38').hex())
+  say(F32('3.4028236e38'))
+  say(F32('nan'))
+  say(F32('nonsense'))
+  say(F32('  -2.5 metres'))
   // Of a sign, an exponent and a significand, and back.
   say(F32(sign: 1, exponent: -1, significand: 3))
   say(F32(-1, 2, 5))

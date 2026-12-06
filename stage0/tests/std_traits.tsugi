@@ -15,7 +15,7 @@ extend Point:Comparable {
 }
 
 extend Point:Printable {
-  let .text():Bytes { "(" ++ self.x.text() ++ ", " ++ self.y.text() ++ ")" }
+  let .text():Bytes { '(' ++ self.x.text() ++ ', ' ++ self.y.text() ++ ')' }
 }
 
 let rank(s:Suit):I64 {
@@ -30,7 +30,7 @@ extend Suit:Comparable {
 }
 extend Suit:Printable {
   let .text():Bytes {
-    match self { .clubs => "clubs", .hearts => "hearts", .spades => "spades" }
+    match self { .clubs => 'clubs', .hearts => 'hearts', .spades => 'spades' }
   }
 }
 
@@ -49,8 +49,8 @@ extend List<T:Equatable>:Equatable {
 extend List<T:Printable>:Printable {
   let .text():Bytes {
     match self {
-      nil => "nil",
-      .cons(h, t) => h.text() ++ " :: " ++ t.text(),
+      nil => 'nil',
+      .cons(h, t) => h.text() ++ ' :: ' ++ t.text(),
     }
   }
 }
@@ -84,7 +84,7 @@ let sort<T:Comparable>(xs:[T]) {
 }
 
 let labelled<T:Printable>(label:Bytes, x:T):Bytes {
-  label ++ ": " ++ x.text()
+  label ++ ': ' ++ x.text()
 }
 
 let main() {
@@ -97,8 +97,8 @@ let main() {
   say([1, 2, 3])
   say([[1.5], [], [0.1, 1e100]])
   say([p, q])
-  say(List.cons("a", .cons("b", nil)))
-  say(["x", "y"])
+  say(List.cons('a', .cons('b', nil)))
+  say(['x', 'y'])
   say([true, false])
 
   // == and != use Equatable.
@@ -118,24 +118,24 @@ let main() {
   say(p <= p)
   say(p >= q)
   say(Suit.clubs < .spades)
-  say("apple" < "apples")
-  say("b" > "apple")
-  say("" >= "")
+  say('apple' < 'apples')
+  say('b' > 'apple')
+  say('' >= '')
   say(false < true)
   say([1, 2] < [1, 3])
   say([1, 2] <= [1])
-  say(["b"] > ["a", "z"])
+  say(['b'] > ['a', 'z'])
 
   // Bounds on the standard traits.
   say(max(3, 7))
   say(max(2.5, -1.0))
-  say(max("pear", "peach"))
+  say(max('pear', 'peach'))
   say(max(p, q))
   say(max(Suit.hearts, .clubs))
-  say(index(["a", "b", "c"], "c"))
+  say(index(['a', 'b', 'c'], 'c'))
   say(index([p, q], q))
   say(index([Suit.clubs], .spades))
-  let words = ["pear", "fig", "apple", "figs"]
+  let words = ['pear', 'fig', 'apple', 'figs']
   sort(words)
   say(words)
   let points = [q, Point { x: 0, y: 9 }, p]
@@ -143,11 +143,11 @@ let main() {
   say(points)
 
   // The traits' functions by name.
-  say((-42).text() ++ "!")
+  say((-42).text() ++ '!')
   say((0 - 9223372036854775807 - 1).text())
   say((0.1).text())
-  say(true.text() ++ "?".text())
-  say(labelled("p", p))
+  say(true.text() ++ '?'.text())
+  say(labelled('p', p))
   say((1).equals(1))
-  say("a".less("b"))
+  say('a'.less('b'))
 }

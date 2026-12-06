@@ -1,10 +1,10 @@
 // `Unit`, the type of nothing, where a type is wanted, and `()`, its value.
 
-let log(message:Bytes):Unit { say("log: " ++ message) }
+let log(message:Bytes):Unit { say('log: ' ++ message) }
 
 let store(n:I64):Result<Unit, Bytes> {
-  if n < 0 { return .err("negative") }
-  say("stored " ++ n.text())
+  if n < 0 { return .err('negative') }
+  say('stored ' ++ n.text())
   .ok(())
 }
 
@@ -27,29 +27,29 @@ struct Pair<A, B> { .first:A, .second:B }
 
 let main() {
   match storeAll([1, 2]) {
-    .ok(_) => say("all stored"),
+    .ok(_) => say('all stored'),
     .err(why) => say(why),
   }
   match storeAll([3, -1, 4]) {
-    .ok(_) => say("all stored"),
+    .ok(_) => say('all stored'),
     .err(why) => say(why),
   }
 
   // A value of type Unit can be bound and passed like any other.
-  let nothing = log("bound")
+  let nothing = log('bound')
   let again:Unit = nothing
   same(again)
-  same(log("passed"))
+  same(log('passed'))
   let unit = ()
   if let .ok(u) = store(5) { same(u) }
 
   // And kept: there are as many of them as were made.
-  let done = twice({ say("called") })
+  let done = twice({ say('called') })
   say(done.count)
-  let logged = each(["a", "b", "c"], log)
+  let logged = each(['a', 'b', 'c'], log)
   say(logged.count)
   logged.push(())
-  logged[0] = log("assigned")
+  logged[0] = log('assigned')
   let last = logged.pop()
   say(logged.count)
   let made = array(3, { i in say(i) })
@@ -58,27 +58,27 @@ let main() {
 
   let p = Pair { first: (), second: 7 }
   say(p.second)
-  p.first = log("field")
+  p.first = log('field')
   same(p.first)
 
-  let m:[Bytes:Unit] = ["seen": ()]
-  m["also"] = ()
-  say(m.has("seen"))
-  say(m.has("never"))
+  let m:[Bytes:Unit] = ['seen': ()]
+  m['also'] = ()
+  say(m.has('seen'))
+  say(m.has('never'))
   say(m.keys())
-  if let .some(u) = m["also"] { say("there") }
+  if let .some(u) = m['also'] { say('there') }
 
   let maybe:Unit? = .some(())
   match maybe {
-    .some(_) => say("some nothing"),
-    nil => say("no nothing"),
+    .some(_) => say('some nothing'),
+    nil => say('no nothing'),
   }
   let run = { (u:Unit):I64 in 1 }
-  say(run(()) + run(log("argument")))
+  say(run(()) + run(log('argument')))
 
   // It prints as it is written, and every one equals every other.
   say(())
-  say(log("printed"))
+  say(log('printed'))
   say(nothing == ())
   say(store(6))
   say(store(-6))

@@ -34,7 +34,7 @@ let made():Counter {
 let main() {
   // Standard functions are values like any other.
   each([1, 2, 3], say)
-  each(["a", "b"], say)
+  each(['a', 'b'], say)
   let tell = say
   tell(1.5)
 
@@ -57,8 +57,8 @@ let main() {
   let size = out.count
   out.push(5)
   say(size)
-  say(map([["a", "b"], ["c"]], ",".join))
-  let cut = "hello world".slice
+  say(map([['a', 'b'], ['c']], ','.join))
+  let cut = 'hello world'.slice
   say(cut(0, 5))
 
   // The value before the dot is worked out once, when the function is made.
@@ -69,9 +69,9 @@ let main() {
 
   // `Type::name` is the function that takes the value as its first argument.
   say(map([c, Counter { n: 7 }], Counter::get))
-  say(map(["  x ", "y  "], Bytes::trim))
+  say(map(['  x ', 'y  '], Bytes::trim))
   say(map([1.5, 0.25], F64::hex))
-  say(label(12)() ++ label("!")())
+  say(label(12)() ++ label('!')())
 
   let x = 1.5
   let h = x.hex

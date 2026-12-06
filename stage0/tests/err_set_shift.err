@@ -1,0 +1,1 @@
+err_set_shift.tsugi:1:5: error: operand of `<<` must be Int64, found Set<Int64>

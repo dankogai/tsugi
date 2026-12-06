@@ -20,7 +20,7 @@ let total<T:Summing>(x:T):I64 { x.sum(1, 2, 3) }
 let main() {
   say(10.sum())
   say(10.sum(1, 2))
-  say("abc".sum(7, 8, 9))
+  say('abc'.sum(7, 8, 9))
   say(total(100))
-  say(total("ab"))
+  say(total('ab'))
 }

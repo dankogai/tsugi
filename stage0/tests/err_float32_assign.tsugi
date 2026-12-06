@@ -1,1 +1,1 @@
-let main() { F32::pi = 3.0 }
+let main() { F32::e = 3.0 }

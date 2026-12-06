@@ -21,11 +21,11 @@ let double(n:I64):I64 { n * 2 }
 let main() {
   let origin = geometry.Point { x: 0, y: 0 }
   let sq = geometry.Shape.rect(origin, geometry.Point { x: 3, y: 4 })
-  describe(Named { label: "rect", shape: sq })
-  describe(Named { label: "dot", shape: .dot(origin) })
+  describe(Named { label: 'rect', shape: sq })
+  describe(Named { label: 'dot', shape: .dot(origin) })
   match geometry.grow(sq, 2) {
     .rect(_, far) => say(far.x + far.y),
-    .dot(_) => say("dot"),
+    .dot(_) => say('dot'),
   }
 
   let xs = list.List.cons(1, .cons(2, .cons(3, nil)))

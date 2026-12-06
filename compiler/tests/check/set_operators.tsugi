@@ -1,0 +1,48 @@
+let a = Set([1, 2, 3, 4])
+let b = Set([3, 4, 5])
+say(a | b)
+say(a & b)
+say(a ~ b)
+say(b ~ a)
+say(a.union(b) == a | b)
+say(a.intersection(b) == a & b)
+say(a.difference(b) == a ~ b)
+// `&` binds as `*` does, `|` and `~` as `+`.
+say(a | b & Set([5, 9]))
+say((a | b) & Set([1, 5, 9]))
+say(a ~ b | Set([8]))
+var c = Set([1])
+c |= b
+say(c)
+c &= a | Set([5])
+say(c)
+c ~= Set([4])
+say(c)
+
+// The same on any type with those functions.
+struct Span { .from:I64, .to:I64 }
+extend Span {
+  let .union(o:Span):Span {
+    Span(
+      if .from < o.from { .from } else { o.from },
+      if .to > o.to { .to } else { o.to },
+    )
+  }
+  let .intersection(o:Span):Span {
+    Span(
+      if .from > o.from { .from } else { o.from },
+      if .to < o.to { .to } else { o.to },
+    )
+  }
+}
+let s = Span(0, 5) | Span(3, 9)
+say(s.from); say(s.to)
+let t = Span(0, 5) & Span(3, 9)
+say(t.from); say(t.to)
+
+let all<T:Hashable + Equatable>(xs:[Set<T>]):Set<T> {
+  var out = Set<T>()
+  for x in xs { out |= x }
+  out
+}
+say(all([a, b, Set([9])]))

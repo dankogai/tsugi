@@ -47,8 +47,8 @@ worked out anew for each value, so two structs never share one array.
 struct Counter { .name:Bytes, .n:I64 = 0, .log:[I64] = [] }
 
 let main() {
-  let a = Counter("a")
-  let b = Counter(name: "b", n: 5)
+  let a = Counter('a')
+  let b = Counter(name: 'b', n: 5)
   a.log.push(1)
   say(a.n + b.n)
   say(a.log.count + b.log.count)
@@ -68,9 +68,9 @@ The last field may take all the values that are left, as an array.
 struct Path { .name:Bytes, .closed:Bool = false, .points:I64... }
 
 let main() {
-  let a = Path("a", true, 1, 2, 3)
-  let b = Path(name: "b", 4, 5)
-  let c = Path("c")
+  let a = Path('a', true, 1, 2, 3)
+  let b = Path(name: 'b', 4, 5)
+  let c = Path('c')
   say(a.points)
   say(b.points)
   say(c.points.count)
@@ -94,11 +94,11 @@ struct Pair<A, B> { .first:A, .second:B }
 let swap<A, B>(p:Pair<A, B>):Pair<B, A> { Pair(p.second, p.first) }
 
 let main() {
-  let p = Pair("one", 1)
+  let p = Pair('one', 1)
   let q = swap(p)
   say(q.first)
   say(q.second)
-  let empty = Pair<[I64], Bytes>([], "none")
+  let empty = Pair<[I64], Bytes>([], 'none')
   say(empty.first.count)
   say(Pair<Bytes, I64>.name)
 }

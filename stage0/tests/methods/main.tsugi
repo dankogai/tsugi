@@ -27,7 +27,7 @@ extend Point {
 }
 
 extend Point:Printable {
-  let .text():Bytes { "(" ++ .x.text() ++ ", " ++ .y.text() ++ ")" }
+  let .text():Bytes { '(' ++ .x.text() ++ ', ' ++ .y.text() ++ ')' }
 }
 
 // A generic type's functions are generic in its parameters, and may add
@@ -49,7 +49,7 @@ extend Stack<T> {
 
 // What the extension asks of the parameters is said on them.
 extend Stack<T:Printable> {
-  let .describe():Bytes { "stack of " ++ .items.text() }
+  let .describe():Bytes { 'stack of ' ++ .items.text() }
 }
 
 extend Shape {
@@ -63,7 +63,7 @@ extend Shape {
 
 // Built-in types can be extended like any other.
 extend Bytes {
-  let .shout():Bytes { self ++ "!" }
+  let .shout():Bytes { self ++ '!' }
 }
 
 extend Int64 {
@@ -117,11 +117,11 @@ let main() {
   say(empty.top())
 
   say(Shape.circle(2).area() + Shape.square(3).area())
-  say("hey".shout().shout())
+  say('hey'.shout().shout())
   say(I64::answer.twice())
   say(Int64::answer)
   say([1, 2, 3].last())
-  say(["a", "b"].last().shout())
+  say(['a', 'b'].last().shout())
   say(zeros([0, 5, 0]))
   say(I64::zero().isZero())
 
@@ -129,12 +129,12 @@ let main() {
   let f = Point::norm1
   say(f(p))
   let g = Bytes::shout
-  say(g("so"))
+  say(g('so'))
   let h = Point::at
   say(h(7, 8))
 
   // A record's field that holds a function is still called through it.
-  let b = Button { label: "inc", action: { n in n + 1 } }
+  let b = Button { label: 'inc', action: { n in n + 1 } }
   say(b.action(41))
 
   // A top-level variable's fields and functions.
@@ -148,10 +148,10 @@ let main() {
   say(geo.longest([v, geo.Vec::unit]).dot(geo.Vec::unit))
 
   // The standard types' own.
-  say(" a,b , c ".trim().split(",").count)
-  say("-".join(["x", "y", "z"]))
-  say(Int64::parse("0x10"))
-  say(1.equals(1) && "a".less("b"))
+  say(' a,b , c '.trim().split(',').count)
+  say('-'.join(['x', 'y', 'z']))
+  say(Int64::parse('0x10'))
+  say(1.equals(1) && 'a'.less('b'))
   say([1, 2].text() ++ (3).text())
-  say("ab".hashValue == "ab".hashValue)
+  say('ab'.hashValue == 'ab'.hashValue)
 }

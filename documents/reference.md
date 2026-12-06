@@ -22,11 +22,13 @@ gentler introduction read [tour.md](tour.md) first.
 
 - By convention no space stands between a name and its type, `x:I64`,
   while one follows the colon after a label, a key or a loop's name:
-  `Point(x: 1)`, `["a": 1]`, `outer: for ...`. Either is accepted.
+  `Point(x: 1)`, `['a': 1]`, `outer: for ...`. Either is accepted.
 
 - These words are reserved: `let` `var` `struct` `union` `enum` `type` `typealias` `trait` `extend` `self` `for` `in`
   `import` `match` `if` `else` `while` `return` `break` `continue` `true` `false` `nil` `try`,
-  and `fn`, which means nothing.
+  and `fn`, which means nothing. After a `.` or `::` any of them but `nil`
+  can be the name of a field, property or function: `a.union(b)`,
+  `let .in(other:Self):Bool`.
 - `$0`, `$1` and so on are the parameters of a [closure](#function-values)
   that names none, and `$` is the function it is written in.
 
@@ -34,14 +36,14 @@ gentler introduction read [tour.md](tour.md) first.
 
 | Kind    | Examples                         | Notes                                                    |
 | ------- | -------------------------------- | -------------------------------------------------------- |
-| integer | `42` `0xff`                      | at most 9223372036854775807                              |
+| integer | `42` `0xff`                      | an `Int64`, or the integer type that is wanted; it must fit |
 | float   | `1.5` `1e9` `2.5e-3`             | a point needs a digit on both sides                      |
 | float   | `0x1.8p3` `0x.8p1` `0x1p-1074`   | hex digits, then `p` and a power of two; `p` is required |
 | Bool    | `true` `false`                   |                                                          |
 | nil     | `nil`                            | `nil` where a `T?` is wanted, else the value of `Nil`   |
-| Bytes   | `"text"`                         | the UTF-8 bytes of the text; cannot span lines           |
+| Bytes   | `'text'` `'''text'''`            | printable ASCII and escapes; `'''` may span lines        |
 | array   | `[1, 2, 3]` `[]`                 | all elements of one type                                 |
-| map     | `["a": 1, "b": 2]` `[:]`         | all keys of one type, all values of one type             |
+| map     | `['a': 1, 'b': 2]` `[:]`         | all keys of one type, all values of one type             |
 
 A minus sign is not part of a number: `-5` is the operator `-` applied to
 `5`. A float literal is a `Float32` where one is wanted and a `Float64`
@@ -57,19 +59,30 @@ Escapes in a `Bytes` literal:
 | `\r`   | 13, carriage return |
 | `\0`   | 0                  |
 | `\\`   | a backslash        |
+| `\'`   | a single quote     |
 | `\"`   | a double quote     |
 | `\xNN` | the byte `NN`, hex |
+
+Between the quotes a byte from the space to `~` stands for itself, except
+`\` and, in `'...'`, the `'`. Any other byte must be an escape, and there is
+no `\u`. `'''...'''` ends at the next `'''` and may hold line ends, each
+the byte 10 however the file ends its lines; a `\` before a line end
+removes it. `"` begins a `String` literal, which is an error: there is no
+`String` yet.
 
 ## Types
 
 | Type                     | Values                                                    |
 | ------------------------ | --------------------------------------------------------- |
 | `Int64`, or `I64`        | integers from -2^63 to 2^63 - 1; see [Integers.md](Integers.md) |
+| `Int8` `Int16` `Int32`, or `I8` `I16` `I32` | integers of 8, 16 and 32 bits; see [Integers.md](Integers.md#other-sizes) |
+| `UInt8` `UInt16` `UInt32` `UInt64`, or `U8` `U16` `U32` `U64` | integers from 0, of that many bits |
+| `Byte`                   | one element of a `Bytes`; see [Bytes.md](Bytes.md#byte)   |
 | `Float64`, or `F64`      | IEEE 754 binary64; see [FloatingPoint.md](FloatingPoint.md) |
 | `Float32`, or `F32`      | IEEE 754 binary32; see [FloatingPoint.md](FloatingPoint.md#float32)   |
 | `Bool`                   | `true` and `false`                                        |
 | `Nil`                    | `nil` and nothing else; see [Optional.md](Optional.md#nil) |
-| `Bytes`                  | a sequence of bytes                                       |
+| `Bytes`                  | a sequence of `Byte`                                      |
 | `[T]`, or `Array<T>`     | a sequence of `T` that can grow at its end                |
 | `[K:V]`, or `Map<K, V>` | keys of type `K`, each with a value of type `V`           |
 | `T?`, or `Option<T>`     | `.some(x)` with an `x` of type `T`, or `nil`, also written `nil` |
@@ -113,6 +126,15 @@ passed where `(A):T` is expected. A `Unit` can be bound to a local
 variable, passed and stored like any other value; it implements
 `Equatable`, every one being equal to every other, and `Printable`, as
 `()`.
+
+The integer types are told apart, and none converts to another unless
+it is written: `U16(n)`. Their arithmetic, bits and comparisons are those
+of `Int64` at their own size, a `UInt64`'s division, ordering and `>>`
+being unsigned; there is no unary `-` on an unsigned type. An integer
+literal has the integer type its place wants, and must fit it. A `Byte`
+has `.u8`, its number as a `UInt8`, and a `UInt8` has `.byte`; a `Byte`
+is `Equatable`, `Comparable`, `Hashable` and `Printable`, as the byte
+itself, and has no arithmetic.
 
 ### The name of a type
 
@@ -316,7 +338,7 @@ members or more, and at most eight.
   member can be reached by a name where the type of the value was written
   with it: in the tuple itself, the declared type of a variable,
   parameter, field or result, or an alias. `Type.name` leaves them out:
-  `(x:I64, y:Bytes).name` is `"(Int64, Bytes)"`.
+  `(x:I64, y:Bytes).name` is `'(Int64, Bytes)'`.
 - `let (a, b) = t` and `var (a, b) = t` declare a variable for each
   member; `_` in place of a name declares none, and parentheses nest:
   `let ((a, b), _) = t`. The value must be a tuple of as many members.
@@ -609,6 +631,7 @@ trait Name {
   let ::name(param:Type, ...):Type
   let .name:Type
   var .name:Type
+  let ::name:Type
   ...
 }
 ```
@@ -618,6 +641,10 @@ type (`::name`), and properties without bodies. In their signatures `Self` stand
 that implements the trait. A function does not stand in for a property,
 nor a property for a function. `var .name:Type` asks for a property
 with a `set`; `let .name:Type` is content with either kind.
+`let ::name:Type` asks for a property of the type itself, read as
+`T::name`, which an extension for the trait gives as `let ::name = value`:
+its type is the trait's unless one is written, and the value is worked
+out each time it is read.
 
 ```
 extend Type:Trait { let .name(...) ... { body } ... }
@@ -727,6 +754,31 @@ generic code too, so `nan <= nan` is false as IEEE 754 has it. For every
 other type `<=` and `>=` are defined by `less` as above, which for an array
 holding a `nan` makes them true where `<` is false.
 
+Five traits sort the number types, and each type implements those that
+fit it:
+
+```
+trait Numerics        { let .abs():Self }
+trait Integer         { let ::max:Self; let ::min:Self }
+trait SignedInteger   {}
+trait UnsignedInteger {}
+trait FloatingPoint {
+  let ::nan:Self
+  let ::infinity:Self
+  let ::pi:Self
+  let ::greatestFiniteMagnitude:Self
+  let ::leastNormalMagnitude:Self
+  let ::leastNonzeroMagnitude:Self
+  let ::ulpOfOne:Self
+}
+```
+
+`Numerics` is every integer and float type; `Integer` every integer type,
+each of which is also `SignedInteger` or `UnsignedInteger`; and
+`FloatingPoint` is `Float64` and `Float32`. `x.abs()` of the least value
+of a signed integer type is that value. See
+[trait.md](trait.md#the-number-traits).
+
 A file may declare a trait of its own with one of these names; within that
 file the name then means the file's own. Its functions cannot be called
 `equals`, `less`, `text` or `hashValue` on a type that already has one.
@@ -745,7 +797,7 @@ between its braces, optionally followed by a final expression.
 | `name = expr`                | assigns to a `var`                                        |
 | `expr[index] = expr`         | stores into an `Array` or `Bytes`; sets a key of a `Map`  |
 | `expr.field = expr`          | stores into a struct                                      |
-| `target += expr`             | `target = target + expr`; also `-=` `*=` `/=` `%=` `++=` `&=` `\|=` `^=` `<<=` `>>=` |
+| `target += expr`             | `target = target + expr`; also `-=` `*=` `/=` `%=` `++=` `&=` `\|=` `~=` `<<=` `>>=` |
 | `expr`                       | evaluates `expr` and discards the value                   |
 
 - A name is in scope from the end of its own `let` or `var` to the end of the
@@ -796,10 +848,10 @@ From loosest to tightest binding:
 | `<` `<=` `>` `>=`           | any type with [`Comparable`](#standard-traits) | comparisons do not chain   |
 | `+` `-`                     | `Int64`, `Float64`, `Float32`        |                               |
 | `++`                        | `Bytes`, `[T]`                  | concatenation; level of `+`   |
-| `\|` `^`                    | `Int64`                              | bitwise or, exclusive or; level of `+` |
+| `\|` `~`                    | `Int64`, or a type with `union`, `difference` | bitwise or, exclusive or; level of `+` |
 | `*` `/`                     | `Int64`, `Float64`, `Float32`        |                               |
 | `%`                         | `Int64`                              | remainder; level of `*`       |
-| `&`                         | `Int64`                              | bitwise and; level of `*`     |
+| `&`                         | `Int64`, or a type with `intersection` | bitwise and; level of `*`   |
 | `<<` `>>`                   | `Int64`                              | shifts; `>>` keeps the sign   |
 | unary `-` `+`               | `Int64`, `Float64`, `Float32`        |                               |
 | unary `!`                   | `Bool`                               | level of unary `-`            |
@@ -827,7 +879,7 @@ type, and never calls `equals`:
   `F64::nan != F64::nan` and `F64::nan === F64::nan`.
 - A struct, an array, `Bytes`, a tuple or a function is identical to
   itself alone: after `let q = p`, `p === q`, while `Point(1, 2)` written
-  twice makes two objects, and so do `[1]` and `"a"`.
+  twice makes two objects, and so do `[1]` and `'a'`.
 
 The bitwise operators bind as they do in Swift, not as in C: `x & 1 == 0`
 is `(x & 1) == 0`, and `1 + 2 << 3` is `1 + (2 << 3)`. A shift is by its
@@ -1053,10 +1105,12 @@ them to be `Int64`.
 | Function            | Argument                | Result      | Does                                                         |
 | ------------------- | ----------------------- | ----------- | ------------------------------------------------------------ |
 | `array(n, f)`       | `Int64`, `(I64):T`     | `[T]`  | `[f(0), f(1), ..., f(n-1)]`, computed in that order          |
-| `bytes(xs)`         | `[Int64]`          | `Bytes`     | the bytes whose values are `xs`                              |
+| `bytes(xs)`         | `[Byte]`           | `Bytes`     | the bytes `xs`                                               |
 | `exit(n)`           | `Int64`                 | never returns | ends the program with status `n`                           |
 | `I64(x)` `Int64(x)` | `Float64` or `Float32`  | `Int64`     | `x` without its fraction                                     |
-| `F64(n)` `Float64(n)` | `Int64`               | `Float64`   | the nearest float to `n`                                     |
+| `I64(x)` `U8(x)` and each other integer type | any integer, a float or a `Byte` | that type | the same number; traps if it does not fit          |
+| `Byte(n)`           | any integer             | `Byte`      | the byte with that number; traps unless 0 to 255             |
+| `F64(n)` `Float64(n)` | any integer           | `Float64`   | the nearest float to `n`                                     |
 | `F64(x)` `Float64(x)` | `Float32`             | `Float64`   | the same number                                              |
 | `F32(x)` `Float32(x)` | `Float64`             | `Float32`   | the nearest `Float32` to `x`, `inf` if too large             |
 | `F32(...)` `Float32(...)` | as `F64`          | `Float32`   | from an `Int64`, from `Bytes`, and from a sign, an exponent and a significand, as `F64` |
@@ -1105,7 +1159,8 @@ trait Sequence<Element> { let .iterator():Iterator<Element> }
 
 `it.next()` calls `step`: the next element, or `nil` when none is left.
 `[T]` is a `Sequence<T>`, `[K:V]` a `Sequence<(key:K, value:V)>` in the
-order its keys were first set, `Set<T>` a `Sequence<T>`, and
+order its keys were first set, `Set<T>` a `Sequence<T>`, `Bytes` a
+`Sequence<Byte>`, and
 `Iterator<T>` a `Sequence<T>` of what is left of it. An
 [extension of the trait](#traits) gives every sequence:
 
@@ -1135,14 +1190,18 @@ each at most once, in the order they were first put in.
 | `s.has(x)`           | `Bool`    | whether `x` is an element                         |
 | `s.insert(x)`        | `Bool`    | puts `x` in; `true` if it was not there           |
 | `s.remove(x)`        | `Bool`    | takes `x` out; `true` if it was there             |
-| `s.united(t)`        | `Set<T>`  | a new set of the elements of either               |
-| `s.intersection(t)`  | `Set<T>`  | a new set of the elements of both                 |
-| `s.subtracting(t)`   | `Set<T>`  | a new set of the elements of `s` not in `t`       |
+| `s.union(t)`, `s \| t` | `Set<T>` | a new set of the elements of either              |
+| `s.intersection(t)`, `s & t` | `Set<T>` | a new set of the elements of both          |
+| `s.difference(t)`, `s ~ t` | `Set<T>` | a new set of the elements of `s` not in `t` |
 | `s.isSubset(t)`      | `Bool`    | whether `t` has every element of `s`              |
 
 A set is a reference, like an array. `Set<T>` is `Equatable`, two sets
 being equal when they have the same elements in any order, and
 `Printable` when `T` is, as `Set([a, b])`. It is not `Hashable`.
+
+`a | b`, `a & b` and `a ~ b`, where `a` is not an `Int64`, are
+`a.union(b)`, `a.intersection(b)` and `a.difference(b)`, whatever type
+`a` has: an error if it has no such function.
 
 ### Maps
 
@@ -1255,12 +1314,12 @@ knows about UTF-8 or about upper and lower case.
 - An empty `part` is at the start, at the end, and found wherever the search
   begins. A negative `i` counts as 0.
 - `split` always gives one more piece than there are separators, so pieces
-  may be empty: `",a,".split(",")` is three pieces, and `"".split(",")` is
+  may be empty: `',a,'.split(',')` is three pieces, and `''.split(',')` is
   one. Separators are taken left to right and do not overlap. An empty `sep`
   separates nothing: the result is `[s]`.
 - `lines` ends a line at each `\n` and also drops a `\r` just before it. A
   last line need not end in `\n`, and text that does end in one has no empty
-  line after it: `"a\nb\n".lines()` is two lines, and `"".lines()` is none.
+  line after it: `'a\nb\n'.lines()` is two lines, and `''.lines()` is none.
 - White space for `trim` is the space and bytes 9 to 13 (tab, line feed,
   vertical tab, form feed, carriage return).
 - `Int64::parse` wants all of `s` to be an integer: an optional `+` or `-`,
@@ -1277,17 +1336,15 @@ happen. There is no way to catch a trap.
 | Operation                     | Traps when                                             |
 | ----------------------------- | ------------------------------------------------------ |
 | `x[i]`, `x[i] = v`            | `i` is negative or not less than `x.count`              |
-| `b[i] = v` for `Bytes`        | `v` is not in 0..255                                   |
 | `x.slice(a, b)`              | not `0 <= a <= b <= x.count`                            |
 | `array(n, f)`                 | `n` is negative or larger than 2^31 - 1                |
 | `xs.pop()`                     | `xs` is empty                                          |
-| `bytes(xs)`                   | an element is not in 0..255                            |
 | `a / b`, `a % b` on `Int64`   | `b` is zero; for `/`, also if the quotient does not fit |
-| `I64(x)`                      | `x` is NaN or its integer part does not fit            |
+| `I64(x)`, `U8(x)` and the others, `Byte(n)` | the number does not fit the type, or is NaN |
 | reading a top-level variable  | its initializer has not run yet and it holds a reference |
 
-`Int64` addition, subtraction and multiplication do not trap: a result that
-does not fit wraps around. Float arithmetic never traps; it yields `inf` or
+Integer addition, subtraction and multiplication do not trap: a result that
+does not fit wraps around, at the size of its type. Float arithmetic never traps; it yields `inf` or
 `nan` as IEEE 754 says.
 
 ## Modules

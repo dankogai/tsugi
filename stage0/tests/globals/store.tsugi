@@ -1,5 +1,5 @@
 let base = 7
-let greeting = "hello"
+let greeting = 'hello'
 let pi = 3.25
 let on = base > 3
 var hits = 0
@@ -9,5 +9,5 @@ let hit() {
 }
 
 // Initializers run in order, a module's after those it imports.
-let first = { say("store first"); 1 }()
-let second = { say("store second"); first + 1 }()
+let first = { say('store first'); 1 }()
+let second = { say('store second'); first + 1 }()

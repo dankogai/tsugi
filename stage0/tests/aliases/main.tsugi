@@ -46,9 +46,9 @@ let twice(f:Step, n:Count):I64 { f(f(n)) }
 
 let nameOf<T>(x:T):Bytes { T.name }
 
-let names<A, B>(p:Pair<A, B>):Text { A.name ++ " and " ++ B.name }
+let names<A, B>(p:Pair<A, B>):Text { A.name ++ ' and ' ++ B.name }
 
-let elements<T>(xs:[T]):Bytes { [T].name ++ " of " ++ T.name }
+let elements<T>(xs:[T]):Bytes { [T].name ++ ' of ' ++ T.name }
 
 // An extension by another name is one for the type.
 extend Hue {
@@ -56,11 +56,11 @@ extend Hue {
 }
 
 extend Duo<A:Printable, B:Printable>:Printable {
-  let .text():Bytes { .first.text() ++ "=" ++ .second.text() }
+  let .text():Bytes { .first.text() ++ '=' ++ .second.text() }
 }
 
 let halves(n:Count):Try<Count> {
-  if n % 2 == 0 { .ok(n / 2) } else { .err("odd") }
+  if n % 2 == 0 { .ok(n / 2) } else { .err('odd') }
 }
 
 let quarter(n:Count):Try<Count> { halves(try halves(n)) }
@@ -86,18 +86,18 @@ let main() {
   let xs:Counts = [1, 2, n]
   say(total(xs))
   say(twice({ k in k * 2 }, n))
-  let index:Index = ["a": xs]
+  let index:Index = ['a': xs]
   say(index)
-  let e:Entry = Pair { first: "k", second: 7 }
+  let e:Entry = Pair { first: 'k', second: 7 }
   say(e)
   // A struct is made, and the functions of a type are found, by any of
   // its names.
-  let same = Same { first: "s", second: 1 }
+  let same = Same { first: 's', second: 1 }
   say(same)
   let d = Dot { x: 1, y: 2 }
   say(d.x + d.y)
   say(Dot::origin().x)
-  say(Count::parse("42"))
+  say(Count::parse('42'))
   let path:shapes.Path = [d, shapes.Point::origin()]
   say(path.count)
 
@@ -106,20 +106,20 @@ let main() {
   // Aliases with type parameters.
   let ps:Pairs<I64> = [Pair { first: 1, second: 2 }]
   say(firsts(ps))
-  let named:Named<Bool> = Named { first: "yes", second: true }
+  let named:Named<Bool> = Named { first: 'yes', second: true }
   say(named)
-  let swapped = Swapped { first: 1.5, second: "b" }
+  let swapped = Swapped { first: 1.5, second: 'b' }
   say(swapped)
-  let table:Table<Bytes, I64> = ["a": [1, 2]]
+  let table:Table<Bytes, I64> = ['a': [1, 2]]
   say(table)
   say(quarter(12))
   say(quarter(6))
-  say(make({ "made" }))
+  say(make({ 'made' }))
   let k:Fixed<Bytes> = 5
   say(k + 1)
   let nest:Nest<I64> = [Pair {
-    first: Named { first: "a", second: 1 },
-    second: Pair { first: "b", second: 2 },
+    first: Named { first: 'a', second: 1 },
+    second: Pair { first: 'b', second: 2 },
   }]
   say(nest)
 
@@ -161,19 +161,19 @@ let main() {
 
   // Inside a generic function, the name of what the parameter is.
   say(nameOf(1))
-  say(nameOf("text"))
+  say(nameOf('text'))
   say(nameOf([1.5]))
   say(nameOf(Option.some(Color.red)))
   say(nameOf(e))
   say(nameOf(total))
   say(nameOf(()))
   say(names(Pair { first: [true], second: Tree.leaf }))
-  say(elements(["a"]))
+  say(elements(['a']))
   say(e.kind())
   say(Pair { first: 1, second: 2.5 }.kind())
 
   // A value is not a type: this is a field, as ever.
-  let field = Labelled { name: "a field" }
+  let field = Labelled { name: 'a field' }
   say(field.name)
   say(I64.name.count)
 }

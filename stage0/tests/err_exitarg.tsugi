@@ -1,1 +1,1 @@
-let main() { exit("bad"); }
+let main() { exit('bad'); }

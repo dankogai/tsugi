@@ -12,10 +12,10 @@ From loosest to tightest binding:
 | `<` `<=` `>` `>=`                | any `Comparable` type | ordering                              |
 | `+` `-`                          | numbers               | sum, difference                       |
 | `++`                             | `Bytes`, `[T]`        | one after the other                   |
-| `\|` `^`                         | `Int64`               | bitwise or, exclusive or              |
+| `\|` `~`                         | `Int64`, sets         | bitwise or, exclusive or              |
 | `*` `/`                          | numbers               | product, quotient                     |
 | `%`                              | `Int64`               | remainder                             |
-| `&`                              | `Int64`               | bitwise and                           |
+| `&`                              | `Int64`, sets         | bitwise and                           |
 | `<<` `>>`                        | `Int64`               | shifts                                |
 | unary `-` `+` `!` `~` and `try`  |                       | negate, keep, not, flip bits, pass up |
 | `f(x)` `x[i]` `x.name` `T::name` |                       | call, index, member                   |
@@ -23,7 +23,7 @@ From loosest to tightest binding:
 - The comparisons, `==` and `===` share one level and do not chain: `a < b < c`
   is an error. Every other level groups left to right, except `??`, which groups
   right to left.
-- `++`, `|` and `^` bind as `+` does, and `%` and `&` as `*` does.
+- `++`, `|` and `~` bind as `+` does, and `%` and `&` as `*` does.
 - Both operands of a binary operator have the same type. Nothing is converted:
   `1 + 2.0` is an error.
 - Postfix forms bind tighter than unary ones, so `-x.abs()` is `-(x.abs())`.
@@ -68,7 +68,7 @@ extend Point:Equatable {
 
 let main() {
   say(1 < 2)
-  say("apple" < "pear")
+  say('apple' < 'pear')
   say([1, 2] == [1, 2])
   let p = Point(1, 2)
   let q = Point(1, 2)
@@ -110,7 +110,7 @@ same object.
 
 ```tsugi
 let loud():Bool {
-  say("asked")
+  say('asked')
   true
 }
 
@@ -140,7 +140,7 @@ answer. Their operands are `Bool` and nothing else.
 let main() {
   say(0xf0 & 0x3c)
   say(0xf0 | 0x0f)
-  say(0xff ^ 0x0f)
+  say(0xff ~ 0x0f)
   say(~0)
   say(1 << 10)
   say(-1024 >> 3)
@@ -165,11 +165,16 @@ The bitwise operators bind as they do in Swift, not as in C: `x & 1 == 0` is
 operand modulo 64. `>>` fills with the sign bit; there is no shift that fills
 with zeros. `<<` and `>>` are written with nothing between their two characters.
 
+On a value that is not an integer, `a | b` is `a.union(b)`, `a & b` is
+`a.intersection(b)` and `a ~ b` is `a.difference(b)`: the operators of a
+[set](Set.md), and of any type that has those functions. There is no
+`^`.
+
 ## Joining and falling back
 
 ```tsugi
 let main() {
-  say("ab" ++ "cd")
+  say('ab' ++ 'cd')
   say([1, 2] ++ [3])
   let found:I64? = nil
   say(found ?? 0)
@@ -207,12 +212,12 @@ let main() {
   var bits = 0xf0
   bits &= 0x3c
   bits |= 1
-  bits ^= 0xff
+  bits ~= 0xff
   bits <<= 1
   bits >>= 2
   say(bits)
-  var s = "a"
-  s ++= "b"
+  var s = 'a'
+  s ++= 'b'
   say(s)
   var x = 1
   var y = 2
@@ -229,7 +234,7 @@ ab
 ```
 
 `target op= value` is `target = target op value`, for `+` `-` `*` `/` `%` `++`
-`&` `|` `^` `<<` and `>>`. The target is written once but worked out twice, so
+`&` `|` `~` `<<` and `>>`. The target is written once but worked out twice, so
 an index such as `xs[next()]` calls `next` twice. Assigning to a
 [`var` property](reference.md#properties) runs its `set`.
 

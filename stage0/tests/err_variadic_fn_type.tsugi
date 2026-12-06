@@ -1,2 +1,2 @@
 let f(a:I64, xs:I64...) {}
-let main() { f(1, 2, "three") }
+let main() { f(1, 2, 'three') }

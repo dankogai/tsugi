@@ -36,6 +36,10 @@ export function fail(pos: Pos, message: string): never {
 //          produce a value and so fit anywhere
 export type Type =
   | { k: "int" }
+  // An integer of another size than Int64: `UInt8`, `Int32` and so on.
+  | { k: "sized"; bits: number; signed: boolean }
+  // One element of a Bytes.
+  | { k: "byte" }
   | { k: "bool" }
   | { k: "float" }
   | { k: "float32" }
@@ -51,7 +55,30 @@ export type Type =
   | { k: "meta"; id: number; sol?: Type; div?: boolean };
 
 export const INT: Type = { k: "int" };
+export const BYTE: Type = { k: "byte" };
 export const BOOL: Type = { k: "bool" };
+
+// The integer types by each of their names. `Int64` is the one that is
+// not `sized`.
+export const INT_TYPES: Record<string, Type> = { Int64: INT, I64: INT };
+for (const bits of [8, 16, 32, 64]) {
+  for (const signed of [true, false]) {
+    if (bits === 64 && signed) continue;
+    const t: Type = { k: "sized", bits, signed };
+    INT_TYPES[(signed ? "I" : "U") + bits] = t;
+    INT_TYPES[(signed ? "Int" : "UInt") + bits] = t;
+  }
+}
+export function isInteger(t: Type): boolean {
+  return t.k === "int" || t.k === "sized";
+}
+// The least and the greatest value of an integer type.
+export function intRange(t: Type): [bigint, bigint] {
+  if (t.k === "byte") return [0n, 255n];
+  const bits = t.k === "sized" ? BigInt(t.bits) : 64n;
+  if (t.k === "sized" && !t.signed) return [0n, (1n << bits) - 1n];
+  return [-(1n << (bits - 1n)), (1n << (bits - 1n)) - 1n];
+}
 export const FLOAT: Type = { k: "float" };
 export const FLOAT32: Type = { k: "float32" };
 export const BYTES: Type = { k: "bytes" };
@@ -107,6 +134,10 @@ export function showType(t: Type): string {
   switch (t.k) {
     case "int":
       return "Int64";
+    case "sized":
+      return (t.signed ? "Int" : "UInt") + t.bits;
+    case "byte":
+      return "Byte";
     case "bool":
       return "Bool";
     case "float":
@@ -516,6 +547,10 @@ export function typeHead(t: Type): string | undefined {
   switch (t.k) {
     case "int":
       return "Int64";
+    case "sized":
+      return (t.signed ? "Int" : "UInt") + t.bits;
+    case "byte":
+      return "Byte";
     case "float":
       return "Float64";
     case "float32":

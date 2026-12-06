@@ -7,7 +7,7 @@ extend Container {
   let .first:Item? { if .items().count > 0 { .some(.items()[0]) } else { nil } }
   let .size():I64 { .items().count }
   let .described<T:Printable>(label:T):Bytes {
-    label.text() ++ " of " ++ .size().text()
+    label.text() ++ ' of ' ++ .size().text()
   }
 }
 

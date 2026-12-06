@@ -1,4 +1,9 @@
-// Strings: escapes, bytes, and text beyond ASCII.
-"" "plain" "tab\there" "line\n" "\r\0\\\"" "\x00\xff\x4A"
-"次" "café" "😀" x  // 次 after 😀
-"😀😀" y "次次" z
+// Bytes literals: escapes, both kinds of quote, and several lines.
+'' 'plain' 'tab\there' 'line\n' '\r\0\\"' '\x00\xff\x4A'
+'\xe6\xac\xa1' 'caf\xc3\xa9' '\xf0\x9f\x98\x80' x  // 次 after 😀
+'it\'s' 'say "hi"' 'both \' and \"' y ~ '!'
+'''one line''' z '''two
+lines''' w '''a 'quote' and "another" and '' two''' v
+'''joined \
+here, and \x41\tescaped
+''' u ''''''

@@ -3,7 +3,7 @@
 
 struct Pair<A, B> { .first:A, .second:B }
 enum Color { .red, .green }
-let name2<T>(x:T):Bytes { Pair<T, [T]?>.name ++ " / " ++ T?.name }
+let name2<T>(x:T):Bytes { Pair<T, [T]?>.name ++ ' / ' ++ T?.name }
 let main() {
   say(Pair<Bytes, I64>.name)
   say(I64?.name)

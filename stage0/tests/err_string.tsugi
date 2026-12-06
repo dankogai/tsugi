@@ -3,5 +3,5 @@ let greet(name:String) {
 }
 
 let main() {
-  greet("x");
+  greet('x');
 }

@@ -105,7 +105,7 @@ let main() {
   say(twice(add5)(0))
   say(twice(twice(double))(1))
   say(compose(adder(1), isEven)(3))
-  say(constant("captured")())
+  say(constant('captured')())
 
   // A lambda inside a lambda reaches variables two levels out.
   let scale = 3
@@ -123,8 +123,8 @@ let main() {
   say(pick(.none)(21))
 
   // Bytes and other references are captured as well.
-  let greeting = "hello"
+  let greeting = 'hello'
   let greet = { say(greeting) }
   greet()
-  { say("called immediately") }()
+  { say('called immediately') }()
 }

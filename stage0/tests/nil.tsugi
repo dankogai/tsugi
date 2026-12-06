@@ -8,8 +8,8 @@ let find(xs:[I64], x:I64):I64? {
 
 let show(x:I64?):Bytes {
   match x {
-    .some(v) => "found " ++ v.text(),
-    nil => "nothing",
+    .some(v) => 'found ' ++ v.text(),
+    nil => 'nothing',
   }
 }
 
@@ -34,7 +34,7 @@ let main() {
   say(x ?? 7)
   let m = [nil: 1]
   say(m[nil])
-  match n { nil => say("matched") }
+  match n { nil => say('matched') }
   let xs:[I64?] = [nil, Option.some(1), nil]
   say(xs)
   if let v = find([5], 5) { say(v) }

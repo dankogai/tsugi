@@ -1,31 +1,31 @@
 # Bytes
 
-`Bytes` is a sequence of bytes, each an integer from 0 to 255. It is also
-what text is: a literal in double quotes is the UTF-8 bytes of what was
-written. There is no `String` yet; the name is reserved for a type that
-knows about Unicode.
+`Bytes` is a sequence of bytes, each a [`Byte`](#byte). It is also
+what text is: a literal in single quotes, `'text'`, is the bytes that
+were written. There is no `String` yet; the name, and the double quotes,
+are reserved for a type that knows about Unicode.
 
 ```tsugi
 let main() {
-  let s = "tsugi"
+  let s = 'tsugi'
   say(s.count)
   say(s[0])
   say(s.slice(1, 3))
-  say(s ++ " " ++ "次")
-  say("次".count)
-  var shout = bytes([72, 105])
-  shout[1] = 73
-  shout ++= "!"
+  say(s ++ ' ' ++ '\xe6\xac\xa1')
+  say('\xe6\xac\xa1'.count)
+  var shout = bytes([Byte(72), Byte(105)])
+  shout[1] = Byte(73)
+  shout ++= '!'
   say(shout)
-  for b in "abc" { print(b - 96) }
-  say("")
-  say("tab\there, quote \", byte \x41")
+  for b in 'abc' { print(b.u8 - 96) }
+  say('')
+  say('tab\there, quote ", byte \x41')
 }
 ```
 
 ```text
 5
-116
+t
 su
 tsugi 次
 3
@@ -34,14 +34,76 @@ HI!
 tab	here, quote ", byte A
 ```
 
-- `s.count` is the number of bytes, not of characters: `"次"` is three.
-- `s[i]` is the byte at `i` as an `Int64`, counted from zero. `s[i] = v`
-  stores one.
+- `s.count` is the number of bytes, not of characters: `'\xe6\xac\xa1'` is three.
+- `s[i]` is the `Byte` at `i`, counted from zero. `s[i] = v` stores
+  one.
 - `s.slice(a, b)` is a new `Bytes` of the bytes from `a` up to but not
   including `b`.
 - `a ++ b` joins two into a new one, and `a ++= b` is `a = a ++ b`.
-- `bytes(xs)` makes one of an array of integers.
-- `for b in s` gives each byte in turn.
+- `bytes(xs)` makes one of a `[Byte]`.
+- `for b in s` gives each byte in turn. `Bytes` is a
+  [sequence](Sequence.md) of its bytes, so it has `map`, `filter`,
+  `reduce` and `flatMap` too: `'abc'.map { $0.u8 - 96 }` is a `[U8]`,
+  `[1, 2, 3]`.
+
+## Byte
+
+A `Byte` is one element of a `Bytes`. It is not a number: it prints as
+the character it stands for, and there is no arithmetic on it. Its
+number is `b.u8`, a [`U8`](Integers.md#other-sizes), and `n.byte` is the
+byte of a `U8`.
+
+```tsugi
+let upper(s:Bytes):Bytes {
+  bytes(s.map { b in
+    let c = b.u8
+    if c >= 97 && c <= 122 { (c - 32).byte } else { b }
+  })
+}
+
+let main() {
+  let s = 'tsugi'
+  say(s[0])
+  say(s[0].u8)
+  say(s[0].u8.byte)
+  say(s.map { $0 })
+  say(s.map { $0.u8 })
+  say(s[0] == 't'[0])
+  say(s[0] < s[1])
+  say(Byte(65))
+  say(I64(s[0]) + 1)
+  say(upper(s))
+}
+```
+
+```text
+t
+116
+t
+[t, s, u, g, i]
+[116, 115, 117, 103, 105]
+true
+false
+A
+117
+TSUGI
+```
+
+| Written    | Result  | Does                                                |
+| ---------- | ------- | --------------------------------------------------- |
+| `b.u8`     | `UInt8` | the number of the byte, 0 to 255                    |
+| `n.byte`   | `Byte`  | the byte whose number is `n`, a `UInt8`             |
+| `Byte(n)`  | `Byte`  | the same of any integer; traps unless 0 to 255      |
+| `I64(b)`   | `Int64` | the number as any integer type: `U8(b)`, `U32(b)`   |
+| `b.text()` | `Bytes` | the one byte, which is also what `say(b)` writes    |
+
+- A `Byte` is `Equatable`, `Comparable`, `Hashable` and `Printable`, so
+  bytes can be compared, sorted, and be the keys of a map or the
+  elements of a set.
+- There is no literal for one byte: `'a'[0]` is the byte of `a`, and
+  `Byte(97)` the same.
+- Any byte can be held, not only those of ASCII: `'\xe6\xac\xa1'[0].u8` is 230.
+  Writing one that is not text writes that byte.
 
 ## Escapes
 
@@ -52,10 +114,42 @@ tab	here, quote ", byte A
 | `\r`   | 13, carriage return |
 | `\0`   | 0                   |
 | `\\`   | a backslash         |
+| `\'`   | a single quote      |
 | `\"`   | a double quote      |
 | `\xNN` | the byte `NN`, hex  |
 
-A literal cannot span lines.
+- Between the quotes only printable ASCII stands for itself, the space
+  to `~`. Every other byte is written as an escape: a tab is `\t`, and
+  `次` is `'\xe6\xac\xa1'`, its three bytes of UTF-8. There is no `\u`.
+- A `"` needs no escape, and a `'` is `\'`.
+- `'''` begins a literal of several lines, which ends at the next `'''`.
+  Each line end in it is one byte, 10, and a `\` at the end of a line
+  joins it to the next. One or two `'` in it are themselves.
+- `"..."` and `"""..."""` are kept for `String`, which does not exist
+  yet, and are an error until it does.
+
+```tsugi
+let main() {
+  say('it\'s "quoted"')
+  say('\xe6\xac\xa1'.count)
+  let poem = '''roses are red
+  violets are 'blue'
+'''
+  print(poem)
+  say(poem.lines())
+  say('''joined \
+to this''')
+}
+```
+
+```text
+it's "quoted"
+3
+roses are red
+  violets are 'blue'
+[roses are red,   violets are 'blue']
+joined to this
+```
 
 ## Text
 
@@ -75,16 +169,16 @@ upper and lower case.
 
 ```tsugi
 let main() {
-  let line = "  name = tsugi  "
-  let parts = line.trim().split(" = ")
+  let line = '  name = tsugi  '
+  let parts = line.trim().split(' = ')
   say(parts)
-  say(parts[0].startsWith("na"))
-  say(line.find("="))
-  say(line.find("?"))
-  say(line.findFrom(" ", 3))
-  say(", ".join(["a", "b", "c"]))
-  say(",a,".split(","))
-  say("one\ntwo\r\nthree\n".lines())
+  say(parts[0].startsWith('na'))
+  say(line.find('='))
+  say(line.find('?'))
+  say(line.findFrom(' ', 3))
+  say(', '.join(['a', 'b', 'c']))
+  say(',a,'.split(','))
+  say('one\ntwo\r\nthree\n'.lines())
 }
 ```
 
@@ -112,11 +206,11 @@ a, b, c
 ```tsugi
 let main() {
   let n = 42
-  say("n is " ++ n.text())
-  say("pi is about " ++ 3.14.text())
-  say("ready: " ++ true.text())
-  say(Int64::parse("42") ?? 0)
-  say(F64("2.5e3"))
+  say('n is ' ++ n.text())
+  say('pi is about ' ++ 3.14.text())
+  say('ready: ' ++ true.text())
+  say(Int64::parse('42') ?? 0)
+  say(F64('2.5e3'))
 }
 ```
 
@@ -136,14 +230,14 @@ numbers back.
 
 ```tsugi
 let main() {
-  let a = "pear"
-  let b = "pear"
+  let a = 'pear'
+  let b = 'pear'
   say(a == b)
   say(a === b)
-  say("apple" < "pear")
-  say("pea" < "pear")
+  say('apple' < 'pear')
+  say('pea' < 'pear')
   let c = a
-  c[0] = 98
+  c[0] = Byte(98)
   say(a)
   say(a === c)
 }
@@ -172,6 +266,5 @@ true
 | Operation       | Traps when                                 |
 | --------------- | ------------------------------------------ |
 | `s[i]`          | `i` is negative or not less than `s.count` |
-| `s[i] = v`      | the same, or `v` is not in 0..255          |
+| `s[i] = v`      | the same                                   |
 | `s.slice(a, b)` | not `0 <= a <= b <= s.count`               |
-| `bytes(xs)`     | an element is not in 0..255                |

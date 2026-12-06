@@ -13,30 +13,34 @@ trait Zero {
 }
 
 let digits(n:I64):Bytes {
-  if n < 10 { bytes([48 + n]) } else { digits(n / 10) ++ bytes([48 + n % 10]) }
+  if n < 10 {
+    bytes([Byte(48 + n)])
+  } else {
+    digits(n / 10) ++ bytes([Byte(48 + n % 10)])
+  }
 }
 
 extend I64:Shown {
   let .shown():Bytes {
-    if self < 0 { "-" ++ digits(0 - self) } else { digits(self) }
+    if self < 0 { '-' ++ digits(0 - self) } else { digits(self) }
   }
 }
 
 extend Bool:Shown {
-  let .shown():Bytes { if self { "yes" } else { "no" } }
+  let .shown():Bytes { if self { 'yes' } else { 'no' } }
 }
 
 extend Bytes:Shown {
-  let .shown():Bytes { "\"" ++ self ++ "\"" }
+  let .shown():Bytes { '"' ++ self ++ '"' }
 }
 
 extend Point:Shown {
-  let .shown():Bytes { "(" ++ .x.shown() ++ ", " ++ .y.shown() ++ ")" }
+  let .shown():Bytes { '(' ++ .x.shown() ++ ', ' ++ .y.shown() ++ ')' }
 }
 
 extend Color:Shown {
   let .shown():Bytes {
-    match self { .red => "red", .green => "green" }
+    match self { .red => 'red', .green => 'green' }
   }
 }
 
@@ -44,22 +48,22 @@ extend Color:Shown {
 extend List<T:Shown>:Shown {
   let .shown():Bytes {
     match self {
-      nil => "nil",
-      .cons(h, t) => h.shown() ++ " :: " ++ t.shown(),
+      nil => 'nil',
+      .cons(h, t) => h.shown() ++ ' :: ' ++ t.shown(),
     }
   }
 }
 
 extend Array<T:Shown>:Shown {
   let .shown():Bytes {
-    var out = "["
+    var out = '['
     var i = 0
     while i < self.count {
-      if i > 0 { out = out ++ ", " }
+      if i > 0 { out = out ++ ', ' }
       out = out ++ self[i].shown()
       i = i + 1
     }
-    out ++ "]"
+    out ++ ']'
   }
 }
 
@@ -74,7 +78,7 @@ extend F64:Zero {
 }
 
 extend Bytes:Zero {
-  let ::neutral():Bytes { "" }
+  let ::neutral():Bytes { '' }
   let .add(b:Bytes):Bytes { self ++ b }
 }
 
@@ -89,7 +93,7 @@ let sum<T:Zero>(xs:[T]):T {
 }
 
 let describe<T:Shown + Zero>(xs:[T]):Bytes {
-  xs.shown() ++ " sums to " ++ sum(xs).shown()
+  xs.shown() ++ ' sums to ' ++ sum(xs).shown()
 }
 
 let map<A, B>(xs:[A], f:(A):B):[B] {
@@ -100,16 +104,16 @@ let main() {
   say((42).shown())
   say((-7).shown())
   say(true.shown())
-  say("hi".shown())
+  say('hi'.shown())
   say((Point { x: 1, y: 2 }).shown())
   say(List.cons(Color.red, .cons(.green, nil)).shown())
   say([[1, 2], [3]].shown())
   say(List.cons([true], nil).shown())
   say(sum([1, 2, 3]))
   say(sum([0.5, 0.25]))
-  say(sum(["a", "b", "c"]))
+  say(sum(['a', 'b', 'c']))
   say(describe([10, 20]))
-  say(describe(["x", "y"]))
+  say(describe(['x', 'y']))
   // A type's function is a value like any other.
   say(map([1, 2, 3], I64::shown).shown())
   let z = F64::neutral()

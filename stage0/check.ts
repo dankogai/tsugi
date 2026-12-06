@@ -12,6 +12,7 @@ import {
   type Arm,
   bind,
   BOOL,
+  BYTE,
   BYTES,
   type Expr,
   fail,
@@ -22,6 +23,9 @@ import {
   type GlobalDecl,
   type ImplDecl,
   INT,
+  INT_TYPES,
+  intRange,
+  isInteger,
   isTupleName,
   type Module,
   type Pattern,
@@ -165,14 +169,14 @@ type Scope = { level: number; vars: Map<string, Binding> };
 // `String` is held back for a Unicode-aware string type that does not exist
 // yet; until then text is `Bytes`.
 const BUILTIN_TYPES = [
+  ...Object.keys(INT_TYPES),
   "Bool",
+  "Byte",
   "Bytes",
   "Array",
   "String",
   "Int",
   "Float",
-  "Int64",
-  "I64",
   "Float64",
   "F64",
   "Float32",
@@ -183,7 +187,7 @@ const BUILTIN_TYPES = [
 // The number types say their size: `Int64` and `Float64`, with `I64` and
 // `F64` as shorter names for the same two types. Each name also converts to
 // that type when written like a constructor: `F64(n)`.
-const INT_NAMES = ["Int64", "I64"];
+const INT_NAMES = Object.keys(INT_TYPES);
 const FLOAT_NAMES = ["Float64", "F64"];
 const FLOAT32_NAMES = ["Float32", "F32"];
 // What a float is made of: sign * significand * 2^exponent.
@@ -201,7 +205,14 @@ const BUILTIN_FNS = [
 const BUILTIN_METHODS = ["slice", "push", "pop"];
 
 // Operators on the bits of an Int64.
-const BITWISE = ["&", "|", "^", "<<", ">>"];
+const BITWISE = ["&", "|", "~", "<<", ">>"];
+// On anything but integers `a | b` is `a.union(b)`, and so on: a set's,
+// or those of a type of the program's.
+const SET_OPS: Record<string, string> = {
+  "|": "union",
+  "&": "intersection",
+  "~": "difference",
+};
 // `x.count`, how many items a Bytes or an Array holds, is read like a field:
 // it is kept, not worked out.
 const COUNT = "count";
@@ -261,7 +272,11 @@ function unify(a: Type, b: Type): boolean {
     return unify(a.ret, b.ret);
   }
   if (a.k === "param" && b.k === "param") return a.name === b.name;
+  if (a.k === "sized" && b.k === "sized") {
+    return a.bits === b.bits && a.signed === b.signed;
+  }
   return a.k === b.k && (a.k === "int" || a.k === "bool" || a.k === "float" ||
+    a.k === "byte" ||
     a.k === "float32" ||
     a.k === "bytes" ||
     a.k === "unit");
@@ -525,7 +540,8 @@ function resolveType(
     const args = t.args.map((a) => resolveType(info, mod, tparams, a));
     ty = { k: "adt", name: full, args, labels: t.labels };
   } else if (tparams.includes(t.name)) ty = { k: "param", name: t.name };
-  else if (INT_NAMES.includes(t.name)) ty = INT;
+  else if (INT_NAMES.includes(t.name)) ty = INT_TYPES[t.name];
+  else if (t.name === "Byte") ty = BYTE;
   else if (FLOAT_NAMES.includes(t.name)) ty = FLOAT;
   else if (FLOAT32_NAMES.includes(t.name)) ty = FLOAT32;
   else if (UNSIZED[t.name] !== undefined) fail(t.pos, UNSIZED[t.name]);
@@ -923,7 +939,7 @@ export function check(program: Program): Info {
       const all = d.tparams.concat(m.tparams);
       const names = typeParams(all, info, d.mod);
       const params = m.params.map((p) => resolveType(info, d.mod, names, p.ty));
-      const ret = m.ret ? resolveType(info, d.mod, names, m.ret) : UNIT;
+      let ret = m.ret ? resolveType(info, d.mod, names, m.ret) : UNIT;
       if (wanted !== undefined && d.trait !== undefined) {
         // It must be the trait's function with `Self` replaced by the type.
         const env = bind(
@@ -935,6 +951,7 @@ export function check(program: Program): Info {
           params: wanted.params.map((t) => subst(t, env)),
           ret: subst(wanted.ret, env),
         };
+        if (m.ret === undefined && m.prop) ret = want.ret;
         if (
           !unify({ k: "fn", params, ret }, want) ||
           (m.self === true) !== (wanted.self === true) ||
@@ -945,7 +962,8 @@ export function check(program: Program): Info {
           if (wanted.prop) {
             fail(
               m.pos,
-              "`" + m.short + "` must be `let ." + m.short + ":" +
+              "`" + m.short + "` must be `let " + (wanted.self ? "." : "::") +
+                m.short + ":" +
                 showType(want.ret) + "` to implement `" + d.trait.name + "`",
             );
           }
@@ -1262,8 +1280,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   // Whether `e` is made of float literals alone, so that its type is
   // whichever float is wanted.
+  // Set while the literal after a `-` is looked at.
+  let negated = false;
   function literal(e: Expr): boolean {
-    if (e.k === "float") return true;
+    if (e.k === "float" || e.k === "int") return true;
     if (e.k === "ctor" && e.std === true && e.name === "nil") return true;
     // `.name` may be a choice of the union on the other side.
     if (e.k === "field" && e.dot) return true;
@@ -1649,13 +1669,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       head = typeHead(selfType);
     } else if (e.mod === undefined && INT_NAMES.includes(e.tyName)) {
-      head = "Int64";
+      head = showType(INT_TYPES[e.tyName]);
     } else if (e.mod === undefined && FLOAT_NAMES.includes(e.tyName)) {
       head = "Float64";
     } else if (e.mod === undefined && FLOAT32_NAMES.includes(e.tyName)) {
       head = "Float32";
     } else if (
-      e.mod === undefined && ["Bool", "Bytes", "Array"].includes(e.tyName)
+      e.mod === undefined &&
+      ["Bool", "Byte", "Bytes", "Array"].includes(e.tyName)
     ) {
       head = e.tyName;
     } else {
@@ -1862,9 +1883,26 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     asChoice(e, hint);
     switch (e.k) {
-      case "int":
+      case "int": {
+        // An integer literal is the integer that is wanted of it, and an
+        // Int64 when nothing says.
+        const minus = negated;
+        negated = false;
+        const want = hint === undefined ? INT : prune(hint);
+        if (want.k === "sized") {
+          const [low, high] = intRange(want);
+          const n = minus ? -BigInt(e.text) : BigInt(e.text);
+          if (n < low || n > high) {
+            fail(
+              e.pos,
+              "integer literal is out of range for " + showType(want),
+            );
+          }
+          return want;
+        }
         if (BigInt(e.text) > INT_MAX) fail(e.pos, "integer literal too large");
         return INT;
+      }
       case "bool":
         return BOOL;
       case "float":
@@ -1990,6 +2028,19 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const targs = instantiate(f, e.pos);
         if (s.self !== undefined) unify(targs[0], s.self);
         improve();
+        if (f.prop) {
+          // A property of the type is its function, called.
+          const callee: Expr = { k: "var", pos: e.namePos, name: e.name };
+          Object.assign(e, {
+            k: "call",
+            callee,
+            args: [],
+            direct: s.fn,
+            targs,
+            reads: true,
+          });
+          return subst(f.ret, bind(f.tparams, targs));
+        }
         Object.assign(e, { k: "var", fn: s.fn, targs });
         return fnType(f, targs);
       }
@@ -2085,6 +2136,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const s = typeMember(callee);
           name = s.fn;
           self = s.self;
+          if (name !== undefined && info.fns.get(name)?.prop) {
+            fail(
+              callee.namePos,
+              "`" + callee.name + "` is a property: read it without `()`",
+            );
+          }
         } else if (
           name === undefined && callee.k === "field" &&
           variable(callee) === undefined
@@ -2157,7 +2214,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           return diverge();
         }
         if (name === "bytes") {
-          args(e.pos, "`bytes`", e.args, [{ k: "array", elem: INT }]);
+          args(e.pos, "`bytes`", e.args, [{ k: "array", elem: BYTE }]);
           e.direct = name;
           return BYTES;
         }
@@ -2335,30 +2392,43 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // The other float converts as well: to the nearest Float32, or
           // to the same number as a Float64.
           const other = single ? FLOAT : FLOAT32;
-          if (t.k !== "int" && t.k !== "bytes" && t.k !== other.k) {
+          if (!isInteger(t) && t.k !== "bytes" && t.k !== other.k) {
             fail(
               e.args[0].pos,
-              "argument 1 of `" + e.name + "` must be Int64, " +
+              "argument 1 of `" + e.name + "` must be an integer, " +
                 showType(other) + " or Bytes, found " + showType(t),
             );
           }
           e.conv = showType(made);
           return made;
         }
-        if (e.mod === undefined && INT_NAMES.includes(e.name)) {
+        if (
+          e.mod === undefined &&
+          (INT_NAMES.includes(e.name) || e.name === "Byte")
+        ) {
+          // An integer of any type, or a byte, or a float without its
+          // fraction; a Byte only of an integer.
+          const made = e.name === "Byte" ? BYTE : INT_TYPES[e.name];
           if (e.args.length !== 1) {
-            args(e.pos, "`" + e.name + "`", e.args, [FLOAT]);
+            args(e.pos, "`" + e.name + "`", e.args, [INT]);
           }
           const t = prune(expr(e.args[0]));
-          if (t.k !== "float32" && !unify(t, FLOAT)) {
+          if (t.k === "meta") {
+            fail(e.args[0].pos, "cannot infer the type of this argument");
+          }
+          const fits = made.k === "byte"
+            ? isInteger(t)
+            : isInteger(t) || isFloat(t) || t.k === "byte";
+          if (!fits) {
             fail(
               e.args[0].pos,
-              "argument 1 of `" + e.name +
-                "` must be Float64 or Float32, found " + showType(t),
+              "argument 1 of `" + e.name + "` must be " +
+                (made.k === "byte" ? "an integer" : "a number or a Byte") +
+                ", found " + showType(t),
             );
           }
-          e.conv = "Int64";
-          return INT;
+          e.conv = showType(made);
+          return made;
         }
         if (e.std && e.name.startsWith("Tuple")) {
           // A tuple is a struct of core's, its members the fields `_0`,
@@ -2562,24 +2632,37 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           return { k: "adt", name: "core.Option", args: [t.args[1]] };
         }
         expect(e.i, INT, "index");
-        return t.k === "array" ? t.elem : INT;
+        return t.k === "array" ? t.elem : BYTE;
       }
       case "unary":
         if (e.op === "-" || e.op === "+") {
+          // `-128` fits an Int8 though `128` does not.
+          negated = e.op === "-" && e.e.k === "int";
           const t = prune(expr(e.e, hint));
+          negated = false;
           // With nothing else to go on, a number is an Int.
           if (t.k === "meta") unify(t, INT);
-          else if (t.k !== "int" && !isFloat(t)) {
+          else if (!isInteger(t) && !isFloat(t)) {
             fail(
               e.e.pos,
               "operand of `" + e.op + "` must be a number, found " +
                 showType(t),
             );
           }
+          if (e.op === "-" && t.k === "sized" && !t.signed) {
+            fail(e.pos, "there is no negative " + showType(t));
+          }
           return prune(t);
         }
         if (e.op === "~") {
-          expect(e.e, INT, "operand of `~`");
+          const t = prune(expr(e.e, hint));
+          if (t.k === "sized") return t;
+          if (!unify(t, INT)) {
+            fail(
+              e.e.pos,
+              "operand of `~` must be an integer, found " + showType(t),
+            );
+          }
           return INT;
         }
         expect(e.e, BOOL, "operand of `!`");
@@ -2621,7 +2704,32 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           return BOOL;
         }
         if (BITWISE.includes(e.op)) {
-          // The bits of an Int64; a shift is by the amount modulo 64.
+          const named = SET_OPS[e.op];
+          const t = named === undefined ? undefined : prune(expr(e.l));
+          if (t !== undefined && (t.k === "adt" || t.k === "param")) {
+            const callee: Expr = {
+              k: "field",
+              pos: e.pos,
+              e: e.l,
+              name: named,
+              namePos: e.pos,
+            };
+            Object.assign(e, { k: "call", callee, args: [e.r] });
+            return exprInner(e, hint, drop);
+          }
+          // The bits of an integer; a shift is by the amount modulo the
+          // number of them.
+          const wanted = hint !== undefined && prune(hint).k === "sized"
+            ? hint
+            : undefined;
+          const left = literal(e.l) && !literal(e.r)
+            ? prune(expr(e.r, wanted))
+            : prune(expr(e.l, wanted));
+          if (left.k === "sized") {
+            expect(e.l, left, what);
+            expect(e.r, left, what);
+            return left;
+          }
           expect(e.l, INT, what);
           expect(e.r, INT, what);
           return INT;
@@ -2635,20 +2743,24 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // never mixed, and never converted behind the programmer's back.
         // A float literal takes its type from what is wanted, and failing
         // that from the other operand.
-        const wanted = hint !== undefined && isFloat(prune(hint))
+        const wanted = hint !== undefined &&
+            (isFloat(prune(hint)) || prune(hint).k === "sized")
           ? hint
           : undefined;
         let l: Type;
         if (wanted === undefined && literal(e.l) && !literal(e.r)) {
           l = prune(expr(e.r));
-          if (isFloat(l)) {
+          if (isFloat(l) || l.k === "sized") {
             expect(e.l, l, what);
             return l;
           }
           const r = l;
           l = prune(expr(e.l));
           if (!unify(r, l)) {
-            fail(e.r.pos, what + " must be Float64, found " + showType(r));
+            fail(
+              e.r.pos,
+              what + " must be " + showType(l) + ", found " + showType(r),
+            );
           }
           return l;
         }
@@ -2663,7 +2775,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           unify(l, r);
           l = prune(l);
         } else {
-          if (l.k !== "int" && !isFloat(l)) {
+          if (!isInteger(l) && !isFloat(l)) {
             fail(e.l.pos, what + " must be a number, found " + showType(l));
           }
           expect(e.r, l, what);
@@ -3093,7 +3205,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             keyDuties(t.args[0], e.pos);
           } else {
             expect(target.i, INT, "index");
-            expect(e.value, t.k === "array" ? t.elem : INT, "assigned value");
+            expect(e.value, t.k === "array" ? t.elem : BYTE, "assigned value");
           }
         } else if (target.k === "field") {
           const base = prune(expr(target.e));
@@ -3156,7 +3268,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         p.local = declare(p.name, ty, p.pos);
         return;
       case "int":
-        if (!unify(ty, INT)) {
+        if (prune(ty).k !== "sized" && !unify(ty, INT)) {
           fail(p.pos, "integer pattern cannot match " + showType(ty));
         }
         return;

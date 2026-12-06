@@ -1,5 +1,5 @@
 trait Named { let .name():Bytes }
-extend Named { let .loud():Bytes { .name() ++ "!" } }
+extend Named { let .loud():Bytes { .name() ++ '!' } }
 struct Dog { .n:I64 }
-extend Dog:Named { let .loud():Bytes { "woof" } }
+extend Dog:Named { let .loud():Bytes { 'woof' } }
 let main() {}

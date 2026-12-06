@@ -56,7 +56,7 @@ let main() {
   let q = Point { y: noisy(7), x: noisy(8) }
   say(q.x - q.y)
 
-  let s = swap(Pair { first: 1, second: "one" })
+  let s = swap(Pair { first: 1, second: 'one' })
   say(s.first)
   say(s.second)
   let nested = Pair { first: p, second: [q, p] }
@@ -66,7 +66,7 @@ let main() {
   say(width(.segment(Point { x: 9, y: 0 }, p)))
 
   // Records are references, and their fields can be assigned to.
-  let c = Counter { count: 0, name: "clicks", history: [] }
+  let c = Counter { count: 0, name: 'clicks', history: [] }
   let same = c
   bump(c)
   bump(c)
@@ -82,5 +82,5 @@ let main() {
 
   let get = { (pt:Point):I64 in pt.x }
   say(get(q))
-  if p.x == 100 { say("yes") }
+  if p.x == 100 { say('yes') }
 }

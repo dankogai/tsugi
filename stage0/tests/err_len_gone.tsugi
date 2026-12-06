@@ -1,4 +1,4 @@
 let main() {
-  let m = ["a": 1]
+  let m = ['a': 1]
   say(m.len())
 }

@@ -1,7 +1,9 @@
 # Integers
 
 `Int64`, or `I64`, is a signed integer of 64 bits: every whole number from
--2⁶³ to 2⁶³ - 1. It is the only integer type so far.
+-2⁶³ to 2⁶³ - 1. It is the integer that a literal is when nothing says
+otherwise, and the one that counts and indexes. The [others](#other-sizes)
+are `I8`, `I16`, `I32`, and `U8`, `U16`, `U32` and `U64` without a sign.
 
 `I64` and `Int64` are one type under two names, and can be mixed freely.
 The compiler's messages use the long one. There is no `Int`; a size is
@@ -34,7 +36,8 @@ let main() {
   the sign of the left operand.
 - A sum, difference or product that does not fit wraps around, as the last
   line shows. Dividing by zero traps.
-- `&`, `|`, `^` and `~` work on the 64 bits, and `<<` and `>>` shift them.
+- `&`, `|` and `~` work on the 64 bits: between two integers `~` is the
+  exclusive or, and before one it flips every bit. `<<` and `>>` shift them.
   `>>` keeps the sign: `-1024 >> 3` is `-128`. A shift is by its amount
   modulo 64.
 - The smallest integer, -9223372036854775808, cannot be written as a literal,
@@ -47,7 +50,7 @@ let main() {
 let main() {
   say(0xf0 & 0x3c)
   say(0xf0 | 0x0f)
-  say(0xff ^ 0x0f)
+  say(0xff ~ 0x0f)
   say(~0)
   say(1 << 10)
   say(-1024 >> 3)
@@ -75,10 +78,10 @@ true
 ```tsugi
 let kind(n:I64):Bytes {
   match n {
-    0 => "none",
-    1 => "one",
-    -1 => "owed",
-    _ => "many",
+    0 => 'none',
+    1 => 'one',
+    -1 => 'owed',
+    _ => 'many',
   }
 }
 
@@ -89,7 +92,7 @@ let main() {
   for i in 1 ... 10 { total += i }
   say(total)
   for i in 0 ..< 3 { print(i) }
-  say("")
+  say('')
   say(kind(1))
   say(kind(-1))
   say(kind(7))
@@ -119,15 +122,15 @@ many
 ```tsugi
 let main() {
   let n = 42
-  say(n.text() ++ "!")
+  say(n.text() ++ '!')
   say(F64(n) / 5.0)
   say(I64(8.75))
   say(I64(-8.75))
-  say(Int64::parse("42"))
-  say(Int64::parse("-0x2a"))
-  say(Int64::parse("42 apples"))
-  say(Int64::parse(""))
-  say(Int64::parse("12") ?? 0)
+  say(Int64::parse('42'))
+  say(Int64::parse('-0x2a'))
+  say(Int64::parse('42 apples'))
+  say(Int64::parse(''))
+  say(Int64::parse('12') ?? 0)
 }
 ```
 
@@ -145,7 +148,8 @@ nil
 
 - Nothing converts a number behind your back: `1 + 2.0` is an error.
   `F64(n)` and `F32(n)` give the nearest float; `I64(x)` drops the
-  fraction of a float, rounding toward zero. See
+  fraction of a float, rounding toward zero, and takes an integer of
+  another type or a `Byte` as it is. See
   [FloatingPoint.md](FloatingPoint.md).
 - `n.text()` is the integer in decimal, which is also what `say(n)`
   writes.
@@ -155,11 +159,112 @@ nil
   number outside `Int64`. It is a function of the type, so it is written
   with the long name.
 
+## Other sizes
+
+| Type            | Long name | Holds                           |
+| --------------- | --------- | ------------------------------- |
+| `I8`            | `Int8`    | -128 to 127                     |
+| `I16`           | `Int16`   | -32768 to 32767                 |
+| `I32`           | `Int32`   | -2³¹ to 2³¹ - 1                 |
+| `I64`           | `Int64`   | -2⁶³ to 2⁶³ - 1                 |
+| `U8`            | `UInt8`   | 0 to 255                        |
+| `U16`           | `UInt16`  | 0 to 65535                      |
+| `U32`           | `UInt32`  | 0 to 2³² - 1                    |
+| `U64`           | `UInt64`  | 0 to 2⁶⁴ - 1                    |
+
+```tsugi
+let main() {
+  let a:U8 = 200
+  let b:U8 = 100
+  say(a + b)
+  say(a - b - b - 1)
+  say(a / 3)
+  say(~a)
+  say(a << 1)
+  let c:I8 = -128
+  say(c - 1)
+  let d:U64 = 18446744073709551615
+  say(d)
+  say(d / 3)
+  say(d + 2)
+  say(I64(a) + 1000)
+  say(U16(a) * 300)
+  say(F64(a) / 8.0)
+  say(U8(3.9))
+  say(a == 200)
+  say([a, b, 3])
+}
+```
+
+```text
+44
+255
+66
+55
+144
+127
+18446744073709551615
+6148914691236517205
+1
+1200
+60000
+25
+3
+true
+[200, 100, 3]
+```
+
+- Each is a type of its own, and none mixes with another: `a + n`, with
+  `n` an `Int64`, is an error. `I64(a)`, `U16(a)` and so on convert, from
+  any integer, from a float without its fraction, and from a
+  [`Byte`](Bytes.md#byte).
+- An integer literal is the type that is wanted of it: a `U8` in
+  `let a:U8 = 200`, in `a + 1` and in `a == 200`. One that does not fit is
+  an error, as `let a:U8 = 256` is. With nothing wanted it is an `Int64`.
+- Arithmetic wraps around at the size of the type: `200 + 100` is 44 in a
+  `U8`. A shift is by its amount modulo the number of bits.
+- There is no `-x` of an unsigned integer.
+- A `U64` divides, compares and shifts to the right without a sign.
+- All are `Equatable`, `Comparable`, `Hashable` and `Printable`, and an
+  integer pattern in `match` matches any of them.
+- An index, a count and the ends of a range are always `Int64`.
+- `U8` has `n.byte`, the [`Byte`](Bytes.md#byte) with that number.
+
+## Greatest, least and without a sign
+
+```tsugi
+let main() {
+  say(I64::max)
+  say(I64::min)
+  say(U8::max)
+  say(I16::min)
+  say(U64::max)
+  say((-5).abs())
+  say(I8(-128).abs())
+}
+```
+
+```text
+9223372036854775807
+-9223372036854775808
+255
+-32768
+18446744073709551615
+5
+-128
+```
+
+- Every integer type is an [`Integer`](trait.md#the-number-traits), with
+  `T::max` and `T::min`, the greatest and the least value it holds, and a
+  `SignedInteger` or an `UnsignedInteger`.
+- Every number is a `Numerics`, with `x.abs()`, the number without its
+  sign. The least value of a signed type has no positive, and stays.
+
 ## Traps
 
 | Operation        | Traps when                                             |
 | ---------------- | ------------------------------------------------------ |
-| `a / b`, `a % b` | `b` is zero; for `/`, also if the quotient does not fit |
-| `I64(x)`         | `x` is `nan` or its integer part does not fit          |
+| `a / b`, `a % b` | `b` is zero; for `/` of `Int64`, also if the quotient does not fit |
+| `I64(x)`, `U8(x)` and the others | `x` does not fit the type, or is `nan` |
 
 Addition, subtraction and multiplication never trap: they wrap around.

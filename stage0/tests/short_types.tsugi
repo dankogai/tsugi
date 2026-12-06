@@ -39,7 +39,7 @@ let main() {
   let xs:[[I64]] = [[1], []]
   say(first(xs[0]))
   say(first(xs[1]))
-  let m:[Bytes:[I64]] = ["a": [1, 2]]
+  let m:[Bytes:[I64]] = ['a': [1, 2]]
   say(count(m))
   let o:I64?? = .some(nil)
   say(o)
@@ -52,6 +52,6 @@ let main() {
   say(empty)
   say(same([7], nil, [:]))
   say(depth(.some(.leaf)) + depth(nil))
-  let table:[[I64:Bytes]]? = .some([[1: "one"]])
+  let table:[[I64:Bytes]]? = .some([[1: 'one']])
   say(table)
 }

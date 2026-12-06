@@ -1,1 +1,1 @@
-let main() { say("a,b".split(1)); }
+let main() { say('a,b'.split(1)); }

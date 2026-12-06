@@ -81,22 +81,22 @@ let sum(l:List<I64>):I64 {
 
 let main() {
   let ints = List.cons(1, .cons(2, .cons(3, nil)))
-  let names = List.cons("one", .cons("two", nil))
+  let names = List.cons('one', .cons('two', nil))
   say(length(ints))
   say(length(names))
   say(sum(reverse(ints)))
   say(unwrapOr(head(reverse(ints)), 0))
-  say(unwrapOr(head(reverse(names)), "none"))
+  say(unwrapOr(head(reverse(names)), 'none'))
 
   // An annotation is the only place a type argument is ever written.
   let empty:List<Bytes> = nil
-  say(unwrapOr(head(empty), "none"))
+  say(unwrapOr(head(empty), 'none'))
   say(unwrapOr(.none, 42))
 
   let pairs = zip(ints, names)
   say(length(pairs))
-  say(first(swap(unwrapOr(head(pairs), .pair(0, "zero")))))
-  say(first(unwrapOr(head(reverse(pairs)), .pair(0, "zero"))))
+  say(first(swap(unwrapOr(head(pairs), .pair(0, 'zero')))))
+  say(first(unwrapOr(head(reverse(pairs)), .pair(0, 'zero'))))
 
   // Types nest, and generic functions work at Bool and at other generics.
   let nested = List.cons(ints, .cons(nil, nil))

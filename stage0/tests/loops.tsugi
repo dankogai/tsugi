@@ -89,10 +89,10 @@ let reverse<T>(xs:[T]):[T] {
 }
 
 let digits(n:I64):Bytes {
-  var out = ""
+  var out = ''
   var rest = n
   while true {
-    out = bytes([48 + rest % 10]) ++ out
+    out = bytes([Byte(48 + rest % 10)]) ++ out
     rest = rest / 10
     if rest == 0 { return out }
   }
@@ -108,11 +108,11 @@ let main() {
   say(sumTo(100))
   match find([5, 7, 9], 9) {
     .some(i) => say(i),
-    .none => say("none"),
+    .none => say('none'),
   }
   match find([5, 7, 9], 4) {
     .some(i) => say(i),
-    .none => say("none"),
+    .none => say('none'),
   }
   say(sign(0 - 7))
   say(sign(0))
@@ -130,10 +130,10 @@ let main() {
   say(same[0] + same[2])
   say(copy[0] + copy[2])
 
-  let r = reverse(["a", "b", "c"])
+  let r = reverse(['a', 'b', 'c'])
   say(r[0] ++ r[1] ++ r[2])
-  let s = "hello"
-  s[0] = 74
+  let s = 'hello'
+  s[0] = Byte(74)
   say(s)
   say(digits(2026))
   log(0)

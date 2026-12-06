@@ -49,7 +49,7 @@ a field or a result; by the other side of `==`; by the other branch of an
 ```tsugi
 enum Color { .red, .green }
 
-let name(c:Color):Bytes { if c == .red { "stop" } else { "go" } }
+let name(c:Color):Bytes { if c == .red { 'stop' } else { 'go' } }
 
 let main() {
   let a:Color = .red
@@ -155,13 +155,13 @@ union Node {
 let describe(n:Node):Bytes {
   match n {
     .leaf(value: v) => v.text(),
-    .call(name: f, args: a) => f ++ " with " ++ a.count.text(),
+    .call(name: f, args: a) => f ++ ' with ' ++ a.count.text(),
   }
 }
 
 let main() {
-  say(describe(.call(args: [.leaf(1)], name: "f")))
-  say(describe(.call("g", [])))
+  say(describe(.call(args: [.leaf(1)], name: 'f')))
+  say(describe(.call('g', [])))
 }
 ```
 
@@ -221,14 +221,14 @@ union File { .open(Bytes), .missing }
 
 let main() {
   let d = Door.open
-  let f = File.open("notes.txt")
+  let f = File.open('notes.txt')
   match d {
-    .open => say("come in"),
-    .closed => say("knock"),
+    .open => say('come in'),
+    .closed => say('knock'),
   }
   match f {
     .open(name) => say(name),
-    .missing => say("no file"),
+    .missing => say('no file'),
   }
 }
 ```
@@ -251,8 +251,8 @@ union Shape { .circle(I64), .square(I64) }
 extend Shape:Printable {
   let .text():Bytes {
     match self {
-      .circle(r) => "circle of " ++ r.text(),
-      .square(s) => "square of " ++ s.text(),
+      .circle(r) => 'circle of ' ++ r.text(),
+      .square(s) => 'square of ' ++ s.text(),
     }
   }
 }

@@ -1,1 +1,1 @@
-let main() { say("ab".hash()) }
+let main() { say('ab'.hash()) }

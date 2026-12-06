@@ -1,1 +1,1 @@
-err_float32_assign.tsugi:1:14: error: cannot assign to `pi`: declare it with `var`
+err_float32_assign.tsugi:1:14: error: cannot assign to `e`: declare it with `var`

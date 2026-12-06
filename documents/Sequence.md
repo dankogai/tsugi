@@ -11,7 +11,7 @@ let main() {
   say(xs.filter { $0 % 2 == 0 })
   say(xs.reduce(0) { $0 + $1 })
   say(xs.flatMap { [$0, $0 * 10] })
-  say(xs.filter { $0 > 1 }.map { $0.text() }.reduce("") { $0 ++ $1 })
+  say(xs.filter { $0 > 1 }.map { $0.text() }.reduce('') { $0 ++ $1 })
 }
 ```
 
@@ -54,7 +54,7 @@ each time it is asked, so two walks never disturb each other.
 
 ```tsugi
 let main() {
-  let it = ["a", "b"].iterator()
+  let it = ['a', 'b'].iterator()
   say(it.next())
   say(it.next())
   say(it.next())
@@ -80,11 +80,12 @@ some(1)
 | `[T]`       | each `T`, from the first                                  |
 | `[K:V]`     | each `(key:K, value:V)`, in the order the keys were set   |
 | `Set<T>`    | each `T`, in the order they were put in                   |
+| `Bytes`     | each [`Byte`](Bytes.md#byte)                              |
 | `Iterator<T>` | what is left of the walk                                |
 
 ```tsugi
 let main() {
-  let stock = ["apples": 3, "pears": 0, "plums": 12]
+  let stock = ['apples': 3, 'pears': 0, 'plums': 12]
   say(stock.filter { $0.value > 0 }.map { $0.key })
   say(stock.reduce(0) { sum, each in sum + each.value })
   say(Set([3, 1, 3]).map { $0 + 1 })
@@ -122,7 +123,7 @@ let main() {
   let c = Countdown(4)
   say(c.map { $0 * 2 })
   say(c.filter { $0 % 2 == 1 })
-  say(c.reduce("") { $0 ++ $1.text() })
+  say(c.reduce('') { $0 ++ $1.text() })
   say(c.flatMap { n in Countdown(n) })
 }
 ```
@@ -155,8 +156,8 @@ extend Countdown:Sequence<I64> {
 
 let main() {
   for n in Countdown(3) { say(n) }
-  for (name, age) in ["ada": 36, "bob": 41] {
-    say(name ++ " is " ++ age.text())
+  for (name, age) in ['ada': 36, 'bob': 41] {
+    say(name ++ ' is ' ++ age.text())
   }
   for x in Set([2, 7, 2]) {
     if x == 2 { continue }
@@ -191,8 +192,8 @@ let count<E, S:Sequence<E>>(s:S):I64 { s.reduce(0) { n, x in n + 1 } }
 let main() {
   say(total([1, 2, 3]))
   say(total(Set([5, 5, 6])))
-  say(count(["a": 1, "b": 2]))
-  say(count("a b c".split(" ")))
+  say(count(['a': 1, 'b': 2]))
+  say(count('a b c'.split(' ')))
 }
 ```
 
@@ -206,7 +207,6 @@ let main() {
 ## What a sequence does not have
 
 - Nothing is lazy: `map` and the others build their whole array at once.
-- `Bytes` is not a sequence.
 
 The rules are stated in full in the
 [reference](reference.md#sequences).

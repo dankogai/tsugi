@@ -1,0 +1,1 @@
+err_bytes_unicode_escape.tsugi:1:9: error: there is no `\u` in a `Bytes` literal: write the bytes, as in `\xe6\xac\xa1`

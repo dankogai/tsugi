@@ -1,0 +1,1 @@
+err_static_property_call.tsugi:1:9: error: `max` is a property: read it without `()`

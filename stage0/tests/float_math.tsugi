@@ -13,7 +13,7 @@ let main() {
   // To a whole number, four ways and a fifth.
   for x in [2.5, -2.5, 1.5, -1.5, 0.4, -0.4, 7.0] {
     let all = [x.ceil(), x.floor(), x.trunc(), x.round(), x.roundEven()]
-    say(x.text() ++ ": " ++ all.text())
+    say(x.text() ++ ': ' ++ all.text())
   }
   say(0.49999999999999994.round())
   say((-0.4).round().hex())

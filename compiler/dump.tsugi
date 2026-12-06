@@ -8,38 +8,41 @@
 import ast
 import check
 
-let hexDigits = "0123456789abcdef"
+let hexDigits = '0123456789abcdef'
 
 // Text as the hex of its bytes, since it may hold anything.
 let hex(text:Bytes):Bytes {
-  var out = ""
-  for b in text { out ++= bytes([hexDigits[b / 16], hexDigits[b % 16]]) }
+  var out = ''
+  for b in text {
+    let n = I64(b)
+    out ++= bytes([hexDigits[n / 16], hexDigits[n % 16]])
+  }
   out
 }
 
 let line(depth:I64, text:Bytes) {
-  var pad = ""
-  for k in 0 ..< depth { pad ++= "  " }
+  var pad = ''
+  for k in 0 ..< depth { pad ++= '  ' }
   say(pad ++ text)
 }
 
-let at(pos:ast.Pos):Bytes { pos.line.text() ++ ":" ++ pos.col.text() }
+let at(pos:ast.Pos):Bytes { pos.line.text() ++ ':' ++ pos.col.text() }
 
 // A name with the module written before it, if one was.
 let path(mod:Bytes?, name:Bytes):Bytes {
-  if let m = mod { m ++ "." ++ name } else { name }
+  if let m = mod { m ++ '.' ++ name } else { name }
 }
 
 // A space and the name, if there is one.
 let optional(name:Bytes?):Bytes {
-  if let n = name { " " ++ n } else { "" }
+  if let n = name { ' ' ++ n } else { '' }
 }
 
 let labelled(labels:[Bytes]):Bytes {
-  if labels.count == 0 { return "" }
-  var out = " labels="
+  if labels.count == 0 { return '' }
+  var out = ' labels='
   for k in 0 ..< labels.count {
-    if k > 0 { out ++= "," }
+    if k > 0 { out ++= ',' }
     out ++= labels[k]
   }
   out
@@ -47,87 +50,87 @@ let labelled(labels:[Bytes]):Bytes {
 
 // Type arguments, `<A, B>`, if there are any.
 let typeArgs(ts:[ast.Type]):Bytes {
-  if ts.count == 0 { "" } else { "<" ++ ast.showTypes(ts) ++ ">" }
+  if ts.count == 0 { '' } else { '<' ++ ast.showTypes(ts) ++ '>' }
 }
 
 // ` key=value`, if there is a value.
 let note(key:Bytes, value:Bytes?):Bytes {
-  if let v = value { " " ++ key ++ "=" ++ v } else { "" }
+  if let v = value { ' ' ++ key ++ '=' ++ v } else { '' }
 }
 
 // The same, where no value is written "".
 let noted(key:Bytes, value:Bytes):Bytes {
-  if value == "" { "" } else { " " ++ key ++ "=" ++ value }
+  if value == '' { '' } else { ' ' ++ key ++ '=' ++ value }
 }
 
 let selfTy(t:ast.Type?):Bytes {
-  if let known = t { " selfTy=" ++ ast.showType(known) } else { "" }
+  if let known = t { ' selfTy=' ++ ast.showType(known) } else { '' }
 }
 
 let typeExpr(t:ast.TypeExpr, depth:I64, label:Bytes) {
   match t {
     .namedType(pos, name, mod, args, std, labels) => {
-      let mark = if std { " std" } else { "" }
+      let mark = if std { ' std' } else { '' }
       let names = if labels.count > 0 {
-        " labels=" ++ ",".join(labels)
+        ' labels=' ++ ','.join(labels)
       } else {
-        ""
+        ''
       }
-      line(depth, label ++ "name " ++ at(pos) ++ " " ++ path(mod, name) ++
+      line(depth, label ++ 'name ' ++ at(pos) ++ ' ' ++ path(mod, name) ++
         mark ++ names)
-      for a in args { typeExpr(a, depth + 1, "") }
+      for a in args { typeExpr(a, depth + 1, '') }
     }
     .fnType(pos, params, ret) => {
-      line(depth, label ++ "fn " ++ at(pos))
-      for p in params { typeExpr(p, depth + 1, "param: ") }
-      if let r = ret { typeExpr(r, depth + 1, "ret: ") }
+      line(depth, label ++ 'fn ' ++ at(pos))
+      for p in params { typeExpr(p, depth + 1, 'param: ') }
+      if let r = ret { typeExpr(r, depth + 1, 'ret: ') }
     }
   }
 }
 
 let typeParams(ps:[ast.TypeParam], depth:I64) {
   for p in ps {
-    line(depth, "tparam " ++ p.name ++ " " ++ at(p.pos))
-    for b in p.bounds { traitRef(b, depth + 1, "bound ") }
+    line(depth, 'tparam ' ++ p.name ++ ' ' ++ at(p.pos))
+    for b in p.bounds { traitRef(b, depth + 1, 'bound ') }
   }
 }
 
 let traitRef(r:ast.TraitRef, depth:I64, label:Bytes) {
-  line(depth, label ++ path(r.mod, r.name) ++ " " ++ at(r.pos))
-  for a in r.args { typeExpr(a, depth + 1, "") }
+  line(depth, label ++ path(r.mod, r.name) ++ ' ' ++ at(r.pos))
+  for a in r.args { typeExpr(a, depth + 1, '') }
 }
 
 let params(ps:[ast.Param], depth:I64) {
   for p in ps {
-    let rest = if p.variadic { " variadic" } else { "" }
-    let mut = if p.mut { " var" } else { "" }
-    line(depth, "param " ++ p.name ++ " " ++ at(p.pos) ++
-      noted("local", p.local) ++ rest ++ mut)
-    typeExpr(p.ty, depth + 1, "")
+    let rest = if p.variadic { ' variadic' } else { '' }
+    let mut = if p.mut { ' var' } else { '' }
+    line(depth, 'param ' ++ p.name ++ ' ' ++ at(p.pos) ++
+      noted('local', p.local) ++ rest ++ mut)
+    typeExpr(p.ty, depth + 1, '')
   }
 }
 
 let pattern(p:ast.Pattern, depth:I64, label:Bytes) {
-  let pos = " " ++ at(p.pos)
+  let pos = ' ' ++ at(p.pos)
   match p.node {
-    .wildPat => line(depth, label ++ "wild" ++ pos),
+    .wildPat => line(depth, label ++ 'wild' ++ pos),
     .bindPat(name, local) => {
-      line(depth, label ++ "bind" ++ pos ++ " " ++ name ++
-        noted("local", local))
+      line(depth, label ++ 'bind' ++ pos ++ ' ' ++ name ++
+        noted('local', local))
     }
-    .intPat(text) => line(depth, label ++ "int" ++ pos ++ " " ++ text),
+    .intPat(text) => line(depth, label ++ 'int' ++ pos ++ ' ' ++ text),
     .boolPat(value) => {
-      line(depth, label ++ "bool" ++ pos ++ " " ++ value.text())
+      line(depth, label ++ 'bool' ++ pos ++ ' ' ++ value.text())
     }
     .tuplePat(args) => {
-      line(depth, label ++ "tuple" ++ pos)
-      for a in args { pattern(a, depth + 1, "") }
+      line(depth, label ++ 'tuple' ++ pos)
+      for a in args { pattern(a, depth + 1, '') }
     }
     .ctorPat(name, mod, args, labels, std, adt, ctor) => {
-      let mark = if std { " std" } else { "" }
-      line(depth, label ++ "ctor" ++ pos ++ " " ++ path(mod, name) ++ mark ++
-        labelled(labels) ++ noted("adt", adt) ++ noted("ctor", ctor))
-      for a in args { pattern(a, depth + 1, "") }
+      let mark = if std { ' std' } else { '' }
+      line(depth, label ++ 'ctor' ++ pos ++ ' ' ++ path(mod, name) ++ mark ++
+        labelled(labels) ++ noted('adt', adt) ++ noted('ctor', ctor))
+      for a in args { pattern(a, depth + 1, '') }
     }
   }
 }
@@ -135,252 +138,252 @@ let pattern(p:ast.Pattern, depth:I64, label:Bytes) {
 let stmt(s:ast.Stmt, depth:I64) {
   match s.node {
     .letStmt(name, ann, init, mut, local, arity) => {
-      let word = if mut { " var" } else { " let" }
-      let many = if arity > 0 { " arity=" ++ arity.text() } else { "" }
-      line(depth, "let " ++ at(s.pos) ++ " " ++ name ++ word ++
-        noted("local", local) ++ many)
-      if let a = ann { typeExpr(a, depth + 1, "ann: ") }
-      expr(init, depth + 1, "init: ")
+      let word = if mut { ' var' } else { ' let' }
+      let many = if arity > 0 { ' arity=' ++ arity.text() } else { '' }
+      line(depth, 'let ' ++ at(s.pos) ++ ' ' ++ name ++ word ++
+        noted('local', local) ++ many)
+      if let a = ann { typeExpr(a, depth + 1, 'ann: ') }
+      expr(init, depth + 1, 'init: ')
     }
     .exprStmt(e, semi) => {
-      let word = if semi { " semi" } else { " block" }
-      line(depth, "expr " ++ at(s.pos) ++ word)
-      expr(e, depth + 1, "")
+      let word = if semi { ' semi' } else { ' block' }
+      line(depth, 'expr ' ++ at(s.pos) ++ word)
+      expr(e, depth + 1, '')
     }
   }
 }
 
 // The node's own line: its kind, where it is, `text`, and its type.
 let head(e:ast.Expr, depth:I64, label:Bytes, kind:Bytes, text:Bytes) {
-  let ty = if let t = e.ty { " : " ++ ast.showType(t) } else { "" }
-  line(depth, label ++ kind ++ " " ++ at(e.pos) ++ text ++ ty)
+  let ty = if let t = e.ty { ' : ' ++ ast.showType(t) } else { '' }
+  line(depth, label ++ kind ++ ' ' ++ at(e.pos) ++ text ++ ty)
 }
 
 let expr(e:ast.Expr, depth:I64, label:Bytes) {
   let d = depth + 1
   match e.node {
-    .intExpr(text) => head(e, depth, label, "int", " " ++ text),
-    .boolExpr(value) => head(e, depth, label, "bool", " " ++ value.text()),
-    .floatExpr(bits, _) => head(e, depth, label, "float", " " ++ bits),
-    .strExpr(value) => head(e, depth, label, "str", " " ++ hex(value)),
+    .intExpr(text) => head(e, depth, label, 'int', ' ' ++ text),
+    .boolExpr(value) => head(e, depth, label, 'bool', ' ' ++ value.text()),
+    .floatExpr(bits, _) => head(e, depth, label, 'float', ' ' ++ bits),
+    .strExpr(value) => head(e, depth, label, 'str', ' ' ++ hex(value)),
     .typeNameExpr(of) => {
-      head(e, depth, label, "typename", " " ++ ast.showType(of))
+      head(e, depth, label, 'typename', ' ' ++ ast.showType(of))
     }
     .varExpr(name, local, function, targs, global) => {
-      head(e, depth, label, "var", " " ++ name ++ note("local", local) ++
-        note("fn", function) ++ typeArgs(targs) ++ note("global", global))
+      head(e, depth, label, 'var', ' ' ++ name ++ note('local', local) ++
+        note('fn', function) ++ typeArgs(targs) ++ note('global', global))
     }
     .callExpr(callee, args, direct, targs, _, _) => {
-      head(e, depth, label, "call", note("direct", direct) ++ typeArgs(targs))
-      if let name = direct {} else { expr(callee, d, "callee: ") }
-      for a in args { expr(a, d, "") }
+      head(e, depth, label, 'call', note('direct', direct) ++ typeArgs(targs))
+      if let name = direct {} else { expr(callee, d, 'callee: ') }
+      for a in args { expr(a, d, '') }
     }
-    .calleeExpr => head(e, depth, label, "callee", ""),
+    .calleeExpr => head(e, depth, label, 'callee', ''),
     .lambdaExpr(params, ret, body, id, captures, _, _, nameLocal) => {
       let shown:[Bytes] = []
-      for c in captures { shown.push(c.local ++ ":" ++ ast.showType(c.ty)) }
+      for c in captures { shown.push(c.local ++ ':' ++ ast.showType(c.ty)) }
       let made = if id < 0 {
-        ""
+        ''
       } else {
-        " id=" ++ id.text() ++ " captures=" ++ ",".join(shown) ++
-          noted("self", nameLocal)
+        ' id=' ++ id.text() ++ ' captures=' ++ ','.join(shown) ++
+          noted('self', nameLocal)
       }
-      head(e, depth, label, "lambda", made)
+      head(e, depth, label, 'lambda', made)
       for p in params {
-        line(d, "param " ++ p.name ++ " " ++ at(p.pos) ++
-          noted("local", p.local) ++ if p.mut { " var" } else { "" })
-        if let a = p.ann { typeExpr(a, d + 1, "") }
+        line(d, 'param ' ++ p.name ++ ' ' ++ at(p.pos) ++
+          noted('local', p.local) ++ if p.mut { ' var' } else { '' })
+        if let a = p.ann { typeExpr(a, d + 1, '') }
       }
-      if let r = ret { typeExpr(r, d, "ret: ") }
-      expr(body, d, "body: ")
+      if let r = ret { typeExpr(r, d, 'ret: ') }
+      expr(body, d, 'body: ')
     }
     .ctorExpr(name, mod, args, labels, adt, ctor, conv, _, written, _) => {
-      head(e, depth, label, "ctor", " " ++ path(mod, name) ++
-        labelled(labels) ++ noted("adt", adt) ++ noted("ctor", ctor) ++
-        noted("conv", conv))
-      for t in written { typeExpr(t, d, "of: ") }
-      for a in args { expr(a, d, "") }
+      head(e, depth, label, 'ctor', ' ' ++ path(mod, name) ++
+        labelled(labels) ++ noted('adt', adt) ++ noted('ctor', ctor) ++
+        noted('conv', conv))
+      for t in written { typeExpr(t, d, 'of: ') }
+      for a in args { expr(a, d, '') }
     }
     .recordExpr(name, mod, fields, adt, written) => {
-      head(e, depth, label, "record", " " ++ path(mod, name) ++
-        noted("adt", adt))
-      for t in written { typeExpr(t, d, "of: ") }
+      head(e, depth, label, 'record', ' ' ++ path(mod, name) ++
+        noted('adt', adt))
+      for t in written { typeExpr(t, d, 'of: ') }
       for f in fields {
-        line(d, "field " ++ f.name ++ " " ++ at(f.pos))
-        expr(f.value, d + 1, "")
+        line(d, 'field ' ++ f.name ++ ' ' ++ at(f.pos))
+        expr(f.value, d + 1, '')
       }
     }
     .fieldExpr(inner, name, namePos, function, targs, global, _) => {
-      head(e, depth, label, "field", " " ++ name ++ " " ++ at(namePos) ++
-        note("fn", function) ++ typeArgs(targs) ++ note("global", global))
-      expr(inner, d, "")
+      head(e, depth, label, 'field', ' ' ++ name ++ ' ' ++ at(namePos) ++
+        note('fn', function) ++ typeArgs(targs) ++ note('global', global))
+      expr(inner, d, '')
     }
     .staticExpr(tyName, mod, name, namePos) => {
-      head(e, depth, label, "static", " " ++ path(mod, tyName) ++ " " ++
-        name ++ " " ++ at(namePos))
+      head(e, depth, label, 'static', ' ' ++ path(mod, tyName) ++ ' ' ++
+        name ++ ' ' ++ at(namePos))
     }
     .arrayExpr(elems) => {
-      head(e, depth, label, "array", "")
-      for x in elems { expr(x, d, "") }
+      head(e, depth, label, 'array', '')
+      for x in elems { expr(x, d, '') }
     }
     .mapExpr(entries) => {
-      head(e, depth, label, "map", "")
+      head(e, depth, label, 'map', '')
       for entry in entries {
-        expr(entry.key, d, "key: ")
-        expr(entry.value, d, "value: ")
+        expr(entry.key, d, 'key: ')
+        expr(entry.value, d, 'value: ')
       }
     }
     .indexExpr(inner, i) => {
-      head(e, depth, label, "index", "")
-      expr(inner, d, "")
-      expr(i, d, "index: ")
+      head(e, depth, label, 'index', '')
+      expr(inner, d, '')
+      expr(i, d, 'index: ')
     }
     .unaryExpr(op, inner) => {
-      head(e, depth, label, "unary", " " ++ op)
-      expr(inner, d, "")
+      head(e, depth, label, 'unary', ' ' ++ op)
+      expr(inner, d, '')
     }
     .tryExpr(inner) => {
-      head(e, depth, label, "try", "")
-      expr(inner, d, "")
+      head(e, depth, label, 'try', '')
+      expr(inner, d, '')
     }
     .optionalExpr(inner) => {
-      head(e, depth, label, "optional", "")
-      expr(inner, d, "")
+      head(e, depth, label, 'optional', '')
+      expr(inner, d, '')
     }
     .writtenType(t) => {
-      head(e, depth, label, "type", "")
-      typeExpr(t, d, "")
+      head(e, depth, label, 'type', '')
+      typeExpr(t, d, '')
     }
     .binaryExpr(op, l, r) => {
-      head(e, depth, label, "binary", " " ++ op)
-      expr(l, d, "")
-      expr(r, d, "")
+      head(e, depth, label, 'binary', ' ' ++ op)
+      expr(l, d, '')
+      expr(r, d, '')
     }
     .ifExpr(cond, then, otherwise) => {
-      head(e, depth, label, "if", "")
-      expr(cond, d, "cond: ")
-      expr(then, d, "then: ")
-      if let other = otherwise { expr(other, d, "else: ") }
+      head(e, depth, label, 'if', '')
+      expr(cond, d, 'cond: ')
+      expr(then, d, 'then: ')
+      if let other = otherwise { expr(other, d, 'else: ') }
     }
     .matchExpr(scrut, arms, quiet) => {
-      head(e, depth, label, "match", if quiet { " quiet" } else { "" })
-      expr(scrut, d, "")
+      head(e, depth, label, 'match', if quiet { ' quiet' } else { '' })
+      expr(scrut, d, '')
       for arm in arms {
-        pattern(arm.pat, d, "arm: ")
-        expr(arm.body, d + 1, "")
+        pattern(arm.pat, d, 'arm: ')
+        expr(arm.body, d + 1, '')
       }
     }
     .blockExpr(stmts, tail) => {
-      head(e, depth, label, "block", "")
+      head(e, depth, label, 'block', '')
       for s in stmts { stmt(s, d) }
-      if let t = tail { expr(t, d, "tail: ") }
+      if let t = tail { expr(t, d, 'tail: ') }
     }
     .whileExpr(cond, body, name) => {
-      head(e, depth, label, "while", optional(name))
-      expr(cond, d, "cond: ")
-      expr(body, d, "body: ")
+      head(e, depth, label, 'while', optional(name))
+      expr(cond, d, 'cond: ')
+      expr(body, d, 'body: ')
     }
     .forExpr(name, namePos, iter, to, through, body, loop) => {
-      let mark = if through { " through" } else { "" }
-      head(e, depth, label, "for", " " ++ name ++ " " ++ at(namePos) ++
-        mark ++ note("label", loop))
-      expr(iter, d, "iter: ")
-      if let end = to { expr(end, d, "to: ") }
-      expr(body, d, "body: ")
+      let mark = if through { ' through' } else { '' }
+      head(e, depth, label, 'for', ' ' ++ name ++ ' ' ++ at(namePos) ++
+        mark ++ note('label', loop))
+      expr(iter, d, 'iter: ')
+      if let end = to { expr(end, d, 'to: ') }
+      expr(body, d, 'body: ')
     }
     .assignExpr(target, value) => {
-      head(e, depth, label, "assign", "")
-      expr(target, d, "")
-      expr(value, d, "")
+      head(e, depth, label, 'assign', '')
+      expr(target, d, '')
+      expr(value, d, '')
     }
     .returnExpr(value) => {
-      head(e, depth, label, "return", "")
-      if let v = value { expr(v, d, "") }
+      head(e, depth, label, 'return', '')
+      if let v = value { expr(v, d, '') }
     }
-    .breakExpr(name) => head(e, depth, label, "break", optional(name)),
-    .continueExpr(name) => head(e, depth, label, "continue", optional(name)),
+    .breakExpr(name) => head(e, depth, label, 'break', optional(name)),
+    .continueExpr(name) => head(e, depth, label, 'continue', optional(name)),
   }
 }
 
 let fnDecl(f:ast.FnDecl, depth:I64) {
-  let mark = if f.takesSelf { " self" } else { "" }
-  line(depth, "fn " ++ f.name ++ " " ++ f.short ++ " " ++ at(f.pos) ++ mark ++
+  let mark = if f.takesSelf { ' self' } else { '' }
+  line(depth, 'fn ' ++ f.name ++ ' ' ++ f.short ++ ' ' ++ at(f.pos) ++ mark ++
     selfTy(f.selfTy))
   typeParams(f.tparams, depth + 1)
   params(f.params, depth + 1)
-  if let r = f.ret { typeExpr(r, depth + 1, "ret: ") }
-  expr(f.body, depth + 1, "body: ")
+  if let r = f.ret { typeExpr(r, depth + 1, 'ret: ') }
+  expr(f.body, depth + 1, 'body: ')
 }
 
 let typeDecl(t:ast.TypeDecl) {
-  let kind = if t.isStruct { " struct" } else { " union" }
-  line(0, "type " ++ t.name ++ " " ++ t.short ++ " " ++ at(t.pos) ++ kind)
+  let kind = if t.isStruct { ' struct' } else { ' union' }
+  line(0, 'type ' ++ t.name ++ ' ' ++ t.short ++ ' ' ++ at(t.pos) ++ kind)
   typeParams(t.tparams, 1)
   for f in t.fields {
-    let made = if let name = f.default { " default=" ++ name } else { "" }
-    let rest = if f.variadic { " variadic" } else { "" }
-    line(1, "field " ++ f.name ++ " " ++ at(f.pos) ++ made ++ rest)
-    typeExpr(f.ty, 2, "")
+    let made = if let name = f.default { ' default=' ++ name } else { '' }
+    let rest = if f.variadic { ' variadic' } else { '' }
+    line(1, 'field ' ++ f.name ++ ' ' ++ at(f.pos) ++ made ++ rest)
+    typeExpr(f.ty, 2, '')
   }
   for c in t.ctors {
-    line(1, "ctor " ++ c.name ++ " " ++ at(c.pos))
+    line(1, 'ctor ' ++ c.name ++ ' ' ++ at(c.pos))
     for n in 0 ..< c.fields.count {
-      var text = "field"
+      var text = 'field'
       if c.names.count > 0 {
-        text ++= " " ++ c.names[n]
-        if let name = c.defaults[n] { text ++= " default=" ++ name }
+        text ++= ' ' ++ c.names[n]
+        if let name = c.defaults[n] { text ++= ' default=' ++ name }
       }
       line(2, text)
-      typeExpr(c.fields[n], 3, "")
+      typeExpr(c.fields[n], 3, '')
     }
   }
 }
 
 let program(p:ast.Program) {
-  for i in p.imports { line(0, "import " ++ i.name ++ " " ++ at(i.pos)) }
+  for i in p.imports { line(0, 'import ' ++ i.name ++ ' ' ++ at(i.pos)) }
   for t in p.types { typeDecl(t) }
   for a in p.aliases {
-    line(0, "typealias " ++ a.name ++ " " ++ a.short ++ " " ++ at(a.pos))
+    line(0, 'typealias ' ++ a.name ++ ' ' ++ a.short ++ ' ' ++ at(a.pos))
     typeParams(a.tparams, 1)
-    typeExpr(a.target, 1, "")
+    typeExpr(a.target, 1, '')
   }
   for f in p.fns { fnDecl(f, 0) }
   for g in p.globals {
-    let word = if g.mut { " var" } else { " let" }
-    let ty = if let t = g.ty { " ty=" ++ ast.showType(t) } else { "" }
-    line(0, "global " ++ g.name ++ " " ++ g.short ++ " " ++ at(g.pos) ++ word ++
+    let word = if g.mut { ' var' } else { ' let' }
+    let ty = if let t = g.ty { ' ty=' ++ ast.showType(t) } else { '' }
+    line(0, 'global ' ++ g.name ++ ' ' ++ g.short ++ ' ' ++ at(g.pos) ++ word ++
       ty ++ selfTy(g.selfTy))
-    if let a = g.ann { typeExpr(a, 1, "ann: ") }
-    expr(g.init, 1, "init: ")
+    if let a = g.ann { typeExpr(a, 1, 'ann: ') }
+    expr(g.init, 1, 'init: ')
   }
   for t in p.traits {
-    line(0, "trait " ++ t.name ++ " " ++ t.short ++ " " ++ at(t.pos))
+    line(0, 'trait ' ++ t.name ++ ' ' ++ t.short ++ ' ' ++ at(t.pos))
     typeParams(t.tparams, 1)
     for m in t.methods {
-      let mark = if m.takesSelf { " self" } else { "" }
-      line(1, "method " ++ m.name ++ " " ++ at(m.pos) ++ mark)
+      let mark = if m.takesSelf { ' self' } else { '' }
+      line(1, 'method ' ++ m.name ++ ' ' ++ at(m.pos) ++ mark)
       params(m.params, 2)
-      if let r = m.ret { typeExpr(r, 2, "ret: ") }
+      if let r = m.ret { typeExpr(r, 2, 'ret: ') }
     }
   }
   for i in p.impls {
-    line(0, "extend " ++ at(i.pos))
+    line(0, 'extend ' ++ at(i.pos))
     typeParams(i.tparams, 1)
-    if let t = i.forTrait { traitRef(t, 1, "trait: ") }
-    typeExpr(i.target, 1, "target: ")
+    if let t = i.forTrait { traitRef(t, 1, 'trait: ') }
+    typeExpr(i.target, 1, 'target: ')
     for m in i.methods { fnDecl(m, 1) }
-    for g in i.globals { line(1, "global " ++ g.name) }
+    for g in i.globals { line(1, 'global ' ++ g.name) }
   }
 }
 
-let made(name:Bytes?):Bytes { note("default", name) }
+let made(name:Bytes?):Bytes { note('default', name) }
 
 // The types a trait is given, if any: `<Int64>`.
 let given(args:[ast.Type]):Bytes {
-  if args.count == 0 { return "" }
+  if args.count == 0 { return '' }
   let shown:[Bytes] = []
   for a in args { shown.push(ast.showType(a)) }
-  "<" ++ ",".join(shown) ++ ">"
+  '<' ++ ','.join(shown) ++ '>'
 }
 
 // Type parameters and what each is bound by: `<T:core.Printable,U>`.
@@ -396,80 +399,80 @@ let generic(
       for j in 0 ..< bounds[i].count {
         each.push(bounds[i][j] ++ given(check.boundArgsAt(boundArgs, i, j)))
       }
-      shown.push(tparams[i] ++ ":" ++ "+".join(each))
+      shown.push(tparams[i] ++ ':' ++ '+'.join(each))
     } else {
       shown.push(tparams[i])
     }
   }
-  "<" ++ ",".join(shown) ++ ">"
+  '<' ++ ','.join(shown) ++ '>'
 }
 
 let sig(f:check.FnSig):Bytes {
   let method = if let m = f.method {
-    " method=" ++ m.forTrait ++ "::" ++ m.short
+    ' method=' ++ m.forTrait ++ '::' ++ m.short
   } else {
-    ""
+    ''
   }
-  generic(f.tparams, f.bounds, f.boundArgs) ++ " (" ++
-    ast.showTypes(f.params) ++ ") : " ++ ast.showType(f.ret) ++ method ++
-    if f.takesSelf { " self" } else { "" } ++
-    if f.variadic { " variadic" } else { "" }
+  generic(f.tparams, f.bounds, f.boundArgs) ++ ' (' ++
+    ast.showTypes(f.params) ++ ') : ' ++ ast.showType(f.ret) ++ method ++
+    if f.takesSelf { ' self' } else { '' } ++
+    if f.variadic { ' variadic' } else { '' }
 }
 
 // What the checker learned of a program's declarations, in the order it
 // learned it.
 let info(info:check.Info) {
   for a in info.adts.values() {
-    let kind = if a.isStruct { " struct" } else { " union" }
-    say("adt " ++ a.name ++ " <" ++ ",".join(a.params) ++ ">" ++ kind)
+    let kind = if a.isStruct { ' struct' } else { ' union' }
+    say('adt ' ++ a.name ++ ' <' ++ ','.join(a.params) ++ '>' ++ kind)
     for f in a.fields {
-      let rest = if f.variadic { " variadic" } else { "" }
-      say("  field " ++ f.name ++ " : " ++ ast.showType(f.ty) ++
+      let rest = if f.variadic { ' variadic' } else { '' }
+      say('  field ' ++ f.name ++ ' : ' ++ ast.showType(f.ty) ++
         made(f.default) ++ rest)
     }
     for c in a.ctors {
-      say("  ctor " ++ c.name ++ " " ++ c.short ++ " of " ++ c.adt)
+      say('  ctor ' ++ c.name ++ ' ' ++ c.short ++ ' of ' ++ c.adt)
       for n in 0 ..< c.fields.count {
-        var text = "    field"
-        if c.names.count > 0 { text ++= " " ++ c.names[n] }
-        text ++= " : " ++ ast.showType(c.fields[n])
+        var text = '    field'
+        if c.names.count > 0 { text ++= ' ' ++ c.names[n] }
+        text ++= ' : ' ++ ast.showType(c.fields[n])
         if c.names.count > 0 { text ++= made(c.defaults[n]) }
         say(text)
       }
     }
   }
-  for name in info.ctors.keys() { say("ctor " ++ name) }
+  for name in info.ctors.keys() { say('ctor ' ++ name) }
   for name in info.fns.keys() {
-    say("sig " ++ name ++ " " ++ sig(ast.sure(info.fns[name])))
+    say('sig ' ++ name ++ ' ' ++ sig(ast.sure(info.fns[name])))
   }
   for name in info.globals.keys() {
     let g = ast.sure(info.globals[name])
-    say("var " ++ name ++ " : " ++ ast.showType(g.ty) ++
-      if g.mut { " var" } else { " let" } ++
-      if g.ready { " ready" } else { "" })
+    say('var ' ++ name ++ ' : ' ++ ast.showType(g.ty) ++
+      if g.mut { ' var' } else { ' let' } ++
+      if g.ready { ' ready' } else { '' })
   }
   for t in info.traits.values() {
     let params = if t.params.count > 0 {
-      " <" ++ ",".join(t.params) ++ ">"
+      ' <' ++ ','.join(t.params) ++ '>'
     } else {
-      ""
+      ''
     }
     let gives = if t.defaults.count > 0 {
-      " gives " ++ ",".join(t.defaults.keys())
+      ' gives ' ++ ','.join(t.defaults.keys())
     } else {
-      ""
+      ''
     }
-    say("trait " ++ t.name ++ " " ++ t.short ++ " " ++ ",".join(t.methods) ++
+    say('trait ' ++ t.name ++ ' ' ++ t.short ++ ' ' ++ ','.join(t.methods) ++
       params ++ gives)
   }
   for key in info.impls.keys() {
     let i = ast.sure(info.impls[key])
     let methods:[Bytes] = []
     for short in i.methods.keys() {
-      methods.push(short ++ "=" ++ ast.sure(i.methods[short]))
+      methods.push(short ++ '=' ++ ast.sure(i.methods[short]))
     }
-    say("impl " ++ key ++ given(i.traitArgs) ++ " " ++
-      generic(i.tparams, i.bounds, i.boundArgs) ++ " args=" ++
-      ",".join(i.args) ++ " " ++ ",".join(methods))
+    say('impl ' ++ key ++ given(i.traitArgs) ++ ' ' ++
+      generic(i.tparams, i.bounds, i.boundArgs) ++ ' args=' ++
+      ','.join(i.args) ++ ' ' ++ ','.join(methods))
   }
 }

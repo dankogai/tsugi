@@ -5,13 +5,13 @@
 ```tsugi
 let describe(ok:Bool):Bytes {
   match ok {
-    true => "yes",
-    false => "no",
+    true => 'yes',
+    false => 'no',
   }
 }
 
 let loud():Bool {
-  say("asked")
+  say('asked')
   true
 }
 
@@ -25,7 +25,7 @@ let main() {
   say(describe(a))
   say(true == false)
   say(false < true)
-  say(a.text() ++ "!")
+  say(a.text() ++ '!')
 }
 ```
 

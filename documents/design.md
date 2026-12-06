@@ -124,8 +124,8 @@ a syntax problem (`f<T>(x)` against `a < b`) along with the noise.
 
 ## Functions belong to types
 
-What can be done with a value is a function of its type: `text.split(",")`,
-`xs.push(x)`, `Int64::parse("42")`. The top level of a module is left for what
+What can be done with a value is a function of its type: `text.split(',')`,
+`xs.push(x)`, `Int64::parse('42')`. The top level of a module is left for what
 belongs to no one type, such as `print` and `main`.
 
 - `extend` adds to any type, built-in ones included, as often as wanted, so
@@ -189,7 +189,7 @@ and a language needs one way to give a value a name:
 
 Style: no space between a name and its type, `x:I64`, which keeps a
 function's type in one piece, `(I64):I64`. A space does follow the colon
-after a label, a key or the name of a loop: `Point(x: 1)`, `["a": 1]`,
+after a label, a key or the name of a loop: `Point(x: 1)`, `['a': 1]`,
 `outer: for ...`.
 
 ## A name is the function, parentheses call it
@@ -306,8 +306,9 @@ state that changes.
 
 ## Text is `Bytes`, for now
 
-There is no `String`. Text is `Bytes`, a sequence of bytes, and a string
-literal is the UTF-8 encoding of what was written.
+There is no `String`. Text is `Bytes`, a sequence of bytes, and a literal
+in single quotes is exactly the bytes written: printable ASCII as it is,
+anything else as an escape. Double quotes are kept for `String`.
 
 This is deliberate. A proper string type has to answer hard questions about
 Unicode: what an element is, what length means, what is valid. Calling a byte
@@ -318,8 +319,9 @@ there is a type that deserves it.
 ## Numbers say their size
 
 The number types are `Int64`, `Float64` and `Float32`, with `I64`, `F64`
-and `F32` as shorter aliases. There is no `Int` or `Float` whose size depends on taste or
-platform. When other sizes arrive they will be named the same way.
+and `F32` as shorter aliases, and the integers of other sizes, `Int8` to
+`Int32` and `UInt8` to `UInt64`, or `I8` to `U64`. There is no `Int` or
+`Float` whose size depends on taste or platform.
 
 Integers and floats never mix implicitly. A conversion is written as the
 target type applied to the value, `F64(n)`, so that every place precision can
@@ -346,11 +348,11 @@ round-trip its own numbers cannot be trusted with them. See
   nothing extra.
 - `[K:V]` is the other collection: what JavaScript calls an object,
   Python and Swift a dictionary. It is written with brackets and colons,
-  `["a": 1]`, so that the two collections read as relatives.
+  `['a': 1]`, so that the two collections read as relatives.
 - `m[k]` is an `Option`. A missing key is not a mistake, so it does not trap,
   and it cannot be ignored either.
 - The three types met most often have short forms that look like their
-  values: `[T]` beside `[1, 2]`, `[K:V]` beside `["a": 1]`, and `T?` for a
+  values: `[T]` beside `[1, 2]`, `[K:V]` beside `['a': 1]`, and `T?` for a
   `T` that may be missing. They are spellings and nothing more: the types
   are still `Array`, `Map` and `Option`, declared and extended by name.
 - A map keeps its keys in the order they were set. Output that depends on a

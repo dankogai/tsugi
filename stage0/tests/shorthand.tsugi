@@ -10,8 +10,8 @@ let main() {
   x /= 2
   x %= 4
   say(x)
-  var s = "a"
-  s ++= "b"
+  var s = 'a'
+  s ++= 'b'
   say(s)
   let xs = [1, 2]
   xs[0] += 10
@@ -20,28 +20,28 @@ let main() {
   say(xs)
   say(c.n)
 
-  let ages = ["ann": 30]
+  let ages = ['ann': 30]
   // A bare name stands for `Some(name)`.
-  if let a = ages["ann"] { say(a) }
-  if let a = ages["bob"] { say(a) } else { say("no bob") }
+  if let a = ages['ann'] { say(a) }
+  if let a = ages['bob'] { say(a) } else { say('no bob') }
   // Any pattern will do.
   let shape = Shape.box(2, 3)
   if let .box(w, h) = shape { say(w * h) }
   if let .dot = shape {
-    say("dot")
+    say('dot')
   } else if let .box(1, _) = shape {
-    say("thin")
+    say('thin')
   } else {
-    say("other")
+    say('other')
   }
   // With an `else` it is a value.
-  let size = if let a = ages["ann"] { a * 2 } else { 0 }
+  let size = if let a = ages['ann'] { a * 2 } else { 0 }
   say(size)
 
-  say(ages["bob"] ?? 0)
-  say(ages["bob"] ?? ages["ann"] ?? 1)
+  say(ages['bob'] ?? 0)
+  say(ages['bob'] ?? ages['ann'] ?? 1)
   // The right side is only worked out when it is needed.
-  say(ages["ann"] ?? { say("not printed"); 0 }())
+  say(ages['ann'] ?? { say('not printed'); 0 }())
   let deep:I64?? = .some(nil)
   say((deep ?? .some(1)) ?? 2)
 }

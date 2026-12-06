@@ -157,14 +157,28 @@ and runs every golden test in `stage0/tests`.
 - number types state their size: `Int64`, `Float64` and `Float32` (IEEE
   754), with `I64`, `F64` and `F32` as built-in shorter names for them. There is
   no `Int` or `Float`. Integer literals may be hex (`0xff`)
+- integers of other sizes: `I8`, `I16`, `I32` and `U8`, `U16`, `U32`,
+  `U64` (`Int8`, `UInt8` and so on). A literal is the type wanted of it
+  (`let a:U8 = 200`), arithmetic wraps at the size, and nothing mixes:
+  `I64(a)`, `U16(a)` convert, and trap if the number does not fit
+- the number traits: every number is `Numerics`, with `x.abs()`; the
+  integers are `Integer`, with `T::max` and `T::min`, and
+  `SignedInteger` or `UnsignedInteger`; the floats are `FloatingPoint`,
+  with `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`,
+  `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude` and `T::ulpOfOne`
+- a trait can ask for a property of the type, `let ::max:Self`, which an
+  extension gives as `let ::max = 255`
+- `Byte`, one element of a `Bytes`: it prints as its character, `b.u8` is
+  its number as a `U8`, and `n.byte` the byte of a `U8`
 - `+ - * /`, comparisons and `==` on both (`%` on `Int64` only), and on
-  `Int64` the bitwise `& | ^ ~` and the shifts `<< >>`. The two
+  `Int64` the bitwise `& | ~` (`a ~ b` is the exclusive or, `~a` flips
+  every bit) and the shifts `<< >>`. The two
   never mix: convert with `F64(n)` and `I64(x)`, or `Float64(n)` and
   `Int64(x)`; to an integer drops the fraction, and traps on NaN or a value
   out of range
 - float literals in decimal (`1.5`, `6.02e23`) or as C hex floats
   (`0x1.8p1`, hex digits then a power of two), rounded to nearest, ties to even
-- `say(x)` writes a float the way C's `printf("%.17g")` does: decimal, and
+- `say(x)` writes a float the way C's `printf('%.17g')` does: decimal, and
   with enough digits to be lossless (`0.1` prints as `0.10000000000000001`)
 - `x.hex()` is the float as hex float text. The value always has its sign,
   and so does the exponent unless it is zero: `+0x1.8p+1`, `-0x1p-3`,
@@ -192,22 +206,24 @@ and runs every golden test in `stage0/tests`.
 - `nan` is written `nan` in both forms, never with a sign; infinity is `inf`
   and `-inf` in decimal, `+inf` and `-inf` in hex
 - `Bool`
-- `Bytes`, a sequence of bytes. A literal such as `"次"` is the UTF-8
-  encoding of its text (three bytes here), and `\xNN` writes any byte. There
-  is deliberately no `String` yet: the name is reserved for a Unicode-aware
-  type, and until that exists text is just bytes
+- `Bytes`, a sequence of bytes, quoted with `'`: `'text'`, or
+  `'''text'''` over several lines. Only printable ASCII is written as it
+  is; anything else is an escape, `\t` or `\xNN`, so `次` is
+  `'\xe6\xac\xa1'`. There is deliberately no `String` yet: the name and
+  the double quotes are reserved for a Unicode-aware type, and until
+  that exists text is just bytes
 - arrays: `[T]` (or `Array<T>`), written `[1, 2, 3]`, which grows at its end: `xs.push(x)`
   and `xs.pop()`
-- maps: `[K:V]` (or `Map<K, V>`), written `["a": 1, "b": 2]` or `[:]` when
+- maps: `[K:V]` (or `Map<K, V>`), written `['a': 1, 'b': 2]` or `[:]` when
   empty. `m[k]` is an
   `V?`, `m[k] = v` sets a key, and there are `m.count`, `m.has(k)`,
   `m.remove(k)`, `m.keys()` and `m.values()`. Keys stay in the order they
   were first set, and may be of any type with the standard traits `Hashable`
   and `Equatable`: integers, `Bool`, `Bytes`, arrays of those, or your own
-- on both `Bytes` and arrays: `x.count`, `x[i]` (an `I64` in 0..255 for
+- on both `Bytes` and arrays: `x.count`, `x[i]` (a `Byte` for
   `Bytes`), `x.slice(from, to)` and `a ++ b`. A bad index or range traps
 - `array(n) { i in ... }` builds an array from its indices, and
-  `bytes(xs)` turns a `[I64]` of byte values into `Bytes`
+  `bytes(xs)` turns a `[Byte]` into `Bytes`
 - functions of a type: `let Point.plus(q:Point):Point { ... }` gives a
   type a function called on a value, `p.plus(q)`, with `self` in its
   body; `let Point::diagonal(n:I64):Point { ... }` one that belongs to
@@ -229,11 +245,11 @@ and runs every golden test in `stage0/tests`.
 - three standard traits: `Equatable` behind `==` and `!=`, `Comparable`
   behind `<`, `>`, `<=` and `>=`, and `Printable` behind `print`. Numbers,
   `Bool`, `Bytes` and arrays of them implement all three
-  (`"apple" < "pear"`, `[1, 2] == [1, 2]`, `say([1.5, 2.5])`); a
+  (`'apple' < 'pear'`, `[1, 2] == [1, 2]`, `say([1.5, 2.5])`); a
   program's own types do once it writes
   `extend Point:Equatable { let .equals(b:Point):Bool { ... } }`,
   and likewise `less` for `Comparable` and `text` for `Printable`.
-  `(42).text()` is `"42"`
+  `(42).text()` is `'42'`
 - mutation: `var x = 0` declares a variable that `x = x + 1` can assign
   to (`let` stays immutable), and `xs[i] = v` stores into an `Array` or
   `Bytes`. Those two are references: assigning through one name is seen
@@ -246,8 +262,8 @@ and runs every golden test in `stage0/tests`.
   function is one value for the whole program, made before `main` runs, in
   the order written. Every function can use it, function values included,
   and another module writes `config.limit`
-- tuples: `(1, "one")` is a value of the type `(I64, Bytes)`, with members
-  `t.0` and `t.1`. Members may be named, `(name: "tsugi", value: 42).value`,
+- tuples: `(1, 'one')` is a value of the type `(I64, Bytes)`, with members
+  `t.0` and `t.1`. Members may be named, `(name: 'tsugi', value: 42).value`,
   and the names are no part of the type: `(x:T, y:U)` is `(T, U)`.
   `let (q, r) = divmod(7, 2)` names the members and `(x, y) = (y, x)`
   swaps two variables. `(p, q)` is a pattern in `match` and `if let`, and
@@ -320,13 +336,17 @@ and runs every golden test in `stage0/tests`.
   trait may take types, `trait Sequence<Element>`, which each type
   settles (`extend Array<T>:Sequence<T>`) and a bound may ask for
   (`<S:Sequence<I64>>`)
-- sequences: arrays, maps and sets are `Sequence`s, and so is any type
+- sequences: arrays, maps, sets and `Bytes` are `Sequence`s, and so is any type
   with `iterator()`. Every one has `map`, `filter`, `reduce` and
   `flatMap`: `xs.filter { $0 > 1 }.map { $0 * 2 }`,
   `m.reduce(0) { sum, each in sum + each.value }`. `s.iterator()` is one
   walk, whose `next()` is the next element or `nil`
+- a word of the language can be a name after a `.` or `::`:
+  `a.union(b)`, `let .in(other:Self):Bool`
 - sets: `Set([3, 1, 3])` holds each value once, with `has`, `insert`,
-  `remove`, `united`, `intersection`, `subtracting` and `isSubset`
+  `remove`, `union`, `intersection`, `difference` and `isSubset`;
+  `a | b`, `a & b` and `a ~ b` are the three in the middle, on any type
+  that has them
 - input: `input()` is all of standard input, `readLine()` its next line as
   a `Bytes?`, `args()` the command line as
   a `[Bytes]`, and `readFile(path)` the contents of a file as a
@@ -360,12 +380,12 @@ and runs every golden test in `stage0/tests`.
 - a comma may follow the last item of any list: `[0, 1, 2,]`, arguments,
   parameters, fields, patterns
 - named fields in a choice, `.call(name:Bytes, args:[Expr])`, built
-  in order, `.call("f", [])`, or by name in any order,
-  `.call(args: [], name: "f")`, and matched by name: `.call(name: f)` looks
+  in order, `.call('f', [])`, or by name in any order,
+  `.call(args: [], name: 'f')`, and matched by name: `.call(name: f)` looks
   at one field and no other
 - `if let x = m[k] { ... } else { ... }` for a value that may be missing
   (any pattern works: `if let .box(w, h) = s`), and `m[k] ?? 0` for a default
-- `x += 1`, and `-=` `*=` `/=` `%=` `++=` `&=` `|=` `^=` `<<=` `>>=`
+- `x += 1`, and `-=` `*=` `/=` `%=` `++=` `&=` `|=` `~=` `<<=` `>>=`
 - three kinds of type: `struct Point { .x:I64, .y:I64 }` has all of its
   fields, `union Shape { .dot, .box(I64, I64) }` is one of its choices,
   and `enum Signal { .red, .yellow, .green }` is one of a list of names. An
@@ -377,12 +397,12 @@ and runs every golden test in `stage0/tests`.
 - `typealias Path = [Point]` gives a type that exists another name, which
   can be used wherever the type can; with type parameters,
   `typealias Try<T> = Result<T, Bytes>` names one type for each `T`
-- `Type.name` is the name of a type as `Bytes`: `I64.name` is `"Int64"`,
-  `[I64].name` is `"[Int64]"`, `[Bytes:I64].name` is `"[Bytes:Int64]"`,
-  `Pair<Bytes, I64>.name` is `"Pair<Bytes, Int64>"`, `I64?.name` is
-  `"Int64?"`.
+- `Type.name` is the name of a type as `Bytes`: `I64.name` is `'Int64'`,
+  `[I64].name` is `'[Int64]'`, `[Bytes:I64].name` is `'[Bytes:Int64]'`,
+  `Pair<Bytes, I64>.name` is `'Pair<Bytes, Int64>'`, `I64?.name` is
+  `'Int64?'`.
   It is the type's one name whatever it was asked by, so `Path.name` is
-  `"[Point]"`, and inside a generic function `T.name` is the name of what
+  `'[Point]'`, and inside a generic function `T.name` is the name of what
   `T` is there
 - unions with positional fields; nested, literal and wildcard patterns
 - arithmetic, comparison and short-circuit boolean operators
@@ -408,5 +428,5 @@ and runs every golden test in `stage0/tests`.
   nested module paths, and importing names so they can be used unqualified
 - the shortest decimal that reads back (`0.1` rather than
   `0.10000000000000001`); `%` and functions such as `exp`, `log` and `sin` on
-  floats; integer types of other sizes
+  floats
 - full exhaustiveness checking: nested patterns currently need a catch-all arm

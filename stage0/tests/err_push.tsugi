@@ -1,1 +1,1 @@
-let main() { let b = "ab"; b.push(99); }
+let main() { let b = 'ab'; b.push(99); }

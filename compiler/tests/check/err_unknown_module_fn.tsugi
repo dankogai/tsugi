@@ -1,2 +1,2 @@
-import lib
+use lib
 let main() { let f = lib.missing }

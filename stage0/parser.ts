@@ -9,6 +9,7 @@ import {
   type FnDecl,
   type GlobalDecl,
   type ImplDecl,
+  INT_TYPES,
   type LambdaParam,
   type MapEntry,
   MAX_TUPLE,
@@ -57,6 +58,21 @@ const COMPOUND = [
   ">>=",
 ];
 
+// The types the compiler itself has, which core does not declare: `std.`
+// before one adds nothing, and `std.F64` is `F64`.
+const BUILT_IN_TYPES = [
+  ...Object.keys(INT_TYPES),
+  "Bool",
+  "Byte",
+  "Bytes",
+  "Array",
+  "Float64",
+  "F64",
+  "Float32",
+  "F32",
+  "Unit",
+];
+
 // Expressions that end in `}` and can stand as a statement without `;`.
 function blockLike(e: Expr): boolean {
   return e.k === "if" || e.k === "match" || e.k === "block" ||
@@ -78,7 +94,8 @@ export function parse(toks: Tok[], modName: string): Program {
   function qualifier(): string | undefined {
     if (!atQualified()) return undefined;
     i += 2;
-    return toks[i - 2].text;
+    const q = toks[i - 2].text;
+    return q === "std" && BUILT_IN_TYPES.includes(toks[i].text) ? undefined : q;
   }
 
   function at(k: TokKind, text?: string): boolean {
@@ -1936,7 +1953,7 @@ export function parse(toks: Tok[], modName: string): Program {
   };
   let statements = 0;
   while (!at("eof")) {
-    if (at("kw", "import")) {
+    if (at("kw", "use") || at("kw", "import")) {
       i++;
       const m = expect("lower", undefined, "a module name");
       end();
@@ -1982,7 +1999,7 @@ export function parse(toks: Tok[], modName: string): Program {
         fail(
           toks[i].pos,
           "expected `struct`, `union`, `enum`, `typealias`, `trait`, " +
-            "`extend`, `let`, `var` or `import`, found " + describe(toks[i]) +
+            "`extend`, `let`, `var` or `use`, found " + describe(toks[i]) +
             ": only the file being compiled has statements at its top",
         );
       }

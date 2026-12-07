@@ -8,7 +8,7 @@
 // solves from the surrounding code; whatever is still unsolved at the end of
 // a function is an error asking for an annotation.
 
-import ast
+use ast
 
 // Field, parameter and return types mention type parameters as `.paramTy`.
 // Every `name` here is a full name; `short` is the name as declared.
@@ -533,8 +533,9 @@ let tupleMember(t:ast.Type, name:Bytes):I64? {
 // The full name meant by `name`, or by `q.name`, written in module `mod`.
 let fullName(mod:ast.Module, q:Bytes?, name:Bytes, pos:ast.Pos):Bytes {
   if let m = q {
+    if m == 'std' { return 'core.' ++ name }
     if !ast.has(mod.imports, m) {
-      ast.fail(pos, 'unknown module `' ++ m ++ '`; add `import ' ++ m ++ ';`')
+      ast.fail(pos, 'unknown module `' ++ m ++ '`; add `use ' ++ m ++ '`')
     }
     return m ++ '.' ++ name
   }
@@ -577,6 +578,11 @@ let standard(
 let standardFns = [
   'say', 'input', 'readLine', 'args', 'readFile', 'writeFile', 'warn',
   'print', 'eprint',
+  // The functions of JavaScript's `Math`, for any float type.
+  'abs', 'acos', 'acosh', 'asin', 'asinh', 'atan', 'atan2', 'atanh', 'cbrt',
+  'ceil', 'cos', 'cosh', 'exp', 'expm1', 'floor', 'hypot', 'log', 'log10',
+  'log1p', 'log2', 'max', 'min', 'pow', 'round', 'sign', 'sin', 'sinh',
+  'sqrt', 'tan', 'tanh', 'trunc',
 ]
 
 // What core.tsugi alone may call: functions of the hand-written runtime.
@@ -585,6 +591,7 @@ struct Intrinsic { .params:[ast.Type], .ret:ast.Type }
 let intrinsics:[Bytes:Intrinsic] = [
   'floatBits': Intrinsic { params: [.floatTy], ret: .intTy },
   'floatBits32': Intrinsic { params: [.float32Ty], ret: .intTy },
+  'floatFromBits': Intrinsic { params: [.intTy], ret: .floatTy },
   'floatHex': Intrinsic { params: [.floatTy], ret: .bytesTy },
   'readFd': Intrinsic { params: [.intTy], ret: .bytesTy },
   'readSome': Intrinsic { params: [.intTy], ret: .bytesTy },
@@ -1905,11 +1912,14 @@ extend Checker {
   }
 
   // The module that `e` names, if it is written as one: a name that is not
-  // a local and that this file imports.
+  // a local and that this file uses, or `std`, which is core's and needs no
+  // `use`.
   let .moduleOf(e:ast.Expr):Bytes? {
     match e.node {
       .varExpr(name: name) => {
-        if !.isLocal(name) && ast.has(.mod.imports, name) { return .some(name) }
+        if .isLocal(name) { return nil }
+        if name == 'std' { return .some('core') }
+        if ast.has(.mod.imports, name) { return .some(name) }
         nil
       }
       _ => nil,
@@ -1927,7 +1937,11 @@ extend Checker {
         if ast.has(builtinFns, name) { .some(name) } else { .some(.own(name)) }
       }
       .fieldExpr(e: base, name: name) => {
-        if let m = .moduleOf(base) { return .some(m ++ '.' ++ name) }
+        if let m = .moduleOf(base) {
+          // `std.array` is the one built in.
+          if m == 'core' && ast.has(builtinFns, name) { return .some(name) }
+          return .some(m ++ '.' ++ name)
+        }
         nil
       }
       _ => nil,

@@ -25,7 +25,7 @@ gentler introduction read [tour.md](tour.md) first.
   `Point(x: 1)`, `['a': 1]`, `outer: for ...`. Either is accepted.
 
 - These words are reserved: `let` `var` `struct` `union` `enum` `type` `typealias` `trait` `extend` `self` `for` `in`
-  `import` `match` `if` `else` `while` `return` `break` `continue` `true` `false` `nil` `try`,
+  `use` `import` `match` `if` `else` `while` `return` `break` `continue` `true` `false` `nil` `try`,
   and `fn`, which means nothing. After a `.` or `::` any of them but `nil`
   can be the name of a field, property or function: `a.union(b)`,
   `let .in(other:Self):Bool`.
@@ -190,13 +190,15 @@ the top level of a file can be used throughout that file, before or after its
 declaration, except that a top-level variable's initializer can only use the
 top-level variables above it.
 
-### `import`
+### `use`
 
 ```
-import name
+use name
 ```
 
 Makes the module in `name.tsugi` available. See [Modules](#modules).
+`import name` means the same: it is the older spelling, kept for now so
+that programs written with it still compile.
 
 ### Unions
 
@@ -847,12 +849,18 @@ trait FloatingPoint {
   let ::leastNormalMagnitude:Self
   let ::leastNonzeroMagnitude:Self
   let ::ulpOfOne:Self
+  let .sqrt():Self; let .ceil():Self; let .floor():Self
+  let .trunc():Self; let .round():Self
+  let .min(b:Self):Self; let .max(b:Self):Self
+  let ::sin(x:Self):Self; let ::atan2(y:Self, x:Self):Self  // and the rest
 }
 ```
 
 `Numeric` is every integer and float type; `Integer` every integer type,
 each of which is also `SignedInteger` or `UnsignedInteger`; and
-`FloatingPoint` is `Float64` and `Float32`. `x.abs()` of the least value
+`FloatingPoint` is `Float64` and `Float32`, and asks for the functions of
+JavaScript's `Math`, which [FloatingPoint.md](FloatingPoint.md#the-functions-of-math)
+lists. `x.abs()` of the least value
 of a signed integer type is that value. See
 [trait.md](trait.md#the-number-traits).
 
@@ -882,7 +890,7 @@ between its braces, optionally followed by a final expression.
   later binding of the same name hides the earlier one.
 - A statement ends at `;`, at the end of its line, or at the `}` that closes
   the block. The `;` is needed only between two statements on one line. The
-  same holds for `import`, top-level `let` and `var`, and the functions
+  same holds for `use`, top-level `let` and `var`, and the functions
   listed in a `trait`.
 - The end of a line does not end a statement inside `( )` or `[ ]`, or when
   the line stops in the middle of an expression, as after an operator or a
@@ -974,7 +982,7 @@ however they are written.
 | Form                                   | Value                                                        |
 | -------------------------------------- | ------------------------------------------------------------ |
 | `name`                                 | a variable, or a top-level function as a value               |
-| `module.name`                          | a function or variable of an imported module                 |
+| `module.name`                          | a function or variable of a used module, or of `std`         |
 | `value.name(a, b)`                     | a call of the function `name` of the value's type            |
 | `Type::name` `module.Type::name`       | a function or variable of a type; see [Extensions](#extensions) |
 | `self`                                 | in a function of a type declared with a dot, the value it was called on |
@@ -1547,6 +1555,8 @@ knows about UTF-8 or about upper and lower case.
 | `x.bits()`              | `Int64` | the 64 bits of the `Float64` `x`, read as an integer |
 | `x.sqrt()` `x.abs()` `x.ceil()` `x.floor()` `x.trunc()` `x.round()` `x.roundEven()` | as `x` | of a float: the square root, the number without its sign, and the whole number above, below, toward zero and nearest; see [FloatingPoint.md](FloatingPoint.md#math) |
 | `x.min(y)` `x.max(y)` `x.copysign(y)` | as `x` | of two floats: the lesser, the greater, and `x` with the sign of `y` |
+| `F64::sin(x)` `F32::sin(x)` and so on | as `x` | the functions of JavaScript's `Math`: `sin` `cos` `tan` `asin` `acos` `atan` `atan2` `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` `exp` `expm1` `log` `log1p` `log2` `log10` `pow` `sqrt` `cbrt` `hypot` `abs` `sign` `ceil` `floor` `trunc` `round` `min` `max`; see [FloatingPoint.md](FloatingPoint.md#the-functions-of-math) |
+| `sin(x)` `pow(x, y)` and so on | as `x` | the same at the top, for either float type; `abs(x)` for any number |
 | `x.sign`                | `Int64` | 1 or -1 for the `Float64` `x`, and 0 for `nan`; no `()` |
 | `x.exponent` `x.significand` | `Int64` | the integers with `x == sign * significand * 2^exponent`, the significand odd; see [FloatingPoint.md](FloatingPoint.md) |
 | `F64::zero` `F64::nan` `F64::infinity` | `Float64` | positive zero, not a number, and what lies above every number |
@@ -1658,10 +1668,10 @@ does not fit wraps around, at the size of its type. Float arithmetic never traps
 
 - Every file is a module, named after the file without `.tsugi`. A module
   name therefore has to be a lower-case name.
-- `import name` loads `name.tsugi` from the directory of the file being
-  compiled. Imports are not relative to the importing file's own directory,
-  and there are no nested paths.
-- What an imported module declares is always written with the module's name:
+- `use name` loads `name.tsugi` from the directory of the file being
+  compiled. It is not relative to the using file's own directory, and there
+  are no nested paths. `import name` is the same.
+- What a used module declares is always written with the module's name:
   `geometry.area(s)`, `geometry.Point`, `geometry.Point(0, 0)`,
   `geometry.Shape.rect(a, b)`. This holds in expressions and types. A
   choice written with the dot alone, `.rect(a, b)`, needs no module name,
@@ -1671,12 +1681,21 @@ does not fit wraps around, at the size of its type. Float arithmetic never traps
 - A module's top-level variables are written the same way, `config.limit`,
   and its `var`s can be assigned to: `config.verbose = true`.
 - A local variable hides a module of the same name.
-- Everything in a module is visible to its importers; there is no `private`.
-- Modules may import each other in a cycle. The file being compiled cannot be
-  imported, and only its statements, or else its `main`, are
+- Everything in a module is visible to the files that use it; there is no
+  `private`.
+- Modules may use each other in a cycle. The file being compiled cannot be
+  used, and only its statements, or else its `main`, are
   [the program](#the-program).
-- The name `core` belongs to the compiler's own runtime module and cannot be
-  imported.
+- `std` is the standard library, written like a module that every file has
+  without `use`: `std.name` is always its `name`, even in a file that
+  declares a `name` of its own. That is how such a file reaches the
+  standard one: `std.say(x)`, `std.log(std.exp(1.0))`. It holds the types,
+  traits and functions of [Toplevel.md](Toplevel.md) and the rest of the
+  library: `std.String`, `std.Option<I64>`, `<T:std.Printable>`,
+  `std.F64::pi`, `std.array(3, f)`. A local variable named `std` hides it,
+  as it hides any module.
+- `use std` and `use core` are errors: `core` is the compiler's own name for
+  the module that `std` is.
 
 ## The compiler
 

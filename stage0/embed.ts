@@ -41,9 +41,20 @@ function literal(line: string): string[] {
   );
 }
 
+// An array literal of WebAssembly may have at most 10000 elements, so a
+// long text is joined in parts of fewer lines.
+const PART = 5000;
+
 function lines(name: string, text: string): string {
-  return "let " + name + " = '\\n'.join([\n" +
-    text.split("\n").flatMap(literal).join("\n") + "\n])\n";
+  const all = text.split("\n");
+  const parts: string[] = [];
+  for (let i = 0; i < all.length; i += PART) {
+    parts.push(
+      "'\\n'.join([\n" +
+        all.slice(i, i + PART).flatMap(literal).join("\n") + "\n])",
+    );
+  }
+  return "let " + name + " = " + parts.join(" ++ '\\n' ++ ") + "\n";
 }
 
 export function runtimeTsugi(): string {

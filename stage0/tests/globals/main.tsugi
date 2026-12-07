@@ -1,4 +1,4 @@
-import store
+use store
 
 let limit = 3
 let names:[Bytes] = ['zero', 'one', 'two']

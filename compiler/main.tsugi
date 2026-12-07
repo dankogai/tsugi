@@ -10,14 +10,14 @@
 //                       write the program as a wasm module, to OUT or to
 //                       FILE.wasm
 
-import assemble
-import ast
-import check
-import compile
-import dump
-import emit
-import lexer
-import parser
+use assemble
+use ast
+use check
+use compile
+use dump
+use emit
+use lexer
+use parser
 
 // A token as `line:col Kind text`, with the text of a string in hex.
 let showTok(t:lexer.Tok):Bytes {

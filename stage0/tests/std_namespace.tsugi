@@ -1,0 +1,38 @@
+// `std.name` is the standard library's `name`, even where a file declares
+// its own.
+let say(x:I64) { std.say('mine: ' ++ x.text()) }
+let log(message:Bytes) { std.say('log: ' ++ message) }
+let print(x:F64) {
+  std.print('[')
+  std.print(x)
+  std.print(']\n')
+}
+
+struct Option { .why:Bytes }
+
+let describe<T:std.Printable>(x:T):Bytes { '<' ++ x.text() ++ '>' }
+
+let main() {
+  say(1)
+  log('hello')
+  std.say(std.log(std.exp(1.0)))
+  print(2.5)
+  std.say(std.F64::pi)
+  std.say(std.Int64::max)
+  let o:std.Option<I64> = .some(2)
+  std.say(o ?? 0)
+  let mine = Option { why: 'a file may reuse a name' }
+  std.say(mine.why)
+  let s:std.Bytes = 'bytes'
+  std.say(s)
+  std.say(std.array(3, { i in i * i }))
+  std.say(std.bytes([std.Byte(0x61), std.Byte(0x62)]))
+  let up = std.sequence(first: 1) { if $0 < 8 { .some($0 * 2) } else { nil } }
+  std.say(up.map { $0 })
+  std.say(describe(std.String('text')))
+  let m:std.Map<Bytes, I64> = ['a': 1]
+  std.say(m)
+  // A local hides `std`, as it hides a module.
+  let std = 3
+  say(std)
+}

@@ -41,6 +41,7 @@ hello
 | `sequence(state: s, next: f)` | `Iterator<T>`              | `f(s)`, `f(s)`, ... until `nil`          |
 | `true` `false`                | `Bool`                     | the two truths                           |
 | `nil`                         | any `T?`                   | no value: `.none` of `Option`            |
+| `sin(x)`, `log(x)`, `pow(x, y)` and the rest | as `x`      | the functions of JavaScript's `Math`     |
 
 A type's name called as a function converts to that type: `I64(x)`,
 `U8(x)`, `F64(x)`, `Byte(n)`, `Set(xs)`, `String(x)`. Those are listed with their
@@ -59,6 +60,45 @@ program tries to reuse one.
   library that comes with every program. They are values like any other
   function, `xs.map(say)` say, and a file that declares its own `say`
   means its own within that file.
+
+The functions of JavaScript's `Math` are standard functions too, for
+`Float64` and `Float32` alike: `sin`, `cos`, `tan`, `asin`, `acos`, `atan`,
+`atan2`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `exp`,
+`expm1`, `log`, `log1p`, `log2`, `log10`, `pow`, `sqrt`, `cbrt`, `hypot`,
+`sign`, `ceil`, `floor`, `trunc`, `round`, `min`, `max`, and `abs`, which
+takes integers as well. [FloatingPoint.md](FloatingPoint.md#the-functions-of-math)
+says what each does.
+
+## `std`
+
+Every name on this page, and every other name of the standard library, can
+also be written with `std.` in front, as if the library were a module. A
+file that declares its own `log` still reaches the standard one that way.
+
+```tsugi
+let log(message:Bytes) { say('log: ' ++ message) }
+
+let main() {
+  log('starting')
+  say(std.log(std.exp(1.0)))
+  std.say(std.array(3, { i in i * 10 }))
+  let s:std.String = std.String('text')
+  say(s.count)
+}
+```
+
+```text
+log: starting
+1
+[0, 10, 20]
+4
+```
+
+- `std` needs no `use`, and cannot be used: `use std` is an error.
+- It reaches functions, types (`std.String`, `std.F64`), traits
+  (`<T:std.Printable>`), functions of a type (`std.F64::pi`) and the built
+  in ones (`std.array`).
+- A local variable named `std` hides it, as a local hides any module.
 
 `true`, `false` and `nil` are keywords.
 

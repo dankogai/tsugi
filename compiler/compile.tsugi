@@ -1,9 +1,9 @@
 // From a source file to the whole program it is the main file of.
 
-import ast
-import corelib
-import lexer
-import parser
+use ast
+use corelib
+use lexer
+use parser
 
 // `dir` is where the main file is, and `root` its name without `.tsugi`.
 struct Loader {
@@ -28,10 +28,13 @@ extend Loader {
       if imp.name == 'core' {
         ast.fail(imp.pos, '`core` is the compiler\'s own module')
       }
+      if imp.name == 'std' {
+        ast.fail(imp.pos, '`std` is the standard library, there without `use`')
+      }
       if imp.name == .root {
         ast.fail(
           imp.pos,
-          'cannot import `' ++ .root ++ '`: it is the main file',
+          'cannot use `' ++ .root ++ '`: it is the main file',
         )
       }
       if ast.has(.loaded, imp.name) { continue }

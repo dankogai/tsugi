@@ -1,4 +1,4 @@
-import geo
+use geo
 
 struct Point { .x:I64, .y:I64 }
 struct Stack<T> { .items:[T] }

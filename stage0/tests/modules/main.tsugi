@@ -1,8 +1,8 @@
 // A program made of several files. `import name;` brings in name.tsugi
 // from the same directory; its contents are reached as `name.thing`.
 
-import geometry
-import list
+use geometry
+use list
 
 struct Named { .label:Bytes, .shape:geometry.Shape }
 

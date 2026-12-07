@@ -1,7 +1,7 @@
 // Tokens to the syntax tree of one file.
 
-import ast
-import lexer
+use ast
+use lexer
 
 // Binary operators, loosest first. Comparisons do not chain.
 let levels = [
@@ -96,6 +96,14 @@ let some(p:ast.Pattern):ast.Pattern {
     node: .ctorPat(name: 'some', args: [p], std: true),
   }
 }
+
+// The types the compiler itself has, which core does not declare: `std.`
+// before one adds nothing, and `std.F64` is `F64`.
+let builtInTypes = [
+  'Int64', 'I64', 'I8', 'Int8', 'U8', 'UInt8', 'I16', 'Int16', 'U16',
+  'UInt16', 'I32', 'Int32', 'U32', 'UInt32', 'U64', 'UInt64', 'Bool', 'Byte',
+  'Bytes', 'Array', 'Float64', 'F64', 'Float32', 'F32', 'Unit',
+]
 
 // `quiet` counts the parentheses and brackets we are inside, within the
 // nearest block: there are no statements there and line ends mean nothing.
@@ -229,7 +237,9 @@ extend Parser {
   let .qualifier():Bytes? {
     if !.atQualified() { return nil }
     .i += 2
-    .some(.peek(-2).text)
+    let q = .peek(-2).text
+    if q == 'std' && lexer.has(builtInTypes, .tok().text) { return nil }
+    .some(q)
   }
 
   // The end of a line ends a statement, so a line that could begin a new
@@ -2231,7 +2241,7 @@ extend Parser {
   // The declarations of the file, one after another.
   let .run() {
     while !.isKind(.eof) {
-      if .isKw('import') {
+      if .isKw('use') || .isKw('import') {
         .i += 1
         let m = .expect(.lower, 'a module name')
         .end()
@@ -2283,7 +2293,7 @@ extend Parser {
           ast.fail(
             .tok().pos,
             'expected `struct`, `union`, `enum`, `typealias`, `trait`, ' ++
-              '`extend`, `let`, `var` or `import`, found ' ++
+              '`extend`, `let`, `var` or `use`, found ' ++
               describe(.tok()) ++
               ': only the file being compiled has statements at its top',
           )

@@ -1,7 +1,7 @@
 // Every form the parser knows, to compare the two parsers on. It is only
 // parsed, so it need not mean anything.
 
-import shapes
+use shapes
 import shapes
 
 struct Pair<A, B:Printable + shapes.Named> {

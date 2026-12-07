@@ -1,6 +1,6 @@
 // Imported by main.tsugi, and itself imports list.
 
-import list
+use list
 
 struct Point { .x:I64, .y:I64 }
 

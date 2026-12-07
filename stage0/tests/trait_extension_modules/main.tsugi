@@ -1,4 +1,4 @@
-import shapes
+use shapes
 
 // A type of another file takes the trait, and what its extension gives.
 struct Pair { .a:I64, .b:I64 }

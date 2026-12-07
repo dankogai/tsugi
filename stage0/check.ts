@@ -327,6 +327,13 @@ function zonk(t: Type, pos: Pos): Type {
 }
 
 // The full name meant by `name`, or by `q.name`, written in module `mod`.
+// The module that `name` before a dot is, if `mod` can see one by that
+// name: one it uses, or `std`, which is core's and needs no `use`.
+function moduleNamed(mod: Module, name: string): string | undefined {
+  if (name === "std") return "core";
+  return mod.imports.includes(name) ? name : undefined;
+}
+
 function fullName(
   mod: Module,
   q: string | undefined,
@@ -334,8 +341,9 @@ function fullName(
   pos: Pos,
 ): string {
   if (q === undefined) return qualify(mod.name, name);
+  if (q === "std") return "core." + name;
   if (!mod.imports.includes(q)) {
-    fail(pos, "unknown module `" + q + "`; add `import " + q + ";`");
+    fail(pos, "unknown module `" + q + "`; add `use " + q + "`");
   }
   return q + "." + name;
 }
@@ -396,6 +404,38 @@ const STANDARD_FNS = [
   "warn",
   "print",
   "eprint",
+  // The functions of JavaScript's `Math`, for any float type.
+  "abs",
+  "acos",
+  "acosh",
+  "asin",
+  "asinh",
+  "atan",
+  "atan2",
+  "atanh",
+  "cbrt",
+  "ceil",
+  "cos",
+  "cosh",
+  "exp",
+  "expm1",
+  "floor",
+  "hypot",
+  "log",
+  "log10",
+  "log1p",
+  "log2",
+  "max",
+  "min",
+  "pow",
+  "round",
+  "sign",
+  "sin",
+  "sinh",
+  "sqrt",
+  "tan",
+  "tanh",
+  "trunc",
 ];
 
 // The instructions WebAssembly has for a float, of one operand and of two,
@@ -415,6 +455,7 @@ function mathIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
 const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   floatBits: { params: [FLOAT], ret: INT },
   floatBits32: { params: [FLOAT32], ret: INT },
+  floatFromBits: { params: [INT], ret: FLOAT },
   floatHex: { params: [FLOAT], ret: BYTES },
   ...mathIntrinsics(),
   readFd: { params: [INT], ret: BYTES },
@@ -1450,9 +1491,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     if (
       e.k === "field" && e.e.k === "var" && lookup(e.e.name) === undefined &&
-      mod.imports.includes(e.e.name)
+      moduleNamed(mod, e.e.name) !== undefined
     ) {
-      return e.e.name + "." + e.name;
+      const m = moduleNamed(mod, e.e.name);
+      // `std.array` is the one built in.
+      if (m === "core" && BUILTIN_FNS.includes(e.name)) return e.name;
+      return m + "." + e.name;
     }
     return undefined;
   }
@@ -1465,9 +1509,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       full = qualify(mod.name, e.name);
     } else if (
       e.k === "field" && e.e.k === "var" && lookup(e.e.name) === undefined &&
-      mod.imports.includes(e.e.name)
+      moduleNamed(mod, e.e.name) !== undefined
     ) {
-      full = e.e.name + "." + e.name;
+      full = moduleNamed(mod, e.e.name) + "." + e.name;
     }
     if (full === undefined || !info.globals.has(full)) return undefined;
     return full;

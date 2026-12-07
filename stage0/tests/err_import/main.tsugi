@@ -1,4 +1,4 @@
-import missing;
+use missing;
 
 let main() {
   say(1);

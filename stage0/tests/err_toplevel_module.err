@@ -1,1 +1,1 @@
-err_toplevel_module/util.tsugi:2:1: error: expected `struct`, `union`, `enum`, `typealias`, `trait`, `extend`, `let`, `var` or `import`, found `say`: only the file being compiled has statements at its top
+err_toplevel_module/util.tsugi:2:1: error: expected `struct`, `union`, `enum`, `typealias`, `trait`, `extend`, `let`, `var` or `use`, found `say`: only the file being compiled has statements at its top

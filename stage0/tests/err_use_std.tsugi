@@ -1,0 +1,5 @@
+use std
+
+let main() {
+  std.say(1)
+}

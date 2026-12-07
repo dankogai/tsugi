@@ -18,7 +18,7 @@ function coreSource(): string {
 export type Read = (path: string) => string | undefined;
 
 // Parses the file at `path` and every module it imports, directly or not.
-// `import name;` means the file `name.tsugi` next to `path`.
+// `use name` means the file `name.tsugi` next to `path`.
 export function load(path: string, read: Read): Program {
   const dir = path.slice(0, path.lastIndexOf("/") + 1);
   const root = path.slice(dir.length).replace(/\.tsugi$/, "");
@@ -44,8 +44,11 @@ export function load(path: string, read: Read): Program {
       if (imp.name === "core") {
         fail(imp.pos, "`core` is the compiler's own module");
       }
+      if (imp.name === "std") {
+        fail(imp.pos, "`std` is the standard library, there without `use`");
+      }
       if (imp.name === root) {
-        fail(imp.pos, "cannot import `" + root + "`: it is the main file");
+        fail(imp.pos, "cannot use `" + root + "`: it is the main file");
       }
       if (loaded.includes(imp.name)) continue;
       loaded.push(imp.name);

@@ -1575,7 +1575,7 @@ there and the text may not be a number.
 
 ## Modules
 
-Every file is a module. `import` brings in another file from the same
+Every file is a module. `use` brings in another file from the same
 directory, and its functions and types are then written with the module's
 name in front.
 
@@ -1600,7 +1600,7 @@ let area(s:Shape):I64 {
 `main.tsugi`:
 
 ```tsugi
-import geometry
+use geometry
 
 let main() {
   let origin = geometry.Point(0, 0)
@@ -1622,6 +1622,10 @@ let main() {
 
 A choice written with the dot alone needs no module name: the union it
 belongs to is known from the pattern's value, or from what `area` takes.
+
+The standard library is written the same way, as `std`, which needs no
+`use`. Its names can be used bare, but a file may declare its own `say` or
+`log`, and `std.say` and `std.log` still reach the standard ones.
 
 ## Where next
 

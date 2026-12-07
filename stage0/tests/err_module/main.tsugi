@@ -1,4 +1,4 @@
-import util;
+use util;
 
 let main() {
   say(util.twice(2));

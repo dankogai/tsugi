@@ -207,6 +207,12 @@ and runs every golden test in `stage0/tests`.
 - math functions of the floats: `x.sqrt()`, `x.abs()`, `x.ceil()`,
   `x.floor()`, `x.trunc()`, `x.round()`, `x.roundEven()`, `x.min(y)`,
   `x.max(y)` and `x.copysign(y)`
+- the functions of JavaScript's `Math`, as functions of `F64` and `F32`
+  and at the top for either: `F64::sin(x)` or `sin(x)`, `cos`, `tan`,
+  `asin`, `acos`, `atan`, `atan2(y, x)`, `sinh`, `cosh`, `tanh`, `asinh`,
+  `acosh`, `atanh`, `exp`, `expm1`, `log`, `log1p`, `log2`, `log10`,
+  `pow(x, y)`, `sqrt`, `cbrt`, `hypot(x, y)`, `sign`, `abs` and the rest;
+  fdlibm's, ported to tsugi, each within an ulp or two
 - `F64(text)` reads a float the way C's `strtod` does: optional white space
   and sign, then decimal (`1.5`, `.5`, `1e-3`), a hex float (`0x1.8p1`),
   `inf`/`infinity` or `nan` in any case; whatever follows the number is
@@ -307,11 +313,15 @@ and runs every golden test in `stage0/tests`.
   `Point { x: 3, y: 4 }` is the same thing written as a literal. `p.x`
   reads a field and `p.x = 3` assigns one. Structs can be generic, as in
   `struct Pair<A, B> { .first:A, .second:B }`, and like arrays are references
-- modules: every file is one. `import geometry` loads `geometry.tsugi` from
+- modules: every file is one. `use geometry` loads `geometry.tsugi` from
   the directory of the file being compiled, and its functions, types and
   the choices of its unions are then written `geometry.area(s)`,
   `geometry.Point`, `geometry.Shape.rect(a, b)`. Unqualified names always mean the current file's
-  own. Only the main file's statements, or else its `main`, run
+  own. Only the main file's statements, or else its `main`, run.
+  `import geometry` is the older spelling of `use geometry`, kept for now
+- `std`, the standard library as a module that needs no `use`: `std.say`
+  is the standard `say` even in a file that declares its own, and
+  `std.log(std.exp(1.0))`, `std.String` and `std.F64::pi` are the same
 - `for x in xs { ... }` over an array, `Bytes`, a map
   (`for (k, v) in m`), a set or any other `Sequence`, and over integers
   with `for i in 0 ..< n` (or `0 ... n` to include `n`), a
@@ -473,9 +483,8 @@ and runs every golden test in `stage0/tests`.
   ends in one still needs a final value or `return`
 - more of `String`: searching, splitting, case and normalization
 - struct patterns in `match`, and `while let`
-- private declarations (everything in a module is visible to its importers),
+- private declarations (everything in a module is visible to its users),
   nested module paths, and importing names so they can be used unqualified
 - the shortest decimal that reads back (`0.1` rather than
-  `0.10000000000000001`); `%` and functions such as `exp`, `log` and `sin` on
-  floats
+  `0.10000000000000001`); `%` and `random` on floats
 - full exhaustiveness checking: nested patterns currently need a catch-all arm

@@ -1,0 +1,7 @@
+// `import` is the older spelling of `use`, and still works.
+import helper
+use helper
+
+let main() {
+  say(helper.twice(21))
+}

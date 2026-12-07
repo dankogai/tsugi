@@ -173,7 +173,81 @@ nan
   than `0.0`.
 - A negative literal needs parentheses, since `-2.5.abs()` is
   `-(2.5.abs())`.
-- There is no `exp`, `log`, `sin` or `pow` yet.
+
+### The functions of `Math`
+
+The functions of JavaScript's `Math` are functions of `F64` and `F32`, and
+standard functions at the top that take either: `F64::sin(x)` and `sin(x)`
+are the same.
+
+```tsugi
+let main() {
+  say(F64::sin(F64::pi / 6.0))
+  say(cos(F64::pi))
+  say(atan2(1.0, -1.0))
+  say(exp(1.0))
+  say(log(F64::e))
+  say(log10(1000.0))
+  say(pow(2.0, 0.5))
+  say(cbrt(-27.0))
+  say(hypot(3.0, 4.0))
+  say(sign(-0.0))
+  say(abs(-3))
+  let x:F32 = 0.5
+  say(asin(x))
+}
+```
+
+```text
+0.49999999999999994
+-1
+2.3561944901923448
+2.7182818284590451
+1
+3
+1.4142135623730951
+-3
+5
+-0
+3
+0.52359879
+```
+
+| Function                     | Is                                                         |
+| ---------------------------- | ---------------------------------------------------------- |
+| `sin` `cos` `tan`            | of an angle in radians                                     |
+| `asin` `acos` `atan`         | the angle whose sine, cosine or tangent `x` is             |
+| `atan2(y, x)`                | the angle from the x axis to the point (x, y), -π to π     |
+| `sinh` `cosh` `tanh`         | the hyperbolic functions                                   |
+| `asinh` `acosh` `atanh`      | and their inverses                                         |
+| `exp(x)` `expm1(x)`          | eˣ, and eˣ - 1                                             |
+| `log(x)` `log1p(x)`          | the natural logarithm of `x`, and of 1 + `x`               |
+| `log2(x)` `log10(x)`         | the logarithm to base 2 and to base 10                     |
+| `pow(x, y)`                  | `x` to the power `y`                                       |
+| `sqrt(x)` `cbrt(x)`          | the square root and the cube root                          |
+| `hypot(x, y)`                | the square root of x² + y², without overflow on the way    |
+| `sign(x)`                    | -1 or 1, or `x` itself if it is a zero or `nan`            |
+| `abs` `ceil` `floor` `trunc` `round` `min` `max` | as the functions [above](#math) |
+
+- Each gives what JavaScript's does, `nan`, the infinities and the zeros
+  included, with two differences: `round` takes a half away from zero,
+  as `x.round()` does, where `Math.round` takes it up; and `hypot`, `min`
+  and `max` take two numbers.
+- `sqrt`, `abs`, `ceil`, `floor`, `trunc`, `round`, `min` and `max` are
+  the functions of a value above, and `F64::sqrt(x)` is `x.sqrt()`. The
+  rest are functions of the type only: there is no `x.sin()`.
+- `abs` at the top takes any number, integers too.
+- They are fdlibm's, the library behind JavaScript's own, written in tsugi.
+  Each is within an ulp of the true value, but for `sinh`, `cosh` and
+  `tanh`, which are within two. Arguments are reduced exactly, so
+  `sin(1e22)` is right.
+- A `Float32` is worked out as a `Float64` and then rounded.
+- [`FloatingPoint`](trait.md#the-number-traits) asks for them all, so a
+  generic function can call `T::sin(x)`.
+- `Math.random`, `Math.clz32`, `Math.imul`, `Math.fround` and
+  `Math.f16round` are not here.
+- A file may declare a `log` of its own and still reach this one as
+  [`std.log`](Toplevel.md#std).
 
 ### Identical: `===`
 

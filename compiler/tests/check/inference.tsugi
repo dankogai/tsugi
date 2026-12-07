@@ -1,6 +1,6 @@
 // Cases where a type is only known later, for the two checkers to agree on.
 
-import lib
+use lib
 
 struct Counter { .n:I64 = 0, .step:(I64):I64 }
 

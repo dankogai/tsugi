@@ -399,8 +399,8 @@ round-trip its own numbers cannot be trusted with them. See
 
 ## Modules are files
 
-Every file is a module, and an imported name is always written with its
-module in front: `geometry.area(s)`. There is no way yet to import a name for
+Every file is a module, and a name from another one is always written with
+its module in front: `geometry.area(s)`. There is no way yet to import a name for
 bare use. That makes every name's origin readable at the point of use, and
 lets two modules use the same name without any ceremony.
 

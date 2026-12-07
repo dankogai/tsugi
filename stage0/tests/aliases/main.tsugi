@@ -1,6 +1,6 @@
 // `typealias`, another name for a type, and `Type.name`, the name of a
 // type, which is the same whatever name it was asked by.
-import shapes
+use shapes
 
 struct Pair<A, B> { .first:A, .second:B }
 

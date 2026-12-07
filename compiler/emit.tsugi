@@ -31,9 +31,9 @@
 // What is written depends on the order things are first met in, so the
 // order of every step here is the order stage0 takes them in.
 
-import ast
-import check
-import runtime
+use ast
+use check
+use runtime
 
 // Present on lambdas. `fnType` is the wasm closure type the lambda is used
 // as; `shape` is what it allocates, which differs when it captures.
@@ -1082,6 +1082,9 @@ extend Code {
       return '(i64.extend_i32_u (i32.reinterpret_f32' ++ given ++ '))'
     }
     if d == '%floatBits' { return '(i64.reinterpret_f64' ++ given ++ ')' }
+    if d == '%floatFromBits' {
+      return '(f64.reinterpret_i64' ++ given ++ ')'
+    }
     if d == '%exit' {
       // Nothing follows; saying so lets it stand where a value is due.
       return '(unreachable (call $%rt.exit' ++ given ++ '))'

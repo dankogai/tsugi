@@ -694,6 +694,9 @@ export function emit(program: Program, info: Info): string {
           if (e.direct === "%floatBits") {
             return "(i64.reinterpret_f64" + args + ")";
           }
+          if (e.direct === "%floatFromBits") {
+            return "(f64.reinterpret_i64" + args + ")";
+          }
           if (e.direct === "%exit") {
             // Nothing follows; saying so lets it stand where a value is due.
             return "(unreachable (call $%rt.exit" + args + "))";

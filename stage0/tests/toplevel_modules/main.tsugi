@@ -1,5 +1,5 @@
 // Only the file being compiled has statements; what it imports declares.
-import util
+use util
 var seen = util.start
 say(util.twice(seen))
 seen += 1

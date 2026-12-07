@@ -302,7 +302,7 @@ export function dump(program: Program): string {
   }
 
   for (const i of program.imports) {
-    line(0, "import " + i.name + " " + at(i.pos));
+    line(0, "use " + i.name + " " + at(i.pos));
   }
   for (const t of program.types) {
     const kind = t.fields !== undefined ? " struct" : " union";

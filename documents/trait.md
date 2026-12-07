@@ -380,7 +380,7 @@ Five more traits say what kind of number a type is.
 | `Integer`         | `I8` to `I64`, `U8` to `U64`        | `T::max`, `T::min`, `x.advanced(by: n)`, `x.distance(to: y)` |
 | `SignedInteger`   | `I8`, `I16`, `I32`, `I64`           | nothing                       |
 | `UnsignedInteger` | `U8`, `U16`, `U32`, `U64`           | nothing                       |
-| `FloatingPoint`   | `F64`, `F32`                        | `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`, `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude`, `T::ulpOfOne` |
+| `FloatingPoint`   | `F64`, `F32`                        | `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`, `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude`, `T::ulpOfOne`, and the functions of JavaScript's `Math`: `T::sin(x)`, `x.sqrt()` and the rest of [FloatingPoint.md](FloatingPoint.md#the-functions-of-math) |
 
 ```tsugi
 let span<T:Integer + Printable>(x:T):Bytes {

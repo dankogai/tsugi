@@ -163,7 +163,8 @@ checker and emitter work in a single global namespace of full names, and a
 module is just a prefix plus the list of modules its file imported.
 
 `core.tsugi` is added to every program as the module `core`. No file can
-import it; the emitter calls into it by full name.
+`use` it; a program writes its names as `std.name`, which the checker
+reads as `core.name`, and the emitter calls into it by full name.
 
 Top-level variables are kept in the order they are made: core's first, then
 each module's after those of the modules it imports. The checker turns each

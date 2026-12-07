@@ -5,8 +5,8 @@
 // What the checker adds is printed where it is there: the type of an
 // expression after ` : `, and the names it resolved as `key=value`.
 
-import ast
-import check
+use ast
+use check
 
 let hexDigits = '0123456789abcdef'
 
@@ -344,7 +344,7 @@ let typeDecl(t:ast.TypeDecl) {
 }
 
 let program(p:ast.Program) {
-  for i in p.imports { line(0, 'import ' ++ i.name ++ ' ' ++ at(i.pos)) }
+  for i in p.imports { line(0, 'use ' ++ i.name ++ ' ' ++ at(i.pos)) }
   for t in p.types { typeDecl(t) }
   for a in p.aliases {
     line(0, 'typealias ' ++ a.name ++ ' ' ++ a.short ++ ' ' ++ at(a.pos))

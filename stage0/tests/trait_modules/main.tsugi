@@ -1,4 +1,4 @@
-import shapes
+use shapes
 
 struct Square { .side:I64 }
 

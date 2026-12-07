@@ -63,7 +63,7 @@ golden tests there. What is left before stage0 can go:
 
 - `parse` for the integer types other than `Int64`; a literal for one
   `Byte`; arithmetic through a trait, so that generic code can add.
-- `%` and the usual mathematical functions on `Float64`.
+- `%` on `Float64` and `Float32`, and `random`.
 - Printing the shortest decimal that reads back: `0.1` rather than
   `0.10000000000000001`.
 - A fast path for reading and printing floats. Both are exact but do long

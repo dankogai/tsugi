@@ -27,6 +27,7 @@ const KEYWORDS = [
   "self",
   "for",
   "in",
+  "use",
   "import",
   "match",
   "if",

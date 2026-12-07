@@ -1,0 +1,1 @@
+err_use_std.tsugi:1:5: error: `std` is the standard library, there without `use`

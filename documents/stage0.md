@@ -219,10 +219,24 @@ World checks core once, then each source with it. Before it does, it
 notes how many keys each table of the `Info` has, and if the source does
 not check, takes the newer ones out again. The source's last statement,
 if any, becomes a hidden variable marked `result`, whose initializer
-keeps its value of whatever type. The interpreter walks the checked tree,
-dispatching a trait's function on the types it was called with as the
-emitter does, and counts how deep it is, so that recursion too deep for
-wasmtime's stack ends in an `.err` before the stack does.
+keeps its value of whatever type. The interpreter works through the
+checked tree, dispatching a trait's function on the types it was called
+with as the emitter does.
+
+The interpreter does not recurse on the calls it runs. It keeps a list of
+tasks and a list of values: a task works out an expression, or goes on
+with one from the step it has got to, its `Step`, once the values of its
+parts are on the list. The body of every call is a task of its own, so
+evaluated code takes none of wasmtime's stack however deeply it recurses,
+and the 100,000 calls it may have under way are a guard against recursion
+that never ends. `return` drops tasks down to the one that ends its call,
+and `break` and `continue` down to their loop's, whose `Loop` is one task
+through all its rounds. What can be worked out at once, without a call and
+without changing anything, such as `n - 1` or `p.x`, is worked out at
+once rather than by way of the lists, and the first part of an expression
+is begun at once, recursing only as deeply as the source is nested. A
+value that `eval` hands back is made of the interpreter's own without
+recursion either.
 
 ## The checker
 

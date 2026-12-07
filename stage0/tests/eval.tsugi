@@ -55,3 +55,49 @@ match eval(String('[1.5, 2.5]')) {
   .ok(.array(xs)) => say(xs.count),
   _ => say('?'),
 }
+
+// The interpreter keeps its calls in its own memory, not on the stack, so
+// evaluated code recurses as deeply as compiled code; a recursion that
+// never ends is an error, after which the World goes on.
+let deep = World()
+show(deep, 'let down(n:I64):I64 { if n == 0 { 0 } else { 1 + down(n - 1) } }')
+show(deep, 'down(30000)')
+show(deep, 'let forever(n:I64):I64 { forever(n + 1) + 1 }')
+show(deep, 'forever(0)')
+show(deep, 'down(3)')
+
+// break, continue and return, by label too, from inside what they leave.
+show(deep, 'let firstOver(xs:[I64], n:I64):I64 { for x in xs { if x > n { return x } }; -1 }')
+show(deep, 'firstOver([1, 5, 9], 4)')
+show(deep, 'var found:[I64] = []')
+show(deep, 'outer: for i in 0 ..< 5 { for j in 0 ..< 5 { if j > i { continue outer }; if i == 4 { break outer }; found.push(i * 10 + j) } }')
+show(deep, 'found')
+show(deep, 'let early(b:Bool):I64 { let v = if b { return 1 } else { 2 }; v * 10 }')
+show(deep, '[early(true), early(false)]')
+
+// A value as deep as the interpreter can make one comes out whole.
+show(deep, 'union L { .end, .cons(I64, L) }')
+show(deep, 'let build(n:I64):L { if n == 0 { .end } else { .cons(n, build(n - 1)) } }')
+match deep.eval(String('build(20000)')) {
+  .ok(v) => {
+    var depth = 0
+    var at = v
+    var going = true
+    while going {
+      match at {
+        .choice(_, _, fields) => {
+          if fields.count == 0 {
+            going = false
+          } else {
+            depth += 1
+            at = fields[1]
+          }
+        }
+        _ => { going = false }
+      }
+    }
+    say(depth)
+  }
+  .err(why) => say(why),
+}
+show(deep, '[2: Set([build(1)].map { $0 === $0 })]')

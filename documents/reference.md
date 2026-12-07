@@ -1663,9 +1663,11 @@ the details.
   and may not be declared again. A World does not see the program's own
   declarations, nor another World's.
 - A compile error is `.err` of `line:column: message`, and leaves nothing
-  of the source behind. A trap, and running deeper than about 800 nested
-  calls and expressions, is `.err` of the trap's message; what ran before
-  it stays done. `exit` ends the whole program.
+  of the source behind. A trap, and having more than 100,000 calls under
+  way at once, is `.err` of the trap's message; what ran before it stays
+  done. `exit` ends the whole program.
+- The interpreter keeps its calls in its own memory, not on the stack, so
+  evaluated code recurses as deeply as compiled code.
 - The source cannot `use` a module.
 - `global` is a `World` made when the program starts, and `eval(source)`
   is `global.eval(source)`.

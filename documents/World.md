@@ -167,8 +167,38 @@ ok(4)
   and what ran before the failure did what it did. A variable whose
   initializer failed has its initializer run again when it is next read.
 - `exit(n)` ends the whole program, not the `eval`.
-- Calls and expressions may nest about 800 levels deep while they run,
-  which is about 200 calls of a recursive function; deeper is an `.err`.
+
+## Recursion
+
+The interpreter keeps the calls under way in its own memory, not on the
+stack of the machine it runs on, so evaluated code may recurse as deeply as
+compiled code. A recursion that never ends is an `.err`, and the World goes
+on.
+
+```tsugi
+let main() {
+  let w = World()
+  say(w.eval("let down(n:I64):I64 { if n == 0 { 0 } else { 1 + down(n - 1) } }"))
+  say(w.eval("down(50000)"))
+  say(w.eval("let forever(n:I64):I64 { forever(n + 1) + 1 }"))
+  say(w.eval("forever(0)"))
+  say(w.eval("down(3)"))
+}
+```
+
+```text
+ok(())
+ok(50000)
+ok(())
+err(calls nest too deeply)
+ok(3)
+```
+
+- Up to 100,000 calls may be under way at once, more than compiled code
+  has room for in most programs. That many take a few hundred megabytes.
+- A value as deeply nested as evaluated code can make comes out of `eval`
+  whole. Printing or comparing it is ordinary compiled code, and has the
+  stack's room as any program does.
 
 ## What it costs
 

@@ -91,8 +91,11 @@ true
 `b` and `u` cannot both be on, and any other letter is an error. There is
 no `g`: `matchAll` and `replaceAll` are how to ask for every match.
 Inside a pattern `(?i)`, `(?-i)` and `(?i:...)` switch `i`, `m`, `s`, `x`
-and `n` for what follows, or for the group. A pattern may also begin with
-settings in PCRE's way, such as `(*UCP)`: see [Settings](#settings).
+and `n` for what follows, or for the group. `(?^)` turns all five off, and
+letters after the `^` turn those on again: `(?^i)`. `(?J)` lets groups of
+different numbers share a name: see [Names shared by
+groups](#names-shared-by-groups). A pattern may also begin with settings
+in PCRE's way, such as `(*UCP)`: see [Settings](#settings).
 
 ## Characters and bytes
 
@@ -171,12 +174,13 @@ true
 | `\G`                       | where the search began                                    |
 | `\K`                       | the match starts here, what came before still being needed |
 | `(*FAIL)` `(*ACCEPT)` `(*COMMIT)` `(*PRUNE)` `(*SKIP)` `(*THEN)` `(*MARK:name)` | verbs, which steer the backtracking; see [Verbs](#verbs) |
+| `(?C1)` `(?C"text")`       | nothing, but a function of the program's may be called here; see [Callouts](#callouts) |
 | `(?#...)`                  | a comment                                                 |
 
-Not yet: names used by more than one group (`(?J)`), callouts (`(?C1)`),
-`(?^)`, and properties that are not listed below, such as `Line_Break`.
-Each is an error that says so, so a pattern that uses one will not
-quietly match something else.
+Not yet: a callout in a condition (`(?(?C1)(?=x)...)`), PCRE2's automatic
+callouts, and properties that are not listed below, such as
+`Hangul_Syllable_Type` or `Numeric_Type`. Each is an error, so a pattern
+that uses one will not quietly match something else.
 
 The characters are of Unicode 18.0: what a character is, the properties
 and the folding of case.
@@ -196,10 +200,19 @@ case, spaces, `_` and `-`, so `\p{Lu}`, `\p{uppercase letter}` and
 | `Greek`, `Grek`, `Han` ...            | a script, by its Script_Extensions: `\p{Hiragana}` matches `ー`, which both kana share |
 | `sc=Greek`, `Script=Greek`            | a script, by Script alone                              |
 | `scx=Greek`, `Script_Extensions=Greek` | a script, by Script_Extensions                        |
-| `bc=AL`, `Bidi_Class=Arabic_Letter`   | a Bidi_Class, which needs the `bc=` or `Bidi_Class=`   |
+| `bc=AL`, `Bidi_Class=Arabic_Letter`   | a property with values, which needs its name and `=` or `:`: Bidi_Class (`bc`), Line_Break (`lb`), East_Asian_Width (`ea`), Grapheme_Cluster_Break (`GCB`), Word_Break (`WB`), Sentence_Break (`SB`), Vertical_Orientation (`vo`), Indic_Syllabic_Category (`InSC`), Indic_Positional_Category (`InPC`), Block (`blk`) and Age (`age`) |
+| `blk=ASCII`, `Block=Basic_Latin`, `InBasicLatin` | a block; with `In` before its name, it needs no `blk=` |
+| `age=6.1`, `Age=V6_1`                 | the code points assigned in that version of Unicode    |
+| `in=6.1`, `Present_In=6.1`            | those assigned in that version or one before it        |
 | `Alphabetic`, `White_Space`, `Emoji`, `ID_Start` ... | a binary property, by its long or short name: every one of the UCD that a property is made of, from `ASCII_Hex_Digit` to `XID_Start` |
 | `Any`, `ASCII`                        | any code point, or one below 128                       |
 | `Xan`, `Xwd`, `Xps`, `Xsp`, `Xuc`     | PCRE's own: a letter or number; those, a mark that takes no space and punctuation that joins, as `\w` in `(*UCP)`; white space (both); and what may be written as a universal character name |
+
+A code point that the file of a property does not list has the value the
+file gives in its `@missing` lines: an unassigned code point in the Hebrew
+block is `bc=R`, and one in no block `blk=No_Block`. These properties are
+not in PCRE2, which has `\p{bc=...}` alone of them; Perl and ICU have
+them by these names.
 
 A property is the same whether or not case is ignored: `/\p{Lu}/i`
 matches only capitals. In bytes mode a byte is taken for the code point of
@@ -210,6 +223,11 @@ let main() {
   if let m = /\p{L}+/.exec("1 αβγ!") { say(m.text) }
   say(/\p{Greek}/.test("abc"))
   if let m = /[\p{Han}\p{Hiragana}]+/.exec("その漢字とかな") { say(m.text) }
+  for m in /\p{ea=H}+/.matchAll("ｶﾅ and カナ") { say(m.text) }
+  say(/^\p{lb=ID}+$/.test("漢字"))
+  say(/^\p{InHiragana}+$/.test("ひらがな"))
+  say(/^\p{age=6.1}$/.test("😀"))
+  say(/^\p{in=6.0}$/.test("😀"))
 }
 ```
 
@@ -217,6 +235,11 @@ let main() {
 αβγ
 false
 その漢字とかな
+ｶﾅ
+true
+true
+true
+false
 ```
 
 ## Case
@@ -309,6 +332,36 @@ let main() {
 ```text
 [some(2026年12月), some(2026), some(12)]
 [some(2026/12), some(2026), some(12)]
+```
+
+## Names shared by groups
+
+After `(?J)` groups of different numbers may have one name, which is how
+to name what any of several choices matched. `(?J)` lasts as a switch
+does, to the end of the group it is in, and `(?-J)` turns it off. With
+more groups than one of a name:
+
+- `\k<name>` matches what the first of them that has matched did, as if
+  the others were not there; if none has, it fails;
+- `(?&name)` calls the first of them;
+- `(?(<name>)...)` holds if any of them has matched, and `(?(R&name)...)`
+  if the latest call is of any of them;
+- `m.named[name]` and `${name}` are the first of them that matched.
+
+```tsugi
+let main() {
+  let re = /(?J)(?:(?<y>\d{4})-\d\d|\d\d\/(?<y>\d{4}))/
+  for s in ["2026-12", "12/2026"] {
+    if let m = re.exec(s) { say(m.named['y'] ?? "") }
+  }
+  say(re.replaceAll("2026-12 and 01/2027", with: "${y}"))
+}
+```
+
+```text
+2026
+2026
+2026 and 2027
 ```
 
 ## Verbs
@@ -434,6 +487,59 @@ true
 12
 ```
 
+## Callouts
+
+`(?C1)` is a callout: a place where a function of the program is called,
+with what the match is doing there. `(?C)` is `(?C0)`, and the number is
+at most 255. In place of a number there may be text, between two of
+`` ` `` `'` `"` `^` `%` `#` `$`, or between `{` and `}`; the delimiter
+that ends it, written twice, is itself: `(?C"say ""hi""")`.
+
+A callout does nothing until `re.callout(f)` makes a `RegExp` whose
+callouts call `f`. `f` is given a `Callout`, and what it gives back says
+how to go on: `0` as if nothing had happened, more than `0` as if the
+pattern failed here, so that it backtracks, and less than `0` by ending
+the search, with no match. `re` is not changed, and the two are `==`.
+
+| Field        | Type                | Is                                               |
+| ------------ | ------------------- | ------------------------------------------------ |
+| `.number`    | `I64`               | the callout's number, `0` if it has text         |
+| `.text`      | `Bytes`             | its text, empty if it has a number               |
+| `.index`     | `I64`               | where the match is                               |
+| `.start`     | `I64`               | where the try at a match began                   |
+| `.captures`  | `[Range<I64>?]`     | where each group has matched so far: `[0]` from where the match begins to `.index`, `nil` a group that has not |
+| `.mark`      | `Bytes?`            | the name of the last mark passed; see [Verbs](#verbs) |
+
+Places count units, as those of a `Match` do. The function may be a
+closure that keeps what it learns, in an array or a map, since it cannot
+change a `var`.
+
+```tsugi
+let main() {
+  let tried:[I64] = []
+  let re = /\w+(?C1)!/.callout({ c in
+    tried.push(c.index)
+    0
+  })
+  say(re.test("ab!"))
+  say(tried)
+  // Only the words that begin with a capital: the closure has the text.
+  let s = "Hello world, and Tsugi"
+  let capital = /\b(\w+)(?C"cap")/.callout({ c in
+    let at = c.captures[1] ?? (0..<0)
+    if /^\p{Lu}/.test(s[at]) { 0 } else { 1 }
+  })
+  for m in capital.matchAll(s) { say(m.text) }
+}
+```
+
+```text
+true
+[2]
+Hello
+Tsugi
+```
+
 ## Using one
 
 | Function                 | Result         | Does                                                   |
@@ -444,6 +550,7 @@ true
 | `re.replace(s, with: t)` | `T`            | `s` with its first match replaced by `t`               |
 | `re.replaceAll(s, with: t)` | `T`         | `s` with every match replaced by `t`                   |
 | `re.split(s)`            | `[T]`          | the pieces of `s` between the matches                  |
+| `re.callout(f)`          | `RegExp`       | `re`, its callouts calling `f`; see [Callouts](#callouts) |
 | `re.source`              | `Bytes`        | the pattern                                            |
 | `re.switches`            | `Bytes`        | the switches                                           |
 

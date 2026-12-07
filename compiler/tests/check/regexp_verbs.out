@@ -89,6 +89,12 @@ error: a lookbehind must be of a fixed length
 
 /\R/ 0:
  1:
+/\N{U+41}\N{U+3b1}+/ 0:Aαα
+/[\N{U+61}-\N{U+63}]+/ 0:abc
+/a\Nb/ 4:axb
+error: `\N{U+` is followed by hex digits and `}`
+error: `\N{U+` is followed by hex digits and `}`
+error: `\N{U+...}` is not for bytes mode
 error: group 3 does not exist
 error: group 2 does not exist
 error: group 1 has two names

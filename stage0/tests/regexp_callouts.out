@@ -1,0 +1,89 @@
+/(?i)a(?^)b/ 3:Ab 6:ab
+/(?i)a(?^i:b)c/ 0:ABC 4:AbC
+/(?s)a(?^)./m 4:ax
+/(?x)a b(?^) c/ 0:ab c
+/(?^n)(a)(?<b>b)/n 0:ab|b b=b
+error: `-` cannot follow `(?^`
+error: unknown switch `^`
+/(?J)(?:(?<n>a)|(?<n>b))\k<n>/ 0:aa|a|- n=a 3:bb|-|b n=b
+/(?J)(?<n>a)?(?<n>b)?\k<n>/ 0:aba|a|b n=a 4:bb|-|b n=b 8:bb|-|b n=b
+/(?J)(?:(?<n>a)|(?<n>b))(?(<n>)x|y)/ 0:ax|a|- n=a
+/(?J)(?:(?<n>a)|(?<n>b))(?&n)/ 0:aa|a|- n=a 3:ba|-|b n=b
+/(?J:(?<n>a)|(?<n>b))/ 0:a|a|- n=a 1:b|-|b n=b
+error: the group name `n` is used twice
+error: the group name `n` is used twice
+error: group 3 has two names
+<12> <ab>
+[12] [ab]
+/a(?C1)b(?C"x")c/ 0:abc
+true
+[1@2/1, 0one@4/1, 0one@3/1, 2@2/1]
+true
+[a`b]
+true
+[a'b]
+true
+[a"b]
+true
+[a^b]
+true
+[a%b]
+true
+[a#b]
+true
+[a$b]
+true
+[a}b]
+bc
+de
+1
+[1, 4]
+false
+true
+m
+[some(1..<2), nil]
+true
+true
+/(?C1)/
+error: a callout number is at most 255
+error: `(?C` and a number end with `)`
+error: `(?C` is followed by a number, text in delimiters, or `)`
+error: the text of a callout is not closed
+error: `(?C` and its text end with `)`
+error: `*` follows nothing to repeat
+/^\p{lb=AL}$/ 1000
+/^\p{Line_Break=Numeric}$/ 0100
+/^\p{lb:BA}$/ 0100
+/^\p{ea=W}$/ 010
+/^\p{East_Asian_Width=Halfwidth}$/ 001
+/^\p{ea=Na}$/ 100
+/^\p{blk=ASCII}$/ 100
+/^\p{Block=Greek_And_Coptic}$/ 001
+/^\p{InGreek}$/ 001
+/^\p{InLatin1Supplement}$/ 010
+/^\P{InBasicLatin}$/ 011
+/^\p{age=1.1}$/ 100
+/^\p{Age=V2_1}$/ 010
+/^\p{age=6.1}$/ 001
+/^\p{in=6.1}$/ 111
+/^\p{Present_In=2.1}$/ 110
+/^\p{age=NA}$/ 00
+/^\p{GCB=LV}$/ 100
+/^\p{Grapheme_Cluster_Break=LVT}$/ 010
+/^\p{WB=ALetter}$/ 1000
+/^\p{WB=ExtendNumLet}$/ 0010
+/^\p{SB=Upper}$/ 100
+/^\p{SB=ATerm}$/ 001
+/^\p{vo=U}$/ 01
+/^\p{Vertical_Orientation=Rotated}$/ 10
+/^\p{InSC=Consonant}$/ 10
+/^\p{InSC=Virama}$/ 1
+/^\p{InPC=Top}$/ 1
+/^\p{InPC=Right}$/ 1
+/^\p{bc=AN}$/ 100
+/^\p{bc=R}$/ 110
+/^[\p{ea=F}\p{ea=W}]$/ 011
+error: `\p{lb=Nope}` is not a property
+error: `\p{Nope=AL}` is not a property
+error: `\p{in=NA}` is not a property
+error: `\p{InNope}` is not a property

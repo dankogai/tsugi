@@ -136,7 +136,14 @@ let main() {
   all('(*NUL)^.', 'm', 'a\x00b')
   all('(*BSR_ANYCRLF)\\R', '', '\r\n\x0b')
   all('\\R', '', '\r\n\x0b')
+  // A code point by its number.
+  all('\\N{U+41}\\N{U+3b1}+', '', 'A\xce\xb1\xce\xb1 A')
+  all('[\\N{U+61}-\\N{U+63}]+', '', 'abcd')
+  all('a\\Nb', '', 'a\nb axb')
   // Mistakes, and what is not one.
+  rx('\\N{U+}', '')
+  rx('\\N{U+41', '')
+  rx('\\N{U+41}', 'b')
   rx('(?|(a)|(b)(c))\\3', '')
   rx('(?|(a)|(b))\\2', '')
   rx('(?|(?<a>x)|(?<a>y))\\k<a>', '')

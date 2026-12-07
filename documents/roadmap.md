@@ -25,8 +25,8 @@ golden tests there. What is left before stage0 can go:
   something to iterate over), so that `for` works on any of them and on a
   program's own types. That is `Sequence`, and a range is a value now.
 - More of `Range`: ends that are not integers, and assigning to a slice.
-- More of `RegExp`: names shared by groups (`(?J)`), callouts (`(?C1)`),
-  and properties PCRE2 does not have either, such as `Line_Break`.
+- More of `RegExp`: a callout in a condition (`(?(?C1)(?=x)...)`), and
+  more of Unicode's properties, such as `Hangul_Syllable_Type`.
 - Properties with a getter and a setter, as in Swift, read and assigned
   like fields: `x.count` is the first property, and is built in.
 - `Type.name` on a function type and on `T??`, which can now be asked

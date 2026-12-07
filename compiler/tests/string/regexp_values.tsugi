@@ -1,0 +1,23 @@
+// Properties with values, and a callout, on `String`s and in literals that
+// are not ASCII.
+let main() {
+  let s = "日本語のｶﾅと English, 한국어."
+  for m in /\p{ea=W}+/.matchAll(s) { say(m.text) }
+  for m in /\p{ea=H}+/.matchAll(s) { say(m.text) }
+  say(/^\p{InHiragana}$/.test("の"))
+  say(/^\p{blk=CJK_Unified_Ideographs}+$/.test("日本語"))
+  say(/^\p{lb=ID}+$/.test("日本語"))
+  say(/^\p{lb=H2}\p{lb=H3}$/.test("가각"))
+  say(/^\p{GCB=LV}$/.test("가"))
+  say(/^\p{age=1.1}+$/.test("日本語"))
+  say(/^\p{in=6.0}$/.test("😀"))
+  say(/^\p{in=6.1}$/.test("😀"))
+  // A callout sees places in characters.
+  let places:[I64] = []
+  let re = /(?J)(?:(?<w>\p{Hangul}+)|(?<w>\p{Han}+))(?C1)/.callout({ c in
+    places.push(c.index)
+    0
+  })
+  for m in re.matchAll(s) { say(m.named['w'] ?? "") }
+  say(places)
+}

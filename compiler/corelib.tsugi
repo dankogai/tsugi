@@ -3394,8 +3394,8 @@ let source = '\n'.join([
   '// The general categories, two letters each, in the order the table',
   '// numbers them, and the groups of them; then the scripts, and the bin' ++
     'ary',
-  '// properties, in the order of their tables, and the values of',
-  '// Bidi_Class.',
+  '// properties, in the order of their tables; and the properties with',
+  '// values, `;` apart, each its names and then those of its values.',
   'let rxCategoryNames():Bytes {',
   '  \'\'\'\\',
   'Cc=Control=cntrl Cf=Format Co=Private_Use Cs=Surrogate Ll=Lowercase_Le' ++
@@ -3524,21 +3524,299 @@ let source = '\n'.join([
   'se VS=Variation_Selector WSpace=White_Space XIDC=XID_Continue XIDS=XID' ++
     '_Start\'\'\'',
   '}',
-  'let rxBidiNames():Bytes {',
+  'let rxValuedNames():Bytes {',
   '  \'\'\'\\',
-  'AL=Arabic_Letter AN=Arabic_Number B=Paragraph_Separator BN=Boundary_Ne' ++
-    'utral C\\',
-  'S=Common_Separator EN=European_Number ES=European_Separator ET=Europea' ++
-    'n_Termi\\',
-  'nator FSI=First_Strong_Isolate L=Left_To_Right LRE=Left_To_Right_Embed' ++
-    'ding LR\\',
-  'I=Left_To_Right_Isolate LRO=Left_To_Right_Override NSM=Nonspacing_Mark' ++
-    ' ON=Oth\\',
-  'er_Neutral PDF=Pop_Directional_Format PDI=Pop_Directional_Isolate R=Ri' ++
-    'ght_To_\\',
-  'Left RLE=Right_To_Left_Embedding RLI=Right_To_Left_Isolate RLO=Right_T' ++
-    'o_Left_\\',
-  'Override S=Segment_Separator WS=White_Space\'\'\'',
+  'bc=Bidi_Class AL=Arabic_Letter AN=Arabic_Number B=Paragraph_Separator ' ++
+    'BN=Boun\\',
+  'dary_Neutral CS=Common_Separator EN=European_Number ES=European_Separa' ++
+    'tor ET=\\',
+  'European_Terminator FSI=First_Strong_Isolate L=Left_To_Right LRE=Left_' ++
+    'To_Righ\\',
+  't_Embedding LRI=Left_To_Right_Isolate LRO=Left_To_Right_Override NSM=N' ++
+    'onspaci\\',
+  'ng_Mark ON=Other_Neutral PDF=Pop_Directional_Format PDI=Pop_Directiona' ++
+    'l_Isola\\',
+  'te R=Right_To_Left RLE=Right_To_Left_Embedding RLI=Right_To_Left_Isola' ++
+    'te RLO=\\',
+  'Right_To_Left_Override S=Segment_Separator WS=White_Space;blk=Block Ad' ++
+    'lam Aeg\\',
+  'ean_Numbers Ahom Alchemical=Alchemical_Symbols Alphabetic_PF=Alphabeti' ++
+    'c_Prese\\',
+  'ntation_Forms Anatolian_Hieroglyphs Ancient_Greek_Music=Ancient_Greek_' ++
+    'Musical\\',
+  '_Notation Ancient_Greek_Numbers Ancient_Symbols Arabic Arabic_Ext_A=Ar' ++
+    'abic_Ex\\',
+  'tended_A Arabic_Ext_B=Arabic_Extended_B Arabic_Ext_C=Arabic_Extended_C' ++
+    ' Arabic\\',
+  '_Math=Arabic_Mathematical_Alphabetic_Symbols Arabic_PF_A=Arabic_Presen' ++
+    'tation_\\',
+  'Forms_A=Arabic_Presentation_Forms-A Arabic_PF_B=Arabic_Presentation_Fo' ++
+    'rms_B A\\',
+  'rabic_Sup=Arabic_Supplement Archaic_Cuneiform_Numerals Armenian Arrows' ++
+    ' ASCII=\\',
+  'Basic_Latin Avestan Balinese Bamum Bamum_Sup=Bamum_Supplement Bassa_Va' ++
+    'h Batak\\',
+  ' Bengali Bengali_Sup=Bengali_Supplement Beria_Erfe Bhaiksuki Block_Ele' ++
+    'ments B\\',
+  'opomofo Bopomofo_Ext=Bopomofo_Extended Box_Drawing Brahmi Braille=Brai' ++
+    'lle_Pat\\',
+  'terns Buginese Buhid Byzantine_Music=Byzantine_Musical_Symbols Carian ' ++
+    'Caucasi\\',
+  'an_Albanian Chakma Cham Cherokee Cherokee_Sup=Cherokee_Supplement Ches' ++
+    's_Symbo\\',
+  'ls Chorasmian CJK=CJK_Unified_Ideographs CJK_Compat=CJK_Compatibility ' ++
+    'CJK_Com\\',
+  'pat_Forms=CJK_Compatibility_Forms CJK_Compat_Ideographs=CJK_Compatibil' ++
+    'ity_Ide\\',
+  'ographs CJK_Compat_Ideographs_Sup=CJK_Compatibility_Ideographs_Supplem' ++
+    'ent CJK\\',
+  '_Ext_A=CJK_Unified_Ideographs_Extension_A CJK_Ext_B=CJK_Unified_Ideogr' ++
+    'aphs_Ex\\',
+  'tension_B CJK_Ext_C=CJK_Unified_Ideographs_Extension_C CJK_Ext_D=CJK_U' ++
+    'nified_\\',
+  'Ideographs_Extension_D CJK_Ext_E=CJK_Unified_Ideographs_Extension_E CJ' ++
+    'K_Ext_F\\',
+  '=CJK_Unified_Ideographs_Extension_F CJK_Ext_G=CJK_Unified_Ideographs_E' ++
+    'xtensio\\',
+  'n_G CJK_Ext_H=CJK_Unified_Ideographs_Extension_H CJK_Ext_I=CJK_Unified' ++
+    '_Ideogr\\',
+  'aphs_Extension_I CJK_Ext_J=CJK_Unified_Ideographs_Extension_J CJK_Radi' ++
+    'cals_Su\\',
+  'p=CJK_Radicals_Supplement CJK_Strokes CJK_Symbols=CJK_Symbols_And_Punc' ++
+    'tuation\\',
+  ' Compat_Jamo=Hangul_Compatibility_Jamo Control_Pictures Coptic Coptic_' ++
+    'Epact_N\\',
+  'umbers Counting_Rod=Counting_Rod_Numerals Cuneiform Cuneiform_Numbers=' ++
+    'Cuneifo\\',
+  'rm_Numbers_And_Punctuation Currency_Symbols Cypriot_Syllabary Cypro_Mi' ++
+    'noan Cy\\',
+  'rillic Cyrillic_Ext_A=Cyrillic_Extended_A Cyrillic_Ext_B=Cyrillic_Exte' ++
+    'nded_B \\',
+  'Cyrillic_Ext_C=Cyrillic_Extended_C Cyrillic_Ext_D=Cyrillic_Extended_D ' ++
+    'Cyrilli\\',
+  'c_Sup=Cyrillic_Supplement=Cyrillic_Supplementary Deseret Devanagari De' ++
+    'vanagar\\',
+  'i_Ext=Devanagari_Extended Devanagari_Ext_A=Devanagari_Extended_A Diacr' ++
+    'iticals\\',
+  '=Combining_Diacritical_Marks Diacriticals_Ext=Combining_Diacritical_Ma' ++
+    'rks_Ext\\',
+  'ended Diacriticals_For_Symbols=Combining_Diacritical_Marks_For_Symbols' ++
+    '=Combin\\',
+  'ing_Marks_For_Symbols Diacriticals_Sup=Combining_Diacritical_Marks_Sup' ++
+    'plement\\',
+  ' Dingbats Dives_Akuru Dogra Domino=Domino_Tiles Duployan Early_Dynasti' ++
+    'c_Cunei\\',
+  'form Egyptian_Hieroglyph_Format_Controls Egyptian_Hieroglyphs Egyptian' ++
+    '_Hierog\\',
+  'lyphs_Ext_A=Egyptian_Hieroglyphs_Extended_A Elbasan Elymaic Emoticons ' ++
+    'Enclose\\',
+  'd_Alphanum=Enclosed_Alphanumerics Enclosed_Alphanum_Sup=Enclosed_Alpha' ++
+    'numeric\\',
+  '_Supplement Enclosed_CJK=Enclosed_CJK_Letters_And_Months Enclosed_Ideo' ++
+    'graphic\\',
+  '_Sup=Enclosed_Ideographic_Supplement Ethiopic Ethiopic_Ext=Ethiopic_Ex' ++
+    'tended \\',
+  'Ethiopic_Ext_A=Ethiopic_Extended_A Ethiopic_Ext_B=Ethiopic_Extended_B ' ++
+    'Ethiopi\\',
+  'c_Sup=Ethiopic_Supplement Garay Geometric_Shapes Geometric_Shapes_Ext=' ++
+    'Geometr\\',
+  'ic_Shapes_Extended Georgian Georgian_Ext=Georgian_Extended Georgian_Su' ++
+    'p=Georg\\',
+  'ian_Supplement Glagolitic Glagolitic_Sup=Glagolitic_Supplement Gothic ' ++
+    'Grantha\\',
+  ' Greek=Greek_And_Coptic Greek_Ext=Greek_Extended Gujarati Gunjala_Gond' ++
+    'i Gurmu\\',
+  'khi Gurung_Khema Half_And_Full_Forms=Halfwidth_And_Fullwidth_Forms Hal' ++
+    'f_Marks\\',
+  '=Combining_Half_Marks Hangul=Hangul_Syllables Hanifi_Rohingya Hanunoo ' ++
+    'Hatran \\',
+  'Hebrew High_PU_Surrogates=High_Private_Use_Surrogates High_Surrogates ' ++
+    'Hiragan\\',
+  'a IDC=Ideographic_Description_Characters Ideographic_Symbols=Ideograph' ++
+    'ic_Symb\\',
+  'ols_And_Punctuation Imperial_Aramaic Indic_Number_Forms=Common_Indic_N' ++
+    'umber_F\\',
+  'orms Indic_Siyaq_Numbers Inscriptional_Pahlavi Inscriptional_Parthian ' ++
+    'IPA_Ext\\',
+  '=IPA_Extensions Jamo=Hangul_Jamo Jamo_Ext_A=Hangul_Jamo_Extended_A Jam' ++
+    'o_Ext_B\\',
+  '=Hangul_Jamo_Extended_B Javanese Jurchen Jurchen_Radicals Kaithi Kakto' ++
+    'vik_Num\\',
+  'erals Kana_Ext_A=Kana_Extended_A Kana_Ext_B=Kana_Extended_B Kana_Sup=K' ++
+    'ana_Sup\\',
+  'plement Kanbun Kangxi=Kangxi_Radicals Kannada Katakana Katakana_Ext=Ka' ++
+    'takana_\\',
+  'Phonetic_Extensions Kawi Kayah_Li Kharoshthi Khitan_Small_Script Khmer' ++
+    ' Khmer_\\',
+  'Symbols Khojki Khudawadi Kirat_Rai Lao Latin_1_Sup=Latin_1_Supplement=' ++
+    'Latin_1\\',
+  ' Latin_Ext_A=Latin_Extended_A Latin_Ext_Additional=Latin_Extended_Addi' ++
+    'tional \\',
+  'Latin_Ext_B=Latin_Extended_B Latin_Ext_C=Latin_Extended_C Latin_Ext_D=' ++
+    'Latin_E\\',
+  'xtended_D Latin_Ext_E=Latin_Extended_E Latin_Ext_F=Latin_Extended_F La' ++
+    'tin_Ext\\',
+  '_G=Latin_Extended_G Lepcha Letterlike_Symbols Limbu Linear_A Linear_B_' ++
+    'Ideogra\\',
+  'ms Linear_B_Syllabary Lisu Lisu_Sup=Lisu_Supplement Low_Surrogates Lyc' ++
+    'ian Lyd\\',
+  'ian Mahajani Mahjong=Mahjong_Tiles Makasar Malayalam Mandaic Manichaea' ++
+    'n March\\',
+  'en Masaram_Gondi Math_Alphanum=Mathematical_Alphanumeric_Symbols Math_' ++
+    'Operato\\',
+  'rs=Mathematical_Operators Mayan_Numerals Medefaidrin Meetei_Mayek Meet' ++
+    'ei_Maye\\',
+  'k_Ext=Meetei_Mayek_Extensions Mende_Kikakui Meroitic_Cursive Meroitic_' ++
+    'Hierogl\\',
+  'yphs Miao Misc_Arrows=Miscellaneous_Symbols_And_Arrows Misc_Arrows_Ext' ++
+    '=Miscel\\',
+  'laneous_Symbols_And_Arrows_Extended Misc_Math_Symbols_A=Miscellaneous_' ++
+    'Mathema\\',
+  'tical_Symbols_A Misc_Math_Symbols_B=Miscellaneous_Mathematical_Symbols' ++
+    '_B Misc\\',
+  '_Pictographs=Miscellaneous_Symbols_And_Pictographs Misc_Symbols=Miscel' ++
+    'laneous\\',
+  '_Symbols Misc_Symbols_Sup=Miscellaneous_Symbols_Supplement Misc_Techni' ++
+    'cal=Mis\\',
+  'cellaneous_Technical Modi Modifier_Letters=Spacing_Modifier_Letters Mo' ++
+    'difier_\\',
+  'Tone_Letters Mongolian Mongolian_Sup=Mongolian_Supplement Mro Multani ' ++
+    'Music=M\\',
+  'usical_Symbols Music_Sup=Musical_Symbols_Supplement Myanmar Myanmar_Ex' ++
+    't_A=Mya\\',
+  'nmar_Extended_A Myanmar_Ext_B=Myanmar_Extended_B Myanmar_Ext_C=Myanmar' ++
+    '_Extend\\',
+  'ed_C Nabataean Nag_Mundari Nandinagari NB=No_Block New_Tai_Lue Newa NK' ++
+    'o Numbe\\',
+  'r_Forms Nushu Nyiakeng_Puachue_Hmong OCR=Optical_Character_Recognition' ++
+    ' Ogham \\',
+  'Ol_Chiki Ol_Onal Old_Hungarian Old_Italic Old_North_Arabian Old_Permic' ++
+    ' Old_Pe\\',
+  'rsian Old_Sogdian Old_South_Arabian Old_Turkic Old_Uyghur Oriya Orname' ++
+    'ntal_Di\\',
+  'ngbats Osage Osmanya Ottoman_Siyaq_Numbers Pahawh_Hmong Palmyrene Pau_' ++
+    'Cin_Hau\\',
+  ' Phags_Pa Phaistos=Phaistos_Disc Phoenician Phonetic_Ext=Phonetic_Exte' ++
+    'nsions \\',
+  'Phonetic_Ext_Sup=Phonetic_Extensions_Supplement Playing_Cards Psalter_' ++
+    'Pahlavi\\',
+  ' PUA=Private_Use_Area=Private_Use Punctuation=General_Punctuation Reja' ++
+    'ng Rumi\\',
+  '=Rumi_Numeral_Symbols Runic Samaritan Saurashtra Seal Sharada Sharada_' ++
+    'Sup=Sha\\',
+  'rada_Supplement Shavian Shorthand_Format_Controls Siddham Sidetic Sinh' ++
+    'ala Sin\\',
+  'hala_Archaic_Numbers Small_Forms=Small_Form_Variants Small_Kana_Ext=Sm' ++
+    'all_Kan\\',
+  'a_Extension Sogdian Sora_Sompeng Soyombo Specials Sundanese Sundanese_' ++
+    'Sup=Sun\\',
+  'danese_Supplement Sunuwar Sup_Arrows_A=Supplemental_Arrows_A Sup_Arrow' ++
+    's_B=Sup\\',
+  'plemental_Arrows_B Sup_Arrows_C=Supplemental_Arrows_C Sup_Math_Operato' ++
+    'rs=Supp\\',
+  'lemental_Mathematical_Operators Sup_PUA_A=Supplementary_Private_Use_Ar' ++
+    'ea_A Su\\',
+  'p_PUA_B=Supplementary_Private_Use_Area_B Sup_Punctuation=Supplemental_' ++
+    'Punctua\\',
+  'tion Sup_Symbols_And_Pictographs=Supplemental_Symbols_And_Pictographs ' ++
+    'Super_A\\',
+  'nd_Sub=Superscripts_And_Subscripts Sutton_SignWriting Syloti_Nagri Sym' ++
+    'bols_An\\',
+  'd_Pictographs_Ext_A=Symbols_And_Pictographs_Extended_A Symbols_For_Leg' ++
+    'acy_Com\\',
+  'puting Symbols_For_Legacy_Computing_Sup=Symbols_For_Legacy_Computing_S' ++
+    'uppleme\\',
+  'nt Syriac Syriac_Sup=Syriac_Supplement Tagalog Tagbanwa Tags Tai_Le Ta' ++
+    'i_Tham \\',
+  'Tai_Viet Tai_Xuan_Jing=Tai_Xuan_Jing_Symbols Tai_Yo Takri Tamil Tamil_' ++
+    'Sup=Tam\\',
+  'il_Supplement Tangsa Tangut Tangut_Components Tangut_Components_Sup=Ta' ++
+    'ngut_Co\\',
+  'mponents_Supplement Tangut_Sup=Tangut_Supplement Telugu Thaana Thai Ti' ++
+    'betan T\\',
+  'ifinagh Tirhuta Todhri Tolong_Siki Toto Transport_And_Map=Transport_An' ++
+    'd_Map_S\\',
+  'ymbols Tulu_Tigalari UCAS=Unified_Canadian_Aboriginal_Syllabics=Canadi' ++
+    'an_Syll\\',
+  'abics UCAS_Ext=Unified_Canadian_Aboriginal_Syllabics_Extended UCAS_Ext' ++
+    '_A=Unif\\',
+  'ied_Canadian_Aboriginal_Syllabics_Extended_A Ugaritic Vai Vedic_Ext=Ve' ++
+    'dic_Ext\\',
+  'ensions Vertical_Forms Vithkuqi VS=Variation_Selectors VS_Sup=Variatio' ++
+    'n_Selec\\',
+  'tors_Supplement Wancho Warang_Citi Yezidi Yi_Radicals Yi_Syllables Yij' ++
+    'ing=Yij\\',
+  'ing_Hexagram_Symbols Zanabazar_Square Znamenny_Music=Znamenny_Musical_' ++
+    'Notatio\\',
+  'n;age=Age 1.1=V1_1 2.0=V2_0 2.1=V2_1 3.0=V3_0 3.1=V3_1 3.2=V3_2 4.0=V4' ++
+    '_0 4.1=\\',
+  'V4_1 5.0=V5_0 5.1=V5_1 5.2=V5_2 6.0=V6_0 6.1=V6_1 6.2=V6_2 6.3=V6_3 7.' ++
+    '0=V7_0 \\',
+  '8.0=V8_0 9.0=V9_0 10.0=V10_0 11.0=V11_0 12.0=V12_0 12.1=V12_1 13.0=V13' ++
+    '_0 14.0\\',
+  '=V14_0 15.0=V15_0 15.1=V15_1 16.0=V16_0 17.0=V17_0 18.0=V18_0 NA=Unass' ++
+    'igned;e\\',
+  'a=East_Asian_Width A=Ambiguous F=Fullwidth H=Halfwidth N=Neutral Na=Na' ++
+    'rrow W=\\',
+  'Wide;lb=Line_Break AI=Ambiguous AK=Aksara AL=Alphabetic AP=Aksara_Preb' ++
+    'ase AS=\\',
+  'Aksara_Start B2=Break_Both BA=Break_After BB=Break_Before BK=Mandatory' ++
+    '_Break \\',
+  'CB=Contingent_Break CJ=Conditional_Japanese_Starter CL=Close_Punctuati' ++
+    'on CM=C\\',
+  'ombining_Mark CP=Close_Parenthesis CR=Carriage_Return EB=E_Base EM=E_M' ++
+    'odifier\\',
+  ' EX=Exclamation GL=Glue H2 H3 HH=Unambiguous_Hyphen HL=Hebrew_Letter H' ++
+    'Y=Hyphe\\',
+  'n ID=Ideographic IN=Inseparable=Inseperable IS=Infix_Numeric JL JT JV ' ++
+    'LF=Line\\',
+  '_Feed NL=Next_Line NS=Nonstarter NU=Numeric OP=Open_Punctuation PO=Pos' ++
+    'tfix_Nu\\',
+  'meric PR=Prefix_Numeric QU=Quotation RI=Regional_Indicator SA=Complex_' ++
+    'Context\\',
+  ' SG=Surrogate SP=Space SY=Break_Symbols VF=Virama_Final VI=Virama WJ=W' ++
+    'ord_Joi\\',
+  'ner XX=Unknown ZW=ZWSpace ZWJ;GCB=Grapheme_Cluster_Break CN=Control CR' ++
+    ' EB=E_B\\',
+  'ase EBG=E_Base_GAZ EM=E_Modifier EX=Extend GAZ=Glue_After_Zwj L LF LV ' ++
+    'LVT PP=\\',
+  'Prepend RI=Regional_Indicator SM=SpacingMark T V XX=Other ZWJ;WB=Word_' ++
+    'Break C\\',
+  'R DQ=Double_Quote EB=E_Base EBG=E_Base_GAZ EM=E_Modifier EX=ExtendNumL' ++
+    'et Exte\\',
+  'nd FO=Format GAZ=Glue_After_Zwj HL=Hebrew_Letter KA=Katakana LE=ALette' ++
+    'r LF MB\\',
+  '=MidNumLet ML=MidLetter MN=MidNum NL=Newline NU=Numeric RI=Regional_In' ++
+    'dicator\\',
+  ' SQ=Single_Quote WSegSpace XX=Other ZWJ;SB=Sentence_Break AT=ATerm CL=' ++
+    'Close C\\',
+  'R EX=Extend FO=Format LE=OLetter LF LO=Lower NU=Numeric SC=SContinue S' ++
+    'E=Sep S\\',
+  'P=Sp ST=STerm UP=Upper XX=Other;vo=Vertical_Orientation R=Rotated Tr=T' ++
+    'ransfor\\',
+  'med_Rotated Tu=Transformed_Upright U=Upright;InSC=Indic_Syllabic_Categ' ++
+    'ory Ava\\',
+  'graha Bindu Brahmi_Joining_Number Cantillation_Mark Consonant Consonan' ++
+    't_Dead \\',
+  'Consonant_Final Consonant_Head_Letter Consonant_Initial_Postfixed Cons' ++
+    'onant_K\\',
+  'iller Consonant_Medial Consonant_Placeholder Consonant_Preceding_Repha' ++
+    ' Conson\\',
+  'ant_Prefixed Consonant_Subjoined Consonant_Succeeding_Repha Consonant_' ++
+    'With_St\\',
+  'acker Gemination_Mark Invisible_Stacker Joiner Modifying_Letter Non_Jo' ++
+    'iner Nu\\',
+  'kta Number Number_Joiner Other Pure_Killer Register_Shifter Reordering' ++
+    '_Killer\\',
+  ' Syllable_Modifier Tone_Letter Tone_Mark Virama Visarga Vowel Vowel_De' ++
+    'pendent\\',
+  ' Vowel_Independent;InPC=Indic_Positional_Category Bottom Bottom_And_Le' ++
+    'ft Bott\\',
+  'om_And_Right Left Left_And_Right NA=Not_Applicable Overstruck Right To' ++
+    'p Top_A\\',
+  'nd_Bottom Top_And_Bottom_And_Left Top_And_Bottom_And_Right Top_And_Lef' ++
+    't Top_A\\',
+  'nd_Left_And_Right Top_And_Right Visual_Order_Left\'\'\'',
   '}',
   '',
   '// The general category of each code point that is not unassigned: run' ++
@@ -4786,76 +5064,1108 @@ let source = '\n'.join([
   '1FUd2HJgfTdCN2QtBP2E(a5IJ9BG*6LBv\'\'\'',
   '}',
   '',
-  '// The Bidi_Class of each code point that is not L, as runs.',
-  'let rxBidiTable():Bytes {',
+  '// Each property with values: its default, how many runs it has, and',
+  '// the runs, of the code points whose value is not the default.',
+  'let rxValuedTable():Bytes {',
   '  \'\'\'\\',
-  '08300l00200l00m0020d302200l00m01e02704e00600400601409500405eq5eq3e0530' ++
-    '020p300\\',
-  '400e03703e11e00301e01701500e12e00514en0ev0eO11e7de2de58e1ge0Dfd41e80e5' ++
-    '1e10eDe\\',
-  '0eEc6dI00e21e00700h0Bcd00h00d00h01d00h01d00h02d0Blh05101e0000170000040' ++
-    '0001e0a\\',
-  'd0Bf00kd09100701102000d0D4006d00100e05d01001d00e03d0100950m000d0t00qd0' ++
-    'Cq00ad0\\',
-  'e00Bah08d01h03e02h00d0nh03d00h08d00h02d00h04d0Bah02d03h0Bf001104008d0B' ++
-    '900nd00\\',
-  '10vdBn0d10d47d40d36da1dt0dBq0d43d80dk1de1770720d21dBp0d41d41d22d30du1d' ++
-    '30db1dB\\',
-  'p0d44d11d40dk1dd0785d10dBq0d20d13d80d53db1du0dBt0dc0dB55e00700e50d30dB' ++
-    'n0d12d5\\',
-  '2d13d71db1dk6e20dBq0df1dk1ds1dBp1d43d80dk1dt0dC80d72d10dCq0d26d40777dD' ++
-    '20d28db\\',
-  '6dC91dr0d10d10d03eBjdd14d11d5ad1B3d90dD63d15d11d21dp1d42dg3dd0d21d60df' ++
-    '0dVv2dB\\',
-  'g9eD60eTv0mq1eDl2dt1du1du1dC01d16d80d2ad70710di9e6ae02d00300dDl1dB20dD' ++
-    'm2d41d9\\',
-  '0d62d40e31eEoB1en1d20dBq0d16d10d10d27d69d20dBgC0df3dBg0d13dBh8dc1dB03d' ++
-    '21d12dB\\',
-  'o0d11d30d12dBq7d21dEo2d1cd16d40d60d31dG6BvdNt0e12eb2ed2ed2ed1e1am02310' ++
-    'h0ne00m\\',
-  '00200a00i00f00c00k0040470ee0040pe00m05300b00j00800g05300535501602e1950' ++
-    '1603egB\\',
-  'f70B0df1e13e11ea0e12e55e10e10e10e407b1e44e53e2feB92e4E1e0060070J1eC5pe' ++
-    '1Ejemae\\',
-  'lB7e0j5CeO1e1KieI0Tje2E9eH55e42d76eDv0dD0vd0Cte23espe1CoecGleqfe00m03e' ++
-    '3oe93d2\\',
-  '0e51e52eCp1d01e30eCq0eG4B5e90eBd1eBhfes2eBieec3eF73eD31ev0eGO0BveVUgBm' ++
-    'eK62eCv\\',
-  '3d00e09d01eu1dCg1deB1eD60eDp0d30d40dp1d13e00db17Bq3eCc1dqhdd0dB67dpadB' ++
-    'e2dBg0d\\',
-  '23d21dB70dC35d21d21dc0d80dBf0dBj0d12d21d51d10dBa1d80dDj1eDp0d20d40dTZf' ++
-    '0h00d09\\',
-  'h0060B5h0Di00fe0La00he0Bv001e0Bl007e0v30c002e0fd09e6fd0ve00400e00410e0' ++
-    '0408e00\\',
-  '701e01602e10e01700e4Ee000311e02704e00600400601409500405eq5eqaeDq1702e0' ++
-    '1716e18\\',
-  '304e013I10eBuCce3ce30eCs0dH20d0q5Dq4dBE5Iuh00e0H0h02d00h01d04h03d0B7h0' ++
-    '2d03h00\\',
-  'd0F4h01d0Chh06e0Nvh0B3003d0700910500910uh04d00e0Hgh0u10Bbh01d0ih0a004d' ++
-    '08e0m00\\',
-  'fd0Bfh0l00ad0u00hh03d0Dph10dBmedbjea0d21da2dBh3d21d70dBt2dB44d17dBu0dc' ++
-    '1dBk8da\\',
-  '3d20dCv2d20d11d60d20dEt0d37dl1dBp1d30dB56d34dC65dd0d10d10de1dCl7d22d10' ++
-    'dn0dCk5\\',
-  'd10d41d11dHe3d61d11dr1dCl7d20d11dvceBu0d10d25d10dD50d10d23d14dI38d11dI' ++
-    '01d10d4\\',
-  '0dEg3d21d40dB05d21dB85d23d80d95d22dBecd11dG60d12d10dG96d15dCkld26d11d1' ++
-    '1dDq5d3\\',
-  '0d11d16d10dC81d30d10dCo0dI21db1dBk4d50d10dn0dDq7e0370geFCe0d6edLG8bd32' ++
-    'dCO04dB\\',
-  'r6dBAo0dBv3dCf0e10dTFo1d133D(sGleq9502e3Nje6me12e8B0e2Bdd2mdP01dBu2d97' ++
-    '307d26d\\',
-  'u3dBr1elC1e02d00el1dF3Cme)a0ep0ev0ep0ev0ep0ev0ep0ev0ep0eaBh5Q0Bmd4Bhd8' ++
-    '0de0dm4\\',
-  'd1edCgseBH36d1gd26d11d14dD40dF06dLn0dBt3df07Pc3dHu1dHj0d20d71d50dIaGfh' ++
-    '06d0Dch\\',
-  '06d0Z4h0Cf00Bvh0Cf00Ffh0Hf001e0d00Hvh0Bbe4D3ecee2ee1ee1B4eaa504ev0eBq5' ++
-    'eBt0eFi\\',
-  '5eEq,pe2ge3ce3Gpe10e4be4re4Bne89e6B7e8te2be41ee8eB7Kne8de2ce3C6e10e3he' ++
-    '1ce3be5\\',
-  'Eie1Cre09500eBA313B--u13B--u13B--u13B--u13B--u13B--u13B--u13B--u13B--u' ++
-    '13B--u1\\',
-  '3B--u13B--uI130Hfd0DQf3B)-u13B--u13B--u13\'\'\'',
+  '9Xu08300l00200l00m0020d302200l00m01e02704e00600400601409500405eq5eq3e0' ++
+    '530020p\\',
+  '300400e03703e11e00301e01701500e12e00514en0ev0eO11e7de2de58e1ge0Dfd41e8' ++
+    '0e51e10\\',
+  'eDe0eEc6dI00e21e00700h0Bcd00h00d00h01d00h01d00h02d0Blh05101e0000170000' ++
+    '0400001\\',
+  'e0ad0Bf00kd09100701102000d0D4006d00100e05d01001d00e03d0100950m000d0t00' ++
+    'qd0Cq00\\',
+  'ad0e00Bah08d01h03e02h00d0nh03d00h08d00h02d00h04d0Bah02d03h0Bf001104008' ++
+    'd0B900n\\',
+  'd0010vdBn0d10d47d40d36da1dt0dBq0d43d80dk1de1770720d21dBp0d41d41d22d30d' ++
+    'u1d30db\\',
+  '1dBp0d44d11d40dk1dd0785d10dBq0d20d13d80d53db1du0dBt0dc0dB55e00700e50d3' ++
+    '0dBn0d1\\',
+  '2d52d13d71db1dk6e20dBq0df1dk1ds1dBp1d43d80dk1dt0dC80d72d10dCq0d26d4077' ++
+    '7dD20d2\\',
+  '8db6dC91dr0d10d10d03eBjdd14d11d5ad1B3d90dD63d15d11d21dp1d42dg3dd0d21d6' ++
+    '0df0dVv\\',
+  '2dBg9eD60eTv0mq1eDl2dt1du1du1dC01d16d80d2ad70710di9e6ae02d00300dDl1dB2' ++
+    '0dDm2d4\\',
+  '1d90d62d40e31eEoB1en1d20dBq0d16d10d10d27d69d20dBgC0df3dBg0d13dBh8dc1dB' ++
+    '03d21d1\\',
+  '2dBo0d11d30d12dBq7d21dEo2d1cd16d40d60d31dG6BvdNt0e12eb2ed2ed2ed1e1am02' ++
+    '310h0ne\\',
+  '00m00200a00i00f00c00k0040470ee0040pe00m05300b00j00800g05300535501602e1' ++
+    '9501603\\',
+  'egBf70B0df1e13e11ea0e12e55e10e10e10e407b1e44e53e2feB92e4E1e0060070J1eC' ++
+    '5pe1Eje\\',
+  'maelB7e0j5CeO1e1KieI0Tje2E9eH55e42d76eDv0dD0vd0Cte23espe1CoecGleqfe00m' ++
+    '03e3oe9\\',
+  '3d20e51e52eCp1d01e30eCq0eG4B5e90eBd1eBhfes2eBieec3eF73eD31ev0eGO0BveVU' ++
+    'gBmeK62\\',
+  'eCv3d00e09d01eu1dCg1deB1eD60eDp0d30d40dp1d13e00db17Bq3eCc1dqhdd0dB67dp' ++
+    'adBe2dB\\',
+  'g0d23d21dB70dC35d21d21dc0d80dBf0dBj0d12d21d51d10dBa1d80dDj1eDp0d20d40d' ++
+    'TZf0h00\\',
+  'd09h0060B5h0Di00fe0La00he0Bv001e0Bl007e0v30c002e0fd09e6fd0ve00400e0041' ++
+    '0e00408\\',
+  'e00701e01602e10e01700e4Ee000311e02704e00600400601409500405eq5eqaeDq170' ++
+    '2e01716\\',
+  'e18304e013I10eBuCce3ce30eCs0dH20d0q5Dq4dBE5Iuh00e0H0h02d00h01d04h03d0B' ++
+    '7h02d03\\',
+  'h00d0F4h01d0Chh06e0Nvh0B3003d0700910500910uh04d00e0Hgh0u10Bbh01d0ih0a0' ++
+    '04d08e0\\',
+  'm00fd0Bfh0l00ad0u00hh03d0Dph10dBmedbjea0d21da2dBh3d21d70dBt2dB44d17dBu' ++
+    '0dc1dBk\\',
+  '8da3d20dCv2d20d11d60d20dEt0d37dl1dBp1d30dB56d34dC65dd0d10d10de1dCl7d22' ++
+    'd10dn0d\\',
+  'Ck5d10d41d11dHe3d61d11dr1dCl7d20d11dvceBu0d10d25d10dD50d10d23d14dI38d1' ++
+    '1dI01d1\\',
+  '0d40dEg3d21d40dB05d21dB85d23d80d95d22dBecd11dG60d12d10dG96d15dCkld26d1' ++
+    '1d11dDq\\',
+  '5d30d11d16d10dC81d30d10dCo0dI21db1dBk4d50d10dn0dDq7e0370geFCe0d6edLG8b' ++
+    'd32dCO0\\',
+  '4dBr6dBAo0dBv3dCf0e10dTFo1d133D(sGleq9502e3Nje6me12e8B0e2Bdd2mdP01dBu2' ++
+    'd97307d\\',
+  '26du3dBr1elC1e02d00el1dF3Cme)a0ep0ev0ep0ev0ep0ev0ep0ev0ep0eaBh5Q0Bmd4B' ++
+    'hd80de0\\',
+  'dm4d1edCgseBH36d1gd26d11d14dD40dF06dLn0dBt3df07Pc3dHu1dHj0d20d71d50dIa' ++
+    'Gfh06d0\\',
+  'Dch06d0Z4h0Cf00Bvh0Cf00Ffh0Hf001e0d00Hvh0Bbe4D3ecee2ee1ee1B4eaa504ev0e' ++
+    'Bq5eBt0\\',
+  'eFi5eEq,pe2ge3ce3Gpe10e4be4re4Bne89e6B7e8te2be41ee8eB7Kne8de2ce3C6e10e' ++
+    '3he1ce3\\',
+  'be5Eie1Cre09500eBA313B--u13B--u13B--u13B--u13B--u13B--u13B--u13B--u13B' ++
+    '--u13B-\\',
+  '-u13B--u13B--uI130Hfd0DQf3B)-u13B--u13B--u13H9L10Dvk0DvFb0DvFc0GfFe0Cv' ++
+    'Eg0CfGq\\',
+  '0DfCm0EfDp0HvCc0BfCh0Cvi0DfE50Hv90CfJj0Bfg0BvK60BvHc0BvIh0vG30fJk0Bfb0' ++
+    'Cva0DvC\\',
+  'j0Dvr0DvDt0DvDr0DvHt0DvJu0DvK50DvEu0DvG20DvIq0DvK70DvFa0HvK80EvH20CvDi' ++
+    '0HvEh0L\\',
+  'vDa0vDe0CvBc0TvKg0vHh0CvIg0vJl0vE30vB60vJm0DvF50FfGs0CfKh0CfFm0BfJo0Cv' ++
+    'Ha0vF60\\',
+  'vB50EfJp0CfCn0Dvm0BvJ20Bvq0CfFk0BfHi0fCf0BfDj0fJ30BfKl0DvI80BvI90BvCp0' ++
+    'HvFd0Hv\\',
+  'Dq0DfId0BfJd0BfC90BfCo0CfFl0BvHd0Dfj0HvG80HvGo0BvC30vHg0EvD60DvB20vv0C' ++
+    'vDg0HvG\\',
+  'm0FvCq0BfGj0fJ50HvB40DvJ60DvGk0HvJ80HvGh0CvDl0vFf0DvC40BfDk0CfK90CvDb0' ++
+    'vCd0DvJ\\',
+  'b0DvBv0GvEtgfE90BvC10CvE80CvEv0BfB00CvC20fEs0vB10BfC00fF00HvD80HvBh0GN' ++
+    'vBl0BvK\\',
+  'v0UPvBg0BEfKu0BvKt0BfFq0JvKk0CvCe0Cvn0vGr0GvFg0BfJf0fEc0BvI50CvIi0vCk0' ++
+    'BfF20Bf\\',
+  'Ie0vEi0CvEk0vH40CvBb0vH30CvJq0vGc0BfDc0BvFh0CfBd0BvGb0K+fE10CfEj0)vE70' ++
+    'DvE60-v\\',
+  'Fs0GHvIc0PvBj0Cf40Vfe0fKo0fKm0fE00vBi0vIs0Eff0HfDv0fJ10DvFp0DvFo0Bv10C' ++
+    'f70Bv80\\',
+  'BfI6E0vFt0BvB80vC50BfHl0vDn0BfHn0vKj0BvHoB0CfCi0BfIm0BfI00CfHv0BfD30Bv' ++
+    'B90CfKn\\',
+  '0BvKb0LvFn0BvFiC0BvCa0vEb0vI30BfH6BgvE40vI70vFu0vIpB0vGf0CvGe0CvF30vHq' ++
+    '0vHmB0B\\',
+  'vG40Bvl0vEf0vEe0BfIbCgCfHrBgDvHk0BvE20CfDfGgvIf0BvKs0Bvc0BfHp0BvIu0BvH' ++
+    's0BfBf0\\',
+  'vD40DvB30CfEn0BfIv0CfBa0BfFv0CvIk0vIr0CfF7BgBfGv0CfF80DvDo0DvKf0DvHb0C' ++
+    'vKaF0Dv\\',
+  'Io0CvGp0vGt0CfJt0BfH50Cf2FgCfCsCgCvKr0CvCrC0CvH80CfL00CvJ00fKi0BvI40Cv' ++
+    'Cl0vIlC\\',
+  '0BvJ40Dfu0CfG5C0CvG60CfDs0BvKc0fsH0vG10CvF1CgfFr0BvJv0-vC70DvC80GfCv0J' ++
+    'vhCI0Df\\',
+  'Cb0BBfD10BfD00D*vD20Tv5GU0BvDuBW0Rvo0BfGu0CvK00Bfp0EfI2NgBvF9G0CvGa0Bv' ++
+    'tB0EvGg\\',
+  'C0vEa0F-vK10XvK20PvF40DvK40DvK30*vEl0BvEmHQgfEq0HvEr0BfEp0BvIt0MfHeCI0' ++
+    'EvCu0fI\\',
+  'nD(gVvJi0BvGn0GfL1BgHvB70HvH00Cf60BvH1BgvEo0vG90CvJr0vC6E0-vG70VfJeCgH' ++
+    'vGiY0Hv\\',
+  'Fj0BfDm0CvCgDgCfHfK0BfKd0BvKqOgBfH7GgBfHjG0BvJsH0vDd0GvGdB0Cv0YgCfEdC0' ++
+    'CfI1FgH\\',
+  'vdI0BfG00DfCt0CvIa0HvD70HvD90XvGl0CfD50BfHu0DvKe0Dv30DvDh0HvJ70HvJc0Df' ++
+    'Be0EfJg\\',
+  '0HvJhBA0BJWvBmB0EBvBn0GvBo0FUfBp0HJvBq0TfBtCN0QvBkBP0E(fBr0ECvBs0EGfBu' ++
+    'BG*0LBv\\',
+  'IjUA,0DvJnE0HfKpB-QgB--vJ90B--vJatBZf0Pl00330t00730050060h30260a70d80C' ++
+    'o004301\\',
+  '60Be00030900430g60C500830050760470260100030c503901001920002800000f4601' ++
+    '001j01B\\',
+  'b00090600030150000030000030000030000030h00140050460370030b00030C100030' ++
+    'b00030B\\',
+  '800090130150330Bk00150100150100150080r00130700170100580f50380f901a01b0' ++
+    '7f1B501\\',
+  '0s06000j0B6000j00000301s01f00c1g10070c109000808000102701s6q040j040b360' ++
+    '0c00f04\\',
+  '900700008604900000e00n00700000b0p00490i002302605700b0d00150C7001304000' ++
+    '30e0003\\',
+  '0t00160900430060d31t30260q32260t70h90Bg3005eBq822j0Bda2ea1rb20b1ai5un0' ++
+    '0r01n50\\',
+  'q07n00c00f0ac05f01g00n07h09m0an00j0eh00g0qc00f00a0200060Bk001b0h000a00' ++
+    'b04000a\\',
+  '01b0o001904b00f01a01800701800f0201702102l01601003302000060602102200078' ++
+    '0041014\\',
+  '02k000a01i00j2060000061504102l01601101101102001404102203097301007e0009' ++
+    '00ja201\\',
+  '600060001201l0160110140290120120200f0002629000c00670g05i1201702102l016' ++
+    '0110106\\',
+  '03027000921022051s00m0104101200192a000605ba101503201303101001103103203' ++
+    '7000702\\',
+  '0440320130209600e070b007650f02000j0701201m019000f04020n009060120130710' ++
+    '11900g1\\',
+  '0r00n21001929070k07900h00f01000j0701201m019014021606012013071050r00n00' ++
+    '0110018\\',
+  '29011800oc0i00f01000m0701201m000b0f000b01i00905000912013000b00h42h0000' ++
+    '6h00g01\\',
+  '001929005902h06910m0131h33n318310326330345310317369f223cBp04s0B5101001' ++
+    '0k01000\\',
+  'k00010k00005k03000k06000k02010010001k01000k0c000k02024010015000o190210' ++
+    '01cB0C7\\',
+  '11B010030194q103b0510030011k10230610030010231e310900301702903a01bB5B13' ++
+    '0090430\\',
+  '090130090630290330590p30Bv903a0190B5010c50c2B6001501700000702c0Cp004a0' ++
+    'C3004a0\\',
+  'Ch005a0630070Bu30070031332631031332B630070031332u300700313326310313326' ++
+    '3007063\\',
+  '1m30070u30070031332630070B630070i321b0170r33p76Ck300g25g20a0Tl308a0s33' ++
+    'Cg307f7\\',
+  'c500n06500n90n0m59j5cc5125115cCs30062936966e300n0936Cn300j7B930095C5aa' ++
+    's601f1b\\',
+  '64b64063B96246bB9701a4p769700a3170v60r72170Bua1sa2aa69a6da2ef01m0dn0er' ++
+    '01s0br0\\',
+  '4sfCb800n11q0Bc801n00q0Ba902c0b905c0Bjb83b0Bn93e93Bi908h01q5Baj22j07c8' ++
+    'B2a03c0\\',
+  '0i01f00k5Db60Cn70680r90ef03i00n00h00b00a0180Eq00010390Cp00590l02502B50' ++
+    '2502701\\',
+  '001001001u02Bk01e01d02501i02201801Be00030m0005053045016017005067045009' ++
+    '13e0600\\',
+  '052q000s04707b02s0a000100202301503702a00b00d02f00g00i00n00r02sbh001306' ++
+    '5007038\\',
+  '009fBo00130060070e500701800902a0Bf000300803900a01g4Cq00830b50Hh00d5000' ++
+    '0030Do0\\',
+  '0030050t30Bj50160a70b800a0ab06f03h00i0B4001302qma0lEa00j50060El00950Cf' ++
+    '0073075\\',
+  '0j00160150070030Cl00130b50170950760a700901a0160f700809902a03909a00b0ia' ++
+    '00b00a0\\',
+  '3b0na00f03000b03001b0r000b0B2000b00000b03002b00000a06001b0600d50u002b0' ++
+    'n000b0d\\',
+  '000b06703800c00900c01b0r50390f50Hv30Pv50d60570680490380B8902f04904a0pf' ++
+    '2vf00r0\\',
+  '0m0B1f02j0bf00k07f00i0oj03g0ej00k0Be700n0Be700n0c802900a02903805901a0D' ++
+    'a706a01\\',
+  'c5Bc710c50c2Bl701c70700be0b0m79671671671671671671671671v90n70390170i90' ++
+    '0a09c06\\',
+  'f01h04i04j00k02m0an23ssp31Co3cGl3qb303p0Bn00230250030001Cj00152500150C' ++
+    't00055B\\',
+  '7000900i00j1Ct01f00n302b04m0f70j901q90p0f50s00161B300ba0060e50r0016007' ++
+    '0Bh00e5\\',
+  '0b00360Be000l0Dm00360D200160u00060GNl309m0Bv60UN500l707907a00c08g0ki04' ++
+    'j0cm02n\\',
+  '0BEc33h30150f30050b30050230050039Bfa0Jb9kv901b0h907c0r905f00g00c0Cna8m' ++
+    '7038049\\',
+  '0180Da901b00g01b01c0bf09b00c02f00h00j01f05g01j05k01n04k03m02q01r01n00r' ++
+    '00n00r0\\',
+  '4n02q00s40se0r02n01m00f01c00b0490Bb700m39a6Bn88C4900h8b96ra01g01j0Cj9b' ++
+    '090sa3C\\',
+  'da1aa41a0uf1Bm99d92992390ra03f0C2ao4a0mca5b25b25b96b16b1Bff03g01f01k03' ++
+    'm01s2Cf\\',
+  'g0Bda29a6K+31cma4Bga4B-v10GRd001c0Bq502a2D97B660c405030o01401001101101' ++
+    'Db00fb0\\',
+  '0n0fr0Lc00fn0Bv001r0Bl006r00n0v40b000500601n0f509763002906f01g0k001501' ++
+    '60901i0\\',
+  '1304200050001E602001Ct00150Ct0350250250220360160a230020200b61p61i61161' ++
+    'e62d6B2\\',
+  'Dq65264Bc63860Ca701f01h1b900m30fBfBd9E2s93Bg9frf4u400f03492i0q45Baf5t6' ++
+    '1060B37\\',
+  '4d7BaB540160B540Cf62966B3h4B3h4B7f8Bjfb0f0an1en16n11n1an1en16n11n3Bjqc' ++
+    'Jmf9lfa\\',
+  '7fo5n1B9n18n04sC0562061Bb61163062060la18a0Buf88fBgig11g54g0p801a3080p9' ++
+    '5090prB\\',
+  '6Bnc41g01c0fg2Bdg0371175771271q701j22748700j7877va0vfB0B6f4bf9Bla3sa2q' ++
+    'a57a0hf\\',
+  '73fc6fCgC8aBnBigdBig75g0B7j89j6B5q3sq81qGgua1B9m12m21mg2q02r16s08r0ls1' ++
+    '9s01r00\\',
+  'q02o0B7j8B9jmpnB6rmkmk9Cdb4tb05n90f0C1a00na0j2oc79c6Bkc1dc02j00m8B6f9C' ++
+    '8c03g00\\',
+  'f01m09c00f04g1jfbhf1Baf00h02oBu6g10g13g1eg1ag6Bqf59f60g02f17f21f2lf16f' ++
+    '11f14f1\\',
+  '0j08f21f22f20g60f56f26f34fb9q10q20q1B5q19q10q20q13q19q11q81qtCph00m00h' ++
+    '10h00j0\\',
+  '0k01muC7f89fF6Blf2hf0jgB2C4fb9f6chjBnc00k00n69c6jqspg00j2eg4fg06nFpBrj' ++
+    'D4Cifc0\\',
+  'f06m20m27m11m1tm11m2bm99mC67k2Bdk2akrC7i8Bji01k0mi00j04idfn0Bof79o00sC' ++
+    'l7rCoB1\\',
+  'qe9q68h1Bch1dhash3vh2lh1dhC96i11i1Bbi30i11i18i89i65j11j1B4j11j15j79j6B' ++
+    'br49r61\\',
+  'sHeoj7go1B8o3ro00qCl0mfBhkd0k0)e80B9f00gD6D280bf00s03800f0as0G3gcJmsCI' ++
+    '9D2ndBB\\',
+  'ea00o08k0soaD*qq5S6gGVpBpqBW6Rob7uf19f41f0Cen19n6tf25faC5fa9f16f1kf5if' ++
+    'NgBpqG6\\',
+  'Cqj5or2orBcC4c05k40k0Bec08k7gcC00h00i01k00mb1m04r9F-ch04j05k07r0Xih0P2' ++
+    'm04sB40\\',
+  'q08m0lr01sCvDird*hseBisHQt3n16n11n11b0Isi03n05s90ot2k20oe3k00s7MbiCI4D' ++
+    'af5cf38\\',
+  'f79f27fD(sHpq02r3Njq6mr12s82s0gr0cs2Bdn2mn9DjnBsHl4aB6401s0090Fj40ag01' ++
+    'n0ks0C5\\',
+  '7aBhsBujocjjcCm69h806jE7Ck41C641142042142341b41041340060141C0413427416' ++
+    '41r4134\\',
+  '1441043641Kh401700s1J140182Bh40Ubgf4g1egCgss-3un05s05o0Cmse6sBmBis06h1' ++
+    'gh26h11\\',
+  'h14h5BtoB10oDgBck3dk29k41kK0unhBpk50kOgB9oGmBaq40qG0ur1lr81rH06n13n11n' ++
+    '1en1G4f\\',
+  '2ffB9Cah00k49h41hYhC3jCcBskG23c1qc11c10c20c19c13c10c10c60c40c10c10c12c' ++
+    '11c10c2\\',
+  '0c10c10c10c10c11c10c23c16c13c13c10c19c1gc52c14c1gcBk1cIeBb94D39ceb2db0' ++
+    '0f1eb1e\\',
+  'b0lfaaa01f02m0ua00j00b00a0ab00a00b00a01b00a02b00a02b04a07b00a06b00a09b' ++
+    '01c00k0\\',
+  '2m08b00a00b01a01b00a09b03a01b00a09b0hh00m00sBnpb00a01bdB1a08b00h48a71b' ++
+    'e5iEqB0\\',
+  'b0bf02g05b00f0C5b00f01g0jb0bf0B4b00f04b03f04g0bf0gb06f07g0Bub00f00b00f' ++
+    '0Flb00f\\',
+  '03b01f00g0Btb01f03c06f04g0nb0hf00h0B8f00h0Clf04b00c0fb00c02b00c00b00c0' ++
+    '0b00c00\\',
+  'b00c02b00c05b01c03b00c00b01c03b00c0bb01f01g0ab0Bff0C5b09f00g01h01i00k0' ++
+    '1m00r00\\',
+  's20o02n0cf33f02h01i00j00k01m3Djb02o03r04o0Ckf03j00o01s4bk40n0es0bf4Bnf' ++
+    '89f6B7f\\',
+  '8tf21m09q41qe8rB7bi00m02k08g05h00i07h07i00h01i0bh00k0bh00i02j0eh0ci04j' ++
+    '00k00m0\\',
+  '3j01m00n00j00k03j04g0ch05i0aj01m05k02m01k09j05k00g01j07k00m00n02k0mi0o' ++
+    'j0Cjk03\\',
+  'r8dj23k00m02o02k01n32k03m01o00q00r02s00r00q05k0im03n02o06m03n02o00q00o' ++
+    '02m02n0\\',
+  '0q10r30s00r01o06m02n01o00q00s10q07n00o00q00r00s30r06n01o01s5Eim1Bmm0B4' ++
+    'q09m00r\\',
+  'BA3110BJWm406m01nB0EBka03n00o05r0Gtb00s1FU1g0br2HJgifTdpCN2Qt4BP0110E(' ++
+    'am5ECvo\\',
+  '0EG9rBG*6LBvs+u11B--u11B--u11B--u11B--u11B--u11B--u11B--u11B--u11B--u1' ++
+    '1B--u11\\',
+  '104uCv4E0Hf6B-QeEAA113K1B0Cu4B2000140000140101001040100040401401306009' ++
+    '0061053\\',
+  '0400120110200110330100100200f00100700a10300520400630100330100410i10300' ++
+    'D200100\\',
+  '100100100100100100Dk00f00D200200120100200730100100B0Df0B1g01607g0160Bn' ++
+    '00eBv01\\',
+  '00DFeCv5DVg00230110210220130800110100500200Bl00a00130B402200Cm00100300' ++
+    '900200a\\',
+  '10300400B7106301b0490f00690u10o00100i00o001103102003001003004002302001' ++
+    '0015010\\',
+  '0530410a00300500d10230210210i10210d00300b00p00Ci00715d15Fu35305205DcE9' ++
+    '01D004B\\',
+  '30cf0230a10160810210410210420200230g30900d15610200410415600100h7580010' ++
+    '05b5c10\\',
+  '120130110100f05a55305a10105815h150004150700050400050c01004100050600150' ++
+    '0000503\\',
+  '0005010005010505415s05k00e05105425105u90l25o05e05B674Mn14Mk15Bj0540503' ++
+    '0Z6p51C\\',
+  'o5cGl5qf50010Bt52Cl52D655Ba51Ct51Cl59Bf51B750700*Rs53Bm5BEps5U3K+35CCs' ++
+    'GHv00Pv\\',
+  '5Y0f0095mB251i5135ElCv10Ct2352252252222361162e00)-245b659HGq5B4B15CvDi' ++
+    '5d*h5eB\\',
+  'i5HQt351651151J85905t25205e457Mb5IA4Cm59m5HEd05Ga05Bga05t02Bp06t000501' ++
+    '00950h0\\',
+  '105Ch25dBb5485715e55EqB05c851C551l5cBa5445cg53053C651051Fq52Bu5d351n5i' ++
+    '05q15d0\\',
+  '5CmCk5BgC55605325245235b15785Gt055b5405IrBe51951Fo5Dgc53C651053h51c53b' ++
+    '5BI5B--\\',
+  't52B--t5UAI2Hf0B-QgB--t02B--t0BeC*008c00600u01800e0hc00B900h00B500200B' ++
+    '400B300\\',
+  '200B500B200d00200B400q00n00q00Ba09B101q02200h0q200B200B400d0s200B20060' ++
+    '0b00205\\',
+  'c00v0pc00i00B200B302B400201000200000B500200l01200B300B401000700200000q' ++
+    '02000B5\\',
+  '02000B20m20000u20000Oe20000070200070000120000620300020000020070v20Crc0' ++
+    '6i0cc07\\',
+  '223200q00242200q0221021j21Gv206c0F521B521Bg200q00l03200B41Bcc00l00c002' ++
+    '01c0020\\',
+  '1c00h02c6qm43m012b5B102202B301q0120ac00h00c02h0Ba20kc09B100B301B102200' ++
+    'c0D2200\\',
+  'h00206c00B100205c01201c00203c01209B10j211200c0t20qc2Co20ac002e9B10B020' ++
+    '8c03200\\',
+  'q00h00220c01B40l203c00208c00202c00204c2e21o202c2021a25v201B158c0B920nc' ++
+    '00B10B0\\',
+  'c0Bl202c0020hc00206c09201c01609B10g202c1722122l216210233220c00206c21c2' ++
+    '2c00280\\',
+  'c41212201c29B101201B304200B300200B401200c22c1524122l216211211211220c14' ++
+    'c41c22c\\',
+  '30c73210279B101c02200c002a2c1821221l216211214220c00207c12c12c202f1201c' ++
+    '29B1002\\',
+  '00B470205c12c1722122l216211214220c00206c21c22c54c41212201c29B1072a0c00' ++
+    '2152322\\',
+  '1323121021123123223b244c32c13c20260ce9B108200B400254c0721221m21f220c00' ++
+    '206c12c\\',
+  '13c71c12211221201c29B170708202c0070721221m219214220c00206c12c13c71c522' ++
+    '11201c2\\',
+  '9B111200cc3c0821221B8201c00206c12c13c01242200c09201c29B108200B305212c1' ++
+    'h23n218\\',
+  '210226230c45c10c17c69B121c002cBpB740B40eB700209B1016B51B710B714B71nB71' ++
+    '0B71mB7\\',
+  '24B710B716B719B123B7B00203700201700i01700600i04h00i00200h02201c05209B1' ++
+    '0920060\\',
+  '0c00200c00200c00B200b00B200b01c0721B324dc00604c00601c0420ac1B3c1160520' ++
+    '0c05211\\',
+  '201700600704201iB5BvB709B10160320BvB709B105B70B521025022Bf20Cvr0C7t0Cn' ++
+    's0C8213\\',
+  '22621021322B821322B021322621021322e21Bo21322C2222c0020060q23p26Cl22522' ++
+    '0l0Tu20\\',
+  '060p200B200b3Ca20260a27h203c9i202c0169h201ccc212211ccCjB701600B000B700' ++
+    '6002006\\',
+  '00B401B729B169261201h01600700201h00202c00i00c09B16Co274201c0B1200c0025' ++
+    'C52au21\\',
+  'bc4bc40231h09B10tB724B7bBbB74pB76aB131B70Bm204c2120BuB71sB720c09B169B1' ++
+    '6dB72Bq\\',
+  'c00i04cf4c0Be10fc00Bc07111609401600o03609o08c08o02602c0t20cc01209B1052' ++
+    '0B540bc\\',
+  '01Bb8B720jc34609B132209B10B320160a25Ba22a282c0020kc03200c05200c01202c0' ++
+    '025Fv20\\',
+  'cc00i0Bdc00i02c0Il22522B522522721021021021u22Bk21e21d22521i22221620070' ++
+    '0216600\\',
+  'i02600Bf00c00Bg01c00l00i01600501000201B500B202B500B200B501001202p00601' ++
+    '804c00i\\',
+  '07B300201B500001B005200q00B200b02B00b200600B303600202600Bd03219c012200' ++
+    '07200B2\\',
+  '00b00000203007200B200b0070f206B400B30dB400B303B400B301B400B300B400B30e' ++
+    'B40B0cf\\',
+  '2200B300200002200B308200001200B40920100720000B320e00020b00320900e20000' ++
+    '124900B\\',
+  'n20000020000Ba200000201002201001200002200000200001B4002000032000012030' ++
+    '0120000\\',
+  '020000020500020000420300320100920000220000420000c201001203001201001201' ++
+    '00h2010\\',
+  '0120100c20000220000a20000o20000Be200p0n200B200b00B200b05200006201o0c20' ++
+    '0B200b0\\',
+  'G4203o0Bl2ma2lEu00020Cb00320B400a20f0012030092010002060072010012010032' ++
+    '0100120\\',
+  '100320200120000120300f20300820000f203o00201001200003201003201o01000o00' ++
+    '202o00f\\',
+  '01o0o202o0320000020000s201000202000200000o0100020100020000e200o0t20100' ++
+    's20bo03\\',
+  '000o00202o00001o02001o01000o01002o00200003201000o05004o00001o00f00o010' ++
+    '07o0220\\',
+  '1o03f0C8200002205B500201h00o02200B200b00B200b00B200b00B200b00B200b00B2' ++
+    '00b00B2\\',
+  '00b0t00Bg200B200b0u200B200b00B200b00B200b00B200b00B200b0f20060M1200B20' ++
+    '0b00B20\\',
+  '0b00B200b00B200b00B200b00B200b00B200b00B200b00B200b00B200b00B200b0Bu20' ++
+    '0B200b0\\',
+  '0B200b0v200B200b0Km20400p22Lo202c01250h02600200h0060B521025022Bn270200' ++
+    '6e0c0m2\\',
+  '9621621621621621621621621vc0dB507600200l00B200601201B501201B500B200b00' ++
+    'B200b00\\',
+  'B200b00B200b03600h00201600201604201502600200l00600B2076002006002016022' ++
+    '01h00B2\\',
+  '00d00B200d00B200d00B200d00l21h00B200bspo1CoocGloqfo00601b01o00B001o00B' ++
+    '200b00B\\',
+  '200b00B200b00B200b00B200b01o00B200b00B200b00B200b00B200b00B000B201b09o' ++
+    '05c04o0\\',
+  '0c04o01B002o10a00o00a00o00a00o00a00o00a0oo00a0uo00a00o00a00o00a05o00a0' ++
+    '5o01a21\\',
+  'c03B000o00B000a00o00a00o00a00o00a00o00a0oo00a0uo00a00o00a00o00a05o00a0' ++
+    '5o01a03\\',
+  'o00B000a01B000o5Bao1Cto1Clo90o0fa0uo1B7o0700G)fo0Bv20UQko00B00BDmo3Bmo' ++
+    '9Bd2016\\',
+  '0Ic200600h0060f209B1012kBe203c00209c0v201c0Cf201c0020468Gt2402eg200c02' ++
+    '200c032\\',
+  '00c0m204c03200c37200B30026Bj201701h81c0Bh20hc81609B16hc09200701200c09B' ++
+    '10r207c\\',
+  '0160m20ccb020sr33c0Be10cc00Bc05o02603o10609441o0fB709B104B71B840dc9260' ++
+    '0c07601\\',
+  'c29420o0260D2B7o4B70a204c01602201ca522522529621621Bt22Di207c00601c29B1' ++
+    '60j0qk0\\',
+  '0j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0q' ++
+    'k00j0qk\\',
+  '00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0' ++
+    'qk00j0q\\',
+  'k00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j' ++
+    '0qk00j0\\',
+  'qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00' ++
+    'j0qk00j\\',
+  '0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk0' ++
+    '0j0qk00\\',
+  'j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk' ++
+    '00j0qk0\\',
+  '0j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0q' ++
+    'k00j0qk\\',
+  '00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0' ++
+    'qk00j0q\\',
+  'k00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j' ++
+    '0qk00j0\\',
+  'qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00' ++
+    'j0qk00j\\',
+  '0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk0' ++
+    '0j0qk00\\',
+  'j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk' ++
+    '00j0qk0\\',
+  '0j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0q' ++
+    'k00j0qk\\',
+  '00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0' ++
+    'qk00j0q\\',
+  'k00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j' ++
+    '0qk00j0\\',
+  'qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00' ++
+    'j0qk00j\\',
+  '0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk0' ++
+    '0j0qk00\\',
+  'j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk' ++
+    '00j0qk0\\',
+  '0j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0q' ++
+    'k00j0qk\\',
+  '00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0' ++
+    'qk00j0q\\',
+  'k00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j' ++
+    '0qk00j0\\',
+  'qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00' ++
+    'j0qk00j\\',
+  '0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk0' ++
+    '0j0qk00\\',
+  'j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk' ++
+    '00j0qk0\\',
+  '0j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0q' ++
+    'k00j0qk\\',
+  '00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0' ++
+    'qk00j0q\\',
+  'k00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j' ++
+    '0qk00j0\\',
+  'qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00' ++
+    'j0qk00j\\',
+  '0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk0' ++
+    '0j0qk00\\',
+  'j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk' ++
+    '00j0qk0\\',
+  '0j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0qk00j0q' ++
+    'k00j0qk\\',
+  'cmt4Bgs4B-vB8GI0Pvo062c4250m00c09m0020cm14m10m11m11m19m0Pd200b00B20Ef2' ++
+    'B0b200B\\',
+  '30220fc02b01B001h00B200b00p60i00c00i00c00i00c01i00c00i00c00i00c01i00c0' ++
+    '4o00B20\\',
+  '0b00B200b00B200b00B200b00B200b00B200b00B200b00B200b01o00B200b06o02b11B' ++
+    '001h00o\\',
+  '00B200b00B200b00B200b07o10o00B400B300o4421E6220Bd10h01o00B400B301o00B2' ++
+    '00b01o0\\',
+  '0b00o00b0ao01B002o00h0qo00B200o00b0so00B200o00b00o00B201b00B201b00B000' ++
+    'o09a0Bc\\',
+  'o01B00uo35o25o25o22o30B300B402o01B4162a2c0090002b21p21i21121e22d2B2Dq2' ++
+    '5264Bc2\\',
+  '3Cn21c2302BfBc200cE2s23Bg2f0c0q24B329t25B5204c5t21060B32472006042BaEt2' ++
+    '29B16B3\\',
+  '24B324B728Bj2bb21e21621121a21e21621123Bj2cJm29l2a72o521B921d2C0522021B' ++
+    'b211230\\',
+  '22m21060C62882Bgi21125B023060p25q2B6Bn24j22Be202c11c53c0321221s222c40c' ++
+    '0827760\\',
+  '027Bv2B0B4201c44205600p9Bl23660l22q25p2732c62CgC82BnBi2dBi27B9203c89B1' ++
+    '69B10r2\\',
+  '34c00l0m2812Ggu21B9211c00l212g5211204c0060t21fc0B728l20ac082mh203c032B' ++
+    '6r2km29\\',
+  '2c0130Bi10dc00Bc01604o4jo09400c01101c00190i02c0Bc20ac01200B103600ca0B1' ++
+    '2o279B1\\',
+  '62c0B320dc19B103600201c0028B2200c00200700292c0Bf20dc03201600200603c002' ++
+    '01c09B1\\',
+  '0020070020261j2bh21o20bc01600201600200c01200cBu621021321e21920066Be20b' ++
+    'c59B163\\',
+  'c1712112l116111114111c00606c21c21c00Bc20460c50601401101c26c34cb9410420' ++
+    '41140B3\\',
+  '110o08c10c20c13c13c00Bc00300c02o11o81ctBk20hc03203600209B101610200c022' ++
+    'uBf20jc\\',
+  '03289B1F6Be206c28c00701601h0220e603201cB2Bf20gc016012b9B16c7jBa20cc012' ++
+    '69B16jB\\',
+  '1sqB72eB749B101B702607B7FpBb20ec002D4Bv209B1082c020612012711111n105c11' ++
+    'c22c00B\\',
+  'c00300c00301c026994C6722B6206c26c00200700200cr0209c0B7206c00203c007002' ++
+    '0360070\\',
+  '0200c8020ac0Bd20fc026002027016dC82797002Cl7cCoB12e9B16821B4207c17c0020' ++
+    '46a9B10\\',
+  'i230700h0t22lc1dcC9621121B5205c30c11c16c00200c89B16521121v204c11c14c00' ++
+    '279B16B\\',
+  'b249B160c002Heh400603c01671c00300c0c11B1106c33c00Bc0160ao09400cCl02fs2' ++
+    '03B30g2\\',
+  'd060*p2D6Df20460Ge2cJm2CI9D22dSn202B202b0B3200b02200B200b00B200b0He200' ++
+    'B201b0F\\',
+  'i200B206i00B200b02i00B200b00B200b00c0520ecaD*q25Od200B200b0Dm2GVpt40hc' ++
+    '094BW6R\\',
+  'o27u219B14160Ce219B16t224c006aBf206c026092006002a9B11621k25i2NgBd20160' ++
+    '9B1G6Cm\\',
+  '20160125o22o2BcCa240c0020Bmc73c0c2C03B000ib1c01B002o9GXvo0Oq2B4020B0oC' ++
+    'vDiod*h\\',
+  'oeBioHQt321621121J8o90at2a20ae4a7MboCI4Da25c238279220201c00603cD(sHf20' ++
+    '9B10223\\',
+  'Nj26m21228B022Bdc2mc9Dj2BsHl2aB6201c0Br204c0220lc01206c0t203c0Ej202c00' ++
+    '2a2c072\\',
+  '01c01200c0v201cBuj2cj2cCm29o2E7Ck21C621122022122321b21021621C021322721' ++
+    '621r213\\',
+  '21421023621Kk21J322BhB10Pv20Bmc0320Bhc07200c0d200c012036002f4c1ecCgs2-' ++
+    '3E12e62\\',
+  'BmBi206c1gc26c11c14c5Bt2B10cDgBc236c06229B1412K0t200chBb203c09B150B4Og' ++
+    'r203c09\\',
+  'B1Gmt201c00209B1402G0u212200c01200c06201c04200c812H0621321121e21G42282' ++
+    '06cB9C3\\',
+  '206c00249B141B2YhBq200B302200B3032CcBs2G2321q2112102202192132102102602' ++
+    '4021021\\',
+  '021221121022021021021021021121022321621321321021921g25221421g2Bk12IeHv' ++
+    'o0c0022\\',
+  '0t00120Bp00520Bs00020Bno0pB60M4o00f0lo0120mo01204o00204o02f01o00f01o02' ++
+    'f0Bdo04\\',
+  'g0C1o01f01o0af0ko0if02o00f03o02f00o02f06o00f00o00f0do00200o00200o00204' ++
+    'o00f03o\\',
+  '00200o0120Cco0620fo0d20co0n20B9o01f03o00f0ko00f03o01f0Bso0720no0520Cao' ++
+    '02f02o0\\',
+  '4f0B5202B502B00320B2o00f0fo02f08o00f0ao00f0Bio0Dj202o03204o0Ck205o0020' ++
+    'ko0q24B\\',
+  'n28926B728t22b2412e82B7b200f01o00f07o07f05o00f08o09f01o02f0Bno00f0Bso0' ++
+    '1f00o01\\',
+  'f00o00f0go02f00o0cf0B1o0Cn20Dao02f0B9o0af04o0Ei21Cr209B10025-to2B--to2' ++
+    'B--toUA\\',
+  'A30cuCvcE0HfcgBLg0900080100010h0CvB00d00SiDf5Ij65I7Bc5105115115125Bm5b' ++
+    'aa5100B\\',
+  'ek5g05D56500b155215135B10b105uq5Cra5Bq85905o35185125145Bb25Bk1b585Ban5' ++
+    '00b0v50\\',
+  '0dBm0500d00512d07503d00501d165a15t0501dBo0510501d03521d21d005905a15q05' ++
+    '21500dB\\',
+  'o0512d015415225305u15305b1500dBo0512d04511500d11d005k15m5510501dBo0511' ++
+    '500d035\\',
+  '21d21d005545a15u05Br0500d00501d32d12d005905B80502d005Bn0512503d1251357' ++
+    '15b15t0\\',
+  '501dBo0510d01500d00501d125135715b15f0dc1501dBn1510501d03512d12d00500b8' ++
+    '05a15t0\\',
+  '501dC60540501d02510516d005i1dBt0510d065c75D20510d085b65C915r0510510541' ++
+    'dBhd500\\',
+  'd0451155a51B35905D63500d05511501d015n1d015425g35d0510d015605f05D2Cv70C' ++
+    '7f0CneK\\',
+  't25+i35s25t15u15C01500d06507d00501d0a5905Bd25000005Dl15B205Dm2503d0150' ++
+    '2d41d00\\',
+  '505d025Gr1501d005Bp0d00500d06510510527505d095205BgC05f3500dBf9503d025B' ++
+    '685c150\\',
+  '0du0d03501d055Bo0500d01502d00500d045Bg7d07501d015Eo251c500d06540560520' ++
+    'd015G6B\\',
+  'v5Qb0000500h010o60Bhf0D0B05C-u25Ed05D0v5Ra55D915+Ok35195B015Cg15Ig0530' ++
+    '5405n1d\\',
+  '01500d405Cj1dBifd015qh5d05B675pa500d005cs732500dBf0501d03501d01501d005' ++
+    'B405C35\\',
+  '501d01501d015c0580500dBe05Bj05125215515105B90d01501d50d005Hc1d00501d00' ++
+    '501d10d\\',
+  '005i090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0' ++
+    '090qa00\\',
+  '90qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa' ++
+    '0090qa0\\',
+  '090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090q' ++
+    'a0090qa\\',
+  '0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090' ++
+    'qa0090q\\',
+  'a0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa009' ++
+    '0qa0090\\',
+  'qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa00' ++
+    '90qa009\\',
+  '0qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0' ++
+    '090qa00\\',
+  '90qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa' ++
+    '0090qa0\\',
+  '090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090q' ++
+    'a0090qa\\',
+  '0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090' ++
+    'qa0090q\\',
+  'a0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa009' ++
+    '0qa0090\\',
+  'qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa00' ++
+    '90qa009\\',
+  '0qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0' ++
+    '090qa00\\',
+  '90qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa' ++
+    '0090qa0\\',
+  '090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090q' ++
+    'a0090qa\\',
+  '0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090' ++
+    'qa0090q\\',
+  'a0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa009' ++
+    '0qa0090\\',
+  'qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa00' ++
+    '90qa009\\',
+  '0qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0' ++
+    '090qa00\\',
+  '90qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa' ++
+    '0090qa0\\',
+  '090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090q' ++
+    'a0090qa\\',
+  '0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090' ++
+    'qa0090q\\',
+  'a0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa009' ++
+    '0qa0090\\',
+  'qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa00' ++
+    '90qa009\\',
+  '0qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0' ++
+    '090qa00\\',
+  '90qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa' ++
+    '0090qa0\\',
+  '090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090q' ++
+    'a0090qa\\',
+  '0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090' ++
+    'qa0090q\\',
+  'a0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa009' ++
+    '0qa0090\\',
+  'qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa00' ++
+    '90qa009\\',
+  '0qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0090qa0' ++
+    '090qa00\\',
+  '90qa0090qacmf4BgeIZ205X1f5gf5Gf00Eu15Cgb0Q105H205El45BU625115535B82540' ++
+    '5F515Rt\\',
+  '35C145Jt15u45B0f5C6a5Bh35Dq0d00500dBle5B905215a2500dBd2d03501d01520b40' ++
+    '5a0bBi2\\',
+  '5B44500d075g1dBc05c1500dBg2d08500d00511b53510d005Cs2d02501d035605205Et' ++
+    '0502d07\\',
+  '5l1501dBn1510500d00503d21d21d005905a1d265345C30501d05510520512500d11d0' ++
+    '2500b00\\',
+  '5e15Ci2d07501d02500d005n05Ch0501d05500d00501d00500d01500d015Hb0501d035' ++
+    '23d0150\\',
+  '0d015r15Ci2d07501d00500d015Da0500d00501d075D50500d00523500d045I02d0850' ++
+    '0d015Hl\\',
+  '0504d11d23500b00d00b00d005Ed2d03521503d00530ds95B85500d13580595501d025' ++
+    'B85b0c5\\',
+  '00d015G60500d02500d00500dG70d06515500d005Cil510d06500d01500d015Dq55305' ++
+    '1151650\\',
+  '0b005C24d11511d00500d005Co05I21501d91500b00dBg1d04531d025n05FGlf00056e' ++
+    '5LG8b50\\',
+  '2d025CO045Br65Rc0f33fP4051Bmd735Ch05b15TFb15130ESsBd52m5P015Bs45355070' ++
+    '075265u\\',
+  '35Ek25b25815205B015B)uBm54Bh5805e05m451e5BKg651g5265115145D405F065Ln05' ++
+    'Bt35Ps3\\',
+  '5Hu15Hj05205715505Oq65Dd65CErpcPr45YDA0v00Cv50Dv00Hf50DQf0lBCqa0c01g00' ++
+    '0i0k101\\',
+  '40j40f10d19h00e00f5pb4051pba0gB40b20770b10e00b10b5mb1ub1Ovb6B1b0Df604b' ++
+    '11b23b0\\',
+  '0f00b60b00e02b10b1jb1Cib1Eab1660F5b1B5b14b10b00e0B8b00f02b4Bc610611611' ++
+    '61266q9\\',
+  '43900b00eb5h61f2a61073Bab0k609h10h00f11b0060D2b10b06600h15601b01613601' ++
+    'b09h02b\\',
+  '20bf1b0060tb0q62Cob0a600be9h0B0b08601b20f10b2062lb03600b08600b02600b04' ++
+    '6iob026\\',
+  '4ab5nb16b01h5860B9b0n600h0B060Blb02600b0h600b06609b01629h1fb02617b21b2' ++
+    'lb16b10\\',
+  'b33b20600b06621622600b80641b12b01629h01ba0b10622615b41b2lb16b11b11b11b' ++
+    '2061464\\',
+  '1622630673b10b79h01602b006b2618b12b1lb16b11b14b20600b07612612620bf1b01' ++
+    '629h90b\\',
+  '05612617b21b2lb16b11b14b20600b06621622654641b12b01629h10bg0600b15b32b1' ++
+    '3b31b10\\',
+  'b11b31b32b3bb44632613620b606e9hg4607b12b1mb1fb20600b06612613671612b11b' ++
+    '21b0162\\',
+  '9hg0b02617b12b1mb19b14b20600b06612613671652b11b01629h11b006c3608b12b1B' ++
+    '8b01600\\',
+  'b06612613600b52b00672b01629ha5b1261hb3nb18b10b26b30645610617669h216Bt0' ++
+    '6266c76\\',
+  '19hCn06286b6619hB60bn1669hb0610610641607b1B3b4j611604b0a61B36906D4j619' ++
+    'hc36426\\',
+  '126266336db610609h0362B5b10b50b2Bab1Kcb13b26b10b13b2B8b13b2B0b13b26b10' ++
+    'b13b2eb\\',
+  '1Bob13b2C2b226B0fbgClb25b3Tbb2gb00k0pb5Cab3ab7hb0369ib026bhb016ccb12b1' ++
+    '16C0v69\\',
+  '0629hB12600700609h6Cob74b0160B1b00600b5C5baub1b64b6a9hE0ahB5mb046Bp961' ++
+    's620609\\',
+  'h69hmC06f460Beb0g607b39hh86c260tb0c601b09h0Bbb0d6cB3b0j689h32b09h0B3b2' ++
+    'ab5Bab2\\',
+  '2bg261k603b00605b00601b02600b5Fvb0Bv60Ilb25b2B5b25b27b10b10b10b1ub2Bkb' ++
+    '16b10b3\\',
+  '2b16b33b25b4cb52b16b36k12k10600m01781da0d20e01g047005f1530ff05a0k04719' ++
+    '710bd0b\\',
+  'fgbBgB06h0b40b29b10b34b60b10b10b13b1ab23b54b40bhB8bZdBjbBYmH4b63b02601' ++
+    'bcB5b10\\',
+  'b50b2Bnb70bf060mb96b16b16b16b16b16b16b16b1v6Bf0bOg0k40bB45614a51bCs160' ++
+    '1a3Cqa1\\',
+  '3a5Bab1CtbhvbBgfaGgBea1Cna)F8BEcbC3Bdb2Icb3fb09h01bkBeb0361961ub0160Cf' ++
+    'b016mGl\\',
+  'b40begb00602b00603b0060mb046406jBjbc160Bhb0h6a9h6h605b30b11b00609h0rb0' ++
+    '762mb0c\\',
+  '6csb3360Beb0d6e0b09hb06a9h6B8b0d692b00607b01629hB126Bi06126216516106ua' ++
+    'b04622b\\',
+  '016a5b25b25b96b16b1Bpb21b2Dib07611629h6K+3bcmb4BgbIY46bc4b5090060991c9' ++
+    '1491091\\',
+  '191191990D1bB1LabiBvb2BlbB8bb4f630ecf6315o2500f10d10f00eq4b1E6b20770d4' ++
+    '0f10d19\\',
+  'h00e00f5pb4051pbbBna0160ub35b25b25b22bs274bb1pb1ib11b1eb2dbB2DqbC5BkbE' ++
+    '806E2sb\\',
+  '3Bgbf06vvbdtb5B5b0465tb2B3b47b14bBaEtb29h6B3b4B3b4B7b8Bjbcab1eb16b11b1' ++
+    'ab1eb16\\',
+  'b11b3BjbcJmb9lba7bo5b1B9b1dbC05b20b1Bbb11b30b2mbamb9ubC1ib11balbapb6pb' ++
+    'B6Bnb61\\',
+  'bC00b02611653603b12b1sb226406B0sb3sbB37b1rb016pBlbalbaibdhbDeC8bBnBibd' ++
+    'BibdB3b\\',
+  '03689h69h0rb3461mbHqB9b11631bg5b3469lb1f60sba0b8lb0a6vhb036Bakbrmb9260' ++
+    'Bkb0e6v\\',
+  '9h00601b01600b9360Bcb0a620h406a0h2ob79h6260B3b0d619h40b01600b8B2b00620' ++
+    'b9260Bf\\',
+  'b0d603b43611609h00b10bB3hb1ob0b660601b006Bu6b10b13b1eb19b7Beb0b659h636' ++
+    '17b21b2\\',
+  'lb16b11b14b11600b06621622620b60654b016266346b9b10b20b1B5b10b0861062061' ++
+    '3614600\\',
+  'b00600bd16tBkb0h603b59h40602buBfb0j601b10b89hF6Beb066286n3b016B2Bfb0g6' ++
+    '30bb9hB\\',
+  '6Bab0c600b79h6jhBpe649hG6Bbb0e6D5Bvb09hl7b20b27b11b1nb05611623600b0060' ++
+    '0b016c9\\',
+  'hC67b2B6b06626600b10b006r0b0960B7b06600b03680680b0a60Bdb0f630biC8bh0bC' ++
+    'l76CoB0\\',
+  'bf9h68b1B4b07617600bf9hotb2l61d6C96b11b1B5b05630611616600b00689h65b11b' ++
+    '1vb0461\\',
+  '1614600b79h6Bbb49h60600bHeib03691600b0060cb1B1b066346d9h006Cl0bCf*pbD6' ++
+    'Dfb5Geb\\',
+  'cJmbCI9D0bfBBfb0f700605b0e6aD*qb5S6bGVptb0h609hBW6Rob7ub19h6Ceb19h6tb2' ++
+    '46bBfb0\\',
+  '6693bc9h9kb5ibNgBcb39hG6BvbB0ob2obBcCab40600b0Bm67360cbC01b10b006b16P-' ++
+    'u3a16a1\\',
+  '1a10aIv2a14aBc0ae4aCUnDab5cb38b79b316137ECc9hQ6Bd62m6P016Bs46356077076' ++
+    '266u36E\\',
+  'k26b26816206B016LuCkb1C6b11b20b21b23b1bb10b16b1C0b13b27b16b1rb13b14b10' ++
+    'b36b1Kk\\',
+  'b1ob1ob1ub1ob1ub1ob1ub1ob1ub1ob17b2BhhQ0Bm64Bh6806e06m461e6BCgE1be6bBm' ++
+    'Bib0661\\',
+  'g62661161465BtbB106DgBcb36606b29h40bK1tb006hBbb03609hOmrb03609hGmtb016' ++
+    '00b09hG\\',
+  '5ub12b00601b00606b01604b00681bH06b13b11b1eb1G4bb66B9C3b06600b49hBF63b1' ++
+    'qb11b10\\',
+  'b20b19b13b10b10b60b40b10b10b12b11b10b20b10b10b10b10b11b10b23b16b13b13b' ++
+    '10b19b1\\',
+  'gb52b14b1gbTkpb6pb6pbCspiPr46B-g9hYBA707uCv6E0Hf6eCPl90b00601b002i0b00' ++
+    'c001421\\',
+  '21900019801930c1pd0011013p700110170aq0b9070011047074070014md16d0n71770' ++
+    '0d00700\\',
+  'd00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d007' ++
+    '00d0070\\',
+  '0d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00' ++
+    '700d007\\',
+  '00d01700d00700d00700d00700d00700d00700d00700d00700d01700d00700d00700d0' ++
+    '0700d00\\',
+  '700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d' ++
+    '00700d0\\',
+  '0700d00700d00700d00700d00700d00700d00701d00700d00700d02701d00700d00701' ++
+    'd00702d\\',
+  '01703d00701d00702d02701d00701d00700d00700d00701d00700d01700d00701d0070' ++
+    '2d00700\\',
+  'd00701d01700500d02703501d00701d00701d00700d00700d00700d00700d00700d007' ++
+    '00d0070\\',
+  '0d00700d01700d00700d00700d00700d00700d00700d00700d00700d00700d01701d00' ++
+    '700d007\\',
+  '02d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d0' ++
+    '0700d00\\',
+  '700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d' ++
+    '00700d0\\',
+  '0700d00700d00700d00700d06701d00701d01700d00703d00700d00700d00700d00700' ++
+    'd0C4701\\',
+  '50B270650174b5e47705105hDf300d00700d00700510d00723700900d60d12d10d11d0' ++
+    '070gd18\\',
+  'd0B2700d01702d02700d00700d00700d00700d00700d00700d00700d00700d00700d00' ++
+    '700d007\\',
+  '00d00700d04700d00710d00701d0170Bid0Bf700d00700d00700d00700d00700d00700' ++
+    'd00700d\\',
+  '00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00716300d0' ++
+    '0700d00\\',
+  '700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d' ++
+    '00700d0\\',
+  '0700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700' ++
+    'd00701d\\',
+  '00700d00700d00700d00700d00700d00700d01700d00700d00700d00700d00700d0070' ++
+    '0d00700\\',
+  'd00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d007' ++
+    '00d0070\\',
+  '0d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00' ++
+    '700d007\\',
+  '00d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d0' ++
+    '0700d00\\',
+  '700d00700d00700d0071B5d1070053092B8700c1174Bc31031131131236q5445c58619' ++
+    '2a31040\\',
+  '2c0Ba50k30981181150030D2500c00506300815301501313301509802520502cc04005' ++
+    '0030t50\\',
+  'q32Co50a3005e980B0508301520900c0052032l503300508300502300504390c10c31c' ++
+    '1o50234\\',
+  'a55n51650185830B950n30080B030Bl50230050h300506309501301c0981f502317521' ++
+    '52l5165\\',
+  '105335203005063213223005803415125013298015a051032231554152l51651151151' ++
+    '1520314\\',
+  '3413223303735105798013025003b231851251l5165115145203005073123123205f15' ++
+    '0132989\\',
+  '050531231752152l5165115145203005063213223543415125013298105g0300515532' ++
+    '5135315\\',
+  '1051153153253b5443323133205603e98g430751251m51f52030050631231337131251' ++
+    '1521501\\',
+  '3298g050231751251m5195145203005063123133713525115013298115003c33085125' ++
+    '1B85013\\',
+  '005063123133005525003725013298a551231h53n5185105265303453103173698213d' ++
+    'Bf50030\\',
+  '15063565073198B7151051451n5105195003015083005245105163198235B005n13698' ++
+    'b031031\\',
+  '030310130751B354j31130450a31B33903BpBa50j300509801c4550330350230050230' ++
+    '1506302\\',
+  '50330c50b30050030980332B5d10d50d2Ba51070Kb51352651051352B851352B051352' ++
+    '6510513\\',
+  '52e51Bo51352C2522320c41cnf5gCld2573Tb510c0g500b0p50113Ca53a57h50339i50' ++
+    '2301c9h\\',
+  '5013cc5125113cBj50v301c105405003298o0900c40900c1230040030986Co57450130' ++
+    'B150030\\',
+  '055C55au51b34b381c0980t5245bBb54p56a8B5m50434Bk50931s3203098698d0503c4' ++
+    'C03f430\\',
+  'Be50g307511c09801c21cb8392c0230t50c30150980Bb50d3cB350j331c3983250980B' ++
+    '3501c08\\',
+  '700d0075Ba5225g231k30350030550030150230055Fv70Bv300d00700d00700d00700d' ++
+    '00700d0\\',
+  '0700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700' ++
+    'd00700d\\',
+  '00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d0070' ++
+    '0d00700\\',
+  'd00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d007' ++
+    '00d0070\\',
+  '0d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00' ++
+    '700d007\\',
+  '00d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d0' ++
+    '0700d00\\',
+  '700d00700d00700d00700d00700d00700d08700d00700d00700d00700d00700d00700d' ++
+    '00700d0\\',
+  '0700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700' ++
+    'd00700d\\',
+  '00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d0070' ++
+    '0d00700\\',
+  'd00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d007' ++
+    '00d0070\\',
+  '0d00700d00700d00700d08707d05725d27707d07707d05725d27710d10d10d10d07707' ++
+    'd0d7277\\',
+  '07d07707d07707d04711704d10732711704d33721703d47704d52711704d3ab0040130' ++
+    '1431937\\',
+  '140031a04400b91111c71102cl0b044194107b11007d110050f7BgB03h0d40d20702d0' ++
+    '1702d00\\',
+  '710d34d60d10d10d13d10703d00703500721701d50d037407hfd0f702500d007035Lv3' ++
+    '1t11Mbp\\',
+  'd0p7Th517d1Cf11v91Mjl1Bv31B011Q2Bfd0Bf700d00702d01700d00700d00700d0070' ++
+    '3d00700\\',
+  'd01700d07702d00700d00700d00700d00700d00700d00700d00700d00700d00700d007' ++
+    '00d0070\\',
+  '0d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00' ++
+    '700d007\\',
+  '00d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d0' ++
+    '0700d00\\',
+  '700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d' ++
+    '00700d0\\',
+  '1760d00700d00702300d00752c4B571075072Bn5705f030m5965165165165165165165' ++
+    '1651v30\\',
+  'd1e1129140c005c0c501g1c07131c011Ms0b00900c2250912711211850531452454Cl5' ++
+    '2132251\\',
+  'Cp51355Ba51Ct5hv5Bgf5Q0GNv5C0VUc5C3Bd510c0Ic511c0f5098015k0d00700d0070' ++
+    '0d00700\\',
+  'd00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d007' ++
+    '00d0070\\',
+  '0d00700d00700d00700d00700d00700d00700d00700503319310500d00700d00700d00' ++
+    '700d007\\',
+  '00d00700d00700d00700d00700d00700d00700d00700d00700d00700d0270130Cf5013' ++
+    '10c30cv\\',
+  '8520d00700d00700d00700d00700d00700d00700d02700d00700d00700d00700d00700' ++
+    'd00700d\\',
+  '00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d0070' ++
+    '0d00700\\',
+  'd00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d00700d007' ++
+    '00d0970\\',
+  '0d00700d00701d00700d00700d00700d00700d00700520d00700d00700500d00700d02' ++
+    '700d007\\',
+  '00d00700d00700d00700d00700d00700d00700d00700d00700d00704d00704d00700d0' ++
+    '0700d00\\',
+  '700d00700d00700d00700d00700d00703d00700d00701d00700d00700d00700d00700d' ++
+    '00700d0\\',
+  '0700d00700d00701d40de3700d0070050270650030250030350030m5043403jBj521c8' ++
+    '130Bh50\\',
+  'h381c0986h30553051150030980r507310c0m50c3cs53330Be50d371c5050986450030' ++
+    '9509804\\',
+  '51B850d392500307501329832c0m53050230Bh5003005023015013045013005003005o' ++
+    '252a504\\',
+  '301c025013a552552559651651Ba71d721d2Cf70B2507300c0132986K+35cm54Bg5II4' ++
+    'Ld52D95\\',
+  'B667c475050030951c51451051151151Db5B1La5011gBv52Bl5B8b54f301900c01901c' ++
+    '0117f31\\',
+  '192f121171900011901c009051409c451E6520410c61121900019801930c1pd0011013' ++
+    'p700110\\',
+  '111100c0110091Bn50130u5355255255225s244b51p51i51151e52d5B2Dq5C5Bk5E803' ++
+    'E2s53Bg\\',
+  '5f03vv5dt55B550435t52B35475145BaB7d0B770Cd52986B3d4B374B758Bj5cad1ed16' ++
+    'd11d1a7\\',
+  '1e71671173Bj5cJm59l5a75o070150271B971d7C0552051Bb51153052m5am59u5C1i51' ++
+    '15al5ap\\',
+  '56p5B6Bn5615C0050231135330351251s5223403m1c8s53s5B3751r5013pBl5al5ai5d' ++
+    'h5DeC85\\',
+  'BnBiddBi7dB350338986980550ld3431050l7HqB95113315g553439l51f30s5a058l50' ++
+    'a344cmh\\',
+  '503303cB6k5rm59230Bk50e301ct980030150130059330Bc50a320803c003a082o5798' ++
+    '6230B35\\',
+  '0d319812c0050130058B250032059230Bf50d303501c23300c01309800510511cB0h51' ++
+    'o50b301\\',
+  'c11c103015003Bu651051351e519500c6Be50b35986331752152l51651151451130050' ++
+    '6321322\\',
+  '3205603545013263343b951052051B5510508310320313314300500300501cb13tBk50' ++
+    'h303501\\',
+  'c398403025uBf50j3015105898F6Be506328311c5ec035013B2Bf50g301c105b98B6Ba' ++
+    '50c3005\\',
+  '7986j8sq52e349822c165FpBb50e3D5vd0v7098l752052751151n50531132330050030' ++
+    '0501300\\',
+  'c10c998C6752B65063263005105003r050930B7506300503331c3038050a30Bd50f311' ++
+    'c005iC8\\',
+  '5h05Cl73CoB05f986851B4507317300501cd98ot52l31d3C9651151B55053303113163' ++
+    '0050038\\',
+  '986551151v50431131430057986Bb5498603005Hei503301c7130050030c51B1506334' ++
+    '301cb98\\',
+  '003Cl05Cf*p5D6Df55Ge5cJm5CI9D05fBBf50f40030550e3aD*q55S65GVpt50h3098BW' ++
+    '6Ro57u5\\',
+  '19841c0Ce51986t524300caBf506301c73500cb989k55i5NgBc511c098G6vd0v7o0c7o' ++
+    'd2o7BcC\\',
+  'a54030050Bm37330c5C015105003b130459HGq5B4B15CvDi5d*h5eBi5HQt351651151J' ++
+    '85905t2\\',
+  '5205e457Mb5CI4Da55c538579531300c034ECc98Q6Bd32m3P013Bs43353074073263u3' ++
+    '3Ek23b2\\',
+  '3813203B013Lupd0p70pd0671h70pd0p700d11d20d21d23d17d0371071671a70pd0p70' ++
+    '1d13d27\\',
+  'd16d1p701d13d14d10d36d1p70pd0p70pd0p70pd0p70pd0p70pd0p70pd0s71od1o7157' ++
+    '0od1o71\\',
+  '570od1o71570od1o71570od1o715700d0072Bh8Q0Bm34Bh3803e0330ci431e3BCg9700' ++
+    '50Bk700\\',
+  'd06700d00700d01700d02700d0l700d00700d00700d00700d02700d00700d00700d007' ++
+    '00d0070\\',
+  '0d00700d00700d007015e67BmBi70631g32631131435Bt7B103DgBc5363065298405K1' ++
+    't5003hB\\',
+  'b5033098Omr5033098Gmt5013005098G5u5125003015003065013045003815H0651351' ++
+    '151e51G\\',
+  '45b63B9B1d0B17063005498BF6351q5115105205195135105105605405105105125115' ++
+    '1052051\\',
+  '051051051051151052351651351351051951g55251451g5Tkpd6pd6pdBHc21BLn98BA6' ++
+    'BJWv5B0\\',
+  'EIu51FUd52HJg5fTd5CN2Qt5BP2E(a55IJ95BG*6LBv5UA,104uCv3E0Hf30G0F7031034' ++
+    '03203a2\\',
+  '3o03v03Pi13DQkHv3Q1Tu3RgCf3BYm03111211213e13913503423703j03Dn33123r131' ++
+    '6350331\\',
+  '31136531031031034036a35531131Bq3233Ee03l13Ga734j3443011003Cht3B3f31031' ++
+    'a36C031\\',
+  'Gr3F0Dp36K73et3)ut3B093Bt03B0p31o34f3Sg13BeM030120430910130b10f30010f3' ++
+    '0020030\\',
+  '020030020030020030020o30020u300200300200300205300205301203301202300100' ++
+    '2003002\\',
+  '0030020030020030020o30020u30020030020030020530020530120430010B930020Eb' ++
+    '3032023\\',
+  '0020Bj30f20Hu30Co20B230420*Kf3BEgv3U0K-v3CA0GXv3Ygf3go3722043151033483' ++
+    'Eh02053\\',
+  '0110130021020a30113020q30010030010030010q3051Dv23001033883313CM2v3C-0D' ++
+    'v3BA0Fv\\',
+  '3FK0FTv3KL0IPv3HQgK130020s30220130020d30420Mm3G,0s33g3dGh3BgPv3CgBh3Cu' ++
+    'Ev3BE0V\\',
+  'f3FKgPv30120BPt3I0Pv3BI0B--t32B--t3WAA2B--t32B--t3pZdBd0b29nD60bh1tB30' ++
+    'bCB8210\\',
+  '0B10gB40B4401B300m0000eB300B001B311322B307401B401B329n25B407400b01100B' ++
+    '117B421\\',
+  'B421B40j416410433420m00006B321B321B300B000580B341410401B401B329n014a01' ++
+    '10t2110\\',
+  '0B115B441B421B40j416411411411420m14B341B321B300B030373410479n00100h01b' ++
+    '10ab110\\',
+  '0B118B412B411B40j416411414420m00007B312B311B300B0i1B401B329n90400300h0' ++
+    '0302m11\\',
+  '100B117B421B421B40j416411414420m00006B321B321B300B054B341410401B401B32' ++
+    '9n104g0\\',
+  '100k15B432B412B40043141041143143243b444B332B312B300B090B3e9ng2100B1001' ++
+    '07B412B\\',
+  '412B40j41f420m00006B312B312B300B071B312420521B401B329ng2100B117B412B41' ++
+    '2B40j41\\',
+  '9414420m00006B312B312B300B071B360500411B401B329n11g001c2100B100107B412' ++
+    'B412B40\\',
+  'B5401q00006B312B312B300B000c52500B372B401B329na5511100B11hB43n41841042' ++
+    '6430B04\\',
+  '5B310B317B369n21B3dBd419B300q55B310B303v00900100q19nB7141041441n410417' ++
+    '419B300\\',
+  'q00B301a24B333v10100t19n234C0jn10t10t10m6741B344cB300100B101B301100q00' ++
+    '02470ae\\',
+  '1B3e90tBpB0409B40aB300100v00B100i00q03a00409n10b20b11403B403B303402a00' ++
+    '400B301\\',
+  'v01401B304v02403B30c400a03B306v00400v09n01v01B3BT22B40e401B301q90402B4' ++
+    '0e401B3\\',
+  '00qb2B40e401B3c2B409412411B3cB240gB42fB300100B100B301r00t00f00902t00q0' ++
+    '0i00t80\\',
+  '000t29nImu418B302e41600106600B300ta9n0i40aB224ubBb44gB306601v6anB5m404' ++
+    'B34Bc40\\',
+  '5B401401a00e01600803e10i0iB300104v00q01t20t09n69nD62100600B10dB40B0400' ++
+    'm0eB300\\',
+  'B007439nB60100600B106B40m402e05B300q00i01e01409n0000240160B3401B400m08' ++
+    'B301601\\',
+  'scB3401e06B306601100t00m89n324E0231d3g1500301g02300bI00tQg0l00j24bCv0t' ++
+    'd2tDb03\\',
+  'BGr0bBARj1B400B302B400B00340010m404B340qjt403B203400B201e07400e004001c' ++
+    '0100B10\\',
+  'fB40B1400a0eB300B0001a9n6h3011a0B400B309n0n408B202v2m407B303600qBc1100' ++
+    '600B104\\',
+  'B402402B40B3400m08B302a00B0f9n64400B318409n04415B40B2409B303a9d629n6f4' ++
+    '12402b3\\',
+  '0402v0Bh40eB300v00u00v00ut1B408404B350B100iG9d401B400400B408407607B310' ++
+    'v00q29n\\',
+  'XQ60402B311B351B300100B10341241s422m40i08nBNn1100B101g0dB40B440dB300B0' ++
+    'bj209n0\\',
+  '0q01B401B300490o01100B109B40B2408B300B000m70B3Bt1100B103B40v40bB300i00' ++
+    'q19n404\\',
+  '01B300484B20t400mc1100B10dB40B140cB300B000001d50t00m01B310B300109n7jnb' ++
+    '7B40941\\',
+  'o407B300100B000m00h60300400B400B3Bu3B40241041341e419479B40B4400108B300' ++
+    'm00q59n\\',
+  '62100B117B421B421B40j416411414411m00006B321B321B300B090B361101B401B326' ++
+    '3343b9B\\',
+  '410B420B411B40B3410008B310B320B312B300110100B101q00i00c00he13tdB40B640' ++
+    'cB300B0\\',
+  '01100B100m00089n40t00101gvdB40B040eB301100B100B000m000b9nF6dB40B0406B3' ++
+    '23B3011\\',
+  '00B100B000mn3B401B3B2dB40B140cB300100B100B000B3f9nB69B40B0400100B108B3' ++
+    '00B000m\\',
+  '00479n6jnsq422a0aB300q4bn464Fp9B40B140aB300100B100B000mG56B420B4274114' ++
+    '1n405B3\\',
+  '11B321100q00i00d00a00c00a00mc9nC67B423B40B2406B323B300100B100B000020B3' ++
+    'r0409B3\\',
+  '0B7400t00q03100B100g03a00b50b10i8040aB30B7401d00c02d0b600100B100h00i30' ++
+    '0Dc04Cl\\',
+  '7B3Eo8B413B40B0407B313B301100B100B0000fsn5t42le16e04B3011C96B411B410B4' ++
+    '0B4405B\\',
+  '330B311B310B300100B100m00B300q00i00c00a89n65B411B411B40t404B311B311B30' ++
+    '0100B10\\',
+  '0i89nC601004Heh400b03B391100c00B10cB41B1406B332B300q00id9n00mQN5t40bB3' ++
+    '02a0010\\',
+  '0a00q09nDA61100B10v407B301q39n5UbCI028007Bm080070001070030070300380370' ++
+    '0000300\\',
+  '7108000208010a10t08017Bo00107003007030213214000907a10q08218007Bo001070' ++
+    '0300701\\',
+  '0418218000300u18300b18007Bo0010700300703000811800e117000k10m58108017Bo' ++
+    '0010700\\',
+  '800703020300c20400d00053800ea10u08Br17008017323124008907B808027008Bn00' ++
+    '1280371\\',
+  '18009138708000b10t08017Bo0010700800e03710801e11e018717b10f07c18017Bn18' ++
+    '1270301\\',
+  '23124018807a10t08017C60842701800010010700300c00300400d004007i17Bs07008' ++
+    '0170380\\',
+  '2054f007178D10700801703802000800034f368C910r00100108407003Bh0000800901' ++
+    '0039048\\',
+  '0070080090180001185a01B30900D41701801000304800000710800700a010n1701042' ++
+    '0127267\\',
+  '338d00007003018057000107a27008BTk08010007s08000007t08000u08000C2070380' ++
+    '2000c00\\',
+  'd004023014008017088108908K21800001701e018027417000057000008000Dk4702f0' ++
+    '1700f05\\',
+  '7717Cd08000003007008Bp03000007028030207008017038010008000007043098200E' ++
+    '038007B\\',
+  'f0800701802000200900b01301400800e007B608000068c18007u07010008000003007' ++
+    '0180071\\',
+  '10Bo08007018027008007028017Bg2701300c017000068013008000Eo2810604001803' ++
+    '0008007\\',
+  '066400608207I308Xk08BBYh08308408n17000008007400Cj17Bif7000008qh8d08B64' ++
+    '8020p20\\',
+  '008030028017Bc28007Bf08017018010013008000002001002B408C338000008013008' ++
+    '0000070\\',
+  '03010c08808007Bd07008007Bi0800701800001f01800f00701f007018108B90300000' ++
+    '8003007\\',
+  '507Hd17008017000017107000XQj06010108006520008B808010BO507008007Bl38050' ++
+    '048B908\\',
+  '218b18007Bd07003007010018017010700Bt28B428010003008019008010108g17Bc00' ++
+    'c18007B\\',
+  'g0700300705002800e007118510008000103008Cs2700001801e008007018608200Et0' ++
+    '8007003\\',
+  '007010038010l18017Bn10117008037213214007907a17268348C30701e05010320311' ++
+    '4017117\\',
+  '008007108000e08000Ci07003007050018017000018007000n08Ch0700300705000300' ++
+    '800c004\\',
+  '007004018007010Hb0700300703020300c00400d018007010r10Ci2705001801700800' ++
+    '7000008\\',
+  'Da08007008003007010038007000D50000a008017018010003008000028I0070030070' ++
+    '3004800\\',
+  '7010Hl47003103004218007108007008002000Ed07003007030218037000303s080100' ++
+    '58000B8\\',
+  '10038007130i08010028017020B8580b0008007008G708007010008007008007G70701' ++
+    '8040158\\',
+  '007000Cil0107060003000008007018Dq48000308118128000008000107000C2471181' ++
+    '1700800\\',
+  '7Cp08I208000003007928007Bg17018020313008007o08QO3b8013007008010DAg27B0' ++
+    '97\'\'\'',
   '}',
   '',
   '// Simple case folding: runs, each where it begins after the last, how',
@@ -4955,11 +6265,30 @@ let source = '\n'.join([
   '  let ._make(b:Bytes):Bytes { b }',
   '}',
   '',
-  '// A compiled pattern. `source` and `switches` are as it was written.',
+  '// A compiled pattern. `source` and `switches` are as it was written;',
+  '// `_callout` is what its callouts call, if anything: see `.callout`.',
   'struct RegExp {',
   '  .source:Bytes,',
   '  .switches:Bytes,',
   '  ._program:RxProgram,',
+  '  ._callout:((Callout):I64)? = nil,',
+  '}',
+  '',
+  '// What a callout, `(?C1)` or `(?C"text")`, tells the function it call' ++
+    's:',
+  '// its number, or its text; where the match is, and where the try at i' ++
+    't',
+  '// began, in units; where each group has matched so far, `captures[0]`',
+  '// being from where the match begins to `index`; and the name of the l' ++
+    'ast',
+  '// mark passed.',
+  'struct Callout {',
+  '  .number:I64,',
+  '  .text:Bytes,',
+  '  .index:I64,',
+  '  .start:I64,',
+  '  .captures:[Range<I64>?],',
+  '  .mark:Bytes?,',
   '}',
   '',
   '// A match: `text` is what matched, at places `range` of `input`, whic' ++
@@ -5032,6 +6361,9 @@ let source = '\n'.join([
   '//              are a script run',
   '//   rxRewind   goes back to register `x`, less `z` units',
   '//   rxAt       holds if it is at register `x`',
+  '//   rxCallout  calls the callout function, if there is one, with numb' ++
+    'er',
+  '//              `x` or the text `lits[y]` if `y` is not -1',
   'let rxLit = 0',
   'let rxSet = 1',
   'let rxDot = 2',
@@ -5056,6 +6388,7 @@ let source = '\n'.join([
   'let rxSameScript = 21',
   'let rxRewind = 22',
   'let rxAt = 23',
+  'let rxCallout = 24',
   '',
   '// The verbs: (*FAIL), (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP), (*THEN' ++
     ') in',
@@ -5090,7 +6423,7 @@ let source = '\n'.join([
   '  .lits:[Bytes],',
   '  .sets:[[I64]],',
   '  .groups:I64,',
-  '  .names:[Bytes:I64],',
+  '  .names:[Bytes:[I64]],',
   '  .registers:I64,',
   '  .bytesMode:Bool,',
   '  .word:[I64],',
@@ -5121,6 +6454,7 @@ let source = '\n'.join([
   '// alternation. `scriptRun` matches if what it does is a script run.',
   '// `inside` is a lookaround that can be backtracked into, ahead or bac' ++
     'k.',
+  '// `callout` has a number, or text if it is not \'\'.',
   'union RxNode {',
   '  .lit(Bytes, Bool),',
   '  .folded(Bytes, I64),',
@@ -5145,6 +6479,7 @@ let source = '\n'.join([
   '  .choose(RxNode, RxNode),',
   '  .scriptRun(RxNode),',
   '  .inside(RxNode, Bool),',
+  '  .callout(I64, Bytes),',
   '}',
   '',
   '// What a `\\` makes: a code point, a set, a set of a property, which ' ++
@@ -5408,6 +6743,7 @@ let source = '\n'.join([
   '    .skip(_) => 0,',
   '    .verb(_, _) => 0,',
   '    .inside(_, _) => 0,',
+  '    .callout(_, _) => 0,',
   '    .folded(_, k) => k,',
   '    .backref(_, _) => 0 - 1,',
   '    .namedRef(_, _) => 0 - 1,',
@@ -5427,6 +6763,7 @@ let source = '\n'.join([
   '    .skip(_) => false,',
   '    .verb(_, _) => false,',
   '    .inside(_, _) => false,',
+  '    .callout(_, _) => false,',
   '    .seq(xs) => xs.count > 0,',
   '    _ => true,',
   '  }',
@@ -5639,19 +6976,43 @@ let source = '\n'.join([
   '  out',
   '}',
   '',
-  'var rxBidiRuns:[I64] = []',
+  'var rxValuedNumbers:[I64] = []',
   '',
-  '// The code points of Bidi_Class value `k` of `rxBidiNames`.',
-  'let rxBidi(k:I64):[I64] {',
-  '  if rxBidiRuns.count == 0 {',
-  '    rxBidiRuns = rxRunsOf(rxNumbers(rxBidiTable()), 0)',
+  '// Which property with values `key` is, loosely, by its place in',
+  '// `rxValuedNames`, and the names of its values; or nil.',
+  'let rxValued(key:Bytes):(I64, Bytes)? {',
+  '  var p = 0',
+  '  for section in rxValuedNames().split(\';\') {',
+  '    let cut = section.find(\' \') ?? section.count',
+  '    for n in section.slice(0, cut).split(\'=\') {',
+  '      if rxLoose(n) == key {',
+  '        return .some((p, section.slice(cut + 1, section.count)))',
+  '      }',
+  '    }',
+  '    p += 1',
   '  }',
-  '  let n = rxBidiNames().split(\' \').count',
-  '  if rxShortName(rxBidiNames(), k) == \'L\' {',
-  '    let all = rxPick(rxBidiRuns, array(n, { j in true }))',
-  '    return rxComplement(all, 0x10ffff)',
+  '  nil',
+  '}',
+  '',
+  '// The code points whose value of property `p` of `rxValuedNames` is o' ++
+    'ne',
+  '// that `keep` has.',
+  'let rxValues(p:I64, keep:[Bool]):[I64] {',
+  '  if rxValuedNumbers.count == 0 {',
+  '    rxValuedNumbers = rxNumbers(rxValuedTable())',
   '  }',
-  '  rxPick(rxBidiRuns, array(n, { j in j == k }))',
+  '  let t = rxValuedNumbers',
+  '  var i = 0',
+  '  var j = 0',
+  '  while j < p {',
+  '    i += 2 + t[i + 1] * 3',
+  '    j += 1',
+  '  }',
+  '  let runs = rxRunsOf(t.slice(i + 2, i + 2 + t[i + 1] * 3), 0)',
+  '  let r = rxPick(runs, keep)',
+  '  if !keep[t[i]] { return r }',
+  '  let others = rxPick(runs, array(keep.count, { k in true }))',
+  '  rxUnion(r, rxComplement(others, 0x10ffff))',
   '}',
   '',
   '// The code points of general category `name`, which is one.',
@@ -5724,11 +7085,31 @@ let source = '\n'.join([
   '    return .some(rxScript(k, key == \'scx\' || key == \'scriptextensio' ++
     'ns\'))',
   '  }',
-  '  if key == \'bc\' || key == \'bidiclass\' {',
-  '    let k = rxNamed(rxBidiNames(), value)',
-  '    return if k >= 0 { .some(rxBidi(k)) } else { nil }',
+  '  if key == \'in\' || key == \'presentin\' {',
+  '    // The code points of the Unicode of that version, or of one befor' ++
+    'e.',
+  '    if let found = rxValued(\'age\') {',
+  '      let p = found.0',
+  '      let names = found.1',
+  '      let k = rxNamed(names, value)',
+  '      let n = names.split(\' \').count',
+  '      if k < 0 || k == n - 1 { return nil }',
+  '      return .some(rxValues(p, array(n, { j in j <= k })))',
+  '    }',
   '  }',
-  '  if key.count > 0 { return nil }',
+  '  if key.count > 0 {',
+  '    if let found = rxValued(key) {',
+  '      let p = found.0',
+  '      let names = found.1',
+  '      let k = rxNamed(names, value)',
+  '      let n = names.split(\' \').count',
+  '      return if k >= 0 { .some(rxValues(p, array(n, { j in j == k })))' ++
+    ' } else {',
+  '        nil',
+  '      }',
+  '    }',
+  '    return nil',
+  '  }',
   '  let v = rxLoose(value)',
   '  let top = 0x10ffff',
   '  if v == \'any\' { return .some([0, top]) }',
@@ -5748,6 +7129,15 @@ let source = '\n'.join([
   '  if p >= 0 { return .some(rxProperty(p)) }',
   '  let s = rxNamed(rxScriptNames(), value)',
   '  if s >= 0 { return .some(rxScript(s, true)) }',
+  '  // `InGreek`: a block.',
+  '  if v.count > 2 && v.slice(0, 2) == \'in\' {',
+  '    if let block = rxValued(\'blk\') {',
+  '      let k = rxNamed(block.1, v.slice(2, v.count))',
+  '      let n = block.1.split(\' \').count',
+  '      if k >= 0 { return .some(rxValues(block.0, array(n, { j in j == ' ++
+    'k }))) }',
+  '    }',
+  '  }',
   '  nil',
   '}',
   '',
@@ -6012,7 +7402,10 @@ let source = '\n'.join([
   '  .extended:Bool = false,',
   '  .noAuto:Bool = false,',
   '  .groups:I64 = 0,',
-  '  .names:[Bytes:I64] = mapNew(),',
+  '  // The groups of each name, more than one only with `(?J)` or in',
+  '  // `(?|...)`; and whether `(?J)` is on.',
+  '  .names:[Bytes:[I64]] = mapNew(),',
+  '  .dupNames:Bool = false,',
   '  .refs:[I64] = [],',
   '  .namedRefs:[Bytes] = [],',
   '  .recursive:Bool = false,',
@@ -6401,20 +7794,41 @@ let source = '\n'.join([
   '      .i += 1',
   '      return .condition()',
   '    }',
+  '    if c == 67 {',
+  '      .i += 1',
+  '      return .callout()',
+  '    }',
   '    // Switches: `(?i)` from here to the end of the group, `(?i:...)` ' ++
     'in',
-  '    // what follows the colon; and `-` turns those after it off.',
+  '    // what follows the colon; `-` turns those after it off, and `^` a' ++
+    't the',
+  '    // start turns off `i`, `m`, `s`, `x` and `n`.',
   '    var on = true',
   '    var fold = .fold',
   '    var multi = .multi',
   '    var dotAll = .dotAll',
   '    var extended = .extended',
   '    var noAuto = .noAuto',
+  '    var dupNames = .dupNames',
+  '    var caret = false',
   '    let start = .i',
   '    while .more && .cps[.i] != 41 && .cps[.i] != 58 {',
   '      let s = .cps[.i]',
   '      if s == 45 {',
+  '        if caret {',
+  '          .fail(\'`-` cannot follow `(?^`\')',
+  '          return nil',
+  '        }',
   '        on = false',
+  '      } else if s == 94 && .i == start {',
+  '        caret = true',
+  '        fold = false',
+  '        multi = false',
+  '        dotAll = false',
+  '        extended = false',
+  '        noAuto = false',
+  '      } else if s == 74 {',
+  '        dupNames = on',
   '      } else if s == 105 {',
   '        fold = on',
   '      } else if s == 109 {',
@@ -6444,12 +7858,13 @@ let source = '\n'.join([
   '    }',
   '    let colon = .cps[.i] == 58',
   '    .i += 1',
-  '    let was = (.fold, .multi, .dotAll, .extended, .noAuto)',
+  '    let was = (.fold, .multi, .dotAll, .extended, .noAuto, .dupNames)',
   '    .fold = fold',
   '    .multi = multi',
   '    .dotAll = dotAll',
   '    .extended = extended',
   '    .noAuto = noAuto',
+  '    .dupNames = dupNames',
   '    if !colon { return nil }',
   '    let n = .body()',
   '    .fold = was.0',
@@ -6457,7 +7872,56 @@ let source = '\n'.join([
   '    .dotAll = was.2',
   '    .extended = was.3',
   '    .noAuto = was.4',
+  '    .dupNames = was.5',
   '    .some(n)',
+  '  }',
+  '',
+  '  // A callout, after `(?C`: `)`, a number and `)`, or text between',
+  '  // delimiters, any of `` ` \' " ^ % # $ { `` (`{` ended by `}`), and' ++
+    ' `)`.',
+  '  // A delimiter written twice is itself.',
+  '  let .callout():RxNode? {',
+  '    let c = .peek(0)',
+  '    if c == 41 || rxIsDigit(c) {',
+  '      let (n, j) = .number(.i)',
+  '      .i = j',
+  '      if n > 255 {',
+  '        .fail(\'a callout number is at most 255\')',
+  '        return nil',
+  '      }',
+  '      if !.eat(41) {',
+  '        .fail(\'`(?C` and a number end with `)`\')',
+  '        return nil',
+  '      }',
+  '      return .some(RxNode.callout(n, \'\'))',
+  '    }',
+  '    let opens = [96, 39, 34, 94, 37, 35, 36, 123]',
+  '    if opens.filter({ o in o == c }).count == 0 {',
+  '      .fail(\'`(?C` is followed by a number, text in delimiters, or `)' ++
+    '`\')',
+  '      return nil',
+  '    }',
+  '    let close = if c == 123 { 125 } else { c }',
+  '    .i += 1',
+  '    let cps:[I64] = []',
+  '    while true {',
+  '      if !.more {',
+  '        .fail(\'the text of a callout is not closed\')',
+  '        return nil',
+  '      }',
+  '      let d = .cps[.i]',
+  '      .i += 1',
+  '      if d == close {',
+  '        if .peek(0) != close { break }',
+  '        .i += 1',
+  '      }',
+  '      cps.push(d)',
+  '    }',
+  '    if !.eat(41) {',
+  '      .fail(\'`(?C` and its text end with `)`\')',
+  '      return nil',
+  '    }',
+  '    .some(RxNode.callout(0, rxText(cps, 0, cps.count)))',
   '  }',
   '',
   '  // A verb or a group that begins with `(*`, which is passed.',
@@ -6729,21 +8193,24 @@ let source = '\n'.join([
   '    let n = .groups + 1',
   '    // In `(?|...)`, groups of one number in different choices may hav' ++
     'e',
-  '    // one name, but not two.',
-  '    if let m = .names[name] {',
-  '      if m != n {',
-  '        .fail(\'the group name `\' ++ name ++ \'` is used twice\')',
-  '        return RxNode.seq([])',
-  '      }',
+  '    // one name, but not two; and with `(?J)` groups of different numb' ++
+    'ers',
+  '    // may have one.',
+  '    let gs = .names[name] ?? []',
+  '    let has = gs.filter({ g in g == n }).count > 0',
+  '    if gs.count > 0 && !has && !.dupNames {',
+  '      .fail(\'the group name `\' ++ name ++ \'` is used twice\')',
+  '      return RxNode.seq([])',
   '    }',
   '    for other in .names.keys() {',
-  '      if other != name && .names[other] == .some(n) {',
+  '      let theirs = .names[other] ?? []',
+  '      if other != name && theirs.filter({ g in g == n }).count > 0 {',
   '        .fail(\'group \' ++ n.text() ++ \' has two names\')',
   '        return RxNode.seq([])',
   '      }',
   '    }',
   '    .groups = n',
-  '    .names[name] = n',
+  '    if !has { .names[name] = gs ++ [n] }',
   '    RxNode.capture(.body(), n)',
   '  }',
   '',
@@ -7185,7 +8652,7 @@ let source = '\n'.join([
   'struct RxParsed {',
   '  .tree:RxNode,',
   '  .groups:I64,',
-  '  .names:[Bytes:I64],',
+  '  .names:[Bytes:[I64]],',
   '  .bytesMode:Bool,',
   '  .recursive:Bool,',
   '  .parser:RxParser,',
@@ -7270,7 +8737,7 @@ let source = '\n'.join([
   '// Makes a program of a tree.',
   'struct RxCompiler {',
   '  .registers:I64,',
-  '  .names:[Bytes:I64],',
+  '  .names:[Bytes:[I64]],',
   '  .recursive:Bool,',
   '  .thens:Bool,',
   '  // The groups open where it is, which (*ACCEPT) closes; and, for',
@@ -7395,18 +8862,49 @@ let source = '\n'.join([
   '      .backref(g, fold) => .emit(rxBackref, g, if fold { 1 } else { 0 ' ++
     '}, 0),',
   '      .namedRef(name, fold) => {',
-  '        let g = .names[name] ?? 0',
-  '        .emit(rxBackref, g, if fold { 1 } else { 0 }, 0)',
+  '        // Of groups with one name, the first that has matched.',
+  '        let gs = .names[name] ?? [0]',
+  '        var n = RxNode.backref(gs[gs.count - 1], fold)',
+  '        var k = gs.count - 2',
+  '        while k >= 0 {',
+  '          let g = gs[k]',
+  '          n = RxNode.choose(',
+  '            RxNode.seq([RxNode.test(0, g, \'\', false), RxNode.backref' ++
+    '(g, fold)]),',
+  '            RxNode.seq([RxNode.test(0, g, \'\', true), n]),',
+  '          )',
+  '          k -= 1',
+  '        }',
+  '        .compile(n)',
   '      }',
   '      .keep => .emit(rxKeep, 0, 0, 0),',
   '      .call(g) => {',
   '        .calls.push(.here)',
   '        .emit(rxCall, g, 0, 0)',
   '      }',
-  '      .callNamed(name) => .compile(RxNode.call(.names[name] ?? 0)),',
+  '      .callNamed(name) => .compile(RxNode.call((.names[name] ?? [0])[0' ++
+    '])),',
   '      .test(kind, group, name, not) => {',
-  '        let g = if name.count > 0 { .names[name] ?? 0 } else { group }',
-  '        .emit(rxTest, kind, g, if not { 1 } else { 0 })',
+  '        let gs = if name.count > 0 { .names[name] ?? [0] } else { [gro' ++
+    'up] }',
+  '        if gs.count == 1 {',
+  '          .emit(rxTest, kind, gs[0], if not { 1 } else { 0 })',
+  '        } else {',
+  '          // Groups with one name: whether any of them, or none.',
+  '          let tests:[RxNode] = []',
+  '          for g in gs { tests.push(RxNode.test(kind, g, \'\', not)) }',
+  '          .compile(if not { RxNode.seq(tests) } else {',
+  '            RxNode.atomic(RxNode.alt(tests))',
+  '          })',
+  '        }',
+  '      }',
+  '      .callout(number, text) => {',
+  '        var y = 0 - 1',
+  '        if text.count > 0 {',
+  '          .lits.push(text)',
+  '          y = .lits.count - 1',
+  '        }',
+  '        .emit(rxCallout, number, y, 0)',
   '      }',
   '      .skip(x) => {',
   '        let j = .here',
@@ -7586,6 +9084,9 @@ let source = '\n'.join([
     'p or',
   '// a lookaround. `marks` are the names of the verbs passed, where, and',
   '// whether (*SKIP:name) looks for them.',
+  '//',
+  '// A callout function that gives less than 0 ends the search: `halted`' ++
+    '.',
   'struct RxRun {',
   '  .program:RxProgram,',
   '  .text:Bytes,',
@@ -7611,6 +9112,10 @@ let source = '\n'.join([
   '  .markSkip:[Bool] = [],',
   '  .lastMark:Bytes? = nil,',
   '  .backtracks:I64 = 0,',
+  '  // The callout function, and whether it ended the search.',
+  '  .callout:((Callout):I64)? = nil,',
+  '  .halted:Bool = false,',
+  '  .tryStart:I64 = 0,',
   '}',
   '',
   '// What a verb gone back to gives up on: the match where the search',
@@ -7657,6 +9162,7 @@ let source = '\n'.join([
   '    starts: starts,',
   '    n: starts.count - 1,',
   '    regs: array(p.registers, { k in 0 - 1 }),',
+  '    callout: re._callout,',
   '  }',
   '}',
   '',
@@ -8020,7 +9526,7 @@ let source = '\n'.join([
   '        // is negative, which then holds.',
   '        if .abort == rxAbortThen || .abort != 0 && how >= 2 { .abort =' ++
     ' 0 }',
-  '        ok = found != (how >= 2)',
+  '        ok = found != (how >= 2) && !.halted',
   '        if how >= 2 { .undo(mark) }',
   '        pc = p.x[pc]',
   '      } else if op == rxCheck {',
@@ -8062,6 +9568,13 @@ let source = '\n'.join([
   '      } else if op == rxAt {',
   '        ok = pos == .regs[p.x[pc]]',
   '        pc += 1',
+  '      } else if op == rxCallout {',
+  '        if let f = .callout {',
+  '          let r = f(.calloutAt(pc, pos))',
+  '          .halted = r < 0',
+  '          ok = r == 0',
+  '        }',
+  '        pc += 1',
   '      } else if op == rxMatch && .banned(pos) {',
   '        ok = false',
   '      } else {',
@@ -8081,6 +9594,11 @@ let source = '\n'.join([
   '        }',
   '      }',
   '      while !ok {',
+  '        if .halted {',
+  '          while .stack.count > base { .stack.pop() }',
+  '          .undo(trail)',
+  '          return 0 - 1',
+  '        }',
   '        if .abort != 0 {',
   '          // A verb gave up on alternatives, down to `abortAt`.',
   '          if .abortAt < base {',
@@ -8110,6 +9628,31 @@ let source = '\n'.join([
   '      }',
   '    }',
   '    0 - 1',
+  '  }',
+  '',
+  '  // What the callout at `pc` tells its function, at `pos`.',
+  '  let .calloutAt(pc:I64, pos:I64):Callout {',
+  '    let p = .program',
+  '    let captures:[Range<I64>?] = [.some(Range(.regs[0], pos, false))]',
+  '    var g = 1',
+  '    while g <= p.groups {',
+  '      let a = .regs[g * 2]',
+  '      let b = .regs[g * 2 + 1]',
+  '      captures.push(if a >= 0 && b >= a { .some(Range(a, b, false)) } ' ++
+    'else {',
+  '        nil',
+  '      })',
+  '      g += 1',
+  '    }',
+  '    let k = .markName.count',
+  '    Callout {',
+  '      number: p.x[pc],',
+  '      text: if p.y[pc] >= 0 { p.lits[p.y[pc]] } else { \'\' },',
+  '      index: pos,',
+  '      start: .tryStart,',
+  '      captures: captures,',
+  '      mark: if k > 0 { .some(.markName[k - 1]) } else { nil },',
+  '    }',
   '  }',
   '',
   '  // The first match at unit `from` or after it: where each group begi' ++
@@ -8143,6 +9686,8 @@ let source = '\n'.join([
   '        .markSkip = []',
   '      }',
   '      .abort = 0',
+  '      .halted = false',
+  '      .tryStart = start',
   '      .regs[0] = start',
   '      let end = .run(0, start, 0)',
   '      if end >= 0 {',
@@ -8151,7 +9696,7 @@ let source = '\n'.join([
   '        if k > 0 { .lastMark = .some(.markName[k - 1]) }',
   '        return .some(.regs.slice(0, size))',
   '      }',
-  '      if .abort == rxAbortCommit { return nil }',
+  '      if .abort == rxAbortCommit || .halted { return nil }',
   '      if .abort == rxAbortSkip && .skipTo > start {',
   '        start = .skipTo',
   '      } else {',
@@ -8183,7 +9728,7 @@ let source = '\n'.join([
   '  }',
   '  let named:[Bytes:T] = mapNew()',
   '  for name in run.program.names.keys() {',
-  '    let g = run.program.names[name] ?? 0',
+  '    let g = rxFirstSet(regs, run.program.names[name] ?? [0])',
   '    if let t = captures[g] { named[name] = t }',
   '  }',
   '  let end = if regs[1] >= regs[0] { regs[1] } else { regs[0] }',
@@ -8196,6 +9741,16 @@ let source = '\n'.join([
   '    named: named,',
   '    mark: run.lastMark,',
   '  }',
+  '}',
+  '',
+  '// Of groups `gs`, which have one name, the first that took part, or t' ++
+    'he',
+  '// first if none did.',
+  'let rxFirstSet(regs:[I64], gs:[I64]):I64 {',
+  '  for g in gs {',
+  '    if regs[g * 2] >= 0 && regs[g * 2 + 1] >= regs[g * 2] { return g }',
+  '  }',
+  '  gs[0]',
   '}',
   '',
   '// The text of group `g`, empty if it took no part.',
@@ -8246,8 +9801,8 @@ let source = '\n'.join([
   '      while j < t.count && I64(t[j]) != close { j += 1 }',
   '      if j < t.count {',
   '        let inside = t.slice(i + 2, j)',
-  '        if let g = names[inside] {',
-  '          take = g',
+  '        if let gs = names[inside] {',
+  '          take = rxFirstSet(regs, gs)',
   '        } else if c == 123 {',
   '          if let g = Int64::parse(inside) {',
   '            if g >= 0 && g <= groups { take = g }',
@@ -8293,6 +9848,21 @@ let source = '\n'.join([
   '}',
   '',
   'extend RegExp {',
+  '  // This pattern, its callouts calling `f`. What `f` gives says how t' ++
+    'o go',
+  '  // on: 0 as if nothing had happened, more than 0 as if the pattern f' ++
+    'ailed',
+  '  // to match here, and less than 0 by ending the search with no match' ++
+    '.',
+  '  let .callout(f:(Callout):I64):RegExp {',
+  '    RegExp {',
+  '      source: .source,',
+  '      switches: .switches,',
+  '      _program: ._program,',
+  '      _callout: .some(f),',
+  '    }',
+  '  }',
+  '',
   '  // Whether `s` has a match.',
   '  let .test<T:Matchable>(s:T):Bool {',
   '    match rxRunOf(self, s).search(0) {',

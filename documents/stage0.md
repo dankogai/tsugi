@@ -520,9 +520,10 @@ between `// ---- Unicode tables ----` and the end of them, for `\p`,
 script runs and case folding in a RegExp; and the names of properties in
 `regexp.ts`, so that stage0 knows them too. Each table is a function
 giving a `Bytes`, not a value, so that a program that never asks for one
-does not carry it. Bidi_Class is read from `UnicodeData.txt`, with the
-values UAX #44 gives code points that are not assigned, so
-`DerivedBidiClass.txt` is not needed.
+does not carry it. The properties with values, such as Line_Break, are
+each read from a file of their own, `DerivedBidiClass.txt`,
+`LineBreak.txt` and so on, which `unicode.ts` lists; a code point a file
+does not list takes the value of its `@missing` lines.
 The numbers in them are in base 32, read by `rxNumbers`. To move to a
 newer Unicode, run it on the new files, then `deno task embed` and
 `deno task bootstrap`, and check `GraphemeBreakTest.txt` against what a

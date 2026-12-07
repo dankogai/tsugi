@@ -11,8 +11,8 @@ const SCRIPTS =
   "Adlm=Adlam Aghb=Caucasian_Albanian Ahom=Ahom Arab=Arabic Armi=Imperial_Aramaic Armn=Armenian Avst=Avestan Bali=Balinese Bamu=Bamum Bass=Bassa_Vah Batk=Batak Beng=Bengali Berf=Beria_Erfe Bhks=Bhaiksuki Bopo=Bopomofo Brah=Brahmi Brai=Braille Bugi=Buginese Buhd=Buhid Cakm=Chakma Cans=Canadian_Aboriginal Cari=Carian Cham=Cham Cher=Cherokee Chrs=Chorasmian Copt=Coptic=Qaac Cpmn=Cypro_Minoan Cprt=Cypriot Cyrl=Cyrillic Deva=Devanagari Diak=Dives_Akuru Dogr=Dogra Dsrt=Deseret Dupl=Duployan Egyp=Egyptian_Hieroglyphs Elba=Elbasan Elym=Elymaic Ethi=Ethiopic Gara=Garay Geor=Georgian Glag=Glagolitic Gong=Gunjala_Gondi Gonm=Masaram_Gondi Goth=Gothic Gran=Grantha Grek=Greek Gujr=Gujarati Gukh=Gurung_Khema Guru=Gurmukhi Hang=Hangul Hani=Han Hano=Hanunoo Hatr=Hatran Hebr=Hebrew Hira=Hiragana Hluw=Anatolian_Hieroglyphs Hmng=Pahawh_Hmong Hmnp=Nyiakeng_Puachue_Hmong Hrkt=Katakana_Or_Hiragana Hung=Old_Hungarian Ital=Old_Italic Java=Javanese Jurc=Jurchen Kali=Kayah_Li Kana=Katakana Kawi=Kawi Khar=Kharoshthi Khmr=Khmer Khoj=Khojki Kits=Khitan_Small_Script Knda=Kannada Krai=Kirat_Rai Kthi=Kaithi Lana=Tai_Tham Laoo=Lao Latn=Latin Lepc=Lepcha Limb=Limbu Lina=Linear_A Linb=Linear_B Lisu=Lisu Lyci=Lycian Lydi=Lydian Mahj=Mahajani Maka=Makasar Mand=Mandaic Mani=Manichaean Marc=Marchen Medf=Medefaidrin Mend=Mende_Kikakui Merc=Meroitic_Cursive Mero=Meroitic_Hieroglyphs Mlym=Malayalam Modi=Modi Mong=Mongolian Mroo=Mro Mtei=Meetei_Mayek Mult=Multani Mymr=Myanmar Nagm=Nag_Mundari Nand=Nandinagari Narb=Old_North_Arabian Nbat=Nabataean Newa=Newa Nkoo=Nko Nshu=Nushu Ogam=Ogham Olck=Ol_Chiki Onao=Ol_Onal Orkh=Old_Turkic Orya=Oriya Osge=Osage Osma=Osmanya Ougr=Old_Uyghur Palm=Palmyrene Pauc=Pau_Cin_Hau Pcun=Proto_Cuneiform Perm=Old_Permic Phag=Phags_Pa Phli=Inscriptional_Pahlavi Phlp=Psalter_Pahlavi Phnx=Phoenician Plrd=Miao Prti=Inscriptional_Parthian Rjng=Rejang Rohg=Hanifi_Rohingya Runr=Runic Samr=Samaritan Sarb=Old_South_Arabian Saur=Saurashtra Seal=Seal Sgnw=SignWriting Shaw=Shavian Shrd=Sharada Sidd=Siddham Sidt=Sidetic Sind=Khudawadi Sinh=Sinhala Sogd=Sogdian Sogo=Old_Sogdian Sora=Sora_Sompeng Soyo=Soyombo Sund=Sundanese Sunu=Sunuwar Sylo=Syloti_Nagri Syrc=Syriac Tagb=Tagbanwa Takr=Takri Tale=Tai_Le Talu=New_Tai_Lue Taml=Tamil Tang=Tangut Tavt=Tai_Viet Tayo=Tai_Yo Telu=Telugu Tfng=Tifinagh Tglg=Tagalog Thaa=Thaana Thai=Thai Tibt=Tibetan Tirh=Tirhuta Tnsa=Tangsa Todr=Todhri Tols=Tolong_Siki Toto=Toto Tutg=Tulu_Tigalari Ugar=Ugaritic Vaii=Vai Vith=Vithkuqi Wara=Warang_Citi Wcho=Wancho Xpeo=Old_Persian Xsux=Cuneiform Yezi=Yezidi Yiii=Yi Zanb=Zanabazar_Square Zinh=Inherited=Qaai Zyyy=Common Zzzz=Unknown";
 const PROPERTIES =
   "AHex=ASCII_Hex_Digit Alpha=Alphabetic Bidi_C=Bidi_Control Bidi_M=Bidi_Mirrored CI=Case_Ignorable Cased CWCF=Changes_When_Casefolded CWCM=Changes_When_Casemapped CWL=Changes_When_Lowercased CWKCF=Changes_When_NFKC_Casefolded CWT=Changes_When_Titlecased CWU=Changes_When_Uppercased Dash DI=Default_Ignorable_Code_Point Dep=Deprecated Dia=Diacritic Emoji EComp=Emoji_Component EMod=Emoji_Modifier EBase=Emoji_Modifier_Base EPres=Emoji_Presentation XO_NFC=Expands_On_NFC XO_NFD=Expands_On_NFD XO_NFKC=Expands_On_NFKC XO_NFKD=Expands_On_NFKD ExtPict=Extended_Pictographic Ext=Extender Comp_Ex=Full_Composition_Exclusion Gr_Base=Grapheme_Base Gr_Ext=Grapheme_Extend Gr_Link=Grapheme_Link Hex=Hex_Digit Hyphen IDSB=IDS_Binary_Operator IDST=IDS_Trinary_Operator IDSU=IDS_Unary_Operator ID_Compat_Math_Continue ID_Compat_Math_Start IDC=ID_Continue IDS=ID_Start Ideo=Ideographic Join_C=Join_Control LOE=Logical_Order_Exception Lower=Lowercase Math MCM=Modifier_Combining_Mark NChar=Noncharacter_Code_Point Pat_Syn=Pattern_Syntax Pat_WS=Pattern_White_Space PCM=Prepended_Concatenation_Mark QMark=Quotation_Mark Radical RI=Regional_Indicator STerm=Sentence_Terminal SD=Soft_Dotted Term=Terminal_Punctuation UIdeo=Unified_Ideograph Upper=Uppercase VS=Variation_Selector WSpace=White_Space XIDC=XID_Continue XIDS=XID_Start";
-const BIDI =
-  "AL=Arabic_Letter AN=Arabic_Number B=Paragraph_Separator BN=Boundary_Neutral CS=Common_Separator EN=European_Number ES=European_Separator ET=European_Terminator FSI=First_Strong_Isolate L=Left_To_Right LRE=Left_To_Right_Embedding LRI=Left_To_Right_Isolate LRO=Left_To_Right_Override NSM=Nonspacing_Mark ON=Other_Neutral PDF=Pop_Directional_Format PDI=Pop_Directional_Isolate R=Right_To_Left RLE=Right_To_Left_Embedding RLI=Right_To_Left_Isolate RLO=Right_To_Left_Override S=Segment_Separator WS=White_Space";
+const VALUED =
+  "bc=Bidi_Class AL=Arabic_Letter AN=Arabic_Number B=Paragraph_Separator BN=Boundary_Neutral CS=Common_Separator EN=European_Number ES=European_Separator ET=European_Terminator FSI=First_Strong_Isolate L=Left_To_Right LRE=Left_To_Right_Embedding LRI=Left_To_Right_Isolate LRO=Left_To_Right_Override NSM=Nonspacing_Mark ON=Other_Neutral PDF=Pop_Directional_Format PDI=Pop_Directional_Isolate R=Right_To_Left RLE=Right_To_Left_Embedding RLI=Right_To_Left_Isolate RLO=Right_To_Left_Override S=Segment_Separator WS=White_Space;blk=Block Adlam Aegean_Numbers Ahom Alchemical=Alchemical_Symbols Alphabetic_PF=Alphabetic_Presentation_Forms Anatolian_Hieroglyphs Ancient_Greek_Music=Ancient_Greek_Musical_Notation Ancient_Greek_Numbers Ancient_Symbols Arabic Arabic_Ext_A=Arabic_Extended_A Arabic_Ext_B=Arabic_Extended_B Arabic_Ext_C=Arabic_Extended_C Arabic_Math=Arabic_Mathematical_Alphabetic_Symbols Arabic_PF_A=Arabic_Presentation_Forms_A=Arabic_Presentation_Forms-A Arabic_PF_B=Arabic_Presentation_Forms_B Arabic_Sup=Arabic_Supplement Archaic_Cuneiform_Numerals Armenian Arrows ASCII=Basic_Latin Avestan Balinese Bamum Bamum_Sup=Bamum_Supplement Bassa_Vah Batak Bengali Bengali_Sup=Bengali_Supplement Beria_Erfe Bhaiksuki Block_Elements Bopomofo Bopomofo_Ext=Bopomofo_Extended Box_Drawing Brahmi Braille=Braille_Patterns Buginese Buhid Byzantine_Music=Byzantine_Musical_Symbols Carian Caucasian_Albanian Chakma Cham Cherokee Cherokee_Sup=Cherokee_Supplement Chess_Symbols Chorasmian CJK=CJK_Unified_Ideographs CJK_Compat=CJK_Compatibility CJK_Compat_Forms=CJK_Compatibility_Forms CJK_Compat_Ideographs=CJK_Compatibility_Ideographs CJK_Compat_Ideographs_Sup=CJK_Compatibility_Ideographs_Supplement CJK_Ext_A=CJK_Unified_Ideographs_Extension_A CJK_Ext_B=CJK_Unified_Ideographs_Extension_B CJK_Ext_C=CJK_Unified_Ideographs_Extension_C CJK_Ext_D=CJK_Unified_Ideographs_Extension_D CJK_Ext_E=CJK_Unified_Ideographs_Extension_E CJK_Ext_F=CJK_Unified_Ideographs_Extension_F CJK_Ext_G=CJK_Unified_Ideographs_Extension_G CJK_Ext_H=CJK_Unified_Ideographs_Extension_H CJK_Ext_I=CJK_Unified_Ideographs_Extension_I CJK_Ext_J=CJK_Unified_Ideographs_Extension_J CJK_Radicals_Sup=CJK_Radicals_Supplement CJK_Strokes CJK_Symbols=CJK_Symbols_And_Punctuation Compat_Jamo=Hangul_Compatibility_Jamo Control_Pictures Coptic Coptic_Epact_Numbers Counting_Rod=Counting_Rod_Numerals Cuneiform Cuneiform_Numbers=Cuneiform_Numbers_And_Punctuation Currency_Symbols Cypriot_Syllabary Cypro_Minoan Cyrillic Cyrillic_Ext_A=Cyrillic_Extended_A Cyrillic_Ext_B=Cyrillic_Extended_B Cyrillic_Ext_C=Cyrillic_Extended_C Cyrillic_Ext_D=Cyrillic_Extended_D Cyrillic_Sup=Cyrillic_Supplement=Cyrillic_Supplementary Deseret Devanagari Devanagari_Ext=Devanagari_Extended Devanagari_Ext_A=Devanagari_Extended_A Diacriticals=Combining_Diacritical_Marks Diacriticals_Ext=Combining_Diacritical_Marks_Extended Diacriticals_For_Symbols=Combining_Diacritical_Marks_For_Symbols=Combining_Marks_For_Symbols Diacriticals_Sup=Combining_Diacritical_Marks_Supplement Dingbats Dives_Akuru Dogra Domino=Domino_Tiles Duployan Early_Dynastic_Cuneiform Egyptian_Hieroglyph_Format_Controls Egyptian_Hieroglyphs Egyptian_Hieroglyphs_Ext_A=Egyptian_Hieroglyphs_Extended_A Elbasan Elymaic Emoticons Enclosed_Alphanum=Enclosed_Alphanumerics Enclosed_Alphanum_Sup=Enclosed_Alphanumeric_Supplement Enclosed_CJK=Enclosed_CJK_Letters_And_Months Enclosed_Ideographic_Sup=Enclosed_Ideographic_Supplement Ethiopic Ethiopic_Ext=Ethiopic_Extended Ethiopic_Ext_A=Ethiopic_Extended_A Ethiopic_Ext_B=Ethiopic_Extended_B Ethiopic_Sup=Ethiopic_Supplement Garay Geometric_Shapes Geometric_Shapes_Ext=Geometric_Shapes_Extended Georgian Georgian_Ext=Georgian_Extended Georgian_Sup=Georgian_Supplement Glagolitic Glagolitic_Sup=Glagolitic_Supplement Gothic Grantha Greek=Greek_And_Coptic Greek_Ext=Greek_Extended Gujarati Gunjala_Gondi Gurmukhi Gurung_Khema Half_And_Full_Forms=Halfwidth_And_Fullwidth_Forms Half_Marks=Combining_Half_Marks Hangul=Hangul_Syllables Hanifi_Rohingya Hanunoo Hatran Hebrew High_PU_Surrogates=High_Private_Use_Surrogates High_Surrogates Hiragana IDC=Ideographic_Description_Characters Ideographic_Symbols=Ideographic_Symbols_And_Punctuation Imperial_Aramaic Indic_Number_Forms=Common_Indic_Number_Forms Indic_Siyaq_Numbers Inscriptional_Pahlavi Inscriptional_Parthian IPA_Ext=IPA_Extensions Jamo=Hangul_Jamo Jamo_Ext_A=Hangul_Jamo_Extended_A Jamo_Ext_B=Hangul_Jamo_Extended_B Javanese Jurchen Jurchen_Radicals Kaithi Kaktovik_Numerals Kana_Ext_A=Kana_Extended_A Kana_Ext_B=Kana_Extended_B Kana_Sup=Kana_Supplement Kanbun Kangxi=Kangxi_Radicals Kannada Katakana Katakana_Ext=Katakana_Phonetic_Extensions Kawi Kayah_Li Kharoshthi Khitan_Small_Script Khmer Khmer_Symbols Khojki Khudawadi Kirat_Rai Lao Latin_1_Sup=Latin_1_Supplement=Latin_1 Latin_Ext_A=Latin_Extended_A Latin_Ext_Additional=Latin_Extended_Additional Latin_Ext_B=Latin_Extended_B Latin_Ext_C=Latin_Extended_C Latin_Ext_D=Latin_Extended_D Latin_Ext_E=Latin_Extended_E Latin_Ext_F=Latin_Extended_F Latin_Ext_G=Latin_Extended_G Lepcha Letterlike_Symbols Limbu Linear_A Linear_B_Ideograms Linear_B_Syllabary Lisu Lisu_Sup=Lisu_Supplement Low_Surrogates Lycian Lydian Mahajani Mahjong=Mahjong_Tiles Makasar Malayalam Mandaic Manichaean Marchen Masaram_Gondi Math_Alphanum=Mathematical_Alphanumeric_Symbols Math_Operators=Mathematical_Operators Mayan_Numerals Medefaidrin Meetei_Mayek Meetei_Mayek_Ext=Meetei_Mayek_Extensions Mende_Kikakui Meroitic_Cursive Meroitic_Hieroglyphs Miao Misc_Arrows=Miscellaneous_Symbols_And_Arrows Misc_Arrows_Ext=Miscellaneous_Symbols_And_Arrows_Extended Misc_Math_Symbols_A=Miscellaneous_Mathematical_Symbols_A Misc_Math_Symbols_B=Miscellaneous_Mathematical_Symbols_B Misc_Pictographs=Miscellaneous_Symbols_And_Pictographs Misc_Symbols=Miscellaneous_Symbols Misc_Symbols_Sup=Miscellaneous_Symbols_Supplement Misc_Technical=Miscellaneous_Technical Modi Modifier_Letters=Spacing_Modifier_Letters Modifier_Tone_Letters Mongolian Mongolian_Sup=Mongolian_Supplement Mro Multani Music=Musical_Symbols Music_Sup=Musical_Symbols_Supplement Myanmar Myanmar_Ext_A=Myanmar_Extended_A Myanmar_Ext_B=Myanmar_Extended_B Myanmar_Ext_C=Myanmar_Extended_C Nabataean Nag_Mundari Nandinagari NB=No_Block New_Tai_Lue Newa NKo Number_Forms Nushu Nyiakeng_Puachue_Hmong OCR=Optical_Character_Recognition Ogham Ol_Chiki Ol_Onal Old_Hungarian Old_Italic Old_North_Arabian Old_Permic Old_Persian Old_Sogdian Old_South_Arabian Old_Turkic Old_Uyghur Oriya Ornamental_Dingbats Osage Osmanya Ottoman_Siyaq_Numbers Pahawh_Hmong Palmyrene Pau_Cin_Hau Phags_Pa Phaistos=Phaistos_Disc Phoenician Phonetic_Ext=Phonetic_Extensions Phonetic_Ext_Sup=Phonetic_Extensions_Supplement Playing_Cards Psalter_Pahlavi PUA=Private_Use_Area=Private_Use Punctuation=General_Punctuation Rejang Rumi=Rumi_Numeral_Symbols Runic Samaritan Saurashtra Seal Sharada Sharada_Sup=Sharada_Supplement Shavian Shorthand_Format_Controls Siddham Sidetic Sinhala Sinhala_Archaic_Numbers Small_Forms=Small_Form_Variants Small_Kana_Ext=Small_Kana_Extension Sogdian Sora_Sompeng Soyombo Specials Sundanese Sundanese_Sup=Sundanese_Supplement Sunuwar Sup_Arrows_A=Supplemental_Arrows_A Sup_Arrows_B=Supplemental_Arrows_B Sup_Arrows_C=Supplemental_Arrows_C Sup_Math_Operators=Supplemental_Mathematical_Operators Sup_PUA_A=Supplementary_Private_Use_Area_A Sup_PUA_B=Supplementary_Private_Use_Area_B Sup_Punctuation=Supplemental_Punctuation Sup_Symbols_And_Pictographs=Supplemental_Symbols_And_Pictographs Super_And_Sub=Superscripts_And_Subscripts Sutton_SignWriting Syloti_Nagri Symbols_And_Pictographs_Ext_A=Symbols_And_Pictographs_Extended_A Symbols_For_Legacy_Computing Symbols_For_Legacy_Computing_Sup=Symbols_For_Legacy_Computing_Supplement Syriac Syriac_Sup=Syriac_Supplement Tagalog Tagbanwa Tags Tai_Le Tai_Tham Tai_Viet Tai_Xuan_Jing=Tai_Xuan_Jing_Symbols Tai_Yo Takri Tamil Tamil_Sup=Tamil_Supplement Tangsa Tangut Tangut_Components Tangut_Components_Sup=Tangut_Components_Supplement Tangut_Sup=Tangut_Supplement Telugu Thaana Thai Tibetan Tifinagh Tirhuta Todhri Tolong_Siki Toto Transport_And_Map=Transport_And_Map_Symbols Tulu_Tigalari UCAS=Unified_Canadian_Aboriginal_Syllabics=Canadian_Syllabics UCAS_Ext=Unified_Canadian_Aboriginal_Syllabics_Extended UCAS_Ext_A=Unified_Canadian_Aboriginal_Syllabics_Extended_A Ugaritic Vai Vedic_Ext=Vedic_Extensions Vertical_Forms Vithkuqi VS=Variation_Selectors VS_Sup=Variation_Selectors_Supplement Wancho Warang_Citi Yezidi Yi_Radicals Yi_Syllables Yijing=Yijing_Hexagram_Symbols Zanabazar_Square Znamenny_Music=Znamenny_Musical_Notation;age=Age 1.1=V1_1 2.0=V2_0 2.1=V2_1 3.0=V3_0 3.1=V3_1 3.2=V3_2 4.0=V4_0 4.1=V4_1 5.0=V5_0 5.1=V5_1 5.2=V5_2 6.0=V6_0 6.1=V6_1 6.2=V6_2 6.3=V6_3 7.0=V7_0 8.0=V8_0 9.0=V9_0 10.0=V10_0 11.0=V11_0 12.0=V12_0 12.1=V12_1 13.0=V13_0 14.0=V14_0 15.0=V15_0 15.1=V15_1 16.0=V16_0 17.0=V17_0 18.0=V18_0 NA=Unassigned;ea=East_Asian_Width A=Ambiguous F=Fullwidth H=Halfwidth N=Neutral Na=Narrow W=Wide;lb=Line_Break AI=Ambiguous AK=Aksara AL=Alphabetic AP=Aksara_Prebase AS=Aksara_Start B2=Break_Both BA=Break_After BB=Break_Before BK=Mandatory_Break CB=Contingent_Break CJ=Conditional_Japanese_Starter CL=Close_Punctuation CM=Combining_Mark CP=Close_Parenthesis CR=Carriage_Return EB=E_Base EM=E_Modifier EX=Exclamation GL=Glue H2 H3 HH=Unambiguous_Hyphen HL=Hebrew_Letter HY=Hyphen ID=Ideographic IN=Inseparable=Inseperable IS=Infix_Numeric JL JT JV LF=Line_Feed NL=Next_Line NS=Nonstarter NU=Numeric OP=Open_Punctuation PO=Postfix_Numeric PR=Prefix_Numeric QU=Quotation RI=Regional_Indicator SA=Complex_Context SG=Surrogate SP=Space SY=Break_Symbols VF=Virama_Final VI=Virama WJ=Word_Joiner XX=Unknown ZW=ZWSpace ZWJ;GCB=Grapheme_Cluster_Break CN=Control CR EB=E_Base EBG=E_Base_GAZ EM=E_Modifier EX=Extend GAZ=Glue_After_Zwj L LF LV LVT PP=Prepend RI=Regional_Indicator SM=SpacingMark T V XX=Other ZWJ;WB=Word_Break CR DQ=Double_Quote EB=E_Base EBG=E_Base_GAZ EM=E_Modifier EX=ExtendNumLet Extend FO=Format GAZ=Glue_After_Zwj HL=Hebrew_Letter KA=Katakana LE=ALetter LF MB=MidNumLet ML=MidLetter MN=MidNum NL=Newline NU=Numeric RI=Regional_Indicator SQ=Single_Quote WSegSpace XX=Other ZWJ;SB=Sentence_Break AT=ATerm CL=Close CR EX=Extend FO=Format LE=OLetter LF LO=Lower NU=Numeric SC=SContinue SE=Sep SP=Sp ST=STerm UP=Upper XX=Other;vo=Vertical_Orientation R=Rotated Tr=Transformed_Rotated Tu=Transformed_Upright U=Upright;InSC=Indic_Syllabic_Category Avagraha Bindu Brahmi_Joining_Number Cantillation_Mark Consonant Consonant_Dead Consonant_Final Consonant_Head_Letter Consonant_Initial_Postfixed Consonant_Killer Consonant_Medial Consonant_Placeholder Consonant_Preceding_Repha Consonant_Prefixed Consonant_Subjoined Consonant_Succeeding_Repha Consonant_With_Stacker Gemination_Mark Invisible_Stacker Joiner Modifying_Letter Non_Joiner Nukta Number Number_Joiner Other Pure_Killer Register_Shifter Reordering_Killer Syllable_Modifier Tone_Letter Tone_Mark Virama Visarga Vowel Vowel_Dependent Vowel_Independent;InPC=Indic_Positional_Category Bottom Bottom_And_Left Bottom_And_Right Left Left_And_Right NA=Not_Applicable Overstruck Right Top Top_And_Bottom Top_And_Bottom_And_Left Top_And_Bottom_And_Right Top_And_Left Top_And_Left_And_Right Top_And_Right Visual_Order_Left";
 // ---- end of Unicode names ----
 
 type Node =
@@ -106,14 +106,34 @@ function isProperty(name: string): boolean {
       key === "sc" || key === "script" || key === "scx" ||
       key === "scriptextensions"
     ) return named(SCRIPTS, value);
-    if (key === "bc" || key === "bidiclass") return named(BIDI, value);
-    return false;
+    if (key === "in" || key === "presentin") {
+      const ages = valued("age")!.split(" ");
+      return ages.slice(0, -1).some((v) =>
+        v.split("=").some((x) => loose(x) === loose(value))
+      );
+    }
+    const values = valued(key);
+    return values !== undefined && named(values, value);
   }
   const v = loose(name);
   return ["any", "ascii", "l&", "xan", "xwd", "xps", "xsp", "xuc"].includes(
     v,
   ) ||
-    named(CATEGORIES, name) || named(PROPERTIES, name) || named(SCRIPTS, name);
+    named(CATEGORIES, name) || named(PROPERTIES, name) ||
+    named(SCRIPTS, name) ||
+    v.length > 2 && v.startsWith("in") && named(valued("blk")!, v.slice(2));
+}
+
+// The names of the values of the property with values `key`, as
+// core.tsugi's `rxValued` finds them.
+function valued(key: string): string | undefined {
+  for (const section of VALUED.split(";")) {
+    const cut = section.indexOf(" ");
+    if (section.slice(0, cut).split("=").some((n) => loose(n) === key)) {
+      return section.slice(cut + 1);
+    }
+  }
+  return undefined;
 }
 
 // The groups that `(*name:...)` makes, as core.tsugi's `rxAssertionNames`
@@ -197,7 +217,8 @@ export function checkRegExp(
   let i = 0;
   let error: string | undefined;
   let groups = 0;
-  const names = new Map<string, number>();
+  const names = new Map<string, number[]>();
+  let dupNames = false;
   const refs: number[] = [];
   const namedRefs: string[] = [];
   let flags = { ...sw };
@@ -712,19 +733,20 @@ export function checkRegExp(
     const n = name(close);
     if (error !== undefined) return { k: "seq", xs: [] };
     const g = groups + 1;
-    const m = names.get(n);
-    if (m !== undefined && m !== g) {
+    const gs = names.get(n) ?? [];
+    const has = gs.includes(g);
+    if (gs.length > 0 && !has && !dupNames) {
       failed("the group name `" + n + "` is used twice");
       return { k: "seq", xs: [] };
     }
     for (const [other, k] of names) {
-      if (other !== n && k === g) {
+      if (other !== n && k.includes(g)) {
         failed("group " + g + " has two names");
         return { k: "seq", xs: [] };
       }
     }
     groups = g;
-    names.set(n, g);
+    if (!has) names.set(n, [...gs, g]);
     return { k: "group", x: body() };
   };
 
@@ -906,12 +928,27 @@ export function checkRegExp(
       i++;
       return condition();
     }
+    if (c === 67) {
+      i++;
+      return callout();
+    }
     let on = true;
     const set = { ...flags };
+    let dups = dupNames;
+    let caret = false;
     const start = i;
     while (more() && cps[i] !== 41 && cps[i] !== 58) {
       const s = show(cps[i]);
-      if (s === "-") on = false;
+      if (s === "-") {
+        if (caret) {
+          failed("`-` cannot follow `(?^`");
+          return undefined;
+        }
+        on = false;
+      } else if (s === "^" && i === start) {
+        caret = true;
+        for (const f of ["i", "m", "s", "x", "n"] as const) set[f] = false;
+      } else if (s === "J") dups = on;
       else if (s === "i" || s === "m" || s === "s" || s === "x" || s === "n") {
         set[s] = on;
       } else if (s === "b" || s === "u") {
@@ -933,11 +970,54 @@ export function checkRegExp(
     const colon = cps[i] === 58;
     i++;
     const was = { ...flags };
+    const wasDups = dupNames;
     flags = set;
+    dupNames = dups;
     if (!colon) return undefined;
     const n = body();
     flags = was;
+    dupNames = wasDups;
     return n;
+  };
+
+  // A callout, after `(?C`, as core.tsugi's `.callout` reads one.
+  const callout = (): Node | undefined => {
+    const c = peek(0);
+    if (c === 41 || isDigit(c)) {
+      const [n, j] = number(i);
+      i = j;
+      if (n > 255) {
+        failed("a callout number is at most 255");
+        return undefined;
+      }
+      if (!eat(41)) {
+        failed("`(?C` and a number end with `)`");
+        return undefined;
+      }
+      return { k: "zero" };
+    }
+    if (![96, 39, 34, 94, 37, 35, 36, 123].includes(c)) {
+      failed("`(?C` is followed by a number, text in delimiters, or `)`");
+      return undefined;
+    }
+    const close = c === 123 ? 125 : c;
+    i++;
+    while (true) {
+      if (!more()) {
+        failed("the text of a callout is not closed");
+        return undefined;
+      }
+      const d = cps[i++];
+      if (d === close) {
+        if (peek(0) !== close) break;
+        i++;
+      }
+    }
+    if (!eat(41)) {
+      failed("`(?C` and its text end with `)`");
+      return undefined;
+    }
+    return { k: "zero" };
   };
 
   const sequence = (): Node => {

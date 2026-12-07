@@ -1,0 +1,179 @@
+// `(?^)`, names shared by groups with `(?J)`, callouts, and the
+// properties with values: Line_Break, East_Asian_Width, Block, Age and the
+// others.
+let rx(p:Bytes, sw:Bytes):RegExp? {
+  match RegExp(p, sw) {
+    .ok(re) => .some(re),
+    .err(why) => {
+      say('error: ' ++ why)
+      nil
+    }
+  }
+}
+
+// Every match of `p` in `s`, with its groups and its named groups.
+let all(p:Bytes, sw:Bytes, s:Bytes) {
+  if let re = rx(p, sw) {
+    let found:[Bytes] = []
+    for m in re.matchAll(s) {
+      var t = m.index.text() ++ ':' ++ m.text
+      var k = 1
+      while k < m.captures.count {
+        t = t ++ '|' ++ (m.captures[k] ?? '-')
+        k += 1
+      }
+      for name in m.named.keys() {
+        t = t ++ ' ' ++ name ++ '=' ++ (m.named[name] ?? '')
+      }
+      found.push(t)
+    }
+    say(re.text() ++ ' ' ++ ' '.join(found))
+  }
+}
+
+// Which of the characters of `s` match `p`, as `1` and `0`.
+let which(p:Bytes, s:Bytes) {
+  if let re = rx('^' ++ p ++ '$', '') {
+    let out:[Bytes] = []
+    for c in /./s.matchAll(s) {
+      out.push(if re.test(c.text) { '1' } else { '0' })
+    }
+    say(re.text() ++ ' ' ++ ''.join(out))
+  }
+}
+
+let main() {
+  // `(?^)` turns off `i`, `m`, `s`, `x` and `n`.
+  all('(?i)a(?^)b', '', 'AB Ab ab')
+  all('(?i)a(?^i:b)c', '', 'ABC AbC')
+  all('(?s)a(?^).', 'm', 'a\nb axb')
+  all('(?x)a b(?^) c', '', 'ab c abc')
+  all('(?^n)(a)(?<b>b)', 'n', 'ab')
+  rx('(?^-i)a', '')
+  rx('(?i^)a', '')
+
+  // Names shared by groups with `(?J)`.
+  all('(?J)(?:(?<n>a)|(?<n>b))\\k<n>', '', 'aa bb ab ba')
+  all('(?J)(?<n>a)?(?<n>b)?\\k<n>', '', 'aba bb abb')
+  all('(?J)(?:(?<n>a)|(?<n>b))(?(<n>)x|y)', '', 'ax by')
+  all('(?J)(?:(?<n>a)|(?<n>b))(?&n)', '', 'aa ba bb')
+  all('(?J:(?<n>a)|(?<n>b))', '', 'ab')
+  rx('(?<n>a)(?<n>b)', '')
+  rx('(?J)(?<n>a)(?-J)(?<n>b)', '')
+  rx('(?J)(?<n>a)(?<m>b)(?|(?<n>c)|(?<m>d))', '')
+  if let re = rx('(?J)(?:(?<w>\\d+)|(?<w>[a-z]+))', '') {
+    say(re.replaceAll('12 ab', with: '<${w}>'))
+    say(re.replaceAll('12 ab', with: '[$<w>]'))
+  }
+
+  // Callouts, with a function and without one.
+  all('a(?C1)b(?C"x")c', '', 'abc')
+  let seen:[Bytes] = []
+  if let re = rx('a(?C1)b+(?C\'one\')c|a(?C2)', '') {
+    let with = re.callout({ c in
+      seen.push(
+        c.number.text() ++ c.text ++ '@' ++ c.index.text() ++ '/' ++
+          c.start.text(),
+      )
+      0
+    })
+    say(with.test('xabbd'))
+    say(seen)
+  }
+  let delimiters = [
+    '(?C`a``b`)', '(?C\'a\'\'b\')', '(?C"a""b")', '(?C^a^^b^)',
+    '(?C%a%%b%)', '(?C#a##b#)', '(?C$a$$b$)', '(?C{a}}b})',
+  ]
+  for d in delimiters {
+    if let re = rx(d, '') {
+      let texts:[Bytes] = []
+      let with = re.callout({ c in
+        texts.push(c.text)
+        0
+      })
+      say(with.test(''))
+      say(texts)
+    }
+  }
+  if let re = rx('(\\w)(?C0)\\w', '') {
+    // More than 0 fails here, and the search goes on.
+    let odd = re.callout({ c in
+      let at = c.captures[1] ?? (0..<0)
+      if at.lowerBound % 2 == 1 { 0 } else { 1 }
+    })
+    for m in odd.matchAll('abcdef') { say(m.text) }
+    // Less than 0 ends the search.
+    let calls:[I64] = []
+    let stop = re.callout({ c in
+      calls.push(c.index)
+      if c.index >= 4 { 0 - 1 } else { 0 }
+    })
+    say(stop.matchAll('ab cd ef').count)
+    say(calls)
+  }
+  if let re = rx('(?=a(?C5))a|b', '') {
+    let stop = re.callout({ c in 0 - 1 })
+    say(stop.test('ab'))
+    let never = re.callout({ c in 1 })
+    say(never.test('ab'))
+  }
+  if let re = rx('x(*MARK:m)(?C7)(y)?', '') {
+    let with = re.callout({ c in
+      say(c.mark ?? '-')
+      say(c.captures)
+      0
+    })
+    say(with.test('axy'))
+  }
+  if let re = rx('(?C1)', '') {
+    let a = re.callout({ c in 1 })
+    say(a == re)
+    say(a.text())
+  }
+  rx('(?C256)', '')
+  rx('(?C1', '')
+  rx('(?Cx)', '')
+  rx('(?C"ab)', '')
+  rx('(?C"ab"', '')
+  rx('a(?C1)*', '')
+
+  // Properties with values.
+  which('\\p{lb=AL}', 'a1 ,')
+  which('\\p{Line_Break=Numeric}', 'a1 ,')
+  which('\\p{lb:BA}', 'a\t -')
+  which('\\p{ea=W}', 'a\xe3\x81\x82\xef\xbd\xb1')
+  which('\\p{East_Asian_Width=Halfwidth}', 'a\xe3\x81\x82\xef\xbd\xb1')
+  which('\\p{ea=Na}', 'a\xe3\x81\x82\xef\xbd\xb1')
+  which('\\p{blk=ASCII}', 'a\xc3\xa9\xce\xb1')
+  which('\\p{Block=Greek_And_Coptic}', 'a\xc3\xa9\xce\xb1')
+  which('\\p{InGreek}', 'a\xc3\xa9\xce\xb1')
+  which('\\p{InLatin1Supplement}', 'a\xc3\xa9\xce\xb1')
+  which('\\P{InBasicLatin}', 'a\xc3\xa9\xce\xb1')
+  which('\\p{age=1.1}', 'a\xe2\x82\xac\xf0\x9f\x98\x80')
+  which('\\p{Age=V2_1}', 'a\xe2\x82\xac\xf0\x9f\x98\x80')
+  which('\\p{age=6.1}', 'a\xe2\x82\xac\xf0\x9f\x98\x80')
+  which('\\p{in=6.1}', 'a\xe2\x82\xac\xf0\x9f\x98\x80')
+  which('\\p{Present_In=2.1}', 'a\xe2\x82\xac\xf0\x9f\x98\x80')
+  which('\\p{age=NA}', 'a\xef\xbf\xbe')
+  which('\\p{GCB=LV}', '\xea\xb0\x80\xea\xb0\x81a')
+  which('\\p{Grapheme_Cluster_Break=LVT}', '\xea\xb0\x80\xea\xb0\x81a')
+  which('\\p{WB=ALetter}', 'a1_.')
+  which('\\p{WB=ExtendNumLet}', 'a1_.')
+  which('\\p{SB=Upper}', 'Aa.')
+  which('\\p{SB=ATerm}', 'Aa.')
+  which('\\p{vo=U}', 'a\xe3\x81\x82')
+  which('\\p{Vertical_Orientation=Rotated}', 'a\xe3\x81\x82')
+  // A mark is a character of its own only at the start.
+  which('\\p{InSC=Consonant}', '\xe0\xa4\x95a')
+  which('\\p{InSC=Virama}', '\xe0\xa5\x8d')
+  which('\\p{InPC=Top}', '\xe0\xa5\x87')
+  which('\\p{InPC=Right}', '\xe0\xa4\xbe')
+  which('\\p{bc=AN}', '\xd9\xa1a1')
+  // U+05FF is not assigned, and is R as its block is.
+  which('\\p{bc=R}', '\xd7\x90\xd7\xbfa')
+  which('[\\p{ea=F}\\p{ea=W}]', 'A\xef\xbc\xa1\xe3\x81\x82')
+  rx('\\p{lb=Nope}', '')
+  rx('\\p{Nope=AL}', '')
+  rx('\\p{in=NA}', '')
+  rx('\\p{InNope}', '')
+}

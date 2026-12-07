@@ -1591,28 +1591,35 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   bytes mode the unit is a byte.
 - `\d`, `\w`, `\s`, `\b` and the POSIX classes are of ASCII, or of
   Unicode after `(*UCP)`; `\p{name}` and `\P{name}` are of Unicode's
-  properties: general categories, scripts and Script_Extensions,
-  Bidi_Class, and its binary properties.
+  properties: general categories, scripts and Script_Extensions, its
+  binary properties, and those with values: Bidi_Class, Line_Break,
+  East_Asian_Width, the break properties, Vertical_Orientation, the Indic
+  categories, Block and Age.
 - With `i` case is ignored by Unicode's full case folding, so a unit of
   the text and the pattern may differ in length (`ß` and `ss`); classes
   take in what folds alike, escapes do not. In bytes mode `i` is of ASCII.
 - `(?R)`, `(?1)`, `(?&name)` and `\g<1>` call the pattern or a group, and
   `(?(1)yes|no)` and its kin choose by a condition: whether a group has
   matched, whether a call is under way, an assertion, or `DEFINE`.
+- `(?^)` turns the switches off, and `(?J)` lets groups share a name.
 - `(?|...)` numbers the groups of each choice alike. The verbs
   `(*FAIL)`, `(*ACCEPT)`, `(*COMMIT)`, `(*PRUNE)`, `(*SKIP)`, `(*THEN)`
   and `(*MARK:name)` steer the backtracking, as PCRE2's do. `(*sr:x)`
   matches `x` if it is of one script. A pattern may begin with settings
   such as `(*UCP)`, `(*NOTEMPTY)`, `(*CRLF)` and `(*LIMIT_MATCH=n)`.
+- `(?C1)` and `(?C"text")` are callouts: `re.callout(f)` is `re` calling
+  `f` with a `Callout` at each, and what `f` gives back says whether the
+  match goes on, fails there, or the search ends.
 - A search that goes back more than 10,000,000 times, or the limit
   `(*LIMIT_MATCH=n)` sets, traps.
 - What a character is, its properties and its folding are of Unicode
   18.0.
 - The functions are `re.test(s)`, `re.exec(s)`, `re.matchAll(s)`,
-  `re.replace(s, with: t)`, `re.replaceAll(s, with: t)` and `re.split(s)`,
-  where `s` is a `String` or `Bytes` and the text that comes back is of
-  its type. A `Match<T>` has `.text`, `.index`, `.range`, `.captures`,
-  `.named`, `.mark` and `.input`, its places counted in units.
+  `re.replace(s, with: t)`, `re.replaceAll(s, with: t)`, `re.split(s)` and
+  `re.callout(f)`, where `s` is a `String` or `Bytes` and the text that
+  comes back is of its type. A `Match<T>` has `.text`, `.index`, `.range`,
+  `.captures`, `.named`, `.mark` and `.input`, its places counted in
+  units.
 
 ## Traps
 

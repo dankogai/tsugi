@@ -129,6 +129,7 @@ A [`String`](String.md) is one too, of its characters, and its
 | `[K:V]`     | each `(key:K, value:V)`, in the order the keys were set   |
 | `Set<T>`    | each `T`, in the order they were put in                   |
 | [`Range<I>`](Range.md) | each integer, from the first                   |
+| [`Stride<I>`](Range.md#a-step) | every `n`th integer of a range         |
 | `Bytes`     | each [`Byte`](Bytes.md#byte)                              |
 | `Iterator<T>` | what is left of the walk                                |
 

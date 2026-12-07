@@ -284,7 +284,7 @@ Every standard type is known by its bare name, and several by two:
 | `[T]`, `Array<T>`                                 | [Array.md](Array.md)                 |
 | `[K:V]`, `Map<K, V>`                              | [Map.md](Map.md)                     |
 | `Set<T>`                                          | [Set.md](Set.md)                     |
-| `Range<I>`                                        | [Range.md](Range.md)                 |
+| `Range<I>`, `Stride<I>`                           | [Range.md](Range.md)                 |
 | `T?`, `Option<T>`                                 | [Optional.md](Optional.md)           |
 | `Result<T, E>`, `FileError`                       | [Result.md](Result.md)               |
 | `Sequence<T>`, `Iterator<T>`, `Lazy<T>`           | [Sequence.md](Sequence.md)           |

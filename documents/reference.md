@@ -1383,6 +1383,13 @@ to the other end. There is no `a..<`.
   and `Comparable`. The elements are the integers from `a` up, each
   `x.advanced(by: 1)` of the one before; none past the last is worked
   out.
+- `r.stride(by: n)`, with `n` an `Int64`, is a `Stride<I>`:
+  `struct Stride<I> { .range:Range<I>, .step:Int64 }`, a `Sequence<I>`
+  with a `count` and an `isEmpty`. Its elements are the first integer of
+  `r` and each `x.advanced(by: n)` after it that is in `r`, if `n` is
+  more than zero; if less, the last integer of `r` and each after it
+  likewise, going down. It traps if `n` is zero. A `Stride` is
+  `Printable` where `I` is, as `(a..<b).stride(by: n)`.
 - A `Range<I>` is `Equatable` where `I` is: equal are two with equal
   bounds and the same `closed`. It is `Printable` where `I` is, as
   `a..<b` or `a...b`.

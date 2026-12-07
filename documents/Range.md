@@ -116,6 +116,7 @@ let main() {
 | `r.count`        | `Int64`   | how many integers are in it, or `Int64::max` if there are more |
 | `r.isEmpty`      | `Bool`    | whether there are none                       |
 | `r.has(x)`       | `Bool`    | whether `x` is one of them                   |
+| `r.stride(by: n)` | `Stride<I>` | every `n`th of them: [a step](#a-step)    |
 
 ```tsugi
 let main() {
@@ -257,6 +258,61 @@ some(1)
 `for i in a ..< b` with the range written there, of `Int64`, makes no
 range at all: it counts. Any other is walked as a sequence is.
 
+## A step
+
+`r.stride(by: n)` is every `n`th integer of the range `r`. With `n` more
+than zero it begins at the first and goes up; with `n` less than zero it
+begins at the last and goes down.
+
+```tsugi
+let main() {
+  say((0..<10).stride(by: 2).array())
+  say((0...10).stride(by: 5).array())
+  say((0..<10).stride(by: 3).array())
+  say((0..<10).stride(by: -2).array())
+  say((1...10).stride(by: -1).array())
+  for i in (1...3).stride(by: -1) { print(i) }
+  say('')
+  let evens = (0..<10).stride(by: 2)
+  say(evens)
+  say(evens.count)
+  say(evens.map { $0 * $0 })
+  say((0...).stride(by: 1000).prefix(3))
+  say((U8(0)...).stride(by: 100).array())
+  say((10...1).stride(by: -1).array())
+}
+```
+
+```text
+[0, 2, 4, 6, 8]
+[0, 5, 10]
+[0, 3, 6, 9]
+[9, 7, 5, 3, 1]
+[10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+321
+(0..<10).stride(by: 2)
+5
+[0, 4, 16, 36, 64]
+[0, 1000, 2000]
+[0, 100, 200]
+[]
+```
+
+- The result is a `Stride<I>`, a sequence of its own, with `range` and
+  `step` for what it was made of, and a `count` and an `isEmpty` that
+  cost no walk.
+- The step is an `Int64`, whatever the range is of.
+- Going down begins at the last integer that is in the range: 9 for
+  `0..<10`. So `(0..<10).stride(by: -2)` is the odd ones, and not
+  `(0..<10).stride(by: 2)` backwards.
+- A countdown is the range it counts through, walked down:
+  `(1...10).stride(by: -1)`. `10...1` is empty, as the last line shows,
+  and stays so at any step.
+- A step past the end is fine, `(0..<10).stride(by: 100)` being `[0]`. A
+  step of zero goes nowhere, and traps.
+- No step is taken past the last integer, so a stride to the greatest
+  of a type, `(U8(0)...).stride(by: 100)`, is safe.
+
 ## A slice
 
 As an index, a range takes the elements at its places: `a[m..<n]` is a
@@ -313,7 +369,6 @@ world
 ## What a range does not have
 
 - Ends that are not integers: floats, `Byte`, `Character`.
-- A step other than one, and a walk from the end.
 - Patterns: `match n { 1...9 => ... }`.
 - Assigning to a slice.
 

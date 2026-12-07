@@ -1203,6 +1203,62 @@ extend Range<I:Printable>:Printable {
   }
 }
 
+// Every `step`th integer of `range`: from its first up if `step` is more
+// than zero, and from its last down if it is less.
+struct Stride<I> { .range:Range<I>, .step:I64 }
+
+extend Range<I:Integer + Comparable> {
+  // `r.stride(by: n)`. A step of zero goes nowhere, and traps.
+  let .stride(by:I64):Stride<I> {
+    if by == 0 { return Stride(self, ''.slice(1, 0).count) }
+    Stride(self, by)
+  }
+}
+
+extend Stride<I:Integer + Comparable> {
+  // How many integers a walk comes to.
+  let .count:I64 {
+    let n = .range.count
+    if n == 0 { return 0 }
+    let size = if .step < 0 { 0 - .step } else { .step }
+    // The step of the least Int64 has no size, and is past any range.
+    if size < 0 { 1 } else { (n - 1) / size + 1 }
+  }
+
+  let .isEmpty:Bool { .range.isEmpty }
+}
+
+extend Stride<I:Integer + Comparable>:Sequence<I> {
+  let .iterator():Iterator<I> {
+    let r = .range
+    let step = .step
+    let left = [.count]
+    // Down from the last integer, which an empty range does not have.
+    let first = if left[0] == 0 || step > 0 {
+      r.lowerBound
+    } else if r.closed {
+      r.upperBound
+    } else {
+      r.upperBound.advanced(by: -1)
+    }
+    let at = [first]
+    Iterator({
+      if left[0] == 0 { return nil }
+      let x = at[0]
+      left[0] -= 1
+      // The step past the last is never taken: it may not exist.
+      if left[0] > 0 { at[0] = x.advanced(by: step) }
+      .some(x)
+    })
+  }
+}
+
+extend Stride<I:Printable>:Printable {
+  let .text():Bytes {
+    '(' ++ .range.text() ++ ').stride(by: ' ++ .step.text() ++ ')'
+  }
+}
+
 // Where a slice by `r` begins: at the first place, if `r` has no start
 // of its own, as `...b` has none.
 let sliceStart(r:Range<I64>):I64 {

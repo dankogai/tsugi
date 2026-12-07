@@ -1,0 +1,1 @@
+err_stride_step.tsugi:2:26: error: argument 1 of `stride` must be Int64, found Float64

@@ -1,0 +1,29 @@
+// `r.stride(by: n)` is every `n`th integer of a range: up from its first,
+// or down from its last if `n` is less than zero.
+
+let main() {
+  for i in (10...1).stride(by: -1) { print(i) }
+  say((0..<10).stride(by: 2).array())
+  say((0...10).stride(by: 2).array())
+  say((0..<10).stride(by: 3).array())
+  say((0..<10).stride(by: -2).array())
+  say((0...10).stride(by: -5).array())
+  say((0..<10).stride(by: 100).array())
+  say((3..<3).stride(by: 2).array())
+  say((0..<10).stride(by: 3).count)
+  say((0...).stride(by: 1000).prefix(3))
+  say((...0).stride(by: -1000).prefix(3))
+  say((U8(0)...).stride(by: 100).array())
+  say((U8(0)...).stride(by: -100).array())
+  say((I8::min...I8::max).stride(by: 127).array())
+  say((0..<10).stride(by: 2))
+  say((1...9).stride(by: 4).map { $0 * 10 })
+  for i in (1...10).stride(by: -3) { print(i) }
+  say('')
+  let evens = (0..<8).stride(by: 2)
+  say(evens.count)
+  say(evens.range)
+  say(evens.step)
+  for i in evens { print(i) }
+  say('')
+}

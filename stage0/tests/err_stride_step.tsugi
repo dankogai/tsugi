@@ -1,0 +1,3 @@
+let main() {
+  say((0..<3).stride(by: 1.5).array())
+}

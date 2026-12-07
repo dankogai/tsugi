@@ -6,13 +6,16 @@
 //
 // It reads UnicodeData.txt, CaseFolding.txt, Scripts.txt,
 // ScriptExtensions.txt, PropList.txt, DerivedCoreProperties.txt,
-// DerivedNormalizationProps.txt, emoji-data.txt, PropertyValueAliases.txt,
-// and for the properties with values DerivedBidiClass.txt, Blocks.txt,
-// DerivedAge.txt, EastAsianWidth.txt, LineBreak.txt,
-// GraphemeBreakProperty.txt, WordBreakProperty.txt,
+// DerivedNormalizationProps.txt, CompositionExclusions.txt, emoji-data.txt,
+// PropertyValueAliases.txt, and for the properties with values
+// DerivedBidiClass.txt, Blocks.txt, DerivedAge.txt, EastAsianWidth.txt,
+// LineBreak.txt, GraphemeBreakProperty.txt, WordBreakProperty.txt,
 // SentenceBreakProperty.txt, VerticalOrientation.txt,
-// IndicSyllabicCategory.txt and IndicPositionalCategory.txt, all in the
-// one directory.
+// IndicSyllabicCategory.txt, IndicPositionalCategory.txt,
+// HangulSyllableType.txt, BidiBrackets.txt, and DerivedCombiningClass.txt,
+// DerivedDecompositionType.txt, DerivedJoiningType.txt,
+// DerivedJoiningGroup.txt, DerivedNumericType.txt and
+// DerivedNumericValues.txt of `extracted/`, all in the one directory.
 
 const dir = Deno.args[0];
 if (!dir) {
@@ -306,6 +309,14 @@ for (
   }
   binary.set("Bidi_Mirrored", s);
 }
+{
+  const s = new Set<number>();
+  for (const f of rows("CompositionExclusions.txt")) {
+    const [a, b] = range(f[0]);
+    for (let c = a; c <= b; c++) s.add(c);
+  }
+  binary.set("Composition_Exclusion", s);
+}
 // Those with data, but not those that only make others.
 const properties = binaryNames.filter((names) => {
   const long = names[names.length - 1];
@@ -326,23 +337,44 @@ function propertyText(): string {
 
 // ---- Properties with values ----
 //
-// Each is read from a file of its own, in which a code point that is not
-// listed takes the value of the `@missing` lines that cover it. The value
-// of the `@missing` line for every code point, the default, is left out of
-// the table.
+// Each is read from a file, in which a code point that is not listed
+// takes the value of the `@missing` lines that cover it, or `fallback`.
+// The value for every code point, the default, is left out of the table.
+// In a file of several properties, `key` is the one's name, before its
+// value; in one of more fields, `field` is that of the value.
 
-const VALUED: [string, string][] = [
-  ["bc", "DerivedBidiClass.txt"],
-  ["blk", "Blocks.txt"],
-  ["age", "DerivedAge.txt"],
-  ["ea", "EastAsianWidth.txt"],
-  ["lb", "LineBreak.txt"],
-  ["GCB", "GraphemeBreakProperty.txt"],
-  ["WB", "WordBreakProperty.txt"],
-  ["SB", "SentenceBreakProperty.txt"],
-  ["vo", "VerticalOrientation.txt"],
-  ["InSC", "IndicSyllabicCategory.txt"],
-  ["InPC", "IndicPositionalCategory.txt"],
+type Valued = {
+  short: string;
+  file: string;
+  key?: string;
+  field?: number;
+  fallback?: string;
+};
+const VALUED: Valued[] = [
+  { short: "bc", file: "DerivedBidiClass.txt" },
+  { short: "blk", file: "Blocks.txt" },
+  { short: "age", file: "DerivedAge.txt" },
+  { short: "ea", file: "EastAsianWidth.txt" },
+  { short: "lb", file: "LineBreak.txt" },
+  { short: "GCB", file: "GraphemeBreakProperty.txt" },
+  { short: "WB", file: "WordBreakProperty.txt" },
+  { short: "SB", file: "SentenceBreakProperty.txt" },
+  { short: "vo", file: "VerticalOrientation.txt" },
+  { short: "InSC", file: "IndicSyllabicCategory.txt" },
+  { short: "InPC", file: "IndicPositionalCategory.txt" },
+  { short: "hst", file: "HangulSyllableType.txt" },
+  { short: "ccc", file: "DerivedCombiningClass.txt" },
+  { short: "dt", file: "DerivedDecompositionType.txt" },
+  { short: "nt", file: "DerivedNumericType.txt" },
+  { short: "nv", file: "DerivedNumericValues.txt", field: 3, fallback: "NaN" },
+  { short: "jt", file: "DerivedJoiningType.txt" },
+  { short: "jg", file: "DerivedJoiningGroup.txt" },
+  { short: "bpt", file: "BidiBrackets.txt", field: 2, fallback: "n" },
+  { short: "InCB", file: "DerivedCoreProperties.txt", key: "InCB" },
+  { short: "NFD_QC", file: "DerivedNormalizationProps.txt", key: "NFD_QC" },
+  { short: "NFC_QC", file: "DerivedNormalizationProps.txt", key: "NFC_QC" },
+  { short: "NFKD_QC", file: "DerivedNormalizationProps.txt", key: "NFKD_QC" },
+  { short: "NFKC_QC", file: "DerivedNormalizationProps.txt", key: "NFKC_QC" },
 ];
 const looseName = (n: string) => n.toLowerCase().replace(/[\s_-]/g, "");
 // The long name of each property, from the headings of
@@ -352,26 +384,47 @@ for (const line of read("PropertyValueAliases.txt").split("\n")) {
   const m = line.match(/^# (\w+) \((\w+)\)$/);
   if (m) propertyLong.set(m[2], m[1]);
 }
+// The value of a number of Numeric_Value, `a` or `a/b`, as a number.
+const ratio = (v: string) => {
+  const [a, b] = v.split("/");
+  return Number(a) / Number(b ?? "1");
+};
+
 // For each: its names, the names of its values, the default and the runs.
-const valued = VALUED.map(([short, file]) => {
+// The values of Numeric_Value are those of its file, from the least, after
+// NaN.
+const valued = VALUED.map(({ short, file, key, field, fallback: missing }) => {
   const long = propertyLong.get(short);
   if (!long) throw new Error(`property ${short}`);
-  const values = aliases.filter((f) => f[0] == short).map((f) => f.slice(1));
+  const values = short != "nv"
+    ? aliases.filter((f) => f[0] == short).map((f) => f.slice(1))
+    : [
+      ["NaN"],
+      ...[...new Set(rows(file).map((f) => f[field!]))].sort((a, b) =>
+        ratio(a) - ratio(b)
+      ).map((v) => [v]),
+    ];
   const index = new Map<string, number>();
   values.forEach((ns, k) => {
-    for (const n of ns) index.set(looseName(n), k);
+    for (const n of ns) index.set(short == "nv" ? n : looseName(n), k);
   });
   const valueOf = (n: string) => {
-    const k = index.get(looseName(n));
+    const k = index.get(short == "nv" ? n : looseName(n));
     if (k === undefined) throw new Error(`${short} ${n}`);
     return k;
   };
   const text = read(file);
-  let fallback = -1;
+  let fallback = missing === undefined ? -1 : valueOf(missing);
   const map = new Map<number, number>();
   for (const m of text.matchAll(/^# @missing: (\S+); (.+)$/gm)) {
     const [a, b] = range(m[1]);
-    const k = valueOf(m[2].trim());
+    let v = m[2].trim();
+    if (key !== undefined) {
+      const parts = v.split(";").map((x) => x.trim());
+      if (parts[0] != key) continue;
+      v = parts[1];
+    }
+    const k = valueOf(v);
     if (a == 0 && b == 0x10ffff) {
       fallback = k;
       continue;
@@ -379,8 +432,10 @@ const valued = VALUED.map(([short, file]) => {
     for (let c = a; c <= b; c++) map.set(c, k);
   }
   if (fallback < 0) throw new Error(`no default for ${short}`);
-  for (const [r, v] of rows(file)) {
-    const [a, b] = range(r);
+  for (const f of rows(file)) {
+    if (key !== undefined && (f.length != 3 || f[1] != key)) continue;
+    const v = f[key !== undefined ? 2 : field ?? 1];
+    const [a, b] = range(f[0]);
     const k = valueOf(v);
     for (let c = a; c <= b; c++) {
       if (k == fallback) map.delete(c);

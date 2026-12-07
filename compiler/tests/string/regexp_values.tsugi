@@ -40,4 +40,8 @@ let main() {
   for m in /(\p{Han}+)(*scs:(1)東)/.matchAll("東京 京都 東北") {
     say(m.text)
   }
+  // Numeric_Value, Joining_Type, and replacing with a function.
+  for m in /\p{nv=10000}|\p{nv=1\/2}/.matchAll("一万円と½") { say(m.text) }
+  say(/^\p{jt=D}+$/.test("بيت"))
+  say(/\p{Han}+/.replaceAllWith("東京へ行く", { m in "<" ++ m.text ++ ">" }))
 }

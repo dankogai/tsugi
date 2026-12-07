@@ -1594,7 +1594,10 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   properties: general categories, scripts and Script_Extensions, its
   binary properties, and those with values: Bidi_Class, Line_Break,
   East_Asian_Width, the break properties, Vertical_Orientation, the Indic
-  categories, Block and Age.
+  categories, Hangul_Syllable_Type, Canonical_Combining_Class,
+  Decomposition_Type, the quick checks of normalization, Joining_Type,
+  Joining_Group, Bidi_Paired_Bracket_Type, Numeric_Type, Numeric_Value
+  (`\p{nv=1/2}`, compared as a number), Block and Age.
 - With `i` case is ignored by Unicode's full case folding, so a unit of
   the text and the pattern may differ in length (`ß` and `ss`); classes
   take in what folds alike, escapes do not. In bytes mode `i` is of ASCII.
@@ -1624,7 +1627,8 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
 - What a character is, its properties and its folding are of Unicode
   18.0.
 - The functions are `re.test(s)`, `re.exec(s)`, `re.matchAll(s)`,
-  `re.replace(s, with: t)`, `re.replaceAll(s, with: t)`, `re.split(s)` and
+  `re.replace(s, with: t)`, `re.replaceAll(s, with: t)`,
+  `re.replaceWith(s, f)`, `re.replaceAllWith(s, f)`, `re.split(s)` and
   `re.callout(f)`, where `s` is a `String` or `Bytes` and the text that
   comes back is of its type. A `Match<T>` has `.text`, `.index`, `.range`,
   `.captures`, `.named`, `.mark` and `.input`, its places counted in

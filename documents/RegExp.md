@@ -190,10 +190,11 @@ true
 | `(?#...)`                  | a comment                                                 |
 
 This is the syntax of PCRE2 10.49, the latest. `\x` must be followed by
-a hex digit or `{`, as from 10.45. Not yet: properties that are not listed
-below, such as `Hangul_Syllable_Type` or `Numeric_Type`. Each is an
-error, so a pattern that uses one will not quietly match something else.
-Nor are there what are options of PCRE2's API rather than of its syntax,
+a hex digit or `{`, as from 10.45. There are no properties whose values
+are text, such as `Name` or `Lowercase_Mapping`: a property is a set of
+code points. Each such is an error, so a pattern that uses one will not
+quietly match something else. Nor are there what are options of PCRE2's
+API rather than of its syntax,
 such as automatic callouts or the classes of `PCRE2_ALT_EXTENDED_CLASS`,
 `[a-z--[aeiou]]`.
 
@@ -232,7 +233,8 @@ case, spaces, `_` and `-`, so `\p{Lu}`, `\p{uppercase letter}` and
 | `Greek`, `Grek`, `Han` ...            | a script, by its Script_Extensions: `\p{Hiragana}` matches `ー`, which both kana share |
 | `sc=Greek`, `Script=Greek`            | a script, by Script alone                              |
 | `scx=Greek`, `Script_Extensions=Greek` | a script, by Script_Extensions                        |
-| `bc=AL`, `Bidi_Class=Arabic_Letter`   | a property with values, which needs its name and `=` or `:`: Bidi_Class (`bc`), Line_Break (`lb`), East_Asian_Width (`ea`), Grapheme_Cluster_Break (`GCB`), Word_Break (`WB`), Sentence_Break (`SB`), Vertical_Orientation (`vo`), Indic_Syllabic_Category (`InSC`), Indic_Positional_Category (`InPC`), Block (`blk`) and Age (`age`) |
+| `bc=AL`, `Bidi_Class=Arabic_Letter`   | a property with values, which needs its name and `=` or `:`: Bidi_Class (`bc`), Bidi_Paired_Bracket_Type (`bpt`), Line_Break (`lb`), East_Asian_Width (`ea`), Grapheme_Cluster_Break (`GCB`), Word_Break (`WB`), Sentence_Break (`SB`), Vertical_Orientation (`vo`), Indic_Syllabic_Category (`InSC`), Indic_Positional_Category (`InPC`), Indic_Conjunct_Break (`InCB`), Hangul_Syllable_Type (`hst`), Canonical_Combining_Class (`ccc`, by number or name), Decomposition_Type (`dt`), the quick checks of normalization (`NFC_QC`, `NFD_QC`, `NFKC_QC`, `NFKD_QC`), Joining_Type (`jt`), Joining_Group (`jg`), Numeric_Type (`nt`), Block (`blk`) and Age (`age`) |
+| `nv=5`, `nv=1/2`, `Numeric_Value=0.5` | the code points of that numeric value, compared as a number, so that `0.5` is `1/2`; `nv=NaN` is those of none. In a literal, write `1\/2` |
 | `blk=ASCII`, `Block=Basic_Latin`, `InBasicLatin` | a block; with `In` before its name, it needs no `blk=` |
 | `age=6.1`, `Age=V6_1`                 | the code points assigned in that version of Unicode    |
 | `in=6.1`, `Present_In=6.1`            | those assigned in that version or one before it        |
@@ -719,6 +721,8 @@ Tsugi
 | `re.matchAll(s)`         | `[Match<T>]`   | every match, left to right, none overlapping           |
 | `re.replace(s, with: t)` | `T`            | `s` with its first match replaced by `t`               |
 | `re.replaceAll(s, with: t)` | `T`         | `s` with every match replaced by `t`                   |
+| `re.replaceWith(s, f)`   | `T`            | `s` with its first match `m` replaced by `f(m)`        |
+| `re.replaceAllWith(s, f)` | `T`           | `s` with every match `m` replaced by `f(m)`            |
 | `re.split(s)`            | `[T]`          | the pieces of `s` between the matches                  |
 | `re.callout(f)`          | `RegExp`       | `re`, its callouts calling `f`; see [Callouts](#callouts) |
 | `re.source`              | `Bytes`        | the pattern                                            |
@@ -818,6 +822,26 @@ let main() {
 here:me there:you
 f[o]o
 f$$
+```
+
+`replaceWith` and `replaceAllWith` take a function in place of the text:
+each match is replaced by what the function gives for it, a `Match<T>`,
+as it is, with no `$` in it read.
+
+```tsugi
+let main() {
+  let prices = "tea $3, cake $12"
+  say(/\$(\d+)/.replaceAllWith(prices, { m in
+    let n = Int64::parse((m.captures[1] ?? "0").bytes) ?? 0
+    "$" ++ String((n * 2).text())
+  }))
+  say(/\w+/.replaceWith("hello world", { m in "<" ++ m.text ++ ">" }))
+}
+```
+
+```text
+tea $6, cake $24
+<hello> world
 ```
 
 ## The engine

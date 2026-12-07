@@ -441,8 +441,9 @@ and runs every golden test in `stage0/tests`.
   time. They match `String` or `Bytes`, a character at a time (`.` is a
   whole grapheme) or, with `/.../b`, a byte at a time; lazy and possessive
   repeats, atomic and named groups, back references, lookahead and
-  lookbehind (of more than one length too), Unicode properties (`\p{Greek}`, `\p{bc=AL}`,
-  `\p{lb=ID}`, `\p{ea=W}`, `\p{InHiragana}`, `\p{age=6.1}`), full case
+  lookbehind (of more than one length too), Unicode properties
+  (`\p{Greek}`, `\p{bc=AL}`, `\p{lb=ID}`, `\p{ea=W}`, `\p{InHiragana}`,
+  `\p{age=6.1}`, `\p{hst=LV}`, `\p{nv=1/2}`, ...), full case
   folding, calls of groups and recursion (`(?R)`, `(?1)`, `(?1(2))`),
   classes with set operations (`(?[...])`), scanning a group's match
   (`(*scs:(1)...)`), conditions
@@ -451,8 +452,9 @@ and runs every golden test in `stage0/tests`.
   script runs (`(*sr:...)`), callouts (`(?C1)`) to a function of the
   program's, settings such as `(*UCP)` and `(*LIMIT_MATCH=n)`, the
   switches (`(?xx)`, `(?r)`, `(?aD)`, ...) and Turkish casing of PCRE2
-  10.49, and a limit on backtracking; `test`, `exec`, `matchAll`, `replace`, `replaceAll`,
-  `split` and `callout`
+  10.49, and a limit on backtracking; `test`, `exec`, `matchAll`,
+  `replace`, `replaceAll`, `replaceWith` and `replaceAllWith` (with a
+  function), `split` and `callout`
 - arithmetic, comparison and short-circuit boolean operators
 - `say(x)` for anything with `Printable`; `Bytes` are written out as they are
 
@@ -464,8 +466,6 @@ and runs every golden test in `stage0/tests`.
 - `array(n, f)` and `bytes(xs)` as functions of their types
 - properties with a getter and a setter; `x.count` is built in
 - more of ranges: ends that are not integers
-- more of `RegExp`: more of Unicode's properties, such as
-  `Hangul_Syllable_Type`, and `replaceAll` with a function
 - a local `var` inside a function value: closures capture by value, so a
   `var` has to be copied into a `let` before a closure can use it (a
   top-level `var` has no such limit)

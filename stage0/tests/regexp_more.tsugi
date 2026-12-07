@@ -103,7 +103,7 @@ let main() {
   rx('\\p{Nope}', '')
   rx('\\p{L', '')
   rx('\\p1', '')
-  rx('\\p{hst=LV}', '')
+  rx('\\p{na=SPACE}', '')
   rx('[\\p{Nope}]', '')
   rx('(?(1)a|b|c)(x)', '')
   rx('(?(DEFINE)a|b)', '')

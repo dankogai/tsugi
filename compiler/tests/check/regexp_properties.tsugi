@@ -1,0 +1,107 @@
+// More properties of Unicode with values: Hangul_Syllable_Type,
+// Numeric_Type, Numeric_Value, Canonical_Combining_Class,
+// Decomposition_Type, Joining_Type, Joining_Group,
+// Bidi_Paired_Bracket_Type, Indic_Conjunct_Break and the quick checks of
+// normalization; Composition_Exclusion; and replacing with a function.
+let rx(p:Bytes, sw:Bytes):RegExp? {
+  match RegExp(p, sw) {
+    .ok(re) => .some(re),
+    .err(why) => {
+      say('error: ' ++ why)
+      nil
+    }
+  }
+}
+
+// Which of the characters of `s` match `p`, as `1` and `0`.
+let which(p:Bytes, s:Bytes) {
+  if let re = rx('^' ++ p ++ '$', '') {
+    let out:[Bytes] = []
+    for c in /./s.matchAll(s) {
+      out.push(if re.test(c.text) { '1' } else { '0' })
+    }
+    say(re.text() ++ ' ' ++ ''.join(out))
+  }
+}
+
+let main() {
+  // A leading, a vowel and a trailing jamo, the syllables GA and GAG, a.
+  let hangul = '\xe1\x84\x80 \xe1\x85\xa1 \xe1\x86\xa8 ' ++
+    '\xea\xb0\x80 \xea\xb0\x81 a'
+  which('\\p{hst=L}', hangul)
+  which('\\p{Hangul_Syllable_Type=V}', hangul)
+  which('\\p{hst=T}', hangul)
+  which('\\p{hst=LV}', hangul)
+  which('\\p{hst=LVT}', hangul)
+  which('\\p{hst=NA}', hangul)
+  // 5, one half, the Han five, a superscript two, a.
+  let nums = '5\xc2\xbd\xe4\xba\x94\xc2\xb2a'
+  which('\\p{nt=De}', nums)
+  which('\\p{Numeric_Type=Digit}', nums)
+  which('\\p{nt=Nu}', nums)
+  which('\\p{nt=None}', nums)
+  which('\\p{nv=5}', nums)
+  which('\\p{nv=1/2}', nums)
+  which('\\p{nv=0.5}', nums)
+  which('\\p{nv= 1 / 2 }', nums)
+  which('\\p{nv=1\\/2}', nums)
+  say(/^\p{nv=1\/2}$/.test('\xc2\xbd'))
+  which('\\p{nv=05.00}', nums)
+  which('\\p{Numeric_Value=2}', nums)
+  which('\\p{nv=NaN}', nums)
+  which('\\p{nv=-1/2}', '\xe0\xbc\xb3')
+  which('\\p{nv=1000000000000}', '\xe5\x85\x86')
+  rx('\\p{nv=7/3}', '')
+  rx('\\p{nv=x}', '')
+  rx('\\p{nv=1/0}', '')
+  // Canonical_Combining_Class, by number or by name.
+  which('\\p{ccc=0}', 'a')
+  which('\\p{ccc=230}', '\xcc\x81')
+  which('\\p{ccc=Above}', '\xcc\x81')
+  which('\\p{Canonical_Combining_Class=Below}', '\xcc\x96')
+  which('\\p{ccc=NR}', 'a')
+  // e with an acute, the ligature fi, one half, a space and a.
+  let decomp = '\xc3\xa9\xef\xac\x81\xc2\xbd a'
+  which('\\p{dt=Can}', decomp)
+  which('\\p{dt=Compat}', decomp)
+  which('\\p{dt=Fraction}', decomp)
+  which('\\p{dt=None}', decomp)
+  // The fatha, which is a mark, beh, alef and a.
+  let arabic = '\xd9\x8e\xd8\xa8\xd8\xa7a'
+  which('\\p{jt=D}', arabic)
+  which('\\p{jt=R}', arabic)
+  which('\\p{jt=T}', arabic)
+  which('\\p{jt=U}', arabic)
+  which('\\p{jg=Beh}', arabic)
+  which('\\p{Joining_Group=Alef}', arabic)
+  which('\\p{bpt=o}', '()[a')
+  which('\\p{Bidi_Paired_Bracket_Type=Close}', '()[a')
+  which('\\p{bpt=None}', '()[a')
+  // Devanagari ka, the virama, and a.
+  which('\\p{InCB=Consonant}', '\xe0\xa4\x95')
+  which('\\p{InCB=Linker}', '\xe0\xa5\x8d')
+  which('\\p{InCB=None}', 'a')
+  which('\\p{NFD_QC=N}', '\xc3\xa9a')
+  which('\\p{NFC_QC=Y}', '\xc3\xa9a')
+  which('\\p{NFKC_QC=N}', '\xef\xac\x81a')
+  which('\\p{NFKD_Quick_Check=No}', '\xef\xac\x81a')
+  which('\\p{CE}', '\xe0\xa5\x98\xc3\xa9')
+  which('\\p{Composition_Exclusion}', '\xe0\xa5\x98\xc3\xa9')
+
+  // Replacing with what a function gives for each match.
+  let re = /(\d+)/
+  say(re.replaceAllWith('a1b22c333', { m in m.text.count.text() }))
+  say(re.replaceWith('a1b22c333', { m in '[' ++ m.text ++ ']' }))
+  say(/x*/.replaceAllWith('axb', { m in '<' ++ m.text ++ '>' }))
+  say(/x*/.replaceAll('axb', with: '<$&>'))
+  let n:[I64] = [0]
+  say(/o/.replaceAllWith('foo boo', { m in
+    n[0] += 1
+    n[0].text()
+  }))
+  say(/(?<k>\w)=(?<v>\w)/.replaceAllWith('a=1 b=2', { m in
+    (m.named['v'] ?? '') ++ '=' ++ (m.named['k'] ?? '')
+  }))
+  say(/\w+/b.replaceAllWith('caf\xc3\xa9', { m in m.index.text() }))
+  say(/z/.replaceAllWith('abc', { m in 'never' }))
+}

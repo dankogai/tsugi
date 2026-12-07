@@ -63,7 +63,7 @@ error: a relative reference goes back past the first group
 error: `\p{Nope}` is not a property
 error: `\p{` is not closed
 error: `\p` is followed by a letter or `{name}`
-error: `\p{hst=LV}` is not a property
+error: `\p{na=SPACE}` is not a property
 error: `\p{Nope}` is not a property
 error: a condition has at most two choices
 error: `(?(DEFINE)` has only one choice

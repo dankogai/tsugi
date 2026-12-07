@@ -1,0 +1,59 @@
+/^\p{hst=L}$/ 10000000000
+/^\p{Hangul_Syllable_Type=V}$/ 00100000000
+/^\p{hst=T}$/ 00001000000
+/^\p{hst=LV}$/ 00000010000
+/^\p{hst=LVT}$/ 00000000100
+/^\p{hst=NA}$/ 01010101011
+/^\p{nt=De}$/ 10000
+/^\p{Numeric_Type=Digit}$/ 00010
+/^\p{nt=Nu}$/ 01100
+/^\p{nt=None}$/ 00001
+/^\p{nv=5}$/ 10100
+/^\p{nv=1/2}$/ 01000
+/^\p{nv=0.5}$/ 01000
+/^\p{nv= 1 / 2 }$/ 01000
+/^\p{nv=1\/2}$/ 01000
+true
+/^\p{nv=05.00}$/ 10100
+/^\p{Numeric_Value=2}$/ 00010
+/^\p{nv=NaN}$/ 00001
+/^\p{nv=-1/2}$/ 1
+/^\p{nv=1000000000000}$/ 1
+error: `\p{nv=7/3}` is not a property
+error: `\p{nv=x}` is not a property
+error: `\p{nv=1/0}` is not a property
+/^\p{ccc=0}$/ 1
+/^\p{ccc=230}$/ 1
+/^\p{ccc=Above}$/ 1
+/^\p{Canonical_Combining_Class=Below}$/ 1
+/^\p{ccc=NR}$/ 1
+/^\p{dt=Can}$/ 10000
+/^\p{dt=Compat}$/ 01000
+/^\p{dt=Fraction}$/ 00100
+/^\p{dt=None}$/ 00011
+/^\p{jt=D}$/ 0100
+/^\p{jt=R}$/ 0010
+/^\p{jt=T}$/ 1000
+/^\p{jt=U}$/ 0001
+/^\p{jg=Beh}$/ 0100
+/^\p{Joining_Group=Alef}$/ 0010
+/^\p{bpt=o}$/ 1010
+/^\p{Bidi_Paired_Bracket_Type=Close}$/ 0100
+/^\p{bpt=None}$/ 0001
+/^\p{InCB=Consonant}$/ 1
+/^\p{InCB=Linker}$/ 1
+/^\p{InCB=None}$/ 1
+/^\p{NFD_QC=N}$/ 10
+/^\p{NFC_QC=Y}$/ 11
+/^\p{NFKC_QC=N}$/ 10
+/^\p{NFKD_Quick_Check=No}$/ 10
+/^\p{CE}$/ 10
+/^\p{Composition_Exclusion}$/ 10
+a1b2c3
+a[1]b22c333
+<>a<x><>b<>
+<>a<x><>b<>
+f12 b34
+1=a 2=b
+0é
+abc

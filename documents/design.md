@@ -326,7 +326,7 @@ and the cost is stated instead of hidden behind an index type.
 
 The two do not mix by accident. `'a'` is never a String and `"a"` never
 Bytes, `++` joins two of one kind, and going from one to the other is
-written: `String(bytes)`, `s.utf8`.
+written: `String(bytes)`, `s.bytes`.
 
 A template is JavaScript's, backticks and `${}`, since a language whose
 functions are braces has no better use for `\(`. Only stage0 is left

@@ -10,7 +10,7 @@ let main() {
   say(family)
   say(family.count)
   say(family.codepoints.count)
-  say(family.utf8.count)
+  say(family.bytes.count)
 
   let name = "世界"
   say(`こんにちは、${name}！ ${name.count} characters`)
@@ -176,7 +176,7 @@ b: 3 characters, of [1, 2, 1] code points
 | Of a Character `c` | Result       | Is                              |
 | ------------------ | ------------ | ------------------------------- |
 | `c.codepoints`     | `CodePoints` | its code points                 |
-| `c.utf8`           | `Bytes`      | its UTF-8                       |
+| `c.bytes`          | `Bytes`      | its UTF-8                       |
 | `c.string`         | `String`     | the String of that one character |
 
 A Character is `Equatable`, `Comparable`, `Hashable` and `Printable`, as
@@ -190,17 +190,17 @@ A String can be looked at as three things.
 | -------------- | ------------------------------------ | ----------- |
 | `s` itself     | its characters                       | `Character` |
 | `s.codepoints` | its code points                      | `U32`       |
-| `s.utf8`       | its UTF-8, in `Bytes` of their own   | `Byte`      |
+| `s.bytes`      | its UTF-8, in `Bytes` of their own   | `Byte`      |
 
 ```tsugi
 let main() {
   let s = "naïve 👍🏽"
   say(s.count)
   say(s.codepoints.count)
-  say(s.utf8.count)
+  say(s.bytes.count)
   say(s.codepoints)
   say(s.codepoints.map { $0 > 0x7f })
-  say(s.utf8.prefix(4).map { $0.u8 })
+  say(s.bytes.prefix(4).map { $0.u8 })
 }
 ```
 
@@ -214,11 +214,11 @@ let main() {
 ```
 
 - `s.count` counts characters, and walks the String to do it, every
-  time. `s.codepoints.count` and `s.utf8.count` are cheaper, and
+  time. `s.codepoints.count` and `s.bytes.count` are cheaper, and
   `s.isEmpty` costs nothing.
 - `s.codepoints` is a [sequence](Sequence.md) of `U32`, worked out as it
   is walked; `.array()` makes an array of it.
-- `s.utf8` is a copy. Changing it does not change the String, which
+- `s.bytes` is a copy. Changing it does not change the String, which
   nothing does.
 - There is no view of UTF-16.
 
@@ -237,7 +237,7 @@ let main() {
 let main() {
   say(String(42) ++ "!")
   say(String("日本語".shift()))
-  say(String("naïve".filter { $0.utf8.count == 1 }))
+  say(String("naïve".filter { $0.bytes.count == 1 }))
   say(String::fromUTF8('caf\xc3\xa9'))
   say(String::fromUTF8('caf\xc3'))
   say(String::fromCodePoints([U32(0x6b21), U32(0x1f600)]))
@@ -312,7 +312,7 @@ let main() {
   say(s.first)
   say(s.prefix(2))
   say(String(s.shift(6)))
-  say(s.filter { $0.utf8.count > 1 })
+  say(s.filter { $0.bytes.count > 1 })
   say(s.enumerated().prefix(2))
   var reversed = ""
   for ch in s { reversed = ch.string ++ reversed }
@@ -386,8 +386,8 @@ naïve
   bytes as it is. `s[n]` costs as much as `n` characters do, so a loop
   over `s[i]` for every `i` is slow where `for ch in s` is not.
 - A String is not changed: `s[0] = c` is an error.
-- The views are not indexed. `s.utf8` is `Bytes`, which is, by byte:
-  `s.utf8[0]`.
+- The views are not indexed. `s.bytes` is `Bytes`, which is, by byte:
+  `s.bytes[0]`.
 
 ## What a String does not have
 

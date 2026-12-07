@@ -113,8 +113,10 @@ many
   integers is the same as `==`.
 - `for i in a ..< b` counts from `a` up to but not `b`, and `a ... b`
   includes `b`. Each is a [`Range`](Range.md), a value of its own.
-- An integer literal, with or without `-`, is a pattern. A `match` on an
-  integer needs a catch-all arm.
+- An integer literal, with or without `-`, is a pattern, and so is a
+  [range](Range.md#a-pattern) of them. A `match` on an integer needs a
+  catch-all arm, unless its ranges and integers leave none of the type
+  out.
 - An `Int64` is `Hashable`, so it can be the key of a [map](Map.md).
 
 ## To and from other types

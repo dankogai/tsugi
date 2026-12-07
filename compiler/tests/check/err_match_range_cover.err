@@ -1,1 +1,0 @@
-err_match_range_cover.tsugi:2:3: error: `match` on Int64 needs a catch-all arm

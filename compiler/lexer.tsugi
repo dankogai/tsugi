@@ -416,7 +416,7 @@ extend Lexer {
           )
         }
         match String::fromCodePoints([U32(cp)]) {
-          .some(one) => { value ++= one.utf8 }
+          .some(one) => { value ++= one.bytes }
           nil => ast.fail(
             .pos(),
             '`\\u{' ++ hexOf(cp) ++ '}` is not a code point a `String` ' ++

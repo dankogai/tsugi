@@ -3740,6 +3740,34 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       return;
     }
+    if (ty.k === "int" || ty.k === "sized") {
+      // The integers each arm covers, from the least of the type up.
+      const [least, most] = intRange(ty);
+      const spans: [bigint, bigint][] = [];
+      for (const a of arms) {
+        const p = a.pat;
+        if (p.k === "int") {
+          const n = BigInt(p.text);
+          if (n >= least && n <= most) spans.push([n, n]);
+        } else if (p.k === "range") {
+          const hi = p.hi === undefined ? most : BigInt(p.hi);
+          spans.push([
+            p.lo === undefined ? least : BigInt(p.lo),
+            p.closed ? hi : hi - 1n,
+          ]);
+        }
+      }
+      let next = least;
+      for (;;) {
+        const span = spans.find(([lo, hi]) => lo <= next && next <= hi);
+        if (span === undefined) break;
+        if (span[1] === most) return;
+        next = span[1] + 1n;
+      }
+      if (arms.some((a) => a.pat.k === "range")) {
+        fail(pos, "`match` does not cover `" + next + "`");
+      }
+    }
     if (ty.k === "bool") {
       for (const v of [true, false]) {
         if (!arms.some((a) => a.pat.k === "bool" && a.pat.value === v)) {

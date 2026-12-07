@@ -221,7 +221,7 @@ and runs every golden test in `stage0/tests`.
 - `String`, text as characters, each a grapheme cluster as in Swift:
   `"次"`, `"""` over several lines, and a template between
   backticks, `` `n is ${n}` ``, where `${value}` is the text of a value.
-  `s.codepoints` and `s.utf8` are its other two views. `s[n]` is the
+  `s.codepoints` and `s.bytes` are its other two views. `s[n]` is the
   character at place `n` and `s[m ..< n]` the String of a
   [range](documents/Range.md) of places, counted in characters. stage0 has the
   type but reads no literal of it

@@ -1055,9 +1055,7 @@ they name parameters, `=> { x in ... }`, or stand in parentheses.
 
 The ends of a range pattern are integer literals, `-` before them or
 not, of the type matched: `0...300` cannot match a `U8`. A range that has
-no integer in it, as `5...1` and `0..<0` have not, is an error. A range
-pattern counts as no catch-all, so a `match` on an integer still needs
-one, however its ranges cover the type.
+no integer in it, as `5...1` and `0..<0` have not, is an error.
 
 A choice in a pattern is one of the union that is matched, so the union
 is not named, whichever module declares it; the type of what is matched
@@ -1067,6 +1065,13 @@ A `match` must be exhaustive. The check is deliberately simple: it knows that
 all choices of a type, or both `true` and `false`, cover everything, but
 only when what is inside each choice's pattern is a name or `_`. Anything
 subtler needs a final catch-all arm. Arms are tried in order.
+
+A `match` on an integer is exhaustive if the integer and range patterns
+of its arms, those at the top and not inside another pattern, leave no
+integer of its type out: `..<0`, `0` and `1...` cover an `Int64`, and
+`...127` and `128...` a `U8`. If they leave some out and one of them is a
+range, the error names the least: `` `match` does not cover `0` ``; if none
+is a range, it asks for a catch-all arm.
 
 A tuple pattern whose members are all names, `_` or such tuple patterns
 fits every tuple, so it is a catch-all, and it counts as a name inside a
@@ -1303,14 +1308,14 @@ every sequence, and walk it.
 ### Strings
 
 ```
-struct String { .bytes:Bytes }
-struct Character { .bytes:Bytes }
+struct String { ._bytes:Bytes }
+struct Character { ._bytes:Bytes }
 struct CodePoints { .bytes:Bytes }
 ```
 
 A `String` is text as a sequence of characters. It holds UTF-8 that is
-well formed, always, and is not changed once made; `bytes` is not for a
-program to touch. A `Character` is one extended grapheme cluster of
+well formed, always, and is not changed once made; `_bytes` is not for a
+program to touch, and `s.bytes` is a copy of it. A `Character` is one extended grapheme cluster of
 Unicode Standard Annex #29, by the properties of Unicode 16.0.
 
 A literal is read by the compiler written in tsugi, and not by stage0,
@@ -1340,11 +1345,11 @@ where `"` and a backtick are errors:
 | `s.count`                        | `Int64`      | how many characters; counted at each call       |
 | `s.isEmpty`                      | `Bool`       | whether it has none                             |
 | `s.codepoints`                   | `CodePoints` | a `Sequence<U32>` of its code points, with a `count` |
-| `s.utf8`                         | `Bytes`      | a copy of its UTF-8                             |
+| `s.bytes`                        | `Bytes`      | a copy of its UTF-8                             |
 | `s.concat(t)`, `s ++ t`          | `String`     | `s` and then `t`                                |
 | `s[n]`                           | `Character`  | the character at place `n`, an `Int64`; traps unless `0 <= n < s.count` |
 | `s[r]`                           | `String`     | with `r` a `Range<Int64>`, the characters at its places; traps unless `0 <= a <= b <= s.count` for `a ..< b`. `s[a...]`, `s[...b]` and `s[..<b]` are as for an array |
-| `c.codepoints` `c.utf8`          | as above     | of a `Character`                                |
+| `c.codepoints` `c.bytes`         | as above     | of a `Character`                                |
 | `c.string`                       | `String`     | the String of the one `Character`               |
 
 - `String` is a `Sequence<Character>`, and with `Character` is

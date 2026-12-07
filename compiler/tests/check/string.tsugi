@@ -7,14 +7,14 @@ let show(s:String) {
   let parts = s.map { $0.codepoints.count.text() }
   say('  ' ++ s.count.text() ++ ' characters, ' ++
     s.codepoints.count.text() ++ ' code points, ' ++
-    s.utf8.count.text() ++ ' bytes: ' ++ ' '.join(parts))
+    s.bytes.count.text() ++ ' bytes: ' ++ ' '.join(parts))
 }
 
 let main() {
   // ASCII: every byte a character, but CR LF, which is one.
   show(String('hello'))
   show(String(''))
-  say(String('a\r\nb\n\rc').map { $0.utf8.count })
+  say(String('a\r\nb\n\rc').map { $0.bytes.count })
 
   // One code point of two, three and four bytes.
   let cafe = String('caf\xc3\xa9')
@@ -47,10 +47,10 @@ let main() {
   say(cafe.codepoints)
   say(cafe.codepoints.count)
   say(cafe.codepoints.map { $0 > 127 })
-  say(cafe.utf8)
-  say(cafe.utf8.count)
-  say(cafe.utf8.map { $0.u8 })
-  let mine = cafe.utf8
+  say(cafe.bytes)
+  say(cafe.bytes.count)
+  say(cafe.bytes.map { $0.u8 })
+  let mine = cafe.bytes
   mine[0] = Byte(67)
   say(mine)
   say(cafe)
@@ -59,7 +59,7 @@ let main() {
   if let last = cafe.shift(3).first {
     say(last)
     say(last.codepoints)
-    say(last.utf8.count)
+    say(last.bytes.count)
     say(last.string ++ last.string)
     say(last == last)
   }
@@ -73,7 +73,7 @@ let main() {
   say(String([1.5, 2.5]))
   say(String(cafe))
   say(String(cafe.shift()))
-  say(String(cafe.lazy.filter { $0.utf8.count == 1 }))
+  say(String(cafe.lazy.filter { $0.bytes.count == 1 }))
   say(String('a\xffb\xc3').codepoints)
   say(String('\xed\xa0\x80').codepoints)
   say(String('\xc0\xaf').count)
@@ -108,10 +108,10 @@ let main() {
   say(both.first)
   say(String('').first)
   say(both.prefix(3))
-  say(both.prefix(while: { $0.utf8.count == 1 }))
-  say(both.filter { $0.utf8.count > 1 })
+  say(both.prefix(while: { $0.bytes.count == 1 }))
+  say(both.filter { $0.bytes.count > 1 })
   say(both.enumerated().prefix(2))
-  say(both.reduce(0) { $0 + $1.utf8.count })
+  say(both.reduce(0) { $0 + $1.bytes.count })
   say(String(both.array().shift(5)))
   var reversed = String('')
   for ch in both { reversed = ch.string ++ reversed }

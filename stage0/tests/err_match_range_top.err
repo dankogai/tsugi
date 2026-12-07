@@ -1,0 +1,1 @@
+err_match_range_top.tsugi:2:3: error: `match` does not cover `255`

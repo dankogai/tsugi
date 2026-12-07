@@ -127,7 +127,7 @@ TSUGI
   Each line end in it is one byte, 10, and a `\` at the end of a line
   joins it to the next. One or two `'` in it are themselves.
 - `"..."` and `"""..."""` are a [`String`](String.md), not Bytes.
-  `String(bytes)` makes one of Bytes, and `s.utf8` gives the Bytes of
+  `String(bytes)` makes one of Bytes, and `s.bytes` gives the Bytes of
   one.
 
 ```tsugi

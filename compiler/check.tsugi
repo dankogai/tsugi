@@ -325,25 +325,84 @@ let keyRange(t:ast.Type):(I64, I64) {
 // `patternKey` has it.
 let patternEnd(pos:ast.Pos, text:Bytes?, t:ast.Type):I64? {
   if let s = text {
-    let minus = s.count > 0 && s[0].u8 == 45
-    let digits = if minus { s.slice(1, s.count) } else { s }
-    match t {
-      .sizedTy(bits, signed) => {
-        if exceeds(digits, sizedMost(bits, signed, minus)) {
+    if !fits(s, t) {
+      match t {
+        .sizedTy => {
           ast.fail(
             pos,
             'integer literal is out of range for ' ++ ast.showType(t),
           )
         }
-      }
-      _ => {
-        let most = if minus { '9223372036854775808' } else { intMax }
-        if exceeds(digits, most) { ast.fail(pos, 'integer literal too large') }
+        _ => ast.fail(pos, 'integer literal too large'),
       }
     }
     return .some(patternKey(s, t))
   }
   nil
+}
+
+// Whether `text`, a decimal integer with `-` before it or not, is one of
+// type `t`.
+let fits(text:Bytes, t:ast.Type):Bool {
+  let minus = text.count > 0 && text[0].u8 == 45
+  let digits = if minus { text.slice(1, text.count) } else { text }
+  match t {
+    .sizedTy(bits, signed) => !exceeds(digits, sizedMost(bits, signed, minus)),
+    _ => !exceeds(digits, if minus { '9223372036854775808' } else { intMax }),
+  }
+}
+
+// The least integer of `t` that no arm's integer or range covers, as
+// `patternKey` has it, or nil if they cover them all.
+let integerGap(arms:[ast.Arm], t:ast.Type):I64? {
+  let (least, most) = keyRange(t)
+  let spans:[(I64, I64)] = []
+  for a in arms {
+    match a.pat.node {
+      .intPat(text) => {
+        if fits(text, t) {
+          let n = patternKey(text, t)
+          spans.push((n, n))
+        }
+      }
+      .rangePat(lo, hi, closed) => {
+        let from = if let x = lo { patternKey(x, t) } else { least }
+        var to = if let x = hi { patternKey(x, t) } else { most }
+        if !closed { to -= 1 }
+        spans.push((from, to))
+      }
+      _ => {}
+    }
+  }
+  var next = least
+  while true {
+    var found = false
+    for (from, to) in spans {
+      if from <= next && next <= to && !found {
+        if to == most { return nil }
+        next = to + 1
+        found = true
+      }
+    }
+    if !found { return .some(next) }
+  }
+  nil
+}
+
+// An integer of `t` that `patternKey` gave, as it is written.
+let keyText(key:I64, t:ast.Type):Bytes {
+  match t {
+    .sizedTy(bits, signed) => {
+      if bits == 64 && !signed {
+        // Moved back up by 2 to the 63rd.
+        let n = key + (0 - intMost - 1)
+        if n >= 0 { return n.text() }
+        return (U64(n + intMost + 1) + U64(intMost) + 1).text()
+      }
+    }
+    _ => {}
+  }
+  key.text()
 }
 
 // Set while the literal after a `-` is looked at.
@@ -4774,6 +4833,23 @@ extend Checker {
         }
       }
       _ => {
+        let k = ast.kind(ty)
+        if k == 'int' || k == 'sized' {
+          // The integers each arm covers, from the least of the type up.
+          if let gap = integerGap(arms, ty) {
+            for a in arms {
+              match a.pat.node {
+                .rangePat => {
+                  let text = keyText(gap, ty)
+                  ast.fail(pos, '`match` does not cover `' ++ text ++ '`')
+                }
+                _ => {}
+              }
+            }
+          } else {
+            return
+          }
+        }
         ast.fail(
           pos,
           '`match` on ' ++ ast.showType(ty) ++ ' needs a catch-all arm',

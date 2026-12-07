@@ -377,7 +377,6 @@ let sign(n:I64):Bytes {
     ..<0 => 'negative'
     0 => 'zero'
     1... => 'positive'
-    _ => 'none'
   }
 }
 
@@ -423,9 +422,14 @@ a few
 - A range with no integer in it, `5...1` or `0..<0`, is an error: it
   could match nothing.
 - Range patterns nest, inside a tuple's or a choice's pattern.
-- A `match` on an integer needs a catch-all arm, `_`, even where its
-  ranges leave nothing out, as `..<0`, `0` and `1...` do not. Arms are
-  tried in order, so a range may overlap one before it.
+- A `match` on an integer whose arms leave no integer of the type out
+  needs no `_`, as `sign` above does not: `..<0`, `0` and `1...` cover
+  every `Int64`. One that does leave some out is an error that names the
+  least of them: without the arm `0`, `` `match` does not cover `0` ``.
+  `grade` leaves out 70 to 255 of a `U8`, and so has its `_`.
+- Only the arms' own integers and ranges count toward that; one inside a
+  tuple or a choice, as `(0..<10, _)` or `.some(1...3)`, does not.
+- Arms are tried in order, so a range may overlap one before it.
 - A range pattern is written, not computed: `0...m` is an error, with
   `m` a name. Use `if` for that, or `r.has(x)`.
 

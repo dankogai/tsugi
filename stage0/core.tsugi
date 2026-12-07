@@ -2708,11 +2708,14 @@ extend Tuple8<
 // always, and it is never changed once made.
 //
 // stage0 reads no String literal, `"..."`; this is written without one.
+//
+// `_bytes` is that UTF-8, and is for this file alone: changing it would
+// change the String. `s.bytes` is a copy of it.
 
-struct String { .bytes:Bytes }
+struct String { ._bytes:Bytes }
 
 // One grapheme cluster.
-struct Character { .bytes:Bytes }
+struct Character { ._bytes:Bytes }
 
 // The code points of a String or a Character, one after another.
 struct CodePoints { .bytes:Bytes }
@@ -2809,7 +2812,7 @@ let utf8Repaired(s:Bytes):Bytes {
 // `String(x)`: the text of `x` as a String. What is not UTF-8 in it
 // becomes U+FFFD, the replacement character.
 let stringOf<T:Printable>(x:T):String {
-  String { bytes: utf8Repaired(x.text()) }
+  String { _bytes: utf8Repaired(x.text()) }
 }
 
 // `String(xs)` for a sequence of characters: all of them, joined.
@@ -2818,11 +2821,11 @@ let stringFrom<S:Sequence<Character>>(xs:S):String {
   let it = xs.iterator()
   while true {
     match it.next() {
-      .some(c) => { out ++= c.bytes }
+      .some(c) => { out ++= c._bytes }
       nil => break,
     }
   }
-  String { bytes: out }
+  String { _bytes: out }
 }
 
 // Where in the UTF-8 `bs` the character `n` characters after the one at
@@ -2842,29 +2845,29 @@ let stringStep(bs:Bytes, from:I64, n:I64):I64 {
 
 // `s[n]`: the character at place `n`, counted in characters from zero.
 let stringAt(s:String, n:I64):Character {
-  let bs = s.bytes
+  let bs = s._bytes
   let i = stringStep(bs, 0, n)
-  if i >= bs.count { return Character { bytes: bs.slice(1, 0) } }
-  Character { bytes: bs.slice(i, graphemeEnd(bs, i)) }
+  if i >= bs.count { return Character { _bytes: bs.slice(1, 0) } }
+  Character { _bytes: bs.slice(i, graphemeEnd(bs, i)) }
 }
 
 // `s[r]`: the characters at the places in `r`, as a String.
 let stringSlice(s:String, r:Range<I64>):String {
-  let bs = s.bytes
+  let bs = s._bytes
   let from = sliceStart(r)
   let i = stringStep(bs, 0, from)
-  if sliceToLast(r) { return String { bytes: bs.slice(i, bs.count) } }
-  String { bytes: bs.slice(i, stringStep(bs, i, sliceEnd(r, from, 0) - from)) }
+  if sliceToLast(r) { return String { _bytes: bs.slice(i, bs.count) } }
+  String { _bytes: bs.slice(i, stringStep(bs, i, sliceEnd(r, from, 0) - from)) }
 }
 
 // What a String literal is: the compiler has seen that it is UTF-8.
-let stringLiteral(utf8:Bytes):String { String { bytes: utf8 } }
+let stringLiteral(utf8:Bytes):String { String { _bytes: utf8 } }
 
 extend String {
   // The String that these bytes are the UTF-8 of, if they are.
   let ::fromUTF8(utf8:Bytes):String? {
     if utf8AllValid(utf8) {
-      .some(String { bytes: utf8.slice(0, utf8.count) })
+      .some(String { _bytes: utf8.slice(0, utf8.count) })
     } else {
       nil
     }
@@ -2885,66 +2888,70 @@ extend String {
         nil => break,
       }
     }
-    .some(String { bytes: bytes(out) })
+    .some(String { _bytes: bytes(out) })
   }
 
   // Its UTF-8, in Bytes of their own.
-  let .utf8:Bytes { .bytes.slice(0, .bytes.count) }
+  let .bytes:Bytes { ._bytes.slice(0, ._bytes.count) }
 
-  let .codepoints:CodePoints { CodePoints { bytes: .bytes } }
+  let .codepoints:CodePoints { CodePoints { bytes: ._bytes } }
 
   // How many characters it has; they are counted each time.
   let .count:I64 {
     var n = 0
     var i = 0
-    while i < .bytes.count {
-      i = graphemeEnd(.bytes, i)
+    while i < ._bytes.count {
+      i = graphemeEnd(._bytes, i)
       n += 1
     }
     n
   }
 
-  let .isEmpty:Bool { .bytes.count == 0 }
+  let .isEmpty:Bool { ._bytes.count == 0 }
 
   // `a ++ b`.
-  let .concat(other:String):String { String { bytes: .bytes ++ other.bytes } }
+  let .concat(other:String):String {
+    String { _bytes: ._bytes ++ other._bytes }
+  }
 }
 
 extend String:Sequence<Character> {
   let .iterator():Iterator<Character> {
-    let s = .bytes
+    let s = ._bytes
     let at = [0]
     Iterator({
       let i = at[0]
       if i >= s.count { return nil }
       at[0] = graphemeEnd(s, i)
-      .some(Character { bytes: s.slice(i, at[0]) })
+      .some(Character { _bytes: s.slice(i, at[0]) })
     })
   }
 }
 
 // Strings are equal when their code points are the same ones, and ordered
 // by them: nothing is normalized.
-extend String:Equatable { let .equals(b:String):Bool { .bytes == b.bytes } }
-extend String:Comparable { let .less(b:String):Bool { .bytes < b.bytes } }
-extend String:Hashable { let .hashValue:I64 { .bytes.hashValue } }
-extend String:Printable { let .text():Bytes { .bytes.slice(0, .bytes.count) } }
+extend String:Equatable { let .equals(b:String):Bool { ._bytes == b._bytes } }
+extend String:Comparable { let .less(b:String):Bool { ._bytes < b._bytes } }
+extend String:Hashable { let .hashValue:I64 { ._bytes.hashValue } }
+extend String:Printable {
+  let .text():Bytes { ._bytes.slice(0, ._bytes.count) }
+}
 
 extend Character {
-  let .utf8:Bytes { .bytes.slice(0, .bytes.count) }
-  let .codepoints:CodePoints { CodePoints { bytes: .bytes } }
-  let .string:String { String { bytes: .bytes } }
+  let .bytes:Bytes { ._bytes.slice(0, ._bytes.count) }
+  let .codepoints:CodePoints { CodePoints { bytes: ._bytes } }
+  let .string:String { String { _bytes: ._bytes } }
 }
 
 extend Character:Equatable {
-  let .equals(b:Character):Bool { .bytes == b.bytes }
+  let .equals(b:Character):Bool { ._bytes == b._bytes }
 }
 extend Character:Comparable {
-  let .less(b:Character):Bool { .bytes < b.bytes }
+  let .less(b:Character):Bool { ._bytes < b._bytes }
 }
-extend Character:Hashable { let .hashValue:I64 { .bytes.hashValue } }
+extend Character:Hashable { let .hashValue:I64 { ._bytes.hashValue } }
 extend Character:Printable {
-  let .text():Bytes { .bytes.slice(0, .bytes.count) }
+  let .text():Bytes { ._bytes.slice(0, ._bytes.count) }
 }
 
 extend CodePoints:Sequence<U32> {

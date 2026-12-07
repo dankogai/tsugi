@@ -17,7 +17,7 @@ let main() {
   let cafe = "café"
   say(cafe)
   say(cafe.count)
-  say(cafe.utf8.count)
+  say(cafe.bytes.count)
   say("次 means next")
   say("👨‍👩‍👧".count)
   say("👨‍👩‍👧".codepoints.count)
@@ -28,7 +28,7 @@ let main() {
   say("tab\there, \"quoted\", 'single', back\\slash")
   say("\u{e9}\u{6B21}\u{1F600}")
   say("\u{65}\u{301}".count)
-  say("a\u{0}b".utf8.count)
+  say("a\u{0}b".bytes.count)
   say("\`\$\'")
   say("café" == "caf\u{e9}")
   say("café" == "cafe\u{301}")
@@ -64,7 +64,7 @@ lines ${n}
   for ch in "e\u{301}🇯🇵!" { print(`[${ch}]`) }
   say("")
   say("naïve".codepoints)
-  say("naïve".map { $0.utf8.count })
+  say("naïve".map { $0.bytes.count })
   say("tsugi" ++ " " ++ "次")
   say(["b", "a", "é"].map { $0 < "c" })
   let seen = ["次": 1]

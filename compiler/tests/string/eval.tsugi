@@ -1,0 +1,15 @@
+// eval with String literals, which stage0 does not read.
+
+let w = World()
+say(w.eval("42 + .195"))
+say(w.eval("42.0 + 0.195"))
+say(w.eval("\"stra\u{df}e\".upper()"))
+say(w.eval("let greet(name:String):String { `hello, ${name}` }"))
+say(w.eval("greet(\"world\")"))
+say(w.eval("[\"a\": \"b\"]"))
+match w.eval("\"\u{1f1ef}\u{1f1f5}\".count") {
+  .ok(.int(n)) => say(n),
+  other => say(other),
+}
+if let .ok(.string(s)) = eval("\"x\".repeat(3)") { say(s.count) }
+say(eval("\"caf\u{e9}\"") == .ok(.string("caf\u{e9}")))

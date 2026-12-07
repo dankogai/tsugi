@@ -24,6 +24,7 @@ Each standard type has a page of its own:
 | [Optional.md](Optional.md)           | `T?`                                         |
 | [Result.md](Result.md)               | `Result<T, E>`                               |
 | [Tuple.md](Tuple.md)                 | `(A, B)`                                     |
+| [World.md](World.md)                 | `World`, `Value`, `eval` and `global`        |
 
 And so has each kind of declaration:
 

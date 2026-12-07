@@ -1,0 +1,189 @@
+# World
+
+A `World` evaluates tsugi while a program runs. `w.eval(source)` checks the
+source and runs it, and its answer is a `Result<Value, String>`: `.ok` with
+the value of the last statement, or `.err` with what went wrong. What the
+source declares stays in the World for the next `eval`.
+
+```tsugi
+let main() {
+  let w = World()
+  say(w.eval("42.0 + 0.195"))
+  say(w.eval("let double(n:I64):I64 { n * 2 }"))
+  say(w.eval("double(21)"))
+  say(w.eval("double(1.5)"))
+  say(w.eval("[1, 2, 3].map { double($0) }"))
+  if let .ok(.int(n)) = w.eval("double(3) + 1") { say(n * 10) }
+}
+```
+
+```text
+ok(42.195)
+ok(())
+ok(42)
+err(1:8: argument 1 of `double` must be Int64, found Float64)
+ok([2, 4, 6])
+70
+```
+
+The source is tsugi, checked as strictly as any program: `"42 + .195"` is
+an error, because `.195` is no float and an Int64 does not add to one.
+
+## At a glance
+
+| Name               | Result                   | Does                                         |
+| ------------------ | ------------------------ | -------------------------------------------- |
+| `World()`          | `World`                  | a world with nothing in it but the standard library |
+| `w.eval(source)`   | `Result<Value, String>`  | checks `source`, a `String`, and runs it in `w` |
+| `global`           | `World`                  | the world the program has from the start     |
+| `eval(source)`     | `Result<Value, String>`  | `global.eval(source)`                        |
+
+## A piece of source
+
+What `eval` takes is what the top of a file may hold: declarations of
+functions, types, traits, extensions and variables, and statements, in any
+order. They are added to the World's program, and its statements and the
+initializers of its variables run in the order they are written.
+
+- The answer is the value of the last statement, if the source ends in
+  one, of whatever type it is; `()` if it ends in a declaration.
+- Everything declared stays: a later `eval` in the same World can call the
+  function, read and assign the variable, use the type.
+- A name cannot be declared twice in one World, any more than in one
+  program.
+- What the source prints, it prints, as the program itself would.
+- Each World is a program of its own. `World()` makes a new one; `global`
+  is one that every file of the program shares, and `eval(source)` is
+  `global.eval(source)`.
+
+```tsugi
+let main() {
+  let w = World()
+  say(w.eval("var count = 0"))
+  say(w.eval("for i in 1 ... 4 { count += i }; count"))
+  say(w.eval("struct Point { .x:I64, .y:I64 }"))
+  say(w.eval("let p = Point { x: count, y: 2 }"))
+  say(w.eval("say(p.x * p.y); p"))
+  say(World().eval("count"))
+  say(eval("let shared = 5"))
+  say(global.eval("shared * 2"))
+}
+```
+
+```text
+ok(())
+ok(10)
+ok(())
+ok(())
+20
+ok(Point(10, 2))
+err(1:1: unknown variable `count`)
+ok(())
+ok(10)
+```
+
+## `Value`
+
+The value of a program that a World runs is a `Value`, one of:
+
+| Choice                          | For                                              |
+| ------------------------------- | ------------------------------------------------ |
+| `.int(I64)`                     | an integer of any type, and a `Byte`              |
+| `.float(F64)`, `.float32(F32)`  | a float                                          |
+| `.bool(Bool)`                   | a `Bool`                                         |
+| `.bytes(Bytes)`                 | `Bytes`                                          |
+| `.string(String)`               | a `String`                                       |
+| `.unit`                         | `()`                                             |
+| `.array([Value])`               | an array                                         |
+| `.map(keys:[Value], values:[Value])` | a map, its keys in the order they were set  |
+| `.set([Value])`                 | a set                                            |
+| `.record(of:Bytes, fields:[Value])` | a struct or a tuple, its fields in the order declared |
+| `.choice(of:Bytes, name:Bytes, fields:[Value])` | a choice of a union or an `enum` |
+| `.function(...)`                | a function                                       |
+
+`of` is the full name of the type and `name` that of the choice: `Point`,
+`STD::Option` as `core.Option`, `core.Option.some`.
+
+```tsugi
+let main() {
+  for source in ["(1, \"one\")", "[\"a\": 1]", "Option.some(2.5)", "{ (x:I64) in x }"] {
+    match eval(source) {
+      .ok(.record(of, fields)) => say(`a record of ${of}, ${fields.count} fields`),
+      .ok(.choice(_, name, fields)) => say(`the choice ${name} of ${fields[0]}`),
+      .ok(v) => say(v),
+      .err(why) => say(why),
+    }
+  }
+}
+```
+
+```text
+a record of core.Tuple2, 2 fields
+[a: 1]
+the choice core.Option.some of 2.5
+<function>
+```
+
+- `Value` is `Printable`, as `say` would show what it stands for: `42`,
+  `[1, 2]`, `some(1)`, `(1, 2)`, `[a: 1]`, `Set([1, 2])`, and a struct
+  as its name with its fields, `Point(1, 2)`.
+- It is `Equatable`, element by element and field by field; a function is
+  equal only to itself.
+- A UInt64 past the greatest Int64 is an `.int` of the same bits, which is
+  negative.
+
+## Errors
+
+What would stop the compiler is an `.err` with the compiler's message, the
+line and column in front: `1:8: argument 1 of ...`. What would trap in a
+compiled program is an `.err` with what happened, and no place.
+
+```tsugi
+let main() {
+  let w = World()
+  say(w.eval("nope"))
+  say(w.eval("[1, 2][2]"))
+  say(w.eval("1 / (2 - 2)"))
+  say(w.eval("I8(300)"))
+  say(w.eval("let half(n:I64):I64 { n / 2.0 }"))
+  say(w.eval("let half(n:I64):I64 { n / 2 }"))
+  say(w.eval("half(9)"))
+}
+```
+
+```text
+err(1:1: unknown variable `nope`)
+err(index out of range)
+err(division by zero)
+err(the number does not fit in Int8)
+err(1:27: operand of `/` must be Int64, found Float64)
+ok(())
+ok(4)
+```
+
+- A piece that does not check leaves nothing behind, so `half` can be
+  declared again.
+- A piece that checks and then fails while it runs keeps what it declared,
+  and what ran before the failure did what it did. A variable whose
+  initializer failed has its initializer run again when it is next read.
+- `exit(n)` ends the whole program, not the `eval`.
+- Calls and expressions may nest about 800 levels deep while they run,
+  which is about 200 calls of a recursive function; deeper is an `.err`.
+
+## What it costs
+
+A program has `World`, `Value`, `eval` and `global` when one of its files
+names `World`, `eval` or `global`, and does not declare its own. Such a
+program carries the compiler's lexer, parser and checker, an interpreter,
+and the source of the standard library: about a megabyte more. Every other
+program is as it would be without them.
+
+The first `eval` in a World parses and checks the standard library, which
+takes most of a second. Evaluated code runs in an interpreter, roughly a
+thousand times slower than compiled code.
+
+- The source cannot `use` a module, and has no `World` or `eval` of its
+  own.
+- The interpreter keeps its own copies of the standard library's variables.
+  Evaluated code and the program read the same standard input, but each
+  into a buffer of its own: what one has read ahead, the other never sees.

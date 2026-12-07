@@ -10,8 +10,13 @@ struct Pos { .line:I64, .col:I64, .file:Bytes }
 // particular: their position has no file.
 var mainFile = ''
 
+// What the eval library does instead of stopping: it raises, and so
+// `fail` does not return.
+var failHook:((Pos, Bytes):Unit)? = nil
+
 // The compiler stops at the first error.
 let fail(pos:Pos, message:Bytes) {
+  if let hook = failHook { hook(pos, message) }
   let file = if pos.file == '' { mainFile } else { pos.file }
   warn(file ++ ':' ++ pos.line.text() ++ ':' ++ pos.col.text() ++
     ': error: ' ++ message)
@@ -28,7 +33,9 @@ let failAs<T>(pos:Pos, message:Bytes):T {
 // What is known to be there. If it is not, the compiler itself is wrong.
 let sure<T>(found:T?):T {
   if let x = found { return x }
-  warn('the compiler expected something that is missing')
+  let missing = 'the compiler expected something that is missing'
+  if let hook = failHook { hook(Pos { line: 0, col: 0, file: '' }, missing) }
+  warn(missing)
   exit(70)
 }
 
@@ -51,7 +58,14 @@ let indexOf(xs:[Bytes], x:Bytes):I64 {
 // One source file. Its top-level names are known everywhere by their full
 // name, `module.name`; the file being compiled is the module "" and its
 // names stay bare.
-struct Module { .name:Bytes, .imports:[Bytes] = [] }
+// `library`: one of the eval library's, whose modules have hidden names:
+// what it writes as `use ast` is the module `eval%ast`.
+struct Module { .name:Bytes, .imports:[Bytes] = [], .library:Bool = false }
+
+// The module that `mod` means by `written`, a name it uses.
+let moduleNamed(mod:Module, written:Bytes):Bytes {
+  if mod.library { 'eval%' ++ written } else { written }
+}
 
 let qualify(mod:Bytes, name:Bytes):Bytes {
   if mod == '' { name } else { mod ++ '.' ++ name }
@@ -683,6 +697,9 @@ struct GlobalDecl {
   // A statement at the top of the file being compiled, kept in its place
   // among the variables.
   .stmt:Bool = false,
+  // The last statement of what the eval library evaluates, whose value is
+  // kept, whatever its type.
+  .result:Bool = false,
 }
 
 struct Import { .name:Bytes, .pos:Pos }

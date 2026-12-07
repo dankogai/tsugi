@@ -59,6 +59,17 @@ golden tests there. What is left before stage0 can go:
 - Private declarations, nested module paths, and importing a name for bare
   use.
 
+## eval
+
+- An interpreter that keeps its own stack, so that evaluated code can
+  recurse as deep as compiled code, not about 200 calls.
+- `eval` and `use` inside evaluated code.
+- The line and column of a trap in evaluated code.
+- Speed: a first `eval` takes most of a second, to check the standard
+  library, and evaluated code runs about a thousand times slower than
+  compiled.
+- An `exit` in evaluated code that ends only the `eval`.
+
 ## Numbers
 
 - `parse` for the integer types other than `Int64`; a literal for one

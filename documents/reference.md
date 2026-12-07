@@ -1644,10 +1644,41 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   `.captures`, `.named`, `.mark` and `.input`, its places counted in
   units.
 
+### Evaluation
+
+`World()` is a program apart, which starts with the standard library
+alone. `w.eval(source)`, with `source` a `String`, parses it as more of
+that program, checks it against what the World already has, and runs its
+statements and the initializers of its variables in order, in an
+interpreter. It gives a `Result<Value, String>`. [World.md](World.md) has
+the details.
+
+- The answer is `.ok` of the value of the last statement, if the source
+  ends in one, of any type, else `.ok(.unit)`. A `Value` is one of `.int`
+  (every integer type), `.float`, `.float32`, `.bool`, `.bytes`,
+  `.string`, `.unit`, `.array`, `.map(keys:, values:)`, `.set`,
+  `.record(of:, fields:)` (structs and tuples), `.choice(of:, name:,
+  fields:)` and `.function`; it is `Printable` and `Equatable`.
+- What the source declares stays for the next `eval` of the same World,
+  and may not be declared again. A World does not see the program's own
+  declarations, nor another World's.
+- A compile error is `.err` of `line:column: message`, and leaves nothing
+  of the source behind. A trap, and running deeper than about 800 nested
+  calls and expressions, is `.err` of the trap's message; what ran before
+  it stays done. `exit` ends the whole program.
+- The source cannot `use` a module.
+- `global` is a `World` made when the program starts, and `eval(source)`
+  is `global.eval(source)`.
+- A program has `World`, `Value`, `eval` and `global` only when one of its
+  files names `World`, `eval` or `global` and does not declare that name
+  itself; then the compiler's lexer, parser and checker, the interpreter
+  and the source of the standard library come with it.
+
 ## Traps
 
 Some mistakes cannot be caught by the compiler and stop the program when they
-happen. There is no way to catch a trap.
+happen. There is no way to catch a trap, except in code that a
+[`World`](#evaluation) runs, where a trap is an `.err`.
 
 | Operation                     | Traps when                                             |
 | ----------------------------- | ------------------------------------------------------ |
@@ -1698,6 +1729,10 @@ does not fit wraps around, at the size of its type. Float arithmetic never traps
   hides it. `std` is a name like any other.
 - `use core` is an error: `core` is the compiler's own name for the module
   that `STD` is.
+- A program that names `World`, `eval` or `global` has, besides, the
+  compiler's own modules for [evaluation](#evaluation), under names that
+  no file can write: they do not collide with a module of the program's
+  that has the same name.
 
 ## The compiler
 
@@ -1715,4 +1750,5 @@ stops at the first one. The compiled module imports `fd_write`, `fd_read`,
 `fd_prestat_dir_name`,
 `proc_exit`, `args_sizes_get` and `args_get` from
 `wasi_snapshot_preview1`, exports `_start` and `memory`, and needs a runtime
-with the WebAssembly garbage collection proposal.
+with the WebAssembly garbage collection proposal; a program that uses
+[`eval`](#evaluation) needs the exception handling proposal too.

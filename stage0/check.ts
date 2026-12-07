@@ -332,7 +332,8 @@ function zonk(t: Type, pos: Pos): Type {
 // is core.
 function moduleNamed(mod: Module, name: string): string | undefined {
   if (name === "STD") return "core";
-  return mod.imports.includes(name) ? name : undefined;
+  if (!mod.imports.includes(name)) return undefined;
+  return mod.library ? "eval%" + name : name;
 }
 
 // A full name as an error shows it: one of core's as the program writes
@@ -352,7 +353,7 @@ function fullName(
   if (!mod.imports.includes(q)) {
     fail(pos, "unknown module `" + q + "`; add `use " + q + "`");
   }
-  return q + "." + name;
+  return moduleNamed(mod, q) + "." + name;
 }
 
 // The hidden functions that make the default values of `params`, if any
@@ -445,7 +446,13 @@ const STANDARD_FNS = [
   "trunc",
   // And its `random`, a Float64.
   "random",
+  // The eval library's, when a program has it.
+  "eval",
 ];
+
+// Top-level variables of `core` that every module can read by their bare
+// name: the eval library's `global`, when a program has it.
+const STANDARD_GLOBALS = ["global"];
 
 // The instructions WebAssembly has for a float, of one operand and of two,
 // which core.tsugi calls as `sqrt64`, `min32` and so on.
@@ -460,7 +467,8 @@ function mathIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
   return out;
 }
 
-// What core.tsugi alone may call: functions of the hand-written runtime.
+// What core.tsugi and the eval library alone may call: functions of the
+// hand-written runtime.
 const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   floatBits: { params: [FLOAT], ret: INT },
   floatBits32: { params: [FLOAT32], ret: INT },
@@ -477,6 +485,11 @@ const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   argCount: { params: [], ret: INT },
   arg: { params: [INT], ret: BYTES },
   randomBits: { params: [], ret: INT },
+  // What the eval library unwinds with: `raise(why)` leaves every function
+  // up to the nearest `catching(f)`, which hands back `why`, or '' if `f`
+  // finished.
+  raise: { params: [BYTES], ret: UNIT },
+  catching: { params: [{ k: "fn", params: [], ret: UNIT }], ret: BYTES },
 };
 
 function traitName(info: Info, mod: Module, ref: TraitRef): string {
@@ -1494,6 +1507,19 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return full;
   }
 
+  // The full name of the top-level variable written as a bare `name`: this
+  // module's, or failing that one of the standard ones in `core`.
+  function ownGlobal(name: string): string {
+    const full = qualify(mod.name, name);
+    if (
+      !info.globals.has(full) && STANDARD_GLOBALS.includes(name) &&
+      info.globals.has("core." + name)
+    ) {
+      return "core." + name;
+    }
+    return full;
+  }
+
   // The full name of the top-level function that `e` names, if it is written
   // as one: a name that is not a local, or `module.name`. Locals shadow both.
   function global(e: Expr): string | undefined {
@@ -1518,7 +1544,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   function variable(e: Expr): string | undefined {
     let full: string | undefined = undefined;
     if (e.k === "var" && lookup(e.name) === undefined) {
-      full = qualify(mod.name, e.name);
+      full = ownGlobal(e.name);
     } else if (
       e.k === "field" && e.e.k === "var" && lookup(e.e.name) === undefined &&
       moduleNamed(mod, e.e.name) !== undefined
@@ -1623,7 +1649,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (
       base.k === "var" && lookup(base.name) === undefined &&
       !info.fns.has(qualify(mod.name, base.name)) &&
-      !info.globals.has(qualify(mod.name, base.name))
+      !info.globals.has(ownGlobal(base.name))
     ) {
       fail(base.pos, "unknown variable or module `" + base.name + "`");
     }
@@ -2328,10 +2354,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             e.callee = { k: "var", pos: callee.namePos, name: callee.name };
           }
         }
-        if (name !== undefined && name.startsWith("core.")) {
-          const short = name.slice(5);
+        // core, and the eval library, may call the runtime by a bare name.
+        const home = mod.name + ".";
+        if (
+          name !== undefined && name.startsWith(home) &&
+          (mod.name === "core" || mod.library) && !info.fns.has(name)
+        ) {
+          const short = name.slice(home.length);
           const intrinsic = INTRINSICS[short];
-          if (intrinsic !== undefined && mod.name === "core") {
+          if (intrinsic !== undefined) {
             args(e.pos, "`" + short + "`", e.args, intrinsic.params);
             e.direct = "%" + short;
             return intrinsic.ret;

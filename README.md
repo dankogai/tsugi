@@ -46,6 +46,8 @@ The [documents](documents/) folder has the full story:
   [operators](documents/operators.md): every one, by example
 - [top level](documents/Toplevel.md): `say`, `sequence` and the other
   functions and values every program has
+- [World](documents/World.md): `eval`, which runs tsugi source while the
+  program runs
 - [design](documents/design.md): the decisions and their reasons
 - [stage0](documents/stage0.md): inside the bootstrap compiler
 - [roadmap](documents/roadmap.md): what is missing
@@ -335,6 +337,11 @@ and runs every golden test in `stage0/tests`.
   `STD::log(STD::exp(1.0))`, `STD::String` and `STD::F64::pi` are always
   the library's. `STD` is a namespace and nothing else: no value, no
   module to `use`, and no name a file can declare
+- `eval("6 * 7")`, which checks and runs tsugi source in a `World`, an
+  interpreter apart from the program, and gives `.ok(.int(42))`, or
+  `.err` with a compile error or a trap's message: see
+  [World](documents/World.md). A program carries the compiler for it only
+  if it names `eval`, `World` or `global`
 - `for x in xs { ... }` over an array, `Bytes`, a map
   (`for (k, v) in m`), a set or any other `Sequence`, and over integers
   with `for i in 0 ..< n` (or `0 ... n` to include `n`), a

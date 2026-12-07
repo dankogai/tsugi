@@ -1,0 +1,329 @@
+// The eval library's part of `core`: `World`, in which tsugi source is
+// evaluated, the `Value` that evaluating it gives, and `eval` and `global`.
+// A program has it when one of its files names `World`, `eval` or `global`
+// (see compile.tsugi).
+//
+// A World starts as core alone. Each `eval` parses its source as more of
+// one program, checks it against what is there, and runs its statements
+// and the initializers of its variables in order, with the interpreter. The
+// value of the last statement, if the source ends in one, is the result.
+// What would stop the compiler, or trap in a compiled program, is an `.err`
+// instead.
+
+use ast
+use check
+use corelib
+use interp
+use lexer
+use parser
+
+// A value of the program a World runs, of whatever type: every integer
+// type is an `.int`, a struct or a tuple a `.record`, a choice of a union a
+// `.choice`. A `String`, a map and a set are what they are made of while
+// the program runs, and their own variants when it hands them out. A
+// record or a choice is of a type, `of`, and a choice has a `name`; both
+// are full names: `Point`, `core.Option`, `core.Option.some`.
+union Value {
+  .int(I64),
+  .float(F64),
+  .float32(F32),
+  .bool(Bool),
+  .bytes(Bytes),
+  .string(String),
+  .unit,
+  .array([Value]),
+  .map(keys:[Value], values:[Value]),
+  .set([Value]),
+  .record(of:Bytes, fields:[Value]),
+  .choice(of:Bytes, name:Bytes, fields:[Value]),
+  .function(interp.Fn),
+}
+
+// What a full name is called where it is written: `Option` for
+// `core.Option`, `some` for `core.Option.some`.
+let valueName(full:Bytes):Bytes {
+  var at = full.count
+  while at > 0 && full[at - 1].u8 != 46 { at -= 1 }
+  full.slice(at, full.count)
+}
+
+let valueTexts(xs:[Value]):Bytes {
+  let shown:[Bytes] = []
+  for x in xs { shown.push(x.text()) }
+  ', '.join(shown)
+}
+
+// As `say` shows the value: `42`, `[1, 2]`, `some(1)`, `(1, 2)`, and a
+// struct as its name with its fields, `Point(1, 2)`.
+extend Value:Printable {
+  let .text():Bytes {
+    match self {
+      .int(n) => n.text(),
+      .float(x) => x.text(),
+      .float32(x) => x.text(),
+      .bool(b) => b.text(),
+      .bytes(b) => b,
+      .string(s) => s._bytes,
+      .unit => '()',
+      .array(xs) => '[' ++ valueTexts(xs) ++ ']',
+      .map(keys, values) => {
+        if keys.count == 0 { return '[:]' }
+        let shown:[Bytes] = []
+        for i in 0 ..< keys.count {
+          shown.push(keys[i].text() ++ ': ' ++ values[i].text())
+        }
+        '[' ++ ', '.join(shown) ++ ']'
+      }
+      .set(xs) => 'Set([' ++ valueTexts(xs) ++ '])',
+      .record(of, fields) => {
+        let inside = '(' ++ valueTexts(fields) ++ ')'
+        if of.startsWith('core.Tuple') { return inside }
+        valueName(of) ++ inside
+      }
+      .choice(_, name, fields) => {
+        if fields.count == 0 { return valueName(name) }
+        valueName(name) ++ '(' ++ valueTexts(fields) ++ ')'
+      }
+      .function(_) => '<function>',
+    }
+  }
+}
+
+// The same, element by element and field by field; a function is equal
+// only to itself.
+extend Value:Equatable {
+  let .equals(b:Value):Bool {
+    match self {
+      .int(x) => match b { .int(y) => x == y, _ => false },
+      .float(x) => match b { .float(y) => x == y, _ => false },
+      .float32(x) => match b { .float32(y) => x == y, _ => false },
+      .bool(x) => match b { .bool(y) => x == y, _ => false },
+      .bytes(x) => match b { .bytes(y) => x == y, _ => false },
+      .string(x) => match b { .string(y) => x == y, _ => false },
+      .unit => match b { .unit => true, _ => false },
+      .array(x) => match b { .array(y) => x == y, _ => false },
+      .map(k, v) => match b { .map(l, w) => k == l && v == w, _ => false },
+      .set(x) => match b { .set(y) => x == y, _ => false },
+      .record(s, x) => match b {
+        .record(t, y) => s == t && x == y,
+        _ => false,
+      },
+      .choice(_, m, x) => match b {
+        .choice(_, n, y) => m == n && x == y,
+        _ => false,
+      },
+      .function(x) => match b { .function(y) => x === y, _ => false },
+    }
+  }
+}
+
+// What evaluating has to keep between one `eval` and the next. `marks`
+// says how far each of the checker's tables had got before the piece being
+// checked, so that one that does not check can be taken out again.
+struct WorldState {
+  .info:check.Info,
+  .machine:interp.Machine,
+  .count:I64 = 0,
+  .marks:[I64] = [],
+}
+
+// A program being evaluated a piece at a time. It is made empty, and core
+// is checked the first time it evaluates anything.
+struct World { .state:WorldState? = nil }
+
+extend World {
+  // The value of `source`, a piece of tsugi: of its last statement, or `()`
+  // if it does not end in one. Its declarations stay for the next `eval`.
+  let .eval(source:String):Result<Value, String> {
+    let made:[Value] = []
+    let world = self
+    ast.failHook = .some({ (pos:ast.Pos, message:Bytes) in
+      let at = if pos.line > 0 {
+        pos.line.text() ++ ':' ++ pos.col.text() ++ ': '
+      } else {
+        ''
+      }
+      raise(at ++ message)
+    })
+    let why = catching { made.push(world.run(source._bytes)) }
+    ast.failHook = nil
+    if why == '' { return .ok(made[0]) }
+    if let s = .state {
+      // A piece that does not check leaves nothing behind.
+      if s.marks.count > 0 { forgetAll(s.info, s.marks) }
+      s.marks = []
+    }
+    .err(String { _bytes: why })
+  }
+
+  let .started():WorldState {
+    if let s = .state { return s }
+    ast.mainFile = 'eval'
+    let program = parser.parse(lexer.lex(corelib.source, 'core.tsugi'), 'core')
+    let info = check.checkMore(program, check.Info(), false)
+    let machine = interp.Machine { info: info }
+    machine.learn(program.fns)
+    let s = WorldState { info: info, machine: machine }
+    .state = .some(s)
+    s
+  }
+
+  let .run(source:Bytes):Value {
+    let s = .started()
+    s.machine.reset()
+    s.count += 1
+    let program = parser.parse(lexer.lex(source, 'eval'), '')
+    if program.imports.count > 0 {
+      ast.fail(program.imports[0].pos, 'eval cannot use modules')
+    }
+    // Statements are hidden variables, named apart from those of every
+    // other piece; the last one, if the piece ends in one, is its value.
+    var n = 0
+    for g in program.globals {
+      if g.stmt {
+        g.name = '%eval' ++ s.count.text() ++ '.' ++ n.text()
+        g.short = g.name
+        n += 1
+      }
+    }
+    if program.globals.count > 0 {
+      let last = program.globals[program.globals.count - 1]
+      if last.stmt { keepValue(last) }
+    }
+    s.marks = marks(s.info)
+    check.checkMore(program, s.info, false)
+    s.marks = []
+    s.machine.learn(program.fns)
+    var value:Value = .unit
+    for g in program.globals {
+      let v = s.machine.run(g)
+      if g.result { value = exported(s.machine, v, ast.sure(g.ty)) }
+    }
+    value
+  }
+}
+
+// Makes the statement `g` one whose value is kept: the expression it is
+// made of, rather than a block that throws the value away.
+let keepValue(g:ast.GlobalDecl) {
+  match g.init.node {
+    .blockExpr(stmts, _) => {
+      if stmts.count != 1 { return }
+      match stmts[0].node {
+        .exprStmt(e, _) => {
+          g.init = e
+          g.result = true
+        }
+        _ => {}
+      }
+    }
+    _ => {}
+  }
+}
+
+// How many keys each of the checker's tables has had.
+let marks(info:check.Info):[I64] {
+  [
+    info.adts.allKeys.count,
+    info.aliases.allKeys.count,
+    info.ctors.allKeys.count,
+    info.fns.allKeys.count,
+    info.globals.allKeys.count,
+    info.traits.allKeys.count,
+    info.impls.allKeys.count,
+    info.conforms.allKeys.count,
+  ]
+}
+
+let forgetAll(info:check.Info, at:[I64]) {
+  forget(info.adts, at[0])
+  forget(info.aliases, at[1])
+  forget(info.ctors, at[2])
+  forget(info.fns, at[3])
+  forget(info.globals, at[4])
+  forget(info.traits, at[5])
+  forget(info.impls, at[6])
+  forget(info.conforms, at[7])
+}
+
+// Takes out of `m` every key it was given after it had had `mark`.
+let forget<V>(m:[Bytes:V], mark:I64) {
+  let keys = m.allKeys
+  var i = keys.count - 1
+  while i >= mark {
+    m.remove(keys[i])
+    i -= 1
+  }
+}
+
+// A value as a program that evaluates it sees it, of type `t`: a `String`,
+// a map and a set are their own variants rather than the structs they are
+// made of.
+let exported(m:interp.Machine, v:Value, t:ast.Type):Value {
+  match t {
+    .adtTy(name, args, _) => {
+      if name == 'core.Map' {
+        // Its keys, its values and which of them are live.
+        let fields = interp.fieldsOf(v)
+        let keys = interp.arrayOf(fields[0])
+        let values = interp.arrayOf(fields[1])
+        let live = interp.arrayOf(fields[2])
+        let ks:[Value] = []
+        let vs:[Value] = []
+        for i in 0 ..< keys.count {
+          if interp.boolOf(live[i]) {
+            ks.push(exported(m, keys[i], args[0]))
+            vs.push(exported(m, values[i], args[1]))
+          }
+        }
+        return .map(ks, vs)
+      }
+      if name == 'core.Set' {
+        let index = ast.Type.adtTy(name: 'core.Map', args: [args[0], .boolTy])
+        return match exported(m, interp.fieldsOf(v)[0], index) {
+          .map(keys, _) => .set(keys),
+          _ => v,
+        }
+      }
+    }
+    _ => {}
+  }
+  match t {
+    .arrayTy(elem) => {
+      let out:[Value] = []
+      for x in interp.arrayOf(v) { out.push(exported(m, x, elem)) }
+      .array(out)
+    }
+    .adtTy(name, _, _) => {
+      match v {
+        .record(of, fields) => {
+          if name == 'core.String' {
+            return .string(String { _bytes: interp.bytesOf(fields[0]) })
+          }
+          let types = m.fieldTypes(t)
+          let out:[Value] = []
+          for i in 0 ..< fields.count {
+            out.push(exported(m, fields[i], types[i]))
+          }
+          .record(of, out)
+        }
+        .choice(of, ctor, fields) => {
+          let types = m.ctorTypes(t, ctor)
+          let out:[Value] = []
+          for i in 0 ..< fields.count {
+            out.push(exported(m, fields[i], types[i]))
+          }
+          .choice(of, ctor, out)
+        }
+        _ => v,
+      }
+    }
+    _ => v,
+  }
+}
+
+// The World that `eval` evaluates in, which a program has from the start.
+var global = World()
+
+// `global.eval(source)`.
+let eval(source:String):Result<Value, String> { global.eval(source) }

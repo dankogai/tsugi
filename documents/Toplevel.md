@@ -1,7 +1,7 @@
 # Top level
 
 What a program can use by its bare name without declaring or importing
-anything: a handful of functions, three values, and the standard types.
+anything: a handful of functions, a few values, and the standard types.
 
 ```tsugi
 let main() {
@@ -42,6 +42,8 @@ hello
 | `true` `false`                | `Bool`                     | the two truths                           |
 | `nil`                         | any `T?`                   | no value: `.none` of `Option`            |
 | `sin(x)`, `log(x)`, `pow(x, y)` and the rest | as `x`      | the functions of JavaScript's `Math`     |
+| `eval(source)`                | `Result<Value, String>`    | runs tsugi source, as `global.eval`      |
+| `global`                      | `World`                    | the World that `eval` runs in            |
 
 A type's name called as a function converts to that type: `I64(x)`,
 `U8(x)`, `F64(x)`, `Byte(n)`, `Set(xs)`, `String(x)`. Those are listed with their
@@ -291,6 +293,33 @@ let main() {
   closure.
 - `sequence`, like `array`, cannot be redefined.
 
+## `eval` and `global`
+
+`eval(source)` checks a piece of tsugi, a `String`, and runs it. It is
+`global.eval(source)`: `global` is a `World`, a program apart from this
+one that starts with the standard library and keeps what each `eval`
+declares. `World()` makes another.
+
+```tsugi
+let main() {
+  say(eval("let square(n:I64):I64 { n * n }"))
+  say(eval("square(12)"))
+  say(global.eval("square(1.5)"))
+  say(World().eval("square(2)"))
+}
+```
+
+```text
+ok(())
+ok(144)
+err(1:8: argument 1 of `square` must be Int64, found Float64)
+err(1:1: unknown function `square`)
+```
+
+A program has `World`, `eval` and `global`, and the compiler and
+interpreter they need, only when it names one of them.
+[World.md](World.md) has the rest.
+
 ## Values
 
 `true` and `false` are the two values of [`Bool`](Bool.md). `nil` is the
@@ -333,6 +362,7 @@ Every standard type is known by its bare name, and several by two:
 | `Result<T, E>`, `FileError`                       | [Result.md](Result.md)               |
 | `Sequence<T>`, `Iterator<T>`, `Lazy<T>`           | [Sequence.md](Sequence.md)           |
 | `Unit`                                            | [type.md](type.md)                   |
+| `World`, `Value`                                  | [World.md](World.md)                 |
 
 and so is every standard trait: `Printable`, `Equatable`, `Comparable`,
 `Hashable`, `Sequence`, `Numeric`, `Integer`, `SignedInteger`,

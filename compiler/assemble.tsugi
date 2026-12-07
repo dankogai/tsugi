@@ -279,6 +279,7 @@ let table():[Bytes:Op] {
   let ops:[Bytes:Op] = [:]
   put(ops, 'unreachable', 0x00, '')
   put(ops, 'nop', 0x01, '')
+  put(ops, 'throw', 0x08, 'tag')
   put(ops, 'br', 0x0c, 'label')
   put(ops, 'br_if', 0x0d, 'label')
   put(ops, 'return', 0x0f, '')
@@ -394,6 +395,7 @@ struct Assembler {
   .funcCount:I64 = 0,
   .globals:[Bytes:I64] = [:],
   .datas:[Bytes:I64] = [:],
+  .tags:[Bytes:I64] = [:],
 }
 
 extend Assembler {
@@ -600,6 +602,7 @@ extend Assembler {
     let elemForms:[Sexp] = []
     let dataSec:[I64] = []
     var dataCount = 0
+    let tagSec:[I64] = []
     for f in fields {
       let kind = head(f)
       let xs = items(f)
@@ -675,6 +678,11 @@ extend Assembler {
         append(dataSec, content)
       } else if kind == 'elem' {
         elemForms.push(f)
+      } else if kind == 'tag' {
+        // `(tag $name (param T)...)`: what an exception carries.
+        .tags[atom(xs[1])] = .tags.count
+        tagSec.push(0x00)
+        u(tagSec, .sigType(.signature(xs, 2)))
       } else {
         fail('unknown part of a module: ' ++ kind)
       }
@@ -721,6 +729,7 @@ extend Assembler {
     section(out, 2, importCount, imports)
     section(out, 3, pending.count, funcSec)
     section(out, 5, memoryCount, memories)
+    section(out, 13, .tags.count, tagSec)
     section(out, 6, globalForms.count, globalSec)
     section(out, 7, exportCount, exports)
     section(out, 9, elemForms.count, elemSec)
@@ -806,6 +815,41 @@ extend Body {
       .close()
       return
     }
+    if word == 'try_table' {
+      // `(try_table (result T) (catch $tag $label)... body)`. What a catch
+      // branches to is counted from outside the try_table.
+      var i = 1
+      var label = ''
+      if isName(xs[i]) {
+        label = atom(xs[i])
+        i += 1
+      }
+      let kind:[I64] = []
+      if head(xs[i]) == 'result' {
+        .asm.valType(kind, items(xs[i])[1])
+        i += 1
+      } else {
+        kind.push(0x40)
+      }
+      let catches:[I64] = []
+      var n = 0
+      while i < xs.count && head(xs[i]) == 'catch' {
+        let c = items(xs[i])
+        catches.push(0x00)
+        u(catches, found(.asm.tags[atom(c[1])], atom(c[1])))
+        u(catches, .depth(atom(c[2])))
+        n += 1
+        i += 1
+      }
+      .out.push(0x1f)
+      append(.out, kind)
+      u(.out, n)
+      append(.out, catches)
+      .labels.push(label)
+      .all(xs, i)
+      .close()
+      return
+    }
     if word == 'if' {
       // `(if $label (result T) condition (then ...) (else ...))`
       var i = 1
@@ -837,6 +881,9 @@ extend Body {
       i = 2
     } else if imm == 'global' {
       u(after, found(.asm.globals[atom(xs[1])], atom(xs[1])))
+      i = 2
+    } else if imm == 'tag' {
+      u(after, found(.asm.tags[atom(xs[1])], atom(xs[1])))
       i = 2
     } else if imm == 'func' {
       u(after, found(.asm.funcs[atom(xs[1])], atom(xs[1])))

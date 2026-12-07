@@ -1,0 +1,1198 @@
+// The interpreter of the eval library. It runs the checked tree of a
+// program, doing what the emitter's code would do, one expression at a time.
+//
+// Values are core's `Value`s (world.tsugi). Every integer type and a Byte
+// is an `.int`, as the emitter keeps them: a UInt64 as the Int64 of the
+// same bits, and a smaller type as the number it is. A struct or a tuple
+// is a `.record` and a choice of a union a `.choice`, whose fields are an
+// array, so that a struct's can be assigned to. Unit is `.unit` wherever
+// it is kept.
+//
+// Generic code runs as it is written: every call has the type arguments of
+// its function in `env`. They say which extension of a trait a call means,
+// and how an integer of a type parameter's type wraps around.
+//
+// What would trap in a compiled program raises instead, with a message,
+// which `World.eval` hands back as an error.
+
+use ast
+use check
+
+// A function as a value: a top-level function at its type arguments, or a
+// lambda with what it has captured. `named` is the local by which a lambda
+// declared with a name calls itself.
+struct Fn {
+  .name:Bytes = '',
+  .targs:[ast.Type] = [],
+  .params:[ast.LambdaParam] = [],
+  .body:ast.Expr? = nil,
+  .env:[Bytes:ast.Type] = [:],
+  .captured:[Bytes:Value] = [:],
+  .named:Bytes = '',
+}
+
+// One call: its locals, what its type parameters are, and for a lambda the
+// values it captured and itself, which `$` means.
+struct Frame {
+  .locals:[Bytes:Value] = [:],
+  .env:[Bytes:ast.Type] = [:],
+  .captured:[Bytes:Value] = [:],
+  .callee:Value = .unit,
+}
+
+// What `break`, `continue` and `return` leave behind, for every expression
+// around them to pass on until a loop or a call takes it.
+let goOn = 0
+let breaking = 1
+let continuing = 2
+let returning = 3
+
+// How deeply expressions, and the calls in them, may nest while they are
+// evaluated. Each level takes some of the machine's own stack, and running
+// out of it is a trap that nothing catches.
+let maxDepth = 800
+
+let intMost = 9223372036854775807
+let intLeast = 0 - intMost - 1
+
+// Stops what is being evaluated, with a message for `World.eval`.
+let fault<T>(why:Bytes):T {
+  raise(why)
+  exit(70)
+}
+
+// The interpreter itself is wrong.
+let bad<T>(what:Bytes):T { fault('the interpreter expected ' ++ what) }
+
+// The same where no value is wanted.
+let wrong(what:Bytes) { raise('the interpreter expected ' ++ what) }
+
+let intOf(v:Value):I64 {
+  match v {
+    .int(n) => n,
+    _ => bad('an integer'),
+  }
+}
+
+let boolOf(v:Value):Bool {
+  match v {
+    .bool(b) => b,
+    _ => bad('a Bool'),
+  }
+}
+
+let floatOf(v:Value):F64 {
+  match v {
+    .float(x) => x,
+    .float32(x) => F64(x),
+    _ => bad('a float'),
+  }
+}
+
+let float32Of(v:Value):F32 {
+  match v {
+    .float32(x) => x,
+    _ => bad('a Float32'),
+  }
+}
+
+let bytesOf(v:Value):Bytes {
+  match v {
+    .bytes(b) => b,
+    _ => bad('Bytes'),
+  }
+}
+
+let arrayOf(v:Value):[Value] {
+  match v {
+    .array(xs) => xs,
+    _ => bad('an array'),
+  }
+}
+
+let fieldsOf(v:Value):[Value] {
+  match v {
+    .record(_, fields) => fields,
+    .choice(_, _, fields) => fields,
+    _ => bad('a struct'),
+  }
+}
+
+// An integer as it is written, in decimal, maybe after a `-`. What is past
+// the greatest Int64 wraps around, as a UInt64 is kept.
+let literal(text:Bytes):I64 {
+  var n = 0
+  var minus = false
+  for d in text {
+    if d.u8 == 45 {
+      minus = true
+    } else {
+      n = n * 10 + I64(d) - 48
+    }
+  }
+  if minus { 0 - n } else { n }
+}
+
+// `n`, worked out at full width, as a value of the integer type `t`.
+let wrapTo(t:ast.Type, n:I64):I64 {
+  match t {
+    .sizedTy(bits, signed) => {
+      if bits == 64 { return n }
+      if !signed { return n & ((1 << bits) - 1) }
+      (n << (64 - bits)) >> (64 - bits)
+    }
+    _ => n,
+  }
+}
+
+let unsigned64(t:ast.Type):Bool {
+  match t {
+    .sizedTy(bits, signed) => bits == 64 && !signed,
+    _ => false,
+  }
+}
+
+// Whether a value of `t` is an `.int`.
+let wide(t:ast.Type):Bool {
+  let k = ast.kind(t)
+  k == 'int' || k == 'sized' || k == 'byte'
+}
+
+// The least and the greatest value of an integer type, or of a byte, as
+// the emitter has them: a UInt64's greatest is the greatest Int64.
+let intRange(t:ast.Type):(I64, I64) {
+  match t {
+    .byteTy => (0, 255),
+    .sizedTy(bits, signed) => {
+      if bits == 64 { return (0, intMost) }
+      let half = 1 << (bits - 1)
+      if signed { (0 - half, half - 1) } else { (0, half * 2 - 1) }
+    }
+    _ => (intLeast, intMost),
+  }
+}
+
+// Ordering the bits of two UInt64s as Int64s orders them once the sign bit
+// is flipped.
+let below(a:I64, b:I64):Bool { (a ~ intLeast) < (b ~ intLeast) }
+
+let toU64(a:I64):U64 {
+  if a >= 0 { return U64(a) }
+  U64(a & intMost) + U64(intMost) + U64(1)
+}
+
+let fromU64(x:U64):I64 {
+  if x <= U64(intMost) { return I64(x) }
+  I64(x - U64(intMost) - U64(1)) | intLeast
+}
+
+// A shift to the right that brings in zeros.
+let shiftRight(a:I64, by:I64):I64 {
+  let k = by & 63
+  if k == 0 { a } else { (a >> k) & ((1 << (64 - k)) - 1) }
+}
+
+// The Float32 of 32 bits, worked out exactly as a Float64.
+let float32Bits(bits:I64):F32 {
+  let sign = if (bits >> 31) & 1 == 1 { -1.0 } else { 1.0 }
+  let exponent = (bits >> 23) & 255
+  let fraction = bits & 8388607
+  if exponent == 255 {
+    if fraction == 0 { return F32(sign / 0.0) }
+    return F32(0.0 / 0.0)
+  }
+  // 2 to the power of -149, then of the exponent's own.
+  let tiny = floatFromBits(874 << 52)
+  if exponent == 0 { return F32(sign * F64(fraction) * tiny) }
+  let scale = floatFromBits((exponent + 873) << 52)
+  F32(sign * F64(fraction + 8388608) * scale)
+}
+
+// The number of a float, whole, as an Int64 or the bits of a UInt64; or the
+// message for one that has none.
+let truncated(x:F64, toUnsigned:Bool):I64 {
+  // 2 to the 63rd and to the 64th.
+  let half = 9223372036854775808.0
+  if x != x { raise('cannot convert nan to an integer') }
+  if toUnsigned {
+    if x <= -1.0 || x >= half * 2.0 {
+      raise('the number does not fit in UInt64')
+    }
+    return fromU64(U64(x))
+  }
+  if x < 0.0 - half || x >= half { raise('the number does not fit in Int64') }
+  I64(x)
+}
+
+let notByte(n:I64):Bytes { 'a byte is from 0 to 255, not ' ++ n.text() }
+
+let fits(n:I64, t:ast.Type) {
+  let range = intRange(t)
+  if n < range.0 || n > range.1 {
+    raise('the number does not fit in ' ++ ast.showType(t))
+  }
+}
+
+// The machine: the checked program, its top-level variables as they stand,
+// and where `break`, `continue` and `return` have got to.
+struct Machine {
+  .info:check.Info,
+  .decls:[Bytes:ast.FnDecl] = [:],
+  .globals:[Bytes:Value] = [:],
+  // Top-level variables whose values are being made.
+  .making:[Bytes:Bool] = [:],
+  .jump:I64 = 0,
+  .label:Bytes? = nil,
+  .ret:Value = .unit,
+  .depth:I64 = 0,
+  // Where a field of a struct is, by the struct's name and the field's.
+  .places:[Bytes:I64] = [:],
+}
+
+extend Machine {
+  // What is left of a call that was cut short by `raise`.
+  let .reset() {
+    .jump = goOn
+    .label = nil
+    .ret = .unit
+    .depth = 0
+  }
+
+  // Takes in the declarations of more of the program.
+  let .learn(fns:[ast.FnDecl]) {
+    for f in fns { .decls[f.name] = f }
+  }
+
+  // The top-level variable `name`, made the first time it is read.
+  let .global(name:Bytes):Value {
+    if let v = .globals[name] { return v }
+    if .making.has(name) {
+      raise('`' ++ name ++ '` is used while its value is being made')
+    }
+    .making[name] = true
+    let v = .call(name ++ '%init', [], [])
+    .making.remove(name)
+    .globals[name] = v
+    v
+  }
+
+  // The value of a top-level variable, or of a statement, of the newest
+  // piece of the program, in order.
+  let .run(g:ast.GlobalDecl):Value {
+    let v = .call(g.name ++ '%init', [], [])
+    if !g.stmt { .globals[g.name] = v }
+    v
+  }
+
+  // A call of the top-level function `name` at the type arguments `targs`.
+  let .call(name:Bytes, targs:[ast.Type], args:[Value]):Value {
+    let sig = .info.fns[name] ?? bad('the function ' ++ name)
+    // A trait's function is whichever extension fits the type `Self` is.
+    if let method = sig.method {
+      let mine = targs[0]
+      let head = ast.typeHead(mine) ?? bad('a type with a head')
+      let key = check.implKey(method.forTrait, head)
+      let impl = .info.impls[key] ?? bad('the extension ' ++ key)
+      let given:[ast.Type] = match mine {
+        .adtTy(_, args, _) => args,
+        .arrayTy(elem) => [elem],
+        _ => [],
+      }
+      let implArgs:[ast.Type] = []
+      for p in impl.tparams {
+        implArgs.push(given[ast.indexOf(impl.args, p)])
+      }
+      let target = impl.methods[method.short] ?? bad('the method')
+      return .call(target, implArgs, args)
+    }
+    let decl = .decls[name] ?? bad('the body of ' ++ name)
+    let frame = Frame { env: ast.bind(sig.tparams, targs) }
+    for i in 0 ..< decl.params.count {
+      frame.locals[decl.params[i].local] = args[i]
+    }
+    .returned(.eval(decl.body, frame))
+  }
+
+  // What a body that has finished gives back: what `return` left, if that
+  // is how it finished.
+  let .returned(v:Value):Value {
+    if .jump == returning {
+      .jump = goOn
+      let r = .ret
+      .ret = .unit
+      return r
+    }
+    v
+  }
+
+  // A call of a function value.
+  let .callValue(callee:Value, args:[Value]):Value {
+    let f = match callee {
+      .function(f) => f,
+      _ => bad('a function'),
+    }
+    if f.name != '' { return .call(f.name, f.targs, args) }
+    let frame = Frame { env: f.env, captured: f.captured, callee: callee }
+    if f.named != '' { frame.locals[f.named] = callee }
+    for i in 0 ..< f.params.count { frame.locals[f.params[i].local] = args[i] }
+    .returned(.eval(f.body ?? bad('a body'), frame))
+  }
+
+  // The concrete type of `e` in this call.
+  let .typeOf(e:ast.Expr, f:Frame):ast.Type {
+    let t = ast.prune(e.ty ?? bad('a type'))
+    match t {
+      .intTy => t,
+      .floatTy => t,
+      .boolTy => t,
+      .bytesTy => t,
+      _ => ast.subst(t, f.env),
+    }
+  }
+
+  let .local(name:Bytes, f:Frame):Value {
+    if let v = f.locals[name] { return v }
+    f.captured[name] ?? .unit
+  }
+
+  // Where the field `name` of the struct `adt` is.
+  let .place(adt:Bytes, name:Bytes):I64 {
+    let key = adt ++ ' ' ++ name
+    if let at = .places[key] { return at }
+    let info = .info.adts[adt] ?? bad('the struct ' ++ adt)
+    for i in 0 ..< info.fields.count {
+      if info.fields[i].name == name {
+        .places[key] = i
+        return i
+      }
+    }
+    bad('the field ' ++ name)
+  }
+
+  // Whether a `break` or `continue` that is under way is for the loop
+  // called `label`: the innermost loop takes one without a name.
+  let .forLoop(label:Bytes?):Bool {
+    if let wanted = .label {
+      if let mine = label { return mine == wanted }
+      return false
+    }
+    true
+  }
+
+  // The value of `e`. After any part of it, a jump under way means the
+  // rest is not evaluated. Each kind of expression has a function of its
+  // own, so that this one, which every level of nesting goes through, takes
+  // little of the stack.
+  let .eval(e:ast.Expr, f:Frame):Value {
+    .depth += 1
+    if .depth > maxDepth { raise('expressions or calls nest too deeply') }
+    let v = match e.node {
+      .intExpr(text) => Value.int(literal(text)),
+      .boolExpr(value) => .bool(value),
+      .floatExpr(bits, bits32) => .floatLiteral(e, f, bits, bits32),
+      // A new one each time, as a literal is in a compiled program.
+      .strExpr(value) => .bytes(value.slice(0, value.count)),
+      .typeNameExpr(of) => .bytes(ast.showType(ast.subst(of, f.env))),
+      .varExpr(
+        local: local,
+        function: function,
+        targs: targs,
+        global: glob,
+      ) => .variable(f, local, function, targs, glob),
+      .callExpr(callee, args, direct, targs, _, _) => {
+        .called(e, f, callee, args, direct, targs)
+      }
+      .calleeExpr => f.callee,
+      .lambdaExpr(
+        params: params,
+        body: body,
+        captures: captures,
+        nameLocal: nameLocal,
+      ) => .lambda(f, params, body, captures, nameLocal),
+      .ctorExpr(args: args, adt: adt, ctor: ctor, conv: conv) => {
+        .made(e, f, args, adt, ctor, conv)
+      }
+      .recordExpr(fields: inits, adt: adt) => .recordLiteral(f, inits, adt),
+      .fieldExpr(
+        e: inner,
+        name: name,
+        function: function,
+        targs: targs,
+        global: glob,
+      ) => .field(f, inner, name, function, targs, glob),
+      .arrayExpr(elems) => .arrayLiteral(f, elems),
+      .mapExpr(entries) => .mapLiteral(e, f, entries),
+      .indexExpr(inner, i) => .index(f, inner, i),
+      .unaryExpr(op, inner) => .unary(e, f, op, inner),
+      .binaryExpr(op, l, r) => .binary(e, f, op, l, r),
+      .ifExpr(cond, then, otherwise) => .choose(f, cond, then, otherwise),
+      .matchExpr(scrut, arms, _) => .matching(f, scrut, arms),
+      .blockExpr(stmts, tail) => .block(f, stmts, tail),
+      .whileExpr(cond, body, label) => .loop(f, cond, body, label),
+      .breakExpr(label) => .jumping(breaking, label),
+      .continueExpr(label) => .jumping(continuing, label),
+      .returnExpr(value) => .returning(f, value),
+      .assignExpr(target, value) => .assign(f, target, value),
+      _ => bad('a node that the checker leaves'),
+    }
+    .depth -= 1
+    v
+  }
+
+  let .floatLiteral(e:ast.Expr, f:Frame, bits:Bytes, bits32:Bytes):Value {
+    if ast.kind(.typeOf(e, f)) == 'float32' {
+      return .float32(float32Bits(literal(bits32)))
+    }
+    .float(floatFromBits(literal(bits)))
+  }
+
+  let .variable(
+    f:Frame,
+    local:Bytes?,
+    function:Bytes?,
+    targs:[ast.Type],
+    glob:Bytes?,
+  ):Value {
+    if let g = glob { return .global(g) }
+    if let name = function {
+      return .function(Fn { name: name, targs: ast.substAll(targs, f.env) })
+    }
+    .local(local ?? bad('a local'), f)
+  }
+
+  // The values of `args`, in order; empty if a jump cuts them short.
+  let .all(args:[ast.Expr], f:Frame):[Value] {
+    let given:[Value] = []
+    for a in args {
+      let v = .eval(a, f)
+      if .jump != goOn { return [] }
+      given.push(v)
+    }
+    given
+  }
+
+  let .called(
+    e:ast.Expr,
+    f:Frame,
+    callee:ast.Expr,
+    args:[ast.Expr],
+    direct:Bytes?,
+    targs:[ast.Type],
+  ):Value {
+    let given = .all(args, f)
+    if .jump != goOn { return .unit }
+    if let d = direct { return .direct(e, f, d, args, given, targs) }
+    let fv = .eval(callee, f)
+    if .jump != goOn { return .unit }
+    .callValue(fv, given)
+  }
+
+  let .lambda(
+    f:Frame,
+    params:[ast.LambdaParam],
+    body:ast.Expr,
+    captures:[ast.Capture],
+    nameLocal:Bytes,
+  ):Value {
+    let captured:[Bytes:Value] = [:]
+    for c in captures { captured[c.local] = .local(c.local, f) }
+    .function(Fn {
+      params: params,
+      body: .some(body),
+      env: f.env,
+      captured: captured,
+      named: nameLocal,
+    })
+  }
+
+  // A choice of a union, or a number conversion such as `F64(n)`.
+  let .made(
+    e:ast.Expr,
+    f:Frame,
+    args:[ast.Expr],
+    adt:Bytes,
+    ctor:Bytes,
+    conv:Bytes,
+  ):Value {
+    let given = .all(args, f)
+    if .jump != goOn { return .unit }
+    if conv == 'Float64' || conv == 'Float32' {
+      return .toFloat(e, f, conv, args, given)
+    }
+    if conv != '' {
+      return .toInt(.typeOf(e, f), .typeOf(args[0], f), given[0])
+    }
+    .choice(adt, ctor, given)
+  }
+
+  let .recordLiteral(f:Frame, inits:[ast.FieldInit], adt:Bytes):Value {
+    let info = .info.adts[adt] ?? bad('the struct ' ++ adt)
+    let made:[Bytes:Value] = [:]
+    for i in inits {
+      let v = .eval(i.value, f)
+      if .jump != goOn { return .unit }
+      made[i.name] = v
+    }
+    let fields:[Value] = []
+    for d in info.fields { fields.push(made[d.name] ?? .unit) }
+    .record(adt, fields)
+  }
+
+  let .field(
+    f:Frame,
+    inner:ast.Expr,
+    name:Bytes,
+    function:Bytes?,
+    targs:[ast.Type],
+    glob:Bytes?,
+  ):Value {
+    if let g = glob { return .global(g) }
+    if let named = function {
+      return .function(Fn { name: named, targs: ast.substAll(targs, f.env) })
+    }
+    let v = .eval(inner, f)
+    if .jump != goOn { return .unit }
+    match v {
+      .record(adt, fields) => fields[.place(adt, name)],
+      _ => bad('a struct'),
+    }
+  }
+
+  let .arrayLiteral(f:Frame, elems:[ast.Expr]):Value {
+    let out = .all(elems, f)
+    if .jump != goOn { return .unit }
+    .array(out)
+  }
+
+  // As the emitter does it: an empty map, and each entry added.
+  let .mapLiteral(e:ast.Expr, f:Frame, entries:[ast.MapEntry]):Value {
+    let targs = match .typeOf(e, f) {
+      .adtTy(_, args, _) => args,
+      _ => bad('a map'),
+    }
+    var m = .call('core.mapNew', targs, [])
+    for entry in entries {
+      let k = .eval(entry.key, f)
+      if .jump != goOn { return .unit }
+      let v = .eval(entry.value, f)
+      if .jump != goOn { return .unit }
+      m = .call('core.mapWith', targs, [m, k, v])
+    }
+    m
+  }
+
+  let .index(f:Frame, inner:ast.Expr, i:ast.Expr):Value {
+    let whole = .eval(inner, f)
+    if .jump != goOn { return .unit }
+    let at = .eval(i, f)
+    if .jump != goOn { return .unit }
+    match whole {
+      .array(xs) => {
+        let n = intOf(at)
+        if n < 0 || n >= xs.count { raise('index out of range') }
+        xs[n]
+      }
+      .bytes(b) => {
+        let n = intOf(at)
+        if n < 0 || n >= b.count { raise('index out of range') }
+        .int(I64(b[n]))
+      }
+      _ => {
+        let targs = match .typeOf(inner, f) {
+          .adtTy(_, args, _) => args,
+          _ => bad('a map'),
+        }
+        .call('core.mapGet', targs, [whole, at])
+      }
+    }
+  }
+
+  let .unary(e:ast.Expr, f:Frame, op:Bytes, inner:ast.Expr):Value {
+    let v = .eval(inner, f)
+    if .jump != goOn { return .unit }
+    if op == '+' { return v }
+    if op == '!' { return .bool(!boolOf(v)) }
+    match v {
+      .float(x) => .float(-x),
+      .float32(x) => .float32(-x),
+      .int(n) => {
+        let t = .typeOf(e, f)
+        .int(wrapTo(t, if op == '-' { 0 - n } else { n ~ -1 }))
+      }
+      _ => bad('a number'),
+    }
+  }
+
+  let .choose(
+    f:Frame,
+    cond:ast.Expr,
+    then:ast.Expr,
+    otherwise:ast.Expr?,
+  ):Value {
+    let c = .eval(cond, f)
+    if .jump != goOn { return .unit }
+    if boolOf(c) { return .eval(then, f) }
+    if let other = otherwise { return .eval(other, f) }
+    .unit
+  }
+
+  let .matching(f:Frame, scrut:ast.Expr, arms:[ast.Arm]):Value {
+    let v = .eval(scrut, f)
+    if .jump != goOn { return .unit }
+    let t = .typeOf(scrut, f)
+    for arm in arms {
+      if .matches(arm.pat, v, t, f) { return .eval(arm.body, f) }
+    }
+    bad('a match that fits')
+  }
+
+  let .block(f:Frame, stmts:[ast.Stmt], tail:ast.Expr?):Value {
+    for s in stmts {
+      match s.node {
+        .letStmt(init: init, local: local) => {
+          let v = .eval(init, f)
+          if .jump != goOn { return .unit }
+          f.locals[local] = v
+        }
+        .exprStmt(inner, _) => {
+          .eval(inner, f)
+          if .jump != goOn { return .unit }
+        }
+      }
+    }
+    if let t = tail { return .eval(t, f) }
+    .unit
+  }
+
+  let .loop(f:Frame, cond:ast.Expr, body:ast.Expr, label:Bytes?):Value {
+    while true {
+      let c = .eval(cond, f)
+      if .jump != goOn { return .unit }
+      if !boolOf(c) { break }
+      .eval(body, f)
+      if .jump == breaking && .forLoop(label) {
+        .jump = goOn
+        .label = nil
+        break
+      }
+      if .jump == continuing && .forLoop(label) {
+        .jump = goOn
+        .label = nil
+        continue
+      }
+      if .jump != goOn { return .unit }
+    }
+    .unit
+  }
+
+  // `break` and `continue`.
+  let .jumping(how:I64, label:Bytes?):Value {
+    .jump = how
+    .label = label
+    .unit
+  }
+
+  let .returning(f:Frame, value:ast.Expr?):Value {
+    var v:Value = .unit
+    if let x = value {
+      v = .eval(x, f)
+      if .jump != goOn { return .unit }
+    }
+    .ret = v
+    .jump = returning
+    .unit
+  }
+
+  // A call of a function that is built in, or of a top-level one.
+  let .direct(
+    e:ast.Expr,
+    f:Frame,
+    d:Bytes,
+    args:[ast.Expr],
+    given:[Value],
+    targs:[ast.Type],
+  ):Value {
+    if d.startsWith('%') { return .builtin(e, f, d, args, given) }
+    if d == 'array' {
+      let n = intOf(given[0])
+      if n < 0 || n > 2147483647 {
+        raise('cannot make an array of ' ++ n.text())
+      }
+      let out:[Value] = []
+      for i in 0 ..< n {
+        let v = .callValue(given[1], [.int(i)])
+        out.push(v)
+      }
+      return .array(out)
+    }
+    if d == 'bytes' {
+      let out:[Byte] = []
+      for x in arrayOf(given[0]) {
+        let n = intOf(x)
+        if n < 0 || n > 255 { raise(notByte(n)) }
+        out.push(Byte(n))
+      }
+      return .bytes(bytes(out))
+    }
+    .call(d, ast.substAll(targs, f.env), given)
+  }
+
+  // What Bytes and arrays do, and the runtime.
+  let .builtin(
+    e:ast.Expr,
+    f:Frame,
+    d:Bytes,
+    args:[ast.Expr],
+    given:[Value],
+  ):Value {
+    let a = if given.count > 0 { given[0] } else { .unit }
+    if d == '%len' {
+      return match a {
+        .bytes(b) => .int(b.count),
+        .array(xs) => .int(xs.count),
+        _ => bad('Bytes or an array'),
+      }
+    }
+    if d == '%slice' {
+      let from = intOf(given[1])
+      let to = intOf(given[2])
+      let n = match a {
+        .bytes(b) => b.count,
+        .array(xs) => xs.count,
+        _ => bad('Bytes or an array'),
+      }
+      if from < 0 || to > n || from > to { raise('slice out of range') }
+      return match a {
+        .bytes(b) => .bytes(b.slice(from, to)),
+        _ => .array(arrayOf(a).slice(from, to)),
+      }
+    }
+    if d == '%push' {
+      arrayOf(a).push(given[1])
+      return .unit
+    }
+    if d == '%pop' {
+      let xs = arrayOf(a)
+      if xs.count == 0 { raise('pop from an empty array') }
+      return xs.pop()
+    }
+    if d == '%exit' { exit(intOf(a)) }
+    if d == '%floatBits' { return .int(floatBits(floatOf(a))) }
+    if d == '%floatBits32' { return .int(floatBits32(float32Of(a))) }
+    if d == '%floatFromBits' { return .float(floatFromBits(intOf(a))) }
+    if d == '%floatHex' { return .bytes(floatHex(floatOf(a))) }
+    if d == '%readFd' { return .bytes(readFd(intOf(a))) }
+    if d == '%readSome' { return .bytes(readSome(intOf(a))) }
+    if d == '%readError' { return .int(readError()) }
+    if d == '%open' { return .int(open(bytesOf(a))) }
+    if d == '%close' { return .int(close(intOf(a))) }
+    if d == '%create' { return .int(create(bytesOf(a))) }
+    if d == '%writeFd' { return .int(writeFd(intOf(a), bytesOf(given[1]))) }
+    if d == '%argCount' { return .int(argCount()) }
+    if d == '%arg' { return .bytes(arg(intOf(a))) }
+    if d == '%randomBits' { return .int(randomBits()) }
+    let size = d.slice(d.count - 2, d.count)
+    let op = d.slice(1, d.count - 2)
+    if size == '64' { return .float(math64(op, given)) }
+    if size == '32' { return .float32(math32(op, given)) }
+    bad('the built-in ' ++ d)
+  }
+
+  // A number conversion to an integer type or a byte, `t`, from one of
+  // type `from`, as the emitter does it.
+  let .toInt(t:ast.Type, from:ast.Type, v:Value):Value {
+    let fk = ast.kind(from)
+    let float = fk == 'float' || fk == 'float32'
+    var n = 0
+    var big = unsigned64(from)
+    if float {
+      big = unsigned64(t)
+      n = truncated(floatOf(v), big)
+    } else {
+      n = intOf(v)
+    }
+    if big {
+      // An unsigned 64 bits, which fit a UInt64 as they are.
+      if unsigned64(t) { return .int(n) }
+      if n < 0 || n > intRange(t).1 {
+        raise('the number does not fit in ' ++ ast.showType(t))
+      }
+      return .int(n)
+    }
+    if ast.kind(t) == 'int' { return .int(n) }
+    if unsigned64(t) {
+      if n < 0 { raise('the number does not fit in UInt64') }
+      return .int(n)
+    }
+    fits(n, t)
+    .int(n)
+  }
+
+  // `F64(x)` and `F32(x)`: of another number, of text, or of a sign, an
+  // exponent and a significand.
+  let .toFloat(
+    e:ast.Expr,
+    f:Frame,
+    conv:Bytes,
+    args:[ast.Expr],
+    given:[Value],
+  ):Value {
+    let single = conv == 'Float32'
+    let source = .typeOf(args[0], f)
+    let from = ast.kind(source)
+    if args.count == 3 || from == 'bytes' {
+      let name = if args.count == 3 { 'compose' } else { 'parse' }
+      let full = 'core.' ++ name ++ if single { '32' } else { '' }
+      let bits = intOf(.call(full, [], given))
+      if single { return .float32(float32Bits(bits)) }
+      return .float(floatFromBits(bits))
+    }
+    let v = given[0]
+    if unsigned64(source) {
+      let u = toU64(intOf(v))
+      return if single { .float32(F32(u)) } else { .float(F64(u)) }
+    }
+    if from == 'int' || from == 'sized' {
+      let n = intOf(v)
+      return if single { .float32(F32(n)) } else { .float(F64(n)) }
+    }
+    if single { .float32(F32(floatOf(v))) } else { .float(floatOf(v)) }
+  }
+
+  let .binary(
+    e:ast.Expr,
+    f:Frame,
+    op:Bytes,
+    left:ast.Expr,
+    right:ast.Expr,
+  ):Value {
+    let l = .eval(left, f)
+    if .jump != goOn { return .unit }
+    if op == '&&' {
+      if !boolOf(l) { return .bool(false) }
+      return .eval(right, f)
+    }
+    if op == '||' {
+      if boolOf(l) { return .bool(true) }
+      return .eval(right, f)
+    }
+    let r = .eval(right, f)
+    if .jump != goOn { return .unit }
+    if op == '++' {
+      return match l {
+        .bytes(a) => .bytes(a ++ bytesOf(r)),
+        _ => .array(arrayOf(l) ++ arrayOf(r)),
+      }
+    }
+    let lt = .typeOf(left, f)
+    if op == '===' || op == '!==' {
+      let same = .identical(lt, l, r)
+      return .bool(if op == '===' { same } else { !same })
+    }
+    let k = ast.kind(lt)
+    let equality = op == '==' || op == '!='
+    let ordering = op == '>' || op == '<' || op == '<=' || op == '>='
+    let simple = wide(lt) || k == 'float' || k == 'float32' ||
+      (equality && (k == 'bool' || k == 'bytes'))
+    if (equality || ordering) && !simple {
+      // Not a comparison the machine makes: the type's own extension.
+      let name = if equality {
+        'core.Equatable::equals'
+      } else if op == '<' {
+        'core.Comparable::less'
+      } else if op == '>' {
+        'core.gt'
+      } else if op == '<=' {
+        'core.le'
+      } else {
+        'core.ge'
+      }
+      let answer = boolOf(.call(name, [lt], [l, r]))
+      return .bool(if op == '!=' { !answer } else { answer })
+    }
+    match l {
+      .int(a) => intBinary(op, lt, a, intOf(r)),
+      .float(a) => floatBinary(op, a, floatOf(r)),
+      .float32(a) => float32Binary(op, a, float32Of(r)),
+      .bool(a) => .bool((a == boolOf(r)) == (op == '==')),
+      .bytes(a) => .bool((a == bytesOf(r)) == (op == '==')),
+      _ => bad('operands of ' ++ op),
+    }
+  }
+
+  // `===`: the same number, or the same object.
+  let .identical(t:ast.Type, l:Value, r:Value):Bool {
+    match l {
+      .int(a) => a == intOf(r),
+      .bool(a) => a == boolOf(r),
+      .unit => true,
+      // The same bits, or both nan, whatever a nan's bits are.
+      .float(a) => {
+        let b = floatOf(r)
+        floatBits(a) == floatBits(b) || (a != a && b != b)
+      }
+      .float32(a) => {
+        let b = float32Of(r)
+        floatBits32(a) == floatBits32(b) || (a != a && b != b)
+      }
+      .bytes(a) => a === bytesOf(r),
+      .array(a) => a === arrayOf(r),
+      .record(_, a) => a === fieldsOf(r),
+      // A choice without fields is new every time, and any two are the
+      // same nonetheless.
+      .choice(_, name, a) => match r {
+        .choice(_, other, b) => a === b || (name == other && a.count == 0),
+        _ => false,
+      },
+      .function(a) => match r {
+        .function(b) => a === b,
+        _ => false,
+      },
+      _ => false,
+    }
+  }
+
+  let .assign(f:Frame, target:ast.Expr, value:ast.Expr):Value {
+    match target.node {
+      .indexExpr(inner, i) => {
+        let whole = .eval(inner, f)
+        if .jump != goOn { return .unit }
+        let at = .eval(i, f)
+        if .jump != goOn { return .unit }
+        let v = .eval(value, f)
+        if .jump != goOn { return .unit }
+        match whole {
+          .array(xs) => {
+            let n = intOf(at)
+            if n < 0 || n >= xs.count { raise('index out of range') }
+            xs[n] = v
+          }
+          .bytes(b) => {
+            let n = intOf(at)
+            if n < 0 || n >= b.count { raise('index out of range') }
+            let x = intOf(v)
+            if x < 0 || x > 255 { raise(notByte(x)) }
+            b[n] = Byte(x)
+          }
+          _ => {
+            let targs = match .typeOf(inner, f) {
+              .adtTy(_, args, _) => args,
+              _ => bad('a map'),
+            }
+            .call('core.mapSet', targs, [whole, at, v])
+          }
+        }
+      }
+      .varExpr(local: local, global: glob) => {
+        let v = .eval(value, f)
+        if .jump != goOn { return .unit }
+        if let g = glob {
+          .globals[g] = v
+        } else {
+          f.locals[local ?? bad('a local')] = v
+        }
+      }
+      .fieldExpr(e: inner, name: name, global: glob) => {
+        if let g = glob {
+          let v = .eval(value, f)
+          if .jump != goOn { return .unit }
+          .globals[g] = v
+          return .unit
+        }
+        let whole = .eval(inner, f)
+        if .jump != goOn { return .unit }
+        let v = .eval(value, f)
+        if .jump != goOn { return .unit }
+        match whole {
+          .record(adt, fields) => { fields[.place(adt, name)] = v }
+          _ => wrong('a struct'),
+        }
+      }
+      _ => wrong('something to assign to'),
+    }
+    .unit
+  }
+
+  // Whether `v`, of type `t`, fits the pattern `p`, whose names are then
+  // bound in `f`.
+  let .matches(p:ast.Pattern, v:Value, t:ast.Type, f:Frame):Bool {
+    match p.node {
+      .wildPat => true,
+      .bindPat(_, local) => {
+        f.locals[local] = v
+        true
+      }
+      .intPat(text) => intOf(v) == literal(text),
+      .rangePat(lo, hi, closed) => {
+        let n = intOf(v)
+        let less = { (a:I64, b:I64):Bool in
+          if unsigned64(t) { below(a, b) } else { a < b }
+        }
+        if let a = lo {
+          if less(n, literal(a)) { return false }
+        }
+        if let b = hi {
+          let end = literal(b)
+          if closed { return !less(end, n) }
+          return less(n, end)
+        }
+        true
+      }
+      .boolPat(value) => boolOf(v) == value,
+      .tuplePat(args) => {
+        let fields = fieldsOf(v)
+        let types = .fieldTypes(t)
+        for i in 0 ..< args.count {
+          if !.matches(args[i], fields[i], types[i], f) { return false }
+        }
+        true
+      }
+      .ctorPat(args: args, ctor: ctor) => {
+        match v {
+          .choice(_, name, fields) => {
+            if name != ctor { return false }
+            if args.count == 0 { return true }
+            let types = .ctorTypes(t, ctor)
+            for i in 0 ..< args.count {
+              if !.matches(args[i], fields[i], types[i], f) { return false }
+            }
+            true
+          }
+          _ => bad('a union'),
+        }
+      }
+    }
+  }
+
+  // The types of the fields of the struct type `t`, in order.
+  let .fieldTypes(t:ast.Type):[ast.Type] {
+    match t {
+      .adtTy(name, args, _) => {
+        let adt = .info.adts[name] ?? bad('the struct ' ++ name)
+        let env = ast.bind(adt.params, args)
+        let out:[ast.Type] = []
+        for d in adt.fields { out.push(ast.subst(d.ty, env)) }
+        out
+      }
+      _ => bad('a struct type'),
+    }
+  }
+
+  // The types of the fields of the choice `ctor` of the union type `t`.
+  let .ctorTypes(t:ast.Type, ctor:Bytes):[ast.Type] {
+    match t {
+      .adtTy(name, args, _) => {
+        let adt = .info.adts[name] ?? bad('the union ' ++ name)
+        let c = .info.ctors[ctor] ?? bad('the choice ' ++ ctor)
+        ast.substAll(c.fields, ast.bind(adt.params, args))
+      }
+      _ => bad('a union type'),
+    }
+  }
+}
+
+// Arithmetic and comparison of two integers of type `t`.
+let intBinary(op:Bytes, t:ast.Type, a:I64, b:I64):Value {
+  var bits = 64
+  var signed = true
+  match t {
+    .sizedTy(size, sign) => {
+      bits = size
+      signed = sign
+    }
+    .byteTy => {
+      bits = 8
+      signed = false
+    }
+    _ => {}
+  }
+  let wordy = bits == 64 && !signed
+  if op == '==' { return .bool(a == b) }
+  if op == '!=' { return .bool(a != b) }
+  if op == '<' { return .bool(if wordy { below(a, b) } else { a < b }) }
+  if op == '>' { return .bool(if wordy { below(b, a) } else { a > b }) }
+  if op == '<=' { return .bool(if wordy { !below(b, a) } else { a <= b }) }
+  if op == '>=' { return .bool(if wordy { !below(a, b) } else { a >= b }) }
+  if op == '+' { return .int(wrapTo(t, a + b)) }
+  if op == '-' { return .int(wrapTo(t, a - b)) }
+  if op == '*' { return .int(wrapTo(t, a * b)) }
+  if op == '&' { return .int(a & b) }
+  if op == '|' { return .int(a | b) }
+  if op == '~' { return .int(a ~ b) }
+  // A shift is by the amount modulo the number of bits.
+  let by = if bits < 64 { b & (bits - 1) } else { b & 63 }
+  if op == '<<' { return .int(wrapTo(t, a << by)) }
+  if op == '>>' { return .int(if wordy { shiftRight(a, by) } else { a >> by }) }
+  if b == 0 { raise('division by zero') }
+  if wordy {
+    let q = toU64(a)
+    let d = toU64(b)
+    return .int(fromU64(if op == '/' { q / d } else { q % d }))
+  }
+  if op == '/' {
+    if a == intLeast && b == -1 { raise('integer overflow') }
+    return .int(wrapTo(t, a / b))
+  }
+  if a == intLeast && b == -1 { return .int(0) }
+  .int(a % b)
+}
+
+let floatBinary(op:Bytes, a:F64, b:F64):Value {
+  if op == '+' { return .float(a + b) }
+  if op == '-' { return .float(a - b) }
+  if op == '*' { return .float(a * b) }
+  if op == '/' { return .float(a / b) }
+  if op == '<' { return .bool(a < b) }
+  if op == '>' { return .bool(a > b) }
+  if op == '<=' { return .bool(a <= b) }
+  if op == '>=' { return .bool(a >= b) }
+  if op == '==' { return .bool(a == b) }
+  if op == '!=' { return .bool(a != b) }
+  bad('a float operator, not ' ++ op)
+}
+
+let float32Binary(op:Bytes, a:F32, b:F32):Value {
+  if op == '+' { return .float32(a + b) }
+  if op == '-' { return .float32(a - b) }
+  if op == '*' { return .float32(a * b) }
+  if op == '/' { return .float32(a / b) }
+  if op == '<' { return .bool(a < b) }
+  if op == '>' { return .bool(a > b) }
+  if op == '<=' { return .bool(a <= b) }
+  if op == '>=' { return .bool(a >= b) }
+  if op == '==' { return .bool(a == b) }
+  if op == '!=' { return .bool(a != b) }
+  bad('a float operator, not ' ++ op)
+}
+
+// The instructions WebAssembly has for a float, which core.tsugi calls as
+// `sqrt64`, `min32` and so on.
+let math64(op:Bytes, given:[Value]):F64 {
+  let x = floatOf(given[0])
+  if op == 'sqrt' { return sqrt64(x) }
+  if op == 'abs' { return abs64(x) }
+  if op == 'ceil' { return ceil64(x) }
+  if op == 'floor' { return floor64(x) }
+  if op == 'trunc' { return trunc64(x) }
+  if op == 'nearest' { return nearest64(x) }
+  let y = floatOf(given[1])
+  if op == 'min' { return min64(x, y) }
+  if op == 'max' { return max64(x, y) }
+  if op == 'copysign' { return copysign64(x, y) }
+  bad('the instruction ' ++ op)
+}
+
+let math32(op:Bytes, given:[Value]):F32 {
+  let x = float32Of(given[0])
+  if op == 'sqrt' { return sqrt32(x) }
+  if op == 'abs' { return abs32(x) }
+  if op == 'ceil' { return ceil32(x) }
+  if op == 'floor' { return floor32(x) }
+  if op == 'trunc' { return trunc32(x) }
+  if op == 'nearest' { return nearest32(x) }
+  let y = float32Of(given[1])
+  if op == 'min' { return min32(x, y) }
+  if op == 'max' { return max32(x, y) }
+  if op == 'copysign' { return copysign32(x, y) }
+  bad('the instruction ' ++ op)
+}

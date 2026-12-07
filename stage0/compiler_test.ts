@@ -17,7 +17,7 @@ import {
   run,
 } from "./compile.ts";
 import { dump, dumpInfo } from "./dump.ts";
-import { corelibTsugi, runtimeTsugi } from "./embed.ts";
+import { corelibTsugi, libraryTsugi, runtimeTsugi } from "./embed.ts";
 import { lex, type TokKind } from "./lexer.ts";
 import { parse } from "./parser.ts";
 
@@ -249,6 +249,7 @@ Deno.test("compiler: the embedded files are up to date", () => {
     const [name, text] of [
       ["runtime.tsugi", runtimeTsugi()],
       ["corelib.tsugi", corelibTsugi()],
+      ["library.tsugi", libraryTsugi()],
     ]
   ) {
     if (read("compiler/" + name) !== text) {

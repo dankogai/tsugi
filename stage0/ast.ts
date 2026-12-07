@@ -9,7 +9,9 @@ export type Pos = { line: number; col: number; file?: string };
 // One source file. Its top-level names are known everywhere by their full
 // name, `module.name`; the file being compiled is the module "" and its
 // names stay bare.
-export type Module = { name: string; imports: string[] };
+// `library`: one of the eval library's, whose modules have hidden names:
+// what it writes as `use ast` is the module `eval%ast`.
+export type Module = { name: string; imports: string[]; library?: boolean };
 
 export function qualify(mod: string, name: string): string {
   return mod === "" ? name : mod + "." + name;

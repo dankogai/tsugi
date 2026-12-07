@@ -81,9 +81,14 @@ function blockLike(e: Expr): boolean {
 
 // `modName` is "" for the file being compiled and the import name for any
 // other; it prefixes the full name of everything the file declares.
-export function parse(toks: Tok[], modName: string): Program {
+export function parse(
+  toks: Tok[],
+  modName: string,
+  library = false,
+): Program {
   let i = 0;
   const mod: Module = { name: modName, imports: [] };
+  if (library) mod.library = true;
 
   // At `module.Name`: a lower-case name, a dot, an upper-case name; or at
   // `STD::Name`, a name of the standard library.

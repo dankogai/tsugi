@@ -371,6 +371,8 @@ struct Emitter {
   .funcRefs:[Bytes] = [],
   .helpers:[Bytes:Bytes] = [:],
   .strings:[Bytes:Str] = [:],
+  // Whether anything raises or catches, which needs the tag `$%fail`.
+  .raises:Bool = false,
 }
 
 extend Emitter {
@@ -880,9 +882,9 @@ extend Code {
         local: local,
         function: function,
         targs: targs,
-        global: global,
+        global: glob,
       ) => {
-        if let g = global { return globalGet(g, ty) }
+        if let g = glob { return globalGet(g, ty) }
         if let f = function {
           return .em.fnValue(f, ast.substAll(targs, .w.env), e.pos)
         }
@@ -912,9 +914,9 @@ extend Code {
         name: name,
         function: function,
         targs: targs,
-        global: global,
+        global: glob,
       ) => {
-        if let g = global { return globalGet(g, ty) }
+        if let g = glob { return globalGet(g, ty) }
         if let f = function {
           return .em.fnValue(f, ast.substAll(targs, .w.env), e.pos)
         }
@@ -1084,6 +1086,23 @@ extend Code {
     if d == '%floatBits' { return '(i64.reinterpret_f64' ++ given ++ ')' }
     if d == '%floatFromBits' {
       return '(f64.reinterpret_i64' ++ given ++ ')'
+    }
+    if d == '%raise' {
+      .em.raises = true
+      return '(throw $%fail' ++ given ++ ')'
+    }
+    if d == '%catching' {
+      // '' if the closure finishes, or what it raised.
+      .em.raises = true
+      let fnTy = .typeOf(args[0])
+      let fnType = .em.heapType(fnTy)
+      let clo = .temp(fnTy)
+      let caught = .label('caught')
+      return '(block ' ++ caught ++ ' (result (ref $Bytes)) (try_table' ++
+        ' (catch $%fail ' ++ caught ++ ') (call_ref ' ++ fnType ++
+        '.code (ref.as_non_null (local.tee ' ++ clo ++ given ++ '))' ++
+        ' (struct.get ' ++ fnType ++ ' 0 ' ++ localGet(clo, fnTy) ++ ')))' ++
+        ' (array.new_fixed $Bytes 0))'
     }
     if d == '%exit' {
       // Nothing follows; saying so lets it stand where a value is due.
@@ -1353,14 +1372,14 @@ extend Code {
         '(call ' ++ f ++ ' ' ++ whole ++ ' ' ++ at ++ ' ' ++ .value(value) ++
           ')'
       }
-      .varExpr(local: local, global: global) => {
-        if let g = global {
+      .varExpr(local: local, global: glob) => {
+        if let g = glob {
           return '(global.set $' ++ g ++ ' ' ++ .value(value) ++ ')'
         }
         '(local.set $' ++ ast.sure(local) ++ ' ' ++ .value(value) ++ ')'
       }
-      .fieldExpr(e: inner, name: name, global: global) => {
-        if let g = global {
+      .fieldExpr(e: inner, name: name, global: glob) => {
+        if let g = glob {
           return '(global.set $' ++ g ++ ' ' ++ .value(value) ++ ')'
         }
         let t = .typeOf(inner)
@@ -1627,6 +1646,8 @@ let emit(program:ast.Program, info:check.Info):Bytes {
 
   let parts:[Bytes] = []
   for g in globals { parts.push(g) }
+  // The tag that `raise` throws, if anything does.
+  if em.raises { parts.push('  (tag $%fail (param (ref $Bytes)))') }
   for s in em.strings.values() {
     parts.push('  (data ' ++ s.id ++ ' "' ++ s.data ++ '")')
   }

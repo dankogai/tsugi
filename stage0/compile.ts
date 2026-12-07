@@ -2,7 +2,7 @@ import { compile as assemble, print } from "watr";
 import { CompileError, fail, type Program } from "./ast.ts";
 import { check } from "./check.ts";
 import { emit } from "./emit.ts";
-import { lex } from "./lexer.ts";
+import { lex, type Tok } from "./lexer.ts";
 import { parse } from "./parser.ts";
 
 // core.tsugi sits next to the compiler and is part of every program.
@@ -12,6 +12,47 @@ function coreSource(): string {
     core = Deno.readTextFileSync(new URL("./core.tsugi", import.meta.url));
   }
   return core;
+}
+
+// The eval library: the compiler's own lexer, parser and checker, and an
+// interpreter, in ../compiler. Its modules have hidden names, `eval%ast` for
+// `ast`, so that they meet none of a program's own; `world.tsugi` is more
+// of `core`, with `World`, `Value`, `eval` and `global`. A program has it
+// when one of its files names one of the last three.
+const LIBRARY = ["ast", "lexer", "parser", "check", "interp", "corelib"];
+
+function librarySource(name: string): string {
+  return Deno.readTextFileSync(
+    new URL("../compiler/" + name + ".tsugi", import.meta.url),
+  );
+}
+
+// Text as a literal holds it: a character for each byte of its UTF-8.
+function byteString(text: string): string {
+  let out = "";
+  for (const b of new TextEncoder().encode(text)) {
+    out += String.fromCharCode(b);
+  }
+  return out;
+}
+
+// Whether a file names what the eval library has: `World`, `eval` or
+// `global`, where it is not a field or a method (after a dot), a label or a
+// parameter (before a colon), a variable being declared, or something the
+// file declares itself.
+function wantsLibrary(toks: Tok[], parsed: Program): boolean {
+  const own = [
+    ...parsed.types.map((d) => d.short),
+    ...parsed.fns.map((d) => d.short),
+    ...parsed.globals.map((d) => d.short),
+  ];
+  return toks.some((t, i) =>
+    (t.k === "upper" ? t.text === "World" : t.k === "lower" &&
+      (t.text === "eval" || t.text === "global")) &&
+    !own.includes(t.text) &&
+    (i === 0 || ![".", "let", "var"].includes(toks[i - 1].text)) &&
+    toks[i + 1]?.text !== ":"
+  );
 }
 
 // How the compiler gets at source files; undefined means there is none.
@@ -32,9 +73,15 @@ export function load(path: string, read: Read): Program {
     imports: [],
   };
   const loaded: string[] = [];
+  let library = false;
 
-  function add(file: string, mod: string, src: string) {
-    const parsed = parse(lex(src, file), mod);
+  // `hidden`: a file of the eval library, whose modules are its own.
+  function add(file: string, mod: string, src: string, hidden = false) {
+    const toks = lex(src, file);
+    const parsed = parse(toks, mod, hidden);
+    if (!hidden && mod !== "core" && wantsLibrary(toks, parsed)) {
+      library = true;
+    }
     program.types.push(...parsed.types);
     program.aliases.push(...parsed.aliases);
     program.fns.push(...parsed.fns);
@@ -46,6 +93,29 @@ export function load(path: string, read: Read): Program {
       }
       if (imp.name === root) {
         fail(imp.pos, "cannot use `" + root + "`: it is the main file");
+      }
+      if (hidden) {
+        const name = "eval%" + imp.name;
+        if (loaded.includes(name)) continue;
+        loaded.push(name);
+        if (!LIBRARY.includes(imp.name)) {
+          fail(imp.pos, "the eval library has no `" + imp.name + "`");
+        }
+        if (imp.name === "corelib") {
+          // The source of core, which the library parses: a module of one
+          // literal, made here rather than read.
+          program.globals.push({
+            name: name + ".source",
+            short: "source",
+            mod: { name, imports: [], library: true },
+            pos: imp.pos,
+            init: { k: "str", value: byteString(coreSource()), pos: imp.pos },
+            mut: false,
+          });
+          continue;
+        }
+        add(imp.name + ".tsugi", name, librarySource(imp.name), true);
+        continue;
       }
       if (loaded.includes(imp.name)) continue;
       loaded.push(imp.name);
@@ -69,6 +139,7 @@ export function load(path: string, read: Read): Program {
   const mine = program.globals;
   program.globals = [];
   add("core.tsugi", "core", coreSource());
+  if (library) add("world.tsugi", "core", librarySource("world"), true);
   // core's come before everyone else's.
   program.globals.push(...mine);
   return program;

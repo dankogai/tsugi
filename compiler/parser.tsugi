@@ -2385,11 +2385,16 @@ let isBlock(e:ast.Expr):Bool {
 // The syntax tree of a file's tokens. `modName` is "" for the file being
 // compiled and the import name for any other; it begins the full name of
 // everything the file declares.
-let parse(toks:[lexer.Tok], modName:Bytes):ast.Program {
+// `library`: a file of the eval library, whose modules are its own.
+let parse(
+  toks:[lexer.Tok],
+  modName:Bytes,
+  library:Bool = false,
+):ast.Program {
   let parser = Parser {
     toks: toks,
     modName: modName,
-    mod: ast.Module { name: modName },
+    mod: ast.Module { name: modName, library: library },
     program: ast.Program(),
   }
   parser.run()

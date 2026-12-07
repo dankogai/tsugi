@@ -1,0 +1,57 @@
+// eval and World: tsugi evaluated while the program runs. The source is a
+// String; stage0 reads no String literals, so it is made of Bytes here.
+
+let show(w:World, src:Bytes) {
+  say(src ++ ' => ' ++ w.eval(String(src)).text())
+}
+
+let w = World()
+
+// A value of any type, and declarations that stay for the next piece.
+show(w, '42.0 + 0.195')
+show(w, 'let x = 40')
+show(w, 'x + 2')
+show(w, 'let sq(n:I64):I64 { n * n }')
+show(w, 'sq(x)')
+show(w, 'var total = 0')
+show(w, 'for i in 1 ...10 { total += i }')
+show(w, 'total')
+show(w, 'struct Point { .x:I64, .y:I64 }')
+show(w, 'Point { x: 1, y: 2 }')
+show(w, 'enum Color { .red, .green }')
+show(w, 'Color.green')
+show(w, '[1, 2, 3].map { $0 * $0 }')
+show(w, '(1, true)')
+show(w, 'Option.some(U8(255) + U8(1))')
+show(w, '[3: 4, 1: 2]')
+show(w, 'Set([2, 1, 2])')
+show(w, 'F32(1.5) * F32(2.0)')
+show(w, 'Int64.name')
+show(w, '"stra\xc3\x9fe".upper()')
+
+// What it prints, it prints; what it ends in is Unit.
+show(w, 'say(sq(12))')
+show(w, 'let unused = 1')
+
+// Errors: what the compiler would say, and what would trap.
+show(w, 'nope')
+show(w, 'let half(n:I64):I64 { n / 2.0 }')
+show(w, 'let half(n:I64):I64 { n / 2 }')
+show(w, 'half(9)')
+show(w, '[1, 2][2]')
+show(w, '1 / (x - 40)')
+show(w, 'I8(200)')
+show(w, 'use somewhere')
+
+// Each World is a program of its own.
+let other = World()
+show(other, 'x')
+
+// `eval` is `global.eval`.
+say(eval(String('let g = 21')))
+say(global.eval(String('g * 2')))
+say(eval(String('g')) == .ok(.int(21)))
+match eval(String('[1.5, 2.5]')) {
+  .ok(.array(xs)) => say(xs.count),
+  _ => say('?'),
+}

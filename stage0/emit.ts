@@ -189,6 +189,7 @@ export function emit(program: Program, info: Info): string {
   const wrappers = new Map<string, string>();
   // Every function named by a ref.func; wasm wants them declared.
   const funcRefs: string[] = [];
+  let raises = false;
 
   // The wasm name of function `name` at type arguments `targs`.
   function fnRef(name: string, targs: Type[], pos: Pos): string {
@@ -696,6 +697,23 @@ export function emit(program: Program, info: Info): string {
           }
           if (e.direct === "%floatFromBits") {
             return "(f64.reinterpret_i64" + args + ")";
+          }
+          if (e.direct === "%raise") {
+            raises = true;
+            return "(throw $%fail" + args + ")";
+          }
+          if (e.direct === "%catching") {
+            // '' if the closure finishes, or what it raised.
+            raises = true;
+            const fnTy = typeOf(e.args[0]);
+            const fnType = heapType(fnTy);
+            const clo = temp(fnTy);
+            const caught = label("caught");
+            return "(block " + caught + " (result (ref $Bytes)) (try_table" +
+              " (catch $%fail " + caught + ") (call_ref " + fnType +
+              ".code (ref.as_non_null (local.tee " + clo + args + "))" +
+              " (struct.get " + fnType + " 0 " + get(clo, fnTy) + ")))" +
+              " (array.new_fixed $Bytes 0))";
           }
           if (e.direct === "%exit") {
             // Nothing follows; saying so lets it stand where a value is due.
@@ -1251,6 +1269,8 @@ export function emit(program: Program, info: Info): string {
   const data = [...strings.values()].map((s) =>
     "  (data " + s.id + ' "' + s.data + '")'
   );
+  // The tag that `raise` throws, if anything does.
+  const tag = raises ? ["  (tag $%fail (param (ref $Bytes)))"] : [];
   const elem = funcRefs.length === 0
     ? []
     : ["  (elem declare func " + funcRefs.join(" ") + ")"];
@@ -1262,6 +1282,7 @@ export function emit(program: Program, info: Info): string {
   return "(module" + RUNTIME_TYPES + rec + RUNTIME_FUNCS + "\n" +
     [
       ...globals,
+      ...tag,
       ...data,
       ...elem,
       ...fns,

@@ -174,9 +174,9 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
     .typeNameExpr(of) => {
       head(e, depth, label, 'typename', ' ' ++ ast.showType(of))
     }
-    .varExpr(name, local, function, targs, global) => {
+    .varExpr(name, local, function, targs, glob) => {
       head(e, depth, label, 'var', ' ' ++ name ++ note('local', local) ++
-        note('fn', function) ++ typeArgs(targs) ++ note('global', global))
+        note('fn', function) ++ typeArgs(targs) ++ note('global', glob))
     }
     .callExpr(callee, args, direct, targs, _, _) => {
       head(e, depth, label, 'call', note('direct', direct) ++ typeArgs(targs))
@@ -218,9 +218,9 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
         expr(f.value, d + 1, '')
       }
     }
-    .fieldExpr(inner, name, namePos, function, targs, global, _) => {
+    .fieldExpr(inner, name, namePos, function, targs, glob, _) => {
       head(e, depth, label, 'field', ' ' ++ name ++ ' ' ++ at(namePos) ++
-        note('fn', function) ++ typeArgs(targs) ++ note('global', global))
+        note('fn', function) ++ typeArgs(targs) ++ note('global', glob))
       expr(inner, d, '')
     }
     .staticExpr(tyName, mod, name, namePos) => {

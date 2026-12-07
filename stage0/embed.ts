@@ -1,10 +1,12 @@
-// Writes the two files of ../compiler that hold text the compiler carries
+// Writes the three files of ../compiler that hold text the compiler carries
 // inside itself, as tsugi literals, line for line:
 //
 //   runtime.tsugi  the runtime prelude, the WAT of runtime.ts
 //   corelib.tsugi  the source of core.tsugi
+//   library.tsugi  the sources of the eval library
 //
-// Run it with `deno task embed` after changing runtime.ts or core.tsugi.
+// Run it with `deno task embed` after changing runtime.ts, core.tsugi or a
+// file of the eval library.
 
 import { RUNTIME_FUNCS, RUNTIME_TYPES } from "./runtime.ts";
 
@@ -64,6 +66,27 @@ export function corelibTsugi(): string {
     lines("source", core);
 }
 
+// The sources of the eval library, which the compiler hands a program that
+// uses it: its own front end, the interpreter and more of core.
+const LIBRARY = ["ast", "lexer", "parser", "check", "interp", "world"];
+
+export function libraryTsugi(): string {
+  const read = (name: string) =>
+    Deno.readTextFileSync(
+      new URL("../compiler/" + name + ".tsugi", import.meta.url),
+    );
+  return "// The sources of the eval library, by module.\n" +
+    "//\n" +
+    "// This file is made from the files of the same names by `deno task\n" +
+    "// embed`. Change them there.\n\n" +
+    LIBRARY.map((name) => lines(name + "Source", read(name))).join("\n") +
+    "\nlet source(name:Bytes):Bytes {\n" +
+    LIBRARY.map((name) =>
+      "  if name == '" + name + "' { return " + name + "Source }\n"
+    ).join("") +
+    "  ''\n}\n";
+}
+
 if (import.meta.main) {
   const write = (name: string, text: string) =>
     Deno.writeTextFileSync(
@@ -72,4 +95,5 @@ if (import.meta.main) {
     );
   write("runtime.tsugi", runtimeTsugi());
   write("corelib.tsugi", corelibTsugi());
+  write("library.tsugi", libraryTsugi());
 }

@@ -101,8 +101,10 @@ Some things differ by necessity:
   with a backslash at its end.
 - stage0 reads `core.tsugi` from where it is itself. A wasm module is not
   anywhere in particular, so the compiler carries the text of `core.tsugi`
-  in `corelib.tsugi`, which `embed.ts` also writes, as one literal too. A
-  test checks that both files are what `embed.ts` would write now.
+  in `corelib.tsugi`, which `embed.ts` also writes, as one literal too.
+  It writes `library.tsugi` as well, the sources of the
+  [eval library](#the-eval-library), a literal each. A test checks that
+  the three files are what `embed.ts` would write now.
 
 One file is not a translation. stage0 gives its WAT to a library, watr, to
 make a wasm module of; `assemble.tsugi` does that itself. It reads only the
@@ -187,6 +189,40 @@ A function declared in a body with `let` carries its name on its lambda.
 The checker declares that name inside the lambda, before its parameters,
 and the emitter sets the local from the closure the function was called
 through, so that closures further in capture it like any other local.
+
+### The eval library
+
+`World`, `Value`, `eval` and `global` are tsugi, in `compiler/world.tsugi`,
+and need the compiler's own lexer, parser and checker and an interpreter,
+`interp.tsugi`. A program gets them only if it asks for them.
+`wantsLibrary` looks through the tokens of every file for an identifier
+`World`, `eval` or `global` that is not after `.`, `let` or `var`, not
+before `:`, and not a name the file declares itself. If one is found,
+`world.tsugi` is added as more of module `core`, and the modules it uses
+are loaded from the compiler's sources, `library.tsugi`'s literals in the
+compiler. They are **library modules**: a module's `library` flag makes
+its full names `eval%name.x`, which no file can write, so a program's own
+`check.tsugi` and the library's never meet. Their `use corelib` is not a
+file but a global `eval%corelib.source` holding the text of `core.tsugi`.
+
+Two intrinsics, which core and library modules alone may call, carry the
+errors. `raise(why)` throws a wasm exception of the tag `$%fail`, whose
+payload is the `Bytes`; `catching(f)` calls `f` inside a `try_table` that
+catches it, and gives `''` if `f` returned, else the message. The tag is
+in the module only if one of them is used. A `World` sets `ast.failHook`
+so that a compile error raises instead of exiting, and the interpreter
+raises where compiled code would trap.
+
+The checker can be run a piece at a time: `checkMore(program, info,
+whole)` checks more declarations against the `Info` of those before. A
+World checks core once, then each source with it. Before it does, it
+notes how many keys each table of the `Info` has, and if the source does
+not check, takes the newer ones out again. The source's last statement,
+if any, becomes a hidden variable marked `result`, whose initializer
+keeps its value of whatever type. The interpreter walks the checked tree,
+dispatching a trait's function on the types it was called with as the
+emitter does, and counts how deep it is, so that recursion too deep for
+wasmtime's stack ends in an `.err` before the stack does.
 
 ## The checker
 

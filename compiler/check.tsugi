@@ -547,7 +547,7 @@ let fullName(mod:ast.Module, q:Bytes?, name:Bytes, pos:ast.Pos):Bytes {
     if !ast.has(mod.imports, m) {
       ast.fail(pos, 'unknown module `' ++ m ++ '`; add `use ' ++ m ++ '`')
     }
-    return m ++ '.' ++ name
+    return ast.moduleNamed(mod, m) ++ '.' ++ name
   }
   ast.qualify(mod.name, name)
 }
@@ -595,9 +595,16 @@ let standardFns = [
   'sqrt', 'tan', 'tanh', 'trunc',
   // And its `random`, a Float64.
   'random',
+  // The eval library's, when a program has it.
+  'eval',
 ]
 
-// What core.tsugi alone may call: functions of the hand-written runtime.
+// Top-level variables of `core` that every module can read by their bare
+// name: the eval library's `global`, when a program has it.
+let standardGlobals = ['global']
+
+// What core.tsugi and the eval library alone may call: functions of the
+// hand-written runtime.
 struct Intrinsic { .params:[ast.Type], .ret:ast.Type }
 
 let intrinsics:[Bytes:Intrinsic] = [
@@ -615,6 +622,14 @@ let intrinsics:[Bytes:Intrinsic] = [
   'argCount': Intrinsic { params: [], ret: .intTy },
   'arg': Intrinsic { params: [.intTy], ret: .bytesTy },
   'randomBits': Intrinsic { params: [], ret: .intTy },
+  // What the eval library unwinds with: `raise(why)` leaves every function
+  // up to the nearest `catching(f)`, which hands back `why`, or '' if `f`
+  // finished.
+  'raise': Intrinsic { params: [.bytesTy], ret: .unitTy },
+  'catching': Intrinsic {
+    params: [.fnTy(params: [], ret: .unitTy)],
+    ret: .bytesTy,
+  },
 ]
 
 // The instructions WebAssembly has for a float, of one operand and of two,
@@ -892,9 +907,15 @@ let resolveNamed(
 }
 
 // Declares everything the program has, then checks every function.
-let check(program:ast.Program):Info {
+let check(program:ast.Program):Info { checkMore(program, Info(), true) }
+
+// The same for more of a program, whose earlier parts `info` has: what the
+// eval library does with each piece of source. `whole` for a whole program,
+// which runs its `main`.
+let checkMore(program:ast.Program, info:Info, whole:Bool):Info {
   selfType = nil
-  let info = Info()
+  atTop = false
+  negated = false
   declareTypes(program, info)
   declareTraits(program, info)
   for f in program.fns {
@@ -963,7 +984,7 @@ let check(program:ast.Program):Info {
   }
   let inits:[ast.FnDecl] = []
   for g in program.globals {
-    let global = ast.sure(info.globals[g.name])
+    let gInfo = ast.sure(info.globals[g.name])
     let body = ast.Node.blockExpr(stmts: [], tail: .some(g.init))
     let init = ast.FnDecl {
       name: g.name ++ '%init',
@@ -977,8 +998,21 @@ let check(program:ast.Program):Info {
       takesSelf: false,
       selfTy: g.selfTy,
     }
-    let sig = FnSig { tparams: [], bounds: [], params: [], ret: global.ty }
+    let sig = FnSig { tparams: [], bounds: [], params: [], ret: gInfo.ty }
     info.fns[init.name] = sig
+    if g.result {
+      // A value of any type, Unit too.
+      init.body = g.init
+      atTop = true
+      checkFn(init, info, true)
+      atTop = false
+      gInfo.ty = zonk(gInfo.ty, g.pos)
+      sig.ret = gInfo.ty
+      g.ty = .some(gInfo.ty)
+      gInfo.ready = true
+      inits.push(init)
+      continue
+    }
     if g.stmt {
       // A statement: a function of nothing that returns nothing.
       init.body = g.init
@@ -987,23 +1021,24 @@ let check(program:ast.Program):Info {
       checkFn(init, info, false)
       atTop = false
       g.ty = .some(.unitTy)
-      global.ty = .unitTy
-      global.ready = true
+      gInfo.ty = .unitTy
+      gInfo.ready = true
       inits.push(init)
       continue
     }
     checkFn(init, info, true)
-    global.ty = zonk(global.ty, g.pos)
-    if ast.isUnit(global.ty) {
+    gInfo.ty = zonk(gInfo.ty, g.pos)
+    if ast.isUnit(gInfo.ty) {
       ast.fail(g.pos, 'cannot bind a value of type Unit')
     }
-    sig.ret = global.ty
-    g.ty = .some(global.ty)
-    global.ready = true
+    sig.ret = gInfo.ty
+    g.ty = .some(gInfo.ty)
+    gInfo.ready = true
     inits.push(init)
   }
   for f in program.fns { checkFn(f, info, false) }
   for f in inits { program.fns.push(f) }
+  if !whole { return info }
 
   // A file with statements at its top is its own program. One without
   // them runs its `main`, if it has one.
@@ -1924,6 +1959,17 @@ extend Checker {
     full
   }
 
+  // The full name of the top-level variable written as a bare `name`: this
+  // module's, or failing that one of the standard ones in `core`.
+  let .ownGlobal(name:Bytes):Bytes {
+    let full = ast.qualify(.mod.name, name)
+    if !.info.globals.has(full) && ast.has(standardGlobals, name) &&
+      .info.globals.has('core.' ++ name) {
+      return 'core.' ++ name
+    }
+    full
+  }
+
   // The module that `e` names, if it is written as one: a name that is not
   // a local and that this file uses, or `STD`, which the parser makes of
   // `STD::` and which is core.
@@ -1932,7 +1978,9 @@ extend Checker {
       .varExpr(name: name) => {
         if .isLocal(name) { return nil }
         if name == 'STD' { return .some('core') }
-        if ast.has(.mod.imports, name) { return .some(name) }
+        if ast.has(.mod.imports, name) {
+          return .some(ast.moduleNamed(.mod, name))
+        }
         nil
       }
       _ => nil,
@@ -1967,7 +2015,7 @@ extend Checker {
     var full:Bytes? = nil
     match e.node {
       .varExpr(name: name) => {
-        if !.isLocal(name) { full = .some(ast.qualify(.mod.name, name)) }
+        if !.isLocal(name) { full = .some(.ownGlobal(name)) }
       }
       .fieldExpr(e: base, name: name) => {
         if let m = .moduleOf(base) { full = .some(m ++ '.' ++ name) }
@@ -2104,7 +2152,7 @@ extend Checker {
       .varExpr(name: name) => {
         if name == 'self' && !.isLocal('self') { .noSelf(base.pos) }
         if !.isLocal(name) && !.info.fns.has(ast.qualify(.mod.name, name)) &&
-          !.info.globals.has(ast.qualify(.mod.name, name)) {
+          !.info.globals.has(.ownGlobal(name)) {
           ast.fail(base.pos, 'unknown variable or module `' ++ name ++ '`')
         }
       }
@@ -2583,9 +2631,9 @@ extend Checker {
       .staticExpr(tyName, q, name, namePos) => {
         let s = .typeMember(e.pos, tyName, q, name, namePos)
         if let g = s.global {
-          let global = .useGlobal(g, name, namePos)
+          let gInfo = .useGlobal(g, name, namePos)
           e.node = .varExpr(name: name, global: s.global)
-          return global.ty
+          return gInfo.ty
         }
         let f = ast.sure(.info.fns[ast.sure(s.function)])
         let targs = .instantiate(f, e.pos)
@@ -3177,8 +3225,11 @@ extend Checker {
       _ => {}
     }
     let called = name ?? ''
-    if called.startsWith('core.') && .mod.name == 'core' {
-      let short = called.slice(5, called.count)
+    // core, and the eval library, may call the runtime by a bare name.
+    let home = .mod.name ++ '.'
+    if called.startsWith(home) && (.mod.name == 'core' || .mod.library) &&
+      !.info.fns.has(called) {
+      let short = called.slice(home.count, called.count)
       var known = intrinsics[short]
       if !present(known) { known = mathIntrinsic(short) }
       if let intrinsic = known {
@@ -4655,15 +4706,15 @@ extend Checker {
     g:Bytes,
     value:ast.Expr,
   ) {
-    let global = .useGlobal(g, name, target.pos)
-    if !global.mut {
+    let gInfo = .useGlobal(g, name, target.pos)
+    if !gInfo.mut {
       ast.fail(
         target.pos,
         'cannot assign to `' ++ name ++ '`: declare it with `var`',
       )
     }
     target.node = .varExpr(name: name, global: .some(g))
-    .expect(value, global.ty, 'assigned value')
+    .expect(value, gInfo.ty, 'assigned value')
   }
 
   // `seen`: the names the whole pattern has bound so far.
@@ -4953,18 +5004,18 @@ extend Checker {
             )
           }
         }
-        .varExpr(name, local, function, targs, global) => {
+        .varExpr(name, local, function, targs, glob) => {
           if targs.count > 0 {
             e.node = .varExpr(
               name: name,
               local: local,
               function: function,
               targs: zonkAll(targs, e.pos),
-              global: global,
+              global: glob,
             )
           }
         }
-        .fieldExpr(base, name, namePos, function, targs, global, _) => {
+        .fieldExpr(base, name, namePos, function, targs, glob, _) => {
           if targs.count > 0 {
             e.node = .fieldExpr(
               e: base,
@@ -4972,7 +5023,7 @@ extend Checker {
               namePos: namePos,
               function: function,
               targs: zonkAll(targs, e.pos),
-              global: global,
+              global: glob,
             )
           }
         }

@@ -1,0 +1,49 @@
+// Every match of `re` in `s`: where, and what.
+let all(re:RegExp, s:String) {
+  let found:[String] = []
+  for m in re.matchAll(s) { found.push(`${m.index}:${m.text}`) }
+  say(`${re} ${found}`)
+}
+
+let main() {
+  let s = "café ne\u{301}e 🇯🇵🇺🇸 👨‍👩‍👧 ok"
+  // A unit is a character, whatever it is made of.
+  all(/./, "né🇯🇵")
+  all(/\X/, "e\u{301}👨‍👩‍👧")
+  all(/e/, "e e\u{301} é")
+  all(/é/, "e e\u{301} é")
+  all(/e\x{301}/, "e e\u{301} é")
+  all(/e\x{301}+/, "e\u{301}e\u{301}e")
+  all(/[a-z]+/, s)
+  all(/\w+/, s)
+  all(/🇯🇵|🇺🇸/, s)
+  all(/👨‍👩‍👧/, s)
+  all(/[^ ]+/, s)
+  all(/.{2}$/, s)
+  // Places count characters.
+  if let m = /ok/.exec(s) {
+    say(m.index)
+    say(m.range)
+    say(s[m.range])
+  }
+  say(/\s+/.split(s))
+  say(/(\w+)é/.replace("un café noir", with: "[$1]"))
+  // "\r\n" is one character, and ends a line.
+  all(/\R/, "a\r\nb\nc")
+  all(/^\w/m, "a\r\nb\nc")
+  all(/./, "a\r\nb")
+  all(/./s, "a\r\nb")
+  // In bytes mode a unit is a byte, of the UTF-8.
+  all(/./b, "é")
+  say(/\xc3/b.test("é"))
+  say(/\xc3/.test("é"))
+  // Bytes in Unicode mode are read as UTF-8.
+  if let m = /\X\X/.exec('ne\xcc\x81e') { say(m.text) }
+  // Case is folded for ASCII letters.
+  all(/CAFÉ/i, "café CAFÉ Café")
+  // A RegExp made at run time, of a String or of Bytes.
+  let word = "caf"
+  if let .ok(re) = RegExp(word ++ "é|ok", 'i') { all(re, s) }
+  if let .ok(re) = RegExp('n.e', "") { all(re, s) }
+  if let .err(why) = RegExp("[ü-a]") { say(why) }
+}

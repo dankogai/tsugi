@@ -1,0 +1,4 @@
+let main() {
+  let re = /(?<n>a)\k<m>/
+  say(re)
+}

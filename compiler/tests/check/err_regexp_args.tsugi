@@ -1,0 +1,3 @@
+let main() {
+  say(RegExp('a', 'i', 'x'))
+}

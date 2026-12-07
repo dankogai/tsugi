@@ -1,0 +1,38 @@
+// A RegExp literal is read where an expression begins; elsewhere `/`
+// divides.
+let half(n:I64):I64 { n / 2 }
+
+let main() {
+  let date = /(?<y>\d{4})-(?<m>\d\d)-(?<d>\d\d)/
+  say(date)
+  if let m = date.exec('due 2026-12-07.') {
+    say(m.named['y'] ?? '')
+    say(m.captures.count)
+  }
+  say(date.replaceAll('2026-12-07, 2027-01-01', with: '$<d>/$<m>/$<y>'))
+  say(/a\/b/.test('a/b'))
+  say(/[/]/.test('/'))
+  say(/[]/]+/.matchAll('a]/]b').count)
+  say(/x/ == /x/)
+  say(/x/i == /x/)
+  say(half(10) / 5)
+  let n = 12
+  say(n / 3 / 2)
+  say((n) / 4)
+  let xs = [8, 4]
+  say(xs[0] / xs[1])
+  let res = [/a/, /b/x, /c/b]
+  for r in res { print(r.switches ++ ' ') }
+  say('')
+  if /^\d+$/.test('123') { say('digits') }
+  say(match /y/.test('xyz') {
+    true => 'found',
+    false => 'not found',
+  })
+  // The same literal compiled once, however often it runs.
+  var count = 0
+  for i in 0 ..< 1000 {
+    if /7/.test(i.text()) { count += 1 }
+  }
+  say(count)
+}

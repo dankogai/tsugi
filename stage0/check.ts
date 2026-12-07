@@ -2686,6 +2686,23 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             });
             return exprInner(e, hint, drop);
           }
+          if (made === "core.RegExp") {
+            // `RegExp(source, switches)` is `source` compiled, or why it
+            // cannot be: the work of `regexpOf` in core.tsugi.
+            if (
+              e.labels !== undefined ||
+              (e.args.length !== 1 && e.args.length !== 2)
+            ) {
+              fail(e.pos, "`RegExp` takes a source, and switches if any");
+            }
+            const switches: Expr = { k: "str", pos: e.pos, value: "" };
+            Object.assign(e, {
+              k: "call",
+              callee: { k: "var", pos: e.pos, name: "core.regexpOf" },
+              args: e.args.length === 2 ? e.args : [e.args[0], switches],
+            });
+            return exprInner(e, hint, drop);
+          }
           if (
             made === "core.Set" && e.labels === undefined &&
             e.args.length === 1

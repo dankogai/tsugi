@@ -393,7 +393,8 @@ naïve
 
 - A way of keeping where a character is, so that going back there is
   free.
-- Searching, splitting, trimming, and upper and lower case.
+- Searching, splitting, trimming, and upper and lower case, but for
+  what a [`RegExp`](RegExp.md) does: `/é/.test(s)`, `/\s+/.split(s)`.
 - Normalization, and so equality that sees `é` and `e` with an accent
   as one.
 - A literal for a `Character`, and patterns that are String literals.

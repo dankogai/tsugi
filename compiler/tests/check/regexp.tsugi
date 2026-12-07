@@ -1,0 +1,186 @@
+// The pattern `p` with switches `sw`, or a message.
+let rx(p:Bytes, sw:Bytes):RegExp? {
+  match RegExp(p, sw) {
+    .ok(re) => .some(re),
+    .err(why) => {
+      say('error: ' ++ why)
+      nil
+    }
+  }
+}
+
+// Every match of `p` in `s`, with its groups.
+let all(p:Bytes, sw:Bytes, s:Bytes) {
+  if let re = rx(p, sw) {
+    let found:[Bytes] = []
+    for m in re.matchAll(s) {
+      var t = m.index.text() ++ ':' ++ m.text
+      var k = 1
+      while k < m.captures.count {
+        t = t ++ '|' ++ (m.captures[k] ?? '-')
+        k += 1
+      }
+      found.push(t)
+    }
+    say(re.text() ++ ' ' ++ ' '.join(found))
+  }
+}
+
+let replaced(p:Bytes, sw:Bytes, s:Bytes, with:Bytes) {
+  if let re = rx(p, sw) { say(re.replaceAll(s, with: with)) }
+}
+
+let main() {
+  // Literals, classes and quantifiers.
+  all('ab+c', '', 'ac abc abbbc')
+  all('colou?r', '', 'color colour colouur')
+  all('[a-c]+', '', 'xabcabz cab')
+  all('[^a-c ]+', '', 'xabcabz cab')
+  all('\\d{2,3}', '', '1 12 1234 123456')
+  all('\\d{2,}', '', '1 12 1234')
+  all('\\d{,2}x', '', '123x x')
+  all('a{2}', '', 'aaaaa')
+  all('x{', '', 'x{y')
+  all('\\w+', '', 'hi, there_42!')
+  all('\\s+', '', 'a b\t\nc')
+  all('[[:upper:]][[:lower:]]*', '', 'Hello World ok')
+  all('[[:^alpha:]]+', '', 'ab12cd--e')
+  all('[\\d.-]+', '', 'x 3.14 -2 y')
+  all('[]a]+', '', 'a]a b')
+  // Greedy, lazy and possessive.
+  all('<.+>', '', '<a><b>')
+  all('<.+?>', '', '<a><b>')
+  all('".*+"', '', '"abc"')
+  all('a++b', '', 'aaab')
+  all('(?>a+)b', '', 'aaab')
+  all('(?>x|xy)z', '', 'xyz xz')
+  // Alternation and groups.
+  all('cat|dog|bird', '', 'dog cat fish bird')
+  all('(\\w+)@(\\w+)\\.com', '', 'me@here.com you@there.com')
+  all('(a)|(b)', '', 'ab')
+  all('(?:ab)+', '', 'ababab ab')
+  all('(?<year>\\d{4})-(?<mon>\\d\\d)', '', 'on 2026-12, 1999-01')
+  if let re = rx('(?<year>\\d{4})-(?<mon>\\d\\d)', '') {
+    if let m = re.exec('on 2026-12') {
+      say(m.named['year'] ?? '-')
+      say(m.named['mon'] ?? '-')
+      say(m.range)
+    }
+  }
+  // Anchors and assertions.
+  all('^\\w+', '', 'one two\nthree')
+  all('^\\w+', 'm', 'one two\nthree')
+  all('\\w+$', '', 'one two\nthree\n')
+  all('\\w+$', 'm', 'one two\nthree')
+  all('\\Aa|b\\z', '', 'ab\nab')
+  all('a\\Z', '', 'a\na\n')
+  all('\\bis\\b', '', 'this is it')
+  all('\\Bis\\b', '', 'this is it')
+  all('\\Gab', '', 'ababxab')
+  // Back references.
+  all('(\\w)\\1', '', 'aabbcd')
+  all('(\\w)\\g{-1}', '', 'xyyz')
+  all('(?<c>.)\\k<c>', '', 'hello')
+  all('(?P<c>.)(?P=c)', '', 'book')
+  all('(a)\\1', 'i', 'aA Aa')
+  all('(a)?b\\1', '', 'b ab aba')
+  // Looking around.
+  all('\\w+(?=!)', '', 'hi! no yes!')
+  all('\\w+(?!\\w|!)', '', 'hi! no')
+  all('(?<=\\$)\\d+', '', '$10 20 $30')
+  all('(?<!\\$)\\b\\d+', '', '$10 20 $30')
+  all('(?<=ab|c)x', '', 'abx cx bx')
+  all('foo\\Kbar', '', 'foobar bar')
+  // Switches.
+  all('hello', 'i', 'Hello HELLO hello')
+  all('[a-c]+', 'i', 'ABCabcD')
+  all('a.c', '', 'abc a\nc')
+  all('a.c', 's', 'abc a\nc')
+  all('a\\Nc', 's', 'abc a\nc')
+  all('a b # spaces go\n c', 'x', 'abc a b c')
+  all('[ ]b', 'x', 'a b')
+  all('(?i)ab(?-i)c', '', 'ABc ABC')
+  all('a(?i:b)c', '', 'aBc aBC')
+  all('(?s:.)', '', '\n')
+  all('(a)(?:b)(c)', 'n', 'abc')
+  all('(?<x>a)(b)', 'n', 'ab')
+  // Escapes.
+  all('\\x41\\x{42}\\o{103}\\041\\cI', '', 'ABC!\t')
+  all('\\Q.*\\E+', '', '.*** x')
+  all('\\R', '', 'a\r\nb\nc\rd')
+  all('\\t\\n', '', 'x\t\ny')
+  all('\\h+', '', 'a \t b')
+  all('[\\x00-\\x1f]', '', 'a\tb\n')
+  // Bytes mode.
+  all('.', 'b', 'ab')
+  all('\\xff', 'b', 'a\xffb')
+  // Empty matches.
+  all('x*', '', 'axxb')
+  all('(a|)+', '', 'aab')
+  all('(?:a*)*b', '', 'aab')
+  // Replacing.
+  replaced('(\\w+)@(\\w+)', '', 'me@here you@there', '$2 at $1')
+  replaced('(?<w>o)', '', 'foo', '[${w}]')
+  replaced('o', '', 'foo', '$&$&')
+  replaced('o', '', 'foo', '$$')
+  replaced('x*', '', 'abc', '-')
+  replaced('b', '', 'abc', '$9 $<none> $')
+  if let re = rx('o', '') { say(re.replace('foo', with: '0')) }
+  // Splitting.
+  if let re = rx('\\s*,\\s*', '') { say(re.split('a , b,c,, d')) }
+  if let re = rx('', '') { say(re.split('abc')) }
+  if let re = rx('x', '') { say(re.split('')) }
+  if let re = rx('-', '') { say(re.split('-a-')) }
+  // A String is matched too, and gives Strings.
+  if let re = rx('(\\w+) (\\w+)', '') {
+    let s = String('hello world')
+    if let m = re.exec(s) {
+      say(m.captures[2] ?? String(''))
+      say(m.text.count)
+    }
+    say(re.replace(s, with: String('$2 $1')))
+  }
+  // RegExp values.
+  if let a = rx('a+', 'i') {
+    say(a.source)
+    say(a.switches)
+    say(a == a)
+    if let b = rx('a+', '') { say(a == b) }
+  }
+  // Mistakes.
+  rx('(ab', '')
+  rx('ab)', '')
+  rx('[ab', '')
+  rx('*a', '')
+  rx('a**', '')
+  rx('^*', '')
+  rx('[z-a]', '')
+  rx('a{3,2}', '')
+  rx('a{70000}', '')
+  rx('\\y', '')
+  rx('a\\', '')
+  rx('(?<n>a)(?<n>b)', '')
+  rx('(a)\\2', '')
+  rx('\\k<nope>', '')
+  rx('(?<=a+)b', '')
+  rx('(?<=a|\\1)b', '')
+  rx('(?Q)', '')
+  rx('(?iq)', '')
+  rx('(?u)', '')
+  rx('[[:nope:]]', '')
+  rx('[a-\\d]', '')
+  rx('\\x{110000}', '')
+  rx('\\x{100}', 'b')
+  rx('\\x{d800}', '')
+  rx('\\p{L}', '')
+  rx('(?R)', '')
+  rx('(?(1)a|b)', '')
+  rx('(*FAIL)', '')
+  rx('(?|a)', '')
+  rx('\\g{-2}(a)', '')
+  rx('a', 'q')
+  rx('a', 'bu')
+  rx('(?#', '')
+  rx('\\c', '')
+  rx('[\\X]', '')
+}

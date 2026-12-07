@@ -15,6 +15,7 @@ page for each type says what can be done with the value.
 | tuple    | `(1, 'one')` `(x: 1, y: 2)`    | [`(A, B)`](Tuple.md)                        |
 | unit     | `()`                           | `Unit`                                      |
 | function | `{ x in x + 1 }` `{ $0 + 1 }`  | [`(A):R`](Function.md)                      |
+| regexp   | `/a+b?/` `/\w+/i`             | [`RegExp`](RegExp.md)                       |
 
 ## Numbers
 
@@ -109,6 +110,26 @@ with `++`. [Bytes.md](Bytes.md#escapes) has the rules.
 | `\'`   | a single quote      |
 | `\"`   | a double quote      |
 | `\xNN` | the byte `NN`, hex  |
+
+## Regular expressions
+
+`/pattern/switches` is a [`RegExp`](RegExp.md), checked when the program
+is compiled. A `/` begins one where a value is wanted, and divides after a
+value, so `a / b` is still division.
+
+```tsugi
+let main() {
+  if let m = /(\d+)-(\d+)/.exec('10-20') { say(m.captures) }
+  say(/hello/i.test('Hello'))
+  say(/./b)
+}
+```
+
+```text
+[some(10-20), some(10), some(20)]
+true
+/./b
+```
 
 ## Arrays, maps and tuples
 

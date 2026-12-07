@@ -156,7 +156,8 @@ joined to this
 ## Text
 
 These functions work on bytes: nothing here knows about UTF-8 or about
-upper and lower case.
+upper and lower case. A [`RegExp`](RegExp.md) matches `Bytes` too, as
+characters of UTF-8 or, with `/.../b`, as bytes.
 
 | Function               | Result    | Does                                              |
 | ---------------------- | --------- | ------------------------------------------------- |

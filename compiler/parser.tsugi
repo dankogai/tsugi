@@ -1789,6 +1789,23 @@ extend Parser {
       return stringOf(pos, expression(pos, .strExpr(value: t.text)))
     }
     if t.kind == .tmplHead { return .template() }
+    if t.kind == .regexpLit {
+      // `/source/switches`, checked now with core.tsugi's own RegExp, and
+      // compiled by `regexpLiteral` there.
+      .i += 1
+      let cut = t.text.find('/') ?? 0
+      let switches = t.text.slice(0, cut)
+      let source = t.text.slice(cut + 1, t.text.count)
+      if let .err(why) = RegExp(source, switches) { ast.fail(pos, why) }
+      let callee = expression(pos, .varExpr(name: 'core.regexpLiteral'))
+      return expression(pos, .callExpr(
+        callee: callee,
+        args: [
+          expression(pos, .strExpr(value: source)),
+          expression(pos, .strExpr(value: switches)),
+        ],
+      ))
+    }
     if .isKw('true') || .isKw('false') {
       .i += 1
       return expression(pos, .boolExpr(value: t.text == 'true'))

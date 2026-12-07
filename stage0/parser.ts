@@ -27,6 +27,7 @@ import {
   type TypeParam,
 } from "./ast.ts";
 import { lex } from "./lexer.ts";
+import { checkRegExp } from "./regexp.ts";
 import type { Tok, TokKind } from "./lexer.ts";
 
 // Binary operators, loosest first. Comparisons do not chain.
@@ -1516,6 +1517,25 @@ export function parse(toks: Tok[], modName: string): Program {
     if (t.k === "str") {
       i++;
       return { k: "str", pos, value: t.text };
+    }
+    if (t.k === "regexp") {
+      // `/source/switches`, checked now and compiled by `regexpLiteral`
+      // in core.tsugi.
+      i++;
+      const cut = t.text.indexOf("/");
+      const switches = t.text.slice(0, cut);
+      const source = t.text.slice(cut + 1);
+      const why = checkRegExp(source, switches);
+      if (why !== undefined) fail(pos, why);
+      return {
+        k: "call",
+        pos,
+        callee: { k: "var", pos, name: "core.regexpLiteral" },
+        args: [
+          { k: "str", pos, value: source },
+          { k: "str", pos, value: switches },
+        ],
+      };
     }
     if (at("kw", "true") || at("kw", "false")) {
       i++;

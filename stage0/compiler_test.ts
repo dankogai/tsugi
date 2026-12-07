@@ -46,6 +46,7 @@ const KINDS: Record<TokKind, string> = {
   int: "intLit",
   float: "floatLit",
   str: "strLit",
+  regexp: "regexpLit",
   lower: "lower",
   upper: "upper",
   kw: "kw",

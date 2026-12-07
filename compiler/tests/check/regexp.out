@@ -1,0 +1,134 @@
+/ab+c/ 3:abc 7:abbbc
+/colou?r/ 0:color 6:colour
+/[a-c]+/ 1:abcab 8:cab
+/[^a-c ]+/ 0:x 6:z
+/\d{2,3}/ 2:12 5:123 10:123 13:456
+/\d{2,}/ 2:12 5:1234
+/\d{,2}x/ 1:23x 5:x
+/a{2}/ 0:aa 2:aa
+/x{/ 0:x{
+/\w+/ 0:hi 4:there_42
+/\s+/ 1:  3:	
+
+/[[:upper:]][[:lower:]]*/ 0:Hello 6:World
+/[[:^alpha:]]+/ 2:12 6:--
+/[\d.-]+/ 2:3.14 7:-2
+/[]a]+/ 0:a]a
+/<.+>/ 0:<a><b>
+/<.+?>/ 0:<a> 3:<b>
+/".*+"/ 
+/a++b/ 0:aaab
+/(?>a+)b/ 0:aaab
+/(?>x|xy)z/ 4:xz
+/cat|dog|bird/ 0:dog 4:cat 13:bird
+/(\w+)@(\w+)\.com/ 0:me@here.com|me|here 12:you@there.com|you|there
+/(a)|(b)/ 0:a|a|- 1:b|-|b
+/(?:ab)+/ 0:ababab 7:ab
+/(?<year>\d{4})-(?<mon>\d\d)/ 3:2026-12|2026|12 12:1999-01|1999|01
+2026
+12
+3..<10
+/^\w+/ 0:one
+/^\w+/m 0:one 8:three
+/\w+$/ 8:three
+/\w+$/m 4:two 8:three
+/\Aa|b\z/ 0:a 4:b
+/a\Z/ 2:a
+/\bis\b/ 5:is
+/\Bis\b/ 2:is
+/\Gab/ 0:ab 2:ab
+/(\w)\1/ 0:aa|a 2:bb|b
+/(\w)\g{-1}/ 1:yy|y
+/(?<c>.)\k<c>/ 2:ll|l
+/(?P<c>.)(?P=c)/ 1:oo|o
+/(a)\1/i 0:aA|a 3:Aa|A
+/(a)?b\1/ 5:aba|a
+/\w+(?=!)/ 0:hi 7:yes
+/\w+(?!\w|!)/ 4:no
+/(?<=\$)\d+/ 1:10 8:30
+/(?<!\$)\b\d+/ 4:20
+/(?<=ab|c)x/ 2:x 5:x
+/foo\Kbar/ 3:bar
+/hello/i 0:Hello 6:HELLO 12:hello
+/[a-c]+/i 0:ABCabc
+/a.c/ 0:abc
+/a.c/s 0:abc 4:a
+c
+/a\Nc/s 0:abc
+/a b # spaces go
+ c/x 0:abc
+/[ ]b/x 1: b
+/(?i)ab(?-i)c/ 0:ABc
+/a(?i:b)c/ 0:aBc
+/(?s:.)/ 0:
+
+/(a)(?:b)(c)/n 0:abc
+/(?<x>a)(b)/n 0:ab|a
+/\x41\x{42}\o{103}\041\cI/ 0:ABC!	
+/\Q.*\E+/ 0:.***
+/\R/ 1:
+ 3:
+ 5:
+/\t\n/ 1:	
+
+/\h+/ 1: 	 
+/[\x00-\x1f]/ 1:	 3:
+
+/./b 0:a 1:b
+/\xff/b 1:ÿ
+/x*/ 0: 1:xx 3: 4:
+/(a|)+/ 0:aa| 2:| 3:|
+/(?:a*)*b/ 0:aab
+here at me there at you
+f[o][o]
+foooo
+f$$
+-a-b-c-
+a$9 $<none> $c
+f0o
+[a, b, c, , d]
+[a, b, c]
+[]
+[, a, ]
+world
+11
+world hello
+a+
+i
+true
+false
+error: `(` is not closed
+error: `)` closes nothing
+error: `[` is not closed
+error: `*` follows nothing to repeat
+error: `*` follows nothing to repeat
+error: `*` follows nothing to repeat
+error: the range `z-a` is out of order
+error: the counts of `{3,2}` are out of order
+error: a count is at most 65535
+error: `\y` is not an escape
+error: `\` ends the pattern
+error: the group name `n` is used twice
+error: group 2 does not exist
+error: there is no group named `nope`
+error: a lookbehind must be of a fixed length
+error: a lookbehind must be of a fixed length
+error: `(?Q` is not a kind of group
+error: unknown switch `q`
+error: `u` cannot be switched inside a pattern
+error: `[:nope:]` is not a class
+error: a range in a class must end in a character
+error: a code point is at most `\x{10ffff}`
+error: in bytes mode, a byte is at most `\xff`
+error: a surrogate is not a character
+error: `\p` is not supported yet
+error: recursion is not supported yet
+error: conditions are not supported yet
+error: `(*` is not supported yet
+error: `(?|` is not supported yet
+error: a relative reference goes back past the first group
+error: unknown switch `q`
+error: the switches `b` and `u` cannot both be on
+error: `(?#` is not closed
+error: `\c` needs a character after it
+error: `\X` is not an escape in a class

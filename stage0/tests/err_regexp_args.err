@@ -1,0 +1,1 @@
+err_regexp_args.tsugi:2:7: error: `RegExp` takes a source, and switches if any

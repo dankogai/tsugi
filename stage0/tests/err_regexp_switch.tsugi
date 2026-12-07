@@ -1,0 +1,3 @@
+let main() {
+  say(/\w+/g.test('a'))
+}

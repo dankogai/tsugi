@@ -3925,6 +3925,21 @@ extend Checker {
         e.node = .callExpr(callee: variable(e.pos, made), args: given)
         return .inner(e, hint, drop)
       }
+      if named == 'core.RegExp' {
+        // `RegExp(source, switches)` is `source` compiled, or why it
+        // cannot be: the work of `regexpOf` in core.tsugi.
+        if labels.count > 0 || given.count != 1 && given.count != 2 {
+          ast.fail(e.pos, '`RegExp` takes a source, and switches if any')
+        }
+        let args = if given.count == 2 {
+          given
+        } else {
+          [given[0], ast.Expr { pos: e.pos, node: .strExpr(value: '') }]
+        }
+        let callee = variable(e.pos, 'core.regexpOf')
+        e.node = .callExpr(callee: callee, args: args)
+        return .inner(e, hint, drop)
+      }
       if named == 'core.Set' && labels.count == 0 && given.count == 1 {
         return .setOf(e, name, q, given, written, hint)
       }

@@ -45,6 +45,7 @@ gentler introduction read [tour.md](tour.md) first.
 | String  | `"text"` `"""text"""` `` `n: ${n}` `` | UTF-8 and escapes; see [Strings](#strings). Not read by stage0 |
 | array   | `[1, 2, 3]` `[]`                 | all elements of one type                                 |
 | map     | `['a': 1, 'b': 2]` `[:]`         | all keys of one type, all values of one type             |
+| RegExp  | `/a+b?/` `/\w+/i`                | a `RegExp`, checked as it is compiled; see [Regular expressions](#regular-expressions) |
 
 A `_` between two digits of a number, as in `1_000_000` or
 `0xffff_ffff`, groups them and is otherwise ignored. One that is not
@@ -1568,6 +1569,32 @@ knows about UTF-8 or about upper and lower case.
   including white space, an empty `s`, and a number outside `Int64`. This is
   stricter than `F64(s)`, which reads the number at the start and ignores
   the rest.
+
+### Regular expressions
+
+`/pattern/switches` is a `RegExp`, and so is `RegExp(source, switches)`
+made at run time, which gives a `Result<RegExp, Bytes>`. The pattern is
+PCRE's syntax, compiled for a backtracking engine of tsugi's own. A
+literal's pattern is checked by the compiler, and a mistake is a compile
+error. [RegExp.md](RegExp.md) has the whole syntax.
+
+- `/` begins a literal at the start of an expression, after an operator
+  or `(` `[` `{` `,` `:` `=`, and after a keyword other than `self`,
+  `true`, `false` and `nil`. After anything else it divides. The literal
+  ends at the next `/` not escaped and not inside `[...]`, on the same
+  line.
+- The switches are `i` `m` `s` `x` `n` and one of `b` (bytes mode) and `u`
+  (Unicode mode, the default). Any other is an error.
+- In Unicode mode the unit of matching is a character, a grapheme cluster
+  as `String` counts them: `.` and `\X` match one, a literal matches only
+  whole characters, and a class tests a character's first code point. In
+  bytes mode the unit is a byte.
+- `\d`, `\w`, `\s`, `\b`, the POSIX classes and `i` are of ASCII.
+- The functions are `re.test(s)`, `re.exec(s)`, `re.matchAll(s)`,
+  `re.replace(s, with: t)`, `re.replaceAll(s, with: t)` and `re.split(s)`,
+  where `s` is a `String` or `Bytes` and the text that comes back is of
+  its type. A `Match<T>` has `.text`, `.index`, `.range`, `.captures`,
+  `.named` and `.input`, its places counted in units.
 
 ## Traps
 

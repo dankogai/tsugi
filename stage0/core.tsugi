@@ -3180,3 +3180,1787 @@ let graphemeEnd(s:Bytes, from:I64):I64 {
   }
   i
 }
+
+// ---- RegExp ----
+//
+// Regular expressions as PCRE writes them, matched by backtracking. A
+// RegExp has one of two modes. In Unicode mode, the default and the `u`
+// switch, the units it matches are characters, grapheme clusters, as a
+// String has them. In bytes mode, the `b` switch, they are bytes.
+//
+// A pattern is parsed into a tree of `RxNode`s, and the tree compiled
+// into a program of instructions that `RxRun` runs over the units of a
+// text. Alternatives not yet taken wait on a stack of their own, not on
+// the machine's, so a long text is no trouble.
+
+// What a RegExp matches: a String or Bytes. `_text` is its UTF-8 or its
+// bytes, not copied; `_make(b)` is another of its kind, of `b`.
+trait Matchable {
+  let ._text:Bytes
+  let ._make(b:Bytes):Self
+}
+
+extend String:Matchable {
+  let ._text:Bytes { ._bytes }
+  let ._make(b:Bytes):String { String { _bytes: utf8Repaired(b) } }
+}
+
+extend Bytes:Matchable {
+  let ._text:Bytes { self }
+  let ._make(b:Bytes):Bytes { b }
+}
+
+// A compiled pattern. `source` and `switches` are as it was written.
+struct RegExp {
+  .source:Bytes,
+  .switches:Bytes,
+  ._program:RxProgram,
+}
+
+// A match: `text` is what matched, at places `range` of `input`, which
+// count units: characters, or bytes in bytes mode. `captures[0]` is the
+// whole match, and `captures[n]` the text of group `n`, nil if it took no
+// part; `named` has the text of each named group that did.
+struct Match<T> {
+  .input:T,
+  .text:T,
+  .index:I64,
+  .range:Range<I64>,
+  .captures:[T?],
+  .named:[Bytes:T],
+}
+
+// The kinds of instruction. Each has three numbers, `x`, `y` and `z`:
+//
+//   rxLit      unit `lits[x]`; `y` 1 for any case of ASCII letters
+//   rxSet      a unit whose first code point is in `sets[x]`, or is not,
+//              if `y` is 1
+//   rxDot      any unit but one that ends a line, or any at all if `x` is 1
+//   rxAny      any unit
+//   rxSplit    goes on at `x`, and at `y` if that fails
+//   rxJump     goes on at `x`
+//   rxSave     sets register `x` to where it is
+//   rxAssert   holds if assertion `x` does (see `holds`)
+//   rxBackref  what group `x` matched, again; `y` 1 for any case
+//   rxKeep     `\K`: the match begins here
+//   rxAtomic   the first way the instructions after it match, never
+//              another; then goes on at `x`
+//   rxLook     whether the instructions after it match, looking ahead if
+//              `y` is odd and back by `z` units if not, the other way
+//              round if `y` is 2 or more; then goes on at `x`
+//   rxMark     sets register `x` to where it is
+//   rxCheck    goes on at `y`, out of a loop, if register `x` is where it
+//              is: the loop went round without matching anything
+//   rxSucceed  ends what rxAtomic or rxLook runs
+//   rxMatch    ends the pattern
+let rxLit = 0
+let rxSet = 1
+let rxDot = 2
+let rxAny = 3
+let rxSplit = 4
+let rxJump = 5
+let rxSave = 6
+let rxAssert = 7
+let rxBackref = 8
+let rxKeep = 9
+let rxAtomic = 10
+let rxLook = 11
+let rxMark = 12
+let rxCheck = 13
+let rxSucceed = 14
+let rxMatch = 15
+
+// A program. Registers `2n` and `2n + 1` are where group `n` begins and
+// ends, group 0 being the whole; the rest are for loops.
+struct RxProgram {
+  .op:[I64],
+  .x:[I64],
+  .y:[I64],
+  .z:[I64],
+  .lits:[Bytes],
+  .sets:[[I64]],
+  .groups:I64,
+  .names:[Bytes:I64],
+  .registers:I64,
+  .bytesMode:Bool,
+}
+
+// A pattern as a tree. A set is pairs of the first and the last code
+// point of each range, sorted; `repeat` has the least, the most (-1 for
+// no limit) and the kind: 0 for the most, 1 the fewest, 2 the most never
+// given back. `look` is ahead or behind, and negated or not. `check` is
+// an assertion, as `holds` numbers them.
+union RxNode {
+  .lit(Bytes, Bool),
+  .set([I64], Bool),
+  .dot(Bool),
+  .grapheme,
+  .seq([RxNode]),
+  .alt([RxNode]),
+  .capture(RxNode, I64),
+  .repeat(RxNode, I64, I64, I64),
+  .atomic(RxNode),
+  .look(RxNode, Bool, Bool),
+  .check(I64),
+  .backref(I64, Bool),
+  .namedRef(Bytes, Bool),
+  .keep,
+}
+
+// What a `\` makes: a code point, a set, or something else.
+union RxEsc {
+  .cp(I64),
+  .ranges([I64], Bool),
+  .node(RxNode),
+}
+
+let rxDigits = [48, 57]
+let rxWord = [48, 57, 65, 90, 95, 95, 97, 122]
+let rxSpaces = [9, 13, 32, 32]
+let rxHorizontal = [
+  9, 9, 32, 32, 0xa0, 0xa0, 0x1680, 0x1680, 0x180e, 0x180e, 0x2000, 0x200a,
+  0x202f, 0x202f, 0x205f, 0x205f, 0x3000, 0x3000,
+]
+let rxVertical = [10, 13, 0x85, 0x85, 0x2028, 0x2029]
+
+// The POSIX class `[:name:]`, of ASCII.
+let rxPosix(name:Bytes):[I64]? {
+  if name == 'alnum' { return .some([48, 57, 65, 90, 97, 122]) }
+  if name == 'alpha' { return .some([65, 90, 97, 122]) }
+  if name == 'ascii' { return .some([0, 127]) }
+  if name == 'blank' { return .some([9, 9, 32, 32]) }
+  if name == 'cntrl' { return .some([0, 31, 127, 127]) }
+  if name == 'digit' { return .some([48, 57]) }
+  if name == 'graph' { return .some([33, 126]) }
+  if name == 'lower' { return .some([97, 122]) }
+  if name == 'print' { return .some([32, 126]) }
+  if name == 'punct' { return .some([33, 47, 58, 64, 91, 96, 123, 126]) }
+  if name == 'space' { return .some([9, 13, 32, 32]) }
+  if name == 'upper' { return .some([65, 90]) }
+  if name == 'word' { return .some([48, 57, 65, 90, 95, 95, 97, 122]) }
+  if name == 'xdigit' { return .some([48, 57, 65, 70, 97, 102]) }
+  nil
+}
+
+let rxIsDigit(c:I64):Bool { c >= 48 && c <= 57 }
+
+let rxIsHex(c:I64):Bool {
+  rxIsDigit(c) || c >= 65 && c <= 70 || c >= 97 && c <= 102
+}
+
+let rxHexValue(c:I64):I64 {
+  if c <= 57 { c - 48 } else if c <= 70 { c - 55 } else { c - 87 }
+}
+
+let rxIsWordChar(c:I64):Bool { rxHas(rxWord, c) }
+
+// The text of code point `cp`, for a message.
+let rxShow(cp:I64):Bytes {
+  let out:[Byte] = []
+  utf8Push(out, cp)
+  bytes(out)
+}
+
+// The text of code points `from` up to `to` of `cps`.
+let rxText(cps:[I64], from:I64, to:I64):Bytes {
+  let out:[Byte] = []
+  var i = from
+  while i < to {
+    utf8Push(out, cps[i])
+    i += 1
+  }
+  bytes(out)
+}
+
+// The ranges of `r` sorted, and joined where they touch.
+let rxNormalize(r:[I64]):[I64] {
+  let lo:[I64] = []
+  let hi:[I64] = []
+  var k = 0
+  while k < r.count {
+    lo.push(r[k])
+    hi.push(r[k + 1])
+    var j = lo.count - 1
+    while j > 0 && lo[j - 1] > lo[j] {
+      let a = lo[j]
+      let b = hi[j]
+      lo[j] = lo[j - 1]
+      hi[j] = hi[j - 1]
+      lo[j - 1] = a
+      hi[j - 1] = b
+      j -= 1
+    }
+    k += 2
+  }
+  let out:[I64] = []
+  k = 0
+  while k < lo.count {
+    if out.count > 0 && lo[k] <= out[out.count - 1] + 1 {
+      if hi[k] > out[out.count - 1] { out[out.count - 1] = hi[k] }
+    } else {
+      out.push(lo[k])
+      out.push(hi[k])
+    }
+    k += 1
+  }
+  out
+}
+
+// The code points up to `top` that `r`, normalized, does not have.
+let rxComplement(r:[I64], top:I64):[I64] {
+  let out:[I64] = []
+  var next = 0
+  var k = 0
+  while k < r.count && r[k] <= top {
+    if r[k] > next {
+      out.push(next)
+      out.push(r[k] - 1)
+    }
+    next = r[k + 1] + 1
+    k += 2
+  }
+  if next <= top {
+    out.push(next)
+    out.push(top)
+  }
+  out
+}
+
+// What of `lo` to `hi` is in `from` to `to`, moved by `by`, added to
+// `out`.
+let rxShifted(out:[I64], lo:I64, hi:I64, from:I64, to:I64, by:I64) {
+  let a = if lo > from { lo } else { from }
+  let b = if hi < to { hi } else { to }
+  if a <= b {
+    out.push(a + by)
+    out.push(b + by)
+  }
+}
+
+// `r` with the other case of each ASCII letter in it.
+let rxFolded(r:[I64]):[I64] {
+  let out:[I64] = []
+  var k = 0
+  while k < r.count {
+    out.push(r[k])
+    out.push(r[k + 1])
+    rxShifted(out, r[k], r[k + 1], 65, 90, 32)
+    rxShifted(out, r[k], r[k + 1], 97, 122, 0 - 32)
+    k += 2
+  }
+  rxNormalize(out)
+}
+
+// Whether `cp` is in `r`, normalized.
+let rxHas(r:[I64], cp:I64):Bool {
+  var low = 0
+  var high = r.count / 2
+  while low < high {
+    let mid = (low + high) / 2
+    if cp > r[mid * 2 + 1] {
+      low = mid + 1
+    } else if cp < r[mid * 2] {
+      high = mid
+    } else {
+      return true
+    }
+  }
+  false
+}
+
+// `g` with its ASCII capitals made small.
+let rxLower(g:Bytes):Bytes {
+  let out:[Byte] = []
+  for b in g {
+    let c = I64(b)
+    out.push(if c >= 65 && c <= 90 { Byte(c + 32) } else { b })
+  }
+  bytes(out)
+}
+
+// How many units `n` always matches, or -1 if that is not fixed.
+let rxLength(n:RxNode):I64 {
+  match n {
+    .seq(xs) => {
+      var total = 0
+      for x in xs {
+        let k = rxLength(x)
+        if k < 0 { return 0 - 1 }
+        total += k
+      }
+      total
+    }
+    .alt(xs) => {
+      let k = rxLength(xs[0])
+      for x in xs {
+        if rxLength(x) != k { return 0 - 1 }
+      }
+      k
+    }
+    .capture(x, _) => rxLength(x),
+    .atomic(x) => rxLength(x),
+    .repeat(x, low, high, _) => {
+      let k = rxLength(x)
+      if k <= 0 { return k }
+      if low != high { return 0 - 1 }
+      k * low
+    }
+    .look(_, _, _) => 0,
+    .check(_) => 0,
+    .keep => 0,
+    .backref(_, _) => 0 - 1,
+    .namedRef(_, _) => 0 - 1,
+    _ => 1,
+  }
+}
+
+// Whether a quantifier may follow `n`: not an assertion, nor nothing.
+let rxRepeatable(n:RxNode):Bool {
+  match n {
+    .look(_, _, _) => false,
+    .check(_) => false,
+    .keep => false,
+    .seq(xs) => xs.count > 0,
+    _ => true,
+  }
+}
+
+// Reads a pattern, its code points `cps`. The switches `i`, `m`, `s`, `x`
+// and `n` are `fold`, `multi`, `dotAll`, `extended` and `noAuto`, and may
+// change on the way. The first thing wrong is `error`; after it, `i` is
+// at the end, so that everything stops.
+struct RxParser {
+  .cps:[I64],
+  .bytesMode:Bool,
+  .i:I64 = 0,
+  .fold:Bool = false,
+  .multi:Bool = false,
+  .dotAll:Bool = false,
+  .extended:Bool = false,
+  .noAuto:Bool = false,
+  .groups:I64 = 0,
+  .names:[Bytes:I64] = mapNew(),
+  .refs:[I64] = [],
+  .namedRefs:[Bytes] = [],
+  .error:Bytes = '',
+}
+
+extend RxParser {
+  let .fail(why:Bytes) {
+    if .error.count == 0 { .error = why }
+    .i = .cps.count
+  }
+
+  let .more:Bool { .i < .cps.count }
+
+  // The code point `k` after the next one, or -1 past the end.
+  let .peek(k:I64):I64 {
+    if .i + k < .cps.count { .cps[.i + k] } else { 0 - 1 }
+  }
+
+  let .eat(c:I64):Bool {
+    if .peek(0) != c { return false }
+    .i += 1
+    true
+  }
+
+  // In `x` mode, white space and comments from `#` to the end of the line
+  // are passed over.
+  let .skip() {
+    if !.extended { return }
+    while .more {
+      let c = .cps[.i]
+      if c == 35 {
+        while .more && .cps[.i] != 10 { .i += 1 }
+      } else if c == 32 || c >= 9 && c <= 13 {
+        .i += 1
+      } else {
+        return
+      }
+    }
+  }
+
+  let .alternation():RxNode {
+    let alts = [.sequence()]
+    while .eat(124) { alts.push(.sequence()) }
+    if alts.count == 1 { alts[0] } else { RxNode.alt(alts) }
+  }
+
+  // The units of the literal code points `cps`: characters, or bytes.
+  let .units(cps:[I64]):[RxNode] {
+    let out:[RxNode] = []
+    if .error.count > 0 { return out }
+    if .bytesMode {
+      for c in cps { out.push(RxNode.lit(bytes([Byte(c)]), .fold)) }
+      return out
+    }
+    let raw:[Byte] = []
+    for c in cps { utf8Push(raw, c) }
+    let text = bytes(raw)
+    var i = 0
+    while i < text.count {
+      let j = graphemeEnd(text, i)
+      let g = text.slice(i, j)
+      out.push(RxNode.lit(if .fold { rxLower(g) } else { g }, .fold))
+      i = j
+    }
+    out
+  }
+
+  // Makes the code points waiting in `pending` units of `items`.
+  let .flush(items:[RxNode], pending:[I64]) {
+    if pending.count == 0 { return }
+    for u in .units(pending) { items.push(u) }
+    while pending.count > 0 { pending.pop() }
+  }
+
+  let .foldSet(r:[I64]):[I64] {
+    if .fold { rxFolded(r) } else { r }
+  }
+
+  // Items one after another, up to `|`, `)` or the end. Literal code
+  // points wait in `pending`, to be made units together: a quantifier
+  // repeats the last of them.
+  let .sequence():RxNode {
+    let items:[RxNode] = []
+    let pending:[I64] = []
+    // Whether the last item may be repeated.
+    var repeatable = false
+    while true {
+      .skip()
+      if !.more { break }
+      let c = .cps[.i]
+      if c == 124 || c == 41 { break }
+      if let q = .quantifier() {
+        let (low, high, kind) = q
+        if pending.count > 0 {
+          let units = .units(pending)
+          while pending.count > 0 { pending.pop() }
+          let last = units.pop()
+          for u in units { items.push(u) }
+          items.push(RxNode.repeat(last, low, high, kind))
+        } else if repeatable {
+          let last = items.pop()
+          items.push(RxNode.repeat(last, low, high, kind))
+        } else {
+          .fail('`' ++ rxShow(c) ++ '` follows nothing to repeat')
+          break
+        }
+        repeatable = false
+        continue
+      }
+      if c == 92 && .peek(1) == 81 {
+        // `\Q...\E`: all of it itself.
+        .i += 2
+        while .more && !(.cps[.i] == 92 && .peek(1) == 69) {
+          pending.push(.cps[.i])
+          .i += 1
+        }
+        if .more { .i += 2 }
+        continue
+      }
+      if c == 92 {
+        .i += 1
+        match .escape(false) {
+          .cp(x) => pending.push(x),
+          .ranges(r, negated) => {
+            .flush(items, pending)
+            items.push(RxNode.set(.foldSet(r), negated))
+            repeatable = true
+          }
+          .node(n) => {
+            .flush(items, pending)
+            items.push(n)
+            repeatable = rxRepeatable(n)
+          }
+        }
+        continue
+      }
+      if c == 40 || c == 91 || c == 46 || c == 94 || c == 36 {
+        .flush(items, pending)
+        .i += 1
+        repeatable = true
+        if c == 40 {
+          if let g = .group() {
+            items.push(g)
+            repeatable = rxRepeatable(g)
+          } else {
+            repeatable = false
+          }
+        } else if c == 91 {
+          items.push(.klass())
+        } else if c == 46 {
+          items.push(RxNode.dot(.dotAll))
+        } else if c == 94 {
+          items.push(RxNode.check(if .multi { 1 } else { 0 }))
+          repeatable = false
+        } else {
+          items.push(RxNode.check(if .multi { 3 } else { 2 }))
+          repeatable = false
+        }
+        continue
+      }
+      pending.push(c)
+      .i += 1
+    }
+    .flush(items, pending)
+    if items.count == 1 { items[0] } else { RxNode.seq(items) }
+  }
+
+  // A number of decimal digits from `i`, as far as `most`; and where they
+  // end.
+  let .number(from:I64):(I64, I64) {
+    var j = from
+    var n = 0
+    while j < .cps.count && rxIsDigit(.cps[j]) {
+      if n <= 1000000 { n = n * 10 + .cps[j] - 48 }
+      j += 1
+    }
+    (n, j)
+  }
+
+  // `*`, `+`, `?` or a count in braces, and then `?` for the fewest or
+  // `+` to give nothing back: the least, the most (-1 for no limit) and
+  // the kind. A brace that begins no count is itself, and gives nil.
+  let .quantifier():(I64, I64, I64)? {
+    let c = .peek(0)
+    var low = 0
+    var high = 0 - 1
+    if c == 42 {
+      .i += 1
+    } else if c == 43 {
+      low = 1
+      .i += 1
+    } else if c == 63 {
+      high = 1
+      .i += 1
+    } else if c == 123 {
+      // `{n}`, `{n,}`, `{n,m}` and `{,m}`.
+      let (a, j) = .number(.i + 1)
+      let first = j > .i + 1
+      var k = j
+      var b = 0
+      var second = false
+      var comma = false
+      if k < .cps.count && .cps[k] == 44 {
+        comma = true
+        let (m, l) = .number(k + 1)
+        second = l > k + 1
+        b = m
+        k = l
+      }
+      if k >= .cps.count || .cps[k] != 125 || !first && !second {
+        return nil
+      }
+      let written = rxText(.cps, .i, k + 1)
+      .i = k + 1
+      low = if first { a } else { 0 }
+      high = if !comma { a } else if second { b } else { 0 - 1 }
+      if low > 65535 || high > 65535 {
+        .fail('a count is at most 65535')
+        return nil
+      }
+      if high >= 0 && high < low {
+        .fail('the counts of `' ++ written ++ '` are out of order')
+        return nil
+      }
+    } else {
+      return nil
+    }
+    var kind = 0
+    if .eat(63) {
+      kind = 1
+    } else if .eat(43) {
+      kind = 2
+    }
+    .some((low, high, kind))
+  }
+
+  // The groups and settings that begin with `(`, which is passed.
+  let .group():RxNode? {
+    if .peek(0) == 42 {
+      .fail('`(*` is not supported yet')
+      return nil
+    }
+    if !.eat(63) {
+      if .noAuto { return .some(.body()) }
+      .groups += 1
+      let n = .groups
+      return .some(RxNode.capture(.body(), n))
+    }
+    let c = .peek(0)
+    let d = .peek(1)
+    if c == 58 {
+      .i += 1
+      return .some(.body())
+    }
+    if c == 62 {
+      .i += 1
+      return .some(RxNode.atomic(.body()))
+    }
+    if c == 61 || c == 33 {
+      .i += 1
+      return .some(RxNode.look(.body(), true, c == 33))
+    }
+    if c == 60 && (d == 61 || d == 33) {
+      .i += 2
+      return .some(.behind(.body(), d == 33))
+    }
+    if c == 60 || c == 39 {
+      .i += 1
+      return .some(.named(if c == 60 { 62 } else { 39 }))
+    }
+    if c == 80 && d == 60 {
+      .i += 2
+      return .some(.named(62))
+    }
+    if c == 80 && d == 61 {
+      .i += 2
+      let name = .name(41)
+      .namedRefs.push(name)
+      return .some(RxNode.namedRef(name, .fold))
+    }
+    if c == 35 {
+      while .more && .cps[.i] != 41 { .i += 1 }
+      if !.eat(41) { .fail('`(?#` is not closed') }
+      return nil
+    }
+    if c == 124 {
+      .fail('`(?|` is not supported yet')
+      return nil
+    }
+    if c == 82 || c == 38 || c == 80 && d == 62 || rxIsDigit(c) ||
+      (c == 43 || c == 45) && rxIsDigit(d) {
+      .fail('recursion is not supported yet')
+      return nil
+    }
+    if c == 40 {
+      .fail('conditions are not supported yet')
+      return nil
+    }
+    // Switches: `(?i)` from here to the end of the group, `(?i:...)` in
+    // what follows the colon; and `-` turns those after it off.
+    var on = true
+    var fold = .fold
+    var multi = .multi
+    var dotAll = .dotAll
+    var extended = .extended
+    var noAuto = .noAuto
+    let start = .i
+    while .more && .cps[.i] != 41 && .cps[.i] != 58 {
+      let s = .cps[.i]
+      if s == 45 {
+        on = false
+      } else if s == 105 {
+        fold = on
+      } else if s == 109 {
+        multi = on
+      } else if s == 115 {
+        dotAll = on
+      } else if s == 120 {
+        extended = on
+      } else if s == 110 {
+        noAuto = on
+      } else if s == 98 || s == 117 {
+        .fail('`' ++ rxShow(s) ++ '` cannot be switched inside a pattern')
+        return nil
+      } else if .i == start {
+        .fail('`(?' ++ rxShow(s) ++ '` is not a kind of group')
+        return nil
+      } else {
+        .fail('unknown switch `' ++ rxShow(s) ++ '`')
+        return nil
+      }
+      .i += 1
+    }
+    if !.more {
+      .fail('`(` is not closed')
+      return nil
+    }
+    let colon = .cps[.i] == 58
+    .i += 1
+    let was = (.fold, .multi, .dotAll, .extended, .noAuto)
+    .fold = fold
+    .multi = multi
+    .dotAll = dotAll
+    .extended = extended
+    .noAuto = noAuto
+    if !colon { return nil }
+    let n = .body()
+    .fold = was.0
+    .multi = was.1
+    .dotAll = was.2
+    .extended = was.3
+    .noAuto = was.4
+    .some(n)
+  }
+
+  // What is in a group, up to its `)`; switches set in it end with it.
+  let .body():RxNode {
+    let was = (.fold, .multi, .dotAll, .extended, .noAuto)
+    let n = .alternation()
+    .fold = was.0
+    .multi = was.1
+    .dotAll = was.2
+    .extended = was.3
+    .noAuto = was.4
+    if !.eat(41) { .fail('`(` is not closed') }
+    n
+  }
+
+  // A group with a name, ended by `close`.
+  let .named(close:I64):RxNode {
+    let name = .name(close)
+    if .error.count > 0 { return RxNode.seq([]) }
+    if .names.has(name) {
+      .fail('the group name `' ++ name ++ '` is used twice')
+      return RxNode.seq([])
+    }
+    .groups += 1
+    let n = .groups
+    .names[name] = n
+    RxNode.capture(.body(), n)
+  }
+
+  // The name of a group, up to `close`, which is passed.
+  let .name(close:I64):Bytes {
+    let start = .i
+    while .more && rxIsWordChar(.cps[.i]) { .i += 1 }
+    let end = .i
+    if end == start || rxIsDigit(.cps[start]) || !.eat(close) {
+      .fail(
+        'a group name is letters, digits and `_`, not first a digit, ' ++
+          'and then `' ++ rxShow(close) ++ '`',
+      )
+      return ''
+    }
+    rxText(.cps, start, end)
+  }
+
+  // `(?<=...)` and `(?<!...)`. Each alternative looks back by as many
+  // units as it is long, which must be fixed.
+  let .behind(n:RxNode, negated:Bool):RxNode {
+    let alts = match n {
+      .alt(xs) => xs,
+      _ => [n],
+    }
+    let looks:[RxNode] = []
+    for a in alts {
+      if rxLength(a) < 0 {
+        .fail('a lookbehind must be of a fixed length')
+      }
+      looks.push(RxNode.look(a, false, negated))
+    }
+    if looks.count == 1 { return looks[0] }
+    if negated { RxNode.seq(looks) } else { RxNode.alt(looks) }
+  }
+
+  // `[...]`, after its `[`.
+  let .klass():RxNode {
+    let negated = .eat(94)
+    let top = if .bytesMode { 255 } else { 0x10ffff }
+    let r:[I64] = []
+    var first = true
+    while true {
+      if !.more {
+        .fail('`[` is not closed')
+        return RxNode.seq([])
+      }
+      let c = .cps[.i]
+      if c == 93 && !first {
+        .i += 1
+        break
+      }
+      first = false
+      if c == 91 && .peek(1) == 58 {
+        // `[:name:]`, or `[:^name:]` for what is not in it.
+        var j = .i + 2
+        let not = j < .cps.count && .cps[j] == 94
+        if not { j += 1 }
+        let start = j
+        while j < .cps.count && .cps[j] >= 97 && .cps[j] <= 122 { j += 1 }
+        if j + 1 < .cps.count && .cps[j] == 58 && .cps[j + 1] == 93 {
+          let name = rxText(.cps, start, j)
+          if let p = rxPosix(name) {
+            for x in if not { rxComplement(p, top) } else { p } { r.push(x) }
+            .i = j + 2
+            continue
+          }
+          .fail('`[:' ++ name ++ ':]` is not a class')
+          return RxNode.seq([])
+        }
+      }
+      if c == 92 && .peek(1) == 81 {
+        .i += 2
+        while .more && !(.cps[.i] == 92 && .peek(1) == 69) {
+          r.push(.cps[.i])
+          r.push(.cps[.i])
+          .i += 1
+        }
+        if .more { .i += 2 }
+        continue
+      }
+      var lo = 0 - 1
+      if c == 92 {
+        .i += 1
+        match .escape(true) {
+          .cp(x) => { lo = x }
+          .ranges(rs, not) => {
+            let rs = rxNormalize(rs)
+            for x in if not { rxComplement(rs, top) } else { rs } {
+              r.push(x)
+            }
+          }
+          .node(_) => {}
+        }
+        if lo < 0 { continue }
+      } else {
+        lo = c
+        .i += 1
+      }
+      if .peek(0) == 45 && .peek(1) >= 0 && .peek(1) != 93 {
+        .i += 1
+        var hi = 0 - 1
+        let d = .cps[.i]
+        if d == 92 {
+          .i += 1
+          match .escape(true) {
+            .cp(x) => { hi = x }
+            _ => {}
+          }
+        } else if !(d == 91 && .peek(1) == 58) {
+          hi = d
+          .i += 1
+        }
+        if .error.count > 0 { return RxNode.seq([]) }
+        if hi < 0 {
+          .fail('a range in a class must end in a character')
+          return RxNode.seq([])
+        }
+        if hi < lo {
+          .fail(
+            'the range `' ++ rxShow(lo) ++ '-' ++ rxShow(hi) ++
+              '` is out of order',
+          )
+          return RxNode.seq([])
+        }
+        r.push(lo)
+        r.push(hi)
+      } else {
+        r.push(lo)
+        r.push(lo)
+      }
+    }
+    RxNode.set(.foldSet(rxNormalize(r)), negated)
+  }
+
+  // After `\`.
+  let .escape(inClass:Bool):RxEsc {
+    if !.more {
+      .fail('`\\` ends the pattern')
+      return RxEsc.cp(0)
+    }
+    let c = .cps[.i]
+    .i += 1
+    if c == 100 { return RxEsc.ranges(rxDigits, false) }
+    if c == 68 { return RxEsc.ranges(rxDigits, true) }
+    if c == 119 { return RxEsc.ranges(rxWord, false) }
+    if c == 87 { return RxEsc.ranges(rxWord, true) }
+    if c == 115 { return RxEsc.ranges(rxSpaces, false) }
+    if c == 83 { return RxEsc.ranges(rxSpaces, true) }
+    if c == 104 { return RxEsc.ranges(rxHorizontal, false) }
+    if c == 72 { return RxEsc.ranges(rxHorizontal, true) }
+    if c == 118 { return RxEsc.ranges(rxVertical, false) }
+    if c == 86 { return RxEsc.ranges(rxVertical, true) }
+    if c == 116 { return RxEsc.cp(9) }
+    if c == 110 { return RxEsc.cp(10) }
+    if c == 114 { return RxEsc.cp(13) }
+    if c == 102 { return RxEsc.cp(12) }
+    if c == 101 { return RxEsc.cp(27) }
+    if c == 97 { return RxEsc.cp(7) }
+    if c == 120 { return .hex() }
+    if c == 111 { return .octal() }
+    if c == 99 {
+      let x = .peek(0)
+      if x < 32 || x > 126 {
+        .fail('`\\c` needs a character after it')
+        return RxEsc.cp(0)
+      }
+      .i += 1
+      let up = if x >= 97 && x <= 122 { x - 32 } else { x }
+      return RxEsc.cp(up ~ 64)
+    }
+    if c == 48 { return .octalFrom(0, 2) }
+    if c == 112 || c == 80 {
+      .fail('`\\' ++ rxShow(c) ++ '` is not supported yet')
+      return RxEsc.cp(0)
+    }
+    if inClass {
+      if c == 98 { return RxEsc.cp(8) }
+      if c >= 49 && c <= 55 { return .octalFrom(c - 48, 2) }
+      if c < 128 && rxIsWordChar(c) {
+        .fail('`\\' ++ rxShow(c) ++ '` is not an escape in a class')
+        return RxEsc.cp(0)
+      }
+      return RxEsc.cp(c)
+    }
+    if c == 78 { return RxEsc.node(RxNode.dot(false)) }
+    if c == 82 { return RxEsc.node(.newline()) }
+    if c == 88 { return RxEsc.node(RxNode.grapheme) }
+    if c == 98 { return RxEsc.node(RxNode.check(7)) }
+    if c == 66 { return RxEsc.node(RxNode.check(8)) }
+    if c == 65 { return RxEsc.node(RxNode.check(4)) }
+    if c == 122 { return RxEsc.node(RxNode.check(5)) }
+    if c == 90 { return RxEsc.node(RxNode.check(6)) }
+    if c == 71 { return RxEsc.node(RxNode.check(9)) }
+    if c == 75 { return RxEsc.node(RxNode.keep) }
+    if c == 69 { return RxEsc.node(RxNode.seq([])) }
+    if c >= 49 && c <= 57 {
+      let (n, j) = .number(.i - 1)
+      .i = j
+      .refs.push(n)
+      return RxEsc.node(RxNode.backref(n, .fold))
+    }
+    if c == 103 { return .groupRef() }
+    if c == 107 {
+      let open = .peek(0)
+      let close = if open == 60 {
+        62
+      } else if open == 39 {
+        39
+      } else if open == 123 {
+        125
+      } else {
+        0 - 1
+      }
+      if close < 0 {
+        .fail('`\\k` is followed by `<name>`, `\'name\'` or `{name}`')
+        return RxEsc.cp(0)
+      }
+      .i += 1
+      let name = .name(close)
+      .namedRefs.push(name)
+      return RxEsc.node(RxNode.namedRef(name, .fold))
+    }
+    if c < 128 && rxIsWordChar(c) {
+      .fail('`\\' ++ rxShow(c) ++ '` is not an escape')
+      return RxEsc.cp(0)
+    }
+    RxEsc.cp(c)
+  }
+
+  // `\R`: a line break of any kind, "\r\n" being one.
+  let .newline():RxNode {
+    let one = RxNode.set(rxVertical, false)
+    if !.bytesMode { return one }
+    let both = RxNode.seq([RxNode.lit('\r', false), RxNode.lit('\n', false)])
+    RxNode.atomic(RxNode.alt([both, one]))
+  }
+
+  // `\g` and what follows it: `\gn`, `\g-n`, `\g{n}`, `\g{-n}` or
+  // `\g{name}`.
+  let .groupRef():RxEsc {
+    if .peek(0) == 60 || .peek(0) == 39 {
+      .fail('recursion is not supported yet')
+      return RxEsc.cp(0)
+    }
+    let braced = .eat(123)
+    let minus = .eat(45)
+    let (n, j) = .number(.i)
+    if j > .i {
+      .i = j
+      if braced && !.eat(125) {
+        .fail('`\\g{` is not closed')
+        return RxEsc.cp(0)
+      }
+      var group = n
+      if minus {
+        group = .groups - n + 1
+        if n == 0 || group < 1 {
+          .fail('a relative reference goes back past the first group')
+          return RxEsc.cp(0)
+        }
+      }
+      .refs.push(group)
+      return RxEsc.node(RxNode.backref(group, .fold))
+    }
+    if braced && !minus {
+      let name = .name(125)
+      .namedRefs.push(name)
+      return RxEsc.node(RxNode.namedRef(name, .fold))
+    }
+    .fail('`\\g` is followed by a group number or `{name}`')
+    RxEsc.cp(0)
+  }
+
+  // `\x` and up to two hex digits, or `\x{...}`.
+  let .hex():RxEsc {
+    var n = 0
+    if .eat(123) {
+      let start = .i
+      while .more && rxIsHex(.cps[.i]) {
+        if n <= 0x10ffff { n = n * 16 + rxHexValue(.cps[.i]) }
+        .i += 1
+      }
+      if .i == start || !.eat(125) {
+        .fail('`\\x{` is followed by hex digits and `}`')
+        return RxEsc.cp(0)
+      }
+    } else {
+      var k = 0
+      while k < 2 && .more && rxIsHex(.cps[.i]) {
+        n = n * 16 + rxHexValue(.cps[.i])
+        .i += 1
+        k += 1
+      }
+    }
+    .codePoint(n)
+  }
+
+  // `\o{...}`.
+  let .octal():RxEsc {
+    if !.eat(123) {
+      .fail('`\\o` is followed by `{` and octal digits')
+      return RxEsc.cp(0)
+    }
+    let start = .i
+    var n = 0
+    while .more && .cps[.i] >= 48 && .cps[.i] <= 55 {
+      if n <= 0x10ffff { n = n * 8 + .cps[.i] - 48 }
+      .i += 1
+    }
+    if .i == start || !.eat(125) {
+      .fail('`\\o{` is followed by octal digits and `}`')
+      return RxEsc.cp(0)
+    }
+    .codePoint(n)
+  }
+
+  // An octal number that began with `n`, and up to `more` digits more.
+  let .octalFrom(n:I64, more:I64):RxEsc {
+    var value = n
+    var k = 0
+    while k < more && .more && .cps[.i] >= 48 && .cps[.i] <= 55 {
+      value = value * 8 + .cps[.i] - 48
+      .i += 1
+      k += 1
+    }
+    .codePoint(value)
+  }
+
+  // `n` as a code point, if it can be one in this mode.
+  let .codePoint(n:I64):RxEsc {
+    if .bytesMode && n > 255 {
+      .fail('in bytes mode, a byte is at most `\\xff`')
+    } else if n > 0x10ffff {
+      .fail('a code point is at most `\\x{10ffff}`')
+    } else if !.bytesMode && n >= 0xd800 && n <= 0xdfff {
+      .fail('a surrogate is not a character')
+    }
+    RxEsc.cp(n)
+  }
+}
+
+// A pattern read: its tree, how many groups it has, and their names.
+struct RxParsed {
+  .tree:RxNode,
+  .groups:I64,
+  .names:[Bytes:I64],
+  .bytesMode:Bool,
+}
+
+// `source` read with `switches`, or why it cannot be.
+let rxParse(source:Bytes, switches:Bytes):Result<RxParsed, Bytes> {
+  var fold = false
+  var multi = false
+  var dotAll = false
+  var extended = false
+  var noAuto = false
+  var bytesMode = false
+  var unicode = false
+  for b in switches {
+    let s = I64(b)
+    if s == 105 {
+      fold = true
+    } else if s == 109 {
+      multi = true
+    } else if s == 115 {
+      dotAll = true
+    } else if s == 120 {
+      extended = true
+    } else if s == 110 {
+      noAuto = true
+    } else if s == 98 {
+      bytesMode = true
+    } else if s == 117 {
+      unicode = true
+    } else {
+      return .err('unknown switch `' ++ rxShow(s) ++ '`')
+    }
+  }
+  if bytesMode && unicode {
+    return .err('the switches `b` and `u` cannot both be on')
+  }
+  let cps:[I64] = []
+  if bytesMode {
+    for b in source { cps.push(I64(b)) }
+  } else {
+    if !utf8AllValid(source) { return .err('the pattern is not UTF-8') }
+    var i = 0
+    while i < source.count {
+      cps.push(utf8At(source, i))
+      i += utf8Width(I64(source[i]))
+    }
+  }
+  let p = RxParser {
+    cps: cps,
+    bytesMode: bytesMode,
+    fold: fold,
+    multi: multi,
+    dotAll: dotAll,
+    extended: extended,
+    noAuto: noAuto,
+  }
+  let tree = p.alternation()
+  if p.more { p.fail('`)` closes nothing') }
+  for n in p.refs {
+    if n > p.groups { p.fail('group ' ++ n.text() ++ ' does not exist') }
+  }
+  for name in p.namedRefs {
+    if !p.names.has(name) {
+      p.fail('there is no group named `' ++ name ++ '`')
+    }
+  }
+  if p.error.count > 0 { return .err(p.error) }
+  .ok(RxParsed {
+    tree: tree,
+    groups: p.groups,
+    names: p.names,
+    bytesMode: bytesMode,
+  })
+}
+
+// Makes a program of a tree.
+struct RxCompiler {
+  .registers:I64,
+  .names:[Bytes:I64],
+  .op:[I64] = [],
+  .x:[I64] = [],
+  .y:[I64] = [],
+  .z:[I64] = [],
+  .lits:[Bytes] = [],
+  .sets:[[I64]] = [],
+}
+
+extend RxCompiler {
+  let .here:I64 { .op.count }
+
+  let .emit(op:I64, x:I64, y:I64, z:I64) {
+    .op.push(op)
+    .x.push(x)
+    .y.push(y)
+    .z.push(z)
+  }
+
+  // Makes the split at `s` try `go` first and `skip` if that fails, or
+  // the other way round for the fewest.
+  let .branch(s:I64, go:I64, skip:I64, lazy:Bool) {
+    .x[s] = if lazy { skip } else { go }
+    .y[s] = if lazy { go } else { skip }
+  }
+
+  let .compile(n:RxNode) {
+    match n {
+      .lit(g, fold) => {
+        .lits.push(g)
+        .emit(rxLit, .lits.count - 1, if fold { 1 } else { 0 }, 0)
+      }
+      .set(r, negated) => {
+        .sets.push(r)
+        .emit(rxSet, .sets.count - 1, if negated { 1 } else { 0 }, 0)
+      }
+      .dot(all) => .emit(rxDot, if all { 1 } else { 0 }, 0, 0),
+      .grapheme => .emit(rxAny, 0, 0, 0),
+      .seq(xs) => {
+        for x in xs { .compile(x) }
+      }
+      .alt(xs) => {
+        let jumps:[I64] = []
+        var k = 0
+        while k < xs.count - 1 {
+          let s = .here
+          .emit(rxSplit, s + 1, 0, 0)
+          .compile(xs[k])
+          jumps.push(.here)
+          .emit(rxJump, 0, 0, 0)
+          .y[s] = .here
+          k += 1
+        }
+        .compile(xs[xs.count - 1])
+        for j in jumps { .x[j] = .here }
+      }
+      .capture(x, g) => {
+        .emit(rxSave, g * 2, 0, 0)
+        .compile(x)
+        .emit(rxSave, g * 2 + 1, 0, 0)
+      }
+      .repeat(x, low, high, kind) => {
+        if kind == 2 {
+          .compile(RxNode.atomic(RxNode.repeat(x, low, high, 0)))
+          return
+        }
+        var k = 0
+        while k < low {
+          .compile(x)
+          k += 1
+        }
+        if high < 0 {
+          let top = .here
+          .emit(rxSplit, 0, 0, 0)
+          let r = .registers
+          .registers += 1
+          .emit(rxMark, r, 0, 0)
+          .compile(x)
+          let check = .here
+          .emit(rxCheck, r, 0, 0)
+          .emit(rxJump, top, 0, 0)
+          .y[check] = .here
+          .branch(top, top + 1, .here, kind == 1)
+        } else {
+          let splits:[I64] = []
+          while k < high {
+            splits.push(.here)
+            .emit(rxSplit, 0, 0, 0)
+            .compile(x)
+            k += 1
+          }
+          for s in splits { .branch(s, s + 1, .here, kind == 1) }
+        }
+      }
+      .atomic(x) => {
+        let a = .here
+        .emit(rxAtomic, 0, 0, 0)
+        .compile(x)
+        .emit(rxSucceed, 0, 0, 0)
+        .x[a] = .here
+      }
+      .look(x, ahead, negated) => {
+        let a = .here
+        let how = (if ahead { 1 } else { 0 }) + (if negated { 2 } else { 0 })
+        .emit(rxLook, 0, how, if ahead { 0 } else { rxLength(x) })
+        .compile(x)
+        .emit(rxSucceed, 0, 0, 0)
+        .x[a] = .here
+      }
+      .check(k) => .emit(rxAssert, k, 0, 0),
+      .backref(g, fold) => .emit(rxBackref, g, if fold { 1 } else { 0 }, 0),
+      .namedRef(name, fold) => {
+        let g = .names[name] ?? 0
+        .emit(rxBackref, g, if fold { 1 } else { 0 }, 0)
+      }
+      .keep => .emit(rxKeep, 0, 0, 0),
+    }
+  }
+}
+
+let rxCompile(p:RxParsed):RxProgram {
+  let c = RxCompiler { registers: (p.groups + 1) * 2, names: p.names }
+  c.compile(p.tree)
+  c.emit(rxMatch, 0, 0, 0)
+  RxProgram {
+    op: c.op,
+    x: c.x,
+    y: c.y,
+    z: c.z,
+    lits: c.lits,
+    sets: c.sets,
+    groups: p.groups,
+    names: p.names,
+    registers: c.registers,
+    bytesMode: p.bytesMode,
+  }
+}
+
+// `RegExp(source, switches)`: `source` compiled, or why it cannot be.
+let regexpOf<T:Matchable, U:Matchable>(
+  source:T,
+  switches:U,
+):Result<RegExp, Bytes> {
+  let text = source._text
+  let sw = switches._text
+  match rxParse(text, sw) {
+    .ok(p) => .ok(RegExp {
+      source: text.slice(0, text.count),
+      switches: sw.slice(0, sw.count),
+      _program: rxCompile(p),
+    }),
+    .err(why) => .err(why),
+  }
+}
+
+// The literals compiled so far, by their switches and source.
+var rxLiterals:[Bytes:RegExp] = mapNew()
+
+// `/source/switches`, which was checked when it was compiled, compiled
+// the first time it is wanted.
+let regexpLiteral(source:Bytes, switches:Bytes):RegExp {
+  let key = switches ++ '/' ++ source
+  if let re = rxLiterals[key] { return re }
+  match regexpOf(source, switches) {
+    .ok(re) => {
+      rxLiterals[key] = re
+      return re
+    }
+    .err(_) => {}
+  }
+  let none:[RegExp] = []
+  none[0]
+}
+
+// A program at work on a text. `starts` has where each unit begins, and
+// then where the last ends; `n` is how many units there are. `trail`
+// remembers each change of a register, as the register and its value
+// before, so that it can be undone; `stack` has the alternatives not yet
+// taken, as where in the program, where in the text and how long the
+// trail was. `from` is where the search began, for `\G`.
+struct RxRun {
+  .program:RxProgram,
+  .text:Bytes,
+  .starts:[I64],
+  .n:I64,
+  .regs:[I64],
+  .trail:[I64] = [],
+  .stack:[I64] = [],
+  .from:I64 = 0,
+}
+
+// Where each unit of `text` begins, and then where the last ends.
+let rxStarts(text:Bytes, bytesMode:Bool):[I64] {
+  let out:[I64] = []
+  var i = 0
+  while i < text.count {
+    out.push(i)
+    i = if bytesMode { i + 1 } else { graphemeEnd(text, i) }
+  }
+  out.push(text.count)
+  out
+}
+
+// `re` at work on `s`. Bytes that are not UTF-8 are read in Unicode mode
+// as `String(s)` would read them.
+let rxRunOf<T:Matchable>(re:RegExp, s:T):RxRun {
+  let p = re._program
+  var text = s._text
+  if !p.bytesMode && !utf8AllValid(text) { text = utf8Repaired(text) }
+  let starts = rxStarts(text, p.bytesMode)
+  RxRun {
+    program: p,
+    text: text,
+    starts: starts,
+    n: starts.count - 1,
+    regs: array(p.registers, { k in 0 - 1 }),
+  }
+}
+
+extend RxRun {
+  let .set(r:I64, v:I64) {
+    .trail.push(r)
+    .trail.push(.regs[r])
+    .regs[r] = v
+  }
+
+  // Undoes the changes to registers until the trail is `to` long.
+  let .undo(to:I64) {
+    while .trail.count > to {
+      let old = .trail.pop()
+      let r = .trail.pop()
+      .regs[r] = old
+    }
+  }
+
+  // The code point unit `k` begins with.
+  let .first(k:I64):I64 {
+    let i = .starts[k]
+    if .program.bytesMode { I64(.text[i]) } else { utf8At(.text, i) }
+  }
+
+  // Whether unit `k` ends a line: "\n", or "\r\n" as one character.
+  let .newline(k:I64):Bool { I64(.text[.starts[k + 1] - 1]) == 10 }
+
+  let .word(k:I64):Bool { rxHas(rxWord, .first(k)) }
+
+  // Whether unit `k` is `g`, or, if `fold`, `g` but for the case of ASCII
+  // letters; `g` then has none that are capitals.
+  let .unitIs(k:I64, g:Bytes, fold:Bool):Bool {
+    let i = .starts[k]
+    if .starts[k + 1] - i != g.count { return false }
+    var j = 0
+    while j < g.count {
+      var b = I64(.text[i + j])
+      if fold && b >= 65 && b <= 90 { b += 32 }
+      if b != I64(g[j]) { return false }
+      j += 1
+    }
+    true
+  }
+
+  // Whether the `len` units at `b` are those at `a`.
+  let .same(a:I64, b:I64, len:I64, fold:Bool):Bool {
+    if b + len > .n { return false }
+    let i = .starts[a]
+    let j = .starts[b]
+    let size = .starts[a + len] - i
+    if .starts[b + len] - j != size { return false }
+    var k = 0
+    while k < size {
+      var c = I64(.text[i + k])
+      var d = I64(.text[j + k])
+      if fold && c >= 65 && c <= 90 { c += 32 }
+      if fold && d >= 65 && d <= 90 { d += 32 }
+      if c != d { return false }
+      k += 1
+    }
+    true
+  }
+
+  // Whether assertion `kind` holds at `pos`: 0 `^`, 1 `^` in `m` mode,
+  // 2 `$`, 3 `$` in `m` mode, 4 `\A`, 5 `\z`, 6 `\Z`, 7 `\b`, 8 `\B`
+  // and 9 `\G`.
+  let .holds(kind:I64, pos:I64):Bool {
+    let n = .n
+    if kind == 0 || kind == 4 { return pos == 0 }
+    if kind == 1 { return pos == 0 || pos < n && .newline(pos - 1) }
+    if kind == 2 || kind == 6 {
+      return pos == n || pos == n - 1 && .newline(pos)
+    }
+    if kind == 3 { return pos == n || .newline(pos) }
+    if kind == 5 { return pos == n }
+    if kind == 9 { return pos == .from }
+    let before = pos > 0 && .word(pos - 1)
+    let after = pos < n && .word(pos)
+    if kind == 7 { before != after } else { before == after }
+  }
+
+  // Runs the program from instruction `start` at unit `at`: where the
+  // match ends, at the first `rxMatch` or `rxSucceed`, or -1 if there is
+  // none. Alternatives it leaves behind are dropped.
+  let .run(start:I64, at:I64):I64 {
+    let p = .program
+    let base = .stack.count
+    let trail = .trail.count
+    var pc = start
+    var pos = at
+    while true {
+      let op = p.op[pc]
+      var ok = true
+      if op <= rxAny {
+        // One unit.
+        ok = pos < .n
+        if ok {
+          if op == rxLit {
+            ok = .unitIs(pos, p.lits[p.x[pc]], p.y[pc] == 1)
+          } else if op == rxSet {
+            ok = rxHas(p.sets[p.x[pc]], .first(pos)) != (p.y[pc] == 1)
+          } else if op == rxDot {
+            ok = p.x[pc] == 1 || !.newline(pos)
+          }
+        }
+        if ok {
+          pos += 1
+          pc += 1
+        }
+      } else if op == rxSplit {
+        .stack.push(p.y[pc])
+        .stack.push(pos)
+        .stack.push(.trail.count)
+        pc = p.x[pc]
+      } else if op == rxJump {
+        pc = p.x[pc]
+      } else if op == rxSave || op == rxMark {
+        .set(p.x[pc], pos)
+        pc += 1
+      } else if op == rxAssert {
+        ok = .holds(p.x[pc], pos)
+        pc += 1
+      } else if op == rxBackref {
+        let g = p.x[pc]
+        let a = .regs[g * 2]
+        let b = .regs[g * 2 + 1]
+        ok = a >= 0 && b >= a && .same(a, pos, b - a, p.y[pc] == 1)
+        if ok { pos += b - a }
+        pc += 1
+      } else if op == rxKeep {
+        .set(0, pos)
+        pc += 1
+      } else if op == rxAtomic {
+        let end = .run(pc + 1, pos)
+        ok = end >= 0
+        if ok { pos = end }
+        pc = p.x[pc]
+      } else if op == rxLook {
+        let how = p.y[pc]
+        let mark = .trail.count
+        var found = false
+        if how % 2 == 1 {
+          found = .run(pc + 1, pos) >= 0
+        } else {
+          let from = pos - p.z[pc]
+          found = from >= 0 && .run(pc + 1, from) == pos
+        }
+        ok = found != (how >= 2)
+        if how >= 2 { .undo(mark) }
+        pc = p.x[pc]
+      } else if op == rxCheck {
+        pc = if .regs[p.x[pc]] == pos { p.y[pc] } else { pc + 1 }
+      } else {
+        while .stack.count > base { .stack.pop() }
+        return pos
+      }
+      if !ok {
+        if .stack.count == base {
+          .undo(trail)
+          return 0 - 1
+        }
+        let t = .stack.pop()
+        pos = .stack.pop()
+        pc = .stack.pop()
+        .undo(t)
+      }
+    }
+    0 - 1
+  }
+
+  // The first match at unit `from` or after it: where each group begins
+  // and ends, -1 for one that took no part; or nil.
+  let .search(from:I64):[I64]? {
+    var start = from
+    let size = (.program.groups + 1) * 2
+    while start <= .n {
+      .from = from
+      var k = 0
+      while k < .regs.count {
+        .regs[k] = 0 - 1
+        k += 1
+      }
+      .trail = []
+      .stack = []
+      .regs[0] = start
+      let end = .run(0, start)
+      if end >= 0 {
+        .regs[1] = end
+        return .some(.regs.slice(0, size))
+      }
+      start += 1
+    }
+    nil
+  }
+
+  // The text of units `a` up to `b`.
+  let .piece(a:I64, b:I64):Bytes {
+    .text.slice(.starts[a], .starts[b])
+  }
+}
+
+// The Match that `regs` say, in `input`.
+let rxMatchOf<T:Matchable>(input:T, run:RxRun, regs:[I64]):Match<T> {
+  let captures:[T?] = []
+  var k = 0
+  while k * 2 < regs.count {
+    let a = regs[k * 2]
+    let b = regs[k * 2 + 1]
+    if a >= 0 && b >= a {
+      captures.push(.some(input._make(run.piece(a, b))))
+    } else {
+      captures.push(nil)
+    }
+    k += 1
+  }
+  let named:[Bytes:T] = mapNew()
+  for name in run.program.names.keys() {
+    let g = run.program.names[name] ?? 0
+    if let t = captures[g] { named[name] = t }
+  }
+  let end = if regs[1] >= regs[0] { regs[1] } else { regs[0] }
+  Match {
+    input: input,
+    text: input._make(run.piece(regs[0], end)),
+    index: regs[0],
+    range: Range(regs[0], end, false),
+    captures: captures,
+    named: named,
+  }
+}
+
+// The text of group `g`, empty if it took no part.
+let rxGroupText(run:RxRun, regs:[I64], g:I64):Bytes {
+  let a = regs[g * 2]
+  let b = regs[g * 2 + 1]
+  if a >= 0 && b >= a { run.piece(a, b) } else { '' }
+}
+
+// `t`, a replacement, with `$&` and `$0` the match, `$n` and `${n}` group
+// `n`, `$<name>` and `${name}` the group of that name, and `$$` a `$`.
+let rxExpand(t:Bytes, run:RxRun, regs:[I64]):Bytes {
+  let out:[Bytes] = []
+  let names = run.program.names
+  let groups = run.program.groups
+  var i = 0
+  var plain = 0
+  while i < t.count {
+    if I64(t[i]) != 36 || i + 1 >= t.count {
+      i += 1
+      continue
+    }
+    let c = I64(t[i + 1])
+    var take = 0 - 1
+    var next = i + 2
+    if c == 36 {
+      out.push(t.slice(plain, i + 1))
+      plain = i + 2
+      i += 2
+      continue
+    } else if c == 38 {
+      take = 0
+    } else if rxIsDigit(c) {
+      take = c - 48
+      if i + 2 < t.count && rxIsDigit(I64(t[i + 2])) {
+        let two = take * 10 + I64(t[i + 2]) - 48
+        if two <= groups {
+          take = two
+          next = i + 3
+        }
+      }
+      if take > groups { take = 0 - 1 }
+    } else if c == 123 || c == 60 {
+      let close = if c == 123 { 125 } else { 62 }
+      var j = i + 2
+      while j < t.count && I64(t[j]) != close { j += 1 }
+      if j < t.count {
+        let inside = t.slice(i + 2, j)
+        if let g = names[inside] {
+          take = g
+        } else if c == 123 {
+          if let g = Int64::parse(inside) {
+            if g >= 0 && g <= groups { take = g }
+          }
+        }
+        next = j + 1
+      }
+    }
+    if take < 0 {
+      i += 1
+      continue
+    }
+    out.push(t.slice(plain, i))
+    out.push(rxGroupText(run, regs, take))
+    plain = next
+    i = next
+  }
+  out.push(t.slice(plain, t.count))
+  ''.join(out)
+}
+
+// Replaces the first match, or every one, with `with`.
+let rxReplace<T:Matchable>(re:RegExp, s:T, with:T, all:Bool):T {
+  let run = rxRunOf(re, s)
+  let template = with._text
+  let out:[Bytes] = []
+  var last = 0
+  var from = 0
+  while from <= run.n {
+    if let regs = run.search(from) {
+      let end = if regs[1] >= regs[0] { regs[1] } else { regs[0] }
+      out.push(run.piece(last, regs[0]))
+      out.push(rxExpand(template, run, regs))
+      last = end
+      from = if end > regs[0] { end } else { end + 1 }
+      if !all { break }
+    } else {
+      break
+    }
+  }
+  out.push(run.piece(last, run.n))
+  s._make(''.join(out))
+}
+
+extend RegExp {
+  // Whether `s` has a match.
+  let .test<T:Matchable>(s:T):Bool {
+    match rxRunOf(self, s).search(0) {
+      .some(_) => true,
+      nil => false,
+    }
+  }
+
+  // The first match in `s`, if there is one.
+  let .exec<T:Matchable>(s:T):Match<T>? {
+    let run = rxRunOf(self, s)
+    if let regs = run.search(0) { .some(rxMatchOf(s, run, regs)) } else { nil }
+  }
+
+  // Every match in `s`, in order, none overlapping another. After one
+  // that is empty, the next is looked for a unit later.
+  let .matchAll<T:Matchable>(s:T):[Match<T>] {
+    let run = rxRunOf(self, s)
+    let out:[Match<T>] = []
+    var from = 0
+    while from <= run.n {
+      if let regs = run.search(from) {
+        out.push(rxMatchOf(s, run, regs))
+        let end = if regs[1] >= regs[0] { regs[1] } else { regs[0] }
+        from = if end > regs[0] { end } else { end + 1 }
+      } else {
+        break
+      }
+    }
+    out
+  }
+
+  // `s` with its first match replaced by `with`, in which `$&`, `$1`,
+  // `$<name>` and so on are what matched.
+  let .replace<T:Matchable>(s:T, with:T):T {
+    rxReplace(self, s, with, false)
+  }
+
+  // `s` with every match replaced by `with`.
+  let .replaceAll<T:Matchable>(s:T, with:T):T {
+    rxReplace(self, s, with, true)
+  }
+
+  // The pieces of `s` between its matches. An empty match splits where
+  // it is, but not at the start or at the end of a piece.
+  let .split<T:Matchable>(s:T):[T] {
+    let run = rxRunOf(self, s)
+    let out:[T] = []
+    var last = 0
+    var from = 0
+    while from < run.n {
+      if let regs = run.search(from) {
+        let a = regs[0]
+        let b = if regs[1] >= a { regs[1] } else { a }
+        if a >= run.n { break }
+        if b == last {
+          from = a + 1
+        } else {
+          out.push(s._make(run.piece(last, a)))
+          last = b
+          from = if b > a { b } else { b + 1 }
+        }
+      } else {
+        break
+      }
+    }
+    out.push(s._make(run.piece(last, run.n)))
+    out
+  }
+}
+
+extend RegExp:Printable {
+  let .text():Bytes { '/' ++ .source ++ '/' ++ .switches }
+}
+
+extend RegExp:Equatable {
+  let .equals(b:RegExp):Bool {
+    .source == b.source && .switches == b.switches
+  }
+}

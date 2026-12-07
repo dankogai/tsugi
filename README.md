@@ -35,6 +35,7 @@ The [documents](documents/) folder has the full story:
   [String](documents/String.md),
   [Array](documents/Array.md), [Map](documents/Map.md),
   [Set](documents/Set.md), [Range](documents/Range.md),
+  [RegExp](documents/RegExp.md),
   [Sequence](documents/Sequence.md),
   [Optional](documents/Optional.md), [Result](documents/Result.md) and
   [Tuple](documents/Tuple.md)
@@ -435,6 +436,13 @@ and runs every golden test in `stage0/tests`.
   `T` is there
 - unions with positional fields; nested, literal and wildcard patterns,
   and ranges as patterns: `match n { ..<0 => ..., 1...9 => ... }`
+- `RegExp`, regular expressions in PCRE's syntax with an engine of its
+  own: `/(\w+)@(\w+)/i` is checked when compiled, `RegExp(s, 'i')` at run
+  time. They match `String` or `Bytes`, a character at a time (`.` is a
+  whole grapheme) or, with `/.../b`, a byte at a time; lazy and possessive
+  repeats, atomic and named groups, back references, lookahead and
+  lookbehind, `test`, `exec`, `matchAll`, `replace`, `replaceAll` and
+  `split`
 - arithmetic, comparison and short-circuit boolean operators
 - `say(x)` for anything with `Printable`; `Bytes` are written out as they are
 
@@ -446,6 +454,7 @@ and runs every golden test in `stage0/tests`.
 - `array(n, f)` and `bytes(xs)` as functions of their types
 - properties with a getter and a setter; `x.count` is built in
 - more of ranges: ends that are not integers
+- more of `RegExp`: `\p{...}`, case beyond ASCII, recursion and conditions
 - a local `var` inside a function value: closures capture by value, so a
   `var` has to be copied into a `let` before a closure can use it (a
   top-level `var` has no such limit)

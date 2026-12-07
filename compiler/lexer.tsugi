@@ -22,6 +22,7 @@ enum TokKind {
   .tmplHead,
   .tmplMid,
   .tmplTail,
+  .regexpLit,
 }
 
 struct Tok { .kind:TokKind, .text:Bytes, .pos:ast.Pos }
@@ -148,6 +149,52 @@ extend Lexer {
   // The byte at `k`, or 0 past the end, which is no kind of digit or letter.
   let .at(k:I64):I64 {
     if k < .src.count { I64(.src[k]) } else { 0 }
+  }
+
+  // Whether a `/` here begins a RegExp rather than dividing: after
+  // nothing, after an operator but `)`, `]` and `}`, at the start of a
+  // template's `${`, and after a keyword but those that are values.
+  let .opens():Bool {
+    if .toks.count == 0 { return true }
+    let last = .toks[.toks.count - 1]
+    if last.kind == .op { return !has([')', ']', '}'], last.text) }
+    if last.kind == .tmplHead || last.kind == .tmplMid { return true }
+    if last.kind == .kw {
+      return !has(['self', 'true', 'false', 'nil'], last.text)
+    }
+    false
+  }
+
+  // `/source/switches`: a RegExp. It ends at a `/` that is neither
+  // escaped nor in a class, on the same line, and the letters right after
+  // it are its switches. Its text is the switches, `/` and the source.
+  let .regexp(pos:ast.Pos) {
+    var j = .i + 1
+    var inClass = false
+    while true {
+      let d = .at(j)
+      if j >= .src.count || d == newline ||
+        d == 92 && (j + 1 >= .src.count || .at(j + 1) == newline) {
+        ast.fail(pos, 'a regular expression ends with `/` on its line')
+      }
+      if d == 92 {
+        j += 1
+      } else if d == 91 && !inClass {
+        inClass = true
+        if .at(j + 1) == 94 { j += 1 }
+        if .at(j + 1) == 93 { j += 1 }
+      } else if d == 93 {
+        inClass = false
+      } else if d == 47 && !inClass {
+        break
+      }
+      j += 1
+    }
+    var k = j + 1
+    while isLower(.at(k)) { k += 1 }
+    let text = .src.slice(j + 1, k) ++ '/' ++ .src.slice(.i + 1, j)
+    .push(.regexpLit, text, pos)
+    .advance(k - .i)
   }
 
   let .startsWith(part:Bytes):Bool {
@@ -550,6 +597,8 @@ extend Lexer {
         while isDigit(.at(j)) { j += 1 }
         .push(.intLit, .src.slice(.i, j), pos)
         .advance(j - .i)
+      } else if c == 47 && .opens() {
+        .regexp(pos)
       } else if isDigit(c) {
         .number(pos)
       } else if c == 36 {

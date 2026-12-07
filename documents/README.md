@@ -20,6 +20,7 @@ Each standard type has a page of its own:
 | [Array.md](Array.md)                 | `[T]`                                        |
 | [Map.md](Map.md)                     | `[K:V]`                                     |
 | [Range.md](Range.md)                 | `Range<I>`, `a ..< b`, `a ... b` and slices  |
+| [RegExp.md](RegExp.md)               | `RegExp`, `/pattern/` and `Match<T>`         |
 | [Optional.md](Optional.md)           | `T?`                                         |
 | [Result.md](Result.md)               | `Result<T, E>`                               |
 | [Tuple.md](Tuple.md)                 | `(A, B)`                                     |

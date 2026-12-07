@@ -9,6 +9,7 @@ export type TokKind =
   | "upper"
   | "kw"
   | "op"
+  | "regexp"
   | "eof";
 export type Tok = { k: TokKind; text: string; pos: Pos };
 
@@ -118,6 +119,18 @@ function isIdent(c: string): boolean {
   return isLower(c) || isUpper(c) || isDigit(c);
 }
 
+// Whether a `/` after `last` begins a RegExp rather than dividing: after
+// nothing, after an operator but `)`, `]` and `}`, and after a keyword
+// but those that are values.
+function opens(last: Tok | undefined): boolean {
+  if (last === undefined) return true;
+  if (last.k === "op") return ![")", "]", "}"].includes(last.text);
+  if (last.k === "kw") {
+    return !["self", "true", "false", "nil"].includes(last.text);
+  }
+  return false;
+}
+
 // `file` is recorded in every position, for error messages.
 export function lex(src: string, file?: string): Tok[] {
   const toks: Tok[] = [];
@@ -149,6 +162,37 @@ export function lex(src: string, file?: string): Tok[] {
     }
     const pos: Pos = { line, col, file };
     const last = toks[toks.length - 1];
+    if (c === "/" && opens(last)) {
+      // `/source/switches`: a RegExp. It ends at a `/` that is neither
+      // escaped nor in a class, on the same line, and the letters right
+      // after it are its switches. Its text is the switches, `/` and the
+      // source.
+      let j = i + 1;
+      let inClass = false;
+      while (true) {
+        const d = j < src.length ? src[j] : "\n";
+        if (d === "\n" || (d === "\\" && src[j + 1] === "\n")) {
+          fail(pos, "a regular expression ends with `/` on its line");
+        }
+        if (d.charCodeAt(0) > 126) {
+          fail(pos, "stage0 reads only ASCII in a regular expression");
+        }
+        if (d === "\\") j++;
+        else if (d === "[" && !inClass) {
+          inClass = true;
+          if (src[j + 1] === "^") j++;
+          if (src[j + 1] === "]") j++;
+        } else if (d === "]") inClass = false;
+        else if (d === "/" && !inClass) break;
+        j++;
+      }
+      let k = j + 1;
+      while (k < src.length && isLower(src[k])) k++;
+      const text = src.slice(j + 1, k) + "/" + src.slice(i + 1, j);
+      toks.push({ k: "regexp", text, pos });
+      advance(k - i);
+      continue;
+    }
     if (isDigit(c) && last?.k === "op" && last.text === ".") {
       // After a dot it is a member of a tuple, `t.0`, and the next dot ends
       // it: `t.0.1` is two of them, not a float.

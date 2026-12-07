@@ -80,7 +80,7 @@ true
 
 | Switch | Does                                                              |
 | ------ | ----------------------------------------------------------------- |
-| `i`    | case is ignored; for now only of the ASCII letters               |
+| `i`    | case is ignored, as Unicode folds it; see [Case](#case)         |
 | `m`    | `^` and `$` match at the start and end of every line              |
 | `s`    | `.` matches a line end too                                        |
 | `x`    | white space and `#` comments in the pattern are ignored           |
@@ -140,7 +140,7 @@ true
 | `\N`                       | any one unit but a line end                               |
 | `\R`                       | a line end: `\r\n`, `\n`, `\r`, and the other Unicode ones |
 | `[abc]` `[^abc]` `[a-z]`   | one of these, none of these, one in this range            |
-| `\d` `\w` `\s`             | an ASCII digit, word character (`[A-Za-z0-9_]`) or white space |
+| `\d` `\w` `\s`             | an ASCII digit, word character (`[A-Za-z0-9_]`) or white space; `\p` is for the others |
 | `\D` `\W` `\S`             | any other                                                 |
 | `\h` `\v` `\H` `\V`        | horizontal or vertical white space of Unicode, or not     |
 | `[[:alpha:]]` `[[:^digit:]]` | a POSIX class, of ASCII: `alnum` `alpha` `ascii` `blank` `cntrl` `digit` `graph` `lower` `print` `punct` `space` `upper` `word` `xdigit` |
@@ -156,6 +156,9 @@ true
 | `\k<name>` `\k'name'` `\k{name}` `\g{name}` `(?P=name)` | what the named group matched |
 | `(?=x)` `(?!x)`            | `x` follows, or does not                                  |
 | `(?<=x)` `(?<!x)`          | `x` comes before, or does not; `x` must be of a fixed length, each of its choices |
+| `\p{name}` `\pL` `\P{name}` `\p{^name}` | a unit whose first code point has the property, or not; see [Properties](#properties) |
+| `(?R)` `(?1)` `(?+1)` `(?-1)` `(?&name)` `(?P>name)` `\g<1>` `\g<name>` | what the whole pattern or a group would match, matched again here; see [Calls](#calls) |
+| `(?(1)x\|y)` `(?(<name>)x\|y)` `(?(R)x\|y)` `(?(?=z)x\|y)` `(?(DEFINE)x)` | `x` if a condition holds, else `y`; see [Conditions](#conditions) |
 | `^` `$`                    | the start, and the end or before a last line end; with `m`, of any line |
 | `\A` `\z` `\Z`             | the start, the end, and the end or before a last line end |
 | `\b` `\B`                  | between a `\w` and a `\W` (or the ends), or not           |
@@ -163,10 +166,120 @@ true
 | `\K`                       | the match starts here, what came before still being needed |
 | `(?#...)`                  | a comment                                                 |
 
-Not yet: `\p{...}` and `\P{...}`, case ignored beyond ASCII, recursion
-(`(?R)`, `(?1)`), conditions (`(?(1)...)`), `(?|...)` and verbs such as
-`(*FAIL)`. Each is an error that says so, so a pattern that uses one will
-not quietly match something else.
+Not yet: `(?|...)`, verbs such as `(*FAIL)`, and properties that are not
+listed below, such as `Bidi_Class`. Each is an error that says so, so a
+pattern that uses one will not quietly match something else.
+
+The characters are of Unicode 18.0: what a character is, the properties
+and the folding of case.
+
+## Properties
+
+`\p{name}` matches a unit whose first code point has the property `name`,
+and `\P{name}` or `\p{^name}` one whose first does not. A name of one
+letter needs no braces: `\pL`. Names are compared as Unicode says, ignoring
+case, spaces, `_` and `-`, so `\p{Lu}`, `\p{uppercase letter}` and
+`\p{UPPERCASE_LETTER}` are one.
+
+| Name                                  | Is                                                     |
+| ------------------------------------- | ------------------------------------------------------ |
+| `Lu`, `Uppercase_Letter`, `L`, `Letter`, `LC` or `L&` ... | a general category, or a group of them (`L`, `M`, `N`, `P`, `S`, `Z`, `C`, `LC`) |
+| `gc=Lu`, `General_Category=Lu`        | the same                                               |
+| `Greek`, `Grek`, `Han` ...            | a script, by its Script_Extensions: `\p{Hiragana}` matches `ー`, which both kana share |
+| `sc=Greek`, `Script=Greek`            | a script, by Script alone                              |
+| `scx=Greek`, `Script_Extensions=Greek` | a script, by Script_Extensions                        |
+| `Alphabetic`, `White_Space`, `Emoji`, `ID_Start` ... | a binary property, by its long or short name: every one of the UCD that a property is made of, from `ASCII_Hex_Digit` to `XID_Start` |
+| `Any`, `ASCII`                        | any code point, or one below 128                       |
+| `Xan`, `Xwd`, `Xps`, `Xsp`, `Xuc`     | PCRE's own: a letter or number, those and `_`, white space (both), and what may be written as a universal character name |
+
+A property is the same whether or not case is ignored: `/\p{Lu}/i`
+matches only capitals. In bytes mode a byte is taken for the code point of
+its number.
+
+```tsugi
+let main() {
+  if let m = /\p{L}+/.exec("1 αβγ!") { say(m.text) }
+  say(/\p{Greek}/.test("abc"))
+  if let m = /[\p{Han}\p{Hiragana}]+/.exec("その漢字とかな") { say(m.text) }
+}
+```
+
+```text
+αβγ
+false
+その漢字とかな
+```
+
+## Case
+
+With `i`, a letter matches whatever folds as it does, by Unicode's full
+case folding: `/straße/i` matches `STRASSE`, `/ΣΑΣ/i` matches `σας`, and
+`/k/i` matches the Kelvin sign `K`. A unit of the text may match more than
+one of the pattern, or one of the pattern more than one of the text, so
+long as both fold alike. A class takes in what folds as one of its own
+(`[a-z]` with `i` has the Kelvin sign too), but not by way of an escape:
+`\d`, `\w`, `\s` and `\p{...}` mean the same with `i` or without it.
+
+In bytes mode case is folded for ASCII letters only.
+
+## Calls
+
+`(?1)` matches what group 1 would, here: the pattern of the group is run
+again, not the text it matched matched again, as `\1` does. `(?R)` or `(?0)`
+does it for the whole pattern, so a pattern can match what nests:
+
+```tsugi
+let main() {
+  let balanced = /\((?:[^()]|(?R))*\)/
+  for m in balanced.matchAll("a(b(c)d)e(f)(") { say(m.text) }
+  say(/^((.)(?1)\2|.?)$/.test("racecar"))
+}
+```
+
+```text
+(b(c)d)
+(f)
+true
+```
+
+`(?+1)` calls the next group to be opened, and `(?-1)` the last opened;
+`(?&name)`, `(?P>name)` and `\g<name>` call a group by name, and `\g<1>`,
+`\g'1'`, `\g<+1>` and `\g<-1>` are other ways to write a call by number.
+A call may be backtracked into. When it ends, the groups are as they were
+before it: what they matched inside it is forgotten. A call of a group at
+the place where a call of it is already under way fails, so `(?R)` alone
+matches nothing rather than nothing for ever.
+
+## Conditions
+
+`(?(c)yes|no)` matches `yes` if the condition `c` holds and `no` if not;
+without `|no` it matches nothing if not. The condition is one of:
+
+| Condition                    | Holds if                                         |
+| ---------------------------- | ------------------------------------------------ |
+| `1`, `+1`, `-1`              | the group has matched                            |
+| `<name>`, `'name'`, `name`   | the named group has matched                      |
+| `R`                          | a call is under way                              |
+| `R1`, `R&name`               | the latest call under way is of that group       |
+| `?=x`, `?!x`, `?<=x`, `?<!x` | that lookahead or lookbehind holds               |
+| `DEFINE`                     | never: its groups are there only to be called    |
+
+```tsugi
+let main() {
+  for m in /(\()?\d+(?(1)\))/.matchAll("(12) 34 (56") { say(m.text) }
+  let ip = /(?(DEFINE)(?<n>25[0-5]|2[0-4]\d|1?\d?\d))^(?&n)(\.(?&n)){3}$/
+  say(ip.test("192.168.1.255"))
+  say(ip.test("192.168.1.256"))
+}
+```
+
+```text
+(12)
+34
+56
+true
+false
+```
 
 ## Using one
 
@@ -279,4 +392,5 @@ pattern is compiled to. It tries the choices of `|` in order and repeats
 greedily unless told otherwise, so the first match found is the one Perl
 would find. Like those engines it can take very long on a pattern such as
 `(a*)*b` against many `a`s with no `b`; an atomic group or a possessive
-repeat is how to stop it trying again.
+repeat is how to stop it trying again. There is no limit on how long it
+may try.

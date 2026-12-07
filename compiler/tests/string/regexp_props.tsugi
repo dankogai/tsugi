@@ -1,0 +1,32 @@
+// Every match of `re` in `s`.
+let all(re:RegExp, s:String) {
+  let found:[String] = []
+  for m in re.matchAll(s) { found.push(`${m.index}:${m.text}`) }
+  say(`${re} ${found}`)
+}
+
+let main() {
+  // Unicode 18.0: a linker joins the consonant after it, with or without
+  // one before it.
+  say("\u{915}\u{94d}\u{937}".count)
+  say("\u{94d}\u{915}".count)
+  say("\u{1cf5}\u{915}".count)
+  all(/./, "a\u{94d}\u{915}b")
+  // Scripts, and their extensions.
+  let s = "ひらがなとカタカナーの漢字"
+  all(/\p{Hiragana}+/, s)
+  all(/\p{sc=Hiragana}+/, s)
+  all(/\p{Katakana}+/, s)
+  all(/\p{Han}/, s)
+  all(/[\p{Hira}\p{Kana}]+/, s)
+  all(/\p{Lo}{2}/, "日本")
+  all(/\p{Emoji}/, "a😀1")
+  all(/\p{Extended_Pictographic}/, "★😀")
+  // Case folded fully.
+  all(/ΣΑΣ/i, "σας ΣΑΣ σασ")
+  all(/straße/i, "STRASSE Strasse STRAẞE")
+  all(/ﬁ/i, "fi FI ﬁ")
+  all(/[α-ω]+/i, "ΑΒΓ")
+  if let .ok(re) = RegExp("\\p{Cyrillic}+", "") { all(re, "abc где") }
+  if let .err(why) = RegExp("\\p{Klingon}") { say(why) }
+}

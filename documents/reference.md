@@ -1322,7 +1322,7 @@ A `String` is text as a sequence of characters. It holds UTF-8 that is
 well formed, always, and is not changed once made; `_bytes` is not for a
 program to touch, and `s.bytes`, `c.bytes` and `s.codepoints.bytes` are
 copies of it. A `Character` is one extended grapheme cluster of
-Unicode Standard Annex #29, by the properties of Unicode 16.0.
+Unicode Standard Annex #29, by the properties of Unicode 18.0.
 
 A literal is read by the compiler written in tsugi, and not by stage0,
 where `"` and a backtick are errors:
@@ -1589,7 +1589,17 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   as `String` counts them: `.` and `\X` match one, a literal matches only
   whole characters, and a class tests a character's first code point. In
   bytes mode the unit is a byte.
-- `\d`, `\w`, `\s`, `\b`, the POSIX classes and `i` are of ASCII.
+- `\d`, `\w`, `\s`, `\b` and the POSIX classes are of ASCII;
+  `\p{name}` and `\P{name}` are of Unicode's properties: general
+  categories, scripts and Script_Extensions, and its binary properties.
+- With `i` case is ignored by Unicode's full case folding, so a unit of
+  the text and the pattern may differ in length (`ß` and `ss`); classes
+  take in what folds alike, escapes do not. In bytes mode `i` is of ASCII.
+- `(?R)`, `(?1)`, `(?&name)` and `\g<1>` call the pattern or a group, and
+  `(?(1)yes|no)` and its kin choose by a condition: whether a group has
+  matched, whether a call is under way, an assertion, or `DEFINE`.
+- What a character is, its properties and its folding are of Unicode
+  18.0.
 - The functions are `re.test(s)`, `re.exec(s)`, `re.matchAll(s)`,
   `re.replace(s, with: t)`, `re.replaceAll(s, with: t)` and `re.split(s)`,
   where `s` is a `String` or `Bytes` and the text that comes back is of

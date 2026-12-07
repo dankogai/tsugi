@@ -121,9 +121,6 @@ error: a range in a class must end in a character
 error: a code point is at most `\x{10ffff}`
 error: in bytes mode, a byte is at most `\xff`
 error: a surrogate is not a character
-error: `\p` is not supported yet
-error: recursion is not supported yet
-error: conditions are not supported yet
 error: `(*` is not supported yet
 error: `(?|` is not supported yet
 error: a relative reference goes back past the first group

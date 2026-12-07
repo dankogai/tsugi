@@ -141,7 +141,7 @@ cost: $42, and Bytes too
 
 The element of a String is a `Character`: one grapheme cluster, as
 [Unicode Standard Annex #29](https://unicode.org/reports/tr29/) defines
-it, for Unicode 16.0.
+it, for Unicode 18.0.
 
 ```tsugi
 let show(s:String) {

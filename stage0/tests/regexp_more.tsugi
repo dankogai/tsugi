@@ -1,0 +1,118 @@
+// Properties, case folding, calls of groups and conditions.
+let rx(p:Bytes, sw:Bytes):RegExp? {
+  match RegExp(p, sw) {
+    .ok(re) => .some(re),
+    .err(why) => {
+      say('error: ' ++ why)
+      nil
+    }
+  }
+}
+
+// Every match of `p` in `s`, with its groups.
+let all(p:Bytes, sw:Bytes, s:Bytes) {
+  if let re = rx(p, sw) {
+    let found:[Bytes] = []
+    for m in re.matchAll(s) {
+      var t = m.index.text() ++ ':' ++ m.text
+      var k = 1
+      while k < m.captures.count {
+        t = t ++ '|' ++ (m.captures[k] ?? '-')
+        k += 1
+      }
+      found.push(t)
+    }
+    say(re.text() ++ ' ' ++ ' '.join(found))
+  }
+}
+
+let main() {
+  // Properties.
+  let greek = 'ab \xce\xb1\xce\xb2\xce\xb3 \xce\x91 12 \xd9\xa3\xd9\xa4'
+  all('\\p{L}+', '', greek)
+  all('\\pL+', '', greek)
+  all('\\p{Lu}', '', greek)
+  all('\\P{L}+', '', 'ab-12c')
+  all('\\p{^L}+', '', 'ab-12c')
+  all('\\p{Greek}+', '', greek)
+  all('\\p{sc=Grek}+', '', greek)
+  all('\\p{Script_Extensions=Greek}+', '', greek)
+  all('\\p{Nd}+', '', greek)
+  all('\\p{gc=Decimal_Number}+', '', greek)
+  all('[\\p{N}\\p{Lu}]+', '', greek)
+  all('[^\\p{L} ]+', '', greek)
+  all('\\p{Han}+', '', 'x \xe6\xbc\xa2\xe5\xad\x97 y')
+  all('\\p{L&}+', '', 'a\xc7\x85 \xe6\xbc\xa2')
+  all('\\p{Xan}+', '', 'a1_\xce\xb1')
+  all('\\p{Xwd}+', '', 'a1_\xce\xb1-')
+  all('\\p{White_Space}', '', 'a\xc2\xa0b c')
+  all('\\p{wspace}', '', 'a\xc2\xa0b c')
+  all('\\p{ General Category = punct }', '', 'a, b!')
+  all('\\p{Any}', '', 'a\xce\xb1')
+  all('\\p{ASCII}+', '', 'a\xce\xb1b')
+  all('\\p{Emoji_Presentation}', '', 'a\xf0\x9f\x98\x80b')
+  all('\\p{Cn}', '', 'a\xcd\xb8b')
+  all('\\p{Lu}', 'i', 'aA')
+  all('\\p{L}', 'b', 'a\xce\xb1')
+  // Case folded, Unicode's way.
+  all('stra\\x{df}e', 'i', 'STRASSE strasse Stra\xc3\x9fe')
+  all('ss', 'i', '\xc3\x9f \xe1\xba\x9e ss')
+  all('\\x{3a3}+', 'i', '\xcf\x83\xcf\x82\xce\xa3')
+  all('[\\x{3c3}]+', 'i', '\xcf\x83\xcf\x82\xce\xa3')
+  all('k', 'i', 'k K \xe2\x84\xaa')
+  all('[a-z]', 'i', 'K\xe2\x84\xaa')
+  all('\\w', 'i', '\xe2\x84\xaa')
+  all('[\\W]', 'i', 'k')
+  all('\\x{130}', 'i', 'i\xcc\x87 \xc4\xb0')
+  all('(\\w+) \\1', 'i', 'Hello HELLO hello')
+  all('(\\x{df}) \\1', 'i', '\xc3\x9f SS')
+  all('(?<=SS)x', 'i', 'ssx')
+  all('A', 'bi', 'aA')
+  // Calls of groups.
+  all('\\((?:[^()]|(?R))*\\)', '', 'a(b(c)d)e(f)(')
+  all('^((.)(?1)\\2|.?)$', '', 'racecar')
+  all('^((.)(?1)\\2|.?)$', '', 'abca')
+  all('(\\d+)-(?1)', '', '12-345')
+  all('(?<n>a|b(?&n)c)', '', 'bbacc')
+  all('(?P<n>x|\\(y(?P>n)\\))', '', '(y(yx))')
+  all('(a)\\g<1>', '', 'aa')
+  all('(a)\\g<-1>', '', 'aa')
+  all('(a)\\g\'1\'', '', 'aa')
+  all('(?+1)(b)', '', 'bb')
+  all('(?-1)', '', 'x')
+  all('(?R)', '', 'x')
+  all('a(?R)?b', '', 'aaabbb')
+  all('(a|(?R)b)', '', 'ab')
+  // Conditions.
+  all('(\\()?\\d+(?(1)\\))', '', '(12) 34 (56 78)')
+  all('(?<q>")?\\w+(?(<q>)")', '', '"a" b "c')
+  all('(?<q>")?\\w+(?(q)")', '', '"a" b')
+  all('(?(?=\\d)\\d{3}|[a-z]{2})', '', '123 ab 1a')
+  all('(?(?!\\d)[a-z]|\\d\\d)', '', 'a 12 3')
+  all('(?:x|y)(?(?<=x)a|b)', '', 'xa xb ya yb')
+  all('(?(1)a|b)(x)?', '', 'bxax')
+  all('(a(?(R1)b|c)(?1)?)', '', 'acab acabab')
+  all('(?(R)a|b)', '', 'ab')
+  all(
+    '(?(DEFINE)(?<n>25[0-5]|2[0-4]\\d|1?\\d?\\d))\\b(?&n)(?:\\.(?&n)){3}\\b',
+    '',
+    '192.168.1.255 999.1.1.1 10.0.0.1',
+  )
+  // Mistakes.
+  rx('\\p{Nope}', '')
+  rx('\\p{L', '')
+  rx('\\p1', '')
+  rx('\\p{bc=L}', '')
+  rx('[\\p{Nope}]', '')
+  rx('(?(1)a|b|c)(x)', '')
+  rx('(?(DEFINE)a|b)', '')
+  rx('(?(?x)a)', '')
+  rx('(?(nope)a)', '')
+  rx('(?2)(a)', '')
+  rx('(?+0)', '')
+  rx('(?-1)', '')
+  rx('(?1', '')
+  rx('\\g<x', '')
+  rx('(?&x)', '')
+  rx('(?<=(?1))(a)', '')
+}

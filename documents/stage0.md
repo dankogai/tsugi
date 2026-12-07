@@ -38,6 +38,8 @@ source files
 | `emit.ts`    | monomorphization and code generation                          |
 | `runtime.ts` | the part of the runtime written in WebAssembly text           |
 | `core.tsugi` | the part of the runtime written in tsugi                      |
+| `regexp.ts`  | checks the pattern of a RegExp literal, as `core.tsugi` would |
+| `unicode.ts` | the Unicode tables of `core.tsugi`, from the UCD's files      |
 | `compile.ts` | module loading, the pipeline, and a minimal WASI host         |
 | `main.ts`    | the command line                                              |
 | `test.ts`    | the golden-test runner                                        |
@@ -503,6 +505,25 @@ in WebAssembly text. It is also the first tsugi code the compiler depends on.
 under Deno: standard input, output and error, the command line, reading and
 writing whole files, each supplied by the caller as a function, and the exit
 status, which `run` returns.
+
+### Unicode tables
+
+What `core.tsugi` knows of Unicode is in tables that `unicode.ts` writes
+into it, from the files of the Unicode Character Database:
+
+```sh
+deno task unicode path/to/ucd
+```
+
+It rewrites `graphemeTable`, for where characters end, and the tables
+between `// ---- Unicode tables ----` and the end of them, for `\p` and
+case folding in a RegExp; and the names of properties in `regexp.ts`, so
+that stage0 knows them too. Each table is a function giving a `Bytes`, not
+a value, so that a program that never asks for one does not carry it.
+The numbers in them are in base 32, read by `rxNumbers`. To move to a
+newer Unicode, run it on the new files, then `deno task embed` and
+`deno task bootstrap`, and check `GraphemeBreakTest.txt` against what a
+String makes of it.
 
 ## Tests
 

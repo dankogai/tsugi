@@ -4,6 +4,15 @@
 // same. Nothing here matches anything; core.tsugi compiles the pattern
 // when the program runs.
 
+// ---- Unicode names ----
+const CATEGORIES =
+  "Cc=Control=cntrl Cf=Format Co=Private_Use Cs=Surrogate Ll=Lowercase_Letter Lm=Modifier_Letter Lo=Other_Letter Lt=Titlecase_Letter Lu=Uppercase_Letter Mc=Spacing_Mark Me=Enclosing_Mark Mn=Nonspacing_Mark Nd=Decimal_Number=digit Nl=Letter_Number No=Other_Number Pc=Connector_Punctuation Pd=Dash_Punctuation Pe=Close_Punctuation Pf=Final_Punctuation Pi=Initial_Punctuation Po=Other_Punctuation Ps=Open_Punctuation Sc=Currency_Symbol Sk=Modifier_Symbol Sm=Math_Symbol So=Other_Symbol Zl=Line_Separator Zp=Paragraph_Separator Zs=Space_Separator C=Other Cn=Unassigned L=Letter LC=Cased_Letter M=Mark=Combining_Mark N=Number P=Punctuation=punct S=Symbol Z=Separator";
+const SCRIPTS =
+  "Adlm=Adlam Aghb=Caucasian_Albanian Ahom=Ahom Arab=Arabic Armi=Imperial_Aramaic Armn=Armenian Avst=Avestan Bali=Balinese Bamu=Bamum Bass=Bassa_Vah Batk=Batak Beng=Bengali Berf=Beria_Erfe Bhks=Bhaiksuki Bopo=Bopomofo Brah=Brahmi Brai=Braille Bugi=Buginese Buhd=Buhid Cakm=Chakma Cans=Canadian_Aboriginal Cari=Carian Cham=Cham Cher=Cherokee Chrs=Chorasmian Copt=Coptic=Qaac Cpmn=Cypro_Minoan Cprt=Cypriot Cyrl=Cyrillic Deva=Devanagari Diak=Dives_Akuru Dogr=Dogra Dsrt=Deseret Dupl=Duployan Egyp=Egyptian_Hieroglyphs Elba=Elbasan Elym=Elymaic Ethi=Ethiopic Gara=Garay Geor=Georgian Glag=Glagolitic Gong=Gunjala_Gondi Gonm=Masaram_Gondi Goth=Gothic Gran=Grantha Grek=Greek Gujr=Gujarati Gukh=Gurung_Khema Guru=Gurmukhi Hang=Hangul Hani=Han Hano=Hanunoo Hatr=Hatran Hebr=Hebrew Hira=Hiragana Hluw=Anatolian_Hieroglyphs Hmng=Pahawh_Hmong Hmnp=Nyiakeng_Puachue_Hmong Hrkt=Katakana_Or_Hiragana Hung=Old_Hungarian Ital=Old_Italic Java=Javanese Jurc=Jurchen Kali=Kayah_Li Kana=Katakana Kawi=Kawi Khar=Kharoshthi Khmr=Khmer Khoj=Khojki Kits=Khitan_Small_Script Knda=Kannada Krai=Kirat_Rai Kthi=Kaithi Lana=Tai_Tham Laoo=Lao Latn=Latin Lepc=Lepcha Limb=Limbu Lina=Linear_A Linb=Linear_B Lisu=Lisu Lyci=Lycian Lydi=Lydian Mahj=Mahajani Maka=Makasar Mand=Mandaic Mani=Manichaean Marc=Marchen Medf=Medefaidrin Mend=Mende_Kikakui Merc=Meroitic_Cursive Mero=Meroitic_Hieroglyphs Mlym=Malayalam Modi=Modi Mong=Mongolian Mroo=Mro Mtei=Meetei_Mayek Mult=Multani Mymr=Myanmar Nagm=Nag_Mundari Nand=Nandinagari Narb=Old_North_Arabian Nbat=Nabataean Newa=Newa Nkoo=Nko Nshu=Nushu Ogam=Ogham Olck=Ol_Chiki Onao=Ol_Onal Orkh=Old_Turkic Orya=Oriya Osge=Osage Osma=Osmanya Ougr=Old_Uyghur Palm=Palmyrene Pauc=Pau_Cin_Hau Pcun=Proto_Cuneiform Perm=Old_Permic Phag=Phags_Pa Phli=Inscriptional_Pahlavi Phlp=Psalter_Pahlavi Phnx=Phoenician Plrd=Miao Prti=Inscriptional_Parthian Rjng=Rejang Rohg=Hanifi_Rohingya Runr=Runic Samr=Samaritan Sarb=Old_South_Arabian Saur=Saurashtra Seal=Seal Sgnw=SignWriting Shaw=Shavian Shrd=Sharada Sidd=Siddham Sidt=Sidetic Sind=Khudawadi Sinh=Sinhala Sogd=Sogdian Sogo=Old_Sogdian Sora=Sora_Sompeng Soyo=Soyombo Sund=Sundanese Sunu=Sunuwar Sylo=Syloti_Nagri Syrc=Syriac Tagb=Tagbanwa Takr=Takri Tale=Tai_Le Talu=New_Tai_Lue Taml=Tamil Tang=Tangut Tavt=Tai_Viet Tayo=Tai_Yo Telu=Telugu Tfng=Tifinagh Tglg=Tagalog Thaa=Thaana Thai=Thai Tibt=Tibetan Tirh=Tirhuta Tnsa=Tangsa Todr=Todhri Tols=Tolong_Siki Toto=Toto Tutg=Tulu_Tigalari Ugar=Ugaritic Vaii=Vai Vith=Vithkuqi Wara=Warang_Citi Wcho=Wancho Xpeo=Old_Persian Xsux=Cuneiform Yezi=Yezidi Yiii=Yi Zanb=Zanabazar_Square Zinh=Inherited=Qaai Zyyy=Common Zzzz=Unknown";
+const PROPERTIES =
+  "AHex=ASCII_Hex_Digit Alpha=Alphabetic Bidi_C=Bidi_Control Bidi_M=Bidi_Mirrored CI=Case_Ignorable Cased CWCF=Changes_When_Casefolded CWCM=Changes_When_Casemapped CWL=Changes_When_Lowercased CWKCF=Changes_When_NFKC_Casefolded CWT=Changes_When_Titlecased CWU=Changes_When_Uppercased Dash DI=Default_Ignorable_Code_Point Dep=Deprecated Dia=Diacritic Emoji EComp=Emoji_Component EMod=Emoji_Modifier EBase=Emoji_Modifier_Base EPres=Emoji_Presentation XO_NFC=Expands_On_NFC XO_NFD=Expands_On_NFD XO_NFKC=Expands_On_NFKC XO_NFKD=Expands_On_NFKD ExtPict=Extended_Pictographic Ext=Extender Comp_Ex=Full_Composition_Exclusion Gr_Base=Grapheme_Base Gr_Ext=Grapheme_Extend Gr_Link=Grapheme_Link Hex=Hex_Digit Hyphen IDSB=IDS_Binary_Operator IDST=IDS_Trinary_Operator IDSU=IDS_Unary_Operator ID_Compat_Math_Continue ID_Compat_Math_Start IDC=ID_Continue IDS=ID_Start Ideo=Ideographic Join_C=Join_Control LOE=Logical_Order_Exception Lower=Lowercase Math MCM=Modifier_Combining_Mark NChar=Noncharacter_Code_Point Pat_Syn=Pattern_Syntax Pat_WS=Pattern_White_Space PCM=Prepended_Concatenation_Mark QMark=Quotation_Mark Radical RI=Regional_Indicator STerm=Sentence_Terminal SD=Soft_Dotted Term=Terminal_Punctuation UIdeo=Unified_Ideograph Upper=Uppercase VS=Variation_Selector WSpace=White_Space XIDC=XID_Continue XIDS=XID_Start";
+// ---- end of Unicode names ----
+
 type Node =
   | { k: "unit" }
   | { k: "seq"; xs: Node[] }
@@ -73,6 +82,37 @@ const show = (c: number) => String.fromCodePoint(c);
 // does the same work.
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
+// Names as core.tsugi's `rxLoose` compares them.
+const loose = (n: string) =>
+  [...n].filter((c) => !" _-\t\n\v\f\r".includes(c)).map((c) =>
+    c >= "A" && c <= "Z" ? c.toLowerCase() : c
+  ).join("");
+
+const named = (names: string, n: string) =>
+  names.split(" ").some((v) => v.split("=").some((x) => loose(x) === loose(n)));
+
+// Whether `\p{name}` is a property, as `rxPropertyOf` decides.
+function isProperty(name: string): boolean {
+  const at = [...name].findIndex((c) => c === "=" || c === ":");
+  if (at >= 0) {
+    const key = loose(name.slice(0, at));
+    const value = name.slice(at + 1);
+    if (key === "gc" || key === "generalcategory") {
+      return named(CATEGORIES, value);
+    }
+    if (
+      key === "sc" || key === "script" || key === "scx" ||
+      key === "scriptextensions"
+    ) return named(SCRIPTS, value);
+    return false;
+  }
+  const v = loose(name);
+  return ["any", "ascii", "l&", "xan", "xwd", "xps", "xsp", "xuc"].includes(
+    v,
+  ) ||
+    named(CATEGORIES, name) || named(PROPERTIES, name) || named(SCRIPTS, name);
+}
+
 // Why `source` with `switches` is not a pattern, or undefined if it is.
 export function checkRegExp(
   source: string,
@@ -99,6 +139,7 @@ export function checkRegExp(
   const refs: number[] = [];
   const namedRefs: string[] = [];
   let flags = { ...sw };
+  const call: Node = { k: "ref" };
 
   const failed = (why: string) => {
     if (error === undefined) error = why;
@@ -282,7 +323,28 @@ export function checkRegExp(
     }
     if (c === 48) return octalFrom(0, 2);
     if (c === 112 || c === 80) {
-      failed("`\\" + show(c) + "` is not supported yet");
+      let n = "";
+      if (eat(123)) {
+        eat(94);
+        const start = i;
+        while (more() && cps[i] !== 125) i++;
+        if (!more()) {
+          failed("`\\p{` is not closed");
+          return 0;
+        }
+        n = text(start, i);
+        i++;
+      } else {
+        const l = peek(0);
+        if (!((l >= 65 && l <= 90) || (l >= 97 && l <= 122))) {
+          failed("`\\p` is followed by a letter or `{name}`");
+          return 0;
+        }
+        n = show(l);
+        i++;
+      }
+      if (isProperty(n)) return "set";
+      failed("`\\p{" + n + "}` is not a property");
       return 0;
     }
     if (inClass) {
@@ -312,9 +374,17 @@ export function checkRegExp(
       return { k: "ref" };
     }
     if (c === 103) {
-      if (peek(0) === 60 || peek(0) === 39) {
-        failed("recursion is not supported yet");
-        return 0;
+      const open = peek(0);
+      if (open === 60 || open === 39) {
+        const close = open === 60 ? 62 : 39;
+        i++;
+        const d = peek(0);
+        if (isDigit(d) || ((d === 43 || d === 45) && isDigit(peek(1)))) {
+          if (groupNumber(close) < 0) return 0;
+          return call;
+        }
+        namedRefs.push(name(close));
+        return call;
       }
       const braced = eat(123);
       const minus = eat(45);
@@ -443,12 +513,109 @@ export function checkRegExp(
   const repeatable = (n: Node) =>
     n.k !== "zero" && !(n.k === "seq" && n.xs.length === 0);
 
-  const body = (): Node => {
+  const choices = (): Node[] => {
     const was = { ...flags };
-    const n = alternation();
+    const alts = [sequence()];
+    while (eat(124)) alts.push(sequence());
     flags = was;
     if (!eat(41)) failed("`(` is not closed");
-    return n;
+    return alts;
+  };
+
+  const body = (): Node => {
+    const alts = choices();
+    return alts.length === 1 ? alts[0] : { k: "alt", xs: alts };
+  };
+
+  function groupNumber(close: number): number {
+    const plus = eat(43);
+    const minus = !plus && eat(45);
+    const [n, j] = number(i);
+    i = j;
+    if (!eat(close)) {
+      failed("a group number is followed by `" + show(close) + "`");
+      return -1;
+    }
+    let g = n;
+    if (plus) {
+      g = groups + n;
+      if (n === 0) {
+        failed("a relative reference goes forward by 1 or more");
+        return -1;
+      }
+    } else if (minus) {
+      g = groups - n + 1;
+      if (n === 0 || g < 1) {
+        failed("a relative reference goes back past the first group");
+        return -1;
+      }
+    }
+    refs.push(g);
+    return g;
+  }
+
+  const branches = (): Node | undefined => {
+    const alts = choices();
+    if (alts.length > 2) {
+      failed("a condition has at most two choices");
+      return undefined;
+    }
+    const zero: Node = { k: "zero" };
+    const other: Node = alts.length === 2 ? alts[1] : { k: "seq", xs: [] };
+    return {
+      k: "alt",
+      xs: [{ k: "seq", xs: [zero, alts[0]] }, { k: "seq", xs: [zero, other] }],
+    };
+  };
+
+  const condition = (): Node | undefined => {
+    const c = peek(0);
+    const d = peek(1);
+    if (c === 63) {
+      const e = peek(2);
+      if (d === 61 || d === 33) {
+        i += 2;
+        body();
+        return branches();
+      }
+      if (d === 60 && (e === 61 || e === 33)) {
+        i += 3;
+        const b = body();
+        behind(b);
+        behind(b);
+        return branches();
+      }
+      failed("`(?(?` is followed by `=`, `!`, `<=` or `<!`");
+      return undefined;
+    }
+    if (isDigit(c) || ((c === 43 || c === 45) && isDigit(d))) {
+      if (groupNumber(41) < 0) return undefined;
+    } else if (c === 60 || c === 39) {
+      i++;
+      namedRefs.push(name(c === 60 ? 62 : 39));
+      if (!eat(41)) {
+        failed("the condition of `(?(` ends with `)`");
+        return undefined;
+      }
+    } else if (c === 82 && (d === 41 || d === 38 || isDigit(d))) {
+      i++;
+      if (eat(38)) namedRefs.push(name(41));
+      else if (isDigit(d)) {
+        if (groupNumber(41) < 0) return undefined;
+      } else i++;
+    } else if (i + 7 <= cps.length && text(i, i + 7) === "DEFINE)") {
+      i += 7;
+      const alts = choices();
+      if (alts.length > 1) {
+        failed("`(?(DEFINE)` has only one choice");
+        return undefined;
+      }
+      return { k: "zero" };
+    } else {
+      namedRefs.push(name(41));
+    }
+    if (error !== undefined) return undefined;
+    return branches();
   };
 
   const named = (close: number): Node => {
@@ -522,16 +689,22 @@ export function checkRegExp(
       failed("`(?|` is not supported yet");
       return undefined;
     }
-    if (
-      c === 82 || c === 38 || (c === 80 && d === 62) || isDigit(c) ||
-      ((c === 43 || c === 45) && isDigit(d))
-    ) {
-      failed("recursion is not supported yet");
-      return undefined;
+    if (c === 82 && d === 41) {
+      i += 2;
+      return call;
+    }
+    if (c === 38 || (c === 80 && d === 62)) {
+      i += c === 38 ? 1 : 2;
+      namedRefs.push(name(41));
+      return call;
+    }
+    if (isDigit(c) || ((c === 43 || c === 45) && isDigit(d))) {
+      if (groupNumber(41) < 0) return undefined;
+      return call;
     }
     if (c === 40) {
-      failed("conditions are not supported yet");
-      return undefined;
+      i++;
+      return condition();
     }
     let on = true;
     const set = { ...flags };

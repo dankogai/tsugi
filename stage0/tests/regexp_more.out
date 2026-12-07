@@ -1,0 +1,78 @@
+/\p{L}+/ 0:ab 3:αβγ 7:Α
+/\pL+/ 0:ab 3:αβγ 7:Α
+/\p{Lu}/ 7:Α
+/\P{L}+/ 2:-12
+/\p{^L}+/ 2:-12
+/\p{Greek}+/ 3:αβγ 7:Α
+/\p{sc=Grek}+/ 3:αβγ 7:Α
+/\p{Script_Extensions=Greek}+/ 3:αβγ 7:Α
+/\p{Nd}+/ 9:12 12:٣٤
+/\p{gc=Decimal_Number}+/ 9:12 12:٣٤
+/[\p{N}\p{Lu}]+/ 7:Α 9:12 12:٣٤
+/[^\p{L} ]+/ 9:12 12:٣٤
+/\p{Han}+/ 2:漢字
+/\p{L&}+/ 0:aǅ
+/\p{Xan}+/ 0:a1 3:α
+/\p{Xwd}+/ 0:a1_α
+/\p{White_Space}/ 1:  3: 
+/\p{wspace}/ 1:  3: 
+/\p{ General Category = punct }/ 1:, 4:!
+/\p{Any}/ 0:a 1:α
+/\p{ASCII}+/ 0:a 2:b
+/\p{Emoji_Presentation}/ 1:😀
+/\p{Cn}/ 1:͸
+/\p{Lu}/i 1:A
+/\p{L}/b 0:a 1:�
+/stra\x{df}e/i 0:STRASSE 8:strasse 16:Straße
+/ss/i 0:ß 2:ẞ 4:ss
+/\x{3a3}+/i 0:σςΣ
+/[\x{3c3}]+/i 0:σςΣ
+/k/i 0:k 2:K 4:K
+/[a-z]/i 0:K 1:K
+/\w/i 
+/[\W]/i 
+/\x{130}/i 0:i̇ 2:İ
+/(\w+) \1/i 0:Hello HELLO|Hello
+/(\x{df}) \1/i 0:ß SS|ß
+/(?<=SS)x/i 2:x
+/A/bi 0:a 1:A
+/\((?:[^()]|(?R))*\)/ 1:(b(c)d) 9:(f)
+/^((.)(?1)\2|.?)$/ 0:racecar|racecar|r
+/^((.)(?1)\2|.?)$/ 
+/(\d+)-(?1)/ 0:12-345|12
+/(?<n>a|b(?&n)c)/ 0:bbacc|bbacc
+/(?P<n>x|\(y(?P>n)\))/ 0:(y(yx))|(y(yx))
+/(a)\g<1>/ 0:aa|a
+/(a)\g<-1>/ 0:aa|a
+/(a)\g'1'/ 0:aa|a
+/(?+1)(b)/ 0:bb|b
+error: a relative reference goes back past the first group
+/(?R)/ 
+/a(?R)?b/ 0:aaabbb
+/(a|(?R)b)/ 0:a|a
+/(\()?\d+(?(1)\))/ 0:(12)|( 5:34|- 9:56|- 12:78|-
+/(?<q>")?\w+(?(<q>)")/ 0:"a"|" 4:b|- 7:c|-
+/(?<q>")?\w+(?(q)")/ 0:"a"|" 4:b|-
+/(?(?=\d)\d{3}|[a-z]{2})/ 0:123 4:ab
+/(?(?!\d)[a-z]|\d\d)/ 0:a 2:12
+/(?:x|y)(?(?<=x)a|b)/ 0:xa 9:yb
+/(?(1)a|b)(x)?/ 0:bx|x
+/(a(?(R1)b|c)(?1)?)/ 0:acab|acab 5:acabab|acabab
+/(?(R)a|b)/ 1:b
+/(?(DEFINE)(?<n>25[0-5]|2[0-4]\d|1?\d?\d))\b(?&n)(?:\.(?&n)){3}\b/ 0:192.168.1.255|- 24:10.0.0.1|-
+error: `\p{Nope}` is not a property
+error: `\p{` is not closed
+error: `\p` is followed by a letter or `{name}`
+error: `\p{bc=L}` is not a property
+error: `\p{Nope}` is not a property
+error: a condition has at most two choices
+error: `(?(DEFINE)` has only one choice
+error: `(?(?` is followed by `=`, `!`, `<=` or `<!`
+error: there is no group named `nope`
+error: group 2 does not exist
+error: a relative reference goes forward by 1 or more
+error: a relative reference goes back past the first group
+error: a group number is followed by `)`
+error: a group name is letters, digits and `_`, not first a digit, and then `>`
+error: there is no group named `x`
+error: a lookbehind must be of a fixed length

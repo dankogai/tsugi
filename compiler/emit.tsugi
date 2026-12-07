@@ -729,15 +729,19 @@ extend Emitter {
 
   let .stringLit(value:Bytes):Bytes {
     if !.strings.has(value) {
-      var data = ''
+      // Collected a byte at a time, and made Bytes once: a long literal
+      // would take long to grow a Bytes at a time.
+      let data:[Byte] = []
       for b in value {
         let c = I64(b)
-        data ++= '\\' ++ bytes([hexDigits[c / 16], hexDigits[c % 16]])
+        data.push(Byte(92))
+        data.push(hexDigits[c / 16])
+        data.push(hexDigits[c % 16])
       }
       .strings[value] = Str {
         id: '$str.' ++ .strings.count.text(),
         len: value.count,
-        data: data,
+        data: bytes(data),
       }
     }
     let s = ast.sure(.strings[value])

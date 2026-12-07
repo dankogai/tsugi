@@ -26,7 +26,7 @@ un [caf] noir
 true
 false
 né
-/CAFÉ/i [5:CAFÉ]
+/CAFÉ/i [0:café, 5:CAFÉ, 10:Café]
 /café|ok/i [0:café, 14:ok]
 /n.e/ [5:née]
 the range `ü-a` is out of order

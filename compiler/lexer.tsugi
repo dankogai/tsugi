@@ -328,7 +328,9 @@ extend Lexer {
     let close = if .startsWith('\'\'\'') { '\'\'\'' } else { '\'' }
     let many = close.count == 3
     .advance(close.count)
-    var value = ''
+    // The bytes so far: collected, and made Bytes once at the end, as a
+    // long literal would take long to grow a Bytes at a time.
+    let value:[Byte] = []
     while true {
       if .i >= .src.count || (!many && I64(.src[.i]) == newline) {
         ast.fail(
@@ -349,7 +351,7 @@ extend Lexer {
       if d != backslash {
         // Only printable ASCII is written as it is.
         if d > 126 || (d < 32 && !(many && d == newline)) { .unprintable(d) }
-        value ++= bytes([Byte(d)])
+        value.push(Byte(d))
         .advance(1)
         continue
       }
@@ -358,9 +360,7 @@ extend Lexer {
         if !isHex(.at(.i + 2)) || !isHex(.at(.i + 3)) {
           ast.fail(.pos(), '`\\x` needs two hex digits')
         }
-        value ++= bytes([
-          Byte(hexDigit(.at(.i + 2)) * 16 + hexDigit(.at(.i + 3))),
-        ])
+        value.push(Byte(hexDigit(.at(.i + 2)) * 16 + hexDigit(.at(.i + 3))))
         .advance(4)
         continue
       }
@@ -388,10 +388,10 @@ extend Lexer {
         ast.fail(.pos(), 'unknown escape in a literal')
         0
       }
-      value ++= bytes([Byte(byte)])
+      value.push(Byte(byte))
       .advance(2)
     }
-    .push(.strLit, value, pos)
+    .push(.strLit, bytes(value), pos)
   }
 
   // The text of a `String` literal from here to `close`, which is passed

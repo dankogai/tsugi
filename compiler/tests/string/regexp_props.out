@@ -1,0 +1,18 @@
+1
+1
+1
+/./ [0:a्क, 1:b]
+/\p{Hiragana}+/ [0:ひらがなと, 9:ーの]
+/\p{sc=Hiragana}+/ [0:ひらがなと, 10:の]
+/\p{Katakana}+/ [5:カタカナー]
+/\p{Han}/ [11:漢, 12:字]
+/[\p{Hira}\p{Kana}]+/ [0:ひらがなとカタカナーの]
+/\p{Lo}{2}/ [0:日本]
+/\p{Emoji}/ [1:😀, 2:1]
+/\p{Extended_Pictographic}/ [1:😀]
+/ΣΑΣ/i [0:σας, 4:ΣΑΣ, 8:σασ]
+/straße/i [0:STRASSE, 8:Strasse, 16:STRAẞE]
+/ﬁ/i [0:fi, 3:FI, 6:ﬁ]
+/[α-ω]+/i [0:ΑΒΓ]
+/\p{Cyrillic}+/ [4:где]
+`\p{Klingon}` is not a property

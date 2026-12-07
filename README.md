@@ -441,8 +441,10 @@ and runs every golden test in `stage0/tests`.
   time. They match `String` or `Bytes`, a character at a time (`.` is a
   whole grapheme) or, with `/.../b`, a byte at a time; lazy and possessive
   repeats, atomic and named groups, back references, lookahead and
-  lookbehind, `test`, `exec`, `matchAll`, `replace`, `replaceAll` and
-  `split`
+  lookbehind, Unicode properties (`\p{Greek}`), full case folding,
+  calls of groups and recursion (`(?R)`, `(?1)`), conditions
+  (`(?(1)...)`, `(?(DEFINE)...)`), `test`, `exec`, `matchAll`, `replace`,
+  `replaceAll` and `split`
 - arithmetic, comparison and short-circuit boolean operators
 - `say(x)` for anything with `Printable`; `Bytes` are written out as they are
 
@@ -454,7 +456,8 @@ and runs every golden test in `stage0/tests`.
 - `array(n, f)` and `bytes(xs)` as functions of their types
 - properties with a getter and a setter; `x.count` is built in
 - more of ranges: ends that are not integers
-- more of `RegExp`: `\p{...}`, case beyond ASCII, recursion and conditions
+- more of `RegExp`: `(?|...)`, the verbs such as `(*FAIL)`, properties
+  that are not binary such as `Bidi_Class`, and a limit on backtracking
 - a local `var` inside a function value: closures capture by value, so a
   `var` has to be copied into a `let` before a closure can use it (a
   top-level `var` has no such limit)

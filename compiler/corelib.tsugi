@@ -3140,7 +3140,7 @@ let source = '\n'.join([
   '// ---- Grapheme clusters ----',
   '//',
   '// Where one character ends and the next begins: the extended grapheme',
-  '// clusters of Unicode Standard Annex #29, for Unicode 16.0.',
+  '// clusters of Unicode Standard Annex #29, for Unicode 18.0.',
   '//',
   '// What a code point is for that purpose, its class. Hangul syllables,',
   '// `gcLV` and `gcLVT`, are worked out; the others are in the table.',
@@ -3166,6 +3166,8 @@ let source = '\n'.join([
   'let gcConsonant = 17',
   'let gcLV = 18',
   'let gcLVT = 19',
+  '// A linker that is not Extend, but a letter of its own.',
+  'let gcLinkerOther = 20',
   '',
   '// Every run of code points that is not `gcOther`, in order: how far i' ++
     't',
@@ -3173,74 +3175,89 @@ let source = '\n'.join([
     ' code',
   '// points it has, if any; then a letter for its class, `A` for 1 and s' ++
     'o',
-  '// on: there is no `L` and no `O`.',
-  '// Generated from the Unicode Character Database, properties',
-  '// Grapheme_Cluster_Break, Extended_Pictographic and Indic_Conjunct_Br' ++
-    'eak.',
-  'let graphemeTable = \'\'\'\\',
-  '0-9C0B0-1C0A0-hC2n-wC9P3C0Pgh-33D7n-6D7b-18D1D1-1D1-1D1D1k-5Ia-aD1C1a-' ++
-    'kDgD2t\\',
-  '-6D0I1-5D2-1D1-3DxI1Du-qD2j-aD1m-8D9Do-3D1-8D1-2D1-4D17-2D1g-1I5-8D16-' ++
-    'nD0I0-\\',
+  '// on: there is no `L`, `O`, `R` or `S`.',
+  '// Made by `deno task unicode` from the properties Grapheme_Cluster_Br' ++
+    'eak,',
+  '// Extended_Pictographic and Indic_Conjunct_Break.',
+  'let graphemeTable():Bytes {',
+  '  \'\'\'\\',
+  '0-9C0B0-1C0A0-hC2n-wC9P3C0Pgh-33D7n-6D7b-18D1D1-1D1-1D1-2D1i-5Ia-aD1C1' ++
+    'a-kDgD2\\',
+  't-6D0I1-5D2-1D1-3DxI1Du-qD2j-aD1m-8D9Do-3D1-8D1-2D1-4D17-2D1g-1I5-8D16' ++
+    '-nD0I0-\\',
   'vD0Jh-10Q0D0J0D1-2J0-7D0-3J0E0-1J1-6D0-7Q2-1Dk-7Q1D0-1Jh-jQ1-6Q1Q3-3Q2' ++
-    'D1D0-1\\',
-  'J0-3D2-1J2-1J0E9D4-1Q1Q2-1Dc-1QcD2-1D0J1kD1-2J0-1D4-1D2-2D3Du-1D3Db-1D' ++
-    '0Jh-jQ\\',
-  '1-6Q1-1Q1-4Q2D1-2J0-4D1-1D0J1-1J0Ek-1DlQ0-5D1D0-1Jh-jQ1-6Q1-1Q1-4Q2D1-' ++
-    '1D0J0-\\',
-  '3D2-1J2-1J0E7-2D4-1Q1Q2-1DdQgD1nD0J0D0-1J3-2J1-2J0D9D14D0-2J0Dg-jQ1-fQ' ++
-    '2D1-2D\\',
-  '0-3J1-2D1-2D0E7-1D1-2Q7-1DtD0-1J1kD1J0-1D0J0D0-1J1-2D1-3D7-1Db-1DfJc-1' ++
-    'D0-1Jh\\',
-  '-11Q0-1D1D0-1J0-3D1-2J1-2J0E0I8Da-1DtD0-1J1yD4D0-1J0-2D1D1-6J0Di-1J1pD' ++
-    '1J0-6D\\',
-  'c-7D2qD1J0-8Db-6D21-1DrD1D1D4-1J1d-dD0J0-4D1-1D5-aD1-zD9D2u-3D0J0-5D1-' ++
-    '1D0-1J\\',
-  '0-1Dn-1J0-1D4-2Dg-3DdD1J0-1D6DfD2q-2nK0-1zM0-2fN9p-2Dqa-3Ds-2Dt-1Du-1D' ++
-    '1s-1D0\\',
-  'J0-6D0-7J0D0-1J0-aD9D19-2D0C0D39-1DyD3a-2D0-3J0-1D0-2J4-1J0D0-5J0-2D63' ++
-    '-1D0-1\\',
-  'J0D1lJ0D0J0-6D1D1D2-7D0-5J0-9D2D1c-uD1d-3D0J1b-9D0-3J0-2D12-8Dc-1D0JuJ' ++
-    '0-3D0-\\',
-  '1J0-5D1kD0J0-1D0-2J0D0J0-4D1c-7J0-7D0-1J0-1D48-2D1-cD0J0-6D4D6D2J0-1D5' ++
-    'i-1rDe\\',
-  'jC0F0G0-1Co-6CdPcPm-fC2o-wD1dPmP2i-5Pf-1Pa7-1PcP2nP1yPp-aP4-2P5jP6f-1P' ++
-    'aP9P1m\\',
-  '-3P1-5P1-bP1-35Pa-39P2-aP1P1P6P3P6Pa-1PfP2P4P1P4-2P1Pb-4P19-2P9PePePac' ++
-    '-1Pcv-\\',
-  '2Pj-1P1fP4Pbd-2D3xD2o-vDfe-5D0PcP2j-1De4P1Pmvp-3D1-9Dw-1D28-1D7kD3D4Dn' ++
-    '-1J0-1\\',
-  'D0J4D2b-1J1e-fJ0-1Dq-hDdD12-7Dp-aD0J0Dc-sK3-2D0J1bD0-1J0-3D0-1J0-1D0-1' ++
-    'J0D10D\\',
-  '1v-5D0-1J0-1D0-1J0-1DcD8D0J1aD1fD1-2D2-1D5-1D1D15J0-1D0-1J5J0D6k-1J0D0' ++
-    '-1J0D0\\',
-  '-1J1J0D8n6-mM4-1cN6xuDkh-fDg-fD5rC4e-1D28-bCe9D6aD45-4D1ae-2D1-1D5-3D1' ++
-    '4-2D4D\\',
-  '4l-1Dfx-3D1t-4D8t-1D27-3D1y-aD1d-3D3eJ0D0J1h-eD15D2-1Da-2D0J19-2J0-3D0' ++
-    '-1J0-1\\',
-  'D2I4DaI1e-2D10-4D0J0-7Dg-1J18Dc-1D0J1c-2J0-8D0J0D1-1I5-3D1J0D2k-2J0-2D' ++
-    '0-1J0-\\',
-  '3D6D2D4dD0-2J0-7Dl-1D0-1J1j-1D1D0J0D0-3J2-1J2-1J0D9Da-1J2-6D3-4D1vD0-1' ++
-    'J0-5D1\\',
-  'D2D1-2D0J1-1J0-2D0I0De-1D2a-2J0-7D0-1J0-2D0J0DnD29D0-1J0-5D0J0D0-1J0D0' ++
-    'J0-1D0\\',
-  'J0-1D6jD0-1J0-3D2-3J0-1D0J0-1Dr-1D2a-2J0-7D0-1J0D0J0-1D2yD0J0D0-1J0-7D' ++
-    '2tD0J0\\',
-  'D2-3D0J0-4D74-2J0-8D0J0-1D6tD0-4J1-1J2-3D0I0J0I0J0D3x-2J0-3D2-1D0-3J0D' ++
-    '3Js-9D\\',
-  '14-5D0J0I0-3D8D9-5D0-1J0-2D14-5I0-cD0J0-1Db9J0-6D1-5D0J0D2a-lD1J0-6D0J' ++
-    '0-1D0J\\',
-  '0-1D3e-5D3D1-1D1-6D0I0D1u-4J1-1D1-1J0D0J0D9n-1D0-1J9-1D0I0J1c-1J0-4D3-' ++
-    '1J0-2D\\',
-  'nD445-fC0D6-eD8ug-bD0-2J0-2D1xc-4D1n-6DfgM3-3MdgD1-1iJ7-3D29Db-1Df57-1' ++
-    'D1-3C3\\',
-  'mk-19D2-mDf2-4D3-5D0-7C0-7D2-6Du-3D44-2D1iz-1iD4-1dD8DeDm-4D1-eD11s-6D' ++
-    '1-gD2-\\',
-  '6D1-1D1-4D2sD4g-6DafD1p-3De4-3D72-1Dkg-6D31-6D1bp-73Pd-2PvP1o-5Pc-1PeP' ++
-    '2-9Pi-\\',
-  '1kP0-pH1-ePaPkP2-8P1-3P9-c1P0-4D0-8tP8-7dP1c-3jP38-bP2d-16Pc-3P1k-7Pa-' ++
-    '5P14-7\\',
-  'Pu-29Pc-1aP1-9P1-c8P74-sdPgute-vC0-2nD0-3jC0-6nD0-2rzC\'\'\'',
+    'D1D0-1J\\',
+  '0-3D2-1J2-1J0E9D4-1Q1Q2-1Dc-1QcD2-1D0J1kD1-2J0-1D4-1D2-2D3Du-1D3Db-1D0' ++
+    'Jh-jQ1-\\',
+  '6Q1-1Q1-4Q2D1-2J0-4D1-1D0J1-1J0Ek-1DlQ0-5D1D0-1Jh-jQ1-6Q1-1Q1-4Q2D1-1D' ++
+    '0J0-3D2\\',
+  '-1J2-1J0E5-4D4-1Q1Q2-1DdQgD1nD0J0D0-1J3-2J1-2J0D9D14D0-2J0Dg-jQ1-fQ2D1' ++
+    '-2D0-3J\\',
+  '1-2D1-2D0E7-1D1-2Q7-1DtD0-1J1kD1J0-1D0J0D0-1J1-2D1-3D7-1Db-1DfJc-1D0-1' ++
+    'Jh-11Q0\\',
+  '-1D1D0-1J0-3D1-2J1-2J0E0I8Da-1DtD0-1J1yD4D0-1J0-2D1D1-6J0Di-1J1pD1J0-6' ++
+    'Dc-7D2q\\',
+  'D1J0-8Db-6D21-1DrD1D1D4-1J1d-dD0J0-4D1-1D5-aD1-zD9D1l-16Q2-3D0J0-5D1E0' ++
+    'D0-1J0-\\',
+  '1D0Qg-5Q0-1J0-1D0-3Q0-2D0Q3-1Q7-2Q0-3D0-cQ0D1J0-1D6D0QeD2q-2nK0-1zM0-2' ++
+    'fN9p-2D\\',
+  'qa-3Ds-2Dt-1Du-1Dc-1fQ0-1D0J0-6D0-7J0D0-1J0-8D0E0D9D19-2D0C0D39-1DyD3a' ++
+    '-2D0-3J\\',
+  '0-1D0-2J4-1J0D0-5J0-2D63-1D0-1J0D4-1gQ0J0D0J0-6D1E1D2-7D0-5J0-9D2D1c-1' ++
+    'sDf-3D0\\',
+  'J6-1Q6-wQ0-9D0-3J0-1D0E0-7Qu-8Dc-1D0J0-tQ0J0-3D0-1J0-2D0E0-1D0-1Qb-2Q1' ++
+    '4D0J0-1\\',
+  'D0-2J0D0J0-4D1c-7J0-7D0-1J0-1D48-2D1-cD0J0-6D4D6D0-1T0J0-1D5i-1rDejC0F' ++
+    '0G0-1Co\\',
+  '-6CdPcPm-fC2o-wD1dPmP2i-5Pf-1Pa7-1PcP4mPp-aP4-2P5jP6f-1PaP9P1m-3P1-4P9' ++
+    'P2P2-1P\\',
+  '2P4P2P1-1P2P3P3-1P8-2P5P1P5-bPb-1P2P1-1P1PiP2-1Pi-5P1P1-1P3-1P5P2-1P4-' ++
+    '1Pb-1P5\\',
+  '-1P2P5-1P1P1-1Pk-1P5-5P1-3P2P4P2P2-5P1P2P1P1P6P3P6Pa-1PfP2P4P1P4-2P1Pb' ++
+    '-1P1c-2\\',
+  'P9PePePac-1Pcv-2Pj-1P1fP4Pbd-2D3xD2o-vDfe-5D0PcP2j-1De4P1Pmvp-3D1-9Dw-' ++
+    '1D28-1D\\',
+  '7kD3D4Dn-1J0-1D0J4D2b-1J1e-fJ0-1Dq-hDdD12-7Dp-aD0J0Dc-sK3-2D0J5-2Q3-zQ' ++
+    '0D0-1J0\\',
+  '-3D0-1J0-1D0-1J0Ev-4Q0D1-8Qa-4Q16-5D0-1J0-1D0-1J0-1DcD8D0Ji-fQ1-2Q6Q1D' ++
+    '1-1Q1cD\\',
+  '1-2D2-1D5-1D1Du-aQ0J0-1D0-1J5J0E5l-qQ8-1J0D0-1J0D0-1J1J0D8n6-mM4-1cN6x' ++
+    'uDkh-fD\\',
+  'g-fD5rC4e-1D28-bCe9D6aD45-4D1adQ0-2D1-1D5-3D0-3Q1-2Q1-sQ2-2D4E4l-1Dfx-' ++
+    '3D1t-4D\\',
+  '8t-1Du-4Dw-fD1y-aD1d-3D3eJ0D0J1h-eD15D2-1Da-2D0J19-2J0-3D0-1J0-1D2I4Da' ++
+    'I1e-2D0\\',
+  '-zQ0-4D0J0-5D0E0DfQ0-1J0Q17Dc-1D0J1c-2J0-8D0J0D1-1I5-3D1J0D2k-2J0-2D0-' ++
+    '1J0-3D6\\',
+  'D2D4dD0-2J0-7Dl-1D0-1J1j-1D1D0J0D0-3J2-1J2-1J0D9Da-1J2-6D3-4Db-9Q1Q2Q1' ++
+    '-11Q2D0\\',
+  '-1J0-5D1D2D1-2D0J1-1J0-1D0E0I0De-1D2a-2J0-7D0-1J0-2D0J0DnD29D0-1J0-5D0' ++
+    'J0D0-1J\\',
+  '0D0J0-1D0J0-1D6jD0-1J0-3D2-3J0-1D0J0-1Dr-1D2a-2J0-7D0-1J0D0J0-1D2yD0J0' ++
+    'D0-1J0-\\',
+  '7D2tD0J0D2-3D0J0-4D74-2J0-8D0J0-1D5h-6Q2Q2-7Q1-1Q1-nQ0D0-4J1-1J2-2D0E0' ++
+    'I0J0I0J\\',
+  '0D3x-2J0-3D2-1D0-3J0D3JrQ0-9D0-13Q0-5D0J0T0-3D8E8Q0-5D0-1J0-2D0-13Q0-5' ++
+    'I0-cD0J\\',
+  '0D0E34Q2dD0J0-2D0J0D0J5jJ0-6D1-5D0J0D2a-lD1J0-6D0J0-1D0J0-1D3e-5D3D1-1' ++
+    'D1-6D0I\\',
+  '0D1u-4J1-1D1-1J0D0J0D2gD0Q75-1D0-1J9-1D0I0J0-cQ1-xQ0-1J0-4D3-1J0-1D0En' ++
+    'D445-fC\\',
+  '0D6-eD8ug-bD0-2J0-2D1xc-4D1n-6DfgM3-3MdgD1-1iJ7-3D29Db-1Df57-1D1-3C3mk' ++
+    '-19D2-m\\',
+  'Ddc-1D1o-4D3-5D0-7C0-7D2-6Du-3D44-2Db-2D8-1D2Dw-1D1ha-1iD4-1dD8DeDm-4D' ++
+    '1-eD11s\\',
+  '-6D1-gD2-6D1-1D1-4D2sD4g-6DafD1p-3De4-3D72-1D6rD2D7-1D5Dd6-6D31-6D1btP' ++
+    '13-3P2s\\',
+  '-bPf-1PfPe-1P11-9P34-1Pc-1PeP2-9Pk-1iP0-pH1-ePaPkP2-8P1-3P9-mP6-57P2-3' ++
+    '3P2-1P1\\',
+  '-2P2-2aP2-2P1-3P0-4D0-71P1-1qPb-5P1-nP7-1P2-7PcP2-3P2P4-1Pd-1P2P8-1P9P' ++
+    '5-2Pc-2\\',
+  'P8-2P2P1P4P6P3P6-2dP1c-1xP5-7P2-gP3P1-5P2-cP64-kPr-3P1k-7Pa-5P14-7Pu-1' ++
+    'Pc-3P2-\\',
+  'dP9-12Pc-1aP1-9P1-54P2g-7Pe-41P74-sdPgute-vC0-2nD0-3jC0-6nD0-2rzC\'\'' ++
+    '\'',
+  '}',
   '',
   '// The table as numbers: the first and the last code point of each run' ++
     ' and',
@@ -3248,7 +3265,7 @@ let source = '\n'.join([
   'var graphemeRuns:[I64] = []',
   '',
   'let graphemeLoad() {',
-  '  let t = graphemeTable',
+  '  let t = graphemeTable()',
   '  let runs:[I64] = []',
   '  var from = 0',
   '  var n = 0',
@@ -3315,10 +3332,10 @@ let source = '\n'.join([
   '  // How many regional indicators end here; whether an emoji does, wit' ++
     'h',
   '  // what extends it (1), and a joiner after that (2); and whether a',
-  '  // consonant does, with what extends it (1), a linker among it (2).',
+  '  // linker does, with what extends it and other linkers after it.',
   '  var flags = if prev == gcRegional { 1 } else { 0 }',
   '  var emoji = if prev == gcPicture { 1 } else { 0 }',
-  '  var joined = if prev == gcConsonant { 1 } else { 0 }',
+  '  var linked = prev == gcLinker || prev == gcLinkerOther',
   '  while i < s.count {',
   '    let next = graphemeClass(utf8At(s, i))',
   '    let extends = next == gcExtend || next == gcLinker ||',
@@ -3342,7 +3359,7 @@ let source = '\n'.join([
   '      stays = true',
   '    } else if prev == gcPrepend {',
   '      stays = true',
-  '    } else if next == gcConsonant && joined == 2 {',
+  '    } else if next == gcConsonant && linked {',
   '      stays = true',
   '    } else if next == gcPicture && emoji == 2 {',
   '      stays = true',
@@ -3360,20 +3377,1460 @@ let source = '\n'.join([
   '    } else {',
   '      0',
   '    }',
-  '    joined = if next == gcConsonant {',
-  '      1',
-  '    } else if next == gcLinker && joined > 0 {',
-  '      2',
-  '    } else if (next == gcExtend || next == gcZWJ) && joined > 0 {',
-  '      joined',
-  '    } else {',
-  '      0',
-  '    }',
+  '    linked = next == gcLinker || next == gcLinkerOther ||',
+  '      (next == gcExtend || next == gcZWJ) && linked',
   '    prev = next',
   '    i += utf8Width(I64(s[i]))',
   '  }',
   '  i',
   '}',
+  '',
+  '// ---- Unicode tables ----',
+  '',
+  '// Made by `deno task unicode` from the Unicode Character Database,',
+  '// version 18.0. The tables are numbers in base 32, as `rxNumbers`',
+  '// reads them.',
+  '',
+  '// The general categories, two letters each, in the order the table',
+  '// numbers them, and the groups of them; then the scripts, and the bin' ++
+    'ary',
+  '// properties, in the order of their tables.',
+  'let rxCategoryNames():Bytes {',
+  '  \'\'\'\\',
+  'Cc=Control=cntrl Cf=Format Co=Private_Use Cs=Surrogate Ll=Lowercase_Le' ++
+    'tter Lm\\',
+  '=Modifier_Letter Lo=Other_Letter Lt=Titlecase_Letter Lu=Uppercase_Lett' ++
+    'er Mc=S\\',
+  'pacing_Mark Me=Enclosing_Mark Mn=Nonspacing_Mark Nd=Decimal_Number=dig' ++
+    'it Nl=L\\',
+  'etter_Number No=Other_Number Pc=Connector_Punctuation Pd=Dash_Punctuat' ++
+    'ion Pe=\\',
+  'Close_Punctuation Pf=Final_Punctuation Pi=Initial_Punctuation Po=Other' ++
+    '_Punctu\\',
+  'ation Ps=Open_Punctuation Sc=Currency_Symbol Sk=Modifier_Symbol Sm=Mat' ++
+    'h_Symbo\\',
+  'l So=Other_Symbol Zl=Line_Separator Zp=Paragraph_Separator Zs=Space_Se' ++
+    'parator\\',
+  ' C=Other Cn=Unassigned L=Letter LC=Cased_Letter M=Mark=Combining_Mark ' ++
+    'N=Numbe\\',
+  'r P=Punctuation=punct S=Symbol Z=Separator\'\'\'',
+  '}',
+  'let rxScriptNames():Bytes {',
+  '  \'\'\'\\',
+  'Adlm=Adlam Aghb=Caucasian_Albanian Ahom=Ahom Arab=Arabic Armi=Imperial' ++
+    '_Aramai\\',
+  'c Armn=Armenian Avst=Avestan Bali=Balinese Bamu=Bamum Bass=Bassa_Vah B' ++
+    'atk=Bat\\',
+  'ak Beng=Bengali Berf=Beria_Erfe Bhks=Bhaiksuki Bopo=Bopomofo Brah=Brah' ++
+    'mi Brai\\',
+  '=Braille Bugi=Buginese Buhd=Buhid Cakm=Chakma Cans=Canadian_Aboriginal' ++
+    ' Cari=C\\',
+  'arian Cham=Cham Cher=Cherokee Chrs=Chorasmian Copt=Coptic=Qaac Cpmn=Cy' ++
+    'pro_Min\\',
+  'oan Cprt=Cypriot Cyrl=Cyrillic Deva=Devanagari Diak=Dives_Akuru Dogr=D' ++
+    'ogra Ds\\',
+  'rt=Deseret Dupl=Duployan Egyp=Egyptian_Hieroglyphs Elba=Elbasan Elym=E' ++
+    'lymaic \\',
+  'Ethi=Ethiopic Gara=Garay Geor=Georgian Glag=Glagolitic Gong=Gunjala_Go' ++
+    'ndi Gon\\',
+  'm=Masaram_Gondi Goth=Gothic Gran=Grantha Grek=Greek Gujr=Gujarati Gukh' ++
+    '=Gurung\\',
+  '_Khema Guru=Gurmukhi Hang=Hangul Hani=Han Hano=Hanunoo Hatr=Hatran Heb' ++
+    'r=Hebre\\',
+  'w Hira=Hiragana Hluw=Anatolian_Hieroglyphs Hmng=Pahawh_Hmong Hmnp=Nyia' ++
+    'keng_Pu\\',
+  'achue_Hmong Hrkt=Katakana_Or_Hiragana Hung=Old_Hungarian Ital=Old_Ital' ++
+    'ic Java\\',
+  '=Javanese Jurc=Jurchen Kali=Kayah_Li Kana=Katakana Kawi=Kawi Khar=Khar' ++
+    'oshthi \\',
+  'Khmr=Khmer Khoj=Khojki Kits=Khitan_Small_Script Knda=Kannada Krai=Kira' ++
+    't_Rai K\\',
+  'thi=Kaithi Lana=Tai_Tham Laoo=Lao Latn=Latin Lepc=Lepcha Limb=Limbu Li' ++
+    'na=Line\\',
+  'ar_A Linb=Linear_B Lisu=Lisu Lyci=Lycian Lydi=Lydian Mahj=Mahajani Mak' ++
+    'a=Makas\\',
+  'ar Mand=Mandaic Mani=Manichaean Marc=Marchen Medf=Medefaidrin Mend=Men' ++
+    'de_Kika\\',
+  'kui Merc=Meroitic_Cursive Mero=Meroitic_Hieroglyphs Mlym=Malayalam Mod' ++
+    'i=Modi \\',
+  'Mong=Mongolian Mroo=Mro Mtei=Meetei_Mayek Mult=Multani Mymr=Myanmar Na' ++
+    'gm=Nag_\\',
+  'Mundari Nand=Nandinagari Narb=Old_North_Arabian Nbat=Nabataean Newa=Ne' ++
+    'wa Nkoo\\',
+  '=Nko Nshu=Nushu Ogam=Ogham Olck=Ol_Chiki Onao=Ol_Onal Orkh=Old_Turkic ' ++
+    'Orya=Or\\',
+  'iya Osge=Osage Osma=Osmanya Ougr=Old_Uyghur Palm=Palmyrene Pauc=Pau_Ci' ++
+    'n_Hau P\\',
+  'cun=Proto_Cuneiform Perm=Old_Permic Phag=Phags_Pa Phli=Inscriptional_P' ++
+    'ahlavi \\',
+  'Phlp=Psalter_Pahlavi Phnx=Phoenician Plrd=Miao Prti=Inscriptional_Part' ++
+    'hian Rj\\',
+  'ng=Rejang Rohg=Hanifi_Rohingya Runr=Runic Samr=Samaritan Sarb=Old_Sout' ++
+    'h_Arabi\\',
+  'an Saur=Saurashtra Seal=Seal Sgnw=SignWriting Shaw=Shavian Shrd=Sharad' ++
+    'a Sidd=\\',
+  'Siddham Sidt=Sidetic Sind=Khudawadi Sinh=Sinhala Sogd=Sogdian Sogo=Old' ++
+    '_Sogdia\\',
+  'n Sora=Sora_Sompeng Soyo=Soyombo Sund=Sundanese Sunu=Sunuwar Sylo=Sylo' ++
+    'ti_Nagr\\',
+  'i Syrc=Syriac Tagb=Tagbanwa Takr=Takri Tale=Tai_Le Talu=New_Tai_Lue Ta' ++
+    'ml=Tami\\',
+  'l Tang=Tangut Tavt=Tai_Viet Tayo=Tai_Yo Telu=Telugu Tfng=Tifinagh Tglg' ++
+    '=Tagalo\\',
+  'g Thaa=Thaana Thai=Thai Tibt=Tibetan Tirh=Tirhuta Tnsa=Tangsa Todr=Tod' ++
+    'hri Tol\\',
+  's=Tolong_Siki Toto=Toto Tutg=Tulu_Tigalari Ugar=Ugaritic Vaii=Vai Vith' ++
+    '=Vithku\\',
+  'qi Wara=Warang_Citi Wcho=Wancho Xpeo=Old_Persian Xsux=Cuneiform Yezi=Y' ++
+    'ezidi Y\\',
+  'iii=Yi Zanb=Zanabazar_Square Zinh=Inherited=Qaai Zyyy=Common Zzzz=Unkn' ++
+    'own\'\'\'',
+  '}',
+  'let rxPropertyNames():Bytes {',
+  '  \'\'\'\\',
+  'AHex=ASCII_Hex_Digit Alpha=Alphabetic Bidi_C=Bidi_Control Bidi_M=Bidi_' ++
+    'Mirrore\\',
+  'd CI=Case_Ignorable Cased CWCF=Changes_When_Casefolded CWCM=Changes_Wh' ++
+    'en_Case\\',
+  'mapped CWL=Changes_When_Lowercased CWKCF=Changes_When_NFKC_Casefolded ' ++
+    'CWT=Cha\\',
+  'nges_When_Titlecased CWU=Changes_When_Uppercased Dash DI=Default_Ignor' ++
+    'able_Co\\',
+  'de_Point Dep=Deprecated Dia=Diacritic Emoji EComp=Emoji_Component EMod' ++
+    '=Emoji_\\',
+  'Modifier EBase=Emoji_Modifier_Base EPres=Emoji_Presentation XO_NFC=Exp' ++
+    'ands_On\\',
+  '_NFC XO_NFD=Expands_On_NFD XO_NFKC=Expands_On_NFKC XO_NFKD=Expands_On_' ++
+    'NFKD Ex\\',
+  'tPict=Extended_Pictographic Ext=Extender Comp_Ex=Full_Composition_Excl' ++
+    'usion G\\',
+  'r_Base=Grapheme_Base Gr_Ext=Grapheme_Extend Gr_Link=Grapheme_Link Hex=' ++
+    'Hex_Dig\\',
+  'it Hyphen IDSB=IDS_Binary_Operator IDST=IDS_Trinary_Operator IDSU=IDS_' ++
+    'Unary_O\\',
+  'perator ID_Compat_Math_Continue ID_Compat_Math_Start IDC=ID_Continue I' ++
+    'DS=ID_S\\',
+  'tart Ideo=Ideographic Join_C=Join_Control LOE=Logical_Order_Exception ' ++
+    'Lower=L\\',
+  'owercase Math MCM=Modifier_Combining_Mark NChar=Noncharacter_Code_Poin' ++
+    't Pat_S\\',
+  'yn=Pattern_Syntax Pat_WS=Pattern_White_Space PCM=Prepended_Concatenati' ++
+    'on_Mark\\',
+  ' QMark=Quotation_Mark Radical RI=Regional_Indicator STerm=Sentence_Ter' ++
+    'minal S\\',
+  'D=Soft_Dotted Term=Terminal_Punctuation UIdeo=Unified_Ideograph Upper=' ++
+    'Upperca\\',
+  'se VS=Variation_Selector WSpace=White_Space XIDC=XID_Continue XIDS=XID' ++
+    '_Start\'\'\'',
+  '}',
+  '',
+  '// The general category of each code point that is not unassigned: run' ++
+    's',
+  '// of where each begins after the last, how many more, and the categor' ++
+    'y.',
+  'let rxCategoryTable():Bytes {',
+  '  \'\'\'\\',
+  '0v000s02k00m02k00l00h00k00o00k00g01k09c01k02o01k0p800l00k00h00n00f00n0' ++
+    'p400l00\\',
+  'o00h00o0B0000s00k03m00p00k00n00p00600j00o00100p00n00p00o01e00n00401k00' ++
+    'n00e006\\',
+  '00i02e00k0m800o0680n400o0740080040080040080040080040080040080040080040' ++
+    '0800400\\',
+  '8004008004008004008004008004008004008004008004008004008004008004008004' ++
+    '0080040\\',
+  '0800400800400800400800400800400800400801400800400800400800400800400800' ++
+    '4008004\\',
+  '0080040080140080040080040080040080040080040080040080040080040080040080' ++
+    '0400800\\',
+  '4008004008004008004008004008004008004008004008004008004008004008004008' ++
+    '0040180\\',
+  '0400800400802401800400800401800402801403800401800402802401800401800400' ++
+    '8004008\\',
+  '0040180040080140080040180040280040080040180140060080240360080070040080' ++
+    '0700400\\',
+  '8007004008004008004008004008004008004008004008004008014008004008004008' ++
+    '0040080\\',
+  '0400800400800400800400800400801400800700400800402800400800400800400800' ++
+    '4008004\\',
+  '0080040080040080040080040080040080040080040080040080040080040080040080' ++
+    '0400800\\',
+  '4008004008004008004008004008004008004008004008004008004008004008004008' ++
+    '0640180\\',
+  '040180140080040380040080040080040080040080C440160p40h503n0b50dn04506n0' ++
+    '0500n00\\',
+  '50gn0Dfb00800400800400500n00800420502400k00841n00800k0281081180040g818' ++
+    '80B2400\\',
+  '8014028024008004008004008004008004008004008004008004008004008004008004' ++
+    '0080040\\',
+  '0804400800400o0080040180140Bi80Bf4008004008004008004008004008004008004' ++
+    '0080040\\',
+  '0800400800400800400800400800400800400800400800400800400800400p04b01a00' ++
+    '8004008\\',
+  '0040080040080040080040080040080040080040080040080040080040080040080040' ++
+    '0800400\\',
+  '8004008004008004008004008004008004008004008004008004008004008004008004' ++
+    '0080040\\',
+  '1800400800400800400800400800400800400801400800400800400800400800400800' ++
+    '4008004\\',
+  '0080040080040080040080040080040080040080040080040080040080040080040080' ++
+    '0400800\\',
+  '4008004008004008004008004008004008004008004008004008004008004008004008' ++
+    '0040080\\',
+  '0400800400800400800400800400800400800400800400800400800400800400800400' ++
+    '8004008\\',
+  '0040080040080040080041B5811505k0B8400k00g01501p00m1Bcb00g00b00k01b00k0' ++
+    '1b00k02\\',
+  'b6q643601kb5102o01k00m01k01p0ab00k00102k0v60050960kb09c03k01600b0D2600' ++
+    'k00606b\\',
+  '00100p05b01501b00p03b01609c02601p0060dk10100600b0t60qb2Co60ab006e9c0B0' ++
+    '608b015\\',
+  '00p02k00520b01m0l603b00508b00502b00504b2ek1o602b20k1a65n600n06601158b0' ++
+    'B860050\\',
+  'nb0010vb0090Bl600b00900b00602907b03900b01900606b09601b01k09c00k0050e60' ++
+    '0b01917\\',
+  '62162l616610633620b00602903b21921900b00680941612601b29c01601m05e00p00m' ++
+    '00600k0\\',
+  '0b21b0091564162l616611611611620b12901b41b22b30b73610679c01b02600b00ka1' ++
+    'b009186\\',
+  '1261l616611614620b00602904b11b00911900b206f1601b29c00k00m70605b10b0191' ++
+    '762162l\\',
+  '616611614620b00600900b00903b21921900b53b00941612601b29c00p00605ea0b006' ++
+    '1563261\\',
+  '363161061163163263b641900b01932912900b206609e9c02e05p00m00p50b02900b07' ++
+    '61261m6\\',
+  '1f620b00602b03912b13b71b12611621601b29c70k06e00p00600b01900k0761261m61' ++
+    '9614620\\',
+  'b00600900b04910b01911901b71952611601b29c116009c1b0190861261B8601b00602' ++
+    '903b129\\',
+  '12900b00600p42600906e02601b29c08e00p05610b0191h63n618610626630b42902b1' ++
+    '0b17969\\',
+  'c21900kcBf600b01606b40m05600507b00k09c01kB5161061461n610619600b01608b0' ++
+    '0624610\\',
+  '516b19c236B00602p0ek00p00k02p01b05p09c09e00p00b00p00b00p00b00l00h00l00' ++
+    'h019076\\',
+  '1B364db00904b00k01b0460ab1B3b17p00b05p11p04k03p01kB5Ba601903b00905b009' ++
+    '01b0190\\',
+  '1b00609c05k05601901b03602b00602901606902603b0c600b01901b05900b00600909' ++
+    'c02900b\\',
+  '01p0B581085082Ba400k0050240K861362661061362B861362B061362661061362e61B' ++
+    'o61362C\\',
+  '2622b08k0je3f609p6Cl825420g0Tb600p00k0g600s0p600l00h3Ca602k02d0767h602' ++
+    'b0099i6\\',
+  '01b00901k9h601bcc612611bcBj601b00906b07900b0190ab02k00502k00m00600b29c' ++
+    '69e65k0\\',
+  '0g03k02b00100b09c6B260050Bk674601b0B1600b0065C56au612b03901b02941900b0' ++
+    '5902b40\\',
+  'p31k09c0t6246bBb64p669c00e3B1p0m601b01900b21k0Bk600900b00906b10b00900b' ++
+    '01907b0\\',
+  '5909b20b09c69c66k00505k2db00a0Bhbf3b0090Be600b00904b00900b04900b019076' ++
+    '11k09c0\\',
+  '6k09p08b08p02k01b0090t600903b01901b00902b01609c0Bb600b00901b02900b0090' ++
+    '2b01983\\',
+  'k0B3607907b01901b34k09c32609c0t605501k0840080045Ba822807k82b00k0cb0090' ++
+    '6b03600\\',
+  'b05600b01600901b0065Bb40Bu50c40050B140B450Bvb0080040080040080040080040' ++
+    '0800400\\',
+  '8004008004008004008004008004008004008004008004008004008004008004008004' ++
+    '0080040\\',
+  '0800400800400800400800400800400800400800400800400800400800400800400800' ++
+    '4008004\\',
+  '0080040080040080040080040080040080040080040080040080040080040080040080' ++
+    '0400800\\',
+  '4008004008004008004008004008004008004008004008004008004008004008004008' ++
+    '0040080\\',
+  '0400800400800400800400800400800400800400800400800400800400800400800400' ++
+    '8004008\\',
+  '0040080040080040080040080040080840080040080040080040080040080040080040' ++
+    '0800400\\',
+  '8004008004008004008004008004008004008004008004008004008004008004008004' ++
+    '0080040\\',
+  '0800400800400800400800400800400800400800400800400800400800400800400800' ++
+    '4008004\\',
+  '0080040080040080040080040080040080040080040080040080040080040080040080' ++
+    '0400800\\',
+  '40080040080040080840780542582740780740780542582741081081081080740780d4' ++
+    '2740770\\',
+  '7407707407704411403800700n00402n02411403800702n03421403812n07404802n22' ++
+    '4114038\\',
+  '00701n1as04105g01k00j00i00l01j00i00l00j07k00q00r04100s08k00j00i03k01f0' ++
+    '2k00o00\\',
+  'l00h0ak00o00k00f09k00s04119100e00525e02o00l00h00509e02o00l00h0g50B4mbc' ++
+    'b03a00b\\',
+  '02a0bbf1p00803p00801p00402801402800400p00801p00o04805p00800p00800p0080' ++
+    '0p03800\\',
+  'p00403800403600401p01401804o00803400p00o01p00400p0fe0B2d00800403d00e01' ++
+    'p44o04p\\',
+  '01o03p00o01p00o01p00o06p00o0up01o01p00o00p00o0up0Ibo07p00l00h00l00h0jp' ++
+    '01o06p0\\',
+  '0l00h0Cgp00o0tp0oo0B7p05o0C7pmaplBre0Cdp0le0Fmp00o08p00o0Blp07o0Dep00o' ++
+    '0Hnp00l\\',
+  '00h00l00h00l00h00l00h00l00h00l00h00l00h0te0Bbp04o00l00h0uo00l00h00l00h' ++
+    '00l00h0\\',
+  '0l00h00l00h0fo0Hvp0E2o00l00h00l00h00l00h00l00h00l00h00l00h00l00h00l00h' ++
+    '00l00h0\\',
+  '0l00h00l00h0Buo00l00h00l00h0vo00l00h0I1o0Bfp0ko01p05o0B6p2E9p0Bf80Bf40' ++
+    '0800402\\',
+  '8014008004008004008004038004008014008054015028004008004008004008004008' ++
+    '0040080\\',
+  '0400800400800400800400800400800400800400800400800400800400800400800400' ++
+    '8004008\\',
+  '0040080040080040080040080040080040080040080040080040080040080040080040' ++
+    '0800400\\',
+  '8004008004008004008004008004008004008004008004008004008004008004008004' ++
+    '0080040\\',
+  '0800400800400800400800400800400801405p00800400800402b00800453k00e01k0B' ++
+    '5410450\\',
+  '42Bn670500ke0b0m69661661661661661661661661vb01k00j00i00j00i02k00j00i00' ++
+    'k00j00i\\',
+  '08k00g01k00g00k00j00i01k00j00i00l00h00l00h00l00h00l00h04k00509k01g03k0' ++
+    '0g00k00\\',
+  'l0ck01p02k00l00h00l00h00l00h00l00h00g21k00l00hspp1CopcGlpqfp00s02k00p0' ++
+    '0500600\\',
+  'd00l00h00l00h00l00h00l00h00l00h01p00l00h00l00h00l00h00l00h00g00l01h00p' ++
+    '08d03b0\\',
+  '1900g04501p02d00500600k01p1Cl621b01n01500600g0Cp600k0250065Ba61Ct611p0' ++
+    '3e09p0v\\',
+  '60B5p90p0f60up19e0tp07e00p0ee0vp09e0B6p0ee0Jvp0GNv60Bvp0UQk60050BDm63B' ++
+    'mp9B760\\',
+  '5501k0Ib600502k0f609c016k080040080040080040080040080040080040080040080' ++
+    '0400800\\',
+  '4008004008004008004008004008004008004008004008004008004008004008004008' ++
+    '0040080\\',
+  '0400800400600b02a00k09b00k00500800400800400800400800400800400800400800' ++
+    '4008004\\',
+  '00800400800400800400800400800400800401501b0C5609d01b05k8mn08501n008004' ++
+    '0080040\\',
+  '0800400800400800400800400802400800400800400800400800400800400800400800' ++
+    '4008004\\',
+  '0080040080040080040080040080040080040080040080040080040080040080040080' ++
+    '0400800\\',
+  '4008004008004008004008004008004008004008004008004008004008004005074008' ++
+    '0040080\\',
+  '0401800400800400800400800400800400501n00800400800400600800400802400800' ++
+    '4008004\\',
+  '0080040080040080040080040080040080040080040080040480040480040080040080' ++
+    '0400800\\',
+  '4008004008004008004008004038004008004018004008004008004008004008004008' ++
+    '0040080\\',
+  '04008004018408e3500800400601500406600b02600b03600b0m601901b00903p00b35' ++
+    'e01p00m\\',
+  '00p6Bj603k8190Bh60f901b81k09c6hb05602k00600k01600b09c0r607b01k0m60ab01' ++
+    '9b0k0s6\\',
+  '32b0090Be600b01903b01901b0290ck10509c41k04600b00508609c0461B8605b01901' ++
+    'b01901b\\',
+  '92600b07600b00929c23k0f600505602p00600900b0090Bh600b00602b01601b04601b' ++
+    '00600b0\\',
+  '06o1600501k0a600901b01901k00601500900ba562562569661661Ba400n0350840050' ++
+    '1n0182C\\',
+  'f40B2601900b01900b01900k00900b29c6K+36cm64Bg64B-v30GHv20Ld62D96B664c44' ++
+    '50600b0\\',
+  '9600o0c61461061161161Db60gn0fp0La600h00l0fp0Bv601p0Bl607pB0b600m02p0fb' ++
+    '06k00l0\\',
+  '0h00k6fb00k01g01f00l00h00l00h00l00h00l00h00l00h00l00h00l00h00l00h01k00' ++
+    'l00h03k\\',
+  '02f02k13k00g00l00h00l00h00l00h02k00o00g02o10k00m01k4461E6620112k00m02k' ++
+    '00l00h0\\',
+  '0k00o00k00g01k09c01k02o01k0p800l00k00h00n00f00n0p400l00o00h00o00l00h00' ++
+    'k00l00h\\',
+  '01k0960050Bc60150u635625625622631m00o00n00p01m10p03o01pa2101p2b61p61i6' ++
+    '1161e62\\',
+  'd6B2Dq652k4Bce38p0Bkd03e0gp01e02p1cp30pBfBcp00bE2s63Bg6f0b0qe4v603e9j6' ++
+    '00d0760\\',
+  '0d5B5604b5t610k0B3647600k04dBaB780B740Cd629c6B384B344B768Bj6b0k0a81e81' ++
+    '681181a\\',
+  '41e41641143Bj6cJm69l6a76o551B951d5C0562061Bb61163062m610k07e0m601p06e0' ++
+    'u688eBg\\',
+  'i611654e0l605e30k0p650k0p6B6Bn641e0160fe2Bde00602b11b53b0361261s622b40' ++
+    'b08e78k\\',
+  '7s601e00k0s602eB07600p0r601b44e06k9Bl636k0l627e0i657e0h673kc6eCgC86BnB' ++
+    'i8dBi47\\',
+  '5e0B3603b89c69c0360050060l834b00g0050l481oGgue1B9611b00g216g2600501611' ++
+    'n04b00k\\',
+  '07p0l61fb0s609e0068l60ab03e04kmh603b03kB6k606ekm690900b0090Bk60eb06k4j' ++
+    'e09c00b\\',
+  '01601b00692b0090Bc602903b01901b01k00103k00ba012o679c62b0B3604b00907b19' ++
+    'c03k006\\',
+  '0190068B2600b01k00691b0090Bf602908b01903603k03b00k00900b09c00600k00602' ++
+    'k1jebh6\\',
+  '1o602902b01900b00901b05k00b01600bBu661061361e619600k6Be600b02907b59c61' ++
+    'b019176\\',
+  '2162l616611614611b00601900b03921922920660954601926b34bb961062061B56106' ++
+    '02905b1\\',
+  '0920913911900b00900b00600b00601k11k81btBk602907b01902b00900b03604k09c0' ++
+    '1k10k00\\',
+  'b026uBf602905b00900b03901b00901b01600k00689cF6Be602903b23901b00901b0mk' ++
+    '03601bB\\',
+  '2Bf602907b01900b00901b02k006b9c6ckjBa600b00900b01905b00900b00600k69c6j' ++
+    'csq620b\\',
+  '00900b01903b00904b49c01e02k00p066FpBb602908b00901b00kD4v80v409c08ec762' ++
+    '0627611\\',
+  '61n605911921b00900b00600900600900b02k99cC6762B6602903b21b03900b00600k0' ++
+    '06009r0\\',
+  '609b0B7605b00900603b07k00b80605b01902b0Bd60cb00901b02k00604kdC8679k006' ++
+    'Cl0b009\\',
+  '02b00900b009CoB0600ke9c6861B4600906b15b00900b00604ka9c0ie31k0t62lb1090' ++
+    '6b00901\\',
+  'b00901bC9661161B5605b30b11b16b00600b89c6561161v604911b11900b00900b0067' ++
+    '9c6B860\\',
+  '0501649c60b006Hei601b01901k71b0060090c61B1601904b31900b00900b0ck09c00b' ++
+    'Cl06fke\\',
+  '07p03m0gpd0k0*p6D6Dfd04k0ad0G36cJmdCI9D0601kdBBf60f100b0560ebaD*q65S66' ++
+    'GVpt60b\\',
+  'b02902b09cBW6Ro67u619c41k0Ce619c6t624b00kaBf606b04k03p03500k00pa9c16e1' ++
+    'k65i6Ng\\',
+  '250B7601502k09cG6v80v40me03k5o82o4BcCa640b0060Bm973b0c5C01500k00500bb1' ++
+    '901502d\\',
+  '9HGq6B4B16CvDi6d*h6eBi6HQt351651151J86906t26206e467Mb6CI4Da65c63867962' ++
+    '0p01b00\\',
+  'k031D(sHfp09c02p3Njp6mp12p82o0fp0do2Bdb2mb9DjpBsHlpaB6p01b0Brp01902b02' ++
+    'p059071\\',
+  '07b01p06b0tp03b0Ejp02b00pa2907p01b01p0090vp019BujecjecCmp9oeE7p80p40p8' ++
+    '0641h40\\',
+  'p80p40081182082182381780341041641a40p80p40181382781681p401813814810836' ++
+    '81p40p8\\',
+  '0p40p80p40p80p40p80p40p80p40p80s41o800o0o400o0540o800o0o400o0540o800o0' ++
+    'o400o05\\',
+  '40o800o0o400o0540o800o0o400o0540080042Bhc0Pvp0Bmb03p0Bhb07p00b0dp00b01' ++
+    'p04kf4b\\',
+  '1ebCgso-3940060Bk40080640080040080140080240080l40080040080040080040080' ++
+    '2400800\\',
+  '4008004008004008004008004008004008004016e64BmBi506b1gb26b11b14b5Bt5B10' ++
+    'bDgBc63\\',
+  '6b06529c40600pK0t600bhBb603b09c50mOgq600503b09cGmt601b00609c40kG0u6126' ++
+    '00b0160\\',
+  '0b06601b04600b806005H0661361161e61G4628e06bB9B180B1406b00549c41kYhBqe0' ++
+    '0p02e00\\',
+  'm03eCcBce00p0eeG2361q6116106206196136106106606406106106126116106206106' ++
+    '1061061\\',
+  '061161062361661361361061961g65261461g6Bk1oIeBbp4D3pcep2ep1ep1B4pace0F1' ++
+    'pBnspdB\\',
+  'bp48p71pe5pEqHqp04n0Wpp2gp3cp3Grp4bp4rp4Bnp89p6B7p8tp2bp41pe8oB7Knp8dp' ++
+    '2cp3C6p\\',
+  '10p3hp1cp3bp5Eip1Crp09c00pBA5BJWv6B0EIu61FUd62HJg6fTd6CN2Qt6BP2E(a65IJ' ++
+    '96BG*6L\\',
+  'Bv6UA,101uCv1E0HfbB-QgB--t22B--t2\'\'\'',
+  '}',
+  '',
+  '// The script of each code point that is not Unknown, as runs.',
+  'let rxScriptTable():Bytes {',
+  '  \'\'\'\\',
+  '0C0Fh0pCb05Fh0pCb0BeFh00Cb0eFh00Cb04Fh0mCb00Fh0uCb00Fh0O0Cb0B6Fh04Cb04' ++
+    'Fh01e0j\\',
+  'Fh0DfFg03Bd00Fh02Bd23Bd00Fh00Bd40Bd00Fh00Bd00Fh02Bd10Bd1jBd1BuBd0dp0fB' ++
+    'd0E4s01\\',
+  'Fg0F8s1B551Bn51BoBl6qBl45Blb4300Fh05300Fh0d300Fh02300Fh0v300Fh0930aFg0' ++
+    'p300Fg0\\',
+  'Db300Fh0B130dEh1BrEh22Eh0Bf30BhEteBqD822D80BdDv2eDv1rCl20Cl1aEh5B135Ca' ++
+    '300Fh0s\\',
+  '30Cgt03Fg0et01Fh0pt03b17b21b2lb16b10b33b28b21b23b80b41b14b2ob22Bg15Bg4' ++
+    '1Bg2lBg\\',
+  '16Bg11Bg11Bg11Bg20Bg14Bg41Bg22Bg30Bg73Bg10Bg7gBga2Be18Be12Be1lBe16Be11' ++
+    'Be14Be2\\',
+  '9Be12Be12Be20Bef3Be2bBe76Be12De17De21De2lDe16De11De14De28De21De22De54D' ++
+    'e41De14\\',
+  'De2hDea1Em15Em32Em13Em31Em10Em11Em31Em32Em3bEm44Em32Em13Em20Em60EmekEm' ++
+    '5cEq12E\\',
+  'q1mEq1fEq28Eq12Eq13Eq71Eq12Eq11Eq23Eq29Eq78Eq0cC612C61mC619C614C628C61' ++
+    '2C613C6\\',
+  '71C652C613C629C612C6ccCs12Cs1BiCs12Cs15Cs4fCs2pCs12E91hE93nE918E910E92' ++
+    '6E930E9\\',
+  '45E910E917E969E922E9cBpEu40Fh0rEuB51Ca10Ca14Ca1nCa10Ca1mCa24Ca10Ca16Ca' ++
+    '19Ca23C\\',
+  'aB0C7Ev1B3Ev4B6Ev1B3Ev1eEv16Ev03Fh01EvB5EvD20B5B710B750B72BaB700Fh03B7' ++
+    '0HvBh0C\\',
+  '8B513B526B510B513B52B8B513B52B0B513B526B510B513B52eB51BoB513B52C2B52vB' ++
+    '53pB56C\\',
+  'ln25n2Tvk0sDa3CaDu02Fh0aDu7lEs90Es0kBj01Fh9jiccEi12Ei11EicCtC329C369C3' ++
+    '61Cu01F\\',
+  'h00Cu00Fh0jCu6CoCu7BaCu5C5kauCd1bCd4bCd40Cd3bCd0tEk24EkbBbEl4pEl6aEl31' ++
+    'El0vC30\\',
+  'rh21h0BuC91sC92aC969C96dC92C0FgfCc71Bh70BvEe0Bja83a0BnCc3eCc32Cc0BfDb0' ++
+    'as5BaB7\\',
+  '22B707Ee82Fg00Fh0cFg00Fh06Fg03Fh00Fg05Fh00Fg02Fh01Fg00Fh5B5Cb04Bd00s0B' ++
+    'gCb04Bd\\',
+  '03Cb04Bd0cCb00s0C5Cb00Bd0BvFg0HvCb0lBd25Bd2B5Bd25Bd27Bd10Bd10Bd10Bd1uB' ++
+    'd2BkBd1\\',
+  'eBd1dBd25Bd1iBd22Bd18Bd1bFh01Fg0CmFh1aFh00Cb2aFh00Cb0fFh0fCb0B4FhbB0Fg' ++
+    'fB5Fh00\\',
+  'Bd02Fh01Cb05Fh00Cb0qFh00Cb0gFh0B8Cb02Fh4UpFhmaFhl*vFh0Hvg0TjFh2E9Fh0Cv' ++
+    'B80vCb0\\',
+  'Djp56p0B5B710B750B72BnEr71Ere0Er0mB596B516B516B516B516B516B516B516B51v' ++
+    's0CtFh2\\',
+  '3FhspBi1CoBicGlBiqkFh00Bi00Fh00Bi0oFh08Bi03Fg01Bh07Fh03Bi03Fh1ClBm21Fg' ++
+    '01Fh02B\\',
+  'm00Fh0CpC001Fh02C05Bae1CtBh1fFh0ve0B5Fh90Fh0fC00uBh1BvFh0uBh0CgFh0BeC0' ++
+    '00Fh0Cn\\',
+  'C00F7Fh0GNvBi0BvFh0UPvBi0BEcFe3BmFe9BfCg0JbF7kCvs0Cn88B1Fh0D5Cb02Fh0Ci' ++
+    'Cb40Cbe\\',
+  'eCb0BcEg39Fh6BnDm8C5E18bE16vt0BdBv00Fh00Bv0B3Dsb0Ds0sBh3CdBt10Fh09Bt41' ++
+    'Bt0uD21\\',
+  'Bmm9dm29m23m0vD20C2Eoo4Eo0mD0a5B525B525B596B516B51BaCb00Fh08Cb00Bd03Cb' ++
+    '01Fh01C\\',
+  'b2Cfn0BdD029D06K+3BhcmBh4BgBhII4LdBi2D9BiB66Cbc455pBl14Bl10Bl11Bl11Bl1' ++
+    '9Bl0Pd3\\',
+  '01Fh0Ef3B0f30fFg09Fh6dFg01s0B2Fh1iFh13Fh4431E6320Fh1vFh0pCb05Fh0pCb0aF' ++
+    'h09C000\\',
+  'Fh0BcC001Fh0uBh35Bh25Bh25Bh22Bh36Fh16Fha4Fh2bCf1pCf1iCf11Cf1eCf2dCfB2D' ++
+    'qCf52Fh\\',
+  '4BcFh38Fh0CeBd1cFh30BdBfBcFh00FgE2sCh3Bglf0Fg0qFh4B3Bs92Bs0qBb5BaDl5tF' ++
+    '610F60B\\',
+  '3Fb4dFbBaCfB00BfE40tDg29Dg6B3Df4B3Df4B7B38Bj1b010aF81eF816F811F81aF81e' ++
+    'F816F81\\',
+  '1F83BjF2cJmCe9lCea7Ceo5Cb1B9Cb1dCbC05r20r1Bbr11r30r20r0l41840vDi0uD688' ++
+    'D6BgiBk\\',
+  '11Bk54Bk0rDp30Dp0pCi50Ci0pE7B6vCr0nCq4jCq2BdCq03C211C257C212C21sC222C2' ++
+    '49C278C\\',
+  '27vE00vD5B0B6Cm4bCm9Bl63660lDr27Dr0iDn57Dn0hDo73Doc6DoCgC8DdBnBiBrdBiB' ++
+    'r75Br0B\\',
+  '7Dt89Dt6B5B63sB681B6Ggu31B9Fd12Fd21Fdg531B531f30B7Eb8B9EampDhB6rokmB49' ++
+    'Cdf4B3f\\',
+  '90f0C2C8a0C82oEc79Ec6Bkj1hj8B6Cj9CvE51jE9bhC41BeC4Bu6D110D113D11eD11aD' ++
+    '16BqE85\\',
+  '9E863Bc17Bc21Bc2lBc16Bc11Bc14Bc10Fg08Bc21Bc22Bc20Bc60Bc56Bc26Bc34Bcb9F' ++
+    '510F520\\',
+  'F51B5F519F510F520F513F519F511F581F5tCrD714D7uC7F089F0F6BlE62B5E6B2C4Ct' ++
+    'b9Ct6cC\\',
+  'ujBpEj69Ej6jD2sq22e24m2FpBrvD4CiF9c0F906u20u27u11u1tu11u2bu99uC67D42Bd' ++
+    'D42aD4r\\',
+  'C7Ff8CiEddfk0BoDj7atCl7E5CoB1Efe9Ef68d1Bcd1ddasd3vCn2lCn1dCnC96Ba11Ba1' ++
+    'BbBa30B\\',
+  'a11Ba18Ba89Ba65B911B91B4B911B915B979B96BbF349F361bHeoCk7gC11B8C13sC1Cl' ++
+    '0CgfBhE\\',
+  'md0Em0*pFcD6K3FccCnFc0F3Dk0BqFcCI9D2qdBClB2aD*qB25S6BnGVpBpBfBW6Ro87uC' ++
+    'v19Cv41\\',
+  'Cv0CeF119F16t9259aC5Boa9Bo16Bo1kBo5iBoNgBpC7G6CqCo5oc2ocBcCaDq4BoDq7gD' ++
+    'qC00En0\\',
+  '0D901Bi00C5b6Bi9GXvEn0OqC5B40C50B0EnCvDiEnd*hBueBiBuHQt3C016C011C010C0' ++
+    '0IuBm02\\',
+  'C000Bm04C090Bmt2Bm20C0e4C07MbD9CI4DaB15cB138B179B123B103FhD(sHsFh3NjFh' ++
+    '6mFh12F\\',
+  'h8B0Fh2BdFg2mFg9DjFhBsHlFhaB6Fh01Fg0BtFh02Fg0gFh07Fg01Fh06Fg0tFh03Fg0C' ++
+    'hFh0C5B\\',
+  'daaFh01Fg0B4FhBujFhcjFhcCmFh9oFhE7CkFh1C6Fh11Fh20Fh21Fh23Fh1bFh10Fh16F' ++
+    'h1C0Fh1\\',
+  '3Fh27Fh16Fh1rFh13Fh14Fh10Fh36Fh1KkFh1J3Fh2BhFh0UbE3f4E31eE3CgsFh-3E1Cb' ++
+    'e6CbBmB\\',
+  '5Cb01Bd0aCb06B81gB826B811B814B85BtsB10sDgBcBp3dBp29Bp41BpK0uF4hBpFa50F' ++
+    'aOgB9D3\\',
+  'GmBaDc40DcG0uEp1lEp81EpH06B513B511B51eB51G4Cp2fCpB9Cb0490410YhC3FhCcBs' ++
+    'FhG2331\\',
+  'q311310320319313310310360340310310312311310320310310310310311310323316' ++
+    '3133133\\',
+  '1031931g35231431g3Bk13IeBbFh4D3FhceFh2eFh1eFh1B4FhaFeFhBnpFh00Bm01FhdB' ++
+    'bFh48Fh\\',
+  '71Fhe5FhEq,pFh2gFh3cFh3GrFh4bFh4rFh4BnFh89Fh6B7Fh8tFh2bFh41Fhe8FhB7KnF' ++
+    'h8dFh2c\\',
+  'Fh3C6Fh10Fh3hFh1cFh3bFh5EiFh1D6FhBA5BJWvBiB0EIuBi1FUdBi2HJgBifTdBiCN2Q' ++
+    'tBiBP2E\\',
+  '(aBi5IJ9BiBG*6LBvE2UA,10FhuCvFhE0HfFg\'\'\'',
+  '}',
+  '',
+  '// Script_Extensions, where it is more than the script: the sets of',
+  '// scripts, each its size and its scripts; then runs, each with a set.',
+  'let rxScriptExtTable():Bytes {',
+  '  \'\'\'\\',
+  'Dog6lpB1B3B7B8B9BbBdBiCbCiCjDlE47bstCbCgEuF42eCb2CbCg2CbEu8npsBdCbDlEf' ++
+    'Ek8nsBd\\',
+  'CbDfEfEkF24nsCbEr5B8CbEfEhEub1npsBbBdCbDfEhErF26pB3B8BbC0Cb5sBdCbDlEr9' ++
+    'pB1BlCb\\',
+  'DlEhEkErF2b5sB1BbBdBlCbDlEhEkEr2CbEr3B1CbEh4nsCbDf3nCbEk2CbEf2B5Cb3sCb' ++
+    'F24BdCb\\',
+  'DlF26nB1C0CbEhEr4nB1CbEh2CbEh3CbEfEh3nCbEh71nBbCbEfEhEu1Bd2CbDf31CbF21' ++
+    'Cb2pBd2\\',
+  'sDl2sB82sCb35B7B873B6D8DtEhEtFd33EhEt803B6D8DtEhEtFd903ClCmDhDoDtEaEh2' ++
+    '3Eh33Et\\',
+  'Fd23DtfbtBcBeBgC6CbCsD4D7DeE5EmEqF0dbtBcBeBgC6CbCsD7DeEmEqF0lbtvB9BaBc' ++
+    'BeBgC6C\\',
+  'jCsD4DcDeE8E9EgEjEmEqF0nbtvB9BaBcBeBfBgC6CdCjCsD4DcDeE8E9EgEjEmEqF04tv' ++
+    'C8Cj3bj\\',
+  'Eg2BgD12BeC44C6CsEmEq2BcEm3C6D4F53jD2Ek3B7B8Cb1Du4iBjEiEs2CuDm4btBcC61' ++
+    't3tBcC6\\',
+  '5btD7EqF03btEq3tD7E54btD7Eq2tE56tC6CsDeEmEq2bt3tD7F03tD4D73btE52tD74bt' ++
+    'D7E5bbt\\',
+  'BcC6CsD4DeE9EqF0F52tBc4tBcC6F51b1D43sCbEh1Eh3CbCuDm2036lB7B8BrChDd4lBd' ++
+    'BrCr3tB\\',
+  'cCb2pCb26Dd76lB7BrC8CiDv1B1303Br2BiEn7eBhBiBmC0CuFe8eBhBiBmC0CuDmFe5eB' ++
+    'hBiBmC0\\',
+  '1Bi8eBhBiBmC0CuEvFe9eBhBiBmC0CgCuEvFe6eBhBiBmC0Fe2eBi2BmC03BiBmC02BiCb' ++
+    'gtvBeBg\\',
+  'C4C6C8CjCsCtD4E5E8EjF0F5ftvBeBgC4C6C8CjCtD4E5E8EjF0F5btvBeBgC4C8CjCtE8' ++
+    'EjF0ctv\\',
+  'BeBgC4C8CjCtE5E8EjF03btF52tEm3BvCbD22hBt23D823Et3qrCf2rCf3rCeCf23p2CmD' ++
+    'h2DkFcF\\',
+  'n00Q401a02122103904102B60500600700800900a00b00c00d00e00f00g00h00i00j10' ++
+    'i00k10l\\',
+  'f0m00n00o70p00o10q00rg0s20si0t50u4cv41B0Id0B100B201B300B2I10B4E20B5e0B' ++
+    '500B620\\',
+  'B7B00B8aaB9a9Ba60B9D30BbTs0Bc00Bdh0Be00Bf09BgDm9BhDm9BiDm9BjEj0BkD2dBl' ++
+    'Hi9Bm(g\\',
+  '9BnFh0BoBPf2BpC71BqGb1Br10BrBGa0Bs00Bt00Bs00Bu00Bt00Bv00C000C100C200C3' ++
+    '00C400B\\',
+  't01C301Bt00C300C500C605Bt00C700C800C900Bt00Ca03Bt00Cb00Cc00Cd02Ce01Cc0' ++
+    '0CfG51s\\',
+  'Bm0Cg10ChRk0Civ0Cja0Ck20ClEi0CmDJ60Cno0Co00Cpa0Cq40Cr10B2NcfCs10Ct00Cu' ++
+    '00Cv20D\\',
+  '011D101D205D310Cv07D303Cva3D420Cv04D510Cv41D601D0Cp3D530D5Cq0D300D5Ejf' ++
+    'D0B0B5D\\',
+  '090CsBgB7D0BoBgD0fbD0Bj0D0CooD0a4D0D0uD0*Tg0B2Eg7D7J82D802D901Da00Db00' ++
+    'DaFn0Dc\\',
+  '10DdBq0DeF00DfU)e1DgFi0Dha0DhC71CvIq4D3a0D5Bd1D5L01Di00Dj4BcDk38DjN0rD' ++
+    'lB-m0Dm\\',
+  'CAe0Bl10BlBn1BlDEj1Bl10BlBLsBmDn51DncdDnBFXo3CqFVshD0HWu1D0\'\'\'',
+  '}',
+  '',
+  '// Each binary property: how many runs it has, then the runs, without',
+  '// values.',
+  'let rxPropertyTable():Bytes {',
+  '  \'\'\'\\',
+  '3Bg975q5Y7C1p6pBf0a0405m1u1O94be47010Cm0th1123106012101j1Ci1Ea8F51B511' ++
+    '6B821B3\\',
+  'd101111126q43ta5Bn16eD5174742a220gBfdD4oB091405n2ijo7a5n16708B9ab366Cb' ++
+    '1f124ed\\',
+  'i17212l16103337212110804114c1a04215412l16111111444121407310h5b218121l1' ++
+    '6111438\\',
+  '121130f3l34217212l161114372121914114d0g115321331101131323b4432123060B8' ++
+    'c121m1f\\',
+  '37121281121123s317121m1914371212815213d2cc121B8271212105374m5121h3n181' ++
+    '0268510\\',
+  '17i1dBp5660Bj110141n101i12241060e3B00Bv71B34i4f1B3C3Bm1024gBva32B51050' ++
+    '2Ba1Kc1\\',
+  '32610132B8132B0132610132e1Bo132C2B5fgCl253Tb2g1p5Ca3a7jbkcjcc1211cBj2i' ++
+    'e040C3C\\',
+  'o7Ba5C5au1b48nt24bBb4pBmr4Bu2jBi0n1b2BhBj1e17BjB923aBb1aeBmm2aB32a5Ba2' ++
+    '2B93151\\',
+  '1305FvjB1bIl252B525271010101u2Bk1610321633254c5216Dk0d0fgD204029103460' ++
+    '1010131\\',
+  'a235440hB8ZdBjBYmH46331cB510502Bn70gm96161616161616161vBf0Ol2p874244Cl' ++
+    '621Cp13\\',
+  '5Ba1CthvBgfQ0GNvC0VUcC3Bd2Ic3fa1kBe573DgB782D62Ci40ek1B0oBjcC310Bc5301' ++
+    '2aB05B2\\',
+  'ds3Bi1bf0gfa41Bm9dim3C41010o22f23b5252596161Ba1d212DqlK+3cm4BgII4Ld2D9' ++
+    'B66c45b\\',
+  '1c141011111DbB1LaiBv2BlB8bDk41E6B4p6pbCo35252522B3b1p1i111e2dB2DqC5BkI' ++
+    'bs3BgBf\\',
+  'vdt5Ba5t2B34714BaEtiB34B34B78Bjca1e16111a1e16113BjcJm9la7o51B91dC05201' ++
+    'Bb11302\\',
+  'mam9uC1i11alap6pB6Bn61C031157121sBas3sB371rrBlalaidhDeC8BnBidBidB7B2r3' ++
+    '05mHqB9\\',
+  '1131g532bl401011123sa08lBahBekrm9C5Bb4aBo90donBih38B2309Bv1391a010B3h1' ++
+    'B12063B\\',
+  'u610131e197Bon317212l161114372121306056s910201B519102013113010BcC11213' ++
+    'k2uC121\\',
+  '10FoBl26p5B2Bu1030BrBl20C7q2dl6FpBoD7Bvv72027111t112123Ct72Bd251011rBi' ++
+    '29hC750\\',
+  'iC8h0Cl7CoB0v81Bc1610Bht2l1dC96111Bb3011121021o5111B4111310nBbk1Hem9g1' ++
+    'B832Df0\\',
+  'Cf*pD6Df5GecJmCI9D0fBBfh5pD*q5S6GVpBeBWhRo7uhCehtiBfg3vk5iNgBcGjBvB0o2' ++
+    'oBcCa4B\\',
+  'o7gC0110c69HGqB4B1CvDid*heBiHQt316111J890t220e47MbCI4Da5c387940F)1Ck1C' ++
+    '6112021\\',
+  '231b10161C01327161r131410361Kk1o1o1u1o1u1o1u1o1u1o17BZkE1e6BmBp1g26111' ++
+    '45BtB10\\',
+  'DgBca6g0K1tiBbP4rH4t20Gfu1l81H0613111e1G4BrC33030BFk31q111020191310106' ++
+    '0401010\\',
+  '121110201010101011102316131310191g52141gTkp6p6pDTmBJWvB0EIu1FUd2HJgfTd' ++
+    'CN2QtBP\\',
+  '2E(a5IJ9BG*6LBv4BQs0GPh1q4Bn3DoB81i010s010t010Bd0f0DTu3B(t1CMs1a1Bm1e1' ++
+    'Fh0G033\\',
+  '530313313101048501h539110171v2350912i5194214n2f83k171BBtdCa02311125352' ++
+    '3dMjl25\\',
+  '1d807530441124401221a521ci13201020135162o1b14311214Ba271B7501034524034' ++
+    '10I00Q3\\',
+  '33111e129Bb751N4927BTRt551F21i010s010t0101111BT)p2B-r0Bp0Bp0Bp0Bp0Zv66' ++
+    '06120Ok\\',
+  'B7060b0B3010C7040104021PnFv41409110Hr6Ge150Bb14Bc10111112Ba0b5aa10B30a' ++
+    'kg0D571\\',
+  '913B1010uqCraBqa4020onBb2Bc07158B9BpBn010474036a1d0f0Bq04380k1q021Bp04' ++
+    '1412230\\',
+  'u130b1Bp0441140k1m510Bq020138053b1u0Bt0c0Bi030Bn012521371b1t0Bq0206051' ++
+    'k1s1Bp1\\',
+  '4380k1t0C807210Cq026b8D20289016C91r01010Bnd14115a1B390D63151121p142g3d' ++
+    '02160f0\\',
+  'Cu0T02+i2t1u1u1C0116802a3050Bd4Bj0C11B20Dm2419062Gr120Bq0161010276920B' ++
+    '708C0f3\\',
+  'Bg0141050B88c1B032112Bo0113012Bq721C05Ci21c16406031BiBud0B2D4Nt012b2d2' ++
+    'd2d1c48\\',
+  '1a02024Bh41910d0fgBgB0C*b1Dh2Dt0f0D0vBf0Ol0B433450Ct5Ct2)Ym0BH25Ie0D23' ++
+    '1910s3C\\',
+  'g1eB1Ce0n2D6331803040p150En1qhd0B67paBe2Bg02321h0l1C252121c080B30b0Bj0' ++
+    '1221511\\',
+  '0r0e15110D4492Dp02040TZg0EjgRtf30cfB2020F907060b0B3010Bf0Bd1C30l2Q10H2' ++
+    '0El4BA5\\',
+  '51B91dS121153B8240F51Rt3B60q410Jr1o036B0fC6aBh3Dr0BmeB9021a2Bh3212040a' ++
+    '0Bi2B44\\',
+  '17Bu0c1Bk8a320Cv220116020Et037l1Bp130B5634C65d01010e1Cl72210n0Ck510411' ++
+    '1He3611\\',
+  '1r1Cl72011Da0102510D50102314I3811I011040Eg32140B09B8523809522Bec11G601' ++
+    '210G961\\',
+  '510Cil261111Dq530111610C813010C10m0I21b1Bk45010n0FGlg6eLG8b32CO04Br693' ++
+    'Ps2B81P\\',
+  '20BvgC0111d1P-s31611DEu113ESsBd2mP01Bu29f26u3Ek2m1B+3Bm4Bh80e0m41eBItB' ++
+    'p1g2611\\',
+  '145BtB10F0dLg0Bt3Pr4Hu1Hj020715090Og6Dd7CVf4YDA10uCvE0HfF3C1p6pBf0a040' ++
+    '5m1u1G2\\',
+  '134Gf2B271u4D00Ba32123106012101j1Ci1Ea8F51B5107B821CYjB510502Ba13V0Cl2' ++
+    '5CE2a5B\\',
+  'a22C0FvC0Il252B525271010101u2Bk1610321633254c5216Dk0d0gfD2040291034601' ++
+    '0101315\\',
+  '40235440hv31ZhBjBYmH46331cB51050,IiBditE4D5331Cd40e512ZlBa1d212CfT(06c' ++
+    '4BA9p6p\\',
+  'BF5CfD0B34B3Dka1e16111a1e1611O30221B91dBG0BidBiCtlalCYqBvVL0BvB0o2oZJc' ++
+    'Ck1C611\\',
+  '2021231b10161C01327161r131410361Kk1o1o1u1o1u1o1u1o1u1o17BZk91Dkg6BmBiB' ++
+    'gBtCEiC\\',
+  '3B-cp6p6pU9C1pCq0am17B001010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '0201010101010101011101010101010101010101010101010101010101010101110101' ++
+    '0111011\\',
+  '1223111231111010111020111210113071111110101010101010102010101010101010' ++
+    '1021101\\',
+  '2101010101010101010101010101010101010101010101010101010101071112013101' ++
+    '01010Hm\\',
+  '0Ba0103080601210111g18m0c231101010101010101010101010112110112BiBg01010' ++
+    '1010101\\',
+  '0101010101010101010109010101010101010101010101010101010101010101010101' ++
+    '0101011\\',
+  '1010101010102010101010101010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '01010101010101010101010101010102B5Bg0CYoB51050Za5CE296Ba22K00101010101' ++
+    '0101010\\',
+  '1010101010101010101010101010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '0101010101010101010101010101010101010101010101010101010512010101010101' ++
+    '0101010\\',
+  '1010101010101010101010101010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '09785a78785b010101087gBf22255225b3c45225J903160Bdfj0ZipBZgBfBg01220101' ++
+    '0131020\\',
+  '8210101010101010101010101010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '01010101010101010101010801040,Kd01010101010101010101010101010101010101' ++
+    '0101010\\',
+  'j010101010101010101010101010E70101010101010301010101010101010101010101' ++
+    '0101010\\',
+  '1010101010101010101010101010a01011101010104010201030101010101010101010' ++
+    '1414101\\',
+  '01010101010131011101010101010101140i0)m12CfT(06c4BA9pBG5B7E8B3Esa1e161' ++
+    '1BXaBiE\\',
+  'tlCZqvVM0vC0o*E7070102030m010101030101010101010m0CLaB1EeC1p6pBq0am1u1B' ++
+    'v1Cj1r2\\',
+  'd21104Cs1h6q111011311314201120104120113550a1F60Ba32132106012101j1Be3B0' ++
+    '141E48F\\',
+  '51B5aB6CYoB510502Ba22V0Cl25CE2a5Ba22Fp030g0DhEr201Dl252B525271010101u2' ++
+    'Bk16103\\',
+  '21633254c5216J903160r0hv31ZhBjBYmDg11117D57331cB51050,IiBdirE6d2Bt9e32' ++
+    '241o1Bd\\',
+  '40i1(k160o12CfT(06c4BA9p6pBF5CfD0B34B3Dka1e16111a1e1611BW3BidBiCtlalCY' ++
+    'qBvVL0B\\',
+  'vB0o2o*Dc1631121l72dl0CLaC3TsC1pD5m16B10101010101010101010101010101010' ++
+    '1010101\\',
+  '0101010101010101020101010101010102010101010101010101010101010101010101' ++
+    '0101010\\',
+  '1011101031101112231112311110101110201112101130711111101010101010101020' ++
+    '1010101\\',
+  '0101010102110121010101010101010101010101010101010101010101010101010101' ++
+    '0107111\\',
+  '201310101010J10103080601210111g18B308010101010101010101010105020112BiB' ++
+    'g010101\\',
+  '0101010101010101010101010109010101010101010101010101010101010101010101' ++
+    '0101010\\',
+  '1010111010101010102010101010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '01010101010101010101010101010101010102B5C(9B51050WiClCEj06Ba22K0010101' ++
+    '0101010\\',
+  '1010101010101010101010101010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '0101010101010101010101010101010101010101010101010101010101090101010101' ++
+    '0101010\\',
+  '1010101010101010101010101010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '0109785a78785b010101087o7878784b4b3c4b4J903160Bdfj0ZipBZgBfBg012201010' ++
+    '1310208\\',
+  '2101010101010101010101010101010101010101010101010101010101010101010101' ++
+    '0101010\\',
+  '1010101010101010101010801040,Kd010101010101010101010101010101010101010' ++
+    '101010j\\',
+  '010101010101010101010101010E701010101010103010101010101010101010101010' ++
+    '1010101\\',
+  '010101010101010101010101010a010111010101040102010301010101010101010101' ++
+    '4141010\\',
+  '1010101010131011101010101010101140i0)m1U+jpBG5B7E8B3Esa1e1611BXaBiEtlC' ++
+    'ZqvVM0v\\',
+  'C0o*E7070102030m010101030101010101010CM1B1)7C1pC50701020102322121m17B0' ++
+    '0101010\\',
+  '1010101010101010101010101010101010101010101210201010121010101110101010' ++
+    '1010101\\',
+  '0101010101010101010101010101011101010111011122311123111101011102011121' ++
+    '0113079\\',
+  '1010101010101020101010101010101023121010101010101010101010101010101010' ++
+    '1010101\\',
+  '010101010101010107111201310101010D18v524Cr11290B0010101030314610111g18' ++
+    'm0c7101\\',
+  '010101010101010101010121110112BiBg010101010101010101010101010101010901' ++
+    '0101010\\',
+  '1010101010101010101010101010101010101010101011101010101010201010101010' ++
+    '1010101\\',
+  '0101010101010101010101010101010101010101010101010101010101010101010101' ++
+    '0101010\\',
+  '2B510Be031Ef0Co3Wv7Ds110Cj020B2220Ht1Wl0Dv0B81Be0Bm090404040c0901470h0' ++
+    '9040404\\',
+  '0c0H6B51050Be0D21Un5+m1Cl4BDg96Ba22Dc21a1h1rd0B2B4C0010101010101010101' ++
+    '0101010\\',
+  '1010101010101010101010101010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '0101010101010101010101010101010101010101010101051201010101010101010101' ++
+    '0101010\\',
+  '1010101010101010101010101010101010101010101010101010101010101010101010' ++
+    '9785a78\\',
+  '785b010101087101010101010102Bf222d28304312304722271f1050c2353111401082' ++
+    'd07i2q1\\',
+  'f80Cn3121a112422101010131a15446Bf3050F2111Ho1JlEaBJ10D72D50J3BfBg01220' ++
+    '1010131\\',
+  '0206410101010101010101010101010101010101010101010101010101010101010101' ++
+    '0101010\\',
+  '10101010101010101010101010801040Ds0Jf0Cj0cGlBa0Bl012D0120Cv0BhCt3dD0u1' ++
+    'B78Be1L\\',
+  'v*S0010101010101010101010101010101010101010101010j01010101010101010101' ++
+    '0101010\\',
+  '11E4010101010101030101010101010101010101010101010101010101010101010101' ++
+    '0101010\\',
+  '1010801011101010104010201030101010101010101010141410101010101010131011' ++
+    '1010101\\',
+  '01010101140e421)2390212CfTK0Id2010291010213C32D9B66c4501n141011111DbB1' ++
+    'LaiBv2B\\',
+  'lB8c3pmk2b1i1342101E6201Ft35252522361618BA7B7E8B3Esa1e1611Pb41B91dBG0B' ++
+    'iEtlCZq\\',
+  'vVM0vC0oQTa3C)p3EBiB3BD46e7C05RvCk1C6112021231b10161C01327161r13141036' ++
+    '1Kk1J32\\',
+  'BhB(0070102030m010101030101010101010m0BnBiBgBtCEiB1BGu31q1110201913101' ++
+    '0604010\\',
+  '10121110201010101011102316131310191g52141gS4a5u1vq2B30Df2dBb4871CMu9B-' ++
+    'A6QtWBP\\',
+  '2D-vUcD1pBq0B9n1710101010101010101010101010101010101010101010101010101' ++
+    '0102010\\',
+  '1010101010111010101010101010101010101010101010101010101010201012201020' ++
+    '3050203\\',
+  '2202010102040203010203010401111101010101010101011101010101010101012101' ++
+    '0301010\\',
+  '1010101010101010101010101010101010301010101010101010802110401010101511' ++
+    '1011311\\',
+  '314201120104120113550a1F60Bb0103032i0rB2113210101010101010101010101410' ++
+    '2020BkB\\',
+  'f101010101010101010101010101010101090101010101010101010101010101010101' ++
+    '0101010\\',
+  '1010101010102010101010101110101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '010101010101010101010101010101010101010101010BhB6DTg5CE2810He030g0Di01' ++
+    '0101010\\',
+  '1010101010101010101010101010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '0101010101010101010101010101010101010101010101010101010101010165010101' ++
+    '0101010\\',
+  '1010101010101010101010101010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '0101885a78785a7878d2787878411603211832187a211Km0B1f40(bpB(6Bf103110101' ++
+    '06020a0\\',
+  '1010101010101010101010101010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '010101010101010101010801040cB51050,Ij010101010101010101010101010101010' ++
+    '1010101\\',
+  '01010j010101010101010101010101010E701010101010103010101010101010101010' ++
+    '1010101\\',
+  '010101010101010101010101010101010a010201010101040401120101010101010101' ++
+    '010b010\\',
+  '10101010101040102010101010101010q0(k160sCfT(06c4BB9pBGdB7E8B3Era1e1611' ++
+    'BY3BiDt\\',
+  'lCZqvVM0vBro*Dd070102030m010101030101010101010l0CMcB1UdD1pBq0B9n171010' ++
+    '1010101\\',
+  '0101010101010101010101010101010101010101010102010101010101011101010101' ++
+    '0101010\\',
+  '1010101010101010101010101010102010122010203050203220201010204020301020' ++
+    '3010511\\',
+  '1111010101010101011101010101010101011111030101010101010101010101010101' ++
+    '0101010\\',
+  '10103010101010101010108021104010101015111011311314201120104120113550a1' ++
+    'F60Bb01\\',
+  '03032i0rB21132101010101010101010101014102020BkBf1010101010101010101010' ++
+    '1010101\\',
+  '0101090101010101010101010101010101010101010101010101010101020101010101' ++
+    '0111010\\',
+  '1010101010101010101010101010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '010101010101010BhB6C(8Ba22Xo5CE2810He030g0Di01010101010101010101010101' ++
+    '0101010\\',
+  '1010101010101010101010101010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '0101010101010101010101010101010101010165010101010101010101010101010101' ++
+    '0101010\\',
+  '101010101010101010101010101010101010101010101010101010101885a78785a787' ++
+    '8d2Bk11\\',
+  '4010321140332187a21140Kh0B1f40(bpB(6Bf10311010106020a01010101010101010' ++
+    '1010101\\',
+  '0101010101010101010101010101010101010101010101010101010101010101010101' ++
+    '0101080\\',
+  '1040cB51050,Ij010101010101010101010101010101010101010101010j0101010101' ++
+    '0101010\\',
+  '1010101010E70101010101010301010101010101010101010101010101010101010101' ++
+    '0101010\\',
+  '1010101010a010201010101040401120101010101010101010b0101010101010104010' ++
+    '2010101\\',
+  '010101010q0(k160sCfT(06c4BB9pBGdB7E8B3Era1e1611BY3BiDtlCZqvVM0vBro*Dd0' ++
+    '7010203\\',
+  '0m010101030101010101010l0CMcB1oBd0BKs0Bj0DS10BA50CA95Bt0B70f0M60DA4020' ++
+    'v140s0N\\',
+  'u0j0Df0BTMg1B50a0F90DT00Ju0hFd0V10Wc0C(21BSj1Cl4B-r4q4BhfEHk0BTErfHf0F' ++
+    '00Cf8BP\\',
+  'F73FGf7YLU5D-v8K90BJ90CI3010CB91CG55Vp1)XGm0H4Cu010C70604021PnEu1755h1' ++
+    '4091Ht4\\',
+  'Gg1Bh14Bc10111112E1732E61102132C3qCraBqaB21Du7B9afrBt0g033s0Ca0g0De0g0' ++
+    'De0g0Bf\\',
+  '2Bs0g052Dn0De0g0De0g0Dd1g0Ds0Df0c510Db0d4Cb1r0101041C2211Bu0Dg011B8144' ++
+    'p610a1W\\',
+  '12+k1u0Eka90Kr2J40k720Bge2a3B1C30f0B68Bm1Bq0b1C21C05Cio406022BiBuBgB35' ++
+    'bB5aNt0\\',
+  '12b2d2d2d1Eg0DCv2Jt0Pq5D93Cv0+Li0c110s1Ci1eB1D62D6061c0B50En0rhBp3B40C' ++
+    'v0c0B40\\',
+  'El2C13Bj0D4492E01TZg0Y1fIe010Bf0Bd1C30Xs0BEv51B918Tt240F51Rr5B60q4Kt4B' ++
+    '071122C\\',
+  '6aBh3G00B90C81Do1Bu0Cc092D81Fi1Cg1g0o634Cp211d1Cv030Dr1Hr1Du0Dm1Dj0Id1' ++
+    'I2140Es\\',
+  '0Cj0i0Ch0N50I2011Ch0C10L71n0FHceLGp0CO04Br6Rk1R2gCg1P-u31611HY1Bd2mR02' ++
+    '358726u\\',
+  '3F2281DLg21BeBgBtG26Ln0Bt3Xu1X06Dd212EmB306059Df040H*d0c0Go0m0Cq5f1Lf1' ++
+    'c0F60pa\\',
+  '42G70H71a090Bq314902021204020112030318250105bb1201110i021i510113150214' ++
+    '1b15120\\',
+  '511011k155132040202510201010603060a1f02040104210b1Bg290e0e0Lk1Of2j1Bj0' ++
+    '40BGq0c\\',
+  '0Sp010DPLa0Ga0F01c1e029Cbp11n0k028l1FeB12Df21122Ci221I61Bub51n7127c023' ++
+    '2041d12\\',
+  '0819052c28220104060306ClBgC557242930113029H3b40IrBe191FoDgc3C6103h1c3b' ++
+    'aB30605\\',
+  '9H,j0Gl0BXJb0B*,mpPr4BNg3YBTcCv1D*-r4B8JQt0Gr0g3DTDn0Bs22022Dl12ali304' ++
+    '2127010\\',
+  'o0G9140l041Fe234Cj0g290b0Rv02087609922Bo0Bt11110h21cH52BaaCgIYq1Gd3302' ++
+    '0Q91l1B\\',
+  'ibBb0j0d081h1518050l0711040207041s0B30104210Bt2o0e0(r1Bj040DRFe0Ga0Fu0' ++
+    '29Cbp10\\',
+  'o0k02412l1FeB0c81C51lcBa44cg303C6101Fq2Bud31ni0q1d0CmCkBgC560322423b17' ++
+    '8H3b40I\\',
+  'rBe191FoDgc3C6103h1c3bB4(40BQj7Ds110Cj020B2220Ht1-5090404040c090111080' ++
+    'h090404\\',
+  '040c0GZ20BUC0010ac1410111118BVQf6Cm5H2G05181524251815241g2j28331545352' ++
+    'h2mB11d\\',
+  '1sf152a312B3216dIg0C01121012p6p441Bb1103042a0v0m1103042n1C91d32125252b' ++
+    '21J84Ep\\',
+  '010g0Sl07020B37Db1f110Cj020B2220H9021f1Bm0Bl2Dr0Dn06111Du2Ed012L409040' ++
+    '4040c09\\',
+  '0111080h090404040c0Dc0CWv01010101030B80102110VsEp104Cp6l252B5252710101' ++
+    '01u2Bk1\\',
+  '6431d251h3216Je0De1i0u2Bk04020n010q0202010m010a42121612121B23Bg363B-e0' ++
+    'BLf0101\\',
+  '01010101010101010102010106111111111m090d010101010101010101010102010106' ++
+    '1111111\\',
+  '11m02330,Y1K+3I)p010ac1410111118CTq0q0CVl010e0E21Qr1Bm0108020Bj011Hi11' ++
+    '0Hr1)s0\\',
+  'R-87DBv2Y-j6Cm5DrF8060403032Dj1b180Dq8B42H45D60Bl091Q10Hd3Wv7Ds110Cj02' ++
+    '0B2220H\\',
+  't1Wl0Dv0B81D5090404040c0901470h090404040c0DX00J2012b2d2d1e1o0d1c111401' ++
+    '082d0Cg\\',
+  '0Cn1101120c092o0kf121311521311d0F2111RoCcBKm0D72D50BNu120Cv0I0u1B3cfs1' ++
+    'BjuBfI0\\',
+  'BRY06c45010ac1410111119Ed0ch4JtiBv2BlB8cs0m0o3B321019Dl7H60BMJv3IBn6Cm' ++
+    '5HZva5q\\',
+  '21r5q2B30Df1Bu8JcF806040303215181524251815241g2j28151726252h2mB11d1jo1' ++
+    '52f2B32\\',
+  '16dF45D60Bl092121012p6p441Bb1103042a0v0m1103042n1C91d32125252b21Ed0Eq4' ++
+    'Ce3C701\\',
+  '0g0Sl07020B37Db1f110Cj020B2220H9021f1Bm0Bl2Dr0Dn06111Du2Ed012Ck0Dv0B81' ++
+    'D509040\\',
+  '4040c0901470h090404040c0Dc0CWv01010101030B80102110VsEr4Cp6l252B5252710' ++
+    '10101u2\\',
+  'Bk17151d251h3218o0d1c111401082d0Cg0Cn1101120c09280f0kf121311521311d0g1' ++
+    'i0u2Bk0\\',
+  '4020n0105111g0202010m010a42121612121B23Bg363LrCcBKm0D72D50BLf010101010' ++
+    '1010101\\',
+  '01010102010106111111111m06111c010101010101010101010102010106111111111m' ++
+    '02331I0\\',
+  'u1B3cfegBiuBfI0,A0K+3I(s6c45010ac1410111119Ck1a1Bb0ch4JtiBv2BlB8cs0m0o' ++
+    '3B32101\\',
+  '91bD87H60BP50q0CVl010e0E21Qr1Bm0108020Bj011Hi110Hr1)s0R-87DBv2Q+o3IBn6' ++
+    'Cm5HZva\\',
+  '5q21r5q2B30Df1h0Bc8EsF9040H*d0c0Go0m0Cq5f1Lf1c0F60pa42G70H71a090Bq3149' ++
+    '0202120\\',
+  '4020112030318250105bb1201110i021i5101131502141b15120511011k15513204020' ++
+    '2510201\\',
+  '010603060a1f02040104210b1Bg290e0e0Lk1Of2j1Bj040BGq0c0Sp010DPLa0B73D4bf' ++
+    '1f0e1B5\\',
+  '9Dg1c1e029kBmrea0k028139m6Fr2Df21122Ci22135Ht1Bub51n7127c0232041d12081' ++
+    '9052c28\\',
+  '220104060306ClBgC5572g30152cGskr3Bo7a5B87u1c32d9B6cBe191FoCo7eEhI0-tBb' ++
+    'Fn0Qo1)\\',
+  'e0Np0Tm0E90Co1Xg0Dv0CK30Bo0T30Me0C40E*90Bb4D71Ct2)Ym0BPm0,20m0E90Dc0l1' ++
+    'VDr0CAg\\',
+  '1BOb0r040BG70J50Dk1Pi2BGf0(00TL81BEs110e1*K81BFh0(k2C9(0111Bf09080BOg7' ++
+    'Ds110Cj\\',
+  '020B2220Ht1-5090404040c090111080h090404040c0D+n0101010101010Bt020a0107' ++
+    '0707070\\',
+  '2190101021J4031Pt1B+h0BTR3Id2010291010213C32D9C3010ac1410111118BVQf6Cm' ++
+    '5CJRvQt\\',
+  '*eB0CuB1c1ShDg72546101j1Gv7F51B51BnBe01020209q45h9b01Bdlf1D48061204v20' ++
+    '1ttCob0\\',
+  'eBa963n4090307e1o501a5vgB9BpBm10138312792s1117212l1610333011612110d112' ++
+    '4n50154\\',
+  '12l1611111142o310792210c018121l16111433801130f14b708117212l16111430206' ++
+    '121f112\\',
+  '4hb015321331101131323b5011321230lk6217121m1f3033j2112149791a121m191431' ++
+    '2011n21\\',
+  '14912ea121B8201152121142194p211h3n18102691667922cBf11b78cB5110141n1019' ++
+    '1190241\\',
+  '09923B0n2q10101d1B3i05024Bh7151cB5Bc4060212o233f4c11251e1B710502Lo1326' ++
+    '10132B8\\',
+  '132B0132610132e1Bo132C25s3p6Cl252Us3Co7hdi319hec12fBj207711b839696a596' ++
+    'Co742B1\\',
+  '105C5au43224115703B924bBb4p6a3Bo213Bn10901185d9696dCmBfa3371s9b2v416Bn' ++
+    '102210d\\',
+  'Bf815e3Bt5Ba2ab0d0731512205FvC0Il252B525271010101u2Bk1e1d251i22181a5n7' ++
+    'Bgg12Cg\\',
+  'BrEb4UpmalBYj2Lo315Bc10502Bn71fm9616161616161616B1Ct23sp1CocGlqBp6f1Cl' ++
+    '4D45Ba1\\',
+  'Ct1Cl9Bf1*Tc3Bm9KrkBe40av2Cf258Gt40eg12131o24496Bn8C3aboc1B58ob0ct6Bf1' ++
+    '141211c\\',
+  '1a461o1B86121b21710292v1Bi1031242010og27b5252596161Bt2Dk1113396K+3cm4B' ++
+    'gII4Ld2\\',
+  'D9B66c4501n141011111U9B0fg9mB21i13441E64Es2u352525223616d12b1p1i111e2d' ++
+    'B2Dq524\\',
+  'Bc3Cn1c30BfBcE3s3Bggq4B39t5B5at1B44dBaEt296B34B34B78Bjbb1e16111a1e1611' ++
+    '3BjcJm9\\',
+  'la7o51B91dC05201Bb11302m1C788Bgi115B03q5qB6Bn4j2Bef3121sa8787BvB0B46b9' ++
+    'Bl3s2q5\\',
+  'p73c6CgC8BnBidBi7B9c96B58n81Ggu1B93021g5115uhB78lb8mh43B6rkm901Blf64t1' ++
+    '120cBg4\\',
+  '12113eo799B3509h8B212bBj9017411f1jbh1r314511Bv610131e1a6Be12d98117212l' ++
+    '1611143\\',
+  '01013212130c6s910201B51011f011301211B7Bn81301k1012uBf11601110202389F6B' ++
+    'e116320\\',
+  '2qB4Bi811023b96cjBa101181696jsq3011409mFpBe9020D4Cic72027111n141163129' ++
+    '9C672B9\\',
+  '8313r0aB7614790613Bdd028dC87aCm03010CoB1e9681B5e015as3vp07020Cb6111B5l' ++
+    '0996511\\',
+  '1B4411010796Bb4970Hei239e1B3813mCm0fBhd*qD6K3cJmCI9D2dBBfh5pD*q5S6GVpt' ++
+    'c239BW6\\',
+  'Ro7u194Cg196t70aBf7ea9161k5iNgBpG6Cq5o2oBcCa5BnbcC03e49HGqB4B1CvDid*he' ++
+    'BiHQt31\\',
+  '6111J890t220e47MbCI4Da5c38792020D)0Hs3Nj6m128B0CiDjBsHlaB62Br52m17t4Ej' ++
+    '30d7211\\',
+  'vC0jcjcCm9oE7Ck1C6112021231b10161C01327161r131410361Kk1J32RhBn3Bi71d16' ++
+    'Dks-3E1\\',
+  'e6BmBiBgBtEiBca62941K0tiBb4950Ogr49Gmt2a40G0u1211162491H0613111e1G428B' ++
+    'gC37049\\',
+  '41YhC3CcBsG231q1110201913101060401010121110201010101011102316131310191' ++
+    'g52141g\\',
+  'Bk1IeBb4D3ce2e1e1B4aFeBnsdBb4871e5Eq,p2g3c3Gr4b4r4Bn896B78t2b41e8B7Kn8' ++
+    'd2c3C61\\',
+  '03h1c3b5Ei1D6BA5BJWvB0EIu1FUd2HJgfTdCN2QtBP2E(a5IJ9BG*6LBvM5Y0DfIj6I7B' ++
+    'c101111\\',
+  '12C6aBgkg0D56252113B30uqCraBq890o3181214Bb2Br8Ban1vBn010474036a1t0Bq01' ++
+    '0238090\\',
+  'a1q021Bp041412230u130b1Bp0441140k1m510Bq011138054a1u0Br010c090B8030Bn0' ++
+    '1252137\\',
+  '1b1t0Bq02110321371b1s1Bp110238090a1t0C8040221080Ch026c7D2028b6C91r0101' ++
+    '0Bnd141\\',
+  '15a1B390D63151121p142g3d02160f0Vv2+i3s2t1u1C0116802a90Bd210Dl1B20Dm241' ++
+    '9062Gr1\\',
+  '20Bq0161010276920BgC0f3Bg942B68c1B0325Bo0113014Bo721Eo21c16406031G6BvQ' ++
+    'c0G3B0C\\',
+  '-u2Ed0D0vRa5D91+Ok319B01Cg1Ig03040p150En1qhd0B67pa10Bc2Bg0232120B40C35' ++
+    '2121c08\\',
+  '0Bf0Bj012215110Ba180He02040TZg0X1fgfLe1St0H20El4BU621153B8240F51Rt3C14' ++
+    'Jt1u4B0\\',
+  'fC6aBh3Dr0BmeB9021a2Bh32170Bt2B4417Bu0c1Bk8108320Cv2236020Et037l1Bp110' ++
+    '10c090e\\',
+  '634C30251020124210e1Cl72210n0Ch02510201111Hb0236111r1Cl72011Da01027D50' ++
+    '102314I\\',
+  '3811Hl0a340Eg32140B09B8523809522Bec11G601210G961510Cil261111Dq53011161' ++
+    '0C81301\\',
+  '0Co0I21b1Bk452n0FH506eLG8b32CO04Br6BAo0Bv3Ch0b1TFb1ET1Bd2mP01Bs4358726' ++
+    'u3Ek2b2\\',
+  '8120B01B)uBm4Bh80e0m41eBKg61g261114D40F06Ln0Bt3Ps3Hu1Hj0207150Oq6Dd6YF' ++
+    'WlCvE0H\\',
+  'fBqCKd0Dv0Dv0Dv0Dv0Dv0Dv0Dv0Dd1g0Ds0Df0Dv0G90Fk1BWp1u0Et0Ud0H30D51C61E' ++
+    'Mb0,U60\\',
+  'B50En0Ee0Dc0Jl0Hm0XSh0BQ60B90e0Bp0Dp1Eb0Dk0Fk0D20E02Dh0Dv0Hs0Dv0Dm0Dk0' ++
+    'Id0I31F\\',
+  '10Cj0i0Ch0N50I41Ch0N91QPc06Bg975q5B-V9975q5aBd0Dv0BGs0ETr0CA91DQ50X30B' ++
+    'TL70F90\\',
+  'Cn03L-g129Ph01L-i11L-u1iFi150H+m03a1eLj040m0DNF20p0v0p0v0p0v0p0v0p0dIQ' ++
+    '2040m0D\\',
+  'NF20p0v0p0v0p0v0p0v0p0ZeBg97p401pBf0a010205m1u1O94be47010hDk1123106410' ++
+    '1j1Ci1E\\',
+  'a142F51B5116B8214Bc101111126q43ta5C94D517291i20gBq2D4eBl40202Bdir4a5n1' ++
+    '67Ca1E0\\',
+  '291i17212l1610332821238041142ba0102215412l16111111201441223073107fb218' ++
+    '121l161\\',
+  '11429121220f329961217212l1611142821225441142910g115321331101131323b443' ++
+    '2132060\\',
+  'e9gc121m1f2812137112112329g317121m19142812137152132912cc121Bi121453742' ++
+    '9a5121h\\',
+  '3n181026304510176921dBp5e19B7110141n101m2410161923B00n169b01010491B34j' ++
+    '1h1B390\\',
+  'BpC96Cd2B510502Ba1Kc132610132B8132B0132610132e1Bo132C22298efgCl253Tb2g' ++
+    '1p5Ca3a\\',
+  '7l9lbjcc1211cCj304129B121a6Co7Ba5C5au1b4baB724bBb4p6aB5r4Bu1s2a69d08d1' ++
+    'BhfCc39\\',
+  'h8cDjcBn893Bg2a5Ba22g21B65Ql252B525271010101u2Bk1610321633254c5216f1Bh' ++
+    '1j0s0d0\\',
+  'fgBgc403bh0402910256010101f235440hB8CTnH468cB510502Bn70fn9616161616161' ++
+    '6161vQ5\\',
+  '2pe14244Cl261Cu5Ba1CthvBgfQ0GNvC0VUcC3Bd2Ic3rkBf491DiB582D62Ci40eBm40j' ++
+    'BjcC5a9\\',
+  '6n301Bg2B3cs3C0ea6u1Bm9d296m3C8o22f24a5252596161Ba1d212Dq11296K+3cm4Bg' ++
+    'II4Ld2D\\',
+  '9B66c45b1c141011111DbB1LaiBv2BlB8b4fgf31o2B041E6j97p401paCp35252522B3b' ++
+    '1p1i111\\',
+  'e2dB2DqC5BkE80E2s3Bgf0vvdt5Ba5t2B34714BaEt296B34B34B78Bjca1e16111a1e16' ++
+    '113BjcJ\\',
+  'm9la7o51B91dC05201Bb11302mam9uC1i11alap6pB6Bn61C031157121s2240B0s3sB37' ++
+    '1tpBlal\\',
+  'aidhDeC8BnBidBidB7896B5341mHqB91131g5349l1Bca08B0vlBakrm9C6vf9Br70do79' ++
+    '6Bk1943\\',
+  '8B3209C4431c10B3h1B463Bu610131e197Bq596317212l1611141921222060562634b9' ++
+    '10201B5\\',
+  '1910201317d1tCa5943uC51089F6Bl28n5B2C030b9B6Bo796jsq2e4966FpBqD5C9l720' ++
+    '27111t1\\',
+  '128c9C672Bd2711rBu808C930iC8h0Cl7CoB0f9681Bc18f9ot2l1dC96111Bb30111889' ++
+    '65111B4\\',
+  '1115796Bb4961Hem9g1B834daCl0Cf*pD6Df5GecJmCI9D0fBBfglaD*q5S6GVpBpBW6Ro' ++
+    '7u196Ce\\',
+  '196t24bBm93c99k5iNgBc39G6BvB0o2oBcCa4Bo7gC0111b69HGqB4B1CvDid*heBiHQt3' ++
+    '16111J8\\',
+  '90t220e47MbCI4Da5c387931ECh9Q6Bd2mP01Bs4358726u3Ek2b28120B01LuCk1C6112' ++
+    '021231b\\',
+  '10161C01327161r131410361Kk1o1o1u1o1u1o1u1o1u1o172BhQ0Bm4Bh80e0m41eBCgE' ++
+    '1e6BmBp\\',
+  '1g2611145BtB10DgBc3d2940K1uhBpOmB9GmBaG5u1l81H0613111e1G4b6B9Cb49BF631' ++
+    'q111020\\',
+  '1913101060401010121110201010101011102316131310191g52141gDJk9BA6BJWvB0E' ++
+    'Iu1FUd2\\',
+  'HJgfTdCN2QtBP2E(a5IJ9BG*6LBvUBG0HfVnC1p6pBf0a0405m1u1O94be47010E141123' ++
+    '1060121\\',
+  '01j1Ci1Ea8F51B5116B821C3q43BdBaB311D210f171a220g01ttCob0oB091405l40903' ++
+    '0no7a5n\\',
+  '16gB9BqBl30i079ff47212l16103330g0d112e1a085412l16111111v310j2g8121l161' ++
+    '11430i0\\',
+  'f1n0b7212l16111430u112f0h015321331101131323bm0Bk7121m1f30q21121u047121' ++
+    'm191430\\',
+  'u211f1h8121B820g05282o55h3n181026BqBf11c6Bq110141n101911902410l3B00Bv7' ++
+    '1B3r4Dj\\',
+  'Bak0g5433031724cc0hB510502Ba1Kc132610132B8132B0132610132e1Bo132C2B5fgC' ++
+    'l253Tb2\\',
+  'g1p5Ca3a7hdiehec12fBjB3040C3Co7B8105C5auBht24bBb4pBmm9BkCi0CtBeh7Bmtd1' ++
+    'aBbqB3B\\',
+  '92aB32a5Ba22B931511305FvC0Il252B525271010101u2Bk1610321633254c5216Dk0d' ++
+    '0fgD204\\',
+  '02910256010101f235440hB8CTnH46331cB510502Bn70gm9616161616161616R62p874' ++
+    '244Cl44\\',
+  '1Cp135Ba1CthvBgfQ0GNvC0VUcC3Bd2Ic3fa1kBegu2CfB782D62Ci40eg12131mtBjeBh' ++
+    'Bu53011\\',
+  'bramps7Bes0g419a41B8n217km303Bh1031242010o22a72c5252596161Ba1d212DitK+' ++
+    '3cm4BgI\\',
+  'I4Ld2D9B66c450191c141011111DbB1LaiBv2BlB8bDk41E6B4p6pbCo35252522B3b1p1' ++
+    'i111e2d\\',
+  'B2DqC5BkIbs3BgBfvdt5B5at2B34714BaEtiB34B34B78Bjca1e16111a1e16113BjcJm9' ++
+    'la7o51B\\',
+  '91dC05201Bb11302mam9uC1i11alap6pB6Bn61C00f3121sBas3sB371rrBlalaidhDeC8' ++
+    'BnBidBi\\',
+  'dB3B6r9mHqB961g5hlhsa08lBahBekrmcBkBp120dBcB0oqB3t0208B230cBfe3l010B3h' ++
+    '1oj1Bv6\\',
+  '10131e197BeB67212l16111430i0c4u910201B510p010BcBki3k2uBfk110FoBeB93B4B' ++
+    'fk0BrBa\\',
+  'd0C7qB56FpBbDkBvv72027111nf010Cu72B6g010s0aB770l0bBdj0iC8h0FlB0v81B4h0' ++
+    'BhtDg61\\',
+  '11B5l0p5111ve0nBbl0Heif01c1B1Ds0Cf*pD6Df5GecJmCI9D0fBBfh5pD*q5S6GVptBX' ++
+    '2Ro7uhC\\',
+  'ehtiBfg3vk5iNgBcGjBvB0o2oBcCa50C2cC0110e49HGqB4B1CvDid*heBiHQt316111J8' ++
+    '90t220e\\',
+  '47MbCI4Da5c3879F)6Ck1C6112021231b10161C01327161r131410361Kk1o1o1u1o1u1' ++
+    'o1u1o1u\\',
+  '1o17BZkE1e6BmBiBgBtEiBca6g0K1tiBbP4rH4t20Gfu1211162491H0613111e1G4BrC3' ++
+    '70BFk31\\',
+  'q1110201913101060401010121110201010101011102316131310191g52141gEK4BJWv' ++
+    'B0EIu1F\\',
+  'Ud2HJgfTdCN2QtBP2E(a5IJ9BG*6LBvoMA61p8e2,5GNvC0UPvWI0Ld2D9+Ia0d49HGqB4' ++
+    'B1CvDid\\',
+  '*heBiH*tMbTI4BJWvB0EIu1FUd2HJgfTdCN2QtBP2E(a5IJ9BG*6LBv1IAc17DS04Dr4CX' ++
+    'g220BEH\\',
+  'q12011VoD1pBf0a040B4n1710101010101010101010101010101010101010101010101' ++
+    '0101010\\',
+  '1110101010101010111010101010101010101010101010101010101010101010201012' ++
+    '2010203\\',
+  '1402032202010102011102030102122602020101010101010101110101010101010101' ++
+    '1201030\\',
+  '1010101010101010101010101010101010101010101010101010101016202110401010' ++
+    '101C42B\\',
+  '271u4D00Bb0103023i0rB21132101010101010101010101014102021BjBf1010101010' ++
+    '1010101\\',
+  '0101010101010101090101010101010101010101010101010101010101010101010101' ++
+    '0201010\\',
+  '1010101110101010101010101010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '010101010101010101010101010B807B821C(3Ba13Xo5CE2810DlFvC10101010101010' ++
+    '1010101\\',
+  '0101010101010101010101010101010101010101010101010101010101010101010101' ++
+    '0101010\\',
+  '1010101010101010101010101010101010101010101010101018101010101010101010' ++
+    '1010101\\',
+  '0101010101010101010101010101010101010101010101010101010101010101010101' ++
+    '01885a7\\',
+  '8785a7878d2787878411603211832187a211Dp0d0gfDa03130r04040218340B1f40(bp' ++
+    'B(6Bf10\\',
+  '3110101040111730101010101010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '0101010101010101010101010101010101011701040cB51050,Ij01010101010101010' ++
+    '1010101\\',
+  '010101010101010101010j010101010101010101010101012E50101010101012101010' ++
+    '1010101\\',
+  '0101010101010101010101010101010101010101010101019101020101010104010201' ++
+    '2101010\\',
+  '1010101010101050501010101010101040102010101010101010l31012ZlBa1d6CfT(0' ++
+    '6c4BB9p\\',
+  'BGdB7E8B3Era1e1611O30221B91dBI0BiDtlCZqvVM0vBroZK6pq61hqpq310161aqpqpq' ++
+    'pqpqpqp\\',
+  'qpqpqsro15qo15qo15qo15qo1510BZk91Bk161011121l1010101210101010101010g6B' ++
+    'mBiBgBt\\',
+  'CFkB1EhBb0g2v0t010Bd040B50v0Wo220q122Qf2GQd0r2b030d0e3l4b4C1c403144i04' ++
+    '0291025\\',
+  '60312112153d10C4n1511414v1061eIb83k1Cq0uq10o0b6Nt1c945412134e01025b751' ++
+    'Bp010t3\\',
+  '92KgBvI0PvBgk25BT,s0Zn510F20g2t010t010E3063DN11BQKd2gdBI2Ck1C611202123' ++
+    '1b10161\\',
+  'C01327161r131410361Kk1J32BhY0sEX331q1110201913101060401010121110201010' ++
+    '1010111\\',
+  '02316131310191g52141gBk1CH90leGg8cBSk120E306031P111230v0CBQ001020iB-Og' ++
+    'vQe1B--\\',
+  'u1B--u1B--u1B--u1B--u1B--u1B--u1B--u1B--u1B--u1B--u1B--u1B--u1B--u1B--' ++
+    'u1B--u1\\',
+  'sB1ea6q310q3B2610111011404030n0v0HYon8e2i19JhWfF0TluBDbQ0DvM124of0BTId' ++
+    '1I51594\\',
+  'i0D40H*81o17BQ05Gn0Bh0M01Cg0CB,q0f0dB2040E30f0H(s7p1DQ70O93d2BTR13Ft04' ++
+    '0Cq13LU\\',
+  '0p1CocGl1D*P6pCpB10c0g0BK90Ej2Fk0Bb2Hm0Bt01031J51BX41Ym041Y50G61Et1Bd0' ++
+    '50Jq1L2\\',
+  '3F21a121t2Fr1C11+40n192DFf2Ji0d0m1b1N00+Hs0Ie1H3030Lu1Cm1Cv0Eo1Ej2Eg1H' ++
+    'p0UR602\\',
+  '1Br031F90c0g0C10CXk1BHt4Bc3Ft1Dl3Dv2E1160g1Co111Dc0Ja1Dl1Ll15eD91Hp2Q5' ++
+    '010Hr1C\\',
+  'n1N41Vk1Ca1SZ91E50C11b0R91J80TQ60HP80B4D91G40Ip0u0Bk0k0K00D2010GI90Bj0' ++
+    'd030E40\\',
+  'Et0N50Gm1CZi0DJ+51Bi1Bi1Bi1Bi1Bi1Bi1Bi1Bi1Bi1Bi1Bi1Bi1CE60Ck2D70Di1q0D' ++
+    'lB10a01\\',
+  '0b130Zu080Q10Bp0C80e012Fk0Bba10Hb1Bm517v0I51BHk1Fc045Jn1Yl7Y50Ds2C71Et' ++
+    '230B732\\',
+  '1Jq1L23F21a112t2Fr4Bu1+40n192DFf2Ji0d040a01131b1Mv1+Hr1Id2H34Lu1Cm1Cv0' ++
+    'En2Ej2D\\',
+  'v0g1Hp0UR6021Bp213F90a010b130C1020BBq0Bg0BE60G70Jm1Eo5C45Cp3+o4Bc3Ft6D' ++
+    'g3Dv2E1\\',
+  '160g1Co4Dc0Ja1Dl2c1L633eD91Hp2Q5010Hr1Cn141Mu2Bd0U51Ca1BJb4RPp1E50C12a' ++
+    '0R91J71\\',
+  'TQ60HP73gNA0GNvC0UPvWQe11011a0101122CBOmBJWvB0EIu1FUd2HJgfTdEN2E(a5IJ9' ++
+    'V6C1pD5\\',
+  'm16B101010101010101010101010101010101010101010101010101010102010101010' ++
+    '1010102\\',
+  '0101010101010101010101010101010101010101010101110103110111223111231111' ++
+    '0101110\\',
+  '2011121011307020202010101010101010201010101010101010202012101010101010' ++
+    '1010101\\',
+  '0101010101010101010101010101010101010107111201310101010J10103080601210' ++
+    '111g18B\\',
+  '30223010101010101010101010105020112BiBg0101010101010101010101010101010' ++
+    '1090101\\',
+  '0101010101010101010101010101010101010101010101010111010101010102010101' ++
+    '0101010\\',
+  '1010101010101010101010101010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '010102B5C(9B51050WiClCEj06Ba22K001010101010101010101010101010101010101' ++
+    '0101010\\',
+  '1010101010101010101010101010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '0101010101010101010101010109010101010101010101010101010101010101010101' ++
+    '0101010\\',
+  '1010101010101010101010101010101010101010101010109785a78785b010101087C8' ++
+    '3c3c3c4\\',
+  'b3I6040322220346010101323a150qfj0ZipBZgBfBg012201010131020821010101010' ++
+    '1010101\\',
+  '0101010101010101010101010101010101010101010101010101010101010101010101' ++
+    '0101010\\',
+  '1010801040,Kd010101010101010101010101010101010101010101010j01010101010' ++
+    '1010101\\',
+  '010101010E701010101010103010101010101010101010101010101010101010101010' ++
+    '1010101\\',
+  '010101010a010111010101040102010301010101010101010101414101010101010101' ++
+    '3101110\\',
+  '1010101010101140i0)m1U+jpBG5B7E8B3Esa1e1611BXaBiEtlCZqvVM0vC0oZK7pqpqp' ++
+    'q011202\\',
+  '12317qpq1132716r113141036rpqpqpqpqpqpuoB1oB1oB1oB1oB10B)l070102030m010' ++
+    '1010301\\',
+  '01010101010CM1B1CAep6p6p4GAb210BZPgf(AXgHfa94i0D40q0FOv0CLvat150Bf0D+0' ++
+    '0ZlBg97\\',
+  'p401pBf0a010205m1u1O94be47010hDk11321064101j1Ci1Ea142F51B5116B8214Bc10' ++
+    '1111126\\',
+  'q43ta5C94D517291i20gBq2D4eBl40202Bdir4a5n167Ca1E0291i17212l16103328212' ++
+    '3804114\\',
+  '2ba0102215412l16111111201441223073107fb218121l16111429121220f329961217' ++
+    '212l161\\',
+  '1142821225441142910g115321331101131323b4432132060e9gc121m1f28121371121' ++
+    '12329g3\\',
+  '17121m19142812137152132912cc121Bi1214537429a5121h3n181026304510176921d' ++
+    'Bp5e19B\\',
+  '7110141n101m2410161923B00n169b01010491B34j1h1B390BpC96Cd2B510502Ba1Kc1' ++
+    '3261013\\',
+  '2B8132B0132610132e1Bo132C22298efgCl253Tb2g1p5Ca3a7l9lbjcc1211cCj304129' ++
+    'B121a6C\\',
+  'o7Ba5C5au1b4baB724bBb4p6aB5r4Bu1s2a69d08d1BhfCc39h8cDjcBn893Bg2a5Ba22g' ++
+    '21B65Ql\\',
+  '252B525271010101u2Bk1610321633254c5216f1Bh1j0s0d0fgBgc403bh04029102560' ++
+    '10101f2\\',
+  '35440hB8CTnH468cB510502Bn70fn96161616161616161vQ52pe14244Cl21221Cu5Ba1' ++
+    'CthvBgf\\',
+  'Q0GNvC0VUcC3Bd2Ic3rkBf491DiB582D62Ci40eBm40jBjcC5a96n301Bg2B3cs3C0ea6u' ++
+    '1Bm9d29\\',
+  '6m3C8o22f24a5252596161Ba1d212Dq11296K+3cm4BgII4Ld2D9B66c45b1c141011111' ++
+    'DbB1Ea6\\',
+  'GpiBv2BlB896fgf31o2B1010301010101Dtj97p401paCp35252522B3b1p1i111e2dB2D' ++
+    'qC5BkE8\\',
+  '0E2s3Bgf0vvdt5Ba5t2B34714BaEt296B34B34B78Bjca1e16111a1e16113BjcJm9la7o' ++
+    '51B91dC\\',
+  '05201Bb11302mam9uC1i11alap6pB6Bn61C031157121s2240B0s3sB371tpBlalaidhDe' ++
+    'C8BnBid\\',
+  'BidB7896B5341mHqB91131g5349l1Bca08B0vlBakrm9C6vf9Br70do796Bk19438B3209' ++
+    'C4431c1\\',
+  '0B3h1B463Bu610131e197Bq596317212l1611141921222060562634b910201B5191020' ++
+    '1317d1t\\',
+  'Ca5943uC51089F6Bl28n5B2C030b9B6Bo796jsq2e4966FpBqD5C9l72027111t1128c9C' ++
+    '672Bd27\\',
+  '11rBu808C930iC8h0Cl7CoB0f9681Bc18f9ot2l1dC96111Bb3011188965111B4111579' ++
+    '6Bb4961\\',
+  'Hem9g1B834daCl0Cf*pD6Df5GecJmCI9D0fBBfglaD*q5S6GVpBpBW6Ro7u196Ce196t24' ++
+    'bBm93c9\\',
+  '9k5iNgBc39G6BvB0o2oBcCa4Bo7gC0111b69HGqB4B1CvDid*heBiHQt316111J890t220' ++
+    'e47MbCI\\',
+  '4Da5c387931ECh9Q6Bd2mP01Bs4358726u3Ek2b28120B01LuCk1C6112021231b10161C' ++
+    '0132716\\',
+  '1r131410361Kk1o1o1u1o1u1o1u1o1u1o172BhQ0Bm4Bh80e0m41eBCgE1e6BmBp1g2611' ++
+    '145BtB1\\',
+  '0DgBc3d2940K1uhBpOmB9GmBaG5u1l81H0613111e1G4b6B9Cb49BF631q111020191310' ++
+    '1060401\\',
+  '010121110201010101011102316131310191g52141gDJk9BA6BJWvB0EIu1FUd2HJgfTd' ++
+    'CN2QtBP\\',
+  '2E(a5IJ9BG*6LBvUBG0HfVuC1p6pBf0a0405m1u1O94be47010E141132106012101j1Ci' ++
+    '1Ea8F51\\',
+  'B5116B821C3q43BdBaB311D210f171a220g01ttCob0oB091405l409030no7a5n16gB9B' ++
+    'qBl30i0\\',
+  '79ff47212l16103330g0d112e1a085412l16111111v310j2g8121l16111430i0f1n0b7' ++
+    '212l161\\',
+  '11430u112f0h015321331101131323bm0Bk7121m1f30q21121u047121m191430u211f1' ++
+    'h8121B8\\',
+  '20g05282o55h3n181026BqBf10d6Bq110141n101910a02410l3B00Bv71B3r4DjBak0g5' ++
+    '4330317\\',
+  '24cc0hB510502Ba1Kc132610132B8132B0132610132e1Bo132C2B5fgCl253Tb2g1p5Ca' ++
+    '3a7hdie\\',
+  'hec12fBjB3040C3Co7B8105C5auBht24bBb4pBmm9BkCi0CtBeh7Bmtd1aBbqB3B92aB32' ++
+    'a5Ba22B\\',
+  '931511305FvC0Il252B525271010101u2Bk1610321633254c5216Dk0d0fgD204029102' ++
+    '5601010\\',
+  '1f235440hB8CTnH46331cB510502Bn70gm9616161616161616R62p874244Cl621Cp135' ++
+    'Ba1Cthv\\',
+  'BgfQ0GNvC0VUcC3Bd2Ic3fa1kBegu2CfB782D62Ci40eg12131mtBjeBhBu53011bramps' ++
+    '7Bes0g4\\',
+  '19a41B8n217km303Bh1031242010o22a72c5252596161Ba1d212DitK+3cm4BgII4Ld2D' ++
+    '9B66c45\\',
+  '0191c141011111DbB1Ea6GpiBv2BlB89Dn010301010101DtB4p6pbBn2u35252522B3b1' ++
+    'p1i111e\\',
+  '2dB2DqC5BkIbs3BgBfvdt5B5at2B34714BaEtiB34B34B78Bjca1e16111a1e16113BjcJ' ++
+    'm9la7o5\\',
+  '1B91dC05201Bb11302mam9uC1i11alap6pB6Bn61C00f3121sBas3sB371rrBlalaidhDe' ++
+    'C8BnBid\\',
+  'BidB3B6r9mHqB961g5hlhsa08lBahBekrmcBkBp120dBcB0oqB3t0208B230cBfe3l010B' ++
+    '3h1oj1B\\',
+  'v610131e197BeB67212l16111430i0c4u910201B510p010BcBki3k2uBfk110FoBeB93B' ++
+    '4Bfk0Br\\',
+  'Bad0C7qB56FpBbDkBvv72027111nf010Cu72B6g010s0aB770l0bBdj0iC8h0FlB0v81B4' ++
+    'h0BhtDg\\',
+  '6111B5l0p5111ve0nBbl0Heif01c1B1Ds0Cf*pD6Df5GecJmCI9D0fBBfh5pD*q5S6GVpt' ++
+    'BX2Ro7u\\',
+  'hCehtiBfg3vk5iNgBcGjBvB0o2oBcCa50C2cC0110e49HGqB4B1CvDid*heBiHQt316111' ++
+    'J890t22\\',
+  '0e47MbCI4Da5c3879F)6Ck1C6112021231b10161C01327161r131410361Kk1o1o1u1o1' ++
+    'u1o1u1o\\',
+  '1u1o17BZkE1e6BmBiBgBtEiBca6g0K1tiBbP4rH4t20Gfu1211162491H0613111e1G4Br' ++
+    'C370BFk\\',
+  '31q1110201913101060401010121110201010101011102316131310191g52141gEK4BJ' ++
+    'WvB0EIu\\',
+  '1FUd2HJgfTdCN2QtBP2E(a5IJ9BG*6LBv\'\'\'',
+  '}',
+  '',
+  '// Simple case folding: runs, each where it begins after the last, how',
+  '// many more, how far apart, and by how much each folds, as `rxSigned`',
+  '// reads it.',
+  'let rxFoldTable():Bytes {',
+  '  \'\'\'\\',
+  'C1p1C0Cq00BQeam1C0161C0B1n22322227222m22100Hj0222100Qp100N40122100Ms00' ++
+    '02111Mq\\',
+  '0002200Eu000Mk000Mm0002100Mq000Mu100N6000N20002300N6000Na100Nc0222100N' ++
+    'k000210\\',
+  '0Nk2002100Nk0002111Ni0122100Nm0002300270040002100400021004082228222004' ++
+    '0122100\\',
+  'G3000Dh0j22100I51822700VCm0002100K7000VCg2002100M7000Ea000Ee0422Hm00H8' ++
+    'Ba12230\\',
+  '02800H8600Cc121Ca100E0111Du1g1C0181C0m002c00g000Bt000Bj300v000Bd1b2210' ++
+    '0Dd000D\\',
+  '1200Dp000E11002100f0002221I50f1F00v1C0Bgg229q22100u06222Bf222B51D0C(9B' ++
+    '51OG010\\',
+  '0OG0500OG0Za51hCE200MEt000MEr000ME9011ME5000ME7000MDp000MC9000CE*60002' ++
+    '6Ba1F*1\\',
+  '221F*1K0Ca22600Dl200O)v1Bf22971h851ha71h871h851hb32h871ho71h871h871h81' ++
+    '1h011El\\',
+  '000j100OAb931Fd000j600OE7411h011G9700OD7411h011H1000fb11I1011Ht000jJ90' ++
+    '0OVr300\\',
+  'QLv000QEd600BoBdf1B0j002Zip1BkBZgBf1D0Bg002100U-f000HOd000U,f2222100VB' ++
+    'p000U-r\\',
+  '000VBv000VBt10022002811VDv0Bh2281224002,Kdm22jd22E76223u22a122100CFA90' ++
+    '4224002\\',
+  '100CSSh21223922100CSU9000CSUv000CSUn000CSU3000CSU9100CSR5000CSSl000CSR' ++
+    'b000B(0\\',
+  '0722100D1000CSU7000CFDh0122100CSWf0722100CTE3000CSWd400CSWdi002)m11C32' ++
+    'Cf1CL+1\\',
+  'T(5002BArp1C0BG5B71CgE8B31CgEsa1Ce1e1Ce161Ce111CeBXaBi1E0Etl1C0CZqv1C0' ++
+    'VM0v1C0\\',
+  'C0o1Bm*E7002712220023002m3223622m00HPLdCLaB11C4\'\'\'',
+  '}',
+  '',
+  '// Full case folding where it is more than one code point: each code',
+  '// point, after the last, how many it folds to, and those.',
+  'let rxFoldFull():Bytes {',
+  '  \'\'\'\\',
+  'Gv2DjDjCg2D9Y7o2VsDeF62DaYcMv3+pY8Y1v3,5Y8Y1Om2BL5BM2GIe2D8Zh02DkY802D' ++
+    'nYa02Dp\\',
+  'Ya02D1Vu32DjDjFh2,5Yj13,5YjY013,5YjY113,5Yj(2B92HY0+p02HY1+p02HY2+p02H' ++
+    'Y3+p02H\\',
+  'Y4+p02HY5+p02HY6+p02HY7+p02HY0+p02HY1+p02HY2+p02HY3+p02HY4+p02HY5+p02H' ++
+    'Y6+p02H\\',
+  'Y7+p02HZ0+p02HZ1+p02HZ2+p02HZ3+p02HZ4+p02HZ5+p02HZ6+p02HZ7+p02HZ0+p02H' ++
+    'Z1+p02H\\',
+  'Z2+p02HZ3+p02HZ4+p02HZ5+p02HZ6+p02HZ7+p02H)0+p02H)1+p02H)2+p02H)3+p02H' ++
+    ')4+p02H\\',
+  ')5+p02H)6+p02H)7+p02H)0+p02H)1+p02H)2+p02H)3+p02H)4+p02H)5+p02H)6+p02H' ++
+    ')7+p22H\\',
+  ')g+p02+h+p02+c+p12+h(203+h(2+p42+h+p52H)k+p02+n+p02+e+p12+n(203+n(2+p4' ++
+    '2+n+p53\\',
+  '+pY8Y003+pY8Y122+p(203+pY8(2a3,5Y8Y003,5Y8Y102,1Yj12,5(203,5Y8(2a2H)s+' ++
+    'p02,9+p\\',
+  '02,e+p12,9(203,9(2+p42,9+pBWY32D6D602D6D902D6Dc03D6D6D903D6D6Dc02DjDk0' ++
+    '2DjDkc2\\',
+  'BLkBLm02BLkBL502BLkBLb02BLuBLm02BLkBLdBZDt2DjDj\'\'\'',
+  '}',
+  '',
+  '// ---- end of Unicode tables ----',
   '',
   '// ---- RegExp ----',
   '//',
@@ -3434,7 +4891,9 @@ let source = '\n'.join([
   '',
   '// The kinds of instruction. Each has three numbers, `x`, `y` and `z`:',
   '//',
-  '//   rxLit      unit `lits[x]`; `y` 1 for any case of ASCII letters',
+  '//   rxLit      unit `lits[x]`; `y` 1 for any case of ASCII letters, o' ++
+    'r',
+  '//              2 for units that fold fully to `lits[x]`, folded',
   '//   rxSet      a unit whose first code point is in `sets[x]`, or is n' ++
     'ot,',
   '//              if `y` is 1',
@@ -3458,6 +4917,17 @@ let source = '\n'.join([
     'e it',
   '//              is: the loop went round without matching anything',
   '//   rxSucceed  ends what rxAtomic or rxLook runs',
+  '//   rxCall     group `x` as a subroutine: goes on at `y`, and back af' ++
+    'ter',
+  '//              the group\'s rxReturn',
+  '//   rxReturn   back from group `x`, if a call of it is the latest; wi' ++
+    'th',
+  '//              the registers as they were when it was called',
+  '//   rxTest     holds if group `y` has matched (`x` 0) or the latest c' ++
+    'all',
+  '//              is of group `y` (`x` 1, any call if `y` is -1); or, if' ++
+    ' `z`',
+  '//              is 1, if not',
   '//   rxMatch    ends the pattern',
   'let rxLit = 0',
   'let rxSet = 1',
@@ -3474,7 +4944,10 @@ let source = '\n'.join([
   'let rxMark = 12',
   'let rxCheck = 13',
   'let rxSucceed = 14',
-  'let rxMatch = 15',
+  'let rxCall = 15',
+  'let rxReturn = 16',
+  'let rxTest = 17',
+  'let rxMatch = 18',
   '',
   '// A program. Registers `2n` and `2n + 1` are where group `n` begins a' ++
     'nd',
@@ -3499,9 +4972,17 @@ let source = '\n'.join([
     'ver',
   '// given back. `look` is ahead or behind, and negated or not. `check` ' ++
     'is',
-  '// an assertion, as `holds` numbers them.',
+  '// an assertion, as `holds` numbers them. `folded` is units that fold',
+  '// fully to its text, and how many the pattern has. `call` is of a gro' ++
+    'up',
+  '// as a subroutine. `test` is a group\'s having matched (0) or the lat' ++
+    'est',
+  '// call\'s being of it (1), the group by number or by name, or the opp' ++
+    'osite',
+  '// of that. `skip` is never matched, but its groups may be called.',
   'union RxNode {',
   '  .lit(Bytes, Bool),',
+  '  .folded(Bytes, I64),',
   '  .set([I64], Bool),',
   '  .dot(Bool),',
   '  .grapheme,',
@@ -3515,12 +4996,19 @@ let source = '\n'.join([
   '  .backref(I64, Bool),',
   '  .namedRef(Bytes, Bool),',
   '  .keep,',
+  '  .call(I64),',
+  '  .callNamed(Bytes),',
+  '  .test(I64, I64, Bytes, Bool),',
+  '  .skip(RxNode),',
   '}',
   '',
-  '// What a `\\` makes: a code point, a set, or something else.',
+  '// What a `\\` makes: a code point, a set, a set of a property, which ' ++
+    'case',
+  '// does not change, or something else.',
   'union RxEsc {',
   '  .cp(I64),',
   '  .ranges([I64], Bool),',
+  '  .prop([I64], Bool),',
   '  .node(RxNode),',
   '}',
   '',
@@ -3651,7 +5139,7 @@ let source = '\n'.join([
   '}',
   '',
   '// `r` with the other case of each ASCII letter in it.',
-  'let rxFolded(r:[I64]):[I64] {',
+  'let rxFoldedAscii(r:[I64]):[I64] {',
   '  let out:[I64] = []',
   '  var k = 0',
   '  while k < r.count {',
@@ -3721,8 +5209,13 @@ let source = '\n'.join([
   '    .look(_, _, _) => 0,',
   '    .check(_) => 0,',
   '    .keep => 0,',
+  '    .test(_, _, _, _) => 0,',
+  '    .skip(_) => 0,',
+  '    .folded(_, k) => k,',
   '    .backref(_, _) => 0 - 1,',
   '    .namedRef(_, _) => 0 - 1,',
+  '    .call(_) => 0 - 1,',
+  '    .callNamed(_) => 0 - 1,',
   '    _ => 1,',
   '  }',
   '}',
@@ -3733,9 +5226,389 @@ let source = '\n'.join([
   '    .look(_, _, _) => false,',
   '    .check(_) => false,',
   '    .keep => false,',
+  '    .test(_, _, _, _) => false,',
+  '    .skip(_) => false,',
   '    .seq(xs) => xs.count > 0,',
   '    _ => true,',
   '  }',
+  '}',
+  '',
+  '// ---- Properties and case ----',
+  '//',
+  '// What `\\p` and the `i` switch know of Unicode, from the tables made' ++
+    ' by',
+  '// `deno task unicode`, each read the first time it is wanted.',
+  '',
+  '// The numbers of such a table: each in base 32, its last digit `0`-`9' ++
+    '` or',
+  '// `a`-`v`, the digits before it `A`-`Z` or `(`-`-`.',
+  'let rxNumbers(t:Bytes):[I64] {',
+  '  let out:[I64] = []',
+  '  var n = 0',
+  '  for b in t {',
+  '    let c = I64(b)',
+  '    if c >= 97 {',
+  '      out.push(n * 32 + c - 87)',
+  '      n = 0',
+  '    } else if c >= 65 {',
+  '      n = n * 32 + c - 65',
+  '    } else if c >= 48 {',
+  '      out.push(n * 32 + c - 48)',
+  '      n = 0',
+  '    } else {',
+  '      n = n * 32 + c - 14',
+  '    }',
+  '  }',
+  '  out',
+  '}',
+  '',
+  '// Runs of a table from `at` on, each where it begins after the last, ' ++
+    'how',
+  '// many more and a value: as first, last and value, three by three.',
+  'let rxRunsOf(t:[I64], at:I64):[I64] {',
+  '  let out:[I64] = []',
+  '  var next = 0',
+  '  var i = at',
+  '  while i + 2 < t.count {',
+  '    let a = next + t[i]',
+  '    let b = a + t[i + 1]',
+  '    out.push(a)',
+  '    out.push(b)',
+  '    out.push(t[i + 2])',
+  '    next = b + 1',
+  '    i += 3',
+  '  }',
+  '  out',
+  '}',
+  '',
+  '// The ranges of the runs whose value `keep` has.',
+  'let rxPick(runs:[I64], keep:[Bool]):[I64] {',
+  '  let out:[I64] = []',
+  '  var i = 0',
+  '  while i < runs.count {',
+  '    if keep[runs[i + 2]] {',
+  '      let n = out.count',
+  '      if n > 0 && out[n - 1] + 1 == runs[i] {',
+  '        out[n - 1] = runs[i + 1]',
+  '      } else {',
+  '        out.push(runs[i])',
+  '        out.push(runs[i + 1])',
+  '      }',
+  '    }',
+  '    i += 3',
+  '  }',
+  '  out',
+  '}',
+  '',
+  '// What both `a` and `b`, normalized, have.',
+  'let rxBoth(a:[I64], b:[I64]):[I64] {',
+  '  let out:[I64] = []',
+  '  var i = 0',
+  '  var j = 0',
+  '  while i < a.count && j < b.count {',
+  '    let lo = if a[i] > b[j] { a[i] } else { b[j] }',
+  '    let hi = if a[i + 1] < b[j + 1] { a[i + 1] } else { b[j + 1] }',
+  '    if lo <= hi {',
+  '      out.push(lo)',
+  '      out.push(hi)',
+  '    }',
+  '    if a[i + 1] < b[j + 1] { i += 2 } else { j += 2 }',
+  '  }',
+  '  out',
+  '}',
+  '',
+  'let rxUnion(a:[I64], b:[I64]):[I64] { rxNormalize(a ++ b) }',
+  '',
+  '// `name` as the names of properties are compared: in small letters,',
+  '// without white space, `_` or `-`.',
+  'let rxLoose(name:Bytes):Bytes {',
+  '  let out:[Byte] = []',
+  '  for b in name {',
+  '    let c = I64(b)',
+  '    if c == 32 || c == 95 || c == 45 || c >= 9 && c <= 13 { continue }',
+  '    out.push(if c >= 65 && c <= 90 { Byte(c + 32) } else { b })',
+  '  }',
+  '  bytes(out)',
+  '}',
+  '',
+  '// Which of `names` is called `name`, loosely, or -1. Values are ` ` a' ++
+    'part',
+  '// and the names of one value `=` apart.',
+  'let rxNamed(names:Bytes, name:Bytes):I64 {',
+  '  let want = rxLoose(name)',
+  '  var k = 0',
+  '  for value in names.split(\' \') {',
+  '    for n in value.split(\'=\') {',
+  '      if rxLoose(n) == want { return k }',
+  '    }',
+  '    k += 1',
+  '  }',
+  '  0 - 1',
+  '}',
+  '',
+  '// The short name of value `k` of `names`.',
+  'let rxShortName(names:Bytes, k:I64):Bytes { names.split(\' \')[k].spli' ++
+    't(\'=\')[0] }',
+  '',
+  'var rxCategoryRuns:[I64] = []',
+  'var rxScriptRuns:[I64] = []',
+  'var rxPropertyNumbers:[I64] = []',
+  '',
+  '// The code points of general category `k` of `rxCategoryNames`, which' ++
+    ' may',
+  '// be a group of them.',
+  'let rxCategory(k:I64):[I64] {',
+  '  if rxCategoryRuns.count == 0 {',
+  '    rxCategoryRuns = rxRunsOf(rxNumbers(rxCategoryTable()), 0)',
+  '  }',
+  '  let short = rxShortName(rxCategoryNames(), k)',
+  '  let assigned = rxPick(rxCategoryRuns, array(29, { j in true }))',
+  '  let unassigned = rxComplement(assigned, 0x10ffff)',
+  '  if short == \'Cn\' { return unassigned }',
+  '  let keep = array(29, { j in false })',
+  '  var j = 0',
+  '  while j < 29 {',
+  '    let s = rxShortName(rxCategoryNames(), j)',
+  '    keep[j] = s == short || short.count == 1 && s[0] == short[0] ||',
+  '      short == \'LC\' && (s == \'Lu\' || s == \'Ll\' || s == \'Lt\')',
+  '    j += 1',
+  '  }',
+  '  let r = rxPick(rxCategoryRuns, keep)',
+  '  if short == \'C\' { rxUnion(r, unassigned) } else { r }',
+  '}',
+  '',
+  '// The code points of script `k` of `rxScriptNames`; with `extended`, ' ++
+    'of',
+  '// those whose Script_Extensions have it.',
+  'let rxScript(k:I64, extended:Bool):[I64] {',
+  '  if rxScriptRuns.count == 0 {',
+  '    rxScriptRuns = rxRunsOf(rxNumbers(rxScriptTable()), 0)',
+  '  }',
+  '  let n = rxScriptNames().split(\' \').count',
+  '  if rxShortName(rxScriptNames(), k) == \'Zzzz\' {',
+  '    let all = rxPick(rxScriptRuns, array(n, { j in true }))',
+  '    return rxComplement(all, 0x10ffff)',
+  '  }',
+  '  let only = rxPick(rxScriptRuns, array(n, { j in j == k }))',
+  '  if !extended { return only }',
+  '  let t = rxNumbers(rxScriptExtTable())',
+  '  let sets = t[0]',
+  '  let has:[Bool] = []',
+  '  var i = 1',
+  '  while has.count < sets {',
+  '    let size = t[i]',
+  '    var found = false',
+  '    var j = 0',
+  '    while j < size {',
+  '      if t[i + 1 + j] == k { found = true }',
+  '      j += 1',
+  '    }',
+  '    has.push(found)',
+  '    i += 1 + size',
+  '  }',
+  '  let runs = rxRunsOf(t, i)',
+  '  let others = rxPick(runs, array(sets, { j in true }))',
+  '  rxUnion(rxBoth(only, rxComplement(others, 0x10ffff)), rxPick(runs, h' ++
+    'as))',
+  '}',
+  '',
+  '// The code points of binary property `k` of `rxPropertyNames`.',
+  'let rxProperty(k:I64):[I64] {',
+  '  if rxPropertyNumbers.count == 0 {',
+  '    rxPropertyNumbers = rxNumbers(rxPropertyTable())',
+  '  }',
+  '  let t = rxPropertyNumbers',
+  '  var i = 0',
+  '  var j = 0',
+  '  while j < k {',
+  '    i += 1 + t[i] * 2',
+  '    j += 1',
+  '  }',
+  '  let out:[I64] = []',
+  '  var next = 0',
+  '  var left = t[i]',
+  '  i += 1',
+  '  while left > 0 {',
+  '    let a = next + t[i]',
+  '    let b = a + t[i + 1]',
+  '    out.push(a)',
+  '    out.push(b)',
+  '    next = b + 1',
+  '    i += 2',
+  '    left -= 1',
+  '  }',
+  '  out',
+  '}',
+  '',
+  '// The code points of `\\p{name}`, or nil if there is no such property' ++
+    '.',
+  'let rxPropertyOf(name:Bytes):[I64]? {',
+  '  var key = \'\'',
+  '  var value = name',
+  '  var i = 0',
+  '  while i < name.count {',
+  '    let c = I64(name[i])',
+  '    if c == 61 || c == 58 {',
+  '      key = rxLoose(name.slice(0, i))',
+  '      value = name.slice(i + 1, name.count)',
+  '      break',
+  '    }',
+  '    i += 1',
+  '  }',
+  '  if key == \'gc\' || key == \'generalcategory\' {',
+  '    let k = rxNamed(rxCategoryNames(), value)',
+  '    return if k >= 0 { .some(rxCategory(k)) } else { nil }',
+  '  }',
+  '  if key == \'sc\' || key == \'script\' || key == \'scx\' ||',
+  '    key == \'scriptextensions\' {',
+  '    let k = rxNamed(rxScriptNames(), value)',
+  '    if k < 0 { return nil }',
+  '    return .some(rxScript(k, key == \'scx\' || key == \'scriptextensio' ++
+    'ns\'))',
+  '  }',
+  '  if key.count > 0 { return nil }',
+  '  let v = rxLoose(value)',
+  '  let top = 0x10ffff',
+  '  if v == \'any\' { return .some([0, top]) }',
+  '  if v == \'ascii\' { return .some([0, 127]) }',
+  '  if v == \'l&\' { return .some(rxCategory(rxNamed(rxCategoryNames(), ' ++
+    '\'LC\'))) }',
+  '  if v == \'xan\' || v == \'xwd\' {',
+  '    let letters = rxCategory(rxNamed(rxCategoryNames(), \'L\'))',
+  '    let digits = rxCategory(rxNamed(rxCategoryNames(), \'N\'))',
+  '    let both = rxUnion(letters, digits)',
+  '    return .some(if v == \'xan\' { both } else { rxUnion(both, [95, 95' ++
+    ']) })',
+  '  }',
+  '  if v == \'xps\' || v == \'xsp\' {',
+  '    return .some(rxUnion(rxCategory(rxNamed(rxCategoryNames(), \'Z\'))' ++
+    ', [9, 13]))',
+  '  }',
+  '  if v == \'xuc\' {',
+  '    return .some([36, 36, 64, 64, 96, 96, 0xa0, 0xd7ff, 0xe000, top])',
+  '  }',
+  '  let c = rxNamed(rxCategoryNames(), value)',
+  '  if c >= 0 { return .some(rxCategory(c)) }',
+  '  let p = rxNamed(rxPropertyNames(), value)',
+  '  if p >= 0 { return .some(rxProperty(p)) }',
+  '  let s = rxNamed(rxScriptNames(), value)',
+  '  if s >= 0 { return .some(rxScript(s, true)) }',
+  '  nil',
+  '}',
+  '',
+  '// Case folding: `rxFoldFrom[k]` folds simply to `rxFoldTo[k]`, and',
+  '// `rxFullFrom[k]` fully to `rxFullTo[k]` where that is more than one ' ++
+    'code',
+  '// point. Each orbit of `rxOrbits` is code points that fold alike.',
+  'var rxFoldFrom:[I64] = []',
+  'var rxFoldTo:[I64] = []',
+  'var rxFullFrom:[I64] = []',
+  'var rxFullTo:[[I64]] = []',
+  'var rxOrbits:[[I64]] = []',
+  '',
+  'let rxFoldLoad() {',
+  '  let t = rxNumbers(rxFoldTable())',
+  '  var next = 0',
+  '  var i = 0',
+  '  while i + 3 < t.count {',
+  '    let a = next + t[i]',
+  '    let more = t[i + 1]',
+  '    let step = t[i + 2]',
+  '    let z = t[i + 3]',
+  '    let by = if z % 2 == 1 { 0 - (z - 1) / 2 } else { z / 2 }',
+  '    var k = 0',
+  '    while k <= more {',
+  '      rxFoldFrom.push(a + k * step)',
+  '      rxFoldTo.push(a + k * step + by)',
+  '      k += 1',
+  '    }',
+  '    next = a + more * step + 1',
+  '    i += 4',
+  '  }',
+  '  let f = rxNumbers(rxFoldFull())',
+  '  next = 0',
+  '  i = 0',
+  '  while i + 1 < f.count {',
+  '    let cp = next + f[i]',
+  '    let n = f[i + 1]',
+  '    rxFullFrom.push(cp)',
+  '    rxFullTo.push(f.slice(i + 2, i + 2 + n))',
+  '    next = cp + 1',
+  '    i += 2 + n',
+  '  }',
+  '  let orbits:[I64:[I64]] = mapNew()',
+  '  var k = 0',
+  '  while k < rxFoldFrom.count {',
+  '    let to = rxFoldTo[k]',
+  '    if let o = orbits[to] {',
+  '      o.push(rxFoldFrom[k])',
+  '    } else {',
+  '      orbits[to] = [to, rxFoldFrom[k]]',
+  '    }',
+  '    k += 1',
+  '  }',
+  '  rxOrbits = orbits.values()',
+  '}',
+  '',
+  '// Where `cp` is in the sorted `xs`, or -1.',
+  'let rxFind(xs:[I64], cp:I64):I64 {',
+  '  var low = 0',
+  '  var high = xs.count',
+  '  while low < high {',
+  '    let mid = (low + high) / 2',
+  '    if xs[mid] < cp {',
+  '      low = mid + 1',
+  '    } else {',
+  '      high = mid',
+  '    }',
+  '  }',
+  '  if low < xs.count && xs[low] == cp { low } else { 0 - 1 }',
+  '}',
+  '',
+  '// The UTF-8 of `cp` folded fully, added to `out`.',
+  'let rxFoldPush(out:[Byte], cp:I64) {',
+  '  if cp < 128 {',
+  '    out.push(Byte(if cp >= 65 && cp <= 90 { cp + 32 } else { cp }))',
+  '    return',
+  '  }',
+  '  if rxFoldFrom.count == 0 { rxFoldLoad() }',
+  '  let f = rxFind(rxFullFrom, cp)',
+  '  if f >= 0 {',
+  '    for c in rxFullTo[f] { utf8Push(out, c) }',
+  '    return',
+  '  }',
+  '  let k = rxFind(rxFoldFrom, cp)',
+  '  utf8Push(out, if k >= 0 { rxFoldTo[k] } else { cp })',
+  '}',
+  '',
+  '// The valid UTF-8 `g` folded fully.',
+  'let rxFoldText(g:Bytes):Bytes {',
+  '  let out:[Byte] = []',
+  '  var i = 0',
+  '  while i < g.count {',
+  '    rxFoldPush(out, utf8At(g, i))',
+  '    i += utf8Width(I64(g[i]))',
+  '  }',
+  '  bytes(out)',
+  '}',
+  '',
+  '// `r` with every code point that folds as one of it does.',
+  'let rxFoldedSet(r:[I64]):[I64] {',
+  '  if rxFoldFrom.count == 0 { rxFoldLoad() }',
+  '  let out = r.slice(0, r.count)',
+  '  for orbit in rxOrbits {',
+  '    var any = false',
+  '    for c in orbit {',
+  '      if rxHas(r, c) { any = true }',
+  '    }',
+  '    if any {',
+  '      for c in orbit {',
+  '        out.push(c)',
+  '        out.push(c)',
+  '      }',
+  '    }',
+  '  }',
+  '  rxNormalize(out)',
   '}',
   '',
   '// Reads a pattern, its code points `cps`. The switches `i`, `m`, `s`,' ++
@@ -3758,6 +5631,7 @@ let source = '\n'.join([
   '  .names:[Bytes:I64] = mapNew(),',
   '  .refs:[I64] = [],',
   '  .namedRefs:[Bytes] = [],',
+  '  .recursive:Bool = false,',
   '  .error:Bytes = \'\',',
   '}',
   '',
@@ -3803,12 +5677,32 @@ let source = '\n'.join([
   '    if alts.count == 1 { alts[0] } else { RxNode.alt(alts) }',
   '  }',
   '',
+  '  // The choices of a group, up to its `)`; switches set in it end wit' ++
+    'h',
+  '  // it.',
+  '  let .choices():[RxNode] {',
+  '    let was = (.fold, .multi, .dotAll, .extended, .noAuto)',
+  '    let alts = [.sequence()]',
+  '    while .eat(124) { alts.push(.sequence()) }',
+  '    .fold = was.0',
+  '    .multi = was.1',
+  '    .dotAll = was.2',
+  '    .extended = was.3',
+  '    .noAuto = was.4',
+  '    if !.eat(41) { .fail(\'`(` is not closed\') }',
+  '    alts',
+  '  }',
+  '',
   '  // The units of the literal code points `cps`: characters, or bytes.',
   '  let .units(cps:[I64]):[RxNode] {',
   '    let out:[RxNode] = []',
   '    if .error.count > 0 { return out }',
   '    if .bytesMode {',
-  '      for c in cps { out.push(RxNode.lit(bytes([Byte(c)]), .fold)) }',
+  '      for c in cps {',
+  '        let b = bytes([Byte(c)])',
+  '        out.push(RxNode.lit(if .fold { rxLower(b) } else { b }, .fold)' ++
+    ')',
+  '      }',
   '      return out',
   '    }',
   '    let raw:[Byte] = []',
@@ -3818,21 +5712,45 @@ let source = '\n'.join([
   '    while i < text.count {',
   '      let j = graphemeEnd(text, i)',
   '      let g = text.slice(i, j)',
-  '      out.push(RxNode.lit(if .fold { rxLower(g) } else { g }, .fold))',
+  '      out.push(',
+  '        if .fold { RxNode.folded(rxFoldText(g), 1) } else {',
+  '          RxNode.lit(g, false)',
+  '        },',
+  '      )',
   '      i = j',
   '    }',
   '    out',
   '  }',
   '',
+  '  // `units` added to `items`; those that fold, as one, so that a unit' ++
+    ' of',
+  '  // the text may fold to more than one of them.',
+  '  let .add(items:[RxNode], units:[RxNode]) {',
+  '    if !.fold || .bytesMode || units.count < 2 {',
+  '      for u in units { items.push(u) }',
+  '      return',
+  '    }',
+  '    var all = \'\'',
+  '    for u in units {',
+  '      match u {',
+  '        .folded(g, _) => { all = all ++ g }',
+  '        _ => {}',
+  '      }',
+  '    }',
+  '    items.push(RxNode.folded(all, units.count))',
+  '  }',
+  '',
   '  // Makes the code points waiting in `pending` units of `items`.',
   '  let .flush(items:[RxNode], pending:[I64]) {',
   '    if pending.count == 0 { return }',
-  '    for u in .units(pending) { items.push(u) }',
+  '    .add(items, .units(pending))',
   '    while pending.count > 0 { pending.pop() }',
   '  }',
   '',
   '  let .foldSet(r:[I64]):[I64] {',
-  '    if .fold { rxFolded(r) } else { r }',
+  '    if !.fold { r } else if .bytesMode { rxFoldedAscii(r) } else {',
+  '      rxFoldedSet(r)',
+  '    }',
   '  }',
   '',
   '  // Items one after another, up to `|`, `)` or the end. Literal code',
@@ -3854,7 +5772,7 @@ let source = '\n'.join([
   '          let units = .units(pending)',
   '          while pending.count > 0 { pending.pop() }',
   '          let last = units.pop()',
-  '          for u in units { items.push(u) }',
+  '          .add(items, units)',
   '          items.push(RxNode.repeat(last, low, high, kind))',
   '        } else if repeatable {',
   '          let last = items.pop()',
@@ -3882,7 +5800,12 @@ let source = '\n'.join([
   '          .cp(x) => pending.push(x),',
   '          .ranges(r, negated) => {',
   '            .flush(items, pending)',
-  '            items.push(RxNode.set(.foldSet(r), negated))',
+  '            items.push(RxNode.set(r, negated))',
+  '            repeatable = true',
+  '          }',
+  '          .prop(r, negated) => {',
+  '            .flush(items, pending)',
+  '            items.push(RxNode.set(rxNormalize(r), negated))',
   '            repeatable = true',
   '          }',
   '          .node(n) => {',
@@ -4050,14 +5973,24 @@ let source = '\n'.join([
   '      .fail(\'`(?|` is not supported yet\')',
   '      return nil',
   '    }',
-  '    if c == 82 || c == 38 || c == 80 && d == 62 || rxIsDigit(c) ||',
-  '      (c == 43 || c == 45) && rxIsDigit(d) {',
-  '      .fail(\'recursion is not supported yet\')',
-  '      return nil',
+  '    if c == 82 && d == 41 {',
+  '      .i += 2',
+  '      .recursive = true',
+  '      return .some(RxNode.call(0))',
+  '    }',
+  '    if c == 38 || c == 80 && d == 62 {',
+  '      .i += if c == 38 { 1 } else { 2 }',
+  '      return .some(.callTo(.name(41)))',
+  '    }',
+  '    if rxIsDigit(c) || (c == 43 || c == 45) && rxIsDigit(d) {',
+  '      let g = .groupNumber(41)',
+  '      if g < 0 { return nil }',
+  '      .recursive = true',
+  '      return .some(RxNode.call(g))',
   '    }',
   '    if c == 40 {',
-  '      .fail(\'conditions are not supported yet\')',
-  '      return nil',
+  '      .i += 1',
+  '      return .condition()',
   '    }',
   '    // Switches: `(?i)` from here to the end of the group, `(?i:...)` ' ++
     'in',
@@ -4121,15 +6054,132 @@ let source = '\n'.join([
   '  // What is in a group, up to its `)`; switches set in it end with it' ++
     '.',
   '  let .body():RxNode {',
-  '    let was = (.fold, .multi, .dotAll, .extended, .noAuto)',
-  '    let n = .alternation()',
-  '    .fold = was.0',
-  '    .multi = was.1',
-  '    .dotAll = was.2',
-  '    .extended = was.3',
-  '    .noAuto = was.4',
-  '    if !.eat(41) { .fail(\'`(` is not closed\') }',
-  '    n',
+  '    let alts = .choices()',
+  '    if alts.count == 1 { alts[0] } else { RxNode.alt(alts) }',
+  '  }',
+  '',
+  '  // A call of the group named `name`.',
+  '  let .callTo(name:Bytes):RxNode {',
+  '    .namedRefs.push(name)',
+  '    .recursive = true',
+  '    RxNode.callNamed(name)',
+  '  }',
+  '',
+  '  // `n`, `+n` or `-n` and then `close`: the number of a group, counte' ++
+    'd',
+  '  // from the next to be opened or back from the last opened if it has' ++
+    ' a',
+  '  // sign; or -1 if it is wrong.',
+  '  let .groupNumber(close:I64):I64 {',
+  '    let plus = .eat(43)',
+  '    let minus = !plus && .eat(45)',
+  '    let (n, j) = .number(.i)',
+  '    .i = j',
+  '    if !.eat(close) {',
+  '      .fail(\'a group number is followed by `\' ++ rxShow(close) ++ \'' ++
+    '`\')',
+  '      return 0 - 1',
+  '    }',
+  '    var g = n',
+  '    if plus {',
+  '      g = .groups + n',
+  '      if n == 0 {',
+  '        .fail(\'a relative reference goes forward by 1 or more\')',
+  '        return 0 - 1',
+  '      }',
+  '    } else if minus {',
+  '      g = .groups - n + 1',
+  '      if n == 0 || g < 1 {',
+  '        .fail(\'a relative reference goes back past the first group\')',
+  '        return 0 - 1',
+  '      }',
+  '    }',
+  '    .refs.push(g)',
+  '    g',
+  '  }',
+  '',
+  '  // `(?(condition)yes|no)`, after `(?(`.',
+  '  let .condition():RxNode? {',
+  '    let c = .peek(0)',
+  '    let d = .peek(1)',
+  '    if c == 63 {',
+  '      let e = .peek(2)',
+  '      if d == 61 || d == 33 {',
+  '        .i += 2',
+  '        let b = .body()',
+  '        return .branches(',
+  '          RxNode.look(b, true, d == 33),',
+  '          RxNode.look(b, true, d != 33),',
+  '        )',
+  '      }',
+  '      if d == 60 && (e == 61 || e == 33) {',
+  '        .i += 3',
+  '        let b = .body()',
+  '        return .branches(.behind(b, e == 33), .behind(b, e != 33))',
+  '      }',
+  '      .fail(\'`(?(?` is followed by `=`, `!`, `<=` or `<!`\')',
+  '      return nil',
+  '    }',
+  '    var kind = 0',
+  '    var group = 0 - 1',
+  '    var name = \'\'',
+  '    if rxIsDigit(c) || (c == 43 || c == 45) && rxIsDigit(d) {',
+  '      group = .groupNumber(41)',
+  '      if group < 0 { return nil }',
+  '    } else if c == 60 || c == 39 {',
+  '      .i += 1',
+  '      name = .name(if c == 60 { 62 } else { 39 })',
+  '      .namedRefs.push(name)',
+  '      if !.eat(41) {',
+  '        .fail(\'the condition of `(?(` ends with `)`\')',
+  '        return nil',
+  '      }',
+  '    } else if c == 82 && (d == 41 || d == 38 || rxIsDigit(d)) {',
+  '      kind = 1',
+  '      .i += 1',
+  '      if .eat(38) {',
+  '        name = .name(41)',
+  '        .namedRefs.push(name)',
+  '      } else if rxIsDigit(d) {',
+  '        group = .groupNumber(41)',
+  '        if group < 0 { return nil }',
+  '      } else {',
+  '        .i += 1',
+  '      }',
+  '    } else if .i + 7 <= .cps.count &&',
+  '      rxText(.cps, .i, .i + 7) == \'DEFINE)\' {',
+  '      .i += 7',
+  '      let alts = .choices()',
+  '      if alts.count > 1 {',
+  '        .fail(\'`(?(DEFINE)` has only one choice\')',
+  '        return nil',
+  '      }',
+  '      return .some(RxNode.skip(alts[0]))',
+  '    } else {',
+  '      name = .name(41)',
+  '      .namedRefs.push(name)',
+  '    }',
+  '    if .error.count > 0 { return nil }',
+  '    .branches(',
+  '      RxNode.test(kind, group, name, false),',
+  '      RxNode.test(kind, group, name, true),',
+  '    )',
+  '  }',
+  '',
+  '  // The choices of a condition, after it: the first if `yes` holds, a' ++
+    'nd',
+  '  // the second, if any, if `no` does.',
+  '  let .branches(yes:RxNode, no:RxNode):RxNode? {',
+  '    let alts = .choices()',
+  '    if alts.count > 2 {',
+  '      .fail(\'a condition has at most two choices\')',
+  '      return nil',
+  '    }',
+  '    let other = if alts.count == 2 { alts[1] } else { RxNode.seq([]) }',
+  '    .some(',
+  '      RxNode.alt([RxNode.seq([yes, alts[0]]), RxNode.seq([no, other])]' ++
+    '),',
+  '    )',
   '  }',
   '',
   '  // A group with a name, ended by `close`.',
@@ -4185,6 +6235,8 @@ let source = '\n'.join([
   '    let negated = .eat(94)',
   '    let top = if .bytesMode { 255 } else { 0x10ffff }',
   '    let r:[I64] = []',
+  '    // What case does not change: escapes such as `\\d` and `\\p`.',
+  '    let kept:[I64] = []',
   '    var first = true',
   '    while true {',
   '      if !.more {',
@@ -4235,7 +6287,13 @@ let source = '\n'.join([
   '          .ranges(rs, not) => {',
   '            let rs = rxNormalize(rs)',
   '            for x in if not { rxComplement(rs, top) } else { rs } {',
-  '              r.push(x)',
+  '              kept.push(x)',
+  '            }',
+  '          }',
+  '          .prop(rs, not) => {',
+  '            let rs = rxNormalize(rs)',
+  '            for x in if not { rxComplement(rs, top) } else { rs } {',
+  '              kept.push(x)',
   '            }',
   '          }',
   '          .node(_) => {}',
@@ -4278,7 +6336,7 @@ let source = '\n'.join([
   '        r.push(lo)',
   '      }',
   '    }',
-  '    RxNode.set(.foldSet(rxNormalize(r)), negated)',
+  '    RxNode.set(rxUnion(.foldSet(rxNormalize(r)), kept), negated)',
   '  }',
   '',
   '  // After `\\`.',
@@ -4318,10 +6376,7 @@ let source = '\n'.join([
   '      return RxEsc.cp(up ~ 64)',
   '    }',
   '    if c == 48 { return .octalFrom(0, 2) }',
-  '    if c == 112 || c == 80 {',
-  '      .fail(\'`\\\\\' ++ rxShow(c) ++ \'` is not supported yet\')',
-  '      return RxEsc.cp(0)',
-  '    }',
+  '    if c == 112 || c == 80 { return .property(c == 80) }',
   '    if inClass {',
   '      if c == 98 { return RxEsc.cp(8) }',
   '      if c >= 49 && c <= 55 { return .octalFrom(c - 48, 2) }',
@@ -4391,9 +6446,21 @@ let source = '\n'.join([
     'r',
   '  // `\\g{name}`.',
   '  let .groupRef():RxEsc {',
-  '    if .peek(0) == 60 || .peek(0) == 39 {',
-  '      .fail(\'recursion is not supported yet\')',
-  '      return RxEsc.cp(0)',
+  '    let open = .peek(0)',
+  '    if open == 60 || open == 39 {',
+  '      // `\\g<n>`, `\\g<+n>`, `\\g<-n>` or `\\g<name>`, and the same i' ++
+    'n',
+  '      // quotes: a call.',
+  '      let close = if open == 60 { 62 } else { 39 }',
+  '      .i += 1',
+  '      let c = .peek(0)',
+  '      if rxIsDigit(c) || (c == 43 || c == 45) && rxIsDigit(.peek(1)) {',
+  '        let g = .groupNumber(close)',
+  '        if g < 0 { return RxEsc.cp(0) }',
+  '        .recursive = true',
+  '        return RxEsc.node(RxNode.call(g))',
+  '      }',
+  '      return RxEsc.node(.callTo(.name(close)))',
   '    }',
   '    let braced = .eat(123)',
   '    let minus = .eat(45)',
@@ -4422,6 +6489,36 @@ let source = '\n'.join([
   '      return RxEsc.node(RxNode.namedRef(name, .fold))',
   '    }',
   '    .fail(\'`\\\\g` is followed by a group number or `{name}`\')',
+  '    RxEsc.cp(0)',
+  '  }',
+  '',
+  '  // After `\\p` or `\\P`: a letter or `{name}`, `{^name}` for what is' ++
+    ' not',
+  '  // of it.',
+  '  let .property(negated:Bool):RxEsc {',
+  '    var not = negated',
+  '    var name = \'\'',
+  '    if .eat(123) {',
+  '      if .eat(94) { not = !not }',
+  '      let start = .i',
+  '      while .more && .cps[.i] != 125 { .i += 1 }',
+  '      if !.more {',
+  '        .fail(\'`\\\\p{` is not closed\')',
+  '        return RxEsc.cp(0)',
+  '      }',
+  '      name = rxText(.cps, start, .i)',
+  '      .i += 1',
+  '    } else {',
+  '      let c = .peek(0)',
+  '      if !(c >= 65 && c <= 90 || c >= 97 && c <= 122) {',
+  '        .fail(\'`\\\\p` is followed by a letter or `{name}`\')',
+  '        return RxEsc.cp(0)',
+  '      }',
+  '      name = rxShow(c)',
+  '      .i += 1',
+  '    }',
+  '    if let r = rxPropertyOf(name) { return RxEsc.prop(r, not) }',
+  '    .fail(\'`\\\\p{\' ++ name ++ \'}` is not a property\')',
   '    RxEsc.cp(0)',
   '  }',
   '',
@@ -4500,6 +6597,7 @@ let source = '\n'.join([
   '  .groups:I64,',
   '  .names:[Bytes:I64],',
   '  .bytesMode:Bool,',
+  '  .recursive:Bool,',
   '}',
   '',
   '// `source` read with `switches`, or why it cannot be.',
@@ -4572,6 +6670,7 @@ let source = '\n'.join([
   '    groups: p.groups,',
   '    names: p.names,',
   '    bytesMode: bytesMode,',
+  '    recursive: p.recursive,',
   '  })',
   '}',
   '',
@@ -4579,6 +6678,10 @@ let source = '\n'.join([
   'struct RxCompiler {',
   '  .registers:I64,',
   '  .names:[Bytes:I64],',
+  '  .recursive:Bool,',
+  '  // Where each group\'s code begins, and the calls to patch with it.',
+  '  .starts:[I64],',
+  '  .calls:[I64] = [],',
   '  .op:[I64] = [],',
   '  .x:[I64] = [],',
   '  .y:[I64] = [],',
@@ -4611,6 +6714,10 @@ let source = '\n'.join([
   '        .lits.push(g)',
   '        .emit(rxLit, .lits.count - 1, if fold { 1 } else { 0 }, 0)',
   '      }',
+  '      .folded(g, _) => {',
+  '        .lits.push(g)',
+  '        .emit(rxLit, .lits.count - 1, 2, 0)',
+  '      }',
   '      .set(r, negated) => {',
   '        .sets.push(r)',
   '        .emit(rxSet, .sets.count - 1, if negated { 1 } else { 0 }, 0)',
@@ -4636,9 +6743,11 @@ let source = '\n'.join([
   '        for j in jumps { .x[j] = .here }',
   '      }',
   '      .capture(x, g) => {',
+  '        if .starts[g] < 0 { .starts[g] = .here }',
   '        .emit(rxSave, g * 2, 0, 0)',
   '        .compile(x)',
   '        .emit(rxSave, g * 2 + 1, 0, 0)',
+  '        if .recursive { .emit(rxReturn, g, 0, 0) }',
   '      }',
   '      .repeat(x, low, high, kind) => {',
   '        if kind == 2 {',
@@ -4697,14 +6806,37 @@ let source = '\n'.join([
   '        .emit(rxBackref, g, if fold { 1 } else { 0 }, 0)',
   '      }',
   '      .keep => .emit(rxKeep, 0, 0, 0),',
+  '      .call(g) => {',
+  '        .calls.push(.here)',
+  '        .emit(rxCall, g, 0, 0)',
+  '      }',
+  '      .callNamed(name) => .compile(RxNode.call(.names[name] ?? 0)),',
+  '      .test(kind, group, name, not) => {',
+  '        let g = if name.count > 0 { .names[name] ?? 0 } else { group }',
+  '        .emit(rxTest, kind, g, if not { 1 } else { 0 })',
+  '      }',
+  '      .skip(x) => {',
+  '        let j = .here',
+  '        .emit(rxJump, 0, 0, 0)',
+  '        .compile(x)',
+  '        .x[j] = .here',
+  '      }',
   '    }',
   '  }',
   '}',
   '',
   'let rxCompile(p:RxParsed):RxProgram {',
-  '  let c = RxCompiler { registers: (p.groups + 1) * 2, names: p.names }',
+  '  let c = RxCompiler {',
+  '    registers: (p.groups + 1) * 2,',
+  '    names: p.names,',
+  '    recursive: p.recursive,',
+  '    starts: array(p.groups + 1, { k in if k == 0 { 0 } else { 0 - 1 } ' ++
+    '}),',
+  '  }',
   '  c.compile(p.tree)',
+  '  if p.recursive { c.emit(rxReturn, 0, 0, 0) }',
   '  c.emit(rxMatch, 0, 0, 0)',
+  '  for k in c.calls { c.y[k] = c.starts[c.x[k]] }',
   '  RxProgram {',
   '    op: c.op,',
   '    x: c.x,',
@@ -4764,6 +6896,13 @@ let source = '\n'.join([
     'yet',
   '// taken, as where in the program, where in the text and how long the',
   '// trail was. `from` is where the search began, for `\\G`.',
+  '//',
+  '// A call of a group makes a frame: the group, where to go back to, wh' ++
+    'ere',
+  '// in the text it was made, and the registers then. `calls` has the',
+  '// frames of the calls not yet returned from, the latest last. The tra' ++
+    'il',
+  '// remembers a call made as -1 and a return as -2 and the frame.',
   'struct RxRun {',
   '  .program:RxProgram,',
   '  .text:Bytes,',
@@ -4773,6 +6912,11 @@ let source = '\n'.join([
   '  .trail:[I64] = [],',
   '  .stack:[I64] = [],',
   '  .from:I64 = 0,',
+  '  .calls:[I64] = [],',
+  '  .frameGroup:[I64] = [],',
+  '  .frameBack:[I64] = [],',
+  '  .framePos:[I64] = [],',
+  '  .frameRegs:[[I64]] = [],',
   '}',
   '',
   '// Where each unit of `text` begins, and then where the last ends.',
@@ -4816,8 +6960,57 @@ let source = '\n'.join([
   '    while .trail.count > to {',
   '      let old = .trail.pop()',
   '      let r = .trail.pop()',
-  '      .regs[r] = old',
+  '      if r >= 0 {',
+  '        .regs[r] = old',
+  '      } else if r == 0 - 1 {',
+  '        .calls.pop()',
+  '      } else {',
+  '        .calls.push(old)',
+  '      }',
   '    }',
+  '  }',
+  '',
+  '  // Calls group `g`, at `pos`, to come back to `back`; false if a cal' ++
+    'l of',
+  '  // it at `pos` is already under way, which would never end.',
+  '  let .call(g:I64, pos:I64, back:I64):Bool {',
+  '    for f in .calls {',
+  '      if .frameGroup[f] == g && .framePos[f] == pos { return false }',
+  '    }',
+  '    .calls.push(.frameGroup.count)',
+  '    .frameGroup.push(g)',
+  '    .frameBack.push(back)',
+  '    .framePos.push(pos)',
+  '    .frameRegs.push(.regs.slice(0, .regs.count))',
+  '    .trail.push(0 - 1)',
+  '    .trail.push(0)',
+  '    true',
+  '  }',
+  '',
+  '  // Where to go on after group `g` ends: back from the latest call if' ++
+    ' it',
+  '  // is of `g`, or else -1.',
+  '  let .back(g:I64):I64 {',
+  '    if .calls.count == 0 { return 0 - 1 }',
+  '    let f = .calls[.calls.count - 1]',
+  '    if .frameGroup[f] != g { return 0 - 1 }',
+  '    .calls.pop()',
+  '    .trail.push(0 - 2)',
+  '    .trail.push(f)',
+  '    let was = .frameRegs[f]',
+  '    var r = 1',
+  '    while r < was.count {',
+  '      if .regs[r] != was[r] { .set(r, was[r]) }',
+  '      r += 1',
+  '    }',
+  '    .frameBack[f]',
+  '  }',
+  '',
+  '  // Whether `rxTest` of `kind` and group `g` holds.',
+  '  let .tests(kind:I64, g:I64):Bool {',
+  '    if kind == 0 { return .regs[g * 2 + 1] >= 0 }',
+  '    if .calls.count == 0 { return false }',
+  '    g < 0 || .frameGroup[.calls[.calls.count - 1]] == g',
   '  }',
   '',
   '  // The code point unit `k` begins with.',
@@ -4831,6 +7024,35 @@ let source = '\n'.join([
   '  let .newline(k:I64):Bool { I64(.text[.starts[k + 1] - 1]) == 10 }',
   '',
   '  let .word(k:I64):Bool { rxHas(rxWord, .first(k)) }',
+  '',
+  '  // Where units from `k` that fold fully to `g` end, or -1 if they do',
+  '  // not.',
+  '  let .foldedAt(k:I64, g:Bytes):I64 {',
+  '    var j = 0',
+  '    var u = k',
+  '    while j < g.count {',
+  '      if u >= .n { return 0 - 1 }',
+  '      let a = .starts[u]',
+  '      let b = .starts[u + 1]',
+  '      let c = I64(.text[a])',
+  '      if b - a == 1 && c < 128 {',
+  '        let low = if c >= 65 && c <= 90 { c + 32 } else { c }',
+  '        if low != I64(g[j]) { return 0 - 1 }',
+  '        j += 1',
+  '      } else {',
+  '        let f = rxFoldText(.text.slice(a, b))',
+  '        if j + f.count > g.count { return 0 - 1 }',
+  '        var m = 0',
+  '        while m < f.count {',
+  '          if f[m] != g[j + m] { return 0 - 1 }',
+  '          m += 1',
+  '        }',
+  '        j += f.count',
+  '      }',
+  '      u += 1',
+  '    }',
+  '    u',
+  '  }',
   '',
   '  // Whether unit `k` is `g`, or, if `fold`, `g` but for the case of A' ++
     'SCII',
@@ -4900,7 +7122,14 @@ let source = '\n'.join([
   '    while true {',
   '      let op = p.op[pc]',
   '      var ok = true',
-  '      if op <= rxAny {',
+  '      if op == rxLit && p.y[pc] == 2 {',
+  '        let end = .foldedAt(pos, p.lits[p.x[pc]])',
+  '        ok = end >= 0',
+  '        if ok {',
+  '          pos = end',
+  '          pc += 1',
+  '        }',
+  '      } else if op <= rxAny {',
   '        // One unit.',
   '        ok = pos < .n',
   '        if ok {',
@@ -4933,8 +7162,15 @@ let source = '\n'.join([
   '        let g = p.x[pc]',
   '        let a = .regs[g * 2]',
   '        let b = .regs[g * 2 + 1]',
-  '        ok = a >= 0 && b >= a && .same(a, pos, b - a, p.y[pc] == 1)',
-  '        if ok { pos += b - a }',
+  '        ok = a >= 0 && b >= a',
+  '        if ok && p.y[pc] == 1 && !p.bytesMode {',
+  '          let end = .foldedAt(pos, rxFoldText(.piece(a, b)))',
+  '          ok = end >= 0',
+  '          if ok { pos = end }',
+  '        } else if ok {',
+  '          ok = .same(a, pos, b - a, p.y[pc] == 1)',
+  '          if ok { pos += b - a }',
+  '        }',
   '        pc += 1',
   '      } else if op == rxKeep {',
   '        .set(0, pos)',
@@ -4959,6 +7195,15 @@ let source = '\n'.join([
   '        pc = p.x[pc]',
   '      } else if op == rxCheck {',
   '        pc = if .regs[p.x[pc]] == pos { p.y[pc] } else { pc + 1 }',
+  '      } else if op == rxCall {',
+  '        ok = .call(p.x[pc], pos, pc + 1)',
+  '        pc = p.y[pc]',
+  '      } else if op == rxReturn {',
+  '        let back = .back(p.x[pc])',
+  '        pc = if back >= 0 { back } else { pc + 1 }',
+  '      } else if op == rxTest {',
+  '        ok = .tests(p.x[pc], p.y[pc]) != (p.z[pc] == 1)',
+  '        pc += 1',
   '      } else {',
   '        while .stack.count > base { .stack.pop() }',
   '        return pos',
@@ -4992,6 +7237,13 @@ let source = '\n'.join([
   '      }',
   '      .trail = []',
   '      .stack = []',
+  '      if .frameGroup.count > 0 {',
+  '        .calls = []',
+  '        .frameGroup = []',
+  '        .frameBack = []',
+  '        .framePos = []',
+  '        .frameRegs = []',
+  '      }',
   '      .regs[0] = start',
   '      let end = .run(0, start)',
   '      if end >= 0 {',

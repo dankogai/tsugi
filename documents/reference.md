@@ -1583,8 +1583,8 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   `true`, `false` and `nil`. After anything else it divides. The literal
   ends at the next `/` not escaped and not inside `[...]`, on the same
   line.
-- The switches are `i` `m` `s` `x` `n` and one of `b` (bytes mode) and `u`
-  (Unicode mode, the default). Any other is an error.
+- The switches are `i` `m` `s` `x` `xx` `n` and one of `b` (bytes mode)
+  and `u` (Unicode mode, the default). Any other is an error.
 - In Unicode mode the unit of matching is a character, a grapheme cluster
   as `String` counts them: `.` and `\X` match one, a literal matches only
   whole characters, and a class tests a character's first code point. In
@@ -1601,7 +1601,12 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
 - `(?R)`, `(?1)`, `(?&name)` and `\g<1>` call the pattern or a group, and
   `(?(1)yes|no)` and its kin choose by a condition: whether a group has
   matched, whether a call is under way, an assertion, or `DEFINE`.
-- `(?^)` turns the switches off, and `(?J)` lets groups share a name.
+- `(?^)` turns the switches off, `(?J)` lets groups share a name, `(?xx)`
+  passes over spaces in a class, `(?r)` keeps ASCII and other characters
+  from matching each other in any case, and `(?aD)`, `(?aS)`, `(?aW)`,
+  `(?aP)` and `(?aT)` make the escapes and classes of `(*UCP)` ASCII
+  again. A lookbehind may be of more than one length, up to 255. The
+  syntax is that of PCRE2 10.43.
 - `(?|...)` numbers the groups of each choice alike. The verbs
   `(*FAIL)`, `(*ACCEPT)`, `(*COMMIT)`, `(*PRUNE)`, `(*SKIP)`, `(*THEN)`
   and `(*MARK:name)` steer the backtracking, as PCRE2's do. `(*sr:x)`

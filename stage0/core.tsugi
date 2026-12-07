@@ -4713,7 +4713,8 @@ struct Match<T> {
 // The kinds of instruction. Each has three numbers, `x`, `y` and `z`:
 //
 //   rxLit      unit `lits[x]`; `y` 1 for any case of ASCII letters, or
-//              2 for units that fold fully to `lits[x]`, folded
+//              2 for units that fold fully to `lits[x]`, folded, or 3 for
+//              those that fold so as `(?r)` has it
 //   rxSet      a unit whose first code point is in `sets[x]`, or is not,
 //              if `y` is 1
 //   rxDot      any unit but one that ends a line, or any at all if `x` is 1
@@ -4722,7 +4723,8 @@ struct Match<T> {
 //   rxJump     goes on at `x`
 //   rxSave     sets register `x` to where it is
 //   rxAssert   holds if assertion `x` does (see `holds`)
-//   rxBackref  what group `x` matched, again; `y` 1 for any case
+//   rxBackref  what group `x` matched, again; `y` 1 for any case, 2 for
+//              any case as `(?r)` has it
 //   rxKeep     `\K`: the match begins here
 //   rxAtomic   the first way the instructions after it match, never
 //              another; then goes on at `x`
@@ -4748,7 +4750,8 @@ struct Match<T> {
 //              alternation begins, for (*THEN)
 //   rxSameScript  holds if the units from register `x` to where it is
 //              are a script run
-//   rxRewind   goes back to register `x`, less `z` units
+//   rxRewind   goes back to register `x`, less `z` units, and if that
+//              fails, less `z - 1` and so on down to `y` units
 //   rxAt       holds if it is at register `x`
 //   rxCallout  calls the callout function, if there is one, with number
 //              `x` or the text `lits[y]` if `y` is not -1
@@ -4827,10 +4830,14 @@ struct RxProgram {
 // the choices of a condition, which (*THEN) does not take for an
 // alternation. `scriptRun` matches if what it does is a script run.
 // `inside` is a lookaround that can be backtracked into, ahead or back.
-// `callout` has a number, or text if it is not ''.
+// `callout` has a number, or text if it is not ''. `back` is matched by
+// what ends where it is and begins from the least to the most units back,
+// the most first; it is in a lookaround. A `folded` unit folds with
+// `(?r)` if its third is true; a back reference matches what the group
+// did (0), in any case (1), or in any case by `(?r)` (2).
 union RxNode {
   .lit(Bytes, Bool),
-  .folded(Bytes, I64),
+  .folded(Bytes, I64, Bool),
   .set([I64], Bool),
   .dot(Bool),
   .grapheme,
@@ -4841,8 +4848,8 @@ union RxNode {
   .atomic(RxNode),
   .look(RxNode, Bool, Bool),
   .check(I64),
-  .backref(I64, Bool),
-  .namedRef(Bytes, Bool),
+  .backref(I64, I64),
+  .namedRef(Bytes, I64),
   .keep,
   .call(I64),
   .callNamed(Bytes),
@@ -4853,6 +4860,7 @@ union RxNode {
   .scriptRun(RxNode),
   .inside(RxNode, Bool),
   .callout(I64, Bytes),
+  .back(RxNode, I64, I64),
 }
 
 // What a `\` makes: a code point, a set, a set of a property, which case
@@ -4921,6 +4929,10 @@ let rxIsSetting(name:Bytes):Bool {
   ]
   rxIndex(rxNewlineNames(), name) >= 0 || rxIndex(settings, name) >= 0
 }
+
+// The version of PCRE2 whose syntax this is, as `(?(VERSION>=10.43)`
+// asks: 10.43, as 1043.
+let rxVersion():I64 { 1043 }
 
 // Where `name` is in `names`, or -1.
 let rxIndex(names:[Bytes], name:Bytes):I64 {
@@ -5068,50 +5080,67 @@ let rxLower(g:Bytes):Bytes {
 
 // How many units `n` always matches, or -1 if that is not fixed.
 let rxLength(n:RxNode):I64 {
+  let (low, high) = rxSpan(n)
+  if low == high { low } else { 0 - 1 }
+}
+
+// The fewest and the most units `n` matches, the most -1 if it has no
+// limit.
+let rxSpan(n:RxNode):(I64, I64) {
   match n {
     .seq(xs) => {
-      var total = 0
+      var low = 0
+      var high = 0
       for x in xs {
-        let k = rxLength(x)
-        if k < 0 { return 0 - 1 }
-        total += k
+        let (a, b) = rxSpan(x)
+        low += a
+        high = if high < 0 || b < 0 { 0 - 1 } else { high + b }
       }
-      total
+      (low, high)
     }
-    .alt(xs) => {
-      let k = rxLength(xs[0])
-      for x in xs {
-        if rxLength(x) != k { return 0 - 1 }
-      }
-      k
-    }
-    .choose(a, b) => if rxLength(a) == rxLength(b) { rxLength(a) } else {
-      0 - 1
-    },
-    .capture(x, _) => rxLength(x),
-    .scriptRun(x) => rxLength(x),
-    .atomic(x) => rxLength(x),
+    .alt(xs) => rxSpanOf(xs),
+    .choose(a, b) => rxSpanOf([a, b]),
+    .capture(x, _) => rxSpan(x),
+    .scriptRun(x) => rxSpan(x),
+    .atomic(x) => rxSpan(x),
     .repeat(x, low, high, _) => {
-      let k = rxLength(x)
-      if k <= 0 { return k }
-      if low != high { return 0 - 1 }
-      k * low
+      let (a, b) = rxSpan(x)
+      let most = if b == 0 || high == 0 { 0 } else if b < 0 || high < 0 {
+        0 - 1
+      } else {
+        b * high
+      }
+      (a * low, most)
     }
-    .look(_, _, _) => 0,
-    .check(_) => 0,
-    .keep => 0,
-    .test(_, _, _, _) => 0,
-    .skip(_) => 0,
-    .verb(_, _) => 0,
-    .inside(_, _) => 0,
-    .callout(_, _) => 0,
-    .folded(_, k) => k,
-    .backref(_, _) => 0 - 1,
-    .namedRef(_, _) => 0 - 1,
-    .call(_) => 0 - 1,
-    .callNamed(_) => 0 - 1,
-    _ => 1,
+    .look(_, _, _) => (0, 0),
+    .check(_) => (0, 0),
+    .keep => (0, 0),
+    .test(_, _, _, _) => (0, 0),
+    .skip(_) => (0, 0),
+    .verb(_, _) => (0, 0),
+    .inside(_, _) => (0, 0),
+    .callout(_, _) => (0, 0),
+    .back(_, _, _) => (0, 0),
+    .folded(_, k, _) => (k, k),
+    .backref(_, _) => (0, 0 - 1),
+    .namedRef(_, _) => (0, 0 - 1),
+    .call(_) => (0, 0 - 1),
+    .callNamed(_) => (0, 0 - 1),
+    _ => (1, 1),
   }
+}
+
+// The fewest and the most of any of `xs`.
+let rxSpanOf(xs:[RxNode]):(I64, I64) {
+  let first = rxSpan(xs[0])
+  var low = first.0
+  var high = first.1
+  for x in xs {
+    let (a, b) = rxSpan(x)
+    if a < low { low = a }
+    if b < 0 || high < 0 { high = 0 - 1 } else if b > high { high = b }
+  }
+  (low, high)
 }
 
 // Whether a quantifier may follow `n`: not an assertion, nor nothing.
@@ -5125,6 +5154,7 @@ let rxRepeatable(n:RxNode):Bool {
     .verb(_, _) => false,
     .inside(_, _) => false,
     .callout(_, _) => false,
+    .back(_, _, _) => false,
     .seq(xs) => xs.count > 0,
     _ => true,
   }
@@ -5671,46 +5701,53 @@ let rxFind(xs:[I64], cp:I64):I64 {
   if low < xs.count && xs[low] == cp { low } else { 0 - 1 }
 }
 
-// The UTF-8 of `cp` folded fully, added to `out`.
-let rxFoldPush(out:[Byte], cp:I64) {
+// The UTF-8 of `cp` folded fully, added to `out`. With `restrict`, as
+// `(?r)` has it, a code point that is not ASCII never folds to one that
+// is: it folds simply instead, or not at all.
+let rxFoldPush(out:[Byte], cp:I64, restrict:Bool) {
   if cp < 128 {
     out.push(Byte(if cp >= 65 && cp <= 90 { cp + 32 } else { cp }))
     return
   }
   if rxFoldFrom.count == 0 { rxFoldLoad() }
   let f = rxFind(rxFullFrom, cp)
-  if f >= 0 {
-    for c in rxFullTo[f] { utf8Push(out, c) }
-    return
-  }
   let k = rxFind(rxFoldFrom, cp)
-  utf8Push(out, if k >= 0 { rxFoldTo[k] } else { cp })
+  let simple = if k >= 0 { rxFoldTo[k] } else { cp }
+  if f >= 0 {
+    let full = rxFullTo[f]
+    if !restrict || full.filter({ c in c < 128 }).count == 0 {
+      for c in full { utf8Push(out, c) }
+      return
+    }
+  }
+  utf8Push(out, if restrict && simple < 128 { cp } else { simple })
 }
 
-// The valid UTF-8 `g` folded fully.
-let rxFoldText(g:Bytes):Bytes {
+// The valid UTF-8 `g` folded fully, and with `restrict` as `(?r)` has it.
+let rxFoldText(g:Bytes, restrict:Bool):Bytes {
   let out:[Byte] = []
   var i = 0
   while i < g.count {
-    rxFoldPush(out, utf8At(g, i))
+    rxFoldPush(out, utf8At(g, i), restrict)
     i += utf8Width(I64(g[i]))
   }
   bytes(out)
 }
 
-// `r` with every code point that folds as one of it does.
-let rxFoldedSet(r:[I64]):[I64] {
+// `r` with every code point that folds as one of it does; with
+// `restrict`, only those that are ASCII if it is, and not if it is not.
+let rxFoldedSet(r:[I64], restrict:Bool):[I64] {
   if rxFoldFrom.count == 0 { rxFoldLoad() }
   let out = r.slice(0, r.count)
   for orbit in rxOrbits {
-    var any = false
     for c in orbit {
-      if rxHas(r, c) { any = true }
-    }
-    if any {
-      for c in orbit {
-        out.push(c)
-        out.push(c)
+      if rxHas(r, c) {
+        for d in orbit {
+          if !restrict || (c < 128) == (d < 128) {
+            out.push(d)
+            out.push(d)
+          }
+        }
       }
     }
   }
@@ -5730,6 +5767,15 @@ struct RxParser {
   .dotAll:Bool = false,
   .extended:Bool = false,
   .noAuto:Bool = false,
+  // `(?xx)`, `(?r)`, and the ASCII ones in `(*UCP)`: `(?aD)`, `(?aS)`,
+  // `(?aW)`, `(?aP)` and `(?aT)`.
+  .extendedMore:Bool = false,
+  .restrict:Bool = false,
+  .asciiD:Bool = false,
+  .asciiS:Bool = false,
+  .asciiW:Bool = false,
+  .asciiP:Bool = false,
+  .asciiT:Bool = false,
   .groups:I64 = 0,
   // The groups of each name, more than one only with `(?J)` or in
   // `(?|...)`; and whether `(?J)` is on.
@@ -5833,7 +5879,9 @@ extend RxParser {
       let j = graphemeEnd(text, i)
       let g = text.slice(i, j)
       out.push(
-        if .fold { RxNode.folded(rxFoldText(g), 1) } else {
+        if .fold {
+          RxNode.folded(rxFoldText(g, .restrict), 1, .restrict)
+        } else {
           RxNode.lit(g, false)
         },
       )
@@ -5852,11 +5900,11 @@ extend RxParser {
     var all = ''
     for u in units {
       match u {
-        .folded(g, _) => { all = all ++ g }
+        .folded(g, _, _) => { all = all ++ g }
         _ => {}
       }
     }
-    items.push(RxNode.folded(all, units.count))
+    items.push(RxNode.folded(all, units.count, .restrict))
   }
 
   // Makes the code points waiting in `pending` units of `items`.
@@ -5868,7 +5916,7 @@ extend RxParser {
 
   let .foldSet(r:[I64]):[I64] {
     if !.fold { r } else if .bytesMode { rxFoldedAscii(r) } else {
-      rxFoldedSet(r)
+      rxFoldedSet(r, .restrict)
     }
   }
 
@@ -5934,6 +5982,20 @@ extend RxParser {
           }
         }
         continue
+      }
+      if c == 91 && .i + 7 <= .cps.count {
+        // `[[:<:]]` and `[[:>:]]`: the start and the end of a word.
+        let t = rxText(.cps, .i, .i + 7)
+        if t == '[[:<:]]' || t == '[[:>:]]' {
+          .flush(items, pending)
+          .i += 7
+          let b = RxNode.check(if .ucp && .asciiW { 10 } else { 7 })
+          let ahead = t == '[[:<:]]'
+          let w = RxNode.look(RxNode.set(.wordSet, false), ahead, false)
+          items.push(RxNode.seq([b, w]))
+          repeatable = false
+          continue
+        }
       }
       if c == 40 || c == 91 || c == 46 || c == 94 || c == 36 {
         .flush(items, pending)
@@ -6082,7 +6144,7 @@ extend RxParser {
       .i += 2
       let name = .name(41)
       .namedRefs.push(name)
-      return .some(RxNode.namedRef(name, .fold))
+      return .some(RxNode.namedRef(name, .folding))
     }
     if c == 35 {
       while .more && .cps[.i] != 41 { .i += 1 }
@@ -6127,6 +6189,9 @@ extend RxParser {
     var extended = .extended
     var noAuto = .noAuto
     var dupNames = .dupNames
+    var more = .extendedMore
+    var restrict = .restrict
+    let ascii = [.asciiD, .asciiS, .asciiW, .asciiP, .asciiT]
     var caret = false
     let start = .i
     while .more && .cps[.i] != 41 && .cps[.i] != 58 {
@@ -6143,9 +6208,27 @@ extend RxParser {
         multi = false
         dotAll = false
         extended = false
+        more = false
         noAuto = false
+        restrict = false
       } else if s == 74 {
         dupNames = on
+      } else if s == 114 {
+        restrict = on
+      } else if s == 97 {
+        // `a` alone is all five; with a letter after it, one of them.
+        let next = if .i + 1 < .cps.count { rxText(.cps, .i + 1, .i + 2) } else {
+          ''
+        }
+        let k = rxIndex(['D', 'S', 'W', 'P', 'T'], next)
+        if k >= 0 {
+          ascii[k] = on
+          // Without `aP`, `aT` is off too.
+          if k == 3 && !on { ascii[4] = false }
+          .i += 1
+        } else {
+          for j in 0 ..< 5 { ascii[j] = on }
+        }
       } else if s == 105 {
         fold = on
       } else if s == 109 {
@@ -6153,7 +6236,14 @@ extend RxParser {
       } else if s == 115 {
         dotAll = on
       } else if s == 120 {
+        // `xx` is `x`, and white space in a class is passed over too.
         extended = on
+        if !on {
+          more = false
+        } else if .peek(1) == 120 {
+          more = true
+          .i += 1
+        }
       } else if s == 110 {
         noAuto = on
       } else if s == 98 || s == 117 {
@@ -6175,12 +6265,17 @@ extend RxParser {
     let colon = .cps[.i] == 58
     .i += 1
     let was = (.fold, .multi, .dotAll, .extended, .noAuto, .dupNames)
+    let had = (.extendedMore, .restrict)
+    let hadAscii = [.asciiD, .asciiS, .asciiW, .asciiP, .asciiT]
     .fold = fold
     .multi = multi
     .dotAll = dotAll
     .extended = extended
     .noAuto = noAuto
     .dupNames = dupNames
+    .extendedMore = more
+    .restrict = restrict
+    .setAscii(ascii)
     if !colon { return nil }
     let n = .body()
     .fold = was.0
@@ -6189,7 +6284,30 @@ extend RxParser {
     .extended = was.3
     .noAuto = was.4
     .dupNames = was.5
+    .extendedMore = had.0
+    .restrict = had.1
+    .setAscii(hadAscii)
     .some(n)
+  }
+
+  // Sets the switches `aD`, `aS`, `aW`, `aP` and `aT`.
+  let .setAscii(a:[Bool]) {
+    .asciiD = a[0]
+    .asciiS = a[1]
+    .asciiW = a[2]
+    .asciiP = a[3]
+    .asciiT = a[4]
+  }
+
+  // How a back reference matches as the switches are: 0 as it is, 1 in
+  // any case, 2 in any case by `(?r)`.
+  let .folding:I64 {
+    if !.fold { 0 } else if .restrict { 2 } else { 1 }
+  }
+
+  // The letters of a word, for `\w` and `\b`, as the switches are.
+  let .wordSet:[I64] {
+    if .ucp && !.asciiW { rxUnicodeWord() } else { rxWord }
   }
 
   // A callout, after `(?C`: `)`, a number and `)`, or text between
@@ -6411,8 +6529,23 @@ extend RxParser {
 
   // `(?(condition)yes|no)`, after `(?(`.
   let .condition():RxNode? {
-    let c = .peek(0)
-    let d = .peek(1)
+    var c = .peek(0)
+    var d = .peek(1)
+    if c == 63 && d == 67 {
+      // A callout, and then an assertion that is the condition.
+      .i += 2
+      let call = .callout()
+      if .error.count > 0 { return nil }
+      if .peek(0) != 40 || .peek(1) != 63 {
+        .fail('a callout in a condition is followed by an assertion')
+        return nil
+      }
+      .i += 1
+      if let rest = .condition() {
+        if let n = call { return .some(RxNode.seq([n, rest])) }
+      }
+      return nil
+    }
     if c == 63 {
       let e = .peek(2)
       if d == 61 || d == 33 {
@@ -6458,6 +6591,10 @@ extend RxParser {
         .i += 1
       }
     } else if .i + 7 <= .cps.count &&
+      rxText(.cps, .i, .i + 7) == 'VERSION' &&
+      (.peek(7) == 61 || .peek(7) == 62) {
+      return .version()
+    } else if .i + 7 <= .cps.count &&
       rxText(.cps, .i, .i + 7) == 'DEFINE)' {
       .i += 7
       let alts = .choices(0 - 1)
@@ -6475,6 +6612,40 @@ extend RxParser {
       RxNode.test(kind, group, name, false),
       RxNode.test(kind, group, name, true),
     )
+  }
+
+  // `VERSION=n.m)` or `VERSION>=n.m)` and the choices: whether this is
+  // that version of PCRE2, or a later one, as far as the syntax goes.
+  let .version():RxNode? {
+    .i += 7
+    let atLeast = .eat(62)
+    if !.eat(61) {
+      .fail('`(?(VERSION` is followed by `=` or `>=`')
+      return nil
+    }
+    let (major, j) = .number(.i)
+    var minor = 0
+    var k = j
+    if j > .i && k < .cps.count && .cps[k] == 46 {
+      let (m, l) = .number(k + 1)
+      if l == k + 1 || l > k + 3 {
+        .fail('a version has one or two digits after its `.`')
+        return nil
+      }
+      minor = m
+      k = l
+    }
+    if j == .i || k >= .cps.count || .cps[k] != 41 {
+      .fail('`(?(VERSION` has a version such as `10.43`, and then `)`')
+      return nil
+    }
+    .i = k + 1
+    let want = major * 100 + minor
+    let have = rxVersion()
+    let holds = if atLeast { have >= want } else { have == want }
+    let yes = RxNode.seq([])
+    let no = RxNode.verb(rxFail, '')
+    if holds { .branches(yes, no) } else { .branches(no, yes) }
   }
 
   // The choices of a condition, after it: the first if `yes` holds, and
@@ -6531,8 +6702,9 @@ extend RxParser {
   }
 
   // `(?<=...)` and `(?<!...)`, or `(?<*...)` if not `atomic`. Each
-  // alternative looks back by as many units as it is long, which must be
-  // fixed.
+  // alternative looks back by as many units as it is long, or, if it may
+  // be of more than one length, by each of them, the longest first; it
+  // must have a limit, and if it is not fixed, the limit is 255.
   let .behind(n:RxNode, negated:Bool, atomic:Bool):RxNode {
     let alts = match n {
       .alt(xs) => xs,
@@ -6540,14 +6712,28 @@ extend RxParser {
     }
     let looks:[RxNode] = []
     for a in alts {
-      if rxLength(a) < 0 {
-        .fail('a lookbehind must be of a fixed length')
+      let (low, high) = rxSpan(a)
+      if high < 0 {
+        .fail('a lookbehind must have a limit to its length')
+      } else if low != high && high > 255 {
+        .fail('a lookbehind of more than one length is at most 255 long')
       }
-      looks.push(
-        if atomic { RxNode.look(a, false, negated) } else {
-          RxNode.inside(a, false)
-        },
-      )
+      if low == high {
+        looks.push(
+          if atomic { RxNode.look(a, false, negated) } else {
+            RxNode.inside(a, false)
+          },
+        )
+      } else {
+        // Of more than one length: it is matched as a lookahead that
+        // goes back first.
+        let b = RxNode.back(a, low, high)
+        looks.push(
+          if atomic { RxNode.look(b, true, negated) } else {
+            RxNode.inside(b, true)
+          },
+        )
+      }
     }
     if looks.count == 1 { return looks[0] }
     if negated { RxNode.seq(looks) } else { RxNode.alt(looks) }
@@ -6562,6 +6748,7 @@ extend RxParser {
     let kept:[I64] = []
     var first = true
     while true {
+      .skipInClass()
       if !.more {
         .fail('`[` is not closed')
         return RxNode.seq([])
@@ -6581,7 +6768,12 @@ extend RxParser {
         while j < .cps.count && .cps[j] >= 97 && .cps[j] <= 122 { j += 1 }
         if j + 1 < .cps.count && .cps[j] == 58 && .cps[j + 1] == 93 {
           let name = rxText(.cps, start, j)
-          let posix = if .ucp { rxPosixUnicode(name) } else { rxPosix(name) }
+          let digits = name == 'digit' || name == 'xdigit'
+          let posix = if .ucp && !.asciiP && !(.asciiT && digits) {
+            rxPosixUnicode(name)
+          } else {
+            rxPosix(name)
+          }
           if let p = posix {
             for x in if not { rxComplement(p, top) } else { p } { r.push(x) }
             .i = j + 2
@@ -6625,8 +6817,10 @@ extend RxParser {
         lo = c
         .i += 1
       }
+      .skipInClass()
       if .peek(0) == 45 && .peek(1) >= 0 && .peek(1) != 93 {
         .i += 1
+        .skipInClass()
         var hi = 0 - 1
         let d = .cps[.i]
         if d == 92 {
@@ -6661,6 +6855,13 @@ extend RxParser {
     RxNode.set(rxUnion(.foldSet(rxNormalize(r)), kept), negated)
   }
 
+  // In `(?xx)`, spaces and tabs in a class are passed over.
+  let .skipInClass() {
+    while .extendedMore && .more && (.cps[.i] == 32 || .cps[.i] == 9) {
+      .i += 1
+    }
+  }
+
   // After `\`.
   let .escape(inClass:Bool):RxEsc {
     if !.more {
@@ -6669,11 +6870,13 @@ extend RxParser {
     }
     let c = .cps[.i]
     .i += 1
-    if .ucp && (c == 100 || c == 68) { return RxEsc.prop(rxGc('Nd'), c == 68) }
-    if .ucp && (c == 119 || c == 87) {
+    if .ucp && !.asciiD && (c == 100 || c == 68) {
+      return RxEsc.prop(rxGc('Nd'), c == 68)
+    }
+    if .ucp && !.asciiW && (c == 119 || c == 87) {
       return RxEsc.prop(rxUnicodeWord(), c == 87)
     }
-    if .ucp && (c == 115 || c == 83) {
+    if .ucp && !.asciiS && (c == 115 || c == 83) {
       return RxEsc.prop(rxUnicodeSpace(), c == 83)
     }
     if c == 100 { return RxEsc.ranges(rxDigits, false) }
@@ -6737,8 +6940,15 @@ extend RxParser {
     if c == 78 { return RxEsc.node(RxNode.dot(false)) }
     if c == 82 { return RxEsc.node(.lineBreak()) }
     if c == 88 { return RxEsc.node(RxNode.grapheme) }
-    if c == 98 { return RxEsc.node(RxNode.check(7)) }
-    if c == 66 { return RxEsc.node(RxNode.check(8)) }
+    // `\b` and `\B` of ASCII words in `(*UCP)` with `(?aW)` are 10 and 11.
+    let ascii = if .ucp && .asciiW { 3 } else { 0 }
+    if c == 98 { return RxEsc.node(RxNode.check(7 + ascii)) }
+    if c == 66 { return RxEsc.node(RxNode.check(8 + ascii)) }
+    if c == 67 {
+      // `\C`: one byte, which is a unit only in bytes mode.
+      if !.bytesMode { .fail('`\\C` is only for bytes mode') }
+      return RxEsc.node(RxNode.dot(true))
+    }
     if c == 65 { return RxEsc.node(RxNode.check(4)) }
     if c == 122 { return RxEsc.node(RxNode.check(5)) }
     if c == 90 { return RxEsc.node(RxNode.check(6)) }
@@ -6749,7 +6959,7 @@ extend RxParser {
       let (n, j) = .number(.i - 1)
       .i = j
       .refs.push(n)
-      return RxEsc.node(RxNode.backref(n, .fold))
+      return RxEsc.node(RxNode.backref(n, .folding))
     }
     if c == 103 { return .groupRef() }
     if c == 107 {
@@ -6770,7 +6980,7 @@ extend RxParser {
       .i += 1
       let name = .name(close)
       .namedRefs.push(name)
-      return RxEsc.node(RxNode.namedRef(name, .fold))
+      return RxEsc.node(RxNode.namedRef(name, .folding))
     }
     if c < 128 && rxIsWordChar(c) {
       .fail('`\\' ++ rxShow(c) ++ '` is not an escape')
@@ -6826,12 +7036,12 @@ extend RxParser {
         }
       }
       .refs.push(group)
-      return RxEsc.node(RxNode.backref(group, .fold))
+      return RxEsc.node(RxNode.backref(group, .folding))
     }
     if braced && !minus {
       let name = .name(125)
       .namedRefs.push(name)
-      return RxEsc.node(RxNode.namedRef(name, .fold))
+      return RxEsc.node(RxNode.namedRef(name, .folding))
     }
     .fail('`\\g` is followed by a group number or `{name}`')
     RxEsc.cp(0)
@@ -6950,6 +7160,7 @@ let rxParse(source:Bytes, switches:Bytes):Result<RxParsed, Bytes> {
   var multi = false
   var dotAll = false
   var extended = false
+  var extendedMore = false
   var noAuto = false
   var bytesMode = false
   var unicode = false
@@ -6962,6 +7173,7 @@ let rxParse(source:Bytes, switches:Bytes):Result<RxParsed, Bytes> {
     } else if s == 115 {
       dotAll = true
     } else if s == 120 {
+      extendedMore = extended
       extended = true
     } else if s == 110 {
       noAuto = true
@@ -6994,6 +7206,7 @@ let rxParse(source:Bytes, switches:Bytes):Result<RxParsed, Bytes> {
     multi: multi,
     dotAll: dotAll,
     extended: extended,
+    extendedMore: extendedMore,
     noAuto: noAuto,
   }
   p.settings()
@@ -7064,9 +7277,9 @@ extend RxCompiler {
         .lits.push(g)
         .emit(rxLit, .lits.count - 1, if fold { 1 } else { 0 }, 0)
       }
-      .folded(g, _) => {
+      .folded(g, _, restrict) => {
         .lits.push(g)
-        .emit(rxLit, .lits.count - 1, 2, 0)
+        .emit(rxLit, .lits.count - 1, if restrict { 3 } else { 2 }, 0)
       }
       .set(r, negated) => {
         .sets.push(r)
@@ -7140,7 +7353,7 @@ extend RxCompiler {
         .x[a] = .here
       }
       .check(k) => .emit(rxAssert, k, 0, 0),
-      .backref(g, fold) => .emit(rxBackref, g, if fold { 1 } else { 0 }, 0),
+      .backref(g, fold) => .emit(rxBackref, g, fold, 0),
       .namedRef(name, fold) => {
         // Of groups with one name, the first that has matched.
         let gs = .names[name] ?? [0]
@@ -7219,9 +7432,17 @@ extend RxCompiler {
         let r = .registers
         .registers += 1
         .emit(rxMark, r, 0, 0)
-        if !ahead { .emit(rxRewind, r, 0, rxLength(x)) }
+        if !ahead { .emit(rxRewind, r, rxLength(x), rxLength(x)) }
         .compile(x)
         if ahead { .emit(rxRewind, r, 0, 0) } else { .emit(rxAt, r, 0, 0) }
+      }
+      .back(x, low, high) => {
+        let r = .registers
+        .registers += 1
+        .emit(rxMark, r, 0, 0)
+        .emit(rxRewind, r, low, high)
+        .compile(x)
+        .emit(rxAt, r, 0, 0)
       }
     }
   }
@@ -7544,11 +7765,13 @@ extend RxRun {
     .lineEnd(k - 1) == 1 || k >= 2 && .lineEnd(k - 2) == 2
   }
 
-  let .word(k:I64):Bool { rxHas(.program.word, .first(k)) }
+  let .word(k:I64, ascii:Bool):Bool {
+    rxHas(if ascii { rxWord } else { .program.word }, .first(k))
+  }
 
   // Where units from `k` that fold fully to `g` end, or -1 if they do
   // not.
-  let .foldedAt(k:I64, g:Bytes):I64 {
+  let .foldedAt(k:I64, g:Bytes, restrict:Bool):I64 {
     var j = 0
     var u = k
     while j < g.count {
@@ -7561,7 +7784,7 @@ extend RxRun {
         if low != I64(g[j]) { return 0 - 1 }
         j += 1
       } else {
-        let f = rxFoldText(.text.slice(a, b))
+        let f = rxFoldText(.text.slice(a, b), restrict)
         if j + f.count > g.count { return 0 - 1 }
         var m = 0
         while m < f.count {
@@ -7610,8 +7833,8 @@ extend RxRun {
   }
 
   // Whether assertion `kind` holds at `pos`: 0 `^`, 1 `^` in `m` mode,
-  // 2 `$`, 3 `$` in `m` mode, 4 `\A`, 5 `\z`, 6 `\Z`, 7 `\b`, 8 `\B`
-  // and 9 `\G`.
+  // 2 `$`, 3 `$` in `m` mode, 4 `\A`, 5 `\z`, 6 `\Z`, 7 `\b`, 8 `\B`,
+  // 9 `\G`, and 10 `\b` and 11 `\B` of ASCII words.
   let .holds(kind:I64, pos:I64):Bool {
     let n = .n
     if kind == 0 || kind == 4 { return pos == 0 }
@@ -7622,9 +7845,10 @@ extend RxRun {
     if kind == 3 { return pos == n || .lineEnd(pos) > 0 }
     if kind == 5 { return pos == n }
     if kind == 9 { return pos == .from }
-    let before = pos > 0 && .word(pos - 1)
-    let after = pos < n && .word(pos)
-    if kind == 7 { before != after } else { before == after }
+    let ascii = kind >= 10
+    let before = pos > 0 && .word(pos - 1, ascii)
+    let after = pos < n && .word(pos, ascii)
+    if kind == 7 || kind == 10 { before != after } else { before == after }
   }
 
   // A verb at `at` in the program is gone back to, from `pos`: what it
@@ -7696,8 +7920,8 @@ extend RxRun {
       let op = p.op[pc]
       var ok = true
       var accept = false
-      if op == rxLit && p.y[pc] == 2 {
-        let end = .foldedAt(pos, p.lits[p.x[pc]])
+      if op == rxLit && p.y[pc] >= 2 {
+        let end = .foldedAt(pos, p.lits[p.x[pc]], p.y[pc] == 3)
         ok = end >= 0
         if ok {
           pos = end
@@ -7737,12 +7961,14 @@ extend RxRun {
         let a = .regs[g * 2]
         let b = .regs[g * 2 + 1]
         ok = a >= 0 && b >= a
-        if ok && p.y[pc] == 1 && !p.bytesMode {
-          let end = .foldedAt(pos, rxFoldText(.piece(a, b)))
+        if ok && p.y[pc] >= 1 && !p.bytesMode {
+          let restrict = p.y[pc] == 2
+          let g = rxFoldText(.piece(a, b), restrict)
+          let end = .foldedAt(pos, g, restrict)
           ok = end >= 0
           if ok { pos = end }
         } else if ok {
-          ok = .same(a, pos, b - a, p.y[pc] == 1)
+          ok = .same(a, pos, b - a, p.y[pc] >= 1)
           if ok { pos += b - a }
         }
         pc += 1
@@ -7808,7 +8034,18 @@ extend RxRun {
         ok = rxIsScriptRun(.piece(.regs[p.x[pc]], pos), p.bytesMode)
         pc += 1
       } else if op == rxRewind {
-        pos = .regs[p.x[pc]] - p.z[pc]
+        // The shorter ways back wait, the shortest at the bottom.
+        let at = .regs[p.x[pc]]
+        var k = p.y[pc]
+        while k < p.z[pc] {
+          if at - k >= 0 {
+            .stack.push(pc + 1)
+            .stack.push(at - k)
+            .stack.push(.trail.count)
+          }
+          k += 1
+        }
+        pos = at - p.z[pc]
         ok = pos >= 0
         pc += 1
       } else if op == rxAt {

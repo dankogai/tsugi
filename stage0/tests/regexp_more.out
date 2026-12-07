@@ -75,4 +75,4 @@ error: a relative reference goes back past the first group
 error: a group number is followed by `)`
 error: a group name is letters, digits and `_`, not first a digit, and then `>`
 error: there is no group named `x`
-error: a lookbehind must be of a fixed length
+error: a lookbehind must have a limit to its length

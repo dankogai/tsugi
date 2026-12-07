@@ -84,18 +84,26 @@ true
 | `m`    | `^` and `$` match at the start and end of every line              |
 | `s`    | `.` matches a line end too                                        |
 | `x`    | white space and `#` comments in the pattern are ignored           |
+| `xx`   | as `x`, and spaces and tabs in a class are ignored too            |
 | `n`    | `( )` does not capture; only a named group does                   |
 | `b`    | bytes mode: a unit is a byte                                      |
 | `u`    | Unicode mode, the default: a unit is a character                  |
 
 `b` and `u` cannot both be on, and any other letter is an error. There is
 no `g`: `matchAll` and `replaceAll` are how to ask for every match.
-Inside a pattern `(?i)`, `(?-i)` and `(?i:...)` switch `i`, `m`, `s`, `x`
-and `n` for what follows, or for the group. `(?^)` turns all five off, and
-letters after the `^` turn those on again: `(?^i)`. `(?J)` lets groups of
-different numbers share a name: see [Names shared by
-groups](#names-shared-by-groups). A pattern may also begin with settings
-in PCRE's way, such as `(*UCP)`: see [Settings](#settings).
+Inside a pattern `(?i)`, `(?-i)` and `(?i:...)` switch `i`, `m`, `s`, `x`,
+`xx` and `n` for what follows, or for the group, and `(?-x)` turns off
+`xx` too. Four more can only be switched inside a pattern:
+
+| Switch         | Does                                                       |
+| -------------- | ---------------------------------------------------------- |
+| `(?^)`         | turns off `i`, `m`, `n`, `r`, `s`, `x` and `xx`; letters after the `^` turn those on again: `(?^i)` |
+| `(?J)`         | groups of different numbers may share a name; see [Names shared by groups](#names-shared-by-groups) |
+| `(?r)`         | with `i`, ASCII and other characters never match each other; see [Case](#case) |
+| `(?aD)` `(?aS)` `(?aW)` `(?aP)` `(?aT)` `(?a)` | in `(*UCP)`, `\d`, `\s`, `\w` and `\b`, the POSIX classes, or `[:digit:]` and `[:xdigit:]` alone, are of ASCII again; `(?a)` is all of them; see [Settings](#settings) |
+
+A pattern may also begin with settings in PCRE's way, such as `(*UCP)`:
+see [Settings](#settings).
 
 ## Characters and bytes
 
@@ -142,6 +150,7 @@ true
 | `\Q...\E`                  | the text between, every character as itself               |
 | `.`                        | any one unit but a line end, unless `s` is on             |
 | `\X`                       | any one unit                                              |
+| `\C`                       | any one byte, in bytes mode only                          |
 | `\N`                       | any one unit but a line end                               |
 | `\R`                       | a line end: `\r\n`, `\n`, `\r`, and the other Unicode ones; see [Settings](#settings) |
 | `[abc]` `[^abc]` `[a-z]`   | one of these, none of these, one in this range            |
@@ -161,26 +170,47 @@ true
 | `\1` `\g1` `\g{1}` `\g{-1}` | what group 1, or the last group before, matched          |
 | `\k<name>` `\k'name'` `\k{name}` `\g{name}` `(?P=name)` | what the named group matched |
 | `(?=x)` `(?!x)`            | `x` follows, or does not                                  |
-| `(?<=x)` `(?<!x)`          | `x` comes before, or does not; `x` must be of a fixed length, each of its choices |
+| `(?<=x)` `(?<!x)`          | `x` comes before, or does not; each choice of `x` must have a limit to its length, and one of more than one length is at most 255 long |
 | `(*pla:x)` `(*nla:x)` `(*plb:x)` `(*nlb:x)` `(*atomic:x)` | `(?=x)`, `(?!x)`, `(?<=x)`, `(?<!x)` and `(?>x)`, by PCRE's other names; the long names, such as `(*positive_lookahead:x)`, too |
 | `(?*x)` `(?<*x)` `(*napla:x)` `(*naplb:x)` | a lookahead or lookbehind that can be backtracked into, to try another way of matching `x` |
 | `(*sr:x)` `(*asr:x)`       | `x`, if what it matches is of one script; see [Script runs](#script-runs) |
 | `\p{name}` `\pL` `\P{name}` `\p{^name}` | a unit whose first code point has the property, or not; see [Properties](#properties) |
 | `(?R)` `(?1)` `(?+1)` `(?-1)` `(?&name)` `(?P>name)` `\g<1>` `\g<name>` | what the whole pattern or a group would match, matched again here; see [Calls](#calls) |
-| `(?(1)x\|y)` `(?(<name>)x\|y)` `(?(R)x\|y)` `(?(?=z)x\|y)` `(?(DEFINE)x)` | `x` if a condition holds, else `y`; see [Conditions](#conditions) |
+| `(?(1)x\|y)` `(?(<name>)x\|y)` `(?(R)x\|y)` `(?(?=z)x\|y)` `(?(DEFINE)x)` `(?(VERSION>=10.43)x\|y)` | `x` if a condition holds, else `y`; see [Conditions](#conditions) |
 | `^` `$`                    | the start, and the end or before a last line end; with `m`, of any line |
 | `\A` `\z` `\Z`             | the start, the end, and the end or before a last line end |
 | `\b` `\B`                  | between a `\w` and a `\W` (or the ends), or not           |
+| `[[:<:]]` `[[:>:]]`        | the start of a word, `\b(?=\w)`, and its end, `\b(?<=\w)` |
 | `\G`                       | where the search began                                    |
 | `\K`                       | the match starts here, what came before still being needed |
 | `(*FAIL)` `(*ACCEPT)` `(*COMMIT)` `(*PRUNE)` `(*SKIP)` `(*THEN)` `(*MARK:name)` | verbs, which steer the backtracking; see [Verbs](#verbs) |
 | `(?C1)` `(?C"text")`       | nothing, but a function of the program's may be called here; see [Callouts](#callouts) |
 | `(?#...)`                  | a comment                                                 |
 
-Not yet: a callout in a condition (`(?(?C1)(?=x)...)`), PCRE2's automatic
-callouts, and properties that are not listed below, such as
-`Hangul_Syllable_Type` or `Numeric_Type`. Each is an error, so a pattern
-that uses one will not quietly match something else.
+This is the syntax of PCRE2 10.43. Not yet: what later releases added,
+such as scanning a group's match with `(*scs:(1)...)`, classes with set
+operations, `(?[...])`, and calls that give back groups, `(?R(1))`; and
+properties that are not listed below, such as `Hangul_Syllable_Type` or
+`Numeric_Type`. Each is an error, so a pattern that uses one will not
+quietly match something else. Nor are there PCRE2's automatic callouts,
+which are an option of its API rather than of the syntax.
+
+A lookbehind is tried from as many units back as each of its choices is
+long. A choice that may be of more than one length, such as `a{1,3}` or
+`ab?`, is tried from each, the longest first, as PCRE2 10.43 has it; but
+one without a limit, such as `a+`, is an error.
+
+```tsugi
+let main() {
+  for m in /(?<=\$\d{1,3})\d/.matchAll("$1234 5678") { say(m.text) }
+}
+```
+
+```text
+2
+3
+4
+```
 
 The characters are of Unicode 18.0: what a character is, the properties
 and the folding of case.
@@ -252,6 +282,29 @@ long as both fold alike. A class takes in what folds as one of its own
 (`[a-z]` with `i` has the Kelvin sign too), but not by way of an escape:
 `\d`, `\w`, `\s` and `\p{...}` mean the same with `i` or without it.
 
+With `(?r)` as well, an ASCII character and another never match each
+other: `/(?ir)k/` does not match the Kelvin sign, nor `/(?ir)s/` the long
+`ſ`, nor `/(?ir)ss/` `ß`; `ß` and `ẞ` still match each other. A character
+that is not ASCII and folds to one that is, or to text with one in it,
+folds then by its simple folding if that is not ASCII, and if it is, not
+at all.
+
+```tsugi
+let main() {
+  say(/k/i.test("K"))
+  say(/(?r)k/i.test("K"))
+  say(/(?r)straße/i.test("STRASSE"))
+  say(/(?r)straße/i.test("STRAẞE"))
+}
+```
+
+```text
+true
+false
+false
+true
+```
+
 In bytes mode case is folded for ASCII letters only.
 
 ## Calls
@@ -294,6 +347,8 @@ without `|no` it matches nothing if not. The condition is one of:
 | `R`                          | a call is under way                              |
 | `R1`, `R&name`               | the latest call under way is of that group       |
 | `?=x`, `?!x`, `?<=x`, `?<!x` | that lookahead or lookbehind holds               |
+| `?C1`, `?C"text"` and one of those | the lookaround holds, after a callout, which is made first; see [Callouts](#callouts) |
+| `VERSION>=10.4`, `VERSION=10.43` | the syntax is that of this version of PCRE2 (`=`), or of a later one (`>=`): it is that of 10.43. The part after the `.` is one or two digits, or none |
 | `DEFINE`                     | never: its groups are there only to be called    |
 
 ```tsugi
@@ -433,7 +488,11 @@ no space or punctuation that joins (`\p{L}`, `\p{N}`, `\p{Mn}`, `\p{Pc}`),
 and `\b` is between one of those and another; and `\s` is `\p{Z}`, `\h`
 or `\v`. The POSIX classes are those of PCRE2: `[[:alpha:]]` is `\p{L}`,
 `[[:digit:]]` `\p{Nd}`, `[[:punct:]]` `\p{P}` and the symbols below 256,
-and so on.
+and so on. Inside the pattern, `(?aD)` makes `\d` of ASCII again,
+`(?aS)` `\s`, `(?aW)` `\w` and `\b`, `(?aP)` the POSIX classes, and
+`(?aT)` `[:digit:]` and `[:xdigit:]` alone; `(?a)` is all of them, and
+`(?-aD)` and the others turn them off. Without `(*UCP)` they change
+nothing.
 
 ```tsugi
 let words(re:RegExp, s:String):[String] {
@@ -447,6 +506,7 @@ let main() {
   say(words(/\w+/, s))
   say(words(/(*UCP)\w+/, s))
   say(words(/(*UCP)\d+/, s))
+  say(words(/(*UCP)(?aW)\w+/, s))
   say(words(/(*NOTEMPTY)x*/, "axxb"))
   say(words(/(*CRLF)^\w/m, "a\nb\r\nc"))
 }
@@ -456,6 +516,7 @@ let main() {
 [na, ve]
 [naïve, ２０２６]
 [２０２６]
+[na, ve]
 [xx]
 [a, c]
 ```

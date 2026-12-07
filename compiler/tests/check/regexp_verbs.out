@@ -71,7 +71,7 @@ error: `(*UCP)` takes no number
 error: `(*UTF)` cannot be on in bytes mode
 error: `(*` is not closed
 error: group 1 has two names
-error: a lookbehind must be of a fixed length
+error: a lookbehind must have a limit to its length
 /(*sr:\p{L}+)/ 0:ab 2:α
 /(*sr:\p{L}+)/ 0:漢가
 /(*sr:\p{L}+)/ 0:漢ㄅ
@@ -115,10 +115,10 @@ error: `(*LIMIT_MATCH=` is followed by digits and `)`
 error: `(*LIMIT_MATCH` is not closed
 error: `(*UCP)` takes no number
 error: `(*UTF)` cannot be on in bytes mode
-error: a lookbehind must be of a fixed length
-error: a lookbehind must be of a fixed length
+error: a lookbehind must have a limit to its length
+error: a lookbehind must have a limit to its length
 error: `(` is not closed
 error: `+` follows nothing to repeat
-error: a lookbehind must be of a fixed length
+error: a lookbehind must have a limit to its length
 error: `\p{bidiclass=nope}` is not a property
 error: `\p{bc}` is not a property

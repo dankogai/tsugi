@@ -111,8 +111,8 @@ error: `\` ends the pattern
 error: the group name `n` is used twice
 error: group 2 does not exist
 error: there is no group named `nope`
-error: a lookbehind must be of a fixed length
-error: a lookbehind must be of a fixed length
+error: a lookbehind must have a limit to its length
+error: a lookbehind must have a limit to its length
 error: `(?Q` is not a kind of group
 error: unknown switch `q`
 error: `u` cannot be switched inside a pattern

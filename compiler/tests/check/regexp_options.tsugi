@@ -1,0 +1,68 @@
+// `(?xx)`, `[[:<:]]` and `[[:>:]]`, lookbehinds of more than one length,
+// `(?r)`, the ASCII switches `(?aD)` and the others, `(?(VERSION...)`,
+// `\\C`, and a callout in a condition: the syntax of PCRE2 10.43.
+
+// Every match of `p` in `s`, or why it is not a pattern.
+let all(p:Bytes, sw:Bytes, s:Bytes) {
+  match RegExp(p, sw) {
+    .ok(re) => {
+      let found:[Bytes] = []
+      for m in re.matchAll(s) { found.push(m.index.text() ++ ':' ++ m.text) }
+      say(re.text() ++ ' ' ++ ' '.join(found))
+    }
+    .err(why) => say('error: ' ++ why),
+  }
+}
+let main() {
+  all('(?xx)[a b]+', '', 'a b ab')
+  all('[a b]+', 'xx', 'a b ab')
+  all('(?x)[a b]+', '', 'a b')
+  all('(?xx)[z - a]', '', '')
+  all('(?xx)[a - c]+', '', 'b-')
+  all('(?xx)(?-x)[a b]+', '', 'a b')
+  all('[[:<:]]\\w', '', 'ab cd')
+  all('\\w[[:>:]]', '', 'ab cd')
+  all('(?<=a{1,3})b', '', 'b ab aab aaaab')
+  all('(?<=x|yy+)z', '', 'xz yyz')
+  all('(?<!a{1,3})b', '', 'b ab cb')
+  all('(?<=a+)b', '', '')
+  all('(?<=a{1,256})b', '', '')
+  all('(?<=a{300})b', '', '')
+  all('(?<=(a|bc))d', '', 'ad bcd cd')
+  all('(?<*a{1,2})(a)b', '', 'aab')
+  all('(?<=ab{0,2}|c)d', '', 'ad abd abbd abbbd cd')
+  all('(?<=(?:ab){1,2})c', '', 'abc ababc ac')
+  all('(?(?<=x{1,2})a|b)', '', 'xa b a')
+  all('(?<=\\d{1,3}(?:,\\d{3})*)x', '', '')
+  all('(?(VERSION>=10.4)yes|no)', '', 'yes no')
+  all('(?(VERSION>=10.44)yes|no)', '', 'yes no')
+  all('(?(VERSION=10.43)yes|no)', '', 'yes no')
+  all('(?(VERSION=10)yes|no)', '', 'yes no')
+  all('(?(VERSION>10)yes|no)', '', '')
+  all('(?(VERSION>=10.123)a)', '', '')
+  all('\\C', '', '')
+  all('\\C\\C', 'b', 'ab')
+  all('(?(?C1)(?=a)a|b)', '', 'ab')
+  all('(?(?C1)x)', '', '')
+  all('(?i)k', '', 'k K \xe2\x84\xaa')
+  all('(?ir)k', '', 'k K \xe2\x84\xaa')
+  all('(?ir)\xe2\x84\xaa', '', 'k K \xe2\x84\xaa')
+  all('(?ir)[a-z]+', '', 'kK\xe2\x84\xaa')
+  all('(?i)ss', '', 'ss \xc3\x9f')
+  all('(?ir)ss', '', 'ss \xc3\x9f \xe1\xba\x9e')
+  all('(?ir)\xc3\x9f', '', 'ss \xc3\x9f \xe1\xba\x9e')
+  all('(?i)(s)\\1', '', 's\xc5\xbf')
+  all('(?ir)(s)\\1', '', 's\xc5\xbf sS')
+  all('(*UCP)\\d+', '', '1\xef\xbc\x92')
+  all('(*UCP)(?aD)\\d+', '', '1\xef\xbc\x92')
+  all('(*UCP)(?a)\\w+', '', 'a\xc3\xa9')
+  all('(*UCP)\\w+', '', 'a\xc3\xa9')
+  all('(*UCP)(?aW)\\b.', '', 'a\xc3\xa9 x')
+  all('(*UCP)(?aS)\\s', '', '\xe3\x80\x80 ')
+  all('(*UCP)[[:digit:]]+[[:alpha:]]', '', '1\xef\xbc\x92\xc3\xa9')
+  all('(*UCP)(?aT)[[:digit:]]+[[:alpha:]]', '', '1\xef\xbc\x92\xc3\xa9 1\xc3\xa9')
+  all('(*UCP)(?aP)[[:alpha:]]+', '', 'a\xc3\xa9')
+  all('(*UCP)(?aP)(?-aP)[[:alpha:]]+', '', 'a\xc3\xa9')
+  all('(?i)(?^)a', '', 'A a')
+  all('(?a', '', '')
+}

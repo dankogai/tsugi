@@ -24,34 +24,46 @@ type Node =
   | { k: "zero" } // an assertion or a lookaround
   | { k: "ref" }; // a back reference
 
-// How many units `n` always matches, or -1 if that is not fixed.
-function length(n: Node): number {
+// The fewest and the most units `n` matches, the most -1 if it has no
+// limit, as core.tsugi's `rxSpan` has it.
+function span(n: Node): [number, number] {
   switch (n.k) {
     case "unit":
-      return 1;
+      return [1, 1];
     case "zero":
-      return 0;
+      return [0, 0];
     case "ref":
-      return -1;
+      return [0, -1];
     case "group":
-      return length(n.x);
+      return span(n.x);
     case "seq": {
-      let total = 0;
+      let low = 0;
+      let high = 0;
       for (const x of n.xs) {
-        const k = length(x);
-        if (k < 0) return -1;
-        total += k;
+        const [a, b] = span(x);
+        low += a;
+        high = high < 0 || b < 0 ? -1 : high + b;
       }
-      return total;
+      return [low, high];
     }
     case "alt": {
-      const k = length(n.xs[0]);
-      return n.xs.every((x) => length(x) === k) ? k : -1;
+      let [low, high] = span(n.xs[0]);
+      for (const x of n.xs) {
+        const [a, b] = span(x);
+        if (a < low) low = a;
+        if (b < 0 || high < 0) high = -1;
+        else if (b > high) high = b;
+      }
+      return [low, high];
     }
     case "repeat": {
-      const k = length(n.x);
-      if (k <= 0) return k;
-      return n.low !== n.high ? -1 : k * n.low;
+      const [a, b] = span(n.x);
+      const most = b === 0 || n.high === 0
+        ? 0
+        : b < 0 || n.high < 0
+        ? -1
+        : b * n.high;
+      return [a * n.low, most];
     }
   }
 }
@@ -200,11 +212,14 @@ export function checkRegExp(
   source: string,
   switches: string,
 ): string | undefined {
-  const sw = { i: false, m: false, s: false, x: false, n: false };
+  const sw = { i: false, m: false, s: false, x: false, xx: false, n: false };
   let bytesMode = false;
   let unicode = false;
   for (const s of switches) {
-    if (s === "i" || s === "m" || s === "s" || s === "x" || s === "n") {
+    if (s === "x") {
+      sw.xx = sw.x;
+      sw.x = true;
+    } else if (s === "i" || s === "m" || s === "s" || s === "n") {
       sw[s] = true;
     } else if (s === "b") bytesMode = true;
     else if (s === "u") unicode = true;
@@ -459,6 +474,10 @@ export function checkRegExp(
       return c;
     }
     if (c === 78 || c === 88) return { k: "unit" };
+    if (c === 67) {
+      if (!bytesMode) failed("`\\C` is only for bytes mode");
+      return { k: "unit" };
+    }
     if (c === 82) {
       return bytesMode
         ? {
@@ -539,10 +558,16 @@ export function checkRegExp(
     return c;
   };
 
+  // In `(?xx)`, spaces and tabs in a class are passed over.
+  const skipInClass = () => {
+    while (flags.xx && more() && (cps[i] === 32 || cps[i] === 9)) i++;
+  };
+
   const klass = (): Node => {
     eat(94);
     let first = true;
     while (true) {
+      skipInClass();
       if (!more()) {
         failed("`[` is not closed");
         return { k: "seq", xs: [] };
@@ -584,8 +609,10 @@ export function checkRegExp(
         lo = c;
         i++;
       }
+      skipInClass();
       if (peek(0) === 45 && peek(1) >= 0 && peek(1) !== 93) {
         i++;
+        skipInClass();
         let hi = -1;
         const d = cps[i];
         if (d === 92) {
@@ -683,6 +710,17 @@ export function checkRegExp(
   const condition = (): Node | undefined => {
     const c = peek(0);
     const d = peek(1);
+    if (c === 63 && d === 67) {
+      i += 2;
+      callout();
+      if (error !== undefined) return undefined;
+      if (peek(0) !== 40 || peek(1) !== 63) {
+        failed("a callout in a condition is followed by an assertion");
+        return undefined;
+      }
+      i++;
+      return condition();
+    }
     if (c === 63) {
       const e = peek(2);
       if (d === 61 || d === 33) {
@@ -714,6 +752,32 @@ export function checkRegExp(
       else if (isDigit(d)) {
         if (groupNumber(41) < 0) return undefined;
       } else i++;
+    } else if (
+      i + 7 <= cps.length && text(i, i + 7) === "VERSION" &&
+      (peek(7) === 61 || peek(7) === 62)
+    ) {
+      i += 7;
+      eat(62);
+      if (!eat(61)) {
+        failed("`(?(VERSION` is followed by `=` or `>=`");
+        return undefined;
+      }
+      const [, j] = number(i);
+      let k = j;
+      if (j > i && k < cps.length && cps[k] === 46) {
+        const [, l] = number(k + 1);
+        if (l === k + 1 || l > k + 3) {
+          failed("a version has one or two digits after its `.`");
+          return undefined;
+        }
+        k = l;
+      }
+      if (j === i || k >= cps.length || cps[k] !== 41) {
+        failed("`(?(VERSION` has a version such as `10.43`, and then `)`");
+        return undefined;
+      }
+      i = k + 1;
+      return branches();
     } else if (i + 7 <= cps.length && text(i, i + 7) === "DEFINE)") {
       i += 7;
       const alts = choices();
@@ -848,7 +912,11 @@ export function checkRegExp(
   const behind = (n: Node): Node => {
     const alts = n.k === "alt" ? n.xs : [n];
     for (const a of alts) {
-      if (length(a) < 0) failed("a lookbehind must be of a fixed length");
+      const [low, high] = span(a);
+      if (high < 0) failed("a lookbehind must have a limit to its length");
+      else if (low !== high && high > 255) {
+        failed("a lookbehind of more than one length is at most 255 long");
+      }
     }
     return { k: "zero" };
   };
@@ -947,9 +1015,22 @@ export function checkRegExp(
         on = false;
       } else if (s === "^" && i === start) {
         caret = true;
-        for (const f of ["i", "m", "s", "x", "n"] as const) set[f] = false;
+        for (const f of ["i", "m", "s", "x", "xx", "n"] as const) {
+          set[f] = false;
+        }
       } else if (s === "J") dups = on;
-      else if (s === "i" || s === "m" || s === "s" || s === "x" || s === "n") {
+      else if (s === "r") {
+        // `(?r)` changes how case folds, not how the pattern reads.
+      } else if (s === "a") {
+        if (i + 1 < cps.length && "DSWPT".includes(show(cps[i + 1]))) i++;
+      } else if (s === "x") {
+        set.x = on;
+        if (!on) set.xx = false;
+        else if (peek(1) === 120) {
+          set.xx = true;
+          i++;
+        }
+      } else if (s === "i" || s === "m" || s === "s" || s === "n") {
         set[s] = on;
       } else if (s === "b" || s === "u") {
         failed("`" + s + "` cannot be switched inside a pattern");
@@ -1074,6 +1155,16 @@ export function checkRegExp(
           items.push(e);
           canRepeat = repeatable(e);
         }
+        continue;
+      }
+      if (
+        c === 91 && i + 7 <= cps.length &&
+        (text(i, i + 7) === "[[:<:]]" || text(i, i + 7) === "[[:>:]]")
+      ) {
+        flush();
+        i += 7;
+        items.push({ k: "zero" });
+        canRepeat = false;
         continue;
       }
       if (c === 40 || c === 91 || c === 46 || c === 94 || c === 36) {

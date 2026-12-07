@@ -441,14 +441,15 @@ and runs every golden test in `stage0/tests`.
   time. They match `String` or `Bytes`, a character at a time (`.` is a
   whole grapheme) or, with `/.../b`, a byte at a time; lazy and possessive
   repeats, atomic and named groups, back references, lookahead and
-  lookbehind, Unicode properties (`\p{Greek}`, `\p{bc=AL}`,
+  lookbehind (of more than one length too), Unicode properties (`\p{Greek}`, `\p{bc=AL}`,
   `\p{lb=ID}`, `\p{ea=W}`, `\p{InHiragana}`, `\p{age=6.1}`), full case
   folding, calls of groups and recursion (`(?R)`, `(?1)`), conditions
   (`(?(1)...)`, `(?(DEFINE)...)`), branch reset (`(?|...)`), names shared
   by groups (`(?J)`), the verbs (`(*COMMIT)`, `(*SKIP)`, `(*THEN)`, ...),
   script runs (`(*sr:...)`), callouts (`(?C1)`) to a function of the
-  program's, settings such as `(*UCP)` and `(*LIMIT_MATCH=n)`, and a limit
-  on backtracking; `test`, `exec`, `matchAll`, `replace`, `replaceAll`,
+  program's, settings such as `(*UCP)` and `(*LIMIT_MATCH=n)`, the
+  switches of PCRE2 10.43 (`(?xx)`, `(?r)`, `(?aD)`, ...), and a limit on
+  backtracking; `test`, `exec`, `matchAll`, `replace`, `replaceAll`,
   `split` and `callout`
 - arithmetic, comparison and short-circuit boolean operators
 - `say(x)` for anything with `Printable`; `Bytes` are written out as they are
@@ -461,8 +462,9 @@ and runs every golden test in `stage0/tests`.
 - `array(n, f)` and `bytes(xs)` as functions of their types
 - properties with a getter and a setter; `x.count` is built in
 - more of ranges: ends that are not integers
-- more of `RegExp`: a callout in a condition, and more of Unicode's
-  properties, such as `Hangul_Syllable_Type`
+- more of `RegExp`: the syntax PCRE2 added after 10.43 (`(*scs:...)`,
+  `(?[...])`), and more of Unicode's properties, such as
+  `Hangul_Syllable_Type`
 - a local `var` inside a function value: closures capture by value, so a
   `var` has to be copied into a `let` before a closure can use it (a
   top-level `var` has no such limit)

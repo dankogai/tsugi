@@ -1,5 +1,5 @@
-// Properties with values, and a callout, on `String`s and in literals that
-// are not ASCII.
+// Properties with values, a callout, `(?r)` and lookbehinds of more than
+// one length, on `String`s and in literals that are not ASCII.
 let main() {
   let s = "日本語のｶﾅと English, 한국어."
   for m in /\p{ea=W}+/.matchAll(s) { say(m.text) }
@@ -20,4 +20,13 @@ let main() {
   })
   for m in re.matchAll(s) { say(m.named['w'] ?? "") }
   say(places)
+  // `(?r)`, and a lookbehind of characters, not code points.
+  say(/(?ir)straße/.test("STRASSE"))
+  say(/(?ir)straße/.test("STRAẞE"))
+  say(/(?i)K/.test("k"))
+  say(/(?ir)K/.test("k"))
+  for m in /(?<=[가-힣]{1,2})\d/.matchAll("가1 가나2 x3 éé4") {
+    say(m.text)
+  }
+  for m in /(?<=é{2})\d/.matchAll("éé4") { say(m.text) }
 }

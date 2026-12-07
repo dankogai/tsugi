@@ -319,6 +319,70 @@ function propertyText(): string {
   return numbers(out);
 }
 
+// ---- Bidi_Class ----
+//
+// From UnicodeData.txt, field 4. Unassigned code points take the defaults
+// that DerivedBidiClass.txt gives them: R or AL in blocks kept for scripts
+// written from right to left, ET in Currency Symbols, BN where they are
+// Default_Ignorable_Code_Point or Noncharacter_Code_Point, and L elsewhere.
+
+const bidiNames = aliases.filter((f) => f[0] == "bc").map((f) => f.slice(1));
+const bidiIndex = new Map<string, number>();
+bidiNames.forEach((names, k) => bidiIndex.set(names[0], k));
+const BIDI_DEFAULTS: [number, number, string][] = [
+  [0x0590, 0x05ff, "R"],
+  [0x0600, 0x07bf, "AL"],
+  [0x07c0, 0x085f, "R"],
+  [0x0860, 0x08ff, "AL"],
+  [0x20a0, 0x20cf, "ET"],
+  [0xfb1d, 0xfb4f, "R"],
+  [0xfb50, 0xfdcf, "AL"],
+  [0xfdf0, 0xfdff, "AL"],
+  [0xfe70, 0xfeff, "AL"],
+  [0x10800, 0x10cff, "R"],
+  [0x10d00, 0x10d3f, "AL"],
+  [0x10d40, 0x10ebf, "R"],
+  [0x10ec0, 0x10eff, "AL"],
+  [0x10f00, 0x10f2f, "R"],
+  [0x10f30, 0x10f6f, "AL"],
+  [0x10f70, 0x10fff, "R"],
+  [0x1e800, 0x1ec6f, "R"],
+  [0x1ec70, 0x1ecbf, "AL"],
+  [0x1ecc0, 0x1ecff, "R"],
+  [0x1ed00, 0x1ed4f, "AL"],
+  [0x1ed50, 0x1edff, "R"],
+  [0x1ee00, 0x1eeff, "AL"],
+  [0x1ef00, 0x1efff, "R"],
+];
+// The class of each code point that is not L.
+const bidi = new Map<number, number>();
+{
+  for (const [a, b, v] of BIDI_DEFAULTS) {
+    for (let c = a; c <= b; c++) bidi.set(c, bidiIndex.get(v)!);
+  }
+  const bn = bidiIndex.get("BN")!;
+  for (
+    const name of ["Default_Ignorable_Code_Point", "Noncharacter_Code_Point"]
+  ) {
+    for (const c of binary.get(name)!) bidi.set(c, bn);
+  }
+  let first = -1;
+  for (const f of rows("UnicodeData.txt")) {
+    const cp = parseInt(f[0], 16);
+    if (f[1].endsWith(", First>")) {
+      first = cp;
+      continue;
+    }
+    const k = bidiIndex.get(f[4]);
+    if (k === undefined) throw new Error(`Bidi_Class ${f[4]}`);
+    const from = f[1].endsWith(", Last>") ? first : cp;
+    for (let c = from; c <= cp; c++) {
+      if (f[4] == "L") bidi.delete(c);
+      else bidi.set(c, k);
+    }
+  }
+}
+
 // ---- Case folding ----
 //
 // The simple folding, C and S, as runs: where a run begins after the
@@ -395,10 +459,12 @@ const tables = [
   ``,
   `// The general categories, two letters each, in the order the table`,
   `// numbers them, and the groups of them; then the scripts, and the binary`,
-  `// properties, in the order of their tables.`,
+  `// properties, in the order of their tables, and the values of`,
+  `// Bidi_Class.`,
   literal("rxCategoryNames", names(categoryNames)),
   literal("rxScriptNames", names(scriptNames)),
   literal("rxPropertyNames", names(properties)),
+  literal("rxBidiNames", names(bidiNames)),
   ``,
   `// The general category of each code point that is not unassigned: runs`,
   `// of where each begins after the last, how many more, and the category.`,
@@ -421,6 +487,9 @@ const tables = [
   `// Each binary property: how many runs it has, then the runs, without`,
   `// values.`,
   literal("rxPropertyTable", propertyText()),
+  ``,
+  `// The Bidi_Class of each code point that is not L, as runs.`,
+  literal("rxBidiTable", numbers(encodeRuns(runsOf(bidi), true))),
   ``,
   `// Simple case folding: runs, each where it begins after the last, how`,
   `// many more, how far apart, and by how much each folds, as \`rxSigned\``,
@@ -454,6 +523,7 @@ const tsNames = [
   `const CATEGORIES = ${JSON.stringify(names(categoryNames))};`,
   `const SCRIPTS = ${JSON.stringify(names(scriptNames))};`,
   `const PROPERTIES = ${JSON.stringify(names(properties))};`,
+  `const BIDI = ${JSON.stringify(names(bidiNames))};`,
 ].join("\n");
 ts = ts.replace(
   /(\/\/ ---- Unicode names ----\n)[\s\S]*?(\/\/ ---- end of Unicode names ----)/,
@@ -464,5 +534,6 @@ Deno.writeTextFileSync(tsPath, ts);
 console.log(
   `Unicode ${version}: ${runsOf(graphemes).length} grapheme runs, ` +
     `${runsOf(category).length} category runs, ` +
-    `${runsOf(script).length} script runs, ${properties.length} properties`,
+    `${runsOf(script).length} script runs, ${runsOf(bidi).length} ` +
+    `Bidi_Class runs, ${properties.length} properties`,
 );

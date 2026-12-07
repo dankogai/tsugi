@@ -11,6 +11,8 @@ const SCRIPTS =
   "Adlm=Adlam Aghb=Caucasian_Albanian Ahom=Ahom Arab=Arabic Armi=Imperial_Aramaic Armn=Armenian Avst=Avestan Bali=Balinese Bamu=Bamum Bass=Bassa_Vah Batk=Batak Beng=Bengali Berf=Beria_Erfe Bhks=Bhaiksuki Bopo=Bopomofo Brah=Brahmi Brai=Braille Bugi=Buginese Buhd=Buhid Cakm=Chakma Cans=Canadian_Aboriginal Cari=Carian Cham=Cham Cher=Cherokee Chrs=Chorasmian Copt=Coptic=Qaac Cpmn=Cypro_Minoan Cprt=Cypriot Cyrl=Cyrillic Deva=Devanagari Diak=Dives_Akuru Dogr=Dogra Dsrt=Deseret Dupl=Duployan Egyp=Egyptian_Hieroglyphs Elba=Elbasan Elym=Elymaic Ethi=Ethiopic Gara=Garay Geor=Georgian Glag=Glagolitic Gong=Gunjala_Gondi Gonm=Masaram_Gondi Goth=Gothic Gran=Grantha Grek=Greek Gujr=Gujarati Gukh=Gurung_Khema Guru=Gurmukhi Hang=Hangul Hani=Han Hano=Hanunoo Hatr=Hatran Hebr=Hebrew Hira=Hiragana Hluw=Anatolian_Hieroglyphs Hmng=Pahawh_Hmong Hmnp=Nyiakeng_Puachue_Hmong Hrkt=Katakana_Or_Hiragana Hung=Old_Hungarian Ital=Old_Italic Java=Javanese Jurc=Jurchen Kali=Kayah_Li Kana=Katakana Kawi=Kawi Khar=Kharoshthi Khmr=Khmer Khoj=Khojki Kits=Khitan_Small_Script Knda=Kannada Krai=Kirat_Rai Kthi=Kaithi Lana=Tai_Tham Laoo=Lao Latn=Latin Lepc=Lepcha Limb=Limbu Lina=Linear_A Linb=Linear_B Lisu=Lisu Lyci=Lycian Lydi=Lydian Mahj=Mahajani Maka=Makasar Mand=Mandaic Mani=Manichaean Marc=Marchen Medf=Medefaidrin Mend=Mende_Kikakui Merc=Meroitic_Cursive Mero=Meroitic_Hieroglyphs Mlym=Malayalam Modi=Modi Mong=Mongolian Mroo=Mro Mtei=Meetei_Mayek Mult=Multani Mymr=Myanmar Nagm=Nag_Mundari Nand=Nandinagari Narb=Old_North_Arabian Nbat=Nabataean Newa=Newa Nkoo=Nko Nshu=Nushu Ogam=Ogham Olck=Ol_Chiki Onao=Ol_Onal Orkh=Old_Turkic Orya=Oriya Osge=Osage Osma=Osmanya Ougr=Old_Uyghur Palm=Palmyrene Pauc=Pau_Cin_Hau Pcun=Proto_Cuneiform Perm=Old_Permic Phag=Phags_Pa Phli=Inscriptional_Pahlavi Phlp=Psalter_Pahlavi Phnx=Phoenician Plrd=Miao Prti=Inscriptional_Parthian Rjng=Rejang Rohg=Hanifi_Rohingya Runr=Runic Samr=Samaritan Sarb=Old_South_Arabian Saur=Saurashtra Seal=Seal Sgnw=SignWriting Shaw=Shavian Shrd=Sharada Sidd=Siddham Sidt=Sidetic Sind=Khudawadi Sinh=Sinhala Sogd=Sogdian Sogo=Old_Sogdian Sora=Sora_Sompeng Soyo=Soyombo Sund=Sundanese Sunu=Sunuwar Sylo=Syloti_Nagri Syrc=Syriac Tagb=Tagbanwa Takr=Takri Tale=Tai_Le Talu=New_Tai_Lue Taml=Tamil Tang=Tangut Tavt=Tai_Viet Tayo=Tai_Yo Telu=Telugu Tfng=Tifinagh Tglg=Tagalog Thaa=Thaana Thai=Thai Tibt=Tibetan Tirh=Tirhuta Tnsa=Tangsa Todr=Todhri Tols=Tolong_Siki Toto=Toto Tutg=Tulu_Tigalari Ugar=Ugaritic Vaii=Vai Vith=Vithkuqi Wara=Warang_Citi Wcho=Wancho Xpeo=Old_Persian Xsux=Cuneiform Yezi=Yezidi Yiii=Yi Zanb=Zanabazar_Square Zinh=Inherited=Qaai Zyyy=Common Zzzz=Unknown";
 const PROPERTIES =
   "AHex=ASCII_Hex_Digit Alpha=Alphabetic Bidi_C=Bidi_Control Bidi_M=Bidi_Mirrored CI=Case_Ignorable Cased CWCF=Changes_When_Casefolded CWCM=Changes_When_Casemapped CWL=Changes_When_Lowercased CWKCF=Changes_When_NFKC_Casefolded CWT=Changes_When_Titlecased CWU=Changes_When_Uppercased Dash DI=Default_Ignorable_Code_Point Dep=Deprecated Dia=Diacritic Emoji EComp=Emoji_Component EMod=Emoji_Modifier EBase=Emoji_Modifier_Base EPres=Emoji_Presentation XO_NFC=Expands_On_NFC XO_NFD=Expands_On_NFD XO_NFKC=Expands_On_NFKC XO_NFKD=Expands_On_NFKD ExtPict=Extended_Pictographic Ext=Extender Comp_Ex=Full_Composition_Exclusion Gr_Base=Grapheme_Base Gr_Ext=Grapheme_Extend Gr_Link=Grapheme_Link Hex=Hex_Digit Hyphen IDSB=IDS_Binary_Operator IDST=IDS_Trinary_Operator IDSU=IDS_Unary_Operator ID_Compat_Math_Continue ID_Compat_Math_Start IDC=ID_Continue IDS=ID_Start Ideo=Ideographic Join_C=Join_Control LOE=Logical_Order_Exception Lower=Lowercase Math MCM=Modifier_Combining_Mark NChar=Noncharacter_Code_Point Pat_Syn=Pattern_Syntax Pat_WS=Pattern_White_Space PCM=Prepended_Concatenation_Mark QMark=Quotation_Mark Radical RI=Regional_Indicator STerm=Sentence_Terminal SD=Soft_Dotted Term=Terminal_Punctuation UIdeo=Unified_Ideograph Upper=Uppercase VS=Variation_Selector WSpace=White_Space XIDC=XID_Continue XIDS=XID_Start";
+const BIDI =
+  "AL=Arabic_Letter AN=Arabic_Number B=Paragraph_Separator BN=Boundary_Neutral CS=Common_Separator EN=European_Number ES=European_Separator ET=European_Terminator FSI=First_Strong_Isolate L=Left_To_Right LRE=Left_To_Right_Embedding LRI=Left_To_Right_Isolate LRO=Left_To_Right_Override NSM=Nonspacing_Mark ON=Other_Neutral PDF=Pop_Directional_Format PDI=Pop_Directional_Isolate R=Right_To_Left RLE=Right_To_Left_Embedding RLI=Right_To_Left_Isolate RLO=Right_To_Left_Override S=Segment_Separator WS=White_Space";
 // ---- end of Unicode names ----
 
 type Node =
@@ -104,6 +106,7 @@ function isProperty(name: string): boolean {
       key === "sc" || key === "script" || key === "scx" ||
       key === "scriptextensions"
     ) return named(SCRIPTS, value);
+    if (key === "bc" || key === "bidiclass") return named(BIDI, value);
     return false;
   }
   const v = loose(name);
@@ -112,6 +115,65 @@ function isProperty(name: string): boolean {
   ) ||
     named(CATEGORIES, name) || named(PROPERTIES, name) || named(SCRIPTS, name);
 }
+
+// The groups that `(*name:...)` makes, as core.tsugi's `rxAssertionNames`
+// has them, two names each.
+const ASSERTIONS = [
+  "pla",
+  "positive_lookahead",
+  "nla",
+  "negative_lookahead",
+  "plb",
+  "positive_lookbehind",
+  "nlb",
+  "negative_lookbehind",
+  "atomic",
+  "atomic",
+  "sr",
+  "script_run",
+  "asr",
+  "atomic_script_run",
+  "napla",
+  "non_atomic_positive_lookahead",
+  "naplb",
+  "non_atomic_positive_lookbehind",
+];
+
+// The settings at the start of a pattern, as `rxIsSetting` has them.
+const SETTINGS = [
+  "LF",
+  "CR",
+  "CRLF",
+  "ANYCRLF",
+  "ANY",
+  "NUL",
+  "UTF",
+  "UCP",
+  "NOTEMPTY",
+  "NOTEMPTY_ATSTART",
+  "NO_AUTO_POSSESS",
+  "NO_DOTSTAR_ANCHOR",
+  "NO_JIT",
+  "NO_START_OPT",
+  "LIMIT_MATCH",
+  "LIMIT_DEPTH",
+  "LIMIT_HEAP",
+  "LIMIT_RECURSION",
+  "BSR_ANYCRLF",
+  "BSR_UNICODE",
+];
+
+const VERBS = [
+  "FAIL",
+  "F",
+  "ACCEPT",
+  "COMMIT",
+  "PRUNE",
+  "SKIP",
+  "THEN",
+  "MARK",
+  "",
+];
 
 // Why `source` with `switches` is not a pattern, or undefined if it is.
 export function checkRegExp(
@@ -135,7 +197,7 @@ export function checkRegExp(
   let i = 0;
   let error: string | undefined;
   let groups = 0;
-  const names = new Set<string>();
+  const names = new Map<string, number>();
   const refs: number[] = [];
   const namedRefs: string[] = [];
   let flags = { ...sw };
@@ -322,6 +384,25 @@ export function checkRegExp(
       return (x >= 97 && x <= 122 ? x - 32 : x) ^ 64;
     }
     if (c === 48) return octalFrom(0, 2);
+    if (c === 78 && peek(0) === 123 && peek(1) === 85 && peek(2) === 43) {
+      i += 3;
+      const start = i;
+      let n = 0;
+      while (more() && isHex(cps[i])) {
+        if (n <= 0x10ffff) n = n * 16 + parseInt(show(cps[i]), 16);
+        i++;
+      }
+      if (i === start || !eat(125)) {
+        failed("`\\N{U+` is followed by hex digits and `}`");
+        return 0;
+      }
+      if (bytesMode) {
+        failed("`\\N{U+...}` is not for bytes mode");
+        return 0;
+      }
+      codePoint(n);
+      return n;
+    }
     if (c === 112 || c === 80) {
       let n = "";
       if (eat(123)) {
@@ -513,10 +594,20 @@ export function checkRegExp(
   const repeatable = (n: Node) =>
     n.k !== "zero" && !(n.k === "seq" && n.xs.length === 0);
 
-  const choices = (): Node[] => {
+  // In `(?|...)`, `reset` is the number of the last group before it, and
+  // each choice numbers its groups from there.
+  const choices = (reset = -1): Node[] => {
     const was = { ...flags };
     const alts = [sequence()];
-    while (eat(124)) alts.push(sequence());
+    let most = groups;
+    while (eat(124)) {
+      if (reset >= 0) {
+        most = Math.max(most, groups);
+        groups = reset;
+      }
+      alts.push(sequence());
+    }
+    groups = Math.max(groups, most);
     flags = was;
     if (!eat(41)) failed("`(` is not closed");
     return alts;
@@ -582,7 +673,6 @@ export function checkRegExp(
         i += 3;
         const b = body();
         behind(b);
-        behind(b);
         return branches();
       }
       failed("`(?(?` is followed by `=`, `!`, `<=` or `<!`");
@@ -621,13 +711,116 @@ export function checkRegExp(
   const named = (close: number): Node => {
     const n = name(close);
     if (error !== undefined) return { k: "seq", xs: [] };
-    if (names.has(n)) {
+    const g = groups + 1;
+    const m = names.get(n);
+    if (m !== undefined && m !== g) {
       failed("the group name `" + n + "` is used twice");
       return { k: "seq", xs: [] };
     }
-    groups++;
-    names.add(n);
+    for (const [other, k] of names) {
+      if (other !== n && k === g) {
+        failed("group " + g + " has two names");
+        return { k: "seq", xs: [] };
+      }
+    }
+    groups = g;
+    names.set(n, g);
     return { k: "group", x: body() };
+  };
+
+  // A verb or a group that begins with `(*`, which is passed.
+  const verb = (): Node | undefined => {
+    const start = i;
+    while (more() && cps[i] !== 41 && cps[i] !== 58) i++;
+    if (!more()) {
+      failed("`(*` is not closed");
+      return undefined;
+    }
+    const n = text(start, i);
+    let arg = "";
+    if (eat(58)) {
+      const k = ASSERTIONS.indexOf(n);
+      if (k >= 0) {
+        const b = body();
+        const kind = Math.floor(k / 2);
+        if (kind === 2 || kind === 3 || kind === 8) return behind(b);
+        if (kind === 4 || kind === 5 || kind === 6) return { k: "group", x: b };
+        return { k: "zero" };
+      }
+      const from = i;
+      while (more() && cps[i] !== 41) i++;
+      if (!more()) {
+        failed("`(*` is not closed");
+        return undefined;
+      }
+      arg = text(from, i);
+      if (arg === "") {
+        failed("the name after `(*" + n + ":` is empty");
+        return undefined;
+      }
+      if (n !== "" && n.charCodeAt(0) >= 97) {
+        failed("`(*" + n + ":` is not a kind of group");
+        return undefined;
+      }
+    }
+    i++;
+    if (!VERBS.includes(n)) {
+      const written = "`(*" + n + ")`";
+      failed(
+        written +
+          (SETTINGS.includes(n)
+            ? " goes at the start of the pattern"
+            : " is not a verb"),
+      );
+      return undefined;
+    }
+    if ((n === "MARK" || n === "") && arg === "") {
+      failed("`(*MARK)` needs a name: `(*MARK:name)`");
+      return undefined;
+    }
+    return { k: "zero" };
+  };
+
+  // The settings at the start of a pattern, such as (*UCP).
+  const settings = () => {
+    while (peek(0) === 40 && peek(1) === 42) {
+      let j = i + 2;
+      while (
+        j < cps.length && ((cps[j] >= 65 && cps[j] <= 90) || cps[j] === 95)
+      ) {
+        j++;
+      }
+      const n = text(i + 2, j);
+      if (!SETTINGS.includes(n)) return;
+      let value = -1;
+      if (j < cps.length && cps[j] === 61) {
+        const [v, k] = number(j + 1);
+        if (k === j + 1) {
+          failed("`(*" + n + "=` is followed by digits and `)`");
+          return;
+        }
+        value = v;
+        j = k;
+      }
+      if (j >= cps.length || cps[j] !== 41) {
+        failed("`(*" + n + "` is not closed");
+        return;
+      }
+      i = j + 1;
+      const limits = n.length > 6 && n.startsWith("LIMIT_");
+      if (limits && value < 0) {
+        failed("`(*" + n + ")` needs a number: `(*" + n + "=n)`");
+        return;
+      }
+      if (!limits && value >= 0) {
+        failed("`(*" + n + ")` takes no number");
+        return;
+      }
+      if (n === "UTF" && bytesMode) {
+        failed("`(*UTF)` cannot be on in bytes mode");
+        return;
+      }
+    }
   };
 
   const behind = (n: Node): Node => {
@@ -639,10 +832,7 @@ export function checkRegExp(
   };
 
   const group = (): Node | undefined => {
-    if (peek(0) === 42) {
-      failed("`(*` is not supported yet");
-      return undefined;
-    }
+    if (eat(42)) return verb();
     if (!eat(63)) {
       if (flags.n) return body();
       groups++;
@@ -667,6 +857,15 @@ export function checkRegExp(
       i += 2;
       return behind(body());
     }
+    if (c === 42) {
+      i++;
+      body();
+      return { k: "zero" };
+    }
+    if (c === 60 && d === 42) {
+      i += 2;
+      return behind(body());
+    }
     if (c === 60 || c === 39) {
       i++;
       return named(c === 60 ? 62 : 39);
@@ -686,8 +885,9 @@ export function checkRegExp(
       return undefined;
     }
     if (c === 124) {
-      failed("`(?|` is not supported yet");
-      return undefined;
+      i++;
+      const alts = choices(groups);
+      return alts.length === 1 ? alts[0] : { k: "alt", xs: alts };
     }
     if (c === 82 && d === 41) {
       i += 2;
@@ -827,6 +1027,7 @@ export function checkRegExp(
     return alts.length === 1 ? alts[0] : { k: "alt", xs: alts };
   }
 
+  settings();
   alternation();
   if (more()) failed("`)` closes nothing");
   for (const n of refs) {

@@ -91,7 +91,8 @@ true
 `b` and `u` cannot both be on, and any other letter is an error. There is
 no `g`: `matchAll` and `replaceAll` are how to ask for every match.
 Inside a pattern `(?i)`, `(?-i)` and `(?i:...)` switch `i`, `m`, `s`, `x`
-and `n` for what follows, or for the group.
+and `n` for what follows, or for the group. A pattern may also begin with
+settings in PCRE's way, such as `(*UCP)`: see [Settings](#settings).
 
 ## Characters and bytes
 
@@ -134,16 +135,17 @@ true
 | -------------------------- | --------------------------------------------------------- |
 | `a` `\.` `\x41` `\x{e9}` `\o{101}` `\101` `\cI` | that character                       |
 | `\t` `\n` `\r` `\f` `\e` `\a` | tab, line feed, return, form feed, escape and bell |
+| `\N{U+e9}`                 | the character of that number, in Unicode mode             |
 | `\Q...\E`                  | the text between, every character as itself               |
 | `.`                        | any one unit but a line end, unless `s` is on             |
 | `\X`                       | any one unit                                              |
 | `\N`                       | any one unit but a line end                               |
-| `\R`                       | a line end: `\r\n`, `\n`, `\r`, and the other Unicode ones |
+| `\R`                       | a line end: `\r\n`, `\n`, `\r`, and the other Unicode ones; see [Settings](#settings) |
 | `[abc]` `[^abc]` `[a-z]`   | one of these, none of these, one in this range            |
-| `\d` `\w` `\s`             | an ASCII digit, word character (`[A-Za-z0-9_]`) or white space; `\p` is for the others |
+| `\d` `\w` `\s`             | an ASCII digit, word character (`[A-Za-z0-9_]`) or white space; of Unicode with `(*UCP)`, and `\p` is for the others |
 | `\D` `\W` `\S`             | any other                                                 |
 | `\h` `\v` `\H` `\V`        | horizontal or vertical white space of Unicode, or not     |
-| `[[:alpha:]]` `[[:^digit:]]` | a POSIX class, of ASCII: `alnum` `alpha` `ascii` `blank` `cntrl` `digit` `graph` `lower` `print` `punct` `space` `upper` `word` `xdigit` |
+| `[[:alpha:]]` `[[:^digit:]]` | a POSIX class, of ASCII, or of Unicode with `(*UCP)`: `alnum` `alpha` `ascii` `blank` `cntrl` `digit` `graph` `lower` `print` `punct` `space` `upper` `word` `xdigit` |
 | `xy` `x\|y`                | `x` then `y`; `x` or else `y`                             |
 | `x*` `x+` `x?` `x{n}` `x{n,}` `x{n,m}` `x{,m}` | repeats, as many as can be; a count is at most 65535 |
 | `x*?` `x+?` ... `x{n,m}?`  | as few as can be                                          |
@@ -152,10 +154,14 @@ true
 | `(?<name>x)` `(?'name'x)` `(?P<name>x)` | a group, captured with a name               |
 | `(?:x)`                    | a group, not captured                                     |
 | `(?>x)`                    | an atomic group: once matched, never tried another way    |
+| `(?\|x\|y)`                | a group whose choices number their groups alike; see [Branch reset](#branch-reset) |
 | `\1` `\g1` `\g{1}` `\g{-1}` | what group 1, or the last group before, matched          |
 | `\k<name>` `\k'name'` `\k{name}` `\g{name}` `(?P=name)` | what the named group matched |
 | `(?=x)` `(?!x)`            | `x` follows, or does not                                  |
 | `(?<=x)` `(?<!x)`          | `x` comes before, or does not; `x` must be of a fixed length, each of its choices |
+| `(*pla:x)` `(*nla:x)` `(*plb:x)` `(*nlb:x)` `(*atomic:x)` | `(?=x)`, `(?!x)`, `(?<=x)`, `(?<!x)` and `(?>x)`, by PCRE's other names; the long names, such as `(*positive_lookahead:x)`, too |
+| `(?*x)` `(?<*x)` `(*napla:x)` `(*naplb:x)` | a lookahead or lookbehind that can be backtracked into, to try another way of matching `x` |
+| `(*sr:x)` `(*asr:x)`       | `x`, if what it matches is of one script; see [Script runs](#script-runs) |
 | `\p{name}` `\pL` `\P{name}` `\p{^name}` | a unit whose first code point has the property, or not; see [Properties](#properties) |
 | `(?R)` `(?1)` `(?+1)` `(?-1)` `(?&name)` `(?P>name)` `\g<1>` `\g<name>` | what the whole pattern or a group would match, matched again here; see [Calls](#calls) |
 | `(?(1)x\|y)` `(?(<name>)x\|y)` `(?(R)x\|y)` `(?(?=z)x\|y)` `(?(DEFINE)x)` | `x` if a condition holds, else `y`; see [Conditions](#conditions) |
@@ -164,11 +170,13 @@ true
 | `\b` `\B`                  | between a `\w` and a `\W` (or the ends), or not           |
 | `\G`                       | where the search began                                    |
 | `\K`                       | the match starts here, what came before still being needed |
+| `(*FAIL)` `(*ACCEPT)` `(*COMMIT)` `(*PRUNE)` `(*SKIP)` `(*THEN)` `(*MARK:name)` | verbs, which steer the backtracking; see [Verbs](#verbs) |
 | `(?#...)`                  | a comment                                                 |
 
-Not yet: `(?|...)`, verbs such as `(*FAIL)`, and properties that are not
-listed below, such as `Bidi_Class`. Each is an error that says so, so a
-pattern that uses one will not quietly match something else.
+Not yet: names used by more than one group (`(?J)`), callouts (`(?C1)`),
+`(?^)`, and properties that are not listed below, such as `Line_Break`.
+Each is an error that says so, so a pattern that uses one will not
+quietly match something else.
 
 The characters are of Unicode 18.0: what a character is, the properties
 and the folding of case.
@@ -188,9 +196,10 @@ case, spaces, `_` and `-`, so `\p{Lu}`, `\p{uppercase letter}` and
 | `Greek`, `Grek`, `Han` ...            | a script, by its Script_Extensions: `\p{Hiragana}` matches `ー`, which both kana share |
 | `sc=Greek`, `Script=Greek`            | a script, by Script alone                              |
 | `scx=Greek`, `Script_Extensions=Greek` | a script, by Script_Extensions                        |
+| `bc=AL`, `Bidi_Class=Arabic_Letter`   | a Bidi_Class, which needs the `bc=` or `Bidi_Class=`   |
 | `Alphabetic`, `White_Space`, `Emoji`, `ID_Start` ... | a binary property, by its long or short name: every one of the UCD that a property is made of, from `ASCII_Hex_Digit` to `XID_Start` |
 | `Any`, `ASCII`                        | any code point, or one below 128                       |
-| `Xan`, `Xwd`, `Xps`, `Xsp`, `Xuc`     | PCRE's own: a letter or number, those and `_`, white space (both), and what may be written as a universal character name |
+| `Xan`, `Xwd`, `Xps`, `Xsp`, `Xuc`     | PCRE's own: a letter or number; those, a mark that takes no space and punctuation that joins, as `\w` in `(*UCP)`; white space (both); and what may be written as a universal character name |
 
 A property is the same whether or not case is ignored: `/\p{Lu}/i`
 matches only capitals. In bytes mode a byte is taken for the code point of
@@ -281,6 +290,150 @@ true
 false
 ```
 
+## Branch reset
+
+In `(?|x|y)` each choice numbers its groups from the same number, so that
+one group has what matched whichever choice matched. The groups after it
+are numbered from the most that any choice has. Groups of one number may
+share a name, but not have two.
+
+```tsugi
+let main() {
+  let date = /(?|(\d+)年(\d+)月|(\d+)\/(\d+))/
+  for s in ["2026年12月", "2026/12"] {
+    if let m = date.exec(s) { say(m.captures) }
+  }
+}
+```
+
+```text
+[some(2026年12月), some(2026), some(12)]
+[some(2026/12), some(2026), some(12)]
+```
+
+## Verbs
+
+A verb matches nothing. It acts when the match fails after it and goes
+back to it, and then gives up on more than the choice it is in:
+
+| Verb                     | When gone back to                                            |
+| ------------------------ | ------------------------------------------------------------ |
+| `(*FAIL)` `(*F)`         | fails at once, as `(?!)` does                                 |
+| `(*ACCEPT)`              | ends the match at once, there, closing the groups it is in   |
+| `(*COMMIT)`              | the search fails: no match here, and none further on         |
+| `(*PRUNE)`               | the match fails here, and the search goes on a unit further  |
+| `(*SKIP)`                | the match fails here, and the search goes on where `(*SKIP)` was |
+| `(*SKIP:name)`           | as `(*SKIP)`, from where the latest `(*MARK:name)` was; with no such mark, nothing |
+| `(*THEN)`                | the next choice of the nearest `\|` it is in is tried; in none, as `(*PRUNE)` |
+| `(*MARK:name)` `(*:name)` | nothing; the match tells the name of the last one it passed |
+
+`(*ACCEPT)` acts when it is reached, not when it is gone back to.
+`(*PRUNE:name)`, `(*THEN:name)`, `(*COMMIT:name)`, `(*ACCEPT:name)` and
+`(*FAIL:name)` leave a mark as `(*MARK:name)` does, which `(*SKIP:name)`
+does not look for. A `Match` has the name of the last mark in `mark`.
+
+In a call, `(*ACCEPT)` ends the call, and `(*COMMIT)`, `(*PRUNE)`,
+`(*SKIP)` and `(*THEN)` make it fail, unless for `(*THEN)` the `|` is in
+the group called. In a lookaround that is negative, they make it hold;
+`(*THEN)` never acts beyond a lookaround. This is as PCRE2 has it. The
+search tries every place in turn, as PCRE2 does with `(*NO_START_OPT)`, so
+`/(*COMMIT)abc/` does not match `"xabc"`: it fails at 0, for good.
+
+```tsugi
+let main() {
+  say(/a+(*COMMIT)b/.test("aaac aab"))
+  say(/a+b/.test("aaac aab"))
+  for m in /a+(*SKIP)b/.matchAll("aaacaab") { say(m.text) }
+  if let m = /a(*THEN)b|ac/.exec("ac") { say(m.text) }
+  if let m = /(*MARK:x)a|(*MARK:y)b/.exec("b") { say(m.mark ?? '') }
+}
+```
+
+```text
+false
+true
+aab
+ac
+y
+```
+
+## Settings
+
+A pattern may begin with settings, each in its own `(*...)`:
+
+| Setting                  | Does                                                         |
+| ------------------------ | ------------------------------------------------------------ |
+| `(*UCP)`                 | `\d`, `\w`, `\s`, `\b` and POSIX classes are of Unicode      |
+| `(*NOTEMPTY)`            | an empty match is none                                       |
+| `(*NOTEMPTY_ATSTART)`    | an empty match where the search begins is none              |
+| `(*LIMIT_MATCH=n)`       | a search gives up after going back `n` times; see [The engine](#the-engine) |
+| `(*LF)` `(*CR)` `(*CRLF)` `(*ANYCRLF)` `(*ANY)` `(*NUL)` | what ends a line, for `.`, `\N`, `^`, `$` and `\Z`: `\n`, the default; `\r`; `\r\n`; any of those three; any of Unicode's; or `\0` |
+| `(*BSR_ANYCRLF)` `(*BSR_UNICODE)` | `\R` is `\r\n`, `\n` or `\r`; or any of Unicode's, the default |
+| `(*UTF)`                 | nothing, Unicode mode being the default; an error with `b`  |
+| `(*NO_AUTO_POSSESS)` `(*NO_DOTSTAR_ANCHOR)` `(*NO_JIT)` `(*NO_START_OPT)` `(*LIMIT_DEPTH=n)` `(*LIMIT_HEAP=n)` | nothing: they change how PCRE2 goes about a match, and this engine does none of that |
+
+A setting anywhere else is an error. In Unicode mode `"\r\n"` is one
+character, which ends a line by any of the settings but `(*NUL)`.
+
+In `(*UCP)`, `\d` is `\p{Nd}`; `\w` a letter, a number, a mark that takes
+no space or punctuation that joins (`\p{L}`, `\p{N}`, `\p{Mn}`, `\p{Pc}`),
+and `\b` is between one of those and another; and `\s` is `\p{Z}`, `\h`
+or `\v`. The POSIX classes are those of PCRE2: `[[:alpha:]]` is `\p{L}`,
+`[[:digit:]]` `\p{Nd}`, `[[:punct:]]` `\p{P}` and the symbols below 256,
+and so on.
+
+```tsugi
+let words(re:RegExp, s:String):[String] {
+  let out:[String] = []
+  for m in re.matchAll(s) { out.push(m.text) }
+  out
+}
+
+let main() {
+  let s = "naïve ２０２６"
+  say(words(/\w+/, s))
+  say(words(/(*UCP)\w+/, s))
+  say(words(/(*UCP)\d+/, s))
+  say(words(/(*NOTEMPTY)x*/, "axxb"))
+  say(words(/(*CRLF)^\w/m, "a\nb\r\nc"))
+}
+```
+
+```text
+[na, ve]
+[naïve, ２０２６]
+[２０２６]
+[xx]
+[a, c]
+```
+
+## Script runs
+
+`(*sr:x)`, or `(*script_run:x)`, matches what `x` does if all of it is of
+one script. A character of Common or Inherited, such as a space or an
+accent, may be with any; Han may be with Hiragana and Katakana, with
+Hangul, or with Bopomofo, as Japanese, Korean and Chinese mix them; and
+the decimal digits must be of one set of ten. A character's scripts are its
+Script_Extensions. If not, it may be tried another way: `(*asr:x)`, or
+`(*atomic_script_run:x)`, is not. Such a check catches a name spelt with
+a letter of another script that looks the same.
+
+```tsugi
+let main() {
+  say(/^(*sr:\p{L}+)$/.test("paypal"))
+  say(/^(*sr:\p{L}+)$/.test("pаypal"))
+  say(/^(*sr:\p{L}+)$/.test("東京とトウキョウ"))
+  if let m = /(*sr:\d+)/.exec("12٣٤") { say(m.text) }
+}
+```
+
+```text
+true
+false
+true
+12
+```
+
 ## Using one
 
 | Function                 | Result         | Does                                                   |
@@ -329,6 +482,7 @@ let main() {
 | `.range`    | `Range<I64>`   | where it starts and ends                                   |
 | `.captures` | `[T?]`         | the groups: `[0]` is the whole match, `nil` a group that took no part |
 | `.named`    | `[Bytes:T]`    | the named groups that took part, by name                   |
+| `.mark`     | `Bytes?`       | the name of the last mark it passed; see [Verbs](#verbs)   |
 | `.input`    | `T`            | the text that was searched                                 |
 
 Places count units: characters in Unicode mode, so that `s[m.range]` of a
@@ -392,5 +546,9 @@ pattern is compiled to. It tries the choices of `|` in order and repeats
 greedily unless told otherwise, so the first match found is the one Perl
 would find. Like those engines it can take very long on a pattern such as
 `(a*)*b` against many `a`s with no `b`; an atomic group or a possessive
-repeat is how to stop it trying again. There is no limit on how long it
-may try.
+repeat is how to stop it trying again.
+
+As PCRE2 does, a search gives up when it has gone back 10,000,000 times:
+the program stops, with a message on standard error, as it does on an
+index out of range. `(*LIMIT_MATCH=n)` at the start of the pattern sets
+another limit.

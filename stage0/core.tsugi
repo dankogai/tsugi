@@ -3192,7 +3192,8 @@ let graphemeEnd(s:Bytes, from:I64):I64 {
 
 // The general categories, two letters each, in the order the table
 // numbers them, and the groups of them; then the scripts, and the binary
-// properties, in the order of their tables.
+// properties, in the order of their tables, and the values of
+// Bidi_Class.
 let rxCategoryNames():Bytes {
   '''\
 Cc=Control=cntrl Cf=Format Co=Private_Use Cs=Surrogate Ll=Lowercase_Letter Lm\
@@ -3261,6 +3262,16 @@ yn=Pattern_Syntax Pat_WS=Pattern_White_Space PCM=Prepended_Concatenation_Mark\
  QMark=Quotation_Mark Radical RI=Regional_Indicator STerm=Sentence_Terminal S\
 D=Soft_Dotted Term=Terminal_Punctuation UIdeo=Unified_Ideograph Upper=Upperca\
 se VS=Variation_Selector WSpace=White_Space XIDC=XID_Continue XIDS=XID_Start'''
+}
+let rxBidiNames():Bytes {
+  '''\
+AL=Arabic_Letter AN=Arabic_Number B=Paragraph_Separator BN=Boundary_Neutral C\
+S=Common_Separator EN=European_Number ES=European_Separator ET=European_Termi\
+nator FSI=First_Strong_Isolate L=Left_To_Right LRE=Left_To_Right_Embedding LR\
+I=Left_To_Right_Isolate LRO=Left_To_Right_Override NSM=Nonspacing_Mark ON=Oth\
+er_Neutral PDF=Pop_Directional_Format PDI=Pop_Directional_Isolate R=Right_To_\
+Left RLE=Right_To_Left_Embedding RLI=Right_To_Left_Isolate RLO=Right_To_Left_\
+Override S=Segment_Separator WS=White_Space'''
 }
 
 // The general category of each code point that is not unassigned: runs
@@ -3898,6 +3909,45 @@ hCehtiBfg3vk5iNgBcGjBvB0o2oBcCa50C2cC0110e49HGqB4B1CvDid*heBiHQt316111J890t22\
 1FUd2HJgfTdCN2QtBP2E(a5IJ9BG*6LBv'''
 }
 
+// The Bidi_Class of each code point that is not L, as runs.
+let rxBidiTable():Bytes {
+  '''\
+08300l00200l00m0020d302200l00m01e02704e00600400601409500405eq5eq3e0530020p300\
+400e03703e11e00301e01701500e12e00514en0ev0eO11e7de2de58e1ge0Dfd41e80e51e10eDe\
+0eEc6dI00e21e00700h0Bcd00h00d00h01d00h01d00h02d0Blh05101e00001700000400001e0a\
+d0Bf00kd09100701102000d0D4006d00100e05d01001d00e03d0100950m000d0t00qd0Cq00ad0\
+e00Bah08d01h03e02h00d0nh03d00h08d00h02d00h04d0Bah02d03h0Bf001104008d0B900nd00\
+10vdBn0d10d47d40d36da1dt0dBq0d43d80dk1de1770720d21dBp0d41d41d22d30du1d30db1dB\
+p0d44d11d40dk1dd0785d10dBq0d20d13d80d53db1du0dBt0dc0dB55e00700e50d30dBn0d12d5\
+2d13d71db1dk6e20dBq0df1dk1ds1dBp1d43d80dk1dt0dC80d72d10dCq0d26d40777dD20d28db\
+6dC91dr0d10d10d03eBjdd14d11d5ad1B3d90dD63d15d11d21dp1d42dg3dd0d21d60df0dVv2dB\
+g9eD60eTv0mq1eDl2dt1du1du1dC01d16d80d2ad70710di9e6ae02d00300dDl1dB20dDm2d41d9\
+0d62d40e31eEoB1en1d20dBq0d16d10d10d27d69d20dBgC0df3dBg0d13dBh8dc1dB03d21d12dB\
+o0d11d30d12dBq7d21dEo2d1cd16d40d60d31dG6BvdNt0e12eb2ed2ed2ed1e1am02310h0ne00m\
+00200a00i00f00c00k0040470ee0040pe00m05300b00j00800g05300535501602e19501603egB\
+f70B0df1e13e11ea0e12e55e10e10e10e407b1e44e53e2feB92e4E1e0060070J1eC5pe1Ejemae\
+lB7e0j5CeO1e1KieI0Tje2E9eH55e42d76eDv0dD0vd0Cte23espe1CoecGleqfe00m03e3oe93d2\
+0e51e52eCp1d01e30eCq0eG4B5e90eBd1eBhfes2eBieec3eF73eD31ev0eGO0BveVUgBmeK62eCv\
+3d00e09d01eu1dCg1deB1eD60eDp0d30d40dp1d13e00db17Bq3eCc1dqhdd0dB67dpadBe2dBg0d\
+23d21dB70dC35d21d21dc0d80dBf0dBj0d12d21d51d10dBa1d80dDj1eDp0d20d40dTZf0h00d09\
+h0060B5h0Di00fe0La00he0Bv001e0Bl007e0v30c002e0fd09e6fd0ve00400e00410e00408e00\
+701e01602e10e01700e4Ee000311e02704e00600400601409500405eq5eqaeDq1702e01716e18\
+304e013I10eBuCce3ce30eCs0dH20d0q5Dq4dBE5Iuh00e0H0h02d00h01d04h03d0B7h02d03h00\
+d0F4h01d0Chh06e0Nvh0B3003d0700910500910uh04d00e0Hgh0u10Bbh01d0ih0a004d08e0m00\
+fd0Bfh0l00ad0u00hh03d0Dph10dBmedbjea0d21da2dBh3d21d70dBt2dB44d17dBu0dc1dBk8da\
+3d20dCv2d20d11d60d20dEt0d37dl1dBp1d30dB56d34dC65dd0d10d10de1dCl7d22d10dn0dCk5\
+d10d41d11dHe3d61d11dr1dCl7d20d11dvceBu0d10d25d10dD50d10d23d14dI38d11dI01d10d4\
+0dEg3d21d40dB05d21dB85d23d80d95d22dBecd11dG60d12d10dG96d15dCkld26d11d11dDq5d3\
+0d11d16d10dC81d30d10dCo0dI21db1dBk4d50d10dn0dDq7e0370geFCe0d6edLG8bd32dCO04dB\
+r6dBAo0dBv3dCf0e10dTFo1d133D(sGleq9502e3Nje6me12e8B0e2Bdd2mdP01dBu2d97307d26d\
+u3dBr1elC1e02d00el1dF3Cme)a0ep0ev0ep0ev0ep0ev0ep0ev0ep0eaBh5Q0Bmd4Bhd80de0dm4\
+d1edCgseBH36d1gd26d11d14dD40dF06dLn0dBt3df07Pc3dHu1dHj0d20d71d50dIaGfh06d0Dch\
+06d0Z4h0Cf00Bvh0Cf00Ffh0Hf001e0d00Hvh0Bbe4D3ecee2ee1ee1B4eaa504ev0eBq5eBt0eFi\
+5eEq,pe2ge3ce3Gpe10e4be4re4Bne89e6B7e8te2be41ee8eB7Kne8de2ce3C6e10e3he1ce3be5\
+Eie1Cre09500eBA313B--u13B--u13B--u13B--u13B--u13B--u13B--u13B--u13B--u13B--u1\
+3B--u13B--uI130Hfd0DQf3B)-u13B--u13B--u13'''
+}
+
 // Simple case folding: runs, each where it begins after the last, how
 // many more, how far apart, and by how much each folds, as `rxSigned`
 // reads it.
@@ -3977,7 +4027,8 @@ struct RegExp {
 // A match: `text` is what matched, at places `range` of `input`, which
 // count units: characters, or bytes in bytes mode. `captures[0]` is the
 // whole match, and `captures[n]` the text of group `n`, nil if it took no
-// part; `named` has the text of each named group that did.
+// part; `named` has the text of each named group that did. `mark` is the
+// name of the last (*MARK), or other verb with a name, that it passed.
 struct Match<T> {
   .input:T,
   .text:T,
@@ -3985,6 +4036,7 @@ struct Match<T> {
   .range:Range<I64>,
   .captures:[T?],
   .named:[Bytes:T],
+  .mark:Bytes?,
 }
 
 // The kinds of instruction. Each has three numbers, `x`, `y` and `z`:
@@ -4018,6 +4070,15 @@ struct Match<T> {
 //              is of group `y` (`x` 1, any call if `y` is -1); or, if `z`
 //              is 1, if not
 //   rxMatch    ends the pattern
+//   rxVerb     verb `x`, one of `rxFail` and those after it, with the name
+//              `lits[y]` if `y` is not -1; for (*THEN), `z` is the
+//              register of its alternation
+//   rxDepth    sets register `x` to how many alternatives wait, as an
+//              alternation begins, for (*THEN)
+//   rxSameScript  holds if the units from register `x` to where it is
+//              are a script run
+//   rxRewind   goes back to register `x`, less `z` units
+//   rxAt       holds if it is at register `x`
 let rxLit = 0
 let rxSet = 1
 let rxDot = 2
@@ -4037,9 +4098,31 @@ let rxCall = 15
 let rxReturn = 16
 let rxTest = 17
 let rxMatch = 18
+let rxVerb = 19
+let rxDepth = 20
+let rxSameScript = 21
+let rxRewind = 22
+let rxAt = 23
+
+// The verbs: (*FAIL), (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP), (*THEN) in
+// an alternative that is not the last, (*MARK), (*SKIP:name), and
+// (*THEN) in the last alternative.
+let rxFail = 0
+let rxAccept = 1
+let rxCommit = 2
+let rxPrune = 3
+let rxSkip = 4
+let rxThen = 5
+let rxMarked = 6
+let rxSkipTo = 7
+let rxThenLast = 8
 
 // A program. Registers `2n` and `2n + 1` are where group `n` begins and
-// ends, group 0 being the whole; the rest are for loops.
+// ends, group 0 being the whole; the rest are for loops. `word` is what
+// `\b` takes for a letter of a word; `newline` is what ends a line: 0 LF,
+// 1 CR, 2 CRLF, 3 ANYCRLF, 4 ANY or 5 NUL; `notEmpty` is 1 if an empty
+// match is none, or 2 if one where the search begins is none; and `limit`
+// is how many times a search may go back before it gives up.
 struct RxProgram {
   .op:[I64],
   .x:[I64],
@@ -4051,6 +4134,10 @@ struct RxProgram {
   .names:[Bytes:I64],
   .registers:I64,
   .bytesMode:Bool,
+  .word:[I64],
+  .newline:I64,
+  .notEmpty:I64,
+  .limit:I64,
 }
 
 // A pattern as a tree. A set is pairs of the first and the last code
@@ -4061,7 +4148,11 @@ struct RxProgram {
 // fully to its text, and how many the pattern has. `call` is of a group
 // as a subroutine. `test` is a group's having matched (0) or the latest
 // call's being of it (1), the group by number or by name, or the opposite
-// of that. `skip` is never matched, but its groups may be called.
+// of that. `skip` is never matched, but its groups may be called. `verb`
+// is one of `rxFail` and those after it, with a name or ''. `choose` is
+// the choices of a condition, which (*THEN) does not take for an
+// alternation. `scriptRun` matches if what it does is a script run.
+// `inside` is a lookaround that can be backtracked into, ahead or back.
 union RxNode {
   .lit(Bytes, Bool),
   .folded(Bytes, I64),
@@ -4082,6 +4173,10 @@ union RxNode {
   .callNamed(Bytes),
   .test(I64, I64, Bytes, Bool),
   .skip(RxNode),
+  .verb(I64, Bytes),
+  .choose(RxNode, RxNode),
+  .scriptRun(RxNode),
+  .inside(RxNode, Bool),
 }
 
 // What a `\` makes: a code point, a set, a set of a property, which case
@@ -4122,6 +4217,44 @@ let rxPosix(name:Bytes):[I64]? {
 }
 
 let rxIsDigit(c:I64):Bool { c >= 48 && c <= 57 }
+
+let rxIsUpper(c:I64):Bool { c >= 65 && c <= 90 }
+
+// The groups that `(*name:...)` makes, two names each: lookarounds, an
+// atomic group, script runs and lookarounds that are not atomic.
+let rxAssertionNames():[Bytes] {
+  [
+    'pla', 'positive_lookahead', 'nla', 'negative_lookahead', 'plb',
+    'positive_lookbehind', 'nlb', 'negative_lookbehind', 'atomic', 'atomic',
+    'sr', 'script_run', 'asr', 'atomic_script_run', 'napla',
+    'non_atomic_positive_lookahead', 'naplb',
+    'non_atomic_positive_lookbehind',
+  ]
+}
+
+// The newline conventions, in the order RxProgram numbers them.
+let rxNewlineNames():[Bytes] { ['LF', 'CR', 'CRLF', 'ANYCRLF', 'ANY', 'NUL'] }
+
+// Whether `(*name)` is one of the settings at the start of a pattern.
+let rxIsSetting(name:Bytes):Bool {
+  let settings = [
+    'UTF', 'UCP', 'NOTEMPTY', 'NOTEMPTY_ATSTART', 'NO_AUTO_POSSESS',
+    'NO_DOTSTAR_ANCHOR', 'NO_JIT', 'NO_START_OPT', 'LIMIT_MATCH',
+    'LIMIT_DEPTH', 'LIMIT_HEAP', 'LIMIT_RECURSION', 'BSR_ANYCRLF',
+    'BSR_UNICODE',
+  ]
+  rxIndex(rxNewlineNames(), name) >= 0 || rxIndex(settings, name) >= 0
+}
+
+// Where `name` is in `names`, or -1.
+let rxIndex(names:[Bytes], name:Bytes):I64 {
+  var k = 0
+  while k < names.count {
+    if names[k] == name { return k }
+    k += 1
+  }
+  0 - 1
+}
 
 let rxIsHex(c:I64):Bool {
   rxIsDigit(c) || c >= 65 && c <= 70 || c >= 97 && c <= 102
@@ -4276,7 +4409,11 @@ let rxLength(n:RxNode):I64 {
       }
       k
     }
+    .choose(a, b) => if rxLength(a) == rxLength(b) { rxLength(a) } else {
+      0 - 1
+    },
     .capture(x, _) => rxLength(x),
+    .scriptRun(x) => rxLength(x),
     .atomic(x) => rxLength(x),
     .repeat(x, low, high, _) => {
       let k = rxLength(x)
@@ -4289,6 +4426,8 @@ let rxLength(n:RxNode):I64 {
     .keep => 0,
     .test(_, _, _, _) => 0,
     .skip(_) => 0,
+    .verb(_, _) => 0,
+    .inside(_, _) => 0,
     .folded(_, k) => k,
     .backref(_, _) => 0 - 1,
     .namedRef(_, _) => 0 - 1,
@@ -4306,6 +4445,8 @@ let rxRepeatable(n:RxNode):Bool {
     .keep => false,
     .test(_, _, _, _) => false,
     .skip(_) => false,
+    .verb(_, _) => false,
+    .inside(_, _) => false,
     .seq(xs) => xs.count > 0,
     _ => true,
   }
@@ -4510,6 +4651,59 @@ let rxProperty(k:I64):[I64] {
   out
 }
 
+var rxBidiRuns:[I64] = []
+
+// The code points of Bidi_Class value `k` of `rxBidiNames`.
+let rxBidi(k:I64):[I64] {
+  if rxBidiRuns.count == 0 {
+    rxBidiRuns = rxRunsOf(rxNumbers(rxBidiTable()), 0)
+  }
+  let n = rxBidiNames().split(' ').count
+  if rxShortName(rxBidiNames(), k) == 'L' {
+    let all = rxPick(rxBidiRuns, array(n, { j in true }))
+    return rxComplement(all, 0x10ffff)
+  }
+  rxPick(rxBidiRuns, array(n, { j in j == k }))
+}
+
+// The code points of general category `name`, which is one.
+let rxGc(name:Bytes):[I64] { rxCategory(rxNamed(rxCategoryNames(), name)) }
+
+// What `\w` and `\b` take for a letter of a word, in (*UCP): a letter, a
+// number, a mark that takes no space, or punctuation that joins.
+let rxUnicodeWord():[I64] {
+  rxUnion(rxUnion(rxGc('L'), rxGc('N')), rxUnion(rxGc('Mn'), rxGc('Pc')))
+}
+
+// What `\s` takes for space, in (*UCP).
+let rxUnicodeSpace():[I64] {
+  rxUnion(rxGc('Z'), rxUnion(rxHorizontal, rxVertical))
+}
+
+// The POSIX class `[:name:]` in (*UCP), as PCRE2 has it.
+let rxPosixUnicode(name:Bytes):[I64]? {
+  if name == 'alnum' { return .some(rxUnion(rxGc('L'), rxGc('N'))) }
+  if name == 'alpha' { return .some(rxGc('L')) }
+  if name == 'blank' { return .some(rxHorizontal) }
+  if name == 'cntrl' { return .some(rxGc('Cc')) }
+  if name == 'digit' { return .some(rxGc('Nd')) }
+  if name == 'lower' { return .some(rxGc('Ll')) }
+  if name == 'space' { return .some(rxUnicodeSpace()) }
+  if name == 'upper' { return .some(rxGc('Lu')) }
+  if name == 'word' { return .some(rxUnicodeWord()) }
+  if name == 'graph' || name == 'print' {
+    var g = rxUnion(rxUnion(rxGc('L'), rxGc('M')), rxGc('N'))
+    g = rxUnion(rxUnion(g, rxGc('P')), rxUnion(rxGc('S'), rxGc('Cf')))
+    let not = [0x61c, 0x61c, 0x180e, 0x180e, 0x2066, 0x2069]
+    g = rxBoth(g, rxComplement(not, 0x10ffff))
+    return .some(if name == 'graph' { g } else { rxUnion(g, rxGc('Zs')) })
+  }
+  if name == 'punct' {
+    return .some(rxUnion(rxGc('P'), rxBoth(rxGc('S'), [0, 255])))
+  }
+  rxPosix(name)
+}
+
 // The code points of `\p{name}`, or nil if there is no such property.
 let rxPropertyOf(name:Bytes):[I64]? {
   var key = ''
@@ -4534,21 +4728,19 @@ let rxPropertyOf(name:Bytes):[I64]? {
     if k < 0 { return nil }
     return .some(rxScript(k, key == 'scx' || key == 'scriptextensions'))
   }
+  if key == 'bc' || key == 'bidiclass' {
+    let k = rxNamed(rxBidiNames(), value)
+    return if k >= 0 { .some(rxBidi(k)) } else { nil }
+  }
   if key.count > 0 { return nil }
   let v = rxLoose(value)
   let top = 0x10ffff
   if v == 'any' { return .some([0, top]) }
   if v == 'ascii' { return .some([0, 127]) }
   if v == 'l&' { return .some(rxCategory(rxNamed(rxCategoryNames(), 'LC'))) }
-  if v == 'xan' || v == 'xwd' {
-    let letters = rxCategory(rxNamed(rxCategoryNames(), 'L'))
-    let digits = rxCategory(rxNamed(rxCategoryNames(), 'N'))
-    let both = rxUnion(letters, digits)
-    return .some(if v == 'xan' { both } else { rxUnion(both, [95, 95]) })
-  }
-  if v == 'xps' || v == 'xsp' {
-    return .some(rxUnion(rxCategory(rxNamed(rxCategoryNames(), 'Z')), [9, 13]))
-  }
+  if v == 'xan' { return .some(rxUnion(rxGc('L'), rxGc('N'))) }
+  if v == 'xwd' { return .some(rxUnicodeWord()) }
+  if v == 'xps' || v == 'xsp' { return .some(rxUnion(rxGc('Z'), [9, 13])) }
   if v == 'xuc' {
     return .some([36, 36, 64, 64, 96, 96, 0xa0, 0xd7ff, 0xe000, top])
   }
@@ -4559,6 +4751,129 @@ let rxPropertyOf(name:Bytes):[I64]? {
   let s = rxNamed(rxScriptNames(), value)
   if s >= 0 { return .some(rxScript(s, true)) }
   nil
+}
+
+// ---- Script runs ----
+
+// The value of the run of `runs`, three by three, that `cp` is in, or -1.
+let rxRunValue(runs:[I64], cp:I64):I64 {
+  var low = 0
+  var high = runs.count / 3
+  while low < high {
+    let mid = (low + high) / 2
+    if cp > runs[mid * 3 + 1] {
+      low = mid + 1
+    } else if cp < runs[mid * 3] {
+      high = mid
+    } else {
+      return runs[mid * 3 + 2]
+    }
+  }
+  0 - 1
+}
+
+var rxExtSets:[[I64]] = []
+var rxExtRuns:[I64] = []
+// Common, Inherited, Han, Hiragana, Katakana, Hangul and Bopomofo, by
+// number, and how many scripts there are.
+var rxRunScripts:[I64] = []
+var rxDecimals:[I64] = []
+
+let rxRunLoad() {
+  let t = rxNumbers(rxScriptExtTable())
+  var i = 1
+  while rxExtSets.count < t[0] {
+    rxExtSets.push(t.slice(i + 1, i + 1 + t[i]))
+    i += 1 + t[i]
+  }
+  rxExtRuns = rxRunsOf(t, i)
+  if rxScriptRuns.count == 0 {
+    rxScriptRuns = rxRunsOf(rxNumbers(rxScriptTable()), 0)
+  }
+  let names = rxScriptNames()
+  for n in ['Zyyy', 'Zinh', 'Hani', 'Hira', 'Kana', 'Hang', 'Bopo', 'Zzzz'] {
+    rxRunScripts.push(rxNamed(names, n))
+  }
+  rxRunScripts.push(names.split(' ').count)
+  rxDecimals = rxGc('Nd')
+}
+
+// The scripts of `cp`, its Script_Extensions; and, so that they may be
+// mixed, Han, Hiragana and Katakana are Japanese too, Han and Hangul
+// Korean, and Han and Bopomofo Chinese, as scripts after the rest.
+let rxScriptsOf(cp:I64):[I64] {
+  let k = rxRunScripts
+  let e = rxRunValue(rxExtRuns, cp)
+  let scripts = if e >= 0 { rxExtSets[e] } else {
+    let s = rxRunValue(rxScriptRuns, cp)
+    [if s >= 0 { s } else { k[7] }]
+  }
+  let out:[I64] = []
+  for s in scripts {
+    out.push(s)
+    if s == k[2] || s == k[3] || s == k[4] { out.push(k[8]) }
+    if s == k[2] || s == k[5] { out.push(k[8] + 1) }
+    if s == k[2] || s == k[6] { out.push(k[8] + 2) }
+  }
+  out
+}
+
+// Where the ten decimal digits that `cp` is one of begin, or -1.
+let rxDigitZero(cp:I64):I64 {
+  let r = rxDecimals
+  var low = 0
+  var high = r.count / 2
+  while low < high {
+    let mid = (low + high) / 2
+    if cp > r[mid * 2 + 1] {
+      low = mid + 1
+    } else if cp < r[mid * 2] {
+      high = mid
+    } else {
+      return cp - (cp - r[mid * 2]) % 10
+    }
+  }
+  0 - 1
+}
+
+// Whether `text` is a script run: its characters all of one script, but
+// those of Common and Inherited, which may be with any; and its decimal
+// digits all of one set of ten.
+let rxIsScriptRun(text:Bytes, bytesMode:Bool):Bool {
+  if rxExtRuns.count == 0 { rxRunLoad() }
+  var allowed:[I64] = []
+  var first = true
+  var zero = 0 - 1
+  var i = 0
+  while i < text.count {
+    let b = I64(text[i])
+    let cp = if bytesMode { b } else { utf8At(text, i) }
+    i += if bytesMode { 1 } else { utf8Width(b) }
+    let d = rxDigitZero(cp)
+    if d >= 0 {
+      if zero >= 0 && zero != d { return false }
+      zero = d
+    }
+    let scripts = rxScriptsOf(cp)
+    let s = scripts[0]
+    if scripts.count == 1 && (s == rxRunScripts[0] || s == rxRunScripts[1]) {
+      continue
+    }
+    if first {
+      allowed = scripts
+      first = false
+      continue
+    }
+    let kept:[I64] = []
+    for a in allowed {
+      for c in scripts {
+        if a == c { kept.push(a) }
+      }
+    }
+    if kept.count == 0 { return false }
+    allowed = kept
+  }
+  true
 }
 
 // Case folding: `rxFoldFrom[k]` folds simply to `rxFoldTo[k]`, and
@@ -4694,6 +5009,14 @@ struct RxParser {
   .namedRefs:[Bytes] = [],
   .recursive:Bool = false,
   .error:Bytes = '',
+  // What the settings at the start of the pattern set: see RxProgram.
+  .ucp:Bool = false,
+  .anyCrLf:Bool = false,
+  .newline:I64 = 0,
+  .notEmpty:I64 = 0,
+  .limit:I64 = 10000000,
+  // Whether there is a (*THEN).
+  .thens:Bool = false,
 }
 
 extend RxParser {
@@ -4738,11 +5061,20 @@ extend RxParser {
   }
 
   // The choices of a group, up to its `)`; switches set in it end with
-  // it.
-  let .choices():[RxNode] {
+  // it. In `(?|...)`, `reset` is the number of the last group before it,
+  // and each choice numbers its groups from there.
+  let .choices(reset:I64):[RxNode] {
     let was = (.fold, .multi, .dotAll, .extended, .noAuto)
     let alts = [.sequence()]
-    while .eat(124) { alts.push(.sequence()) }
+    var most = .groups
+    while .eat(124) {
+      if reset >= 0 {
+        if .groups > most { most = .groups }
+        .groups = reset
+      }
+      alts.push(.sequence())
+    }
+    if .groups < most { .groups = most }
     .fold = was.0
     .multi = was.1
     .dotAll = was.2
@@ -4975,10 +5307,7 @@ extend RxParser {
 
   // The groups and settings that begin with `(`, which is passed.
   let .group():RxNode? {
-    if .peek(0) == 42 {
-      .fail('`(*` is not supported yet')
-      return nil
-    }
+    if .eat(42) { return .verb() }
     if !.eat(63) {
       if .noAuto { return .some(.body()) }
       .groups += 1
@@ -5001,7 +5330,15 @@ extend RxParser {
     }
     if c == 60 && (d == 61 || d == 33) {
       .i += 2
-      return .some(.behind(.body(), d == 33))
+      return .some(.behind(.body(), d == 33, true))
+    }
+    if c == 42 {
+      .i += 1
+      return .some(RxNode.inside(.body(), true))
+    }
+    if c == 60 && d == 42 {
+      .i += 2
+      return .some(.behind(.body(), false, false))
     }
     if c == 60 || c == 39 {
       .i += 1
@@ -5023,8 +5360,9 @@ extend RxParser {
       return nil
     }
     if c == 124 {
-      .fail('`(?|` is not supported yet')
-      return nil
+      .i += 1
+      let alts = .choices(.groups)
+      return .some(if alts.count == 1 { alts[0] } else { RxNode.alt(alts) })
     }
     if c == 82 && d == 41 {
       .i += 2
@@ -5102,9 +5440,137 @@ extend RxParser {
     .some(n)
   }
 
+  // A verb or a group that begins with `(*`, which is passed.
+  let .verb():RxNode? {
+    let start = .i
+    while .more && .cps[.i] != 41 && .cps[.i] != 58 { .i += 1 }
+    if !.more {
+      .fail('`(*` is not closed')
+      return nil
+    }
+    let name = rxText(.cps, start, .i)
+    var arg = ''
+    if .eat(58) {
+      let k = rxIndex(rxAssertionNames(), name)
+      if k >= 0 { return .some(.assertion(k / 2)) }
+      let from = .i
+      while .more && .cps[.i] != 41 { .i += 1 }
+      if !.more {
+        .fail('`(*` is not closed')
+        return nil
+      }
+      arg = rxText(.cps, from, .i)
+      if arg.count == 0 {
+        .fail('the name after `(*' ++ name ++ ':` is empty')
+        return nil
+      }
+      if name.count > 0 && name[0] >= Byte(97) {
+        .fail('`(*' ++ name ++ ':` is not a kind of group')
+        return nil
+      }
+    }
+    .i += 1
+    let kind = if name == 'FAIL' || name == 'F' {
+      rxFail
+    } else if name == 'ACCEPT' {
+      rxAccept
+    } else if name == 'COMMIT' {
+      rxCommit
+    } else if name == 'PRUNE' {
+      rxPrune
+    } else if name == 'SKIP' {
+      if arg.count > 0 { rxSkipTo } else { rxSkip }
+    } else if name == 'THEN' {
+      rxThen
+    } else if name == 'MARK' || name == '' {
+      rxMarked
+    } else {
+      0 - 1
+    }
+    if kind < 0 {
+      let written = '`(*' ++ name ++ ')`'
+      if rxIsSetting(name) {
+        .fail(written ++ ' goes at the start of the pattern')
+      } else {
+        .fail(written ++ ' is not a verb')
+      }
+      return nil
+    }
+    if kind == rxMarked && arg.count == 0 {
+      .fail('`(*MARK)` needs a name: `(*MARK:name)`')
+      return nil
+    }
+    if kind == rxThen { .thens = true }
+    .some(RxNode.verb(kind, arg))
+  }
+
+  // The group of `(*name:...)`, after the colon: `kind` as
+  // `rxAssertionNames` has it.
+  let .assertion(kind:I64):RxNode {
+    let n = .body()
+    if kind == 0 { return RxNode.look(n, true, false) }
+    if kind == 1 { return RxNode.look(n, true, true) }
+    if kind == 2 { return .behind(n, false, true) }
+    if kind == 3 { return .behind(n, true, true) }
+    if kind == 4 { return RxNode.atomic(n) }
+    if kind == 5 { return RxNode.scriptRun(n) }
+    if kind == 6 { return RxNode.atomic(RxNode.scriptRun(n)) }
+    if kind == 7 { return RxNode.inside(n, true) }
+    .behind(n, false, false)
+  }
+
+  // The settings at the start of a pattern, such as (*UCP), each in its
+  // own `(*...)`.
+  let .settings() {
+    while .peek(0) == 40 && .peek(1) == 42 {
+      var j = .i + 2
+      while j < .cps.count && (rxIsUpper(.cps[j]) || .cps[j] == 95) {
+        j += 1
+      }
+      let name = rxText(.cps, .i + 2, j)
+      if !rxIsSetting(name) { return }
+      var value = 0 - 1
+      if j < .cps.count && .cps[j] == 61 {
+        let (n, k) = .number(j + 1)
+        if k == j + 1 {
+          .fail('`(*' ++ name ++ '=` is followed by digits and `)`')
+          return
+        }
+        value = n
+        j = k
+      }
+      if j >= .cps.count || .cps[j] != 41 {
+        .fail('`(*' ++ name ++ '` is not closed')
+        return
+      }
+      .i = j + 1
+      let limits = name.count > 6 && name.slice(0, 6) == 'LIMIT_'
+      if limits && value < 0 {
+        .fail('`(*' ++ name ++ ')` needs a number: `(*' ++ name ++ '=n)`')
+        return
+      }
+      if !limits && value >= 0 {
+        .fail('`(*' ++ name ++ ')` takes no number')
+        return
+      }
+      if name == 'UTF' && .bytesMode {
+        .fail('`(*UTF)` cannot be on in bytes mode')
+        return
+      }
+      if name == 'UCP' { .ucp = true }
+      if name == 'NOTEMPTY' { .notEmpty = 1 }
+      if name == 'NOTEMPTY_ATSTART' && .notEmpty == 0 { .notEmpty = 2 }
+      if name == 'LIMIT_MATCH' { .limit = value }
+      if name == 'BSR_ANYCRLF' { .anyCrLf = true }
+      if name == 'BSR_UNICODE' { .anyCrLf = false }
+      let nl = rxIndex(rxNewlineNames(), name)
+      if nl >= 0 { .newline = nl }
+    }
+  }
+
   // What is in a group, up to its `)`; switches set in it end with it.
   let .body():RxNode {
-    let alts = .choices()
+    let alts = .choices(0 - 1)
     if alts.count == 1 { alts[0] } else { RxNode.alt(alts) }
   }
 
@@ -5162,7 +5628,7 @@ extend RxParser {
       if d == 60 && (e == 61 || e == 33) {
         .i += 3
         let b = .body()
-        return .branches(.behind(b, e == 33), .behind(b, e != 33))
+        return .branches(.behind(b, e == 33, true), .behind(b, e != 33, true))
       }
       .fail('`(?(?` is followed by `=`, `!`, `<=` or `<!`')
       return nil
@@ -5196,7 +5662,7 @@ extend RxParser {
     } else if .i + 7 <= .cps.count &&
       rxText(.cps, .i, .i + 7) == 'DEFINE)' {
       .i += 7
-      let alts = .choices()
+      let alts = .choices(0 - 1)
       if alts.count > 1 {
         .fail('`(?(DEFINE)` has only one choice')
         return nil
@@ -5216,27 +5682,35 @@ extend RxParser {
   // The choices of a condition, after it: the first if `yes` holds, and
   // the second, if any, if `no` does.
   let .branches(yes:RxNode, no:RxNode):RxNode? {
-    let alts = .choices()
+    let alts = .choices(0 - 1)
     if alts.count > 2 {
       .fail('a condition has at most two choices')
       return nil
     }
     let other = if alts.count == 2 { alts[1] } else { RxNode.seq([]) }
-    .some(
-      RxNode.alt([RxNode.seq([yes, alts[0]]), RxNode.seq([no, other])]),
-    )
+    .some(RxNode.choose(RxNode.seq([yes, alts[0]]), RxNode.seq([no, other])))
   }
 
   // A group with a name, ended by `close`.
   let .named(close:I64):RxNode {
     let name = .name(close)
     if .error.count > 0 { return RxNode.seq([]) }
-    if .names.has(name) {
-      .fail('the group name `' ++ name ++ '` is used twice')
-      return RxNode.seq([])
+    let n = .groups + 1
+    // In `(?|...)`, groups of one number in different choices may have
+    // one name, but not two.
+    if let m = .names[name] {
+      if m != n {
+        .fail('the group name `' ++ name ++ '` is used twice')
+        return RxNode.seq([])
+      }
     }
-    .groups += 1
-    let n = .groups
+    for other in .names.keys() {
+      if other != name && .names[other] == .some(n) {
+        .fail('group ' ++ n.text() ++ ' has two names')
+        return RxNode.seq([])
+      }
+    }
+    .groups = n
     .names[name] = n
     RxNode.capture(.body(), n)
   }
@@ -5256,9 +5730,10 @@ extend RxParser {
     rxText(.cps, start, end)
   }
 
-  // `(?<=...)` and `(?<!...)`. Each alternative looks back by as many
-  // units as it is long, which must be fixed.
-  let .behind(n:RxNode, negated:Bool):RxNode {
+  // `(?<=...)` and `(?<!...)`, or `(?<*...)` if not `atomic`. Each
+  // alternative looks back by as many units as it is long, which must be
+  // fixed.
+  let .behind(n:RxNode, negated:Bool, atomic:Bool):RxNode {
     let alts = match n {
       .alt(xs) => xs,
       _ => [n],
@@ -5268,7 +5743,11 @@ extend RxParser {
       if rxLength(a) < 0 {
         .fail('a lookbehind must be of a fixed length')
       }
-      looks.push(RxNode.look(a, false, negated))
+      looks.push(
+        if atomic { RxNode.look(a, false, negated) } else {
+          RxNode.inside(a, false)
+        },
+      )
     }
     if looks.count == 1 { return looks[0] }
     if negated { RxNode.seq(looks) } else { RxNode.alt(looks) }
@@ -5302,7 +5781,8 @@ extend RxParser {
         while j < .cps.count && .cps[j] >= 97 && .cps[j] <= 122 { j += 1 }
         if j + 1 < .cps.count && .cps[j] == 58 && .cps[j + 1] == 93 {
           let name = rxText(.cps, start, j)
-          if let p = rxPosix(name) {
+          let posix = if .ucp { rxPosixUnicode(name) } else { rxPosix(name) }
+          if let p = posix {
             for x in if not { rxComplement(p, top) } else { p } { r.push(x) }
             .i = j + 2
             continue
@@ -5389,6 +5869,13 @@ extend RxParser {
     }
     let c = .cps[.i]
     .i += 1
+    if .ucp && (c == 100 || c == 68) { return RxEsc.prop(rxGc('Nd'), c == 68) }
+    if .ucp && (c == 119 || c == 87) {
+      return RxEsc.prop(rxUnicodeWord(), c == 87)
+    }
+    if .ucp && (c == 115 || c == 83) {
+      return RxEsc.prop(rxUnicodeSpace(), c == 83)
+    }
     if c == 100 { return RxEsc.ranges(rxDigits, false) }
     if c == 68 { return RxEsc.ranges(rxDigits, true) }
     if c == 119 { return RxEsc.ranges(rxWord, false) }
@@ -5418,6 +5905,25 @@ extend RxParser {
       return RxEsc.cp(up ~ 64)
     }
     if c == 48 { return .octalFrom(0, 2) }
+    if c == 78 && .peek(0) == 123 && .peek(1) == 85 && .peek(2) == 43 {
+      // `\N{U+...}`: a code point by its number.
+      .i += 3
+      let start = .i
+      var n = 0
+      while .more && rxIsHex(.cps[.i]) {
+        if n <= 0x10ffff { n = n * 16 + rxHexValue(.cps[.i]) }
+        .i += 1
+      }
+      if .i == start || !.eat(125) {
+        .fail('`\\N{U+` is followed by hex digits and `}`')
+        return RxEsc.cp(0)
+      }
+      if .bytesMode {
+        .fail('`\\N{U+...}` is not for bytes mode')
+        return RxEsc.cp(0)
+      }
+      return .codePoint(n)
+    }
     if c == 112 || c == 80 { return .property(c == 80) }
     if inClass {
       if c == 98 { return RxEsc.cp(8) }
@@ -5429,7 +5935,7 @@ extend RxParser {
       return RxEsc.cp(c)
     }
     if c == 78 { return RxEsc.node(RxNode.dot(false)) }
-    if c == 82 { return RxEsc.node(.newline()) }
+    if c == 82 { return RxEsc.node(.lineBreak()) }
     if c == 88 { return RxEsc.node(RxNode.grapheme) }
     if c == 98 { return RxEsc.node(RxNode.check(7)) }
     if c == 66 { return RxEsc.node(RxNode.check(8)) }
@@ -5473,9 +5979,12 @@ extend RxParser {
     RxEsc.cp(c)
   }
 
-  // `\R`: a line break of any kind, "\r\n" being one.
-  let .newline():RxNode {
-    let one = RxNode.set(rxVertical, false)
+  // `\R`: a line break of any kind, "\r\n" being one; or, after
+  // (*BSR_ANYCRLF), only "\r", "\n" and "\r\n".
+  let .lineBreak():RxNode {
+    let one = RxNode.set(if .anyCrLf { [10, 10, 13, 13] } else {
+      rxVertical
+    }, false)
     if !.bytesMode { return one }
     let both = RxNode.seq([RxNode.lit('\r', false), RxNode.lit('\n', false)])
     RxNode.atomic(RxNode.alt([both, one]))
@@ -5632,6 +6141,7 @@ struct RxParsed {
   .names:[Bytes:I64],
   .bytesMode:Bool,
   .recursive:Bool,
+  .parser:RxParser,
 }
 
 // `source` read with `switches`, or why it cannot be.
@@ -5686,6 +6196,7 @@ let rxParse(source:Bytes, switches:Bytes):Result<RxParsed, Bytes> {
     extended: extended,
     noAuto: noAuto,
   }
+  p.settings()
   let tree = p.alternation()
   if p.more { p.fail('`)` closes nothing') }
   for n in p.refs {
@@ -5703,6 +6214,7 @@ let rxParse(source:Bytes, switches:Bytes):Result<RxParsed, Bytes> {
     names: p.names,
     bytesMode: bytesMode,
     recursive: p.recursive,
+    parser: p,
   })
 }
 
@@ -5711,6 +6223,13 @@ struct RxCompiler {
   .registers:I64,
   .names:[Bytes:I64],
   .recursive:Bool,
+  .thens:Bool,
+  // The groups open where it is, which (*ACCEPT) closes; and, for
+  // (*THEN), the register of the alternation it is in, or -1, and whether
+  // in its last alternative.
+  .open:[I64] = [],
+  .thenRegister:I64 = 0 - 1,
+  .thenLast:Bool = false,
   // Where each group's code begins, and the calls to patch with it.
   .starts:[I64],
   .calls:[I64] = [],
@@ -5758,25 +6277,14 @@ extend RxCompiler {
       .seq(xs) => {
         for x in xs { .compile(x) }
       }
-      .alt(xs) => {
-        let jumps:[I64] = []
-        var k = 0
-        while k < xs.count - 1 {
-          let s = .here
-          .emit(rxSplit, s + 1, 0, 0)
-          .compile(xs[k])
-          jumps.push(.here)
-          .emit(rxJump, 0, 0, 0)
-          .y[s] = .here
-          k += 1
-        }
-        .compile(xs[xs.count - 1])
-        for j in jumps { .x[j] = .here }
-      }
+      .alt(xs) => .alternatives(xs, .thens),
+      .choose(a, b) => .alternatives([a, b], false),
       .capture(x, g) => {
         if .starts[g] < 0 { .starts[g] = .here }
         .emit(rxSave, g * 2, 0, 0)
+        .open.push(g)
         .compile(x)
+        .open.pop()
         .emit(rxSave, g * 2 + 1, 0, 0)
         if .recursive { .emit(rxReturn, g, 0, 0) }
       }
@@ -5824,7 +6332,10 @@ extend RxCompiler {
         let a = .here
         let how = (if ahead { 1 } else { 0 }) + (if negated { 2 } else { 0 })
         .emit(rxLook, 0, how, if ahead { 0 } else { rxLength(x) })
+        let open = .open
+        .open = []
         .compile(x)
+        .open = open
         .emit(rxSucceed, 0, 0, 0)
         .x[a] = .here
       }
@@ -5850,7 +6361,74 @@ extend RxCompiler {
         .compile(x)
         .x[j] = .here
       }
+      .verb(kind, name) => {
+        var y = 0 - 1
+        if name.count > 0 {
+          .lits.push(name)
+          y = .lits.count - 1
+        }
+        if kind == rxAccept {
+          for g in .open { .emit(rxSave, g * 2 + 1, 0, 0) }
+        }
+        if kind != rxThen {
+          .emit(rxVerb, kind, y, 0)
+        } else if .thenRegister < 0 {
+          // Not in an alternation, (*THEN) is (*PRUNE).
+          .emit(rxVerb, rxPrune, y, 0)
+        } else {
+          let k = if .thenLast { rxThenLast } else { rxThen }
+          .emit(rxVerb, k, y, .thenRegister)
+        }
+      }
+      .scriptRun(x) => {
+        let r = .registers
+        .registers += 1
+        .emit(rxMark, r, 0, 0)
+        .compile(x)
+        .emit(rxSameScript, r, 0, 0)
+      }
+      .inside(x, ahead) => {
+        let r = .registers
+        .registers += 1
+        .emit(rxMark, r, 0, 0)
+        if !ahead { .emit(rxRewind, r, 0, rxLength(x)) }
+        .compile(x)
+        if ahead { .emit(rxRewind, r, 0, 0) } else { .emit(rxAt, r, 0, 0) }
+      }
     }
+  }
+
+  // Alternatives, each tried after the one before fails; for (*THEN),
+  // an alternation if `scoped`.
+  let .alternatives(xs:[RxNode], scoped:Bool) {
+    let was = (.thenRegister, .thenLast)
+    let r = .registers
+    if scoped {
+      .registers += 1
+      .emit(rxDepth, r, 0, 0)
+    }
+    let jumps:[I64] = []
+    var k = 0
+    while k < xs.count {
+      if scoped {
+        .thenRegister = r
+        .thenLast = k == xs.count - 1
+      }
+      if k == xs.count - 1 {
+        .compile(xs[k])
+      } else {
+        let s = .here
+        .emit(rxSplit, s + 1, 0, 0)
+        .compile(xs[k])
+        jumps.push(.here)
+        .emit(rxJump, 0, 0, 0)
+        .y[s] = .here
+      }
+      k += 1
+    }
+    for j in jumps { .x[j] = .here }
+    .thenRegister = was.0
+    .thenLast = was.1
   }
 }
 
@@ -5859,6 +6437,7 @@ let rxCompile(p:RxParsed):RxProgram {
     registers: (p.groups + 1) * 2,
     names: p.names,
     recursive: p.recursive,
+    thens: p.parser.thens,
     starts: array(p.groups + 1, { k in if k == 0 { 0 } else { 0 - 1 } }),
   }
   c.compile(p.tree)
@@ -5876,6 +6455,10 @@ let rxCompile(p:RxParsed):RxProgram {
     names: p.names,
     registers: c.registers,
     bytesMode: p.bytesMode,
+    word: if p.parser.ucp { rxUnicodeWord() } else { rxWord },
+    newline: p.parser.newline,
+    notEmpty: p.parser.notEmpty,
+    limit: p.parser.limit,
   }
 }
 
@@ -5923,9 +6506,19 @@ let regexpLiteral(source:Bytes, switches:Bytes):RegExp {
 // trail was. `from` is where the search began, for `\G`.
 //
 // A call of a group makes a frame: the group, where to go back to, where
-// in the text it was made, and the registers then. `calls` has the
-// frames of the calls not yet returned from, the latest last. The trail
-// remembers a call made as -1 and a return as -2 and the frame.
+// in the text it was made, the registers then, and how many alternatives
+// waited. `calls` has the frames of the calls not yet returned from, the
+// latest last. The trail remembers a call made as -1, a return as -2 and
+// the frame, and a mark as -3.
+//
+// A verb waits on the stack as an alternative does, as -1 less where it
+// is in the program. Gone back to, it gives up on more than one
+// alternative: `abort` says on what, as `rxAbortPrune` and those after it
+// number it, and `abortAt` down to how many alternatives, -1 for all of
+// them, and the one after those too if `thenResume`. `skipTo` is where
+// (*SKIP) goes on, and `accepting` that (*ACCEPT) ends an atomic group or
+// a lookaround. `marks` are the names of the verbs passed, where, and
+// whether (*SKIP:name) looks for them.
 struct RxRun {
   .program:RxProgram,
   .text:Bytes,
@@ -5940,6 +6533,34 @@ struct RxRun {
   .frameBack:[I64] = [],
   .framePos:[I64] = [],
   .frameRegs:[[I64]] = [],
+  .frameStack:[I64] = [],
+  .abort:I64 = 0,
+  .abortAt:I64 = 0,
+  .thenResume:Bool = false,
+  .skipTo:I64 = 0,
+  .accepting:Bool = false,
+  .markName:[Bytes] = [],
+  .markPos:[I64] = [],
+  .markSkip:[Bool] = [],
+  .lastMark:Bytes? = nil,
+  .backtracks:I64 = 0,
+}
+
+// What a verb gone back to gives up on: the match where the search
+// began, the search, the match where the search began but for going on
+// at `skipTo`, or the alternative of an alternation.
+let rxAbortPrune = 1
+let rxAbortCommit = 2
+let rxAbortSkip = 3
+let rxAbortThen = 4
+
+// Gives up a search that went back more than `limit` times: traps.
+let rxGiveUp(limit:I64):I64 {
+  warn(
+    'RegExp: a search went back more than ' ++ limit.text() ++
+      ' times; (*LIMIT_MATCH=n) sets how many',
+  )
+  ''.slice(1, 0).count
 }
 
 // Where each unit of `text` begins, and then where the last ends.
@@ -5986,8 +6607,12 @@ extend RxRun {
         .regs[r] = old
       } else if r == 0 - 1 {
         .calls.pop()
-      } else {
+      } else if r == 0 - 2 {
         .calls.push(old)
+      } else {
+        .markName.pop()
+        .markPos.pop()
+        .markSkip.pop()
       }
     }
   }
@@ -6003,6 +6628,7 @@ extend RxRun {
     .frameBack.push(back)
     .framePos.push(pos)
     .frameRegs.push(.regs.slice(0, .regs.count))
+    .frameStack.push(.stack.count)
     .trail.push(0 - 1)
     .trail.push(0)
     true
@@ -6014,6 +6640,11 @@ extend RxRun {
     if .calls.count == 0 { return 0 - 1 }
     let f = .calls[.calls.count - 1]
     if .frameGroup[f] != g { return 0 - 1 }
+    .backFrom(f)
+  }
+
+  // Returns from call `f`, the latest: where to go on.
+  let .backFrom(f:I64):I64 {
     .calls.pop()
     .trail.push(0 - 2)
     .trail.push(f)
@@ -6039,10 +6670,46 @@ extend RxRun {
     if .program.bytesMode { I64(.text[i]) } else { utf8At(.text, i) }
   }
 
-  // Whether unit `k` ends a line: "\n", or "\r\n" as one character.
-  let .newline(k:I64):Bool { I64(.text[.starts[k + 1] - 1]) == 10 }
+  // How many units the line break at unit `k` is, or 0 if there is none:
+  // by default "\n", and "\r\n" as one character.
+  let .lineEnd(k:I64):I64 {
+    let nl = .program.newline
+    let i = .starts[k]
+    let j = .starts[k + 1]
+    if nl == 0 { return if I64(.text[j - 1]) == 10 { 1 } else { 0 } }
+    let c = I64(.text[i])
+    var crlf = false
+    var cp = c
+    if .program.bytesMode {
+      if c == 13 && k + 1 < .n && I64(.text[i + 1]) == 10 && nl >= 2 &&
+        nl <= 4 {
+        return 2
+      }
+    } else {
+      crlf = c == 13 && j - i == 2
+      cp = if j - i == utf8Width(c) { utf8At(.text, i) } else { 0 - 1 }
+    }
+    let ends = if nl == 1 {
+      c == 13
+    } else if nl == 2 {
+      crlf
+    } else if nl == 3 {
+      crlf || cp == 10 || cp == 13
+    } else if nl == 4 {
+      crlf || cp >= 10 && cp <= 13 || cp == 0x85 || cp == 0x2028 ||
+        cp == 0x2029
+    } else {
+      cp == 0
+    }
+    if ends { 1 } else { 0 }
+  }
 
-  let .word(k:I64):Bool { rxHas(rxWord, .first(k)) }
+  // Whether a line break ends just before unit `k`.
+  let .lineBefore(k:I64):Bool {
+    .lineEnd(k - 1) == 1 || k >= 2 && .lineEnd(k - 2) == 2
+  }
+
+  let .word(k:I64):Bool { rxHas(.program.word, .first(k)) }
 
   // Where units from `k` that fold fully to `g` end, or -1 if they do
   // not.
@@ -6113,11 +6780,11 @@ extend RxRun {
   let .holds(kind:I64, pos:I64):Bool {
     let n = .n
     if kind == 0 || kind == 4 { return pos == 0 }
-    if kind == 1 { return pos == 0 || pos < n && .newline(pos - 1) }
+    if kind == 1 { return pos == 0 || pos < n && .lineBefore(pos) }
     if kind == 2 || kind == 6 {
-      return pos == n || pos == n - 1 && .newline(pos)
+      return pos == n || pos + .lineEnd(pos) == n && .lineEnd(pos) > 0
     }
-    if kind == 3 { return pos == n || .newline(pos) }
+    if kind == 3 { return pos == n || .lineEnd(pos) > 0 }
     if kind == 5 { return pos == n }
     if kind == 9 { return pos == .from }
     let before = pos > 0 && .word(pos - 1)
@@ -6125,18 +6792,75 @@ extend RxRun {
     if kind == 7 { before != after } else { before == after }
   }
 
+  // A verb at `at` in the program is gone back to, from `pos`: what it
+  // gives up on, in `abort`. Its effect ends at the call it is in, if
+  // any, or for (*THEN) at its alternation if that is nearer.
+  let .verbFailed(at:I64, pos:I64) {
+    let p = .program
+    let v = p.x[at]
+    if v == rxSkipTo {
+      let name = p.lits[p.y[at]]
+      var k = .markName.count - 1
+      while k >= 0 && !(.markSkip[k] && .markName[k] == name) { k -= 1 }
+      // With no such mark, (*SKIP:name) does nothing.
+      if k < 0 { return }
+      .abort = rxAbortSkip
+      .skipTo = .markPos[k]
+    } else if v == rxSkip {
+      .abort = rxAbortSkip
+      .skipTo = pos
+    } else if v == rxCommit {
+      .abort = rxAbortCommit
+    } else if v == rxPrune {
+      .abort = rxAbortPrune
+    } else {
+      .abort = rxAbortThen
+    }
+    .abortAt = 0 - 1
+    .thenResume = false
+    if .abort == rxAbortThen {
+      .abortAt = .regs[p.z[at]]
+      .thenResume = v == rxThen
+    }
+    if .calls.count > 0 {
+      let s = .frameStack[.calls[.calls.count - 1]]
+      if .abort != rxAbortThen || s > .abortAt {
+        .abortAt = s
+        .thenResume = false
+      }
+    }
+  }
+
+  // Adds a mark: a verb's name, passed at `pos`.
+  let .addMark(name:Bytes, pos:I64, skip:Bool) {
+    .markName.push(name)
+    .markPos.push(pos)
+    .markSkip.push(skip)
+    .trail.push(0 - 3)
+    .trail.push(0)
+  }
+
+  // Whether a match that ends at `pos` is not one, being empty.
+  let .banned(pos:I64):Bool {
+    let ne = .program.notEmpty
+    ne > 0 && pos == .regs[0] && (ne == 1 || pos == .from)
+  }
+
   // Runs the program from instruction `start` at unit `at`: where the
   // match ends, at the first `rxMatch` or `rxSucceed`, or -1 if there is
-  // none. Alternatives it leaves behind are dropped.
-  let .run(start:I64, at:I64):I64 {
+  // none. Alternatives it leaves behind are dropped. `kind` is 0 for the
+  // whole pattern, 1 for an atomic group and 2 for a lookaround.
+  let .run(start:I64, at:I64, kind:I64):I64 {
     let p = .program
     let base = .stack.count
     let trail = .trail.count
+    let callBase = .calls.count
     var pc = start
     var pos = at
     while true {
       let op = p.op[pc]
       var ok = true
+      var accept = false
       if op == rxLit && p.y[pc] == 2 {
         let end = .foldedAt(pos, p.lits[p.x[pc]])
         ok = end >= 0
@@ -6153,7 +6877,7 @@ extend RxRun {
           } else if op == rxSet {
             ok = rxHas(p.sets[p.x[pc]], .first(pos)) != (p.y[pc] == 1)
           } else if op == rxDot {
-            ok = p.x[pc] == 1 || !.newline(pos)
+            ok = p.x[pc] == 1 || .lineEnd(pos) == 0
           }
         }
         if ok {
@@ -6191,20 +6915,28 @@ extend RxRun {
         .set(0, pos)
         pc += 1
       } else if op == rxAtomic {
-        let end = .run(pc + 1, pos)
+        let end = .run(pc + 1, pos, 1)
         ok = end >= 0
-        if ok { pos = end }
+        if ok {
+          pos = end
+          accept = .accepting
+          .accepting = false
+        }
         pc = p.x[pc]
       } else if op == rxLook {
         let how = p.y[pc]
+        let ahead = how % 2 == 1
         let mark = .trail.count
+        let from = if ahead { pos } else { pos - p.z[pc] }
         var found = false
-        if how % 2 == 1 {
-          found = .run(pc + 1, pos) >= 0
-        } else {
-          let from = pos - p.z[pc]
-          found = from >= 0 && .run(pc + 1, from) == pos
+        if from >= 0 {
+          let end = .run(pc + 1, from, 2)
+          found = end >= 0 && (ahead || end == pos || .accepting)
+          .accepting = false
         }
+        // (*THEN) ends at a lookaround, and the other verbs at one that
+        // is negative, which then holds.
+        if .abort == rxAbortThen || .abort != 0 && how >= 2 { .abort = 0 }
         ok = found != (how >= 2)
         if how >= 2 { .undo(mark) }
         pc = p.x[pc]
@@ -6219,11 +6951,64 @@ extend RxRun {
       } else if op == rxTest {
         ok = .tests(p.x[pc], p.y[pc]) != (p.z[pc] == 1)
         pc += 1
+      } else if op == rxVerb {
+        let v = p.x[pc]
+        if p.y[pc] >= 0 && v != rxSkipTo {
+          .addMark(p.lits[p.y[pc]], pos, v == rxMarked)
+        }
+        if v == rxFail {
+          ok = false
+        } else if v == rxAccept {
+          accept = true
+        } else if v != rxMarked {
+          .stack.push(0 - 1 - pc)
+          .stack.push(pos)
+          .stack.push(.trail.count)
+        }
+        pc += 1
+      } else if op == rxDepth {
+        .set(p.x[pc], .stack.count)
+        pc += 1
+      } else if op == rxSameScript {
+        ok = rxIsScriptRun(.piece(.regs[p.x[pc]], pos), p.bytesMode)
+        pc += 1
+      } else if op == rxRewind {
+        pos = .regs[p.x[pc]] - p.z[pc]
+        ok = pos >= 0
+        pc += 1
+      } else if op == rxAt {
+        ok = pos == .regs[p.x[pc]]
+        pc += 1
+      } else if op == rxMatch && .banned(pos) {
+        ok = false
       } else {
         while .stack.count > base { .stack.pop() }
         return pos
       }
-      if !ok {
+      if accept {
+        // (*ACCEPT): the latest call returns, or what runs ends.
+        if .calls.count > callBase {
+          pc = .backFrom(.calls[.calls.count - 1])
+        } else if kind == 0 && .banned(pos) {
+          ok = false
+        } else {
+          .accepting = kind > 0
+          while .stack.count > base { .stack.pop() }
+          return pos
+        }
+      }
+      while !ok {
+        if .abort != 0 {
+          // A verb gave up on alternatives, down to `abortAt`.
+          if .abortAt < base {
+            .undo(trail)
+            return 0 - 1
+          }
+          var keep = .abortAt
+          if .thenResume { keep += 3 }
+          while .stack.count > keep { .stack.pop() }
+          .abort = 0
+        }
         if .stack.count == base {
           .undo(trail)
           return 0 - 1
@@ -6232,6 +7017,13 @@ extend RxRun {
         pos = .stack.pop()
         pc = .stack.pop()
         .undo(t)
+        if pc >= 0 {
+          ok = true
+          .backtracks += 1
+          if .backtracks > p.limit { .backtracks = rxGiveUp(p.limit) }
+        } else {
+          .verbFailed(0 - 1 - pc, pos)
+        }
       }
     }
     0 - 1
@@ -6242,6 +7034,8 @@ extend RxRun {
   let .search(from:I64):[I64]? {
     var start = from
     let size = (.program.groups + 1) * 2
+    .backtracks = 0
+    .lastMark = nil
     while start <= .n {
       .from = from
       var k = 0
@@ -6257,14 +7051,28 @@ extend RxRun {
         .frameBack = []
         .framePos = []
         .frameRegs = []
+        .frameStack = []
       }
+      if .markName.count > 0 {
+        .markName = []
+        .markPos = []
+        .markSkip = []
+      }
+      .abort = 0
       .regs[0] = start
-      let end = .run(0, start)
+      let end = .run(0, start, 0)
       if end >= 0 {
         .regs[1] = end
+        let k = .markName.count
+        if k > 0 { .lastMark = .some(.markName[k - 1]) }
         return .some(.regs.slice(0, size))
       }
-      start += 1
+      if .abort == rxAbortCommit { return nil }
+      if .abort == rxAbortSkip && .skipTo > start {
+        start = .skipTo
+      } else {
+        start += 1
+      }
     }
     nil
   }
@@ -6302,6 +7110,7 @@ let rxMatchOf<T:Matchable>(input:T, run:RxRun, regs:[I64]):Match<T> {
     range: Range(regs[0], end, false),
     captures: captures,
     named: named,
+    mark: run.lastMark,
   }
 }
 

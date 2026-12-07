@@ -1589,22 +1589,30 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   as `String` counts them: `.` and `\X` match one, a literal matches only
   whole characters, and a class tests a character's first code point. In
   bytes mode the unit is a byte.
-- `\d`, `\w`, `\s`, `\b` and the POSIX classes are of ASCII;
-  `\p{name}` and `\P{name}` are of Unicode's properties: general
-  categories, scripts and Script_Extensions, and its binary properties.
+- `\d`, `\w`, `\s`, `\b` and the POSIX classes are of ASCII, or of
+  Unicode after `(*UCP)`; `\p{name}` and `\P{name}` are of Unicode's
+  properties: general categories, scripts and Script_Extensions,
+  Bidi_Class, and its binary properties.
 - With `i` case is ignored by Unicode's full case folding, so a unit of
   the text and the pattern may differ in length (`ß` and `ss`); classes
   take in what folds alike, escapes do not. In bytes mode `i` is of ASCII.
 - `(?R)`, `(?1)`, `(?&name)` and `\g<1>` call the pattern or a group, and
   `(?(1)yes|no)` and its kin choose by a condition: whether a group has
   matched, whether a call is under way, an assertion, or `DEFINE`.
+- `(?|...)` numbers the groups of each choice alike. The verbs
+  `(*FAIL)`, `(*ACCEPT)`, `(*COMMIT)`, `(*PRUNE)`, `(*SKIP)`, `(*THEN)`
+  and `(*MARK:name)` steer the backtracking, as PCRE2's do. `(*sr:x)`
+  matches `x` if it is of one script. A pattern may begin with settings
+  such as `(*UCP)`, `(*NOTEMPTY)`, `(*CRLF)` and `(*LIMIT_MATCH=n)`.
+- A search that goes back more than 10,000,000 times, or the limit
+  `(*LIMIT_MATCH=n)` sets, traps.
 - What a character is, its properties and its folding are of Unicode
   18.0.
 - The functions are `re.test(s)`, `re.exec(s)`, `re.matchAll(s)`,
   `re.replace(s, with: t)`, `re.replaceAll(s, with: t)` and `re.split(s)`,
   where `s` is a `String` or `Bytes` and the text that comes back is of
   its type. A `Match<T>` has `.text`, `.index`, `.range`, `.captures`,
-  `.named` and `.input`, its places counted in units.
+  `.named`, `.mark` and `.input`, its places counted in units.
 
 ## Traps
 
@@ -1620,6 +1628,7 @@ happen. There is no way to catch a trap.
 | `a / b`, `a % b` on `Int64`   | `b` is zero; for `/`, also if the quotient does not fit |
 | `I64(x)`, `U8(x)` and the others, `Byte(n)` | the number does not fit the type, or is NaN |
 | reading a top-level variable  | its initializer has not run yet and it holds a reference |
+| a `RegExp` search             | it goes back more than 10,000,000 times, or as many as `(*LIMIT_MATCH=n)` says |
 
 Integer addition, subtraction and multiplication do not trap: a result that
 does not fit wraps around, at the size of its type. Float arithmetic never traps; it yields `inf` or

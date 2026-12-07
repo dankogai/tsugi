@@ -1,0 +1,32 @@
+// Verbs, (*UCP) and script runs on Strings.
+let all(re:RegExp, s:String) {
+  let found:[String] = []
+  for m in re.matchAll(s) {
+    if let mark = m.mark {
+      found.push(`${m.index}:${m.text}*${String(mark)}`)
+    } else {
+      found.push(`${m.index}:${m.text}`)
+    }
+  }
+  say(`${re} ${found}`)
+}
+
+let main() {
+  // In (*UCP), `\w`, `\d`, `\s` and `\b` know more than ASCII.
+  let s = "naïve café, ٣٤ and ２０２６ in 東京"
+  all(/\w+/, s)
+  all(/(*UCP)\w+/, s)
+  all(/(*UCP)\d+/, s)
+  all(/(*UCP)\bé/, "éa aé")
+  all(/(*UCP)[[:upper:]]/, "Éa É")
+  // Script runs: one script, Japanese mixing Han and kana.
+  all(/(*sr:\p{L}+)/, "abcαβγ東京とトウキョウ")
+  all(/(*sr:\w+)/, "abc١٢")
+  all(/(*UCP)(*sr:\d+)/, "12٣٤")
+  // Marks, on the way to a match.
+  all(/(*:日)日|(*:本)本/, "日本")
+  // Bidi_Class.
+  all(/\p{bc=R}+|\p{bc=AL}+/, "abc אבג سلام")
+  // A branch reset numbers each choice's groups the same.
+  if let m = /(?|(\d+)年|(\d+)月)/.exec("12月") { say(m.captures) }
+}

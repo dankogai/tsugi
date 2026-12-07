@@ -1,0 +1,204 @@
+// Branch reset, verbs, the settings at the start of a pattern, groups
+// of `(*name:...)`, script runs and Bidi_Class.
+let rx(p:Bytes, sw:Bytes):RegExp? {
+  match RegExp(p, sw) {
+    .ok(re) => .some(re),
+    .err(why) => {
+      say('error: ' ++ why)
+      nil
+    }
+  }
+}
+
+// Every match of `p` in `s`, with its groups and its mark.
+let all(p:Bytes, sw:Bytes, s:Bytes) {
+  if let re = rx(p, sw) {
+    let found:[Bytes] = []
+    for m in re.matchAll(s) {
+      var t = m.index.text() ++ ':' ++ m.text
+      var k = 1
+      while k < m.captures.count {
+        t = t ++ '|' ++ (m.captures[k] ?? '-')
+        k += 1
+      }
+      if let mark = m.mark { t = t ++ '*' ++ mark }
+      found.push(t)
+    }
+    say(re.text() ++ ' ' ++ ' '.join(found))
+  }
+}
+
+let main() {
+  // Branch reset, verbs and marks.
+  all('(?|(a)|(b)(c))(d)?', '', 'a bc ad bcd')
+  all('(?|(?<x>a)|(?<x>b))\\k<x>', '', 'aa bb ab')
+  all('a+(*COMMIT)b', '', 'aaac aab')
+  all('(*COMMIT)abc', '', 'xabc')
+  all('a+(*PRUNE)b|a+c', '', 'aaac')
+  all('a+(*SKIP)b', '', 'aaacaab')
+  all('aaa(*SKIP)x|a', '', 'aaay')
+  all('a(*THEN)b|ac', '', 'ac ab')
+  all('a(?:b(*THEN)c|d)|ae', '', 'abd ad ae')
+  all('a(*FAIL)|b', '', 'ab')
+  all('a(*F)|b', '', 'ab')
+  all('(a(*ACCEPT)b)c', '', 'ac')
+  all('(*MARK:A)x|(*MARK:B)y', '', 'xy')
+  all('(*:A)a+(*SKIP:A)b|.', '', 'aaac')
+  all('^(a(*THEN)b|a(?1)?c)$', '', 'aacc')
+  all('^(a(*THEN)b|a(?1)?c)$', '', 'ab')
+  all('^(?:a(*THEN)x|a(?:b(*THEN)y|bz))$', '', 'abz')
+  all('(a)(*ACCEPT)', '', 'a')
+  all('(?<n>a(*ACCEPT))b', '', 'ab')
+  // THEN in the last alternative: the group fails, and what is before it
+  // is gone back into.
+  all('(?:a|ab)(?:x|b(*THEN)c)', '', 'abbc')
+  all('a+(?:b(*THEN)c|(*FAIL))|ad', '', 'aabd ad')
+  // THEN without an inner alternation goes to the enclosing one.
+  all('a(b(*THEN)c)|ab', '', 'abd')
+  // In a call: COMMIT fails only the call.
+  all('(?:(?1)|ab)(?(DEFINE)(a(*COMMIT)x))', '', 'ab')
+  all('(?:(?1)|ab)(?(DEFINE)(a(*PRUNE)x))', '', 'ab')
+  all('(?:(?1)|ab)(?(DEFINE)(a(*THEN)x))', '', 'ab')
+  // ACCEPT in a call returns from it.
+  all('(?1)c(?(DEFINE)(a(*ACCEPT)b))', '', 'ac abc')
+  // In a negative lookahead, COMMIT makes it hold.
+  all('(?!a(*COMMIT)b)a\\w', '', 'ac ab')
+  // In a positive lookahead, COMMIT is as it is anywhere.
+  all('(?=a(*COMMIT)b)a\\w|c', '', 'ac c')
+  // THEN does not leave a lookaround.
+  all('(?=a(*THEN)b)a|ac', '', 'ac')
+  // ACCEPT in an atomic group ends the match.
+  all('(?>a(*ACCEPT)b)c', '', 'ax')
+  // ACCEPT in a lookahead: it holds.
+  all('(?=a(*ACCEPT)b)ax', '', 'ax')
+  all('(?!a(*ACCEPT)b)ax', '', 'ax ex')
+  // ACCEPT with NOTEMPTY.
+  all('(*NOTEMPTY)(*ACCEPT)a|b', '', 'b')
+  // Recursion with THEN.
+  // Marks.
+  all('(*MARK:A)a(*MARK:B)b|(*MARK:C)c', '', 'ab c')
+  all('(?:x(*MARK:X)y|z)', '', 'xz')
+  all('a(*PRUNE:P)b|c', '', 'ab c')
+  // SKIP:NAME with no such mark does nothing.
+  all('a+(*SKIP:Q)b|a', '', 'aac')
+  // Settings, assertions, script runs and Bidi_Class.
+  all('(*UCP)\\w+', '', 'caf\xc3\xa9 na\xc3\xafve')
+  all('\\w+', '', 'caf\xc3\xa9')
+  all('(*UCP)[[:alpha:]]+', '', 'caf\xc3\xa9!')
+  all('(*UCP)\\bx', '', '\xc3\xa9x x')
+  all('(*NOTEMPTY)a*', '', 'baab')
+  all('(*NOTEMPTY_ATSTART)a*', '', 'baab')
+  all('(*CRLF)^.', 'm', 'a\nb\r\nc')
+  all('(*ANYCRLF)^.', 'mb', 'a\nb\rc\r\nd')
+  all('(*CR).', 'b', 'a\rb\nc')
+  all('\\p{bc=AL}+', '', 'a\xd8\xb3\xd9\x84\xd8\xa7\xd9\x85b')
+  all('\\p{Bidi_Class:R}', '', 'a\xd7\x90b')
+  all('\\p{bc=L}+', '', 'ab\xd7\x90')
+  all('(*sr:\\w+)', '', 'abc')
+  all('(*sr:.+)', '', 'ab\xce\xb1\xce\xb2')
+  let japanese = '\xe6\xbc\xa2\xe5\xad\x97\xe3\x81\x8b\xe3\x81\xaa'
+  all('(*sr:\\p{L}+)', '', japanese ++ '\xe3\x82\xab\xe3\x83\x8a')
+  all('(*sr:\\d+)', '', '12\xd9\xa3')
+  all('(*pla:a)\\w', '', 'ab')
+  all('(*nla:a)\\w', '', 'ab')
+  all('(*plb:a)\\w', '', 'ab')
+  all('(*nlb:a)\\w', '', 'ab')
+  all('(*atomic:a+)a', '', 'aaa')
+  all('(?*(a+))\\1b', '', 'aaab')
+  all('(*napla:(a+))b', '', 'aab')
+  all('(?<*(ab|cd))e', '', 'abe cde')
+  all('(*LIMIT_MATCH=1000)(a+)+$', '', 'aaaa')
+  rx('(*BOGUS)', '')
+  rx('a(*UCP)', '')
+  rx('(*MARK)', '')
+  rx('(*pla)', '')
+  rx('(*foo:a)', '')
+  rx('(*LIMIT_MATCH)', '')
+  rx('(*UCP=1)', '')
+  rx('(*UTF)', 'b')
+  rx('(*', '')
+  rx('(?|(?<a>x)|(?<b>y))', '')
+  rx('(?<*a+)', '')
+  // Script runs.
+  all('(*sr:\\p{L}+)', '', 'ab\xce\xb1')
+  all('(*sr:\\p{L}+)', '', '\xe6\xbc\xa2\xea\xb0\x80')
+  all('(*sr:\\p{L}+)', '', '\xe6\xbc\xa2\xe3\x84\x85')
+  all('(*sr:\\p{L}+)', '', '\xea\xb0\x80\xe3\x81\x8b')
+  all('(*sr:\\w+)', 'b', 'abc')
+  all('(*UCP)(*sr:\\d+)', '', '12\xd9\xa3\xd9\xa4')
+  all('(*asr:\\p{L}+)\\p{L}', '', 'abc')
+  all('(*sr:\\p{L}+)\\p{L}', '', 'abc')
+  // Newlines.
+  all('a$', '', 'a\n')
+  all('(*CRLF)a$', 'b', 'a\r\n')
+  all('(*CRLF)a$', 'b', 'a\n')
+  all('(*ANY)a$', '', 'a\xe2\x80\xa8')
+  all('(*NUL)^.', 'm', 'a\x00b')
+  all('(*BSR_ANYCRLF)\\R', '', '\r\n\x0b')
+  all('\\R', '', '\r\n\x0b')
+  // A code point by its number.
+  all('\\N{U+41}\\N{U+3b1}+', '', 'A\xce\xb1\xce\xb1 A')
+  all('[\\N{U+61}-\\N{U+63}]+', '', 'abcd')
+  all('a\\Nb', '', 'a\nb axb')
+  // Mistakes, and what is not one.
+  rx('\\N{U+}', '')
+  rx('\\N{U+41', '')
+  rx('\\N{U+41}', 'b')
+  rx('(?|(a)|(b)(c))\\3', '')
+  rx('(?|(a)|(b))\\2', '')
+  rx('(?|(?<a>x)|(?<a>y))\\k<a>', '')
+  rx('(?|(?<a>x)|(?<b>y))', '')
+  rx('(?<a>x)(?<a>y)', '')
+  rx('(?|(a)|(?<n>b))', '')
+  rx('(?|a|b', '')
+  rx('(?|(a)(b)|(c))(?-1)', '')
+  rx('(*FAIL)', '')
+  rx('(*F)', '')
+  rx('(*ACCEPT)', '')
+  rx('(*ACCEPT:x)', '')
+  rx('(*COMMIT)', '')
+  rx('(*PRUNE:p)', '')
+  rx('(*SKIP)', '')
+  rx('(*SKIP:s)', '')
+  rx('(*THEN)', '')
+  rx('(*THEN:t)', '')
+  rx('(*MARK:m)', '')
+  rx('(*:m)', '')
+  rx('(*MARK)', '')
+  rx('(*)', '')
+  rx('(*:)', '')
+  rx('(*PRUNE:)', '')
+  rx('(*NOPE)', '')
+  rx('(*nope:a)', '')
+  rx('(*COMMIT', '')
+  rx('(*MARK:abc', '')
+  rx('(*FAIL)+', '')
+  rx('a(*UCP)', '')
+  rx('(*UCP)(*UTF)(*NO_JIT)a', '')
+  rx('(*LIMIT_MATCH=10)(*LIMIT_HEAP=5)(*LIMIT_DEPTH=1)a', '')
+  rx('(*LIMIT_MATCH)a', '')
+  rx('(*LIMIT_MATCH=)a', '')
+  rx('(*LIMIT_MATCH=1', '')
+  rx('(*UCP=1)', '')
+  rx('(*UTF)', 'b')
+  rx('(*CRLF)(*BSR_ANYCRLF)(*NOTEMPTY)x', '')
+  rx('(*pla:a)', '')
+  rx('(*positive_lookahead:a)', '')
+  rx('(*nlb:a+)', '')
+  rx('(*plb:ab|c)', '')
+  rx('(*naplb:a*)', '')
+  rx('(*sr:a)+', '')
+  rx('(*asr:a)*', '')
+  rx('(*atomic:a', '')
+  rx('(*pla:a)+', '')
+  rx('(?*a)', '')
+  rx('(?<*a|bc)', '')
+  rx('(?<*a+)', '')
+  rx('(?<=(*sr:ab))', '')
+  rx('(?<=a(*COMMIT)b)', '')
+  rx('\\p{bc=AL}', '')
+  rx('\\p{Bidi_Class:Right_To_Left}', '')
+  rx('\\p{bidiclass=nope}', '')
+  rx('\\p{bc}', '')
+  rx('(?(1)a|b)(*THEN)(x)', '')
+}

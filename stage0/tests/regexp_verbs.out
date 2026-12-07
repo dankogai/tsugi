@@ -1,0 +1,124 @@
+/(?|(a)|(b)(c))(d)?/ 0:a|a|-|- 2:bc|b|c|- 5:ad|a|-|d 8:bcd|b|c|d
+/(?|(?<x>a)|(?<x>b))\k<x>/ 0:aa|a 3:bb|b
+/a+(*COMMIT)b/ 
+/(*COMMIT)abc/ 
+/a+(*PRUNE)b|a+c/ 
+/a+(*SKIP)b/ 4:aab
+/aaa(*SKIP)x|a/ 
+/a(*THEN)b|ac/ 0:ac 3:ab
+/a(?:b(*THEN)c|d)|ae/ 4:ad 7:ae
+/a(*FAIL)|b/ 1:b
+/a(*F)|b/ 1:b
+/(a(*ACCEPT)b)c/ 0:a|a
+/(*MARK:A)x|(*MARK:B)y/ 0:x*A 1:y*B
+/(*:A)a+(*SKIP:A)b|./ 3:c
+/^(a(*THEN)b|a(?1)?c)$/ 0:aacc|aacc
+/^(a(*THEN)b|a(?1)?c)$/ 0:ab|ab
+/^(?:a(*THEN)x|a(?:b(*THEN)y|bz))$/ 0:abz
+/(a)(*ACCEPT)/ 0:a|a
+/(?<n>a(*ACCEPT))b/ 0:a|a
+/(?:a|ab)(?:x|b(*THEN)c)/ 0:abbc
+/a+(?:b(*THEN)c|(*FAIL))|ad/ 5:ad
+/a(b(*THEN)c)|ab/ 0:ab|-
+/(?:(?1)|ab)(?(DEFINE)(a(*COMMIT)x))/ 0:ab|-
+/(?:(?1)|ab)(?(DEFINE)(a(*PRUNE)x))/ 0:ab|-
+/(?:(?1)|ab)(?(DEFINE)(a(*THEN)x))/ 0:ab|-
+/(?1)c(?(DEFINE)(a(*ACCEPT)b))/ 0:ac|-
+/(?!a(*COMMIT)b)a\w/ 0:ac
+/(?=a(*COMMIT)b)a\w|c/ 
+/(?=a(*THEN)b)a|ac/ 0:ac
+/(?>a(*ACCEPT)b)c/ 0:a
+/(?=a(*ACCEPT)b)ax/ 0:ax
+/(?!a(*ACCEPT)b)ax/ 
+/(*NOTEMPTY)(*ACCEPT)a|b/ 0:b
+/(*MARK:A)a(*MARK:B)b|(*MARK:C)c/ 0:ab*B 3:c*C
+/(?:x(*MARK:X)y|z)/ 1:z
+/a(*PRUNE:P)b|c/ 0:ab*P 3:c
+/a+(*SKIP:Q)b|a/ 0:a 1:a
+/(*UCP)\w+/ 0:café 5:naïve
+/\w+/ 0:caf
+/(*UCP)[[:alpha:]]+/ 0:café
+/(*UCP)\bx/ 3:x
+/(*NOTEMPTY)a*/ 1:aa
+/(*NOTEMPTY_ATSTART)a*/ 1:aa 4:
+/(*CRLF)^./m 0:a 4:c
+/(*ANYCRLF)^./mb 0:a 2:b 4:c 7:d
+/(*CR)./b 0:a 2:b 3:
+ 4:c
+/\p{bc=AL}+/ 1:سلام
+/\p{Bidi_Class:R}/ 1:א
+/\p{bc=L}+/ 0:ab
+/(*sr:\w+)/ 0:abc
+/(*sr:.+)/ 0:ab 2:αβ
+/(*sr:\p{L}+)/ 0:漢字かなカナ
+/(*sr:\d+)/ 0:12
+/(*pla:a)\w/ 0:a
+/(*nla:a)\w/ 1:b
+/(*plb:a)\w/ 1:b
+/(*nlb:a)\w/ 0:a
+/(*atomic:a+)a/ 
+/(?*(a+))\1b/ 0:aaab|aaa
+/(*napla:(a+))b/ 
+/(?<*(ab|cd))e/ 2:e|ab 6:e|cd
+/(*LIMIT_MATCH=1000)(a+)+$/ 0:aaaa|aaaa
+error: `(*BOGUS)` is not a verb
+error: `(*UCP)` goes at the start of the pattern
+error: `(*MARK)` needs a name: `(*MARK:name)`
+error: `(*pla)` is not a verb
+error: `(*foo:` is not a kind of group
+error: `(*LIMIT_MATCH)` needs a number: `(*LIMIT_MATCH=n)`
+error: `(*UCP)` takes no number
+error: `(*UTF)` cannot be on in bytes mode
+error: `(*` is not closed
+error: group 1 has two names
+error: a lookbehind must be of a fixed length
+/(*sr:\p{L}+)/ 0:ab 2:α
+/(*sr:\p{L}+)/ 0:漢가
+/(*sr:\p{L}+)/ 0:漢ㄅ
+/(*sr:\p{L}+)/ 0:가 1:か
+/(*sr:\w+)/b 0:abc
+/(*UCP)(*sr:\d+)/ 0:12 2:٣٤
+/(*asr:\p{L}+)\p{L}/ 
+/(*sr:\p{L}+)\p{L}/ 0:abc
+/a$/ 0:a
+/(*CRLF)a$/b 0:a
+/(*CRLF)a$/b 
+/(*ANY)a$/ 0:a
+/(*NUL)^./m 0:a 2:b
+/(*BSR_ANYCRLF)\R/ 0:
+
+/\R/ 0:
+ 1:
+/\N{U+41}\N{U+3b1}+/ 0:Aαα
+/[\N{U+61}-\N{U+63}]+/ 0:abc
+/a\Nb/ 4:axb
+error: `\N{U+` is followed by hex digits and `}`
+error: `\N{U+` is followed by hex digits and `}`
+error: `\N{U+...}` is not for bytes mode
+error: group 3 does not exist
+error: group 2 does not exist
+error: group 1 has two names
+error: the group name `a` is used twice
+error: `(` is not closed
+error: `(*MARK)` needs a name: `(*MARK:name)`
+error: `(*MARK)` needs a name: `(*MARK:name)`
+error: the name after `(*:` is empty
+error: the name after `(*PRUNE:` is empty
+error: `(*NOPE)` is not a verb
+error: `(*nope:` is not a kind of group
+error: `(*` is not closed
+error: `(*` is not closed
+error: `+` follows nothing to repeat
+error: `(*UCP)` goes at the start of the pattern
+error: `(*LIMIT_MATCH)` needs a number: `(*LIMIT_MATCH=n)`
+error: `(*LIMIT_MATCH=` is followed by digits and `)`
+error: `(*LIMIT_MATCH` is not closed
+error: `(*UCP)` takes no number
+error: `(*UTF)` cannot be on in bytes mode
+error: a lookbehind must be of a fixed length
+error: a lookbehind must be of a fixed length
+error: `(` is not closed
+error: `+` follows nothing to repeat
+error: a lookbehind must be of a fixed length
+error: `\p{bidiclass=nope}` is not a property
+error: `\p{bc}` is not a property

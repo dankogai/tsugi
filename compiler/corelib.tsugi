@@ -4772,6 +4772,10 @@ enum NormalForm { .nfc, .nfd, .nfkc, .nfkd }
 //         condition of each mapping; where its numbers begin in 18, which
 //         is the numbers of `ucSpecialTable`; and the ranges of the code
 //         points that are Cased, Case_Ignorable and Soft_Dotted.
+//     22  the first letter of each general category, by `ucCategoryIs`.
+//  23-24  the simple title case mapping where it is not the upper, from
+//         and to, by `ucMapCase`.
+//     25  the ranges of the code points that are White_Space, by `ucSpace`.
 var ucData:[[I64]] = []
 
 // The words of the names, and then the prefixes of those made by a rule.
@@ -4780,7 +4784,7 @@ var ucWords:[Bytes] = []
 // `ucData`, its tables empty until they are read.
 let ucTables():[[I64]] {
   if ucData.count == 0 {
-    ucData = array(22, { i in
+    ucData = array(26, { i in
       let none:[I64] = []
       none
     })
@@ -4993,11 +4997,14 @@ let ucMappingOf(table:Bytes, from:[I64], to:[I64]) {
 }
 
 // `cp` by a simple mapping, one code point to one: `which` 0 is the upper
-// case, 1 the lower and 2 the case folding. One that has none is itself.
+// case, 1 the lower, 2 the case folding and 3 the title case, which is the
+// upper but where UnicodeData.txt says otherwise. One that has none is
+// itself.
 let ucMapCase(cp:I64, which:I64):I64 {
   if cp < 128 {
-    if which == 0 && cp >= 97 && cp <= 122 { return cp - 32 }
-    if which != 0 && cp >= 65 && cp <= 90 { return cp + 32 }
+    let up = which == 0 || which == 3
+    if up && cp >= 97 && cp <= 122 { return cp - 32 }
+    if !up && cp >= 65 && cp <= 90 { return cp + 32 }
     return cp
   }
   if which == 2 {
@@ -5009,9 +5016,15 @@ let ucMapCase(cp:I64, which:I64):I64 {
   if t[7].count == 0 {
     ucMappingOf(ucUpperTable(), t[7], t[8])
     ucMappingOf(ucLowerTable(), t[9], t[10])
+    ucMappingOf(ucTitleTable(), t[23], t[24])
   }
-  let k = rxFind(t[7 + which * 2], cp)
-  if k >= 0 { t[8 + which * 2][k] } else { cp }
+  if which == 3 {
+    let k = rxFind(t[23], cp)
+    if k >= 0 { return t[24][k] }
+  }
+  let w = if which == 3 { 0 } else { which }
+  let k = rxFind(t[7 + w * 2], cp)
+  if k >= 0 { t[8 + w * 2][k] } else { cp }
 }
 
 // The valid UTF-8 `s` with each code point mapped as `ucMapCase` does.
@@ -5038,8 +5051,9 @@ let ucSpecialLoad():[[I64]] {
     t[15].push(cp)
     t[16].push(n[i + 1])
     t[17].push(i + 2)
-    let lower = n[i + 2]
-    i += 4 + lower + n[i + 3 + lower]
+    // Past the lower case, the title and the upper.
+    i += 2
+    for k in 0 ..< 3 { i += 1 + n[i] }
   }
   t[18] = n
   let names = rxPropertyNames()
@@ -5095,14 +5109,15 @@ let ucCondition(t:[[I64]], cps:[I64], i:I64, k:I64, language:Bytes):Bool {
   true
 }
 
-// `cps[i]` in its upper case, or its lower, added to `out`: by the first
-// mapping of SpecialCasing.txt whose condition holds, or by its one
-// without, or else by the simple mapping.
+// `cps[i]` mapped as `ucMapCase` maps by `which`, 0 to the upper case, 1
+// the lower and 3 the title, added to `out`: by the first mapping of
+// SpecialCasing.txt whose condition holds, or by its one without, or else
+// by the simple mapping.
 let ucFullCase(
   t:[[I64]],
   cps:[I64],
   i:I64,
-  upper:Bool,
+  which:I64,
   language:Bytes,
   out:[Byte],
 ) {
@@ -5123,11 +5138,13 @@ let ucFullCase(
     if at < 0 { at = plain }
   }
   if at < 0 {
-    utf8Push(out, ucMapCase(cp, if upper { 0 } else { 1 }))
+    utf8Push(out, ucMapCase(cp, which))
     return
   }
+  // The lower case comes first, then the title and the upper.
   let n = t[18]
-  if upper { at += 1 + n[at] }
+  if which != 1 { at += 1 + n[at] }
+  if which == 0 { at += 1 + n[at] }
   for j in at + 1 ..< at + 1 + n[at] { utf8Push(out, n[j]) }
 }
 
@@ -5142,28 +5159,133 @@ let ucLanguage(tag:Bytes):Bytes {
   bytes(out)
 }
 
-// The valid UTF-8 `s` in its upper case, or its lower, by the full case
-// mappings, in `language`. ASCII but for Turkish and Azeri is mapped
-// simply, since nothing else can change it.
-let ucCasedFully(s:Bytes, upper:Bool, language:Bytes):Bytes {
-  let lang = ucLanguage(language)
-  var ascii = lang != \'tr\' && lang != \'az\'
-  for b in s {
-    if I64(b) >= 0x80 {
-      ascii = false
-      break
-    }
-  }
-  if ascii { return ucCased(s, if upper { 0 } else { 1 }) }
-  let t = ucSpecialLoad()
+// The code points of the valid UTF-8 `s`.
+let ucCodePoints(s:Bytes):[I64] {
   let cps:[I64] = []
   var i = 0
   while i < s.count {
     cps.push(utf8At(s, i))
     i += utf8Width(I64(s[i]))
   }
+  cps
+}
+
+// Whether `s` is all ASCII, and the mappings of `language` do not change
+// that: those of Turkish and Azeri do.
+let ucPlain(s:Bytes, language:Bytes):Bool {
+  if language == \'tr\' || language == \'az\' { return false }
+  for b in s {
+    if I64(b) >= 0x80 { return false }
+  }
+  true
+}
+
+// The valid UTF-8 `s` in its upper case, or its lower, as `which` says, 0
+// or 1, by the full case mappings, in `language`.
+let ucCasedFully(s:Bytes, which:I64, language:Bytes):Bytes {
+  let lang = ucLanguage(language)
+  if ucPlain(s, lang) { return ucCased(s, which) }
+  let t = ucSpecialLoad()
+  let cps = ucCodePoints(s)
   let out:[Byte] = []
-  for j in 0 ..< cps.count { ucFullCase(t, cps, j, upper, lang, out) }
+  for j in 0 ..< cps.count { ucFullCase(t, cps, j, which, lang, out) }
+  bytes(out)
+}
+
+// Whether `cps[i]` begins a word, for the title case: whether what comes
+// before it, passing over what is case-ignorable, is not a letter, a mark
+// or a number, or there is nothing before it.
+let ucWordStart(t:[[I64]], cps:[I64], i:I64):Bool {
+  var j = i - 1
+  while j >= 0 && rxHas(t[20], cps[j]) { j -= 1 }
+  if j < 0 { return true }
+  let c = cps[j]
+  !ucCategoryIs(c, 76) && !ucCategoryIs(c, 77) && !ucCategoryIs(c, 78)
+}
+
+// The valid UTF-8 `s` with each word in title case, in `language`: its
+// first code point in the title case, and the rest in the lower.
+let ucTitled(s:Bytes, language:Bytes):Bytes {
+  let lang = ucLanguage(language)
+  let t = ucSpecialLoad()
+  let cps = ucCodePoints(s)
+  let out:[Byte] = []
+  for j in 0 ..< cps.count {
+    let which = if ucWordStart(t, cps, j) { 3 } else { 1 }
+    ucFullCase(t, cps, j, which, lang, out)
+  }
+  bytes(out)
+}
+
+// The valid UTF-8 `s` with its first code point mapped by `which`, 3 to
+// the title case or 1 to the lower, in `language`, and the rest as it is.
+let ucFirstCased(s:Bytes, which:I64, language:Bytes):Bytes {
+  if s.count == 0 { return s }
+  let lang = ucLanguage(language)
+  let rest = s.slice(utf8Width(I64(s[0])), s.count)
+  let out:[Byte] = []
+  if ucPlain(s, lang) {
+    utf8Push(out, ucMapCase(I64(s[0]), which))
+  } else {
+    ucFullCase(ucSpecialLoad(), ucCodePoints(s), 0, which, lang, out)
+  }
+  bytes(out) ++ rest
+}
+
+// Whether `cp` is White_Space.
+let ucSpace(cp:I64):Bool {
+  if cp < 0x80 { return cp == 32 || cp >= 9 && cp <= 13 }
+  let t = ucTables()
+  if t[25].count == 0 {
+    t[25] = rxProperty(rxNamed(rxPropertyNames(), \'White_Space\'))
+  }
+  rxHas(t[25], cp)
+}
+
+// Whether the code points of the valid UTF-8 `s` from `from` up to `to`
+// are all White_Space.
+let ucAllSpace(s:Bytes, from:I64, to:I64):Bool {
+  var i = from
+  while i < to {
+    if !ucSpace(utf8At(s, i)) { return false }
+    i += utf8Width(I64(s[i]))
+  }
+  true
+}
+
+// The valid UTF-8 `s` without the characters at its start, if `start`,
+// and at its end, if `end`, that are white space: whose code points are
+// all White_Space.
+let ucTrimmed(s:Bytes, start:Bool, end:Bool):Bytes {
+  var from = 0
+  var to = 0
+  var i = 0
+  var seen = false
+  while i < s.count {
+    let next = graphemeEnd(s, i)
+    if !ucAllSpace(s, i, next) {
+      if !seen { from = i }
+      seen = true
+      to = next
+    }
+    i = next
+  }
+  if !seen { return s.slice(0, 0) }
+  s.slice(if start { from } else { 0 }, if end { to } else { s.count })
+}
+
+// The characters of `fill`, over and over, until there are `n` of them.
+let ucFilled(fill:Bytes, n:I64):Bytes {
+  let out:[Byte] = []
+  var left = n
+  var i = 0
+  while left > 0 {
+    if i >= fill.count { i = 0 }
+    let next = graphemeEnd(fill, i)
+    for k in i ..< next { out.push(fill[k]) }
+    i = next
+    left -= 1
+  }
   bytes(out)
 }
 
@@ -5280,7 +5402,12 @@ let ucCategory(cp:I64):I64 {
 // The first letter of the general category of `cp`: `L` for a letter.
 let ucCategoryIs(cp:I64, letter:I64):Bool {
   let k = ucCategory(cp)
-  k >= 0 && I64(rxShortName(rxCategoryNames(), k)[0]) == letter
+  if k < 0 { return false }
+  let t = ucTables()
+  if t[22].count == 0 {
+    for name in rxCategoryNames().split(\' \') { t[22].push(I64(name[0])) }
+  }
+  t[22][k] == letter
 }
 
 // The long name of value `k` of `names`, the second of its names, or
@@ -5312,13 +5439,78 @@ extend String {
   // a sharp s, and a final sigma at the end of a word. `language`, such as
   // `\'tr\'`, `\'az\'` or `\'lt\'`, adds the mappings of that language.
   let .upper(language:Bytes = \'\'):String {
-    String { _bytes: ucCasedFully(._bytes, true, language) }
+    String { _bytes: ucCasedFully(._bytes, 0, language) }
   }
   let .lower(language:Bytes = \'\'):String {
-    String { _bytes: ucCasedFully(._bytes, false, language) }
+    String { _bytes: ucCasedFully(._bytes, 1, language) }
   }
   let .fold(language:Bytes = \'\'):String {
     String { _bytes: ucFolded(._bytes, language) }
+  }
+
+  // Each word in title case: its first letter in the title case, which is
+  // the upper but for a few, such as the digraph U+01C6, and the rest in
+  // the lower. A word begins with a letter, a mark or a number that comes
+  // after none, passing over what is case-ignorable, as an apostrophe is.
+  let .title(language:Bytes = \'\'):String {
+    String { _bytes: ucTitled(._bytes, language) }
+  }
+
+  // The first code point in the title case, or in the lower, and the rest
+  // as it is, as Perl\'s `ucfirst` and `lcfirst` have it.
+  let .ucfirst(language:Bytes = \'\'):String {
+    String { _bytes: ucFirstCased(._bytes, 3, language) }
+  }
+  let .lcfirst(language:Bytes = \'\'):String {
+    String { _bytes: ucFirstCased(._bytes, 1, language) }
+  }
+
+  // Without the white space at both ends, at the start, or at the end: the
+  // characters whose code points are all White_Space.
+  let .trim():String { String { _bytes: ucTrimmed(._bytes, true, true) } }
+  let .trimStart():String {
+    String { _bytes: ucTrimmed(._bytes, true, false) }
+  }
+  let .trimEnd():String {
+    String { _bytes: ucTrimmed(._bytes, false, true) }
+  }
+
+  // `length` characters long, with as many of the characters of `fill`,
+  // over and over, before it, or after it, as that takes. One that long
+  // already, or a `fill` that is empty, leaves it as it is.
+  let .padStart(length:I64, with:String = String(\' \')):String {
+    let n = length - .count
+    if n <= 0 || with.isEmpty { return self }
+    String { _bytes: ucFilled(with._bytes, n) ++ ._bytes }
+  }
+  let .padEnd(length:I64, with:String = String(\' \')):String {
+    let n = length - .count
+    if n <= 0 || with.isEmpty { return self }
+    String { _bytes: ._bytes ++ ucFilled(with._bytes, n) }
+  }
+
+  // It `count` times over. A negative `count` traps.
+  let .repeat(count:I64):String {
+    String { _bytes: \'\'.join(array(count, { i in ._bytes })) }
+  }
+
+  // Its characters the other way round, each as it is: a flag or a letter
+  // with its accents stays one.
+  let .reverse():String {
+    let parts:[Bytes] = []
+    var i = 0
+    while i < ._bytes.count {
+      let next = graphemeEnd(._bytes, i)
+      parts.push(._bytes.slice(i, next))
+      i = next
+    }
+    let out:[Bytes] = []
+    var k = parts.count - 1
+    while k >= 0 {
+      out.push(parts[k])
+      k -= 1
+    }
+    String { _bytes: \'\'.join(out) }
   }
 
   // The characters, each a String of its own.
@@ -5357,6 +5549,7 @@ extend U32 {
   let .upper:U32 { U32(ucMapCase(I64(self), 0)) }
   let .lower:U32 { U32(ucMapCase(I64(self), 1)) }
   let .fold:U32 { U32(ucMapCase(I64(self), 2)) }
+  let .title:U32 { U32(ucMapCase(I64(self), 3)) }
 
   // Its canonical decomposition, all the way, as NFD has it; and that
   // with the compatibility decompositions, as NFKD has it. An empty
@@ -7224,7 +7417,7 @@ BLkBLm02BLkBL502BLkBLb02BLuBLm02BLkBLdBZDt2DjDj\'\'\'
 }
 
 // The simple upper and lower case mappings, as `rxFoldTable` has the
-// folding.
+// folding, and the title case where it is not the upper.
 let ucUpperTable():Bytes {
   \'\'\'\\
 D1p1C1Bq00BOeBam1C1161C1000Hi1n23100Oh122327232m232223000Sp000M62123200330035\\
@@ -7259,12 +7452,16 @@ D0Bg002100U-f000HOd000U,f2222100VBp000U-r000VBv000VBt10022002811VDv0Bh2281224\\
 22100CTE3000CSWd400CSWdi002)m11C3U+jp1C0BG5B71CgE8B31CgEsa1Ce1e1Ce161Ce111CeB\\
 XaBi1E0Etl1C0CZqv1C0VM0v1C0C0o1Bm*E7002712220023002m3223622CM1B11C4\'\'\'
 }
+let ucTitleTable():Bytes {
+  \'\'\'\\
+O400200000003000200000003000200000003B400200000003DWsBa102210\'\'\'
+}
 
 // The full case mappings: the conditions, `;` apart, each a language,
 // a context, or both; and the mappings, each the code point, after the
 // one before, which may be the same; the number of its condition, after
-// 1, or 0; and its lower and upper case, each how many code points and
-// those.
+// 1, or 0; and its lower, title and upper case, each how many code
+// points and those.
 let ucSpecialConditions():Bytes {
   \'\'\'\\
 Final_Sigma;lt After_Soft_Dotted;lt More_Above;lt;tr;az;tr After_I;az After_I\\
@@ -7272,25 +7469,32 @@ Final_Sigma;lt After_Soft_Dotted;lt More_Above;lt;tr;az;tr After_I;az After_I\\
 }
 let ucSpecialTable():Bytes {
   \'\'\'\\
-C932D9Y71C9091Jh1C90a1Jh1C9132DaY71Cav51D91Jg061D91JgD343D9Y7Y01Gc143D9Y7Y11G\\
-di01Gv2CjCjC943D9Y7Y31J8632JfY71Je202D9Y71Jg051D91Jg061D91Jgp01K92VsCeF701Pg2\\
-CaYcIn21Y700701Y70801Y7E901*g3*pY8Y1j11,21+3d01+g3+5Y8Y1On01BM72BJlBKiGIf01HU\\
-m2C8Zh101HUn2CkY8101HUo2CnYa101HUp2CpYa101HUq2C1VuFm01H(g2+5Yj201H(i3+5YjY020\\
-1H(k3+5YjY1201H(m3+5Yj(2Ba01H*02HY8*p101H*12HY9*p101H*22HYa*p101H*32HYb*p101H\\
-*42HYc*p101H*52HYd*p101H*62HYe*p101H*72HYf*p101H*02HY8*p101H*12HY9*p101H*22HY\\
-a*p101H*32HYb*p101H*42HYc*p101H*52HYd*p101H*62HYe*p101H*72HYf*p101H*g2HZ8*p10\\
-1H*h2HZ9*p101H*i2HZa*p101H*j2HZb*p101H*k2HZc*p101H*l2HZd*p101H*m2HZe*p101H*n2\\
-HZf*p101H*g2HZ8*p101H*h2HZ9*p101H*i2HZa*p101H*j2HZb*p101H*k2HZc*p101H*l2HZd*p\\
-101H*m2HZe*p101H*n2HZf*p101H+02H)8*p101H+12H)9*p101H+22H)a*p101H+32H)b*p101H+\\
-42H)c*p101H+52H)d*p101H+62H)e*p101H+72H)f*p101H+02H)8*p101H+12H)9*p101H+22H)a\\
-*p101H+32H)b*p101H+42H)c*p101H+52H)d*p101H+62H)e*p101H+72H)f*p301H+i2H+q*p101\\
-H+j2*h*p101H+k2*6*p201H+m2*h(2101H+n3*h(2*p501H+j2*h*p601H,22H,a*p101H,32*n*p\\
-101H,42*9*p201H,62*n(2101H,73*n(2*p501H,32*n*p601H,i3*pY8Y0101H,j3*pY8Y1301H,\\
-m2*p(2101H,n3*pY8(2b01H-23+5Y8Y0101H-33+5Y8Y1101H-42+1Yj201H-62+5(2101H-73+5Y\\
-8(2b01H-i2H-q*p101H-j2+9*p101H-k2*f*p201H-m2+9(2101H-n3+9(2*p501H-j2+9*pBWY40\\
-1B,Y02C6C6101B,Y12C6C9101B,Y22C6Cc101B,Y33C6C6C9101B,Y43C6C6Cc101B,Y52CjCk101\\
-B,Y62CjCkd01B,Yj2BK4BK6101B,Yk2BK4BJl101B,Yl2BK4BJr101B,Ym2BKeBK6101B,Yn2BK4B\\
-JtBZDu01DX*l2CjCj\'\'\'
+C932D9Y71C91C9091Jh1C91C90a1Jh1C91C9132DaY71Ca1Cav51D91Jg1Jg061D91Jg1JgD343D9\\
+Y7Y01Gc1Gc143D9Y7Y11Gd1Gdi01Gv2CjDj2CjCjC943D9Y7Y31J81J8632JfY71Je1Je202D9Y71\\
+Jg1Jg051D91Jg1Jg061D91Jg1Jgp01K92VsCe2VsCeF701Pg2CaYc2CaYcIn21Y7000701Y71Y708\\
+01Y71Y7E901*g3*pY8Y13*pY8Y1j11,21+31+3d01+g3+5Y8Y13+5Y8Y1On01BM72BJlBM22BJlBK\\
+iGIf01HUm2C8Zh2C8Zh101HUn2CkY82CkY8101HUo2CnYa2CnYa101HUp2CpYa2CpYa101HUq2C1V\\
+u2C1VuFm01H(g2+5Yj2+5Yj201H(i3+5YjY03+5YjY0201H(k3+5YjY13+5YjY1201H(m3+5Yj(23\\
++5Yj(2Ba01H*01H*82HY8*p101H*11H*92HY9*p101H*21H*a2HYa*p101H*31H*b2HYb*p101H*4\\
+1H*c2HYc*p101H*51H*d2HYd*p101H*61H*e2HYe*p101H*71H*f2HYf*p101H*01H*82HY8*p101\\
+H*11H*92HY9*p101H*21H*a2HYa*p101H*31H*b2HYb*p101H*41H*c2HYc*p101H*51H*d2HYd*p\\
+101H*61H*e2HYe*p101H*71H*f2HYf*p101H*g1H*o2HZ8*p101H*h1H*p2HZ9*p101H*i1H*q2HZ\\
+a*p101H*j1H*r2HZb*p101H*k1H*s2HZc*p101H*l1H*t2HZd*p101H*m1H*u2HZe*p101H*n1H*v\\
+2HZf*p101H*g1H*o2HZ8*p101H*h1H*p2HZ9*p101H*i1H*q2HZa*p101H*j1H*r2HZb*p101H*k1\\
+H*s2HZc*p101H*l1H*t2HZd*p101H*m1H*u2HZe*p101H*n1H*v2HZf*p101H+01H+82H)8*p101H\\
++11H+92H)9*p101H+21H+a2H)a*p101H+31H+b2H)b*p101H+41H+c2H)c*p101H+51H+d2H)d*p1\\
+01H+61H+e2H)e*p101H+71H+f2H)f*p101H+01H+82H)8*p101H+11H+92H)9*p101H+21H+a2H)a\\
+*p101H+31H+b2H)b*p101H+41H+c2H)c*p101H+51H+d2H)d*p101H+61H+e2H)e*p101H+71H+f2\\
+H)f*p301H+i2H+q(52H+q*p101H+j1H+s2*h*p101H+k2*6(52*6*p201H+m2*h(22*h(2101H+n3\\
+*h(2(53*h(2*p501H+j1H+s2*h*p601H,22H,a(52H,a*p101H,31H,c2*n*p101H,42*9(52*9*p\\
+201H,62*n(22*n(2101H,73*n(2(53*n(2*p501H,31H,c2*n*p601H,i3*pY8Y03*pY8Y0101H,j\\
+3*pY8Y13*pY8Y1301H,m2*p(22*p(2101H,n3*pY8(23*pY8(2b01H-23+5Y8Y03+5Y8Y0101H-33\\
++5Y8Y13+5Y8Y1101H-42+1Yj2+1Yj201H-62+5(22+5(2101H-73+5Y8(23+5Y8(2b01H-i2H-q(5\\
+2H-q*p101H-j1H-s2+9*p101H-k2*f(52*f*p201H-m2+9(22+9(2101H-n3+9(2(53+9(2*p501H\\
+-j1H-s2+9*pBWY401B,Y02C6D62C6C6101B,Y12C6D92C6C9101B,Y22C6Dc2C6Cc101B,Y33C6D6\\
+D93C6C6C9101B,Y43C6D6Dc3C6C6Cc101B,Y52CjDk2CjCk101B,Y62CjDk2CjCkd01B,Yj2BK4BL\\
+m2BK4BK6101B,Yk2BK4BL52BK4BJl101B,Yl2BK4BLb2BK4BJr101B,Ym2BKeBLm2BKeBK6101B,Y\\
+n2BK4BLd2BK4BJtBZDu01DX*l2CjDj2CjCj\'\'\'
 }
 
 // The canonical combining class of each code point that is not 0, as

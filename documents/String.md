@@ -408,6 +408,9 @@ let main() {
   say("İstanbul".lower())
   say("İstanbul".lower(language: 'tr'))
   say("istanbul".upper(language: 'tr'))
+  say("ǆemal’s ΌΣΟΣ ﬁle, they're 1st".title())
+  say("élan vital".ucfirst())
+  say("ÉLAN".lcfirst())
   say("e\u{301}x".graphemes)
 }
 ```
@@ -426,6 +429,9 @@ true
 i̇stanbul
 istanbul
 İSTANBUL
+ǅemal’s Όσος File, They're 1st
+Élan vital
+éLAN
 [é, x]
 ```
 
@@ -436,7 +442,10 @@ istanbul
 | `s.upper()`            | `s` in its upper case, by the full case mappings            |
 | `s.lower()`            | and in its lower                                            |
 | `s.fold()`             | and by the full case folding                                |
-| `s.upper(language: l)` | in the language `l`: `'tr'`, `'az'` or `'lt'` change it     |
+| `s.title()`            | each word in title case: its first letter, the rest small   |
+| `s.ucfirst()`          | its first code point in title case, as Perl's `ucfirst`     |
+| `s.lcfirst()`          | its first code point in the lower case, as Perl's `lcfirst` |
+| `s.upper(language: l)` | in the language `l`: `'tr'`, `'az'` or `'lt'` change it; so with the others above |
 | `s.graphemes`          | its characters, each a String of its own, in an array       |
 
 - The forms are those of
@@ -466,9 +475,66 @@ istanbul
   in every language. It is in `Bytes`, as `.category` is.
 - A code point's own [`.upper`](#code-points) and the rest map one code
   point to one, as UnicodeData.txt alone does.
+- The title case is what a letter is at the start of a word. It is the
+  capital but for a few: the digraph `ǆ` is `Ǆ` in capitals and `ǅ` in
+  title case, and `ß` is `Ss`, `ﬁ` `Fi`.
+- For `title()`, a word begins with a letter, a mark or a number that
+  comes after none, passing over what is case-ignorable as the final
+  sigma does: `they're` is `They're`, and `1st` stays as it is. The first
+  code point of a word goes to the title case and the rest to the lower,
+  so a word in capitals is not kept: `wORLD` is `World`.
+- `ucfirst()` and `lcfirst()` change the first code point alone, whatever
+  it is, and leave the rest as it is.
 - The mappings agree with ICU's, which JavaScript's `toUpperCase` and
-  `toLocaleLowerCase` are, and the folding with Python's `casefold`.
-  There is no title case.
+  `toLocaleLowerCase` are, and the folding and the title case with
+  Python's `casefold` and `title`, but for where `title` begins a word.
+
+## Trimming, padding, repeating and reversing
+
+```tsugi
+let main() {
+  say(`[${"\u{3000} 次 \u{a0}\n".trim()}]`)
+  say(`[${"  hello  ".trimStart()}]`)
+  say(`[${"  hello  ".trimEnd()}]`)
+  say("7".padStart(3, with: "0"))
+  say("abc".padEnd(7, with: "-="))
+  say("次".padStart(3))
+  say("🇯🇵".repeat(3))
+  say("naïve 👨‍👩‍👧".reverse())
+}
+```
+
+```text
+[次]
+[hello  ]
+[  hello]
+007
+abc-=-=
+  次
+🇯🇵🇯🇵🇯🇵
+👨‍👩‍👧 evïan
+```
+
+| Written                     | Is                                                       |
+| --------------------------- | -------------------------------------------------------- |
+| `s.trim()`                  | without the white space at either end                     |
+| `s.trimStart()` `s.trimEnd()` | without that at the start, or at the end               |
+| `s.padStart(n, with: f)`    | `n` characters long, the characters of `f` before it, over and over; `f` is a space unless it says |
+| `s.padEnd(n, with: f)`      | and after it                                             |
+| `s.repeat(n)`               | `s` `n` times over                                       |
+| `s.reverse()`               | its characters the other way round                       |
+
+- The names are JavaScript's, and `reverse` Perl's.
+- White space is a character whose code points are all White_Space: the
+  space, the tab, the line ends, the no-break space U+00A0, the
+  ideographic space U+3000 and the rest. A space with an accent on it is
+  one character, and not white space.
+- `padStart` and `padEnd` count characters: an `é` written as `e` and an
+  accent is one. A String that long already, or a fill that is empty,
+  comes back as it is.
+- `repeat` with a negative count traps.
+- `reverse` keeps each character whole: `é` keeps its accent, and a flag
+  stays one flag.
 
 ## Code points
 
@@ -515,7 +581,7 @@ true
 | `.category`         | its general category, two letters in `Bytes`: `Lu`, `Ll`, `Nd`, `Zs`, `So` |
 | `.isLetter` `.isMark` `.isNumber` `.isPunctuation` `.isSymbol` `.isSpace` | whether that category begins with L, M, N, P, S or Z |
 | `.combining`        | its canonical combining class, an `I64`: 0 for a starter, 230 for an acute |
-| `.upper` `.lower` `.fold` | the simple case mappings, a `U32`: itself where there is none |
+| `.upper` `.lower` `.fold` `.title` | the simple case mappings, a `U32`: itself where there is none |
 | `.decomposition`    | its canonical decomposition, as `.nfd` takes it apart, a `String`; empty where it has none |
 | `.compatibility`    | that with the compatibility decompositions too, as `.nfkd` does    |
 | `.script`           | its script, by its long name in `Bytes`: `Latin`, `Han`, `Common`, `Unknown` |
@@ -537,9 +603,8 @@ true
 
 - A way of keeping where a character is, so that going back there is
   free.
-- Searching, splitting and trimming, but for what a
-  [`RegExp`](RegExp.md) does: `/é/.test(s)`, `/\s+/.split(s)`.
-- Title case, which needs where words begin.
+- Searching and splitting, but for what a [`RegExp`](RegExp.md) does:
+  `/é/.test(s)`, `/\s+/.split(s)`.
 - A literal for a `Character`, and patterns that are String literals.
 - Literals in stage0.
 

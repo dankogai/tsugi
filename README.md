@@ -238,7 +238,10 @@ and runs every golden test in `stage0/tests`.
   `s.normalize()` (`form: .nfc`, `.nfd`, `.nfkc` or `.nfkd`); `s.upper()`,
   `s.lower()` and `s.fold()` by the full case mappings, `ß` to `SS` and a
   final sigma, with `language: 'tr'`, `'az'` or `'lt'` for theirs;
-  `s.graphemes`; and of a code point, a `U32`,
+  `s.title()`, `s.ucfirst()` and `s.lcfirst()` in title case;
+  `s.graphemes`; `s.trim()`, `s.trimStart()`, `s.trimEnd()`,
+  `s.padStart(n, with: f)`, `s.padEnd(n)`, `s.repeat(n)` and
+  `s.reverse()`, by characters; and of a code point, a `U32`,
   `.name`, `.category`, `.isLetter` and the like, `.combining`, `.upper`,
   `.decomposition`, `.script` and `.hasProperty('Emoji')`
 - arrays: `[T]` (or `Array<T>`), written `[1, 2, 3]`, which grows at its end: `xs.push(x)`
@@ -491,7 +494,7 @@ and runs every golden test in `stage0/tests`.
   top-level `var` has no such limit)
 - noticing that `while true { ... }` never falls through: a function that
   ends in one still needs a final value or `return`
-- more of `String`: searching, splitting, and title case
+- more of `String`: searching and splitting
 - struct patterns in `match`, and `while let`
 - private declarations (everything in a module is visible to its users),
   nested module paths, and importing names so they can be used unqualified

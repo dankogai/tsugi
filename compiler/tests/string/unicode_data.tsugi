@@ -28,6 +28,17 @@ let main() {
   say("istanbul".upper(language: 'tr'))
   say("ılık".upper(language: 'az'))
   say("I\u{301}".lower(language: 'lt').codepoints)
+  say("ǆemal is in the ΌΣΟΣ ﬁle of straße".title())
+  say("ǆemal".ucfirst())
+  say("ÉCOLE".lcfirst())
+  say("istanbul".ucfirst(language: 'tr'))
+  say(`[${"\u{3000} 次 \u{a0}\n".trim()}]`)
+  say(`[${"\u{3000} 次 ".trimStart()}]`)
+  say(`[${" 次 \u{3000}".trimEnd()}]`)
+  say("次".padStart(4, with: "・"))
+  say("次".padEnd(4, with: "👍🏽"))
+  say("🇯🇵".repeat(3))
+  say("naïve 👨‍👩‍👧 é".reverse())
   say("👨‍👩‍👧 e\u{301}".graphemes)
 
   let e = "é".codepoints.array()[0]

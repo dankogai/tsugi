@@ -531,6 +531,9 @@ function fullText(): string {
 // classes, the decompositions, and the names.
 const upperPairs: [number, number][] = [];
 const lowerPairs: [number, number][] = [];
+// The simple title case mapping where it is not the upper case, which it
+// is wherever UnicodeData.txt leaves it out.
+const titlePairs: [number, number][] = [];
 const combining = new Map<number, number>();
 // Each decomposition: the code point, its kind, 0 canonical, 1 canonical
 // and composed again by NFC, 2 compatibility, and what it is made of.
@@ -565,6 +568,10 @@ const prefixes: string[] = [];
     }
     if (f[12]) upperPairs.push([cp, parseInt(f[12], 16)]);
     if (f[13]) lowerPairs.push([cp, parseInt(f[13], 16)]);
+    const upper = f[12] ? parseInt(f[12], 16) : cp;
+    if (f[14] && parseInt(f[14], 16) != upper) {
+      titlePairs.push([cp, parseInt(f[14], 16)]);
+    }
     if (f[3] != "0") combining.set(cp, Number(f[3]));
     if (f[5]) {
       const compat = f[5].startsWith("<");
@@ -628,12 +635,12 @@ const nameTable = nameText();
 // The full case mappings of SpecialCasing.txt, which may map one code point
 // to more or to none, and may hold only where a condition does: each the
 // code point, after the one before, which may be the same; the number of
-// its condition in `conditions`, after 1, or 0 for none; and its lower and
-// its upper case, each how many code points and those. Those of one code
-// point stay in the order of the file.
+// its condition in `conditions`, after 1, or 0 for none; and its lower,
+// its title and its upper case, each how many code points and those.
+// Those of one code point stay in the order of the file.
 const conditions: string[] = [];
 function specialText(): string {
-  const entries: [number, number, number[], number[]][] = [];
+  const entries: [number, number, number[], number[], number[]][] = [];
   for (const f of rows("SpecialCasing.txt")) {
     const cps = (t: string) =>
       t ? t.split(/\s+/).map((x) => parseInt(x, 16)) : [];
@@ -642,13 +649,14 @@ function specialText(): string {
       if (!conditions.includes(f[4])) conditions.push(f[4]);
       k = conditions.indexOf(f[4]) + 1;
     }
-    entries.push([parseInt(f[0], 16), k, cps(f[1]), cps(f[3])]);
+    entries.push([parseInt(f[0], 16), k, cps(f[1]), cps(f[2]), cps(f[3])]);
   }
   entries.sort((a, b) => a[0] - b[0]);
   const out: number[] = [];
   let last = 0;
-  for (const [cp, k, lower, upper] of entries) {
-    out.push(cp - last, k, lower.length, ...lower, upper.length, ...upper);
+  for (const [cp, k, lower, title, upper] of entries) {
+    out.push(cp - last, k);
+    for (const cps of [lower, title, upper]) out.push(cps.length, ...cps);
     last = cp;
   }
   return numbers(out);
@@ -722,15 +730,16 @@ const tables = [
   literal("rxFoldFull", fullText()),
   ``,
   `// The simple upper and lower case mappings, as \`rxFoldTable\` has the`,
-  `// folding.`,
+  `// folding, and the title case where it is not the upper.`,
   literal("ucUpperTable", mappingText(upperPairs)),
   literal("ucLowerTable", mappingText(lowerPairs)),
+  literal("ucTitleTable", mappingText(titlePairs)),
   ``,
   `// The full case mappings: the conditions, \`;\` apart, each a language,`,
   `// a context, or both; and the mappings, each the code point, after the`,
   `// one before, which may be the same; the number of its condition, after`,
-  `// 1, or 0; and its lower and upper case, each how many code points and`,
-  `// those.`,
+  `// 1, or 0; and its lower, title and upper case, each how many code`,
+  `// points and those.`,
   literal("ucSpecialConditions", conditions.join(";")),
   literal("ucSpecialTable", specialTable),
   ``,

@@ -1,0 +1,54 @@
+// The title case, `ucfirst` and `lcfirst`, trimming, padding, repeating
+// and reversing a String.
+
+let text(us:[I64]):String {
+  String::fromCodePoints(us.map({ u in U32(u) })) ?? String('')
+}
+
+let main() {
+  // A word begins after what is not a letter, a mark or a number, passing
+  // over an apostrophe and the like.
+  say(String('hello wORLD, they\'re 1st-class x2y o\'neil').title())
+  // The digraph dz is a capital and a small letter in title case.
+  say(text([0x1c6, 0x65, 0x6d, 0x61, 0x6c]).title().codepoints)
+  say(text([0x1c6]).ucfirst().codepoints)
+  say(text([0x1c6]).upper().codepoints)
+  say(U32(0x1c6).title)
+  say(U32(0x61).title)
+  // The full mappings: the sharp s and the ligature fi are two letters,
+  // and the last sigma is a final one.
+  say(text([0xdf, 0x61]).title().codepoints)
+  say(text([0xfb01, 0x78]).title().codepoints)
+  say(text([0x39f, 0x394, 0x39f, 0x3a3]).title().codepoints)
+  say(String('istanbul izmir').title(language: 'tr').codepoints)
+
+  say(String('hello World').ucfirst())
+  say(String('Hello World').lcfirst())
+  say(String('').ucfirst().isEmpty)
+  say(String('i').ucfirst(language: 'tr').codepoints)
+  say(text([0x49, 0x301]).lcfirst(language: 'lt').codepoints)
+
+  // White space is what is White_Space: an ideographic space and a
+  // no-break space too, but not a space with an accent on it.
+  let spaced = text([0x20, 0x3000, 0x9, 0x61, 0x20, 0x62, 0xa0, 0xa, 0x20])
+  say(spaced.trim().codepoints)
+  say(spaced.trimStart().codepoints)
+  say(spaced.trimEnd().codepoints)
+  say(text([0x20, 0x301, 0x61]).trim().codepoints)
+  say(String(' \t\r\n').trim().isEmpty)
+
+  say(String('abc').padStart(6))
+  say(String('abc').padStart(6, with: String('12')))
+  say(String('abc').padEnd(7, with: String('-=')))
+  say(String('abc').padEnd(2))
+  say(String('7').padStart(3, with: String('0')))
+  // Counted in characters: an e with an accent is one.
+  say(text([0x65, 0x301]).padEnd(3, with: String('.')).codepoints)
+
+  say(String('ab').repeat(3))
+  say(String('ab').repeat(0).isEmpty)
+
+  say(String('abc').reverse())
+  say(text([0x65, 0x301, 0x78, 0x1f1ef, 0x1f1f5]).reverse().codepoints)
+  say(String('').reverse().isEmpty)
+}

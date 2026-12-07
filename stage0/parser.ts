@@ -58,8 +58,8 @@ const COMPOUND = [
   ">>=",
 ];
 
-// The types the compiler itself has, which core does not declare: `std.`
-// before one adds nothing, and `std.F64` is `F64`.
+// The types the compiler itself has, which core does not declare: `STD::`
+// before one adds nothing, and `STD::F64` is `F64`.
 const BUILT_IN_TYPES = [
   ...Object.keys(INT_TYPES),
   "Bool",
@@ -85,17 +85,38 @@ export function parse(toks: Tok[], modName: string): Program {
   let i = 0;
   const mod: Module = { name: modName, imports: [] };
 
-  // At `module.Name`: a lower-case name, a dot, an upper-case name.
+  // At `module.Name`: a lower-case name, a dot, an upper-case name; or at
+  // `STD::Name`, a name of the standard library.
   function atQualified(): boolean {
+    if (atStd() && toks[i + 2].k === "upper") return true;
     return toks[i].k === "lower" && toks[i + 1].k === "op" &&
       toks[i + 1].text === "." && toks[i + 2].k === "upper";
   }
-  // Consumes the `module.` of a qualified name, if there is one.
+  function atStd(): boolean {
+    return toks[i].k === "upper" && toks[i].text === "STD" &&
+      toks[i + 1].k === "op" && toks[i + 1].text === "::";
+  }
+  // Consumes the `module.` or `STD::` of a qualified name, if there is one.
+  // `STD` is no module: it stands for core, and is a namespace alone.
   function qualifier(): string | undefined {
-    if (!atQualified()) return undefined;
+    if (!atQualified()) {
+      if (at("upper", "STD")) noStd();
+      return undefined;
+    }
     i += 2;
     const q = toks[i - 2].text;
-    return q === "std" && BUILT_IN_TYPES.includes(toks[i].text) ? undefined : q;
+    return q === "STD" && BUILT_IN_TYPES.includes(toks[i].text) ? undefined : q;
+  }
+  function noStd(): never {
+    fail(
+      toks[i].pos,
+      "`STD` is the namespace of the standard library: `STD::name`",
+    );
+  }
+  // The name a declaration gives, which may not be `STD`.
+  function declared(what: string): Tok {
+    if (at("upper", "STD")) noStd();
+    return expect("upper", undefined, what);
   }
 
   function at(k: TokKind, text?: string): boolean {
@@ -340,7 +361,7 @@ export function parse(toks: Tok[], modName: string): Program {
   function typeParams(): TypeParam[] {
     if (!at("op", "<")) return [];
     return list("<", ">", (): TypeParam => {
-      const t = expect("upper", undefined, "a type parameter name");
+      const t = declared("a type parameter name");
       const bounds: TraitRef[] = [];
       if (accept(":")) {
         bounds.push(traitRef());
@@ -716,7 +737,7 @@ export function parse(toks: Tok[], modName: string): Program {
   // trait Name { let .method(x:Self, ...):Type; let .prop:Type; ... }
   function traitDecl(): TraitDecl {
     const pos = expect("kw", "trait", "`trait`").pos;
-    const name = expect("upper", undefined, "a trait name").text;
+    const name = declared("a trait name").text;
     const tparams = typeParams();
     const methods: MethodSig[] = [];
     op("{");
@@ -930,7 +951,7 @@ export function parse(toks: Tok[], modName: string): Program {
   // `typealias Name<T> = Type` one to each type that `Type` is for some `T`.
   function aliasDecl(): AliasDecl {
     const pos = toks[i++].pos;
-    const name = expect("upper", undefined, "a name for the type");
+    const name = declared("a name for the type");
     const tparams = typeParams();
     op("=");
     const target = typeExpr();
@@ -952,7 +973,7 @@ export function parse(toks: Tok[], modName: string): Program {
   function typeDecl(): TypeDecl {
     const kind = toks[i].text;
     const pos = toks[i++].pos;
-    const name = expect("upper", undefined, "a type name").text;
+    const name = declared("a type name").text;
     const full = qualify(modName, name);
     if (kind === "struct") {
       const tparams = typeParams();
@@ -1563,6 +1584,19 @@ export function parse(toks: Tok[], modName: string): Program {
       i++;
       return { k: "ctor", pos, name: "nil", args: [], std: true };
     }
+    // `STD::name` is the top-level function or variable `name` of core,
+    // whatever this file calls by that name: written as `module.name` is.
+    if (atStd() && toks[i + 2].k === "lower") {
+      i += 2;
+      const member = toks[i++];
+      return {
+        k: "field",
+        pos,
+        e: { k: "var", pos, name: "STD" },
+        name: member.text,
+        namePos: member.pos,
+      };
+    }
     if (t.k === "upper" || atQualified()) {
       const q = qualifier();
       const name = toks[i++].text;
@@ -1955,6 +1989,13 @@ export function parse(toks: Tok[], modName: string): Program {
   while (!at("eof")) {
     if (at("kw", "use") || at("kw", "import")) {
       i++;
+      if (at("upper", "STD")) {
+        fail(
+          toks[i].pos,
+          "`STD` is the namespace of the standard library, there without " +
+            "`use`",
+        );
+      }
       const m = expect("lower", undefined, "a module name");
       end();
       if (!mod.imports.includes(m.text)) {

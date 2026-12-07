@@ -1,0 +1,3 @@
+let main() {
+  STD::nothing(1)
+}

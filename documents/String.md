@@ -296,7 +296,8 @@ some(2)
 
 - Two Strings are equal when their code points are the same ones. Nothing
   is normalized: `é` as one code point and `e` with an accent after it
-  look alike and are not equal.
+  look alike and are not equal, but their
+  [`.normalize()`](#normalization-and-case) are.
 - `<` orders by code point, which is the order of the UTF-8 bytes.
 - A String is `Hashable`: a key of a [map](Map.md), an element of a
   [set](Set.md).
@@ -389,14 +390,134 @@ naïve
 - The views are not indexed. `s.bytes` is `Bytes`, which is, by byte:
   `s.bytes[0]`.
 
+## Normalization and case
+
+```tsugi
+let main() {
+  let s = "e\u{301} ﬁ 가"
+  say(s.codepoints.count)
+  say(s.normalize().codepoints.count)
+  say(s.normalize(form: .nfd).codepoints.count)
+  say(s.normalize(form: .nfkc))
+  say("é" == "e\u{301}")
+  say("é".normalize() == "e\u{301}".normalize())
+  say("㌀".normalize(form: .nfkc))
+  say("Straße".upper())
+  say("ΣΊΣΥΦΟΣ".lower())
+  say("MiXeD".fold() == "mixed".fold())
+  say("e\u{301}x".graphemes)
+}
+```
+
+```text
+6
+5
+7
+é fi 가
+false
+true
+アパート
+STRAßE
+σίσυφοσ
+true
+[é, x]
+```
+
+| Written                | Is                                                          |
+| ---------------------- | ----------------------------------------------------------- |
+| `s.normalize()`        | `s` in normal form C, its characters composed                |
+| `s.normalize(form: f)` | in the form `f`: `.nfc`, `.nfd`, `.nfkc` or `.nfkd`          |
+| `s.upper()`            | each code point by its simple upper case mapping             |
+| `s.lower()`            | and by its lower                                            |
+| `s.fold()`             | and by its simple case folding                              |
+| `s.graphemes`          | its characters, each a String of its own, in an array       |
+
+- The forms are those of
+  [Unicode Standard Annex #15](https://www.unicode.org/reports/tr15/),
+  the four choices of `enum NormalForm`. `.nfd` takes each character
+  apart, `é` into `e` and a combining acute, and puts the marks in their
+  canonical order; `.nfc` takes it apart and puts it together again. `.nfkd`
+  and `.nfkc` take apart the compatibility forms too: `ﬁ` becomes `fi`,
+  `㌀` `アパート` and `①` `1`.
+- Hangul syllables are taken apart and put together by arithmetic. The
+  database's NormalizationTest.txt passes whole.
+- Text that is all ASCII is in every form, and comes back at once.
+- The case mappings map one code point to one, so a character whose
+  upper case is longer stays as it is: `ß` is not `SS`. Nor is the
+  lower case of `Σ` at the end of a word `ς`. `s.fold() == t.fold()`
+  compares two Strings whatever their case.
+
+## Code points
+
+A code point is a `U32`, as `s.codepoints` gives it, and these are what the
+Unicode Character Database knows of it.
+
+```tsugi
+let main() {
+  let e = "é".codepoints.array()[0]
+  say(e)
+  say(e.name)
+  say(e.category)
+  say(e.upper)
+  say(e.decomposition.codepoints)
+  say(U32(0xfb01).compatibility)
+  say(U32(0x301).combining)
+  for c in "a中ア😀".codepoints {
+    say(`${c.name}: ${c.category} ${c.script} ${c.isLetter}`)
+  }
+  say(U32(0xac00).name)
+  say(U32(0x20).hasProperty('White_Space'))
+}
+```
+
+```text
+233
+LATIN SMALL LETTER E WITH ACUTE
+Ll
+201
+[101, 769]
+fi
+230
+LATIN SMALL LETTER A: Ll Latin true
+CJK UNIFIED IDEOGRAPH-4E2D: Lo Han true
+KATAKANA LETTER A: Lo Katakana true
+GRINNING FACE: So Common false
+HANGUL SYLLABLE GA
+true
+```
+
+| On a `U32`          | Is                                                                 |
+| ------------------- | ------------------------------------------------------------------ |
+| `.name`             | its name, a `String`: `LATIN SMALL LETTER E WITH ACUTE`; empty where it has none |
+| `.category`         | its general category, two letters in `Bytes`: `Lu`, `Ll`, `Nd`, `Zs`, `So` |
+| `.isLetter` `.isMark` `.isNumber` `.isPunctuation` `.isSymbol` `.isSpace` | whether that category begins with L, M, N, P, S or Z |
+| `.combining`        | its canonical combining class, an `I64`: 0 for a starter, 230 for an acute |
+| `.upper` `.lower` `.fold` | the simple case mappings, a `U32`: itself where there is none |
+| `.decomposition`    | its canonical decomposition, as `.nfd` takes it apart, a `String`; empty where it has none |
+| `.compatibility`    | that with the compatibility decompositions too, as `.nfkd` does    |
+| `.script`           | its script, by its long name in `Bytes`: `Latin`, `Han`, `Common`, `Unknown` |
+| `.hasProperty(name)` | whether it has the binary property `name`, by its name or alias, as `\p{...}` takes them: `'White_Space'`, `'Emoji'`, `'Alpha'`; false for a name there is none of |
+
+- The names of Hangul syllables, and of the CJK, Tangut, Khitan, Nushu
+  and other ideographs named by a rule, are made by that rule:
+  `CJK UNIFIED IDEOGRAPH-4E2D`, `HANGUL SYLLABLE GA`. Control characters
+  have none.
+- A surrogate has the category `Cs` and no name. A number past U+10FFFF
+  has the category `Cn`, no name and no script, and its case is itself.
+- `.hasProperty` and `.script` read the tables that a RegExp's
+  [`\p{...}`](RegExp.md) reads.
+- The tables are made from the Unicode Character Database, version 18.0,
+  by `deno task unicode`; a program carries only those it uses. The
+  names take the most room, some 330 KB.
+
 ## What a String does not have
 
 - A way of keeping where a character is, so that going back there is
   free.
-- Searching, splitting, trimming, and upper and lower case, but for
-  what a [`RegExp`](RegExp.md) does: `/é/.test(s)`, `/\s+/.split(s)`.
-- Normalization, and so equality that sees `é` and `e` with an accent
-  as one.
+- Searching, splitting and trimming, but for what a
+  [`RegExp`](RegExp.md) does: `/é/.test(s)`, `/\s+/.split(s)`.
+- The full case mappings, which change the length: `ß` to `SS`, and a
+  final sigma.
 - A literal for a `Character`, and patterns that are String literals.
 - Literals in stage0.
 

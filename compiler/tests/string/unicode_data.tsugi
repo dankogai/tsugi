@@ -1,0 +1,35 @@
+// `normalize`, the simple case mappings and the properties of a code
+// point, on String literals.
+
+let main() {
+  let s = "e\u{301} ﬁ 가 Å"
+  say(s.normalize())
+  say(s.normalize().count)
+  say(s.normalize().codepoints.count)
+  say(s.normalize(form: .nfd).codepoints.count)
+  say(s.normalize(form: .nfkc))
+  say(s.normalize(form: .nfkd) == "e\u{301} fi \u{1100}\u{1161} A\u{30a}")
+  say("é" == "e\u{301}")
+  say("é".normalize(form: .nfd) == "e\u{301}")
+  say("e\u{301}".normalize() == "é")
+  say("㌀".normalize(form: .nfkc))
+  say("①②③".normalize(form: .nfkc))
+  say("ｶﾞ".normalize(form: .nfkc))
+
+  say("Straße".upper())
+  say("ΣΊΣΥΦΟΣ".lower())
+  say("Straße".fold() == "STRASSE".fold())
+  say("Ǆemal".fold() == "ǆemal".fold())
+  say("👨‍👩‍👧 e\u{301}".graphemes)
+
+  let e = "é".codepoints.array()[0]
+  say(e.name)
+  say(e.upper)
+  let up = e.upper
+  say(String::fromCodePoints([up]) ?? "")
+  for c in "aÅ中ア😀".codepoints {
+    say(`${c.name}: ${c.category} ${c.script}`)
+  }
+  say("ﬁ".codepoints.array()[0].compatibility)
+  say("가".codepoints.array()[0].decomposition.codepoints)
+}

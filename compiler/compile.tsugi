@@ -28,9 +28,6 @@ extend Loader {
       if imp.name == 'core' {
         ast.fail(imp.pos, '`core` is the compiler\'s own module')
       }
-      if imp.name == 'std' {
-        ast.fail(imp.pos, '`std` is the standard library, there without `use`')
-      }
       if imp.name == .root {
         ast.fail(
           imp.pos,

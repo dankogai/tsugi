@@ -1,5 +1,5 @@
-use std
+use STD
 
 let main() {
-  std.say(1)
+  STD::say(1)
 }

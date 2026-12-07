@@ -95,13 +95,14 @@ Some things differ by necessity:
   type, function and string, and so on the order in which JavaScript works
   out the parts of an expression. `emit.tsugi` takes every step in that
   order, by name where the order would not otherwise show.
-- tsugi has no text that runs over several lines, so `runtime.tsugi` holds
-  the prelude as a list of lines. `embed.ts` writes that file from
-  `runtime.ts`.
+- `runtime.tsugi` holds the prelude as one `'''` literal, which the
+  module keeps as one segment of data. `embed.ts` writes that file from
+  `runtime.ts`, escaping each `'` and backslash, and cutting a long line
+  with a backslash at its end.
 - stage0 reads `core.tsugi` from where it is itself. A wasm module is not
   anywhere in particular, so the compiler carries the text of `core.tsugi`
-  in `corelib.tsugi`, which `embed.ts` also writes. A test checks that
-  both files are what `embed.ts` would write now.
+  in `corelib.tsugi`, which `embed.ts` also writes, as one literal too. A
+  test checks that both files are what `embed.ts` would write now.
 
 One file is not a translation. stage0 gives its WAT to a library, watr, to
 make a wasm module of; `assemble.tsugi` does that itself. It reads only the
@@ -163,8 +164,9 @@ checker and emitter work in a single global namespace of full names, and a
 module is just a prefix plus the list of modules its file imported.
 
 `core.tsugi` is added to every program as the module `core`. No file can
-`use` it; a program writes its names as `std.name`, which the checker
-reads as `core.name`, and the emitter calls into it by full name.
+`use` it; a program writes its names as `STD::name`, which the parser
+reads as it reads `module.name` and the checker as `core.name`, and the
+emitter calls into it by full name.
 
 Top-level variables are kept in the order they are made: core's first, then
 each module's after those of the modules it imports. The checker turns each
@@ -504,8 +506,8 @@ in WebAssembly text. It is also the first tsugi code the compiler depends on.
 
 `compile.ts` also contains the smallest WASI host that can run a program
 under Deno: standard input, output and error, the command line, reading and
-writing whole files, each supplied by the caller as a function, and the exit
-status, which `run` returns.
+writing whole files, each supplied by the caller as a function, random
+bytes, and the exit status, which `run` returns.
 
 ### Unicode tables
 
@@ -517,9 +519,11 @@ deno task unicode path/to/ucd
 ```
 
 It rewrites `graphemeTable`, for where characters end, and the tables
-between `// ---- Unicode tables ----` and the end of them, for `\p`,
-script runs and case folding in a RegExp; and the names of properties in
-`regexp.ts`, so that stage0 knows them too. Each table is a function
+between `// ---- Unicode tables ----` and the end of them: for `\p`,
+script runs and case folding in a RegExp, and for the section
+`// ---- Unicode data ----`, the simple case mappings, the canonical
+combining classes, the decompositions and the names of the code points;
+and the names of properties in `regexp.ts`, so that stage0 knows them too. Each table is a function
 giving a `Bytes`, not a value, so that a program that never asks for one
 does not carry it. The properties with values, such as Line_Break, are
 each read from a file of their own, `DerivedBidiClass.txt`,
@@ -528,7 +532,7 @@ does not list takes the value of its `@missing` lines.
 The numbers in them are in base 32, read by `rxNumbers`. To move to a
 newer Unicode, run it on the new files, then `deno task embed` and
 `deno task bootstrap`, and check `GraphemeBreakTest.txt` against what a
-String makes of it.
+String makes of it and `NormalizationTest.txt` against `normalize`.
 
 ## Tests
 

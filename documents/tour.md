@@ -1623,9 +1623,9 @@ let main() {
 A choice written with the dot alone needs no module name: the union it
 belongs to is known from the pattern's value, or from what `area` takes.
 
-The standard library is written the same way, as `std`, which needs no
-`use`. Its names can be used bare, but a file may declare its own `say` or
-`log`, and `std.say` and `std.log` still reach the standard ones.
+The standard library needs no `use`. Its names can be used bare, but a
+file may declare its own `say` or `log`, and `STD::say` and `STD::log`
+still reach the standard ones.
 
 ## Where next
 

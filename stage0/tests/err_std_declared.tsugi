@@ -1,0 +1,5 @@
+struct STD { .x:I64 }
+
+let main() {
+  STD::say(1)
+}

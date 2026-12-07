@@ -982,7 +982,7 @@ however they are written.
 | Form                                   | Value                                                        |
 | -------------------------------------- | ------------------------------------------------------------ |
 | `name`                                 | a variable, or a top-level function as a value               |
-| `module.name`                          | a function or variable of a used module, or of `std`         |
+| `module.name` `STD::name`              | a function or variable of a used module, or of the standard library |
 | `value.name(a, b)`                     | a call of the function `name` of the value's type            |
 | `Type::name` `module.Type::name`       | a function or variable of a type; see [Extensions](#extensions) |
 | `self`                                 | in a function of a type declared with a dot, the value it was called on |
@@ -1555,7 +1555,7 @@ knows about UTF-8 or about upper and lower case.
 | `x.bits()`              | `Int64` | the 64 bits of the `Float64` `x`, read as an integer |
 | `x.sqrt()` `x.abs()` `x.ceil()` `x.floor()` `x.trunc()` `x.round()` `x.roundEven()` | as `x` | of a float: the square root, the number without its sign, and the whole number above, below, toward zero and nearest; see [FloatingPoint.md](FloatingPoint.md#math) |
 | `x.min(y)` `x.max(y)` `x.copysign(y)` | as `x` | of two floats: the lesser, the greater, and `x` with the sign of `y` |
-| `F64::sin(x)` `F32::sin(x)` and so on | as `x` | the functions of JavaScript's `Math`: `sin` `cos` `tan` `asin` `acos` `atan` `atan2` `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` `exp` `expm1` `log` `log1p` `log2` `log10` `pow` `sqrt` `cbrt` `hypot` `abs` `sign` `ceil` `floor` `trunc` `round` `min` `max`; see [FloatingPoint.md](FloatingPoint.md#the-functions-of-math) |
+| `F64::sin(x)` `F32::sin(x)` and so on | as `x` | the functions of JavaScript's `Math`: `sin` `cos` `tan` `asin` `acos` `atan` `atan2` `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` `exp` `expm1` `log` `log1p` `log2` `log10` `pow` `sqrt` `cbrt` `hypot` `abs` `sign` `ceil` `floor` `trunc` `round` `min` `max`, and `random()`; see [FloatingPoint.md](FloatingPoint.md#the-functions-of-math) |
 | `sin(x)` `pow(x, y)` and so on | as `x` | the same at the top, for either float type; `abs(x)` for any number |
 | `x.sign`                | `Int64` | 1 or -1 for the `Float64` `x`, and 0 for `nan`; no `()` |
 | `x.exponent` `x.significand` | `Int64` | the integers with `x == sign * significand * 2^exponent`, the significand odd; see [FloatingPoint.md](FloatingPoint.md) |
@@ -1686,16 +1686,18 @@ does not fit wraps around, at the size of its type. Float arithmetic never traps
 - Modules may use each other in a cycle. The file being compiled cannot be
   used, and only its statements, or else its `main`, are
   [the program](#the-program).
-- `std` is the standard library, written like a module that every file has
-  without `use`: `std.name` is always its `name`, even in a file that
-  declares a `name` of its own. That is how such a file reaches the
-  standard one: `std.say(x)`, `std.log(std.exp(1.0))`. It holds the types,
-  traits and functions of [Toplevel.md](Toplevel.md) and the rest of the
-  library: `std.String`, `std.Option<I64>`, `<T:std.Printable>`,
-  `std.F64::pi`, `std.array(3, f)`. A local variable named `std` hides it,
-  as it hides any module.
-- `use std` and `use core` are errors: `core` is the compiler's own name for
-  the module that `std` is.
+- `STD` is the namespace of the standard library, which every file has:
+  `STD::name` is always its `name`, even in a file that declares a `name`
+  of its own. That is how such a file reaches the standard one:
+  `STD::say(x)`, `STD::log(STD::exp(1.0))`. It holds the types, traits and
+  functions of [Toplevel.md](Toplevel.md) and the rest of the library:
+  `STD::String`, `STD::Option<I64>`, `<T:STD::Printable>`, `STD::F64::pi`,
+  `STD::array(3, f)`.
+- `STD` is a namespace alone: `STD` by itself is an error, as are
+  `use STD` and a type, trait or type parameter named `STD`. So nothing
+  hides it. `std` is a name like any other.
+- `use core` is an error: `core` is the compiler's own name for the module
+  that `STD` is.
 
 ## The compiler
 

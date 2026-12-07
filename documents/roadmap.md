@@ -47,7 +47,7 @@ golden tests there. What is left before stage0 can go:
   type (`Array<Bytes>`), and type arguments written out before `::`
   (`Stack<I64>::empty`).
 - Trait values, where the extension is chosen at run time.
-- More of `String`: searching, splitting, case, normalization, a
+- More of `String`: searching, splitting, the full case mappings, a
   literal for a `Character`, String literals as patterns, and a way of
   keeping where a character is, so that `s[n]` need not walk.
 - Struct patterns in `match`, and `while let`.
@@ -63,7 +63,7 @@ golden tests there. What is left before stage0 can go:
 
 - `parse` for the integer types other than `Int64`; a literal for one
   `Byte`; arithmetic through a trait, so that generic code can add.
-- `%` on `Float64` and `Float32`, and `random`.
+- `%` on `Float64` and `Float32`.
 - Printing the shortest decimal that reads back: `0.1` rather than
   `0.10000000000000001`.
 - A fast path for reading and printing floats. Both are exact but do long

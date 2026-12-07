@@ -66,23 +66,25 @@ The functions of JavaScript's `Math` are standard functions too, for
 `atan2`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `exp`,
 `expm1`, `log`, `log1p`, `log2`, `log10`, `pow`, `sqrt`, `cbrt`, `hypot`,
 `sign`, `ceil`, `floor`, `trunc`, `round`, `min`, `max`, and `abs`, which
-takes integers as well. [FloatingPoint.md](FloatingPoint.md#the-functions-of-math)
-says what each does.
+takes integers as well. `random()` is a Float64 from 0 up to but not 1, as
+JavaScript's is; `F32::random()` is a Float32.
+[FloatingPoint.md](FloatingPoint.md#the-functions-of-math) says what each
+does.
 
-## `std`
+## `STD`
 
 Every name on this page, and every other name of the standard library, can
-also be written with `std.` in front, as if the library were a module. A
-file that declares its own `log` still reaches the standard one that way.
+also be written with `STD::` in front. A file that declares its own `log`
+still reaches the standard one that way.
 
 ```tsugi
 let log(message:Bytes) { say('log: ' ++ message) }
 
 let main() {
   log('starting')
-  say(std.log(std.exp(1.0)))
-  std.say(std.array(3, { i in i * 10 }))
-  let s:std.String = std.String('text')
+  say(STD::log(STD::exp(1.0)))
+  STD::say(STD::array(3, { i in i * 10 }))
+  let s:STD::String = STD::String('text')
   say(s.count)
 }
 ```
@@ -94,11 +96,12 @@ log: starting
 4
 ```
 
-- `std` needs no `use`, and cannot be used: `use std` is an error.
-- It reaches functions, types (`std.String`, `std.F64`), traits
-  (`<T:std.Printable>`), functions of a type (`std.F64::pi`) and the built
-  in ones (`std.array`).
-- A local variable named `std` hides it, as a local hides any module.
+- `STD` is a namespace and nothing else. It is no value, `let s = STD` is
+  an error; no module, `use STD` is an error; and no name a file can give
+  its own type, trait or type parameter. So nothing hides it.
+- It reaches functions and top-level variables (`STD::say`), types
+  (`STD::String`, `STD::F64`), traits (`<T:STD::Printable>`), functions of
+  a type (`STD::F64::pi`) and the built in ones (`STD::array`).
 
 `true`, `false` and `nil` are keywords.
 

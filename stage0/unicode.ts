@@ -484,6 +484,11 @@ for (const [c, status, to] of rows("CaseFolding.txt")) {
 simple.sort((a, b) => a[0] - b[0]);
 
 function foldText(): string {
+  return mappingText(simple);
+}
+
+// A mapping of one code point to one, sorted, as `foldText` writes it.
+function mappingText(simple: [number, number][]): string {
   const out: number[] = [];
   let next = 0;
   let i = 0;
@@ -518,6 +523,107 @@ function fullText(): string {
   }
   return numbers(out);
 }
+
+// ---- Case, normalization and the names of code points ----
+//
+// What `extend U32` and String's `normalize`, `upper` and `lower` read:
+// the simple case mappings of UnicodeData.txt, the canonical combining
+// classes, the decompositions, and the names.
+const upperPairs: [number, number][] = [];
+const lowerPairs: [number, number][] = [];
+const combining = new Map<number, number>();
+// Each decomposition: the code point, its kind, 0 canonical, 1 canonical
+// and composed again by NFC, 2 compatibility, and what it is made of.
+const decompositions: [number, number, number[]][] = [];
+// The names given one by one, and the ranges named by a rule: a prefix and
+// the code point in hexadecimal.
+const explicitNames: [number, string][] = [];
+const ruled = new Map<number, number>();
+const prefixes: string[] = [];
+{
+  const excluded = binary.get("Full_Composition_Exclusion")!;
+  const prefixOf = (p: string) => {
+    if (!prefixes.includes(p)) prefixes.push(p);
+    return prefixes.indexOf(p);
+  };
+  let first = -1;
+  for (const f of rows("UnicodeData.txt")) {
+    const cp = parseInt(f[0], 16);
+    if (f[1].endsWith(", First>")) {
+      first = cp;
+      continue;
+    }
+    if (f[1].endsWith(", Last>")) {
+      const label = f[1].slice(1, -", Last>".length)
+        .replace(/ (Extension \w+|Supplement)$/, "").toUpperCase()
+        .replace(/^CJK IDEOGRAPH$/, "CJK UNIFIED IDEOGRAPH");
+      if (/IDEOGRAPH|CHARACTER/.test(label)) {
+        const k = prefixOf(label + "-");
+        for (let c = first; c <= cp; c++) ruled.set(c, k);
+      }
+      continue;
+    }
+    if (f[12]) upperPairs.push([cp, parseInt(f[12], 16)]);
+    if (f[13]) lowerPairs.push([cp, parseInt(f[13], 16)]);
+    if (f[3] != "0") combining.set(cp, Number(f[3]));
+    if (f[5]) {
+      const compat = f[5].startsWith("<");
+      const cps = f[5].replace(/<[^>]*> */, "").split(/\s+/).map((x) =>
+        parseInt(x, 16)
+      );
+      const kind = compat ? 2 : cps.length == 2 && !excluded.has(cp) ? 1 : 0;
+      decompositions.push([cp, kind, cps]);
+    }
+    const hex = cp.toString(16).toUpperCase().padStart(4, "0");
+    if (f[1].endsWith("-" + hex)) {
+      ruled.set(cp, prefixOf(f[1].slice(0, -hex.length)));
+    } else if (!f[1].startsWith("<")) explicitNames.push([cp, f[1]]);
+  }
+}
+
+function decompositionText(): string {
+  const out: number[] = [];
+  let next = 0;
+  for (const [cp, kind, cps] of decompositions) {
+    out.push(cp - next, cps.length * 4 + kind, ...cps);
+    next = cp + 1;
+  }
+  return numbers(out);
+}
+
+// The words of the names, the most used first, and the names: each the
+// code point after the last, how many of the last one's first words it
+// begins with, how many more words it has, and those by their numbers.
+const nameWords: string[] = [];
+function nameText(): string {
+  const uses = new Map<string, number>();
+  let last: string[] = [];
+  const entries: [number, number, string[]][] = [];
+  for (const [cp, name] of explicitNames) {
+    const words = name.split(" ");
+    let same = 0;
+    while (
+      same < words.length && same < last.length && words[same] == last[same]
+    ) same++;
+    entries.push([cp, same, words.slice(same)]);
+    for (const w of words.slice(same)) uses.set(w, (uses.get(w) ?? 0) + 1);
+    last = words;
+  }
+  nameWords.push(
+    ...[...uses.keys()].sort((a, b) =>
+      uses.get(b)! - uses.get(a)! || (a < b ? -1 : 1)
+    ),
+  );
+  const index = new Map(nameWords.map((w, k) => [w, k]));
+  const out: number[] = [];
+  let next = 0;
+  for (const [cp, same, words] of entries) {
+    out.push(cp - next, same, words.length, ...words.map((w) => index.get(w)!));
+    next = cp + 1;
+  }
+  return numbers(out);
+}
+const nameTable = nameText();
 
 // ---- Names ----
 
@@ -584,6 +690,33 @@ const tables = [
   `// Full case folding where it is more than one code point: each code`,
   `// point, after the last, how many it folds to, and those.`,
   literal("rxFoldFull", fullText()),
+  ``,
+  `// The simple upper and lower case mappings, as \`rxFoldTable\` has the`,
+  `// folding.`,
+  literal("ucUpperTable", mappingText(upperPairs)),
+  literal("ucLowerTable", mappingText(lowerPairs)),
+  ``,
+  `// The canonical combining class of each code point that is not 0, as`,
+  `// runs.`,
+  literal(
+    "ucCombiningTable",
+    numbers(encodeRuns(runsOf(combining), true)),
+  ),
+  ``,
+  `// The decompositions: each code point, after the last; how many code`,
+  `// points it is made of, times 4, and its kind, 0 canonical, 1 canonical`,
+  `// and composed again, 2 compatibility; and those code points.`,
+  literal("ucDecompositionTable", decompositionText()),
+  ``,
+  `// The names: the prefixes of those made by a rule, \`;\` apart, and the`,
+  `// runs of code points named by each; the words of the others, the most`,
+  `// used first, \` \` apart; and each name, the code point after the last,`,
+  `// how many words of the name before it it begins with, how many more it`,
+  `// has, and their numbers.`,
+  literal("ucNamePrefixes", prefixes.join(";")),
+  literal("ucNameRanges", numbers(encodeRuns(runsOf(ruled), true))),
+  literal("ucNameWords", nameWords.join(" ")),
+  literal("ucNameTable", nameTable),
 ].join("\n");
 
 const corePath = `${here}core.tsugi`;
@@ -619,7 +752,9 @@ Deno.writeTextFileSync(tsPath, ts);
 console.log(
   `Unicode ${version}: ${runsOf(graphemes).length} grapheme runs, ` +
     `${runsOf(category).length} category runs, ` +
-    `${runsOf(script).length} script runs, ${properties.length} ` +
+    `${runsOf(script).length} script runs, ${decompositions.length} ` +
+    `decompositions, ${explicitNames.length} names, ` +
+    `${properties.length} ` +
     `properties, ` +
     valued.map((p) => `${p.runs.length} ${p.names[0]}`).join(", ") +
     " runs",

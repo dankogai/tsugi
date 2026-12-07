@@ -1,0 +1,1 @@
+err_std_alone.tsugi:2:11: error: `STD` is the namespace of the standard library: `STD::name`

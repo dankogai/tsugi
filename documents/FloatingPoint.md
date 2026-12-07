@@ -227,6 +227,7 @@ let main() {
 | `sqrt(x)` `cbrt(x)`          | the square root and the cube root                          |
 | `hypot(x, y)`                | the square root of x² + y², without overflow on the way    |
 | `sign(x)`                    | -1 or 1, or `x` itself if it is a zero or `nan`            |
+| `random()`                   | a number from 0 up to but not 1, from the host's random bytes |
 | `abs` `ceil` `floor` `trunc` `round` `min` `max` | as the functions [above](#math) |
 
 - Each gives what JavaScript's does, `nan`, the infinities and the zeros
@@ -237,6 +238,11 @@ let main() {
   the functions of a value above, and `F64::sqrt(x)` is `x.sqrt()`. The
   rest are functions of the type only: there is no `x.sin()`.
 - `abs` at the top takes any number, integers too.
+- `random()` at the top is a Float64, as JavaScript's is; `F32::random()`
+  is a Float32. Each takes 64 bits from WASI's `random_get`, which asks the
+  host for bytes fit for a key, and makes of them one of the evenly spaced
+  numbers its significand can hold: 2⁵³ of them for a Float64, 2²⁴ for a
+  Float32. There is no seed to set.
 - They are fdlibm's, the library behind JavaScript's own, written in tsugi.
   Each is within an ulp of the true value, but for `sinh`, `cosh` and
   `tanh`, which are within two. Arguments are reduced exactly, so
@@ -244,10 +250,10 @@ let main() {
 - A `Float32` is worked out as a `Float64` and then rounded.
 - [`FloatingPoint`](trait.md#the-number-traits) asks for them all, so a
   generic function can call `T::sin(x)`.
-- `Math.random`, `Math.clz32`, `Math.imul`, `Math.fround` and
-  `Math.f16round` are not here.
+- `Math.clz32`, `Math.imul`, `Math.fround` and `Math.f16round` are not
+  here.
 - A file may declare a `log` of its own and still reach this one as
-  [`std.log`](Toplevel.md#std).
+  [`STD::log`](Toplevel.md#std).
 
 ### Identical: `===`
 

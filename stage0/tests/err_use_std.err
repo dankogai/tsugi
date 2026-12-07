@@ -1,1 +1,1 @@
-err_use_std.tsugi:1:5: error: `std` is the standard library, there without `use`
+err_use_std.tsugi:1:5: error: `STD` is the namespace of the standard library, there without `use`

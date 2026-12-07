@@ -140,6 +140,8 @@ export const RUNTIME_FUNCS = `
     (func $%wasi.args_sizes_get (param i32 i32) (result i32)))
   (import "wasi_snapshot_preview1" "args_get"
     (func $%wasi.args_get (param i32 i32) (result i32)))
+  (import "wasi_snapshot_preview1" "random_get"
+    (func $%wasi.random_get (param i32 i32) (result i32)))
   (memory (export "memory") 1)
   (global $%rt.failed (mut i32) (i32.const 0))
   (global $%rt.argc (mut i32) (i32.const -1))
@@ -400,6 +402,12 @@ export const RUNTIME_FUNCS = `
           (br_if $out (i32.lt_u (local.get $done) (local.get $k))))
         (br $chunk)))
     (i64.const 0))
+
+  ;; 64 random bits from the host, which WASI asks to be fit for a
+  ;; cryptographic key.
+  (func $%rt.randomBits (result i64)
+    (drop (call $%wasi.random_get (i32.const 0) (i32.const 8)))
+    (i64.load (i32.const 0)))
 
   ;; Ends the program with a status, of which the host sees the low bits.
   (func $%rt.exit (param $status i64)

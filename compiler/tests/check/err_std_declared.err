@@ -1,0 +1,1 @@
+err_std_declared.tsugi:1:8: error: `STD` is the namespace of the standard library: `STD::name`

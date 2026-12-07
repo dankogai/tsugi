@@ -328,10 +328,17 @@ function zonk(t: Type, pos: Pos): Type {
 
 // The full name meant by `name`, or by `q.name`, written in module `mod`.
 // The module that `name` before a dot is, if `mod` can see one by that
-// name: one it uses, or `std`, which is core's and needs no `use`.
+// name: one it uses, or `STD`, which the parser makes of `STD::` and which
+// is core.
 function moduleNamed(mod: Module, name: string): string | undefined {
-  if (name === "std") return "core";
+  if (name === "STD") return "core";
   return mod.imports.includes(name) ? name : undefined;
+}
+
+// A full name as an error shows it: one of core's as the program writes
+// it, `STD::name`.
+function shownName(full: string): string {
+  return full.startsWith("core.") ? "STD::" + full.slice(5) : full;
 }
 
 function fullName(
@@ -341,7 +348,7 @@ function fullName(
   pos: Pos,
 ): string {
   if (q === undefined) return qualify(mod.name, name);
-  if (q === "std") return "core." + name;
+  if (q === "STD") return "core." + name;
   if (!mod.imports.includes(q)) {
     fail(pos, "unknown module `" + q + "`; add `use " + q + "`");
   }
@@ -436,6 +443,8 @@ const STANDARD_FNS = [
   "tan",
   "tanh",
   "trunc",
+  // And its `random`, a Float64.
+  "random",
 ];
 
 // The instructions WebAssembly has for a float, of one operand and of two,
@@ -467,6 +476,7 @@ const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   writeFd: { params: [INT, BYTES], ret: INT },
   argCount: { params: [], ret: INT },
   arg: { params: [INT], ret: BYTES },
+  randomBits: { params: [], ret: INT },
 };
 
 function traitName(info: Info, mod: Module, ref: TraitRef): string {
@@ -600,7 +610,9 @@ function resolveType(
   }
   if (t.mod !== undefined || t.std) {
     const adt = info.adts.get(full);
-    if (adt === undefined) fail(t.pos, "unknown type `" + full + "`");
+    if (adt === undefined) {
+      fail(t.pos, "unknown type `" + shownName(full) + "`");
+    }
     arity = adt.params.length;
     const args = t.args.map((a) => resolveType(info, mod, tparams, a));
     ty = { k: "adt", name: full, args, labels: t.labels };
@@ -1494,7 +1506,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       moduleNamed(mod, e.e.name) !== undefined
     ) {
       const m = moduleNamed(mod, e.e.name);
-      // `std.array` is the one built in.
+      // `STD::array` is the one built in.
       if (m === "core" && BUILTIN_FNS.includes(e.name)) return e.name;
       return m + "." + e.name;
     }
@@ -2083,7 +2095,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (full !== undefined) {
           const f = info.fns.get(full);
           if (f === undefined) {
-            fail(e.namePos, "unknown function `" + full + "`");
+            fail(e.namePos, "unknown function `" + shownName(full) + "`");
           }
           const targs = instantiate(f, e.pos);
           e.fn = full;
@@ -2371,7 +2383,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (name !== undefined) {
           const f = info.fns.get(name);
           if (f === undefined) {
-            fail(e.pos, "unknown function `" + name + "`");
+            fail(e.pos, "unknown function `" + shownName(name) + "`");
           }
           const targs = instantiate(f, e.pos);
           if (self !== undefined) unify(targs[0], self);

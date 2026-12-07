@@ -12,12 +12,13 @@ let hexDigits = '0123456789abcdef'
 
 // Text as the hex of its bytes, since it may hold anything.
 let hex(text:Bytes):Bytes {
-  var out = ''
+  let out:[Byte] = []
   for b in text {
     let n = I64(b)
-    out ++= bytes([hexDigits[n / 16], hexDigits[n % 16]])
+    out.push(hexDigits[n / 16])
+    out.push(hexDigits[n % 16])
   }
-  out
+  bytes(out)
 }
 
 let line(depth:I64, text:Bytes) {

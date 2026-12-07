@@ -97,8 +97,8 @@ let some(p:ast.Pattern):ast.Pattern {
   }
 }
 
-// The types the compiler itself has, which core does not declare: `std.`
-// before one adds nothing, and `std.F64` is `F64`.
+// The types the compiler itself has, which core does not declare: `STD::`
+// before one adds nothing, and `STD::F64` is `F64`.
 let builtInTypes = [
   'Int64', 'I64', 'I8', 'Int8', 'U8', 'UInt8', 'I16', 'Int16', 'U16',
   'UInt16', 'I32', 'Int32', 'U32', 'UInt32', 'U64', 'UInt64', 'Bool', 'Byte',
@@ -227,19 +227,43 @@ extend Parser {
     false
   }
 
-  // At `module.Name`: a lower-case name, a dot, an upper-case name.
+  // At `module.Name`: a lower-case name, a dot, an upper-case name; or at
+  // `STD::Name`, a name of the standard library.
   let .atQualified():Bool {
+    if .atStd() && .peek(2).kind == .upper { return true }
     .isKind(.lower) && .peek(1).kind == .op &&
       .peek(1).text == '.' && .peek(2).kind == .upper
   }
 
-  // Consumes the `module.` of a qualified name, if there is one.
+  let .atStd():Bool {
+    .isKind(.upper) && .tok().text == 'STD' && .peek(1).kind == .op &&
+      .peek(1).text == '::'
+  }
+
+  // Consumes the `module.` or `STD::` of a qualified name, if there is one.
+  // `STD` is no module: it stands for core, and is a namespace alone.
   let .qualifier():Bytes? {
-    if !.atQualified() { return nil }
+    if !.atQualified() {
+      if .isKind(.upper) && .tok().text == 'STD' { .noStd() }
+      return nil
+    }
     .i += 2
     let q = .peek(-2).text
-    if q == 'std' && lexer.has(builtInTypes, .tok().text) { return nil }
+    if q == 'STD' && lexer.has(builtInTypes, .tok().text) { return nil }
     .some(q)
+  }
+
+  let .noStd() {
+    ast.fail(
+      .tok().pos,
+      '`STD` is the namespace of the standard library: `STD::name`',
+    )
+  }
+
+  // The name a declaration gives, which may not be `STD`.
+  let .declared(what:Bytes):lexer.Tok {
+    if .isKind(.upper) && .tok().text == 'STD' { .noStd() }
+    .expect(.upper, what)
   }
 
   // The end of a line ends a statement, so a line that could begin a new
@@ -500,7 +524,7 @@ extend Parser {
   let .typeParams():[ast.TypeParam] {
     if !.isOp('<') { return [] }
     .list('<', '>', {
-      let t = .expect(.upper, 'a type parameter name')
+      let t = .declared('a type parameter name')
       let bounds:[ast.TraitRef] = []
       if .accept(':') {
         bounds.push(.traitRef())
@@ -870,7 +894,7 @@ extend Parser {
   // trait Name { let .method(x:Self, ...):Type; let .prop:Type; ... }
   let .traitDecl():ast.TraitDecl {
     let pos = .kw('trait').pos
-    let name = .expect(.upper, 'a trait name').text
+    let name = .declared('a trait name').text
     let tparams = .typeParams()
     let methods:[ast.MethodSig] = []
     .op('{')
@@ -1096,7 +1120,7 @@ extend Parser {
   // `typealias Name<T> = Type` one to each type that `Type` is for some `T`.
   let .aliasDecl():ast.AliasDecl {
     let pos = .next().pos
-    let name = .expect(.upper, 'a name for the type')
+    let name = .declared('a name for the type')
     let tparams = .typeParams()
     .op('=')
     let target = .typeExpr()
@@ -1118,7 +1142,7 @@ extend Parser {
   let .typeDecl():ast.TypeDecl {
     let kind = .tok().text
     let pos = .next().pos
-    let name = .expect(.upper, 'a type name').text
+    let name = .declared('a type name').text
     let full = ast.qualify(.modName, name)
     if kind == 'struct' {
       let tparams = .typeParams()
@@ -1831,6 +1855,17 @@ extend Parser {
         std: true,
       ))
     }
+    // `STD::name` is the top-level function or variable `name` of core,
+    // whatever this file calls by that name: written as `module.name` is.
+    if .atStd() && .peek(2).kind == .lower {
+      .i += 2
+      let member = .next()
+      return expression(pos, .fieldExpr(
+        e: expression(pos, .varExpr(name: 'STD')),
+        name: member.text,
+        namePos: member.pos,
+      ))
+    }
     if t.kind == .upper || .atQualified() { return .named(pos) }
     if t.kind == .lower && t.text[0].u8 == 36 {
       .i += 1
@@ -2243,6 +2278,13 @@ extend Parser {
     while !.isKind(.eof) {
       if .isKw('use') || .isKw('import') {
         .i += 1
+        if .isKind(.upper) && .tok().text == 'STD' {
+          ast.fail(
+            .tok().pos,
+            '`STD` is the namespace of the standard library, there ' ++
+              'without `use`',
+          )
+        }
         let m = .expect(.lower, 'a module name')
         .end()
         if !lexer.has(.mod.imports, m.text) {

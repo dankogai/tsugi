@@ -1,0 +1,25 @@
+// `random()` is JavaScript's `Math.random`: a Float64 from 0 up to but not
+// 1, from the host's random bytes. `F64::random()` and `F32::random()` are
+// the type's own.
+
+let main() {
+  var low = 1.0
+  var high = 0.0
+  var sum = 0.0
+  for i in 0 ..< 10000 {
+    let r = random()
+    if r < low { low = r }
+    if r > high { high = r }
+    sum += r
+  }
+  say(low >= 0.0 && low < 0.01)
+  say(high < 1.0 && high > 0.99)
+  say(sum / 10000.0 > 0.45 && sum / 10000.0 < 0.55)
+  let f = F32::random()
+  say(f >= F32(0.0) && f < F32(1.0))
+  let g = F64::random()
+  say(g >= 0.0 && g < 1.0)
+  // Two in a row are all but never the same.
+  say(random() != random())
+  say(STD::random() < 1.0)
+}

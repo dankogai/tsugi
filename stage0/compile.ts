@@ -44,9 +44,6 @@ export function load(path: string, read: Read): Program {
       if (imp.name === "core") {
         fail(imp.pos, "`core` is the compiler's own module");
       }
-      if (imp.name === "std") {
-        fail(imp.pos, "`std` is the standard library, there without `use`");
-      }
       if (imp.name === root) {
         fail(imp.pos, "cannot use `" + root + "`: it is the main file");
       }
@@ -133,10 +130,10 @@ export function errno(e: unknown): number {
 
 // Runs a compiled module against the smallest WASI host that satisfies the
 // runtime prelude: standard input, output and error, the command line, reading
-// and writing whole files, and an exit status, which is the result. It has
-// opened two directories for the program: descriptor 3 is `.`, where paths
-// that do not begin with `/` are looked up, and descriptor 4 is `/`, for
-// those that do. Which directories those are is up to `readFile` and
+// and writing whole files, random bytes, and an exit status, which is the
+// result. It has opened two directories for the program: descriptor 3 is
+// `.`, where paths that do not begin with `/` are looked up, and descriptor 4
+// is `/`, for those that do. Which directories those are is up to `readFile` and
 // `writeFile`, which get the path as the program wrote it.
 export function run(wasm: Uint8Array, host: Host): number {
   let memory: WebAssembly.Memory;
@@ -252,6 +249,10 @@ export function run(wasm: Uint8Array, host: Host): number {
       const view = new DataView(memory.buffer);
       view.setUint32(count, argv.length, true);
       view.setUint32(size, argv.reduce((n, a) => n + a.length, 0), true);
+      return 0;
+    },
+    random_get(buffer: number, len: number) {
+      crypto.getRandomValues(new Uint8Array(memory.buffer, buffer, len));
       return 0;
     },
     args_get(pointers: number, buffer: number) {

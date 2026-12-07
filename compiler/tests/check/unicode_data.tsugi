@@ -1,0 +1,75 @@
+// What a String and a code point know of the Unicode Character Database:
+// `normalize`, the simple case mappings, and the properties of a U32.
+
+let text(us:[I64]):String {
+  String::fromCodePoints(us.map({ u in U32(u) })) ?? String('')
+}
+
+let main() {
+  // e and a combining acute, a space, the ligature fi, a space, a Hangul
+  // syllable, and an A with a ring and an acute.
+  let s = text([0x65, 0x301, 0x20, 0xfb01, 0x20, 0xac01, 0x20, 0x1fa])
+  say(s.codepoints)
+  say(s.normalize().codepoints)
+  say(s.normalize(form: .nfc).codepoints)
+  say(s.normalize(form: .nfd).codepoints)
+  say(s.normalize(form: .nfkc).codepoints)
+  say(s.normalize(form: .nfkd).codepoints)
+  // The marks are put in canonical order: a dot below, 220, before an
+  // acute, 230, whichever comes first.
+  let marks = text([0x71, 0x301, 0x323])
+  say(marks.normalize(form: .nfd).codepoints)
+  say(marks.normalize(form: .nfd) == text([0x71, 0x323, 0x301]))
+  // Jamo compose to a syllable.
+  say(text([0x1100, 0x1161, 0x11a8]).normalize().codepoints)
+  say(String('ascii stays').normalize(form: .nfkd))
+
+  let word = text([0x53, 0x74, 0x72, 0x61, 0xdf, 0x65])
+  say(word.upper().codepoints)
+  say(word.lower().codepoints)
+  say(word.fold().codepoints)
+  say(String('MiXeD').fold() == String('mixed').fold())
+  say(text([0x65, 0x301, 0x41]).graphemes.count)
+
+  let e = U32(0xe9)
+  say(e.name)
+  say(e.category)
+  say(e.isLetter)
+  say(e.combining)
+  say(e.upper)
+  say(e.lower)
+  say(U32(0x1e9e).fold)
+  say(e.decomposition.codepoints)
+  say(e.compatibility.codepoints)
+  say(U32(0x41).decomposition.isEmpty)
+  say(U32(0xfb01).compatibility)
+  say(U32(0xfb01).decomposition.isEmpty)
+  say(U32(0x301).combining)
+  say(U32(0x301).isMark)
+  say(U32(0x35).isNumber)
+  say(U32(0x21).isPunctuation)
+  say(U32(0x2b).isSymbol)
+  say(U32(0x3000).isSpace)
+  say(U32(0x41).script)
+  say(U32(0x4e2d).script)
+  say(U32(0x30).script)
+  say(U32(0x378).script)
+  say(U32(0x4e2d).name)
+  say(U32(0xf900).name)
+  say(U32(0x17000).name)
+  say(U32(0xac00).name)
+  say(U32(0xd4db).name)
+  say(U32(0x1f600).name)
+  say(U32(0x0).name.isEmpty)
+  say(U32(0x20).hasProperty('White_Space'))
+  say(U32(0x41).hasProperty('alpha'))
+  say(U32(0x1f600).hasProperty('Emoji'))
+  say(U32(0x41).hasProperty('No_Such_Property'))
+  // A surrogate, and a number past U+10FFFF.
+  say(U32(0xd800).category)
+  say(U32(0xd800).name.isEmpty)
+  say(U32(0x110000).category)
+  say(U32(0x110000).upper)
+  say(U32(0x110000).script)
+  say(U32(0x378).category)
+}

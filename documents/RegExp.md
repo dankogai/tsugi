@@ -154,6 +154,7 @@ true
 | `\N`                       | any one unit but a line end                               |
 | `\R`                       | a line end: `\r\n`, `\n`, `\r`, and the other Unicode ones; see [Settings](#settings) |
 | `[abc]` `[^abc]` `[a-z]`   | one of these, none of these, one in this range            |
+| `(?[[a-z] - [aeiou]])`     | a class made of others; see [Classes with set operations](#classes-with-set-operations) |
 | `\d` `\w` `\s`             | an ASCII digit, word character (`[A-Za-z0-9_]`) or white space; of Unicode with `(*UCP)`, and `\p` is for the others |
 | `\D` `\W` `\S`             | any other                                                 |
 | `\h` `\v` `\H` `\V`        | horizontal or vertical white space of Unicode, or not     |
@@ -174,9 +175,10 @@ true
 | `(*pla:x)` `(*nla:x)` `(*plb:x)` `(*nlb:x)` `(*atomic:x)` | `(?=x)`, `(?!x)`, `(?<=x)`, `(?<!x)` and `(?>x)`, by PCRE's other names; the long names, such as `(*positive_lookahead:x)`, too |
 | `(?*x)` `(?<*x)` `(*napla:x)` `(*naplb:x)` | a lookahead or lookbehind that can be backtracked into, to try another way of matching `x` |
 | `(*sr:x)` `(*asr:x)`       | `x`, if what it matches is of one script; see [Script runs](#script-runs) |
+| `(*scs:(1)x)` `(*scan_substring:(1)x)` | nothing, if `x` matches from the start of what group 1 matched; see [Scanning what a group matched](#scanning-what-a-group-matched) |
 | `\p{name}` `\pL` `\P{name}` `\p{^name}` | a unit whose first code point has the property, or not; see [Properties](#properties) |
-| `(?R)` `(?1)` `(?+1)` `(?-1)` `(?&name)` `(?P>name)` `\g<1>` `\g<name>` | what the whole pattern or a group would match, matched again here; see [Calls](#calls) |
-| `(?(1)x\|y)` `(?(<name>)x\|y)` `(?(R)x\|y)` `(?(?=z)x\|y)` `(?(DEFINE)x)` `(?(VERSION>=10.43)x\|y)` | `x` if a condition holds, else `y`; see [Conditions](#conditions) |
+| `(?R)` `(?1)` `(?+1)` `(?-1)` `(?&name)` `(?P>name)` `\g<1>` `\g<name>` | what the whole pattern or a group would match, matched again here; `(?1(2))` keeps what group 2 matches in it; see [Calls](#calls) |
+| `(?(1)x\|y)` `(?(<name>)x\|y)` `(?(R)x\|y)` `(?(?=z)x\|y)` `(?(DEFINE)x)` `(?(VERSION>=10.49)x\|y)` | `x` if a condition holds, else `y`; see [Conditions](#conditions) |
 | `^` `$`                    | the start, and the end or before a last line end; with `m`, of any line |
 | `\A` `\z` `\Z`             | the start, the end, and the end or before a last line end |
 | `\b` `\B`                  | between a `\w` and a `\W` (or the ends), or not           |
@@ -187,17 +189,17 @@ true
 | `(?C1)` `(?C"text")`       | nothing, but a function of the program's may be called here; see [Callouts](#callouts) |
 | `(?#...)`                  | a comment                                                 |
 
-This is the syntax of PCRE2 10.43. Not yet: what later releases added,
-such as scanning a group's match with `(*scs:(1)...)`, classes with set
-operations, `(?[...])`, and calls that give back groups, `(?R(1))`; and
-properties that are not listed below, such as `Hangul_Syllable_Type` or
-`Numeric_Type`. Each is an error, so a pattern that uses one will not
-quietly match something else. Nor are there PCRE2's automatic callouts,
-which are an option of its API rather than of the syntax.
+This is the syntax of PCRE2 10.49, the latest. `\x` must be followed by
+a hex digit or `{`, as from 10.45. Not yet: properties that are not listed
+below, such as `Hangul_Syllable_Type` or `Numeric_Type`. Each is an
+error, so a pattern that uses one will not quietly match something else.
+Nor are there what are options of PCRE2's API rather than of its syntax,
+such as automatic callouts or the classes of `PCRE2_ALT_EXTENDED_CLASS`,
+`[a-z--[aeiou]]`.
 
 A lookbehind is tried from as many units back as each of its choices is
 long. A choice that may be of more than one length, such as `a{1,3}` or
-`ab?`, is tried from each, the longest first, as PCRE2 10.43 has it; but
+`ab?`, is tried from each, the longest first, as PCRE2 has it; but
 one without a limit, such as `a+`, is an error.
 
 ```tsugi
@@ -244,9 +246,11 @@ block is `bc=R`, and one in no block `blk=No_Block`. These properties are
 not in PCRE2, which has `\p{bc=...}` alone of them; Perl and ICU have
 them by these names.
 
-A property is the same whether or not case is ignored: `/\p{Lu}/i`
-matches only capitals. In bytes mode a byte is taken for the code point of
-its number.
+A property is the same whether or not case is ignored, but for `Lu`,
+`Ll` and `Lt`, which with `i` are each `LC`, as from PCRE2 10.45:
+`/\p{Lu}/i` matches `a` too, but `/\P{Lu}/i` matches no letter that has
+case, and `/\p{Uppercase}/i` only capitals. In bytes mode a byte is taken
+for the code point of its number.
 
 ```tsugi
 let main() {
@@ -280,7 +284,8 @@ case folding: `/straße/i` matches `STRASSE`, `/ΣΑΣ/i` matches `σας`, and
 one of the pattern, or one of the pattern more than one of the text, so
 long as both fold alike. A class takes in what folds as one of its own
 (`[a-z]` with `i` has the Kelvin sign too), but not by way of an escape:
-`\d`, `\w`, `\s` and `\p{...}` mean the same with `i` or without it.
+`\d`, `\w`, `\s` and `\p{...}` mean the same with `i` or without it,
+`\p{Lu}`, `\p{Ll}` and `\p{Lt}` aside (see [Properties](#properties)).
 
 With `(?r)` as well, an ASCII character and another never match each
 other: `/(?ir)k/` does not match the Kelvin sign, nor `/(?ir)s/` the long
@@ -303,6 +308,25 @@ true
 false
 false
 true
+```
+
+`(*CASELESS_RESTRICT)` at the start of a pattern is `(?r)` for all of it.
+`(*TURKISH_CASING)` at the start folds case as Turkish and Azeri do: `i`
+and `İ` match each other, and `I` and `ı`, but `i` and `I` do not. It
+cannot be on with `(?r)`, nor in bytes mode.
+
+```tsugi
+let main() {
+  say(/(*TURKISH_CASING)İSTANBUL/i.test("istanbul"))
+  say(/(*TURKISH_CASING)ISPARTA/i.test("ısparta"))
+  say(/(*TURKISH_CASING)ISPARTA/i.test("isparta"))
+}
+```
+
+```text
+true
+true
+false
 ```
 
 In bytes mode case is folded for ASCII letters only.
@@ -331,9 +355,28 @@ true
 `(?&name)`, `(?P>name)` and `\g<name>` call a group by name, and `\g<1>`,
 `\g'1'`, `\g<+1>` and `\g<-1>` are other ways to write a call by number.
 A call may be backtracked into. When it ends, the groups are as they were
-before it: what they matched inside it is forgotten. A call of a group at
-the place where a call of it is already under way fails, so `(?R)` alone
-matches nothing rather than nothing for ever.
+before it: what they matched inside it is forgotten, but for the groups a
+list after the group says to keep, as in `(?1(2,<name>))`. The list is of
+numbers, `+n` and `-n` counted from the call, and `<name>` or `'name'`;
+`(?R(1))`, `(?&name(1))` and `(?P>name(1))` take one too, and `\g<1>`
+does not. A call of a group at the place where a call of it is already
+under way fails, so `(?R)` alone matches nothing rather than nothing for
+ever.
+
+```tsugi
+let main() {
+  let day = /(?<day>(?<short>Sat|Sun)day)?(?&day(<short>)),\k<short>/
+  say(day.test("Sunday,Sun"))
+  say(day.test("Sunday,Sat"))
+  say(/(?<day>(?<short>Sat|Sun)day)?(?&day),\k<short>/.test("Sunday,Sun"))
+}
+```
+
+```text
+true
+false
+false
+```
 
 ## Conditions
 
@@ -348,7 +391,7 @@ without `|no` it matches nothing if not. The condition is one of:
 | `R1`, `R&name`               | the latest call under way is of that group       |
 | `?=x`, `?!x`, `?<=x`, `?<!x` | that lookahead or lookbehind holds               |
 | `?C1`, `?C"text"` and one of those | the lookaround holds, after a callout, which is made first; see [Callouts](#callouts) |
-| `VERSION>=10.4`, `VERSION=10.43` | the syntax is that of this version of PCRE2 (`=`), or of a later one (`>=`): it is that of 10.43. The part after the `.` is one or two digits, or none |
+| `VERSION>=10.4`, `VERSION=10.49` | the syntax is that of this version of PCRE2 (`=`), or of a later one (`>=`): it is that of 10.49. The part after the `.` is one or two digits, or none |
 | `DEFINE`                     | never: its groups are there only to be called    |
 
 ```tsugi
@@ -387,6 +430,70 @@ let main() {
 ```text
 [some(2026年12月), some(2026), some(12)]
 [some(2026/12), some(2026), some(12)]
+```
+
+## Classes with set operations
+
+`(?[...])` is a class made of others, as Perl has it: classes in `[...]`,
+escapes such as `\d`, `\p{Greek}` and `\x{e9}`, and POSIX classes such as
+`[:alpha:]`, joined by
+
+| Operator     | Gives what is                         |
+| ------------ | ------------------------------------- |
+| `!x`         | not in `x`                            |
+| `x & y`      | in both                               |
+| `x \| y` `x + y` | in either                       |
+| `x - y`      | in `x` but not in `y`                 |
+| `x ^ y`      | in one but not both                   |
+
+`!` goes first, then `&`, and the others from left to right; parentheses
+group. Spaces and tabs are passed over, inside the classes too, as with
+`xx`. A character on its own is an error: it goes in a class, `[a]`.
+
+```tsugi
+let main() {
+  for m in /(?[ [a-z] - [aeiou] ])+/.matchAll("strength") { say(m.text) }
+  if let m = /(?[ \p{Greek} & \p{Ll} ])+/.exec("ΑΒγδ") { say(m.text) }
+  if let m = /(?[ !(\d | [a-c]) & [0-z] ])+/.exec("1ab;cd") { say(m.text) }
+}
+```
+
+```text
+str
+ngth
+γδ
+;
+```
+
+## Scanning what a group matched
+
+`(*scs:(1)x)`, or `(*scan_substring:(1)x)`, matches nothing, as a
+lookahead does, if `x` matches from the start of what group 1 matched, and
+fails if group 1 has not matched. While `x` matches there, the end of what
+group 1 matched is the end of the text, for `$`, `\z` and `\b`; it may
+look back before the start. The list may have more groups than one, as a
+call's does, and the first of them that has matched is the one scanned.
+It may be backtracked into, as `(*napla:x)` may.
+
+```tsugi
+let main() {
+  // A word, and then a word that starts as that one does.
+  let echo = /(\w+) (\w+)(*scs:(2)\1)/
+  say(echo.test("cat catalog"))
+  say(echo.test("dog catalog"))
+  // Words of four letters with an `x` in them.
+  for m in /\b(\w{4})\b(*scs:(1).*x)/.matchAll("taxi box next six text") {
+    say(m.text)
+  }
+}
+```
+
+```text
+true
+false
+taxi
+next
+text
 ```
 
 ## Names shared by groups
@@ -443,7 +550,8 @@ does not look for. A `Match` has the name of the last mark in `mark`.
 In a call, `(*ACCEPT)` ends the call, and `(*COMMIT)`, `(*PRUNE)`,
 `(*SKIP)` and `(*THEN)` make it fail, unless for `(*THEN)` the `|` is in
 the group called. In a lookaround that is negative, they make it hold;
-`(*THEN)` never acts beyond a lookaround. This is as PCRE2 has it. The
+`(*THEN)` never acts beyond a lookaround. In a lookaround or `(*scs:...)`,
+`(*ACCEPT)` ends that, which then holds. This is as PCRE2 has it. The
 search tries every place in turn, as PCRE2 does with `(*NO_START_OPT)`, so
 `/(*COMMIT)abc/` does not match `"xabc"`: it fails at 0, for good.
 
@@ -478,6 +586,7 @@ A pattern may begin with settings, each in its own `(*...)`:
 | `(*LF)` `(*CR)` `(*CRLF)` `(*ANYCRLF)` `(*ANY)` `(*NUL)` | what ends a line, for `.`, `\N`, `^`, `$` and `\Z`: `\n`, the default; `\r`; `\r\n`; any of those three; any of Unicode's; or `\0` |
 | `(*BSR_ANYCRLF)` `(*BSR_UNICODE)` | `\R` is `\r\n`, `\n` or `\r`; or any of Unicode's, the default |
 | `(*UTF)`                 | nothing, Unicode mode being the default; an error with `b`  |
+| `(*CASELESS_RESTRICT)` `(*TURKISH_CASING)` | `(?r)` for all of the pattern, or case folded as Turkish does; see [Case](#case) |
 | `(*NO_AUTO_POSSESS)` `(*NO_DOTSTAR_ANCHOR)` `(*NO_JIT)` `(*NO_START_OPT)` `(*LIMIT_DEPTH=n)` `(*LIMIT_HEAP=n)` | nothing: they change how PCRE2 goes about a match, and this engine does none of that |
 
 A setting anywhere else is an error. In Unicode mode `"\r\n"` is one
@@ -687,6 +796,10 @@ In the text that replaces a match:
 | `$1` ... `$99`        | a group; two digits if there are that many groups |
 | `${1}`                | a group, when a digit follows                |
 | `${name}` `$<name>`   | a named group                                |
+| `$+`                  | the group of the highest number that took part |
+| `` $` `` `$'`         | the text before the match, and after it      |
+| `$_`                  | all of the text                              |
+| `$*MARK` `${*MARK}`   | the name of the last mark; see [Verbs](#verbs) |
 | `$$`                  | a `$`                                        |
 
 A group that took no part is empty, and a `$` that is none of these is

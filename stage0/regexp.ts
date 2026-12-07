@@ -193,6 +193,8 @@ const SETTINGS = [
   "LIMIT_RECURSION",
   "BSR_ANYCRLF",
   "BSR_UNICODE",
+  "CASELESS_RESTRICT",
+  "TURKISH_CASING",
 ];
 
 const VERBS = [
@@ -234,6 +236,9 @@ export function checkRegExp(
   let groups = 0;
   const names = new Map<string, number[]>();
   let dupNames = false;
+  // (*CASELESS_RESTRICT) and (*TURKISH_CASING).
+  let restrict = false;
+  let turkish = false;
   const refs: number[] = [];
   const namedRefs: string[] = [];
   let flags = { ...sw };
@@ -382,6 +387,10 @@ export function checkRegExp(
           return 0;
         }
       } else {
+        if (!more() || !isHex(cps[i])) {
+          failed("`\\x` is followed by hex digits or `{`");
+          return 0;
+        }
         let k = 0;
         while (k < 2 && more() && isHex(cps[i])) {
           n = n * 16 + parseInt(show(cps[i]), 16);
@@ -442,6 +451,7 @@ export function checkRegExp(
     if (c === 112 || c === 80) {
       let n = "";
       if (eat(123)) {
+        while (peek(0) === 32 || (peek(0) >= 9 && peek(0) <= 13)) i++;
         eat(94);
         const start = i;
         while (more() && cps[i] !== 125) i++;
@@ -563,6 +573,101 @@ export function checkRegExp(
     while (flags.xx && more() && (cps[i] === 32 || cps[i] === 9)) i++;
   };
 
+  // `[:name:]` or `[:^name:]`, at `[:`, which it passes; false if it is
+  // not one.
+  const posixClass = (): boolean => {
+    let j = i + 2;
+    if (j < cps.length && cps[j] === 94) j++;
+    const start = j;
+    while (j < cps.length && cps[j] >= 97 && cps[j] <= 122) j++;
+    if (j + 1 >= cps.length || cps[j] !== 58 || cps[j + 1] !== 93) {
+      return false;
+    }
+    const n = text(start, j);
+    if (POSIX.includes(n)) {
+      i = j + 2;
+      return true;
+    }
+    failed("`[:" + n + ":]` is not a class");
+    return false;
+  };
+
+  // `(?[...])`, after `(?[`, as core.tsugi's `.extendedClass` reads it.
+  const extendedClass = (): Node => {
+    const xx = flags.xx;
+    flags.xx = true;
+    setUnion();
+    flags.xx = xx;
+    if (error !== undefined) return { k: "seq", xs: [] };
+    if (!eat(93) || !eat(41)) {
+      failed("`(?[` ends with `])`");
+      return { k: "seq", xs: [] };
+    }
+    return { k: "unit" };
+  };
+
+  const setUnion = () => {
+    setBoth();
+    while (error === undefined) {
+      skipInClass();
+      const c = peek(0);
+      if (c !== 124 && c !== 43 && c !== 45 && c !== 94) break;
+      i++;
+      setBoth();
+    }
+  };
+
+  const setBoth = () => {
+    setOne();
+    while (error === undefined) {
+      skipInClass();
+      if (!eat(38)) break;
+      setOne();
+    }
+  };
+
+  const setOne = (): void => {
+    skipInClass();
+    const c = peek(0);
+    if (c < 0) {
+      failed("`(?[` is not closed");
+      return;
+    }
+    i++;
+    if (c === 33) return setOne();
+    if (c === 40) {
+      setUnion();
+      skipInClass();
+      if (error === undefined && !eat(41)) {
+        failed("a `(` in `(?[` is not closed");
+      }
+      return;
+    }
+    if (c === 91) {
+      if (peek(0) === 58) {
+        i--;
+        if (posixClass()) return;
+        if (error !== undefined) return;
+        i++;
+      }
+      klass();
+      return;
+    }
+    if (c === 92) {
+      escape(true);
+      return;
+    }
+    i--;
+    if ([93, 41, 38, 124, 43, 45, 94].includes(c)) {
+      failed("a class is missing before `" + show(c) + "` in `(?[`");
+    } else {
+      failed(
+        "`" + show(c) + "` in `(?[` is not in a class: write `[" + show(c) +
+          "]`",
+      );
+    }
+  };
+
   const klass = (): Node => {
     eat(94);
     let first = true;
@@ -579,19 +684,8 @@ export function checkRegExp(
       }
       first = false;
       if (c === 91 && peek(1) === 58) {
-        let j = i + 2;
-        if (j < cps.length && cps[j] === 94) j++;
-        const start = j;
-        while (j < cps.length && cps[j] >= 97 && cps[j] <= 122) j++;
-        if (j + 1 < cps.length && cps[j] === 58 && cps[j + 1] === 93) {
-          const n = text(start, j);
-          if (POSIX.includes(n)) {
-            i = j + 2;
-            continue;
-          }
-          failed("`[:" + n + ":]` is not a class");
-          return { k: "seq", xs: [] };
-        }
+        if (posixClass()) continue;
+        if (error !== undefined) return { k: "seq", xs: [] };
       }
       if (c === 92 && peek(1) === 81) {
         i += 2;
@@ -671,7 +765,7 @@ export function checkRegExp(
     const minus = !plus && eat(45);
     const [n, j] = number(i);
     i = j;
-    if (!eat(close)) {
+    if (close >= 0 && !eat(close)) {
       failed("a group number is followed by `" + show(close) + "`");
       return -1;
     }
@@ -692,6 +786,43 @@ export function checkRegExp(
     refs.push(g);
     return g;
   }
+
+  // A list of groups, after its `(`, up to its `)`, for the list of
+  // `what`, as core.tsugi's `.groupList` reads it; false if it is wrong.
+  const groupList = (what: string): boolean => {
+    while (true) {
+      const c = peek(0);
+      if (isDigit(c) || ((c === 43 || c === 45) && isDigit(peek(1)))) {
+        if (groupNumber(-1) < 0) return false;
+      } else if (c === 60 || c === 39) {
+        i++;
+        const n = name(c === 60 ? 62 : 39);
+        if (error !== undefined) return false;
+        namedRefs.push(n);
+      } else {
+        failed(
+          "a group in the list of " + what +
+            " is `n`, `+n`, `-n`, `<name>` or `'name'`",
+        );
+        return false;
+      }
+      if (eat(41)) return true;
+      if (!eat(44)) {
+        failed("the groups of " + what + " are `,` apart, and end with `)`");
+        return false;
+      }
+    }
+  };
+
+  // The list of groups a call keeps, after its `(`, and the `)` after it.
+  const keepList = (): Node | undefined => {
+    if (!groupList("a call")) return undefined;
+    if (!eat(41)) {
+      failed("a call and its list of groups end with `)`");
+      return undefined;
+    }
+    return call;
+  };
 
   const branches = (): Node | undefined => {
     const alts = choices();
@@ -833,6 +964,15 @@ export function checkRegExp(
         if (kind === 4 || kind === 5 || kind === 6) return { k: "group", x: b };
         return { k: "zero" };
       }
+      if (n === "scs" || n === "scan_substring") {
+        if (!eat(40)) {
+          failed("`(*scs:` is followed by a list of groups, such as `(1)`");
+          return undefined;
+        }
+        if (!groupList("`(*scs:`")) return undefined;
+        body();
+        return { k: "zero" };
+      }
       const from = i;
       while (more() && cps[i] !== 41) i++;
       if (!more()) {
@@ -905,6 +1045,21 @@ export function checkRegExp(
       if (n === "UTF" && bytesMode) {
         failed("`(*UTF)` cannot be on in bytes mode");
         return;
+      }
+      if (n === "TURKISH_CASING" && bytesMode) {
+        failed("`(*TURKISH_CASING)` is not for bytes mode");
+        return;
+      }
+      if (n === "TURKISH_CASING" || n === "CASELESS_RESTRICT") {
+        if (n === "TURKISH_CASING" ? restrict : turkish) {
+          failed(
+            "`(*CASELESS_RESTRICT)` and `(*TURKISH_CASING)` cannot both " +
+              "be on",
+          );
+          return;
+        }
+        if (n === "TURKISH_CASING") turkish = true;
+        else restrict = true;
       }
     }
   };
@@ -979,18 +1134,33 @@ export function checkRegExp(
       const alts = choices(groups);
       return alts.length === 1 ? alts[0] : { k: "alt", xs: alts };
     }
-    if (c === 82 && d === 41) {
+    if (c === 82 && (d === 41 || d === 40)) {
       i += 2;
-      return call;
+      return d === 40 ? keepList() : call;
     }
     if (c === 38 || (c === 80 && d === 62)) {
       i += c === 38 ? 1 : 2;
+      let j = i;
+      while (j < cps.length && isWord(cps[j])) j++;
+      if (j < cps.length && cps[j] === 40) {
+        namedRefs.push(name(40));
+        return keepList();
+      }
       namedRefs.push(name(41));
       return call;
     }
     if (isDigit(c) || ((c === 43 || c === 45) && isDigit(d))) {
-      if (groupNumber(41) < 0) return undefined;
+      if (groupNumber(-1) < 0) return undefined;
+      if (eat(40)) return keepList();
+      if (!eat(41)) {
+        failed("a group number is followed by `)`");
+        return undefined;
+      }
       return call;
+    }
+    if (c === 91) {
+      i++;
+      return extendedClass();
     }
     if (c === 40) {
       i++;
@@ -1021,6 +1191,10 @@ export function checkRegExp(
       } else if (s === "J") dups = on;
       else if (s === "r") {
         // `(?r)` changes how case folds, not how the pattern reads.
+        if (on && turkish) {
+          failed("`(?r)` and `(*TURKISH_CASING)` cannot both be on");
+          return undefined;
+        }
       } else if (s === "a") {
         if (i + 1 < cps.length && "DSWPT".includes(show(cps[i + 1]))) i++;
       } else if (s === "x") {

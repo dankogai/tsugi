@@ -1,0 +1,98 @@
+/(?[\d - [3-5]])+/ 0:012 6:6789
+/(?[ [a-z] & [aeiou] ])/ 1:e 4:o
+/(?[ [a-f] ^ [d-k] ])+/ 0:abc 6:ghijk
+/(?[ [a-c] | [x-z] + [m] ])+/ 0:abm 4:xyz
+/(?[ ! \d & [0-z] ])+/ 2:ab;
+/(?[ !(\d | [a-c]) & [0-z] ])+/ 3:; 5:d
+/(?[ [a-z] - [aeiou] & [a-m] ])+/ 1:bcxyz
+/(?[ ([a-c] | [x-z]) - [bx] ])+/ 0:a 2:c 4:yz
+/(?[ [:upper:] + \d ])+/ 1:B3
+/(?[ [:^alpha:] & [\x20-\x7e] ])+/ 2:12 ;
+/(?[ \p{Greek} & \p{Ll} ])+/ 1:α 3:β
+/(?[ [^a-y] & [a-z] ])+/ 2:z
+/(?[ [ a - c ] ])+/ 0:b
+/(?[ [a-c] ])+/i 1:AbC
+/(?[\x41 | \d])+/i 0:Aa1
+/(?[ [a-c] ])+/b 0:ab
+error: `a` in `(?[` is not in a class: write `[a]`
+error: a class is missing before `]` in `(?[`
+error: a class is missing before `]` in `(?[`
+error: a class is missing before `|` in `(?[`
+error: `(?[` ends with `])`
+error: a `(` in `(?[` is not closed
+error: `(?[` ends with `])`
+error: `(?[` ends with `])`
+error: `\y` is not an escape in a class
+error: `[:nope:]` is not a class
+/(\w+)\s(*scs:(1)\w{2})/ 0:abc |abc
+/(\w+)\s(*scs:(1)\w{2}$)/ 1:bc |bc 5:ef |ef 8:ab |ab
+/(\w+)(*scs:(1).*\b)!/ 0:ab!|ab
+/(\d+)(*scs:(1).*?(\d)$)/ 0:123|123|3 4:45|45|5
+/(\d+)(*scan_substring:(-1)5)/ 5:56|56
+/(\d+)-(\d+)(*scs:(1)(*scs:(2)\d))/ 0:12-34|12|34
+/(?<a>x)?(?<b>\d+)(*scs:(<a>,<b>)\d+$)/ 1:12|-|12 4:34|-|34
+/(?:(a+)|(b+))(*scs:(1,2).{2})/ 0:aaa|aaa|- 6:bb|-|bb
+/(?J)(?:(?<n>a+)|(?<n>b+))(*scs:('n').{2})/ 0:aaa|aaa|- 6:bb|-|bb
+/(\w+)(*scs:(1)(\w+?))\2$/ 0:abab|ab|ab
+/a(\w+)(*scs:(1)(?<=a)b)/ 0:ab|b
+/(\w)(*scs:(+1)x)(\w)/ 
+error: `(*scs:` is followed by a list of groups, such as `(1)`
+error: a group in the list of `(*scs:` is `n`, `+n`, `-n`, `<name>` or `'name'`
+error: a group in the list of `(*scs:` is `n`, `+n`, `-n`, `<name>` or `'name'`
+error: the groups of `(*scs:` are `,` apart, and end with `)`
+error: `(` is not closed
+error: group 2 does not exist
+error: there is no group named `m`
+error: `+` follows nothing to repeat
+/(a+)(*scs:(1)a(*ACCEPT)b)c/ 0:aac|aa
+/(*napla:a(*ACCEPT)b)ac/ 0:ac
+/(*napla:(a(*ACCEPT)b))a/ 0:a|a
+/(*naplb:a(*ACCEPT)bb?)c/ 3:c
+/(*napla:(?1)x)(a(*ACCEPT)b)/ 0:a|a
+/(*napla:(?>a(*ACCEPT)b))ac/ 0:ac
+/(?<w>(?<s>Sat|Sun)day)?(?&w(<s>)),\k<s>/ 0:Sunday,Sun|-|Sun
+/(?<w>(?<s>Sat|Sun)day)?(?&w),\k<s>/ 
+/(?:(\w)|(?1(1)))(?R(1))?/ 0:ab|b
+/(?:(\w)|(?1))(?R)?/ 0:ab|a
+/(?:(\w)(\d))?(?1(1))(?2(2))/ 0:a1|a|1
+/(?:(\w)(\d))?(?-2(1,2))(?-1(-2))/ 0:a1|a|-
+/(?<a>(?<b>x)(?<c>y))?(?P>a(<b>,'c'))/ 0:xy|-|x|y
+error: a group in the list of a call is `n`, `+n`, `-n`, `<name>` or `'name'`
+error: a call and its list of groups end with `)`
+error: a group in the list of a call is `n`, `+n`, `-n`, `<name>` or `'name'`
+error: a call and its list of groups end with `)`
+error: group 3 does not exist
+error: a group number is followed by `)`
+/\p{Lu}/i 0:a 1:B 2:ǅ
+/\p{Ll}/i 0:a 1:B 2:ǅ
+/\p{gc=Lt}/i 0:a 1:B 2:ǅ
+/\P{Lu}/i 3:1
+/[\p{Lu}]/i 0:a 1:B
+/(?i:\p{Lu})\p{Lu}/ 0:aB 9:AB
+/\p{Uppercase}/i 1:B
+/\p{Lu}/ 1:B
+/\p{ ^Lu}/ 0:a
+error: `\x` is followed by hex digits or `{`
+error: `\x` is followed by hex digits or `{`
+/(*CASELESS_RESTRICT)k/i 0:k 1:K
+/(*TURKISH_CASING)i/i 0:i 2:İ
+/(*TURKISH_CASING)I/i 1:I 3:ı
+/(*TURKISH_CASING)[i]/i 0:i 2:İ
+/(*TURKISH_CASING)\x{130}/i 0:i 2:İ
+/(*TURKISH_CASING)(.)\1/i 3:İi|İ 6:Iı|I
+/(*TURKISH_CASING)D\x{130}YARBAKIR/i 0:diyarbakır
+/(*TURKISH_CASING)DIYARBAKIR/i 
+/(*TURKISH_CASING)i/ 0:i
+error: `(*CASELESS_RESTRICT)` and `(*TURKISH_CASING)` cannot both be on
+error: `(*CASELESS_RESTRICT)` and `(*TURKISH_CASING)` cannot both be on
+error: `(?r)` and `(*TURKISH_CASING)` cannot both be on
+error: `(*TURKISH_CASING)` is not for bytes mode
+error: `(*TURKISH_CASING)` goes at the start of the pattern
+/(a)\1++a/ 
+/(a)\1+a/ 0:aaaa|a
+x[b|x|y ac|xaby ac]y [c|xaby ||xaby ac]
+a<mm$*MAR>b<$*MAR>c
+a<>
+/(?(VERSION>=10.49)y|n)/ 0:y
+/(?(VERSION=10.49)y|n)/ 0:y
+/(?(VERSION>=10.50)y|n)/ 1:n

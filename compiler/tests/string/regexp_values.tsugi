@@ -29,4 +29,15 @@ let main() {
     say(m.text)
   }
   for m in /(?<=é{2})\d/.matchAll("éé4") { say(m.text) }
+  // (*TURKISH_CASING), a class with set operations, and scanning what a
+  // group matched.
+  say(/(*TURKISH_CASING)İSTANBUL/i.test("istanbul"))
+  say(/(*TURKISH_CASING)ISPARTA/i.test("ısparta"))
+  say(/(*TURKISH_CASING)ISPARTA/i.test("isparta"))
+  for m in /(?[\p{Hiragana} - [ぁ-お]])+/.matchAll("あいかきくがぎ") {
+    say(m.text)
+  }
+  for m in /(\p{Han}+)(*scs:(1)東)/.matchAll("東京 京都 東北") {
+    say(m.text)
+  }
 }

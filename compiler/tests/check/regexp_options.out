@@ -19,8 +19,8 @@ error: a lookbehind of more than one length is at most 255 long
 /(?(?<=x{1,2})a|b)/ 1:a 3:b
 error: a lookbehind must have a limit to its length
 /(?(VERSION>=10.4)yes|no)/ 0:yes
-/(?(VERSION>=10.44)yes|no)/ 4:no
-/(?(VERSION=10.43)yes|no)/ 0:yes
+/(?(VERSION>=10.50)yes|no)/ 4:no
+/(?(VERSION=10.49)yes|no)/ 0:yes
 /(?(VERSION=10)yes|no)/ 4:no
 error: `(?(VERSION` is followed by `=` or `>=`
 error: a version has one or two digits after its `.`

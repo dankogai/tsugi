@@ -52,7 +52,8 @@ let main() {
   all('\\p{ASCII}+', '', 'a\xce\xb1b')
   all('\\p{Emoji_Presentation}', '', 'a\xf0\x9f\x98\x80b')
   all('\\p{Cn}', '', 'a\xcd\xb8b')
-  all('\\p{Lu}', 'i', 'aA')
+  // With `i`, `Lu` is `LC`, as from PCRE2 10.45.
+  all('\\p{Lu}', 'i', 'aA1')
   all('\\p{L}', 'b', 'a\xce\xb1')
   // Case folded, Unicode's way.
   all('stra\\x{df}e', 'i', 'STRASSE strasse Stra\xc3\x9fe')

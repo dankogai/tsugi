@@ -1605,8 +1605,12 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   passes over spaces in a class, `(?r)` keeps ASCII and other characters
   from matching each other in any case, and `(?aD)`, `(?aS)`, `(?aW)`,
   `(?aP)` and `(?aT)` make the escapes and classes of `(*UCP)` ASCII
-  again. A lookbehind may be of more than one length, up to 255. The
-  syntax is that of PCRE2 10.43.
+  again. A lookbehind may be of more than one length, up to 255.
+  `(?[...])` makes a class of others with `!`, `&`, `|`, `-` and `^`;
+  `(*scs:(1)x)` matches `x` in what group 1 matched; `(?1(2))` is a call
+  that keeps what group 2 matches in it. `(*CASELESS_RESTRICT)` and
+  `(*TURKISH_CASING)` change how case folds, and with `i`, `\p{Lu}`,
+  `\p{Ll}` and `\p{Lt}` are `\p{LC}`. The syntax is that of PCRE2 10.49.
 - `(?|...)` numbers the groups of each choice alike. The verbs
   `(*FAIL)`, `(*ACCEPT)`, `(*COMMIT)`, `(*PRUNE)`, `(*SKIP)`, `(*THEN)`
   and `(*MARK:name)` steer the backtracking, as PCRE2's do. `(*sr:x)`

@@ -1,0 +1,161 @@
+// What PCRE2 added after 10.43: classes with set operations, `(?[...])`;
+// scanning what a group matched, `(*scs:(1)...)`; calls that keep what
+// groups match, `(?1(2))`; `\p{Lu}` with `i`; (*CASELESS_RESTRICT),
+// (*TURKISH_CASING); and more of a replacement.
+let rx(p:Bytes, sw:Bytes):RegExp? {
+  match RegExp(p, sw) {
+    .ok(re) => .some(re),
+    .err(why) => {
+      say('error: ' ++ why)
+      nil
+    }
+  }
+}
+
+// Every match of `p` in `s`, with its groups.
+let all(p:Bytes, sw:Bytes, s:Bytes) {
+  if let re = rx(p, sw) {
+    let found:[Bytes] = []
+    for m in re.matchAll(s) {
+      var t = m.index.text() ++ ':' ++ m.text
+      var k = 1
+      while k < m.captures.count {
+        t = t ++ '|' ++ (m.captures[k] ?? '-')
+        k += 1
+      }
+      found.push(t)
+    }
+    say(re.text() ++ ' ' ++ ' '.join(found))
+  }
+}
+
+let main() {
+  // Classes with set operations: `!` first, then `&`, then `|`, `+`,
+  // `-` and `^` from left to right.
+  all('(?[\\d - [3-5]])+', '', '0123456789')
+  all('(?[ [a-z] & [aeiou] ])', '', 'hello')
+  all('(?[ [a-f] ^ [d-k] ])+', '', 'abcdefghijkl')
+  all('(?[ [a-c] | [x-z] + [m] ])+', '', 'abmnxyz')
+  all('(?[ ! \\d & [0-z] ])+', '', '12ab;')
+  all('(?[ !(\\d | [a-c]) & [0-z] ])+', '', '1ab;cd')
+  all('(?[ [a-z] - [aeiou] & [a-m] ])+', '', 'abcxyz')
+  all('(?[ ([a-c] | [x-z]) - [bx] ])+', '', 'abcxyz')
+  all('(?[ [:upper:] + \\d ])+', '', 'aB3c')
+  all('(?[ [:^alpha:] & [\\x20-\\x7e] ])+', '', 'ab12 ;c')
+  all('(?[ \\p{Greek} & \\p{Ll} ])+', '', 'a\xce\xb1\xce\x91\xce\xb2')
+  all('(?[ [^a-y] & [a-z] ])+', '', 'xyz')
+  all('(?[ [ a - c ] ])+', '', 'b -')
+  all('(?[ [a-c] ])+', 'i', 'xAbC')
+  all('(?[\\x41 | \\d])+', 'i', 'Aa1b')
+  all('(?[ [a-c] ])+', 'b', 'abd')
+  rx('(?[ a ])', '')
+  rx('(?[ ])', '')
+  rx('(?[ [a] & ])', '')
+  rx('(?[ [a] | | [b] ])', '')
+  rx('(?[ [a] ', '')
+  rx('(?[ ([a] ])', '')
+  rx('(?[ [a] ]', '')
+  rx('(?[ [a] ] )', '')
+  rx('(?[ \\y ])', '')
+  rx('(?[ [:nope:] ])', '')
+  rx('(?[ [a] ])*+x', '')
+
+  // Scanning what a group matched: from its start, with its end as the
+  // end of the text, and back where it was after.
+  all('(\\w+)\\s(*scs:(1)\\w{2})', '', 'abc def')
+  all('(\\w+)\\s(*scs:(1)\\w{2}$)', '', 'abc def ab xy')
+  all('(\\w+)(*scs:(1).*\\b)!', '', 'ab!')
+  all('(\\d+)(*scs:(1).*?(\\d)$)', '', '123 45')
+  all('(\\d+)(*scan_substring:(-1)5)', '', '123 456')
+  all('(\\d+)-(\\d+)(*scs:(1)(*scs:(2)\\d))', '', '12-34')
+  // The first of the groups that has matched is scanned.
+  all('(?<a>x)?(?<b>\\d+)(*scs:(<a>,<b>)\\d+$)', '', 'x12 34')
+  all('(?:(a+)|(b+))(*scs:(1,2).{2})', '', 'aaa b bb')
+  all('(?J)(?:(?<n>a+)|(?<n>b+))(*scs:(\'n\').{2})', '', 'aaa b bb')
+  // It can be gone back into.
+  all('(\\w+)(*scs:(1)(\\w+?))\\2$', '', 'abab')
+  // A lookbehind may look before the start of what is scanned.
+  all('a(\\w+)(*scs:(1)(?<=a)b)', '', 'ab cb')
+  all('(\\w)(*scs:(+1)x)(\\w)', '', 'xy')
+  rx('(*scs:1)', '')
+  rx('(*scs:()a)', '')
+  rx('(*scs:(x)a)', '')
+  rx('(*scs:(1 a)', '')
+  rx('(a)(*scs:(1)', '')
+  rx('(*scs:(2)a)(b)', '')
+  rx('(*scs:(<m>)a)', '')
+  rx('(a)(*scs:(1)b)+', '')
+  // (*ACCEPT) in it, or in a lookaround that is not atomic, ends that
+  // and not the match; in a call made there, it ends the call.
+  all('(a+)(*scs:(1)a(*ACCEPT)b)c', '', 'aac')
+  all('(*napla:a(*ACCEPT)b)ac', '', 'ac')
+  all('(*napla:(a(*ACCEPT)b))a', '', 'ab')
+  all('(*naplb:a(*ACCEPT)bb?)c', '', 'axyc')
+  all('(*napla:(?1)x)(a(*ACCEPT)b)', '', 'axab')
+  all('(*napla:(?>a(*ACCEPT)b))ac', '', 'ac')
+
+  // Calls that keep what groups match in them.
+  all('(?<w>(?<s>Sat|Sun)day)?(?&w(<s>)),\\k<s>', '', 'Sunday,Sun Sunday,Sat')
+  all('(?<w>(?<s>Sat|Sun)day)?(?&w),\\k<s>', '', 'Sunday,Sun')
+  all('(?:(\\w)|(?1(1)))(?R(1))?', '', 'ab')
+  all('(?:(\\w)|(?1))(?R)?', '', 'ab')
+  all('(?:(\\w)(\\d))?(?1(1))(?2(2))', '', 'a1')
+  all('(?:(\\w)(\\d))?(?-2(1,2))(?-1(-2))', '', 'a1')
+  all('(?<a>(?<b>x)(?<c>y))?(?P>a(<b>,\'c\'))', '', 'xy')
+  rx('(?1(x))(a)', '')
+  rx('(?1(1)(a)', '')
+  rx('(?1(1,)(a)', '')
+  rx('(?&n(1)(?<n>a)', '')
+  rx('(?R(3))(a)', '')
+  rx('(?1x)(a)', '')
+
+  // `\p{Lu}`, `\p{Ll}` and `\p{Lt}` with `i` are `LC`; others are not.
+  all('\\p{Lu}', 'i', 'aB\xc7\x851')
+  all('\\p{Ll}', 'i', 'aB\xc7\x851')
+  all('\\p{gc=Lt}', 'i', 'aB\xc7\x851')
+  all('\\P{Lu}', 'i', 'aB\xc7\x851')
+  all('[\\p{Lu}]', 'i', 'aB1')
+  all('(?i:\\p{Lu})\\p{Lu}', '', 'aB ab aa AB')
+  all('\\p{Uppercase}', 'i', 'aB')
+  all('\\p{Lu}', '', 'aB')
+  // White space may come before `^`.
+  all('\\p{ ^Lu}', '', 'aB')
+  rx('\\x', '')
+  rx('[\\xg]', '')
+
+  // (*CASELESS_RESTRICT) is `(?r)`; (*TURKISH_CASING) pairs `i` with `İ`
+  // and `I` with `ı`.
+  all('(*CASELESS_RESTRICT)k', 'i', 'kK\xe2\x84\xaa')
+  all('(*TURKISH_CASING)i', 'i', 'iI\xc4\xb0\xc4\xb1')
+  all('(*TURKISH_CASING)I', 'i', 'iI\xc4\xb0\xc4\xb1')
+  all('(*TURKISH_CASING)[i]', 'i', 'iI\xc4\xb0\xc4\xb1')
+  all('(*TURKISH_CASING)\\x{130}', 'i', 'iI\xc4\xb0\xc4\xb1')
+  all('(*TURKISH_CASING)(.)\\1', 'i', 'iI \xc4\xb0i I\xc4\xb1')
+  all('(*TURKISH_CASING)D\\x{130}YARBAKIR', 'i', 'diyarbak\xc4\xb1r')
+  all('(*TURKISH_CASING)DIYARBAKIR', 'i', 'diyarbak\xc4\xb1r')
+  all('(*TURKISH_CASING)i', '', 'iI\xc4\xb0')
+  rx('(*CASELESS_RESTRICT)(*TURKISH_CASING)', '')
+  rx('(*TURKISH_CASING)(*CASELESS_RESTRICT)', '')
+  rx('(*TURKISH_CASING)(?r)', '')
+  rx('(*TURKISH_CASING)', 'b')
+  rx('a(*TURKISH_CASING)', '')
+
+  // A possessive back reference.
+  all('(a)\\1++a', '', 'aaaa')
+  all('(a)\\1+a', '', 'aaaa')
+
+  // More of a replacement: `$+`, `` $` ``, `$'`, `$_` and `$*MARK`.
+  if let re = rx('(a)(b)?(?<n>c)?', '') {
+    say(re.replaceAll('xaby ac', with: '[$+|$`|$\'|$_]'))
+  }
+  if let re = rx('x(*MARK:m)|y', '') {
+    say(re.replaceAll('axbyc', with: '<$*MARK${*MARK}$*MAR>'))
+  }
+  if let re = rx('(x)?y', '') {
+    say(re.replaceAll('ay', with: '<$+>'))
+  }
+
+  all('(?(VERSION>=10.49)y|n)', '', 'yn')
+  all('(?(VERSION=10.49)y|n)', '', 'yn')
+  all('(?(VERSION>=10.50)y|n)', '', 'yn')
+}

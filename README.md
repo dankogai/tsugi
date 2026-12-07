@@ -164,7 +164,8 @@ and runs every golden test in `stage0/tests`.
 
 - number types state their size: `Int64`, `Float64` and `Float32` (IEEE
   754), with `I64`, `F64` and `F32` as built-in shorter names for them. There is
-  no `Int` or `Float`. Integer literals may be hex (`0xff`)
+  no `Int` or `Float`. Integer literals may be hex (`0xff`), and a `_`
+  between digits groups them (`1_000_000`)
 - integers of other sizes: `I8`, `I16`, `I32` and `U8`, `U16`, `U32`,
   `U64` (`Int8`, `UInt8` and so on). A literal is the type wanted of it
   (`let a:U8 = 200`), arithmetic wraps at the size, and nothing mixes:

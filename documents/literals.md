@@ -23,7 +23,9 @@ let main() {
   say(42)
   say(0xff)
   say(-5)
-  say(9223372036854775807)
+  say(9_223_372_036_854_775_807)
+  say(1_000_000)
+  say(0xffff_ffff)
   say(1.5)
   say(6.02e23)
   say(2.5e-3)
@@ -39,6 +41,8 @@ let main() {
 255
 -5
 9223372036854775807
+1000000
+4294967295
 1.5
 6.02e+23
 0.0025000000000000001
@@ -59,8 +63,10 @@ let main() {
 - A float literal is a `Float32` where one is wanted and a `Float64` where
   nothing says. It is rounded once to the nearest float of that type, a tie
   going to the even one, and one too large for the type is an error.
-- There are no digit separators, no octal or binary forms, and no suffixes that
-  pick a type.
+- A `_` may stand between two digits, to group them: `1_000_000`,
+  `0xffff_ffff`, `6.022_140_76e23`, `1e1_0`. It changes nothing. It goes
+  between digits only, so `1_`, `1_.5`, `1e_5` and `0x_ff` are errors.
+- There are no octal or binary forms, and no suffixes that pick a type.
 
 ## Bool and text
 

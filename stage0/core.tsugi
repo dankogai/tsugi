@@ -2709,8 +2709,9 @@ extend Tuple8<
 //
 // stage0 reads no String literal, `"..."`; this is written without one.
 //
-// `_bytes` is that UTF-8, and is for this file alone: changing it would
-// change the String. `s.bytes` is a copy of it.
+// `_bytes` is that UTF-8, here and in a Character and a CodePoints, and is
+// for this file alone: changing it would change the String. `s.bytes` is a
+// copy of it.
 
 struct String { ._bytes:Bytes }
 
@@ -2718,7 +2719,7 @@ struct String { ._bytes:Bytes }
 struct Character { ._bytes:Bytes }
 
 // The code points of a String or a Character, one after another.
-struct CodePoints { .bytes:Bytes }
+struct CodePoints { ._bytes:Bytes }
 
 // How many bytes the UTF-8 of a code point takes, from its first byte.
 let utf8Width(first:I64):I64 {
@@ -2894,7 +2895,7 @@ extend String {
   // Its UTF-8, in Bytes of their own.
   let .bytes:Bytes { ._bytes.slice(0, ._bytes.count) }
 
-  let .codepoints:CodePoints { CodePoints { bytes: ._bytes } }
+  let .codepoints:CodePoints { CodePoints { _bytes: ._bytes } }
 
   // How many characters it has; they are counted each time.
   let .count:I64 {
@@ -2939,7 +2940,7 @@ extend String:Printable {
 
 extend Character {
   let .bytes:Bytes { ._bytes.slice(0, ._bytes.count) }
-  let .codepoints:CodePoints { CodePoints { bytes: ._bytes } }
+  let .codepoints:CodePoints { CodePoints { _bytes: ._bytes } }
   let .string:String { String { _bytes: ._bytes } }
 }
 
@@ -2956,7 +2957,7 @@ extend Character:Printable {
 
 extend CodePoints:Sequence<U32> {
   let .iterator():Iterator<U32> {
-    let s = .bytes
+    let s = ._bytes
     let at = [0]
     Iterator({
       let i = at[0]
@@ -2968,10 +2969,12 @@ extend CodePoints:Sequence<U32> {
 }
 
 extend CodePoints {
+  let .bytes:Bytes { ._bytes.slice(0, ._bytes.count) }
+
   // Every byte but those that continue a code point begins one.
   let .count:I64 {
     var n = 0
-    for b in .bytes {
+    for b in ._bytes {
       if I64(b) & 0xc0 != 0x80 { n += 1 }
     }
     n

@@ -1,0 +1,19 @@
+let main() {
+  say(1_000_000)
+  say(1__0)
+  say(-9_223_372_036_854_775_807 == I64::min + 1)
+  say(0xff_ff)
+  say(0xFF_FF_FF_FF_FF_FF_FF_FF == U64::max)
+  let b:U8 = 2_5_5
+  say(b)
+  say(1_000.000_1)
+  say(6.022_140_76e2_3)
+  say(1e1_0)
+  say(0x1.8p1_0)
+  let f:F32 = 3.141_592
+  say(f)
+  say(match 1_000 { 1_000 => 'thousand', _ => 'other' })
+  say(match 5_000 { 1_000...9_999 => 'thousands', _ => 'other' })
+  let t = (1_0, 2_0)
+  say(t.0)
+}

@@ -36,7 +36,7 @@ gentler introduction read [tour.md](tour.md) first.
 
 | Kind    | Examples                         | Notes                                                    |
 | ------- | -------------------------------- | -------------------------------------------------------- |
-| integer | `42` `0xff`                      | an `Int64`, or the integer type that is wanted; it must fit |
+| integer | `42` `0xff` `1_000`              | an `Int64`, or the integer type that is wanted; it must fit |
 | float   | `1.5` `1e9` `2.5e-3`             | a point needs a digit on both sides                      |
 | float   | `0x1.8p3` `0x.8p1` `0x1p-1074`   | hex digits, then `p` and a power of two; `p` is required |
 | Bool    | `true` `false`                   |                                                          |
@@ -45,6 +45,10 @@ gentler introduction read [tour.md](tour.md) first.
 | String  | `"text"` `"""text"""` `` `n: ${n}` `` | UTF-8 and escapes; see [Strings](#strings). Not read by stage0 |
 | array   | `[1, 2, 3]` `[]`                 | all elements of one type                                 |
 | map     | `['a': 1, 'b': 2]` `[:]`         | all keys of one type, all values of one type             |
+
+A `_` between two digits of a number, as in `1_000_000` or
+`0xffff_ffff`, groups them and is otherwise ignored. One that is not
+between two digits, as in `1_`, `1_.5` or `0x_ff`, is an error.
 
 A minus sign is not part of a number: `-5` is the operator `-` applied to
 `5`. A float literal is a `Float32` where one is wanted and a `Float64`
@@ -1310,12 +1314,13 @@ every sequence, and walk it.
 ```
 struct String { ._bytes:Bytes }
 struct Character { ._bytes:Bytes }
-struct CodePoints { .bytes:Bytes }
+struct CodePoints { ._bytes:Bytes }
 ```
 
 A `String` is text as a sequence of characters. It holds UTF-8 that is
 well formed, always, and is not changed once made; `_bytes` is not for a
-program to touch, and `s.bytes` is a copy of it. A `Character` is one extended grapheme cluster of
+program to touch, and `s.bytes`, `c.bytes` and `s.codepoints.bytes` are
+copies of it. A `Character` is one extended grapheme cluster of
 Unicode Standard Annex #29, by the properties of Unicode 16.0.
 
 A literal is read by the compiler written in tsugi, and not by stage0,
@@ -1344,7 +1349,7 @@ where `"` and a backtick are errors:
 | `String::fromCodePoints(us)`     | `String?`    | of a `Sequence<U32>`, `nil` if one is a surrogate or past 0x10FFFF |
 | `s.count`                        | `Int64`      | how many characters; counted at each call       |
 | `s.isEmpty`                      | `Bool`       | whether it has none                             |
-| `s.codepoints`                   | `CodePoints` | a `Sequence<U32>` of its code points, with a `count` |
+| `s.codepoints`                   | `CodePoints` | a `Sequence<U32>` of its code points, with a `count`, and `bytes`, a copy of its UTF-8 |
 | `s.bytes`                        | `Bytes`      | a copy of its UTF-8                             |
 | `s.concat(t)`, `s ++ t`          | `String`     | `s` and then `t`                                |
 | `s[n]`                           | `Character`  | the character at place `n`, an `Int64`; traps unless `0 <= n < s.count` |

@@ -45,6 +45,7 @@ let main() {
 
   // The views.
   say(cafe.codepoints)
+  say(cafe.codepoints.bytes == cafe.bytes)
   say(cafe.codepoints.count)
   say(cafe.codepoints.map { $0 > 127 })
   say(cafe.bytes)

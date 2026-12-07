@@ -163,20 +163,33 @@ export function lex(src: string, file?: string): Tok[] {
       // where the exponent after `p` is a power of two written in decimal.
       // `at(k)` is "" past the end, which is no kind of digit.
       const at = (k: number) => k < src.length ? src[k] : "";
+      // Where the digits from `k` end, with `_` between any two of them.
+      const run = (k: number, ok: (c: string) => boolean): number => {
+        for (;;) {
+          if (ok(at(k))) k++;
+          else if (at(k) === "_" && ok(at(k - 1))) {
+            let m = k;
+            while (at(m) === "_") m++;
+            if (!ok(at(m))) {
+              fail(pos, "a `_` in a number goes between two digits");
+            }
+            k = m;
+          } else return k;
+        }
+      };
       const hex = c === "0" && (at(i + 1) === "x" || at(i + 1) === "X");
       const digit = hex ? isHex : isDigit;
       let float = false;
       let j = hex ? i + 2 : i;
       const start = j;
-      while (digit(at(j))) j++;
+      j = run(j, digit);
       // A dot belongs to the number only if a digit follows it or, in a hex
       // float, the exponent does: 0x1.p3 and 0x.8p3 are fine, as they are in C.
       const exponent = hex && at(j) === "." && j > start &&
         at(j + 1).toLowerCase() === "p";
       if (at(j) === "." && (digit(at(j + 1)) || exponent)) {
         float = true;
-        j++;
-        while (digit(at(j))) j++;
+        j = run(j + 1, digit);
       }
       if (j === start) fail(pos, "`0x` needs hex digits after it");
       const mark = hex ? "p" : "e";
@@ -184,8 +197,7 @@ export function lex(src: string, file?: string): Tok[] {
         const sign = at(j + 1) === "+" || at(j + 1) === "-" ? 1 : 0;
         if (isDigit(at(j + 1 + sign))) {
           float = true;
-          j += 1 + sign;
-          while (isDigit(at(j))) j++;
+          j = run(j + 1 + sign, isDigit);
         }
       } else if (hex && float) {
         fail(pos, "a hex float needs an exponent, as in `0x1.8p0`");
@@ -193,7 +205,7 @@ export function lex(src: string, file?: string): Tok[] {
       if (isIdent(at(j))) {
         fail(pos, "identifier cannot start with a digit");
       }
-      const text = src.slice(i, j);
+      const text = src.slice(i, j).replaceAll("_", "");
       if (float) {
         const bits = floatBits(text);
         if (bits === undefined) fail(pos, "float literal is out of range");

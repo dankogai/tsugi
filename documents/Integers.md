@@ -31,7 +31,8 @@ let main() {
 -9223372036854775808
 ```
 
-- Literals are decimal or, after `0x`, hexadecimal.
+- Literals are decimal or, after `0x`, hexadecimal, and a `_` between
+  two digits groups them: `1_000_000`, `0xff_ff`.
 - Division drops the fraction, rounding toward zero. The remainder `%` has
   the sign of the left operand.
 - A sum, difference or product that does not fit wraps around, as the last

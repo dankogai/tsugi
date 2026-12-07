@@ -1063,6 +1063,24 @@ export function emit(program: Program, info: Info): string {
             "(br_if " + next + " (i64.ne " + get(v, t) + " (i64.const " +
             p.text + ")))",
           ];
+        case "range": {
+          // A UInt64 is ordered as one; the rest are numbers an Int64 holds.
+          const s = t.k === "sized" && t.bits === 64 ? "_u" : "_s";
+          const out: string[] = [];
+          if (p.lo !== undefined) {
+            out.push(
+              "(br_if " + next + " (i64.lt" + s + " " + get(v, t) +
+                " (i64.const " + p.lo + ")))",
+            );
+          }
+          if (p.hi !== undefined) {
+            out.push(
+              "(br_if " + next + " (i64." + (p.closed ? "gt" : "ge") + s +
+                " " + get(v, t) + " (i64.const " + p.hi + ")))",
+            );
+          }
+          return out;
+        }
         case "bool":
           return [
             "(br_if " + next + " (i32.ne " + get(v, t) + " (i32.const " +

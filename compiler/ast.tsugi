@@ -34,6 +34,12 @@ let sure<T>(found:T?):T {
 
 let has(xs:[Bytes], x:Bytes):Bool { indexOf(xs, x) >= 0 }
 
+// A range pattern as it is written: `1...5`, `..<0`.
+let rangeText(lo:Bytes?, hi:Bytes?, closed:Bool):Bytes {
+  let op = if closed { '...' } else { '..<' }
+  (lo ?? '') ++ op ++ (hi ?? '')
+}
+
 // Where `x` first is in `xs`, or -1.
 let indexOf(xs:[Bytes], x:Bytes):I64 {
   for i in 0 ..< xs.count {
@@ -293,6 +299,9 @@ union PatternNode {
   .wildPat,
   .bindPat(name:Bytes, local:Bytes = ''),
   .intPat(text:Bytes),
+  // `lo...hi` and `lo..<hi`, integer literals, either of which may be left
+  // out, as in `lo...` and `..<hi`.
+  .rangePat(lo:Bytes?, hi:Bytes?, closed:Bool),
   .boolPat(value:Bool),
   // `(p, q)`: a tuple whose members fit the patterns.
   .tuplePat(args:[Pattern]),

@@ -79,6 +79,13 @@ export function intRange(t: Type): [bigint, bigint] {
   if (t.k === "sized" && !t.signed) return [0n, (1n << bits) - 1n];
   return [-(1n << (bits - 1n)), (1n << (bits - 1n)) - 1n];
 }
+
+// A range pattern as it is written: `1...5`, `..<0`.
+export function rangeText(
+  p: { lo?: string; hi?: string; closed: boolean },
+): string {
+  return (p.lo ?? "") + (p.closed ? "..." : "..<") + (p.hi ?? "");
+}
 export const FLOAT: Type = { k: "float" };
 export const FLOAT32: Type = { k: "float32" };
 export const BYTES: Type = { k: "bytes" };
@@ -199,6 +206,9 @@ export type Pattern =
   | { k: "wild"; pos: Pos }
   | { k: "bind"; pos: Pos; name: string; local?: string }
   | { k: "int"; pos: Pos; text: string }
+  // `lo...hi` and `lo..<hi`, integer literals, either of which may be left
+  // out, as in `lo...` and `..<hi`.
+  | { k: "range"; pos: Pos; lo?: string; hi?: string; closed: boolean }
   | { k: "bool"; pos: Pos; value: boolean }
   // `(p, q)`: a tuple whose members fit the patterns
   | { k: "tuple"; pos: Pos; args: Pattern[] }

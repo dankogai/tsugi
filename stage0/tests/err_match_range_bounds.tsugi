@@ -1,0 +1,4 @@
+let main() {
+  let b = U8(3)
+  say(match b { 0...300 => 'any', _ => 'other' })
+}

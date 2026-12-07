@@ -1,0 +1,5 @@
+let main() {
+  let n = 3
+  let m = 5
+  say(match n { 0...m => 'below', _ => 'other' })
+}

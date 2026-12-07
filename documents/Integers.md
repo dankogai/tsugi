@@ -226,7 +226,8 @@ true
 - There is no `-x` of an unsigned integer.
 - A `U64` divides, compares and shifts to the right without a sign.
 - All are `Equatable`, `Comparable`, `Hashable` and `Printable`, and an
-  integer pattern in `match` matches any of them.
+  integer pattern in `match` matches any of them, as does a
+  [range](Range.md#a-pattern) of them: `0...127`.
 - An index and a count are always `Int64`. The ends of a
   [range](Range.md) are of any integer type, both of the same one.
 - `U8` has `n.byte`, the [`Byte`](Bytes.md#byte) with that number.

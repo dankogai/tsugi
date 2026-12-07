@@ -881,8 +881,8 @@ between its braces, optionally followed by a final expression.
   listed in a `trait`.
 - The end of a line does not end a statement inside `( )` or `[ ]`, or when
   the line stops in the middle of an expression, as after an operator or a
-  dot. A line that begins with `+`, `-`, `(`, `[` or `.` begins a new
-  statement, and never continues the line before it. Any other operator at
+  dot. A line that begins with `+`, `-`, `~`, `...`, `..<`, `(`, `[` or
+  `.` begins a new statement, and never continues the line before it. Any other operator at
   the start of a line does continue it.
 - The final expression of a body, with no `;` after it, is its value. A
   body with no final expression has no value.
@@ -1043,13 +1043,21 @@ they name parameters, `=> { x in ... }`, or stand in parentheses.
 | --------------------- | --------------------------------------------------------- |
 | `_`                   | anything                                                  |
 | `name`                | anything, and binds it                                    |
-| `42` `-1`             | that `Int64`                                              |
+| `42` `-1`             | that integer, of the type matched                         |
+| `1...9` `0..<10`      | an integer of the type matched in that range              |
+| `1...` `...9` `..<10` | likewise, with one end                                    |
 | `true` `false`        | that `Bool`                                               |
 | `nil`                 | the choice `nil` of the union matched, or the `nil` of `Nil` |
 | `(p, q)`              | a tuple, if its members fit the sub-patterns              |
 | `( p )`               | what `p` fits                                             |
 | `.choice` `.choice(p, q)` | that choice, if its fields fit the sub-patterns       |
 | `.choice(field: p)`   | that choice, if the named fields fit; others are not looked at |
+
+The ends of a range pattern are integer literals, `-` before them or
+not, of the type matched: `0...300` cannot match a `U8`. A range that has
+no integer in it, as `5...1` and `0..<0` have not, is an error. A range
+pattern counts as no catch-all, so a `match` on an integer still needs
+one, however its ranges cover the type.
 
 A choice in a pattern is one of the union that is matched, so the union
 is not named, whichever module declares it; the type of what is matched

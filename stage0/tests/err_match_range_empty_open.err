@@ -1,0 +1,1 @@
+err_match_range_empty_open.tsugi:3:17: error: the range `0..<0` matches nothing

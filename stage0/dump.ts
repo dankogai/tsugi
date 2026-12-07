@@ -9,6 +9,7 @@ import {
   type Pattern,
   type Pos,
   type Program,
+  rangeText,
   showType,
   type Stmt,
   type TraitRef,
@@ -94,6 +95,8 @@ export function dump(program: Program): string {
         return line(depth, head + " " + p.name + note("local", p.local));
       case "int":
         return line(depth, head + " " + p.text);
+      case "range":
+        return line(depth, head + " " + rangeText(p));
       case "bool":
         return line(depth, head + " " + p.value);
       case "tuple":

@@ -33,6 +33,7 @@ import {
   type Program,
   prune,
   qualify,
+  rangeText,
   showType,
   type Stmt,
   subst,
@@ -3586,6 +3587,33 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           fail(p.pos, "integer pattern cannot match " + showType(ty));
         }
         return;
+      case "range": {
+        const t = prune(ty);
+        if (t.k !== "sized" && !unify(ty, INT)) {
+          fail(p.pos, "range pattern cannot match " + showType(ty));
+        }
+        // The ends must be of the type, and have an integer between them.
+        const [least, most] = intRange(prune(ty));
+        const end = (text: string | undefined, or: bigint) => {
+          if (text === undefined) return or;
+          const n = BigInt(text);
+          if (n < least || n > most) {
+            fail(
+              p.pos,
+              t.k === "sized"
+                ? "integer literal is out of range for " + showType(t)
+                : "integer literal too large",
+            );
+          }
+          return n;
+        };
+        const lo = end(p.lo, least);
+        const hi = end(p.hi, most);
+        if (lo > (p.closed ? hi : hi - 1n)) {
+          fail(p.pos, "the range `" + rangeText(p) + "` matches nothing");
+        }
+        return;
+      }
       case "bool":
         if (!unify(ty, BOOL)) {
           fail(p.pos, "boolean pattern cannot match " + showType(ty));

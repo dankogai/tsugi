@@ -366,10 +366,72 @@ world
   counted in characters: `s[m..<n]` is a String.
 - A map is not sliced: its brackets take a key.
 
+## A pattern
+
+A range is a pattern in `match`, which an integer fits if it is in the
+range. One end may be left out here too.
+
+```tsugi
+let sign(n:I64):Bytes {
+  match n {
+    ..<0 => 'negative'
+    0 => 'zero'
+    1... => 'positive'
+    _ => 'none'
+  }
+}
+
+let grade(score:U8):Bytes {
+  match score {
+    90...100 => 'A'
+    80..<90 => 'B'
+    70..<80 => 'C'
+    ...69 => 'F'
+    _ => '?'
+  }
+}
+
+let main() {
+  for n in [-5, 0, 7] { print(sign(n) ++ ' ') }
+  say('')
+  for s in [U8(100), 85, 70, 3, 101] { print(grade(s)) }
+  say('')
+  let at = (3, 12)
+  say(match at {
+    (0..<10, 0..<10) => 'near',
+    (_, 10...) => 'far down',
+    _ => 'far',
+  })
+  let found:I64? = .some(2)
+  say(match found {
+    .some(1...3) => 'a few',
+    .some(_) => 'more',
+    nil => 'none',
+  })
+}
+```
+
+```text
+negative zero positive 
+ABCF?
+far down
+a few
+```
+
+- The ends are integer literals, with `-` before them or not, and are of
+  the type matched: a `U8` above, so `0...300` would be an error.
+- A range with no integer in it, `5...1` or `0..<0`, is an error: it
+  could match nothing.
+- Range patterns nest, inside a tuple's or a choice's pattern.
+- A `match` on an integer needs a catch-all arm, `_`, even where its
+  ranges leave nothing out, as `..<0`, `0` and `1...` do not. Arms are
+  tried in order, so a range may overlap one before it.
+- A range pattern is written, not computed: `0...m` is an error, with
+  `m` a name. Use `if` for that, or `r.has(x)`.
+
 ## What a range does not have
 
 - Ends that are not integers: floats, `Byte`, `Character`.
-- Patterns: `match n { 1...9 => ... }`.
 - Assigning to a slice.
 
 The rules are stated in full in the [reference](reference.md#ranges).

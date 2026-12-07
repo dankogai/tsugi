@@ -1,0 +1,9 @@
+let sign(n:I64):I64 {
+  match n {
+    ..<0 => -1
+    0 => 0
+    1... => 1
+  }
+}
+
+let main() { say(sign(3)) }

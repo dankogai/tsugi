@@ -289,6 +289,63 @@ let sizedMost(bits:I64, signed:Bool, minus:Bool):Bytes {
   }
 }
 
+let intMost = 9223372036854775807
+
+// An integer of type `t` as an Int64 ordered as `t` is: a UInt64 is moved
+// down by 2 to the 63rd, which an Int64 wraps around to do.
+let patternKey(text:Bytes, t:ast.Type):I64 {
+  let minus = text.count > 0 && text[0].u8 == 45
+  var n = 0
+  for i in (if minus { 1 } else { 0 }) ..< text.count {
+    n = n * 10 + I64(text[i].u8) - 48
+  }
+  if minus { n = 0 - n }
+  match t {
+    .sizedTy(bits, signed) => {
+      if bits == 64 && !signed { n = n + (0 - intMost - 1) }
+    }
+    _ => {}
+  }
+  n
+}
+
+// The least and the greatest integer of `t`, as `patternKey` has them.
+let keyRange(t:ast.Type):(I64, I64) {
+  match t {
+    .sizedTy(bits, signed) => {
+      if bits == 64 { return (0 - intMost - 1, intMost) }
+      let half = 1 << (bits - 1)
+      if signed { (0 - half, half - 1) } else { (0, half * 2 - 1) }
+    }
+    _ => (0 - intMost - 1, intMost),
+  }
+}
+
+// An end of a range pattern, `text`, which must be an integer of `t`, as
+// `patternKey` has it.
+let patternEnd(pos:ast.Pos, text:Bytes?, t:ast.Type):I64? {
+  if let s = text {
+    let minus = s.count > 0 && s[0].u8 == 45
+    let digits = if minus { s.slice(1, s.count) } else { s }
+    match t {
+      .sizedTy(bits, signed) => {
+        if exceeds(digits, sizedMost(bits, signed, minus)) {
+          ast.fail(
+            pos,
+            'integer literal is out of range for ' ++ ast.showType(t),
+          )
+        }
+      }
+      _ => {
+        let most = if minus { '9223372036854775808' } else { intMax }
+        if exceeds(digits, most) { ast.fail(pos, 'integer literal too large') }
+      }
+    }
+    return .some(patternKey(s, t))
+  }
+  nil
+}
+
 // Set while the literal after a `-` is looked at.
 var negated = false
 
@@ -4525,6 +4582,23 @@ extend Checker {
       .intPat => {
         if ast.kind(ast.prune(ty)) != 'sized' && !unify(ty, .intTy) {
           ast.fail(p.pos, 'integer pattern cannot match ' ++ ast.showType(ty))
+        }
+      }
+      .rangePat(lo, hi, closed) => {
+        if ast.kind(ast.prune(ty)) != 'sized' && !unify(ty, .intTy) {
+          ast.fail(p.pos, 'range pattern cannot match ' ++ ast.showType(ty))
+        }
+        // The ends must be of the type, and have an integer between them.
+        let t = ast.prune(ty)
+        let (least, most) = keyRange(t)
+        let from = patternEnd(p.pos, lo, t) ?? least
+        let to = patternEnd(p.pos, hi, t) ?? most
+        if !closed && to == least || from > (if closed { to } else { to - 1 }) {
+          ast.fail(
+            p.pos,
+            'the range `' ++ ast.rangeText(lo, hi, closed) ++
+              '` matches nothing',
+          )
         }
       }
       .boolPat => {

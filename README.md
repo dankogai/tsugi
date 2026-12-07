@@ -432,7 +432,8 @@ and runs every golden test in `stage0/tests`.
   It is the type's one name whatever it was asked by, so `Path.name` is
   `'[Point]'`, and inside a generic function `T.name` is the name of what
   `T` is there
-- unions with positional fields; nested, literal and wildcard patterns
+- unions with positional fields; nested, literal and wildcard patterns,
+  and ranges as patterns: `match n { ..<0 => ..., 1...9 => ... }`
 - arithmetic, comparison and short-circuit boolean operators
 - `say(x)` for anything with `Printable`; `Bytes` are written out as they are
 
@@ -443,7 +444,7 @@ and runs every golden test in `stage0/tests`.
   chosen at run time, and deriving the standard traits for structs and unions
 - `array(n, f)` and `bytes(xs)` as functions of their types
 - properties with a getter and a setter; `x.count` is built in
-- more of ranges: floats, and ranges as patterns
+- more of ranges: ends that are not integers
 - a local `var` inside a function value: closures capture by value, so a
   `var` has to be copied into a `let` before a closure can use it (a
   top-level `var` has no such limit)

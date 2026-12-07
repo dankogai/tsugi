@@ -296,7 +296,7 @@ One end may be left out: `a...`, `...b` and `..<b`.
 ## Lines
 
 A line that stops in the middle of an expression, as after an operator or a dot,
-goes on to the next. A line that begins with `+`, `-`, `(`, `[` or `.` begins a
-new statement and never continues the one before; any other operator at the
-start of a line does continue it. So a long expression is broken after its
+goes on to the next. A line that begins with `+`, `-`, `~`, `...`, `..<`, `(`,
+`[` or `.` begins a new statement and never continues the one before; any other
+operator at the start of a line does continue it. So a long expression is broken after its
 operators, not before them.

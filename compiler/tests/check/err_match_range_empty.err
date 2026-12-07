@@ -1,0 +1,1 @@
+err_match_range_empty.tsugi:3:17: error: the range `5...1` matches nothing

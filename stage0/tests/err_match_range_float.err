@@ -1,0 +1,1 @@
+err_match_range_float.tsugi:3:17: error: range pattern cannot match Float64

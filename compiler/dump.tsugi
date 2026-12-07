@@ -119,6 +119,10 @@ let pattern(p:ast.Pattern, depth:I64, label:Bytes) {
         noted('local', local))
     }
     .intPat(text) => line(depth, label ++ 'int' ++ pos ++ ' ' ++ text),
+    .rangePat(lo, hi, closed) => {
+      let text = ast.rangeText(lo, hi, closed)
+      line(depth, label ++ 'range' ++ pos ++ ' ' ++ text)
+    }
     .boolPat(value) => {
       line(depth, label ++ 'bool' ++ pos ++ ' ' ++ value.text())
     }

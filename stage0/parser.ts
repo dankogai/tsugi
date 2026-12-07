@@ -1368,13 +1368,11 @@ export function parse(toks: Tok[], modName: string): Program {
       return { k: "unary", pos: t.pos, op: t.text + "x", e: binary(level + 1) };
     }
     let l = binary(level + 1);
-    // `+`, `-` and `~` can also begin an expression, so at the start of a
-    // line they do.
+    // `+`, `-`, `~`, `...` and `..<` can also begin an expression, so at
+    // the start of a line they do.
     while (
       toks[i].k === "op" && LEVELS[level].includes(operator()) &&
-      !(fresh() &&
-        (toks[i].text === "+" || toks[i].text === "-" ||
-          toks[i].text === "~"))
+      !(fresh() && ["+", "-", "~", "...", "..<"].includes(toks[i].text))
     ) {
       const text = operator();
       const t = toks[i];
@@ -1817,6 +1815,16 @@ export function parse(toks: Tok[], modName: string): Program {
     return fail(pos, "expected an expression, found " + describe(t));
   }
 
+  // An integer literal of a pattern, `-` before it or not, if one is next.
+  function patternInt(): string | undefined {
+    if (at("int")) return toks[i++].text;
+    if (at("op", "-") && toks[i + 1].k === "int") {
+      i += 2;
+      return "-" + toks[i - 1].text;
+    }
+    return undefined;
+  }
+
   function pattern(): Pattern {
     const t = toks[i];
     const pos = t.pos;
@@ -1850,13 +1858,34 @@ export function parse(toks: Tok[], modName: string): Program {
       if (t.text === "_") return { k: "wild", pos };
       return { k: "bind", pos, name: t.text };
     }
-    if (t.k === "int") {
-      i++;
-      return { k: "int", pos, text: t.text };
+    if (at("op", "...") || at("op", "..<")) {
+      // `...hi` and `..<hi`: a range with no start of its own.
+      const closed = toks[i++].text === "...";
+      const hi = patternInt();
+      if (hi === undefined) {
+        return fail(
+          toks[i].pos,
+          "expected an integer, found " + describe(toks[i]),
+        );
+      }
+      return { k: "range", pos, hi, closed };
     }
-    if (at("op", "-") && toks[i + 1].k === "int") {
-      i += 2;
-      return { k: "int", pos, text: "-" + toks[i - 1].text };
+    const lo = patternInt();
+    if (lo !== undefined) {
+      if (!at("op", "...") && !at("op", "..<")) {
+        return { k: "int", pos, text: lo };
+      }
+      // `lo...hi`, `lo..<hi`, or `lo...` with no end of its own.
+      const closed = toks[i++].text === "...";
+      const hi = patternInt();
+      const open = closed && ["=>", "=", ",", ")"].some((c) => at("op", c));
+      if (hi === undefined && !open) {
+        return fail(
+          toks[i].pos,
+          "expected an integer, found " + describe(toks[i]),
+        );
+      }
+      return { k: "range", pos, lo, hi, closed };
     }
     if (at("kw", "true") || at("kw", "false")) {
       i++;

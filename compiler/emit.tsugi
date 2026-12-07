@@ -1417,6 +1417,19 @@ extend Code {
         out.push('(br_if ' ++ next ++ ' (i64.ne ' ++ localGet(v, t) ++
           ' (i64.const ' ++ text ++ ')))')
       }
+      .rangePat(lo, hi, closed) => {
+        // A UInt64 is ordered as one; the rest are numbers an Int64 holds.
+        let s = if unsigned64(t) { '_u' } else { '_s' }
+        if let a = lo {
+          out.push('(br_if ' ++ next ++ ' (i64.lt' ++ s ++ ' ' ++
+            localGet(v, t) ++ ' (i64.const ' ++ a ++ ')))')
+        }
+        if let b = hi {
+          let op = if closed { 'gt' } else { 'ge' }
+          out.push('(br_if ' ++ next ++ ' (i64.' ++ op ++ s ++ ' ' ++
+            localGet(v, t) ++ ' (i64.const ' ++ b ++ ')))')
+        }
+      }
       .boolPat(value) => {
         out.push('(br_if ' ++ next ++ ' (i32.ne ' ++ localGet(v, t) ++
           ' (i32.const ' ++ bit(value) ++ ')))')

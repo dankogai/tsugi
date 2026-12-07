@@ -1623,10 +1623,10 @@ extend Parser {
       return expression(t.pos, .unaryExpr(op: t.text ++ 'x', e: e))
     }
     var l = .binary(level + 1)
-    // `+`, `-` and `~` can also begin an expression, so at the start of a
-    // line they do.
+    // `+`, `-`, `~`, `...` and `..<` can also begin an expression, so at
+    // the start of a line they do.
     while .isKind(.op) && lexer.has(levels[level], .operator()) &&
-      !(.fresh() && lexer.has(['+', '-', '~'], .tok().text)) {
+      !(.fresh() && lexer.has(['+', '-', '~', '...', '..<'], .tok().text)) {
       let text = .operator()
       let t = .tok()
       .i += if .shifted() { 2 } else { 1 }
@@ -2120,6 +2120,16 @@ extend Parser {
     expression(pos, .ifExpr(cond: cond, then: then, otherwise: otherwise))
   }
 
+  // An integer literal of a pattern, `-` before it or not, if one is next.
+  let .patternInt():Bytes? {
+    if .isKind(.intLit) { return .some(.next().text) }
+    if .isOp('-') && .peek(1).kind == .intLit {
+      .i += 2
+      return .some('-' ++ .peek(-1).text)
+    }
+    nil
+  }
+
   let .pattern():ast.Pattern {
     let t = .tok()
     let pos = t.pos
@@ -2151,15 +2161,32 @@ extend Parser {
       if t.text == '_' { return wild(pos) }
       return ast.Pattern { pos: pos, node: .bindPat(name: t.text) }
     }
-    if t.kind == .intLit {
-      .i += 1
-      return ast.Pattern { pos: pos, node: .intPat(text: t.text) }
+    if .isOp('...') || .isOp('..<') {
+      // `...hi` and `..<hi`: a range with no start of its own.
+      let closed = .next().text == '...'
+      if let hi = .patternInt() {
+        return ast.Pattern {
+          pos: pos,
+          node: .rangePat(lo: nil, hi: .some(hi), closed: closed),
+        }
+      }
+      ast.fail(.tok().pos, 'expected an integer, found ' ++ describe(.tok()))
     }
-    if .isOp('-') && .peek(1).kind == .intLit {
-      .i += 2
+    if let lo = .patternInt() {
+      if !.isOp('...') && !.isOp('..<') {
+        return ast.Pattern { pos: pos, node: .intPat(text: lo) }
+      }
+      // `lo...hi`, `lo..<hi`, or `lo...` with no end of its own.
+      let closed = .next().text == '...'
+      let hi = .patternInt()
+      let open = closed && lexer.has(['=>', '=', ',', ')'], .tok().text) &&
+        .isKind(.op)
+      if !open && (hi ?? '') == '' {
+        ast.fail(.tok().pos, 'expected an integer, found ' ++ describe(.tok()))
+      }
       return ast.Pattern {
         pos: pos,
-        node: .intPat(text: '-' ++ .peek(-1).text),
+        node: .rangePat(lo: .some(lo), hi: hi, closed: closed),
       }
     }
     if .isKw('true') || .isKw('false') {

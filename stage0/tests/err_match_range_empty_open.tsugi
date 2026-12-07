@@ -1,0 +1,4 @@
+let main() {
+  let n = 3
+  say(match n { 0..<0 => 'never', _ => 'other' })
+}

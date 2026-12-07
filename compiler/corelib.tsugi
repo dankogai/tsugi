@@ -4767,6 +4767,11 @@ enum NormalForm { .nfc, .nfd, .nfkc, .nfkd }
 //         where its words begin in 13, and one more at the end; the words,
 //         by their places in `ucWords`; and the runs of the code points
 //         named by a rule, each with the place of its prefix there.
+//  15-21  the full case mappings, by `ucSpecialLoad`: the code points of
+//         SpecialCasing.txt, sorted, each as often as it has mappings; the
+//         condition of each mapping; where its numbers begin in 18, which
+//         is the numbers of `ucSpecialTable`; and the ranges of the code
+//         points that are Cased, Case_Ignorable and Soft_Dotted.
 var ucData:[[I64]] = []
 
 // The words of the names, and then the prefixes of those made by a rule.
@@ -4775,7 +4780,7 @@ var ucWords:[Bytes] = []
 // `ucData`, its tables empty until they are read.
 let ucTables():[[I64]] {
   if ucData.count == 0 {
-    ucData = array(15, { i in
+    ucData = array(22, { i in
       let none:[I64] = []
       none
     })
@@ -5020,6 +5025,156 @@ let ucCased(s:Bytes, which:I64):Bytes {
   bytes(out)
 }
 
+// The tables of the full case mappings, and those of the decompositions,
+// whose combining classes their conditions need.
+let ucSpecialLoad():[[I64]] {
+  let t = ucLoad()
+  if t[15].count > 0 { return t }
+  let n = rxNumbers(ucSpecialTable())
+  var cp = 0
+  var i = 0
+  while i + 1 < n.count {
+    cp += n[i]
+    t[15].push(cp)
+    t[16].push(n[i + 1])
+    t[17].push(i + 2)
+    let lower = n[i + 2]
+    i += 4 + lower + n[i + 3 + lower]
+  }
+  t[18] = n
+  let names = rxPropertyNames()
+  t[19] = rxProperty(rxNamed(names, \'Cased\'))
+  t[20] = rxProperty(rxNamed(names, \'Case_Ignorable\'))
+  t[21] = rxProperty(rxNamed(names, \'Soft_Dotted\'))
+  t
+}
+
+// Whether the context `name` of SpecialCasing.txt holds at `cps[i]`, as
+// the Unicode Standard defines them in its table 3-17. Final_Sigma: a
+// cased letter comes before, and none after, but for case-ignorable code
+// points between. The others look back or on for a code point, past any
+// but those of combining class 0 or 230, which stop the looking.
+let ucContext(t:[[I64]], cps:[I64], i:I64, name:Bytes):Bool {
+  if name.startsWith(\'Not_\') {
+    return !ucContext(t, cps, i, name.slice(4, name.count))
+  }
+  if name == \'Final_Sigma\' {
+    var j = i - 1
+    while j >= 0 && rxHas(t[20], cps[j]) { j -= 1 }
+    if j < 0 || !rxHas(t[19], cps[j]) { return false }
+    j = i + 1
+    while j < cps.count && rxHas(t[20], cps[j]) { j += 1 }
+    return j >= cps.count || !rxHas(t[19], cps[j])
+  }
+  let back = name == \'After_Soft_Dotted\' || name == \'After_I\'
+  var j = if back { i - 1 } else { i + 1 }
+  while j >= 0 && j < cps.count {
+    let c = cps[j]
+    let k = ucCombining(t, c)
+    if name == \'After_Soft_Dotted\' && rxHas(t[21], c) { return true }
+    if name == \'After_I\' && c == 0x49 { return true }
+    if name == \'Before_Dot\' && c == 0x307 { return true }
+    if name == \'More_Above\' && k == 230 { return true }
+    if k == 0 || k == 230 { return false }
+    if back { j -= 1 } else { j += 1 }
+  }
+  false
+}
+
+// Whether condition `k` of `ucSpecialConditions` holds at `cps[i]`: each
+// of its words, a language or a context.
+let ucCondition(t:[[I64]], cps:[I64], i:I64, k:I64, language:Bytes):Bool {
+  for w in ucSpecialConditions().split(\';\')[k - 1].split(\' \') {
+    let c = I64(w[0])
+    if c >= 97 && c <= 122 {
+      if w != language { return false }
+    } else if !ucContext(t, cps, i, w) {
+      return false
+    }
+  }
+  true
+}
+
+// `cps[i]` in its upper case, or its lower, added to `out`: by the first
+// mapping of SpecialCasing.txt whose condition holds, or by its one
+// without, or else by the simple mapping.
+let ucFullCase(
+  t:[[I64]],
+  cps:[I64],
+  i:I64,
+  upper:Bool,
+  language:Bytes,
+  out:[Byte],
+) {
+  let cp = cps[i]
+  var at = 0 - 1
+  var k = rxFind(t[15], cp)
+  if k >= 0 {
+    var plain = 0 - 1
+    while k < t[15].count && t[15][k] == cp && at < 0 {
+      let c = t[16][k]
+      if c == 0 {
+        plain = t[17][k]
+      } else if ucCondition(t, cps, i, c, language) {
+        at = t[17][k]
+      }
+      k += 1
+    }
+    if at < 0 { at = plain }
+  }
+  if at < 0 {
+    utf8Push(out, ucMapCase(cp, if upper { 0 } else { 1 }))
+    return
+  }
+  let n = t[18]
+  if upper { at += 1 + n[at] }
+  for j in at + 1 ..< at + 1 + n[at] { utf8Push(out, n[j]) }
+}
+
+// A language as SpecialCasing.txt names it: `tr` of `tr-TR` or `TR`.
+let ucLanguage(tag:Bytes):Bytes {
+  let out:[Byte] = []
+  for b in tag {
+    let c = I64(b)
+    if c == 45 || c == 95 { break }
+    out.push(if c >= 65 && c <= 90 { Byte(c + 32) } else { b })
+  }
+  bytes(out)
+}
+
+// The valid UTF-8 `s` in its upper case, or its lower, by the full case
+// mappings, in `language`. ASCII but for Turkish and Azeri is mapped
+// simply, since nothing else can change it.
+let ucCasedFully(s:Bytes, upper:Bool, language:Bytes):Bytes {
+  let lang = ucLanguage(language)
+  var ascii = lang != \'tr\' && lang != \'az\'
+  for b in s {
+    if I64(b) >= 0x80 {
+      ascii = false
+      break
+    }
+  }
+  if ascii { return ucCased(s, if upper { 0 } else { 1 }) }
+  let t = ucSpecialLoad()
+  let cps:[I64] = []
+  var i = 0
+  while i < s.count {
+    cps.push(utf8At(s, i))
+    i += utf8Width(I64(s[i]))
+  }
+  let out:[Byte] = []
+  for j in 0 ..< cps.count { ucFullCase(t, cps, j, upper, lang, out) }
+  bytes(out)
+}
+
+// The valid UTF-8 `s` folded fully, as CaseFolding.txt has it, and in
+// Turkish and Azeri with its mappings for them, of the dotted and dotless
+// I.
+let ucFolded(s:Bytes, language:Bytes):Bytes {
+  let lang = ucLanguage(language)
+  rxFoldText(s, if lang == \'tr\' || lang == \'az\' { 2 } else { 0 })
+}
+
 let ucNamesLoad():[[I64]] {
   let t = ucTables()
   if t[11].count > 0 { return t }
@@ -5151,12 +5306,20 @@ extend String {
     String { _bytes: ucNormalize(._bytes, form) }
   }
 
-  // Each code point by the simple case mapping, one code point to one:
-  // the upper case, the lower, and the case folding, by which two Strings
-  // whose `.fold()` are the same are the same but for their case.
-  let .upper():String { String { _bytes: ucCased(._bytes, 0) } }
-  let .lower():String { String { _bytes: ucCased(._bytes, 1) } }
-  let .fold():String { String { _bytes: ucCased(._bytes, 2) } }
+  // The upper case, the lower, and the case folding, by which two Strings
+  // whose `.fold()` are the same are the same but for their case. Each by
+  // the full mappings, which may make a code point more or none: `SS` of
+  // a sharp s, and a final sigma at the end of a word. `language`, such as
+  // `\'tr\'`, `\'az\'` or `\'lt\'`, adds the mappings of that language.
+  let .upper(language:Bytes = \'\'):String {
+    String { _bytes: ucCasedFully(._bytes, true, language) }
+  }
+  let .lower(language:Bytes = \'\'):String {
+    String { _bytes: ucCasedFully(._bytes, false, language) }
+  }
+  let .fold(language:Bytes = \'\'):String {
+    String { _bytes: ucFolded(._bytes, language) }
+  }
 
   // The characters, each a String of its own.
   let .graphemes:[String] { self.map({ c in c.string }) }
@@ -5189,7 +5352,8 @@ extend U32 {
     if cp > 0x10ffff { 0 } else { ucCombining(ucLoad(), cp) }
   }
 
-  // The simple case mappings: itself where there is none.
+  // The simple case mappings, one code point to one: itself where there
+  // is none. A String\'s `.upper()` and the rest have the full ones.
   let .upper:U32 { U32(ucMapCase(I64(self), 0)) }
   let .lower:U32 { U32(ucMapCase(I64(self), 1)) }
   let .fold:U32 { U32(ucMapCase(I64(self), 2)) }
@@ -7094,6 +7258,39 @@ D0Bg002100U-f000HOd000U,f2222100VBp000U-r000VBv000VBt10022002811VDv0Bh2281224\\
 000CSU3000CSU9100CSR5000CSSl000CSRb000B(00722100D1000CSU7000CFDh0122100CSWf07\\
 22100CTE3000CSWd400CSWdi002)m11C3U+jp1C0BG5B71CgE8B31CgEsa1Ce1e1Ce161Ce111CeB\\
 XaBi1E0Etl1C0CZqv1C0VM0v1C0C0o1Bm*E7002712220023002m3223622CM1B11C4\'\'\'
+}
+
+// The full case mappings: the conditions, `;` apart, each a language,
+// a context, or both; and the mappings, each the code point, after the
+// one before, which may be the same; the number of its condition, after
+// 1, or 0; and its lower and upper case, each how many code points and
+// those.
+let ucSpecialConditions():Bytes {
+  \'\'\'\\
+Final_Sigma;lt After_Soft_Dotted;lt More_Above;lt;tr;az;tr After_I;az After_I\\
+;tr Not_Before_Dot;az Not_Before_Dot\'\'\'
+}
+let ucSpecialTable():Bytes {
+  \'\'\'\\
+C932D9Y71C9091Jh1C90a1Jh1C9132DaY71Cav51D91Jg061D91JgD343D9Y7Y01Gc143D9Y7Y11G\\
+di01Gv2CjCjC943D9Y7Y31J8632JfY71Je202D9Y71Jg051D91Jg061D91Jgp01K92VsCeF701Pg2\\
+CaYcIn21Y700701Y70801Y7E901*g3*pY8Y1j11,21+3d01+g3+5Y8Y1On01BM72BJlBKiGIf01HU\\
+m2C8Zh101HUn2CkY8101HUo2CnYa101HUp2CpYa101HUq2C1VuFm01H(g2+5Yj201H(i3+5YjY020\\
+1H(k3+5YjY1201H(m3+5Yj(2Ba01H*02HY8*p101H*12HY9*p101H*22HYa*p101H*32HYb*p101H\\
+*42HYc*p101H*52HYd*p101H*62HYe*p101H*72HYf*p101H*02HY8*p101H*12HY9*p101H*22HY\\
+a*p101H*32HYb*p101H*42HYc*p101H*52HYd*p101H*62HYe*p101H*72HYf*p101H*g2HZ8*p10\\
+1H*h2HZ9*p101H*i2HZa*p101H*j2HZb*p101H*k2HZc*p101H*l2HZd*p101H*m2HZe*p101H*n2\\
+HZf*p101H*g2HZ8*p101H*h2HZ9*p101H*i2HZa*p101H*j2HZb*p101H*k2HZc*p101H*l2HZd*p\\
+101H*m2HZe*p101H*n2HZf*p101H+02H)8*p101H+12H)9*p101H+22H)a*p101H+32H)b*p101H+\\
+42H)c*p101H+52H)d*p101H+62H)e*p101H+72H)f*p101H+02H)8*p101H+12H)9*p101H+22H)a\\
+*p101H+32H)b*p101H+42H)c*p101H+52H)d*p101H+62H)e*p101H+72H)f*p301H+i2H+q*p101\\
+H+j2*h*p101H+k2*6*p201H+m2*h(2101H+n3*h(2*p501H+j2*h*p601H,22H,a*p101H,32*n*p\\
+101H,42*9*p201H,62*n(2101H,73*n(2*p501H,32*n*p601H,i3*pY8Y0101H,j3*pY8Y1301H,\\
+m2*p(2101H,n3*pY8(2b01H-23+5Y8Y0101H-33+5Y8Y1101H-42+1Yj201H-62+5(2101H-73+5Y\\
+8(2b01H-i2H-q*p101H-j2+9*p101H-k2*f*p201H-m2+9(2101H-n3+9(2*p501H-j2+9*pBWY40\\
+1B,Y02C6C6101B,Y12C6C9101B,Y22C6Cc101B,Y33C6C6C9101B,Y43C6C6Cc101B,Y52CjCk101\\
+B,Y62CjCkd01B,Yj2BK4BK6101B,Yk2BK4BJl101B,Yl2BK4BJr101B,Ym2BKeBK6101B,Yn2BK4B\\
+JtBZDu01DX*l2CjCj\'\'\'
 }
 
 // The canonical combining class of each code point that is not 0, as

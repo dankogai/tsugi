@@ -18,8 +18,16 @@ let main() {
 
   say("Straße".upper())
   say("ΣΊΣΥΦΟΣ".lower())
+  say("ΌΣΟΣ ΚΙ ΑΝ".lower())
   say("Straße".fold() == "STRASSE".fold())
   say("Ǆemal".fold() == "ǆemal".fold())
+  say("ﬃ ŉ ǰ ᾳ".upper())
+  say("İstanbul".lower())
+  say("İstanbul".lower(language: 'tr'))
+  say("DİYARBAKIR".lower(language: 'tr'))
+  say("istanbul".upper(language: 'tr'))
+  say("ılık".upper(language: 'az'))
+  say("I\u{301}".lower(language: 'lt').codepoints)
   say("👨‍👩‍👧 e\u{301}".graphemes)
 
   let e = "é".codepoints.array()[0]

@@ -4,7 +4,7 @@
 //
 //   deno task unicode path/to/ucd
 //
-// It reads UnicodeData.txt, CaseFolding.txt, Scripts.txt,
+// It reads UnicodeData.txt, CaseFolding.txt, SpecialCasing.txt, Scripts.txt,
 // ScriptExtensions.txt, PropList.txt, DerivedCoreProperties.txt,
 // DerivedNormalizationProps.txt, CompositionExclusions.txt, emoji-data.txt,
 // PropertyValueAliases.txt, and for the properties with values
@@ -625,6 +625,36 @@ function nameText(): string {
 }
 const nameTable = nameText();
 
+// The full case mappings of SpecialCasing.txt, which may map one code point
+// to more or to none, and may hold only where a condition does: each the
+// code point, after the one before, which may be the same; the number of
+// its condition in `conditions`, after 1, or 0 for none; and its lower and
+// its upper case, each how many code points and those. Those of one code
+// point stay in the order of the file.
+const conditions: string[] = [];
+function specialText(): string {
+  const entries: [number, number, number[], number[]][] = [];
+  for (const f of rows("SpecialCasing.txt")) {
+    const cps = (t: string) =>
+      t ? t.split(/\s+/).map((x) => parseInt(x, 16)) : [];
+    let k = 0;
+    if (f[4]) {
+      if (!conditions.includes(f[4])) conditions.push(f[4]);
+      k = conditions.indexOf(f[4]) + 1;
+    }
+    entries.push([parseInt(f[0], 16), k, cps(f[1]), cps(f[3])]);
+  }
+  entries.sort((a, b) => a[0] - b[0]);
+  const out: number[] = [];
+  let last = 0;
+  for (const [cp, k, lower, upper] of entries) {
+    out.push(cp - last, k, lower.length, ...lower, upper.length, ...upper);
+    last = cp;
+  }
+  return numbers(out);
+}
+const specialTable = specialText();
+
 // ---- Names ----
 
 // The names of values, each `=` between its names, and ` ` between values.
@@ -695,6 +725,14 @@ const tables = [
   `// folding.`,
   literal("ucUpperTable", mappingText(upperPairs)),
   literal("ucLowerTable", mappingText(lowerPairs)),
+  ``,
+  `// The full case mappings: the conditions, \`;\` apart, each a language,`,
+  `// a context, or both; and the mappings, each the code point, after the`,
+  `// one before, which may be the same; the number of its condition, after`,
+  `// 1, or 0; and its lower and upper case, each how many code points and`,
+  `// those.`,
+  literal("ucSpecialConditions", conditions.join(";")),
+  literal("ucSpecialTable", specialTable),
   ``,
   `// The canonical combining class of each code point that is not 0, as`,
   `// runs.`,

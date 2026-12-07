@@ -24,11 +24,34 @@ let main() {
   say(text([0x1100, 0x1161, 0x11a8]).normalize().codepoints)
   say(String('ascii stays').normalize(form: .nfkd))
 
+  // The full case mappings: the sharp s of `Strasse` is `SS` in capitals,
+  // and folds to `ss`.
   let word = text([0x53, 0x74, 0x72, 0x61, 0xdf, 0x65])
   say(word.upper().codepoints)
   say(word.lower().codepoints)
   say(word.fold().codepoints)
+  say(word.fold() == String('STRASSE').fold())
   say(String('MiXeD').fold() == String('mixed').fold())
+  // A capital sigma is a final one at the end of a word: ODOS.
+  let odos = text([0x39f, 0x394, 0x39f, 0x3a3])
+  say(odos.lower().codepoints)
+  say(text([0x39f, 0x3a3, 0x39f]).lower().codepoints)
+  say(text([0x3a3]).lower().codepoints)
+  // A ligature, and n with an apostrophe before it.
+  say(text([0xfb03, 0x149]).upper().codepoints)
+  // The dotted capital I is i and a dot above, but in Turkish and Azeri
+  // just i; there, i is the dotted capital, and I the dotless i.
+  say(text([0x130]).lower().codepoints)
+  say(text([0x130]).lower(language: 'tr').codepoints)
+  say(String('i').upper(language: 'az').codepoints)
+  say(String('I').lower(language: 'tr-TR').codepoints)
+  say(text([0x49, 0x307]).lower(language: 'tr').codepoints)
+  say(String('I').fold(language: 'tr').codepoints)
+  // In Lithuanian, an i keeps its dot under an accent above.
+  say(text([0x49, 0x301]).lower(language: 'lt').codepoints)
+  say(text([0xcc]).lower(language: 'lt').codepoints)
+  say(text([0x69, 0x307]).upper(language: 'lt').codepoints)
+  say(String('ascii Only').upper())
   say(text([0x65, 0x301, 0x41]).graphemes.count)
 
   let e = U32(0xe9)

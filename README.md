@@ -235,8 +235,10 @@ and runs every golden test in `stage0/tests`.
   [range](documents/Range.md) of places, counted in characters. stage0 has the
   type but reads no literal of it
 - the Unicode Character Database, as Python's `unicodedata` has it:
-  `s.normalize()` (`form: .nfc`, `.nfd`, `.nfkc` or `.nfkd`), `s.upper()`,
-  `s.lower()`, `s.fold()` and `s.graphemes`; and of a code point, a `U32`,
+  `s.normalize()` (`form: .nfc`, `.nfd`, `.nfkc` or `.nfkd`); `s.upper()`,
+  `s.lower()` and `s.fold()` by the full case mappings, `ß` to `SS` and a
+  final sigma, with `language: 'tr'`, `'az'` or `'lt'` for theirs;
+  `s.graphemes`; and of a code point, a `U32`,
   `.name`, `.category`, `.isLetter` and the like, `.combining`, `.upper`,
   `.decomposition`, `.script` and `.hasProperty('Emoji')`
 - arrays: `[T]` (or `Array<T>`), written `[1, 2, 3]`, which grows at its end: `xs.push(x)`
@@ -489,7 +491,7 @@ and runs every golden test in `stage0/tests`.
   top-level `var` has no such limit)
 - noticing that `while true { ... }` never falls through: a function that
   ends in one still needs a final value or `return`
-- more of `String`: searching, splitting, and the full case mappings
+- more of `String`: searching, splitting, and title case
 - struct patterns in `match`, and `while let`
 - private declarations (everything in a module is visible to its users),
   nested module paths, and importing names so they can be used unqualified

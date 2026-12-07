@@ -47,7 +47,7 @@ golden tests there. What is left before stage0 can go:
   type (`Array<Bytes>`), and type arguments written out before `::`
   (`Stack<I64>::empty`).
 - Trait values, where the extension is chosen at run time.
-- More of `String`: searching, splitting, the full case mappings, a
+- More of `String`: searching, splitting, title case, a
   literal for a `Character`, String literals as patterns, and a way of
   keeping where a character is, so that `s[n]` need not walk.
 - Struct patterns in `match`, and `while let`.

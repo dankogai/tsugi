@@ -404,7 +404,10 @@ let main() {
   say("㌀".normalize(form: .nfkc))
   say("Straße".upper())
   say("ΣΊΣΥΦΟΣ".lower())
-  say("MiXeD".fold() == "mixed".fold())
+  say("Straße".fold() == "STRASSE".fold())
+  say("İstanbul".lower())
+  say("İstanbul".lower(language: 'tr'))
+  say("istanbul".upper(language: 'tr'))
   say("e\u{301}x".graphemes)
 }
 ```
@@ -417,9 +420,12 @@ let main() {
 false
 true
 アパート
-STRAßE
-σίσυφοσ
+STRASSE
+σίσυφος
 true
+i̇stanbul
+istanbul
+İSTANBUL
 [é, x]
 ```
 
@@ -427,9 +433,10 @@ true
 | ---------------------- | ----------------------------------------------------------- |
 | `s.normalize()`        | `s` in normal form C, its characters composed                |
 | `s.normalize(form: f)` | in the form `f`: `.nfc`, `.nfd`, `.nfkc` or `.nfkd`          |
-| `s.upper()`            | each code point by its simple upper case mapping             |
-| `s.lower()`            | and by its lower                                            |
-| `s.fold()`             | and by its simple case folding                              |
+| `s.upper()`            | `s` in its upper case, by the full case mappings            |
+| `s.lower()`            | and in its lower                                            |
+| `s.fold()`             | and by the full case folding                                |
+| `s.upper(language: l)` | in the language `l`: `'tr'`, `'az'` or `'lt'` change it     |
 | `s.graphemes`          | its characters, each a String of its own, in an array       |
 
 - The forms are those of
@@ -442,10 +449,26 @@ true
 - Hangul syllables are taken apart and put together by arithmetic. The
   database's NormalizationTest.txt passes whole.
 - Text that is all ASCII is in every form, and comes back at once.
-- The case mappings map one code point to one, so a character whose
-  upper case is longer stays as it is: `ß` is not `SS`. Nor is the
-  lower case of `Σ` at the end of a word `ς`. `s.fold() == t.fold()`
-  compares two Strings whatever their case.
+- The case mappings are the full ones, of UnicodeData.txt and
+  SpecialCasing.txt, which may make one code point more: `ß` is `SS` in
+  capitals, `ﬁ` `FI`. The folding is the full one of CaseFolding.txt, so
+  `s.fold() == t.fold()` compares two Strings whatever their case,
+  `Straße` and `STRASSE` too.
+- A capital sigma is a final `ς` in the lower case where a word ends, the
+  context SpecialCasing.txt calls Final_Sigma: after a cased letter, and
+  before none, passing over what is case-ignorable, such as an
+  apostrophe.
+- `language` is a tag such as `'tr'` or `'tr-TR'`; only what comes
+  before a `-` or `_` counts, in either case. In Turkish and Azeri, `i`
+  is `İ` in capitals and `I` is `ı` in small letters, both ways, and
+  `fold` follows; in Lithuanian, an `i` keeps its dot under an accent
+  above. Any other language, or none, takes only the mappings that hold
+  in every language. It is in `Bytes`, as `.category` is.
+- A code point's own [`.upper`](#code-points) and the rest map one code
+  point to one, as UnicodeData.txt alone does.
+- The mappings agree with ICU's, which JavaScript's `toUpperCase` and
+  `toLocaleLowerCase` are, and the folding with Python's `casefold`.
+  There is no title case.
 
 ## Code points
 
@@ -516,8 +539,7 @@ true
   free.
 - Searching, splitting and trimming, but for what a
   [`RegExp`](RegExp.md) does: `/é/.test(s)`, `/\s+/.split(s)`.
-- The full case mappings, which change the length: `ß` to `SS`, and a
-  final sigma.
+- Title case, which needs where words begin.
 - A literal for a `Character`, and patterns that are String literals.
 - Literals in stage0.
 

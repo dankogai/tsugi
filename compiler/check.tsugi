@@ -38,6 +38,8 @@ struct AdtInfo {
   .ctors:[CtorInfo] = [],
   .isStruct:Bool = false,
   .fields:[FieldInfo] = [],
+  // An `enum`: two of its values are equal when they are the same choice.
+  .isEnum:Bool = false,
 }
 
 // A trait's function: the trait, and the function's name in it.
@@ -123,6 +125,9 @@ struct Info {
   .impls:[Bytes:ImplInfo] = [:],
   // The traits each type implements, by the type's head, in order.
   .conforms:[Bytes:[Bytes]] = [:],
+  // Functions whose bodies are to be checked when they are first wanted,
+  // by name (see `checkMore`).
+  .unchecked:[Bytes:ast.FnDecl] = [:],
 }
 
 let implKey(forTrait:Bytes, head:Bytes):Bytes { forTrait ++ ' for ' ++ head }
@@ -912,7 +917,18 @@ let check(program:ast.Program):Info { checkMore(program, Info(), true) }
 // The same for more of a program, whose earlier parts `info` has: what the
 // eval library does with each piece of source. `whole` for a whole program,
 // which runs its `main`.
-let checkMore(program:ast.Program, info:Info, whole:Bool):Info {
+//
+// With `later`, the bodies of the functions are left in `info.unchecked`,
+// for `checkLater` when one is wanted: a function is known by its
+// signature, and nothing that checking its body finds is used elsewhere.
+// The initializers of variables are checked all the same, as their types
+// may be found from them.
+let checkMore(
+  program:ast.Program,
+  info:Info,
+  whole:Bool,
+  later:Bool = false,
+):Info {
   selfType = nil
   atTop = false
   negated = false
@@ -1036,7 +1052,9 @@ let checkMore(program:ast.Program, info:Info, whole:Bool):Info {
     gInfo.ready = true
     inits.push(init)
   }
-  for f in program.fns { checkFn(f, info, false) }
+  for f in program.fns {
+    if later { info.unchecked[f.name] = f } else { checkFn(f, info, false) }
+  }
   for f in inits { program.fns.push(f) }
   if !whole { return info }
 
@@ -1068,7 +1086,7 @@ let declareTypes(program:ast.Program, info:Info) {
     if info.adts.has(d.name) {
       ast.fail(d.pos, 'type `' ++ d.name ++ '` is defined twice')
     }
-    info.adts[d.name] = AdtInfo { name: d.name, pos: d.pos }
+    info.adts[d.name] = AdtInfo { name: d.name, pos: d.pos, isEnum: d.isEnum }
   }
   for d in program.aliases {
     if let message = unsized(d.short) { ast.fail(d.pos, message) }
@@ -5086,6 +5104,18 @@ let builtinArity(m:Bytes):I64 {
 }
 
 // `isGlobal`: `f` is the initializer of a top-level variable.
+// Checks the body of the function `name` if `checkMore` left it for later.
+let checkLater(info:Info, name:Bytes) {
+  if let f = info.unchecked[name] {
+    info.unchecked.remove(name)
+    if let parse = f.later {
+      f.body = parse()
+      f.later = nil
+    }
+    checkFn(f, info, false)
+  }
+}
+
 let checkFn(f:ast.FnDecl, info:Info, isGlobal:Bool) {
   let sig = ast.sure(info.fns[f.name])
   selfType = f.selfTy

@@ -1066,6 +1066,15 @@ export function parse(
     if (kind === "enum") {
       if (ctors.length === 0) fail(pos, "an `enum` needs at least one value");
       derive(name, ctors, pos);
+      return {
+        name: full,
+        short: name,
+        mod,
+        pos,
+        tparams,
+        ctors,
+        isEnum: true,
+      };
     }
     return { name: full, short: name, mod, pos, tparams, ctors };
   }

@@ -88,10 +88,12 @@ extend World {
   let .started():WorldState {
     if let s = .state { return s }
     ast.mainFile = 'eval'
-    let program = parser.parse(lexer.lex(corelib.source, 'core.tsugi'), 'core')
+    // Core's functions are parsed, and checked, as they are first called.
+    let core = lexer.lex(corelib.source, 'core.tsugi')
+    let program = parser.parse(core, 'core', false, [], true)
     let inner = lexer.lex(corelib.inner, '%inner')
     absorb(program, parser.parse(inner, 'core'))
-    let info = check.checkMore(program, check.Info(), false)
+    let info = check.checkMore(program, check.Info(), false, true)
     let machine = interp.Machine { info: info }
     machine.learn(program.fns)
     machine.worlds.push(self)

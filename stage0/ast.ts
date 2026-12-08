@@ -435,6 +435,8 @@ export type TypeDecl = {
   pos: Pos;
   tparams: TypeParam[];
   ctors: CtorDecl[];
+  // Declared as an `enum`, whose equality is the one derived for it.
+  isEnum?: boolean;
 };
 // `typealias Name = Type` or `typealias Name<T> = Type`: another name for
 // a type that exists, or for one of several according to `T`.

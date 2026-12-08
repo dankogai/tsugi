@@ -186,6 +186,16 @@ let isRef(t:ast.Type):Bool {
   k == 'bytes' || k == 'array' || k == 'adt' || k == 'fn'
 }
 
+// The choice that `e` makes, if it is one written without arguments.
+let fieldless(e:ast.Expr):Bytes? {
+  match e.node {
+    .ctorExpr(args: args, ctor: ctor) => {
+      if args.count == 0 && ctor != '' { .some(ctor) } else { nil }
+    }
+    _ => nil,
+  }
+}
+
 // The parts of a type of a known sort.
 let adtName(t:ast.Type):Bytes {
   match t {
@@ -831,6 +841,31 @@ extend Code {
     set ++ same ++ ')'
   }
 
+  // `x === .c`, where `.c` is a choice without fields, and so `x == .c`
+  // of an `enum`, and the same the other way round and negated: whether
+  // `x` is that choice, without making one to compare it with.
+  let .choiceTest(op:Bytes, left:ast.Expr, right:ast.Expr):Bytes? {
+    let identity = op == '===' || op == '!=='
+    if !identity && op != '==' && op != '!=' { return nil }
+    let (x, ctor) = if let c = fieldless(right) {
+      (left, c)
+    } else if let c = fieldless(left) {
+      (right, c)
+    } else {
+      return nil
+    }
+    let t = .typeOf(x)
+    let info = .em.info
+    let adt = ast.sure(info.adts[adtName(t)])
+    if !identity && !adt.isEnum { return nil }
+    if ast.sure(info.ctors[ctor]).fields.count > 0 { return nil }
+    let test = '(ref.test (ref ' ++ .em.ctorStruct(t, ctor) ++ ') ' ++
+      .value(x) ++ ')'
+    if op == '===' || op == '==' { .some(test) } else {
+      .some('(i32.eqz ' ++ test ++ ')')
+    }
+  }
+
   let .label(base:Bytes):Bytes {
     let name = '$' ++ base ++ '%' ++ .fresh.text()
     .fresh += 1
@@ -1267,6 +1302,7 @@ extend Code {
     left:ast.Expr,
     right:ast.Expr,
   ):Bytes {
+    if let test = .choiceTest(op, left, right) { return test }
     let l = .value(left)
     let r = .value(right)
     if op == '&&' {

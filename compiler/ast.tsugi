@@ -545,6 +545,8 @@ struct TypeDecl {
   .isStruct:Bool,
   .fields:[FieldDecl] = [],
   .ctors:[CtorDecl] = [],
+  // Declared as an `enum`, whose equality is the one derived for it.
+  .isEnum:Bool = false,
 }
 
 // `typealias Name = Type` or `typealias Name<T> = Type`: another name for
@@ -679,6 +681,9 @@ struct FnDecl {
   .selfTy:Type? = nil,
   // `let .name: T { ... }`: a property, read as `value.name`.
   .prop:Bool = false,
+  // What parses the body, if it is still to be parsed; `body` is empty
+  // until then (see `parser.parse`).
+  .later:(():Expr)? = nil,
 }
 
 // A top-level `let` or `var`: one value for the whole program, made before

@@ -584,6 +584,31 @@ export function emit(program: Program, info: Info): string {
       }
       return set + same + ")";
     }
+    // `x === .c`, where `.c` is a choice without fields, and so `x == .c`
+    // of an `enum`, and the same the other way round and negated: whether
+    // `x` is that choice, without making one to compare it with.
+    function choiceTest(op: string, l: Expr, r: Expr): string | undefined {
+      const identity = op === "===" || op === "!==";
+      if (!identity && op !== "==" && op !== "!=") return undefined;
+      const fieldless = (e: Expr) =>
+        e.k === "ctor" && e.args.length === 0 && e.ctor !== undefined
+          ? e.ctor
+          : undefined;
+      let x = l;
+      let ctor = fieldless(r);
+      if (ctor === undefined) {
+        x = r;
+        ctor = fieldless(l);
+      }
+      if (ctor === undefined) return undefined;
+      const t = typeOf(x);
+      if (t.k !== "adt") return undefined;
+      if (!identity && !info.adts.get(t.name)!.isEnum) return undefined;
+      if (info.ctors.get(ctor)!.fields.length > 0) return undefined;
+      const test = "(ref.test (ref " + ctorStruct(t, ctor) + ") " + value(x) +
+        ")";
+      return op === "===" || op === "==" ? test : "(i32.eqz " + test + ")";
+    }
     function label(base: string): string {
       return "$" + base + "%" + fresh++;
     }
@@ -899,6 +924,8 @@ export function emit(program: Program, info: Info): string {
           }
           return "(i32.eqz " + expr(e.e) + ")";
         case "binary": {
+          const test = choiceTest(e.op, e.l, e.r);
+          if (test !== undefined) return test;
           const l = value(e.l);
           const r = value(e.r);
           if (e.op === "&&") {

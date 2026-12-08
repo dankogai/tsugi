@@ -294,9 +294,11 @@ program carries the compiler's lexer, parser and checker, an interpreter,
 and the source of the standard library: about a megabyte more. Every other
 program is as it would be without them.
 
-The first `eval` in a World parses and checks the standard library, which
-takes most of a second. Evaluated code runs in an interpreter, roughly a
-thousand times slower than compiled code.
+The first `eval` in a World reads the standard library's declarations,
+which takes about a tenth of a second; the body of each of its functions
+is parsed and checked the first time evaluated code calls it. Evaluated
+code runs in an interpreter, roughly a thousand times slower than
+compiled code.
 
 - The interpreter keeps its own copies of the standard library's variables.
   Evaluated code and the program read the same standard input, but each

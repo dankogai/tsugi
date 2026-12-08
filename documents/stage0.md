@@ -220,7 +220,12 @@ The checker can be run a piece at a time: `checkMore(program, info,
 whole)` checks more declarations against the `Info` of those before. A
 World checks core once, then each source with it. Before it does, it
 notes how many keys each table of the `Info` has, and if the source does
-not check, takes the newer ones out again. The source's last statement,
+not check, takes the newer ones out again. Core's functions are known by
+their signatures, and their bodies are parsed and checked when the
+interpreter first calls them: the parser skips each body, leaving a
+closure that parses it, and `checkMore(..., later: true)` leaves it in
+`info.unchecked` for `checkLater`. The initializers of core's variables
+are checked at once, as their types may come from them. The source's last statement,
 if any, becomes a hidden variable marked `result`, whose initializer
 keeps its value of whatever type. The interpreter works through the
 checked tree, dispatching a trait's function on the types it was called
@@ -455,7 +460,9 @@ work list. Nothing unreachable is emitted.
 
 - **Unions.** `union T { .a, .b(I64) }` becomes an empty struct type `$T` and
   final subtypes `$T.a` and `$T.b`. Constructing is `struct.new`; matching is
-  `ref.test` and `ref.cast`.
+  `ref.test` and `ref.cast`. Comparing with a choice that holds nothing,
+  `x === .a`, and `x == .a` of an `enum`, is a `ref.test` too, without
+  making a `.a` to compare with.
 - **Closures.** A function type `(A):R` becomes a struct type holding a
   code reference, and the code takes the closure itself as an extra first
   parameter. A closure that captures variables allocates a subtype with one

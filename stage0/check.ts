@@ -78,6 +78,8 @@ export type AdtInfo = {
   params: string[];
   ctors: CtorInfo[];
   fields?: FieldInfo[];
+  // An `enum`: two of its values are equal when they are the same choice.
+  isEnum?: boolean;
 };
 // bounds[i] lists the traits (full names) that type parameter i must
 // implement. `method` is set on a trait's method: a function generic in
@@ -682,7 +684,13 @@ export function check(program: Program): Info {
     if (info.adts.has(d.name)) {
       fail(d.pos, "type `" + d.name + "` is defined twice");
     }
-    info.adts.set(d.name, { name: d.name, pos: d.pos, params: [], ctors: [] });
+    info.adts.set(d.name, {
+      name: d.name,
+      pos: d.pos,
+      params: [],
+      ctors: [],
+      isEnum: d.isEnum,
+    });
   }
   for (const d of program.aliases) {
     if (UNSIZED[d.short] !== undefined) fail(d.pos, UNSIZED[d.short]);

@@ -498,6 +498,7 @@ extend Machine {
         return
       }
     }
+    check.checkLater(.info, name)
     let frame = if sig.tparams.count == 0 {
       Frame()
     } else {

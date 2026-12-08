@@ -1,0 +1,32 @@
+// Comparing with a choice that holds nothing: `==` of an enum, and `===`
+// of any union, is whether the value is that choice. A union with an
+// `equals` of its own has it called, and the other side is worked out
+// once.
+enum Color { .red, .green, .blue }
+
+union Shape { .dot, .circle(r:I64), .none }
+
+extend Shape:Equatable {
+  // Every shape is equal to every other.
+  let .equals(b:Shape):Bool { true }
+}
+
+var calls = 0
+
+let pick(c:Color):Color {
+  calls += 1
+  c
+}
+
+let main() {
+  let c = Color.green
+  say([c == .green, c == .red, .green == c, c != .blue, c != .green])
+  say([c === .green, c !== .green, Color.blue === c])
+  let s = Shape.circle(r: 2)
+  say([s == .dot, s != .none, s === .dot, s === .circle(r: 2)])
+  say(Shape.none === .none)
+  let o:I64? = nil
+  say([o === nil, Option.some(1) === nil, nil !== o])
+  say([pick(.red) == .red, pick(.blue) != .red])
+  say(calls)
+}

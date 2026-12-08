@@ -2149,7 +2149,15 @@ struct Map<K, V> {
 }
 
 let mapNew<K, V>():[K:V] {
-  Map { allKeys: [], allValues: [], live: [], slots: array(8, { i in 0 - 1 }), count: 0 }
+  // Eight free slots, written out: a new map is made often.
+  let free = 0 - 1
+  Map {
+    allKeys: [],
+    allValues: [],
+    live: [],
+    slots: [free, free, free, free, free, free, free, free],
+    count: 0,
+  }
 }
 
 // Where in a table of n slots to start looking for `k`. The high bits of
@@ -3570,7 +3578,7 @@ let parseHex(s:Bytes, start:I64, neg:Bool, single:Bool):I64 {
 let parseDecimal(s:Bytes, start:I64, neg:Bool, single:Bool):I64 {
   // No Float64 lies halfway between two others at more than 767 digits, so
   // 800 are kept and the rest only count as "more".
-  let ds = array(802, { i in 0 })
+  let ds:[I64] = []
   var n = 0
   var dexp = 0
   var count = 0
@@ -3590,7 +3598,7 @@ let parseDecimal(s:Bytes, start:I64, neg:Bool, single:Bool):I64 {
     if n == 0 && d == 0 {
       if dot { dexp = dexp - 1 }
     } else if n < 800 {
-      ds[n] = d
+      ds.push(d)
       n = n + 1
       if dot { dexp = dexp - 1 }
     } else {
@@ -3602,15 +3610,23 @@ let parseDecimal(s:Bytes, start:I64, neg:Bool, single:Bool):I64 {
   if count == 0 { return nanOf(single) }
   if n == 0 { return signed(neg, 0, single) }
   if extra {
-    ds[n] = 1
+    ds.push(1)
     n = n + 1
     dexp = dexp - 1
   }
   let e10 = dexp + exponent(s, i, 101)
   if n + e10 > 310 { return signed(neg, infOf(single), single) }
   if n + e10 < 0 - 330 { return signed(neg, 0, single) }
+  if let bits = quickDecimal(ds, e10, single) {
+    return signed(neg, bits, single)
+  }
 
-  let limbs = array(260, { i in 0 })
+  // Room for the long integer, 9 digits a limb: N has n digits, and it is
+  // multiplied by 5^e10, or by 2^(3 * -e10 + 70), which has fewer digits
+  // than 31 for every 100 bits.
+  let grown = if e10 >= 0 { e10 } else { (0 - 3 * e10 + 70) * 31 / 100 }
+  let room = (n + grown) / 9 + 3
+  let limbs = array(room, { i in 0 })
   var used = 1
   var k = 0
   while k < n {
@@ -3655,8 +3671,9 @@ let parseDecimal(s:Bytes, start:I64, neg:Bool, single:Bool):I64 {
     }
   }
 
-  // Into binary, 29 bits at a time, least significant first.
-  let parts = array(260, { i in 0 })
+  // Into binary, 29 bits at a time, least significant first: a limb of 9
+  // digits has fewer than 30 bits.
+  let parts = array(room + room / 16 + 3, { i in 0 })
   var size = 0
   while used > 1 || limbs[0] != 0 {
     parts[size] = div(limbs, used, 536870912)
@@ -3682,6 +3699,41 @@ let parseDecimal(s:Bytes, start:I64, neg:Bool, single:Bool):I64 {
     j = j - 1
   }
   signed(neg, roundBits(m, more, ex + dropped, single), single)
+}
+
+// The bits of the number that the digits `ds` times 10^e10 is, if it is
+// found at once: when the digits are few enough that the integer they make
+// is exact as a float, and so is the power of ten, the one multiplication
+// or division of the two rounds as reading must (Clinger's fast path).
+let quickDecimal(ds:[I64], e10:I64, single:Bool):I64? {
+  let digits = if single { 7 } else { 15 }
+  let most = if single { 10 } else { 22 }
+  if ds.count > digits || e10 > most || e10 < 0 - most { return nil }
+  var whole = 0
+  var k = 0
+  while k < ds.count {
+    whole = whole * 10 + ds[k]
+    k = k + 1
+  }
+  let times = if e10 < 0 { 0 - e10 } else { e10 }
+  if single {
+    var p = 1
+    k = 0
+    while k < times {
+      p = p * 10
+      k = k + 1
+    }
+    let x = if e10 < 0 { F32(whole) / F32(p) } else { F32(whole) * F32(p) }
+    return .some(floatBits32(x))
+  }
+  var p = 1.0
+  k = 0
+  while k < times {
+    p = p * 10.0
+    k = k + 1
+  }
+  let x = if e10 < 0 { F64(whole) / p } else { F64(whole) * p }
+  .some(floatBits(x))
 }
 
 // What F64(text) does: the bits of the number that `s` starts with, read

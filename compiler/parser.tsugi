@@ -17,6 +17,17 @@ let levels = [
 let comparison = 3
 let rangeLevel = 4
 
+// The level in `levels` of each binary operator.
+let levelOf = levelsByOperator()
+
+let levelsByOperator():[Bytes:I64] {
+  let out:[Bytes:I64] = [:]
+  for level in 0 ..< levels.count {
+    for op in levels[level] { out[op] = level }
+  }
+  out
+}
+
 // What a `for` loops over. A range written there is taken apart, so that
 // the loop can count without making one.
 let ranged(e:ast.Expr):(ast.Expr, ast.Expr?, Bool) {
@@ -113,6 +124,10 @@ struct Parser {
   .mod:ast.Module,
   .program:ast.Program,
   .i:I64 = 0,
+  // The level of the binary operator at the token `levelAt`, -1 if it is
+  // none: worked out once for every level that asks.
+  .levelAt:I64 = -1,
+  .levelHere:I64 = -1,
   .quiet:I64 = 0,
   // We are in the condition of an `if` or `while`, or the value a `match`
   // or `for` goes over, where a `{` begins the body and not a closure
@@ -130,6 +145,8 @@ struct Parser {
   .extending:[ast.TypeParam] = [],
   // Counts the hidden variables made for tuples.
   .temps:I64 = 0,
+  // The bodies of functions are parsed when they are wanted, not now.
+  .later:Bool = false,
   // Counts the statements at the top of the file.
   .statements:I64 = 0,
 }
@@ -179,8 +196,6 @@ extend Parser {
 
   let .peek(n:I64):lexer.Tok { .toks[.i + n] }
 
-  let .isKind(kind:lexer.TokKind):Bool { .tok().kind == kind }
-
   let .isOp(text:Bytes):Bool {
     .tok().kind == .op && .tok().text == text
   }
@@ -190,7 +205,7 @@ extend Parser {
   }
 
   let .expect(kind:lexer.TokKind, what:Bytes):lexer.Tok {
-    if !.isKind(kind) {
+    if .tok().kind != kind {
       ast.fail(
         .tok().pos,
         'expected ' ++ what ++ ', found ' ++ describe(.tok()),
@@ -231,12 +246,12 @@ extend Parser {
   // `STD::Name`, a name of the standard library.
   let .atQualified():Bool {
     if .atStd() && .peek(2).kind == .upper { return true }
-    .isKind(.lower) && .peek(1).kind == .op &&
+    .tok().kind == .lower && .peek(1).kind == .op &&
       .peek(1).text == '.' && .peek(2).kind == .upper
   }
 
   let .atStd():Bool {
-    .isKind(.upper) && .tok().text == 'STD' && .peek(1).kind == .op &&
+    .tok().kind == .upper && .tok().text == 'STD' && .peek(1).kind == .op &&
       .peek(1).text == '::'
   }
 
@@ -244,7 +259,7 @@ extend Parser {
   // `STD` is no module: it stands for core, and is a namespace alone.
   let .qualifier():Bytes? {
     if !.atQualified() {
-      if .isKind(.upper) && .tok().text == 'STD' { .noStd() }
+      if .tok().kind == .upper && .tok().text == 'STD' { .noStd() }
       return nil
     }
     .i += 2
@@ -262,7 +277,7 @@ extend Parser {
 
   // The name a declaration gives, which may not be `STD`.
   let .declared(what:Bytes):lexer.Tok {
-    if .isKind(.upper) && .tok().text == 'STD' { .noStd() }
+    if .tok().kind == .upper && .tok().text == 'STD' { .noStd() }
     .expect(.upper, what)
   }
 
@@ -276,6 +291,16 @@ extend Parser {
     let u = .peek(1)
     u.kind == .op && (u.text == t.text || u.text == t.text ++ '=') &&
       u.pos.line == t.pos.line && u.pos.col == t.pos.col + 1
+  }
+
+  // The level in `levels` of the binary operator that is next, or -1.
+  let .opLevel():I64 {
+    if .levelAt != .i {
+      .levelAt = .i
+      .levelHere = -1
+      if .tok().kind == .op { .levelHere = levelOf[.operator()] ?? -1 }
+    }
+    .levelHere
   }
 
   // The operator that is next, if the next token is an operator at all.
@@ -342,7 +367,7 @@ extend Parser {
   // What ends a declaration or statement: `;`, or the line, or the block.
   let .end() {
     if .accept(';') { return }
-    if .isOp('}') || .isKind(.eof) || .newline() { return }
+    if .isOp('}') || .tok().kind == .eof || .newline() { return }
     ast.fail(
       .tok().pos,
       'expected `;` or a new line, found ' ++ describe(.tok()),
@@ -671,17 +696,7 @@ extend Parser {
     var ps = .params(name.text, tparams, '')
     if kind == 'method' { ps = [selfParam(name.pos)] ++ ps }
     let ret = if .accept(':') { Option.some(.typeExpr()) } else { nil }
-    let outer = .owner
-    let outerName = .ownerName
-    let inside = .closures
-    .owner = kind
-    .ownerName = name.text
-    .closures = []
-    let body = .block()
-    .owner = outer
-    .ownerName = outerName
-    .closures = inside
-    ast.FnDecl {
+    let decl = ast.FnDecl {
       name: ast.qualify(.modName, name.text),
       short: name.text,
       mod: .mod,
@@ -689,8 +704,61 @@ extend Parser {
       tparams: tparams,
       params: ps,
       ret: ret,
-      body: body,
+      body: expression(name.pos, .blockExpr(stmts: [], tail: nil)),
       takesSelf: kind == 'method',
+    }
+    if .later {
+      let toks = .toks
+      let start = .i
+      .skipBlock()
+      decl.later = .some({ .bodyAt(toks, start, kind, name.text) })
+    } else {
+      decl.body = .body(kind, name.text)
+    }
+    decl
+  }
+
+  // The body of the function `name`, which is `kind`, at the `{` next.
+  let .body(kind:Bytes, name:Bytes):ast.Expr {
+    let outer = .owner
+    let outerName = .ownerName
+    let inside = .closures
+    .owner = kind
+    .ownerName = name
+    .closures = []
+    let body = .block()
+    .owner = outer
+    .ownerName = outerName
+    .closures = inside
+    body
+  }
+
+  // The same where the `{` is the token `start` of `toks`, after all the
+  // rest has been parsed.
+  let .bodyAt(toks:[lexer.Tok], start:I64, kind:Bytes, name:Bytes):ast.Expr {
+    let outerToks = .toks
+    let outerAt = .i
+    let outerLevel = .levelAt
+    .toks = toks
+    .i = start
+    .levelAt = -1
+    let body = .body(kind, name)
+    .toks = outerToks
+    .i = outerAt
+    .levelAt = outerLevel
+    body
+  }
+
+  // Moves past the block that the `{` next begins, and those inside it.
+  let .skipBlock() {
+    .op('{')
+    var depth = 1
+    while depth > 0 {
+      let t = .next()
+      if t.kind == .eof { ast.fail(t.pos, 'expected `}`, found end of file') }
+      if t.kind == .op {
+        if t.text == '{' { depth += 1 } else if t.text == '}' { depth -= 1 }
+      }
     }
   }
 
@@ -1148,7 +1216,7 @@ extend Parser {
       let tparams = .typeParams()
       let fields = .list('{', '}', {
         // A field is declared as it is read inside the type: `.x: I64`.
-        if .isKind(.lower) {
+        if .tok().kind == .lower {
           ast.fail(
             .tok().pos,
             'a field is declared with a dot: `.' ++ .tok().text ++ '`',
@@ -1192,7 +1260,7 @@ extend Parser {
     let tparams:[ast.TypeParam] = if enumerated { [] } else { .typeParams() }
     let ctors = .list('{', '}', {
       // A choice is declared as it is matched: `.some(T)`, or `nil`.
-      if .isKind(.upper) || .isKind(.lower) {
+      if .tok().kind == .upper || .tok().kind == .lower {
         ast.fail(
           .tok().pos,
           'a choice is declared with a dot: `.' ++ lowerFirst(.tok().text) ++
@@ -1259,6 +1327,7 @@ extend Parser {
       tparams: tparams,
       isStruct: false,
       ctors: ctors,
+      isEnum: enumerated,
     }
   }
 
@@ -1320,6 +1389,7 @@ extend Parser {
       }
     }
     .toks = .toks.slice(0, .i) ++ made ++ .toks.slice(.i, .toks.count)
+    .levelAt = -1
   }
 
   // `let .name: Type { ... }` or `let .name: Type = value`, in an
@@ -1432,7 +1502,7 @@ extend Parser {
   let .exprStmt():ast.Expr {
     let start = .i
     var e = .expr()
-    if .isKind(.op) && lexer.has(compound, .operator()) {
+    if .tok().kind == .op && lexer.has(compound, .operator()) {
       // `x += y` is `x = x + y`. The target is read again from the
       // source, so that the two uses are separate expressions.
       let t = .tok()
@@ -1633,7 +1703,7 @@ extend Parser {
 
   // A word of the language can be a label: `xs.prefix(while: f)`.
   let .fieldLabel():Bytes? {
-    if (!.isKind(.lower) && !.wordAt(.i)) || .peek(1).kind != .op ||
+    if (.tok().kind != .lower && !.wordAt(.i)) || .peek(1).kind != .op ||
       .peek(1).text != ':' {
       return nil
     }
@@ -1644,13 +1714,14 @@ extend Parser {
   // Whether what comes next ends an expression instead of going on with
   // it: a closing bracket, a comma, a `{`, or a new line.
   let .closing():Bool {
-    .isKind(.eof) || .fresh() || .isKind(.tmplMid) || .isKind(.tmplTail) ||
-      lexer.has([')', ']', '}', ',', ';', '{'], .tok().text) && .isKind(.op)
+    let kind = .tok().kind
+    kind == .eof || .fresh() || kind == .tmplMid || kind == .tmplTail ||
+      kind == .op && lexer.has([')', ']', '}', ',', ';', '{'], .tok().text)
   }
 
   let .binary(level:I64):ast.Expr {
     if level == levels.count { return .unary() }
-    if level == rangeLevel && (.isOp('...') || .isOp('..<')) {
+    if level == rangeLevel && .opLevel() == rangeLevel {
       // `...b` and `..<b`: a range with no start of its own.
       let t = .next()
       let e = .binary(level + 1)
@@ -1659,7 +1730,7 @@ extend Parser {
     var l = .binary(level + 1)
     // `+`, `-`, `~`, `...` and `..<` can also begin an expression, so at
     // the start of a line they do.
-    while .isKind(.op) && lexer.has(levels[level], .operator()) &&
+    while .opLevel() == level &&
       !(.fresh() && lexer.has(['+', '-', '~', '...', '..<'], .tok().text)) {
       let text = .operator()
       let t = .tok()
@@ -1749,7 +1820,7 @@ extend Parser {
       } else if .accept('.') {
         // `t.0` is the first member of a tuple, its field `_0`.
         // `Type.nil` is the choice `nil` of a union.
-        let f = if .isKind(.intLit) || .isKw('nil') {
+        let f = if .tok().kind == .intLit || .isKw('nil') {
           .next()
         } else {
           .memberName('a field name')
@@ -1795,7 +1866,7 @@ extend Parser {
     // `name: while ...` and `name: for ...` name a loop, for `break name`
     // and `continue name` inside it.
     var label:Bytes? = nil
-    if .isKind(.lower) && .peek(1).kind == .op &&
+    if .tok().kind == .lower && .peek(1).kind == .op &&
       .peek(1).text == ':' && .peek(2).kind == .kw &&
       (.peek(2).text == 'while' || .peek(2).text == 'for') {
       label = .some(.tok().text)
@@ -1998,7 +2069,7 @@ extend Parser {
     if .isKw('break') || .isKw('continue') {
       .i += 1
       // A name on the same line says which loop.
-      let to = if .isKind(.lower) && !.newline() {
+      let to = if .tok().kind == .lower && !.newline() {
         Option.some(.next().text)
       } else {
         nil
@@ -2009,7 +2080,7 @@ extend Parser {
     if .isKw('return') {
       .i += 1
       let bare = .isOp(';') || .isOp('}') || .isOp(',') ||
-        .isKind(.eof) || .fresh()
+        .tok().kind == .eof || .fresh()
       let value = if bare { Option.nil } else { .some(.expr()) }
       return expression(pos, .returnExpr(value: value))
     }
@@ -2184,7 +2255,7 @@ extend Parser {
 
   // An integer literal of a pattern, `-` before it or not, if one is next.
   let .patternInt():Bytes? {
-    if .isKind(.intLit) { return .some(.next().text) }
+    if .tok().kind == .intLit { return .some(.next().text) }
     if .isOp('-') && .peek(1).kind == .intLit {
       .i += 2
       return .some('-' ++ .peek(-1).text)
@@ -2242,7 +2313,7 @@ extend Parser {
       let closed = .next().text == '...'
       let hi = .patternInt()
       let open = closed && lexer.has(['=>', '=', ',', ')'], .tok().text) &&
-        .isKind(.op)
+        .tok().kind == .op
       if !open && (hi ?? '') == '' {
         ast.fail(.tok().pos, 'expected an integer, found ' ++ describe(.tok()))
       }
@@ -2275,10 +2346,10 @@ extend Parser {
 
   // The declarations of the file, one after another.
   let .run() {
-    while !.isKind(.eof) {
+    while .tok().kind != .eof {
       if .isKw('use') || .isKw('import') {
         .i += 1
-        if .isKind(.upper) && .tok().text == 'STD' {
+        if .tok().kind == .upper && .tok().text == 'STD' {
           ast.fail(
             .tok().pos,
             '`STD` is the namespace of the standard library, there ' ++
@@ -2309,7 +2380,7 @@ extend Parser {
         .noFn()
       } else if .isKw('let') || .isKw('var') {
         let kw = .next()
-        if .isKind(.upper) || .atQualified() {
+        if .tok().kind == .upper || .atQualified() {
           .program.impls.push(.memberDecl(kw))
         } else if .called(.i) && kw.text == 'let' {
           .program.fns.push(.fnRest('fn'))
@@ -2341,7 +2412,8 @@ extend Parser {
           )
         }
         let e = .exprStmt()
-        if !.accept(';') && !.isKind(.eof) && !.newline() && !blockLike(e) {
+        let ended = .accept(';') || .tok().kind == .eof || .newline()
+        if !ended && !blockLike(e) {
           ast.fail(
             .tok().pos,
             'expected `;` or a new line, found ' ++ describe(.tok()),
@@ -2393,12 +2465,16 @@ let parse(
   modName:Bytes,
   library:Bool = false,
   imports:[Bytes] = [],
+  // Whether to leave the bodies of functions to be parsed when they are
+  // wanted, by `later` of each: core's, which a World may never call.
+  later:Bool = false,
 ):ast.Program {
   let parser = Parser {
     toks: toks,
     modName: modName,
     mod: ast.Module { name: modName, library: library, imports: imports },
     program: ast.Program(),
+    later: later,
   }
   parser.run()
   parser.program

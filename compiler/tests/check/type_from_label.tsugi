@@ -1,0 +1,14 @@
+// `Type(name: x)` is `Type::fromName(x)`, unless the type has a field
+// `name`.
+struct Celsius { .degrees:F64 }
+
+extend Celsius {
+  let ::fromFahrenheit(f:F64):Celsius { Celsius((f - 32.0) * 5.0 / 9.0) }
+  let ::fromDegrees(d:F64):Celsius { Celsius(d * 1000.0) }
+}
+
+let main() {
+  say(Celsius(fahrenheit: 212.0).degrees)
+  say(Celsius(degrees: 5.0).degrees)
+  say(Celsius::fromDegrees(5.0).degrees)
+}

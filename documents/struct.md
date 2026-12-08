@@ -38,6 +38,28 @@ Every value has a name or none has: `Point(3, y: 4)` is an error. The
 values are worked out in the order the fields are declared, however they
 are written. No dot is written when a field is given a value.
 
+One value with a name the type has no field of calls a function of the
+type: `Celsius(fahrenheit: 212.0)` is `Celsius::fromFahrenheit(212.0)`,
+if `Celsius` has that function. It gives what the function returns.
+
+```tsugi
+struct Celsius { .degrees:F64 }
+
+extend Celsius {
+  let ::fromFahrenheit(f:F64):Celsius { Celsius((f - 32.0) * 5.0 / 9.0) }
+}
+
+let main() {
+  say(Celsius(fahrenheit: 212.0).degrees)
+  say(Celsius(degrees: 37.0).degrees)
+}
+```
+
+```text
+100
+37
+```
+
 ## Defaults
 
 A field may have a default, and can then be left out. The default is

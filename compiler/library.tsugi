@@ -9002,6 +9002,31 @@ e) {
           _ => {}
         }
       }
+      // `Type(name: x)` is `Type::fromName(x)` when the type has that
+      // function and no field `name`: `Bytes(base64: s)` is
+      // `Bytes::fromBase64(s)`.
+      if labels.count == 1 && given.count == 1 && labels[0] != \'\' {
+        let label = labels[0]
+        var field = false
+        if let adt = .info.adts[named] {
+          for f in adt.fields { if f.name == label { field = true } }
+        }
+        let builtin = ast.has([\'Bool\', \'Byte\', \'Bytes\', \'Array\'], name)
+        let head = if !present(q) && builtin { name } else { named }
+        let from = \'from\' ++ capital(label)
+        if !field && .info.fns.has(head ++ \'::\' ++ from) {
+          let callee = ast.expr(
+            pos: e.pos,
+            node: .staticExpr(tyName: name, mod: q, name: from, namePos: e.pos)\
+,
+          )
+          e.node = .callExpr(callee: callee, args: given)
+          return .inner(var e, hint, drop)
+        }
+        if builtin && !present(q) {
+          ast.fail(e.pos, \'`\' ++ name ++ \'` has no `\' ++ from ++ \'`\')
+        }
+      }
       if named == \'core.String\' && labels.count == 0 && given.count == 1 {
         // `String(x)` is the text of `x`, the work of `stringOf` in
         // core.tsugi; or, of a sequence of characters, all of them

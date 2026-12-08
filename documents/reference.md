@@ -336,6 +336,11 @@ The name of the type makes a value of it. There is no `new`.
   name.
 - Only a struct is made by the name of its type; a value of a union is
   made by one of its [choices](#unions).
+- `Name(label: x)`, one value with a label, is `Name::fromLabel(x)` when
+  the type has that function and no field `label`: the label, its first
+  letter made upper case, after `from`. This holds for any type with such
+  a function, `Bytes(base64: s)` being `Bytes::fromBase64(s)`, and what
+  it gives is what the function returns, an optional one as often as not.
 
 ### Tuples
 
@@ -1671,6 +1676,8 @@ knows about UTF-8 or about upper and lower case.
 | `s.lines()`             | `[Bytes]` | the lines of `s`, without their line ends                   |
 | `parts.joined(separator: sep)` | `Bytes` | `parts` one after another with `sep` between them     |
 | `s.trim()`              | `Bytes`        | `s` without the white space at either end                   |
+| `s.toBase64(urlsafe: u, padding: p)` | `Bytes` | `s` in base64; `-` and `_` for `+` and `/` if `u`, and padded with `=` if `p`; both `false` if left out |
+| `Bytes(base64: s)` `Bytes::fromBase64(s)` | `Bytes?` | the Bytes that `s` is the base64 of, in either alphabet, padded or not; `nil` if it is not base64 |
 | `s.reversed()` `s.sorted(by: f)` | `Bytes` | the bytes the last first, or in the order `f` says |
 | `s.reverse()` `s.sort(by: f)` |          | the same, changing `s` in place                             |
 | `Int64::parse(s)`       | `I64?`  | the integer that `s` is; a function of `Int64`, not `Bytes` |

@@ -3205,6 +3205,80 @@ extend Bytes {
     self.slice(from, to)
   }
 
+  // The bytes that `base64` is the base64 of, in the standard alphabet or
+  // the URL-safe one, with or without the `=` that pads it to a multiple
+  // of four; nil if it is not base64. `Bytes(base64: s)` is the same.
+  let ::fromBase64(base64:Bytes):Bytes? {
+    var n = base64.count
+    while n > 0 && base64[n - 1] == Byte(61) { n = n - 1 }
+    let pad = base64.count - n
+    if n % 4 == 1 { return nil }
+    if pad > 0 && (pad > 2 || base64.count % 4 != 0) { return nil }
+    var out:[Byte] = []
+    var acc = 0
+    var bits = 0
+    var i = 0
+    while i < n {
+      let v = base64Value(base64[i])
+      if v < 0 { return nil }
+      acc = ((acc << 6) | v) & 0xffff
+      bits = bits + 6
+      if bits >= 8 {
+        bits = bits - 8
+        out.push(Byte((acc >> bits) & 255))
+      }
+      i = i + 1
+    }
+    .some(bytes(out))
+  }
+
+  // The bytes in base64: in the URL-safe alphabet, `-` and `_` for `+`
+  // and `/`, if `urlsafe`, and padded with `=` to a multiple of four
+  // characters if `padding`.
+  let .toBase64(urlsafe:Bool = false, padding:Bool = false):Bytes {
+    let digits = if urlsafe { base64URLSafe } else { base64Standard }
+    var out:[Byte] = []
+    var i = 0
+    while i + 2 < self.count {
+      let n = (I64(self[i]) << 16) | (I64(self[i + 1]) << 8) |
+        I64(self[i + 2])
+      out.push(digits[n >> 18])
+      out.push(digits[(n >> 12) & 63])
+      out.push(digits[(n >> 6) & 63])
+      out.push(digits[n & 63])
+      i = i + 3
+    }
+    let left = self.count - i
+    if left > 0 {
+      var n = I64(self[i]) << 16
+      if left == 2 { n = n | (I64(self[i + 1]) << 8) }
+      out.push(digits[n >> 18])
+      out.push(digits[(n >> 12) & 63])
+      if left == 2 { out.push(digits[(n >> 6) & 63]) }
+      if padding {
+        out.push(Byte(61))
+        if left == 1 { out.push(Byte(61)) }
+      }
+    }
+    bytes(out)
+  }
+}
+
+// The digits of base64, the standard ones and the URL-safe ones.
+let base64Standard =
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+let base64URLSafe =
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+
+// The value of the base64 digit `b`, of either alphabet, or -1.
+let base64Value(b:Byte):I64 {
+  let c = I64(b)
+  if c >= 65 && c <= 90 { return c - 65 }
+  if c >= 97 && c <= 122 { return c - 71 }
+  if c >= 48 && c <= 57 { return c + 4 }
+  if c == 43 || c == 45 { return 62 }
+  if c == 47 || c == 95 { return 63 }
+  0 - 1
 }
 
 extend Bytes:Joinable {

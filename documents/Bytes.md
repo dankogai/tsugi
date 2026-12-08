@@ -238,6 +238,41 @@ Everything `Printable` has `x.text()`, which is what `say(x)` writes.
 [`Int64::parse`](Integers.md) and [`F64(text)`](FloatingPoint.md) read
 numbers back.
 
+## Base64
+
+```tsugi
+let main() {
+  say('hi?'.toBase64())
+  say('hi?'.toBase64(urlsafe: true))
+  say('hi'.toBase64(padding: true))
+  say(Bytes(base64: 'aGk_'))
+  say(Bytes::fromBase64('aGk='))
+  say(Bytes(base64: 'aGk'))
+  say(Bytes(base64: 'a'))
+}
+```
+
+```text
+aGk/
+aGk_
+aGk=
+some(hi?)
+some(hi)
+some(hi)
+nil
+```
+
+- `bs.toBase64(urlsafe: false, padding: false)` is `bs` in base64. With
+  `urlsafe: true` it uses `-` and `_` for `+` and `/`, as URLs and file
+  names want; with `padding: true` it ends in the `=` that make it a
+  multiple of four characters.
+- `Bytes(base64: s)`, the same as `Bytes::fromBase64(s)`, is the Bytes
+  that `s` is the base64 of, as a `Bytes?`. It reads either alphabet,
+  with the `=` at the end or without. Anything else gives `nil`: a
+  character of neither alphabet, white space and line ends among them,
+  `=` anywhere but at the end, the wrong number of them, or a lone digit
+  left over at the end.
+
 ## Comparing
 
 ```tsugi

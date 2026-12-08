@@ -3218,6 +3218,38 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             : aliasType(info, alias);
           const made = meant?.k === "adt" ? meant.name : named;
           const decl = info.adts.get(made)?.fields;
+          // `Type(name: x)` is `Type::fromName(x)` when the type has that
+          // function and no field `name`: `Bytes(base64: s)` is
+          // `Bytes::fromBase64(s)`.
+          const label = e.labels?.length === 1 && e.args.length === 1
+            ? e.labels[0]
+            : "";
+          if (label !== "" && !decl?.some((f) => f.name === label)) {
+            const builtin = e.mod === undefined &&
+              ["Bool", "Byte", "Bytes", "Array"].includes(e.name);
+            const head = builtin ? e.name : made;
+            const from = "from" + label[0].toUpperCase() + label.slice(1);
+            if (info.fns.has(head + "::" + from)) {
+              const callee: Expr = {
+                k: "static",
+                pos: e.pos,
+                tyName: e.name,
+                mod: e.mod,
+                name: from,
+                namePos: e.pos,
+              };
+              Object.assign(e, {
+                k: "call",
+                callee,
+                args: e.args,
+                labels: undefined,
+              });
+              return exprInner(e, hint, drop);
+            }
+            if (builtin) {
+              fail(e.pos, "`" + e.name + "` has no `" + from + "`");
+            }
+          }
           if (
             made === "core.String" && e.labels === undefined &&
             e.args.length === 1

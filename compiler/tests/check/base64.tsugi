@@ -1,0 +1,24 @@
+// Bytes in base64, and back: the vectors of RFC 4648.
+let main() {
+  for s in ['', 'f', 'fo', 'foo', 'foob', 'fooba', 'foobar'] {
+    let padded = s.toBase64(padding: true)
+    let bare = s.toBase64()
+    let back = Bytes(base64: padded) ?? 'nil'
+    let again = Bytes::fromBase64(bare) ?? 'nil'
+    say('[' ++ padded ++ '] [' ++ bare ++ '] [' ++ back ++ '] [' ++ again ++ ']')
+  }
+  // Every byte, in both alphabets, which differ only in two digits.
+  let all = bytes(array(256, { i in Byte(i) }))
+  let standard = all.toBase64(padding: true)
+  let safe = all.toBase64(urlsafe: true)
+  say(standard)
+  say(safe)
+  say(Bytes(base64: standard) == .some(all))
+  say(Bytes(base64: safe) == .some(all))
+  say(Bytes(base64: '-_-_') == Bytes(base64: '+/+/'))
+  // Not base64: a lone digit at the end, `=` that does not pad to four or
+  // is too many, a character of neither alphabet, and white space.
+  for bad in ['a', 'aGk==', 'aG=k', 'a===', 'aGk=a', 'Zg=', '!!!!', 'aG k', '=', 'aGk\n'] {
+    say(Bytes(base64: bad))
+  }
+}

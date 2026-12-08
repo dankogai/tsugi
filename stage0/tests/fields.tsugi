@@ -7,7 +7,7 @@ struct Node {
 }
 struct Box<T> { .items:[T] = [], .label:Bytes = 'box' }
 
-union Expr {
+recursive union Expr {
   .num(value:I64),
   .call(callee:Bytes, args:[Expr], ty:Bytes? = nil),
   .empty,

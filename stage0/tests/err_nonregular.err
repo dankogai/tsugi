@@ -1,1 +1,1 @@
-err_nonregular.tsugi:2:1: error: `Nest` contains itself at ever-growing types
+err_nonregular.tsugi:2:11: error: `Nest` contains itself at ever-growing types

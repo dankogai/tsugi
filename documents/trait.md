@@ -150,7 +150,7 @@ An extension of a generic type covers all its arguments at once, and
 says what it needs of them.
 
 ```tsugi
-union List<T> { .cons(T, List<T>), nil }
+recursive union List<T> { .cons(T, List<T>), nil }
 
 extend List<T:Printable>:Printable {
   let .text():Bytes {

@@ -39,6 +39,7 @@ import {
   subst,
   type TraitRef,
   type Type,
+  type TypeDecl,
   type TypeExpr,
   typeHead,
   type TypeParam,
@@ -80,6 +81,8 @@ export type AdtInfo = {
   fields?: FieldInfo[];
   // An `enum`: two of its values are equal when they are the same choice.
   isEnum?: boolean;
+  // Declared `recursive union`.
+  recursive?: boolean;
 };
 // bounds[i] lists the traits (full names) that type parameter i must
 // implement. `method` is set on a trait's method: a function generic in
@@ -373,6 +376,49 @@ function fullName(
 // `var .name`, which changes the value: its `self` is a `var`.
 function changes(params: { mut?: boolean }[], self?: boolean): boolean {
   return self === true && params[0]?.mut === true;
+}
+
+// Refuses a union of `types` that holds a value of its own type, through
+// other types or not, unless one of the unions around the loop is
+// declared `recursive`: a value is made of the values it holds, and only
+// such a union says that it may go on without end.
+function noLoops(types: TypeDecl[], info: Info) {
+  // The types that a value of `name` holds values of, as its fields say:
+  // a function holds none.
+  const held = (name: string): string[] => {
+    const out: string[] = [];
+    const walk = (t: Type) => {
+      if (t.k === "array") walk(t.elem);
+      else if (t.k === "adt") {
+        if (!out.includes(t.name)) out.push(t.name);
+        t.args.forEach(walk);
+      }
+    };
+    const adt = info.adts.get(name)!;
+    for (const f of adt.fields ?? []) walk(f.ty);
+    for (const c of adt.ctors) c.fields.forEach(walk);
+    return out;
+  };
+  for (const d of types) {
+    if (d.fields !== undefined) continue;
+    // Whether a loop from `d` back to it passes no recursive union.
+    const seen = new Set<string>();
+    const back = (name: string): boolean => {
+      for (const next of held(name)) {
+        if (next === d.name) return true;
+        if (seen.has(next) || info.adts.get(next)?.recursive) continue;
+        seen.add(next);
+        if (back(next)) return true;
+      }
+      return false;
+    };
+    if (d.recursive || !back(d.name)) continue;
+    fail(
+      d.pos,
+      "`" + d.short + "` holds a value of its own type: declare it " +
+        "`recursive union " + d.short + "`",
+    );
+  }
 }
 
 // The hidden functions that make the default values of `params`, if any
@@ -707,6 +753,7 @@ export function check(program: Program): Info {
       params: [],
       ctors: [],
       isEnum: d.isEnum,
+      recursive: d.recursive,
     });
   }
   for (const d of program.aliases) {
@@ -795,6 +842,7 @@ export function check(program: Program): Info {
       adt.ctors.push(ctor);
     }
   }
+  noLoops(program.types, info);
   // Traits, and the functions their methods are.
   for (const d of program.traits) {
     if (BUILTIN_TYPES.includes(d.short)) {

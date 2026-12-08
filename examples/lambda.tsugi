@@ -7,7 +7,7 @@
 //   \f x. f (f x)    of two arguments
 //   f a b            f applied to a, and the result to b
 
-union Term {
+recursive union Term {
   .variable(Bytes),
   .lambda(Bytes, Term),
   .apply(Term, Term),

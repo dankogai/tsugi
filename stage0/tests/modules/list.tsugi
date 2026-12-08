@@ -1,4 +1,4 @@
-union List<T> { nil, .cons(T, List<T>) }
+recursive union List<T> { nil, .cons(T, List<T>) }
 
 let length<T>(l:List<T>):I64 {
   match l {

@@ -1,6 +1,6 @@
 // Bytes, arrays, and the operations they share.
 
-union List<T> { nil, .cons(T, List<T>) }
+recursive union List<T> { nil, .cons(T, List<T>) }
 
 let sum(xs:[I64], i:I64):I64 {
   if i == xs.count { 0 } else { xs[i] + sum(xs, i + 1) }

@@ -1,0 +1,1 @@
+err_union_loop.tsugi:1:1: error: `L` holds a value of its own type: declare it `recursive union L`

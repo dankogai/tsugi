@@ -4,7 +4,7 @@ use shapes
 
 struct Pair<A, B> { .first:A, .second:B }
 
-union Tree { .leaf, .node(Tree, I64, Tree) }
+recursive union Tree { .leaf, .node(Tree, I64, Tree) }
 
 enum Color { .red, .green }
 

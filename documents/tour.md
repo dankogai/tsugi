@@ -385,7 +385,7 @@ known. [union.md](union.md) has the whole story.
 Patterns nest, and can hold literals, names to bind, and `_` for "anything":
 
 ```tsugi
-union Expr {
+recursive union Expr {
   .num(I64),
   .add(Expr, Expr),
   .mul(Expr, Expr),
@@ -424,7 +424,7 @@ given by name, in any order, and a pattern names only the fields it wants.
 A field with a default value can be left out.
 
 ```tsugi
-union Node {
+recursive union Node {
   .leaf(value:I64),
   .call(name:Bytes, args:[Node], note:Bytes? = nil),
 }
@@ -884,7 +884,7 @@ generic function rely on it.
 
 ```tsugi
 struct Point { .x:I64, .y:I64 }
-union List<T> { nil, .cons(T, List<T>) }
+recursive union List<T> { nil, .cons(T, List<T>) }
 
 trait Described {
   let .describe():Bytes

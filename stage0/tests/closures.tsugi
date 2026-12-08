@@ -1,5 +1,5 @@
 // First-class functions: lambdas, captures, and named functions as values.
-union List<T> {
+recursive union List<T> {
   nil,
   .cons(T, List<T>),
 }

@@ -1,5 +1,5 @@
 union Box<T> { .box(T) }
-union Nest<T> { .flat(T), .deep(Nest<Box<T>>) }
+recursive union Nest<T> { .flat(T), .deep(Nest<Box<T>>) }
 
 let main() {
   let n = Nest.flat(1);

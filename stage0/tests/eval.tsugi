@@ -97,7 +97,7 @@ show(deep, 'let early(b:Bool):I64 { let v = if b { return 1 } else { 2 }; v * 10
 show(deep, '[early(true), early(false)]')
 
 // A value as deep as the interpreter can make one comes out whole.
-show(deep, 'union L { .end, .cons(I64, L) }')
+show(deep, 'recursive union L { .end, .cons(I64, L) }')
 show(deep, 'let build(n:I64):L { if n == 0 { .end } else { .cons(n, build(n - 1)) } }')
 match deep.eval(String('build(20000)')) {
   .ok(v) => {

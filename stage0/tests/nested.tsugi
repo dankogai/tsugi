@@ -1,15 +1,15 @@
 // Mutually recursive types, nullary constructors and nested patterns.
-union List {
+recursive union List {
   nil,
   .cons(I64, List),
 }
 
-union Tree {
+recursive union Tree {
   .leaf,
   .node(Tree, I64, Tree),
 }
 
-union Shape {
+recursive union Shape {
   .circle(I64),
   .rect(I64, I64),
   .named(Bytes, Shape),

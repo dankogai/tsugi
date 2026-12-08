@@ -1,0 +1,3 @@
+union E { .num(I64), .call(C) }
+struct C { .args:[E] }
+let main() { }

@@ -61,7 +61,7 @@ outer: for i in 0 ..< 5 { for j in 0 ..< 5 { if j > i { continue outer }; if i =
 found => ok([0, 10, 11, 20, 21, 22, 30, 31, 32, 33])
 let early(b:Bool):I64 { let v = if b { return 1 } else { 2 }; v * 10 } => ok(())
 [early(true), early(false)] => ok([1, 20])
-union L { .end, .cons(I64, L) } => ok(())
+recursive union L { .end, .cons(I64, L) } => ok(())
 let build(n:I64):L { if n == 0 { .end } else { .cons(n, build(n - 1)) } } => ok(())
 20000
 [2: Set([build(1)].map { $0 === $0 })] => ok([2: Set([true])])

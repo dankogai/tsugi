@@ -439,6 +439,8 @@ export type TypeDecl = {
   ctors: CtorDecl[];
   // Declared as an `enum`, whose equality is the one derived for it.
   isEnum?: boolean;
+  // Declared `recursive union`: it may hold a value of its own type.
+  recursive?: boolean;
 };
 // `typealias Name = Type` or `typealias Name<T> = Type`: another name for
 // a type that exists, or for one of several according to `T`.

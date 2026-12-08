@@ -12896,7 +12896,7 @@ struct RxProgram {
 // that has matched did, and `keeping` is a call that keeps what a list of
 // groups match in it: the groups by number, or -1 for a name, which is in
 // the same place in the names.
-union RxNode {
+recursive union RxNode {
   .lit(Bytes, Bool),
   .folded(Bytes, I64, I64),
   .set([I64], Bool),

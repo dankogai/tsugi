@@ -151,9 +151,21 @@ struct Parser {
   .statements:I64 = 0,
 }
 
-// `let (a, (b, _)) = value`: the names in the parentheses. One name, or
-// `parts` when it is a tuple of them.
-struct Names { .pos:ast.Pos, .name:Bytes = '', .parts:[Names] = [] }
+// `let (a, (b, _)) = value`: the names in the parentheses. One name, or a
+// tuple of them.
+recursive union Names {
+  .one(pos:ast.Pos, name:Bytes),
+  .tuple(pos:ast.Pos, parts:[Names]),
+}
+
+extend Names {
+  let .pos:ast.Pos {
+    match self {
+      .one(pos, _) => pos,
+      .tuple(pos, _) => pos,
+    }
+  }
+}
 
 let isTupleExpr(e:ast.Expr):Bool {
   match e.node {
@@ -1207,8 +1219,12 @@ extend Parser {
   // `union Name { A, B(Type), ... }` is one of its alternatives; and
   // `enum Name { A, B, ... }` is a union whose alternatives hold nothing,
   // which is given the standard traits.
-  var .typeDecl():ast.TypeDecl {
+  // `recursive` before `union` lets the union hold values of its own type.
+  var .typeDecl(recursive:Bool = false):ast.TypeDecl {
     let kind = .tok().text
+    if recursive && kind != 'union' {
+      ast.fail(.tok().pos, 'only a `union` is declared `recursive`')
+    }
     let pos = .next().pos
     let name = .declared('a type name').text
     let full = ast.qualify(.modName, name)
@@ -1328,6 +1344,7 @@ extend Parser {
       isStruct: false,
       ctors: ctors,
       isEnum: enumerated,
+      recursive: recursive,
     }
   }
 
@@ -1664,10 +1681,10 @@ extend Parser {
       let pos = .tok().pos
       let parts = .list('(', ')', .names)
       if parts.count < 2 { ast.fail(pos, 'a tuple has two or more members') }
-      return Names { pos: pos, parts: parts }
+      return .tuple(pos: pos, parts: parts)
     }
     let t = .expect(.lower, 'a variable name')
-    Names { pos: t.pos, name: t.text }
+    .one(pos: t.pos, name: t.text)
   }
 
   var .letTuple(
@@ -1677,6 +1694,10 @@ extend Parser {
     mut:Bool,
     var out:[ast.Stmt],
   ) {
+    let parts = match to {
+      .tuple(_, parts) => parts,
+      _ => [],
+    }
     let tmp = '%t' ++ .temps.text()
     .temps += 1
     let first = ast.StmtNode.letStmt(
@@ -1684,22 +1705,25 @@ extend Parser {
       ann: ann,
       init: init,
       mut: false,
-      arity: to.parts.count,
+      arity: parts.count,
     )
     out.push(ast.Stmt { pos: to.pos, node: first })
-    for n in 0 ..< to.parts.count {
-      let part = to.parts[n]
+    for n in 0 ..< parts.count {
+      let part = parts[n]
       let from = member(tmp, n, part.pos)
-      if part.parts.count > 0 {
-        .letTuple(part, from, nil, mut, out)
-      } else if part.name != '_' {
-        let node:ast.StmtNode = .letStmt(
-          name: part.name,
-          ann: nil,
-          init: from,
-          mut: mut,
-        )
-        out.push(ast.Stmt { pos: part.pos, node: node })
+      match part {
+        .tuple => .letTuple(part, from, nil, mut, out),
+        .one(pos, name) => {
+          if name != '_' {
+            let node:ast.StmtNode = .letStmt(
+              name: name,
+              ann: nil,
+              init: from,
+              mut: mut,
+            )
+            out.push(ast.Stmt { pos: pos, node: node })
+          }
+        }
       }
     }
   }
@@ -2382,6 +2406,12 @@ extend Parser {
         }
       } else if .isKw('struct') || .isKw('union') || .isKw('enum') {
         .program.types.push(.typeDecl())
+      } else if .tok().kind == .lower && .tok().text == 'recursive' &&
+        .peek(1).kind == .kw &&
+        (.peek(1).text == 'struct' || .peek(1).text == 'union' ||
+          .peek(1).text == 'enum') {
+        .i += 1
+        .program.types.push(.typeDecl(true))
       } else if .isKw('typealias') {
         .program.aliases.push(.aliasDecl())
       } else if .isKw('type') {

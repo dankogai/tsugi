@@ -1,0 +1,1 @@
+err_recursive_struct.tsugi:1:11: error: only a `union` is declared `recursive`

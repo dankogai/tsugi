@@ -4,7 +4,7 @@ union Option<T> {
   .some(T),
 }
 
-union List<T> {
+recursive union List<T> {
   nil,
   .cons(T, List<T>),
 }

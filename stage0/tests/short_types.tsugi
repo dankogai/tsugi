@@ -1,5 +1,5 @@
 // `T?` is Option<T>, `[T]` is Array<T> and `[K:V]` is Map<K, V>.
-union Tree { .leaf, .node(Tree, I64, Tree) }
+recursive union Tree { .leaf, .node(Tree, I64, Tree) }
 
 let first(xs:[I64]):I64? {
   if xs.count == 0 { nil } else { .some(xs[0]) }

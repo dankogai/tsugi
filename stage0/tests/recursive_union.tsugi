@@ -1,0 +1,48 @@
+// A union that holds values of its own type, by way of other types or
+// not, is declared `recursive`.
+
+recursive union Json {
+  .null,
+  .number(I64),
+  .text(Bytes),
+  .array([Json]),
+}
+
+let show(j:Json):Bytes {
+  match j {
+    .null => 'null',
+    .number(n) => n.text(),
+    .text(s) => '"' ++ s ++ '"',
+    .array(xs) => '[' ++ xs.map({ show($0) }).joined(separator: ',') ++ ']',
+  }
+}
+
+// The loop goes through a struct.
+recursive union Expr { .num(I64), .call(Call) }
+struct Call { .name:Bytes, .args:[Expr] }
+
+let eval(e:Expr):I64 {
+  match e {
+    .num(n) => n,
+    .call(c) => {
+      var total = if c.name == 'sum' { 0 } else { 1 }
+      for a in c.args {
+        if c.name == 'sum' { total += eval(a) } else { total *= eval(a) }
+      }
+      total
+    },
+  }
+}
+
+// One that holds a recursive union holds no loop of its own.
+union Doc { .empty, .body(Json) }
+
+let main() {
+  say(show(.array([.number(1), .text('two'), .array([.null])])))
+  let e:Expr = .call(Call('sum', [.num(1), .call(Call('product', [.num(2), .num(3)]))]))
+  say(eval(e))
+  match Doc.body(.number(5)) {
+    .body(j) => say(show(j)),
+    .empty => {},
+  }
+}

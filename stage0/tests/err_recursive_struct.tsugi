@@ -1,0 +1,2 @@
+recursive struct S { .x:I64 }
+let main() { }

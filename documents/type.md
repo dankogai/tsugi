@@ -160,7 +160,7 @@ wanted, or written out.
 ```tsugi
 struct Pair<A, B> { .first:A, .second:B }
 
-union Tree<T> { .node(Tree<T>, T, Tree<T>), nil }
+recursive union Tree<T> { .node(Tree<T>, T, Tree<T>), nil }
 
 let size<T>(t:Tree<T>):I64 {
   match t {

@@ -205,14 +205,19 @@ that programs written with it still compile.
 ```
 union Name { .choice, .choice(Type, Type), nil, ... }
 union Name<T, U> { ... }
+recursive union Name { ... }
 ```
 
 Declares a type whose values are one of several choices, each with zero
 or more positional fields. A choice is declared with a dot and a
 lower-case name, which must be unique within its union; two unions may
 use the same name. One choice may be `nil`, with no dot and no fields. A
-choice cannot be called `name`. A type may refer to itself and to types
-declared later. [union.md](union.md) has examples.
+choice cannot be called `name`. A type may refer to types declared later.
+A union whose values may hold a value of its own type, directly or by way
+of arrays, maps, structs and other unions, is declared `recursive union`;
+without it such a loop is an error, unless another union on the loop is
+`recursive`. Only a union is `recursive`. [union.md](union.md) has
+examples.
 
 ```
 union Name { .choice(field:Type, field:Type = expr), ... }

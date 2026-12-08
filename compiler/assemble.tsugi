@@ -8,7 +8,7 @@
 // mistake, so it is reported as one.
 
 // WAT is lists within lists.
-union Sexp {
+recursive union Sexp {
   .atom(Bytes),
   .text(Bytes),
   .list([Sexp]),

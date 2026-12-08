@@ -1,7 +1,7 @@
 // The standard traits behind `==`, `<` and `say`.
 struct Point { .x:I64, .y:I64 }
 union Suit { .clubs, .hearts, .spades }
-union List<T> { nil, .cons(T, List<T>) }
+recursive union List<T> { nil, .cons(T, List<T>) }
 
 extend Point:Equatable {
   let .equals(b:Point):Bool { self.x == b.x && self.y == b.y }

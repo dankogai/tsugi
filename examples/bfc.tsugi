@@ -15,7 +15,7 @@ let hello = '''
 >>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++.
 '''
 
-union Op {
+recursive union Op {
   .add(I64),
   .move(I64),
   .put,

@@ -10,7 +10,7 @@ union Slot { .empty, .full(I64) }
 enum Color { .red, .green }
 
 // `nil` can be a choice of any union.
-union Tree { .node(Tree, I64, Tree), nil }
+recursive union Tree { .node(Tree, I64, Tree), nil }
 
 struct Box { .shape:Shape, .rect:I64 }
 

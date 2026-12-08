@@ -111,7 +111,7 @@ matched is known; a name without a dot binds whatever is there, and `_`
 fits anything.
 
 ```tsugi
-union Expr {
+recursive union Expr {
   .num(I64),
   .add(Expr, Expr),
   .mul(Expr, Expr),
@@ -147,7 +147,7 @@ given in order or by name, a field with a default can be left out, and a
 pattern names only the fields it wants.
 
 ```tsugi
-union Node {
+recursive union Node {
   .leaf(value:I64),
   .call(name:Bytes, args:[Node], note:Bytes? = nil),
 }
@@ -176,7 +176,7 @@ One choice of a union may be `nil`, the choice that stands for nothing.
 It is written without a dot, and holds no fields.
 
 ```tsugi
-union List<T> { .cons(T, List<T>), nil }
+recursive union List<T> { .cons(T, List<T>), nil }
 
 let length<T>(l:List<T>):I64 {
   match l {
@@ -203,6 +203,46 @@ let main() {
 The standard `T?` is such a union, `union Option<T> { .some(T), nil }`;
 see [Optional.md](Optional.md). Where no union is wanted, `nil` is the
 one value of the type `Nil`.
+
+## `recursive`
+
+A union that holds a value of its own type is declared
+`recursive union`, as `List` above is: a value of it may go on without
+end. So is one whose values hold their own type further in, through an
+array, a map, a struct or another union.
+
+```tsugi
+recursive union Json {
+  .null,
+  .number(I64),
+  .array([Json]),
+}
+
+let depth(j:Json):I64 {
+  match j {
+    .array(xs) => {
+      var most = 0
+      for x in xs { if depth(x) > most { most = depth(x) } }
+      most + 1
+    },
+    _ => 0,
+  }
+}
+
+let main() {
+  say(depth(.array([.number(1), .array([.null])])))
+}
+```
+
+```text
+2
+```
+
+- A union that loops back to itself with no `recursive` union on the way
+  is an error: `` `Json` holds a value of its own type: declare it
+  `recursive union Json` ``. One `recursive` union anywhere on the loop
+  is enough.
+- Only a union is `recursive`.
 
 ## Generic unions
 

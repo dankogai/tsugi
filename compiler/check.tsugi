@@ -40,6 +40,8 @@ struct AdtInfo {
   .fields:[FieldInfo] = [],
   // An `enum`: two of its values are equal when they are the same choice.
   .isEnum:Bool = false,
+  // Declared `recursive union`.
+  .recursive:Bool = false,
 }
 
 // A trait's function: the trait, and the function's name in it.
@@ -1131,7 +1133,12 @@ let declareTypes(program:ast.Program, var info:Info) {
     if info.adts.has(d.name) {
       ast.fail(d.pos, 'type `' ++ d.name ++ '` is defined twice')
     }
-    info.adts[d.name] = AdtInfo { name: d.name, pos: d.pos, isEnum: d.isEnum }
+    info.adts[d.name] = AdtInfo {
+      name: d.name,
+      pos: d.pos,
+      isEnum: d.isEnum,
+      recursive: d.recursive,
+    }
   }
   for d in program.aliases {
     if let message = unsized(d.short) { ast.fail(d.pos, message) }
@@ -1212,6 +1219,63 @@ let declareTypes(program:ast.Program, var info:Info) {
       info.ctors[full] = ctor
       adt.ctors.push(ctor)
     }
+  }
+  noLoops(program.types, info)
+}
+
+// Refuses a union of `types` that holds a value of its own type, through
+// other types or not, unless one of the unions around the loop is
+// declared `recursive`: a value is made of the values it holds, and only
+// such a union says that it may go on without end.
+let noLoops(types:[ast.TypeDecl], info:Info) {
+  for d in types {
+    if d.isStruct || d.recursive { continue }
+    var seen:[Bytes:Bool] = [:]
+    if loopsBack(d.name, d.name, info, seen) {
+      ast.fail(
+        d.pos,
+        '`' ++ d.short ++ '` holds a value of its own type: declare it ' ++
+          '`recursive union ' ++ d.short ++ '`',
+      )
+    }
+  }
+}
+
+// Whether a value of `name` holds one of `start`, by way of no recursive
+// union and of none of `seen`.
+let loopsBack(name:Bytes, start:Bytes, info:Info, var seen:[Bytes:Bool]):Bool {
+  for next in held(name, info) {
+    if next == start { return true }
+    if seen.has(next) { continue }
+    if let adt = info.adts[next] {
+      if adt.recursive { continue }
+    }
+    seen[next] = true
+    if loopsBack(next, start, info, seen) { return true }
+  }
+  false
+}
+
+// The types that a value of `name` holds values of, as its fields say: a
+// function holds none.
+let held(name:Bytes, info:Info):[Bytes] {
+  var out:[Bytes] = []
+  let adt = ast.sure(info.adts[name])
+  for f in adt.fields { heldIn(f.ty, out) }
+  for c in adt.ctors {
+    for t in c.fields { heldIn(t, out) }
+  }
+  out
+}
+
+let heldIn(t:ast.Type, var out:[Bytes]) {
+  match t {
+    .arrayTy(elem) => heldIn(elem, out),
+    .adtTy(name, args, _) => {
+      if !ast.has(out, name) { out.push(name) }
+      for a in args { heldIn(a, out) }
+    }
+    _ => {}
   }
 }
 

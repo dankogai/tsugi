@@ -9,7 +9,7 @@
 // the program runs, and their own variants when it hands them out. A
 // record or a choice is of a type, `of`, and a choice has a `name`; both
 // are full names: `Point`, `core.Option`, `core.Option.some`.
-union Value {
+recursive union Value {
   .int(I64),
   .float(F64),
   .float32(F32),

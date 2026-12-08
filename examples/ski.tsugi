@@ -8,7 +8,7 @@
 // A term is written as on paper: `S K K a` is S applied to K, then to K,
 // then to a. A lower-case name is something that only stands for itself.
 
-union Term {
+recursive union Term {
   .s,
   .k,
   .i,

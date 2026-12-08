@@ -81,7 +81,7 @@ let qualify(mod:Bytes, name:Bytes):Bytes {
 //   .bytesTy  a sequence of bytes; what a string literal is
 //   .paramTy  a type parameter of the enclosing generic function or type
 //   .metaTy   an inference variable
-union Type {
+recursive union Type {
   .intTy,
   // An integer of another size than Int64: `UInt8`, `Int32` and so on.
   .sizedTy(bits:I64, signed:Bool),
@@ -302,7 +302,7 @@ let typeHead(t:Type):Bytes? {
 // the module written before the name. `std` marks the standard type of that
 // name, which is what the short forms `T?` and `[K:V]` mean whatever else
 // the file declares.
-union TypeExpr {
+recursive union TypeExpr {
   .namedType(
     pos:Pos,
     name:Bytes,
@@ -319,7 +319,7 @@ struct Pattern { .pos:Pos, .node:PatternNode }
 
 // The checker gives a name its `local`, and a constructor its full name,
 // `ctor`, and that of its type, `adt`.
-union PatternNode {
+recursive union PatternNode {
   .wildPat,
   // `mut` for `var name`: a `var` rather than a `let`.
   .bindPat(name:Bytes, local:Bytes = \'\', mut:Bool = false),
@@ -348,7 +348,7 @@ struct Arm { .pat:Pattern, .body:Expr }
 
 struct Stmt { .pos:Pos, .node:StmtNode }
 
-union StmtNode {
+recursive union StmtNode {
   // `mut` for `var` rather than `let`. `local` comes from the checker.
   .letStmt(
     name:Bytes,
@@ -378,7 +378,7 @@ struct Expr {
   .place:I64 = -1,
 }
 
-union Node {
+recursive union Node {
   .intExpr(text:Bytes),
   .boolExpr(value:Bool),
   // The 64 bits of the number, as a decimal integer.
@@ -567,6 +567,8 @@ struct TypeDecl {
   .ctors:[CtorDecl] = [],
   // Declared as an `enum`, whose equality is the one derived for it.
   .isEnum:Bool = false,
+  // Declared `recursive union`: it may hold a value of its own type.
+  .recursive:Bool = false,
 }
 
 // `typealias Name = Type` or `typealias Name<T> = Type`: another name for
@@ -1637,9 +1639,21 @@ struct Parser {
   .statements:I64 = 0,
 }
 
-// `let (a, (b, _)) = value`: the names in the parentheses. One name, or
-// `parts` when it is a tuple of them.
-struct Names { .pos:ast.Pos, .name:Bytes = \'\', .parts:[Names] = [] }
+// `let (a, (b, _)) = value`: the names in the parentheses. One name, or a
+// tuple of them.
+recursive union Names {
+  .one(pos:ast.Pos, name:Bytes),
+  .tuple(pos:ast.Pos, parts:[Names]),
+}
+
+extend Names {
+  let .pos:ast.Pos {
+    match self {
+      .one(pos, _) => pos,
+      .tuple(pos, _) => pos,
+    }
+  }
+}
 
 let isTupleExpr(e:ast.Expr):Bool {
   match e.node {
@@ -2700,8 +2714,12 @@ extend Parser {
   // `union Name { A, B(Type), ... }` is one of its alternatives; and
   // `enum Name { A, B, ... }` is a union whose alternatives hold nothing,
   // which is given the standard traits.
-  var .typeDecl():ast.TypeDecl {
+  // `recursive` before `union` lets the union hold values of its own type.
+  var .typeDecl(recursive:Bool = false):ast.TypeDecl {
     let kind = .tok().text
+    if recursive && kind != \'union\' {
+      ast.fail(.tok().pos, \'only a `union` is declared `recursive`\')
+    }
     let pos = .next().pos
     let name = .declared(\'a type name\').text
     let full = ast.qualify(.modName, name)
@@ -2823,6 +2841,7 @@ extend Parser {
       isStruct: false,
       ctors: ctors,
       isEnum: enumerated,
+      recursive: recursive,
     }
   }
 
@@ -3159,10 +3178,10 @@ extend Parser {
       let pos = .tok().pos
       let parts = .list(\'(\', \')\', .names)
       if parts.count < 2 { ast.fail(pos, \'a tuple has two or more members\') }
-      return Names { pos: pos, parts: parts }
+      return .tuple(pos: pos, parts: parts)
     }
     let t = .expect(.lower, \'a variable name\')
-    Names { pos: t.pos, name: t.text }
+    .one(pos: t.pos, name: t.text)
   }
 
   var .letTuple(
@@ -3172,6 +3191,10 @@ extend Parser {
     mut:Bool,
     var out:[ast.Stmt],
   ) {
+    let parts = match to {
+      .tuple(_, parts) => parts,
+      _ => [],
+    }
     let tmp = \'%t\' ++ .temps.text()
     .temps += 1
     let first = ast.StmtNode.letStmt(
@@ -3179,22 +3202,25 @@ extend Parser {
       ann: ann,
       init: init,
       mut: false,
-      arity: to.parts.count,
+      arity: parts.count,
     )
     out.push(ast.Stmt { pos: to.pos, node: first })
-    for n in 0 ..< to.parts.count {
-      let part = to.parts[n]
+    for n in 0 ..< parts.count {
+      let part = parts[n]
       let from = member(tmp, n, part.pos)
-      if part.parts.count > 0 {
-        .letTuple(part, from, nil, mut, out)
-      } else if part.name != \'_\' {
-        let node:ast.StmtNode = .letStmt(
-          name: part.name,
-          ann: nil,
-          init: from,
-          mut: mut,
-        )
-        out.push(ast.Stmt { pos: part.pos, node: node })
+      match part {
+        .tuple => .letTuple(part, from, nil, mut, out),
+        .one(pos, name) => {
+          if name != \'_\' {
+            let node:ast.StmtNode = .letStmt(
+              name: name,
+              ann: nil,
+              init: from,
+              mut: mut,
+            )
+            out.push(ast.Stmt { pos: pos, node: node })
+          }
+        }
       }
     }
   }
@@ -3882,6 +3908,12 @@ ext)) {
         }
       } else if .isKw(\'struct\') || .isKw(\'union\') || .isKw(\'enum\') {
         .program.types.push(.typeDecl())
+      } else if .tok().kind == .lower && .tok().text == \'recursive\' &&
+        .peek(1).kind == .kw &&
+        (.peek(1).text == \'struct\' || .peek(1).text == \'union\' ||
+          .peek(1).text == \'enum\') {
+        .i += 1
+        .program.types.push(.typeDecl(true))
       } else if .isKw(\'typealias\') {
         .program.aliases.push(.aliasDecl())
       } else if .isKw(\'type\') {
@@ -4060,6 +4092,8 @@ struct AdtInfo {
   .fields:[FieldInfo] = [],
   // An `enum`: two of its values are equal when they are the same choice.
   .isEnum:Bool = false,
+  // Declared `recursive union`.
+  .recursive:Bool = false,
 }
 
 // A trait\'s function: the trait, and the function\'s name in it.
@@ -5162,7 +5196,12 @@ let declareTypes(program:ast.Program, var info:Info) {
     if info.adts.has(d.name) {
       ast.fail(d.pos, \'type `\' ++ d.name ++ \'` is defined twice\')
     }
-    info.adts[d.name] = AdtInfo { name: d.name, pos: d.pos, isEnum: d.isEnum }
+    info.adts[d.name] = AdtInfo {
+      name: d.name,
+      pos: d.pos,
+      isEnum: d.isEnum,
+      recursive: d.recursive,
+    }
   }
   for d in program.aliases {
     if let message = unsized(d.short) { ast.fail(d.pos, message) }
@@ -5245,6 +5284,63 @@ let declareTypes(program:ast.Program, var info:Info) {
       info.ctors[full] = ctor
       adt.ctors.push(ctor)
     }
+  }
+  noLoops(program.types, info)
+}
+
+// Refuses a union of `types` that holds a value of its own type, through
+// other types or not, unless one of the unions around the loop is
+// declared `recursive`: a value is made of the values it holds, and only
+// such a union says that it may go on without end.
+let noLoops(types:[ast.TypeDecl], info:Info) {
+  for d in types {
+    if d.isStruct || d.recursive { continue }
+    var seen:[Bytes:Bool] = [:]
+    if loopsBack(d.name, d.name, info, seen) {
+      ast.fail(
+        d.pos,
+        \'`\' ++ d.short ++ \'` holds a value of its own type: declare it \' ++
+          \'`recursive union \' ++ d.short ++ \'`\',
+      )
+    }
+  }
+}
+
+// Whether a value of `name` holds one of `start`, by way of no recursive
+// union and of none of `seen`.
+let loopsBack(name:Bytes, start:Bytes, info:Info, var seen:[Bytes:Bool]):Bool {
+  for next in held(name, info) {
+    if next == start { return true }
+    if seen.has(next) { continue }
+    if let adt = info.adts[next] {
+      if adt.recursive { continue }
+    }
+    seen[next] = true
+    if loopsBack(next, start, info, seen) { return true }
+  }
+  false
+}
+
+// The types that a value of `name` holds values of, as its fields say: a
+// function holds none.
+let held(name:Bytes, info:Info):[Bytes] {
+  var out:[Bytes] = []
+  let adt = ast.sure(info.adts[name])
+  for f in adt.fields { heldIn(f.ty, out) }
+  for c in adt.ctors {
+    for t in c.fields { heldIn(t, out) }
+  }
+  out
+}
+
+let heldIn(t:ast.Type, var out:[Bytes]) {
+  match t {
+    .arrayTy(elem) => heldIn(elem, out),
+    .adtTy(name, args, _) => {
+      if !ast.has(out, name) { out.push(name) }
+      for a in args { heldIn(a, out) }
+    }
+    _ => {}
   }
 }
 
@@ -11728,7 +11824,7 @@ let valueSource = '''\
 // the program runs, and their own variants when it hands them out. A
 // record or a choice is of a type, `of`, and a choice has a `name`; both
 // are full names: `Point`, `core.Option`, `core.Option.some`.
-union Value {
+recursive union Value {
   .int(I64),
   .float(F64),
   .float32(F32),

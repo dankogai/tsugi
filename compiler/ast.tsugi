@@ -75,7 +75,7 @@ let qualify(mod:Bytes, name:Bytes):Bytes {
 //   .bytesTy  a sequence of bytes; what a string literal is
 //   .paramTy  a type parameter of the enclosing generic function or type
 //   .metaTy   an inference variable
-union Type {
+recursive union Type {
   .intTy,
   // An integer of another size than Int64: `UInt8`, `Int32` and so on.
   .sizedTy(bits:I64, signed:Bool),
@@ -292,7 +292,7 @@ let typeHead(t:Type):Bytes? {
 // the module written before the name. `std` marks the standard type of that
 // name, which is what the short forms `T?` and `[K:V]` mean whatever else
 // the file declares.
-union TypeExpr {
+recursive union TypeExpr {
   .namedType(
     pos:Pos,
     name:Bytes,
@@ -309,7 +309,7 @@ struct Pattern { .pos:Pos, .node:PatternNode }
 
 // The checker gives a name its `local`, and a constructor its full name,
 // `ctor`, and that of its type, `adt`.
-union PatternNode {
+recursive union PatternNode {
   .wildPat,
   // `mut` for `var name`: a `var` rather than a `let`.
   .bindPat(name:Bytes, local:Bytes = '', mut:Bool = false),
@@ -338,7 +338,7 @@ struct Arm { .pat:Pattern, .body:Expr }
 
 struct Stmt { .pos:Pos, .node:StmtNode }
 
-union StmtNode {
+recursive union StmtNode {
   // `mut` for `var` rather than `let`. `local` comes from the checker.
   .letStmt(
     name:Bytes,
@@ -368,7 +368,7 @@ struct Expr {
   .place:I64 = -1,
 }
 
-union Node {
+recursive union Node {
   .intExpr(text:Bytes),
   .boolExpr(value:Bool),
   // The 64 bits of the number, as a decimal integer.
@@ -557,6 +557,8 @@ struct TypeDecl {
   .ctors:[CtorDecl] = [],
   // Declared as an `enum`, whose equality is the one derived for it.
   .isEnum:Bool = false,
+  // Declared `recursive union`: it may hold a value of its own type.
+  .recursive:Bool = false,
 }
 
 // `typealias Name = Type` or `typealias Name<T> = Type`: another name for

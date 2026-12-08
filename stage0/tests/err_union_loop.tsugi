@@ -1,0 +1,2 @@
+union L { .end, .cons(I64, L) }
+let main() { }

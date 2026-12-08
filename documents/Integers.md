@@ -175,6 +175,7 @@ let main() {
   say(255.text(radix: 16))
   say(255.text(radix: 36, sign: true))
   say(255.text(radix: 2, prefix: true))
+  say(42.text(sign: true))
   say(U8(42).hex)
 }
 ```
@@ -188,13 +189,14 @@ let main() {
 ff
 +73
 0b11111111
++42
 0x2a
 ```
 
 `n.text(radix: r, sign: s, prefix: p)` writes `n` in base `r`, from 2 to
-36, with the digits past 9 in lower case; `n.text()` is `n.text(radix:
-10)`. `sign:` and `prefix:` can be left out, and are `false` unless they
-are given:
+36, with the digits past 9 in lower case. Each argument can be left
+out, and they come in any order: `radix:` is 10 unless it is given, and
+the others `false`. `42.text(sign: true)` is `+42`.
 
 - `sign: true` puts a `+` before a positive number. Zero has no sign,
   and a negative number always has its `-`.

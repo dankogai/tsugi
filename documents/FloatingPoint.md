@@ -536,8 +536,8 @@ the digits are the bits.
 
 `x.hex` is short for `x.text(radix: 16, sign: true, prefix: true,
 expsign: true)`, and `x.text()` with no arguments is the decimal form.
-With arguments, `radix:` comes first; each of the others can be left
-out, and is `false` unless it is given:
+Each argument can be left out: `radix:` is 10 unless it is given, and
+the others `false`. They come in any order:
 
 | Argument         | Does                                                   |
 | ---------------- | ------------------------------------------------------ |
@@ -550,7 +550,7 @@ out, and is `false` unless it is given:
 let main() {
   let x = 42.195
   say(x.text())
-  say(x.text(radix: 10, sign: true))
+  say(x.text(sign: true))
   say(x.hex)
   say(x.text(radix: 16))
   say(x.text(radix: 16, prefix: true))

@@ -34,6 +34,14 @@ let main() {
   say(U64::max.hex)
   say(U64::max.text(radix: 36))
   say(U64(5).text(radix: 2, sign: true))
+  // Without `radix:`, it is 10; the arguments come in any order.
+  say(42.text(sign: true))
+  say(42.text(prefix: true))
+  say(0.text(sign: true))
+  say(42.text(prefix: true, radix: 16))
+  say(42.text(sign: true, radix: 2, prefix: true))
+  say(U8(7).text(sign: true))
+  say(I16(-7).text(prefix: true, radix: 8, sign: true))
 
   // Floats.
   say(42.195.text())
@@ -54,6 +62,11 @@ let main() {
   say(F32(0.1).hex)
   say(F32(0.1).text())
   say(F32(-2.5).text(radix: 16, sign: true))
+  say(42.195.text(sign: true))
+  say(42.195.text(expsign: true, radix: 16))
+  say(42.195.text(prefix: true, radix: 16, sign: true))
+  say(F32(0.5).text(sign: true))
+  say((-0.5).text(expsign: true))
 
   // text() is a String, and toString() the same.
   let p = Point(1, -2)

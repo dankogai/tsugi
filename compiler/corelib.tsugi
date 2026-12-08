@@ -119,6 +119,15 @@ extend Int64 {
     numberText(self < 0, self == 0, digitsBelow(m, radix), radix, sign, prefix)
   }
 
+  // `n.text(sign: s)` and `n.text(prefix: p)`, the arguments in any
+  // order: `radix` is 10 when it is not given.
+  let .textSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):String {
+    .textRadix(radix, sign: sign, prefix: prefix)
+  }
+  let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):String {
+    .textRadix(radix, sign: sign, prefix: prefix)
+  }
+
   // `-0x2a`, `0x0` and `+0x2a`: the sign but for zero, and the base.
   let .hex:String { .textRadix(16, sign: true, prefix: true) }
   let .oct:String { .textRadix(8, sign: true, prefix: true) }
@@ -440,6 +449,33 @@ extend Float64 {
     floatText(self, 17, radix, sign, prefix, expsign)
   }
 
+  // `x.text(sign: s)`, `x.text(prefix: p)` and `x.text(expsign: e)`,
+  // the arguments in any order: `radix` is 10 when it is not given.
+  let .textSign(
+    sign:Bool,
+    radix:I64 = 10,
+    prefix:Bool = false,
+    expsign:Bool = false,
+  ):String {
+    .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
+  }
+  let .textPrefix(
+    prefix:Bool,
+    radix:I64 = 10,
+    sign:Bool = false,
+    expsign:Bool = false,
+  ):String {
+    .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
+  }
+  let .textExpsign(
+    expsign:Bool,
+    radix:I64 = 10,
+    sign:Bool = false,
+    prefix:Bool = false,
+  ):String {
+    .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
+  }
+
   // The hex float, `+0x1.8p+1`: nothing rounded, the digits the bits.
   let .hex:String { .textRadix(16, sign: true, prefix: true, expsign: true) }
 
@@ -482,6 +518,30 @@ extend Float32 {
     expsign:Bool = false,
   ):String {
     floatText(F64(self), 9, radix, sign, prefix, expsign)
+  }
+  let .textSign(
+    sign:Bool,
+    radix:I64 = 10,
+    prefix:Bool = false,
+    expsign:Bool = false,
+  ):String {
+    .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
+  }
+  let .textPrefix(
+    prefix:Bool,
+    radix:I64 = 10,
+    sign:Bool = false,
+    expsign:Bool = false,
+  ):String {
+    .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
+  }
+  let .textExpsign(
+    expsign:Bool,
+    radix:I64 = 10,
+    sign:Bool = false,
+    prefix:Bool = false,
+  ):String {
+    .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
   }
   let .hex:String { .textRadix(16, sign: true, prefix: true, expsign: true) }
   let .bits():I64 { floatBits32(self) }
@@ -2010,6 +2070,12 @@ extend U8 {
   let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):String {
     U64(self).textRadix(radix, sign: sign, prefix: prefix)
   }
+  let .textSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):String {
+    .textRadix(radix, sign: sign, prefix: prefix)
+  }
+  let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):String {
+    .textRadix(radix, sign: sign, prefix: prefix)
+  }
   let .hex:String { .textRadix(16, prefix: true) }
   let .oct:String { .textRadix(8, prefix: true) }
   let .bin:String { .textRadix(2, prefix: true) }
@@ -2018,6 +2084,12 @@ extend U16:Printable { let .text():String { I64(self).text() } }
 extend U16 {
   let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):String {
     U64(self).textRadix(radix, sign: sign, prefix: prefix)
+  }
+  let .textSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):String {
+    .textRadix(radix, sign: sign, prefix: prefix)
+  }
+  let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):String {
+    .textRadix(radix, sign: sign, prefix: prefix)
   }
   let .hex:String { .textRadix(16, prefix: true) }
   let .oct:String { .textRadix(8, prefix: true) }
@@ -2028,6 +2100,12 @@ extend U32 {
   let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):String {
     U64(self).textRadix(radix, sign: sign, prefix: prefix)
   }
+  let .textSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):String {
+    .textRadix(radix, sign: sign, prefix: prefix)
+  }
+  let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):String {
+    .textRadix(radix, sign: sign, prefix: prefix)
+  }
   let .hex:String { .textRadix(16, prefix: true) }
   let .oct:String { .textRadix(8, prefix: true) }
   let .bin:String { .textRadix(2, prefix: true) }
@@ -2036,6 +2114,12 @@ extend I8:Printable { let .text():String { I64(self).text() } }
 extend I8 {
   let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):String {
     I64(self).textRadix(radix, sign: sign, prefix: prefix)
+  }
+  let .textSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):String {
+    .textRadix(radix, sign: sign, prefix: prefix)
+  }
+  let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):String {
+    .textRadix(radix, sign: sign, prefix: prefix)
   }
   let .hex:String { .textRadix(16, sign: true, prefix: true) }
   let .oct:String { .textRadix(8, sign: true, prefix: true) }
@@ -2046,6 +2130,12 @@ extend I16 {
   let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):String {
     I64(self).textRadix(radix, sign: sign, prefix: prefix)
   }
+  let .textSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):String {
+    .textRadix(radix, sign: sign, prefix: prefix)
+  }
+  let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):String {
+    .textRadix(radix, sign: sign, prefix: prefix)
+  }
   let .hex:String { .textRadix(16, sign: true, prefix: true) }
   let .oct:String { .textRadix(8, sign: true, prefix: true) }
   let .bin:String { .textRadix(2, sign: true, prefix: true) }
@@ -2054,6 +2144,12 @@ extend I32:Printable { let .text():String { I64(self).text() } }
 extend I32 {
   let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):String {
     I64(self).textRadix(radix, sign: sign, prefix: prefix)
+  }
+  let .textSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):String {
+    .textRadix(radix, sign: sign, prefix: prefix)
+  }
+  let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):String {
+    .textRadix(radix, sign: sign, prefix: prefix)
   }
   let .hex:String { .textRadix(16, sign: true, prefix: true) }
   let .oct:String { .textRadix(8, sign: true, prefix: true) }
@@ -2067,6 +2163,12 @@ extend U64 {
   let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):String {
     let zero = self == U64(0)
     numberText(false, zero, digitsAbove(self, radix), radix, sign, prefix)
+  }
+  let .textSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):String {
+    .textRadix(radix, sign: sign, prefix: prefix)
+  }
+  let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):String {
+    .textRadix(radix, sign: sign, prefix: prefix)
   }
   let .hex:String { .textRadix(16, prefix: true) }
   let .oct:String { .textRadix(8, prefix: true) }

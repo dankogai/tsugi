@@ -1,0 +1,24 @@
+ same
+plain ASCII ~ same
+tab\tline\ncr\rnul\0end same
+back\\slash \'single\' \"double\" same
+\u{0001}\u{001f}\u{007f} same
+caf\u{00e9} \u{6b21} \u{01f600} same
+`$ stay same
+é次😀A`$
+nil
+nil
+nil
+nil
+nil
+nil
+nil
+nil
+nil
+a%20b%26c%3Dd%2Fe%3Ff%23g!*'()~-_.%20caf%C3%A9
+true
+some(次😀+x)
+nil
+nil
+nil
+nil

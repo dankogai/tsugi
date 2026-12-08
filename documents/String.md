@@ -605,6 +605,53 @@ true
   by `deno task unicode`; a program carries only those it uses. The
   names take the most room, some 330 KB.
 
+## Escaping, and URIs
+
+```tsugi
+let main() {
+  let s = "tab\t\"quoted\" café 😀"
+  say(s.escape())
+  say(s.escape().unescape() == .some(s))
+  say("\\u{6B21}\\u{1F600}".unescape())
+  say("\\q".unescape())
+  say("café & 次".encodeURIComponent())
+  say("caf%C3%A9%20%26".decodeURIComponent())
+  say("%E6%AC".decodeURIComponent())
+}
+```
+
+```text
+tab\t\"quoted\" caf\u{00e9} \u{01f600}
+true
+some(次😀)
+nil
+caf%C3%A9%20%26%20%E6%AC%A1
+some(café &)
+nil
+```
+
+- `s.escape()` is `s` as a [literal](literals.md#strings) writes it,
+  without the quotes, in printable ASCII alone. `\n`, `\t`, `\r`, `\0`,
+  `\\`, `\'` and `\"` stand for what they escape. Any other control
+  character, and each code point past U+007E, is `\u{XXXX}` in four
+  lower-case hex digits, or `\u{XXXXXX}` in six past U+FFFF. A `` ` ``
+  and a `$` are left as they are, so what it gives is ready for `"..."`
+  but not for a template.
+- `s.unescape()` is the String that a literal with `s` between its quotes
+  would be, as a `String?`: each escape a literal has is what it stands
+  for, `` \` ``, `\$` and `\u{H}` of one to six hex digits in either case
+  among them, and everything else is itself. A `\` that begins no escape,
+  a `\u{...}` that is a surrogate or past U+10FFFF, and a `\` at the end
+  give `nil`. `s.escape().unescape()` is always `s`.
+- `s.encodeURIComponent()` and `s.decodeURIComponent()` are
+  JavaScript's: the first keeps the letters, the digits and `-_.!~*'()`,
+  and writes every other byte of the UTF-8 as `%` and two hex digits in
+  upper case; the second reads each `%` and two hex digits, in either
+  case, as a byte, and gives `nil` where a `%` lacks its digits or the
+  bytes are not UTF-8. `+` is itself both ways.
+  [`Bytes`](Bytes.md#percent-encoding) has `toPercent()`, which encodes
+  `!*'()` too.
+
 ## What a String does not have
 
 - A way of keeping where a character is, so that going back there is

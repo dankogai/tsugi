@@ -1,0 +1,6 @@
+tab\tline\n\"quoted\" \'single\' back\\slash \u{0001}\u{007f} caf\u{00e9} \u{6b21} \u{01f600}
+true
+true
+some(é😀`$)
+%F0%9F%98%80%20%2F%3F
+some(😀 /?)

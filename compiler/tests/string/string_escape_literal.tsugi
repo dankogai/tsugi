@@ -1,0 +1,10 @@
+// What `escape()` writes, between quotes, is the String it was given.
+let main() {
+  let s = "tab\tline\n\"quoted\" 'single' back\\slash \u{1}\u{7f} café 次 😀"
+  say(s.escape())
+  say(s.escape() == "tab\\tline\\n\\\"quoted\\\" \\'single\\' back\\\\slash \\u{0001}\\u{007f} caf\\u{00e9} \\u{6b21} \\u{01f600}")
+  say(s.escape().unescape() == .some(s))
+  say("\\u{E9}\\u{1F600}\\`\\$".unescape())
+  say("😀 /?".encodeURIComponent())
+  say("%F0%9F%98%80%20%2F%3F".decodeURIComponent())
+}

@@ -1,0 +1,30 @@
+// `escape()` writes a String as a literal would, and `unescape()` reads it
+// back. stage0 has no String literals: these are made of Bytes.
+let show(s:String) {
+  let e = s.escape()
+  let back = e.unescape() ?? String('nil')
+  say(e.bytes ++ ' ' ++ (if back == s { 'same' } else { 'DIFFERENT' }))
+}
+
+let main() {
+  show(String(''))
+  show(String('plain ASCII ~'))
+  show(String('tab\tline\ncr\rnul\0end'))
+  show(String('back\\slash \'single\' "double"'))
+  show(String('\x01\x1f\x7f'))
+  show(String('caf\xc3\xa9 \xe6\xac\xa1 \xf0\x9f\x98\x80'))
+  show(String('`$ stay'))
+  let lit = String('\\u{e9}\\u{6B21}\\u{01f600}\\u{41}\\`\\$')
+  say((lit.unescape() ?? String('nil')).bytes)
+  for bad in ['\\', '\\x41', '\\q', '\\u', '\\u{}', '\\u{1234567}', '\\u{d800}', '\\u{110000}', '\\u{12'] {
+    say(String(bad).unescape())
+  }
+  // A component of a URI, as JavaScript encodes and decodes it.
+  let uri = String('a b&c=d/e?f#g!*\'()~-_. caf\xc3\xa9')
+  say(uri.encodeURIComponent())
+  say(uri.encodeURIComponent().decodeURIComponent() == .some(uri))
+  say(String('%E6%AC%A1%f0%9f%98%80+x').decodeURIComponent())
+  for bad in ['%', '%e6%ac', '%zz', '%ff'] {
+    say(String(bad).decodeURIComponent())
+  }
+}

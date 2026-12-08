@@ -1484,6 +1484,10 @@ where `"` and a backtick are errors:
 | `s.isEmpty`                      | `Bool`       | whether it has none                             |
 | `s.codepoints`                   | `CodePoints` | a `Sequence<U32>` of its code points, with a `count`, and `bytes`, a copy of its UTF-8 |
 | `s.bytes`                        | `Bytes`      | a copy of its UTF-8                             |
+| `s.escape()`                     | `String`     | `s` as a literal writes it, in printable ASCII: `\n` `\t` `\r` `\0` `\\` `\'` `\"`, and `\u{XXXX}` or `\u{XXXXXX}` in lower-case hex for other control characters and code points past U+007E |
+| `s.unescape()`                   | `String?`    | the String a literal with `s` between its quotes is; `nil` for a `\` that begins no escape |
+| `s.encodeURIComponent()`         | `String`     | as JavaScript's: letters, digits and `-_.!~*'()` as they are, other bytes of the UTF-8 `%` and two upper-case hex digits |
+| `s.decodeURIComponent()`         | `String?`    | as JavaScript's: each `%` and two hex digits the byte they are; `nil` if a `%` lacks them or the bytes are not UTF-8 |
 | `s.concat(t)`, `s ++ t`          | `String`     | `s` and then `t`                                |
 | `s[n]`                           | `Character`  | the character at place `n`, an `Int64`; traps unless `0 <= n < s.count` |
 | `s[r]`                           | `String`     | with `r` a `Range<Int64>`, the characters at its places; traps unless `0 <= a <= b <= s.count` for `a ..< b`. `s[a...]`, `s[...b]` and `s[..<b]` are as for an array |

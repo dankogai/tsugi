@@ -10,6 +10,7 @@ page for each type says what can be done with the value.
 | Bool     | `true` `false`                 | [`Bool`](Bool.md)                           |
 | nil      | `nil`                          | [`T?`, or `Nil`](Optional.md#nil)           |
 | text     | `'text'`                       | [`Bytes`](Bytes.md)                         |
+| String   | `"text"` `"""text"""` `` `n is ${n}` `` | [`String`](String.md)          |
 | array    | `[1, 2, 3]` `[]`               | [`[T]`](Array.md)                           |
 | map      | `['a': 1, 'b': 2]` `[:]`       | [`[K:V]`](Map.md)                          |
 | tuple    | `(1, 'one')` `(x: 1, y: 2)`    | [`(A, B)`](Tuple.md)                        |
@@ -110,6 +111,63 @@ with `++`. [Bytes.md](Bytes.md#escapes) has the rules.
 | `\'`   | a single quote      |
 | `\"`   | a double quote      |
 | `\xNN` | the byte `NN`, hex  |
+
+## Strings and Unicode
+
+```tsugi
+let main() {
+  say("café, 次, 😀")
+  say("caf\u{e9}, \u{6B21}, \u{1F600}")
+  say("café".bytes.count)
+  let n = 3
+  say(`n is ${n}, \`quoted\`, \$5`)
+  say("tab\t次\n".escape())
+}
+```
+
+```text
+café, 次, 😀
+café, 次, 😀
+5
+n is 3, `quoted`, $5
+tab\t\u{6b21}\n
+```
+
+Text in double quotes is a [`String`](String.md): Unicode text, held as
+its UTF-8. Anything that is UTF-8 stands for itself between the quotes,
+`"é"`, `"次"` and `"😀"` among them; a control character, `\` and the
+quote that would end the literal are written as escapes. `"""` begins
+one of several lines, and backticks a template, a String with the text of
+values in it, `` `n is ${n}` ``.
+
+| Escape          | Code point                                      |
+| --------------- | ----------------------------------------------- |
+| `\n`            | 10, line feed                                   |
+| `\t`            | 9, tab                                          |
+| `\r`            | 13, carriage return                             |
+| `\0`            | 0                                               |
+| `\\`            | a backslash                                     |
+| `\'`            | a single quote                                  |
+| `\"`            | a double quote                                  |
+| `` \` ``        | a backtick                                      |
+| `\$`            | a dollar sign                                   |
+| `\u{H}`         | the code point `H`, one to six hex digits       |
+
+- `\u{...}` takes one to six hex digits, in either case: `\u{e9}`,
+  `\u{00E9}` and `\u{0000e9}` are all `é`. A surrogate, `\u{D800}` to
+  `\u{DFFF}`, and anything past `\u{10FFFF}` are errors: a String holds
+  only code points that UTF-8 can.
+- There is no `\x` in a String: a byte alone is not text. `"\xe9"` is an
+  error that points to `"\u{e9}"`.
+- A control character is always an escape, but a line end in `"""` and
+  in a template.
+- `` \` `` and `\$` are needed only in a template, and mean the same
+  everywhere.
+- `s.escape()` writes a String the way a literal does, with `\u{...}` for
+  each code point past U+007E, and `s.unescape()` reads it back: see
+  [String.md](String.md#escaping-and-uris).
+- stage0 has no String literals: they are read by the compiler written in
+  tsugi alone. See [String.md](String.md#stage0).
 
 ## Regular expressions
 

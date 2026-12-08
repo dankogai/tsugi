@@ -300,6 +300,34 @@ nil
   gives `nil`: an odd number of digits, a character that is not a hex
   digit, white space among them, and a `0x` in front.
 
+## Percent-encoding
+
+```tsugi
+let main() {
+  say('a b&c=d/e'.toPercent())
+  say('100%'.toPercent())
+  say(Bytes(percent: 'a%20b%2fc'))
+  say(Bytes::fromPercent('plain+text'))
+  say(Bytes(percent: '100%'))
+}
+```
+
+```text
+a%20b%26c%3Dd%2Fe
+100%25
+some(a b/c)
+some(plain+text)
+nil
+```
+
+- `bs.toPercent()` is `bs` as a URL may hold it: the letters, the digits,
+  `-`, `.`, `_` and `~` stay as they are, and every other byte, `/` and a
+  space among them, is `%` and its two hex digits in upper case.
+- `Bytes(percent: s)`, the same as `Bytes::fromPercent(s)`, is the Bytes
+  that `s` encodes, as a `Bytes?`: each `%` and the two hex digits after
+  it, in either case, is the byte they are, and every other byte is
+  itself, `+` too. A `%` without two hex digits after it gives `nil`.
+
 ## Comparing
 
 ```tsugi

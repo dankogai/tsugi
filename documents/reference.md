@@ -1680,6 +1680,8 @@ knows about UTF-8 or about upper and lower case.
 | `Bytes(base64: s)` `Bytes::fromBase64(s)` | `Bytes?` | the Bytes that `s` is the base64 of, in either alphabet, padded or not; `nil` if it is not base64 |
 | `s.toHex(uppercase: u)` | `Bytes` | `s` in hex, two digits to a byte, in upper case if `u`; `false` if left out |
 | `Bytes(hex: s)` `Bytes::fromHex(s)` | `Bytes?` | the Bytes that `s` is the hex of, its digits in either case; `nil` if it is not an even number of hex digits |
+| `s.toPercent()` | `Bytes` | `s` percent-encoded: letters, digits, `-`, `.`, `_` and `~` as they are, every other byte `%` and two hex digits in upper case |
+| `Bytes(percent: s)` `Bytes::fromPercent(s)` | `Bytes?` | the Bytes that `s` percent-encodes, each `%` and two hex digits the byte they are; `nil` if a `%` lacks its two digits |
 | `s.reversed()` `s.sorted(by: f)` | `Bytes` | the bytes the last first, or in the order `f` says |
 | `s.reverse()` `s.sort(by: f)` |          | the same, changing `s` in place                             |
 | `Int64::parse(s)`       | `I64?`  | the integer that `s` is; a function of `Int64`, not `Bytes` |

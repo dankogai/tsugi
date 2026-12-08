@@ -3296,6 +3296,60 @@ extend Bytes {
     }
     bytes(out)
   }
+
+  // The bytes that `percent` is the percent-encoding of: each `%` and the
+  // two hex digits after it, in upper or lower case, is the byte they
+  // are, and every other byte is itself. nil if a `%` is not followed by
+  // two hex digits. `Bytes(percent: s)` is the same.
+  let ::fromPercent(percent:Bytes):Bytes? {
+    var out:[Byte] = []
+    var i = 0
+    while i < percent.count {
+      let b = percent[i]
+      if b != Byte(37) {
+        out.push(b)
+        i = i + 1
+      } else {
+        if i + 2 >= percent.count { return nil }
+        let high = hexValue(I64(percent[i + 1]))
+        let low = hexValue(I64(percent[i + 2]))
+        if high < 0 || low < 0 { return nil }
+        out.push(Byte(high * 16 + low))
+        i = i + 3
+      }
+    }
+    .some(bytes(out))
+  }
+
+  // The bytes percent-encoded, as in a URL: the letters, the digits, `-`,
+  // `.`, `_` and `~` are themselves, and every other byte is `%` and two
+  // hex digits in upper case.
+  let .toPercent():Bytes {
+    let digits = '0123456789ABCDEF'
+    var out:[Byte] = []
+    var i = 0
+    while i < self.count {
+      let b = self[i]
+      if unreserved(b) {
+        out.push(b)
+      } else {
+        let n = I64(b)
+        out.push(Byte(37))
+        out.push(digits[n >> 4])
+        out.push(digits[n & 15])
+      }
+      i = i + 1
+    }
+    bytes(out)
+  }
+}
+
+// Whether a URL holds `b` as it is: a letter, a digit, `-`, `.`, `_` or
+// `~`.
+let unreserved(b:Byte):Bool {
+  let c = I64(b)
+  (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) ||
+    c == 45 || c == 46 || c == 95 || c == 126
 }
 
 // The digits of base64, the standard ones and the URL-safe ones.

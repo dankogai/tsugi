@@ -1,0 +1,17 @@
+// Bytes percent-encoded, as in a URL, and back.
+let main() {
+  say(''.toPercent())
+  say('a b&c=d/e?f#g'.toPercent())
+  say('AZaz09-._~'.toPercent())
+  say('100%'.toPercent())
+  let all = bytes(array(256, { i in Byte(i) }))
+  say(all.toPercent())
+  say(Bytes(percent: all.toPercent()) == .some(all))
+  say(Bytes(percent: 'a%20b%2fc%2Fd') ?? 'nil')
+  say(Bytes::fromPercent('plain+text') ?? 'nil')
+  say(Bytes(percent: '') == .some(''))
+  // Not percent-encoded: a `%` without two hex digits after it.
+  for bad in ['%', '%2', 'a%', 'a%g0', '%%20', '100%'] {
+    say(Bytes(percent: bad))
+  }
+}

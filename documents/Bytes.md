@@ -306,6 +306,7 @@ nil
 let main() {
   say('a b&c=d/e'.toPercent())
   say('100%'.toPercent())
+  say('/my docs/a b.txt'.toPercent(keep: '/'))
   say(Bytes(percent: 'a%20b%2fc'))
   say(Bytes::fromPercent('plain+text'))
   say(Bytes(percent: '100%'))
@@ -315,6 +316,7 @@ let main() {
 ```text
 a%20b%26c%3Dd%2Fe
 100%25
+/my%20docs/a%20b.txt
 some(a b/c)
 some(plain+text)
 nil
@@ -323,6 +325,8 @@ nil
 - `bs.toPercent()` is `bs` as a URL may hold it: the letters, the digits,
   `-`, `.`, `_` and `~` stay as they are, and every other byte, `/` and a
   space among them, is `%` and its two hex digits in upper case.
+  `bs.toPercent(keep: k)` leaves each byte of `k` as it is too: `'/'` for
+  a path, whose slashes separate its parts.
 - `Bytes(percent: s)`, the same as `Bytes::fromPercent(s)`, is the Bytes
   that `s` encodes, as a `Bytes?`: each `%` and the two hex digits after
   it, in either case, is the byte they are, and every other byte is

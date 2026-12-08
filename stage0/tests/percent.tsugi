@@ -4,6 +4,10 @@ let main() {
   say('a b&c=d/e?f#g'.toPercent())
   say('AZaz09-._~'.toPercent())
   say('100%'.toPercent())
+  // `keep` leaves its bytes as they are: `/` for a path.
+  say('/a b/c d.txt'.toPercent(keep: '/'))
+  say('k=v&x=1 2'.toPercent(keep: '=&'))
+  say(Bytes(percent: '/a b/c'.toPercent(keep: '/')) ?? 'nil')
   let all = bytes(array(256, { i in Byte(i) }))
   say(all.toPercent())
   say(Bytes(percent: all.toPercent()) == .some(all))

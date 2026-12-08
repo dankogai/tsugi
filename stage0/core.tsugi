@@ -3322,22 +3322,27 @@ extend Bytes {
   }
 
   // The bytes percent-encoded, as in a URL: the letters, the digits, `-`,
-  // `.`, `_` and `~` are themselves, and every other byte is `%` and two
-  // hex digits in upper case.
-  let .toPercent():Bytes { percentEncoded(self, false) }
+  // `.`, `_` and `~` are themselves, and so is each byte of `keep`, `'/'`
+  // for a path; every other byte is `%` and two hex digits in upper case.
+  let .toPercent(keep:Bytes = ''):Bytes { percentEncoded(self, keep) }
 }
 
-// `s` percent-encoded: each byte that is not `unreserved`, nor one of
-// `!*'()` if `marks`, is `%` and two hex digits in upper case.
-let percentEncoded(s:Bytes, marks:Bool):Bytes {
+// `s` percent-encoded: each byte that is not `unreserved`, nor in `keep`,
+// is `%` and two hex digits in upper case.
+let percentEncoded(s:Bytes, keep:Bytes):Bytes {
   let digits = '0123456789ABCDEF'
   var out:[Byte] = []
   var i = 0
   while i < s.count {
     let b = s[i]
     let c = I64(b)
-    let mark = c == 33 || c == 42 || c == 39 || c == 40 || c == 41
-    if unreserved(b) || (marks && mark) {
+    var kept = unreserved(b)
+    var k = 0
+    while !kept && k < keep.count {
+      kept = keep[k] == b
+      k += 1
+    }
+    if kept {
       out.push(b)
     } else {
       out.push(Byte(37))
@@ -4896,7 +4901,7 @@ extend String {
   // `-_.!~*'()` as they are, and every other byte of its UTF-8 as `%` and
   // two hex digits in upper case.
   let .encodeURIComponent():String {
-    String { _bytes: percentEncoded(._bytes, true) }
+    String { _bytes: percentEncoded(._bytes, '!*\'()') }
   }
 
   // The String that a component of a URI encodes, as JavaScript's

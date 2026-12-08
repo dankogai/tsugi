@@ -9394,6 +9394,17 @@ e) {
             \'a String is not changed: `s[n]` cannot be assigned to\',
           )
         }
+        match ast.prune(.infer(var base)) {
+          .bytesTy => {
+            ast.fail(
+              target.pos,
+              \'Bytes are not changed: `b[n]` cannot be assigned to; build a \'\
+ ++
+                \'`[Byte]` and make Bytes of it with `bytes(xs)`\',
+            )
+          }
+          _ => {}
+        }
         let t = .container(var base, \'indexed value\', nil)
         .changed(base, \'whose elements cannot be assigned to\')
         match t {
@@ -11642,13 +11653,6 @@ extend Machine {
             let n = intOf(given[1])
             if n < 0 || n >= xs.count { raise(\'index out of range\') }
             xs[n] = v
-          }
-          .bytes(var b) => {
-            let n = intOf(given[1])
-            if n < 0 || n >= b.count { raise(\'index out of range\') }
-            let x = intOf(v)
-            if x < 0 || x > 255 { raise(notByte(x)) }
-            b[n] = Byte(x)
           }
           _ => {
             .todo.push(Task.toUnit)

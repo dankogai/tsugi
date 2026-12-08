@@ -1,0 +1,1 @@
+err_bytes_set.tsugi:3:3: error: Bytes are not changed: `b[n]` cannot be assigned to; build a `[Byte]` and make Bytes of it with `bytes(xs)`

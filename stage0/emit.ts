@@ -402,23 +402,14 @@ export function emit(program: Program, info: Info): string {
     const passed = t.k === "array" ? valType(t.elem) : "i64";
     const lines: string[] = [];
     if (op === "set") {
+      // Only an Array: Bytes are not changed.
       lines.push(
         "(func " + name + " (param $a " + ref + ") (param $i i64) (param $v " +
           passed + ")",
         "(if (i64.ge_u (local.get $i) (i64.extend_i32_u " + size(a) +
           ")) (then (unreachable)))",
-      );
-      if (t.k === "bytes") {
-        lines.push(
-          "(if (i64.gt_u (local.get $v) (i64.const 255)) (then (unreachable)))",
-        );
-      }
-      lines.push(
         "(array.set " + d + " " + data(a) + " (i32.wrap_i64 (local.get $i)) " +
-          (t.k === "bytes"
-            ? "(i32.wrap_i64 (local.get $v))"
-            : "(local.get $v)") +
-          "))",
+          "(local.get $v)))",
       );
     } else if (op === "get") {
       const elem = at(a, "(i32.wrap_i64 (local.get $i))");

@@ -5191,6 +5191,16 @@ extend Checker {
             'a String is not changed: `s[n]` cannot be assigned to',
           )
         }
+        match ast.prune(.infer(var base)) {
+          .bytesTy => {
+            ast.fail(
+              target.pos,
+              'Bytes are not changed: `b[n]` cannot be assigned to; build a ' ++
+                '`[Byte]` and make Bytes of it with `bytes(xs)`',
+            )
+          }
+          _ => {}
+        }
         let t = .container(var base, 'indexed value', nil)
         .changed(base, 'whose elements cannot be assigned to')
         match t {

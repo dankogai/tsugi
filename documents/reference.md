@@ -965,6 +965,8 @@ let main() {
   `xs[i] = v`, or to a field, `p.x = v`, `push` and `pop`, and calling a
   function declared `var .name`, such as `xs.sort(by: f)`. Each is an
   error through a `let`.
+- `Bytes` and a `String` are not changed at all: `b[i] = v` is an error.
+  A `var` of either is given a new value instead, `b ++= c`.
 - What decides is the variable the target begins with: `a.b[i].c = v`
   needs `a` to be a `var`, whatever `a.b` is. What a call returns is no
   variable's, and can be changed: `make().push(v)`.
@@ -1392,7 +1394,7 @@ have functions of their own:
 | Function                | Of                 | Result      | Is                                         |
 | ----------------------- | ------------------ | ----------- | ------------------------------------------ |
 | `s.reversed()` `s.sorted(by: f)` | `Bytes`, `String` | the same type | as for any sequence; a String by characters |
-| `s.reverse()` `s.sort(by: f)` | `[T]`, `Bytes`, `String` |  | the same as `reversed` and `sorted`, in place |
+| `s.reverse()` `s.sort(by: f)` | `[T]`, `String` |  | the same as `reversed` and `sorted`, in place |
 | `s.splitted(separator: sep)` | `Bytes`, `String` | `[Bytes]`, `[String]` | the pieces between each `sep`, one more than there are separators |
 | `xs.splitted(separator: x)` | `[T]`, `T:Equatable` | `[[T]]` | the pieces between each element equal to `x` |
 | `parts.joined(separator: sep)` | `[T]`, `T:Joinable` | `T` | `parts` one after another, `sep` between each two |

@@ -12,11 +12,12 @@ let pair<A:Printable, B:Printable>(first:A, second:B):Bytes {
   first.text() ++ '/' ++ second.text()
 }
 
-let countdown(var n:I64 = 3, each:(I64):Unit = { _ in }):I64 {
+let countdown(n:I64 = 3, each:(I64):Unit = { _ in }):I64 {
   var steps = 0
-  while n > 0 {
-    each(n)
-    n -= 1
+  var left = n
+  while left > 0 {
+    each(left)
+    left -= 1
     steps += 1
   }
   steps

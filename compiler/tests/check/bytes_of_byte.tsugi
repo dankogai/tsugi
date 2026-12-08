@@ -9,8 +9,9 @@ say(x[1] == 'e'[0])
 say(x[1] < x[2])
 say(Byte(65))
 say(I64(x[0]) + 1)
-var buf = bytes([x[0], Byte(105)])
-buf[1] = x[2]
+var parts = [x[0], Byte(105)]
+parts[1] = x[2]
+let buf = bytes(parts)
 say(buf)
 for ch in x { print(ch.u8); print(' ') }
 var counts:[Byte:I64] = [:]

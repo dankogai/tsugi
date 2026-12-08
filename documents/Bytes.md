@@ -13,8 +13,9 @@ let main() {
   say(s.slice(1, 3))
   say(s ++ ' ' ++ '\xe6\xac\xa1')
   say('\xe6\xac\xa1'.count)
-  var shout = bytes([Byte(72), Byte(105)])
-  shout[1] = Byte(73)
+  var letters = [Byte(72), Byte(105)]
+  letters[1] = Byte(73)
+  var shout = bytes(letters)
   shout ++= '!'
   say(shout)
   for b in 'abc' { print(b.u8 - 96) }
@@ -35,8 +36,10 @@ tab	here, quote ", byte A
 ```
 
 - `s.count` is the number of bytes, not of characters: `'\xe6\xac\xa1'` is three.
-- `s[i]` is the `Byte` at `i`, counted from zero. `s[i] = v` stores
-  one.
+- `s[i]` is the `Byte` at `i`, counted from zero.
+- Bytes are not changed: `s[i] = v` is an error. A `var` is given new
+  Bytes, as `shout ++= '!'` does, and bytes worked out one at a time go
+  into a `[Byte]`, which `bytes(xs)` makes Bytes of.
 - `s.slice(a, b)` is a new `Bytes` of the bytes from `a` up to but not
   including `b`, and so is `s[a ..< b]`, with a
   [range](Range.md#a-slice); `s[a ... b]` includes `b`.
@@ -171,10 +174,9 @@ characters of UTF-8 or, with `/.../b`, as bytes.
 | `s.trim()`               | `Bytes`   | `s` without the white space at either end       |
 | `s.reversed()`           | `Bytes`   | the bytes of `s`, the last first                |
 | `s.sorted(by: f)`        | `Bytes`   | the bytes of `s` in the order `f` says          |
-| `s.reverse()` `s.sort(by: f)` |      | the same, changing `s` in place                 |
 
 - `separator:` may be left out: `s.splitted(',')`.
-- `sorted` and `sort` are as for [any sequence](Sequence.md#in-order):
+- `sorted` is as for [any sequence](Sequence.md#in-order):
   `f(a, b)` is whether `a` goes before `b`.
 
 ```tsugi
@@ -246,9 +248,7 @@ let main() {
   say(a === b)
   say('apple' < 'pear')
   say('pea' < 'pear')
-  var c = a
-  c[0] = Byte(98)
-  say(a)
+  let c = a
   say(a === c)
 }
 ```
@@ -258,17 +258,14 @@ true
 false
 true
 true
-bear
 true
 ```
 
 - `==` holds when the bytes are the same, and `<` compares byte by byte,
   a prefix coming first.
-- `Bytes` is a **reference**: binding one to another name does not copy
-  it, and a store through one name is seen through the other, as `a` and
-  `c` show. `===` asks whether two are the very same object.
-- `Bytes` is `Hashable`, so it can be the key of a [map](Map.md). One that
-  is a key must not be changed while it is in the map.
+- `Bytes` is never changed, so binding one to another name needs no
+  copy: `a` and `c` are the very same object, which is what `===` asks.
+- `Bytes` is `Hashable`, so it can be the key of a [map](Map.md).
 - There are no patterns for `Bytes`: a value of it cannot be matched on.
 
 ## Traps
@@ -276,5 +273,4 @@ true
 | Operation       | Traps when                                 |
 | --------------- | ------------------------------------------ |
 | `s[i]`          | `i` is negative or not less than `s.count` |
-| `s[i] = v`      | the same                                   |
 | `s.slice(a, b)`, `s[a ..< b]` | not `0 <= a <= b <= s.count` |

@@ -3133,21 +3133,13 @@ let partAt(s:Bytes, i:I64, part:Bytes):Bool {
   true
 }
 
-// `n` bytes of 0, made by doubling rather than a byte at a time.
-let zeroBytes(n:I64):Bytes {
-  var z = \'\\0\'
-  while z.count * 2 <= n { z = z ++ z }
-  if z.count >= n { z.slice(0, n) } else { z ++ z.slice(0, n - z.count) }
-}
-
-// Copies `s` into `out` from index `at` on; returns the index after it.
-let copyInto(var out:Bytes, at:I64, s:Bytes):I64 {
-  var k = 0
-  while k < s.count {
-    out[at + k] = s[k]
-    k = k + 1
-  }
-  at + s.count
+// `parts[from ..< to]` joined with `sep` between them. Halving, each byte
+// is copied about log2(count) times rather than once for every part.
+let joinRange(parts:[Bytes], from:I64, to:I64, sep:Bytes):Bytes {
+  if to - from == 0 { return \'\' }
+  if to - from == 1 { return parts[from] }
+  let mid = from + (to - from) / 2
+  joinRange(parts, from, mid, sep) ++ sep ++ joinRange(parts, mid, to, sep)
 }
 
 // Space, and the tab, newline and other controls 9 to 13.
@@ -3199,44 +3191,20 @@ extend Bytes {
     parts
   }
 
-  // Turns the bytes round, in place.
-  var .reverse() {
-    var i = 0
-    var j = self.count - 1
-    while i < j {
-      let t = self[i]
-      self[i] = self[j]
-      self[j] = t
-      i += 1
-      j -= 1
-    }
-  }
-
   // The bytes, the last first.
   let .reversed():Bytes {
-    var out = self.slice(0, self.count)
-    out.reverse()
-    out
-  }
-
-  // Sorts the bytes in place, as `sorted(by:)` gives them.
-  var .sort(by:(Byte, Byte):Bool) {
     var xs = self.array()
-    sortValues(var xs, by)
-    var i = 0
-    while i < xs.count {
-      self[i] = xs[i]
-      i += 1
-    }
+    xs.reverse()
+    bytes(xs)
   }
 
   // The bytes in the order that `by` says, where `by(a, b)` is whether `a`
   // goes before `b`. Bytes of which neither goes before the other keep
   // their order.
   let .sorted(by:(Byte, Byte):Bool):Bytes {
-    var out = self.slice(0, self.count)
-    out.sort(by: by)
-    out
+    var xs = self.array()
+    sortValues(var xs, by)
+    bytes(xs)
   }
 
   // The lines of the text. Each ends at a newline, which is left out along wit\
@@ -3268,22 +3236,7 @@ h a
 
 extend Bytes:Joinable {
   let .between(parts:[Bytes]):Bytes {
-    var total = 0
-    var i = 0
-    while i < parts.count {
-      total = total + parts[i].count
-      i = i + 1
-    }
-    if parts.count > 1 { total = total + self.count * (parts.count - 1) }
-    var out = zeroBytes(total)
-    var at = 0
-    i = 0
-    while i < parts.count {
-      if i > 0 { at = copyInto(var out, at, self) }
-      at = copyInto(var out, at, parts[i])
-      i = i + 1
-    }
-    out
+    joinRange(parts, 0, parts.count, self)
   }
 }
 

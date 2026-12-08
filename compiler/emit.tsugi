@@ -660,22 +660,13 @@ extend Emitter {
     let passed = if isArray { .valType(elemOf(t)) } else { 'i64' }
     var lines:[Bytes] = []
     if op == 'set' {
+      // Only an Array: Bytes are not changed.
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
         ') (param $i i64) (param $v ' ++ passed ++ ')')
       lines.push('(if (i64.ge_u (local.get $i) (i64.extend_i32_u ' ++
         s.size(a) ++ ')) (then (unreachable)))')
-      if isBytes {
-        lines.push(
-          '(if (i64.gt_u (local.get $v) (i64.const 255)) (then (unreachable)))',
-        )
-      }
-      let value = if isBytes {
-        '(i32.wrap_i64 (local.get $v))'
-      } else {
-        '(local.get $v)'
-      }
       lines.push('(array.set ' ++ d ++ ' ' ++ s.data(a) ++
-        ' (i32.wrap_i64 (local.get $i)) ' ++ value ++ '))')
+        ' (i32.wrap_i64 (local.get $i)) (local.get $v)))')
     } else if op == 'get' {
       let elem = s.at(a, '(i32.wrap_i64 (local.get $i))')
       let out = if isArray { .valType(elemOf(t)) } else { 'i64' }

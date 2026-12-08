@@ -51,9 +51,9 @@ let main() {
   say(cafe.bytes)
   say(cafe.bytes.count)
   say(cafe.bytes.map { $0.u8 })
-  var mine = cafe.bytes
+  var mine = cafe.bytes.array()
   mine[0] = Byte(67)
-  say(mine)
+  say(bytes(mine))
   say(cafe)
 
   // A character.

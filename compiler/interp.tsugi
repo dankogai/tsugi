@@ -1709,13 +1709,6 @@ extend Machine {
             if n < 0 || n >= xs.count { raise('index out of range') }
             xs[n] = v
           }
-          .bytes(var b) => {
-            let n = intOf(given[1])
-            if n < 0 || n >= b.count { raise('index out of range') }
-            let x = intOf(v)
-            if x < 0 || x > 255 { raise(notByte(x)) }
-            b[n] = Byte(x)
-          }
           _ => {
             .todo.push(Task.toUnit)
             .call('core.mapSet', .mapArgs(inner, f), given)

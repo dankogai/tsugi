@@ -1,0 +1,155 @@
+// var, assignment, while, break, continue, return.
+
+union Option<T> { .none, .some(T) }
+
+let sumTo(n:I64):I64 {
+  var total = 0
+  var i = 1
+  while i <= n {
+    total = total + i
+    i = i + 1
+  }
+  total
+}
+
+// Early return out of a loop, and a block that ends in `return`.
+let find(xs:[I64], want:I64):Option<I64> {
+  var i = 0
+  while i < xs.count {
+    if xs[i] == want {
+      return .some(i)
+    }
+    i = i + 1
+  }
+  return .none
+}
+
+let sign(n:I64):I64 {
+  if n < 0 { return 0 - 1 }
+  if n == 0 { 0 } else { return 1 }
+}
+
+// `return` where a value is expected.
+let clamp(n:I64):I64 {
+  let low = if n < 0 { return 0 } else { n }
+  match low > 100 {
+    true => return 100,
+    false => low,
+  }
+}
+
+let skipOddUntil(limit:I64):I64 {
+  var i = 0
+  var total = 0
+  while true {
+    i = i + 1
+    if i > limit { break }
+    if i % 2 == 1 { continue }
+    total = total + i
+  }
+  total
+}
+
+let nested():I64 {
+  var count = 0
+  var i = 0
+  while i < 5 {
+    var j = 0
+    while true {
+      if j == i { break }
+      j = j + 1
+      count = count + 1
+    }
+    i = i + 1
+  }
+  count
+}
+
+// Arrays and Bytes can be assigned to, and are shared, not copied.
+let fill(var xs:[I64], v:I64) {
+  var i = 0
+  while i < xs.count {
+    xs[i] = v
+    i = i + 1
+  }
+}
+
+let reverse<T>(xs:[T]):[T] {
+  var out = xs.slice(0, xs.count)
+  var i = 0
+  var j = xs.count - 1
+  while i < j {
+    let t = out[i]
+    out[i] = out[j]
+    out[j] = t
+    i = i + 1
+    j = j - 1
+  }
+  out
+}
+
+let digits(n:I64):Bytes {
+  var out = ''
+  var rest = n
+  while true {
+    out = bytes([Byte(48 + rest % 10)]) ++ out
+    rest = rest / 10
+    if rest == 0 { return out }
+  }
+  out
+}
+
+let log(n:I64) {
+  if n == 0 { return }
+  say(n)
+}
+
+let main() {
+  say(sumTo(100))
+  match find([5, 7, 9], 9) {
+    .some(i) => say(i),
+    .none => say('none'),
+  }
+  match find([5, 7, 9], 4) {
+    .some(i) => say(i),
+    .none => say('none'),
+  }
+  say(sign(0 - 7))
+  say(sign(0))
+  say(sign(7))
+  say(clamp(0 - 5))
+  say(clamp(50))
+  say(clamp(500))
+  say(skipOddUntil(10))
+  say(nested())
+
+  var xs = [1, 2, 3]
+  let same = xs
+  let copy = xs ++ []
+  fill(var xs, 9)
+  say(same[0] + same[2])
+  say(copy[0] + copy[2])
+
+  let r = reverse(['a', 'b', 'c'])
+  say(r[0] ++ r[1] ++ r[2])
+  var s = 'hello'
+  s = 'J' ++ s.slice(1, s.count)
+  say(s)
+  say(digits(2026))
+  log(0)
+  log(3)
+
+  // `return` inside a lambda leaves the lambda only.
+  let abs = { (x:I64):I64 in
+    if x < 0 { return 0 - x }
+    x
+  }
+  say(abs(0 - 4) + abs(4))
+
+  // A `let` copy of a `var` can be captured.
+  var n = 10
+  let snapshot = n
+  let add = { (x:I64):I64 in x + snapshot }
+  n = 20
+  say(add(1) + n)
+}

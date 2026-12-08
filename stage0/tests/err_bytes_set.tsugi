@@ -1,0 +1,4 @@
+let main() {
+  var b = 'abc'
+  b[0] = 'x'[0]
+}

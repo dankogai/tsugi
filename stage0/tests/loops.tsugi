@@ -133,7 +133,7 @@ let main() {
   let r = reverse(['a', 'b', 'c'])
   say(r[0] ++ r[1] ++ r[2])
   var s = 'hello'
-  s[0] = Byte(74)
+  s = 'J' ++ s.slice(1, s.count)
   say(s)
   say(digits(2026))
   log(0)

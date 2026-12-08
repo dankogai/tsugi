@@ -4024,6 +4024,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               "a String is not changed: `s[n]` cannot be assigned to",
             );
           }
+          if (on.k === "bytes") {
+            fail(
+              target.pos,
+              "Bytes are not changed: `b[n]` cannot be assigned to; build a " +
+                "`[Byte]` and make Bytes of it with `bytes(xs)`",
+            );
+          }
           const t = container(target.e, "indexed value");
           changed(target.e, "whose elements cannot be assigned to");
           if (t.k === "adt") {

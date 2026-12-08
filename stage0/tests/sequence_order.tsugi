@@ -46,10 +46,11 @@ let main() {
   say(b.reversed())
   say(b.sorted(by: { x, y in x < y }))
   say(b.every { $0 >= Byte(97) })
+  // They are not changed in place; a `var` is given new ones.
   var c = 'cab'
-  c.sort(by: { x, y in x < y })
+  c = c.sorted(by: { x, y in x < y })
   say(c)
-  c.reverse()
+  c = c.reversed()
   say(c)
   say('a,b,,c'.splitted(separator: ','))
 

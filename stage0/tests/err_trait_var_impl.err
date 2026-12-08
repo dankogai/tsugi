@@ -1,0 +1,1 @@
+err_trait_var_impl.tsugi:3:19: error: `f` must be `let .f()` to implement `T`

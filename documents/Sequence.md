@@ -104,7 +104,8 @@ another keeps the first order among equals.
 
 A name in the past tense gives a new value and leaves the sequence as it
 was; the same name in the present tense changes the sequence itself, in
-place. Arrays, `Bytes` and `String` have both:
+place, and so is declared `var` and called only on a `var`. Arrays,
+`Bytes` and `String` have both:
 
 | Gives a new one         | Changes it in place | Is                              |
 | ----------------------- | ------------------- | ------------------------------- |
@@ -246,7 +247,7 @@ struct Countdown { .from:I64 }
 
 extend Countdown:Sequence<I64> {
   let .iterator():Iterator<I64> {
-    let left = [.from]
+    var left = [.from]
     Iterator({
       if left[0] <= 0 { return nil }
       left[0] -= 1
@@ -281,7 +282,7 @@ struct Countdown { .from:I64 }
 
 extend Countdown:Sequence<I64> {
   let .iterator():Iterator<I64> {
-    let left = [.from]
+    var left = [.from]
     Iterator({
       if left[0] <= 0 { return nil }
       left[0] -= 1

@@ -13,9 +13,9 @@ let main() {
   var s = 'a'
   s ++= 'b'
   say(s)
-  let xs = [1, 2]
+  var xs = [1, 2]
   xs[0] += 10
-  let c = Counter { n: 1 }
+  var c = Counter { n: 1 }
   c.n += 1
   say(xs)
   say(c.n)

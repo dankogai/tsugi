@@ -580,6 +580,7 @@ so a top-level `var` can be read and assigned inside one.
 
 ```
 let Type.name(param:Type, ...):Type { body }
+var Type.name(param:Type, ...):Type { body }
 let Type::name(param:Type, ...):Type { body }
 let Type.name:Type { body }
 let Type.name:Type = expr
@@ -598,6 +599,7 @@ without an import.
 ```
 extend Type {
   let .name(param:Type, ...):Type { body }
+  var .name(param:Type, ...):Type { body }
   let ::name(param:Type, ...):Type { body }
   let .name:Type { body }
   let ::name = expr
@@ -622,8 +624,13 @@ means the same, and is needed only to implement a [trait](#traits).
   parameters. `.name` means `self.name`, for fields and functions alike.
   `self` cannot be assigned to.
 - A function declared with `::` belongs to the type: `Type::name(args)`.
-- A function of a type is declared with `let`, never `var`: which one a
-  call means is settled when the program is compiled.
+- A function called on a value is declared `var .name` when it changes the
+  value: when it assigns to a field of `self`, stores into it, or calls on
+  it another function declared `var`. In a function declared `let`,
+  `self` is a [`let`](#let-and-var), through which nothing is changed. A
+  function declared `var` cannot be called on a `let`.
+- Any other function of a type is declared with `let`, never `var`: which
+  one a call means is settled when the program is compiled.
 - `let .name:Type` and `var .name:Type` are [properties](#properties)
   of each value.
 - `let ::name` and `var ::name` declare a variable that belongs to the
@@ -666,7 +673,10 @@ read as a field is, `value.name`, and inside the type's own functions as
 - A `var` property can be assigned to as well. It has a `get`, which is
   the body that reads it, and a `set`, which runs when `value.name = x` is
   written, with `x` as `newValue`. Both are required, in either order;
-  `newValue` has the property's type and cannot be assigned to.
+  `newValue` has the property's type and cannot be assigned to. `set`
+  changes the value, as a function declared `var` does: in it `self` is a
+  `var`, and `value` must be one.
+- `get` changes nothing: in it `self` is a `let`.
 - `value.name += x` reads with `get` and then writes with `set`, as every
   compound assignment does.
 - Calling a property, `value.name()`, is an error.
@@ -684,7 +694,7 @@ extend Celsius {
 }
 
 let main() {
-  let c = Celsius(100.0)
+  var c = Celsius(100.0)
   say(c.fahrenheit)
   c.fahrenheit = 32.0
   say(c.degrees)
@@ -875,7 +885,7 @@ between its braces, optionally followed by a final expression.
 
 | Statement                    | Meaning                                                   |
 | ---------------------------- | --------------------------------------------------------- |
-| `let name = expr`            | binds an immutable variable                               |
+| `let name = expr`            | binds a variable that is neither assigned to nor changed through |
 | `let name:Type = expr`      | the same, checked against `Type`                          |
 | `let name(p:T):R { body }`   | binds a [function](#functions): `let name = { (p:T):R in body }` |
 | `var name = expr`            | binds a variable that can be assigned to                  |
@@ -918,6 +928,41 @@ between its braces, optionally followed by a final expression.
   calls `next` twice.
 - Assignment is a statement, not an expression: it cannot appear inside a
   condition or an argument.
+
+### `let` and `var`
+
+A `let` cannot be assigned to, and what it holds cannot be changed through
+it. A `var` can be both.
+
+```tsugi
+let main() {
+  var xs = [1, 2]
+  xs.push(3)
+  xs[0] = 10
+  let ys = xs
+  say(ys)
+}
+```
+
+```text
+[10, 2, 3]
+```
+
+- Changing what a variable holds is assigning to an element or a key,
+  `xs[i] = v`, or to a field, `p.x = v`, `push` and `pop`, and calling a
+  function declared `var .name`, such as `xs.sort(by: f)`. Each is an
+  error through a `let`.
+- What decides is the variable the target begins with: `a.b[i].c = v`
+  needs `a` to be a `var`, whatever `a.b` is. What a call returns is no
+  variable's, and can be changed: `make().push(v)`.
+- A parameter is a `let` unless declared `var`. So are the variable of a
+  `for`, unless written `for var x in xs`; a name a pattern binds, unless
+  written `var x`, as in `.some(var x)`, or bound by `if var`; `self`, in
+  a function declared `let`; and a top-level `let`.
+- It is the variable that is a `let`, not the value: an array that a `let`
+  and a `var` both hold is changed through the `var`, and the `let` sees
+  the change. A `let` may be given to a `var` parameter, which then
+  changes it.
 
 ## Expressions
 
@@ -1000,10 +1045,12 @@ however they are written.
 | `if c { a }`                           | no value; `a` must produce none                              |
 | `if let p = e { a } else { b }`        | `a` if `e` fits the pattern `p`, whose names `a` can use     |
 | `if let name = e { a }`                | the same with `.some(name)` for `p`: `e` is a `T?`            |
+| `if var p = e { a }`                   | the same, with each name `p` binds a `var`                   |
 | `match e { pattern => expr, ... }`     | the first arm whose pattern fits                             |
 | `while c { body }`                     | no value; repeats while `c` holds                            |
 | `for x in xs { body }`                 | no value; `x` is each item of an `Array` or `Bytes` in turn  |
 | `for (a, b) in xs { body }`            | no value; `a` and `b` are the members of each tuple in turn  |
+| `for var x in xs { body }`             | the same, with `x` a `var`                                   |
 | `for i in a ..< b { body }`            | no value; `i` is each integer from `a` up to but not `b`     |
 | `for i in a ... b { body }`            | the same, including `b`                                      |
 | `name: while ...` `name: for ...`      | a loop with a name                                           |
@@ -1028,7 +1075,8 @@ About `try`:
 About loops:
 
 - The variable of a `for` is a `let`, made anew each time round: it cannot
-  be assigned to, and a function value can capture it.
+  be assigned to, and nothing is changed through it. `for var x in xs`
+  makes it a `var`, still made anew each time round.
 - `for x in xs` works out `xs` once and reads `xs.count` before every turn,
   so items pushed during the loop are visited too.
 - Both ends of a range are worked out once, before the first turn. A
@@ -1056,6 +1104,7 @@ they name parameters, `=> { x in ... }`, or stand in parentheses.
 | --------------------- | --------------------------------------------------------- |
 | `_`                   | anything                                                  |
 | `name`                | anything, and binds it                                    |
+| `var name`            | anything, and binds it as a `var`                         |
 | `42` `-1`             | that integer, of the type matched                         |
 | `1...9` `0..<10`      | an integer of the type matched in that range              |
 | `1...` `...9` `..<10` | likewise, with one end                                    |

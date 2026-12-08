@@ -32,7 +32,7 @@ let name<T:Named>(x:T):Bytes { x.type() ++ T::import().type() }
 
 struct Row { .return:I64, .else:Bytes }
 
-let f = Flags(1).union(Flags(4))
+var f = Flags(1).union(Flags(4))
 say(f.bits)
 say(Flags(1).in(Flags(3)))
 say(Flags::if(9).match)

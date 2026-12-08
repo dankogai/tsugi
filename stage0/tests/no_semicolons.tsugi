@@ -12,7 +12,7 @@ var count = 0
 
 extend Point {
   let origin = Point { x: 0, y: 0 }
-  let .move(dx:I64) {
+  var .move(dx:I64) {
     .x = .x + dx
     .y = .y +
       dx
@@ -49,14 +49,14 @@ let nothing() {
 }
 
 let main() {
-  let p = Point { x: 1, y: 2 }
+  var p = Point { x: 1, y: 2 }
   p.move(10)
   say(p.sum())
   let a = 1
   let b = a
     * 3
   say(a); say(b)
-  let xs = [
+  var xs = [
     1,
     2,
   ]

@@ -30,7 +30,7 @@ let width(s:Shape):I64 {
   }
 }
 
-let bump(c:Counter) {
+let bump(var c:Counter) {
   c.history = c.history ++ [c.count]
   c.count = c.count + 1
 }
@@ -59,7 +59,7 @@ let main() {
   let s = swap(Pair { first: 1, second: 'one' })
   say(s.first)
   say(s.second)
-  let nested = Pair { first: p, second: [q, p] }
+  var nested = Pair { first: p, second: [q, p] }
   say(nested.second[0].x + nested.first.y)
 
   say(width(.circle(p, 5)))

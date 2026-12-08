@@ -8,7 +8,7 @@ trait Seq<Element> {
 extend Seq {
   let .mapped<U>(f:(Element):U):[U] {
     let it = .iter()
-    let out:[U] = []
+    var out:[U] = []
     while true {
       match it.next() {
         .some(x) => out.push(f(x)),
@@ -33,7 +33,7 @@ extend Seq {
 
 extend Array<T>:Seq<T> {
   let .iter():Iter<T> {
-    let at = [0]
+    var at = [0]
     let xs = self
     Iter { step: {
       if at[0] < xs.count { at[0] += 1; .some(xs[at[0] - 1]) } else { nil }
@@ -44,7 +44,7 @@ extend Array<T>:Seq<T> {
 struct Countdown { .from:I64 }
 extend Countdown:Seq<I64> {
   let .iter():Iter<I64> {
-    let at = [.from]
+    var at = [.from]
     Iter { step: {
       if at[0] > 0 { at[0] -= 1; .some(at[0] + 1) } else { nil }
     } }

@@ -5,7 +5,7 @@ type `V`.
 
 ```tsugi
 let main() {
-  let ages = ['ada': 36, 'bob': 41]
+  var ages = ['ada': 36, 'bob': 41]
   ages['cy'] = 29
   ages['ada'] = 37
   say(ages)
@@ -116,7 +116,7 @@ let main() {
 
 ```tsugi
 let main() {
-  let counts:[Bytes:I64] = [:]
+  var counts:[Bytes:I64] = [:]
   for word in 'the cat and the hat and the bat'.splitted(' ') {
     counts[word] = (counts[word] ?? 0) + 1
   }
@@ -152,7 +152,7 @@ extend Point:Hashable {
 }
 
 let main() {
-  let names = [Point(0, 0): 'origin']
+  var names = [Point(0, 0): 'origin']
   names[Point(1, 0)] = 'east'
   say(names[Point(0, 0)])
   say(names[Point(5, 5)])

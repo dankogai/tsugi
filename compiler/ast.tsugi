@@ -164,7 +164,7 @@ let subst(t:Type, env:[Bytes:Type]):Type {
 }
 
 let substAll(ts:[Type], env:[Bytes:Type]):[Type] {
-  let out:[Type] = []
+  var out:[Type] = []
   for t in ts { out.push(subst(t, env)) }
   out
 }
@@ -185,13 +185,13 @@ let isTuple(t:Type):Bool {
 }
 
 let bind(params:[Bytes], args:[Type]):[Bytes:Type] {
-  let env:[Bytes:Type] = [:]
+  var env:[Bytes:Type] = [:]
   for i in 0 ..< params.count { env[params[i]] = args[i] }
   env
 }
 
 let showTypes(ts:[Type]):Bytes {
-  let shown:[Bytes] = []
+  var shown:[Bytes] = []
   for t in ts { shown.push(showType(t)) }
   shown.joined(separator: ', ')
 }
@@ -311,7 +311,8 @@ struct Pattern { .pos:Pos, .node:PatternNode }
 // `ctor`, and that of its type, `adt`.
 union PatternNode {
   .wildPat,
-  .bindPat(name:Bytes, local:Bytes = ''),
+  // `mut` for `var name`: a `var` rather than a `let`.
+  .bindPat(name:Bytes, local:Bytes = '', mut:Bool = false),
   .intPat(text:Bytes),
   // `lo...hi` and `lo..<hi`, integer literals, either of which may be left
   // out, as in `lo...` and `..<hi`.
@@ -486,8 +487,8 @@ union Node {
   .blockExpr(stmts:[Stmt], tail:Expr?),
   .whileExpr(cond:Expr, body:Expr, label:Bytes?),
   // `for name in iter { }`, or `for name in iter ..< to { }`, with
-  // `through` for `...`. The checker rewrites it into a block around a
-  // `while`.
+  // `through` for `...`, and `mut` for `for var name`. The checker rewrites
+  // it into a block around a `while`.
   .forExpr(
     name:Bytes,
     namePos:Pos,
@@ -496,6 +497,7 @@ union Node {
     through:Bool,
     body:Expr,
     label:Bytes?,
+    mut:Bool = false,
   ),
   // The target is a variable, an element, a field or a `Type::name`.
   .assignExpr(target:Expr, value:Expr),
@@ -638,7 +640,7 @@ let variadic(ps:[Param]):Bool {
 
 // The names of `ps`.
 let names(ps:[Param]):[Bytes] {
-  let out:[Bytes] = []
+  var out:[Bytes] = []
   for p in ps { out.push(p.name) }
   out
 }
@@ -646,7 +648,7 @@ let names(ps:[Param]):[Bytes] {
 // The hidden functions that make the default values of `ps`, '' for a
 // parameter without one; empty if none has one.
 let defaults(ps:[Param]):[Bytes] {
-  let out:[Bytes] = []
+  var out:[Bytes] = []
   var any = false
   for p in ps {
     out.push(p.default)

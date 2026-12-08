@@ -7,7 +7,7 @@ declared with a dot, the way it is read inside the type's own functions.
 struct Point { .x:I64, .y:I64 }
 
 let main() {
-  let p = Point(3, 4)
+  var p = Point(3, 4)
   say(p.x + p.y)
   p.x = 10
   say(p.x)
@@ -47,7 +47,7 @@ worked out anew for each value, so two structs never share one array.
 struct Counter { .name:Bytes, .n:I64 = 0, .log:[I64] = [] }
 
 let main() {
-  let a = Counter('a')
+  var a = Counter('a')
   let b = Counter(name: 'b', n: 5)
   a.log.push(1)
   say(a.n + b.n)
@@ -120,7 +120,7 @@ whether two are the same object.
 ```tsugi
 struct Point { .x:I64, .y:I64 }
 
-let move(p:Point) { p.x = p.x + 1 }
+let move(var p:Point) { p.x = p.x + 1 }
 
 let main() {
   let p = Point(1, 2)
@@ -138,8 +138,10 @@ true
 false
 ```
 
-A field can be assigned to whether the struct was declared with `let` or
-`var`: `let` only says that the name always means the same object.
+A field is assigned to through a `var`, never a `let`: without `var` in
+`var p:Point`, the assignment in `move` would be an error. `move` may be
+given `q`, a `let`, and what it changes is seen through `p` as well, as
+they are one object. See [`let` and `var`](reference.md#let-and-var).
 
 ## Functions and properties
 
@@ -165,15 +167,19 @@ extend Point {
 
   let .plus(other:Point):Point { Point(.x + other.x, .y + other.y) }
 
+  var .shift(by:I64) { .x += by }
+
   let ::diagonal(n:I64):Point { Point(n, n) }
 }
 
 let main() {
-  let p = Point::diagonal(3).plus(Point::origin)
+  var p = Point::diagonal(3).plus(Point::origin)
   say(p.norm)
   p.both = 7
   say(p.x)
   say(p.both)
+  p.shift(by: 2)
+  say(p.x)
 }
 ```
 
@@ -181,7 +187,13 @@ let main() {
 18
 7
 7
+9
 ```
+
+A function that changes the value it is called on is declared `var`, as
+`shift` is, and so is the `set` of a property. In a function declared
+`let`, `self` is a `let`: nothing is changed through it. A function
+declared `var` is called only on a `var`, which is why `p` is one.
 
 A struct is not `Equatable`, `Comparable`, `Hashable` or `Printable`
 until the program says how; see [trait.md](trait.md).

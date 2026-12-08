@@ -23,8 +23,8 @@ let cells = 30000
 
 // For each `[` where its `]` is, and for each `]` its `[`.
 let partners(code:Bytes):Result<[I64], Bytes> {
-  let to = array(code.count) { _ in 0 }
-  let open:[I64] = []
+  var to = array(code.count) { _ in 0 }
+  var open:[I64] = []
   for i in 0 ..< code.count {
     let c = I64(code[i])
     if c == 91 {
@@ -41,7 +41,7 @@ let partners(code:Bytes):Result<[I64], Bytes> {
 }
 
 let run(code:Bytes, to:[I64]) {
-  let tape = array(cells) { _ in 0 }
+  var tape = array(cells) { _ in 0 }
   var at = 0
   var pc = 0
   // Input is read only when the program first asks for some.

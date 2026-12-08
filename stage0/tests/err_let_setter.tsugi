@@ -1,0 +1,9 @@
+struct C { .d:I64 }
+var C.twice:I64 {
+  get { .d * 2 }
+  set { .d = newValue / 2 }
+}
+let main() {
+  let c = C(1)
+  c.twice = 4
+}

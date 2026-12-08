@@ -58,7 +58,7 @@ var roomMade = false
 let makeRoom() {
   if roomMade { return }
   roomMade = true
-  let pieces:[[I64]] = []
+  var pieces:[[I64]] = []
   for _ in 0 ..< 16 { pieces.push(array(131072, { _ in 0 })) }
 }
 
@@ -69,20 +69,20 @@ struct World { .state:WorldState? = nil }
 extend World {
   // The value of `source`, a piece of tsugi: of its last statement, or `()`
   // if it does not end in one. Its declarations stay for the next `eval`.
-  let .eval(source:String):Result<Value, String> {
+  var .eval(source:String):Result<Value, String> {
     if evalsUnderWay >= maxEvals {
       return .err(String { _bytes: 'evals nest too deeply' })
     }
-    let made:[Value] = []
-    let world = self
-    let s = .started()
+    var made:[Value] = []
+    var world = self
+    var s = .started()
     // An `eval` may be under way already, in this World or another, and
     // this one leaves that as it was.
     let at = s.machine.mark()
     let outer = ast.failHook
     // What would stop the compiler says where it is; a trap is placed by
     // the machine, from what it had under way.
-    let stopped:[Bool] = []
+    var stopped:[Bool] = []
     ast.failHook = .some({ (pos:ast.Pos, message:Bytes) in
       stopped.push(true)
       raise(interp.placeOf(pos) ++ message)
@@ -104,7 +104,7 @@ extend World {
     .err(String { _bytes: why })
   }
 
-  let .started():WorldState {
+  var .started():WorldState {
     if let s = .state { return s }
     makeRoom()
     ast.mainFile = 'eval'
@@ -116,7 +116,7 @@ extend World {
     let program = parser.parse(coreToks, 'core', false, [], true)
     absorb(program, parser.parse(innerToks, 'core'))
     let info = check.checkMore(program, check.Info(), false, true)
-    let machine = interp.Machine { info: info }
+    var machine = interp.Machine { info: info }
     machine.learn(program.fns)
     machine.worlds.push(self)
     let s = WorldState { info: info, machine: machine }
@@ -124,15 +124,15 @@ extend World {
     s
   }
 
-  let .run(source:Bytes):Value {
-    let s = .started()
+  var .run(source:Bytes):Value {
+    var s = .started()
     s.count += 1
     let imports = s.used.slice(0, s.used.count)
     let piece = parser.parse(lexer.lex(source, 'eval'), '', false, imports)
     // Statements are hidden variables, named apart from those of every
     // other piece; the last one, if the piece ends in one, is its value.
     var n = 0
-    for g in piece.globals {
+    for var g in piece.globals {
       if g.stmt {
         g.name = '%eval' ++ s.count.text() ++ '.' ++ n.text()
         g.short = g.name
@@ -166,7 +166,7 @@ extend World {
 // Adds to `program` the module that `imp` names, and before it those it
 // uses, but not those in `loaded`: as the compiler does, from the file of
 // its name, here in the current directory.
-let loadModule(program:ast.Program, imp:ast.Import, loaded:[Bytes]) {
+let loadModule(program:ast.Program, imp:ast.Import, var loaded:[Bytes]) {
   if imp.name == 'core' {
     ast.fail(imp.pos, '`core` is the compiler\'s own module')
   }
@@ -186,7 +186,7 @@ let loadModule(program:ast.Program, imp:ast.Import, loaded:[Bytes]) {
 }
 
 // Adds what `from` declares to `into`, after what is there.
-let absorb(into:ast.Program, from:ast.Program) {
+let absorb(var into:ast.Program, from:ast.Program) {
   for t in from.types { into.types.push(t) }
   for a in from.aliases { into.aliases.push(a) }
   for f in from.fns { into.fns.push(f) }
@@ -197,7 +197,7 @@ let absorb(into:ast.Program, from:ast.Program) {
 
 // Makes the statement `g` one whose value is kept: the expression it is
 // made of, rather than a block that throws the value away.
-let keepValue(g:ast.GlobalDecl) {
+let keepValue(var g:ast.GlobalDecl) {
   match g.init.node {
     .blockExpr(stmts, _) => {
       if stmts.count != 1 { return }
@@ -239,7 +239,7 @@ let forgetAll(info:check.Info, at:[I64]) {
 }
 
 // Takes out of `m` every key it was given after it had had `mark`.
-let forget<V>(m:[Bytes:V], mark:I64) {
+let forget<V>(var m:[Bytes:V], mark:I64) {
   let keys = m.allKeys
   var i = keys.count - 1
   while i >= mark {
@@ -255,9 +255,9 @@ let forget<V>(m:[Bytes:V], mark:I64) {
 // which are filled in later.
 let exported(m:interp.Machine, v:Value, t:ast.Type):Value {
   let root:[Value] = [.unit]
-  let todo = [Export { v: v, t: t, into: root, at: 0 }]
+  var todo = [Export { v: v, t: t, into: root, at: 0 }]
   while todo.count > 0 {
-    let x = todo.pop()
+    var x = todo.pop()
     x.into[x.at] = exportOne(m, x.v, x.t, todo)
   }
   root[0]
@@ -267,7 +267,7 @@ let exported(m:interp.Machine, v:Value, t:ast.Type):Value {
 struct Export { .v:Value, .t:ast.Type, .into:[Value], .at:I64 }
 
 // Room in `out` for `v`, of type `t`, which `todo` will fill.
-let room(out:[Value], v:Value, t:ast.Type, todo:[Export]) {
+let room(var out:[Value], v:Value, t:ast.Type, var todo:[Export]) {
   todo.push(Export { v: v, t: t, into: out, at: out.count })
   out.push(.unit)
 }

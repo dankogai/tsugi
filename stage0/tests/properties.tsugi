@@ -64,7 +64,7 @@ extend Shape {
 enum Suit { .hearts, .spades }
 
 let main() {
-  let p = Point(3, 4)
+  var p = Point(3, 4)
   say(p.norm)
   say(p.dimensions)
   say(p.flipped.x)

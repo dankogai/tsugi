@@ -1,6 +1,6 @@
 // A closure that is the last argument of a call may follow the call.
 let build(n:I64, f:(I64):I64):[I64] {
-  let out:[I64] = []
+  var out:[I64] = []
   for i in 0 ..< n { out.push(f(i)) }
   out
 }

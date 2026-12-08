@@ -490,7 +490,9 @@ export function parse(
     );
   }
   const STATIC_LET = "a property of the type is declared with `let`";
-  const FN_LET = "a function of a type is declared with `let`";
+  const FN_LET = "a function of a type is declared with `let`: only " +
+    "`var .name(...)`, which changes the value it is called on, is " +
+    "declared with `var`";
 
   // What `$` and `$0` mean where we are. `owner` is the declared function
   // whose body this is. `closures` has one entry per closure we are
@@ -503,13 +505,14 @@ export function parse(
   // The rest of `let name<T>(params):Ret { body }`, from the name on.
   // `kind` says whose function it is: nobody's, every value's of a type
   // (`let .name`), which gives it `self`, or the type's own (`let ::name`).
-  function fnRest(kind: Owner["kind"]): FnDecl {
+  // `changes` for `var .name`, whose `self` is a `var`.
+  function fnRest(kind: Owner["kind"], changes = false): FnDecl {
     const name = kind === "fn"
       ? expect("lower", undefined, "a function name")
       : memberName("a function name");
     const tparams = typeParams();
     const ps = params({ name: name.text, tparams });
-    if (kind === "method") ps.unshift(selfParam(name.pos));
+    if (kind === "method") ps.unshift(selfParam(name.pos, changes));
     const ret = accept(":") ? typeExpr() : undefined;
     const outer = owner;
     const inside = closures;
@@ -634,11 +637,14 @@ export function parse(
     return { k: "lambda", pos, params, ret, body };
   }
 
-  function selfParam(pos: Pos): Param {
+  // `self`, which is a `var` in a function that changes it: what it holds
+  // can be changed through it, though it is never assigned to.
+  function selfParam(pos: Pos, changes = false): Param {
     return {
       name: "self",
       pos,
       ty: { k: "name", pos, name: "Self", args: [] },
+      mut: changes,
     };
   }
 
@@ -705,7 +711,10 @@ export function parse(
         mod,
         pos: name.pos,
         tparams: [],
-        params: [self, { name: "newValue", pos: name.pos, ty: ret }],
+        params: [
+          selfParam(pos, true),
+          { name: "newValue", pos: name.pos, ty: ret },
+        ],
         body: setter,
         self: true,
       });
@@ -754,13 +763,13 @@ export function parse(
       const m = memberName("a name");
       if (at("op", "(")) {
         // `let .name(...)` is called on a value and `let ::name(...)` on
-        // the type.
-        if (settable) fail(kw.pos, FN_LET);
+        // the type; `var .name(...)` changes the value.
+        if (settable && !dotted) fail(kw.pos, FN_LET);
         const ps = params(
           "a trait asks for no default values: the function that keeps " +
             "the promise may give them",
         );
-        if (dotted) ps.unshift(selfParam(m.pos));
+        if (dotted) ps.unshift(selfParam(m.pos, settable));
         const ret = accept(":") ? typeExpr() : undefined;
         end();
         methods.push({
@@ -813,7 +822,10 @@ export function parse(
         methods.push({
           name: m.text + "=",
           pos: m.pos,
-          params: [self, { name: "newValue", pos: m.pos, ty: ret }],
+          params: [
+            selfParam(kw.pos, true),
+            { name: "newValue", pos: m.pos, ty: ret },
+          ],
           self: true,
         });
       }
@@ -843,9 +855,8 @@ export function parse(
     const settable = kw.text === "var";
     if (at("op", ".")) {
       if (called(i + 1, true)) {
-        if (settable) fail(kw.pos, FN_LET);
         i++;
-        methods.push(fnRest("method"));
+        methods.push(fnRest("method", settable));
       } else methods.push(...propDecl(settable, kw.pos));
       return;
     }
@@ -1792,11 +1803,13 @@ export function parse(
     if (at("kw", "if")) {
       i++;
       // `if let pattern = value { } else { }` is a `match` with two arms.
-      // A bare name stands for `Some(name)`, as in Swift.
+      // A bare name stands for `Some(name)`, as in Swift. With `var` for
+      // `let`, each name the pattern binds is a `var`.
       let pat: Pattern | undefined = undefined;
-      if (at("kw", "let")) {
-        i++;
+      if (at("kw", "let") || at("kw", "var")) {
+        const mut = toks[i++].text === "var";
         pat = pattern();
+        if (mut) varPattern(pat);
         if (pat.k === "bind") pat = some(pat);
         op("=");
       }
@@ -1827,24 +1840,27 @@ export function parse(
       const cond = plain();
       return { k: "while", pos, cond, body: block(), label };
     }
-    if (at("kw", "for") && toks[i + 1].k === "op" && toks[i + 1].text === "(") {
-      // `for (a, b) in pairs` names the members of each element: a hidden
-      // variable is the element, and the body begins by naming them.
-      i++;
-      const members = names();
-      const name = "%t" + temps++;
-      expect("kw", "in", "`in`");
-      const { iter, to, through } = ranged(plain());
-      const body = block();
-      const first: Stmt[] = [];
-      const each: Expr = { k: "var", pos: members.pos, name };
-      letTuple(members, each, undefined, false, first);
-      if (body.k === "block") body.stmts.unshift(...first);
-      const namePos = members.pos;
-      return { k: "for", pos, name, namePos, iter, to, through, body, label };
-    }
     if (at("kw", "for")) {
       i++;
+      // `for var x in xs` makes `x` a `var`.
+      const mut = at("kw", "var");
+      if (mut) i++;
+      if (at("op", "(")) {
+        // `for (a, b) in pairs` names the members of each element: a
+        // hidden variable is the element, and the body begins by naming
+        // them.
+        const members = names();
+        const name = "%t" + temps++;
+        expect("kw", "in", "`in`");
+        const { iter, to, through } = ranged(plain());
+        const body = block();
+        const first: Stmt[] = [];
+        const each: Expr = { k: "var", pos: members.pos, name };
+        letTuple(members, each, undefined, mut, first);
+        if (body.k === "block") body.stmts.unshift(...first);
+        const namePos = members.pos;
+        return { k: "for", pos, name, namePos, iter, to, through, body, label };
+      }
       const name = expect("lower", undefined, "a variable name");
       expect("kw", "in", "`in`");
       const { iter, to, through } = ranged(plain());
@@ -1853,6 +1869,7 @@ export function parse(
         pos,
         name: name.text,
         namePos: name.pos,
+        mut,
         iter,
         to,
         through,
@@ -1910,6 +1927,13 @@ export function parse(
     return undefined;
   }
 
+  // Makes each name that `p` binds a `var`, as `if var` does.
+  function varPattern(p: Pattern) {
+    if (p.k === "bind") p.mut = true;
+    else if (p.k === "tuple") p.args.forEach(varPattern);
+    else if (p.k === "ctor") p.args.forEach(varPattern);
+  }
+
   function pattern(): Pattern {
     const t = toks[i];
     const pos = t.pos;
@@ -1942,6 +1966,13 @@ export function parse(
       i++;
       if (t.text === "_") return { k: "wild", pos };
       return { k: "bind", pos, name: t.text };
+    }
+    // `var name` binds a `var`.
+    if (at("kw", "var") && toks[i + 1].k === "lower") {
+      i++;
+      const name = toks[i++].text;
+      if (name === "_") fail(pos, "`_` binds nothing to be a `var`");
+      return { k: "bind", pos, name, mut: true };
     }
     if (at("op", "...") || at("op", "..<")) {
       // `...hi` and `..<hi`: a range with no start of its own.

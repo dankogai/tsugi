@@ -1,0 +1,4 @@
+let main() {
+  let xs = [2, 1]
+  xs.sort(by: { a, b in a < b })
+}

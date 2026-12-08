@@ -16,7 +16,7 @@ let storeAll(ns:[I64]):Result<Unit, Bytes> {
 let twice<T>(f:():T):[T] { [f(), f()] }
 
 let each<T, U>(xs:[T], f:(T):U):[U] {
-  let out:[U] = []
+  var out:[U] = []
   for x in xs { out.push(f(x)) }
   out
 }
@@ -46,7 +46,7 @@ let main() {
   // And kept: there are as many of them as were made.
   let done = twice({ say('called') })
   say(done.count)
-  let logged = each(['a', 'b', 'c'], log)
+  var logged = each(['a', 'b', 'c'], log)
   say(logged.count)
   logged.push(())
   logged[0] = log('assigned')
@@ -56,12 +56,12 @@ let main() {
   say(made.count)
   for u in made { same(u) }
 
-  let p = Pair { first: (), second: 7 }
+  var p = Pair { first: (), second: 7 }
   say(p.second)
   p.first = log('field')
   same(p.first)
 
-  let m:[Bytes:Unit] = ['seen': ()]
+  var m:[Bytes:Unit] = ['seen': ()]
   m['also'] = ()
   say(m.has('seen'))
   say(m.has('never'))

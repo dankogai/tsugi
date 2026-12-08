@@ -37,7 +37,7 @@ let main() {
   say('')
 
   // The array is looked at afresh each time round.
-  let xs = [1, 2]
+  var xs = [1, 2]
   for x in xs {
     if x < 3 { xs.push(x + 2) }
   }

@@ -1,4 +1,4 @@
 let main() {
-  let xs = [1, 2];
+  var xs = [1, 2];
   xs[0] = 'one';
 }

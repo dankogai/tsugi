@@ -1,7 +1,7 @@
 // eval and World: tsugi evaluated while the program runs. The source is a
 // String; stage0 reads no String literals, so it is made of Bytes here.
 
-let show(w:World, src:Bytes) {
+let show(var w:World, src:Bytes) {
   say(src ++ ' => ' ++ w.eval(String(src)).text())
 }
 
@@ -80,7 +80,7 @@ match eval(String('[1.5, 2.5]')) {
 // The interpreter keeps its calls in its own memory, not on the stack, so
 // evaluated code recurses as deeply as compiled code; a recursion that
 // never ends is an error, after which the World goes on.
-let deep = World()
+var deep = World()
 show(deep, 'let down(n:I64):I64 { if n == 0 { 0 } else { 1 + down(n - 1) } }')
 show(deep, 'down(30000)')
 show(deep, 'let forever(n:I64):I64 { forever(n + 1) + 1 }')
@@ -176,5 +176,13 @@ show(boxes, 'let next = from(10); next() + next()')
 show(boxes, 'let both():I64 { var k = 1; let f = { k *= 10 }; f(); f(); k }')
 show(boxes, 'both()')
 show(boxes, 'typealias Thunk = ():I64')
-show(boxes, 'let fresh():[I64] { let fs:[Thunk] = []; for i in 0 ..< 3 { var k = i; fs.push({ k *= 10; k }) }; fs.map { $0() } }')
+show(boxes, 'let fresh():[I64] { var fs:[Thunk] = []; for i in 0 ..< 3 { var k = i; fs.push({ k *= 10; k }) }; fs.map { $0() } }')
 show(boxes, 'fresh()')
+
+// What a `let` holds is not changed through it.
+show(boxes, 'var grow = [1]; grow.push(2); grow')
+show(boxes, 'let fixed = [1]; fixed.push(2)')
+show(boxes, 'struct Tally { .n:I64 }')
+show(boxes, 'var Tally.add() { .n += 1 }')
+show(boxes, 'var t = Tally(0); t.add(); t.add(); t.n')
+show(boxes, 'for var xs in [[1]] { xs.push(2); say(xs) }')

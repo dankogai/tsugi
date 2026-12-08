@@ -12,7 +12,7 @@ let hexDigits = '0123456789abcdef'
 
 // Text as the hex of its bytes, since it may hold anything.
 let hex(text:Bytes):Bytes {
-  let out:[Byte] = []
+  var out:[Byte] = []
   for b in text {
     let n = I64(b)
     out.push(hexDigits[n / 16])
@@ -115,9 +115,9 @@ let pattern(p:ast.Pattern, depth:I64, label:Bytes) {
   let pos = ' ' ++ at(p.pos)
   match p.node {
     .wildPat => line(depth, label ++ 'wild' ++ pos),
-    .bindPat(name, local) => {
+    .bindPat(name, local, mut) => {
       line(depth, label ++ 'bind' ++ pos ++ ' ' ++ name ++
-        noted('local', local))
+        noted('local', local) ++ if mut { ' var' } else { '' })
     }
     .intPat(text) => line(depth, label ++ 'int' ++ pos ++ ' ' ++ text),
     .rangePat(lo, hi, closed) => {
@@ -185,7 +185,7 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
     }
     .calleeExpr => head(e, depth, label, 'callee', ''),
     .lambdaExpr(params, ret, body, id, captures, _, _, nameLocal) => {
-      let shown:[Bytes] = []
+      var shown:[Bytes] = []
       for c in captures { shown.push(c.local ++ ':' ++ ast.showType(c.ty)) }
       let made = if id < 0 {
         ''
@@ -288,10 +288,11 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
       expr(cond, d, 'cond: ')
       expr(body, d, 'body: ')
     }
-    .forExpr(name, namePos, iter, to, through, body, loop) => {
+    .forExpr(name, namePos, iter, to, through, body, loop, mut) => {
       let mark = if through { ' through' } else { '' }
+      let word = if mut { ' var' } else { '' }
       head(e, depth, label, 'for', ' ' ++ name ++ ' ' ++ at(namePos) ++
-        mark ++ note('label', loop))
+        word ++ mark ++ note('label', loop))
       expr(iter, d, 'iter: ')
       if let end = to { expr(end, d, 'to: ') }
       expr(body, d, 'body: ')
@@ -386,7 +387,7 @@ let made(name:Bytes?):Bytes { note('default', name) }
 // The types a trait is given, if any: `<Int64>`.
 let given(args:[ast.Type]):Bytes {
   if args.count == 0 { return '' }
-  let shown:[Bytes] = []
+  var shown:[Bytes] = []
   for a in args { shown.push(ast.showType(a)) }
   '<' ++ shown.joined(separator: ',') ++ '>'
 }
@@ -397,10 +398,10 @@ let generic(
   bounds:[[Bytes]],
   boundArgs:[[[ast.Type]]],
 ):Bytes {
-  let shown:[Bytes] = []
+  var shown:[Bytes] = []
   for i in 0 ..< tparams.count {
     if bounds[i].count > 0 {
-      let each:[Bytes] = []
+      var each:[Bytes] = []
       for j in 0 ..< bounds[i].count {
         each.push(bounds[i][j] ++ given(check.boundArgsAt(boundArgs, i, j)))
       }
@@ -475,7 +476,7 @@ let info(info:check.Info) {
   }
   for key in info.impls.keys() {
     let i = ast.sure(info.impls[key])
-    let methods:[Bytes] = []
+    var methods:[Bytes] = []
     for short in i.methods.keys() {
       methods.push(short ++ '=' ++ ast.sure(i.methods[short]))
     }

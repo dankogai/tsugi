@@ -31,7 +31,7 @@ struct Reader { .text:Bytes, .at:I64 = 0 }
 extend Reader {
   // How many of `more` and `less` come next, the one counted against the
   // other, with comments skipped.
-  let .run(more:I64, less:I64):I64 {
+  var .run(more:I64, less:I64):I64 {
     var n = 0
     while .at < .text.count {
       let c = I64(.text[.at])
@@ -50,8 +50,8 @@ extend Reader {
   }
 
   // The commands up to the `]` that closes them, or to the end.
-  let .ops(inLoop:Bool):Result<[Op], Bytes> {
-    let out:[Op] = []
+  var .ops(inLoop:Bool):Result<[Op], Bytes> {
+    var out:[Op] = []
     while .at < .text.count {
       let c = I64(.text[.at])
       if c == 43 || c == 45 {

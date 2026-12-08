@@ -69,7 +69,7 @@ let index<T:Equatable>(xs:[T], x:T):I64 {
 }
 
 // Insertion sort, in place.
-let sort<T:Comparable>(xs:[T]) {
+let sort<T:Comparable>(var xs:[T]) {
   var i = 1
   while i < xs.count {
     var j = i

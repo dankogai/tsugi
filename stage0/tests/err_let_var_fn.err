@@ -1,0 +1,1 @@
+err_let_var_fn.tsugi:5:3: error: `p` is a `let`, which `bump` changes: declare it with `var`

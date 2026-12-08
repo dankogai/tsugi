@@ -27,7 +27,7 @@ extend Pair<A:Printable, B:Printable>:Printable {
 }
 
 extend Stack<T> {
-  let .pushed(x:T):Stack<T> {
+  var .pushed(x:T):Stack<T> {
     .items.push(x)
     self
   }

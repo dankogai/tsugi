@@ -74,7 +74,7 @@ let main() {
   say(Point::origin().describe())
   say(Point(0, 0).fact(5))
   say(Point::count(4))
-  let p = Point::make(7)
+  var p = Point::make(7)
   p.twice = 20
   say(p.x + Point::made)
   say(Box('b').get())

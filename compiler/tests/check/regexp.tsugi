@@ -12,7 +12,7 @@ let rx(p:Bytes, sw:Bytes):RegExp? {
 // Every match of `p` in `s`, with its groups.
 let all(p:Bytes, sw:Bytes, s:Bytes) {
   if let re = rx(p, sw) {
-    let found:[Bytes] = []
+    var found:[Bytes] = []
     for m in re.matchAll(s) {
       var t = m.index.text() ++ ':' ++ m.text
       var k = 1

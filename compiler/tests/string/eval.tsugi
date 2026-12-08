@@ -1,6 +1,6 @@
 // eval with String literals, which stage0 does not read.
 
-let w = World()
+var w = World()
 say(w.eval("42 + .195"))
 say(w.eval("42.0 + 0.195"))
 say(w.eval("\"stra\u{df}e\".upper()"))

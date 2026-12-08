@@ -84,13 +84,13 @@ union State { .idle, .busy(I64) }
 struct Worker { .state:State, .jobs:I64 }
 
 extend Worker {
-  let .start() { .state = .busy(.jobs) }
-  let .stop() { .state = .idle }
+  var .start() { .state = .busy(.jobs) }
+  var .stop() { .state = .idle }
   let .isIdle():Bool { .state === .idle }
 }
 
 let main() {
-  let w = Worker(.idle, 3)
+  var w = Worker(.idle, 3)
   w.start()
   say(w.isIdle())
   w.stop()

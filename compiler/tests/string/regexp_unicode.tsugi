@@ -1,6 +1,6 @@
 // Every match of `re` in `s`: where, and what.
 let all(re:RegExp, s:String) {
-  let found:[String] = []
+  var found:[String] = []
   for m in re.matchAll(s) { found.push(`${m.index}:${m.text}`) }
   say(`${re} ${found}`)
 }

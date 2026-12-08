@@ -19,7 +19,7 @@ let libraryModules = ['ast', 'lexer', 'parser', 'check', 'interp', 'corelib']
 // parameter (before a colon), a variable being declared, or something the
 // file declares itself.
 let wantsLibrary(toks:[lexer.Tok], parsed:ast.Program):Bool {
-  let own:[Bytes] = []
+  var own:[Bytes] = []
   for d in parsed.types { own.push(d.short) }
   for d in parsed.fns { own.push(d.short) }
   for d in parsed.globals { own.push(d.short) }
@@ -52,7 +52,7 @@ extend Loader {
   // that has not been seen yet. `import name` means the file `name.tsugi`
   // next to the main file.
   // `hidden`: a file of the eval library, whose modules are its own.
-  let .add(file:Bytes, mod:Bytes, src:Bytes, hidden:Bool = false) {
+  var .add(file:Bytes, mod:Bytes, src:Bytes, hidden:Bool = false) {
     let toks = lexer.lex(src, file)
     let parsed = parser.parse(toks, mod, hidden)
     if !hidden && mod != 'core' && wantsLibrary(toks, parsed) {
@@ -95,7 +95,7 @@ extend Loader {
   }
 
   // A module that a file of the eval library uses.
-  let .addHidden(imp:ast.Import) {
+  var .addHidden(imp:ast.Import) {
     let name = 'eval%' ++ imp.name
     if ast.has(.loaded, name) { return }
     .loaded.push(name)
@@ -133,7 +133,7 @@ let load(path:Bytes):ast.Program {
   let dir = path.slice(0, slash)
   var root = path.slice(slash, path.count)
   if root.endsWith('.tsugi') { root = root.slice(0, root.count - 6) }
-  let loader = Loader { dir: dir, root: root, program: ast.Program() }
+  var loader = Loader { dir: dir, root: root, program: ast.Program() }
   let first = ast.Pos { line: 1, col: 1, file: path }
   let src = match readFile(path) {
     .ok(found) => found,

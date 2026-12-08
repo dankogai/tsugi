@@ -92,7 +92,10 @@ export function dump(program: Program): string {
       case "wild":
         return line(depth, head);
       case "bind":
-        return line(depth, head + " " + p.name + note("local", p.local));
+        return line(
+          depth,
+          head + " " + p.name + note("local", p.local) + (p.mut ? " var" : ""),
+        );
       case "int":
         return line(depth, head + " " + p.text);
       case "range":
@@ -265,7 +268,8 @@ export function dump(program: Program): string {
         return expr(e.body, d, "body: ");
       case "for":
         head(
-          " " + e.name + " " + at(e.namePos) + (e.through ? " through" : "") +
+          " " + e.name + " " + at(e.namePos) + (e.mut ? " var" : "") +
+            (e.through ? " through" : "") +
             (e.label !== undefined ? " label=" + e.label : ""),
         );
         expr(e.iter, d, "iter: ");

@@ -1,0 +1,1 @@
+err_let_field.tsugi:4:3: error: `p` is a `let`, whose fields cannot be assigned to: declare it with `var`

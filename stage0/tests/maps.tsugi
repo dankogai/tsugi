@@ -14,7 +14,7 @@ extend Point:Printable {
 }
 
 let count<T:Hashable + Equatable>(xs:[T]):[T:I64] {
-  let seen:[T:I64] = [:]
+  var seen:[T:I64] = [:]
   var i = 0
   while i < xs.count {
     match seen[xs[i]] {
@@ -28,7 +28,7 @@ let count<T:Hashable + Equatable>(xs:[T]):[T:I64] {
 
 let main() {
   // push and pop
-  let xs:[I64] = []
+  var xs:[I64] = []
   var i = 0
   while i < 1000 {
     xs.push(i * i)
@@ -39,18 +39,18 @@ let main() {
   say(xs.pop())
   say(xs.count)
   let ys = ['a']
-  let same = ys
+  var same = ys
   same.push('b')
   say(ys)
   say(ys.slice(1, 2) ++ ys)
-  let one = [1]
+  var one = [1]
   one.pop()
   say(one)
   one.push(7)
   say(one)
 
   // literals, reading and writing
-  let ages = ['ann': 31, 'bob': 27]
+  var ages = ['ann': 31, 'bob': 27]
   say(ages)
   say(ages.count)
   say(ages['ann'])
@@ -72,7 +72,7 @@ let main() {
   say(ages)
 
   // the empty map, and many keys
-  let squares:[I64:I64] = [:]
+  var squares:[I64:I64] = [:]
   say(squares)
   say(squares.count)
   i = 0
@@ -111,7 +111,7 @@ let main() {
   say([true: 'yes', false: 'no'][false])
   let grid = [[0, 0]: 'origin', [1, 0]: 'east']
   say(grid[[1, 0]])
-  let named = [Point { x: 0, y: 0 }: 'origin']
+  var named = [Point { x: 0, y: 0 }: 'origin']
   named[Point { x: 1, y: 1 }] = 'diagonal'
   say(named[Point { x: 1, y: 1 }])
   say(named)

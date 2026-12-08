@@ -6,7 +6,7 @@
 let all(p:Bytes, sw:Bytes, s:Bytes) {
   match RegExp(p, sw) {
     .ok(re) => {
-      let found:[Bytes] = []
+      var found:[Bytes] = []
       for m in re.matchAll(s) { found.push(m.index.text() ++ ':' ++ m.text) }
       say(re.text() ++ ' ' ++ found.joined(separator: ' '))
     }

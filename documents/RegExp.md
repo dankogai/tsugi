@@ -607,7 +607,7 @@ nothing.
 
 ```tsugi
 let words(re:RegExp, s:String):[String] {
-  let out:[String] = []
+  var out:[String] = []
   for m in re.matchAll(s) { out.push(m.text) }
   out
 }
@@ -688,7 +688,7 @@ change a `var`.
 
 ```tsugi
 let main() {
-  let tried:[I64] = []
+  var tried:[I64] = []
   let re = /\w+(?C1)!/.callout({ c in
     tried.push(c.index)
     0

@@ -246,7 +246,7 @@ let main() {
   say(a === b)
   say('apple' < 'pear')
   say('pea' < 'pear')
-  let c = a
+  var c = a
   c[0] = Byte(98)
   say(a)
   say(a === c)

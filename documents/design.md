@@ -388,7 +388,12 @@ round-trip its own numbers cannot be trusted with them. See
 
 ## Mutation is explicit and local
 
-- `let` is immutable; `var` must be asked for.
+- `let` is immutable; `var` must be asked for. A `let` is neither assigned
+  to nor changed through: `push`, `xs[i] = v`, `p.x = v` and a function
+  declared `var .name` need a `var`. What decides is the variable a
+  change goes through, not the value, which a `var` elsewhere may still
+  change. The rule is about names, so it costs nothing when the program
+  runs.
 - Arrays, `Bytes` and structs are mutable references, like their
   counterparts in most garbage-collected languages. Operations that build a
   new sequence (`++`, `slice`) always return a fresh one, so sharing only

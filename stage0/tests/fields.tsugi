@@ -37,7 +37,7 @@ let typed(e:Expr):Bytes {
 
 let main() {
   // Each value gets a default of its own.
-  let n = Node { name: 'a' }
+  var n = Node { name: 'a' }
   n.kids.push(Node { name: 'b', depth: 5 })
   let m = Node { name: 'c' }
   say(n.kids.count)
@@ -45,7 +45,7 @@ let main() {
   say(n.depth)
   say(n.kids[0].depth)
   // With every field defaulted there is nothing to write.
-  let b:Box<I64> = Box()
+  var b:Box<I64> = Box()
   b.items.push(3)
   say(b.items)
   say(b.label)

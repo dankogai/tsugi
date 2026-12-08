@@ -34,7 +34,7 @@ let valueName(full:Bytes):Bytes {
 }
 
 let valueTexts(xs:[Value]):Bytes {
-  let shown:[Bytes] = []
+  var shown:[Bytes] = []
   for x in xs { shown.push(x.text()) }
   shown.joined(separator: ', ')
 }
@@ -54,7 +54,7 @@ extend Value:Printable {
       .array(xs) => '[' ++ valueTexts(xs) ++ ']',
       .map(keys, values) => {
         if keys.count == 0 { return '[:]' }
-        let shown:[Bytes] = []
+        var shown:[Bytes] = []
         for i in 0 ..< keys.count {
           shown.push(keys[i].text() ++ ': ' ++ values[i].text())
         }

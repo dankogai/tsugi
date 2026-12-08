@@ -251,20 +251,20 @@ at every call.
 struct Countdown { .left:I64 }
 
 let main() {
-  let fibonacci = sequence(state: [0, 1]) { s in
+  let fibonacci = sequence(state: [0, 1]) { var s in
     let now = s[0]
     s[0] = s[1]
     s[1] = now + s[1]
     Option.some(now)
   }
-  let small:[I64] = []
+  var small:[I64] = []
   for n in fibonacci {
     if n > 100 { break }
     small.push(n)
   }
   say(small)
 
-  let down = sequence(state: Countdown(3), next: { c in
+  let down = sequence(state: Countdown(3), next: { var c in
     if c.left == 0 { return nil }
     c.left -= 1
     .some(c.left + 1)

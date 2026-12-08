@@ -7,7 +7,7 @@ source declares stays in the World for the next `eval`.
 
 ```tsugi
 let main() {
-  let w = World()
+  var w = World()
   say(w.eval("42.0 + 0.195"))
   say(w.eval("let double(n:I64):I64 { n * 2 }"))
   say(w.eval("double(21)"))
@@ -55,10 +55,13 @@ initializers of its variables run in the order they are written.
 - Each World is a program of its own. `World()` makes a new one; `global`
   is one that every file of the program shares, and `eval(source)` is
   `global.eval(source)`.
+- `eval` changes the World, which keeps what it declares, so it is
+  declared `var .eval`: a World is kept in a `var` to be given source,
+  `var w = World()`.
 
 ```tsugi
 let main() {
-  let w = World()
+  var w = World()
   say(w.eval("var count = 0"))
   say(w.eval("for i in 1 ... 4 { count += i }; count"))
   say(w.eval("struct Point { .x:I64, .y:I64 }"))
@@ -141,7 +144,7 @@ what trapped in front.
 
 ```tsugi
 let main() {
-  let w = World()
+  var w = World()
   say(w.eval("nope"))
   say(w.eval("[1, 2][2]"))
   say(w.eval("1 / (2 - 2)"))
@@ -192,7 +195,7 @@ on.
 
 ```tsugi
 let main() {
-  let w = World()
+  var w = World()
   say(w.eval("let down(n:I64):I64 { if n == 0 { 0 } else { 1 + down(n - 1) } }"))
   say(w.eval("down(50000)"))
   say(w.eval("let forever(n:I64):I64 { forever(n + 1) + 1 }"))
@@ -225,7 +228,7 @@ the evaluator is not itself interpreted.
 
 ```tsugi
 let main() {
-  let w = World()
+  var w = World()
   say(w.eval("let base = 20"))
   say(w.eval("eval(`base + 1`)"))
   say(w.eval("eval(`let more = base * 2`)"))
@@ -264,7 +267,7 @@ its module itself; a program that reads modules needs the directory, as in
 ```tsugi
 let main() {
   writeFile('shapes.tsugi', 'struct Rect { .w:I64, .h:I64 }\nlet area(r:Rect):I64 { r.w * r.h }\n')
-  let w = World()
+  var w = World()
   say(w.eval("use shapes"))
   say(w.eval("shapes.area(shapes.Rect(3, 4))"))
   say(w.eval("let big = shapes.Rect(10, 10)"))

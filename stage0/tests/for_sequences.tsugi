@@ -14,7 +14,7 @@ outer: for x in s {
 struct Countdown { .from:I64 }
 extend Countdown:Sequence<I64> {
   let .iterator():Iterator<I64> {
-    let left = [.from]
+    var left = [.from]
     Iterator({
       if left[0] <= 0 { return nil }
       left[0] -= 1

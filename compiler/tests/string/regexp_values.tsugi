@@ -13,7 +13,7 @@ let main() {
   say(/^\p{in=6.0}$/.test("😀"))
   say(/^\p{in=6.1}$/.test("😀"))
   // A callout sees places in characters.
-  let places:[I64] = []
+  var places:[I64] = []
   let re = /(?J)(?:(?<w>\p{Hangul}+)|(?<w>\p{Han}+))(?C1)/.callout({ c in
     places.push(c.index)
     0

@@ -1,0 +1,6 @@
+let main() {
+  match Option.some(1) {
+    .some(var _) => {}
+    nil => {}
+  }
+}

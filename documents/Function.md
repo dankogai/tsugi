@@ -255,7 +255,7 @@ value its name is the function with that value already in hand.
 ```tsugi
 struct Counter { .n:I64 = 0 }
 
-let Counter.bump(by:I64):I64 {
+var Counter.bump(by:I64):I64 {
   .n += by
   .n
 }
@@ -264,7 +264,7 @@ let main() {
   let show:(Bytes):Unit = say
   show('say is a value')
 
-  let c = Counter()
+  var c = Counter()
   let bump = c.bump                 // the `bump` of this counter
   bump(5)
   say(bump(1))
@@ -391,8 +391,8 @@ let main() {
 
 - The caller sees nothing of it: `x` is still 1. Only the name inside
   the function is given a new value. An array, a struct or `Bytes` is
-  still the same one the caller has, so `xs.push(1)` shows there, with
-  `var` or without, and `xs = []` does not.
+  still the same one the caller has, so `xs.push(1)`, which needs the
+  `var`, shows there, and `xs = []` does not.
 - `let n:I64` may be written for a parameter, and means what `n:I64`
   does.
 - It is not part of the function's type: `(I64, I64):I64` either way,
@@ -598,6 +598,7 @@ true
 | Written                              | Gives the type                         |
 | ------------------------------------ | -------------------------------------- |
 | `let Type.name(a:A):R { ... }`       | a function called on a value           |
+| `var Type.name(a:A):R { ... }`       | the same, which changes the value      |
 | `let Type::name(a:A):R { ... }`      | a function of the type                 |
 | `let Type.name:R { ... }`            | a property that is read                |
 | `var Type.name:R { get { } set { } }` | a property that is read and assigned  |
@@ -605,9 +606,13 @@ true
 | `let Type<T:Bound>.name ...`         | any of them, for a generic type        |
 
 - `self` is never written among the parameters: the dot says it is there.
-- A function of a type is declared with `let`. Which function a call
-  means is settled when the program is compiled, so there is no `var`
-  one.
+- A function called on a value that changes it is declared `var .name`.
+  In one declared `let`, `self` is a `let`, through which nothing is
+  changed, and one declared `var` cannot be called on a `let`. See
+  [`let` and `var`](reference.md#let-and-var).
+- Any other function of a type is declared with `let`. Which function a
+  call means is settled when the program is compiled, so there is no
+  `var` one.
 - `extend Type:Trait { ... }` is still how a type keeps a
   [trait](trait.md)'s promise.
 - The name of the first argument can pick among functions of one name:

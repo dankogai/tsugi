@@ -1,0 +1,1 @@
+err_var_underscore.tsugi:3:11: error: `_` binds nothing to be a `var`

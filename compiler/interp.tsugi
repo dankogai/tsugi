@@ -66,7 +66,7 @@ extend Frame {
     if at < 0 { nil } else { .some(.localValues[at]) }
   }
 
-  let .set(name:Bytes, v:Value) {
+  var .set(name:Bytes, v:Value) {
     let at = .find(name)
     if at >= 0 {
       .localValues[at] = v
@@ -78,7 +78,7 @@ extend Frame {
 
   // Gives the local `name` the value `v` as it comes into being: in a new
   // box, if it is kept in one.
-  let .bind(name:Bytes, v:Value) {
+  var .bind(name:Bytes, v:Value) {
     if .boxed.count > 0 && .boxed.has(name) {
       .set(name, .array([v]))
     } else {
@@ -99,7 +99,7 @@ extend Frame {
   }
 
   // Sets the local `name`, which is there already, to `v`.
-  let .assign(name:Bytes, v:Value) {
+  var .assign(name:Bytes, v:Value) {
     if .boxed.count > 0 && .boxed.has(name) {
       arrayOf(.held(name))[0] = v
     } else {
@@ -161,7 +161,7 @@ let substWith(t:ast.Type, names:[Bytes], args:[ast.Type]):ast.Type {
 
 let substAllWith(ts:[ast.Type], names:[Bytes], args:[ast.Type]):[ast.Type] {
   if names.count == 0 { return ts }
-  let out:[ast.Type] = []
+  var out:[ast.Type] = []
   for t in ts { out.push(substWith(t, names, args)) }
   out
 }
@@ -414,7 +414,7 @@ struct Step { .e:ast.Expr, .f:Frame, .at:I64 }
 let rested(e:ast.Expr, f:Frame, at:I64, again:Task?):Task {
   if let t = again {
     match t {
-      .rest(s) => {
+      .rest(var s) => {
         s.at = at
         return t
       }
@@ -568,7 +568,7 @@ extend Machine {
     if evaluated(pos) { placeOf(pos) } else { '' }
   }
 
-  let .restore(at:[I64]) {
+  var .restore(at:[I64]) {
     while .todo.count > at[0] { .todo.pop() }
     .cut(at[1])
     .calls = at[2]
@@ -576,7 +576,7 @@ extend Machine {
   }
 
   // Takes in the declarations of more of the program.
-  let .learn(fns:[ast.FnDecl]) {
+  var .learn(fns:[ast.FnDecl]) {
     for f in fns {
       .decls[f.name] = f
       if f.name == 'core.World::eval' { .evaluator = .some(f) }
@@ -586,7 +586,7 @@ extend Machine {
   // The value of a top-level variable, or of a statement, of the newest
   // piece of the program, in order. What was under way before, if this is
   // an `eval` inside another, is left for that one to go on with.
-  let .run(g:ast.GlobalDecl):Value {
+  var .run(g:ast.GlobalDecl):Value {
     let base = .todo.count
     .here = nowhere
     .call(g.name ++ '%init', [], [])
@@ -596,10 +596,10 @@ extend Machine {
     v
   }
 
-  let .give(v:Value) { .vals.push(v) }
+  var .give(v:Value) { .vals.push(v) }
 
   // The last `n` values, taken off the list.
-  let .take(n:I64):[Value] {
+  var .take(n:I64):[Value] {
     let from = .vals.count - n
     let out = .vals.slice(from, .vals.count)
     .cut(from)
@@ -607,11 +607,11 @@ extend Machine {
   }
 
   // Drops the values past the first `height`.
-  let .cut(height:I64) {
+  var .cut(height:I64) {
     while .vals.count > height { .vals.pop() }
   }
 
-  let .next(t:Task) {
+  var .next(t:Task) {
     match t {
       .work(e, f) => .start(e, f),
       .rest(s) => .resume(s.e, s.f, s.at, .some(t)),
@@ -621,7 +621,7 @@ extend Machine {
         .making.pop()
         .globals[name] = .vals[.vals.count - 1]
       }
-      .fill(out, callee, i, n) => {
+      .fill(var out, callee, i, n) => {
         if i > 0 { out.push(.vals.pop()) }
         if i == n {
           .give(.array(out))
@@ -647,7 +647,7 @@ extend Machine {
   }
 
   // The top-level variable `name`, made the first time it is read.
-  let .global(name:Bytes) {
+  var .global(name:Bytes) {
     if let v = .globals[name] {
       .give(v)
       return
@@ -661,20 +661,20 @@ extend Machine {
   }
 
   // A call under way: where a `return` in it is to come to.
-  let .enter() {
+  var .enter() {
     .calls += 1
     if .calls > maxCalls { raise('calls nest too deeply') }
     .todo.push(Task.done(.vals.count, .here))
   }
 
   // A call of the top-level function `name` at the type arguments `targs`.
-  let .call(name:Bytes, targs:[ast.Type], args:[Value]) {
+  var .call(name:Bytes, targs:[ast.Type], args:[Value]) {
     .callWith(.callees[name] ?? .callee(name), targs, args)
   }
 
   // The function that the call `e` names, `name`: looked up once, and then
   // kept by its place among those the machine has looked up.
-  let .calleeOf(e:ast.Expr, name:Bytes):Callee {
+  var .calleeOf(var e:ast.Expr, name:Bytes):Callee {
     if e.place >= 0 { return .calleeAt[e.place] }
     let c = .callees[name] ?? .callee(name)
     e.place = .calleeAt.count
@@ -683,7 +683,7 @@ extend Machine {
   }
 
   // A call of the function `c` at the type arguments `targs`.
-  let .callWith(c:Callee, targs:[ast.Type], args:[Value]) {
+  var .callWith(c:Callee, targs:[ast.Type], args:[Value]) {
     // A trait's function is whichever extension fits the type `Self` is.
     if let method = c.sig.method {
       let mine = targs[0]
@@ -694,7 +694,7 @@ extend Machine {
         .arrayTy(elem) => [elem],
         _ => [],
       }
-      let implArgs:[ast.Type] = []
+      var implArgs:[ast.Type] = []
       for p in impl.tparams {
         implArgs.push(given[ast.indexOf(impl.args, p)])
       }
@@ -708,7 +708,7 @@ extend Machine {
     }
     if c.native > 0 && .carryOut(c.native, targs, args) { return }
     let decl = c.decl ?? bad('the body of ' ++ c.name)
-    let frame = if c.sig.tparams.count == 0 {
+    var frame = if c.sig.tparams.count == 0 {
       Frame { boxed: decl.boxed }
     } else {
       Frame { names: c.sig.tparams, args: targs, boxed: decl.boxed }
@@ -722,7 +722,7 @@ extend Machine {
 
   // The extension of the trait of `method`, which `c` is, that the type
   // head `head` has.
-  let .implOf(c:Callee, method:check.Method, head:Bytes):check.ImplInfo {
+  let .implOf(var c:Callee, method:check.Method, head:Bytes):check.ImplInfo {
     if let known = c.impls[head] { return known }
     let key = check.implKey(method.forTrait, head)
     let found = .info.impls[key] ?? bad('the extension ' ++ key)
@@ -732,9 +732,9 @@ extend Machine {
 
   // What a call of the function `name` needs of it: found, and its body
   // checked, the first time it is called.
-  let .callee(name:Bytes):Callee {
+  var .callee(name:Bytes):Callee {
     let sig = .info.fns[name] ?? bad('the function ' ++ name)
-    let c = Callee { name: name, sig: sig }
+    var c = Callee { name: name, sig: sig }
     let ofTrait = match sig.method {
       .some(_) => true,
       nil => false,
@@ -761,10 +761,10 @@ extend Machine {
   // Carries out core's `mapFind(m, k)`, `mapPlace(m, k, e)`, `mapGet(m,
   // k)` or `mapSet(m, k, v)`, as `what` says, if the machine can hash a
   // key of the type `targs[0]` itself, and says whether it did.
-  let .carryOut(what:I64, targs:[ast.Type], args:[Value]):Bool {
+  var .carryOut(what:I64, targs:[ast.Type], args:[Value]):Bool {
     let h = hashOf(args[1], targs[0]) ?? return false
-    let m = fieldsOf(args[0])
-    let slots = arrayOf(m[slotsField])
+    var m = fieldsOf(args[0])
+    var slots = arrayOf(m[slotsField])
     let n = slots.count
     var s = slotOf(h, n)
     if what == placeEntry {
@@ -773,8 +773,8 @@ extend Machine {
       .give(nothing)
       return true
     }
-    let keys = arrayOf(m[keysField])
-    let live = arrayOf(m[liveField])
+    var keys = arrayOf(m[keysField])
+    var live = arrayOf(m[liveField])
     var e = intOf(slots[s])
     while e >= 0 {
       if boolOf(live[e]) && keys[e] == args[1] { break }
@@ -809,8 +809,8 @@ extend Machine {
 
   // `World.eval` of the program being run, by the World of the program
   // that runs it that the handle says: for 0, the one running it.
-  let .evaluate(args:[Value]) {
-    let fields = fieldsOf(args[0])
+  var .evaluate(args:[Value]) {
+    var fields = fieldsOf(args[0])
     var handle = intOf(fields[0])
     if handle < 0 {
       handle = .worlds.count
@@ -823,7 +823,7 @@ extend Machine {
   }
 
   // A call of a function value.
-  let .callValue(callee:Value, args:[Value]) {
+  var .callValue(callee:Value, args:[Value]) {
     let f = match callee {
       .function(f) => f,
       _ => bad('a function'),
@@ -832,7 +832,7 @@ extend Machine {
       .call(f.name, f.targs, args)
       return
     }
-    let frame = Frame {
+    var frame = Frame {
       names: f.names,
       args: f.args,
       captured: f.captured,
@@ -862,12 +862,12 @@ extend Machine {
   // Where the field `name` of the struct `adt` is.
   // Where the field `name` of the struct `adt` is, which `e` reads: the
   // checker has made it the same struct every time.
-  let .field(e:ast.Expr, adt:Bytes, name:Bytes):I64 {
+  var .field(var e:ast.Expr, adt:Bytes, name:Bytes):I64 {
     if e.place < 0 { e.place = .place(adt, name) }
     e.place
   }
 
-  let .place(adt:Bytes, name:Bytes):I64 {
+  var .place(adt:Bytes, name:Bytes):I64 {
     var known:[Bytes:I64] = [:]
     if let k = .places[adt] { known = k } else { .places[adt] = known }
     if let at = known[name] { return at }
@@ -886,7 +886,7 @@ extend Machine {
   // operator, a field or an element of those. What is worked out here is
   // worked out again in the ordinary way if part of `e` is not so quick;
   // a trap here is one that working it out would have come to there.
-  let .quick(e:ast.Expr, f:Frame):Value? {
+  var .quick(e:ast.Expr, f:Frame):Value? {
     match e.node {
       .intExpr(text) => .some(intValue(literal(text))),
       .boolExpr(value) => .some(boolValue(value)),
@@ -962,7 +962,7 @@ extend Machine {
   // begun at once rather than as a task of its own, so that this recurses
   // as deeply as expressions are written inside each other, but no
   // deeper: the body of a call is always a task.
-  let .start(e:ast.Expr, f:Frame) {
+  var .start(e:ast.Expr, f:Frame) {
     if let v = .quick(e, f) {
       .give(v)
       return
@@ -975,7 +975,7 @@ extend Machine {
       .callExpr(_, args, _, _, _, _) => .parts(e, f, args),
       .ctorExpr(args: args) => .parts(e, f, args),
       .recordExpr(fields: inits) => {
-        let parts:[ast.Expr] = []
+        var parts:[ast.Expr] = []
         for i in inits { parts.push(i.value) }
         .parts(e, f, parts)
       }
@@ -1026,7 +1026,7 @@ extend Machine {
 
   // Goes on with `e` at step `at` once `part` has been worked out, by the
   // task `again` if it has one.
-  let .after(e:ast.Expr, f:Frame, part:ast.Expr, at:I64, again:Task?) {
+  var .after(e:ast.Expr, f:Frame, part:ast.Expr, at:I64, again:Task?) {
     if let v = .quick(part, f) {
       .give(v)
       .resume(e, f, at, again)
@@ -1038,7 +1038,7 @@ extend Machine {
 
   // Goes on with `e` at step 1 once `parts` have been worked out, in
   // order. Those at the front that take no work are worked out at once.
-  let .parts(e:ast.Expr, f:Frame, parts:[ast.Expr]) {
+  var .parts(e:ast.Expr, f:Frame, parts:[ast.Expr]) {
     var first = 0
     while first < parts.count {
       if let v = .quick(parts[first], f) {
@@ -1063,7 +1063,7 @@ extend Machine {
 
   // Goes on with `e` at step `at`, the values it asked for on the list,
   // and its task `again` to go on with it after that, if it has one.
-  let .resume(e:ast.Expr, f:Frame, at:I64, again:Task?) {
+  var .resume(e:ast.Expr, f:Frame, at:I64, again:Task?) {
     .here = e
     match e.node {
       .callExpr(callee, args, direct, targs, _, _) => {
@@ -1124,7 +1124,7 @@ extend Machine {
   }
 
   // The loop `l`, whose task is `t`, works out its condition.
-  let .test(l:Loop, t:Task) {
+  var .test(var l:Loop, t:Task) {
     l.testing = true
     .todo.push(t)
     .start(l.cond, l.f)
@@ -1132,7 +1132,7 @@ extend Machine {
 
   // A round of the loop `l`: its condition, or its body, has been worked
   // out.
-  let .looped(l:Loop, t:Task) {
+  var .looped(var l:Loop, t:Task) {
     if !l.testing {
       .cut(l.height)
       .test(l, t)
@@ -1157,7 +1157,7 @@ extend Machine {
 
   // `break`, `continue` and `return`: drops the tasks up to the loop or
   // the call they are for, and the values that those had left.
-  let .unwind(how:I64, label:Bytes?, v:Value) {
+  var .unwind(how:I64, label:Bytes?, v:Value) {
     while true {
       let t = .todo.pop()
       match t {
@@ -1185,9 +1185,9 @@ extend Machine {
   // A block from its statement `at`, the one before it finished. A
   // statement that finishes at once, as most do, is gone on from here
   // rather than by way of its task.
-  let .block(
+  var .block(
     e:ast.Expr,
-    f:Frame,
+    var f:Frame,
     stmts:[ast.Stmt],
     tail:ast.Expr?,
     at:I64,
@@ -1269,7 +1269,7 @@ extend Machine {
   }
 
   // A choice of a union, or a number conversion such as `F64(n)`.
-  let .construct(
+  var .construct(
     e:ast.Expr,
     f:Frame,
     args:[ast.Expr],
@@ -1287,12 +1287,12 @@ extend Machine {
     }
   }
 
-  let .recordOf(inits:[ast.FieldInit], adt:Bytes) {
+  var .recordOf(inits:[ast.FieldInit], adt:Bytes) {
     let info = .info.adts[adt] ?? bad('the struct ' ++ adt)
     let given = .take(inits.count)
-    let made:[Bytes:Value] = [:]
+    var made:[Bytes:Value] = [:]
     for i in 0 ..< inits.count { made[inits[i].name] = given[i] }
-    let fields:[Value] = []
+    var fields:[Value] = []
     for d in info.fields { fields.push(made[d.name] ?? .unit) }
     .give(.record(adt, fields))
   }
@@ -1307,7 +1307,7 @@ extend Machine {
 
   // The map so far is on top at an odd step, before the entry `at / 2`;
   // at an even step, the map, the key and the value of the entry before.
-  let .mapStep(
+  var .mapStep(
     e:ast.Expr,
     f:Frame,
     entries:[ast.MapEntry],
@@ -1327,7 +1327,7 @@ extend Machine {
     }
   }
 
-  let .index(f:Frame, inner:ast.Expr, whole:Value, i:Value) {
+  var .index(f:Frame, inner:ast.Expr, whole:Value, i:Value) {
     if let v = indexed(whole, i) {
       .give(v)
     } else {
@@ -1350,7 +1350,7 @@ extend Machine {
   }
 
   // A call of a function that is built in, or of a top-level one.
-  let .direct(
+  var .direct(
     e:ast.Expr,
     f:Frame,
     d:Bytes,
@@ -1369,7 +1369,7 @@ extend Machine {
       }
       .todo.push(Task.fill([], given[1], 0, n))
     } else if d == 'bytes' {
-      let out:[Byte] = []
+      var out:[Byte] = []
       for x in arrayOf(given[0]) {
         let n = intOf(x)
         if n < 0 || n > 255 { raise(notByte(n)) }
@@ -1382,7 +1382,7 @@ extend Machine {
   }
 
   // What Bytes and arrays do, and the runtime.
-  let .builtin(d:Bytes, given:[Value]):Value {
+  var .builtin(d:Bytes, given:[Value]):Value {
     let a = if given.count > 0 { given[0] } else { .unit }
     if d == '%len' {
       return match a {
@@ -1410,7 +1410,7 @@ extend Machine {
       return .unit
     }
     if d == '%pop' {
-      let xs = arrayOf(a)
+      var xs = arrayOf(a)
       if xs.count == 0 { raise('pop from an empty array') }
       return xs.pop()
     }
@@ -1471,7 +1471,7 @@ extend Machine {
 
   // `F64(x)` and `F32(x)`: of another number, of text, or of a sign, an
   // exponent and a significand.
-  let .toFloat(f:Frame, conv:Bytes, args:[ast.Expr], given:[Value]) {
+  var .toFloat(f:Frame, conv:Bytes, args:[ast.Expr], given:[Value]) {
     let single = conv == 'Float32'
     let source = .typeOf(args[0], f)
     let from = ast.kind(source)
@@ -1495,7 +1495,7 @@ extend Machine {
   }
 
   // At step 1 the left operand is on top, at step 2 both.
-  let .binary(
+  var .binary(
     e:ast.Expr,
     f:Frame,
     op:Bytes,
@@ -1620,7 +1620,7 @@ extend Machine {
   }
 
   // An assignment works out what it assigns to, then the value.
-  let .assigning(
+  var .assigning(
     e:ast.Expr,
     f:Frame,
     target:ast.Expr,
@@ -1639,19 +1639,19 @@ extend Machine {
     }
   }
 
-  let .assigned(f:Frame, target:ast.Expr) {
+  var .assigned(var f:Frame, target:ast.Expr) {
     match target.node {
       .indexExpr(inner, _) => {
         let given = .take(3)
         let whole = given[0]
         let v = given[2]
         match whole {
-          .array(xs) => {
+          .array(var xs) => {
             let n = intOf(given[1])
             if n < 0 || n >= xs.count { raise('index out of range') }
             xs[n] = v
           }
-          .bytes(b) => {
+          .bytes(var b) => {
             let n = intOf(given[1])
             if n < 0 || n >= b.count { raise('index out of range') }
             let x = intOf(v)
@@ -1679,7 +1679,7 @@ extend Machine {
         } else {
           let given = .take(2)
           match given[0] {
-            .record(adt, fields) => {
+            .record(adt, var fields) => {
               fields[.field(target, adt, name)] = given[1]
             }
             _ => wrong('a struct'),
@@ -1693,10 +1693,10 @@ extend Machine {
 
   // Whether `v`, of type `t`, fits the pattern `p`, whose names are then
   // bound in `f`.
-  let .matches(p:ast.Pattern, v:Value, t:ast.Type, f:Frame):Bool {
+  let .matches(p:ast.Pattern, v:Value, t:ast.Type, var f:Frame):Bool {
     match p.node {
       .wildPat => true,
-      .bindPat(_, local) => {
+      .bindPat(_, local, _) => {
         f.bind(local, v)
         true
       }
@@ -1747,7 +1747,7 @@ extend Machine {
     match t {
       .adtTy(name, args, _) => {
         let adt = .info.adts[name] ?? bad('the struct ' ++ name)
-        let out:[ast.Type] = []
+        var out:[ast.Type] = []
         for d in adt.fields { out.push(substWith(d.ty, adt.params, args)) }
         out
       }
@@ -1775,10 +1775,10 @@ let imported(r:Result<Value, String>):Value {
   match r {
     .ok(v) => {
       let out:[Value] = []
-      let todo:[Inward] = []
+      var todo:[Inward] = []
       inward(out, v, todo)
       while todo.count > 0 {
-        let x = todo.pop()
+        var x = todo.pop()
         x.into[x.at] = valueOf(x.v, todo)
       }
       .choice('core.Result', 'core.Result.ok', out)
@@ -1792,7 +1792,7 @@ let imported(r:Result<Value, String>):Value {
 // A value still to be made the program's own, and where it goes.
 struct Inward { .v:Value, .into:[Value], .at:I64 }
 
-let inward(out:[Value], v:Value, todo:[Inward]) {
+let inward(var out:[Value], v:Value, var todo:[Inward]) {
   todo.push(Inward { v: v, into: out, at: out.count })
   out.push(.unit)
 }
@@ -1802,7 +1802,7 @@ let stringValue(b:Bytes):Value { .record('core.String', [.bytes(b)]) }
 // The program's own `Value` for `v`: the choice of the same name, whose
 // fields hold what `v` does as the program holds it.
 let valueOf(v:Value, todo:[Inward]):Value {
-  let fields:[Value] = []
+  var fields:[Value] = []
   let name = match v {
     .int(_) => 'int',
     .float(_) => 'float',

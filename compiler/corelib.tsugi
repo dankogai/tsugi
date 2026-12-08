@@ -527,7 +527,7 @@ let remPio2(x:F64):(I64, F64, F64) {
   // Larger yet: |x| as three floats of 24 bits, scaled by 2^-e0.
   let e0 = (ix >> 20) - 1046
   var z = fromWords(ix - (e0 << 20), lowWord(x))
-  let tx = [0.0, 0.0, 0.0]
+  var tx = [0.0, 0.0, 0.0]
   for i in 0 ..< 2 {
     tx[i] = F64(I64(z))
     z = (z - tx[i]) * 16777216.0
@@ -570,10 +570,10 @@ let kernelRemPio2(x:[F64], e0:I64, nx:I64):(I64, F64, F64) {
   var jv = (e0 - 3) / 24
   if jv < 0 { jv = 0 }
   var q0 = e0 - 24 * (jv + 1)
-  let f:[F64] = array(20, { i in 0.0 })
-  let q:[F64] = array(20, { i in 0.0 })
-  let fq:[F64] = array(20, { i in 0.0 })
-  let iq:[I64] = array(20, { i in 0 })
+  var f:[F64] = array(20, { i in 0.0 })
+  var q:[F64] = array(20, { i in 0.0 })
+  var fq:[F64] = array(20, { i in 0.0 })
+  var iq:[I64] = array(20, { i in 0 })
   var j = jv - jx
   for i in 0 ... jx + jk {
     f[i] = if j < 0 { 0.0 } else { F64(twoOverPi[j]) }
@@ -2191,7 +2191,7 @@ let mapFind<K:Hashable + Equatable, V>(m:[K:V], k:K):I64 {
 }
 
 // Gives entry `e`, whose key is `k`, the first free slot.
-let mapPlace<K:Hashable, V>(m:[K:V], k:K, e:I64) {
+let mapPlace<K:Hashable, V>(var m:[K:V], k:K, e:I64) {
   let n = m.slots.count
   var s = mapSlot(k, n)
   while m.slots[s] >= 0 { s = (s + 1) % n }
@@ -2199,7 +2199,7 @@ let mapPlace<K:Hashable, V>(m:[K:V], k:K, e:I64) {
 }
 
 // Drops removed entries and makes a table with room to spare.
-let mapRebuild<K:Hashable, V>(m:[K:V]) {
+let mapRebuild<K:Hashable, V>(var m:[K:V]) {
   let keys = m.allKeys
   let values = m.allValues
   let live = m.live
@@ -2228,7 +2228,7 @@ let mapGet<K:Hashable + Equatable, V>(m:[K:V], k:K):V? {
 }
 
 // m[k] = v
-let mapSet<K:Hashable + Equatable, V>(m:[K:V], k:K, v:V) {
+let mapSet<K:Hashable + Equatable, V>(var m:[K:V], k:K, v:V) {
   let e = mapFind(m, k)
   if e >= 0 {
     m.allValues[e] = v
@@ -2255,7 +2255,7 @@ extend Map<K:Hashable + Equatable, V> {
   }
 
   // Takes the key out, and says whether it was there.
-  let .remove(k:K):Bool {
+  var .remove(k:K):Bool {
     let e = mapFind(self, k)
     if e < 0 { return false }
     .live[e] = false
@@ -2267,7 +2267,7 @@ extend Map<K:Hashable + Equatable, V> {
 extend Map<K, V> {
   // The keys, in the order they were first set.
   let .keys():[K] {
-    let out:[K] = []
+    var out:[K] = []
     var i = 0
     while i < .allKeys.count {
       if .live[i] { out.push(.allKeys[i]) }
@@ -2278,7 +2278,7 @@ extend Map<K, V> {
 
   // The values, in the order of their keys.
   let .values():[V] {
-    let out:[V] = []
+    var out:[V] = []
     var i = 0
     while i < .allKeys.count {
       if .live[i] { out.push(.allValues[i]) }
@@ -2322,7 +2322,7 @@ trait Sequence<Element> {
 }
 
 // Turns `xs` round, in place.
-let reverseValues<T>(xs:[T]) {
+let reverseValues<T>(var xs:[T]) {
   var i = 0
   var j = xs.count - 1
   while i < j {
@@ -2337,7 +2337,7 @@ let reverseValues<T>(xs:[T]) {
 // Sorts `xs` in place, in the order that `by` says: `by(a, b)` is whether
 // `a` goes before `b`. It merges runs of sorted elements, two at a time,
 // so elements of which neither goes before the other keep their order.
-let sortValues<T>(xs:[T], by:(T, T):Bool) {
+let sortValues<T>(var xs:[T], by:(T, T):Bool) {
   let n = xs.count
   if n < 2 { return }
   var from = xs
@@ -2383,7 +2383,7 @@ let sortValues<T>(xs:[T], by:(T, T):Bool) {
 extend Sequence {
   // What `f` makes of each element, in order.
   let .map<U>(f:(Element):U):[U] {
-    let out:[U] = []
+    var out:[U] = []
     let it = .iterator()
     while true {
       match it.next() {
@@ -2397,7 +2397,7 @@ extend Sequence {
   // The elements of the sequences that `f` makes of each element, one
   // after another.
   let .flatMap<U, S:Sequence<U>>(f:(Element):S):[U] {
-    let out:[U] = []
+    var out:[U] = []
     let it = .iterator()
     while true {
       match it.next() {
@@ -2418,7 +2418,7 @@ extend Sequence {
 
   // The elements that `keep` says yes to, in order.
   let .filter(keep:(Element):Bool):[Element] {
-    let out:[Element] = []
+    var out:[Element] = []
     let it = .iterator()
     while true {
       match it.next() {
@@ -2446,7 +2446,7 @@ extend Sequence {
   // The first `n` elements, or all of them if there are fewer. No more
   // than those are asked for, so a sequence without an end has a prefix.
   let .prefix(n:I64):[Element] {
-    let out:[Element] = []
+    var out:[Element] = []
     if n <= 0 { return out }
     let it = .iterator()
     while out.count < n {
@@ -2461,7 +2461,7 @@ extend Sequence {
   // The elements from the first up to, and without, the one that `keep`
   // first says no to: `xs.prefix(while: keep)`.
   let .prefixWhile(keep:(Element):Bool):[Element] {
-    let out:[Element] = []
+    var out:[Element] = []
     let it = .iterator()
     while true {
       match it.next() {
@@ -2480,7 +2480,7 @@ extend Sequence {
 
   // Every element but the first, or but the first `n`.
   let .shift(n:I64 = 1):[Element] {
-    let out:[Element] = []
+    var out:[Element] = []
     let it = .iterator()
     var left = n
     while left > 0 {
@@ -2501,7 +2501,7 @@ extend Sequence {
   // Each element with the one at the same place in `other`, for as long
   // as both have one.
   let .zip<U, S:Sequence<U>>(other:S):[(Element, U)] {
-    let out:[(Element, U)] = []
+    var out:[(Element, U)] = []
     let mine = .iterator()
     let theirs = other.iterator()
     while true {
@@ -2518,7 +2518,7 @@ extend Sequence {
 
   // Each element with how many come before it.
   let .enumerated():[(offset:I64, element:Element)] {
-    let out:[(offset:I64, element:Element)] = []
+    var out:[(offset:I64, element:Element)] = []
     let it = .iterator()
     while true {
       match it.next() {
@@ -2531,7 +2531,7 @@ extend Sequence {
 
   // Every element, in an array.
   let .array():[Element] {
-    let out:[Element] = []
+    var out:[Element] = []
     let it = .iterator()
     while true {
       match it.next() {
@@ -2596,7 +2596,7 @@ trait Joinable {
 
 extend Array<T>:Joinable {
   let .between(parts:[[T]]):[T] {
-    let out:[T] = []
+    var out:[T] = []
     var i = 0
     while i < parts.count {
       if i > 0 { for x in self { out.push(x) } }
@@ -2614,17 +2614,17 @@ extend Array<T:Joinable> {
 
 extend Array<T> {
   // Turns the array round, in place.
-  let .reverse() { reverseValues(self) }
+  var .reverse() { reverseValues(self) }
 
   // Sorts the array in place, as `sorted(by:)` gives it.
-  let .sort(by:(T, T):Bool) { sortValues(self, by) }
+  var .sort(by:(T, T):Bool) { sortValues(self, by) }
 }
 
 extend Array<T:Equatable> {
   // The pieces between each element equal to `separator`: always one more
   // piece than there are separators, so some may be empty.
   let .splitted(separator:T):[[T]] {
-    let parts:[[T]] = []
+    var parts:[[T]] = []
     var piece:[T] = []
     for x in self {
       if x == separator {
@@ -2674,7 +2674,7 @@ extend Lazy<Element> {
     let walk = .walk
     Lazy({
       let it = walk()
-      let given = [0]
+      var given = [0]
       Iterator({
         if given[0] >= n { return nil }
         given[0] += 1
@@ -2688,7 +2688,7 @@ extend Lazy<Element> {
     let walk = .walk
     Lazy({
       let it = walk()
-      let done = [false]
+      var done = [false]
       Iterator({
         if done[0] { return nil }
         if let x = it.next() {
@@ -2704,7 +2704,7 @@ extend Lazy<Element> {
     let walk = .walk
     Lazy({
       let it = walk()
-      let left = [n]
+      var left = [n]
       Iterator({
         while left[0] > 0 {
           left[0] -= 1
@@ -2735,7 +2735,7 @@ extend Lazy<Element> {
     let walk = .walk
     Lazy({
       let it = walk()
-      let count = [0]
+      var count = [0]
       Iterator({
         if let x = it.next() {
           count[0] += 1
@@ -2761,8 +2761,8 @@ extend Iterator<Element>:Sequence<Element> {
 // `sequence(first: x, next: f)`: `x`, then `f(x)`, `f(f(x))` and so on
 // until `f` gives nil. Each is worked out when it is asked for.
 let sequenceFirst<T>(first:T, next:(T):T?):Iterator<T> {
-  let last:[T?] = [nil]
-  let begun = [false]
+  var last:[T?] = [nil]
+  var begun = [false]
   Iterator({
     if !begun[0] {
       begun[0] = true
@@ -2784,7 +2784,7 @@ let sequenceState<S, T>(state:S, next:(S):T?):Iterator<T> {
 extend Bytes:Sequence<Byte> {
   let .iterator():Iterator<Byte> {
     let bs = self
-    let at = [0]
+    var at = [0]
     Iterator({
       if at[0] >= bs.count { return nil }
       at[0] += 1
@@ -2796,7 +2796,7 @@ extend Bytes:Sequence<Byte> {
 extend Array<T>:Sequence<T> {
   let .iterator():Iterator<T> {
     let xs = self
-    let at = [0]
+    var at = [0]
     Iterator({
       if at[0] >= xs.count { return nil }
       at[0] += 1
@@ -2810,7 +2810,7 @@ extend Array<T>:Sequence<T> {
 extend Map<K, V>:Sequence<(key:K, value:V)> {
   let .iterator():Iterator<(key:K, value:V)> {
     let m = self
-    let at = [0]
+    var at = [0]
     Iterator({
       while at[0] < m.allKeys.count && !m.live[at[0]] { at[0] += 1 }
       if at[0] >= m.allKeys.count { return nil }
@@ -2877,8 +2877,8 @@ extend Range<I:Integer + Comparable>:Sequence<I> {
   let .iterator():Iterator<I> {
     let last = .upperBound
     let closed = .closed
-    let at = [.lowerBound]
-    let done = [.isEmpty]
+    var at = [.lowerBound]
+    var done = [.isEmpty]
     Iterator({
       if done[0] { return nil }
       let x = at[0]
@@ -2938,7 +2938,7 @@ extend Stride<I:Integer + Comparable>:Sequence<I> {
   let .iterator():Iterator<I> {
     let r = .range
     let step = .step
-    let left = [.count]
+    var left = [.count]
     // Down from the last integer, which an empty range does not have.
     let first = if left[0] == 0 || step > 0 {
       r.lowerBound
@@ -2947,7 +2947,7 @@ extend Stride<I:Integer + Comparable>:Sequence<I> {
     } else {
       r.upperBound.advanced(by: -1)
     }
-    let at = [first]
+    var at = [first]
     Iterator({
       if left[0] == 0 { return nil }
       let x = at[0]
@@ -2999,7 +2999,7 @@ struct Set<T> { .index:[T:Bool] = mapNew() }
 
 // `Set(xs)`: the elements of an array.
 let setOf<T:Hashable + Equatable>(xs:[T]):Set<T> {
-  let s = Set<T>()
+  var s = Set<T>()
   for x in xs { s.index[x] = true }
   s
 }
@@ -3014,18 +3014,18 @@ extend Set<T:Hashable + Equatable> {
   let .has(x:T):Bool { .index.has(x) }
 
   // Puts `x` in, and says whether it was new.
-  let .insert(x:T):Bool {
+  var .insert(x:T):Bool {
     if .index.has(x) { return false }
     .index[x] = true
     true
   }
 
   // Takes `x` out, and says whether it was there.
-  let .remove(x:T):Bool { .index.remove(x) }
+  var .remove(x:T):Bool { .index.remove(x) }
 
   // The elements of either.
   let .union(other:Set<T>):Set<T> {
-    let out = Set<T>()
+    var out = Set<T>()
     for x in .index.keys() { out.index[x] = true }
     for x in other.index.keys() { out.index[x] = true }
     out
@@ -3033,14 +3033,14 @@ extend Set<T:Hashable + Equatable> {
 
   // The elements of both.
   let .intersection(other:Set<T>):Set<T> {
-    let out = Set<T>()
+    var out = Set<T>()
     for x in .index.keys() { if other.index.has(x) { out.index[x] = true } }
     out
   }
 
   // The elements that `other` does not have.
   let .difference(other:Set<T>):Set<T> {
-    let out = Set<T>()
+    var out = Set<T>()
     for x in .index.keys() { if !other.index.has(x) { out.index[x] = true } }
     out
   }
@@ -3127,7 +3127,7 @@ let zeroBytes(n:I64):Bytes {
 }
 
 // Copies `s` into `out` from index `at` on; returns the index after it.
-let copyInto(out:Bytes, at:I64, s:Bytes):I64 {
+let copyInto(var out:Bytes, at:I64, s:Bytes):I64 {
   var k = 0
   while k < s.count {
     out[at + k] = s[k]
@@ -3170,7 +3170,7 @@ extend Bytes {
   // than there are separators, so some may be empty. An empty `separator`
   // separates nothing.
   let .splitted(separator:Bytes):[Bytes] {
-    let parts:[Bytes] = []
+    var parts:[Bytes] = []
     var start = 0
     while separator.count > 0 {
       match self.findFrom(separator, start) {
@@ -3186,7 +3186,7 @@ extend Bytes {
   }
 
   // Turns the bytes round, in place.
-  let .reverse() {
+  var .reverse() {
     var i = 0
     var j = self.count - 1
     while i < j {
@@ -3200,13 +3200,13 @@ extend Bytes {
 
   // The bytes, the last first.
   let .reversed():Bytes {
-    let out = self.slice(0, self.count)
+    var out = self.slice(0, self.count)
     out.reverse()
     out
   }
 
   // Sorts the bytes in place, as `sorted(by:)` gives them.
-  let .sort(by:(Byte, Byte):Bool) {
+  var .sort(by:(Byte, Byte):Bool) {
     let xs = self.array()
     sortValues(xs, by)
     var i = 0
@@ -3220,7 +3220,7 @@ extend Bytes {
   // goes before `b`. Bytes of which neither goes before the other keep
   // their order.
   let .sorted(by:(Byte, Byte):Bool):Bytes {
-    let out = self.slice(0, self.count)
+    var out = self.slice(0, self.count)
     out.sort(by: by)
     out
   }
@@ -3229,7 +3229,7 @@ extend Bytes {
 h a
   // carriage return before it; the last one need not end in a newline.
   let .lines():[Bytes] {
-    let parts = self.splitted(\'\\n\')
+    var parts = self.splitted(\'\\n\')
     if parts[parts.count - 1].count == 0 { parts.pop() }
     var i = 0
     while i < parts.count {
@@ -3308,7 +3308,7 @@ extend Int64 {
 
 // Multiplies in place by `by` (at most 2^29), adds `add`, and returns the
 // new `n`.
-let mul(limbs:[I64], n:I64, by:I64, add:I64):I64 {
+let mul(var limbs:[I64], n:I64, by:I64, add:I64):I64 {
   var carry = add
   var i = 0
   while i < n {
@@ -3327,7 +3327,7 @@ let mul(limbs:[I64], n:I64, by:I64, add:I64):I64 {
 }
 
 // Divides in place by `by` (at most 2^29) and returns the remainder.
-let div(limbs:[I64], n:I64, by:I64):I64 {
+let div(var limbs:[I64], n:I64, by:I64):I64 {
   var rem = 0
   var i = n - 1
   while i >= 0 {
@@ -3350,7 +3350,7 @@ let trimLimbs(limbs:[I64], n:I64):I64 {
 
 // The decimal digits of the number, most significant first, each 0..9.
 let digits(limbs:[I64], n:I64):[I64] {
-  let out = array(n * 9, { i in 0 })
+  var out = array(n * 9, { i in 0 })
   var i = 0
   while i < n {
     var v = limbs[n - 1 - i]
@@ -3412,7 +3412,7 @@ let digitsOf(bits:I64, keep:I64):Bytes {
     e = exp - 1075
   }
 
-  let limbs = array(90, { i in 0 })
+  var limbs = array(90, { i in 0 })
   limbs[0] = m % 1000000000
   limbs[1] = m / 1000000000
   var n = 2
@@ -3447,7 +3447,7 @@ let digitsOf(bits:I64, keep:I64):Bytes {
   var x = all.count - 1 - places
 
   // Keep that many digits, rounding to nearest and a tie to the even digit.
-  let sig = array(keep, { i in 0 })
+  var sig = array(keep, { i in 0 })
   var i = 0
   while i < keep && i < all.count {
     sig[i] = all[i]
@@ -3790,7 +3790,7 @@ let parseHex(s:Bytes, start:I64, neg:Bool, single:Bool):I64 {
 let parseDecimal(s:Bytes, start:I64, neg:Bool, single:Bool):I64 {
   // No Float64 lies halfway between two others at more than 767 digits, so
   // 800 are kept and the rest only count as "more".
-  let ds:[I64] = []
+  var ds:[I64] = []
   var n = 0
   var dexp = 0
   var count = 0
@@ -3885,7 +3885,7 @@ let parseDecimal(s:Bytes, start:I64, neg:Bool, single:Bool):I64 {
 
   // Into binary, 29 bits at a time, least significant first: a limb of 9
   // digits has fewer than 30 bits.
-  let parts = array(room + room / 16 + 3, { i in 0 })
+  var parts = array(room + room / 16 + 3, { i in 0 })
   var size = 0
   while used > 1 || limbs[0] != 0 {
     parts[size] = div(limbs, used, 536870912)
@@ -4574,7 +4574,7 @@ let utf8AllValid(s:Bytes):Bool {
 }
 
 // The UTF-8 of the code point `cp`, added to `out`.
-let utf8Push(out:[Byte], cp:I64) {
+let utf8Push(var out:[Byte], cp:I64) {
   if cp < 0x80 {
     out.push(Byte(cp))
   } else if cp < 0x800 {
@@ -4596,7 +4596,7 @@ let utf8Push(out:[Byte], cp:I64) {
 // each byte that is not part of any.
 let utf8Repaired(s:Bytes):Bytes {
   if utf8AllValid(s) { return s.slice(0, s.count) }
-  let out:[Byte] = []
+  var out:[Byte] = []
   var i = 0
   while i < s.count {
     let n = utf8Valid(s, i)
@@ -4721,7 +4721,7 @@ extend String {
 extend String:Sequence<Character> {
   let .iterator():Iterator<Character> {
     let s = ._bytes
-    let at = [0]
+    var at = [0]
     Iterator({
       let i = at[0]
       if i >= s.count { return nil }
@@ -4766,7 +4766,7 @@ extend Character:Printable {
 extend CodePoints:Sequence<U32> {
   let .iterator():Iterator<U32> {
     let s = ._bytes
-    let at = [0]
+    var at = [0]
     Iterator({
       let i = at[0]
       if i >= s.count { return nil }
@@ -4877,7 +4877,7 @@ var graphemeRuns:[I64] = []
 
 let graphemeLoad() {
   let t = graphemeTable()
-  let runs:[I64] = []
+  var runs:[I64] = []
   var from = 0
   var n = 0
   var more = 0
@@ -5051,15 +5051,15 @@ let ucTables():[[I64]] {
 let ucPair(a:I64, b:I64):I64 { a << 21 | b }
 
 let ucLoad():[[I64]] {
-  let t = ucTables()
+  var t = ucTables()
   if t[0].count > 0 { return t }
   let n = rxNumbers(ucDecompositionTable())
-  let from:[I64] = []
-  let kinds:[I64] = []
-  let at:[I64] = []
-  let parts:[I64] = []
-  let pairs:[I64] = []
-  let composed:[I64] = []
+  var from:[I64] = []
+  var kinds:[I64] = []
+  var at:[I64] = []
+  var parts:[I64] = []
+  var pairs:[I64] = []
+  var composed:[I64] = []
   var next = 0
   var i = 0
   while i + 1 < n.count {
@@ -5108,7 +5108,7 @@ let ucCombining(t:[[I64]], cp:I64):I64 {
 // `cp` taken apart all the way, added to `out`: by its canonical
 // decomposition, and with `compat` by its compatibility one too. A Hangul
 // syllable is taken apart by arithmetic, into two jamo or three.
-let ucDecompose(t:[[I64]], cp:I64, compat:Bool, out:[I64]) {
+let ucDecompose(t:[[I64]], cp:I64, compat:Bool, var out:[I64]) {
   let s = cp - 0xac00
   if s >= 0 && s < 11172 {
     out.push(0x1100 + s / 588)
@@ -5127,8 +5127,8 @@ let ucDecompose(t:[[I64]], cp:I64, compat:Bool, out:[I64]) {
 // `cps` in canonical order: in each run of code points whose combining
 // class is not 0, those sorted by it, and those of one class kept in the
 // order they came.
-let ucReorder(t:[[I64]], cps:[I64]) {
-  let classes = cps.map({ c in ucCombining(t, c) })
+let ucReorder(t:[[I64]], var cps:[I64]) {
+  var classes = cps.map({ c in ucCombining(t, c) })
   var i = 1
   while i < cps.count {
     let c = cps[i]
@@ -5167,7 +5167,7 @@ let ucComposite(t:[[I64]], a:I64, b:I64):I64 {
 // that nothing between them blocks, a starter or one of the same class or
 // more, joins it if the two compose.
 let ucCompose(t:[[I64]], cps:[I64]):[I64] {
-  let out:[I64] = []
+  var out:[I64] = []
   var starter = 0 - 1
   var last = 0
   for c in cps {
@@ -5231,7 +5231,7 @@ let ucNormalize(s:Bytes, form:NormalForm):Bytes {
 // runs, each where it begins after the last, how many more, how far
 // apart, and by how much each maps, as `rxSigned` reads it. The code
 // points that map go in `from`, sorted, and what they map to in `to`.
-let ucMappingOf(table:Bytes, from:[I64], to:[I64]) {
+let ucMappingOf(table:Bytes, var from:[I64], var to:[I64]) {
   let t = rxNumbers(table)
   var next = 0
   var i = 0
@@ -5297,7 +5297,7 @@ let ucCased(s:Bytes, which:I64):Bytes {
 // The tables of the full case mappings, and those of the decompositions,
 // whose combining classes their conditions need.
 let ucSpecialLoad():[[I64]] {
-  let t = ucLoad()
+  var t = ucLoad()
   if t[15].count > 0 { return t }
   let n = rxNumbers(ucSpecialTable())
   var cp = 0
@@ -5406,7 +5406,7 @@ let ucFullCase(
 
 // A language as SpecialCasing.txt names it: `tr` of `tr-TR` or `TR`.
 let ucLanguage(tag:Bytes):Bytes {
-  let out:[Byte] = []
+  var out:[Byte] = []
   for b in tag {
     let c = I64(b)
     if c == 45 || c == 95 { break }
@@ -5417,7 +5417,7 @@ let ucLanguage(tag:Bytes):Bytes {
 
 // The code points of the valid UTF-8 `s`.
 let ucCodePoints(s:Bytes):[I64] {
-  let cps:[I64] = []
+  var cps:[I64] = []
   var i = 0
   while i < s.count {
     cps.push(utf8At(s, i))
@@ -5491,7 +5491,7 @@ let ucFirstCased(s:Bytes, which:I64, language:Bytes):Bytes {
 // Whether `cp` is White_Space.
 let ucSpace(cp:I64):Bool {
   if cp < 0x80 { return cp == 32 || cp >= 9 && cp <= 13 }
-  let t = ucTables()
+  var t = ucTables()
   if t[25].count == 0 {
     t[25] = rxProperty(rxNamed(rxPropertyNames(), \'White_Space\'))
   }
@@ -5532,7 +5532,7 @@ let ucTrimmed(s:Bytes, start:Bool, end:Bool):Bytes {
 
 // The characters of `fill`, over and over, until there are `n` of them.
 let ucFilled(fill:Bytes, n:I64):Bytes {
-  let out:[Byte] = []
+  var out:[Byte] = []
   var left = n
   var i = 0
   while left > 0 {
@@ -5554,12 +5554,12 @@ let ucFolded(s:Bytes, language:Bytes):Bytes {
 }
 
 let ucNamesLoad():[[I64]] {
-  let t = ucTables()
+  var t = ucTables()
   if t[11].count > 0 { return t }
   let n = rxNumbers(ucNameTable())
-  let from:[I64] = []
-  let at:[I64] = []
-  let words:[I64] = []
+  var from:[I64] = []
+  var at:[I64] = []
+  var words:[I64] = []
   var next = 0
   var i = 0
   while i + 2 < n.count {
@@ -5580,7 +5580,7 @@ let ucNamesLoad():[[I64]] {
   }
   at.push(words.count)
   ucWords = ucNameWords().splitted(\' \')
-  let ruled = rxRunsOf(rxNumbers(ucNameRanges()), 0)
+  var ruled = rxRunsOf(rxNumbers(ucNameRanges()), 0)
   var r = 2
   while r < ruled.count {
     ruled[r] += ucWords.count
@@ -5659,7 +5659,7 @@ let ucCategory(cp:I64):I64 {
 let ucCategoryIs(cp:I64, letter:I64):Bool {
   let k = ucCategory(cp)
   if k < 0 { return false }
-  let t = ucTables()
+  var t = ucTables()
   if t[22].count == 0 {
     for name in rxCategoryNames().splitted(\' \') { t[22].push(I64(name[0])) }
   }
@@ -5753,14 +5753,14 @@ extend String {
   // Its characters the other way round, each as it is: a flag or a letter
   // with its accents stays one.
   let .reversed():String {
-    let parts:[Bytes] = []
+    var parts:[Bytes] = []
     var i = 0
     while i < ._bytes.count {
       let next = graphemeEnd(._bytes, i)
       parts.push(._bytes.slice(i, next))
       i = next
     }
-    let out:[Bytes] = []
+    var out:[Bytes] = []
     var k = parts.count - 1
     while k >= 0 {
       out.push(parts[k])
@@ -5770,7 +5770,7 @@ extend String {
   }
 
   // Turns its characters round, in place, as `reversed()` gives them.
-  let .reverse() { ._bytes = .reversed()._bytes }
+  var .reverse() { ._bytes = .reversed()._bytes }
 
   // Its characters in the order that `by` says, where `by(a, b)` is
   // whether `a` goes before `b`. Characters of which neither goes before
@@ -5782,7 +5782,7 @@ extend String {
   }
 
   // Sorts its characters in place, as `sorted(by:)` gives them.
-  let .sort(by:(Character, Character):Bool) {
+  var .sort(by:(Character, Character):Bool) {
     ._bytes = .sorted(by: by)._bytes
   }
 
@@ -13053,8 +13053,8 @@ let rxText(cps:[I64], from:I64, to:I64):Bytes {
 
 // The ranges of `r` sorted, and joined where they touch.
 let rxNormalize(r:[I64]):[I64] {
-  let lo:[I64] = []
-  let hi:[I64] = []
+  var lo:[I64] = []
+  var hi:[I64] = []
   var k = 0
   while k < r.count {
     lo.push(r[k])
@@ -13071,7 +13071,7 @@ let rxNormalize(r:[I64]):[I64] {
     }
     k += 2
   }
-  let out:[I64] = []
+  var out:[I64] = []
   k = 0
   while k < lo.count {
     if out.count > 0 && lo[k] <= out[out.count - 1] + 1 {
@@ -13087,7 +13087,7 @@ let rxNormalize(r:[I64]):[I64] {
 
 // The code points up to `top` that `r`, normalized, does not have.
 let rxComplement(r:[I64], top:I64):[I64] {
-  let out:[I64] = []
+  var out:[I64] = []
   var next = 0
   var k = 0
   while k < r.count && r[k] <= top {
@@ -13107,7 +13107,7 @@ let rxComplement(r:[I64], top:I64):[I64] {
 
 // What of `lo` to `hi` is in `from` to `to`, moved by `by`, added to
 // `out`.
-let rxShifted(out:[I64], lo:I64, hi:I64, from:I64, to:I64, by:I64) {
+let rxShifted(var out:[I64], lo:I64, hi:I64, from:I64, to:I64, by:I64) {
   let a = if lo > from { lo } else { from }
   let b = if hi < to { hi } else { to }
   if a <= b {
@@ -13118,7 +13118,7 @@ let rxShifted(out:[I64], lo:I64, hi:I64, from:I64, to:I64, by:I64) {
 
 // `r` with the other case of each ASCII letter in it.
 let rxFoldedAscii(r:[I64]):[I64] {
-  let out:[I64] = []
+  var out:[I64] = []
   var k = 0
   while k < r.count {
     out.push(r[k])
@@ -13149,7 +13149,7 @@ let rxHas(r:[I64], cp:I64):Bool {
 
 // `g` with its ASCII capitals made small.
 let rxLower(g:Bytes):Bytes {
-  let out:[Byte] = []
+  var out:[Byte] = []
   for b in g {
     let c = I64(b)
     out.push(if c >= 65 && c <= 90 { Byte(c + 32) } else { b })
@@ -13250,7 +13250,7 @@ let rxRepeatable(n:RxNode):Bool {
 // The numbers of such a table: each in base 32, its last digit `0`-`9` or
 // `a`-`v`, the digits before it `A`-`Z` or `(`-`-`.
 let rxNumbers(t:Bytes):[I64] {
-  let out:[I64] = []
+  var out:[I64] = []
   var n = 0
   for b in t {
     let c = I64(b)
@@ -13272,7 +13272,7 @@ let rxNumbers(t:Bytes):[I64] {
 // Runs of a table from `at` on, each where it begins after the last, how
 // many more and a value: as first, last and value, three by three.
 let rxRunsOf(t:[I64], at:I64):[I64] {
-  let out:[I64] = []
+  var out:[I64] = []
   var next = 0
   var i = at
   while i + 2 < t.count {
@@ -13289,7 +13289,7 @@ let rxRunsOf(t:[I64], at:I64):[I64] {
 
 // The ranges of the runs whose value `keep` has.
 let rxPick(runs:[I64], keep:[Bool]):[I64] {
-  let out:[I64] = []
+  var out:[I64] = []
   var i = 0
   while i < runs.count {
     if keep[runs[i + 2]] {
@@ -13308,7 +13308,7 @@ let rxPick(runs:[I64], keep:[Bool]):[I64] {
 
 // What both `a` and `b`, normalized, have.
 let rxBoth(a:[I64], b:[I64]):[I64] {
-  let out:[I64] = []
+  var out:[I64] = []
   var i = 0
   var j = 0
   while i < a.count && j < b.count {
@@ -13328,7 +13328,7 @@ let rxUnion(a:[I64], b:[I64]):[I64] { rxNormalize(a ++ b) }
 // `name` as the names of properties are compared: in small letters,
 // without white space, `_` or `-`.
 let rxLoose(name:Bytes):Bytes {
-  let out:[Byte] = []
+  var out:[Byte] = []
   for b in name {
     let c = I64(b)
     if c == 32 || c == 95 || c == 45 || c >= 9 && c <= 13 { continue }
@@ -13370,7 +13370,7 @@ let rxCategory(k:I64):[I64] {
   let assigned = rxPick(rxCategoryRuns, array(29, { j in true }))
   let unassigned = rxComplement(assigned, 0x10ffff)
   if short == \'Cn\' { return unassigned }
-  let keep = array(29, { j in false })
+  var keep = array(29, { j in false })
   var j = 0
   while j < 29 {
     let s = rxShortName(rxCategoryNames(), j)
@@ -13397,7 +13397,7 @@ let rxScript(k:I64, extended:Bool):[I64] {
   if !extended { return only }
   let t = rxNumbers(rxScriptExtTable())
   let sets = t[0]
-  let has:[Bool] = []
+  var has:[Bool] = []
   var i = 1
   while has.count < sets {
     let size = t[i]
@@ -13427,7 +13427,7 @@ let rxProperty(k:I64):[I64] {
     i += 1 + t[i] * 2
     j += 1
   }
-  let out:[I64] = []
+  var out:[I64] = []
   var next = 0
   var left = t[i]
   i += 1
@@ -13465,12 +13465,12 @@ let rxValued(key:Bytes):(I64, Bytes)? {
 // passed over, and `\\/` read as `/`, of at most 18 digits, as a fraction
 // in its lowest terms; or nil.
 let rxRatio(t:Bytes):(I64, I64)? {
-  let kept:[I64] = []
+  var kept:[I64] = []
   for b in t {
     if b != Byte(32) && b != Byte(95) { kept.push(I64(b)) }
   }
   // `\\/`, as a literal has it, is `/`.
-  let cs:[I64] = []
+  var cs:[I64] = []
   var k = 0
   while k < kept.count {
     if !(kept[k] == 92 && k + 1 < kept.count && kept[k + 1] == 47) {
@@ -13752,7 +13752,7 @@ let rxScriptsOf(cp:I64):[I64] {
     let s = rxRunValue(rxScriptRuns, cp)
     [if s >= 0 { s } else { k[7] }]
   }
-  let out:[I64] = []
+  var out:[I64] = []
   for s in scripts {
     out.push(s)
     if s == k[2] || s == k[3] || s == k[4] { out.push(k[8]) }
@@ -13808,7 +13808,7 @@ let rxIsScriptRun(text:Bytes, bytesMode:Bool):Bool {
       first = false
       continue
     }
-    let kept:[I64] = []
+    var kept:[I64] = []
     for a in allowed {
       for c in scripts {
         if a == c { kept.push(a) }
@@ -13844,11 +13844,11 @@ let rxFoldLoad() {
     next = cp + 1
     i += 2 + n
   }
-  let orbits:[I64:[I64]] = mapNew()
+  var orbits:[I64:[I64]] = mapNew()
   var k = 0
   while k < rxFoldFrom.count {
     let to = rxFoldTo[k]
-    if let o = orbits[to] {
+    if var o = orbits[to] {
       o.push(rxFoldFrom[k])
     } else {
       orbits[to] = [to, rxFoldFrom[k]]
@@ -13878,7 +13878,7 @@ let rxFind(xs:[I64], cp:I64):I64 {
 // never folds to one that is: it folds simply instead, or not at all; and
 // 2 for (*TURKISH_CASING), where `I` folds to `\xc4\xb1` and `\xc4\xb0` to `i`\
 .
-let rxFoldPush(out:[Byte], cp:I64, how:I64) {
+let rxFoldPush(var out:[Byte], cp:I64, how:I64) {
   let restrict = how == 1
   if how == 2 && (cp == 73 || cp == 0x130) {
     utf8Push(out, if cp == 73 { 0x131 } else { 105 })
@@ -13919,7 +13919,7 @@ let rxFoldText(g:Bytes, how:I64):Bytes {
 let rxFoldedSet(r:[I64], how:I64):[I64] {
   if rxFoldFrom.count == 0 { rxFoldLoad() }
   let restrict = how == 1
-  let out = r.slice(0, r.count)
+  var out = r.slice(0, r.count)
   let orbits = if how != 2 { rxOrbits } else {
     rxOrbits.filter({ o in o.filter({ c in c == 105 }).count == 0 }) ++
       [[105, 0x130], [73, 0x131]]
@@ -13983,7 +13983,7 @@ struct RxParser {
 }
 
 extend RxParser {
-  let .fail(why:Bytes) {
+  var .fail(why:Bytes) {
     if .error.count == 0 { .error = why }
     .i = .cps.count
   }
@@ -13995,7 +13995,7 @@ extend RxParser {
     if .i + k < .cps.count { .cps[.i + k] } else { 0 - 1 }
   }
 
-  let .eat(c:I64):Bool {
+  var .eat(c:I64):Bool {
     if .peek(0) != c { return false }
     .i += 1
     true
@@ -14003,7 +14003,7 @@ extend RxParser {
 
   // In `x` mode, white space and comments from `#` to the end of the line
   // are passed over.
-  let .skip() {
+  var .skip() {
     if !.extended { return }
     while .more {
       let c = .cps[.i]
@@ -14017,8 +14017,8 @@ extend RxParser {
     }
   }
 
-  let .alternation():RxNode {
-    let alts = [.sequence()]
+  var .alternation():RxNode {
+    var alts = [.sequence()]
     while .eat(124) { alts.push(.sequence()) }
     if alts.count == 1 { alts[0] } else { RxNode.alt(alts) }
   }
@@ -14026,9 +14026,9 @@ extend RxParser {
   // The choices of a group, up to its `)`; switches set in it end with
   // it. In `(?|...)`, `reset` is the number of the last group before it,
   // and each choice numbers its groups from there.
-  let .choices(reset:I64):[RxNode] {
+  var .choices(reset:I64):[RxNode] {
     let was = (.fold, .multi, .dotAll, .extended, .noAuto)
-    let alts = [.sequence()]
+    var alts = [.sequence()]
     var most = .groups
     while .eat(124) {
       if reset >= 0 {
@@ -14049,7 +14049,7 @@ extend RxParser {
 
   // The units of the literal code points `cps`: characters, or bytes.
   let .units(cps:[I64]):[RxNode] {
-    let out:[RxNode] = []
+    var out:[RxNode] = []
     if .error.count > 0 { return out }
     if .bytesMode {
       for c in cps {
@@ -14079,7 +14079,7 @@ extend RxParser {
 
   // `units` added to `items`; those that fold, as one, so that a unit of
   // the text may fold to more than one of them.
-  let .add(items:[RxNode], units:[RxNode]) {
+  let .add(var items:[RxNode], units:[RxNode]) {
     if !.fold || .bytesMode || units.count < 2 {
       for u in units { items.push(u) }
       return
@@ -14095,7 +14095,7 @@ extend RxParser {
   }
 
   // Makes the code points waiting in `pending` units of `items`.
-  let .flush(items:[RxNode], pending:[I64]) {
+  let .flush(items:[RxNode], var pending:[I64]) {
     if pending.count == 0 { return }
     .add(items, .units(pending))
     while pending.count > 0 { pending.pop() }
@@ -14110,9 +14110,9 @@ extend RxParser {
   // Items one after another, up to `|`, `)` or the end. Literal code
   // points wait in `pending`, to be made units together: a quantifier
   // repeats the last of them.
-  let .sequence():RxNode {
-    let items:[RxNode] = []
-    let pending:[I64] = []
+  var .sequence():RxNode {
+    var items:[RxNode] = []
+    var pending:[I64] = []
     // Whether the last item may be repeated.
     var repeatable = false
     while true {
@@ -14123,7 +14123,7 @@ extend RxParser {
       if let q = .quantifier() {
         let (low, high, kind) = q
         if pending.count > 0 {
-          let units = .units(pending)
+          var units = .units(pending)
           while pending.count > 0 { pending.pop() }
           let last = units.pop()
           .add(items, units)
@@ -14230,7 +14230,7 @@ extend RxParser {
   // `*`, `+`, `?` or a count in braces, and then `?` for the fewest or
   // `+` to give nothing back: the least, the most (-1 for no limit) and
   // the kind. A brace that begins no count is itself, and gives nil.
-  let .quantifier():(I64, I64, I64)? {
+  var .quantifier():(I64, I64, I64)? {
     let c = .peek(0)
     var low = 0
     var high = 0 - 1
@@ -14285,7 +14285,7 @@ extend RxParser {
   }
 
   // The groups and settings that begin with `(`, which is passed.
-  let .group():RxNode? {
+  var .group():RxNode? {
     if .eat(42) { return .verb() }
     if !.eat(63) {
       if .noAuto { return .some(.body()) }
@@ -14394,7 +14394,7 @@ extend RxParser {
     var dupNames = .dupNames
     var more = .extendedMore
     var restrict = .restrict
-    let ascii = [.asciiD, .asciiS, .asciiW, .asciiP, .asciiT]
+    var ascii = [.asciiD, .asciiS, .asciiW, .asciiP, .asciiT]
     var caret = false
     let start = .i
     while .more && .cps[.i] != 41 && .cps[.i] != 58 {
@@ -14500,7 +14500,7 @@ extend RxParser {
   }
 
   // Sets the switches `aD`, `aS`, `aW`, `aP` and `aT`.
-  let .setAscii(a:[Bool]) {
+  var .setAscii(a:[Bool]) {
     .asciiD = a[0]
     .asciiS = a[1]
     .asciiW = a[2]
@@ -14527,7 +14527,7 @@ extend RxParser {
   // A callout, after `(?C`: `)`, a number and `)`, or text between
   // delimiters, any of `` ` \' " ^ % # $ { `` (`{` ended by `}`), and `)`.
   // A delimiter written twice is itself.
-  let .callout():RxNode? {
+  var .callout():RxNode? {
     let c = .peek(0)
     if c == 41 || rxIsDigit(c) {
       let (n, j) = .number(.i)
@@ -14549,7 +14549,7 @@ extend RxParser {
     }
     let close = if c == 123 { 125 } else { c }
     .i += 1
-    let cps:[I64] = []
+    var cps:[I64] = []
     while true {
       if !.more {
         .fail(\'the text of a callout is not closed\')
@@ -14571,7 +14571,7 @@ extend RxParser {
   }
 
   // A verb or a group that begins with `(*`, which is passed.
-  let .verb():RxNode? {
+  var .verb():RxNode? {
     let start = .i
     while .more && .cps[.i] != 41 && .cps[.i] != 58 { .i += 1 }
     if !.more {
@@ -14638,7 +14638,7 @@ extend RxParser {
 
   // The group of `(*name:...)`, after the colon: `kind` as
   // `rxAssertionNames` has it.
-  let .assertion(kind:I64):RxNode {
+  var .assertion(kind:I64):RxNode {
     let n = .body()
     if kind == 0 { return RxNode.look(n, true, false) }
     if kind == 1 { return RxNode.look(n, true, true) }
@@ -14653,7 +14653,7 @@ extend RxParser {
 
   // The settings at the start of a pattern, such as (*UCP), each in its
   // own `(*...)`.
-  let .settings() {
+  var .settings() {
     while .peek(0) == 40 && .peek(1) == 42 {
       var j = .i + 2
       while j < .cps.count && (rxIsUpper(.cps[j]) || .cps[j] == 95) {
@@ -14718,13 +14718,13 @@ extend RxParser {
   }
 
   // What is in a group, up to its `)`; switches set in it end with it.
-  let .body():RxNode {
+  var .body():RxNode {
     let alts = .choices(0 - 1)
     if alts.count == 1 { alts[0] } else { RxNode.alt(alts) }
   }
 
   // A call of the group named `name`.
-  let .callTo(name:Bytes):RxNode {
+  var .callTo(name:Bytes):RxNode {
     .namedRefs.push(name)
     .recursive = true
     RxNode.callNamed(name)
@@ -14734,9 +14734,9 @@ extend RxParser {
   // numbers, `+n` or `-n` from here, and `<name>` or `\'name\'`, `,` apart;
   // for the list of `what`. A name is -1 in the numbers, and is in the
   // same place in the names.
-  let .groupList(what:Bytes):([I64], [Bytes])? {
-    let gs:[I64] = []
-    let names:[Bytes] = []
+  var .groupList(what:Bytes):([I64], [Bytes])? {
+    var gs:[I64] = []
+    var names:[Bytes] = []
     while true {
       let c = .peek(0)
       if rxIsDigit(c) || (c == 43 || c == 45) && rxIsDigit(.peek(1)) {
@@ -14770,7 +14770,7 @@ extend RxParser {
 
   // The list of groups a call keeps, after its `(`, and the `)` after
   // it.
-  let .keepList(call:RxNode):RxNode? {
+  var .keepList(call:RxNode):RxNode? {
     if let list = .groupList(\'a call\') {
       if !.eat(41) {
         .fail(\'a call and its list of groups end with `)`\')
@@ -14784,7 +14784,7 @@ extend RxParser {
   // `(*scs:(groups)...)`, after the colon: what follows the list matches
   // in what the first of the groups that has matched did, from its
   // start.
-  let .scan():RxNode? {
+  var .scan():RxNode? {
     if !.eat(40) {
       .fail(\'`(*scs:` is followed by a list of groups, such as `(1)`\')
       return nil
@@ -14802,7 +14802,7 @@ extend RxParser {
   // first, then `&`, and the rest from left to right, as parentheses do
   // not say otherwise. Spaces and tabs are passed over, in the classes
   // too.
-  let .extendedClass():RxNode {
+  var .extendedClass():RxNode {
     let more = .extendedMore
     .extendedMore = true
     let r = .setUnion()
@@ -14816,7 +14816,7 @@ extend RxParser {
   }
 
   // Sets joined by `|`, `+`, `-` and `^`.
-  let .setUnion():[I64] {
+  var .setUnion():[I64] {
     var r = .setBoth()
     while .error.count == 0 {
       .skipInClass()
@@ -14838,7 +14838,7 @@ extend RxParser {
   }
 
   // Sets joined by `&`.
-  let .setBoth():[I64] {
+  var .setBoth():[I64] {
     var r = .setOne()
     while .error.count == 0 {
       .skipInClass()
@@ -14849,7 +14849,7 @@ extend RxParser {
   }
 
   // One set of `(?[...])`, and the `!` before it.
-  let .setOne():[I64] {
+  var .setOne():[I64] {
     .skipInClass()
     let top = if .bytesMode { 255 } else { 0x10ffff }
     let c = .peek(0)
@@ -14911,7 +14911,7 @@ extend RxParser {
   // `n`, `+n` or `-n` and then `close`, if it is not -1: the number of a
   // group, counted from the next to be opened or back from the last
   // opened if it has a sign; or -1 if it is wrong.
-  let .groupNumber(close:I64):I64 {
+  var .groupNumber(close:I64):I64 {
     let plus = .eat(43)
     let minus = !plus && .eat(45)
     let (n, j) = .number(.i)
@@ -14939,7 +14939,7 @@ extend RxParser {
   }
 
   // `(?(condition)yes|no)`, after `(?(`.
-  let .condition():RxNode? {
+  var .condition():RxNode? {
     var c = .peek(0)
     var d = .peek(1)
     if c == 63 && d == 67 {
@@ -15027,7 +15027,7 @@ extend RxParser {
 
   // `VERSION=n.m)` or `VERSION>=n.m)` and the choices: whether this is
   // that version of PCRE2, or a later one, as far as the syntax goes.
-  let .version():RxNode? {
+  var .version():RxNode? {
     .i += 7
     let atLeast = .eat(62)
     if !.eat(61) {
@@ -15061,7 +15061,7 @@ extend RxParser {
 
   // The choices of a condition, after it: the first if `yes` holds, and
   // the second, if any, if `no` does.
-  let .branches(yes:RxNode, no:RxNode):RxNode? {
+  var .branches(yes:RxNode, no:RxNode):RxNode? {
     let alts = .choices(0 - 1)
     if alts.count > 2 {
       .fail(\'a condition has at most two choices\')
@@ -15072,7 +15072,7 @@ extend RxParser {
   }
 
   // A group with a name, ended by `close`.
-  let .named(close:I64):RxNode {
+  var .named(close:I64):RxNode {
     let name = .name(close)
     if .error.count > 0 { return RxNode.seq([]) }
     let n = .groups + 1
@@ -15098,7 +15098,7 @@ extend RxParser {
   }
 
   // The name of a group, up to `close`, which is passed.
-  let .name(close:I64):Bytes {
+  var .name(close:I64):Bytes {
     let start = .i
     while .more && rxIsWordChar(.cps[.i]) { .i += 1 }
     let end = .i
@@ -15116,12 +15116,12 @@ extend RxParser {
   // alternative looks back by as many units as it is long, or, if it may
   // be of more than one length, by each of them, the longest first; it
   // must have a limit, and if it is not fixed, the limit is 255.
-  let .behind(n:RxNode, negated:Bool, atomic:Bool):RxNode {
+  var .behind(n:RxNode, negated:Bool, atomic:Bool):RxNode {
     let alts = match n {
       .alt(xs) => xs,
       _ => [n],
     }
-    let looks:[RxNode] = []
+    var looks:[RxNode] = []
     for a in alts {
       let (low, high) = rxSpan(a)
       if high < 0 {
@@ -15151,12 +15151,12 @@ extend RxParser {
   }
 
   // `[...]`, after its `[`.
-  let .klass():RxNode {
+  var .klass():RxNode {
     let negated = .eat(94)
     let top = if .bytesMode { 255 } else { 0x10ffff }
-    let r:[I64] = []
+    var r:[I64] = []
     // What case does not change: escapes such as `\\d` and `\\p`.
-    let kept:[I64] = []
+    var kept:[I64] = []
     var first = true
     while true {
       .skipInClass()
@@ -15251,7 +15251,7 @@ extend RxParser {
 
   // `[:name:]`, or `[:^name:]` for what is not in it, if it is at `[:`,
   // which it passes; or nil, if it is not one.
-  let .posixClass():[I64]? {
+  var .posixClass():[I64]? {
     var j = .i + 2
     let not = j < .cps.count && .cps[j] == 94
     if not { j += 1 }
@@ -15277,14 +15277,14 @@ extend RxParser {
   }
 
   // In `(?xx)`, spaces and tabs in a class are passed over.
-  let .skipInClass() {
+  var .skipInClass() {
     while .extendedMore && .more && (.cps[.i] == 32 || .cps[.i] == 9) {
       .i += 1
     }
   }
 
   // After `\\`.
-  let .escape(inClass:Bool):RxEsc {
+  var .escape(inClass:Bool):RxEsc {
     if !.more {
       .fail(\'`\\\\` ends the pattern\')
       return RxEsc.cp(0)
@@ -15424,7 +15424,7 @@ e)])
 
   // `\\g` and what follows it: `\\gn`, `\\g-n`, `\\g{n}`, `\\g{-n}` or
   // `\\g{name}`.
-  let .groupRef():RxEsc {
+  var .groupRef():RxEsc {
     let open = .peek(0)
     if open == 60 || open == 39 {
       // `\\g<n>`, `\\g<+n>`, `\\g<-n>` or `\\g<name>`, and the same in
@@ -15471,7 +15471,7 @@ e)])
 
   // After `\\p` or `\\P`: a letter or `{name}`, `{^name}` for what is not
   // of it.
-  let .property(negated:Bool):RxEsc {
+  var .property(negated:Bool):RxEsc {
     var not = negated
     var name = \'\'
     if .eat(123) {
@@ -15506,7 +15506,7 @@ e)])
   }
 
   // `\\x` and up to two hex digits, or `\\x{...}`.
-  let .hex():RxEsc {
+  var .hex():RxEsc {
     var n = 0
     if .eat(123) {
       let start = .i
@@ -15534,7 +15534,7 @@ e)])
   }
 
   // `\\o{...}`.
-  let .octal():RxEsc {
+  var .octal():RxEsc {
     if !.eat(123) {
       .fail(\'`\\\\o` is followed by `{` and octal digits\')
       return RxEsc.cp(0)
@@ -15553,7 +15553,7 @@ e)])
   }
 
   // An octal number that began with `n`, and up to `more` digits more.
-  let .octalFrom(n:I64, more:I64):RxEsc {
+  var .octalFrom(n:I64, more:I64):RxEsc {
     var value = n
     var k = 0
     while k < more && .more && .cps[.i] >= 48 && .cps[.i] <= 55 {
@@ -15565,7 +15565,7 @@ e)])
   }
 
   // `n` as a code point, if it can be one in this mode.
-  let .codePoint(n:I64):RxEsc {
+  var .codePoint(n:I64):RxEsc {
     if .bytesMode && n > 255 {
       .fail(\'in bytes mode, a byte is at most `\\\\xff`\')
     } else if n > 0x10ffff {
@@ -15621,7 +15621,7 @@ let rxParse(source:Bytes, switches:Bytes):Result<RxParsed, Bytes> {
   if bytesMode && unicode {
     return .err(\'the switches `b` and `u` cannot both be on\')
   }
-  let cps:[I64] = []
+  var cps:[I64] = []
   if bytesMode {
     for b in source { cps.push(I64(b)) }
   } else {
@@ -15632,7 +15632,7 @@ let rxParse(source:Bytes, switches:Bytes):Result<RxParsed, Bytes> {
       i += utf8Width(I64(source[i]))
     }
   }
-  let p = RxParser {
+  var p = RxParser {
     cps: cps,
     bytesMode: bytesMode,
     fold: fold,
@@ -15693,7 +15693,7 @@ struct RxCompiler {
 extend RxCompiler {
   let .here:I64 { .op.count }
 
-  let .emit(op:I64, x:I64, y:I64, z:I64) {
+  var .emit(op:I64, x:I64, y:I64, z:I64) {
     .op.push(op)
     .x.push(x)
     .y.push(y)
@@ -15702,12 +15702,12 @@ extend RxCompiler {
 
   // Makes the split at `s` try `go` first and `skip` if that fails, or
   // the other way round for the fewest.
-  let .branch(s:I64, go:I64, skip:I64, lazy:Bool) {
+  var .branch(s:I64, go:I64, skip:I64, lazy:Bool) {
     .x[s] = if lazy { skip } else { go }
     .y[s] = if lazy { go } else { skip }
   }
 
-  let .compile(n:RxNode) {
+  var .compile(n:RxNode) {
     match n {
       .lit(g, fold) => {
         .lits.push(g)
@@ -15760,7 +15760,7 @@ extend RxCompiler {
           .y[check] = .here
           .branch(top, top + 1, .here, kind == 1)
         } else {
-          let splits:[I64] = []
+          var splits:[I64] = []
           while k < high {
             splits.push(.here)
             .emit(rxSplit, 0, 0, 0)
@@ -15837,7 +15837,7 @@ extend RxCompiler {
           .emit(rxTest, kind, gs[0], if not { 1 } else { 0 })
         } else {
           // Groups with one name: whether any of them, or none.
-          let tests:[RxNode] = []
+          var tests:[RxNode] = []
           for g in gs { tests.push(RxNode.test(kind, g, \'\', not)) }
           .compile(if not { RxNode.seq(tests) } else {
             RxNode.atomic(RxNode.alt(tests))
@@ -15908,7 +15908,7 @@ extend RxCompiler {
   }
 
   // `x`, in a lookaround: (*ACCEPT) closes no group outside it.
-  let .compileInside(x:RxNode) {
+  var .compileInside(x:RxNode) {
     let open = .open
     .open = []
     .compile(x)
@@ -15917,14 +15917,14 @@ extend RxCompiler {
 
   // Where (*ACCEPT) goes on in a lookaround that is not atomic, or in
   // `(*scs:...)`, if the pattern has one: its rxAcceptAt, or -1.
-  let .acceptOpen():I64 {
+  var .acceptOpen():I64 {
     if !.accepts { return 0 - 1 }
     .emit(rxAcceptAt, 0, 0, 0)
     .here - 1
   }
 
   // Ends what `acceptOpen` began at `a`, (*ACCEPT) going on at `to`.
-  let .acceptClose(a:I64, to:I64) {
+  var .acceptClose(a:I64, to:I64) {
     if a < 0 { return }
     .x[a] = to
     .emit(rxAcceptEnd, 0, 0, 0)
@@ -15933,7 +15933,7 @@ extend RxCompiler {
   // The groups of a list: `gs`, and for each -1 in it, the groups of the
   // name in the same place in `names`.
   let .groupsOf(gs:[I64], names:[Bytes]):[I64] {
-    let out:[I64] = []
+    var out:[I64] = []
     var k = 0
     while k < gs.count {
       if gs[k] >= 0 {
@@ -15948,14 +15948,14 @@ extend RxCompiler {
 
   // Alternatives, each tried after the one before fails; for (*THEN),
   // an alternation if `scoped`.
-  let .alternatives(xs:[RxNode], scoped:Bool) {
+  var .alternatives(xs:[RxNode], scoped:Bool) {
     let was = (.thenRegister, .thenLast)
     let r = .registers
     if scoped {
       .registers += 1
       .emit(rxDepth, r, 0, 0)
     }
-    let jumps:[I64] = []
+    var jumps:[I64] = []
     var k = 0
     while k < xs.count {
       if scoped {
@@ -15981,7 +15981,7 @@ extend RxCompiler {
 }
 
 let rxCompile(p:RxParsed):RxProgram {
-  let c = RxCompiler {
+  var c = RxCompiler {
     registers: (p.groups + 1) * 2,
     names: p.names,
     recursive: p.recursive,
@@ -16129,7 +16129,7 @@ let rxGiveUp(limit:I64):I64 {
 
 // Where each unit of `text` begins, and then where the last ends.
 let rxStarts(text:Bytes, bytesMode:Bool):[I64] {
-  let out:[I64] = []
+  var out:[I64] = []
   var i = 0
   while i < text.count {
     out.push(i)
@@ -16157,14 +16157,14 @@ let rxRunOf<T:Matchable>(re:RegExp, s:T):RxRun {
 }
 
 extend RxRun {
-  let .set(r:I64, v:I64) {
+  var .set(r:I64, v:I64) {
     .trail.push(r)
     .trail.push(.regs[r])
     .regs[r] = v
   }
 
   // Undoes the changes to registers until the trail is `to` long.
-  let .undo(to:I64) {
+  var .undo(to:I64) {
     while .trail.count > to {
       let old = .trail.pop()
       let r = .trail.pop()
@@ -16189,7 +16189,7 @@ extend RxRun {
   }
 
   // Makes `n` where the text ends.
-  let .setEnd(n:I64) {
+  var .setEnd(n:I64) {
     .trail.push(0 - 4)
     .trail.push(.n)
     .n = n
@@ -16198,7 +16198,7 @@ extend RxRun {
   // Calls group `g`, at `pos`, to come back to `back`, keeping what the
   // groups of set `keep` match if it is not -1; false if a call of it at
   // `pos` is already under way, which would never end.
-  let .call(g:I64, pos:I64, back:I64, keep:I64):Bool {
+  var .call(g:I64, pos:I64, back:I64, keep:I64):Bool {
     for f in .calls {
       if .frameGroup[f] == g && .framePos[f] == pos { return false }
     }
@@ -16216,7 +16216,7 @@ extend RxRun {
 
   // Where to go on after group `g` ends: back from the latest call if it
   // is of `g`, or else -1.
-  let .back(g:I64):I64 {
+  var .back(g:I64):I64 {
     if .calls.count == 0 { return 0 - 1 }
     let f = .calls[.calls.count - 1]
     if .frameGroup[f] != g { return 0 - 1 }
@@ -16224,7 +16224,7 @@ extend RxRun {
   }
 
   // Returns from call `f`, the latest: where to go on.
-  let .backFrom(f:I64):I64 {
+  var .backFrom(f:I64):I64 {
     .calls.pop()
     .trail.push(0 - 2)
     .trail.push(f)
@@ -16384,7 +16384,7 @@ extend RxRun {
   // A verb at `at` in the program is gone back to, from `pos`: what it
   // gives up on, in `abort`. Its effect ends at the call it is in, if
   // any, or for (*THEN) at its alternation if that is nearer.
-  let .verbFailed(at:I64, pos:I64) {
+  var .verbFailed(at:I64, pos:I64) {
     let p = .program
     let v = p.x[at]
     if v == rxSkipTo {
@@ -16421,7 +16421,7 @@ extend RxRun {
   }
 
   // Adds a mark: a verb\'s name, passed at `pos`.
-  let .addMark(name:Bytes, pos:I64, skip:Bool) {
+  var .addMark(name:Bytes, pos:I64, skip:Bool) {
     .markName.push(name)
     .markPos.push(pos)
     .markSkip.push(skip)
@@ -16439,7 +16439,7 @@ extend RxRun {
   // match ends, at the first `rxMatch` or `rxSucceed`, or -1 if there is
   // none. Alternatives it leaves behind are dropped. `kind` is 0 for the
   // whole pattern, 1 for an atomic group and 2 for a lookaround.
-  let .run(start:I64, at:I64, kind:I64):I64 {
+  var .run(start:I64, at:I64, kind:I64):I64 {
     let p = .program
     let base = .stack.count
     let trail = .trail.count
@@ -16682,7 +16682,7 @@ extend RxRun {
   // What the callout at `pc` tells its function, at `pos`.
   let .calloutAt(pc:I64, pos:I64):Callout {
     let p = .program
-    let captures:[Range<I64>?] = [.some(Range(.regs[0], pos, false))]
+    var captures:[Range<I64>?] = [.some(Range(.regs[0], pos, false))]
     var g = 1
     while g <= p.groups {
       let a = .regs[g * 2]
@@ -16705,7 +16705,7 @@ extend RxRun {
 
   // The first match at unit `from` or after it: where each group begins
   // and ends, -1 for one that took no part; or nil.
-  let .search(from:I64):[I64]? {
+  var .search(from:I64):[I64]? {
     var start = from
     let size = (.program.groups + 1) * 2
     .backtracks = 0
@@ -16769,7 +16769,7 @@ extend RxRun {
 
 // The Match that `regs` say, in `input`.
 let rxMatchOf<T:Matchable>(input:T, run:RxRun, regs:[I64]):Match<T> {
-  let captures:[T?] = []
+  var captures:[T?] = []
   var k = 0
   while k * 2 < regs.count {
     let a = regs[k * 2]
@@ -16781,7 +16781,7 @@ let rxMatchOf<T:Matchable>(input:T, run:RxRun, regs:[I64]):Match<T> {
     }
     k += 1
   }
-  let named:[Bytes:T] = mapNew()
+  var named:[Bytes:T] = mapNew()
   for name in run.program.names.keys() {
     let g = rxFirstSet(regs, run.program.names[name] ?? [0])
     if let t = captures[g] { named[name] = t }
@@ -16820,7 +16820,7 @@ let rxGroupText(run:RxRun, regs:[I64], g:I64):Bytes {
 // `$\'` what is after it, `$_` all of the text, `$*MARK` and `${*MARK}` the
 // name of the last mark, and `$$` a `$`.
 let rxExpand(t:Bytes, run:RxRun, regs:[I64]):Bytes {
-  let out:[Bytes] = []
+  var out:[Bytes] = []
   let names = run.program.names
   let groups = run.program.groups
   let end = if regs[1] >= regs[0] { regs[1] } else { regs[0] }
@@ -16910,8 +16910,8 @@ let rxReplaceBy<T:Matchable>(
   all:Bool,
   f:(RxRun, [I64]):Bytes,
 ):T {
-  let run = rxRunOf(re, s)
-  let out:[Bytes] = []
+  var run = rxRunOf(re, s)
+  var out:[Bytes] = []
   var last = 0
   var from = 0
   while from <= run.n {
@@ -16953,15 +16953,15 @@ extend RegExp {
 
   // The first match in `s`, if there is one.
   let .exec<T:Matchable>(s:T):Match<T>? {
-    let run = rxRunOf(self, s)
+    var run = rxRunOf(self, s)
     if let regs = run.search(0) { .some(rxMatchOf(s, run, regs)) } else { nil }
   }
 
   // Every match in `s`, in order, none overlapping another. After one
   // that is empty, the next is looked for a unit later.
   let .matchAll<T:Matchable>(s:T):[Match<T>] {
-    let run = rxRunOf(self, s)
-    let out:[Match<T>] = []
+    var run = rxRunOf(self, s)
+    var out:[Match<T>] = []
     var from = 0
     while from <= run.n {
       if let regs = run.search(from) {
@@ -17003,8 +17003,8 @@ extend RegExp {
   // The pieces of `s` between its matches. An empty match splits where
   // it is, but not at the start or at the end of a piece.
   let .splitted<T:Matchable>(s:T):[T] {
-    let run = rxRunOf(self, s)
-    let out:[T] = []
+    var run = rxRunOf(self, s)
+    var out:[T] = []
     var last = 0
     var from = 0
     while from < run.n {

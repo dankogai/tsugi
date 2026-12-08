@@ -2,13 +2,13 @@
 struct Counter { .n:I64 }
 
 extend Counter {
-  let .bump(by:I64):I64 {
+  var .bump(by:I64):I64 {
     .n = .n + by
     .n
   }
   let .get():I64 { .n }
   // `.bump` is `self.bump`, the function, here too.
-  let .bumper():(I64):I64 { .bump }
+  var .bumper():(I64):I64 { .bump }
 }
 
 let each<T>(xs:[T], f:(T):Unit) {
@@ -39,7 +39,7 @@ let main() {
   tell(1.5)
 
   // `value.name` is the function, holding the value it will be called on.
-  let c = Counter { n: 0 }
+  var c = Counter { n: 0 }
   let bump = c.bump
   say(bump(5))
   say(bump(5))
@@ -50,7 +50,7 @@ let main() {
   say(c.bumper()(1))
 
   // The built-in ones too.
-  let out:[I64] = []
+  var out:[I64] = []
   each([3, 4], out.push)
   say(out)
   // `count` is a number, not a function: it does not follow the array.

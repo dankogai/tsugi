@@ -21,12 +21,12 @@ union Term {
 struct Reader { .text:Bytes, .at:I64 = 0 }
 
 extend Reader {
-  let .peek():I64 {
+  var .peek():I64 {
     while .at < .text.count && .text[.at].u8 == 32 { .at += 1 }
     if .at < .text.count { I64(.text[.at]) } else { 0 }
   }
 
-  let .one():Term {
+  var .one():Term {
     let c = .peek()
     .at += 1
     if c == 40 {
@@ -41,7 +41,7 @@ extend Reader {
     .atom(.text.slice(.at - 1, .at))
   }
 
-  let .term():Term {
+  var .term():Term {
     var t = .one()
     while true {
       let c = .peek()
@@ -79,7 +79,7 @@ extend Term:Printable {
 // One step, leftmost and outermost first; nil when there is none to take.
 let step(t:Term):Term? {
   // The term is a head applied to arguments, the last of them first here.
-  let args:[Term] = []
+  var args:[Term] = []
   var head = t
   while true {
     match head {

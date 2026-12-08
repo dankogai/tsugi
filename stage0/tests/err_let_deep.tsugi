@@ -1,0 +1,6 @@
+struct In { .xs:[I64] }
+struct Out { .in:In }
+let main() {
+  let o = Out(In([1]))
+  o.in.xs[0] = 2
+}

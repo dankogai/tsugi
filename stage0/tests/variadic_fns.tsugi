@@ -14,20 +14,20 @@ struct Stack<T> { .items:T... }
 
 extend Stack<T> {
   let ::of(xs:T...):Stack<T> { Stack { items: xs } }
-  let .put(xs:T...) {
+  var .put(xs:T...) {
     for x in xs { .items.push(x) }
   }
 }
 
-trait Sink { let .take(xs:I64...) }
+trait Sink { var .take(xs:I64...) }
 
 struct Tally { .n:I64 = 0 }
 
 extend Tally:Sink {
-  let .take(xs:I64...) { .n += sum() + xs.count }
+  var .take(xs:I64...) { .n += sum() + xs.count }
 }
 
-let feed<S:Sink>(s:S) { s.take(1, 2, 3) }
+let feed<S:Sink>(var s:S) { s.take(1, 2, 3) }
 
 let main() {
   say(sum())
@@ -36,11 +36,11 @@ let main() {
   say(join('-', 'a', 'b', 'c'))
   say(join('-'))
   say(count(1.5, 2.5))
-  let s = Stack::of('a')
+  var s = Stack::of('a')
   s.put('b', 'c')
   s.put()
   say(s.items)
-  let t = Tally()
+  var t = Tally()
   feed(t)
   t.take(4)
   say(t.n)

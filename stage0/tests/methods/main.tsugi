@@ -19,7 +19,7 @@ extend Point {
   // `.x` is `self.x`.
   let .norm1():I64 { .x + .y }
   let .plus(o:Point):Point { Self::at(.x + o.x, self.y + o.y) }
-  let .scale(k:I64) {
+  var .scale(k:I64) {
     .x = .x * k
     .y = .y * k
   }
@@ -34,7 +34,7 @@ extend Point:Printable {
 // their own.
 extend Stack<T> {
   let ::empty():Stack<T> { Stack { items: [] } }
-  let .put(x:T):Stack<T> {
+  var .put(x:T):Stack<T> {
     .items.push(x)
     self
   }
@@ -99,7 +99,7 @@ let zeros<T:Zero + Equatable>(xs:[T]):I64 {
 let start = Point { x: 3, y: 4 }
 
 let main() {
-  let p = Point::at(1, 2)
+  var p = Point::at(1, 2)
   say(p)
   say(p.norm1())
   say(p.plus(Point::origin).doubled())
@@ -109,7 +109,7 @@ let main() {
   Point::made = 0
   say(Point::made)
 
-  let s:Stack<I64> = Stack::empty()
+  var s:Stack<I64> = Stack::empty()
   say(s.put(1).put(2).top())
   say(s.map({ n in F64(n) * 1.5 }).top())
   say(s.describe())

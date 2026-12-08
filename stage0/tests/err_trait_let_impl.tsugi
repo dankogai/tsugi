@@ -1,0 +1,4 @@
+trait T { var .f() }
+struct P { .x:I64 }
+extend P:T { let .f() { } }
+let main() { }

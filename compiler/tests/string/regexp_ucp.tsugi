@@ -1,6 +1,6 @@
 // Verbs, (*UCP) and script runs on Strings.
 let all(re:RegExp, s:String) {
-  let found:[String] = []
+  var found:[String] = []
   for m in re.matchAll(s) {
     if let mark = m.mark {
       found.push(`${m.index}:${m.text}*${String(mark)}`)

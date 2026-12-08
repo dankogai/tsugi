@@ -1,2 +1,2 @@
-trait T { var .f():I64 }
+trait T { var ::f():I64 }
 let main() { }

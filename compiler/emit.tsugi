@@ -175,7 +175,7 @@ let mangle(t:ast.Type):Bytes {
 }
 
 let mangleAll(ts:[ast.Type]):[Bytes] {
-  let out:[Bytes] = []
+  var out:[Bytes] = []
   for t in ts { out.push(mangle(t)) }
   out
 }
@@ -449,7 +449,7 @@ struct Emitter {
 
 extend Emitter {
   // The wasm name of function `name` at type arguments `targs`.
-  let .fnRef(name:Bytes, targs:[ast.Type], pos:ast.Pos):Bytes {
+  var .fnRef(name:Bytes, targs:[ast.Type], pos:ast.Pos):Bytes {
     let sig = ast.sure(.info.fns[name])
     // A trait's function is whichever extension fits the type `Self` is
     // here. The checker has made sure there is one.
@@ -462,7 +462,7 @@ extend Emitter {
         .arrayTy(elem) => [elem],
         _ => [],
       }
-      let implArgs:[ast.Type] = []
+      var implArgs:[ast.Type] = []
       for p in impl.tparams {
         implArgs.push(given[ast.indexOf(impl.args, p)])
       }
@@ -481,7 +481,7 @@ extend Emitter {
       .fnSeen[wasmName] = true
       let decl = ast.sure(.decls[name])
       let env = ast.bind(sig.tparams, targs)
-      let params:[ast.Capture] = []
+      var params:[ast.Capture] = []
       for i in 0 ..< decl.params.count {
         params.push(ast.Capture {
           local: decl.params[i].local,
@@ -502,7 +502,7 @@ extend Emitter {
   }
 
   // A closure value standing for the top-level function `name`.
-  let .fnValue(name:Bytes, targs:[ast.Type], pos:ast.Pos):Bytes {
+  var .fnValue(name:Bytes, targs:[ast.Type], pos:ast.Pos):Bytes {
     let target = .fnRef(name, targs, pos)
     let sig = ast.sure(.info.fns[name])
     let env = ast.bind(sig.tparams, targs)
@@ -526,7 +526,7 @@ extend Emitter {
     '(struct.new ' ++ fnType ++ ' (ref.func ' ++ wrapper ++ '))'
   }
 
-  let .heapType(t:ast.Type):Bytes {
+  var .heapType(t:ast.Type):Bytes {
     if ast.kind(t) == 'bytes' { return '$Bytes' }
     let name = '$' ++ mangle(t)
     if !.typeSeen.has(name) {
@@ -545,7 +545,7 @@ extend Emitter {
     name
   }
 
-  let .valType(t:ast.Type):Bytes {
+  var .valType(t:ast.Type):Bytes {
     let k = ast.kind(t)
     if wide(t) { return 'i64' }
     if k == 'bool' { return 'i32' }
@@ -555,13 +555,13 @@ extend Emitter {
     '(ref ' ++ .heapType(t) ++ ')'
   }
 
-  let .localType(t:ast.Type):Bytes {
+  var .localType(t:ast.Type):Bytes {
     if isRef(t) { '(ref null ' ++ .heapType(t) ++ ')' } else { .valType(t) }
   }
 
   // The type of a box that keeps a `t`: a struct of one field that can be
   // set, which a function and the lambdas that capture a `var` of it share.
-  let .boxType(t:ast.Type):Bytes {
+  var .boxType(t:ast.Type):Bytes {
     let name = '$%box<' ++ mangle(t) ++ '>'
     if !.boxTypes.has(name) {
       .boxTypes[name] = true
@@ -571,7 +571,7 @@ extend Emitter {
     name
   }
 
-  let .result(t:ast.Type):Bytes {
+  var .result(t:ast.Type):Bytes {
     if ast.kind(t) == 'unit' { '' } else { ' (result ' ++ .valType(t) ++ ')' }
   }
 
@@ -583,7 +583,7 @@ extend Emitter {
   }
 
   // The wasm struct of constructor `ctor` (a full name) in union type `t`.
-  let .ctorStruct(t:ast.Type, ctor:Bytes):Bytes {
+  var .ctorStruct(t:ast.Type, ctor:Bytes):Bytes {
     .heapType(t) ++ '.' ++ ast.sure(.info.ctors[ctor]).short
   }
 
@@ -591,7 +591,7 @@ extend Emitter {
   let .recordFields(t:ast.Type):[Field] {
     let adt = ast.sure(.info.adts[adtName(t)])
     let env = ast.bind(adt.params, adtArgs(t))
-    let out:[Field] = []
+    var out:[Field] = []
     for f in adt.fields {
       out.push(Field { name: f.name, ty: ast.subst(f.ty, env) })
     }
@@ -608,7 +608,7 @@ extend Emitter {
 
   // The name of the function that does `op` on the type `t`, which is
   // written out the first time it is asked for.
-  let .helper(t:ast.Type, op:Bytes):Bytes {
+  var .helper(t:ast.Type, op:Bytes):Bytes {
     let h = .heapType(t)
     let name = h ++ '.' ++ op
     if .helpers.has(name) { return name }
@@ -629,7 +629,7 @@ extend Emitter {
     // How an element sits in the array, and how it travels outside it.
     let stored = if isArray { .valType(elemOf(t)) } else { 'i32' }
     let passed = if isArray { .valType(elemOf(t)) } else { 'i64' }
-    let lines:[Bytes] = []
+    var lines:[Bytes] = []
     if op == 'set' {
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
         ') (param $i i64) (param $v ' ++ passed ++ ')')
@@ -822,11 +822,11 @@ extend Emitter {
     name
   }
 
-  let .stringLit(value:Bytes):Bytes {
+  var .stringLit(value:Bytes):Bytes {
     if !.strings.has(value) {
       // Collected a byte at a time, and made Bytes once: a long literal
       // would take long to grow a Bytes at a time.
-      let data:[Byte] = []
+      var data:[Byte] = []
       for b in value {
         let c = I64(b)
         data.push(Byte(92))
@@ -877,7 +877,7 @@ extend Code {
   let .typeOf(e:ast.Expr):ast.Type { ast.subst(ast.sure(e.ty), .w.env) }
 
   // `%` cannot appear in a tsugi identifier, so these never collide.
-  let .temp(t:ast.Type):Bytes {
+  var .temp(t:ast.Type):Bytes {
     let name = '$%' ++ .fresh.text()
     .fresh += 1
     .locals.push('(local ' ++ name ++ ' ' ++ .em.localType(t) ++ ')')
@@ -885,7 +885,7 @@ extend Code {
   }
 
   // Whether `l` and `r`, of type `t`, are identical, which is `===`.
-  let .identical(t:ast.Type, l:Bytes, r:Bytes):Bytes {
+  var .identical(t:ast.Type, l:Bytes, r:Bytes):Bytes {
     let k = ast.kind(t)
     if wide(t) { return '(i64.eq ' ++ l ++ ' ' ++ r ++ ')' }
     if k == 'bool' || k == 'unit' {
@@ -927,7 +927,7 @@ extend Code {
   // `x === .c`, where `.c` is a choice without fields, and so `x == .c`
   // of an `enum`, and the same the other way round and negated: whether
   // `x` is that choice, without making one to compare it with.
-  let .choiceTest(op:Bytes, left:ast.Expr, right:ast.Expr):Bytes? {
+  var .choiceTest(op:Bytes, left:ast.Expr, right:ast.Expr):Bytes? {
     let identity = op == '===' || op == '!=='
     if !identity && op != '==' && op != '!=' { return nil }
     let (x, ctor) = if let c = fieldless(right) {
@@ -949,7 +949,7 @@ extend Code {
     }
   }
 
-  let .label(base:Bytes):Bytes {
+  var .label(base:Bytes):Bytes {
     let name = '$' ++ base ++ '%' ++ .fresh.text()
     .fresh += 1
     name
@@ -957,13 +957,13 @@ extend Code {
 
   // The value of `e` to keep or pass on: for Unit, the 0 that stands for
   // it, after whatever `e` does.
-  let .value(e:ast.Expr):Bytes {
+  var .value(e:ast.Expr):Bytes {
     let code = .expr(e)
     if ast.isUnit(.typeOf(e)) { code ++ ' (i32.const 0)' } else { code }
   }
 
   // One folded instruction that leaves the value of `e` (nothing for Unit).
-  let .expr(e:ast.Expr):Bytes {
+  var .expr(e:ast.Expr):Bytes {
     let ty = .typeOf(e)
     // What is read from where a Unit is kept is the 0, which is not wanted.
     let read = { (code:Bytes):Bytes in
@@ -1136,7 +1136,7 @@ extend Code {
     }
   }
 
-  let .call(
+  var .call(
     e:ast.Expr,
     ty:ast.Type,
     callee:ast.Expr,
@@ -1167,7 +1167,7 @@ extend Code {
 
   // A call of the top-level or built-in function `d`, whose arguments are
   // already written, as `given`.
-  let .direct(
+  var .direct(
     e:ast.Expr,
     ty:ast.Type,
     d:Bytes,
@@ -1239,7 +1239,7 @@ extend Code {
     '(call ' ++ f ++ given ++ ')'
   }
 
-  let .lambda(
+  var .lambda(
     ty:ast.Type,
     params:[ast.LambdaParam],
     body:ast.Expr,
@@ -1249,7 +1249,7 @@ extend Code {
   ):Bytes {
     let fnType = .em.heapType(ty)
     let name = .w.root ++ '%fn' ++ id.text()
-    let caught:[ast.Capture] = []
+    var caught:[ast.Capture] = []
     for c in captures {
       caught.push(ast.Capture { local: c.local, ty: ast.subst(c.ty, .w.env) })
     }
@@ -1272,7 +1272,7 @@ extend Code {
     }
     .em.funcRefs.push(name)
     let types = paramsOf(ty)
-    let taken:[ast.Capture] = []
+    var taken:[ast.Capture] = []
     for i in 0 ..< params.count {
       taken.push(ast.Capture { local: params[i].local, ty: types[i] })
     }
@@ -1294,7 +1294,7 @@ extend Code {
     '(struct.new ' ++ shape ++ ' ' ++ alloc ++ ')'
   }
 
-  let .ctor(
+  var .ctor(
     e:ast.Expr,
     ty:ast.Type,
     args:[ast.Expr],
@@ -1344,7 +1344,7 @@ extend Code {
       if args.count == 3 || from == 'bytes' {
         let name = if args.count == 3 { 'compose' } else { 'parse' }
         let none:[ast.Type] = []
-        let given:[Bytes] = []
+        var given:[Bytes] = []
         for a in args { given.push(.expr(a)) }
         let full = 'core.' ++ name ++ if single { '32' } else { '' }
         let call = '(call ' ++ .em.fnRef(full, none, e.pos) ++ ' ' ++
@@ -1367,16 +1367,16 @@ extend Code {
       return '(' ++ how ++ ' ' ++ .expr(args[0]) ++ ')'
     }
     let shape = .em.ctorStruct(ty, ctor)
-    let given:[Bytes] = []
+    var given:[Bytes] = []
     for a in args { given.push(.value(a)) }
     '(struct.new ' ++ shape ++ ' ' ++ given.joined(separator: ' ') ++ ')'
   }
 
   // The checker has put the values in the order declared.
-  let .record(ty:ast.Type, inits:[ast.FieldInit]):Bytes {
+  var .record(ty:ast.Type, inits:[ast.FieldInit]):Bytes {
     let fields = .em.recordFields(ty)
-    let out:[Bytes] = []
-    let temps:[Bytes:Bytes] = [:]
+    var out:[Bytes] = []
+    var temps:[Bytes:Bytes] = [:]
     for i in inits {
       let t = fieldType(fields, i.name)
       let tmp = .temp(t)
@@ -1390,7 +1390,7 @@ extend Code {
       ' (struct.new ' ++ h ++ made ++ '))'
   }
 
-  let .binary(
+  var .binary(
     e:ast.Expr,
     ty:ast.Type,
     op:Bytes,
@@ -1469,11 +1469,11 @@ extend Code {
     '(' ++ ast.sure(ops[op]) ++ ' ' ++ l ++ ' ' ++ r ++ ')'
   }
 
-  let .matching(ty:ast.Type, scrut:ast.Expr, arms:[ast.Arm]):Bytes {
+  var .matching(ty:ast.Type, scrut:ast.Expr, arms:[ast.Arm]):Bytes {
     let scrutTy = .typeOf(scrut)
     let v = .temp(scrutTy)
     let end = .label('end')
-    let out = ['(local.set ' ++ v ++ ' ' ++ .expr(scrut) ++ ')']
+    var out = ['(local.set ' ++ v ++ ' ' ++ .expr(scrut) ++ ')']
     for arm in arms {
       let next = .label('next')
       let test = .pattern(arm.pat, v, scrutTy, next).joined(separator: ' ')
@@ -1490,7 +1490,7 @@ extend Code {
       ')'
   }
 
-  let .assign(e:ast.Expr, target:ast.Expr, value:ast.Expr):Bytes {
+  var .assign(e:ast.Expr, target:ast.Expr, value:ast.Expr):Bytes {
     match target.node {
       .indexExpr(inner, i) => {
         let t = .typeOf(inner)
@@ -1530,7 +1530,7 @@ extend Code {
   }
 
   // A sequence of instructions for `e`, for places that allow a sequence.
-  let .body(e:ast.Expr):Bytes {
+  var .body(e:ast.Expr):Bytes {
     match e.node {
       .blockExpr(stmts, tail) => .seq(stmts, tail),
       _ => .expr(e),
@@ -1538,7 +1538,7 @@ extend Code {
   }
 
   // The value of the local variable `local`, kept in a box or not.
-  let .readLocal(local:Bytes, t:ast.Type):Bytes {
+  var .readLocal(local:Bytes, t:ast.Type):Bytes {
     if !.w.boxed.has(local) { return localGet('$' ++ local, t) }
     let g = '(struct.get ' ++ .em.boxType(t) ++ ' 0 (local.get $' ++ local ++
       '))'
@@ -1547,7 +1547,7 @@ extend Code {
 
   // Declares the local `local` and sets it to `code`, a `t`: in a box of
   // its own if it is kept in one.
-  let .bindLocal(local:Bytes, t:ast.Type, code:Bytes):Bytes {
+  var .bindLocal(local:Bytes, t:ast.Type, code:Bytes):Bytes {
     if .w.boxed.has(local) {
       let box = .em.boxType(t)
       .locals.push('(local $' ++ local ++ ' (ref null ' ++ box ++ '))')
@@ -1559,8 +1559,8 @@ extend Code {
   }
 
   // The same for the statements of a block and the expression it ends in.
-  let .seq(stmts:[ast.Stmt], tail:ast.Expr?):Bytes {
-    let out:[Bytes] = []
+  var .seq(stmts:[ast.Stmt], tail:ast.Expr?):Bytes {
+    var out:[Bytes] = []
     for s in stmts {
       match s.node {
         .letStmt(init: init, local: local) => {
@@ -1582,16 +1582,18 @@ extend Code {
   // Instructions that fall through with `p`'s variables bound if the value
   // in local `v` (of concrete type `t`) matches, and branch to `next`
   // otherwise.
-  let .pattern(
+  var .pattern(
     p:ast.Pattern,
     v:Bytes,
     t:ast.Type,
     next:Bytes,
   ):[Bytes] {
-    let out:[Bytes] = []
+    var out:[Bytes] = []
     match p.node {
       .wildPat => {}
-      .bindPat(_, local) => { out.push(.bindLocal(local, t, localGet(v, t))) }
+      .bindPat(_, local, _) => {
+        out.push(.bindLocal(local, t, localGet(v, t)))
+      }
       .intPat(text) => {
         out.push('(br_if ' ++ next ++ ' (i64.ne ' ++ localGet(v, t) ++
           ' (i64.const ' ++ text ++ ')))')
@@ -1637,7 +1639,7 @@ extend Code {
             ' (ref.cast (ref ' ++ shape ++ ') ' ++ localGet(v, t) ++ '))'
           match sub.node {
             .wildPat => { continue }
-            .bindPat(_, local) => {
+            .bindPat(_, local, _) => {
               out.push(.bindLocal(local, fields[i], field))
             }
             _ => {
@@ -1653,9 +1655,9 @@ extend Code {
   }
 
   // The whole function.
-  let .function():Bytes {
+  var .function():Bytes {
     var header = '(func ' ++ .w.name
-    let prologue:[Bytes] = []
+    var prologue:[Bytes] = []
     if let c = .w.closure {
       header ++= ' (type ' ++ c.fnType ++ '.code) (param $%clo (ref ' ++
         c.fnType ++ '))'
@@ -1692,7 +1694,7 @@ extend Code {
     }
     header ++= .em.result(.w.ret)
     let code = .body(.w.body)
-    let lines:[Bytes] = []
+    var lines:[Bytes] = []
     for l in .locals { lines.push(l) }
     for l in prologue { lines.push(l) }
     lines.push(code)
@@ -1702,7 +1704,7 @@ extend Code {
 
 // The WAT of the whole program, without the newline it ends with.
 let emit(program:ast.Program, info:check.Info):Bytes {
-  let em = Emitter { info: info }
+  var em = Emitter { info: info }
   // Of two functions of one name, which the checker does not allow, the
   // first would be the one.
   for f in program.fns {
@@ -1713,7 +1715,7 @@ let emit(program:ast.Program, info:check.Info):Bytes {
 
   // Top-level variables are wasm globals, each set once by `_start`, in
   // order, before it calls `main`.
-  let globals:[Bytes] = []
+  var globals:[Bytes] = []
   var start = ''
   for g in program.globals {
     // A statement at the top of the file is run, and leaves nothing.
@@ -1751,7 +1753,7 @@ let emit(program:ast.Program, info:check.Info):Bytes {
   if runsMain {
     em.fnRef('main', none, ast.Pos { line: 1, col: 1, file: '' })
   }
-  let fns:[Bytes] = []
+  var fns:[Bytes] = []
   var done = 0
   while done < em.work.count {
     fns.push(Code { em: em, w: em.work[done] }.function())
@@ -1761,8 +1763,8 @@ let emit(program:ast.Program, info:check.Info):Bytes {
   // The types that others extend, a union and a function type, go first.
   // watr 5.13.8 writes the number of a supertype as a single byte, so it
   // has to stay under 128.
-  let parents:[Bytes] = []
-  let types:[Bytes] = []
+  var parents:[Bytes] = []
+  var types:[Bytes] = []
   var at = 0
   while at < em.types.count {
     let t = em.types[at]
@@ -1803,12 +1805,12 @@ let emit(program:ast.Program, info:check.Info):Bytes {
   if before + parents.count > 128 {
     stop('too many unions and function types for watr')
   }
-  let all:[Bytes] = []
+  var all:[Bytes] = []
   for t in parents { all.push(t) }
   for t in types { all.push(t) }
   for t in em.envTypes { all.push(t) }
 
-  let parts:[Bytes] = []
+  var parts:[Bytes] = []
   for g in globals { parts.push(g) }
   // The tag that `raise` throws, if anything does.
   if em.raises { parts.push('  (tag $%fail (param (ref $Bytes)))') }

@@ -66,7 +66,7 @@ let halves(n:Count):Try<Count> {
 let quarter(n:Count):Try<Count> { halves(try halves(n)) }
 
 let firsts<T>(ps:Pairs<T>):[T] {
-  let out:[T] = []
+  var out:[T] = []
   for p in ps { out.push(p.first) }
   out
 }

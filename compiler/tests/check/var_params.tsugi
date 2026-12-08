@@ -17,7 +17,7 @@ let sum(var xs:I64...):I64 {
 }
 
 struct Counter { .n:I64 }
-let Counter.add(var by:I64, times:I64) {
+var Counter.add(var by:I64, times:I64) {
   while by > 0 { .n += times; by -= 1 }
 }
 let Counter::from(var n:I64):Counter {
@@ -41,7 +41,7 @@ let main() {
   say(gcd(48, 18))
   say(scaled(3, 4))
   say(sum(1, 2, 3))
-  let c = Counter(0)
+  var c = Counter(0)
   c.add(3, 5)
   say(c.n)
   say(Counter::from(-4).n)

@@ -1,0 +1,5 @@
+struct P { .x:I64 }
+let main() {
+  let p = P(1)
+  p.x = 2
+}

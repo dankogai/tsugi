@@ -50,6 +50,7 @@ true
 | `e ?? other`                    | the `x` of `.some(x)`, or else `other`                 |
 | `if let name = e { ... }`       | runs with `name` as the `x` of `.some(x)`              |
 | `if let .some(p) = e { ... } else { ... }` | the same with any pattern `p`, and an `else` |
+| `if var name = e { ... }`       | the same, with `name` a `var`                          |
 | `match e { .some(p) => ..., nil => ... }` | one arm or the other                         |
 | `try e`                         | the `x` of `.some(x)`; a `nil` is returned from the function instead |
 

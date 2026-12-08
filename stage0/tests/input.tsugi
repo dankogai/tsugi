@@ -8,7 +8,7 @@ let lines(text:Bytes):[Bytes] {
   }
   var start = 0
   var end = 0
-  let out = array(count, { k in '' })
+  var out = array(count, { k in '' })
   var k = 0
   while end < text.count {
     if text[end].u8 == 10 {

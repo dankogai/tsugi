@@ -1,0 +1,6 @@
+struct P { .x:I64 }
+var P.bump() { .x += 1 }
+let main() {
+  let p = P(1)
+  p.bump()
+}

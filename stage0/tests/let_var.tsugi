@@ -1,0 +1,81 @@
+// What a `let` holds is not changed through it, and a `var` is needed to
+// change it: by a function declared `var`, a `set`, `push` or an element.
+
+struct Counter { .n:I64 }
+
+extend Counter {
+  var .bump() { .n += 1 }
+  var .bumpTwice() {
+    .bump()
+    .bump()
+  }
+  let .value:I64 { .n }
+  var .count:I64 {
+    get { .n }
+    set { .n = newValue }
+  }
+}
+
+trait Grows {
+  var .grow()
+  let .size:I64
+}
+
+struct Bag { .items:[I64] }
+
+extend Bag:Grows {
+  var .grow() { .items.push(.items.count) }
+  let .size:I64 { .items.count }
+}
+
+let grown<T:Grows>(var x:T):I64 {
+  x.grow()
+  x.size
+}
+
+let fresh():[I64] { [1] }
+
+let main() {
+  var c = Counter(0)
+  c.bumpTwice()
+  c.count += 5
+  say(c.value)
+
+  // A `let` sees what is changed through a `var` that holds the same.
+  var b = Bag([])
+  say(grown(b))
+  let same = b
+  b.grow()
+  say(same.size)
+
+  // `for var`, `if var`, `var` in a pattern and a `var` parameter.
+  for var xs in [[1], [2]] {
+    xs.push(0)
+    say(xs)
+  }
+  let maybe:[I64]? = .some([7])
+  if var ys = maybe {
+    ys.push(8)
+    say(ys)
+  }
+  match maybe {
+    .some(var zs) => {
+      zs.push(9)
+      say(zs)
+    }
+    nil => {}
+  }
+  let add = { (var acc:[I64], x:I64):[I64] in
+    acc.push(x)
+    acc
+  }
+  say(add([], 3))
+
+  // What a call returns is no variable's; a function bound to a `var`
+  // changes it.
+  fresh().push(2)
+  var ws:[I64] = []
+  let put = ws.push
+  put(4)
+  say(ws)
+}

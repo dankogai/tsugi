@@ -170,7 +170,7 @@ let subst(t:Type, env:[Bytes:Type]):Type {
 }
 
 let substAll(ts:[Type], env:[Bytes:Type]):[Type] {
-  let out:[Type] = []
+  var out:[Type] = []
   for t in ts { out.push(subst(t, env)) }
   out
 }
@@ -191,13 +191,13 @@ let isTuple(t:Type):Bool {
 }
 
 let bind(params:[Bytes], args:[Type]):[Bytes:Type] {
-  let env:[Bytes:Type] = [:]
+  var env:[Bytes:Type] = [:]
   for i in 0 ..< params.count { env[params[i]] = args[i] }
   env
 }
 
 let showTypes(ts:[Type]):Bytes {
-  let shown:[Bytes] = []
+  var shown:[Bytes] = []
   for t in ts { shown.push(showType(t)) }
   shown.joined(separator: \', \')
 }
@@ -321,7 +321,8 @@ struct Pattern { .pos:Pos, .node:PatternNode }
 // `ctor`, and that of its type, `adt`.
 union PatternNode {
   .wildPat,
-  .bindPat(name:Bytes, local:Bytes = \'\'),
+  // `mut` for `var name`: a `var` rather than a `let`.
+  .bindPat(name:Bytes, local:Bytes = \'\', mut:Bool = false),
   .intPat(text:Bytes),
   // `lo...hi` and `lo..<hi`, integer literals, either of which may be left
   // out, as in `lo...` and `..<hi`.
@@ -496,8 +497,8 @@ union Node {
   .blockExpr(stmts:[Stmt], tail:Expr?),
   .whileExpr(cond:Expr, body:Expr, label:Bytes?),
   // `for name in iter { }`, or `for name in iter ..< to { }`, with
-  // `through` for `...`. The checker rewrites it into a block around a
-  // `while`.
+  // `through` for `...`, and `mut` for `for var name`. The checker rewrites
+  // it into a block around a `while`.
   .forExpr(
     name:Bytes,
     namePos:Pos,
@@ -506,6 +507,7 @@ union Node {
     through:Bool,
     body:Expr,
     label:Bytes?,
+    mut:Bool = false,
   ),
   // The target is a variable, an element, a field or a `Type::name`.
   .assignExpr(target:Expr, value:Expr),
@@ -648,7 +650,7 @@ let variadic(ps:[Param]):Bool {
 
 // The names of `ps`.
 let names(ps:[Param]):[Bytes] {
-  let out:[Bytes] = []
+  var out:[Bytes] = []
   for p in ps { out.push(p.name) }
   out
 }
@@ -656,7 +658,7 @@ let names(ps:[Param]):[Bytes] {
 // The hidden functions that make the default values of `ps`, \'\' for a
 // parameter without one; empty if none has one.
 let defaults(ps:[Param]):[Bytes] {
-  let out:[Bytes] = []
+  var out:[Bytes] = []
   var any = false
   for p in ps {
     out.push(p.default)
@@ -806,7 +808,7 @@ let byFirst(xs:[Bytes]):[[Bytes]] {
     out.push(none)
   }
   for x in xs {
-    let those = out[I64(x[0])]
+    var those = out[I64(x[0])]
     those.push(x)
   }
   out
@@ -946,7 +948,7 @@ extend Lexer {
   // `/source/switches`: a RegExp. It ends at a `/` that is neither
   // escaped nor in a class, on the same line, and the letters right after
   // it are its switches. Its text is the switches, `/` and the source.
-  let .regexp(pos:ast.Pos) {
+  var .regexp(pos:ast.Pos) {
     var j = .i + 1
     var inClass = false
     while true {
@@ -991,7 +993,7 @@ extend Lexer {
   // the way stage0 counts it, in UTF-16 units: a character outside the basic
   // plane, which takes four bytes of UTF-8, counts as two, and every other
   // character as one.
-  let .advance(n:I64) {
+  var .advance(n:I64) {
     for k in 0 ..< n {
       let c = I64(.src[.i])
       if c == newline {
@@ -1007,7 +1009,7 @@ extend Lexer {
   }
 
   // Moves on by `n` bytes that are neither a new line nor past ASCII.
-  let .skip(n:I64) {
+  var .skip(n:I64) {
     .i += n
     .col += n
   }
@@ -1019,7 +1021,7 @@ extend Lexer {
     last.kind == .op && last.text == \'.\'
   }
 
-  let .push(kind:TokKind, text:Bytes, pos:ast.Pos) {
+  var .push(kind:TokKind, text:Bytes, pos:ast.Pos) {
     .toks.push(Tok { kind: kind, text: text, pos: pos })
   }
 
@@ -1046,7 +1048,7 @@ extend Lexer {
 
   // Numbers: 42, 0x2a, 1.5, 1e9, 2.5e-3, and hex floats like 0x1.8p3, where
   // the exponent after `p` is a power of two written in decimal.
-  let .number(pos:ast.Pos) {
+  var .number(pos:ast.Pos) {
     let i = .i
     // Most are decimal digits and no more.
     var end = i
@@ -1103,7 +1105,7 @@ extend Lexer {
     .advance(j - i)
   }
 
-  let .word(pos:ast.Pos) {
+  var .word(pos:ast.Pos) {
     var j = .i
     while isIdent(.at(j)) { j += 1 }
     let text = .src.slice(.i, j)
@@ -1118,7 +1120,7 @@ extend Lexer {
     .skip(j - .i)
   }
 
-  let .string(pos:ast.Pos) {
+  var .string(pos:ast.Pos) {
     // `\'...\'` on one line, or `\'\'\'...\'\'\'` over several.
     let close = if .startsWith(\'\\\'\\\'\\\'\') { \'\\\'\\\'\\\'\' } else { \'\
 \\\'\' }
@@ -1126,7 +1128,7 @@ extend Lexer {
     .advance(close.count)
     // The bytes so far: collected, and made Bytes once at the end, as a
     // long literal would take long to grow a Bytes at a time.
-    let parts:[Bytes] = []
+    var parts:[Bytes] = []
     while true {
       // Printable ASCII but `\\` and `\'` is itself, as much of it as there is\
 .
@@ -1212,7 +1214,7 @@ extend Lexer {
   // The text of a `String` literal from here to `close`, which is passed
   // over; or, in a template, to a `${`, passed over too, and `more` says
   // which it was. Over several lines if `many`.
-  let .piece(pos:ast.Pos, close:Bytes, many:Bool, template:Bool):Bytes {
+  var .piece(pos:ast.Pos, close:Bytes, many:Bool, template:Bool):Bytes {
     var value = \'\'
     .more = false
     while true {
@@ -1329,7 +1331,7 @@ extend Lexer {
   }
 
   // `"..."` on one line, or `"""..."""` over several: a `String`.
-  let .text(pos:ast.Pos) {
+  var .text(pos:ast.Pos) {
     let close = if .startsWith(\'"""\') { \'"""\' } else { \'"\' }
     .advance(close.count)
     .push(.textLit, .piece(pos, close, close.count == 3, false), pos)
@@ -1337,7 +1339,7 @@ extend Lexer {
 
   // A template, from its backtick or from the `}` that ends a value, to
   // the next `${` or to its end. `first` is false after a value.
-  let .template(pos:ast.Pos, first:Bool) {
+  var .template(pos:ast.Pos, first:Bool) {
     .advance(1)
     let value = .piece(pos, bytes([Byte(backtick)]), true, true)
     if first && .more {
@@ -1381,7 +1383,7 @@ extend Lexer {
     )
   }
 
-  let .operator(pos:ast.Pos) {
+  var .operator(pos:ast.Pos) {
     let c = .at(.i)
     if c < 128 {
       for op in opsAt[c] {
@@ -1398,7 +1400,7 @@ extend Lexer {
     ast.fail(pos, \'unexpected character `\' ++ .src.slice(.i, j) ++ \'`\')
   }
 
-  let .run() {
+  var .run() {
     while .i < .src.count {
       let c = I64(.src[.i])
       if c == space || c == tab {
@@ -1463,14 +1465,14 @@ extend Lexer {
 
 // The tokens of `src`. `file` is recorded in every position, for messages.
 let lex(src:Bytes, file:Bytes):[Tok] {
-  let lexer = Lexer { src: src, file: file }
+  var lexer = Lexer { src: src, file: file }
   lexer.run()
   lexer.toks
 }
 
 // A number as written, without the `_` between its digits.
 let unscored(text:Bytes):Bytes {
-  let out:[Byte] = []
+  var out:[Byte] = []
   for b in text {
     if b.u8 != 95 { out.push(b) }
   }
@@ -1502,7 +1504,7 @@ let rangeLevel = 4
 let levelOf = levelsByOperator()
 
 let levelsByOperator():[Bytes:I64] {
-  let out:[Bytes:I64] = [:]
+  var out:[Bytes:I64] = [:]
   for level in 0 ..< levels.count {
     for op in levels[level] { out[op] = level }
   }
@@ -1674,7 +1676,7 @@ extend Parser {
   let .tok():lexer.Tok { .toks[.i] }
 
   // The token we are at, moving on to the one after it.
-  let .next():lexer.Tok {
+  var .next():lexer.Tok {
     .i += 1
     .toks[.i - 1]
   }
@@ -1689,7 +1691,7 @@ extend Parser {
     .tok().kind == .kw && .tok().text == text
   }
 
-  let .expect(kind:lexer.TokKind, what:Bytes):lexer.Tok {
+  var .expect(kind:lexer.TokKind, what:Bytes):lexer.Tok {
     if .tok().kind != kind {
       ast.fail(
         .tok().pos,
@@ -1699,7 +1701,7 @@ extend Parser {
     .next()
   }
 
-  let .op(text:Bytes):lexer.Tok {
+  var .op(text:Bytes):lexer.Tok {
     if !.isOp(text) {
       ast.fail(
         .tok().pos,
@@ -1709,7 +1711,7 @@ extend Parser {
     .next()
   }
 
-  let .kw(text:Bytes):lexer.Tok {
+  var .kw(text:Bytes):lexer.Tok {
     if !.isKw(text) {
       ast.fail(
         .tok().pos,
@@ -1719,7 +1721,7 @@ extend Parser {
     .next()
   }
 
-  let .accept(text:Bytes):Bool {
+  var .accept(text:Bytes):Bool {
     if .isOp(text) {
       .i += 1
       return true
@@ -1742,7 +1744,7 @@ extend Parser {
 
   // Consumes the `module.` or `STD::` of a qualified name, if there is one.
   // `STD` is no module: it stands for core, and is a namespace alone.
-  let .qualifier():Bytes? {
+  var .qualifier():Bytes? {
     if !.atQualified() {
       if .tok().kind == .upper && .tok().text == \'STD\' { .noStd() }
       return nil
@@ -1761,7 +1763,7 @@ extend Parser {
   }
 
   // The name a declaration gives, which may not be `STD`.
-  let .declared(what:Bytes):lexer.Tok {
+  var .declared(what:Bytes):lexer.Tok {
     if .tok().kind == .upper && .tok().text == \'STD\' { .noStd() }
     .expect(.upper, what)
   }
@@ -1779,7 +1781,7 @@ extend Parser {
   }
 
   // The level in `levels` of the binary operator that is next, or -1.
-  let .opLevel():I64 {
+  var .opLevel():I64 {
     if .levelAt != .i {
       .levelAt = .i
       .levelHere = -1
@@ -1800,7 +1802,7 @@ extend Parser {
   let .fresh():Bool { .quiet == 0 && .newline() }
 
   // An expression that a `{` ends.
-  let .plain():ast.Expr {
+  var .plain():ast.Expr {
     let outer = .bare
     .bare = true
     let e = .expr()
@@ -1811,7 +1813,7 @@ extend Parser {
   // An expression between brackets of some kind.
   // A template: its pieces with the `text()` of each value between them,
   // one after another, as a `String`.
-  let .template():ast.Expr {
+  var .template():ast.Expr {
     let head = .next()
     var all = expression(head.pos, .strExpr(value: head.text))
     while true {
@@ -1841,7 +1843,7 @@ extend Parser {
     stringOf(head.pos, all)
   }
 
-  let .inner():ast.Expr {
+  var .inner():ast.Expr {
     let outer = .bare
     .bare = false
     let e = .expr()
@@ -1850,7 +1852,7 @@ extend Parser {
   }
 
   // What ends a declaration or statement: `;`, or the line, or the block.
-  let .end() {
+  var .end() {
     if .accept(\';\') { return }
     if .isOp(\'}\') || .tok().kind == .eof || .newline() { return }
     ast.fail(
@@ -1860,8 +1862,8 @@ extend Parser {
   }
 
   // Parses `open item, item, close` with an optional trailing comma.
-  let .list<T>(open:Bytes, close:Bytes, item:():T):[T] {
-    let items:[T] = []
+  var .list<T>(open:Bytes, close:Bytes, item:():T):[T] {
+    var items:[T] = []
     .op(open)
     let outer = .bare
     .bare = false
@@ -1955,11 +1957,11 @@ extend Parser {
   }
 
   // A type, and after it any number of `?`: `T?` is `Option<T>`.
-  let .typeExpr():ast.TypeExpr { .typeIn(false) }
+  var .typeExpr():ast.TypeExpr { .typeIn(false) }
 
   // `key` is set for the key of `[K:V]`, whose colon is the map\'s: there
   // `(A):R` is not read as a function.
-  let .typeIn(key:Bool):ast.TypeExpr {
+  var .typeIn(key:Bool):ast.TypeExpr {
     var t = .typeAtom(key)
     while .isOp(\'?\') || .isOp(\'??\') {
       let twice = .tok().text == \'??\'
@@ -1972,7 +1974,7 @@ extend Parser {
     t
   }
 
-  let .typeAtom(key:Bool):ast.TypeExpr {
+  var .typeAtom(key:Bool):ast.TypeExpr {
     // `[T]` is `Array<T>` and `[K:V]` is `Map<K, V>`.
     if .isOp(\'[\') {
       let pos = .next().pos
@@ -1997,8 +1999,8 @@ extend Parser {
     if .isKw(\'fn\') { .noFn() }
     if .isOp(\'(\') {
       let pos = .next().pos
-      let labels:[Bytes] = []
-      let args:[ast.TypeExpr] = []
+      var labels:[Bytes] = []
+      var args:[ast.TypeExpr] = []
       while !.isOp(\')\') {
         if let l = .fieldLabel() { labels.push(l) }
         args.push(.typeExpr())
@@ -2031,11 +2033,11 @@ extend Parser {
   }
 
   // Optional `<A, B>` after the name of a generic type or function.
-  let .typeParams():[ast.TypeParam] {
+  var .typeParams():[ast.TypeParam] {
     if !.isOp(\'<\') { return [] }
     .list(\'<\', \'>\', {
       let t = .declared(\'a type parameter name\')
-      let bounds:[ast.TraitRef] = []
+      var bounds:[ast.TraitRef] = []
       if .accept(\':\') {
         bounds.push(.traitRef())
         while .accept(\'+\') { bounds.push(.traitRef()) }
@@ -2044,7 +2046,7 @@ extend Parser {
     })
   }
 
-  let .traitRef():ast.TraitRef {
+  var .traitRef():ast.TraitRef {
     let pos = .tok().pos
     let q = .qualifier()
     let t = .expect(.upper, \'a trait name\')
@@ -2054,7 +2056,7 @@ extend Parser {
 
   // A parameter may begin with `var`, which lets the body assign to it,
   // or with `let`, which says what it is anyway.
-  let .paramWord():Bool {
+  var .paramWord():Bool {
     if .isKw(\'var\') {
       .i += 1
       return true
@@ -2068,12 +2070,12 @@ extend Parser {
   // type parameters; or else `why` says why they have none. A default is
   // a hidden function that takes nothing: it sees what the top of the
   // file sees, and no other parameter.
-  let .params(
+  var .params(
     owner:Bytes,
     tparams:[ast.TypeParam],
     why:Bytes,
   ):[ast.Param] {
-    let ps:[ast.Param] = []
+    var ps:[ast.Param] = []
     .op(\'(\')
     .quiet += 1
     while !.isOp(\')\') {
@@ -2173,8 +2175,9 @@ extend Parser {
   // The rest of `let name<T>(params):Ret { body }`, from the name on.
   // `kind` says whose function it is: nobody\'s ("fn"), every value\'s of a
   // type (`let .name`, "method"), which gives it `self`, or the type\'s own
-  // (`let ::name`, "static").
-  let .fnRest(kind:Bytes):ast.FnDecl {
+  // (`let ::name`, "static"). `changes` for `var .name`, whose `self` is a
+  // `var`.
+  var .fnRest(kind:Bytes, changes:Bool = false):ast.FnDecl {
     let name = if kind == \'fn\' {
       .expect(.lower, \'a function name\')
     } else {
@@ -2182,9 +2185,9 @@ extend Parser {
     }
     let tparams = .typeParams()
     var ps = .params(name.text, tparams, \'\')
-    if kind == \'method\' { ps = [selfParam(name.pos)] ++ ps }
+    if kind == \'method\' { ps = [selfParam(name.pos, changes)] ++ ps }
     let ret = if .accept(\':\') { Option.some(.typeExpr()) } else { nil }
-    let decl = ast.FnDecl {
+    var decl = ast.FnDecl {
       name: ast.qualify(.modName, name.text),
       short: name.text,
       mod: .mod,
@@ -2207,7 +2210,7 @@ extend Parser {
   }
 
   // The body of the function `name`, which is `kind`, at the `{` next.
-  let .body(kind:Bytes, name:Bytes):ast.Expr {
+  var .body(kind:Bytes, name:Bytes):ast.Expr {
     let outer = .owner
     let outerName = .ownerName
     let inside = .closures
@@ -2223,7 +2226,7 @@ extend Parser {
 
   // The same where the `{` is the token `start` of `toks`, after all the
   // rest has been parsed.
-  let .bodyAt(toks:[lexer.Tok], start:I64, kind:Bytes, name:Bytes):ast.Expr {
+  var .bodyAt(toks:[lexer.Tok], start:I64, kind:Bytes, name:Bytes):ast.Expr {
     let outerToks = .toks
     let outerAt = .i
     let outerLevel = .levelAt
@@ -2238,7 +2241,7 @@ extend Parser {
   }
 
   // Moves past the block that the `{` next begins, and those inside it.
-  let .skipBlock() {
+  var .skipBlock() {
     .op(\'{\')
     var depth = 1
     while depth > 0 {
@@ -2254,7 +2257,7 @@ extend Parser {
 
   // `(params):Ret { body }` after `let name` in a block, or after
   // `var name` anywhere: a function value that the variable holds.
-  let .fnValue(pos:ast.Pos, name:Bytes):ast.Expr {
+  var .fnValue(pos:ast.Pos, name:Bytes):ast.Expr {
     if .isOp(\'<\') {
       ast.fail(
         .tok().pos,
@@ -2262,7 +2265,7 @@ extend Parser {
           \'top of a file\',
       )
     }
-    let params:[ast.LambdaParam] = []
+    var params:[ast.LambdaParam] = []
     let valueOnly = \'only a function declared at the top of a file or in \' ++
       \'an extension has default values\'
     for p in .params(\'\', [], valueOnly) {
@@ -2338,7 +2341,7 @@ extend Parser {
 
   // `{ x, y in body }`, `{ (x:T, y:U):R in body }`, or `{ body }` whose
   // parameters are `$0`, `$1` and so on, as many as the body uses.
-  let .closure():ast.Expr {
+  var .closure():ast.Expr {
     let pos = .tok().pos
     let head = .closureHead(.i + 1)
     .i += 1
@@ -2347,7 +2350,7 @@ extend Parser {
       let body = .blockFrom(pos)
       let top = .closures[.closures.count - 1]
       .closures.pop()
-      let implied:[ast.LambdaParam] = []
+      var implied:[ast.LambdaParam] = []
       for n in 0 ..< top + 1 {
         implied.push(ast.LambdaParam {
           name: \'$\' ++ n.text(),
@@ -2434,12 +2437,12 @@ extend Parser {
     .toks[j].kind == .kw && .toks[j].text != \'nil\'
   }
 
-  let .memberName(what:Bytes):lexer.Tok {
+  var .memberName(what:Bytes):lexer.Tok {
     if .wordAt(.i) { .next() } else { .expect(.lower, what) }
   }
 
   // `let` or `var`, which begins everything a trait or an extension holds.
-  let .letOrVar():lexer.Tok {
+  var .letOrVar():lexer.Tok {
     if .isKw(\'fn\') { .noFn() }
     if !.isKw(\'let\') && !.isKw(\'var\') {
       ast.fail(
@@ -2451,11 +2454,11 @@ extend Parser {
   }
 
   // trait Name { let .method(x:Self, ...):Type; let .prop:Type; ... }
-  let .traitDecl():ast.TraitDecl {
+  var .traitDecl():ast.TraitDecl {
     let pos = .kw(\'trait\').pos
     let name = .declared(\'a trait name\').text
     let tparams = .typeParams()
-    let methods:[ast.MethodSig] = []
+    var methods:[ast.MethodSig] = []
     .op(\'{\')
     while !.isOp(\'}\') {
       let kw = .letOrVar()
@@ -2465,15 +2468,15 @@ extend Parser {
       let m = .memberName(\'a name\')
       if .isOp(\'(\') {
         // `let .name(...)` is called on a value and `let ::name(...)` on
-        // the type.
-        if settable { ast.fail(kw.pos, fnLet) }
+        // the type; `var .name(...)` changes the value.
+        if settable && !dotted { ast.fail(kw.pos, fnLet) }
         var ps = .params(
           \'\',
           [],
           \'a trait asks for no default values: the function that keeps \' ++
             \'the promise may give them\',
         )
-        if dotted { ps = [selfParam(m.pos)] ++ ps }
+        if dotted { ps = [selfParam(m.pos, settable)] ++ ps }
         let ret = if .accept(\':\') { Option.some(.typeExpr()) } else { nil }
         .end()
         methods.push(ast.MethodSig {
@@ -2527,7 +2530,7 @@ extend Parser {
         methods.push(ast.MethodSig {
           name: m.text ++ \'=\',
           pos: m.pos,
-          params: [own, value],
+          params: [selfParam(kw.pos, true), value],
           ret: nil,
           takesSelf: true,
         })
@@ -2549,18 +2552,17 @@ extend Parser {
   //   let ::name(...) { }    a function of the type
   //   let .name:Type { }     a property
   //   let ::name = value     a variable of the type
-  let .typeMember(
+  var .typeMember(
     kw:lexer.Tok,
     forTrait:Bool,
-    methods:[ast.FnDecl],
-    globals:[ast.GlobalDecl],
+    var methods:[ast.FnDecl],
+    var globals:[ast.GlobalDecl],
   ) {
     let settable = kw.text == \'var\'
     if .isOp(\'.\') {
       if .memberCalled(.i + 1) {
-        if settable { ast.fail(kw.pos, fnLet) }
         .i += 1
-        methods.push(.fnRest(\'method\'))
+        methods.push(.fnRest(\'method\', settable))
       } else {
         for m in .propDecl(settable, kw.pos) { methods.push(m) }
       }
@@ -2606,12 +2608,12 @@ extend Parser {
   // The type an extension is of, `Type<T: Bound>`. Its arguments are the
   // extension\'s own type parameters, so that it covers the type whatever
   // its arguments are.
-  let .extended():(tparams:[ast.TypeParam], target:ast.TypeExpr) {
+  var .extended():(tparams:[ast.TypeParam], target:ast.TypeExpr) {
     let targetPos = .tok().pos
     let q = .qualifier()
     let name = .expect(.upper, \'a type name\').text
     let tparams = .typeParams()
-    let args:[ast.TypeExpr] = []
+    var args:[ast.TypeExpr] = []
     for p in tparams { args.push(.namedType(pos: p.pos, name: p.name)) }
     let target:ast.TypeExpr = .namedType(
       pos: targetPos,
@@ -2623,7 +2625,7 @@ extend Parser {
   }
 
   // extend Type<T: Bound>: Trait { let .method(...) { ... } ... }
-  let .implDecl():ast.ImplDecl {
+  var .implDecl():ast.ImplDecl {
     let pos = .kw(\'extend\').pos
     let of = .extended()
     let named = .accept(\':\')
@@ -2650,7 +2652,7 @@ extend Parser {
 
   // `let Type.name(...) { }`, `let Type::name = value` and the like, at
   // the top of a file: an extension of `Type` that holds that one thing.
-  let .memberDecl(kw:lexer.Tok):ast.ImplDecl {
+  var .memberDecl(kw:lexer.Tok):ast.ImplDecl {
     let of = .extended()
     if !.isOp(\'.\') && !.isOp(\'::\') {
       ast.fail(
@@ -2677,7 +2679,7 @@ extend Parser {
 
   // `typealias Name = Type` gives a type that exists another name, and
   // `typealias Name<T> = Type` one to each type that `Type` is for some `T`.
-  let .aliasDecl():ast.AliasDecl {
+  var .aliasDecl():ast.AliasDecl {
     let pos = .next().pos
     let name = .declared(\'a name for the type\')
     let tparams = .typeParams()
@@ -2698,7 +2700,7 @@ extend Parser {
   // `union Name { A, B(Type), ... }` is one of its alternatives; and
   // `enum Name { A, B, ... }` is a union whose alternatives hold nothing,
   // which is given the standard traits.
-  let .typeDecl():ast.TypeDecl {
+  var .typeDecl():ast.TypeDecl {
     let kind = .tok().text
     let pos = .next().pos
     let name = .declared(\'a type name\').text
@@ -2780,8 +2782,8 @@ extend Parser {
         )
       }
       // Fields are all named, `Box(w: I64, h: I64)`, or all not.
-      let names:[Bytes] = []
-      let defaults:[Bytes?] = []
+      var names:[Bytes] = []
+      var defaults:[Bytes?] = []
       let fields:[ast.TypeExpr] = if .isOp(\'(\') {
         .list(\'(\', \')\', {
           let l = .fieldLabel()
@@ -2827,7 +2829,7 @@ extend Parser {
   // After a field\'s type, `= value` gives the field a default. It becomes a
   // hidden function that makes the value, called wherever the field is left
   // out, so every use gets a value of its own.
-  let .defaultOf(
+  var .defaultOf(
     owner:Bytes,
     field:Bytes,
     tparams:[ast.TypeParam],
@@ -2855,7 +2857,7 @@ extend Parser {
   // An enum is equal to itself, ordered as declared, hashed, and printed
   // as its name. The extensions that say so are written here as source text
   // and parsed next, as if they followed the declaration.
-  let .derive(name:Bytes, ctors:[ast.CtorDecl], pos:ast.Pos) {
+  var .derive(name:Bytes, ctors:[ast.CtorDecl], pos:ast.Pos) {
     var numbered = \'\'
     var named = \'\'
     for n in 0 ..< ctors.count {
@@ -2875,7 +2877,7 @@ extend Parser {
       mine ++ \'.hashValue } } \' ++
       \'extend \' ++ name ++ \':Printable { let .text():Bytes { \' ++
       \'match self { \' ++ named ++ \' } } }\'
-    let made:[lexer.Tok] = []
+    var made:[lexer.Tok] = []
     for t in lexer.lex(src, pos.file) {
       if t.kind != .eof {
         made.push(lexer.Tok { kind: t.kind, text: t.text, pos: pos })
@@ -2893,7 +2895,7 @@ extend Parser {
   // `var .name: Type { get { ... } set { ... } }` can be assigned to as
   // well: `value.name = x` runs `set` with `x` as `newValue`. The setter is
   // a second function, named `name=`.
-  let .propDecl(settable:Bool, pos:ast.Pos):[ast.FnDecl] {
+  var .propDecl(settable:Bool, pos:ast.Pos):[ast.FnDecl] {
     let own = selfParam(pos)
     .op(\'.\')
     let name = .memberName(\'a property name\')
@@ -2941,7 +2943,7 @@ extend Parser {
         .blockExpr(stmts: [], tail: .some(value)),
       ))
     }
-    let made = [ast.FnDecl {
+    var made = [ast.FnDecl {
       name: ast.qualify(.modName, name.text),
       short: name.text,
       mod: .mod,
@@ -2960,8 +2962,10 @@ extend Parser {
         mod: .mod,
         pos: name.pos,
         tparams: [],
-        params: [own, ast.Param { name: \'newValue\', pos: name.pos, ty: ret }]\
-,
+        params: [
+          selfParam(pos, true),
+          ast.Param { name: \'newValue\', pos: name.pos, ty: ret },
+        ],
         ret: nil,
         body: body,
         takesSelf: true,
@@ -2972,7 +2976,7 @@ extend Parser {
 
   // `let name = value` or `var name: Type = value`, in a block or at the
   // top of a file.
-  let .letDecl(kw:lexer.Tok):ast.GlobalDecl {
+  var .letDecl(kw:lexer.Tok):ast.GlobalDecl {
     let mut = kw.text == \'var\'
     let pos = kw.pos
     let name = .expect(.lower, \'a variable name\').text
@@ -2993,7 +2997,7 @@ extend Parser {
 
   // An expression, or an assignment to one: what a statement is when it
   // declares nothing.
-  let .exprStmt():ast.Expr {
+  var .exprStmt():ast.Expr {
     let start = .i
     var e = .expr()
     if .tok().kind == .op && lexer.has(compound, .operator()) {
@@ -3028,15 +3032,15 @@ extend Parser {
     e
   }
 
-  let .block():ast.Expr { .blockFrom(.op(\'{\').pos) }
+  var .block():ast.Expr { .blockFrom(.op(\'{\').pos) }
 
   // A block from what follows its `{`, which is at `pos`.
-  let .blockFrom(pos:ast.Pos):ast.Expr {
+  var .blockFrom(pos:ast.Pos):ast.Expr {
     let outer = .quiet
     let outerBare = .bare
     .quiet = 0
     .bare = false
-    let stmts:[ast.Stmt] = []
+    var stmts:[ast.Stmt] = []
     var tail:ast.Expr? = nil
     while !.isOp(\'}\') {
       if (.isKw(\'let\') || .isKw(\'var\')) && .opAt(.i + 1, \'(\') {
@@ -3102,12 +3106,12 @@ extend Parser {
     expression(pos, .blockExpr(stmts: stmts, tail: tail))
   }
 
-  let .expr():ast.Expr { .binary(0) }
+  var .expr():ast.Expr { .binary(0) }
 
   // At `name:`, consumes it and returns the name.
   // `(a, b) = value`: the value is made first, and then each of its
   // members is assigned, so `(x, y) = (y, x)` swaps the two.
-  let .assignTuple(target:ast.Expr, value:ast.Expr):ast.Expr {
+  var .assignTuple(target:ast.Expr, value:ast.Expr):ast.Expr {
     let pos = target.pos
     var args:[ast.Expr] = []
     match target.node {
@@ -3128,7 +3132,7 @@ extend Parser {
       mut: false,
       arity: args.count,
     )
-    let stmts = [ast.Stmt { pos: pos, node: first }]
+    var stmts = [ast.Stmt { pos: pos, node: first }]
     for n in 0 ..< args.count {
       let a = args[n]
       let from = member(tmp, n, a.pos)
@@ -3150,7 +3154,7 @@ extend Parser {
     expression(pos, .blockExpr(stmts: stmts, tail: nil))
   }
 
-  let .names():Names {
+  var .names():Names {
     if .isOp(\'(\') {
       let pos = .tok().pos
       let parts = .list(\'(\', \')\', .names)
@@ -3161,12 +3165,12 @@ extend Parser {
     Names { pos: t.pos, name: t.text }
   }
 
-  let .letTuple(
+  var .letTuple(
     to:Names,
     init:ast.Expr,
     ann:ast.TypeExpr?,
     mut:Bool,
-    out:[ast.Stmt],
+    var out:[ast.Stmt],
   ) {
     let tmp = \'%t\' ++ .temps.text()
     .temps += 1
@@ -3196,7 +3200,7 @@ extend Parser {
   }
 
   // A word of the language can be a label: `xs.prefix(while: f)`.
-  let .fieldLabel():Bytes? {
+  var .fieldLabel():Bytes? {
     if (.tok().kind != .lower && !.wordAt(.i)) || .peek(1).kind != .op ||
       .peek(1).text != \':\' {
       return nil
@@ -3214,7 +3218,7 @@ extend Parser {
 ().text)
   }
 
-  let .binary(level:I64):ast.Expr {
+  var .binary(level:I64):ast.Expr {
     if level == levels.count { return .unary() }
     if level == rangeLevel && .opLevel() == rangeLevel {
       // `...b` and `..<b`: a range with no start of its own.
@@ -3260,7 +3264,7 @@ ext)) {
     l
   }
 
-  let .unary():ast.Expr {
+  var .unary():ast.Expr {
     if .isKw(\'try\') {
       let t = .next()
       return expression(t.pos, .tryExpr(e: .unary()))
@@ -3276,7 +3280,7 @@ ext)) {
   // `[index]` or `.name`, repeatedly. Block-like expressions are excluded
   // so that a statement such as `if c { .. }` is not glued to a
   // parenthesized expression on the next line.
-  let .postfix():ast.Expr {
+  var .postfix():ast.Expr {
     // An `if`, `match` or block ends where its braces do, unless it was
     // put in parentheses.
     let wrapped = .isOp(\'(\')
@@ -3292,7 +3296,7 @@ ext)) {
       if .isOp(\'{\') && !.bare && !.newline() {
         if trailed { break }
         match e.node {
-          .callExpr(callee, args, _, _, _, labels) => {
+          .callExpr(callee, var args, _, _, _, labels) => {
             args.push(.closure())
             e.node = .callExpr(callee: callee, args: args, labels: labels)
           }
@@ -3328,7 +3332,7 @@ ext)) {
         // choice the names of its fields: `.rect(w: 1, h: 2)`. `labels`
         // has one for each argument up to the last named one, \'\' where
         // none is written.
-        let labels:[Bytes] = []
+        var labels:[Bytes] = []
         let args = .list(\'(\', \')\', {
           labels.push(.fieldLabel() ?? \'\')
           .expr()
@@ -3353,11 +3357,11 @@ ext)) {
   }
 
   // `f { ... }` is `f({ ... })`.
-  let .trailing(callee:ast.Expr):ast.Expr {
+  var .trailing(callee:ast.Expr):ast.Expr {
     expression(callee.pos, .callExpr(callee: callee, args: [.closure()]))
   }
 
-  let .primary():ast.Expr {
+  var .primary():ast.Expr {
     let pos = .tok().pos
     // `name: while ...` and `name: for ...` name a loop, for `break name`
     // and `continue name` inside it.
@@ -3488,8 +3492,8 @@ ext)) {
       // With two values or more it is a tuple: `(1, "one")`,
       // `(name: "tsugi", value: 42)`.
       .quiet += 1
-      let labels:[Bytes] = []
-      let args:[ast.Expr] = []
+      var labels:[Bytes] = []
+      var args:[ast.Expr] = []
       while !.isOp(\')\') {
         if let l = .fieldLabel() { labels.push(l) }
         args.push(.inner())
@@ -3519,37 +3523,12 @@ ext)) {
         label: label,
       ))
     }
-    if .isKw(\'for\') && .opAt(.i + 1, \'(\') {
-      // `for (a, b) in pairs` names the members of each element: a hidden
-      // variable is the element, and the body begins by naming them.
-      .i += 1
-      let members = .names()
-      let name = \'%t\' ++ .temps.text()
-      .temps += 1
-      .kw(\'in\')
-      let (iter, to, through) = ranged(.plain())
-      let body = .block()
-      let first:[ast.Stmt] = []
-      let each = expression(members.pos, .varExpr(name: name))
-      .letTuple(members, each, nil, false, first)
-      match body.node {
-        .blockExpr(stmts, tail) => {
-          body.node = .blockExpr(stmts: first ++ stmts, tail: tail)
-        }
-        _ => {}
-      }
-      return expression(pos, .forExpr(
-        name: name,
-        namePos: members.pos,
-        iter: iter,
-        to: to,
-        through: through,
-        body: body,
-        label: label,
-      ))
-    }
     if .isKw(\'for\') {
       .i += 1
+      // `for var x in xs` makes `x` a `var`.
+      let mut = .isKw(\'var\')
+      if mut { .i += 1 }
+      if .isOp(\'(\') { return .forTuple(pos, label, mut) }
       let name = .expect(.lower, \'a variable name\')
       .kw(\'in\')
       let (iter, to, through) = ranged(.plain())
@@ -3561,6 +3540,7 @@ ext)) {
         through: through,
         body: .block(),
         label: label,
+        mut: mut,
       ))
     }
     if .isKw(\'break\') || .isKw(\'continue\') {
@@ -3584,7 +3564,7 @@ ext)) {
     if .isKw(\'match\') {
       .i += 1
       let scrut = .plain()
-      let arms:[ast.Arm] = []
+      var arms:[ast.Arm] = []
       .op(\'{\')
       let outer = .quiet
       let outerBare = .bare
@@ -3613,7 +3593,7 @@ ext)) {
 
   // What begins with the name of a type or constructor, which may have its
   // module before it: `Type::name`, a struct, or a constructor.
-  let .named(pos:ast.Pos):ast.Expr {
+  var .named(pos:ast.Pos):ast.Expr {
     let q = .qualifier()
     let name = .next().text
     // `Name<A, B>` is a type, with its arguments; called, or given its
@@ -3656,8 +3636,8 @@ ext)) {
     }
     // Values with no name may follow the named ones, for a variadic field,
     // but never come before them.
-    let labels:[Bytes] = []
-    let bare:[Bool] = []
+    var labels:[Bytes] = []
+    var bare:[Bool] = []
     let args:[ast.Expr] = if .isOp(\'(\') {
       .list(\'(\', \')\', {
         if let l = .fieldLabel() {
@@ -3683,14 +3663,14 @@ ext)) {
   }
 
   // `[a, b]` is an array; `[k: v, k: v]` and the empty `[:]` are maps.
-  let .brackets(pos:ast.Pos):ast.Expr {
+  var .brackets(pos:ast.Pos):ast.Expr {
     .op(\'[\')
     if .accept(\':\') {
       .op(\']\')
       return expression(pos, .mapExpr(entries: []))
     }
-    let elems:[ast.Expr] = []
-    let entries:[ast.MapEntry] = []
+    var elems:[ast.Expr] = []
+    var entries:[ast.MapEntry] = []
     .quiet += 1
     while !.isOp(\']\') {
       let first = .inner()
@@ -3710,15 +3690,47 @@ ext)) {
     expression(pos, .arrayExpr(elems: elems))
   }
 
+  // `for (a, b) in pairs`, after `for` and any `var`, which names the
+  // members of each element: a hidden variable is the element, and the
+  // body begins by naming them.
+  var .forTuple(pos:ast.Pos, label:Bytes?, mut:Bool):ast.Expr {
+    let members = .names()
+    let name = \'%t\' ++ .temps.text()
+    .temps += 1
+    .kw(\'in\')
+    let (iter, to, through) = ranged(.plain())
+    var body = .block()
+    let first:[ast.Stmt] = []
+    let each = expression(members.pos, .varExpr(name: name))
+    .letTuple(members, each, nil, mut, first)
+    match body.node {
+      .blockExpr(stmts, tail) => {
+        body.node = .blockExpr(stmts: first ++ stmts, tail: tail)
+      }
+      _ => {}
+    }
+    expression(pos, .forExpr(
+      name: name,
+      namePos: members.pos,
+      iter: iter,
+      to: to,
+      through: through,
+      body: body,
+      label: label,
+    ))
+  }
+
   // `if cond { } else { }`, and `if let pattern = value { } else { }`,
   // which is a `match` with two arms. A bare name there stands for
-  // `.some(name)`, as in Swift.
-  let .conditional(pos:ast.Pos):ast.Expr {
+  // `.some(name)`, as in Swift. With `var` for `let`, each name the pattern
+  // binds is a `var`.
+  var .conditional(pos:ast.Pos):ast.Expr {
     .i += 1
     var pat:ast.Pattern? = nil
-    if .isKw(\'let\') {
-      .i += 1
+    if .isKw(\'let\') || .isKw(\'var\') {
+      let mut = .next().text == \'var\'
       let p = .pattern()
+      if mut { varPattern(p) }
       pat = .some(match p.node {
         .bindPat => some(p),
         _ => p,
@@ -3751,7 +3763,7 @@ ext)) {
   }
 
   // An integer literal of a pattern, `-` before it or not, if one is next.
-  let .patternInt():Bytes? {
+  var .patternInt():Bytes? {
     if .tok().kind == .intLit { return .some(.next().text) }
     if .isOp(\'-\') && .peek(1).kind == .intLit {
       .i += 2
@@ -3760,7 +3772,7 @@ ext)) {
     nil
   }
 
-  let .pattern():ast.Pattern {
+  var .pattern():ast.Pattern {
     let t = .tok()
     let pos = t.pos
     if t.kind == .upper || .atQualified() {
@@ -3769,7 +3781,7 @@ ext)) {
     if .isOp(\'.\') {
       .i += 1
       let name = .expect(.lower, \'the name of a choice\').text
-      let labels:[Bytes] = []
+      var labels:[Bytes] = []
       let args:[ast.Pattern] = if .isOp(\'(\') {
         .list(\'(\', \')\', {
           if let l = .fieldLabel() { labels.push(l) }
@@ -3790,6 +3802,13 @@ ext)) {
       .i += 1
       if t.text == \'_\' { return wild(pos) }
       return ast.Pattern { pos: pos, node: .bindPat(name: t.text) }
+    }
+    // `var name` binds a `var`.
+    if .isKw(\'var\') && .peek(1).kind == .lower {
+      .i += 1
+      let name = .next().text
+      if name == \'_\' { ast.fail(pos, \'`_` binds nothing to be a `var`\') }
+      return ast.Pattern { pos: pos, node: .bindPat(name: name, mut: true) }
     }
     if .isOp(\'...\') || .isOp(\'..<\') {
       // `...hi` and `..<hi`: a range with no start of its own.
@@ -3844,7 +3863,7 @@ ext)) {
   }
 
   // The declarations of the file, one after another.
-  let .run() {
+  var .run() {
     while .tok().kind != .eof {
       if .isKw(\'use\') || .isKw(\'import\') {
         .i += 1
@@ -3939,12 +3958,29 @@ ext)) {
   }
 }
 
-let selfParam(pos:ast.Pos):ast.Param {
+// `self`, which is a `var` in a function that changes it: what it holds can
+// be changed through it, though it is never assigned to.
+let selfParam(pos:ast.Pos, changes:Bool = false):ast.Param {
   let ty = ast.TypeExpr.namedType(pos: pos, name: \'Self\')
-  ast.Param { name: \'self\', pos: pos, ty: ty }
+  ast.Param { name: \'self\', pos: pos, ty: ty, mut: changes }
 }
 
-let fnLet = \'a function of a type is declared with `let`\'
+// Makes each name that `p` binds a `var`, as `if var` does.
+let varPattern(var p:ast.Pattern) {
+  match p.node {
+    .bindPat(name, local, _) => {
+      p.node = .bindPat(name: name, local: local, mut: true)
+    }
+    .tuplePat(args) => { for a in args { varPattern(a) } }
+    .ctorPat(args: args) => { for a in args { varPattern(a) } }
+    _ => {}
+  }
+}
+
+let fnLet = \'a function of a type is declared with `let`: only \' ++
+  \'`var .name(...)`, which changes the value it is called on, is declared \' +\
++
+  \'with `var`\'
 let staticLet = \'a property of the type is declared with `let`\'
 
 let isBlock(e:ast.Expr):Bool {
@@ -3969,7 +4005,7 @@ let parse(
   // wanted, by `later` of each: core\'s, which a World may never call.
   later:Bool = false,
 ):ast.Program {
-  let parser = Parser {
+  var parser = Parser {
     toks: toks,
     modName: modName,
     mod: ast.Module { name: modName, library: library, imports: imports },
@@ -4043,6 +4079,8 @@ struct FnSig {
   .ret:ast.Type,
   .method:Method? = nil,
   .takesSelf:Bool = false,
+  // Declared `var .name`: it changes the value it is called on.
+  .changes:Bool = false,
   // The last parameter takes the arguments left over, as an array.
   .variadic:Bool = false,
   // For each parameter, the hidden function that makes its value in a
@@ -4124,7 +4162,16 @@ var atTop = false
 
 // `level` counts the lambdas a binding sits inside: 0 for the function\'s own
 // parameters and locals, 1 inside a lambda, 2 inside a lambda in a lambda.
-struct Binding { .local:Bytes, .ty:ast.Type, .level:I64, .mut:Bool }
+// `mut` for a `var`, which can be assigned to; `through` for one through
+// which what it holds can be changed: a `var`, and `self` in a function
+// declared `var`.
+struct Binding {
+  .local:Bytes,
+  .ty:ast.Type,
+  .level:I64,
+  .mut:Bool,
+  .through:Bool,
+}
 
 struct Scope { .level:I64, .vars:[Bytes:Binding] = [:] }
 
@@ -4243,7 +4290,7 @@ let fresh():ast.Type {
 }
 
 let freshAll(n:I64):[ast.Type] {
-  let out:[ast.Type] = []
+  var out:[ast.Type] = []
   for i in 0 ..< n { out.push(fresh()) }
   out
 }
@@ -4253,6 +4300,12 @@ let freshAll(n:I64):[ast.Type] {
 let diverge():ast.Type {
   metaCount += 1
   .metaTy(ast.Meta { id: metaCount - 1, div: true })
+}
+
+// Whether a function of `params`, called on a value if `takesSelf`, is
+// declared `var .name`, which changes the value: its `self` is a `var`.
+let changes(params:[ast.Param], takesSelf:Bool):Bool {
+  takesSelf && params.count > 0 && params[0].mut
 }
 
 let present<T>(found:T?):Bool {
@@ -4366,7 +4419,7 @@ let fits(text:Bytes, t:ast.Type):Bool {
 // `patternKey` has it, or nil if they cover them all.
 let integerGap(arms:[ast.Arm], t:ast.Type):I64? {
   let (least, most) = keyRange(t)
-  let spans:[(I64, I64)] = []
+  var spans:[(I64, I64)] = []
   for a in arms {
     match a.pat.node {
       .intPat(text) => {
@@ -4445,9 +4498,9 @@ let unify(x:ast.Type, y:ast.Type):Bool {
   let a = ast.prune(x)
   let b = ast.prune(y)
   match a {
-    .metaTy(m) => {
+    .metaTy(var m) => {
       match b {
-        .metaTy(n) => {
+        .metaTy(var n) => {
           if m.id == n.id { return true }
           // Keep `div` on whichever variable stays unsolved.
           if m.div && !n.div {
@@ -4521,7 +4574,7 @@ let zonk(t:ast.Type, pos:ast.Pos):ast.Type {
 }
 
 let zonkAll(ts:[ast.Type], pos:ast.Pos):[ast.Type] {
-  let out:[ast.Type] = []
+  var out:[ast.Type] = []
   for t in ts { out.push(zonk(t, pos)) }
   out
 }
@@ -4564,7 +4617,7 @@ let fullName(mod:ast.Module, q:Bytes?, name:Bytes, pos:ast.Pos):Bytes {
 }
 
 let typeParams(tparams:[ast.TypeParam], info:Info, mod:ast.Module):[Bytes] {
-  let names:[Bytes] = []
+  var names:[Bytes] = []
   for p in tparams {
     if ast.has(builtinTypes, p.name) ||
       isType(info, ast.qualify(mod.name, p.name)) {
@@ -4691,7 +4744,7 @@ let traitArgs(
         \' type argument(s), found \' ++ ref.args.count.text(),
     )
   }
-  let out:[ast.Type] = []
+  var out:[ast.Type] = []
   for a in ref.args { out.push(resolveType(info, mod, names, a)) }
   out
 }
@@ -4702,9 +4755,9 @@ let boundArgsOf(
   mod:ast.Module,
   names:[Bytes],
 ):[[[ast.Type]]] {
-  let out:[[[ast.Type]]] = []
+  var out:[[[ast.Type]]] = []
   for p in tparams {
-    let each:[[ast.Type]] = []
+    var each:[[ast.Type]] = []
     for b in p.bounds { each.push(traitArgs(b, info, mod, names)) }
     out.push(each)
   }
@@ -4741,7 +4794,7 @@ let implEnv(impl:ImplInfo, t:ast.Type):[Bytes:ast.Type] {
     .arrayTy(elem) => [elem],
     _ => [],
   }
-  let given:[ast.Type] = []
+  var given:[ast.Type] = []
   for p in impl.tparams { given.push(args[ast.indexOf(impl.args, p)]) }
   ast.bind(impl.tparams, given)
 }
@@ -4751,9 +4804,9 @@ let boundsOf(
   info:Info,
   mod:ast.Module,
 ):[[Bytes]] {
-  let out:[[Bytes]] = []
+  var out:[[Bytes]] = []
   for p in tparams {
-    let traits:[Bytes] = []
+    var traits:[Bytes] = []
     for b in p.bounds { traits.push(traitName(info, mod, b)) }
     out.push(traits)
   }
@@ -4773,7 +4826,7 @@ let resolveAll(
   tparams:[Bytes],
   ts:[ast.TypeExpr],
 ):[ast.Type] {
-  let out:[ast.Type] = []
+  var out:[ast.Type] = []
   for t in ts { out.push(resolveType(info, mod, tparams, t)) }
   out
 }
@@ -4812,7 +4865,7 @@ let isType(info:Info, full:Bytes):Bool {
 }
 
 // The type a `typealias` stands for.
-let aliasType(info:Info, a:AliasInfo):ast.Type {
+let aliasType(info:Info, var a:AliasInfo):ast.Type {
   if let known = a.ty { return known }
   if a.busy {
     ast.fail(a.pos, \'`\' ++ a.name ++ \'` is another name for itself\')
@@ -4946,8 +4999,8 @@ let check(program:ast.Program):Info { checkMore(program, Info(), true) }
 // The initializers of variables are checked all the same, as their types
 // may be found from them.
 let checkMore(
-  program:ast.Program,
-  info:Info,
+  var program:ast.Program,
+  var info:Info,
   whole:Bool,
   later:Bool = false,
 ):Info {
@@ -4971,7 +5024,7 @@ let checkMore(
     }
     let tparams = typeParams(f.tparams, info, f.mod)
     let bounds = boundsOf(f.tparams, info, f.mod)
-    let params:[ast.Type] = []
+    var params:[ast.Type] = []
     for p in f.params { params.push(resolveType(info, f.mod, tparams, p.ty)) }
     info.fns[f.name] = FnSig {
       tparams: tparams,
@@ -4988,12 +5041,12 @@ let checkMore(
   // generic in the extension\'s type parameters. core\'s come first, so that
   // a second extension for a standard trait is reported where the program
   // wrote it.
-  let ordered:[ast.ImplDecl] = []
+  var ordered:[ast.ImplDecl] = []
   for d in program.impls { if d.mod.name == \'core\' { ordered.push(d) } }
   for d in program.impls { if d.mod.name != \'core\' { ordered.push(d) } }
   // An extension of a trait gives functions to every type of the trait.
   // They are known before the types\' own extensions are looked at.
-  let ofTrait:[Bytes] = []
+  var ofTrait:[Bytes] = []
   for d in ordered {
     let full = extendedTrait(info, d)
     ofTrait.push(full)
@@ -5020,11 +5073,11 @@ let checkMore(
     selfType = nil
     info.globals[g.name] = GlobalInfo { ty: ty, mut: g.mut, ready: false }
   }
-  let inits:[ast.FnDecl] = []
-  for g in program.globals {
-    let gInfo = ast.sure(info.globals[g.name])
+  var inits:[ast.FnDecl] = []
+  for var g in program.globals {
+    var gInfo = ast.sure(info.globals[g.name])
     let body = ast.Node.blockExpr(stmts: [], tail: .some(g.init))
-    let init = ast.FnDecl {
+    var init = ast.FnDecl {
       name: g.name ++ \'%init\',
       short: g.short,
       mod: g.mod,
@@ -5036,7 +5089,7 @@ let checkMore(
       takesSelf: false,
       selfTy: g.selfTy,
     }
-    let sig = FnSig { tparams: [], bounds: [], params: [], ret: gInfo.ty }
+    var sig = FnSig { tparams: [], bounds: [], params: [], ret: gInfo.ty }
     info.fns[init.name] = sig
     if g.result {
       // A value of any type, Unit too.
@@ -5100,7 +5153,7 @@ let checkMore(
 
 // Every type name is declared first so that constructors can refer to any
 // of them.
-let declareTypes(program:ast.Program, info:Info) {
+let declareTypes(program:ast.Program, var info:Info) {
   for d in program.types {
     if let message = unsized(d.short) { ast.fail(d.pos, message) }
     if ast.has(builtinTypes, d.short) {
@@ -5148,7 +5201,7 @@ let declareTypes(program:ast.Program, info:Info) {
   // another name for one needs.
   for a in info.aliases.values() { aliasType(info, a) }
   for d in program.types {
-    let adt = ast.sure(info.adts[d.name])
+    var adt = ast.sure(info.adts[d.name])
     if d.isStruct {
       adt.isStruct = true
       for f in d.fields {
@@ -5196,7 +5249,7 @@ let declareTypes(program:ast.Program, info:Info) {
 }
 
 // Traits, and the functions that theirs are.
-let declareTraits(program:ast.Program, info:Info) {
+let declareTraits(program:ast.Program, var info:Info) {
   for d in program.traits {
     if ast.has(builtinTypes, d.short) {
       ast.fail(d.pos, \'`\' ++ d.short ++ \'` is a built-in type\')
@@ -5216,12 +5269,12 @@ let declareTraits(program:ast.Program, info:Info) {
     }
     let names = typeParams(d.tparams, info, d.mod)
     ast.sure(info.traits[d.name]).params = names
-    let given:[ast.Type] = []
+    var given:[ast.Type] = []
     for name in names { given.push(.paramTy(name: name)) }
     let none:[Bytes] = []
     let nothing:[[ast.Type]] = []
-    let bounds:[[Bytes]] = [[d.name]]
-    let boundArgs:[[[ast.Type]]] = [[given]]
+    var bounds:[[Bytes]] = [[d.name]]
+    var boundArgs:[[[ast.Type]]] = [[given]]
     for name in names {
       bounds.push(none)
       boundArgs.push(nothing)
@@ -5232,7 +5285,7 @@ let declareTraits(program:ast.Program, info:Info) {
       if info.fns.has(full) {
         ast.fail(m.pos, \'function `\' ++ m.name ++ \'` is defined twice\')
       }
-      let params:[ast.Type] = []
+      var params:[ast.Type] = []
       for p in m.params {
         params.push(resolveType(info, d.mod, names, p.ty))
       }
@@ -5244,6 +5297,7 @@ let declareTraits(program:ast.Program, info:Info) {
         ret: resolveOr(info, d.mod, names, m.ret),
         method: .some(Method { forTrait: d.name, short: m.name }),
         takesSelf: m.takesSelf,
+        changes: changes(m.params, m.takesSelf),
         variadic: ast.variadic(m.params),
         defaults: ast.defaults(m.params),
         names: ast.names(m.params),
@@ -5275,12 +5329,12 @@ let extendedTrait(info:Info, d:ast.ImplDecl):Bytes {
 // An extension of the trait `full`: each of its functions is generic in
 // `Self`, the trait\'s parameters and its own.
 let declareDefaults(
-  program:ast.Program,
-  info:Info,
+  var program:ast.Program,
+  var info:Info,
   d:ast.ImplDecl,
   full:Bytes,
 ) {
-  let t = ast.sure(info.traits[full])
+  var t = ast.sure(info.traits[full])
   if d.tparams.count > 0 {
     ast.fail(
       d.tparams[0].pos,
@@ -5292,7 +5346,7 @@ let declareDefaults(
   }
   let me = ast.Type.paramTy(name: \'Self\')
   selfType = .some(me)
-  for m in d.methods {
+  for var m in d.methods {
     if !m.takesSelf {
       ast.fail(
         m.pos,
@@ -5307,7 +5361,7 @@ let declareDefaults(
         \'`\' ++ t.short ++ \'` already has a function `\' ++ m.short ++ \'`\',
       )
     }
-    let outer = [ast.TypeParam { name: \'Self\', pos: m.pos, bounds: [] }]
+    var outer = [ast.TypeParam { name: \'Self\', pos: m.pos, bounds: [] }]
     for p in t.params {
       outer.push(ast.TypeParam { name: p, pos: m.pos, bounds: [] })
     }
@@ -5321,17 +5375,17 @@ let declareDefaults(
         )
       }
     }
-    let given:[ast.Type] = []
+    var given:[ast.Type] = []
     for p in t.params { given.push(.paramTy(name: p)) }
     let none:[Bytes] = []
     let nothing:[[ast.Type]] = []
-    let bounds:[[Bytes]] = [[full]]
-    let boundArgs:[[[ast.Type]]] = [[given]]
+    var bounds:[[Bytes]] = [[full]]
+    var boundArgs:[[[ast.Type]]] = [[given]]
     for p in t.params {
       bounds.push(none)
       boundArgs.push(nothing)
     }
-    let params:[ast.Type] = []
+    var params:[ast.Type] = []
     for p in m.params { params.push(resolveType(info, d.mod, names, p.ty)) }
     info.fns[name] = FnSig {
       tparams: names,
@@ -5340,6 +5394,7 @@ let declareDefaults(
       params: params,
       ret: resolveOr(info, d.mod, names, m.ret),
       takesSelf: true,
+      changes: changes(m.params, true),
       variadic: ast.variadic(m.params),
       defaults: ast.defaults(m.params),
       names: ast.names(m.params),
@@ -5354,7 +5409,7 @@ let declareDefaults(
   selfType = nil
 }
 
-let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
+let declareImpl(var program:ast.Program, var info:Info, d:ast.ImplDecl) {
   let tparams = typeParams(d.tparams, info, d.mod)
   let bounds = boundsOf(d.tparams, info, d.mod)
   let target = resolveType(info, d.mod, tparams, d.target)
@@ -5419,7 +5474,7 @@ let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
     impl = .some(made)
   }
   selfType = .some(target)
-  for m in d.methods {
+  for var m in d.methods {
     // Whether called on a value or on the type, a function of a type is
     // named after it: `Bytes::split`, `Point::origin`.
     let full = head ++ \'::\' ++ m.short
@@ -5458,7 +5513,7 @@ let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
     // A function may add type parameters of its own to the type\'s.
     let all = d.tparams ++ m.tparams
     let names = typeParams(all, info, d.mod)
-    let params:[ast.Type] = []
+    var params:[ast.Type] = []
     for p in m.params { params.push(resolveType(info, d.mod, names, p.ty)) }
     var ret = resolveOr(info, d.mod, names, m.ret)
     if let w = wanted {
@@ -5474,6 +5529,7 @@ let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
       let got = ast.Type.fnTy(params: params, ret: ret)
       if !unify(got, .fnTy(params: wantParams, ret: wantRet)) ||
         m.takesSelf != w.takesSelf ||
+        changes(m.params, m.takesSelf) != w.changes ||
         ast.variadic(m.params) != w.variadic || m.prop != w.prop {
         if w.prop {
           ast.fail(
@@ -5484,7 +5540,7 @@ let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
 ,
           )
         }
-        let shownParams:[Bytes] = []
+        var shownParams:[Bytes] = []
         for p in wantParams { shownParams.push(ast.showType(p)) }
         if w.variadic {
           let last = shownParams.count - 1
@@ -5506,10 +5562,11 @@ let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
           \':\' ++ ast.showType(wantRet)
         }
         let head = if w.takesSelf { \'.\' } else { \'::\' }
+        let word = if w.changes { \'var \' } else { \'let \' }
         ast.fail(
           m.pos,
-          \'`\' ++ m.short ++ \'` must be `let \' ++ head ++ m.short ++ \'(\' +\
-+
+          \'`\' ++ m.short ++ \'` must be `\' ++ word ++ head ++ m.short ++ \'(\
+\' ++
             shown.joined(separator: \', \') ++ \')\' ++ r ++ \'` to implement `\
 \' ++
             written ++ \'`\',
@@ -5519,7 +5576,7 @@ let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
     m.name = full
     m.tparams = all
     m.selfTy = .some(target)
-    if let made = impl { made.methods[m.short] = full }
+    if var made = impl { made.methods[m.short] = full }
     info.fns[full] = FnSig {
       tparams: names,
       bounds: boundsOf(all, info, d.mod),
@@ -5527,6 +5584,7 @@ let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
       params: params,
       ret: ret,
       takesSelf: m.takesSelf,
+      changes: changes(m.params, m.takesSelf),
       variadic: ast.variadic(m.params),
       defaults: ast.defaults(m.params),
       names: ast.names(m.params),
@@ -5534,7 +5592,7 @@ let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
     }
     program.fns.push(m)
   }
-  for g in d.globals {
+  for var g in d.globals {
     if tparams.count > 0 {
       ast.fail(g.pos, \'a generic type cannot have variables of its own\')
     }
@@ -5753,7 +5811,7 @@ struct Checker {
 extend Checker {
   // Makes fresh type arguments for a use of `f`, noting what its bounds
   // demand of them.
-  let .instantiate(f:FnSig, pos:ast.Pos):[ast.Type] {
+  var .instantiate(f:FnSig, pos:ast.Pos):[ast.Type] {
     let targs = freshAll(f.tparams.count)
     let env = ast.bind(f.tparams, targs)
     for i in 0 ..< targs.count {
@@ -5794,7 +5852,7 @@ extend Checker {
   }
 
   // Settles what can be of `open`, as often as that settles more.
-  let .improve() {
+  var .improve() {
     var again = true
     while again {
       again = false
@@ -5875,28 +5933,35 @@ extend Checker {
     }
   }
 
-  let .pushScope() { .scopes.push(Scope { level: .capturing.count }) }
+  var .pushScope() { .scopes.push(Scope { level: .capturing.count }) }
 
   // Returns a wasm local name that no other binding in this function has,
   // lambdas included, so a captured variable keeps its name inside them.
-  let .declare(name:Bytes, ty:ast.Type, pos:ast.Pos, mut:Bool):Bytes {
+  var .declare(
+    name:Bytes,
+    ty:ast.Type,
+    pos:ast.Pos,
+    mut:Bool,
+    through:Bool? = nil,
+  ):Bytes {
     .bound.push(Bound { ty: ty, pos: pos })
     let n = .used[name] ?? 0
     .used[name] = n + 1
     let local = if n == 0 { name } else { name ++ \'.\' ++ n.text() }
-    let scope = .scopes[.scopes.count - 1]
+    var scope = .scopes[.scopes.count - 1]
     scope.vars[name] = Binding {
       local: local,
       ty: ty,
       level: scope.level,
       mut: mut,
+      through: through ?? mut,
     }
     local
   }
 
   // Finds a local variable, recording it as a capture of every lambda
   // between its binding and this use.
-  let .lookup(name:Bytes):Binding? {
+  var .lookup(name:Bytes):Binding? {
     var i = .scopes.count - 1
     while i >= 0 {
       if let b = .scopes[i].vars[name] {
@@ -5908,15 +5973,64 @@ extend Checker {
     nil
   }
 
-  let .isLocal(name:Bytes):Bool { present(.lookup(name)) }
+  var .isLocal(name:Bytes):Bool { present(.lookup(name)) }
+
+  // Refuses to change what `e` holds, which `how` says, when the variable
+  // it is reached through is a `let`: `xs` in `xs[i] = v`, `p.at.x = v`
+  // and `xs.push(v)`. What a call gives is the caller\'s to change.
+  var .changed(e:ast.Expr, how:Bytes) {
+    var root = e
+    while true {
+      match root.node {
+        .indexExpr(e: inner) => { root = inner }
+        .fieldExpr(e: inner) => {
+          if present(.variable(root)) { break }
+          root = inner
+        }
+        _ => { break }
+      }
+    }
+    var name = \'\'
+    match root.node {
+      .varExpr(name: n, function: called, global: glob) => {
+        if let g = glob {
+          if ast.sure(.info.globals[g]).mut { return }
+        } else {
+          // What the compiler names for itself, such as the iterator of a
+          // `for`, is its own to change.
+          if present(called) || n.startsWith(\'%\') { return }
+          let b = .lookup(n) ?? return
+          if b.through { return }
+        }
+        name = n
+      }
+      _ => {
+        let g = .variable(root) ?? return
+        if ast.sure(.info.globals[g]).mut { return }
+        name = g
+      }
+    }
+    if name == \'self\' {
+      ast.fail(
+        e.pos,
+        \'`self` is a `let` in a function declared `let`, \' ++ how ++
+          \': declare it `var .\' ++ .f.short ++ \'`\',
+      )
+    }
+    ast.fail(
+      e.pos,
+      \'`\' ++ name ++ \'` is a `let`, \' ++ how ++ \': declare it with `var`\'\
+,
+    )
+  }
 
   // A `var` that a lambda captures is shared with it: it is kept in a box,
   // which the function and its lambdas all reach it through.
-  let .share(b:Binding) {
+  var .share(b:Binding) {
     if b.mut && b.level < .capturing.count { .f.boxed[b.local] = true }
   }
 
-  let .expect(e:ast.Expr, want:ast.Type, what:Bytes) {
+  var .expect(e:ast.Expr, want:ast.Type, what:Bytes) {
     let got = .expr(e, .some(want), false)
     if !unify(got, want) {
       ast.fail(
@@ -5929,7 +6043,7 @@ extend Checker {
 
   // The type of the two operands of a comparison, which is one type.
   // Float literals on the left take theirs from the right.
-  let .sides(l:ast.Expr, r:ast.Expr, what:Bytes):ast.Type {
+  var .sides(l:ast.Expr, r:ast.Expr, what:Bytes):ast.Type {
     if literal(l) && !literal(r) {
       let t = .infer(r)
       .expect(l, t, what)
@@ -5941,7 +6055,7 @@ extend Checker {
   }
 
   // An expression checked with nothing known of what is wanted of it.
-  let .infer(e:ast.Expr):ast.Type { .expr(e, nil, false) }
+  var .infer(e:ast.Expr):ast.Type { .expr(e, nil, false) }
 
   // A call of the hidden function that makes a field\'s default value.
   // Its type parameters are those of the type the field belongs to.
@@ -5965,7 +6079,7 @@ extend Checker {
 
   // `skip` is 1 when the first of `es` is the value a function was called
   // on, which is not counted among its arguments.
-  let .args(
+  var .args(
     pos:ast.Pos,
     what:Bytes,
     es:[ast.Expr],
@@ -6020,7 +6134,7 @@ extend Checker {
   // The module that `e` names, if it is written as one: a name that is not
   // a local and that this file uses, or `STD`, which the parser makes of
   // `STD::` and which is core.
-  let .moduleOf(e:ast.Expr):Bytes? {
+  var .moduleOf(e:ast.Expr):Bytes? {
     match e.node {
       .varExpr(name: name) => {
         if .isLocal(name) { return nil }
@@ -6037,7 +6151,7 @@ extend Checker {
   // The full name of the top-level function that `e` names, if it is
   // written as one: a name that is not a local, or `module.name`. Locals
   // shadow both.
-  let .global(e:ast.Expr):Bytes? {
+  var .global(e:ast.Expr):Bytes? {
     if present(.variable(e)) { return nil }
     match e.node {
       .varExpr(name: name) => {
@@ -6058,7 +6172,7 @@ extend Checker {
 
   // The full name of the top-level variable that `e` names, if it is
   // written as one: `name` or `module.name`. Locals shadow both.
-  let .variable(e:ast.Expr):Bytes? {
+  var .variable(e:ast.Expr):Bytes? {
     var full:Bytes? = nil
     match e.node {
       .varExpr(name: name) => {
@@ -6158,7 +6272,7 @@ r\')
 
   // Checks an expression that must be a `Bytes` or an `Array`. Which of the
   // two decides what the operation means, so it has to be known already.
-  let .sequence(e:ast.Expr, what:Bytes, hint:ast.Type?):ast.Type {
+  var .sequence(e:ast.Expr, what:Bytes, hint:ast.Type?):ast.Type {
     let t = .container(e, what, hint)
     if ast.kind(t) == \'adt\' {
       ast.fail(
@@ -6170,7 +6284,7 @@ r\')
   }
 
   // As sequence, but a Map will do too.
-  let .container(e:ast.Expr, what:Bytes, hint:ast.Type?):ast.Type {
+  var .container(e:ast.Expr, what:Bytes, hint:ast.Type?):ast.Type {
     let t = ast.prune(.expr(e, hint, false))
     let k = ast.kind(t)
     if k == \'meta\' {
@@ -6196,7 +6310,7 @@ r\')
 
   // Fails if the name before a dot is nothing at all: where a module may
   // have been meant, the message says so.
-  let .unknownBase(base:ast.Expr) {
+  var .unknownBase(base:ast.Expr) {
     match base.node {
       .varExpr(name: name) => {
         if name == \'self\' && !.isLocal(\'self\') { .noSelf(base.pos) }
@@ -6367,8 +6481,8 @@ r\')
   // value\'s type, already holding the value it will be called on. It is
   // rewritten as `{ let r = value; fn(a, b) { r.m(a, b) } }` and checked as
   // that. Names with `%` cannot clash with the program\'s.
-  let .boundFn(
-    e:ast.Expr,
+  var .boundFn(
+    var e:ast.Expr,
     recv:ast.Expr,
     m:Bytes,
     namePos:ast.Pos,
@@ -6377,8 +6491,8 @@ r\')
   ):ast.Type {
     let pos = e.pos
     let r = \'%\' ++ m
-    let params:[ast.LambdaParam] = []
-    let passed:[ast.Expr] = []
+    var params:[ast.LambdaParam] = []
+    var passed:[ast.Expr] = []
     for i in 0 ..< n {
       let name = \'%a\' ++ i.text()
       params.push(ast.LambdaParam { name: name, pos: pos, ann: nil })
@@ -6389,14 +6503,14 @@ r\')
       name: m,
       namePos: namePos,
     )
-    let call = ast.Node.callExpr(
-      callee: ast.Expr { pos: pos, node: callee },
-      args: passed,
-    )
-    let body = ast.Node.blockExpr(
-      stmts: [],
-      tail: .some(ast.Expr { pos: pos, node: call }),
-    )
+    let call = ast.Expr {
+      pos: pos,
+      node: .callExpr(
+        callee: ast.Expr { pos: pos, node: callee },
+        args: passed,
+      ),
+    }
+    let body = ast.Node.blockExpr(stmts: [], tail: .some(call))
     let lambda = ast.Node.lambdaExpr(
       params: params,
       ret: nil,
@@ -6406,7 +6520,18 @@ r\')
       stmts: [letStmt(pos, r, recv, false)],
       tail: .some(ast.Expr { pos: pos, node: lambda }),
     )
-    .inner(e, hint, false)
+    let t = .inner(e, hint, false)
+    // The function a function that changes the value is bound to changes
+    // it too, when it is called.
+    let to = match call.node {
+      .callExpr(direct: d) => d ?? \'\',
+      _ => \'\',
+    }
+    let changing = if let sig = .info.fns[to] { sig.changes } else { false }
+    if to == \'%push\' || to == \'%pop\' || changing {
+      .changed(recv, \'which `\' ++ m ++ \'` changes\')
+    }
+    t
   }
 
   // What `Type::name` means, for the `Type::name` written at `pos`.
@@ -6469,7 +6594,7 @@ e) {
   }
 
   // What core\'s functions on maps ask of the key type.
-  let .keyDuties(key:ast.Type, pos:ast.Pos) {
+  var .keyDuties(key:ast.Type, pos:ast.Pos) {
     .duties.push(Duty { forTrait: \'core.Hashable\', ty: key, pos: pos })
     .duties.push(Duty { forTrait: \'core.Equatable\', ty: key, pos: pos })
   }
@@ -6479,7 +6604,7 @@ e) {
   // `drop` says that nothing wants the value. An `if`, `match` or block
   // then produces none: what its branches or its last expression would
   // have left is thrown away, and they need not agree on a type.
-  let .expr(e:ast.Expr, hint:ast.Type?, drop:Bool):ast.Type {
+  var .expr(var e:ast.Expr, hint:ast.Type?, drop:Bool):ast.Type {
     // The value a function is called on is looked at first, to find the
     // function, and then again as its first argument.
     if let known = e.ty { return known }
@@ -6556,7 +6681,7 @@ e) {
   // `Type.name(...)` makes the choice `name` of a union, and so does
   // `.name(...)` where a union that has that choice is wanted. Either
   // becomes a constructor here.
-  let .asChoice(e:ast.Expr, hint:ast.Type?) {
+  var .asChoice(var e:ast.Expr, hint:ast.Type?) {
     var target = e
     var args:[ast.Expr] = []
     var labels:[Bytes] = []
@@ -6612,7 +6737,7 @@ e) {
     }
   }
 
-  let .inner(e:ast.Expr, hint:ast.Type?, drop:Bool):ast.Type {
+  var .inner(var e:ast.Expr, hint:ast.Type?, drop:Bool):ast.Type {
     if isNil(e) {
       // `nil` is the choice `nil` of the union that is wanted, an optional
       // most often, and the one value of `Nil` anywhere else.
@@ -6714,7 +6839,7 @@ e) {
         // `$` is the function it is written in: the closure, or else the
         // declared function, at the types it was itself called with.
         if .selves.count > 0 { return .selves[.selves.count - 1] }
-        let targs:[ast.Type] = []
+        var targs:[ast.Type] = []
         for name in .sig.tparams { targs.push(.paramTy(name: name)) }
         e.node = .varExpr(
           name: .f.short,
@@ -6862,7 +6987,7 @@ e) {
       .blockExpr(stmts, tail) => .block(e, stmts, tail, hint, drop),
       .whileExpr(cond, body, label) => {
         .expect(cond, .boolTy, \'`while` condition\')
-        let around = .loops[.loops.count - 1]
+        var around = .loops[.loops.count - 1]
         if let name = label {
           if ast.has(around, name) {
             ast.fail(
@@ -6885,8 +7010,8 @@ e) {
       }
       .breakExpr(label) => .jump(e, \'break\', label),
       .continueExpr(label) => .jump(e, \'continue\', label),
-      .forExpr(name, namePos, iter, to, through, body, label) => {
-        .forLoop(e, name, namePos, iter, to, through, body, label)
+      .forExpr(name, namePos, iter, to, through, body, label, mut) => {
+        .forLoop(e, name, namePos, mut, iter, to, through, body, label)
       }
       .tryExpr(operand) => .passUp(e, operand, hint, drop),
       .returnExpr(value) => {
@@ -6911,7 +7036,7 @@ e) {
     }
   }
 
-  let .varExpr(e:ast.Expr, name:Bytes):ast.Type {
+  var .varExpr(var e:ast.Expr, name:Bytes):ast.Type {
     if let b = .lookup(name) {
       .share(b)
       e.node = .varExpr(name: name, local: .some(b.local))
@@ -6963,7 +7088,7 @@ e) {
         if std && name.startsWith(\'Tuple\') {
           // `(I64, Bytes)` is read as a tuple of two values that are
           // types.
-          let types:[ast.TypeExpr] = []
+          var types:[ast.TypeExpr] = []
           for a in args {
             if let t = .typeWritten(a) { types.push(t) } else { return nil }
           }
@@ -6989,8 +7114,8 @@ e) {
     }
   }
 
-  let .fieldExpr(
-    e:ast.Expr,
+  var .fieldExpr(
+    var e:ast.Expr,
     base:ast.Expr,
     name:Bytes,
     namePos:ast.Pos,
@@ -7073,11 +7198,11 @@ e) {
     .field(t, name, namePos)
   }
 
-  let .record(
-    e:ast.Expr,
+  var .record(
+    var e:ast.Expr,
     name:Bytes,
     q:Bytes?,
-    fields:[ast.FieldInit],
+    var fields:[ast.FieldInit],
     written:[ast.TypeExpr],
     std:Bool,
     hint:ast.Type?,
@@ -7128,7 +7253,7 @@ e) {
     if let m = meant { unify(.adtTy(name: full, args: targs), m) }
     wantedArgs(full, targs, hint)
     let env = ast.bind(adt.params, targs)
-    let seen:[Bytes] = []
+    var seen:[Bytes] = []
     for init in fields {
       var found:FieldInfo? = nil
       for d in adt.fields {
@@ -7170,7 +7295,7 @@ e) {
     }
     // The values are worked out in the order the fields are declared,
     // however they were written.
-    let ordered:[ast.FieldInit] = []
+    var ordered:[ast.FieldInit] = []
     for f in adt.fields {
       for init in fields {
         if init.name == f.name { ordered.push(init) }
@@ -7187,7 +7312,7 @@ e) {
   }
 
   // `reads`: what was written is a property, and this call reads it.
-  let .call(
+  var .call(
     e:ast.Expr,
     written:ast.Expr,
     given:[ast.Expr],
@@ -7312,6 +7437,7 @@ e) {
         .arrayTy(elem) => elem,
         _ => ast.failAs(e.pos, \'`\' ++ short ++ \'` needs an Array\'),
       }
+      .changed(args[0], \'which `\' ++ short ++ \'` changes\')
       if short == \'pop\' { return elem }
       .expect(args[1], elem, \'argument 1 of `push`\')
       return .unitTy
@@ -7376,11 +7502,11 @@ e) {
               \'by name\',
           )
         }
-        let slots:[ast.Expr?] = []
+        var slots:[ast.Expr?] = []
         for n in 0 ..< params.count {
           slots.push(if n < skip { .some(args[n]) } else { nil })
         }
-        let rest:[ast.Expr] = []
+        var rest:[ast.Expr] = []
         var named = false
         for n in skip ..< args.count {
           let at = n - skip
@@ -7460,6 +7586,16 @@ e) {
         given.push(ast.Expr { pos: pos, node: .arrayExpr(elems: rest) })
       }
       .args(e.pos, \'`\' ++ shown ++ \'`\', given, params, skip)
+      if f.changes {
+        // The `set` of a property is called by assigning to it.
+        let how = if shown.endsWith(\'=\') {
+          \'whose `\' ++ shown.slice(0, shown.count - 1) ++
+            \'` cannot be assigned to\'
+        } else {
+          \'which `\' ++ shown ++ \'` changes\'
+        }
+        .changed(given[0], how)
+      }
       .direct(e, callee, given, called, targs)
       return ast.subst(f.ret, env)
     }
@@ -7480,7 +7616,7 @@ e) {
         ret
       }
       .metaTy(_) => {
-        let params:[ast.Type] = []
+        var params:[ast.Type] = []
         for a in args { params.push(.infer(a)) }
         let ret = fresh()
         unify(t, .fnTy(params: params, ret: ret))
@@ -7495,7 +7631,7 @@ e) {
 
   // Makes `e` a call of the function `name` itself.
   let .direct(
-    e:ast.Expr,
+    var e:ast.Expr,
     callee:ast.Expr,
     args:[ast.Expr],
     name:Bytes,
@@ -7509,9 +7645,9 @@ e) {
     )
   }
 
-  let .lambda(
-    e:ast.Expr,
-    written:[ast.LambdaParam],
+  var .lambda(
+    var e:ast.Expr,
+    var written:[ast.LambdaParam],
     ret:ast.TypeExpr?,
     body:ast.Expr,
     implicit:Bool,
@@ -7554,7 +7690,7 @@ e) {
         }
       }
     }
-    let params:[ast.Type] = []
+    var params:[ast.Type] = []
     for i in 0 ..< written.count {
       if let ann = written[i].ann {
         params.push(resolveType(.info, .mod, .sig.tparams, ann))
@@ -7581,9 +7717,9 @@ e) {
     } else {
       .declare(name, made, e.pos, false)
     }
-    let seen:[Bytes] = []
+    var seen:[Bytes] = []
     for i in 0 ..< written.count {
-      let p = written[i]
+      var p = written[i]
       if ast.has(seen, p.name) {
         ast.fail(p.pos, \'parameter `\' ++ p.name ++ \'` is defined twice\')
       }
@@ -7596,7 +7732,7 @@ e) {
     .scopes.pop()
     .rets.pop()
     .loops.pop()
-    let captures:[ast.Capture] = []
+    var captures:[ast.Capture] = []
     for b in .capturing.pop().values() {
       captures.push(ast.Capture { local: b.local, ty: b.ty })
     }
@@ -7616,8 +7752,8 @@ e) {
 
   // `try e` is `match e { .ok(v) => v, .err(x) => return .err(x) }`, or for an
   // Option `match e { .some(v) => v, nil => return nil }`.
-  let .passUp(
-    e:ast.Expr,
+  var .passUp(
+    var e:ast.Expr,
     operand:ast.Expr,
     hint:ast.Type?,
     drop:Bool,
@@ -7699,8 +7835,8 @@ e) {
 
   // A range of integers, `e`, of one end or two: the work of `name` in
   // core.tsugi.
-  let .range(
-    e:ast.Expr,
+  var .range(
+    var e:ast.Expr,
     name:Bytes,
     ends:[ast.Expr],
     hint:ast.Type?,
@@ -7759,7 +7895,7 @@ e) {
 
   // `s[n]` is a character and `s[a ..< b]` a String: the work of
   // `stringAt` and `stringSlice` in core.tsugi.
-  let .place(e:ast.Expr, base:ast.Expr, i:ast.Expr, on:ast.Type):ast.Type {
+  var .place(var e:ast.Expr, base:ast.Expr, i:ast.Expr, on:ast.Type):ast.Type {
     let at = ast.prune(.expr(i, .some(.intTy), false))
     let ranged = isNamed(at, rangeName)
     let of = match at {
@@ -7786,7 +7922,7 @@ e) {
   // Whether the index `i` of `base[i]` is a range. `xs[a ..< b]` is the
   // elements at those places: the work of `arraySlice` and `bytesSlice`
   // in core.tsugi.
-  let .sliced(e:ast.Expr, base:ast.Expr, i:ast.Expr, t:ast.Type):Bool {
+  var .sliced(var e:ast.Expr, base:ast.Expr, i:ast.Expr, t:ast.Type):Bool {
     let at = ast.prune(.expr(i, .some(.intTy), false))
     match at {
       .adtTy(n, args, _) => {
@@ -7830,8 +7966,8 @@ e) {
 
   // `Set(xs)` is the set of an array\'s elements: the work of `setOf` in
   // core.tsugi.
-  let .setOf(
-    e:ast.Expr,
+  var .setOf(
+    var e:ast.Expr,
     name:Bytes,
     q:Bytes?,
     given:[ast.Expr],
@@ -7871,8 +8007,8 @@ e) {
     ret
   }
 
-  let .ctor(
-    e:ast.Expr,
+  var .ctor(
+    var e:ast.Expr,
     name:Bytes,
     q:Bytes?,
     given:[ast.Expr],
@@ -8002,7 +8138,7 @@ e) {
       // A tuple is a struct of core\'s, its members the fields `_0`, `_1`
       // and so on. The names it was written with stay with its type, for
       // `.name` to find.
-      let fields:[ast.FieldInit] = []
+      var fields:[ast.FieldInit] = []
       for n in 0 ..< given.count {
         fields.push(ast.FieldInit {
           name: \'_\' ++ n.text(),
@@ -8100,7 +8236,7 @@ e) {
                 \' field(s), found \' ++ given.count.text(),
             )
           }
-          let fields:[ast.FieldInit] = []
+          var fields:[ast.FieldInit] = []
           let named = if given.count < own { given.count } else { own }
           for n in 0 ..< named {
             let field = if labels.count == 0 {
@@ -8181,7 +8317,7 @@ e) {
 `\')
         }
       }
-      let ordered:[ast.Expr] = []
+      var ordered:[ast.Expr] = []
       for n in 0 ..< c.names.count {
         let field = c.names[n]
         let at = ast.indexOf(labels, field)
@@ -8217,8 +8353,8 @@ e) {
     .adtTy(name: c.adt, args: targs)
   }
 
-  let .binary(
-    e:ast.Expr,
+  var .binary(
+    var e:ast.Expr,
     op:Bytes,
     l:ast.Expr,
     r:ast.Expr,
@@ -8365,7 +8501,7 @@ e) {
   }
 
   // `quiet`: nothing wants the value.
-  let .matching(
+  var .matching(
     e:ast.Expr,
     scrut:ast.Expr,
     arms:[ast.Arm],
@@ -8375,7 +8511,7 @@ e) {
     let scrutTy = .infer(scrut)
     if arms.count == 0 { ast.fail(e.pos, \'`match` has no arms\') }
     var result:ast.Type? = nil
-    for arm in arms {
+    for var arm in arms {
       .pushScope()
       .pattern(arm.pat, scrutTy, [])
       if quiet {
@@ -8408,15 +8544,15 @@ e) {
     ast.sure(result)
   }
 
-  let .block(
-    e:ast.Expr,
-    stmts:[ast.Stmt],
+  var .block(
+    var e:ast.Expr,
+    var stmts:[ast.Stmt],
     tail:ast.Expr?,
     hint:ast.Type?,
     drop:Bool,
   ):ast.Type {
     .pushScope()
-    for s in stmts {
+    for var s in stmts {
       match s.node {
         .letStmt(
           name: name,
@@ -8522,10 +8658,11 @@ e) {
   // before the body runs so that `continue` cannot skip it.
   // A sequence that is not an array is walked with its iterator:
   // `let w = s.iterator()`, then `match w.next()` until `nil`.
-  let .forEach(
-    e:ast.Expr,
+  var .forEach(
+    var e:ast.Expr,
     name:Bytes,
     namePos:ast.Pos,
+    mut:Bool,
     iter:ast.Expr,
     body:ast.Expr,
     label:Bytes?,
@@ -8535,7 +8672,9 @@ e) {
       pos: pos,
       node: .ctorPat(
         name: \'some\',
-        args: [ast.Pattern { pos: namePos, node: .bindPat(name: name) }],
+        args: [
+          ast.Pattern { pos: namePos, node: .bindPat(name: name, mut: mut) },
+        ],
         std: true,
       ),
     }
@@ -8573,10 +8712,12 @@ e) {
     .inner(e, nil, true)
   }
 
-  let .forLoop(
-    e:ast.Expr,
+  // `mut` for `for var name`.
+  var .forLoop(
+    var e:ast.Expr,
     name:Bytes,
     namePos:ast.Pos,
+    mut:Bool,
     iter:ast.Expr,
     to:ast.Expr?,
     through:Bool,
@@ -8585,7 +8726,7 @@ e) {
   ):ast.Type {
     let pos = e.pos
     let one = ast.Expr { pos: pos, node: .intExpr(text: \'1\') }
-    let stmts:[ast.Stmt] = []
+    var stmts:[ast.Stmt] = []
     var item = variable(pos, \'%i\')
     var limit = variable(pos, \'%n\')
     var whole = iter
@@ -8622,7 +8763,7 @@ e) {
               \'not \' ++ ast.showType(t),
           )
         }
-        return .forEach(e, name, namePos, iter, body, label)
+        return .forEach(e, name, namePos, mut, iter, body, label)
       }
       let zero = ast.Expr { pos: pos, node: .intExpr(text: \'0\') }
       stmts.push(letStmt(pos, \'%s\', iter, false))
@@ -8643,7 +8784,7 @@ e) {
     )
     let turn = ast.Node.blockExpr(
       stmts: [
-        letStmt(namePos, name, item, false),
+        letStmt(namePos, name, item, mut),
         exprStmt(pos, ast.Expr { pos: pos, node: step }),
         exprStmt(body.pos, body),
       ],
@@ -8664,7 +8805,7 @@ e) {
     .inner(e, nil, true)
   }
 
-  let .assign(e:ast.Expr, target:ast.Expr, value:ast.Expr) {
+  var .assign(var e:ast.Expr, var target:ast.Expr, value:ast.Expr) {
     let cannot = \'only a variable can be assigned to\'
     match target.node {
       .staticExpr(tyName, q, name, namePos) => {
@@ -8681,6 +8822,9 @@ e) {
           target.pos,
           \'unknown variable `\' ++ name ++ \'`\',
         )
+        if name == \'self\' && b.level == 0 && .f.takesSelf {
+          ast.fail(target.pos, \'`self` cannot be assigned to\')
+        }
         if !b.mut {
           ast.fail(
             target.pos,
@@ -8699,6 +8843,7 @@ e) {
           )
         }
         let t = .container(base, \'indexed value\', nil)
+        .changed(base, \'whose elements cannot be assigned to\')
         match t {
           .adtTy(_, args, _) => {
             .expect(i, args[0], \'map key\')
@@ -8751,6 +8896,7 @@ e) {
         if k != \'adt\' {
           ast.fail(namePos, \'`\' ++ name ++ \'` cannot be assigned to\')
         }
+        .changed(base, \'whose fields cannot be assigned to\')
         .expect(value, fieldTy, \'assigned value\')
       }
       _ => {}
@@ -8758,8 +8904,8 @@ e) {
   }
 
   // An assignment to the top-level variable `g`, written as `target`.
-  let .assignGlobal(
-    target:ast.Expr,
+  var .assignGlobal(
+    var target:ast.Expr,
     name:Bytes,
     g:Bytes,
     value:ast.Expr,
@@ -8776,17 +8922,18 @@ e) {
   }
 
   // `seen`: the names the whole pattern has bound so far.
-  let .pattern(p:ast.Pattern, ty:ast.Type, seen:[Bytes]) {
+  var .pattern(var p:ast.Pattern, ty:ast.Type, var seen:[Bytes]) {
     match p.node {
       .wildPat => {}
-      .bindPat(name: name) => {
+      .bindPat(name: name, mut: mut) => {
         if ast.has(seen, name) {
           ast.fail(p.pos, \'`\' ++ name ++ \'` is bound twice in one pattern\')
         }
         seen.push(name)
         p.node = .bindPat(
           name: name,
-          local: .declare(name, ty, p.pos, false),
+          local: .declare(name, ty, p.pos, mut),
+          mut: mut,
         )
       }
       .intPat => {
@@ -8885,7 +9032,7 @@ e) {
         var args = given
         if c.names.count > 0 && labels.count > 0 {
           // Fields picked by name; the rest match anything.
-          let ordered:[ast.Pattern] = []
+          var ordered:[ast.Pattern] = []
           for n in c.names {
             ordered.push(ast.Pattern { pos: p.pos, node: .wildPat })
           }
@@ -8905,7 +9052,7 @@ e) {
           }
           args = ordered
         } else if c.names.count > 0 && given.count == 0 {
-          let ordered:[ast.Pattern] = []
+          var ordered:[ast.Pattern] = []
           for n in c.names {
             ordered.push(ast.Pattern { pos: p.pos, node: .wildPat })
           }
@@ -9016,15 +9163,21 @@ e) {
 
   // The function\'s own parameters and body, and then everything that had
   // to wait for the types to be known.
-  let .run(isGlobal:Bool) {
+  var .run(isGlobal:Bool) {
     let f = .f
     let sig = .sig
     for i in 0 ..< f.params.count {
-      let p = f.params[i]
+      var p = f.params[i]
       if .scopes[0].vars.has(p.name) {
         ast.fail(p.pos, \'parameter `\' ++ p.name ++ \'` is defined twice\')
       }
-      p.local = .declare(p.name, sig.params[i], p.pos, p.mut)
+      // `self` is never assigned to, but in a function declared `var` what
+      // it holds can be changed through it.
+      p.local = if i == 0 && f.takesSelf {
+        .declare(p.name, sig.params[i], p.pos, false, .some(p.mut))
+      } else {
+        .declare(p.name, sig.params[i], p.pos, p.mut)
+      }
     }
     let hint = if isGlobal || ast.kind(sig.ret) != \'unit\' {
       Option.some(sig.ret)
@@ -9054,7 +9207,7 @@ e) {
 
     // Inference is per function: everything must be solved by now.
     .improve()
-    for e in .typed {
+    for var e in .typed {
       e.ty = .some(zonk(ast.sure(e.ty), e.pos))
       match e.node {
         .callExpr(callee, args, direct, targs, _, _) => {
@@ -9091,7 +9244,7 @@ e) {
           }
         }
         .lambdaExpr(params, ret, body, id, captures, _, name, nameLocal) => {
-          let known:[ast.Capture] = []
+          var known:[ast.Capture] = []
           for c in captures {
             known.push(ast.Capture { local: c.local, ty: zonk(c.ty, e.pos) })
           }
@@ -9150,8 +9303,8 @@ let builtinArity(m:Bytes):I64 {
 
 // `isGlobal`: `f` is the initializer of a top-level variable.
 // Checks the body of the function `name` if `checkMore` left it for later.
-let checkLater(info:Info, name:Bytes) {
-  if let f = info.unchecked[name] {
+let checkLater(var info:Info, name:Bytes) {
+  if var f = info.unchecked[name] {
     info.unchecked.remove(name)
     if let parse = f.later {
       f.body = parse()
@@ -9164,7 +9317,7 @@ let checkLater(info:Info, name:Bytes) {
 let checkFn(f:ast.FnDecl, info:Info, isGlobal:Bool) {
   let sig = ast.sure(info.fns[f.name])
   selfType = f.selfTy
-  let checker = Checker {
+  var checker = Checker {
     info: info,
     f: f,
     sig: sig,
@@ -9247,7 +9400,7 @@ extend Frame {
     if at < 0 { nil } else { .some(.localValues[at]) }
   }
 
-  let .set(name:Bytes, v:Value) {
+  var .set(name:Bytes, v:Value) {
     let at = .find(name)
     if at >= 0 {
       .localValues[at] = v
@@ -9259,7 +9412,7 @@ extend Frame {
 
   // Gives the local `name` the value `v` as it comes into being: in a new
   // box, if it is kept in one.
-  let .bind(name:Bytes, v:Value) {
+  var .bind(name:Bytes, v:Value) {
     if .boxed.count > 0 && .boxed.has(name) {
       .set(name, .array([v]))
     } else {
@@ -9280,7 +9433,7 @@ extend Frame {
   }
 
   // Sets the local `name`, which is there already, to `v`.
-  let .assign(name:Bytes, v:Value) {
+  var .assign(name:Bytes, v:Value) {
     if .boxed.count > 0 && .boxed.has(name) {
       arrayOf(.held(name))[0] = v
     } else {
@@ -9343,7 +9496,7 @@ let substWith(t:ast.Type, names:[Bytes], args:[ast.Type]):ast.Type {
 
 let substAllWith(ts:[ast.Type], names:[Bytes], args:[ast.Type]):[ast.Type] {
   if names.count == 0 { return ts }
-  let out:[ast.Type] = []
+  var out:[ast.Type] = []
   for t in ts { out.push(substWith(t, names, args)) }
   out
 }
@@ -9597,7 +9750,7 @@ struct Step { .e:ast.Expr, .f:Frame, .at:I64 }
 let rested(e:ast.Expr, f:Frame, at:I64, again:Task?):Task {
   if let t = again {
     match t {
-      .rest(s) => {
+      .rest(var s) => {
         s.at = at
         return t
       }
@@ -9751,7 +9904,7 @@ extend Machine {
     if evaluated(pos) { placeOf(pos) } else { \'\' }
   }
 
-  let .restore(at:[I64]) {
+  var .restore(at:[I64]) {
     while .todo.count > at[0] { .todo.pop() }
     .cut(at[1])
     .calls = at[2]
@@ -9759,7 +9912,7 @@ extend Machine {
   }
 
   // Takes in the declarations of more of the program.
-  let .learn(fns:[ast.FnDecl]) {
+  var .learn(fns:[ast.FnDecl]) {
     for f in fns {
       .decls[f.name] = f
       if f.name == \'core.World::eval\' { .evaluator = .some(f) }
@@ -9769,7 +9922,7 @@ extend Machine {
   // The value of a top-level variable, or of a statement, of the newest
   // piece of the program, in order. What was under way before, if this is
   // an `eval` inside another, is left for that one to go on with.
-  let .run(g:ast.GlobalDecl):Value {
+  var .run(g:ast.GlobalDecl):Value {
     let base = .todo.count
     .here = nowhere
     .call(g.name ++ \'%init\', [], [])
@@ -9779,10 +9932,10 @@ extend Machine {
     v
   }
 
-  let .give(v:Value) { .vals.push(v) }
+  var .give(v:Value) { .vals.push(v) }
 
   // The last `n` values, taken off the list.
-  let .take(n:I64):[Value] {
+  var .take(n:I64):[Value] {
     let from = .vals.count - n
     let out = .vals.slice(from, .vals.count)
     .cut(from)
@@ -9790,11 +9943,11 @@ extend Machine {
   }
 
   // Drops the values past the first `height`.
-  let .cut(height:I64) {
+  var .cut(height:I64) {
     while .vals.count > height { .vals.pop() }
   }
 
-  let .next(t:Task) {
+  var .next(t:Task) {
     match t {
       .work(e, f) => .start(e, f),
       .rest(s) => .resume(s.e, s.f, s.at, .some(t)),
@@ -9804,7 +9957,7 @@ extend Machine {
         .making.pop()
         .globals[name] = .vals[.vals.count - 1]
       }
-      .fill(out, callee, i, n) => {
+      .fill(var out, callee, i, n) => {
         if i > 0 { out.push(.vals.pop()) }
         if i == n {
           .give(.array(out))
@@ -9830,7 +9983,7 @@ extend Machine {
   }
 
   // The top-level variable `name`, made the first time it is read.
-  let .global(name:Bytes) {
+  var .global(name:Bytes) {
     if let v = .globals[name] {
       .give(v)
       return
@@ -9844,20 +9997,20 @@ extend Machine {
   }
 
   // A call under way: where a `return` in it is to come to.
-  let .enter() {
+  var .enter() {
     .calls += 1
     if .calls > maxCalls { raise(\'calls nest too deeply\') }
     .todo.push(Task.done(.vals.count, .here))
   }
 
   // A call of the top-level function `name` at the type arguments `targs`.
-  let .call(name:Bytes, targs:[ast.Type], args:[Value]) {
+  var .call(name:Bytes, targs:[ast.Type], args:[Value]) {
     .callWith(.callees[name] ?? .callee(name), targs, args)
   }
 
   // The function that the call `e` names, `name`: looked up once, and then
   // kept by its place among those the machine has looked up.
-  let .calleeOf(e:ast.Expr, name:Bytes):Callee {
+  var .calleeOf(var e:ast.Expr, name:Bytes):Callee {
     if e.place >= 0 { return .calleeAt[e.place] }
     let c = .callees[name] ?? .callee(name)
     e.place = .calleeAt.count
@@ -9866,7 +10019,7 @@ extend Machine {
   }
 
   // A call of the function `c` at the type arguments `targs`.
-  let .callWith(c:Callee, targs:[ast.Type], args:[Value]) {
+  var .callWith(c:Callee, targs:[ast.Type], args:[Value]) {
     // A trait\'s function is whichever extension fits the type `Self` is.
     if let method = c.sig.method {
       let mine = targs[0]
@@ -9877,7 +10030,7 @@ extend Machine {
         .arrayTy(elem) => [elem],
         _ => [],
       }
-      let implArgs:[ast.Type] = []
+      var implArgs:[ast.Type] = []
       for p in impl.tparams {
         implArgs.push(given[ast.indexOf(impl.args, p)])
       }
@@ -9891,7 +10044,7 @@ extend Machine {
     }
     if c.native > 0 && .carryOut(c.native, targs, args) { return }
     let decl = c.decl ?? bad(\'the body of \' ++ c.name)
-    let frame = if c.sig.tparams.count == 0 {
+    var frame = if c.sig.tparams.count == 0 {
       Frame { boxed: decl.boxed }
     } else {
       Frame { names: c.sig.tparams, args: targs, boxed: decl.boxed }
@@ -9905,7 +10058,7 @@ extend Machine {
 
   // The extension of the trait of `method`, which `c` is, that the type
   // head `head` has.
-  let .implOf(c:Callee, method:check.Method, head:Bytes):check.ImplInfo {
+  let .implOf(var c:Callee, method:check.Method, head:Bytes):check.ImplInfo {
     if let known = c.impls[head] { return known }
     let key = check.implKey(method.forTrait, head)
     let found = .info.impls[key] ?? bad(\'the extension \' ++ key)
@@ -9915,9 +10068,9 @@ extend Machine {
 
   // What a call of the function `name` needs of it: found, and its body
   // checked, the first time it is called.
-  let .callee(name:Bytes):Callee {
+  var .callee(name:Bytes):Callee {
     let sig = .info.fns[name] ?? bad(\'the function \' ++ name)
-    let c = Callee { name: name, sig: sig }
+    var c = Callee { name: name, sig: sig }
     let ofTrait = match sig.method {
       .some(_) => true,
       nil => false,
@@ -9944,10 +10097,10 @@ extend Machine {
   // Carries out core\'s `mapFind(m, k)`, `mapPlace(m, k, e)`, `mapGet(m,
   // k)` or `mapSet(m, k, v)`, as `what` says, if the machine can hash a
   // key of the type `targs[0]` itself, and says whether it did.
-  let .carryOut(what:I64, targs:[ast.Type], args:[Value]):Bool {
+  var .carryOut(what:I64, targs:[ast.Type], args:[Value]):Bool {
     let h = hashOf(args[1], targs[0]) ?? return false
-    let m = fieldsOf(args[0])
-    let slots = arrayOf(m[slotsField])
+    var m = fieldsOf(args[0])
+    var slots = arrayOf(m[slotsField])
     let n = slots.count
     var s = slotOf(h, n)
     if what == placeEntry {
@@ -9956,8 +10109,8 @@ extend Machine {
       .give(nothing)
       return true
     }
-    let keys = arrayOf(m[keysField])
-    let live = arrayOf(m[liveField])
+    var keys = arrayOf(m[keysField])
+    var live = arrayOf(m[liveField])
     var e = intOf(slots[s])
     while e >= 0 {
       if boolOf(live[e]) && keys[e] == args[1] { break }
@@ -9992,8 +10145,8 @@ extend Machine {
 
   // `World.eval` of the program being run, by the World of the program
   // that runs it that the handle says: for 0, the one running it.
-  let .evaluate(args:[Value]) {
-    let fields = fieldsOf(args[0])
+  var .evaluate(args:[Value]) {
+    var fields = fieldsOf(args[0])
     var handle = intOf(fields[0])
     if handle < 0 {
       handle = .worlds.count
@@ -10007,7 +10160,7 @@ extend Machine {
   }
 
   // A call of a function value.
-  let .callValue(callee:Value, args:[Value]) {
+  var .callValue(callee:Value, args:[Value]) {
     let f = match callee {
       .function(f) => f,
       _ => bad(\'a function\'),
@@ -10016,7 +10169,7 @@ extend Machine {
       .call(f.name, f.targs, args)
       return
     }
-    let frame = Frame {
+    var frame = Frame {
       names: f.names,
       args: f.args,
       captured: f.captured,
@@ -10046,12 +10199,12 @@ extend Machine {
   // Where the field `name` of the struct `adt` is.
   // Where the field `name` of the struct `adt` is, which `e` reads: the
   // checker has made it the same struct every time.
-  let .field(e:ast.Expr, adt:Bytes, name:Bytes):I64 {
+  var .field(var e:ast.Expr, adt:Bytes, name:Bytes):I64 {
     if e.place < 0 { e.place = .place(adt, name) }
     e.place
   }
 
-  let .place(adt:Bytes, name:Bytes):I64 {
+  var .place(adt:Bytes, name:Bytes):I64 {
     var known:[Bytes:I64] = [:]
     if let k = .places[adt] { known = k } else { .places[adt] = known }
     if let at = known[name] { return at }
@@ -10070,7 +10223,7 @@ extend Machine {
   // operator, a field or an element of those. What is worked out here is
   // worked out again in the ordinary way if part of `e` is not so quick;
   // a trap here is one that working it out would have come to there.
-  let .quick(e:ast.Expr, f:Frame):Value? {
+  var .quick(e:ast.Expr, f:Frame):Value? {
     match e.node {
       .intExpr(text) => .some(intValue(literal(text))),
       .boolExpr(value) => .some(boolValue(value)),
@@ -10146,7 +10299,7 @@ extend Machine {
   // begun at once rather than as a task of its own, so that this recurses
   // as deeply as expressions are written inside each other, but no
   // deeper: the body of a call is always a task.
-  let .start(e:ast.Expr, f:Frame) {
+  var .start(e:ast.Expr, f:Frame) {
     if let v = .quick(e, f) {
       .give(v)
       return
@@ -10159,7 +10312,7 @@ extend Machine {
       .callExpr(_, args, _, _, _, _) => .parts(e, f, args),
       .ctorExpr(args: args) => .parts(e, f, args),
       .recordExpr(fields: inits) => {
-        let parts:[ast.Expr] = []
+        var parts:[ast.Expr] = []
         for i in inits { parts.push(i.value) }
         .parts(e, f, parts)
       }
@@ -10210,7 +10363,7 @@ extend Machine {
 
   // Goes on with `e` at step `at` once `part` has been worked out, by the
   // task `again` if it has one.
-  let .after(e:ast.Expr, f:Frame, part:ast.Expr, at:I64, again:Task?) {
+  var .after(e:ast.Expr, f:Frame, part:ast.Expr, at:I64, again:Task?) {
     if let v = .quick(part, f) {
       .give(v)
       .resume(e, f, at, again)
@@ -10222,7 +10375,7 @@ extend Machine {
 
   // Goes on with `e` at step 1 once `parts` have been worked out, in
   // order. Those at the front that take no work are worked out at once.
-  let .parts(e:ast.Expr, f:Frame, parts:[ast.Expr]) {
+  var .parts(e:ast.Expr, f:Frame, parts:[ast.Expr]) {
     var first = 0
     while first < parts.count {
       if let v = .quick(parts[first], f) {
@@ -10247,7 +10400,7 @@ extend Machine {
 
   // Goes on with `e` at step `at`, the values it asked for on the list,
   // and its task `again` to go on with it after that, if it has one.
-  let .resume(e:ast.Expr, f:Frame, at:I64, again:Task?) {
+  var .resume(e:ast.Expr, f:Frame, at:I64, again:Task?) {
     .here = e
     match e.node {
       .callExpr(callee, args, direct, targs, _, _) => {
@@ -10308,7 +10461,7 @@ extend Machine {
   }
 
   // The loop `l`, whose task is `t`, works out its condition.
-  let .test(l:Loop, t:Task) {
+  var .test(var l:Loop, t:Task) {
     l.testing = true
     .todo.push(t)
     .start(l.cond, l.f)
@@ -10316,7 +10469,7 @@ extend Machine {
 
   // A round of the loop `l`: its condition, or its body, has been worked
   // out.
-  let .looped(l:Loop, t:Task) {
+  var .looped(var l:Loop, t:Task) {
     if !l.testing {
       .cut(l.height)
       .test(l, t)
@@ -10341,7 +10494,7 @@ extend Machine {
 
   // `break`, `continue` and `return`: drops the tasks up to the loop or
   // the call they are for, and the values that those had left.
-  let .unwind(how:I64, label:Bytes?, v:Value) {
+  var .unwind(how:I64, label:Bytes?, v:Value) {
     while true {
       let t = .todo.pop()
       match t {
@@ -10369,9 +10522,9 @@ extend Machine {
   // A block from its statement `at`, the one before it finished. A
   // statement that finishes at once, as most do, is gone on from here
   // rather than by way of its task.
-  let .block(
+  var .block(
     e:ast.Expr,
-    f:Frame,
+    var f:Frame,
     stmts:[ast.Stmt],
     tail:ast.Expr?,
     at:I64,
@@ -10453,7 +10606,7 @@ extend Machine {
   }
 
   // A choice of a union, or a number conversion such as `F64(n)`.
-  let .construct(
+  var .construct(
     e:ast.Expr,
     f:Frame,
     args:[ast.Expr],
@@ -10471,12 +10624,12 @@ extend Machine {
     }
   }
 
-  let .recordOf(inits:[ast.FieldInit], adt:Bytes) {
+  var .recordOf(inits:[ast.FieldInit], adt:Bytes) {
     let info = .info.adts[adt] ?? bad(\'the struct \' ++ adt)
     let given = .take(inits.count)
-    let made:[Bytes:Value] = [:]
+    var made:[Bytes:Value] = [:]
     for i in 0 ..< inits.count { made[inits[i].name] = given[i] }
-    let fields:[Value] = []
+    var fields:[Value] = []
     for d in info.fields { fields.push(made[d.name] ?? .unit) }
     .give(.record(adt, fields))
   }
@@ -10491,7 +10644,7 @@ extend Machine {
 
   // The map so far is on top at an odd step, before the entry `at / 2`;
   // at an even step, the map, the key and the value of the entry before.
-  let .mapStep(
+  var .mapStep(
     e:ast.Expr,
     f:Frame,
     entries:[ast.MapEntry],
@@ -10511,7 +10664,7 @@ extend Machine {
     }
   }
 
-  let .index(f:Frame, inner:ast.Expr, whole:Value, i:Value) {
+  var .index(f:Frame, inner:ast.Expr, whole:Value, i:Value) {
     if let v = indexed(whole, i) {
       .give(v)
     } else {
@@ -10534,7 +10687,7 @@ extend Machine {
   }
 
   // A call of a function that is built in, or of a top-level one.
-  let .direct(
+  var .direct(
     e:ast.Expr,
     f:Frame,
     d:Bytes,
@@ -10553,7 +10706,7 @@ extend Machine {
       }
       .todo.push(Task.fill([], given[1], 0, n))
     } else if d == \'bytes\' {
-      let out:[Byte] = []
+      var out:[Byte] = []
       for x in arrayOf(given[0]) {
         let n = intOf(x)
         if n < 0 || n > 255 { raise(notByte(n)) }
@@ -10566,7 +10719,7 @@ extend Machine {
   }
 
   // What Bytes and arrays do, and the runtime.
-  let .builtin(d:Bytes, given:[Value]):Value {
+  var .builtin(d:Bytes, given:[Value]):Value {
     let a = if given.count > 0 { given[0] } else { .unit }
     if d == \'%len\' {
       return match a {
@@ -10594,7 +10747,7 @@ extend Machine {
       return .unit
     }
     if d == \'%pop\' {
-      let xs = arrayOf(a)
+      var xs = arrayOf(a)
       if xs.count == 0 { raise(\'pop from an empty array\') }
       return xs.pop()
     }
@@ -10655,7 +10808,7 @@ extend Machine {
 
   // `F64(x)` and `F32(x)`: of another number, of text, or of a sign, an
   // exponent and a significand.
-  let .toFloat(f:Frame, conv:Bytes, args:[ast.Expr], given:[Value]) {
+  var .toFloat(f:Frame, conv:Bytes, args:[ast.Expr], given:[Value]) {
     let single = conv == \'Float32\'
     let source = .typeOf(args[0], f)
     let from = ast.kind(source)
@@ -10680,7 +10833,7 @@ extend Machine {
   }
 
   // At step 1 the left operand is on top, at step 2 both.
-  let .binary(
+  var .binary(
     e:ast.Expr,
     f:Frame,
     op:Bytes,
@@ -10805,7 +10958,7 @@ extend Machine {
   }
 
   // An assignment works out what it assigns to, then the value.
-  let .assigning(
+  var .assigning(
     e:ast.Expr,
     f:Frame,
     target:ast.Expr,
@@ -10824,19 +10977,19 @@ extend Machine {
     }
   }
 
-  let .assigned(f:Frame, target:ast.Expr) {
+  var .assigned(var f:Frame, target:ast.Expr) {
     match target.node {
       .indexExpr(inner, _) => {
         let given = .take(3)
         let whole = given[0]
         let v = given[2]
         match whole {
-          .array(xs) => {
+          .array(var xs) => {
             let n = intOf(given[1])
             if n < 0 || n >= xs.count { raise(\'index out of range\') }
             xs[n] = v
           }
-          .bytes(b) => {
+          .bytes(var b) => {
             let n = intOf(given[1])
             if n < 0 || n >= b.count { raise(\'index out of range\') }
             let x = intOf(v)
@@ -10864,7 +11017,7 @@ extend Machine {
         } else {
           let given = .take(2)
           match given[0] {
-            .record(adt, fields) => {
+            .record(adt, var fields) => {
               fields[.field(target, adt, name)] = given[1]
             }
             _ => wrong(\'a struct\'),
@@ -10878,10 +11031,10 @@ extend Machine {
 
   // Whether `v`, of type `t`, fits the pattern `p`, whose names are then
   // bound in `f`.
-  let .matches(p:ast.Pattern, v:Value, t:ast.Type, f:Frame):Bool {
+  let .matches(p:ast.Pattern, v:Value, t:ast.Type, var f:Frame):Bool {
     match p.node {
       .wildPat => true,
-      .bindPat(_, local) => {
+      .bindPat(_, local, _) => {
         f.bind(local, v)
         true
       }
@@ -10932,7 +11085,7 @@ extend Machine {
     match t {
       .adtTy(name, args, _) => {
         let adt = .info.adts[name] ?? bad(\'the struct \' ++ name)
-        let out:[ast.Type] = []
+        var out:[ast.Type] = []
         for d in adt.fields { out.push(substWith(d.ty, adt.params, args)) }
         out
       }
@@ -10960,10 +11113,10 @@ let imported(r:Result<Value, String>):Value {
   match r {
     .ok(v) => {
       let out:[Value] = []
-      let todo:[Inward] = []
+      var todo:[Inward] = []
       inward(out, v, todo)
       while todo.count > 0 {
-        let x = todo.pop()
+        var x = todo.pop()
         x.into[x.at] = valueOf(x.v, todo)
       }
       .choice(\'core.Result\', \'core.Result.ok\', out)
@@ -10977,7 +11130,7 @@ let imported(r:Result<Value, String>):Value {
 // A value still to be made the program\'s own, and where it goes.
 struct Inward { .v:Value, .into:[Value], .at:I64 }
 
-let inward(out:[Value], v:Value, todo:[Inward]) {
+let inward(var out:[Value], v:Value, var todo:[Inward]) {
   todo.push(Inward { v: v, into: out, at: out.count })
   out.push(.unit)
 }
@@ -10987,7 +11140,7 @@ let stringValue(b:Bytes):Value { .record(\'core.String\', [.bytes(b)]) }
 // The program\'s own `Value` for `v`: the choice of the same name, whose
 // fields hold what `v` does as the program holds it.
 let valueOf(v:Value, todo:[Inward]):Value {
-  let fields:[Value] = []
+  var fields:[Value] = []
   let name = match v {
     .int(_) => \'int\',
     .float(_) => \'float\',
@@ -11248,7 +11401,7 @@ var roomMade = false
 let makeRoom() {
   if roomMade { return }
   roomMade = true
-  let pieces:[[I64]] = []
+  var pieces:[[I64]] = []
   for _ in 0 ..< 16 { pieces.push(array(131072, { _ in 0 })) }
 }
 
@@ -11259,20 +11412,20 @@ struct World { .state:WorldState? = nil }
 extend World {
   // The value of `source`, a piece of tsugi: of its last statement, or `()`
   // if it does not end in one. Its declarations stay for the next `eval`.
-  let .eval(source:String):Result<Value, String> {
+  var .eval(source:String):Result<Value, String> {
     if evalsUnderWay >= maxEvals {
       return .err(String { _bytes: \'evals nest too deeply\' })
     }
-    let made:[Value] = []
-    let world = self
-    let s = .started()
+    var made:[Value] = []
+    var world = self
+    var s = .started()
     // An `eval` may be under way already, in this World or another, and
     // this one leaves that as it was.
     let at = s.machine.mark()
     let outer = ast.failHook
     // What would stop the compiler says where it is; a trap is placed by
     // the machine, from what it had under way.
-    let stopped:[Bool] = []
+    var stopped:[Bool] = []
     ast.failHook = .some({ (pos:ast.Pos, message:Bytes) in
       stopped.push(true)
       raise(interp.placeOf(pos) ++ message)
@@ -11294,7 +11447,7 @@ extend World {
     .err(String { _bytes: why })
   }
 
-  let .started():WorldState {
+  var .started():WorldState {
     if let s = .state { return s }
     makeRoom()
     ast.mainFile = \'eval\'
@@ -11306,7 +11459,7 @@ extend World {
     let program = parser.parse(coreToks, \'core\', false, [], true)
     absorb(program, parser.parse(innerToks, \'core\'))
     let info = check.checkMore(program, check.Info(), false, true)
-    let machine = interp.Machine { info: info }
+    var machine = interp.Machine { info: info }
     machine.learn(program.fns)
     machine.worlds.push(self)
     let s = WorldState { info: info, machine: machine }
@@ -11314,15 +11467,15 @@ extend World {
     s
   }
 
-  let .run(source:Bytes):Value {
-    let s = .started()
+  var .run(source:Bytes):Value {
+    var s = .started()
     s.count += 1
     let imports = s.used.slice(0, s.used.count)
     let piece = parser.parse(lexer.lex(source, \'eval\'), \'\', false, imports)
     // Statements are hidden variables, named apart from those of every
     // other piece; the last one, if the piece ends in one, is its value.
     var n = 0
-    for g in piece.globals {
+    for var g in piece.globals {
       if g.stmt {
         g.name = \'%eval\' ++ s.count.text() ++ \'.\' ++ n.text()
         g.short = g.name
@@ -11356,7 +11509,7 @@ extend World {
 // Adds to `program` the module that `imp` names, and before it those it
 // uses, but not those in `loaded`: as the compiler does, from the file of
 // its name, here in the current directory.
-let loadModule(program:ast.Program, imp:ast.Import, loaded:[Bytes]) {
+let loadModule(program:ast.Program, imp:ast.Import, var loaded:[Bytes]) {
   if imp.name == \'core\' {
     ast.fail(imp.pos, \'`core` is the compiler\\\'s own module\')
   }
@@ -11376,7 +11529,7 @@ let loadModule(program:ast.Program, imp:ast.Import, loaded:[Bytes]) {
 }
 
 // Adds what `from` declares to `into`, after what is there.
-let absorb(into:ast.Program, from:ast.Program) {
+let absorb(var into:ast.Program, from:ast.Program) {
   for t in from.types { into.types.push(t) }
   for a in from.aliases { into.aliases.push(a) }
   for f in from.fns { into.fns.push(f) }
@@ -11387,7 +11540,7 @@ let absorb(into:ast.Program, from:ast.Program) {
 
 // Makes the statement `g` one whose value is kept: the expression it is
 // made of, rather than a block that throws the value away.
-let keepValue(g:ast.GlobalDecl) {
+let keepValue(var g:ast.GlobalDecl) {
   match g.init.node {
     .blockExpr(stmts, _) => {
       if stmts.count != 1 { return }
@@ -11429,7 +11582,7 @@ let forgetAll(info:check.Info, at:[I64]) {
 }
 
 // Takes out of `m` every key it was given after it had had `mark`.
-let forget<V>(m:[Bytes:V], mark:I64) {
+let forget<V>(var m:[Bytes:V], mark:I64) {
   let keys = m.allKeys
   var i = keys.count - 1
   while i >= mark {
@@ -11445,9 +11598,9 @@ let forget<V>(m:[Bytes:V], mark:I64) {
 // which are filled in later.
 let exported(m:interp.Machine, v:Value, t:ast.Type):Value {
   let root:[Value] = [.unit]
-  let todo = [Export { v: v, t: t, into: root, at: 0 }]
+  var todo = [Export { v: v, t: t, into: root, at: 0 }]
   while todo.count > 0 {
-    let x = todo.pop()
+    var x = todo.pop()
     x.into[x.at] = exportOne(m, x.v, x.t, todo)
   }
   root[0]
@@ -11457,7 +11610,7 @@ let exported(m:interp.Machine, v:Value, t:ast.Type):Value {
 struct Export { .v:Value, .t:ast.Type, .into:[Value], .at:I64 }
 
 // Room in `out` for `v`, of type `t`, which `todo` will fill.
-let room(out:[Value], v:Value, t:ast.Type, todo:[Export]) {
+let room(var out:[Value], v:Value, t:ast.Type, var todo:[Export]) {
   todo.push(Export { v: v, t: t, into: out, at: out.count })
   out.push(.unit)
 }
@@ -11600,7 +11753,7 @@ let valueName(full:Bytes):Bytes {
 }
 
 let valueTexts(xs:[Value]):Bytes {
-  let shown:[Bytes] = []
+  var shown:[Bytes] = []
   for x in xs { shown.push(x.text()) }
   shown.joined(separator: \', \')
 }
@@ -11620,7 +11773,7 @@ extend Value:Printable {
       .array(xs) => \'[\' ++ valueTexts(xs) ++ \']\',
       .map(keys, values) => {
         if keys.count == 0 { return \'[:]\' }
-        let shown:[Bytes] = []
+        var shown:[Bytes] = []
         for i in 0 ..< keys.count {
           shown.push(keys[i].text() ++ \': \' ++ values[i].text())
         }

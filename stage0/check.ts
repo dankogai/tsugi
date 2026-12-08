@@ -95,6 +95,8 @@ export type FnSig = {
   method?: { trait: string; short: string };
   // The first parameter is `self`: called as `value.name(...)`.
   self?: boolean;
+  // Declared `var .name`: it changes the value it is called on.
+  changes?: boolean;
   // The last parameter takes the arguments left over, as an array.
   variadic?: boolean;
   // For each parameter, the hidden function that makes its value in a
@@ -172,7 +174,16 @@ let selfType: Type | undefined = undefined;
 
 // `level` counts the lambdas a binding sits inside: 0 for the function's own
 // parameters and locals, 1 inside a lambda, 2 inside a lambda in a lambda.
-type Binding = { local: string; ty: Type; level: number; mut: boolean };
+// `mut` for a `var`, which can be assigned to; `through` for one through
+// which what it holds can be changed: a `var`, and `self` in a function
+// declared `var`.
+type Binding = {
+  local: string;
+  ty: Type;
+  level: number;
+  mut: boolean;
+  through: boolean;
+};
 type Scope = { level: number; vars: Map<string, Binding> };
 
 const BUILTIN_TYPES = [
@@ -356,6 +367,12 @@ function fullName(
     fail(pos, "unknown module `" + q + "`; add `use " + q + "`");
   }
   return moduleNamed(mod, q) + "." + name;
+}
+
+// Whether a function of `params`, called on a value if `self`, is declared
+// `var .name`, which changes the value: its `self` is a `var`.
+function changes(params: { mut?: boolean }[], self?: boolean): boolean {
+  return self === true && params[0]?.mut === true;
 }
 
 // The hidden functions that make the default values of `params`, if any
@@ -821,6 +838,7 @@ export function check(program: Program): Info {
         ret,
         method: { trait: d.name, short: m.name },
         self: m.self,
+        changes: changes(m.params, m.self),
         variadic: m.params.at(-1)?.variadic,
         defaults: defaultsOf(m.params),
         names: m.params.map((p) => p.name),
@@ -935,6 +953,7 @@ export function check(program: Program): Info {
         params: m.params.map((p) => resolveType(info, d.mod, names, p.ty)),
         ret: m.ret ? resolveType(info, d.mod, names, m.ret) : UNIT,
         self: true,
+        changes: changes(m.params, true),
         variadic: m.params.at(-1)?.variadic,
         defaults: defaultsOf(m.params),
         names: m.params.map((p) => p.name),
@@ -1056,6 +1075,7 @@ export function check(program: Program): Info {
         if (
           !unify({ k: "fn", params, ret }, want) ||
           (m.self === true) !== (wanted.self === true) ||
+          changes(m.params, m.self) !== (wanted.changes === true) ||
           (m.params.at(-1)?.variadic === true) !==
             (wanted.variadic === true) ||
           (m.prop === true) !== (wanted.prop === true)
@@ -1077,7 +1097,8 @@ export function check(program: Program): Info {
           const r = want.ret.k === "unit" ? "" : ":" + showType(want.ret);
           fail(
             m.pos,
-            "`" + m.short + "` must be `let " + (wanted.self ? "." : "::") +
+            "`" + m.short + "` must be `" + (wanted.changes ? "var" : "let") +
+              " " + (wanted.self ? "." : "::") +
               m.short + "(" + all.join(", ") + ")" + r + "` to implement `" +
               d.trait.name + "`",
           );
@@ -1094,6 +1115,7 @@ export function check(program: Program): Info {
         params,
         ret,
         self: m.self,
+        changes: changes(m.params, m.self),
         variadic: m.params.at(-1)?.variadic,
         defaults: defaultsOf(m.params),
         names: m.params.map((p) => p.name),
@@ -1337,13 +1359,19 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   // Returns a wasm local name that no other binding in this function has,
   // lambdas included, so a captured variable keeps its name inside them.
-  function declare(name: string, ty: Type, pos: Pos, mut = false): string {
+  function declare(
+    name: string,
+    ty: Type,
+    pos: Pos,
+    mut = false,
+    through = mut,
+  ): string {
     bound.push({ ty, pos });
     const n = used.get(name) ?? 0;
     used.set(name, n + 1);
     const local = n === 0 ? name : name + "." + n;
     const scope = scopes[scopes.length - 1];
-    scope.vars.set(name, { local, ty, level: scope.level, mut });
+    scope.vars.set(name, { local, ty, level: scope.level, mut, through });
     return local;
   }
 
@@ -1359,6 +1387,43 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       return b;
     }
     return undefined;
+  }
+
+  // Refuses to change what `e` holds, which `how` says, when the variable
+  // it is reached through is a `let`: `xs` in `xs[i] = v`, `p.at.x = v`
+  // and `xs.push(v)`. What a call gives is the caller's to change.
+  function changed(e: Expr, how: string) {
+    let root = e;
+    while (
+      root.k === "index" ||
+      (root.k === "field" && variable(root) === undefined)
+    ) {
+      root = root.e;
+    }
+    let name: string;
+    if (root.k === "var" && root.global === undefined) {
+      // What the compiler names for itself, such as the iterator of a
+      // `for`, is its own to change.
+      if (root.fn !== undefined || root.name.startsWith("%")) return;
+      const b = lookup(root.name);
+      if (b === undefined || b.through) return;
+      name = root.name;
+    } else {
+      const g = root.k === "var" ? root.global : variable(root);
+      if (g === undefined || info.globals.get(g)!.mut) return;
+      name = root.k === "var" ? root.name : g;
+    }
+    if (name === "self") {
+      fail(
+        e.pos,
+        "`self` is a `let` in a function declared `let`, " + how +
+          ": declare it `var ." + f.short + "`",
+      );
+    }
+    fail(
+      e.pos,
+      "`" + name + "` is a `let`, " + how + ": declare it with `var`",
+    );
   }
 
   // A `var` that a lambda captures is shared with it: it is kept in a box,
@@ -1795,7 +1860,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       stmts: [{ k: "let", pos, name: r, init: recv, mut: false }],
       tail: lambda,
     });
-    return exprInner(e, hint);
+    const t = exprInner(e, hint);
+    // The function a function that changes the value is bound to changes
+    // it too, when it is called.
+    const to = (call as { direct?: string }).direct ?? "";
+    if (to === "%push" || to === "%pop" || info.fns.get(to)?.changes) {
+      changed(recv, "which `" + m + "` changes");
+    }
+    return t;
   }
 
   // What `Type::name` means: a function or a variable of that type. For a
@@ -2392,6 +2464,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (t.k !== "array") {
             return fail(e.pos, "`" + short + "` needs an Array");
           }
+          changed(e.args[0], "which `" + short + "` changes");
           if (short === "pop") return t.elem;
           expect(e.args[1], t.elem, "argument 1 of `push`");
           return UNIT;
@@ -2531,6 +2604,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             e.args.push({ k: "array", pos, elems: rest });
           }
           args(e.pos, "`" + shown + "`", e.args, params, skip);
+          if (f.changes) {
+            // The `set` of a property is called by assigning to it.
+            changed(
+              e.args[0],
+              shown.endsWith("=")
+                ? "whose `" + shown.slice(0, -1) + "` cannot be assigned to"
+                : "which `" + shown + "` changes",
+            );
+          }
           e.direct = name;
           e.targs = targs;
           return subst(f.ret, env);
@@ -3390,7 +3472,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                     k: "ctor",
                     pos,
                     name: "some",
-                    args: [{ k: "bind", pos: e.namePos, name: e.name }],
+                    args: [{
+                      k: "bind",
+                      pos: e.namePos,
+                      name: e.name,
+                      mut: e.mut,
+                    }],
                     std: true,
                   },
                   body: {
@@ -3453,7 +3540,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           k: "block",
           pos,
           stmts: [
-            { k: "let", pos: e.namePos, name: e.name, init: item, mut: false },
+            {
+              k: "let",
+              pos: e.namePos,
+              name: e.name,
+              init: item,
+              mut: e.mut ?? false,
+            },
             {
               k: "expr",
               pos,
@@ -3603,6 +3696,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (b === undefined) {
             fail(target.pos, "unknown variable `" + target.name + "`");
           }
+          if (target.name === "self" && b.level === 0 && f.self) {
+            fail(target.pos, "`self` cannot be assigned to");
+          }
           if (!b.mut) {
             fail(
               target.pos,
@@ -3621,6 +3717,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             );
           }
           const t = container(target.e, "indexed value");
+          changed(target.e, "whose elements cannot be assigned to");
           if (t.k === "adt") {
             expect(target.i, t.args[0], "map key");
             expect(e.value, t.args[1], "assigned value");
@@ -3671,6 +3768,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (base.k !== "adt") {
             fail(target.namePos, "`" + target.name + "` cannot be assigned to");
           }
+          changed(target.e, "whose fields cannot be assigned to");
           expect(e.value, t, "assigned value");
         }
         return UNIT;
@@ -3687,7 +3785,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           fail(p.pos, "`" + p.name + "` is bound twice in one pattern");
         }
         seen.add(p.name);
-        p.local = declare(p.name, ty, p.pos);
+        p.local = declare(p.name, ty, p.pos, p.mut ?? false);
         return;
       case "int":
         if (prune(ty).k !== "sized" && !unify(ty, INT)) {
@@ -3891,7 +3989,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (scopes[0].vars.has(p.name)) {
       fail(p.pos, "parameter `" + p.name + "` is defined twice");
     }
-    p.local = declare(p.name, sig.params[i], p.pos, p.mut);
+    // `self` is never assigned to, but in a function declared `var` what it
+    // holds can be changed through it.
+    p.local = i === 0 && f.self
+      ? declare(p.name, sig.params[i], p.pos, false, p.mut ?? false)
+      : declare(p.name, sig.params[i], p.pos, p.mut);
   }
   const got = expr(
     f.body,

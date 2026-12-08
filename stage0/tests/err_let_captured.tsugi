@@ -1,0 +1,5 @@
+let main() {
+  let xs = [1]
+  let f = { xs.push(2) }
+  f()
+}

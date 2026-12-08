@@ -5,7 +5,7 @@ its end.
 
 ```tsugi
 let main() {
-  let xs = [10, 20, 30]
+  var xs = [10, 20, 30]
   say(xs)
   say(xs.count)
   say(xs[0] + xs[2])
@@ -55,9 +55,10 @@ let main() {
   `xs.splitted(separator: x)` and `parts.joined(separator: sep)` are
   [there too](Sequence.md#in-order).
 
-- `let` does not make an array fixed: `xs` above is a `let`, and still
-  takes `push` and `xs[1] = 25`. It is the name that cannot be bound
-  again.
+- An array is changed only through a `var`: `push`, `pop`, `xs[i] = x`,
+  `reverse` and `sort` are errors on a `let`. `let ys = xs` cannot
+  change the array, but it sees what `xs` does to it: both are the same
+  array. See [`let` and `var`](reference.md#let-and-var).
 - `xs.count` cannot be assigned to; use `push` and `pop`.
 - An array of arrays is `[[T]]`, and `[T]?` is an optional array where
   `[T?]` is an array of optionals.
@@ -71,7 +72,7 @@ let main() {
   for i in 0 ..< names.count { say(i.text() ++ ': ' ++ names[i]) }
   let pairs = [('x', 1), ('y', 2)]
   for (key, value) in pairs { say(key ++ '=' ++ value.text()) }
-  let queue = [3]
+  var queue = [3]
   for n in queue {
     if n > 0 { queue.push(n - 1) }
   }
@@ -95,7 +96,7 @@ so items pushed during the loop are visited too.
 ## A reference
 
 ```tsugi
-let fill(xs:[I64]) { xs.push(99) }
+let fill(var xs:[I64]) { xs.push(99) }
 
 let main() {
   let a = [1, 2]
@@ -105,7 +106,7 @@ let main() {
   say(a === b)
   say(a == [1, 2, 99])
   say(a === [1, 2, 99])
-  let copy = a.slice(0, a.count)
+  var copy = a.slice(0, a.count)
   copy.push(0)
   say(a.count)
 }

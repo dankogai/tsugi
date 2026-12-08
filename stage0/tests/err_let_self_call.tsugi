@@ -1,0 +1,4 @@
+struct P { .x:I64 }
+var P.bump() { .x += 1 }
+let P.twice() { .bump() }
+let main() { }

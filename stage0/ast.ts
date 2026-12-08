@@ -206,7 +206,8 @@ export type TypeExpr =
 // Fields marked "set by the checker" are absent after parsing.
 export type Pattern =
   | { k: "wild"; pos: Pos }
-  | { k: "bind"; pos: Pos; name: string; local?: string }
+  // `mut` for `var name`: a `var` rather than a `let`.
+  | { k: "bind"; pos: Pos; name: string; local?: string; mut?: boolean }
   | { k: "int"; pos: Pos; text: string }
   // `lo...hi` and `lo..<hi`, integer literals, either of which may be left
   // out, as in `lo...` and `..<hi`.
@@ -380,6 +381,7 @@ export type Expr =
       k: "for";
       name: string;
       namePos: Pos;
+      mut?: boolean; // `for var name`
       iter: Expr;
       to?: Expr;
       through?: boolean;

@@ -44,7 +44,7 @@ let main() {
   g()
   say(g())
   // Each round of a loop has a variable of its own.
-  let fs:[Thunk] = []
+  var fs:[Thunk] = []
   for i in 0 ..< 3 {
     var k = i
     fs.push({ k *= 10; k })

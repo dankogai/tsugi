@@ -1,0 +1,1 @@
+err_let_global.tsugi:2:14: error: `xs` is a `let`, which `push` changes: declare it with `var`

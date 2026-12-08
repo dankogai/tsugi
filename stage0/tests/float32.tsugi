@@ -123,7 +123,7 @@ let main() {
   // In structs, arrays, tuples, optionals and maps.
   let v = Vec(1.5, 2.0)
   say(v.dot(Vec(y: 0.5, x: 2.0)))
-  let xs:[F32] = [1.5, 2.5, -0.5]
+  var xs:[F32] = [1.5, 2.5, -0.5]
   say(xs)
   say(xs[1] + xs[2])
   xs.push(4.0)

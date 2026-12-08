@@ -1,0 +1,1 @@
+err_assign_self.tsugi:2:17: error: `self` cannot be assigned to

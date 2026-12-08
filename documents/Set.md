@@ -4,7 +4,7 @@ A `Set<T>` holds values of type `T`, each at most once.
 
 ```tsugi
 let main() {
-  let seen = Set([3, 1, 3, 2, 1])
+  var seen = Set([3, 1, 3, 2, 1])
   say(seen)
   say(seen.count)
   say(seen.has(2))

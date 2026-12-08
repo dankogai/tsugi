@@ -1,0 +1,4 @@
+let main() {
+  let maybe:[I64]? = .some([1])
+  if let xs = maybe { xs.push(2) }
+}

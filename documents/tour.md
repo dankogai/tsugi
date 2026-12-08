@@ -499,7 +499,7 @@ let add(a:Point, b:Point):Point {
 
 let main() {
   let p = Point(1, 2)                      // in the order declared
-  let q = add(p, Point(y: 20, x: 10))      // by name, in any order
+  var q = add(p, Point(y: 20, x: 10))      // by name, in any order
   say(q.x)
   say(q.y)
 
@@ -558,7 +558,7 @@ that is not a comparison has its own: `-=`, `*=`, `/=`, `%=`, `++=`, `&=`,
 struct Counter { .name:Bytes, .n:I64 = 0, .log:[I64] = [] }
 
 let main() {
-  let a = Counter('a')
+  var a = Counter('a')
   let b = Counter(name: 'b', n: 10)
   a.n += 1
   a.log ++= [a.n]
@@ -741,7 +741,7 @@ extend Point {
     Point(.x + other.x, .y + other.y)
   }
 
-  let .double() {
+  var .double() {
     .x = .x * 2
     .y = .y * 2
   }
@@ -754,7 +754,7 @@ let Point.scaled(k:I64):Point { Point(.x * k, .y * k) }
 
 let main() {
   let p = Point::diagonal(1)
-  let q = p.plus(Point::origin).plus(p)
+  var q = p.plus(Point::origin).plus(p)
   q.double()
   say(q.x)
   say(q.scaled(2).x)
@@ -778,6 +778,12 @@ goes for its functions too, so `.plus(other)` is `self.plus(other)`.
 Likewise a name that starts with `::` belongs to the type: `::origin` is
 `Point::origin` here.
 
+`double` changes the point it is called on, so it is declared `var`
+rather than `let`, and it is called only on a `var`: `q` is one. Nothing
+is changed through a `let`, whether by a function like `double`, by
+`push`, or by assigning to a field or an element; in a function declared
+`let`, `self` is a `let` too.
+
 A property declared with `var` can be assigned to as well. It says how to
 `get` its value and what to do when one is `set`, which arrives as
 `newValue`:
@@ -793,7 +799,7 @@ extend Celsius {
 }
 
 let main() {
-  let c = Celsius(100.0)
+  var c = Celsius(100.0)
   say(c.fahrenheit)
   c.fahrenheit = 50.0
   say(c.degrees)
@@ -812,7 +818,7 @@ like. For a generic type the extension is generic too:
 struct Stack<T> { .items:[T] = [] }
 
 extend Stack<T> {
-  let .put(x:T) { .items.push(x) }
+  var .put(x:T) { .items.push(x) }
   let .size():I64 { .items.count }
 }
 
@@ -821,7 +827,7 @@ extend Bytes {
 }
 
 let main() {
-  let s = Stack<Bytes>()
+  var s = Stack<Bytes>()
   s.put('a')
   s.put('b')
   say(s.size())
@@ -1163,7 +1169,7 @@ let each<T>(xs:[T], f:(T):Unit) {
 
 let main() {
   each(['a', 'b'], say)          // `say` itself, not a call of it
-  let seen:[I64] = []
+  var seen:[I64] = []
   each([1, 2, 3], seen.push)     // the `push` of this array
   say(seen)
   seen.push(4)
@@ -1198,7 +1204,7 @@ let sum(xs:[I64]):I64 {
 }
 
 let main() {
-  let xs = [3, 1, 4, 1, 5]
+  var xs = [3, 1, 4, 1, 5]
   say(xs.count)
   say(xs[2])
   say(sum(xs ++ [9, 2, 6]))
@@ -1252,7 +1258,7 @@ names are `Array<Bytes>`, `Map<Bytes, I64>` and `Option<I64>`.
 ```tsugi
 let main() {
   // An array grows at its end.
-  let words:[Bytes] = []
+  var words:[Bytes] = []
   words.push('one')
   words.push('two')
   words.push('one')
@@ -1261,7 +1267,7 @@ let main() {
   say(words.count)
 
   // A map takes keys to values.
-  let ages = ['ann': 31, 'bob': 27]
+  var ages = ['ann': 31, 'bob': 27]
   ages['cy'] = 5
   ages['ann'] = 32
   say(ages)
@@ -1276,7 +1282,7 @@ let main() {
   say(ages.count)
 
   // An empty map needs its type said.
-  let seen:[I64:Bool] = [:]
+  var seen:[I64:Bool] = [:]
   seen[42] = true
   say(seen.has(42))
 }
@@ -1346,7 +1352,7 @@ let main() {
   let ages = ['ada': 36, 'bob': 41]
   say(ages.filter { $0.value > 40 }.map { $0.key })
 
-  let seen = Set(xs)
+  var seen = Set(xs)
   say(seen)
   say(seen.has(4))
   seen.insert(9)

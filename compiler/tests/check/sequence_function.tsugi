@@ -4,7 +4,7 @@ for n in sequence(first: 1, next: { if $0 < 100 { .some($0 * 2) } else { nil } }
 say('')
 let halves = sequence(first: 40) { n in if n > 1 { .some(n / 2) } else { nil } }
 say(halves.map { $0 })
-let fib = sequence(state: [0, 1]) { s in
+let fib = sequence(state: [0, 1]) { var s in
   let now = s[0]
   s[0] = s[1]
   s[1] = now + s[1]
@@ -16,7 +16,7 @@ for f in fib {
 }
 say('')
 struct Count { .left:I64 }
-let down = sequence(state: Count(3), next: { c in
+let down = sequence(state: Count(3), next: { var c in
   if c.left == 0 { return nil }
   c.left -= 1
   .some(c.left + 1)

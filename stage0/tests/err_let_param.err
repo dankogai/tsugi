@@ -1,0 +1,1 @@
+err_let_param.tsugi:1:26: error: `xs` is a `let`, which `pop` changes: declare it with `var`

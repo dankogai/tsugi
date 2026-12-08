@@ -376,6 +376,14 @@ up a variable from deeper inside records it as a capture of every closure in
 between. A `var` captured so is added to `boxed` of the function, which tells
 the emitter to keep it in a box.
 
+**`let` and `var`.** A binding knows whether it can be assigned to, `mut`, and
+whether what it holds can be changed through it, `through`: `self` is never
+assigned to, but is `through` in a function declared `var .name`, which its
+signature marks `changes`. Each change, an assignment to an element or a field,
+`push`, `pop` and a call of a function that `changes`, follows its target
+down to the variable it begins with and refuses one that is not `through`.
+What the compiler names for itself, beginning with `%`, is never refused.
+
 **Functions of types.** `let Type.name` is parsed as an `extend Type` that
 holds that one thing. Every function of a type is an ordinary
 function under the full name `Type::name`, generic in the extension's type

@@ -296,9 +296,13 @@ and runs every golden test in `stage0/tests`.
   and likewise `less` for `Comparable` and `text` for `Printable`.
   `(42).text()` is `'42'`
 - mutation: `var x = 0` declares a variable that `x = x + 1` can assign
-  to (`let` stays immutable), and `xs[i] = v` stores into an `Array` or
-  `Bytes`. Those two are references: assigning through one name is seen
-  through every other, and `++` and `slice` always make a new one
+  to, and `xs[i] = v` stores into an `Array` or `Bytes`. Those two are
+  references: a change through one name is seen through every other, and
+  `++` and `slice` always make a new one. A change is made only through a
+  `var`: `xs.push(v)`, `xs[i] = v` and `p.x = v` are errors when `xs` or
+  `p` is a `let`, and a function that changes `self` is declared
+  `var .name(...)`, which only a `var` can call. `for var x in xs`,
+  `if var x = e` and `.some(var x)` bind a `var`
 - no `main` needed: the statements at the top of the file being compiled
   are the program, run in order among its variables. A file that only
   declares starts at `let main() { ... }` instead, and with statements
@@ -375,8 +379,8 @@ and runs every golden test in `stage0/tests`.
   nothing. A closure that is the last argument may follow the call,
   `array(5) { i in i * i }`, and alone needs no parentheses,
   `xs.each { say($0) }`.
-- parameters are immutable, `let` by default; `var n:I64` makes one a
-  variable of the function, which the caller does not see change:
+- parameters are `let` by default; `var n:I64` makes one a variable of
+  the function, which the caller does not see assigned to:
   `let gcd(var a:I64, var b:I64):I64 { ... }`
 - the last parameters may have default values,
   `let greet(name:Bytes, greeting:Bytes = 'hello')`, and a call may

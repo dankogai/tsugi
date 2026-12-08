@@ -1,0 +1,1 @@
+err_let_setter.tsugi:8:3: error: `c` is a `let`, whose `twice` cannot be assigned to: declare it with `var`

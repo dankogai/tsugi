@@ -16,7 +16,7 @@ let rx(p:Bytes, sw:Bytes):RegExp? {
 // Which of the characters of `s` match `p`, as `1` and `0`.
 let which(p:Bytes, s:Bytes) {
   if let re = rx('^' ++ p ++ '$', '') {
-    let out:[Bytes] = []
+    var out:[Bytes] = []
     for c in /./s.matchAll(s) {
       out.push(if re.test(c.text) { '1' } else { '0' })
     }
@@ -94,7 +94,7 @@ let main() {
   say(re.replaceWith('a1b22c333', { m in '[' ++ m.text ++ ']' }))
   say(/x*/.replaceAllWith('axb', { m in '<' ++ m.text ++ '>' }))
   say(/x*/.replaceAll('axb', with: '<$&>'))
-  let n:[I64] = [0]
+  var n:[I64] = [0]
   say(/o/.replaceAllWith('foo boo', { m in
     n[0] += 1
     n[0].text()

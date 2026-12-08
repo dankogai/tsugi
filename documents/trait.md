@@ -39,6 +39,7 @@ a point at 3,4
 | Written in the trait        | Asks the type for                            |
 | --------------------------- | -------------------------------------------- |
 | `let .name(a:A):R`          | a function called on a value, `x.name(a)`    |
+| `var .name(a:A):R`          | the same, which changes the value            |
 | `let ::name(a:A):R`         | a function of the type, `T::name(a)`         |
 | `let .name:R`              | a property that is read, `x.name`            |
 | `let ::name:R`             | a property of the type, `T::name`            |
@@ -66,7 +67,7 @@ extend Square:Shape {
   let .bigger(other:Square):Bool { .area > other.area }
 }
 
-let grown<T:Shape>(x:T):T {
+let grown<T:Shape>(var x:T):T {
   x.side = x.side + 1
   x
 }
@@ -87,7 +88,9 @@ true
 An extension that names a trait gives the type everything the trait asks
 for, each with the trait's signature, and nothing else. What it gives
 becomes the type's own, so `Square(2).area` works without any trait in
-sight. A `let` property in a trait is also met by a `var` one.
+sight. A `let` property in a trait is also met by a `var` one. A
+function must be declared `var` exactly when the trait's is: a caller that
+knows only the trait knows from it whether the value changes.
 
 ## Bounds
 

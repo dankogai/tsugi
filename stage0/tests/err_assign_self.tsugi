@@ -1,0 +1,3 @@
+struct P { .x:I64 }
+var P.reset() { self = P(0) }
+let main() { }

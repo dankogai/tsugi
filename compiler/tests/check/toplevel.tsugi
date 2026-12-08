@@ -14,7 +14,7 @@ say(count)
 
 for i in 0 ..< 3 { say(i) }
 if count > 5 { say('big') } else { say('small') }
-let p = Point(3, 4)
+var p = Point(3, 4)
 say(p.norm)
 p.x = 0; say(p.norm)
 

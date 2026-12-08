@@ -4,7 +4,7 @@ struct Evens { .below:I64 }
 
 extend Evens:Sequence<I64> {
   let .iterator():Iterator<I64> {
-    let at = [0]
+    var at = [0]
     let below = .below
     Iterator({
       if at[0] >= below { return nil }
@@ -17,7 +17,7 @@ extend Evens:Sequence<I64> {
 let naturals():Iterator<I64> { sequence(first: 1) { .some($0 + 1) } }
 
 let main() {
-  let xs = [1, 2, 3, 4, 5, 6]
+  var xs = [1, 2, 3, 4, 5, 6]
 
   // prefix: eager, an array, and never more than is there.
   say(xs.prefix(2))

@@ -39,14 +39,14 @@ let main() {
   var (m, n) = (10, 20)
   m += n
   say(m)
-  let xs = [3, 4]
+  var xs = [3, 4]
   (xs[0], xs[1]) = (xs[1], xs[0])
   say(xs)
   say((1, 2) == (1, 2))
   say((1, 2) < (1, 3))
   let seen:[(I64, I64):Bytes] = [(0, 0): 'origin']
   say(seen[(0, 0)] ?? 'none')
-  let h = Holder(at: (1, 2))
+  var h = Holder(at: (1, 2))
   h.all.push(('a', 1))
   say(h.at.1)
   say(h.all)

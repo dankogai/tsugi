@@ -18,13 +18,13 @@ union Term {
 struct Reader { .text:Bytes, .at:I64 = 0 }
 
 extend Reader {
-  let .peek():I64 {
+  var .peek():I64 {
     while .at < .text.count && .text[.at].u8 == 32 { .at += 1 }
     if .at < .text.count { I64(.text[.at]) } else { 0 }
   }
 
   // A name: letters and digits.
-  let .name():Bytes {
+  var .name():Bytes {
     .peek()
     let from = .at
     while .at < .text.count && isLetter(I64(.text[.at])) { .at += 1 }
@@ -33,7 +33,7 @@ extend Reader {
 
   // One term that is not an application: a name, a lambda, or a term in
   // brackets.
-  let .atom():Term {
+  var .atom():Term {
     let c = .peek()
     if c == 40 {
       .at += 1
@@ -44,7 +44,7 @@ extend Reader {
     }
     if c == 92 {
       .at += 1
-      let params:[Bytes] = []
+      var params:[Bytes] = []
       while .peek() != 46 { params.push(.name()) }
       .at += 1
       var body = .term()
@@ -55,7 +55,7 @@ extend Reader {
   }
 
   // Atoms one after another, applied from the left.
-  let .term():Term {
+  var .term():Term {
     var t = .atom()
     while true {
       let c = .peek()

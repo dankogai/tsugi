@@ -1,0 +1,2 @@
+let drop(xs:[I64]):I64 { xs.pop() }
+let main() { say(drop([1])) }

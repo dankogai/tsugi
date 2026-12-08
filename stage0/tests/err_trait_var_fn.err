@@ -1,1 +1,1 @@
-err_trait_var_fn.tsugi:1:11: error: a function of a type is declared with `let`
+err_trait_var_fn.tsugi:1:11: error: a function of a type is declared with `let`: only `var .name(...)`, which changes the value it is called on, is declared with `var`

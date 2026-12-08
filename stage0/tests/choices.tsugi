@@ -17,8 +17,8 @@ struct Box { .shape:Shape, .rect:I64 }
 extend Box {
   // `.rect` is the field here, and a choice where a Shape is wanted.
   let .side():I64 { .rect }
-  let .reset() { .shape = .rect(w: .rect, h: .rect) }
-  let .clear() { .shape = .empty }
+  var .reset() { .shape = .rect(w: .rect, h: .rect) }
+  var .clear() { .shape = .empty }
 }
 
 extend Shape {
@@ -85,7 +85,7 @@ let main() {
   say(sum(t))
   say(sum(Tree.nil))
 
-  let b = Box(.empty, 4)
+  var b = Box(.empty, 4)
   say(b.side())
   b.reset()
   say(b.shape.area())

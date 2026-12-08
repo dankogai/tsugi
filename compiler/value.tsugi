@@ -1,0 +1,104 @@
+// `Value`, what evaluating tsugi gives: part of `core` both in a program
+// that evaluates (see world.tsugi) and in the program of each of its
+// Worlds (see inner.tsugi). `Function`, which a function is held as, is
+// the interpreter's own in the first, and stands for it in the second.
+
+// A value of the program a World runs, of whatever type: every integer
+// type is an `.int`, a struct or a tuple a `.record`, a choice of a union a
+// `.choice`. A `String`, a map and a set are what they are made of while
+// the program runs, and their own variants when it hands them out. A
+// record or a choice is of a type, `of`, and a choice has a `name`; both
+// are full names: `Point`, `core.Option`, `core.Option.some`.
+union Value {
+  .int(I64),
+  .float(F64),
+  .float32(F32),
+  .bool(Bool),
+  .bytes(Bytes),
+  .string(String),
+  .unit,
+  .array([Value]),
+  .map(keys:[Value], values:[Value]),
+  .set([Value]),
+  .record(of:Bytes, fields:[Value]),
+  .choice(of:Bytes, name:Bytes, fields:[Value]),
+  .function(Function),
+}
+
+// What a full name is called where it is written: `Option` for
+// `core.Option`, `some` for `core.Option.some`.
+let valueName(full:Bytes):Bytes {
+  var at = full.count
+  while at > 0 && full[at - 1].u8 != 46 { at -= 1 }
+  full.slice(at, full.count)
+}
+
+let valueTexts(xs:[Value]):Bytes {
+  let shown:[Bytes] = []
+  for x in xs { shown.push(x.text()) }
+  ', '.join(shown)
+}
+
+// As `say` shows the value: `42`, `[1, 2]`, `some(1)`, `(1, 2)`, and a
+// struct as its name with its fields, `Point(1, 2)`.
+extend Value:Printable {
+  let .text():Bytes {
+    match self {
+      .int(n) => n.text(),
+      .float(x) => x.text(),
+      .float32(x) => x.text(),
+      .bool(b) => b.text(),
+      .bytes(b) => b,
+      .string(s) => s._bytes,
+      .unit => '()',
+      .array(xs) => '[' ++ valueTexts(xs) ++ ']',
+      .map(keys, values) => {
+        if keys.count == 0 { return '[:]' }
+        let shown:[Bytes] = []
+        for i in 0 ..< keys.count {
+          shown.push(keys[i].text() ++ ': ' ++ values[i].text())
+        }
+        '[' ++ ', '.join(shown) ++ ']'
+      }
+      .set(xs) => 'Set([' ++ valueTexts(xs) ++ '])',
+      .record(of, fields) => {
+        let inside = '(' ++ valueTexts(fields) ++ ')'
+        if of.startsWith('core.Tuple') { return inside }
+        valueName(of) ++ inside
+      }
+      .choice(_, name, fields) => {
+        if fields.count == 0 { return valueName(name) }
+        valueName(name) ++ '(' ++ valueTexts(fields) ++ ')'
+      }
+      .function(_) => '<function>',
+    }
+  }
+}
+
+// The same, element by element and field by field; a function is equal
+// only to itself.
+extend Value:Equatable {
+  let .equals(b:Value):Bool {
+    match self {
+      .int(x) => match b { .int(y) => x == y, _ => false },
+      .float(x) => match b { .float(y) => x == y, _ => false },
+      .float32(x) => match b { .float32(y) => x == y, _ => false },
+      .bool(x) => match b { .bool(y) => x == y, _ => false },
+      .bytes(x) => match b { .bytes(y) => x == y, _ => false },
+      .string(x) => match b { .string(y) => x == y, _ => false },
+      .unit => match b { .unit => true, _ => false },
+      .array(x) => match b { .array(y) => x == y, _ => false },
+      .map(k, v) => match b { .map(l, w) => k == l && v == w, _ => false },
+      .set(x) => match b { .set(y) => x == y, _ => false },
+      .record(s, x) => match b {
+        .record(t, y) => s == t && x == y,
+        _ => false,
+      },
+      .choice(_, m, x) => match b {
+        .choice(_, n, y) => m == n && x == y,
+        _ => false,
+      },
+      .function(x) => match b { .function(y) => x === y, _ => false },
+    }
+  }
+}

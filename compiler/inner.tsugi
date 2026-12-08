@@ -1,0 +1,29 @@
+// What the program of a World has of the eval library, as more of its
+// `core`, in place of world.tsugi: `World`, `eval` and `global`, and with
+// value.tsugi `Value`. A World here is a handle on one of the Worlds of the
+// program that evaluates this one, and its `eval` is carried out by that
+// program: evaluating tsugi in a World does not interpret the evaluator.
+
+// A function of an evaluated program, as a `Value` holds it. None is made
+// here: the interpreter puts its own in place of one.
+struct Function {}
+
+// The World `handle`, of those of the program that evaluates this one: 0
+// is the World this program is, so that `eval` there sees what this
+// program has declared; one made here is given its own the first time it
+// evaluates anything.
+struct World { .handle:I64 = -1 }
+
+extend World {
+  // The value of `source`, as `World.eval` gives it where this program is
+  // evaluated. The interpreter does that in place of this body.
+  let .eval(source:String):Result<Value, String> {
+    .err(String { _bytes: 'only the interpreter evaluates' })
+  }
+}
+
+// The World this program is.
+var global = World { handle: 0 }
+
+// `global.eval(source)`.
+let eval(source:String):Result<Value, String> { global.eval(source) }

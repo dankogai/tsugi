@@ -1668,9 +1668,14 @@ the details.
   done. `exit` ends the whole program.
 - The interpreter keeps its calls in its own memory, not on the stack, so
   evaluated code recurses as deeply as compiled code.
-- The source cannot `use` a module.
+- `use name` in the source loads `name.tsugi`, and the modules it uses,
+  from the current directory, once for each World; a later piece may write
+  `name.x` without `use` again. An error in a module names its file.
 - `global` is a `World` made when the program starts, and `eval(source)`
   is `global.eval(source)`.
+- Evaluated code has `World`, `Value`, `eval` and `global` too: its
+  `global` is the World it runs in. The evaluating program evaluates for
+  it, and up to 50 `eval`s may be under way one inside another.
 - A program has `World`, `Value`, `eval` and `global` only when one of its
   files names `World`, `eval` or `global` and does not declare that name
   itself; then the compiler's lexer, parser and checker, the interpreter

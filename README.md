@@ -340,8 +340,9 @@ and runs every golden test in `stage0/tests`.
 - `eval("6 * 7")`, which checks and runs tsugi source in a `World`, an
   interpreter apart from the program, and gives `.ok(.int(42))`, or
   `.err` with a compile error or a trap's message: see
-  [World](documents/World.md). A program carries the compiler for it only
-  if it names `eval`, `World` or `global`
+  [World](documents/World.md). Evaluated code may `use` modules from the
+  current directory, and `eval` in turn. A program carries the compiler
+  for it only if it names `eval`, `World` or `global`
 - `for x in xs { ... }` over an array, `Bytes`, a map
   (`for (k, v) in m`), a set or any other `Sequence`, and over integers
   with `for i in 0 ..< n` (or `0 ... n` to include `n`), a

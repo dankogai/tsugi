@@ -101,3 +101,34 @@ match deep.eval(String('build(20000)')) {
   .err(why) => say(why),
 }
 show(deep, '[2: Set([build(1)].map { $0 === $0 })]')
+
+// Evaluated code evaluates in turn: `eval` and `global` there are the
+// World it runs in, and `World()` makes another.
+let outer = World()
+show(outer, 'let base = 20')
+show(outer, 'eval(String(`base + 1`))')
+show(outer, 'match eval(String(`base * 2`)) { .ok(.int(n)) => n + 2, _ => 0 }')
+show(outer, 'global.eval(String(`let more = base + 100`))')
+show(outer, 'more')
+show(outer, 'let inner = World()')
+show(outer, 'inner.eval(String(`base`))')
+show(outer, 'inner.eval(String(`let z = 5; [z, z * 3]`))')
+show(outer, 'inner.eval(String(`z`))')
+show(outer, 'eval(String(`1 / 0`))')
+show(outer, 'base')
+show(outer, 'let nest(n:I64):I64 { if n == 0 { return 0 }; match eval(String(`nest(${n - 1})`)) { .ok(.int(k)) => k + 1, _ => -1 } }')
+show(outer, 'nest(10)')
+show(outer, 'nest(60)')
+
+// `use` loads a module from the current directory: here, ones written
+// first. A later piece may name what an earlier one used.
+writeFile('evalshapes.tsugi', 'use evalunits\nstruct Rect { .w:I64, .h:I64 }\nlet area(r:Rect):I64 { evalunits.scale * r.w * r.h }\n')
+writeFile('evalunits.tsugi', 'let scale = 2\n')
+writeFile('evalbroken.tsugi', 'let half(n:I64):I64 {\n  n / 2.0\n}\n')
+let mods = World()
+show(mods, 'use evalshapes')
+show(mods, 'evalshapes.area(evalshapes.Rect(3, 4))')
+show(mods, 'evalunits.scale')
+show(mods, 'use evalunits; evalunits.scale * 10')
+show(mods, 'use evalbroken')
+show(mods, 'use core')

@@ -103,17 +103,22 @@ extend Loader {
       ast.fail(imp.pos, 'the eval library has no `' ++ imp.name ++ '`')
     }
     if imp.name == 'corelib' {
-      // The source of core, which the library parses: a module of one
-      // literal, made here rather than read.
-      .program.globals.push(ast.GlobalDecl {
-        name: name ++ '.source',
-        short: 'source',
-        mod: ast.Module { name: name, library: true },
-        pos: imp.pos,
-        ann: nil,
-        init: ast.Expr { pos: imp.pos, node: .strExpr(value: corelib.source) },
-        mut: false,
-      })
+      // The source of core, which the library parses, and of what a World
+      // has of the library: a module of two literals, made here rather
+      // than read.
+      let inner = library.source('value') ++ library.source('inner')
+      let texts = [('source', corelib.source), ('inner', inner)]
+      for (short, text) in texts {
+        .program.globals.push(ast.GlobalDecl {
+          name: name ++ '.' ++ short,
+          short: short,
+          mod: ast.Module { name: name, library: true },
+          pos: imp.pos,
+          ann: nil,
+          init: ast.Expr { pos: imp.pos, node: .strExpr(value: text) },
+          mut: false,
+        })
+      }
       return
     }
     .add(imp.name ++ '.tsugi', name, library.source(imp.name), true)
@@ -141,6 +146,7 @@ let load(path:Bytes):ast.Program {
   loader.add('core.tsugi', 'core', corelib.source)
   if loader.library {
     loader.add('world.tsugi', 'core', library.source('world'), true)
+    loader.add('value.tsugi', 'core', library.source('value'), true)
   }
   // core's come before everyone else's.
   for g in mine { loader.program.globals.push(g) }

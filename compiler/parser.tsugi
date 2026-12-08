@@ -2386,15 +2386,18 @@ let isBlock(e:ast.Expr):Bool {
 // compiled and the import name for any other; it begins the full name of
 // everything the file declares.
 // `library`: a file of the eval library, whose modules are its own.
+// `imports`: the modules it uses without saying so, as a piece that a
+// World evaluates uses those that the pieces before it did.
 let parse(
   toks:[lexer.Tok],
   modName:Bytes,
   library:Bool = false,
+  imports:[Bytes] = [],
 ):ast.Program {
   let parser = Parser {
     toks: toks,
     modName: modName,
-    mod: ast.Module { name: modName, library: library },
+    mod: ast.Module { name: modName, library: library, imports: imports },
     program: ast.Program(),
   }
   parser.run()

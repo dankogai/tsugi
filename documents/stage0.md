@@ -192,18 +192,21 @@ through, so that closures further in capture it like any other local.
 
 ### The eval library
 
-`World`, `Value`, `eval` and `global` are tsugi, in `compiler/world.tsugi`,
-and need the compiler's own lexer, parser and checker and an interpreter,
+`World`, `Value`, `eval` and `global` are tsugi, in `compiler/world.tsugi`
+and `compiler/value.tsugi`, and need the compiler's own lexer, parser and checker and an interpreter,
 `interp.tsugi`. A program gets them only if it asks for them.
 `wantsLibrary` looks through the tokens of every file for an identifier
 `World`, `eval` or `global` that is not after `.`, `let` or `var`, not
 before `:`, and not a name the file declares itself. If one is found,
-`world.tsugi` is added as more of module `core`, and the modules it uses
+`world.tsugi` and `value.tsugi` are added as more of module `core`, and
+the modules they use
 are loaded from the compiler's sources, `library.tsugi`'s literals in the
 compiler. They are **library modules**: a module's `library` flag makes
 its full names `eval%name.x`, which no file can write, so a program's own
 `check.tsugi` and the library's never meet. Their `use corelib` is not a
-file but a global `eval%corelib.source` holding the text of `core.tsugi`.
+file but two globals: `eval%corelib.source`, holding the text of
+`core.tsugi`, and `eval%corelib.inner`, that of `value.tsugi` and
+`inner.tsugi`, which a World's program has as more of its core.
 
 Two intrinsics, which core and library modules alone may call, carry the
 errors. `raise(why)` throws a wasm exception of the tag `$%fail`, whose
@@ -237,6 +240,24 @@ once rather than by way of the lists, and the first part of an expression
 is begun at once, recursing only as deeply as the source is nested. A
 value that `eval` hands back is made of the interpreter's own without
 recursion either.
+
+A World's own program has `World`, `eval` and `global` from
+`inner.tsugi`, where a World is a struct holding a handle, and the
+interpreter carries out its `World.eval` itself: by the Worlds of the
+program that evaluates, kept in the `Machine`, the first of them the World
+it is. So evaluated code that evaluates does not interpret the evaluator.
+For that `World.eval` must work while it is under way in the same World:
+the `Machine` runs a piece's tasks only down to where they began, and an
+`eval` that fails takes the machine back to how it found it with `mark`
+and `restore`. The `Value` that comes back is made into the program's own
+`Value`, and when the program hands that out it is made the `Value` it
+stands for again. How many `eval`s are under way, one inside another, is
+counted, as each takes some of the stack.
+
+`use name` in a piece loads `name.tsugi` from the current directory as
+the compiler's loader does, with the modules it uses that the World has
+not, and checks them with the piece. The parser takes the modules that
+earlier pieces used as ones the new piece uses without saying so.
 
 ## The checker
 

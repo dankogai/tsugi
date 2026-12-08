@@ -16,9 +16,10 @@ function coreSource(): string {
 
 // The eval library: the compiler's own lexer, parser and checker, and an
 // interpreter, in ../compiler. Its modules have hidden names, `eval%ast` for
-// `ast`, so that they meet none of a program's own; `world.tsugi` is more
-// of `core`, with `World`, `Value`, `eval` and `global`. A program has it
-// when one of its files names one of the last three.
+// `ast`, so that they meet none of a program's own; `world.tsugi` and
+// `value.tsugi` are more of `core`, with `World`, `Value`, `eval` and
+// `global`. A program has it when one of its files names one of the last
+// three. `inner.tsugi` is what the program of a World has in their place.
 const LIBRARY = ["ast", "lexer", "parser", "check", "interp", "corelib"];
 
 function librarySource(name: string): string {
@@ -102,16 +103,25 @@ export function load(path: string, read: Read): Program {
           fail(imp.pos, "the eval library has no `" + imp.name + "`");
         }
         if (imp.name === "corelib") {
-          // The source of core, which the library parses: a module of one
-          // literal, made here rather than read.
-          program.globals.push({
-            name: name + ".source",
-            short: "source",
-            mod: { name, imports: [], library: true },
-            pos: imp.pos,
-            init: { k: "str", value: byteString(coreSource()), pos: imp.pos },
-            mut: false,
-          });
+          // The source of core, which the library parses, and of what a
+          // World has of the library: a module of two literals, made here
+          // rather than read.
+          const inner = librarySource("value") + librarySource("inner");
+          for (
+            const [short, text] of [["source", coreSource()], [
+              "inner",
+              inner,
+            ]]
+          ) {
+            program.globals.push({
+              name: name + "." + short,
+              short,
+              mod: { name, imports: [], library: true },
+              pos: imp.pos,
+              init: { k: "str", value: byteString(text), pos: imp.pos },
+              mut: false,
+            });
+          }
           continue;
         }
         add(imp.name + ".tsugi", name, librarySource(imp.name), true);
@@ -139,7 +149,10 @@ export function load(path: string, read: Read): Program {
   const mine = program.globals;
   program.globals = [];
   add("core.tsugi", "core", coreSource());
-  if (library) add("world.tsugi", "core", librarySource("world"), true);
+  if (library) {
+    add("world.tsugi", "core", librarySource("world"), true);
+    add("value.tsugi", "core", librarySource("value"), true);
+  }
   // core's come before everyone else's.
   program.globals.push(...mine);
   return program;

@@ -200,6 +200,76 @@ ok(3)
   whole. Printing or comparing it is ordinary compiled code, and has the
   stack's room as any program does.
 
+## Evaluating in evaluated code
+
+Evaluated code has `World`, `Value`, `eval` and `global` too. There
+`global` is the World the code runs in, so its `eval` sees what that World
+has, and adds to it; `World()` makes another. These Worlds are the
+evaluating program's own, and it is that program that evaluates in them:
+the evaluator is not itself interpreted.
+
+```tsugi
+let main() {
+  let w = World()
+  say(w.eval("let base = 20"))
+  say(w.eval("eval(`base + 1`)"))
+  say(w.eval("eval(`let more = base * 2`)"))
+  say(w.eval("more"))
+  say(w.eval("World().eval(`base`)"))
+  say(w.eval("match eval(`6 * 7`) { .ok(.int(n)) => n + 1, _ => 0 }"))
+}
+```
+
+```text
+ok(())
+ok(ok(21))
+ok(ok(()))
+ok(40)
+ok(err(1:1: unknown variable `base`))
+ok(43)
+```
+
+- What an `eval` there gives is that program's `Result<Value, String>`,
+  and comes out as the one it is: `ok(ok(21))`.
+- An `eval` that fails there is an `.err` there, and what evaluates it
+  goes on.
+- `eval`s may be under way one inside another 50 deep, in whatever
+  Worlds; one more is an `.err`, `evals nest too deeply`. Each takes some
+  of the stack.
+
+## Modules
+
+`use name` in the source loads `name.tsugi`, and the modules it uses, from
+the current directory, as the compiler loads them from beside the file it
+compiles. What a module declares is written with its name, `name.x`, and a
+later piece may write it so without `use` again. Here the program writes
+its module itself; a program that reads modules needs the directory, as in
+`wasmtime run --dir . program.wasm`.
+
+```tsugi
+let main() {
+  writeFile('shapes.tsugi', 'struct Rect { .w:I64, .h:I64 }\nlet area(r:Rect):I64 { r.w * r.h }\n')
+  let w = World()
+  say(w.eval("use shapes"))
+  say(w.eval("shapes.area(shapes.Rect(3, 4))"))
+  say(w.eval("let big = shapes.Rect(10, 10)"))
+  say(w.eval("use nowhere"))
+}
+```
+
+```text
+ok(())
+ok(12)
+ok(())
+err(1:5: cannot find module `nowhere` at nowhere.tsugi)
+```
+
+- A World loads a module once. One that does not check is not kept, and
+  its error names its file: `broken.tsugi:2:7: ...`.
+- A module that a used module uses is loaded, but a piece names it only
+  if it uses it too, as a file of a compiled program does.
+- `use core` is an error, as it is in a file.
+
 ## What it costs
 
 A program has `World`, `Value`, `eval` and `global` when one of its files
@@ -212,8 +282,6 @@ The first `eval` in a World parses and checks the standard library, which
 takes most of a second. Evaluated code runs in an interpreter, roughly a
 thousand times slower than compiled code.
 
-- The source cannot `use` a module, and has no `World` or `eval` of its
-  own.
 - The interpreter keeps its own copies of the standard library's variables.
   Evaluated code and the program read the same standard input, but each
   into a buffer of its own: what one has read ahead, the other never sees.

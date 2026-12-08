@@ -304,8 +304,8 @@ struct Machine {
   .info:check.Info,
   .decls:[Bytes:ast.FnDecl] = [:],
   .globals:[Bytes:Value] = [:],
-  // Top-level variables whose values are being made.
-  .making:[Bytes:Bool] = [:],
+  // Top-level variables whose values are being made, the newest last.
+  .making:[Bytes] = [],
   // What is left to do, the next task last.
   .todo:[Task] = [],
   // The values worked out and still wanted, the newest last.
@@ -314,27 +314,41 @@ struct Machine {
   .calls:I64 = 0,
   // Where a field of a struct is, by the struct's name and the field's.
   .places:[Bytes:I64] = [:],
+  // The Worlds that the program being run has made, by their handles: the
+  // first is the one it is.
+  .worlds:[World] = [],
+  // `World.eval` of the program, which is carried out here.
+  .evaluator:ast.FnDecl? = nil,
 }
 
 extend Machine {
-  // What is left of evaluating that was cut short by `raise`.
-  let .reset() {
-    .todo = []
-    .vals = []
-    .calls = 0
-    .making = [:]
+  // How far what is under way has got, to go back to with `restore` if
+  // an `eval` is cut short by `raise`. An `eval` may be under way inside
+  // another, of the same World.
+  let .mark():[I64] { [.todo.count, .vals.count, .calls, .making.count] }
+
+  let .restore(at:[I64]) {
+    while .todo.count > at[0] { .todo.pop() }
+    .cut(at[1])
+    .calls = at[2]
+    while .making.count > at[3] { .making.pop() }
   }
 
   // Takes in the declarations of more of the program.
   let .learn(fns:[ast.FnDecl]) {
-    for f in fns { .decls[f.name] = f }
+    for f in fns {
+      .decls[f.name] = f
+      if f.name == 'core.World::eval' { .evaluator = .some(f) }
+    }
   }
 
   // The value of a top-level variable, or of a statement, of the newest
-  // piece of the program, in order.
+  // piece of the program, in order. What was under way before, if this is
+  // an `eval` inside another, is left for that one to go on with.
   let .run(g:ast.GlobalDecl):Value {
+    let base = .todo.count
     .call(g.name ++ '%init', [], [])
-    while .todo.count > 0 { .next(.todo.pop()) }
+    while .todo.count > base { .next(.todo.pop()) }
     let v = .vals.pop()
     if !g.stmt { .globals[g.name] = v }
     v
@@ -362,7 +376,7 @@ extend Machine {
       .loop(l) => .looped(l, t),
       .done(_) => { .calls -= 1 }
       .made(name) => {
-        .making.remove(name)
+        .making.pop()
         .globals[name] = .vals[.vals.count - 1]
       }
       .fill(out, callee, i, n) => {
@@ -396,10 +410,10 @@ extend Machine {
       .give(v)
       return
     }
-    if .making.has(name) {
+    if ast.has(.making, name) {
       raise('`' ++ name ++ '` is used while its value is being made')
     }
-    .making[name] = true
+    .making.push(name)
     .todo.push(Task.made(name))
     .call(name ++ '%init', [], [])
   }
@@ -434,6 +448,12 @@ extend Machine {
       return
     }
     let decl = .decls[name] ?? bad('the body of ' ++ name)
+    if let w = .evaluator {
+      if decl === w {
+        .evaluate(args)
+        return
+      }
+    }
     let frame = if sig.tparams.count == 0 {
       Frame()
     } else {
@@ -444,6 +464,21 @@ extend Machine {
     }
     .enter()
     .todo.push(Task.work(decl.body, frame))
+  }
+
+  // `World.eval` of the program being run, by the World of the program
+  // that runs it that the handle says: for 0, the one running it.
+  let .evaluate(args:[Value]) {
+    let fields = fieldsOf(args[0])
+    var handle = intOf(fields[0])
+    if handle < 0 {
+      handle = .worlds.count
+      .worlds.push(World())
+      fields[0] = .int(handle)
+    }
+    if handle >= .worlds.count { raise('there is no World ' ++ handle.text()) }
+    let source = String { _bytes: bytesOf(fieldsOf(args[1])[0]) }
+    .give(imported(.worlds[handle].eval(source)))
   }
 
   // A call of a function value.
@@ -1347,6 +1382,86 @@ extend Machine {
       _ => bad('a union type'),
     }
   }
+}
+
+// What `World.eval` gives, as the program being run has it: a `Result` of
+// its own `Value` and `String`. It is made without recursion, as deep as a
+// value may be: each with room for the values inside it, filled in later.
+let imported(r:Result<Value, String>):Value {
+  match r {
+    .ok(v) => {
+      let out:[Value] = []
+      let todo:[Inward] = []
+      inward(out, v, todo)
+      while todo.count > 0 {
+        let x = todo.pop()
+        x.into[x.at] = valueOf(x.v, todo)
+      }
+      .choice('core.Result', 'core.Result.ok', out)
+    }
+    .err(why) => {
+      .choice('core.Result', 'core.Result.err', [stringValue(why._bytes)])
+    }
+  }
+}
+
+// A value still to be made the program's own, and where it goes.
+struct Inward { .v:Value, .into:[Value], .at:I64 }
+
+let inward(out:[Value], v:Value, todo:[Inward]) {
+  todo.push(Inward { v: v, into: out, at: out.count })
+  out.push(.unit)
+}
+
+let stringValue(b:Bytes):Value { .record('core.String', [.bytes(b)]) }
+
+// The program's own `Value` for `v`: the choice of the same name, whose
+// fields hold what `v` does as the program holds it.
+let valueOf(v:Value, todo:[Inward]):Value {
+  let fields:[Value] = []
+  let name = match v {
+    .int(_) => 'int',
+    .float(_) => 'float',
+    .float32(_) => 'float32',
+    .bool(_) => 'bool',
+    .bytes(_) => 'bytes',
+    .string(_) => 'string',
+    .unit => 'unit',
+    .array(_) => 'array',
+    .map(_, _) => 'map',
+    .set(_) => 'set',
+    .record(_, _) => 'record',
+    .choice(_, _, _) => 'choice',
+    .function(_) => 'function',
+  }
+  // Each list inside is filled in later.
+  let list = { (xs:[Value]) in
+    let out:[Value] = []
+    for x in xs { inward(out, x, todo) }
+    fields.push(.array(out))
+  }
+  match v {
+    .string(s) => fields.push(stringValue(s._bytes)),
+    .unit => {}
+    .array(xs) => list(xs),
+    .map(keys, values) => {
+      list(keys)
+      list(values)
+    }
+    .set(xs) => list(xs),
+    .record(of, inside) => {
+      fields.push(.bytes(of))
+      list(inside)
+    }
+    .choice(of, ctor, inside) => {
+      fields.push(.bytes(of))
+      fields.push(.bytes(ctor))
+      list(inside)
+    }
+    // A number, a Bool, Bytes and a function are held as they are.
+    _ => fields.push(v),
+  }
+  .choice('core.Value', 'core.Value.' ++ name, fields)
 }
 
 // The element `i` of an array or of Bytes; nil for a map, whose elements

@@ -68,7 +68,16 @@ export function corelibTsugi(): string {
 
 // The sources of the eval library, which the compiler hands a program that
 // uses it: its own front end, the interpreter and more of core.
-const LIBRARY = ["ast", "lexer", "parser", "check", "interp", "world"];
+const LIBRARY = [
+  "ast",
+  "lexer",
+  "parser",
+  "check",
+  "interp",
+  "world",
+  "value",
+  "inner",
+];
 
 export function libraryTsugi(): string {
   const read = (name: string) =>

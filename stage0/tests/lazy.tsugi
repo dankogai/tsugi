@@ -60,7 +60,7 @@ let main() {
   say(chain.array())
   say(chain.reduce(0) { $0 + $1 })
   say(chain.flatMap { [$0, $0 + 1] })
-  say(chain.prefix(1).map { $0.text() ++ '!' }.array())
+  say(chain.prefix(1).map { $0.text().bytes ++ '!' }.array())
   say(chain.lazy.lazy.prefix(2).array())
 
   // Without an end.
@@ -75,7 +75,7 @@ let main() {
   say(naturals().lazy.map { $0 * $0 }.prefix(3).reduce(0) { $0 + $1 })
 
   // Other sequences, and another type of element.
-  say(Evens(9).lazy.map { $0.text() ++ '.' }.array())
+  say(Evens(9).lazy.map { $0.text().bytes ++ '.' }.array())
   say('abc'.lazy.map { $0.u8 }.filter { $0 != 98 }.array())
   say(Set([5]).lazy.map { $0 + 1 }.array())
 

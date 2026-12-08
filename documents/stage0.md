@@ -566,7 +566,7 @@ The runtime is whatever every program needs that is not the program. It has
 two parts.
 
 **`runtime.ts`** holds hand-written WebAssembly text: the `$Bytes` type, the
-WASI imports, the text of `.hex()` for floats, and reading
+WASI imports, the hex text of floats, and reading
 from a file descriptor, opening a file and fetching the command line. WASI
 preview 1 speaks only linear memory, so bytes are copied between GC arrays
 and the outside through one page of scratch memory:
@@ -576,7 +576,7 @@ and the outside through one page of scratch memory:
 | 0..8     | the iovec `{ pointer, length }` for `fd_write` |
 | 8..12    | where WASI reports bytes written or read, or a new descriptor |
 | 16..     | the buffer for output, input and paths; `print` of an integer builds its digits here |
-| 64..     | where `.hex()` assembles its text               |
+| 64..     | where a float's hex text is assembled           |
 | 32784..  | the name of a directory the host opened, while a path is looked up |
 
 The command line is fetched once, into pages added for it.

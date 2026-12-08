@@ -56,5 +56,5 @@ let main() {
   let u:() = ()
   say(u)
   let pairs = [(name: 'a', n: 1), (name: 'b', n: 2)]
-  for p in pairs { say(p.name ++ '=' ++ p.n.text()) }
+  for p in pairs { say(p.name ++ '=' ++ p.n.text().bytes) }
 }

@@ -104,7 +104,7 @@ deno task test                            # golden tests in tests/
 | `parser.ts`  | tokens to AST (`ast.ts`), recursive descent            |
 | `check.ts`   | name resolution, type inference, traits, exhaustiveness |
 | `emit.ts`    | checked AST to WAT: monomorphization, closure lifting  |
-| `runtime.ts` | hand-written WAT prelude: `print`, `.hex()`              |
+| `runtime.ts` | hand-written WAT prelude: `print`, hex floats            |
 | `core.tsugi` | runtime in tsugi: standard traits, floats and text     |
 | `compile.ts` | module loading, the pipeline, a minimal WASI host      |
 
@@ -200,9 +200,13 @@ and runs every golden test in `stage0/tests`.
   (`0x1.8p1`, hex digits then a power of two), rounded to nearest, ties to even
 - `say(x)` writes a float the way C's `printf('%.17g')` does: decimal, and
   with enough digits to be lossless (`0.1` prints as `0.10000000000000001`)
-- `x.hex()` is the float as hex float text. The value always has its sign,
+- `x.hex` is the float as hex float text. The value always has its sign,
   and so does the exponent unless it is zero: `+0x1.8p+1`, `-0x1p-3`,
-  `+0x1p0`, `-0x0p0`
+  `+0x1p0`, `-0x0p0`. It is short for `x.text(radix: 16, sign: true,
+  prefix: true, expsign: true)`, each of which may be left out
+- `n.text(radix: 16)` is an integer in another base, 2 to 36, and `n.hex`,
+  `n.oct` and `n.bin` are short for that with `sign: true, prefix: true`:
+  `42.hex` is `+0x2a` and `0.hex` is `0x0`
 - `F64(sign: 1, exponent: -1, significand: 3)` makes a float of three
   integers, `sign * significand * 2^exponent`, here `1.5`: rounded to
   nearest, `inf` when too large, and `nan` when `sign` is 0
@@ -228,7 +232,7 @@ and runs every golden test in `stage0/tests`.
   and sign, then decimal (`1.5`, `.5`, `1e-3`), a hex float (`0x1.8p1`),
   `inf`/`infinity` or `nan` in any case; whatever follows the number is
   ignored. The result is the nearest float, ties to even, so text from
-  `print` or `.hex()` reads back as the same number. Text with no number in it
+  `print` or `.hex` reads back as the same number. Text with no number in it
   reads as `nan` (where `strtod` returns 0 and reports it another way)
 - `nan` is written `nan` in both forms, never with a sign; infinity is `inf`
   and `-inf` in decimal, `+inf` and `-inf` in hex
@@ -300,7 +304,8 @@ and runs every golden test in `stage0/tests`.
   program's own types do once it writes
   `extend Point:Equatable { let .equals(b:Point):Bool { ... } }`,
   and likewise `less` for `Comparable` and `text` for `Printable`.
-  `(42).text()` is `'42'`
+  `(42).text()` is `"42"`, a String, and so is `x.toString()`. The text
+  of Bytes is only for ASCII: escape them first, `bs.escape()`
 - mutation: `var x = 0` declares a variable that `x = x + 1` can assign
   to, and `xs[i] = v` stores into an `Array` or `Bytes`. Those two are
   references: a change through one name is seen through every other, and
@@ -397,7 +402,7 @@ and runs every golden test in `stage0/tests`.
   is always the function and `()` always the call: `print` is a value,
   `Point::norm` is the function taking a point, and `p.norm` is that
   function already holding `p`
-- traits: `trait Printable { let .text():Bytes }` declares functions a
+- traits: `trait Printable { let .text():String }` declares functions a
   type may promise, `extend Point:Printable { ... }` keeps the promise, and
   `let f<T:Printable + Zero>(x:T)` requires it of a type parameter, which
   can then use `x.text()` and `T::zero()`. An extension for a generic type

@@ -27,6 +27,6 @@ let upper(s:Bytes):Bytes {
   })
 }
 say(upper('Hello, world'))
-say(Byte(0x41).text() ++ '!')
+say(Byte(0x41).text().bytes ++ '!')
 say(U8(x[0]) + 1)
 say(Byte(I64(x[0]) + 1))

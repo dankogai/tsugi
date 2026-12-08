@@ -7,8 +7,8 @@ let all(p:Bytes, sw:Bytes, s:Bytes) {
   match RegExp(p, sw) {
     .ok(re) => {
       var found:[Bytes] = []
-      for m in re.matchAll(s) { found.push(m.index.text() ++ ':' ++ m.text) }
-      say(re.text() ++ ' ' ++ found.joined(separator: ' '))
+      for m in re.matchAll(s) { found.push(m.index.text().bytes ++ ':' ++ m.text) }
+      say(utf8(re.text().bytes ++ ' ' ++ found.joined(separator: ' ')))
     }
     .err(why) => say('error: ' ++ why),
   }
@@ -66,3 +66,6 @@ let main() {
   all('(?i)(?^)a', '', 'A a')
   all('(?a', '', '')
 }
+
+// `b` as text: its String if it is UTF-8, and else its escapes.
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String(b.escape()) }

@@ -42,8 +42,9 @@ The `String` type is part of the core library, so both compilers have it.
 The literals are not: `"..."` and templates are read by the compiler
 written in tsugi, `bin/tsugi`, and stage0 stops at the first `"` or
 backtick. Its world is ASCII. A program that stage0 must compile makes
-its strings of Bytes, `String('caf\xc3\xa9')`, as the compiler's own
-source does.
+its strings of Bytes: `String('tea')` of ASCII, and
+`String::fromUTF8('caf\xc3\xa9')` of anything else, as the compiler's
+own source does.
 
 ## Literals
 
@@ -108,7 +109,7 @@ result is a String.
 struct Point { .x:I64, .y:I64 }
 
 extend Point:Printable {
-  let .text():Bytes { '(' ++ .x.text() ++ ', ' ++ .y.text() ++ ')' }
+  let .text():String { `(${.x}, ${.y})` }
 }
 
 let main() {
@@ -227,7 +228,7 @@ let main() {
 | Written                       | Result     | Is                                         |
 | ----------------------------- | ---------- | ------------------------------------------ |
 | `"..."` and a template        | `String`   | what is written                            |
-| `String(x)`                   | `String`   | the text of `x`, which is `Printable`      |
+| `String(x)`                   | `String`   | `x.text()`, of `x` that is `Printable`     |
 | `String(characters)`          | `String`   | a sequence of `Character`, joined          |
 | `String::fromUTF8(bytes)`     | `String?`  | the String of that UTF-8, or `nil`         |
 | `String::fromCodePoints(us)`  | `String?`  | the String of a sequence of `U32`, or `nil` |
@@ -242,7 +243,7 @@ let main() {
   say(String::fromUTF8('caf\xc3'))
   say(String::fromCodePoints([U32(0x6b21), U32(0x1f600)]))
   say(String::fromCodePoints([U32(0xd800)]))
-  say(String('caf\xc3').codepoints)
+  say(String('plain ASCII'))
 }
 ```
 
@@ -254,12 +255,14 @@ some(café)
 nil
 some(次😀)
 nil
-[99, 97, 102, 65533]
+plain ASCII
 ```
 
-- `String(x)` never fails. Where the text of `x` is not UTF-8, as Bytes
-  may not be, each byte that belongs to no code point becomes U+FFFD, the
-  replacement character. `String::fromUTF8` gives `nil` instead.
+- `String(x)` is `x.text()`, which every `Printable` type gives as a
+  String. Of Bytes, that is only for ASCII: a byte past `~`, 0x7e,
+  traps, as Bytes need not be UTF-8. `String::fromUTF8(bytes)` makes a
+  String of any UTF-8, and gives `nil` for what is not;
+  [`bytes.escape()`](Bytes.md#escapes) makes any Bytes ASCII.
 - UTF-8 here is the strict kind: no code point in a longer form than it
   needs, no surrogate, nothing past U+10FFFF.
 - `String(s)` of a String is that String, and of its characters, the
@@ -268,8 +271,8 @@ nil
   to a String.
 - `a ++ b` joins two Strings, and only those: `"a" ++ 'b'` is an error.
   `s ++= t` is `s = s ++ t`.
-- A String is `Printable`, and its `text()` is its UTF-8: that is what
-  `say` writes, and what a template takes.
+- A String is `Printable`, and its `text()` is itself: `say` writes its
+  UTF-8, and a template takes it as it is.
 
 ## Comparing
 

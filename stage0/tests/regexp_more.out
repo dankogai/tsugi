@@ -22,7 +22,7 @@
 /\p{Emoji_Presentation}/ 1:😀
 /\p{Cn}/ 1:͸
 /\p{Lu}/i 0:a 1:A
-/\p{L}/b 0:a 1:�
+/\\p{L}/b 0:a 1:\xce
 /stra\x{df}e/i 0:STRASSE 8:strasse 16:Straße
 /ss/i 0:ß 2:ẞ 4:ss
 /\x{3a3}+/i 0:σςΣ

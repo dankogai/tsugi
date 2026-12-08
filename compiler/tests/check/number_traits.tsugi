@@ -18,7 +18,7 @@ say(F64::pi)
 say(F32::infinity)
 say(F64::nan)
 say(F64::radix + F64::exponentBitCount + F32::significandBitCount)
-let span<T:Integer + Printable>(x:T):Bytes { T::min.text() ++ '..' ++ T::max.text() }
+let span<T:Integer + Printable>(x:T):Bytes { T::min.text().bytes ++ '..' ++ T::max.text().bytes }
 say(span(U16(0)))
 say(span(0))
 let size<T:Numeric>(x:T):T { x.abs() }
@@ -43,7 +43,7 @@ extend Bool:Named {
   let ::zero = false
 }
 let describe<T:Named + Printable>(x:T):Bytes {
-  T::label ++ ' ' ++ x.text() ++ ', from ' ++ T::zero.text()
+  T::label ++ ' ' ++ x.text().bytes ++ ', from ' ++ T::zero.text().bytes
 }
 say(describe(7))
 say(describe(true))

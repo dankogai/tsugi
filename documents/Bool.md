@@ -25,7 +25,7 @@ let main() {
   say(describe(a))
   say(true == false)
   say(false < true)
-  say(a.text() ++ '!')
+  say(a.text().bytes ++ '!')
 }
 ```
 

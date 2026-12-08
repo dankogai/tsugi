@@ -12,7 +12,7 @@ let find(g:Grid, want:I64):Bytes {
   rows: for r in 0 ..< g.rows.count {
     for c in 0 ..< g.rows[r].count {
       if g.rows[r][c] == want {
-        where = r.text() ++ ',' ++ c.text()
+        where = r.text().bytes ++ ',' ++ c.text().bytes
         break rows
       }
     }

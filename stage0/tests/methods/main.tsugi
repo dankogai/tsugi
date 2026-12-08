@@ -27,7 +27,7 @@ extend Point {
 }
 
 extend Point:Printable {
-  let .text():Bytes { '(' ++ .x.text() ++ ', ' ++ .y.text() ++ ')' }
+  let .text():String { String('(' ++ .x.text().bytes ++ ', ' ++ .y.text().bytes ++ ')') }
 }
 
 // A generic type's functions are generic in its parameters, and may add
@@ -49,7 +49,7 @@ extend Stack<T> {
 
 // What the extension asks of the parameters is said on them.
 extend Stack<T:Printable> {
-  let .describe():Bytes { 'stack of ' ++ .items.text() }
+  let .describe():Bytes { 'stack of ' ++ .items.text().bytes }
 }
 
 extend Shape {
@@ -155,6 +155,6 @@ let main() {
   say(['x', 'y', 'z'].joined(separator: '-'))
   say(Int64::parse('0x10'))
   say(1.equals(1) && 'a'.less('b'))
-  say([1, 2].text() ++ (3).text())
+  say([1, 2].text().bytes ++ (3).text().bytes)
   say('ab'.hashValue == 'ab'.hashValue)
 }

@@ -28,7 +28,7 @@ let main() {
   say('')
   say('hello, world'[7...])
   say('hello, world'[..<5])
-  let s = String('caf\xc3\xa9 au lait')
+  let s = utf8('caf\xc3\xa9 au lait')
   say(s[5...])
   say(s[...3])
   say(s[..<3])
@@ -38,3 +38,6 @@ let main() {
   say([(1...).first, (...1).first])
   say((-5...).lowerBound)
 }
+
+// The String of `b`, which is UTF-8.
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }

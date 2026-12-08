@@ -301,7 +301,7 @@ let main() {
   say(half(3.0))
   say(F64(x))
   say(F32(y) == x)
-  say(x.hex())
+  say(x.hex)
 }
 ```
 
@@ -331,7 +331,7 @@ true
   enough to tell any two `Float32` apart, so the text reads back as the
   same number with `F32(text)`.
 - `F32(text)` reads as `F64(text)` does, and rounds once, to a `Float32`.
-- `x.hex()` is the hex float text of the number, the same as that of
+- `x.hex` is the hex float text of the number, the same as that of
   `F64(x)`. `x.bits()` is its 32 bits as an integer from 0 to 2³² - 1.
 - `F32(sign: s, exponent: e, significand: m)`, `x.sign`, `x.exponent`
   and `x.significand` are as for a `Float64`, except that an infinity's
@@ -446,17 +446,18 @@ and `nan` included. They cannot be assigned to.
 
 ## Floats as text
 
-A float has two written forms: decimal, which is what `print` gives, and
-hexadecimal, which is what `.hex()` gives. `F64(text)` reads either.
+A float has two written forms: decimal, which is what `print` and
+`x.text()` give, and hexadecimal, which is what `x.hex` gives. Both are a
+[`String`](String.md); `F64(text)` reads either from Bytes.
 
 ```tsugi
 let main() {
   let x = 0.1
   say(x)
-  say(x.hex())
+  say(x.hex)
   say(F64('0.1') == x)
   say(F64('0.10000000000000001') == x)
-  say(F64(x.hex()) == x)
+  say(F64(x.hex.bytes) == x)
 }
 ```
 
@@ -501,9 +502,9 @@ The digits are honest rather than pretty: `0.1` is not exactly one tenth, and
 seventeen digits show it. Printing the shortest text that reads back, `0.1`,
 is not done yet.
 
-### Hexadecimal: `x.hex()`
+### Hexadecimal: `x.hex`
 
-`x.hex()` is a `Bytes` holding the float as a hex float. Nothing is rounded;
+`x.hex` is a `String` holding the float as a hex float. Nothing is rounded;
 the digits are the bits.
 
 - The value always has a sign, `+` or `-`.
@@ -513,7 +514,7 @@ the digits are the bits.
 - Then `p` and the power of two in decimal. The exponent has a sign too,
   unless it is zero, which is written just `p0`.
 
-| Value                  | `.hex()`                        |
+| Value                  | `.hex`                        |
 | ---------------------- | ----------------------------- |
 | `1.0`                  | `+0x1p0`                      |
 | `-1.0`                 | `-0x1p0`                      |
@@ -528,8 +529,47 @@ the digits are the bits.
 | `-1.0 / 0.0`           | `-inf`                        |
 | `0.0 / 0.0`            | `nan`                         |
 
-`.hex()` binds tighter than a minus sign, so write `(-1.0).hex()`, not
-`-1.0.hex()`.
+`.hex` binds tighter than a minus sign, so write `(-1.0).hex`, not
+`-1.0.hex`.
+
+### Choosing the form: `x.text(...)`
+
+`x.hex` is short for `x.text(radix: 16, sign: true, prefix: true,
+expsign: true)`, and `x.text()` with no arguments is the decimal form.
+With arguments, `radix:` comes first; each of the others can be left
+out, and is `false` unless it is given:
+
+| Argument         | Does                                                   |
+| ---------------- | ------------------------------------------------------ |
+| `radix: 10`      | decimal, as `printf('%.17g')`; or `16`, a hex float    |
+| `sign: true`     | a `+` before a number that is not negative, nor `nan`  |
+| `prefix: true`   | `0x` before the hex digits                             |
+| `expsign: true`  | a `+` before a positive exponent of a hex float        |
+
+```tsugi
+let main() {
+  let x = 42.195
+  say(x.text())
+  say(x.text(radix: 10, sign: true))
+  say(x.hex)
+  say(x.text(radix: 16))
+  say(x.text(radix: 16, prefix: true))
+  say((-0.0).hex)
+}
+```
+
+```text
+42.195
++42.195
++0x1.518f5c28f5c29p+5
+1.518f5c28f5c29p5
+0x1.518f5c28f5c29p5
+-0x0p0
+```
+
+- A radix other than 10 or 16 traps. Floats have no `.oct` or `.bin`.
+- A minus sign is always written: `sign:` adds only the `+`.
+- A `Float32` takes the same arguments, with nine digits in decimal.
 
 `x.bits()` is the same 64 bits as an `Int64`: `(1.0).bits()` is
 `4607182418800017408`, which is `0x3ff0000000000000`.

@@ -125,7 +125,7 @@ many
 ```tsugi
 let main() {
   let n = 42
-  say(n.text() ++ '!')
+  say(n.text() ++ "!")
   say(F64(n) / 5.0)
   say(I64(8.75))
   say(I64(-8.75))
@@ -154,13 +154,57 @@ nil
   fraction of a float, rounding toward zero, and takes an integer of
   another type or a `Byte` as it is. See
   [FloatingPoint.md](FloatingPoint.md).
-- `n.text()` is the integer in decimal, which is also what `say(n)`
-  writes.
+- `n.text()` is the integer in decimal, as a [`String`](String.md),
+  which is also what `say(n)` writes. [In other bases](#in-other-bases)
+  are below.
 - `Int64::parse(s)` is the integer that all of `s` is, as an `I64?`: an
   optional `+` or `-`, then decimal digits, or `0x` and hex digits.
   Anything else gives `nil`, including white space, an empty `s`, and a
   number outside `Int64`. It is a function of the type, so it is written
   with the long name.
+
+## In other bases
+
+```tsugi
+let main() {
+  say(42.hex)
+  say((-42).hex)
+  say(0.hex)
+  say(42.oct)
+  say(42.bin)
+  say(255.text(radix: 16))
+  say(255.text(radix: 36, sign: true))
+  say(255.text(radix: 2, prefix: true))
+  say(U8(42).hex)
+}
+```
+
+```text
++0x2a
+-0x2a
+0x0
++0o52
++0b101010
+ff
++73
+0b11111111
+0x2a
+```
+
+`n.text(radix: r, sign: s, prefix: p)` writes `n` in base `r`, from 2 to
+36, with the digits past 9 in lower case; `n.text()` is `n.text(radix:
+10)`. `sign:` and `prefix:` can be left out, and are `false` unless they
+are given:
+
+- `sign: true` puts a `+` before a positive number. Zero has no sign,
+  and a negative number always has its `-`.
+- `prefix: true` puts `0x`, `0o` or `0b` after the sign, for a radix of
+  16, 8 or 2; other bases have none.
+- `n.hex`, `n.oct` and `n.bin` are short for `n.text(radix: 16, sign:
+  true, prefix: true)` and the same in 8 and 2: `+0x2a`, `-0x2a` and
+  `0x0`. Of an unsigned integer they have no sign: `U8(42).hex` is
+  `0x2a`.
+- A radix outside 2 to 36 traps.
 
 ## Other sizes
 
@@ -274,5 +318,6 @@ let main() {
 | ---------------- | ------------------------------------------------------ |
 | `a / b`, `a % b` | `b` is zero; for `/` of `Int64`, also if the quotient does not fit |
 | `I64(x)`, `U8(x)` and the others | `x` does not fit the type, or is `nan` |
+| `n.text(radix: r)` | `r` is not from 2 to 36                              |
 
 Addition, subtraction and multiplication never trap: they wrap around.

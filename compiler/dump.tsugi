@@ -21,13 +21,18 @@ let hex(text:Bytes):Bytes {
   bytes(out)
 }
 
+// One line of the dump.
+let writeLine(text:Bytes) { say(ast.shown(text)) }
+
 let line(depth:I64, text:Bytes) {
   var pad = ''
   for k in 0 ..< depth { pad ++= '  ' }
-  say(pad ++ text)
+  writeLine(pad ++ text)
 }
 
-let at(pos:ast.Pos):Bytes { pos.line.text() ++ ':' ++ pos.col.text() }
+let at(pos:ast.Pos):Bytes {
+  pos.line.text().bytes ++ ':' ++ pos.col.text().bytes
+}
 
 // A name with the module written before it, if one was.
 let path(mod:Bytes?, name:Bytes):Bytes {
@@ -125,7 +130,7 @@ let pattern(p:ast.Pattern, depth:I64, label:Bytes) {
       line(depth, label ++ 'range' ++ pos ++ ' ' ++ text)
     }
     .boolPat(value) => {
-      line(depth, label ++ 'bool' ++ pos ++ ' ' ++ value.text())
+      line(depth, label ++ 'bool' ++ pos ++ ' ' ++ value.text().bytes)
     }
     .tuplePat(args) => {
       line(depth, label ++ 'tuple' ++ pos)
@@ -144,7 +149,7 @@ let stmt(s:ast.Stmt, depth:I64) {
   match s.node {
     .letStmt(name, ann, init, mut, local, arity, unique) => {
       let word = if mut { ' var' } else { ' let' }
-      let many = if arity > 0 { ' arity=' ++ arity.text() } else { '' }
+      let many = if arity > 0 { ' arity=' ++ arity.text().bytes } else { '' }
       let own = if unique { ' unique' } else { '' }
       line(depth, 'let ' ++ at(s.pos) ++ ' ' ++ name ++ word ++
         noted('local', local) ++ many ++ own)
@@ -169,7 +174,8 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
   let d = depth + 1
   match e.node {
     .intExpr(text) => head(e, depth, label, 'int', ' ' ++ text),
-    .boolExpr(value) => head(e, depth, label, 'bool', ' ' ++ value.text()),
+    .boolExpr(value) =>
+      head(e, depth, label, 'bool', ' ' ++ value.text().bytes),
     .floatExpr(bits, _) => head(e, depth, label, 'float', ' ' ++ bits),
     .strExpr(value) => head(e, depth, label, 'str', ' ' ++ hex(value)),
     .typeNameExpr(of) => {
@@ -191,8 +197,8 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
       let made = if id < 0 {
         ''
       } else {
-        ' id=' ++ id.text() ++ ' captures=' ++ shown.joined(separator: ',') ++
-          noted('self', nameLocal)
+        ' id=' ++ id.text().bytes ++ ' captures=' ++
+          shown.joined(separator: ',') ++ noted('self', nameLocal)
       }
       head(e, depth, label, 'lambda', made)
       for p in params {
@@ -442,30 +448,30 @@ let info(info:check.Info) {
   for a in info.adts.values() {
     let kind = if a.isStruct { ' struct' } else { ' union' }
     let params = a.params.joined(separator: ',')
-    say('adt ' ++ a.name ++ ' <' ++ params ++ '>' ++ kind)
+    writeLine('adt ' ++ a.name ++ ' <' ++ params ++ '>' ++ kind)
     for f in a.fields {
       let rest = if f.variadic { ' variadic' } else { '' }
-      say('  field ' ++ f.name ++ ' : ' ++ ast.showType(f.ty) ++
+      writeLine('  field ' ++ f.name ++ ' : ' ++ ast.showType(f.ty) ++
         made(f.default) ++ rest)
     }
     for c in a.ctors {
-      say('  ctor ' ++ c.name ++ ' ' ++ c.short ++ ' of ' ++ c.adt)
+      writeLine('  ctor ' ++ c.name ++ ' ' ++ c.short ++ ' of ' ++ c.adt)
       for n in 0 ..< c.fields.count {
         var text = '    field'
         if c.names.count > 0 { text ++= ' ' ++ c.names[n] }
         text ++= ' : ' ++ ast.showType(c.fields[n])
         if c.names.count > 0 { text ++= made(c.defaults[n]) }
-        say(text)
+        writeLine(text)
       }
     }
   }
-  for name in info.ctors.keys() { say('ctor ' ++ name) }
+  for name in info.ctors.keys() { writeLine('ctor ' ++ name) }
   for name in info.fns.keys() {
-    say('sig ' ++ name ++ ' ' ++ sig(ast.sure(info.fns[name])))
+    writeLine('sig ' ++ name ++ ' ' ++ sig(ast.sure(info.fns[name])))
   }
   for name in info.globals.keys() {
     let g = ast.sure(info.globals[name])
-    say('var ' ++ name ++ ' : ' ++ ast.showType(g.ty) ++
+    writeLine('var ' ++ name ++ ' : ' ++ ast.showType(g.ty) ++
       if g.mut { ' var' } else { ' let' } ++
       if g.ready { ' ready' } else { '' })
   }
@@ -480,7 +486,7 @@ let info(info:check.Info) {
     } else {
       ''
     }
-    say(
+    writeLine(
       'trait ' ++ t.name ++ ' ' ++ t.short ++ ' ' ++
         t.methods.joined(separator: ',') ++ params ++ gives,
     )
@@ -491,7 +497,7 @@ let info(info:check.Info) {
     for short in i.methods.keys() {
       methods.push(short ++ '=' ++ ast.sure(i.methods[short]))
     }
-    say('impl ' ++ key ++ given(i.traitArgs) ++ ' ' ++
+    writeLine('impl ' ++ key ++ given(i.traitArgs) ++ ' ' ++
       generic(i.tparams, i.bounds, i.boundArgs) ++ ' args=' ++
       i.args.joined(separator: ',') ++ ' ' ++ methods.joined(separator: ','))
   }

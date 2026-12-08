@@ -26,7 +26,7 @@ let loud(b:Bool):Bool {
 }
 
 let main() {
-  say('hello, \xe6\xac\xa1')
+  say(utf8('hello, \xe6\xac\xa1'))
   say('')
   say(1 + 2 * 3)
   say((1 + 2) * 3)
@@ -55,3 +55,6 @@ let main() {
     false => { say('not two') }
   }
 }
+
+// The String of `b`, which is UTF-8.
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }

@@ -69,9 +69,9 @@ let main() {
 let main() {
   let names = ['ada', 'bob']
   for name in names { say(name) }
-  for i in 0 ..< names.count { say(i.text() ++ ': ' ++ names[i]) }
+  for i in 0 ..< names.count { say(i.text().bytes ++ ': ' ++ names[i]) }
   let pairs = [('x', 1), ('y', 2)]
-  for (key, value) in pairs { say(key ++ '=' ++ value.text()) }
+  for (key, value) in pairs { say(key ++ '=' ++ value.text().bytes) }
   var queue = [3]
   for n in queue {
     if n > 0 { queue.push(n - 1) }

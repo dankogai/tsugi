@@ -12,7 +12,9 @@ trait Described {
 struct Point { .x:I64, .y:I64 }
 
 extend Point:Described {
-  let .describe():Bytes { 'a point at ' ++ .x.text() ++ ',' ++ .y.text() }
+  let .describe():Bytes {
+    'a point at ' ++ .x.text().bytes ++ ',' ++ .y.text().bytes
+  }
 }
 
 extend Bool:Described {
@@ -154,11 +156,11 @@ says what it needs of them.
 recursive union List<T> { .cons(T, List<T>), nil }
 
 extend List<T:Printable>:Printable {
-  let .text():Bytes {
+  let .text():String {
     match self {
       .cons(head, nil) => head.text(),
-      .cons(head, rest) => head.text() ++ ' then ' ++ rest.text(),
-      nil => 'nothing',
+      .cons(head, rest) => `${head} then ${rest}`,
+      nil => "nothing",
     }
   }
 }
@@ -190,7 +192,7 @@ trait Named {
 extend Named {
   let .greeting():Bytes { 'hello, ' ++ .name() }
   let .initial:Bytes { .name().slice(0, 1) }
-  let .tagged<T:Printable>(tag:T):Bytes { .name() ++ '#' ++ tag.text() }
+  let .tagged<T:Printable>(tag:T):Bytes { .name() ++ '#' ++ tag.text().bytes }
 }
 
 struct Person { .first:Bytes }
@@ -200,7 +202,7 @@ extend Person:Named {
 
 struct Robot { .serial:I64 }
 extend Robot:Named {
-  let .name():Bytes { 'unit ' ++ .serial.text() }
+  let .name():Bytes { 'unit ' ++ .serial.text().bytes }
   // A type's own function is used in place of the one given.
   let .greeting():Bytes { 'BEEP' }
 }
@@ -309,7 +311,7 @@ Four traits are known to every program, and stand behind operators,
 trait Equatable  { let .equals(b:Self):Bool }
 trait Comparable { let .less(b:Self):Bool }
 trait Hashable   { let .hashValue:I64 }
-trait Printable  { let .text():Bytes }
+trait Printable  { let .text():String }
 ```
 
 | Trait        | Gives a type                                  |
@@ -317,7 +319,7 @@ trait Printable  { let .text():Bytes }
 | `Equatable`  | `==` and `!=`                                 |
 | `Comparable` | `<`, `<=`, `>` and `>=`                       |
 | `Hashable`   | use as the key of a map, with `Equatable`     |
-| `Printable`  | `say`, `print`, `warn` and `x.text()`         |
+| `Printable`  | `say`, `print`, `warn`, `x.text()` and `String(x)` |
 
 ```tsugi
 struct Version { .major:I64, .minor:I64 }
@@ -339,7 +341,7 @@ extend Version:Hashable {
 }
 
 extend Version:Printable {
-  let .text():Bytes { .major.text() ++ '.' ++ .minor.text() }
+  let .text():String { `${.major}.${.minor}` }
 }
 
 let main() {
@@ -363,6 +365,12 @@ false
 some(new)
 [1.10, 1.2]
 ```
+
+`x.text()` is a [`String`](String.md), and `x.toString()` is the same,
+as JavaScript has it; a template, `` `${x}` ``, takes it too. A type may
+give its `text` arguments of its own, each with a default:
+[`n.text(radix: 16)`](Integers.md#in-other-bases) is an integer in hex.
+The text of Bytes is only for ASCII; see [Bytes.md](Bytes.md#text-and-other-types).
 
 The numbers, `Bool` and `Bytes` implement all four, except that the
 floats are not `Hashable`. Arrays, tuples and optionals implement each
@@ -388,7 +396,7 @@ Five more traits say what kind of number a type is.
 
 ```tsugi
 let span<T:Integer + Printable>(x:T):Bytes {
-  T::min.text() ++ ' to ' ++ T::max.text()
+  T::min.text().bytes ++ ' to ' ++ T::max.text().bytes
 }
 
 let size<T:Numeric>(x:T):T { x.abs() }

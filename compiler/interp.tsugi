@@ -527,7 +527,7 @@ let truncated(x:F64, toUnsigned:Bool):I64 {
   I64(x)
 }
 
-let notByte(n:I64):Bytes { 'a byte is from 0 to 255, not ' ++ n.text() }
+let notByte(n:I64):Bytes { 'a byte is from 0 to 255, not ' ++ n.text().bytes }
 
 let fits(n:I64, t:ast.Type) {
   let range = intRange(t)
@@ -721,7 +721,7 @@ let placeOf(pos:ast.Pos):Bytes {
   if pos.line <= 0 { return '' }
   var place = ''
   if pos.file != 'eval' && pos.file != '' { place = pos.file ++ ':' }
-  place ++ pos.line.text() ++ ':' ++ pos.col.text() ++ ': '
+  place ++ pos.line.text().bytes ++ ':' ++ pos.col.text().bytes ++ ': '
 }
 
 extend Machine {
@@ -1057,7 +1057,9 @@ extend Machine {
       .worlds.push(World())
       cell^ = .int(handle)
     }
-    if handle >= .worlds.count { raise('there is no World ' ++ handle.text()) }
+    if handle >= .worlds.count {
+      raise('there is no World ' ++ handle.text().bytes)
+    }
     let source = String { _bytes: bytesOf(fieldsOf(args[1])[0]) }
     .give(imported(.worlds[handle].eval(source)))
   }
@@ -1673,7 +1675,7 @@ extend Machine {
     } else if d == 'array' {
       let n = intOf(given[0])
       if n < 0 || n > 2147483647 {
-        raise('cannot make an array of ' ++ n.text())
+        raise('cannot make an array of ' ++ n.text().bytes)
       }
       .todo.push(Task.fill(given[1], 0, n))
     } else if d == 'bytes' {
@@ -1719,7 +1721,7 @@ extend Machine {
     }
     if d == '%exit' {
       .exited = true
-      raise('exit(' ++ intOf(a).text() ++ ')')
+      raise('exit(' ++ intOf(a).text().bytes ++ ')')
     }
     if d == '%floatBits' { return .int(floatBits(floatOf(a))) }
     if d == '%floatBits32' { return .int(floatBits32(float32Of(a))) }

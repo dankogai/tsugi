@@ -8,9 +8,9 @@ let greet(name:Bytes, greeting:Bytes = 'hello', mark:Bytes = '!'):Bytes {
 let range(from:I64 = 0, to:I64 = 3):[I64] { array(to - from) { from + $0 } }
 
 let pad<T:Printable>(x:T, width:I64 = 5, with:[T] = []):Bytes {
-  var out = x.text()
+  var out = x.text().bytes
   while out.count < width { out = ' ' ++ out }
-  out ++ with.count.text()
+  out ++ with.count.text().bytes
 }
 
 let orElse<T>(x:T?, other:T? = nil):T? {
@@ -52,7 +52,7 @@ extend Box<T> {
     if .items.count < n { or } else { .items.slice(0, n) }
   }
   let .fill(n:I64 = 2):Bytes { 'fill' }
-  let .fillBy(n:I64 = 3):Bytes { 'by ' ++ n.text() }
+  let .fillBy(n:I64 = 3):Bytes { 'by ' ++ n.text().bytes }
   let ::empty(size:I64 = 0):Box<T> { Box([]) }
 }
 
@@ -63,7 +63,7 @@ trait Named {
 }
 
 extend I64:Named {
-  let .named(prefix:Bytes = 'n'):Bytes { prefix ++ .text() }
+  let .named(prefix:Bytes = 'n'):Bytes { prefix ++ .text().bytes }
 }
 
 extend Named {

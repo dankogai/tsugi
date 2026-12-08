@@ -130,11 +130,11 @@ let write(ops:[Op], indent:Bytes) {
   for op in ops {
     print(indent)
     match op {
-      .add(n) => say('(call $add (i32.const ' ++ n.text() ++ '))'),
+      .add(n) => say('(call $add (i32.const ' ++ n.text().bytes ++ '))'),
       // Moving left is moving right by the rest of the tape.
       .move(n) => {
         let by = (n % cells + cells) % cells
-        say('(call $move (i32.const ' ++ by.text() ++ '))')
+        say('(call $move (i32.const ' ++ by.text().bytes ++ '))')
       },
       .put => say('(call $put)'),
       .get => say('(call $get)'),
@@ -162,7 +162,7 @@ let main() {
   } else {
     match readFile(named[0]) {
       .ok(text) => text,
-      .err(why) => fail(named[0] ++ ': ' ++ why.text()),
+      .err(why) => fail(named[0] ++ ': ' ++ why.text().bytes),
     }
   }
   var reader = Reader(code)

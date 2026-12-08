@@ -154,8 +154,8 @@ recursive union Node {
 
 let describe(n:Node):Bytes {
   match n {
-    .leaf(value: v) => v.text(),
-    .call(name: f, args: a) => f ++ ' with ' ++ a.count.text(),
+    .leaf(value: v) => v.text().bytes,
+    .call(name: f, args: a) => f ++ ' with ' ++ a.count.text().bytes,
   }
 }
 
@@ -289,10 +289,10 @@ fields.
 union Shape { .circle(I64), .square(I64) }
 
 extend Shape:Printable {
-  let .text():Bytes {
+  let .text():String {
     match self {
-      .circle(r) => 'circle of ' ++ r.text(),
-      .square(s) => 'square of ' ++ s.text(),
+      .circle(r) => `circle of ${r}`,
+      .square(s) => `square of ${s}`,
     }
   }
 }

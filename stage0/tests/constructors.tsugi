@@ -15,7 +15,7 @@ typealias Spot = Point
 typealias Named<V> = Pair<Bytes, V>
 
 extend Point:Printable {
-  let .text():Bytes { '(' ++ .x.text() ++ ', ' ++ .y.text() ++ ')' }
+  let .text():String { String('(' ++ .x.text().bytes ++ ', ' ++ .y.text().bytes ++ ')') }
 }
 
 extend Point {
@@ -23,7 +23,7 @@ extend Point {
 }
 
 extend Pair<A:Printable, B:Printable>:Printable {
-  let .text():Bytes { .first.text() ++ '=' ++ .second.text() }
+  let .text():String { String(.first.text().bytes ++ '=' ++ .second.text().bytes) }
 }
 
 extend Stack<T> {
@@ -35,7 +35,7 @@ extend Stack<T> {
 }
 
 let log(n:I64):I64 {
-  say('worked out ' ++ n.text())
+  say('worked out ' ++ n.text().bytes)
   n
 }
 
@@ -54,9 +54,9 @@ let main() {
 
   // Fields left out take their defaults.
   let o = Options('plain')
-  say(o.name ++ ' ' ++ o.depth.text() ++ ' ' ++ o.tags.count.text())
+  say(o.name ++ ' ' ++ o.depth.text().bytes ++ ' ' ++ o.tags.count.text().bytes)
   let deep = Options(depth: 3, name: 'deep')
-  say(deep.name ++ ' ' ++ deep.depth.text())
+  say(deep.name ++ ' ' ++ deep.depth.text().bytes)
   let all = Options('all', 2, ['a', 'b'])
   say(all.tags)
 
@@ -88,9 +88,9 @@ let main() {
   ]
   for s in shapes {
     match s {
-      .box(w, h) => say('box ' ++ w.text() ++ ' by ' ++ h.text()),
+      .box(w, h) => say('box ' ++ w.text().bytes ++ ' by ' ++ h.text().bytes),
       .dot => say('dot'),
-      .line(n) => say('line ' ++ n.text()),
+      .line(n) => say('line ' ++ n.text().bytes),
     }
   }
 

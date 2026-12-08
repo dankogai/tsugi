@@ -37,7 +37,7 @@ let main() {
   say(big)
   let tiny:F32 = 1e-45
   say(tiny)
-  say(tiny.hex())
+  say(tiny.hex.bytes)
   let h:F32 = 0x1.8p1
   say(h)
   // Arithmetic, with the literal on either side.
@@ -59,7 +59,7 @@ let main() {
   say(0.1 != x)
   say(name(0.0))
   // The bits, as hex float text and as an integer.
-  say(x.hex())
+  say(x.hex.bytes)
   say(x.bits())
   say((-F32::zero).bits())
   say(F32::infinity.bits())
@@ -75,13 +75,13 @@ let main() {
   // Read from text, rounded once.
   say(F32('0.1') === x)
   say(F32('16777217'))
-  say(F32('0x1.000001p0').hex())
-  say(F32('0x1.0000011p0').hex())
+  say(F32('0x1.000001p0').hex.bytes)
+  say(F32('0x1.0000011p0').hex.bytes)
   say(F32('1e39'))
   say(F32('-1e39'))
-  say(F32('1e-46').hex())
-  say(F32('-1e-46').hex())
-  say(F32('3.4028235e38').hex())
+  say(F32('1e-46').hex.bytes)
+  say(F32('-1e-46').hex.bytes)
+  say(F32('3.4028235e38').hex.bytes)
   say(F32('3.4028236e38'))
   say(F32('nan'))
   say(F32('nonsense'))
@@ -113,7 +113,7 @@ let main() {
   say(F32::log10e)
   say(F32::sqrt2)
   say(F32::sqrt1_2)
-  say(Float32::pi.hex())
+  say(Float32::pi.hex.bytes)
   // Identical.
   say(F32::zero == -F32::zero)
   say(F32::zero === -F32::zero)

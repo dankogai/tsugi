@@ -7,7 +7,7 @@ trait Described {
 }
 
 extend Point:Described {
-  let .describe():Bytes { 'p ' ++ .x.text() ++ ',' ++ .y.text() }
+  let .describe():Bytes { 'p ' ++ .x.text().bytes ++ ',' ++ .y.text().bytes }
   let ::origin():Point { Point(0, 0) }
 }
 
@@ -29,7 +29,7 @@ var Point.twice:I64 {
 
 struct Box<T> { .value:T }
 let Box<T>.get():T { .value }
-let Box<T:Printable>.shown:Bytes { '[' ++ .value.text() ++ ']' }
+let Box<T:Printable>.shown:Bytes { '[' ++ .value.text().bytes ++ ']' }
 
 let twice(f:(I64):I64, x:I64):I64 { f(f(x)) }
 let fib(n:I64):I64 { if n < 2 { n } else { $(n - 1) + $(n - 2) } }

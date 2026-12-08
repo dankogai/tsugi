@@ -8,7 +8,7 @@ let find(xs:[I64], x:I64):I64? {
 
 let show(x:I64?):Bytes {
   match x {
-    .some(v) => 'found ' ++ v.text(),
+    .some(v) => 'found ' ++ v.text().bytes,
     nil => 'nothing',
   }
 }

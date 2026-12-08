@@ -4,8 +4,8 @@ union Shape { .dot, .box(I64, I64) }
 let describe(p:(I64, I64)):Bytes {
   match p {
     (0, 0) => 'origin',
-    (x, 0) => 'on x at ' ++ x.text(),
-    (0, y) => 'on y at ' ++ y.text(),
+    (x, 0) => 'on x at ' ++ x.text().bytes,
+    (0, y) => 'on y at ' ++ y.text().bytes,
     (_, _) => 'elsewhere',
   }
 }
@@ -38,12 +38,12 @@ let main() {
   say(area(('a', .box(2, 3))))
   let t = (1, (true, 'deep'))
   match t {
-    (n, (true, text)) => say(text ++ n.text()),
+    (n, (true, text)) => say(text ++ n.text().bytes),
     (_, _) => say('no'),
   }
   if let (a, b) = (10, 20) { say(a + b) }
   let maybe:(I64, Bytes)? = .some((7, 'seven'))
-  if let .some((n, name)) = maybe { say(name ++ '=' ++ n.text()) }
+  if let .some((n, name)) = maybe { say(name ++ '=' ++ n.text().bytes) }
   match maybe {
     .some((n, _)) => say(n),
     nil => say('none'),

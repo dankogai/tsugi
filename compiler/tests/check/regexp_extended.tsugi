@@ -17,7 +17,7 @@ let all(p:Bytes, sw:Bytes, s:Bytes) {
   if let re = rx(p, sw) {
     var found:[Bytes] = []
     for m in re.matchAll(s) {
-      var t = m.index.text() ++ ':' ++ m.text
+      var t = m.index.text().bytes ++ ':' ++ m.text
       var k = 1
       while k < m.captures.count {
         t = t ++ '|' ++ (m.captures[k] ?? '-')
@@ -25,7 +25,7 @@ let all(p:Bytes, sw:Bytes, s:Bytes) {
       }
       found.push(t)
     }
-    say(re.text() ++ ' ' ++ found.joined(separator: ' '))
+    say(utf8(re.text().bytes ++ ' ' ++ found.joined(separator: ' ')))
   }
 }
 
@@ -146,16 +146,19 @@ let main() {
 
   // More of a replacement: `$+`, `` $` ``, `$'`, `$_` and `$*MARK`.
   if let re = rx('(a)(b)?(?<n>c)?', '') {
-    say(re.replaceAll('xaby ac', with: '[$+|$`|$\'|$_]'))
+    say(utf8(re.replaceAll('xaby ac', with: '[$+|$`|$\'|$_]')))
   }
   if let re = rx('x(*MARK:m)|y', '') {
-    say(re.replaceAll('axbyc', with: '<$*MARK${*MARK}$*MAR>'))
+    say(utf8(re.replaceAll('axbyc', with: '<$*MARK${*MARK}$*MAR>')))
   }
   if let re = rx('(x)?y', '') {
-    say(re.replaceAll('ay', with: '<$+>'))
+    say(utf8(re.replaceAll('ay', with: '<$+>')))
   }
 
   all('(?(VERSION>=10.49)y|n)', '', 'yn')
   all('(?(VERSION=10.49)y|n)', '', 'yn')
   all('(?(VERSION>=10.50)y|n)', '', 'yn')
 }
+
+// `b` as text: its String if it is UTF-8, and else its escapes.
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String(b.escape()) }

@@ -24,24 +24,28 @@ let lines(text:Bytes):[Bytes] {
 let main() {
   let text = input()
   say(text.count)
+  // Bytes past ASCII are text once escaped.
   let ls = lines(text)
-  say(ls)
+  say(ls.map { $0.escape() })
   say(input().count)
 
   let a = args()
   say(a.count)
-  say(a)
+  say(a.map { $0.escape() })
 
   match readFile('input.in') {
     .ok(data) => say(data == text),
-    .err(why) => say('cannot read input.in: ' ++ why.text()),
+    .err(why) => say('cannot read input.in: ' ++ why.text().bytes),
   }
   match readFile('no/such/file') {
     .ok(_) => say('found it?'),
     .err(why) => say(why),
   }
   say(readFile('no/such/file') == .err(.notFound))
-  say(readFile('input.args'))
+  match readFile('input.args') {
+    .ok(data) => say(data.escape()),
+    .err(why) => say(why),
+  }
   say(readFile('input.args') == .ok('one\ntwo words\n\xe6\xac\xa1\n'))
   let nothing:I64? = nil
   say(nothing)

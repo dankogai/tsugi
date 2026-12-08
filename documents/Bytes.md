@@ -11,7 +11,7 @@ let main() {
   say(s.count)
   say(s[0])
   say(s.slice(1, 3))
-  say(s ++ ' ' ++ '\xe6\xac\xa1')
+  say((s ++ ' ' ++ '\xe6\xac\xa1').escape())
   say('\xe6\xac\xa1'.count)
   var letters = [Byte(72), Byte(105)]
   letters[1] = Byte(73)
@@ -28,7 +28,7 @@ let main() {
 5
 t
 su
-tsugi 次
+tsugi \xe6\xac\xa1
 3
 HI!
 123
@@ -99,7 +99,7 @@ TSUGI
 | `n.byte`   | `Byte`  | the byte whose number is `n`, a `UInt8`             |
 | `Byte(n)`  | `Byte`  | the same of any integer; traps unless 0 to 255      |
 | `I64(b)`   | `Int64` | the number as any integer type: `U8(b)`, `U32(b)`   |
-| `b.text()` | `Bytes` | the one byte, which is also what `say(b)` writes    |
+| `b.text()` | `String` | the one byte, which is also what `say(b)` writes; ASCII only |
 
 - A `Byte` is `Equatable`, `Comparable`, `Hashable` and `Printable`, so
   bytes can be compared, sorted, and be the keys of a map or the
@@ -107,7 +107,8 @@ TSUGI
 - There is no literal for one byte: `'a'[0]` is the byte of `a`, and
   `Byte(97)` the same.
 - Any byte can be held, not only those of ASCII: `'\xe6\xac\xa1'[0].u8` is 230.
-  Writing one that is not text writes that byte.
+  But only ASCII is text: `say(b)` of a byte past `~`, 0x7e, traps, as
+  it does for [Bytes](#text-and-other-types).
 
 ## Escapes
 
@@ -130,11 +131,17 @@ TSUGI
   Each line end in it is one byte, 10, and a `\` at the end of a line
   joins it to the next. One or two `'` in it are themselves.
 - `"..."` and `"""..."""` are a [`String`](String.md), not Bytes.
-  `String(bytes)` makes one of Bytes, and `s.bytes` gives the Bytes of
-  one.
+  `String::fromUTF8(bytes)` makes one of Bytes, and `s.bytes` gives the
+  Bytes of one.
+- `bs.escape()` writes Bytes as a literal would, with `\xNN` for a byte
+  that is not printable ASCII, and `bs.unescape()` reads that back, as a
+  `Bytes?` that is `nil` for an escape that is not one of these.
 
 ```tsugi
 let main() {
+  say('tab\t\xe6\xac\xa1\n'.escape())
+  say('tab\\t\\x41!'.unescape())
+  say('\\q'.unescape())
   say('it\'s "quoted"')
   say('\xe6\xac\xa1'.count)
   let poem = '''roses are red
@@ -148,6 +155,9 @@ to this''')
 ```
 
 ```text
+tab\t\xe6\xac\xa1\n
+some(tab	A!)
+nil
 it's "quoted"
 3
 roses are red
@@ -218,9 +228,9 @@ a, b, c
 ```tsugi
 let main() {
   let n = 42
-  say('n is ' ++ n.text())
-  say('pi is about ' ++ 3.14.text())
-  say('ready: ' ++ true.text())
+  say('n is ' ++ n.text().bytes)
+  say('pi is about ' ++ 3.14.text().bytes)
+  say('ready: ' ++ true.text().bytes)
   say(Int64::parse('42') ?? 0)
   say(F64('2.5e3'))
 }
@@ -234,9 +244,28 @@ ready: true
 2500
 ```
 
-Everything `Printable` has `x.text()`, which is what `say(x)` writes.
+Everything `Printable` has `x.text()`, a [`String`](String.md), which is
+what `say(x)` writes; `x.text().bytes` is its UTF-8, to join to Bytes.
 [`Int64::parse`](Integers.md) and [`F64(text)`](FloatingPoint.md) read
 numbers back.
+
+Bytes need not be UTF-8, so the text of Bytes is only for ASCII: `say`,
+`print`, `bs.text()` and `String(bs)` trap on a byte past `~`, 0x7e.
+Write such Bytes as `bs.escape()`, or make a String of their UTF-8 with
+`String::fromUTF8(bs)`.
+
+```tsugi
+let main() {
+  let word = 'caf\xc3\xa9'
+  say(word.escape())
+  say(String::fromUTF8(word) ?? "")
+}
+```
+
+```text
+caf\xc3\xa9
+café
+```
 
 ## Base64
 
@@ -368,3 +397,4 @@ true
 | --------------- | ------------------------------------------ |
 | `s[i]`          | `i` is negative or not less than `s.count` |
 | `s.slice(a, b)`, `s[a ..< b]` | not `0 <= a <= b <= s.count` |
+| `say(s)`, `s.text()`, `String(s)` | a byte of `s` is past `~`, 0x7e |

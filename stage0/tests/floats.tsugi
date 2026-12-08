@@ -67,24 +67,24 @@ let main() {
   say(0X1.P4)
   say(0x1.921fb54442d18p+1)
 
-  // .hex() shows the bits. The value always has its sign; so does the
+  // .hex.bytes shows the bits. The value always has its sign; so does the
   // exponent, except that a zero exponent is plain `p0`.
-  say(1.0.hex())
-  say((+1.0).hex())
-  say((1.0 / (-1.0 / 0.0)).hex())
+  say(1.0.hex.bytes)
+  say((+1.0).hex.bytes)
+  say((1.0 / (-1.0 / 0.0)).hex.bytes)
   say(+2 + +3)
-  say((-1.0).hex())
-  say(0.1.hex())
-  say(0.0.hex())
-  say((-0.0).hex())
-  say(0x1.921fb54442d18p+1.hex())
-  say(0x1.fffffffffffffp1023.hex())
-  say(0x0.0000000000001p-1022.hex())
-  say(0x1p-1074.hex())
+  say((-1.0).hex.bytes)
+  say(0.1.hex.bytes)
+  say(0.0.hex.bytes)
+  say((-0.0).hex.bytes)
+  say(0x1.921fb54442d18p+1.hex.bytes)
+  say(0x1.fffffffffffffp1023.hex.bytes)
+  say(0x0.0000000000001p-1022.hex.bytes)
+  say(0x1p-1074.hex.bytes)
   // More digits than fit are rounded to nearest, ties to even.
-  say(0x1.00000000000008p0.hex())
-  say(0x1.00000000000018p0.hex())
-  say(0x1.000000000000080001p0.hex())
+  say(0x1.00000000000008p0.hex.bytes)
+  say(0x1.00000000000018p0.hex.bytes)
+  say(0x1.000000000000080001p0.hex.bytes)
 
   // Hex integers.
   say(0xff + 0x10)
@@ -108,10 +108,10 @@ let main() {
   say(-1.0 / 0.0)
   say(0.0 / 0.0)
   say(-(0.0 / 0.0))
-  say((1.0 / 0.0).hex())
-  say((-1.0 / 0.0).hex())
-  say((0.0 / 0.0).hex())
-  say((-(0.0 / 0.0)).hex())
+  say((1.0 / 0.0).hex.bytes)
+  say((-1.0 / 0.0).hex.bytes)
+  say((0.0 / 0.0).hex.bytes)
+  say((-(0.0 / 0.0)).hex.bytes)
   say(isNan(0.0 / 0.0))
   say(0x1.fffffffffffffp1023 * 2.0)
 
@@ -139,8 +139,8 @@ let main() {
   say(F64('5.'))
   say(F64('1E3'))
   say(F64('9.9999999999999992e+22') == 1e23)
-  say(F64('4.9406564584124654e-324').hex())
-  say(F64('1.7976931348623157e+308').hex())
+  say(F64('4.9406564584124654e-324').hex.bytes)
+  say(F64('1.7976931348623157e+308').hex.bytes)
   // Rounded to nearest, however many digits there are; a tie goes to even.
   say(F64('9007199254740993'))
   say(F64('9007199254740993.0000000000000000000000000000000000001'))
@@ -149,7 +149,7 @@ let main() {
   say(F64('1e-400'))
 
   // Hex floats, with or without the signs and the exponent.
-  let text = 0.1.hex()
+  let text = 0.1.hex.bytes
   say(text.count)
   say(F64(text) == 0.1)
   say(F64('+0x1.8p+1'))
@@ -157,16 +157,16 @@ let main() {
   say(F64('-0x1p-3'))
   say(F64('0XA.8P0'))
   say(F64('0x.1'))
-  say(F64('0x1.00000000000018p0').hex())
+  say(F64('0x1.00000000000018p0').hex.bytes)
   say(F64('0x1p+1024'))
   say(F64('0x1p-1075'))
-  say(F64('0x1.8p-1075').hex())
-  say(F64((-0.0).hex()))
+  say(F64('0x1.8p-1075').hex.bytes)
+  say(F64((-0.0).hex.bytes))
 
   // Infinity and NaN, in any case.
   say(F64('inf'))
   say(F64('-Infinity'))
-  say(F64('+INF').hex())
+  say(F64('+INF').hex.bytes)
   say(F64('NaN'))
   say(F64('-nan(0x7ff)'))
 

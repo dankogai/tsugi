@@ -133,7 +133,7 @@ let hexToDecimal(digits:Bytes):Bytes {
   if digits.count <= 15 {
     var n = 0
     for d in digits { n = n * 16 + hexDigit(I64(d)) }
-    return n.text()
+    return n.text().bytes
   }
   // The number so far in decimal, lowest digit first.
   var out = [0]
@@ -340,7 +340,7 @@ extend Lexer {
       // a Float32 holds is also the Float32 nearest the decimal.
       let single = F32(value)
       let near = if F64(single) == value { single } else { F32(text) }
-      let both = value.bits().text() ++ ' ' ++ near.bits().text()
+      let both = value.bits().text().bytes ++ ' ' ++ near.bits().text().bytes
       .push(.floatLit, both, pos)
     } else if hex {
       .push(.intLit, hexToDecimal(unscored(.src.slice(start, j))), pos)

@@ -57,7 +57,7 @@ let firstOf<E, S:Seq<E>>(s:S):E? { s.iter().next() }
 
 say([1, 2, 3].mapped { $0 * 2 })
 say(['a', 'bb'].mapped { $0.count })
-say(Countdown(3).mapped { x in x.text() ++ '!' })
+say(Countdown(3).mapped { x in x.text().bytes ++ '!' })
 say([1, 2, 3].total(0) { $0 + $1 })
 say(sum([4, 5]))
 say(sum(Countdown(4)))

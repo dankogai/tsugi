@@ -14,7 +14,7 @@ let all(p:Bytes, sw:Bytes, s:Bytes) {
   if let re = rx(p, sw) {
     var found:[Bytes] = []
     for m in re.matchAll(s) {
-      var t = m.index.text() ++ ':' ++ m.text
+      var t = m.index.text().bytes ++ ':' ++ m.text
       var k = 1
       while k < m.captures.count {
         t = t ++ '|' ++ (m.captures[k] ?? '-')
@@ -22,7 +22,7 @@ let all(p:Bytes, sw:Bytes, s:Bytes) {
       }
       found.push(t)
     }
-    say(re.text() ++ ' ' ++ found.joined(separator: ' '))
+    say(utf8(re.text().bytes ++ ' ' ++ found.joined(separator: ' ')))
   }
 }
 
@@ -117,3 +117,6 @@ let main() {
   rx('(?&x)', '')
   rx('(?<=(?1))(a)', '')
 }
+
+// `b` as text: its String if it is UTF-8, and else its escapes.
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String(b.escape()) }

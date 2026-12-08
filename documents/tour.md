@@ -332,7 +332,7 @@ let main() {
   search: for r in 0 ..< rows.count {
     for c in 0 ..< rows[r].count {
       if rows[r][c] == 5 {
-        found = r.text() ++ ',' ++ c.text()
+        found = r.text().bytes ++ ',' ++ c.text().bytes
         break search
       }
     }
@@ -438,8 +438,8 @@ recursive union Node {
 
 let describe(n:Node):Bytes {
   match n {
-    .leaf(value: v) => v.text()
-    .call(name: f, args: a) => f ++ ' with ' ++ a.count.text()
+    .leaf(value: v) => v.text().bytes
+    .call(name: f, args: a) => f ++ ' with ' ++ a.count.text().bytes
   }
 }
 
@@ -673,7 +673,7 @@ let main() {
   say(both(.some(1), .some(2)))
   say(both(nil, .some(2)))
   for (name, n) in [('a', 1), ('b', 2)] {
-    say(name ++ '=' ++ n.text())
+    say(name ++ '=' ++ n.text().bytes)
   }
 }
 ```
@@ -994,7 +994,7 @@ in terms of them:
 | ------------ | --------------------------------- | ----------------------- |
 | `Equatable`  | `let .equals(b:Self):Bool`      | `==` and `!=`           |
 | `Comparable` | `let .less(b:Self):Bool`        | `<`, `>`, `<=` and `>=` |
-| `Printable`  | `let .text():Bytes`             | `say`, `print`          |
+| `Printable`  | `let .text():String`            | `say`, `print`          |
 
 Numbers, `Bool`, `Bytes` and arrays of them already implement all three.
 Implement them for a type of your own and the operators and `say` work on
@@ -1016,7 +1016,7 @@ extend Version:Comparable {
 }
 
 extend Version:Printable {
-  let .text():Bytes { .major.text() ++ '.' ++ .minor.text() }
+  let .text():String { `${.major}.${.minor}` }
 }
 
 let largest<T:Comparable>(xs:[T]):T {
@@ -1037,7 +1037,7 @@ let main() {
   say([old, new] == [old, new])
   say(largest([old, new]))
   say(largest(['fig', 'pear', 'apple']))
-  say('v' ++ new.text())
+  say('v' ++ new.text().bytes)
 }
 ```
 
@@ -1050,7 +1050,8 @@ pear
 v1.10
 ```
 
-`text` is also how a number becomes text: `(42).text()` is `'42'`. A type
+`text` is also how a number becomes text: `(42).text()` is `"42"`, a
+[String](String.md), and `(42).text(radix: 16)` is `"2a"`. A type
 can have only one function of a given name, so a trait of your own cannot
 ask `Int64` for another `text`.
 
@@ -1407,8 +1408,8 @@ let main() {
   var i = 0
   while i < names.count {
     match readFile(names[i]) {
-      .ok(text) => say(names[i] ++ ': ' ++ countLines(text).text()),
-      .err(why) => say(names[i] ++ ': ' ++ why.text()),
+      .ok(text) => say(names[i] ++ ': ' ++ countLines(text).text().bytes),
+      .err(why) => say(names[i] ++ ': ' ++ why.text().bytes),
     }
     i = i + 1
   }
@@ -1463,12 +1464,12 @@ let main() {
   let text = match readFile(names[0]) {
     .ok(t) => t,
     .err(why) => {
-      warn(names[0] ++ ': ' ++ why.text())
+      warn(names[0] ++ ': ' ++ why.text().bytes)
       exit(1)
     }
   }
   if let .err(why) = writeFile(names[1], text) {
-    warn(names[1] ++ ': ' ++ why.text())
+    warn(names[1] ++ ': ' ++ why.text().bytes)
     exit(1)
   }
 }

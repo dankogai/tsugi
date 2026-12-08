@@ -833,7 +833,7 @@ let main() {
   let prices = "tea $3, cake $12"
   say(/\$(\d+)/.replaceAllWith(prices, { m in
     let n = Int64::parse((m.captures[1] ?? "0").bytes) ?? 0
-    "$" ++ String((n * 2).text())
+    "$" ++ (n * 2).text()
   }))
   say(/\w+/.replaceWith("hello world", { m in "<" ++ m.text ++ ">" }))
 }

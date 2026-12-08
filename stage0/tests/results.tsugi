@@ -25,7 +25,7 @@ let sum(parts:[Bytes]):Result<I64, Bytes> {
 
 let describe(r:Result<I64, Bytes>):Bytes {
   match r {
-    .ok(n) => 'the number ' ++ n.text(),
+    .ok(n) => 'the number ' ++ n.text().bytes,
     .err(why) => 'nothing, because ' ++ why,
   }
 }
@@ -78,13 +78,13 @@ let main() {
 
   match joined(['a', 'b', '', 'd']) {
     .ok(text) => say(text),
-    .err(p) => say('line ' ++ p.line.text() ++ ' is ' ++ p.what),
+    .err(p) => say('line ' ++ p.line.text().bytes ++ ' is ' ++ p.what),
   }
   if let .ok(text) = joined(['a', 'b']) { say(text) }
 
   // In a lambda, it is the lambda that returns.
   let halve = { (n:I64):Result<I64, Bytes> in
-    if n % 2 != 0 { return .err(n.text() ++ ' is odd') }
+    if n % 2 != 0 { return .err(n.text().bytes ++ ' is odd') }
     .ok(n / 2)
   }
   let quarter = { (n:I64):Result<I64, Bytes> in halve(try halve(n)) }

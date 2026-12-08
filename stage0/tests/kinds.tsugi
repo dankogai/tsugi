@@ -29,7 +29,7 @@ let main() {
   say(s != .green)
   say(Signal.red < .yellow)
   say(Signal.green >= .yellow)
-  say([Signal.red, .green].text())
+  say([Signal.red, .green].text().bytes)
   say([Signal.red, .green] == [.red, .green])
   say(s.next().next())
   var wait:[Signal:I64] = [.red: 30, .green: 25]
@@ -41,5 +41,5 @@ let main() {
   }
   say(width(.box(Point { x: 1, y: 2 }, Point { x: 4, y: 6 })))
   // A parenthesized `match` is a value like any other.
-  say((match s { .red => 1, _ => 2 }).text() ++ '!')
+  say((match s { .red => 1, _ => 2 }).text().bytes ++ '!')
 }

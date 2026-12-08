@@ -22,7 +22,7 @@ let main() {
     Card { rank: 1, suit: 'd' },
   ]
   let byRank = cards.sorted(by: { a, b in a.rank < b.rank })
-  say(byRank.map { $0.rank.text() ++ $0.suit })
+  say(byRank.map { $0.rank.text().bytes ++ $0.suit })
 
   // In place.
   var ys = [5, 2, 8, 1]

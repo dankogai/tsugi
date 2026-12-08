@@ -1,2 +1,2 @@
-extend I64:Printable { let .text():Bytes { 'self' } }
+extend I64:Printable { let .text():String { String('self') } }
 let main() { }

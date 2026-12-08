@@ -5,11 +5,11 @@ let greet(name:Bytes, greeting:Bytes = 'hello', mark:Bytes = '!'):Bytes {
 }
 
 let box(width:I64, height:I64, depth:I64):Bytes {
-  width.text() ++ 'x' ++ height.text() ++ 'x' ++ depth.text()
+  width.text().bytes ++ 'x' ++ height.text().bytes ++ 'x' ++ depth.text().bytes
 }
 
 let pair<A:Printable, B:Printable>(first:A, second:B):Bytes {
-  first.text() ++ '/' ++ second.text()
+  first.text().bytes ++ '/' ++ second.text().bytes
 }
 
 let countdown(n:I64 = 3, each:(I64):Unit = { _ in }):I64 {
@@ -32,10 +32,10 @@ struct Tank { .level:I64 }
 
 extend Tank {
   let .fill(to:I64 = 100, slowly:Bool = false):Bytes {
-    .level.text() ++ '>' ++ to.text() ++ (if slowly { ' slowly' } else { '' })
+    .level.text().bytes ++ '>' ++ to.text().bytes ++ (if slowly { ' slowly' } else { '' })
   }
   let .fillBy(n:I64, twice:Bool = false):Bytes {
-    'by ' ++ (if twice { n * 2 } else { n }).text()
+    'by ' ++ (if twice { n * 2 } else { n }).text().bytes
   }
   let ::sized(width:I64, height:I64 = 1):Tank { Tank(width * height) }
 }

@@ -60,7 +60,7 @@ n <<= 4
 say(n)
 let wide:I32 = 1 << 31
 say(wide)
-let sum<T:Printable>(x:T):Bytes { x.text() ++ '!' }
+let sum<T:Printable>(x:T):Bytes { x.text().bytes ++ '!' }
 say(sum(a))
 say(sum(d))
 say([c, 5].map { $0 * 2 })

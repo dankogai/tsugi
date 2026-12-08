@@ -2,7 +2,7 @@
 struct Point { .x:I64, .y:I64 }
 
 extend Point:Printable {
-  let .text():Bytes { self.x.text() ++ ',' ++ self.y.text() }
+  let .text():String { String(self.x.text().bytes ++ ',' ++ self.y.text().bytes) }
 }
 
 // exit never returns, so it can stand where a value is expected.

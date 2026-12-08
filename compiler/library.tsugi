@@ -20,12 +20,17 @@ var mainFile = \'\'
 // `fail` does not return.
 var failHook:((Pos, Bytes):Unit)? = nil
 
+// `b` as text to write out: the String it is the UTF-8 of, or else the
+// String of its escapes. Source and file names are UTF-8 as a rule, but
+// nothing makes them so.
+let shown(b:Bytes):String { String::fromUTF8(b) ?? String(b.escape()) }
+
 // The compiler stops at the first error.
 let fail(pos:Pos, message:Bytes) {
   if let hook = failHook { hook(pos, message) }
   let file = if pos.file == \'\' { mainFile } else { pos.file }
-  warn(file ++ \':\' ++ pos.line.text() ++ \':\' ++ pos.col.text() ++
-    \': error: \' ++ message)
+  warn(shown(file ++ \':\' ++ pos.line.text().bytes ++ \':\' ++
+    pos.col.text().bytes ++ \': error: \' ++ message))
   exit(1)
 }
 
@@ -246,7 +251,7 @@ let isFn(t:Type):Bool {
 let intType(name:Bytes):Type? {
   if name == \'Int64\' || name == \'I64\' { return .some(.intTy) }
   for bits in [8, 16, 32, 64] {
-    let size = bits.text()
+    let size = bits.text().bytes
     if name == \'U\' ++ size || name == \'UInt\' ++ size {
       return .some(.sizedTy(bits: bits, signed: false))
     }
@@ -263,7 +268,7 @@ let isInteger(t:Type):Bool {
 }
 
 let sizedName(bits:I64, signed:Bool):Bytes {
-  (if signed { \'Int\' } else { \'UInt\' }) ++ bits.text()
+  (if signed { \'Int\' } else { \'UInt\' }) ++ bits.text().bytes
 }
 
 let showType(t:Type):Bytes {
@@ -1077,7 +1082,7 @@ let hexToDecimal(digits:Bytes):Bytes {
   if digits.count <= 15 {
     var n = 0
     for d in digits { n = n * 16 + hexDigit(I64(d)) }
-    return n.text()
+    return n.text().bytes
   }
   // The number so far in decimal, lowest digit first.
   var out = [0]
@@ -1284,7 +1289,7 @@ extend Lexer {
       // a Float32 holds is also the Float32 nearest the decimal.
       let single = F32(value)
       let near = if F64(single) == value { single } else { F32(text) }
-      let both = value.bits().text() ++ \' \' ++ near.bits().text()
+      let both = value.bits().text().bytes ++ \' \' ++ near.bits().text().bytes
       .push(.floatLit, both, pos)
     } else if hex {
       .push(.intLit, hexToDecimal(unscored(.src.slice(start, j))), pos)
@@ -1852,7 +1857,8 @@ let isTupleExpr(e:ast.Expr):Bool {
 
 let member(of:Bytes, n:I64, pos:ast.Pos):ast.Expr {
   let e = expression(pos, .varExpr(name: of))
-  expression(pos, .fieldExpr(e: e, name: \'_\' ++ n.text(), namePos: pos))
+  expression(pos, .fieldExpr(e: e, name: \'_\' ++ n.text().bytes, namePos: pos)\
+)
 }
 
 // What a tuple of `n` members, of which `labels` are named, must be.
@@ -1862,8 +1868,8 @@ let tupleShape(pos:ast.Pos, n:I64, labels:[Bytes]) {
   }
   if n < 2 { ast.fail(pos, \'a tuple has two or more members\') }
   if n > ast.maxTuple {
-    ast.fail(pos, \'a tuple has at most \' ++ ast.maxTuple.text() ++ \' members\
-\')
+    let most = ast.maxTuple.text().bytes
+    ast.fail(pos, \'a tuple has at most \' ++ most ++ \' members\')
   }
   for k in 0 ..< labels.count {
     for j in 0 ..< k {
@@ -2037,7 +2043,11 @@ extend Parser {
         .fieldExpr(e: value, name: \'text\', namePos: at),
       )
       let shown = expression(at, .callExpr(callee: text, args: []))
-      all = expression(at, .binaryExpr(op: \'++\', l: all, r: shown))
+      let utf8 = expression(
+        at,
+        .fieldExpr(e: shown, name: \'bytes\', namePos: at),
+      )
+      all = expression(at, .binaryExpr(op: \'++\', l: all, r: utf8))
       let rest = expression(piece.pos, .strExpr(value: piece.text))
       all = expression(piece.pos, .binaryExpr(op: \'++\', l: all, r: rest))
       if piece.kind == .tmplTail { break }
@@ -2242,7 +2252,7 @@ extend Parser {
       tupleShape(pos, args.count, labels)
       return .namedType(
         pos: pos,
-        name: \'Tuple\' ++ args.count.text(),
+        name: \'Tuple\' ++ args.count.text().bytes,
         args: args,
         std: true,
         labels: labels,
@@ -2326,8 +2336,8 @@ extend Parser {
         }
         let value = .expr()
         // The place keeps apart the functions of one name that types have.
-        let short = owner ++ \'%\' ++ p.pos.line.text() ++ \'.\' ++
-          p.pos.col.text() ++ \'%default.\' ++ p.text
+        let short = owner ++ \'%\' ++ p.pos.line.text().bytes ++ \'.\' ++
+          p.pos.col.text().bytes ++ \'%default.\' ++ p.text
         let full = ast.qualify(.modName, short)
         .program.fns.push(ast.fnDecl(
           name: full,
@@ -2591,7 +2601,7 @@ extend Parser {
       var implied:[ast.LambdaParam] = []
       for n in 0 ..< top + 1 {
         implied.push(ast.LambdaParam {
-          name: \'$\' ++ n.text(),
+          name: \'$\' ++ n.text().bytes,
           pos: pos,
           ann: nil,
         })
@@ -3107,7 +3117,7 @@ extend Parser {
       let c = ctors[n].name
       let pat = if c == \'nil\' { c } else { \'.\' ++ c }
       let comma = if n > 0 { \', \' } else { \'\' }
-      numbered ++= comma ++ pat ++ \' => \' ++ n.text()
+      numbered ++= comma ++ pat ++ \' => \' ++ n.text().bytes
       named ++= comma ++ pat ++ \' => \\\'\' ++ c ++ \'\\\'\'
     }
     let mine = \'(match self { \' ++ numbered ++ \' })\'
@@ -3118,8 +3128,8 @@ extend Parser {
       \'):Bool { \' ++ mine ++ \' < \' ++ theirs ++ \' } } \' ++
       \'extend \' ++ name ++ \':Hashable { let .hashValue:I64 { \' ++
       mine ++ \'.hashValue } } \' ++
-      \'extend \' ++ name ++ \':Printable { let .text():Bytes { \' ++
-      \'match self { \' ++ named ++ \' } } }\'
+      \'extend \' ++ name ++ \':Printable { let .text():String { \' ++
+      \'String(match self { \' ++ named ++ \' }) } }\'
     var made:[lexer.Tok] = []
     for t in lexer.lex(src, pos.file) {
       if t.kind != .eof {
@@ -3366,7 +3376,7 @@ extend Parser {
       }
       _ => {}
     }
-    let tmp = \'%t\' ++ .temps.text()
+    let tmp = \'%t\' ++ .temps.text().bytes
     .temps += 1
     let first = ast.StmtNode.letStmt(
       name: tmp,
@@ -3419,7 +3429,7 @@ extend Parser {
       .tuple(_, parts) => parts,
       _ => [],
     }
-    let tmp = \'%t\' ++ .temps.text()
+    let tmp = \'%t\' ++ .temps.text().bytes
     .temps += 1
     let first = ast.StmtNode.letStmt(
       name: tmp,
@@ -3775,7 +3785,7 @@ ext)) {
       if args.count == 1 && labels.count == 0 { return args[0] }
       tupleShape(pos, args.count, labels)
       return expression(pos, .ctorExpr(
-        name: \'Tuple\' ++ args.count.text(),
+        name: \'Tuple\' ++ args.count.text().bytes,
         mod: nil,
         args: args,
         labels: labels,
@@ -3975,7 +3985,7 @@ ext)) {
   // body begins by naming them.
   var .forTuple(pos:ast.Pos, label:Bytes?, mut:Bool):ast.Expr {
     let members = .names()
-    let name = \'%t\' ++ .temps.text()
+    let name = \'%t\' ++ .temps.text().bytes
     .temps += 1
     .kw(\'in\')
     let (iter, to, through) = ranged(.plain())
@@ -4224,7 +4234,7 @@ ext)) {
             \'expected `;` or a new line, found \' ++ describe(.tok()),
           )
         }
-        let short = \'%stmt\' ++ .statements.text()
+        let short = \'%stmt\' ++ .statements.text().bytes
         .statements += 1
         .program.globals.push(ast.globalDecl(
           name: short,
@@ -4753,13 +4763,13 @@ let keyText(key:I64, t:ast.Type):Bytes {
       if bits == 64 && !signed {
         // Moved back up by 2 to the 63rd.
         let n = key + (0 - intMost - 1)
-        if n >= 0 { return n.text() }
-        return (U64(n + intMost + 1) + U64(intMost) + 1).text()
+        if n >= 0 { return n.text().bytes }
+        return (U64(n + intMost + 1) + U64(intMost) + 1).text().bytes
       }
     }
     _ => {}
   }
-  key.text()
+  key.text().bytes
 }
 
 // Set while the literal after a `-` is looked at.
@@ -5035,8 +5045,8 @@ let traitArgs(
   if ref.args.count != t.params.count {
     ast.fail(
       ref.pos,
-      \'`\' ++ ref.name ++ \'` takes \' ++ t.params.count.text() ++
-        \' type argument(s), found \' ++ ref.args.count.text(),
+      \'`\' ++ ref.name ++ \'` takes \' ++ t.params.count.text().bytes ++
+        \' type argument(s), found \' ++ ref.args.count.text().bytes,
     )
   }
   var out:[ast.Type] = []
@@ -5201,7 +5211,7 @@ let resolveNamed(
         ast.fail(
           pos,
           \'`\' ++ name ++ \'` takes 0 type argument(s), found \' ++
-            args.count.text(),
+            args.count.text().bytes,
         )
       }
       return simple
@@ -5218,8 +5228,8 @@ let resolveNamed(
       if args.count != alias.params.count {
         ast.fail(
           pos,
-          \'`\' ++ shown ++ \'` takes \' ++ alias.params.count.text() ++
-            \' type argument(s), found \' ++ args.count.text(),
+          \'`\' ++ shown ++ \'` takes \' ++ alias.params.count.text().bytes ++
+            \' type argument(s), found \' ++ args.count.text().bytes,
         )
       }
       let given = resolveAll(info, mod, tparams, args)
@@ -5275,8 +5285,8 @@ let resolveNamed(
   if args.count != arity {
     ast.fail(
       pos,
-      \'`\' ++ shown ++ \'` takes \' ++ arity.text() ++
-        \' type argument(s), found \' ++ args.count.text(),
+      \'`\' ++ shown ++ \'` takes \' ++ arity.text().bytes ++
+        \' type argument(s), found \' ++ args.count.text().bytes,
     )
   }
   ty
@@ -6360,7 +6370,7 @@ extend Checker {
     .bound.push(Bound { ty: ty, pos: pos })
     let n = .used[name] ?? 0
     .used[name] = n + 1
-    let local = if n == 0 { name } else { name ++ \'.\' ++ n.text() }
+    let local = if n == 0 { name } else { name ++ \'.\' ++ n.text().bytes }
     let top = .scopes.count - 1
     .scopes[top].vars[name] = Binding {
       local: local,
@@ -6514,8 +6524,8 @@ extend Checker {
     if es.count != want.count {
       ast.fail(
         pos,
-        what ++ \' takes \' ++ (want.count - skip).text() ++
-          \' argument(s), found \' ++ (es.count - skip).text(),
+        what ++ \' takes \' ++ (want.count - skip).text().bytes ++
+          \' argument(s), found \' ++ (es.count - skip).text().bytes,
       )
     }
     for i in 0 ..< es.count {
@@ -6524,7 +6534,7 @@ extend Checker {
       } else if what.endsWith(\'=`\') {
         \'assigned value\'
       } else {
-        \'argument \' ++ (i + 1 - skip).text() ++ \' of \' ++ what
+        \'argument \' ++ (i + 1 - skip).text().bytes ++ \' of \' ++ what
       }
       let declared = vars.count > 0 && vars[i]
       var given = false
@@ -6962,7 +6972,7 @@ r\')
     var params:[ast.LambdaParam] = []
     var passed:[ast.Expr] = []
     for i in 0 ..< n {
-      let name = \'%a\' ++ i.text()
+      let name = \'%a\' ++ i.text().bytes
       params.push(ast.LambdaParam { name: name, pos: pos, ann: nil })
       passed.push(variable(pos, name))
     }
@@ -7400,7 +7410,7 @@ e) {
         // An empty map, given each entry: `{ var %v = mapNew(); mapSet(var
         // %v, k, v); ... %v }`.
         let pos = e.pos
-        let m = \'%v\' ++ .copies.text()
+        let m = \'%v\' ++ .copies.text().bytes
         .copies += 1
         let made = ast.expr(
           pos: pos,
@@ -7755,7 +7765,7 @@ e) {
     at:ast.Pos,
     unique:Bool = false,
   ):Bytes {
-    let name = \'%v\' ++ .copies.text()
+    let name = \'%v\' ++ .copies.text().bytes
     .copies += 1
     stmts.push(ast.stmt(
       pos: at,
@@ -7959,7 +7969,7 @@ e) {
     let t = ast.prune(.infer(var base))
     if let at = tupleMember(t, name) {
       // A member of a tuple by its name is the member at its place.
-      let place = \'_\' ++ at.text()
+      let place = \'_\' ++ at.text().bytes
       e.node = .fieldExpr(e: base, name: place, namePos: namePos)
       return .field(t, place, namePos)
     }
@@ -8224,9 +8234,8 @@ e) {
       if args.count != n + 1 {
         ast.fail(
           e.pos,
-          \'`\' ++ short ++ \'` takes \' ++ n.text() ++ \' argument(s), found \
-\' ++
-            (args.count - 1).text(),
+          \'`\' ++ short ++ \'` takes \' ++ n.text().bytes ++
+            \' argument(s), found \' ++ (args.count - 1).text().bytes,
         )
       }
       let t = ast.prune(.infer(var args[0]))
@@ -8285,9 +8294,12 @@ e) {
         if f.defaults[n] != \'\' && n < least { least = n }
       }
       var takes = \'`\' ++ shown ++ \'` takes \'
-      if least < params.count { takes ++= (least - skip).text() ++ \' to \' }
-      takes ++= (params.count - skip).text() ++ \' argument(s), found \' ++
-        (args.count - skip).text()
+      if least < params.count {
+        takes ++= (least - skip).text().bytes ++ \' to \'
+      }
+      takes ++= (params.count - skip).text().bytes ++ \' argument(s), found \' \
+++
+        (args.count - skip).text().bytes
       var byName = false
       for l in labels {
         if l != \'\' { byName = true }
@@ -8379,8 +8391,9 @@ e) {
         if args.count < own {
           ast.fail(
             e.pos,
-            \'`\' ++ shown ++ \'` takes \' ++ (own - skip).text() ++
-              \' or more argument(s), found \' ++ (args.count - skip).text(),
+            \'`\' ++ shown ++ \'` takes \' ++ (own - skip).text().bytes ++
+              \' or more argument(s), found \' ++
+              (args.count - skip).text().bytes,
           )
         }
         let rest = args.slice(own, args.count)
@@ -8470,7 +8483,7 @@ e) {
           if implicit {
             for n in written.count ..< ps.count {
               written.push(ast.LambdaParam {
-                name: \'$\' ++ n.text(),
+                name: \'$\' ++ n.text().bytes,
                 pos: e.pos,
                 ann: nil,
               })
@@ -8966,7 +8979,7 @@ e) {
       var fields:[ast.FieldInit] = []
       for n in 0 ..< given.count {
         fields.push(ast.FieldInit {
-          name: \'_\' ++ n.text(),
+          name: \'_\' ++ n.text().bytes,
           pos: given[n].pos,
           value: given[n],
         })
@@ -9082,8 +9095,8 @@ e) {
             }
             ast.fail(
               e.pos,
-              \'`\' ++ name ++ \'` has \' ++ count.text() ++
-                \' field(s), found \' ++ given.count.text(),
+              \'`\' ++ name ++ \'` has \' ++ count.text().bytes ++
+                \' field(s), found \' ++ given.count.text().bytes,
             )
           }
           var fields:[ast.FieldInit] = []
@@ -9152,8 +9165,8 @@ e) {
       if labels.count == 0 && given.count > c.names.count {
         ast.fail(
           e.pos,
-          \'`\' ++ shown ++ \'` has \' ++ c.names.count.text() ++
-            \' field(s), found \' ++ given.count.text(),
+          \'`\' ++ shown ++ \'` has \' ++ c.names.count.text().bytes ++
+            \' field(s), found \' ++ given.count.text().bytes,
         )
       }
       let labels = if labels.count == 0 {
@@ -9428,13 +9441,13 @@ e) {
           let t = .expr(var init, wanted, false)
           if arity > 0 {
             let want = ast.Type.adtTy(
-              name: \'core.Tuple\' ++ arity.text(),
+              name: \'core.Tuple\' ++ arity.text().bytes,
               args: freshAll(arity),
             )
             if !unify(t, want) {
               ast.fail(
                 init.pos,
-                \'expected a tuple of \' ++ arity.text() ++
+                \'expected a tuple of \' ++ arity.text().bytes ++
                   \' members, found \' ++ ast.showType(t),
               )
             }
@@ -9868,13 +9881,13 @@ e) {
       .tuplePat(var given) => {
         let args = freshAll(given.count)
         let want = ast.Type.adtTy(
-          name: \'core.Tuple\' ++ given.count.text(),
+          name: \'core.Tuple\' ++ given.count.text().bytes,
           args: args,
         )
         if !unify(ty, want) {
           ast.fail(
             p.pos,
-            \'a pattern of \' ++ given.count.text() ++
+            \'a pattern of \' ++ given.count.text().bytes ++
               \' members cannot match \' ++ ast.showType(ty),
           )
         }
@@ -9963,8 +9976,8 @@ e) {
         if args.count != c.fields.count {
           ast.fail(
             p.pos,
-            \'`\' ++ shown ++ \'` has \' ++ c.fields.count.text() ++
-              \' field(s), found \' ++ args.count.text(),
+            \'`\' ++ shown ++ \'` has \' ++ c.fields.count.text().bytes ++
+              \' field(s), found \' ++ args.count.text().bytes,
           )
         }
         p.node = .ctorPat(
@@ -10031,7 +10044,8 @@ e) {
             }
           }
           if !covered {
-            ast.fail(pos, \'`match` does not cover `\' ++ v.text() ++ \'`\')
+            ast.fail(pos, \'`match` does not cover `\' ++ v.text().bytes ++ \'`\
+\')
           }
         }
       }
@@ -10805,7 +10819,8 @@ let truncated(x:F64, toUnsigned:Bool):I64 {
   I64(x)
 }
 
-let notByte(n:I64):Bytes { \'a byte is from 0 to 255, not \' ++ n.text() }
+let notByte(n:I64):Bytes { \'a byte is from 0 to 255, not \' ++ n.text().bytes \
+}
 
 let fits(n:I64, t:ast.Type) {
   let range = intRange(t)
@@ -10999,7 +11014,7 @@ let placeOf(pos:ast.Pos):Bytes {
   if pos.line <= 0 { return \'\' }
   var place = \'\'
   if pos.file != \'eval\' && pos.file != \'\' { place = pos.file ++ \':\' }
-  place ++ pos.line.text() ++ \':\' ++ pos.col.text() ++ \': \'
+  place ++ pos.line.text().bytes ++ \':\' ++ pos.col.text().bytes ++ \': \'
 }
 
 extend Machine {
@@ -11335,8 +11350,9 @@ extend Machine {
       .worlds.push(World())
       cell^ = .int(handle)
     }
-    if handle >= .worlds.count { raise(\'there is no World \' ++ handle.text())\
- }
+    if handle >= .worlds.count {
+      raise(\'there is no World \' ++ handle.text().bytes)
+    }
     let source = String { _bytes: bytesOf(fieldsOf(args[1])[0]) }
     .give(imported(.worlds[handle].eval(source)))
   }
@@ -11952,7 +11968,7 @@ extend Machine {
     } else if d == \'array\' {
       let n = intOf(given[0])
       if n < 0 || n > 2147483647 {
-        raise(\'cannot make an array of \' ++ n.text())
+        raise(\'cannot make an array of \' ++ n.text().bytes)
       }
       .todo.push(Task.fill(given[1], 0, n))
     } else if d == \'bytes\' {
@@ -11998,7 +12014,7 @@ extend Machine {
     }
     if d == \'%exit\' {
       .exited = true
-      raise(\'exit(\' ++ intOf(a).text() ++ \')\')
+      raise(\'exit(\' ++ intOf(a).text().bytes ++ \')\')
     }
     if d == \'%floatBits\' { return .int(floatBits(floatOf(a))) }
     if d == \'%floatBits32\' { return .int(floatBits32(float32Of(a))) }
@@ -12958,7 +12974,8 @@ extend World {
     var n = 0
     for i in 0 ..< piece.globals.count {
       if piece.globals[i].stmt {
-        let name = \'%eval\' ++ s^.count.text() ++ \'.\' ++ n.text()
+        let name = \'%eval\' ++ s^.count.text().bytes ++ \'.\' ++ n.text().byte\
+s
         piece.globals[i].name = name
         piece.globals[i].short = name
         n += 1
@@ -13281,43 +13298,47 @@ let valueName(full:Bytes):Bytes {
 
 let valueTexts(xs:[Value]):Bytes {
   var shown:[Bytes] = []
-  for x in xs { shown.push(x.text()) }
+  for x in xs { shown.push(x.text().bytes) }
   shown.joined(separator: \', \')
 }
 
 // As `say` shows the value: `42`, `[1, 2]`, `some(1)`, `(1, 2)`, and a
 // struct as its name with its fields, `Point(1, 2)`.
 extend Value:Printable {
-  let .text():Bytes {
-    match self {
-      .int(n) => n.text(),
-      .float(x) => x.text(),
-      .float32(x) => x.text(),
-      .bool(b) => b.text(),
-      .bytes(b) => b,
-      .string(s) => s._bytes,
-      .unit => \'()\',
-      .array(xs) => \'[\' ++ valueTexts(xs) ++ \']\',
-      .map(keys, values) => {
-        if keys.count == 0 { return \'[:]\' }
-        var shown:[Bytes] = []
-        for i in 0 ..< keys.count {
-          shown.push(keys[i].text() ++ \': \' ++ values[i].text())
-        }
-        \'[\' ++ shown.joined(separator: \', \') ++ \']\'
+  let .text():String { String { _bytes: valueText(self) } }
+}
+
+// The UTF-8 of `v.text()`: Bytes past ASCII trap, as they do in `say`.
+let valueText(v:Value):Bytes {
+  match v {
+    .int(n) => n.text().bytes,
+    .float(x) => x.text().bytes,
+    .float32(x) => x.text().bytes,
+    .bool(b) => b.text().bytes,
+    .bytes(b) => b.text().bytes,
+    .string(s) => s._bytes,
+    .unit => \'()\',
+    .array(xs) => \'[\' ++ valueTexts(xs) ++ \']\',
+    .map(keys, values) => {
+      if keys.count == 0 { return \'[:]\' }
+      var shown:[Bytes] = []
+      for i in 0 ..< keys.count {
+        shown.push(keys[i].text().bytes ++ \': \' ++
+          values[i].text().bytes)
       }
-      .set(xs) => \'Set([\' ++ valueTexts(xs) ++ \'])\',
-      .record(of, fields) => {
-        let inside = \'(\' ++ valueTexts(fields) ++ \')\'
-        if of.startsWith(\'core.Tuple\') { return inside }
-        valueName(of) ++ inside
-      }
-      .choice(_, name, fields) => {
-        if fields.count == 0 { return valueName(name) }
-        valueName(name) ++ \'(\' ++ valueTexts(fields) ++ \')\'
-      }
-      .function(_) => \'<function>\',
+      \'[\' ++ shown.joined(separator: \', \') ++ \']\'
     }
+    .set(xs) => \'Set([\' ++ valueTexts(xs) ++ \'])\',
+    .record(of, fields) => {
+      let inside = \'(\' ++ valueTexts(fields) ++ \')\'
+      if of.startsWith(\'core.Tuple\') { return inside }
+      valueName(of) ++ inside
+    }
+    .choice(_, name, fields) => {
+      if fields.count == 0 { return valueName(name) }
+      valueName(name) ++ \'(\' ++ valueTexts(fields) ++ \')\'
+    }
+    .function(_) => \'<function>\',
   }
 }
 

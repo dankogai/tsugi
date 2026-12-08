@@ -1166,8 +1166,9 @@ export function parse(
       "):Bool { " + order("self") + " < " + order("b") + " } } " +
       "extend " + name + ":Hashable { let .hashValue:I64 { " +
       order("self") + ".hashValue } } " +
-      "extend " + name + ":Printable { let .text():Bytes { match self { " +
-      names.map((c) => pat(c) + " => '" + c + "'").join(", ") + " } } }";
+      "extend " + name + ":Printable { let .text():String { String(match " +
+      "self { " + names.map((c) => pat(c) + " => '" + c + "'").join(", ") +
+      " }) } }";
     const made = lex(src).slice(0, -1).map((t): Tok => ({ ...t, pos }));
     toks.splice(i, 0, ...made);
   }

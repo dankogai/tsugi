@@ -3,7 +3,7 @@
 
 let main() {
   // "cafe\u{301} 次!": the fourth character is two code points.
-  let s = String('cafe\xcc\x81 \xe6\xac\xa1!')
+  let s = utf8('cafe\xcc\x81 \xe6\xac\xa1!')
   say(s.count)
   say(s[0])
   say(s[3])
@@ -30,12 +30,15 @@ let main() {
   say(s[0...0] ++ s[5...5])
 
   // Every place, by number.
-  for i in 0..<s.count { print('[' ++ s[i].text() ++ ']') }
+  for i in 0..<s.count { print(String('[') ++ s[i].text() ++ String(']')) }
   say('')
 
   // Flags are one character each, of two code points.
-  let flags = String('\xf0\x9f\x87\xaf\xf0\x9f\x87\xb5\xf0\x9f\x87\xba\xf0\x9f\x87\xb8')
+  let flags = utf8('\xf0\x9f\x87\xaf\xf0\x9f\x87\xb5\xf0\x9f\x87\xba\xf0\x9f\x87\xb8')
   say(flags.count)
   say(flags[1].codepoints)
   say(flags[1...1].bytes.count)
 }
+
+// The String of `b`, which is UTF-8.
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }

@@ -4,7 +4,7 @@ let log(message:Bytes):Unit { say('log: ' ++ message) }
 
 let store(n:I64):Result<Unit, Bytes> {
   if n < 0 { return .err('negative') }
-  say('stored ' ++ n.text())
+  say('stored ' ++ n.text().bytes)
   .ok(())
 }
 

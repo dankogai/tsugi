@@ -1,0 +1,26 @@
+// `text()` is a String: it compares with String literals, joins them with
+// `++`, and is what a template takes of each value.
+union Shape { .circle(I64), .square(I64) }
+
+extend Shape:Printable {
+  let .text():String {
+    match self {
+      .circle(r) => `circle of ${r}`,
+      .square(s) => "square of " ++ s.text(),
+    }
+  }
+}
+
+let main() {
+  say(42.hex == "+0x2a")
+  say(42.195.hex == "+0x1.518f5c28f5c29p+5")
+  say(`${255.text(radix: 16)} ${(-8).oct} ${U8(5).bin}`)
+  say(Shape.circle(2))
+  say([Shape.square(3).toString(), "次"])
+  say("café".text() == "café")
+  // Bytes past ASCII become text once escaped, or read as UTF-8.
+  let b = "café".bytes
+  say(b.escape())
+  say(String::fromUTF8(b) ?? "")
+  say(b.escape().unescape() == .some(b))
+}

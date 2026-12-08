@@ -16,7 +16,7 @@ let main() {
   say(F64::zero !== -F64::zero)
   say(F64::zero === 0.0)
   say(-F64::zero === -0.0)
-  say((-F64::zero).hex())
+  say((-F64::zero).hex.bytes)
   // nan is identical to itself and equal to nothing.
   say(F64::nan == F64::nan)
   say(F64::nan === F64::nan)

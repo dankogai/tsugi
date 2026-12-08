@@ -1,1 +1,1 @@
-err_fn_uncalled.tsugi:1:27: error: `():Bytes` does not implement `Printable`
+err_fn_uncalled.tsugi:1:27: error: `(Float64):Float64` does not implement `Printable`

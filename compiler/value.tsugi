@@ -35,43 +35,47 @@ let valueName(full:Bytes):Bytes {
 
 let valueTexts(xs:[Value]):Bytes {
   var shown:[Bytes] = []
-  for x in xs { shown.push(x.text()) }
+  for x in xs { shown.push(x.text().bytes) }
   shown.joined(separator: ', ')
 }
 
 // As `say` shows the value: `42`, `[1, 2]`, `some(1)`, `(1, 2)`, and a
 // struct as its name with its fields, `Point(1, 2)`.
 extend Value:Printable {
-  let .text():Bytes {
-    match self {
-      .int(n) => n.text(),
-      .float(x) => x.text(),
-      .float32(x) => x.text(),
-      .bool(b) => b.text(),
-      .bytes(b) => b,
-      .string(s) => s._bytes,
-      .unit => '()',
-      .array(xs) => '[' ++ valueTexts(xs) ++ ']',
-      .map(keys, values) => {
-        if keys.count == 0 { return '[:]' }
-        var shown:[Bytes] = []
-        for i in 0 ..< keys.count {
-          shown.push(keys[i].text() ++ ': ' ++ values[i].text())
-        }
-        '[' ++ shown.joined(separator: ', ') ++ ']'
+  let .text():String { String { _bytes: valueText(self) } }
+}
+
+// The UTF-8 of `v.text()`: Bytes past ASCII trap, as they do in `say`.
+let valueText(v:Value):Bytes {
+  match v {
+    .int(n) => n.text().bytes,
+    .float(x) => x.text().bytes,
+    .float32(x) => x.text().bytes,
+    .bool(b) => b.text().bytes,
+    .bytes(b) => b.text().bytes,
+    .string(s) => s._bytes,
+    .unit => '()',
+    .array(xs) => '[' ++ valueTexts(xs) ++ ']',
+    .map(keys, values) => {
+      if keys.count == 0 { return '[:]' }
+      var shown:[Bytes] = []
+      for i in 0 ..< keys.count {
+        shown.push(keys[i].text().bytes ++ ': ' ++
+          values[i].text().bytes)
       }
-      .set(xs) => 'Set([' ++ valueTexts(xs) ++ '])',
-      .record(of, fields) => {
-        let inside = '(' ++ valueTexts(fields) ++ ')'
-        if of.startsWith('core.Tuple') { return inside }
-        valueName(of) ++ inside
-      }
-      .choice(_, name, fields) => {
-        if fields.count == 0 { return valueName(name) }
-        valueName(name) ++ '(' ++ valueTexts(fields) ++ ')'
-      }
-      .function(_) => '<function>',
+      '[' ++ shown.joined(separator: ', ') ++ ']'
     }
+    .set(xs) => 'Set([' ++ valueTexts(xs) ++ '])',
+    .record(of, fields) => {
+      let inside = '(' ++ valueTexts(fields) ++ ')'
+      if of.startsWith('core.Tuple') { return inside }
+      valueName(of) ++ inside
+    }
+    .choice(_, name, fields) => {
+      if fields.count == 0 { return valueName(name) }
+      valueName(name) ++ '(' ++ valueTexts(fields) ++ ')'
+    }
+    .function(_) => '<function>',
   }
 }
 

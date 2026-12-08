@@ -38,7 +38,7 @@ extend Point:Named {
 
 extend I64:Named {
   let .title:Bytes = 'integer'
-  let .shout():Bytes { .title ++ ' ' ++ .text() }
+  let .shout():Bytes { .title ++ ' ' ++ .text().bytes }
 }
 
 extend Array<T:Named>:Named {

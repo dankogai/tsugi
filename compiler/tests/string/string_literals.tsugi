@@ -5,7 +5,7 @@
 struct Point { .x:I64, .y:I64 }
 
 extend Point:Printable {
-  let .text():Bytes { '(' ++ .x.text() ++ ', ' ++ .y.text() ++ ')' }
+  let .text():String { String('(' ++ .x.text().bytes ++ ', ' ++ .y.text().bytes ++ ')') }
 }
 
 let greet(name:String, greeting:String = "こんにちは"):String {

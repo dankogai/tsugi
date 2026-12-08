@@ -32,7 +32,7 @@ let main() {
   // The same literal compiled once, however often it runs.
   var count = 0
   for i in 0 ..< 1000 {
-    if /7/.test(i.text()) { count += 1 }
+    if /7/.test(i.text().bytes) { count += 1 }
   }
   say(count)
 }

@@ -23,7 +23,7 @@ let map<A, B>(xs:[A], f:(A):B):[B] {
   array(xs.count, { i in f(xs[i]) })
 }
 
-let label<T:Printable>(x:T):():Bytes { x.text }
+let label<T:Printable>(x:T):():String { x.text }
 
 var calls = 0
 let made():Counter {
@@ -72,11 +72,11 @@ let main() {
   // `Type::name` is the function that takes the value as its first argument.
   say(map([c, Counter { n: 7 }], Counter::get))
   say(map(['  x ', 'y  '], Bytes::trim))
-  say(map([1.5, 0.25], F64::hex))
+  say(map([1.5, 0.25], F64::roundEven))
   say(label(12)() ++ label('!')())
 
   let x = 1.5
-  let h = x.hex
+  let h = x.roundEven
   say(h())
-  say(x.hex())
+  say(x.hex)
 }

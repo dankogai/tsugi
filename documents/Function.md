@@ -427,7 +427,7 @@ let ticket():I64 {
   served
 }
 
-let queue(number:I64 = ticket()):Bytes { 'number ' ++ number.text() }
+let queue(number:I64 = ticket()):Bytes { 'number ' ++ number.text().bytes }
 
 let Bytes.wrap(left:Bytes = '(', right:Bytes = ')'):Bytes {
   left ++ self ++ right
@@ -481,7 +481,7 @@ come in any order, and the ones not given take their defaults.
 
 ```tsugi
 let box(width:I64, height:I64, depth:I64 = 1):Bytes {
-  width.text() ++ 'x' ++ height.text() ++ 'x' ++ depth.text()
+  width.text().bytes ++ 'x' ++ height.text().bytes ++ 'x' ++ depth.text().bytes
 }
 
 let greet(name:Bytes, greeting:Bytes = 'hello', mark:Bytes = '!'):Bytes {

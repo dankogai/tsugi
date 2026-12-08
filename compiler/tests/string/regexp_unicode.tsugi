@@ -38,12 +38,16 @@ let main() {
   say(/\xc3/b.test("é"))
   say(/\xc3/.test("é"))
   // Bytes in Unicode mode are read as UTF-8.
-  if let m = /\X\X/.exec('ne\xcc\x81e') { say(m.text) }
+  if let m = /\X\X/.exec('ne\xcc\x81e') {
+    say(String::fromUTF8(m.text) ?? "")
+  }
   // Case is folded for every letter.
   all(/CAFÉ/i, "café CAFÉ Café")
   // A RegExp made at run time, of a String or of Bytes.
   let word = "caf"
   if let .ok(re) = RegExp(word ++ "é|ok", 'i') { all(re, s) }
   if let .ok(re) = RegExp('n.e', "") { all(re, s) }
-  if let .err(why) = RegExp("[ü-a]") { say(why) }
+  if let .err(why) = RegExp("[ü-a]") {
+    say(String::fromUTF8(why) ?? "")
+  }
 }

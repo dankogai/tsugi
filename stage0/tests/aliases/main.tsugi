@@ -56,7 +56,7 @@ extend Hue {
 }
 
 extend Duo<A:Printable, B:Printable>:Printable {
-  let .text():Bytes { .first.text() ++ '=' ++ .second.text() }
+  let .text():String { String(.first.text().bytes ++ '=' ++ .second.text().bytes) }
 }
 
 let halves(n:Count):Try<Count> {

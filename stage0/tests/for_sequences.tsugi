@@ -1,7 +1,7 @@
 say([0,1,2,3].reduce(0){ a,v in a + v })
 let m = ['a': 1, 'b': 2]
-for e in m { say(e.key ++ '=' ++ e.value.text()) }
-for (k, v) in m { say(k ++ ':' ++ v.text()) }
+for e in m { say(e.key ++ '=' ++ e.value.text().bytes) }
+for (k, v) in m { say(k ++ ':' ++ v.text().bytes) }
 let s = Set([3, 1, 2])
 for x in s { if x == 1 { continue }; say(x) }
 outer: for x in s {

@@ -92,7 +92,7 @@ let main() {
   } else {
     match readFile(named[0]) {
       .ok(text) => text,
-      .err(why) => fail(named[0] ++ ': ' ++ why.text()),
+      .err(why) => fail(named[0] ++ ': ' ++ why.text().bytes),
     }
   }
   match partners(code) {

@@ -16,7 +16,7 @@ let all(p:Bytes, sw:Bytes, s:Bytes) {
   if let re = rx(p, sw) {
     var found:[Bytes] = []
     for m in re.matchAll(s) {
-      var t = m.index.text() ++ ':' ++ m.text
+      var t = m.index.text().bytes ++ ':' ++ m.text
       var k = 1
       while k < m.captures.count {
         t = t ++ '|' ++ (m.captures[k] ?? '-')
@@ -27,7 +27,7 @@ let all(p:Bytes, sw:Bytes, s:Bytes) {
       }
       found.push(t)
     }
-    say(re.text() ++ ' ' ++ found.joined(separator: ' '))
+    say(re.text().bytes ++ ' ' ++ found.joined(separator: ' '))
   }
 }
 
@@ -38,7 +38,7 @@ let which(p:Bytes, s:Bytes) {
     for c in /./s.matchAll(s) {
       out.push(if re.test(c.text) { '1' } else { '0' })
     }
-    say(re.text() ++ ' ' ++ out.joined(separator: ''))
+    say(re.text().bytes ++ ' ' ++ out.joined(separator: ''))
   }
 }
 
@@ -72,8 +72,8 @@ let main() {
   if let re = rx('a(?C1)b+(?C\'one\')c|a(?C2)', '') {
     let with = re.callout({ c in
       seen.push(
-        c.number.text() ++ c.text ++ '@' ++ c.index.text() ++ '/' ++
-          c.start.text(),
+        c.number.text().bytes ++ c.text ++ '@' ++ c.index.text().bytes ++ '/' ++
+          c.start.text().bytes,
       )
       0
     })
@@ -128,7 +128,7 @@ let main() {
   if let re = rx('(?C1)', '') {
     let a = re.callout({ c in 1 })
     say(a == re)
-    say(a.text())
+    say(a.text().bytes)
   }
   rx('(?C256)', '')
   rx('(?C1', '')

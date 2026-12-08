@@ -195,13 +195,14 @@ after a label, a key or the name of a loop: `Point(x: 1)`, `['a': 1]`,
 ## A name is the function, parentheses call it
 
 `f` is a function and `f()` is what it returns, for every function there
-is: `print`, `Int64::parse`, `counter.bump`. A float's hex text takes work to
-make, so it is `x.hex()`.
+is: `print`, `Int64::parse`, `counter.bump`. A number's text takes work
+to make, so it is `n.text(radix: 16)`.
 
 What a value simply has is a property, read without parentheses. How many
 items a `Bytes`, an array or a map holds is `x.count`: the number is kept,
 not counted. A property that runs code, `let Point.norm:I64 { ... }`, is
-read the same way.
+read the same way, and so is a fixed way of looking at a value:
+`n.hex` is short for `n.text(radix: 16, sign: true, prefix: true)`.
 
 - A reader can tell work from a stored value at a glance: `p.x` reads a
   field, `p.norm()` runs code.
@@ -353,7 +354,7 @@ A float can be written as text and read back without changing, in either of
 two forms:
 
 - `print` writes C's `%.17g`: decimal, and long enough to be lossless.
-- `.hex()` writes a hex float, which is the bits themselves.
+- `.hex` writes a hex float, which is the bits themselves.
 
 `F64(text)` reads both, as flexibly as C's `strtod`, and always produces the
 nearest float. Correct rounding is not optional here: a language that cannot

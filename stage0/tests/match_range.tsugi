@@ -52,7 +52,7 @@ let pair(p:(I64, I64)):Bytes {
 let some(o:I64?):Bytes {
   match o {
     .some(1...3) => 'few'
-    .some(n) => n.text()
+    .some(n) => n.text().bytes
     nil => 'nothing'
   }
 }

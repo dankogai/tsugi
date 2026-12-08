@@ -10,7 +10,7 @@ extend Point:Hashable {
 }
 
 extend Point:Printable {
-  let .text():Bytes { '(' ++ self.x.text() ++ ', ' ++ self.y.text() ++ ')' }
+  let .text():String { String('(' ++ self.x.text().bytes ++ ', ' ++ self.y.text().bytes ++ ')') }
 }
 
 let count<T:Hashable + Equatable>(xs:[T]):[T:I64] {

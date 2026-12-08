@@ -13,7 +13,7 @@ let main() {
   say(ages['bob'])
   say(ages['dee'])
   say(ages['dee'] ?? 0)
-  if let age = ages['cy'] { say('cy is ' ++ age.text()) }
+  if let age = ages['cy'] { say('cy is ' ++ age.text().bytes) }
   say(ages.has('ada'))
   say(ages.remove('bob'))
   say(ages.remove('bob'))
@@ -71,7 +71,7 @@ take apart.
 let main() {
   let stock = ['apples': 3, 'pears': 0, 'plums': 12]
   for (name, n) in stock {
-    if n > 0 { say(name ++ ': ' ++ n.text()) }
+    if n > 0 { say(name ++ ': ' ++ n.text().bytes) }
   }
   for each in stock { say(each.key) }
   var total = 0
@@ -101,7 +101,7 @@ tuple `(key:K, value:V)`, so it has `map`, `filter`, `reduce` and
 ```tsugi
 let main() {
   let stock = ['apples': 3, 'pears': 0, 'plums': 12]
-  say(stock.map { $0.key ++ ': ' ++ $0.value.text() })
+  say(stock.map { $0.key ++ ': ' ++ $0.value.text().bytes })
   say(stock.filter { $0.value > 0 }.map { $0.key })
   say(stock.reduce(0) { sum, each in sum + each.value })
 }

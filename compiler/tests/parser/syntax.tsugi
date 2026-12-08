@@ -25,7 +25,7 @@ trait Shown {
 }
 
 extend Pair<A:Shown, B>:Shown {
-  let .text():Bytes { .first.text() ++ .second.text() }
+  let .text():String { String(.first.text().bytes ++ .second.text().bytes) }
 }
 
 extend shapes.Area<T> {
@@ -55,10 +55,10 @@ let operators(a:I64, b:I64, xs:[I64], o:I64?):Bool {
   let c = a + b * -a % 3 - (a / b)
   let d = !(a < b) && a != b || a >= b
   let e = o ?? xs.pop() ?? 0
-  let f = 'a\n' ++ '\x00b' ++ 1.text()
+  let f = 'a\n' ++ '\x00b' ++ 1.text().bytes
   let g = +a
     - b
-  let h = (if d { a } else { b }).text().count
+  let h = (if d { a } else { b }).text().bytes.count
   let k = xs[a + 1][0].field.call(a, b,)(c)
   let m = [1: 'one', 2: 'two',]
   let n:[Bytes:I64] = [:]
@@ -79,7 +79,7 @@ let statements(p:shapes.Point, xs:[I64]) {
   p.y /= i; i %= 2
   shapes.Point::origin = p
   Counter::n = 1
-  if let x = xs.pop() { say(x.text()) }
+  if let x = xs.pop() { say(x.text().bytes) }
   if let .some(1) = xs.pop() { i = 1 } else if i > 0 { i = 2 } else { i = 3 }
   outer: while true {
     inner: for x in xs {

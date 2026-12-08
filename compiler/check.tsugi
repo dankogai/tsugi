@@ -442,13 +442,13 @@ let keyText(key:I64, t:ast.Type):Bytes {
       if bits == 64 && !signed {
         // Moved back up by 2 to the 63rd.
         let n = key + (0 - intMost - 1)
-        if n >= 0 { return n.text() }
-        return (U64(n + intMost + 1) + U64(intMost) + 1).text()
+        if n >= 0 { return n.text().bytes }
+        return (U64(n + intMost + 1) + U64(intMost) + 1).text().bytes
       }
     }
     _ => {}
   }
-  key.text()
+  key.text().bytes
 }
 
 // Set while the literal after a `-` is looked at.
@@ -719,8 +719,8 @@ let traitArgs(
   if ref.args.count != t.params.count {
     ast.fail(
       ref.pos,
-      '`' ++ ref.name ++ '` takes ' ++ t.params.count.text() ++
-        ' type argument(s), found ' ++ ref.args.count.text(),
+      '`' ++ ref.name ++ '` takes ' ++ t.params.count.text().bytes ++
+        ' type argument(s), found ' ++ ref.args.count.text().bytes,
     )
   }
   var out:[ast.Type] = []
@@ -885,7 +885,7 @@ let resolveNamed(
         ast.fail(
           pos,
           '`' ++ name ++ '` takes 0 type argument(s), found ' ++
-            args.count.text(),
+            args.count.text().bytes,
         )
       }
       return simple
@@ -902,8 +902,8 @@ let resolveNamed(
       if args.count != alias.params.count {
         ast.fail(
           pos,
-          '`' ++ shown ++ '` takes ' ++ alias.params.count.text() ++
-            ' type argument(s), found ' ++ args.count.text(),
+          '`' ++ shown ++ '` takes ' ++ alias.params.count.text().bytes ++
+            ' type argument(s), found ' ++ args.count.text().bytes,
         )
       }
       let given = resolveAll(info, mod, tparams, args)
@@ -959,8 +959,8 @@ let resolveNamed(
   if args.count != arity {
     ast.fail(
       pos,
-      '`' ++ shown ++ '` takes ' ++ arity.text() ++
-        ' type argument(s), found ' ++ args.count.text(),
+      '`' ++ shown ++ '` takes ' ++ arity.text().bytes ++
+        ' type argument(s), found ' ++ args.count.text().bytes,
     )
   }
   ty
@@ -2030,7 +2030,7 @@ extend Checker {
     .bound.push(Bound { ty: ty, pos: pos })
     let n = .used[name] ?? 0
     .used[name] = n + 1
-    let local = if n == 0 { name } else { name ++ '.' ++ n.text() }
+    let local = if n == 0 { name } else { name ++ '.' ++ n.text().bytes }
     let top = .scopes.count - 1
     .scopes[top].vars[name] = Binding {
       local: local,
@@ -2183,8 +2183,8 @@ extend Checker {
     if es.count != want.count {
       ast.fail(
         pos,
-        what ++ ' takes ' ++ (want.count - skip).text() ++
-          ' argument(s), found ' ++ (es.count - skip).text(),
+        what ++ ' takes ' ++ (want.count - skip).text().bytes ++
+          ' argument(s), found ' ++ (es.count - skip).text().bytes,
       )
     }
     for i in 0 ..< es.count {
@@ -2193,7 +2193,7 @@ extend Checker {
       } else if what.endsWith('=`') {
         'assigned value'
       } else {
-        'argument ' ++ (i + 1 - skip).text() ++ ' of ' ++ what
+        'argument ' ++ (i + 1 - skip).text().bytes ++ ' of ' ++ what
       }
       let declared = vars.count > 0 && vars[i]
       var given = false
@@ -2628,7 +2628,7 @@ extend Checker {
     var params:[ast.LambdaParam] = []
     var passed:[ast.Expr] = []
     for i in 0 ..< n {
-      let name = '%a' ++ i.text()
+      let name = '%a' ++ i.text().bytes
       params.push(ast.LambdaParam { name: name, pos: pos, ann: nil })
       passed.push(variable(pos, name))
     }
@@ -3063,7 +3063,7 @@ extend Checker {
         // An empty map, given each entry: `{ var %v = mapNew(); mapSet(var
         // %v, k, v); ... %v }`.
         let pos = e.pos
-        let m = '%v' ++ .copies.text()
+        let m = '%v' ++ .copies.text().bytes
         .copies += 1
         let made = ast.expr(
           pos: pos,
@@ -3416,7 +3416,7 @@ extend Checker {
     at:ast.Pos,
     unique:Bool = false,
   ):Bytes {
-    let name = '%v' ++ .copies.text()
+    let name = '%v' ++ .copies.text().bytes
     .copies += 1
     stmts.push(ast.stmt(
       pos: at,
@@ -3620,7 +3620,7 @@ extend Checker {
     let t = ast.prune(.infer(var base))
     if let at = tupleMember(t, name) {
       // A member of a tuple by its name is the member at its place.
-      let place = '_' ++ at.text()
+      let place = '_' ++ at.text().bytes
       e.node = .fieldExpr(e: base, name: place, namePos: namePos)
       return .field(t, place, namePos)
     }
@@ -3884,8 +3884,8 @@ extend Checker {
       if args.count != n + 1 {
         ast.fail(
           e.pos,
-          '`' ++ short ++ '` takes ' ++ n.text() ++ ' argument(s), found ' ++
-            (args.count - 1).text(),
+          '`' ++ short ++ '` takes ' ++ n.text().bytes ++
+            ' argument(s), found ' ++ (args.count - 1).text().bytes,
         )
       }
       let t = ast.prune(.infer(var args[0]))
@@ -3944,9 +3944,11 @@ extend Checker {
         if f.defaults[n] != '' && n < least { least = n }
       }
       var takes = '`' ++ shown ++ '` takes '
-      if least < params.count { takes ++= (least - skip).text() ++ ' to ' }
-      takes ++= (params.count - skip).text() ++ ' argument(s), found ' ++
-        (args.count - skip).text()
+      if least < params.count {
+        takes ++= (least - skip).text().bytes ++ ' to '
+      }
+      takes ++= (params.count - skip).text().bytes ++ ' argument(s), found ' ++
+        (args.count - skip).text().bytes
       var byName = false
       for l in labels {
         if l != '' { byName = true }
@@ -4038,8 +4040,9 @@ extend Checker {
         if args.count < own {
           ast.fail(
             e.pos,
-            '`' ++ shown ++ '` takes ' ++ (own - skip).text() ++
-              ' or more argument(s), found ' ++ (args.count - skip).text(),
+            '`' ++ shown ++ '` takes ' ++ (own - skip).text().bytes ++
+              ' or more argument(s), found ' ++
+              (args.count - skip).text().bytes,
           )
         }
         let rest = args.slice(own, args.count)
@@ -4129,7 +4132,7 @@ extend Checker {
           if implicit {
             for n in written.count ..< ps.count {
               written.push(ast.LambdaParam {
-                name: '$' ++ n.text(),
+                name: '$' ++ n.text().bytes,
                 pos: e.pos,
                 ann: nil,
               })
@@ -4622,7 +4625,7 @@ extend Checker {
       var fields:[ast.FieldInit] = []
       for n in 0 ..< given.count {
         fields.push(ast.FieldInit {
-          name: '_' ++ n.text(),
+          name: '_' ++ n.text().bytes,
           pos: given[n].pos,
           value: given[n],
         })
@@ -4736,8 +4739,8 @@ extend Checker {
             }
             ast.fail(
               e.pos,
-              '`' ++ name ++ '` has ' ++ count.text() ++
-                ' field(s), found ' ++ given.count.text(),
+              '`' ++ name ++ '` has ' ++ count.text().bytes ++
+                ' field(s), found ' ++ given.count.text().bytes,
             )
           }
           var fields:[ast.FieldInit] = []
@@ -4806,8 +4809,8 @@ extend Checker {
       if labels.count == 0 && given.count > c.names.count {
         ast.fail(
           e.pos,
-          '`' ++ shown ++ '` has ' ++ c.names.count.text() ++
-            ' field(s), found ' ++ given.count.text(),
+          '`' ++ shown ++ '` has ' ++ c.names.count.text().bytes ++
+            ' field(s), found ' ++ given.count.text().bytes,
         )
       }
       let labels = if labels.count == 0 {
@@ -5081,13 +5084,13 @@ extend Checker {
           let t = .expr(var init, wanted, false)
           if arity > 0 {
             let want = ast.Type.adtTy(
-              name: 'core.Tuple' ++ arity.text(),
+              name: 'core.Tuple' ++ arity.text().bytes,
               args: freshAll(arity),
             )
             if !unify(t, want) {
               ast.fail(
                 init.pos,
-                'expected a tuple of ' ++ arity.text() ++
+                'expected a tuple of ' ++ arity.text().bytes ++
                   ' members, found ' ++ ast.showType(t),
               )
             }
@@ -5516,13 +5519,13 @@ extend Checker {
       .tuplePat(var given) => {
         let args = freshAll(given.count)
         let want = ast.Type.adtTy(
-          name: 'core.Tuple' ++ given.count.text(),
+          name: 'core.Tuple' ++ given.count.text().bytes,
           args: args,
         )
         if !unify(ty, want) {
           ast.fail(
             p.pos,
-            'a pattern of ' ++ given.count.text() ++
+            'a pattern of ' ++ given.count.text().bytes ++
               ' members cannot match ' ++ ast.showType(ty),
           )
         }
@@ -5608,8 +5611,8 @@ extend Checker {
         if args.count != c.fields.count {
           ast.fail(
             p.pos,
-            '`' ++ shown ++ '` has ' ++ c.fields.count.text() ++
-              ' field(s), found ' ++ args.count.text(),
+            '`' ++ shown ++ '` has ' ++ c.fields.count.text().bytes ++
+              ' field(s), found ' ++ args.count.text().bytes,
           )
         }
         p.node = .ctorPat(
@@ -5676,7 +5679,7 @@ extend Checker {
             }
           }
           if !covered {
-            ast.fail(pos, '`match` does not cover `' ++ v.text() ++ '`')
+            ast.fail(pos, '`match` does not cover `' ++ v.text().bytes ++ '`')
           }
         }
       }

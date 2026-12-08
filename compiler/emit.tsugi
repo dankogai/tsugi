@@ -143,9 +143,9 @@ let wrapped(t:ast.Type, code:Bytes):Bytes {
       if bits == 64 { return code }
       if !signed {
         return '(i64.and ' ++ code ++ ' (i64.const ' ++
-          ((1 << bits) - 1).text() ++ '))'
+          ((1 << bits) - 1).text().bytes ++ '))'
       }
-      let by = ' (i64.const ' ++ (64 - bits).text() ++ '))'
+      let by = ' (i64.const ' ++ (64 - bits).text().bytes ++ '))'
       '(i64.shr_s (i64.shl ' ++ code ++ by ++ by
     }
     _ => code,
@@ -570,9 +570,9 @@ extend Emitter {
       var call = '(call ' ++ target
       let given = passed(ty)
       for i in 0 ..< params.count {
-        header ++= ' (param $%' ++ i.text() ++ ' ' ++ .valType(given[i]) ++
-          ')'
-        call ++= ' (local.get $%' ++ i.text() ++ ')'
+        header ++= ' (param $%' ++ i.text().bytes ++ ' ' ++
+          .valType(given[i]) ++ ')'
+        call ++= ' (local.get $%' ++ i.text().bytes ++ ')'
       }
       .wrappers[wrapper] = '  ' ++ header ++ .result(ret) ++ '\n    ' ++
         call ++ '))'
@@ -693,7 +693,7 @@ extend Emitter {
     .helpers[name] = ''
     let ref = '(ref ' ++ h ++ ')'
     let a = '(local.get $a)'
-    let flag = .flagField(t).text()
+    let flag = .flagField(t).text().bytes
     let head = '(func ' ++ name ++ ' (param $a ' ++ ref ++ ') (result ' ++
       ref ++ ')'
     var lines:[Bytes] = []
@@ -738,7 +738,7 @@ extend Emitter {
       let all = .recordFields(t)
       for i in 0 ..< all.count {
         fields ++= ' ' ++ .shared(all[i].ty, '(struct.get ' ++ h ++ ' ' ++
-          i.text() ++ ' ' ++ a ++ ')')
+          i.text().bytes ++ ' ' ++ a ++ ')')
       }
       lines.push(head)
       lines.push('(struct.new ' ++ h ++ fields ++ ' (i32.const 0)))')
@@ -966,14 +966,14 @@ extend Emitter {
         data.push(hexDigits[c % 16])
       }
       .strings[value] = Str {
-        id: '$str.' ++ .strings.count.text(),
+        id: '$str.' ++ .strings.count.text().bytes,
         len: value.count,
         data: bytes(data),
       }
     }
     let s = ast.sure(.strings[value])
     '(array.new_data $Bytes ' ++ s.id ++ ' (i32.const 0) (i32.const ' ++
-      s.len.text() ++ '))'
+      s.len.text().bytes ++ '))'
   }
 }
 
@@ -1010,7 +1010,7 @@ extend Code {
 
   // `%` cannot appear in a tsugi identifier, so these never collide.
   var .temp(t:ast.Type):Bytes {
-    let name = '$%' ++ .fresh.text()
+    let name = '$%' ++ .fresh.text().bytes
     .fresh += 1
     .locals.push('(local ' ++ name ++ ' ' ++ .em^.localType(t) ++ ')')
     name
@@ -1082,7 +1082,7 @@ extend Code {
   }
 
   var .label(base:Bytes):Bytes {
-    let name = '$' ++ base ++ '%' ++ .fresh.text()
+    let name = '$' ++ base ++ '%' ++ .fresh.text().bytes
     .fresh += 1
     name
   }
@@ -1215,7 +1215,7 @@ extend Code {
         let ct = .typeOf(inner)
         let c = .temp(ct)
         let h = .em^.heapType(ct)
-        let at = .em^.fieldIndex(ct, name).text()
+        let at = .em^.fieldIndex(ct, name).text().bytes
         let read = '(struct.get ' ++ h ++ ' ' ++ at ++ ' ' ++ localGet(c, ct) ++
           ')'
         '(block (result ' ++ ref ++ ') (local.set ' ++ c ++ ' ' ++
@@ -1255,7 +1255,7 @@ extend Code {
         // A UInt64 past the greatest Int64 is written as the Int64 of the
         // same bits.
         if unsigned64(ty) {
-          '(i64.const ' ++ wrapping(text).text() ++ ')'
+          '(i64.const ' ++ wrapping(text).text().bytes ++ ')'
         } else {
           '(i64.const ' ++ text ++ ')'
         }
@@ -1335,14 +1335,14 @@ extend Code {
         }
         let t = .typeOf(inner)
         let h = .em^.heapType(t)
-        read('(struct.get ' ++ h ++ ' ' ++ .em^.fieldIndex(t, name).text() ++
-          ' ' ++ .expr(inner) ++ ')')
+        let index = .em^.fieldIndex(t, name).text().bytes
+        read('(struct.get ' ++ h ++ ' ' ++ index ++ ' ' ++ .expr(inner) ++ ')')
       }
       .arrayExpr(elems) => {
         let h = .em^.heapType(ty)
         var all = ''
         for x in elems { all ++= ' ' ++ .owned(x) }
-        let n = elems.count.text()
+        let n = elems.count.text().bytes
         '(struct.new ' ++ h ++ ' (array.new_fixed ' ++ h ++ '.data ' ++ n ++
           all ++ ') (i32.const ' ++ n ++ ') (i32.const 0))'
       }
@@ -1548,7 +1548,7 @@ extend Code {
     nameLocal:Bytes,
   ):Bytes {
     let fnType = .em^.heapType(ty)
-    let name = .w.root ++ '%fn' ++ id.text()
+    let name = .w.root ++ '%fn' ++ id.text().bytes
     var caught:[ast.Capture] = []
     for c in captures {
       caught.push(ast.Capture { local: c.local, ty: ast.subst(c.ty, .w.env) })
@@ -1612,7 +1612,7 @@ extend Code {
       let from = .typeOf(args[0])
       let fk = ast.kind(from)
       let range = intRange(ty)
-      let const = { (n:I64):Bytes in '(i64.const ' ++ n.text() ++ ')' }
+      let const = { (n:I64):Bytes in '(i64.const ' ++ n.text().bytes ++ ')' }
       var code = .expr(args[0])
       var big = unsigned64(from)
       let float = fk == 'float' || fk == 'float32'
@@ -1758,7 +1758,7 @@ extend Code {
           code = code.slice(0, code.count - 2) ++ '_u'
         }
         let by = if (op == '<<' || op == '>>') && bits < 64 {
-          '(i64.and ' ++ r ++ ' (i64.const ' ++ (bits - 1).text() ++ '))'
+          '(i64.and ' ++ r ++ ' (i64.const ' ++ (bits - 1).text().bytes ++ '))'
         } else {
           r
         }
@@ -1829,9 +1829,9 @@ extend Code {
           let n = .em^.flagField(t)
           var code = '(local.set ' ++ v ++ ' ' ++ .value(value) ++ ')'
           for i in 0 ..< n {
-            code ++= ' (struct.set ' ++ h ++ ' ' ++ i.text() ++ ' ' ++
+            code ++= ' (struct.set ' ++ h ++ ' ' ++ i.text().bytes ++ ' ' ++
               .readLocal(name, t) ++ ' (struct.get ' ++ h ++ ' ' ++
-              i.text() ++ ' ' ++ localGet(v, t) ++ '))'
+              i.text().bytes ++ ' ' ++ localGet(v, t) ++ '))'
           }
           return '(block ' ++ code ++ ')'
         }
@@ -1845,7 +1845,7 @@ extend Code {
         if let g = glob { return '(global.set $' ++ g ++ ' ' ++ stored ++ ')' }
         let t = .typeOf(inner)
         let h = .em^.heapType(t)
-        let at = .em^.fieldIndex(t, name).text()
+        let at = .em^.fieldIndex(t, name).text().bytes
         let whole = .mutable(inner)
         '(struct.set ' ++ h ++ ' ' ++ at ++ ' ' ++ whole ++ ' ' ++ stored ++ ')'
       }
@@ -1953,8 +1953,8 @@ extend Code {
           if open0(sub) { continue }
           let tmp = .temp(fields[i].ty)
           out.push('(local.set ' ++ tmp ++ ' (struct.get ' ++
-            .em^.heapType(t) ++ ' ' ++ i.text() ++ ' ' ++ localGet(v, t) ++
-            '))')
+            .em^.heapType(t) ++ ' ' ++ i.text().bytes ++ ' ' ++
+            localGet(v, t) ++ '))')
           for x in .pattern(sub, tmp, fields[i].ty, next) { out.push(x) }
         }
       }
@@ -1965,7 +1965,7 @@ extend Code {
           ') ' ++ localGet(v, t) ++ ')))')
         for i in 0 ..< args.count {
           let sub = args[i]
-          let field = '(struct.get ' ++ shape ++ ' ' ++ i.text() ++
+          let field = '(struct.get ' ++ shape ++ ' ' ++ i.text().bytes ++
             ' (ref.cast (ref ' ++ shape ++ ') ' ++ localGet(v, t) ++ '))'
           match sub.node {
             .wildPat => { continue }
@@ -2001,8 +2001,8 @@ extend Code {
         }
         .locals.push('(local $' ++ cap.local ++ ' ' ++ kept ++ ')')
         prologue.push('(local.set $' ++ cap.local ++ ' (struct.get ' ++
-          c.shape ++ ' ' ++ (i + 1).text() ++ ' (ref.cast (ref ' ++ c.shape ++
-          ') (local.get $%clo))))')
+          c.shape ++ ' ' ++ (i + 1).text().bytes ++ ' (ref.cast (ref ' ++
+          c.shape ++ ') (local.get $%clo))))')
       }
       if c.named != '' {
         .locals.push('(local $' ++ c.named ++ ' (ref null ' ++ c.fnType ++

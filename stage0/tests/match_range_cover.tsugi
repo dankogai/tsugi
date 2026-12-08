@@ -38,7 +38,7 @@ let overlap(n:I64):Bytes {
 }
 
 let main() {
-  for n in [-3, 0, 3] { print(sign(n).text() ++ ' ') }
+  for n in [-3, 0, 3] { print(sign(n).text().bytes ++ ' ') }
   say('')
   say(half(0) ++ ' ' ++ half(255))
   say(small(-128) ++ ' ' ++ small(0) ++ ' ' ++ small(127))

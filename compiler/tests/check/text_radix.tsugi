@@ -1,0 +1,79 @@
+// `text()` is a String, the same as `toString()`, and numbers take
+// arguments: a radix, a sign and a prefix, and for floats an exponent
+// sign. `hex`, `oct` and `bin` are short for the usual ones.
+struct Point { .x:I64, .y:I64 }
+
+extend Point:Printable {
+  let .text():String {
+    String('(' ++ .x.text().bytes ++ ', ' ++ .y.text().bytes ++ ')')
+  }
+}
+
+let main() {
+  // Integers.
+  say(42.hex)
+  say((-42).hex)
+  say(0.hex)
+  say(42.oct)
+  say(42.bin)
+  say((-5).bin)
+  say(I64::min.hex)
+  say(I64::max.hex)
+  say(255.text(radix: 16))
+  say(255.text(radix: 36, sign: true))
+  say(255.text(radix: 2, prefix: true))
+  say(255.text(radix: 10, sign: true))
+  say((-255).text(radix: 7))
+  say(I8(-128).hex)
+  say(I16(1000).oct)
+  say(I32(-1).bin)
+  say(U8(42).hex)
+  say(U8(0).hex)
+  say(U16(65535).bin)
+  say(U32(8).oct)
+  say(U64::max.hex)
+  say(U64::max.text(radix: 36))
+  say(U64(5).text(radix: 2, sign: true))
+
+  // Floats.
+  say(42.195.text())
+  say(42.195.hex)
+  say(42.195.text(radix: 16))
+  say(42.195.text(radix: 16, prefix: true))
+  say(42.195.text(radix: 16, expsign: true))
+  say(42.195.text(radix: 10, sign: true))
+  say((-42.195).text(radix: 10, sign: true))
+  say(1.0.hex)
+  say(0.125.hex)
+  say(0.0.hex)
+  say((-0.0).hex)
+  say((1.0 / 0.0).hex)
+  say((-1.0 / 0.0).hex)
+  say((0.0 / 0.0).hex)
+  say((0.0 / 0.0).text(radix: 10, sign: true))
+  say(F32(0.1).hex)
+  say(F32(0.1).text())
+  say(F32(-2.5).text(radix: 16, sign: true))
+
+  // text() is a String, and toString() the same.
+  let p = Point(1, -2)
+  say(p.text())
+  say(p.toString() == p.text())
+  say(42.toString().count)
+  say(true.toString())
+  say([1, 2].toString())
+  say(String(p))
+
+  // Bytes of any byte are text once escaped, and read back.
+  let raw = 'tab\t\x00\x7f\xe6\xac\xa1 \'q\' "qq" \\'
+  let e = raw.escape()
+  say(e)
+  say(e.unescape() == .some(raw))
+  say('\\x4A\\x4b'.unescape())
+  say('\\q'.unescape())
+  say('\\x4'.unescape())
+  say('end\\'.unescape())
+  say('ascii'.text())
+  say(String('ascii'))
+  say('a'[0].text())
+}

@@ -60,20 +60,20 @@ let read(text:Bytes):Term {
 // ---- Writing ----
 
 extend Term:Printable {
-  let .text():Bytes {
-    match self {
+  let .text():String {
+    String(match self {
       .s => 'S',
       .k => 'K',
       .i => 'I',
       .atom(name) => name,
       .apply(f, a) => {
         let right = match a {
-          .apply(_, _) => '(' ++ a.text() ++ ')',
-          _ => a.text(),
+          .apply(_, _) => '(' ++ a.text().bytes ++ ')',
+          _ => a.text().bytes,
         }
-        f.text() ++ ' ' ++ right
+        f.text().bytes ++ ' ' ++ right
       }
-    }
+    })
   }
 }
 
@@ -185,10 +185,10 @@ let applied(f:Term, to:Bytes):Term {
   t
 }
 
-let show(text:Bytes) { say(text ++ ' = ' ++ normal(read(text)).text()) }
+let show(text:Bytes) { say(text ++ ' = ' ++ normal(read(text)).text().bytes) }
 
 say('Every step of S K K a:')
-for t in reductions(read('S K K a')) { say('  ' ++ t.text()) }
+for t in reductions(read('S K K a')) { say('  ' ++ t.text().bytes) }
 
 say('The three rules, and what follows from them:')
 show('I a')
@@ -201,11 +201,11 @@ show('K I a b')
 
 say('Functions, written without variables:')
 let swap = function('xy', 'y x')
-say('\\x y. y x = ' ++ swap.text())
-say('  applied to a b: ' ++ normal(applied(swap, 'ab')).text())
+say('\\x y. y x = ' ++ swap.text().bytes)
+say('  applied to a b: ' ++ normal(applied(swap, 'ab')).text().bytes)
 let compose = function('fgx', 'f (g x)')
-say('\\f g x. f (g x) = ' ++ compose.text())
-say('  applied to a b c: ' ++ normal(applied(compose, 'abc')).text())
+say('\\f g x. f (g x) = ' ++ compose.text().bytes)
+say('  applied to a b c: ' ++ normal(applied(compose, 'abc')).text().bytes)
 let twice = function('fx', 'f (f x)')
-say('\\f x. f (f x) = ' ++ twice.text())
-say('  twice twice f x: ' ++ normal(applied(.apply(twice, twice), 'fx')).text())
+say('\\f x. f (f x) = ' ++ twice.text().bytes)
+say('  twice twice f x: ' ++ normal(applied(.apply(twice, twice), 'fx')).text().bytes)

@@ -6,8 +6,8 @@ let show(x:F64) {
   let m = x.significand
   let again = F64(sign: s, exponent: e, significand: m)
   let same = again.bits() == x.bits() || (x != x && again != again)
-  let parts = [s.text(), e.text(), m.text(), same.text()]
-  say(x.text() ++ ': ' ++ parts.joined(separator: ' '))
+  let parts = [s.text().bytes, e.text().bytes, m.text().bytes, same.text().bytes]
+  say(x.text().bytes ++ ': ' ++ parts.joined(separator: ' '))
 }
 
 let main() {

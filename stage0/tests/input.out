@@ -1,15 +1,12 @@
 30
-[first line, second, , UTF-8: 次]
+[first line, second, , UTF-8: \xe6\xac\xa1]
 0
 3
-[one, two words, 次]
+[one, two words, \xe6\xac\xa1]
 true
 no such file or directory
 true
-ok(one
-two words
-次
-)
+one\ntwo words\n\xe6\xac\xa1\n
 true
 nil
 true

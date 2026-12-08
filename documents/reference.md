@@ -822,7 +822,7 @@ Three traits stand behind operators and `print` (a fourth, `Hashable`, is for
 ```
 trait Equatable  { let .equals(b:Self):Bool }
 trait Comparable { let .less(b:Self):Bool }
-trait Printable  { let .text():Bytes }
+trait Printable  { let .text():String }
 ```
 
 | Written    | Means                  |
@@ -834,6 +834,7 @@ trait Printable  { let .text():Bytes }
 | `a <= b`   | `!b.less(a)`           |
 | `a >= b`   | `!a.less(b)`           |
 | `say(x)` | writing out `x.text()` |
+| `x.toString()` `String(x)` | `x.text()` |
 
 The operands are evaluated once each, left first, whichever way round `less`
 is then called.
@@ -846,7 +847,7 @@ These types implement them from the start:
 | `Float64`             | `nan` equals nothing     | `nan` is neither below nor above anything     | as C's `%.17g`                      |
 | `Float32`             | `nan` equals nothing     | `nan` is neither below nor above anything     | as C's `%.9g`                       |
 | `Bool`                | yes                      | `false < true`                                | `true`, `false`                     |
-| `Bytes`               | same bytes               | byte by byte; a prefix comes first            | the bytes themselves                |
+| `Bytes`               | same bytes               | byte by byte; a prefix comes first            | the bytes themselves; traps past ASCII |
 | `[T]`            | same length and elements | element by element; a prefix comes first      | `[a, b, c]`                         |
 
 `[T]` implements each trait when `T` does. An `enum` implements them all.
@@ -1040,8 +1041,8 @@ From loosest to tightest binding:
 
 Binary operators of one level group left to right, except comparisons,
 which cannot be chained at all: `a < b < c` is an error. Both operands of a binary operator have the same type; nothing is
-converted implicitly. Postfix forms bind tighter than unary ones, so `-x.hex()`
-means `-(x.hex())`.
+converted implicitly. Postfix forms bind tighter than unary ones, so `-x.hex`
+means `-(x.hex)`.
 
 `a === b` says whether the two are identical, and `a !== b` that they
 are not. It is what JavaScript's `Object.is` is, asks nothing of the
@@ -1477,7 +1478,7 @@ where `"` and a backtick are errors:
 
 | Function                         | Result       | Is                                              |
 | -------------------------------- | ------------ | ----------------------------------------------- |
-| `String(x)`                      | `String`     | of a `Printable` `x`, `x.text()` with U+FFFD for each byte that is not part of well-formed UTF-8; of a `Sequence<Character>`, the characters joined |
+| `String(x)`                      | `String`     | of a `Printable` `x`, `x.text()`, which traps for Bytes past ASCII; of a `Sequence<Character>`, the characters joined |
 | `String::fromUTF8(utf8)`         | `String?`    | the String of those Bytes, `nil` unless they are well-formed UTF-8 |
 | `String::fromCodePoints(us)`     | `String?`    | of a `Sequence<U32>`, `nil` if one is a surrogate or past 0x10FFFF |
 | `s.count`                        | `Int64`      | how many characters; counted at each call       |
@@ -1497,7 +1498,7 @@ where `"` and a backtick are errors:
 - `String` is a `Sequence<Character>`, and with `Character` is
   `Equatable`, `Comparable`, `Hashable` and `Printable`. Equality and
   order are those of the UTF-8 bytes, which is the order of the code
-  points; nothing is normalized. `text()` is the UTF-8.
+  points; nothing is normalized. `text()` is the String itself.
 - `a ++ b` on a value of any type that has a function `concat` is
   `a.concat(b)`.
 - A place is counted in characters from zero, and found by walking
@@ -1688,8 +1689,14 @@ knows about UTF-8 or about upper and lower case.
 | `Bytes(percent: s)` `Bytes::fromPercent(s)` | `Bytes?` | the Bytes that `s` percent-encodes, each `%` and two hex digits the byte they are; `nil` if a `%` lacks its two digits |
 | `s.reversed()` `s.sorted(by: f)` | `Bytes` | the bytes the last first, or in the order `f` says |
 | `s.reverse()` `s.sort(by: f)` |          | the same, changing `s` in place                             |
+| `s.escape()`            | `Bytes` | `s` as a literal writes it, in printable ASCII: `\n` `\t` `\r` `\0` `\\` `\'` `\"`, and `\xNN` in lower-case hex for every other byte that is not |
+| `s.unescape()`          | `Bytes?` | the Bytes a literal with `s` between its quotes is; `nil` for a `\` that begins no escape |
+| `s.text()` `String(s)`  | `String` | `s`, which must be ASCII: a byte past `~`, 0x7e, traps |
 | `Int64::parse(s)`       | `I64?`  | the integer that `s` is; a function of `Int64`, not `Bytes` |
-| `x.hex()`               | `Bytes` | the `Float64` `x` as hex float text; see [FloatingPoint.md](FloatingPoint.md) |
+| `n.text(radix: r, sign: s, prefix: p)` | `String` | the integer `n` in base `r`, 2 to 36, 10 if left out; `+` before a positive `n` if `s`, and `0x`, `0o` or `0b` for 16, 8 and 2 if `p`; see [Integers.md](Integers.md#in-other-bases) |
+| `n.hex` `n.oct` `n.bin` | `String` | `n.text(radix: 16, sign: true, prefix: true)` and the same of 8 and 2; no sign for an unsigned `n` |
+| `x.text(radix: r, sign: s, prefix: p, expsign: e)` | `String` | the float `x` in decimal, as `%.17g`, or with `radix: 16` a hex float; see [FloatingPoint.md](FloatingPoint.md#choosing-the-form-xtext) |
+| `x.hex`                 | `String` | the `Float64` `x` as hex float text, `x.text(radix: 16, sign: true, prefix: true, expsign: true)`; see [FloatingPoint.md](FloatingPoint.md) |
 | `x.bits()`              | `Int64` | the 64 bits of the `Float64` `x`, read as an integer |
 | `x.sqrt()` `x.abs()` `x.ceil()` `x.floor()` `x.trunc()` `x.round()` `x.roundEven()` | as `x` | of a float: the square root, the number without its sign, and the whole number above, below, toward zero and nearest; see [FloatingPoint.md](FloatingPoint.md#math) |
 | `x.min(y)` `x.max(y)` `x.copysign(y)` | as `x` | of two floats: the lesser, the greater, and `x` with the sign of `y` |
@@ -1699,7 +1706,7 @@ knows about UTF-8 or about upper and lower case.
 | `x.exponent` `x.significand` | `Int64` | the integers with `x == sign * significand * 2^exponent`, the significand odd; see [FloatingPoint.md](FloatingPoint.md) |
 | `F64::zero` `F64::nan` `F64::infinity` | `Float64` | positive zero, not a number, and what lies above every number |
 | `F64::pi` `F64::e` `F64::ln2` `F64::ln10` `F64::log2e` `F64::log10e` `F64::sqrt2` `F64::sqrt1_2` | `Float64` | the constants of JavaScript's `Math`; see [FloatingPoint.md](FloatingPoint.md) |
-| the same of `F32`       | as `F64` | `x.hex()`, `x.bits()` (32 bits), `x.sign`, `x.exponent`, `x.significand`, and `F32::zero` to `F32::sqrt1_2`; see [FloatingPoint.md](FloatingPoint.md#float32) |
+| the same of `F32`       | as `F64` | `x.hex`, `x.bits()` (32 bits), `x.sign`, `x.exponent`, `x.significand`, and `F32::zero` to `F32::sqrt1_2`; see [FloatingPoint.md](FloatingPoint.md#float32) |
 
 - An empty `part` is at the start, at the end, and found wherever the search
   begins. A negative `i` counts as 0.

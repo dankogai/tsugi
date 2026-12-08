@@ -15,9 +15,9 @@ recursive union Expr {
 
 let show(e:Expr):Bytes {
   match e {
-    .num(value: v) => v.text()
+    .num(value: v) => v.text().bytes
     // Fields that are not named match anything.
-    .call(callee: c, args: a) => c ++ '/' ++ a.count.text()
+    .call(callee: c, args: a) => c ++ '/' ++ a.count.text().bytes
     .empty => 'empty'
   }
 }

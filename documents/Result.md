@@ -21,7 +21,7 @@ let main() {
   say(divide(7, 2))
   say(divide(7, 0))
   match divide(9, 3) {
-    .ok(n) => say('got ' ++ n.text()),
+    .ok(n) => say('got ' ++ n.text().bytes),
     .err(why) => say('failed: ' ++ why),
   }
   if let .err(why) = divide(1, 0) { say(why) }

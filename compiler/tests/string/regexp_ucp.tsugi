@@ -3,7 +3,8 @@ let all(re:RegExp, s:String) {
   var found:[String] = []
   for m in re.matchAll(s) {
     if let mark = m.mark {
-      found.push(`${m.index}:${m.text}*${String(mark)}`)
+      let name = String::fromUTF8(mark) ?? ""
+      found.push(`${m.index}:${m.text}*${name}`)
     } else {
       found.push(`${m.index}:${m.text}`)
     }

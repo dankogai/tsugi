@@ -20,7 +20,7 @@ let which(p:Bytes, s:Bytes) {
     for c in /./s.matchAll(s) {
       out.push(if re.test(c.text) { '1' } else { '0' })
     }
-    say(re.text() ++ ' ' ++ out.joined(separator: ''))
+    say(utf8(re.text().bytes ++ ' ' ++ out.joined(separator: '')))
   }
 }
 
@@ -90,18 +90,21 @@ let main() {
 
   // Replacing with what a function gives for each match.
   let re = /(\d+)/
-  say(re.replaceAllWith('a1b22c333', { m in m.text.count.text() }))
-  say(re.replaceWith('a1b22c333', { m in '[' ++ m.text ++ ']' }))
-  say(/x*/.replaceAllWith('axb', { m in '<' ++ m.text ++ '>' }))
-  say(/x*/.replaceAll('axb', with: '<$&>'))
+  say(utf8(re.replaceAllWith('a1b22c333', { m in m.text.count.text().bytes })))
+  say(utf8(re.replaceWith('a1b22c333', { m in '[' ++ m.text ++ ']' })))
+  say(utf8(/x*/.replaceAllWith('axb', { m in '<' ++ m.text ++ '>' })))
+  say(utf8(/x*/.replaceAll('axb', with: '<$&>')))
   var n:[I64] = [0]
-  say(/o/.replaceAllWith('foo boo', { m in
+  say(utf8(/o/.replaceAllWith('foo boo', { m in
     n[0] += 1
-    n[0].text()
-  }))
-  say(/(?<k>\w)=(?<v>\w)/.replaceAllWith('a=1 b=2', { m in
+    n[0].text().bytes
+  })))
+  say(utf8(/(?<k>\w)=(?<v>\w)/.replaceAllWith('a=1 b=2', { m in
     (m.named['v'] ?? '') ++ '=' ++ (m.named['k'] ?? '')
-  }))
-  say(/\w+/b.replaceAllWith('caf\xc3\xa9', { m in m.index.text() }))
-  say(/z/.replaceAllWith('abc', { m in 'never' }))
+  })))
+  say(utf8(/\w+/b.replaceAllWith('caf\xc3\xa9', { m in m.index.text().bytes })))
+  say(utf8(/z/.replaceAllWith('abc', { m in 'never' })))
 }
+
+// `b` as text: its String if it is UTF-8, and else its escapes.
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String(b.escape()) }

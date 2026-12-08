@@ -136,7 +136,7 @@ extend World {
     var n = 0
     for i in 0 ..< piece.globals.count {
       if piece.globals[i].stmt {
-        let name = '%eval' ++ s^.count.text() ++ '.' ++ n.text()
+        let name = '%eval' ++ s^.count.text().bytes ++ '.' ++ n.text().bytes
         piece.globals[i].name = name
         piece.globals[i].short = name
         n += 1

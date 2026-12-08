@@ -15,7 +15,7 @@ extend Point:Comparable {
 }
 
 extend Point:Printable {
-  let .text():Bytes { '(' ++ self.x.text() ++ ', ' ++ self.y.text() ++ ')' }
+  let .text():String { String('(' ++ self.x.text().bytes ++ ', ' ++ self.y.text().bytes ++ ')') }
 }
 
 let rank(s:Suit):I64 {
@@ -29,8 +29,8 @@ extend Suit:Comparable {
   let .less(b:Suit):Bool { rank(self) < rank(b) }
 }
 extend Suit:Printable {
-  let .text():Bytes {
-    match self { .clubs => 'clubs', .hearts => 'hearts', .spades => 'spades' }
+  let .text():String {
+    String(match self { .clubs => 'clubs', .hearts => 'hearts', .spades => 'spades' })
   }
 }
 
@@ -47,11 +47,11 @@ extend List<T:Equatable>:Equatable {
 }
 
 extend List<T:Printable>:Printable {
-  let .text():Bytes {
-    match self {
+  let .text():String {
+    String(match self {
       nil => 'nil',
-      .cons(h, t) => h.text() ++ ' :: ' ++ t.text(),
-    }
+      .cons(h, t) => h.text().bytes ++ ' :: ' ++ t.text().bytes,
+    })
   }
 }
 
@@ -84,7 +84,7 @@ let sort<T:Comparable>(var xs:[T]) {
 }
 
 let labelled<T:Printable>(label:Bytes, x:T):Bytes {
-  label ++ ': ' ++ x.text()
+  label ++ ': ' ++ x.text().bytes
 }
 
 let main() {
@@ -143,10 +143,10 @@ let main() {
   say(points)
 
   // The traits' functions by name.
-  say((-42).text() ++ '!')
-  say((0 - 9223372036854775807 - 1).text())
-  say((0.1).text())
-  say(true.text() ++ '?'.text())
+  say((-42).text().bytes ++ '!')
+  say((0 - 9223372036854775807 - 1).text().bytes)
+  say((0.1).text().bytes)
+  say(true.text().bytes ++ '?'.text().bytes)
   say(labelled('p', p))
   say((1).equals(1))
   say('a'.less('b'))

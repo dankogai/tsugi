@@ -30,7 +30,7 @@ let main() {
   say(['k': 2].first)
   say(naturals().first)
   say(xs.first ?? 0)
-  if let pair = ['a': 1].first { say(pair.key ++ pair.value.text()) }
+  if let pair = ['a': 1].first { say(pair.key ++ pair.value.text().bytes) }
 
   // shift
   say(xs.shift())
@@ -78,7 +78,7 @@ let main() {
 
   // The same of a lazy sequence are lazy.
   let seen = xs.lazy.map { n in
-    print('<' ++ n.text() ++ '>')
+    print('<' ++ n.text().bytes ++ '>')
     n
   }
   let rest = seen.shift()

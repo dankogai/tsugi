@@ -1,6 +1,6 @@
 // `STD::name` is the standard library's `name`, even where a file declares
 // its own.
-let say(x:I64) { STD::say('mine: ' ++ x.text()) }
+let say(x:I64) { STD::say('mine: ' ++ x.text().bytes) }
 let log(message:Bytes) { STD::say('log: ' ++ message) }
 let print(x:F64) {
   STD::print('[')
@@ -10,7 +10,7 @@ let print(x:F64) {
 
 struct Option { .why:Bytes }
 
-let describe<T:STD::Printable>(x:T):Bytes { '<' ++ x.text() ++ '>' }
+let describe<T:STD::Printable>(x:T):Bytes { '<' ++ x.text().bytes ++ '>' }
 
 let main() {
   say(1)

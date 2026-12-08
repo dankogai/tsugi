@@ -14,12 +14,17 @@ var mainFile = ''
 // `fail` does not return.
 var failHook:((Pos, Bytes):Unit)? = nil
 
+// `b` as text to write out: the String it is the UTF-8 of, or else the
+// String of its escapes. Source and file names are UTF-8 as a rule, but
+// nothing makes them so.
+let shown(b:Bytes):String { String::fromUTF8(b) ?? String(b.escape()) }
+
 // The compiler stops at the first error.
 let fail(pos:Pos, message:Bytes) {
   if let hook = failHook { hook(pos, message) }
   let file = if pos.file == '' { mainFile } else { pos.file }
-  warn(file ++ ':' ++ pos.line.text() ++ ':' ++ pos.col.text() ++
-    ': error: ' ++ message)
+  warn(shown(file ++ ':' ++ pos.line.text().bytes ++ ':' ++
+    pos.col.text().bytes ++ ': error: ' ++ message))
   exit(1)
 }
 
@@ -240,7 +245,7 @@ let isFn(t:Type):Bool {
 let intType(name:Bytes):Type? {
   if name == 'Int64' || name == 'I64' { return .some(.intTy) }
   for bits in [8, 16, 32, 64] {
-    let size = bits.text()
+    let size = bits.text().bytes
     if name == 'U' ++ size || name == 'UInt' ++ size {
       return .some(.sizedTy(bits: bits, signed: false))
     }
@@ -257,7 +262,7 @@ let isInteger(t:Type):Bool {
 }
 
 let sizedName(bits:I64, signed:Bool):Bytes {
-  (if signed { 'Int' } else { 'UInt' }) ++ bits.text()
+  (if signed { 'Int' } else { 'UInt' }) ++ bits.text().bytes
 }
 
 let showType(t:Type):Bytes {

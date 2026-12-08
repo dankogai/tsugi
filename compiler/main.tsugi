@@ -24,8 +24,8 @@ let showTok(t:lexer.Tok):Bytes {
   let quoted = t.kind == .strLit || t.kind == .textLit ||
     t.kind == .tmplHead || t.kind == .tmplMid || t.kind == .tmplTail
   let text = if quoted { dump.hex(t.text) } else { t.text }
-  t.pos.line.text() ++ ':' ++ t.pos.col.text() ++ ' ' ++ t.kind.text() ++
-    ' ' ++ text
+  t.pos.line.text().bytes ++ ':' ++ t.pos.col.text().bytes ++ ' ' ++
+    t.kind.text().bytes ++ ' ' ++ text
 }
 
 let usage() {
@@ -42,7 +42,7 @@ let build(file:Bytes, target:Bytes) {
   let info = check.check(var program)
   let wat = emit.emit(program, info)
   if let .err(why) = writeFile(target, assemble.assemble(wat)) {
-    warn(target ++ ': cannot write: ' ++ why.text())
+    warn(ast.shown(target ++ ': cannot write: ' ++ why.text().bytes))
     exit(1)
   }
 }
@@ -74,7 +74,7 @@ let main() {
   if argv[0] == 'wat' {
     var program = compile.load(file)
     let info = check.check(var program)
-    say(emit.emit(program, info))
+    say(ast.shown(emit.emit(program, info)))
     return
   }
   if argv[0] != 'tokens' && argv[0] != 'tree' { usage() }
@@ -82,13 +82,13 @@ let main() {
     .ok(src) => {
       let toks = lexer.lex(src, file)
       if argv[0] == 'tokens' {
-        for t in toks { say(showTok(t)) }
+        for t in toks { say(ast.shown(showTok(t))) }
       } else {
         dump.program(parser.parse(toks, ''))
       }
     }
     .err(why) => {
-      warn(file ++ ': cannot read: ' ++ why.text())
+      warn(ast.shown(file ++ ': cannot read: ' ++ why.text().bytes))
       exit(1)
     }
   }

@@ -47,7 +47,7 @@ let half(n:I64):I64? {
 let show(s:Slot):Bytes {
   match s {
     .empty => 'empty',
-    .full(n) => 'full of ' ++ n.text(),
+    .full(n) => 'full of ' ++ n.text().bytes,
   }
 }
 

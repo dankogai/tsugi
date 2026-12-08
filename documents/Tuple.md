@@ -51,7 +51,7 @@ one
 ```tsugi
 let main() {
   let (a, b) = (1, 'one')
-  say(b ++ ' is ' ++ a.text())
+  say(b ++ ' is ' ++ a.text().bytes)
   let ((x, y), _) = ((3, 4), 'unused')
   say(x * y)
   var first = 'left'
@@ -59,7 +59,7 @@ let main() {
   (first, second) = (second, first)
   say(first ++ ' ' ++ second)
   let pairs = [('x', 1), ('y', 2)]
-  for (key, value) in pairs { say(key ++ '=' ++ value.text()) }
+  for (key, value) in pairs { say(key ++ '=' ++ value.text().bytes) }
 }
 ```
 
@@ -95,7 +95,7 @@ let main() {
   say(both(nil, .some(2)))
   say(both(nil, nil))
   let found:(I64, Bytes)? = .some((7, 'seven'))
-  if let .some((n, name)) = found { say(name ++ ': ' ++ n.text()) }
+  if let .some((n, name)) = found { say(name ++ ': ' ++ n.text().bytes) }
 }
 ```
 

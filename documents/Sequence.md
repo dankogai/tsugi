@@ -11,7 +11,7 @@ let main() {
   say(xs.filter { $0 % 2 == 0 })
   say(xs.reduce(0) { $0 + $1 })
   say(xs.flatMap { [$0, $0 * 10] })
-  say(xs.filter { $0 > 1 }.map { $0.text() }.reduce('') { $0 ++ $1 })
+  say(xs.filter { $0 > 1 }.map { $0.text().bytes }.reduce('') { $0 ++ $1 })
 }
 ```
 
@@ -260,7 +260,7 @@ let main() {
   let c = Countdown(4)
   say(c.map { $0 * 2 })
   say(c.filter { $0 % 2 == 1 })
-  say(c.reduce('') { $0 ++ $1.text() })
+  say(c.reduce('') { $0 ++ $1.text().bytes })
   say(c.flatMap { n in Countdown(n) })
 }
 ```
@@ -294,7 +294,7 @@ extend Countdown:Sequence<I64> {
 let main() {
   for n in Countdown(3) { say(n) }
   for (name, age) in ['ada': 36, 'bob': 41] {
-    say(name ++ ' is ' ++ age.text())
+    say(name ++ ' is ' ++ age.text().bytes)
   }
   for x in Set([2, 7, 2]) {
     if x == 2 { continue }
@@ -351,7 +351,7 @@ only when a walk comes to it.
 let main() {
   let xs = [1, 2, 3, 4, 5, 6]
   let squares = xs.lazy.map { n in
-    print('<' ++ n.text() ++ '>')
+    print('<' ++ n.text().bytes ++ '>')
     n * n
   }
   say('nothing yet')

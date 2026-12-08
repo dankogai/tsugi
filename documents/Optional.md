@@ -17,11 +17,11 @@ let main() {
   say(half(10))
   say(half(7))
   say(half(7) ?? -1)
-  if let h = half(10) { say('half is ' ++ h.text()) }
+  if let h = half(10) { say('half is ' ++ h.text().bytes) }
   if let .some(h) = half(7) { say(h) } else { say('odd') }
   let words = match half(4) {
     .some(2) => 'two',
-    .some(n) => n.text(),
+    .some(n) => n.text().bytes,
     nil => 'nothing',
   }
   say(words)
@@ -81,7 +81,7 @@ let find(xs:[I64], x:I64):I64? {
 
 let show(x:I64?):Bytes {
   match x {
-    .some(v) => 'at ' ++ v.text(),
+    .some(v) => 'at ' ++ v.text().bytes,
     nil => 'nowhere',
   }
 }

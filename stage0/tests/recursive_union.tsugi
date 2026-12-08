@@ -11,7 +11,7 @@ recursive union Json {
 let show(j:Json):Bytes {
   match j {
     .null => 'null',
-    .number(n) => n.text(),
+    .number(n) => n.text().bytes,
     .text(s) => '"' ++ s ++ '"',
     .array(xs) => '[' ++ xs.map({ show($0) }).joined(separator: ',') ++ ']',
   }

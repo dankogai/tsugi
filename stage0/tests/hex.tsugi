@@ -1,0 +1,18 @@
+// Bytes in hex, and back.
+let main() {
+  say(''.toHex())
+  say('hi?'.toHex())
+  say('hi?'.toHex(uppercase: true))
+  let all = bytes(array(256, { i in Byte(i) }))
+  say(all.toHex())
+  say(Bytes(hex: all.toHex()) == .some(all))
+  say(Bytes(hex: all.toHex(uppercase: true)) == .some(all))
+  say(Bytes(hex: '6869') ?? 'nil')
+  say(Bytes::fromHex('6A6b') ?? 'nil')
+  say(Bytes(hex: '') == .some(''))
+  // Not hex: an odd number of digits, a character that is not a digit,
+  // a sign, a `0x`, and white space.
+  for bad in ['6', '686', '6g', '-1', '0x68', '68 69', 'zz'] {
+    say(Bytes(hex: bad))
+  }
+}

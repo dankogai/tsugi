@@ -273,6 +273,33 @@ nil
   `=` anywhere but at the end, the wrong number of them, or a lone digit
   left over at the end.
 
+## Hex
+
+```tsugi
+let main() {
+  say('hi?'.toHex())
+  say('hi?'.toHex(uppercase: true))
+  say(Bytes(hex: '68693f'))
+  say(Bytes::fromHex('6A6b'))
+  say(Bytes(hex: '686'))
+}
+```
+
+```text
+68693f
+68693F
+some(hi?)
+some(jk)
+nil
+```
+
+- `bs.toHex(uppercase: false)` is `bs` in hex, two digits to a byte, in
+  lower case unless `uppercase: true`.
+- `Bytes(hex: s)`, the same as `Bytes::fromHex(s)`, is the Bytes that `s`
+  is the hex of, as a `Bytes?`, its digits in either case. Anything else
+  gives `nil`: an odd number of digits, a character that is not a hex
+  digit, white space among them, and a `0x` in front.
+
 ## Comparing
 
 ```tsugi

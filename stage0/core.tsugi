@@ -3262,6 +3262,40 @@ extend Bytes {
     }
     bytes(out)
   }
+
+  // The bytes that `hex` is, two hex digits to a byte, in upper or lower
+  // case; nil if it is not that. `Bytes(hex: s)` is the same.
+  let ::fromHex(hex:Bytes):Bytes? {
+    if hex.count % 2 != 0 { return nil }
+    var out:[Byte] = []
+    var i = 0
+    while i < hex.count {
+      let high = hexValue(I64(hex[i]))
+      let low = hexValue(I64(hex[i + 1]))
+      if high < 0 || low < 0 { return nil }
+      out.push(Byte(high * 16 + low))
+      i = i + 2
+    }
+    .some(bytes(out))
+  }
+
+  // The bytes in hex, two digits to a byte, in upper case if `uppercase`.
+  let .toHex(uppercase:Bool = false):Bytes {
+    let digits = if uppercase {
+      '0123456789ABCDEF'
+    } else {
+      '0123456789abcdef'
+    }
+    var out:[Byte] = []
+    var i = 0
+    while i < self.count {
+      let n = I64(self[i])
+      out.push(digits[n >> 4])
+      out.push(digits[n & 15])
+      i = i + 1
+    }
+    bytes(out)
+  }
 }
 
 // The digits of base64, the standard ones and the URL-safe ones.

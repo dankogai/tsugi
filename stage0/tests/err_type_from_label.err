@@ -1,1 +1,1 @@
-err_type_from_label.tsugi:2:7: error: `Bytes` has no `fromHex`
+err_type_from_label.tsugi:2:7: error: `Bytes` has no `fromOctal`

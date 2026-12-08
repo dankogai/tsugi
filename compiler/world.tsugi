@@ -22,7 +22,7 @@ use lexer
 use parser
 
 // A function of the program a World runs, as a `Value` holds it.
-typealias Function = interp.Fn
+typealias Function = interp.Held
 
 // What evaluating has to keep between one `eval` and the next: the machine,
 // which has what the checker has learned of the program. `marks` says how
@@ -313,7 +313,9 @@ let exporting(m:interp.Machine, v:Value, t:ast.Type):Export {
           .choice(_, _, fields) => {
             for f in fields {
               match f {
-                .array(xs) => { for e in xs { add(e, t) } }
+                .function(.list(l)) => {
+                  for i in 0 ..< l^.xs.count { add(l^.xs[i], t) }
+                }
                 _ => {}
               }
             }

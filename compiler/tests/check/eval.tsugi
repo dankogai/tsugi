@@ -206,3 +206,16 @@ show(var boxes, 'struct Tally { .n:I64 }')
 show(var boxes, 'var Tally.add() { .n += 1 }')
 show(var boxes, 'var t = Tally(0); t.add(); t.add(); t.n')
 show(var boxes, 'for var xs in [[1]] { xs.push(2); say(xs) }')
+
+// Another name for an array, a map or a struct is a copy, which changes
+// apart.
+var copies = World()
+show(var copies, 'var a = [1, 2]; let b = a; a.push(3); a[0] = 9; [a, b]')
+show(var copies, 'var grid = [[1, 2], [3]]; let kept = grid; grid[0][0] = 9; grid[1].push(4); [grid, kept]')
+show(var copies, 'var m:[I64:I64] = [1: 1]; let n = m; m[2] = 2; m[1] = 10; [m.count, n.count, n[1] ?? 0]')
+show(var copies, 'struct Bag { .items:[Bytes:I64], .order:[Bytes] }')
+show(var copies, 'var Bag.add(k:Bytes) { .items[k] = (.items[k] ?? 0) + 1; .order.push(k) }')
+show(var copies, 'var bag = Bag([:], []); bag.add(\'x\'); var other = bag; other.add(\'y\'); bag.add(\'x\'); [bag.order.count, other.order.count, bag.items[\'x\'] ?? 0, other.items[\'x\'] ?? 0]')
+show(var copies, 'let grown(xs:[I64]):[I64] { var ys = xs; ys.push(0); ys }')
+show(var copies, 'let base = [5]; [grown(base), base]')
+show(var copies, 'var rows = [[0]]; for var row in rows { row.push(1) }; let first = rows[0]; rows[0].push(2); [first, rows[0]]')

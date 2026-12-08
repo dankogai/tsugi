@@ -994,12 +994,16 @@ export function emit(program: Program, info: Info): string {
           const changes = e.direct === "%push" || e.direct === "%pop" ||
             (e.direct !== undefined && info.fns.get(e.direct)?.changes ===
                 true);
+          // The length of an array is read where it is, and nothing holds
+          // the array after.
           const args = e.args.map((a, i) =>
             " " +
             (i === 0 && changes
               ? mutable(a)
               : i === 1 && e.direct === "%push"
               ? owned(a)
+              : e.direct === "%len"
+              ? value(a)
               : given(a))
           ).join("");
           if (e.direct === undefined) {

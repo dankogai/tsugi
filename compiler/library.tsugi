@@ -10274,14 +10274,19 @@ let interpSource = '''\
 use ast
 use check
 
+// What the program being run has that `Value` has no choice of its own
+// for, held as a `.function`: a function, a box, or an array.
+//
+// A box is the `var` that a reference to it, a lambda that captures it and
+// a parameter declared `var` that is given it share. A reference is its
+// box.
+union Held { .code(Fn), .box(Value^), .list(List^) }
+
 // A function as a value: a top-level function at its type arguments, or a
 // lambda with what it has captured. `named` is the local by which a lambda
-// declared with a name calls itself, and `boxed` the locals of the function
-// it is written in that are kept in a box (see `Frame`).
-//
-// A box is a function value too, of none of those but `cell`: the `var` it
-// is, which a reference to it, a lambda that captures it and a parameter
-// declared `var` that is given it share. A reference is its box.
+// declared with a name calls itself, `boxed` the locals of the function it
+// is written in that are kept in a box (see `Frame`), and `locals` those
+// of its parameters.
 struct Fn {
   .name:Bytes = noName,
   .targs:[ast.Type] = noTypes,
@@ -10292,20 +10297,117 @@ struct Fn {
   .captured:[Bytes:Value] = noValues,
   .named:Bytes = noName,
   .boxed:[Bytes:Bool] = noBoxed,
-  .cell:Value^? = nil,
+  .locals:[Bytes] = noNames,
 }
+
+// An array of the program being run. The machine changes it where it is
+// unless `shared` says that something else may hold it too, as the flag of
+// an array does in a compiled program; then it changes a copy instead,
+// which is put where the array was. See `share`.
+struct List { .xs:[Value] = [], .shared:Bool = false }
 
 // A new box, holding `v`.
 let boxOf(v:Value):Value {
   var held = v
-  .function(Fn { cell: .some(held^) })
+  .function(.box(held^))
 }
 
 // The `var` that the box `box` is.
 let cellOf(box:Value):Value^ {
   match box {
-    .function(f) => f.cell ?? bad(\'a box\'),
+    .function(.box(cell)) => cell,
     _ => bad(\'a box\'),
+  }
+}
+
+// A new array of the program, of `xs`.
+let listOf(xs:[Value]):Value { .function(.list(List^(xs))) }
+
+// The array `v` is.
+let listIn(v:Value):List^ {
+  match v {
+    .function(.list(l)) => l,
+    _ => bad(\'an array\'),
+  }
+}
+
+// The elements of the array `v`, all at once: for what only reads them.
+let arrayOf(v:Value):[Value] { listIn(v)^.xs }
+
+// The elements `from ..< to` of `l` put at the end of `c`, which holds
+// them as `l` does.
+let appended(c:List^, l:List^, from:I64, to:I64) {
+  for i in from ..< to {
+    let x = l^.xs[i]
+    share(x)
+    c^.xs.push(x)
+  }
+}
+
+// Whether two things held are the same one.
+let sameHeld(a:Held, b:Held):Bool {
+  match a {
+    .code(f) => match b { .code(g) => f === g, _ => false },
+    .box(x) => match b { .box(y) => x == y, _ => false },
+    .list(x) => match b { .list(y) => x == y, _ => false },
+  }
+}
+
+// A copy of the array `l`, which nothing else holds. What is in it is held
+// by both.
+let copied(l:List^):List^ {
+  let c = List^()
+  appended(c, l, 0, l^.xs.count)
+  c
+}
+
+// Says that `v` is held by something else as well, which is to change it
+// only after copying it: each array in it, through the fields of structs
+// and tuples. An array in a choice of a union is not reached that way,
+// but only by a pattern, which says so of what it binds.
+let share(v:Value) {
+  match v {
+    .function(.list(l)) => { l^.shared = true }
+    .record(_, fields) => { for x in fields { share(x) } }
+    _ => {}
+  }
+}
+
+// Whether the value of `e`, once it is kept, is held elsewhere too: as a
+// compiled program\'s `owned` says, one read from a variable, a field or
+// an element, or that a block, an `if` or a `match` gives.
+let kept(e:ast.Expr):Bool {
+  match e.node {
+    .varExpr(function: nil) => true,
+    .fieldExpr(function: nil) => true,
+    .indexExpr(e: inner) => ast.kind(ast.prune(ast.sure(inner.ty))) != \'adt\',
+    .blockExpr => true,
+    .ifExpr => true,
+    .matchExpr => true,
+    _ => false,
+  }
+}
+
+// `v`, the value of `e`, to be kept: shared if it is held elsewhere too.
+let owned(e:ast.Expr, v:Value):Value {
+  if kept(e) { share(v) }
+  v
+}
+
+// Shares what a call is given, `given`, for its arguments `args` from the
+// one at `from` on, as `Frame.given` says.
+let giving(f:Frame, args:[ast.Expr], from:I64, given:[Value]) {
+  for i in 0 ..< given.count {
+    if f.given(args[from + i]) { share(given[i]) }
+  }
+}
+
+// The local variable a place begins at, or what else it begins at.
+let rootOf(e:ast.Expr):ast.Expr {
+  match e.node {
+    .fieldExpr(e: inner, global: nil, deref: false) => rootOf(inner),
+    .indexExpr(e: inner) => rootOf(inner),
+    _ => e,
   }
 }
 
@@ -10320,6 +10422,8 @@ let cellOf(box:Value):Value^ {
 // place of the value, so that the two share it.
 struct Frame {
   .names:[Bytes] = noNames,
+  // The locals of the parameters.
+  .params:[Bytes] = noNames,
   .args:[ast.Type] = noTypes,
   .captured:[Bytes:Value] = noValues,
   .callee:Value = nothing,
@@ -10385,6 +10489,37 @@ extend Frame {
       cell^ = v
     } else {
       .set(name, v)
+    }
+  }
+
+  // Whether the value of `e`, which the call gives back, is held
+  // elsewhere too: as `kept` says, but a local of the call\'s own, which is
+  // gone with it, is given up as it is.
+  let .returned(e:ast.Expr):Bool {
+    match e.node {
+      .varExpr(local: .some(l), function: nil, global: nil) => {
+        if !.inBox(l) && !ast.has(.params, l) { return false }
+      }
+      _ => {}
+    }
+    kept(e)
+  }
+
+  // Whether the value of `e`, given to a parameter that is a `let`, is
+  // held elsewhere too: one read from a place that the callee could reach
+  // and change another way than through its parameter, as a top-level
+  // variable, a local that a lambda shares, or what a reference refers to.
+  let .given(e:ast.Expr):Bool {
+    match e.node {
+      .blockExpr => return false,
+      .ifExpr => return false,
+      .matchExpr => return false,
+      _ => {}
+    }
+    if !kept(e) { return false }
+    match rootOf(e).node {
+      .varExpr(local: .some(l), global: nil) => .inBox(l),
+      _ => true,
     }
   }
 
@@ -10514,13 +10649,6 @@ let bytesOf(v:Value):Bytes {
   match v {
     .bytes(b) => b,
     _ => bad(\'Bytes\'),
-  }
-}
-
-let arrayOf(v:Value):[Value] {
-  match v {
-    .array(xs) => xs,
-    _ => bad(\'an array\'),
   }
 }
 
@@ -10675,8 +10803,9 @@ union Task {
   // `continue` in the body comes to it.
   .loop(l:Loop),
   // A call ends here, and a `return` comes to it. `height` is how many
-  // values there were when it began, and `from` is what called it.
-  .done(height:I64, from:ast.Expr),
+  // values there were when it began, `from` is what called it, and
+  // `tail` what its body ends in, in its frame `f`.
+  .done(height:I64, from:ast.Expr, tail:ast.Expr?, f:Frame),
   // The top-level variable `name` has been made.
   .made(name:Bytes),
   // The element `i` of `array(n, f)`, the elements before it on the list
@@ -10708,7 +10837,9 @@ union Root {
 
 // The element `at` of an array, or the field `name` of a struct, which
 // `e` names.
-union Way { .element(at:I64), .field(e:ast.Expr, name:Bytes) }
+// `slot` is a field by where it is, for the machine\'s own changes of a
+// map.
+union Way { .element(at:I64), .field(e:ast.Expr, name:Bytes), .slot(at:I64) }
 
 // Where the working out of `e` has got to: its step `at`. One is made each
 // time an expression begins, and its task goes with it from step to step.
@@ -10741,6 +10872,8 @@ struct Callee {
   .decl:ast.FnDecl? = nil,
   .evaluates:Bool = false,
   .impls:Impls^ = Impls^(),
+  // The locals of its parameters.
+  .locals:[Bytes] = noNames,
   // For a function of core\'s maps that the machine carries out itself
   // when it can: one of those below, or else 0.
   .native:I64 = 0,
@@ -10859,7 +10992,7 @@ extend Machine {
     var i = .todo.count - 1
     while !evaluated(pos) && i >= base {
       match .todo[i] {
-        .done(_, from) => { pos = from.pos }
+        .done(_, from, _, _) => { pos = from.pos }
         _ => {}
       }
       i -= 1
@@ -10915,14 +11048,19 @@ extend Machine {
       .work(e, f) => .start(e, f),
       .rest(s) => .resume(s.e, s.f, s.at),
       .loop(var l) => .looped(var l),
-      .done(_, _) => { .calls -= 1 }
+      .done(_, _, tail, f) => {
+        .calls -= 1
+        if let t = tail {
+          if f.returned(t) { share(.vals[.vals.count - 1]) }
+        }
+      }
       .made(name) => {
         .making.pop()
         .globals[name] = .vals[.vals.count - 1]
       }
       .fill(callee, i, n) => {
         if i == n {
-          .give(.array(.take(n)))
+          .give(listOf(.take(n)))
         } else {
           .todo.push(Task.fill(callee, i + 1, n))
           .callValue(callee, [intValue(i)])
@@ -10937,7 +11075,7 @@ extend Machine {
           .float(floatFromBits(bits))
         })
       }
-      .putBack(p, f, local) => .put(p, f.value(local)),
+      .putBack(p, f, local) => .store(p, f.value(local)),
     }
   }
 
@@ -10955,11 +11093,17 @@ extend Machine {
     .call(name ++ \'%init\', [], [])
   }
 
-  // A call under way: where a `return` in it is to come to.
-  var .enter() {
+  // A call of `body` in `f` under way: where a `return` in it is to come
+  // to.
+  var .enter(body:ast.Expr, f:Frame) {
     .calls += 1
     if .calls > maxCalls { raise(\'calls nest too deeply\') }
-    .todo.push(Task.done(.vals.count, .here))
+    let tail = match body.node {
+      .blockExpr(_, tail) => tail,
+      _ => .some(body),
+    }
+    .todo.push(Task.done(.vals.count, .here, tail, f))
+    .todo.push(Task.work(body, f))
   }
 
   // A call of the top-level function `name` at the type arguments `targs`.
@@ -11017,9 +11161,14 @@ extend Machine {
     if c.native > 0 && .carryOut(c.native, targs, args) { return }
     let decl = c.decl ?? bad(\'the body of \' ++ c.name)
     var frame = if c.sig.tparams.count == 0 {
-      Frame { boxed: decl.boxed }
+      Frame { params: c.locals, boxed: decl.boxed }
     } else {
-      Frame { names: c.sig.tparams, args: targs, boxed: decl.boxed }
+      Frame {
+        names: c.sig.tparams,
+        args: targs,
+        params: c.locals,
+        boxed: decl.boxed,
+      }
     }
     for i in 0 ..< decl.params.count {
       if i < c.sig.vars.count && c.sig.vars[i] {
@@ -11031,8 +11180,7 @@ extend Machine {
     if let p = back {
       .todo.push(Task.putBack(p, frame, decl.params[0].local))
     }
-    .enter()
-    .todo.push(Task.work(decl.body, frame))
+    .enter(decl.body, frame)
   }
 
   // The extension of the trait of `method`, which `c` is, that the type
@@ -11068,6 +11216,9 @@ extend Machine {
       if let w = .evaluator { c.evaluates = decl === w }
       if !c.evaluates { check.checkLater(var .info, name) }
       c.decl = .some(decl)
+      var locals:[Bytes] = []
+      for p in decl.params { locals.push(p.local) }
+      c.locals = locals
     }
     .callees[name] = c
     c
@@ -11075,36 +11226,36 @@ extend Machine {
 
   // Carries out core\'s `mapFind(m, k)`, `mapPlace(m, k, e)`, `mapGet(m,
   // k)` or `mapSet(m, k, v)`, as `what` says, if the machine can hash a
-  // key of the type `targs[0]` itself, and says whether it did.
+  // key of the type `targs[0]` itself, and says whether it did. Each
+  // array of the map that is changed is changed where it is, unless
+  // something else may hold it.
   var .carryOut(what:I64, targs:[ast.Type], args:[Value]):Bool {
     let h = hashOf(args[1], targs[0]) ?? return false
     // `mapPlace` and `mapSet` are given their map as `var m`: its box.
     let changes = what == placeEntry || what == setEntry
-    let map = if changes { cellOf(args[0])^ } else { args[0] }
-    let (of, fields) = match map {
-      .record(of, fields) => (of, fields),
-      _ => bad(\'a map\'),
+    let m = if changes { cellOf(args[0])^ } else { args[0] }
+    let at = if changes {
+      Place(.box(cellOf(args[0])))
+    } else {
+      Place(.none(m))
     }
-    var m = fields
-    var slots = arrayOf(m[slotsField])
-    let n = slots.count
+    let fields = fieldsOf(m)
+    let slots = listIn(fields[slotsField])
+    let n = slots^.xs.count
     var s = slotOf(h, n)
     if what == placeEntry {
-      while intOf(slots[s]) >= 0 { s = (s + 1) % n }
-      slots[s] = args[2]
-      m[slotsField] = .array(slots)
-      let cell = cellOf(args[0])
-      cell^ = .record(of, m)
+      while intOf(slots^.xs[s]) >= 0 { s = (s + 1) % n }
+      .mine(at, slotsField)^.xs[s] = args[2]
       .give(nothing)
       return true
     }
-    var keys = arrayOf(m[keysField])
-    let live = arrayOf(m[liveField])
-    var e = intOf(slots[s])
+    let keys = listIn(fields[keysField])
+    let live = listIn(fields[liveField])
+    var e = intOf(slots^.xs[s])
     while e >= 0 {
-      if boolOf(live[e]) && keys[e] == args[1] { break }
+      if boolOf(live^.xs[e]) && keys^.xs[e] == args[1] { break }
       s = (s + 1) % n
-      e = intOf(slots[s])
+      e = intOf(slots^.xs[s])
     }
     if what == findEntry {
       .give(intValue(e))
@@ -11114,31 +11265,39 @@ extend Machine {
       if e < 0 {
         .give(nilValue)
       } else {
-        let v = arrayOf(m[valuesField])[e]
+        let v = listIn(fields[valuesField])^.xs[e]
         .give(.choice(\'core.Option\', \'core.Option.some\', [v]))
       }
       return true
     }
-    var values = arrayOf(m[valuesField])
+    // What is put in the map is held by the caller as well.
+    share(args[1])
+    share(args[2])
     if e >= 0 {
-      values[e] = args[2]
-    } else {
-      // A new key: one that would fill more than half the slots is left
-      // to core, which makes the table larger. `s` is the first free slot.
-      if (keys.count + 1) * 2 > n { return false }
-      slots[s] = intValue(keys.count)
-      keys.push(args[1])
-      values.push(args[2])
-      m[liveField] = .array(live ++ [yes])
-      m[countField] = intValue(intOf(m[countField]) + 1)
-      m[keysField] = .array(keys)
-      m[slotsField] = .array(slots)
+      .mine(at, valuesField)^.xs[e] = args[2]
+      .give(nothing)
+      return true
     }
-    m[valuesField] = .array(values)
-    let cell = cellOf(args[0])
-    cell^ = .record(of, m)
+    // A new key: one that would fill more than half the slots is left to
+    // core, which makes the table larger. `s` is the first free slot.
+    let count = keys^.xs.count
+    if (count + 1) * 2 > n { return false }
+    .mine(at, slotsField)^.xs[s] = intValue(count)
+    .mine(at, keysField)^.xs.push(args[1])
+    .mine(at, valuesField)^.xs.push(args[2])
+    .mine(at, liveField)^.xs.push(yes)
+    var p = at
+    p.ways.push(.slot(countField))
+    .put(p, intValue(intOf(fields[countField]) + 1))
     .give(nothing)
     true
+  }
+
+  // The array in the field `n` of the map at `at`, to be changed.
+  var .mine(at:Place, n:I64):List^ {
+    var p = at
+    p.ways.push(.slot(n))
+    listIn(.uniqueAt(p))
   }
 
   // `World.eval` of the program being run, by the World of the program
@@ -11160,7 +11319,7 @@ extend Machine {
   // A call of a function value.
   var .callValue(callee:Value, args:[Value]) {
     let f = match callee {
-      .function(f) => f,
+      .function(.code(f)) => f,
       _ => bad(\'a function\'),
     }
     if f.name.count > 0 {
@@ -11171,6 +11330,7 @@ extend Machine {
       names: f.names,
       args: f.args,
       captured: f.captured,
+      params: f.locals,
       callee: callee,
       boxed: f.boxed,
     }
@@ -11183,8 +11343,7 @@ extend Machine {
         frame.bind(p.local, args[i])
       }
     }
-    .enter()
-    .todo.push(Task.work(f.body ?? bad(\'a body\'), frame))
+    .enter(f.body ?? bad(\'a body\'), frame)
   }
 
   // The concrete type of `e` in this call.
@@ -11249,7 +11408,7 @@ extend Machine {
         if let g = glob { return .globals[g] }
         if let name = function {
           let named = Fn { name: name, targs: substAllIn(targs, f) }
-          return .some(.function(named))
+          return .some(.function(.code(named)))
         }
         .some(.local(local ?? bad(\'a local\'), f))
       }
@@ -11271,7 +11430,7 @@ extend Machine {
         if let g = glob { return .globals[g] }
         if let named = function {
           let fv = Fn { name: named, targs: substAllIn(targs, f) }
-          return .some(.function(fv))
+          return .some(.function(.code(fv)))
         }
         let whole = .quick(inner, f) ?? return nil
         if deref { return .some(cellOf(whole)^) }
@@ -11295,7 +11454,7 @@ extend Machine {
       .caretExpr(e: inner, local: local) => {
         if let l = local { return .some(f.held(l)) }
         let v = .quick(inner, f) ?? return nil
-        .some(boxOf(v))
+        .some(boxOf(owned(inner, v)))
       }
       .binaryExpr(op, left, right) => {
         let l = .quick(left, f) ?? return nil
@@ -11432,6 +11591,17 @@ extend Machine {
     .start(parts[first], f)
   }
 
+  // Works out `parts` in order, leaving their values on the list.
+  var .startAll(parts:[ast.Expr], f:Frame) {
+    if parts.count == 0 { return }
+    var i = parts.count - 1
+    while i > 0 {
+      .todo.push(Task.work(parts[i], f))
+      i -= 1
+    }
+    .start(parts[0], f)
+  }
+
   // Goes on with `e` at step `at`, the values it asked for on the list.
   var .resume(e:ast.Expr, f:Frame, at:I64) {
     .here = e
@@ -11439,7 +11609,9 @@ extend Machine {
       .callExpr(callee, args, direct, targs, _, _) => {
         if at == 2 {
           let fv = .vals.pop()
-          .callValue(fv, .take(args.count))
+          let given = .take(args.count)
+          giving(f, args, 0, given)
+          .callValue(fv, given)
         } else if let d = direct {
           if .changes(e, d) {
             var parts:[ast.Expr] = []
@@ -11447,7 +11619,13 @@ extend Machine {
             let given = .take(parts.count + args.count - 1)
             var next = 0
             let p = .placeOf(args[0], f, given, var next)
-            .changing(e, f, d, p, given.slice(next, given.count), targs)
+            let rest = given.slice(next, given.count)
+            if d == \'%push\' {
+              owned(args[1], rest[0])
+            } else {
+              giving(f, args, 1, rest)
+            }
+            .changing(e, f, d, p, rest, targs)
           } else {
             .direct(e, f, d, args, .take(args.count), targs)
           }
@@ -11470,16 +11648,20 @@ extend Machine {
           _ => wrong(\'a struct\'),
         }
       }
-      .arrayExpr(elems) => .give(.array(.take(elems.count))),
+      .arrayExpr(elems) => {
+        let given = .take(elems.count)
+        for i in 0 ..< given.count { owned(elems[i], given[i]) }
+        .give(listOf(given))
+      }
       .indexExpr(inner, _) => {
         let given = .take(2)
         .index(f, inner, given[0], given[1])
       }
       .unaryExpr(op, _) => .give(.unary(e, f, op, .vals.pop())),
       .inoutExpr => .give(.vals.pop()),
-      .caretExpr(local: local) => {
+      .caretExpr(e: inner, local: local) => {
         let v = .vals.pop()
-        .give(if let l = local { f.held(l) } else { boxOf(v) })
+        .give(if let l = local { f.held(l) } else { boxOf(owned(inner, v)) })
       }
       .binaryExpr(op, left, right) => {
         .binary(e, f, op, left, right, at)
@@ -11505,8 +11687,15 @@ extend Machine {
         wrong(\'a match that fits\')
       }
       .blockExpr(stmts, tail) => .block(e, f, stmts, tail, at),
-      .returnExpr(_) => .unwind(returning, nil, .vals.pop()),
-      .assignExpr(target, _, _) => .assigned(f, target),
+      .returnExpr(value) => {
+        let v = .vals.pop()
+        if f.returned(ast.sure(value)) { share(v) }
+        .unwind(returning, nil, v)
+      }
+      .assignExpr(target, value, moved) => {
+        if !moved { owned(value, .vals[.vals.count - 1]) }
+        .assigned(f, target)
+      }
       _ => wrong(\'a node to go on with\'),
     }
   }
@@ -11558,7 +11747,7 @@ extend Machine {
             return
           }
         }
-        .done(height, _) => {
+        .done(height, _, _, _) => {
           if how != returning { wrong(\'a loop to leave\') }
           .cut(height)
           .give(v)
@@ -11584,19 +11773,31 @@ extend Machine {
     while true {
       if i > 0 {
         match stmts[i - 1].node {
-          .letStmt(local: local) => { frame.bind(local, .vals.pop()) }
+          .letStmt(local: local, init: init, unique: unique) => {
+            frame.bind(local, if unique {
+              .uniqueAt(.placeTaken(init, frame))
+            } else {
+              owned(init, .vals.pop())
+            })
+          }
           .exprStmt(_, _) => { .vals.pop() }
         }
       }
       if i == stmts.count { break }
-      let next = match stmts[i].node {
-        .letStmt(init: init) => init,
-        .exprStmt(inner, _) => inner,
-      }
       let t = rested(e, frame, i + 1)
       let mark = .todo.count
       .todo.push(t)
-      .start(next, frame)
+      match stmts[i].node {
+        // A copy that a call changes, of a place made its own first: what
+        // is worked out is the parts of the place.
+        .letStmt(init: init, unique: true) => {
+          var parts:[ast.Expr] = []
+          .placeParts(init, frame, var parts)
+          .startAll(parts, frame)
+        }
+        .letStmt(init: init) => .start(init, frame),
+        .exprStmt(inner, _) => .start(inner, frame),
+      }
       // Still waiting, or left by `break`, `continue` or `return`.
       if .todo.count != mark + 1 || .todo[mark] !== t { return }
       .todo.pop()
@@ -11633,7 +11834,9 @@ extend Machine {
       captured = [:]
       for c in captures { captured[c.local] = f.held(c.local) }
     }
-    .function(Fn {
+    var locals:[Bytes] = []
+    for p in params { locals.push(p.local) }
+    .function(.code(Fn {
       params: params,
       body: .some(body),
       names: f.names,
@@ -11641,7 +11844,8 @@ extend Machine {
       captured: captured,
       named: nameLocal,
       boxed: f.boxed,
-    })
+      locals: locals,
+    }))
   }
 
   // A choice of a union, or a number conversion such as `F64(n)`.
@@ -11655,6 +11859,7 @@ extend Machine {
     conv:Bytes,
   ) {
     if conv.count == 0 {
+      for i in 0 ..< given.count { owned(args[i], given[i]) }
       .give(.choice(adt, ctor, given))
     } else if conv == \'Float64\' || conv == \'Float32\' {
       .toFloat(f, conv, args, given)
@@ -11667,7 +11872,9 @@ extend Machine {
     let info = .info.adts[adt] ?? bad(\'the struct \' ++ adt)
     let given = .take(inits.count)
     var made:[Bytes:Value] = [:]
-    for i in 0 ..< inits.count { made[inits[i].name] = given[i] }
+    for i in 0 ..< inits.count {
+      made[inits[i].name] = owned(inits[i].value, given[i])
+    }
     var fields:[Value] = []
     for d in info.fields { fields.push(made[d.name] ?? .unit) }
     .give(.record(adt, fields))
@@ -11713,6 +11920,7 @@ extend Machine {
     targs:[ast.Type],
   ) {
     if e.place >= 0 {
+      giving(f, args, 0, given)
       .callWith(.calleeAt[e.place], substAllIn(targs, f), given)
     } else if d.startsWith(\'%\') {
       .give(.builtin(d, given))
@@ -11724,13 +11932,15 @@ extend Machine {
       .todo.push(Task.fill(given[1], 0, n))
     } else if d == \'bytes\' {
       var out:[Byte] = []
-      for x in arrayOf(given[0]) {
-        let n = intOf(x)
+      let l = listIn(given[0])
+      for i in 0 ..< l^.xs.count {
+        let n = intOf(l^.xs[i])
         if n < 0 || n > 255 { raise(notByte(n)) }
         out.push(Byte(n))
       }
       .give(.bytes(bytes(out)))
     } else {
+      giving(f, args, 0, given)
       .callWith(.calleeOf(e, d), substAllIn(targs, f), given)
     }
   }
@@ -11741,8 +11951,7 @@ extend Machine {
     if d == \'%len\' {
       return match a {
         .bytes(b) => intValue(b.count),
-        .array(xs) => intValue(xs.count),
-        _ => bad(\'Bytes or an array\'),
+        _ => intValue(listIn(a)^.xs.count),
       }
     }
     if d == \'%slice\' {
@@ -11750,13 +11959,16 @@ extend Machine {
       let to = intOf(given[2])
       let n = match a {
         .bytes(b) => b.count,
-        .array(xs) => xs.count,
-        _ => bad(\'Bytes or an array\'),
+        _ => listIn(a)^.xs.count,
       }
       if from < 0 || to > n || from > to { raise(\'slice out of range\') }
       return match a {
         .bytes(b) => .bytes(b.slice(from, to)),
-        _ => .array(arrayOf(a).slice(from, to)),
+        _ => {
+          let c = List^()
+          appended(c, listIn(a), from, to)
+          .function(.list(c))
+        }
       }
     }
     if d == \'%exit\' {
@@ -11908,7 +12120,14 @@ extend Machine {
     if op == \'++\' {
       return match l {
         .bytes(a) => .some(.bytes(a ++ bytesOf(r))),
-        _ => .some(.array(arrayOf(l) ++ arrayOf(r))),
+        _ => {
+          let a = listIn(l)
+          let b = listIn(r)
+          let c = List^()
+          appended(c, a, 0, a^.xs.count)
+          appended(c, b, 0, b^.xs.count)
+          .some(.function(.list(c)))
+        }
       }
     }
     let lt = .typeOf(left, f)
@@ -11948,7 +12167,6 @@ extend Machine {
         floatBits32(a) == floatBits32(b) || (a != a && b != b)
       }
       .bytes(a) => a === bytesOf(r),
-      .array(a) => a === arrayOf(r),
       .record(_, a) => a === fieldsOf(r),
       // A choice without fields is new every time, and any two are the
       // same nonetheless.
@@ -11957,7 +12175,7 @@ extend Machine {
         _ => false,
       },
       .function(a) => match r {
-        .function(b) => a === b,
+        .function(b) => sameHeld(a, b),
         _ => false,
       },
       _ => false,
@@ -12007,7 +12225,7 @@ extend Machine {
         let given = .take(parts.count + 1)
         var next = 0
         let p = .placeOf(target, f, given, var next)
-        .put(p, given[next])
+        .store(p, given[next])
       }
     }
     .give(nothing)
@@ -12031,18 +12249,14 @@ extend Machine {
     given:[Value],
     targs:[ast.Type],
   ) {
-    let mine = .read(p)
+    let mine = .uniqueAt(p)
     if d == \'%push\' {
-      var xs = arrayOf(mine)
-      xs.push(given[0])
-      .put(p, .array(xs))
+      listIn(mine)^.xs.push(given[0])
       .give(nothing)
     } else if d == \'%pop\' {
-      var xs = arrayOf(mine)
-      if xs.count == 0 { raise(\'pop from an empty array\') }
-      let last = xs.pop()
-      .put(p, .array(xs))
-      .give(last)
+      let l = listIn(mine)
+      if l^.xs.count == 0 { raise(\'pop from an empty array\') }
+      .give(l^.xs.pop())
     } else {
       let args = [mine] ++ given
       .callWith(.calleeOf(e, d), substAllIn(targs, f), args, .some(p))
@@ -12120,10 +12334,44 @@ extend Machine {
     }
   }
 
+  // The place `e`, the values of its parts taken off the list.
+  var .placeTaken(e:ast.Expr, f:Frame):Place {
+    var parts:[ast.Expr] = []
+    .placeParts(e, f, var parts)
+    let given = .take(parts.count)
+    var next = 0
+    .placeOf(e, f, given, var next)
+  }
+
   // The value at `p`.
   var .read(p:Place):Value {
     var v = .rootValue(p.root)
     for w in p.ways { v = .toward(v, w) }
+    v
+  }
+
+  // The value at `p`, about to be changed: each array on the way to it,
+  // and it, made its own first, copied and put back if something else may
+  // hold it.
+  var .uniqueAt(p:Place):Value {
+    var at = Place(p.root)
+    var v = .rootValue(p.root)
+    var k = 0
+    while true {
+      match v {
+        .function(.list(l)) => {
+          if l^.shared {
+            v = .function(.list(copied(l)))
+            .put(at, v)
+          }
+        }
+        _ => {}
+      }
+      if k == p.ways.count { return v }
+      v = .toward(v, p.ways[k])
+      at.ways.push(p.ways[k])
+      k += 1
+    }
     v
   }
 
@@ -12141,9 +12389,9 @@ extend Machine {
   var .toward(whole:Value, w:Way):Value {
     match w {
       .element(n) => {
-        let xs = arrayOf(whole)
-        if n < 0 || n >= xs.count { raise(\'index out of range\') }
-        xs[n]
+        let l = listIn(whole)
+        if n < 0 || n >= l^.xs.count { raise(\'index out of range\') }
+        l^.xs[n]
       }
       .field(e, name) => {
         match whole {
@@ -12151,11 +12399,23 @@ extend Machine {
           _ => bad(\'a struct\'),
         }
       }
+      .slot(n) => fieldsOf(whole)[n],
     }
   }
 
-  // Puts `v` at `p`: each value on the way, from the innermost out, is
-  // made anew with the one inside it changed.
+  // Puts `v` at `p`, each array on the way to it made its own first.
+  var .store(p:Place, v:Value) {
+    if p.ways.count > 0 {
+      .uniqueAt(Place(p.root, p.ways.slice(0, p.ways.count - 1)))
+    }
+    .put(p, v)
+  }
+
+  // Puts `v` at `p`, whose arrays on the way are their own, as `uniqueAt`
+  // leaves them, but for the one that `p` is in, if that is one. An array
+  // that nothing else holds is changed where it is, and what holds it
+  // stays as it was; any other value is made anew with the part in it
+  // changed, and put back in turn.
   var .put(p:Place, v:Value) {
     var along:[Value] = [.rootValue(p.root)]
     while along.count < p.ways.count {
@@ -12164,7 +12424,38 @@ extend Machine {
     var part = v
     var i = p.ways.count - 1
     while i >= 0 {
-      part = .replaced(along[i], p.ways[i], part)
+      let whole = along[i]
+      match p.ways[i] {
+        .element(n) => {
+          let l = listIn(whole)
+          if n < 0 || n >= l^.xs.count { raise(\'index out of range\') }
+          if !l^.shared {
+            l^.xs[n] = part
+            return
+          }
+          let c = copied(l)
+          c^.xs[n] = part
+          part = .function(.list(c))
+        }
+        .field(e, name) => {
+          match whole {
+            .record(adt, var fields) => {
+              fields[.field(e, adt, name)] = part
+              part = .record(adt, fields)
+            }
+            _ => wrong(\'a struct\'),
+          }
+        }
+        .slot(n) => {
+          match whole {
+            .record(adt, var fields) => {
+              fields[n] = part
+              part = .record(adt, fields)
+            }
+            _ => wrong(\'a struct\'),
+          }
+        }
+      }
       i -= 1
     }
     match p.root {
@@ -12175,33 +12466,14 @@ extend Machine {
     }
   }
 
-  // `whole` with the part that `w` leads to `part` instead.
-  var .replaced(whole:Value, w:Way, part:Value):Value {
-    match w {
-      .element(n) => {
-        var xs = arrayOf(whole)
-        if n < 0 || n >= xs.count { raise(\'index out of range\') }
-        xs[n] = part
-        .array(xs)
-      }
-      .field(e, name) => {
-        match whole {
-          .record(adt, var fields) => {
-            fields[.field(e, adt, name)] = part
-            .record(adt, fields)
-          }
-          _ => bad(\'a struct\'),
-        }
-      }
-    }
-  }
-
   // Whether `v`, of type `t`, fits the pattern `p`, whose names are then
   // bound in `f`.
   let .matches(p:ast.Pattern, v:Value, t:ast.Type, f:Frame):Bool {
     match p.node {
       .wildPat => true,
+      // What a pattern binds is held by the value matched as well.
       .bindPat(_, local, _) => {
+        share(v)
         f.bind(local, v)
         true
       }
@@ -12348,20 +12620,20 @@ let madeOwn(v:Value, inside:[Value]):Value {
     .string(s) => fields.push(stringValue(s._bytes)),
     .unit => {}
     .map(keys, _) => {
-      fields.push(.array(inside.slice(0, keys.count)))
-      fields.push(.array(inside.slice(keys.count, inside.count)))
+      fields.push(listOf(inside.slice(0, keys.count)))
+      fields.push(listOf(inside.slice(keys.count, inside.count)))
     }
     .record(of, _) => {
       fields.push(.bytes(of))
-      fields.push(.array(inside))
+      fields.push(listOf(inside))
     }
     .choice(of, ctor, _) => {
       fields.push(.bytes(of))
       fields.push(.bytes(ctor))
-      fields.push(.array(inside))
+      fields.push(listOf(inside))
     }
-    .array(_) => fields.push(.array(inside)),
-    .set(_) => fields.push(.array(inside)),
+    .array(_) => fields.push(listOf(inside)),
+    .set(_) => fields.push(listOf(inside)),
     // A number, a Bool, Bytes and a function are held as they are.
     _ => fields.push(v),
   }
@@ -12372,10 +12644,10 @@ let madeOwn(v:Value, inside:[Value]):Value {
 // are found by a call.
 let indexed(whole:Value, i:Value):Value? {
   match whole {
-    .array(xs) => {
+    .function(.list(l)) => {
       let n = intOf(i)
-      if n < 0 || n >= xs.count { raise(\'index out of range\') }
-      .some(xs[n])
+      if n < 0 || n >= l^.xs.count { raise(\'index out of range\') }
+      .some(l^.xs[n])
     }
     .bytes(b) => {
       let n = intOf(i)
@@ -12547,7 +12819,7 @@ use lexer
 use parser
 
 // A function of the program a World runs, as a `Value` holds it.
-typealias Function = interp.Fn
+typealias Function = interp.Held
 
 // What evaluating has to keep between one `eval` and the next: the machine,
 // which has what the checker has learned of the program. `marks` says how
@@ -12838,7 +13110,9 @@ let exporting(m:interp.Machine, v:Value, t:ast.Type):Export {
           .choice(_, _, fields) => {
             for f in fields {
               match f {
-                .array(xs) => { for e in xs { add(e, t) } }
+                .function(.list(l)) => {
+                  for i in 0 ..< l^.xs.count { add(l^.xs[i], t) }
+                }
                 _ => {}
               }
             }

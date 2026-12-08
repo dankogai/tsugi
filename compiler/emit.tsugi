@@ -1438,12 +1438,16 @@ extend Code {
     let name = direct ?? ''
     var changes = name == '%push' || name == '%pop'
     if let sig = .em^.info.fns[name] { if sig.changes { changes = true } }
+    // The length of an array is read where it is, and nothing holds the
+    // array after.
     var given = ''
     for i in 0 ..< args.count {
       given ++= ' ' ++ if i == 0 && changes {
         .mutable(args[i])
       } else if i == 1 && name == '%push' {
         .owned(args[i])
+      } else if name == '%len' {
+        .value(args[i])
       } else {
         .given(args[i])
       }

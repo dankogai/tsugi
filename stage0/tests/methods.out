@@ -5,8 +5,8 @@
 3
 0
 some(2)
-some(3)
-stack of [1, 2]
+some(1.5)
+stack of [1]
 nil
 21
 hey!!

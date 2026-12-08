@@ -1,0 +1,106 @@
+// Structs, arrays and maps are values: another name for one is a copy,
+// made when one of them is changed. A reference is shared.
+
+struct P { .x:I64, .xs:[I64] }
+
+extend P {
+  var .bump() {
+    .x += 1
+    .xs.push(.x)
+  }
+}
+
+let grow(var xs:[I64]) { xs.push(9) }
+
+let fresh():[I64] {
+  var out = [0]
+  out.push(1)
+  out
+}
+
+let main() {
+  // An array, copied when either is changed.
+  let a = [1, 2]
+  var b = a
+  say(a === b)
+  b.push(3)
+  b[0] = 10
+  say(a)
+  say(b)
+  say(a === b)
+
+  // An array inside another.
+  var grid = [[1], [2]]
+  let row = grid[0]
+  grid[0].push(5)
+  grid[1][0] = 7
+  say(row)
+  say(grid)
+
+  // A struct holding an array.
+  let p = P(1, [1])
+  var q = p
+  q.xs.push(2)
+  q.x = 5
+  say(p.x)
+  say(p.xs)
+  say(q.x)
+  say(q.xs)
+
+  // A function declared `var` changes its own copy.
+  var r = q
+  r.bump()
+  say(q.xs)
+  say(r.xs)
+
+  // A `var` parameter changes the variable given.
+  var c = a
+  grow(var c)
+  say(a)
+  say(c)
+
+  // Elements of an array of structs.
+  var ps = [p, p]
+  ps[1].x = 7
+  ps[0].xs.push(3)
+  say(ps[0].x)
+  say(ps[1].x)
+  say(ps[0].xs)
+  say(ps[1].xs)
+  say(p.xs)
+
+  // A map.
+  var m = [1: [1]]
+  let n = m
+  m[2] = [2]
+  say(n.count)
+  say(m.count)
+
+  // A loop variable is a copy too.
+  for var xs in grid {
+    xs.push(0)
+  }
+  say(grid)
+
+  // What a function returns is its own.
+  var f = fresh()
+  let g = fresh()
+  f.push(2)
+  say(f)
+  say(g)
+
+  // A closure shares the `var` it captures, and a reference is shared.
+  var k = [1]
+  let add = { (v:I64) in k.push(v) }
+  add(2)
+  add(3)
+  say(k)
+  let s = [1]^
+  let t = s
+  t^.push(2)
+  say(s^)
+  var u = s^
+  u.push(3)
+  say(s^)
+  say(u)
+}

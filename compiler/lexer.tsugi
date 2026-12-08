@@ -54,8 +54,7 @@ let byFirst(xs:[Bytes]):[[Bytes]] {
     out.push(none)
   }
   for x in xs {
-    var those = out[I64(x[0])]
-    those.push(x)
+    out[I64(x[0])].push(x)
   }
   out
 }

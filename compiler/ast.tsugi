@@ -99,7 +99,16 @@ recursive union Type {
 
 // `sol` is filled in by unification. `div` marks the type of `return`,
 // `break` and `continue`, which never produce a value and so fit anywhere.
-struct Meta { .id:I64, .div:Bool, .sol:Type? = nil }
+// Every copy of a variable shares its `sol`, in a cell it refers to, so
+// that solving one solves it wherever it is.
+struct Meta { .id:I64, .div:Bool, ._cell:MetaCell^ }
+struct MetaCell { .sol:Type? }
+
+let meta(id:I64, div:Bool):Meta { Meta(id, div, MetaCell^(nil)) }
+
+extend Meta {
+  var .sol:Type? { get { ._cell^.sol } set { ._cell^.sol = newValue } }
+}
 
 // Follows solved inference variables to the type they stand for.
 let prune(t:Type):Type {
@@ -339,7 +348,22 @@ recursive union TypeExpr {
   .fnType(pos:Pos, params:[TypeExpr], ret:TypeExpr?, vars:[Bool] = []),
 }
 
-struct Pattern { .pos:Pos, .node:PatternNode }
+// A pattern, a statement and an expression keep what the checker fills in
+// in a cell that every copy of them shares: what it writes into one is
+// seen wherever the tree holds it.
+struct Pattern { .pos:Pos, ._cell:PatternCell^ }
+struct PatternCell { .node:PatternNode }
+
+let pattern(pos:Pos, node:PatternNode):Pattern {
+  Pattern(pos, PatternCell^(node))
+}
+
+extend Pattern {
+  var .node:PatternNode {
+    get { ._cell^.node }
+    set { ._cell^.node = newValue }
+  }
+}
 
 // The checker gives a name its `local`, and a constructor its full name,
 // `ctor`, and that of its type, `adt`.
@@ -370,7 +394,14 @@ recursive union PatternNode {
 
 struct Arm { .pat:Pattern, .body:Expr }
 
-struct Stmt { .pos:Pos, .node:StmtNode }
+struct Stmt { .pos:Pos, ._cell:StmtCell^ }
+struct StmtCell { .node:StmtNode }
+
+let stmt(pos:Pos, node:StmtNode):Stmt { Stmt(pos, StmtCell^(node)) }
+
+extend Stmt {
+  var .node:StmtNode { get { ._cell^.node } set { ._cell^.node = newValue } }
+}
 
 recursive union StmtNode {
   // `mut` for `var` rather than `let`. `local` comes from the checker.
@@ -383,6 +414,9 @@ recursive union StmtNode {
     // The value must be a tuple of this many members, `let (a, b) = ...`;
     // 0 for any other.
     arity:I64 = 0,
+    // A copy given to a parameter declared `var`, which is put back after
+    // the call: `init` is a place, made to hold a value of its own.
+    unique:Bool = false,
   ),
   // `semi` is false for a block-like expression used as a statement.
   .exprStmt(e:Expr, semi:Bool),
@@ -392,14 +426,25 @@ recursive union StmtNode {
 // checker can put another node in the same place. The checker also gives
 // every expression its type, `ty`, and fills in the fields of a node that
 // are said below to be its own; they are empty after parsing.
-struct Expr {
-  .pos:Pos,
+struct Expr { .pos:Pos, ._cell:ExprCell^ }
+
+struct ExprCell {
   .node:Node,
-  .ty:Type? = nil,
+  .ty:Type?,
   // For the interpreter: where in its struct the field that this reads
   // is, or which of the functions it has looked up this calls, once it
   // has looked; -1 until then.
-  .place:I64 = -1,
+  .place:I64,
+}
+
+let expr(pos:Pos, node:Node, ty:Type? = nil, place:I64 = -1):Expr {
+  Expr(pos, ExprCell^(node, ty, place))
+}
+
+extend Expr {
+  var .node:Node { get { ._cell^.node } set { ._cell^.node = newValue } }
+  var .ty:Type? { get { ._cell^.ty } set { ._cell^.ty = newValue } }
+  var .place:I64 { get { ._cell^.place } set { ._cell^.place = newValue } }
 }
 
 recursive union Node {
@@ -544,7 +589,8 @@ recursive union Node {
     mut:Bool = false,
   ),
   // The target is a variable, an element, a field or a `Type::name`.
-  .assignExpr(target:Expr, value:Expr),
+  // `moved` puts back a copy that a call was given.
+  .assignExpr(target:Expr, value:Expr, moved:Bool = false),
   .returnExpr(value:Expr?),
   .breakExpr(label:Bytes?),
   .continueExpr(label:Bytes?),
@@ -723,48 +769,146 @@ let mentions(t:TypeExpr, name:Bytes):Bool {
 }
 
 // `body` is always a block. `takesSelf`: the first parameter is `self`.
-// `selfTy`: in an extension, the type `Self` stands for, from the checker.
+// What the checker fills in, and the body parsed late, are in a cell that
+// every copy of the declaration shares.
 struct FnDecl {
-  .name:Bytes,
   .short:Bytes,
   .mod:Module,
   .pos:Pos,
-  .tparams:[TypeParam],
-  .params:[Param],
   .ret:TypeExpr?,
-  .body:Expr,
   .takesSelf:Bool,
-  .selfTy:Type? = nil,
   // `let .name: T { ... }`: a property, read as `value.name`.
-  .prop:Bool = false,
+  .prop:Bool,
+  ._cell:FnCell^,
+}
+
+struct FnCell {
+  // A function of an extension is named after its type by the checker,
+  // which gives it the type parameters of the extension too.
+  .name:Bytes,
+  .tparams:[TypeParam],
+  // In an extension, the type `Self` stands for, from the checker.
+  .selfTy:Type?,
+  // The checker gives each its `local`.
+  .params:[Param],
+  .body:Expr,
   // What parses the body, if it is still to be parsed; `body` is empty
   // until then (see `parser.parse`).
-  .later:(():Expr)? = nil,
+  .later:(():Expr)?,
   // The locals of the body, lambdas included, that are a `var` a lambda
   // captures: each is kept in a box, which the lambda shares (set by the
   // checker).
-  .boxed:[Bytes:Bool] = [:],
+  .boxed:[Bytes:Bool],
+}
+
+let fnDecl(
+  name:Bytes,
+  short:Bytes,
+  mod:Module,
+  pos:Pos,
+  tparams:[TypeParam],
+  params:[Param],
+  ret:TypeExpr?,
+  body:Expr,
+  takesSelf:Bool,
+  selfTy:Type? = nil,
+  prop:Bool = false,
+  later:(():Expr)? = nil,
+):FnDecl {
+  FnDecl(
+    short,
+    mod,
+    pos,
+    ret,
+    takesSelf,
+    prop,
+    FnCell^(name, tparams, selfTy, params, body, later, [:]),
+  )
+}
+
+extend FnDecl {
+  var .name:Bytes { get { ._cell^.name } set { ._cell^.name = newValue } }
+  var .tparams:[TypeParam] {
+    get { ._cell^.tparams }
+    set { ._cell^.tparams = newValue }
+  }
+  var .selfTy:Type? {
+    get { ._cell^.selfTy }
+    set { ._cell^.selfTy = newValue }
+  }
+  var .params:[Param] {
+    get { ._cell^.params }
+    set { ._cell^.params = newValue }
+  }
+  var .body:Expr { get { ._cell^.body } set { ._cell^.body = newValue } }
+  var .later:(():Expr)? {
+    get { ._cell^.later }
+    set { ._cell^.later = newValue }
+  }
+  var .boxed:[Bytes:Bool] {
+    get { ._cell^.boxed }
+    set { ._cell^.boxed = newValue }
+  }
+  // Keeps `local` in a box.
+  let .box(local:Bytes) { ._cell^.boxed[local] = true }
+  // Gives parameter `i` its local name.
+  let .setLocal(i:I64, local:Bytes) { ._cell^.params[i].local = local }
 }
 
 // A top-level `let` or `var`: one value for the whole program, made before
 // `main` runs. The checker sets `ty` and, in an extension, `selfTy`, the
 // type `Self` stands for.
+// What the checker gives it, its full `name` too, is in a cell that every
+// copy of it shares.
 struct GlobalDecl {
-  .name:Bytes,
   .short:Bytes,
   .mod:Module,
   .pos:Pos,
   .ann:TypeExpr?,
   .init:Expr,
   .mut:Bool,
-  .ty:Type? = nil,
-  .selfTy:Type? = nil,
   // A statement at the top of the file being compiled, kept in its place
   // among the variables.
-  .stmt:Bool = false,
+  .stmt:Bool,
   // The last statement of what the eval library evaluates, whose value is
   // kept, whatever its type.
-  .result:Bool = false,
+  .result:Bool,
+  ._cell:GlobalCell^,
+}
+
+struct GlobalCell { .name:Bytes, .ty:Type?, .selfTy:Type? }
+
+let globalDecl(
+  name:Bytes,
+  short:Bytes,
+  mod:Module,
+  pos:Pos,
+  ann:TypeExpr?,
+  init:Expr,
+  mut:Bool,
+  stmt:Bool = false,
+  result:Bool = false,
+):GlobalDecl {
+  GlobalDecl(
+    short,
+    mod,
+    pos,
+    ann,
+    init,
+    mut,
+    stmt,
+    result,
+    GlobalCell^(name, nil, nil),
+  )
+}
+
+extend GlobalDecl {
+  var .name:Bytes { get { ._cell^.name } set { ._cell^.name = newValue } }
+  var .ty:Type? { get { ._cell^.ty } set { ._cell^.ty = newValue } }
+  var .selfTy:Type? {
+    get { ._cell^.selfTy }
+    set { ._cell^.selfTy = newValue }
+  }
 }
 
 struct Import { .name:Bytes, .pos:Pos }

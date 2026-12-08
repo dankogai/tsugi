@@ -2240,8 +2240,7 @@ let mapGet<K:Hashable + Equatable, V>(m:[K:V], k:K):V? {
 }
 
 // m[k] = v
-let mapSet<K:Hashable + Equatable, V>(map:[K:V], k:K, v:V) {
-  var m = map
+let mapSet<K:Hashable + Equatable, V>(var m:[K:V], k:K, v:V) {
   let e = mapFind(m, k)
   if e >= 0 {
     m.allValues[e] = v
@@ -2253,12 +2252,6 @@ let mapSet<K:Hashable + Equatable, V>(map:[K:V], k:K, v:V) {
   m.allValues.push(v)
   m.live.push(true)
   m.count = m.count + 1
-}
-
-// For map literals: sets and hands the map back.
-let mapWith<K:Hashable + Equatable, V>(m:[K:V], k:K, v:V):[K:V] {
-  mapSet(m, k, v)
-  m
 }
 
 extend Map<K:Hashable + Equatable, V> {
@@ -2355,7 +2348,6 @@ let sortValues<T>(var xs:[T], by:(T, T):Bool) {
   if n < 2 { return }
   var from = xs
   var to = xs.slice(0, n)
-  var inXs = true
   var width = 1
   while width < n {
     var lo = 0
@@ -2380,16 +2372,9 @@ let sortValues<T>(var xs:[T], by:(T, T):Bool) {
     let t = from
     from = to
     to = t
-    inXs = !inXs
     width *= 2
   }
-  if !inXs {
-    var k = 0
-    while k < n {
-      xs[k] = from[k]
-      k += 1
-    }
-  }
+  xs = from
 }
 
 // What every sequence has for being one.
@@ -5062,6 +5047,7 @@ let ucLoad():[[I64]] {
   t[4] = pairs
   t[5] = composed
   t[6] = rxRunsOf(rxNumbers(ucCombiningTable()), 0)
+  ucData = t
   t
 }
 
@@ -5240,6 +5226,7 @@ let ucMapCase(cp:I64, which:I64):I64 {
     ucMappingOf(ucUpperTable(), var t[7], var t[8])
     ucMappingOf(ucLowerTable(), var t[9], var t[10])
     ucMappingOf(ucTitleTable(), var t[23], var t[24])
+    ucData = t
   }
   if which == 3 {
     let k = rxFind(t[23], cp)
@@ -5283,6 +5270,7 @@ let ucSpecialLoad():[[I64]] {
   t[19] = rxProperty(rxNamed(names, \'Cased\'))
   t[20] = rxProperty(rxNamed(names, \'Case_Ignorable\'))
   t[21] = rxProperty(rxNamed(names, \'Soft_Dotted\'))
+  ucData = t
   t
 }
 
@@ -5461,6 +5449,7 @@ let ucSpace(cp:I64):Bool {
   var t = ucTables()
   if t[25].count == 0 {
     t[25] = rxProperty(rxNamed(rxPropertyNames(), \'White_Space\'))
+    ucData = t
   }
   rxHas(t[25], cp)
 }
@@ -5558,6 +5547,7 @@ let ucNamesLoad():[[I64]] {
   t[12] = at
   t[13] = words
   t[14] = ruled
+  ucData = t
   t
 }
 
@@ -5629,6 +5619,7 @@ let ucCategoryIs(cp:I64, letter:I64):Bool {
   var t = ucTables()
   if t[22].count == 0 {
     for name in rxCategoryNames().splitted(\' \') { t[22].push(I64(name[0])) }
+    ucData = t
   }
   t[22][k] == letter
 }
@@ -13817,6 +13808,7 @@ let rxFoldLoad() {
     let to = rxFoldTo[k]
     if var o = orbits[to] {
       o.push(rxFoldFrom[k])
+      orbits[to] = o
     } else {
       orbits[to] = [to, rxFoldFrom[k]]
     }
@@ -16912,7 +16904,8 @@ extend RegExp {
 
   // Whether `s` has a match.
   let .test<T:Matchable>(s:T):Bool {
-    match rxRunOf(self, s).search(0) {
+    var run = rxRunOf(self, s)
+    match run.search(0) {
       .some(_) => true,
       nil => false,
     }

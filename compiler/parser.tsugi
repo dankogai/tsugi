@@ -74,7 +74,7 @@ let describe(t:lexer.Tok):Bytes {
 }
 
 let expression(pos:ast.Pos, node:ast.Node):ast.Expr {
-  ast.Expr { pos: pos, node: node }
+  ast.expr(pos: pos, node: node)
 }
 
 // A `String` literal: a call of `stringLiteral` in core.tsugi on its
@@ -87,11 +87,11 @@ let stringOf(pos:ast.Pos, utf8:ast.Expr):ast.Expr {
 // An expression as a statement. `semi` is false for one that ended at its
 // own `}` and had the next statement after it on the same line.
 let statement(e:ast.Expr, semi:Bool):ast.Stmt {
-  ast.Stmt { pos: e.pos, node: .exprStmt(e: e, semi: semi) }
+  ast.stmt(pos: e.pos, node: .exprStmt(e: e, semi: semi))
 }
 
 let wild(pos:ast.Pos):ast.Pattern {
-  ast.Pattern { pos: pos, node: .wildPat }
+  ast.pattern(pos: pos, node: .wildPat)
 }
 
 // A name with its first letter in lower case.
@@ -103,10 +103,10 @@ let lowerFirst(name:Bytes):Bytes {
 
 // The standard `some` around a pattern.
 let some(p:ast.Pattern):ast.Pattern {
-  ast.Pattern {
+  ast.pattern(
     pos: p.pos,
     node: .ctorPat(name: 'some', args: [p], std: true),
-  }
+  )
 }
 
 // The types the compiler itself has, which core does not declare: `STD::`
@@ -651,7 +651,7 @@ extend Parser {
         let short = owner ++ '%' ++ p.pos.line.text() ++ '.' ++
           p.pos.col.text() ++ '%default.' ++ p.text
         let full = ast.qualify(.modName, short)
-        .program.fns.push(ast.FnDecl {
+        .program.fns.push(ast.fnDecl(
           name: full,
           short: short,
           mod: .mod,
@@ -661,7 +661,7 @@ extend Parser {
           ret: .some(of),
           body: expression(pos, .blockExpr(stmts: [], tail: .some(value))),
           takesSelf: false,
-        })
+        ))
         ps.push(ast.Param {
           name: p.text,
           pos: p.pos,
@@ -744,7 +744,7 @@ extend Parser {
     var ps = .params(name.text, tparams, '')
     if kind == 'method' { ps = [selfParam(name.pos, changes)] ++ ps }
     let ret = if .accept(':') { Option.some(.typeExpr()) } else { nil }
-    var decl = ast.FnDecl {
+    var decl = ast.fnDecl(
       name: ast.qualify(.modName, name.text),
       short: name.text,
       mod: .mod,
@@ -754,7 +754,7 @@ extend Parser {
       ret: ret,
       body: expression(name.pos, .blockExpr(stmts: [], tail: nil)),
       takesSelf: kind == 'method',
-    }
+    )
     if .later {
       let toks = .toks
       let start = .i
@@ -1139,7 +1139,7 @@ extend Parser {
       .op('=')
       let value = .expr()
       .end()
-      methods.push(ast.FnDecl {
+      methods.push(ast.fnDecl(
         name: ast.qualify(.modName, name.text),
         short: name.text,
         mod: .mod,
@@ -1150,7 +1150,7 @@ extend Parser {
         body: expression(value.pos, .blockExpr(stmts: [], tail: .some(value))),
         takesSelf: false,
         prop: true,
-      })
+      ))
       return
     }
     .accept('::')
@@ -1397,7 +1397,7 @@ extend Parser {
     let value = .expr()
     let short = owner ++ '%default.' ++ field
     let full = ast.qualify(.modName, short)
-    .program.fns.push(ast.FnDecl {
+    .program.fns.push(ast.fnDecl(
       name: full,
       short: short,
       mod: .mod,
@@ -1407,7 +1407,7 @@ extend Parser {
       ret: .some(ty),
       body: expression(pos, .blockExpr(stmts: [], tail: .some(value))),
       takesSelf: false,
-    })
+    ))
     .some(full)
   }
 
@@ -1500,7 +1500,7 @@ extend Parser {
         .blockExpr(stmts: [], tail: .some(value)),
       ))
     }
-    var made = [ast.FnDecl {
+    var made = [ast.fnDecl(
       name: ast.qualify(.modName, name.text),
       short: name.text,
       mod: .mod,
@@ -1511,9 +1511,9 @@ extend Parser {
       body: getter ?? .block(),
       takesSelf: true,
       prop: true,
-    }]
+    )]
     if let body = setter {
-      made.push(ast.FnDecl {
+      made.push(ast.fnDecl(
         name: ast.qualify(.modName, name.text ++ '='),
         short: name.text ++ '=',
         mod: .mod,
@@ -1526,7 +1526,7 @@ extend Parser {
         ret: nil,
         body: body,
         takesSelf: true,
-      })
+      ))
     }
     made
   }
@@ -1541,7 +1541,7 @@ extend Parser {
     .op('=')
     let init = .expr()
     .end()
-    ast.GlobalDecl {
+    ast.globalDecl(
       name: ast.qualify(.modName, name),
       short: name,
       mod: .mod,
@@ -1549,7 +1549,7 @@ extend Parser {
       ann: ann,
       init: init,
       mut: mut,
-    }
+    )
   }
 
   // An expression, or an assignment to one: what a statement is when it
@@ -1625,7 +1625,7 @@ extend Parser {
           ),
           mut: kw.text == 'var',
         )
-        stmts.push(ast.Stmt { pos: kw.pos, node: node })
+        stmts.push(ast.stmt(pos: kw.pos, node: node))
         continue
       }
       if .isKw('let') || .isKw('var') {
@@ -1636,7 +1636,7 @@ extend Parser {
           init: d.init,
           mut: d.mut,
         )
-        stmts.push(ast.Stmt { pos: d.pos, node: node })
+        stmts.push(ast.stmt(pos: d.pos, node: node))
         continue
       }
       let e = .exprStmt()
@@ -1689,7 +1689,7 @@ extend Parser {
       mut: false,
       arity: args.count,
     )
-    var stmts = [ast.Stmt { pos: pos, node: first }]
+    var stmts = [ast.stmt(pos: pos, node: first)]
     for n in 0 ..< args.count {
       let a = args[n]
       let from = member(tmp, n, a.pos)
@@ -1706,7 +1706,7 @@ extend Parser {
       } else {
         expression(a.pos, .assignExpr(target: a, value: from))
       }
-      stmts.push(ast.Stmt { pos: a.pos, node: .exprStmt(e: e, semi: true) })
+      stmts.push(ast.stmt(pos: a.pos, node: .exprStmt(e: e, semi: true)))
     }
     expression(pos, .blockExpr(stmts: stmts, tail: nil))
   }
@@ -1742,7 +1742,7 @@ extend Parser {
       mut: false,
       arity: parts.count,
     )
-    out.push(ast.Stmt { pos: to.pos, node: first })
+    out.push(ast.stmt(pos: to.pos, node: first))
     for n in 0 ..< parts.count {
       let part = parts[n]
       let from = member(tmp, n, part.pos)
@@ -1756,7 +1756,7 @@ extend Parser {
               init: from,
               mut: mut,
             )
-            out.push(ast.Stmt { pos: pos, node: node })
+            out.push(ast.stmt(pos: pos, node: node))
           }
         }
       }
@@ -1802,7 +1802,7 @@ extend Parser {
         // is only then worked out. It groups to the right.
         let r = .binary(level)
         let name = '%value'
-        let bound = ast.Pattern { pos: t.pos, node: .bindPat(name: name) }
+        let bound = ast.pattern(pos: t.pos, node: .bindPat(name: name))
         let v = expression(t.pos, .varExpr(name: name))
         return expression(t.pos, .matchExpr(scrut: l, arms: [
           ast.Arm { pat: some(bound), body: v },
@@ -2069,7 +2069,7 @@ extend Parser {
       .i += 1
       // `()` is the value of type Unit: a block with nothing in it.
       if .accept(')') {
-        return ast.Expr { pos: pos, node: .blockExpr(stmts: [], tail: nil) }
+        return ast.expr(pos: pos, node: .blockExpr(stmts: [], tail: nil))
       }
       // With two values or more it is a tuple: `(1, "one")`,
       // `(name: "tsugi", value: 42)`.
@@ -2383,37 +2383,37 @@ extend Parser {
       if labels.count > 0 && labels.count < args.count {
         ast.fail(pos, 'name every field of `' ++ name ++ '` or none')
       }
-      return ast.Pattern {
+      return ast.pattern(
         pos: pos,
         node: .ctorPat(name: name, args: args, labels: labels),
-      }
+      )
     }
     if t.kind == .lower {
       .i += 1
       if t.text == '_' { return wild(pos) }
-      return ast.Pattern { pos: pos, node: .bindPat(name: t.text) }
+      return ast.pattern(pos: pos, node: .bindPat(name: t.text))
     }
     // `var name` binds a `var`.
     if .isKw('var') && .peek(1).kind == .lower {
       .i += 1
       let name = .next().text
       if name == '_' { ast.fail(pos, '`_` binds nothing to be a `var`') }
-      return ast.Pattern { pos: pos, node: .bindPat(name: name, mut: true) }
+      return ast.pattern(pos: pos, node: .bindPat(name: name, mut: true))
     }
     if .isOp('...') || .isOp('..<') {
       // `...hi` and `..<hi`: a range with no start of its own.
       let closed = .next().text == '...'
       if let hi = .patternInt() {
-        return ast.Pattern {
+        return ast.pattern(
           pos: pos,
           node: .rangePat(lo: nil, hi: .some(hi), closed: closed),
-        }
+        )
       }
       ast.fail(.tok().pos, 'expected an integer, found ' ++ describe(.tok()))
     }
     if let lo = .patternInt() {
       if !.isOp('...') && !.isOp('..<') {
-        return ast.Pattern { pos: pos, node: .intPat(text: lo) }
+        return ast.pattern(pos: pos, node: .intPat(text: lo))
       }
       // `lo...hi`, `lo..<hi`, or `lo...` with no end of its own.
       let closed = .next().text == '...'
@@ -2423,29 +2423,29 @@ extend Parser {
       if !open && (hi ?? '') == '' {
         ast.fail(.tok().pos, 'expected an integer, found ' ++ describe(.tok()))
       }
-      return ast.Pattern {
+      return ast.pattern(
         pos: pos,
         node: .rangePat(lo: .some(lo), hi: hi, closed: closed),
-      }
+      )
     }
     if .isKw('true') || .isKw('false') {
       .i += 1
       let value = t.text == 'true'
-      return ast.Pattern { pos: pos, node: .boolPat(value: value) }
+      return ast.pattern(pos: pos, node: .boolPat(value: value))
     }
     if .isKw('nil') {
       .i += 1
-      return ast.Pattern {
+      return ast.pattern(
         pos: pos,
         node: .ctorPat(name: 'nil', std: true),
-      }
+      )
     }
     if .isOp('(') {
       // One pattern in parentheses, or those of a tuple's members.
       let args = .list('(', ')', .pattern)
       if args.count == 1 { return args[0] }
       tupleShape(pos, args.count, [])
-      return ast.Pattern { pos: pos, node: .tuplePat(args: args) }
+      return ast.pattern(pos: pos, node: .tuplePat(args: args))
     }
     ast.failAs(pos, 'expected a pattern, found ' ++ describe(t))
   }
@@ -2499,7 +2499,7 @@ extend Parser {
         } else if .called(.i) {
           // `var name(x:T):R { ... }` is a variable that holds a function.
           let name = .next()
-          .program.globals.push(ast.GlobalDecl {
+          .program.globals.push(ast.globalDecl(
             name: ast.qualify(.modName, name.text),
             short: name.text,
             mod: .mod,
@@ -2507,7 +2507,7 @@ extend Parser {
             ann: nil,
             init: .fnValue(name.pos, ''),
             mut: true,
-          })
+          ))
         } else {
           .program.globals.push(.letDecl(kw))
         }
@@ -2533,7 +2533,7 @@ extend Parser {
         }
         let short = '%stmt' ++ .statements.text()
         .statements += 1
-        .program.globals.push(ast.GlobalDecl {
+        .program.globals.push(ast.globalDecl(
           name: short,
           short: short,
           mod: .mod,
@@ -2545,7 +2545,7 @@ extend Parser {
           ),
           mut: false,
           stmt: true,
-        })
+        ))
       }
     }
   }

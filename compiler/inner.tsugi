@@ -8,11 +8,11 @@
 // here: the interpreter puts its own in place of one.
 struct Function {}
 
-// The World `handle`, of those of the program that evaluates this one: 0
-// is the World this program is, so that `eval` there sees what this
+// The World `_handle^`, of those of the program that evaluates this one:
+// 0 is the World this program is, so that `eval` there sees what this
 // program has declared; one made here is given its own the first time it
-// evaluates anything.
-struct World { .handle:I64 = -1 }
+// evaluates anything, which every copy of it shares.
+struct World { ._handle:I64^ = (-1)^ }
 
 extend World {
   // The value of `source`, as `World.eval` gives it where this program is
@@ -23,7 +23,7 @@ extend World {
 }
 
 // The World this program is.
-var global = World { handle: 0 }
+var global = World { _handle: 0^ }
 
 // `global.eval(source)`.
 let eval(source:String):Result<Value, String> { global.eval(source) }

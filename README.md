@@ -66,6 +66,11 @@ compiler.
 - **Generics by monomorphization.** Each instantiation of a generic function
   or type that is reachable from `main` is compiled as its own copy, so no
   value is ever boxed. The price is that polymorphic recursion is rejected.
+- **Values, copied on write.** A struct, an array, a map and a set are
+  values, as in Swift: `var b = a` is a copy, but one made only when it
+  is needed. Each such value carries a flag, set once a second variable,
+  field or element may hold it, and changing a flagged one changes a copy
+  instead. What is meant to be shared is held through a reference, `T^`.
 - **Closures copy a `let` and share a `var`.** A function value is a GC
   struct holding its code and each variable it uses: a copy of a `let`,
   which cannot differ from the original, and a reference to a box that

@@ -39,6 +39,8 @@ let main() {
   tell(1.5)
 
   // `value.name` is the function, holding the value it will be called on.
+  // One that changes the value changes the variable; one that reads it
+  // reads the value as it was when the function was taken.
   var c = Counter { n: 0 }
   let bump = c.bump
   say(bump(5))

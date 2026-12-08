@@ -67,7 +67,8 @@ let main() {
   say(w.eval("struct Point { .x:I64, .y:I64 }"))
   say(w.eval("let p = Point { x: count, y: 2 }"))
   say(w.eval("say(p.x * p.y); p"))
-  say(World().eval("count"))
+  var fresh = World()
+  say(fresh.eval("count"))
   say(eval("let shared = 5"))
   say(global.eval("shared * 2"))
 }

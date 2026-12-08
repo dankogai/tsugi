@@ -48,7 +48,8 @@ let main() {
   }
   say(squares.prefix(2).array())
 
-  // It is done again at every walk, and sees what the array has become.
+  // It is done again at every walk, of the array as it was when `lazy`
+  // was asked for: what is pushed to `xs` after is `xs`'s own.
   let big = xs.lazy.filter { $0 > 4 }
   say(big.array())
   xs.push(7)

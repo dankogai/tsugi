@@ -64,6 +64,35 @@ A reference is not made to a top-level `var`; that is an error.
 even when `r` itself is a `let`. The reference is a value like any other:
 a `let` one cannot be assigned another, and there is no arithmetic on one.
 
+## Sharing a value
+
+A struct, an array, a map and a set are values: another name for one is a
+copy of it, which changes apart. A reference is how two parts of a
+program share one instead. Every copy of the reference refers to the same
+`var`; what that `var` holds is a value as any other, and a copy of it,
+`r^` given another name, changes apart again.
+
+```tsugi
+struct Counter { .n:I64 }
+
+let main() {
+  let shared = Counter^(0)
+  let a = shared
+  let b = shared
+  a^.n += 1
+  b^.n += 1
+  say(shared^.n)
+  var copy = shared^
+  copy.n = 100
+  say(shared^.n)
+}
+```
+
+```text
+2
+2
+```
+
 ## Equality
 
 Two references are equal, `==`, when they refer to the same `var`. A

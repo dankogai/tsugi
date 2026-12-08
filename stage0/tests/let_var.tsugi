@@ -33,22 +33,22 @@ let grown<T:Grows>(var x:T):I64 {
   x.size
 }
 
-let fresh():[I64] { [1] }
-
 let main() {
   var c = Counter(0)
   c.bumpTwice()
   c.count += 5
   say(c.value)
 
-  // A `let` sees what is changed through a `var` that holds the same.
+  // A `let` keeps the value it was given: what is changed later through a
+  // `var` is that variable's own.
   var b = Bag([])
   say(grown(var b))
   let same = b
   b.grow()
   say(same.size)
 
-  // `for var`, `if var`, `var` in a pattern and a `var` parameter.
+  // `for var`, `if var`, `var` in a pattern and a `var` parameter. What
+  // a pattern binds is a value of its own: `maybe` stays `[7]`.
   for var xs in [[1], [2]] {
     xs.push(0)
     say(xs)
@@ -72,9 +72,7 @@ let main() {
   var kept:[I64] = []
   say(add(var kept, 3))
 
-  // What a call returns is no variable's; a function bound to a `var`
-  // changes it.
-  fresh().push(2)
+  // A function bound to a `var` changes it.
   var ws:[I64] = []
   let put = ws.push
   put(4)

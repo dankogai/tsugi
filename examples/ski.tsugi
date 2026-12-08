@@ -52,7 +52,10 @@ extend Reader {
   }
 }
 
-let read(text:Bytes):Term { Reader(text).term() }
+let read(text:Bytes):Term {
+  var reader = Reader(text)
+  reader.term()
+}
 
 // ---- Writing ----
 

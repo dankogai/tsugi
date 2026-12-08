@@ -39,7 +39,8 @@ let usage() {
 
 let build(file:Bytes, target:Bytes) {
   var program = compile.load(file)
-  let wat = emit.emit(program, check.check(var program))
+  let info = check.check(var program)
+  let wat = emit.emit(program, info)
   if let .err(why) = writeFile(target, assemble.assemble(wat)) {
     warn(target ++ ': cannot write: ' ++ why.text())
     exit(1)
@@ -72,7 +73,8 @@ let main() {
   }
   if argv[0] == 'wat' {
     var program = compile.load(file)
-    say(emit.emit(program, check.check(var program)))
+    let info = check.check(var program)
+    say(emit.emit(program, info))
     return
   }
   if argv[0] != 'tokens' && argv[0] != 'tree' { usage() }

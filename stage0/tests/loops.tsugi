@@ -123,12 +123,14 @@ let main() {
   say(skipOddUntil(10))
   say(nested())
 
+  // A `let` keeps the array it was given, which `fill` does not change.
   var xs = [1, 2, 3]
   let same = xs
   let copy = xs ++ []
   fill(var xs, 9)
   say(same[0] + same[2])
   say(copy[0] + copy[2])
+  say(xs[0] + xs[2])
 
   let r = reverse(['a', 'b', 'c'])
   say(r[0] ++ r[1] ++ r[2])

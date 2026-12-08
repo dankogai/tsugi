@@ -56,9 +56,9 @@ let main() {
   [there too](Sequence.md#in-order).
 
 - An array is changed only through a `var`: `push`, `pop`, `xs[i] = x`,
-  `reverse` and `sort` are errors on a `let`. `let ys = xs` cannot
-  change the array, but it sees what `xs` does to it: both are the same
-  array. See [`let` and `var`](reference.md#let-and-var).
+  `reverse` and `sort` are errors on a `let`. `let ys = xs` is a
+  copy: what `xs` does after is not seen through `ys`. See
+  [`let` and `var`](reference.md#let-and-var).
 - `xs.count` cannot be assigned to; use `push` and `pop`.
 - An array of arrays is `[[T]]`, and `[T]?` is an optional array where
   `[T?]` is an array of optionals.
@@ -87,13 +87,13 @@ bob
 1: bob
 x=1
 y=2
-[3, 2, 1, 0]
+[3, 2]
 ```
 
-`for x in xs` works out `xs` once and reads `xs.count` before every turn,
-so items pushed during the loop are visited too.
+`for x in xs` goes over `xs` as it was when the loop began: the loop has
+a copy, so what is pushed during it is not visited.
 
-## A reference
+## A value
 
 ```tsugi
 let fill(var xs:[I64]) { xs.push(99) }
@@ -101,29 +101,28 @@ let fill(var xs:[I64]) { xs.push(99) }
 let main() {
   let a = [1, 2]
   var b = a
+  say(a === b)
   fill(var b)
   say(a)
+  say(b)
   say(a === b)
-  say(a == [1, 2, 99])
-  say(a === [1, 2, 99])
-  var copy = a.slice(0, a.count)
-  copy.push(0)
-  say(a.count)
 }
 ```
 
 ```text
+true
+[1, 2]
 [1, 2, 99]
-true
-true
 false
-3
 ```
 
-An array is a **reference**. Binding one to another name, passing it, or
-storing it does not copy it, and a change through one name is seen through
-all of them. `xs.slice(0, xs.count)` is a copy. `===` asks whether two are
-the very same array.
+An array is a **value**. Binding it to another name, passing it, or
+storing it gives a copy, and a change through one name is not seen
+through another. The copy is made only when it is needed: until one of
+them is changed, `a` and `b` hold the very same array, as `===` says, and
+the change copies it first. An array that nothing else holds is changed
+where it is. What is meant to be shared is held through a
+[reference](Ref.md), `[I64]^`.
 
 ## Comparing and printing
 

@@ -49,9 +49,9 @@ Set([3, 2, 7])
   are `Hashable` and `Equatable`.
 - A set keeps the order its elements were first put in, which is the
   order it prints them and hands them out.
-- A set is a reference, like an array: `insert` and `remove` change the
-  set itself, seen through every name it has. `union`, `intersection`
-  and `difference` make a new one.
+- A set is a value, like an array: `insert` and `remove` change the set
+  of the variable they are called on, and no other name of it.
+  `union`, `intersection` and `difference` make a new one.
 - `Set([])` needs the context to say what it holds:
   `let s:Set<I64> = Set([])`, or `Set<I64>()`.
 

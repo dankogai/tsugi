@@ -474,12 +474,21 @@ work list. Nothing unreachable is emitted.
 | `Float32`     | `f32`                                                             |
 | `Bool`        | `i32`, 0 or 1                                                     |
 | `Bytes`       | `(ref $Bytes)`, a GC array of `i8`                                |
-| `[T]`    | a GC struct of a GC array of `T`'s representation and the number of its elements in use |
-| struct        | a GC struct with one mutable field per field                      |
+| `[T]`    | a GC struct of a GC array of `T`'s representation, the number of its elements in use, and its shared flag |
+| struct        | a GC struct with one mutable field per field, and its shared flag |
 | union           | a GC struct type per choice, each a subtype of the union's          |
 | function      | a GC struct whose first field is a reference to the code          |
 | nothing       | no value at all                                                   |
 
+- **Copy on write.** An array, and a struct other than `Ref`, is a value
+  that is changed in place only while nothing else holds it. Its last
+  field, an `i32`, is set once a second variable, field or element may
+  hold it, and is never cleared: `$T.share` sets it on what is stored,
+  returned or bound from a place, and `$T.unique` gives what is about to
+  be changed, copying it first if it is set. Each part of a place that is
+  changed, `a.b[i].c = v`, is made unique on the way in and put back. A
+  function declared `var .name` is given a unique `self`, which it changes
+  where it is.
 - **Unions.** `union T { .a, .b(I64) }` becomes an empty struct type `$T` and
   final subtypes `$T.a` and `$T.b`. Constructing is `struct.new`; matching is
   `ref.test` and `ref.cast`. Comparing with a choice that holds nothing,

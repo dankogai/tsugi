@@ -109,15 +109,15 @@ extend Loader {
       let inner = library.source('value') ++ library.source('inner')
       let texts = [('source', corelib.source), ('inner', inner)]
       for (short, text) in texts {
-        .program.globals.push(ast.GlobalDecl {
+        .program.globals.push(ast.globalDecl(
           name: name ++ '.' ++ short,
           short: short,
           mod: ast.Module { name: name, library: true },
           pos: imp.pos,
           ann: nil,
-          init: ast.Expr { pos: imp.pos, node: .strExpr(value: text) },
+          init: ast.expr(pos: imp.pos, node: .strExpr(value: text)),
           mut: false,
-        })
+        ))
       }
       return
     }

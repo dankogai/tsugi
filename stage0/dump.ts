@@ -125,7 +125,8 @@ export function dump(program: Program): string {
       line(
         depth,
         "let " + at(s.pos) + " " + s.name + word + note("local", s.local) +
-          (s.arity !== undefined ? " arity=" + s.arity : ""),
+          (s.arity !== undefined ? " arity=" + s.arity : "") +
+          (s.unique ? " unique" : ""),
       );
       if (s.ann !== undefined) type(s.ann, depth + 1, "ann: ");
       expr(s.init, depth + 1, "init: ");
@@ -281,7 +282,7 @@ export function dump(program: Program): string {
         if (e.to !== undefined) expr(e.to, d, "to: ");
         return expr(e.body, d, "body: ");
       case "assign":
-        head("");
+        head(e.moved ? " moved" : "");
         expr(e.target, d, "");
         return expr(e.value, d, "");
       case "return":

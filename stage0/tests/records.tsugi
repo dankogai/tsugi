@@ -65,7 +65,8 @@ let main() {
   say(width(.circle(p, 5)))
   say(width(.segment(Point { x: 9, y: 0 }, p)))
 
-  // Records are references, and their fields can be assigned to.
+  // Records are values, and their fields can be assigned to: a copy is
+  // changed apart from what it was copied from.
   var c = Counter { count: 0, name: 'clicks', history: [] }
   var same = c
   bump(var c)
@@ -82,5 +83,5 @@ let main() {
 
   let get = { (pt:Point):I64 in pt.x }
   say(get(q))
-  if p.x == 100 { say('yes') }
+  say(nested.first.x == 100 && p.x != 100)
 }

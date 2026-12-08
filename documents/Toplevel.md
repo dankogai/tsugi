@@ -304,7 +304,8 @@ let main() {
   say(eval("let square(n:I64):I64 { n * n }"))
   say(eval("square(12)"))
   say(global.eval("square(1.5)"))
-  say(World().eval("square(2)"))
+  var fresh = World()
+  say(fresh.eval("square(2)"))
 }
 ```
 

@@ -278,6 +278,9 @@ export type Stmt =
     local?: string; // set by the checker
     // The value must be a tuple of this many members: `let (a, b) = ...`.
     arity?: number;
+    // A copy given to a parameter declared `var`, which is put back after
+    // the call: `init` is a place, made to hold a value of its own.
+    unique?: boolean;
   }
   // `semi` is false for a block-like expression used as a statement.
   | { k: "expr"; pos: Pos; e: Expr; semi: boolean };
@@ -433,7 +436,8 @@ export type Expr =
       label?: string;
     }
     // target is a `var`, `index`, `field` or `static` expression
-    | { k: "assign"; target: Expr; value: Expr }
+    // `moved` puts back a copy that a call was given.
+    | { k: "assign"; target: Expr; value: Expr; moved?: boolean }
     | { k: "return"; value?: Expr }
     | { k: "break"; label?: string }
     | { k: "continue"; label?: string }

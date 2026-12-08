@@ -56,8 +56,9 @@ false
 - Keys are kept in the order they were first set. Setting the value of a
   key that is there does not move it; removing it and setting it again
   does.
-- A map is a **reference**, like an array: binding it to another name
-  does not copy it.
+- A map is a **value**, like an array: binding it to another name gives
+  a copy, made when one of them is changed, and `m[k] = v` changes the
+  map of `m` alone.
 - `[K:V]` is `Printable` when `K` and `V` are, as `[k: v, k: v]`.
 
 ## Loops

@@ -60,6 +60,10 @@ struct Work {
   .closure:Closure? = nil,
   // The locals kept in a box: a `var` that a lambda captures.
   .boxed:[Bytes:Bool] = [:],
+  // In a function declared `var .name`, and the lambdas in it, the local
+  // that is `self`: the value it changes, which its caller has made sure
+  // nothing else holds.
+  .selfLocal:Bytes? = nil,
 }
 
 // A field of a concrete struct type.
@@ -386,6 +390,20 @@ let open0(p:ast.Pattern):Bool {
   }
 }
 
+// The variable that the place `e` is part of: `a` of `a.b[i]`, or `r^`,
+// which stands for what it refers to.
+let root(e:ast.Expr):ast.Expr {
+  var at = e
+  while true {
+    match at.node {
+      .fieldExpr(e: inner, deref: false) => { at = inner }
+      .indexExpr(e: inner) => { at = inner }
+      _ => { return at }
+    }
+  }
+  at
+}
+
 let localGet(local:Bytes, t:ast.Type):Bytes {
   let g = '(local.get ' ++ local ++ ')'
   if isRef(t) { '(ref.as_non_null ' ++ g ++ ')' } else { g }
@@ -438,7 +456,8 @@ extend Seq {
   // A value made of a GC array that is all in use.
   let .whole(x:Bytes):Bytes {
     if .isArray {
-      '(struct.new ' ++ .h ++ ' ' ++ x ++ ' (array.len ' ++ x ++ '))'
+      '(struct.new ' ++ .h ++ ' ' ++ x ++ ' (array.len ' ++ x ++
+        ') (i32.const 0))'
     } else {
       x
     }
@@ -529,6 +548,7 @@ extend Emitter {
         ret: ast.subst(sig.ret, env),
         body: decl.body,
         boxed: decl.boxed,
+        selfLocal: if sig.changes { .some(decl.params[0].local) } else { nil },
       })
     }
     wasmName
@@ -633,6 +653,98 @@ extend Emitter {
       if fields[i].name == name { return i }
     }
     -1
+  }
+
+  // Whether a value of `t` is copied when it is changed while something
+  // else holds it: an array, or a struct other than a reference. Such a
+  // value carries a flag, its last field, that is set once a second
+  // variable, field or element may hold it, and is never cleared; what
+  // changes it changes a copy instead, which is its own (see `owned` and
+  // `mutable`).
+  let .cow(t:ast.Type):Bool {
+    let k = ast.kind(t)
+    if k == 'array' { return true }
+    k == 'adt' && adtName(t) != 'core.Ref' &&
+      ast.sure(.info.adts[adtName(t)]).isStruct
+  }
+
+  // Where the flag of a `cow` type is.
+  let .flagField(t:ast.Type):I64 {
+    if ast.kind(t) == 'array' { 2 } else { .recordFields(t).count }
+  }
+
+  // `code`, a value of `t`, flagged if that is a `cow` type.
+  var .shared(t:ast.Type, code:Bytes):Bytes {
+    if .cow(t) {
+      '(call ' ++ .cowHelper(t, 'share') ++ ' ' ++ code ++ ')'
+    } else {
+      code
+    }
+  }
+
+  // `$T.share`, which sets the flag of a `T` and gives it back; `$T.copy`,
+  // a copy of it whose own flag is clear, though what it holds is now held
+  // twice and so flagged; `$T.unique`, a `T` that nothing else holds: the
+  // one given, or a copy of it if its flag is set.
+  var .cowHelper(t:ast.Type, op:Bytes):Bytes {
+    let h = .heapType(t)
+    let name = h ++ '.' ++ op
+    if .helpers.has(name) { return name }
+    .helpers[name] = ''
+    let ref = '(ref ' ++ h ++ ')'
+    let a = '(local.get $a)'
+    let flag = .flagField(t).text()
+    let head = '(func ' ++ name ++ ' (param $a ' ++ ref ++ ') (result ' ++
+      ref ++ ')'
+    var lines:[Bytes] = []
+    if op == 'share' {
+      lines.push(head)
+      lines.push('(struct.set ' ++ h ++ ' ' ++ flag ++ ' ' ++ a ++
+        ' (i32.const 1))')
+      lines.push(a ++ ')')
+    } else if op == 'unique' {
+      lines.push(head)
+      lines.push('(if (result ' ++ ref ++ ') (struct.get ' ++ h ++ ' ' ++
+        flag ++ ' ' ++ a ++ ') (then (call ' ++ .cowHelper(t, 'copy') ++
+        ' ' ++ a ++ ')) (else ' ++ a ++ ')))')
+    } else if ast.kind(t) == 'array' {
+      let d = h ++ '.data'
+      let data = '(struct.get ' ++ h ++ ' 0 ' ++ a ++ ')'
+      lines.push(head)
+      lines.push('(local $r (ref null ' ++ d ++
+        ')) (local $n i32) (local $i i32)')
+      lines.push('(local.set $n (struct.get ' ++ h ++ ' 1 ' ++ a ++ '))')
+      lines.push('(if (i32.eqz (local.get $n)) (then (return (struct.new ' ++
+        h ++ ' (array.new_fixed ' ++ d ++
+        ' 0) (i32.const 0) (i32.const 0)))))')
+      lines.push('(local.set $r (array.new ' ++ d ++ ' (array.get ' ++ d ++
+        ' ' ++ data ++ ' (i32.const 0)) (local.get $n)))')
+      lines.push('(array.copy ' ++ d ++ ' ' ++ d ++
+        ' (local.get $r) (i32.const 0) ' ++ data ++
+        ' (i32.const 0) (local.get $n))')
+      let elem = elemOf(t)
+      if .cow(elem) {
+        let at = '(array.get ' ++ d ++ ' (local.get $r) (local.get $i))'
+        lines.push('(block $done (loop $next')
+        lines.push('  (br_if $done (i32.ge_u (local.get $i) (local.get $n)))')
+        lines.push('  (drop ' ++ .shared(elem, at) ++ ')')
+        lines.push('  (local.set $i (i32.add (local.get $i) (i32.const 1)))')
+        lines.push('  (br $next)))')
+      }
+      lines.push('(struct.new ' ++ h ++
+        ' (ref.as_non_null (local.get $r)) (local.get $n) (i32.const 0)))')
+    } else {
+      var fields = ''
+      let all = .recordFields(t)
+      for i in 0 ..< all.count {
+        fields ++= ' ' ++ .shared(all[i].ty, '(struct.get ' ++ h ++ ' ' ++
+          i.text() ++ ' ' ++ a ++ ')')
+      }
+      lines.push(head)
+      lines.push('(struct.new ' ++ h ++ fields ++ ' (i32.const 0)))')
+    }
+    .helpers[name] = '  ' ++ lines.joined(separator: '\n    ')
+    name
   }
 
   // The name of the function that does `op` on the type `t`, which is
@@ -871,7 +983,7 @@ struct Loop { .brk:Bytes, .cont:Bytes, .name:Bytes? }
 // One wasm function being written. `loops` has the loops around where it
 // has got to, innermost last.
 struct Code {
-  .em:Emitter,
+  .em:Emitter^,
   .w:Work,
   .locals:[Bytes] = [],
   .fresh:I64 = 0,
@@ -900,7 +1012,7 @@ extend Code {
   var .temp(t:ast.Type):Bytes {
     let name = '$%' ++ .fresh.text()
     .fresh += 1
-    .locals.push('(local ' ++ name ++ ' ' ++ .em.localType(t) ++ ')')
+    .locals.push('(local ' ++ name ++ ' ' ++ .em^.localType(t) ++ ')')
     name
   }
 
@@ -931,11 +1043,11 @@ extend Code {
     // every time, and any two of them are the same nonetheless.
     var same = '(ref.eq ' ++ ga ++ ' ' ++ gb ++ ')'
     if k == 'adt' {
-      let adt = ast.sure(.em.info.adts[adtName(t)])
+      let adt = ast.sure(.em^.info.adts[adtName(t)])
       if !adt.isStruct {
         for c in adt.ctors {
           if c.fields.count > 0 { continue }
-          let shape = '(ref.test (ref ' ++ .em.ctorStruct(t, c.name) ++ ') '
+          let shape = '(ref.test (ref ' ++ .em^.ctorStruct(t, c.name) ++ ') '
           same = '(i32.or ' ++ same ++ ' (i32.and ' ++ shape ++ ga ++ ') ' ++
             shape ++ gb ++ ')))'
         }
@@ -958,11 +1070,11 @@ extend Code {
       return nil
     }
     let t = .typeOf(x)
-    let info = .em.info
+    let info = .em^.info
     let adt = ast.sure(info.adts[adtName(t)])
     if !identity && !adt.isEnum { return nil }
     if ast.sure(info.ctors[ctor]).fields.count > 0 { return nil }
-    let test = '(ref.test (ref ' ++ .em.ctorStruct(t, ctor) ++ ') ' ++
+    let test = '(ref.test (ref ' ++ .em^.ctorStruct(t, ctor) ++ ') ' ++
       .value(x) ++ ')'
     if op == '===' || op == '==' { .some(test) } else {
       .some('(i32.eqz ' ++ test ++ ')')
@@ -981,6 +1093,155 @@ extend Code {
     let code = .expr(e)
     if ast.isUnit(.typeOf(e)) { code ++ ' (i32.const 0)' } else { code }
   }
+
+  // The variable, field or element that `e` reads, if it reads one.
+  let .place(e:ast.Expr):Bool {
+    match e.node {
+      .varExpr(function: nil) => true,
+      .fieldExpr(function: nil) => true,
+      .varExpr => false,
+      .fieldExpr => false,
+      .indexExpr(e: inner) => ast.kind(.typeOf(inner)) != 'adt',
+      _ => false,
+    }
+  }
+
+  // Whether the place `e` can be reached in some other way than through
+  // the local variable it starts at: a top-level variable, a local a
+  // closure shares, or what a reference refers to.
+  let .reachable(e:ast.Expr):Bool {
+    let r = root(e)
+    match r.node {
+      .varExpr(local: local, global: nil) => .w.boxed.has(local ?? ''),
+      _ => true,
+    }
+  }
+
+  // The value of `e` to keep where it is given: in a variable, a field
+  // or an element, or as what a function returns. Unless `e` has just
+  // been made, what it gives is held elsewhere too, and is flagged; but
+  // `self` of a function that changes it is copied, as nothing else may
+  // hold it while the function runs.
+  var .owned(e:ast.Expr):Bytes {
+    let t = .typeOf(e)
+    if !.em^.cow(t) { return .value(e) }
+    if .isSelf(e) {
+      return '(call ' ++ .em^.cowHelper(t, 'copy') ++ ' ' ++ .expr(e) ++ ')'
+    }
+    if !.place(e) {
+      match e.node {
+        .blockExpr => {}
+        .ifExpr => {}
+        .matchExpr => {}
+        _ => { return .value(e) }
+      }
+    }
+    '(call ' ++ .em^.cowHelper(t, 'share') ++ ' ' ++ .expr(e) ++ ')'
+  }
+
+  // Whether `e` is the local that is `self` of a function that changes it.
+  let .isSelf(e:ast.Expr):Bool {
+    match e.node {
+      .varExpr(local: .some(local)) => {
+        if let me = .w.selfLocal { local == me } else { false }
+      }
+      _ => false,
+    }
+  }
+
+  // What a function returns: as `owned`, except that a local variable of
+  // its own, which nothing else holds, is given up as it is.
+  var .returned(e:ast.Expr):Bytes {
+    match e.node {
+      .varExpr(local: .some(local), function: nil, global: nil) => {
+        var param = false
+        for p in .w.params { if p.local == local { param = true } }
+        if !.w.boxed.has(local) && !.isSelf(e) && !param {
+          return .value(e)
+        }
+      }
+      _ => {}
+    }
+    .owned(e)
+  }
+
+  // The value of `e` given to a parameter that is a `let`, which only
+  // reads it: flagged only if the callee could reach and change where it
+  // is held another way.
+  var .given(e:ast.Expr):Bytes {
+    if .em^.cow(.typeOf(e)) && .place(e) && .reachable(e) {
+      return .owned(e)
+    }
+    .value(e)
+  }
+
+  // `code`, made a `t` that nothing else holds.
+  var .unique(t:ast.Type, code:Bytes):Bytes {
+    '(call ' ++ .em^.cowHelper(t, 'unique') ++ ' ' ++ code ++ ')'
+  }
+
+  // The value at the place `e`, about to be changed: one that nothing
+  // else holds, copied first if need be and put back where it was. Each
+  // part of the place on the way is made so first.
+  var .mutable(e:ast.Expr):Bytes {
+    let t = .typeOf(e)
+    if !.em^.cow(t) { return .expr(e) }
+    let ref = '(ref ' ++ .em^.heapType(t) ++ ')'
+    match e.node {
+      .varExpr(local: local, function: nil, global: g) => {
+        if let name = g {
+          return '(block (result ' ++ ref ++ ') (global.set $' ++ name ++
+            ' ' ++ .unique(t, globalGet(name, t)) ++ ') ' ++
+            globalGet(name, t) ++ ')'
+        }
+        let l = ast.sure(local)
+        if .isSelf(e) { return .readLocal(l, t) }
+        if .w.boxed.has(l) {
+          let tmp = .temp(t)
+          return '(block (result ' ++ ref ++ ') (local.set ' ++ tmp ++ ' ' ++
+            .unique(t, .readLocal(l, t)) ++ ') (struct.set ' ++
+            .em^.boxType(t) ++ ' 0 (local.get $' ++ l ++ ') ' ++
+            localGet(tmp, t) ++ ') ' ++ localGet(tmp, t) ++ ')'
+        }
+        '(ref.as_non_null (local.tee $' ++ l ++ ' ' ++
+          .unique(t, localGet('$' ++ l, t)) ++ '))'
+      }
+      .fieldExpr(e: inner, name: name, function: nil, global: g) => {
+        if let gname = g {
+          return '(block (result ' ++ ref ++ ') (global.set $' ++ gname ++
+            ' ' ++ .unique(t, globalGet(gname, t)) ++ ') ' ++
+            globalGet(gname, t) ++ ')'
+        }
+        let ct = .typeOf(inner)
+        let c = .temp(ct)
+        let h = .em^.heapType(ct)
+        let at = .em^.fieldIndex(ct, name).text()
+        let read = '(struct.get ' ++ h ++ ' ' ++ at ++ ' ' ++ localGet(c, ct) ++
+          ')'
+        '(block (result ' ++ ref ++ ') (local.set ' ++ c ++ ' ' ++
+          .mutable(inner) ++ ') (struct.set ' ++ h ++ ' ' ++ at ++ ' ' ++
+          localGet(c, ct) ++ ' ' ++ .unique(t, read) ++ ') ' ++ read ++ ')'
+      }
+      .indexExpr(e: inner, i: i) => {
+        let ct = .typeOf(inner)
+        if ast.kind(ct) != 'array' { return .unique(t, .expr(e)) }
+        let c = .temp(ct)
+        let n = .temp(.intTy)
+        let read = '(call ' ++ .em^.helper(ct, 'get') ++ ' ' ++
+          localGet(c, ct) ++ ' (local.get ' ++ n ++ '))'
+        '(block (result ' ++ ref ++ ') (local.set ' ++ c ++ ' ' ++
+          .mutable(inner) ++ ') (local.set ' ++ n ++ ' ' ++ .expr(i) ++
+          ') (call ' ++ .em^.helper(ct, 'set') ++ ' ' ++ localGet(c, ct) ++
+          ' (local.get ' ++ n ++ ') ' ++ .unique(t, read) ++ ') ' ++ read ++
+          ')'
+      }
+      _ => .unique(t, .expr(e)),
+    }
+  }
+
+  // `code`, a value of `t` that something else holds too, flagged as
+  // such: what a pattern binds is held by the value matched as well.
+  var .shared(t:ast.Type, code:Bytes):Bytes { .em^.shared(t, code) }
 
   // One folded instruction that leaves the value of `e` (nothing for Unit).
   var .expr(e:ast.Expr):Bytes {
@@ -1007,9 +1268,9 @@ extend Code {
         }
         '(f64.reinterpret_i64 (i64.const ' ++ bits ++ '))'
       }
-      .strExpr(value) => .em.stringLit(value),
+      .strExpr(value) => .em^.stringLit(value),
       .typeNameExpr(of) => {
-        .em.stringLit(ast.showType(ast.subst(of, .w.env)))
+        .em^.stringLit(ast.showType(ast.subst(of, .w.env)))
       }
       .staticExpr => bug('the checker replaces `Type::name`'),
       .forExpr => bug('the checker replaces `for`'),
@@ -1028,7 +1289,7 @@ extend Code {
         // A `var` kept in a box is shared by a reference to it, which is
         // the box itself.
         if let l = local { return '(ref.as_non_null (local.get $' ++ l ++ '))' }
-        '(struct.new ' ++ .em.heapType(ty) ++ ' ' ++ .value(inner) ++ ')'
+        '(struct.new ' ++ .em^.heapType(ty) ++ ' ' ++ .owned(inner) ++ ')'
       }
       .varExpr(
         local: local,
@@ -1038,7 +1299,7 @@ extend Code {
       ) => {
         if let g = glob { return globalGet(g, ty) }
         if let f = function {
-          return .em.fnValue(f, ast.substAll(targs, .w.env), e.pos)
+          return .em^.fnValue(f, ast.substAll(targs, .w.env), e.pos)
         }
         if ast.isUnit(ty) { return '' }
         .readLocal(ast.sure(local), ty)
@@ -1070,40 +1331,28 @@ extend Code {
       ) => {
         if let g = glob { return globalGet(g, ty) }
         if let f = function {
-          return .em.fnValue(f, ast.substAll(targs, .w.env), e.pos)
+          return .em^.fnValue(f, ast.substAll(targs, .w.env), e.pos)
         }
         let t = .typeOf(inner)
-        let h = .em.heapType(t)
-        read('(struct.get ' ++ h ++ ' ' ++ .em.fieldIndex(t, name).text() ++
+        let h = .em^.heapType(t)
+        read('(struct.get ' ++ h ++ ' ' ++ .em^.fieldIndex(t, name).text() ++
           ' ' ++ .expr(inner) ++ ')')
       }
       .arrayExpr(elems) => {
-        let h = .em.heapType(ty)
+        let h = .em^.heapType(ty)
         var all = ''
-        for x in elems { all ++= ' ' ++ .value(x) }
+        for x in elems { all ++= ' ' ++ .owned(x) }
         let n = elems.count.text()
         '(struct.new ' ++ h ++ ' (array.new_fixed ' ++ h ++ '.data ' ++ n ++
-          all ++ ') (i32.const ' ++ n ++ '))'
+          all ++ ') (i32.const ' ++ n ++ ') (i32.const 0))'
       }
-      .mapExpr(entries) => {
-        // Starting from an empty map, each entry is added by a function
-        // that hands the map back.
-        let targs = adtArgs(ty)
-        var m = '(call ' ++ .em.fnRef('core.mapNew', targs, e.pos) ++ ')'
-        for entry in entries {
-          let with = .em.fnRef('core.mapWith', targs, e.pos)
-          let key = .expr(entry.key)
-          m = '(call ' ++ with ++ ' ' ++ m ++ ' ' ++ key ++ ' ' ++
-            .value(entry.value) ++ ')'
-        }
-        m
-      }
+      .mapExpr => bug('the checker replaces a map literal'),
       .indexExpr(inner, i) => {
         let t = .typeOf(inner)
         let f = if ast.kind(t) == 'adt' {
-          .em.fnRef('core.mapGet', adtArgs(t), e.pos)
+          .em^.fnRef('core.mapGet', adtArgs(t), e.pos)
         } else {
-          .em.helper(t, 'get')
+          .em^.helper(t, 'get')
         }
         let target = .expr(inner)
         read('(call ' ++ f ++ ' ' ++ target ++ ' ' ++ .expr(i) ++ ')')
@@ -1134,7 +1383,7 @@ extend Code {
       .ifExpr(cond, then, otherwise) => {
         var els = ''
         if let other = otherwise { els = ' (else ' ++ .body(other) ++ ')' }
-        let out = .em.result(ty)
+        let out = .em^.result(ty)
         let test = .expr(cond)
         '(if' ++ out ++ ' ' ++ test ++ ' (then ' ++ .body(then) ++ ')' ++
           els ++ ')'
@@ -1144,7 +1393,7 @@ extend Code {
         if stmts.count == 0 {
           if let t = tail { return .expr(t) }
         }
-        let out = .em.result(ty)
+        let out = .em^.result(ty)
         '(block' ++ out ++ ' ' ++ .seq(stmts, tail) ++ ')'
       }
       .whileExpr(cond, body, label) => {
@@ -1161,12 +1410,12 @@ extend Code {
       .continueExpr(label) => '(br ' ++ .loop(label).cont ++ ')',
       .returnExpr(value) => {
         if let v = value {
-          '(return ' ++ .expr(v) ++ ')'
+          '(return ' ++ .returned(v) ++ ')'
         } else {
           '(return)'
         }
       }
-      .assignExpr(target, value) => .assign(e, target, value),
+      .assignExpr(target, value, moved) => .assign(e, target, value, moved),
     }
   }
 
@@ -1180,19 +1429,32 @@ extend Code {
   ):Bytes {
     if direct == .some('array') {
       if let v = constantOf(args[1]) {
-        return '(call ' ++ .em.helper(ty, 'fill') ++ ' ' ++ .value(args[0]) ++
+        return '(call ' ++ .em^.helper(ty, 'fill') ++ ' ' ++ .value(args[0]) ++
           ' ' ++ .expr(v) ++ ')'
       }
     }
+    // What a function changes, `self` of one declared `var .name` and the
+    // array `push` and `pop` work on, is made its own first.
+    let name = direct ?? ''
+    var changes = name == '%push' || name == '%pop'
+    if let sig = .em^.info.fns[name] { if sig.changes { changes = true } }
     var given = ''
-    for a in args { given ++= ' ' ++ .value(a) }
+    for i in 0 ..< args.count {
+      given ++= ' ' ++ if i == 0 && changes {
+        .mutable(args[i])
+      } else if i == 1 && name == '%push' {
+        .owned(args[i])
+      } else {
+        .given(args[i])
+      }
+    }
     if let d = direct {
       return .direct(e, ty, d, args, given, targs)
     }
     // Evaluate the closure once: it is both an argument and the place the
     // code pointer comes from.
     let fnTy = .typeOf(callee)
-    let fnType = .em.heapType(fnTy)
+    let fnType = .em^.heapType(fnTy)
     let clo = .temp(fnTy)
     '(call_ref ' ++ fnType ++ '.code (ref.as_non_null (local.tee ' ++ clo ++
       ' ' ++ .expr(callee) ++ '))' ++ given ++ ' (struct.get ' ++ fnType ++
@@ -1212,23 +1474,23 @@ extend Code {
     if d == '%len' {
       let t = .typeOf(args[0])
       if ast.kind(t) == 'array' {
-        return '(i64.extend_i32_u (struct.get ' ++ .em.heapType(t) ++ ' 1' ++
+        return '(i64.extend_i32_u (struct.get ' ++ .em^.heapType(t) ++ ' 1' ++
           given ++ '))'
       }
       return '(i64.extend_i32_u (array.len' ++ given ++ '))'
     }
     if d == '%push' || d == '%pop' || d == '%slice' {
       let op = d.slice(1, d.count)
-      let code = '(call ' ++ .em.helper(.typeOf(args[0]), op) ++ given ++ ')'
+      let code = '(call ' ++ .em^.helper(.typeOf(args[0]), op) ++ given ++ ')'
       // What `pop` hands back of an array of Unit is the 0 kept there.
       if d == '%pop' && ast.isUnit(ty) { return '(drop ' ++ code ++ ')' }
       return code
     }
     if d == 'array' {
-      return '(call ' ++ .em.helper(ty, 'make') ++ given ++ ')'
+      return '(call ' ++ .em^.helper(ty, 'make') ++ given ++ ')'
     }
     if d == 'bytes' {
-      return '(call ' ++ .em.helper(ty, 'from') ++ given ++ ')'
+      return '(call ' ++ .em^.helper(ty, 'from') ++ given ++ ')'
     }
     if d.count > 3 {
       // An instruction of WebAssembly's own, such as `%sqrt64`.
@@ -1246,14 +1508,14 @@ extend Code {
       return '(f64.reinterpret_i64' ++ given ++ ')'
     }
     if d == '%raise' {
-      .em.raises = true
+      .em^.raises = true
       return '(throw $%fail' ++ given ++ ')'
     }
     if d == '%catching' {
       // '' if the closure finishes, or what it raised.
-      .em.raises = true
+      .em^.raises = true
       let fnTy = .typeOf(args[0])
-      let fnType = .em.heapType(fnTy)
+      let fnType = .em^.heapType(fnTy)
       let clo = .temp(fnTy)
       let caught = .label('caught')
       return '(block ' ++ caught ++ ' (result (ref $Bytes)) (try_table' ++
@@ -1269,7 +1531,7 @@ extend Code {
     if d.startsWith('%') {
       return '(call $%rt.' ++ d.slice(1, d.count) ++ given ++ ')'
     }
-    let f = .em.fnRef(d, ast.substAll(targs, .w.env), e.pos)
+    let f = .em^.fnRef(d, ast.substAll(targs, .w.env), e.pos)
     '(call ' ++ f ++ given ++ ')'
   }
 
@@ -1281,7 +1543,7 @@ extend Code {
     captures:[ast.Capture],
     nameLocal:Bytes,
   ):Bytes {
-    let fnType = .em.heapType(ty)
+    let fnType = .em^.heapType(ty)
     let name = .w.root ++ '%fn' ++ id.text()
     var caught:[ast.Capture] = []
     for c in captures {
@@ -1294,17 +1556,17 @@ extend Code {
       var fields = '(field (ref ' ++ fnType ++ '.code))'
       for c in caught {
         if .w.boxed.has(c.local) {
-          fields ++= ' (field (ref ' ++ .em.boxType(c.ty) ++ '))'
+          fields ++= ' (field (ref ' ++ .em^.boxType(c.ty) ++ '))'
           alloc ++= ' (ref.as_non_null (local.get $' ++ c.local ++ '))'
         } else {
-          fields ++= ' (field ' ++ .em.valType(c.ty) ++ ')'
+          fields ++= ' (field ' ++ .em^.valType(c.ty) ++ ')'
           alloc ++= ' ' ++ localGet('$' ++ c.local, c.ty)
         }
       }
-      .em.envTypes.push('(type ' ++ shape ++ ' (sub final ' ++ fnType ++
+      .em^.envTypes.push('(type ' ++ shape ++ ' (sub final ' ++ fnType ++
         ' (struct ' ++ fields ++ ')))')
     }
-    .em.funcRefs.push(name)
+    .em^.funcRefs.push(name)
     let types = paramsOf(ty)
     let vars = varsOf(ty)
     var taken:[ast.Capture] = []
@@ -1313,7 +1575,7 @@ extend Code {
       taken.push(ast.Capture { local: params[i].local, ty: types[i] })
       inout.push(isVar(vars, i))
     }
-    .em.work.push(Work {
+    .em^.work.push(Work {
       name: name,
       root: .w.root,
       env: .w.env,
@@ -1328,6 +1590,7 @@ extend Code {
         named: nameLocal,
       }),
       boxed: .w.boxed,
+      selfLocal: .w.selfLocal,
     })
     '(struct.new ' ++ shape ++ ' ' ++ alloc ++ ')'
   }
@@ -1385,7 +1648,7 @@ extend Code {
         var given:[Bytes] = []
         for a in args { given.push(.expr(a)) }
         let full = 'core.' ++ name ++ if single { '32' } else { '' }
-        let call = '(call ' ++ .em.fnRef(full, none, e.pos) ++ ' ' ++
+        let call = '(call ' ++ .em^.fnRef(full, none, e.pos) ++ ' ' ++
           given.joined(separator: ' ') ++ ')'
         if single {
           return '(f32.reinterpret_i32 (i32.wrap_i64 ' ++ call ++ '))'
@@ -1404,26 +1667,27 @@ extend Code {
       }
       return '(' ++ how ++ ' ' ++ .expr(args[0]) ++ ')'
     }
-    let shape = .em.ctorStruct(ty, ctor)
+    let shape = .em^.ctorStruct(ty, ctor)
     var given:[Bytes] = []
-    for a in args { given.push(.value(a)) }
+    for a in args { given.push(.owned(a)) }
     '(struct.new ' ++ shape ++ ' ' ++ given.joined(separator: ' ') ++ ')'
   }
 
   // The checker has put the values in the order declared.
   var .record(ty:ast.Type, inits:[ast.FieldInit]):Bytes {
-    let fields = .em.recordFields(ty)
+    let fields = .em^.recordFields(ty)
     var out:[Bytes] = []
     var temps:[Bytes:Bytes] = [:]
     for i in inits {
       let t = fieldType(fields, i.name)
       let tmp = .temp(t)
       temps[i.name] = localGet(tmp, t)
-      out.push('(local.set ' ++ tmp ++ ' ' ++ .value(i.value) ++ ')')
+      out.push('(local.set ' ++ tmp ++ ' ' ++ .owned(i.value) ++ ')')
     }
-    let h = .em.heapType(ty)
+    let h = .em^.heapType(ty)
     var made = ''
     for f in fields { made ++= ' ' ++ ast.sure(temps[f.name]) }
+    if .em^.cow(ty) { made ++= ' (i32.const 0)' }
     '(block (result (ref ' ++ h ++ ')) ' ++ out.joined(separator: ' ') ++
       ' (struct.new ' ++ h ++ made ++ '))'
   }
@@ -1447,7 +1711,7 @@ extend Code {
         r ++ '))'
     }
     if op == '++' {
-      return '(call ' ++ .em.helper(ty, 'concat') ++ ' ' ++ l ++ ' ' ++ r ++
+      return '(call ' ++ .em^.helper(ty, 'concat') ++ ' ' ++ l ++ ' ' ++ r ++
         ')'
     }
     let lt = .typeOf(left)
@@ -1462,12 +1726,12 @@ extend Code {
       (equality && (k == 'bool' || k == 'bytes'))
     if (equality || ordering) && !simple {
       // Not a machine comparison.
-      let f = .em.fnRef(ast.sure(compareFns[op]), [lt], e.pos)
+      let f = .em^.fnRef(ast.sure(compareFns[op]), [lt], e.pos)
       let call = '(call ' ++ f ++ ' ' ++ l ++ ' ' ++ r ++ ')'
       return if op == '!=' { '(i32.eqz ' ++ call ++ ')' } else { call }
     }
     if k == 'bytes' {
-      let eq = '(call ' ++ .em.helper(lt, 'eq') ++ ' ' ++ l ++ ' ' ++ r ++ ')'
+      let eq = '(call ' ++ .em^.helper(lt, 'eq') ++ ' ' ++ l ++ ' ' ++ r ++ ')'
       return if op == '==' { eq } else { '(i32.eqz ' ++ eq ++ ')' }
     }
     if k == 'bool' {
@@ -1524,61 +1788,80 @@ extend Code {
     }
     // The checker proved the arms exhaustive.
     out.push('(unreachable)')
-    '(block ' ++ end ++ .em.result(ty) ++ ' ' ++ out.joined(separator: ' ') ++
+    '(block ' ++ end ++ .em^.result(ty) ++ ' ' ++ out.joined(separator: ' ') ++
       ')'
   }
 
-  var .assign(e:ast.Expr, target:ast.Expr, value:ast.Expr):Bytes {
+  var .assign(
+    e:ast.Expr,
+    target:ast.Expr,
+    value:ast.Expr,
+    moved:Bool,
+  ):Bytes {
+    // A value put back after a call that was given it, `moved`, is held
+    // only here again.
+    let stored = if moved { .value(value) } else { .owned(value) }
     match target.node {
       .indexExpr(inner, i) => {
         let t = .typeOf(inner)
-        let f = if ast.kind(t) == 'adt' {
-          .em.fnRef('core.mapSet', adtArgs(t), e.pos)
-        } else {
-          .em.helper(t, 'set')
+        if ast.kind(t) == 'adt' {
+          return bug('the checker replaces `m[k] = v`')
         }
-        let whole = .expr(inner)
+        let f = .em^.helper(t, 'set')
+        let whole = .mutable(inner)
         let at = .expr(i)
-        '(call ' ++ f ++ ' ' ++ whole ++ ' ' ++ at ++ ' ' ++ .value(value) ++
-          ')'
+        '(call ' ++ f ++ ' ' ++ whole ++ ' ' ++ at ++ ' ' ++ stored ++ ')'
       }
       .varExpr(local: local, global: glob) => {
-        if let g = glob {
-          return '(global.set $' ++ g ++ ' ' ++ .value(value) ++ ')'
-        }
+        if let g = glob { return '(global.set $' ++ g ++ ' ' ++ stored ++ ')' }
         let name = ast.sure(local)
-        if .w.boxed.has(name) {
-          return '(struct.set ' ++ .em.boxType(.typeOf(value)) ++
-            ' 0 (local.get $' ++ name ++ ') ' ++ .value(value) ++ ')'
+        if .isSelf(target) {
+          // `self` stays the value the caller has, and is given what the
+          // copy a call changed holds.
+          let t = .typeOf(value)
+          if !.em^.cow(t) { return '' }
+          let h = .em^.heapType(t)
+          let v = .temp(t)
+          let n = .em^.flagField(t)
+          var code = '(local.set ' ++ v ++ ' ' ++ .value(value) ++ ')'
+          for i in 0 ..< n {
+            code ++= ' (struct.set ' ++ h ++ ' ' ++ i.text() ++ ' ' ++
+              .readLocal(name, t) ++ ' (struct.get ' ++ h ++ ' ' ++
+              i.text() ++ ' ' ++ localGet(v, t) ++ '))'
+          }
+          return '(block ' ++ code ++ ')'
         }
-        '(local.set $' ++ name ++ ' ' ++ .value(value) ++ ')'
+        if .w.boxed.has(name) {
+          return '(struct.set ' ++ .em^.boxType(.typeOf(value)) ++
+            ' 0 (local.get $' ++ name ++ ') ' ++ stored ++ ')'
+        }
+        '(local.set $' ++ name ++ ' ' ++ stored ++ ')'
       }
       .fieldExpr(e: inner, name: name, global: glob) => {
-        if let g = glob {
-          return '(global.set $' ++ g ++ ' ' ++ .value(value) ++ ')'
-        }
+        if let g = glob { return '(global.set $' ++ g ++ ' ' ++ stored ++ ')' }
         let t = .typeOf(inner)
-        let h = .em.heapType(t)
-        let whole = .expr(inner)
-        '(struct.set ' ++ h ++ ' ' ++ .em.fieldIndex(t, name).text() ++ ' ' ++
-          whole ++ ' ' ++ .value(value) ++ ')'
+        let h = .em^.heapType(t)
+        let at = .em^.fieldIndex(t, name).text()
+        let whole = .mutable(inner)
+        '(struct.set ' ++ h ++ ' ' ++ at ++ ' ' ++ whole ++ ' ' ++ stored ++ ')'
       }
       _ => bug('bad assignment target'),
     }
   }
 
   // A sequence of instructions for `e`, for places that allow a sequence.
-  var .body(e:ast.Expr):Bytes {
+  // `returning`: what it ends in is what the function returns.
+  var .body(e:ast.Expr, returning:Bool = false):Bytes {
     match e.node {
-      .blockExpr(stmts, tail) => .seq(stmts, tail),
-      _ => .expr(e),
+      .blockExpr(stmts, tail) => .seq(stmts, tail, returning),
+      _ => if returning { .returned(e) } else { .expr(e) },
     }
   }
 
   // The value of the local variable `local`, kept in a box or not.
   var .readLocal(local:Bytes, t:ast.Type):Bytes {
     if !.w.boxed.has(local) { return localGet('$' ++ local, t) }
-    let g = '(struct.get ' ++ .em.boxType(t) ++ ' 0 (local.get $' ++ local ++
+    let g = '(struct.get ' ++ .em^.boxType(t) ++ ' 0 (local.get $' ++ local ++
       '))'
     if isRef(t) { '(ref.as_non_null ' ++ g ++ ')' } else { g }
   }
@@ -1587,22 +1870,25 @@ extend Code {
   // its own if it is kept in one.
   var .bindLocal(local:Bytes, t:ast.Type, code:Bytes):Bytes {
     if .w.boxed.has(local) {
-      let box = .em.boxType(t)
+      let box = .em^.boxType(t)
       .locals.push('(local $' ++ local ++ ' (ref null ' ++ box ++ '))')
       return '(local.set $' ++ local ++ ' (struct.new ' ++ box ++ ' ' ++
         code ++ '))'
     }
-    .locals.push('(local $' ++ local ++ ' ' ++ .em.localType(t) ++ ')')
+    .locals.push('(local $' ++ local ++ ' ' ++ .em^.localType(t) ++ ')')
     '(local.set $' ++ local ++ ' ' ++ code ++ ')'
   }
 
   // The same for the statements of a block and the expression it ends in.
-  var .seq(stmts:[ast.Stmt], tail:ast.Expr?):Bytes {
+  var .seq(stmts:[ast.Stmt], tail:ast.Expr?, returning:Bool = false):Bytes {
     var out:[Bytes] = []
     for s in stmts {
       match s.node {
-        .letStmt(init: init, local: local) => {
-          out.push(.bindLocal(local, .typeOf(init), .value(init)))
+        .letStmt(init: init, local: local, unique: unique) => {
+          // A copy given to a parameter declared `var`, `unique`, is the
+          // value of its place made its own, as that is put back after.
+          let code = if unique { .mutable(init) } else { .owned(init) }
+          out.push(.bindLocal(local, .typeOf(init), code))
         }
         .exprStmt(inner, _) => {
           if ast.kind(.typeOf(inner)) == 'unit' {
@@ -1613,7 +1899,9 @@ extend Code {
         }
       }
     }
-    if let t = tail { out.push(.expr(t)) }
+    if let t = tail {
+      out.push(if returning { .returned(t) } else { .expr(t) })
+    }
     out.joined(separator: ' ')
   }
 
@@ -1630,7 +1918,7 @@ extend Code {
     match p.node {
       .wildPat => {}
       .bindPat(_, local, _) => {
-        out.push(.bindLocal(local, t, localGet(v, t)))
+        out.push(.bindLocal(local, t, .shared(t, localGet(v, t))))
       }
       .intPat(text) => {
         out.push('(br_if ' ++ next ++ ' (i64.ne ' ++ localGet(v, t) ++
@@ -1655,20 +1943,20 @@ extend Code {
       }
       .tuplePat(args) => {
         // Each member that is looked at goes to a local of its own.
-        let fields = .em.recordFields(t)
+        let fields = .em^.recordFields(t)
         for i in 0 ..< args.count {
           let sub = args[i]
           if open0(sub) { continue }
           let tmp = .temp(fields[i].ty)
           out.push('(local.set ' ++ tmp ++ ' (struct.get ' ++
-            .em.heapType(t) ++ ' ' ++ i.text() ++ ' ' ++ localGet(v, t) ++
+            .em^.heapType(t) ++ ' ' ++ i.text() ++ ' ' ++ localGet(v, t) ++
             '))')
           for x in .pattern(sub, tmp, fields[i].ty, next) { out.push(x) }
         }
       }
       .ctorPat(args: args, ctor: ctor) => {
-        let fields = .em.fieldTypes(t, ctor)
-        let shape = .em.ctorStruct(t, ctor)
+        let fields = .em^.fieldTypes(t, ctor)
+        let shape = .em^.ctorStruct(t, ctor)
         out.push('(br_if ' ++ next ++ ' (i32.eqz (ref.test (ref ' ++ shape ++
           ') ' ++ localGet(v, t) ++ ')))')
         for i in 0 ..< args.count {
@@ -1678,7 +1966,7 @@ extend Code {
           match sub.node {
             .wildPat => { continue }
             .bindPat(_, local, _) => {
-              out.push(.bindLocal(local, fields[i], field))
+              out.push(.bindLocal(local, fields[i], .shared(fields[i], field)))
             }
             _ => {
               let tmp = .temp(fields[i])
@@ -1703,9 +1991,9 @@ extend Code {
       for i in 0 ..< c.captures.count {
         let cap = c.captures[i]
         let kept = if .w.boxed.has(cap.local) {
-          '(ref null ' ++ .em.boxType(cap.ty) ++ ')'
+          '(ref null ' ++ .em^.boxType(cap.ty) ++ ')'
         } else {
-          .em.localType(cap.ty)
+          .em^.localType(cap.ty)
         }
         .locals.push('(local $' ++ cap.local ++ ' ' ++ kept ++ ')')
         prologue.push('(local.set $' ++ cap.local ++ ' (struct.get ' ++
@@ -1722,21 +2010,22 @@ extend Code {
       let p = .w.params[i]
       if isVar(.w.inout, i) {
         // The caller's variable, in its box.
-        header ++= ' (param $' ++ p.local ++ ' (ref ' ++ .em.boxType(p.ty) ++
+        header ++= ' (param $' ++ p.local ++ ' (ref ' ++ .em^.boxType(p.ty) ++
           '))'
       } else if .w.boxed.has(p.local) {
         // The argument comes in as itself, and goes into a box.
-        header ++= ' (param $' ++ p.local ++ '%arg ' ++ .em.valType(p.ty) ++
+        header ++= ' (param $' ++ p.local ++ '%arg ' ++ .em^.valType(p.ty) ++
           ')'
         prologue.push(
           .bindLocal(p.local, p.ty, '(local.get $' ++ p.local ++ '%arg)'),
         )
       } else {
-        header ++= ' (param $' ++ p.local ++ ' ' ++ .em.valType(p.ty) ++ ')'
+        header ++= ' (param $' ++ p.local ++ ' ' ++ .em^.valType(p.ty) ++ ')'
       }
     }
-    header ++= .em.result(.w.ret)
-    let code = .body(.w.body)
+    header ++= .em^.result(.w.ret)
+    // What the function ends in is what it returns.
+    let code = .body(.w.body, .em^.cow(.w.ret))
     var lines:[Bytes] = []
     for l in .locals { lines.push(l) }
     for l in prologue { lines.push(l) }
@@ -1799,7 +2088,8 @@ let emit(program:ast.Program, info:check.Info):Bytes {
   var fns:[Bytes] = []
   var done = 0
   while done < em.work.count {
-    fns.push(Code { em: em, w: em.work[done] }.function())
+    var code = Code { em: em^, w: em.work[done] }
+    fns.push(code.function())
     done += 1
   }
 
@@ -1819,6 +2109,7 @@ let emit(program:ast.Program, info:check.Info):Bytes {
       for f in em.recordFields(t) {
         fields ++= ' (field (mut ' ++ em.valType(f.ty) ++ '))'
       }
+      if em.cow(t) { fields ++= ' (field (mut i32))' }
       types.push('(type ' ++ name ++ ' (struct' ++ fields ++ '))')
     } else if k == 'adt' {
       parents.push('(type ' ++ name ++ ' (sub (struct)))')
@@ -1834,7 +2125,7 @@ let emit(program:ast.Program, info:check.Info):Bytes {
       types.push('(type ' ++ name ++ '.data (array (mut ' ++
         em.valType(elemOf(t)) ++ ')))')
       types.push('(type ' ++ name ++ ' (struct (field (mut (ref ' ++ name ++
-        '.data))) (field (mut i32))))')
+        '.data))) (field (mut i32)) (field (mut i32))))')
     } else if k == 'fn' {
       var params = ''
       for p in passed(t) { params ++= ' (param ' ++ em.valType(p) ++ ')' }

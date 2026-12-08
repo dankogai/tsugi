@@ -111,11 +111,11 @@ one
 Pair<Bytes, Int64>
 ```
 
-## A struct is a reference
+## A struct is a value
 
-Giving a struct another name does not copy it: both names mean the same
-object, and a change through one is seen through the other. `===` says
-whether two are the same object.
+Giving a struct another name copies it: a change through one name is not
+seen through the other. What both are meant to share is held through a
+[reference](Ref.md), `Point^`.
 
 ```tsugi
 struct Point { .x:I64, .y:I64 }
@@ -125,23 +125,31 @@ let move(var p:Point) { p.x = p.x + 1 }
 let main() {
   let p = Point(1, 2)
   var q = p
+  say(p === q)
   move(var q)
   say(p.x)
+  say(q.x)
   say(p === q)
-  say(p === Point(2, 2))
 }
 ```
 
 ```text
-2
 true
+1
+2
 false
 ```
 
 A field is assigned to through a `var`, never a `let`: without `var` in
 `var p:Point`, the assignment in `move` would be an error. `move` is
-given the variable `q`, `var q`, and what it changes is seen through `p`
-as well, as they are one object. See [`let` and `var`](reference.md#let-and-var).
+given the variable `q`, `var q`, and changes `q` alone. See
+[`let` and `var`](reference.md#let-and-var).
+
+The copy is made when it is needed, not before: `var q = p` gives `q`
+the very struct that `p` holds, which `===` says is the same, and the
+first change through either copies it. So a struct is passed, returned
+and stored without being copied, and a copy that nothing else holds is
+changed where it is.
 
 ## Holding its own type
 

@@ -38,11 +38,12 @@ let main() {
   say(xs[999])
   say(xs.pop())
   say(xs.count)
+  // A copy grows on its own.
   let ys = ['a']
   var same = ys
   same.push('b')
   say(ys)
-  say(ys.slice(1, 2) ++ ys)
+  say(same.slice(1, 2) ++ ys)
   var one = [1]
   one.pop()
   say(one)

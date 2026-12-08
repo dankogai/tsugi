@@ -165,7 +165,8 @@ let main() {
       .err(why) => fail(named[0] ++ ': ' ++ why.text()),
     }
   }
-  match Reader(code).ops(false) {
+  var reader = Reader(code)
+  match reader.ops(false) {
     .ok(ops) => {
       print(head.slice(1, head.count))
       write(ops, '    ')

@@ -142,11 +142,12 @@ let pattern(p:ast.Pattern, depth:I64, label:Bytes) {
 
 let stmt(s:ast.Stmt, depth:I64) {
   match s.node {
-    .letStmt(name, ann, init, mut, local, arity) => {
+    .letStmt(name, ann, init, mut, local, arity, unique) => {
       let word = if mut { ' var' } else { ' let' }
       let many = if arity > 0 { ' arity=' ++ arity.text() } else { '' }
+      let own = if unique { ' unique' } else { '' }
       line(depth, 'let ' ++ at(s.pos) ++ ' ' ++ name ++ word ++
-        noted('local', local) ++ many)
+        noted('local', local) ++ many ++ own)
       if let a = ann { typeExpr(a, depth + 1, 'ann: ') }
       expr(init, depth + 1, 'init: ')
     }
@@ -307,8 +308,8 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
       if let end = to { expr(end, d, 'to: ') }
       expr(body, d, 'body: ')
     }
-    .assignExpr(target, value) => {
-      head(e, depth, label, 'assign', '')
+    .assignExpr(target, value, moved) => {
+      head(e, depth, label, 'assign', if moved { ' moved' } else { '' })
       expr(target, d, '')
       expr(value, d, '')
     }

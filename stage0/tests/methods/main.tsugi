@@ -109,8 +109,11 @@ let main() {
   Point::made = 0
   say(Point::made)
 
+  // `put` changes `s` and gives back a copy, which `t` holds and the
+  // second `put` changes: `s` holds only 1.
   var s:Stack<I64> = Stack::empty()
-  say(s.put(1).put(2).top())
+  var t = s.put(1)
+  say(t.put(2).top())
   say(s.map({ n in F64(n) * 1.5 }).top())
   say(s.describe())
   let empty:Stack<Bytes> = Stack::empty()

@@ -1459,8 +1459,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   // Refuses to change what `e` holds, which `how` says, when the variable
   // it is reached through is a `let`: `xs` in `xs[i] = v`, `p.at.x = v`
-  // and `xs.push(v)`. What a call gives is the caller's to change.
-  function changed(e: Expr, how: string) {
+  // and `xs.push(v)`; and when it is a value that no variable holds, such
+  // as what a call gives.
+  // A function bound to a value, `made`, changes a `var` of its own.
+  function changed(e: Expr, how: string, made = false) {
     let root = e;
     while (
       root.k === "index" ||
@@ -1480,7 +1482,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       name = root.name;
     } else {
       const g = root.k === "var" ? root.global : variable(root);
-      if (g === undefined || info.globals.get(g)!.mut) return;
+      if (g === undefined) {
+        // A value that a call or a literal gives is a new one, which
+        // nothing else holds: changing it would change nothing.
+        if (made) return;
+        fail(e.pos, "this is a value that nothing holds, " + how);
+      }
+      if (info.globals.get(g)!.mut) return;
       name = root.k === "var" ? root.name : g;
     }
     if (name === "self") {
@@ -1554,6 +1562,42 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return true;
   }
 
+  // `STD.name`: core's function `name`, whatever the program calls its own.
+  function std(pos: Pos, name: string): Expr {
+    return {
+      k: "field",
+      pos,
+      e: { k: "var", pos, name: "STD" },
+      name,
+      namePos: pos,
+    };
+  }
+
+  // `mapSet(var m, k, v)`. A map that is not a variable, as what a call
+  // returns, is put in one first.
+  function mapSetCall(pos: Pos, m: Expr, k: Expr, v: Expr): Expr {
+    let root = m;
+    while (root.k === "field" || root.k === "index") root = root.e;
+    const call: Expr = {
+      k: "call",
+      pos,
+      callee: std(pos, "mapSet"),
+      args: [{ k: "inout", pos: m.pos, e: m }, k, v],
+    };
+    if (root.k === "var" || root.k === "caret") return call;
+    const name = "%v" + copies++;
+    (call.args[0] as Expr & { k: "inout" }).e = { k: "var", pos: m.pos, name };
+    return {
+      k: "block",
+      pos,
+      stmts: [
+        { k: "let", pos: m.pos, name, init: m, mut: true },
+        { k: "expr", pos, e: call, semi: true },
+      ],
+      tail: undefined,
+    };
+  }
+
   // `f(var a[i])`, where `a[i]` is not a local `var`: the call is given a
   // hidden `var` that holds a copy of it, which is written back once the
   // call returns, `{ let %i = i; var %v = a[%i]; let %r = f(var %v);
@@ -1572,12 +1616,18 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const args = e.args.map((arg): Expr => {
       if (arg.k !== "inout" || !copied(arg.e)) return arg;
       const parts = new Map<Expr, string>();
+      // `r^`, checked or not, is kept as the reference.
+      const caret = (p: Expr) =>
+        p.k === "caret" || (p.k === "field" && p.deref === true);
       const fix = (p: Expr) => {
-        if (p.k === "field") fix(p.e);
+        if (caret(p)) {
+          const r = (p as Expr & { k: "caret" }).e;
+          parts.set(p, hide(r, false, r.pos));
+        } else if (p.k === "field") fix(p.e);
         else if (p.k === "index") {
           fix(p.e);
           parts.set(p, hide(p.i, false, p.i.pos));
-        } else if (p.k === "caret") parts.set(p, hide(p.e, false, p.e.pos));
+        }
       };
       fix(arg.e);
       const named = (at: Pos, name: string): Expr => ({
@@ -1586,6 +1636,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         name,
       });
       const build = (p: Expr): Expr => {
+        if (caret(p)) {
+          return { k: "caret", pos: p.pos, e: named(p.pos, parts.get(p)!) };
+        }
         if (p.k === "field") {
           return {
             k: "field",
@@ -1603,14 +1656,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             i: named(p.i.pos, parts.get(p)!),
           };
         }
-        if (p.k === "caret") {
-          return { k: "caret", pos: p.pos, e: named(p.e.pos, parts.get(p)!) };
-        }
         return named(p.pos, (p as Expr & { k: "var" }).name);
       };
       const v = hide(build(arg.e), true, arg.e.pos);
-      // `self` is changed through, never assigned to.
-      if (!(arg.e.k === "var" && arg.e.name === "self")) {
+      (stmts[stmts.length - 1] as Stmt & { k: "let" }).unique = true;
+      // `self` is not assigned to: what the copy holds is put in it.
+      {
         back.push({
           k: "expr",
           pos: arg.pos,
@@ -1619,6 +1670,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             pos: arg.pos,
             target: build(arg.e),
             value: named(arg.e.pos, v),
+            moved: true,
           },
           semi: true,
         });
@@ -1634,6 +1686,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       stmts: [...stmts, ...back],
       tail: drop ? undefined : { k: "var", pos, name: r },
     };
+    replace(e, made);
+  }
+
+  // Makes `e` the expression `made`, in place.
+  function replace(e: Expr, made: Expr) {
     for (const key of Object.keys(e)) {
       delete (e as Record<string, unknown>)[key];
     }
@@ -2047,6 +2104,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return onValue(t, m)?.prop === true;
   }
 
+  // Whether the function `m` of a value of type `t` changes the value.
+  function changesOn(t: Type, m: string): boolean {
+    if (t.k === "array") return m === "push" || m === "pop";
+    if (t.k === "param") {
+      const i = sig.tparams.indexOf(t.name);
+      for (const trait of i >= 0 ? sig.bounds[i] : []) {
+        const f = info.fns.get(trait + "::" + m);
+        if (f?.self) return f.changes === true;
+      }
+      return false;
+    }
+    return onValue(t, m)?.changes === true;
+  }
+
   // How many arguments the function `m` of a value of type `t` takes after
   // the value itself, or -1 if the type has no such function.
   function methodArity(t: Type, m: string): number {
@@ -2088,13 +2159,22 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       params.push({ name: "%a" + i, pos });
       passed.push({ k: "var", pos, name: "%a" + i });
     }
+    // One that changes the value changes the variable it is taken from,
+    // which the function shares as a closure does, or else a `var` of its
+    // own; any other is given the value as it is now.
+    const changing = changesOn(prune(recv.ty!), m);
+    const shared = changing && recv.k === "var";
     const call: Expr = {
       k: "call",
       pos,
       callee: {
         k: "field",
         pos,
-        e: { k: "var", pos, name: r },
+        e: {
+          k: "var",
+          pos: recv.pos,
+          name: shared ? (recv as Expr & { k: "var" }).name : r,
+        },
         name: m,
         namePos,
       },
@@ -2108,7 +2188,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     };
     Object.assign(e, {
       k: "block",
-      stmts: [{ k: "let", pos, name: r, init: recv, mut: false }],
+      stmts: shared
+        ? []
+        : [{ k: "let", pos, name: r, init: recv, mut: changing }],
       tail: lambda,
     });
     const t = exprInner(e, hint);
@@ -2116,7 +2198,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // it too, when it is called.
     const to = (call as { direct?: string }).direct ?? "";
     if (to === "%push" || to === "%pop" || info.fns.get(to)?.changes) {
-      changed(recv, "which `" + m + "` changes");
+      changed(recv, "which `" + m + "` changes", true);
     }
     return t;
   }
@@ -3324,7 +3406,43 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           expect(entry.value, value, "map value");
         }
         keyDuties(key, e.pos);
-        return { k: "adt", name: "core.Map", args: [key, value] };
+        // An empty map, given each entry: `{ var %v = mapNew(); mapSet(var
+        // %v, k, v); ... %v }`.
+        const pos = e.pos;
+        const m = "%v" + copies++;
+        const stmts: Stmt[] = [{
+          k: "let",
+          pos,
+          name: m,
+          init: {
+            k: "call",
+            pos,
+            callee: std(pos, "mapNew"),
+            args: [],
+          },
+          mut: true,
+        }];
+        for (const entry of e.entries) {
+          stmts.push({
+            k: "expr",
+            pos: entry.key.pos,
+            e: mapSetCall(
+              entry.key.pos,
+              { k: "var", pos, name: m },
+              entry.key,
+              entry.value,
+            ),
+            semi: true,
+          });
+        }
+        const made: Expr = {
+          k: "block",
+          pos,
+          stmts,
+          tail: { k: "var", pos, name: m },
+        };
+        replace(e, made);
+        return exprInner(e, { k: "adt", name: "core.Map", args: [key, value] });
       }
       case "index": {
         const on = prune(expr(e.e));
@@ -3993,10 +4111,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (b === undefined) {
             fail(target.pos, "unknown variable `" + target.name + "`");
           }
-          if (target.name === "self" && b.level === 0 && f.self) {
+          if (
+            target.name === "self" && b.level === 0 && f.self && !e.moved
+          ) {
             fail(target.pos, "`self` cannot be assigned to");
           }
-          if (!b.mut) {
+          // `self` of a function declared `var` is given back what a call
+          // changed, `moved`.
+          if (!b.mut && !(e.moved && target.name === "self")) {
             fail(
               target.pos,
               "cannot assign to `" + target.name + "`: declare it with `var`",
@@ -4037,6 +4159,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             expect(target.i, t.args[0], "map key");
             expect(e.value, t.args[1], "assigned value");
             keyDuties(t.args[0], e.pos);
+            // `m[k] = v` is `mapSet(var m, k, v)` of core.tsugi, which is
+            // given the map to change.
+            replace(e, mapSetCall(e.pos, target.e, target.i, e.value));
+            return exprInner(e, hint, drop);
           } else {
             expect(target.i, INT, "index");
             expect(e.value, t.k === "array" ? t.elem : BYTE, "assigned value");

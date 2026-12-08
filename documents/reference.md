@@ -370,8 +370,7 @@ members or more, and at most eight.
 - A tuple is `Printable`, `Equatable`, `Comparable` and `Hashable` when
   all its members are. It is printed as `(1, one)`, without names, and
   ordered by its first member, then its second, and so on.
-- A tuple is a reference, as a struct is. Since it cannot be changed,
-  that cannot be observed.
+- A tuple is a value, as a struct is.
 - `(p, q)` is a [pattern](#patterns) for a tuple in `match` and `if let`.
   In `for (a, b) in xs` the parentheses hold names, `_` and parentheses
   again, as after `let`.
@@ -969,14 +968,20 @@ let main() {
   A `var` of either is given a new value instead, `b ++= c`.
 - What decides is the variable the target begins with: `a.b[i].c = v`
   needs `a` to be a `var`, whatever `a.b` is. What a call returns is no
-  variable's, and can be changed: `make().push(v)`.
+  variable's, and changing it is an error, as the change would be lost:
+  `make().push(v)` and `make().x = v`. A function declared `var .name`
+  made a value, `xs.push`, is given a `var` of its own.
 - A parameter is a `let` unless declared `var`. So are the variable of a
   `for`, unless written `for var x in xs`; a name a pattern binds, unless
   written `var x`, as in `.some(var x)`, or bound by `if var`; `self`, in
   a function declared `let`; and a top-level `let`.
-- It is the variable that is a `let`, not the value: an array that a `let`
-  and a `var` both hold is changed through the `var`, and the `let` sees
-  the change.
+- A struct, a tuple, an array, a map and a set are values: `let ys = xs`
+  and `var b = a` give a copy, as do passing one and storing it, and what
+  is changed through one name is not seen through another. The copy is
+  made when it is needed, as in Swift: a value that a second variable,
+  field or element may hold is flagged, and changing a flagged one changes
+  a copy of it instead, which nothing else holds. What is meant to be
+  shared is held through a [reference](#references).
 - A parameter declared `var` is the caller's variable, which the call
   gives as `var x`: a local `var`, `var r^`, or an element or a field of a
   variable, `var a[i]`, which is copied in and put back when the call
@@ -1048,7 +1053,8 @@ type, and never calls `equals`:
   `F64::nan != F64::nan` and `F64::nan === F64::nan`.
 - A struct, an array, `Bytes`, a tuple or a function is identical to
   itself alone: after `let q = p`, `p === q`, while `Point(1, 2)` written
-  twice makes two objects, and so do `[1]` and `'a'`.
+  twice makes two objects, and so do `[1]` and `'a'`. A copy is the same
+  object until one of the two is changed, which copies it.
 
 The bitwise operators bind as they do in Swift, not as in C: `x & 1 == 0`
 is `(x & 1) == 0`, and `1 + 2 << 3` is `1 + (2 << 3)`. A shift is by its
@@ -1115,8 +1121,8 @@ About loops:
 - The variable of a `for` is a `let`, made anew each time round: it cannot
   be assigned to, and nothing is changed through it. `for var x in xs`
   makes it a `var`, still made anew each time round.
-- `for x in xs` works out `xs` once and reads `xs.count` before every turn,
-  so items pushed during the loop are visited too.
+- `for x in xs` works out `xs` once and goes over that value: what is
+  pushed to `xs` during the loop is not visited.
 - Both ends of a range are worked out once, before the first turn. A
   [range](#ranges) of `Int64` written in the `for` is counted through,
   and no `Range` is made; any other is walked as a sequence.
@@ -1558,7 +1564,7 @@ each at most once, in the order they were first put in.
 | `s.difference(t)`, `s ~ t` | `Set<T>` | a new set of the elements of `s` not in `t` |
 | `s.isSubset(t)`      | `Bool`    | whether `t` has every element of `s`              |
 
-A set is a reference, like an array. `Set<T>` is `Equatable`, two sets
+A set is a value, like an array. `Set<T>` is `Equatable`, two sets
 being equal when they have the same elements in any order, and
 `Printable` when `T` is, as `Set([a, b])`. It is not `Hashable`.
 
@@ -1590,7 +1596,8 @@ Equal keys must have equal `hashValue`s. `Int64`, `Bool` and `Bytes` implement
 | `m.keys()`         | `[K]`    | a new array of the keys                                     |
 | `m.values()`       | `[V]`    | a new array of the values, in the order of their keys       |
 
-- A map is a reference, like an array.
+- A map is a value, like an array: `m[k] = v` and `m.remove(k)` change
+  the map of the variable they are written on.
 - Keys are kept in the order they were first set. Setting the value of a key
   that is there does not move it; removing it and setting it again does.
 - A key that is itself mutable, such as an array, must not be changed while

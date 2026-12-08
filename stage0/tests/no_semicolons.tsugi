@@ -60,7 +60,7 @@ let main() {
     1,
     2,
   ]
-  [4, 5].push(6)
+  [4, 5].reversed()
   (xs).push(3)
   say(xs)
   let long = 'a' ++

@@ -1,0 +1,1 @@
+err_inout_variadic.tsugi:1:19: error: a variadic parameter is an array the call makes, and is not declared `var`

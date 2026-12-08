@@ -98,7 +98,7 @@ extend World {
       why = s^.machine.where(at[0]) ++ why
     }
     // A piece that does not check leaves nothing behind.
-    if s^.marks.count > 0 { forgetAll(s^.info, s^.marks) }
+    if s^.marks.count > 0 { forgetAll(var s^.info, s^.marks) }
     s^.marks = []
     s^.machine.restore(at)
     .err(String { _bytes: why })
@@ -113,9 +113,10 @@ extend World {
       coreToks = lexer.lex(corelib.source, 'core.tsugi')
       innerToks = lexer.lex(corelib.inner, '%inner')
     }
-    let program = parser.parse(coreToks, 'core', false, [], true)
-    absorb(program, parser.parse(innerToks, 'core'))
-    let info = check.checkMore(program, check.Info(), false, true)
+    var program = parser.parse(coreToks, 'core', false, [], true)
+    absorb(var program, parser.parse(innerToks, 'core'))
+    var made = check.Info()
+    let info = check.checkMore(var program, var made, false, true)
     var machine = interp.Machine { info: info }
     machine.learn(program.fns)
     machine.worlds.push(self)
@@ -128,7 +129,7 @@ extend World {
     let s = .started()
     s^.count += 1
     let imports = s^.used.slice(0, s^.used.count)
-    let piece = parser.parse(lexer.lex(source, 'eval'), '', false, imports)
+    var piece = parser.parse(lexer.lex(source, 'eval'), '', false, imports)
     // Statements are hidden variables, named apart from those of every
     // other piece; the last one, if the piece ends in one, is its value.
     var n = 0
@@ -140,16 +141,16 @@ extend World {
       }
     }
     if piece.globals.count > 0 {
-      let last = piece.globals[piece.globals.count - 1]
-      if last.stmt { keepValue(last) }
+      let last = piece.globals.count - 1
+      if piece.globals[last].stmt { keepValue(var piece.globals[last]) }
     }
     // The modules it uses that the World has not loaded come before it.
-    let program = ast.Program()
-    let loaded = s^.loaded.slice(0, s^.loaded.count)
-    for imp in piece.imports { loadModule(program, imp, loaded) }
-    absorb(program, piece)
+    var program = ast.Program()
+    var loaded = s^.loaded.slice(0, s^.loaded.count)
+    for imp in piece.imports { loadModule(var program, imp, var loaded) }
+    absorb(var program, piece)
     s^.marks = marks(s^.info)
-    check.checkMore(program, s^.info, false)
+    check.checkMore(var program, var s^.info, false)
     s^.marks = []
     s^.loaded = loaded
     for imp in piece.imports { s^.used.push(imp.name) }
@@ -166,7 +167,7 @@ extend World {
 // Adds to `program` the module that `imp` names, and before it those it
 // uses, but not those in `loaded`: as the compiler does, from the file of
 // its name, here in the current directory.
-let loadModule(program:ast.Program, imp:ast.Import, var loaded:[Bytes]) {
+let loadModule(var program:ast.Program, imp:ast.Import, var loaded:[Bytes]) {
   if imp.name == 'core' {
     ast.fail(imp.pos, '`core` is the compiler\'s own module')
   }
@@ -181,8 +182,8 @@ let loadModule(program:ast.Program, imp:ast.Import, var loaded:[Bytes]) {
     ),
   }
   let parsed = parser.parse(lexer.lex(text, file), imp.name)
-  for used in parsed.imports { loadModule(program, used, loaded) }
-  absorb(program, parsed)
+  for used in parsed.imports { loadModule(var program, used, var loaded) }
+  absorb(var program, parsed)
 }
 
 // Adds what `from` declares to `into`, after what is there.
@@ -227,15 +228,15 @@ let marks(info:check.Info):[I64] {
   ]
 }
 
-let forgetAll(info:check.Info, at:[I64]) {
-  forget(info.adts, at[0])
-  forget(info.aliases, at[1])
-  forget(info.ctors, at[2])
-  forget(info.fns, at[3])
-  forget(info.globals, at[4])
-  forget(info.traits, at[5])
-  forget(info.impls, at[6])
-  forget(info.conforms, at[7])
+let forgetAll(var info:check.Info, at:[I64]) {
+  forget(var info.adts, at[0])
+  forget(var info.aliases, at[1])
+  forget(var info.ctors, at[2])
+  forget(var info.fns, at[3])
+  forget(var info.globals, at[4])
+  forget(var info.traits, at[5])
+  forget(var info.impls, at[6])
+  forget(var info.conforms, at[7])
 }
 
 // Takes out of `m` every key it was given after it had had `mark`.
@@ -258,7 +259,7 @@ let exported(m:interp.Machine, v:Value, t:ast.Type):Value {
   var todo = [Export { v: v, t: t, into: root, at: 0 }]
   while todo.count > 0 {
     var x = todo.pop()
-    x.into[x.at] = exportOne(m, x.v, x.t, todo)
+    x.into[x.at] = exportOne(m, x.v, x.t, var todo)
   }
   root[0]
 }
@@ -278,18 +279,18 @@ let liveOf(
   map:Value,
   keyType:ast.Type,
   valueType:ast.Type?,
-  todo:[Export],
+  var todo:[Export],
 ):([Value], [Value]) {
   let fields = interp.fieldsOf(map)
   let keys = interp.arrayOf(fields[0])
   let values = interp.arrayOf(fields[1])
   let live = interp.arrayOf(fields[2])
-  let ks:[Value] = []
-  let vs:[Value] = []
+  var ks:[Value] = []
+  var vs:[Value] = []
   for i in 0 ..< keys.count {
     if interp.boolOf(live[i]) {
-      room(ks, keys[i], keyType, todo)
-      if let vt = valueType { room(vs, values[i], vt, todo) }
+      room(var ks, keys[i], keyType, var todo)
+      if let vt = valueType { room(var vs, values[i], vt, var todo) }
     }
   }
   (ks, vs)
@@ -297,15 +298,15 @@ let liveOf(
 
 // The Value that the program's own Value `v`, of type `t`, is: the
 // choice says which, and its fields hold what it holds.
-let decoded(v:Value, t:ast.Type, todo:[Export]):Value {
+let decoded(v:Value, t:ast.Type, var todo:[Export]):Value {
   let (name, fields) = match v {
     .choice(_, ctor, fields) => (valueName(ctor), fields),
     _ => return v,
   }
   // The values inside, each a Value, filled in later.
   let list = { (at:I64):[Value] in
-    let out:[Value] = []
-    for x in interp.arrayOf(fields[at]) { room(out, x, t, todo) }
+    var out:[Value] = []
+    for x in interp.arrayOf(fields[at]) { room(var out, x, t, var todo) }
     out
   }
   if name == 'string' {
@@ -325,38 +326,42 @@ let decoded(v:Value, t:ast.Type, todo:[Export]):Value {
   fields[0]
 }
 
-let exportOne(m:interp.Machine, v:Value, t:ast.Type, todo:[Export]):Value {
+let exportOne(m:interp.Machine, v:Value, t:ast.Type, var todo:[Export]):Value {
   match t {
     .arrayTy(elem) => {
-      let out:[Value] = []
-      for x in interp.arrayOf(v) { room(out, x, elem, todo) }
+      var out:[Value] = []
+      for x in interp.arrayOf(v) { room(var out, x, elem, var todo) }
       .array(out)
     }
     .adtTy(name, args, _) => {
       if name == 'core.Map' {
-        let (ks, vs) = liveOf(v, args[0], .some(args[1]), todo)
+        let (ks, vs) = liveOf(v, args[0], .some(args[1]), var todo)
         return .map(ks, vs)
       }
       // A set is the keys of a map.
       if name == 'core.Set' {
-        return .set(liveOf(interp.fieldsOf(v)[0], args[0], nil, todo).0)
+        return .set(liveOf(interp.fieldsOf(v)[0], args[0], nil, var todo).0)
       }
       // A Value of the program is the Value it is.
-      if name == 'core.Value' { return decoded(v, t, todo) }
+      if name == 'core.Value' { return decoded(v, t, var todo) }
       match v {
         .record(of, fields) => {
           if name == 'core.String' {
             return .string(String { _bytes: interp.bytesOf(fields[0]) })
           }
           let types = m.fieldTypes(t)
-          let out:[Value] = []
-          for i in 0 ..< fields.count { room(out, fields[i], types[i], todo) }
+          var out:[Value] = []
+          for i in 0 ..< fields.count {
+            room(var out, fields[i], types[i], var todo)
+          }
           .record(of, out)
         }
         .choice(of, ctor, fields) => {
           let types = m.ctorTypes(t, ctor)
-          let out:[Value] = []
-          for i in 0 ..< fields.count { room(out, fields[i], types[i], todo) }
+          var out:[Value] = []
+          for i in 0 ..< fields.count {
+            room(var out, fields[i], types[i], var todo)
+          }
           .choice(of, ctor, out)
         }
         _ => v,

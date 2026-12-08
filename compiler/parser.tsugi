@@ -531,8 +531,16 @@ extend Parser {
       let pos = .next().pos
       var labels:[Bytes] = []
       var args:[ast.TypeExpr] = []
+      var vars:[Bool] = []
+      var any = false
       while !.isOp(')') {
         if let l = .fieldLabel() { labels.push(l) }
+        let v = .isKw('var')
+        if v {
+          .i += 1
+          any = true
+        }
+        vars.push(v)
         args.push(.typeExpr())
         if !.accept(',') { break }
       }
@@ -542,7 +550,15 @@ extend Parser {
           ast.fail(pos, 'the parameters of a function type have no names')
         }
         .i += 1
-        return .fnType(pos: pos, params: args, ret: .some(.typeExpr()))
+        return .fnType(
+          pos: pos,
+          params: args,
+          ret: .some(.typeExpr()),
+          vars: if any { vars } else { [] },
+        )
+      }
+      if any {
+        ast.fail(pos, 'only a parameter of a function type is declared `var`')
       }
       if args.count == 0 { return .namedType(pos: pos, name: 'Unit') }
       if args.count == 1 && labels.count == 0 { return args[0] }
@@ -623,6 +639,13 @@ extend Parser {
       if .isOp('=') {
         let pos = .next().pos
         if why != '' { ast.fail(pos, why) }
+        if mut {
+          ast.fail(
+            pos,
+            'a parameter declared `var` is the caller\'s variable, and has ' ++
+              'no default',
+          )
+        }
         let value = .expr()
         // The place keeps apart the functions of one name that types have.
         let short = owner ++ '%' ++ p.pos.line.text() ++ '.' ++
@@ -647,6 +670,13 @@ extend Parser {
           default: full,
         })
       } else if .accept('...') {
+        if mut {
+          ast.fail(
+            .peek(-1).pos,
+            'a variadic parameter is an array the call makes, and is not ' ++
+              'declared `var`',
+          )
+        }
         if .isOp('=') {
           ast.fail(
             .tok().pos,
@@ -1154,12 +1184,12 @@ extend Parser {
     let of = .extended()
     let named = .accept(':')
     let forTrait = if named { Option.some(.traitRef()) } else { nil }
-    let methods:[ast.FnDecl] = []
-    let globals:[ast.GlobalDecl] = []
+    var methods:[ast.FnDecl] = []
+    var globals:[ast.GlobalDecl] = []
     .op('{')
     .extending = of.tparams
     while !.isOp('}') {
-      .typeMember(.letOrVar(), named, methods, globals)
+      .typeMember(.letOrVar(), named, var methods, var globals)
     }
     .extending = []
     .op('}')
@@ -1185,10 +1215,10 @@ extend Parser {
           describe(.tok()),
       )
     }
-    let methods:[ast.FnDecl] = []
-    let globals:[ast.GlobalDecl] = []
+    var methods:[ast.FnDecl] = []
+    var globals:[ast.GlobalDecl] = []
     .extending = of.tparams
-    .typeMember(kw, false, methods, globals)
+    .typeMember(kw, false, var methods, var globals)
     .extending = []
     ast.ImplDecl {
       mod: .mod,
@@ -1578,7 +1608,7 @@ extend Parser {
         .op('=')
         let init = .expr()
         .end()
-        .letTuple(to, init, ann, mut, stmts)
+        .letTuple(to, init, ann, mut, var stmts)
         continue
       }
       if (.isKw('let') || .isKw('var')) && .called(.i + 1) {
@@ -1717,7 +1747,7 @@ extend Parser {
       let part = parts[n]
       let from = member(tmp, n, part.pos)
       match part {
-        .tuple => .letTuple(part, from, nil, mut, out),
+        .tuple => .letTuple(part, from, nil, mut, var out),
         .one(pos, name) => {
           if name != '_' {
             let node:ast.StmtNode = .letStmt(
@@ -1883,6 +1913,11 @@ extend Parser {
         var labels:[Bytes] = []
         let args = .list('(', ')', {
           labels.push(.fieldLabel() ?? '')
+          // `var x` gives a parameter declared `var` the variable itself.
+          if .isKw('var') {
+            let pos = .next().pos
+            return expression(pos, .inoutExpr(e: .expr()))
+          }
           .expr()
         })
         while labels.count > 0 && labels[labels.count - 1] == '' {
@@ -2255,9 +2290,9 @@ extend Parser {
     .kw('in')
     let (iter, to, through) = ranged(.plain())
     var body = .block()
-    let first:[ast.Stmt] = []
+    var first:[ast.Stmt] = []
     let each = expression(members.pos, .varExpr(name: name))
-    .letTuple(members, each, nil, mut, first)
+    .letTuple(members, each, nil, mut, var first)
     match body.node {
       .blockExpr(stmts, tail) => {
         body.node = .blockExpr(stmts: first ++ stmts, tail: tail)
@@ -2284,8 +2319,8 @@ extend Parser {
     var pat:ast.Pattern? = nil
     if .isKw('let') || .isKw('var') {
       let mut = .next().text == 'var'
-      let p = .pattern()
-      if mut { varPattern(p) }
+      var p = .pattern()
+      if mut { varPattern(var p) }
       pat = .some(match p.node {
         .bindPat => some(p),
         _ => p,
@@ -2529,8 +2564,8 @@ let varPattern(var p:ast.Pattern) {
     .bindPat(name, local, _) => {
       p.node = .bindPat(name: name, local: local, mut: true)
     }
-    .tuplePat(args) => { for a in args { varPattern(a) } }
-    .ctorPat(args: args) => { for a in args { varPattern(a) } }
+    .tuplePat(args) => { for var a in args { varPattern(var a) } }
+    .ctorPat(args: args) => { for var a in args { varPattern(var a) } }
     _ => {}
   }
 }

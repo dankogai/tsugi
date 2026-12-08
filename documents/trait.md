@@ -67,9 +67,10 @@ extend Square:Shape {
   let .bigger(other:Square):Bool { .area > other.area }
 }
 
-let grown<T:Shape>(var x:T):T {
-  x.side = x.side + 1
-  x
+let grown<T:Shape>(x:T):T {
+  var y = x
+  y.side = y.side + 1
+  y
 }
 
 let main() {

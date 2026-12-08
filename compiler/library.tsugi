@@ -97,7 +97,8 @@ recursive union Type {
   // with them. They are no part of the type: two tuples are one type
   // whatever the names.
   .adtTy(name:Bytes, args:[Type], labels:[Bytes] = []),
-  .fnTy(params:[Type], ret:Type),
+  // `vars` marks the parameters declared `var`; it is empty if none is.
+  .fnTy(params:[Type], ret:Type, vars:[Bool] = []),
   .paramTy(name:Bytes),
   .metaTy(Meta),
 }
@@ -162,11 +163,33 @@ let subst(t:Type, env:[Bytes:Type]):Type {
     .adtTy(name, args, labels) => {
       .adtTy(name: name, args: substAll(args, env), labels: labels)
     }
-    .fnTy(params, ret) => {
-      .fnTy(params: substAll(params, env), ret: subst(ret, env))
+    .fnTy(params, ret, vars) => {
+      .fnTy(params: substAll(params, env), ret: subst(ret, env), vars: vars)
     }
     other => other,
   }
+}
+
+// The parameters of `params` declared `var`, as a function type marks
+// them: empty if none is. `self` is not one of them.
+let varsOf(params:[Param], takesSelf:Bool):[Bool] {
+  var vars:[Bool] = []
+  var any = false
+  for i in 0 ..< params.count {
+    let v = params[i].mut && !(takesSelf && i == 0)
+    if v { any = true }
+    vars.push(v)
+  }
+  if any { vars } else { [] }
+}
+
+// Whether two function types mark the same parameters `var`.
+let sameVars(a:[Bool], b:[Bool]):Bool {
+  if a.count != b.count { return false }
+  for i in 0 ..< a.count {
+    if a[i] != b[i] { return false }
+  }
+  true
 }
 
 let substAll(ts:[Type], env:[Bytes:Type]):[Type] {
@@ -273,8 +296,14 @@ let showType(t:Type):Bytes {
       if args.count == 0 { bare } else { bare ++ \'<\' ++ showTypes(args) ++ \'\
 >\' }
     }
-    .fnTy(params, ret) => \'(\' ++ showTypes(params) ++ \'):\' ++ showType(ret)\
-,
+    .fnTy(params, ret, vars) => {
+      var shown:[Bytes] = []
+      for i in 0 ..< params.count {
+        let word = if vars.count > 0 && vars[i] { \'var \' } else { \'\' }
+        shown.push(word ++ showType(params[i]))
+      }
+      \'(\' ++ shown.joined(separator: \', \') ++ \'):\' ++ showType(ret)
+    }
     .paramTy(name) => name,
     .metaTy(_) => \'_\',
   }
@@ -317,7 +346,7 @@ recursive union TypeExpr {
     // The names of a tuple\'s members: `(x: I64, y: I64)`.
     labels:[Bytes] = [],
   ),
-  .fnType(pos:Pos, params:[TypeExpr], ret:TypeExpr?),
+  .fnType(pos:Pos, params:[TypeExpr], ret:TypeExpr?, vars:[Bool] = []),
 }
 
 struct Pattern { .pos:Pos, .node:PatternNode }
@@ -399,6 +428,10 @@ recursive union Node {
   // reference to it. The checker makes the first a `.fieldExpr`, `deref`,
   // and sets `local` on the second when `e` is a `var` it shares.
   .caretExpr(e:Expr, local:Bytes? = nil),
+  // `var e`, given to a parameter declared `var`: the variable `e` itself,
+  // which the call may change. The checker sets `local` when `e` is a
+  // local `var`; otherwise it is `r^`.
+  .inoutExpr(e:Expr, local:Bytes? = nil),
   // `Type.name`, made by the checker: the name of the type `of`, which
   // inside a generic function may be one of its type parameters.
   .typeNameExpr(of:Type),
@@ -690,7 +723,7 @@ let mentions(t:TypeExpr, name:Bytes):Bool {
       }
       false
     }
-    .fnType(_, params, ret) => {
+    .fnType(_, params, ret, _) => {
       for p in params {
         if mentions(p, name) { return true }
       }
@@ -2031,8 +2064,16 @@ extend Parser {
       let pos = .next().pos
       var labels:[Bytes] = []
       var args:[ast.TypeExpr] = []
+      var vars:[Bool] = []
+      var any = false
       while !.isOp(\')\') {
         if let l = .fieldLabel() { labels.push(l) }
+        let v = .isKw(\'var\')
+        if v {
+          .i += 1
+          any = true
+        }
+        vars.push(v)
         args.push(.typeExpr())
         if !.accept(\',\') { break }
       }
@@ -2042,7 +2083,16 @@ extend Parser {
           ast.fail(pos, \'the parameters of a function type have no names\')
         }
         .i += 1
-        return .fnType(pos: pos, params: args, ret: .some(.typeExpr()))
+        return .fnType(
+          pos: pos,
+          params: args,
+          ret: .some(.typeExpr()),
+          vars: if any { vars } else { [] },
+        )
+      }
+      if any {
+        ast.fail(pos, \'only a parameter of a function type is declared `var`\'\
+)
       }
       if args.count == 0 { return .namedType(pos: pos, name: \'Unit\') }
       if args.count == 1 && labels.count == 0 { return args[0] }
@@ -2123,6 +2173,14 @@ extend Parser {
       if .isOp(\'=\') {
         let pos = .next().pos
         if why != \'\' { ast.fail(pos, why) }
+        if mut {
+          ast.fail(
+            pos,
+            \'a parameter declared `var` is the caller\\\'s variable, and has \
+\' ++
+              \'no default\',
+          )
+        }
         let value = .expr()
         // The place keeps apart the functions of one name that types have.
         let short = owner ++ \'%\' ++ p.pos.line.text() ++ \'.\' ++
@@ -2148,6 +2206,13 @@ extend Parser {
           default: full,
         })
       } else if .accept(\'...\') {
+        if mut {
+          ast.fail(
+            .peek(-1).pos,
+            \'a variadic parameter is an array the call makes, and is not \' ++
+              \'declared `var`\',
+          )
+        }
         if .isOp(\'=\') {
           ast.fail(
             .tok().pos,
@@ -2660,12 +2725,12 @@ extend Parser {
     let of = .extended()
     let named = .accept(\':\')
     let forTrait = if named { Option.some(.traitRef()) } else { nil }
-    let methods:[ast.FnDecl] = []
-    let globals:[ast.GlobalDecl] = []
+    var methods:[ast.FnDecl] = []
+    var globals:[ast.GlobalDecl] = []
     .op(\'{\')
     .extending = of.tparams
     while !.isOp(\'}\') {
-      .typeMember(.letOrVar(), named, methods, globals)
+      .typeMember(.letOrVar(), named, var methods, var globals)
     }
     .extending = []
     .op(\'}\')
@@ -2691,10 +2756,10 @@ extend Parser {
           describe(.tok()),
       )
     }
-    let methods:[ast.FnDecl] = []
-    let globals:[ast.GlobalDecl] = []
+    var methods:[ast.FnDecl] = []
+    var globals:[ast.GlobalDecl] = []
     .extending = of.tparams
-    .typeMember(kw, false, methods, globals)
+    .typeMember(kw, false, var methods, var globals)
     .extending = []
     ast.ImplDecl {
       mod: .mod,
@@ -3086,7 +3151,7 @@ extend Parser {
         .op(\'=\')
         let init = .expr()
         .end()
-        .letTuple(to, init, ann, mut, stmts)
+        .letTuple(to, init, ann, mut, var stmts)
         continue
       }
       if (.isKw(\'let\') || .isKw(\'var\')) && .called(.i + 1) {
@@ -3225,7 +3290,7 @@ extend Parser {
       let part = parts[n]
       let from = member(tmp, n, part.pos)
       match part {
-        .tuple => .letTuple(part, from, nil, mut, out),
+        .tuple => .letTuple(part, from, nil, mut, var out),
         .one(pos, name) => {
           if name != \'_\' {
             let node:ast.StmtNode = .letStmt(
@@ -3393,6 +3458,11 @@ ext)) {
         var labels:[Bytes] = []
         let args = .list(\'(\', \')\', {
           labels.push(.fieldLabel() ?? \'\')
+          // `var x` gives a parameter declared `var` the variable itself.
+          if .isKw(\'var\') {
+            let pos = .next().pos
+            return expression(pos, .inoutExpr(e: .expr()))
+          }
           .expr()
         })
         while labels.count > 0 && labels[labels.count - 1] == \'\' {
@@ -3767,9 +3837,9 @@ ext)) {
     .kw(\'in\')
     let (iter, to, through) = ranged(.plain())
     var body = .block()
-    let first:[ast.Stmt] = []
+    var first:[ast.Stmt] = []
     let each = expression(members.pos, .varExpr(name: name))
-    .letTuple(members, each, nil, mut, first)
+    .letTuple(members, each, nil, mut, var first)
     match body.node {
       .blockExpr(stmts, tail) => {
         body.node = .blockExpr(stmts: first ++ stmts, tail: tail)
@@ -3796,8 +3866,8 @@ ext)) {
     var pat:ast.Pattern? = nil
     if .isKw(\'let\') || .isKw(\'var\') {
       let mut = .next().text == \'var\'
-      let p = .pattern()
-      if mut { varPattern(p) }
+      var p = .pattern()
+      if mut { varPattern(var p) }
       pat = .some(match p.node {
         .bindPat => some(p),
         _ => p,
@@ -4044,8 +4114,8 @@ let varPattern(var p:ast.Pattern) {
     .bindPat(name, local, _) => {
       p.node = .bindPat(name: name, local: local, mut: true)
     }
-    .tuplePat(args) => { for a in args { varPattern(a) } }
-    .ctorPat(args: args) => { for a in args { varPattern(a) } }
+    .tuplePat(args) => { for var a in args { varPattern(var a) } }
+    .ctorPat(args: args) => { for var a in args { varPattern(var a) } }
     _ => {}
   }
 }
@@ -4154,6 +4224,8 @@ struct FnSig {
   .ret:ast.Type,
   .method:Method? = nil,
   .takesSelf:Bool = false,
+  // The parameters declared `var`, empty if none is: `self` is not one.
+  .vars:[Bool] = [],
   // Declared `var .name`: it changes the value it is called on.
   .changes:Bool = false,
   // The last parameter takes the arguments left over, as an array.
@@ -4557,7 +4629,7 @@ let occurs(meta:ast.Meta, t:ast.Type):Bool {
       }
       false
     }
-    .fnTy(params, ret) => {
+    .fnTy(params, ret, _) => {
       if occurs(meta, ret) { return true }
       for p in params {
         if occurs(meta, p) { return true }
@@ -4605,9 +4677,10 @@ let unify(x:ast.Type, y:ast.Type):Bool {
       .adtTy(n2, a2, _) => n1 == n2 && unifyAll(a1, a2),
       _ => false,
     },
-    .fnTy(p1, r1) => match b {
-      .fnTy(p2, r2) => {
-        p1.count == p2.count && unifyAll(p1, p2) && unify(r1, r2)
+    .fnTy(p1, r1, v1) => match b {
+      .fnTy(p2, r2, v2) => {
+        p1.count == p2.count && ast.sameVars(v1, v2) && unifyAll(p1, p2) &&
+          unify(r1, r2)
       }
       _ => false,
     },
@@ -4637,9 +4710,9 @@ let zonk(t:ast.Type, pos:ast.Pos):ast.Type {
       if m.div { return .unitTy }
       ast.failAs(pos, \'cannot infer a type here; add a type annotation\')
     }
-    .fnTy(params, ret) => {
+    .fnTy(params, ret, vars) => {
       let ps = zonkAll(params, pos)
-      ast.Type.fnTy(params: ps, ret: zonk(ret, pos))
+      ast.Type.fnTy(params: ps, ret: zonk(ret, pos), vars: vars)
     }
     .arrayTy(elem) => .arrayTy(elem: zonk(elem, pos)),
     .adtTy(name, args, labels) => {
@@ -4925,9 +4998,9 @@ let resolveType(
   t:ast.TypeExpr,
 ):ast.Type {
   match t {
-    .fnType(_, params, ret) => {
+    .fnType(_, params, ret, vars) => {
       let ps = resolveAll(info, mod, tparams, params)
-      .fnTy(params: ps, ret: resolveOr(info, mod, tparams, ret))
+      .fnTy(params: ps, ret: resolveOr(info, mod, tparams, ret), vars: vars)
     }
     .namedType(pos, name, q, args, std, labels) => {
       resolveNamed(info, mod, tparams, pos, name, q, args, std, labels)
@@ -4995,7 +5068,7 @@ let resolveNamed(
   }
   let shown = if qualified { full } else { name }
   if !std && !(!qualified && ast.has(tparams, name)) {
-    if let alias = info.aliases[full] {
+    if var alias = info.aliases[full] {
       if args.count != alias.params.count {
         ast.fail(
           pos,
@@ -5004,7 +5077,8 @@ let resolveNamed(
         )
       }
       let given = resolveAll(info, mod, tparams, args)
-      return ast.subst(aliasType(info, alias), ast.bind(alias.params, given))
+      let made = aliasType(info, var alias)
+      return ast.subst(made, ast.bind(alias.params, given))
     }
   }
   var arity = 0
@@ -5063,7 +5137,10 @@ let resolveNamed(
 }
 
 // Declares everything the program has, then checks every function.
-let check(program:ast.Program):Info { checkMore(program, Info(), true) }
+let check(var program:ast.Program):Info {
+  var info = Info()
+  checkMore(var program, var info, true)
+}
 
 // The same for more of a program, whose earlier parts `info` has: what the
 // eval library does with each piece of source. `whole` for a whole program,
@@ -5083,8 +5160,8 @@ let checkMore(
   selfType = nil
   atTop = false
   negated = false
-  declareTypes(program, info)
-  declareTraits(program, info)
+  declareTypes(program, var info)
+  declareTraits(program, var info)
   for f in program.fns {
     if ast.has(builtinFns, f.short) {
       ast.fail(f.pos, \'`\' ++ f.short ++ \'` is a built-in function\')
@@ -5108,6 +5185,7 @@ let checkMore(
       boundArgs: boundArgsOf(f.tparams, info, f.mod, tparams),
       params: params,
       ret: resolveOr(info, f.mod, tparams, f.ret),
+      vars: ast.varsOf(f.params, false),
       variadic: ast.variadic(f.params),
       defaults: ast.defaults(f.params),
       names: ast.names(f.params),
@@ -5126,10 +5204,10 @@ let checkMore(
   for d in ordered {
     let full = extendedTrait(info, d)
     ofTrait.push(full)
-    if full != \'\' { declareDefaults(program, info, d, full) }
+    if full != \'\' { declareDefaults(var program, var info, d, full) }
   }
   for n in 0 ..< ordered.count {
-    if ofTrait[n] == \'\' { declareImpl(program, info, ordered[n]) }
+    if ofTrait[n] == \'\' { declareImpl(var program, var info, ordered[n]) }
   }
   // Top-level variables. Each one\'s initializer is checked as the body of
   // a function of its own, `name%init`, which is also how it is compiled.
@@ -5280,7 +5358,7 @@ let declareTypes(program:ast.Program, var info:Info) {
   }
   // Every type now has its name and its parameters, which is all that
   // another name for one needs.
-  for a in info.aliases.values() { aliasType(info, a) }
+  for var a in info.aliases.values() { aliasType(info, var a) }
   for d in program.types {
     var adt = ast.sure(info.adts[d.name])
     if d.isStruct {
@@ -5338,7 +5416,7 @@ let noLoops(types:[ast.TypeDecl], info:Info) {
   for d in types {
     if d.recursive { continue }
     var seen:[Bytes:Bool] = [:]
-    if loopsBack(d.name, d.name, info, seen) {
+    if loopsBack(d.name, d.name, info, var seen) {
       let fix = if d.isStruct {
         \'hold a reference to one instead, a `\' ++ d.short ++ \'^`\'
       } else {
@@ -5362,7 +5440,7 @@ let loopsBack(name:Bytes, start:Bytes, info:Info, var seen:[Bytes:Bool]):Bool {
       if adt.recursive { continue }
     }
     seen[next] = true
-    if loopsBack(next, start, info, seen) { return true }
+    if loopsBack(next, start, info, var seen) { return true }
   }
   false
 }
@@ -5372,20 +5450,20 @@ let loopsBack(name:Bytes, start:Bytes, info:Info, var seen:[Bytes:Bool]):Bool {
 let held(name:Bytes, info:Info):[Bytes] {
   var out:[Bytes] = []
   let adt = ast.sure(info.adts[name])
-  for f in adt.fields { heldIn(f.ty, out) }
+  for f in adt.fields { heldIn(f.ty, var out) }
   for c in adt.ctors {
-    for t in c.fields { heldIn(t, out) }
+    for t in c.fields { heldIn(t, var out) }
   }
   out
 }
 
 let heldIn(t:ast.Type, var out:[Bytes]) {
   match t {
-    .arrayTy(elem) => heldIn(elem, out),
+    .arrayTy(elem) => heldIn(elem, var out),
     .adtTy(name, args, _) => {
       if name == refName { return }
       if !ast.has(out, name) { out.push(name) }
-      for a in args { heldIn(a, out) }
+      for a in args { heldIn(a, var out) }
     }
     _ => {}
   }
@@ -5440,6 +5518,7 @@ let declareTraits(program:ast.Program, var info:Info) {
         ret: resolveOr(info, d.mod, names, m.ret),
         method: .some(Method { forTrait: d.name, short: m.name }),
         takesSelf: m.takesSelf,
+        vars: ast.varsOf(m.params, m.takesSelf),
         changes: changes(m.params, m.takesSelf),
         variadic: ast.variadic(m.params),
         defaults: ast.defaults(m.params),
@@ -5537,6 +5616,7 @@ let declareDefaults(
       params: params,
       ret: resolveOr(info, d.mod, names, m.ret),
       takesSelf: true,
+      vars: ast.varsOf(m.params, true),
       changes: changes(m.params, true),
       variadic: ast.variadic(m.params),
       defaults: ast.defaults(m.params),
@@ -5669,8 +5749,13 @@ let declareImpl(var program:ast.Program, var info:Info, d:ast.ImplDecl) {
       let wantParams = ast.substAll(w.params, env)
       let wantRet = ast.subst(w.ret, env)
       if !present(m.ret) && m.prop { ret = wantRet }
-      let got = ast.Type.fnTy(params: params, ret: ret)
-      if !unify(got, .fnTy(params: wantParams, ret: wantRet)) ||
+      let got = ast.Type.fnTy(
+        params: params,
+        ret: ret,
+        vars: ast.varsOf(m.params, m.takesSelf),
+      )
+      let want = ast.Type.fnTy(params: wantParams, ret: wantRet, vars: w.vars)
+      if !unify(got, want) ||
         m.takesSelf != w.takesSelf ||
         changes(m.params, m.takesSelf) != w.changes ||
         ast.variadic(m.params) != w.variadic || m.prop != w.prop {
@@ -5684,7 +5769,11 @@ let declareImpl(var program:ast.Program, var info:Info, d:ast.ImplDecl) {
           )
         }
         var shownParams:[Bytes] = []
-        for p in wantParams { shownParams.push(ast.showType(p)) }
+        for i in 0 ..< wantParams.count {
+          let mark = if i < w.vars.count && w.vars[i] { \'var \' } else { \'\' \
+}
+          shownParams.push(mark ++ ast.showType(wantParams[i]))
+        }
         if w.variadic {
           let last = shownParams.count - 1
           match wantParams[last] {
@@ -5727,6 +5816,7 @@ let declareImpl(var program:ast.Program, var info:Info, d:ast.ImplDecl) {
       params: params,
       ret: ret,
       takesSelf: m.takesSelf,
+      vars: ast.varsOf(m.params, m.takesSelf),
       changes: changes(m.params, m.takesSelf),
       variadic: ast.variadic(m.params),
       defaults: ast.defaults(m.params),
@@ -5949,6 +6039,8 @@ struct Checker {
   .selves:[ast.Type] = [],
   .lambdaCount:I64 = 0,
   .bound:[Bound] = [],
+  // The hidden variables made for `var` arguments so far.
+  .copies:I64 = 0,
 }
 
 extend Checker {
@@ -6175,8 +6267,8 @@ extend Checker {
     if b.mut && b.level < .capturing.count { .f.boxed[b.local] = true }
   }
 
-  var .expect(e:ast.Expr, want:ast.Type, what:Bytes) {
-    let got = .expr(e, .some(want), false)
+  var .expect(var e:ast.Expr, want:ast.Type, what:Bytes) {
+    let got = .expr(var e, .some(want), false)
     if !unify(got, want) {
       ast.fail(
         e.pos,
@@ -6188,19 +6280,19 @@ extend Checker {
 
   // The type of the two operands of a comparison, which is one type.
   // Float literals on the left take theirs from the right.
-  var .sides(l:ast.Expr, r:ast.Expr, what:Bytes):ast.Type {
+  var .sides(var l:ast.Expr, var r:ast.Expr, what:Bytes):ast.Type {
     if literal(l) && !literal(r) {
-      let t = .infer(r)
-      .expect(l, t, what)
+      let t = .infer(var r)
+      .expect(var l, t, what)
       return t
     }
-    let t = .infer(l)
-    .expect(r, t, what)
+    let t = .infer(var l)
+    .expect(var r, t, what)
     t
   }
 
   // An expression checked with nothing known of what is wanted of it.
-  var .infer(e:ast.Expr):ast.Type { .expr(e, nil, false) }
+  var .infer(var e:ast.Expr):ast.Type { .expr(var e, nil, false) }
 
   // A call of the hidden function that makes a field\'s default value.
   // Its type parameters are those of the type the field belongs to.
@@ -6227,9 +6319,10 @@ extend Checker {
   var .args(
     pos:ast.Pos,
     what:Bytes,
-    es:[ast.Expr],
+    var es:[ast.Expr],
     want:[ast.Type],
     skip:I64,
+    vars:[Bool] = [],
   ) {
     if es.count != want.count {
       ast.fail(
@@ -6246,7 +6339,30 @@ extend Checker {
       } else {
         \'argument \' ++ (i + 1 - skip).text() ++ \' of \' ++ what
       }
-      .expect(es[i], want[i], role)
+      let declared = vars.count > 0 && vars[i]
+      var given = false
+      match es[i].node {
+        .inoutExpr => { given = true }
+        _ => {}
+      }
+      if declared || given {
+        if !declared {
+          ast.fail(
+            es[i].pos,
+            role ++ \' is not declared `var`: give it without `var`\',
+          )
+        }
+        if !given {
+          ast.fail(
+            es[i].pos,
+            role ++ \' is declared `var`: give it a variable, `var x`\',
+          )
+        }
+        .inout(var es[i], want[i], role)
+        .improve()
+        continue
+      }
+      .expect(var es[i], want[i], role)
       // What this argument is may say what the next one takes.
       .improve()
     }
@@ -6355,7 +6471,7 @@ r\')
   let .fnType(f:FnSig, targs:[ast.Type]):ast.Type {
     let env = ast.bind(f.tparams, targs)
     let params = ast.substAll(f.params, env)
-    .fnTy(params: params, ret: ast.subst(f.ret, env))
+    .fnTy(params: params, ret: ast.subst(f.ret, env), vars: f.vars)
   }
 
   // The struct that `t` is, if it is one.
@@ -6417,8 +6533,8 @@ r\')
 
   // Checks an expression that must be a `Bytes` or an `Array`. Which of the
   // two decides what the operation means, so it has to be known already.
-  var .sequence(e:ast.Expr, what:Bytes, hint:ast.Type?):ast.Type {
-    let t = .container(e, what, hint)
+  var .sequence(var e:ast.Expr, what:Bytes, hint:ast.Type?):ast.Type {
+    let t = .container(var e, what, hint)
     if ast.kind(t) == \'adt\' {
       ast.fail(
         e.pos,
@@ -6429,8 +6545,8 @@ r\')
   }
 
   // As sequence, but a Map will do too.
-  var .container(e:ast.Expr, what:Bytes, hint:ast.Type?):ast.Type {
-    let t = ast.prune(.expr(e, hint, false))
+  var .container(var e:ast.Expr, what:Bytes, hint:ast.Type?):ast.Type {
+    let t = ast.prune(.expr(var e, hint, false))
     let k = ast.kind(t)
     if k == \'meta\' {
       ast.fail(e.pos, \'cannot infer the type of this value; annotate it\')
@@ -6665,7 +6781,7 @@ r\')
       stmts: [letStmt(pos, r, recv, false)],
       tail: .some(ast.Expr { pos: pos, node: lambda }),
     )
-    let t = .inner(e, hint, false)
+    let t = .inner(var e, hint, false)
     // The function a function that changes the value is bound to changes
     // it too, when it is called.
     let to = match call.node {
@@ -6722,9 +6838,9 @@ e) {
     } else {
       let info = .info
       head = standard(.mod, q, tyName, pos, { n in isType(info, n) })
-      if let alias = info.aliases[head] {
+      if var alias = info.aliases[head] {
         // The functions of a type are found by any of its names.
-        head = ast.typeHead(aliasType(info, alias)) ?? ast.failAs(
+        head = ast.typeHead(aliasType(info, var alias)) ?? ast.failAs(
           namePos,
           \'`\' ++ tyName ++ \'` has no `\' ++ name ++ \'`\',
         )
@@ -6763,7 +6879,7 @@ e) {
           \'end this one with the operator\',
       )
     }
-    let ty = .inner(e, hint, drop)
+    let ty = .inner(var e, hint, drop)
     e.ty = .some(ty)
     .typed.push(e)
     ty
@@ -6899,7 +7015,7 @@ e) {
         of: .some(of),
       )
     }
-    .asChoice(e, hint)
+    .asChoice(var e, hint)
     match e.node {
       .intExpr(text) => {
         // An integer literal is the integer that is wanted of it, and an
@@ -6945,10 +7061,14 @@ e) {
         ast.failAs(e.pos, notValue)
       }
       .writtenType => ast.failAs(e.pos, notValue),
-      .caretExpr(e: inner) => .caret(e, inner, hint),
-      .varExpr(name: name) => .varExpr(e, name),
-      .fieldExpr(e: base, name: name, namePos: namePos) => {
-        .fieldExpr(e, base, name, namePos, hint)
+      .caretExpr(e: var inner) => .caret(var e, var inner, hint),
+      .inoutExpr => {
+        ast.failAs(e.pos, \'`var` is given only to a parameter declared `var`\'\
+)
+      }
+      .varExpr(name: name) => .varExpr(var e, name),
+      .fieldExpr(e: var base, name: name, namePos: namePos) => {
+        .fieldExpr(var e, var base, name, namePos, hint)
       }
       .staticExpr(tyName, q, name, namePos) => {
         let s = .typeMember(e.pos, tyName, q, name, namePos)
@@ -6975,11 +7095,23 @@ e) {
         e.node = .varExpr(name: name, function: s.function, targs: targs)
         .fnType(f, targs)
       }
-      .recordExpr(name: name, mod: q, fields: fields, written: written) => {
-        .record(e, name, q, fields, written, false, hint)
+      .recordExpr(name: name, mod: q, fields: var fields, written: written) => \
+{
+        .record(var e, name, q, var fields, written, false, hint)
       }
       .callExpr(callee: callee, args: args, reads: reads) => {
-        .call(e, callee, args, reads)
+        for a in args {
+          match a.node {
+            .inoutExpr(e: place) => {
+              if .copied(place) {
+                .copyArgs(var e, drop)
+                return .inner(var e, hint, drop)
+              }
+            }
+            _ => {}
+          }
+        }
+        .call(var e, callee, args, reads)
       }
       .calleeExpr => {
         // `$` is the function it is written in: the closure, or else the
@@ -6995,24 +7127,24 @@ e) {
         .fnType(.sig, targs)
       }
       .lambdaExpr(
-        params: params,
+        params: var params,
         ret: ret,
-        body: body,
+        body: var body,
         implicit: implicit,
         name: name,
       ) => {
-        .lambda(e, params, ret, body, implicit, name, hint)
+        .lambda(var e, var params, ret, var body, implicit, name, hint)
       }
       .ctorExpr(
         name: name,
         mod: q,
-        args: args,
+        args: var args,
         labels: labels,
         std: std,
         written: written,
         of: of,
       ) => {
-        .ctor(e, name, q, args, labels, std, written, of, hint, drop)
+        .ctor(var e, name, q, var args, labels, std, written, of, hint, drop)
       }
       .arrayExpr(elems) => {
         var elem = fresh()
@@ -7022,7 +7154,7 @@ e) {
             _ => {}
           }
         }
-        for x in elems { .expect(x, elem, \'array element\') }
+        for var x in elems { .expect(var x, elem, \'array element\') }
         .arrayTy(elem: elem)
       }
       .mapExpr(entries) => {
@@ -7040,31 +7172,34 @@ e) {
             }
           }
         }
-        for entry in entries {
-          .expect(entry.key, key, \'map key\')
-          .expect(entry.value, value, \'map value\')
+        for var entry in entries {
+          .expect(var entry.key, key, \'map key\')
+          .expect(var entry.value, value, \'map value\')
         }
         .keyDuties(key, e.pos)
         .adtTy(name: \'core.Map\', args: [key, value])
       }
-      .indexExpr(base, i) => {
-        let on = ast.prune(.infer(base))
-        if isNamed(on, stringName) { return .place(e, base, i, on) }
-        let t = .container(base, \'indexed value\', nil)
+      .indexExpr(var base, var i) => {
+        let on = ast.prune(.infer(var base))
+        if isNamed(on, stringName) { return .place(var e, base, var i, on) }
+        let t = .container(var base, \'indexed value\', nil)
         match t {
           .adtTy(_, args, _) => {
             // A map may not have the key, so what comes back is an Option.
-            .expect(i, args[0], \'map key\')
+            .expect(var i, args[0], \'map key\')
             .keyDuties(args[0], e.pos)
             .adtTy(name: \'core.Option\', args: [args[1]])
           }
-          .arrayTy(elem) => if .sliced(e, base, i, t) { t } else { elem },
-          _ => if .sliced(e, base, i, t) { t } else { .byteTy },
+          .arrayTy(elem) => {
+            if .sliced(var e, base, var i, t) { t } else { elem }
+          }
+          _ => if .sliced(var e, base, var i, t) { t } else { .byteTy },
         }
       }
-      .unaryExpr(op, operand) => {
+      .unaryExpr(op, var operand) => {
         if let name = oneSided[op] {
-          return .range(e, name, [operand], hint)
+          var ends = [operand]
+          return .range(var e, name, var ends, hint)
         }
         if op == \'-\' || op == \'+\' {
           // `-128` fits an Int8 though `128` does not.
@@ -7072,7 +7207,7 @@ e) {
             .intExpr => true,
             _ => false,
           }
-          let t = ast.prune(.expr(operand, hint, false))
+          let t = ast.prune(.expr(var operand, hint, false))
           negated = false
           let k = ast.kind(t)
           // With nothing else to go on, a number is an Int.
@@ -7096,7 +7231,7 @@ e) {
           return ast.prune(t)
         }
         if op == \'~\' {
-          let t = ast.prune(.expr(operand, hint, false))
+          let t = ast.prune(.expr(var operand, hint, false))
           if ast.kind(t) == \'sized\' { return t }
           if !unify(t, .intTy) {
             ast.fail(
@@ -7106,33 +7241,34 @@ e) {
           }
           return .intTy
         }
-        .expect(operand, .boolTy, \'operand of `!`\')
+        .expect(var operand, .boolTy, \'operand of `!`\')
         .boolTy
       }
-      .binaryExpr(op, l, r) => .binary(e, op, l, r, hint),
-      .ifExpr(cond, then, otherwise) => {
-        .expect(cond, .boolTy, \'`if` condition\')
+      .binaryExpr(op, var l, var r) => .binary(var e, op, var l, var r, hint),
+      .ifExpr(var cond, var then, otherwise) => {
+        .expect(var cond, .boolTy, \'`if` condition\')
         // Without an `else` there is no value to give when the condition
         // fails, so there is none at all.
-        if let other = otherwise {
+        if var other = otherwise {
           if drop {
-            .expr(then, nil, true)
-            .expr(other, nil, true)
+            .expr(var then, nil, true)
+            .expr(var other, nil, true)
             return .unitTy
           }
-          let t = .expr(then, hint, false)
-          .expect(other, t, \'`else` branch\')
+          let t = .expr(var then, hint, false)
+          .expect(var other, t, \'`else` branch\')
           return t
         }
-        .expr(then, nil, true)
+        .expr(var then, nil, true)
         .unitTy
       }
-      .matchExpr(scrut, arms, quiet) => {
-        .matching(e, scrut, arms, drop || quiet, hint)
+      .matchExpr(var scrut, arms, quiet) => {
+        .matching(e, var scrut, arms, drop || quiet, hint)
       }
-      .blockExpr(stmts, tail) => .block(e, stmts, tail, hint, drop),
-      .whileExpr(cond, body, label) => {
-        .expect(cond, .boolTy, \'`while` condition\')
+      .blockExpr(var stmts, tail) => .block(var e, var stmts, tail, hint, drop)\
+,
+      .whileExpr(var cond, var body, label) => {
+        .expect(var cond, .boolTy, \'`while` condition\')
         var around = .loops[.loops.count - 1]
         if let name = label {
           if ast.has(around, name) {
@@ -7143,7 +7279,7 @@ e) {
           }
         }
         around.push(label ?? \'\')
-        let t = .expr(body, nil, true)
+        let t = .expr(var body, nil, true)
         around.pop()
         if !unify(t, .unitTy) {
           ast.fail(
@@ -7156,17 +7292,17 @@ e) {
       }
       .breakExpr(label) => .jump(e, \'break\', label),
       .continueExpr(label) => .jump(e, \'continue\', label),
-      .forExpr(name, namePos, iter, to, through, body, label, mut) => {
-        .forLoop(e, name, namePos, mut, iter, to, through, body, label)
+      .forExpr(name, namePos, var iter, to, through, body, label, mut) => {
+        .forLoop(var e, name, namePos, mut, var iter, to, through, body, label)
       }
-      .tryExpr(operand) => .passUp(e, operand, hint, drop),
+      .tryExpr(var operand) => .passUp(var e, var operand, hint, drop),
       .returnExpr(value) => {
         if atTop && .rets.count == 1 {
           ast.fail(e.pos, \'`return` outside of a function\')
         }
         let ret = .rets[.rets.count - 1]
-        if let v = value {
-          .expect(v, ret, \'returned value\')
+        if var v = value {
+          .expect(var v, ret, \'returned value\')
         } else if !unify(ret, .unitTy) {
           ast.fail(
             e.pos,
@@ -7175,17 +7311,197 @@ e) {
         }
         diverge()
       }
-      .assignExpr(target, value) => {
-        .assign(e, target, value)
+      .assignExpr(var target, var value) => {
+        .assign(var e, var target, var value)
         .unitTy
       }
+    }
+  }
+
+  // `var e`, given to a parameter of type `want` declared `var`: `e` must
+  // be a local `var`, which is shared with the call, or `r^`, whose `r` is
+  // given.
+  var .inout(var arg:ast.Expr, want:ast.Type, which:Bytes) {
+    // What is given is a reference to the variable.
+    arg.ty = .some(.adtTy(name: refName, args: [want]))
+    .typed.push(arg)
+    var place = arg
+    match arg.node {
+      .inoutExpr(e: inner) => { place = inner }
+      _ => {}
+    }
+    match place.node {
+      .varExpr(name: name) => {
+        let b = .lookup(name) ?? ast.failAs(
+          place.pos,
+          which ++ \' is a local `var` or `r^`, not the top-level `\' ++ name +\
++
+            \'`\',
+        )
+        if !b.mut {
+          ast.fail(
+            place.pos,
+            \'`\' ++ name ++ \'` is a `let`, which \' ++ which ++
+              \' may change: declare it with `var`\',
+          )
+        }
+        .expect(var place, want, which)
+        .f.boxed[b.local] = true
+        arg.node = .inoutExpr(e: place, local: .some(b.local))
+        return
+      }
+      .caretExpr => {
+        .expect(var place, want, which)
+        arg.node = .inoutExpr(e: place)
+        match place.node {
+          .fieldExpr => { return }
+          _ => {}
+        }
+      }
+      _ => {}
+    }
+    ast.fail(
+      place.pos,
+      which ++ \' is given a local `var`, `var x`, or what a reference \' ++
+        \'refers to, `var r^`\',
+    )
+  }
+
+  // Whether the variable `p`, given as `var p`, is given as a copy that
+  // is written back: anything but a local `var` and `r^`. It is reached
+  // from a variable, or from `r^`, through fields and elements.
+  var .copied(p:ast.Expr):Bool {
+    match p.node {
+      .varExpr(name: name) => {
+        return !present(.lookup(name)) || name == \'self\'
+      }
+      .fieldExpr => {}
+      .indexExpr => {}
+      _ => { return false }
+    }
+    var root = p
+    while true {
+      match root.node {
+        .fieldExpr(e: inner) => { root = inner }
+        .indexExpr(e: inner) => { root = inner }
+        _ => { break }
+      }
+    }
+    match root.node {
+      .varExpr => {}
+      .caretExpr => {}
+      _ => {
+        ast.fail(
+          p.pos,
+          \'a parameter declared `var` is given a variable, `var x`, and \' ++
+            \'not a part of a value that a call makes\',
+        )
+      }
+    }
+    true
+  }
+
+  // `f(var a[i])`, where `a[i]` is not a local `var`: the call is given a
+  // hidden `var` that holds a copy of it, which is written back once the
+  // call returns, `{ let %i = i; var %v = a[%i]; let %r = f(var %v);
+  // a[%i] = %v; %r }`, or with no `%r` if what it returns is dropped.
+  // Each index, and what each reference on the way is, is worked out once,
+  // before the call.
+  var .copyArgs(var e:ast.Expr, drop:Bool) {
+    let pos = e.pos
+    var stmts:[ast.Stmt] = []
+    var back:[ast.Stmt] = []
+    match e.node {
+      .callExpr(callee, args, direct, targs, reads, labels) => {
+        var given:[ast.Expr] = []
+        for arg in args {
+          var place = arg
+          var copy = false
+          match arg.node {
+            .inoutExpr(e: inner) => {
+              place = inner
+              copy = .copied(inner)
+            }
+            _ => {}
+          }
+          if !copy {
+            given.push(arg)
+            continue
+          }
+          var parts:[Bytes] = []
+          .fixPlace(place, var stmts, var parts)
+          var at = 0
+          let read = rebuilt(place, parts, var at)
+          let v = .hide(var stmts, read, true, place.pos)
+          // `self` is changed through, never assigned to.
+          if !isSelf(place) {
+            var again = 0
+            let target = rebuilt(place, parts, var again)
+            let assign = ast.Expr {
+              pos: arg.pos,
+              node: .assignExpr(target: target, value: variable(place.pos, v)),
+            }
+            back.push(exprStmt(arg.pos, assign))
+          }
+          given.push(ast.Expr {
+            pos: arg.pos,
+            node: .inoutExpr(e: variable(place.pos, v)),
+          })
+        }
+        let call = ast.Expr {
+          pos: pos,
+          node: .callExpr(
+            callee: callee,
+            args: given,
+            direct: direct,
+            targs: targs,
+            reads: reads,
+            labels: labels,
+          ),
+        }
+        if drop {
+          stmts.push(exprStmt(pos, call))
+          e.node = .blockExpr(stmts: stmts ++ back, tail: nil)
+        } else {
+          let r = .hide(var stmts, call, false, pos)
+          e.node = .blockExpr(
+            stmts: stmts ++ back,
+            tail: .some(variable(pos, r)),
+          )
+        }
+      }
+      _ => {}
+    }
+  }
+
+  // A hidden variable, set to `init`, for a `var` argument.
+  var .hide(var stmts:[ast.Stmt], init:ast.Expr, mut:Bool, at:ast.Pos):Bytes {
+    let name = \'%v\' ++ .copies.text()
+    .copies += 1
+    stmts.push(letStmt(at, name, init, mut))
+    name
+  }
+
+  // What the place `p` is reached through, worked out once into hidden
+  // variables, `parts`: each index, and what each reference on the way is.
+  var .fixPlace(p:ast.Expr, var stmts:[ast.Stmt], var parts:[Bytes]) {
+    match p.node {
+      .fieldExpr(e: inner) => .fixPlace(inner, var stmts, var parts),
+      .indexExpr(inner, i) => {
+        .fixPlace(inner, var stmts, var parts)
+        parts.push(.hide(var stmts, i, false, i.pos))
+      }
+      .caretExpr(e: inner) => {
+        parts.push(.hide(var stmts, inner, false, inner.pos))
+      }
+      _ => {}
     }
   }
 
   // `e^`: what the reference `e` refers to, or else a reference to `e`. One
   // to a local `var` shares it; to anything else, a new `var` that holds a
   // copy of it.
-  var .caret(var e:ast.Expr, inner:ast.Expr, hint:ast.Type?):ast.Type {
+  var .caret(var e:ast.Expr, var inner:ast.Expr, hint:ast.Type?):ast.Type {
     var want:ast.Type? = nil
     if let h = hint {
       match ast.prune(h) {
@@ -7195,11 +7511,11 @@ e) {
         _ => {}
       }
     }
-    let t = ast.prune(.expr(inner, want, false))
+    let t = ast.prune(.expr(var inner, want, false))
     match t {
       .adtTy(name, args, _) => {
         if name == refName {
-          deref(e, inner)
+          deref(var e, inner)
           return args[0]
         }
       }
@@ -7310,7 +7626,7 @@ e) {
 
   var .fieldExpr(
     var e:ast.Expr,
-    base:ast.Expr,
+    var base:ast.Expr,
     name:Bytes,
     namePos:ast.Pos,
     hint:ast.Type?,
@@ -7348,7 +7664,7 @@ e) {
       return .fnType(f, targs)
     }
     .unknownBase(base)
-    let t = ast.prune(.infer(base))
+    let t = ast.prune(.infer(var base))
     if let at = tupleMember(t, name) {
       // A member of a tuple by its name is the member at its place.
       let place = \'_\' ++ at.text()
@@ -7383,11 +7699,11 @@ e) {
         node: .fieldExpr(e: base, name: name, namePos: namePos),
       }
       e.node = .callExpr(callee: callee, args: [], reads: true)
-      return .call(e, callee, [], true)
+      return .call(var e, callee, [], true)
     }
     let n = .methodArity(t, name)
     if n >= 0 && !.hasField(t, name) {
-      return .boundFn(e, base, name, namePos, n, hint)
+      return .boundFn(var e, base, name, namePos, n, hint)
     }
     .field(t, name, namePos)
   }
@@ -7424,9 +7740,9 @@ e) {
         false,
         [],
       ))
-    } else if let alias = .info.aliases[full] {
+    } else if var alias = .info.aliases[full] {
       meant = .some(ast.subst(
-        aliasType(.info, alias),
+        aliasType(.info, var alias),
         ast.bind(alias.params, freshAll(alias.params.count)),
       ))
     }
@@ -7448,7 +7764,7 @@ e) {
     wantedArgs(full, targs, hint)
     let env = ast.bind(adt.params, targs)
     var seen:[Bytes] = []
-    for init in fields {
+    for var init in fields {
       var found:FieldInfo? = nil
       for d in adt.fields {
         if d.name == init.name && !present(found) { found = .some(d) }
@@ -7466,14 +7782,15 @@ e) {
       } else {
         \'field `\' ++ init.name ++ \'`\'
       }
-      .expect(init.value, ast.subst(f.ty, env), what)
+      .expect(var init.value, ast.subst(f.ty, env), what)
     }
     for f in adt.fields {
       if ast.has(seen, f.name) { continue }
       if f.variadic {
         // No values were given for it.
-        let value = ast.Expr { pos: e.pos, node: .arrayExpr(elems: []) }
-        .expect(value, ast.subst(f.ty, env), \'field `\' ++ f.name ++ \'`\')
+        var value = ast.Expr { pos: e.pos, node: .arrayExpr(elems: []) }
+        .expect(var value, ast.subst(f.ty, env), \'field `\' ++ f.name ++ \'`\'\
+)
         fields.push(ast.FieldInit { name: f.name, pos: e.pos, value: value })
         continue
       }
@@ -7507,7 +7824,7 @@ e) {
 
   // `reads`: what was written is a property, and this call reads it.
   var .call(
-    e:ast.Expr,
+    var e:ast.Expr,
     written:ast.Expr,
     given:[ast.Expr],
     reads:Bool,
@@ -7558,14 +7875,14 @@ e) {
           }
         }
       }
-      .fieldExpr(e: base, name: short, namePos: namePos) => {
+      .fieldExpr(e: var base, name: short, namePos: namePos) => {
         if !present(name) && !present(.variable(written)) {
           // Unless it is a struct\'s field holding a function, the name
           // after the dot is a function of the value\'s type, and the value
           // its first argument.
           // The value of a property has been looked at already.
           if !reads { .unknownBase(base) }
-          let t = ast.prune(.infer(base))
+          let t = ast.prune(.infer(var base))
           if !.hasField(t, short) {
             // `xs.prefix(while: f)` is the function `prefixWhile`, if
             // the type has one: the name of the first argument tells
@@ -7603,8 +7920,8 @@ e) {
       var known = intrinsics[short]
       if !present(known) { known = mathIntrinsic(short) }
       if let intrinsic = known {
-        .args(e.pos, \'`\' ++ short ++ \'`\', args, intrinsic.params, 0)
-        .direct(e, callee, args, \'%\' ++ short, [])
+        .args(e.pos, \'`\' ++ short ++ \'`\', var args, intrinsic.params, 0)
+        .direct(var e, callee, args, \'%\' ++ short, [])
         return intrinsic.ret
       }
     }
@@ -7620,11 +7937,11 @@ e) {
             (args.count - 1).text(),
         )
       }
-      let t = ast.prune(.infer(args[0]))
-      .direct(e, callee, args, called, [])
+      let t = ast.prune(.infer(var args[0]))
+      .direct(var e, callee, args, called, [])
       if short == \'slice\' {
-        .expect(args[1], .intTy, \'argument 1 of `slice`\')
-        .expect(args[2], .intTy, \'argument 2 of `slice`\')
+        .expect(var args[1], .intTy, \'argument 1 of `slice`\')
+        .expect(var args[2], .intTy, \'argument 2 of `slice`\')
         return t
       }
       let elem = match t {
@@ -7633,25 +7950,25 @@ e) {
       }
       .changed(args[0], \'which `\' ++ short ++ \'` changes\')
       if short == \'pop\' { return elem }
-      .expect(args[1], elem, \'argument 1 of `push`\')
+      .expect(var args[1], elem, \'argument 1 of `push`\')
       return .unitTy
     }
     if called == \'array\' {
       let elem = fresh()
       let f = ast.Type.fnTy(params: [.intTy], ret: elem)
-      .args(e.pos, \'`array`\', args, [.intTy, f], 0)
-      .direct(e, callee, args, called, [])
+      .args(e.pos, \'`array`\', var args, [.intTy, f], 0)
+      .direct(var e, callee, args, called, [])
       return .arrayTy(elem: elem)
     }
     if called == \'exit\' {
       // Like `return`, it never comes back, so it fits anywhere.
-      .args(e.pos, \'`exit`\', args, [.intTy], 0)
-      .direct(e, callee, args, \'%exit\', [])
+      .args(e.pos, \'`exit`\', var args, [.intTy], 0)
+      .direct(var e, callee, args, \'%exit\', [])
       return diverge()
     }
     if called == \'bytes\' {
-      .args(e.pos, \'`bytes`\', args, [.arrayTy(elem: .byteTy)], 0)
-      .direct(e, callee, args, called, [])
+      .args(e.pos, \'`bytes`\', var args, [.arrayTy(elem: .byteTy)], 0)
+      .direct(var e, callee, args, called, [])
       return .bytesTy
     }
     if present(name) {
@@ -7779,7 +8096,7 @@ e) {
         given = args.slice(0, own)
         given.push(ast.Expr { pos: pos, node: .arrayExpr(elems: rest) })
       }
-      .args(e.pos, \'`\' ++ shown ++ \'`\', given, params, skip)
+      .args(e.pos, \'`\' ++ shown ++ \'`\', var given, params, skip, f.vars)
       if f.changes {
         // The `set` of a property is called by assigning to it.
         let how = if shown.endsWith(\'=\') {
@@ -7790,11 +8107,11 @@ e) {
         }
         .changed(given[0], how)
       }
-      .direct(e, callee, given, called, targs)
+      .direct(var e, callee, given, called, targs)
       return ast.subst(f.ret, env)
     }
     // Anything else is a call through a function value.
-    let t = ast.prune(.infer(callee))
+    let t = ast.prune(.infer(var callee))
     for l in labels {
       if l != \'\' {
         ast.fail(
@@ -7805,13 +8122,13 @@ e) {
       }
     }
     match t {
-      .fnTy(params, ret) => {
-        .args(e.pos, \'this function\', args, params, 0)
+      .fnTy(params, ret, vars) => {
+        .args(e.pos, \'this function\', var args, params, 0, vars)
         ret
       }
       .metaTy(_) => {
         var params:[ast.Type] = []
-        for a in args { params.push(.infer(a)) }
+        for var a in args { params.push(.infer(var a)) }
         let ret = fresh()
         unify(t, .fnTy(params: params, ret: ret))
         ret
@@ -7843,7 +8160,7 @@ e) {
     var e:ast.Expr,
     var written:[ast.LambdaParam],
     ret:ast.TypeExpr?,
-    body:ast.Expr,
+    var body:ast.Expr,
     implicit:Bool,
     name:Bytes,
     hint:ast.Type?,
@@ -7852,9 +8169,10 @@ e) {
     // rely on parameter types that only the context knows.
     var knownParams:[ast.Type] = []
     var knownRet:ast.Type? = nil
+    var knownVars:[Bool] = []
     if let want = hint {
       match ast.prune(want) {
-        .fnTy(ps, r) => {
+        .fnTy(ps, r, vs) => {
           // A closure that names no parameters has `$0`, `$1`... for as
           // many as its body uses, and as many more as are wanted here.
           if implicit {
@@ -7869,6 +8187,7 @@ e) {
           if ps.count == written.count {
             knownParams = ps
             knownRet = .some(r)
+            knownVars = vs
           }
         }
         .metaTy(_) => {}
@@ -7889,6 +8208,8 @@ e) {
       if let ann = written[i].ann {
         params.push(resolveType(.info, .mod, .sig.tparams, ann))
       } else if present(knownRet) {
+        // An unwritten parameter is `var` where one is wanted.
+        if knownVars.count > 0 && knownVars[i] { written[i].mut = true }
         params.push(knownParams[i])
       } else {
         params.push(fresh())
@@ -7899,7 +8220,17 @@ e) {
     } else {
       knownRet ?? fresh()
     }
-    let made = ast.Type.fnTy(params: params, ret: result)
+    var vars:[Bool] = []
+    var anyVar = false
+    for p in written {
+      vars.push(p.mut)
+      if p.mut { anyVar = true }
+    }
+    let made = ast.Type.fnTy(
+      params: params,
+      ret: result,
+      vars: if anyVar { vars } else { [] },
+    )
     .capturing.push([:])
     .selves.push(made)
     .rets.push(result)
@@ -7919,10 +8250,12 @@ e) {
       }
       seen.push(p.name)
       p.local = .declare(p.name, params[i], p.pos, p.mut)
+      // A `var` parameter is the caller\'s variable, in its box.
+      if p.mut { .f.boxed[p.local] = true }
     }
     // A function that returns nothing may end in any expression.
-    .expr(body, .some(result), ast.isUnit(result))
-    .expect(body, result, \'function body\')
+    .expr(var body, .some(result), ast.isUnit(result))
+    .expect(var body, result, \'function body\')
     .scopes.pop()
     .rets.pop()
     .loops.pop()
@@ -7948,12 +8281,12 @@ e) {
   // Option `match e { .some(v) => v, nil => return nil }`.
   var .passUp(
     var e:ast.Expr,
-    operand:ast.Expr,
+    var operand:ast.Expr,
     hint:ast.Type?,
     drop:Bool,
   ):ast.Type {
     let pos = e.pos
-    let t = ast.prune(.expr(operand, nil, false))
+    let t = ast.prune(.expr(var operand, nil, false))
     let ret = ast.prune(.rets[.rets.count - 1])
     // If the operand does not say which it is, the function does.
     var which = standardOf(t)
@@ -8024,7 +8357,7 @@ e) {
       ast.Arm { pat: good, body: kept },
       ast.Arm { pat: bad, body: back },
     ])
-    .inner(e, hint, drop)
+    .inner(var e, hint, drop)
   }
 
   // A range of integers, `e`, of one end or two: the work of `name` in
@@ -8032,7 +8365,7 @@ e) {
   var .range(
     var e:ast.Expr,
     name:Bytes,
-    ends:[ast.Expr],
+    var ends:[ast.Expr],
     hint:ast.Type?,
   ):ast.Type {
     let f = ast.sure(.info.fns[\'core.\' ++ name])
@@ -8061,15 +8394,15 @@ e) {
     }
     if hinted {
       if whole {
-        .expect(ends[0], targs[0], \'start of the range\')
-        .expect(ends[1], targs[0], \'end of the range\')
+        .expect(var ends[0], targs[0], \'start of the range\')
+        .expect(var ends[1], targs[0], \'end of the range\')
       } else {
-        .expect(ends[0], targs[0], end ++ \' of the range\')
+        .expect(var ends[0], targs[0], end ++ \' of the range\')
       }
     } else if whole {
-      unify(targs[0], .sides(ends[0], ends[1], \'end of the range\'))
+      unify(targs[0], .sides(var ends[0], var ends[1], \'end of the range\'))
     } else {
-      unify(targs[0], .infer(ends[0]))
+      unify(targs[0], .infer(var ends[0]))
     }
     let of = ast.prune(targs[0])
     let k = ast.kind(of)
@@ -8089,8 +8422,13 @@ e) {
 
   // `s[n]` is a character and `s[a ..< b]` a String: the work of
   // `stringAt` and `stringSlice` in core.tsugi.
-  var .place(var e:ast.Expr, base:ast.Expr, i:ast.Expr, on:ast.Type):ast.Type {
-    let at = ast.prune(.expr(i, .some(.intTy), false))
+  var .place(
+    var e:ast.Expr,
+    base:ast.Expr,
+    var i:ast.Expr,
+    on:ast.Type,
+  ):ast.Type {
+    let at = ast.prune(.expr(var i, .some(.intTy), false))
     let ranged = isNamed(at, rangeName)
     let of = match at {
       .adtTy(_, args, _) => if ranged { args[0] } else { at },
@@ -8116,8 +8454,8 @@ e) {
   // Whether the index `i` of `base[i]` is a range. `xs[a ..< b]` is the
   // elements at those places: the work of `arraySlice` and `bytesSlice`
   // in core.tsugi.
-  var .sliced(var e:ast.Expr, base:ast.Expr, i:ast.Expr, t:ast.Type):Bool {
-    let at = ast.prune(.expr(i, .some(.intTy), false))
+  var .sliced(var e:ast.Expr, base:ast.Expr, var i:ast.Expr, t:ast.Type):Bool {
+    let at = ast.prune(.expr(var i, .some(.intTy), false))
     match at {
       .adtTy(n, args, _) => {
         if n == rangeName {
@@ -8164,7 +8502,7 @@ e) {
     var e:ast.Expr,
     name:Bytes,
     q:Bytes?,
-    given:[ast.Expr],
+    var given:[ast.Expr],
     written:[ast.TypeExpr],
     hint:ast.Type?,
   ):ast.Type {
@@ -8191,7 +8529,7 @@ e) {
         _ => {}
       }
     }
-    .args(e.pos, \'`Set`\', given, ast.substAll(f.params, env), 0)
+    .args(e.pos, \'`Set`\', var given, ast.substAll(f.params, env), 0)
     e.node = .callExpr(
       callee: variable(e.pos, \'setOf\'),
       args: given,
@@ -8205,7 +8543,7 @@ e) {
     var e:ast.Expr,
     name:Bytes,
     q:Bytes?,
-    given:[ast.Expr],
+    var given:[ast.Expr],
     labels:[Bytes],
     std:Bool,
     written:[ast.TypeExpr],
@@ -8247,7 +8585,7 @@ e) {
           for p in floatParts { sorted.push(given[ast.indexOf(labels, p)]) }
         }
         let ints = [ast.Type.intTy, .intTy, .intTy]
-        .args(e.pos, \'`\' ++ name ++ \'`\', sorted, ints, 0)
+        .args(e.pos, \'`\' ++ name ++ \'`\', var sorted, ints, 0)
         e.node = .ctorExpr(
           name: name,
           mod: q,
@@ -8261,7 +8599,7 @@ e) {
       if given.count != 1 {
         ast.fail(e.pos, \'`\' ++ name ++ \'` takes 1 or 3 arguments\')
       }
-      let t = ast.prune(.infer(given[0]))
+      let t = ast.prune(.infer(var given[0]))
       let k = ast.kind(t)
       if k == \'meta\' {
         ast.fail(given[0].pos, \'cannot infer the type of this argument\')
@@ -8296,9 +8634,9 @@ e) {
         ast.sure(ast.intType(name))
       }
       if given.count != 1 {
-        .args(e.pos, \'`\' ++ name ++ \'`\', given, [.intTy], 0)
+        .args(e.pos, \'`\' ++ name ++ \'`\', var given, [.intTy], 0)
       }
-      let t = ast.prune(.infer(given[0]))
+      let t = ast.prune(.infer(var given[0]))
       let k = ast.kind(t)
       if k == \'meta\' {
         ast.fail(given[0].pos, \'cannot infer the type of this argument\')
@@ -8340,7 +8678,7 @@ e) {
           value: given[n],
         })
       }
-      let t = .record(e, name, q, fields, [], true, hint)
+      let t = .record(var e, name, q, var fields, [], true, hint)
       if labels.count == 0 { return t }
       return match t {
         .adtTy(full, args, _) => {
@@ -8365,8 +8703,8 @@ e) {
       // The module\'s own type of that name, or else core\'s.
       let info = .info
       var named = standard(.mod, q, name, e.pos, { n in isType(info, n) })
-      if let alias = .info.aliases[named] {
-        match aliasType(.info, alias) {
+      if var alias = .info.aliases[named] {
+        match aliasType(.info, var alias) {
           .adtTy(real, _, _) => { named = real }
           _ => {}
         }
@@ -8376,7 +8714,7 @@ e) {
         // core.tsugi; or, of a sequence of characters, all of them
         // joined, the work of `stringFrom`.
         var made = \'core.stringOf\'
-        let t = ast.prune(.expr(given[0], nil, false))
+        let t = ast.prune(.expr(var given[0], nil, false))
         if let of = .traitArgsOf(\'core.Sequence\', t) {
           match ast.prune(of[0]) {
             .adtTy(element, _, _) => {
@@ -8386,7 +8724,7 @@ e) {
           }
         }
         e.node = .callExpr(callee: variable(e.pos, made), args: given)
-        return .inner(e, hint, drop)
+        return .inner(var e, hint, drop)
       }
       if named == \'core.RegExp\' {
         // `RegExp(source, switches)` is `source` compiled, or why it
@@ -8401,10 +8739,10 @@ e) {
         }
         let callee = variable(e.pos, \'core.regexpOf\')
         e.node = .callExpr(callee: callee, args: args)
-        return .inner(e, hint, drop)
+        return .inner(var e, hint, drop)
       }
       if named == \'core.Set\' && labels.count == 0 && given.count == 1 {
-        return .setOf(e, name, q, given, written, hint)
+        return .setOf(var e, name, q, var given, written, hint)
       }
       if let adt = .info.adts[named] {
         if adt.isStruct {
@@ -8462,7 +8800,7 @@ e) {
             fields: fields,
             written: written,
           )
-          return .inner(e, hint, drop)
+          return .inner(var e, hint, drop)
         }
       }
       if written.count > 0 {
@@ -8535,7 +8873,7 @@ e) {
     } else if labels.count > 0 {
       ast.fail(e.pos, \'the fields of `\' ++ shown ++ \'` have no names\')
     }
-    .args(e.pos, \'`\' ++ shown ++ \'`\', args, fields, 0)
+    .args(e.pos, \'`\' ++ shown ++ \'`\', var args, fields, 0)
     e.node = .ctorExpr(
       name: name,
       mod: q,
@@ -8550,35 +8888,36 @@ e) {
   var .binary(
     var e:ast.Expr,
     op:Bytes,
-    l:ast.Expr,
-    r:ast.Expr,
+    var l:ast.Expr,
+    var r:ast.Expr,
     hint:ast.Type?,
   ):ast.Type {
     let what = \'operand of `\' ++ op ++ \'`\'
     if op == \'&&\' || op == \'||\' {
-      .expect(l, .boolTy, what)
-      .expect(r, .boolTy, what)
+      .expect(var l, .boolTy, what)
+      .expect(var r, .boolTy, what)
       return .boolTy
     }
     if op == \'..<\' || op == \'...\' {
       let name = if op == \'...\' { \'rangeThrough\' } else { \'rangeUpTo\' }
-      return .range(e, name, [l, r], hint)
+      var ends = [l, r]
+      return .range(var e, name, var ends, hint)
     }
     if op == \'==\' || op == \'!=\' {
-      let t = .sides(l, r, what)
+      let t = .sides(var l, var r, what)
       .duties.push(Duty { forTrait: \'core.Equatable\', ty: t, pos: e.pos })
       return .boolTy
     }
     if op == \'===\' || op == \'!==\' {
       // Identical: the same number, bit for bit, or the same object. It
       // asks nothing of the type.
-      .sides(l, r, what)
+      .sides(var l, var r, what)
       return .boolTy
     }
     if ast.has([\'<\', \'<=\', \'>\', \'>=\'], op) {
       // Any type that is `Comparable`. If neither operand says which type
       // that is, they are Ints.
-      let t = .sides(l, r, what)
+      let t = .sides(var l, var r, what)
       if ast.isMeta(t) { unify(t, .intTy) }
       .duties.push(Duty { forTrait: \'core.Comparable\', ty: t, pos: e.pos })
       return .boolTy
@@ -8587,7 +8926,7 @@ e) {
       // On anything but integers `a | b` is `a.union(b)`, and so on: a
       // set\'s, or those of a type of the program\'s.
       if let named = setOps[op] {
-        let onType = match ast.prune(.expr(l, nil, false)) {
+        let onType = match ast.prune(.expr(var l, nil, false)) {
           .adtTy(_, _, _) => true,
           .paramTy(_) => true,
           _ => false,
@@ -8598,7 +8937,7 @@ e) {
             callee: ast.Expr { pos: e.pos, node: callee },
             args: [r],
           )
-          return .inner(e, hint, false)
+          return .inner(var e, hint, false)
         }
       }
       // The bits of an integer; a shift is by the amount modulo the
@@ -8608,22 +8947,22 @@ e) {
         if ast.kind(ast.prune(want)) == \'sized\' { wanted = hint }
       }
       let left = if literal(l) && !literal(r) {
-        ast.prune(.expr(r, wanted, false))
+        ast.prune(.expr(var r, wanted, false))
       } else {
-        ast.prune(.expr(l, wanted, false))
+        ast.prune(.expr(var l, wanted, false))
       }
       if ast.kind(left) == \'sized\' {
-        .expect(l, left, what)
-        .expect(r, left, what)
+        .expect(var l, left, what)
+        .expect(var r, left, what)
         return left
       }
-      .expect(l, .intTy, what)
-      .expect(r, .intTy, what)
+      .expect(var l, .intTy, what)
+      .expect(var r, .intTy, what)
       return .intTy
     }
     if op == \'++\' {
       // On a type that has `concat`, a String, `a ++ b` is `a.concat(b)`.
-      let on = ast.prune(.expr(l, hint, false))
+      let on = ast.prune(.expr(var l, hint, false))
       let onType = match on {
         .adtTy(_, _, _) => true,
         .paramTy(_) => true,
@@ -8635,10 +8974,10 @@ e) {
           callee: ast.Expr { pos: e.pos, node: callee },
           args: [r],
         )
-        return .inner(e, hint, false)
+        return .inner(var e, hint, false)
       }
-      let t = .sequence(l, what, hint)
-      .expect(r, t, what)
+      let t = .sequence(var l, what, hint)
+      .expect(var r, t, what)
       return t
     }
     // Arithmetic works on two Ints or two Floats; the two are never
@@ -8651,12 +8990,12 @@ e) {
       if isFloat(known) || ast.kind(known) == \'sized\' { wanted = hint }
     }
     if !present(wanted) && literal(l) && !literal(r) {
-      let right = ast.prune(.infer(r))
+      let right = ast.prune(.infer(var r))
       if isFloat(right) || ast.kind(right) == \'sized\' {
-        .expect(l, right, what)
+        .expect(var l, right, what)
         return right
       }
-      let first = ast.prune(.infer(l))
+      let first = ast.prune(.infer(var l))
       if !unify(right, first) {
         ast.fail(
           r.pos,
@@ -8666,11 +9005,11 @@ e) {
       }
       return first
     }
-    var left = ast.prune(.expr(l, wanted, false))
+    var left = ast.prune(.expr(var l, wanted, false))
     if ast.kind(left) == \'meta\' {
       // The left operand does not say which: the right one decides, and
       // if it cannot either, they are Ints.
-      let right = ast.prune(.infer(r))
+      let right = ast.prune(.infer(var r))
       if !isFloat(right) && !unify(right, .intTy) {
         ast.fail(
           r.pos,
@@ -8686,7 +9025,7 @@ e) {
           what ++ \' must be a number, found \' ++ ast.showType(left),
         )
       }
-      .expect(r, left, what)
+      .expect(var r, left, what)
     }
     if op == \'%\' && isFloat(left) {
       ast.fail(e.pos, \'`%` is not defined for \' ++ ast.showType(left))
@@ -8697,21 +9036,22 @@ e) {
   // `quiet`: nothing wants the value.
   var .matching(
     e:ast.Expr,
-    scrut:ast.Expr,
+    var scrut:ast.Expr,
     arms:[ast.Arm],
     quiet:Bool,
     hint:ast.Type?,
   ):ast.Type {
-    let scrutTy = .infer(scrut)
+    let scrutTy = .infer(var scrut)
     if arms.count == 0 { ast.fail(e.pos, \'`match` has no arms\') }
     var result:ast.Type? = nil
     for var arm in arms {
       .pushScope()
-      .pattern(arm.pat, scrutTy, [])
+      var seen:[Bytes] = []
+      .pattern(var arm.pat, scrutTy, var seen)
       if quiet {
         // An arm that is a bare expression is put in a block, which can
         // throw its value away.
-        if !ast.isUnit(.expr(arm.body, nil, true)) {
+        if !ast.isUnit(.expr(var arm.body, nil, true)) {
           let body = arm.body
           arm.body = ast.Expr {
             pos: body.pos,
@@ -8721,9 +9061,9 @@ e) {
         }
         result = .some(.unitTy)
       } else if let t = result {
-        .expect(arm.body, t, \'`match` arm\')
+        .expect(var arm.body, t, \'`match` arm\')
       } else {
-        result = .some(.expr(arm.body, hint, false))
+        result = .some(.expr(var arm.body, hint, false))
       }
       .scopes.pop()
     }
@@ -8751,7 +9091,7 @@ e) {
         .letStmt(
           name: name,
           ann: ann,
-          init: init,
+          init: var init,
           mut: mut,
           arity: arity,
         ) => {
@@ -8762,7 +9102,7 @@ e) {
               wanted = .some(resolveType(.info, .mod, .sig.tparams, written))
             }
           }
-          let t = .expr(init, wanted, false)
+          let t = .expr(var init, wanted, false)
           if arity > 0 {
             let want = ast.Type.adtTy(
               name: \'core.Tuple\' ++ arity.text(),
@@ -8799,8 +9139,8 @@ e) {
             arity: arity,
           )
         }
-        .exprStmt(inner, semi) => {
-          let t = .expr(inner, nil, true)
+        .exprStmt(var inner, semi) => {
+          let t = .expr(var inner, nil, true)
           if !semi && !unify(t, .unitTy) {
             ast.fail(
               s.pos,
@@ -8812,8 +9152,8 @@ e) {
     }
     var t = ast.Type.unitTy
     var kept = tail
-    if let last = tail {
-      t = .expr(last, hint, drop)
+    if var last = tail {
+      t = .expr(var last, hint, drop)
       if drop {
         // The last expression becomes one more statement.
         stmts.push(exprStmt(last.pos, last))
@@ -8903,7 +9243,7 @@ e) {
       ],
       tail: nil,
     )
-    .inner(e, nil, true)
+    .inner(var e, nil, true)
   }
 
   // `mut` for `for var name`.
@@ -8912,7 +9252,7 @@ e) {
     name:Bytes,
     namePos:ast.Pos,
     mut:Bool,
-    iter:ast.Expr,
+    var iter:ast.Expr,
     to:ast.Expr?,
     through:Bool,
     body:ast.Expr,
@@ -8925,10 +9265,10 @@ e) {
     var limit = variable(pos, \'%n\')
     var whole = iter
     var counted = false
-    if let end = to {
+    if var end = to {
       // A range of Int64 is counted through. Of another integer it is
       // made, and walked as any sequence is.
-      let of = ast.prune(.sides(iter, end, \'end of the range\'))
+      let of = ast.prune(.sides(var iter, var end, \'end of the range\'))
       if ast.kind(of) == \'meta\' { unify(of, .intTy) }
       if ast.kind(ast.prune(of)) == \'int\' {
         counted = true
@@ -8943,8 +9283,8 @@ e) {
       }
     }
     if !counted {
-      let iter = whole
-      let t = ast.prune(.infer(iter))
+      var iter = whole
+      let t = ast.prune(.infer(var iter))
       let k = ast.kind(t)
       if k == \'meta\' {
         ast.fail(iter.pos, \'cannot infer the type of what `for` loops over\')
@@ -8957,7 +9297,7 @@ e) {
               \'not \' ++ ast.showType(t),
           )
         }
-        return .forEach(e, name, namePos, mut, iter, body, label)
+        return .forEach(var e, name, namePos, mut, iter, body, label)
       }
       let zero = ast.Expr { pos: pos, node: .intExpr(text: \'0\') }
       stmts.push(letStmt(pos, \'%s\', iter, false))
@@ -8996,20 +9336,20 @@ e) {
     )
     stmts.push(exprStmt(pos, ast.Expr { pos: pos, node: loop }))
     e.node = .blockExpr(stmts: stmts, tail: nil)
-    .inner(e, nil, true)
+    .inner(var e, nil, true)
   }
 
-  var .assign(var e:ast.Expr, var target:ast.Expr, value:ast.Expr) {
+  var .assign(var e:ast.Expr, var target:ast.Expr, var value:ast.Expr) {
     let cannot = \'only a variable can be assigned to\'
     match target.node {
       .staticExpr(tyName, q, name, namePos) => {
         let s = .typeMember(target.pos, tyName, q, name, namePos)
         let g = s.global ?? ast.failAs(target.pos, cannot)
-        .assignGlobal(target, name, g, value)
+        .assignGlobal(var target, name, g, var value)
       }
       .varExpr(name: name) => {
         if let g = .variable(target) {
-          .assignGlobal(target, name, g, value)
+          .assignGlobal(var target, name, g, var value)
           return
         }
         let b = .lookup(name) ?? ast.failAs(
@@ -9027,15 +9367,15 @@ e) {
         }
         .share(b)
         target.node = .varExpr(name: name, local: .some(b.local))
-        .expect(value, b.ty, \'assigned value\')
+        .expect(var value, b.ty, \'assigned value\')
       }
-      .caretExpr(e: inner) => {
-        let t = ast.prune(.infer(inner))
+      .caretExpr(e: var inner) => {
+        let t = ast.prune(.infer(var inner))
         match t {
           .adtTy(name, args, _) => {
             if name == refName {
-              deref(target, inner)
-              .expect(value, args[0], \'assigned value\')
+              deref(var target, inner)
+              .expect(var value, args[0], \'assigned value\')
               return
             }
           }
@@ -9047,37 +9387,37 @@ e) {
             \'the value before it is a `\' ++ ast.showType(t) ++ \'`\',
         )
       }
-      .indexExpr(base, i) => {
-        if isNamed(ast.prune(.infer(base)), stringName) {
+      .indexExpr(var base, var i) => {
+        if isNamed(ast.prune(.infer(var base)), stringName) {
           ast.fail(
             target.pos,
             \'a String is not changed: `s[n]` cannot be assigned to\',
           )
         }
-        let t = .container(base, \'indexed value\', nil)
+        let t = .container(var base, \'indexed value\', nil)
         .changed(base, \'whose elements cannot be assigned to\')
         match t {
           .adtTy(_, args, _) => {
-            .expect(i, args[0], \'map key\')
-            .expect(value, args[1], \'assigned value\')
+            .expect(var i, args[0], \'map key\')
+            .expect(var value, args[1], \'assigned value\')
             .keyDuties(args[0], e.pos)
           }
           .arrayTy(elem) => {
-            .expect(i, .intTy, \'index\')
-            .expect(value, elem, \'assigned value\')
+            .expect(var i, .intTy, \'index\')
+            .expect(var value, elem, \'assigned value\')
           }
           _ => {
-            .expect(i, .intTy, \'index\')
-            .expect(value, .byteTy, \'assigned value\')
+            .expect(var i, .intTy, \'index\')
+            .expect(var value, .byteTy, \'assigned value\')
           }
         }
       }
-      .fieldExpr(e: base, name: name, namePos: namePos) => {
+      .fieldExpr(e: var base, name: name, namePos: namePos) => {
         if let g = .variable(target) {
-          .assignGlobal(target, name, g, value)
+          .assignGlobal(var target, name, g, var value)
           return
         }
-        let t = ast.prune(.infer(base))
+        let t = ast.prune(.infer(var base))
         let k = ast.kind(t)
         if (k == \'bytes\' || k == \'array\') && name == count {
           ast.fail(
@@ -9094,7 +9434,7 @@ e) {
             node: .fieldExpr(e: base, name: name ++ \'=\', namePos: namePos),
           }
           e.node = .callExpr(callee: callee, args: [value], reads: true)
-          .call(e, callee, [value], true)
+          .call(var e, callee, [value], true)
           return
         }
         if (isFloat(t) && ast.has(floatParts, name)) ||
@@ -9109,7 +9449,7 @@ e) {
           ast.fail(namePos, \'`\' ++ name ++ \'` cannot be assigned to\')
         }
         .changed(base, \'whose fields cannot be assigned to\')
-        .expect(value, fieldTy, \'assigned value\')
+        .expect(var value, fieldTy, \'assigned value\')
       }
       _ => {}
     }
@@ -9120,7 +9460,7 @@ e) {
     var target:ast.Expr,
     name:Bytes,
     g:Bytes,
-    value:ast.Expr,
+    var value:ast.Expr,
   ) {
     let gInfo = .useGlobal(g, name, target.pos)
     if !gInfo.mut {
@@ -9130,7 +9470,7 @@ e) {
       )
     }
     target.node = .varExpr(name: name, global: .some(g))
-    .expect(value, gInfo.ty, \'assigned value\')
+    .expect(var value, gInfo.ty, \'assigned value\')
   }
 
   // `seen`: the names the whole pattern has bound so far.
@@ -9178,7 +9518,7 @@ e) {
 )
         }
       }
-      .tuplePat(given) => {
+      .tuplePat(var given) => {
         let args = freshAll(given.count)
         let want = ast.Type.adtTy(
           name: \'core.Tuple\' ++ given.count.text(),
@@ -9191,7 +9531,8 @@ e) {
               \' members cannot match \' ++ ast.showType(ty),
           )
         }
-        for n in 0 ..< given.count { .pattern(given[n], args[n], seen) }
+        for n in 0 ..< given.count { .pattern(var given[n], args[n], var seen) \
+}
       }
       .ctorPat(name: name, mod: q, args: given, labels: labels, std: std) =>
       {
@@ -9290,7 +9631,7 @@ e) {
         )
         let env = ast.bind(adt.params, targs)
         for i in 0 ..< args.count {
-          .pattern(args[i], ast.subst(c.fields[i], env), seen)
+          .pattern(var args[i], ast.subst(c.fields[i], env), var seen)
         }
       }
     }
@@ -9376,7 +9717,7 @@ e) {
   // The function\'s own parameters and body, and then everything that had
   // to wait for the types to be known.
   var .run(isGlobal:Bool) {
-    let f = .f
+    var f = .f
     let sig = .sig
     for i in 0 ..< f.params.count {
       var p = f.params[i]
@@ -9390,13 +9731,16 @@ e) {
       } else {
         .declare(p.name, sig.params[i], p.pos, p.mut)
       }
+      // A `var` parameter is the caller\'s variable, in its box.
+      if p.mut && !(i == 0 && f.takesSelf) { .f.boxed[p.local] = true }
     }
     let hint = if isGlobal || ast.kind(sig.ret) != \'unit\' {
       Option.some(sig.ret)
     } else {
       nil
     }
-    let got = .expr(f.body, hint, !isGlobal && ast.kind(sig.ret) == \'unit\')
+    let got = .expr(var f.body, hint, !isGlobal && ast.kind(sig.ret) == \'unit\
+\')
     if !unify(got, sig.ret) {
       if isGlobal {
         ast.fail(
@@ -9488,6 +9832,40 @@ let allOpen(ps:[ast.Pattern]):Bool {
 }
 
 // Whether `t` is the type of that full name.
+// The place `p` again, reached through the hidden variables of `parts`,
+// in the order `fixPlace` made them, from `at` on.
+let rebuilt(p:ast.Expr, parts:[Bytes], var at:I64):ast.Expr {
+  match p.node {
+    .fieldExpr(e: inner, name: name, namePos: namePos) => {
+      let base = rebuilt(inner, parts, var at)
+      ast.Expr {
+        pos: p.pos,
+        node: .fieldExpr(e: base, name: name, namePos: namePos),
+      }
+    }
+    .indexExpr(inner, i) => {
+      let base = rebuilt(inner, parts, var at)
+      let index = variable(i.pos, parts[at])
+      at += 1
+      ast.Expr { pos: p.pos, node: .indexExpr(e: base, i: index) }
+    }
+    .caretExpr(e: inner) => {
+      let r = variable(inner.pos, parts[at])
+      at += 1
+      ast.Expr { pos: p.pos, node: .caretExpr(e: r) }
+    }
+    .varExpr(name: name) => variable(p.pos, name),
+    _ => p,
+  }
+}
+
+let isSelf(p:ast.Expr):Bool {
+  match p.node {
+    .varExpr(name: name) => name == \'self\',
+    _ => false,
+  }
+}
+
 // `r^`, where `r` is a reference: the one field of its Ref.
 let deref(var e:ast.Expr, inner:ast.Expr) {
   e.node = .fieldExpr(e: inner, name: \'_referent\', namePos: e.pos, deref: tru\
@@ -9638,6 +10016,10 @@ extend Frame {
     }
   }
 
+  // Gives the parameter `name`, declared `var`, the caller\'s variable: the
+  // box that the reference `r` it is given refers to.
+  var .share(name:Bytes, r:Value) { .set(name, .array(fieldsOf(r))) }
+
   // What the local `name` holds: its value, or its box.
   let .held(name:Bytes):Value {
     if let v = .get(name) { return v }
@@ -9702,10 +10084,11 @@ let substWith(t:ast.Type, names:[Bytes], args:[ast.Type]):ast.Type {
       .adtTy(name: name, args: substAllWith(given, names, args), labels: labels\
 )
     }
-    .fnTy(params, ret) => {
+    .fnTy(params, ret, vars) => {
       .fnTy(
         params: substAllWith(params, names, args),
         ret: substWith(ret, names, args),
+        vars: vars,
       )
     }
     other => other,
@@ -10172,7 +10555,7 @@ extend Machine {
     match t {
       .work(e, f) => .start(e, f),
       .rest(s) => .resume(s.e, s.f, s.at, .some(t)),
-      .loop(l) => .looped(l, t),
+      .loop(var l) => .looped(var l, t),
       .done(_, _) => { .calls -= 1 }
       .made(name) => {
         .making.pop()
@@ -10231,10 +10614,12 @@ extend Machine {
 
   // The function that the call `e` names, `name`: looked up once, and then
   // kept by its place among those the machine has looked up.
-  var .calleeOf(var e:ast.Expr, name:Bytes):Callee {
+  var .calleeOf(e:ast.Expr, name:Bytes):Callee {
     if e.place >= 0 { return .calleeAt[e.place] }
     let c = .callees[name] ?? .callee(name)
-    e.place = .calleeAt.count
+    // Kept in the expression, which `kept` shares.
+    var kept = e
+    kept.place = .calleeAt.count
     .calleeAt.push(c)
     c
   }
@@ -10245,7 +10630,9 @@ extend Machine {
     if let method = c.sig.method {
       let mine = targs[0]
       let head = ast.typeHead(mine) ?? bad(\'a type with a head\')
-      let impl = .implOf(c, method, head)
+      // The cache of extensions found is the callee\'s, which `c` shares.
+      var shared = c
+      let impl = .implOf(var shared, method, head)
       let given:[ast.Type] = match mine {
         .adtTy(_, args, _) => args,
         .arrayTy(elem) => [elem],
@@ -10271,7 +10658,11 @@ extend Machine {
       Frame { names: c.sig.tparams, args: targs, boxed: decl.boxed }
     }
     for i in 0 ..< decl.params.count {
-      frame.bind(decl.params[i].local, args[i])
+      if i < c.sig.vars.count && c.sig.vars[i] {
+        frame.share(decl.params[i].local, args[i])
+      } else {
+        frame.bind(decl.params[i].local, args[i])
+      }
     }
     .enter()
     .todo.push(Task.work(decl.body, frame))
@@ -10308,7 +10699,7 @@ extend Machine {
     if !ofTrait {
       let decl = .decls[name] ?? bad(\'the body of \' ++ name)
       if let w = .evaluator { c.evaluates = decl === w }
-      if !c.evaluates { check.checkLater(.info, name) }
+      if !c.evaluates { check.checkLater(var .info, name) }
       c.decl = .some(decl)
     }
     .callees[name] = c
@@ -10320,7 +10711,9 @@ extend Machine {
   // key of the type `targs[0]` itself, and says whether it did.
   var .carryOut(what:I64, targs:[ast.Type], args:[Value]):Bool {
     let h = hashOf(args[1], targs[0]) ?? return false
-    var m = fieldsOf(args[0])
+    // `mapPlace` is given its map as `var m`: a reference to it.
+    let map = if what == placeEntry { fieldsOf(args[0])[0] } else { args[0] }
+    var m = fieldsOf(map)
     var slots = arrayOf(m[slotsField])
     let n = slots.count
     var s = slotOf(h, n)
@@ -10398,7 +10791,14 @@ extend Machine {
       boxed: f.boxed,
     }
     if f.named.count > 0 { frame.bind(f.named, callee) }
-    for i in 0 ..< f.params.count { frame.bind(f.params[i].local, args[i]) }
+    for i in 0 ..< f.params.count {
+      let p = f.params[i]
+      if p.mut {
+        frame.share(p.local, args[i])
+      } else {
+        frame.bind(p.local, args[i])
+      }
+    }
     .enter()
     .todo.push(Task.work(f.body ?? bad(\'a body\'), frame))
   }
@@ -10420,9 +10820,11 @@ extend Machine {
   // Where the field `name` of the struct `adt` is.
   // Where the field `name` of the struct `adt` is, which `e` reads: the
   // checker has made it the same struct every time.
-  var .field(var e:ast.Expr, adt:Bytes, name:Bytes):I64 {
-    if e.place < 0 { e.place = .place(adt, name) }
-    e.place
+  var .field(e:ast.Expr, adt:Bytes, name:Bytes):I64 {
+    // Kept in the expression, which `kept` shares.
+    var kept = e
+    if kept.place < 0 { kept.place = .place(adt, name) }
+    kept.place
   }
 
   var .place(adt:Bytes, name:Bytes):I64 {
@@ -10495,6 +10897,14 @@ extend Machine {
         let v = .quick(inner, f) ?? return nil
         .some(.unary(e, f, op, v))
       }
+      // A local `var` is given as its box; `r^` as `r`.
+      .inoutExpr(e: inner, local: local) => {
+        if let l = local { return .some(refTo(f.held(l))) }
+        match inner.node {
+          .fieldExpr(e: r) => .quick(r, f),
+          _ => nil,
+        }
+      }
       .caretExpr(e: inner, local: local) => {
         if let l = local { return .some(refTo(f.held(l))) }
         let v = .quick(inner, f) ?? return nil
@@ -10560,19 +10970,25 @@ extend Machine {
       .indexExpr(inner, i) => .parts(e, f, [inner, i]),
       .unaryExpr(_, inner) => .after(e, f, inner, 1, nil),
       .caretExpr(e: inner) => .after(e, f, inner, 1, nil),
+      .inoutExpr(e: inner) => {
+        match inner.node {
+          .fieldExpr(e: r) => .after(e, f, r, 1, nil),
+          _ => wrong(\'a `var` argument\'),
+        }
+      }
       .binaryExpr(_, left, _) => .after(e, f, left, 1, nil),
       .ifExpr(cond, _, _) => .after(e, f, cond, 1, nil),
       .matchExpr(scrut, _, _) => .after(e, f, scrut, 1, nil),
       .blockExpr(stmts, tail) => .block(e, f, stmts, tail, 0, nil),
       .whileExpr(cond, body, label) => {
-        let l = Loop {
+        var l = Loop {
           f: f,
           cond: cond,
           body: body,
           label: label,
           height: .vals.count,
         }
-        .test(l, Task.loop(l))
+        .test(var l, Task.loop(l))
       }
       .breakExpr(label) => .unwind(breaking, label, .unit),
       .continueExpr(label) => .unwind(continuing, label, .unit),
@@ -10657,6 +11073,7 @@ extend Machine {
         .index(f, inner, given[0], given[1])
       }
       .unaryExpr(op, _) => .give(.unary(e, f, op, .vals.pop())),
+      .inoutExpr => .give(.vals.pop()),
       .caretExpr(local: local) => {
         let v = .vals.pop()
         if let l = local { .give(refTo(f.held(l))) } else {
@@ -10705,7 +11122,7 @@ extend Machine {
   var .looped(var l:Loop, t:Task) {
     if !l.testing {
       .cut(l.height)
-      .test(l, t)
+      .test(var l, t)
     } else if boolOf(.vals.pop()) {
       l.testing = false
       .todo.push(t)
@@ -10733,10 +11150,10 @@ extend Machine {
       match t {
         // A loop whose condition is being worked out is not the one that a
         // `break` in it leaves.
-        .loop(l) => {
+        .loop(var l) => {
           if how != returning && !l.testing && .fits(l.label, label) {
             .cut(l.height)
-            if how == breaking { .give(nothing) } else { .test(l, t) }
+            if how == breaking { .give(nothing) } else { .test(var l, t) }
             return
           }
         }
@@ -10757,12 +11174,14 @@ extend Machine {
   // rather than by way of its task.
   var .block(
     e:ast.Expr,
-    var f:Frame,
+    frame:Frame,
     stmts:[ast.Stmt],
     tail:ast.Expr?,
     at:I64,
     again:Task?,
   ) {
+    // The frame is shared: what is bound through `f` stays in it.
+    var f = frame
     var i = at
     var reuse = again
     // Whether `reuse` holds a task, which every statement after the first
@@ -11210,7 +11629,9 @@ extend Machine {
     }
   }
 
-  var .assigned(var f:Frame, target:ast.Expr) {
+  var .assigned(frame:Frame, target:ast.Expr) {
+    // The frame is shared: what is bound through `f` stays in it.
+    var f = frame
     match target.node {
       .indexExpr(inner, _) => {
         let given = .take(3)
@@ -11264,7 +11685,9 @@ extend Machine {
 
   // Whether `v`, of type `t`, fits the pattern `p`, whose names are then
   // bound in `f`.
-  let .matches(p:ast.Pattern, v:Value, t:ast.Type, var f:Frame):Bool {
+  let .matches(p:ast.Pattern, v:Value, t:ast.Type, frame:Frame):Bool {
+    // The frame is shared: what is bound through `f` stays in it.
+    var f = frame
     match p.node {
       .wildPat => true,
       .bindPat(_, local, _) => {
@@ -11345,12 +11768,12 @@ extend Machine {
 let imported(r:Result<Value, String>):Value {
   match r {
     .ok(v) => {
-      let out:[Value] = []
+      var out:[Value] = []
       var todo:[Inward] = []
-      inward(out, v, todo)
+      inward(var out, v, var todo)
       while todo.count > 0 {
         var x = todo.pop()
-        x.into[x.at] = valueOf(x.v, todo)
+        x.into[x.at] = valueOf(x.v, var todo)
       }
       .choice(\'core.Result\', \'core.Result.ok\', out)
     }
@@ -11372,7 +11795,7 @@ let stringValue(b:Bytes):Value { .record(\'core.String\', [.bytes(b)]) }
 
 // The program\'s own `Value` for `v`: the choice of the same name, whose
 // fields hold what `v` does as the program holds it.
-let valueOf(v:Value, todo:[Inward]):Value {
+let valueOf(v:Value, var todo:[Inward]):Value {
   var fields:[Value] = []
   let name = match v {
     .int(_) => \'int\',
@@ -11391,8 +11814,8 @@ let valueOf(v:Value, todo:[Inward]):Value {
   }
   // Each list inside is filled in later.
   let list = { (xs:[Value]) in
-    let out:[Value] = []
-    for x in xs { inward(out, x, todo) }
+    var out:[Value] = []
+    for x in xs { inward(var out, x, var todo) }
     fields.push(.array(out))
   }
   match v {
@@ -11674,7 +12097,7 @@ extend World {
       why = s^.machine.where(at[0]) ++ why
     }
     // A piece that does not check leaves nothing behind.
-    if s^.marks.count > 0 { forgetAll(s^.info, s^.marks) }
+    if s^.marks.count > 0 { forgetAll(var s^.info, s^.marks) }
     s^.marks = []
     s^.machine.restore(at)
     .err(String { _bytes: why })
@@ -11689,9 +12112,10 @@ extend World {
       coreToks = lexer.lex(corelib.source, \'core.tsugi\')
       innerToks = lexer.lex(corelib.inner, \'%inner\')
     }
-    let program = parser.parse(coreToks, \'core\', false, [], true)
-    absorb(program, parser.parse(innerToks, \'core\'))
-    let info = check.checkMore(program, check.Info(), false, true)
+    var program = parser.parse(coreToks, \'core\', false, [], true)
+    absorb(var program, parser.parse(innerToks, \'core\'))
+    var made = check.Info()
+    let info = check.checkMore(var program, var made, false, true)
     var machine = interp.Machine { info: info }
     machine.learn(program.fns)
     machine.worlds.push(self)
@@ -11704,7 +12128,7 @@ extend World {
     let s = .started()
     s^.count += 1
     let imports = s^.used.slice(0, s^.used.count)
-    let piece = parser.parse(lexer.lex(source, \'eval\'), \'\', false, imports)
+    var piece = parser.parse(lexer.lex(source, \'eval\'), \'\', false, imports)
     // Statements are hidden variables, named apart from those of every
     // other piece; the last one, if the piece ends in one, is its value.
     var n = 0
@@ -11716,16 +12140,16 @@ extend World {
       }
     }
     if piece.globals.count > 0 {
-      let last = piece.globals[piece.globals.count - 1]
-      if last.stmt { keepValue(last) }
+      let last = piece.globals.count - 1
+      if piece.globals[last].stmt { keepValue(var piece.globals[last]) }
     }
     // The modules it uses that the World has not loaded come before it.
-    let program = ast.Program()
-    let loaded = s^.loaded.slice(0, s^.loaded.count)
-    for imp in piece.imports { loadModule(program, imp, loaded) }
-    absorb(program, piece)
+    var program = ast.Program()
+    var loaded = s^.loaded.slice(0, s^.loaded.count)
+    for imp in piece.imports { loadModule(var program, imp, var loaded) }
+    absorb(var program, piece)
     s^.marks = marks(s^.info)
-    check.checkMore(program, s^.info, false)
+    check.checkMore(var program, var s^.info, false)
     s^.marks = []
     s^.loaded = loaded
     for imp in piece.imports { s^.used.push(imp.name) }
@@ -11742,7 +12166,7 @@ extend World {
 // Adds to `program` the module that `imp` names, and before it those it
 // uses, but not those in `loaded`: as the compiler does, from the file of
 // its name, here in the current directory.
-let loadModule(program:ast.Program, imp:ast.Import, var loaded:[Bytes]) {
+let loadModule(var program:ast.Program, imp:ast.Import, var loaded:[Bytes]) {
   if imp.name == \'core\' {
     ast.fail(imp.pos, \'`core` is the compiler\\\'s own module\')
   }
@@ -11757,8 +12181,8 @@ let loadModule(program:ast.Program, imp:ast.Import, var loaded:[Bytes]) {
     ),
   }
   let parsed = parser.parse(lexer.lex(text, file), imp.name)
-  for used in parsed.imports { loadModule(program, used, loaded) }
-  absorb(program, parsed)
+  for used in parsed.imports { loadModule(var program, used, var loaded) }
+  absorb(var program, parsed)
 }
 
 // Adds what `from` declares to `into`, after what is there.
@@ -11803,15 +12227,15 @@ let marks(info:check.Info):[I64] {
   ]
 }
 
-let forgetAll(info:check.Info, at:[I64]) {
-  forget(info.adts, at[0])
-  forget(info.aliases, at[1])
-  forget(info.ctors, at[2])
-  forget(info.fns, at[3])
-  forget(info.globals, at[4])
-  forget(info.traits, at[5])
-  forget(info.impls, at[6])
-  forget(info.conforms, at[7])
+let forgetAll(var info:check.Info, at:[I64]) {
+  forget(var info.adts, at[0])
+  forget(var info.aliases, at[1])
+  forget(var info.ctors, at[2])
+  forget(var info.fns, at[3])
+  forget(var info.globals, at[4])
+  forget(var info.traits, at[5])
+  forget(var info.impls, at[6])
+  forget(var info.conforms, at[7])
 }
 
 // Takes out of `m` every key it was given after it had had `mark`.
@@ -11834,7 +12258,7 @@ let exported(m:interp.Machine, v:Value, t:ast.Type):Value {
   var todo = [Export { v: v, t: t, into: root, at: 0 }]
   while todo.count > 0 {
     var x = todo.pop()
-    x.into[x.at] = exportOne(m, x.v, x.t, todo)
+    x.into[x.at] = exportOne(m, x.v, x.t, var todo)
   }
   root[0]
 }
@@ -11854,18 +12278,18 @@ let liveOf(
   map:Value,
   keyType:ast.Type,
   valueType:ast.Type?,
-  todo:[Export],
+  var todo:[Export],
 ):([Value], [Value]) {
   let fields = interp.fieldsOf(map)
   let keys = interp.arrayOf(fields[0])
   let values = interp.arrayOf(fields[1])
   let live = interp.arrayOf(fields[2])
-  let ks:[Value] = []
-  let vs:[Value] = []
+  var ks:[Value] = []
+  var vs:[Value] = []
   for i in 0 ..< keys.count {
     if interp.boolOf(live[i]) {
-      room(ks, keys[i], keyType, todo)
-      if let vt = valueType { room(vs, values[i], vt, todo) }
+      room(var ks, keys[i], keyType, var todo)
+      if let vt = valueType { room(var vs, values[i], vt, var todo) }
     }
   }
   (ks, vs)
@@ -11873,15 +12297,15 @@ let liveOf(
 
 // The Value that the program\'s own Value `v`, of type `t`, is: the
 // choice says which, and its fields hold what it holds.
-let decoded(v:Value, t:ast.Type, todo:[Export]):Value {
+let decoded(v:Value, t:ast.Type, var todo:[Export]):Value {
   let (name, fields) = match v {
     .choice(_, ctor, fields) => (valueName(ctor), fields),
     _ => return v,
   }
   // The values inside, each a Value, filled in later.
   let list = { (at:I64):[Value] in
-    let out:[Value] = []
-    for x in interp.arrayOf(fields[at]) { room(out, x, t, todo) }
+    var out:[Value] = []
+    for x in interp.arrayOf(fields[at]) { room(var out, x, t, var todo) }
     out
   }
   if name == \'string\' {
@@ -11901,38 +12325,42 @@ let decoded(v:Value, t:ast.Type, todo:[Export]):Value {
   fields[0]
 }
 
-let exportOne(m:interp.Machine, v:Value, t:ast.Type, todo:[Export]):Value {
+let exportOne(m:interp.Machine, v:Value, t:ast.Type, var todo:[Export]):Value {
   match t {
     .arrayTy(elem) => {
-      let out:[Value] = []
-      for x in interp.arrayOf(v) { room(out, x, elem, todo) }
+      var out:[Value] = []
+      for x in interp.arrayOf(v) { room(var out, x, elem, var todo) }
       .array(out)
     }
     .adtTy(name, args, _) => {
       if name == \'core.Map\' {
-        let (ks, vs) = liveOf(v, args[0], .some(args[1]), todo)
+        let (ks, vs) = liveOf(v, args[0], .some(args[1]), var todo)
         return .map(ks, vs)
       }
       // A set is the keys of a map.
       if name == \'core.Set\' {
-        return .set(liveOf(interp.fieldsOf(v)[0], args[0], nil, todo).0)
+        return .set(liveOf(interp.fieldsOf(v)[0], args[0], nil, var todo).0)
       }
       // A Value of the program is the Value it is.
-      if name == \'core.Value\' { return decoded(v, t, todo) }
+      if name == \'core.Value\' { return decoded(v, t, var todo) }
       match v {
         .record(of, fields) => {
           if name == \'core.String\' {
             return .string(String { _bytes: interp.bytesOf(fields[0]) })
           }
           let types = m.fieldTypes(t)
-          let out:[Value] = []
-          for i in 0 ..< fields.count { room(out, fields[i], types[i], todo) }
+          var out:[Value] = []
+          for i in 0 ..< fields.count {
+            room(var out, fields[i], types[i], var todo)
+          }
           .record(of, out)
         }
         .choice(of, ctor, fields) => {
           let types = m.ctorTypes(t, ctor)
-          let out:[Value] = []
-          for i in 0 ..< fields.count { room(out, fields[i], types[i], todo) }
+          var out:[Value] = []
+          for i in 0 ..< fields.count {
+            room(var out, fields[i], types[i], var todo)
+          }
           .choice(of, ctor, out)
         }
         _ => v,

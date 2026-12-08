@@ -1,0 +1,1 @@
+err_inout_trait.tsugi:6:8: error: `bump` must be `let .bump(var Int64)` to implement `Bump`

@@ -333,9 +333,12 @@ export function parse(
       const pos = toks[i++].pos;
       const labels: string[] = [];
       const args: TypeExpr[] = [];
+      const vars: boolean[] = [];
       while (!at("op", ")")) {
         const l = fieldLabel();
         if (l !== undefined) labels.push(l);
+        vars.push(at("kw", "var"));
+        if (at("kw", "var")) i++;
         args.push(typeExpr());
         if (!accept(",")) break;
       }
@@ -345,7 +348,16 @@ export function parse(
           fail(pos, "the parameters of a function type have no names");
         }
         i++;
-        return { k: "fn", pos, params: args, ret: typeExpr() };
+        return {
+          k: "fn",
+          pos,
+          params: args,
+          ret: typeExpr(),
+          vars: vars.includes(true) ? vars : undefined,
+        };
+      }
+      if (vars.includes(true)) {
+        fail(pos, "only a parameter of a function type is declared `var`");
       }
       if (args.length === 0) return { k: "name", pos, name: "Unit", args };
       if (args.length === 1 && labels.length === 0) return args[0];
@@ -434,6 +446,13 @@ export function parse(
       if (at("op", "=")) {
         const pos = toks[i++].pos;
         if (typeof owner === "string") fail(pos, owner);
+        if (mut) {
+          fail(
+            pos,
+            "a parameter declared `var` is the caller's variable, and has " +
+              "no default",
+          );
+        }
         const value = expr();
         // The place keeps apart the functions of one name that types have.
         const short = owner.name + "%" + p.pos.line + "." + p.pos.col +
@@ -454,6 +473,13 @@ export function parse(
         return { name: p.text, pos: p.pos, ty: of, mut, default: made };
       }
       if (!accept("...")) return { name: p.text, pos: p.pos, ty: of, mut };
+      if (mut) {
+        fail(
+          toks[i - 1].pos,
+          "a variadic parameter is an array the call makes, and is not " +
+            "declared `var`",
+        );
+      }
       if (at("op", "=")) {
         fail(toks[i].pos, "a variadic parameter has no default: it is empty");
       }
@@ -1561,8 +1587,13 @@ export function parse(
         // none is written.
         const labels: string[] = [];
         const callee = e;
-        const args = list("(", ")", () => {
+        const args = list("(", ")", (): Expr => {
           labels.push(fieldLabel() ?? "");
+          // `var x` gives a parameter declared `var` the variable itself.
+          if (at("kw", "var")) {
+            const pos = toks[i++].pos;
+            return { k: "inout", pos, e: expr() };
+          }
           return expr();
         });
         while (labels.length > 0 && labels.at(-1) === "") labels.pop();

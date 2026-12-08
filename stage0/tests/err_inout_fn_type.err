@@ -1,0 +1,1 @@
+err_inout_fn_type.tsugi:8:9: error: argument 1 of `twice` must be (var Int64):Unit, found (Int64):Unit

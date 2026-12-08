@@ -1,0 +1,6 @@
+let show(n:I64) { say(n) }
+
+let main() {
+  var a = 1
+  show(var a)
+}

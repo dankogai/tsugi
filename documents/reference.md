@@ -974,8 +974,12 @@ let main() {
   a function declared `let`; and a top-level `let`.
 - It is the variable that is a `let`, not the value: an array that a `let`
   and a `var` both hold is changed through the `var`, and the `let` sees
-  the change. A `let` may be given to a `var` parameter, which then
-  changes it.
+  the change.
+- A parameter declared `var` is the caller's variable, which the call
+  gives as `var x`: a local `var`, `var r^`, or an element or a field of a
+  variable, `var a[i]`, which is copied in and put back when the call
+  returns. A `let` cannot be given; nor can a value a call makes. The
+  type of such a function says so, `(var I64):Unit`.
 - What a [reference](#references) refers to is always a `var`, `r^.x = v`,
   though the reference is a `let`.
 
@@ -1291,7 +1295,7 @@ them to be `Int64`.
 | `bytes(xs)`         | `[Byte]`           | `Bytes`     | the bytes `xs`                                               |
 | `exit(n)`           | `Int64`                 | never returns | ends the program with status `n`                           |
 | `sequence(first: x, next: f)` | `T`, `(T):T?` | `Iterator<T>` | `x`, `f(x)`, `f(f(x))` and so on until `f` gives `nil`, each worked out when it is asked for |
-| `sequence(state: s, next: f)` | `S`, `(S):T?` | `Iterator<T>` | `f(s)` again and again until it gives `nil`; `f` changes `s` in place to remember |
+| `sequence(state: s, next: f)` | `S`, `(var S):T?` | `Iterator<T>` | `f(var s)` again and again until it gives `nil`; `f` changes `s` to remember |
 | `I64(x)` `Int64(x)` | `Float64` or `Float32`  | `Int64`     | `x` without its fraction                                     |
 | `I64(x)` `U8(x)` and each other integer type | any integer, a float or a `Byte` | that type | the same number; traps if it does not fit          |
 | `Byte(n)`           | any integer             | `Byte`      | the byte with that number; traps unless 0 to 255             |

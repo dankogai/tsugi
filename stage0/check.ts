@@ -34,6 +34,7 @@ import {
   prune,
   qualify,
   rangeText,
+  sameVars,
   showType,
   type Stmt,
   subst,
@@ -44,6 +45,7 @@ import {
   typeHead,
   type TypeParam,
   UNIT,
+  varsOf,
 } from "./ast.ts";
 
 // Field, parameter and return types mention type parameters as `param`.
@@ -98,6 +100,8 @@ export type FnSig = {
   method?: { trait: string; short: string };
   // The first parameter is `self`: called as `value.name(...)`.
   self?: boolean;
+  // The parameters declared `var`, if any is: `self` is not one.
+  vars?: boolean[];
   // Declared `var .name`: it changes the value it is called on.
   changes?: boolean;
   // The last parameter takes the arguments left over, as an array.
@@ -297,6 +301,7 @@ function unify(a: Type, b: Type): boolean {
   }
   if (a.k === "fn" && b.k === "fn") {
     if (a.params.length !== b.params.length) return false;
+    if (!sameVars(a.vars, b.vars)) return false;
     for (let i = 0; i < a.params.length; i++) {
       if (!unify(a.params[i], b.params[i])) return false;
     }
@@ -329,6 +334,7 @@ function zonk(t: Type, pos: Pos): Type {
       k: "fn",
       params: t.params.map((p) => zonk(p, pos)),
       ret: zonk(t.ret, pos),
+      vars: t.vars,
     };
   }
   if (t.k === "array") {
@@ -660,6 +666,7 @@ function resolveType(
       k: "fn",
       params: t.params.map((p) => resolveType(info, mod, tparams, p)),
       ret: t.ret === undefined ? UNIT : resolveType(info, mod, tparams, t.ret),
+      vars: t.vars,
     };
   }
   let arity = 0;
@@ -889,6 +896,7 @@ export function check(program: Program): Info {
         ret,
         method: { trait: d.name, short: m.name },
         self: m.self,
+        vars: varsOf(m.params, m.self),
         changes: changes(m.params, m.self),
         variadic: m.params.at(-1)?.variadic,
         defaults: defaultsOf(m.params),
@@ -916,6 +924,7 @@ export function check(program: Program): Info {
       boundArgs: boundArgsOf(f.tparams, info, f.mod, tparams),
       params: f.params.map((p) => resolveType(info, f.mod, tparams, p.ty)),
       ret: f.ret ? resolveType(info, f.mod, tparams, f.ret) : UNIT,
+      vars: varsOf(f.params),
       variadic: f.params.at(-1)?.variadic,
       defaults: defaultsOf(f.params),
       names: f.params.map((p) => p.name),
@@ -1004,6 +1013,7 @@ export function check(program: Program): Info {
         params: m.params.map((p) => resolveType(info, d.mod, names, p.ty)),
         ret: m.ret ? resolveType(info, d.mod, names, m.ret) : UNIT,
         self: true,
+        vars: varsOf(m.params, true),
         changes: changes(m.params, true),
         variadic: m.params.at(-1)?.variadic,
         defaults: defaultsOf(m.params),
@@ -1121,10 +1131,12 @@ export function check(program: Program): Info {
           k: "fn",
           params: wanted.params.map((t) => subst(t, env)),
           ret: subst(wanted.ret, env),
+          vars: wanted.vars,
         };
         if (m.ret === undefined && m.prop) ret = want.ret;
+        const vars = varsOf(m.params, m.self);
         if (
-          !unify({ k: "fn", params, ret }, want) ||
+          !unify({ k: "fn", params, ret, vars }, want) ||
           (m.self === true) !== (wanted.self === true) ||
           changes(m.params, m.self) !== (wanted.changes === true) ||
           (m.params.at(-1)?.variadic === true) !==
@@ -1139,7 +1151,9 @@ export function check(program: Program): Info {
                 showType(want.ret) + "` to implement `" + d.trait.name + "`",
             );
           }
-          const all = want.params.map(showType);
+          const all = want.params.map((t, i) =>
+            (want.vars?.[i] ? "var " : "") + showType(t)
+          );
           const last = want.params.at(-1);
           if (wanted.variadic && last?.k === "array") {
             all[all.length - 1] = showType(last.elem) + "...";
@@ -1166,6 +1180,7 @@ export function check(program: Program): Info {
         params,
         ret,
         self: m.self,
+        vars: varsOf(m.params, m.self),
         changes: changes(m.params, m.self),
         variadic: m.params.at(-1)?.variadic,
         defaults: defaultsOf(m.params),
@@ -1389,6 +1404,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   }
   const scopes: Scope[] = [{ level: 0, vars: new Map() }];
   const used = new Map<string, number>();
+  // The hidden variables made for `var` arguments so far.
+  let copies = 0;
   // Every expression checked, so their types can be finalized at the end.
   const typed: Expr[] = [];
   // One entry per lambda being checked, innermost last: the outer bindings
@@ -1477,6 +1494,150 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       e.pos,
       "`" + name + "` is a `let`, " + how + ": declare it with `var`",
     );
+  }
+
+  // `var e`, given to a parameter of type `want` declared `var`: `e` must
+  // be a local `var`, which is shared with the call, or `r^`, whose `r` is
+  // given.
+  function inout(arg: Expr & { k: "inout" }, want: Type, which: string) {
+    const place = arg.e;
+    // What is given is a reference to the variable.
+    arg.ty = { k: "adt", name: REF, args: [want] };
+    typed.push(arg);
+    if (place.k === "var") {
+      const b = lookup(place.name);
+      if (b === undefined) {
+        fail(
+          place.pos,
+          which + " is a local `var` or `r^`, not the top-level `" +
+            place.name + "`",
+        );
+      }
+      if (!b.mut) {
+        fail(
+          place.pos,
+          "`" + place.name + "` is a `let`, which " + which +
+            " may change: declare it with `var`",
+        );
+      }
+      expect(place, want, which);
+      f.boxed!.add(b.local);
+      arg.local = b.local;
+      return;
+    }
+    if (place.k === "caret") {
+      expect(place, want, which);
+      if ((place as Expr).k === "field") return;
+    }
+    fail(
+      place.pos,
+      which + " is given a local `var`, `var x`, or what a reference " +
+        "refers to, `var r^`",
+    );
+  }
+
+  // Whether the variable `p`, given as `var p`, is given as a copy that
+  // is written back: anything but a local `var` and `r^`. It is reached
+  // from a variable, or from `r^`, through fields and elements.
+  function copied(p: Expr): boolean {
+    if (p.k === "var") return lookup(p.name) === undefined || p.name === "self";
+    if (p.k !== "field" && p.k !== "index") return false;
+    let root: Expr = p;
+    while (root.k === "field" || root.k === "index") root = root.e;
+    if (root.k !== "var" && root.k !== "caret") {
+      fail(
+        p.pos,
+        "a parameter declared `var` is given a variable, `var x`, and not " +
+          "a part of a value that a call makes",
+      );
+    }
+    return true;
+  }
+
+  // `f(var a[i])`, where `a[i]` is not a local `var`: the call is given a
+  // hidden `var` that holds a copy of it, which is written back once the
+  // call returns, `{ let %i = i; var %v = a[%i]; let %r = f(var %v);
+  // a[%i] = %v; %r }`, or with no `%r` if what it returns is dropped.
+  // Each index, and what each reference on the way is, is worked out once,
+  // before the call.
+  function copyArgs(e: Expr & { k: "call" }, drop: boolean) {
+    const pos = e.pos;
+    const stmts: Stmt[] = [];
+    const back: Stmt[] = [];
+    const hide = (init: Expr, mut: boolean, at: Pos): string => {
+      const name = "%v" + copies++;
+      stmts.push({ k: "let", pos: at, name, init, mut });
+      return name;
+    };
+    const args = e.args.map((arg): Expr => {
+      if (arg.k !== "inout" || !copied(arg.e)) return arg;
+      const parts = new Map<Expr, string>();
+      const fix = (p: Expr) => {
+        if (p.k === "field") fix(p.e);
+        else if (p.k === "index") {
+          fix(p.e);
+          parts.set(p, hide(p.i, false, p.i.pos));
+        } else if (p.k === "caret") parts.set(p, hide(p.e, false, p.e.pos));
+      };
+      fix(arg.e);
+      const named = (at: Pos, name: string): Expr => ({
+        k: "var",
+        pos: at,
+        name,
+      });
+      const build = (p: Expr): Expr => {
+        if (p.k === "field") {
+          return {
+            k: "field",
+            pos: p.pos,
+            e: build(p.e),
+            name: p.name,
+            namePos: p.namePos,
+          };
+        }
+        if (p.k === "index") {
+          return {
+            k: "index",
+            pos: p.pos,
+            e: build(p.e),
+            i: named(p.i.pos, parts.get(p)!),
+          };
+        }
+        if (p.k === "caret") {
+          return { k: "caret", pos: p.pos, e: named(p.e.pos, parts.get(p)!) };
+        }
+        return named(p.pos, (p as Expr & { k: "var" }).name);
+      };
+      const v = hide(build(arg.e), true, arg.e.pos);
+      // `self` is changed through, never assigned to.
+      if (!(arg.e.k === "var" && arg.e.name === "self")) {
+        back.push({
+          k: "expr",
+          pos: arg.pos,
+          e: {
+            k: "assign",
+            pos: arg.pos,
+            target: build(arg.e),
+            value: named(arg.e.pos, v),
+          },
+          semi: true,
+        });
+      }
+      return { k: "inout", pos: arg.pos, e: named(arg.e.pos, v) };
+    });
+    const call: Expr = { ...e, args };
+    if (drop) stmts.push({ k: "expr", pos, e: call, semi: true });
+    const r = drop ? "" : hide(call, false, pos);
+    const made: Expr = {
+      k: "block",
+      pos,
+      stmts: [...stmts, ...back],
+      tail: drop ? undefined : { k: "var", pos, name: r },
+    };
+    for (const key of Object.keys(e)) {
+      delete (e as Record<string, unknown>)[key];
+    }
+    Object.assign(e, made);
   }
 
   // `r^`, where `r` is a reference: the one field of its Ref.
@@ -1602,7 +1763,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     };
   }
 
-  function args(pos: Pos, what: string, es: Expr[], want: Type[], skip = 0) {
+  function args(
+    pos: Pos,
+    what: string,
+    es: Expr[],
+    want: Type[],
+    skip = 0,
+    vars?: boolean[],
+  ) {
     if (es.length !== want.length) {
       fail(
         pos,
@@ -1611,6 +1779,25 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       );
     }
     for (let i = 0; i < es.length; i++) {
+      const arg = es[i];
+      const which = "argument " + (i + 1 - skip) + " of " + what;
+      if (vars?.[i] === true || arg.k === "inout") {
+        if (vars?.[i] !== true) {
+          fail(
+            arg.pos,
+            which + " is not declared `var`: give it without `var`",
+          );
+        }
+        if (arg.k !== "inout") {
+          fail(
+            arg.pos,
+            which + " is declared `var`: give it a variable, `var x`",
+          );
+        }
+        inout(arg, want[i], which);
+        improve();
+        continue;
+      }
       expect(
         es[i],
         want[i],
@@ -1708,6 +1895,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       k: "fn",
       params: f.params.map((t) => subst(t, env)),
       ret: subst(f.ret, env),
+      vars: f.vars,
     };
   }
 
@@ -2216,6 +2404,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "optional":
         if (typeWritten(e) === undefined) fail(e.pos, NOT_OPTIONAL);
         return fail(e.pos, NOT_VALUE);
+      case "inout":
+        return fail(
+          e.pos,
+          "`var` is given only to a parameter declared `var`",
+        );
       case "caret": {
         const want = hint === undefined ? undefined : prune(hint);
         const t = prune(
@@ -2454,6 +2647,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return { k: "adt", name: full, args: targs };
       }
       case "call": {
+        if (e.args.some((a) => a.k === "inout" && copied(a.e))) {
+          copyArgs(e, drop);
+          return exprInner(e, hint, drop);
+        }
         let name = global(e.callee);
         if (name === "sequence") {
           // `sequence(first: x, next: f)` and `sequence(state: s, next: f)`
@@ -2699,7 +2896,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             const pos = rest.length > 0 ? rest[0].pos : e.pos;
             e.args.push({ k: "array", pos, elems: rest });
           }
-          args(e.pos, "`" + shown + "`", e.args, params, skip);
+          args(e.pos, "`" + shown + "`", e.args, params, skip, f.vars);
           if (f.changes) {
             // The `set` of a property is called by assigning to it.
             changed(
@@ -2723,7 +2920,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           );
         }
         if (t.k === "fn") {
-          args(e.pos, "this function", e.args, t.params);
+          args(e.pos, "this function", e.args, t.params, 0, t.vars);
           return t.ret;
         }
         if (t.k === "meta") {
@@ -2771,6 +2968,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (p.ann !== undefined) {
             return resolveType(info, mod, sig.tparams, p.ann);
           }
+          // An unwritten parameter is `var` where one is wanted.
+          if (known?.vars?.[i] === true) p.mut = true;
           return known === undefined ? fresh() : known.params[i];
         });
         const ret = e.ret !== undefined
@@ -2778,7 +2977,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           : known === undefined
           ? fresh()
           : known.ret;
-        const made: Type = { k: "fn", params, ret };
+        const made: Type = { k: "fn", params, ret, vars: varsOf(e.params) };
         capturing.push(new Map());
         selves.push(made);
         rets.push(ret);
@@ -2796,6 +2995,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           seen.push(p.name);
           p.local = declare(p.name, params[i], p.pos, p.mut);
+          // A `var` parameter is the caller's variable, in its box.
+          if (p.mut) f.boxed!.add(p.local);
         }
         // A function that returns nothing may end in any expression.
         expr(e.body, ret, prune(ret).k === "unit");
@@ -4101,6 +4302,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     p.local = i === 0 && f.self
       ? declare(p.name, sig.params[i], p.pos, false, p.mut ?? false)
       : declare(p.name, sig.params[i], p.pos, p.mut);
+    // A `var` parameter is the caller's variable, in its box.
+    if (p.mut && !(i === 0 && f.self)) f.boxed!.add(p.local);
   }
   const got = expr(
     f.body,

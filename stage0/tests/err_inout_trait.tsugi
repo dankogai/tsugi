@@ -1,0 +1,9 @@
+trait Bump { let .bump(var n:I64) }
+
+struct One {}
+
+extend One:Bump {
+  let .bump(n:I64) {}
+}
+
+let main() {}

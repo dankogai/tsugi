@@ -66,11 +66,11 @@ let main() {
   say(width(.segment(Point { x: 9, y: 0 }, p)))
 
   // Records are references, and their fields can be assigned to.
-  let c = Counter { count: 0, name: 'clicks', history: [] }
-  let same = c
-  bump(c)
-  bump(c)
-  bump(same)
+  var c = Counter { count: 0, name: 'clicks', history: [] }
+  var same = c
+  bump(var c)
+  bump(var c)
+  bump(var same)
   say(c.name)
   say(same.count)
   say(c.history.count)

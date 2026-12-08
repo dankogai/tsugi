@@ -81,7 +81,7 @@ let typeExpr(t:ast.TypeExpr, depth:I64, label:Bytes) {
         mark ++ names)
       for a in args { typeExpr(a, depth + 1, '') }
     }
-    .fnType(pos, params, ret) => {
+    .fnType(pos, params, ret, _) => {
       line(depth, label ++ 'fn ' ++ at(pos))
       for p in params { typeExpr(p, depth + 1, 'param: ') }
       if let r = ret { typeExpr(r, depth + 1, 'ret: ') }
@@ -227,6 +227,10 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
     }
     .caretExpr(inner, local) => {
       head(e, depth, label, 'caret', note('local', local))
+      expr(inner, d, '')
+    }
+    .inoutExpr(inner, local) => {
+      head(e, depth, label, 'inout', note('local', local))
       expr(inner, d, '')
     }
     .staticExpr(tyName, mod, name, namePos) => {

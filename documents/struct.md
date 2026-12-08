@@ -124,8 +124,8 @@ let move(var p:Point) { p.x = p.x + 1 }
 
 let main() {
   let p = Point(1, 2)
-  let q = p
-  move(q)
+  var q = p
+  move(var q)
   say(p.x)
   say(p === q)
   say(p === Point(2, 2))
@@ -139,9 +139,9 @@ false
 ```
 
 A field is assigned to through a `var`, never a `let`: without `var` in
-`var p:Point`, the assignment in `move` would be an error. `move` may be
-given `q`, a `let`, and what it changes is seen through `p` as well, as
-they are one object. See [`let` and `var`](reference.md#let-and-var).
+`var p:Point`, the assignment in `move` would be an error. `move` is
+given the variable `q`, `var q`, and what it changes is seen through `p`
+as well, as they are one object. See [`let` and `var`](reference.md#let-and-var).
 
 ## Holding its own type
 

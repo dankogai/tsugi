@@ -32,12 +32,13 @@ let twice(f:(I64):I64 = { $0 * 2 }, x:I64 = limit):I64 { f(f(x)) }
 let late(n:I64 = after()):I64 { n }
 let after():I64 { 7 }
 
-// A `var` parameter with a default, and a closure given after the call.
-let countdown(var n:I64 = 3, each:(I64):Unit = { _ in }):I64 {
+// A default, and a closure given after the call.
+let countdown(n:I64 = 3, each:(I64):Unit = { _ in }):I64 {
   var steps = 0
-  while n > 0 {
-    each(n)
-    n -= 1
+  var left = n
+  while left > 0 {
+    each(left)
+    left -= 1
     steps += 1
   }
   steps

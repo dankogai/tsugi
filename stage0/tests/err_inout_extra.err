@@ -1,0 +1,1 @@
+err_inout_extra.tsugi:5:8: error: argument 1 of `show` is not declared `var`: give it without `var`

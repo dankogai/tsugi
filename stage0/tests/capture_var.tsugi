@@ -8,7 +8,10 @@ let counter():():I64 {
 typealias Thunk = ():I64
 
 // A parameter declared `var` too.
-let from(var n:I64):():I64 { { n += 1; n } }
+let from(start:I64):():I64 {
+  var n = start
+  { n += 1; n }
+}
 
 let main() {
   var total = 0

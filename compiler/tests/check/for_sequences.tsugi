@@ -1,4 +1,4 @@
-say([0,1,2,3].reduce(0){ var a,v in a += v; a })
+say([0,1,2,3].reduce(0){ a,v in a + v })
 let m = ['a': 1, 'b': 2]
 for e in m { say(e.key ++ '=' ++ e.value.text()) }
 for (k, v) in m { say(k ++ ':' ++ v.text()) }

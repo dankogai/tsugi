@@ -33,7 +33,9 @@ let main() {
   say(n)
   bump(n^)
   say(n)
-  say(counted(9))
+  var nine = 9
+  say(counted(var nine))
+  say(nine)
 
   // A new `var` for anything else; `Type^(...)` makes one of a new value.
   let p = Point^(1, 2)

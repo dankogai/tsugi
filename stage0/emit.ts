@@ -54,7 +54,8 @@ type Work = {
   // The top-level instance this code belongs to; prefixes lambda names.
   root: string;
   env: Env;
-  params: { local: string; ty: Type }[];
+  // `inout` marks a parameter declared `var`, which comes in as its box.
+  params: { local: string; ty: Type; inout?: boolean }[];
   ret: Type;
   body: Expr;
   closure?: Closure;
@@ -109,6 +110,14 @@ function wrapped(t: Type, code: string): string {
   return "(i64.shr_s (i64.shl " + code + by + by;
 }
 
+// What a function of type `t` is passed: a parameter declared `var` as a
+// reference to the variable, which is the box that keeps it.
+function passed(t: Type & { k: "fn" }): Type[] {
+  return t.params.map((p, n) =>
+    t.vars?.[n] ? { k: "adt", name: "core.Ref", args: [p] } : p
+  );
+}
+
 // The name of a concrete type, usable inside a WAT identifier.
 function mangle(t: Type): string {
   switch (t.k) {
@@ -132,7 +141,7 @@ function mangle(t: Type): string {
     case "adt":
       return t.name + mangleArgs(t.args);
     case "fn":
-      return "fn<" + t.params.map(mangle).join("|") + ":" + mangle(t.ret) +
+      return "fn<" + passed(t).map(mangle).join("|") + ":" + mangle(t.ret) +
         ">";
     default:
       throw new Error("type is not concrete: " + t.k);
@@ -266,6 +275,7 @@ export function emit(program: Program, info: Info): string {
         params: decl.params.map((p, i) => ({
           local: p.local!,
           ty: subst(sig.params[i], env),
+          inout: sig.vars?.[i],
         })),
         ret: subst(sig.ret, env),
         body: decl.body,
@@ -282,14 +292,16 @@ export function emit(program: Program, info: Info): string {
     const env = bind(sig.tparams, targs);
     const params = sig.params.map((t) => subst(t, env));
     const ret = subst(sig.ret, env);
-    const fnType = heapType({ k: "fn", params, ret });
+    const ty: Type & { k: "fn" } = { k: "fn", params, ret, vars: sig.vars };
+    const fnType = heapType(ty);
     const wrapper = target + "%clo";
     if (!wrappers.has(wrapper)) {
       let header = "(func " + wrapper + " (type " + fnType + ".code)" +
         " (param $%clo (ref " + fnType + "))";
       let call = "(call " + target;
+      const given = passed(ty);
       for (let i = 0; i < params.length; i++) {
-        header += " (param $%" + i + " " + valType(params[i]) + ")";
+        header += " (param $%" + i + " " + valType(given[i]) + ")";
         call += " (local.get $%" + i + ")";
       }
       wrappers.set(
@@ -735,6 +747,13 @@ export function emit(program: Program, info: Info): string {
         case "type":
         case "optional":
           throw new Error("the checker replaces a type");
+        case "inout":
+          // A local `var` is given as its box; `r^` as `r`.
+          if (e.local !== undefined) {
+            return "(ref.as_non_null (local.get $" + e.local + "))";
+          }
+          if (e.e.k !== "field") throw new Error("bad `var` argument");
+          return expr(e.e.e);
         case "caret":
           // A `var` kept in a box is shared by a reference to it, which is
           // the box itself.
@@ -875,6 +894,7 @@ export function emit(program: Program, info: Info): string {
             params: e.params.map((p, i) => ({
               local: p.local!,
               ty: ty.params[i],
+              inout: ty.vars?.[i],
             })),
             ret: ty.ret,
             body: e.body,
@@ -1296,7 +1316,10 @@ export function emit(program: Program, info: Info): string {
       prologue.push("(local.set $" + c.self + " (local.get $%clo))");
     }
     for (const p of w.params) {
-      if (w.boxed.has(p.local)) {
+      if (p.inout) {
+        // The caller's variable, in its box.
+        header += " (param $" + p.local + " (ref " + boxType(p.ty) + "))";
+      } else if (w.boxed.has(p.local)) {
         // The argument comes in as itself, and goes into a box.
         header += " (param $" + p.local + "%arg " + valType(p.ty) + ")";
         prologue.push(
@@ -1377,7 +1400,7 @@ export function emit(program: Program, info: Info): string {
           ".data))) (field (mut i32))))",
       );
     } else if (t.k === "fn") {
-      const params = t.params.map((p) => " (param " + valType(p) + ")").join(
+      const params = passed(t).map((p) => " (param " + valType(p) + ")").join(
         "",
       );
       types.push(

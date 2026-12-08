@@ -123,10 +123,10 @@ let main() {
   say(skipOddUntil(10))
   say(nested())
 
-  let xs = [1, 2, 3]
+  var xs = [1, 2, 3]
   let same = xs
   let copy = xs ++ []
-  fill(xs, 9)
+  fill(var xs, 9)
   say(same[0] + same[2])
   say(copy[0] + copy[2])
 

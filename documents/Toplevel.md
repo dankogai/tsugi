@@ -241,11 +241,10 @@ let main() {
 3210
 ```
 
-`sequence(state: s, next: f)` asks `f` for each element, handing it `s`
-every time. `f` keeps what it must remember in `s`, so `s` has to be
-something that can be changed in place: an array, a map, a struct. tsugi
-has no `inout`, and a number passed as `state` would be the same number
-at every call.
+`sequence(state: s, next: f)` asks `f` for each element, handing it a
+`var` that starts as `s` and is the same at every call. `f` keeps what
+it must remember there: its parameter is declared `var`, so a number
+does as well as an array or a struct.
 
 ```tsugi
 struct Countdown { .left:I64 }

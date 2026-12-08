@@ -38,8 +38,8 @@ let usage() {
 }
 
 let build(file:Bytes, target:Bytes) {
-  let program = compile.load(file)
-  let wat = emit.emit(program, check.check(program))
+  var program = compile.load(file)
+  let wat = emit.emit(program, check.check(var program))
   if let .err(why) = writeFile(target, assemble.assemble(wat)) {
     warn(target ++ ': cannot write: ' ++ why.text())
     exit(1)
@@ -64,15 +64,15 @@ let main() {
     return
   }
   if argv[0] == 'check' {
-    let program = compile.load(file)
-    let info = check.check(program)
+    var program = compile.load(file)
+    let info = check.check(var program)
     dump.program(program)
     dump.info(info)
     return
   }
   if argv[0] == 'wat' {
-    let program = compile.load(file)
-    say(emit.emit(program, check.check(program)))
+    var program = compile.load(file)
+    say(emit.emit(program, check.check(var program)))
     return
   }
   if argv[0] != 'tokens' && argv[0] != 'tree' { usage() }

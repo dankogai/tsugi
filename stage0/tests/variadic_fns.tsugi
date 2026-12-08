@@ -41,7 +41,7 @@ let main() {
   s.put()
   say(s.items)
   var t = Tally()
-  feed(t)
+  feed(var t)
   t.take(4)
   say(t.n)
   // As a value, it is a function of an array.

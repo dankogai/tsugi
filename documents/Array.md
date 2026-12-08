@@ -100,8 +100,8 @@ let fill(var xs:[I64]) { xs.push(99) }
 
 let main() {
   let a = [1, 2]
-  let b = a
-  fill(b)
+  var b = a
+  fill(var b)
   say(a)
   say(a === b)
   say(a == [1, 2, 99])

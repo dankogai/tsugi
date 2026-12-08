@@ -52,7 +52,8 @@ export type Type =
   // with them. They are no part of the type: two tuples are one type
   // whatever the names.
   | { k: "adt"; name: string; args: Type[]; labels?: string[] }
-  | { k: "fn"; params: Type[]; ret: Type }
+  // `vars`, when present, marks the parameters declared `var`.
+  | { k: "fn"; params: Type[]; ret: Type; vars?: boolean[] }
   | { k: "param"; name: string }
   | { k: "meta"; id: number; sol?: Type; div?: boolean };
 
@@ -117,9 +118,29 @@ export function subst(t: Type, env: Map<string, Type>): Type {
       k: "fn",
       params: t.params.map((p) => subst(p, env)),
       ret: subst(t.ret, env),
+      vars: t.vars,
     };
   }
   return t;
+}
+
+// The parameters of `params` declared `var`, as a function type marks
+// them: absent if none is. `self` is not one of them.
+export function varsOf(
+  params: { mut?: boolean }[],
+  self?: boolean,
+): boolean[] | undefined {
+  const vars = params.map((p, n) => p.mut === true && !(self && n === 0));
+  return vars.includes(true) ? vars : undefined;
+}
+
+// Whether two function types mark the same parameters `var`.
+export function sameVars(
+  a: boolean[] | undefined,
+  b: boolean[] | undefined,
+): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return a.length === b.length && a.every((v, n) => v === b[n]);
 }
 
 export function bind(params: string[], args: Type[]): Map<string, Type> {
@@ -183,7 +204,10 @@ export function showType(t: Type): string {
       return name + "<" + t.args.map(showType).join(", ") + ">";
     }
     case "fn":
-      return "(" + t.params.map(showType).join(", ") + "):" + showType(t.ret);
+      return "(" +
+        t.params.map((p, n) => (t.vars?.[n] ? "var " : "") + showType(p))
+          .join(", ") +
+        "):" + showType(t.ret);
     case "param":
       return t.name;
     case "meta":
@@ -205,7 +229,13 @@ export type TypeExpr =
     // The names of a tuple's members: `(x: I64, y: I64)`.
     labels?: string[];
   }
-  | { k: "fn"; pos: Pos; params: TypeExpr[]; ret?: TypeExpr };
+  | {
+    k: "fn";
+    pos: Pos;
+    params: TypeExpr[];
+    ret?: TypeExpr;
+    vars?: boolean[];
+  };
 
 // Fields marked "set by the checker" are absent after parsing.
 export type Pattern =
@@ -270,6 +300,10 @@ export type Expr =
     // reference to it. The checker makes the first a `field`, `deref`, and
     // sets `local` on the second when `e` is a `var` it shares.
     | { k: "caret"; e: Expr; local?: string }
+    // `var e`, given to a parameter declared `var`: the variable `e`
+    // itself, which the call may change. `local` is set by the checker when
+    // `e` is a local `var`; otherwise it is `r^`.
+    | { k: "inout"; e: Expr; local?: string }
     // `Type.name`, made by the checker: the name of the type `of`, which
     // inside a generic function may be one of its type parameters.
     | { k: "typename"; of: Type }

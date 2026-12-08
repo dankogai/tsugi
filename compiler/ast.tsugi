@@ -91,7 +91,8 @@ recursive union Type {
   // with them. They are no part of the type: two tuples are one type
   // whatever the names.
   .adtTy(name:Bytes, args:[Type], labels:[Bytes] = []),
-  .fnTy(params:[Type], ret:Type),
+  // `vars` marks the parameters declared `var`; it is empty if none is.
+  .fnTy(params:[Type], ret:Type, vars:[Bool] = []),
   .paramTy(name:Bytes),
   .metaTy(Meta),
 }
@@ -156,11 +157,33 @@ let subst(t:Type, env:[Bytes:Type]):Type {
     .adtTy(name, args, labels) => {
       .adtTy(name: name, args: substAll(args, env), labels: labels)
     }
-    .fnTy(params, ret) => {
-      .fnTy(params: substAll(params, env), ret: subst(ret, env))
+    .fnTy(params, ret, vars) => {
+      .fnTy(params: substAll(params, env), ret: subst(ret, env), vars: vars)
     }
     other => other,
   }
+}
+
+// The parameters of `params` declared `var`, as a function type marks
+// them: empty if none is. `self` is not one of them.
+let varsOf(params:[Param], takesSelf:Bool):[Bool] {
+  var vars:[Bool] = []
+  var any = false
+  for i in 0 ..< params.count {
+    let v = params[i].mut && !(takesSelf && i == 0)
+    if v { any = true }
+    vars.push(v)
+  }
+  if any { vars } else { [] }
+}
+
+// Whether two function types mark the same parameters `var`.
+let sameVars(a:[Bool], b:[Bool]):Bool {
+  if a.count != b.count { return false }
+  for i in 0 ..< a.count {
+    if a[i] != b[i] { return false }
+  }
+  true
 }
 
 let substAll(ts:[Type], env:[Bytes:Type]):[Type] {
@@ -263,7 +286,14 @@ let showType(t:Type):Bytes {
       let bare = bareName(name)
       if args.count == 0 { bare } else { bare ++ '<' ++ showTypes(args) ++ '>' }
     }
-    .fnTy(params, ret) => '(' ++ showTypes(params) ++ '):' ++ showType(ret),
+    .fnTy(params, ret, vars) => {
+      var shown:[Bytes] = []
+      for i in 0 ..< params.count {
+        let word = if vars.count > 0 && vars[i] { 'var ' } else { '' }
+        shown.push(word ++ showType(params[i]))
+      }
+      '(' ++ shown.joined(separator: ', ') ++ '):' ++ showType(ret)
+    }
     .paramTy(name) => name,
     .metaTy(_) => '_',
   }
@@ -306,7 +336,7 @@ recursive union TypeExpr {
     // The names of a tuple's members: `(x: I64, y: I64)`.
     labels:[Bytes] = [],
   ),
-  .fnType(pos:Pos, params:[TypeExpr], ret:TypeExpr?),
+  .fnType(pos:Pos, params:[TypeExpr], ret:TypeExpr?, vars:[Bool] = []),
 }
 
 struct Pattern { .pos:Pos, .node:PatternNode }
@@ -388,6 +418,10 @@ recursive union Node {
   // reference to it. The checker makes the first a `.fieldExpr`, `deref`,
   // and sets `local` on the second when `e` is a `var` it shares.
   .caretExpr(e:Expr, local:Bytes? = nil),
+  // `var e`, given to a parameter declared `var`: the variable `e` itself,
+  // which the call may change. The checker sets `local` when `e` is a
+  // local `var`; otherwise it is `r^`.
+  .inoutExpr(e:Expr, local:Bytes? = nil),
   // `Type.name`, made by the checker: the name of the type `of`, which
   // inside a generic function may be one of its type parameters.
   .typeNameExpr(of:Type),
@@ -679,7 +713,7 @@ let mentions(t:TypeExpr, name:Bytes):Bool {
       }
       false
     }
-    .fnType(_, params, ret) => {
+    .fnType(_, params, ret, _) => {
       for p in params {
         if mentions(p, name) { return true }
       }

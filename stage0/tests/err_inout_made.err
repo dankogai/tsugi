@@ -1,0 +1,1 @@
+err_inout_made.tsugi:7:11: error: a parameter declared `var` is given a variable, `var x`, and not a part of a value that a call makes

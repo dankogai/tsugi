@@ -1,0 +1,3 @@
+let inc(var ns:I64...) {}
+
+let main() {}

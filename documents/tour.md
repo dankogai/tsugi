@@ -136,25 +136,32 @@ list; leave it off for a function that returns nothing. The value of a
 function is the value of its body's last expression, or whatever a `return`
 hands back earlier. A function that returns nothing throws that value away.
 
-A parameter is a `let`: the body cannot assign to it. Declared with `var`
-it can, and the caller's value stays as it was:
+A parameter is a `let`: the body cannot assign to it, and works on a
+`var` of its own. One declared `var` is the caller's variable instead,
+which the call gives as `var x`, and the caller sees what is done to it:
 
 ```tsugi
-let gcd(var a:I64, var b:I64):I64 {
-  while b != 0 { (a, b) = (b, a % b) }
-  a
+let gcd(a:I64, b:I64):I64 {
+  var x = a
+  var y = b
+  while y != 0 { (x, y) = (y, x % y) }
+  x
 }
 
+let swap(var a:I64, var b:I64) { (a, b) = (b, a) }
+
 let main() {
-  let x = 48
-  say(gcd(x, 18))
-  say(x)
+  var x = 48
+  var y = 18
+  say(gcd(x, y))
+  swap(var x, var y)
+  say([x, y])
 }
 ```
 
 ```text
 6
-48
+[18, 48]
 ```
 
 A function is a value like any other, which is why `let` declares it. The

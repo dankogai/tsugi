@@ -86,6 +86,10 @@ extend Frame {
     }
   }
 
+  // Gives the parameter `name`, declared `var`, the caller's variable: the
+  // box that the reference `r` it is given refers to.
+  var .share(name:Bytes, r:Value) { .set(name, .array(fieldsOf(r))) }
+
   // What the local `name` holds: its value, or its box.
   let .held(name:Bytes):Value {
     if let v = .get(name) { return v }
@@ -149,10 +153,11 @@ let substWith(t:ast.Type, names:[Bytes], args:[ast.Type]):ast.Type {
     .adtTy(name, given, labels) => {
       .adtTy(name: name, args: substAllWith(given, names, args), labels: labels)
     }
-    .fnTy(params, ret) => {
+    .fnTy(params, ret, vars) => {
       .fnTy(
         params: substAllWith(params, names, args),
         ret: substWith(ret, names, args),
+        vars: vars,
       )
     }
     other => other,
@@ -618,7 +623,7 @@ extend Machine {
     match t {
       .work(e, f) => .start(e, f),
       .rest(s) => .resume(s.e, s.f, s.at, .some(t)),
-      .loop(l) => .looped(l, t),
+      .loop(var l) => .looped(var l, t),
       .done(_, _) => { .calls -= 1 }
       .made(name) => {
         .making.pop()
@@ -677,10 +682,12 @@ extend Machine {
 
   // The function that the call `e` names, `name`: looked up once, and then
   // kept by its place among those the machine has looked up.
-  var .calleeOf(var e:ast.Expr, name:Bytes):Callee {
+  var .calleeOf(e:ast.Expr, name:Bytes):Callee {
     if e.place >= 0 { return .calleeAt[e.place] }
     let c = .callees[name] ?? .callee(name)
-    e.place = .calleeAt.count
+    // Kept in the expression, which `kept` shares.
+    var kept = e
+    kept.place = .calleeAt.count
     .calleeAt.push(c)
     c
   }
@@ -691,7 +698,9 @@ extend Machine {
     if let method = c.sig.method {
       let mine = targs[0]
       let head = ast.typeHead(mine) ?? bad('a type with a head')
-      let impl = .implOf(c, method, head)
+      // The cache of extensions found is the callee's, which `c` shares.
+      var shared = c
+      let impl = .implOf(var shared, method, head)
       let given:[ast.Type] = match mine {
         .adtTy(_, args, _) => args,
         .arrayTy(elem) => [elem],
@@ -717,7 +726,11 @@ extend Machine {
       Frame { names: c.sig.tparams, args: targs, boxed: decl.boxed }
     }
     for i in 0 ..< decl.params.count {
-      frame.bind(decl.params[i].local, args[i])
+      if i < c.sig.vars.count && c.sig.vars[i] {
+        frame.share(decl.params[i].local, args[i])
+      } else {
+        frame.bind(decl.params[i].local, args[i])
+      }
     }
     .enter()
     .todo.push(Task.work(decl.body, frame))
@@ -754,7 +767,7 @@ extend Machine {
     if !ofTrait {
       let decl = .decls[name] ?? bad('the body of ' ++ name)
       if let w = .evaluator { c.evaluates = decl === w }
-      if !c.evaluates { check.checkLater(.info, name) }
+      if !c.evaluates { check.checkLater(var .info, name) }
       c.decl = .some(decl)
     }
     .callees[name] = c
@@ -766,7 +779,9 @@ extend Machine {
   // key of the type `targs[0]` itself, and says whether it did.
   var .carryOut(what:I64, targs:[ast.Type], args:[Value]):Bool {
     let h = hashOf(args[1], targs[0]) ?? return false
-    var m = fieldsOf(args[0])
+    // `mapPlace` is given its map as `var m`: a reference to it.
+    let map = if what == placeEntry { fieldsOf(args[0])[0] } else { args[0] }
+    var m = fieldsOf(map)
     var slots = arrayOf(m[slotsField])
     let n = slots.count
     var s = slotOf(h, n)
@@ -843,7 +858,14 @@ extend Machine {
       boxed: f.boxed,
     }
     if f.named.count > 0 { frame.bind(f.named, callee) }
-    for i in 0 ..< f.params.count { frame.bind(f.params[i].local, args[i]) }
+    for i in 0 ..< f.params.count {
+      let p = f.params[i]
+      if p.mut {
+        frame.share(p.local, args[i])
+      } else {
+        frame.bind(p.local, args[i])
+      }
+    }
     .enter()
     .todo.push(Task.work(f.body ?? bad('a body'), frame))
   }
@@ -865,9 +887,11 @@ extend Machine {
   // Where the field `name` of the struct `adt` is.
   // Where the field `name` of the struct `adt` is, which `e` reads: the
   // checker has made it the same struct every time.
-  var .field(var e:ast.Expr, adt:Bytes, name:Bytes):I64 {
-    if e.place < 0 { e.place = .place(adt, name) }
-    e.place
+  var .field(e:ast.Expr, adt:Bytes, name:Bytes):I64 {
+    // Kept in the expression, which `kept` shares.
+    var kept = e
+    if kept.place < 0 { kept.place = .place(adt, name) }
+    kept.place
   }
 
   var .place(adt:Bytes, name:Bytes):I64 {
@@ -940,6 +964,14 @@ extend Machine {
         let v = .quick(inner, f) ?? return nil
         .some(.unary(e, f, op, v))
       }
+      // A local `var` is given as its box; `r^` as `r`.
+      .inoutExpr(e: inner, local: local) => {
+        if let l = local { return .some(refTo(f.held(l))) }
+        match inner.node {
+          .fieldExpr(e: r) => .quick(r, f),
+          _ => nil,
+        }
+      }
       .caretExpr(e: inner, local: local) => {
         if let l = local { return .some(refTo(f.held(l))) }
         let v = .quick(inner, f) ?? return nil
@@ -1005,19 +1037,25 @@ extend Machine {
       .indexExpr(inner, i) => .parts(e, f, [inner, i]),
       .unaryExpr(_, inner) => .after(e, f, inner, 1, nil),
       .caretExpr(e: inner) => .after(e, f, inner, 1, nil),
+      .inoutExpr(e: inner) => {
+        match inner.node {
+          .fieldExpr(e: r) => .after(e, f, r, 1, nil),
+          _ => wrong('a `var` argument'),
+        }
+      }
       .binaryExpr(_, left, _) => .after(e, f, left, 1, nil),
       .ifExpr(cond, _, _) => .after(e, f, cond, 1, nil),
       .matchExpr(scrut, _, _) => .after(e, f, scrut, 1, nil),
       .blockExpr(stmts, tail) => .block(e, f, stmts, tail, 0, nil),
       .whileExpr(cond, body, label) => {
-        let l = Loop {
+        var l = Loop {
           f: f,
           cond: cond,
           body: body,
           label: label,
           height: .vals.count,
         }
-        .test(l, Task.loop(l))
+        .test(var l, Task.loop(l))
       }
       .breakExpr(label) => .unwind(breaking, label, .unit),
       .continueExpr(label) => .unwind(continuing, label, .unit),
@@ -1102,6 +1140,7 @@ extend Machine {
         .index(f, inner, given[0], given[1])
       }
       .unaryExpr(op, _) => .give(.unary(e, f, op, .vals.pop())),
+      .inoutExpr => .give(.vals.pop()),
       .caretExpr(local: local) => {
         let v = .vals.pop()
         if let l = local { .give(refTo(f.held(l))) } else {
@@ -1150,7 +1189,7 @@ extend Machine {
   var .looped(var l:Loop, t:Task) {
     if !l.testing {
       .cut(l.height)
-      .test(l, t)
+      .test(var l, t)
     } else if boolOf(.vals.pop()) {
       l.testing = false
       .todo.push(t)
@@ -1178,10 +1217,10 @@ extend Machine {
       match t {
         // A loop whose condition is being worked out is not the one that a
         // `break` in it leaves.
-        .loop(l) => {
+        .loop(var l) => {
           if how != returning && !l.testing && .fits(l.label, label) {
             .cut(l.height)
-            if how == breaking { .give(nothing) } else { .test(l, t) }
+            if how == breaking { .give(nothing) } else { .test(var l, t) }
             return
           }
         }
@@ -1202,12 +1241,14 @@ extend Machine {
   // rather than by way of its task.
   var .block(
     e:ast.Expr,
-    var f:Frame,
+    frame:Frame,
     stmts:[ast.Stmt],
     tail:ast.Expr?,
     at:I64,
     again:Task?,
   ) {
+    // The frame is shared: what is bound through `f` stays in it.
+    var f = frame
     var i = at
     var reuse = again
     // Whether `reuse` holds a task, which every statement after the first
@@ -1654,7 +1695,9 @@ extend Machine {
     }
   }
 
-  var .assigned(var f:Frame, target:ast.Expr) {
+  var .assigned(frame:Frame, target:ast.Expr) {
+    // The frame is shared: what is bound through `f` stays in it.
+    var f = frame
     match target.node {
       .indexExpr(inner, _) => {
         let given = .take(3)
@@ -1708,7 +1751,9 @@ extend Machine {
 
   // Whether `v`, of type `t`, fits the pattern `p`, whose names are then
   // bound in `f`.
-  let .matches(p:ast.Pattern, v:Value, t:ast.Type, var f:Frame):Bool {
+  let .matches(p:ast.Pattern, v:Value, t:ast.Type, frame:Frame):Bool {
+    // The frame is shared: what is bound through `f` stays in it.
+    var f = frame
     match p.node {
       .wildPat => true,
       .bindPat(_, local, _) => {
@@ -1789,12 +1834,12 @@ extend Machine {
 let imported(r:Result<Value, String>):Value {
   match r {
     .ok(v) => {
-      let out:[Value] = []
+      var out:[Value] = []
       var todo:[Inward] = []
-      inward(out, v, todo)
+      inward(var out, v, var todo)
       while todo.count > 0 {
         var x = todo.pop()
-        x.into[x.at] = valueOf(x.v, todo)
+        x.into[x.at] = valueOf(x.v, var todo)
       }
       .choice('core.Result', 'core.Result.ok', out)
     }
@@ -1816,7 +1861,7 @@ let stringValue(b:Bytes):Value { .record('core.String', [.bytes(b)]) }
 
 // The program's own `Value` for `v`: the choice of the same name, whose
 // fields hold what `v` does as the program holds it.
-let valueOf(v:Value, todo:[Inward]):Value {
+let valueOf(v:Value, var todo:[Inward]):Value {
   var fields:[Value] = []
   let name = match v {
     .int(_) => 'int',
@@ -1835,8 +1880,8 @@ let valueOf(v:Value, todo:[Inward]):Value {
   }
   // Each list inside is filled in later.
   let list = { (xs:[Value]) in
-    let out:[Value] = []
-    for x in xs { inward(out, x, todo) }
+    var out:[Value] = []
+    for x in xs { inward(var out, x, var todo) }
     fields.push(.array(out))
   }
   match v {

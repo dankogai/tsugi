@@ -1,0 +1,1 @@
+err_inout_value.tsugi:4:11: error: argument 1 of `inc` is given a local `var`, `var x`, or what a reference refers to, `var r^`

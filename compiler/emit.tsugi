@@ -53,6 +53,8 @@ struct Work {
   .root:Bytes,
   .env:[Bytes: ast.Type],
   .params:[ast.Capture],
+  // Which parameters are declared `var`: they come in as their boxes.
+  .inout:[Bool] = [],
   .ret:ast.Type,
   .body:ast.Expr,
   .closure:Closure? = nil,
@@ -90,7 +92,7 @@ let depth(t:ast.Type):I64 {
     .adtTy(_, args, _) => {
       for a in args { d = larger(d, depth(a)) }
     }
-    .fnTy(params, ret) => {
+    .fnTy(params, ret, _) => {
       for p in params { d = larger(d, depth(p)) }
       d = larger(d, depth(ret))
     }
@@ -166,8 +168,9 @@ let mangle(t:ast.Type):Bytes {
     .arrayTy(elem) => 'Array<' ++ mangle(elem) ++ '>',
     .unitTy => 'Unit',
     .adtTy(name, args, _) => name ++ mangleArgs(args),
-    .fnTy(params, ret) => {
-      let shown = mangleAll(params).joined(separator: '|')
+    .fnTy => {
+      let shown = mangleAll(passed(t)).joined(separator: '|')
+      let ret = retOf(t)
       'fn<' ++ shown ++ ':' ++ mangle(ret) ++ '>'
     }
     _ => bug('type is not concrete: ' ++ ast.kind(t)),
@@ -280,14 +283,43 @@ let elemOf(t:ast.Type):ast.Type {
 
 let paramsOf(t:ast.Type):[ast.Type] {
   match t {
-    .fnTy(params, _) => params,
+    .fnTy(params, _, _) => params,
     _ => bug('not a function'),
   }
 }
 
+// What a function of type `t` is passed: a parameter declared `var` as a
+// reference to the variable, which is the box that keeps it.
+let passed(t:ast.Type):[ast.Type] {
+  match t {
+    .fnTy(params, _, vars) => {
+      var out:[ast.Type] = []
+      for i in 0 ..< params.count {
+        if i < vars.count && vars[i] {
+          out.push(.adtTy(name: 'core.Ref', args: [params[i]]))
+        } else {
+          out.push(params[i])
+        }
+      }
+      out
+    }
+    _ => bug('not a function'),
+  }
+}
+
+let varsOf(t:ast.Type):[Bool] {
+  match t {
+    .fnTy(_, _, vars) => vars,
+    _ => bug('not a function'),
+  }
+}
+
+// Whether parameter `i` is declared `var`.
+let isVar(vars:[Bool], i:I64):Bool { i < vars.count && vars[i] }
+
 let retOf(t:ast.Type):ast.Type {
   match t {
-    .fnTy(_, ret) => ret,
+    .fnTy(_, ret, _) => ret,
     _ => bug('not a function'),
   }
 }
@@ -480,17 +512,20 @@ extend Emitter {
       let decl = ast.sure(.decls[name])
       let env = ast.bind(sig.tparams, targs)
       var params:[ast.Capture] = []
+      var inout:[Bool] = []
       for i in 0 ..< decl.params.count {
         params.push(ast.Capture {
           local: decl.params[i].local,
           ty: ast.subst(sig.params[i], env),
         })
+        inout.push(isVar(sig.vars, i))
       }
       .work.push(Work {
         name: wasmName,
         root: wasmName,
         env: env,
         params: params,
+        inout: inout,
         ret: ast.subst(sig.ret, env),
         body: decl.body,
         boxed: decl.boxed,
@@ -506,14 +541,16 @@ extend Emitter {
     let env = ast.bind(sig.tparams, targs)
     let params = ast.substAll(sig.params, env)
     let ret = ast.subst(sig.ret, env)
-    let fnType = .heapType(.fnTy(params: params, ret: ret))
+    let ty = ast.Type.fnTy(params: params, ret: ret, vars: sig.vars)
+    let fnType = .heapType(ty)
     let wrapper = target ++ '%clo'
     if !.wrappers.has(wrapper) {
       var header = '(func ' ++ wrapper ++ ' (type ' ++ fnType ++ '.code)' ++
         ' (param $%clo (ref ' ++ fnType ++ '))'
       var call = '(call ' ++ target
+      let given = passed(ty)
       for i in 0 ..< params.count {
-        header ++= ' (param $%' ++ i.text() ++ ' ' ++ .valType(params[i]) ++
+        header ++= ' (param $%' ++ i.text() ++ ' ' ++ .valType(given[i]) ++
           ')'
         call ++= ' (local.get $%' ++ i.text() ++ ')'
       }
@@ -988,6 +1025,14 @@ extend Code {
       .tryExpr => bug('the checker replaces `try`'),
       .writtenType => bug('the checker replaces a type'),
       .optionalExpr => bug('the checker replaces a type'),
+      .inoutExpr(e: inner, local: local) => {
+        // A local `var` is given as its box; `r^` as `r`.
+        if let l = local { return '(ref.as_non_null (local.get $' ++ l ++ '))' }
+        match inner.node {
+          .fieldExpr(e: r) => .expr(r),
+          _ => bug('bad `var` argument'),
+        }
+      }
       .caretExpr(e: inner, local: local) => {
         // A `var` kept in a box is shared by a reference to it, which is
         // the box itself.
@@ -1270,15 +1315,19 @@ extend Code {
     }
     .em.funcRefs.push(name)
     let types = paramsOf(ty)
+    let vars = varsOf(ty)
     var taken:[ast.Capture] = []
+    var inout:[Bool] = []
     for i in 0 ..< params.count {
       taken.push(ast.Capture { local: params[i].local, ty: types[i] })
+      inout.push(isVar(vars, i))
     }
     .em.work.push(Work {
       name: name,
       root: .w.root,
       env: .w.env,
       params: taken,
+      inout: inout,
       ret: retOf(ty),
       body: body,
       closure: .some(Closure {
@@ -1678,8 +1727,13 @@ extend Code {
         prologue.push('(local.set $' ++ c.named ++ ' (local.get $%clo))')
       }
     }
-    for p in .w.params {
-      if .w.boxed.has(p.local) {
+    for i in 0 ..< .w.params.count {
+      let p = .w.params[i]
+      if isVar(.w.inout, i) {
+        // The caller's variable, in its box.
+        header ++= ' (param $' ++ p.local ++ ' (ref ' ++ .em.boxType(p.ty) ++
+          '))'
+      } else if .w.boxed.has(p.local) {
         // The argument comes in as itself, and goes into a box.
         header ++= ' (param $' ++ p.local ++ '%arg ' ++ .em.valType(p.ty) ++
           ')'
@@ -1792,7 +1846,7 @@ let emit(program:ast.Program, info:check.Info):Bytes {
         '.data))) (field (mut i32))))')
     } else if k == 'fn' {
       var params = ''
-      for p in paramsOf(t) { params ++= ' (param ' ++ em.valType(p) ++ ')' }
+      for p in passed(t) { params ++= ' (param ' ++ em.valType(p) ++ ')' }
       types.push('(type ' ++ name ++ '.code (func (param (ref ' ++ name ++
         '))' ++ params ++ em.result(retOf(t)) ++ '))')
       parents.push('(type ' ++ name ++ ' (sub (struct (field (ref ' ++ name ++

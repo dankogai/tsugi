@@ -1,0 +1,6 @@
+let inc(var n:I64) { n += 1 }
+
+let main() {
+  var a = 1
+  inc(a)
+}

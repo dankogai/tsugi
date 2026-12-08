@@ -1,0 +1,9 @@
+let twice(f:(var I64):Unit, var x:I64) {
+  f(var x)
+  f(var x)
+}
+
+let main() {
+  var n = 1
+  twice({ (k:I64) in say(k) }, var n)
+}

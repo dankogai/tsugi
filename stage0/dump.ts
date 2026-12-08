@@ -212,6 +212,7 @@ export function dump(program: Program): string {
         );
         return expr(e.e, d, "");
       case "caret":
+      case "inout":
         head(note("local", e.local));
         return expr(e.e, d, "");
       case "static":

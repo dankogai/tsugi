@@ -1,0 +1,1 @@
+err_inout_outside.tsugi:2:9: error: only a parameter of a function type is declared `var`

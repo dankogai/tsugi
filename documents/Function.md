@@ -360,47 +360,55 @@ note: starting
 
 ## `var` parameters
 
-A parameter cannot be assigned to: it is a `let`, and may say so. One
-declared with `var` can be, and the body uses it as a variable of its
-own.
+A parameter is a `let` unless it is declared `var`. One declared `var` is
+the caller's variable: the call is given it as `var x`, and what the
+function does to it, the caller sees.
 
 ```tsugi
-let plusequal(var n:Int64, m:Int64):() { n += m; say(n) }
-
-let gcd(var a:I64, var b:I64):I64 {
-  while b != 0 { (a, b) = (b, a % b) }
-  a
-}
+let plusequal(var n:Int64, m:Int64) { n += m }
+let swap(var a:I64, var b:I64) { (a, b) = (b, a) }
 
 let main() {
-  let x = 1
-  plusequal(x, 2)
+  var x = 1
+  plusequal(var x, 2)
   say(x)
-  say(gcd(48, 18))
-  let down = { (var n:I64):I64 in while n > 10 { n -= 10 }; n }
-  say(down(47))
+  var y = 10
+  swap(var x, var y)
+  say([x, y])
+  var xs = [1, 2, 3]
+  swap(var xs[0], var xs[2])
+  say(xs)
 }
 ```
 
 ```text
 3
-1
-6
-7
+[10, 3]
+[3, 2, 1]
 ```
 
-- The caller sees nothing of it: `x` is still 1. Only the name inside
-  the function is given a new value. An array, a struct or `Bytes` is
-  still the same one the caller has, so `xs.push(1)`, which needs the
-  `var`, shows there, and `xs = []` does not.
+- `var` is written at the call as well as in the declaration, so that
+  what a call may change can be seen where it is made. Leaving it out,
+  or writing it for a parameter that is not declared `var`, is an error.
+- What is given is a variable: a local `var`, `var x`; what a
+  [reference](Ref.md) refers to, `var r^`; or an element or a field of a
+  variable, `var xs[i]` or `var p.x`, including a top-level `var`. A
+  `let` is not given, nor a literal or what a call returns.
+- An element, a field or a top-level `var` is worked on as a copy, which
+  is put back when the call returns. Each index in it is worked out once,
+  before the call.
+- A function that needs to change a value of its own is given a `let`
+  and makes a `var` of it: `var x = n`.
 - `let n:I64` may be written for a parameter, and means what `n:I64`
   does.
-- It is not part of the function's type: `(I64, I64):I64` either way,
-  and a trait's function and the one that implements it need not agree
-  on it.
-- A closure takes it in either form: `{ (var n:I64) in ... }`, or
-  `{ var total, x in total += x; total }` with each name on its own.
-- Like any `var`, such a parameter is shared with a closure that uses it.
+- It is part of the function's type, written as in the declaration:
+  `(var I64, I64):Unit`. A closure given where such a function is wanted
+  has its parameters `var` as the type says, and a trait's function and
+  the one that implements it agree on it.
+- A closure declares one in either form: `{ (var n:I64) in ... }`, or
+  `{ var total, x in total += x }` with each name on its own.
+- A `var` parameter has no default value, and a variadic parameter is not
+  declared `var`.
 
 ## Default values
 

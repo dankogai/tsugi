@@ -1,0 +1,1 @@
+err_inout_missing.tsugi:5:7: error: argument 1 of `inc` is declared `var`: give it a variable, `var x`

@@ -69,7 +69,7 @@ let main() {
   say(c.degrees)
 
   var b = Box(1, [])
-  grow(b)
+  grow(var b)
   say(b.size)
   say(b.log)
   say(seen(b))

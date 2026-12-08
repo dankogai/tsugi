@@ -135,11 +135,11 @@ let main() {
   say(index(['a', 'b', 'c'], 'c'))
   say(index([p, q], q))
   say(index([Suit.clubs], .spades))
-  let words = ['pear', 'fig', 'apple', 'figs']
-  sort(words)
+  var words = ['pear', 'fig', 'apple', 'figs']
+  sort(var words)
   say(words)
-  let points = [q, Point { x: 0, y: 9 }, p]
-  sort(points)
+  var points = [q, Point { x: 0, y: 9 }, p]
+  sort(var points)
   say(points)
 
   // The traits' functions by name.

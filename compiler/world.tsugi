@@ -43,6 +43,21 @@ struct WorldState {
 var evalsUnderWay = 0
 let maxEvals = 50
 
+// Whether `makeRoom` has made room.
+var roomMade = false
+
+// Makes the heap that values are kept in larger, once, by making values
+// of about eight megabytes in all that are then thrown away. A heap that
+// the values in use almost fill is collected again and again: in
+// wasmtime, whose heap grows only as far as it must, that made the
+// interpreter several times slower.
+let makeRoom() {
+  if roomMade { return }
+  roomMade = true
+  var b = '0123456789abcdef'
+  while b.count < 4194304 { b = b ++ b }
+}
+
 // A program being evaluated a piece at a time. It is made empty, and core
 // is checked the first time it evaluates anything.
 struct World { .state:WorldState? = nil }
@@ -97,6 +112,7 @@ extend World {
     let machine = interp.Machine { info: info }
     machine.learn(program.fns)
     machine.worlds.push(self)
+    makeRoom()
     let s = WorldState { info: info, machine: machine }
     .state = .some(s)
     s

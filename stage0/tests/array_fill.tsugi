@@ -1,0 +1,30 @@
+// `array(n, f)` where `f` ignores its argument and gives a constant is
+// made in one step, filled with that value. Anything else calls `f` for
+// each element.
+var calls = 0
+
+let counted(i:I64):I64 {
+  calls += 1
+  i
+}
+
+let main() {
+  say(array(3, { _ in 7 }))
+  say(array(3, { _ in -2 }))
+  say(array(2, { _ in 1.5 }))
+  say(array(2, { _ in -0.25 }))
+  say(array(3, { _ in true }))
+  say(array(2, { _ in 2 * 3 + 1 }))
+  say(array(2, { _ in 2.0 - 0.5 }))
+  say(array(0, { _ in 5 }).count)
+  var xs = array(4, { _ in 0 })
+  xs[1] = 9
+  say(xs)
+  let ys = array(2, { _ in 'ab' })
+  say(ys)
+  say(array(4, { i in i * i }))
+  say(array(3, { i in counted(i) }))
+  say(calls)
+  let k = 6
+  say(array(2, { _ in k }))
+}

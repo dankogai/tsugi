@@ -8,9 +8,10 @@
 // array, so that a struct's can be assigned to. Unit is `.unit` wherever
 // it is kept.
 //
-// Generic code runs as it is written: every call has the type arguments of
-// its function in `env`. They say which extension of a trait a call means,
-// and how an integer of a type parameter's type wraps around.
+// Generic code runs as it is written: every call has the type parameters
+// of its function in `names` and its type arguments in `args`. They say
+// which extension of a trait a call means, and how an integer of a type
+// parameter's type wraps around.
 //
 // What would trap in a compiled program raises instead, with a message,
 // which `World.eval` hands back as an error.
@@ -26,27 +27,112 @@ use check
 // lambda with what it has captured. `named` is the local by which a lambda
 // declared with a name calls itself.
 struct Fn {
-  .name:Bytes = '',
-  .targs:[ast.Type] = [],
-  .params:[ast.LambdaParam] = [],
+  .name:Bytes = noName,
+  .targs:[ast.Type] = noTypes,
+  .params:[ast.LambdaParam] = noParams,
   .body:ast.Expr? = nil,
-  .env:[Bytes:ast.Type] = [:],
-  .captured:[Bytes:Value] = [:],
-  .named:Bytes = '',
+  .names:[Bytes] = noNames,
+  .args:[ast.Type] = noTypes,
+  .captured:[Bytes:Value] = noValues,
+  .named:Bytes = noName,
 }
 
 // One call: its locals, what its type parameters are, and for a lambda the
 // values it captured and itself, which `$` means. What is not written to is
 // shared by the calls that have it empty, as most do.
 struct Frame {
-  .locals:[Bytes:Value] = [:],
-  .env:[Bytes:ast.Type] = noTypes,
+  // The names of its locals, and their values at the same places.
+  .localNames:[Bytes] = [],
+  .localValues:[Value] = [],
+  .names:[Bytes] = noNames,
+  .args:[ast.Type] = noTypes,
   .captured:[Bytes:Value] = noValues,
-  .callee:Value = .unit,
+  .callee:Value = nothing,
 }
 
-let noTypes:[Bytes:ast.Type] = [:]
+extend Frame {
+  // The value of the local `name`, if it has one. A call has few locals,
+  // and each is written with the name that the checker gave it, so a
+  // search, by identity first, is quicker than a map.
+  let .get(name:Bytes):Value? {
+    let at = .find(name)
+    if at < 0 { nil } else { .some(.localValues[at]) }
+  }
+
+  let .set(name:Bytes, v:Value) {
+    let at = .find(name)
+    if at >= 0 {
+      .localValues[at] = v
+    } else {
+      .localNames.push(name)
+      .localValues.push(v)
+    }
+  }
+
+  let .find(name:Bytes):I64 {
+    let names = .localNames
+    var i = names.count - 1
+    while i >= 0 {
+      if names[i] === name { return i }
+      i -= 1
+    }
+    // The same name, written apart.
+    i = names.count - 1
+    while i >= 0 {
+      if names[i] == name { return i }
+      i -= 1
+    }
+    -1
+  }
+}
+
+// What a function value or a call has none of, which they share rather
+// than make anew. None of them is changed.
+let noName = ''
+let noNames:[Bytes] = []
+let noTypes:[ast.Type] = []
+let noParams:[ast.LambdaParam] = []
 let noValues:[Bytes:Value] = [:]
+
+// `t` with each type parameter of `names` the type of `args` at the same
+// place: what `ast.subst` does, without a map to look them up in, as a
+// call has a few at most.
+let substWith(t:ast.Type, names:[Bytes], args:[ast.Type]):ast.Type {
+  // The checker leaves no type to be worked out, so without parameters
+  // there is nothing to put in.
+  if names.count == 0 { return t }
+  match ast.prune(t) {
+    .paramTy(name) => {
+      for i in 0 ..< names.count { if names[i] == name { return args[i] } }
+      .paramTy(name: name)
+    }
+    .arrayTy(elem) => .arrayTy(elem: substWith(elem, names, args)),
+    .adtTy(name, given, labels) => {
+      .adtTy(name: name, args: substAllWith(given, names, args), labels: labels)
+    }
+    .fnTy(params, ret) => {
+      .fnTy(
+        params: substAllWith(params, names, args),
+        ret: substWith(ret, names, args),
+      )
+    }
+    other => other,
+  }
+}
+
+let substAllWith(ts:[ast.Type], names:[Bytes], args:[ast.Type]):[ast.Type] {
+  if names.count == 0 { return ts }
+  let out:[ast.Type] = []
+  for t in ts { out.push(substWith(t, names, args)) }
+  out
+}
+
+// The same in the frame `f`.
+let substIn(t:ast.Type, f:Frame):ast.Type { substWith(t, f.names, f.args) }
+
+let substAllIn(ts:[ast.Type], f:Frame):[ast.Type] {
+  substAllWith(ts, f.names, f.args)
+}
 
 // What leaves the expression it is in, for a loop or a call further out.
 let breaking = 1
@@ -126,6 +212,19 @@ let fieldsOf(v:Value):[Value] {
 
 // An integer as it is written, in decimal, maybe after a `-`. What is past
 // the greatest Int64 wraps around, as a UInt64 is kept.
+// Values that are made again and again, made once: as a Value never
+// changes, one can stand wherever it is wanted.
+let smallInts = array(1280, { i in Value.int(i - 256) })
+let yes = Value.bool(true)
+let no = Value.bool(false)
+let nothing = Value.unit
+
+let intValue(n:I64):Value {
+  if n >= -256 && n < 1024 { smallInts[n + 256] } else { .int(n) }
+}
+
+let boolValue(b:Bool):Value { if b { yes } else { no } }
+
 let literal(text:Bytes):I64 {
   var n = 0
   var minus = false
@@ -298,6 +397,16 @@ struct Loop {
   .testing:Bool = true,
 }
 
+// A function as a call needs it: its signature, and its declaration, or
+// for a trait's function the extension that each type head has.
+// `evaluates` is for `World.eval`, which the machine carries out itself.
+struct Callee {
+  .sig:check.FnSig,
+  .decl:ast.FnDecl? = nil,
+  .evaluates:Bool = false,
+  .impls:[Bytes:check.ImplInfo] = [:],
+}
+
 // The machine: the checked program, its top-level variables as they stand,
 // and what is under way.
 struct Machine {
@@ -312,8 +421,10 @@ struct Machine {
   .vals:[Value] = [],
   // How many calls are under way.
   .calls:I64 = 0,
+  // What a call of each function that has been called needs of it.
+  .callees:[Bytes:Callee] = [:],
   // Where a field of a struct is, by the struct's name and the field's.
-  .places:[Bytes:I64] = [:],
+  .places:[Bytes:[Bytes:I64]] = [:],
   // The Worlds that the program being run has made, by their handles: the
   // first is the one it is.
   .worlds:[World] = [],
@@ -429,7 +540,7 @@ extend Machine {
           .give(.array(out))
         } else {
           .todo.push(Task.fill(out, callee, i + 1, n))
-          .callValue(callee, [.int(i)])
+          .callValue(callee, [intValue(i)])
         }
       }
       .negate => .give(.bool(!boolOf(.vals.pop()))),
@@ -443,7 +554,7 @@ extend Machine {
       }
       .toUnit => {
         .vals.pop()
-        .give(.unit)
+        .give(nothing)
       }
     }
   }
@@ -471,13 +582,12 @@ extend Machine {
 
   // A call of the top-level function `name` at the type arguments `targs`.
   let .call(name:Bytes, targs:[ast.Type], args:[Value]) {
-    let sig = .info.fns[name] ?? bad('the function ' ++ name)
+    let c = .callees[name] ?? .callee(name)
     // A trait's function is whichever extension fits the type `Self` is.
-    if let method = sig.method {
+    if let method = c.sig.method {
       let mine = targs[0]
       let head = ast.typeHead(mine) ?? bad('a type with a head')
-      let key = check.implKey(method.forTrait, head)
-      let impl = .info.impls[key] ?? bad('the extension ' ++ key)
+      let impl = .implOf(c, method, head)
       let given:[ast.Type] = match mine {
         .adtTy(_, args, _) => args,
         .arrayTy(elem) => [elem],
@@ -491,24 +601,50 @@ extend Machine {
       .call(target, implArgs, args)
       return
     }
-    let decl = .decls[name] ?? bad('the body of ' ++ name)
-    if let w = .evaluator {
-      if decl === w {
-        .evaluate(args)
-        return
-      }
+    if c.evaluates {
+      .evaluate(args)
+      return
     }
-    check.checkLater(.info, name)
-    let frame = if sig.tparams.count == 0 {
+    let decl = c.decl ?? bad('the body of ' ++ name)
+    let frame = if c.sig.tparams.count == 0 {
       Frame()
     } else {
-      Frame { env: ast.bind(sig.tparams, targs) }
+      Frame { names: c.sig.tparams, args: targs }
     }
     for i in 0 ..< decl.params.count {
-      frame.locals[decl.params[i].local] = args[i]
+      frame.set(decl.params[i].local, args[i])
     }
     .enter()
     .todo.push(Task.work(decl.body, frame))
+  }
+
+  // The extension of the trait of `method`, which `c` is, that the type
+  // head `head` has.
+  let .implOf(c:Callee, method:check.Method, head:Bytes):check.ImplInfo {
+    if let known = c.impls[head] { return known }
+    let key = check.implKey(method.forTrait, head)
+    let found = .info.impls[key] ?? bad('the extension ' ++ key)
+    c.impls[head] = found
+    found
+  }
+
+  // What a call of the function `name` needs of it: found, and its body
+  // checked, the first time it is called.
+  let .callee(name:Bytes):Callee {
+    let sig = .info.fns[name] ?? bad('the function ' ++ name)
+    let c = Callee { sig: sig }
+    let ofTrait = match sig.method {
+      .some(_) => true,
+      nil => false,
+    }
+    if !ofTrait {
+      let decl = .decls[name] ?? bad('the body of ' ++ name)
+      if let w = .evaluator { c.evaluates = decl === w }
+      if !c.evaluates { check.checkLater(.info, name) }
+      c.decl = .some(decl)
+    }
+    .callees[name] = c
+    c
   }
 
   // `World.eval` of the program being run, by the World of the program
@@ -532,13 +668,18 @@ extend Machine {
       .function(f) => f,
       _ => bad('a function'),
     }
-    if f.name != '' {
+    if f.name.count > 0 {
       .call(f.name, f.targs, args)
       return
     }
-    let frame = Frame { env: f.env, captured: f.captured, callee: callee }
-    if f.named != '' { frame.locals[f.named] = callee }
-    for i in 0 ..< f.params.count { frame.locals[f.params[i].local] = args[i] }
+    let frame = Frame {
+      names: f.names,
+      args: f.args,
+      captured: f.captured,
+      callee: callee,
+    }
+    if f.named.count > 0 { frame.set(f.named, callee) }
+    for i in 0 ..< f.params.count { frame.set(f.params[i].local, args[i]) }
     .enter()
     .todo.push(Task.work(f.body ?? bad('a body'), frame))
   }
@@ -551,23 +692,31 @@ extend Machine {
       .floatTy => t,
       .boolTy => t,
       .bytesTy => t,
-      _ => ast.subst(t, f.env),
+      _ => substIn(t, f),
     }
   }
 
   let .local(name:Bytes, f:Frame):Value {
-    if let v = f.locals[name] { return v }
-    f.captured[name] ?? .unit
+    if let v = f.get(name) { return v }
+    f.captured[name] ?? nothing
   }
 
   // Where the field `name` of the struct `adt` is.
+  // Where the field `name` of the struct `adt` is, which `e` reads: the
+  // checker has made it the same struct every time.
+  let .field(e:ast.Expr, adt:Bytes, name:Bytes):I64 {
+    if e.place < 0 { e.place = .place(adt, name) }
+    e.place
+  }
+
   let .place(adt:Bytes, name:Bytes):I64 {
-    let key = adt ++ ' ' ++ name
-    if let at = .places[key] { return at }
+    var known:[Bytes:I64] = [:]
+    if let k = .places[adt] { known = k } else { .places[adt] = known }
+    if let at = known[name] { return at }
     let info = .info.adts[adt] ?? bad('the struct ' ++ adt)
     for i in 0 ..< info.fields.count {
       if info.fields[i].name == name {
-        .places[key] = i
+        known[name] = i
         return i
       }
     }
@@ -581,13 +730,13 @@ extend Machine {
   // a trap here is one that working it out would have come to there.
   let .quick(e:ast.Expr, f:Frame):Value? {
     match e.node {
-      .intExpr(text) => .some(.int(literal(text))),
-      .boolExpr(value) => .some(.bool(value)),
+      .intExpr(text) => .some(intValue(literal(text))),
+      .boolExpr(value) => .some(boolValue(value)),
       .floatExpr(bits, bits32) => .some(.floatLiteral(e, f, bits, bits32)),
       // A new one each time, as a literal is in a compiled program.
       .strExpr(value) => .some(.bytes(value.slice(0, value.count))),
       .typeNameExpr(of) => {
-        .some(.bytes(ast.showType(ast.subst(of, f.env))))
+        .some(.bytes(ast.showType(substIn(of, f))))
       }
       .varExpr(
         local: local,
@@ -597,7 +746,7 @@ extend Machine {
       ) => {
         if let g = glob { return .globals[g] }
         if let name = function {
-          let named = Fn { name: name, targs: ast.substAll(targs, f.env) }
+          let named = Fn { name: name, targs: substAllIn(targs, f) }
           return .some(.function(named))
         }
         .some(.local(local ?? bad('a local'), f))
@@ -618,11 +767,11 @@ extend Machine {
       ) => {
         if let g = glob { return .globals[g] }
         if let named = function {
-          let fv = Fn { name: named, targs: ast.substAll(targs, f.env) }
+          let fv = Fn { name: named, targs: substAllIn(targs, f) }
           return .some(.function(fv))
         }
         match .quick(inner, f) ?? return nil {
-          .record(adt, fields) => .some(fields[.place(adt, name)]),
+          .record(adt, fields) => .some(fields[.field(e, adt, name)]),
           _ => nil,
         }
       }
@@ -775,7 +924,7 @@ extend Machine {
       .recordExpr(fields: inits, adt: adt) => .recordOf(inits, adt),
       .fieldExpr(name: name) => {
         match .vals.pop() {
-          .record(adt, fields) => .give(fields[.place(adt, name)]),
+          .record(adt, fields) => .give(fields[.field(e, adt, name)]),
           _ => wrong('a struct'),
         }
       }
@@ -795,7 +944,7 @@ extend Machine {
         } else if let other = otherwise {
           .start(other, f)
         } else {
-          .give(.unit)
+          .give(nothing)
         }
       }
       .matchExpr(scrut, arms, _) => {
@@ -834,7 +983,7 @@ extend Machine {
       .todo.push(t)
       .start(l.body, l.f)
     } else {
-      .give(.unit)
+      .give(nothing)
     }
   }
 
@@ -859,7 +1008,7 @@ extend Machine {
         .loop(l) => {
           if how != returning && !l.testing && .fits(l.label, label) {
             .cut(l.height)
-            if how == breaking { .give(.unit) } else { .test(l, t) }
+            if how == breaking { .give(nothing) } else { .test(l, t) }
             return
           }
         }
@@ -888,10 +1037,16 @@ extend Machine {
   ) {
     var i = at
     var reuse = again
+    // Whether `reuse` holds a task, which every statement after the first
+    // goes on with.
+    var held = match again {
+      .some(_) => true,
+      nil => false,
+    }
     while true {
       if i > 0 {
         match stmts[i - 1].node {
-          .letStmt(local: local) => { f.locals[local] = .vals.pop() }
+          .letStmt(local: local) => { f.set(local, .vals.pop()) }
           .exprStmt(_, _) => { .vals.pop() }
         }
       }
@@ -907,18 +1062,26 @@ extend Machine {
       // Still waiting, or left by `break`, `continue` or `return`.
       if .todo.count != mark + 1 || .todo[mark] !== t { return }
       .todo.pop()
-      reuse = .some(t)
+      if !held {
+        reuse = .some(t)
+        held = true
+      }
       i += 1
     }
     if let t = tail {
       .start(t, f)
     } else {
-      .give(.unit)
+      .give(nothing)
     }
   }
 
   let .floatLiteral(e:ast.Expr, f:Frame, bits:Bytes, bits32:Bytes):Value {
-    if ast.kind(.typeOf(e, f)) == 'float32' {
+    let single = match ast.prune(e.ty ?? bad('a type')) {
+      .floatTy => false,
+      .float32Ty => true,
+      _ => ast.kind(.typeOf(e, f)) == 'float32',
+    }
+    if single {
       return .float32(float32Bits(literal(bits32)))
     }
     .float(floatFromBits(literal(bits)))
@@ -939,7 +1102,8 @@ extend Machine {
     .function(Fn {
       params: params,
       body: .some(body),
-      env: f.env,
+      names: f.names,
+      args: f.args,
       captured: captured,
       named: nameLocal,
     })
@@ -955,12 +1119,12 @@ extend Machine {
     ctor:Bytes,
     conv:Bytes,
   ) {
-    if conv == 'Float64' || conv == 'Float32' {
-      .toFloat(f, conv, args, given)
-    } else if conv != '' {
-      .give(.toInt(.typeOf(e, f), .typeOf(args[0], f), given[0]))
-    } else {
+    if conv.count == 0 {
       .give(.choice(adt, ctor, given))
+    } else if conv == 'Float64' || conv == 'Float32' {
+      .toFloat(f, conv, args, given)
+    } else {
+      .give(.toInt(.typeOf(e, f), .typeOf(args[0], f), given[0]))
     }
   }
 
@@ -1014,13 +1178,13 @@ extend Machine {
 
   let .unary(e:ast.Expr, f:Frame, op:Bytes, v:Value):Value {
     if op == '+' { return v }
-    if op == '!' { return .bool(!boolOf(v)) }
+    if op == '!' { return boolValue(!boolOf(v)) }
     match v {
       .float(x) => .float(-x),
       .float32(x) => .float32(-x),
       .int(n) => {
         let t = .typeOf(e, f)
-        .int(wrapTo(t, if op == '-' { 0 - n } else { n ~ -1 }))
+        intValue(wrapTo(t, if op == '-' { 0 - n } else { n ~ -1 }))
       }
       _ => bad('a number'),
     }
@@ -1052,7 +1216,7 @@ extend Machine {
       }
       .give(.bytes(bytes(out)))
     } else {
-      .call(d, ast.substAll(targs, f.env), given)
+      .call(d, substAllIn(targs, f), given)
     }
   }
 
@@ -1061,8 +1225,8 @@ extend Machine {
     let a = if given.count > 0 { given[0] } else { .unit }
     if d == '%len' {
       return match a {
-        .bytes(b) => .int(b.count),
-        .array(xs) => .int(xs.count),
+        .bytes(b) => intValue(b.count),
+        .array(xs) => intValue(xs.count),
         _ => bad('Bytes or an array'),
       }
     }
@@ -1129,19 +1293,19 @@ extend Machine {
     }
     if big {
       // An unsigned 64 bits, which fit a UInt64 as they are.
-      if unsigned64(t) { return .int(n) }
+      if unsigned64(t) { return intValue(n) }
       if n < 0 || n > intRange(t).1 {
         raise('the number does not fit in ' ++ ast.showType(t))
       }
-      return .int(n)
+      return intValue(n)
     }
-    if ast.kind(t) == 'int' { return .int(n) }
+    if ast.kind(t) == 'int' { return intValue(n) }
     if unsigned64(t) {
       if n < 0 { raise('the number does not fit in UInt64') }
-      return .int(n)
+      return intValue(n)
     }
     fits(n, t)
-    .int(n)
+    intValue(n)
   }
 
   // `F64(x)` and `F32(x)`: of another number, of text, or of a sign, an
@@ -1183,7 +1347,7 @@ extend Machine {
       if logical(op) {
         let l = boolOf(.vals.pop())
         if l == (op == '||') {
-          .give(.bool(l))
+          .give(boolValue(l))
         } else {
           .start(right, f)
         }
@@ -1226,8 +1390,10 @@ extend Machine {
     // Most often of all, integers.
     match l {
       .int(a) => {
-        if op == '===' || op == '!==' {
-          return .some(.bool((a == intOf(r)) == (op == '===')))
+        // `===` and `!==`, the only operators here of three bytes that end
+        // in `==`.
+        if op.count == 3 && op[2] == Byte(61) && op[1] == Byte(61) {
+          return .some(boolValue((a == intOf(r)) == (op == '===')))
         }
         return .some(intBinary(op, .typeOf(left, f), a, intOf(r)))
       }
@@ -1242,7 +1408,7 @@ extend Machine {
     let lt = .typeOf(left, f)
     if op == '===' || op == '!==' {
       let same = .identical(lt, l, r)
-      return .some(.bool(if op == '===' { same } else { !same }))
+      return .some(boolValue(if op == '===' { same } else { !same }))
     }
     let k = ast.kind(lt)
     let equality = op == '==' || op == '!='
@@ -1343,7 +1509,7 @@ extend Machine {
         if let g = glob {
           .globals[g] = v
         } else {
-          f.locals[local ?? bad('a local')] = v
+          f.set(local ?? bad('a local'), v)
         }
       }
       .fieldExpr(name: name, global: glob) => {
@@ -1352,14 +1518,16 @@ extend Machine {
         } else {
           let given = .take(2)
           match given[0] {
-            .record(adt, fields) => { fields[.place(adt, name)] = given[1] }
+            .record(adt, fields) => {
+              fields[.field(target, adt, name)] = given[1]
+            }
             _ => wrong('a struct'),
           }
         }
       }
       _ => wrong('something to assign to'),
     }
-    .give(.unit)
+    .give(nothing)
   }
 
   // Whether `v`, of type `t`, fits the pattern `p`, whose names are then
@@ -1368,7 +1536,7 @@ extend Machine {
     match p.node {
       .wildPat => true,
       .bindPat(_, local) => {
-        f.locals[local] = v
+        f.set(local, v)
         true
       }
       .intPat(text) => intOf(v) == literal(text),
@@ -1418,9 +1586,8 @@ extend Machine {
     match t {
       .adtTy(name, args, _) => {
         let adt = .info.adts[name] ?? bad('the struct ' ++ name)
-        let env = ast.bind(adt.params, args)
         let out:[ast.Type] = []
-        for d in adt.fields { out.push(ast.subst(d.ty, env)) }
+        for d in adt.fields { out.push(substWith(d.ty, adt.params, args)) }
         out
       }
       _ => bad('a struct type'),
@@ -1433,7 +1600,7 @@ extend Machine {
       .adtTy(name, args, _) => {
         let adt = .info.adts[name] ?? bad('the union ' ++ name)
         let c = .info.ctors[ctor] ?? bad('the choice ' ++ ctor)
-        ast.substAll(c.fields, ast.bind(adt.params, args))
+        substAllWith(c.fields, adt.params, args)
       }
       _ => bad('a union type'),
     }
@@ -1532,7 +1699,7 @@ let indexed(whole:Value, i:Value):Value? {
     .bytes(b) => {
       let n = intOf(i)
       if n < 0 || n >= b.count { raise('index out of range') }
-      .some(.int(I64(b[n])))
+      .some(intValue(I64(b[n])))
     }
     _ => nil,
   }
@@ -1540,7 +1707,9 @@ let indexed(whole:Value, i:Value):Value? {
 
 // `&&` and `||`.
 let logical(op:Bytes):Bool {
-  op.count == 2 && op[0] == op[1] && (op[0].u8 == 38 || op[0].u8 == 124)
+  if op.count != 2 { return false }
+  let c = op[0]
+  (c == Byte(38) || c == Byte(124)) && op[1] == c
 }
 
 // Arithmetic and comparison of two integers of type `t`. The operator is
@@ -1566,31 +1735,31 @@ let intBinary(op:Bytes, t:ast.Type, a:I64, b:I64):Value {
   let by = if bits < 64 { b & (bits - 1) } else { b & 63 }
   match op[0].u8 {
     // + - *
-    43 => .int(wrapTo(t, a + b)),
-    45 => .int(wrapTo(t, a - b)),
-    42 => .int(wrapTo(t, a * b)),
+    43 => intValue(wrapTo(t, a + b)),
+    45 => intValue(wrapTo(t, a - b)),
+    42 => intValue(wrapTo(t, a * b)),
     // & | ~
-    38 => .int(a & b),
-    124 => .int(a | b),
-    126 => .int(a ~ b),
+    38 => intValue(a & b),
+    124 => intValue(a | b),
+    126 => intValue(a ~ b),
     // == and !=
-    61 => .bool(a == b),
-    33 => .bool(a != b),
+    61 => boolValue(a == b),
+    33 => boolValue(a != b),
     // < <= <<
     60 => {
-      if second == 60 { return .int(wrapTo(t, a << by)) }
+      if second == 60 { return intValue(wrapTo(t, a << by)) }
       let less = if wordy { below(a, b) } else { a < b }
-      if second == 61 { return .bool(less || a == b) }
-      .bool(less)
+      if second == 61 { return boolValue(less || a == b) }
+      boolValue(less)
     }
     // > >= >>
     62 => {
       if second == 62 {
-        return .int(if wordy { shiftRight(a, by) } else { a >> by })
+        return intValue(if wordy { shiftRight(a, by) } else { a >> by })
       }
       let more = if wordy { below(b, a) } else { a > b }
-      if second == 61 { return .bool(more || a == b) }
-      .bool(more)
+      if second == 61 { return boolValue(more || a == b) }
+      boolValue(more)
     }
     // / %
     _ => {
@@ -1599,14 +1768,14 @@ let intBinary(op:Bytes, t:ast.Type, a:I64, b:I64):Value {
       if wordy {
         let q = toU64(a)
         let d = toU64(b)
-        return .int(fromU64(if dividing { q / d } else { q % d }))
+        return intValue(fromU64(if dividing { q / d } else { q % d }))
       }
       if dividing {
         if a == intLeast && b == -1 { raise('integer overflow') }
-        return .int(wrapTo(t, a / b))
+        return intValue(wrapTo(t, a / b))
       }
-      if a == intLeast && b == -1 { return .int(0) }
-      .int(a % b)
+      if a == intLeast && b == -1 { return intValue(0) }
+      intValue(a % b)
     }
   }
 }
@@ -1616,12 +1785,12 @@ let floatBinary(op:Bytes, a:F64, b:F64):Value {
   if op == '-' { return .float(a - b) }
   if op == '*' { return .float(a * b) }
   if op == '/' { return .float(a / b) }
-  if op == '<' { return .bool(a < b) }
-  if op == '>' { return .bool(a > b) }
-  if op == '<=' { return .bool(a <= b) }
-  if op == '>=' { return .bool(a >= b) }
-  if op == '==' { return .bool(a == b) }
-  if op == '!=' { return .bool(a != b) }
+  if op == '<' { return boolValue(a < b) }
+  if op == '>' { return boolValue(a > b) }
+  if op == '<=' { return boolValue(a <= b) }
+  if op == '>=' { return boolValue(a >= b) }
+  if op == '==' { return boolValue(a == b) }
+  if op == '!=' { return boolValue(a != b) }
   bad('a float operator, not ' ++ op)
 }
 
@@ -1630,12 +1799,12 @@ let float32Binary(op:Bytes, a:F32, b:F32):Value {
   if op == '-' { return .float32(a - b) }
   if op == '*' { return .float32(a * b) }
   if op == '/' { return .float32(a / b) }
-  if op == '<' { return .bool(a < b) }
-  if op == '>' { return .bool(a > b) }
-  if op == '<=' { return .bool(a <= b) }
-  if op == '>=' { return .bool(a >= b) }
-  if op == '==' { return .bool(a == b) }
-  if op == '!=' { return .bool(a != b) }
+  if op == '<' { return boolValue(a < b) }
+  if op == '>' { return boolValue(a > b) }
+  if op == '<=' { return boolValue(a <= b) }
+  if op == '>=' { return boolValue(a >= b) }
+  if op == '==' { return boolValue(a == b) }
+  if op == '!=' { return boolValue(a != b) }
   bad('a float operator, not ' ++ op)
 }
 

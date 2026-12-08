@@ -357,7 +357,14 @@ union StmtNode {
 // checker can put another node in the same place. The checker also gives
 // every expression its type, `ty`, and fills in the fields of a node that
 // are said below to be its own; they are empty after parsing.
-struct Expr { .pos:Pos, .node:Node, .ty:Type? = nil }
+struct Expr {
+  .pos:Pos,
+  .node:Node,
+  .ty:Type? = nil,
+  // For the interpreter: where in its struct the field that this reads
+  // is, once it has looked; -1 until then.
+  .place:I64 = -1,
+}
 
 union Node {
   .intExpr(text:Bytes),

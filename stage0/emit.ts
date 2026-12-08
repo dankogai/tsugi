@@ -177,6 +177,35 @@ const FLOAT_OPS: Record<string, string> = {
   "!=": "f64.ne",
 };
 
+// What the closure `f` gives, if it gives the same every time without
+// doing anything else: a number or a Bool, written out, or made of such
+// with `-`, `+` and `*`. Then `array(n, f)` fills an array with it.
+function constantOf(f: Expr): Expr | undefined {
+  if (f.k !== "lambda") return undefined;
+  let value = f.body;
+  if (value.k === "block") {
+    if (value.stmts.length > 0 || value.tail === undefined) return undefined;
+    value = value.tail;
+  }
+  return constant(value) ? value : undefined;
+}
+
+function constant(e: Expr): boolean {
+  switch (e.k) {
+    case "int":
+    case "float":
+    case "bool":
+      return true;
+    case "unary":
+      return e.op === "-" && constant(e.e);
+    case "binary":
+      return ["+", "-", "*"].includes(e.op) && constant(e.l) &&
+        constant(e.r);
+    default:
+      return false;
+  }
+}
+
 export function emit(program: Program, info: Info): string {
   // Work lists: entries are appended as they are first referred to.
   const work: Work[] = [];
@@ -412,6 +441,17 @@ export function emit(program: Program, info: Info): string {
         "(array.copy " + d + " " + d + " (local.get $r) (local.get $n) " +
           data(b) + " (i32.const 0) (local.get $m))",
         whole("(ref.as_non_null (local.get $r))") + ")",
+      );
+    } else if (op === "fill") {
+      // array(n, f) where f gives the same number or Bool every time.
+      lines.push(
+        "(func " + name + " (param $n i64) (param $v " + stored +
+          ") (result " + ref + ")",
+        "(if (i64.gt_u (local.get $n) (i64.const 0x7fffffff))" +
+          " (then (unreachable)))",
+        whole(
+          "(array.new " + d + " (local.get $v) (i32.wrap_i64 (local.get $n)))",
+        ) + ")",
       );
     } else if (op === "make") {
       // array(n, f): element i is f(i), computed in order.
@@ -675,6 +715,13 @@ export function emit(program: Program, info: Info): string {
           return fnValue(e.fn, targs, e.pos);
         }
         case "call": {
+          if (e.direct === "array") {
+            const v = constantOf(e.args[1]);
+            if (v !== undefined) {
+              return "(call " + helper(ty, "fill") + " " + value(e.args[0]) +
+                " " + expr(v) + ")";
+            }
+          }
           const args = e.args.map((a) => " " + value(a)).join("");
           if (e.direct === undefined) {
             // Evaluate the closure once: it is both an argument and the

@@ -246,6 +246,17 @@ is begun at once, recursing only as deeply as the source is nested. A
 value that `eval` hands back is made of the interpreter's own without
 recursion either.
 
+The interpreter keeps what it has looked up. A call finds the function it
+names, its declaration and the extensions it may dispatch to once, in
+`Machine.callees`; a struct's field, once, the place it is at, in the
+`place` of the expression that reads it; and a frame binds a function's
+type parameters as two arrays, which a call with none leaves empty. Small
+integers, `true`, `false` and `()` are values made once. A World's first
+`eval` makes the heap larger with `makeRoom`, by making values of about
+eight megabytes that are then thrown away: wasmtime grows its heap only as
+far as it must, and a heap that the interpreter's values almost fill is
+collected again and again, which made it several times slower.
+
 A World's own program has `World`, `eval` and `global` from
 `inner.tsugi`, where a World is a struct holding a handle, and the
 interpreter carries out its `World.eval` itself: by the Worlds of the
@@ -512,6 +523,11 @@ with a program's.
 Indexing, slicing, concatenation and the like are small WebAssembly
 functions generated per array type on first use, with the bounds checks
 inside them. `Bytes` goes through the same generator.
+
+`array(n, f)`, where `f` takes no notice of its argument and gives a
+constant (a number, a Bool, or `+`, `-` and `*` of them), is a call to the
+helper `fill`, which makes the array with that value in every element at
+once.
 
 An array's storage doubles when `push` finds it full; the spare elements hold
 copies of the pushed value until they are used, since WebAssembly has no

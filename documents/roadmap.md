@@ -61,7 +61,7 @@ golden tests there. What is left before stage0 can go:
 
 ## eval
 
-- Speed: evaluated code runs about a thousand times slower than compiled,
+- Speed: evaluated code runs several hundred times slower than compiled,
   and a first `eval` takes about a tenth of a second, to read the
   standard library.
 

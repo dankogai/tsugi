@@ -186,6 +186,38 @@ let isRef(t:ast.Type):Bool {
   k == 'bytes' || k == 'array' || k == 'adt' || k == 'fn'
 }
 
+// What the closure `f` gives, if it gives the same every time without
+// doing anything else: a number or a Bool, written out, or made of such
+// with `-`, `+` and `*`. Then `array(n, f)` fills an array with it.
+let constantOf(f:ast.Expr):ast.Expr? {
+  let body = match f.node {
+    .lambdaExpr(body: body) => body,
+    _ => return nil,
+  }
+  let value = match body.node {
+    .blockExpr(stmts, tail) => {
+      if stmts.count > 0 { return nil }
+      tail ?? return nil
+    }
+    _ => body,
+  }
+  if constant(value) { .some(value) } else { nil }
+}
+
+let constant(e:ast.Expr):Bool {
+  match e.node {
+    .intExpr => true,
+    .floatExpr => true,
+    .boolExpr => true,
+    .unaryExpr(op, inner) => op == '-' && constant(inner),
+    .binaryExpr(op, left, right) => {
+      (op == '+' || op == '-' || op == '*') && constant(left) &&
+        constant(right)
+    }
+    _ => false,
+  }
+}
+
 // The choice that `e` makes, if it is one written without arguments.
 let fieldless(e:ast.Expr):Bytes? {
   match e.node {
@@ -633,6 +665,14 @@ extend Emitter {
         ' (local.get $r) (local.get $n) ' ++ s.data(b) ++
         ' (i32.const 0) (local.get $m))')
       lines.push(s.whole('(ref.as_non_null (local.get $r))') ++ ')')
+    } else if op == 'fill' {
+      // array(n, f) where f gives the same number or Bool every time.
+      lines.push('(func ' ++ name ++ ' (param $n i64) (param $v ' ++ stored ++
+        ') (result ' ++ ref ++ ')')
+      lines.push('(if (i64.gt_u (local.get $n) (i64.const 0x7fffffff))' ++
+        ' (then (unreachable)))')
+      lines.push(s.whole('(array.new ' ++ d ++
+        ' (local.get $v) (i32.wrap_i64 (local.get $n)))') ++ ')')
     } else if op == 'make' {
       // array(n, f): element i is f(i), computed in order.
       let f = .heapType(.fnTy(params: [.intTy], ret: elemOf(t)))
@@ -1061,6 +1101,12 @@ extend Code {
     direct:Bytes?,
     targs:[ast.Type],
   ):Bytes {
+    if direct == .some('array') {
+      if let v = constantOf(args[1]) {
+        return '(call ' ++ .em.helper(ty, 'fill') ++ ' ' ++ .value(args[0]) ++
+          ' ' ++ .expr(v) ++ ')'
+      }
+    }
     var given = ''
     for a in args { given ++= ' ' ++ .value(a) }
     if let d = direct {

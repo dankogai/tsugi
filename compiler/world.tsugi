@@ -43,19 +43,23 @@ struct WorldState {
 var evalsUnderWay = 0
 let maxEvals = 50
 
+// The tokens of core and of `inner.tsugi`: read once, for every World.
+var coreToks:[lexer.Tok] = []
+var innerToks:[lexer.Tok] = []
+
 // Whether `makeRoom` has made room.
 var roomMade = false
 
 // Makes the heap that values are kept in larger, once, by making values
-// of about eight megabytes in all that are then thrown away. A heap that
-// the values in use almost fill is collected again and again: in
-// wasmtime, whose heap grows only as far as it must, that made the
-// interpreter several times slower.
+// of sixteen megabytes in all, kept at once and then thrown away. A heap
+// that the values in use almost fill is collected again and again: in
+// wasmtime, whose heap grows only as far as it must, that made reading
+// core and the interpreter several times slower.
 let makeRoom() {
   if roomMade { return }
   roomMade = true
-  var b = '0123456789abcdef'
-  while b.count < 4194304 { b = b ++ b }
+  let pieces:[[I64]] = []
+  for _ in 0 ..< 16 { pieces.push(array(131072, { _ in 0 })) }
 }
 
 // A program being evaluated a piece at a time. It is made empty, and core
@@ -102,17 +106,19 @@ extend World {
 
   let .started():WorldState {
     if let s = .state { return s }
+    makeRoom()
     ast.mainFile = 'eval'
     // Core's functions are parsed, and checked, as they are first called.
-    let core = lexer.lex(corelib.source, 'core.tsugi')
-    let program = parser.parse(core, 'core', false, [], true)
-    let inner = lexer.lex(corelib.inner, '%inner')
-    absorb(program, parser.parse(inner, 'core'))
+    if coreToks.count == 0 {
+      coreToks = lexer.lex(corelib.source, 'core.tsugi')
+      innerToks = lexer.lex(corelib.inner, '%inner')
+    }
+    let program = parser.parse(coreToks, 'core', false, [], true)
+    absorb(program, parser.parse(innerToks, 'core'))
     let info = check.checkMore(program, check.Info(), false, true)
     let machine = interp.Machine { info: info }
     machine.learn(program.fns)
     machine.worlds.push(self)
-    makeRoom()
     let s = WorldState { info: info, machine: machine }
     .state = .some(s)
     s

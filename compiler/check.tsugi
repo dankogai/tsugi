@@ -161,6 +161,22 @@ let builtinTypes = intNames ++ [
 let floatNames = ['Float64', 'F64']
 let float32Names = ['Float32', 'F32']
 
+// What each name of a type without arguments that is built in means. No
+// module or type parameter can have one of these names.
+let simpleTypes = simpleTypesMade()
+
+let simpleTypesMade():[Bytes:ast.Type] {
+  var out:[Bytes:ast.Type] = [:]
+  for n in intNames { out[n] = ast.sure(ast.intType(n)) }
+  for n in floatNames { out[n] = .floatTy }
+  for n in float32Names { out[n] = .float32Ty }
+  out['Byte'] = .byteTy
+  out['Bool'] = .boolTy
+  out['Bytes'] = .bytesTy
+  out['Unit'] = .unitTy
+  out
+}
+
 let isFloat(t:ast.Type):Bool {
   let k = ast.kind(t)
   k == 'float' || k == 'float32'
@@ -836,6 +852,18 @@ let resolveNamed(
     )
     if args.count != 0 { ast.fail(pos, '`Self` takes no type arguments') }
     return meant
+  }
+  if !qualified && !std {
+    if let simple = simpleTypes[name] {
+      if args.count != 0 {
+        ast.fail(
+          pos,
+          '`' ++ name ++ '` takes 0 type argument(s), found ' ++
+            args.count.text(),
+        )
+      }
+      return simple
+    }
   }
   let full = if std {
     'core.' ++ name

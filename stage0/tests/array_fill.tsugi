@@ -25,6 +25,9 @@ let main() {
   say(array(4, { i in i * i }))
   say(array(3, { i in counted(i) }))
   say(calls)
+  say(bytes(array(3, { _ in Byte(65) })))
+  say(array(2, { _ in F64(3) }))
+  say(array(2, { _ in I8(-1) }))
   let k = 6
   say(array(2, { _ in k }))
 }

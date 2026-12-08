@@ -43,6 +43,23 @@ let ops = [
   '%', '<', '>', '!', '&', '|', '^', '~',
 ]
 
+// The keywords and the operators by their first byte, in the same order.
+let keywordsAt = byFirst(keywords)
+let opsAt = byFirst(ops)
+
+let byFirst(xs:[Bytes]):[[Bytes]] {
+  var out:[[Bytes]] = []
+  for _ in 0 ..< 128 {
+    let none:[Bytes] = []
+    out.push(none)
+  }
+  for x in xs {
+    let those = out[I64(x[0])]
+    those.push(x)
+  }
+  out
+}
+
 // Bytes that are tested for by number.
 let tab = 9
 let newline = 10
@@ -63,6 +80,10 @@ let isDigit(c:I64):Bool { c >= 48 && c <= 57 }
 
 let isHex(c:I64):Bool {
   isDigit(c) || (c >= 97 && c <= 102) || (c >= 65 && c <= 70)
+}
+
+let digitOf(c:I64, hex:Bool):Bool {
+  if hex { isHex(c) } else { isDigit(c) }
 }
 
 // A lower-case letter or `_`.
@@ -109,6 +130,12 @@ let hexOf(n:I64):Bytes {
 
 // Hex digits as the same number in decimal, however long it is.
 let hexToDecimal(digits:Bytes):Bytes {
+  // Up to fifteen digits fit in an Int64.
+  if digits.count <= 15 {
+    var n = 0
+    for d in digits { n = n * 16 + hexDigit(I64(d)) }
+    return n.text()
+  }
   // The number so far in decimal, lowest digit first.
   var out = [0]
   for d in digits {
@@ -227,6 +254,12 @@ extend Lexer {
     }
   }
 
+  // Moves on by `n` bytes that are neither a new line nor past ASCII.
+  let .skip(n:I64) {
+    .i += n
+    .col += n
+  }
+
   // Whether the token before this place is a `.`.
   let .afterDot():Bool {
     if .toks.count == 0 { return false }
@@ -238,16 +271,17 @@ extend Lexer {
     .toks.push(Tok { kind: kind, text: text, pos: pos })
   }
 
-  // Where the digits from `j` end, with `_` between any two of them.
-  let .digits(j:I64, digit:(I64):Bool, pos:ast.Pos):I64 {
+  // Where the digits from `j` end, with `_` between any two of them: hex
+  // digits if `hex`.
+  let .digits(j:I64, hex:Bool, pos:ast.Pos):I64 {
     var k = j
     while true {
-      if digit(.at(k)) {
+      if digitOf(.at(k), hex) {
         k += 1
-      } else if .at(k) == 95 && digit(.at(k - 1)) {
+      } else if .at(k) == 95 && digitOf(.at(k - 1), hex) {
         var m = k
         while .at(m) == 95 { m += 1 }
-        if !digit(.at(m)) {
+        if !digitOf(.at(m), hex) {
           ast.fail(pos, 'a `_` in a number goes between two digits')
         }
         k = m
@@ -262,18 +296,25 @@ extend Lexer {
   // the exponent after `p` is a power of two written in decimal.
   let .number(pos:ast.Pos) {
     let i = .i
+    // Most are decimal digits and no more.
+    var end = i
+    while isDigit(.at(end)) { end += 1 }
+    if .at(end) != 46 && !isIdent(.at(end)) {
+      .push(.intLit, .src.slice(i, end), pos)
+      .skip(end - i)
+      return
+    }
     let hex = .at(i) == 48 && lower(.at(i + 1)) == 120
-    let digit = if hex { isHex } else { isDigit }
     var float = false
     var j = if hex { i + 2 } else { i }
     let start = j
-    j = .digits(j, digit, pos)
+    j = .digits(j, hex, pos)
     // A dot belongs to the number only if a digit follows it or, in a hex
     // float, the exponent does: 0x1.p3 is fine, as it is in C.
     let exponent = hex && .at(j) == 46 && j > start && lower(.at(j + 1)) == 112
-    if .at(j) == 46 && (digit(.at(j + 1)) || exponent) {
+    if .at(j) == 46 && (digitOf(.at(j + 1), hex) || exponent) {
       float = true
-      j = .digits(j + 1, digit, pos)
+      j = .digits(j + 1, hex, pos)
     }
     if j == start { ast.fail(pos, '`0x` needs hex digits after it') }
     let mark = if hex { 112 } else { 101 }
@@ -281,7 +322,7 @@ extend Lexer {
       let sign = if .at(j + 1) == 43 || .at(j + 1) == 45 { 1 } else { 0 }
       if isDigit(.at(j + 1 + sign)) {
         float = true
-        j = .digits(j + 1 + sign, isDigit, pos)
+        j = .digits(j + 1 + sign, false, pos)
       }
     } else if hex && float {
       ast.fail(pos, 'a hex float needs an exponent, as in `0x1.8p0`')
@@ -296,8 +337,11 @@ extend Lexer {
       if value - value != 0.0 {
         ast.fail(pos, 'float literal is out of range')
       }
-      // Both of what it may be: a Float64, and a Float32.
-      let both = value.bits().text() ++ ' ' ++ F32(text).bits().text()
+      // Both of what it may be: a Float64, and a Float32. A Float64 that
+      // a Float32 holds is also the Float32 nearest the decimal.
+      let single = F32(value)
+      let near = if F64(single) == value { single } else { F32(text) }
+      let both = value.bits().text() ++ ' ' ++ near.bits().text()
       .push(.floatLit, both, pos)
     } else if hex {
       .push(.intLit, hexToDecimal(unscored(.src.slice(start, j))), pos)
@@ -311,7 +355,7 @@ extend Lexer {
     var j = .i
     while isIdent(.at(j)) { j += 1 }
     let text = .src.slice(.i, j)
-    let kind = if has(keywords, text) {
+    let kind = if has(keywordsAt[I64(text[0])], text) {
       TokKind.kw
     } else if isUpper(I64(text[0])) {
       .upper
@@ -319,7 +363,7 @@ extend Lexer {
       .lower
     }
     .push(kind, text, pos)
-    .advance(j - .i)
+    .skip(j - .i)
   }
 
   let .string(pos:ast.Pos) {
@@ -329,8 +373,20 @@ extend Lexer {
     .advance(close.count)
     // The bytes so far: collected, and made Bytes once at the end, as a
     // long literal would take long to grow a Bytes at a time.
-    let value:[Byte] = []
+    let parts:[Bytes] = []
     while true {
+      // Printable ASCII but `\` and `'` is itself, as much of it as there is.
+      var j = .i
+      while j < .src.count {
+        let b = I64(.src[j])
+        if b < 32 || b > 126 || b == backslash || b == apostrophe { break }
+        j += 1
+      }
+      if j > .i {
+        parts.push(.src.slice(.i, j))
+        .skip(j - .i)
+        continue
+      }
       if .i >= .src.count || (!many && I64(.src[.i]) == newline) {
         ast.fail(
           pos,
@@ -350,7 +406,7 @@ extend Lexer {
       if d != backslash {
         // Only printable ASCII is written as it is.
         if d > 126 || (d < 32 && !(many && d == newline)) { .unprintable(d) }
-        value.push(Byte(d))
+        parts.push(bytes([Byte(d)]))
         .advance(1)
         continue
       }
@@ -359,7 +415,8 @@ extend Lexer {
         if !isHex(.at(.i + 2)) || !isHex(.at(.i + 3)) {
           ast.fail(.pos(), '`\\x` needs two hex digits')
         }
-        value.push(Byte(hexDigit(.at(.i + 2)) * 16 + hexDigit(.at(.i + 3))))
+        let x = hexDigit(.at(.i + 2)) * 16 + hexDigit(.at(.i + 3))
+        parts.push(bytes([Byte(x)]))
         .advance(4)
         continue
       }
@@ -387,10 +444,11 @@ extend Lexer {
         ast.fail(.pos(), 'unknown escape in a literal')
         0
       }
-      value.push(Byte(byte))
+      parts.push(bytes([Byte(byte)]))
       .advance(2)
     }
-    .push(.strLit, bytes(value), pos)
+    let value = if parts.count == 1 { parts[0] } else { ''.join(parts) }
+    .push(.strLit, value, pos)
   }
 
   // The text of a `String` literal from here to `close`, which is passed
@@ -564,11 +622,14 @@ extend Lexer {
   }
 
   let .operator(pos:ast.Pos) {
-    for op in ops {
-      if .startsWith(op) {
-        .push(.op, op, pos)
-        .advance(op.count)
-        return
+    let c = .at(.i)
+    if c < 128 {
+      for op in opsAt[c] {
+        if .startsWith(op) {
+          .push(.op, op, pos)
+          .skip(op.count)
+          return
+        }
       }
     }
     // The whole character, not only its first byte.
@@ -580,12 +641,19 @@ extend Lexer {
   let .run() {
     while .i < .src.count {
       let c = I64(.src[.i])
-      if c == space || c == tab || c == carriage || c == newline {
+      if c == space || c == tab {
+        .skip(1)
+        continue
+      }
+      if c == carriage || c == newline {
         .advance(1)
         continue
       }
-      if .startsWith('//') {
-        while .i < .src.count && I64(.src[.i]) != newline { .advance(1) }
+      if c == 47 && .at(.i + 1) == 47 {
+        // A comment: the new line that ends it sets the column again.
+        var j = .i
+        while j < .src.count && I64(.src[j]) != newline { j += 1 }
+        if j < .src.count { .i = j } else { .advance(j - .i) }
         continue
       }
       let pos = .pos()

@@ -2970,6 +2970,13 @@ let partAt(s:Bytes, i:I64, part:Bytes):Bool {
 }
 
 // Copies `s` into `out` from index `at` on; returns the index after it.
+// `n` bytes of 0, made by doubling rather than a byte at a time.
+let zeroBytes(n:I64):Bytes {
+  var z = \'\\0\'
+  while z.count * 2 <= n { z = z ++ z }
+  if z.count >= n { z.slice(0, n) } else { z ++ z.slice(0, n - z.count) }
+}
+
 let copyInto(out:Bytes, at:I64, s:Bytes):I64 {
   var k = 0
   while k < s.count {
@@ -3062,7 +3069,7 @@ h a
       i = i + 1
     }
     if parts.count > 1 { total = total + self.count * (parts.count - 1) }
-    let out = bytes(array(total, { k in Byte(0) }))
+    let out = zeroBytes(total)
     var at = 0
     i = 0
     while i < parts.count {

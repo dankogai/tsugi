@@ -201,6 +201,12 @@ function constant(e: Expr): boolean {
     case "binary":
       return ["+", "-", "*"].includes(e.op) && constant(e.l) &&
         constant(e.r);
+    case "ctor":
+      // A small integer converted, as `Byte(0)` is: every number type
+      // holds it.
+      return e.conv !== undefined && e.args.length === 1 &&
+        e.args[0].k === "int" && /^\d{1,3}$/.test(e.args[0].text) &&
+        Number(e.args[0].text) < 128;
     default:
       return false;
   }

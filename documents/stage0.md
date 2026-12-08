@@ -251,11 +251,13 @@ names, its declaration and the extensions it may dispatch to once, in
 `Machine.callees`; a struct's field, once, the place it is at, in the
 `place` of the expression that reads it; and a frame binds a function's
 type parameters as two arrays, which a call with none leaves empty. Small
-integers, `true`, `false` and `()` are values made once. A World's first
-`eval` makes the heap larger with `makeRoom`, by making values of about
-eight megabytes that are then thrown away: wasmtime grows its heap only as
-far as it must, and a heap that the interpreter's values almost fill is
-collected again and again, which made it several times slower.
+integers, `true`, `false` and `()` are values made once. The first `eval`
+of a program makes the heap larger with `makeRoom`, by making values of
+sixteen megabytes, kept at once and then thrown away: wasmtime grows its
+heap only as far as it must, and a heap that the values in use almost
+fill is collected again and again, which made reading core and the
+interpreter several times slower. Core's tokens are read once, for every
+World; each World parses and checks them itself.
 
 A World's own program has `World`, `eval` and `global` from
 `inner.tsugi`, where a World is a struct holding a handle, and the
@@ -525,9 +527,9 @@ functions generated per array type on first use, with the bounds checks
 inside them. `Bytes` goes through the same generator.
 
 `array(n, f)`, where `f` takes no notice of its argument and gives a
-constant (a number, a Bool, or `+`, `-` and `*` of them), is a call to the
-helper `fill`, which makes the array with that value in every element at
-once.
+constant (a number, a Bool, `+`, `-` and `*` of them, or a small integer
+converted, as `Byte(0)` is), is a call to the helper `fill`, which makes
+the array with that value in every element at once.
 
 An array's storage doubles when `push` finds it full; the spare elements hold
 copies of the pushed value until they are used, since WebAssembly has no

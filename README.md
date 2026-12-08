@@ -65,10 +65,12 @@ compiler.
 - **Generics by monomorphization.** Each instantiation of a generic function
   or type that is reachable from `main` is compiled as its own copy, so no
   value is ever boxed. The price is that polymorphic recursion is rejected.
-- **Closures capture by value.** A function value is a GC struct holding its
-  code and a copy of each variable it uses. Only immutable `let` bindings can
-  be captured, so a copy is indistinguishable from the original. Top-level
-  variables are not captured at all; there is one of each.
+- **Closures copy a `let` and share a `var`.** A function value is a GC
+  struct holding its code and each variable it uses: a copy of a `let`,
+  which cannot differ from the original, and a reference to a box that
+  holds a `var`, which the function it is written in uses too. Only a `var`
+  that a closure uses is kept in a box. Top-level variables are not
+  captured at all; there is one of each.
 - **No C FFI.** The outside world is reached through WASI and host imports.
 - **Self-hosting early.** `stage0/` is a throwaway bootstrap compiler. Once
   tsugi can compile itself, the self-compiled `.wasm` becomes the bootstrap
@@ -497,9 +499,6 @@ and runs every golden test in `stage0/tests`.
 - `array(n, f)` and `bytes(xs)` as functions of their types
 - properties with a getter and a setter; `x.count` is built in
 - more of ranges: ends that are not integers
-- a local `var` inside a function value: closures capture by value, so a
-  `var` has to be copied into a `let` before a closure can use it (a
-  top-level `var` has no such limit)
 - noticing that `while true { ... }` never falls through: a function that
   ends in one still needs a final value or `return`
 - more of `String`: searching and splitting

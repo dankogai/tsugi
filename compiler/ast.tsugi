@@ -692,6 +692,10 @@ struct FnDecl {
   // What parses the body, if it is still to be parsed; `body` is empty
   // until then (see `parser.parse`).
   .later:(():Expr)? = nil,
+  // The locals of the body, lambdas included, that are a `var` a lambda
+  // captures: each is kept in a box, which the lambda shares (set by the
+  // checker).
+  .boxed:[Bytes:Bool] = [:],
 }
 
 // A top-level `let` or `var`: one value for the whole program, made before

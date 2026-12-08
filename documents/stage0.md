@@ -373,7 +373,8 @@ right side first. The emitter writes the bits of the type it finds.
 
 **Captures.** Each binding records how many closures deep it was made. Looking
 up a variable from deeper inside records it as a capture of every closure in
-between.
+between. A `var` captured so is added to `boxed` of the function, which tells
+the emitter to keep it in a box.
 
 **Functions of types.** `let Type.name` is parsed as an `extend Type` that
 holds that one thing. Every function of a type is an ordinary
@@ -480,7 +481,10 @@ work list. Nothing unreachable is emitted.
   code reference, and the code takes the closure itself as an extra first
   parameter. A closure that captures variables allocates a subtype with one
   more field per capture; its code casts the closure back to that subtype and
-  copies the fields into locals. A top-level function used as a value gets a
+  copies the fields into locals. A captured `var` is kept in a box,
+  `$%box<T>`, a struct of one mutable field: the function declares the local
+  as a box, a parameter comes in as `$x%arg` and is put in one, and the
+  closure's field holds the box. A top-level function used as a value gets a
   small wrapper that adapts it to this convention.
 - **Locals.** Reference-typed locals are declared nullable, because
   WebAssembly wants a default value, and read back through `ref.as_non_null`.

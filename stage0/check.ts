@@ -1207,6 +1207,7 @@ let atTop = false;
 // `isGlobal`: `f` is the initializer of a top-level variable.
 function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   const sig = info.fns.get(f.name)!;
+  f.boxed = new Set();
   const mod = f.mod;
   selfType = f.selfTy;
   // Every "this type must implement that trait" that a use of a bounded
@@ -1360,16 +1361,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return undefined;
   }
 
-  // Closures copy what they capture, which a later assignment would not
-  // reach, so a `var` stays out of them.
-  function noCapture(b: Binding, name: string, pos: Pos) {
-    if (b.mut && b.level < capturing.length) {
-      fail(
-        pos,
-        "`" + name + "` is a `var` and cannot be used inside a function " +
-          "value; copy it into a `let` first",
-      );
-    }
+  // A `var` that a lambda captures is shared with it: it is kept in a box,
+  // which the function and its lambdas all reach it through.
+  function share(b: Binding) {
+    if (b.mut && b.level < capturing.length) f.boxed!.add(b.local);
   }
 
   // Where a value of the type `name` is wanted at some type arguments,
@@ -2091,7 +2086,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "var": {
         const b = lookup(e.name);
         if (b !== undefined) {
-          noCapture(b, e.name, e.pos);
+          share(b);
           e.local = b.local;
           return b.ty;
         }
@@ -3614,7 +3609,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               "cannot assign to `" + target.name + "`: declare it with `var`",
             );
           }
-          noCapture(b, target.name, target.pos);
+          share(b);
           target.local = b.local;
           expect(e.value, b.ty, "assigned value");
         } else if (target.k === "index") {

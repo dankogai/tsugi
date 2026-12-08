@@ -1903,16 +1903,10 @@ extend Checker {
 
   let .isLocal(name:Bytes):Bool { present(.lookup(name)) }
 
-  // Closures copy what they capture, which a later assignment would not
-  // reach, so a `var` stays out of them.
-  let .noCapture(b:Binding, name:Bytes, pos:ast.Pos) {
-    if b.mut && b.level < .capturing.count {
-      ast.fail(
-        pos,
-        '`' ++ name ++ '` is a `var` and cannot be used inside a function ' ++
-          'value; copy it into a `let` first',
-      )
-    }
+  // A `var` that a lambda captures is shared with it: it is kept in a box,
+  // which the function and its lambdas all reach it through.
+  let .share(b:Binding) {
+    if b.mut && b.level < .capturing.count { .f.boxed[b.local] = true }
   }
 
   let .expect(e:ast.Expr, want:ast.Type, what:Bytes) {
@@ -2908,7 +2902,7 @@ extend Checker {
 
   let .varExpr(e:ast.Expr, name:Bytes):ast.Type {
     if let b = .lookup(name) {
-      .noCapture(b, name, e.pos)
+      .share(b)
       e.node = .varExpr(name: name, local: .some(b.local))
       return b.ty
     }
@@ -4676,7 +4670,7 @@ extend Checker {
             'cannot assign to `' ++ name ++ '`: declare it with `var`',
           )
         }
-        .noCapture(b, name, target.pos)
+        .share(b)
         target.node = .varExpr(name: name, local: .some(b.local))
         .expect(value, b.ty, 'assigned value')
       }

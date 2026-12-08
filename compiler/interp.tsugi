@@ -25,7 +25,8 @@ use check
 
 // A function as a value: a top-level function at its type arguments, or a
 // lambda with what it has captured. `named` is the local by which a lambda
-// declared with a name calls itself.
+// declared with a name calls itself, and `boxed` the locals of the function
+// it is written in that are kept in a box (see `Frame`).
 struct Fn {
   .name:Bytes = noName,
   .targs:[ast.Type] = noTypes,
@@ -35,11 +36,16 @@ struct Fn {
   .args:[ast.Type] = noTypes,
   .captured:[Bytes:Value] = noValues,
   .named:Bytes = noName,
+  .boxed:[Bytes:Bool] = noBoxed,
 }
 
 // One call: its locals, what its type parameters are, and for a lambda the
 // values it captured and itself, which `$` means. What is not written to is
 // shared by the calls that have it empty, as most do.
+//
+// A local of `boxed`, a `var` that a lambda captures, is kept in a box: an
+// array of its one value, which the lambda captures in place of the value,
+// so that the two share it.
 struct Frame {
   // The names of its locals, and their values at the same places.
   .localNames:[Bytes] = [],
@@ -48,6 +54,7 @@ struct Frame {
   .args:[ast.Type] = noTypes,
   .captured:[Bytes:Value] = noValues,
   .callee:Value = nothing,
+  .boxed:[Bytes:Bool] = noBoxed,
 }
 
 extend Frame {
@@ -66,6 +73,37 @@ extend Frame {
     } else {
       .localNames.push(name)
       .localValues.push(v)
+    }
+  }
+
+  // Gives the local `name` the value `v` as it comes into being: in a new
+  // box, if it is kept in one.
+  let .bind(name:Bytes, v:Value) {
+    if .boxed.count > 0 && .boxed.has(name) {
+      .set(name, .array([v]))
+    } else {
+      .set(name, v)
+    }
+  }
+
+  // What the local `name` holds: its value, or its box.
+  let .held(name:Bytes):Value {
+    if let v = .get(name) { return v }
+    .captured[name] ?? nothing
+  }
+
+  // The value of the local `name`.
+  let .value(name:Bytes):Value {
+    let v = .held(name)
+    if .boxed.count > 0 && .boxed.has(name) { arrayOf(v)[0] } else { v }
+  }
+
+  // Sets the local `name`, which is there already, to `v`.
+  let .assign(name:Bytes, v:Value) {
+    if .boxed.count > 0 && .boxed.has(name) {
+      arrayOf(.held(name))[0] = v
+    } else {
+      .set(name, v)
     }
   }
 
@@ -93,6 +131,7 @@ let noNames:[Bytes] = []
 let noTypes:[ast.Type] = []
 let noParams:[ast.LambdaParam] = []
 let noValues:[Bytes:Value] = [:]
+let noBoxed:[Bytes:Bool] = [:]
 
 // `t` with each type parameter of `names` the type of `args` at the same
 // place: what `ast.subst` does, without a map to look them up in, as a
@@ -670,12 +709,12 @@ extend Machine {
     if c.native > 0 && .carryOut(c.native, targs, args) { return }
     let decl = c.decl ?? bad('the body of ' ++ c.name)
     let frame = if c.sig.tparams.count == 0 {
-      Frame()
+      Frame { boxed: decl.boxed }
     } else {
-      Frame { names: c.sig.tparams, args: targs }
+      Frame { names: c.sig.tparams, args: targs, boxed: decl.boxed }
     }
     for i in 0 ..< decl.params.count {
-      frame.set(decl.params[i].local, args[i])
+      frame.bind(decl.params[i].local, args[i])
     }
     .enter()
     .todo.push(Task.work(decl.body, frame))
@@ -798,9 +837,10 @@ extend Machine {
       args: f.args,
       captured: f.captured,
       callee: callee,
+      boxed: f.boxed,
     }
-    if f.named.count > 0 { frame.set(f.named, callee) }
-    for i in 0 ..< f.params.count { frame.set(f.params[i].local, args[i]) }
+    if f.named.count > 0 { frame.bind(f.named, callee) }
+    for i in 0 ..< f.params.count { frame.bind(f.params[i].local, args[i]) }
     .enter()
     .todo.push(Task.work(f.body ?? bad('a body'), frame))
   }
@@ -817,10 +857,7 @@ extend Machine {
     }
   }
 
-  let .local(name:Bytes, f:Frame):Value {
-    if let v = f.get(name) { return v }
-    f.captured[name] ?? nothing
-  }
+  let .local(name:Bytes, f:Frame):Value { f.value(name) }
 
   // Where the field `name` of the struct `adt` is.
   // Where the field `name` of the struct `adt` is, which `e` reads: the
@@ -1167,7 +1204,7 @@ extend Machine {
     while true {
       if i > 0 {
         match stmts[i - 1].node {
-          .letStmt(local: local) => { f.set(local, .vals.pop()) }
+          .letStmt(local: local) => { f.bind(local, .vals.pop()) }
           .exprStmt(_, _) => { .vals.pop() }
         }
       }
@@ -1218,7 +1255,7 @@ extend Machine {
     var captured = noValues
     if captures.count > 0 {
       captured = [:]
-      for c in captures { captured[c.local] = .local(c.local, f) }
+      for c in captures { captured[c.local] = f.held(c.local) }
     }
     .function(Fn {
       params: params,
@@ -1227,6 +1264,7 @@ extend Machine {
       args: f.args,
       captured: captured,
       named: nameLocal,
+      boxed: f.boxed,
     })
   }
 
@@ -1632,7 +1670,7 @@ extend Machine {
         if let g = glob {
           .globals[g] = v
         } else {
-          f.set(local ?? bad('a local'), v)
+          f.assign(local ?? bad('a local'), v)
         }
       }
       .fieldExpr(name: name, global: glob) => {
@@ -1659,7 +1697,7 @@ extend Machine {
     match p.node {
       .wildPat => true,
       .bindPat(_, local) => {
-        f.set(local, v)
+        f.bind(local, v)
         true
       }
       .intPat(text) => intOf(v) == literal(text),

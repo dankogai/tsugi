@@ -286,9 +286,12 @@ x
 
 ## What a closure can use
 
-A closure may use the parameters and `let` variables around it. It copies
-them when it is made, so a `var` cannot be used inside one: copy it into a
-`let` first. A top-level variable is not copied. There is one of it, and a
+A closure may use the parameters and variables around it. A `let` and a
+parameter cannot change, so the closure keeps a copy of each. A `var` it
+shares with the function it is written in: what either assigns to it, the
+other sees, even after that function has returned. A `var` made anew each
+time round a loop is a new one each time, so a closure made in one turn
+keeps its own. A top-level variable is not copied. There is one of it, and a
 closure reads and assigns it like any other function.
 
 ```tsugi
@@ -303,10 +306,15 @@ let counted(f:(I64):I64):(I64):I64 {
 
 let main() {
   var base = 10
-  let now = base
-  let addBase:(I64):I64 = { $0 + now }
+  let addBase:(I64):I64 = { $0 + base }
   base = 20
   say(addBase(1))
+
+  var steps = 0
+  let step = { steps += 1 }
+  step()
+  step()
+  say(steps)
 
   let double = counted({ $0 * 2 })
   say(double(double(3)))
@@ -315,7 +323,8 @@ let main() {
 ```
 
 ```text
-11
+21
+2
 12
 2
 ```
@@ -391,8 +400,7 @@ let main() {
   on it.
 - A closure takes it in either form: `{ (var n:I64) in ... }`, or
   `{ var total, x in total += x; total }` with each name on its own.
-- Like any `var`, such a parameter cannot be used inside a closure;
-  copy it into a `let` first.
+- Like any `var`, such a parameter is shared with a closure that uses it.
 
 ## Default values
 

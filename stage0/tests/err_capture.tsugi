@@ -1,5 +1,0 @@
-let main() {
-  var n = 1;
-  let f = { ():I64 in n + 1 };
-  say(f());
-}

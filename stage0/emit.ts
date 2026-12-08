@@ -58,6 +58,8 @@ type Work = {
   ret: Type;
   body: Expr;
   closure?: Closure;
+  // The locals kept in a box: a `var` that a lambda captures.
+  boxed: Set<string>;
 };
 
 // Present on lambdas. `fnType` is the wasm closure type the lambda is used
@@ -220,6 +222,21 @@ export function emit(program: Program, info: Info): string {
   const typeSeen = new Set<string>();
   // Closure structs of capturing lambdas, already rendered.
   const envTypes: string[] = [];
+  // The boxes made so far, by name.
+  const boxTypes = new Set<string>();
+
+  // The type of a box that keeps a `t`: a struct of one field that can be
+  // set, which a function and the lambdas that capture a `var` of it share.
+  function boxType(t: Type): string {
+    const name = "$%box<" + mangle(t) + ">";
+    if (!boxTypes.has(name)) {
+      boxTypes.add(name);
+      envTypes.push(
+        "(type " + name + " (struct (field (mut " + localType(t) + "))))",
+      );
+    }
+    return name;
+  }
   // Functions that adapt a top-level function to the closure convention.
   const wrappers = new Map<string, string>();
   // Every function named by a ref.func; wasm wants them declared.
@@ -261,6 +278,7 @@ export function emit(program: Program, info: Info): string {
         })),
         ret: subst(sig.ret, env),
         body: decl.body,
+        boxed: decl.boxed ?? new Set(),
       });
     }
     return wasmName;
@@ -662,6 +680,24 @@ export function emit(program: Program, info: Info): string {
       const g = "(local.get " + local + ")";
       return isRef(t) ? "(ref.as_non_null " + g + ")" : g;
     }
+    // The value of the local variable `local`, kept in a box or not.
+    function readLocal(local: string, t: Type): string {
+      if (!w.boxed.has(local)) return get("$" + local, t);
+      const g = "(struct.get " + boxType(t) + " 0 (local.get $" + local + "))";
+      return isRef(t) ? "(ref.as_non_null " + g + ")" : g;
+    }
+    // Declares the local `local` and sets it to `code`, a `t`: in a box of
+    // its own if it is kept in one.
+    function bindLocal(local: string, t: Type, code: string): string {
+      if (w.boxed.has(local)) {
+        const box = boxType(t);
+        locals.push("(local $" + local + " (ref null " + box + "))");
+        return "(local.set $" + local + " (struct.new " + box + " " + code +
+          "))";
+      }
+      locals.push("(local $" + local + " " + localType(t) + ")");
+      return "(local.set $" + local + " " + code + ")";
+    }
     // A top-level variable. Like a local it is nullable if a reference,
     // and null until its initializer has run.
     function globalGet(name: string, t: Type): string {
@@ -715,7 +751,7 @@ export function emit(program: Program, info: Info): string {
         case "var": {
           if (e.global !== undefined) return globalGet(e.global, ty);
           if (e.fn === undefined) {
-            return ty.k === "unit" ? "" : get("$" + e.local!, ty);
+            return ty.k === "unit" ? "" : readLocal(e.local!, ty);
           }
           const targs = e.targs!.map((t) => subst(t, w.env));
           return fnValue(e.fn, targs, e.pos);
@@ -820,8 +856,13 @@ export function emit(program: Program, info: Info): string {
             struct = name + ".env";
             let fields = "(field (ref " + fnType + ".code))";
             for (const c of captures) {
-              fields += " (field " + valType(c.ty) + ")";
-              alloc += " " + get("$" + c.local, c.ty);
+              if (w.boxed.has(c.local)) {
+                fields += " (field (ref " + boxType(c.ty) + "))";
+                alloc += " (ref.as_non_null (local.get $" + c.local + "))";
+              } else {
+                fields += " (field " + valType(c.ty) + ")";
+                alloc += " " + get("$" + c.local, c.ty);
+              }
             }
             envTypes.push(
               "(type " + struct + " (sub final " + fnType + " (struct " +
@@ -840,6 +881,7 @@ export function emit(program: Program, info: Info): string {
             ret: ty.ret,
             body: e.body,
             closure: { fnType, struct, captures, self: e.nameLocal },
+            boxed: w.boxed,
           });
           return "(struct.new " + struct + " " + alloc + ")";
         }
@@ -1125,6 +1167,11 @@ export function emit(program: Program, info: Info): string {
               value(e.value) + ")";
           }
           if (target.k !== "var") throw new Error("bad assignment target");
+          if (w.boxed.has(target.local!)) {
+            return "(struct.set " + boxType(typeOf(e.value)) +
+              " 0 (local.get $" +
+              target.local! + ") " + value(e.value) + ")";
+          }
           return "(local.set $" + target.local! + " " + value(e.value) + ")";
         }
       }
@@ -1136,9 +1183,7 @@ export function emit(program: Program, info: Info): string {
       const out: string[] = [];
       for (const s of e.stmts) {
         if (s.k === "let") {
-          const t = typeOf(s.init);
-          locals.push("(local $" + s.local! + " " + localType(t) + ")");
-          out.push("(local.set $" + s.local! + " " + value(s.init) + ")");
+          out.push(bindLocal(s.local!, typeOf(s.init), value(s.init)));
         } else if (typeOf(s.e).k === "unit") {
           out.push(expr(s.e));
         } else {
@@ -1157,8 +1202,7 @@ export function emit(program: Program, info: Info): string {
         case "wild":
           return [];
         case "bind":
-          locals.push("(local $" + p.local! + " " + localType(t) + ")");
-          return ["(local.set $" + p.local! + " " + get(v, t) + ")"];
+          return [bindLocal(p.local!, t, get(v, t))];
         case "int":
           return [
             "(br_if " + next + " (i64.ne " + get(v, t) + " (i64.const " +
@@ -1216,10 +1260,7 @@ export function emit(program: Program, info: Info): string {
             const field = "(struct.get " + struct + " " + i +
               " (ref.cast (ref " + struct + ") " + get(v, t) + "))";
             if (sub.k === "bind") {
-              locals.push(
-                "(local $" + sub.local! + " " + localType(fields[i]) + ")",
-              );
-              out.push("(local.set $" + sub.local! + " " + field + ")");
+              out.push(bindLocal(sub.local!, fields[i], field));
             } else {
               const tmp = temp(fields[i]);
               out.push("(local.set " + tmp + " " + field + ")");
@@ -1240,7 +1281,10 @@ export function emit(program: Program, info: Info): string {
       // Captured values keep the local names they have outside the lambda.
       for (let i = 0; i < c.captures.length; i++) {
         const cap = c.captures[i];
-        locals.push("(local $" + cap.local + " " + localType(cap.ty) + ")");
+        const kept = w.boxed.has(cap.local)
+          ? "(ref null " + boxType(cap.ty) + ")"
+          : localType(cap.ty);
+        locals.push("(local $" + cap.local + " " + kept + ")");
         prologue.push(
           "(local.set $" + cap.local + " (struct.get " + c.struct + " " +
             (i + 1) + " (ref.cast (ref " + c.struct +
@@ -1254,7 +1298,15 @@ export function emit(program: Program, info: Info): string {
       prologue.push("(local.set $" + c.self + " (local.get $%clo))");
     }
     for (const p of w.params) {
-      header += " (param $" + p.local + " " + valType(p.ty) + ")";
+      if (w.boxed.has(p.local)) {
+        // The argument comes in as itself, and goes into a box.
+        header += " (param $" + p.local + "%arg " + valType(p.ty) + ")";
+        prologue.push(
+          bindLocal(p.local, p.ty, "(local.get $" + p.local + "%arg)"),
+        );
+      } else {
+        header += " (param $" + p.local + " " + valType(p.ty) + ")";
+      }
     }
     header += result(w.ret);
     const code = body(w.body);

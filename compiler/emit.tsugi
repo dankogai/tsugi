@@ -56,6 +56,8 @@ struct Work {
   .ret:ast.Type,
   .body:ast.Expr,
   .closure:Closure? = nil,
+  // The locals kept in a box: a `var` that a lambda captures.
+  .boxed:[Bytes:Bool] = [:],
 }
 
 // A field of a concrete struct type.
@@ -435,6 +437,8 @@ struct Emitter {
   .types:[ast.Type] = [],
   .typeSeen:[Bytes:Bool] = [:],
   .envTypes:[Bytes] = [],
+  // The boxes made so far, by name.
+  .boxTypes:[Bytes:Bool] = [:],
   .wrappers:[Bytes:Bytes] = [:],
   .funcRefs:[Bytes] = [],
   .helpers:[Bytes:Bytes] = [:],
@@ -491,6 +495,7 @@ extend Emitter {
         params: params,
         ret: ast.subst(sig.ret, env),
         body: decl.body,
+        boxed: decl.boxed,
       })
     }
     wasmName
@@ -552,6 +557,18 @@ extend Emitter {
 
   let .localType(t:ast.Type):Bytes {
     if isRef(t) { '(ref null ' ++ .heapType(t) ++ ')' } else { .valType(t) }
+  }
+
+  // The type of a box that keeps a `t`: a struct of one field that can be
+  // set, which a function and the lambdas that capture a `var` of it share.
+  let .boxType(t:ast.Type):Bytes {
+    let name = '$%box<' ++ mangle(t) ++ '>'
+    if !.boxTypes.has(name) {
+      .boxTypes[name] = true
+      .envTypes.push('(type ' ++ name ++ ' (struct (field (mut ' ++
+        .localType(t) ++ '))))')
+    }
+    name
   }
 
   let .result(t:ast.Type):Bytes {
@@ -990,7 +1007,7 @@ extend Code {
           return .em.fnValue(f, ast.substAll(targs, .w.env), e.pos)
         }
         if ast.isUnit(ty) { return '' }
-        localGet('$' ++ ast.sure(local), ty)
+        .readLocal(ast.sure(local), ty)
       }
       .callExpr(callee, args, direct, targs, _, _) => {
         .call(e, ty, callee, args, direct, targs)
@@ -1242,8 +1259,13 @@ extend Code {
       shape = name ++ '.env'
       var fields = '(field (ref ' ++ fnType ++ '.code))'
       for c in caught {
-        fields ++= ' (field ' ++ .em.valType(c.ty) ++ ')'
-        alloc ++= ' ' ++ localGet('$' ++ c.local, c.ty)
+        if .w.boxed.has(c.local) {
+          fields ++= ' (field (ref ' ++ .em.boxType(c.ty) ++ '))'
+          alloc ++= ' (ref.as_non_null (local.get $' ++ c.local ++ '))'
+        } else {
+          fields ++= ' (field ' ++ .em.valType(c.ty) ++ ')'
+          alloc ++= ' ' ++ localGet('$' ++ c.local, c.ty)
+        }
       }
       .em.envTypes.push('(type ' ++ shape ++ ' (sub final ' ++ fnType ++
         ' (struct ' ++ fields ++ ')))')
@@ -1267,6 +1289,7 @@ extend Code {
         captures: caught,
         named: nameLocal,
       }),
+      boxed: .w.boxed,
     })
     '(struct.new ' ++ shape ++ ' ' ++ alloc ++ ')'
   }
@@ -1485,7 +1508,12 @@ extend Code {
         if let g = glob {
           return '(global.set $' ++ g ++ ' ' ++ .value(value) ++ ')'
         }
-        '(local.set $' ++ ast.sure(local) ++ ' ' ++ .value(value) ++ ')'
+        let name = ast.sure(local)
+        if .w.boxed.has(name) {
+          return '(struct.set ' ++ .em.boxType(.typeOf(value)) ++
+            ' 0 (local.get $' ++ name ++ ') ' ++ .value(value) ++ ')'
+        }
+        '(local.set $' ++ name ++ ' ' ++ .value(value) ++ ')'
       }
       .fieldExpr(e: inner, name: name, global: glob) => {
         if let g = glob {
@@ -1509,15 +1537,34 @@ extend Code {
     }
   }
 
+  // The value of the local variable `local`, kept in a box or not.
+  let .readLocal(local:Bytes, t:ast.Type):Bytes {
+    if !.w.boxed.has(local) { return localGet('$' ++ local, t) }
+    let g = '(struct.get ' ++ .em.boxType(t) ++ ' 0 (local.get $' ++ local ++
+      '))'
+    if isRef(t) { '(ref.as_non_null ' ++ g ++ ')' } else { g }
+  }
+
+  // Declares the local `local` and sets it to `code`, a `t`: in a box of
+  // its own if it is kept in one.
+  let .bindLocal(local:Bytes, t:ast.Type, code:Bytes):Bytes {
+    if .w.boxed.has(local) {
+      let box = .em.boxType(t)
+      .locals.push('(local $' ++ local ++ ' (ref null ' ++ box ++ '))')
+      return '(local.set $' ++ local ++ ' (struct.new ' ++ box ++ ' ' ++
+        code ++ '))'
+    }
+    .locals.push('(local $' ++ local ++ ' ' ++ .em.localType(t) ++ ')')
+    '(local.set $' ++ local ++ ' ' ++ code ++ ')'
+  }
+
   // The same for the statements of a block and the expression it ends in.
   let .seq(stmts:[ast.Stmt], tail:ast.Expr?):Bytes {
     let out:[Bytes] = []
     for s in stmts {
       match s.node {
         .letStmt(init: init, local: local) => {
-          let t = .typeOf(init)
-          .locals.push('(local $' ++ local ++ ' ' ++ .em.localType(t) ++ ')')
-          out.push('(local.set $' ++ local ++ ' ' ++ .value(init) ++ ')')
+          out.push(.bindLocal(local, .typeOf(init), .value(init)))
         }
         .exprStmt(inner, _) => {
           if ast.kind(.typeOf(inner)) == 'unit' {
@@ -1544,10 +1591,7 @@ extend Code {
     let out:[Bytes] = []
     match p.node {
       .wildPat => {}
-      .bindPat(_, local) => {
-        .locals.push('(local $' ++ local ++ ' ' ++ .em.localType(t) ++ ')')
-        out.push('(local.set $' ++ local ++ ' ' ++ localGet(v, t) ++ ')')
-      }
+      .bindPat(_, local) => { out.push(.bindLocal(local, t, localGet(v, t))) }
       .intPat(text) => {
         out.push('(br_if ' ++ next ++ ' (i64.ne ' ++ localGet(v, t) ++
           ' (i64.const ' ++ text ++ ')))')
@@ -1594,9 +1638,7 @@ extend Code {
           match sub.node {
             .wildPat => { continue }
             .bindPat(_, local) => {
-              .locals.push('(local $' ++ local ++ ' ' ++
-                .em.localType(fields[i]) ++ ')')
-              out.push('(local.set $' ++ local ++ ' ' ++ field ++ ')')
+              out.push(.bindLocal(local, fields[i], field))
             }
             _ => {
               let tmp = .temp(fields[i])
@@ -1620,8 +1662,12 @@ extend Code {
       // Captured values keep the local names they have outside the lambda.
       for i in 0 ..< c.captures.count {
         let cap = c.captures[i]
-        .locals.push('(local $' ++ cap.local ++ ' ' ++
-          .em.localType(cap.ty) ++ ')')
+        let kept = if .w.boxed.has(cap.local) {
+          '(ref null ' ++ .em.boxType(cap.ty) ++ ')'
+        } else {
+          .em.localType(cap.ty)
+        }
+        .locals.push('(local $' ++ cap.local ++ ' ' ++ kept ++ ')')
         prologue.push('(local.set $' ++ cap.local ++ ' (struct.get ' ++
           c.shape ++ ' ' ++ (i + 1).text() ++ ' (ref.cast (ref ' ++ c.shape ++
           ') (local.get $%clo))))')
@@ -1633,7 +1679,16 @@ extend Code {
       }
     }
     for p in .w.params {
-      header ++= ' (param $' ++ p.local ++ ' ' ++ .em.valType(p.ty) ++ ')'
+      if .w.boxed.has(p.local) {
+        // The argument comes in as itself, and goes into a box.
+        header ++= ' (param $' ++ p.local ++ '%arg ' ++ .em.valType(p.ty) ++
+          ')'
+        prologue.push(
+          .bindLocal(p.local, p.ty, '(local.get $' ++ p.local ++ '%arg)'),
+        )
+      } else {
+        header ++= ' (param $' ++ p.local ++ ' ' ++ .em.valType(p.ty) ++ ')'
+      }
     }
     header ++= .em.result(.w.ret)
     let code = .body(.w.body)

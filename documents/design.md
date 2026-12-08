@@ -289,16 +289,19 @@ and `print` writes what `text` of `Printable` returns.
 - `Option<T>`, written `T?`, is declared in tsugi like any other type. The standard names
   are ordinary declarations that every file can see, not keywords.
 
-## Closures capture by value
+## Closures copy a `let` and share a `var`
 
-A function value is a small GC struct: a reference to its code, and a copy of
-each variable the body uses.
+A function value is a small GC struct: a reference to its code, and each
+variable the body uses.
 
-Copying is simple and fast, but a copy can go stale if the original changes.
-tsugi closes that hole from the other side: only immutable `let` bindings and
-parameters can be captured, so a copy can never differ from its original. A
-`var` has to be copied into a `let` first, which makes the snapshot visible
-in the source.
+A `let` or a parameter cannot change, so a copy of it can never differ from
+the original, and copying is simple and fast. A `var` can change, so a copy
+could go stale: the closure shares it instead. The checker marks each `var`
+that a closure uses, and such a `var` alone is kept in a box, a GC struct of
+one field. The function it belongs to and every closure that uses it reach
+it through the box. A `var` no closure uses stays a plain local, as fast as
+before. A `var` declared in a loop gets a new box each turn, so closures
+made in different turns do not share it.
 
 Top-level variables are not captured. There is exactly one of each, so a
 function value reaches it directly, and a top-level `var` is the way to share

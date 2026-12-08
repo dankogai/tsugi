@@ -1161,10 +1161,12 @@ A function value is written in braces, a closure:
   `{ ... }()` calls it at once, and that is how a few statements are used
   as a value. After the `=>` of a `match` braces hold the arm's statements,
   unless they name parameters.
-- A closure may use the parameters and `let` variables of the functions
-  around it. It **copies** them when it is created. A `var` cannot be used
-  inside a closure; copy it into a `let` first. A top-level variable is
-  not copied, and can be read and assigned.
+- A closure may use the parameters and variables of the functions around
+  it. It **copies** a `let` and a parameter when it is created, and
+  **shares** a `var`: what the function or the closure assigns to it, the
+  other sees, for as long as either lives. A `var` declared in a loop is a
+  new one each turn. A top-level variable is not copied, and can be read
+  and assigned.
 - `return` in a closure leaves the closure.
 
 ## Generics

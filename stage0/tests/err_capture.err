@@ -1,1 +1,0 @@
-err_capture.tsugi:3:23: error: `n` is a `var` and cannot be used inside a function value; copy it into a `let` first

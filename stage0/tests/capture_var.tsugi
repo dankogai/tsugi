@@ -1,0 +1,54 @@
+// A `var` that a closure captures is shared with it: what either does to
+// it, the other sees.
+let counter():():I64 {
+  var n = 0
+  { n += 1; n }
+}
+
+typealias Thunk = ():I64
+
+// A parameter declared `var` too.
+let from(var n:I64):():I64 { { n += 1; n } }
+
+let main() {
+  var total = 0
+  let add = { (x:I64) in total += x }
+  add(3)
+  add(4)
+  say(total)
+  total = 100
+  add(1)
+  say(total)
+  let c = counter()
+  c()
+  c()
+  say(c())
+  var names:[Bytes] = []
+  let keep = { (s:Bytes) in names = names ++ [s] }
+  keep('a')
+  keep('b')
+  say(names)
+  var f = 1.5
+  let twice = { f = f * 2.0 }
+  twice()
+  say(f)
+  var nested = 0
+  let outer = {
+    let inner = { nested += 10 }
+    inner()
+    nested += 1
+  }
+  outer()
+  say(nested)
+  let g = from(10)
+  g()
+  say(g())
+  // Each round of a loop has a variable of its own.
+  let fs:[Thunk] = []
+  for i in 0 ..< 3 {
+    var k = i
+    fs.push({ k *= 10; k })
+  }
+  say(fs.map { $0() })
+  say(fs.map { $0() })
+}

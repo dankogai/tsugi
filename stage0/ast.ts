@@ -525,6 +525,10 @@ export type FnDecl = {
   self?: boolean;
   // `let .name: T { ... }`: a property, read as `value.name`.
   prop?: boolean;
+  // The locals of the body, lambdas included, that are a `var` a lambda
+  // captures: each is kept in a box, which the lambda shares (set by the
+  // checker).
+  boxed?: Set<string>;
 };
 
 // A top-level `let` or `var`: one value for the whole program, made before

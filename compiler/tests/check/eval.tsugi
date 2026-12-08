@@ -168,3 +168,13 @@ show(maps, 'var big:[U64:I64] = [:]; big[U64(7)] = 7; big[U64(7)] ?? 0')
 show(maps, 'var named:[String:I64] = [:]; named[String(\'x\')] = 1; named[String(\'x\')] ?? 0')
 show(maps, 'counts[\'z\']')
 show(maps, 'Set([3, 1, 3, 2]).sorted(by: { a, b in a < b })')
+
+// A lambda shares a `var` it captures with the function it is written in.
+let boxes = World()
+show(boxes, 'let from(var n:I64):():I64 { { n += 1; n } }')
+show(boxes, 'let next = from(10); next() + next()')
+show(boxes, 'let both():I64 { var k = 1; let f = { k *= 10 }; f(); f(); k }')
+show(boxes, 'both()')
+show(boxes, 'typealias Thunk = ():I64')
+show(boxes, 'let fresh():[I64] { let fs:[Thunk] = []; for i in 0 ..< 3 { var k = i; fs.push({ k *= 10; k }) }; fs.map { $0() } }')
+show(boxes, 'fresh()')

@@ -241,6 +241,9 @@ let arrayOf(v:Value):[Value] {
   }
 }
 
+// A reference to the `var` whose box is `box`: the box itself, as a Ref.
+let refTo(box:Value):Value { .record('core.Ref', arrayOf(box)) }
+
 let fieldsOf(v:Value):[Value] {
   match v {
     .record(_, fields) => fields,
@@ -937,6 +940,11 @@ extend Machine {
         let v = .quick(inner, f) ?? return nil
         .some(.unary(e, f, op, v))
       }
+      .caretExpr(e: inner, local: local) => {
+        if let l = local { return .some(refTo(f.held(l))) }
+        let v = .quick(inner, f) ?? return nil
+        .some(.record('core.Ref', [v]))
+      }
       .binaryExpr(op, left, right) => {
         let l = .quick(left, f) ?? return nil
         if logical(op) {
@@ -996,6 +1004,7 @@ extend Machine {
       }
       .indexExpr(inner, i) => .parts(e, f, [inner, i]),
       .unaryExpr(_, inner) => .after(e, f, inner, 1, nil),
+      .caretExpr(e: inner) => .after(e, f, inner, 1, nil),
       .binaryExpr(_, left, _) => .after(e, f, left, 1, nil),
       .ifExpr(cond, _, _) => .after(e, f, cond, 1, nil),
       .matchExpr(scrut, _, _) => .after(e, f, scrut, 1, nil),
@@ -1093,6 +1102,12 @@ extend Machine {
         .index(f, inner, given[0], given[1])
       }
       .unaryExpr(op, _) => .give(.unary(e, f, op, .vals.pop())),
+      .caretExpr(local: local) => {
+        let v = .vals.pop()
+        if let l = local { .give(refTo(f.held(l))) } else {
+          .give(.record('core.Ref', [v]))
+        }
+      }
       .binaryExpr(op, left, right) => {
         .binary(e, f, op, left, right, at, again)
       }

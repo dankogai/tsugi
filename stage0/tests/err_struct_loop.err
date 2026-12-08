@@ -1,0 +1,1 @@
+err_struct_loop.tsugi:2:1: error: `Tree` holds a value of its own type: hold a reference to one instead, a `Tree^`

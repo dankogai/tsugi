@@ -64,7 +64,7 @@ let makeRoom() {
 
 // A program being evaluated a piece at a time. It is made empty, and core
 // is checked the first time it evaluates anything.
-struct World { .state:WorldState? = nil }
+struct World { .state:WorldState^? = nil }
 
 extend World {
   // The value of `source`, a piece of tsugi: of its last statement, or `()`
@@ -75,10 +75,10 @@ extend World {
     }
     var made:[Value] = []
     var world = self
-    var s = .started()
+    let s = .started()
     // An `eval` may be under way already, in this World or another, and
     // this one leaves that as it was.
-    let at = s.machine.mark()
+    let at = s^.machine.mark()
     let outer = ast.failHook
     // What would stop the compiler says where it is; a trap is placed by
     // the machine, from what it had under way.
@@ -92,19 +92,19 @@ extend World {
     evalsUnderWay -= 1
     ast.failHook = outer
     if why == '' { return .ok(made[0]) }
-    if s.machine.exited {
-      s.machine.exited = false
+    if s^.machine.exited {
+      s^.machine.exited = false
     } else if stopped.count == 0 {
-      why = s.machine.where(at[0]) ++ why
+      why = s^.machine.where(at[0]) ++ why
     }
     // A piece that does not check leaves nothing behind.
-    if s.marks.count > 0 { forgetAll(s.info, s.marks) }
-    s.marks = []
-    s.machine.restore(at)
+    if s^.marks.count > 0 { forgetAll(s^.info, s^.marks) }
+    s^.marks = []
+    s^.machine.restore(at)
     .err(String { _bytes: why })
   }
 
-  var .started():WorldState {
+  var .started():WorldState^ {
     if let s = .state { return s }
     makeRoom()
     ast.mainFile = 'eval'
@@ -119,22 +119,22 @@ extend World {
     var machine = interp.Machine { info: info }
     machine.learn(program.fns)
     machine.worlds.push(self)
-    let s = WorldState { info: info, machine: machine }
+    let s = WorldState { info: info, machine: machine }^
     .state = .some(s)
     s
   }
 
   var .run(source:Bytes):Value {
-    var s = .started()
-    s.count += 1
-    let imports = s.used.slice(0, s.used.count)
+    let s = .started()
+    s^.count += 1
+    let imports = s^.used.slice(0, s^.used.count)
     let piece = parser.parse(lexer.lex(source, 'eval'), '', false, imports)
     // Statements are hidden variables, named apart from those of every
     // other piece; the last one, if the piece ends in one, is its value.
     var n = 0
     for var g in piece.globals {
       if g.stmt {
-        g.name = '%eval' ++ s.count.text() ++ '.' ++ n.text()
+        g.name = '%eval' ++ s^.count.text() ++ '.' ++ n.text()
         g.short = g.name
         n += 1
       }
@@ -145,19 +145,19 @@ extend World {
     }
     // The modules it uses that the World has not loaded come before it.
     let program = ast.Program()
-    let loaded = s.loaded.slice(0, s.loaded.count)
+    let loaded = s^.loaded.slice(0, s^.loaded.count)
     for imp in piece.imports { loadModule(program, imp, loaded) }
     absorb(program, piece)
-    s.marks = marks(s.info)
-    check.checkMore(program, s.info, false)
-    s.marks = []
-    s.loaded = loaded
-    for imp in piece.imports { s.used.push(imp.name) }
-    s.machine.learn(program.fns)
+    s^.marks = marks(s^.info)
+    check.checkMore(program, s^.info, false)
+    s^.marks = []
+    s^.loaded = loaded
+    for imp in piece.imports { s^.used.push(imp.name) }
+    s^.machine.learn(program.fns)
     var value:Value = .unit
     for g in program.globals {
-      let v = s.machine.run(g)
-      if g.result { value = exported(s.machine, v, ast.sure(g.ty)) }
+      let v = s^.machine.run(g)
+      if g.result { value = exported(s^.machine, v, ast.sure(g.ty)) }
     }
     value
   }

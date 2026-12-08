@@ -207,8 +207,12 @@ export function dump(program: Program): string {
       case "field":
         head(
           " " + e.name + " " + at(e.namePos) + note("fn", e.fn) +
-            targs(e.targs) + note("global", e.global),
+            targs(e.targs) + note("global", e.global) +
+            (e.deref ? " deref" : ""),
         );
+        return expr(e.e, d, "");
+      case "caret":
+        head(note("local", e.local));
         return expr(e.e, d, "");
       case "static":
         return head(

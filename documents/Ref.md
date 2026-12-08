@@ -1,0 +1,109 @@
+# Ref
+
+`T^` is a reference to a `T`: a way to a `var` that every copy of the
+reference shares. It is short for `Ref<T>`. `x^` makes one, and `r^`
+follows one to what it refers to.
+
+```tsugi
+let bump(r:I64^) { r^ += 1 }
+
+let main() {
+  var n = 1
+  let r = n^
+  r^ = 5
+  say(n)
+  bump(n^)
+  say(n)
+}
+```
+
+```text
+5
+6
+```
+
+`^` is written after what it applies to, as `.name` is, and binds as
+tightly: `p^.x` is the field `x` of what `p` refers to.
+
+## Making one
+
+`x^`, where `x` is not a reference, makes one:
+
+- to `x` itself when `x` is a local `var`, a parameter declared `var`
+  among them. The two are then one variable: what is assigned through
+  either is seen through the other, and a closure that captures `x`
+  shares it too;
+- to a new `var` that holds the value of `x` for anything else: a `let`,
+  a literal, what a call returns. `10^` is a reference to a new `var`
+  that holds `10`.
+
+`Name^(args)` makes a value of the struct `Name` and a reference to it, as
+`Name(args)^` does:
+
+```tsugi
+struct Point { .x:I64, .y:I64 }
+
+let main() {
+  let p = Point^(1, 2)
+  p^.x = 3
+  say(p^.x + p^.y)
+}
+```
+
+```text
+5
+```
+
+A reference is not made to a top-level `var`; that is an error.
+
+## Following one
+
+`r^`, where `r` is a reference, is what it refers to. It is always a
+`var`: it can be assigned to, `r^ = v`, its fields and elements changed,
+`r^.x = v` and `r^.push(v)`, and a function declared `var` called on it,
+even when `r` itself is a `let`. The reference is a value like any other:
+a `let` one cannot be assigned another, and there is no arithmetic on one.
+
+## Equality
+
+Two references are equal, `==`, when they refer to the same `var`. A
+reference is `Equatable` whatever it refers to, so `r != nil` can be
+asked of a `T^?`.
+
+## Holding its own type
+
+A struct cannot hold a value of its own type, through its fields or
+through other types: that would be a value that goes on without end. It
+holds a reference to one instead. A list linked through references:
+
+```tsugi
+struct Node { .value:I64, .next:Node^? }
+
+let total(head:Node^):I64 {
+  var sum = 0
+  var at:Node^? = .some(head)
+  while at != nil {
+    if let node = at {
+      sum += node^.value
+      at = node^.next
+    }
+  }
+  sum
+}
+
+let main() {
+  let list = Node^(1, .some(Node^(2, .some(Node^(3, nil)))))
+  say(total(list))
+  list^.value = 10
+  say(total(list))
+}
+```
+
+```text
+6
+15
+```
+
+`struct Tree { .kids:[Tree] }` is an error, `` `Tree` holds a value of its
+own type: hold a reference to one instead, a `Tree^` ``. A union may hold
+its own type when it is declared [`recursive`](union.md#recursive).

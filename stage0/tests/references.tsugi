@@ -1,0 +1,68 @@
+// References: `T^` is a reference to a `T`, `x^` makes one, `r^` follows
+// one. A reference to a local `var` shares it; to any other value, a new
+// `var` that holds it. What a reference refers to can always be changed.
+struct Point { .x:I64, .y:I64 }
+
+// A list that is linked through references.
+struct List<T> { .value:T, .next:List<T>^? }
+
+let bump(r:I64^) { r^ += 1 }
+
+let sum(head:List<I64>^):I64 {
+  var total = 0
+  var at:List<I64>^? = .some(head)
+  while at != nil {
+    if let node = at {
+      total += node^.value
+      at = node^.next
+    }
+  }
+  total
+}
+
+let counted(var n:I64):I64 {
+  bump(n^)
+  n
+}
+
+let main() {
+  // Sharing a `var`.
+  var n = 1
+  let r = n^
+  r^ = 5
+  say(n)
+  bump(n^)
+  say(n)
+  say(counted(9))
+
+  // A new `var` for anything else; `Type^(...)` makes one of a new value.
+  let p = Point^(1, 2)
+  p^.x = 3
+  say(p^.x + p^.y)
+  let c = 10^
+  bump(c)
+  say(c^)
+
+  // A `var` that a closure captures is shared with its references too.
+  var count = 0
+  let add = { count += 1 }
+  let s = count^
+  add()
+  add()
+  s^ += 10
+  say(count)
+
+  // Linked through references, and changed through any of them.
+  let list = List^(1, .some(List^(2, .some(List^(3, nil)))))
+  say(sum(list))
+  list^.value = 100
+  say(sum(list))
+
+  // Two references are equal when they refer to the same `var`.
+  say(r == n^)
+  say(r == 5^)
+  let rs:[I64^] = [n^, c]
+  for x in rs { x^ *= 2 }
+  say(n)
+  say(c^)
+}

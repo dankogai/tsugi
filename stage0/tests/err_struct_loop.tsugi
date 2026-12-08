@@ -1,0 +1,2 @@
+// A struct that holds itself, here through an array, does so by reference.
+struct Tree { .value:I64, .kids:[Tree] }

@@ -258,6 +258,11 @@ let showType(t:Type):Bytes {
         return if isFn(args[0]) { \'(\' ++ inner ++ \')?\' } else { inner ++ \'\
 ?\' }
       }
+      if name == \'core.Ref\' {
+        let inner = showType(args[0])
+        return if isFn(args[0]) { \'(\' ++ inner ++ \')^\' } else { inner ++ \'\
+^\' }
+      }
       if name == \'core.Map\' {
         return \'[\' ++ showType(args[0]) ++ \':\' ++ showType(args[1]) ++ \']\
 \'
@@ -390,6 +395,10 @@ recursive union Node {
   // Option of the type that `e` is.
   .writtenType(t:TypeExpr),
   .optionalExpr(e:Expr),
+  // `e^`: what the reference `e` refers to or, if `e` is not one, a
+  // reference to it. The checker makes the first a `.fieldExpr`, `deref`,
+  // and sets `local` on the second when `e` is a `var` it shares.
+  .caretExpr(e:Expr, local:Bytes? = nil),
   // `Type.name`, made by the checker: the name of the type `of`, which
   // inside a generic function may be one of its type parameters.
   .typeNameExpr(of:Type),
@@ -477,6 +486,8 @@ recursive union Node {
     global:Bytes? = nil,
     // Written `.name`, with nothing before the dot.
     dot:Bool = false,
+    // `r^`: the one field of a Ref, which can always be changed.
+    deref:Bool = false,
   ),
   // `Type::name`: something that belongs to a type rather than to one of
   // its values. The checker turns it into a `.varExpr`.
@@ -1547,6 +1558,7 @@ let assignable(e:ast.Expr, static:Bool):Bool {
     .varExpr => true,
     .indexExpr => true,
     .fieldExpr => true,
+    .caretExpr => true,
     .staticExpr => static,
     _ => false,
   }
@@ -1977,9 +1989,13 @@ extend Parser {
   // `(A):R` is not read as a function.
   var .typeIn(key:Bool):ast.TypeExpr {
     var t = .typeAtom(key)
-    while .isOp(\'?\') || .isOp(\'??\') {
+    while .isOp(\'?\') || .isOp(\'??\') || .isOp(\'^\') {
       let twice = .tok().text == \'??\'
       let pos = .next().pos
+      if .peek(-1).text == \'^\' {
+        t = .namedType(pos: pos, name: \'Ref\', args: [t], std: true)
+        continue
+      }
       t = .namedType(pos: pos, name: \'Option\', args: [t], std: true)
       if twice {
         t = .namedType(pos: pos, name: \'Option\', args: [t], std: true)
@@ -3281,13 +3297,25 @@ ext)) {
       l = expression(t.pos, .binaryExpr(op: text, l: l, r: r))
       if level == comparison || level == rangeLevel { break }
     }
-    if .isOp(\'^\') {
+    l
+  }
+
+  // `^` makes or follows a reference; written between two values, or as
+  // `^=`, it is taken for the exclusive or of C.
+  let .noXor() {
+    let here = .tok().pos
+    let next = .peek(1)
+    let glued = next.kind == .op && next.text == \'=\' &&
+      next.pos.line == here.line && next.pos.col == here.col + 1
+    let k = next.kind
+    let operand = k == .intLit || k == .floatLit || k == .lower ||
+      k == .upper || k == .strLit || k == .textLit || k == .tmplHead
+    if (glued || operand) && next.pos.line == here.line {
       ast.fail(
-        .tok().pos,
+        here,
         \'there is no `^`: the exclusive or of two integers is `a ~ b`\',
       )
     }
-    l
   }
 
   var .unary():ast.Expr {
@@ -3335,14 +3363,18 @@ ext)) {
         trailed = true
         continue
       }
-      if !(.isOp(\'(\') || .isOp(\'[\') || .isOp(\'.\') || .isOp(\'?\')) ||
-        .fresh() {
+      if !(.isOp(\'(\') || .isOp(\'[\') || .isOp(\'.\') || .isOp(\'?\') ||
+        .isOp(\'^\')) || .fresh() {
         break
       }
       trailed = false
       // `T?` is a type: the Option of the type before it.
       if .accept(\'?\') {
         e = expression(e.pos, .optionalExpr(e: e))
+      } else if .isOp(\'^\') {
+        .noXor()
+        .i += 1
+        e = expression(e.pos, .caretExpr(e: e))
       } else if .accept(\'.\') {
         // `t.0` is the first member of a tuple, its field `_0`.
         // `Type.nil` is the choice `nil` of a union.
@@ -3627,7 +3659,7 @@ ext)) {
     var written:[ast.TypeExpr] = []
     if .atTypeArgs() {
       written = .list(\'<\', \'>\', .typeExpr)
-      if !.isOp(\'(\') && !.recordAt(.i) {
+      if !.isOp(\'(\') && !.recordAt(.i) && !.caretCall() {
         let t:ast.TypeExpr = .namedType(
           pos: pos,
           name: name,
@@ -3660,6 +3692,8 @@ ext)) {
         written: written,
       ))
     }
+    let boxed = .caretCall()
+    if boxed { .i += 1 }
     // Values with no name may follow the named ones, for a variadic field,
     // but never come before them.
     var labels:[Bytes] = []
@@ -3679,13 +3713,20 @@ ext)) {
     } else {
       []
     }
-    expression(pos, .ctorExpr(
+    let made = expression(pos, .ctorExpr(
       name: name,
       mod: q,
       args: args,
       labels: labels,
       written: written,
     ))
+    if boxed { expression(pos, .caretExpr(e: made)) } else { made }
+  }
+
+  // `Name^(args)` makes a value and a reference to it.
+  let .caretCall():Bool {
+    .isOp(\'^\') && .peek(1).kind == .op && .peek(1).text == \'(\' && !.newline\
+()
   }
 
   // `[a, b]` is an array; `[k: v, k: v]` and the empty `[:]` are maps.
@@ -4297,6 +4338,7 @@ let standardOf(t:ast.Type):Bytes {
 let bitwise = [\'&\', \'|\', \'~\', \'<<\', \'>>\']
 let rangeName = \'core.Range\'
 let stringName = \'core.String\'
+let refName = \'core.Ref\'
 
 // The ranges with one end, as the parser names them, and what in
 // core.tsugi makes each.
@@ -5294,13 +5336,17 @@ let declareTypes(program:ast.Program, var info:Info) {
 // such a union says that it may go on without end.
 let noLoops(types:[ast.TypeDecl], info:Info) {
   for d in types {
-    if d.isStruct || d.recursive { continue }
+    if d.recursive { continue }
     var seen:[Bytes:Bool] = [:]
     if loopsBack(d.name, d.name, info, seen) {
+      let fix = if d.isStruct {
+        \'hold a reference to one instead, a `\' ++ d.short ++ \'^`\'
+      } else {
+        \'declare it `recursive union \' ++ d.short ++ \'`\'
+      }
       ast.fail(
         d.pos,
-        \'`\' ++ d.short ++ \'` holds a value of its own type: declare it \' ++
-          \'`recursive union \' ++ d.short ++ \'`\',
+        \'`\' ++ d.short ++ \'` holds a value of its own type: \' ++ fix,
       )
     }
   }
@@ -5322,7 +5368,7 @@ let loopsBack(name:Bytes, start:Bytes, info:Info, var seen:[Bytes:Bool]):Bool {
 }
 
 // The types that a value of `name` holds values of, as its fields say: a
-// function holds none.
+// function holds none, and nor does a reference.
 let held(name:Bytes, info:Info):[Bytes] {
   var out:[Bytes] = []
   let adt = ast.sure(info.adts[name])
@@ -5337,6 +5383,7 @@ let heldIn(t:ast.Type, var out:[Bytes]) {
   match t {
     .arrayTy(elem) => heldIn(elem, out),
     .adtTy(name, args, _) => {
+      if name == refName { return }
       if !ast.has(out, name) { out.push(name) }
       for a in args { heldIn(a, out) }
     }
@@ -6079,7 +6126,9 @@ extend Checker {
     while true {
       match root.node {
         .indexExpr(e: inner) => { root = inner }
-        .fieldExpr(e: inner) => {
+        .fieldExpr(e: inner, deref: deref) => {
+          // What a reference refers to can always be changed.
+          if deref { return }
           if present(.variable(root)) { break }
           root = inner
         }
@@ -6896,6 +6945,7 @@ e) {
         ast.failAs(e.pos, notValue)
       }
       .writtenType => ast.failAs(e.pos, notValue),
+      .caretExpr(e: inner) => .caret(e, inner, hint),
       .varExpr(name: name) => .varExpr(e, name),
       .fieldExpr(e: base, name: name, namePos: namePos) => {
         .fieldExpr(e, base, name, namePos, hint)
@@ -7130,6 +7180,54 @@ e) {
         .unitTy
       }
     }
+  }
+
+  // `e^`: what the reference `e` refers to, or else a reference to `e`. One
+  // to a local `var` shares it; to anything else, a new `var` that holds a
+  // copy of it.
+  var .caret(var e:ast.Expr, inner:ast.Expr, hint:ast.Type?):ast.Type {
+    var want:ast.Type? = nil
+    if let h = hint {
+      match ast.prune(h) {
+        .adtTy(name, args, _) => {
+          if name == refName { want = .some(args[0]) }
+        }
+        _ => {}
+      }
+    }
+    let t = ast.prune(.expr(inner, want, false))
+    match t {
+      .adtTy(name, args, _) => {
+        if name == refName {
+          deref(e, inner)
+          return args[0]
+        }
+      }
+      _ => {}
+    }
+    match inner.node {
+      .varExpr(name: name, local: local, global: glob) => {
+        if let g = glob {
+          if ast.sure(.info.globals[g]).mut {
+            ast.fail(
+              e.pos,
+              \'`\' ++ name ++ \'` is a top-level `var`: only a local one \' ++
+                \'has a reference made to it\',
+            )
+          }
+        }
+        if present(local) {
+          if let b = .lookup(name) {
+            if b.mut {
+              .f.boxed[b.local] = true
+              e.node = .caretExpr(e: inner, local: .some(b.local))
+            }
+          }
+        }
+      }
+      _ => {}
+    }
+    .adtTy(name: refName, args: [t], labels: [])
   }
 
   var .varExpr(var e:ast.Expr, name:Bytes):ast.Type {
@@ -8931,6 +9029,24 @@ e) {
         target.node = .varExpr(name: name, local: .some(b.local))
         .expect(value, b.ty, \'assigned value\')
       }
+      .caretExpr(e: inner) => {
+        let t = ast.prune(.infer(inner))
+        match t {
+          .adtTy(name, args, _) => {
+            if name == refName {
+              deref(target, inner)
+              .expect(value, args[0], \'assigned value\')
+              return
+            }
+          }
+          _ => {}
+        }
+        ast.fail(
+          target.pos,
+          \'`^` makes a reference here, which cannot be assigned to: \' ++
+            \'the value before it is a `\' ++ ast.showType(t) ++ \'`\',
+        )
+      }
       .indexExpr(base, i) => {
         if isNamed(ast.prune(.infer(base)), stringName) {
           ast.fail(
@@ -9327,7 +9443,7 @@ e) {
             )
           }
         }
-        .fieldExpr(base, name, namePos, function, targs, glob, _) => {
+        .fieldExpr(base, name, namePos, function, targs, glob, _, _) => {
           if targs.count > 0 {
             e.node = .fieldExpr(
               e: base,
@@ -9372,6 +9488,12 @@ let allOpen(ps:[ast.Pattern]):Bool {
 }
 
 // Whether `t` is the type of that full name.
+// `r^`, where `r` is a reference: the one field of its Ref.
+let deref(var e:ast.Expr, inner:ast.Expr) {
+  e.node = .fieldExpr(e: inner, name: \'_referent\', namePos: e.pos, deref: tru\
+e)
+}
+
 let isNamed(t:ast.Type, full:Bytes):Bool {
   match t {
     .adtTy(name, _, _) => name == full,
@@ -9671,6 +9793,9 @@ let arrayOf(v:Value):[Value] {
     _ => bad(\'an array\'),
   }
 }
+
+// A reference to the `var` whose box is `box`: the box itself, as a Ref.
+let refTo(box:Value):Value { .record(\'core.Ref\', arrayOf(box)) }
 
 let fieldsOf(v:Value):[Value] {
   match v {
@@ -10370,6 +10495,11 @@ extend Machine {
         let v = .quick(inner, f) ?? return nil
         .some(.unary(e, f, op, v))
       }
+      .caretExpr(e: inner, local: local) => {
+        if let l = local { return .some(refTo(f.held(l))) }
+        let v = .quick(inner, f) ?? return nil
+        .some(.record(\'core.Ref\', [v]))
+      }
       .binaryExpr(op, left, right) => {
         let l = .quick(left, f) ?? return nil
         if logical(op) {
@@ -10429,6 +10559,7 @@ extend Machine {
       }
       .indexExpr(inner, i) => .parts(e, f, [inner, i]),
       .unaryExpr(_, inner) => .after(e, f, inner, 1, nil),
+      .caretExpr(e: inner) => .after(e, f, inner, 1, nil),
       .binaryExpr(_, left, _) => .after(e, f, left, 1, nil),
       .ifExpr(cond, _, _) => .after(e, f, cond, 1, nil),
       .matchExpr(scrut, _, _) => .after(e, f, scrut, 1, nil),
@@ -10526,6 +10657,12 @@ extend Machine {
         .index(f, inner, given[0], given[1])
       }
       .unaryExpr(op, _) => .give(.unary(e, f, op, .vals.pop())),
+      .caretExpr(local: local) => {
+        let v = .vals.pop()
+        if let l = local { .give(refTo(f.held(l))) } else {
+          .give(.record(\'core.Ref\', [v]))
+        }
+      }
       .binaryExpr(op, left, right) => {
         .binary(e, f, op, left, right, at, again)
       }
@@ -11503,7 +11640,7 @@ let makeRoom() {
 
 // A program being evaluated a piece at a time. It is made empty, and core
 // is checked the first time it evaluates anything.
-struct World { .state:WorldState? = nil }
+struct World { .state:WorldState^? = nil }
 
 extend World {
   // The value of `source`, a piece of tsugi: of its last statement, or `()`
@@ -11514,10 +11651,10 @@ extend World {
     }
     var made:[Value] = []
     var world = self
-    var s = .started()
+    let s = .started()
     // An `eval` may be under way already, in this World or another, and
     // this one leaves that as it was.
-    let at = s.machine.mark()
+    let at = s^.machine.mark()
     let outer = ast.failHook
     // What would stop the compiler says where it is; a trap is placed by
     // the machine, from what it had under way.
@@ -11531,19 +11668,19 @@ extend World {
     evalsUnderWay -= 1
     ast.failHook = outer
     if why == \'\' { return .ok(made[0]) }
-    if s.machine.exited {
-      s.machine.exited = false
+    if s^.machine.exited {
+      s^.machine.exited = false
     } else if stopped.count == 0 {
-      why = s.machine.where(at[0]) ++ why
+      why = s^.machine.where(at[0]) ++ why
     }
     // A piece that does not check leaves nothing behind.
-    if s.marks.count > 0 { forgetAll(s.info, s.marks) }
-    s.marks = []
-    s.machine.restore(at)
+    if s^.marks.count > 0 { forgetAll(s^.info, s^.marks) }
+    s^.marks = []
+    s^.machine.restore(at)
     .err(String { _bytes: why })
   }
 
-  var .started():WorldState {
+  var .started():WorldState^ {
     if let s = .state { return s }
     makeRoom()
     ast.mainFile = \'eval\'
@@ -11558,22 +11695,22 @@ extend World {
     var machine = interp.Machine { info: info }
     machine.learn(program.fns)
     machine.worlds.push(self)
-    let s = WorldState { info: info, machine: machine }
+    let s = WorldState { info: info, machine: machine }^
     .state = .some(s)
     s
   }
 
   var .run(source:Bytes):Value {
-    var s = .started()
-    s.count += 1
-    let imports = s.used.slice(0, s.used.count)
+    let s = .started()
+    s^.count += 1
+    let imports = s^.used.slice(0, s^.used.count)
     let piece = parser.parse(lexer.lex(source, \'eval\'), \'\', false, imports)
     // Statements are hidden variables, named apart from those of every
     // other piece; the last one, if the piece ends in one, is its value.
     var n = 0
     for var g in piece.globals {
       if g.stmt {
-        g.name = \'%eval\' ++ s.count.text() ++ \'.\' ++ n.text()
+        g.name = \'%eval\' ++ s^.count.text() ++ \'.\' ++ n.text()
         g.short = g.name
         n += 1
       }
@@ -11584,19 +11721,19 @@ extend World {
     }
     // The modules it uses that the World has not loaded come before it.
     let program = ast.Program()
-    let loaded = s.loaded.slice(0, s.loaded.count)
+    let loaded = s^.loaded.slice(0, s^.loaded.count)
     for imp in piece.imports { loadModule(program, imp, loaded) }
     absorb(program, piece)
-    s.marks = marks(s.info)
-    check.checkMore(program, s.info, false)
-    s.marks = []
-    s.loaded = loaded
-    for imp in piece.imports { s.used.push(imp.name) }
-    s.machine.learn(program.fns)
+    s^.marks = marks(s^.info)
+    check.checkMore(program, s^.info, false)
+    s^.marks = []
+    s^.loaded = loaded
+    for imp in piece.imports { s^.used.push(imp.name) }
+    s^.machine.learn(program.fns)
     var value:Value = .unit
     for g in program.globals {
-      let v = s.machine.run(g)
-      if g.result { value = exported(s.machine, v, ast.sure(g.ty)) }
+      let v = s^.machine.run(g)
+      if g.result { value = exported(s^.machine, v, ast.sure(g.ty)) }
     }
     value
   }

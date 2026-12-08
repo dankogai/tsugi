@@ -22,6 +22,7 @@ Each standard type has a page of its own:
 | [Range.md](Range.md)                 | `Range<I>`, `a ..< b`, `a ... b` and slices  |
 | [RegExp.md](RegExp.md)               | `RegExp`, `/pattern/` and `Match<T>`         |
 | [Optional.md](Optional.md)           | `T?`                                         |
+| [Ref.md](Ref.md)                     | `T^`, `x^` and `r^`                          |
 | [Result.md](Result.md)               | `Result<T, E>`                               |
 | [Tuple.md](Tuple.md)                 | `(A, B)`                                     |
 | [World.md](World.md)                 | `World`, `Value`, `eval` and `global`        |

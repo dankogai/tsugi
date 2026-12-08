@@ -251,6 +251,10 @@ let showType(t:Type):Bytes {
         let inner = showType(args[0])
         return if isFn(args[0]) { '(' ++ inner ++ ')?' } else { inner ++ '?' }
       }
+      if name == 'core.Ref' {
+        let inner = showType(args[0])
+        return if isFn(args[0]) { '(' ++ inner ++ ')^' } else { inner ++ '^' }
+      }
       if name == 'core.Map' {
         return '[' ++ showType(args[0]) ++ ':' ++ showType(args[1]) ++ ']'
       }
@@ -380,6 +384,10 @@ recursive union Node {
   // Option of the type that `e` is.
   .writtenType(t:TypeExpr),
   .optionalExpr(e:Expr),
+  // `e^`: what the reference `e` refers to or, if `e` is not one, a
+  // reference to it. The checker makes the first a `.fieldExpr`, `deref`,
+  // and sets `local` on the second when `e` is a `var` it shares.
+  .caretExpr(e:Expr, local:Bytes? = nil),
   // `Type.name`, made by the checker: the name of the type `of`, which
   // inside a generic function may be one of its type parameters.
   .typeNameExpr(of:Type),
@@ -467,6 +475,8 @@ recursive union Node {
     global:Bytes? = nil,
     // Written `.name`, with nothing before the dot.
     dot:Bool = false,
+    // `r^`: the one field of a Ref, which can always be changed.
+    deref:Bool = false,
   ),
   // `Type::name`: something that belongs to a type rather than to one of
   // its values. The checker turns it into a `.varExpr`.

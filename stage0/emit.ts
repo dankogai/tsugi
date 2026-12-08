@@ -222,20 +222,11 @@ export function emit(program: Program, info: Info): string {
   const typeSeen = new Set<string>();
   // Closure structs of capturing lambdas, already rendered.
   const envTypes: string[] = [];
-  // The boxes made so far, by name.
-  const boxTypes = new Set<string>();
 
-  // The type of a box that keeps a `t`: a struct of one field that can be
-  // set, which a function and the lambdas that capture a `var` of it share.
+  // The type of a box that keeps a `t`, which a function, the lambdas that
+  // capture a `var` of it and the references made to it share: a `t^`.
   function boxType(t: Type): string {
-    const name = "$%box<" + mangle(t) + ">";
-    if (!boxTypes.has(name)) {
-      boxTypes.add(name);
-      envTypes.push(
-        "(type " + name + " (struct (field (mut " + localType(t) + "))))",
-      );
-    }
-    return name;
+    return heapType({ k: "adt", name: "core.Ref", args: [t] });
   }
   // Functions that adapt a top-level function to the closure convention.
   const wrappers = new Map<string, string>();
@@ -744,6 +735,13 @@ export function emit(program: Program, info: Info): string {
         case "type":
         case "optional":
           throw new Error("the checker replaces a type");
+        case "caret":
+          // A `var` kept in a box is shared by a reference to it, which is
+          // the box itself.
+          if (e.local !== undefined) {
+            return "(ref.as_non_null (local.get $" + e.local + "))";
+          }
+          return "(struct.new " + heapType(ty) + " " + value(e.e) + ")";
         case "for":
           throw new Error("the checker replaces `for`");
         case "try":

@@ -218,9 +218,15 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
         expr(f.value, d + 1, '')
       }
     }
-    .fieldExpr(inner, name, namePos, function, targs, glob, _) => {
+    .fieldExpr(inner, name, namePos, function, targs, glob, _, deref) => {
+      let shown = if deref { ' deref' } else { '' }
       head(e, depth, label, 'field', ' ' ++ name ++ ' ' ++ at(namePos) ++
-        note('fn', function) ++ typeArgs(targs) ++ note('global', glob))
+        note('fn', function) ++ typeArgs(targs) ++ note('global', glob) ++
+        shown)
+      expr(inner, d, '')
+    }
+    .caretExpr(inner, local) => {
+      head(e, depth, label, 'caret', note('local', local))
       expr(inner, d, '')
     }
     .staticExpr(tyName, mod, name, namePos) => {

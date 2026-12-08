@@ -242,6 +242,7 @@ let standardOf(t:ast.Type):Bytes {
 let bitwise = ['&', '|', '~', '<<', '>>']
 let rangeName = 'core.Range'
 let stringName = 'core.String'
+let refName = 'core.Ref'
 
 // The ranges with one end, as the parser names them, and what in
 // core.tsugi makes each.
@@ -1229,13 +1230,17 @@ let declareTypes(program:ast.Program, var info:Info) {
 // such a union says that it may go on without end.
 let noLoops(types:[ast.TypeDecl], info:Info) {
   for d in types {
-    if d.isStruct || d.recursive { continue }
+    if d.recursive { continue }
     var seen:[Bytes:Bool] = [:]
     if loopsBack(d.name, d.name, info, seen) {
+      let fix = if d.isStruct {
+        'hold a reference to one instead, a `' ++ d.short ++ '^`'
+      } else {
+        'declare it `recursive union ' ++ d.short ++ '`'
+      }
       ast.fail(
         d.pos,
-        '`' ++ d.short ++ '` holds a value of its own type: declare it ' ++
-          '`recursive union ' ++ d.short ++ '`',
+        '`' ++ d.short ++ '` holds a value of its own type: ' ++ fix,
       )
     }
   }
@@ -1257,7 +1262,7 @@ let loopsBack(name:Bytes, start:Bytes, info:Info, var seen:[Bytes:Bool]):Bool {
 }
 
 // The types that a value of `name` holds values of, as its fields say: a
-// function holds none.
+// function holds none, and nor does a reference.
 let held(name:Bytes, info:Info):[Bytes] {
   var out:[Bytes] = []
   let adt = ast.sure(info.adts[name])
@@ -1272,6 +1277,7 @@ let heldIn(t:ast.Type, var out:[Bytes]) {
   match t {
     .arrayTy(elem) => heldIn(elem, out),
     .adtTy(name, args, _) => {
+      if name == refName { return }
       if !ast.has(out, name) { out.push(name) }
       for a in args { heldIn(a, out) }
     }
@@ -2004,7 +2010,9 @@ extend Checker {
     while true {
       match root.node {
         .indexExpr(e: inner) => { root = inner }
-        .fieldExpr(e: inner) => {
+        .fieldExpr(e: inner, deref: deref) => {
+          // What a reference refers to can always be changed.
+          if deref { return }
           if present(.variable(root)) { break }
           root = inner
         }
@@ -2816,6 +2824,7 @@ extend Checker {
         ast.failAs(e.pos, notValue)
       }
       .writtenType => ast.failAs(e.pos, notValue),
+      .caretExpr(e: inner) => .caret(e, inner, hint),
       .varExpr(name: name) => .varExpr(e, name),
       .fieldExpr(e: base, name: name, namePos: namePos) => {
         .fieldExpr(e, base, name, namePos, hint)
@@ -3050,6 +3059,54 @@ extend Checker {
         .unitTy
       }
     }
+  }
+
+  // `e^`: what the reference `e` refers to, or else a reference to `e`. One
+  // to a local `var` shares it; to anything else, a new `var` that holds a
+  // copy of it.
+  var .caret(var e:ast.Expr, inner:ast.Expr, hint:ast.Type?):ast.Type {
+    var want:ast.Type? = nil
+    if let h = hint {
+      match ast.prune(h) {
+        .adtTy(name, args, _) => {
+          if name == refName { want = .some(args[0]) }
+        }
+        _ => {}
+      }
+    }
+    let t = ast.prune(.expr(inner, want, false))
+    match t {
+      .adtTy(name, args, _) => {
+        if name == refName {
+          deref(e, inner)
+          return args[0]
+        }
+      }
+      _ => {}
+    }
+    match inner.node {
+      .varExpr(name: name, local: local, global: glob) => {
+        if let g = glob {
+          if ast.sure(.info.globals[g]).mut {
+            ast.fail(
+              e.pos,
+              '`' ++ name ++ '` is a top-level `var`: only a local one ' ++
+                'has a reference made to it',
+            )
+          }
+        }
+        if present(local) {
+          if let b = .lookup(name) {
+            if b.mut {
+              .f.boxed[b.local] = true
+              e.node = .caretExpr(e: inner, local: .some(b.local))
+            }
+          }
+        }
+      }
+      _ => {}
+    }
+    .adtTy(name: refName, args: [t], labels: [])
   }
 
   var .varExpr(var e:ast.Expr, name:Bytes):ast.Type {
@@ -4845,6 +4902,24 @@ extend Checker {
         target.node = .varExpr(name: name, local: .some(b.local))
         .expect(value, b.ty, 'assigned value')
       }
+      .caretExpr(e: inner) => {
+        let t = ast.prune(.infer(inner))
+        match t {
+          .adtTy(name, args, _) => {
+            if name == refName {
+              deref(target, inner)
+              .expect(value, args[0], 'assigned value')
+              return
+            }
+          }
+          _ => {}
+        }
+        ast.fail(
+          target.pos,
+          '`^` makes a reference here, which cannot be assigned to: ' ++
+            'the value before it is a `' ++ ast.showType(t) ++ '`',
+        )
+      }
       .indexExpr(base, i) => {
         if isNamed(ast.prune(.infer(base)), stringName) {
           ast.fail(
@@ -5235,7 +5310,7 @@ extend Checker {
             )
           }
         }
-        .fieldExpr(base, name, namePos, function, targs, glob, _) => {
+        .fieldExpr(base, name, namePos, function, targs, glob, _, _) => {
           if targs.count > 0 {
             e.node = .fieldExpr(
               e: base,
@@ -5280,6 +5355,11 @@ let allOpen(ps:[ast.Pattern]):Bool {
 }
 
 // Whether `t` is the type of that full name.
+// `r^`, where `r` is a reference: the one field of its Ref.
+let deref(var e:ast.Expr, inner:ast.Expr) {
+  e.node = .fieldExpr(e: inner, name: '_referent', namePos: e.pos, deref: true)
+}
+
 let isNamed(t:ast.Type, full:Bytes):Bool {
   match t {
     .adtTy(name, _, _) => name == full,

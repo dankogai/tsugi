@@ -37,7 +37,8 @@ The [documents](documents/) folder has the full story:
   [Set](documents/Set.md), [Range](documents/Range.md),
   [RegExp](documents/RegExp.md),
   [Sequence](documents/Sequence.md),
-  [Optional](documents/Optional.md), [Result](documents/Result.md) and
+  [Optional](documents/Optional.md), [Ref](documents/Ref.md),
+  [Result](documents/Result.md) and
   [Tuple](documents/Tuple.md)
 - [types](documents/type.md), and what a program declares:
   [Function](documents/Function.md), [struct](documents/struct.md),

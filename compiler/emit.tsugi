@@ -437,8 +437,6 @@ struct Emitter {
   .types:[ast.Type] = [],
   .typeSeen:[Bytes:Bool] = [:],
   .envTypes:[Bytes] = [],
-  // The boxes made so far, by name.
-  .boxTypes:[Bytes:Bool] = [:],
   .wrappers:[Bytes:Bytes] = [:],
   .funcRefs:[Bytes] = [],
   .helpers:[Bytes:Bytes] = [:],
@@ -559,16 +557,10 @@ extend Emitter {
     if isRef(t) { '(ref null ' ++ .heapType(t) ++ ')' } else { .valType(t) }
   }
 
-  // The type of a box that keeps a `t`: a struct of one field that can be
-  // set, which a function and the lambdas that capture a `var` of it share.
+  // The type of a box that keeps a `t`, which a function, the lambdas
+  // that capture a `var` of it and the references made to it share: a `t^`.
   var .boxType(t:ast.Type):Bytes {
-    let name = '$%box<' ++ mangle(t) ++ '>'
-    if !.boxTypes.has(name) {
-      .boxTypes[name] = true
-      .envTypes.push('(type ' ++ name ++ ' (struct (field (mut ' ++
-        .localType(t) ++ '))))')
-    }
-    name
+    .heapType(.adtTy(name: 'core.Ref', args: [t]))
   }
 
   var .result(t:ast.Type):Bytes {
@@ -996,6 +988,12 @@ extend Code {
       .tryExpr => bug('the checker replaces `try`'),
       .writtenType => bug('the checker replaces a type'),
       .optionalExpr => bug('the checker replaces a type'),
+      .caretExpr(e: inner, local: local) => {
+        // A `var` kept in a box is shared by a reference to it, which is
+        // the box itself.
+        if let l = local { return '(ref.as_non_null (local.get $' ++ l ++ '))' }
+        '(struct.new ' ++ .em.heapType(ty) ++ ' ' ++ .value(inner) ++ ')'
+      }
       .varExpr(
         local: local,
         function: function,

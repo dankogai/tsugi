@@ -92,6 +92,7 @@ backtick.
 | `[T]`, or `Array<T>`     | a sequence of `T` that can grow at its end                |
 | `[K:V]`, or `Map<K, V>` | keys of type `K`, each with a value of type `V`           |
 | `T?`, or `Option<T>`     | `.some(x)` with an `x` of type `T`, or `nil`, also written `nil` |
+| `T^`, or `Ref<T>`        | a [reference](#references) to a `var` that holds a `T`    |
 | `( Type )`               | the type itself; for grouping, as in `((A):R)?`           |
 | `(A, B)`, `(a:A, b:B)` | a [tuple](#tuples) of an `A` and a `B`, two to eight      |
 | `()`                     | `Unit`                                                    |
@@ -103,17 +104,19 @@ backtick.
 Each of the standard types has a page of its own, with examples:
 [Integers](Integers.md), [FloatingPoint](FloatingPoint.md),
 [Bool](Bool.md), [Bytes](Bytes.md), [Array](Array.md), [Map](Map.md),
-[Optional](Optional.md), [Result](Result.md) and [Tuple](Tuple.md).
+[Optional](Optional.md), [Ref](Ref.md), [Result](Result.md) and
+[Tuple](Tuple.md).
 [type.md](type.md) maps them all, and [Function.md](Function.md),
 [struct.md](struct.md), [union.md](union.md) and [trait.md](trait.md) go
 through what a program declares.
 [literals.md](literals.md) and [operators.md](operators.md) show every
 literal and operator at work.
 
-`[T]`, `[K:V]` and `T?` are short forms of `Array<T>`, `Map<K, V>` and
-`Option<T>`. Either may be written and error messages use the short ones.
-`?` applies to the type just before it, so `(A):R?` returns an optional
-`R`, and `[T]?` is an optional array where `[T?]` is an array of optionals.
+`[T]`, `[K:V]`, `T?` and `T^` are short forms of `Array<T>`, `Map<K, V>`,
+`Option<T>` and `Ref<T>`. Either may be written and error messages use the
+short ones. `?` and `^` apply to the type just before them, so `(A):R?`
+returns an optional `R`, `[T]?` is an optional array where `[T?]` is an
+array of optionals, and `T^?` is an optional reference.
 The long names are still what `extend` and `::` take: `extend Array<T>`,
 `Map<K, V>`, `Int64::parse`. The short forms always mean the standard types,
 even in a file that declares an `Option` of its own.
@@ -289,6 +292,10 @@ struct Name { .field:Type = expr, ... }
 struct Name { .field:Type, .rest:Type... }
 ```
 
+A struct cannot hold a value of its own type, directly or by way of
+arrays, maps, other structs and unions that are not `recursive`: it holds
+a [reference](#references) to one instead, `.next:Name^?`.
+
 The last field may be variadic. Its type is `[Type]`, and it holds the
 values given with no name after those of the other fields; with none it
 is empty, so it takes no default. No other field can be variadic.
@@ -324,6 +331,7 @@ The name of the type makes a value of it. There is no `new`.
   from what is expected, or written after the name, when they are checked
   against the values.
 - An [alias](#type-aliases) of a struct makes one the same way.
+- `Name^(a, b)` makes one and a [reference](#references) to it.
 - The form in braces is the same value written as a literal, always by
   name.
 - Only a struct is made by the name of its type; a value of a union is
@@ -968,6 +976,25 @@ let main() {
   and a `var` both hold is changed through the `var`, and the `let` sees
   the change. A `let` may be given to a `var` parameter, which then
   changes it.
+- What a [reference](#references) refers to is always a `var`, `r^.x = v`,
+  though the reference is a `let`.
+
+### References
+
+`T^` is a reference to a `var` that holds a `T`; `x^` makes one and `r^`
+follows one. [Ref.md](Ref.md) has examples.
+
+- `x^`, where `x` is a local `var`, is a reference to `x` itself, which
+  both then share. For any other value it is a reference to a new `var`
+  that holds it: `10^`, `p^` where `p` is a `let`. A top-level `var` has
+  no reference made to it.
+- `r^`, where `r` is a reference, is what it refers to: a `var`, which
+  can be assigned to and changed through, whether `r` is a `let` or not.
+- Which of the two `^` is depends on the type of what comes before it.
+- `Name^(args)` is `Name(args)^`.
+- Two references are equal when they refer to the same `var`.
+- `^` between two values, `a ^ b`, or as `^=`, is an error: the exclusive
+  or of two integers is `a ~ b`.
 
 ## Expressions
 
@@ -993,7 +1020,7 @@ From loosest to tightest binding:
 | unary `!`                   | `Bool`                               | level of unary `-`            |
 | unary `~`                   | `Int64`                              | every bit flipped; level of unary `-` |
 | `try`                       | `Result<T, E>`, `T?`                 | the value, or else the function returns the failure; level of unary `-` |
-| `f(args)` `x[i]` `x.name`   |                                      | calls, indexing, fields       |
+| `f(args)` `x[i]` `x.name` `x^` |                                   | calls, indexing, fields, [references](#references) |
 
 Binary operators of one level group left to right, except comparisons,
 which cannot be chained at all: `a < b < c` is an error. Both operands of a binary operator have the same type; nothing is

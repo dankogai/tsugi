@@ -1925,6 +1925,18 @@ extend Array<T:Printable>:Printable {
 // A value that may be missing.
 union Option<T> { .some(T), nil }
 
+// ---- Ref ----
+
+// `T^`: a reference to a `T`, which every copy of it shares and which can
+// always be changed through it. `x^` makes one: of the `var` `x` itself,
+// or of a new `var` that holds any other value. `r^` is what it refers to.
+struct Ref<T> { ._referent:T }
+
+// Two references are equal when they refer to the same `var`.
+extend Ref<T>:Equatable {
+  let .equals(b:T^):Bool { self === b }
+}
+
 extend Option<T:Equatable>:Equatable {
   let .equals(b:T?):Bool {
     match self {

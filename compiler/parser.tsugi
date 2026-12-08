@@ -61,6 +61,7 @@ let assignable(e:ast.Expr, static:Bool):Bool {
     .varExpr => true,
     .indexExpr => true,
     .fieldExpr => true,
+    .caretExpr => true,
     .staticExpr => static,
     _ => false,
   }
@@ -488,9 +489,13 @@ extend Parser {
   // `(A):R` is not read as a function.
   var .typeIn(key:Bool):ast.TypeExpr {
     var t = .typeAtom(key)
-    while .isOp('?') || .isOp('??') {
+    while .isOp('?') || .isOp('??') || .isOp('^') {
       let twice = .tok().text == '??'
       let pos = .next().pos
+      if .peek(-1).text == '^' {
+        t = .namedType(pos: pos, name: 'Ref', args: [t], std: true)
+        continue
+      }
       t = .namedType(pos: pos, name: 'Option', args: [t], std: true)
       if twice {
         t = .namedType(pos: pos, name: 'Option', args: [t], std: true)
@@ -1782,13 +1787,25 @@ extend Parser {
       l = expression(t.pos, .binaryExpr(op: text, l: l, r: r))
       if level == comparison || level == rangeLevel { break }
     }
-    if .isOp('^') {
+    l
+  }
+
+  // `^` makes or follows a reference; written between two values, or as
+  // `^=`, it is taken for the exclusive or of C.
+  let .noXor() {
+    let here = .tok().pos
+    let next = .peek(1)
+    let glued = next.kind == .op && next.text == '=' &&
+      next.pos.line == here.line && next.pos.col == here.col + 1
+    let k = next.kind
+    let operand = k == .intLit || k == .floatLit || k == .lower ||
+      k == .upper || k == .strLit || k == .textLit || k == .tmplHead
+    if (glued || operand) && next.pos.line == here.line {
       ast.fail(
-        .tok().pos,
+        here,
         'there is no `^`: the exclusive or of two integers is `a ~ b`',
       )
     }
-    l
   }
 
   var .unary():ast.Expr {
@@ -1836,14 +1853,18 @@ extend Parser {
         trailed = true
         continue
       }
-      if !(.isOp('(') || .isOp('[') || .isOp('.') || .isOp('?')) ||
-        .fresh() {
+      if !(.isOp('(') || .isOp('[') || .isOp('.') || .isOp('?') ||
+        .isOp('^')) || .fresh() {
         break
       }
       trailed = false
       // `T?` is a type: the Option of the type before it.
       if .accept('?') {
         e = expression(e.pos, .optionalExpr(e: e))
+      } else if .isOp('^') {
+        .noXor()
+        .i += 1
+        e = expression(e.pos, .caretExpr(e: e))
       } else if .accept('.') {
         // `t.0` is the first member of a tuple, its field `_0`.
         // `Type.nil` is the choice `nil` of a union.
@@ -2127,7 +2148,7 @@ extend Parser {
     var written:[ast.TypeExpr] = []
     if .atTypeArgs() {
       written = .list('<', '>', .typeExpr)
-      if !.isOp('(') && !.recordAt(.i) {
+      if !.isOp('(') && !.recordAt(.i) && !.caretCall() {
         let t:ast.TypeExpr = .namedType(
           pos: pos,
           name: name,
@@ -2160,6 +2181,8 @@ extend Parser {
         written: written,
       ))
     }
+    let boxed = .caretCall()
+    if boxed { .i += 1 }
     // Values with no name may follow the named ones, for a variadic field,
     // but never come before them.
     var labels:[Bytes] = []
@@ -2179,13 +2202,19 @@ extend Parser {
     } else {
       []
     }
-    expression(pos, .ctorExpr(
+    let made = expression(pos, .ctorExpr(
       name: name,
       mod: q,
       args: args,
       labels: labels,
       written: written,
     ))
+    if boxed { expression(pos, .caretExpr(e: made)) } else { made }
+  }
+
+  // `Name^(args)` makes a value and a reference to it.
+  let .caretCall():Bool {
+    .isOp('^') && .peek(1).kind == .op && .peek(1).text == '(' && !.newline()
   }
 
   // `[a, b]` is an array; `[k: v, k: v]` and the empty `[:]` are maps.

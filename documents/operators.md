@@ -168,8 +168,8 @@ with zeros. `<<` and `>>` are written with nothing between their two characters.
 
 On a value that is not an integer, `a | b` is `a.union(b)`, `a & b` is
 `a.intersection(b)` and `a ~ b` is `a.difference(b)`: the operators of a
-[set](Set.md), and of any type that has those functions. There is no
-`^`.
+[set](Set.md), and of any type that has those functions. `^` is no
+operator on numbers: it makes and follows [references](Ref.md).
 
 ## Joining and falling back
 

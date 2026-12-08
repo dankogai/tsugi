@@ -1,7 +1,7 @@
 // Fields with default values, and union constructors with named fields.
 struct Node {
   .name:Bytes,
-  .kids:[Node] = [],
+  .kids:[Node^] = [],
   .ty:Bytes? = nil,
   .depth:I64 = 1 + 1,
 }
@@ -38,12 +38,12 @@ let typed(e:Expr):Bytes {
 let main() {
   // Each value gets a default of its own.
   var n = Node { name: 'a' }
-  n.kids.push(Node { name: 'b', depth: 5 })
+  n.kids.push(Node { name: 'b', depth: 5 }^)
   let m = Node { name: 'c' }
   say(n.kids.count)
   say(m.kids.count)
   say(n.depth)
-  say(n.kids[0].depth)
+  say(n.kids[0]^.depth)
   // With every field defaulted there is nothing to write.
   var b:Box<I64> = Box()
   b.items.push(3)

@@ -1,0 +1,1 @@
+err_ref_assign.tsugi:3:3: error: `^` makes a reference here, which cannot be assigned to: the value before it is a `Int64`

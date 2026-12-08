@@ -143,6 +143,12 @@ A field is assigned to through a `var`, never a `let`: without `var` in
 given `q`, a `let`, and what it changes is seen through `p` as well, as
 they are one object. See [`let` and `var`](reference.md#let-and-var).
 
+## Holding its own type
+
+A struct cannot hold a value of its own type, as that would go on without
+end. It holds a [reference](Ref.md) to one, which may be `nil`:
+`struct Node { .value:I64, .next:Node^? }`.
+
 ## Functions and properties
 
 `let Type.name` gives a struct a function, a property or a variable of

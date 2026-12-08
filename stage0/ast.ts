@@ -169,6 +169,10 @@ export function showType(t: Type): string {
         const inner = showType(t.args[0]);
         return (prune(t.args[0]).k === "fn" ? "(" + inner + ")" : inner) + "?";
       }
+      if (t.name === "core.Ref") {
+        const inner = showType(t.args[0]);
+        return (prune(t.args[0]).k === "fn" ? "(" + inner + ")" : inner) + "^";
+      }
       if (t.name === "core.Map") {
         return "[" + showType(t.args[0]) + ":" + showType(t.args[1]) + "]";
       }
@@ -262,6 +266,10 @@ export type Expr =
     // Option of the type that `e` is.
     | { k: "type"; t: TypeExpr }
     | { k: "optional"; e: Expr }
+    // `e^`: what the reference `e` refers to or, if `e` is not one, a
+    // reference to it. The checker makes the first a `field`, `deref`, and
+    // sets `local` on the second when `e` is a `var` it shares.
+    | { k: "caret"; e: Expr; local?: string }
     // `Type.name`, made by the checker: the name of the type `of`, which
     // inside a generic function may be one of its type parameters.
     | { k: "typename"; of: Type }
@@ -354,6 +362,8 @@ export type Expr =
       namePos: Pos;
       // Written `.name`, with nothing before the dot.
       dot?: boolean;
+      // `r^`: the one field of a Ref, which can always be changed.
+      deref?: boolean;
       fn?: string;
       targs?: Type[];
       global?: string;

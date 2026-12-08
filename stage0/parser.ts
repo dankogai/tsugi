@@ -298,9 +298,13 @@ export function parse(
   // `(A):R` is not read as a function.
   function typeExpr(key = false): TypeExpr {
     let t = typeAtom(key);
-    while (at("op", "?") || at("op", "??")) {
+    while (at("op", "?") || at("op", "??") || at("op", "^")) {
       const twice = toks[i].text === "??";
       const pos = toks[i++].pos;
+      if (toks[i - 1].text === "^") {
+        t = { k: "name", pos, name: "Ref", args: [t], std: true };
+        continue;
+      }
       t = { k: "name", pos, name: "Option", args: [t], std: true };
       if (twice) t = { k: "name", pos, name: "Option", args: [t], std: true };
     }
@@ -1173,7 +1177,9 @@ export function parse(
       // source, so that the two uses are separate expressions.
       const t = toks[i];
       const text = operator();
-      if (e.k !== "var" && e.k !== "index" && e.k !== "field") {
+      if (
+        e.k !== "var" && e.k !== "index" && e.k !== "field" && e.k !== "caret"
+      ) {
         fail(t.pos, "only a variable, element or field can be assigned to");
       }
       const after = i + (shifted() ? 2 : 1);
@@ -1194,7 +1200,7 @@ export function parse(
       else {
         if (
           e.k !== "var" && e.k !== "index" && e.k !== "field" &&
-          e.k !== "static"
+          e.k !== "static" && e.k !== "caret"
         ) {
           fail(
             eq.pos,
@@ -1468,13 +1474,23 @@ export function parse(
       l = { k: "binary", pos: t.pos, op: text, l, r };
       if (level === COMPARISON || level === RANGE) break;
     }
-    if (at("op", "^")) {
+    return l;
+  }
+
+  // `^` makes or follows a reference; written between two values, or as
+  // `^=`, it is taken for the exclusive or of C.
+  function noXor() {
+    const next = toks[i + 1];
+    const glued = next.k === "op" && next.text === "=" &&
+      next.pos.line === toks[i].pos.line &&
+      next.pos.col === toks[i].pos.col + 1;
+    const operand = ["int", "float", "lower", "upper", "str"].includes(next.k);
+    if ((glued || operand) && next.pos.line === toks[i].pos.line) {
       fail(
         toks[i].pos,
         "there is no `^`: the exclusive or of two integers is `a ~ b`",
       );
     }
-    return l;
   }
 
   function unary(): Expr {
@@ -1519,13 +1535,18 @@ export function parse(
         continue;
       }
       if (
-        !(at("op", "(") || at("op", "[") || at("op", ".") || at("op", "?")) ||
+        !(at("op", "(") || at("op", "[") || at("op", ".") || at("op", "?") ||
+          at("op", "^")) ||
         fresh()
       ) break;
       trailed = false;
       // `T?` is a type: the Option of the type before it.
       if (accept("?")) e = { k: "optional", pos: e.pos, e };
-      else if (accept(".")) {
+      else if (at("op", "^")) {
+        noXor();
+        i++;
+        e = { k: "caret", pos: e.pos, e };
+      } else if (accept(".")) {
         // `t.0` is the first member of a tuple, its field `_0`.
         // `Type.nil` is the choice `nil` of a union.
         const f = at("int") || at("kw", "nil")
@@ -1632,9 +1653,13 @@ export function parse(
       // `Name<A, B>` is a type, with its arguments; called, or given its
       // fields, it makes a value of that type.
       let written: TypeExpr[] | undefined = undefined;
+      // `Name^(args)` makes a value and a reference to it.
+      const caret = () =>
+        at("op", "^") && toks[i + 1].k === "op" && toks[i + 1].text === "(" &&
+        !newline();
       if (atTypeArgs()) {
         written = list("<", ">", () => typeExpr());
-        if (!at("op", "(") && !recordAt(i)) {
+        if (!at("op", "(") && !recordAt(i) && !caret()) {
           const t: TypeExpr = { k: "name", pos, name, mod: q, args: written };
           return { k: "type", pos, t };
         }
@@ -1659,6 +1684,8 @@ export function parse(
         });
         return { k: "record", pos, name, mod: q, fields, written };
       }
+      const boxed = caret();
+      if (boxed) i++;
       // Values with no name may follow the named ones, for a variadic
       // field, but never come before them.
       const labels: string[] = [];
@@ -1673,7 +1700,7 @@ export function parse(
           return expr();
         })
         : [];
-      return {
+      const made: Expr = {
         k: "ctor",
         pos,
         name,
@@ -1682,6 +1709,7 @@ export function parse(
         labels: labels.length > 0 ? labels : undefined,
         written,
       };
+      return boxed ? { k: "caret", pos, e: made } : made;
     }
     if (t.k === "lower" && t.text[0] === "$") {
       i++;

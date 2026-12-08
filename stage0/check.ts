@@ -230,6 +230,7 @@ const BUILTIN_METHODS = ["slice", "push", "pop"];
 const BITWISE = ["&", "|", "~", "<<", ">>"];
 const RANGE = "core.Range";
 const STRING = "core.String";
+const REF = "core.Ref";
 // The ranges with one end, as the parser names them, and what in
 // core.tsugi makes each.
 const ONE_SIDED: Record<string, string> = {
@@ -378,18 +379,19 @@ function changes(params: { mut?: boolean }[], self?: boolean): boolean {
   return self === true && params[0]?.mut === true;
 }
 
-// Refuses a union of `types` that holds a value of its own type, through
+// Refuses a type of `types` that holds a value of its own type, through
 // other types or not, unless one of the unions around the loop is
-// declared `recursive`: a value is made of the values it holds, and only
-// such a union says that it may go on without end.
+// declared `recursive` or the loop goes through a reference: a value is
+// made of the values it holds, and only such a union says that it may go
+// on without end. A reference holds no value of its own.
 function noLoops(types: TypeDecl[], info: Info) {
   // The types that a value of `name` holds values of, as its fields say:
-  // a function holds none.
+  // a function holds none, and nor does a reference.
   const held = (name: string): string[] => {
     const out: string[] = [];
     const walk = (t: Type) => {
       if (t.k === "array") walk(t.elem);
-      else if (t.k === "adt") {
+      else if (t.k === "adt" && t.name !== REF) {
         if (!out.includes(t.name)) out.push(t.name);
         t.args.forEach(walk);
       }
@@ -400,7 +402,6 @@ function noLoops(types: TypeDecl[], info: Info) {
     return out;
   };
   for (const d of types) {
-    if (d.fields !== undefined) continue;
     // Whether a loop from `d` back to it passes no recursive union.
     const seen = new Set<string>();
     const back = (name: string): boolean => {
@@ -415,8 +416,10 @@ function noLoops(types: TypeDecl[], info: Info) {
     if (d.recursive || !back(d.name)) continue;
     fail(
       d.pos,
-      "`" + d.short + "` holds a value of its own type: declare it " +
-        "`recursive union " + d.short + "`",
+      "`" + d.short + "` holds a value of its own type: " +
+        (d.fields !== undefined
+          ? "hold a reference to one instead, a `" + d.short + "^`"
+          : "declare it `recursive union " + d.short + "`"),
     );
   }
 }
@@ -1444,10 +1447,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     let root = e;
     while (
       root.k === "index" ||
-      (root.k === "field" && variable(root) === undefined)
+      (root.k === "field" && !root.deref && variable(root) === undefined)
     ) {
       root = root.e;
     }
+    // What a reference refers to can always be changed.
+    if (root.k === "field" && root.deref) return;
     let name: string;
     if (root.k === "var" && root.global === undefined) {
       // What the compiler names for itself, such as the iterator of a
@@ -1472,6 +1477,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       e.pos,
       "`" + name + "` is a `let`, " + how + ": declare it with `var`",
     );
+  }
+
+  // `r^`, where `r` is a reference: the one field of its Ref.
+  function deref(e: Expr) {
+    Object.assign(e, {
+      k: "field",
+      name: "_referent",
+      namePos: e.pos,
+      deref: true,
+    });
   }
 
   // A `var` that a lambda captures is shared with it: it is kept in a box,
@@ -2201,6 +2216,39 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "optional":
         if (typeWritten(e) === undefined) fail(e.pos, NOT_OPTIONAL);
         return fail(e.pos, NOT_VALUE);
+      case "caret": {
+        const want = hint === undefined ? undefined : prune(hint);
+        const t = prune(
+          expr(
+            e.e,
+            want?.k === "adt" && want.name === REF ? want.args[0] : undefined,
+          ),
+        );
+        if (t.k === "adt" && t.name === REF) {
+          deref(e);
+          return t.args[0];
+        }
+        // A reference to a local `var` shares it; to anything else, a new
+        // `var` that holds a copy of it.
+        if (e.e.k === "var" && e.e.global !== undefined) {
+          const g = info.globals.get(e.e.global)!;
+          if (g.mut) {
+            fail(
+              e.pos,
+              "`" + e.e.name + "` is a top-level `var`: only a local one " +
+                "has a reference made to it",
+            );
+          }
+        }
+        if (e.e.k === "var" && e.e.local !== undefined) {
+          const b = lookup(e.e.name);
+          if (b !== undefined && b.mut) {
+            f.boxed!.add(b.local);
+            e.local = b.local;
+          }
+        }
+        return { k: "adt", name: REF, args: [t] };
+      }
       case "type":
         return fail(e.pos, NOT_VALUE);
       case "var": {
@@ -3756,6 +3804,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           share(b);
           target.local = b.local;
           expect(e.value, b.ty, "assigned value");
+        } else if (target.k === "caret") {
+          const t = prune(expr(target.e));
+          if (t.k !== "adt" || t.name !== REF) {
+            fail(
+              target.pos,
+              "`^` makes a reference here, which cannot be assigned to: " +
+                "the value before it is a `" + showType(t) + "`",
+            );
+          }
+          deref(target);
+          expect(e.value, t.args[0], "assigned value");
         } else if (target.k === "index") {
           const on = prune(expr(target.e));
           if (on.k === "adt" && on.name === STRING) {

@@ -214,7 +214,7 @@ payload is the `Bytes`; `catching(f)` calls `f` inside a `try_table` that
 catches it, and gives `''` if `f` returned, else the message. The tag is
 in the module only if one of them is used. A `World` sets `ast.failHook`
 so that a compile error raises instead of exiting, and the interpreter
-raises where compiled code would trap.
+raises where compiled code would trap, and for `exit`.
 
 The checker can be run a piece at a time: `checkMore(program, info,
 whole)` checks more declarations against the `Info` of those before. A

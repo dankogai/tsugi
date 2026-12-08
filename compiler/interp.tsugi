@@ -322,6 +322,9 @@ struct Machine {
   // The expression being worked out, or the latest that was, which a trap
   // is blamed on.
   .here:ast.Expr = nowhere,
+  // Whether what was under way was cut short by `exit`, which ends only
+  // the `eval`.
+  .exited:Bool = false,
 }
 
 // The expression that a trap is blamed on before any is worked out.
@@ -1085,7 +1088,10 @@ extend Machine {
       if xs.count == 0 { raise('pop from an empty array') }
       return xs.pop()
     }
-    if d == '%exit' { exit(intOf(a)) }
+    if d == '%exit' {
+      .exited = true
+      raise('exit(' ++ intOf(a).text() ++ ')')
+    }
     if d == '%floatBits' { return .int(floatBits(floatOf(a))) }
     if d == '%floatBits32' { return .int(floatBits32(float32Of(a))) }
     if d == '%floatFromBits' { return .float(floatFromBits(intOf(a))) }

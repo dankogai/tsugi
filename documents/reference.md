@@ -1529,7 +1529,8 @@ Equal keys must have equal `hashValue`s. `Int64`, `Bool` and `Bytes` implement
 - `exit(n)` ends the program at once. Because it never returns it may stand
   where a value of any type is expected, like `return`. A program that
   reaches its end ends with status 0. The host sees the low bits
-  of `n`; 0 to 125 is the range that means the same everywhere.
+  of `n`; 0 to 125 is the range that means the same everywhere. In code
+  that a [`World`](#evaluation) runs, it ends only the `eval`.
 
 Unlike the built-in functions these are ordinary functions. They can be
 passed as values, and a file that declares a function of the same name
@@ -1666,8 +1667,8 @@ the details.
   of the source behind. A trap, and having more than 100,000 calls under
   way at once, is `.err` of the trap's message after the line and column
   of what trapped, or of the call that led into the standard library if
-  it trapped there; what ran before it stays done. `exit` ends the whole
-  program.
+  it trapped there; what ran before it stays done. `exit(n)` there ends
+  only the `eval`, which is `.err` of `exit(n)`.
 - The interpreter keeps its calls in its own memory, not on the stack, so
   evaluated code recurses as deeply as compiled code.
 - `use name` in the source loads `name.tsugi`, and the modules it uses,

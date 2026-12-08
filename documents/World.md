@@ -152,6 +152,7 @@ let main() {
   say(w.eval("let pick(xs:[I64], i:I64):I64 {\n  xs[i]\n}"))
   say(w.eval("pick([1, 2], 5)"))
   say(w.eval("\"ab\".repeat(-1)"))
+  say(w.eval("say(1); exit(3); say(2)"))
 }
 ```
 
@@ -166,6 +167,8 @@ ok(4)
 ok(())
 err(2:3: index out of range)
 err(1:1: cannot make an array of -1)
+1
+err(exit(3))
 ```
 
 - A trap in a function that an earlier piece declared has the line and
@@ -177,7 +180,8 @@ err(1:1: cannot make an array of -1)
 - A piece that checks and then fails while it runs keeps what it declared,
   and what ran before the failure did what it did. A variable whose
   initializer failed has its initializer run again when it is next read.
-- `exit(n)` ends the whole program, not the `eval`.
+- `exit(n)` ends the `eval`, not the program: it is an `.err` of
+  `exit(n)`, with no place, and what ran before it did what it did.
 
 ## Recursion
 

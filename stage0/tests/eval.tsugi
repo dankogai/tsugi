@@ -54,6 +54,16 @@ show(w, 'String(\'ab\').repeat(-1)')
 show(w, 'var late = [1][x]')
 show(w, 'late + 1')
 
+// `exit` ends the eval, not the program, wherever it is.
+show(w, 'var n = 1')
+show(w, 'n = 2; exit(3); n = 4')
+show(w, 'n')
+show(w, 'let quit(k:I64):I64 { if k > 2 { exit(k) }; quit(k + 1) + 1 }')
+show(w, '[1, 2].map { quit($0) }')
+show(w, 'eval(String(`exit(5)`))')
+show(w, 'World().eval(String(`exit(0)`))')
+show(w, 'n + 1')
+
 // Each World is a program of its own.
 let other = World()
 show(other, 'x')

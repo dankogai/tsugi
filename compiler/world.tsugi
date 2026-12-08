@@ -9,7 +9,7 @@
 // runs their statements and the initializers of their variables in order,
 // with the interpreter. The value of the last statement, if the source
 // ends in one, is the result. What would stop the compiler, or trap in a
-// compiled program, is an `.err` instead.
+// compiled program, is an `.err` instead, and so is `exit`.
 //
 // What a World evaluates may evaluate in turn: in a World of its own, or
 // in the World it is, which this file does while it is under way there.
@@ -73,7 +73,11 @@ extend World {
     evalsUnderWay -= 1
     ast.failHook = outer
     if why == '' { return .ok(made[0]) }
-    if stopped.count == 0 { why = s.machine.where(at[0]) ++ why }
+    if s.machine.exited {
+      s.machine.exited = false
+    } else if stopped.count == 0 {
+      why = s.machine.where(at[0]) ++ why
+    }
     // A piece that does not check leaves nothing behind.
     if s.marks.count > 0 { forgetAll(s.info, s.marks) }
     s.marks = []

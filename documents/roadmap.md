@@ -64,7 +64,6 @@ golden tests there. What is left before stage0 can go:
 - Speed: a first `eval` takes most of a second, to check the standard
   library, and evaluated code runs about a thousand times slower than
   compiled.
-- An `exit` in evaluated code that ends only the `eval`.
 
 ## Numbers
 

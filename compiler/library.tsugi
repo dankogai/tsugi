@@ -9285,6 +9285,9 @@ struct Machine {
   // The expression being worked out, or the latest that was, which a trap
   // is blamed on.
   .here:ast.Expr = nowhere,
+  // Whether what was under way was cut short by `exit`, which ends only
+  // the `eval`.
+  .exited:Bool = false,
 }
 
 // The expression that a trap is blamed on before any is worked out.
@@ -10049,7 +10052,10 @@ extend Machine {
       if xs.count == 0 { raise(\'pop from an empty array\') }
       return xs.pop()
     }
-    if d == \'%exit\' { exit(intOf(a)) }
+    if d == \'%exit\' {
+      .exited = true
+      raise(\'exit(\' ++ intOf(a).text() ++ \')\')
+    }
     if d == \'%floatBits\' { return .int(floatBits(floatOf(a))) }
     if d == \'%floatBits32\' { return .int(floatBits32(float32Of(a))) }
     if d == \'%floatFromBits\' { return .float(floatFromBits(intOf(a))) }
@@ -10642,7 +10648,7 @@ let worldSource = '''\
 // runs their statements and the initializers of their variables in order,
 // with the interpreter. The value of the last statement, if the source
 // ends in one, is the result. What would stop the compiler, or trap in a
-// compiled program, is an `.err` instead.
+// compiled program, is an `.err` instead, and so is `exit`.
 //
 // What a World evaluates may evaluate in turn: in a World of its own, or
 // in the World it is, which this file does while it is under way there.
@@ -10706,7 +10712,11 @@ extend World {
     evalsUnderWay -= 1
     ast.failHook = outer
     if why == \'\' { return .ok(made[0]) }
-    if stopped.count == 0 { why = s.machine.where(at[0]) ++ why }
+    if s.machine.exited {
+      s.machine.exited = false
+    } else if stopped.count == 0 {
+      why = s.machine.where(at[0]) ++ why
+    }
     // A piece that does not check leaves nothing behind.
     if s.marks.count > 0 { forgetAll(s.info, s.marks) }
     s.marks = []

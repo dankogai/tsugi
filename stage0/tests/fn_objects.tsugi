@@ -57,7 +57,7 @@ let main() {
   let size = out.count
   out.push(5)
   say(size)
-  say(map([['a', 'b'], ['c']], ','.join))
+  say(map([['a', 'b'], ['c']], ','.between))
   let cut = 'hello world'.slice
   say(cut(0, 5))
 

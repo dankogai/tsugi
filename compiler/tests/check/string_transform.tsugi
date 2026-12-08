@@ -48,7 +48,7 @@ let main() {
   say(String('ab').repeat(3))
   say(String('ab').repeat(0).isEmpty)
 
-  say(String('abc').reverse())
-  say(text([0x65, 0x301, 0x78, 0x1f1ef, 0x1f1f5]).reverse().codepoints)
-  say(String('').reverse().isEmpty)
+  say(String('abc').reversed())
+  say(text([0x65, 0x301, 0x78, 0x1f1ef, 0x1f1f5]).reversed().codepoints)
+  say(String('').reversed().isEmpty)
 }

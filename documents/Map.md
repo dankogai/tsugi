@@ -117,7 +117,7 @@ let main() {
 ```tsugi
 let main() {
   let counts:[Bytes:I64] = [:]
-  for word in 'the cat and the hat and the bat'.split(' ') {
+  for word in 'the cat and the hat and the bat'.splitted(' ') {
     counts[word] = (counts[word] ?? 0) + 1
   }
   say(counts)

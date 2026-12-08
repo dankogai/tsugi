@@ -1286,12 +1286,36 @@ order its keys were first set, `Set<T>` a `Sequence<T>`, `Range<I>` a
 | `s.zip(other)`       | `S`, `S:Sequence<U>`            | `[(Element, U)]` | each element with the one at the same place in `other`, as many as the shorter has |
 | `s.enumerated()`     |                                 | `[(offset:I64, element:Element)]` | each element with the number of those before it |
 | `s.array()`          |                                 | `[Element]` | every element                                |
+| `s.every(cond)`      | `(Element):Bool`                | `Bool`      | whether `cond` is `true` of every element; `true` if there are none |
+| `s.some(cond)`       | `(Element):Bool`                | `Bool`      | whether `cond` is `true` of an element; `false` if there are none |
+| `s.reversed()`       |                                 | `[Element]` | the elements, the last first                 |
+| `s.sorted(by: f)`    | `(Element, Element):Bool`       | `[Element]` | the elements in the order `f` says: `f(a, b)` is whether `a` goes before `b`; the sort is stable |
 | `s.lazy`             | a property                      | `Lazy<Element>` | the same elements, as a lazy sequence    |
 
 Each asks the sequence for a new iterator and walks it to its end, but
 for `prefix`, which stops asking after `n` elements, `prefix(while:)`,
 which stops at the first `false`, `first`, which asks for one, `zip`,
-which stops when either sequence ends, and `lazy`, which asks for nothing.
+which stops when either sequence ends, `every` and `some`, which stop at
+the first element that settles them, and `lazy`, which asks for nothing.
+
+A name in the past tense gives a new value; the same name in the present
+tense changes what it is asked of, in place. Arrays, `Bytes` and `String`
+have functions of their own:
+
+| Function                | Of                 | Result      | Is                                         |
+| ----------------------- | ------------------ | ----------- | ------------------------------------------ |
+| `s.reversed()` `s.sorted(by: f)` | `Bytes`, `String` | the same type | as for any sequence; a String by characters |
+| `s.reverse()` `s.sort(by: f)` | `[T]`, `Bytes`, `String` |  | the same as `reversed` and `sorted`, in place |
+| `s.splitted(separator: sep)` | `Bytes`, `String` | `[Bytes]`, `[String]` | the pieces between each `sep`, one more than there are separators |
+| `xs.splitted(separator: x)` | `[T]`, `T:Equatable` | `[[T]]` | the pieces between each element equal to `x` |
+| `parts.joined(separator: sep)` | `[T]`, `T:Joinable` | `T` | `parts` one after another, `sep` between each two |
+
+```
+trait Joinable { let .between(parts:[Self]):Self }
+```
+
+`sep.between(parts)` is what `parts.joined(separator: sep)` gives.
+`Bytes`, `String` and every array are `Joinable`.
 
 ```
 struct Lazy<Element> { .walk:():Iterator<Element> }
@@ -1547,10 +1571,12 @@ knows about UTF-8 or about upper and lower case.
 | `s.endsWith(part)`     | `Bool`         | whether `s` ends with `part`                                |
 | `s.find(part)`          | `I64?`  | the index where `part` first appears in `s`                 |
 | `s.findFrom(part, i)`  | `I64?`  | the same, looking only at index `i` and after               |
-| `s.split(sep)`          | `[Bytes]` | the pieces of `s` between each `sep`                        |
+| `s.splitted(separator: sep)` | `[Bytes]` | the pieces of `s` between each `sep`              |
 | `s.lines()`             | `[Bytes]` | the lines of `s`, without their line ends                   |
-| `sep.join(parts)`       | `Bytes`        | `parts` one after another with `sep` between them           |
+| `parts.joined(separator: sep)` | `Bytes` | `parts` one after another with `sep` between them     |
 | `s.trim()`              | `Bytes`        | `s` without the white space at either end                   |
+| `s.reversed()` `s.sorted(by: f)` | `Bytes` | the bytes the last first, or in the order `f` says |
+| `s.reverse()` `s.sort(by: f)` |          | the same, changing `s` in place                             |
 | `Int64::parse(s)`       | `I64?`  | the integer that `s` is; a function of `Int64`, not `Bytes` |
 | `x.hex()`               | `Bytes` | the `Float64` `x` as hex float text; see [FloatingPoint.md](FloatingPoint.md) |
 | `x.bits()`              | `Int64` | the 64 bits of the `Float64` `x`, read as an integer |
@@ -1566,10 +1592,10 @@ knows about UTF-8 or about upper and lower case.
 
 - An empty `part` is at the start, at the end, and found wherever the search
   begins. A negative `i` counts as 0.
-- `split` always gives one more piece than there are separators, so pieces
-  may be empty: `',a,'.split(',')` is three pieces, and `''.split(',')` is
-  one. Separators are taken left to right and do not overlap. An empty `sep`
-  separates nothing: the result is `[s]`.
+- `splitted` always gives one more piece than there are separators, so
+  pieces may be empty: `',a,'.splitted(',')` is three pieces, and
+  `''.splitted(',')` is one. Separators are taken left to right and do not
+  overlap. An empty `sep` separates nothing: the result is `[s]`.
 - `lines` ends a line at each `\n` and also drops a `\r` just before it. A
   last line need not end in `\n`, and text that does end in one has no empty
   line after it: `'a\nb\n'.lines()` is two lines, and `''.lines()` is none.
@@ -1639,7 +1665,7 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   18.0.
 - The functions are `re.test(s)`, `re.exec(s)`, `re.matchAll(s)`,
   `re.replace(s, with: t)`, `re.replaceAll(s, with: t)`,
-  `re.replaceWith(s, f)`, `re.replaceAllWith(s, f)`, `re.split(s)` and
+  `re.replaceWith(s, f)`, `re.replaceAllWith(s, f)`, `re.splitted(s)` and
   `re.callout(f)`, where `s` is a `String` or `Bytes` and the text that
   comes back is of its type. A `Match<T>` has `.text`, `.index`, `.range`,
   `.captures`, `.named`, `.mark` and `.input`, its places counted in

@@ -835,7 +835,7 @@ hey!
 ```
 
 The standard types work the same way: `xs.count`, `xs.push(x)`,
-`text.split(',')`, `Int64::parse('42')`.
+`text.splitted(',')`, `Int64::parse('42')`.
 
 A type can be given another name, and asked for its own:
 
@@ -1547,7 +1547,7 @@ let main() {
   let rows = config.lines()
   var i = 0
   while i < rows.count {
-    let pair = rows[i].split('=')
+    let pair = rows[i].splitted('=')
     let key = pair[0].trim()
     let value = pair[1].trim()
     match Int64::parse(value) {
@@ -1558,7 +1558,7 @@ let main() {
   }
   say(config.find('stage'))
   say(config.startsWith('name'))
-  say('-'.join(['a', 'b', 'c']))
+  say(['a', 'b', 'c'].joined(separator: '-'))
 }
 ```
 

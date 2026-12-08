@@ -6,7 +6,7 @@ let sum(xs:I64...):I64 {
   total
 }
 
-let join(sep:Bytes, parts:Bytes...):Bytes { sep.join(parts) }
+let join(sep:Bytes, parts:Bytes...):Bytes { parts.joined(separator: sep) }
 
 let count<T>(xs:T...):I64 { xs.count }
 

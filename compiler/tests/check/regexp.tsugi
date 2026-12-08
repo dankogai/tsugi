@@ -22,7 +22,7 @@ let all(p:Bytes, sw:Bytes, s:Bytes) {
       }
       found.push(t)
     }
-    say(re.text() ++ ' ' ++ ' '.join(found))
+    say(re.text() ++ ' ' ++ found.joined(separator: ' '))
   }
 }
 
@@ -127,10 +127,10 @@ let main() {
   replaced('b', '', 'abc', '$9 $<none> $')
   if let re = rx('o', '') { say(re.replace('foo', with: '0')) }
   // Splitting.
-  if let re = rx('\\s*,\\s*', '') { say(re.split('a , b,c,, d')) }
-  if let re = rx('', '') { say(re.split('abc')) }
-  if let re = rx('x', '') { say(re.split('')) }
-  if let re = rx('-', '') { say(re.split('-a-')) }
+  if let re = rx('\\s*,\\s*', '') { say(re.splitted('a , b,c,, d')) }
+  if let re = rx('', '') { say(re.splitted('abc')) }
+  if let re = rx('x', '') { say(re.splitted('')) }
+  if let re = rx('-', '') { say(re.splitted('-a-')) }
   // A String is matched too, and gives Strings.
   if let re = rx('(\\w+) (\\w+)', '') {
     let s = String('hello world')

@@ -24,7 +24,7 @@ let all(p:Bytes, sw:Bytes, s:Bytes) {
       if let mark = m.mark { t = t ++ '*' ++ mark }
       found.push(t)
     }
-    say(re.text() ++ ' ' ++ ' '.join(found))
+    say(re.text() ++ ' ' ++ found.joined(separator: ' '))
   }
 }
 

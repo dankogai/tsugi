@@ -47,6 +47,13 @@ let main() {
 | `xs.slice(a, b)` | `[T]`   | a new array of elements `a` up to but not including `b` |
 | `xs[a ..< b]`, `xs[a ... b]` | `[T]` | the same, by a [range](Range.md#a-slice) |
 | `xs ++ ys`       | `[T]`   | a new array of the elements of both                     |
+| `xs.reverse()`   |         | turns the array round, in place                         |
+| `xs.sort(by: f)` |         | sorts it in place: `f(a, b)` is whether `a` goes first  |
+
+- An array is a [sequence](Sequence.md), with all that every sequence
+  has: `xs.reversed()` and `xs.sorted(by: f)` are new arrays, and
+  `xs.splitted(separator: x)` and `parts.joined(separator: sep)` are
+  [there too](Sequence.md#in-order).
 
 - `let` does not make an array fixed: `xs` above is a `let`, and still
   takes `push` and `xs[1] = 25`. It is the name that cannot be bound

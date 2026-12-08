@@ -36,7 +36,7 @@ let valueName(full:Bytes):Bytes {
 let valueTexts(xs:[Value]):Bytes {
   let shown:[Bytes] = []
   for x in xs { shown.push(x.text()) }
-  ', '.join(shown)
+  shown.joined(separator: ', ')
 }
 
 // As `say` shows the value: `42`, `[1, 2]`, `some(1)`, `(1, 2)`, and a
@@ -58,7 +58,7 @@ extend Value:Printable {
         for i in 0 ..< keys.count {
           shown.push(keys[i].text() ++ ': ' ++ values[i].text())
         }
-        '[' ++ ', '.join(shown) ++ ']'
+        '[' ++ shown.joined(separator: ', ') ++ ']'
       }
       .set(xs) => 'Set([' ++ valueTexts(xs) ++ '])',
       .record(of, fields) => {

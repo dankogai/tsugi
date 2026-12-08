@@ -7,7 +7,7 @@ let show(s:String) {
   let parts = s.map { $0.codepoints.count.text() }
   say('  ' ++ s.count.text() ++ ' characters, ' ++
     s.codepoints.count.text() ++ ' code points, ' ++
-    s.bytes.count.text() ++ ' bytes: ' ++ ' '.join(parts))
+    s.bytes.count.text() ++ ' bytes: ' ++ parts.joined(separator: ' '))
 }
 
 let main() {

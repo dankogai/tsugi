@@ -124,7 +124,7 @@ A set is a [sequence](Sequence.md) of its elements, so it has `map`,
 
 ```tsugi
 let main() {
-  let words = Set('the cat saw the other cat'.split(' '))
+  let words = Set('the cat saw the other cat'.splitted(' '))
   say(words)
   say(words.count)
   say(words.map { $0.count })

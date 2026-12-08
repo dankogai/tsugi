@@ -447,7 +447,11 @@ extend Lexer {
       parts.push(bytes([Byte(byte)]))
       .advance(2)
     }
-    let value = if parts.count == 1 { parts[0] } else { ''.join(parts) }
+    let value = if parts.count == 1 {
+      parts[0]
+    } else {
+      parts.joined(separator: '')
+    }
     .push(.strLit, value, pos)
   }
 

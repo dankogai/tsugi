@@ -124,7 +124,7 @@ a syntax problem (`f<T>(x)` against `a < b`) along with the noise.
 
 ## Functions belong to types
 
-What can be done with a value is a function of its type: `text.split(',')`,
+What can be done with a value is a function of its type: `text.splitted(',')`,
 `xs.push(x)`, `Int64::parse('42')`. The top level of a module is left for what
 belongs to no one type, such as `print` and `main`.
 

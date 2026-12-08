@@ -18,7 +18,7 @@ let main() {
     exponent: note('e', 4),
     sign: note('s', 1),
   ))
-  say(' '.join(order))
+  say(order.joined(separator: ' '))
   // No sign is nan; too large is inf.
   say(F64(sign: 0, exponent: 0, significand: 1))
   say(F64(sign: 1, exponent: 1024, significand: 1))

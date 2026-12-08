@@ -30,7 +30,8 @@ golden tests there. What is left before stage0 can go:
 - `Type.name` on a function type and on `T??`, which can now be asked
   only by way of a `typealias` or a type parameter; and more to ask of a
   type than its name.
-- More on arrays: inserting and removing in the middle, sorting, searching.
+- More on arrays: inserting and removing in the middle, searching; and
+  `sorted()` without `by:` for elements that are `Comparable`.
 - `Hashable` for `Float64`, `Option`, sets, structs and unions without
   writing it out.
 - More of sequences: a lazy `flatMap`.

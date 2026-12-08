@@ -2310,6 +2310,64 @@ trait Sequence<Element> {
   let .iterator():Iterator<Element>
 }
 
+// Turns `xs` round, in place.
+let reverseValues<T>(xs:[T]) {
+  var i = 0
+  var j = xs.count - 1
+  while i < j {
+    let t = xs[i]
+    xs[i] = xs[j]
+    xs[j] = t
+    i += 1
+    j -= 1
+  }
+}
+
+// Sorts `xs` in place, in the order that `by` says: `by(a, b)` is whether
+// `a` goes before `b`. It merges runs of sorted elements, two at a time,
+// so elements of which neither goes before the other keep their order.
+let sortValues<T>(xs:[T], by:(T, T):Bool) {
+  let n = xs.count
+  if n < 2 { return }
+  var from = xs
+  var to = xs.slice(0, n)
+  var inXs = true
+  var width = 1
+  while width < n {
+    var lo = 0
+    while lo < n {
+      let mid = if lo + width < n { lo + width } else { n }
+      let hi = if mid + width < n { mid + width } else { n }
+      var i = lo
+      var j = mid
+      var k = lo
+      while k < hi {
+        if j >= hi || (i < mid && !by(from[j], from[i])) {
+          to[k] = from[i]
+          i += 1
+        } else {
+          to[k] = from[j]
+          j += 1
+        }
+        k += 1
+      }
+      lo = hi
+    }
+    let t = from
+    from = to
+    to = t
+    inXs = !inXs
+    width *= 2
+  }
+  if !inXs {
+    var k = 0
+    while k < n {
+      xs[k] = from[k]
+      k += 1
+    }
+  }
+}
+
 // What every sequence has for being one.
 extend Sequence {
   // What `f` makes of each element, in order.
@@ -2473,9 +2531,101 @@ extend Sequence {
     out
   }
 
+  // Whether `cond` says yes to every element: true if there are none.
+  let .every(cond:(Element):Bool):Bool {
+    let it = .iterator()
+    while true {
+      match it.next() {
+        .some(x) => { if !cond(x) { return false } }
+        nil => break,
+      }
+    }
+    true
+  }
+
+  // Whether `cond` says yes to an element: false if there are none.
+  let .some(cond:(Element):Bool):Bool {
+    let it = .iterator()
+    while true {
+      match it.next() {
+        .some(x) => { if cond(x) { return true } }
+        nil => break,
+      }
+    }
+    false
+  }
+
+  // The elements, the last first.
+  let .reversed():[Element] {
+    let out = .array()
+    reverseValues(out)
+    out
+  }
+
+  // The elements in the order that `by` says, where `by(a, b)` is whether
+  // `a` goes before `b`. Elements of which neither goes before the other
+  // keep their order.
+  let .sorted(by:(Element, Element):Bool):[Element] {
+    let out = .array()
+    sortValues(out, by)
+    out
+  }
+
   // The same elements, with `map`, `filter` and `prefix` that do their
   // work only as the elements are asked for.
   let .lazy:Lazy<Element> { Lazy({ .iterator() }) }
+}
+
+// What can be joined, with one of its own kind between each two parts:
+// Bytes, String and arrays.
+trait Joinable {
+  // `parts` one after another, with this between each two.
+  let .between(parts:[Self]):Self
+}
+
+extend Array<T>:Joinable {
+  let .between(parts:[[T]]):[T] {
+    let out:[T] = []
+    var i = 0
+    while i < parts.count {
+      if i > 0 { for x in self { out.push(x) } }
+      for x in parts[i] { out.push(x) }
+      i += 1
+    }
+    out
+  }
+}
+
+extend Array<T:Joinable> {
+  // The elements one after another, with `separator` between each two.
+  let .joined(separator:T):T { separator.between(self) }
+}
+
+extend Array<T> {
+  // Turns the array round, in place.
+  let .reverse() { reverseValues(self) }
+
+  // Sorts the array in place, as `sorted(by:)` gives it.
+  let .sort(by:(T, T):Bool) { sortValues(self, by) }
+}
+
+extend Array<T:Equatable> {
+  // The pieces between each element equal to `separator`: always one more
+  // piece than there are separators, so some may be empty.
+  let .splitted(separator:T):[[T]] {
+    let parts:[[T]] = []
+    var piece:[T] = []
+    for x in self {
+      if x == separator {
+        parts.push(piece)
+        piece = []
+      } else {
+        piece.push(x)
+      }
+    }
+    parts.push(piece)
+    parts
+  }
 }
 
 // A sequence that puts off its work: `walk` begins a walk over it. Its
@@ -2958,7 +3108,6 @@ let partAt(s:Bytes, i:I64, part:Bytes):Bool {
   true
 }
 
-// Copies `s` into `out` from index `at` on; returns the index after it.
 // `n` bytes of 0, made by doubling rather than a byte at a time.
 let zeroBytes(n:I64):Bytes {
   var z = '\0'
@@ -2966,6 +3115,7 @@ let zeroBytes(n:I64):Bytes {
   if z.count >= n { z.slice(0, n) } else { z ++ z.slice(0, n - z.count) }
 }
 
+// Copies `s` into `out` from index `at` on; returns the index after it.
 let copyInto(out:Bytes, at:I64, s:Bytes):I64 {
   var k = 0
   while k < s.count {
@@ -3005,16 +3155,17 @@ extend Bytes {
     self.findFrom(part, 0)
   }
 
-  // The pieces of the text between each `sep`: always one more piece than there
-  // are separators, so some may be empty. An empty `sep` separates nothing.
-  let .split(sep:Bytes):[Bytes] {
+  // The pieces of the text between each `separator`: always one more piece
+  // than there are separators, so some may be empty. An empty `separator`
+  // separates nothing.
+  let .splitted(separator:Bytes):[Bytes] {
     let parts:[Bytes] = []
     var start = 0
-    while sep.count > 0 {
-      match self.findFrom(sep, start) {
+    while separator.count > 0 {
+      match self.findFrom(separator, start) {
         .some(i) => {
           parts.push(self.slice(start, i))
-          start = i + sep.count
+          start = i + separator.count
         }
         nil => { break }
       }
@@ -3023,10 +3174,50 @@ extend Bytes {
     parts
   }
 
+  // Turns the bytes round, in place.
+  let .reverse() {
+    var i = 0
+    var j = self.count - 1
+    while i < j {
+      let t = self[i]
+      self[i] = self[j]
+      self[j] = t
+      i += 1
+      j -= 1
+    }
+  }
+
+  // The bytes, the last first.
+  let .reversed():Bytes {
+    let out = self.slice(0, self.count)
+    out.reverse()
+    out
+  }
+
+  // Sorts the bytes in place, as `sorted(by:)` gives them.
+  let .sort(by:(Byte, Byte):Bool) {
+    let xs = self.array()
+    sortValues(xs, by)
+    var i = 0
+    while i < xs.count {
+      self[i] = xs[i]
+      i += 1
+    }
+  }
+
+  // The bytes in the order that `by` says, where `by(a, b)` is whether `a`
+  // goes before `b`. Bytes of which neither goes before the other keep
+  // their order.
+  let .sorted(by:(Byte, Byte):Bool):Bytes {
+    let out = self.slice(0, self.count)
+    out.sort(by: by)
+    out
+  }
+
   // The lines of the text. Each ends at a newline, which is left out along with a
   // carriage return before it; the last one need not end in a newline.
   let .lines():[Bytes] {
-    let parts = self.split('\n')
+    let parts = self.splitted('\n')
     if parts[parts.count - 1].count == 0 { parts.pop() }
     var i = 0
     while i < parts.count {
@@ -3047,8 +3238,10 @@ extend Bytes {
     self.slice(from, to)
   }
 
-  // `parts` one after another with this text between them.
-  let .join(parts:[Bytes]):Bytes {
+}
+
+extend Bytes:Joinable {
+  let .between(parts:[Bytes]):Bytes {
     var total = 0
     var i = 0
     while i < parts.count {
@@ -4530,6 +4723,12 @@ extend String:Sequence<Character> {
 extend String:Equatable { let .equals(b:String):Bool { ._bytes == b._bytes } }
 extend String:Comparable { let .less(b:String):Bool { ._bytes < b._bytes } }
 extend String:Hashable { let .hashValue:I64 { ._bytes.hashValue } }
+
+extend String:Joinable {
+  let .between(parts:[String]):String {
+    String { _bytes: ._bytes.between(parts.map({ p in p._bytes })) }
+  }
+}
 extend String:Printable {
   let .text():Bytes { ._bytes.slice(0, ._bytes.count) }
 }
@@ -5142,7 +5341,7 @@ let ucContext(t:[[I64]], cps:[I64], i:I64, name:Bytes):Bool {
 // Whether condition `k` of `ucSpecialConditions` holds at `cps[i]`: each
 // of its words, a language or a context.
 let ucCondition(t:[[I64]], cps:[I64], i:I64, k:I64, language:Bytes):Bool {
-  for w in ucSpecialConditions().split(';')[k - 1].split(' ') {
+  for w in ucSpecialConditions().splitted(';')[k - 1].splitted(' ') {
     let c = I64(w[0])
     if c >= 97 && c <= 122 {
       if w != language { return false }
@@ -5367,14 +5566,14 @@ let ucNamesLoad():[[I64]] {
     i += 3 + more
   }
   at.push(words.count)
-  ucWords = ucNameWords().split(' ')
+  ucWords = ucNameWords().splitted(' ')
   let ruled = rxRunsOf(rxNumbers(ucNameRanges()), 0)
   var r = 2
   while r < ruled.count {
     ruled[r] += ucWords.count
     r += 3
   }
-  ucWords ++= ucNamePrefixes().split(';')
+  ucWords ++= ucNamePrefixes().splitted(';')
   t[11] = from
   t[12] = at
   t[13] = words
@@ -5391,7 +5590,7 @@ let ucJamo(which:I64):[Bytes] {
   } else {
     '- G GG GS N NJ NH D L LG LM LB LS LT LP LH M B BS S SS NG J C K T P H'
   }
-  names.split(' ')
+  names.splitted(' ')
 }
 
 // `cp` in hexadecimal, in capitals, at least four digits.
@@ -5449,7 +5648,7 @@ let ucCategoryIs(cp:I64, letter:I64):Bool {
   if k < 0 { return false }
   let t = ucTables()
   if t[22].count == 0 {
-    for name in rxCategoryNames().split(' ') { t[22].push(I64(name[0])) }
+    for name in rxCategoryNames().splitted(' ') { t[22].push(I64(name[0])) }
   }
   t[22][k] == letter
 }
@@ -5457,7 +5656,7 @@ let ucCategoryIs(cp:I64, letter:I64):Bool {
 // The long name of value `k` of `names`, the second of its names, or
 // its only one.
 let ucLongName(names:Bytes, k:I64):Bytes {
-  let all = names.split(' ')[k].split('=')
+  let all = names.splitted(' ')[k].splitted('=')
   if all.count > 1 { all[1] } else { all[0] }
 }
 
@@ -5535,12 +5734,12 @@ extend String {
 
   // It `count` times over. A negative `count` traps.
   let .repeat(count:I64):String {
-    String { _bytes: ''.join(array(count, { i in ._bytes })) }
+    String { _bytes: array(count, { i in ._bytes }).joined(separator: '') }
   }
 
   // Its characters the other way round, each as it is: a flag or a letter
   // with its accents stays one.
-  let .reverse():String {
+  let .reversed():String {
     let parts:[Bytes] = []
     var i = 0
     while i < ._bytes.count {
@@ -5554,7 +5753,31 @@ extend String {
       out.push(parts[k])
       k -= 1
     }
-    String { _bytes: ''.join(out) }
+    String { _bytes: out.joined(separator: '') }
+  }
+
+  // Turns its characters round, in place, as `reversed()` gives them.
+  let .reverse() { ._bytes = .reversed()._bytes }
+
+  // Its characters in the order that `by` says, where `by(a, b)` is
+  // whether `a` goes before `b`. Characters of which neither goes before
+  // the other keep their order.
+  let .sorted(by:(Character, Character):Bool):String {
+    let cs = self.array()
+    sortValues(cs, by)
+    String { _bytes: cs.map({ c in c._bytes }).joined(separator: '') }
+  }
+
+  // Sorts its characters in place, as `sorted(by:)` gives them.
+  let .sort(by:(Character, Character):Bool) {
+    ._bytes = .sorted(by: by)._bytes
+  }
+
+  // The pieces between each `separator`: always one more piece than there
+  // are separators, so some may be empty. An empty `separator` separates
+  // nothing.
+  let .splitted(separator:String):[String] {
+    ._bytes.splitted(separator._bytes).map({ b in String { _bytes: b } })
   }
 
   // The characters, each a String of its own.
@@ -13103,8 +13326,8 @@ let rxLoose(name:Bytes):Bytes {
 let rxNamed(names:Bytes, name:Bytes):I64 {
   let want = rxLoose(name)
   var k = 0
-  for value in names.split(' ') {
-    for n in value.split('=') {
+  for value in names.splitted(' ') {
+    for n in value.splitted('=') {
       if rxLoose(n) == want { return k }
     }
     k += 1
@@ -13113,7 +13336,9 @@ let rxNamed(names:Bytes, name:Bytes):I64 {
 }
 
 // The short name of value `k` of `names`.
-let rxShortName(names:Bytes, k:I64):Bytes { names.split(' ')[k].split('=')[0] }
+let rxShortName(names:Bytes, k:I64):Bytes {
+  names.splitted(' ')[k].splitted('=')[0]
+}
 
 var rxCategoryRuns:[I64] = []
 var rxScriptRuns:[I64] = []
@@ -13147,7 +13372,7 @@ let rxScript(k:I64, extended:Bool):[I64] {
   if rxScriptRuns.count == 0 {
     rxScriptRuns = rxRunsOf(rxNumbers(rxScriptTable()), 0)
   }
-  let n = rxScriptNames().split(' ').count
+  let n = rxScriptNames().splitted(' ').count
   if rxShortName(rxScriptNames(), k) == 'Zzzz' {
     let all = rxPick(rxScriptRuns, array(n, { j in true }))
     return rxComplement(all, 0x10ffff)
@@ -13208,9 +13433,9 @@ var rxValuedNumbers:[I64] = []
 // `rxValuedNames`, and the names of its values; or nil.
 let rxValued(key:Bytes):(I64, Bytes)? {
   var p = 0
-  for section in rxValuedNames().split(';') {
+  for section in rxValuedNames().splitted(';') {
     let cut = section.find(' ') ?? section.count
-    for n in section.slice(0, cut).split('=') {
+    for n in section.slice(0, cut).splitted('=') {
       if rxLoose(n) == key {
         return .some((p, section.slice(cut + 1, section.count)))
       }
@@ -13394,7 +13619,7 @@ let rxPropertyOf(name:Bytes):[I64]? {
       let p = found.0
       let names = found.1
       let k = rxNamed(names, value)
-      let n = names.split(' ').count
+      let n = names.splitted(' ').count
       if k < 0 || k == n - 1 { return nil }
       return .some(rxValues(p, array(n, { j in j <= k })))
     }
@@ -13402,7 +13627,7 @@ let rxPropertyOf(name:Bytes):[I64]? {
   if key == 'nv' || key == 'numericvalue' {
     // A number, compared as one: `0.5` is `1/2`.
     if let found = rxValued('nv') {
-      let names = found.1.split(' ')
+      let names = found.1.splitted(' ')
       let nan = rxLoose(value) == 'nan'
       let want = rxRatio(value)
       let keep = array(names.count, { k in
@@ -13417,7 +13642,7 @@ let rxPropertyOf(name:Bytes):[I64]? {
       let p = found.0
       let names = found.1
       let k = rxNamed(names, value)
-      let n = names.split(' ').count
+      let n = names.splitted(' ').count
       return if k >= 0 { .some(rxValues(p, array(n, { j in j == k }))) } else {
         nil
       }
@@ -13445,7 +13670,7 @@ let rxPropertyOf(name:Bytes):[I64]? {
   if v.count > 2 && v.slice(0, 2) == 'in' {
     if let block = rxValued('blk') {
       let k = rxNamed(block.1, v.slice(2, v.count))
-      let n = block.1.split(' ').count
+      let n = block.1.splitted(' ').count
       if k >= 0 { return .some(rxValues(block.0, array(n, { j in j == k }))) }
     }
   }
@@ -13493,7 +13718,7 @@ let rxRunLoad() {
   for n in ['Zyyy', 'Zinh', 'Hani', 'Hira', 'Kana', 'Hang', 'Bopo', 'Zzzz'] {
     rxRunScripts.push(rxNamed(names, n))
   }
-  rxRunScripts.push(names.split(' ').count)
+  rxRunScripts.push(names.splitted(' ').count)
   rxDecimals = rxGc('Nd')
 }
 
@@ -16643,7 +16868,7 @@ let rxExpand(t:Bytes, run:RxRun, regs:[I64]):Bytes {
     }
   }
   out.push(t.slice(plain, t.count))
-  ''.join(out)
+  out.joined(separator: '')
 }
 
 // Replaces the first match, or every one, with `with`.
@@ -16676,7 +16901,7 @@ let rxReplaceBy<T:Matchable>(
     }
   }
   out.push(run.piece(last, run.n))
-  s._make(''.join(out))
+  s._make(out.joined(separator: ''))
 }
 
 extend RegExp {
@@ -16751,7 +16976,7 @@ extend RegExp {
 
   // The pieces of `s` between its matches. An empty match splits where
   // it is, but not at the start or at the end of a piece.
-  let .split<T:Matchable>(s:T):[T] {
+  let .splitted<T:Matchable>(s:T):[T] {
     let run = rxRunOf(self, s)
     let out:[T] = []
     var last = 0

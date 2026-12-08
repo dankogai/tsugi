@@ -401,10 +401,56 @@ struct Loop {
 // for a trait's function the extension that each type head has.
 // `evaluates` is for `World.eval`, which the machine carries out itself.
 struct Callee {
+  .name:Bytes,
   .sig:check.FnSig,
   .decl:ast.FnDecl? = nil,
   .evaluates:Bool = false,
   .impls:[Bytes:check.ImplInfo] = [:],
+  // For a function of core's maps that the machine carries out itself
+  // when it can: one of those below, or else 0.
+  .native:I64 = 0,
+}
+
+// What `native` is for core's `mapFind`, `mapPlace`, `mapGet` and
+// `mapSet`.
+let findEntry = 1
+let placeEntry = 2
+let getEntry = 3
+let setEntry = 4
+
+// The fields of core's `Map`, in order.
+let keysField = 0
+let valuesField = 1
+let liveField = 2
+let slotsField = 3
+let countField = 4
+
+let nilValue = Value.choice('core.Option', 'core.Option.nil', [])
+
+// `v.hashValue` as core works it out, for a key of type `t` that the
+// machine can hash itself: an integer of 32 bits or fewer, a Byte, a Bool
+// or Bytes.
+let hashOf(v:Value, t:ast.Type):I64? {
+  match ast.prune(t) {
+    .intTy => .some(intOf(v)),
+    .sizedTy(bits: bits) => if bits < 64 { .some(intOf(v)) } else { nil },
+    .byteTy => .some(intOf(v)),
+    .boolTy => .some(if boolOf(v) { 1 } else { 0 }),
+    .bytesTy => {
+      let b = bytesOf(v)
+      var h = 0x65f94e7242111192
+      for c in b { h = (h + I64(c)) * 0x100000001b3 }
+      .some(h)
+    }
+    _ => nil,
+  }
+}
+
+// Where in a table of `n` slots to start looking for a key of hash `h`:
+// core's `mapSlot`.
+let slotOf(h:I64, n:I64):I64 {
+  let r = h * 0x1e3779b97f4a7c15 / 4294967296 % n
+  if r < 0 { r + n } else { r }
 }
 
 // The machine: the checked program, its top-level variables as they stand,
@@ -423,6 +469,8 @@ struct Machine {
   .calls:I64 = 0,
   // What a call of each function that has been called needs of it.
   .callees:[Bytes:Callee] = [:],
+  // The functions that calls have looked up, by the `place` of each call.
+  .calleeAt:[Callee] = [],
   // Where a field of a struct is, by the struct's name and the field's.
   .places:[Bytes:[Bytes:I64]] = [:],
   // The Worlds that the program being run has made, by their handles: the
@@ -582,7 +630,21 @@ extend Machine {
 
   // A call of the top-level function `name` at the type arguments `targs`.
   let .call(name:Bytes, targs:[ast.Type], args:[Value]) {
+    .callWith(.callees[name] ?? .callee(name), targs, args)
+  }
+
+  // The function that the call `e` names, `name`: looked up once, and then
+  // kept by its place among those the machine has looked up.
+  let .calleeOf(e:ast.Expr, name:Bytes):Callee {
+    if e.place >= 0 { return .calleeAt[e.place] }
     let c = .callees[name] ?? .callee(name)
+    e.place = .calleeAt.count
+    .calleeAt.push(c)
+    c
+  }
+
+  // A call of the function `c` at the type arguments `targs`.
+  let .callWith(c:Callee, targs:[ast.Type], args:[Value]) {
     // A trait's function is whichever extension fits the type `Self` is.
     if let method = c.sig.method {
       let mine = targs[0]
@@ -605,7 +667,8 @@ extend Machine {
       .evaluate(args)
       return
     }
-    let decl = c.decl ?? bad('the body of ' ++ name)
+    if c.native > 0 && .carryOut(c.native, targs, args) { return }
+    let decl = c.decl ?? bad('the body of ' ++ c.name)
     let frame = if c.sig.tparams.count == 0 {
       Frame()
     } else {
@@ -632,10 +695,19 @@ extend Machine {
   // checked, the first time it is called.
   let .callee(name:Bytes):Callee {
     let sig = .info.fns[name] ?? bad('the function ' ++ name)
-    let c = Callee { sig: sig }
+    let c = Callee { name: name, sig: sig }
     let ofTrait = match sig.method {
       .some(_) => true,
       nil => false,
+    }
+    if name == 'core.mapFind' {
+      c.native = findEntry
+    } else if name == 'core.mapPlace' {
+      c.native = placeEntry
+    } else if name == 'core.mapGet' {
+      c.native = getEntry
+    } else if name == 'core.mapSet' {
+      c.native = setEntry
     }
     if !ofTrait {
       let decl = .decls[name] ?? bad('the body of ' ++ name)
@@ -645,6 +717,55 @@ extend Machine {
     }
     .callees[name] = c
     c
+  }
+
+  // Carries out core's `mapFind(m, k)`, `mapPlace(m, k, e)`, `mapGet(m,
+  // k)` or `mapSet(m, k, v)`, as `what` says, if the machine can hash a
+  // key of the type `targs[0]` itself, and says whether it did.
+  let .carryOut(what:I64, targs:[ast.Type], args:[Value]):Bool {
+    let h = hashOf(args[1], targs[0]) ?? return false
+    let m = fieldsOf(args[0])
+    let slots = arrayOf(m[slotsField])
+    let n = slots.count
+    var s = slotOf(h, n)
+    if what == placeEntry {
+      while intOf(slots[s]) >= 0 { s = (s + 1) % n }
+      slots[s] = args[2]
+      .give(nothing)
+      return true
+    }
+    let keys = arrayOf(m[keysField])
+    let live = arrayOf(m[liveField])
+    var e = intOf(slots[s])
+    while e >= 0 {
+      if boolOf(live[e]) && keys[e] == args[1] { break }
+      s = (s + 1) % n
+      e = intOf(slots[s])
+    }
+    if what == findEntry {
+      .give(intValue(e))
+    } else if what == getEntry {
+      if e < 0 {
+        .give(nilValue)
+      } else {
+        let v = arrayOf(m[valuesField])[e]
+        .give(.choice('core.Option', 'core.Option.some', [v]))
+      }
+    } else if e >= 0 {
+      arrayOf(m[valuesField])[e] = args[2]
+      .give(nothing)
+    } else {
+      // A new key: one that would fill more than half the slots is left
+      // to core, which makes the table larger. `s` is the first free slot.
+      if (keys.count + 1) * 2 > n { return false }
+      slots[s] = intValue(keys.count)
+      keys.push(args[1])
+      arrayOf(m[valuesField]).push(args[2])
+      live.push(yes)
+      m[countField] = intValue(intOf(m[countField]) + 1)
+      .give(nothing)
+    }
+    true
   }
 
   // `World.eval` of the program being run, by the World of the program
@@ -1199,7 +1320,9 @@ extend Machine {
     given:[Value],
     targs:[ast.Type],
   ) {
-    if d.startsWith('%') {
+    if e.place >= 0 {
+      .callWith(.calleeAt[e.place], substAllIn(targs, f), given)
+    } else if d.startsWith('%') {
       .give(.builtin(d, given))
     } else if d == 'array' {
       let n = intOf(given[0])
@@ -1216,7 +1339,7 @@ extend Machine {
       }
       .give(.bytes(bytes(out)))
     } else {
-      .call(d, substAllIn(targs, f), given)
+      .callWith(.calleeOf(e, d), substAllIn(targs, f), given)
     }
   }
 

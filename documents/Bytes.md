@@ -159,28 +159,35 @@ These functions work on bytes: nothing here knows about UTF-8 or about
 upper and lower case. A [`RegExp`](RegExp.md) matches `Bytes` too, as
 characters of UTF-8 or, with `/.../b`, as bytes.
 
-| Function               | Result    | Does                                              |
-| ---------------------- | --------- | ------------------------------------------------- |
-| `s.startsWith(part)`   | `Bool`    | whether `s` begins with `part`                    |
-| `s.endsWith(part)`     | `Bool`    | whether `s` ends with `part`                      |
-| `s.find(part)`         | `I64?`    | the index where `part` first appears in `s`       |
-| `s.findFrom(part, i)`  | `I64?`    | the same, looking only at index `i` and after     |
-| `s.split(sep)`         | `[Bytes]` | the pieces of `s` between each `sep`              |
-| `s.lines()`            | `[Bytes]` | the lines of `s`, without their line ends         |
-| `sep.join(parts)`      | `Bytes`   | `parts` one after another with `sep` between them |
-| `s.trim()`             | `Bytes`   | `s` without the white space at either end         |
+| Function                 | Result    | Does                                            |
+| ------------------------ | --------- | ----------------------------------------------- |
+| `s.startsWith(part)`     | `Bool`    | whether `s` begins with `part`                  |
+| `s.endsWith(part)`       | `Bool`    | whether `s` ends with `part`                    |
+| `s.find(part)`           | `I64?`    | the index where `part` first appears in `s`     |
+| `s.findFrom(part, i)`    | `I64?`    | the same, looking only at index `i` and after   |
+| `s.splitted(separator: sep)` | `[Bytes]` | the pieces of `s` between each `sep`        |
+| `s.lines()`              | `[Bytes]` | the lines of `s`, without their line ends       |
+| `parts.joined(separator: sep)` | `Bytes` | `parts` one after another with `sep` between them |
+| `s.trim()`               | `Bytes`   | `s` without the white space at either end       |
+| `s.reversed()`           | `Bytes`   | the bytes of `s`, the last first                |
+| `s.sorted(by: f)`        | `Bytes`   | the bytes of `s` in the order `f` says          |
+| `s.reverse()` `s.sort(by: f)` |      | the same, changing `s` in place                 |
+
+- `separator:` may be left out: `s.splitted(',')`.
+- `sorted` and `sort` are as for [any sequence](Sequence.md#in-order):
+  `f(a, b)` is whether `a` goes before `b`.
 
 ```tsugi
 let main() {
   let line = '  name = tsugi  '
-  let parts = line.trim().split(' = ')
+  let parts = line.trim().splitted(' = ')
   say(parts)
   say(parts[0].startsWith('na'))
   say(line.find('='))
   say(line.find('?'))
   say(line.findFrom(' ', 3))
-  say(', '.join(['a', 'b', 'c']))
-  say(',a,'.split(','))
+  say(['a', 'b', 'c'].joined(separator: ', '))
+  say(',a,'.splitted(','))
   say('one\ntwo\r\nthree\n'.lines())
 }
 ```

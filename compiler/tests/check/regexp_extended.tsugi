@@ -25,7 +25,7 @@ let all(p:Bytes, sw:Bytes, s:Bytes) {
       }
       found.push(t)
     }
-    say(re.text() ++ ' ' ++ ' '.join(found))
+    say(re.text() ++ ' ' ++ found.joined(separator: ' '))
   }
 }
 

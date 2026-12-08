@@ -1,0 +1,74 @@
+// `every` and `some`, and the past and present tenses of reversing,
+// sorting, splitting and joining.
+struct Card { .rank:I64, .suit:Bytes }
+
+let main() {
+  let xs = [3, 1, 4, 1, 5, 9, 2, 6]
+  say([xs.every { $0 > 0 }, xs.every { $0 > 1 }, xs.some { $0 > 8 }])
+  let none:[I64] = []
+  say([none.every { $0 > 0 }, none.some { $0 > 0 }])
+  say(xs.reversed())
+  say(xs.sorted(by: { a, b in a < b }))
+  say(xs.sorted(by: { a, b in a > b }))
+  say(xs)
+  say(none.sorted(by: { a, b in a < b }))
+  say([7].reversed())
+
+  // Equal elements keep their order.
+  let cards = [
+    Card { rank: 2, suit: 'h' },
+    Card { rank: 1, suit: 's' },
+    Card { rank: 2, suit: 'c' },
+    Card { rank: 1, suit: 'd' },
+  ]
+  let byRank = cards.sorted(by: { a, b in a.rank < b.rank })
+  say(byRank.map { $0.rank.text() ++ $0.suit })
+
+  // In place.
+  var ys = [5, 2, 8, 1]
+  ys.sort(by: { a, b in a < b })
+  say(ys)
+  ys.reverse()
+  say(ys)
+  var many:[I64] = []
+  for i in 0 ..< 100 { many.push(i * 37 % 101) }
+  many.sort(by: { a, b in a < b })
+  say(many.zip(many.shift()).every { $0.0 < $0.1 })
+
+  // Other sequences.
+  say((1 ... 5).reversed())
+  say((1 ... 6).sorted(by: { a, b in a % 3 < b % 3 }))
+  say([1: 'a', 2: 'b'].some { $0.value == 'b' })
+  say(Set([3, 1, 2]).sorted(by: { a, b in a < b }))
+
+  // Bytes give Bytes.
+  let b = 'hello'
+  say(b.reversed())
+  say(b.sorted(by: { x, y in x < y }))
+  say(b.every { $0 >= Byte(97) })
+  let c = 'cab'
+  c.sort(by: { x, y in x < y })
+  say(c)
+  c.reverse()
+  say(c)
+  say('a,b,,c'.splitted(separator: ','))
+
+  // Strings give Strings.
+  let s = String('banana')
+  say(s.reversed())
+  say(s.sorted(by: { x, y in x < y }))
+  say(String('a-b-c').splitted(separator: String('-')))
+  say([String('x'), String('y')].joined(separator: String(', ')))
+  var t = String('abc')
+  t.reverse()
+  say(t)
+  t.sort(by: { x, y in x < y })
+  say(t)
+
+  // Splitting and joining arrays.
+  say([1, 0, 2, 3, 0, 0, 4].splitted(separator: 0))
+  say(none.splitted(separator: 0))
+  say([[1, 2], [3], []].joined(separator: [0]))
+  say(['a', 'b', 'c'].joined(separator: ''))
+  say('x y  z'.splitted(' ').joined(separator: '_'))
+}

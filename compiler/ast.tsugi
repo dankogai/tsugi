@@ -193,7 +193,7 @@ let bind(params:[Bytes], args:[Type]):[Bytes:Type] {
 let showTypes(ts:[Type]):Bytes {
   let shown:[Bytes] = []
   for t in ts { shown.push(showType(t)) }
-  ', '.join(shown)
+  shown.joined(separator: ', ')
 }
 
 let isFn(t:Type):Bool {
@@ -362,7 +362,8 @@ struct Expr {
   .node:Node,
   .ty:Type? = nil,
   // For the interpreter: where in its struct the field that this reads
-  // is, once it has looked; -1 until then.
+  // is, or which of the functions it has looked up this calls, once it
+  // has looked; -1 until then.
   .place:I64 = -1,
 }
 

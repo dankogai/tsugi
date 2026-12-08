@@ -1507,8 +1507,8 @@ let declareImpl(program:ast.Program, info:Info, d:ast.ImplDecl) {
         ast.fail(
           m.pos,
           '`' ++ m.short ++ '` must be `let ' ++ head ++ m.short ++ '(' ++
-            ', '.join(shown) ++ ')' ++ r ++ '` to implement `' ++ written ++
-            '`',
+            shown.joined(separator: ', ') ++ ')' ++ r ++ '` to implement `' ++
+            written ++ '`',
         )
       }
     }

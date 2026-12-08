@@ -6,7 +6,7 @@ let naturals():Iterator<I64> { sequence(first: 1) { .some($0 + 1) } }
 struct Words { .text:Bytes }
 
 extend Words:Sequence<Bytes> {
-  let .iterator():Iterator<Bytes> { .text.split(' ').iterator() }
+  let .iterator():Iterator<Bytes> { .text.splitted(' ').iterator() }
 }
 
 // A type of the program's own may tell functions apart the same way.

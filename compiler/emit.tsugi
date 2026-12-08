@@ -165,7 +165,8 @@ let mangle(t:ast.Type):Bytes {
     .unitTy => 'Unit',
     .adtTy(name, args, _) => name ++ mangleArgs(args),
     .fnTy(params, ret) => {
-      'fn<' ++ '|'.join(mangleAll(params)) ++ ':' ++ mangle(ret) ++ '>'
+      let shown = mangleAll(params).joined(separator: '|')
+      'fn<' ++ shown ++ ':' ++ mangle(ret) ++ '>'
     }
     _ => bug('type is not concrete: ' ++ ast.kind(t)),
   }
@@ -178,7 +179,11 @@ let mangleAll(ts:[ast.Type]):[Bytes] {
 }
 
 let mangleArgs(args:[ast.Type]):Bytes {
-  if args.count == 0 { '' } else { '<' ++ '|'.join(mangleAll(args)) ++ '>' }
+  if args.count == 0 {
+    ''
+  } else {
+    '<' ++ mangleAll(args).joined(separator: '|') ++ '>'
+  }
 }
 
 let isRef(t:ast.Type):Bool {
@@ -796,7 +801,7 @@ extend Emitter {
     } else {
       stop('unknown helper ' ++ op)
     }
-    .helpers[name] = '  ' ++ '\n    '.join(lines)
+    .helpers[name] = '  ' ++ lines.joined(separator: '\n    ')
     name
   }
 
@@ -1320,7 +1325,7 @@ extend Code {
         for a in args { given.push(.expr(a)) }
         let full = 'core.' ++ name ++ if single { '32' } else { '' }
         let call = '(call ' ++ .em.fnRef(full, none, e.pos) ++ ' ' ++
-          ' '.join(given) ++ ')'
+          given.joined(separator: ' ') ++ ')'
         if single {
           return '(f32.reinterpret_i32 (i32.wrap_i64 ' ++ call ++ '))'
         }
@@ -1341,7 +1346,7 @@ extend Code {
     let shape = .em.ctorStruct(ty, ctor)
     let given:[Bytes] = []
     for a in args { given.push(.value(a)) }
-    '(struct.new ' ++ shape ++ ' ' ++ ' '.join(given) ++ ')'
+    '(struct.new ' ++ shape ++ ' ' ++ given.joined(separator: ' ') ++ ')'
   }
 
   // The checker has put the values in the order declared.
@@ -1358,8 +1363,8 @@ extend Code {
     let h = .em.heapType(ty)
     var made = ''
     for f in fields { made ++= ' ' ++ ast.sure(temps[f.name]) }
-    '(block (result (ref ' ++ h ++ ')) ' ++ ' '.join(out) ++ ' (struct.new ' ++
-      h ++ made ++ '))'
+    '(block (result (ref ' ++ h ++ ')) ' ++ out.joined(separator: ' ') ++
+      ' (struct.new ' ++ h ++ made ++ '))'
   }
 
   let .binary(
@@ -1448,7 +1453,7 @@ extend Code {
     let out = ['(local.set ' ++ v ++ ' ' ++ .expr(scrut) ++ ')']
     for arm in arms {
       let next = .label('next')
-      let test = ' '.join(.pattern(arm.pat, v, scrutTy, next))
+      let test = .pattern(arm.pat, v, scrutTy, next).joined(separator: ' ')
       let value = if ast.kind(ty) == 'unit' {
         .body(arm.body) ++ ' (br ' ++ end ++ ')'
       } else {
@@ -1458,7 +1463,8 @@ extend Code {
     }
     // The checker proved the arms exhaustive.
     out.push('(unreachable)')
-    '(block ' ++ end ++ .em.result(ty) ++ ' ' ++ ' '.join(out) ++ ')'
+    '(block ' ++ end ++ .em.result(ty) ++ ' ' ++ out.joined(separator: ' ') ++
+      ')'
   }
 
   let .assign(e:ast.Expr, target:ast.Expr, value:ast.Expr):Bytes {
@@ -1523,7 +1529,7 @@ extend Code {
       }
     }
     if let t = tail { out.push(.expr(t)) }
-    ' '.join(out)
+    out.joined(separator: ' ')
   }
 
   // Instructions that fall through with `p`'s variables bound if the value
@@ -1635,7 +1641,7 @@ extend Code {
     for l in .locals { lines.push(l) }
     for l in prologue { lines.push(l) }
     lines.push(code)
-    '  ' ++ header ++ '\n    ' ++ '\n    '.join(lines) ++ ')'
+    '  ' ++ header ++ '\n    ' ++ lines.joined(separator: '\n    ') ++ ')'
   }
 }
 
@@ -1755,7 +1761,8 @@ let emit(program:ast.Program, info:check.Info):Bytes {
     parts.push('  (data ' ++ s.id ++ ' "' ++ s.data ++ '")')
   }
   if em.funcRefs.count > 0 {
-    parts.push('  (elem declare func ' ++ ' '.join(em.funcRefs) ++ ')')
+    let refs = em.funcRefs.joined(separator: ' ')
+    parts.push('  (elem declare func ' ++ refs ++ ')')
   }
   for f in fns { parts.push(f) }
   for w in em.wrappers.values() { parts.push(w) }
@@ -1765,9 +1772,9 @@ let emit(program:ast.Program, info:check.Info):Bytes {
   let rec = if all.count == 0 {
     ''
   } else {
-    '\n  (rec\n    ' ++ '\n    '.join(all) ++ ')'
+    '\n  (rec\n    ' ++ all.joined(separator: '\n    ') ++ ')'
   }
   '(module' ++ runtime.types ++ rec ++ runtime.funcs ++ '\n' ++
-    '\n'.join(parts) ++ '\n  (func (export "_start")' ++ start ++
+    parts.joined(separator: '\n') ++ '\n  (func (export "_start")' ++ start ++
     if runsMain { ' (call $main)))' } else { '))' }
 }

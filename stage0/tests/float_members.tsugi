@@ -7,7 +7,7 @@ let show(x:F64) {
   let again = F64(sign: s, exponent: e, significand: m)
   let same = again.bits() == x.bits() || (x != x && again != again)
   let parts = [s.text(), e.text(), m.text(), same.text()]
-  say(x.text() ++ ': ' ++ ' '.join(parts))
+  say(x.text() ++ ': ' ++ parts.joined(separator: ' '))
 }
 
 let main() {

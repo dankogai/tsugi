@@ -27,7 +27,7 @@ let all(p:Bytes, sw:Bytes, s:Bytes) {
       }
       found.push(t)
     }
-    say(re.text() ++ ' ' ++ ' '.join(found))
+    say(re.text() ++ ' ' ++ found.joined(separator: ' '))
   }
 }
 
@@ -38,7 +38,7 @@ let which(p:Bytes, s:Bytes) {
     for c in /./s.matchAll(s) {
       out.push(if re.test(c.text) { '1' } else { '0' })
     }
-    say(re.text() ++ ' ' ++ ''.join(out))
+    say(re.text() ++ ' ' ++ out.joined(separator: ''))
   }
 }
 

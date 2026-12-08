@@ -14,7 +14,7 @@ let main() {
     say(m.captures[1] ?? "")
   }
   for m in /./.matchAll("né🇯🇵") { say(`${m.index}: ${m.text}`) }
-  say(/\s+/.split(s))
+  say(/\s+/.splitted(s))
   say(/(\w+)@(\w+)/.replaceAll("me@here you@there", with: "$2 at $1"))
 }
 ```
@@ -723,7 +723,7 @@ Tsugi
 | `re.replaceAll(s, with: t)` | `T`         | `s` with every match replaced by `t`                   |
 | `re.replaceWith(s, f)`   | `T`            | `s` with its first match `m` replaced by `f(m)`        |
 | `re.replaceAllWith(s, f)` | `T`           | `s` with every match `m` replaced by `f(m)`            |
-| `re.split(s)`            | `[T]`          | the pieces of `s` between the matches                  |
+| `re.splitted(s)`         | `[T]`          | the pieces of `s` between the matches                  |
 | `re.callout(f)`          | `RegExp`       | `re`, its callouts calling `f`; see [Callouts](#callouts) |
 | `re.source`              | `Bytes`        | the pattern                                            |
 | `re.switches`            | `Bytes`        | the switches                                           |
@@ -742,9 +742,9 @@ does not split it.
 
 ```tsugi
 let main() {
-  say(/\s*,\s*/.split("a , b,c,, d"))
-  if let .ok(empty) = RegExp("") { say(empty.split("abc")) }
-  say(/-/.split("-a-"))
+  say(/\s*,\s*/.splitted("a , b,c,, d"))
+  if let .ok(empty) = RegExp("") { say(empty.splitted("abc")) }
+  say(/-/.splitted("-a-"))
 }
 ```
 

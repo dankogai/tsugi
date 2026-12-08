@@ -102,5 +102,5 @@ let main() {
   say(xs.prefix(n: 2))
   say(xs.prefix(while: { $0 != 4 }))
   say(xs.shift(n: 2))
-  say(', '.join(parts: ['a', 'b']))
+  say(['a', 'b'].joined(separator: ', '))
 }

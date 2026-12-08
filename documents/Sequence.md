@@ -39,6 +39,10 @@ let main() {
 | `s.zip(other)`       | `[(Element, U)]` | each element with the one at its place in `other` |
 | `s.enumerated()`     | `[(offset:I64, element:Element)]` | each element with its place, from 0 |
 | `s.array()`          | `[Element]`   | every element                                  |
+| `s.every(cond)`      | `Bool`        | whether `cond` says `true` to every element    |
+| `s.some(cond)`       | `Bool`        | whether `cond` says `true` to an element       |
+| `s.reversed()`       | `[Element]`   | the elements, the last first                   |
+| `s.sorted(by: f)`    | `[Element]`   | the elements in the order `f` says, [below](#in-order) |
 | `s.lazy`             | `Lazy<Element>` | the same elements, [worked on lazily](#lazy) |
 | `s.iterator()`       | `Iterator<Element>` | a new walk over the elements             |
 
@@ -50,9 +54,14 @@ let main() {
 - The names are JavaScript's where it has one: `shift` leaves out the
   first element as `Array.prototype.shift` does. But nothing here changes
   the sequence it is asked of: `xs.shift()` is a new array, and `xs` is as
-  it was. `xs.first` is the element that `shift` leaves out.
+  it was. `xs.first` is the element that `shift` leaves out. What changes
+  a sequence in place has a name in the present tense of its own, as
+  `reverse` has [below](#in-order).
 - `zip` ends with the shorter of the two, and `other` may be any
   sequence.
+- `every` and `some` are JavaScript's: `every` of no elements is `true`,
+  and `some` of none `false`. Each stops at the first element that
+  settles it.
 - `f` in `flatMap` may make any sequence: an array, a set, another
   sequence of your own.
 - They are written once, for the trait, in an
@@ -85,6 +94,83 @@ some(3)
 345
 [-2, 3, -3, 4]
 ```
+
+## In order
+
+`sorted(by: f)` puts the elements in the order that `f` says: `f(a, b)`
+is whether `a` goes before `b`. Elements of which neither goes before the
+other keep the order they had, so sorting by one thing after sorting by
+another keeps the first order among equals.
+
+A name in the past tense gives a new value and leaves the sequence as it
+was; the same name in the present tense changes the sequence itself, in
+place. Arrays, `Bytes` and `String` have both:
+
+| Gives a new one         | Changes it in place | Is                              |
+| ----------------------- | ------------------- | ------------------------------- |
+| `s.reversed()`          | `s.reverse()`       | the last first                  |
+| `s.sorted(by: f)`       | `s.sort(by: f)`     | in the order `f` says           |
+| `parts.joined(separator: sep)` |              | `parts` with `sep` between each two |
+| `s.splitted(separator: sep)` |                | the pieces between each `sep`   |
+
+- Of `Bytes`, `reversed` and `sorted` give `Bytes`, and of a `String` a
+  `String`, sorted by its characters. Of any other sequence they give an
+  array.
+- `joined` is of an array of `Bytes`, of `String`s or of arrays, whose
+  kind is [`Joinable`](#joinable); it gives one of the same kind.
+- `splitted` is of `Bytes` and of a `String`, where `sep` is a piece of
+  text, and of an array of elements that are `Equatable`, where `sep` is
+  one element. There is always one more piece than there are separators,
+  so some may be empty.
+- `joined` and `splitted` have no present tense: what they give is of
+  another type than what they are asked of.
+
+```tsugi
+let main() {
+  let xs = [3, 1, 4, 1, 5]
+  say(xs.sorted(by: { a, b in a < b }))
+  say(xs.reversed())
+  say(xs.every { $0 > 0 })
+  say(xs.some { $0 > 4 })
+  say(xs.splitted(separator: 1))
+  var ys = [2, 7, 1]
+  ys.sort(by: { a, b in a > b })
+  say(ys)
+  let words = 'the cat sat'.splitted(separator: ' ')
+  say(words.reversed().joined(separator: ' '))
+  say([[1, 2], [3]].joined(separator: [0]))
+  say("héllo".sorted(by: { a, b in a < b }))
+  // Sorted by length, and the words of one length as they were.
+  say('to be or not to be'.splitted(' ').sorted(by: { a, b in
+    a.count < b.count
+  }))
+}
+```
+
+```text
+[1, 1, 3, 4, 5]
+[5, 1, 4, 1, 3]
+true
+true
+[[3], [4], [5]]
+[7, 2, 1]
+sat cat the
+[1, 2, 0, 3]
+hlloé
+[to, be, or, to, be, not]
+```
+
+### `Joinable`
+
+```
+trait Joinable {
+  let .between(parts:[Self]):Self
+}
+```
+
+`sep.between(parts)` is `parts` with `sep` between each two, which is
+what `parts.joined(separator: sep)` gives. `Bytes`, `String` and every
+array are `Joinable`; a type of your own that is can be joined too.
 
 ## The trait and the iterator
 
@@ -243,7 +329,7 @@ let main() {
   say(total([1, 2, 3]))
   say(total(Set([5, 5, 6])))
   say(count(['a': 1, 'b': 2]))
-  say(count('a b c'.split(' ')))
+  say(count('a b c'.splitted(' ')))
 }
 ```
 
@@ -320,8 +406,11 @@ nothing yet
 
 ## What a sequence does not have
 
-- No lazy `flatMap` yet, and no `last`, `pop` or `reversed` of a
-  sequence that is not an array.
+- No lazy `flatMap` yet, and no `last` or `pop` of a sequence that is not
+  an array.
+- No `joined` or `splitted` of a sequence that is not an array, `Bytes`
+  or a `String`: an extension of a trait cannot yet ask more of the
+  elements.
 
 The rules are stated in full in the
 [reference](reference.md#sequences).

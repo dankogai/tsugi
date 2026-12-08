@@ -26,7 +26,7 @@ let main() {
     say(m.range)
     say(s[m.range])
   }
-  say(/\s+/.split(s))
+  say(/\s+/.splitted(s))
   say(/(\w+)é/.replace("un café noir", with: "[$1]"))
   // "\r\n" is one character, and ends a line.
   all(/\R/, "a\r\nb\nc")

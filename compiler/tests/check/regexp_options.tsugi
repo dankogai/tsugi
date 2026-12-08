@@ -8,7 +8,7 @@ let all(p:Bytes, sw:Bytes, s:Bytes) {
     .ok(re) => {
       let found:[Bytes] = []
       for m in re.matchAll(s) { found.push(m.index.text() ++ ':' ++ m.text) }
-      say(re.text() ++ ' ' ++ ' '.join(found))
+      say(re.text() ++ ' ' ++ found.joined(separator: ' '))
     }
     .err(why) => say('error: ' ++ why),
   }

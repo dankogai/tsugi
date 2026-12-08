@@ -500,7 +500,7 @@ let main() {
   say("abc".padEnd(7, with: "-="))
   say("次".padStart(3))
   say("🇯🇵".repeat(3))
-  say("naïve 👨‍👩‍👧".reverse())
+  say("naïve 👨‍👩‍👧".reversed())
 }
 ```
 
@@ -522,9 +522,15 @@ abc-=-=
 | `s.padStart(n, with: f)`    | `n` characters long, the characters of `f` before it, over and over; `f` is a space unless it says |
 | `s.padEnd(n, with: f)`      | and after it                                             |
 | `s.repeat(n)`               | `s` `n` times over                                       |
-| `s.reverse()`               | its characters the other way round                       |
+| `s.reversed()`              | its characters the other way round                       |
+| `s.sorted(by: f)`           | its characters in the order `f` says                     |
+| `s.splitted(separator: sep)` | the pieces of `s` between each `sep`, a `[String]`      |
+| `parts.joined(separator: sep)` | the Strings `parts` with `sep` between each two       |
+| `s.reverse()` `s.sort(by: f)` | the same as `reversed` and `sorted`, changing `s` in place |
 
-- The names are JavaScript's, and `reverse` Perl's.
+- The names are JavaScript's. A name in the past tense gives a new
+  String; the same name in the present tense changes `s` itself, as
+  [for any sequence](Sequence.md#in-order).
 - White space is a character whose code points are all White_Space: the
   space, the tab, the line ends, the no-break space U+00A0, the
   ideographic space U+3000 and the rest. A space with an accent on it is
@@ -533,8 +539,8 @@ abc-=-=
   accent is one. A String that long already, or a fill that is empty,
   comes back as it is.
 - `repeat` with a negative count traps.
-- `reverse` keeps each character whole: `é` keeps its accent, and a flag
-  stays one flag.
+- `reversed` keeps each character whole: `é` keeps its accent, and a flag
+  stays one flag. `sorted` compares characters as `<` does.
 
 ## Code points
 
@@ -604,7 +610,7 @@ true
 - A way of keeping where a character is, so that going back there is
   free.
 - Searching and splitting, but for what a [`RegExp`](RegExp.md) does:
-  `/é/.test(s)`, `/\s+/.split(s)`.
+  `/é/.test(s)`, `/\s+/.splitted(s)`.
 - A literal for a `Character`, and patterns that are String literals.
 - Literals in stage0.
 

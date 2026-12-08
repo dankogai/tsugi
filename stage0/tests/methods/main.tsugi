@@ -148,8 +148,8 @@ let main() {
   say(geo.longest([v, geo.Vec::unit]).dot(geo.Vec::unit))
 
   // The standard types' own.
-  say(' a,b , c '.trim().split(',').count)
-  say('-'.join(['x', 'y', 'z']))
+  say(' a,b , c '.trim().splitted(',').count)
+  say(['x', 'y', 'z'].joined(separator: '-'))
   say(Int64::parse('0x10'))
   say(1.equals(1) && 'a'.less('b'))
   say([1, 2].text() ++ (3).text())

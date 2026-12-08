@@ -242,8 +242,8 @@ and runs every golden test in `stage0/tests`.
   final sigma, with `language: 'tr'`, `'az'` or `'lt'` for theirs;
   `s.title()`, `s.ucfirst()` and `s.lcfirst()` in title case;
   `s.graphemes`; `s.trim()`, `s.trimStart()`, `s.trimEnd()`,
-  `s.padStart(n, with: f)`, `s.padEnd(n)`, `s.repeat(n)` and
-  `s.reverse()`, by characters; and of a code point, a `U32`,
+  `s.padStart(n, with: f)`, `s.padEnd(n)`, `s.repeat(n)`, `s.reversed()`
+  and `s.sorted(by: f)`, by characters; and of a code point, a `U32`,
   `.name`, `.category`, `.isLetter` and the like, `.combining`, `.upper`,
   `.decomposition`, `.script` and `.hasProperty('Emoji')`
 - arrays: `[T]` (or `Array<T>`), written `[1, 2, 3]`, which grows at its end: `xs.push(x)`
@@ -420,9 +420,9 @@ and runs every golden test in `stage0/tests`.
   A `FileError` is `.notFound`, `.denied`, `.isDirectory`, `.noSpace` or
   `.other(n)`, and prints as the reason. `deno task tsugi0 run FILE.tsugi ARG...` passes arguments on
 - text: `s.find(part)` and `s.findFrom(part, i)` give an
-  `I64?`, `startsWith` and `endsWith` a `Bool`; `s.split(sep)`
-  and `s.lines()` give a `[Bytes]` that `sep.join(parts)` puts back
-  together; `s.trim()` drops white space at both ends; and `Int64::parse(s)` is
+  `I64?`, `startsWith` and `endsWith` a `Bool`; `s.splitted(separator: sep)`
+  and `s.lines()` give a `[Bytes]` that `parts.joined(separator: sep)` puts
+  back together; `s.trim()` drops white space at both ends; and `Int64::parse(s)` is
   an `I64?`, `nil` unless all of `s` is an integer that fits
 - output: `say(x)` writes `x` and a newline to standard output, and
   `warn(x)` to standard error, as in Perl; `print(x)` and `eprint(x)` are

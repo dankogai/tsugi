@@ -73,7 +73,7 @@ let typeExpr(t:ast.TypeExpr, depth:I64, label:Bytes) {
     .namedType(pos, name, mod, args, std, labels) => {
       let mark = if std { ' std' } else { '' }
       let names = if labels.count > 0 {
-        ' labels=' ++ ','.join(labels)
+        ' labels=' ++ labels.joined(separator: ',')
       } else {
         ''
       }
@@ -190,7 +190,7 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
       let made = if id < 0 {
         ''
       } else {
-        ' id=' ++ id.text() ++ ' captures=' ++ ','.join(shown) ++
+        ' id=' ++ id.text() ++ ' captures=' ++ shown.joined(separator: ',') ++
           noted('self', nameLocal)
       }
       head(e, depth, label, 'lambda', made)
@@ -388,7 +388,7 @@ let given(args:[ast.Type]):Bytes {
   if args.count == 0 { return '' }
   let shown:[Bytes] = []
   for a in args { shown.push(ast.showType(a)) }
-  '<' ++ ','.join(shown) ++ '>'
+  '<' ++ shown.joined(separator: ',') ++ '>'
 }
 
 // Type parameters and what each is bound by: `<T:core.Printable,U>`.
@@ -404,12 +404,12 @@ let generic(
       for j in 0 ..< bounds[i].count {
         each.push(bounds[i][j] ++ given(check.boundArgsAt(boundArgs, i, j)))
       }
-      shown.push(tparams[i] ++ ':' ++ '+'.join(each))
+      shown.push(tparams[i] ++ ':' ++ each.joined(separator: '+'))
     } else {
       shown.push(tparams[i])
     }
   }
-  '<' ++ ','.join(shown) ++ '>'
+  '<' ++ shown.joined(separator: ',') ++ '>'
 }
 
 let sig(f:check.FnSig):Bytes {
@@ -429,7 +429,8 @@ let sig(f:check.FnSig):Bytes {
 let info(info:check.Info) {
   for a in info.adts.values() {
     let kind = if a.isStruct { ' struct' } else { ' union' }
-    say('adt ' ++ a.name ++ ' <' ++ ','.join(a.params) ++ '>' ++ kind)
+    let params = a.params.joined(separator: ',')
+    say('adt ' ++ a.name ++ ' <' ++ params ++ '>' ++ kind)
     for f in a.fields {
       let rest = if f.variadic { ' variadic' } else { '' }
       say('  field ' ++ f.name ++ ' : ' ++ ast.showType(f.ty) ++
@@ -458,17 +459,19 @@ let info(info:check.Info) {
   }
   for t in info.traits.values() {
     let params = if t.params.count > 0 {
-      ' <' ++ ','.join(t.params) ++ '>'
+      ' <' ++ t.params.joined(separator: ',') ++ '>'
     } else {
       ''
     }
     let gives = if t.defaults.count > 0 {
-      ' gives ' ++ ','.join(t.defaults.keys())
+      ' gives ' ++ t.defaults.keys().joined(separator: ',')
     } else {
       ''
     }
-    say('trait ' ++ t.name ++ ' ' ++ t.short ++ ' ' ++ ','.join(t.methods) ++
-      params ++ gives)
+    say(
+      'trait ' ++ t.name ++ ' ' ++ t.short ++ ' ' ++
+        t.methods.joined(separator: ',') ++ params ++ gives,
+    )
   }
   for key in info.impls.keys() {
     let i = ast.sure(info.impls[key])
@@ -478,6 +481,6 @@ let info(info:check.Info) {
     }
     say('impl ' ++ key ++ given(i.traitArgs) ++ ' ' ++
       generic(i.tparams, i.bounds, i.boundArgs) ++ ' args=' ++
-      ','.join(i.args) ++ ' ' ++ ','.join(methods))
+      i.args.joined(separator: ',') ++ ' ' ++ methods.joined(separator: ','))
   }
 }

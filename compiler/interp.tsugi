@@ -253,8 +253,8 @@ union Task {
   // `continue` in the body comes to it.
   .loop(l:Loop),
   // A call ends here, and a `return` comes to it. `height` is how many
-  // values there were when it began.
-  .done(height:I64),
+  // values there were when it began, and `from` is what called it.
+  .done(height:I64, from:ast.Expr),
   // The top-level variable `name` has been made.
   .made(name:Bytes),
   // The element `i` of `array(n, f)`, the elements before it in `out`.
@@ -319,6 +319,29 @@ struct Machine {
   .worlds:[World] = [],
   // `World.eval` of the program, which is carried out here.
   .evaluator:ast.FnDecl? = nil,
+  // The expression being worked out, or the latest that was, which a trap
+  // is blamed on.
+  .here:ast.Expr = nowhere,
+}
+
+// The expression that a trap is blamed on before any is worked out.
+let nowhere = ast.Expr {
+  pos: ast.Pos { line: 0, col: 0, file: '' },
+  node: .boolExpr(false),
+}
+
+// Whether `pos` is in the source of a World, rather than its core.
+let evaluated(pos:ast.Pos):Bool {
+  pos.line > 0 && pos.file != 'core.tsugi' && pos.file != '%inner'
+}
+
+// `pos` as an error begins with it: `file:line:col: `, without the file of
+// a piece of source.
+let placeOf(pos:ast.Pos):Bytes {
+  if pos.line <= 0 { return '' }
+  var place = ''
+  if pos.file != 'eval' && pos.file != '' { place = pos.file ++ ':' }
+  place ++ pos.line.text() ++ ':' ++ pos.col.text() ++ ': '
 }
 
 extend Machine {
@@ -326,6 +349,23 @@ extend Machine {
   // an `eval` is cut short by `raise`. An `eval` may be under way inside
   // another, of the same World.
   let .mark():[I64] { [.todo.count, .vals.count, .calls, .making.count] }
+
+  // Where in the source of the World the trap that has cut short what was
+  // under way since `base` tasks came about, as an error begins with it:
+  // the expression being worked out, or if that is in core, the call from
+  // the World's source that led to it. Nothing, if there is none.
+  let .where(base:I64):Bytes {
+    var pos = .here.pos
+    var i = .todo.count - 1
+    while !evaluated(pos) && i >= base {
+      match .todo[i] {
+        .done(_, from) => { pos = from.pos }
+        _ => {}
+      }
+      i -= 1
+    }
+    if evaluated(pos) { placeOf(pos) } else { '' }
+  }
 
   let .restore(at:[I64]) {
     while .todo.count > at[0] { .todo.pop() }
@@ -347,6 +387,7 @@ extend Machine {
   // an `eval` inside another, is left for that one to go on with.
   let .run(g:ast.GlobalDecl):Value {
     let base = .todo.count
+    .here = nowhere
     .call(g.name ++ '%init', [], [])
     while .todo.count > base { .next(.todo.pop()) }
     let v = .vals.pop()
@@ -374,7 +415,7 @@ extend Machine {
       .work(e, f) => .start(e, f),
       .rest(s) => .resume(s.e, s.f, s.at, .some(t)),
       .loop(l) => .looped(l, t),
-      .done(_) => { .calls -= 1 }
+      .done(_, _) => { .calls -= 1 }
       .made(name) => {
         .making.pop()
         .globals[name] = .vals[.vals.count - 1]
@@ -422,7 +463,7 @@ extend Machine {
   let .enter() {
     .calls += 1
     if .calls > maxCalls { raise('calls nest too deeply') }
-    .todo.push(Task.done(.vals.count))
+    .todo.push(Task.done(.vals.count, .here))
   }
 
   // A call of the top-level function `name` at the type arguments `targs`.
@@ -592,11 +633,13 @@ extend Machine {
           return .quick(right, f)
         }
         let r = .quick(right, f) ?? return nil
+        .here = e
         .operate(left, f, op, l, r)
       }
       .indexExpr(inner, i) => {
         let whole = .quick(inner, f) ?? return nil
         let at = .quick(i, f) ?? return nil
+        .here = e
         indexed(whole, at)
       }
       _ => nil,
@@ -614,7 +657,10 @@ extend Machine {
       return
     }
     match e.node {
-      .varExpr(global: glob) => .global(glob ?? bad('a global')),
+      .varExpr(global: glob) => {
+        .here = e
+        .global(glob ?? bad('a global'))
+      }
       .callExpr(_, args, _, _, _, _) => .parts(e, f, args),
       .ctorExpr(args: args) => .parts(e, f, args),
       .recordExpr(fields: inits) => {
@@ -624,6 +670,7 @@ extend Machine {
       }
       .fieldExpr(e: inner, global: glob) => {
         if let g = glob {
+          .here = e
           .global(g)
         } else {
           .after(e, f, inner, 1, nil)
@@ -632,6 +679,7 @@ extend Machine {
       .arrayExpr(elems) => .parts(e, f, elems),
       // As the emitter does it: an empty map, and each entry added.
       .mapExpr(_) => {
+        .here = e
         .todo.push(rested(e, f, 1, nil))
         .call('core.mapNew', .mapArgs(e, f), [])
       }
@@ -705,6 +753,7 @@ extend Machine {
   // Goes on with `e` at step `at`, the values it asked for on the list,
   // and its task `again` to go on with it after that, if it has one.
   let .resume(e:ast.Expr, f:Frame, at:I64, again:Task?) {
+    .here = e
     match e.node {
       .callExpr(callee, args, direct, targs, _, _) => {
         if at == 2 {
@@ -810,7 +859,7 @@ extend Machine {
             return
           }
         }
-        .done(height) => {
+        .done(height, _) => {
           if how != returning { wrong('a loop to leave') }
           .cut(height)
           .give(v)

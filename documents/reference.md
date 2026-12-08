@@ -1664,8 +1664,10 @@ the details.
   declarations, nor another World's.
 - A compile error is `.err` of `line:column: message`, and leaves nothing
   of the source behind. A trap, and having more than 100,000 calls under
-  way at once, is `.err` of the trap's message; what ran before it stays
-  done. `exit` ends the whole program.
+  way at once, is `.err` of the trap's message after the line and column
+  of what trapped, or of the call that led into the standard library if
+  it trapped there; what ran before it stays done. `exit` ends the whole
+  program.
 - The interpreter keeps its calls in its own memory, not on the stack, so
   evaluated code recurses as deeply as compiled code.
 - `use name` in the source loads `name.tsugi`, and the modules it uses,

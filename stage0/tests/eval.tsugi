@@ -43,6 +43,17 @@ show(w, '1 / (x - 40)')
 show(w, 'I8(200)')
 show(w, 'use somewhere')
 
+// A trap says where it is in the source of the World: in a function an
+// earlier piece declared, in a function that core calls, or at the call
+// that led into core.
+show(w, 'let pick(xs:[I64], i:I64):I64 { xs[i] }')
+show(w, 'pick([1, 2], 1)')
+show(w, 'pick([1, 2], 5)')
+show(w, '[1, 0].map { 6 / $0 }')
+show(w, 'String(\'ab\').repeat(-1)')
+show(w, 'var late = [1][x]')
+show(w, 'late + 1')
+
 // Each World is a program of its own.
 let other = World()
 show(other, 'x')
@@ -125,6 +136,7 @@ show(outer, 'nest(60)')
 writeFile('evalshapes.tsugi', 'use evalunits\nstruct Rect { .w:I64, .h:I64 }\nlet area(r:Rect):I64 { evalunits.scale * r.w * r.h }\n')
 writeFile('evalunits.tsugi', 'let scale = 2\n')
 writeFile('evalbroken.tsugi', 'let half(n:I64):I64 {\n  n / 2.0\n}\n')
+writeFile('evaltrap.tsugi', 'let share(n:I64):I64 {\n  100 / n\n}\n')
 let mods = World()
 show(mods, 'use evalshapes')
 show(mods, 'evalshapes.area(evalshapes.Rect(3, 4))')
@@ -132,3 +144,5 @@ show(mods, 'evalunits.scale')
 show(mods, 'use evalunits; evalunits.scale * 10')
 show(mods, 'use evalbroken')
 show(mods, 'use core')
+show(mods, 'use evaltrap; evaltrap.share(4)')
+show(mods, 'evaltrap.share(0)')

@@ -61,7 +61,6 @@ golden tests there. What is left before stage0 can go:
 
 ## eval
 
-- The line and column of a trap in evaluated code.
 - Speed: a first `eval` takes most of a second, to check the standard
   library, and evaluated code runs about a thousand times slower than
   compiled.

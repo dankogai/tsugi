@@ -61,19 +61,19 @@ extend World {
     // this one leaves that as it was.
     let at = s.machine.mark()
     let outer = ast.failHook
+    // What would stop the compiler says where it is; a trap is placed by
+    // the machine, from what it had under way.
+    let stopped:[Bool] = []
     ast.failHook = .some({ (pos:ast.Pos, message:Bytes) in
-      var place = ''
-      if pos.file != 'eval' && pos.file != '' { place = pos.file ++ ':' }
-      if pos.line > 0 {
-        place = place ++ pos.line.text() ++ ':' ++ pos.col.text() ++ ': '
-      }
-      raise(place ++ message)
+      stopped.push(true)
+      raise(interp.placeOf(pos) ++ message)
     })
     evalsUnderWay += 1
-    let why = catching { made.push(world.run(source._bytes)) }
+    var why = catching { made.push(world.run(source._bytes)) }
     evalsUnderWay -= 1
     ast.failHook = outer
     if why == '' { return .ok(made[0]) }
+    if stopped.count == 0 { why = s.machine.where(at[0]) ++ why }
     // A piece that does not check leaves nothing behind.
     if s.marks.count > 0 { forgetAll(s.info, s.marks) }
     s.marks = []
@@ -85,7 +85,7 @@ extend World {
     if let s = .state { return s }
     ast.mainFile = 'eval'
     let program = parser.parse(lexer.lex(corelib.source, 'core.tsugi'), 'core')
-    let inner = lexer.lex(corelib.inner, 'inner.tsugi')
+    let inner = lexer.lex(corelib.inner, '%inner')
     absorb(program, parser.parse(inner, 'core'))
     let info = check.checkMore(program, check.Info(), false)
     let machine = interp.Machine { info: info }

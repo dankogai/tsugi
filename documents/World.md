@@ -136,7 +136,8 @@ the choice core.Option.some of 2.5
 
 What would stop the compiler is an `.err` with the compiler's message, the
 line and column in front: `1:8: argument 1 of ...`. What would trap in a
-compiled program is an `.err` with what happened, and no place.
+compiled program is an `.err` with what happened, the line and column of
+what trapped in front.
 
 ```tsugi
 let main() {
@@ -148,19 +149,29 @@ let main() {
   say(w.eval("let half(n:I64):I64 { n / 2.0 }"))
   say(w.eval("let half(n:I64):I64 { n / 2 }"))
   say(w.eval("half(9)"))
+  say(w.eval("let pick(xs:[I64], i:I64):I64 {\n  xs[i]\n}"))
+  say(w.eval("pick([1, 2], 5)"))
+  say(w.eval("\"ab\".repeat(-1)"))
 }
 ```
 
 ```text
 err(1:1: unknown variable `nope`)
-err(index out of range)
-err(division by zero)
-err(the number does not fit in Int8)
+err(1:1: index out of range)
+err(1:3: division by zero)
+err(1:1: the number does not fit in Int8)
 err(1:27: operand of `/` must be Int64, found Float64)
 ok(())
 ok(4)
+ok(())
+err(2:3: index out of range)
+err(1:1: cannot make an array of -1)
 ```
 
+- A trap in a function that an earlier piece declared has the line and
+  column in that piece: `2:3`, where `xs[i]` is in `pick`.
+- A trap in the standard library has the line and column of the call
+  that led there.
 - A piece that does not check leaves nothing behind, so `half` can be
   declared again.
 - A piece that checks and then fails while it runs keeps what it declared,
@@ -190,7 +201,7 @@ let main() {
 ok(())
 ok(50000)
 ok(())
-err(calls nest too deeply)
+err(1:26: calls nest too deeply)
 ok(3)
 ```
 
@@ -265,7 +276,8 @@ err(1:5: cannot find module `nowhere` at nowhere.tsugi)
 ```
 
 - A World loads a module once. One that does not check is not kept, and
-  its error names its file: `broken.tsugi:2:7: ...`.
+  its error names its file: `broken.tsugi:2:7: ...`. So does a trap in
+  it.
 - A module that a used module uses is loaded, but a piece names it only
   if it uses it too, as a file of a compiled program does.
 - `use core` is an error, as it is in a file.

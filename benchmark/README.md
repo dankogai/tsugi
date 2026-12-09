@@ -37,22 +37,22 @@ how many times the time of JS it is.
 
 | Work | n | What | JS | tsugi `--js` | | tsugi in V8 | | tsugi in wasmtime | |
 | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| small | 200000 | steps of arithmetic on 127 bits | 9.91 ms | 28 ms | 2.9x | 82 ms | 8.3x | 254 ms | 25.6x |
-| collatz | 2000 | the steps down from 2 ** n - 1 | 1.15 ms | 5.32 ms | 4.6x | 25 ms | 21.8x | 78 ms | 67.9x |
-| factorial | 3000 | n! | 0.76 ms | 0.92 ms | 1.2x | 6.90 ms | 9.1x | 24 ms | 32.1x |
-| fibonacci | 50000 | the nth, by additions | 15 ms | 15 ms | 1.0x | 78 ms | 5.2x | 318 ms | 21.2x |
-| power | 200000 | 3 ** n | 1.26 ms | 1.23 ms | 1.0x | 23 ms | 18.4x | 83 ms | 65.9x |
-| multiply | 2000 | 50 products of n bits by n bits | 0.08 ms | 0.06 ms | 0.7x | 0.49 ms | 5.8x | 1.54 ms | 18.2x |
-| multiply | 100000 | 50 products of n bits by n bits | 20 ms | 20 ms | 1.0x | 293 ms | 14.7x | 1000 ms | 50.1x |
-| square | 100000 | 50 squares of n bits | 16 ms | 16 ms | 1.0x | 286 ms | 17.9x | 1029 ms | 64.3x |
-| divide | 2000 | 50 quotients of 2n bits by n bits | 0.17 ms | 0.16 ms | 0.9x | 0.63 ms | 3.6x | 2.51 ms | 14.5x |
-| divide | 50000 | 50 quotients of 2n bits by n bits | 18 ms | 18 ms | 1.0x | 288 ms | 15.7x | 1123 ms | 61.3x |
-| modpow | 1024 | 5 powers modulo n bits | 3.50 ms | 3.40 ms | 1.0x | 48 ms | 13.7x | 176 ms | 50.3x |
-| modpow | 2048 | 5 powers modulo n bits | 23 ms | 23 ms | 1.0x | 331 ms | 14.1x | 1221 ms | 52.0x |
-| text | 50000 | n bits as decimal text, 5 times | 2.73 ms | 2.86 ms | 1.0x | 35 ms | 12.8x | 45 ms | 16.6x |
-| parse | 50000 | decimal text of n bits read, 5 times | 1.54 ms | 3.22 ms | 2.1x | 20 ms | 12.8x | 52 ms | 33.7x |
+| small | 200000 | steps of arithmetic on 127 bits | 10 ms | 19 ms | 1.8x | 81 ms | 7.9x | 263 ms | 25.6x |
+| collatz | 2000 | the steps down from 2 ** n - 1 | 1.19 ms | 3.45 ms | 2.9x | 26 ms | 22.1x | 81 ms | 68.4x |
+| factorial | 3000 | n! | 0.77 ms | 0.83 ms | 1.1x | 7.04 ms | 9.1x | 26 ms | 33.2x |
+| fibonacci | 50000 | the nth, by additions | 16 ms | 16 ms | 1.0x | 80 ms | 4.9x | 326 ms | 19.8x |
+| power | 200000 | 3 ** n | 1.25 ms | 1.23 ms | 1.0x | 24 ms | 19.2x | 86 ms | 68.6x |
+| multiply | 2000 | 50 products of n bits by n bits | 0.09 ms | 0.02 ms | 0.3x | 0.50 ms | 5.8x | 1.98 ms | 23.1x |
+| multiply | 100000 | 50 products of n bits by n bits | 21 ms | 21 ms | 1.0x | 309 ms | 15.0x | 1050 ms | 50.8x |
+| square | 100000 | 50 squares of n bits | 17 ms | 16 ms | 1.0x | 297 ms | 17.8x | 1065 ms | 63.7x |
+| divide | 2000 | 50 quotients of 2n bits by n bits | 0.18 ms | 0.11 ms | 0.6x | 0.70 ms | 3.9x | 4.56 ms | 25.2x |
+| divide | 50000 | 50 quotients of 2n bits by n bits | 19 ms | 19 ms | 1.0x | 296 ms | 15.7x | 1154 ms | 61.2x |
+| modpow | 1024 | 5 powers modulo n bits | 3.75 ms | 3.58 ms | 1.0x | 50 ms | 13.4x | 182 ms | 48.5x |
+| modpow | 2048 | 5 powers modulo n bits | 24 ms | 24 ms | 1.0x | 346 ms | 14.2x | 1257 ms | 51.4x |
+| text | 50000 | n bits as decimal text, 5 times | 2.86 ms | 2.99 ms | 1.0x | 37 ms | 12.8x | 48 ms | 16.6x |
+| parse | 50000 | decimal text of n bits read, 5 times | 1.66 ms | 3.56 ms | 2.1x | 21 ms | 12.4x | 54 ms | 32.4x |
 
-Starting a program that does nothing: 0.17 ms in V8, 0.15 ms with `--js`, 5.10 ms in wasmtime.
+Starting a program that does nothing: 0.20 ms in V8, 0.20 ms with `--js`, 5.81 ms in wasmtime.
 
 Measured on an Apple M1 with Deno 2.9.8 (V8 15.0) and wasmtime 51.0.0.
 
@@ -64,18 +64,21 @@ What the numbers say:
 - That gap is least where the numbers are small and the work is mostly
   making them, `small`, `fibonacci` and `factorial`, at 5 to 9 times.
   It is widest for large products, `power`, `square` and `multiply` of
-  100000 bits, at 15 to 18 times, where the engine has limbs twice as
+  100000 bits, at 15 to 19 times, where the engine has limbs twice as
   wide and methods past Karatsuba's; and for `collatz`, at 22, where
   every `x & 1` makes the two's complement of the whole number.
 - Built with `--js`, tsugi takes the engine's own time wherever the
-  numbers are large: from 0.7 to 1.2 times, which is the noise of the
-  measuring. That is 4 to 18 times faster than its own `BigInt`.
-- Where the numbers are small it gains less. Every operation is a call
-  out of the module, and so is each number written beside a `BigInt`,
-  the `1` of `x & 1`, so `small` takes 3 times the engine's time and
-  `collatz` 5, which is still 3 to 5 times faster than tsugi's own. The
-  `BigInt` is the engine's value itself, with no struct around it: a
-  run with one was 7 to 10 percent slower at these two.
+  numbers are large: 1.0 or 1.1 times. That is 5 to 19 times faster
+  than its own `BigInt`. A time of a fifth of a millisecond or less,
+  `multiply` and `divide` of 2000 bits, is within what starting the
+  program varies by, and the number after it says nothing.
+- Where the numbers are small it gains less, since every operation is a
+  call out of the module: `small` takes 1.8 times the engine's time and
+  `collatz` 2.9, which is 4 and 8 times faster than tsugi's own. Three
+  things brought those down from 3 and 5 times. The `BigInt` is the
+  engine's value itself, with no struct around it. A number written
+  out, `42n` or the `1` of `x & 1`, is made once and kept. And a
+  division does not ask first whether it is by zero: the host says so.
 - `parse` at 2 times copies the text through the memory, a byte at a
   time, before the engine reads it.
 - `modpow` is fair to all: JavaScript has no power with a modulus, so

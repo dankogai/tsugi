@@ -281,6 +281,22 @@ let mangleArgs(args:[ast.Type]):Bytes {
   }
 }
 
+// The digits of a BigInt that is written out, if the call of `direct`
+// with `args` makes one: `42n`, or the `1` of `x + 1`.
+let written(direct:Bytes, args:[ast.Expr]):Bytes? {
+  if args.count != 1 { return nil }
+  let ofInt = direct == 'core.BigInt::fromI64' ||
+    direct == 'core.BigInt::fromReal'
+  match args[0].node {
+    .intExpr(text) => { if ofInt { return .some(text) } }
+    .strExpr(value) => {
+      if direct == 'core.BigInt::literal' { return .some(value) }
+    }
+    _ => {}
+  }
+  nil
+}
+
 let isRef(t:ast.Type):Bool {
   let k = ast.kind(t)
   k == 'bytes' || k == 'array' || k == 'adt' || k == 'fn'
@@ -582,6 +598,9 @@ struct Emitter {
   .raises:Bool = false,
   // Whether anything calls the BigInt of a JavaScript engine.
   .js:Bool = false,
+  // The variables that hold the BigInts of the host's that are written
+  // out, each made once.
+  .constants:[Bytes] = [],
 }
 
 extend Emitter {
@@ -674,6 +693,31 @@ extend Emitter {
   let .isHost(t:ast.Type):Bool {
     if ast.kind(t) != 'adt' || adtName(t) != 'core.BigInt' { return false }
     ast.sure(.info.adts[adtName(t)]).fields.count == 0
+  }
+
+  let .hostBig():Bool {
+    if let adt = .info.adts['core.BigInt'] { return adt.fields.count == 0 }
+    false
+  }
+
+  // Making one of those is a call to the host, so one that is written
+  // out, `42n` or the `1` of `x + 1`, is made the first time it is come
+  // to and kept in a variable of the module's. This gives the call of
+  // the function that reads it: `code` is what makes the number of
+  // `digits`.
+  var .once(digits:Bytes, code:Bytes):Bytes {
+    let name = '$%big.' ++ digits
+    if !.helpers.has(name) {
+      .constants.push('  (global ' ++ name ++
+        ' (mut (ref null extern)) (ref.null extern))')
+      .helpers[name] = '  ' ++ [
+        '(func ' ++ name ++ ' (result (ref extern))',
+        '(if (ref.is_null (global.get ' ++ name ++ '))',
+        '  (then (global.set ' ++ name ++ ' ' ++ code ++ ')))',
+        '(ref.as_non_null (global.get ' ++ name ++ ')))',
+      ].joined(separator: '\n    ')
+    }
+    '(call ' ++ name ++ ')'
   }
 
   var .heapType(t:ast.Type):Bytes {
@@ -1640,7 +1684,12 @@ extend Code {
       return '(call $%rt.' ++ d.slice(1, d.count) ++ given ++ ')'
     }
     let f = .em^.fnRef(d, ast.substAll(targs, .w.env), e.pos)
-    '(call ' ++ f ++ given ++ ')'
+    let call = '(call ' ++ f ++ given ++ ')'
+    // A BigInt of the host's that is written out is made once.
+    if .em^.hostBig() {
+      if let digits = written(d, args) { return .em^.once(digits, call) }
+    }
+    call
   }
 
   var .lambda(
@@ -2233,6 +2282,7 @@ let emit(program:ast.Program, info:check.Info):Bytes {
 
   var parts:[Bytes] = []
   for g in globals { parts.push(g) }
+  for c in em.constants { parts.push(c) }
   // The tag that `raise` throws, if anything does.
   if em.raises { parts.push('  (tag $%fail (param (ref $Bytes)))') }
   for s in em.strings.values() {

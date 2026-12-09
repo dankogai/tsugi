@@ -342,6 +342,7 @@ let table():[Bytes:Op] {
   put(var ops, 'ref.null', 0xd0, 'heap')
   put(var ops, 'ref.func', 0xd2, 'func')
   put(var ops, 'ref.eq', 0xd3, '')
+  put(var ops, 'ref.is_null', 0xd1, '')
   put(var ops, 'ref.as_non_null', 0xd4, '')
   put(var ops, 'struct.new', 0xfb00, 'type')
   put(var ops, 'struct.get', 0xfb02, 'field')

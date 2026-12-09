@@ -620,12 +620,10 @@ let jsImports = '''\
     (func $%rt.jsSub (param (ref extern) (ref extern)) (result (ref extern))))
   (import "bigint" "mul"
     (func $%rt.jsMul (param (ref extern) (ref extern)) (result (ref extern))))
-  (import "bigint" "div"
-    (func $%rt.jsDiv (param (ref extern) (ref extern)) (result (ref extern))))
-  (import "bigint" "rem"
-    (func $%rt.jsRem (param (ref extern) (ref extern)) (result (ref extern))))
   (import "bigint" "neg"
     (func $%rt.jsNeg (param (ref extern)) (result (ref extern))))
+  (import "bigint" "abs"
+    (func $%rt.jsAbs (param (ref extern)) (result (ref extern))))
   (import "bigint" "equals"
     (func $%rt.jsEquals (param (ref extern) (ref extern)) (result i32)))
   (import "bigint" "less"
@@ -653,6 +651,12 @@ lt (ref extern))))
     (func $%rt.jsBits (param (ref extern)) (result i64)))
   (import "bigint" "hash"
     (func $%rt.jsHash (param (ref extern)) (result i64)))
+  (import "bigint" "div"
+    (func $%js.div (param (ref extern) (ref extern))
+      (result (ref null extern))))
+  (import "bigint" "rem"
+    (func $%js.rem (param (ref extern) (ref extern))
+      (result (ref null extern))))
   (import "bigint" "text"
     (func $%js.text (param (ref extern) i32) (result i32)))
   (import "bigint" "textCopy" (func $%js.textCopy (param i32 i32 i32)))
@@ -660,6 +664,24 @@ lt (ref extern))))
   (import "bigint" "parseEnd" (func $%js.parseEnd (result (ref extern))))'''
 
 let jsFuncs = '''\
+
+  ;; The quotient and the remainder of two BigInts. A division by zero
+  ;; traps as one of two Int64s does.
+  (func $%rt.jsDiv (param $x (ref extern)) (param $y (ref extern))
+    (result (ref extern))
+    (local $r (ref null extern))
+    (local.set $r (call $%js.div (local.get $x) (local.get $y)))
+    (if (ref.is_null (local.get $r))
+      (then (drop (i64.div_s (i64.const 1) (i64.const 0)))))
+    (ref.as_non_null (local.get $r)))
+
+  (func $%rt.jsRem (param $x (ref extern)) (param $y (ref extern))
+    (result (ref extern))
+    (local $r (ref null extern))
+    (local.set $r (call $%js.rem (local.get $x) (local.get $y)))
+    (if (ref.is_null (local.get $r))
+      (then (drop (i64.div_s (i64.const 1) (i64.const 0)))))
+    (ref.as_non_null (local.get $r)))
 
   ;; The digits of a BigInt that is not negative, in a radix.
   (func $%rt.jsText (param $x (ref extern)) (param $radix i64)

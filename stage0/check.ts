@@ -591,6 +591,7 @@ function jsIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
     jsToI64: { params: [J], ret: INT },
     jsToF64: { params: [J], ret: FLOAT },
     jsNeg: { params: [J], ret: J },
+    jsAbs: { params: [J], ret: J },
     jsNot: { params: [J], ret: J },
     jsEquals: { params: [J, J], ret: BOOL },
     jsLess: { params: [J, J], ret: BOOL },

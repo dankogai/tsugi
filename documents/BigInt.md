@@ -373,4 +373,6 @@ bin/tsugi-js program.wasm            # run it, in Deno
 
 The gain is for large numbers, where the engine's take a tenth of the
 time or less. Each operation is a call out of the module, so many small
-ones gain less: about three times.
+ones gain less: they take about twice the engine's own time. A number
+that is written out, `42n` or the `1` of `x + 1`, is made once, the
+first time it is come to.

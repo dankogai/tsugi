@@ -3254,12 +3254,12 @@ let bigSame(a:BigInt, b:BigInt):Bool { a.equals(b) }
 
 // `BigInt(n)`: an integer of any type as a BigInt.
 let bigIntOf<I:Integer>(n:I):BigInt {
-  let low = BigInt::fromI64(n.i64)
+  let low = n.i64
   // A UInt64 past the greatest Int64 wrapped around on the way.
-  if n > I::fromI64(0) && low.signum < 0 {
-    low.plus(BigInt::fromI64(1).shiftLeft(64))
+  if low < 0 && n > I::fromI64(0) {
+    BigInt::fromI64(low).plus(BigInt::fromI64(1).shiftLeft(64))
   } else {
-    low
+    BigInt::fromI64(low)
   }
 }
 

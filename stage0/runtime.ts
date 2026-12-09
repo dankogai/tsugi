@@ -645,9 +645,8 @@ const JS_IMPORTS: [string, string[], string][] = [
   ["add", [E, E], E],
   ["sub", [E, E], E],
   ["mul", [E, E], E],
-  ["div", [E, E], E],
-  ["rem", [E, E], E],
   ["neg", [E], E],
+  ["abs", [E], E],
   ["equals", [E, E], "i32"],
   ["less", [E, E], "i32"],
   ["sign", [E], "i64"],
@@ -667,12 +666,20 @@ const jsName = (name: string) =>
 
 // Text crosses through the scratch memory, 32768 bytes at a time: the
 // host keeps the digits of `text` for `textCopy` to hand over, and
-// gathers what `parsePart` gives it for `parseEnd` to read.
+// gathers what `parsePart` gives it for `parseEnd` to read. `div` and
+// `rem` give null for a division by zero, which the host is the one to
+// see: asking it first would be a call more for every division.
 export const RUNTIME_JS_IMPORTS = "\n" +
   JS_IMPORTS.map(([name, params, result]) =>
     '  (import "bigint" "' + name + '"\n    (func ' + jsName(name) +
     " (param " + params.join(" ") + ") (result " + result + ")))"
   ).join("\n") + `
+  (import "bigint" "div"
+    (func $%js.div (param (ref extern) (ref extern))
+      (result (ref null extern))))
+  (import "bigint" "rem"
+    (func $%js.rem (param (ref extern) (ref extern))
+      (result (ref null extern))))
   (import "bigint" "text"
     (func $%js.text (param (ref extern) i32) (result i32)))
   (import "bigint" "textCopy" (func $%js.textCopy (param i32 i32 i32)))
@@ -680,6 +687,24 @@ export const RUNTIME_JS_IMPORTS = "\n" +
   (import "bigint" "parseEnd" (func $%js.parseEnd (result (ref extern))))`;
 
 export const RUNTIME_JS_FUNCS = `
+  ;; The quotient and the remainder of two BigInts. A division by zero
+  ;; traps as one of two Int64s does.
+  (func $%rt.jsDiv (param $x (ref extern)) (param $y (ref extern))
+    (result (ref extern))
+    (local $r (ref null extern))
+    (local.set $r (call $%js.div (local.get $x) (local.get $y)))
+    (if (ref.is_null (local.get $r))
+      (then (drop (i64.div_s (i64.const 1) (i64.const 0)))))
+    (ref.as_non_null (local.get $r)))
+
+  (func $%rt.jsRem (param $x (ref extern)) (param $y (ref extern))
+    (result (ref extern))
+    (local $r (ref null extern))
+    (local.set $r (call $%js.rem (local.get $x) (local.get $y)))
+    (if (ref.is_null (local.get $r))
+      (then (drop (i64.div_s (i64.const 1) (i64.const 0)))))
+    (ref.as_non_null (local.get $r)))
+
   ;; The digits of a BigInt that is not negative, in a radix.
   (func $%rt.jsText (param $x (ref extern)) (param $radix i64)
     (result (ref $Bytes))

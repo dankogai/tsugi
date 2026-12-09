@@ -735,6 +735,7 @@ let intrinsics:[Bytes:Intrinsic] = [
   'jsToI64': Intrinsic { params: [jsBig], ret: .intTy },
   'jsToF64': Intrinsic { params: [jsBig], ret: .floatTy },
   'jsNeg': Intrinsic { params: [jsBig], ret: jsBig },
+  'jsAbs': Intrinsic { params: [jsBig], ret: jsBig },
   'jsNot': Intrinsic { params: [jsBig], ret: jsBig },
   'jsEquals': Intrinsic { params: [jsBig, jsBig], ret: .boolTy },
   'jsLess': Intrinsic { params: [jsBig, jsBig], ret: .boolTy },

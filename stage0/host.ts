@@ -56,9 +56,11 @@ export function jsBigInt(memory: () => WebAssembly.Memory) {
     add: (x: bigint, y: bigint) => x + y,
     sub: (x: bigint, y: bigint) => x - y,
     mul: (x: bigint, y: bigint) => x * y,
-    div: (x: bigint, y: bigint) => x / y,
-    rem: (x: bigint, y: bigint) => x % y,
+    // Null for a division by zero, which the module makes a trap of.
+    div: (x: bigint, y: bigint) => y === 0n ? null : x / y,
+    rem: (x: bigint, y: bigint) => y === 0n ? null : x % y,
     neg: (x: bigint) => -x,
+    abs: (x: bigint) => x < 0n ? -x : x,
     equals: (x: bigint, y: bigint) => x === y ? 1 : 0,
     less: (x: bigint, y: bigint) => x < y ? 1 : 0,
     sign: (x: bigint) => x < 0n ? -1n : x > 0n ? 1n : 0n,

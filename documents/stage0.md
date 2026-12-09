@@ -661,6 +661,15 @@ tsugi, build a program whose [`BigInt`](BigInt.md) is the engine's.
   functions of its own as `RUNTIME_JS_FUNCS`, which copy text through
   the scratch memory, 32768 bytes at a time. A program with no `BigInt`
   in it imports none of this.
+- A call to the host costs more than the work of a small number, so
+  there are as few as can be. A `BigInt` that is written out, a call of
+  `BigInt::fromI64`, `fromReal` or `literal` with a literal, is made
+  once: the emitter gives each a variable of the module's,
+  `$%big.DIGITS`, and a function of that name that makes it the first
+  time and reads it after. And a division does not ask whether it is by
+  zero: `div` and `rem` of the host give null for that, and `$%rt.jsDiv`
+  and `$%rt.jsRem` then divide an `Int64` by zero, which is the trap
+  that tsugi's own `BigInt` ends in.
 - The host's side is `jsBigInt` in `host.ts`: a function of JavaScript
   for each import. An `i64` is a `BigInt` there already. `hash` gives
   what `bigint.tsugi` makes of the same number, so that a `Map` keeps

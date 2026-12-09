@@ -3262,12 +3262,12 @@ let bigSame(a:BigInt, b:BigInt):Bool { a.equals(b) }
 
 // `BigInt(n)`: an integer of any type as a BigInt.
 let bigIntOf<I:Integer>(n:I):BigInt {
-  let low = BigInt::fromI64(n.i64)
+  let low = n.i64
   // A UInt64 past the greatest Int64 wrapped around on the way.
-  if n > I::fromI64(0) && low.signum < 0 {
-    low.plus(BigInt::fromI64(1).shiftLeft(64))
+  if low < 0 && n > I::fromI64(0) {
+    BigInt::fromI64(low).plus(BigInt::fromI64(1).shiftLeft(64))
   } else {
-    low
+    BigInt::fromI64(low)
   }
 }
 
@@ -19571,13 +19571,9 @@ extend BigInt {
   let .bitWidth:I64 { jsBits(self) }
 
   // The remainder has the sign of the number divided, as with the other
-  // integers.
-  let .rem(y:BigInt):BigInt {
-    if y.isZero { return bigDivideByZero() }
-    jsRem(self, y)
-  }
+  // integers. A division by zero traps on the way back from the host.
+  let .rem(y:BigInt):BigInt { jsRem(self, y) }
   let .quotRem(d:BigInt):(quot:BigInt, rem:BigInt) {
-    if d.isZero { return (bigDivideByZero(), d) }
     (jsDiv(self, d), jsRem(self, d))
   }
 
@@ -19616,9 +19612,8 @@ extend BigInt {
 
   let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):String {
     checkRadix(radix)
-    let negative = jsSign(self) < 0
-    let size = if negative { jsNeg(self) } else { self }
-    numberText(negative, .isZero, jsText(size, radix), radix, sign, prefix)
+    let s = jsSign(self)
+    numberText(s < 0, s == 0, jsText(jsAbs(self), radix), radix, sign, prefix)
   }
 }
 
@@ -19627,14 +19622,9 @@ extend BigInt:Numeric {
   let .minus(y:BigInt):BigInt { jsSub(self, y) }
   let .times(y:BigInt):BigInt { jsMul(self, y) }
   // The quotient drops its fraction, as with the other integers.
-  let .div(y:BigInt):BigInt {
-    if y.isZero { return bigDivideByZero() }
-    jsDiv(self, y)
-  }
+  let .div(y:BigInt):BigInt { jsDiv(self, y) }
   let .unaryPlus():BigInt { self }
-  let .abs():BigInt {
-    if jsSign(self) < 0 { jsNeg(self) } else { self }
-  }
+  let .abs():BigInt { jsAbs(self) }
 }
 extend BigInt:SignedInteger {
   let .unaryMinus():BigInt { jsNeg(self) }

@@ -332,6 +332,39 @@ export function emit(program: Program, info: Info): string {
   function isHost(t: Type): boolean {
     return hostBig && t.k === "adt" && t.name === "core.BigInt";
   }
+  // Making one of those is a call to the host, so one that is written
+  // out, `42n` or the `1` of `x + 1`, is made the first time it is come
+  // to and kept in a variable of the module's, which `once` gives the
+  // function that reads it: `code` is what makes the number of `digits`.
+  const written = (direct: string, args: Expr[]): string | undefined => {
+    const a = args.length === 1 ? args[0] : undefined;
+    const ofInt = direct === "core.BigInt::fromI64" ||
+      direct === "core.BigInt::fromReal";
+    return a?.k === "int" && ofInt
+      ? a.text
+      : a?.k === "str" && direct === "core.BigInt::literal"
+      ? a.value
+      : undefined;
+  };
+  const constants: string[] = [];
+  function once(digits: string, code: string): string {
+    const name = "$%big." + digits;
+    if (!helpers.has(name)) {
+      constants.push(
+        "  (global " + name + " (mut (ref null extern)) (ref.null extern))",
+      );
+      helpers.set(
+        name,
+        "  " + [
+          "(func " + name + " (result (ref extern))",
+          "(if (ref.is_null (global.get " + name + "))",
+          "  (then (global.set " + name + " " + code + ")))",
+          "(ref.as_non_null (global.get " + name + ")))",
+        ].join("\n    "),
+      );
+    }
+    return "(call " + name + ")";
+  }
 
   // The wasm name of function `name` at type arguments `targs`.
   function fnRef(name: string, targs: Type[], pos: Pos): string {
@@ -1174,7 +1207,10 @@ export function emit(program: Program, info: Info): string {
             return "(call $%rt." + e.direct.slice(1) + args + ")";
           }
           const targs = e.targs!.map((t) => subst(t, w.env));
-          return "(call " + fnRef(e.direct, targs, e.pos) + args + ")";
+          const call = "(call " + fnRef(e.direct, targs, e.pos) + args + ")";
+          // A BigInt of the host's that is written out is made once.
+          const digits = hostBig ? written(e.direct, e.args) : undefined;
+          return digits === undefined ? call : once(digits, call);
         }
         case "callee":
           // Inside a closure, `$` is the closure it was called through.
@@ -1769,6 +1805,7 @@ export function emit(program: Program, info: Info): string {
     RUNTIME_FUNCS + (js ? RUNTIME_JS_FUNCS : "") + "\n" +
     [
       ...globals,
+      ...constants,
       ...tag,
       ...data,
       ...elem,

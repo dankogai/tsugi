@@ -239,11 +239,12 @@ function isIdent(c: string): boolean {
 }
 
 // Whether a `/` after `last` begins a RegExp rather than dividing: after
-// nothing, after an operator but `)`, `]` and `}`, and after a keyword
-// but those that are values.
+// nothing, after an operator but those a value ends with, `)`, `]`, `}`
+// and the `^` of a reference, and after a keyword but those that are
+// values.
 function opens(last: Tok | undefined): boolean {
   if (last === undefined) return true;
-  if (last.k === "op") return ![")", "]", "}"].includes(last.text);
+  if (last.k === "op") return ![")", "]", "}", "^"].includes(last.text);
   if (last.k === "kw") {
     return !["self", "true", "false", "nil"].includes(last.text);
   }

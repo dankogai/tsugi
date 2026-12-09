@@ -372,7 +372,8 @@ The extension is a TextMate grammar, written by a script that names the
 pieces its patterns share. A second Claude wrote it from the two lexers and
 checked it against stage0's on every tsugi file in the repository. On the
 way it found that both lexers read the `/` of `r^ / 2` as the start of a
-regular expression; that went to `TODO.md`.
+regular expression; that went to `TODO.md`, and Dan had it fixed in the
+next turn: after the `^` of a reference a `/` divides.
 
 A third Claude drafted this file up to here, from the commits and from what
 was said in the sessions, and the roadmap in `documents/` became `TODO.md`.

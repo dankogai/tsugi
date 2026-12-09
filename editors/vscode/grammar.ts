@@ -288,10 +288,11 @@ const grammar = {
           patterns: [inc("#regexp-inner")],
         },
         {
-          // After an operator or an opening mark, or first on a line.
+          // After an operator or an opening mark, or first on a line. Not
+          // after the `^` of a reference, which a value ends with.
           contentName: "string.regexp.tsugi",
           begin:
-            `(?:(?<=[=\\-+!*%<>&|~(\\[{,:;?^.])\\s*|^\\s*(?=/\\S))(/)(?!/)${RX_REST}`,
+            `(?:(?<=[=\\-+!*%<>&|~(\\[{,:;?.])\\s*|^\\s*(?=/\\S))(/)(?!/)${RX_REST}`,
           beginCaptures: {
             1: {
               name:

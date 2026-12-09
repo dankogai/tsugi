@@ -1,0 +1,28 @@
+// A `/` after the `^` that follows a reference divides, as after any
+// value: it does not begin a RegExp.
+struct Pair { .a:I64, .b:I64 }
+
+let half(r:I64^):I64 { r^ / 2 }
+
+let main() {
+  var n = 12
+  let r = n^
+  let h = r^ / 2
+  say(h)
+  let x = 9
+  say(r^ / 2 + x / 3)
+  say(r^/4)
+  say(half(r))
+  r^ /= 3
+  say(n)
+  var f = 7.0
+  let g = f^
+  say(g^ / 2.0)
+  var p = Pair(40, 8)
+  let q = p^
+  say(q^.a / q^.b)
+  // And a RegExp is still one where a value is wanted.
+  say(/a+/.test('caat'))
+  let found = r^ / 2 == 2 && /^c/.test('caat')
+  say(found)
+}

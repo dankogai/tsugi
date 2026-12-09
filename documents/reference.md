@@ -1871,7 +1871,8 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
 
 - `/` begins a literal at the start of an expression, after an operator
   or `(` `[` `{` `,` `:` `=`, and after a keyword other than `self`,
-  `true`, `false` and `nil`. After anything else it divides. The literal
+  `true`, `false` and `nil`. After anything else it divides, and after
+  the `^` of a reference, `r^ / 2`. The literal
   ends at the next `/` not escaped and not inside `[...]`, on the same
   line.
 - The switches are `i` `m` `s` `x` `xx` `n` and one of `b` (bytes mode)

@@ -244,12 +244,13 @@ extend Lexer {
   }
 
   // Whether a `/` here begins a RegExp rather than dividing: after
-  // nothing, after an operator but `)`, `]` and `}`, at the start of a
-  // template's `${`, and after a keyword but those that are values.
+  // nothing, after an operator but those a value ends with, `)`, `]`,
+  // `}` and the `^` of a reference, at the start of a template's `${`,
+  // and after a keyword but those that are values.
   let .opens():Bool {
     if .toks.count == 0 { return true }
     let last = .toks[.toks.count - 1]
-    if last.kind == .op { return !has([')', ']', '}'], last.text) }
+    if last.kind == .op { return !has([')', ']', '}', '^'], last.text) }
     if last.kind == .tmplHead || last.kind == .tmplMid { return true }
     if last.kind == .kw {
       return !has(['self', 'true', 'false', 'nil'], last.text)

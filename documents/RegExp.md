@@ -46,9 +46,10 @@ x.tsugi:1:18: error: the counts of `{3,2}` are out of order
 A `/` starts a literal where a value is wanted: at the start of an
 expression, after an operator, `(`, `[`, `{`, `,`, `:` or `=`, and after a
 keyword such as `return`. After a value (a name, a number, `)`, `]`, `}`,
-`self`, `true`, `false`, `nil`) it divides, so `a / b / c` is still
-arithmetic. A literal ends at the next `/` that is not escaped and not in
-a `[...]` class, and on its own line: `\/` is a `/` in the pattern.
+the `^` of a reference, `self`, `true`, `false`, `nil`) it divides, so
+`a / b / c` and `r^ / 2` are still arithmetic. A literal ends at the next
+`/` that is not escaped and not in a `[...]` class, and on its own line:
+`\/` is a `/` in the pattern.
 
 A literal is made once, the first time it runs, and kept.
 

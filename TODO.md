@@ -50,8 +50,6 @@ golden tests there. What is left before stage0 can go:
   literal for a `Character`, String literals as patterns, and a way of
   keeping where a character is, so that `s[n]` need not walk.
 - Struct patterns in `match`, and `while let`.
-- `r^ / 2`: a `/` after the `^` that reads a reference is taken by both
-  lexers for the start of a regular expression, where it divides.
 - Full exhaustiveness checking. Nested patterns currently need a catch-all
   arm.
 - Knowing that `while true { ... }` never falls through, so a function ending

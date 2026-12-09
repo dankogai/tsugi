@@ -1,7 +1,8 @@
-# Roadmap
+# TODO
 
-What tsugi does not have yet. Nothing here is scheduled; the order within
-each section is rough priority.
+What tsugi does not have yet: the future, as [Dialogue.md](Dialogue.md) is
+the past. Nothing here is scheduled; the order within each section is rough
+priority.
 
 ## The compiler in tsugi
 
@@ -21,9 +22,7 @@ golden tests there. What is left before stage0 can go:
 
 - The compiler itself still stops at the first error with `exit`, where it
   could hand a `Result` up to `main`.
-- A trait for what `Bytes`, `Array` and `Map` have in common (a sequence, or
-  something to iterate over), so that `for` works on any of them and on a
-  program's own types. That is `Sequence`, and a range is a value now.
+- More of sequences: a lazy `flatMap`.
 - More of `Range`: ends that are not integers, and assigning to a slice.
 - Properties with a getter and a setter, as in Swift, read and assigned
   like fields: `x.count` is the first property, and is built in.
@@ -34,7 +33,6 @@ golden tests there. What is left before stage0 can go:
   `sorted()` without `by:` for elements that are `Comparable`.
 - `Hashable` for `Float64`, `Option`, sets, structs and unions without
   writing it out.
-- More of sequences: a lazy `flatMap`.
 - A default for a parameter whose type has a trait's own parameter in
   it, and arguments by name for a variadic function.
 - Deriving `Equatable`, `Comparable` and `Printable` for structs and
@@ -52,6 +50,8 @@ golden tests there. What is left before stage0 can go:
   literal for a `Character`, String literals as patterns, and a way of
   keeping where a character is, so that `s[n]` need not walk.
 - Struct patterns in `match`, and `while let`.
+- `r^ / 2`: a `/` after the `^` that reads a reference is taken by both
+  lexers for the start of a regular expression, where it divides.
 - Full exhaustiveness checking. Nested patterns currently need a catch-all
   arm.
 - Knowing that `while true { ... }` never falls through, so a function ending
@@ -73,10 +73,9 @@ golden tests there. What is left before stage0 can go:
 - Comparing a complex number with a float directly, `z == 1.0`, as
   arithmetic already does; and `Complex<F>` made of an integer literal.
 - `%` on `Float64` and `Float32`.
-- A host for Node and for a browser, for a [`BigInt`](BigInt.md) built
-  with `--js`, as `stage0/host.ts` is for Deno. And an operation on small
-  ones that is not a call to the host each: they take some twice the
-  engine's own time.
+- An operation on small [`BigInt`](documents/BigInt.md)s built with `--js`
+  that is not a call to the host each: they take some twice the engine's
+  own time.
 - A `BigInt` as a pattern of `match` and as the end of a range; and a
   quotient and decimal text of very large ones in less than the square
   of their size.
@@ -85,7 +84,23 @@ golden tests there. What is left before stage0 can go:
 - A fast path for reading and printing floats. Both are exact but do long
   arithmetic every time.
 
+## Hosts
+
+- [`host/node.js`](host/README.md) run by Node itself: it has been run by
+  Bun, and by Deno as far as that is Node.
+- A page that runs a program in a worker, so that one that runs long
+  does not hold the page, and shows what it prints as it prints it; and
+  standard input that waits for the reader.
+
 ## Tooling
 
 - More than one error per compilation.
 - A formatter.
+- More for an editor than colors: the
+  [VS Code extension](editors/vscode/README.md) knows the words and not the
+  program. Errors as they are typed, the type under the cursor and going
+  to a definition want the compiler as a language server. And the colors
+  for tsugi in a Markdown file, and in editors other than VS Code.
+- `bin/tsugi run` without a file between: wasmtime's command takes a
+  module from a file, so one is written and removed. `--js` already runs
+  from memory.

@@ -227,5 +227,8 @@ export function formatError(file: string, e: CompileError): string {
     ": error: " + e.message;
 }
 
-// Running what is compiled is the work of host.ts.
-export { errno, type Host, jsBigInt, run } from "./host.ts";
+// Running what is compiled is the work of ../host: tsugi.js for any
+// JavaScript engine, and deno.js for the files and streams of this one.
+export { jsBigInt, run } from "../host/tsugi.js";
+export type { Host } from "../host/tsugi.js";
+export { errno } from "../host/deno.js";

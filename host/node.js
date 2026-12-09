@@ -1,0 +1,104 @@
+// The host of a tsugi program on Node, and on Bun, which has Node's
+// modules: the world as the shell has it, and run by itself, tsugi.js's
+// command line.
+//
+//   node node.js FILE.wasm [ARG...]
+//   node node.js [--js] FILE.tsugi [ARG...]
+//
+// The second builds the program in memory, with the compiler kept in
+// ../bootstrap/tsugi.wasm or the one that TSUGI_WASM names, and runs it.
+// The engine has to know the garbage collector of WebAssembly, and for a
+// program that uses `eval`, its exceptions as `try_table` has them.
+
+// @ts-check
+
+import fs from "node:fs";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
+import { command } from "./tsugi.js";
+
+/**
+ * WASI's number for what Node threw on reading or writing a file.
+ * @param {unknown} e
+ */
+export function errno(e) {
+  const code = /** @type {{ code?: string }} */ (e).code;
+  if (code === "ENOENT") return 44;
+  if (code === "EACCES" || code === "EPERM") return 2;
+  if (code === "EISDIR") return 31;
+  if (code === "ENOTDIR") return 54;
+  if (code === "ENOSPC") return 51;
+  if (code === "EROFS") return 69;
+  return 29;
+}
+
+/**
+ * The world as the shell has it, for a program with the command line
+ * `args`: the standard streams, and files by the paths the program gives.
+ * @param {string[]} args
+ * @returns {import("./tsugi.js").Host}
+ */
+export function shellHost(args) {
+  /** @param {number} fd @param {Uint8Array} bytes */
+  const all = (fd, bytes) => {
+    let at = 0;
+    while (at < bytes.length) {
+      try {
+        at += fs.writeSync(fd, bytes, at);
+      } catch (e) {
+        const code = /** @type {{ code?: string }} */ (e).code;
+        // A pipe that is full for now is tried again. One that nobody
+        // reads any more ends the program, as a signal would have it.
+        if (code === "EAGAIN") continue;
+        if (code === "EPIPE") process.exit(141);
+        throw e;
+      }
+    }
+  };
+  return {
+    write: (bytes) => all(1, bytes),
+    error: (bytes) => all(2, bytes),
+    writeFile: (path, data) => {
+      try {
+        fs.writeFileSync(path, data);
+        return 0;
+      } catch (e) {
+        return errno(e);
+      }
+    },
+    args,
+    stdin: (into) => {
+      while (true) {
+        try {
+          return fs.readSync(0, into, 0, into.length, null);
+        } catch (e) {
+          const code = /** @type {{ code?: string }} */ (e).code;
+          // Nothing there yet, on a terminal or a pipe that is slow.
+          if (code === "EAGAIN") continue;
+          // The end of the input, as some systems say it.
+          if (code === "EOF") return 0;
+          throw e;
+        }
+      }
+    },
+    // Paths mean what they mean to the shell: relative to where it is.
+    readFile: (path) => {
+      try {
+        return fs.readFileSync(path);
+      } catch (e) {
+        return errno(e);
+      }
+    },
+  };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const compiler = process.env.TSUGI_WASM ??
+    fileURLToPath(new URL("../bootstrap/tsugi.wasm", import.meta.url));
+  process.exit(command(process.argv.slice(2), {
+    host: shellHost,
+    read: (path) => fs.readFileSync(path),
+    compiler,
+    warn: (text) => console.error(text),
+  }));
+}

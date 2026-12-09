@@ -349,7 +349,8 @@ has the numbers. A program built with `--js` uses it:
 
 ```sh
 bin/tsugi build --js program.tsugi   # write program.wasm
-bin/tsugi-js program.wasm            # run it, in Deno
+bin/tsugi-js program.wasm            # run it, in Deno, Node or Bun
+bin/tsugi run --js program.tsugi     # or both at once, writing nothing
 ```
 
 - Nothing in the program changes. Every operation gives what it gives
@@ -362,7 +363,8 @@ bin/tsugi-js program.wasm            # run it, in Deno
   imports from its host, under the module name `bigint`. An `Int64`
   crosses as it is, and text through the memory.
 - So such a module runs only where the host has those functions.
-  `bin/tsugi-js` is that host, on Deno: `stage0/host.ts`, which is WASI
+  `bin/tsugi-js` is that host, on Deno, Node or Bun, and
+  [`host/`](../host/README.md) has it for a browser too: it is WASI
   as far as tsugi uses it, and the engine's `BigInt`. wasmtime, or any
   host of WASI alone, does not run it. A program with no `BigInt` in it
   imports nothing more, and runs anywhere.

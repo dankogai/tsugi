@@ -7,6 +7,36 @@
 # The compiler is let into the directory it is run in, the one above, and
 # `/`, so a file can be named from here, by a path that begins with `..`, or
 # by its whole path. One that begins with `../..` cannot.
+#
+# And to build a program and run it at once, keeping no module:
+#
+#   bin/tsugi run FILE.tsugi [ARG...]
+#   bin/tsugi run --js FILE.tsugi [ARG...]
+#
+# The first runs it under wasmtime, which takes a module from a file: one
+# is written where temporary files go and removed when the program ends.
+# The program is let into the directories the compiler is. The second is
+# bin/tsugi-js: a JavaScript engine builds the program in memory, for its
+# own BigInt, and runs it there, with nothing written.
 here=$(dirname "$0")
-exec wasmtime run --dir . --dir .. --dir / \
-  "${TSUGI_WASM:-$here/../bootstrap/tsugi.wasm}" "$@"
+compiler=${TSUGI_WASM:-$here/../bootstrap/tsugi.wasm}
+if [ "${1:-}" != run ]; then
+  exec wasmtime run --dir . --dir .. --dir / "$compiler" "$@"
+fi
+shift
+if [ "${1:-}" = --js ]; then
+  exec "$here/tsugi-js" "$@"
+fi
+if [ $# -eq 0 ]; then
+  echo "usage: tsugi run [--js] FILE.tsugi [ARG...]" >&2
+  exit 2
+fi
+file=$1
+shift
+work=$(mktemp -d) || exit 1
+trap 'rm -rf "$work"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+wasmtime run --dir . --dir .. --dir / "$compiler" \
+  build "$file" "$work/program.wasm" || exit $?
+wasmtime run --dir . --dir .. --dir / "$work/program.wasm" "$@"

@@ -1,0 +1,1334 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "tsugi",
+  "scopeName": "source.tsugi",
+  "patterns": [
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#regexp"
+    },
+    {
+      "include": "#operator-declarations"
+    },
+    {
+      "include": "#accessors"
+    },
+    {
+      "include": "#labels"
+    },
+    {
+      "include": "#declarations"
+    },
+    {
+      "include": "#operator-function"
+    },
+    {
+      "include": "#closure-parameters"
+    },
+    {
+      "include": "#argument-label"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#members"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#dollar"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#calls"
+    },
+    {
+      "include": "#names"
+    },
+    {
+      "include": "#operators"
+    },
+    {
+      "include": "#punctuation"
+    }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.line.double-slash.tsugi",
+      "begin": "//",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.comment.tsugi"
+        }
+      },
+      "end": "$"
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.triple.single.tsugi",
+          "begin": "'''",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.tsugi"
+            }
+          },
+          "end": "'''",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.tsugi"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.newline.tsugi",
+              "match": "\\\\$"
+            },
+            {
+              "name": "constant.character.escape.tsugi",
+              "match": "\\\\(?:[ntr0\\\\\"']|x[0-9a-fA-F]{2})"
+            },
+            {
+              "name": "invalid.illegal.unknown-escape.tsugi",
+              "match": "\\\\."
+            },
+            {
+              "name": "invalid.illegal.not-printable-ascii.tsugi",
+              "match": "[^\\x20-\\x7E\\r\\n]"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.tsugi",
+          "begin": "'",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.tsugi"
+            }
+          },
+          "end": "'|$",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.tsugi"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.tsugi",
+              "match": "\\\\(?:[ntr0\\\\\"']|x[0-9a-fA-F]{2})"
+            },
+            {
+              "name": "invalid.illegal.unknown-escape.tsugi",
+              "match": "\\\\."
+            },
+            {
+              "name": "invalid.illegal.not-printable-ascii.tsugi",
+              "match": "[^\\x20-\\x7E\\r\\n]"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.triple.double.tsugi",
+          "begin": "\"\"\"",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.tsugi"
+            }
+          },
+          "end": "\"\"\"",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.tsugi"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.newline.tsugi",
+              "match": "\\\\$"
+            },
+            {
+              "name": "constant.character.escape.tsugi",
+              "match": "\\\\(?:[ntr0\\\\\"'`$]|u\\{[0-9a-fA-F]{1,6}\\})"
+            },
+            {
+              "name": "invalid.illegal.unknown-escape.tsugi",
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.double.tsugi",
+          "begin": "\"",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.tsugi"
+            }
+          },
+          "end": "\"|$",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.tsugi"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.tsugi",
+              "match": "\\\\(?:[ntr0\\\\\"'`$]|u\\{[0-9a-fA-F]{1,6}\\})"
+            },
+            {
+              "name": "invalid.illegal.unknown-escape.tsugi",
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "string.template.tsugi",
+          "begin": "`",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.tsugi"
+            }
+          },
+          "end": "`",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.tsugi"
+            }
+          },
+          "patterns": [
+            {
+              "name": "meta.template.expression.tsugi",
+              "contentName": "meta.embedded.line.tsugi",
+              "begin": "\\$\\{",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.definition.template-expression.begin.tsugi"
+                }
+              },
+              "end": "\\}",
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.definition.template-expression.end.tsugi"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "#braces"
+                },
+                {
+                  "include": "$self"
+                }
+              ]
+            },
+            {
+              "name": "constant.character.escape.newline.tsugi",
+              "match": "\\\\$"
+            },
+            {
+              "name": "constant.character.escape.tsugi",
+              "match": "\\\\(?:[ntr0\\\\\"'`$]|u\\{[0-9a-fA-F]{1,6}\\})"
+            },
+            {
+              "name": "invalid.illegal.unknown-escape.tsugi",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "braces": {
+      "begin": "\\{",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.braces.begin.tsugi"
+        }
+      },
+      "end": "\\}",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.braces.end.tsugi"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#braces"
+        },
+        {
+          "include": "$self"
+        }
+      ]
+    },
+    "regexp": {
+      "patterns": [
+        {
+          "contentName": "string.regexp.tsugi",
+          "begin": "(?<![\\p{L}\\p{M}\\p{N}_])(fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|match|if|else|while|return|break|continue|try)(?![\\p{L}\\p{M}\\p{N}_])\\s*(/)(?!/)(?=(?:[^/\\\\\\[\\n]|\\\\.|\\[\\^?\\]?(?:[^\\]\\\\\\n]|\\\\.)*\\])+/)",
+          "beginCaptures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#keywords"
+                }
+              ]
+            },
+            "2": {
+              "name": "string.regexp.tsugi punctuation.definition.string.begin.tsugi"
+            }
+          },
+          "end": "(/)([a-z_]*)|$",
+          "endCaptures": {
+            "0": {
+              "name": "string.regexp.tsugi"
+            },
+            "1": {
+              "name": "punctuation.definition.string.end.tsugi"
+            },
+            "2": {
+              "name": "keyword.other.flag.regexp.tsugi"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#regexp-inner"
+            }
+          ]
+        },
+        {
+          "contentName": "string.regexp.tsugi",
+          "begin": "(?:(?<=[=\\-+!*%<>&|~(\\[{,:;?^.])\\s*|^\\s*(?=/\\S))(/)(?!/)(?=(?:[^/\\\\\\[\\n]|\\\\.|\\[\\^?\\]?(?:[^\\]\\\\\\n]|\\\\.)*\\])+/)",
+          "beginCaptures": {
+            "1": {
+              "name": "string.regexp.tsugi punctuation.definition.string.begin.tsugi"
+            }
+          },
+          "end": "(/)([a-z_]*)|$",
+          "endCaptures": {
+            "0": {
+              "name": "string.regexp.tsugi"
+            },
+            "1": {
+              "name": "punctuation.definition.string.end.tsugi"
+            },
+            "2": {
+              "name": "keyword.other.flag.regexp.tsugi"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#regexp-inner"
+            }
+          ]
+        }
+      ]
+    },
+    "regexp-inner": {
+      "patterns": [
+        {
+          "name": "constant.other.character-class.set.regexp.tsugi",
+          "begin": "(\\[)(\\^)?\\]?",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.character-class.begin.regexp.tsugi"
+            },
+            "2": {
+              "name": "keyword.operator.negation.regexp.tsugi"
+            }
+          },
+          "end": "(\\])|$",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.character-class.end.regexp.tsugi"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#regexp-escape"
+            }
+          ]
+        },
+        {
+          "include": "#regexp-escape"
+        },
+        {
+          "name": "punctuation.definition.group.regexp.tsugi",
+          "match": "\\((?:\\?(?:[:=!>|]|<[=!]|<[A-Za-z_][A-Za-z0-9_]*>))?|\\)"
+        },
+        {
+          "name": "keyword.operator.quantifier.regexp.tsugi",
+          "match": "[?*+]|\\{[0-9]+(?:,[0-9]*)?\\}|\\{,[0-9]+\\}"
+        },
+        {
+          "name": "keyword.operator.or.regexp.tsugi",
+          "match": "\\|"
+        },
+        {
+          "name": "keyword.control.anchor.regexp.tsugi",
+          "match": "[\\^$]"
+        }
+      ]
+    },
+    "regexp-escape": {
+      "patterns": [
+        {
+          "name": "constant.other.character-class.regexp.tsugi",
+          "match": "\\\\[pP]\\{[^}/]*\\}|\\\\[dDwWsShHvVRXN]"
+        },
+        {
+          "name": "constant.character.escape.regexp.tsugi",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "operator-declarations": {
+      "patterns": [
+        {
+          "name": "meta.definition.precedencegroup.tsugi",
+          "begin": "^\\s*(precedencegroup)\\s+([\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*)\\s*(\\{)",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.precedencegroup.tsugi"
+            },
+            "2": {
+              "name": "entity.name.type.precedencegroup.tsugi"
+            },
+            "3": {
+              "name": "punctuation.section.braces.begin.tsugi"
+            }
+          },
+          "end": "\\}",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.braces.end.tsugi"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "match": "(?<![\\p{L}\\p{M}\\p{N}_])(higherThan|lowerThan|associativity|assignment)\\s*(:)",
+              "captures": {
+                "1": {
+                  "name": "keyword.other.precedencegroup.tsugi"
+                },
+                "2": {
+                  "name": "punctuation.separator.colon.tsugi"
+                }
+              }
+            },
+            {
+              "name": "constant.language.tsugi",
+              "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:left|right|none|true|false)(?![\\p{L}\\p{M}\\p{N}_])"
+            },
+            {
+              "name": "entity.name.type.precedencegroup.tsugi",
+              "match": "[\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*"
+            },
+            {
+              "name": "punctuation.separator.comma.tsugi",
+              "match": ","
+            }
+          ]
+        },
+        {
+          "name": "meta.definition.operator.tsugi",
+          "match": "^\\s*(infix|prefix|postfix)\\s+(operator)\\s+([/=\\-+!*%<>&|~\u00a1-\u00a7\u00a9\u00ab\u00ac\u00ae\u00b0-\u00b1\u00b6\u00bb\u00bf\u00d7\u00f7\u2016-\u2017\u2020-\u2027\u2030-\u203e\u2041-\u2053\u2055-\u205e\u2190-\u23ff\u2500-\u2775\u2794-\u2bff\u2e00-\u2e7f\u3001-\u3003\u3008-\u3020\u3030\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\ufe00-\ufe0f\ufe20-\ufe2f]+)(?:\\s*(:)\\s*([\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*))?",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.fixity.tsugi"
+            },
+            "2": {
+              "name": "storage.type.operator.tsugi"
+            },
+            "3": {
+              "name": "entity.name.function.operator.tsugi"
+            },
+            "4": {
+              "name": "punctuation.separator.colon.tsugi"
+            },
+            "5": {
+              "name": "entity.name.type.precedencegroup.tsugi"
+            }
+          }
+        }
+      ]
+    },
+    "accessors": {
+      "match": "(?:^|(?<=[{};]))\\s*(get|set)(?=\\s*\\{)",
+      "captures": {
+        "1": {
+          "name": "storage.type.accessor.tsugi"
+        }
+      }
+    },
+    "labels": {
+      "patterns": [
+        {
+          "match": "^\\s*((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)\\s*(:)(?=\\s*(?:for|while)(?![\\p{L}\\p{M}\\p{N}_]))",
+          "captures": {
+            "1": {
+              "name": "entity.name.label.tsugi"
+            },
+            "2": {
+              "name": "punctuation.separator.colon.tsugi"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(break|continue)[ \\t]+(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|match|if|else|while|return|break|continue|try|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.flow.tsugi"
+            },
+            "2": {
+              "name": "entity.name.label.tsugi"
+            }
+          }
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "name": "meta.import.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(use|import)\\s+(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|match|if|else|while|return|break|continue|try|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.import.tsugi"
+            },
+            "2": {
+              "name": "entity.name.namespace.tsugi"
+            }
+          }
+        },
+        {
+          "name": "meta.definition.type.tsugi",
+          "begin": "(?<![\\p{L}\\p{M}\\p{N}_])(?:(recursive)\\s+)?(union|enum)\\s+([\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*)(?:(<)((?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*)(>))?",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.modifier.recursive.tsugi"
+            },
+            "2": {
+              "name": "storage.type.$2.tsugi"
+            },
+            "3": {
+              "name": "entity.name.type.$2.tsugi"
+            },
+            "4": {
+              "name": "punctuation.definition.typeparameters.begin.tsugi"
+            },
+            "5": {
+              "patterns": [
+                {
+                  "include": "#type-inner"
+                }
+              ]
+            },
+            "6": {
+              "name": "punctuation.definition.typeparameters.end.tsugi"
+            }
+          },
+          "end": "(?<=\\})|$",
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "begin": "\\{",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.section.braces.begin.tsugi"
+                }
+              },
+              "end": "\\}",
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.section.braces.end.tsugi"
+                }
+              },
+              "patterns": [
+                {
+                  "match": "(\\.)((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+                  "captures": {
+                    "1": {
+                      "name": "punctuation.accessor.tsugi"
+                    },
+                    "2": {
+                      "name": "variable.other.enummember.tsugi"
+                    }
+                  }
+                },
+                {
+                  "include": "#braces"
+                },
+                {
+                  "include": "$self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "meta.definition.type.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(struct|trait|typealias)\\s+([\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*)(?:(<)((?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*)(>))?",
+          "captures": {
+            "1": {
+              "name": "storage.type.$1.tsugi"
+            },
+            "2": {
+              "name": "entity.name.type.$1.tsugi"
+            },
+            "3": {
+              "name": "punctuation.definition.typeparameters.begin.tsugi"
+            },
+            "4": {
+              "patterns": [
+                {
+                  "include": "#type-inner"
+                }
+              ]
+            },
+            "5": {
+              "name": "punctuation.definition.typeparameters.end.tsugi"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(if)\\s+(?:(let)\\s+((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?=\\s*=(?!=))|(var)\\s+((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?=\\s*=(?!=))|(let|var)(?![\\p{L}\\p{M}\\p{N}_]))",
+          "captures": {
+            "1": {
+              "name": "keyword.control.conditional.tsugi"
+            },
+            "2": {
+              "name": "storage.type.tsugi"
+            },
+            "3": {
+              "name": "variable.other.constant.tsugi"
+            },
+            "4": {
+              "name": "storage.type.tsugi"
+            },
+            "5": {
+              "name": "variable.other.readwrite.tsugi"
+            },
+            "6": {
+              "name": "storage.type.tsugi"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(for)\\s+(?:(var)\\s+((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)|((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*))(?=\\s+in(?![\\p{L}\\p{M}\\p{N}_]))",
+          "captures": {
+            "1": {
+              "name": "keyword.control.loop.tsugi"
+            },
+            "2": {
+              "name": "storage.type.tsugi"
+            },
+            "3": {
+              "name": "variable.other.readwrite.tsugi"
+            },
+            "4": {
+              "name": "variable.other.constant.tsugi"
+            }
+          }
+        },
+        {
+          "name": "meta.definition.function.operator.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(let|var)\\s+((?:(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*\\.)?[\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?)?(::)(\\()(infix|prefix|postfix)\\s+([/=\\-+!*%<>&|~\u00a1-\u00a7\u00a9\u00ab\u00ac\u00ae\u00b0-\u00b1\u00b6\u00bb\u00bf\u00d7\u00f7\u2016-\u2017\u2020-\u2027\u2030-\u203e\u2041-\u2053\u2055-\u205e\u2190-\u23ff\u2500-\u2775\u2794-\u2bff\u2e00-\u2e7f\u3001-\u3003\u3008-\u3020\u3030\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\ufe00-\ufe0f\ufe20-\ufe2f]+)(\\))",
+          "captures": {
+            "1": {
+              "name": "storage.type.tsugi"
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#type-inner"
+                }
+              ]
+            },
+            "3": {
+              "name": "punctuation.accessor.double-colon.tsugi"
+            },
+            "4": {
+              "name": "punctuation.section.parens.begin.tsugi"
+            },
+            "5": {
+              "name": "storage.modifier.fixity.tsugi"
+            },
+            "6": {
+              "name": "entity.name.function.operator.tsugi"
+            },
+            "7": {
+              "name": "punctuation.section.parens.end.tsugi"
+            }
+          }
+        },
+        {
+          "name": "meta.definition.function.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(let|var)\\s+(?:((?:(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*\\.)?[\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?)(?:(\\.)|(::))|(\\.)|(::))?((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?:(<)((?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*)(>))?(?=\\()",
+          "captures": {
+            "1": {
+              "name": "storage.type.tsugi"
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#type-inner"
+                }
+              ]
+            },
+            "3": {
+              "name": "punctuation.accessor.tsugi"
+            },
+            "4": {
+              "name": "punctuation.accessor.double-colon.tsugi"
+            },
+            "5": {
+              "name": "punctuation.accessor.tsugi"
+            },
+            "6": {
+              "name": "punctuation.accessor.double-colon.tsugi"
+            },
+            "7": {
+              "name": "entity.name.function.tsugi"
+            },
+            "8": {
+              "name": "punctuation.definition.typeparameters.begin.tsugi"
+            },
+            "9": {
+              "patterns": [
+                {
+                  "include": "#type-inner"
+                }
+              ]
+            },
+            "10": {
+              "name": "punctuation.definition.typeparameters.end.tsugi"
+            }
+          }
+        },
+        {
+          "name": "meta.definition.property.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(let|var)\\s+(?:((?:(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*\\.)?[\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?)(?:(\\.)|(::))|(\\.)|(::))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.tsugi"
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#type-inner"
+                }
+              ]
+            },
+            "3": {
+              "name": "punctuation.accessor.tsugi"
+            },
+            "4": {
+              "name": "punctuation.accessor.double-colon.tsugi"
+            },
+            "5": {
+              "name": "punctuation.accessor.tsugi"
+            },
+            "6": {
+              "name": "punctuation.accessor.double-colon.tsugi"
+            },
+            "7": {
+              "name": "variable.other.property.tsugi"
+            }
+          }
+        },
+        {
+          "name": "meta.definition.variable.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(let)\\s+(?!_(?![\\p{L}\\p{M}\\p{N}_]))(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|match|if|else|while|return|break|continue|try|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.tsugi"
+            },
+            "2": {
+              "name": "variable.other.constant.tsugi"
+            }
+          }
+        },
+        {
+          "name": "meta.definition.variable.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(var)\\s+(?!_(?![\\p{L}\\p{M}\\p{N}_]))(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|match|if|else|while|return|break|continue|try|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.tsugi"
+            },
+            "2": {
+              "name": "variable.other.readwrite.tsugi"
+            }
+          }
+        }
+      ]
+    },
+    "operator-function": {
+      "match": "(::)(\\()(infix|prefix|postfix)\\s+([/=\\-+!*%<>&|~\u00a1-\u00a7\u00a9\u00ab\u00ac\u00ae\u00b0-\u00b1\u00b6\u00bb\u00bf\u00d7\u00f7\u2016-\u2017\u2020-\u2027\u2030-\u203e\u2041-\u2053\u2055-\u205e\u2190-\u23ff\u2500-\u2775\u2794-\u2bff\u2e00-\u2e7f\u3001-\u3003\u3008-\u3020\u3030\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\ufe00-\ufe0f\ufe20-\ufe2f]+)(\\))",
+      "captures": {
+        "1": {
+          "name": "punctuation.accessor.double-colon.tsugi"
+        },
+        "2": {
+          "name": "punctuation.section.parens.begin.tsugi"
+        },
+        "3": {
+          "name": "storage.modifier.fixity.tsugi"
+        },
+        "4": {
+          "name": "entity.name.function.operator.tsugi"
+        },
+        "5": {
+          "name": "punctuation.section.parens.end.tsugi"
+        }
+      }
+    },
+    "closure-parameters": {
+      "patterns": [
+        {
+          "match": "(?<=\\{)\\s*((?:(?:let|var)\\s+)?(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*(?:\\s*,\\s*(?:(?:let|var)\\s+)?(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)*)(?=\\s+in(?![\\p{L}\\p{M}\\p{N}_]))",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#closure-parameter-names"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "match": "(?<=\\{)\\s*(\\()\\s*((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*(?:\\s*,\\s*(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)*\\s*,?)\\s*(\\))(?=\\s*in(?![\\p{L}\\p{M}\\p{N}_]))",
+          "captures": {
+            "1": {
+              "name": "punctuation.section.parens.begin.tsugi"
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#closure-parameter-names"
+                }
+              ]
+            },
+            "3": {
+              "name": "punctuation.section.parens.end.tsugi"
+            }
+          }
+        }
+      ]
+    },
+    "closure-parameter-names": {
+      "patterns": [
+        {
+          "name": "storage.type.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:let|var)(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
+          "name": "variable.parameter.tsugi",
+          "match": "(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*"
+        },
+        {
+          "name": "punctuation.separator.comma.tsugi",
+          "match": ","
+        }
+      ]
+    },
+    "argument-label": {
+      "match": "(?:^|(?<=[(,{]))\\s*(?:(let|var)\\s+)?((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)\\s*(:)(?!:)",
+      "captures": {
+        "1": {
+          "name": "storage.type.tsugi"
+        },
+        "2": {
+          "name": "variable.parameter.tsugi"
+        },
+        "3": {
+          "name": "punctuation.separator.colon.tsugi"
+        }
+      }
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.float.hexadecimal.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])0[xX](?:[0-9a-fA-F]+(?:_+[0-9a-fA-F]+)*(?:\\.(?:[0-9a-fA-F]+(?:_+[0-9a-fA-F]+)*)?)?|\\.[0-9a-fA-F]+(?:_+[0-9a-fA-F]+)*)[pP][+-]?[0-9]+(?:_+[0-9]+)*(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(0[xX][0-9a-fA-F]+(?:_+[0-9a-fA-F]+)*)(n)(?![\\p{L}\\p{N}_])",
+          "captures": {
+            "0": {
+              "name": "constant.numeric.bigint.hexadecimal.tsugi"
+            },
+            "2": {
+              "name": "storage.type.numeric.bigint.tsugi"
+            }
+          }
+        },
+        {
+          "name": "constant.numeric.integer.hexadecimal.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])0[xX][0-9a-fA-F]+(?:_+[0-9a-fA-F]+)*(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "constant.numeric.float.decimal.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:[0-9]+(?:_+[0-9]+)*\\.[0-9]+(?:_+[0-9]+)*(?:[eE][+-]?[0-9]+(?:_+[0-9]+)*)?|[0-9]+(?:_+[0-9]+)*[eE][+-]?[0-9]+(?:_+[0-9]+)*)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])([0-9]+(?:_+[0-9]+)*)(n)(?![\\p{L}\\p{N}_])",
+          "captures": {
+            "0": {
+              "name": "constant.numeric.bigint.decimal.tsugi"
+            },
+            "2": {
+              "name": "storage.type.numeric.bigint.tsugi"
+            }
+          }
+        },
+        {
+          "name": "constant.numeric.integer.decimal.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])[0-9]+(?:_+[0-9]+)*(?![\\p{L}\\p{N}_])"
+        }
+      ]
+    },
+    "members": {
+      "patterns": [
+        {
+          "match": "(\\.)(nil)(?![\\p{L}\\p{M}\\p{N}_])",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.tsugi"
+            },
+            "2": {
+              "name": "constant.language.nil.tsugi"
+            }
+          }
+        },
+        {
+          "name": "meta.function-call.tsugi",
+          "match": "(\\.)((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?=\\()",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.tsugi"
+            },
+            "2": {
+              "name": "entity.name.function.tsugi"
+            }
+          }
+        },
+        {
+          "match": "(\\.)((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.tsugi"
+            },
+            "2": {
+              "name": "variable.other.property.tsugi"
+            }
+          }
+        },
+        {
+          "match": "(\\.)([0-9]+)",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.tsugi"
+            },
+            "2": {
+              "name": "constant.numeric.integer.decimal.tuple-index.tsugi"
+            }
+          }
+        },
+        {
+          "name": "meta.function-call.tsugi",
+          "match": "(::)((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?=\\()",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.double-colon.tsugi"
+            },
+            "2": {
+              "name": "entity.name.function.tsugi"
+            }
+          }
+        },
+        {
+          "match": "(::)((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.double-colon.tsugi"
+            },
+            "2": {
+              "name": "variable.other.property.tsugi"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(\\.)(?=[\\p{Lu}\\p{Lt}])",
+          "captures": {
+            "1": {
+              "name": "entity.name.namespace.tsugi"
+            },
+            "2": {
+              "name": "punctuation.accessor.tsugi"
+            }
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.conditional.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:if|else|match)(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
+          "name": "keyword.control.loop.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:for|while|in)(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
+          "name": "keyword.control.flow.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:return|break|continue)(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
+          "name": "keyword.control.try.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])try(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
+          "name": "keyword.control.import.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:use|import)(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
+          "name": "storage.type.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:let|var)(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
+          "name": "storage.type.$1.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(struct|union|enum|trait|typealias|extend)(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
+          "name": "storage.modifier.recursive.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])recursive(?=\\s+union(?![\\p{L}\\p{M}\\p{N}_]))"
+        },
+        {
+          "name": "keyword.other.reserved.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:fn|type)(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
+          "name": "constant.language.boolean.$1.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(true|false)(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
+          "name": "constant.language.nil.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])nil(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
+          "name": "variable.language.self.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])self(?![\\p{L}\\p{M}\\p{N}_])"
+        }
+      ]
+    },
+    "dollar": {
+      "patterns": [
+        {
+          "name": "variable.parameter.anonymous.tsugi",
+          "match": "\\$[0-9]+"
+        },
+        {
+          "name": "variable.language.function.tsugi",
+          "match": "\\$"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "entity.name.namespace.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])STD(?=::)"
+        },
+        {
+          "name": "meta.type.generic.tsugi",
+          "begin": "([\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*)(<)(?![=<])",
+          "beginCaptures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#type-name"
+                }
+              ]
+            },
+            "2": {
+              "name": "punctuation.definition.typeparameters.begin.tsugi"
+            }
+          },
+          "end": "(>)|(?=[;{}=])|$",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.typeparameters.end.tsugi"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#type-inner"
+            }
+          ]
+        },
+        {
+          "include": "#type-name"
+        }
+      ]
+    },
+    "type-name": {
+      "patterns": [
+        {
+          "name": "support.type.self.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])Self(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
+          "name": "support.type.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:Int8|Int16|Int32|Int64|UInt8|UInt16|UInt32|UInt64|I8|I16|I32|I64|U8|U16|U32|U64|Float32|Float64|F32|F64|BigInt|Byte|Bytes|Bool|Nil|Unit|String|Character|Array|Map|Option|Ref|Result|Set|Range|Iterator)(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
+          "name": "entity.name.type.tsugi",
+          "match": "[\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*"
+        }
+      ]
+    },
+    "type-inner": {
+      "patterns": [
+        {
+          "include": "#types"
+        },
+        {
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(\\.)(?=[\\p{Lu}\\p{Lt}])",
+          "captures": {
+            "1": {
+              "name": "entity.name.namespace.tsugi"
+            },
+            "2": {
+              "name": "punctuation.accessor.tsugi"
+            }
+          }
+        },
+        {
+          "name": "variable.parameter.tsugi",
+          "match": "(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*(?=\\s*:(?!:))"
+        },
+        {
+          "name": "variable.other.readwrite.tsugi",
+          "match": "(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*"
+        },
+        {
+          "name": "punctuation.accessor.double-colon.tsugi",
+          "match": "::"
+        },
+        {
+          "name": "punctuation.accessor.tsugi",
+          "match": "\\."
+        },
+        {
+          "name": "punctuation.separator.colon.tsugi",
+          "match": ":"
+        },
+        {
+          "name": "punctuation.separator.comma.tsugi",
+          "match": ","
+        },
+        {
+          "name": "keyword.operator.optional.tsugi",
+          "match": "\\?"
+        },
+        {
+          "name": "keyword.operator.reference.tsugi",
+          "match": "\\^"
+        },
+        {
+          "name": "keyword.operator.bound.tsugi",
+          "match": "\\+"
+        },
+        {
+          "name": "punctuation.section.brackets.tsugi",
+          "match": "[\\[\\]]"
+        },
+        {
+          "name": "punctuation.section.parens.tsugi",
+          "match": "[()]"
+        }
+      ]
+    },
+    "calls": {
+      "patterns": [
+        {
+          "name": "support.function.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?<!\\.)(?:say|print|warn|eprint|input|readLine|args|readFile|writeFile|exit|array|bytes|sequence|eval)(?=\\()"
+        },
+        {
+          "name": "support.function.math.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?<!\\.)(?:sin|cos|tan|asin|acos|atan2|atan|sinh|cosh|tanh|asinh|acosh|atanh|expm1|exp|log1p|log2|log10|log|pow|sqrt|cbrt|hypot|abs|sign|ceil|floor|trunc|round|min|max|random|conj|proj)(?=\\()"
+        },
+        {
+          "name": "meta.function-call.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?=\\()",
+          "captures": {
+            "1": {
+              "name": "entity.name.function.tsugi"
+            }
+          }
+        }
+      ]
+    },
+    "names": {
+      "patterns": [
+        {
+          "name": "variable.language.wildcard.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])_(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
+          "name": "variable.other.readwrite.tsugi",
+          "match": "(?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.nil-coalescing.tsugi",
+          "match": "\\?\\?"
+        },
+        {
+          "name": "keyword.operator.optional.tsugi",
+          "match": "\\?"
+        },
+        {
+          "name": "keyword.operator.reference.tsugi",
+          "match": "\\^"
+        },
+        {
+          "match": "\\.\\.(?:(?!//)[./=\\-+!*%<>&|~\u00a1-\u00a7\u00a9\u00ab\u00ac\u00ae\u00b0-\u00b1\u00b6\u00bb\u00bf\u00d7\u00f7\u2016-\u2017\u2020-\u2027\u2030-\u203e\u2041-\u2053\u2055-\u205e\u2190-\u23ff\u2500-\u2775\u2794-\u2bff\u2e00-\u2e7f\u3001-\u3003\u3008-\u3020\u3030\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\ufe00-\ufe0f\ufe20-\ufe2f])*",
+          "captures": {
+            "0": {
+              "patterns": [
+                {
+                  "name": "keyword.operator.range.tsugi",
+                  "match": "\\.\\.[.<]$"
+                },
+                {
+                  "name": "keyword.operator.custom.tsugi",
+                  "match": ".+"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "match": "(?!//)[/=\\-+!*%<>&|~\u00a1-\u00a7\u00a9\u00ab\u00ac\u00ae\u00b0-\u00b1\u00b6\u00bb\u00bf\u00d7\u00f7\u2016-\u2017\u2020-\u2027\u2030-\u203e\u2041-\u2053\u2055-\u205e\u2190-\u23ff\u2500-\u2775\u2794-\u2bff\u2e00-\u2e7f\u3001-\u3003\u3008-\u3020\u3030](?:(?!//)[/=\\-+!*%<>&|~\u00a1-\u00a7\u00a9\u00ab\u00ac\u00ae\u00b0-\u00b1\u00b6\u00bb\u00bf\u00d7\u00f7\u2016-\u2017\u2020-\u2027\u2030-\u203e\u2041-\u2053\u2055-\u205e\u2190-\u23ff\u2500-\u2775\u2794-\u2bff\u2e00-\u2e7f\u3001-\u3003\u3008-\u3020\u3030\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\ufe00-\ufe0f\ufe20-\ufe2f])*",
+          "captures": {
+            "0": {
+              "patterns": [
+                {
+                  "name": "keyword.operator.arrow.tsugi",
+                  "match": "=>$"
+                },
+                {
+                  "name": "keyword.operator.comparison.tsugi",
+                  "match": "(?:===|!==|==|!=|<=|>=|<|>)$"
+                },
+                {
+                  "name": "keyword.operator.logical.tsugi",
+                  "match": "(?:&&|\\|\\||!)$"
+                },
+                {
+                  "name": "keyword.operator.assignment.compound.tsugi",
+                  "match": "(?:\\+\\+|&?\\*\\*|&?<<|&?>>|&?[-+*/]|[%&|~])=$"
+                },
+                {
+                  "name": "keyword.operator.assignment.tsugi",
+                  "match": "=$"
+                },
+                {
+                  "name": "keyword.operator.arithmetic.wrapping.tsugi",
+                  "match": "&(?:\\*\\*|[-+*/])$"
+                },
+                {
+                  "name": "keyword.operator.arithmetic.tsugi",
+                  "match": "(?:\\*\\*|[-+*/%])$"
+                },
+                {
+                  "name": "keyword.operator.concatenation.tsugi",
+                  "match": "\\+\\+$"
+                },
+                {
+                  "name": "keyword.operator.bitwise.shift.tsugi",
+                  "match": "&?(?:<<|>>)$"
+                },
+                {
+                  "name": "keyword.operator.bitwise.tsugi",
+                  "match": "[&|~]$"
+                },
+                {
+                  "name": "keyword.operator.custom.tsugi",
+                  "match": ".+"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.accessor.double-colon.tsugi",
+          "match": "::"
+        },
+        {
+          "name": "punctuation.accessor.tsugi",
+          "match": "\\."
+        },
+        {
+          "name": "punctuation.separator.comma.tsugi",
+          "match": ","
+        },
+        {
+          "name": "punctuation.terminator.statement.tsugi",
+          "match": ";"
+        },
+        {
+          "name": "punctuation.separator.colon.tsugi",
+          "match": ":"
+        },
+        {
+          "name": "punctuation.section.braces.begin.tsugi",
+          "match": "\\{"
+        },
+        {
+          "name": "punctuation.section.braces.end.tsugi",
+          "match": "\\}"
+        },
+        {
+          "name": "punctuation.section.brackets.begin.tsugi",
+          "match": "\\["
+        },
+        {
+          "name": "punctuation.section.brackets.end.tsugi",
+          "match": "\\]"
+        },
+        {
+          "name": "punctuation.section.parens.begin.tsugi",
+          "match": "\\("
+        },
+        {
+          "name": "punctuation.section.parens.end.tsugi",
+          "match": "\\)"
+        }
+      ]
+    }
+  }
+}

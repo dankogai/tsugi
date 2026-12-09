@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<!--
+  tsugi in a page: the compiler, bootstrap/tsugi.wasm, builds the program
+  in the box, and the page runs what it built. Nothing leaves the browser.
+  It has to be served, from the top of the repository, since a page opened
+  as a file may not fetch the compiler:
+
+    python3 -m http.server 8000     # then open http://localhost:8000/host/
+
+  tsugi.js is the host, the same file that Deno and Node run.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tsugi</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --ground: #fbfaf7;
+    --panel: #ffffff;
+    --ink: #1d1b16;
+    --quiet: #6b665b;
+    --line: #d9d4c7;
+    --accent: #1f6f5c;
+    --bad: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #16171a;
+      --panel: #1e2024;
+      --ink: #e8e6e1;
+      --quiet: #9a968c;
+      --line: #34373d;
+      --accent: #5fc4a8;
+      --bad: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 1.5rem;
+    background: var(--ground);
+    color: var(--ink);
+    font: 15px/1.5 system-ui, sans-serif;
+  }
+  main { max-width: 72rem; margin: 0 auto; }
+  h1 { font-size: 1.25rem; margin: 0; }
+  header p { margin: 0.25rem 0 1.25rem; color: var(--quiet); }
+  .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 800px) { .panes { grid-template-columns: 1fr; } }
+  label { display: block; font-size: 0.8rem; color: var(--quiet); }
+  textarea, input[type="text"], pre {
+    width: 100%;
+    margin: 0.25rem 0 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--ink);
+    font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace;
+  }
+  textarea { resize: vertical; tab-size: 2; }
+  #source { height: 24rem; }
+  #input { height: 4.5rem; }
+  pre {
+    min-height: 24rem;
+    max-height: 36rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .bar { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+  .bar label { display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; color: var(--ink); }
+  button {
+    padding: 0.5rem 1.25rem;
+    border: 0;
+    border-radius: 6px;
+    background: var(--accent);
+    color: var(--ground);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button:focus-visible, textarea:focus-visible, input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  #status { color: var(--quiet); font-size: 0.9rem; }
+  #status.bad, .err { color: var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>tsugi</h1>
+    <p>The compiler builds the program here in the page, and the page runs it.</p>
+  </header>
+  <div class="panes">
+    <section>
+      <label for="source">Program</label>
+      <textarea id="source" spellcheck="false">let factorial(n:BigInt):BigInt {
+  if n < 2 { 1n } else { n * factorial(n - 1) }
+}
+
+let main() {
+  say('hello from tsugi')
+  say(2n ** 100n)
+  say(factorial(30n))
+  for line in input().lines() { say('read: ' ++ line) }
+  say(args())
+}
+</textarea>
+      <label for="input">Standard input</label>
+      <textarea id="input" spellcheck="false">one line
+another
+</textarea>
+      <label for="args">Arguments, with spaces between</label>
+      <input id="args" type="text" value="a b" spellcheck="false">
+      <div class="bar">
+        <button id="run" disabled>Run</button>
+        <label><input id="js" type="checkbox" checked> <code>--js</code>: the engine's BigInt</label>
+        <span id="status" role="status">Fetching the compiler…</span>
+      </div>
+    </section>
+    <section>
+      <label for="output">Output</label>
+      <pre id="output" tabindex="0"></pre>
+    </section>
+  </div>
+</main>
+<script type="module">
+import { buildAsync, memoryHost, runAsync } from "./tsugi.js";
+
+const $ = (id) => document.getElementById(id);
+const status = (text, bad = false) => {
+  $("status").textContent = text;
+  $("status").className = bad ? "bad" : "";
+};
+const encoder = new TextEncoder();
+
+// What a program writes, gathered and shown when it is done: `err` for
+// standard error.
+function show(chunks) {
+  const out = $("output");
+  out.textContent = "";
+  for (const { text, err } of chunks) {
+    const span = document.createElement("span");
+    span.textContent = text;
+    if (err) span.className = "err";
+    out.append(span);
+  }
+}
+
+let compiler;
+try {
+  compiler = await WebAssembly.compileStreaming(
+    fetch(new URL("../bootstrap/tsugi.wasm", import.meta.url)),
+  );
+  status("Ready.");
+  $("run").disabled = false;
+} catch (e) {
+  status("The compiler could not be fetched: " + e.message, true);
+}
+
+$("run").addEventListener("click", async () => {
+  $("run").disabled = true;
+  const chunks = [];
+  const to = (err) => {
+    const decoder = new TextDecoder();
+    return (bytes) =>
+      chunks.push({ text: decoder.decode(bytes, { stream: true }), err });
+  };
+  const files = new Map([["main.tsugi", encoder.encode($("source").value)]]);
+  try {
+    status("Building…");
+    const started = performance.now();
+    const wasm = await buildAsync(
+      compiler,
+      "main.tsugi",
+      memoryHost({ files, write: to(false), error: to(true) }),
+      $("js").checked,
+    );
+    const built = performance.now();
+    if (wasm === undefined) {
+      status("It does not compile.", true);
+    } else {
+      status("Running…");
+      const given = $("args").value.split(" ").filter((a) => a !== "");
+      const code = await runAsync(
+        wasm,
+        memoryHost({
+          files,
+          args: ["main", ...given],
+          input: encoder.encode($("input").value),
+          write: to(false),
+          error: to(true),
+        }),
+      );
+      const ms = (t) => t.toFixed(0) + " ms";
+      status(
+        "Built in " + ms(built - started) + ", " + wasm.length +
+          " bytes; ran in " + ms(performance.now() - built) +
+          ", exit status " + code + ".",
+        code !== 0,
+      );
+    }
+  } catch (e) {
+    // A trap: a division by zero, an index out of range and the like.
+    chunks.push({ text: "\n" + e, err: true });
+    status("It stopped: " + e.message, true);
+  }
+  show(chunks);
+  $("run").disabled = false;
+});
+</script>
+</body>
+</html>

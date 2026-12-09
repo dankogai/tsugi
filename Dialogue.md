@@ -1,0 +1,380 @@
+# Dialogue
+
+The past of tsugi, told as what it was: a dialogue. Dan asks and decides;
+Claude builds. Everything in this repository was made in conversations with
+Claude Code, a request at a time, and most requests became one commit. This
+file goes through them in order: what was asked, what was decided where there
+was a choice, and what came of it. Commits are named by their short hashes, and
+the dates are theirs.
+
+What the decisions came to is in [documents/design.md](documents/design.md),
+and what is still to come in [TODO.md](TODO.md).
+
+## Before the repository (around 2026-12-04)
+
+tsugi began in a chat on claude.ai, just before the first commit: three turns
+about the toolchain, and nothing yet about the language. Dan asked the
+questions. What Claude recommended there:
+
+- One backend, written by ourselves: wasm with WASI. Native code comes from
+  running the wasm through an ahead-of-time runtime. If speed or a foreign
+  library ever demands a second backend, it emits C or goes through LLVM or
+  Cranelift; nobody writes arm64 and amd64 by hand.
+- A bootstrap compiler, stage0, in TypeScript: it emits WAT as text, optimizes
+  nothing, covers only what the compiler itself needs, and is written so that
+  it translates into tsugi nearly line for line.
+- Self-hosting early, and after it a self-compiled `.wasm` kept in the
+  repository to bootstrap from, as Zig does.
+
+## The first day: stage0 (2026-12-05)
+
+Dan made the directory and said that it takes the chat over. Claude asked what
+kind of language tsugi was to be, and the answer was two words: "Static, GC'd".
+Three more choices followed, each picked by Dan from options Claude set out:
+unions with pattern matching, generics and local inference; curly braces, with
+blocks as expressions; and no C FFI, only what the host imports. From these it
+followed that memory is WasmGC's and that wasm stays the only backend.
+
+Claude sketched a first syntax and Dan said to scaffold it. c247092 is the
+result: a lexer, a parser, a checker and a WAT emitter in TypeScript on Deno,
+for integers, booleans, strings, functions, `let`, `if`, `match` and unions
+without type parameters.
+
+The rest of the day went a request at a time, Dan naming the next piece and
+Claude building it: generics (a2b65d4), first-class functions and closures
+(a6b26d8), loops, mutation and early return (385e2e9), records and modules
+(29af5c1). Four requests came with conditions or a question:
+
+- **Text** (db3cd39). Dan asked for string operations and arrays on one
+  condition: "As of now string is just a collection of bytes and its type name
+  is Bytes, not String." Claude made `String` a reserved name, kept for the
+  Unicode type to come.
+- **Floats** (97355ce, 50dfeaa). Dan asked for hex float literals and `%a` text
+  from the start, then corrected what came back: a float prints as `%.17g`,
+  lossless yet decimal; its hex text always shows the sign; `F64(text)` reads
+  what C's `strtod` reads; numbers state their size, `Int64` and `Float64`,
+  with `I64` and `F64` for short; and a type's name begins with a capital.
+- **Documents** (e0ddbf2). Dan asked for a `documents/` folder. The tour, the
+  reference and the design notes date from here.
+- **Traits** (9b79b65). Dan asked which word is better, `trait` or `protocol`.
+  Claude chose `trait`: tsugi picks the function at compile time and boxes
+  nothing, while `protocol` suggests values whose type is the protocol,
+  dispatched at run time.
+
+## What a compiler needs (2026-12-06)
+
+The aim was a language just large enough to write its own compiler in. The
+standard traits went behind `==`, `<` and `print` (9fa40d5); programs learned
+to read input, with `Option` for what may be missing (118cfe2), and to write
+files, write to standard error and exit with a status (4cb8782). For the last
+Dan asked whether a WASI runtime can be assumed to have such things, and to
+park them if not. It has them, and nothing was parked.
+
+Claude proposed a map type next. Dan agreed, and set the order of work:
+finishing stage0 comes first, because without it there cannot even be a
+`String`. Growable arrays and `Map` are 38aa91d. From here Dan asked one
+question again and again, what is left before stage0 can compile itself, and
+each answer was a shorter list: top-level `let` and `var` (971790f), text
+functions and output without a newline (28d56b8), and an assembler, which could
+wait until the end.
+
+## The style turn (2026-12-06)
+
+With the language minimally sufficient, Dan stopped to look at it and found it
+too procedural: `split(s, sep)` ought to be `s.split(sep)`. It could be done
+later; should it be done now? Claude said now, since the compiler in tsugi
+would become the model of how tsugi is written, and proposed `x.f(a)` as sugar
+for `f(x, a)`. Dan wanted more than sugar. Dan's rules from that hour:
+
+- No `impl`. `extend X { }` adds to a type and `extend X:Trait { }` implements
+  a trait, as capable as Swift's `extension`.
+- A trait is named for what a type becomes: `Equatable`, `Comparable`,
+  `Printable`, not `Eq`, `Ord` and `Show`.
+- Functions belong to their types, and the top level stays tidy.
+- `T::name` is of the type; `.x` is `self.x`; `Self` is the type.
+
+802b0d3 did all of it. Then, a commit each: names in camel case (e7791b8); the
+short types `T?`, `[T]` and `[K:V]` (bf50f13); a name is the function and
+parentheses the call, as in JavaScript, except that a function taken from a
+value keeps the value (0eba400); a statement ends with its line, a list may end
+with a comma, and `count` is a property (627b213).
+
+The words for types were settled in three turns. One word, `type`, declared
+sums and products alike, and Dan asked for a suggestion. Claude proposed
+`struct` and `enum`. Dan took `struct` and refused `enum`: such a type
+enumerates nothing. Claude offered `union`, `variant`, `choice` and `oneof`,
+and preferred the first; so did Dan, who kept `enum` for the case that does
+enumerate, a list of names (1994578).
+
+After `for` loops, ranges and loop names (87da3b7), Dan turned the question
+round and asked what Claude wanted before the port. Claude named four things:
+default values for fields, `if let` with `??`, named fields in a union's
+choices, and `+=`. The answer was to add all four (63bb796). Dan also asked
+whether `Result` should come now. Claude said it could wait, since a compiler
+that stops at its first error does not need one, and it waited.
+
+## The compiler in tsugi (2026-12-06)
+
+The port went file by file, Dan starting each: the lexer (d894094), the parser
+(f7dd02c), the checker (5d639ec) and the emitter (55511d7). Each is a
+translation of stage0's file, and a test holds the two compilers to the same
+answer on every tsugi source in the repository: tokens, trees, errors, and WAT
+to the byte.
+
+What remained was to stop borrowing an assembler written in JavaScript. Bitwise
+operators and shifts came first, because an assembler needs them (4c6ec3b);
+then the assembler itself (a7ce77a). With it the compiler makes the same wasm
+module as stage0, byte for byte, and builds itself into the module it was run
+from. It then took the standard library's source inside itself (8796b4f) and
+moved under wasmtime (8caea18): `bootstrap/tsugi.wasm` is a built compiler kept
+in the repository, as the founding chat had recommended and Dan now confirmed,
+and `bootstrap/test.sh` has it build the compiler, and the result build itself,
+until nothing changes.
+
+Claude then proposed the step the plan had ended on, removing stage0. Dan said
+not yet, and when it was offered again, said why: "I may change core grammar
+and we may still need it later." So stage0 stays. A change to the language goes
+into both compilers, and the comparisons between them stay.
+
+## Swift's surface, tsugi's rules (2026-12-06)
+
+The same day, with both compilers working, Dan shaped the surface. Swift was
+the model, but not the rule:
+
+- **Errors.** `Result<T, E>` and `try expr`, chosen by Dan from the ways Claude
+  listed to pass a failure up (ba3998e); `readFile` and `writeFile` return one
+  (28823ed).
+- **Output.** `print` writes no newline and `say` does, as in Perl; `warn`
+  writes to standard error (40621b2).
+- **Aliases.** `typealias Name = Type`, not `type Name = Type`, because
+  `Type.name` is to give the name of the type itself (dd38837).
+- **Making values.** Claude asked whether to allow `Pair<I64, I64>::new()`. Dan
+  declined: "We DO NOT USE `new`." A type's name is its constructor. Labels are
+  optional, and with labels the values may come in any order (0748bc5). A last
+  field or parameter may be variadic (e17781c, a44a12f).
+- **Tuples**, a type of their own, with patterns (ddb937f, b6ae70f).
+- **Floats.** A float made of its sign, exponent and significand, and read as
+  them; the constants of JavaScript's `Math`; `===`, tsugi's `Object.is`; and
+  `Float32` (7e97325 to e552274).
+- **Properties.** `let .name` computes a value and `var .name` has `get` and
+  `set`, as in Swift (6649fc4, d3fb240). `nil` and its type `Nil` (a26d259).
+- **Members with a dot.** A union's choices are lower case and written
+  `.some(T)`, and a struct's fields are declared the same way (20f8822).
+- **Functions.** A function is a value like any other, Dan said, so `fn` went.
+  A function is declared by `let f(x:T):R { }`, a closure is written in braces
+  with `$0` for a parameter it does not name, and a type is given members
+  without `extend`, by `let T.name`. The tight `x:T` is the style from here on
+  (ebc24fa).
+- **Programs.** The statements at the top of a file run, and no `main` is
+  needed (bdf0c2a). A closure that is the last argument follows the call
+  (aecbba8).
+- **Sequences.** A `Sequence<Element>` trait, and extensions of a trait that
+  give every sequence `map`, `filter` and `reduce`, as Swift's protocol
+  extensions do. Dan asked that `Set` conform; there was no `Set`, so it was
+  written too (cefd5d2). `for` loops over any sequence (7971eaa).
+- **Operators and numbers.** `|`, `&` and `~` work on sets. The exclusive or
+  became binary `~`, which freed `^` for later use. Integers of every size,
+  `Byte`, and traits for numbers. Single quotes are for `Bytes`; double quotes
+  were set aside for `String` (1ed4164).
+
+Dan also asked along the way for a document for each standard type (e369985),
+for `Toplevel.md`, and for the first examples: a quine, the lambda calculus,
+the SKI combinators and Brainf*ck (106644a, cc5d533).
+
+## Sequences, String and Range (2026-12-07)
+
+Dan asked for lazy `map` and `filter`, and whether `.lazy` as in Swift or some
+other way. Claude set out three ways and recommended Swift's, because laziness
+then shows at the call; Dan agreed (c6f932c). When Claude then suggested
+`dropFirst`, Dan gave a rule that outlasted the request: names on a sequence
+follow JavaScript, which took some from Perl. It is `shift` (fe6d278), and
+Swift's name stays only where Dan asked for it by that name. Default values for
+parameters (9924653) and arguments by name in any order (e143e33) followed.
+
+Then `String`, which the first day had put off. Dan's terms: its elements are
+graphemes, as in Swift, not code points; it has views of its code points and
+its bytes; `"..."` is the literal, `"""` the one of many lines, and backticks a
+template with `${expr}`, as in JavaScript. And stage0 does not have to support
+it: "It is an ascii world." So the type lives in the shared core, written
+without String literals, and only the compiler in tsugi reads the literals
+(fa5e341). Claude asked what one element is called; Dan chose `Character`.
+
+Before indexing a String, Dan had ranges put right: `a..<b` and `a...b` are
+values of a type of their own, sequences, and slices when used as an index
+(f19223c). Then `s[n]` and slices of a String (643b4a0), one-sided ranges
+(0fe8a65), `stride(by:)` (2b5c211), ranges as patterns in `match` (720867a),
+and `_` between digits (ae60afb).
+
+## RegExp (2026-12-07)
+
+Dan's request was large and exact: as capable as PCRE, with an engine of
+tsugi's own, since JavaScript's RegExp is weaker; over both `Bytes` and
+`String`, with Unicode the default mode and `/b` for bytes; `.` matching a
+grapheme, like `\X`; and literals checked when the program is compiled. Claude
+asked three things first. Dan chose to move the Unicode tables to 18.0, to land
+the work in two steps, and to have both compilers read the literals, so stage0
+got a validator of its own in TypeScript.
+
+Two steps became seven. Step 1 is a backtracking engine with the usual groups,
+back references and lookaround (8e2f644). Then came `\p{...}`, full case
+folding, calls and conditions (9ffed94); verbs and branch reset (dd4d85e);
+callouts and more properties (b786840). Step 5 brought the syntax to that of
+PCRE2 10.43 (2a309a3). Dan asked there how many more steps to expect, and
+Claude said two: what PCRE2 added up to 10.49 (5b3a51f), and the remaining
+Unicode properties with `replaceWith` (0f4746b).
+
+Two days later Dan asked whether RegExp could be split out of core and loaded
+only when used, like `World`, and how much smaller the compiler would get.
+Claude measured and answered: hardly at all, because the compiler calls RegExp
+itself to check literals, and the source would be carried in either place. Dan
+left it as it was, and declined to strip comments from the embedded source as
+well: tsugi is still young, Dan said, and may still need them.
+
+## Modules, Math and Unicode data (2026-12-08)
+
+`import` became `use`, as in Rust and Perl, with the old word kept for a while.
+The functions of JavaScript's `Math` became functions of `F64` and `F32` and
+generic functions at the top, ported from fdlibm. Dan also wanted a way to
+reach a built-in after a program takes its name, and asked what to call it.
+From Claude's list Dan picked `std` (65520e0), and a commit later made it `STD`,
+a namespace and nothing more: `STD::log(STD::exp(1.0))`. With that came
+`random()`, from WASI as Claude had suggested, `normalize(form:)` and a code
+point's Unicode data (6d0cc78); then the full case mappings (7f4639f), and
+title case, trimming and padding (8cf4c60).
+
+## eval and World (2026-12-08)
+
+Dan asked for `eval()` with a design: code is evaluated in a `World`, the
+result is a `Result`, and the top-level `eval` is that of a World called
+`global`. The example was `42 + .195`. Claude pointed out that this is
+JavaScript, not tsugi, and asked which language `eval` reads: tsugi. The other
+answers set the build. A wasm program cannot load new wasm under WASI, so
+`eval` is an interpreter over the compiler's own front end; a value comes back
+as a `Value` union; errors come back by way of wasm exceptions; and only a
+program that names `World`, `eval` or `global` carries any of it (d4f9a74).
+
+The rest of the stretch was Dan asking for one more thing each time: deeper
+recursion, by a stackless interpreter (bd6fda1); modules, and `eval` within
+`eval` (08497d3); the place of a trap (42756b5); an `exit` that ends only the
+eval (28772c3); and speed, four times over (0018ac5, 597b1c2, d33a94c,
+fcf112e). The first of those took the first eval in a World from about 0.7 s to
+0.1 s.
+
+## let, var, values and references (2026-12-08)
+
+It began with names. Dan wanted `reversed()` and `sorted(by:)` to make a new
+value, and `reverse()` and `sort(by:)` to change the one they are called on, or
+be an error if that one is a `let`. No such error existed: a `let` array could
+be pushed to. Claude asked how far the rule should go. Every function that
+changes its value refuses a `let`, Dan said, and a function that changes `self`
+is declared `var .name()`. Closures were to capture a `var` by reference
+(2037424), and the rule itself went in last, as a commit of its own, with core,
+the compiler, the tests and the examples declaring `var` whatever they change
+(c5d4224).
+
+Dan's next message went to the bottom of it. Collections are values, as in
+Swift, copied on write. Where sharing is wanted, as in a linked list, there is
+a reference, and `^`, freed two days before, is its mark. A union that holds
+itself is declared `recursive union`. Claude asked whether structs are values
+too (yes), what a `var` parameter means now (the caller's variable, marked
+`var` at the call), and how a reference is made. Dan was firm that it is
+postfix, `value^`, with no prefix `*`: "with this respect, Pascal was right."
+
+Five commits carried it: `recursive union` (c18e516), references (fc70564),
+`var` parameters (bd7e068), `Bytes`, and values copied on write (ee537ee).
+`Bytes` needed a decision, since a bare wasm array has no room for the flag
+that copy on write keeps. Claude offered an immutable `Bytes` or a wrapped one;
+Dan chose immutable (4a30741). The compiler, written in tsugi, had relied on
+shared structs, and now keeps what its passes fill in through references. One
+cost showed at once and was fixed: map inserts in evaluated code had become
+slow, 39 s for 32,000, and went back to 0.8 s (76c4108).
+
+## Encodings and text (2026-12-08 to 2026-12-09)
+
+Smaller requests, each modelled on the one before: base64 (09581f9), hex
+(dbbaeee) and percent-encoding (b5100ca, 803b948) for `Bytes`; `escape`,
+`unescape` and the URI component functions for `String` (ee113e4). Then a
+change that reached everywhere: `text()` returns a `String`, not `Bytes`, and
+numbers take `radix:`, `sign:` and `prefix:`, with `hex`, `oct` and `bin` for
+short (62dd453, c3d9019). Claude asked what the text of `Bytes` that are not
+UTF-8 should be. Dan's answer was stricter than the question: only ASCII
+prints, and anything else traps; escape it first.
+
+## Complex numbers and operators (2026-12-09)
+
+Dan asked for `Complex<F>` with what C11 has, and `GaussianInt<I>`, written
+with `.i`: `1.0 + 2.0.i`. The types asked more of the language than it had, and
+Dan chose each addition from Claude's questions: `+` on a type is its `plus`
+function, a number beside such a type is made one of it, and a trait may refine
+other traits, so that `sin` at the top takes a float or a complex number
+(8772b2b). One limit was Dan's own: `z == 1.0` stays an error, because both
+sides of `==` are of one type (6560d97).
+
+That opened operators as a whole. Dan set the plan, mostly Swift's: integer
+arithmetic traps on overflow, and `&+`, `&-`, `&*` and `&/` wrap (e5763f8);
+operators and names are lexed as Swift lexes them, Unicode included, and the
+spaces around an operator say whether it is infix, prefix or postfix (92be118);
+a program declares operators and precedence groups of its own, and gives them
+functions as `let T::(infix ±)(lhs:Self, rhs:Self)` (aa6dca9). Traits may ask
+for operators (db8d575) and their extensions give them, which is how every
+integer got `**` (5ffa236).
+
+Dan then asked why there was no `**=`. Claude answered that it had treated `**`
+as a declared operator, which gets no assignment form, and that this was a
+mistake, since `**` is now part of the language. Dan first asked whether `<<=`
+and `>>=` existed; they did, and `**=` joined them (9d9bff0). `pow` with a
+modulus, as in Python, and `quotRem`, as C's `div`, closed the day (675693a).
+
+## BigInt and the JavaScript engine (2026-12-10)
+
+Dan asked for `BigInt` in every program, written `42n` as in JavaScript, and
+wanted to borrow the engines' own, which is fast. Dan did not want it built yet,
+only to be shown what it takes. Claude listed that, and named the decision that
+shapes the rest: a program that imports its BigInt from a JavaScript host has
+nothing to import under wasmtime, so it either fails there or falls back on a
+BigInt written in tsugi. Dan: "Fall back in tsugi".
+
+That turned the order round. Phase 1 is a whole `BigInt` in tsugi, a sign and
+limbs of 32 bits, with a `benchmark/` folder that Dan asked for to time it
+against the engine's (ad78683). Phase 2 is `--js`: a program built with it has
+the engine's BigInt, runs in a JavaScript engine and not under WASI alone, and
+on large numbers is 4 to 20 times faster than with tsugi's own (6e5f184). Every
+BigInt test runs on both and must print the same.
+
+Two more turns took out what stood between the program and the engine. The
+BigInt of a `--js` build became the engine's value itself, with no struct of
+tsugi's around it (b843655). Then Claude proposed cutting the calls to the host
+that small numbers pay for, and Dan agreed: small numbers went from 2.9 times
+the engine's own time to 1.8 (0713308).
+
+## Hosts, `run`, an editor and this file (2026-12-10)
+
+Dan asked for four things in one message: a host for Node and for a browser;
+a `run` command for `bin/tsugi`, which might build a module and then run it,
+"Or can we run the in-memory wasm?"; an extension for VS Code that colors
+tsugi; and `Dialogue.md` and `TODO.md` at the top of the repository, for the
+past and the future of the development, with a shorter README.
+
+The host had been one TypeScript file inside stage0, for Deno. It became a
+folder of its own, `host/`, in plain JavaScript: `tsugi.js` asks nothing of
+where it runs, `deno.js` and `node.js` add the files and streams of a shell,
+and `index.html` is a page with a box for a program. Node was not at hand, so
+`node.js` was run by Bun and by Deno, and the file says so.
+
+The answer to the question was yes and no. A JavaScript engine takes a module
+from memory, and the compiler is a module itself: there the host has it build
+the program, keeps what it wrote and runs that, with no file between. This is
+`bin/tsugi run --js`, and what the page does. wasmtime's command takes a
+module from a file, so `bin/tsugi run` without `--js` writes one where
+temporary files go and removes it when the program ends.
+
+The extension is a TextMate grammar, written by a script that names the
+pieces its patterns share. A second Claude wrote it from the two lexers and
+checked it against stage0's on every tsugi file in the repository. On the
+way it found that both lexers read the `/` of `r^ / 2` as the start of a
+regular expression; that went to `TODO.md`.
+
+A third Claude drafted this file up to here, from the commits and from what
+was said in the sessions, and the roadmap in `documents/` became `TODO.md`.
+The README kept what a newcomer needs, and its long list of what the language
+has moved to `documents/features.md`.

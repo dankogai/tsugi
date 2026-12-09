@@ -42,7 +42,6 @@ source files
 | `unicode.ts` | the Unicode tables of `core.tsugi`, from the UCD's files      |
 | `bigint.tsugi`, `bigint_js.tsugi` | more of `core`: what a `BigInt` is made of, by tsugi or by a JavaScript engine |
 | `compile.ts` | module loading and the pipeline                               |
-| `host.ts`    | a minimal WASI host, and the engine's `BigInt` for `--js`     |
 | `main.ts`    | the command line                                              |
 | `test.ts`    | the golden-test runner                                        |
 
@@ -598,7 +597,7 @@ opened, descriptors 3 and up, with `fd_prestat_get` and
 the longest if several do. `.` and `./` at the front of a name count for
 nothing, so `.` is the directory of every path that does not begin with
 `/`. The rest of the path goes to `path_open` with that descriptor. The
-host in `host.ts` has two directories, `.` and `/`, and hands
+host in [`host/`](../host/README.md) has two directories, `.` and `/`, and hands
 `readFile` and `writeFile` the path as the program wrote it.
 
 When the host refuses, its number for why comes up with the refusal: `open`
@@ -632,10 +631,13 @@ in WebAssembly text. It is also the first tsugi code the compiler depends on.
   one long integer, scaled by powers of five and two into an integer times a
   power of two, whose leading 55 bits are then rounded once.
 
-`host.ts` is the smallest WASI host that can run a program
-under Deno: standard input, output and error, the command line, reading and
-writing whole files, each supplied by the caller as a function, random
-bytes, and the exit status, which `run` returns.
+`host/tsugi.js`, outside stage0, is the smallest WASI host that can run a
+program in a JavaScript engine: standard input, output and error, the
+command line, reading and writing whole files, each supplied by the caller
+as a function, random bytes, and the exit status, which `run` returns. It
+is plain JavaScript, so that Deno, Node, Bun and a browser all take it;
+`deno.js` and `node.js` beside it have the files and streams of the shell,
+and [its README](../host/README.md) the rest.
 
 ### BigInt by a JavaScript engine
 
@@ -670,7 +672,7 @@ tsugi, build a program whose [`BigInt`](BigInt.md) is the engine's.
   zero: `div` and `rem` of the host give null for that, and `$%rt.jsDiv`
   and `$%rt.jsRem` then divide an `Int64` by zero, which is the trap
   that tsugi's own `BigInt` ends in.
-- The host's side is `jsBigInt` in `host.ts`: a function of JavaScript
+- The host's side is `jsBigInt` in `host/tsugi.js`: a function of JavaScript
   for each import. An `i64` is a `BigInt` there already. `hash` gives
   what `bigint.tsugi` makes of the same number, so that a `Map` keeps
   its order.
@@ -679,8 +681,10 @@ tsugi, build a program whose [`BigInt`](BigInt.md) is the engine's.
   stage0's assembler does; and as that one does, it writes each local of
   that type alone, though the type is one byte as a number's is.
 
-`host.ts` run by itself runs a module, `host.ts FILE.wasm [ARG...]`, with
-the files and streams of the shell; `bin/tsugi-js` is that.
+`host/deno.js` and `host/node.js` run by themselves run a module,
+`deno.js FILE.wasm [ARG...]`, with the files and streams of the shell, or
+build a program in memory and run it, `deno.js --js FILE.tsugi [ARG...]`;
+`bin/tsugi-js` is that, with the engine it finds.
 
 ### Unicode tables
 
@@ -733,7 +737,7 @@ with `--js`, and must print the same both times. `bootstrap/test.sh` does
 the second where it finds Deno.
 
 These tests run programs inside Deno's own WebAssembly engine, with the
-small WASI host in `host.ts`. `bootstrap/test.sh` puts the same golden
+small WASI host in `host/tsugi.js`. `bootstrap/test.sh` puts the same golden
 tests through the compiler in tsugi under wasmtime, a standalone WASI
 runtime: there a program's files are real ones, in a copy of `tests/` that
 is thrown away afterwards.

@@ -1,0 +1,80 @@
+# host
+
+What runs a tsugi program in a JavaScript engine. A program is a wasm
+module that asks its host for WASI, and one built with `--js` asks for the
+engine's [`BigInt`](../documents/BigInt.md) too. These files are that host.
+
+| File                     | Is                                             |
+| ------------------------ | ---------------------------------------------- |
+| [tsugi.js](tsugi.js)     | the host itself, for any engine                |
+| [deno.js](deno.js)       | the shell's files and streams on Deno          |
+| [node.js](node.js)       | the same on Node, and on Bun                   |
+| [index.html](index.html) | a page that builds a program and runs it       |
+
+`tsugi.js` is plain JavaScript that asks nothing of where it runs;
+`deno.js` and `node.js` are command lines too.
+
+## From the shell
+
+[`bin/tsugi-js`](../bin/tsugi-js) runs `deno.js` or `node.js` with
+whichever of Deno, Node and Bun it finds first, or the one that `TSUGI_JS`
+names.
+
+```sh
+bin/tsugi build --js program.tsugi   # write program.wasm
+bin/tsugi-js program.wasm one two    # run it
+
+bin/tsugi-js --js program.tsugi one two   # or build it in memory and run it
+bin/tsugi run --js program.tsugi one two  # which this is too
+```
+
+Given a `.tsugi` file, the host runs the compiler, `bootstrap/tsugi.wasm`
+or the module that `TSUGI_WASM` names, keeps the module it makes in memory,
+and runs that: nothing is written. `--js` builds it for the engine's
+`BigInt`; without it the program has tsugi's own, and runs all the same.
+
+The engine has to know the garbage collector of WebAssembly, and for a
+program that uses `eval`, its exceptions as `try_table` has them. It is
+tested on Deno 2.9 and on Bun 1.4, which is how `node.js` has been run:
+on Node itself it has not been tried yet.
+
+## In a page
+
+`index.html` has a box for a program, one for its standard input and one
+for its arguments. It fetches the compiler, builds the program with it in
+the page and runs what it built: nothing leaves the browser. A page opened
+as a file may not fetch, so serve the repository and open `/host/`:
+
+```sh
+python3 -m http.server 8000   # then http://localhost:8000/host/
+```
+
+A program there has no files but the ones it writes itself, and it runs
+to its end before the page shows what it printed.
+
+## In a program of your own
+
+```js
+import { build, memoryHost, run } from "./tsugi.js";
+
+const files = new Map([["main.tsugi", new TextEncoder().encode(source)]]);
+const wasm = build(compiler, "main.tsugi", memoryHost({ files }), true);
+const status = run(wasm, memoryHost({
+  args: ["main", "one"],
+  write: (bytes) => out.push(bytes),
+}));
+```
+
+- `run(wasm, host)` runs a module and gives its exit status.
+  `runAsync` is the same for a page, where a module of any size has to be
+  compiled off the main thread; it takes a `WebAssembly.Module` too.
+- `build(compiler, file, host, js)` gives the module the compiler makes
+  of a source file, or undefined if it does not compile, with the reason
+  sent to `host.error`. `buildAsync` is the same for a page.
+- A `Host` is what a program sees of the world: `write` and `error` take
+  what it prints, `args` is its command line, `stdin` fills a buffer,
+  and `readFile` and `writeFile` are its files. `memoryHost` makes one
+  that is all in memory; `shellHost` of `deno.js` and of `node.js` is the
+  shell's.
+- A trap, such as a division by zero, is thrown as a
+  `WebAssembly.RuntimeError`.

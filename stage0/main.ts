@@ -7,7 +7,7 @@
 // With `--js` after the command the program is built for a JavaScript
 // engine, whose BigInt is then the program's: `tsugi0 build --js FILE.tsugi`.
 // What is built so runs only where the host has that, as `tsugi0 run` and
-// host.ts do, and not under a WASI runtime alone.
+// ../host do, and not under a WASI runtime alone.
 
 import { CompileError } from "./ast.ts";
 import {
@@ -17,7 +17,7 @@ import {
   prettyWat,
   run,
 } from "./compile.ts";
-import { shellHost } from "./host.ts";
+import { shellHost } from "../host/deno.js";
 
 const USAGE =
   "usage: tsugi0 run [--js] FILE.tsugi [ARG...] | wat [--js] FILE.tsugi | build [--js] FILE.tsugi [OUT.wasm]";

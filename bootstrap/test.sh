@@ -8,9 +8,10 @@
 #      stage0/test.ts describes, the examples, and the tests of `String`
 #      literals in compiler/tests/string;
 #   4. a program reads files by paths that begin with `..` and with `/`;
-#   5. where there is Deno, the tests of BigInt are built with `--js` and
-#      run by stage0/host.ts, a JavaScript engine's BigInt in place of
-#      tsugi's own, and must print the same.
+#   5. `bin/tsugi run` builds a program and runs it;
+#   6. where there is Deno, Node or Bun, the tests of BigInt are built with
+#      `--js` and run by bin/tsugi-js, a JavaScript engine's BigInt in
+#      place of tsugi's own, and must print the same.
 #
 # Run it from anywhere: sh bootstrap/test.sh
 set -eu
@@ -113,21 +114,42 @@ if [ "$got" != "$want" ]; then
 fi
 echo "ok   paths out of the directory"
 
+# `bin/tsugi run` builds a program and runs it at once, with the compiler
+# just built.
+cd "$work/tests"
+set --
+while IFS= read -r arg; do set -- "$@" "$arg"; done <input.args
+TSUGI_WASM="$work/build/3.wasm" "$root/bin/tsugi" run input.tsugi "$@" \
+  <input.in >"$work/out"
+if ! cmp -s "$work/out" input.out; then
+  echo "FAIL tsugi run" >&2
+  exit 1
+fi
+echo "ok   tsugi run"
+
 # A program built with `--js` has the BigInt of a JavaScript engine, and
-# prints what it does with tsugi's own. It needs such an engine to run.
-if command -v deno >/dev/null 2>&1; then
-  cd "$work/tests"
+# prints what it does with tsugi's own. It needs such an engine to run:
+# each that is here is tried, by way of bin/tsugi-js, with the module that
+# `tsugi build --js` wrote and with the program built in memory.
+ran=0
+for engine in deno node bun; do
+  command -v "$engine" >/dev/null 2>&1 || continue
+  ran=$((ran + 1))
   for source in bigint*.tsugi; do
     base=${source%.tsugi}
     tsugi build --js "$source" "$base.js.wasm"
-    deno run --allow-read "$root/stage0/host.ts" "$base.js.wasm" \
-      >"$work/out" 2>"$work/err" || true
-    if ! cmp -s "$work/out" "$base.out" || [ -s "$work/err" ]; then
-      echo "FAIL $source: built with --js, it prints something else" >&2
-      exit 1
-    fi
+    for program in "$base.js.wasm" "--js $source"; do
+      # shellcheck disable=SC2086
+      TSUGI_JS=$engine TSUGI_WASM="$work/build/3.wasm" \
+        "$root/bin/tsugi-js" $program >"$work/out" 2>"$work/err" || true
+      if ! cmp -s "$work/out" "$base.out" || [ -s "$work/err" ]; then
+        echo "FAIL $source: built with --js, $engine prints something else" >&2
+        exit 1
+      fi
+    done
   done
-  echo "ok   BigInt by a JavaScript engine"
-else
-  echo "skip BigInt by a JavaScript engine: there is no deno"
+  echo "ok   BigInt by a JavaScript engine: $engine"
+done
+if [ "$ran" -eq 0 ]; then
+  echo "skip BigInt by a JavaScript engine: no deno, node or bun"
 fi

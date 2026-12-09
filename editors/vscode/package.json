@@ -1,0 +1,40 @@
+{
+  "name": "tsugi",
+  "displayName": "tsugi",
+  "description": "Syntax coloring for the tsugi programming language",
+  "version": "0.1.0",
+  "publisher": "tsugi",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dankogai/tsugi",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.60.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "tsugi",
+        "aliases": [
+          "tsugi",
+          "Tsugi"
+        ],
+        "extensions": [
+          ".tsugi"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "tsugi",
+        "scopeName": "source.tsugi",
+        "path": "./syntaxes/tsugi.tmLanguage.json"
+      }
+    ]
+  }
+}

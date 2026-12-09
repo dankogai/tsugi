@@ -1,10 +1,36 @@
 #!/bin/sh
-# Runs a tsugi program in a JavaScript engine, Deno's: what one built with
-# `--js` needs, since its BigInt is the engine's, and any other runs too.
+# Runs a tsugi program in a JavaScript engine: what one built with `--js`
+# needs, since its BigInt is the engine's, and any other runs too.
 #
 #   bin/tsugi build --js FILE.tsugi [OUT.wasm]
 #   bin/tsugi-js FILE.wasm [ARG...]
 #
-# The program may read and write any file.
+# Or, with nothing written, the program is built in memory and run:
+#
+#   bin/tsugi-js [--js] FILE.tsugi [ARG...]
+#
+# The engine is Deno, or Node, or Bun, whichever is found first, or the one
+# that TSUGI_JS names. The program may read and write any file.
 here=$(dirname "$0")
-exec deno run --allow-read --allow-write "$here/../stage0/host.ts" "$@"
+engine=${TSUGI_JS:-}
+if [ -z "$engine" ]; then
+  for found in deno node bun; do
+    if command -v "$found" >/dev/null 2>&1; then
+      engine=$found
+      break
+    fi
+  done
+fi
+case "$engine" in
+deno)
+  exec deno run --allow-read --allow-write --allow-env=TSUGI_WASM \
+    "$here/../host/deno.js" "$@"
+  ;;
+node | bun)
+  exec "$engine" "$here/../host/node.js" "$@"
+  ;;
+*)
+  echo "tsugi-js: no JavaScript engine: it takes deno, node or bun" >&2
+  exit 127
+  ;;
+esac

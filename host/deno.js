@@ -1,0 +1,81 @@
+// The host of a tsugi program on Deno: the world as the shell has it, and
+// run by itself, tsugi.js's command line.
+//
+//   deno run --allow-read --allow-write --allow-env=TSUGI_WASM \
+//     deno.js FILE.wasm [ARG...]
+//   ... deno.js [--js] FILE.tsugi [ARG...]
+//
+// The second builds the program in memory, with the compiler kept in
+// ../bootstrap/tsugi.wasm or the one that TSUGI_WASM names, and runs it.
+// ../bin/tsugi-js is this.
+
+// @ts-check
+
+import { command } from "./tsugi.js";
+
+/**
+ * WASI's number for what Deno threw on reading or writing a file.
+ * @param {unknown} e
+ */
+export function errno(e) {
+  if (e instanceof Deno.errors.NotFound) return 44;
+  if (e instanceof Deno.errors.PermissionDenied) return 2;
+  if (e instanceof Deno.errors.NotCapable) return 76;
+  if (e instanceof Deno.errors.IsADirectory) return 31;
+  if (e instanceof Deno.errors.NotADirectory) return 54;
+  const code = /** @type {{ code?: string }} */ (e).code;
+  if (code === "ENOSPC") return 51;
+  if (code === "EROFS") return 69;
+  return 29;
+}
+
+/**
+ * The world as the shell has it, for a program with the command line
+ * `args`: the standard streams, and files by the paths the program gives.
+ * @param {string[]} args
+ * @returns {import("./tsugi.js").Host}
+ */
+export function shellHost(args) {
+  return {
+    write: (bytes) => {
+      try {
+        Deno.stdout.writeSync(bytes);
+      } catch (e) {
+        // Nobody reads any more: the program is done, as a signal would
+        // have it.
+        if (e instanceof Deno.errors.BrokenPipe) Deno.exit(141);
+        throw e;
+      }
+    },
+    error: (bytes) => Deno.stderr.writeSync(bytes),
+    writeFile: (path, data) => {
+      try {
+        Deno.writeFileSync(path, data);
+        return 0;
+      } catch (e) {
+        return errno(e);
+      }
+    },
+    args,
+    stdin: (into) => Deno.stdin.readSync(into) ?? 0,
+    // Paths mean what they mean to the shell: relative to where it is.
+    readFile: (path) => {
+      try {
+        return Deno.readFileSync(path);
+      } catch (e) {
+        return errno(e);
+      }
+    },
+  };
+}
+
+if (import.meta.main) {
+  const compiler = Deno.env.get("TSUGI_WASM") ??
+    new URL("../bootstrap/tsugi.wasm", import.meta.url).pathname;
+  Deno.exit(command(Deno.args, {
+    host: shellHost,
+    read: (path) => Deno.readFileSync(path),
+    compiler,
+    warn: (text) => console.error(text),
+  }));
+}

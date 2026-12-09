@@ -6,7 +6,8 @@
 | [reference.md](reference.md) | every construct, rule and built-in, stated precisely     |
 | [design.md](design.md)       | the decisions behind the language and why they were made |
 | [stage0.md](stage0.md)       | how the bootstrap compiler works inside                  |
-| [roadmap.md](roadmap.md)     | what is missing, and what self-hosting still needs       |
+| [features.md](features.md)   | everything the language has, a line or a few each        |
+| [TODO.md](../TODO.md)        | what is missing                                          |
 
 Each standard type has a page of its own:
 

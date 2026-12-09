@@ -47,6 +47,7 @@ import {
   UNIT,
   varsOf,
 } from "./ast.ts";
+import { BUILTIN_INFIX } from "./parser.ts";
 
 // Field, parameter and return types mention type parameters as `param`.
 // Every `name` here is a full name; `short` is the name as declared.
@@ -1872,6 +1873,31 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   // `T::fromReal(e)`: the number `e` made a value of `t`, a type of core's
   // or the program's, for arithmetic with one.
+  // `T::name`, the function of an operator applied to values of types
+  // `ts`, where `T` is the first of them that has one: the first whose
+  // parameters may be of those types, or failing that the first.
+  function operatorFn(ts: Type[], name: string, pos: Pos): Expr | undefined {
+    const heads: string[] = [];
+    for (const t of ts) {
+      const head = typeHead(t);
+      if (
+        head !== undefined && !heads.includes(head) &&
+        info.fns.has(head + "::" + name)
+      ) heads.push(head);
+    }
+    if (heads.length === 0) return undefined;
+    const fits = (p: Type, t: Type) => {
+      const a = typeHead(prune(p));
+      const b = typeHead(t);
+      return a === undefined || b === undefined || a === b;
+    };
+    const head =
+      heads.find((h) =>
+        info.fns.get(h + "::" + name)!.params.every((p, k) => fits(p, ts[k]))
+      ) ?? heads[0];
+    return { k: "static", pos, tyName: head, name, namePos: pos, head };
+  }
+
   function fromReal(e: Expr, t: Type & { k: "adt" }): Expr {
     if (numeral(e)) {
       // A number written out is of the type `fromReal` wants for `t`:
@@ -3774,10 +3800,43 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           return INT;
         }
+        if (e.op !== "!") {
+          // A declared operator: `√x` is `T::prefix√(x)`, and `x°` is
+          // `T::postfix°(x)`, of `x`'s type `T`.
+          const after = e.op.startsWith("x");
+          const name = after ? "postfix" + e.op.slice(1) : "prefix" + e.op;
+          const t = prune(expr(e.e));
+          const callee = operatorFn([t], name, e.pos);
+          if (callee === undefined) {
+            fail(
+              e.pos,
+              "`" + (after ? e.op.slice(1) : e.op) + "` is not defined for " +
+                showType(t),
+            );
+          }
+          Object.assign(e, { k: "call", callee, args: [e.e] });
+          return exprInner(e, hint, drop);
+        }
         expect(e.e, BOOL, "operand of `!`");
         return BOOL;
       case "binary": {
         const what = "operand of `" + e.op + "`";
+        if (!BUILTIN_INFIX.includes(e.op)) {
+          // A declared operator: `a ± b` is `T::infix±(a, b)`, of the type
+          // `T` of `a` if it has that, and otherwise of `b`'s.
+          const lt = prune(expr(e.l));
+          const rt = prune(expr(e.r));
+          const callee = operatorFn([lt, rt], "infix" + e.op, e.pos);
+          if (callee === undefined) {
+            fail(
+              e.pos,
+              "`" + e.op + "` is not defined for " + showType(lt) + " and " +
+                showType(rt),
+            );
+          }
+          Object.assign(e, { k: "call", callee, args: [e.l, e.r] });
+          return exprInner(e, hint, drop);
+        }
         if (e.op === "&&" || e.op === "||") {
           expect(e.l, BOOL, what);
           expect(e.r, BOOL, what);

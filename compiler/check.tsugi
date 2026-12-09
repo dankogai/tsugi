@@ -9,6 +9,7 @@
 // a function is an error asking for an annotation.
 
 use ast
+use parser
 
 // Field, parameter and return types mention type parameters as `.paramTy`.
 // Every `name` here is a full name; `short` is the name as declared.
@@ -2336,6 +2337,45 @@ extend Checker {
   // Float literals on the left take theirs from the right.
   // `T::fromReal(e)`: the number `e` made a value of `t`, a type of core's
   // or the program's, for arithmetic with one. `full` is its name.
+  // `T::name`, the function of an operator applied to values of types
+  // `ts`, where `T` is the first of them that has one: the first whose
+  // parameters may be of those types, or failing that the first.
+  let .operatorFn(ts:[ast.Type], name:Bytes, pos:ast.Pos):ast.Expr? {
+    var heads:[Bytes] = []
+    for t in ts {
+      if let head = ast.typeHead(t) {
+        if !ast.has(heads, head) && .info.fns.has(head ++ '::' ++ name) {
+          heads.push(head)
+        }
+      }
+    }
+    if heads.count == 0 { return nil }
+    var chosen = heads[0]
+    for h in heads {
+      let f = ast.sure(.info.fns[h ++ '::' ++ name])
+      var all = true
+      for k in 0 ..< f.params.count {
+        let a = ast.typeHead(ast.prune(f.params[k])) ?? ''
+        let b = ast.typeHead(ts[k]) ?? ''
+        if a != '' && b != '' && a != b { all = false }
+      }
+      if all {
+        chosen = h
+        break
+      }
+    }
+    .some(ast.expr(
+      pos: pos,
+      node: .staticExpr(
+        tyName: chosen,
+        mod: nil,
+        name: name,
+        namePos: pos,
+        head: chosen,
+      ),
+    ))
+  }
+
   var .fromReal(var e:ast.Expr, t:ast.Type, full:Bytes):ast.Expr {
     if numeral(e) {
       // A number written out is of the type `fromReal` wants for `t`:
@@ -3407,6 +3447,26 @@ extend Checker {
             )
           }
           return .intTy
+        }
+        if op != '!' {
+          // A declared operator: `√x` is `T::prefix√(x)`, and `x°` is
+          // `T::postfix°(x)`, of `x`'s type `T`.
+          let after = op.startsWith('x')
+          let name = if after {
+            'postfix' ++ op.slice(1, op.count)
+          } else {
+            'prefix' ++ op
+          }
+          let t = ast.prune(.expr(var operand, nil, false))
+          if let callee = .operatorFn([t], name, e.pos) {
+            e.node = .callExpr(callee: callee, args: [operand])
+            return .inner(var e, hint, drop)
+          }
+          let shownOp = if after { op.slice(1, op.count) } else { op }
+          ast.fail(
+            e.pos,
+            '`' ++ shownOp ++ '` is not defined for ' ++ ast.showType(t),
+          )
         }
         .expect(var operand, .boolTy, 'operand of `!`')
         .boolTy
@@ -5149,6 +5209,21 @@ extend Checker {
     hint:ast.Type?,
   ):ast.Type {
     let what = 'operand of `' ++ op ++ '`'
+    if !ast.has(parser.builtinInfix, op) {
+      // A declared operator: `a ± b` is `T::infix±(a, b)`, of the type `T`
+      // of `a` if it has that, and otherwise of `b`'s.
+      let lt = ast.prune(.expr(var l, nil, false))
+      let rt = ast.prune(.expr(var r, nil, false))
+      if let callee = .operatorFn([lt, rt], 'infix' ++ op, e.pos) {
+        e.node = .callExpr(callee: callee, args: [l, r])
+        return .inner(var e, hint, false)
+      }
+      ast.fail(
+        e.pos,
+        '`' ++ op ++ '` is not defined for ' ++ ast.showType(lt) ++ ' and ' ++
+          ast.showType(rt),
+      )
+    }
     if op == '&&' || op == '||' {
       .expect(var l, .boolTy, what)
       .expect(var r, .boolTy, what)

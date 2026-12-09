@@ -3,29 +3,337 @@
 use ast
 use lexer
 
-// Binary operators, loosest first. Comparisons do not chain.
-let levels = [
-  ['??'],
-  ['||'],
-  ['&&'],
-  ['==', '!=', '===', '!==', '<', '<=', '>', '>='],
-  ['..<', '...'],
-  ['+', '-', '++', '|', '~', '&+', '&-'],
-  ['*', '/', '%', '&', '&*', '&/'],
-  ['<<', '>>', '&<<', '&>>'],
+// A precedence group, as Swift declares one: the groups it binds tighter
+// and looser than, and which way a run of its operators groups.
+struct Group {
+  .name:Bytes,
+  .pos:ast.Pos,
+  .higher:[Bytes] = [],
+  .lower:[Bytes] = [],
+  .assoc:Bytes = 'none',
+}
+
+// `infix operator ±: Group`, `prefix operator √` or `postfix operator °`.
+struct OpDecl { .text:Bytes, .pos:ast.Pos, .fix:Bytes, .group:Bytes = '' }
+
+struct Operators { .groups:[Group] = [], .ops:[OpDecl] = [] }
+
+// One of Swift's precedence groups: the group it is above, how it groups,
+// and the operators in it that are built in.
+struct SwiftGroup { .name:Bytes, .above:Bytes, .assoc:Bytes, .ops:[Bytes] }
+
+// Swift's precedence groups, each above the one before it but for
+// `DefaultPrecedence`, which is above `TernaryPrecedence` alone.
+let swiftGroups = [
+  SwiftGroup('AssignmentPrecedence', '', 'right', []),
+  SwiftGroup('TernaryPrecedence', 'AssignmentPrecedence', 'right', []),
+  SwiftGroup('DefaultPrecedence', 'TernaryPrecedence', 'none', []),
+  SwiftGroup(
+    'LogicalDisjunctionPrecedence',
+    'TernaryPrecedence',
+    'left',
+    ['||'],
+  ),
+  SwiftGroup(
+    'LogicalConjunctionPrecedence',
+    'LogicalDisjunctionPrecedence',
+    'left',
+    ['&&'],
+  ),
+  SwiftGroup(
+    'ComparisonPrecedence',
+    'LogicalConjunctionPrecedence',
+    'none',
+    ['==', '!=', '===', '!==', '<', '<=', '>', '>='],
+  ),
+  SwiftGroup(
+    'NilCoalescingPrecedence',
+    'ComparisonPrecedence',
+    'right',
+    ['??'],
+  ),
+  SwiftGroup('CastingPrecedence', 'NilCoalescingPrecedence', 'none', []),
+  SwiftGroup(
+    'RangeFormationPrecedence',
+    'CastingPrecedence',
+    'none',
+    ['...', '..<'],
+  ),
+  SwiftGroup(
+    'AdditionPrecedence',
+    'RangeFormationPrecedence',
+    'left',
+    ['+', '-', '&+', '&-', '++', '|', '~'],
+  ),
+  SwiftGroup(
+    'MultiplicationPrecedence',
+    'AdditionPrecedence',
+    'left',
+    ['*', '/', '%', '&', '&*', '&/'],
+  ),
+  SwiftGroup(
+    'BitwiseShiftPrecedence',
+    'MultiplicationPrecedence',
+    'none',
+    ['<<', '>>', '&<<', '&>>'],
+  ),
 ]
-let comparison = 3
-let rangeLevel = 4
+let rangeGroup = 'RangeFormationPrecedence'
 
-// The level in `levels` of each binary operator.
-let levelOf = levelsByOperator()
+// The operators between two values that are built in.
+let builtinInfix = builtinOperators()
 
-let levelsByOperator():[Bytes:I64] {
-  var out:[Bytes:I64] = [:]
-  for level in 0 ..< levels.count {
-    for op in levels[level] { out[op] = level }
+let builtinOperators():[Bytes] {
+  var out:[Bytes] = []
+  for g in swiftGroups { out = out ++ g.ops }
+  out
+}
+
+// The operators before a value that are built in.
+let prefixOps = ['-', '+', '!', '~', '...', '..<']
+
+// What a declared operator becomes the method of, if it is one of these.
+let infixMethods:[Bytes:Bytes] = [
+  '+': 'plus',
+  '-': 'minus',
+  '*': 'times',
+  '/': 'div',
+  '%': 'rem',
+  '&+': 'plusNocheck',
+  '&-': 'minusNocheck',
+  '&*': 'timesNocheck',
+  '&/': 'divNocheck',
+]
+let prefixMethods:[Bytes:Bytes] = ['-': 'unaryMinus', '+': 'unaryPlus']
+
+// What `operatorDecl` finds: a group or an operator, and the token after.
+struct Declared { .end:I64, .group:Group? = nil, .op:OpDecl? = nil }
+
+let shown(t:lexer.Tok):Bytes {
+  if t.kind == .eof { 'end of file' } else { '`' ++ t.text ++ '`' }
+}
+
+let isOpAt(toks:[lexer.Tok], k:I64, text:Bytes):Bool {
+  toks[k].kind == .op && toks[k].text == text
+}
+
+// The declaration of a precedence group or an operator that begins at
+// token `j`, at the start of a line, if one does.
+let operatorDecl(toks:[lexer.Tok], j:I64):Declared? {
+  let t = toks[j]
+  if t.kind != .lower || (j > 0 && toks[j - 1].pos.line == t.pos.line) {
+    return nil
+  }
+  if t.text == 'precedencegroup' && toks[j + 1].kind == .upper &&
+    isOpAt(toks, j + 2, '{') {
+    var group = Group { name: toks[j + 1].text, pos: toks[j + 1].pos }
+    var k = j + 3
+    var said:[Bytes] = []
+    while !isOpAt(toks, k, '}') {
+      let key = toks[k]
+      let keys = ['higherThan', 'lowerThan', 'associativity', 'assignment']
+      if key.kind != .lower || !lexer.has(keys, key.text) ||
+        !isOpAt(toks, k + 1, ':') {
+        ast.fail(
+          key.pos,
+          'a precedence group says `higherThan:`, `lowerThan:`, ' ++
+            '`associativity:` or `assignment:`, found ' ++ shown(key),
+        )
+      }
+      if lexer.has(said, key.text) {
+        ast.fail(key.pos, '`' ++ key.text ++ '` is said twice')
+      }
+      said.push(key.text)
+      k += 2
+      let v = toks[k]
+      if key.text == 'associativity' {
+        if v.kind != .lower || !lexer.has(['left', 'right', 'none'], v.text) {
+          ast.fail(v.pos, '`associativity:` is `left`, `right` or `none`')
+        }
+        group.assoc = v.text
+        k += 1
+      } else if key.text == 'assignment' {
+        if v.kind != .kw || (v.text != 'true' && v.text != 'false') {
+          ast.fail(v.pos, '`assignment:` is `true` or `false`')
+        }
+        k += 1
+      } else {
+        while true {
+          if toks[k].kind != .upper {
+            ast.fail(
+              toks[k].pos,
+              'expected the name of a precedence group, found ' ++
+                shown(toks[k]),
+            )
+          }
+          if key.text == 'higherThan' {
+            group.higher.push(toks[k].text)
+          } else {
+            group.lower.push(toks[k].text)
+          }
+          k += 1
+          if !isOpAt(toks, k, ',') { break }
+          k += 1
+        }
+      }
+    }
+    return .some(Declared { end: k + 1, group: .some(group) })
+  }
+  if lexer.has(['infix', 'prefix', 'postfix'], t.text) &&
+    toks[j + 1].kind == .lower && toks[j + 1].text == 'operator' {
+    let o = toks[j + 2]
+    if o.kind != .op || o.fix == .unset {
+      ast.fail(o.pos, 'expected an operator, found ' ++ shown(o))
+    }
+    var op = OpDecl { text: o.text, pos: o.pos, fix: t.text }
+    var k = j + 3
+    if t.text == 'infix' {
+      op.group = 'DefaultPrecedence'
+      if isOpAt(toks, k, ':') {
+        if toks[k + 1].kind != .upper {
+          ast.fail(
+            toks[k + 1].pos,
+            'expected the name of a precedence group, found ' ++
+              shown(toks[k + 1]),
+          )
+        }
+        op.group = toks[k + 1].text
+        k += 2
+      }
+    }
+    return .some(Declared { end: k, op: .some(op) })
+  }
+  nil
+}
+
+// The precedence groups and operators a file declares.
+let declarations(toks:[lexer.Tok]):Operators {
+  var out = Operators()
+  var j = 0
+  while j < toks.count {
+    if let d = operatorDecl(toks, j) {
+      if let g = d.group { out.groups.push(g) }
+      if let op = d.op { out.ops.push(op) }
+      j = d.end
+    } else {
+      j += 1
+    }
   }
   out
+}
+
+// What the parser knows of operators: the group of each binary one, those
+// before and after a value, and for each group those it binds tighter
+// than, all the way down.
+struct Table {
+  .assoc:[Bytes:Bytes] = [:],
+  .infix:[Bytes:Bytes] = [:],
+  .prefix:[Bytes] = [],
+  .postfix:[Bytes] = [],
+  .below:[Bytes:[Bytes]] = [:],
+}
+
+// Swift's groups and the built-in operators, with what `decls` adds.
+let operatorTable(decls:[Operators]):Table {
+  var groups:[Group] = []
+  var table = Table()
+  let pos = ast.Pos { line: 0, col: 0, file: '' }
+  for sg in swiftGroups {
+    var g = Group { name: sg.name, pos: pos, assoc: sg.assoc }
+    if sg.above != '' { g.higher.push(sg.above) }
+    groups.push(g)
+    for op in sg.ops { table.infix[op] = sg.name }
+  }
+  var ops:[OpDecl] = []
+  for d in decls {
+    for g in d.groups {
+      for h in groups {
+        if h.name == g.name {
+          ast.fail(
+            g.pos,
+            'there is already a precedence group `' ++ g.name ++ '`',
+          )
+        }
+      }
+      groups.push(g)
+    }
+    for op in d.ops {
+      let builtin = table.infix.has(op.text) ||
+        lexer.has(prefixOps, op.text) || op.text == '=' || op.text == '=>' ||
+        lexer.has(compound, op.text)
+      if builtin { ast.fail(op.pos, '`' ++ op.text ++ '` is built in') }
+      for same in ops {
+        if same.text == op.text && same.fix == op.fix &&
+          same.group != op.group {
+          ast.fail(op.pos, '`' ++ op.text ++ '` is already declared')
+        }
+      }
+      ops.push(op)
+    }
+  }
+  var names:[Bytes] = []
+  for g in groups { names.push(g.name) }
+  // Each group's edges down: those it names above, and those that name it
+  // below them.
+  var down:[Bytes:[Bytes]] = [:]
+  for g in groups {
+    let none:[Bytes] = []
+    down[g.name] = none
+  }
+  for g in groups {
+    table.assoc[g.name] = g.assoc
+    for h in g.higher {
+      named(names, h, g.pos)
+      down[g.name] = (down[g.name] ?? []) ++ [h]
+    }
+    for h in g.lower {
+      named(names, h, g.pos)
+      down[h] = (down[h] ?? []) ++ [g.name]
+    }
+  }
+  for g in groups {
+    var seen:[Bytes] = []
+    for h in down[g.name] ?? [] {
+      if !lexer.has(seen, h) { seen.push(h) }
+    }
+    var k = 0
+    while k < seen.count {
+      for h in down[seen[k]] ?? [] {
+        if !lexer.has(seen, h) { seen.push(h) }
+      }
+      k += 1
+    }
+    if lexer.has(seen, g.name) {
+      ast.fail(g.pos, 'precedence group `' ++ g.name ++ '` is above itself')
+    }
+    table.below[g.name] = seen
+  }
+  for op in ops {
+    if op.fix == 'infix' {
+      named(names, op.group, op.pos)
+      table.infix[op.text] = op.group
+    } else if op.fix == 'prefix' {
+      table.prefix.push(op.text)
+    } else {
+      table.postfix.push(op.text)
+    }
+  }
+  table
+}
+
+// Fails unless there is a group `name`.
+let named(names:[Bytes], name:Bytes, pos:ast.Pos) {
+  if !lexer.has(names, name) {
+    ast.fail(pos, 'there is no precedence group `' ++ name ++ '`')
+  }
+}
+
+// `(infix ±)`: the operator, and the name its function has.
+struct OperatorName {
+  .name:lexer.Tok,
+  .fix:Bytes,
+  .op:lexer.Tok,
+  .method:Bytes = '',
 }
 
 // What a `for` loops over. A range written there is taken apart, so that
@@ -126,10 +434,8 @@ struct Parser {
   .mod:ast.Module,
   .program:ast.Program,
   .i:I64 = 0,
-  // The level of the binary operator at the token `levelAt`, -1 if it is
-  // none: worked out once for every level that asks.
-  .levelAt:I64 = -1,
-  .levelHere:I64 = -1,
+  // The operators of the modules this one uses, and its own.
+  .table:Table = Table(),
   .quiet:I64 = 0,
   // We are in the condition of an `if` or `while`, or the value a `match`
   // or `for` goes over, where a `{` begins the body and not a closure
@@ -306,16 +612,6 @@ extend Parser {
     let u = .peek(1)
     u.kind == .op && (u.text == t.text || u.text == t.text ++ '=') &&
       u.pos.line == t.pos.line && u.pos.col == t.pos.col + 1
-  }
-
-  // The level in `levels` of the binary operator that is next, or -1.
-  var .opLevel():I64 {
-    if .levelAt != .i {
-      .levelAt = .i
-      .levelHere = -1
-      if .tok().kind == .op { .levelHere = levelOf[.operator()] ?? -1 }
-    }
-    .levelHere
   }
 
   // The operator that is next, if the next token is an operator at all.
@@ -740,8 +1036,14 @@ extend Parser {
   // type (`let .name`, "method"), which gives it `self`, or the type's own
   // (`let ::name`, "static"). `changes` for `var .name`, whose `self` is a
   // `var`.
-  var .fnRest(kind:Bytes, changes:Bool = false):ast.FnDecl {
-    let name = if kind == 'fn' {
+  var .fnRest(
+    kind:Bytes,
+    changes:Bool = false,
+    named:lexer.Tok? = nil,
+  ):ast.FnDecl {
+    let name = if let given = named {
+      given
+    } else if kind == 'fn' {
       .expect(.lower, 'a function name')
     } else {
       .memberName('a function name')
@@ -792,14 +1094,11 @@ extend Parser {
   var .bodyAt(toks:[lexer.Tok], start:I64, kind:Bytes, name:Bytes):ast.Expr {
     let outerToks = .toks
     let outerAt = .i
-    let outerLevel = .levelAt
     .toks = toks
     .i = start
-    .levelAt = -1
     let body = .body(kind, name)
     .toks = outerToks
     .i = outerAt
-    .levelAt = outerLevel
     body
   }
 
@@ -997,6 +1296,114 @@ extend Parser {
     .toks[j].kind == .kw && .toks[j].text != 'nil'
   }
 
+  // The name after `::`: a word, or `(infix ±)`, the function of an
+  // operator, by the name it has.
+  var .staticName():lexer.Tok {
+    if !.atOperatorName(.i) { return .memberName('a name after `::`') }
+    .operatorName().name
+  }
+
+  let .atOperatorName(j:I64):Bool {
+    isOpAt(.toks, j, '(') && .toks[j + 1].kind == .lower &&
+      lexer.has(['infix', 'prefix', 'postfix'], .toks[j + 1].text)
+  }
+
+  // `(infix ±)`: the operator, and the name its function has, which is
+  // `infix±`, `prefix√` or `postfix°`, or of `+` and the rest, the method
+  // that the operator is.
+  var .operatorName():OperatorName {
+    .op('(')
+    let fix = .next().text
+    let o = .tok()
+    if o.kind != .op || o.fix == .unset {
+      ast.fail(o.pos, 'expected an operator, found ' ++ shown(o))
+    }
+    .i += 1
+    .op(')')
+    let method = if fix == 'infix' {
+      infixMethods[o.text] ?? ''
+    } else if fix == 'prefix' {
+      prefixMethods[o.text] ?? ''
+    } else {
+      ''
+    }
+    let text = if method != '' { method } else { fix ++ o.text }
+    let name = lexer.Tok { kind: .lower, text: text, pos: o.pos }
+    OperatorName { name: name, fix: fix, op: o, method: method }
+  }
+
+  // `::(infix ±)(lhs:Self, rhs:Self):Self { ... }`, the function of an
+  // operator, which the type has as `infix±`, or `prefix√` or `postfix°`.
+  // Of `+`, `-`, `*`, `/`, `%`, `&+`, `&-`, `&*` and `&/`, and of `-` and
+  // `+` before a value, it is the method that operator is: `plus` and the
+  // rest, called on the first value.
+  var .operatorFn():ast.FnDecl {
+    .op('::')
+    let named = .operatorName()
+    let o = named.op
+    let method = named.method
+    let fix = named.fix
+    let declared = if fix == 'infix' {
+      .table.infix.has(o.text)
+    } else if fix == 'prefix' {
+      lexer.has(.table.prefix, o.text)
+    } else {
+      lexer.has(.table.postfix, o.text)
+    }
+    let builtin = lexer.has(builtinInfix, o.text) ||
+      lexer.has(prefixOps, o.text)
+    if method == '' && builtin {
+      ast.fail(
+        o.pos,
+        '`' ++ o.text ++ '` is built in: of those, only `+` `-` `*` `/` ' ++
+          '`%` `&+` `&-` `&*` `&/`, and `-` and `+` before a value, are ' ++
+          'given functions',
+      )
+    }
+    if method == '' && !declared {
+      ast.fail(
+        o.pos,
+        '`' ++ o.text ++ '` is not declared: `' ++ fix ++ ' operator ' ++
+          o.text ++ '`',
+      )
+    }
+    var f = .fnRest('static', false, .some(named.name))
+    let count = if fix == 'infix' { 2 } else { 1 }
+    if f.params.count != count {
+      let takes = if count == 2 { 'takes two values' } else {
+        'takes one value'
+      }
+      ast.fail(o.pos, 'the function of `' ++ o.text ++ '` ' ++ takes)
+    }
+    if method == '' { return f }
+    // The method: its first value is `self`, by the name given it.
+    let first = f.params[0]
+    let isSelf = match first.ty {
+      .namedType(_, name, _, args, _, _) => name == 'Self' && args.count == 0,
+      _ => false,
+    }
+    if !isSelf {
+      ast.fail(
+        first.pos,
+        'the first value of `' ++ o.text ++ '` is a `Self`, as it is the ' ++
+          'method `' ++ method ++ '`',
+      )
+    }
+    let me = expression(first.pos, .varExpr(name: 'self'))
+    let bound = ast.stmt(
+      first.pos,
+      .letStmt(name: first.name, ann: nil, init: me, mut: first.mut),
+    )
+    f.params = [selfParam(first.pos)] ++ f.params.slice(1, f.params.count)
+    f.takesSelf = true
+    if let make = f.later {
+      f.later = .some({ withBound(make(), bound) })
+    } else {
+      f.body = withBound(f.body, bound)
+    }
+    f
+  }
+
   var .memberName(what:Bytes):lexer.Tok {
     if .wordAt(.i) { .next() } else { .expect(.lower, what) }
   }
@@ -1137,6 +1544,11 @@ extend Parser {
       } else {
         for m in .propDecl(settable, kw.pos) { methods.push(m) }
       }
+      return
+    }
+    if .isOp('::') && .atOperatorName(.i + 1) {
+      if settable { ast.fail(kw.pos, fnLet) }
+      methods.push(.operatorFn())
       return
     }
     if if .isOp('::') { .memberCalled(.i + 1) } else { .called(.i) } {
@@ -1470,7 +1882,6 @@ extend Parser {
       }
     }
     .toks = .toks.slice(0, .i) ++ made ++ .toks.slice(.i, .toks.count)
-    .levelAt = -1
   }
 
   // `let .name: Type { ... }` or `let .name: Type = value`, in an
@@ -1692,7 +2103,7 @@ extend Parser {
     expression(pos, .blockExpr(stmts: stmts, tail: tail))
   }
 
-  var .expr():ast.Expr { .binary(0) }
+  var .expr():ast.Expr { .chain(.operand(), nil) }
 
   // At `name:`, consumes it and returns the name.
   // `(a, b) = value`: the value is made first, and then each of its
@@ -1810,26 +2221,78 @@ extend Parser {
       kind == .op && lexer.has([')', ']', '}', ',', ';', '{'], .tok().text)
   }
 
-  var .binary(level:I64):ast.Expr {
-    if level == levels.count { return .unary() }
-    if level == rangeLevel && .opLevel() == rangeLevel {
-      // `...b` and `..<b`: a range with no start of its own.
-      let t = .next()
-      prefixed(t)
-      let e = .binary(level + 1)
-      return expression(t.pos, .unaryExpr(op: t.text ++ 'x', e: e))
-    }
-    var l = .binary(level + 1)
+  // How group `a` stands to group `b`: it binds tighter, looser, the same,
+  // or neither, if nothing orders the two.
+  let .order(a:Bytes, b:Bytes):Bytes {
+    if a == b { return 'same' }
+    if lexer.has(.table.below[a] ?? [], b) { return 'higher' }
+    if lexer.has(.table.below[b] ?? [], a) { return 'lower' }
+    'none'
+  }
+
+  // The group of the binary operator that is next, if one is.
+  var .infixAhead():Bytes? {
+    let t = .tok()
+    if t.kind != .op { return nil }
     // `+`, `-`, `~`, `...` and `..<` can also begin an expression, so at
-    // the start of a line they do.
-    while .opLevel() == level &&
-      !(.fresh() && lexer.has(['+', '-', '~', '...', '..<'], .tok().text)) {
+    // the start of a line they do, as does any operator against what
+    // follows it.
+    if .fresh() &&
+      (lexer.has(['+', '-', '~', '...', '..<'], t.text) || t.fix == .prefix) {
+      return nil
+    }
+    let text = .operator()
+    if let g = .table.infix[text] { return .some(g) }
+    // An operator that is no other kind, after a value: one that wants
+    // declaring.
+    let known = text == '=' || text == '=>' || lexer.has(compound, text) ||
+      lexer.has(prefixOps, text) || lexer.has(.table.prefix, text) ||
+      lexer.has(.table.postfix, text)
+    if t.fix != .unset && !known {
+      ast.fail(
+        t.pos,
+        '`' ++ text ++ '` is not an operator between two values: declare ' ++
+          'it, as in `infix operator ' ++ text ++ '`',
+      )
+    }
+    nil
+  }
+
+  // The binary operators after `first` that bind tighter than group
+  // `outer`, with what they join: or, with no `outer`, all of them. A group
+  // that groups to the right goes on with operators of its own group too.
+  var .chain(first:ast.Expr, outer:Bytes?):ast.Expr {
+    var l = first
+    var last = ''
+    var lastText = ''
+    while true {
+      var g = ''
+      if let found = .infixAhead() { g = found } else { return l }
       let text = .operator()
       let t = .tok()
+      if let o = outer {
+        let rel = .order(g, o)
+        if rel == 'lower' { return l }
+        if rel == 'same' && (.table.assoc[g] ?? '') != 'right' { return l }
+        if rel == 'none' { .unordered(t, text, o) }
+      }
+      if last != '' && .order(g, last) == 'none' {
+        .unordered(t, text, last)
+      }
+      if last == g && (.table.assoc[g] ?? '') == 'none' {
+        ast.fail(
+          t.pos,
+          '`' ++ lastText ++ '` and `' ++ text ++ '` do not chain: put one ' ++
+            'in parentheses',
+        )
+      }
+      last = g
+      lastText = text
       if text == '...' && t.fix == .postfix {
         // `a...`: a range with no end of its own.
         .i += 1
-        return expression(t.pos, .unaryExpr(op: 'x...', e: l))
+        l = expression(t.pos, .unaryExpr(op: 'x...', e: l))
+        continue
       }
       // Swift's rule: an operator between two values has space on both
       // sides of it or on neither. Before a closing bracket it is missing
@@ -1845,27 +2308,48 @@ extend Parser {
         )
       }
       .i += if .shifted() { 2 } else { 1 }
+      if text == '...' && .closing() {
+        l = expression(t.pos, .unaryExpr(op: 'x...', e: l))
+        continue
+      }
+      let r = .chain(.operand(), .some(g))
       if text == '??' {
         // `a ?? b` is `a`'s value if it has one, and otherwise `b`, which
-        // is only then worked out. It groups to the right.
-        let r = .binary(level)
+        // is only then worked out.
         let name = '%value'
         let bound = ast.pattern(pos: t.pos, node: .bindPat(name: name))
         let v = expression(t.pos, .varExpr(name: name))
-        return expression(t.pos, .matchExpr(scrut: l, arms: [
+        l = expression(t.pos, .matchExpr(scrut: l, arms: [
           ast.Arm { pat: some(bound), body: v },
           ast.Arm { pat: wild(t.pos), body: r },
         ]))
+        continue
       }
-      if text == '...' && .closing() {
-        // `a...`: a range with no end of its own.
-        return expression(t.pos, .unaryExpr(op: 'x...', e: l))
-      }
-      let r = .binary(level + 1)
       l = expression(t.pos, .binaryExpr(op: text, l: l, r: r))
-      if level == comparison || level == rangeLevel { break }
     }
     l
+  }
+
+  let .unordered(t:lexer.Tok, text:Bytes, group:Bytes) {
+    ast.fail(
+      t.pos,
+      'nothing orders `' ++ text ++ '`, of ' ++ (.table.infix[text] ?? '') ++
+        ', and the operator before it, of ' ++ group ++
+        ': put one in parentheses',
+    )
+  }
+
+  // What a binary operator joins: a unary expression, or `...b` or `..<b`,
+  // a range with no start of its own, whose end is what binds tighter than
+  // a range.
+  var .operand():ast.Expr {
+    if .isOp('...') || .isOp('..<') {
+      let t = .next()
+      prefixed(t)
+      let e = .chain(.operand(), .some(rangeGroup))
+      return expression(t.pos, .unaryExpr(op: t.text ++ 'x', e: e))
+    }
+    .unary()
   }
 
   // `^` makes or follows a reference; written between two values, or as
@@ -1894,6 +2378,19 @@ extend Parser {
     if .isOp('-') || .isOp('+') || .isOp('!') || .isOp('~') {
       let t = .next()
       prefixed(t)
+      return expression(t.pos, .unaryExpr(op: t.text, e: .unary()))
+    }
+    let t = .tok()
+    if t.kind == .op && t.fix == .prefix && !lexer.has(prefixOps, t.text) {
+      // An operator declared to go before a value, as `√x`.
+      if !lexer.has(.table.prefix, t.text) {
+        ast.fail(
+          t.pos,
+          '`' ++ t.text ++ '` is not an operator before a value: declare ' ++
+            'it, as in `prefix operator ' ++ t.text ++ '`',
+        )
+      }
+      .i += 1
       return expression(t.pos, .unaryExpr(op: t.text, e: .unary()))
     }
     .postfix()
@@ -1930,6 +2427,14 @@ extend Parser {
           _ => { break }
         }
         trailed = true
+        continue
+      }
+      let after = .tok()
+      if after.kind == .op && after.fix == .postfix &&
+        lexer.has(.table.postfix, after.text) {
+        // An operator declared to go after a value, as `x°`.
+        .i += 1
+        e = expression(after.pos, .unaryExpr(op: 'x' ++ after.text, e: e))
         continue
       }
       if !(.isOp('(') || .isOp('[') || .isOp('.') || .isOp('?') ||
@@ -2093,7 +2598,7 @@ extend Parser {
     // `::name` is `Self::name`.
     if .isOp('::') {
       .i += 1
-      let member = .memberName('a name after `::`')
+      let member = .staticName()
       return expression(pos, .staticExpr(
         tyName: 'Self',
         mod: nil,
@@ -2243,7 +2748,7 @@ extend Parser {
       }
     }
     if .accept('::') {
-      let member = .memberName('a name after `::`')
+      let member = .staticName()
       return expression(pos, .staticExpr(
         tyName: name,
         mod: q,
@@ -2518,6 +3023,10 @@ extend Parser {
           .mod.imports.push(m.text)
           .program.imports.push(ast.Import { name: m.text, pos: m.pos })
         }
+      } else if let d = operatorDecl(.toks, .i) {
+        // Precedence groups and operators, which `declarations` has read.
+        .i = d.end
+        .end()
       } else if .isKw('struct') || .isKw('union') || .isKw('enum') {
         .program.types.push(.typeDecl())
       } else if .tok().kind == .lower && .tok().text == 'recursive' &&
@@ -2646,6 +3155,8 @@ let parse(
   // Whether to leave the bodies of functions to be parsed when they are
   // wanted, by `later` of each: core's, which a World may never call.
   later:Bool = false,
+  // The operators that the modules it uses declare.
+  operators:[Operators] = [],
 ):ast.Program {
   var parser = Parser {
     toks: toks,
@@ -2653,6 +3164,7 @@ let parse(
     mod: ast.Module { name: modName, library: library, imports: imports },
     program: ast.Program(),
     later: later,
+    table: operatorTable(operators ++ [declarations(toks)]),
   }
   parser.run()
   parser.program
@@ -2667,4 +3179,14 @@ let prefixed(t:lexer.Tok) {
     '`' ++ t.text ++ '` before a value is written against it, as in `' ++
       t.text ++ 'x`',
   )
+}
+
+// `body` with `bound` first among its statements.
+let withBound(body:ast.Expr, bound:ast.Stmt):ast.Expr {
+  match body.node {
+    .blockExpr(stmts, tail) => {
+      expression(body.pos, .blockExpr(stmts: [bound] ++ stmts, tail: tail))
+    }
+    _ => body,
+  }
 }

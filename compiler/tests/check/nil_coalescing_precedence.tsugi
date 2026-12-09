@@ -1,0 +1,8 @@
+// `??` binds tighter than a comparison, as in Swift.
+let main() {
+  let none:I64? = nil
+  let some:I64? = .some(3)
+  say(none ?? 0 == 0)
+  say(some ?? 0 < 2)
+  say(none ?? some ?? 9)
+}

@@ -55,7 +55,8 @@ true
 | `try e`                         | the `x` of `.some(x)`; a `nil` is returned from the function instead |
 
 - `??` works out its right side only when the left is `nil`, and groups
-  right to left: `a ?? b ?? 0`.
+  right to left: `a ?? b ?? 0`. As in Swift, it binds tighter than a
+  comparison, so `x ?? 0 == 0` is `(x ?? 0) == 0`.
 - An optional is never used as its value without one of these: `half(10) + 1`
   is an error. Nor is it a condition: write `x != nil`.
 - `T?` is `Equatable` when `T` is and `Printable` likewise, as `nil` or

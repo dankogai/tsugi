@@ -1,1 +1,1 @@
-err_unicode_operator.tsugi:3:9: error: expected `)`, found `±`
+err_unicode_operator.tsugi:3:9: error: `±` is not an operator between two values: declare it, as in `infix operator ±`

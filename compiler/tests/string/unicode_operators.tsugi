@@ -1,0 +1,39 @@
+// Operators may be of Swift's operator characters past ASCII.
+precedencegroup ExponentPrecedence {
+  higherThan: MultiplicationPrecedence
+  associativity: right
+}
+
+infix operator ±: AdditionPrecedence
+infix operator ×: MultiplicationPrecedence
+infix operator ↑: ExponentPrecedence
+prefix operator √
+postfix operator °
+
+struct Point { .x:F64, .y:F64 }
+
+extend Point {
+  let ::(infix ×)(lhs:F64, rhs:Self):Self { Point(lhs * rhs.x, lhs * rhs.y) }
+}
+
+let F64::(infix ±)(lhs:F64, rhs:F64):[F64] { [lhs - rhs, lhs + rhs] }
+let F64::(prefix √)(x:F64):F64 { x.sqrt() }
+// Degrees to radians, roughly.
+let F64::(postfix °)(x:F64):F64 { x / 180.0 }
+let I64::(infix ↑)(lhs:I64, rhs:I64):I64 {
+  var out = 1
+  for _ in 0 ..< rhs { out *= lhs }
+  out
+}
+
+let main() {
+  say(10.0 ± 0.5)
+  let p = 2.0 × Point(1.5, 2.5)
+  say(p.x)
+  say(p.y)
+  say(√16.0)
+  say(90.0°)
+  // `↑` groups to the right and binds tighter than `*`.
+  say(2 ↑ 3 ↑ 2)
+  say(3 * 2 ↑ 2)
+}

@@ -187,6 +187,13 @@ and runs every golden test in `stage0/tests`.
   `a.plusNocheck(b)`, and `a.plusChecked(b)`, a `Result` that is
   `.err(.overflow)` where `+` would trap. `<<` and `>>` are smart shifts,
   and `&<<` and `&>>` shift modulo the width
+- operators of one's own, as Swift declares them: `precedencegroup`,
+  `infix operator ±: AdditionPrecedence`, `prefix` and `postfix`, each a
+  function of a type, `let T::(infix ±)(lhs:Self, rhs:Self):Self`. The
+  built-in ones are in Swift's precedence groups, and `+` and the rest are
+  methods, `let T::(infix +)` declaring `.plus`. Spaces say where an
+  operator stands, as in Swift: `a + b` or `a+b`, and `-x`
+- names and operators past ASCII, as Swift has them: `café`, `次`, `±`
 - the number traits: every number is `Numeric`, with `x.abs()` and the
   arithmetic, so generic code can add; the
   integers are `Integer`, with `T::max` and `T::min`, and

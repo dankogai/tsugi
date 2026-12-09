@@ -1,33 +1,34 @@
 # Operators
 
-From loosest to tightest binding:
+From loosest to tightest binding, in Swift's precedence groups:
 
-| Operators                        | Operands              | Does                                  |
-| -------------------------------- | --------------------- | ------------------------------------- |
-| `??`                             | `T?` and `T`          | the value, or else the right side     |
-| `\|\|`                           | `Bool`                | or                                    |
-| `&&`                             | `Bool`                | and                                   |
-| `==` `!=`                        | any `Equatable` type  | equal, not equal                      |
-| `===` `!==`                      | any type              | identical, not identical              |
-| `<` `<=` `>` `>=`                | any `Comparable` type | ordering                              |
-| `..<` `...`                      | integers              | a [range](Range.md), up to or through |
-| `+` `-`                          | numbers, any type with `plus`, `minus` | sum, difference      |
-| `&+` `&-`                        | integers, any type with `plusNocheck`, `minusNocheck` | the same, wrapping around |
-| `++`                             | `Bytes`, `[T]`        | one after the other                   |
-| `\|` `~`                         | `Int64`, sets         | bitwise or, exclusive or              |
-| `*` `/`                          | numbers, any type with `times`, `div` | product, quotient     |
-| `%`                              | `Int64`, any type with `rem` | remainder                      |
-| `&*` `&/`                        | integers, any type with `timesNocheck`, `divNocheck` | the same, wrapping around |
-| `&`                              | `Int64`, sets         | bitwise and                           |
-| `<<` `>>` `&<<` `&>>`            | `Int64`               | shifts                                |
-| unary `-` `+` `!` `~` and `try`  |                       | negate, keep, not, flip bits, pass up |
-| `f(x)` `x[i]` `x.name` `T::name` |                       | call, index, member                   |
+| Group                          | Operators                        | Operands              | Does                                  |
+| ------------------------------ | -------------------------------- | --------------------- | ------------------------------------- |
+| `LogicalDisjunctionPrecedence` | `\|\|`                           | `Bool`                | or                                    |
+| `LogicalConjunctionPrecedence` | `&&`                             | `Bool`                | and                                   |
+| `ComparisonPrecedence`         | `==` `!=`                        | any `Equatable` type  | equal, not equal                      |
+|                                | `===` `!==`                      | any type              | identical, not identical              |
+|                                | `<` `<=` `>` `>=`                | any `Comparable` type | ordering                              |
+| `NilCoalescingPrecedence`      | `??`                             | `T?` and `T`          | the value, or else the right side     |
+| `RangeFormationPrecedence`     | `..<` `...`                      | integers              | a [range](Range.md), up to or through |
+| `AdditionPrecedence`           | `+` `-`                          | numbers, any type with `plus`, `minus` | sum, difference      |
+|                                | `&+` `&-`                        | integers, any type with `plusNocheck`, `minusNocheck` | the same, wrapping around |
+|                                | `++`                             | `Bytes`, `[T]`        | one after the other                   |
+|                                | `\|` `~`                         | `Int64`, sets         | bitwise or, exclusive or              |
+| `MultiplicationPrecedence`     | `*` `/`                          | numbers, any type with `times`, `div` | product, quotient     |
+|                                | `%`                              | `Int64`, any type with `rem` | remainder                      |
+|                                | `&*` `&/`                        | integers, any type with `timesNocheck`, `divNocheck` | the same, wrapping around |
+|                                | `&`                              | `Int64`, sets         | bitwise and                           |
+| `BitwiseShiftPrecedence`       | `<<` `>>` `&<<` `&>>`            | `Int64`               | shifts                                |
+|                                | unary `-` `+` `!` `~` and `try`  |                       | negate, keep, not, flip bits, pass up |
+|                                | `f(x)` `x[i]` `x.name` `T::name` |                       | call, index, member                   |
 
-- The comparisons, `==` and `===` share one level and do not chain: `a < b < c`
-  is an error. Every other level groups left to right, except `??`, which groups
-  right to left.
-- `++`, `|`, `~`, `&+` and `&-` bind as `+` does, and `%`, `&`, `&*` and
-  `&/` as `*` does.
+- The groups and what they bind are Swift's, so `x ?? 0 == 0` is
+  `(x ?? 0) == 0`. [Your own operators](#your-own-operators) go in these
+  groups or in groups of their own.
+- `AdditionPrecedence` and `MultiplicationPrecedence` group left to right,
+  and `??` right to left. The comparisons, the ranges and the shifts do
+  not chain: `a < b < c` and `a << b << c` are errors.
 - Both operands of a binary operator have the same type. Nothing is converted:
   `1 + 2.0` is an error. The one exception is a number beside a value of a
   type with `fromReal` in arithmetic, below; comparisons have none, so
@@ -367,10 +368,88 @@ Point
 makes a [`Range`](Range.md). They do not chain, as comparisons do not.
 One end may be left out: `a...`, `...b` and `..<b`.
 
+## Your own operators
+
+As in Swift, an operator of one's own is declared, with the group it
+binds as, and then given a function on a type:
+
+```tsugi
+precedencegroup PowerPrecedence {
+  higherThan: MultiplicationPrecedence
+  associativity: right
+}
+
+infix operator **: PowerPrecedence
+prefix operator +/
+postfix operator *!
+
+let I64::(infix **)(lhs:I64, rhs:I64):I64 {
+  var out = 1
+  for _ in 0 ..< rhs { out *= lhs }
+  out
+}
+let I64::(prefix +/)(n:I64):I64 { (1...n).reduce(0, { $0 + $1 }) }
+let I64::(postfix *!)(n:I64):I64 { (1...n).reduce(1, { $0 * $1 }) }
+
+struct Vec { .x:I64, .y:I64 }
+
+extend Vec {
+  let ::(infix +)(lhs:Self, rhs:Self):Self {
+    Vec(lhs.x + rhs.x, lhs.y + rhs.y)
+  }
+  let ::(infix **)(lhs:I64, rhs:Self):Self { Vec(lhs * rhs.x, lhs * rhs.y) }
+}
+
+let main() {
+  say(2 ** 3 ** 2)
+  say(2 * 3 ** 2)
+  say(+/10)
+  say(5*! + 1)
+  let v = Vec(1, 2) + 3 ** Vec(1, 1)
+  say(v.x)
+  say(I64::(infix **)(2, 10))
+}
+```
+
+```text
+512
+18
+55
+121
+4
+1024
+```
+
+- `precedencegroup Name { ... }` says any of `higherThan:` and `lowerThan:`,
+  each one or more groups; `associativity:`, `left`, `right` or `none`, the
+  last if it is not said; and `assignment:`, which is read and means
+  nothing. Swift's groups are there to name, `DefaultPrecedence` among
+  them.
+- `infix operator ±: Group` declares an operator between two values, of
+  `DefaultPrecedence` if no group is named. `prefix operator √` and
+  `postfix operator °` declare one before and after a value. These are
+  written at the top of a file, and the files that `use` it have them too.
+- Where nothing orders two groups, as `DefaultPrecedence` and
+  `AdditionPrecedence`, their operators are not mixed without parentheses.
+- An operator is a run of `/ = - + ! * % < > & | ~` and of Swift's operator
+  characters past ASCII, such as `±`, `×` and `√`; the compiler in tsugi
+  reads those, and stage0 does not. One wholly of `>` cannot be declared,
+  since it may close two lists of type arguments.
+- `let T::(infix ±)(lhs:A, rhs:B):R { ... }` gives the type `T` the function
+  of `±`, as does `let ::(infix ±)...` in an extension of `T`. `a ± b` calls
+  the one of `a`'s type if it has one whose parameters fit, and otherwise
+  the one of `b`'s. Written out, it is `T::(infix ±)(a, b)`.
+- The functions of `+`, `-`, `*`, `/`, `%`, `&+`, `&-`, `&*` and `&/`, and of
+  `-` and `+` before a value, are the methods those operators are already:
+  `let ::(infix +)(lhs:Self, rhs:Self)` declares `.plus(rhs:Self)`, with
+  `lhs` for `self`. So their first value is a `Self`. No other operator
+  that is built in can be given a function.
+
 ## Lines
 
 A line that stops in the middle of an expression, as after an operator or a dot,
 goes on to the next. A line that begins with `+`, `-`, `~`, `...`, `..<`, `(`,
-`[` or `.` begins a new statement and never continues the one before; any other
-operator at the start of a line does continue it. So a long expression is broken after its
+`[` or `.`, or with an operator written against what follows it, begins a new
+statement and never continues the one before; any other operator at the
+start of a line does continue it. So a long expression is broken after its
 operators, not before them.

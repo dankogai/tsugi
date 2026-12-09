@@ -29,21 +29,305 @@ import {
 } from "./ast.ts";
 import { lex } from "./lexer.ts";
 import { checkRegExp } from "./regexp.ts";
-import type { Tok, TokKind } from "./lexer.ts";
+import type { Fix, Tok, TokKind } from "./lexer.ts";
 
-// Binary operators, loosest first. Comparisons do not chain.
-const LEVELS = [
-  ["??"],
-  ["||"],
-  ["&&"],
-  ["==", "!=", "===", "!==", "<", "<=", ">", ">="],
-  ["..<", "..."],
-  ["+", "-", "++", "|", "~", "&+", "&-"],
-  ["*", "/", "%", "&", "&*", "&/"],
-  ["<<", ">>", "&<<", "&>>"],
+// A precedence group, as Swift declares one: the groups it binds tighter
+// and looser than, and which way a run of its operators groups.
+export type Group = {
+  name: string;
+  pos: Pos;
+  higher: string[];
+  lower: string[];
+  assoc: string;
+};
+// `infix operator ±: Group`, `prefix operator √` or `postfix operator °`.
+export type OpDecl = { text: string; pos: Pos; fix: Fix; group: string };
+export type Operators = { groups: Group[]; ops: OpDecl[] };
+
+// Swift's precedence groups, each above the one before it but for
+// `DefaultPrecedence`, which is above `TernaryPrecedence` alone: how each
+// groups, and the operators in it that are built in.
+const SWIFT_GROUPS: [string, string, string, string[]][] = [
+  ["AssignmentPrecedence", "", "right", []],
+  ["TernaryPrecedence", "AssignmentPrecedence", "right", []],
+  ["DefaultPrecedence", "TernaryPrecedence", "none", []],
+  ["LogicalDisjunctionPrecedence", "TernaryPrecedence", "left", ["||"]],
+  ["LogicalConjunctionPrecedence", "LogicalDisjunctionPrecedence", "left", [
+    "&&",
+  ]],
+  ["ComparisonPrecedence", "LogicalConjunctionPrecedence", "none", [
+    "==",
+    "!=",
+    "===",
+    "!==",
+    "<",
+    "<=",
+    ">",
+    ">=",
+  ]],
+  ["NilCoalescingPrecedence", "ComparisonPrecedence", "right", ["??"]],
+  ["CastingPrecedence", "NilCoalescingPrecedence", "none", []],
+  ["RangeFormationPrecedence", "CastingPrecedence", "none", ["...", "..<"]],
+  ["AdditionPrecedence", "RangeFormationPrecedence", "left", [
+    "+",
+    "-",
+    "&+",
+    "&-",
+    "++",
+    "|",
+    "~",
+  ]],
+  ["MultiplicationPrecedence", "AdditionPrecedence", "left", [
+    "*",
+    "/",
+    "%",
+    "&",
+    "&*",
+    "&/",
+  ]],
+  ["BitwiseShiftPrecedence", "MultiplicationPrecedence", "none", [
+    "<<",
+    ">>",
+    "&<<",
+    "&>>",
+  ]],
 ];
-const COMPARISON = 3;
-const RANGE = 4;
+const RANGE_GROUP = "RangeFormationPrecedence";
+// The operators between two values that are built in.
+export const BUILTIN_INFIX = SWIFT_GROUPS.flatMap((g) => g[3]);
+// The operators before a value that are built in.
+const PREFIX = ["-", "+", "!", "~", "...", "..<"];
+// What a declared operator becomes the method of, if it is one of these.
+export const INFIX_METHODS: Record<string, string> = {
+  "+": "plus",
+  "-": "minus",
+  "*": "times",
+  "/": "div",
+  "%": "rem",
+  "&+": "plusNocheck",
+  "&-": "minusNocheck",
+  "&*": "timesNocheck",
+  "&/": "divNocheck",
+};
+export const PREFIX_METHODS: Record<string, string> = {
+  "-": "unaryMinus",
+  "+": "unaryPlus",
+};
+
+// The declaration of a precedence group or an operator that begins at
+// token `j`, at the start of a line, if one does: what it declares, and
+// the token after it.
+export function operatorDecl(
+  toks: Tok[],
+  j: number,
+): { end: number; group?: Group; op?: OpDecl } | undefined {
+  const t = toks[j];
+  if (t.k !== "lower" || (j > 0 && toks[j - 1].pos.line === t.pos.line)) {
+    return undefined;
+  }
+  const isOp = (k: number, text: string) =>
+    toks[k].k === "op" && toks[k].text === text;
+  const shown = (t: Tok) => t.k === "eof" ? "end of file" : "`" + t.text + "`";
+  if (
+    t.text === "precedencegroup" && toks[j + 1].k === "upper" &&
+    isOp(j + 2, "{")
+  ) {
+    const group: Group = {
+      name: toks[j + 1].text,
+      pos: toks[j + 1].pos,
+      higher: [],
+      lower: [],
+      assoc: "none",
+    };
+    let k = j + 3;
+    const said: string[] = [];
+    while (!isOp(k, "}")) {
+      const key = toks[k];
+      const keys = ["higherThan", "lowerThan", "associativity", "assignment"];
+      if (key.k !== "lower" || !keys.includes(key.text) || !isOp(k + 1, ":")) {
+        fail(
+          key.pos,
+          "a precedence group says `higherThan:`, `lowerThan:`, " +
+            "`associativity:` or `assignment:`, found " + shown(key),
+        );
+      }
+      if (said.includes(key.text)) {
+        fail(key.pos, "`" + key.text + "` is said twice");
+      }
+      said.push(key.text);
+      k += 2;
+      const v = toks[k];
+      if (key.text === "associativity") {
+        if (v.k !== "lower" || !["left", "right", "none"].includes(v.text)) {
+          fail(v.pos, "`associativity:` is `left`, `right` or `none`");
+        }
+        group.assoc = v.text;
+        k++;
+      } else if (key.text === "assignment") {
+        if (v.k !== "kw" || (v.text !== "true" && v.text !== "false")) {
+          fail(v.pos, "`assignment:` is `true` or `false`");
+        }
+        k++;
+      } else {
+        const names = key.text === "higherThan" ? group.higher : group.lower;
+        while (true) {
+          if (toks[k].k !== "upper") {
+            fail(
+              toks[k].pos,
+              "expected the name of a precedence group, found " +
+                shown(toks[k]),
+            );
+          }
+          names.push(toks[k++].text);
+          if (!isOp(k, ",")) break;
+          k++;
+        }
+      }
+    }
+    return { end: k + 1, group };
+  }
+  const fixes = ["infix", "prefix", "postfix"];
+  if (
+    fixes.includes(t.text) && toks[j + 1].k === "lower" &&
+    toks[j + 1].text === "operator"
+  ) {
+    const o = toks[j + 2];
+    if (o.k !== "op" || o.fix === undefined) {
+      fail(o.pos, "expected an operator, found " + shown(o));
+    }
+    const op: OpDecl = {
+      text: o.text,
+      pos: o.pos,
+      fix: t.text as Fix,
+      group: "",
+    };
+    let k = j + 3;
+    if (t.text === "infix") {
+      op.group = "DefaultPrecedence";
+      if (isOp(k, ":")) {
+        if (toks[k + 1].k !== "upper") {
+          fail(
+            toks[k + 1].pos,
+            "expected the name of a precedence group, found " +
+              shown(toks[k + 1]),
+          );
+        }
+        op.group = toks[k + 1].text;
+        k += 2;
+      }
+    }
+    return { end: k, op };
+  }
+  return undefined;
+}
+
+// The precedence groups and operators a file declares.
+export function declarations(toks: Tok[]): Operators {
+  const out: Operators = { groups: [], ops: [] };
+  for (let j = 0; j < toks.length; j++) {
+    const d = operatorDecl(toks, j);
+    if (d === undefined) continue;
+    if (d.group) out.groups.push(d.group);
+    if (d.op) out.ops.push(d.op);
+    j = d.end - 1;
+  }
+  return out;
+}
+
+// What the parser knows of operators: the group of each binary one, those
+// before and after a value, and for each group those it binds tighter
+// than, all the way down.
+type Table = {
+  assoc: Map<string, string>;
+  infix: Map<string, string>;
+  prefix: string[];
+  postfix: string[];
+  below: Map<string, string[]>;
+};
+
+// Swift's groups and the built-in operators, with what `decls` adds.
+function operatorTable(decls: Operators[]): Table {
+  const groups: Group[] = [];
+  const infix = new Map<string, string>();
+  const pos: Pos = { line: 0, col: 0 };
+  for (const [name, above, assoc, ops] of SWIFT_GROUPS) {
+    groups.push({ name, pos, higher: above ? [above] : [], lower: [], assoc });
+    for (const op of ops) infix.set(op, name);
+  }
+  const builtin = (text: string) =>
+    infix.has(text) || PREFIX.includes(text) || text === "=" ||
+    text === "=>" || COMPOUND.includes(text);
+  const table: Table = {
+    assoc: new Map(),
+    infix,
+    prefix: [],
+    postfix: [],
+    below: new Map(),
+  };
+  const ops: OpDecl[] = [];
+  for (const d of decls) {
+    for (const g of d.groups) {
+      if (groups.some((h) => h.name === g.name)) {
+        fail(g.pos, "there is already a precedence group `" + g.name + "`");
+      }
+      groups.push(g);
+    }
+    for (const op of d.ops) {
+      if (builtin(op.text)) {
+        fail(op.pos, "`" + op.text + "` is built in");
+      }
+      const same = ops.find((o) => o.text === op.text && o.fix === op.fix);
+      if (same !== undefined && same.group !== op.group) {
+        fail(op.pos, "`" + op.text + "` is already declared");
+      }
+      ops.push(op);
+    }
+  }
+  const named = (name: string, at: Pos) => {
+    if (!groups.some((g) => g.name === name)) {
+      fail(at, "there is no precedence group `" + name + "`");
+    }
+  };
+  // Each group's edges down: those it names above, and those that name
+  // it below them.
+  const down = new Map<string, string[]>();
+  for (const g of groups) down.set(g.name, []);
+  for (const g of groups) {
+    table.assoc.set(g.name, g.assoc);
+    for (const h of g.higher) {
+      named(h, g.pos);
+      down.get(g.name)!.push(h);
+    }
+    for (const h of g.lower) {
+      named(h, g.pos);
+      down.get(h)!.push(g.name);
+    }
+  }
+  for (const g of groups) {
+    const seen: string[] = [];
+    const visit = (name: string) => {
+      for (const h of down.get(name)!) {
+        if (seen.includes(h)) continue;
+        seen.push(h);
+        visit(h);
+      }
+    };
+    visit(g.name);
+    if (seen.includes(g.name)) {
+      fail(g.pos, "precedence group `" + g.name + "` is above itself");
+    }
+    table.below.set(g.name, seen);
+  }
+  for (const op of ops) {
+    if (op.fix === "infix") {
+      named(op.group, op.pos);
+      infix.set(op.text, op.group);
+    } else if (op.fix === "prefix") table.prefix.push(op.text);
+    else table.postfix.push(op.text);
+  }
+  return table;
+}
+
 const COMPOUND = [
   "+=",
   "-=",
@@ -89,8 +373,11 @@ export function parse(
   toks: Tok[],
   modName: string,
   library = false,
+  imported: Operators[] = [],
 ): Program {
   let i = 0;
+  // The operators of the modules this one uses, and its own.
+  const table = operatorTable([...imported, declarations(toks)]);
   const mod: Module = { name: modName, imports: [] };
   if (library) mod.library = true;
 
@@ -540,8 +827,14 @@ export function parse(
   // `kind` says whose function it is: nobody's, every value's of a type
   // (`let .name`), which gives it `self`, or the type's own (`let ::name`).
   // `changes` for `var .name`, whose `self` is a `var`.
-  function fnRest(kind: Owner["kind"], changes = false): FnDecl {
-    const name = kind === "fn"
+  function fnRest(
+    kind: Owner["kind"],
+    changes = false,
+    named?: Tok,
+  ): FnDecl {
+    const name = named !== undefined
+      ? named
+      : kind === "fn"
       ? expect("lower", undefined, "a function name")
       : memberName("a function name");
     const tparams = typeParams();
@@ -773,6 +1066,43 @@ export function parse(
     return wordAt(i) ? toks[i++] : expect("lower", undefined, what);
   }
 
+  // The name after `::`: a word, or `(infix ±)`, the function of an
+  // operator, by the name it has.
+  function staticName(): Tok {
+    if (!atOperatorName()) return memberName("a name after `::`");
+    return operatorName().name;
+  }
+  function atOperatorName(j = i): boolean {
+    return toks[j].k === "op" && toks[j].text === "(" &&
+      toks[j + 1].k === "lower" &&
+      ["infix", "prefix", "postfix"].includes(toks[j + 1].text);
+  }
+  // `(infix ±)`: the operator, and the name its function has, which is
+  // `infix±`, `prefix√` or `postfix°`, or of `+` and the rest, the method
+  // that the operator is.
+  function operatorName(): {
+    name: Tok;
+    fix: string;
+    op: Tok;
+    method?: string;
+  } {
+    op("(");
+    const fix = toks[i++].text;
+    const o = toks[i];
+    if (o.k !== "op" || o.fix === undefined) {
+      fail(o.pos, "expected an operator, found " + describe(o));
+    }
+    i++;
+    op(")");
+    const method = fix === "infix"
+      ? INFIX_METHODS[o.text]
+      : fix === "prefix"
+      ? PREFIX_METHODS[o.text]
+      : undefined;
+    const name: Tok = { k: "lower", text: method ?? fix + o.text, pos: o.pos };
+    return { name, fix, op: o, method };
+  }
+
   // `let` or `var`, which begins everything a trait or an extension holds.
   function letOrVar(): Tok {
     if (at("kw", "fn")) noFn();
@@ -904,6 +1234,11 @@ export function parse(
       } else methods.push(...propDecl(settable, kw.pos));
       return;
     }
+    if (at("op", "::") && atOperatorName(i + 1)) {
+      if (settable) fail(kw.pos, FN_LET);
+      methods.push(operatorFn());
+      return;
+    }
     if (at("op", "::") ? called(i + 1, true) : called(i)) {
       if (settable) fail(kw.pos, FN_LET);
       accept("::");
@@ -942,6 +1277,77 @@ export function parse(
     const g = letDecl(kw);
     globals.push(g);
     program.globals.push(g);
+  }
+
+  // `::(infix ±)(lhs:Self, rhs:Self):Self { ... }`, the function of an
+  // operator, which the type has as `infix±`, or `prefix√` or `postfix°`.
+  // Of `+`, `-`, `*`, `/`, `%`, `&+`, `&-`, `&*` and `&/`, and of `-` and
+  // `+` before a value, it is the method that operator is: `plus` and the
+  // rest, called on the first value.
+  function operatorFn(): FnDecl {
+    op("::");
+    const { name, fix, op: o, method } = operatorName();
+    const declared = fix === "infix"
+      ? table.infix.has(o.text)
+      : fix === "prefix"
+      ? table.prefix.includes(o.text)
+      : table.postfix.includes(o.text);
+    const builtin = SWIFT_GROUPS.some((g) => g[3].includes(o.text)) ||
+      PREFIX.includes(o.text);
+    if (method === undefined && builtin) {
+      fail(
+        o.pos,
+        "`" + o.text + "` is built in: of those, only `+` `-` `*` `/` `%` " +
+          "`&+` `&-` `&*` `&/`, and `-` and `+` before a value, are given " +
+          "functions",
+      );
+    }
+    if (method === undefined && !declared) {
+      fail(
+        o.pos,
+        "`" + o.text + "` is not declared: `" + fix + " operator " + o.text +
+          "`",
+      );
+    }
+    const f = fnRest("static", false, name);
+    const count = fix === "infix" ? 2 : 1;
+    if (f.params.length !== count) {
+      fail(
+        o.pos,
+        "the function of `" + o.text + "` " +
+          (count === 2 ? "takes two values" : "takes one value"),
+      );
+    }
+    if (method === undefined) return f;
+    // The method: its first value is `self`, by the name given it.
+    const first = f.params[0];
+    if (
+      first.ty.k !== "name" || first.ty.name !== "Self" ||
+      first.ty.args.length > 0
+    ) {
+      fail(
+        first.pos,
+        "the first value of `" + o.text + "` is a `Self`, as it is the " +
+          "method `" + method + "`",
+      );
+    }
+    const self: Expr = { k: "var", pos: first.pos, name: "self" };
+    const bound: Stmt = {
+      k: "let",
+      pos: first.pos,
+      name: first.name,
+      init: self,
+      mut: first.mut === true,
+    };
+    const body = f.body.k === "block"
+      ? { ...f.body, stmts: [bound, ...f.body.stmts] }
+      : f.body;
+    return {
+      ...f,
+      params: [selfParam(first.pos), ...f.params.slice(1)],
+      body,
+      self: true,
+    };
   }
 
   // The type an extension is of, `Type<T: Bound>`. Its arguments are the
@@ -1344,7 +1750,7 @@ export function parse(
   }
 
   function expr(): Expr {
-    return binary(0);
+    return chain(operand(), undefined);
   }
 
   // At `name:`, consumes it and returns the name.
@@ -1485,27 +1891,78 @@ export function parse(
       [")", "]", "}", ",", ";", "{"].some((c) => at("op", c));
   }
 
-  function binary(level: number): Expr {
-    if (level === LEVELS.length) return unary();
-    if (level === RANGE && (at("op", "...") || at("op", "..<"))) {
-      // `...b` and `..<b`: a range with no start of its own.
-      const t = toks[i++];
-      prefixed(t);
-      return { k: "unary", pos: t.pos, op: t.text + "x", e: binary(level + 1) };
-    }
-    let l = binary(level + 1);
+  // How group `a` stands to group `b`: it binds tighter, looser, the same,
+  // or neither, if nothing orders the two.
+  function order(a: string, b: string): string {
+    if (a === b) return "same";
+    if (table.below.get(a)!.includes(b)) return "higher";
+    if (table.below.get(b)!.includes(a)) return "lower";
+    return "none";
+  }
+
+  // The group of the binary operator that is next, if one is.
+  function infixAhead(): string | undefined {
+    const t = toks[i];
+    if (t.k !== "op") return undefined;
     // `+`, `-`, `~`, `...` and `..<` can also begin an expression, so at
-    // the start of a line they do.
-    while (
-      toks[i].k === "op" && LEVELS[level].includes(operator()) &&
-      !(fresh() && ["+", "-", "~", "...", "..<"].includes(toks[i].text))
-    ) {
+    // the start of a line they do, as does any operator against what
+    // follows it.
+    if (
+      fresh() &&
+      (["+", "-", "~", "...", "..<"].includes(t.text) || t.fix === "prefix")
+    ) return undefined;
+    const text = operator();
+    const g = table.infix.get(text);
+    if (g !== undefined) return g;
+    // An operator that is no other kind, after a value: one that wants
+    // declaring.
+    const known = text === "=" || text === "=>" || COMPOUND.includes(text) ||
+      PREFIX.includes(text) || table.prefix.includes(text) ||
+      table.postfix.includes(text);
+    if (t.fix !== undefined && !known) {
+      fail(
+        t.pos,
+        "`" + text + "` is not an operator between two values: declare " +
+          "it, as in `infix operator " + text + "`",
+      );
+    }
+    return undefined;
+  }
+
+  // The binary operators after `l` that bind tighter than group `outer`,
+  // with what they join: or, with no `outer`, all of them. A group that
+  // groups to the right goes on with operators of its own group too.
+  function chain(l: Expr, outer: string | undefined): Expr {
+    let last: string | undefined = undefined;
+    let lastText = "";
+    while (true) {
+      const g = infixAhead();
+      if (g === undefined) return l;
       const text = operator();
       const t = toks[i];
+      if (outer !== undefined) {
+        const o = order(g, outer);
+        if (o === "lower") return l;
+        if (o === "same" && table.assoc.get(g) !== "right") return l;
+        if (o === "none") unordered(t, text, outer);
+      }
+      if (last !== undefined && order(g, last) === "none") {
+        unordered(t, text, last);
+      }
+      if (last === g && table.assoc.get(g) === "none") {
+        fail(
+          t.pos,
+          "`" + lastText + "` and `" + text + "` do not chain: put one in " +
+            "parentheses",
+        );
+      }
+      last = g;
+      lastText = text;
       if (text === "..." && t.fix === "postfix") {
         // `a...`: a range with no end of its own.
         i++;
-        return { k: "unary", pos: t.pos, op: "x...", e: l };
+        l = { k: "unary", pos: t.pos, op: "x...", e: l };
+        continue;
       }
       // Swift's rule: an operator between two values has space on both
       // sides of it or on neither. Before a closing bracket it is missing
@@ -1521,12 +1978,16 @@ export function parse(
         );
       }
       i += shifted() ? 2 : 1;
+      if (text === "..." && closing()) {
+        l = { k: "unary", pos: t.pos, op: "x...", e: l };
+        continue;
+      }
+      const r = chain(operand(), g);
       if (text === "??") {
         // `a ?? b` is `a`'s value if it has one, and otherwise `b`, which
-        // is only then worked out. It groups to the right.
-        const r = binary(level);
+        // is only then worked out.
         const v: Expr = { k: "var", pos: t.pos, name: "%value" };
-        return {
+        l = {
           k: "match",
           pos: t.pos,
           scrut: l,
@@ -1535,16 +1996,32 @@ export function parse(
             { pat: { k: "wild", pos: t.pos }, body: r },
           ],
         };
+        continue;
       }
-      if (text === "..." && closing()) {
-        // `a...`: a range with no end of its own.
-        return { k: "unary", pos: t.pos, op: "x...", e: l };
-      }
-      const r = binary(level + 1);
       l = { k: "binary", pos: t.pos, op: text, l, r };
-      if (level === COMPARISON || level === RANGE) break;
     }
-    return l;
+  }
+
+  function unordered(t: Tok, text: string, group: string): never {
+    fail(
+      t.pos,
+      "nothing orders `" + text + "`, of " + table.infix.get(text) +
+        ", and the operator before it, of " + group +
+        ": put one in parentheses",
+    );
+  }
+
+  // What a binary operator joins: a unary expression, or `...b` or `..<b`,
+  // a range with no start of its own, whose end is what binds tighter
+  // than a range.
+  function operand(): Expr {
+    if (at("op", "...") || at("op", "..<")) {
+      const t = toks[i++];
+      prefixed(t);
+      const e = chain(operand(), RANGE_GROUP);
+      return { k: "unary", pos: t.pos, op: t.text + "x", e };
+    }
+    return unary();
   }
 
   // `^` makes or follows a reference; written between two values, or as
@@ -1571,6 +2048,19 @@ export function parse(
     if (at("op", "-") || at("op", "+") || at("op", "!") || at("op", "~")) {
       const t = toks[i++];
       prefixed(t);
+      return { k: "unary", pos: t.pos, op: t.text, e: unary() };
+    }
+    const t = toks[i];
+    if (t.k === "op" && t.fix === "prefix" && !PREFIX.includes(t.text)) {
+      // An operator declared to go before a value, as `√x`.
+      if (!table.prefix.includes(t.text)) {
+        fail(
+          t.pos,
+          "`" + t.text + "` is not an operator before a value: declare " +
+            "it, as in `prefix operator " + t.text + "`",
+        );
+      }
+      i++;
       return { k: "unary", pos: t.pos, op: t.text, e: unary() };
     }
     return postfix();
@@ -1614,6 +2104,15 @@ export function parse(
           e = { k: "call", pos: e.pos, callee: e, args: [closure()] };
         } else break;
         trailed = true;
+        continue;
+      }
+      const t = toks[i];
+      if (
+        t.k === "op" && t.fix === "postfix" && table.postfix.includes(t.text)
+      ) {
+        // An operator declared to go after a value, as `x°`.
+        i++;
+        e = { k: "unary", pos: t.pos, op: "x" + t.text, e };
         continue;
       }
       if (
@@ -1752,7 +2251,7 @@ export function parse(
         }
       }
       if (accept("::")) {
-        const member = memberName("a name after `::`");
+        const member = staticName();
         return {
           k: "static",
           pos,
@@ -1844,7 +2343,7 @@ export function parse(
     // `::name` is `Self::name`.
     if (at("op", "::")) {
       i++;
-      const member = memberName("a name after `::`");
+      const member = staticName();
       return {
         k: "static",
         pos,
@@ -2167,6 +2666,10 @@ export function parse(
         mod.imports.push(m.text);
         program.imports.push({ name: m.text, pos: m.pos });
       }
+    } else if (operatorDecl(toks, i) !== undefined) {
+      // Precedence groups and operators, which `declarations` has read.
+      i = operatorDecl(toks, i)!.end;
+      end();
     } else if (at("kw", "struct") || at("kw", "union") || at("kw", "enum")) {
       program.types.push(typeDecl());
     } else if (

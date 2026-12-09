@@ -1,0 +1,1 @@
+err_operator_type.tsugi:4:9: error: `+-` is not defined for Int64 and Int64

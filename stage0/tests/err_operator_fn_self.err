@@ -1,0 +1,1 @@
+err_operator_fn_self.tsugi:3:18: error: the first value of `+` is a `Self`, as it is the method `plus`

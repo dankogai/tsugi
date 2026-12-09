@@ -1,0 +1,1 @@
+err_shift_chain.tsugi:2:14: error: `<<` and `<<` do not chain: put one in parentheses

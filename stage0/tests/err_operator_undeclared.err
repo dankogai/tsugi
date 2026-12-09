@@ -1,0 +1,1 @@
+err_operator_undeclared.tsugi:2:9: error: `+-` is not an operator between two values: declare it, as in `infix operator +-`

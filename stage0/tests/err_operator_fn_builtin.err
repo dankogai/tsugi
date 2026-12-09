@@ -1,0 +1,1 @@
+err_operator_fn_builtin.tsugi:3:15: error: `<` is built in: of those, only `+` `-` `*` `/` `%` `&+` `&-` `&*` `&/`, and `-` and `+` before a value, are given functions

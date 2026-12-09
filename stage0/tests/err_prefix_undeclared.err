@@ -1,0 +1,1 @@
+err_prefix_undeclared.tsugi:3:7: error: `+/` is not an operator before a value: declare it, as in `prefix operator +/`

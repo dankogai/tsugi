@@ -47,6 +47,9 @@ gentler introduction read [tour.md](tour.md) first.
   and `fn`, which means nothing. After a `.` or `::` any of them but `nil`
   can be the name of a field, property or function: `a.union(b)`,
   `let .in(other:Self):Bool`.
+- `precedencegroup`, `infix`, `prefix`, `postfix` and `operator` are not
+  reserved: they [declare operators](operators.md#your-own-operators) only
+  at the start of a line at the top of a file, and are names anywhere else.
 - `$0`, `$1` and so on are the parameters of a [closure](#function-values)
   that names none, and `$` is the function it is written in.
 
@@ -1070,16 +1073,20 @@ follows one. [Ref.md](Ref.md) has examples.
 
 ## Expressions
 
-From loosest to tightest binding:
+From loosest to tightest binding, in Swift's precedence groups:
+`LogicalDisjunctionPrecedence`, `LogicalConjunctionPrecedence`,
+`ComparisonPrecedence`, `NilCoalescingPrecedence`,
+`RangeFormationPrecedence`, `AdditionPrecedence`,
+`MultiplicationPrecedence` and `BitwiseShiftPrecedence`.
 
 | Operators                   | Operands                             | Notes                         |
 | --------------------------- | ------------------------------------ | ----------------------------- |
-| `??`                        | `T?` and `T`                         | the left side's value, or else the right; groups right to left |
 | `\|\|`                      | `Bool`                               | right side only if needed     |
 | `&&`                        | `Bool`                               | right side only if needed     |
 | `==` `!=`                   | any type with [`Equatable`](#standard-traits) | same level as the next row  |
 | `===` `!==`                 | any type                             | identical, and not; same level |
 | `<` `<=` `>` `>=`           | any type with [`Comparable`](#standard-traits) | comparisons do not chain   |
+| `??`                        | `T?` and `T`                         | the left side's value, or else the right; groups right to left |
 | `..<` `...`                 | two integers of one type             | a [`Range`](#ranges); they do not chain |
 | `+` `-`                     | numbers, or a type with `plus`, `minus` | see below                  |
 | `&+` `&-`                   | integers, or a type with `plusNocheck`, `minusNocheck` | wrapping around; level of `+` |
@@ -1089,7 +1096,7 @@ From loosest to tightest binding:
 | `%`                         | integers, or a type with `rem`       | remainder; level of `*`       |
 | `&*` `&/`                   | integers, or a type with `timesNocheck`, `divNocheck` | wrapping around; level of `*` |
 | `&`                         | `Int64`, or a type with `intersection` | bitwise and; level of `*`   |
-| `<<` `>>`                   | `Int64`                              | smart shifts; `>>` keeps the sign |
+| `<<` `>>`                   | `Int64`                              | smart shifts; `>>` keeps the sign; they do not chain |
 | `&<<` `&>>`                 | `Int64`                              | shifts by the amount modulo the bits |
 | unary `-` `+`               | numbers, or a type with `unaryMinus`, `unaryPlus` |                  |
 | unary `!`                   | `Bool`                               | level of unary `-`            |
@@ -1097,17 +1104,30 @@ From loosest to tightest binding:
 | `try`                       | `Result<T, E>`, `T?`                 | the value, or else the function returns the failure; level of unary `-` |
 | `f(args)` `x[i]` `x.name` `x^` |                                   | calls, indexing, fields, [references](#references) |
 
-Binary operators of one level group left to right, except comparisons,
-which cannot be chained at all: `a < b < c` is an error. Both operands of a binary operator have the same type; nothing is
+Binary operators of one level group left to right, except `??`, which
+groups right to left, and comparisons, ranges and shifts, which cannot be
+chained at all: `a < b < c` is an error. Both operands of a binary operator have the same type; nothing is
 converted implicitly. Postfix forms bind tighter than unary ones, so `-x.hex`
 means `-(x.hex)`.
+
+A program declares operators of its own as Swift does, with
+`precedencegroup Name { higherThan: A lowerThan: B associativity: right }`,
+`infix operator ±: Group`, `prefix operator √` and `postfix operator °`, at
+the top of a file; the files that `use` it have them too. Two operators
+whose groups nothing orders are not mixed without parentheses. Each is a
+function of a type: `let T::(infix ±)(lhs:A, rhs:B):R`, or
+`let ::(infix ±)...` in an extension, which `T::(infix ±)(a, b)` calls.
+`a ± b` calls that of `a`'s type if one fits, and otherwise that of
+`b`'s. [operators.md](operators.md#your-own-operators) has more.
 
 On a struct, a union or a type parameter, `a + b` is `a.plus(b)`, `a - b`
 `a.minus(b)`, `a * b` `a.times(b)`, `a / b` `a.div(b)`, `a % b`
 `a.rem(b)`, `-a` `a.unaryMinus()` and `+a` `a.unaryPlus()`, and `a &+ b`
 `a.plusNocheck(b)`, `a &- b` `a.minusNocheck(b)`, `a &* b`
 `a.timesNocheck(b)` and `a &/ b` `a.divNocheck(b)`; on a type
-parameter they are the functions its traits ask for. If the other operand
+parameter they are the functions its traits ask for. Declaring
+`let T::(infix +)(lhs:Self, rhs:Self)` declares `.plus`, and so on for the
+rest: these are their methods. If the other operand
 is a number, a literal or of a number type, and the type has a function
 `::fromReal`, the number is first made `Type::fromReal(n)`: `1.0 + z` is
 `Complex::fromReal(1.0).plus(z)`. Compound assignments follow, as `a += b`

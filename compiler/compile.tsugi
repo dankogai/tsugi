@@ -45,6 +45,8 @@ struct Loader {
   .program:ast.Program,
   .loaded:[Bytes] = [],
   .library:Bool = false,
+  // The tokens of each file read, by its path.
+  .lexed:[Bytes:[lexer.Tok]] = [:],
 }
 
 extend Loader {
@@ -53,8 +55,24 @@ extend Loader {
   // next to the main file.
   // `hidden`: a file of the eval library, whose modules are its own.
   var .add(file:Bytes, mod:Bytes, src:Bytes, hidden:Bool = false) {
-    let toks = lexer.lex(src, file)
-    let parsed = parser.parse(toks, mod, hidden)
+    let toks = .tokens(file, src)
+    // The operators that the modules it uses declare, which it may use.
+    var imported:[parser.Operators] = []
+    var j = 0
+    while j + 1 < toks.count && !hidden {
+      if toks[j].kind == .kw && toks[j].text == 'use' &&
+        toks[j + 1].kind == .lower {
+        let target = .dir ++ toks[j + 1].text ++ '.tsugi'
+        match readFile(target) {
+          .ok(text) => {
+            imported.push(parser.declarations(.tokens(target, text)))
+          }
+          .err(_) => {}
+        }
+      }
+      j += 1
+    }
+    let parsed = parser.parse(toks, mod, hidden, operators: imported)
     if !hidden && mod != 'core' && wantsLibrary(toks, parsed) {
       .library = true
     }
@@ -92,6 +110,13 @@ extend Loader {
     // Top-level variables are made in this order: a module's after those
     // of the modules it imports.
     for g in parsed.globals { .program.globals.push(g) }
+  }
+
+  var .tokens(file:Bytes, src:Bytes):[lexer.Tok] {
+    if let toks = .lexed[file] { return toks }
+    let toks = lexer.lex(src, file)
+    .lexed[file] = toks
+    toks
   }
 
   // A module that a file of the eval library uses.

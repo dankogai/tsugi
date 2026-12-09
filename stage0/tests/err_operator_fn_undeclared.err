@@ -1,0 +1,1 @@
+err_operator_fn_undeclared.tsugi:3:15: error: `+-` is not declared: `infix operator +-`

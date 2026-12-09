@@ -1,0 +1,1 @@
+err_operator_group.tsugi:1:16: error: there is no precedence group `SumPrecedence`

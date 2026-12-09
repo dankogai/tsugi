@@ -1,0 +1,11 @@
+// The operators a module declares are those of every file that uses it.
+use money
+
+let main() {
+  let price = money.Cents(1000)
+  let tip = price *% 15
+  say(tip.n)
+  // `*%` binds tighter than `+`, and looser than `*`.
+  say((price + price *% 10).n)
+  say((price *% 2 * 5).n)
+}

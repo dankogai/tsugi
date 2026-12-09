@@ -3,7 +3,7 @@ import { CompileError, fail, type Program } from "./ast.ts";
 import { check } from "./check.ts";
 import { emit } from "./emit.ts";
 import { lex, type Tok } from "./lexer.ts";
-import { parse } from "./parser.ts";
+import { declarations, type Operators, parse } from "./parser.ts";
 
 // core.tsugi sits next to the compiler and is part of every program.
 let core: string | undefined = undefined;
@@ -77,9 +77,27 @@ export function load(path: string, read: Read): Program {
   let library = false;
 
   // `hidden`: a file of the eval library, whose modules are its own.
+  // The tokens of each file read, by its path.
+  const lexed = new Map<string, Tok[]>();
+  function tokens(file: string, src: string): Tok[] {
+    if (!lexed.has(file)) lexed.set(file, lex(src, file));
+    return lexed.get(file)!;
+  }
+
   function add(file: string, mod: string, src: string, hidden = false) {
-    const toks = lex(src, file);
-    const parsed = parse(toks, mod, hidden);
+    const toks = tokens(file, src);
+    // The operators that the modules it uses declare, which it may use.
+    const imported: Operators[] = [];
+    for (let j = 0; j + 1 < toks.length && !hidden; j++) {
+      if (toks[j].k !== "kw" || toks[j].text !== "use") continue;
+      if (toks[j + 1].k !== "lower") continue;
+      const target = dir + toks[j + 1].text + ".tsugi";
+      const text = read(target);
+      if (text !== undefined) {
+        imported.push(declarations(tokens(target, text)));
+      }
+    }
+    const parsed = parse(toks, mod, hidden, imported);
     if (!hidden && mod !== "core" && wantsLibrary(toks, parsed)) {
       library = true;
     }

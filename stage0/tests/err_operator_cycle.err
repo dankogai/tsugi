@@ -1,0 +1,1 @@
+err_operator_cycle.tsugi:1:17: error: precedence group `A` is above itself

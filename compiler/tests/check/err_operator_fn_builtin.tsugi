@@ -1,0 +1,5 @@
+struct P { .x:I64 }
+
+let P::(infix <)(lhs:P, rhs:P):Bool { lhs.x < rhs.x }
+
+let main() {}

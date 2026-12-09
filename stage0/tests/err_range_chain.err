@@ -1,1 +1,1 @@
-err_range_chain.tsugi:3:12: error: expected `)`, found `...`
+err_range_chain.tsugi:3:12: error: `..<` and `...` do not chain: put one in parentheses

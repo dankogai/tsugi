@@ -1,0 +1,5 @@
+trait Monoid {
+  let ::(infix <+>)(lhs:Self, rhs:Self):Self
+}
+
+let main() {}

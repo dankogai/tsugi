@@ -1339,6 +1339,29 @@ extend Parser {
   // rest, called on the first value.
   var .operatorFn():ast.FnDecl {
     .op('::')
+    let named = .operatorNamed()
+    var f = .fnRest('static', false, .some(named.name))
+    if let first = .operatorParams(named, f.params) {
+      // The method: its first value is `self`, by the name given it.
+      let me = expression(first.pos, .varExpr(name: 'self'))
+      let bound = ast.stmt(
+        first.pos,
+        .letStmt(name: first.name, ann: nil, init: me, mut: first.mut),
+      )
+      f.params = [selfParam(first.pos)] ++ f.params.slice(1, f.params.count)
+      f.takesSelf = true
+      if let make = f.later {
+        f.later = .some({ withBound(make(), bound) })
+      } else {
+        f.body = withBound(f.body, bound)
+      }
+    }
+    f
+  }
+
+  // `(infix ±)` after `::`, of an operator that is declared, or of one of
+  // the built-in operators that are methods.
+  var .operatorNamed():OperatorName {
     let named = .operatorName()
     let o = named.op
     let method = named.method
@@ -1367,17 +1390,22 @@ extend Parser {
           o.text ++ '`',
       )
     }
-    var f = .fnRest('static', false, .some(named.name))
-    let count = if fix == 'infix' { 2 } else { 1 }
-    if f.params.count != count {
+    named
+  }
+
+  // Checks the values of the function of an operator, and of a method
+  // gives the first, which stands for `self`.
+  let .operatorParams(named:OperatorName, ps:[ast.Param]):ast.Param? {
+    let o = named.op
+    let count = if named.fix == 'infix' { 2 } else { 1 }
+    if ps.count != count {
       let takes = if count == 2 { 'takes two values' } else {
         'takes one value'
       }
       ast.fail(o.pos, 'the function of `' ++ o.text ++ '` ' ++ takes)
     }
-    if method == '' { return f }
-    // The method: its first value is `self`, by the name given it.
-    let first = f.params[0]
+    if named.method == '' { return nil }
+    let first = ps[0]
     let isSelf = match first.ty {
       .namedType(_, name, _, args, _, _) => name == 'Self' && args.count == 0,
       _ => false,
@@ -1386,22 +1414,10 @@ extend Parser {
       ast.fail(
         first.pos,
         'the first value of `' ++ o.text ++ '` is a `Self`, as it is the ' ++
-          'method `' ++ method ++ '`',
+          'method `' ++ named.method ++ '`',
       )
     }
-    let me = expression(first.pos, .varExpr(name: 'self'))
-    let bound = ast.stmt(
-      first.pos,
-      .letStmt(name: first.name, ann: nil, init: me, mut: first.mut),
-    )
-    f.params = [selfParam(first.pos)] ++ f.params.slice(1, f.params.count)
-    f.takesSelf = true
-    if let make = f.later {
-      f.later = .some({ withBound(make(), bound) })
-    } else {
-      f.body = withBound(f.body, bound)
-    }
-    f
+    .some(first)
   }
 
   var .memberName(what:Bytes):lexer.Tok {
@@ -1438,6 +1454,33 @@ extend Parser {
       let settable = kw.text == 'var'
       let dotted = .accept('.')
       let typed = !dotted && .accept('::')
+      if typed && .atOperatorName(.i) {
+        // `let ::(infix ±)(lhs:Self, rhs:Self):Self` asks for the function
+        // of an operator, or of `+` and the rest for the method it is.
+        if settable { ast.fail(kw.pos, fnLet) }
+        let named = .operatorNamed()
+        var ps = .params(
+          '',
+          [],
+          'a trait asks for no default values: the function that keeps ' ++
+            'the promise may give them',
+        )
+        var takesSelf = false
+        if let p = .operatorParams(named, ps) {
+          ps[0] = selfParam(p.pos)
+          takesSelf = true
+        }
+        let ret = if .accept(':') { Option.some(.typeExpr()) } else { nil }
+        .end()
+        methods.push(ast.MethodSig {
+          name: named.name.text,
+          pos: named.name.pos,
+          params: ps,
+          ret: ret,
+          takesSelf: takesSelf,
+        })
+        continue
+      }
       let m = .memberName('a name')
       if .isOp('(') {
         // `let .name(...)` is called on a value and `let ::name(...)` on

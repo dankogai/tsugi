@@ -46,6 +46,7 @@ a point at 3,4
 | `let .name:R`              | a property that is read, `x.name`            |
 | `let ::name:R`             | a property of the type, `T::name`            |
 | `var .name:R`              | a property that is read and assigned to      |
+| `let ::(infix ±)(lhs:Self, rhs:Self):R` | the function of an operator, `a ± b`; [below](#operators) |
 
 `Self` in a trait stands for the type that implements it.
 
@@ -151,6 +152,60 @@ On a type parameter, as on any type but a number, `a + b` is
 `a.plus(b)`, so with a trait that asks for `let .plus(y:Self):Self`,
 `sum = sum + x` works: see [operators.md](operators.md#arithmetic). The
 numbers have `plus` already, from [`Numeric`](#the-number-traits).
+
+## Operators
+
+A trait may ask for the function of an operator, written as a type gives
+one (see [operators.md](operators.md#your-own-operators)). Generic code
+can then use the operator on the type parameter:
+
+```tsugi
+infix operator <+>: AdditionPrecedence
+prefix operator ~~
+
+trait Monoid {
+  let ::empty:Self
+  let ::(infix <+>)(lhs:Self, rhs:Self):Self
+  let ::(prefix ~~)(x:Self):Self
+}
+
+extend I64:Monoid {
+  let ::empty = 0
+  let ::(infix <+>)(lhs:I64, rhs:I64):I64 { lhs + rhs }
+  let ::(prefix ~~)(x:I64):I64 { x * 10 }
+}
+
+extend String:Monoid {
+  let ::empty = String('')
+  let ::(infix <+>)(lhs:String, rhs:String):String { lhs ++ rhs }
+  let ::(prefix ~~)(x:String):String { x ++ x }
+}
+
+let concat<T:Monoid>(xs:[T]):T {
+  var out = T::empty
+  for x in xs { out = out <+> ~~x }
+  out
+}
+
+let main() {
+  say(concat([1, 2, 3]))
+  say(concat([String('ab'), String('c')]))
+}
+```
+
+```text
+60
+ababcc
+```
+
+- An operator is asked for as `let ::(infix ±)`, `let ::(prefix √)` or
+  `let ::(postfix °)`. Like other functions of a type, it has no `var`.
+- Asking for `+`, `-`, `*`, `/`, `%`, `&+`, `&-`, `&*` or `&/`, or for `-`
+  or `+` before a value, asks for the method it is: `let ::(infix +)(lhs:
+  Self, rhs:Self):Self` is `let .plus(rhs:Self):Self`. So the first value
+  is a `Self`.
+- On values of a type parameter, `a ± b` is the function of `±` in one of
+  its traits; if neither operand's type has one, it is an error.
 
 ## Refining a trait
 

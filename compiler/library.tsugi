@@ -3222,6 +3222,30 @@ r `postfix\xc2\xb0`.
   // rest, called on the first value.
   var .operatorFn():ast.FnDecl {
     .op(\'::\')
+    let named = .operatorNamed()
+    var f = .fnRest(\'static\', false, .some(named.name))
+    if let first = .operatorParams(named, f.params) {
+      // The method: its first value is `self`, by the name given it.
+      let me = expression(first.pos, .varExpr(name: \'self\'))
+      let bound = ast.stmt(
+        first.pos,
+        .letStmt(name: first.name, ann: nil, init: me, mut: first.mut),
+      )
+      f.params = [selfParam(first.pos)] ++ f.params.slice(1, f.params.count)
+      f.takesSelf = true
+      if let make = f.later {
+        f.later = .some({ withBound(make(), bound) })
+      } else {
+        f.body = withBound(f.body, bound)
+      }
+    }
+    f
+  }
+
+  // `(infix \xc2\xb1)` after `::`, of an operator that is declared, or of one \
+of
+  // the built-in operators that are methods.
+  var .operatorNamed():OperatorName {
     let named = .operatorName()
     let o = named.op
     let method = named.method
@@ -3251,17 +3275,22 @@ r `postfix\xc2\xb0`.
           o.text ++ \'`\',
       )
     }
-    var f = .fnRest(\'static\', false, .some(named.name))
-    let count = if fix == \'infix\' { 2 } else { 1 }
-    if f.params.count != count {
+    named
+  }
+
+  // Checks the values of the function of an operator, and of a method
+  // gives the first, which stands for `self`.
+  let .operatorParams(named:OperatorName, ps:[ast.Param]):ast.Param? {
+    let o = named.op
+    let count = if named.fix == \'infix\' { 2 } else { 1 }
+    if ps.count != count {
       let takes = if count == 2 { \'takes two values\' } else {
         \'takes one value\'
       }
       ast.fail(o.pos, \'the function of `\' ++ o.text ++ \'` \' ++ takes)
     }
-    if method == \'\' { return f }
-    // The method: its first value is `self`, by the name given it.
-    let first = f.params[0]
+    if named.method == \'\' { return nil }
+    let first = ps[0]
     let isSelf = match first.ty {
       .namedType(_, name, _, args, _, _) => name == \'Self\' && args.count == 0\
 ,
@@ -3272,22 +3301,10 @@ r `postfix\xc2\xb0`.
         first.pos,
         \'the first value of `\' ++ o.text ++ \'` is a `Self`, as it is the \' \
 ++
-          \'method `\' ++ method ++ \'`\',
+          \'method `\' ++ named.method ++ \'`\',
       )
     }
-    let me = expression(first.pos, .varExpr(name: \'self\'))
-    let bound = ast.stmt(
-      first.pos,
-      .letStmt(name: first.name, ann: nil, init: me, mut: first.mut),
-    )
-    f.params = [selfParam(first.pos)] ++ f.params.slice(1, f.params.count)
-    f.takesSelf = true
-    if let make = f.later {
-      f.later = .some({ withBound(make(), bound) })
-    } else {
-      f.body = withBound(f.body, bound)
-    }
-    f
+    .some(first)
   }
 
   var .memberName(what:Bytes):lexer.Tok {
@@ -3324,6 +3341,34 @@ r `postfix\xc2\xb0`.
       let settable = kw.text == \'var\'
       let dotted = .accept(\'.\')
       let typed = !dotted && .accept(\'::\')
+      if typed && .atOperatorName(.i) {
+        // `let ::(infix \xc2\xb1)(lhs:Self, rhs:Self):Self` asks for the funct\
+ion
+        // of an operator, or of `+` and the rest for the method it is.
+        if settable { ast.fail(kw.pos, fnLet) }
+        let named = .operatorNamed()
+        var ps = .params(
+          \'\',
+          [],
+          \'a trait asks for no default values: the function that keeps \' ++
+            \'the promise may give them\',
+        )
+        var takesSelf = false
+        if let p = .operatorParams(named, ps) {
+          ps[0] = selfParam(p.pos)
+          takesSelf = true
+        }
+        let ret = if .accept(\':\') { Option.some(.typeExpr()) } else { nil }
+        .end()
+        methods.push(ast.MethodSig {
+          name: named.name.text,
+          pos: named.name.pos,
+          params: ps,
+          ret: ret,
+          takesSelf: takesSelf,
+        })
+        continue
+      }
       let m = .memberName(\'a name\')
       if .isOp(\'(\') {
         // `let .name(...)` is called on a value and `let ::name(...)` on
@@ -7461,49 +7506,82 @@ extend Checker {
     }
   }
 
-  // The type of the two operands of a comparison, which is one type.
-  // Float literals on the left take theirs from the right.
-  // `T::fromReal(e)`: the number `e` made a value of `t`, a type of core\'s
-  // or the program\'s, for arithmetic with one. `full` is its name.
   // `T::name`, the function of an operator applied to values of types
   // `ts`, where `T` is the first of them that has one: the first whose
-  // parameters may be of those types, or failing that the first.
+  // parameters may be of those types, or failing that the first. A type
+  // parameter has the one its traits ask for.
   let .operatorFn(ts:[ast.Type], name:Bytes, pos:ast.Pos):ast.Expr? {
-    var heads:[Bytes] = []
+    // Each candidate: the type it is of, its function, and whether that
+    // type is a type parameter.
+    var tys:[Bytes] = []
+    var fns:[Bytes] = []
+    var params:[Bool] = []
     for t in ts {
-      if let head = ast.typeHead(t) {
-        if !ast.has(heads, head) && .info.fns.has(head ++ \'::\' ++ name) {
-          heads.push(head)
+      match t {
+        .paramTy(p) => {
+          for b in .boundsFor(p) {
+            if .info.fns.has(b ++ \'::\' ++ name) && !ast.has(tys, p) {
+              tys.push(p)
+              fns.push(b ++ \'::\' ++ name)
+              params.push(true)
+              break
+            }
+          }
+        }
+        _ => {
+          if let head = ast.typeHead(t) {
+            if !ast.has(tys, head) && .info.fns.has(head ++ \'::\' ++ name) {
+              tys.push(head)
+              fns.push(head ++ \'::\' ++ name)
+              params.push(false)
+            }
+          }
         }
       }
     }
-    if heads.count == 0 { return nil }
-    var chosen = heads[0]
-    for h in heads {
-      let f = ast.sure(.info.fns[h ++ \'::\' ++ name])
+    if tys.count == 0 { return nil }
+    var chosen = 0
+    for c in 0 ..< tys.count {
+      let f = ast.sure(.info.fns[fns[c]])
       var all = true
       for k in 0 ..< f.params.count {
-        let a = ast.typeHead(ast.prune(f.params[k])) ?? \'\'
-        let b = ast.typeHead(ts[k]) ?? \'\'
+        // A trait\'s `Self` is the type parameter; any other type parameter
+        // of the function may be anything.
+        let a = match ast.prune(f.params[k]) {
+          .paramTy(n) => if params[c] && n == \'Self\' {
+            \'<\' ++ tys[c] ++ \'>\'
+          } else {
+            \'\'
+          },
+          p => ast.typeHead(p) ?? \'\',
+        }
+        let b = match ts[k] {
+          .paramTy(n) => \'<\' ++ n ++ \'>\',
+          t => ast.typeHead(t) ?? \'\',
+        }
         if a != \'\' && b != \'\' && a != b { all = false }
       }
       if all {
-        chosen = h
+        chosen = c
         break
       }
     }
+    let ty = tys[chosen]
+    let head = if params[chosen] { \'\' } else { ty }
     .some(ast.expr(
       pos: pos,
       node: .staticExpr(
-        tyName: chosen,
+        tyName: ty,
         mod: nil,
         name: name,
         namePos: pos,
-        head: chosen,
+        head: head,
       ),
     ))
   }
 
+  // `T::fromReal(e)`: the number `e` made a value of `t`, a type of core\'s
+  // or the program\'s, for arithmetic with one. `full` is its name.
   var .fromReal(var e:ast.Expr, t:ast.Type, full:Bytes):ast.Expr {
     if numeral(e) {
       // A number written out is of the type `fromReal` wants for `t`:
@@ -7528,6 +7606,8 @@ extend Checker {
     ast.expr(pos: e.pos, node: .callExpr(callee: callee, args: [e]))
   }
 
+  // The type of the two operands of a comparison, which is one type.
+  // Float literals on the left take theirs from the right.
   var .sides(var l:ast.Expr, var r:ast.Expr, what:Bytes):ast.Type {
     if literal(l) && !literal(r) {
       let t = .infer(var r)

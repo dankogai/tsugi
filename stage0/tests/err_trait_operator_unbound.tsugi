@@ -1,0 +1,9 @@
+infix operator <+>
+
+trait Monoid {
+  let ::(infix <+>)(lhs:Self, rhs:Self):Self
+}
+
+let twice<T>(x:T):T { x <+> x }
+
+let main() {}

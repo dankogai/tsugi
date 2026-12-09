@@ -1,0 +1,85 @@
+// A trait may ask for operators, so that generic code can use them on a
+// type parameter.
+infix operator <+>: AdditionPrecedence
+prefix operator ~~
+postfix operator *!
+infix operator **: MultiplicationPrecedence
+
+trait Monoid {
+  let ::empty:Self
+  let ::(infix <+>)(lhs:Self, rhs:Self):Self
+}
+
+// `+` and `-` are the methods `plus` and `unaryMinus`.
+trait Group: Monoid {
+  let ::(infix +)(lhs:Self, rhs:Self):Self
+  let ::(prefix -)(x:Self):Self
+  let ::(prefix ~~)(x:Self):Self
+  let ::(postfix *!)(x:Self):I64
+}
+
+// A number before the value: `I64` has a `**` of its own as well.
+trait Scalable {
+  let ::(infix **)(lhs:I64, rhs:Self):Self
+}
+
+// An extension of the trait uses its operators on `Self`.
+extend Monoid {
+  let .doubled():Self { self <+> self }
+}
+
+struct Vec { .x:I64, .y:I64 }
+
+extend Vec:Monoid {
+  let ::empty = Vec(0, 0)
+  let ::(infix <+>)(lhs:Self, rhs:Self):Self {
+    Vec(lhs.x + rhs.x, lhs.y + rhs.y)
+  }
+}
+
+extend Vec:Group {
+  let ::(infix +)(lhs:Self, rhs:Self):Self { lhs <+> rhs }
+  let ::(prefix -)(x:Self):Self { Vec(-x.x, -x.y) }
+  let ::(prefix ~~)(x:Self):Self { Vec(x.y, x.x) }
+  let ::(postfix *!)(x:Self):I64 { x.x * x.y }
+}
+
+extend I64:Monoid {
+  let ::empty = 1
+  let ::(infix <+>)(lhs:I64, rhs:I64):I64 { lhs * rhs }
+}
+
+extend Vec:Scalable {
+  let ::(infix **)(lhs:I64, rhs:Self):Self { Vec(lhs * rhs.x, lhs * rhs.y) }
+}
+
+let I64::(infix **)(lhs:I64, rhs:I64):I64 { lhs * lhs * rhs }
+
+// Generic code, with the operators of `T`'s traits.
+let concat<T:Monoid>(xs:[T]):T {
+  var out = T::empty
+  for x in xs { out = out <+> x }
+  out
+}
+
+let twice<T:Group>(x:T):T { x + x <+> -(~~x) }
+
+let triple<T:Scalable>(x:T):T { 3 ** x }
+
+let area<T:Group>(x:T):I64 { x*! }
+
+let main() {
+  let v = concat([Vec(1, 2), Vec(3, 4), Vec(5, 6)])
+  say(v.x)
+  say(v.y)
+  say(concat([2, 3, 7]))
+  let w = twice(Vec(1, 10))
+  say(w.x)
+  say(w.y)
+  say(area(Vec(3, 4)))
+  say(triple(Vec(1, 2)).y)
+  say(2 ** 5)
+  say(Vec(2, 5).doubled().y)
+  say(5.doubled())
+  say(Vec::(infix <+>)(Vec(1, 1), Vec(2, 2)).x)
+}

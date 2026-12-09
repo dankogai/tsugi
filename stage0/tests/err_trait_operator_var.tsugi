@@ -1,0 +1,7 @@
+infix operator <+>
+
+trait Monoid {
+  var ::(infix <+>)(lhs:Self, rhs:Self):Self
+}
+
+let main() {}

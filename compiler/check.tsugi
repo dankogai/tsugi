@@ -2333,49 +2333,82 @@ extend Checker {
     }
   }
 
-  // The type of the two operands of a comparison, which is one type.
-  // Float literals on the left take theirs from the right.
-  // `T::fromReal(e)`: the number `e` made a value of `t`, a type of core's
-  // or the program's, for arithmetic with one. `full` is its name.
   // `T::name`, the function of an operator applied to values of types
   // `ts`, where `T` is the first of them that has one: the first whose
-  // parameters may be of those types, or failing that the first.
+  // parameters may be of those types, or failing that the first. A type
+  // parameter has the one its traits ask for.
   let .operatorFn(ts:[ast.Type], name:Bytes, pos:ast.Pos):ast.Expr? {
-    var heads:[Bytes] = []
+    // Each candidate: the type it is of, its function, and whether that
+    // type is a type parameter.
+    var tys:[Bytes] = []
+    var fns:[Bytes] = []
+    var params:[Bool] = []
     for t in ts {
-      if let head = ast.typeHead(t) {
-        if !ast.has(heads, head) && .info.fns.has(head ++ '::' ++ name) {
-          heads.push(head)
+      match t {
+        .paramTy(p) => {
+          for b in .boundsFor(p) {
+            if .info.fns.has(b ++ '::' ++ name) && !ast.has(tys, p) {
+              tys.push(p)
+              fns.push(b ++ '::' ++ name)
+              params.push(true)
+              break
+            }
+          }
+        }
+        _ => {
+          if let head = ast.typeHead(t) {
+            if !ast.has(tys, head) && .info.fns.has(head ++ '::' ++ name) {
+              tys.push(head)
+              fns.push(head ++ '::' ++ name)
+              params.push(false)
+            }
+          }
         }
       }
     }
-    if heads.count == 0 { return nil }
-    var chosen = heads[0]
-    for h in heads {
-      let f = ast.sure(.info.fns[h ++ '::' ++ name])
+    if tys.count == 0 { return nil }
+    var chosen = 0
+    for c in 0 ..< tys.count {
+      let f = ast.sure(.info.fns[fns[c]])
       var all = true
       for k in 0 ..< f.params.count {
-        let a = ast.typeHead(ast.prune(f.params[k])) ?? ''
-        let b = ast.typeHead(ts[k]) ?? ''
+        // A trait's `Self` is the type parameter; any other type parameter
+        // of the function may be anything.
+        let a = match ast.prune(f.params[k]) {
+          .paramTy(n) => if params[c] && n == 'Self' {
+            '<' ++ tys[c] ++ '>'
+          } else {
+            ''
+          },
+          p => ast.typeHead(p) ?? '',
+        }
+        let b = match ts[k] {
+          .paramTy(n) => '<' ++ n ++ '>',
+          t => ast.typeHead(t) ?? '',
+        }
         if a != '' && b != '' && a != b { all = false }
       }
       if all {
-        chosen = h
+        chosen = c
         break
       }
     }
+    let ty = tys[chosen]
+    let head = if params[chosen] { '' } else { ty }
     .some(ast.expr(
       pos: pos,
       node: .staticExpr(
-        tyName: chosen,
+        tyName: ty,
         mod: nil,
         name: name,
         namePos: pos,
-        head: chosen,
+        head: head,
       ),
     ))
   }
 
+  // `T::fromReal(e)`: the number `e` made a value of `t`, a type of core's
+  // or the program's, for arithmetic with one. `full` is its name.
   var .fromReal(var e:ast.Expr, t:ast.Type, full:Bytes):ast.Expr {
     if numeral(e) {
       // A number written out is of the type `fromReal` wants for `t`:
@@ -2400,6 +2433,8 @@ extend Checker {
     ast.expr(pos: e.pos, node: .callExpr(callee: callee, args: [e]))
   }
 
+  // The type of the two operands of a comparison, which is one type.
+  // Float literals on the left take theirs from the right.
   var .sides(var l:ast.Expr, var r:ast.Expr, what:Bytes):ast.Type {
     if literal(l) && !literal(r) {
       let t = .infer(var r)

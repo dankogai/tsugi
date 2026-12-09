@@ -1,0 +1,1 @@
+err_trait_operator_undeclared.tsugi:2:16: error: `<+>` is not declared: `infix operator <+>`

@@ -1,0 +1,1 @@
+err_trait_operator_self.tsugi:2:19: error: the first value of `*` is a `Self`, as it is the method `times`

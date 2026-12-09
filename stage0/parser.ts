@@ -1129,6 +1129,28 @@ export function parse(
       const settable = kw.text === "var";
       const dotted = accept(".");
       const typed = !dotted && accept("::");
+      if (typed && atOperatorName()) {
+        // `let ::(infix ±)(lhs:Self, rhs:Self):Self` asks for the function
+        // of an operator, or of `+` and the rest for the method it is.
+        if (settable) fail(kw.pos, FN_LET);
+        const { name, fix, op: o, method } = operatorNamed();
+        const ps = params(
+          "a trait asks for no default values: the function that keeps " +
+            "the promise may give them",
+        );
+        const first = operatorParams(o, fix, method, ps);
+        if (first !== undefined) ps[0] = selfParam(first.pos);
+        const ret = accept(":") ? typeExpr() : undefined;
+        end();
+        methods.push({
+          name: name.text,
+          pos: name.pos,
+          params: ps,
+          ret,
+          self: first !== undefined,
+        });
+        continue;
+      }
       const m = memberName("a name");
       if (at("op", "(")) {
         // `let .name(...)` is called on a value and `let ::name(...)` on
@@ -1286,7 +1308,35 @@ export function parse(
   // rest, called on the first value.
   function operatorFn(): FnDecl {
     op("::");
-    const { name, fix, op: o, method } = operatorName();
+    const { name, fix, op: o, method } = operatorNamed();
+    const f = fnRest("static", false, name);
+    const first = operatorParams(o, fix, method, f.params);
+    if (first === undefined) return f;
+    // The method: its first value is `self`, by the name given it.
+    const self: Expr = { k: "var", pos: first.pos, name: "self" };
+    const bound: Stmt = {
+      k: "let",
+      pos: first.pos,
+      name: first.name,
+      init: self,
+      mut: first.mut === true,
+    };
+    const body = f.body.k === "block"
+      ? { ...f.body, stmts: [bound, ...f.body.stmts] }
+      : f.body;
+    return {
+      ...f,
+      params: [selfParam(first.pos), ...f.params.slice(1)],
+      body,
+      self: true,
+    };
+  }
+
+  // `(infix ±)` after `::`, of an operator that is declared, or of one of
+  // the built-in operators that are methods.
+  function operatorNamed(): ReturnType<typeof operatorName> {
+    const named = operatorName();
+    const { fix, op: o, method } = named;
     const declared = fix === "infix"
       ? table.infix.has(o.text)
       : fix === "prefix"
@@ -1309,18 +1359,27 @@ export function parse(
           "`",
       );
     }
-    const f = fnRest("static", false, name);
+    return named;
+  }
+
+  // Checks the values of the function of `o`, and of a method gives the
+  // first, which stands for `self`.
+  function operatorParams(
+    o: Tok,
+    fix: string,
+    method: string | undefined,
+    ps: Param[],
+  ): Param | undefined {
     const count = fix === "infix" ? 2 : 1;
-    if (f.params.length !== count) {
+    if (ps.length !== count) {
       fail(
         o.pos,
         "the function of `" + o.text + "` " +
           (count === 2 ? "takes two values" : "takes one value"),
       );
     }
-    if (method === undefined) return f;
-    // The method: its first value is `self`, by the name given it.
-    const first = f.params[0];
+    if (method === undefined) return undefined;
+    const first = ps[0];
     if (
       first.ty.k !== "name" || first.ty.name !== "Self" ||
       first.ty.args.length > 0
@@ -1331,23 +1390,7 @@ export function parse(
           "method `" + method + "`",
       );
     }
-    const self: Expr = { k: "var", pos: first.pos, name: "self" };
-    const bound: Stmt = {
-      k: "let",
-      pos: first.pos,
-      name: first.name,
-      init: self,
-      mut: first.mut === true,
-    };
-    const body = f.body.k === "block"
-      ? { ...f.body, stmts: [bound, ...f.body.stmts] }
-      : f.body;
-    return {
-      ...f,
-      params: [selfParam(first.pos), ...f.params.slice(1)],
-      body,
-      self: true,
-    };
+    return first;
   }
 
   // The type an extension is of, `Type<T: Bound>`. Its arguments are the

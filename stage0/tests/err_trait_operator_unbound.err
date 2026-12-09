@@ -1,0 +1,1 @@
+err_trait_operator_unbound.tsugi:7:25: error: `<+>` is not defined for T and T

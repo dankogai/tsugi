@@ -191,8 +191,9 @@ and runs every golden test in `stage0/tests`.
   `infix operator ±: AdditionPrecedence`, `prefix` and `postfix`, each a
   function of a type, `let T::(infix ±)(lhs:Self, rhs:Self):Self`. The
   built-in ones are in Swift's precedence groups, and `+` and the rest are
-  methods, `let T::(infix +)` declaring `.plus`. Spaces say where an
-  operator stands, as in Swift: `a + b` or `a+b`, and `-x`
+  methods, `let T::(infix +)` declaring `.plus`. A trait may ask for an
+  operator, so generic code can use it. Spaces say where an operator
+  stands, as in Swift: `a + b` or `a+b`, and `-x`
 - names and operators past ASCII, as Swift has them: `café`, `次`, `±`
 - the number traits: every number is `Numeric`, with `x.abs()` and the
   arithmetic, so generic code can add; the

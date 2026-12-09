@@ -1,0 +1,5 @@
+trait Scaled {
+  let ::(infix *)(lhs:I64, rhs:Self):Self
+}
+
+let main() {}

@@ -444,6 +444,9 @@ let main() {
   `let ::(infix +)(lhs:Self, rhs:Self)` declares `.plus(rhs:Self)`, with
   `lhs` for `self`. So their first value is a `Self`. No other operator
   that is built in can be given a function.
+- A [trait](trait.md#operators) may ask for the function of an operator,
+  `let ::(infix ±)(lhs:Self, rhs:Self):Self`, so that generic code can use
+  it on a type parameter bound by the trait.
 
 ## Lines
 

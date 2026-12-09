@@ -1871,33 +1871,56 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return t;
   }
 
-  // `T::fromReal(e)`: the number `e` made a value of `t`, a type of core's
-  // or the program's, for arithmetic with one.
   // `T::name`, the function of an operator applied to values of types
   // `ts`, where `T` is the first of them that has one: the first whose
-  // parameters may be of those types, or failing that the first.
+  // parameters may be of those types, or failing that the first. A type
+  // parameter has the one its traits ask for.
   function operatorFn(ts: Type[], name: string, pos: Pos): Expr | undefined {
-    const heads: string[] = [];
+    // Each candidate: the type it is of, and the function.
+    const found: { ty: string; fn: string; param: boolean }[] = [];
     for (const t of ts) {
+      if (t.k === "param" && sig.tparams.includes(t.name)) {
+        const trait = sig.bounds[sig.tparams.indexOf(t.name)]
+          .find((b) => info.fns.has(b + "::" + name));
+        if (
+          trait !== undefined && !found.some((c) => c.ty === t.name)
+        ) found.push({ ty: t.name, fn: trait + "::" + name, param: true });
+        continue;
+      }
       const head = typeHead(t);
       if (
-        head !== undefined && !heads.includes(head) &&
+        head !== undefined && !found.some((c) => c.ty === head) &&
         info.fns.has(head + "::" + name)
-      ) heads.push(head);
+      ) found.push({ ty: head, fn: head + "::" + name, param: false });
     }
-    if (heads.length === 0) return undefined;
-    const fits = (p: Type, t: Type) => {
-      const a = typeHead(prune(p));
-      const b = typeHead(t);
+    if (found.length === 0) return undefined;
+    // The head of a type, a type parameter by its name.
+    const headOf = (t: Type) =>
+      t.k === "param" ? "<" + t.name + ">" : typeHead(t);
+    const fits = (c: (typeof found)[0], p: Type, t: Type) => {
+      p = prune(p);
+      // A trait's `Self` is the type parameter; any other type parameter
+      // of the function may be anything.
+      const a = c.param && p.k === "param" && p.name === "Self"
+        ? "<" + c.ty + ">"
+        : p.k === "param"
+        ? undefined
+        : typeHead(p);
+      const b = headOf(t);
       return a === undefined || b === undefined || a === b;
     };
-    const head =
-      heads.find((h) =>
-        info.fns.get(h + "::" + name)!.params.every((p, k) => fits(p, ts[k]))
-      ) ?? heads[0];
-    return { k: "static", pos, tyName: head, name, namePos: pos, head };
+    const c =
+      found.find((c) =>
+        info.fns.get(c.fn)!.params.every((p, k) => fits(c, p, ts[k]))
+      ) ?? found[0];
+    if (c.param) {
+      return { k: "static", pos, tyName: c.ty, name, namePos: pos };
+    }
+    return { k: "static", pos, tyName: c.ty, name, namePos: pos, head: c.ty };
   }
 
+  // `T::fromReal(e)`: the number `e` made a value of `t`, a type of core's
+  // or the program's, for arithmetic with one.
   function fromReal(e: Expr, t: Type & { k: "adt" }): Expr {
     if (numeral(e)) {
       // A number written out is of the type `fromReal` wants for `t`:

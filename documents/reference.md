@@ -760,6 +760,7 @@ trait Name {
   let .name:Type
   var .name:Type
   let ::name:Type
+  let ::(infix ±)(lhs:Self, rhs:Self):Type
   ...
 }
 trait Name: Trait + Trait { ... }
@@ -773,7 +774,11 @@ with a `set`; `let .name:Type` is content with either kind.
 `let ::name:Type` asks for a property of the type itself, read as
 `T::name`, which an extension for the trait gives as `let ::name = value`:
 its type is the trait's unless one is written, and the value is worked
-out each time it is read.
+out each time it is read. `let ::(infix ±)(...)`, and `prefix` and
+`postfix`, ask for the function of an
+[operator](operators.md#your-own-operators); of `+` and the other
+operators that are methods, it asks for the method, `.plus(rhs:Self)`,
+and its first value is a `Self`.
 
 ```
 extend Type:Trait { let .name(...) ... { body } ... }
@@ -841,7 +846,8 @@ parameters of a `type` cannot have bounds.
 
 On a value whose type is a type parameter, `x.name()` means the function
 of that name in one of the parameter's traits, and `T::name()` likewise for
-a function of the type. Which extension runs is decided when the program
+a function of the type. `a ± b` and `√a`, where `a` is of the type
+parameter, likewise mean the operator's function in one of its traits. Which extension runs is decided when the program
 is compiled, from the type `T` turns out to be.
 
 ### Standard traits

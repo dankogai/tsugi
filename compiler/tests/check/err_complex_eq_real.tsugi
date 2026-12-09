@@ -1,0 +1,6 @@
+// A number beside a complex number is made one in arithmetic, but not by
+// `==`: both its sides are of one type. `z == 1.0 + 0.0.i` is the way.
+let main() {
+  let z = 1.0 + 0.0.i
+  say(z == 1.0)
+}

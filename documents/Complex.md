@@ -83,6 +83,7 @@ let main() {
   v *= 2.0.i
   say(v)
   say(z == Complex(real: 1.0, imag: 2.0))
+  say(z - 2.0.i == 1.0 + 0.0.i)
 }
 ```
 
@@ -95,6 +96,7 @@ let main() {
 (0.20000000000000001-0.40000000000000002.i)
 (-4.0+2.0.i)
 true
+true
 ```
 
 - `+`, `-`, `*`, `/` and unary `-` and `+` are the functions `plus`,
@@ -104,7 +106,9 @@ true
   `1.0 / z` is `Complex::fromReal(1.0) / z`. It must be of the parts'
   type.
 - `==` is equal parts, so a number with a `nan` part equals nothing.
-  There is no `<`.
+  There is no `<`. Both sides of `==` and `!=` are complex: a float is
+  not taken as one there, so `z == 1.0` is an error, and
+  `z == 1.0 + 0.0.i` asks it.
 - Infinities and zeros are as C11's Annex G has them: a product with an
   infinite factor is infinite even where its parts would come out `nan`,
   and a nonzero number over zero is infinite.
@@ -312,7 +316,7 @@ let main() {
 
 - `GaussianInt(real: a, imag: b)` is a + bi, and `b.i` is bi, of any
   integer type: `2.i` is a `GaussianInt<I64>`. An integer beside one is
-  taken as one.
+  taken as one in arithmetic, and not by `==`: `g == 3 + 0.i`.
 - `+`, `-`, `*`, unary `-` and `+` and `==` are as on Complex, and wrap
   as the parts' type does.
 - `z / w` is the Gaussian integer nearest the exact quotient, each part's

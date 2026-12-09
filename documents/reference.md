@@ -1073,7 +1073,8 @@ parameter they are the functions its traits ask for. If the other operand
 is a number, a literal or of a number type, and the type has a function
 `::fromReal`, the number is first made `Type::fromReal(n)`: `1.0 + z` is
 `Complex::fromReal(1.0).plus(z)`. Compound assignments follow, as `a += b`
-is `a = a + b`.
+is `a = a + b`. Comparisons do not: both operands of `==`, `!=`, `<` and
+the rest are of one type, so `z == 1.0` is an error.
 
 `a === b` says whether the two are identical, and `a !== b` that they
 are not. It is what JavaScript's `Object.is` is, asks nothing of the

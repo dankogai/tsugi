@@ -417,7 +417,8 @@ and runs every golden test in `stage0/tests`.
   `trait FloatingPoint: ElementaryFunctions + Printable`, whose functions
   a parameter bound by it then has too
 - `a + b` on a struct is `a.plus(b)`, and so on for `- * / %` and unary
-  `-` and `+`; a number beside one is made one by `Type::fromReal(n)`
+  `-` and `+`; a number beside one is made one by `Type::fromReal(n)`.
+  `==` takes no such number: `z == 1.0 + 0.0.i`, not `z == 1.0`
 - trait extensions: `extend Sequence { let .map<U>(f:(Element):U):[U] { ... } }`
   gives a function to every type of a trait, written once in terms of
   what the trait asks for; a type's own function of that name wins. A

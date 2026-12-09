@@ -1,0 +1,1 @@
+err_complex_eq_real.tsugi:5:12: error: operand of `==` must be Complex<Float64>, found Float64

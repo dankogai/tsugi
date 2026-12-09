@@ -108,7 +108,9 @@ deno task test                            # golden tests in tests/
 | `emit.ts`    | checked AST to WAT: monomorphization, closure lifting  |
 | `runtime.ts` | hand-written WAT prelude: `print`, hex floats            |
 | `core.tsugi` | runtime in tsugi: standard traits, floats and text     |
-| `compile.ts` | module loading, the pipeline, a minimal WASI host      |
+| `bigint.tsugi`, `bigint_js.tsugi` | more of `core`: `BigInt` by tsugi itself, or with `--js` by a JavaScript engine |
+| `compile.ts` | module loading, the pipeline                           |
+| `host.ts`    | a minimal WASI host, and the engine's `BigInt`         |
 
 ## Using it
 
@@ -124,6 +126,15 @@ sh bootstrap/test.sh              # build the compiler with itself and test it
 `--dir .` lets a program see the directory it is run in. To open
 `../notes.txt` it has to be given `--dir ..` as well, and `--dir /` for a
 whole path such as `/etc/hosts`. `bin/tsugi` gives the compiler all three.
+
+A program built with `--js` has the [`BigInt`](documents/BigInt.md) of a
+JavaScript engine, several times faster than tsugi's own, and needs such
+an engine to run: `bin/tsugi-js` runs it in [Deno](https://deno.com).
+
+```bash
+bin/tsugi build --js big.tsugi    # write big.wasm
+bin/tsugi-js big.wasm             # run it
+```
 
 ## compiler
 
@@ -153,7 +164,7 @@ deno task tsugi0 run ../compiler/main.tsugi build tests/expr.tsugi
 | `dump.tsugi`    | a tree as text, for comparing           | same text as `dump.ts`             |
 | `emit.tsugi`    | the checked tree to WAT                 | same WAT as `emit.ts`              |
 | `runtime.tsugi` | the WAT prelude                         | made from `runtime.ts`             |
-| `corelib.tsugi` | the source of `core`                    | made from `core.tsugi`             |
+| `corelib.tsugi` | the source of `core`                    | made from `core.tsugi` and the two of `BigInt` |
 | `assemble.tsugi` | WAT to a wasm module                   | same bytes as stage0's assembler   |
 | `main.tsugi`    | command line: `tokens`, `tree`, `check`, `wat`, `build` |                    |
 
@@ -162,8 +173,9 @@ the two emitters and the two assemblers on every tsugi source in the
 repository, and on the samples in `compiler/tests`, and has the compiler
 build itself twice over. The compiler carries the runtime prelude and the
 source of `core` inside itself: `runtime.tsugi` and `corelib.tsugi` are
-written by `deno task embed`, which is to be run after changing `runtime.ts`
-or `core.tsugi`, and a test fails if it was not.
+written by `deno task embed`, which is to be run after changing `runtime.ts`,
+`core.tsugi`, `bigint.tsugi` or `bigint_js.tsugi`, and a test fails if it
+was not.
 
 `bootstrap/tsugi.wasm` is a compiler built earlier, kept so that the
 compiler can be built without stage0. It need not be the newest, only able

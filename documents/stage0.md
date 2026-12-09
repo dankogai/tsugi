@@ -40,7 +40,9 @@ source files
 | `core.tsugi` | the part of the runtime written in tsugi                      |
 | `regexp.ts`  | checks the pattern of a RegExp literal, as `core.tsugi` would |
 | `unicode.ts` | the Unicode tables of `core.tsugi`, from the UCD's files      |
-| `compile.ts` | module loading, the pipeline, and a minimal WASI host         |
+| `bigint.tsugi`, `bigint_js.tsugi` | more of `core`: what a `BigInt` is made of, by tsugi or by a JavaScript engine |
+| `compile.ts` | module loading and the pipeline                               |
+| `host.ts`    | a minimal WASI host, and the engine's `BigInt` for `--js`     |
 | `main.ts`    | the command line                                              |
 | `test.ts`    | the golden-test runner                                        |
 
@@ -101,7 +103,8 @@ Some things differ by necessity:
   with a backslash at its end.
 - stage0 reads `core.tsugi` from where it is itself. A wasm module is not
   anywhere in particular, so the compiler carries the text of `core.tsugi`
-  in `corelib.tsugi`, which `embed.ts` also writes, as one literal too.
+  in `corelib.tsugi`, which `embed.ts` also writes, as one literal too,
+  with `bigint.tsugi` and `bigint_js.tsugi` as two more.
   It writes `library.tsugi` as well, the sources of the
   [eval library](#the-eval-library), a literal each. A test checks that
   the three files are what `embed.ts` would write now.
@@ -170,6 +173,14 @@ module is just a prefix plus the list of modules its file imported.
 reads as it reads `module.name` and the checker as `core.name`, and the
 emitter calls into it by full name.
 
+One more file is added as more of `core`: what a
+[`BigInt`](BigInt.md) is made of. It is `bigint.tsugi`, where the
+arithmetic is tsugi's own, or for a program built with `--js`,
+`bigint_js.tsugi`, where it is a JavaScript engine's. Each has the struct
+and what works on its insides, under the same names; `core.tsugi` has
+what is made of those, the same for both. See
+[BigInt by a JavaScript engine](#bigint-by-a-javascript-engine).
+
 Top-level variables are kept in the order they are made: core's first, then
 each module's after those of the modules it imports. The checker turns each
 initializer into the body of a hidden function `name%init` and checks it like
@@ -205,7 +216,7 @@ compiler. They are **library modules**: a module's `library` flag makes
 its full names `eval%name.x`, which no file can write, so a program's own
 `check.tsugi` and the library's never meet. Their `use corelib` is not a
 file but two globals: `eval%corelib.source`, holding the text of
-`core.tsugi`, and `eval%corelib.inner`, that of `value.tsugi` and
+`core.tsugi` and `bigint.tsugi`, and `eval%corelib.inner`, that of `value.tsugi` and
 `inner.tsugi`, which a World's program has as more of its core.
 
 Two intrinsics, which core and library modules alone may call, carry the
@@ -587,7 +598,7 @@ opened, descriptors 3 and up, with `fd_prestat_get` and
 the longest if several do. `.` and `./` at the front of a name count for
 nothing, so `.` is the directory of every path that does not begin with
 `/`. The rest of the path goes to `path_open` with that descriptor. The
-host in `compile.ts` has two directories, `.` and `/`, and hands
+host in `host.ts` has two directories, `.` and `/`, and hands
 `readFile` and `writeFile` the path as the program wrote it.
 
 When the host refuses, its number for why comes up with the refusal: `open`
@@ -621,10 +632,41 @@ in WebAssembly text. It is also the first tsugi code the compiler depends on.
   one long integer, scaled by powers of five and two into an integer times a
   power of two, whose leading 55 bits are then rounded once.
 
-`compile.ts` also contains the smallest WASI host that can run a program
+`host.ts` is the smallest WASI host that can run a program
 under Deno: standard input, output and error, the command line, reading and
 writing whole files, each supplied by the caller as a function, random
 bytes, and the exit status, which `run` returns.
+
+### BigInt by a JavaScript engine
+
+`tsugi0 build --js FILE.tsugi`, and `tsugi build --js` of the compiler in
+tsugi, build a program whose [`BigInt`](BigInt.md) is the engine's.
+
+- `bigint_js.tsugi` is added in place of `bigint.tsugi`. Its `BigInt` is
+  a struct of one field, a `JSBigInt`: a struct of core's by name only,
+  which the emitter makes the type `extern`, a value of the host's, so
+  `(ref extern)` where a value is held and `(ref null extern)` for a
+  local. It is not copied on write and has no type of its own in the
+  module, and no program can make one: the checker says that only the
+  host does.
+- What works on one is a set of intrinsics, `jsAdd`, `jsLess`, `jsText`
+  and so on, which the emitter turns into calls of `$%rt.jsAdd` and the
+  like, as it does the others. The first that is emitted makes the
+  module import them all, from the module name `bigint`, before the
+  imports of WASI: `runtime.ts` has them as `RUNTIME_JS_IMPORTS`, and two
+  functions of its own as `RUNTIME_JS_FUNCS`, which copy text through
+  the scratch memory, 32768 bytes at a time. A program with no `BigInt`
+  in it imports none of this.
+- The host's side is `jsBigInt` in `host.ts`: a function of JavaScript
+  for each import. An `i64` is a `BigInt` there already. `hash` gives
+  what `bigint.tsugi` makes of the same number, so that a `Map` keeps
+  its order.
+- The assembler in tsugi writes `extern` as the type number WebAssembly
+  gives it, and `(ref null extern)` in the short form of one byte, as
+  stage0's assembler does.
+
+`host.ts` run by itself runs a module, `host.ts FILE.wasm [ARG...]`, with
+the files and streams of the shell; `bin/tsugi-js` is that.
 
 ### Unicode tables
 
@@ -672,8 +714,12 @@ that may not be written to.
 To add a test, write the program and the expected output or error. Tests of
 errors are named `err_*`. `deno task check` type-checks the compiler itself.
 
+A test whose name begins with `bigint` is run twice: as it is, and built
+with `--js`, and must print the same both times. `bootstrap/test.sh` does
+the second where it finds Deno.
+
 These tests run programs inside Deno's own WebAssembly engine, with the
-small WASI host in `compile.ts`. `bootstrap/test.sh` puts the same golden
+small WASI host in `host.ts`. `bootstrap/test.sh` puts the same golden
 tests through the compiler in tsugi under wasmtime, a standalone WASI
 runtime: there a program's files are real ones, in a copy of `tests/` that
 is thrown away afterwards.

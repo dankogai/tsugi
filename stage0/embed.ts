@@ -2,13 +2,19 @@
 // inside itself, as tsugi literals, line for line:
 //
 //   runtime.tsugi  the runtime prelude, the WAT of runtime.ts
-//   corelib.tsugi  the source of core.tsugi
+//   corelib.tsugi  the sources of core.tsugi, bigint.tsugi and
+//                  bigint_js.tsugi
 //   library.tsugi  the sources of the eval library
 //
-// Run it with `deno task embed` after changing runtime.ts, core.tsugi or a
-// file of the eval library.
+// Run it with `deno task embed` after changing runtime.ts, one of those
+// three or a file of the eval library.
 
-import { RUNTIME_FUNCS, RUNTIME_TYPES } from "./runtime.ts";
+import {
+  RUNTIME_FUNCS,
+  RUNTIME_JS_FUNCS,
+  RUNTIME_JS_IMPORTS,
+  RUNTIME_TYPES,
+} from "./runtime.ts";
 
 const WIDTH = 80;
 
@@ -54,16 +60,22 @@ export function runtimeTsugi(): string {
     "//\n" +
     "// This file is made from stage0/runtime.ts by `deno task embed`, and\n" +
     "// that is where it is explained. Change it there.\n\n" +
-    lines("types", RUNTIME_TYPES) + "\n" + lines("funcs", RUNTIME_FUNCS);
+    lines("types", RUNTIME_TYPES) + "\n" + lines("funcs", RUNTIME_FUNCS) +
+    "\n" + lines("jsImports", RUNTIME_JS_IMPORTS) + "\n" +
+    lines("jsFuncs", RUNTIME_JS_FUNCS);
 }
 
 export function corelibTsugi(): string {
-  const core = Deno.readTextFileSync(new URL("core.tsugi", import.meta.url));
-  return "// The source of `core`, the module that is part of every program.\n" +
+  const read = (name: string) =>
+    Deno.readTextFileSync(new URL(name, import.meta.url));
+  return "// The source of `core`, the module that is part of every program,\n" +
+    "// and of the two files either of which is its BigInt.\n" +
     "//\n" +
-    "// This file is made from stage0/core.tsugi by `deno task embed`. Change\n" +
-    "// it there.\n\n" +
-    lines("source", core);
+    "// This file is made from core.tsugi, bigint.tsugi and bigint_js.tsugi\n" +
+    "// of stage0 by `deno task embed`. Change them there.\n\n" +
+    lines("source", read("core.tsugi")) + "\n" +
+    lines("bigint", read("bigint.tsugi")) + "\n" +
+    lines("bigintJS", read("bigint_js.tsugi"));
 }
 
 // The sources of the eval library, which the compiler hands a program that

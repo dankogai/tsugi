@@ -605,3 +605,108 @@ rem_u (local.get $e) (i32.const 10))))))
         (local.set $i (i32.add (local.get $i) (i32.const 1)))
         (br $copy)))
     (ref.as_non_null (local.get $r)))'''
+
+let jsImports = '''\
+
+  (import "bigint" "fromI64"
+    (func $%rt.jsFromI64 (param i64) (result (ref extern))))
+  (import "bigint" "toI64"
+    (func $%rt.jsToI64 (param (ref extern)) (result i64)))
+  (import "bigint" "toF64"
+    (func $%rt.jsToF64 (param (ref extern)) (result f64)))
+  (import "bigint" "add"
+    (func $%rt.jsAdd (param (ref extern) (ref extern)) (result (ref extern))))
+  (import "bigint" "sub"
+    (func $%rt.jsSub (param (ref extern) (ref extern)) (result (ref extern))))
+  (import "bigint" "mul"
+    (func $%rt.jsMul (param (ref extern) (ref extern)) (result (ref extern))))
+  (import "bigint" "div"
+    (func $%rt.jsDiv (param (ref extern) (ref extern)) (result (ref extern))))
+  (import "bigint" "rem"
+    (func $%rt.jsRem (param (ref extern) (ref extern)) (result (ref extern))))
+  (import "bigint" "neg"
+    (func $%rt.jsNeg (param (ref extern)) (result (ref extern))))
+  (import "bigint" "equals"
+    (func $%rt.jsEquals (param (ref extern) (ref extern)) (result i32)))
+  (import "bigint" "less"
+    (func $%rt.jsLess (param (ref extern) (ref extern)) (result i32)))
+  (import "bigint" "sign"
+    (func $%rt.jsSign (param (ref extern)) (result i64)))
+  (import "bigint" "and"
+    (func $%rt.jsAnd (param (ref extern) (ref extern)) (result (ref extern))))
+  (import "bigint" "or"
+    (func $%rt.jsOr (param (ref extern) (ref extern)) (result (ref extern))))
+  (import "bigint" "xor"
+    (func $%rt.jsXor (param (ref extern) (ref extern)) (result (ref extern))))
+  (import "bigint" "not"
+    (func $%rt.jsNot (param (ref extern)) (result (ref extern))))
+  (import "bigint" "shiftLeft"
+    (func $%rt.jsShiftLeft (param (ref extern) i64) (result (ref extern))))
+  (import "bigint" "shiftRight"
+    (func $%rt.jsShiftRight (param (ref extern) i64) (result (ref extern))))
+  (import "bigint" "pow"
+    (func $%rt.jsPow (param (ref extern) i64) (result (ref extern))))
+  (import "bigint" "powModulo"
+    (func $%rt.jsPowModulo (param (ref extern) (ref extern) (ref extern)) (resu\
+lt (ref extern))))
+  (import "bigint" "bits"
+    (func $%rt.jsBits (param (ref extern)) (result i64)))
+  (import "bigint" "hash"
+    (func $%rt.jsHash (param (ref extern)) (result i64)))
+  (import "bigint" "text"
+    (func $%js.text (param (ref extern) i32) (result i32)))
+  (import "bigint" "textCopy" (func $%js.textCopy (param i32 i32 i32)))
+  (import "bigint" "parsePart" (func $%js.parsePart (param i32 i32)))
+  (import "bigint" "parseEnd" (func $%js.parseEnd (result (ref extern))))'''
+
+let jsFuncs = '''\
+
+  ;; The digits of a BigInt that is not negative, in a radix.
+  (func $%rt.jsText (param $x (ref extern)) (param $radix i64)
+    (result (ref $Bytes))
+    (local $r (ref null $Bytes)) (local $n i32) (local $i i32) (local $k i32)
+    (local $j i32)
+    (local.set $n
+      (call $%js.text (local.get $x) (i32.wrap_i64 (local.get $radix))))
+    (local.set $r (array.new_default $Bytes (local.get $n)))
+    (block $done
+      (loop $chunk
+        (br_if $done (i32.ge_u (local.get $i) (local.get $n)))
+        (local.set $k (i32.sub (local.get $n) (local.get $i)))
+        (if (i32.gt_u (local.get $k) (i32.const 32768))
+          (then (local.set $k (i32.const 32768))))
+        (call $%js.textCopy (local.get $i) (i32.const 16) (local.get $k))
+        (local.set $j (i32.const 0))
+        (block $copied
+          (loop $copy
+            (br_if $copied (i32.ge_u (local.get $j) (local.get $k)))
+            (array.set $Bytes (local.get $r)
+              (i32.add (local.get $i) (local.get $j))
+              (i32.load8_u (i32.add (i32.const 16) (local.get $j))))
+            (local.set $j (i32.add (local.get $j) (i32.const 1)))
+            (br $copy)))
+        (local.set $i (i32.add (local.get $i) (local.get $k)))
+        (br $chunk)))
+    (ref.as_non_null (local.get $r)))
+
+  ;; The BigInt that digits are: decimal, or hex after `0x`.
+  (func $%rt.jsParse (param $s (ref $Bytes)) (result (ref extern))
+    (local $n i32) (local $i i32) (local $k i32)
+    (local.set $n (array.len (local.get $s)))
+    (block $done
+      (loop $chunk
+        (br_if $done (i32.ge_u (local.get $i) (local.get $n)))
+        (local.set $k (i32.const 0))
+        (block $full
+          (loop $copy
+            (br_if $full (i32.ge_u (local.get $i) (local.get $n)))
+            (br_if $full (i32.ge_u (local.get $k) (i32.const 32768)))
+            (i32.store8
+              (i32.add (i32.const 16) (local.get $k))
+              (array.get_u $Bytes (local.get $s) (local.get $i)))
+            (local.set $i (i32.add (local.get $i) (i32.const 1)))
+            (local.set $k (i32.add (local.get $k) (i32.const 1)))
+            (br $copy)))
+        (call $%js.parsePart (i32.const 16) (local.get $k))
+        (br $chunk)))
+    (call $%js.parseEnd))'''

@@ -281,6 +281,11 @@ let mangleArgs(args:[ast.Type]):Bytes {
   }
 }
 
+// The BigInt of a JavaScript engine: a struct of core's by name only.
+let isJS(t:ast.Type):Bool {
+  ast.kind(t) == 'adt' && adtName(t) == 'core.JSBigInt'
+}
+
 let isRef(t:ast.Type):Bool {
   let k = ast.kind(t)
   k == 'bytes' || k == 'array' || k == 'adt' || k == 'fn'
@@ -580,6 +585,8 @@ struct Emitter {
   .strings:[Bytes:Str] = [:],
   // Whether anything raises or catches, which needs the tag `$%fail`.
   .raises:Bool = false,
+  // Whether anything calls the BigInt of a JavaScript engine.
+  .js:Bool = false,
 }
 
 extend Emitter {
@@ -669,6 +676,8 @@ extend Emitter {
 
   var .heapType(t:ast.Type):Bytes {
     if ast.kind(t) == 'bytes' { return '$Bytes' }
+    // A BigInt of a JavaScript engine's is a value of the host's.
+    if isJS(t) { return 'extern' }
     let name = '$' ++ mangle(t)
     if !.typeSeen.has(name) {
       // Twice the function limit, so that a runaway function is reported
@@ -750,7 +759,7 @@ extend Emitter {
   let .cow(t:ast.Type):Bool {
     let k = ast.kind(t)
     if k == 'array' { return true }
-    k == 'adt' && adtName(t) != 'core.Ref' &&
+    k == 'adt' && adtName(t) != 'core.Ref' && !isJS(t) &&
       ast.sure(.info.adts[adtName(t)]).isStruct
   }
 
@@ -1618,6 +1627,8 @@ extend Code {
       return '(unreachable (call $%rt.exit' ++ given ++ '))'
     }
     if d.startsWith('%') {
+      // The host's BigInt: the module then asks for all of it.
+      if d.startsWith('%js') { .em^.js = true }
       return '(call $%rt.' ++ d.slice(1, d.count) ++ given ++ ')'
     }
     let f = .em^.fnRef(d, ast.substAll(targs, .w.env), e.pos)
@@ -2233,7 +2244,10 @@ let emit(program:ast.Program, info:check.Info):Bytes {
   } else {
     '\n  (rec\n    ' ++ all.joined(separator: '\n    ') ++ ')'
   }
-  '(module' ++ runtime.types ++ rec ++ runtime.funcs ++ '\n' ++
+  let imports = if em.js { runtime.jsImports } else { '' }
+  let more = if em.js { runtime.jsFuncs } else { '' }
+  '(module' ++ runtime.types ++ rec ++ imports ++ runtime.funcs ++ more ++
+    '\n' ++
     parts.joined(separator: '\n') ++ '\n  (func (export "_start")' ++ start ++
     if runsMain { ' (call $main)))' } else { '))' }
 }

@@ -5915,6 +5915,7 @@ let standardGlobals = [\'global\']
 // hand-written runtime.
 struct Intrinsic { .params:[ast.Type], .ret:ast.Type }
 
+let jsBig:ast.Type = .adtTy(name: \'core.JSBigInt\', args: [])
 let intrinsics:[Bytes:Intrinsic] = [
   \'floatBits\': Intrinsic { params: [.floatTy], ret: .intTy },
   \'floatBits32\': Intrinsic { params: [.float32Ty], ret: .intTy },
@@ -5938,6 +5939,33 @@ let intrinsics:[Bytes:Intrinsic] = [
     params: [.fnTy(params: [], ret: .unitTy)],
     ret: .bytesTy,
   },
+  // What bigint_js.tsugi calls: the BigInt of a JavaScript engine, each a
+  // function of the host\'s. A `JSBigInt` is one of the engine\'s, a value
+  // that only these make and take.
+  \'jsFromI64\': Intrinsic { params: [.intTy], ret: jsBig },
+  \'jsToI64\': Intrinsic { params: [jsBig], ret: .intTy },
+  \'jsToF64\': Intrinsic { params: [jsBig], ret: .floatTy },
+  \'jsNeg\': Intrinsic { params: [jsBig], ret: jsBig },
+  \'jsNot\': Intrinsic { params: [jsBig], ret: jsBig },
+  \'jsEquals\': Intrinsic { params: [jsBig, jsBig], ret: .boolTy },
+  \'jsLess\': Intrinsic { params: [jsBig, jsBig], ret: .boolTy },
+  \'jsSign\': Intrinsic { params: [jsBig], ret: .intTy },
+  \'jsShiftLeft\': Intrinsic { params: [jsBig, .intTy], ret: jsBig },
+  \'jsShiftRight\': Intrinsic { params: [jsBig, .intTy], ret: jsBig },
+  \'jsPow\': Intrinsic { params: [jsBig, .intTy], ret: jsBig },
+  \'jsPowModulo\': Intrinsic { params: [jsBig, jsBig, jsBig], ret: jsBig },
+  \'jsBits\': Intrinsic { params: [jsBig], ret: .intTy },
+  \'jsHash\': Intrinsic { params: [jsBig], ret: .intTy },
+  \'jsText\': Intrinsic { params: [jsBig, .intTy], ret: .bytesTy },
+  \'jsParse\': Intrinsic { params: [.bytesTy], ret: jsBig },
+  \'jsAdd\': Intrinsic { params: [jsBig, jsBig], ret: jsBig },
+  \'jsSub\': Intrinsic { params: [jsBig, jsBig], ret: jsBig },
+  \'jsMul\': Intrinsic { params: [jsBig, jsBig], ret: jsBig },
+  \'jsDiv\': Intrinsic { params: [jsBig, jsBig], ret: jsBig },
+  \'jsRem\': Intrinsic { params: [jsBig, jsBig], ret: jsBig },
+  \'jsAnd\': Intrinsic { params: [jsBig, jsBig], ret: jsBig },
+  \'jsOr\': Intrinsic { params: [jsBig, jsBig], ret: jsBig },
+  \'jsXor\': Intrinsic { params: [jsBig, jsBig], ret: jsBig },
 ]
 
 // The instructions WebAssembly has for a float, of one operand and of two,
@@ -10515,6 +10543,11 @@ e) {
         e.node = .callExpr(callee: variable(e.pos, made), args: given)
         return .inner(var e, hint, drop)
       }
+      if named == \'core.JSBigInt\' {
+        // A value of the host\'s, in a program built for a JavaScript
+        // engine.
+        ast.fail(e.pos, \'only the host makes a `JSBigInt`\')
+      }
       if named == \'core.BigInt\' && labels.count == 0 && given.count == 1 {
         // `BigInt(x)` is an integer of any type as a BigInt, or a float
         // without its fraction: the work of `bigIntOf` and of
@@ -15058,7 +15091,7 @@ let bigValueText(fields:[Value]):Bytes {
     }
     _ => {}
   }
-  BigInt(negative, limbs).text().bytes
+  bigFromLimbs(negative, limbs).text().bytes
 }
 
 // The same, element by element and field by field; a function is equal

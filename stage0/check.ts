@@ -581,6 +581,35 @@ function mathIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
   return out;
 }
 
+// What bigint_js.tsugi calls: the BigInt of a JavaScript engine, each a
+// function of the host's. A `JSBigInt` is one of the engine's, a value
+// that only these make and take.
+function jsIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
+  const J: Type = { k: "adt", name: "core.JSBigInt", args: [] };
+  const out: Record<string, { params: Type[]; ret: Type }> = {
+    jsFromI64: { params: [INT], ret: J },
+    jsToI64: { params: [J], ret: INT },
+    jsToF64: { params: [J], ret: FLOAT },
+    jsNeg: { params: [J], ret: J },
+    jsNot: { params: [J], ret: J },
+    jsEquals: { params: [J, J], ret: BOOL },
+    jsLess: { params: [J, J], ret: BOOL },
+    jsSign: { params: [J], ret: INT },
+    jsShiftLeft: { params: [J, INT], ret: J },
+    jsShiftRight: { params: [J, INT], ret: J },
+    jsPow: { params: [J, INT], ret: J },
+    jsPowModulo: { params: [J, J, J], ret: J },
+    jsBits: { params: [J], ret: INT },
+    jsHash: { params: [J], ret: INT },
+    jsText: { params: [J, INT], ret: BYTES },
+    jsParse: { params: [BYTES], ret: J },
+  };
+  for (const op of ["Add", "Sub", "Mul", "Div", "Rem", "And", "Or", "Xor"]) {
+    out["js" + op] = { params: [J, J], ret: J };
+  }
+  return out;
+}
+
 // What core.tsugi and the eval library alone may call: functions of the
 // hand-written runtime.
 const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
@@ -604,6 +633,7 @@ const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   // finished.
   raise: { params: [BYTES], ret: UNIT },
   catching: { params: [{ k: "fn", params: [], ret: UNIT }], ret: BYTES },
+  ...jsIntrinsics(),
 };
 
 function traitName(info: Info, mod: Module, ref: TraitRef): string {
@@ -3652,6 +3682,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               args: e.args,
             });
             return exprInner(e, hint, drop);
+          }
+          if (made === "core.JSBigInt") {
+            // A value of the host's, in a program built for a JavaScript
+            // engine.
+            fail(e.pos, "only the host makes a `JSBigInt`");
           }
           if (
             made === "core.BigInt" && e.labels === undefined &&

@@ -7,7 +7,10 @@
 #   3. that compiler is put through the golden tests in stage0/tests, which
 #      stage0/test.ts describes, the examples, and the tests of `String`
 #      literals in compiler/tests/string;
-#   4. a program reads files by paths that begin with `..` and with `/`.
+#   4. a program reads files by paths that begin with `..` and with `/`;
+#   5. where there is Deno, the tests of BigInt are built with `--js` and
+#      run by stage0/host.ts, a JavaScript engine's BigInt in place of
+#      tsugi's own, and must print the same.
 #
 # Run it from anywhere: sh bootstrap/test.sh
 set -eu
@@ -109,3 +112,22 @@ if [ "$got" != "$want" ]; then
   exit 1
 fi
 echo "ok   paths out of the directory"
+
+# A program built with `--js` has the BigInt of a JavaScript engine, and
+# prints what it does with tsugi's own. It needs such an engine to run.
+if command -v deno >/dev/null 2>&1; then
+  cd "$work/tests"
+  for source in bigint*.tsugi; do
+    base=${source%.tsugi}
+    tsugi build --js "$source" "$base.js.wasm"
+    deno run --allow-read "$root/stage0/host.ts" "$base.js.wasm" \
+      >"$work/out" 2>"$work/err" || true
+    if ! cmp -s "$work/out" "$base.out" || [ -s "$work/err" ]; then
+      echo "FAIL $source: built with --js, it prints something else" >&2
+      exit 1
+    fi
+  done
+  echo "ok   BigInt by a JavaScript engine"
+else
+  echo "skip BigInt by a JavaScript engine: there is no deno"
+fi

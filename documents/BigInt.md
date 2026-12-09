@@ -339,3 +339,36 @@ quotient by Knuth's algorithm D; and text a chunk of digits at a time.
 The product of two numbers of a few thousand digits is quick; text, and
 the quotient of two numbers of many thousands, take time that grows with
 the square of their size.
+
+### By a JavaScript engine
+
+A JavaScript engine has a `BigInt` of its own, in native code, and it is
+several times faster than tsugi's: [benchmark](../benchmark/README.md)
+has the numbers. A program built with `--js` uses it:
+
+```sh
+bin/tsugi build --js program.tsugi   # write program.wasm
+bin/tsugi-js program.wasm            # run it, in Deno
+```
+
+- Nothing in the program changes. Every operation gives what it gives
+  with tsugi's own `BigInt`, traps where it traps, and hashes to the
+  same number, so a `Map` is in the same order. The tests of `BigInt`
+  are run both ways and must print the same.
+- A `BigInt` is then a value of the engine's, and its arithmetic,
+  comparing, bits, shifts, text and `parse` are functions the module
+  imports from its host, under the module name `bigint`. An `Int64`
+  crosses as it is, and text through the memory.
+- So such a module runs only where the host has those functions.
+  `bin/tsugi-js` is that host, on Deno: `stage0/host.ts`, which is WASI
+  as far as tsugi uses it, and the engine's `BigInt`. wasmtime, or any
+  host of WASI alone, does not run it. A program with no `BigInt` in it
+  imports nothing more, and runs anywhere.
+- Without `--js` nothing is different: the `BigInt` is tsugi's own and
+  the module needs WASI alone.
+- With `eval`, the program a `World` runs is interpreted, and its
+  `BigInt` is tsugi's own either way.
+
+The gain is for large numbers, where the engine's take a tenth of the
+time or less. Each operation is a call out of the module, so many small
+ones gain less: about three times.

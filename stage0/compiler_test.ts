@@ -146,6 +146,8 @@ const files = [
   ),
   ...sources("stage0/tests/"),
   "stage0/core.tsugi",
+  "stage0/bigint.tsugi",
+  "stage0/bigint_js.tsugi",
 ];
 
 // Runs `command` on every file and compares it with what stage0 says.
@@ -229,6 +231,27 @@ Deno.test(
     }
   },
 );
+
+// `tsugi build --js FILE` writes the module that stage0 makes of the file
+// for a JavaScript engine: of the programs with a BigInt in them.
+Deno.test("compiler: agrees with stage0 on programs built with --js", () => {
+  const big = files.filter((f) =>
+    /^stage0\/tests\/(bigint|eval)[^/]*\.tsugi$/.test(f)
+  );
+  if (big.length < 2) throw new Error("no programs with a BigInt");
+  for (const file of big) {
+    const want = compileToWasm(file, read, { js: true });
+    const made = tsugi(compiler(), ["build", "--js", file, "out.wasm"]).file;
+    if (made === undefined) throw new Error(file + ": no module written");
+    if (want.length !== made.length || want.some((b, i) => b !== made[i])) {
+      throw new Error(file + ": the modules built with --js differ");
+    }
+    const text = new TextDecoder("latin1").decode(want);
+    if (file.includes("bigint") && !text.includes("bigint")) {
+      throw new Error(file + ": nothing of the host's BigInt is asked for");
+    }
+  }
+});
 
 // The compiler that stage0 made builds the compiler, and what it built
 // builds the compiler again: the two must be the same module.

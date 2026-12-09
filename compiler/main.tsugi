@@ -9,6 +9,11 @@
 //   build FILE.tsugi [OUT]
 //                       write the program as a wasm module, to OUT or to
 //                       FILE.wasm
+//
+// With `--js` after `wat` or `build` the program is built for a JavaScript
+// engine, whose BigInt is then the program's: `tsugi build --js FILE.tsugi`.
+// What is built so runs only where the host has that, as bin/tsugi-js
+// does, and not under a WASI runtime alone.
 
 use assemble
 use ast
@@ -33,13 +38,13 @@ let usage() {
   warn('usage: tsugi tokens FILE.tsugi\n' ++
     '       tsugi tree FILE.tsugi\n' ++
     '       tsugi check FILE.tsugi\n' ++
-    '       tsugi wat FILE.tsugi\n' ++
-    '       tsugi build FILE.tsugi [OUT.wasm]')
+    '       tsugi wat [--js] FILE.tsugi\n' ++
+    '       tsugi build [--js] FILE.tsugi [OUT.wasm]')
   exit(2)
 }
 
-let build(file:Bytes, target:Bytes) {
-  var program = compile.load(file)
+let build(file:Bytes, target:Bytes, js:Bool) {
+  var program = compile.load(file, js)
   let info = check.check(var program)
   let wat = emit.emit(program, info)
   if let .err(why) = writeFile(target, assemble.assemble(wat)) {
@@ -49,9 +54,16 @@ let build(file:Bytes, target:Bytes) {
 }
 
 let main() {
-  let argv = args()
+  var argv = args()
+  // `--js` after the command: for a JavaScript engine.
+  var js = false
+  if argv.count > 1 && argv[1] == '--js' &&
+    (argv[0] == 'build' || argv[0] == 'wat') {
+    js = true
+    argv = [argv[0]] ++ argv.slice(2, argv.count)
+  }
   if argv.count == 3 && argv[0] == 'build' {
-    build(argv[1], argv[2])
+    build(argv[1], argv[2], js)
     return
   }
   if argv.count != 2 { usage() }
@@ -62,7 +74,7 @@ let main() {
     } else {
       file
     }
-    build(file, stem ++ '.wasm')
+    build(file, stem ++ '.wasm', js)
     return
   }
   if argv[0] == 'check' {
@@ -73,7 +85,7 @@ let main() {
     return
   }
   if argv[0] == 'wat' {
-    var program = compile.load(file)
+    var program = compile.load(file, js)
     let info = check.check(var program)
     say(ast.shown(emit.emit(program, info)))
     return

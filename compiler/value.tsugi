@@ -100,7 +100,7 @@ let bigValueText(fields:[Value]):Bytes {
     }
     _ => {}
   }
-  BigInt(negative, limbs).text().bytes
+  bigFromLimbs(negative, limbs).text().bytes
 }
 
 // The same, element by element and field by field; a function is equal

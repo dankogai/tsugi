@@ -11,6 +11,10 @@
 //
 // The programs of ../examples are tested the same way, each against the
 // NAME.out beside it.
+//
+// A test whose name begins with `bigint` is run twice: with tsugi's own
+// BigInt, and built for a JavaScript engine, with the engine's. Both must
+// print the same.
 
 import { CompileError } from "./ast.ts";
 import { compileToWasm, errno, formatError, run } from "./compile.ts";
@@ -46,8 +50,15 @@ const all = programs(tests).map((name) => ({ name, from: tests })).concat(
   programs(examples).map((name) => ({ name, from: examples })),
 );
 
-for (const { name, from } of all) {
-  Deno.test(from === examples ? "examples/" + name : name, () => {
+const runs = all.flatMap((t) =>
+  t.from === tests && t.name.startsWith("bigint")
+    ? [{ ...t, js: false }, { ...t, js: true }]
+    : [{ ...t, js: false }]
+);
+for (const { name, from, js } of runs) {
+  const title = (from === examples ? "examples/" + name : name) +
+    (js ? " --js" : "");
+  Deno.test(title, () => {
     dir = from;
     const base = name.replace(/(\/main)?\.tsugi$/, "");
     const out = read(base + ".out");
@@ -59,7 +70,7 @@ for (const { name, from } of all) {
     }
     let wasm: Uint8Array;
     try {
-      wasm = compileToWasm(name, read);
+      wasm = compileToWasm(name, read, { js });
     } catch (e) {
       if (!(e instanceof CompileError) || err === undefined) throw e;
       equal(formatError(name, e) + "\n", err);

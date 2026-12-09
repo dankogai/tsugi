@@ -43,7 +43,12 @@ import {
   typeHead,
 } from "./ast.ts";
 import { implKey, type Info, MATH_ONE, MATH_TWO } from "./check.ts";
-import { RUNTIME_FUNCS, RUNTIME_TYPES } from "./runtime.ts";
+import {
+  RUNTIME_FUNCS,
+  RUNTIME_JS_FUNCS,
+  RUNTIME_JS_IMPORTS,
+  RUNTIME_TYPES,
+} from "./runtime.ts";
 
 type Env = Map<string, Type>;
 
@@ -229,6 +234,9 @@ function mangleArgs(args: Type[]): string {
   return args.length === 0 ? "" : "<" + args.map(mangle).join("|") + ">";
 }
 
+// The BigInt of a JavaScript engine: a struct of core's by name only.
+const JS_BIGINT = "core.JSBigInt";
+
 function isRef(t: Type): boolean {
   return t.k === "bytes" || t.k === "array" || t.k === "adt" || t.k === "fn";
 }
@@ -319,6 +327,8 @@ export function emit(program: Program, info: Info): string {
   // Every function named by a ref.func; wasm wants them declared.
   const funcRefs: string[] = [];
   let raises = false;
+  // Whether anything calls the BigInt of a JavaScript engine.
+  let js = false;
 
   // The wasm name of function `name` at type arguments `targs`.
   function fnRef(name: string, targs: Type[], pos: Pos): string {
@@ -393,6 +403,8 @@ export function emit(program: Program, info: Info): string {
 
   function heapType(t: Type): string {
     if (t.k === "bytes") return "$Bytes";
+    // A BigInt of a JavaScript engine's is a value of the host's.
+    if (t.k === "adt" && t.name === JS_BIGINT) return "extern";
     const name = "$" + mangle(t);
     if (!typeSeen.has(name)) {
       // Twice the function limit, so that a runaway function is reported as
@@ -456,7 +468,7 @@ export function emit(program: Program, info: Info): string {
   // `mutable`).
   function cow(t: Type): boolean {
     if (t.k === "array") return true;
-    return t.k === "adt" && t.name !== "core.Ref" &&
+    return t.k === "adt" && t.name !== "core.Ref" && t.name !== JS_BIGINT &&
       info.adts.get(t.name)!.fields !== undefined;
   }
 
@@ -1148,6 +1160,8 @@ export function emit(program: Program, info: Info): string {
             return "(unreachable (call $%rt.exit" + args + "))";
           }
           if (e.direct.startsWith("%")) {
+            // The host's BigInt: the module then asks for all of it.
+            if (e.direct.startsWith("%js")) js = true;
             return "(call $%rt." + e.direct.slice(1) + args + ")";
           }
           const targs = e.targs!.map((t) => subst(t, w.env));
@@ -1742,7 +1756,8 @@ export function emit(program: Program, info: Info): string {
   const rec = types.length === 0
     ? ""
     : "\n  (rec\n    " + types.join("\n    ") + ")";
-  return "(module" + RUNTIME_TYPES + rec + RUNTIME_FUNCS + "\n" +
+  return "(module" + RUNTIME_TYPES + rec + (js ? RUNTIME_JS_IMPORTS : "") +
+    RUNTIME_FUNCS + (js ? RUNTIME_JS_FUNCS : "") + "\n" +
     [
       ...globals,
       ...tag,

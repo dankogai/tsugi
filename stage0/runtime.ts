@@ -632,3 +632,100 @@ export const RUNTIME_FUNCS = `
         (i32.store8 (local.get $p) (i32.const 45))))
     (call $%rt.write (local.get $p) (i32.sub (i32.const 48) (local.get $p))))
 ` + FLOAT_FUNCS;
+
+// What a program built for a JavaScript engine has besides, if it uses a
+// BigInt: the engine's own, a value of the host's that only these make and
+// take, and that bigint_js.tsugi calls. An Int64 crosses as a BigInt of
+// the engine's.
+const E = "(ref extern)";
+const JS_IMPORTS: [string, string[], string][] = [
+  ["fromI64", ["i64"], E],
+  ["toI64", [E], "i64"],
+  ["toF64", [E], "f64"],
+  ["add", [E, E], E],
+  ["sub", [E, E], E],
+  ["mul", [E, E], E],
+  ["div", [E, E], E],
+  ["rem", [E, E], E],
+  ["neg", [E], E],
+  ["equals", [E, E], "i32"],
+  ["less", [E, E], "i32"],
+  ["sign", [E], "i64"],
+  ["and", [E, E], E],
+  ["or", [E, E], E],
+  ["xor", [E, E], E],
+  ["not", [E], E],
+  ["shiftLeft", [E, "i64"], E],
+  ["shiftRight", [E, "i64"], E],
+  ["pow", [E, "i64"], E],
+  ["powModulo", [E, E, E], E],
+  ["bits", [E], "i64"],
+  ["hash", [E], "i64"],
+];
+const jsName = (name: string) =>
+  "$%rt.js" + name[0].toUpperCase() + name.slice(1);
+
+// Text crosses through the scratch memory, 32768 bytes at a time: the
+// host keeps the digits of `text` for `textCopy` to hand over, and
+// gathers what `parsePart` gives it for `parseEnd` to read.
+export const RUNTIME_JS_IMPORTS = "\n" +
+  JS_IMPORTS.map(([name, params, result]) =>
+    '  (import "bigint" "' + name + '"\n    (func ' + jsName(name) +
+    " (param " + params.join(" ") + ") (result " + result + ")))"
+  ).join("\n") + `
+  (import "bigint" "text"
+    (func $%js.text (param (ref extern) i32) (result i32)))
+  (import "bigint" "textCopy" (func $%js.textCopy (param i32 i32 i32)))
+  (import "bigint" "parsePart" (func $%js.parsePart (param i32 i32)))
+  (import "bigint" "parseEnd" (func $%js.parseEnd (result (ref extern))))`;
+
+export const RUNTIME_JS_FUNCS = `
+  ;; The digits of a BigInt that is not negative, in a radix.
+  (func $%rt.jsText (param $x (ref extern)) (param $radix i64)
+    (result (ref $Bytes))
+    (local $r (ref null $Bytes)) (local $n i32) (local $i i32) (local $k i32)
+    (local $j i32)
+    (local.set $n
+      (call $%js.text (local.get $x) (i32.wrap_i64 (local.get $radix))))
+    (local.set $r (array.new_default $Bytes (local.get $n)))
+    (block $done
+      (loop $chunk
+        (br_if $done (i32.ge_u (local.get $i) (local.get $n)))
+        (local.set $k (i32.sub (local.get $n) (local.get $i)))
+        (if (i32.gt_u (local.get $k) (i32.const 32768))
+          (then (local.set $k (i32.const 32768))))
+        (call $%js.textCopy (local.get $i) (i32.const 16) (local.get $k))
+        (local.set $j (i32.const 0))
+        (block $copied
+          (loop $copy
+            (br_if $copied (i32.ge_u (local.get $j) (local.get $k)))
+            (array.set $Bytes (local.get $r)
+              (i32.add (local.get $i) (local.get $j))
+              (i32.load8_u (i32.add (i32.const 16) (local.get $j))))
+            (local.set $j (i32.add (local.get $j) (i32.const 1)))
+            (br $copy)))
+        (local.set $i (i32.add (local.get $i) (local.get $k)))
+        (br $chunk)))
+    (ref.as_non_null (local.get $r)))
+
+  ;; The BigInt that digits are: decimal, or hex after \`0x\`.
+  (func $%rt.jsParse (param $s (ref $Bytes)) (result (ref extern))
+    (local $n i32) (local $i i32) (local $k i32)
+    (local.set $n (array.len (local.get $s)))
+    (block $done
+      (loop $chunk
+        (br_if $done (i32.ge_u (local.get $i) (local.get $n)))
+        (local.set $k (i32.const 0))
+        (block $full
+          (loop $copy
+            (br_if $full (i32.ge_u (local.get $i) (local.get $n)))
+            (br_if $full (i32.ge_u (local.get $k) (i32.const 32768)))
+            (i32.store8
+              (i32.add (i32.const 16) (local.get $k))
+              (array.get_u $Bytes (local.get $s) (local.get $i)))
+            (local.set $i (i32.add (local.get $i) (i32.const 1)))
+            (local.set $k (i32.add (local.get $k) (i32.const 1)))
+            (br $copy)))
+        (call $%js.parsePart (i32.const 16) (local.get $k))
+        (br $chunk)))
+    (call $%js.parseEnd))`;

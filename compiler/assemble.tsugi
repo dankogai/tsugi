@@ -399,7 +399,12 @@ struct Assembler {
 }
 
 extend Assembler {
-  let .typeIndex(s:Sexp):I64 { found(.types[atom(s)], atom(s)) }
+  // A type by its name, as what refers to it holds it: its number, or for
+  // `extern`, what the host has, the number WebAssembly gives that.
+  let .typeIndex(s:Sexp):I64 {
+    if atom(s) == 'extern' { return -17 }
+    found(.types[atom(s)], atom(s))
+  }
 
   let .valType(var out:[I64], t:Sexp) {
     match t {
@@ -419,8 +424,12 @@ extend Assembler {
       .list(items) => {
         // `(ref $t)`, or `(ref null $t)`.
         if head(t) != 'ref' { fail('unknown type') }
-        out.push(if items.count == 3 { 0x63 } else { 0x64 })
-        s(var out, .typeIndex(items[items.count - 1]))
+        let index = .typeIndex(items[items.count - 1])
+        // What may be null of the host's has a short form, of one byte.
+        if items.count != 3 || index >= 0 {
+          out.push(if items.count == 3 { 0x63 } else { 0x64 })
+        }
+        s(var out, index)
       }
       _ => { fail('a string where a type should be') }
     }

@@ -2,14 +2,17 @@
 //
 //   deno run --allow-read --allow-write --allow-run=wasmtime run.ts
 //
-// bigint.tsugi is compiled once, by stage0, and each piece of work in it
-// is then run three ways:
+// bigint.tsugi is compiled twice, by stage0, with tsugi's own BigInt and
+// with `--js`, for the engine's. Each piece of work in it is then run four
+// ways:
 //
 //   JS       bigint.js, in this process: the engine's own BigInt
-//   V8       the wasm in this process, in the same engine
-//   wasmtime the wasm in `wasmtime run`, a process of its own
+//   --js     the wasm built with `--js`, in this process: tsugi, with
+//            the engine's BigInt
+//   V8       the wasm with tsugi's own BigInt, in this process
+//   wasmtime that wasm in `wasmtime run`, a process of its own
 //
-// The three must say the same number. Each is run a few times and the
+// The four must say the same number. Each is run a few times and the
 // quickest counts. The wasm's times are less what it takes to start a
 // program that does nothing, which for wasmtime is mostly compiling it.
 
@@ -44,6 +47,7 @@ const read = (path: string): string | undefined => {
   }
 };
 const wasm = compileToWasm(here + "bigint.tsugi", read);
+const wasmJS = compileToWasm(here + "bigint.tsugi", read, { js: true });
 const built = Deno.makeTempFileSync({ suffix: ".wasm" });
 Deno.writeFileSync(built, wasm);
 
@@ -61,7 +65,7 @@ function timed(f: () => string): [string, number] {
 
 const inJS = (name: string, n: number) => work(name, n).toString();
 
-function inV8(name: string, n: number): string {
+function inV8(wasm: Uint8Array, name: string, n: number): string {
   const out: Uint8Array[] = [];
   run(wasm, {
     write: (bytes) => out.push(bytes.slice()),
@@ -83,24 +87,30 @@ function inWasmtime(name: string, n: number): string {
 }
 
 // A program that does nothing: what starting one costs.
-const [, startV8] = timed(() => inV8("none", 0));
+const [, startV8] = timed(() => inV8(wasm, "none", 0));
+const [, startJS] = timed(() => inV8(wasmJS, "none", 0));
 const [, startWasmtime] = timed(() => inWasmtime("none", 0));
 
 const ms = (t: number) => t < 10 ? t.toFixed(2) : t.toFixed(0);
 const times = (t: number, js: number) => (t / js).toFixed(1) + "x";
 
 console.log(
-  "| Work | n | What | JS | tsugi in V8 | | tsugi in wasmtime | |",
+  "| Work | n | What | JS | tsugi `--js` | | tsugi in V8 | | " +
+    "tsugi in wasmtime | |",
 );
-console.log("| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |");
+console.log(
+  "| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+);
 for (const [name, n, what] of WORK) {
   const [a, js] = timed(() => inJS(name, n));
-  const [b, v8] = timed(() => inV8(name, n));
+  const [d, host] = timed(() => inV8(wasmJS, name, n));
+  const [b, v8] = timed(() => inV8(wasm, name, n));
   const [c, wt] = timed(() => inWasmtime(name, n));
-  if (a !== b || a !== c) {
-    console.error(name, n, "differs:", a, b, c);
+  if (a !== b || a !== c || a !== d) {
+    console.error(name, n, "differs:", a, d, b, c);
     Deno.exit(1);
   }
+  const inH = Math.max(host - startJS, 0.01);
   const inV = Math.max(v8 - startV8, 0.01);
   const inW = Math.max(wt - startWasmtime, 0.01);
   console.log(
@@ -109,6 +119,8 @@ for (const [name, n, what] of WORK) {
       n,
       what,
       ms(js) + " ms",
+      ms(inH) + " ms",
+      times(inH, js),
       ms(inV) + " ms",
       times(inV, js),
       ms(inW) + " ms",
@@ -119,6 +131,7 @@ for (const [name, n, what] of WORK) {
 console.log();
 console.log(
   "Starting a program that does nothing: " + ms(startV8) + " ms in V8, " +
-    ms(startWasmtime) + " ms in wasmtime.",
+    ms(startJS) + " ms with `--js`, " + ms(startWasmtime) +
+    " ms in wasmtime.",
 );
 Deno.removeSync(built);

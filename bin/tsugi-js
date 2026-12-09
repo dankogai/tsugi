@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs a tsugi program in a JavaScript engine, Deno's: what one built with
+# `--js` needs, since its BigInt is the engine's, and any other runs too.
+#
+#   bin/tsugi build --js FILE.tsugi [OUT.wasm]
+#   bin/tsugi-js FILE.wasm [ARG...]
+#
+# The program may read and write any file.
+here=$(dirname "$0")
+exec deno run --allow-read --allow-write "$here/../stage0/host.ts" "$@"

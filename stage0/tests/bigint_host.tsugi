@@ -1,0 +1,28 @@
+// What differs most between tsugi's own BigInt and that of a JavaScript
+// engine, which a program built with `--js` has: both must print this.
+
+let main() {
+  // A Map of them keeps its order, since both hash alike.
+  var squares:[BigInt:I64] = [:]
+  for i in 0 ..< 12 { squares[BigInt(i) ** 40 - 3n] = i }
+  for (k, v) in squares { say((k, v, k.hashValue)) }
+  say(((2n ** 300).hashValue, (-(2n ** 300)).hashValue, 0n.hashValue))
+
+  // Text longer than what crosses to the host at once, both ways.
+  let huge = 7n ** 40000
+  let s = huge.text()
+  say((s.count, huge.bitWidth, huge.hex.count))
+  say((BigInt::parse(s.bytes) ?? 0n) == huge)
+  say((BigInt::parse((-huge).hex.bytes) ?? 0n) == -huge)
+  say(huge % 1000000007)
+
+  say((BigInt::parse('-0x00ff'), BigInt::parse('+12'), BigInt::parse('1_0')))
+  say((BigInt::parse(''), BigInt::parse('-'), BigInt::parse('0x')))
+  say((BigInt::parse('0XfF'), BigInt::parse('-0'), BigInt::parse('12a')))
+  say((F64(2n ** 1024), F64(2n ** 53 + 1n), F64(-(2n ** 70) - 1n)))
+  say((1n << 70, -5n >> 1, 5n << -1, -1n >> 1000, ~0n, 6n & -4n))
+  say((pow(3n, 1000n, 1000007n), pow(3n, -5n, 1000007n), pow(3n, 7n, -10n)))
+  say((0n ** 0n, (-1n) ** 12345678901234567890123n, 2n ** -3n))
+  say(((2n ** 64).i64, (-(2n ** 63) - 1n).i64, (2n ** 200).bitWidth))
+  say((-7n / 2n, -7n % 2n, 7n.quotRem(-2n), (-7n).abs(), 0n.signum))
+}

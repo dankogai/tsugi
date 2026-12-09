@@ -3,21 +3,29 @@
 //   deno task tsugi0 run   FILE.tsugi [ARG...] compile and run
 //   deno task tsugi0 wat   FILE.tsugi          print the generated WAT
 //   deno task tsugi0 build FILE.tsugi [OUT]    write a .wasm (default: FILE.wasm)
+//
+// With `--js` after the command the program is built for a JavaScript
+// engine, whose BigInt is then the program's: `tsugi0 build --js FILE.tsugi`.
+// What is built so runs only where the host has that, as `tsugi0 run` and
+// host.ts do, and not under a WASI runtime alone.
 
 import { CompileError } from "./ast.ts";
 import {
   compileToWasm,
   compileToWat,
-  errno,
   formatError,
   prettyWat,
   run,
 } from "./compile.ts";
+import { shellHost } from "./host.ts";
 
 const USAGE =
-  "usage: tsugi0 run FILE.tsugi [ARG...] | wat FILE.tsugi | build FILE.tsugi [OUT.wasm]";
+  "usage: tsugi0 run [--js] FILE.tsugi [ARG...] | wat [--js] FILE.tsugi | build [--js] FILE.tsugi [OUT.wasm]";
 
-function main(args: string[]): number {
+function main(given: string[]): number {
+  const js = given[1] === "--js";
+  const args = js ? [given[0], ...given.slice(2)] : given;
+  const options = { js };
   const [command, file, out] = args;
   if (file === undefined || !["run", "wat", "build"].includes(command)) {
     console.error(USAGE);
@@ -34,34 +42,13 @@ function main(args: string[]): number {
   try {
     if (command === "wat") {
       Deno.stdout.writeSync(
-        new TextEncoder().encode(prettyWat(compileToWat(file, read))),
+        new TextEncoder().encode(prettyWat(compileToWat(file, read, options))),
       );
     } else if (command === "build") {
       const target = out ?? file.replace(/(\.tsugi)?$/, ".wasm");
-      Deno.writeFileSync(target, compileToWasm(file, read));
+      Deno.writeFileSync(target, compileToWasm(file, read, options));
     } else {
-      return run(compileToWasm(file, read), {
-        write: (bytes) => Deno.stdout.writeSync(bytes),
-        error: (bytes) => Deno.stderr.writeSync(bytes),
-        writeFile: (path, data) => {
-          try {
-            Deno.writeFileSync(path, data);
-            return 0;
-          } catch (e) {
-            return errno(e);
-          }
-        },
-        args: args.slice(1),
-        stdin: (into) => Deno.stdin.readSync(into) ?? 0,
-        // Paths mean what they mean to the shell: relative to where it is.
-        readFile: (path) => {
-          try {
-            return Deno.readFileSync(path);
-          } catch (e) {
-            return errno(e);
-          }
-        },
-      });
+      return run(compileToWasm(file, read, options), shellHost(args.slice(1)));
     }
   } catch (e) {
     if (!(e instanceof CompileError)) throw e;

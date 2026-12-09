@@ -73,11 +73,10 @@ golden tests there. What is left before stage0 can go:
 - Comparing a complex number with a float directly, `z == 1.0`, as
   arithmetic already does; and `Complex<F>` made of an integer literal.
 - `%` on `Float64` and `Float32`.
-- [`BigInt`](BigInt.md) by the JavaScript engine where there is one. Its
-  arithmetic is tsugi's own, some ten times slower than the engine's:
-  [benchmark](../benchmark/README.md) has the numbers. A back end for
-  such a host would hand the work to the engine, and keep tsugi's own
-  for WASI.
+- A [`BigInt`](BigInt.md) built with `--js` that is the engine's value
+  itself, not a struct around one: small numbers would then cost less,
+  where it is now some three times the engine's own time. And a host
+  for Node and for a browser, as `stage0/host.ts` is for Deno.
 - A `BigInt` as a pattern of `match` and as the end of a range; and a
   quotient and decimal text of very large ones in less than the square
   of their size.

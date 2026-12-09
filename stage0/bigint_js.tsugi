@@ -1,0 +1,138 @@
+// ---- BigInt, by a JavaScript engine ----
+
+// More of core, in place of bigint.tsugi in a program built for a
+// JavaScript engine: what a BigInt is made of, and what works on its
+// insides, where the arithmetic is the engine's own. Such a program runs
+// only where the host has the functions these call. core.tsugi has what
+// is made of either file.
+
+// A BigInt of the engine's: a value of the host's, which only the
+// functions the compiler knows as `jsAdd` and the like make and take.
+struct JSBigInt {}
+
+// An integer of any size.
+struct BigInt { ._js:JSBigInt }
+
+// The BigInt that one of the engine's is. `BigInt(x)` is for the numbers
+// of tsugi.
+let bigJS(x:JSBigInt):BigInt { BigInt { _js: x } }
+
+// `base` to the power `n`, which is not negative.
+let bigPower(base:BigInt, n:I64):BigInt { bigJS(jsPow(base._js, n)) }
+
+// `base ** exponent` modulo `p`, where `base` is from 0 up to `p` and
+// `exponent` is not negative.
+let bigPowerModulo(base:BigInt, exponent:BigInt, p:BigInt):BigInt {
+  bigJS(jsPowModulo(base._js, exponent._js, p._js))
+}
+
+// The number of a sign and limbs, of 32 bits each and the least first,
+// as a World hands one out.
+let bigFromLimbs(negative:Bool, limbs:[U64]):BigInt {
+  var out = jsFromI64(0)
+  var i = limbs.count
+  while i > 0 {
+    i -= 1
+    out = jsOr(jsShiftLeft(out, 32), jsFromI64(limbs[i].i64))
+  }
+  bigJS(if negative { jsNeg(out) } else { out })
+}
+
+extend BigInt {
+  let ::fromI64(n:I64):BigInt { bigJS(jsFromI64(n)) }
+
+  // The number in an Int64, wrapping around where it does not fit: its
+  // lowest 64 bits in two's complement.
+  let .i64:I64 { jsToI64(._js) }
+
+  // The nearest Float64, the even one of two as near, and an infinity
+  // past the greatest: what `F64(x)` is.
+  let .f64:F64 { jsToF64(._js) }
+
+  let .isZero:Bool { jsSign(._js) == 0 }
+
+  // -1, 0 or 1.
+  let .signum:I64 { jsSign(._js) }
+
+  // How many bits the size of the number takes: 0 for 0.
+  let .bitWidth:I64 { jsBits(._js) }
+
+  // The remainder has the sign of the number divided, as with the other
+  // integers.
+  let .rem(y:BigInt):BigInt {
+    if y.isZero { return bigDivideByZero() }
+    bigJS(jsRem(._js, y._js))
+  }
+  let .quotRem(d:BigInt):(quot:BigInt, rem:BigInt) {
+    if d.isZero { return (bigDivideByZero(), d) }
+    (bigJS(jsDiv(._js, d._js)), bigJS(jsRem(._js, d._js)))
+  }
+
+  // The bits are those of the number in two's complement, with as many
+  // as it takes: a negative one has ones all the way up.
+  let .bitAnd(y:BigInt):BigInt { bigJS(jsAnd(._js, y._js)) }
+  let .bitOr(y:BigInt):BigInt { bigJS(jsOr(._js, y._js)) }
+  let .bitXor(y:BigInt):BigInt { bigJS(jsXor(._js, y._js)) }
+  let .bitNot():BigInt { bigJS(jsNot(._js)) }
+  let .shiftLeft(n:I64):BigInt { bigJS(jsShiftLeft(._js, n)) }
+  // Toward the lower of the two integers, as `>>` of an Int64 goes.
+  let .shiftRight(n:I64):BigInt { bigJS(jsShiftRight(._js, n)) }
+
+  // The integer that `s` is, as `Int64::parse` reads one: an optional
+  // sign, then decimal digits, or `0x` and hex digits. nil for anything
+  // else.
+  let ::parse(s:Bytes):BigInt? {
+    var i = 0
+    let neg = s.startsWith('-')
+    if neg || s.startsWith('+') { i = 1 }
+    var base = 10
+    if partAt(s, i, '0x') || partAt(s, i, '0X') {
+      base = 16
+      i = i + 2
+    }
+    if i == s.count { return nil }
+    let digits = s.slice(i, s.count)
+    for c in digits {
+      let d = hexValue(I64(c))
+      if d < 0 || d >= base { return nil }
+    }
+    // The engine reads hex after `0x`.
+    let size = jsParse(if base == 16 { '0x' ++ digits } else { digits })
+    .some(bigJS(if neg { jsNeg(size) } else { size }))
+  }
+
+  let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):String {
+    checkRadix(radix)
+    let negative = jsSign(._js) < 0
+    let size = if negative { jsNeg(._js) } else { ._js }
+    numberText(negative, .isZero, jsText(size, radix), radix, sign, prefix)
+  }
+}
+
+extend BigInt:Numeric {
+  let .plus(y:BigInt):BigInt { bigJS(jsAdd(._js, y._js)) }
+  let .minus(y:BigInt):BigInt { bigJS(jsSub(._js, y._js)) }
+  let .times(y:BigInt):BigInt { bigJS(jsMul(._js, y._js)) }
+  // The quotient drops its fraction, as with the other integers.
+  let .div(y:BigInt):BigInt {
+    if y.isZero { return bigDivideByZero() }
+    bigJS(jsDiv(._js, y._js))
+  }
+  let .unaryPlus():BigInt { self }
+  let .abs():BigInt {
+    if jsSign(._js) < 0 { bigJS(jsNeg(._js)) } else { self }
+  }
+}
+extend BigInt:SignedInteger {
+  let .unaryMinus():BigInt { bigJS(jsNeg(._js)) }
+}
+extend BigInt:Equatable {
+  let .equals(y:BigInt):Bool { jsEquals(._js, y._js) }
+}
+extend BigInt:Comparable {
+  let .less(y:BigInt):Bool { jsLess(._js, y._js) }
+}
+extend BigInt:Hashable {
+  // The same number as bigint.tsugi makes of it.
+  let .hashValue:I64 { jsHash(._js) }
+}

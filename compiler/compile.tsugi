@@ -55,7 +55,13 @@ extend Loader {
   // next to the main file.
   // `hidden`: a file of the eval library, whose modules are its own.
   var .add(file:Bytes, mod:Bytes, src:Bytes, hidden:Bool = false) {
-    let toks = .tokens(file, src)
+    // What the compiler carries is not a file of the program's, though
+    // one of those may have its name.
+    let toks = if hidden || mod == 'core' {
+      lexer.lex(src, file)
+    } else {
+      .tokens(file, src)
+    }
     // The operators that the modules it uses declare, which it may use.
     var imported:[parser.Operators] = []
     var j = 0
@@ -130,9 +136,11 @@ extend Loader {
     if imp.name == 'corelib' {
       // The source of core, which the library parses, and of what a World
       // has of the library: a module of two literals, made here rather
-      // than read.
+      // than read. The BigInt of a World is tsugi's own, whatever the
+      // program's is.
       let inner = library.source('value') ++ library.source('inner')
-      let texts = [('source', corelib.source), ('inner', inner)]
+      let whole = corelib.source ++ corelib.bigint
+      let texts = [('source', whole), ('inner', inner)]
       for (short, text) in texts {
         .program.globals.push(ast.globalDecl(
           name: name ++ '.' ++ short,
@@ -151,7 +159,9 @@ extend Loader {
 }
 
 // Parses the file at `path` and every module it imports, directly or not.
-let load(path:Bytes):ast.Program {
+// `js`: the program is built for a JavaScript engine, whose BigInt is then
+// the program's.
+let load(path:Bytes, js:Bool = false):ast.Program {
   ast.mainFile = path
   var slash = path.count
   while slash > 0 && path[slash - 1].u8 != 47 { slash -= 1 }
@@ -169,6 +179,12 @@ let load(path:Bytes):ast.Program {
   loader.program.globals = []
   // core.tsugi is part of every program, and the compiler carries its text.
   loader.add('core.tsugi', 'core', corelib.source)
+  // What a BigInt is made of is more of core, in one of two files.
+  if js {
+    loader.add('bigint_js.tsugi', 'core', corelib.bigintJS)
+  } else {
+    loader.add('bigint.tsugi', 'core', corelib.bigint)
+  }
   if loader.library {
     loader.add('world.tsugi', 'core', library.source('world'), true)
     loader.add('value.tsugi', 'core', library.source('value'), true)

@@ -20,15 +20,21 @@ From loosest to tightest binding, in Swift's precedence groups:
 |                                | `&*` `&/`                        | integers, any type with `timesNocheck`, `divNocheck` | the same, wrapping around |
 |                                | `&`                              | `Int64`, sets         | bitwise and                           |
 | `BitwiseShiftPrecedence`       | `<<` `>>` `&<<` `&>>`            | `Int64`               | shifts                                |
+| `ExponentiationPrecedence`     | `**`                             | numbers, complex numbers | a power                            |
+|                                | `&**`                            | integers              | the same, wrapping around             |
 |                                | unary `-` `+` `!` `~` and `try`  |                       | negate, keep, not, flip bits, pass up |
 |                                | `f(x)` `x[i]` `x.name` `T::name` |                       | call, index, member                   |
 
 - The groups and what they bind are Swift's, so `x ?? 0 == 0` is
   `(x ?? 0) == 0`. [Your own operators](#your-own-operators) go in these
   groups or in groups of their own.
+- `ExponentiationPrecedence` is not Swift's, which has no `**`. It binds
+  tighter than `MultiplicationPrecedence`, and has no order with
+  `BitwiseShiftPrecedence`, so `a << b ** c` needs parentheses.
 - `AdditionPrecedence` and `MultiplicationPrecedence` group left to right,
-  and `??` right to left. The comparisons, the ranges and the shifts do
-  not chain: `a < b < c` and `a << b << c` are errors.
+  and `??` and `**` right to left: `2 ** 3 ** 2` is `2 ** 9`. The
+  comparisons, the ranges and the shifts do not chain: `a < b < c` and
+  `a << b << c` are errors.
 - Both operands of a binary operator have the same type. Nothing is converted:
   `1 + 2.0` is an error. The one exception is a number beside a value of a
   type with `fromReal` in arithmetic, below; comparisons have none, so
@@ -69,6 +75,11 @@ operand, and a result that does not fit traps, as in Swift. `&+`, `&-`, `&*`
 and `&/` [wrap around](Integers.md#overflow) instead: `I64::max &+ 1` is
 `I64::min`. On [floats](FloatingPoint.md) there is no `%` and no `&+`, and
 nothing traps.
+
+`a ** b` is `a` to the power `b`: of integers it traps where the result
+does not fit, and `&**` [wraps around](Integers.md#powers); of floats and
+[complex numbers](Complex.md) it is `pow(a, b)`. `-2 ** 2` is 4, since `-`
+before a value binds tighter than any operator between two.
 
 On any other type, a struct, a union or a type parameter, the
 arithmetic operators call functions of the type:
@@ -374,19 +385,20 @@ As in Swift, an operator of one's own is declared, with the group it
 binds as, and then given a function on a type:
 
 ```tsugi
-precedencegroup PowerPrecedence {
+precedencegroup ScalePrecedence {
   higherThan: MultiplicationPrecedence
   associativity: right
 }
 
-infix operator **: PowerPrecedence
+infix operator <*>: ScalePrecedence
+infix operator %%: MultiplicationPrecedence
 prefix operator +/
 postfix operator *!
 
-let I64::(infix **)(lhs:I64, rhs:I64):I64 {
-  var out = 1
-  for _ in 0 ..< rhs { out *= lhs }
-  out
+// The remainder that is never negative.
+let I64::(infix %%)(lhs:I64, rhs:I64):I64 {
+  let r = lhs % rhs
+  if r < 0 { r + rhs.abs() } else { r }
 }
 let I64::(prefix +/)(n:I64):I64 { (1...n).reduce(0, { $0 + $1 }) }
 let I64::(postfix *!)(n:I64):I64 { (1...n).reduce(1, { $0 * $1 }) }
@@ -397,27 +409,29 @@ extend Vec {
   let ::(infix +)(lhs:Self, rhs:Self):Self {
     Vec(lhs.x + rhs.x, lhs.y + rhs.y)
   }
-  let ::(infix **)(lhs:I64, rhs:Self):Self { Vec(lhs * rhs.x, lhs * rhs.y) }
+  let ::(infix <*>)(lhs:I64, rhs:Self):Self { Vec(lhs * rhs.x, lhs * rhs.y) }
 }
 
 let main() {
-  say(2 ** 3 ** 2)
-  say(2 * 3 ** 2)
+  say(-7 % 3)
+  say(-7 %% 3)
   say(+/10)
   say(5*! + 1)
-  let v = Vec(1, 2) + 3 ** Vec(1, 1)
+  let v = Vec(1, 2) + 3 <*> Vec(1, 1)
   say(v.x)
-  say(I64::(infix **)(2, 10))
+  say((2 <*> 3 <*> v).y)
+  say(I64::(infix %%)(-7, 3))
 }
 ```
 
 ```text
-512
-18
+-1
+2
 55
 121
 4
-1024
+30
+2
 ```
 
 - `precedencegroup Name { ... }` says any of `higherThan:` and `lowerThan:`,
@@ -446,7 +460,11 @@ let main() {
   that is built in can be given a function.
 - A [trait](trait.md#operators) may ask for the function of an operator,
   `let ::(infix ±)(lhs:Self, rhs:Self):Self`, so that generic code can use
-  it on a type parameter bound by the trait.
+  it on a type parameter bound by the trait, and an
+  [extension of a trait](trait.md#extending-a-trait) may give one to every
+  type of the trait. That is how the integers and the floats have `**`.
+- `**` and `&**` are declared already, in `ExponentiationPrecedence`; a
+  type of one's own may give them functions.
 
 ## Lines
 

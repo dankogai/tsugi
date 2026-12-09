@@ -3,7 +3,7 @@
 infix operator <+>: AdditionPrecedence
 prefix operator ~~
 postfix operator *!
-infix operator **: MultiplicationPrecedence
+infix operator ***: MultiplicationPrecedence
 
 trait Monoid {
   let ::empty:Self
@@ -18,9 +18,9 @@ trait Group: Monoid {
   let ::(postfix *!)(x:Self):I64
 }
 
-// A number before the value: `I64` has a `**` of its own as well.
+// A number before the value: `I64` has a `***` of its own as well.
 trait Scalable {
-  let ::(infix **)(lhs:I64, rhs:Self):Self
+  let ::(infix ***)(lhs:I64, rhs:Self):Self
 }
 
 // An extension of the trait uses its operators on `Self`.
@@ -50,10 +50,10 @@ extend I64:Monoid {
 }
 
 extend Vec:Scalable {
-  let ::(infix **)(lhs:I64, rhs:Self):Self { Vec(lhs * rhs.x, lhs * rhs.y) }
+  let ::(infix ***)(lhs:I64, rhs:Self):Self { Vec(lhs * rhs.x, lhs * rhs.y) }
 }
 
-let I64::(infix **)(lhs:I64, rhs:I64):I64 { lhs * lhs * rhs }
+let I64::(infix ***)(lhs:I64, rhs:I64):I64 { lhs * lhs * rhs }
 
 // Generic code, with the operators of `T`'s traits.
 let concat<T:Monoid>(xs:[T]):T {
@@ -64,7 +64,7 @@ let concat<T:Monoid>(xs:[T]):T {
 
 let twice<T:Group>(x:T):T { x + x <+> -(~~x) }
 
-let triple<T:Scalable>(x:T):T { 3 ** x }
+let triple<T:Scalable>(x:T):T { 3 *** x }
 
 let area<T:Group>(x:T):I64 { x*! }
 
@@ -78,7 +78,7 @@ let main() {
   say(w.y)
   say(area(Vec(3, 4)))
   say(triple(Vec(1, 2)).y)
-  say(2 ** 5)
+  say(2 *** 5)
   say(Vec(2, 5).doubled().y)
   say(5.doubled())
   say(Vec::(infix <+>)(Vec(1, 1), Vec(2, 2)).x)

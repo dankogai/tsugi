@@ -77,15 +77,31 @@ let swiftGroups = [
     'none',
     ['<<', '>>', '&<<', '&>>'],
   ),
+  // Not Swift's: `**` and `&**`, which core gives functions to, as a
+  // program gives its own operators.
+  SwiftGroup(
+    'ExponentiationPrecedence',
+    'MultiplicationPrecedence',
+    'right',
+    ['**', '&**'],
+  ),
 ]
 let rangeGroup = 'RangeFormationPrecedence'
+
+// The operators that are declared from the start, and have functions as
+// declared ones do: those of core.
+let declaredInfix = ['**', '&**']
 
 // The operators between two values that are built in.
 let builtinInfix = builtinOperators()
 
 let builtinOperators():[Bytes] {
   var out:[Bytes] = []
-  for g in swiftGroups { out = out ++ g.ops }
+  for g in swiftGroups {
+    for o in g.ops {
+      if !lexer.has(declaredInfix, o) { out.push(o) }
+    }
+  }
   out
 }
 
@@ -1355,6 +1371,8 @@ extend Parser {
       } else {
         f.body = withBound(f.body, bound)
       }
+    } else {
+      f.isOperator = true
     }
     f
   }

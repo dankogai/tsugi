@@ -1,0 +1,54 @@
+// An extension of a trait may give operators functions, which every type
+// of the trait has.
+infix operator <+>: AdditionPrecedence
+prefix operator ~~
+
+trait Monoid {
+  let ::empty:Self
+  let .combine(y:Self):Self
+}
+
+extend Monoid {
+  let ::(infix <+>)(lhs:Self, rhs:Self):Self { lhs.combine(rhs) }
+  let ::(prefix ~~)(x:Self):Self { x <+> x }
+}
+
+extend I64:Monoid {
+  let ::empty = 0
+  let .combine(y:I64):I64 { self + y }
+}
+
+struct Name { .s:Bytes }
+
+extend Name:Monoid {
+  let ::empty = Name('')
+  let .combine(y:Name):Name { Name(.s ++ y.s) }
+}
+
+struct Max { .n:I64 }
+
+extend Max:Monoid {
+  let ::empty = Max(I64::min)
+  let .combine(y:Max):Max { if y.n > .n { y } else { self } }
+  // A type's own function is used in place of the one given, but not
+  // where the type is known only as a type parameter.
+  let ::(infix <+>)(lhs:Self, rhs:Self):Self { Max(-1) }
+}
+
+let concat<T:Monoid>(xs:[T]):T {
+  var out = T::empty
+  for x in xs { out = out <+> x }
+  out
+}
+
+let main() {
+  say(2 <+> 3)
+  say(~~5)
+  say(I64::(infix <+>)(1, 2))
+  say(concat([1, 2, 3]))
+  say((Name('ab') <+> Name('cd')).s)
+  say((~~Name('xy')).s)
+  say(concat([Name('a'), Name('b')]).s)
+  say((Max(3) <+> Max(5)).n)
+  say(concat([Max(3), Max(5)]).n)
+}

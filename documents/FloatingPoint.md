@@ -223,7 +223,7 @@ let main() {
 | `exp(x)` `expm1(x)`          | eˣ, and eˣ - 1                                             |
 | `log(x)` `log1p(x)`          | the natural logarithm of `x`, and of 1 + `x`               |
 | `log2(x)` `log10(x)`         | the logarithm to base 2 and to base 10                     |
-| `pow(x, y)`                  | `x` to the power `y`                                       |
+| `pow(x, y)`, `x ** y`        | `x` to the power `y`                                       |
 | `sqrt(x)` `cbrt(x)`          | the square root and the cube root                          |
 | `hypot(x, y)`                | the square root of x² + y², without overflow on the way    |
 | `sign(x)`                    | -1 or 1, or `x` itself if it is a zero or `nan`            |

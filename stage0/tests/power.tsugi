@@ -1,0 +1,33 @@
+// `**` is a power: of integers it traps where the result does not fit,
+// `&**` wraps around, and `powChecked` says why there is no result.
+let main() {
+  say(2 ** 10)
+  // It binds tighter than `*` and groups to the right; `-` before a
+  // value binds tighter still.
+  say(2 ** 3 ** 2)
+  say(2 * 3 ** 2)
+  say(-2 ** 2)
+  let a:U8 = 2
+  say(a ** 7)
+  say(a &** 8)
+  say(a.powNocheck(9))
+  say(a.powChecked(8))
+  say(a.powChecked(7))
+  say(I8(-2) ** I8(7))
+  say(3 &** 41)
+  // A negative power is what `/` makes of it.
+  say(2 ** -1)
+  say((-1) ** -3)
+  say(1 ** -5)
+  say(0.powChecked(-1))
+  say(0 ** 0)
+  say(I64::(infix **)(3, 4))
+  // Of floats it is `pow`.
+  say(2.0 ** 0.5)
+  say(F32(2.0) ** F32(3.0))
+  say(F64::(infix **)(2.0, 3.0))
+  say(power(3, 3))
+}
+
+// Generic code has it from `Integer`.
+let power<I:Integer>(x:I, n:I):I { x ** n }

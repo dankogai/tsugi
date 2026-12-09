@@ -186,13 +186,16 @@ and runs every golden test in `stage0/tests`.
   `&+ &- &* &/` wrap around instead. Each is a function too: `a.plus(b)`,
   `a.plusNocheck(b)`, and `a.plusChecked(b)`, a `Result` that is
   `.err(.overflow)` where `+` would trap. `<<` and `>>` are smart shifts,
-  and `&<<` and `&>>` shift modulo the width
+  and `&<<` and `&>>` shift modulo the width. `a ** b` is a power, which
+  traps as `*` does; `&**` wraps around, and `a.powChecked(b)` is a
+  `Result`
 - operators of one's own, as Swift declares them: `precedencegroup`,
   `infix operator ±: AdditionPrecedence`, `prefix` and `postfix`, each a
   function of a type, `let T::(infix ±)(lhs:Self, rhs:Self):Self`. The
   built-in ones are in Swift's precedence groups, and `+` and the rest are
   methods, `let T::(infix +)` declaring `.plus`. A trait may ask for an
-  operator, so generic code can use it. Spaces say where an operator
+  operator, so generic code can use it, and an extension of a trait may
+  give one to every type of the trait. Spaces say where an operator
   stands, as in Swift: `a + b` or `a+b`, and `-x`
 - names and operators past ASCII, as Swift has them: `café`, `次`, `±`
 - the number traits: every number is `Numeric`, with `x.abs()` and the

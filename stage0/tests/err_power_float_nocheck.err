@@ -1,0 +1,1 @@
+err_power_float_nocheck.tsugi:2:11: error: `&**` is not defined for Float64 and Float64

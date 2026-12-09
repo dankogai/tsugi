@@ -91,10 +91,21 @@ const SWIFT_GROUPS: [string, string, string, string[]][] = [
     "&<<",
     "&>>",
   ]],
+  // Not Swift's: `**` and `&**`, which core gives functions to, as a
+  // program gives its own operators.
+  ["ExponentiationPrecedence", "MultiplicationPrecedence", "right", [
+    "**",
+    "&**",
+  ]],
 ];
 const RANGE_GROUP = "RangeFormationPrecedence";
+// The operators that are declared from the start, and have functions as
+// declared ones do: those of core.
+export const DECLARED_INFIX = ["**", "&**"];
 // The operators between two values that are built in.
-export const BUILTIN_INFIX = SWIFT_GROUPS.flatMap((g) => g[3]);
+export const BUILTIN_INFIX = SWIFT_GROUPS.flatMap((g) => g[3]).filter((o) =>
+  !DECLARED_INFIX.includes(o)
+);
 // The operators before a value that are built in.
 const PREFIX = ["-", "+", "!", "~", "...", "..<"];
 // What a declared operator becomes the method of, if it is one of these.
@@ -1311,7 +1322,7 @@ export function parse(
     const { name, fix, op: o, method } = operatorNamed();
     const f = fnRest("static", false, name);
     const first = operatorParams(o, fix, method, f.params);
-    if (first === undefined) return f;
+    if (first === undefined) return { ...f, operator: true };
     // The method: its first value is `self`, by the name given it.
     const self: Expr = { k: "var", pos: first.pos, name: "self" };
     const bound: Stmt = {
@@ -1342,7 +1353,7 @@ export function parse(
       : fix === "prefix"
       ? table.prefix.includes(o.text)
       : table.postfix.includes(o.text);
-    const builtin = SWIFT_GROUPS.some((g) => g[3].includes(o.text)) ||
+    const builtin = BUILTIN_INFIX.includes(o.text) ||
       PREFIX.includes(o.text);
     if (method === undefined && builtin) {
       fail(

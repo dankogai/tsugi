@@ -797,6 +797,8 @@ struct FnDecl {
   // `let .name: T { ... }`: a property, read as `value.name`.
   .prop:Bool,
   ._cell:FnCell^,
+  // `let ::(infix ±)(...)`: the function of an operator.
+  .isOperator:Bool = false,
 }
 
 struct FnCell {

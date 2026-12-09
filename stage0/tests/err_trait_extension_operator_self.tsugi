@@ -1,0 +1,11 @@
+infix operator <+>
+
+trait Zero {
+  let ::zero:Self
+}
+
+extend Zero {
+  let ::(infix <+>)(lhs:I64, rhs:I64):I64 { lhs + rhs }
+}
+
+let main() {}

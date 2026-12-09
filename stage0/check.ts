@@ -1060,11 +1060,24 @@ export function check(program: Program): Info {
     const self: Type = { k: "param", name: "Self" };
     selfType = self;
     for (const m of d.methods) {
-      if (!m.self) {
+      if (!m.self && !m.operator) {
         fail(
           m.pos,
-          "an extension of a trait gives functions of values: `let ." +
-            m.short + "`",
+          "an extension of a trait gives functions of values and of " +
+            "operators: `let ." + m.short + "`",
+        );
+      }
+      // The function of an operator is found from the type of a value it
+      // is given, which is what `Self` is.
+      if (
+        m.operator &&
+        !m.params.some((p) =>
+          p.ty.k === "name" && p.ty.name === "Self" && p.ty.args.length === 0
+        )
+      ) {
+        fail(
+          m.pos,
+          "the function of an operator that a trait gives takes a `Self`",
         );
       }
       const name = full + "::" + m.short;
@@ -1104,9 +1117,9 @@ export function check(program: Program): Info {
         ),
         params: m.params.map((p) => resolveType(info, d.mod, names, p.ty)),
         ret: m.ret ? resolveType(info, d.mod, names, m.ret) : UNIT,
-        self: true,
-        vars: varsOf(m.params, true),
-        changes: changes(m.params, true),
+        self: m.self === true,
+        vars: varsOf(m.params, m.self === true),
+        changes: changes(m.params, m.self === true),
         variadic: m.params.at(-1)?.variadic,
         defaults: defaultsOf(m.params),
         names: m.params.map((p) => p.name),
@@ -1874,10 +1887,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // `T::name`, the function of an operator applied to values of types
   // `ts`, where `T` is the first of them that has one: the first whose
   // parameters may be of those types, or failing that the first. A type
-  // parameter has the one its traits ask for.
+  // parameter has the one its traits ask for or give, and any other type
+  // its own or the one an extension of one of its traits gives.
   function operatorFn(ts: Type[], name: string, pos: Pos): Expr | undefined {
-    // Each candidate: the type it is of, and the function.
-    const found: { ty: string; fn: string; param: boolean }[] = [];
+    // Each candidate: the type it is of, the function, and the trait that
+    // gives it, if one does.
+    const found: {
+      ty: string;
+      fn: string;
+      param: boolean;
+      trait?: string;
+    }[] = [];
     for (const t of ts) {
       if (t.k === "param" && sig.tparams.includes(t.name)) {
         const trait = sig.bounds[sig.tparams.indexOf(t.name)]
@@ -1888,10 +1908,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         continue;
       }
       const head = typeHead(t);
-      if (
-        head !== undefined && !found.some((c) => c.ty === head) &&
-        info.fns.has(head + "::" + name)
-      ) found.push({ ty: head, fn: head + "::" + name, param: false });
+      if (head === undefined || found.some((c) => c.ty === head)) continue;
+      if (info.fns.has(head + "::" + name)) {
+        found.push({ ty: head, fn: head + "::" + name, param: false });
+        continue;
+      }
+      const given = inherited(info, head, name);
+      if (given !== undefined) {
+        const trait = given.slice(0, given.length - name.length - 2);
+        found.push({ ty: head, fn: given, param: false, trait });
+      }
     }
     if (found.length === 0) return undefined;
     // The head of a type, a type parameter by its name.
@@ -1901,8 +1927,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       p = prune(p);
       // A trait's `Self` is the type parameter; any other type parameter
       // of the function may be anything.
-      const a = c.param && p.k === "param" && p.name === "Self"
+      const a = p.k === "param" && p.name === "Self" && c.param
         ? "<" + c.ty + ">"
+        : p.k === "param" && p.name === "Self" && c.trait !== undefined
+        ? c.ty
         : p.k === "param"
         ? undefined
         : typeHead(p);
@@ -1916,11 +1944,19 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (c.param) {
       return { k: "static", pos, tyName: c.ty, name, namePos: pos };
     }
-    return { k: "static", pos, tyName: c.ty, name, namePos: pos, head: c.ty };
+    // What a trait gives is a function of the trait, whose `Self` the
+    // values make the type.
+    const head = c.trait ?? c.ty;
+    return { k: "static", pos, tyName: c.ty, name, namePos: pos, head };
   }
 
   // `T::fromReal(e)`: the number `e` made a value of `t`, a type of core's
   // or the program's, for arithmetic with one.
+  // `t` if it is a number type, as a hint for a number written out.
+  function numberOr(t: Type): Type | undefined {
+    return isInteger(t) || isFloat(t) ? t : undefined;
+  }
+
   function fromReal(e: Expr, t: Type & { k: "adt" }): Expr {
     if (numeral(e)) {
       // A number written out is of the type `fromReal` wants for `t`:
@@ -2442,6 +2478,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       return { ...s, owner };
     }
     let head: string | undefined = undefined;
+    // The type itself, where it is known: what `Self` is in a function
+    // that a trait gives it.
+    let self: Type | undefined = undefined;
     if (e.mod === undefined && sig.tparams.includes(e.tyName)) {
       const i = sig.tparams.indexOf(e.tyName);
       for (const trait of sig.bounds[i]) {
@@ -2463,12 +2502,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         fail(e.pos, "`Self` only means something inside an extension");
       }
       head = typeHead(selfType);
+      self = selfType;
     } else if (e.mod === undefined && INT_NAMES.includes(e.tyName)) {
       head = showType(INT_TYPES[e.tyName]);
+      self = INT_TYPES[e.tyName];
     } else if (e.mod === undefined && FLOAT_NAMES.includes(e.tyName)) {
       head = "Float64";
+      self = FLOAT;
     } else if (e.mod === undefined && FLOAT32_NAMES.includes(e.tyName)) {
       head = "Float32";
+      self = FLOAT32;
     } else if (
       e.mod === undefined &&
       ["Bool", "Byte", "Bytes", "Array"].includes(e.tyName)
@@ -2483,11 +2526,22 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           fail(e.namePos, "`" + e.tyName + "` has no `" + e.name + "`");
       } else if (!info.adts.has(head)) {
         fail(e.pos, "unknown type `" + e.tyName + "`");
+      } else {
+        self = {
+          k: "adt",
+          name: head,
+          args: info.adts.get(head)!.params.map(fresh),
+        };
       }
     }
     const full = head + "::" + e.name;
     if (info.globals.has(full)) return { global: full };
     if (info.fns.has(full)) return { fn: full };
+    // The function of an operator that an extension of a trait gives.
+    const given = inherited(info, head, e.name);
+    if (given !== undefined && !info.fns.get(given)!.self) {
+      return { fn: given, self };
+    }
     return fail(e.namePos, "`" + e.tyName + "` has no `" + e.name + "`");
   }
 
@@ -3847,8 +3901,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (!BUILTIN_INFIX.includes(e.op)) {
           // A declared operator: `a ± b` is `T::infix±(a, b)`, of the type
           // `T` of `a` if it has that, and otherwise of `b`'s.
-          const lt = prune(expr(e.l));
-          const rt = prune(expr(e.r));
+          // A number written out beside a number takes its type, as
+          // with `+`: `a ** 2` of a UInt8 `a`.
+          const [lt, rt] = numeral(e.l) && !numeral(e.r)
+            ? ((r) => [prune(expr(e.l, numberOr(r))), r])(prune(expr(e.r)))
+            : ((l) => [
+              l,
+              prune(expr(e.r, numeral(e.r) ? numberOr(l) : undefined)),
+            ])(prune(expr(e.l)));
           const callee = operatorFn([lt, rt], "infix" + e.op, e.pos);
           if (callee === undefined) {
             fail(

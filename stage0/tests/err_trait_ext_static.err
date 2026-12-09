@@ -1,1 +1,1 @@
-err_trait_ext_static.tsugi:2:22: error: an extension of a trait gives functions of values: `let .make`
+err_trait_ext_static.tsugi:2:22: error: an extension of a trait gives functions of values and of operators: `let .make`

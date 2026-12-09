@@ -1,0 +1,1 @@
+err_trait_extension_operator_self.tsugi:8:16: error: the function of an operator that a trait gives takes a `Self`

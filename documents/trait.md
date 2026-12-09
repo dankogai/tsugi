@@ -207,6 +207,39 @@ ababcc
 - On values of a type parameter, `a ± b` is the function of `±` in one of
   its traits; if neither operand's type has one, it is an error.
 
+An [extension of the trait](#extending-a-trait) may give an operator a
+function, which every type of the trait then has. It takes a `Self`, so
+that the values it is given say which type's it is:
+
+```tsugi
+infix operator <+>: AdditionPrecedence
+
+trait Joined {
+  let .joined(y:Self):Self
+}
+
+extend Joined {
+  let ::(infix <+>)(lhs:Self, rhs:Self):Self { lhs.joined(rhs) }
+}
+
+extend I64:Joined {
+  let .joined(y:I64):I64 { self * 10 + y }
+}
+
+let main() {
+  say(1 <+> 2 <+> 3)
+  say(I64::(infix <+>)(4, 5))
+}
+```
+
+```text
+123
+45
+```
+
+That is how every integer and float has `**`: core gives it to
+`Integer` and `ElementaryFunctions`.
+
 ## Refining a trait
 
 A trait may name other traits after a colon, joined with `+`: every type
@@ -354,8 +387,9 @@ hello, unit 9!
   only known as a type parameter, as in `welcome` above, the trait's
   is called: which function runs is settled from what is known where
   the call is written.
-- Only functions and properties of values are given, `let .name`; not
-  functions of the type, and not variables.
+- Only functions and properties of values are given, `let .name`, and
+  the functions of [operators](#operators); not other functions of the
+  type, and not variables.
 - A trait may be extended in any file, any number of times, but with
   each name once.
 
@@ -564,9 +598,11 @@ err(overflow)
   and back, wrapping around: `U8::fromI64(-1)` is 255. `x.f64` and
   `T::fromF64(x)` do the same for floats, rounding.
 - Every `Integer` has `a.plusChecked(b)`, `minusChecked`,
-  `timesChecked`, `divChecked` and `remChecked` too, given by an
-  extension of the trait: each is a `Result<T, ArithmeticError>`, the
-  number or why there is none. See [Integers.md](Integers.md#overflow).
+  `timesChecked`, `divChecked`, `remChecked` and `powChecked` too, given
+  by an extension of the trait: each is a `Result<T, ArithmeticError>`,
+  the number or why there is none. See [Integers.md](Integers.md#overflow).
+  The extension gives `**`, `&**` and `a.powNocheck(b)` as well, so a
+  `T:Integer` has [powers](Integers.md#powers).
 - `FloatingPoint` refines `ElementaryFunctions`, so a `T:FloatingPoint`
   has `T::sin` and `x.sqrt()` as it always had, and a function of
   `ElementaryFunctions` takes [complex numbers](Complex.md#functions) as

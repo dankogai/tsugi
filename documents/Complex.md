@@ -234,7 +234,7 @@ let main() {
 | `conj`            | `conj(z)`, `Complex::conj(z)`           | x - yi                              |
 | `cproj`           | `proj(z)`, `Complex::proj(z)`           | every infinity as `inf` ± 0i        |
 | `cexp` `clog`     | `exp(z)` `log(z)`                       | eᶻ, and the logarithm, its imaginary part from -π to π |
-| `cpow`            | `pow(z, w)`                             | e^(w log z); z⁰ is 1                |
+| `cpow`            | `pow(z, w)`, `z ** w`                   | e^(w log z); z⁰ is 1; `w` complex too |
 | `csqrt`           | `z.sqrt()`, `sqrt(z)`                   | the root with a real part not negative |
 | `csin` `ccos` `ctan` | `sin(z)` `cos(z)` `tan(z)`           |                                     |
 | `casin` `cacos` `catan` | `asin(z)` `acos(z)` `atan(z)`     |                                     |

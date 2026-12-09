@@ -589,6 +589,8 @@ export type FnDecl = {
   self?: boolean;
   // `let .name: T { ... }`: a property, read as `value.name`.
   prop?: boolean;
+  // `let ::(infix ±)(...)`: the function of an operator.
+  operator?: boolean;
   // The locals of the body, lambdas included, that are a `var` a lambda
   // captures: each is kept in a box, which the lambda shares (set by the
   // checker).

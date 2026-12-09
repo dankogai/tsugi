@@ -829,7 +829,11 @@ that implements the trait.
   the type's own function of that name if it has one, and otherwise the
   one given by the trait's extension. On a value whose type is a type
   parameter bound by the trait it always means the trait's.
-- It holds only `let .name`: no functions of the type, no variables.
+- It holds only `let .name` and the functions of operators,
+  `let ::(infix ±)(...)`, each of which takes a `Self`: no other
+  functions of the type, no variables. `a ± b` on a value of a type of
+  the trait, and `T::(infix ±)(a, b)`, call the trait's, unless the type
+  has its own.
 - A trait has each such name once, and none that it also asks for.
 - An extension that names the trait may declare a function that an
   extension of the trait gives; it is then the type's own.
@@ -950,11 +954,13 @@ of a signed integer type traps. Arithmetic on a type parameter bound by
 a number trait calls the functions it asks for, which are the
 operators': `a.plus(b)` is `a + b` and `a.plusNocheck(b)` is `a &+ b`.
 Every `Integer` also has `a.plusChecked(b)`, `minusChecked`,
-`timesChecked`, `divChecked` and `remChecked`, which give a
+`timesChecked`, `divChecked`, `remChecked` and `powChecked`, which give a
 `Result<T, ArithmeticError>`: the number, or `.err(.overflow)` or
 `.err(.divisionByZero)` where the operator would trap. See
 [trait.md](trait.md#the-number-traits) and
-[Integers.md](Integers.md#overflow).
+[Integers.md](Integers.md#overflow). It has `a ** b`, `a &** b` and
+`a.powNocheck(b)` as well, and every `ElementaryFunctions` has `a ** b`,
+which is `T::pow(a, b)`.
 
 A file may declare a trait of its own with one of these names; within that
 file the name then means the file's own. Its functions cannot be called
@@ -1083,7 +1089,8 @@ From loosest to tightest binding, in Swift's precedence groups:
 `LogicalDisjunctionPrecedence`, `LogicalConjunctionPrecedence`,
 `ComparisonPrecedence`, `NilCoalescingPrecedence`,
 `RangeFormationPrecedence`, `AdditionPrecedence`,
-`MultiplicationPrecedence` and `BitwiseShiftPrecedence`.
+`MultiplicationPrecedence`, and above it both `BitwiseShiftPrecedence` and
+`ExponentiationPrecedence`, which is not Swift's and holds `**` and `&**`.
 
 | Operators                   | Operands                             | Notes                         |
 | --------------------------- | ------------------------------------ | ----------------------------- |
@@ -1104,14 +1111,16 @@ From loosest to tightest binding, in Swift's precedence groups:
 | `&`                         | `Int64`, or a type with `intersection` | bitwise and; level of `*`   |
 | `<<` `>>`                   | `Int64`                              | smart shifts; `>>` keeps the sign; they do not chain |
 | `&<<` `&>>`                 | `Int64`                              | shifts by the amount modulo the bits |
+| `**`                        | numbers, complex numbers, or a type with its function | a power; groups right to left |
+| `&**`                       | integers, or a type with its function | wrapping around; level of `**` |
 | unary `-` `+`               | numbers, or a type with `unaryMinus`, `unaryPlus` |                  |
 | unary `!`                   | `Bool`                               | level of unary `-`            |
 | unary `~`                   | `Int64`                              | every bit flipped; level of unary `-` |
 | `try`                       | `Result<T, E>`, `T?`                 | the value, or else the function returns the failure; level of unary `-` |
 | `f(args)` `x[i]` `x.name` `x^` |                                   | calls, indexing, fields, [references](#references) |
 
-Binary operators of one level group left to right, except `??`, which
-groups right to left, and comparisons, ranges and shifts, which cannot be
+Binary operators of one level group left to right, except `??` and `**`,
+which group right to left, and comparisons, ranges and shifts, which cannot be
 chained at all: `a < b < c` is an error. Both operands of a binary operator have the same type; nothing is
 converted implicitly. Postfix forms bind tighter than unary ones, so `-x.hex`
 means `-(x.hex)`.

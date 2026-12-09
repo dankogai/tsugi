@@ -1523,6 +1523,19 @@ let extendedTrait(info:Info, d:ast.ImplDecl):Bytes {
   }
 }
 
+// Whether one of `ps` is a `Self`.
+let takesSelfType(ps:[ast.Param]):Bool {
+  for p in ps {
+    match p.ty {
+      .namedType(_, name, _, args, _, _) => {
+        if name == 'Self' && args.count == 0 { return true }
+      }
+      _ => {}
+    }
+  }
+  false
+}
+
 // An extension of the trait `full`: each of its functions is generic in
 // `Self`, the trait's parameters and its own.
 let declareDefaults(
@@ -1544,11 +1557,19 @@ let declareDefaults(
   let me = ast.Type.paramTy(name: 'Self')
   selfType = .some(me)
   for var m in d.methods {
-    if !m.takesSelf {
+    if !m.takesSelf && !m.isOperator {
       ast.fail(
         m.pos,
-        'an extension of a trait gives functions of values: `let .' ++
-          m.short ++ '`',
+        'an extension of a trait gives functions of values and of ' ++
+          'operators: `let .' ++ m.short ++ '`',
+      )
+    }
+    // The function of an operator is found from the type of a value it
+    // is given, which is what `Self` is.
+    if m.isOperator && !takesSelfType(m.params) {
+      ast.fail(
+        m.pos,
+        'the function of an operator that a trait gives takes a `Self`',
       )
     }
     let name = full ++ '::' ++ m.short
@@ -1595,9 +1616,9 @@ let declareDefaults(
       boundArgs: boundArgs ++ boundArgsOf(m.tparams, info, d.mod, names),
       params: params,
       ret: resolveOr(info, d.mod, names, m.ret),
-      takesSelf: true,
-      vars: ast.varsOf(m.params, true),
-      changes: changes(m.params, true),
+      takesSelf: m.takesSelf,
+      vars: ast.varsOf(m.params, m.takesSelf),
+      changes: changes(m.params, m.takesSelf),
       variadic: ast.variadic(m.params),
       defaults: ast.defaults(m.params),
       names: ast.names(m.params),
@@ -1961,6 +1982,11 @@ let literal(e:ast.Expr):Bool {
 }
 
 // Whether `e` is a number written out: `1`, `-2.5`, `1 + 2`.
+// `t` if it is a number type, as a hint for a number written out.
+let numberOr(t:ast.Type):ast.Type? {
+  if ast.isInteger(t) || isFloat(t) { .some(t) } else { nil }
+}
+
 let numeral(e:ast.Expr):Bool {
   match e.node {
     .floatExpr => true,
@@ -2336,13 +2362,15 @@ extend Checker {
   // `T::name`, the function of an operator applied to values of types
   // `ts`, where `T` is the first of them that has one: the first whose
   // parameters may be of those types, or failing that the first. A type
-  // parameter has the one its traits ask for.
+  // parameter has the one its traits ask for or give, and any other type
+  // its own or the one an extension of one of its traits gives.
   let .operatorFn(ts:[ast.Type], name:Bytes, pos:ast.Pos):ast.Expr? {
-    // Each candidate: the type it is of, its function, and whether that
-    // type is a type parameter.
+    // Each candidate: the type it is of, its function, whether that type
+    // is a type parameter, and the trait that gives it, if one does.
     var tys:[Bytes] = []
     var fns:[Bytes] = []
     var params:[Bool] = []
+    var traits:[Bytes] = []
     for t in ts {
       match t {
         .paramTy(p) => {
@@ -2351,16 +2379,24 @@ extend Checker {
               tys.push(p)
               fns.push(b ++ '::' ++ name)
               params.push(true)
+              traits.push('')
               break
             }
           }
         }
         _ => {
-          if let head = ast.typeHead(t) {
-            if !ast.has(tys, head) && .info.fns.has(head ++ '::' ++ name) {
+          let head = ast.typeHead(t) ?? ''
+          if head != '' && !ast.has(tys, head) {
+            if .info.fns.has(head ++ '::' ++ name) {
               tys.push(head)
               fns.push(head ++ '::' ++ name)
               params.push(false)
+              traits.push('')
+            } else if let given = inherited(.info, head, name) {
+              tys.push(head)
+              fns.push(given)
+              params.push(false)
+              traits.push(given.slice(0, given.count - name.count - 2))
             }
           }
         }
@@ -2377,6 +2413,8 @@ extend Checker {
         let a = match ast.prune(f.params[k]) {
           .paramTy(n) => if params[c] && n == 'Self' {
             '<' ++ tys[c] ++ '>'
+          } else if traits[c] != '' && n == 'Self' {
+            tys[c]
           } else {
             ''
           },
@@ -2394,7 +2432,13 @@ extend Checker {
       }
     }
     let ty = tys[chosen]
-    let head = if params[chosen] { '' } else { ty }
+    // What a trait gives is a function of the trait, whose `Self` the
+    // values make the type.
+    let head = if params[chosen] { '' } else if traits[chosen] != '' {
+      traits[chosen]
+    } else {
+      ty
+    }
     .some(ast.expr(
       pos: pos,
       node: .staticExpr(
@@ -3015,6 +3059,9 @@ extend Checker {
     }
     let bare = !present(q)
     var head = ''
+    // The type itself, where it is known: what `Self` is in a function
+    // that a trait gives it.
+    var itself:ast.Type? = nil
     if bare && ast.has(.sig.tparams, tyName) {
       for b in .boundsFor(tyName) {
         if .info.fns.has(b ++ '::' ++ name) {
@@ -3036,12 +3083,17 @@ extend Checker {
         '`Self` only means something inside an extension',
       )
       head = ast.sure(ast.typeHead(meant))
+      itself = .some(meant)
     } else if bare && ast.has(intNames, tyName) {
-      head = ast.showType(ast.sure(ast.intType(tyName)))
+      let t = ast.sure(ast.intType(tyName))
+      head = ast.showType(t)
+      itself = .some(t)
     } else if bare && ast.has(floatNames, tyName) {
       head = 'Float64'
+      itself = .some(.floatTy)
     } else if bare && ast.has(float32Names, tyName) {
       head = 'Float32'
+      itself = .some(.float32Ty)
     } else if bare && ast.has(['Bool', 'Byte', 'Bytes', 'Array'], tyName) {
       head = tyName
     } else {
@@ -3053,13 +3105,22 @@ extend Checker {
           namePos,
           '`' ++ tyName ++ '` has no `' ++ name ++ '`',
         )
-      } else if !.info.adts.has(head) {
+      } else if let adt = .info.adts[head] {
+        let args = freshAll(adt.params.count)
+        itself = .some(.adtTy(name: head, args: args))
+      } else {
         ast.fail(pos, 'unknown type `' ++ tyName ++ '`')
       }
     }
     let full = head ++ '::' ++ name
     if .info.globals.has(full) { return Member { global: .some(full) } }
     if .info.fns.has(full) { return Member { function: .some(full) } }
+    // The function of an operator that an extension of a trait gives.
+    if let given = inherited(.info, head, name) {
+      if !ast.sure(.info.fns[given]).takesSelf {
+        return Member { function: .some(given), selfTy: itself }
+      }
+    }
     ast.failAs(namePos, '`' ++ tyName ++ '` has no `' ++ name ++ '`')
   }
 
@@ -5246,9 +5307,19 @@ extend Checker {
     let what = 'operand of `' ++ op ++ '`'
     if !ast.has(parser.builtinInfix, op) {
       // A declared operator: `a ± b` is `T::infix±(a, b)`, of the type `T`
-      // of `a` if it has that, and otherwise of `b`'s.
-      let lt = ast.prune(.expr(var l, nil, false))
-      let rt = ast.prune(.expr(var r, nil, false))
+      // of `a` if it has that, and otherwise of `b`'s. A number written
+      // out beside a number takes its type, as with `+`: `a ** 2` of a
+      // UInt8 `a`.
+      var lt = ast.Type.unitTy
+      var rt = ast.Type.unitTy
+      if numeral(l) && !numeral(r) {
+        rt = ast.prune(.expr(var r, nil, false))
+        lt = ast.prune(.expr(var l, numberOr(rt), false))
+      } else {
+        lt = ast.prune(.expr(var l, nil, false))
+        let wanted = if numeral(r) { numberOr(lt) } else { nil }
+        rt = ast.prune(.expr(var r, wanted, false))
+      }
       if let callee = .operatorFn([lt, rt], 'infix' ++ op, e.pos) {
         e.node = .callExpr(callee: callee, args: [l, r])
         return .inner(var e, hint, false)

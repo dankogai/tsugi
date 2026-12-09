@@ -272,6 +272,80 @@ extend Integer {
   }
 }
 
+// `a ** b` is `a` to the power `b`, which traps where the result does
+// not fit, as `*` does; `a &** b` wraps around instead, as `&*` does, and
+// is `a.powNocheck(b)`; and `a.powChecked(b)` is `.err(.overflow)` where
+// `**` would trap. A negative power is what `/` makes of it, `1 / a ** -b`:
+// 0 of any `a` but 1 and -1, and of 0 a division by zero, which traps,
+// with `&**` too, and is `.err(.divisionByZero)`. `0 ** 0` is 1.
+extend Integer {
+  let .powChecked(y:Self):Result<Self, ArithmeticError> {
+    let zero = Self::fromI64(0)
+    if y < zero {
+      if let r = negativePower(self, y) { return .ok(r) }
+      return .err(.divisionByZero)
+    }
+    let two = Self::fromI64(2)
+    var out = Self::fromI64(1)
+    var b = self
+    var e = y
+    // Each bit of the power, from the least, multiplies by `b` squared
+    // that many times; `b` is squared only for a bit that is still to
+    // come, so one that does not fit means the result does not.
+    while true {
+      if e.rem(two) != zero {
+        if let .ok(r) = out.timesChecked(b) { out = r } else {
+          return .err(.overflow)
+        }
+      }
+      e = e / two
+      if e == zero { break }
+      if let .ok(r) = b.timesChecked(b) { b = r } else {
+        return .err(.overflow)
+      }
+    }
+    .ok(out)
+  }
+  let .powNocheck(y:Self):Self {
+    let zero = Self::fromI64(0)
+    if y < zero { return negativePower(self, y) ?? self &/ zero }
+    let two = Self::fromI64(2)
+    var out = Self::fromI64(1)
+    var b = self
+    var e = y
+    while true {
+      if e.rem(two) != zero { out = out &* b }
+      e = e / two
+      if e == zero { break }
+      b = b &* b
+    }
+    out
+  }
+  let ::(infix **)(lhs:Self, rhs:Self):Self {
+    match lhs.powChecked(rhs) {
+      .ok(r) => r,
+      // `lhs` is 0, and the power below it.
+      .err(.divisionByZero) => lhs / lhs,
+      .err(_) => Self::max * Self::max,
+    }
+  }
+  let ::(infix &**)(lhs:Self, rhs:Self):Self { lhs.powNocheck(rhs) }
+}
+
+// `a ** n` for an `n` below 0, which is `1 / a ** -n` as `/` makes it:
+// 1 for an `a` of 1, -1 or 1 for -1, and 0 for any other, but nil for 0,
+// whose is a division by zero.
+let negativePower<I:Integer>(a:I, n:I):I? {
+  let zero = I::fromI64(0)
+  let one = I::fromI64(1)
+  if a == zero { return nil }
+  if a == one { return .some(one) }
+  if a == I::fromI64(-1) {
+    return .some(if n.rem(I::fromI64(2)) == zero { one } else { a })
+  }
+  .some(zero)
+}
+
 // What is wrong with `a / b`, if anything.
 let quotientCheck<I:Integer>(a:I, b:I):ArithmeticError? {
   let zero = I::fromI64(0)
@@ -303,6 +377,12 @@ trait ElementaryFunctions {
   let ::tan(x:Self):Self
   let ::tanh(x:Self):Self
   let .sqrt():Self
+}
+
+// `x ** y` is `T::pow(x, y)`, `x` to the power `y`, of floats and of
+// complex numbers.
+extend ElementaryFunctions {
+  let ::(infix **)(lhs:Self, rhs:Self):Self { Self::pow(lhs, rhs) }
 }
 
 // The floats. `greatestFiniteMagnitude` is the last number before

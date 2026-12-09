@@ -397,6 +397,46 @@ err(divisionByZero)
   They are Swift's `addingReportingOverflow` and the others, as a Result.
 - Floats do not trap: they go to `inf`.
 
+## Powers
+
+```tsugi
+let main() {
+  say(2 ** 10)
+  say(2 ** 3 ** 2)
+  let a:U8 = 2
+  say(a ** 7)
+  say(a &** 9)
+  say(a.powChecked(8))
+  say(I8(-2) ** I8(7))
+  say(2 ** -1)
+  say((-1) ** -3)
+  say(0.powChecked(-1))
+}
+```
+
+```text
+1024
+512
+128
+0
+err(overflow)
+-128
+0
+-1
+err(divisionByZero)
+```
+
+- `a ** b` is `a` to the power `b`, both of one type. It traps where the
+  result does not fit, as `*` does; `a &** b`, which is also
+  `a.powNocheck(b)`, wraps around instead, as `&*` does.
+- `a.powChecked(b)` is `.ok(a ** b)`, or `.err(.overflow)` where `**`
+  would trap.
+- A power below 0 is what `/` makes of it, `1 / a ** -b`: 1 of 1, 1 or -1
+  of -1, and 0 of any other number. Of 0 it is a division by zero, which
+  traps with `&**` too and is `.err(.divisionByZero)`. `0 ** 0` is 1.
+- `**` binds tighter than `*` and groups to the right; `-` before a value
+  binds tighter still, so `-2 ** 2` is 4.
+
 ## Traps
 
 | Operation        | Traps when                                             |
@@ -404,6 +444,8 @@ err(divisionByZero)
 | `a + b`, `a - b`, `a * b`, `-a` | the result does not fit the type        |
 | `a / b`, `a % b` | `b` is zero, or `a` is the least of a signed type and `b` is -1 |
 | `a &/ b`         | `b` is zero                                            |
+| `a ** b`         | the result does not fit, or `a` is 0 and `b` below 0   |
+| `a &** b`        | `a` is 0 and `b` below 0                               |
 | `x.abs()`        | `x` is the least of a signed type                      |
 | `I64(x)`, `U8(x)` and the others | `x` does not fit the type, or is `nan` |
 | `n.text(radix: r)` | `r` is not from 2 to 36                              |

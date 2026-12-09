@@ -1,0 +1,1 @@
+err_space_prefix.tsugi:3:7: error: `-` before a value is written against it, as in `-x`

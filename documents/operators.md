@@ -33,6 +33,10 @@ From loosest to tightest binding:
   type with `fromReal` in arithmetic, below; comparisons have none, so
   `z == 1.0` is an error where `z` is complex.
 - Postfix forms bind tighter than unary ones, so `-x.abs()` is `-(x.abs())`.
+- As in Swift, a binary operator has space on both sides or on neither, and
+  a unary one is written against its operand: `a + b`, `a+b` and `-x`, but
+  not `a +b` or `- x`. The characters of an operator run together, so
+  `a*-b` is the operator `*-`; write `a * -b`.
 
 ## Arithmetic
 

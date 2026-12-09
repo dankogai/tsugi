@@ -1815,6 +1815,7 @@ extend Parser {
     if level == rangeLevel && .opLevel() == rangeLevel {
       // `...b` and `..<b`: a range with no start of its own.
       let t = .next()
+      prefixed(t)
       let e = .binary(level + 1)
       return expression(t.pos, .unaryExpr(op: t.text ++ 'x', e: e))
     }
@@ -1825,6 +1826,24 @@ extend Parser {
       !(.fresh() && lexer.has(['+', '-', '~', '...', '..<'], .tok().text)) {
       let text = .operator()
       let t = .tok()
+      if text == '...' && t.fix == .postfix {
+        // `a...`: a range with no end of its own.
+        .i += 1
+        return expression(t.pos, .unaryExpr(op: 'x...', e: l))
+      }
+      // Swift's rule: an operator between two values has space on both
+      // sides of it or on neither. Before a closing bracket it is missing
+      // its value, which the next step says.
+      let next = .peek(if .shifted() { 2 } else { 1 })
+      let ends = next.kind == .eof ||
+        next.kind == .op && lexer.has([')', ']', '}', ',', ';'], next.text)
+      if t.fix != .unset && t.fix != .infix && !ends {
+        ast.fail(
+          t.pos,
+          '`' ++ text ++ '` between two values has a space on both sides ' ++
+            'or on neither: `a ' ++ text ++ ' b` or `a' ++ text ++ 'b`',
+        )
+      }
       .i += if .shifted() { 2 } else { 1 }
       if text == '??' {
         // `a ?? b` is `a`'s value if it has one, and otherwise `b`, which
@@ -1874,6 +1893,7 @@ extend Parser {
     }
     if .isOp('-') || .isOp('+') || .isOp('!') || .isOp('~') {
       let t = .next()
+      prefixed(t)
       return expression(t.pos, .unaryExpr(op: t.text, e: .unary()))
     }
     .postfix()
@@ -2636,4 +2656,15 @@ let parse(
   }
   parser.run()
   parser.program
+}
+
+// Fails unless `t`, an operator before a value, is written against it, as
+// Swift has it: `-x`, not `- x`.
+let prefixed(t:lexer.Tok) {
+  if t.fix == .unset || t.fix == .prefix { return }
+  ast.fail(
+    t.pos,
+    '`' ++ t.text ++ '` before a value is written against it, as in `' ++
+      t.text ++ 'x`',
+  )
 }

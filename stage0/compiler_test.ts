@@ -61,7 +61,9 @@ function tokens(file: string): string {
       ? [...t.text].map((c) => c.charCodeAt(0).toString(16).padStart(2, "0"))
         .join("")
       : t.text;
-    return t.pos.line + ":" + t.pos.col + " " + KINDS[t.k] + " " + text + "\n";
+    const fix = t.fix === undefined ? "" : " " + t.fix;
+    return t.pos.line + ":" + t.pos.col + " " + KINDS[t.k] + " " + text + fix +
+      "\n";
   }).join("");
 }
 

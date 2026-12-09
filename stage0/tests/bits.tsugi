@@ -35,7 +35,7 @@ let main() {
   say(1 << 2 + 1 == 5)
   say(7 & 3 == 3)
   say(~1 & 7)
-  say(- ~5)
+  say(-(~5))
 
   // `<<` and `>>` are smart shifts: past the width every bit is gone, and
   // a negative amount shifts the other way. `&<<` and `&>>` shift by the

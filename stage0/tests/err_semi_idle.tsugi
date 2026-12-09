@@ -3,6 +3,6 @@ let main() {
   let b = a
   (a + b).text()
   a
-  - b
+  -b
   say(a)
 }

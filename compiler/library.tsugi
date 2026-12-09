@@ -980,7 +980,11 @@ enum TokKind {
   .regexpLit,
 }
 
-struct Tok { .kind:TokKind, .text:Bytes, .pos:ast.Pos }
+// Where an operator stands, by the spaces around it: between two values,
+// before one or after one. Other tokens have none.
+enum Fix { .unset, .infix, .prefix, .postfix }
+
+struct Tok { .kind:TokKind, .text:Bytes, .pos:ast.Pos, .fix:Fix = .unset }
 
 let keywords = [
   \'fn\', \'let\', \'var\', \'type\', \'typealias\', \'struct\', \'union\', \'e\
@@ -991,22 +995,19 @@ num\', \'trait\',
  \'try\',
 ]
 
-// Longest first, so that "=>" wins over "=". The shifts `<<` and `>>` are
-// not here: `>>` also ends two lists of type arguments, so the parser makes
-// a shift of two tokens that touch.
+// Operators are runs of these characters, as Swift has them in ASCII:
+// `a +- b` is the one operator `+-`. A run that begins with `..` may hold
+// dots too, as `...` and `..<` do. `?` and `^` are tokens alone, for an
+// optional and a reference, and so is `??`. Beyond ASCII, Swift\'s
+// operator characters are in `operatorHeads` and `operatorMarks`.
+let operatorBytes = \'/=-+!*%<>&|~\'
+// The other tokens that are not words, numbers or literals, longest first.
 let ops = [
-  \'&+=\', \'&-=\', \'&*=\', \'&/=\', \'&<<\', \'&>>\', \'&+\', \'&-\', \'&*\',\
- \'&/\', \'++=\',
-  \'&=\', \'|=\', \'~=\', \'+=\', \'-=\', \'*=\', \'/=\', \'%=\', \'??\', \'..<\
-\', \'...\',
-  \'=>\', \'::\', \'===\', \'!==\', \'==\', \'!=\', \'<=\', \'>=\', \'&&\', \'+\
-+\', \'||\', \'(\',
-  \')\', \'{\', \'}\', \'.\', \'[\', \']\', \',\', \':\', \'?\', \';\', \'=\', \
-\'+\', \'-\', \'*\', \'/\',
-  \'%\', \'<\', \'>\', \'!\', \'&\', \'|\', \'^\', \'~\',
+  \'??\', \'::\', \'(\', \')\', \'{\', \'}\', \'.\', \'[\', \']\', \',\', \':\'\
+, \'?\', \';\', \'^\',
 ]
 
-// The keywords and the operators by their first byte, in the same order.
+// The keywords and the other tokens by their first byte, in the same order.
 let keywordsAt = byFirst(keywords)
 let opsAt = byFirst(ops)
 
@@ -1054,6 +1055,60 @@ let isLower(c:I64):Bool { (c >= 97 && c <= 122) || c == 95 }
 let isUpper(c:I64):Bool { c >= 65 && c <= 90 }
 
 let isIdent(c:I64):Bool { isLower(c) || isUpper(c) || isDigit(c) }
+
+// Whether byte `c` is one of `set`.
+let oneOf(set:Bytes, c:I64):Bool { set.some({ I64($0) == c }) }
+
+let isOperatorByte(c:I64):Bool { oneOf(operatorBytes, c) }
+
+// Swift\'s ranges of code points, first and last of each, past ASCII: those
+// that may begin a name, those that may go on with one or with an
+// operator, and those that may begin an operator.
+let nameHeads = [
+  0xa8, 0xa8, 0xaa, 0xaa, 0xad, 0xad, 0xaf, 0xaf, 0xb2, 0xb5, 0xb7, 0xba,
+  0xbc, 0xbe, 0xc0, 0xd6, 0xd8, 0xf6, 0xf8, 0xff, 0x100, 0x2ff,
+  0x370, 0x167f, 0x1681, 0x180d, 0x180f, 0x1dbf, 0x1e00, 0x1fff,
+  0x200b, 0x200d, 0x202a, 0x202e, 0x203f, 0x2040, 0x2054, 0x2054,
+  0x2060, 0x206f, 0x2070, 0x20cf, 0x2100, 0x218f, 0x2460, 0x24ff,
+  0x2776, 0x2793, 0x2c00, 0x2dff, 0x2e80, 0x2fff, 0x3004, 0x3007,
+  0x3021, 0x302f, 0x3031, 0x303f, 0x3040, 0xd7ff, 0xf900, 0xfd3d,
+  0xfd40, 0xfdcf, 0xfdf0, 0xfe1f, 0xfe30, 0xfe44, 0xfe47, 0xfffd,
+  0x10000, 0x1fffd, 0x20000, 0x2fffd, 0x30000, 0x3fffd, 0x40000, 0x4fffd,
+  0x50000, 0x5fffd, 0x60000, 0x6fffd, 0x70000, 0x7fffd, 0x80000, 0x8fffd,
+  0x90000, 0x9fffd, 0xa0000, 0xafffd, 0xb0000, 0xbfffd, 0xc0000, 0xcfffd,
+  0xd0000, 0xdfffd, 0xe0000, 0xefffd,
+]
+let nameMarks = [
+  0x300, 0x36f, 0x1dc0, 0x1dff, 0x20d0, 0x20ff, 0xfe20, 0xfe2f,
+]
+let operatorHeads = [
+  0xa1, 0xa7, 0xa9, 0xa9, 0xab, 0xab, 0xac, 0xac, 0xae, 0xae, 0xb0, 0xb1,
+  0xb6, 0xb6, 0xbb, 0xbb, 0xbf, 0xbf, 0xd7, 0xd7, 0xf7, 0xf7,
+  0x2016, 0x2017, 0x2020, 0x2027, 0x2030, 0x203e, 0x2041, 0x2053,
+  0x2055, 0x205e, 0x2190, 0x23ff, 0x2500, 0x2775, 0x2794, 0x2bff,
+  0x2e00, 0x2e7f, 0x3001, 0x3003, 0x3008, 0x3020, 0x3030, 0x3030,
+]
+let operatorMarks = [
+  0x300, 0x36f, 0x1dc0, 0x1dff, 0x20d0, 0x20ff, 0xfe00, 0xfe0f,
+  0xfe20, 0xfe2f, 0xe0100, 0xe01ef,
+]
+
+// Whether `cp` is in one of the ranges.
+let within(ranges:[I64], cp:I64):Bool {
+  var k = 0
+  while k < ranges.count {
+    if cp >= ranges[k] && cp <= ranges[k + 1] { return true }
+    k += 2
+  }
+  false
+}
+
+// Whether a name that begins with `cp`, past ASCII, is of a type: an
+// upper-case letter, or one in title case.
+let isUpperName(cp:I64):Bool {
+  let category = U32(cp).category
+  category == \'Lu\' || category == \'Lt\'
+}
 
 // A letter in lower case; any other byte as it is.
 let lower(c:I64):I64 {
@@ -1185,6 +1240,90 @@ extend Lexer {
     .advance(k - .i)
   }
 
+  // The code point whose UTF-8 begins at `k`, and how many bytes it takes.
+  let .codeAt(k:I64):(I64, I64) {
+    let c = .at(k)
+    let n = if c < 128 { 1 } else if c < 224 { 2 } else if c < 240 { 3 } else {
+      4
+    }
+    var cp = if n == 1 { c } else if n == 2 { c & 31 } else if n == 3 {
+      c & 15
+    } else {
+      c & 7
+    }
+    if c >= 128 && c < 192 || c >= 248 {
+      ast.fail(.pos(), \'this file is not UTF-8\')
+    }
+    for j in 1 ..< n {
+      let d = .at(k + j)
+      if d < 128 || d >= 192 { ast.fail(.pos(), \'this file is not UTF-8\') }
+      cp = cp << 6 | d & 63
+    }
+    (cp, n)
+  }
+
+  // Where the name that begins at `k` ends.
+  let .nameEnd(k:I64):I64 {
+    var j = k
+    while true {
+      let c = .at(j)
+      if isIdent(c) {
+        j += 1
+      } else if c >= 128 {
+        let (cp, n) = .codeAt(j)
+        if !within(nameHeads, cp) && !within(nameMarks, cp) { return j }
+        j += n
+      } else {
+        return j
+      }
+    }
+    j
+  }
+
+  // Where the operator that begins at `k` ends: `k` if none does. It
+  // stops before a `//`, which begins a comment.
+  let .operatorEnd(k:I64):I64 {
+    let dotted = .at(k) == 46 && .at(k + 1) == 46
+    var j = k
+    while j < .src.count {
+      let c = .at(j)
+      if c == 47 && .at(j + 1) == 47 { return j }
+      if isOperatorByte(c) || dotted && c == 46 {
+        j += 1
+      } else if c >= 128 {
+        let (cp, n) = .codeAt(j)
+        let mark = j > k && within(operatorMarks, cp)
+        if !within(operatorHeads, cp) && !mark { return j }
+        j += n
+      } else {
+        return j
+      }
+    }
+    j
+  }
+
+  // Whether the operator from `k` to `end` is between two values, or
+  // before or after one, which its spaces say as in Swift: with space on
+  // both sides or on neither it is infix, with space only after it
+  // postfix, and with space only before it prefix. An opening bracket,
+  // a comma, a `;` or a `:` before it counts as space, and so does a
+  // closing one or a comment after it; a `.` after it counts as space if
+  // nothing is before it.
+  let .fixity(k:I64, end:I64):Fix {
+    let before = \' \\t\\r\\n([{,;:\'
+    let after = \' \\t\\r\\n)]},;:\'
+    let left = k > 0 && !oneOf(before, .at(k - 1))
+    let next = .at(end)
+    let right = if end >= .src.count || next == 47 && .at(end + 1) == 47 {
+      false
+    } else if next == 46 {
+      !left
+    } else {
+      !oneOf(after, next)
+    }
+    if left == right { .infix } else if left { .postfix } else { .prefix }
+  }
+
   let .startsWith(part:Bytes):Bool {
     if .i + part.count > .src.count { return false }
     for k in 0 ..< part.count {
@@ -1231,6 +1370,10 @@ extend Lexer {
 
   var .push(kind:TokKind, text:Bytes, pos:ast.Pos) {
     .toks.push(Tok { kind: kind, text: text, pos: pos })
+  }
+
+  var .pushOperator(text:Bytes, pos:ast.Pos, fix:Fix) {
+    .toks.push(Tok { kind: .op, text: text, pos: pos, fix: fix })
   }
 
   // Where the digits from `j` end, with `_` between any two of them: hex
@@ -1313,19 +1456,20 @@ extend Lexer {
     .advance(j - i)
   }
 
+  // A name, which may be of any letters Swift takes for one.
   var .word(pos:ast.Pos) {
-    var j = .i
-    while isIdent(.at(j)) { j += 1 }
+    let j = .nameEnd(.i)
     let text = .src.slice(.i, j)
-    let kind = if has(keywordsAt[I64(text[0])], text) {
+    let first = I64(text[0])
+    let kind = if first < 128 && has(keywordsAt[first], text) {
       TokKind.kw
-    } else if isUpper(I64(text[0])) {
+    } else if isUpper(first) || first >= 128 && isUpperName(.codeAt(.i).0) {
       .upper
     } else {
       .lower
     }
     .push(kind, text, pos)
-    .skip(j - .i)
+    .advance(j - .i)
   }
 
   var .string(pos:ast.Pos) {
@@ -1593,6 +1737,32 @@ extend Lexer {
 
   var .operator(pos:ast.Pos) {
     let c = .at(.i)
+    let run = .operatorEnd(.i)
+    if run > .i {
+      let text = .src.slice(.i, run)
+      let fix = .fixity(.i, run)
+      let last = I64(text[text.count - 1])
+      let closers = text.slice(0, text.count - 1).every({ I64($0) == 62 })
+      if closers && (last == 62 || last == 61) && I64(text[0]) == 62 {
+        // `>>` also ends two lists of type arguments, so a run of `>` is
+        // a token each, the last with its `=`; the parser makes a shift
+        // of two that touch.
+        while .i < run {
+          let one = if .at(.i + 1) == 61 { \'>=\' } else { \'>\' }
+          .pushOperator(one, .pos(), fix)
+          .skip(one.count)
+        }
+      } else {
+        .pushOperator(text, pos, fix)
+        .advance(run - .i)
+      }
+      return
+    }
+    if .startsWith(\'??\') {
+      .pushOperator(\'??\', pos, .fixity(.i, .i + 2))
+      .skip(2)
+      return
+    }
     if c < 128 {
       for op in opsAt[c] {
         if .startsWith(op) {
@@ -1646,6 +1816,8 @@ extend Lexer {
         .push(.lower, .src.slice(.i, j), pos)
         .advance(j - .i)
       } else if isLower(c) || isUpper(c) {
+        .word(pos)
+      } else if c >= 128 && within(nameHeads, .codeAt(.i).0) {
         .word(pos)
       } else if c == quote {
         .text(pos)
@@ -3522,6 +3694,7 @@ xt)
     if level == rangeLevel && .opLevel() == rangeLevel {
       // `...b` and `..<b`: a range with no start of its own.
       let t = .next()
+      prefixed(t)
       let e = .binary(level + 1)
       return expression(t.pos, .unaryExpr(op: t.text ++ \'x\', e: e))
     }
@@ -3533,6 +3706,26 @@ xt)
 ext)) {
       let text = .operator()
       let t = .tok()
+      if text == \'...\' && t.fix == .postfix {
+        // `a...`: a range with no end of its own.
+        .i += 1
+        return expression(t.pos, .unaryExpr(op: \'x...\', e: l))
+      }
+      // Swift\'s rule: an operator between two values has space on both
+      // sides of it or on neither. Before a closing bracket it is missing
+      // its value, which the next step says.
+      let next = .peek(if .shifted() { 2 } else { 1 })
+      let ends = next.kind == .eof ||
+        next.kind == .op && lexer.has([\')\', \']\', \'}\', \',\', \';\'], next\
+.text)
+      if t.fix != .unset && t.fix != .infix && !ends {
+        ast.fail(
+          t.pos,
+          \'`\' ++ text ++ \'` between two values has a space on both sides \' \
+++
+            \'or on neither: `a \' ++ text ++ \' b` or `a\' ++ text ++ \'b`\',
+        )
+      }
       .i += if .shifted() { 2 } else { 1 }
       if text == \'??\' {
         // `a ?? b` is `a`\'s value if it has one, and otherwise `b`, which
@@ -3582,6 +3775,7 @@ ext)) {
     }
     if .isOp(\'-\') || .isOp(\'+\') || .isOp(\'!\') || .isOp(\'~\') {
       let t = .next()
+      prefixed(t)
       return expression(t.pos, .unaryExpr(op: t.text, e: .unary()))
     }
     .postfix()
@@ -4350,6 +4544,17 @@ let parse(
   }
   parser.run()
   parser.program
+}
+
+// Fails unless `t`, an operator before a value, is written against it, as
+// Swift has it: `-x`, not `- x`.
+let prefixed(t:lexer.Tok) {
+  if t.fix == .unset || t.fix == .prefix { return }
+  ast.fail(
+    t.pos,
+    \'`\' ++ t.text ++ \'` before a value is written against it, as in `\' ++
+      t.text ++ \'x`\',
+  )
 }
 '''
 

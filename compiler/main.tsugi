@@ -24,8 +24,9 @@ let showTok(t:lexer.Tok):Bytes {
   let quoted = t.kind == .strLit || t.kind == .textLit ||
     t.kind == .tmplHead || t.kind == .tmplMid || t.kind == .tmplTail
   let text = if quoted { dump.hex(t.text) } else { t.text }
+  let fix = if t.fix == .unset { '' } else { ' ' ++ t.fix.text().bytes }
   t.pos.line.text().bytes ++ ':' ++ t.pos.col.text().bytes ++ ' ' ++
-    t.kind.text().bytes ++ ' ' ++ text
+    t.kind.text().bytes ++ ' ' ++ text ++ fix
 }
 
 let usage() {

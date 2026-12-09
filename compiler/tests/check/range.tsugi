@@ -20,7 +20,7 @@ let main() {
   say(through.count)
 
   // A sign is fine at either end.
-  let around = -1...+1
+  let around = -1 ... +1
   say(around)
   say(around.array())
   show(-3 ..< -1)
@@ -56,7 +56,7 @@ let main() {
   // Of any integer type.
   let small = U8(250)...U8(255)
   say(small.array())
-  let hinted:Range<I8> = -128...-126
+  let hinted:Range<I8> = -128 ... -126
   say(hinted.array())
   let high:U8 = 3
   say((0..<high).array())
@@ -80,7 +80,7 @@ let main() {
   say(Set((1...3).array()) == Set([3, 2, 1]))
 
   // In a `for`, written there or not, and of any integer type.
-  for i in -1...+1 { print(i) }
+  for i in -1 ... +1 { print(i) }
   say('')
   for i in around { print(i) }
   say('')

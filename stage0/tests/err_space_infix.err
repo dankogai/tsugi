@@ -1,0 +1,1 @@
+err_space_infix.tsugi:3:9: error: `+` between two values has a space on both sides or on neither: `a + b` or `a+b`

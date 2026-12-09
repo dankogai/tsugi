@@ -1490,6 +1490,7 @@ export function parse(
     if (level === RANGE && (at("op", "...") || at("op", "..<"))) {
       // `...b` and `..<b`: a range with no start of its own.
       const t = toks[i++];
+      prefixed(t);
       return { k: "unary", pos: t.pos, op: t.text + "x", e: binary(level + 1) };
     }
     let l = binary(level + 1);
@@ -1501,6 +1502,24 @@ export function parse(
     ) {
       const text = operator();
       const t = toks[i];
+      if (text === "..." && t.fix === "postfix") {
+        // `a...`: a range with no end of its own.
+        i++;
+        return { k: "unary", pos: t.pos, op: "x...", e: l };
+      }
+      // Swift's rule: an operator between two values has space on both
+      // sides of it or on neither. Before a closing bracket it is missing
+      // its value, which the next step says.
+      const next = toks[i + (shifted() ? 2 : 1)];
+      const ends = next.k === "eof" ||
+        next.k === "op" && [")", "]", "}", ",", ";"].includes(next.text);
+      if (t.fix !== undefined && t.fix !== "infix" && !ends) {
+        fail(
+          t.pos,
+          "`" + text + "` between two values has a space on both sides or " +
+            "on neither: `a " + text + " b` or `a" + text + "b`",
+        );
+      }
       i += shifted() ? 2 : 1;
       if (text === "??") {
         // `a ?? b` is `a`'s value if it has one, and otherwise `b`, which
@@ -1551,9 +1570,21 @@ export function parse(
     }
     if (at("op", "-") || at("op", "+") || at("op", "!") || at("op", "~")) {
       const t = toks[i++];
+      prefixed(t);
       return { k: "unary", pos: t.pos, op: t.text, e: unary() };
     }
     return postfix();
+  }
+
+  // Fails unless `t`, an operator before a value, is written against it,
+  // as Swift has it: `-x`, not `- x`.
+  function prefixed(t: Tok) {
+    if (t.fix === undefined || t.fix === "prefix") return;
+    fail(
+      t.pos,
+      "`" + t.text + "` before a value is written against it, as in `" +
+        t.text + "x`",
+    );
   }
 
   // Calls, indexing and field access: any expression followed by `(args)`,

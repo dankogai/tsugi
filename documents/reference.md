@@ -8,13 +8,31 @@ gentler introduction read [tour.md](tour.md) first.
 - A program is one or more files of UTF-8 text with the extension `.tsugi`.
 - White space separates tokens and is otherwise ignored.
 - A comment runs from `//` to the end of the line.
-- Names are made of ASCII letters, digits and `_`, and do not start with a
-  digit. Case matters, and the first character decides what a name can be:
+- Names are made of letters, digits and `_`, and do not start with a
+  digit. Letters are Swift's: past ASCII, `café`, `次`, `Δ` and `𝑥` are
+  names, and a combining mark may follow a letter. stage0 reads names of
+  ASCII only. Case matters, and the first character decides what a name
+  can be:
 
   | Starts with                | Used for                                              |
   | -------------------------- | ----------------------------------------------------- |
-  | a lower-case letter or `_` | variables, functions, parameters, fields, choices, modules |
-  | an upper-case letter       | types, type parameters, traits                        |
+  | an upper-case letter, of category `Lu` or `Lt` | types, type parameters, traits    |
+  | any other letter or `_`    | variables, functions, parameters, fields, choices, modules |
+
+- An operator is a run of the characters `/ = - + ! * % < > & | ~`, and of
+  Swift's operator characters past ASCII, such as `±`, `×` and `→`. The
+  longest run is one operator, as in Swift: `a+-b` is `a`, `+-` and `b`,
+  so a sign after an operator has a space before it, `a + -b`. A run that
+  begins with `..` may hold dots too, as `...` and `..<` do. A run of `>`
+  is a token each, so that `>>` can close two lists of type arguments.
+  `?`, `??` and `^` are tokens of their own.
+- The spaces around an operator say where it stands, as in Swift. With
+  space on both sides or on neither, `a + b` or `a+b`, it is between two
+  values; with space before it only, `-x`, it is before one; and with
+  space after it only, `a...`, it is after one. An opening bracket, a
+  comma, `;` and `:` count as space before it, and a closing bracket, a
+  comma, `;`, `:` and a comment as space after it. So `a +b` and `- x`
+  are errors.
 
 - By convention a name of several words is written in camel case:
   `startsWith`, `readFile`, `HashTable`. The compiler does not insist, but

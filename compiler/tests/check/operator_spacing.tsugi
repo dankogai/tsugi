@@ -1,0 +1,21 @@
+// As in Swift, an operator between two values has space on both sides of
+// it or on neither, and one before a value is written against it.
+let main() {
+  let a = 6
+  let b = 2
+  say(a + b)
+  say(a+b)
+  say(a * -b)
+  say(a*(-b) == -12)
+  say(-a + -b)
+  say(!(a < b))
+  for i in 1...3 { print(i) }
+  say('')
+  for i in a... { if i > 7 { break } else { print(i) } }
+  say('')
+  say([1, 2, 3, 4][2...].count)
+  say((-1 ... +1).array())
+  let c = a +
+    b
+  say(c)
+}

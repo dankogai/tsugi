@@ -14,7 +14,7 @@ let main() {
   say(through.array())
   say(through.count)
   say(through.map { $0 * $0 })
-  for i in -1...+1 { print(i) }
+  for i in -1 ... +1 { print(i) }
   say('')
   let xs = [10, 20, 30, 40, 50]
   say(xs[1..<3])
@@ -40,9 +40,10 @@ let main() {
 | `first..<finish`  | from `first` up to `finish`, which is not       |
 
 - The two ends are any expressions, of one integer type. A sign is fine
-  at either: `-1...+1`, `-3 ..< -1`.
-- Spaces around the dots are as you like: `0..<n` and `0 ..< n` are the
-  same.
+  at either: `-1 ... +1`, `-3 ..< -1`.
+- Spaces around the dots are as you like, so long as both sides agree:
+  `0..<n` and `0 ..< n` are the same. With a sign after it, the dots need
+  spaces, since `...-` would be one operator, as in Swift.
 - `..<` and `...` bind tighter than a comparison and looser than
   arithmetic, so `n - 1...n + 1` is `(n - 1)...(n + 1)`, and
   `1..<n == 1..<3` compares two ranges.
@@ -53,7 +54,7 @@ let main() {
 ```tsugi
 let main() {
   let n = 3
-  say(-1...+1)
+  say(-1 ... +1)
   say((-3 ..< -1).array())
   say((n - 1...n + 1).array())
   say(1..<n == 1..<3)
@@ -82,7 +83,7 @@ For the time being a range is of integers, and of nothing else:
 let main() {
   let small = U8(250)...U8(255)
   say(small.array())
-  let signed:Range<I8> = -128...-126
+  let signed:Range<I8> = -128 ... -126
   say(signed.array())
   let high:U8 = 3
   say((0..<high).array())
@@ -120,7 +121,7 @@ let main() {
 
 ```tsugi
 let main() {
-  let r = -1...+1
+  let r = -1 ... +1
   say(r.lowerBound)
   say(r.upperBound)
   say(r.closed)

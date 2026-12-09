@@ -11,7 +11,10 @@ export type TokKind =
   | "op"
   | "regexp"
   | "eof";
-export type Tok = { k: TokKind; text: string; pos: Pos };
+// Where an operator stands, by the spaces around it: between two values,
+// before one or after one.
+export type Fix = "infix" | "prefix" | "postfix";
+export type Tok = { k: TokKind; text: string; pos: Pos; fix?: Fix };
 
 const KEYWORDS = [
   "fn",
@@ -42,52 +45,15 @@ const KEYWORDS = [
   "try",
 ];
 
-// Longest first, so "=>" wins over "=". The shifts `<<` and `>>` are not
-// here: `>>` also ends two lists of type arguments, so the parser makes a
-// shift of two tokens that touch.
-// Double quotes and backticks are for a `String`, text that knows about
-// Unicode. stage0 has the type, which core.tsugi gives, but reads no
-// literal of it: its world is ASCII.
-const NO_STRING = (quote: string) =>
-  (quote === "`" ? "a backtick" : "`" + quote + "`") +
-  " begins a `String` literal, which stage0 does not " +
-  "read: use the compiler written in tsugi, or `String('...')`";
-const NO_UNICODE = "there is no `\\u` in a `Bytes` literal: write the " +
-  "bytes, as in `\\xe6\\xac\\xa1`";
-const OPS = [
-  "&+=",
-  "&-=",
-  "&*=",
-  "&/=",
-  "&<<",
-  "&>>",
-  "&+",
-  "&-",
-  "&*",
-  "&/",
-  "++=",
-  "&=",
-  "|=",
-  "~=",
-  "+=",
-  "-=",
-  "*=",
-  "/=",
-  "%=",
+// Operators are runs of these characters, as Swift has them in ASCII:
+// `a +- b` is the one operator `+-`. A run that begins with `.` may hold
+// dots too, as `...` and `..<` do. `?` and `^` are tokens alone, for an
+// optional and a reference, and so is `??`.
+const OP_CHARS = "/=-+!*%<>&|~";
+// The other tokens that are not words, numbers or literals, longest first.
+const PUNCTUATION = [
   "??",
-  "..<",
-  "...",
-  "=>",
   "::",
-  "===",
-  "!==",
-  "==",
-  "!=",
-  "<=",
-  ">=",
-  "&&",
-  "++",
-  "||",
   "(",
   ")",
   "{",
@@ -99,20 +65,161 @@ const OPS = [
   ":",
   "?",
   ";",
-  "=",
-  "+",
-  "-",
-  "*",
-  "/",
-  "%",
-  "<",
-  ">",
-  "!",
-  "&",
-  "|",
   "^",
-  "~",
 ];
+
+// Double quotes and backticks are for a `String`, text that knows about
+// Unicode. stage0 has the type, which core.tsugi gives, but reads no
+// literal of it: its world is ASCII. So are its names and operators.
+const NO_STRING = (quote: string) =>
+  (quote === "`" ? "a backtick" : "`" + quote + "`") +
+  " begins a `String` literal, which stage0 does not " +
+  "read: use the compiler written in tsugi, or `String('...')`";
+const NO_UNICODE = "there is no `\\u` in a `Bytes` literal: write the " +
+  "bytes, as in `\\xe6\\xac\\xa1`";
+const NOT_ASCII = (ch: string) =>
+  "`" + ch + "` is not ASCII, and stage0 reads names and operators of " +
+  "ASCII only: use the compiler written in tsugi";
+
+// Swift's ranges of code points past ASCII, first and last of each: those
+// that may begin a name or go on with one, and those that may begin an
+// operator or go on with one. stage0 reads none of them, but says so.
+const NAME_RANGES = [
+  0xa8,
+  0xa8,
+  0xaa,
+  0xaa,
+  0xad,
+  0xad,
+  0xaf,
+  0xaf,
+  0xb2,
+  0xb5,
+  0xb7,
+  0xba,
+  0xbc,
+  0xbe,
+  0xc0,
+  0xd6,
+  0xd8,
+  0xf6,
+  0xf8,
+  0xff,
+  0x100,
+  0x2ff,
+  0x300,
+  0x36f,
+  0x370,
+  0x167f,
+  0x1681,
+  0x180d,
+  0x180f,
+  0x1dbf,
+  0x1dc0,
+  0x1dff,
+  0x1e00,
+  0x1fff,
+  0x200b,
+  0x200d,
+  0x202a,
+  0x202e,
+  0x203f,
+  0x2040,
+  0x2054,
+  0x2054,
+  0x2060,
+  0x206f,
+  0x2070,
+  0x20cf,
+  0x20d0,
+  0x20ff,
+  0x2100,
+  0x218f,
+  0x2460,
+  0x24ff,
+  0x2776,
+  0x2793,
+  0x2c00,
+  0x2dff,
+  0x2e80,
+  0x2fff,
+  0x3004,
+  0x3007,
+  0x3021,
+  0x302f,
+  0x3031,
+  0x303f,
+  0x3040,
+  0xd7ff,
+  0xf900,
+  0xfd3d,
+  0xfd40,
+  0xfdcf,
+  0xfdf0,
+  0xfe1f,
+  0xfe20,
+  0xfe2f,
+  0xfe30,
+  0xfe44,
+  0xfe47,
+  0xfffd,
+  0x10000,
+  0xefffd,
+];
+const OPERATOR_RANGES = [
+  0xa1,
+  0xa7,
+  0xa9,
+  0xa9,
+  0xab,
+  0xab,
+  0xac,
+  0xac,
+  0xae,
+  0xae,
+  0xb0,
+  0xb1,
+  0xb6,
+  0xb6,
+  0xbb,
+  0xbb,
+  0xbf,
+  0xbf,
+  0xd7,
+  0xd7,
+  0xf7,
+  0xf7,
+  0x2016,
+  0x2017,
+  0x2020,
+  0x2027,
+  0x2030,
+  0x203e,
+  0x2041,
+  0x2053,
+  0x2055,
+  0x205e,
+  0x2190,
+  0x23ff,
+  0x2500,
+  0x2775,
+  0x2794,
+  0x2bff,
+  0x2e00,
+  0x2e7f,
+  0x3001,
+  0x3003,
+  0x3008,
+  0x3020,
+  0x3030,
+  0x3030,
+];
+function within(ranges: number[], cp: number): boolean {
+  for (let k = 0; k < ranges.length; k += 2) {
+    if (cp >= ranges[k] && cp <= ranges[k + 1]) return true;
+  }
+  return false;
+}
 
 function isDigit(c: string): boolean {
   return c >= "0" && c <= "9";
@@ -159,6 +266,37 @@ export function lex(src: string, file?: string): Tok[] {
       }
       i++;
     }
+  }
+
+  // Where the operator that begins at `k` ends: `k` if none does. It
+  // stops before a `//`, which begins a comment.
+  function operatorEnd(k: number): number {
+    const dotted = src[k] === "." && src[k + 1] === ".";
+    if (!dotted && !OP_CHARS.includes(src[k])) return k;
+    let j = k;
+    while (
+      j < src.length && !src.startsWith("//", j) &&
+      (OP_CHARS.includes(src[j]) || (dotted && src[j] === "."))
+    ) j++;
+    return j;
+  }
+
+  // Whether the operator from `k` to `end` is between two values, or
+  // before or after one, which its spaces say as in Swift: with space on
+  // both sides or on neither it is infix, with space only after it
+  // postfix, and with space only before it prefix. An opening bracket,
+  // a comma, a `;` or a `:` before it counts as space, and so does a
+  // closing one or a comment after it; a `.` after it counts as space if
+  // nothing is before it.
+  function fixity(k: number, end: number): Fix {
+    const left = k > 0 && !" \t\r\n([{,;:".includes(src[k - 1]);
+    const after = src[end];
+    const right = after === undefined || src.startsWith("//", end)
+      ? false
+      : after === "."
+      ? !left
+      : !" \t\r\n)]},;:".includes(after);
+    return left === right ? "infix" : left ? "postfix" : "prefix";
   }
 
   while (i < src.length) {
@@ -383,16 +521,43 @@ export function lex(src: string, file?: string): Tok[] {
       toks.push({ k: "str", text: value, pos });
       continue;
     }
-    let matched = false;
-    for (const op of OPS) {
-      if (src.startsWith(op, i)) {
-        toks.push({ k: "op", text: op, pos });
-        advance(op.length);
-        matched = true;
-        break;
+    const run = operatorEnd(i);
+    if (run > i) {
+      const text = src.slice(i, run);
+      const fix = fixity(i, run);
+      if (/^>+=?$/.test(text)) {
+        // `>>` also ends two lists of type arguments, so a run of `>`
+        // is a token each, the last with its `=`; the parser makes a
+        // shift of two that touch.
+        for (let k = 0; k < text.length; k++) {
+          if (text[k] === "=") continue;
+          const one = text[k + 1] === "=" ? ">=" : ">";
+          toks.push({ k: "op", text: one, pos: { line, col, file }, fix });
+          advance(one.length);
+        }
+      } else {
+        toks.push({ k: "op", text, pos, fix });
+        advance(run - i);
       }
+      continue;
     }
-    if (!matched) fail(pos, "unexpected character `" + c + "`");
+    const mark = PUNCTUATION.find((p) => src.startsWith(p, i));
+    if (mark !== undefined) {
+      const fix = mark === "??" ? fixity(i, i + 2) : undefined;
+      toks.push(
+        fix ? { k: "op", text: mark, pos, fix } : { k: "op", text: mark, pos },
+      );
+      advance(mark.length);
+      continue;
+    }
+    const cp = src.codePointAt(i)!;
+    if (within(NAME_RANGES, cp) || within(OPERATOR_RANGES, cp)) {
+      fail(pos, NOT_ASCII(String.fromCodePoint(cp)));
+    }
+    if (cp > 127) {
+      fail(pos, "unexpected character `" + String.fromCodePoint(cp) + "`");
+    }
+    fail(pos, "unexpected character `" + c + "`");
   }
   toks.push({ k: "eof", text: "", pos: { line, col, file } });
   return toks;

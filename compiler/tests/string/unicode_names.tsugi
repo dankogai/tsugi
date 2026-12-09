@@ -1,0 +1,20 @@
+// Names may be of any letters Swift takes for one, and a name is of a type
+// if it begins with an upper-case letter.
+struct Δ { .ψ:I64, .ω:I64 }
+
+extend Δ {
+  let .面積:I64 { .ψ * .ω }
+}
+
+let 次(数:I64):I64 { 数 + 1 }
+
+let main() {
+  let café = 次(41)
+  say(café)
+  let d = Δ { ψ: 3, ω: 4 }
+  say(d.面積)
+  // Outside the basic plane, and with a combining mark.
+  let 𝑥 = 2
+  let é = 𝑥 * 3
+  say(é)
+}

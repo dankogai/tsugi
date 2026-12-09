@@ -35,7 +35,7 @@ let big(u:U64):Bytes {
 
 let signed(x:I8):Bytes {
   match x {
-    -128...-1 => 'below'
+    -128 ... -1 => 'below'
     ...0 => 'zero'
     _ => 'above'
   }

@@ -374,7 +374,7 @@ A type's name, called, converts to it:
 ```tsugi
 let main() {
   say(I64(3.99))
-  say(U8(200) + U8(100))
+  say(U8(200) &+ U8(100))
   say(F64(7) / 2.0)
   say(F64('1.5e3'))
   say(Byte(65))
@@ -391,5 +391,6 @@ A
 2
 ```
 
-A conversion to an integer type traps when the number does not fit; the
-[reference](reference.md#built-in-functions) has every one.
+A conversion to an integer type traps when the number does not fit, as
+`U8(200) + U8(100)` would; `&+` wraps around instead. The
+[reference](reference.md#built-in-functions) has every conversion.

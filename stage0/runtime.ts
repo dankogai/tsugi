@@ -499,6 +499,119 @@ export const RUNTIME_FUNCS = `
     (if (i64.gt_u (local.get $n) (local.get $high)) (then (unreachable)))
     (local.get $n))
 
+  ;; Integer arithmetic that traps where the exact result does not fit, as
+  ;; Swift's does: of Int64, and of UInt64 with a u. The smaller types are
+  ;; worked out exactly in an i64 and then brought to fit.
+  (func $%rt.add (param $a i64) (param $b i64) (result i64)
+    (local $r i64)
+    (local.set $r (i64.add (local.get $a) (local.get $b)))
+    (if (i64.lt_s
+          (i64.and (i64.xor (local.get $a) (local.get $r))
+            (i64.xor (local.get $b) (local.get $r)))
+          (i64.const 0))
+      (then (unreachable)))
+    (local.get $r))
+
+  (func $%rt.sub (param $a i64) (param $b i64) (result i64)
+    (local $r i64)
+    (local.set $r (i64.sub (local.get $a) (local.get $b)))
+    (if (i64.lt_s
+          (i64.and (i64.xor (local.get $a) (local.get $b))
+            (i64.xor (local.get $a) (local.get $r)))
+          (i64.const 0))
+      (then (unreachable)))
+    (local.get $r))
+
+  (func $%rt.mul (param $a i64) (param $b i64) (result i64)
+    (local $r i64)
+    (local.set $r (i64.mul (local.get $a) (local.get $b)))
+    (if (i64.eq (local.get $a) (i64.const -1))
+      (then
+        (if (i64.eq (local.get $b) (i64.const 0x8000000000000000))
+          (then (unreachable)))
+        (return (local.get $r))))
+    (if (i64.eqz (local.get $a)) (then (return (i64.const 0))))
+    (if (i64.ne (i64.div_s (local.get $r) (local.get $a)) (local.get $b))
+      (then (unreachable)))
+    (local.get $r))
+
+  (func $%rt.neg (param $a i64) (result i64)
+    (if (i64.eq (local.get $a) (i64.const 0x8000000000000000))
+      (then (unreachable)))
+    (i64.sub (i64.const 0) (local.get $a)))
+
+  ;; The remainder of a signed integer whose least value is $low: of that
+  ;; by -1 the quotient does not fit, and so it traps as the quotient would.
+  (func $%rt.rem (param $a i64) (param $b i64) (param $low i64) (result i64)
+    (if (i32.and (i64.eq (local.get $b) (i64.const -1))
+          (i64.eq (local.get $a) (local.get $low)))
+      (then (unreachable)))
+    (i64.rem_s (local.get $a) (local.get $b)))
+
+  ;; &/ of Int64: the least by -1 wraps around to itself.
+  (func $%rt.divw (param $a i64) (param $b i64) (result i64)
+    (if (result i64) (i64.eq (local.get $b) (i64.const -1))
+      (then (i64.sub (i64.const 0) (local.get $a)))
+      (else (i64.div_s (local.get $a) (local.get $b)))))
+
+  (func $%rt.addu (param $a i64) (param $b i64) (result i64)
+    (local $r i64)
+    (local.set $r (i64.add (local.get $a) (local.get $b)))
+    (if (i64.lt_u (local.get $r) (local.get $a)) (then (unreachable)))
+    (local.get $r))
+
+  (func $%rt.subu (param $a i64) (param $b i64) (result i64)
+    (if (i64.lt_u (local.get $a) (local.get $b)) (then (unreachable)))
+    (i64.sub (local.get $a) (local.get $b)))
+
+  (func $%rt.mulu (param $a i64) (param $b i64) (result i64)
+    (local $r i64)
+    (local.set $r (i64.mul (local.get $a) (local.get $b)))
+    (if (i64.eqz (local.get $a)) (then (return (i64.const 0))))
+    (if (i64.ne (i64.div_u (local.get $r) (local.get $a)) (local.get $b))
+      (then (unreachable)))
+    (local.get $r))
+
+  ;; Swift's smart shifts of an integer of $bits bits, held in an i64 as
+  ;; the number it is: a count past the width shifts every bit out, leaving
+  ;; 0, or the sign of a signed value shifted right, and a negative count
+  ;; shifts the other way. A shift to the left is not yet brought back to
+  ;; the width.
+  (func $%rt.shl (param $x i64) (param $n i64) (param $bits i64) (result i64)
+    (if (i64.lt_s (local.get $n) (i64.const 0))
+      (then
+        (return (call $%rt.sar (local.get $x)
+          (i64.sub (i64.const 0) (local.get $n))))))
+    (if (i64.ge_s (local.get $n) (local.get $bits))
+      (then (return (i64.const 0))))
+    (i64.shl (local.get $x) (local.get $n)))
+
+  (func $%rt.shr (param $x i64) (param $n i64) (param $bits i64) (result i64)
+    (if (i64.lt_s (local.get $n) (i64.const 0))
+      (then
+        (return (call $%rt.shlu (local.get $x)
+          (i64.sub (i64.const 0) (local.get $n)) (local.get $bits)))))
+    (call $%rt.sar (local.get $x) (local.get $n)))
+
+  ;; A shift to the right of a signed value by a count taken as unsigned,
+  ;; one past 63 being 63.
+  (func $%rt.sar (param $x i64) (param $n i64) (result i64)
+    (i64.shr_s (local.get $x)
+      (select (local.get $n) (i64.const 63)
+        (i64.lt_u (local.get $n) (i64.const 64)))))
+
+  (func $%rt.shlu (param $x i64) (param $n i64) (param $bits i64)
+    (result i64)
+    (if (result i64) (i64.lt_u (local.get $n) (local.get $bits))
+      (then (i64.shl (local.get $x) (local.get $n)))
+      (else (i64.const 0))))
+
+  (func $%rt.shru (param $x i64) (param $n i64) (param $bits i64)
+    (result i64)
+    (if (result i64) (i64.lt_u (local.get $n) (local.get $bits))
+      (then (i64.shr_u (local.get $x) (local.get $n)))
+      (else (i64.const 0))))
+
   (func $%rt.print_int (param $n i64)
     (local $p i32) (local $neg i32)
     (local.set $p (i32.const 47))

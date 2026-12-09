@@ -1,0 +1,65 @@
+// Integer arithmetic traps where the result does not fit; `&+`, `&-`, `&*`
+// and `&/` wrap around instead, and `plusChecked` and the others say which
+// it was. Floats are not checked.
+let sum<T:Numeric>(xs:[T], zero:T):T {
+  var s = zero
+  for x in xs { s = s + x }
+  s
+}
+let wrapped<I:Integer>(a:I, b:I):I { a &* b &+ b }
+let main() {
+  // `&` wraps around, of every size.
+  say(I64::max &+ 1)
+  say(I64::min &- 1)
+  say(I64::max &* 2)
+  say(I64::min &/ -1)
+  say(I8(100) &+ I8(100))
+  say(U8(1) &- U8(2))
+  say(U32::max &* U32::max)
+  say(U64::max &+ U64(2))
+  var n:I16 = 32767
+  n &+= 1
+  say(n)
+  n &-= 1
+  say(n)
+  n &*= 2
+  say(n)
+  n &/= -1
+  say(n)
+  // Each operator is a function too.
+  say(3.plus(4))
+  say(3.minus(4).times(2).div(-2))
+  say(7.rem(3))
+  say(I64::max.plusNocheck(1))
+  say(I8::min.divNocheck(-1))
+  say((2.5).unaryMinus())
+  // `Checked` gives a Result: the number, or why there is none.
+  say(I8(100).plusChecked(27))
+  say(I8(100).plusChecked(28))
+  say(I8(-100).minusChecked(28))
+  say(I8(-100).minusChecked(29))
+  say(U8(15).timesChecked(17))
+  say(U8(16).timesChecked(16))
+  say(I64::min.timesChecked(-1))
+  say(I64(-1).timesChecked(I64::max))
+  say(I64(3037000499).timesChecked(3037000499))
+  say(I64(3037000500).timesChecked(3037000500))
+  say(I64::min.divChecked(-1))
+  say(I64::min.remChecked(-1))
+  say(5.divChecked(0))
+  say(5.remChecked(0))
+  say(7.divChecked(-2))
+  say(U64::max.plusChecked(U64(1)))
+  say(U64(1).minusChecked(U64(2)))
+  match I32::max.plusChecked(1) {
+    .ok(r) => say(r),
+    .err(why) => say(why),
+  }
+  // Numbers of any type can be added in generic code.
+  say(sum([1, 2, 3], 0))
+  say(sum([1.5, 2.5], 0.0))
+  say(sum([U8(200), U8(55)], U8(0)))
+  say(wrapped(I8(100), I8(3)))
+  // Floats go to infinity rather than trap.
+  say(F64::greatestFiniteMagnitude * 2.0)
+}

@@ -295,7 +295,7 @@ let main() {
   say(z.norm)
   say(GaussianInt::conj(z))
   say(z.hex)
-  say(I8(100).i * I8(2))
+  say(I8(100).i &* I8(2))
   say(GaussianInt(real: U8(1), imag: U8(0)).hex)
   say(GaussianInt<I64>::origin)
 }
@@ -317,8 +317,9 @@ let main() {
 - `GaussianInt(real: a, imag: b)` is a + bi, and `b.i` is bi, of any
   integer type: `2.i` is a `GaussianInt<I64>`. An integer beside one is
   taken as one in arithmetic, and not by `==`: `g == 3 + 0.i`.
-- `+`, `-`, `*`, unary `-` and `+` and `==` are as on Complex, and wrap
-  as the parts' type does.
+- `+`, `-`, `*`, unary `-` and `+` and `==` are as on Complex, and trap
+  where a part does not fit, as the parts' type does: `I8(100).i * I8(2)`
+  traps. `&+`, `&-` and `&*` [wrap around](Integers.md#overflow) instead.
 - `z / w` is the Gaussian integer nearest the exact quotient, each part's
   half going up, and `z % w` is `z - w * (z / w)`, which is always less
   in norm than `w`: Euclid's algorithm works on Gaussian integers as on

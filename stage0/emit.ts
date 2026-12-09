@@ -114,6 +114,79 @@ function wrapped(t: Type, code: string): string {
   return "(i64.shr_s (i64.shl " + code + by + by;
 }
 
+// `code`, the exact result of arithmetic on integers of type `t` smaller
+// than 64 bits, which traps if it does not fit `t`.
+function fitted(t: Type, code: string): string {
+  const [low, high] = intRange(t);
+  return low === 0n
+    ? "(call $%rt.fitu " + code + " (i64.const " + high + "))"
+    : "(call $%rt.fit " + code + " (i64.const " + low + ") (i64.const " +
+      high + "))";
+}
+
+// `l op r` on two integers of type `t`. `+`, `-` and `*` trap where the
+// result does not fit, as `/` and `%` do on the least signed value by -1,
+// and their forms with `&` wrap around. A UInt64 has its own division,
+// ordering and shifts; the smaller types are numbers an Int64 holds.
+// `<<` and `>>` are Swift's smart shifts, and `&<<` and `&>>` shift by the
+// count modulo the number of bits.
+function intBinary(op: string, t: Type, l: string, r: string): string {
+  const bits = t.k === "sized" ? t.bits : 64;
+  const signed = t.k !== "sized" || t.signed;
+  const word = bits === 64;
+  const of = (code: string) => "(" + code + " " + l + " " + r + ")";
+  const call = (name: string, ...more: string[]) =>
+    "(call $%rt." + name + " " + l + " " + r +
+    more.map((m) => " " + m).join("") + ")";
+  const width = "(i64.const " + bits + ")";
+  switch (op) {
+    case "+":
+    case "-":
+    case "*": {
+      const name = { "+": "add", "-": "sub", "*": "mul" }[op];
+      if (!word) return fitted(t, of(INT_OPS[op]));
+      return call(signed ? name : name + "u");
+    }
+    case "&+":
+    case "&-":
+    case "&*":
+      return wrapped(t, of(INT_OPS[op.slice(1)]));
+    case "/":
+      if (!word && signed) return fitted(t, of("i64.div_s"));
+      return of(signed ? "i64.div_s" : "i64.div_u");
+    case "&/":
+      if (word && signed) return call("divw");
+      return wrapped(t, of(signed ? "i64.div_s" : "i64.div_u"));
+    case "%":
+      if (!signed) return of(word ? "i64.rem_u" : "i64.rem_s");
+      return call("rem", "(i64.const " + intRange(t)[0] + ")");
+    case "<<":
+      return wrapped(t, call(signed ? "shl" : "shlu", width));
+    case ">>":
+      if (!signed) return call("shru", width);
+      return wrapped(t, call("shr", width));
+    case "&<<":
+    case "&>>": {
+      const by = word
+        ? r
+        : "(i64.and " + r + " (i64.const " + (bits - 1) + "))";
+      const code = op === "&<<"
+        ? "i64.shl"
+        : signed || !word
+        ? "i64.shr_s"
+        : "i64.shr_u";
+      const done = "(" + code + " " + l + " " + by + ")";
+      return op === "&<<" ? wrapped(t, done) : done;
+    }
+    default: {
+      const code = word && !signed
+        ? INT_OPS[op].replace("_s", "_u")
+        : INT_OPS[op];
+      return of(code);
+    }
+  }
+}
+
 // What a function of type `t` is passed: a parameter declared `var` as a
 // reference to the variable, which is the box that keeps it.
 function passed(t: Type & { k: "fn" }): Type[] {
@@ -1247,7 +1320,10 @@ export function emit(program: Program, info: Info): string {
             return "(f32.neg " + expr(e.e) + ")";
           }
           if (e.op === "-") {
-            return wrapped(ty, "(i64.sub (i64.const 0) " + expr(e.e) + ")");
+            const [low] = intRange(ty);
+            return low === -(1n << 63n)
+              ? "(call $%rt.neg " + expr(e.e) + ")"
+              : fitted(ty, "(i64.sub (i64.const 0) " + expr(e.e) + ")");
           }
           if (e.op === "~") {
             return wrapped(ty, "(i64.xor " + expr(e.e) + " (i64.const -1))");
@@ -1310,23 +1386,7 @@ export function emit(program: Program, info: Info): string {
             return "(" + FLOAT_OPS[e.op].replace("f64", "f32") + " " + l +
               " " + r + ")";
           }
-          if (lt.k === "sized") {
-            // A UInt64 has its own division, ordering and shift to the
-            // right; the smaller ones are numbers an Int64 holds. A shift
-            // is by the amount modulo the number of bits.
-            const op = lt.bits === 64
-              ? INT_OPS[e.op].replace("_s", "_u")
-              : INT_OPS[e.op];
-            const shift = e.op === "<<" || e.op === ">>";
-            const by = shift && lt.bits < 64
-              ? "(i64.and " + r + " (i64.const " + (lt.bits - 1) + "))"
-              : r;
-            const code = "(" + op + " " + l + " " + by + ")";
-            return ["+", "-", "*", "/", "<<"].includes(e.op)
-              ? wrapped(lt, code)
-              : code;
-          }
-          return "(" + INT_OPS[e.op] + " " + l + " " + r + ")";
+          return intBinary(e.op, lt, l, r);
         }
         case "if": {
           const els = e.else === undefined

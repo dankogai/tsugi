@@ -107,29 +107,29 @@ trait Zero {
   let ::zero():Self
 }
 
-trait Plus {
-  let .plus(other:Self):Self
+trait Joins {
+  let .joined(with:Self):Self
 }
 
 extend Int64:Zero {
   let ::zero():I64 { 0 }
 }
 
-extend Int64:Plus {
-  let .plus(other:I64):I64 { self + other }
+extend Int64:Joins {
+  let .joined(with:I64):I64 { self + with }
 }
 
 extend Bytes:Zero {
   let ::zero():Bytes { '' }
 }
 
-extend Bytes:Plus {
-  let .plus(other:Bytes):Bytes { self ++ other }
+extend Bytes:Joins {
+  let .joined(with:Bytes):Bytes { self ++ with }
 }
 
-let total<T:Zero + Plus>(xs:[T]):T {
+let total<T:Zero + Joins>(xs:[T]):T {
   var sum = T::zero()
-  for x in xs { sum = sum.plus(x) }
+  for x in xs { sum = sum.joined(with: x) }
   sum
 }
 
@@ -148,8 +148,9 @@ Which extension runs is settled when the program is compiled, from the
 type `T` turns out to be; nothing is looked up while it runs.
 
 On a type parameter, as on any type but a number, `a + b` is
-`a.plus(b)`, so `sum = sum + x` works here too: see
-[operators.md](operators.md#arithmetic).
+`a.plus(b)`, so with a trait that asks for `let .plus(y:Self):Self`,
+`sum = sum + x` works: see [operators.md](operators.md#arithmetic). The
+numbers have `plus` already, from [`Numeric`](#the-number-traits).
 
 ## Refining a trait
 
@@ -448,12 +449,12 @@ Six more traits say what kind of number a type is.
 
 | Trait             | Types                               | Asks for                      |
 | ----------------- | ----------------------------------- | ----------------------------- |
-| `Numeric`         | every integer and float type        | `x.abs()`                     |
-| `Integer`         | `I8` to `I64`, `U8` to `U64`        | `T::max`, `T::min`, `x.advanced(by: n)`, `x.distance(to: y)`, `x.i64`, `T::fromI64(n)`, `x.hex`; and `Printable` |
-| `SignedInteger`   | `I8`, `I16`, `I32`, `I64`           | nothing                       |
+| `Numeric`         | every integer and float type        | `x.abs()`, and `a.plus(b)`, `a.minus(b)`, `a.times(b)`, `a.div(b)` and `a.unaryPlus()`, which are `+`, `-`, `*`, `/` and `+a` |
+| `Integer`         | `I8` to `I64`, `U8` to `U64`        | `T::max`, `T::min`, `x.advanced(by: n)`, `x.distance(to: y)`, `x.i64`, `T::fromI64(n)`, `x.hex`, `a.rem(b)`, and `a.plusNocheck(b)`, `minusNocheck`, `timesNocheck` and `divNocheck`, which are `&+`, `&-`, `&*` and `&/`; and `Numeric`, `Equatable`, `Comparable` and `Printable` |
+| `SignedInteger`   | `I8`, `I16`, `I32`, `I64`           | `a.unaryMinus()`, which is `-a` |
 | `UnsignedInteger` | `U8`, `U16`, `U32`, `U64`           | nothing                       |
 | `ElementaryFunctions` | `F64`, `F32`, `Complex<F>`      | `T::exp(x)`, `T::log(x)`, `T::pow(x, y)`, `x.sqrt()`, and the trigonometric and hyperbolic functions and their inverses: `T::sin(x)` to `T::atanh(x)` |
-| `FloatingPoint`   | `F64`, `F32`                        | `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`, `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude`, `T::ulpOfOne`, the rest of the functions of JavaScript's `Math`, `T::atan2(y, x)` and the others of [FloatingPoint.md](FloatingPoint.md#the-functions-of-math), `x.f64`, `T::fromF64(x)`, `x.hex`; and `ElementaryFunctions` and `Printable` |
+| `FloatingPoint`   | `F64`, `F32`                        | `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`, `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude`, `T::ulpOfOne`, the rest of the functions of JavaScript's `Math`, `T::atan2(y, x)` and the others of [FloatingPoint.md](FloatingPoint.md#the-functions-of-math), `x.f64`, `T::fromF64(x)`, `x.hex`, `a.unaryMinus()`; and `Numeric`, `ElementaryFunctions` and `Printable` |
 
 ```tsugi
 let span<T:Integer + Printable>(x:T):Bytes {
@@ -461,6 +462,12 @@ let span<T:Integer + Printable>(x:T):Bytes {
 }
 
 let size<T:Numeric>(x:T):T { x.abs() }
+
+let total<T:Numeric>(xs:[T], zero:T):T {
+  var s = zero
+  for x in xs { s = s + x }
+  s
+}
 
 let top<T:FloatingPoint>(x:T):T { T::greatestFiniteMagnitude }
 
@@ -471,7 +478,9 @@ let main() {
   say(span(0))
   say(size(-3))
   say(size(-3.5))
-  say(I8::min.abs())
+  say(total([1, 2, 3], 0))
+  say(total([0.5, 0.25], 0.0))
+  say(I8(100).plusChecked(28))
   say(top(1.0))
   say(top(F32(1.0)))
 }
@@ -484,7 +493,9 @@ let main() {
 -9223372036854775808 to 9223372036854775807
 3
 3.5
--128
+6
+0.75
+err(overflow)
 1.7976931348623157e+308
 3.40282347e+38
 ```
@@ -492,20 +503,23 @@ let main() {
 - `T::max` and `T::min` are [properties of the type](#what-a-trait-can-ask-for),
   which a trait asks for as `let ::max:Self` and an extension gives as
   `let ::max = 255`. A trait of your own can ask for one the same way.
-- `x.abs()` of the least value of a signed integer type is that value
-  again: it has no positive of its type.
+- `x.abs()` of the least value of a signed integer type traps: it has no
+  positive of its type.
 - `x.i64` and `T::fromI64(n)` carry an integer of any type to an Int64
-  and back, wrapping as arithmetic does: `U8::fromI64(-1)` is 255.
-  `x.f64` and `T::fromF64(x)` do the same for floats, rounding. Generic
-  code does its arithmetic through them, as
-  [`GaussianInt`](Complex.md#gaussian-integers) does.
+  and back, wrapping around: `U8::fromI64(-1)` is 255. `x.f64` and
+  `T::fromF64(x)` do the same for floats, rounding.
+- Every `Integer` has `a.plusChecked(b)`, `minusChecked`,
+  `timesChecked`, `divChecked` and `remChecked` too, given by an
+  extension of the trait: each is a `Result<T, ArithmeticError>`, the
+  number or why there is none. See [Integers.md](Integers.md#overflow).
 - `FloatingPoint` refines `ElementaryFunctions`, so a `T:FloatingPoint`
   has `T::sin` and `x.sqrt()` as it always had, and a function of
   `ElementaryFunctions` takes [complex numbers](Complex.md#functions) as
   well as floats. `sin`, `exp`, `sqrt` and the others at the top are
   such functions.
-- The traits ask for no arithmetic: `+` on a number type is the machine's,
-  and these types have no `plus`.
+- The traits ask for the arithmetic, so `a + b` of a `T:Numeric` is
+  `a.plus(b)`, which on a number type is the machine's `+`. `-a` needs
+  `SignedInteger` or `FloatingPoint`, and `%` and `&+` need `Integer`.
 
 ## What a trait does not have
 

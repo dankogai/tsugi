@@ -37,11 +37,19 @@ let main() {
   say(~1 & 7)
   say(- ~5)
 
-  // A shift is by its amount modulo 64.
+  // `<<` and `>>` are smart shifts: past the width every bit is gone, and
+  // a negative amount shifts the other way. `&<<` and `&>>` shift by the
+  // amount modulo 64.
   say(1 << 64)
   say(1 << 65)
-  say(1 << -1 == -9223372036854775807 - 1)
+  say(-1 >> 64)
+  say(-8 << -2)
+  say(1 << -1)
+  say(1 &<< 64)
+  say(1 &<< 65)
+  say(1 &<< -1 == -9223372036854775807 - 1)
   say(-1 >> 63)
+  say(-1 &>> 65)
 
   var x = 0xff
   x &= 0x0f

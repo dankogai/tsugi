@@ -12,19 +12,22 @@ From loosest to tightest binding:
 | `<` `<=` `>` `>=`                | any `Comparable` type | ordering                              |
 | `..<` `...`                      | integers              | a [range](Range.md), up to or through |
 | `+` `-`                          | numbers, any type with `plus`, `minus` | sum, difference      |
+| `&+` `&-`                        | integers, any type with `plusNocheck`, `minusNocheck` | the same, wrapping around |
 | `++`                             | `Bytes`, `[T]`        | one after the other                   |
 | `\|` `~`                         | `Int64`, sets         | bitwise or, exclusive or              |
 | `*` `/`                          | numbers, any type with `times`, `div` | product, quotient     |
 | `%`                              | `Int64`, any type with `rem` | remainder                      |
+| `&*` `&/`                        | integers, any type with `timesNocheck`, `divNocheck` | the same, wrapping around |
 | `&`                              | `Int64`, sets         | bitwise and                           |
-| `<<` `>>`                        | `Int64`               | shifts                                |
+| `<<` `>>` `&<<` `&>>`            | `Int64`               | shifts                                |
 | unary `-` `+` `!` `~` and `try`  |                       | negate, keep, not, flip bits, pass up |
 | `f(x)` `x[i]` `x.name` `T::name` |                       | call, index, member                   |
 
 - The comparisons, `==` and `===` share one level and do not chain: `a < b < c`
   is an error. Every other level groups left to right, except `??`, which groups
   right to left.
-- `++`, `|` and `~` bind as `+` does, and `%` and `&` as `*` does.
+- `++`, `|`, `~`, `&+` and `&-` bind as `+` does, and `%`, `&`, `&*` and
+  `&/` as `*` does.
 - Both operands of a binary operator have the same type. Nothing is converted:
   `1 + 2.0` is an error. The one exception is a number beside a value of a
   type with `fromReal` in arithmetic, below; comparisons have none, so
@@ -57,8 +60,10 @@ let main() {
 ```
 
 On [integers](Integers.md), `/` drops the fraction, `%` has the sign of its left
-operand, and a result that does not fit wraps around. On
-[floats](FloatingPoint.md) there is no `%`, and nothing traps.
+operand, and a result that does not fit traps, as in Swift. `&+`, `&-`, `&*`
+and `&/` [wrap around](Integers.md#overflow) instead: `I64::max &+ 1` is
+`I64::min`. On [floats](FloatingPoint.md) there is no `%` and no `&+`, and
+nothing traps.
 
 On any other type, a struct, a union or a type parameter, the
 arithmetic operators call functions of the type:
@@ -72,6 +77,12 @@ arithmetic operators call functions of the type:
 | `a % b`  | `a.rem(b)`         |
 | `-a`     | `a.unaryMinus()`   |
 | `+a`     | `a.unaryPlus()`    |
+| `a &+ b` | `a.plusNocheck(b)` |
+| `a &- b` | `a.minusNocheck(b)` |
+| `a &* b` | `a.timesNocheck(b)` |
+| `a &/ b` | `a.divNocheck(b)` |
+
+The numbers have these functions too, so `3.plus(4)` is 7.
 
 ```tsugi
 struct Money { .cents:I64 }
@@ -218,9 +229,12 @@ true
 ```
 
 The bitwise operators bind as they do in Swift, not as in C: `x & 1 == 0` is
-`(x & 1) == 0`, and `1 + 2 << 3` is `1 + (2 << 3)`. A shift is by its right
-operand modulo 64. `>>` fills with the sign bit; there is no shift that fills
-with zeros. `<<` and `>>` are written with nothing between their two characters.
+`(x & 1) == 0`, and `1 + 2 << 3` is `1 + (2 << 3)`. `<<` and `>>` are Swift's
+smart shifts: a shift by the number of bits or more leaves 0, or -1 for a
+negative number shifted right, and a negative amount shifts the other way.
+`&<<` and `&>>` shift by their right operand modulo the number of bits, as the
+machine does. `>>` fills with the sign bit; there is no shift that fills with
+zeros. `<<` and `>>` are written with nothing between their two characters.
 
 On a value that is not an integer, `a | b` is `a.union(b)`, `a & b` is
 `a.intersection(b)` and `a ~ b` is `a.difference(b)`: the operators of a

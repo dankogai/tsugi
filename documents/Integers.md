@@ -18,7 +18,7 @@ let main() {
   say(7 % 2)
   say(-7 % 2)
   say(0xff)
-  say(9223372036854775807 + 1)
+  say(9223372036854775807 &+ 1)
 }
 ```
 
@@ -35,12 +35,16 @@ let main() {
   two digits groups them: `1_000_000`, `0xff_ff`.
 - Division drops the fraction, rounding toward zero. The remainder `%` has
   the sign of the left operand.
-- A sum, difference or product that does not fit wraps around, as the last
-  line shows. Dividing by zero traps.
+- A sum, difference or product that does not fit traps, as in Swift:
+  `9223372036854775807 + 1` stops the program. `&+`, `&-`, `&*` and `&/`
+  wrap around instead, as the last line shows; see
+  [Overflow](#overflow). Dividing by zero traps.
 - `&`, `|` and `~` work on the 64 bits: between two integers `~` is the
   exclusive or, and before one it flips every bit. `<<` and `>>` shift them.
-  `>>` keeps the sign: `-1024 >> 3` is `-128`. A shift is by its amount
-  modulo 64.
+  `>>` keeps the sign: `-1024 >> 3` is `-128`. A shift of 64 or more
+  leaves 0, or -1 for a negative number shifted right, and a negative
+  amount shifts the other way: Swift's smart shifts. `&<<` and `&>>`
+  shift by the amount modulo 64.
 - The smallest integer, -9223372036854775808, cannot be written as a literal,
   since `9223372036854775808` alone is too large. Write
   `-9223372036854775807 - 1`.
@@ -73,6 +77,7 @@ true
 - The bitwise operators bind as they do in Swift, not as in C: `x & 1 == 0`
   is `(x & 1) == 0`.
 - `>>` fills with the sign bit. There is no shift that fills with zeros.
+- `1 << 64` is 0 and `1 << -1` is `1 >> 1`, 0; `1 &<< 65` is 2.
 
 ## Comparing, counting and matching
 
@@ -225,17 +230,17 @@ the others `false`. `42.text(sign: true)` is `+42`.
 let main() {
   let a:U8 = 200
   let b:U8 = 100
-  say(a + b)
-  say(a - b - b - 1)
+  say(a &+ b)
+  say(a &- b &- b &- 1)
   say(a / 3)
   say(~a)
   say(a << 1)
   let c:I8 = -128
-  say(c - 1)
+  say(c &- 1)
   let d:U64 = 18446744073709551615
   say(d)
   say(d / 3)
-  say(d + 2)
+  say(d &+ 2)
   say(I64(a) + 1000)
   say(U16(a) * 300)
   say(F64(a) / 8.0)
@@ -270,8 +275,9 @@ true
 - An integer literal is the type that is wanted of it: a `U8` in
   `let a:U8 = 200`, in `a + 1` and in `a == 200`. One that does not fit is
   an error, as `let a:U8 = 256` is. With nothing wanted it is an `Int64`.
-- Arithmetic wraps around at the size of the type: `200 + 100` is 44 in a
-  `U8`. A shift is by its amount modulo the number of bits.
+- Arithmetic traps where the result does not fit the type: `200 + 100`
+  traps in a `U8`, and `200 &+ 100` is 44. `<<` drops the bits shifted
+  out, and `&<<` and `&>>` shift by the amount modulo the number of bits.
 - There is no `-x` of an unsigned integer.
 - A `U64` divides, compares and shifts to the right without a sign.
 - All are `Equatable`, `Comparable`, `Hashable` and `Printable`, and an
@@ -291,7 +297,7 @@ let main() {
   say(I16::min)
   say(U64::max)
   say((-5).abs())
-  say(I8(-128).abs())
+  say(I8(-127).abs())
 }
 ```
 
@@ -302,7 +308,7 @@ let main() {
 -32768
 18446744073709551615
 5
--128
+127
 ```
 
 - Every integer type is an [`Integer`](trait.md#the-number-traits), with
@@ -312,7 +318,10 @@ let main() {
   `y` is, an `Int64`: what a [range](Range.md) is walked and counted
   with.
 - Every number is a `Numeric`, with `x.abs()`, the number without its
-  sign. The least value of a signed type has no positive, and stays.
+  sign. The least value of a signed type has no positive, and traps.
+- `Numeric` asks for the arithmetic too, so a generic function of
+  `T:Numeric`, `T:Integer` or `T:FloatingPoint` can add and multiply:
+  `let sum<T:Numeric>(xs:[T], zero:T):T` may do `s = s + x`.
 
 ```tsugi
 let main() {
@@ -338,19 +347,65 @@ let main() {
 ```
 
 - `x.i64` is an integer of any type as an `Int64`, and `T::fromI64(n)` an
-  `Int64` as one of type `T`. Both keep the bits and wrap as arithmetic
+  `Int64` as one of type `T`. Both keep the bits and wrap around, as `&+`
   does, where `I64(x)` and `U8(n)` trap: a `U64` past `I64::max` is
-  negative, and `U8::fromI64(-1)` is 255. A generic function of
-  `T:Integer` does its arithmetic through them.
+  negative, and `U8::fromI64(-1)` is 255.
 - `n.i` is the [Gaussian integer](Complex.md#gaussian-integers) 0 + ni,
   so `1 + 2.i` is 1 + 2i.
+
+## Overflow
+
+```tsugi
+let main() {
+  let a:U8 = 200
+  say(a &+ 100)
+  say(a.plusChecked(55))
+  say(a.plusChecked(56))
+  say(I8::min.divChecked(-1))
+  say(7.divChecked(0))
+  say(a.plus(55))
+  say(I64::max &* 2)
+  var n:I16 = 32767
+  n &+= 1
+  say(n)
+}
+```
+
+```text
+44
+ok(255)
+err(overflow)
+err(overflow)
+err(divisionByZero)
+255
+-2
+-32768
+```
+
+- `a + b`, `a - b`, `a * b`, `-a`, and `a / b` and `a % b` of the least
+  signed value by -1 trap where the result does not fit the type, as in
+  Swift. `&+`, `&-`, `&*` and `&/` wrap around instead, and so do `&+=`,
+  `&-=`, `&*=` and `&/=`. `&/` by zero still traps.
+- Each operator is a function of the type too: `a.plus(b)` is `a + b`,
+  `minus`, `times`, `div`, `rem`, `unaryMinus` and `unaryPlus` are `-`,
+  `*`, `/`, `%`, `-a` and `+a`, and `a.plusNocheck(b)` is `a &+ b`, as
+  `minusNocheck`, `timesNocheck` and `divNocheck` are `&-`, `&*` and `&/`.
+- `a.plusChecked(b)` is `.ok(a + b)`, or `.err(.overflow)` where `a + b`
+  would trap, a `Result<T, ArithmeticError>`: so are `minusChecked`,
+  `timesChecked`, `divChecked` and `remChecked`, the last two giving
+  `.err(.divisionByZero)` for a `b` of 0. No operator stands for them.
+  They are Swift's `addingReportingOverflow` and the others, as a Result.
+- Floats do not trap: they go to `inf`.
 
 ## Traps
 
 | Operation        | Traps when                                             |
 | ---------------- | ------------------------------------------------------ |
-| `a / b`, `a % b` | `b` is zero; for `/` of `Int64`, also if the quotient does not fit |
+| `a + b`, `a - b`, `a * b`, `-a` | the result does not fit the type        |
+| `a / b`, `a % b` | `b` is zero, or `a` is the least of a signed type and `b` is -1 |
+| `a &/ b`         | `b` is zero                                            |
+| `x.abs()`        | `x` is the least of a signed type                      |
 | `I64(x)`, `U8(x)` and the others | `x` does not fit the type, or is `nan` |
 | `n.text(radix: r)` | `r` is not from 2 to 36                              |
 
-Addition, subtraction and multiplication never trap: they wrap around.
+`&+`, `&-` and `&*`, the shifts and the bitwise operators never trap.

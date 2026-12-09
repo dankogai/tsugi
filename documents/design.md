@@ -417,8 +417,10 @@ lets two modules use the same name without any ceremony.
 
 ## Mistakes trap
 
-An out-of-range index, a bad slice, or a float with no integer value stops
-the program on the spot. tsugi has no exceptions, and silently wrapping an
-index or truncating a byte would hide the bug. Where bad input is ordinary
-rather than a bug, the operation returns something testable instead: `F64` of
-text that is not a number is `nan`.
+An out-of-range index, a bad slice, a float with no integer value, or an
+integer sum that does not fit stops the program on the spot. tsugi has no
+exceptions, and silently wrapping an index or a count or truncating a byte
+would hide the bug. Where wrapping around is what is meant, as in a hash, it
+is written so: `h &* 31`, as in Swift. Where bad input is ordinary rather
+than a bug, the operation returns something testable instead: `F64` of
+text that is not a number is `nan`, and `a.plusChecked(b)` is a `Result`.

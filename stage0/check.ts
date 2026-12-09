@@ -236,7 +236,7 @@ const SEQUENCE = "`sequence` takes `first:` or `state:`, and then `next:`";
 const BUILTIN_METHODS = ["slice", "push", "pop"];
 
 // Operators on the bits of an Int64.
-const BITWISE = ["&", "|", "~", "<<", ">>"];
+const BITWISE = ["&", "|", "~", "<<", ">>", "&<<", "&>>"];
 const RANGE = "core.Range";
 const STRING = "core.String";
 const REF = "core.Ref";
@@ -256,12 +256,18 @@ const SET_OPS: Record<string, string> = {
 };
 // On anything but a number `a + b` is `a.plus(b)`, and so on, and `-a` is
 // `a.unaryMinus()`: the arithmetic of a type of core's or the program's.
+// `a &+ b`, which on integers wraps around where `a + b` traps, is
+// `a.plusNocheck(b)`.
 const ARITH_OPS: Record<string, string> = {
   "+": "plus",
   "-": "minus",
   "*": "times",
   "/": "div",
   "%": "rem",
+  "&+": "plusNocheck",
+  "&-": "minusNocheck",
+  "&*": "timesNocheck",
+  "&/": "divNocheck",
 };
 const UNARY_OPS: Record<string, string> = {
   "-": "unaryMinus",
@@ -1082,12 +1088,17 @@ export function check(program: Program): Info {
         }
       }
       const given = trait.params.map((name): Type => ({ k: "param", name }));
+      // `Self` has the traits this one refines too.
+      const supers = refined(info, full);
       info.fns.set(name, {
         tparams: names,
-        bounds: [[full], ...trait.params.map(() => [])].concat(
+        bounds: [[full, ...supers], ...trait.params.map(() => [])].concat(
           boundsOf(m.tparams, info, d.mod),
         ),
-        boundArgs: [[given], ...trait.params.map(() => [])].concat(
+        boundArgs: [
+          [given, ...supers.map(() => [])],
+          ...trait.params.map(() => []),
+        ].concat(
           boundArgsOf(m.tparams, info, d.mod, names),
         ),
         params: m.params.map((p) => resolveType(info, d.mod, names, p.ty)),
@@ -1833,12 +1844,30 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       literal(e.l) && literal(e.r);
   }
 
+  // `hint` if it is a float or a sized integer, which a number written
+  // out may be.
+  function numberHint(hint: Type | undefined): Type | undefined {
+    return hint !== undefined &&
+        (isFloat(prune(hint)) || prune(hint).k === "sized")
+      ? hint
+      : undefined;
+  }
+
   // Whether `e` is a number written out: `1`, `-2.5`, `1 + 2`.
   function numeral(e: Expr): boolean {
     if (e.k === "float" || e.k === "int") return true;
     if (e.k === "unary") return (e.op === "-" || e.op === "+") && numeral(e.e);
     return e.k === "binary" && ["+", "-", "*", "/"].includes(e.op) &&
       numeral(e.l) && numeral(e.r);
+  }
+
+  // `t`, the type of the arithmetic `e`, if its operator is defined for it:
+  // `%` and the ones that wrap around are not for floats.
+  function integral(e: Expr & { k: "binary" }, t: Type): Type {
+    if ((e.op === "%" || e.op.startsWith("&")) && isFloat(t)) {
+      fail(e.pos, "`" + e.op + "` is not defined for " + showType(t));
+    }
+    return t;
   }
 
   // `T::fromReal(e)`: the number `e` made a value of `t`, a type of core's
@@ -3846,7 +3875,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // `a.plus(b)`. A number on the other side of a type that has
           // `fromReal` is made one of it first: `1.0 + z` is
           // `Complex::fromReal(1.0).plus(z)`.
-          const lt = literal(e.l) ? undefined : prune(expr(e.l));
+          // If neither side says its type, as in `.re * .re`, the left one
+          // is worked out first, as it would be for numbers.
+          const lt = !literal(e.l)
+            ? prune(expr(e.l))
+            : literal(e.r) && !numeral(e.l)
+            ? prune(expr(e.l, numberHint(hint)))
+            : undefined;
           const own = (t: Type | undefined) =>
             t !== undefined && (t.k === "adt" || t.k === "param");
           let rt: Type | undefined = undefined;
@@ -3880,16 +3915,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // never mixed, and never converted behind the programmer's back.
         // A float literal takes its type from what is wanted, and failing
         // that from the other operand.
-        const wanted = hint !== undefined &&
-            (isFloat(prune(hint)) || prune(hint).k === "sized")
-          ? hint
-          : undefined;
+        const wanted = numberHint(hint);
         let l: Type;
         if (wanted === undefined && literal(e.l) && !literal(e.r)) {
           l = prune(expr(e.r));
           if (isFloat(l) || l.k === "sized") {
             expect(e.l, l, what);
-            return l;
+            return integral(e, l);
           }
           const r = l;
           l = prune(expr(e.l));
@@ -3917,10 +3949,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           expect(e.r, l, what);
         }
-        if (e.op === "%" && isFloat(l)) {
-          fail(e.pos, "`%` is not defined for " + showType(l));
-        }
-        return l;
+        return integral(e, l);
       }
       case "if": {
         expect(e.cond, BOOL, "`if` condition");

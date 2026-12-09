@@ -871,20 +871,28 @@ Six traits sort the number types, and each type implements those that
 fit it:
 
 ```
-trait Numeric         { let .abs():Self }
-trait Integer: Printable {
+trait Numeric {
+  let .abs():Self
+  let .plus(y:Self):Self; let .minus(y:Self):Self
+  let .times(y:Self):Self; let .div(y:Self):Self; let .unaryPlus():Self
+}
+trait Integer: Numeric + Equatable + Comparable + Printable {
   let ::max:Self; let ::min:Self
   let .advanced(by:Int64):Self; let .distance(to:Self):Int64
   let .i64:Int64; let ::fromI64(x:Int64):Self; let .hex:String
+  let .rem(y:Self):Self
+  let .plusNocheck(y:Self):Self; let .minusNocheck(y:Self):Self
+  let .timesNocheck(y:Self):Self; let .divNocheck(y:Self):Self
 }
-trait SignedInteger   {}
+trait SignedInteger   { let .unaryMinus():Self }
 trait UnsignedInteger {}
 trait ElementaryFunctions {
   let ::exp(x:Self):Self; let ::log(x:Self):Self
   let ::pow(x:Self, y:Self):Self; let .sqrt():Self
   let ::sin(x:Self):Self; let ::asinh(x:Self):Self  // and the rest
 }
-trait FloatingPoint: ElementaryFunctions + Printable {
+trait FloatingPoint: Numeric + ElementaryFunctions + Printable {
+  let .unaryMinus():Self
   let ::nan:Self
   let ::infinity:Self
   let ::pi:Self
@@ -911,8 +919,15 @@ too: `acos`, `acosh`, `asin`, `asinh`, `atan`, `atanh`, `cos`, `cosh`,
 `Complex<F>` implements it as well. `x.i64` and `T::fromI64(n)` carry an
 integer to an Int64 and back, wrapping; `x.f64` and `T::fromF64(x)` do
 the same for a float, rounding. `x.abs()` of the least value
-of a signed integer type is that value. See
-[trait.md](trait.md#the-number-traits).
+of a signed integer type traps. Arithmetic on a type parameter bound by
+a number trait calls the functions it asks for, which are the
+operators': `a.plus(b)` is `a + b` and `a.plusNocheck(b)` is `a &+ b`.
+Every `Integer` also has `a.plusChecked(b)`, `minusChecked`,
+`timesChecked`, `divChecked` and `remChecked`, which give a
+`Result<T, ArithmeticError>`: the number, or `.err(.overflow)` or
+`.err(.divisionByZero)` where the operator would trap. See
+[trait.md](trait.md#the-number-traits) and
+[Integers.md](Integers.md#overflow).
 
 A file may declare a trait of its own with one of these names; within that
 file the name then means the file's own. Its functions cannot be called
@@ -932,7 +947,7 @@ between its braces, optionally followed by a final expression.
 | `name = expr`                | assigns to a `var`                                        |
 | `expr[index] = expr`         | stores into an `Array` or `Bytes`; sets a key of a `Map`  |
 | `expr.field = expr`          | stores into a struct                                      |
-| `target += expr`             | `target = target + expr`; also `-=` `*=` `/=` `%=` `++=` `&=` `\|=` `~=` `<<=` `>>=` |
+| `target += expr`             | `target = target + expr`; also `-=` `*=` `/=` `%=` `++=` `&=` `\|=` `~=` `<<=` `>>=` `&+=` `&-=` `&*=` `&/=` |
 | `expr`                       | evaluates `expr` and discards the value                   |
 
 - A name is in scope from the end of its own `let` or `var` to the end of the
@@ -1049,12 +1064,15 @@ From loosest to tightest binding:
 | `<` `<=` `>` `>=`           | any type with [`Comparable`](#standard-traits) | comparisons do not chain   |
 | `..<` `...`                 | two integers of one type             | a [`Range`](#ranges); they do not chain |
 | `+` `-`                     | numbers, or a type with `plus`, `minus` | see below                  |
+| `&+` `&-`                   | integers, or a type with `plusNocheck`, `minusNocheck` | wrapping around; level of `+` |
 | `++`                        | `Bytes`, `[T]`                  | concatenation; level of `+`   |
 | `\|` `~`                    | `Int64`, or a type with `union`, `difference` | bitwise or, exclusive or; level of `+` |
 | `*` `/`                     | numbers, or a type with `times`, `div` | see below                   |
 | `%`                         | integers, or a type with `rem`       | remainder; level of `*`       |
+| `&*` `&/`                   | integers, or a type with `timesNocheck`, `divNocheck` | wrapping around; level of `*` |
 | `&`                         | `Int64`, or a type with `intersection` | bitwise and; level of `*`   |
-| `<<` `>>`                   | `Int64`                              | shifts; `>>` keeps the sign   |
+| `<<` `>>`                   | `Int64`                              | smart shifts; `>>` keeps the sign |
+| `&<<` `&>>`                 | `Int64`                              | shifts by the amount modulo the bits |
 | unary `-` `+`               | numbers, or a type with `unaryMinus`, `unaryPlus` |                  |
 | unary `!`                   | `Bool`                               | level of unary `-`            |
 | unary `~`                   | `Int64`                              | every bit flipped; level of unary `-` |
@@ -1068,7 +1086,9 @@ means `-(x.hex)`.
 
 On a struct, a union or a type parameter, `a + b` is `a.plus(b)`, `a - b`
 `a.minus(b)`, `a * b` `a.times(b)`, `a / b` `a.div(b)`, `a % b`
-`a.rem(b)`, `-a` `a.unaryMinus()` and `+a` `a.unaryPlus()`; on a type
+`a.rem(b)`, `-a` `a.unaryMinus()` and `+a` `a.unaryPlus()`, and `a &+ b`
+`a.plusNocheck(b)`, `a &- b` `a.minusNocheck(b)`, `a &* b`
+`a.timesNocheck(b)` and `a &/ b` `a.divNocheck(b)`; on a type
 parameter they are the functions its traits ask for. If the other operand
 is a number, a literal or of a number type, and the type has a function
 `::fromReal`, the number is first made `Type::fromReal(n)`: `1.0 + z` is
@@ -1095,8 +1115,11 @@ type, and never calls `equals`:
   object until one of the two is changed, which copies it.
 
 The bitwise operators bind as they do in Swift, not as in C: `x & 1 == 0`
-is `(x & 1) == 0`, and `1 + 2 << 3` is `1 + (2 << 3)`. A shift is by its
-right operand modulo 64, so `1 << 64` is `1`. `>>` fills with the sign bit;
+is `(x & 1) == 0`, and `1 + 2 << 3` is `1 + (2 << 3)`. `<<` and `>>` are
+Swift's smart shifts: by the number of bits or more, every bit is shifted
+out, so `1 << 64` is 0 and `-1 >> 64` is -1, and a negative amount shifts
+the other way. `&<<` and `&>>` shift by the amount modulo the number of
+bits, so `1 &<< 64` is 1. `>>` fills with the sign bit;
 there is no shift that fills with zeros. `<<` and `>>` must be written
 without a space inside.
 
@@ -1885,14 +1908,16 @@ happen. There is no way to catch a trap, except in code that a
 | `x.slice(a, b)`, `x[a ..< b]` | not `0 <= a <= b <= x.count`                           |
 | `array(n, f)`                 | `n` is negative or larger than 2^31 - 1                |
 | `xs.pop()`                     | `xs` is empty                                          |
-| `a / b`, `a % b` on `Int64`   | `b` is zero; for `/`, also if the quotient does not fit |
+| `a + b`, `a - b`, `a * b`, `-a`, `x.abs()` on integers | the result does not fit the type |
+| `a / b`, `a % b` on integers  | `b` is zero, or `a` is the least of a signed type and `b` is -1 |
+| `a &/ b`                      | `b` is zero                                            |
 | `I64(x)`, `U8(x)` and the others, `Byte(n)` | the number does not fit the type, or is NaN |
 | reading a top-level variable  | its initializer has not run yet and it holds a reference |
 | a `RegExp` search             | it goes back more than 10,000,000 times, or as many as `(*LIMIT_MATCH=n)` says |
 
-Integer addition, subtraction and multiplication do not trap: a result that
-does not fit wraps around, at the size of its type. Float arithmetic never traps; it yields `inf` or
-`nan` as IEEE 754 says.
+`&+`, `&-` and `&*` do not trap: a result that does not fit wraps around,
+at the size of its type, as `&/` does for the least signed value by -1.
+Float arithmetic never traps; it yields `inf` or `nan` as IEEE 754 says.
 
 ## Modules
 

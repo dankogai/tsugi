@@ -197,18 +197,27 @@ let numberText(
 // The number as hex float text, such as `+0x1.8p+1`.
 // ---- Numbers ----
 
-// What every number has: the number without its sign. The least of a
-// signed integer type has none of its own, and stays what it is.
+// What every number has: the number without its sign, which for the least
+// of a signed integer type does not fit and traps, and the arithmetic of
+// `+`, `-`, `*`, `/` and unary `+`, as functions: `a.plus(b)` is `a + b`.
+// With these a type parameter of a number trait can be added and so on.
 trait Numeric {
   let .abs():Self
+  let .plus(y:Self):Self
+  let .minus(y:Self):Self
+  let .times(y:Self):Self
+  let .div(y:Self):Self
+  let .unaryPlus():Self
 }
 
 // The integers: the greatest and the least of the type, the integer
 // `by` steps away, and how many steps away `to` is. `i64` is the integer
 // as an Int64, and `fromI64` an Int64 as one of the type, both wrapping as
 // arithmetic does: `U8::fromI64(-1)` is 255. `hex` is the integer in base
-// 16 as `x.hex` writes it.
-trait Integer: Printable {
+// 16 as `x.hex` writes it. `rem` is `%`, and `plusNocheck` and the others
+// are `&+`, `&-`, `&*` and `&/`, which wrap around where the result does
+// not fit.
+trait Integer: Numeric + Equatable + Comparable + Printable {
   let ::max:Self
   let ::min:Self
   let .advanced(by:I64):Self
@@ -216,11 +225,69 @@ trait Integer: Printable {
   let .i64:I64
   let ::fromI64(x:I64):Self
   let .hex:String
+  let .rem(y:Self):Self
+  let .plusNocheck(y:Self):Self
+  let .minusNocheck(y:Self):Self
+  let .timesNocheck(y:Self):Self
+  let .divNocheck(y:Self):Self
 }
 
-// The integers with a sign, and those without.
-trait SignedInteger {}
+// The integers with a sign, which have `-x`, and those without.
+trait SignedInteger {
+  let .unaryMinus():Self
+}
 trait UnsignedInteger {}
+
+// Why `plusChecked` and the others have no number to give.
+enum ArithmeticError { .overflow, .divisionByZero }
+
+// `a.plusChecked(b)` is `.ok(a + b)`, or `.err(.overflow)` where `a + b`
+// does not fit and would trap; `minusChecked`, `timesChecked`,
+// `divChecked` and `remChecked` are so for `-`, `*`, `/` and `%`, and the
+// last two give `.err(.divisionByZero)` for a `b` of 0. No operator is
+// written for them.
+extend Integer {
+  let .plusChecked(y:Self):Result<Self, ArithmeticError> {
+    let r = self &+ y
+    if (y < Self::fromI64(0)) != (r < self) { .err(.overflow) } else {
+      .ok(r)
+    }
+  }
+  let .minusChecked(y:Self):Result<Self, ArithmeticError> {
+    let r = self &- y
+    if (y < Self::fromI64(0)) != (self < r) { .err(.overflow) } else {
+      .ok(r)
+    }
+  }
+  let .timesChecked(y:Self):Result<Self, ArithmeticError> {
+    let zero = Self::fromI64(0)
+    if self == zero { return .ok(zero) }
+    let r = self &* y
+    let signed = Self::min < zero
+    if signed && self == Self::fromI64(-1) {
+      return if y == Self::min { .err(.overflow) } else { .ok(r) }
+    }
+    if r &/ self != y { .err(.overflow) } else { .ok(r) }
+  }
+  let .divChecked(y:Self):Result<Self, ArithmeticError> {
+    if let why = quotientCheck(self, y) { return .err(why) }
+    .ok(self &/ y)
+  }
+  let .remChecked(y:Self):Result<Self, ArithmeticError> {
+    if let why = quotientCheck(self, y) { return .err(why) }
+    .ok(self.rem(y))
+  }
+}
+
+// What is wrong with `a / b`, if anything.
+let quotientCheck<I:Integer>(a:I, b:I):ArithmeticError? {
+  let zero = I::fromI64(0)
+  if b == zero { return .some(.divisionByZero) }
+  if I::min < zero && a == I::min && b == I::fromI64(-1) {
+    return .some(.overflow)
+  }
+  nil
+}
 
 // The functions that both the floats and the complex numbers have, as
 // functions of the type: `F64::sin(x)`, `Complex<F64>::sin(z)`. The
@@ -253,7 +320,8 @@ trait ElementaryFunctions {
 // that complex numbers have are ElementaryFunctions\'. `f64` is the float
 // as a Float64, `fromF64` a Float64 rounded to one of the type, and `hex`
 // the float in base 16 as `x.hex` writes it.
-trait FloatingPoint: ElementaryFunctions + Printable {
+trait FloatingPoint: Numeric + ElementaryFunctions + Printable {
+  let .unaryMinus():Self
   let ::nan:Self
   let ::infinity:Self
   let ::pi:Self
@@ -288,19 +356,93 @@ trait FloatingPoint: ElementaryFunctions + Printable {
   let .hex:String
 }
 
-extend I8:Numeric { let .abs():I8 { if self < 0 { -self } else { self } } }
-extend I16:Numeric { let .abs():I16 { if self < 0 { -self } else { self } } }
-extend I32:Numeric { let .abs():I32 { if self < 0 { -self } else { self } } }
-extend I64:Numeric { let .abs():I64 { if self < 0 { 0 - self } else { self } } \
+extend I8:Numeric {
+  let .abs():I8 { if self < 0 { -self } else { self } }
+  let .plus(y:I8):I8 { self + y }
+  let .minus(y:I8):I8 { self - y }
+  let .times(y:I8):I8 { self * y }
+  let .div(y:I8):I8 { self / y }
+  let .unaryPlus():I8 { self }
 }
-extend U8:Numeric { let .abs():U8 { self } }
-extend U16:Numeric { let .abs():U16 { self } }
-extend U32:Numeric { let .abs():U32 { self } }
-extend U64:Numeric { let .abs():U64 { self } }
-extend F64:Numeric { let .abs():F64 { abs64(self) } }
-extend F32:Numeric { let .abs():F32 { abs32(self) } }
+extend I16:Numeric {
+  let .abs():I16 { if self < 0 { -self } else { self } }
+  let .plus(y:I16):I16 { self + y }
+  let .minus(y:I16):I16 { self - y }
+  let .times(y:I16):I16 { self * y }
+  let .div(y:I16):I16 { self / y }
+  let .unaryPlus():I16 { self }
+}
+extend I32:Numeric {
+  let .abs():I32 { if self < 0 { -self } else { self } }
+  let .plus(y:I32):I32 { self + y }
+  let .minus(y:I32):I32 { self - y }
+  let .times(y:I32):I32 { self * y }
+  let .div(y:I32):I32 { self / y }
+  let .unaryPlus():I32 { self }
+}
+extend I64:Numeric {
+  let .abs():I64 { if self < 0 { -self } else { self } }
+  let .plus(y:I64):I64 { self + y }
+  let .minus(y:I64):I64 { self - y }
+  let .times(y:I64):I64 { self * y }
+  let .div(y:I64):I64 { self / y }
+  let .unaryPlus():I64 { self }
+}
+extend U8:Numeric {
+  let .abs():U8 { self }
+  let .plus(y:U8):U8 { self + y }
+  let .minus(y:U8):U8 { self - y }
+  let .times(y:U8):U8 { self * y }
+  let .div(y:U8):U8 { self / y }
+  let .unaryPlus():U8 { self }
+}
+extend U16:Numeric {
+  let .abs():U16 { self }
+  let .plus(y:U16):U16 { self + y }
+  let .minus(y:U16):U16 { self - y }
+  let .times(y:U16):U16 { self * y }
+  let .div(y:U16):U16 { self / y }
+  let .unaryPlus():U16 { self }
+}
+extend U32:Numeric {
+  let .abs():U32 { self }
+  let .plus(y:U32):U32 { self + y }
+  let .minus(y:U32):U32 { self - y }
+  let .times(y:U32):U32 { self * y }
+  let .div(y:U32):U32 { self / y }
+  let .unaryPlus():U32 { self }
+}
+extend U64:Numeric {
+  let .abs():U64 { self }
+  let .plus(y:U64):U64 { self + y }
+  let .minus(y:U64):U64 { self - y }
+  let .times(y:U64):U64 { self * y }
+  let .div(y:U64):U64 { self / y }
+  let .unaryPlus():U64 { self }
+}
+extend F64:Numeric {
+  let .abs():F64 { abs64(self) }
+  let .plus(y:F64):F64 { self + y }
+  let .minus(y:F64):F64 { self - y }
+  let .times(y:F64):F64 { self * y }
+  let .div(y:F64):F64 { self / y }
+  let .unaryPlus():F64 { self }
+}
+extend F32:Numeric {
+  let .abs():F32 { abs32(self) }
+  let .plus(y:F32):F32 { self + y }
+  let .minus(y:F32):F32 { self - y }
+  let .times(y:F32):F32 { self * y }
+  let .div(y:F32):F32 { self / y }
+  let .unaryPlus():F32 { self }
+}
 
 extend I8:Integer {
+  let .rem(y:I8):I8 { self % y }
+  let .plusNocheck(y:I8):I8 { self &+ y }
+  let .minusNocheck(y:I8):I8 { self &- y }
+  let .timesNocheck(y:I8):I8 { self &* y }
+  let .divNocheck(y:I8):I8 { self &/ y }
   let ::max = 127
   let ::min = -128
   let .advanced(by:I64):I8 { I8(I64(self) + by) }
@@ -309,8 +451,13 @@ extend I8:Integer {
   let ::fromI64(x:I64):I8 { I8((x << 56) >> 56) }
   let .hex:String { .textRadix(16, sign: true, prefix: true) }
 }
-extend I8:SignedInteger {}
+extend I8:SignedInteger { let .unaryMinus():I8 { -self } }
 extend I16:Integer {
+  let .rem(y:I16):I16 { self % y }
+  let .plusNocheck(y:I16):I16 { self &+ y }
+  let .minusNocheck(y:I16):I16 { self &- y }
+  let .timesNocheck(y:I16):I16 { self &* y }
+  let .divNocheck(y:I16):I16 { self &/ y }
   let ::max = 32767
   let ::min = -32768
   let .advanced(by:I64):I16 { I16(I64(self) + by) }
@@ -319,8 +466,13 @@ extend I16:Integer {
   let ::fromI64(x:I64):I16 { I16((x << 48) >> 48) }
   let .hex:String { .textRadix(16, sign: true, prefix: true) }
 }
-extend I16:SignedInteger {}
+extend I16:SignedInteger { let .unaryMinus():I16 { -self } }
 extend I32:Integer {
+  let .rem(y:I32):I32 { self % y }
+  let .plusNocheck(y:I32):I32 { self &+ y }
+  let .minusNocheck(y:I32):I32 { self &- y }
+  let .timesNocheck(y:I32):I32 { self &* y }
+  let .divNocheck(y:I32):I32 { self &/ y }
   let ::max = 2147483647
   let ::min = -2147483648
   let .advanced(by:I64):I32 { I32(I64(self) + by) }
@@ -329,18 +481,28 @@ extend I32:Integer {
   let ::fromI64(x:I64):I32 { I32((x << 32) >> 32) }
   let .hex:String { .textRadix(16, sign: true, prefix: true) }
 }
-extend I32:SignedInteger {}
+extend I32:SignedInteger { let .unaryMinus():I32 { -self } }
 extend I64:Integer {
+  let .rem(y:I64):I64 { self % y }
+  let .plusNocheck(y:I64):I64 { self &+ y }
+  let .minusNocheck(y:I64):I64 { self &- y }
+  let .timesNocheck(y:I64):I64 { self &* y }
+  let .divNocheck(y:I64):I64 { self &/ y }
   let ::max = 9223372036854775807
   let ::min = 0 - 9223372036854775807 - 1
   let .advanced(by:I64):I64 { self + by }
-  let .distance(to:I64):I64 { to - self }
+  let .distance(to:I64):I64 { to &- self }
   let .i64:I64 { self }
   let ::fromI64(x:I64):I64 { x }
   let .hex:String { .textRadix(16, sign: true, prefix: true) }
 }
-extend I64:SignedInteger {}
+extend I64:SignedInteger { let .unaryMinus():I64 { -self } }
 extend U8:Integer {
+  let .rem(y:U8):U8 { self % y }
+  let .plusNocheck(y:U8):U8 { self &+ y }
+  let .minusNocheck(y:U8):U8 { self &- y }
+  let .timesNocheck(y:U8):U8 { self &* y }
+  let .divNocheck(y:U8):U8 { self &/ y }
   let ::max = 255
   let ::min = 0
   let .advanced(by:I64):U8 { U8(I64(self) + by) }
@@ -351,6 +513,11 @@ extend U8:Integer {
 }
 extend U8:UnsignedInteger {}
 extend U16:Integer {
+  let .rem(y:U16):U16 { self % y }
+  let .plusNocheck(y:U16):U16 { self &+ y }
+  let .minusNocheck(y:U16):U16 { self &- y }
+  let .timesNocheck(y:U16):U16 { self &* y }
+  let .divNocheck(y:U16):U16 { self &/ y }
   let ::max = 65535
   let ::min = 0
   let .advanced(by:I64):U16 { U16(I64(self) + by) }
@@ -361,6 +528,11 @@ extend U16:Integer {
 }
 extend U16:UnsignedInteger {}
 extend U32:Integer {
+  let .rem(y:U32):U32 { self % y }
+  let .plusNocheck(y:U32):U32 { self &+ y }
+  let .minusNocheck(y:U32):U32 { self &- y }
+  let .timesNocheck(y:U32):U32 { self &* y }
+  let .divNocheck(y:U32):U32 { self &/ y }
   let ::max = 4294967295
   let ::min = 0
   let .advanced(by:I64):U32 { U32(I64(self) + by) }
@@ -371,6 +543,11 @@ extend U32:Integer {
 }
 extend U32:UnsignedInteger {}
 extend U64:Integer {
+  let .rem(y:U64):U64 { self % y }
+  let .plusNocheck(y:U64):U64 { self &+ y }
+  let .minusNocheck(y:U64):U64 { self &- y }
+  let .timesNocheck(y:U64):U64 { self &* y }
+  let .divNocheck(y:U64):U64 { self &/ y }
   let ::max = 18446744073709551615
   let ::min = 0
   let .advanced(by:I64):U64 {
@@ -399,6 +576,7 @@ extend U64:Integer {
 extend U64:UnsignedInteger {}
 
 extend F64:FloatingPoint {
+  let .unaryMinus():F64 { -self }
   let ::nan = 0.0 / 0.0
   let ::infinity = 1.0 / 0.0
   let ::pi = 3.141592653589793
@@ -452,6 +630,7 @@ extend F64:ElementaryFunctions {
   let ::tanh(x:F64):F64 { mathTanh(x) }
 }
 extend F32:FloatingPoint {
+  let .unaryMinus():F32 { -self }
   let ::nan = 0.0 / 0.0
   let ::infinity = 1.0 / 0.0
   let ::pi = 3.141592653589793
@@ -2648,10 +2827,11 @@ let complexAtanh(z:Complex<F64>):Complex<F64> {
 // `a + bi` of any integer type, `I64` or `U8` and the others: a Gaussian
 // integer. `GaussianInt(real: a, imag: b)` makes one, as `b.i` makes `bi`,
 // so `1 + 2.i` is one too: an integer on either side of `+`, `-`, `*`, `/`
-// or `%` is taken as a Gaussian integer. The arithmetic works in Int64 and
-// wraps as the type\'s does. `z / w` is the Gaussian integer nearest the
-// quotient, a half going up, so `z % w`, which is `z - w * (z / w)`, is
-// smaller in norm than w; by 0 either traps.
+// or `%` is taken as a Gaussian integer. The arithmetic is the type\'s, so it
+// traps where a part does not fit, and `&+`, `&-` and `&*` wrap around as
+// the type\'s do. `z / w` is the Gaussian integer nearest the quotient, a
+// half going up, so `z % w`, which is `z - w * (z / w)`, is smaller in norm
+// than w; by 0 either traps.
 struct GaussianInt<I> {
   .real:I,
   .imag:I,
@@ -2673,32 +2853,27 @@ extend GaussianInt<I:Integer> {
   }
 
   // a^2 + b^2, and `a - bi`.
-  let .norm:I {
-    let a = .real.i64
-    let b = .imag.i64
-    I::fromI64(a * a + b * b)
-  }
+  let .norm:I { .real * .real + .imag * .imag }
   let ::conj(z:GaussianInt<I>):GaussianInt<I> {
-    ::fromI64(z.real.i64, 0 - z.imag.i64)
+    GaussianInt(real: z.real, imag: I::fromI64(0) - z.imag)
   }
 
   // `z + w`, `z - w`, `z * w`, `z / w`, `z % w`, `-z` and `+z`.
   let .plus(w:GaussianInt<I>):GaussianInt<I> {
-    ::fromI64(.real.i64 + w.real.i64, .imag.i64 + w.imag.i64)
+    GaussianInt(real: .real + w.real, imag: .imag + w.imag)
   }
   let .minus(w:GaussianInt<I>):GaussianInt<I> {
-    ::fromI64(.real.i64 - w.real.i64, .imag.i64 - w.imag.i64)
+    GaussianInt(real: .real - w.real, imag: .imag - w.imag)
   }
   let .times(w:GaussianInt<I>):GaussianInt<I> {
-    let a = .real.i64
-    let b = .imag.i64
-    let c = w.real.i64
-    let d = w.imag.i64
-    ::fromI64(a * c - b * d, a * d + b * c)
+    GaussianInt(
+      real: .real * w.real - .imag * w.imag,
+      imag: .real * w.imag + .imag * w.real,
+    )
   }
   let .div(w:GaussianInt<I>):GaussianInt<I> {
     let q = gaussianQuotient(.real.i64, .imag.i64, w.real.i64, w.imag.i64)
-    ::fromI64(q.0, q.1)
+    GaussianInt(real: fitted(q.0), imag: fitted(q.1))
   }
   let .rem(w:GaussianInt<I>):GaussianInt<I> {
     let a = .real.i64
@@ -2706,12 +2881,34 @@ extend GaussianInt<I:Integer> {
     let c = w.real.i64
     let d = w.imag.i64
     let q = gaussianQuotient(a, b, c, d)
-    ::fromI64(a - (c * q.0 - d * q.1), b - (c * q.1 + d * q.0))
+    GaussianInt(
+      real: fitted(a - (c * q.0 - d * q.1)),
+      imag: fitted(b - (c * q.1 + d * q.0)),
+    )
   }
   let .unaryMinus():GaussianInt<I> {
-    ::fromI64(0 - .real.i64, 0 - .imag.i64)
+    let zero = I::fromI64(0)
+    GaussianInt(real: zero - .real, imag: zero - .imag)
   }
   let .unaryPlus():GaussianInt<I> { self }
+
+  // `z &+ w`, `z &- w`, `z &* w` and `z &/ w`, which wrap around.
+  let .plusNocheck(w:GaussianInt<I>):GaussianInt<I> {
+    GaussianInt(real: .real &+ w.real, imag: .imag &+ w.imag)
+  }
+  let .minusNocheck(w:GaussianInt<I>):GaussianInt<I> {
+    GaussianInt(real: .real &- w.real, imag: .imag &- w.imag)
+  }
+  let .timesNocheck(w:GaussianInt<I>):GaussianInt<I> {
+    GaussianInt(
+      real: .real &* w.real &- .imag &* w.imag,
+      imag: .real &* w.imag &+ .imag &* w.real,
+    )
+  }
+  let .divNocheck(w:GaussianInt<I>):GaussianInt<I> {
+    let q = gaussianQuotient(.real.i64, .imag.i64, w.real.i64, w.imag.i64)
+    ::fromI64(q.0, q.1)
+  }
 
   // `(re.hex+im.hex.i)`: the parts in base 16, each with its sign, `+`
   // even for a zero.
@@ -2734,6 +2931,14 @@ extend GaussianInt<I:Integer>:Equatable {
   let .equals(w:GaussianInt<I>):Bool {
     .real.i64 == w.real.i64 && .imag.i64 == w.imag.i64
   }
+}
+
+// `x`, an Int64, as an integer of type `I`. If it does not fit, it traps
+// as the arithmetic that made it would have.
+let fitted<I:Integer>(x:I64):I {
+  let r = I::fromI64(x)
+  if r.i64 != x { return I::fromI64(I64::max + 1) }
+  r
 }
 
 // `0x2a` as `+0x2a`: a sign always.
@@ -3172,7 +3377,7 @@ extend I16:Hashable { let .hashValue:I64 { I64(self) } }
 extend I32:Hashable { let .hashValue:I64 { I64(self) } }
 extend U64:Hashable {
   let .hashValue:I64 {
-    I64(self >> 32) * 0x100000001b3 + I64(self & 0xffffffff)
+    I64(self >> 32) &* 0x100000001b3 &+ I64(self & 0xffffffff)
   }
 }
 extend Byte:Hashable { let .hashValue:I64 { I64(self) } }
@@ -3183,7 +3388,7 @@ extend Bytes:Hashable {
     var h = 0x65f94e7242111192
     var i = 0
     while i < self.count {
-      h = (h + I64(self[i])) * 0x100000001b3
+      h = (h &+ I64(self[i])) &* 0x100000001b3
       i = i + 1
     }
     h
@@ -3195,7 +3400,7 @@ extend Array<T:Hashable>:Hashable {
     var h = self.count
     var i = 0
     while i < self.count {
-      h = (h + self[i].hashValue) * 0x100000001b3
+      h = (h &+ self[i].hashValue) &* 0x100000001b3
       i = i + 1
     }
     h
@@ -3233,7 +3438,7 @@ let mapNew<K, V>():[K:V] {
 // Where in a table of n slots to start looking for `k`. The high bits of
 // the product depend on every bit of the hash.
 let mapSlot<K:Hashable>(k:K, n:I64):I64 {
-  let r = k.hashValue * 0x1e3779b97f4a7c15 / 4294967296 % n
+  let r = k.hashValue &* 0x1e3779b97f4a7c15 / 4294967296 % n
   if r < 0 { r + n } else { r }
 }
 
@@ -4934,7 +5139,7 @@ let composeAs(s:I64, ex:I64, m:I64, single:Bool):I64 {
   var e = if ex > 4096 { 4096 } else if ex < 0 - 4096 { 0 - 4096 } else { ex }
   if sig < 0 {
     neg = !neg
-    if sig == 0 - sig {
+    if sig == 0 &- sig {
       // -2^63 has no positive twin; halve it first.
       sig = sig / 2
       e = e + 1
@@ -5308,8 +5513,8 @@ extend Tuple2<
 >:Hashable {
   let .hashValue:I64 {
     var h = 2
-    h = (h + ._0.hashValue) * 0x100000001b3
-    h = (h + ._1.hashValue) * 0x100000001b3
+    h = (h &+ ._0.hashValue) &* 0x100000001b3
+    h = (h &+ ._1.hashValue) &* 0x100000001b3
     h
   }
 }
@@ -5359,9 +5564,9 @@ extend Tuple3<
 >:Hashable {
   let .hashValue:I64 {
     var h = 3
-    h = (h + ._0.hashValue) * 0x100000001b3
-    h = (h + ._1.hashValue) * 0x100000001b3
-    h = (h + ._2.hashValue) * 0x100000001b3
+    h = (h &+ ._0.hashValue) &* 0x100000001b3
+    h = (h &+ ._1.hashValue) &* 0x100000001b3
+    h = (h &+ ._2.hashValue) &* 0x100000001b3
     h
   }
 }
@@ -5419,10 +5624,10 @@ extend Tuple4<
 >:Hashable {
   let .hashValue:I64 {
     var h = 4
-    h = (h + ._0.hashValue) * 0x100000001b3
-    h = (h + ._1.hashValue) * 0x100000001b3
-    h = (h + ._2.hashValue) * 0x100000001b3
-    h = (h + ._3.hashValue) * 0x100000001b3
+    h = (h &+ ._0.hashValue) &* 0x100000001b3
+    h = (h &+ ._1.hashValue) &* 0x100000001b3
+    h = (h &+ ._2.hashValue) &* 0x100000001b3
+    h = (h &+ ._3.hashValue) &* 0x100000001b3
     h
   }
 }
@@ -5488,11 +5693,11 @@ extend Tuple5<
 >:Hashable {
   let .hashValue:I64 {
     var h = 5
-    h = (h + ._0.hashValue) * 0x100000001b3
-    h = (h + ._1.hashValue) * 0x100000001b3
-    h = (h + ._2.hashValue) * 0x100000001b3
-    h = (h + ._3.hashValue) * 0x100000001b3
-    h = (h + ._4.hashValue) * 0x100000001b3
+    h = (h &+ ._0.hashValue) &* 0x100000001b3
+    h = (h &+ ._1.hashValue) &* 0x100000001b3
+    h = (h &+ ._2.hashValue) &* 0x100000001b3
+    h = (h &+ ._3.hashValue) &* 0x100000001b3
+    h = (h &+ ._4.hashValue) &* 0x100000001b3
     h
   }
 }
@@ -5566,12 +5771,12 @@ extend Tuple6<
 >:Hashable {
   let .hashValue:I64 {
     var h = 6
-    h = (h + ._0.hashValue) * 0x100000001b3
-    h = (h + ._1.hashValue) * 0x100000001b3
-    h = (h + ._2.hashValue) * 0x100000001b3
-    h = (h + ._3.hashValue) * 0x100000001b3
-    h = (h + ._4.hashValue) * 0x100000001b3
-    h = (h + ._5.hashValue) * 0x100000001b3
+    h = (h &+ ._0.hashValue) &* 0x100000001b3
+    h = (h &+ ._1.hashValue) &* 0x100000001b3
+    h = (h &+ ._2.hashValue) &* 0x100000001b3
+    h = (h &+ ._3.hashValue) &* 0x100000001b3
+    h = (h &+ ._4.hashValue) &* 0x100000001b3
+    h = (h &+ ._5.hashValue) &* 0x100000001b3
     h
   }
 }
@@ -5653,13 +5858,13 @@ extend Tuple7<
 >:Hashable {
   let .hashValue:I64 {
     var h = 7
-    h = (h + ._0.hashValue) * 0x100000001b3
-    h = (h + ._1.hashValue) * 0x100000001b3
-    h = (h + ._2.hashValue) * 0x100000001b3
-    h = (h + ._3.hashValue) * 0x100000001b3
-    h = (h + ._4.hashValue) * 0x100000001b3
-    h = (h + ._5.hashValue) * 0x100000001b3
-    h = (h + ._6.hashValue) * 0x100000001b3
+    h = (h &+ ._0.hashValue) &* 0x100000001b3
+    h = (h &+ ._1.hashValue) &* 0x100000001b3
+    h = (h &+ ._2.hashValue) &* 0x100000001b3
+    h = (h &+ ._3.hashValue) &* 0x100000001b3
+    h = (h &+ ._4.hashValue) &* 0x100000001b3
+    h = (h &+ ._5.hashValue) &* 0x100000001b3
+    h = (h &+ ._6.hashValue) &* 0x100000001b3
     h
   }
 }
@@ -5749,14 +5954,14 @@ extend Tuple8<
 >:Hashable {
   let .hashValue:I64 {
     var h = 8
-    h = (h + ._0.hashValue) * 0x100000001b3
-    h = (h + ._1.hashValue) * 0x100000001b3
-    h = (h + ._2.hashValue) * 0x100000001b3
-    h = (h + ._3.hashValue) * 0x100000001b3
-    h = (h + ._4.hashValue) * 0x100000001b3
-    h = (h + ._5.hashValue) * 0x100000001b3
-    h = (h + ._6.hashValue) * 0x100000001b3
-    h = (h + ._7.hashValue) * 0x100000001b3
+    h = (h &+ ._0.hashValue) &* 0x100000001b3
+    h = (h &+ ._1.hashValue) &* 0x100000001b3
+    h = (h &+ ._2.hashValue) &* 0x100000001b3
+    h = (h &+ ._3.hashValue) &* 0x100000001b3
+    h = (h &+ ._4.hashValue) &* 0x100000001b3
+    h = (h &+ ._5.hashValue) &* 0x100000001b3
+    h = (h &+ ._6.hashValue) &* 0x100000001b3
+    h = (h &+ ._7.hashValue) &* 0x100000001b3
     h
   }
 }

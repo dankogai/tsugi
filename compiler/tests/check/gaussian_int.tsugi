@@ -27,8 +27,10 @@ let main() {
   v *= 2
   v -= 1.i
   say(v)
-  // Of any integer type, wrapping as the type does.
-  say(I8(100).i * I8(2))
+  // Of any integer type, trapping where a part does not fit, and with `&`
+  // wrapping around as the type does.
+  say(I8(100).i &* I8(2))
+  say((I8(100) + I8(3).i).timesNocheck(I8(2).i))
   let u = GaussianInt(real: U8(250), imag: U8(0))
   say(u + U8(10).i)
   say((u + U8(10).i).hex)

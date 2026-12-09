@@ -55,6 +55,16 @@ const NO_STRING = (quote: string) =>
 const NO_UNICODE = "there is no `\\u` in a `Bytes` literal: write the " +
   "bytes, as in `\\xe6\\xac\\xa1`";
 const OPS = [
+  "&+=",
+  "&-=",
+  "&*=",
+  "&/=",
+  "&<<",
+  "&>>",
+  "&+",
+  "&-",
+  "&*",
+  "&/",
   "++=",
   "&=",
   "|=",

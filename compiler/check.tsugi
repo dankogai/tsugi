@@ -257,7 +257,7 @@ let standardOf(t:ast.Type):Bytes {
 }
 
 // Operators on the bits of an Int64.
-let bitwise = ['&', '|', '~', '<<', '>>']
+let bitwise = ['&', '|', '~', '<<', '>>', '&<<', '&>>']
 let rangeName = 'core.Range'
 let stringName = 'core.String'
 let refName = 'core.Ref'
@@ -272,8 +272,23 @@ let oneSided = [
 let setOps = ['|': 'union', '&': 'intersection', '~': 'difference']
 // On anything but a number `a + b` is `a.plus(b)`, and so on, and `-a` is
 // `a.unaryMinus()`: the arithmetic of a type of core's or the program's.
-let arithOps = ['+': 'plus', '-': 'minus', '*': 'times', '/': 'div', '%': 'rem']
+// `a &+ b`, which on integers wraps around where `a + b` traps, is
+// `a.plusNocheck(b)`.
+let arithOps = [
+  '+': 'plus', '-': 'minus', '*': 'times', '/': 'div', '%': 'rem',
+  '&+': 'plusNocheck', '&-': 'minusNocheck', '&*': 'timesNocheck',
+  '&/': 'divNocheck',
+]
 let unaryOps = ['-': 'unaryMinus', '+': 'unaryPlus']
+
+// `t`, the type of the arithmetic `e`, if its operator is defined for it:
+// `%` and the ones that wrap around are not for floats.
+let integral(e:ast.Expr, op:Bytes, t:ast.Type):ast.Type {
+  if (op == '%' || op.startsWith('&')) && isFloat(t) {
+    ast.fail(e.pos, '`' ++ op ++ '` is not defined for ' ++ ast.showType(t))
+  }
+  t
+}
 
 // `x.count`, how many items a Bytes or an Array holds, is read like a field:
 // it is kept, not worked out.
@@ -360,12 +375,12 @@ let patternKey(text:Bytes, t:ast.Type):I64 {
   let minus = text.count > 0 && text[0].u8 == 45
   var n = 0
   for i in (if minus { 1 } else { 0 }) ..< text.count {
-    n = n * 10 + I64(text[i].u8) - 48
+    n = n &* 10 &+ I64(text[i].u8) &- 48
   }
-  if minus { n = 0 - n }
+  if minus { n = 0 &- n }
   match t {
     .sizedTy(bits, signed) => {
-      if bits == 64 && !signed { n = n + (0 - intMost - 1) }
+      if bits == 64 && !signed { n = n &+ (0 - intMost - 1) }
     }
     _ => {}
   }
@@ -1560,8 +1575,13 @@ let declareDefaults(
     for p in t.params { given.push(.paramTy(name: p)) }
     let none:[Bytes] = []
     let nothing:[[ast.Type]] = []
-    var bounds:[[Bytes]] = [[full]]
-    var boundArgs:[[[ast.Type]]] = [[given]]
+    // `Self` has the traits this one refines too.
+    let supers = refined(info, full)
+    let unasked:[ast.Type] = []
+    var mine = [given]
+    for _ in supers { mine.push(unasked) }
+    var bounds:[[Bytes]] = [[full] ++ supers]
+    var boundArgs:[[[ast.Type]]] = [mine]
     for p in t.params {
       bounds.push(none)
       boundArgs.push(nothing)
@@ -1911,6 +1931,16 @@ let dotted(e:ast.Expr):Bool {
     .fieldExpr(dot: dot) => dot,
     _ => false,
   }
+}
+
+// `hint` if it is a float or a sized integer, which a number written out
+// may be.
+let numberHint(hint:ast.Type?):ast.Type? {
+  if let want = hint {
+    let known = ast.prune(want)
+    if isFloat(known) || ast.kind(known) == 'sized' { return hint }
+  }
+  nil
 }
 
 let literal(e:ast.Expr):Bool {
@@ -5210,8 +5240,14 @@ extend Checker {
       // On a struct, a union or a type parameter, `a + b` is `a.plus(b)`.
       // A number on the other side of a type that has `fromReal` is made
       // one of it first: `1.0 + z` is `Complex::fromReal(1.0).plus(z)`.
+      // If neither side says its type, as in `.re * .re`, the left one is
+      // worked out first, as it would be for numbers.
       var lt:ast.Type? = nil
-      if !literal(l) { lt = .some(ast.prune(.expr(var l, nil, false))) }
+      if !literal(l) {
+        lt = .some(ast.prune(.expr(var l, nil, false)))
+      } else if literal(r) && !numeral(l) {
+        lt = .some(ast.prune(.expr(var l, numberHint(hint), false)))
+      }
       let leftOwned = if let t = lt { owned(t) } else { false }
       var rt:ast.Type? = nil
       if !literal(r) && !leftOwned {
@@ -5261,16 +5297,12 @@ extend Checker {
     // mixed, and never converted behind the programmer's back.
     // A float literal takes its type from what is wanted, and failing
     // that from the other operand.
-    var wanted:ast.Type? = nil
-    if let want = hint {
-      let known = ast.prune(want)
-      if isFloat(known) || ast.kind(known) == 'sized' { wanted = hint }
-    }
+    let wanted = numberHint(hint)
     if !present(wanted) && literal(l) && !literal(r) {
       let right = ast.prune(.infer(var r))
       if isFloat(right) || ast.kind(right) == 'sized' {
         .expect(var l, right, what)
-        return right
+        return integral(e, op, right)
       }
       let first = ast.prune(.infer(var l))
       if !unify(right, first) {
@@ -5304,10 +5336,7 @@ extend Checker {
       }
       .expect(var r, left, what)
     }
-    if op == '%' && isFloat(left) {
-      ast.fail(e.pos, '`%` is not defined for ' ++ ast.showType(left))
-    }
-    left
+    integral(e, op, left)
   }
 
   // `quiet`: nothing wants the value.

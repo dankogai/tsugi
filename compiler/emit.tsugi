@@ -155,8 +155,94 @@ let wrapped(t:ast.Type, code:Bytes):Bytes {
 // The Int64 with the bits of a decimal integer that fits a UInt64.
 let wrapping(text:Bytes):I64 {
   var n = 0
-  for d in text { n = n * 10 + I64(d) - 48 }
+  for d in text { n = n &* 10 &+ I64(d) &- 48 }
   n
+}
+
+// `code`, the exact result of arithmetic on integers of type `t` smaller
+// than 64 bits, which traps if it does not fit `t`.
+let fitted(t:ast.Type, code:Bytes):Bytes {
+  let range = intRange(t)
+  if range.0 == 0 {
+    return '(call $%rt.fitu ' ++ code ++ ' (i64.const ' ++
+      range.1.text().bytes ++ '))'
+  }
+  '(call $%rt.fit ' ++ code ++ ' (i64.const ' ++ range.0.text().bytes ++
+    ') (i64.const ' ++ range.1.text().bytes ++ '))'
+}
+
+// `l op r` on two integers of type `t`. `+`, `-` and `*` trap where the
+// result does not fit, as `/` and `%` do on the least signed value by -1,
+// and their forms with `&` wrap around. A UInt64 has its own division,
+// ordering and shifts; the smaller types are numbers an Int64 holds.
+// `<<` and `>>` are Swift's smart shifts, and `&<<` and `&>>` shift by the
+// count modulo the number of bits.
+let intBinary(op:Bytes, t:ast.Type, l:Bytes, r:Bytes):Bytes {
+  var bits = 64
+  var signed = true
+  match t {
+    .sizedTy(size, sign) => {
+      bits = size
+      signed = sign
+    }
+    _ => {}
+  }
+  let word = bits == 64
+  let of = { (code:Bytes):Bytes in '(' ++ code ++ ' ' ++ l ++ ' ' ++ r ++ ')' }
+  let call = { (name:Bytes, more:Bytes):Bytes in
+    '(call $%rt.' ++ name ++ ' ' ++ l ++ ' ' ++ r ++ more ++ ')'
+  }
+  let width = ' (i64.const ' ++ bits.text().bytes ++ ')'
+  if op == '+' || op == '-' || op == '*' {
+    if !word { return fitted(t, of(ast.sure(intOps[op]))) }
+    let name = if op == '+' { 'add' } else if op == '-' { 'sub' } else {
+      'mul'
+    }
+    return call(if signed { name } else { name ++ 'u' }, '')
+  }
+  if op == '&+' || op == '&-' || op == '&*' {
+    return wrapped(t, of(ast.sure(intOps[op.slice(1, 2)])))
+  }
+  if op == '/' {
+    if !word && signed { return fitted(t, of('i64.div_s')) }
+    return of(if signed { 'i64.div_s' } else { 'i64.div_u' })
+  }
+  if op == '&/' {
+    if word && signed { return call('divw', '') }
+    return wrapped(t, of(if signed { 'i64.div_s' } else { 'i64.div_u' }))
+  }
+  if op == '%' {
+    if !signed { return of(if word { 'i64.rem_u' } else { 'i64.rem_s' }) }
+    return call('rem', ' (i64.const ' ++ intRange(t).0.text().bytes ++ ')')
+  }
+  if op == '<<' {
+    return wrapped(t, call(if signed { 'shl' } else { 'shlu' }, width))
+  }
+  if op == '>>' {
+    if !signed { return call('shru', width) }
+    return wrapped(t, call('shr', width))
+  }
+  if op == '&<<' || op == '&>>' {
+    let by = if word {
+      r
+    } else {
+      '(i64.and ' ++ r ++ ' (i64.const ' ++ (bits - 1).text().bytes ++ '))'
+    }
+    let code = if op == '&<<' {
+      'i64.shl'
+    } else if signed || !word {
+      'i64.shr_s'
+    } else {
+      'i64.shr_u'
+    }
+    let done = '(' ++ code ++ ' ' ++ l ++ ' ' ++ by ++ ')'
+    return if op == '&<<' { wrapped(t, done) } else { done }
+  }
+  var code = ast.sure(intOps[op])
+  if word && !signed && code.endsWith('_s') {
+    code = code.slice(0, code.count - 2) ++ '_u'
+  }
+  of(code)
 }
 
 // The name of a concrete type, usable inside a WAT identifier.
@@ -1366,10 +1452,9 @@ extend Code {
           return '(f64.neg ' ++ .expr(inner) ++ ')'
         }
         if op == '-' {
-          return wrapped(
-            ty,
-            '(i64.sub (i64.const 0) ' ++ .expr(inner) ++ ')',
-          )
+          let code = .expr(inner)
+          if ast.kind(ty) == 'int' { return '(call $%rt.neg ' ++ code ++ ')' }
+          return fitted(ty, '(i64.sub (i64.const 0) ' ++ code ++ ')')
         }
         if op == '~' {
           return wrapped(
@@ -1748,31 +1833,10 @@ extend Code {
       return '(f32' ++ code.slice(3, code.count) ++ ' ' ++ l ++ ' ' ++ r ++
         ')'
     }
-    match lt {
-      .sizedTy(bits, _) => {
-        // A UInt64 has its own division, ordering and shift to the
-        // right; the smaller ones are numbers an Int64 holds. A shift is
-        // by the amount modulo the number of bits.
-        var code = ast.sure(intOps[op])
-        if bits == 64 && code.endsWith('_s') {
-          code = code.slice(0, code.count - 2) ++ '_u'
-        }
-        let by = if (op == '<<' || op == '>>') && bits < 64 {
-          '(i64.and ' ++ r ++ ' (i64.const ' ++ (bits - 1).text().bytes ++ '))'
-        } else {
-          r
-        }
-        let done = '(' ++ code ++ ' ' ++ l ++ ' ' ++ by ++ ')'
-        return if ast.has(['+', '-', '*', '/', '<<'], op) {
-          wrapped(lt, done)
-        } else {
-          done
-        }
-      }
-      _ => {}
+    if k == 'float' {
+      return '(' ++ ast.sure(floatOps[op]) ++ ' ' ++ l ++ ' ' ++ r ++ ')'
     }
-    let ops = if k == 'float' { floatOps } else { intOps }
-    '(' ++ ast.sure(ops[op]) ++ ' ' ++ l ++ ' ' ++ r ++ ')'
+    intBinary(op, lt, l, r)
   }
 
   var .matching(ty:ast.Type, scrut:ast.Expr, arms:[ast.Arm]):Bytes {

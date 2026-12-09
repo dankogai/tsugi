@@ -995,8 +995,10 @@ num\', \'trait\',
 // not here: `>>` also ends two lists of type arguments, so the parser makes
 // a shift of two tokens that touch.
 let ops = [
-  \'++=\', \'&=\', \'|=\', \'~=\', \'+=\', \'-=\', \'*=\', \'/=\', \'%=\', \'??\
-\', \'..<\', \'...\',
+  \'&+=\', \'&-=\', \'&*=\', \'&/=\', \'&<<\', \'&>>\', \'&+\', \'&-\', \'&*\',\
+ \'&/\', \'++=\',
+  \'&=\', \'|=\', \'~=\', \'+=\', \'-=\', \'*=\', \'/=\', \'%=\', \'??\', \'..<\
+\', \'...\',
   \'=>\', \'::\', \'===\', \'!==\', \'==\', \'!=\', \'<=\', \'>=\', \'&&\', \'+\
 +\', \'||\', \'(\',
   \')\', \'{\', \'}\', \'.\', \'[\', \']\', \',\', \':\', \'?\', \';\', \'=\', \
@@ -1699,9 +1701,9 @@ let levels = [
   [\'&&\'],
   [\'==\', \'!=\', \'===\', \'!==\', \'<\', \'<=\', \'>\', \'>=\'],
   [\'..<\', \'...\'],
-  [\'+\', \'-\', \'++\', \'|\', \'~\'],
-  [\'*\', \'/\', \'%\', \'&\'],
-  [\'<<\', \'>>\'],
+  [\'+\', \'-\', \'++\', \'|\', \'~\', \'&+\', \'&-\'],
+  [\'*\', \'/\', \'%\', \'&\', \'&*\', \'&/\'],
+  [\'<<\', \'>>\', \'&<<\', \'&>>\'],
 ]
 let comparison = 3
 let rangeLevel = 4
@@ -1730,7 +1732,8 @@ let ranged(e:ast.Expr):(ast.Expr, ast.Expr?, Bool) {
 }
 let compound = [
   \'+=\', \'-=\', \'*=\', \'/=\', \'%=\', \'++=\', \'&=\', \'|=\', \'~=\', \'<<\
-=\', \'>>=\',
+=\', \'>>=\', \'&+=\',
+  \'&-=\', \'&*=\', \'&/=\',
 ]
 
 // Expressions that end in `}` and can stand as a statement without `;`.
@@ -4613,7 +4616,7 @@ let standardOf(t:ast.Type):Bytes {
 }
 
 // Operators on the bits of an Int64.
-let bitwise = [\'&\', \'|\', \'~\', \'<<\', \'>>\']
+let bitwise = [\'&\', \'|\', \'~\', \'<<\', \'>>\', \'&<<\', \'&>>\']
 let rangeName = \'core.Range\'
 let stringName = \'core.String\'
 let refName = \'core.Ref\'
@@ -4628,9 +4631,25 @@ let oneSided = [
 let setOps = [\'|\': \'union\', \'&\': \'intersection\', \'~\': \'difference\']
 // On anything but a number `a + b` is `a.plus(b)`, and so on, and `-a` is
 // `a.unaryMinus()`: the arithmetic of a type of core\'s or the program\'s.
-let arithOps = [\'+\': \'plus\', \'-\': \'minus\', \'*\': \'times\', \'/\': \'d\
-iv\', \'%\': \'rem\']
+// `a &+ b`, which on integers wraps around where `a + b` traps, is
+// `a.plusNocheck(b)`.
+let arithOps = [
+  \'+\': \'plus\', \'-\': \'minus\', \'*\': \'times\', \'/\': \'div\', \'%\': \
+\'rem\',
+  \'&+\': \'plusNocheck\', \'&-\': \'minusNocheck\', \'&*\': \'timesNocheck\',
+  \'&/\': \'divNocheck\',
+]
 let unaryOps = [\'-\': \'unaryMinus\', \'+\': \'unaryPlus\']
+
+// `t`, the type of the arithmetic `e`, if its operator is defined for it:
+// `%` and the ones that wrap around are not for floats.
+let integral(e:ast.Expr, op:Bytes, t:ast.Type):ast.Type {
+  if (op == \'%\' || op.startsWith(\'&\')) && isFloat(t) {
+    ast.fail(e.pos, \'`\' ++ op ++ \'` is not defined for \' ++ ast.showType(t)\
+)
+  }
+  t
+}
 
 // `x.count`, how many items a Bytes or an Array holds, is read like a field:
 // it is kept, not worked out.
@@ -4718,12 +4737,12 @@ let patternKey(text:Bytes, t:ast.Type):I64 {
   let minus = text.count > 0 && text[0].u8 == 45
   var n = 0
   for i in (if minus { 1 } else { 0 }) ..< text.count {
-    n = n * 10 + I64(text[i].u8) - 48
+    n = n &* 10 &+ I64(text[i].u8) &- 48
   }
-  if minus { n = 0 - n }
+  if minus { n = 0 &- n }
   match t {
     .sizedTy(bits, signed) => {
-      if bits == 64 && !signed { n = n + (0 - intMost - 1) }
+      if bits == 64 && !signed { n = n &+ (0 - intMost - 1) }
     }
     _ => {}
   }
@@ -5930,8 +5949,13 @@ let declareDefaults(
     for p in t.params { given.push(.paramTy(name: p)) }
     let none:[Bytes] = []
     let nothing:[[ast.Type]] = []
-    var bounds:[[Bytes]] = [[full]]
-    var boundArgs:[[[ast.Type]]] = [[given]]
+    // `Self` has the traits this one refines too.
+    let supers = refined(info, full)
+    let unasked:[ast.Type] = []
+    var mine = [given]
+    for _ in supers { mine.push(unasked) }
+    var bounds:[[Bytes]] = [[full] ++ supers]
+    var boundArgs:[[[ast.Type]]] = [mine]
     for p in t.params {
       bounds.push(none)
       boundArgs.push(nothing)
@@ -6290,6 +6314,16 @@ let dotted(e:ast.Expr):Bool {
     .fieldExpr(dot: dot) => dot,
     _ => false,
   }
+}
+
+// `hint` if it is a float or a sized integer, which a number written out
+// may be.
+let numberHint(hint:ast.Type?):ast.Type? {
+  if let want = hint {
+    let known = ast.prune(want)
+    if isFloat(known) || ast.kind(known) == \'sized\' { return hint }
+  }
+  nil
 }
 
 let literal(e:ast.Expr):Bool {
@@ -9609,8 +9643,14 @@ e) {
       // On a struct, a union or a type parameter, `a + b` is `a.plus(b)`.
       // A number on the other side of a type that has `fromReal` is made
       // one of it first: `1.0 + z` is `Complex::fromReal(1.0).plus(z)`.
+      // If neither side says its type, as in `.re * .re`, the left one is
+      // worked out first, as it would be for numbers.
       var lt:ast.Type? = nil
-      if !literal(l) { lt = .some(ast.prune(.expr(var l, nil, false))) }
+      if !literal(l) {
+        lt = .some(ast.prune(.expr(var l, nil, false)))
+      } else if literal(r) && !numeral(l) {
+        lt = .some(ast.prune(.expr(var l, numberHint(hint), false)))
+      }
       let leftOwned = if let t = lt { owned(t) } else { false }
       var rt:ast.Type? = nil
       if !literal(r) && !leftOwned {
@@ -9660,16 +9700,12 @@ e) {
     // mixed, and never converted behind the programmer\'s back.
     // A float literal takes its type from what is wanted, and failing
     // that from the other operand.
-    var wanted:ast.Type? = nil
-    if let want = hint {
-      let known = ast.prune(want)
-      if isFloat(known) || ast.kind(known) == \'sized\' { wanted = hint }
-    }
+    let wanted = numberHint(hint)
     if !present(wanted) && literal(l) && !literal(r) {
       let right = ast.prune(.infer(var r))
       if isFloat(right) || ast.kind(right) == \'sized\' {
         .expect(var l, right, what)
-        return right
+        return integral(e, op, right)
       }
       let first = ast.prune(.infer(var l))
       if !unify(right, first) {
@@ -9703,10 +9739,7 @@ e) {
       }
       .expect(var r, left, what)
     }
-    if op == \'%\' && isFloat(left) {
-      ast.fail(e.pos, \'`%` is not defined for \' ++ ast.showType(left))
-    }
-    left
+    integral(e, op, left)
   }
 
   // `quiet`: nothing wants the value.
@@ -11074,10 +11107,10 @@ let literal(text:Bytes):I64 {
     if d.u8 == 45 {
       minus = true
     } else {
-      n = n * 10 + I64(d) - 48
+      n = n &* 10 &+ I64(d) &- 48
     }
   }
-  if minus { 0 - n } else { n }
+  if minus { 0 &- n } else { n }
 }
 
 // `n`, worked out at full width, as a value of the integer type `t`.
@@ -11136,7 +11169,7 @@ let fromU64(x:U64):I64 {
 // A shift to the right that brings in zeros.
 let shiftRight(a:I64, by:I64):I64 {
   let k = by & 63
-  if k == 0 { a } else { (a >> k) & ((1 << (64 - k)) - 1) }
+  if k == 0 { a } else { (a >> k) & ((1 << (64 - k)) &- 1) }
 }
 
 // The Float32 of 32 bits, worked out exactly as a Float64.
@@ -11303,7 +11336,7 @@ let hashOf(v:Value, t:ast.Type):I64? {
     .bytesTy => {
       let b = bytesOf(v)
       var h = 0x65f94e7242111192
-      for c in b { h = (h + I64(c)) * 0x100000001b3 }
+      for c in b { h = (h &+ I64(c)) &* 0x100000001b3 }
       .some(h)
     }
     _ => nil,
@@ -11313,7 +11346,7 @@ let hashOf(v:Value, t:ast.Type):I64? {
 // Where in a table of `n` slots to start looking for a key of hash `h`:
 // core\'s `mapSlot`.
 let slotOf(h:I64, n:I64):I64 {
-  let r = h * 0x1e3779b97f4a7c15 / 4294967296 % n
+  let r = h &* 0x1e3779b97f4a7c15 / 4294967296 % n
   if r < 0 { r + n } else { r }
 }
 
@@ -12298,7 +12331,9 @@ extend Machine {
       .float32(x) => .float32(-x),
       .int(n) => {
         let t = .typeOf(e, f)
-        intValue(wrapTo(t, if op == \'-\' { 0 - n } else { n ~ -1 }))
+        if op != \'-\' { return intValue(wrapTo(t, n ~ -1)) }
+        if n != 0 && n == intRange(t).0 { raise(\'integer overflow\') }
+        intValue(0 - n)
       }
       _ => bad(\'a number\'),
     }
@@ -13061,7 +13096,10 @@ let logical(op:Bytes):Bool {
 
 // Arithmetic and comparison of two integers of type `t`. The operator is
 // told by its first byte, and its second if it has one, which is quicker
-// than comparing it whole with each in turn.
+// than comparing it whole with each in turn. `+`, `-` and `*` raise where
+// the result does not fit, as `/` and `%` do on the least signed value by
+// -1, and their forms with `&` wrap around. `<<` and `>>` are Swift\'s smart
+// shifts, and `&<<` and `&>>` shift by the count modulo the number of bits.
 let intBinary(op:Bytes, t:ast.Type, a:I64, b:I64):Value {
   var bits = 64
   var signed = true
@@ -13078,15 +13116,25 @@ let intBinary(op:Bytes, t:ast.Type, a:I64, b:I64):Value {
   }
   let wordy = bits == 64 && !signed
   let second = if op.count > 1 { op[1].u8 } else { 0 }
-  // A shift is by the amount modulo the number of bits.
-  let by = if bits < 64 { b & (bits - 1) } else { b & 63 }
   match op[0].u8 {
     // + - *
-    43 => intValue(wrapTo(t, a + b)),
-    45 => intValue(wrapTo(t, a - b)),
-    42 => intValue(wrapTo(t, a * b)),
-    // & | ~
-    38 => intValue(a & b),
+    43 => intValue(checked(43, t, a, b)),
+    45 => intValue(checked(45, t, a, b)),
+    42 => intValue(checked(42, t, a, b)),
+    // & &+ &- &* &/ &<< &>>
+    38 => {
+      if second == 0 { return intValue(a & b) }
+      if second == 43 { return intValue(wrapTo(t, a &+ b)) }
+      if second == 45 { return intValue(wrapTo(t, a &- b)) }
+      if second == 42 { return intValue(wrapTo(t, a &* b)) }
+      if second == 47 {
+        if signed && b == -1 && a == intRange(t).0 { return intValue(a) }
+        return intDivide(true, t, a, b)
+      }
+      let by = if bits < 64 { b & (bits - 1) } else { b & 63 }
+      if second == 60 { return intValue(wrapTo(t, a << by)) }
+      intValue(if wordy { shiftRight(a, by) } else { a >> by })
+    }
     124 => intValue(a | b),
     126 => intValue(a ~ b),
     // == and !=
@@ -13094,7 +13142,11 @@ let intBinary(op:Bytes, t:ast.Type, a:I64, b:I64):Value {
     33 => boolValue(a != b),
     // < <= <<
     60 => {
-      if second == 60 { return intValue(wrapTo(t, a << by)) }
+      if second == 60 {
+        if signed && b < 0 { return intValue(rightOf(a, 0 &- b)) }
+        if !below(b, bits) { return intValue(0) }
+        return intValue(wrapTo(t, a << b))
+      }
       let less = if wordy { below(a, b) } else { a < b }
       if second == 61 { return boolValue(less || a == b) }
       boolValue(less)
@@ -13102,7 +13154,14 @@ let intBinary(op:Bytes, t:ast.Type, a:I64, b:I64):Value {
     // > >= >>
     62 => {
       if second == 62 {
-        return intValue(if wordy { shiftRight(a, by) } else { a >> by })
+        if signed && b < 0 {
+          let by = 0 &- b
+          if !below(by, bits) { return intValue(0) }
+          return intValue(wrapTo(t, a << by))
+        }
+        if signed { return intValue(rightOf(a, b)) }
+        if !below(b, bits) { return intValue(0) }
+        return intValue(if wordy { shiftRight(a, b) } else { a >> b })
       }
       let more = if wordy { below(b, a) } else { a > b }
       if second == 61 { return boolValue(more || a == b) }
@@ -13110,21 +13169,66 @@ let intBinary(op:Bytes, t:ast.Type, a:I64, b:I64):Value {
     }
     // / %
     _ => {
-      if b == 0 { raise(\'division by zero\') }
-      let dividing = op[0].u8 == 47
-      if wordy {
-        let q = toU64(a)
-        let d = toU64(b)
-        return intValue(fromU64(if dividing { q / d } else { q % d }))
-      }
-      if dividing {
-        if a == intLeast && b == -1 { raise(\'integer overflow\') }
-        return intValue(wrapTo(t, a / b))
-      }
-      if a == intLeast && b == -1 { return intValue(0) }
-      intValue(a % b)
+      if signed && b == -1 && a == intRange(t).0 { raise(\'integer overflow\') \
+}
+      intDivide(op[0].u8 == 47, t, a, b)
     }
   }
+}
+
+// The quotient or the remainder of two integers of type `t`, which fits.
+let intDivide(dividing:Bool, t:ast.Type, a:I64, b:I64):Value {
+  if b == 0 { raise(\'division by zero\') }
+  if unsigned64(t) {
+    let q = toU64(a)
+    let d = toU64(b)
+    return intValue(fromU64(if dividing { q / d } else { q % d }))
+  }
+  intValue(if dividing { a / b } else { a % b })
+}
+
+// The sum (43), difference (45) or product (42) of two integers of type
+// `t`, or if it does not fit, the error.
+let checked(op:I64, t:ast.Type, a:I64, b:I64):I64 {
+  let r = if op == 43 { a &+ b } else if op == 45 { a &- b } else { a &* b }
+  var over = false
+  match t {
+    .sizedTy(bits, signed) => {
+      if bits < 64 {
+        let range = intRange(t)
+        over = if signed {
+          r < range.0 || r > range.1
+        } else {
+          below(range.1, r)
+        }
+      } else if signed {
+        over = signedOver(op, a, b, r)
+      } else if op == 43 {
+        over = below(r, a)
+      } else if op == 45 {
+        over = below(a, b)
+      } else if a != 0 {
+        over = toU64(r) / toU64(a) != toU64(b)
+      }
+    }
+    _ => { over = signedOver(op, a, b, r) }
+  }
+  if over { raise(\'integer overflow\') }
+  r
+}
+
+// Whether `r`, the Int64 `a op b` wrapped around, is not the exact result.
+let signedOver(op:I64, a:I64, b:I64, r:I64):Bool {
+  if op == 43 { return ((a ~ r) & (b ~ r)) < 0 }
+  if op == 45 { return ((a ~ b) & (a ~ r)) < 0 }
+  if a == -1 { return b == intLeast }
+  a != 0 && r / a != b
+}
+
+// An arithmetic shift to the right by a count taken as unsigned, one past
+// 63 being 63.
+let rightOf(a:I64, by:I64):I64 {
+  if below(by, 64) { a >> by } else { a >> 63 }
 }
 
 let floatBinary(op:Bytes, a:F64, b:F64):Value {

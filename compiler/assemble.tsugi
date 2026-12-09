@@ -186,11 +186,11 @@ let integer(s:Bytes):I64 {
     if s[i].u8 != 95 {
       let d = digit(I64(s[i]))
       if d >= base { fail('`' ++ s ++ '` is not a number') }
-      n = n * base + d
+      n = n &* base &+ d
     }
     i += 1
   }
-  if negative { 0 - n } else { n }
+  if negative { 0 &- n } else { n }
 }
 
 // A number as LEB128, without a sign.

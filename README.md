@@ -31,6 +31,7 @@ The [documents](documents/) folder has the full story:
 - a page for each standard type:
   [Integers](documents/Integers.md),
   [FloatingPoint](documents/FloatingPoint.md),
+  [Complex](documents/Complex.md),
   [Bool](documents/Bool.md), [Bytes](documents/Bytes.md),
   [String](documents/String.md),
   [Array](documents/Array.md), [Map](documents/Map.md),
@@ -188,6 +189,11 @@ and runs every golden test in `stage0/tests`.
   `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude` and `T::ulpOfOne`
 - a trait can ask for a property of the type, `let ::max:Self`, which an
   extension gives as `let ::max = 255`
+- complex numbers: `Complex<F>` of either float type, `1.0 + 2.0.i`, with
+  `+ - * /`, `z.abs`, `z.arg`, C11's functions (`exp(z)`, `sqrt(z)`,
+  `Complex<F64>::atanh(z)`, `conj(z)`) and Annex G's infinities and
+  signed zeros; it prints as `(1.0+2.0.i)`. `GaussianInt<I>` has integer
+  parts, `3 + 4.i`, and a `/` that rounds to the nearest, with `%`
 - `Byte`, one element of a `Bytes`: it prints as its character, `b.u8` is
   its number as a `U8`, and `n.byte` the byte of a `U8`
 - `+ - * /`, comparisons and `==` on both (`%` on `Int64` only), and on
@@ -407,7 +413,11 @@ and runs every golden test in `stage0/tests`.
   `let f<T:Printable + Zero>(x:T)` requires it of a type parameter, which
   can then use `x.text()` and `T::zero()`. An extension for a generic type
   covers all its arguments, `extend List<T:Printable>:Printable`. Which
-  extension runs is chosen at compile time
+  extension runs is chosen at compile time. A trait may refine others,
+  `trait FloatingPoint: ElementaryFunctions + Printable`, whose functions
+  a parameter bound by it then has too
+- `a + b` on a struct is `a.plus(b)`, and so on for `- * / %` and unary
+  `-` and `+`; a number beside one is made one by `Type::fromReal(n)`
 - trait extensions: `extend Sequence { let .map<U>(f:(Element):U):[U] { ... } }`
   gives a function to every type of a trait, written once in terms of
   what the trait asks for; a type's own function of that name wins. A
@@ -508,8 +518,8 @@ and runs every golden test in `stage0/tests`.
 
 ### Not yet
 
-- more of traits: default bodies, traits with type parameters, parent
-  traits, two traits asking one type for the same name, trait values
+- more of traits: default bodies, traits with type parameters, two
+  traits asking one type for the same name, trait values
   chosen at run time, and deriving the standard traits for structs and unions
 - `array(n, f)` and `bytes(xs)` as functions of their types
 - properties with a getter and a setter; `x.count` is built in

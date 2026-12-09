@@ -119,8 +119,10 @@ separate copy. `length<Int64>` and `length<Bytes>` are two functions.
   at an ever-growing type (polymorphic recursion) would need infinitely many
   copies, so it is rejected.
 
-Type arguments are never written at a use. Leaving them to inference removes
-a syntax problem (`f<T>(x)` against `a < b`) along with the noise.
+Type arguments are not written at a use. Leaving them to inference removes
+a syntax problem (`f<T>(x)` against `a < b`) along with the noise. The one
+place they may be is before `::`, `Complex<F32>::origin`, where nothing
+else could tell them and the `::` after the `>` leaves no doubt.
 
 ## Functions belong to types
 

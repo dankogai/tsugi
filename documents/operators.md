@@ -11,11 +11,11 @@ From loosest to tightest binding:
 | `===` `!==`                      | any type              | identical, not identical              |
 | `<` `<=` `>` `>=`                | any `Comparable` type | ordering                              |
 | `..<` `...`                      | integers              | a [range](Range.md), up to or through |
-| `+` `-`                          | numbers               | sum, difference                       |
+| `+` `-`                          | numbers, any type with `plus`, `minus` | sum, difference      |
 | `++`                             | `Bytes`, `[T]`        | one after the other                   |
 | `\|` `~`                         | `Int64`, sets         | bitwise or, exclusive or              |
-| `*` `/`                          | numbers               | product, quotient                     |
-| `%`                              | `Int64`               | remainder                             |
+| `*` `/`                          | numbers, any type with `times`, `div` | product, quotient     |
+| `%`                              | `Int64`, any type with `rem` | remainder                      |
 | `&`                              | `Int64`, sets         | bitwise and                           |
 | `<<` `>>`                        | `Int64`               | shifts                                |
 | unary `-` `+` `!` `~` and `try`  |                       | negate, keep, not, flip bits, pass up |
@@ -26,7 +26,8 @@ From loosest to tightest binding:
   right to left.
 - `++`, `|` and `~` bind as `+` does, and `%` and `&` as `*` does.
 - Both operands of a binary operator have the same type. Nothing is converted:
-  `1 + 2.0` is an error.
+  `1 + 2.0` is an error. The one exception is a number beside a value of a
+  type with `fromReal`, below.
 - Postfix forms bind tighter than unary ones, so `-x.abs()` is `-(x.abs())`.
 
 ## Arithmetic
@@ -57,6 +58,57 @@ let main() {
 On [integers](Integers.md), `/` drops the fraction, `%` has the sign of its left
 operand, and a result that does not fit wraps around. On
 [floats](FloatingPoint.md) there is no `%`, and nothing traps.
+
+On any other type, a struct, a union or a type parameter, the
+arithmetic operators call functions of the type:
+
+| Written  | Means              |
+| -------- | ------------------ |
+| `a + b`  | `a.plus(b)`        |
+| `a - b`  | `a.minus(b)`       |
+| `a * b`  | `a.times(b)`       |
+| `a / b`  | `a.div(b)`         |
+| `a % b`  | `a.rem(b)`         |
+| `-a`     | `a.unaryMinus()`   |
+| `+a`     | `a.unaryPlus()`    |
+
+```tsugi
+struct Money { .cents:I64 }
+
+extend Money {
+  let ::fromReal(cents:I64):Money { Money(cents) }
+  let .plus(b:Money):Money { Money(.cents + b.cents) }
+  let .minus(b:Money):Money { Money(.cents - b.cents) }
+  let .unaryMinus():Money { Money(0 - .cents) }
+}
+
+let main() {
+  let a = Money(250)
+  say((a + Money(100)).cents)
+  say((-a).cents)
+  say((1000 - a).cents)
+  var b = a
+  b += 50
+  say(b.cents)
+}
+```
+
+```text
+350
+-250
+750
+300
+```
+
+- A type without the function, or one whose function takes something
+  else, is an error, as calling it by name would be.
+- A number on either side of a type that has `fromReal` is made one of the
+  type first: `1000 - a` is `Money::fromReal(1000).minus(a)`. That is how
+  `1.0 + 2.0.i` makes a [complex number](Complex.md).
+- `a += b` is `a = a + b`, as for numbers, and so are `-=`, `*=`, `/=`
+  and `%=`.
+- On a type parameter, the function is the one its traits ask for: with
+  `T:Plus`, where `Plus` asks for `plus`, `a + b` adds two `T`s.
 
 ## Comparing
 

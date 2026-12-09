@@ -1,0 +1,1 @@
+err_trait_refines_missing.tsugi:3:1: error: `Int64` must implement `Named` too, which `Shape` refines

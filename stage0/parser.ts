@@ -290,7 +290,7 @@ export function parse(
     if (end < 0 || toks[end].k !== "op") return false;
     // `Name<A> { field: ...` is a record, as `Name { field: ...` is.
     if (toks[end].text === "{") return recordAt(end);
-    return [".", "]", ":", ",", ")", "("].includes(toks[end].text);
+    return [".", "]", ":", ",", ")", "(", "::"].includes(toks[end].text);
   }
 
   // A type, and after it any number of `?`: `T?` is `Option<T>`.
@@ -783,6 +783,11 @@ export function parse(
     const pos = expect("kw", "trait", "`trait`").pos;
     const name = declared("a trait name").text;
     const tparams = typeParams();
+    // `: A + B`, the traits that every type of this one has too.
+    const supers: TraitRef[] = [];
+    if (accept(":")) {
+      do supers.push(traitRef()); while (accept("+"));
+    }
     const methods: MethodSig[] = [];
     op("{");
     while (!at("op", "}")) {
@@ -867,6 +872,7 @@ export function parse(
       mod,
       pos,
       tparams,
+      supers,
       methods,
     };
   }
@@ -876,11 +882,15 @@ export function parse(
   //   let ::name(...) { }    a function of the type
   //   let .name:Type { }     a property
   //   let ::name = value     a variable of the type
+  // A generic type has no variables of its own: in an extension of one,
+  // `let ::name:Type = value` is a property of the type, worked out each
+  // time it is read, as in a trait.
   function typeMember(
     kw: Tok,
     forTrait: boolean,
     methods: FnDecl[],
     globals: GlobalDecl[],
+    generic = false,
   ) {
     const settable = kw.text === "var";
     if (at("op", ".")) {
@@ -896,14 +906,18 @@ export function parse(
       methods.push(fnRest("static"));
       return;
     }
-    if (forTrait) {
+    if (forTrait || generic) {
       // `let ::name = value`: a property of the type, which the trait
       // asks for. It is worked out each time it is read.
       if (settable) fail(kw.pos, STATIC_LET);
       accept("::");
       const name = memberName("a property name");
       // With no type written it has the type the trait says.
-      const ret = accept(":") ? typeExpr() : undefined;
+      const ret = accept(":")
+        ? typeExpr()
+        : forTrait
+        ? undefined
+        : fail(toks[i].pos, "a property of a generic type needs its type");
       op("=");
       const value = expr();
       end();
@@ -959,7 +973,13 @@ export function parse(
     op("{");
     extending = tparams;
     while (!at("op", "}")) {
-      typeMember(letOrVar(), trait !== undefined, methods, globals);
+      typeMember(
+        letOrVar(),
+        trait !== undefined,
+        methods,
+        globals,
+        tparams.length > 0,
+      );
     }
     extending = [];
     op("}");
@@ -980,7 +1000,7 @@ export function parse(
     const methods: FnDecl[] = [];
     const globals: GlobalDecl[] = [];
     extending = tparams;
-    typeMember(kw, false, methods, globals);
+    typeMember(kw, false, methods, globals, tparams.length > 0);
     extending = [];
     return {
       mod,
@@ -1691,7 +1711,7 @@ export function parse(
         !newline();
       if (atTypeArgs()) {
         written = list("<", ">", () => typeExpr());
-        if (!at("op", "(") && !recordAt(i) && !caret()) {
+        if (!at("op", "(") && !at("op", "::") && !recordAt(i) && !caret()) {
           const t: TypeExpr = { k: "name", pos, name, mod: q, args: written };
           return { k: "type", pos, t };
         }
@@ -1705,6 +1725,7 @@ export function parse(
           mod: q,
           name: member.text,
           namePos: member.pos,
+          written,
         };
       }
       // `Name { field: ...` is a record; nothing else starts that way.

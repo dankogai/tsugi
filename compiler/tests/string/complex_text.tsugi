@@ -1,0 +1,12 @@
+// The text of complex numbers and Gaussian integers, as String literals
+// show it.
+let main() {
+  let z = 1.0 + 2.0.i
+  say(z.text() == "(1.0+2.0.i)")
+  say(z.hex == "(+0x1p0+0x1p+1.i)")
+  say(`z is ${z}, its conjugate ${conj(z)}`)
+  say(Complex<F64>::origin.text() == "(0.0+0.0.i)")
+  say((3 - 4.i).text() == "(3-4.i)")
+  say(GaussianInt(real: U8(1), imag: U8(0)).hex == "(+0x1+0x0.i)")
+  say(`${2.i * 3.i} and ${sqrt(-1.0 + 0.0.i)}`)
+}

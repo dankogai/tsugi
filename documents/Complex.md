@@ -1,0 +1,326 @@
+# Complex numbers
+
+`Complex<F>` is a complex number whose parts are floats, `F64` or `F32`:
+C11's `double complex` and `float complex`. `GaussianInt<I>` is one whose
+parts are integers of any type. Both are structs of core, with `.real`
+and `.imag` fields, and the arithmetic operators work on them.
+
+```tsugi
+let main() {
+  let z = 1.0 + 2.0.i
+  say(z)
+  say(z * z)
+  say(z / 2.0)
+  say(sqrt(-4.0 + 0.0.i))
+  say(exp(F64::pi.i))
+  let g = 3 + 4.i
+  say(g * g)
+  say(g.norm)
+}
+```
+
+```text
+(1.0+2.0.i)
+(-3.0+4.0.i)
+(0.5+1.0.i)
+(0.0+2.0.i)
+(-1.0+1.2246467991473532e-16.i)
+(-7+24.i)
+25
+```
+
+## Complex
+
+### Making one
+
+```tsugi
+let main() {
+  say(Complex(real: 1.0, imag: -2.0))
+  say(2.0.i)
+  say(1.0 + 2.0.i)
+  say(Complex(abs: 2.0, arg: F64::pi / 2.0))
+  say(Complex<F64>::origin)
+  let f:Complex<F32> = Complex(real: 0.5, imag: 0.25)
+  say(f)
+  say(F32(1.5).i)
+}
+```
+
+```text
+(1.0-2.0.i)
+(0.0+2.0.i)
+(1.0+2.0.i)
+(1.2246467991473532e-16+2.0.i)
+(0.0+0.0.i)
+(0.5+0.25.i)
+(0.0+1.5.i)
+```
+
+- `Complex(real: x, imag: y)` is x + yi. The parts' type is the number's:
+  two `F64`s make a `Complex<F64>`.
+- `y.i` is yi, of any float `y`, so `1.0 + 2.0.i` is 1 + 2i.
+- `Complex(abs: r, arg: t)` is r(cos t + i sin t), the number at distance
+  `r` from zero and angle `t` from the positive real axis. It is
+  `Complex::fromAbs(r, arg: t)`, as [struct.md](struct.md#making-one) has
+  it.
+- `Complex<F>::origin` is 0 + 0i. `Complex::fromReal(x)` is x + 0i.
+- `Type<A>::name` says which `Complex` is meant where nothing else does:
+  `Complex<F32>::origin`, `Complex<F64>::sin(z)`.
+
+### Arithmetic
+
+```tsugi
+let main() {
+  let z = 1.0 + 2.0.i
+  let w = 3.0 - 1.0.i
+  say(z + w)
+  say(z - w)
+  say(z * w)
+  say(z / w)
+  say(-z)
+  say(1.0 / z)
+  var v = z
+  v *= 2.0.i
+  say(v)
+  say(z == Complex(real: 1.0, imag: 2.0))
+}
+```
+
+```text
+(4.0+1.0.i)
+(-2.0+3.0.i)
+(5.0+5.0.i)
+(0.10000000000000001+0.69999999999999996.i)
+(-1.0-2.0.i)
+(0.20000000000000001-0.40000000000000002.i)
+(-4.0+2.0.i)
+true
+```
+
+- `+`, `-`, `*`, `/` and unary `-` and `+` are the functions `plus`,
+  `minus`, `times`, `div`, `unaryMinus` and `unaryPlus`, as on any type
+  that has them; see [operators.md](operators.md#arithmetic).
+- A float beside a complex number, on either side, is taken as one:
+  `1.0 / z` is `Complex::fromReal(1.0) / z`. It must be of the parts'
+  type.
+- `==` is equal parts, so a number with a `nan` part equals nothing.
+  There is no `<`.
+- Infinities and zeros are as C11's Annex G has them: a product with an
+  infinite factor is infinite even where its parts would come out `nan`,
+  and a nonzero number over zero is infinite.
+
+```tsugi
+let main() {
+  let inf = 1.0 / 0.0
+  let nan = 0.0 / 0.0
+  say(Complex(real: inf, imag: nan) * 2.0)
+  say((1.0 + 1.0.i) / 0.0)
+  say(1.0 / Complex(real: inf, imag: nan))
+}
+```
+
+```text
+(inf+nan.i)
+(inf+inf.i)
+(0.0+0.0.i)
+```
+
+### Parts
+
+```tsugi
+let main() {
+  var z = 3.0 + 4.0.i
+  say(z.real)
+  say(z.imag)
+  say(z.abs)
+  say(z.arg)
+  z.abs = 10.0
+  say(z)
+  z.arg = 0.0
+  say(z)
+  z.imag = -1.0
+  say(z)
+}
+```
+
+```text
+3
+4
+5
+0.92729521800161219
+(6.0000000000000009+7.9999999999999991.i)
+(10.0+0.0.i)
+(10.0-1.0.i)
+```
+
+- `z.abs` is |z|, C11's `cabs`, and `z.arg` the angle from the positive
+  real axis, -π to π, C11's `carg`.
+- Each can be assigned, which keeps the other: setting `z.abs` scales the
+  number, and setting `z.arg` turns it.
+
+### As text
+
+```tsugi
+let main() {
+  say(1.0 + 2.0.i)
+  say(1.0 - 2.0.i)
+  say(Complex(real: 1e17, imag: 0.0 / 0.0))
+  say(Complex(real: -0.0, imag: -0.0))
+  say((1.0 + 2.0.i).hex)
+  say((1.0 - 2.0.i).hex)
+  let f:Complex<F32> = Complex(real: 0.1, imag: 0.0)
+  say(f)
+}
+```
+
+```text
+(1.0+2.0.i)
+(1.0-2.0.i)
+(1e+17+nan.i)
+(-0.0-0.0.i)
+(+0x1p0+0x1p+1.i)
+(+0x1p0-0x1p+1.i)
+(0.100000001+0.0.i)
+```
+
+- `z.text()`, which `say` writes, is `(x+y.i)`: the parts as
+  [floats](FloatingPoint.md#decimal-sayx) write themselves, each with a
+  point unless it has an exponent or is `inf` or `nan`, and a `-` in
+  place of the `+` when the imaginary part is negative. It reads as tsugi
+  would write the number.
+- `z.hex` is `(x.hex` and `y.hex.i)`, the parts in
+  [hex](FloatingPoint.md#hexadecimal-xhex), each with its sign.
+
+### Functions
+
+C11's functions of `<complex.h>` are functions of the type, and
+standard functions at the top for floats and complex numbers alike:
+`Complex<F64>::sin(z)`, `Complex::sin(z)` and `sin(z)` are the same.
+
+```tsugi
+let main() {
+  let z = 1.0 + 2.0.i
+  say(exp(z))
+  say(log(z))
+  say(z.sqrt())
+  say(pow(z, 2.0 + 0.0.i))
+  say(sin(z))
+  say(Complex<F64>::atanh(z))
+  say(conj(z))
+  say(proj(Complex(real: 1.0, imag: -1.0 / 0.0)))
+}
+```
+
+```text
+(-1.1312043837568135+2.4717266720048188.i)
+(0.80471895621705025+1.1071487177940904.i)
+(1.272019649514069+0.78615137775742328.i)
+(-3.0+4.0000000000000018.i)
+(3.1657785132161682+1.9596010414216063.i)
+(0.17328679513998629+1.1780972450961724.i)
+(1.0-2.0.i)
+(inf-0.0.i)
+```
+
+| C11               | tsugi                                   | Is                                  |
+| ----------------- | --------------------------------------- | ----------------------------------- |
+| `CMPLX(x, y)`     | `Complex(real: x, imag: y)`, `x + y.i`  | x + yi                              |
+| `creal` `cimag`   | `z.real` `z.imag`                       | the parts                           |
+| `cabs` `carg`     | `z.abs` `z.arg`                         | the distance from 0 and the angle   |
+| `conj`            | `conj(z)`, `Complex::conj(z)`           | x - yi                              |
+| `cproj`           | `proj(z)`, `Complex::proj(z)`           | every infinity as `inf` ± 0i        |
+| `cexp` `clog`     | `exp(z)` `log(z)`                       | eᶻ, and the logarithm, its imaginary part from -π to π |
+| `cpow`            | `pow(z, w)`                             | e^(w log z); z⁰ is 1                |
+| `csqrt`           | `z.sqrt()`, `sqrt(z)`                   | the root with a real part not negative |
+| `csin` `ccos` `ctan` | `sin(z)` `cos(z)` `tan(z)`           |                                     |
+| `casin` `cacos` `catan` | `asin(z)` `acos(z)` `atan(z)`     |                                     |
+| `csinh` `ccosh` `ctanh` | `sinh(z)` `cosh(z)` `tanh(z)`     |                                     |
+| `casinh` `cacosh` `catanh` | `asinh(z)` `acosh(z)` `atanh(z)` |                                   |
+
+- Each is worked out in Float64 and rounded once to the parts' type. They
+  are within a few ulps of the true value, and keep the special values of
+  C11's Annex G: the infinities, the `nan`s, and the sign of a zero on a
+  branch cut.
+
+```tsugi
+let main() {
+  say(sqrt(-4.0 + 0.0.i))
+  say(sqrt(conj(-4.0 + 0.0.i)))
+  say(log(0.0.i))
+  say(atanh(1.0 + 0.0.i))
+  say(exp(Complex(real: -1.0 / 0.0, imag: 1.0)))
+}
+```
+
+```text
+(0.0+2.0.i)
+(0.0-2.0.i)
+(-inf+0.0.i)
+(inf+0.0.i)
+(0.0+0.0.i)
+```
+
+- `sqrt`, `exp` and the others at the top are those of
+  [`ElementaryFunctions`](trait.md#the-number-traits), the trait that
+  floats and complex numbers both implement. A generic function of it
+  takes either.
+
+```tsugi
+let fourthRoot<Z:ElementaryFunctions>(x:Z):Z { x.sqrt().sqrt() }
+
+let main() {
+  say(fourthRoot(16.0))
+  say(fourthRoot(-16.0 + 0.0.i))
+}
+```
+
+```text
+2
+(1.4142135623730951+1.4142135623730949.i)
+```
+
+## Gaussian integers
+
+```tsugi
+let main() {
+  let z = 3 + 4.i
+  say(z)
+  say(z * (1 - 2.i))
+  say(z / (1 + 2.i))
+  say(z % (1 + 2.i))
+  say(z.norm)
+  say(GaussianInt::conj(z))
+  say(z.hex)
+  say(I8(100).i * I8(2))
+  say(GaussianInt(real: U8(1), imag: U8(0)).hex)
+  say(GaussianInt<I64>::origin)
+}
+```
+
+```text
+(3+4.i)
+(11-2.i)
+(2+0.i)
+(1+0.i)
+25
+(3-4.i)
+(+0x3+0x4.i)
+(0-56.i)
+(+0x1+0x0.i)
+(0+0.i)
+```
+
+- `GaussianInt(real: a, imag: b)` is a + bi, and `b.i` is bi, of any
+  integer type: `2.i` is a `GaussianInt<I64>`. An integer beside one is
+  taken as one.
+- `+`, `-`, `*`, unary `-` and `+` and `==` are as on Complex, and wrap
+  as the parts' type does.
+- `z / w` is the Gaussian integer nearest the exact quotient, each part's
+  half going up, and `z % w` is `z - w * (z / w)`, which is always less
+  in norm than `w`: Euclid's algorithm works on Gaussian integers as on
+  integers. Either traps when `w` is zero.
+- `z.norm` is a² + b², of the parts' type. `GaussianInt::conj(z)` is
+  a - bi.
+- `z.text()` is `(a+b.i)`, and `(a-b.i)` when b is negative. `z.hex`
+  writes each part in hex with its sign, a `+` even for a part that
+  [`x.hex`](Integers.md#in-other-bases) writes without one.

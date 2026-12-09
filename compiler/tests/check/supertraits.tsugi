@@ -1,0 +1,22 @@
+// A trait may refine others: every type of `Shape` is `Named` and
+// `Printable` too, and a `Shape` parameter has their functions.
+trait Named { let .name():Bytes }
+trait Shape: Named + Printable { let .area():I64 }
+struct Square { .side:I64 }
+extend Square:Named { let .name():Bytes { 'square' } }
+extend Square:Printable { let .text():String { String('[]') } }
+extend Square:Shape { let .area():I64 { .side * .side } }
+let describe<S:Shape>(s:S):Bytes {
+  s.name() ++ ' ' ++ s.area().text().bytes ++ ' ' ++ s.text().bytes
+}
+let named<N:Named>(n:N):Bytes { n.name() }
+let passed<S:Shape>(s:S):Bytes { named(s) }
+// FloatingPoint refines ElementaryFunctions, so its parameters have `sin`.
+let wave<F:FloatingPoint>(x:F):F { F::sin(sqrt(x)) }
+let main() {
+  say(describe(Square(3)))
+  say(passed(Square(2)))
+  say(Square(4))
+  say(wave(0.0))
+  say(wave(F32(1.0)) > F32(0.8))
+}

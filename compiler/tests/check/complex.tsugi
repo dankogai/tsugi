@@ -1,0 +1,58 @@
+// Complex numbers: making them, their arithmetic, and their text.
+let main() {
+  let z = Complex(real: 1.0, imag: 2.0)
+  say(z)
+  say(z.real)
+  say(z.imag)
+  // `y.i` is `yi`, and a float beside a complex number is one.
+  say(1.0 + 2.0.i)
+  say(z - 3.0.i)
+  say(z * z)
+  say(z / z)
+  say(z * 2.0)
+  say(2.0 / z)
+  say(-z)
+  say(+z)
+  var w = z
+  w += 1.0
+  w *= 2.0.i
+  say(w)
+  // Each part keeps its point, and a negative imaginary part its sign.
+  say(Complex(real: 1e17, imag: -0.5))
+  say(Complex(real: -0.0, imag: -0.0))
+  say(Complex(real: 1.0 / 0.0, imag: 0.0 / 0.0))
+  say(z.hex)
+  say(Complex(real: 1.0, imag: -2.0).hex)
+  say(Complex<F64>::origin)
+  say(Complex<F64>::origin.hex)
+  let o:Complex<F64> = Complex::origin
+  say(o == 0.0.i)
+  // The absolute value and the angle, each of which can be assigned.
+  let r = Complex(real: 3.0, imag: 4.0)
+  say(r.abs)
+  say(r.arg == F64::atan2(4.0, 3.0))
+  var p = r
+  p.abs = 10.0
+  say(p)
+  p.arg = 0.0
+  say(p)
+  say(Complex(abs: 2.0, arg: 0.0))
+  say(Complex(abs: 1.0, arg: F64::pi).real)
+  say(z == 1.0 + 2.0.i)
+  say(z != Complex::conj(z))
+  say(conj(z))
+  say(proj(z))
+  say(proj(Complex(real: -1.0 / 0.0, imag: -3.0)))
+  // Float32 parts, worked out in Float64 and rounded once.
+  let f = Complex(real: F32(1.0), imag: F32(0.1))
+  say(f * f)
+  say(F32(0.5).i + 2.0)
+  say(Complex<F32>::fromReal(1.5))
+  say(Complex<F32>::origin.hex)
+  // As C11's Annex G: an infinite factor gives an infinite product, and a
+  // nonzero number over zero is infinite.
+  say(Complex(real: 1.0 / 0.0, imag: 0.0 / 0.0) * 2.0)
+  say(Complex(real: 1.0, imag: 1.0) / 0.0)
+  say(1.0 / Complex(real: 1.0 / 0.0, imag: 0.0 / 0.0))
+  say(Complex(real: 1e300, imag: 1e300) / Complex(real: 1e300, imag: 1e300))
+}

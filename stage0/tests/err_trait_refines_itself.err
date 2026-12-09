@@ -1,0 +1,1 @@
+err_trait_refines_itself.tsugi:1:1: error: `A` refines itself

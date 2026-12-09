@@ -217,9 +217,11 @@ export function dump(program: Program): string {
         head(note("local", e.local));
         return expr(e.e, d, "");
       case "static":
-        return head(
+        head(
           " " + path(e.mod, e.tyName) + " " + e.name + " " + at(e.namePos),
         );
+        for (const t of e.written ?? []) type(t, d, "of: ");
+        return;
       case "array":
         head("");
         for (const x of e.elems) expr(x, d, "");
@@ -357,6 +359,7 @@ export function dump(program: Program): string {
   for (const t of program.traits) {
     line(0, "trait " + t.name + " " + t.short + " " + at(t.pos));
     typeParams(t.tparams, 1);
+    for (const r of t.supers) traitRef(r, 1, "refines: ");
     for (const m of t.methods) {
       line(1, "method " + m.name + " " + at(m.pos) + (m.self ? " self" : ""));
       params(m.params, 2);
@@ -438,7 +441,8 @@ export function dumpInfo(info: Info): string {
         (t.params.length > 0 ? " <" + t.params.join(",") + ">" : "") +
         (t.defaults.size > 0
           ? " gives " + [...t.defaults.keys()].join(",")
-          : ""),
+          : "") +
+        (t.supers.length > 0 ? " refines " + t.supers.join(",") : ""),
     );
   }
   for (const [key, i] of info.impls) {

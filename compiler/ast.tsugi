@@ -563,8 +563,18 @@ recursive union Node {
     deref:Bool = false,
   ),
   // `Type::name`: something that belongs to a type rather than to one of
-  // its values. The checker turns it into a `.varExpr`.
-  .staticExpr(tyName:Bytes, mod:Bytes?, name:Bytes, namePos:Pos),
+  // its values. The checker turns it into a `.varExpr`. `head` is the
+  // type's full name, where the checker made the node and knows it.
+  // `written` are the type's arguments, where they are written:
+  // `Complex<F64>::sin`.
+  .staticExpr(
+    tyName:Bytes,
+    mod:Bytes?,
+    name:Bytes,
+    namePos:Pos,
+    head:Bytes = '',
+    written:[TypeExpr] = [],
+  ),
   .arrayExpr(elems:[Expr]),
   // `[k: v, k: v]`, or `[:]` if empty
   .mapExpr(entries:[MapEntry]),
@@ -699,6 +709,8 @@ struct TraitDecl {
   .pos:Pos,
   // `trait Sequence<Element>`: types that each extension settles.
   .tparams:[TypeParam],
+  // `trait FloatingPoint: ElementaryFunctions`: the traits it refines.
+  .supers:[TraitRef] = [],
   .methods:[MethodSig],
 }
 

@@ -240,9 +240,10 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
       head(e, depth, label, 'inout', note('local', local))
       expr(inner, d, '')
     }
-    .staticExpr(tyName, mod, name, namePos) => {
+    .staticExpr(tyName, mod, name, namePos, _, written) => {
       head(e, depth, label, 'static', ' ' ++ path(mod, tyName) ++ ' ' ++
         name ++ ' ' ++ at(namePos))
+      for t in written { typeExpr(t, d, 'of: ') }
     }
     .arrayExpr(elems) => {
       head(e, depth, label, 'array', '')
@@ -382,6 +383,7 @@ let program(p:ast.Program) {
   for t in p.traits {
     line(0, 'trait ' ++ t.name ++ ' ' ++ t.short ++ ' ' ++ at(t.pos))
     typeParams(t.tparams, 1)
+    for r in t.supers { traitRef(r, 1, 'refines: ') }
     for m in t.methods {
       let mark = if m.takesSelf { ' self' } else { '' }
       line(1, 'method ' ++ m.name ++ ' ' ++ at(m.pos) ++ mark)
@@ -486,9 +488,14 @@ let info(info:check.Info) {
     } else {
       ''
     }
+    let refines = if t.supers.count > 0 {
+      ' refines ' ++ t.supers.joined(separator: ',')
+    } else {
+      ''
+    }
     writeLine(
       'trait ' ++ t.name ++ ' ' ++ t.short ++ ' ' ++
-        t.methods.joined(separator: ',') ++ params ++ gives,
+        t.methods.joined(separator: ',') ++ params ++ gives ++ refines,
     )
   }
   for key in info.impls.keys() {

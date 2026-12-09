@@ -573,8 +573,18 @@ recursive union Node {
     deref:Bool = false,
   ),
   // `Type::name`: something that belongs to a type rather than to one of
-  // its values. The checker turns it into a `.varExpr`.
-  .staticExpr(tyName:Bytes, mod:Bytes?, name:Bytes, namePos:Pos),
+  // its values. The checker turns it into a `.varExpr`. `head` is the
+  // type\'s full name, where the checker made the node and knows it.
+  // `written` are the type\'s arguments, where they are written:
+  // `Complex<F64>::sin`.
+  .staticExpr(
+    tyName:Bytes,
+    mod:Bytes?,
+    name:Bytes,
+    namePos:Pos,
+    head:Bytes = \'\',
+    written:[TypeExpr] = [],
+  ),
   .arrayExpr(elems:[Expr]),
   // `[k: v, k: v]`, or `[:]` if empty
   .mapExpr(entries:[MapEntry]),
@@ -709,6 +719,8 @@ struct TraitDecl {
   .pos:Pos,
   // `trait Sequence<Element>`: types that each extension settles.
   .tparams:[TypeParam],
+  // `trait FloatingPoint: ElementaryFunctions`: the traits it refines.
+  .supers:[TraitRef] = [],
   .methods:[MethodSig],
 }
 
@@ -2165,7 +2177,8 @@ extend Parser {
     if end < 0 || .toks[end].kind != .op { return false }
     // `Name<A> { field: ...` is a record, as `Name { field: ...` is.
     if .toks[end].text == \'{\' { return .recordAt(end) }
-    lexer.has([\'.\', \']\', \':\', \',\', \')\', \'(\'], .toks[end].text)
+    lexer.has([\'.\', \']\', \':\', \',\', \')\', \'(\', \'::\'], .toks[end].te\
+xt)
   }
 
   // A type, and after it any number of `?`: `T?` is `Option<T>`.
@@ -2706,6 +2719,12 @@ extend Parser {
     let pos = .kw(\'trait\').pos
     let name = .declared(\'a trait name\').text
     let tparams = .typeParams()
+    // `: A + B`, the traits that every type of this one has too.
+    var supers:[ast.TraitRef] = []
+    if .accept(\':\') {
+      supers.push(.traitRef())
+      while .accept(\'+\') { supers.push(.traitRef()) }
+    }
     var methods:[ast.MethodSig] = []
     .op(\'{\')
     while !.isOp(\'}\') {
@@ -2791,6 +2810,7 @@ extend Parser {
       mod: .mod,
       pos: pos,
       tparams: tparams,
+      supers: supers,
       methods: methods,
     }
   }
@@ -2800,11 +2820,15 @@ extend Parser {
   //   let ::name(...) { }    a function of the type
   //   let .name:Type { }     a property
   //   let ::name = value     a variable of the type
+  // A generic type has no variables of its own: in an extension of one,
+  // `let ::name:Type = value` is a property of the type, worked out each
+  // time it is read, as in a trait.
   var .typeMember(
     kw:lexer.Tok,
     forTrait:Bool,
     var methods:[ast.FnDecl],
     var globals:[ast.GlobalDecl],
+    generic:Bool = false,
   ) {
     let settable = kw.text == \'var\'
     if .isOp(\'.\') {
@@ -2822,14 +2846,20 @@ extend Parser {
       methods.push(.fnRest(\'static\'))
       return
     }
-    if forTrait {
+    if forTrait || generic {
       // `let ::name = value`: a property of the type, which the trait
       // asks for. It is worked out each time it is read.
       if settable { ast.fail(kw.pos, staticLet) }
       .accept(\'::\')
       let name = .memberName(\'a property name\')
       // With no type written it has the type the trait says.
-      let ret = if .accept(\':\') { Option.some(.typeExpr()) } else { nil }
+      let ret = if .accept(\':\') {
+        Option.some(.typeExpr())
+      } else if forTrait {
+        nil
+      } else {
+        ast.failAs(.tok().pos, \'a property of a generic type needs its type\')
+      }
       .op(\'=\')
       let value = .expr()
       .end()
@@ -2883,7 +2913,13 @@ extend Parser {
     .op(\'{\')
     .extending = of.tparams
     while !.isOp(\'}\') {
-      .typeMember(.letOrVar(), named, var methods, var globals)
+      .typeMember(
+        .letOrVar(),
+        named,
+        var methods,
+        var globals,
+        of.tparams.count > 0,
+      )
     }
     .extending = []
     .op(\'}\')
@@ -2912,7 +2948,7 @@ extend Parser {
     var methods:[ast.FnDecl] = []
     var globals:[ast.GlobalDecl] = []
     .extending = of.tparams
-    .typeMember(kw, false, var methods, var globals)
+    .typeMember(kw, false, var methods, var globals, of.tparams.count > 0)
     .extending = []
     ast.ImplDecl {
       mod: .mod,
@@ -3882,7 +3918,7 @@ ext)) {
     var written:[ast.TypeExpr] = []
     if .atTypeArgs() {
       written = .list(\'<\', \'>\', .typeExpr)
-      if !.isOp(\'(\') && !.recordAt(.i) && !.caretCall() {
+      if !.isOp(\'(\') && !.isOp(\'::\') && !.recordAt(.i) && !.caretCall() {
         let t:ast.TypeExpr = .namedType(
           pos: pos,
           name: name,
@@ -3899,6 +3935,7 @@ ext)) {
         mod: q,
         name: member.text,
         namePos: member.pos,
+        written: written,
       ))
     }
     // `Name { field: ...` is a struct; nothing else starts that way.
@@ -4391,6 +4428,9 @@ struct FnSig {
   .names:[Bytes] = [],
   // A property: read as `value.name`, never called.
   .prop:Bool = false,
+  // The type whose extension the function is in, in the function\'s type
+  // parameters: `Complex<F64>::sin` settles them by it.
+  .owner:ast.Type? = nil,
 }
 
 // `params` are the trait\'s own type parameters. `defaults` maps the short
@@ -4402,6 +4442,16 @@ struct TraitInfo {
   .methods:[Bytes] = [],
   .params:[Bytes] = [],
   .defaults:[Bytes:Bytes] = [:],
+  // The traits it refines, directly: every type of it is of those too.
+  .supers:[Bytes] = [],
+}
+
+// An extension of a trait, for the traits that one refines.
+struct Refines {
+  .forTrait:Bytes,
+  .head:Bytes,
+  .shown:Bytes,
+  .pos:ast.Pos,
 }
 
 // One `extend Head<A, B>: Trait`. `args` are the extension\'s type
@@ -4576,6 +4626,11 @@ let oneSided = [
   \'..<x\': \'rangeEndingUpTo\',
 ]
 let setOps = [\'|\': \'union\', \'&\': \'intersection\', \'~\': \'difference\']
+// On anything but a number `a + b` is `a.plus(b)`, and so on, and `-a` is
+// `a.unaryMinus()`: the arithmetic of a type of core\'s or the program\'s.
+let arithOps = [\'+\': \'plus\', \'-\': \'minus\', \'*\': \'times\', \'/\': \'d\
+iv\', \'%\': \'rem\']
+let unaryOps = [\'-\': \'unaryMinus\', \'+\': \'unaryPlus\']
 
 // `x.count`, how many items a Bytes or an Array holds, is read like a field:
 // it is kept, not worked out.
@@ -4966,6 +5021,8 @@ nh\', \'cbrt\',
   \'log1p\', \'log2\', \'max\', \'min\', \'pow\', \'round\', \'sign\', \'sin\',\
  \'sinh\',
   \'sqrt\', \'tan\', \'tanh\', \'trunc\',
+  // C11\'s `conj` and `cproj` of a complex number.
+  \'conj\', \'proj\',
   // And its `random`, a Float64.
   \'random\',
   // The eval library\'s, when a program has it.
@@ -5063,7 +5120,14 @@ let boundArgsOf(
   var out:[[[ast.Type]]] = []
   for p in tparams {
     var each:[[ast.Type]] = []
-    for b in p.bounds { each.push(traitArgs(b, info, mod, names)) }
+    for b in bounded(p, info, mod) {
+      let given = if let ref = b.1 {
+        traitArgs(ref, info, mod, names)
+      } else {
+        []
+      }
+      each.push(given)
+    }
     out.push(each)
   }
   out
@@ -5112,8 +5176,52 @@ let boundsOf(
   var out:[[Bytes]] = []
   for p in tparams {
     var traits:[Bytes] = []
-    for b in p.bounds { traits.push(traitName(info, mod, b)) }
+    for b in bounded(p, info, mod) { traits.push(b.0) }
     out.push(traits)
+  }
+  out
+}
+
+// The traits a type parameter is bounded by: those written, each followed
+// by those it refines, directly or not, and each once. A trait refined is
+// given no arguments.
+let bounded(
+  p:ast.TypeParam,
+  info:Info,
+  mod:ast.Module,
+):[(Bytes, ast.TraitRef?)] {
+  var out:[(Bytes, ast.TraitRef?)] = []
+  var seen:[Bytes] = []
+  for b in p.bounds {
+    let name = traitName(info, mod, b)
+    if !ast.has(seen, name) {
+      seen.push(name)
+      out.push((name, .some(b)))
+    }
+    for s in refined(info, name) {
+      if !ast.has(seen, s) {
+        seen.push(s)
+        out.push((s, nil))
+      }
+    }
+  }
+  out
+}
+
+// Every trait that `of` refines, directly or through another.
+let refined(info:Info, of:Bytes):[Bytes] {
+  var out:[Bytes] = []
+  var todo = [of]
+  while todo.count > 0 {
+    let t = todo.pop()
+    if let known = info.traits[t] {
+      for s in known.supers {
+        if !ast.has(out, s) {
+          out.push(s)
+          todo.push(s)
+        }
+      }
+    }
   }
   out
 }
@@ -5362,8 +5470,26 @@ let checkMore(
     ofTrait.push(full)
     if full != \'\' { declareDefaults(var program, var info, d, full) }
   }
+  var refines:[Refines] = []
   for n in 0 ..< ordered.count {
-    if ofTrait[n] == \'\' { declareImpl(var program, var info, ordered[n]) }
+    if ofTrait[n] == \'\' {
+      declareImpl(var program, var info, ordered[n], var refines)
+    }
+  }
+  // A type of a trait is of every trait that one refines.
+  for r in refines {
+    let made = ast.sure(info.traits[r.forTrait])
+    for s in made.supers {
+      if !info.impls.has(implKey(s, r.head)) {
+        ast.fail(
+          r.pos,
+          \'`\' ++ r.shown ++ \'` must implement `\' ++
+            ast.sure(info.traits[s]).short ++ \'` too, which `\' ++ made.short \
+++
+            \'` refines\',
+        )
+      }
+    }
   }
   // Top-level variables. Each one\'s initializer is checked as the body of
   // a function of its own, `name%init`, which is also how it is compiled.
@@ -5653,6 +5779,34 @@ let declareTraits(program:ast.Program, var info:Info) {
     }
     info.traits[d.name] = TraitInfo { name: d.name, short: d.short }
   }
+  // What each trait refines, which takes no type arguments, and refines
+  // nothing that refines it.
+  for d in program.traits {
+    var supers:[Bytes] = []
+    for r in d.supers {
+      let name = traitName(info, d.mod, r)
+      var params = 0
+      for t in program.traits {
+        if t.name == name { params = t.tparams.count }
+      }
+      if params > 0 || r.args.count > 0 {
+        ast.fail(r.pos, \'a trait refines only a trait without type parameters\
+\')
+      }
+      if ast.has(supers, name) {
+        ast.fail(r.pos, \'`\' ++ r.name ++ \'` is refined twice\')
+      }
+      supers.push(name)
+    }
+    var known = ast.sure(info.traits[d.name])
+    known.supers = supers
+    info.traits[d.name] = known
+  }
+  for d in program.traits {
+    if ast.has(refined(info, d.name), d.name) {
+      ast.fail(d.pos, \'`\' ++ d.short ++ \'` refines itself\')
+    }
+  }
   for d in program.traits {
     selfType = .some(.paramTy(name: \'Self\'))
     for p in d.tparams {
@@ -5808,7 +5962,12 @@ let declareDefaults(
   selfType = nil
 }
 
-let declareImpl(var program:ast.Program, var info:Info, d:ast.ImplDecl) {
+let declareImpl(
+  var program:ast.Program,
+  var info:Info,
+  d:ast.ImplDecl,
+  var refines:[Refines],
+) {
   let tparams = typeParams(d.tparams, info, d.mod)
   let bounds = boundsOf(d.tparams, info, d.mod)
   let target = resolveType(info, d.mod, tparams, d.target)
@@ -6002,6 +6161,7 @@ let declareImpl(var program:ast.Program, var info:Info, d:ast.ImplDecl) {
       defaults: ast.defaults(m.params),
       names: ast.names(m.params),
       prop: m.prop,
+      owner: .some(target),
     }
     program.fns.push(m)
   }
@@ -6031,6 +6191,12 @@ let declareImpl(var program:ast.Program, var info:Info, d:ast.ImplDecl) {
         )
       }
     }
+    refines.push(Refines {
+      forTrait: made.forTrait,
+      head: head,
+      shown: shown,
+      pos: d.pos,
+    })
   }
 }
 
@@ -6054,6 +6220,25 @@ struct Member {
   .function:Bytes? = nil,
   .global:Bytes? = nil,
   .selfTy:ast.Type? = nil,
+  // `Type<A>` of `Type<A>::name`.
+  .owner:ast.Type? = nil,
+}
+
+// `Type<A>::name` settles the type parameters of `f`, of `Type`\'s
+// extension, as `Type<A>` gives them.
+let settled(f:FnSig, targs:[ast.Type], owner:ast.Type?, pos:ast.Pos) {
+  if let given = owner {
+    if let declared = f.owner {
+      let mine = ast.subst(declared, ast.bind(f.tparams, targs))
+      if !unify(mine, given) {
+        ast.fail(
+          pos,
+          \'this is of \' ++ ast.showType(mine) ++ \', not \' ++
+            ast.showType(given),
+        )
+      }
+    }
+  }
 }
 
 // Kinds of expression that only compute a value.
@@ -6120,6 +6305,30 @@ let literal(e:ast.Expr):Bool {
     .binaryExpr(op, l, r) => {
       ast.has([\'+\', \'-\', \'*\', \'/\'], op) && literal(l) && literal(r)
     }
+    _ => false,
+  }
+}
+
+// Whether `e` is a number written out: `1`, `-2.5`, `1 + 2`.
+let numeral(e:ast.Expr):Bool {
+  match e.node {
+    .floatExpr => true,
+    .intExpr => true,
+    .unaryExpr(op, operand) => (op == \'-\' || op == \'+\') && numeral(operand)\
+,
+    .binaryExpr(op, l, r) => {
+      ast.has([\'+\', \'-\', \'*\', \'/\'], op) && numeral(l) && numeral(r)
+    }
+    _ => false,
+  }
+}
+
+// Whether `t` is a struct, a union or a type parameter, whose arithmetic
+// is its functions\'.
+let owned(t:ast.Type):Bool {
+  match ast.prune(t) {
+    .adtTy(_, _, _) => true,
+    .paramTy(_) => true,
     _ => false,
   }
 }
@@ -6477,6 +6686,32 @@ extend Checker {
 
   // The type of the two operands of a comparison, which is one type.
   // Float literals on the left take theirs from the right.
+  // `T::fromReal(e)`: the number `e` made a value of `t`, a type of core\'s
+  // or the program\'s, for arithmetic with one. `full` is its name.
+  var .fromReal(var e:ast.Expr, t:ast.Type, full:Bytes):ast.Expr {
+    if numeral(e) {
+      // A number written out is of the type `fromReal` wants for `t`:
+      // `z + 1.0` of a Complex<F32> makes `1.0` a Float32.
+      let f = ast.sure(.info.fns[full ++ \'::fromReal\'])
+      let env = ast.bind(f.tparams, .instantiate(f, e.pos))
+      unify(ast.subst(f.ret, env), t)
+      if f.params.count > 0 {
+        .expr(var e, .some(ast.prune(ast.subst(f.params[0], env))), false)
+      }
+    }
+    let callee = ast.expr(
+      pos: e.pos,
+      node: .staticExpr(
+        tyName: full,
+        mod: nil,
+        name: \'fromReal\',
+        namePos: e.pos,
+        head: full,
+      ),
+    )
+    ast.expr(pos: e.pos, node: .callExpr(callee: callee, args: [e]))
+  }
+
   var .sides(var l:ast.Expr, var r:ast.Expr, what:Bytes):ast.Type {
     if literal(l) && !literal(r) {
       let t = .infer(var r)
@@ -7032,7 +7267,33 @@ r\')
     q:Bytes?,
     name:Bytes,
     namePos:ast.Pos,
+    known:Bytes = \'\',
+    written:[ast.TypeExpr] = [],
   ):Member {
+    if known != \'\' { return Member { function: .some(known ++ \'::\' ++ name)\
+ } }
+    if written.count > 0 {
+      // `Type<A>::name` is `Type::name` of that `Type<A>`.
+      let owner = resolveType(.info, .mod, .sig.tparams, .namedType(
+        pos: pos,
+        name: tyName,
+        mod: q,
+        args: written,
+      ))
+      var s = .typeMember(pos, tyName, q, name, namePos)
+      var of = false
+      if let found = s.function {
+        of = present(ast.sure(.info.fns[found]).owner)
+      }
+      if !of {
+        ast.fail(
+          namePos,
+          \'`\' ++ name ++ \'` is not of `\' ++ ast.showType(owner) ++ \'`\',
+        )
+      }
+      s.owner = .some(owner)
+      return s
+    }
     let bare = !present(q)
     var head = \'\'
     if bare && ast.has(.sig.tparams, tyName) {
@@ -7300,8 +7561,8 @@ e) {
       .fieldExpr(e: var base, name: name, namePos: namePos) => {
         .fieldExpr(var e, var base, name, namePos, hint)
       }
-      .staticExpr(tyName, q, name, namePos) => {
-        let s = .typeMember(e.pos, tyName, q, name, namePos)
+      .staticExpr(tyName, q, name, namePos, known, written) => {
+        let s = .typeMember(e.pos, tyName, q, name, namePos, known, written)
         if let g = s.global {
           let gInfo = .useGlobal(g, name, namePos)
           e.node = .varExpr(name: name, global: s.global)
@@ -7310,6 +7571,7 @@ e) {
         let f = ast.sure(.info.fns[ast.sure(s.function)])
         let targs = .instantiate(f, e.pos)
         if let meant = s.selfTy { unify(targs[0], meant) }
+        settled(f, targs, s.owner, namePos)
         .improve()
         if f.prop {
           // A property of the type is its function, called.
@@ -7461,6 +7723,18 @@ e) {
           }
           let t = ast.prune(.expr(var operand, hint, false))
           negated = false
+          if owned(t) {
+            let callee = ast.Node.fieldExpr(
+              e: operand,
+              name: ast.sure(unaryOps[op]),
+              namePos: e.pos,
+            )
+            e.node = .callExpr(
+              callee: ast.expr(pos: e.pos, node: callee),
+              args: [],
+            )
+            return .inner(var e, hint, drop)
+          }
           let k = ast.kind(t)
           // With nothing else to go on, a number is an Int.
           if k == \'meta\' {
@@ -8157,16 +8431,29 @@ e) {
     }
     // Set when the call is `Type::name(...)` on a type parameter.
     var selfTy:ast.Type? = nil
+    // Set when it is `Type<A>::name(...)`.
+    var owner:ast.Type? = nil
+    var ownerPos = e.pos
     // 1 when the call is `value.name(...)`.
     var skip = 0
     var callee = written
     var args = given
     match written.node {
-      .staticExpr(tyName, q, member, namePos) => {
+      .staticExpr(tyName, q, member, namePos, known, args) => {
         if !present(name) {
-          let s = .typeMember(written.pos, tyName, q, member, namePos)
+          let s = .typeMember(
+            written.pos,
+            tyName,
+            q,
+            member,
+            namePos,
+            known,
+            args,
+          )
           name = s.function
           selfTy = s.selfTy
+          owner = s.owner
+          ownerPos = namePos
           if let found = name {
             if ast.sure(.info.fns[found]).prop {
               ast.fail(
@@ -8279,6 +8566,7 @@ e) {
       )
       let targs = .instantiate(f, e.pos)
       if let meant = selfTy { unify(targs[0], meant) }
+      settled(f, targs, owner, ownerPos)
       .improve()
       let env = ast.bind(f.tparams, targs)
       let params = ast.substAll(f.params, env)
@@ -9017,8 +9305,9 @@ e) {
       }
       // `Type(name: x)` is `Type::fromName(x)` when the type has that
       // function and no field `name`: `Bytes(base64: s)` is
-      // `Bytes::fromBase64(s)`.
-      if labels.count == 1 && given.count == 1 && labels[0] != \'\' {
+      // `Bytes::fromBase64(s)`. The arguments after the first keep their
+      // names: `Complex(abs: r, arg: t)` is `Complex::fromAbs(r, arg: t)`.
+      if labels.count >= 1 && given.count >= 1 && labels[0] != \'\' {
         let label = labels[0]
         var field = false
         if let adt = .info.adts[named] {
@@ -9033,7 +9322,12 @@ e) {
             node: .staticExpr(tyName: name, mod: q, name: from, namePos: e.pos)\
 ,
           )
-          e.node = .callExpr(callee: callee, args: given)
+          let rest = if labels.count > 1 {
+            [\'\'] ++ labels.slice(1, labels.count)
+          } else {
+            []
+          }
+          e.node = .callExpr(callee: callee, args: given, labels: rest)
           return .inner(var e, hint, drop)
         }
         if builtin && !present(q) {
@@ -9310,6 +9604,57 @@ e) {
       let t = .sequence(var l, what, hint)
       .expect(var r, t, what)
       return t
+    }
+    if let named = arithOps[op] {
+      // On a struct, a union or a type parameter, `a + b` is `a.plus(b)`.
+      // A number on the other side of a type that has `fromReal` is made
+      // one of it first: `1.0 + z` is `Complex::fromReal(1.0).plus(z)`.
+      var lt:ast.Type? = nil
+      if !literal(l) { lt = .some(ast.prune(.expr(var l, nil, false))) }
+      let leftOwned = if let t = lt { owned(t) } else { false }
+      var rt:ast.Type? = nil
+      if !literal(r) && !leftOwned {
+        rt = .some(ast.prune(.expr(var r, nil, false)))
+      }
+      let rightOwned = if let t = rt { owned(t) } else { false }
+      if leftOwned || rightOwned {
+        let t = ast.sure(if leftOwned { lt } else { rt })
+        var other = if leftOwned { r } else { l }
+        var ot:ast.Type? = lt
+        if leftOwned {
+          ot = if literal(r) {
+            nil
+          } else {
+            .some(.expr(var other, nil, false))
+          }
+        }
+        let number = if let known = ot {
+          let p = ast.prune(known)
+          ast.isInteger(p) || isFloat(p)
+        } else {
+          numeral(other)
+        }
+        if number {
+          match t {
+            .adtTy(full, _, _) => {
+              if .info.fns.has(full ++ \'::fromReal\') {
+                other = .fromReal(var other, t, full)
+              }
+            }
+            _ => {}
+          }
+        }
+        let callee = ast.Node.fieldExpr(
+          e: if leftOwned { l } else { other },
+          name: named,
+          namePos: e.pos,
+        )
+        e.node = .callExpr(
+          callee: ast.expr(pos: e.pos, node: callee),
+          args: [if leftOwned { other } else { r }],
+        )
+        return .inner(var e, hint, false)
+      }
     }
     // Arithmetic works on two Ints or two Floats; the two are never
     // mixed, and never converted behind the programmer\'s back.
@@ -9684,8 +10029,16 @@ e) {
   ):ast.Type {
     let cannot = \'only a variable can be assigned to\'
     match target.node {
-      .staticExpr(tyName, q, name, namePos) => {
-        let s = .typeMember(target.pos, tyName, q, name, namePos)
+      .staticExpr(tyName, q, name, namePos, known, written) => {
+        let s = .typeMember(
+          target.pos,
+          tyName,
+          q,
+          name,
+          namePos,
+          known,
+          written,
+        )
         let g = s.global ?? ast.failAs(target.pos, cannot)
         .assignGlobal(var target, name, g, var value)
       }

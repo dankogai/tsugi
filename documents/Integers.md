@@ -314,6 +314,37 @@ let main() {
 - Every number is a `Numeric`, with `x.abs()`, the number without its
   sign. The least value of a signed type has no positive, and stays.
 
+```tsugi
+let main() {
+  say(U8(200).i64)
+  say(U8::fromI64(-1))
+  say(I8::fromI64(200))
+  let big:U64 = U64::max
+  say(big.i64)
+  say(U64::fromI64(-1))
+  say(3.i)
+  say(1 + 2.i)
+}
+```
+
+```text
+200
+255
+-56
+-1
+18446744073709551615
+(0+3.i)
+(1+2.i)
+```
+
+- `x.i64` is an integer of any type as an `Int64`, and `T::fromI64(n)` an
+  `Int64` as one of type `T`. Both keep the bits and wrap as arithmetic
+  does, where `I64(x)` and `U8(n)` trap: a `U64` past `I64::max` is
+  negative, and `U8::fromI64(-1)` is 255. A generic function of
+  `T:Integer` does its arithmetic through them.
+- `n.i` is the [Gaussian integer](Complex.md#gaussian-integers) 0 + ni,
+  so `1 + 2.i` is 1 + 2i.
+
 ## Traps
 
 | Operation        | Traps when                                             |

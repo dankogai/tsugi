@@ -114,6 +114,9 @@ export type FnSig = {
   names?: string[];
   // A property: read as `value.name`, never called.
   prop?: boolean;
+  // The type whose extension the function is in, in the function's type
+  // parameters: `Complex<F64>::sin` settles them by it.
+  owner?: Type;
 };
 // `params` are the trait's own type parameters. `defaults` maps the short
 // name of each function an extension of the trait gives to its full name:
@@ -124,6 +127,8 @@ export type TraitInfo = {
   methods: string[];
   params: string[];
   defaults: Map<string, string>;
+  // The traits it refines, directly: every type of it is of those too.
+  supers: string[];
 };
 // One `extend Head<A, B>: Trait`. `args` are the impl's type parameters in
 // the order the type takes them; `methods` maps a method's short name to
@@ -248,6 +253,19 @@ const SET_OPS: Record<string, string> = {
   "|": "union",
   "&": "intersection",
   "~": "difference",
+};
+// On anything but a number `a + b` is `a.plus(b)`, and so on, and `-a` is
+// `a.unaryMinus()`: the arithmetic of a type of core's or the program's.
+const ARITH_OPS: Record<string, string> = {
+  "+": "plus",
+  "-": "minus",
+  "*": "times",
+  "/": "div",
+  "%": "rem",
+};
+const UNARY_OPS: Record<string, string> = {
+  "-": "unaryMinus",
+  "+": "unaryPlus",
 };
 // `x.count`, how many items a Bytes or an Array holds, is read like a field:
 // it is kept, not worked out.
@@ -518,6 +536,9 @@ const STANDARD_FNS = [
   "tan",
   "tanh",
   "trunc",
+  // C11's `conj` and `cproj` of a complex number.
+  "conj",
+  "proj",
   // And its `random`, a Float64.
   "random",
   // The eval library's, when a program has it.
@@ -581,7 +602,41 @@ function traitName(info: Info, mod: Module, ref: TraitRef): string {
 }
 
 function boundsOf(tparams: TypeParam[], info: Info, mod: Module): string[][] {
-  return tparams.map((p) => p.bounds.map((b) => traitName(info, mod, b)));
+  return tparams.map((p) => bounded(p, info, mod).map(([name]) => name));
+}
+
+// The traits a type parameter is bounded by: those written, each followed
+// by those it refines, directly or not, and each once. A trait refined is
+// given no arguments.
+function bounded(
+  p: TypeParam,
+  info: Info,
+  mod: Module,
+): [string, TraitRef | undefined][] {
+  const out: [string, TraitRef | undefined][] = [];
+  for (const b of p.bounds) {
+    const name = traitName(info, mod, b);
+    if (!out.some(([n]) => n === name)) out.push([name, b]);
+    for (const s of refined(info, name)) {
+      if (!out.some(([n]) => n === s)) out.push([s, undefined]);
+    }
+  }
+  return out;
+}
+
+// Every trait that `trait` refines, directly or through another.
+export function refined(info: Info, trait: string): string[] {
+  const out: string[] = [];
+  const visit = (t: string) => {
+    for (const s of info.traits.get(t)?.supers ?? []) {
+      if (!out.includes(s)) {
+        out.push(s);
+        visit(s);
+      }
+    }
+  };
+  visit(trait);
+  return out;
 }
 
 // The types a trait is given where it is named, `Sequence<E>`; `names` are
@@ -610,7 +665,9 @@ function boundArgsOf(
   names: string[],
 ): Type[][][] {
   return tparams.map((p) =>
-    p.bounds.map((b) => traitArgs(b, info, mod, names))
+    bounded(p, info, mod).map(([, b]) =>
+      b === undefined ? [] : traitArgs(b, info, mod, names)
+    )
   );
 }
 
@@ -867,7 +924,30 @@ export function check(program: Program): Info {
       methods: [],
       params: [],
       defaults: new Map(),
+      supers: [],
     });
+  }
+  // What each trait refines, which takes no type arguments, and refines
+  // nothing that refines it.
+  for (const d of program.traits) {
+    const supers: string[] = [];
+    for (const r of d.supers) {
+      const name = traitName(info, d.mod, r);
+      const decl = program.traits.find((t) => t.name === name);
+      if ((decl?.tparams.length ?? 0) > 0 || r.args.length > 0) {
+        fail(r.pos, "a trait refines only a trait without type parameters");
+      }
+      if (supers.includes(name)) {
+        fail(r.pos, "`" + r.name + "` is refined twice");
+      }
+      supers.push(name);
+    }
+    info.traits.get(d.name)!.supers = supers;
+  }
+  for (const d of program.traits) {
+    if (refined(info, d.name).includes(d.name)) {
+      fail(d.pos, "`" + d.short + "` refines itself");
+    }
   }
   for (const d of program.traits) {
     const self: Type = { k: "param", name: "Self" };
@@ -1028,6 +1108,8 @@ export function check(program: Program): Info {
     }
     selfType = undefined;
   }
+  const refines: { trait: string; head: string; shown: string; pos: Pos }[] =
+    [];
   for (const d of impls) {
     if (extended(d) !== undefined) continue;
     const tparams = typeParams(d.tparams, info, d.mod);
@@ -1186,6 +1268,7 @@ export function check(program: Program): Info {
         defaults: defaultsOf(m.params),
         names: m.params.map((p) => p.name),
         prop: m.prop,
+        owner: target,
       });
       program.fns.push(m);
     }
@@ -1213,6 +1296,19 @@ export function check(program: Program): Info {
               "` asks for",
           );
         }
+      }
+      refines.push({ trait, head, shown, pos: d.pos });
+    }
+  }
+  // A type of a trait is of every trait that one refines.
+  for (const r of refines) {
+    for (const s of info.traits.get(r.trait)!.supers) {
+      if (!info.impls.has(implKey(s, r.head))) {
+        fail(
+          r.pos,
+          "`" + r.shown + "` must implement `" + info.traits.get(s)!.short +
+            "` too, which `" + info.traits.get(r.trait)!.short + "` refines",
+        );
       }
     }
   }
@@ -1737,6 +1833,36 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       literal(e.l) && literal(e.r);
   }
 
+  // Whether `e` is a number written out: `1`, `-2.5`, `1 + 2`.
+  function numeral(e: Expr): boolean {
+    if (e.k === "float" || e.k === "int") return true;
+    if (e.k === "unary") return (e.op === "-" || e.op === "+") && numeral(e.e);
+    return e.k === "binary" && ["+", "-", "*", "/"].includes(e.op) &&
+      numeral(e.l) && numeral(e.r);
+  }
+
+  // `T::fromReal(e)`: the number `e` made a value of `t`, a type of core's
+  // or the program's, for arithmetic with one.
+  function fromReal(e: Expr, t: Type & { k: "adt" }): Expr {
+    if (numeral(e)) {
+      // A number written out is of the type `fromReal` wants for `t`:
+      // `z + 1.0` of a Complex<F32> makes `1.0` a Float32.
+      const f = info.fns.get(t.name + "::fromReal")!;
+      const env = bind(f.tparams, instantiate(f, e.pos));
+      unify(subst(f.ret, env), t);
+      if (f.params.length > 0) expr(e, prune(subst(f.params[0], env)));
+    }
+    const callee: Expr = {
+      k: "static",
+      pos: e.pos,
+      tyName: t.name,
+      name: "fromReal",
+      namePos: e.pos,
+      head: t.name,
+    };
+    return { k: "call", pos: e.pos, callee, args: [e] };
+  }
+
   // The type of the two operands of a comparison, which is one type.
   // Float literals on the left take theirs from the right.
   function sides(l: Expr, r: Expr, what: string): Type {
@@ -2203,13 +2329,40 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return t;
   }
 
+  // `Type<A>::name` settles the type parameters of `f`, of `Type`'s
+  // extension, as `Type<A>` gives them.
+  function owned(f: FnSig, targs: Type[], owner: Type | undefined, pos: Pos) {
+    if (owner === undefined || f.owner === undefined) return;
+    const mine = subst(f.owner, bind(f.tparams, targs));
+    if (!unify(mine, owner)) {
+      fail(pos, "this is of " + showType(mine) + ", not " + showType(owner));
+    }
+  }
+
   // What `Type::name` means: a function or a variable of that type. For a
   // type parameter it is a function of one of its traits, and `self` is the
   // parameter, which is then what `Self` is in the call.
   function typeMember(
     e: Expr,
-  ): { fn?: string; global?: string; self?: Type } {
+  ): { fn?: string; global?: string; self?: Type; owner?: Type } {
     if (e.k !== "static") return {};
+    if (e.head !== undefined) return { fn: e.head + "::" + e.name };
+    if (e.written !== undefined) {
+      // `Type<A>::name` is `Type::name` of that `Type<A>`.
+      const owner = resolveType(info, mod, sig.tparams, {
+        k: "name",
+        pos: e.pos,
+        name: e.tyName,
+        mod: e.mod,
+        args: e.written,
+      });
+      const s = typeMember({ ...e, written: undefined });
+      const f = s.fn === undefined ? undefined : info.fns.get(s.fn);
+      if (f?.owner === undefined) {
+        fail(e.namePos, "`" + e.name + "` is not of `" + showType(owner) + "`");
+      }
+      return { ...s, owner };
+    }
     let head: string | undefined = undefined;
     if (e.mod === undefined && sig.tparams.includes(e.tyName)) {
       const i = sig.tparams.indexOf(e.tyName);
@@ -2630,6 +2783,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const f = info.fns.get(s.fn!)!;
         const targs = instantiate(f, e.pos);
         if (s.self !== undefined) unify(targs[0], s.self);
+        owned(f, targs, s.owner, e.namePos);
         improve();
         if (f.prop) {
           // A property of the type is its function, called.
@@ -2753,6 +2907,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         // Set when the call is `Type::name(...)` on a type parameter.
         let self: Type | undefined = undefined;
+        // Set when it is `Type<A>::name(...)`.
+        let owner: Type | undefined = undefined;
         // 1 when the call is `value.name(...)`.
         let skip = 0;
         const callee = e.callee;
@@ -2760,6 +2916,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const s = typeMember(callee);
           name = s.fn;
           self = s.self;
+          owner = s.owner;
           if (name !== undefined && info.fns.get(name)?.prop) {
             fail(
               callee.namePos,
@@ -2869,6 +3026,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           const targs = instantiate(f, e.pos);
           if (self !== undefined) unify(targs[0], self);
+          if (callee.k === "static") owned(f, targs, owner, callee.namePos);
           improve();
           const env = bind(f.tparams, targs);
           const params = f.params.map((t) => subst(t, env));
@@ -3220,10 +3378,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const decl = info.adts.get(made)?.fields;
           // `Type(name: x)` is `Type::fromName(x)` when the type has that
           // function and no field `name`: `Bytes(base64: s)` is
-          // `Bytes::fromBase64(s)`.
-          const label = e.labels?.length === 1 && e.args.length === 1
-            ? e.labels[0]
-            : "";
+          // `Bytes::fromBase64(s)`. The arguments after the first keep
+          // their names: `Complex(abs: r, arg: t)` is
+          // `Complex::fromAbs(r, arg: t)`.
+          const label = e.args.length >= 1 ? e.labels?.[0] ?? "" : "";
           if (label !== "" && !decl?.some((f) => f.name === label)) {
             const builtin = e.mod === undefined &&
               ["Bool", "Byte", "Bytes", "Array"].includes(e.name);
@@ -3242,7 +3400,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                 k: "call",
                 callee,
                 args: e.args,
-                labels: undefined,
+                labels: e.labels!.length > 1
+                  ? ["", ...e.labels!.slice(1)]
+                  : undefined,
               });
               return exprInner(e, hint, drop);
             }
@@ -3549,6 +3709,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           negated = e.op === "-" && e.e.k === "int";
           const t = prune(expr(e.e, hint));
           negated = false;
+          if (t.k === "adt" || t.k === "param") {
+            const callee: Expr = {
+              k: "field",
+              pos: e.pos,
+              e: e.e,
+              name: UNARY_OPS[e.op],
+              namePos: e.pos,
+            };
+            Object.assign(e, { k: "call", callee, args: [] });
+            return exprInner(e, hint, drop);
+          }
           // With nothing else to go on, a number is an Int.
           if (t.k === "meta") unify(t, INT);
           else if (!isInteger(t) && !isFloat(t)) {
@@ -3668,6 +3839,42 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const t = sequence(e.l, what, hint);
           expect(e.r, t, what);
           return t;
+        }
+        const arith = ARITH_OPS[e.op];
+        if (arith !== undefined) {
+          // On a struct, a union or a type parameter, `a + b` is
+          // `a.plus(b)`. A number on the other side of a type that has
+          // `fromReal` is made one of it first: `1.0 + z` is
+          // `Complex::fromReal(1.0).plus(z)`.
+          const lt = literal(e.l) ? undefined : prune(expr(e.l));
+          const own = (t: Type | undefined) =>
+            t !== undefined && (t.k === "adt" || t.k === "param");
+          let rt: Type | undefined = undefined;
+          if (!literal(e.r) && (lt === undefined || !own(lt))) {
+            rt = prune(expr(e.r));
+          }
+          if (own(lt) || own(rt)) {
+            const t = own(lt) ? lt! : rt!;
+            const other = own(lt) ? e.r : e.l;
+            const ot = own(lt) ? (literal(e.r) ? undefined : expr(e.r)) : lt;
+            const number = ot === undefined
+              ? numeral(other)
+              : isInteger(prune(ot)) || isFloat(prune(ot));
+            const promoted = number && t.k === "adt" &&
+                info.fns.has(t.name + "::fromReal")
+              ? fromReal(other, t)
+              : other;
+            const [l, r] = own(lt) ? [e.l, promoted] : [promoted, e.r];
+            const callee: Expr = {
+              k: "field",
+              pos: e.pos,
+              e: l,
+              name: arith,
+              namePos: e.pos,
+            };
+            Object.assign(e, { k: "call", callee, args: [r] });
+            return exprInner(e, hint, drop);
+          }
         }
         // Arithmetic works on two Ints or two Floats; the two are
         // never mixed, and never converted behind the programmer's back.

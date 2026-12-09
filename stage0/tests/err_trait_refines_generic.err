@@ -1,0 +1,1 @@
+err_trait_refines_generic.tsugi:2:14: error: a trait refines only a trait without type parameters

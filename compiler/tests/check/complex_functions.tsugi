@@ -1,0 +1,53 @@
+// C11's functions of complex numbers, as functions of the type and at the
+// top.
+let main() {
+  let z = Complex(real: 1.0, imag: 2.0)
+  say(exp(z))
+  say(log(z))
+  say(z.sqrt())
+  say(sqrt(z))
+  say(pow(z, z))
+  say(sin(z))
+  say(cos(z))
+  say(tan(z))
+  say(asin(z))
+  say(acos(z))
+  say(atan(z))
+  say(sinh(z))
+  say(cosh(z))
+  say(tanh(z))
+  say(asinh(z))
+  say(acosh(z))
+  say(atanh(z))
+  say(Complex::sin(z) == sin(z))
+  say(Complex<F64>::exp(z) == exp(z))
+  say(Complex<F32>::log(Complex(real: F32(1.0), imag: F32(1.0))))
+  // Branch cuts keep the sign of a zero.
+  say(sqrt(-4.0 + 0.0.i))
+  say(sqrt(conj(-4.0 + 0.0.i)))
+  say(log(-1.0 + 0.0.i))
+  say(log(conj(-1.0 + 0.0.i)))
+  say(asin(2.0 + 0.0.i))
+  say(acosh(0.0.i))
+  say(atanh(1.0 + 0.0.i))
+  say(atanh(Complex(real: 1.0, imag: 1e-300)))
+  // And infinities and nans give what Annex G says.
+  let inf = 1.0 / 0.0
+  let nan = 0.0 / 0.0
+  say(exp(Complex(real: -inf, imag: 1.0)))
+  say(exp(Complex(real: inf, imag: nan)))
+  say(log(0.0.i))
+  say(sqrt(Complex(real: -inf, imag: 2.0)))
+  say(sqrt(Complex(real: 1.0, imag: inf)))
+  say(sinh(Complex(real: inf, imag: 0.0)))
+  say(cosh(Complex(real: 0.0, imag: inf)))
+  say(tanh(Complex(real: inf, imag: 1.0)))
+  say(asinh(Complex(real: inf, imag: inf)))
+  say(acos(Complex(real: -inf, imag: 1.0)))
+  say(atanh(Complex(real: nan, imag: inf)))
+  // A generic function of ElementaryFunctions takes floats and complex
+  // numbers alike.
+  say(twice(0.5))
+  say(twice(0.5.i))
+}
+let twice<Z:ElementaryFunctions>(x:Z):Z { Z::sin(Z::asin(x)) }

@@ -1,0 +1,3 @@
+trait Box<T> {}
+trait Shape: Box<I64> {}
+let main() {}

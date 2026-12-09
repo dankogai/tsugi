@@ -1,0 +1,1 @@
+err_static_type_args.tsugi:6:20: error: argument 1 of `Box::of` must be Int64, found Float64

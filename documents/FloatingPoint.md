@@ -249,7 +249,12 @@ let main() {
   `sin(1e22)` is right.
 - A `Float32` is worked out as a `Float64` and then rounded.
 - [`FloatingPoint`](trait.md#the-number-traits) asks for them all, so a
-  generic function can call `T::sin(x)`.
+  generic function can call `T::sin(x)`. Those that complex numbers have
+  too, `sin`, `exp`, `log`, `pow`, `sqrt` and the other trigonometric and
+  hyperbolic functions, it has through
+  [`ElementaryFunctions`](trait.md#the-number-traits), which it refines;
+  so the same functions at the top take a [complex number](Complex.md):
+  `sqrt(-1.0 + 0.0.i)` is `(0.0+1.0.i)`.
 - `Math.clz32`, `Math.imul`, `Math.fround` and `Math.f16round` are not
   here.
 - A file may declare a `log` of its own and still reach this one as
@@ -282,6 +287,31 @@ true
 
 `===` holds for every type; the [reference](reference.md#expressions) says
 what it means for each.
+
+### To other float types, and to complex numbers
+
+```tsugi
+let main() {
+  let x:F32 = 0.1
+  say(x.f64)
+  say(F32::fromF64(0.1))
+  say(2.0.i)
+  say(1.5 + 2.0.i)
+}
+```
+
+```text
+0.10000000149011612
+0.100000001
+(0.0+2.0.i)
+(1.5+2.0.i)
+```
+
+- `x.f64` is a float of either type as a `Float64`, and `T::fromF64(x)` a
+  `Float64` rounded to type `T`, as `F64(x)` and `F32(x)` are; a generic
+  function of `T:FloatingPoint` reaches its arithmetic through them.
+- `y.i` is the [complex number](Complex.md) 0 + yi, so `1.5 + 2.0.i` is
+  1.5 + 2i.
 
 ## Float32
 

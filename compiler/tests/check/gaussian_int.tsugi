@@ -1,0 +1,42 @@
+// Gaussian integers: complex numbers with integer parts.
+let main() {
+  let z = 3 + 4.i
+  say(z)
+  say(z.hex)
+  say(1 - 2.i)
+  say((1 - 2.i).hex)
+  say(z + 1)
+  say(z * z)
+  say(z * 2)
+  say(-z)
+  say(+z)
+  say(z.norm)
+  say(GaussianInt::conj(z))
+  say(z == GaussianInt(real: 3, imag: 4))
+  say(z != 3 - 4.i)
+  // The quotient is the nearest Gaussian integer, so the remainder is
+  // smaller in norm than the divisor.
+  say(z / (1 + 2.i))
+  say(z % (1 + 2.i))
+  say((27 + 23.i) / (8 + 1.i))
+  say((27 + 23.i) % (8 + 1.i))
+  say(((27 + 23.i) % (8 + 1.i)).norm < (8 + 1.i).norm)
+  say(7 / GaussianInt(real: 2, imag: 0))
+  say(GaussianInt(real: -7, imag: 0) / 2)
+  var v = 1 + 1.i
+  v *= 2
+  v -= 1.i
+  say(v)
+  // Of any integer type, wrapping as the type does.
+  say(I8(100).i * I8(2))
+  let u = GaussianInt(real: U8(250), imag: U8(0))
+  say(u + U8(10).i)
+  say((u + U8(10).i).hex)
+  let m:U64 = U64::max
+  say(m.i)
+  say(m.i.hex)
+  say(GaussianInt<I64>::origin)
+  say(GaussianInt<U8>::origin.hex)
+  let o:GaussianInt<I32> = GaussianInt::origin
+  say(o == I32(0).i)
+}

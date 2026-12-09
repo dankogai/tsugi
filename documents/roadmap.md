@@ -39,14 +39,14 @@ golden tests there. What is left before stage0 can go:
   it, and arguments by name for a variadic function.
 - Deriving `Equatable`, `Comparable` and `Printable` for structs and
   unions.
-- More of traits: parent traits, generic functions inside a trait, bounds
-  on a trait's parameters, functions of the type in an extension of a
-  trait, one `extend` for several traits, and two traits that ask one type
-  for the same name.
+- More of traits: generic functions inside a trait, a trait that refines
+  a trait with type parameters, bounds on a trait's parameters, functions
+  of the type in an extension of a trait, one `extend` for several traits,
+  two traits that ask one type for the same name, and an extension for a
+  trait that the type's own functions already satisfy.
 - More of extensions: `array(n, f)` and `bytes(xs)` as functions of their
   types, an extension for one instance of a generic
-  type (`Array<Bytes>`), and type arguments written out before `::`
-  (`Stack<I64>::empty`).
+  type (`Array<Bytes>`).
 - Trait values, where the extension is chosen at run time.
 - More of `String`: searching, splitting, a
   literal for a `Character`, String literals as patterns, and a way of
@@ -68,7 +68,10 @@ golden tests there. What is left before stage0 can go:
 ## Numbers
 
 - `parse` for the integer types other than `Int64`; a literal for one
-  `Byte`; arithmetic through a trait, so that generic code can add.
+  `Byte`; `plus` and the rest on the number types, so that one trait can
+  add numbers and complex numbers alike.
+- Comparing a complex number with a float directly, `z == 1.0`, as
+  arithmetic already does; and `Complex<F>` made of an integer literal.
 - `%` on `Float64` and `Float32`.
 - Printing the shortest decimal that reads back: `0.1` rather than
   `0.10000000000000001`.

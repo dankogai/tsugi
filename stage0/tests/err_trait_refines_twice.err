@@ -1,0 +1,1 @@
+err_trait_refines_twice.tsugi:2:14: error: `A` is refined twice

@@ -1,0 +1,7 @@
+struct Box<T> { .v:T }
+extend Box<T> {
+  let ::of(v:T):Box<T> { Box(v) }
+}
+let main() {
+  say(Box<I64>::of(1.5).v)
+}

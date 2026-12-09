@@ -1,1 +1,1 @@
-err_extend_generic_let.tsugi:2:15: error: a generic type cannot have variables of its own
+err_extend_generic_let.tsugi:2:21: error: a property of a generic type needs its type

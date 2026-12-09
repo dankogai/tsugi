@@ -38,9 +38,11 @@ Every value has a name or none has: `Point(3, y: 4)` is an error. The
 values are worked out in the order the fields are declared, however they
 are written. No dot is written when a field is given a value.
 
-One value with a name the type has no field of calls a function of the
-type: `Celsius(fahrenheit: 212.0)` is `Celsius::fromFahrenheit(212.0)`,
-if `Celsius` has that function. It gives what the function returns.
+A first value with a name the type has no field of calls a function of
+the type: `Celsius(fahrenheit: 212.0)` is `Celsius::fromFahrenheit(212.0)`,
+if `Celsius` has that function. It gives what the function returns. Any
+values after it are passed on with their names: `Complex(abs: r, arg: t)`
+is `Complex::fromAbs(r, arg: t)`.
 
 ```tsugi
 struct Celsius { .degrees:F64 }
@@ -131,6 +133,31 @@ let main() {
 one
 0
 Pair<Bytes, Int64>
+```
+
+An extension of a generic struct may give it properties of the type,
+with their type written. Each is worked out when it is read, and the
+type's arguments may be written before `::` to say which one is meant.
+
+```tsugi
+struct Stack<T> { .items:[T] }
+
+extend Stack<T> {
+  let ::empty:Stack<T> = Stack([])
+  var .push(x:T) { .items.push(x) }
+}
+
+let main() {
+  var s:Stack<I64> = Stack::empty
+  s.push(1)
+  say(s.items.count)
+  say(Stack<Bytes>::empty.items.count)
+}
+```
+
+```text
+1
+0
 ```
 
 ## A struct is a value
@@ -232,7 +259,9 @@ A function that changes the value it is called on is declared `var`, as
 declared `var` is called only on a `var`, which is why `p` is one.
 
 A struct is not `Equatable`, `Comparable`, `Hashable` or `Printable`
-until the program says how; see [trait.md](trait.md).
+until the program says how; see [trait.md](trait.md). Nor has it
+arithmetic, until it has `plus` and the rest: then `p + q` is
+`p.plus(q)`, as [operators.md](operators.md#arithmetic) has it.
 
 ## What a struct does not have
 

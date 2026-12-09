@@ -407,7 +407,17 @@ export type Expr =
     }
     // `Type::name`: something that belongs to a type rather than to one of
     // its values. The checker turns it into a `var` with `fn` or `global`.
-    | { k: "static"; tyName: string; mod?: string; name: string; namePos: Pos }
+    | {
+      k: "static";
+      tyName: string;
+      mod?: string;
+      name: string;
+      namePos: Pos;
+      // The type's full name, where the checker made the node and knows it.
+      head?: string;
+      // `Complex<F64>::sin`: the type's arguments, where they are written.
+      written?: TypeExpr[];
+    }
     | { k: "array"; elems: Expr[] } // `[a, b, c]`
     | { k: "map"; entries: MapEntry[] } // `[k: v, k: v]`, or `[:]` if empty
     | { k: "index"; e: Expr; i: Expr } // `e[i]`
@@ -530,6 +540,8 @@ export type TraitDecl = {
   pos: Pos;
   // `trait Sequence<Element>`: types that each extension settles.
   tparams: TypeParam[];
+  // `trait FloatingPoint: ElementaryFunctions`: the traits it refines.
+  supers: TraitRef[];
   methods: MethodSig[];
 };
 

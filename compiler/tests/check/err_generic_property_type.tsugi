@@ -1,0 +1,5 @@
+struct Box<T> { .v:T }
+extend Box<T> {
+  let ::none = 0
+}
+let main() {}

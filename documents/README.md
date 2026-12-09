@@ -14,6 +14,7 @@ Each standard type has a page of its own:
 | ------------------------------------ | -------------------------------------------- |
 | [Integers.md](Integers.md)           | `Int64`                                      |
 | [FloatingPoint.md](FloatingPoint.md) | `Float64` and `Float32`, and floats as text  |
+| [Complex.md](Complex.md)             | `Complex<F>` and `GaussianInt<I>`            |
 | [Bool.md](Bool.md)                   | `Bool`                                       |
 | [Bytes.md](Bytes.md)                 | `Bytes`, which is also text                  |
 | [String.md](String.md)               | `String`, `Character`, literals and templates |

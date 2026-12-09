@@ -336,11 +336,13 @@ The name of the type makes a value of it. There is no `new`.
   name.
 - Only a struct is made by the name of its type; a value of a union is
   made by one of its [choices](#unions).
-- `Name(label: x)`, one value with a label, is `Name::fromLabel(x)` when
-  the type has that function and no field `label`: the label, its first
-  letter made upper case, after `from`. This holds for any type with such
-  a function, `Bytes(base64: s)` being `Bytes::fromBase64(s)`, and what
-  it gives is what the function returns, an optional one as often as not.
+- `Name(label: x)`, a first value with a label, is `Name::fromLabel(x)`
+  when the type has that function and no field `label`: the label, its
+  first letter made upper case, after `from`. Any values after the first
+  are passed on with their labels: `Complex(abs: r, arg: t)` is
+  `Complex::fromAbs(r, arg: t)`. This holds for any type with such a
+  function, `Bytes(base64: s)` being `Bytes::fromBase64(s)`, and what it
+  gives is what the function returns, an optional one as often as not.
 
 ### Tuples
 
@@ -654,7 +656,9 @@ means the same, and is needed only to implement a [trait](#traits).
   type: `Type::name`. Inside `extend` the `::` may be left out. It is a
   [top-level variable](#top-level-variables) in every other way, initialized
   where it is written among the file's others. A generic type cannot have
-  variables.
+  variables; its extension may give it properties of the type,
+  `let ::name:Type = expr`, with the type written, worked out each time
+  they are read, as a trait's are: `Complex<F64>::origin`.
 - Inside these declarations `Self` means the type, so `Self::name` is another way
   to write `Type::name`, and `::name` alone is a shorter one: `.name` is
   to `self` what `::name` is to `Self`.
@@ -737,6 +741,7 @@ trait Name {
   let ::name:Type
   ...
 }
+trait Name: Trait + Trait { ... }
 ```
 
 A trait declares functions without bodies, of a value (`.name`) or of the
@@ -763,8 +768,12 @@ the type. They become functions of the type like any other, so
 - A trait can be implemented for a type at most once in a program.
 - Because a type has one function of each name, a type cannot implement two
   traits that both ask for the same name.
-- A trait has no parent traits, and the functions it asks for have no
-  type parameters of their own.
+- `trait Name: A + B` refines `A` and `B`: a type that implements `Name`
+  must implement them too, each in an extension of its own, and a type
+  parameter bound by `Name` has their functions as well. A trait refines
+  what those refine in turn, but never itself, and only traits without
+  type parameters.
+- The functions a trait asks for have no type parameters of their own.
 - One `extend` names at most one trait, and holds no variables when it
   names one.
 
@@ -858,18 +867,24 @@ generic code too, so `nan <= nan` is false as IEEE 754 has it. For every
 other type `<=` and `>=` are defined by `less` as above, which for an array
 holding a `nan` makes them true where `<` is false.
 
-Five traits sort the number types, and each type implements those that
+Six traits sort the number types, and each type implements those that
 fit it:
 
 ```
 trait Numeric         { let .abs():Self }
-trait Integer         {
+trait Integer: Printable {
   let ::max:Self; let ::min:Self
   let .advanced(by:Int64):Self; let .distance(to:Self):Int64
+  let .i64:Int64; let ::fromI64(x:Int64):Self; let .hex:String
 }
 trait SignedInteger   {}
 trait UnsignedInteger {}
-trait FloatingPoint {
+trait ElementaryFunctions {
+  let ::exp(x:Self):Self; let ::log(x:Self):Self
+  let ::pow(x:Self, y:Self):Self; let .sqrt():Self
+  let ::sin(x:Self):Self; let ::asinh(x:Self):Self  // and the rest
+}
+trait FloatingPoint: ElementaryFunctions + Printable {
   let ::nan:Self
   let ::infinity:Self
   let ::pi:Self
@@ -877,10 +892,12 @@ trait FloatingPoint {
   let ::leastNormalMagnitude:Self
   let ::leastNonzeroMagnitude:Self
   let ::ulpOfOne:Self
-  let .sqrt():Self; let .ceil():Self; let .floor():Self
+  let .ceil():Self; let .floor():Self
   let .trunc():Self; let .round():Self
   let .min(b:Self):Self; let .max(b:Self):Self
-  let ::sin(x:Self):Self; let ::atan2(y:Self, x:Self):Self  // and the rest
+  let ::atan2(y:Self, x:Self):Self; let ::hypot(x:Self, y:Self):Self
+  // and the rest
+  let .f64:Float64; let ::fromF64(x:Float64):Self; let .hex:String
 }
 ```
 
@@ -888,7 +905,12 @@ trait FloatingPoint {
 each of which is also `SignedInteger` or `UnsignedInteger`; and
 `FloatingPoint` is `Float64` and `Float32`, and asks for the functions of
 JavaScript's `Math`, which [FloatingPoint.md](FloatingPoint.md#the-functions-of-math)
-lists. `x.abs()` of the least value
+lists. `ElementaryFunctions` has those of them that complex numbers have
+too: `acos`, `acosh`, `asin`, `asinh`, `atan`, `atanh`, `cos`, `cosh`,
+`exp`, `log`, `pow`, `sin`, `sinh`, `sqrt`, `tan` and `tanh`.
+`Complex<F>` implements it as well. `x.i64` and `T::fromI64(n)` carry an
+integer to an Int64 and back, wrapping; `x.f64` and `T::fromF64(x)` do
+the same for a float, rounding. `x.abs()` of the least value
 of a signed integer type is that value. See
 [trait.md](trait.md#the-number-traits).
 
@@ -1026,14 +1048,14 @@ From loosest to tightest binding:
 | `===` `!==`                 | any type                             | identical, and not; same level |
 | `<` `<=` `>` `>=`           | any type with [`Comparable`](#standard-traits) | comparisons do not chain   |
 | `..<` `...`                 | two integers of one type             | a [`Range`](#ranges); they do not chain |
-| `+` `-`                     | `Int64`, `Float64`, `Float32`        |                               |
+| `+` `-`                     | numbers, or a type with `plus`, `minus` | see below                  |
 | `++`                        | `Bytes`, `[T]`                  | concatenation; level of `+`   |
 | `\|` `~`                    | `Int64`, or a type with `union`, `difference` | bitwise or, exclusive or; level of `+` |
-| `*` `/`                     | `Int64`, `Float64`, `Float32`        |                               |
-| `%`                         | `Int64`                              | remainder; level of `*`       |
+| `*` `/`                     | numbers, or a type with `times`, `div` | see below                   |
+| `%`                         | integers, or a type with `rem`       | remainder; level of `*`       |
 | `&`                         | `Int64`, or a type with `intersection` | bitwise and; level of `*`   |
 | `<<` `>>`                   | `Int64`                              | shifts; `>>` keeps the sign   |
-| unary `-` `+`               | `Int64`, `Float64`, `Float32`        |                               |
+| unary `-` `+`               | numbers, or a type with `unaryMinus`, `unaryPlus` |                  |
 | unary `!`                   | `Bool`                               | level of unary `-`            |
 | unary `~`                   | `Int64`                              | every bit flipped; level of unary `-` |
 | `try`                       | `Result<T, E>`, `T?`                 | the value, or else the function returns the failure; level of unary `-` |
@@ -1043,6 +1065,15 @@ Binary operators of one level group left to right, except comparisons,
 which cannot be chained at all: `a < b < c` is an error. Both operands of a binary operator have the same type; nothing is
 converted implicitly. Postfix forms bind tighter than unary ones, so `-x.hex`
 means `-(x.hex)`.
+
+On a struct, a union or a type parameter, `a + b` is `a.plus(b)`, `a - b`
+`a.minus(b)`, `a * b` `a.times(b)`, `a / b` `a.div(b)`, `a % b`
+`a.rem(b)`, `-a` `a.unaryMinus()` and `+a` `a.unaryPlus()`; on a type
+parameter they are the functions its traits ask for. If the other operand
+is a number, a literal or of a number type, and the type has a function
+`::fromReal`, the number is first made `Type::fromReal(n)`: `1.0 + z` is
+`Complex::fromReal(1.0).plus(z)`. Compound assignments follow, as `a += b`
+is `a = a + b`.
 
 `a === b` says whether the two are identical, and `a !== b` that they
 are not. It is what JavaScript's `Object.is` is, asks nothing of the
@@ -1271,12 +1302,17 @@ A function value is written in braces, a closure:
 ## Generics
 
 Types and functions may declare type parameters in `<...>`. Type arguments
-are never written where a generic thing is used; they are inferred from the
+are not written where a generic thing is used; they are inferred from the
 arguments, the expected result, or an annotation:
 
 ```
 let empty:List<I64> = nil
 ```
+
+A generic type's arguments may be written before `::`, where nothing else
+would tell them: `Complex<F32>::origin`, `Complex<F64>::sin(z)`. They
+settle the type parameters of the extension the function or property is
+in, and must agree with the arguments.
 
 Inside a generic function a type parameter is opaque: nothing can be done
 with a value of type `T` except pass it around, and call the functions of
@@ -1349,7 +1385,15 @@ union Result<T, E> { .ok(T), .err(E) }
 union FileError { .notFound, .denied, .isDirectory, .noSpace, .other(I64) }
 struct Iterator<Element> { ... }
 struct Set<T> { ... }
+struct Complex<F> { .real:F, .imag:F }
+struct GaussianInt<I> { .real:I, .imag:I }
 ```
+
+`Complex<F>` of a `FloatingPoint` `F` is a complex number, with the
+arithmetic operators, C11's functions and Annex G's special values;
+`GaussianInt<I>` of an `Integer` `I` is one with integer parts, whose
+`/` rounds to the nearest. `y.i` is `yi` of any number `y`.
+[Complex.md](Complex.md) has them in full.
 
 `T?` implements `Equatable` when `T` does, and `Printable` likewise, as `nil` or
 `some(x)`. `Result<T, E>` does when both `T` and `E` do, and prints as

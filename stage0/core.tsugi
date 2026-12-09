@@ -121,8 +121,7 @@ extend Int64 {
     .textRadix(radix, sign: sign, prefix: prefix)
   }
 
-  // `-0x2a`, `0x0` and `+0x2a`: the sign but for zero, and the base.
-  let .hex:String { .textRadix(16, sign: true, prefix: true) }
+  // `-0o52`, `0o0` and `+0o52`: the sign but for zero, and the base.
   let .oct:String { .textRadix(8, sign: true, prefix: true) }
   let .bin:String { .textRadix(2, sign: true, prefix: true) }
 }
@@ -198,24 +197,56 @@ trait Numeric {
 }
 
 // The integers: the greatest and the least of the type, the integer
-// `by` steps away, and how many steps away `to` is.
-trait Integer {
+// `by` steps away, and how many steps away `to` is. `i64` is the integer
+// as an Int64, and `fromI64` an Int64 as one of the type, both wrapping as
+// arithmetic does: `U8::fromI64(-1)` is 255. `hex` is the integer in base
+// 16 as `x.hex` writes it.
+trait Integer: Printable {
   let ::max:Self
   let ::min:Self
   let .advanced(by:I64):Self
   let .distance(to:Self):I64
+  let .i64:I64
+  let ::fromI64(x:I64):Self
+  let .hex:String
 }
 
 // The integers with a sign, and those without.
 trait SignedInteger {}
 trait UnsignedInteger {}
 
+// The functions that both the floats and the complex numbers have, as
+// functions of the type: `F64::sin(x)`, `Complex<F64>::sin(z)`. The
+// square root is one of the value, as it always was: `x.sqrt()`. The
+// functions of the same names at the top call them: `sin(x)`, `sqrt(x)`.
+trait ElementaryFunctions {
+  let ::acos(x:Self):Self
+  let ::acosh(x:Self):Self
+  let ::asin(x:Self):Self
+  let ::asinh(x:Self):Self
+  let ::atan(x:Self):Self
+  let ::atanh(x:Self):Self
+  let ::cos(x:Self):Self
+  let ::cosh(x:Self):Self
+  let ::exp(x:Self):Self
+  let ::log(x:Self):Self
+  let ::pow(x:Self, y:Self):Self
+  let ::sin(x:Self):Self
+  let ::sinh(x:Self):Self
+  let ::tan(x:Self):Self
+  let ::tanh(x:Self):Self
+  let .sqrt():Self
+}
+
 // The floats. `greatestFiniteMagnitude` is the last number before
 // infinity, `leastNormalMagnitude` the least with a full significand,
 // `leastNonzeroMagnitude` the least above zero, and `ulpOfOne` the step
 // from 1 to the next number. The functions of JavaScript's `Math` are asked
-// for too, which the functions of the same names at the top call.
-trait FloatingPoint {
+// for too, which the functions of the same names at the top call; those
+// that complex numbers have are ElementaryFunctions'. `f64` is the float
+// as a Float64, `fromF64` a Float64 rounded to one of the type, and `hex`
+// the float in base 16 as `x.hex` writes it.
+trait FloatingPoint: ElementaryFunctions + Printable {
   let ::nan:Self
   let ::infinity:Self
   let ::pi:Self
@@ -223,10 +254,9 @@ trait FloatingPoint {
   let ::leastNormalMagnitude:Self
   let ::leastNonzeroMagnitude:Self
   let ::ulpOfOne:Self
-  // The square root; the whole number at or above, at or below, toward
-  // zero and nearest, a half going away from zero; and the lesser and the
-  // greater of two, which is nan if either is.
-  let .sqrt():Self
+  // The whole number at or above, at or below, toward zero and nearest, a
+  // half going away from zero; and the lesser and the greater of two, which
+  // is nan if either is. The square root is ElementaryFunctions'.
   let .ceil():Self
   let .floor():Self
   let .trunc():Self
@@ -234,33 +264,21 @@ trait FloatingPoint {
   let .min(b:Self):Self
   let .max(b:Self):Self
   // The rest of the functions of JavaScript's `Math`, as functions of the
-  // type: `F64::sin(x)`.
-  let ::acos(x:Self):Self
-  let ::acosh(x:Self):Self
-  let ::asin(x:Self):Self
-  let ::asinh(x:Self):Self
-  let ::atan(x:Self):Self
+  // type: `F64::hypot(x, y)`.
   let ::atan2(y:Self, x:Self):Self
-  let ::atanh(x:Self):Self
   let ::cbrt(x:Self):Self
-  let ::cos(x:Self):Self
-  let ::cosh(x:Self):Self
-  let ::exp(x:Self):Self
   let ::expm1(x:Self):Self
   let ::hypot(x:Self, y:Self):Self
-  let ::log(x:Self):Self
   let ::log10(x:Self):Self
   let ::log1p(x:Self):Self
   let ::log2(x:Self):Self
-  let ::pow(x:Self, y:Self):Self
   let ::sign(x:Self):Self
-  let ::sin(x:Self):Self
-  let ::sinh(x:Self):Self
-  let ::tan(x:Self):Self
-  let ::tanh(x:Self):Self
   // A number from 0 up to but not 1, every one of the evenly spaced numbers
   // of the type's significand alike to come, from the host's random bytes.
   let ::random():Self
+  let .f64:F64
+  let ::fromF64(x:F64):Self
+  let .hex:String
 }
 
 extend I8:Numeric { let .abs():I8 { if self < 0 { -self } else { self } } }
@@ -279,6 +297,9 @@ extend I8:Integer {
   let ::min = -128
   let .advanced(by:I64):I8 { I8(I64(self) + by) }
   let .distance(to:I8):I64 { I64(to) - I64(self) }
+  let .i64:I64 { I64(self) }
+  let ::fromI64(x:I64):I8 { I8((x << 56) >> 56) }
+  let .hex:String { .textRadix(16, sign: true, prefix: true) }
 }
 extend I8:SignedInteger {}
 extend I16:Integer {
@@ -286,6 +307,9 @@ extend I16:Integer {
   let ::min = -32768
   let .advanced(by:I64):I16 { I16(I64(self) + by) }
   let .distance(to:I16):I64 { I64(to) - I64(self) }
+  let .i64:I64 { I64(self) }
+  let ::fromI64(x:I64):I16 { I16((x << 48) >> 48) }
+  let .hex:String { .textRadix(16, sign: true, prefix: true) }
 }
 extend I16:SignedInteger {}
 extend I32:Integer {
@@ -293,6 +317,9 @@ extend I32:Integer {
   let ::min = -2147483648
   let .advanced(by:I64):I32 { I32(I64(self) + by) }
   let .distance(to:I32):I64 { I64(to) - I64(self) }
+  let .i64:I64 { I64(self) }
+  let ::fromI64(x:I64):I32 { I32((x << 32) >> 32) }
+  let .hex:String { .textRadix(16, sign: true, prefix: true) }
 }
 extend I32:SignedInteger {}
 extend I64:Integer {
@@ -300,6 +327,9 @@ extend I64:Integer {
   let ::min = 0 - 9223372036854775807 - 1
   let .advanced(by:I64):I64 { self + by }
   let .distance(to:I64):I64 { to - self }
+  let .i64:I64 { self }
+  let ::fromI64(x:I64):I64 { x }
+  let .hex:String { .textRadix(16, sign: true, prefix: true) }
 }
 extend I64:SignedInteger {}
 extend U8:Integer {
@@ -307,6 +337,9 @@ extend U8:Integer {
   let ::min = 0
   let .advanced(by:I64):U8 { U8(I64(self) + by) }
   let .distance(to:U8):I64 { I64(to) - I64(self) }
+  let .i64:I64 { I64(self) }
+  let ::fromI64(x:I64):U8 { U8(x & 0xff) }
+  let .hex:String { .textRadix(16, prefix: true) }
 }
 extend U8:UnsignedInteger {}
 extend U16:Integer {
@@ -314,6 +347,9 @@ extend U16:Integer {
   let ::min = 0
   let .advanced(by:I64):U16 { U16(I64(self) + by) }
   let .distance(to:U16):I64 { I64(to) - I64(self) }
+  let .i64:I64 { I64(self) }
+  let ::fromI64(x:I64):U16 { U16(x & 0xffff) }
+  let .hex:String { .textRadix(16, prefix: true) }
 }
 extend U16:UnsignedInteger {}
 extend U32:Integer {
@@ -321,6 +357,9 @@ extend U32:Integer {
   let ::min = 0
   let .advanced(by:I64):U32 { U32(I64(self) + by) }
   let .distance(to:U32):I64 { I64(to) - I64(self) }
+  let .i64:I64 { I64(self) }
+  let ::fromI64(x:I64):U32 { U32(x & 0xffffffff) }
+  let .hex:String { .textRadix(16, prefix: true) }
 }
 extend U32:UnsignedInteger {}
 extend U64:Integer {
@@ -332,6 +371,22 @@ extend U64:Integer {
   let .distance(to:U64):I64 {
     if self <= to { I64(to - self) } else { 0 - I64(self - to) }
   }
+  // The bits as they are: the integers past Int64 are negative.
+  let .i64:I64 {
+    if self <= U64(9223372036854775807) {
+      I64(self)
+    } else {
+      I64(self - U64(9223372036854775807) - U64(1)) - 9223372036854775807 - 1
+    }
+  }
+  let ::fromI64(x:I64):U64 {
+    if x >= 0 {
+      U64(x)
+    } else {
+      U64(x & 9223372036854775807) + U64(9223372036854775807) + U64(1)
+    }
+  }
+  let .hex:String { .textRadix(16, prefix: true) }
 }
 extend U64:UnsignedInteger {}
 
@@ -343,7 +398,6 @@ extend F64:FloatingPoint {
   let ::leastNormalMagnitude = 0x1p-1022
   let ::leastNonzeroMagnitude = 0x1p-1074
   let ::ulpOfOne = 0x1p-52
-  let .sqrt():F64 { sqrt64(self) }
   let .ceil():F64 { ceil64(self) }
   let .floor():F64 { floor64(self) }
   let .trunc():F64 { trunc64(self) }
@@ -354,32 +408,40 @@ extend F64:FloatingPoint {
   // With a nan it is nan, and the negative zero is the lesser of the zeros.
   let .min(b:F64):F64 { min64(self, b) }
   let .max(b:F64):F64 { max64(self, b) }
+  let ::atan2(y:F64, x:F64):F64 { mathAtan2(y, x) }
+  let ::cbrt(x:F64):F64 { mathCbrt(x) }
+  let ::expm1(x:F64):F64 { mathExpm1(x) }
+  let ::hypot(x:F64, y:F64):F64 { mathHypot(x, y) }
+  let ::log10(x:F64):F64 { mathLog10(x) }
+  let ::log1p(x:F64):F64 { mathLog1p(x) }
+  let ::log2(x:F64):F64 { mathLog2(x) }
+  let ::sign(x:F64):F64 { mathSign(x) }
+  let ::random():F64 {
+    F64((randomBits() >> 11) & 0x1fffffffffffff) * 0x1p-53
+  }
+  let .f64:F64 { self }
+  let ::fromF64(x:F64):F64 { x }
+  let .hex:String {
+    .textRadix(16, sign: true, prefix: true, expsign: true)
+  }
+}
+extend F64:ElementaryFunctions {
+  let .sqrt():F64 { sqrt64(self) }
   let ::acos(x:F64):F64 { mathAcos(x) }
   let ::acosh(x:F64):F64 { mathAcosh(x) }
   let ::asin(x:F64):F64 { mathAsin(x) }
   let ::asinh(x:F64):F64 { mathAsinh(x) }
   let ::atan(x:F64):F64 { mathAtan(x) }
-  let ::atan2(y:F64, x:F64):F64 { mathAtan2(y, x) }
   let ::atanh(x:F64):F64 { mathAtanh(x) }
-  let ::cbrt(x:F64):F64 { mathCbrt(x) }
   let ::cos(x:F64):F64 { mathCos(x) }
   let ::cosh(x:F64):F64 { mathCosh(x) }
   let ::exp(x:F64):F64 { mathExp(x) }
-  let ::expm1(x:F64):F64 { mathExpm1(x) }
-  let ::hypot(x:F64, y:F64):F64 { mathHypot(x, y) }
   let ::log(x:F64):F64 { mathLog(x) }
-  let ::log10(x:F64):F64 { mathLog10(x) }
-  let ::log1p(x:F64):F64 { mathLog1p(x) }
-  let ::log2(x:F64):F64 { mathLog2(x) }
   let ::pow(x:F64, y:F64):F64 { mathPow(x, y) }
-  let ::sign(x:F64):F64 { mathSign(x) }
   let ::sin(x:F64):F64 { mathSin(x) }
   let ::sinh(x:F64):F64 { mathSinh(x) }
   let ::tan(x:F64):F64 { mathTan(x) }
   let ::tanh(x:F64):F64 { mathTanh(x) }
-  let ::random():F64 {
-    F64((randomBits() >> 11) & 0x1fffffffffffff) * 0x1p-53
-  }
 }
 extend F32:FloatingPoint {
   let ::nan = 0.0 / 0.0
@@ -389,7 +451,6 @@ extend F32:FloatingPoint {
   let ::leastNormalMagnitude = 0x1p-126
   let ::leastNonzeroMagnitude = 0x1p-149
   let ::ulpOfOne = 0x1p-23
-  let .sqrt():F32 { sqrt32(self) }
   let .ceil():F32 { ceil32(self) }
   let .floor():F32 { floor32(self) }
   let .trunc():F32 { trunc32(self) }
@@ -400,30 +461,38 @@ extend F32:FloatingPoint {
   // With a nan it is nan, and the negative zero is the lesser of the zeros.
   let .min(b:F32):F32 { min32(self, b) }
   let .max(b:F32):F32 { max32(self, b) }
+  let ::atan2(y:F32, x:F32):F32 { F32(mathAtan2(F64(y), F64(x))) }
+  let ::cbrt(x:F32):F32 { F32(mathCbrt(F64(x))) }
+  let ::expm1(x:F32):F32 { F32(mathExpm1(F64(x))) }
+  let ::hypot(x:F32, y:F32):F32 { F32(mathHypot(F64(x), F64(y))) }
+  let ::log10(x:F32):F32 { F32(mathLog10(F64(x))) }
+  let ::log1p(x:F32):F32 { F32(mathLog1p(F64(x))) }
+  let ::log2(x:F32):F32 { F32(mathLog2(F64(x))) }
+  let ::sign(x:F32):F32 { F32(mathSign(F64(x))) }
+  let ::random():F32 { F32(F64((randomBits() >> 40) & 0xffffff) * 0x1p-24) }
+  let .f64:F64 { F64(self) }
+  let ::fromF64(x:F64):F32 { F32(x) }
+  let .hex:String {
+    .textRadix(16, sign: true, prefix: true, expsign: true)
+  }
+}
+extend F32:ElementaryFunctions {
+  let .sqrt():F32 { sqrt32(self) }
   let ::acos(x:F32):F32 { F32(mathAcos(F64(x))) }
   let ::acosh(x:F32):F32 { F32(mathAcosh(F64(x))) }
   let ::asin(x:F32):F32 { F32(mathAsin(F64(x))) }
   let ::asinh(x:F32):F32 { F32(mathAsinh(F64(x))) }
   let ::atan(x:F32):F32 { F32(mathAtan(F64(x))) }
-  let ::atan2(y:F32, x:F32):F32 { F32(mathAtan2(F64(y), F64(x))) }
   let ::atanh(x:F32):F32 { F32(mathAtanh(F64(x))) }
-  let ::cbrt(x:F32):F32 { F32(mathCbrt(F64(x))) }
   let ::cos(x:F32):F32 { F32(mathCos(F64(x))) }
   let ::cosh(x:F32):F32 { F32(mathCosh(F64(x))) }
   let ::exp(x:F32):F32 { F32(mathExp(F64(x))) }
-  let ::expm1(x:F32):F32 { F32(mathExpm1(F64(x))) }
-  let ::hypot(x:F32, y:F32):F32 { F32(mathHypot(F64(x), F64(y))) }
   let ::log(x:F32):F32 { F32(mathLog(F64(x))) }
-  let ::log10(x:F32):F32 { F32(mathLog10(F64(x))) }
-  let ::log1p(x:F32):F32 { F32(mathLog1p(F64(x))) }
-  let ::log2(x:F32):F32 { F32(mathLog2(F64(x))) }
   let ::pow(x:F32, y:F32):F32 { F32(mathPow(F64(x), F64(y))) }
-  let ::sign(x:F32):F32 { F32(mathSign(F64(x))) }
   let ::sin(x:F32):F32 { F32(mathSin(F64(x))) }
   let ::sinh(x:F32):F32 { F32(mathSinh(F64(x))) }
   let ::tan(x:F32):F32 { F32(mathTan(F64(x))) }
   let ::tanh(x:F32):F32 { F32(mathTanh(F64(x))) }
-  let ::random():F32 { F32(F64((randomBits() >> 40) & 0xffffff) * 0x1p-24) }
 }
 
 // `x.text(radix: r, sign: s, prefix: p, expsign: e)`: in base 10, the
@@ -469,7 +538,6 @@ extend Float64 {
   }
 
   // The hex float, `+0x1.8p+1`: nothing rounded, the digits the bits.
-  let .hex:String { .textRadix(16, sign: true, prefix: true, expsign: true) }
 
   // The 64 bits of the number, read as an integer.
   let .bits():I64 { floatBits(self) }
@@ -535,7 +603,6 @@ extend Float32 {
   ):String {
     .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
   }
-  let .hex:String { .textRadix(16, sign: true, prefix: true, expsign: true) }
   let .bits():I64 { floatBits32(self) }
 
   // The nearest whole number, a half going to the even one.
@@ -1982,41 +2049,728 @@ let mathSign(x:F64):F64 {
 }
 
 // The functions of JavaScript's `Math` for any float type: `sin(x)` is
-// `F64::sin(x)` of a Float64 and `F32::sin(x)` of a Float32.
-// `abs` is of any number, integers too.
+// `F64::sin(x)` of a Float64 and `F32::sin(x)` of a Float32. Those of
+// ElementaryFunctions are of complex numbers too: `sin(z)` is
+// `Complex<F64>::sin(z)`. `abs` is of any number, integers too.
 let abs<N:Numeric>(x:N):N { x.abs() }
-let acos<F:FloatingPoint>(x:F):F { F::acos(x) }
-let acosh<F:FloatingPoint>(x:F):F { F::acosh(x) }
-let asin<F:FloatingPoint>(x:F):F { F::asin(x) }
-let asinh<F:FloatingPoint>(x:F):F { F::asinh(x) }
-let atan<F:FloatingPoint>(x:F):F { F::atan(x) }
+let acos<Z:ElementaryFunctions>(x:Z):Z { Z::acos(x) }
+let acosh<Z:ElementaryFunctions>(x:Z):Z { Z::acosh(x) }
+let asin<Z:ElementaryFunctions>(x:Z):Z { Z::asin(x) }
+let asinh<Z:ElementaryFunctions>(x:Z):Z { Z::asinh(x) }
+let atan<Z:ElementaryFunctions>(x:Z):Z { Z::atan(x) }
 let atan2<F:FloatingPoint>(y:F, x:F):F { F::atan2(y, x) }
-let atanh<F:FloatingPoint>(x:F):F { F::atanh(x) }
+let atanh<Z:ElementaryFunctions>(x:Z):Z { Z::atanh(x) }
 let cbrt<F:FloatingPoint>(x:F):F { F::cbrt(x) }
 let ceil<F:FloatingPoint>(x:F):F { x.ceil() }
-let cos<F:FloatingPoint>(x:F):F { F::cos(x) }
-let cosh<F:FloatingPoint>(x:F):F { F::cosh(x) }
-let exp<F:FloatingPoint>(x:F):F { F::exp(x) }
+let cos<Z:ElementaryFunctions>(x:Z):Z { Z::cos(x) }
+let cosh<Z:ElementaryFunctions>(x:Z):Z { Z::cosh(x) }
+let exp<Z:ElementaryFunctions>(x:Z):Z { Z::exp(x) }
 let expm1<F:FloatingPoint>(x:F):F { F::expm1(x) }
 let floor<F:FloatingPoint>(x:F):F { x.floor() }
 let hypot<F:FloatingPoint>(x:F, y:F):F { F::hypot(x, y) }
-let log<F:FloatingPoint>(x:F):F { F::log(x) }
+let log<Z:ElementaryFunctions>(x:Z):Z { Z::log(x) }
 let log10<F:FloatingPoint>(x:F):F { F::log10(x) }
 let log1p<F:FloatingPoint>(x:F):F { F::log1p(x) }
 let log2<F:FloatingPoint>(x:F):F { F::log2(x) }
 let max<F:FloatingPoint>(x:F, y:F):F { x.max(y) }
 let min<F:FloatingPoint>(x:F, y:F):F { x.min(y) }
-let pow<F:FloatingPoint>(x:F, y:F):F { F::pow(x, y) }
+let pow<Z:ElementaryFunctions>(x:Z, y:Z):Z { Z::pow(x, y) }
 let round<F:FloatingPoint>(x:F):F { x.round() }
 let sign<F:FloatingPoint>(x:F):F { F::sign(x) }
-let sin<F:FloatingPoint>(x:F):F { F::sin(x) }
-let sinh<F:FloatingPoint>(x:F):F { F::sinh(x) }
-let sqrt<F:FloatingPoint>(x:F):F { x.sqrt() }
-let tan<F:FloatingPoint>(x:F):F { F::tan(x) }
-let tanh<F:FloatingPoint>(x:F):F { F::tanh(x) }
+let sin<Z:ElementaryFunctions>(x:Z):Z { Z::sin(x) }
+let sinh<Z:ElementaryFunctions>(x:Z):Z { Z::sinh(x) }
+let sqrt<Z:ElementaryFunctions>(x:Z):Z { x.sqrt() }
+let tan<Z:ElementaryFunctions>(x:Z):Z { Z::tan(x) }
+let tanh<Z:ElementaryFunctions>(x:Z):Z { Z::tanh(x) }
 let trunc<F:FloatingPoint>(x:F):F { x.trunc() }
 // As JavaScript's, a Float64: `F32::random()` is the one of a Float32.
 let random():F64 { F64::random() }
+
+// `x + yi`, C11's `double complex` and `float complex`: a complex number
+// of either float type. `Complex(real: x, imag: y)` makes one, and so does
+// `Complex(abs: r, arg: t)`, which is r(cos t + i sin t). `y.i` is `yi`,
+// so `1.0 + 2.0.i` is one too: a float on either side of `+`, `-`, `*` or
+// `/` is taken as a complex number. The arithmetic and the functions work
+// in Float64 and round once to the type, and keep the infinities and the
+// signed zeros as C11's Annex G says.
+struct Complex<F> {
+  .real:F,
+  .imag:F,
+}
+
+extend Complex<F:FloatingPoint> {
+  // 0 + 0i.
+  let ::origin:Complex<F> = Complex(
+    real: F::fromF64(0.0),
+    imag: F::fromF64(0.0),
+  )
+  // `x + 0i`, which is what `x + z` makes of `x`.
+  let ::fromReal(real:F):Complex<F> {
+    Complex(real: real, imag: F::fromF64(0.0))
+  }
+  // r(cos t + i sin t): `Complex(abs: r, arg: t)`.
+  let ::fromAbs(abs:F, arg:F):Complex<F> {
+    let r = abs.f64
+    let t = arg.f64
+    ::fromF64(cplx(r * mathCos(t), r * mathSin(t)))
+  }
+  // The number with Float64 parts, and one with Float64 parts as one of
+  // the type.
+  let .f64:Complex<F64> { cplx(.real.f64, .imag.f64) }
+  let ::fromF64(z:Complex<F64>):Complex<F> {
+    Complex(real: F::fromF64(z.real), imag: F::fromF64(z.imag))
+  }
+
+  // |z| and the angle from the positive real axis, -pi to pi: C11's
+  // `cabs` and `carg`. Assigning one keeps the other.
+  var .abs:F {
+    get { F::hypot(.real, .imag) }
+    set {
+      let z = Complex::fromAbs(newValue, .arg)
+      .real = z.real
+      .imag = z.imag
+    }
+  }
+  var .arg:F {
+    get { F::atan2(.imag, .real) }
+    set {
+      let z = Complex::fromAbs(.abs, newValue)
+      .real = z.real
+      .imag = z.imag
+    }
+  }
+
+  // `z + w`, `z - w`, `z * w`, `z / w`, `-z` and `+z`.
+  let .plus(w:Complex<F>):Complex<F> {
+    ::fromF64(cplx(.real.f64 + w.real.f64, .imag.f64 + w.imag.f64))
+  }
+  let .minus(w:Complex<F>):Complex<F> {
+    ::fromF64(cplx(.real.f64 - w.real.f64, .imag.f64 - w.imag.f64))
+  }
+  let .times(w:Complex<F>):Complex<F> {
+    ::fromF64(complexTimes(.f64, w.f64))
+  }
+  let .div(w:Complex<F>):Complex<F> { ::fromF64(complexDiv(.f64, w.f64)) }
+  let .unaryMinus():Complex<F> { ::fromF64(cplx(-.real.f64, -.imag.f64)) }
+  let .unaryPlus():Complex<F> { self }
+
+  // `x - yi`, C11's `conj`, and the number on the Riemann sphere, `cproj`:
+  // every infinity is the one of `+inf` and the sign of the imaginary part.
+  let ::conj(z:Complex<F>):Complex<F> {
+    ::fromF64(cplx(z.real.f64, -z.imag.f64))
+  }
+  let ::proj(z:Complex<F>):Complex<F> {
+    let x = z.real.f64
+    let y = z.imag.f64
+    if infinite64(x) || infinite64(y) {
+      ::fromF64(cplx(1.0 / 0.0, copysign64(0.0, y)))
+    } else {
+      z
+    }
+  }
+
+  // `(re.hex+im.hex.i)`: the parts in base 16, each with its sign.
+  let .hex:String {
+    textOf('(' ++ .real.hex.bytes ++ .imag.hex.bytes ++ '.i)')
+  }
+}
+
+// `(1.0+2.0.i)`: each part with a point, and `-` for `+` if the imaginary
+// part is negative, `(1.0-2.0.i)`.
+extend Complex<F:FloatingPoint>:Printable {
+  let .text():String {
+    let im = .imag.text().bytes
+    let sign = if im.startsWith('-') { '' } else { '+' }
+    let re = pointed(.real.text().bytes)
+    textOf('(' ++ re ++ sign ++ pointed(im) ++ '.i)')
+  }
+}
+
+// Equal parts, so a nan is equal to nothing.
+extend Complex<F:FloatingPoint>:Equatable {
+  let .equals(w:Complex<F>):Bool {
+    .real.f64 == w.real.f64 && .imag.f64 == w.imag.f64
+  }
+}
+
+// C11's `cacos`, `csin` and the others: `Complex<F64>::sin(z)`, and
+// `sin(z)`. `z.sqrt()` is `csqrt`, and `pow(z, w)` is `cpow`, e^(w log z).
+extend Complex<F:FloatingPoint>:ElementaryFunctions {
+  let ::acos(z:Complex<F>):Complex<F> { ::fromF64(complexAcos(z.f64)) }
+  let ::acosh(z:Complex<F>):Complex<F> { ::fromF64(complexAcosh(z.f64)) }
+  let ::asin(z:Complex<F>):Complex<F> {
+    ::fromF64(complexTurned(complexAsinh(complexTurn(z.f64))))
+  }
+  let ::asinh(z:Complex<F>):Complex<F> { ::fromF64(complexAsinh(z.f64)) }
+  let ::atan(z:Complex<F>):Complex<F> {
+    ::fromF64(complexTurned(complexAtanh(complexTurn(z.f64))))
+  }
+  let ::atanh(z:Complex<F>):Complex<F> { ::fromF64(complexAtanh(z.f64)) }
+  let ::cos(z:Complex<F>):Complex<F> {
+    ::fromF64(complexCosh(complexTurn(z.f64)))
+  }
+  let ::cosh(z:Complex<F>):Complex<F> { ::fromF64(complexCosh(z.f64)) }
+  let ::exp(z:Complex<F>):Complex<F> { ::fromF64(complexExp(z.f64)) }
+  let ::log(z:Complex<F>):Complex<F> { ::fromF64(complexLog(z.f64)) }
+  let ::pow(z:Complex<F>, w:Complex<F>):Complex<F> {
+    ::fromF64(complexPow(z.f64, w.f64))
+  }
+  let ::sin(z:Complex<F>):Complex<F> {
+    ::fromF64(complexTurned(complexSinh(complexTurn(z.f64))))
+  }
+  let ::sinh(z:Complex<F>):Complex<F> { ::fromF64(complexSinh(z.f64)) }
+  let ::tan(z:Complex<F>):Complex<F> {
+    ::fromF64(complexTurned(complexTanh(complexTurn(z.f64))))
+  }
+  let ::tanh(z:Complex<F>):Complex<F> { ::fromF64(complexTanh(z.f64)) }
+  let .sqrt():Complex<F> { ::fromF64(complexSqrt(.f64)) }
+}
+
+// C11's `conj` and `cproj` of any complex number.
+let conj<F:FloatingPoint>(z:Complex<F>):Complex<F> { Complex::conj(z) }
+let proj<F:FloatingPoint>(z:Complex<F>):Complex<F> { Complex::proj(z) }
+
+// Decimal digits with a point, `1.0` for `1`; `1e+17`, `inf` and `nan`
+// stay as they are.
+let pointed(b:Bytes):Bytes {
+  for c in b {
+    if c == Byte(46) || c == Byte(101) || c == Byte(110) { return b }
+  }
+  b ++ '.0'
+}
+
+let cplx(re:F64, im:F64):Complex<F64> { Complex(real: re, imag: im) }
+let infinite64(x:F64):Bool { abs64(x) == 1.0 / 0.0 }
+let finite64(x:F64):Bool { abs64(x) < 1.0 / 0.0 }
+
+// iz, and -iz: sin z is -i sinh iz, cos z is cosh iz, and so on.
+let complexTurn(z:Complex<F64>):Complex<F64> { cplx(-z.imag, z.real) }
+let complexTurned(z:Complex<F64>):Complex<F64> { cplx(z.imag, -z.real) }
+
+// The power of 2 of x, as a float: C's `logb`.
+let logb64(x:F64):F64 {
+  if x == 0.0 { return -1.0 / 0.0 }
+  if !finite64(x) { return x * x }
+  let e = (floatBits(x) >> 52) & 0x7ff
+  if e == 0 { return logb64(x * 0x1p54) - 54.0 }
+  F64(e - 1023)
+}
+
+// 1 with the sign of x if x is infinite, else 0 with it.
+let unitIfInfinite(x:F64):F64 {
+  copysign64(if infinite64(x) { 1.0 } else { 0.0 }, x)
+}
+// x, or 0 with its sign if it is nan.
+let zeroIfNan(x:F64):F64 { if x != x { copysign64(0.0, x) } else { x } }
+
+// zw as C11's Annex G has it: where both parts come out nan but a factor
+// is infinite, the product is infinite.
+let complexTimes(z:Complex<F64>, w:Complex<F64>):Complex<F64> {
+  var a = z.real
+  var b = z.imag
+  var c = w.real
+  var d = w.imag
+  let ac = a * c
+  let bd = b * d
+  let ad = a * d
+  let bc = b * c
+  let x = ac - bd
+  let y = ad + bc
+  if x == x || y == y { return cplx(x, y) }
+  var again = false
+  if infinite64(a) || infinite64(b) {
+    a = unitIfInfinite(a)
+    b = unitIfInfinite(b)
+    c = zeroIfNan(c)
+    d = zeroIfNan(d)
+    again = true
+  }
+  if infinite64(c) || infinite64(d) {
+    c = unitIfInfinite(c)
+    d = unitIfInfinite(d)
+    a = zeroIfNan(a)
+    b = zeroIfNan(b)
+    again = true
+  }
+  let over = infinite64(ac) || infinite64(bd) || infinite64(ad) ||
+    infinite64(bc)
+  if !again && over {
+    a = zeroIfNan(a)
+    b = zeroIfNan(b)
+    c = zeroIfNan(c)
+    d = zeroIfNan(d)
+    again = true
+  }
+  if !again { return cplx(x, y) }
+  let inf = 1.0 / 0.0
+  cplx(inf * (a * c - b * d), inf * (a * d + b * c))
+}
+
+// z/w as C11's Annex G has it: w scaled to keep w's square from overflow
+// and underflow, and infinite or zero where the parts come out nan but
+// should not.
+let complexDiv(z:Complex<F64>, w:Complex<F64>):Complex<F64> {
+  var a = z.real
+  var b = z.imag
+  var c = w.real
+  var d = w.imag
+  // The greater of |c| and |d|, a nan giving way to the other, as C's
+  // `fmax`.
+  let m = if c != c { abs64(d) } else if d != d { abs64(c) } else {
+    max64(abs64(c), abs64(d))
+  }
+  let logbw = logb64(m)
+  var scale = 0
+  if finite64(logbw) {
+    scale = I64(logbw)
+    c = scalbn(c, 0 - scale)
+    d = scalbn(d, 0 - scale)
+  }
+  let denom = c * c + d * d
+  let x = scalbn((a * c + b * d) / denom, 0 - scale)
+  let y = scalbn((b * c - a * d) / denom, 0 - scale)
+  if x == x || y == y { return cplx(x, y) }
+  let inf = 1.0 / 0.0
+  if denom == 0.0 && (a == a || b == b) {
+    let s = copysign64(inf, c)
+    return cplx(s * a, s * b)
+  }
+  if (infinite64(a) || infinite64(b)) && finite64(c) && finite64(d) {
+    a = unitIfInfinite(a)
+    b = unitIfInfinite(b)
+    return cplx(inf * (a * c + b * d), inf * (b * c - a * d))
+  }
+  if infinite64(logbw) && logbw > 0.0 && finite64(a) && finite64(b) {
+    c = unitIfInfinite(c)
+    d = unitIfInfinite(d)
+    return cplx(0.0 * (a * c + b * d), 0.0 * (b * c - a * d))
+  }
+  cplx(x, y)
+}
+
+// e^z: e^x (cos y + i sin y).
+let complexExp(z:Complex<F64>):Complex<F64> {
+  let x = z.real
+  let y = z.imag
+  if y == 0.0 { return cplx(mathExp(x), y) }
+  if infinite64(x) {
+    if x < 0.0 {
+      if finite64(y) { return cplx(0.0 * mathCos(y), 0.0 * mathSin(y)) }
+      return cplx(0.0, 0.0)
+    }
+    if finite64(y) { return cplx(x * mathCos(y), x * mathSin(y)) }
+    return cplx(x, y - y)
+  }
+  if x != x { return cplx(x, x) }
+  if !finite64(y) { return cplx(y - y, y - y) }
+  if x > 709.0 {
+    // e^x would overflow where e^x cos y need not.
+    let h = mathExp(x * 0.5)
+    return cplx(h * mathCos(y) * h, h * mathSin(y) * h)
+  }
+  let e = mathExp(x)
+  cplx(e * mathCos(y), e * mathSin(y))
+}
+
+// log |z| + i arg z; near |z| = 1, log |z| is log1p(|z|^2 - 1) / 2, as
+// |z| itself is rounded.
+let complexLog(z:Complex<F64>):Complex<F64> {
+  let a = abs64(z.real)
+  let b = abs64(z.imag)
+  let big = max64(a, b)
+  let small = min64(a, b)
+  let h = mathHypot(a, b)
+  let re = if big > 0.5 && big < 2.0 && h > 0.7 && h < 1.5 {
+    0.5 * mathLog1p((big - 1.0) * (big + 1.0) + small * small)
+  } else {
+    mathLog(h)
+  }
+  cplx(re, mathAtan2(z.imag, z.real))
+}
+
+// z^w, e^(w log z); z^0 is 1, and 0 to a positive real power is 0.
+let complexPow(z:Complex<F64>, w:Complex<F64>):Complex<F64> {
+  if w.real == 0.0 && w.imag == 0.0 { return cplx(1.0, 0.0) }
+  if z.real == 0.0 && z.imag == 0.0 && w.imag == 0.0 && w.real > 0.0 {
+    return cplx(0.0, 0.0)
+  }
+  complexExp(complexTimes(w, complexLog(z)))
+}
+
+// The square root with a real part not negative: CACM's Algorithm 312, as
+// musl has it.
+let complexSqrt(z:Complex<F64>):Complex<F64> {
+  var x = z.real
+  var y = z.imag
+  let inf = 1.0 / 0.0
+  if x == 0.0 && y == 0.0 { return cplx(0.0, y) }
+  if infinite64(y) { return cplx(inf, y) }
+  if x != x { return cplx(x, x) }
+  if infinite64(x) {
+    if x > 0.0 {
+      return cplx(x, if y != y { y } else { copysign64(0.0, y) })
+    }
+    return cplx(abs64(y - y), copysign64(inf, y))
+  }
+  if y != y { return cplx(y, y) }
+  let big = 0x1.a827999fcef32p1022
+  let scale = abs64(x) >= big || abs64(y) >= big
+  if scale {
+    x *= 0.25
+    y *= 0.25
+  }
+  var re = 0.0
+  var im = 0.0
+  if x >= 0.0 {
+    let t = sqrt64((x + mathHypot(x, y)) * 0.5)
+    re = t
+    im = y / (2.0 * t)
+  } else {
+    let t = sqrt64((mathHypot(x, y) - x) * 0.5)
+    re = abs64(y) / (2.0 * t)
+    im = copysign64(t, y)
+  }
+  if scale { cplx(re * 2.0, im * 2.0) } else { cplx(re, im) }
+}
+
+// sinh x cos y + i cosh x sin y.
+let complexSinh(z:Complex<F64>):Complex<F64> {
+  let x = z.real
+  let y = z.imag
+  if finite64(x) && finite64(y) {
+    if y == 0.0 { return cplx(mathSinh(x), y) }
+    if abs64(x) < 22.0 {
+      return cplx(mathSinh(x) * mathCos(y), mathCosh(x) * mathSin(y))
+    }
+    // cosh x and |sinh x| are e^|x| / 2, which may overflow alone.
+    let e = mathExp(abs64(x) * 0.5)
+    let h = 0.5 * e
+    return cplx(copysign64(h, x) * mathCos(y) * e, h * mathSin(y) * e)
+  }
+  if y == 0.0 { return cplx(x, y) }
+  if x == 0.0 { return cplx(x, y - y) }
+  if finite64(x) { return cplx(y - y, y - y) }
+  if infinite64(x) {
+    if finite64(y) {
+      return cplx(x * mathCos(y), (1.0 / 0.0) * mathSin(y))
+    }
+    return cplx(x, y - y)
+  }
+  cplx(x, x)
+}
+
+// cosh x cos y + i sinh x sin y.
+let complexCosh(z:Complex<F64>):Complex<F64> {
+  let x = z.real
+  let y = z.imag
+  if finite64(x) && finite64(y) {
+    if y == 0.0 { return cplx(mathCosh(x), x * y) }
+    if abs64(x) < 22.0 {
+      return cplx(mathCosh(x) * mathCos(y), mathSinh(x) * mathSin(y))
+    }
+    let e = mathExp(abs64(x) * 0.5)
+    let h = 0.5 * e
+    return cplx(h * mathCos(y) * e, copysign64(h, x) * mathSin(y) * e)
+  }
+  if y == 0.0 { return cplx(x * x, copysign64(0.0, x) * y) }
+  if x == 0.0 { return cplx(y - y, x) }
+  if finite64(x) { return cplx(y - y, y - y) }
+  if infinite64(x) {
+    if finite64(y) {
+      return cplx((1.0 / 0.0) * mathCos(y), x * mathSin(y))
+    }
+    return cplx(x * x, x * (y - y))
+  }
+  cplx(x, x)
+}
+
+// tanh z, as Kahan has it: with t = tan y, s = sinh x and b = 1 + t^2,
+// (b s sqrt(1 + s^2) + i t) / (1 + b s^2).
+let complexTanh(z:Complex<F64>):Complex<F64> {
+  let x = z.real
+  let y = z.imag
+  if !finite64(x) {
+    if x != x { return cplx(x, if y == 0.0 { y } else { x * y }) }
+    let s = if infinite64(y) { y } else { mathSin(y) * mathCos(y) }
+    return cplx(copysign64(1.0, x), copysign64(0.0, s))
+  }
+  if !finite64(y) { return cplx(y - y, y - y) }
+  if abs64(x) >= 22.0 {
+    let e = mathExp(0.0 - abs64(x))
+    return cplx(copysign64(1.0, x), 4.0 * mathSin(y) * mathCos(y) * e * e)
+  }
+  let t = mathTan(y)
+  let b = 1.0 + t * t
+  let s = mathSinh(x)
+  let rho = sqrt64(1.0 + s * s)
+  let d = 1.0 + b * s * s
+  cplx(b * rho * s / d, t / d)
+}
+
+// asinh z, -i asin iz; with an infinity or a nan, as C11's Annex G says.
+let complexAsinh(z:Complex<F64>):Complex<F64> {
+  let x = z.real
+  let y = z.imag
+  if finite64(x) && finite64(y) {
+    return complexTurned(complexAsin(complexTurn(z)))
+  }
+  let inf = 1.0 / 0.0
+  if infinite64(x) {
+    if y != y { return cplx(x, y) }
+    if infinite64(y) { return cplx(x, copysign64(0.7853981633974483, y)) }
+    return cplx(x, copysign64(0.0, y))
+  }
+  if infinite64(y) {
+    if x != x { return cplx(inf, x) }
+    return cplx(copysign64(inf, x), copysign64(1.5707963267948966, y))
+  }
+  if x != x && y == 0.0 { return cplx(x, y) }
+  cplx(0.0 / 0.0, 0.0 / 0.0)
+}
+
+// asin z, as Kahan has it, through sqrt(1 - z) and sqrt(1 + z), which
+// keeps the signs of zeros on the branch cuts.
+let complexAsin(z:Complex<F64>):Complex<F64> {
+  let x = z.real
+  let y = z.imag
+  let p = complexSqrt(cplx(1.0 - x, -y))
+  let q = complexSqrt(cplx(1.0 + x, y))
+  cplx(
+    mathAtan(x / (p.real * q.real - p.imag * q.imag)),
+    mathAsinh(p.real * q.imag - p.imag * q.real),
+  )
+}
+
+// acos z, as Kahan has it; with an infinity or a nan, as Annex G says.
+let complexAcos(z:Complex<F64>):Complex<F64> {
+  let x = z.real
+  let y = z.imag
+  let halfPi = 1.5707963267948966
+  let pi = 3.141592653589793
+  if !finite64(x) || !finite64(y) {
+    let inf = 1.0 / 0.0
+    if infinite64(x) {
+      if y != y { return cplx(y, x) }
+      if infinite64(y) {
+        return cplx(if x < 0.0 { 0.75 * pi } else { 0.25 * pi }, -y)
+      }
+      return cplx(if x < 0.0 { pi } else { 0.0 }, -copysign64(inf, y))
+    }
+    if infinite64(y) { return cplx(if x != x { x } else { halfPi }, -y) }
+    if x == 0.0 { return cplx(halfPi, y) }
+    return cplx(0.0 / 0.0, 0.0 / 0.0)
+  }
+  let p = complexSqrt(cplx(1.0 - x, -y))
+  let q = complexSqrt(cplx(1.0 + x, y))
+  cplx(
+    2.0 * mathAtan(p.real / q.real),
+    mathAsinh(q.real * p.imag - q.imag * p.real),
+  )
+}
+
+// acosh z, as Kahan has it; with an infinity or a nan, as Annex G says.
+let complexAcosh(z:Complex<F64>):Complex<F64> {
+  let x = z.real
+  let y = z.imag
+  if !finite64(x) || !finite64(y) {
+    let inf = 1.0 / 0.0
+    let pi = 3.141592653589793
+    if infinite64(x) {
+      if y != y { return cplx(inf, y) }
+      if infinite64(y) {
+        let t = if x < 0.0 { 0.75 * pi } else { 0.25 * pi }
+        return cplx(inf, copysign64(t, y))
+      }
+      return cplx(inf, copysign64(if x < 0.0 { pi } else { 0.0 }, y))
+    }
+    if infinite64(y) {
+      if x != x { return cplx(inf, x) }
+      return cplx(inf, copysign64(0.5 * pi, y))
+    }
+    return cplx(0.0 / 0.0, 0.0 / 0.0)
+  }
+  let p = complexSqrt(cplx(x - 1.0, y))
+  let q = complexSqrt(cplx(x + 1.0, y))
+  cplx(
+    mathAsinh(p.real * q.real + p.imag * q.imag),
+    2.0 * mathAtan(p.imag / q.real),
+  )
+}
+
+// atanh z, log((1 + z) / (1 - z)) / 2; past 2^500 it is 1/z + i pi/2.
+// With an infinity or a nan, as Annex G says.
+let complexAtanh(z:Complex<F64>):Complex<F64> {
+  let x = z.real
+  let y = z.imag
+  let halfPi = 1.5707963267948966
+  if infinite64(x) || infinite64(y) {
+    let t = if y != y { y } else { copysign64(halfPi, y) }
+    return cplx(copysign64(0.0, x), t)
+  }
+  if x != x || y != y {
+    if x == 0.0 { return cplx(x, y) }
+    return cplx(0.0 / 0.0, 0.0 / 0.0)
+  }
+  if abs64(x) > 0x1p500 || abs64(y) > 0x1p500 {
+    let h = mathHypot(x, y)
+    return cplx(x / h / h, copysign64(halfPi, y))
+  }
+  if abs64(x) == 1.0 && y != 0.0 {
+    // (1 - x)^2 + y^2 is all y^2, which may underflow: as Kahan has it,
+    // atanh(1 + iy) is log(sqrt(sqrt(4 + y^2)) / sqrt|y|) + i (pi/2 +
+    // atan |y|/2) / 2 with the sign of y, and atanh is odd.
+    let b = copysign64(1.0, x)
+    let v = b * y
+    let re = mathLog(sqrt64(sqrt64(4.0 + v * v)) / sqrt64(abs64(v)))
+    let im = copysign64((halfPi + mathAtan(abs64(v) * 0.5)) * 0.5, v)
+    return cplx(b * re, b * im)
+  }
+  // atanh is odd: it is worked out where x is not negative, so that
+  // log1p is given no number near -1.
+  let b = copysign64(1.0, x)
+  let u = abs64(x)
+  let v = b * y
+  let m = 1.0 - u
+  cplx(
+    b * mathLog1p(4.0 * u / (m * m + v * v)) * 0.25,
+    b * mathAtan2(2.0 * v, m * (1.0 + u) - v * v) * 0.5,
+  )
+}
+
+// `a + bi` of any integer type, `I64` or `U8` and the others: a Gaussian
+// integer. `GaussianInt(real: a, imag: b)` makes one, as `b.i` makes `bi`,
+// so `1 + 2.i` is one too: an integer on either side of `+`, `-`, `*`, `/`
+// or `%` is taken as a Gaussian integer. The arithmetic works in Int64 and
+// wraps as the type's does. `z / w` is the Gaussian integer nearest the
+// quotient, a half going up, so `z % w`, which is `z - w * (z / w)`, is
+// smaller in norm than w; by 0 either traps.
+struct GaussianInt<I> {
+  .real:I,
+  .imag:I,
+}
+
+extend GaussianInt<I:Integer> {
+  // 0 + 0i.
+  let ::origin:GaussianInt<I> = GaussianInt(
+    real: I::fromI64(0),
+    imag: I::fromI64(0),
+  )
+  // `n + 0i`, which is what `n + z` makes of `n`.
+  let ::fromReal(real:I):GaussianInt<I> {
+    GaussianInt(real: real, imag: I::fromI64(0))
+  }
+  // Int64 parts as those of the type, wrapping.
+  let ::fromI64(real:I64, imag:I64):GaussianInt<I> {
+    GaussianInt(real: I::fromI64(real), imag: I::fromI64(imag))
+  }
+
+  // a^2 + b^2, and `a - bi`.
+  let .norm:I {
+    let a = .real.i64
+    let b = .imag.i64
+    I::fromI64(a * a + b * b)
+  }
+  let ::conj(z:GaussianInt<I>):GaussianInt<I> {
+    ::fromI64(z.real.i64, 0 - z.imag.i64)
+  }
+
+  // `z + w`, `z - w`, `z * w`, `z / w`, `z % w`, `-z` and `+z`.
+  let .plus(w:GaussianInt<I>):GaussianInt<I> {
+    ::fromI64(.real.i64 + w.real.i64, .imag.i64 + w.imag.i64)
+  }
+  let .minus(w:GaussianInt<I>):GaussianInt<I> {
+    ::fromI64(.real.i64 - w.real.i64, .imag.i64 - w.imag.i64)
+  }
+  let .times(w:GaussianInt<I>):GaussianInt<I> {
+    let a = .real.i64
+    let b = .imag.i64
+    let c = w.real.i64
+    let d = w.imag.i64
+    ::fromI64(a * c - b * d, a * d + b * c)
+  }
+  let .div(w:GaussianInt<I>):GaussianInt<I> {
+    let q = gaussianQuotient(.real.i64, .imag.i64, w.real.i64, w.imag.i64)
+    ::fromI64(q.0, q.1)
+  }
+  let .rem(w:GaussianInt<I>):GaussianInt<I> {
+    let a = .real.i64
+    let b = .imag.i64
+    let c = w.real.i64
+    let d = w.imag.i64
+    let q = gaussianQuotient(a, b, c, d)
+    ::fromI64(a - (c * q.0 - d * q.1), b - (c * q.1 + d * q.0))
+  }
+  let .unaryMinus():GaussianInt<I> {
+    ::fromI64(0 - .real.i64, 0 - .imag.i64)
+  }
+  let .unaryPlus():GaussianInt<I> { self }
+
+  // `(re.hex+im.hex.i)`: the parts in base 16, each with its sign, `+`
+  // even for a zero.
+  let .hex:String {
+    textOf('(' ++ signedHex(.real.hex.bytes) ++ signedHex(.imag.hex.bytes) ++
+      '.i)')
+  }
+}
+
+// `(1+2.i)`, and `(1-2.i)` if the imaginary part is negative.
+extend GaussianInt<I:Integer>:Printable {
+  let .text():String {
+    let im = .imag.text().bytes
+    let sign = if im.startsWith('-') { '' } else { '+' }
+    textOf('(' ++ .real.text().bytes ++ sign ++ im ++ '.i)')
+  }
+}
+
+extend GaussianInt<I:Integer>:Equatable {
+  let .equals(w:GaussianInt<I>):Bool {
+    .real.i64 == w.real.i64 && .imag.i64 == w.imag.i64
+  }
+}
+
+// `0x2a` as `+0x2a`: a sign always.
+let signedHex(b:Bytes):Bytes {
+  if b.startsWith('-') || b.startsWith('+') { b } else { '+' ++ b }
+}
+
+// (a + bi) / (c + di) rounded to the nearest Gaussian integer, each part a
+// half going up: (ac + bd) / n and (bc - ad) / n, n = c^2 + d^2.
+let gaussianQuotient(a:I64, b:I64, c:I64, d:I64):(I64, I64) {
+  let n = c * c + d * d
+  (nearestQuotient(a * c + b * d, n), nearestQuotient(b * c - a * d, n))
+}
+
+// p / n rounded to the nearest integer, a half going up; n is not
+// negative, and 0 traps.
+let nearestQuotient(p:I64, n:I64):I64 {
+  let t = 2 * p + n
+  let m = 2 * n
+  let q = t / m
+  if t % m < 0 { q - 1 } else { q }
+}
+
+// `y.i`, the number times i: `2.i` is the Gaussian integer 0 + 2i, and
+// `2.0.i` the complex number 0 + 2i.
+extend I8 { let .i:GaussianInt<I8> { GaussianInt(real: I8(0), imag: self) } }
+extend I16 {
+  let .i:GaussianInt<I16> { GaussianInt(real: I16(0), imag: self) }
+}
+extend I32 {
+  let .i:GaussianInt<I32> { GaussianInt(real: I32(0), imag: self) }
+}
+extend Int64 { let .i:GaussianInt<I64> { GaussianInt(real: 0, imag: self) } }
+extend U8 { let .i:GaussianInt<U8> { GaussianInt(real: U8(0), imag: self) } }
+extend U16 {
+  let .i:GaussianInt<U16> { GaussianInt(real: U16(0), imag: self) }
+}
+extend U32 {
+  let .i:GaussianInt<U32> { GaussianInt(real: U32(0), imag: self) }
+}
+extend U64 {
+  let .i:GaussianInt<U64> { GaussianInt(real: U64(0), imag: self) }
+}
+extend Float64 { let .i:Complex<F64> { Complex(real: 0.0, imag: self) } }
+extend Float32 { let .i:Complex<F32> { Complex(real: F32(0.0), imag: self) } }
 
 extend Float64:Printable {
   let .text():String { textOf(decimal(floatBits(self))) }
@@ -2068,7 +2822,6 @@ extend U8 {
   let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):String {
     .textRadix(radix, sign: sign, prefix: prefix)
   }
-  let .hex:String { .textRadix(16, prefix: true) }
   let .oct:String { .textRadix(8, prefix: true) }
   let .bin:String { .textRadix(2, prefix: true) }
 }
@@ -2083,7 +2836,6 @@ extend U16 {
   let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):String {
     .textRadix(radix, sign: sign, prefix: prefix)
   }
-  let .hex:String { .textRadix(16, prefix: true) }
   let .oct:String { .textRadix(8, prefix: true) }
   let .bin:String { .textRadix(2, prefix: true) }
 }
@@ -2098,7 +2850,6 @@ extend U32 {
   let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):String {
     .textRadix(radix, sign: sign, prefix: prefix)
   }
-  let .hex:String { .textRadix(16, prefix: true) }
   let .oct:String { .textRadix(8, prefix: true) }
   let .bin:String { .textRadix(2, prefix: true) }
 }
@@ -2113,7 +2864,6 @@ extend I8 {
   let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):String {
     .textRadix(radix, sign: sign, prefix: prefix)
   }
-  let .hex:String { .textRadix(16, sign: true, prefix: true) }
   let .oct:String { .textRadix(8, sign: true, prefix: true) }
   let .bin:String { .textRadix(2, sign: true, prefix: true) }
 }
@@ -2128,7 +2878,6 @@ extend I16 {
   let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):String {
     .textRadix(radix, sign: sign, prefix: prefix)
   }
-  let .hex:String { .textRadix(16, sign: true, prefix: true) }
   let .oct:String { .textRadix(8, sign: true, prefix: true) }
   let .bin:String { .textRadix(2, sign: true, prefix: true) }
 }
@@ -2143,7 +2892,6 @@ extend I32 {
   let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):String {
     .textRadix(radix, sign: sign, prefix: prefix)
   }
-  let .hex:String { .textRadix(16, sign: true, prefix: true) }
   let .oct:String { .textRadix(8, sign: true, prefix: true) }
   let .bin:String { .textRadix(2, sign: true, prefix: true) }
 }
@@ -2162,7 +2910,6 @@ extend U64 {
   let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):String {
     .textRadix(radix, sign: sign, prefix: prefix)
   }
-  let .hex:String { .textRadix(16, prefix: true) }
   let .oct:String { .textRadix(8, prefix: true) }
   let .bin:String { .textRadix(2, prefix: true) }
 }

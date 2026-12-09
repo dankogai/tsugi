@@ -484,7 +484,7 @@ extend Parser {
     if end < 0 || .toks[end].kind != .op { return false }
     // `Name<A> { field: ...` is a record, as `Name { field: ...` is.
     if .toks[end].text == '{' { return .recordAt(end) }
-    lexer.has(['.', ']', ':', ',', ')', '('], .toks[end].text)
+    lexer.has(['.', ']', ':', ',', ')', '(', '::'], .toks[end].text)
   }
 
   // A type, and after it any number of `?`: `T?` is `Option<T>`.
@@ -1017,6 +1017,12 @@ extend Parser {
     let pos = .kw('trait').pos
     let name = .declared('a trait name').text
     let tparams = .typeParams()
+    // `: A + B`, the traits that every type of this one has too.
+    var supers:[ast.TraitRef] = []
+    if .accept(':') {
+      supers.push(.traitRef())
+      while .accept('+') { supers.push(.traitRef()) }
+    }
     var methods:[ast.MethodSig] = []
     .op('{')
     while !.isOp('}') {
@@ -1102,6 +1108,7 @@ extend Parser {
       mod: .mod,
       pos: pos,
       tparams: tparams,
+      supers: supers,
       methods: methods,
     }
   }
@@ -1111,11 +1118,15 @@ extend Parser {
   //   let ::name(...) { }    a function of the type
   //   let .name:Type { }     a property
   //   let ::name = value     a variable of the type
+  // A generic type has no variables of its own: in an extension of one,
+  // `let ::name:Type = value` is a property of the type, worked out each
+  // time it is read, as in a trait.
   var .typeMember(
     kw:lexer.Tok,
     forTrait:Bool,
     var methods:[ast.FnDecl],
     var globals:[ast.GlobalDecl],
+    generic:Bool = false,
   ) {
     let settable = kw.text == 'var'
     if .isOp('.') {
@@ -1133,14 +1144,20 @@ extend Parser {
       methods.push(.fnRest('static'))
       return
     }
-    if forTrait {
+    if forTrait || generic {
       // `let ::name = value`: a property of the type, which the trait
       // asks for. It is worked out each time it is read.
       if settable { ast.fail(kw.pos, staticLet) }
       .accept('::')
       let name = .memberName('a property name')
       // With no type written it has the type the trait says.
-      let ret = if .accept(':') { Option.some(.typeExpr()) } else { nil }
+      let ret = if .accept(':') {
+        Option.some(.typeExpr())
+      } else if forTrait {
+        nil
+      } else {
+        ast.failAs(.tok().pos, 'a property of a generic type needs its type')
+      }
       .op('=')
       let value = .expr()
       .end()
@@ -1194,7 +1211,13 @@ extend Parser {
     .op('{')
     .extending = of.tparams
     while !.isOp('}') {
-      .typeMember(.letOrVar(), named, var methods, var globals)
+      .typeMember(
+        .letOrVar(),
+        named,
+        var methods,
+        var globals,
+        of.tparams.count > 0,
+      )
     }
     .extending = []
     .op('}')
@@ -1223,7 +1246,7 @@ extend Parser {
     var methods:[ast.FnDecl] = []
     var globals:[ast.GlobalDecl] = []
     .extending = of.tparams
-    .typeMember(kw, false, var methods, var globals)
+    .typeMember(kw, false, var methods, var globals, of.tparams.count > 0)
     .extending = []
     ast.ImplDecl {
       mod: .mod,
@@ -2188,7 +2211,7 @@ extend Parser {
     var written:[ast.TypeExpr] = []
     if .atTypeArgs() {
       written = .list('<', '>', .typeExpr)
-      if !.isOp('(') && !.recordAt(.i) && !.caretCall() {
+      if !.isOp('(') && !.isOp('::') && !.recordAt(.i) && !.caretCall() {
         let t:ast.TypeExpr = .namedType(
           pos: pos,
           name: name,
@@ -2205,6 +2228,7 @@ extend Parser {
         mod: q,
         name: member.text,
         namePos: member.pos,
+        written: written,
       ))
     }
     // `Name { field: ...` is a struct; nothing else starts that way.

@@ -147,6 +147,66 @@ abc
 Which extension runs is settled when the program is compiled, from the
 type `T` turns out to be; nothing is looked up while it runs.
 
+On a type parameter, as on any type but a number, `a + b` is
+`a.plus(b)`, so `sum = sum + x` works here too: see
+[operators.md](operators.md#arithmetic).
+
+## Refining a trait
+
+A trait may name other traits after a colon, joined with `+`: every type
+of it must be of those too. A parameter bound by it has their functions
+as well as its own.
+
+```tsugi
+trait Named {
+  let .name():Bytes
+}
+
+trait Shape: Named + Printable {
+  let .area():I64
+}
+
+struct Square { .side:I64 }
+
+extend Square:Named {
+  let .name():Bytes { 'square' }
+}
+
+extend Square:Printable {
+  let .text():String { String('[]') }
+}
+
+extend Square:Shape {
+  let .area():I64 { .side * .side }
+}
+
+let describe<S:Shape>(s:S):Bytes {
+  s.name() ++ ' of ' ++ s.area().text().bytes ++ ' ' ++ s.text().bytes
+}
+
+let named<N:Named>(n:N):Bytes { n.name() }
+
+let main() {
+  say(describe(Square(3)))
+  say(named(Square(2)))
+}
+```
+
+```text
+square of 9 []
+square
+```
+
+- A type that implements `Shape` must implement `Named` and `Printable`
+  too, each in an `extend` of its own; it is an error if one is missing.
+- `S:Shape` is as `S:Shape + Named + Printable`, so `describe` may call
+  `name` and `text`, and pass `s` to `named`.
+- A trait refines what the traits it names refine, too. It cannot refine
+  itself, by any path, nor a trait with type parameters.
+- The standard number traits are built this way: `FloatingPoint` refines
+  [`ElementaryFunctions`](#the-number-traits), which complex numbers
+  implement too.
+
 ## Generic types
 
 An extension of a generic type covers all its arguments at once, and
@@ -384,15 +444,16 @@ sets have in common, and gives them `map`, `filter`, `reduce` and
 
 ## The number traits
 
-Five more traits say what kind of number a type is.
+Six more traits say what kind of number a type is.
 
 | Trait             | Types                               | Asks for                      |
 | ----------------- | ----------------------------------- | ----------------------------- |
 | `Numeric`         | every integer and float type        | `x.abs()`                     |
-| `Integer`         | `I8` to `I64`, `U8` to `U64`        | `T::max`, `T::min`, `x.advanced(by: n)`, `x.distance(to: y)` |
+| `Integer`         | `I8` to `I64`, `U8` to `U64`        | `T::max`, `T::min`, `x.advanced(by: n)`, `x.distance(to: y)`, `x.i64`, `T::fromI64(n)`, `x.hex`; and `Printable` |
 | `SignedInteger`   | `I8`, `I16`, `I32`, `I64`           | nothing                       |
 | `UnsignedInteger` | `U8`, `U16`, `U32`, `U64`           | nothing                       |
-| `FloatingPoint`   | `F64`, `F32`                        | `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`, `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude`, `T::ulpOfOne`, and the functions of JavaScript's `Math`: `T::sin(x)`, `x.sqrt()` and the rest of [FloatingPoint.md](FloatingPoint.md#the-functions-of-math) |
+| `ElementaryFunctions` | `F64`, `F32`, `Complex<F>`      | `T::exp(x)`, `T::log(x)`, `T::pow(x, y)`, `x.sqrt()`, and the trigonometric and hyperbolic functions and their inverses: `T::sin(x)` to `T::atanh(x)` |
+| `FloatingPoint`   | `F64`, `F32`                        | `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`, `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude`, `T::ulpOfOne`, the rest of the functions of JavaScript's `Math`, `T::atan2(y, x)` and the others of [FloatingPoint.md](FloatingPoint.md#the-functions-of-math), `x.f64`, `T::fromF64(x)`, `x.hex`; and `ElementaryFunctions` and `Printable` |
 
 ```tsugi
 let span<T:Integer + Printable>(x:T):Bytes {
@@ -433,13 +494,24 @@ let main() {
   `let ::max = 255`. A trait of your own can ask for one the same way.
 - `x.abs()` of the least value of a signed integer type is that value
   again: it has no positive of its type.
-- The traits ask for no arithmetic: `+` and the rest still need a type
-  that is known.
+- `x.i64` and `T::fromI64(n)` carry an integer of any type to an Int64
+  and back, wrapping as arithmetic does: `U8::fromI64(-1)` is 255.
+  `x.f64` and `T::fromF64(x)` do the same for floats, rounding. Generic
+  code does its arithmetic through them, as
+  [`GaussianInt`](Complex.md#gaussian-integers) does.
+- `FloatingPoint` refines `ElementaryFunctions`, so a `T:FloatingPoint`
+  has `T::sin` and `x.sqrt()` as it always had, and a function of
+  `ElementaryFunctions` takes [complex numbers](Complex.md#functions) as
+  well as floats. `sin`, `exp`, `sqrt` and the others at the top are
+  such functions.
+- The traits ask for no arithmetic: `+` on a number type is the machine's,
+  and these types have no `plus`.
 
 ## What a trait does not have
 
-- A trait has no parent traits, and the functions it asks for have no
-  type parameters of their own; the ones an extension gives may.
+- A trait refines only traits without type parameters, and the functions
+  it asks for have no type parameters of their own; the ones an extension
+  gives may.
 - A trait's parameters cannot have bounds.
 - A trait is not a type: there is no value "of some `Described`", only
   generic functions over types that implement it.

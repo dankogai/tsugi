@@ -439,6 +439,69 @@ err(divisionByZero)
 - `**` binds tighter than `*` and groups to the right; `-` before a value
   binds tighter still, so `-2 ** 2` is 4.
 
+### pow, with a modulus
+
+```tsugi
+let main() {
+  say(pow(2, 10))
+  say(pow(2, 10, modulus: 1000))
+  say(pow(2, 1000000, modulus: 1000000007))
+  say(U8::pow(7, 200, modulus: 251))
+  say(pow(-2, 3, modulus: 5))
+  say(pow(38, -1, modulus: 97))
+}
+```
+
+```text
+1024
+24
+235042059
+20
+2
+23
+```
+
+- `pow(base, exponent)` is `base ** exponent`, and so is
+  `T::pow(base, exponent)` of an integer type `T`. The arguments may be
+  named: `pow(base: 2, exponent: 10)`.
+- With a `modulus` it is that power modulo `modulus`, as Python's `pow`
+  is: it is worked out without the power itself, which need not fit.
+- The result then has the sign of `modulus`, as Python's has and `%` has
+  not: it is from 0 up to a `modulus` above 0, so `pow(-2, 3, modulus: 5)`
+  is 2, where `(-2) ** 3 % 5` is -3.
+- A negative `exponent` with a `modulus` takes the inverse of `base`
+  modulo `modulus` to the power: `pow(38, -1, modulus: 97)` is 23, since
+  38 * 23 is 1 modulo 97. Where `base` has no inverse, it traps as a
+  division by zero does.
+- A `modulus` of 0 is none, and the same as leaving it out. The least
+  value of a signed type traps as a `modulus`, as its `abs()` does.
+- The top-level `pow` is this one when its first argument is an integer
+  or it names an argument, and the [floats'](FloatingPoint.md) otherwise.
+
+## Quotient and remainder at once
+
+```tsugi
+let main() {
+  let d = 17.quotRem(5)
+  say(d.quot)
+  say(d.rem)
+  say((-17).quotRem(5))
+  let (q, r) = U8(200).quotRem(7)
+  say(q + r)
+}
+```
+
+```text
+3
+2
+(-3, -2)
+32
+```
+
+`n.quotRem(d)` is the [tuple](Tuple.md) `(quot: n / d, rem: n % d)`, as
+C's `div` gives: the quotient rounded toward zero, and the remainder with
+the sign of `n`. It traps where `/` does.
+
 ## Traps
 
 | Operation        | Traps when                                             |
@@ -448,6 +511,8 @@ err(divisionByZero)
 | `a &/ b`         | `b` is zero                                            |
 | `a ** b`         | the result does not fit, or `a` is 0 and `b` below 0   |
 | `a &** b`        | `a` is 0 and `b` below 0                               |
+| `pow(a, b, modulus: m)` | `a` has no inverse modulo `m` and `b` is below 0, or `m` is the least of a signed type |
+| `n.quotRem(d)`   | as `n / d`                                             |
 | `x.abs()`        | `x` is the least of a signed type                      |
 | `I64(x)`, `U8(x)` and the others | `x` does not fit the type, or is `nan` |
 | `n.text(radix: r)` | `r` is not from 2 to 36                              |

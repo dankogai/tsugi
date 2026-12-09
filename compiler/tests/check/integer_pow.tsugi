@@ -1,0 +1,42 @@
+// `pow` of integers, with a modulus as Python's has, and `quotRem`.
+let main() {
+  say(pow(2, 10))
+  say(pow(2, 10, modulus: 1000))
+  say(pow(base: 3, exponent: 4, modulus: 5))
+  say(I64::pow(2, 10))
+  say(I64::pow(2, 10, modulus: 1000))
+  // The power itself need not fit.
+  say(pow(2, 1000000, modulus: 1000000007))
+  say(pow(I64::max - 1, I64::max, modulus: I64::max))
+  let a:U8 = 7
+  say(pow(a, 200, modulus: 251))
+  say(U64::pow(U64::max - 2, U64::max, modulus: U64::max))
+  // The result has the sign of the modulus.
+  say(pow(-2, 3, modulus: 5))
+  say(pow(2, 3, modulus: -5))
+  say(pow(-2, 3, modulus: -5))
+  say(pow(7, 0, modulus: 1))
+  // A modulus of 0 is none.
+  say(pow(2, 10, modulus: 0))
+  // A negative power is of the inverse.
+  say(pow(3, -1, modulus: 7))
+  say(pow(38, -1, modulus: 97))
+  say(pow(3, -2, modulus: 7))
+  // Floats and complex numbers have theirs as before.
+  say(pow(2.0, 0.5))
+  say(power(3, 5, 7))
+  say(cube(4))
+
+  let d = 17.quotRem(5)
+  say(d.quot)
+  say(d.rem)
+  say((-17).quotRem(5))
+  let (q, r) = U8(200).quotRem(7)
+  say(q)
+  say(r)
+  say(halves(9))
+}
+
+let power<I:Integer>(b:I, e:I, m:I):I { pow(b, e, modulus: m) }
+let cube<I:Integer>(x:I):I { I::pow(x, I::fromI64(3), I::fromI64(0)) }
+let halves<I:Integer>(x:I):I { x.quotRem(I::fromI64(2)).quot }

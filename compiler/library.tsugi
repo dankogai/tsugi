@@ -9396,6 +9396,36 @@ e) {
     .adtTy(name: full, args: targs)
   }
 
+  // Whether `pow(...)` is of integers: it names an argument as the
+  // function of integers does, or its first is one.
+  var .integerPower(labels:[Bytes], given:[ast.Expr]):Bool {
+    for l in labels {
+      if ast.has([\'base\', \'exponent\', \'modulus\'], l) { return true }
+    }
+    given.count > 0 && .ofIntegers(given[0])
+  }
+
+  // Whether `e` is an integer: a number written without a point, or a
+  // value of an integer type or of a type parameter that is `Integer`.
+  var .ofIntegers(e:ast.Expr):Bool {
+    match e.node {
+      .intExpr => { return true }
+      .floatExpr => { return false }
+      .unaryExpr(_, operand) => {
+        if numeral(e) { return .ofIntegers(operand) }
+      }
+      .binaryExpr(_, l, _) => {
+        if numeral(e) { return .ofIntegers(l) }
+      }
+      _ => {}
+    }
+    var typed = e
+    match ast.prune(.expr(var typed, nil, false)) {
+      .paramTy(name) => ast.has(.boundsFor(name), \'core.Integer\'),
+      t => ast.isInteger(t),
+    }
+  }
+
   // `reads`: what was written is a property, and this call reads it.
   var .call(
     var e:ast.Expr,
@@ -9426,6 +9456,12 @@ e) {
       } else {
         \'core.sequenceState\'
       })
+    }
+    // `pow` is two functions of core.tsugi as well, told apart by the
+    // first argument: the one of integers, which may have a `modulus`,
+    // and the one of floats and complex numbers.
+    if (name ?? \'\') == \'core.pow\' && .integerPower(labels, given) {
+      name = .some(\'core.powInteger\')
     }
     // Set when the call is `Type::name(...)` on a type parameter.
     var selfTy:ast.Type? = nil

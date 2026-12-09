@@ -914,6 +914,7 @@ trait Integer: Numeric + Equatable + Comparable + Printable {
   let .rem(y:Self):Self
   let .plusNocheck(y:Self):Self; let .minusNocheck(y:Self):Self
   let .timesNocheck(y:Self):Self; let .divNocheck(y:Self):Self
+  let ::pow(base:Self, exponent:Self, modulus:Self):Self
 }
 trait SignedInteger   { let .unaryMinus():Self }
 trait UnsignedInteger {}
@@ -958,8 +959,8 @@ Every `Integer` also has `a.plusChecked(b)`, `minusChecked`,
 `Result<T, ArithmeticError>`: the number, or `.err(.overflow)` or
 `.err(.divisionByZero)` where the operator would trap. See
 [trait.md](trait.md#the-number-traits) and
-[Integers.md](Integers.md#overflow). It has `a ** b`, `a &** b` and
-`a.powNocheck(b)` as well, and every `ElementaryFunctions` has `a ** b`,
+[Integers.md](Integers.md#overflow). It has `a ** b`, `a &** b`,
+`a.powNocheck(b)` and `n.quotRem(d)`, the tuple `(quot:, rem:)`, as well, and every `ElementaryFunctions` has `a ** b`,
 which is `T::pow(a, b)`.
 
 A file may declare a trait of its own with one of these names; within that
@@ -1449,7 +1450,11 @@ may hide one, and they are not values.
 `sequence` is the one of these that is told apart by its labels: the
 first, `first:` or `state:`, must be written and picks the form. `next:`
 may be written or left out, and its function may be a trailing closure.
-[Toplevel.md](Toplevel.md) has every bare name in one place.
+`pow` is two functions too, told apart by the first argument: of
+integers it is [`pow(base, exponent, modulus: m)`](Integers.md#pow-with-a-modulus),
+and it is that one as well where an argument is named `base`,
+`exponent` or `modulus`; otherwise it is the one of floats and complex
+numbers. [Toplevel.md](Toplevel.md) has every bare name in one place.
 
 ## Standard library
 

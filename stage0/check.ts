@@ -1952,6 +1952,28 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
 
   // `T::fromReal(e)`: the number `e` made a value of `t`, a type of core's
   // or the program's, for arithmetic with one.
+  // Whether `pow(...)`, the call `e`, is of integers: it names an
+  // argument as the function of integers does, or its first is one.
+  function integerPower(e: Expr & { k: "call" }): boolean {
+    const names = ["base", "exponent", "modulus"];
+    if ((e.labels ?? []).some((l) => l !== undefined && names.includes(l))) {
+      return true;
+    }
+    return e.args.length > 0 && ofIntegers(e.args[0]);
+  }
+  // Whether `e` is an integer: a number written without a point, or a
+  // value of an integer type or of a type parameter that is `Integer`.
+  function ofIntegers(e: Expr): boolean {
+    if (e.k === "int") return true;
+    if (e.k === "float") return false;
+    if (e.k === "unary" && numeral(e)) return ofIntegers(e.e);
+    if (e.k === "binary" && numeral(e)) return ofIntegers(e.l);
+    const t = prune(expr(e));
+    if (t.k !== "param") return isInteger(t);
+    const i = sig.tparams.indexOf(t.name);
+    return i >= 0 && sig.bounds[i].includes("core.Integer");
+  }
+
   // `t` if it is a number type, as a hint for a number written out.
   function numberOr(t: Type): Type | undefined {
     return isInteger(t) || isFloat(t) ? t : undefined;
@@ -3037,6 +3059,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             : "core.sequenceState";
           e.labels = undefined;
         }
+        // `pow` is two functions of core.tsugi as well, told apart by the
+        // first argument: the one of integers, which may have a
+        // `modulus`, and the one of floats and complex numbers.
+        if (name === "core.pow" && integerPower(e)) name = "core.powInteger";
         // Set when the call is `Type::name(...)` on a type parameter.
         let self: Type | undefined = undefined;
         // Set when it is `Type<A>::name(...)`.

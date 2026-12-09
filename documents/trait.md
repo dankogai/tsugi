@@ -539,7 +539,7 @@ Six more traits say what kind of number a type is.
 | Trait             | Types                               | Asks for                      |
 | ----------------- | ----------------------------------- | ----------------------------- |
 | `Numeric`         | every integer and float type        | `x.abs()`, and `a.plus(b)`, `a.minus(b)`, `a.times(b)`, `a.div(b)` and `a.unaryPlus()`, which are `+`, `-`, `*`, `/` and `+a` |
-| `Integer`         | `I8` to `I64`, `U8` to `U64`        | `T::max`, `T::min`, `x.advanced(by: n)`, `x.distance(to: y)`, `x.i64`, `T::fromI64(n)`, `x.hex`, `a.rem(b)`, and `a.plusNocheck(b)`, `minusNocheck`, `timesNocheck` and `divNocheck`, which are `&+`, `&-`, `&*` and `&/`; and `Numeric`, `Equatable`, `Comparable` and `Printable` |
+| `Integer`         | `I8` to `I64`, `U8` to `U64`        | `T::max`, `T::min`, `x.advanced(by: n)`, `x.distance(to: y)`, `x.i64`, `T::fromI64(n)`, `x.hex`, `a.rem(b)`, `T::pow(base, exponent, modulus)`, and `a.plusNocheck(b)`, `minusNocheck`, `timesNocheck` and `divNocheck`, which are `&+`, `&-`, `&*` and `&/`; and `Numeric`, `Equatable`, `Comparable` and `Printable` |
 | `SignedInteger`   | `I8`, `I16`, `I32`, `I64`           | `a.unaryMinus()`, which is `-a` |
 | `UnsignedInteger` | `U8`, `U16`, `U32`, `U64`           | nothing                       |
 | `ElementaryFunctions` | `F64`, `F32`, `Complex<F>`      | `T::exp(x)`, `T::log(x)`, `T::pow(x, y)`, `x.sqrt()`, and the trigonometric and hyperbolic functions and their inverses: `T::sin(x)` to `T::atanh(x)` |
@@ -601,8 +601,8 @@ err(overflow)
   `timesChecked`, `divChecked`, `remChecked` and `powChecked` too, given
   by an extension of the trait: each is a `Result<T, ArithmeticError>`,
   the number or why there is none. See [Integers.md](Integers.md#overflow).
-  The extension gives `**`, `&**` and `a.powNocheck(b)` as well, so a
-  `T:Integer` has [powers](Integers.md#powers).
+  The extension gives `**`, `&**`, `a.powNocheck(b)` and `n.quotRem(d)`
+  as well, so a `T:Integer` has [powers](Integers.md#powers).
 - `FloatingPoint` refines `ElementaryFunctions`, so a `T:FloatingPoint`
   has `T::sin` and `x.sqrt()` as it always had, and a function of
   `ElementaryFunctions` takes [complex numbers](Complex.md#functions) as

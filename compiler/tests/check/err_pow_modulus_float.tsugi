@@ -1,0 +1,3 @@
+let main() {
+  say(pow(2.0, 0.5, modulus: 3.0))
+}

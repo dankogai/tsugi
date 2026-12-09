@@ -188,7 +188,9 @@ and runs every golden test in `stage0/tests`.
   `.err(.overflow)` where `+` would trap. `<<` and `>>` are smart shifts,
   and `&<<` and `&>>` shift modulo the width. `a ** b` is a power, which
   traps as `*` does; `&**` wraps around, and `a.powChecked(b)` is a
-  `Result`
+  `Result`. `pow(base, exponent, modulus: m)` is the power modulo `m`,
+  as Python's is, and `n.quotRem(d)` the tuple `(quot:, rem:)`, as C's
+  `div`
 - operators of one's own, as Swift declares them: `precedencegroup`,
   `infix operator ±: AdditionPrecedence`, `prefix` and `postfix`, each a
   function of a type, `let T::(infix ±)(lhs:Self, rhs:Self):Self`. The

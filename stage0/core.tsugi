@@ -209,7 +209,8 @@ trait Numeric {
 // arithmetic does: `U8::fromI64(-1)` is 255. `hex` is the integer in base
 // 16 as `x.hex` writes it. `rem` is `%`, and `plusNocheck` and the others
 // are `&+`, `&-`, `&*` and `&/`, which wrap around where the result does
-// not fit.
+// not fit. `pow` is `base ** exponent`, modulo `modulus` unless that is 0:
+// see `powInteger`.
 trait Integer: Numeric + Equatable + Comparable + Printable {
   let ::max:Self
   let ::min:Self
@@ -223,6 +224,7 @@ trait Integer: Numeric + Equatable + Comparable + Printable {
   let .minusNocheck(y:Self):Self
   let .timesNocheck(y:Self):Self
   let .divNocheck(y:Self):Self
+  let ::pow(base:Self, exponent:Self, modulus:Self):Self
 }
 
 // The integers with a sign, which have `-x`, and those without.
@@ -330,6 +332,8 @@ extend Integer {
     }
   }
   let ::(infix &**)(lhs:Self, rhs:Self):Self { lhs.powNocheck(rhs) }
+  // `n.quotRem(d)` is `n / d` and `n % d` at once, as C's `div` is.
+  let .quotRem(d:Self):(quot:Self, rem:Self) { (self / d, self % d) }
 }
 
 // `a ** n` for an `n` below 0, which is `1 / a ** -n` as `/` makes it:
@@ -344,6 +348,87 @@ let negativePower<I:Integer>(a:I, n:I):I? {
     return .some(if n.rem(I::fromI64(2)) == zero { one } else { a })
   }
   .some(zero)
+}
+
+// `pow(base, exponent)` of integers, and `T::pow` of an integer type: it
+// is `base ** exponent`, and with a `modulus` that power modulo it, as
+// Python's `pow` is, worked out without the power itself, which need
+// not fit. A `modulus` of 0 is none, as the integers modulo 0 are the
+// integers. The result has the sign of `modulus`: it is from 0 up to a
+// `modulus` above 0. A negative `exponent` with a `modulus` is a power of
+// the inverse of `base` modulo `modulus`; where `base` has none, it traps
+// as a division by zero does. So does the least `modulus` of a signed
+// type, as its `abs()` does.
+let powInteger<I:Integer>(base:I, exponent:I, modulus:I = I::fromI64(0)):I {
+  if modulus == I::fromI64(0) { base ** exponent } else {
+    powModulo(base, exponent, modulus)
+  }
+}
+
+let powModulo<I:Integer>(base:I, exponent:I, modulus:I):I {
+  let zero = I::fromI64(0)
+  let two = I::fromI64(2)
+  // All of it is done among 0 up to `p`.
+  let p = modulus.abs()
+  var b = base % p
+  if b < zero { b = b + p }
+  if exponent < zero { b = inverseModulo(b, p) }
+  var out = I::fromI64(1) % p
+  // The bits of the power, which `/` and `%` give of a negative one too.
+  var e = exponent
+  while e != zero {
+    if e % two != zero { out = timesModulo(out, b, p) }
+    e = e / two
+    if e != zero { b = timesModulo(b, b, p) }
+  }
+  if modulus < zero && out != zero { out - p } else { out }
+}
+
+// a + b modulo p, for a and b from 0 up to p, whose sum need not fit.
+let plusModulo<I:Integer>(a:I, b:I, p:I):I {
+  let room = p - b
+  if a >= room { a - room } else { a + b }
+}
+
+// a * b modulo p, likewise: of the product where that fits, and otherwise
+// by doubling a for each bit of b.
+let timesModulo<I:Integer>(a:I, b:I, p:I):I {
+  if let .ok(t) = a.timesChecked(b) { return t % p }
+  let zero = I::fromI64(0)
+  let two = I::fromI64(2)
+  var out = zero
+  var x = a
+  var n = b
+  while n != zero {
+    if n % two != zero { out = plusModulo(out, x, p) }
+    x = plusModulo(x, x, p)
+    n = n / two
+  }
+  out
+}
+
+// The inverse of a modulo p, which times a is 1 modulo p, for an a from
+// 0 up to p: Euclid's, with the coefficient of a kept modulo p. Where a
+// and p share a factor there is none, and it is a division by zero.
+let inverseModulo<I:Integer>(a:I, p:I):I {
+  let zero = I::fromI64(0)
+  let one = I::fromI64(1)
+  var r0 = p
+  var r1 = a
+  var t0 = zero
+  var t1 = one % p
+  while r1 != zero {
+    let q = r0 / r1
+    let r = r0 - q * r1
+    r0 = r1
+    r1 = r
+    let qt = timesModulo(q % p, t1, p)
+    let t = if t0 >= qt { t0 - qt } else { t0 + (p - qt) }
+    t0 = t1
+    t1 = t
+  }
+  if r0 != one { return one / zero }
+  t0
 }
 
 // What is wrong with `a / b`, if anything.
@@ -516,6 +601,9 @@ extend I8:Integer {
   let .minusNocheck(y:I8):I8 { self &- y }
   let .timesNocheck(y:I8):I8 { self &* y }
   let .divNocheck(y:I8):I8 { self &/ y }
+  let ::pow(base:I8, exponent:I8, modulus:I8 = 0):I8 {
+    powInteger(base, exponent, modulus)
+  }
   let ::max = 127
   let ::min = -128
   let .advanced(by:I64):I8 { I8(I64(self) + by) }
@@ -531,6 +619,9 @@ extend I16:Integer {
   let .minusNocheck(y:I16):I16 { self &- y }
   let .timesNocheck(y:I16):I16 { self &* y }
   let .divNocheck(y:I16):I16 { self &/ y }
+  let ::pow(base:I16, exponent:I16, modulus:I16 = 0):I16 {
+    powInteger(base, exponent, modulus)
+  }
   let ::max = 32767
   let ::min = -32768
   let .advanced(by:I64):I16 { I16(I64(self) + by) }
@@ -546,6 +637,9 @@ extend I32:Integer {
   let .minusNocheck(y:I32):I32 { self &- y }
   let .timesNocheck(y:I32):I32 { self &* y }
   let .divNocheck(y:I32):I32 { self &/ y }
+  let ::pow(base:I32, exponent:I32, modulus:I32 = 0):I32 {
+    powInteger(base, exponent, modulus)
+  }
   let ::max = 2147483647
   let ::min = -2147483648
   let .advanced(by:I64):I32 { I32(I64(self) + by) }
@@ -561,6 +655,9 @@ extend I64:Integer {
   let .minusNocheck(y:I64):I64 { self &- y }
   let .timesNocheck(y:I64):I64 { self &* y }
   let .divNocheck(y:I64):I64 { self &/ y }
+  let ::pow(base:I64, exponent:I64, modulus:I64 = 0):I64 {
+    powInteger(base, exponent, modulus)
+  }
   let ::max = 9223372036854775807
   let ::min = 0 - 9223372036854775807 - 1
   let .advanced(by:I64):I64 { self + by }
@@ -576,6 +673,9 @@ extend U8:Integer {
   let .minusNocheck(y:U8):U8 { self &- y }
   let .timesNocheck(y:U8):U8 { self &* y }
   let .divNocheck(y:U8):U8 { self &/ y }
+  let ::pow(base:U8, exponent:U8, modulus:U8 = 0):U8 {
+    powInteger(base, exponent, modulus)
+  }
   let ::max = 255
   let ::min = 0
   let .advanced(by:I64):U8 { U8(I64(self) + by) }
@@ -591,6 +691,9 @@ extend U16:Integer {
   let .minusNocheck(y:U16):U16 { self &- y }
   let .timesNocheck(y:U16):U16 { self &* y }
   let .divNocheck(y:U16):U16 { self &/ y }
+  let ::pow(base:U16, exponent:U16, modulus:U16 = 0):U16 {
+    powInteger(base, exponent, modulus)
+  }
   let ::max = 65535
   let ::min = 0
   let .advanced(by:I64):U16 { U16(I64(self) + by) }
@@ -606,6 +709,9 @@ extend U32:Integer {
   let .minusNocheck(y:U32):U32 { self &- y }
   let .timesNocheck(y:U32):U32 { self &* y }
   let .divNocheck(y:U32):U32 { self &/ y }
+  let ::pow(base:U32, exponent:U32, modulus:U32 = 0):U32 {
+    powInteger(base, exponent, modulus)
+  }
   let ::max = 4294967295
   let ::min = 0
   let .advanced(by:I64):U32 { U32(I64(self) + by) }
@@ -621,6 +727,9 @@ extend U64:Integer {
   let .minusNocheck(y:U64):U64 { self &- y }
   let .timesNocheck(y:U64):U64 { self &* y }
   let .divNocheck(y:U64):U64 { self &/ y }
+  let ::pow(base:U64, exponent:U64, modulus:U64 = 0):U64 {
+    powInteger(base, exponent, modulus)
+  }
   let ::max = 18446744073709551615
   let ::min = 0
   let .advanced(by:I64):U64 {

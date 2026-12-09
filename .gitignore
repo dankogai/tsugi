@@ -160,3 +160,6 @@ vite.config.ts.timestamp-*
 scratch.tsugi
 scratch.tsg
 scratch.wasm
+
+# What Claude Code keeps for itself
+.claude/

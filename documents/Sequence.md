@@ -30,6 +30,7 @@ let main() {
 | `s.map(f)`           | `[U]`         | what `f` makes of each element, in order       |
 | `s.filter(keep)`     | `[Element]`   | the elements `keep` says `true` to, in order   |
 | `s.reduce(start, f)` | `A`           | `f(f(f(start, a), b), c)` for `a`, `b`, `c`    |
+| `s.reduce(into: start, f)` | `A`     | `start` after `f` has changed it for each element |
 | `s.flatMap(f)`       | `[U]`         | the elements of every sequence `f` makes       |
 | `s.prefix(n)`        | `[Element]`   | the first `n` elements, or all if fewer        |
 | `s.prefix(while: keep)` | `[Element]` | the elements before the first that `keep` says `false` to |
@@ -48,6 +49,10 @@ let main() {
 
 - `map`, `filter` and `flatMap` always give an array, and `reduce`
   whatever `start` is, never a map or a set.
+- `reduce(into:)` is for what would be costly to make anew for each
+  element, an array or a map: its `f` is given what has been made so far
+  as a [`var` parameter](Function.md#var-parameters), changes it, and
+  gives nothing back. It is Swift's, and the function `reduceInto`.
 - `prefix` asks for no more than `n` elements, so it can be asked of a
   sequence without an end. So can `prefix(while:)`, if `keep` ever says
   `false`, and `first`.
@@ -82,6 +87,12 @@ let main() {
   say('')
   // Each element with the one after it.
   say(xs.zip(xs.shift()).map { $0.1 - $0.0 })
+  // How many there are of each.
+  let none:[I64:I64] = [:]
+  say(xs.reduce(into: none) { (var count, x) in
+    count[x] = (count[x] ?? 0) + 1
+  })
+  say(xs.reduce(into: 0) { $0 += $1 })
 }
 ```
 
@@ -93,6 +104,8 @@ some(3)
 [(3, a), (1, b), (4, c)]
 345
 [-2, 3, -3, 4]
+[3: 1, 1: 2, 4: 1, 5: 1]
+14
 ```
 
 ## In order

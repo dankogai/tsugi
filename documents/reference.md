@@ -1515,6 +1515,7 @@ order its keys were first set, `Set<T>` a `Sequence<T>`, `Range<I>` a
 | `s.map(f)`           | `(Element):U`                   | `[U]`       | `f` of each element, in order                |
 | `s.filter(keep)`     | `(Element):Bool`                | `[Element]` | the elements `keep` is `true` of             |
 | `s.reduce(start, f)` | `A`, `(A, Element):A`           | `A`         | `start` combined with each element in turn   |
+| `s.reduce(into: start, f)` | `A`, `(var A, Element):Unit` | `A`       | `start` as `f` has changed it for each element in turn; it is the function `reduceInto` |
 | `s.flatMap(f)`       | `(Element):S`, `S:Sequence<U>`  | `[U]`       | the elements of each `f(x)`, one after another |
 | `s.prefix(n)`        | `Int64`                         | `[Element]` | the first `n` elements, all of them if there are fewer, none if `n` is less than 1 |
 | `s.prefix(while: keep)` | `(Element):Bool`             | `[Element]` | the elements before the first that `keep` is `false` of; it is the function `prefixWhile` |

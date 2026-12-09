@@ -1,0 +1,45 @@
+// `reduce(into:)`: a reduce whose function changes what it is given, a
+// `var` parameter, in place of giving a new one.
+struct Tally { .count:I64, .sum:I64 }
+
+let total<S:Sequence<I64>>(s:S):I64 {
+  s.reduce(into: 0) { (var a, x) in a += x }
+}
+
+let main() {
+  let xs = [0, 1, 2, 3]
+  let k = xs.reduce(into: 0) { (var a, v) in a += v }
+  say(k)
+  // The parameters need not be named, nor the first be marked.
+  say(xs.reduce(into: 0) { $0 += $1 })
+  say(xs.reduce(into: 1) { a, v in a *= v + 1 })
+  say(xs.reduce(into: 0, { (var a:I64, v:I64) in a += v * v }))
+  // By its own name too.
+  say(xs.reduceInto(10) { (var a, v) in a -= v })
+  // `reduce` itself is as it was.
+  say(xs.reduce(0) { $0 + $1 })
+  // What is built is changed where it is.
+  let none:[I64] = []
+  say(xs.reduce(into: none) { (var out, v) in out.push(v * 2) })
+  let counts:[I64:I64] = [:]
+  let seen = [3, 1, 3, 3, 1].reduce(into: counts) { (var m, v) in
+    m[v] = (m[v] ?? 0) + 1
+  }
+  say((seen[1], seen[3], seen[2]))
+  let t = xs.reduce(into: Tally(0, 0)) { (var t, v) in
+    t.count += 1
+    t.sum += v
+  }
+  say((t.count, t.sum))
+  // The start is not changed: it is a `let`.
+  say(none)
+  // On any sequence.
+  say((1...4).reduce(into: 0) { (var a, v) in a += v })
+  say('abc'.reduce(into: 0) { (var a, b) in a += I64(b.u8) })
+  say(Set([1, 2, 3]).reduce(into: 0) { (var a, v) in a += v })
+  say(xs.lazy.map { $0 * 3 }.reduce(into: 0) { (var a, v) in a += v })
+  say(total(xs))
+  say(total(1 ..< 5))
+  // Of nothing, it is the start.
+  say(none.reduce(into: 7) { (var a, v) in a += v })
+}

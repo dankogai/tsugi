@@ -4023,6 +4023,21 @@ extend Sequence {
     acc
   }
 
+  // The same, where `f` changes what it is given in place of giving a
+  // new one: `xs.reduce(into: 0) { (var sum, x) in sum += x }`. It is
+  // for what would be costly to make anew each time, as an array is.
+  let .reduceInto<A>(start:A, f:(var A, Element):Unit):A {
+    var acc = start
+    let it = .iterator()
+    while true {
+      match it.next() {
+        .some(x) => { f(var acc, x) }
+        nil => break,
+      }
+    }
+    acc
+  }
+
   // The first `n` elements, or all of them if there are fewer. No more
   // than those are asked for, so a sequence without an end has a prefix.
   let .prefix(n:I64):[Element] {

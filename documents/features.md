@@ -282,7 +282,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - sequences: arrays, maps, sets and `Bytes` are `Sequence`s, and so is any type
   with `iterator()`. Every one has `map`, `filter`, `reduce` and
   `flatMap`: `xs.filter { $0 > 1 }.map { $0 * 2 }`,
-  `m.reduce(0) { sum, each in sum + each.value }`. `s.iterator()` is one
+  `m.reduce(0) { sum, each in sum + each.value }`, and
+  `xs.reduce(into: 0) { (var sum, x) in sum += x }` where the function
+  changes what it is given. `s.iterator()` is one
   walk, whose `next()` is the next element or `nil`
 - a word of the language can be a name after a `.` or `::`:
   `a.union(b)`, `let .in(other:Self):Bool`

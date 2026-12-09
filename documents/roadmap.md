@@ -73,10 +73,11 @@ golden tests there. What is left before stage0 can go:
 - Comparing a complex number with a float directly, `z == 1.0`, as
   arithmetic already does; and `Complex<F>` made of an integer literal.
 - `%` on `Float64` and `Float32`.
-- A [`BigInt`](BigInt.md) built with `--js` that is the engine's value
-  itself, not a struct around one: small numbers would then cost less,
-  where it is now some three times the engine's own time. And a host
-  for Node and for a browser, as `stage0/host.ts` is for Deno.
+- Fewer calls to the host for a [`BigInt`](BigInt.md) built with `--js`.
+  Small numbers take some three times the engine's own time, since every
+  operation is a call, and so is each number written beside one, the `1`
+  of `x & 1`. And a host for Node and for a browser, as `stage0/host.ts`
+  is for Deno.
 - A `BigInt` as a pattern of `match` and as the end of a range; and a
   quotient and decimal text of very large ones in less than the square
   of their size.

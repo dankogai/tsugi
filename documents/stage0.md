@@ -643,12 +643,16 @@ bytes, and the exit status, which `run` returns.
 tsugi, build a program whose [`BigInt`](BigInt.md) is the engine's.
 
 - `bigint_js.tsugi` is added in place of `bigint.tsugi`. Its `BigInt` is
-  a struct of one field, a `JSBigInt`: a struct of core's by name only,
-  which the emitter makes the type `extern`, a value of the host's, so
-  `(ref extern)` where a value is held and `(ref null extern)` for a
-  local. It is not copied on write and has no type of its own in the
-  module, and no program can make one: the checker says that only the
-  host does.
+  a struct with no fields, and core's `BigInt` with no fields is, to the
+  emitter, the type `extern`: a value of the host's, the engine's number
+  itself with nothing around it. So it is `(ref extern)` where a value
+  is held, in an array, a field or a choice as much as in a parameter,
+  and `(ref null extern)` for a local or a top-level variable. It is not
+  copied on write and has no type of its own in the module, and no
+  program can make one of fields: the checker says that a `BigInt` is
+  made of a number.
+- `a === b` of two BigInts is `bigSame` of core, the same number, with
+  either file: a host's value is no object of the module's to compare.
 - What works on one is a set of intrinsics, `jsAdd`, `jsLess`, `jsText`
   and so on, which the emitter turns into calls of `$%rt.jsAdd` and the
   like, as it does the others. The first that is emitted makes the
@@ -663,7 +667,8 @@ tsugi, build a program whose [`BigInt`](BigInt.md) is the engine's.
   its order.
 - The assembler in tsugi writes `extern` as the type number WebAssembly
   gives it, and `(ref null extern)` in the short form of one byte, as
-  stage0's assembler does.
+  stage0's assembler does; and as that one does, it writes each local of
+  that type alone, though the type is one byte as a number's is.
 
 `host.ts` run by itself runs a module, `host.ts FILE.wasm [ARG...]`, with
 the files and streams of the shell; `bin/tsugi-js` is that.

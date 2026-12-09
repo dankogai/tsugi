@@ -281,11 +281,6 @@ let mangleArgs(args:[ast.Type]):Bytes {
   }
 }
 
-// The BigInt of a JavaScript engine: a struct of core's by name only.
-let isJS(t:ast.Type):Bool {
-  ast.kind(t) == 'adt' && adtName(t) == 'core.JSBigInt'
-}
-
 let isRef(t:ast.Type):Bool {
   let k = ast.kind(t)
   k == 'bytes' || k == 'array' || k == 'adt' || k == 'fn'
@@ -674,10 +669,17 @@ extend Emitter {
     '(struct.new ' ++ fnType ++ ' (ref.func ' ++ wrapper ++ '))'
   }
 
+  // Whether `t` is the BigInt of a JavaScript engine, a value of the
+  // host's: where the struct has no fields, as in bigint_js.tsugi.
+  let .isHost(t:ast.Type):Bool {
+    if ast.kind(t) != 'adt' || adtName(t) != 'core.BigInt' { return false }
+    ast.sure(.info.adts[adtName(t)]).fields.count == 0
+  }
+
   var .heapType(t:ast.Type):Bytes {
     if ast.kind(t) == 'bytes' { return '$Bytes' }
     // A BigInt of a JavaScript engine's is a value of the host's.
-    if isJS(t) { return 'extern' }
+    if .isHost(t) { return 'extern' }
     let name = '$' ++ mangle(t)
     if !.typeSeen.has(name) {
       // Twice the function limit, so that a runaway function is reported
@@ -759,7 +761,7 @@ extend Emitter {
   let .cow(t:ast.Type):Bool {
     let k = ast.kind(t)
     if k == 'array' { return true }
-    k == 'adt' && adtName(t) != 'core.Ref' && !isJS(t) &&
+    k == 'adt' && adtName(t) != 'core.Ref' && !.isHost(t) &&
       ast.sure(.info.adts[adtName(t)]).isStruct
   }
 
@@ -1112,11 +1114,17 @@ extend Code {
   }
 
   // Whether `l` and `r`, of type `t`, are identical, which is `===`.
-  var .identical(t:ast.Type, l:Bytes, r:Bytes):Bytes {
+  var .identical(t:ast.Type, l:Bytes, r:Bytes, pos:ast.Pos):Bytes {
     let k = ast.kind(t)
     if wide(t) { return '(i64.eq ' ++ l ++ ' ' ++ r ++ ')' }
     if k == 'bool' || k == 'unit' {
       return '(i32.eq ' ++ l ++ ' ' ++ r ++ ')'
+    }
+    if k == 'adt' && adtName(t) == 'core.BigInt' {
+      // A number, whatever it is made of: the same number, the work of
+      // `bigSame` in core.tsugi.
+      let same = .em^.fnRef('core.bigSame', [], pos)
+      return '(call ' ++ same ++ ' ' ++ l ++ ' ' ++ r ++ ')'
     }
     let a = .temp(t)
     let b = .temp(t)
@@ -1817,7 +1825,7 @@ extend Code {
     let lt = .typeOf(left)
     let k = ast.kind(lt)
     if op == '===' || op == '!==' {
-      let same = .identical(lt, l, r)
+      let same = .identical(lt, l, r, e.pos)
       return if op == '===' { same } else { '(i32.eqz ' ++ same ++ ')' }
     }
     let equality = op == '==' || op == '!='

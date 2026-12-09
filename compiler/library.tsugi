@@ -5915,7 +5915,7 @@ let standardGlobals = [\'global\']
 // hand-written runtime.
 struct Intrinsic { .params:[ast.Type], .ret:ast.Type }
 
-let jsBig:ast.Type = .adtTy(name: \'core.JSBigInt\', args: [])
+let jsBig:ast.Type = .adtTy(name: \'core.BigInt\', args: [])
 let intrinsics:[Bytes:Intrinsic] = [
   \'floatBits\': Intrinsic { params: [.floatTy], ret: .intTy },
   \'floatBits32\': Intrinsic { params: [.float32Ty], ret: .intTy },
@@ -5940,8 +5940,8 @@ let intrinsics:[Bytes:Intrinsic] = [
     ret: .bytesTy,
   },
   // What bigint_js.tsugi calls: the BigInt of a JavaScript engine, each a
-  // function of the host\'s. A `JSBigInt` is one of the engine\'s, a value
-  // that only these make and take.
+  // function of the host\'s. The `BigInt` of that file is one of the
+  // engine\'s, a value that only these make and take.
   \'jsFromI64\': Intrinsic { params: [.intTy], ret: jsBig },
   \'jsToI64\': Intrinsic { params: [jsBig], ret: .intTy },
   \'jsToF64\': Intrinsic { params: [jsBig], ret: .floatTy },
@@ -10543,11 +10543,6 @@ e) {
         e.node = .callExpr(callee: variable(e.pos, made), args: given)
         return .inner(var e, hint, drop)
       }
-      if named == \'core.JSBigInt\' {
-        // A value of the host\'s, in a program built for a JavaScript
-        // engine.
-        ast.fail(e.pos, \'only the host makes a `JSBigInt`\')
-      }
       if named == \'core.BigInt\' && labels.count == 0 && given.count == 1 {
         // `BigInt(x)` is an integer of any type as a BigInt, or a float
         // without its fraction: the work of `bigIntOf` and of
@@ -10569,6 +10564,15 @@ e) {
         }
         e.node = .callExpr(callee: variable(e.pos, made), args: given)
         return .inner(var e, hint, drop)
+      }
+      if named == \'core.BigInt\' {
+        // One of a JavaScript engine\'s has no fields to give: it is the
+        // host\'s to make.
+        if let adt = .info.adts[named] {
+          if adt.fields.count == 0 {
+            ast.fail(e.pos, \'a `BigInt` is made of a number: `BigInt(x)`\')
+          }
+        }
       }
       if named == \'core.RegExp\' {
         // `RegExp(source, switches)` is `source` compiled, or why it

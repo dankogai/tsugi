@@ -234,9 +234,6 @@ function mangleArgs(args: Type[]): string {
   return args.length === 0 ? "" : "<" + args.map(mangle).join("|") + ">";
 }
 
-// The BigInt of a JavaScript engine: a struct of core's by name only.
-const JS_BIGINT = "core.JSBigInt";
-
 function isRef(t: Type): boolean {
   return t.k === "bytes" || t.k === "array" || t.k === "adt" || t.k === "fn";
 }
@@ -329,6 +326,12 @@ export function emit(program: Program, info: Info): string {
   let raises = false;
   // Whether anything calls the BigInt of a JavaScript engine.
   let js = false;
+  // Whether a BigInt is that engine's, a value of the host's: where the
+  // struct has no fields, as in bigint_js.tsugi.
+  const hostBig = info.adts.get("core.BigInt")?.fields?.length === 0;
+  function isHost(t: Type): boolean {
+    return hostBig && t.k === "adt" && t.name === "core.BigInt";
+  }
 
   // The wasm name of function `name` at type arguments `targs`.
   function fnRef(name: string, targs: Type[], pos: Pos): string {
@@ -404,7 +407,7 @@ export function emit(program: Program, info: Info): string {
   function heapType(t: Type): string {
     if (t.k === "bytes") return "$Bytes";
     // A BigInt of a JavaScript engine's is a value of the host's.
-    if (t.k === "adt" && t.name === JS_BIGINT) return "extern";
+    if (isHost(t)) return "extern";
     const name = "$" + mangle(t);
     if (!typeSeen.has(name)) {
       // Twice the function limit, so that a runaway function is reported as
@@ -468,7 +471,7 @@ export function emit(program: Program, info: Info): string {
   // `mutable`).
   function cow(t: Type): boolean {
     if (t.k === "array") return true;
-    return t.k === "adt" && t.name !== "core.Ref" && t.name !== JS_BIGINT &&
+    return t.k === "adt" && t.name !== "core.Ref" && !isHost(t) &&
       info.adts.get(t.name)!.fields !== undefined;
   }
 
@@ -794,10 +797,16 @@ export function emit(program: Program, info: Info): string {
       return name;
     }
     // Whether `l` and `r`, of type `t`, are identical, which is `===`.
-    function identical(t: Type, l: string, r: string): string {
+    function identical(t: Type, l: string, r: string, pos: Pos): string {
       if (wide(t)) return "(i64.eq " + l + " " + r + ")";
       if (t.k === "bool" || t.k === "unit") {
         return "(i32.eq " + l + " " + r + ")";
+      }
+      if (t.k === "adt" && t.name === "core.BigInt") {
+        // A number, whatever it is made of: the same number, the work of
+        // `bigSame` in core.tsugi.
+        return "(call " + fnRef("core.bigSame", [], pos) + " " + l + " " + r +
+          ")";
       }
       const a = temp(t);
       const b = temp(t);
@@ -1361,7 +1370,7 @@ export function emit(program: Program, info: Info): string {
           }
           const lt = typeOf(e.l);
           if (e.op === "===" || e.op === "!==") {
-            const same = identical(lt, l, r);
+            const same = identical(lt, l, r, e.pos);
             return e.op === "===" ? same : "(i32.eqz " + same + ")";
           }
           const equality = e.op === "==" || e.op === "!=";

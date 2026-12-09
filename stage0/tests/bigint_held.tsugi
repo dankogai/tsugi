@@ -1,0 +1,119 @@
+// A BigInt wherever a value can be held. One built with `--js` is a value
+// of the host's there, and must do as tsugi's own does.
+
+struct Account { .name:Bytes, .balance:BigInt = 0n, .history:[BigInt] = [] }
+union Amount { .none, .one(BigInt), .pair(BigInt, BigInt) }
+struct Pair<T> { .a:T, .b:T }
+
+let limit = 2n ** 80n
+var total = 0n
+var seen:[BigInt] = []
+
+let twice<T:Numeric>(x:T):T { x + x }
+let largest<T:Comparable>(xs:[T], or:T):T {
+  var best = or
+  for x in xs { if best < x { best = x } }
+  best
+}
+let bump(var x:BigInt, by:BigInt = 1n) { x += by }
+let describe(a:Amount):BigInt {
+  match a {
+    .none => -1n,
+    .one(x) => x,
+    .pair(x, y) => x * y,
+  }
+}
+let alike<T>(a:T, b:T):Bool { a === b }
+let first(xs:[BigInt]):BigInt? {
+  if xs.count == 0 { nil } else { .some(xs[0]) }
+}
+let halve(x:BigInt):Result<BigInt, Bytes> {
+  if x % 2 != 0 { .err('odd') } else { .ok(x / 2) }
+}
+
+let main() {
+  // Arrays.
+  var xs:[BigInt] = []
+  for i in 0 ..< 6 { xs.push(limit + BigInt(i * i)) }
+  xs[2] = -xs[2]
+  xs[3] += 1n
+  let last = xs.pop()
+  say((xs.count, last - limit, xs.slice(1, 3)))
+  var ys = xs
+  ys[0] = 7n
+  say((xs[0] == limit, ys[0], xs.map({ $0 - limit })))
+  say(xs.filter({ $0 > 0 }).count)
+  say(xs.reduce(0n, { $0 + $1 }) - 4n * limit)
+  say(xs.sorted(by: { a, b in a < b })[0])
+  say(array(4, { i in BigInt(i) ** 30 }))
+  var grid = [[1n, 2n], [3n]]
+  grid[1].push(grid[0][1] ** 70)
+  say(grid)
+
+  // Structs, with a default and a field changed in place.
+  var acct = Account(name: 'a')
+  acct.balance += limit
+  acct.history.push(acct.balance)
+  var other = acct
+  other.balance -= 1n
+  other.history[0] = 5n
+  say((acct.balance - limit, other.balance - limit, acct.history == [limit]))
+  say((other.history, Pair(a: 1n, b: limit).b == limit))
+
+  // Unions, tuples and optionals.
+  say([Amount.none, .one(limit), .pair(3n, limit)].map(describe))
+  let t = (big: limit, less: -limit, small: 3n)
+  say((t.big + t.less, t.small, t))
+  var o:BigInt? = nil
+  say((o ?? 9n, first([]), first([limit, 1n])))
+  o = .some(limit)
+  if let x = o { say(x + 1) }
+  say((halve(limit), halve(limit + 1)))
+  match halve(12n) {
+    .ok(h) => say(h),
+    .err(why) => say(why),
+  }
+
+  // Maps and Sets, as keys and as values.
+  var names:[BigInt:Bytes] = [limit: 'limit', 0n: 'zero']
+  names[limit + 1] = 'more'
+  say((names[limit] ?? '?', names[2n ** 80] ?? '?', names[1n] ?? '?'))
+  var counts:[Bytes:BigInt] = [:]
+  for w in ['a', 'b', 'a'] { counts[w] = (counts[w] ?? 0n) + limit }
+  say((counts['a'] ?? 0n) / limit)
+  var set = Set([1n, limit, 1n, limit + 0])
+  set.insert(2n)
+  say((set.count, set.has(limit), set.has(3n)))
+
+  // Generics, closures and what they capture.
+  say((twice(limit) == limit * 2, largest([1n, limit, 5n], or: 0n) == limit))
+  var sum = 0n
+  let add = { (x:BigInt) in sum += x }
+  add(limit)
+  add(limit)
+  say(sum / limit)
+  let scaled = { (x:BigInt):BigInt in x * limit }
+  say([1n, 2n].map(scaled) == [limit, limit * 2])
+  var n = 5n
+  bump(var n)
+  bump(var n, by: limit)
+  say(n - limit)
+
+  // Top-level variables and references.
+  total += limit
+  total *= 2n
+  seen.push(total)
+  seen.push(-total)
+  say((total / limit, seen.count, seen[0] + seen[1]))
+  let r = limit^
+  let same = r
+  same^ = same^ + 1
+  say(r^ - limit)
+
+  // The same number is the same number.
+  let a = limit + 1
+  let b = 2n ** 80 + 1
+  say((a == b, a != b, a < b, a >= b, a.hashValue == b.hashValue))
+  say((a === b, a !== b, a === limit, alike(a, b), alike([a], [b])))
+  say(String(limit).count)
+}

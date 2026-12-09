@@ -71,7 +71,8 @@ true
   both at once, `(quot:, rem:)`.
 - Nothing overflows, so there is no `&+`, `&-`, `&*` or `&**`.
 - `==`, `!=`, `<`, `<=`, `>` and `>=` compare, and a `BigInt` is a key of
-  a [map](Map.md) and an element of a [set](Set.md).
+  a [map](Map.md) and an element of a [set](Set.md). `===` is `==`: the
+  same number, as it is of the other numbers.
 - `x.signum` is -1, 0 or 1, and `x.isZero` whether it is 0.
 
 ## With other numbers
@@ -355,7 +356,8 @@ bin/tsugi-js program.wasm            # run it, in Deno
   with tsugi's own `BigInt`, traps where it traps, and hashes to the
   same number, so a `Map` is in the same order. The tests of `BigInt`
   are run both ways and must print the same.
-- A `BigInt` is then a value of the engine's, and its arithmetic,
+- A `BigInt` is then a value of the engine's, held as it is, with
+  nothing of tsugi's around it; and its arithmetic,
   comparing, bits, shifts, text and `parse` are functions the module
   imports from its host, under the module name `bigint`. An `Int64`
   crosses as it is, and text through the memory.

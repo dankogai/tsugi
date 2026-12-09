@@ -582,10 +582,10 @@ function mathIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
 }
 
 // What bigint_js.tsugi calls: the BigInt of a JavaScript engine, each a
-// function of the host's. A `JSBigInt` is one of the engine's, a value
-// that only these make and take.
+// function of the host's. The `BigInt` of that file is one of the
+// engine's, a value that only these make and take.
 function jsIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
-  const J: Type = { k: "adt", name: "core.JSBigInt", args: [] };
+  const J: Type = { k: "adt", name: "core.BigInt", args: [] };
   const out: Record<string, { params: Type[]; ret: Type }> = {
     jsFromI64: { params: [INT], ret: J },
     jsToI64: { params: [J], ret: INT },
@@ -3683,11 +3683,6 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             });
             return exprInner(e, hint, drop);
           }
-          if (made === "core.JSBigInt") {
-            // A value of the host's, in a program built for a JavaScript
-            // engine.
-            fail(e.pos, "only the host makes a `JSBigInt`");
-          }
           if (
             made === "core.BigInt" && e.labels === undefined &&
             e.args.length === 1
@@ -3716,6 +3711,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               args: e.args,
             });
             return exprInner(e, hint, drop);
+          }
+          if (made === "core.BigInt" && decl?.length === 0) {
+            // One of a JavaScript engine's has no fields to give: it is
+            // the host's to make.
+            fail(e.pos, "a `BigInt` is made of a number: `BigInt(x)`");
           }
           if (made === "core.RegExp") {
             // `RegExp(source, switches)` is `source` compiled, or why it

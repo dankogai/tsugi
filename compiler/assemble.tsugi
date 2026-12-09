@@ -988,8 +988,10 @@ extend Body {
     var k = 0
     while k < kinds.count {
       var n = 1
-      while kinds[k].count == 1 && k + n < kinds.count &&
-        kinds[k + n] == kinds[k] {
+      // A number type is one byte that is not `externref`, the short form
+      // of a reference.
+      let number = kinds[k].count == 1 && I64(kinds[k][0]) != 0x6f
+      while number && k + n < kinds.count && kinds[k + n] == kinds[k] {
         n += 1
       }
       u(var groups, n)

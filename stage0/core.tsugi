@@ -3248,6 +3248,10 @@ let integerOfBig<I:Integer>(x:BigInt):I {
 // `BigInt(x)` of a BigInt.
 let bigIntOfBig(x:BigInt):BigInt { x }
 
+// `a === b` of BigInts: the same number, as it is of the other numbers,
+// whatever one is made of.
+let bigSame(a:BigInt, b:BigInt):Bool { a.equals(b) }
+
 // `BigInt(n)`: an integer of any type as a BigInt.
 let bigIntOf<I:Integer>(n:I):BigInt {
   let low = BigInt::fromI64(n.i64)

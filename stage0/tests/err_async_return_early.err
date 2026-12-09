@@ -1,0 +1,1 @@
+err_async_return_early.tsugi:1:38: error: returned value must be Int64, found Float64

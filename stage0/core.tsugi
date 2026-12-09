@@ -3503,6 +3503,146 @@ extend Array<T:Printable>:Printable {
   }
 }
 
+// ---- Promise ----
+
+// A value that may not be there yet: `Promise<T>()` is one that is not,
+// `p.resolve(v)` gives it its value, once, and `await p` in an `async`
+// function is the value, when it is there. What one is made of, with
+// `resolve`, `await`, `isResolved` and `sleep`, is in one of two files:
+// promise.tsugi, where what waits is run by tsugi itself, and
+// promise_js.tsugi, where a Promise is the JavaScript engine's own. What
+// is here is made of those.
+
+extend Promise<T> {
+  // One that has its value already.
+  let ::resolved(v:T):Promise<T> {
+    let p = Promise<T>()
+    p.resolve(v)
+    p
+  }
+
+  // What `return` is in an `async` function, and the end of its body.
+  let .asyncReturn(v:T) { .resolve(v) }
+
+  // The Promise of what `f` makes of the value.
+  let .then<U>(f:(T):U):Promise<U> {
+    let p = Promise<U>()
+    .await { v in p.resolve(f(v)) }
+    p
+  }
+
+  // The Promise of every value, in the order of `ps`, there when all are.
+  let ::all(ps:[Promise<T>]):Promise<[T]> {
+    let p = Promise<[T]>()
+    var values:[T] = []
+    var i = 0
+    asyncLoop { next in
+      if i < ps.count {
+        ps[i].await { v in
+          values.push(v)
+          i += 1
+          next()
+        }
+      } else {
+        p.resolve(values)
+      }
+    }
+    p
+  }
+
+  // The Promise of the first value any of `ps` has. Of none, it never
+  // has one.
+  let ::race(ps:[Promise<T>]):Promise<T> {
+    let p = Promise<T>()
+    for q in ps { q.await { v in p.resolve(v) } }
+    p
+  }
+}
+
+// What a server answered to `fetch`: the status it gave, and the body.
+struct Response { .status:I64, .body:Bytes }
+
+extend Response {
+  // Whether the status is one of the 200s: it went well.
+  let .isOk:Bool { .status >= 200 && .status < 300 }
+}
+
+// Why `fetch` has no answer.
+union FetchError {
+  // There is nothing to fetch with: the program does not run in a
+  // JavaScript engine, or was not built with `--js`.
+  .unsupported,
+  // The engine could not ask, or was not answered, and what it says of
+  // that.
+  .failed(Bytes),
+}
+
+extend FetchError:Printable {
+  let .text():String {
+    textOf(match self {
+      .unsupported => 'fetch needs a JavaScript engine: build with --js',
+      .failed(why) => why,
+    })
+  }
+}
+
+// What follows is what the compiler writes an `async` function with.
+
+// Where the ways through an `if`, a `match` or a loop meet again: a value
+// and the function that waits for it, whichever comes first. Unlike a
+// Promise it is for one function, which runs at once when both are there.
+struct AsyncJoinState<T> { .value:T?, .waiting:((T):Unit)? }
+struct AsyncJoin<T> { ._state:AsyncJoinState<T>^ }
+
+extend AsyncJoin<T> {
+  let .set(v:T) {
+    match ._state^.waiting {
+      .some(f) => f(v),
+      nil => { ._state^.value = .some(v) }
+    }
+  }
+  let .on(f:(T):Unit) {
+    match ._state^.value {
+      .some(v) => f(v),
+      nil => { ._state^.waiting = .some(f) }
+    }
+  }
+}
+
+let asyncJoin<T>():AsyncJoin<T> {
+  let value:T? = nil
+  let waiting:((T):Unit)? = nil
+  AsyncJoin(AsyncJoinState^(value, waiting))
+}
+
+// The Promise of an `async` closure, whose type is found from what it is
+// resolved with.
+let asyncPromise<T>():Promise<T> { Promise<T>() }
+
+// A loop any turn of which may end later. `step` is one turn, and is
+// given `next`, which it calls when the turn is over and another is to
+// begin. A turn that calls it before it returns is followed by the next
+// here, in a loop, and not from inside itself, however many there are.
+let asyncLoop(step:(():Unit):Unit) {
+  var running = false
+  var again = false
+  var next:():Unit = { }
+  next = {
+    if running {
+      again = true
+      return
+    }
+    running = true
+    again = true
+    while again {
+      again = false
+      step(next)
+    }
+    running = false
+  }
+  next()
+}
+
 // ---- Option, and reading input ----
 
 // A value that may be missing.

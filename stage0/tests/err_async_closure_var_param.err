@@ -1,0 +1,1 @@
+err_async_closure_var_param.tsugi:2:24: error: an `async` function has no `var` parameter: the caller's variable is not there to change once the call has returned

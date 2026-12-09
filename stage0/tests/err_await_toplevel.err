@@ -1,0 +1,1 @@
+err_await_toplevel.tsugi:1:1: error: `await` is for an `async` function: `async let name() { ... }`, or a closure, `async { ... }`

@@ -1,0 +1,248 @@
+# Promise, `async` and `await`
+
+A `Promise<T>` is a value of type `T` that may not be there yet: the end of
+a timer, the answer of a server, what another function is still working
+out. An `async` function is one that can wait for such values, with
+`await`, and a call of it is a Promise itself.
+
+```tsugi
+async let twice(n:I64):I64 {
+  await sleep(0.01)
+  n * 2
+}
+
+async let main() {
+  say(await twice(21))
+  let a = twice(1)
+  let b = twice(2)
+  say(await a + await b)
+}
+```
+
+```text
+42
+6
+```
+
+- `async let name(...):T { ... }` declares one. The type written is what
+  `await` gives; the call itself is a `Promise<T>`.
+- A call runs the function at once, as far as its first `await`, and
+  returns the Promise. So `a` and `b` above wait at the same time, and the
+  two take one hundredth of a second, not two.
+- `await p` is the value of the Promise `p`, when it is there. It is
+  written only in an `async` function, and goes where `try` goes: before
+  what it applies to, and binding as tightly, so `await a + await b` adds
+  two values.
+- `async` goes before the `let` of any function that has a body: one at
+  the top of a file, one of a type (`async let .name()`, `async let
+  ::name()`), one inside another function. A closure is `async { x in
+  ... }`. `main` can be `async`.
+- `sleep(seconds)` is a `Promise<Unit>` that is resolved that much later.
+
+## One thing at a time
+
+Nothing is interrupted. A function runs until it returns or reaches an
+`await`; what waits is run later, each in the order its value came, and a
+timer when its time has come. So what is between two `await`s runs whole,
+as in JavaScript, and no two parts of a program run at once.
+
+```tsugi
+async let count(name:Bytes, pause:F64) {
+  for i in 1 ... 3 {
+    await sleep(pause)
+    say((name, i))
+  }
+}
+
+let main() {
+  count('fast', 0.02)
+  count('slow', 0.05)
+  say('main ends')
+}
+```
+
+```text
+main ends
+(fast, 1)
+(fast, 2)
+(slow, 1)
+(fast, 3)
+(slow, 2)
+(slow, 3)
+```
+
+The program ends when nothing waits any more: here after `main` has
+returned, since nobody has to `await` a Promise for its function to go on.
+A file of statements is the same: what they put off runs when the last of
+them has ended.
+
+`await` stands anywhere an expression does, and the function goes on from
+there: in a branch, in a loop with `break` and `continue`, on the right of
+`&&`, `||` and `??`, in the arguments of a call. What is written before it
+is worked out before it, as everywhere.
+
+```tsugi
+async let twice(n:I64):I64 {
+  await sleep(0.001)
+  n * 2
+}
+
+async let sum(n:I64):I64 {
+  var total = 0
+  for i in 0 ..< n {
+    if i % 2 == 1 { continue }
+    total += await twice(i)
+  }
+  total
+}
+
+async let main() {
+  say(await sum(10))
+  say(await twice(await twice(1)) > 3 && await twice(0) == 0)
+}
+```
+
+```text
+40
+true
+```
+
+## One that may fail
+
+A Promise is only ever resolved: there is no rejecting one, and nothing is
+thrown. What may fail is the Promise of a [`Result`](Result.md), and
+`try await p` is the `.ok` of it, or else the `.err` is what the function's
+own Promise is resolved with, as `try` returns it from a function that
+does not wait.
+
+```tsugi
+enum Problem { .negative, .tooBig }
+
+async let checked(n:I64):Result<I64, Problem> {
+  await sleep(0.001)
+  if n < 0 { return .err(.negative) }
+  if n > 100 { return .err(.tooBig) }
+  .ok(n)
+}
+
+async let sum(a:I64, b:I64):Result<I64, Problem> {
+  let x = try await checked(a)
+  let y = try await checked(b)
+  .ok(x + y)
+}
+
+async let main() {
+  say(await sum(40, 2))
+  say(await sum(40, -2))
+  say(await sum(400, -2))
+}
+```
+
+```text
+ok(42)
+err(negative)
+err(tooBig)
+```
+
+## Promises as values
+
+A Promise is a value like any other: it is kept in a variable, put in an
+array, handed to a function. These are its functions.
+
+- `Promise<T>()` is one that has no value yet, and `p.resolve(v)` gives it
+  one. Only the first `resolve` counts.
+- `Promise::resolved(v)` is one that has its value already.
+- `p.isResolved` says whether it has.
+- `p.then { v in ... }` is the Promise of what the function makes of the
+  value: it needs no `async` function around it.
+- `Promise::all(ps)` is the Promise of every value of an array of
+  Promises, in their order, there when all of them are.
+- `Promise::race(ps)` is the Promise of the value that comes first.
+
+```tsugi
+async let after(seconds:F64, name:Bytes):Bytes {
+  await sleep(seconds)
+  name
+}
+
+async let main() {
+  let p = Promise<I64>()
+  let q = p.then { $0 + 1 }
+  say((p.isResolved, q.isResolved))
+  p.resolve(41)
+  p.resolve(0)
+  say(await q)
+  say(await Promise::all([after(0.02, 'a'), after(0.01, 'b')]))
+  say(await Promise::race([after(0.02, 'a'), after(0.01, 'b')]))
+}
+```
+
+```text
+(false, false)
+42
+[a, b]
+b
+```
+
+What waits for a Promise never runs before the function that resolved it
+has returned or come to an `await` of its own, even when the Promise had
+its value already.
+
+## In a JavaScript engine: `--js` and `fetch`
+
+A program runs under wasmtime, where the Promises, the timers and what
+runs them are tsugi's own, written in tsugi. Built with `--js`, as for
+[`BigInt`](BigInt.md), a Promise is the engine's own: `await` is its
+`then`, `sleep` its `setTimeout`, and what waits is run by the engine's own
+loop, in a browser's page among everything else the page does. The program
+is the same and prints the same.
+
+`fetch(url)` asks a server, and is the Promise of what it answers: a
+`Response`, with its `status`, its `body` in [`Bytes`](Bytes.md) and
+`isOk` for a status of the 200s; or of a `FetchError` that says why there
+was no answer.
+
+```tsugi
+async let main() {
+  match await fetch('https://example.com/') {
+    .ok(answer) => say((answer.status, answer.body.count)),
+    .err(why) => say(why),
+  }
+}
+```
+
+Only a JavaScript engine has anything to fetch with. Anywhere else, and in
+a program built without `--js`, it is the Promise of `.err(.unsupported)`,
+which prints as `fetch needs a JavaScript engine: build with --js`.
+
+```
+bin/tsugi run --js page.tsugi
+```
+
+Under Deno a program is asked before it reaches a server, as Deno asks of
+anything; [the hosts](../host/README.md) say how to allow it beforehand.
+
+## What it is made of
+
+The compiler takes an `async` function apart at each `await`: what follows
+one becomes a function handed to the Promise awaited, which calls it with
+the value. Nothing after the parser knows of `async` or `await`, so they
+need nothing of WebAssembly that is not everywhere, and cost nothing where
+they are not used. [`compiler/awaits.tsugi`](../compiler/awaits.tsugi) is
+that, and Promise itself is in `core`:
+[`promise.tsugi`](../stage0/promise.tsugi) for tsugi's own and
+[`promise_js.tsugi`](../stage0/promise_js.tsugi) for the engine's.
+
+Not there yet:
+
+- `await` at the top of a file, among its statements: it goes in a
+  function, and `async let main()` is where a program usually starts.
+- A parameter declared `var` in an `async` function: the caller's variable
+  is not there to change once the call has returned.
+- `await` in what is assigned to, `xs[await i] = v`: name what is awaited
+  first, with `let`.
+- In a function of a type, `.name(x)` written before an `await` in the
+  same expression is read as a function of the type, so a choice of a
+  union there wants its union's name, `Shape.rect(x)`.
+- A [`World`](World.md) runs what the source it evaluates has put off only
+  when that source says so, with `STD::asyncRun()`.

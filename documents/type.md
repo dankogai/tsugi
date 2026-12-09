@@ -21,6 +21,7 @@ a program declares, and how types are written.
 | `T?`, or `Option<T>`     | a `T`, or `nil`                      | [Optional.md](Optional.md)           |
 | `T^`, or `Ref<T>`        | a reference to a `var` of a `T`      | [Ref.md](Ref.md)                     |
 | `Result<T, E>`           | a `T`, or an `E` that says why not   | [Result.md](Result.md)               |
+| `Promise<T>`             | a `T` that may not be there yet      | [Promise.md](Promise.md)             |
 | `(A, B)`                 | a tuple of an `A` and a `B`          | [Tuple.md](Tuple.md)                 |
 | `(A, B):R`               | a function                           | [Function.md](Function.md)           |
 | `Unit`                   | nothing; its one value is `()`       |                                      |

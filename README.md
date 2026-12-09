@@ -42,7 +42,8 @@ and `run` the program.
 A program runs in a JavaScript engine too: [Deno](https://deno.com), Node,
 Bun or a browser, by the [host](host/README.md) for them. Built with `--js`
 it has the engine's [`BigInt`](documents/BigInt.md), several times faster
-than tsugi's own, and then needs such an engine.
+than tsugi's own, and its [`Promise`](documents/Promise.md), with `fetch`;
+and then it needs such an engine.
 
 ```bash
 bin/tsugi run --js big.tsugi      # build it in memory and run it
@@ -72,7 +73,8 @@ The [documents](documents/) folder has the full story:
   [RegExp](documents/RegExp.md),
   [Sequence](documents/Sequence.md),
   [Optional](documents/Optional.md), [Ref](documents/Ref.md),
-  [Result](documents/Result.md) and
+  [Result](documents/Result.md),
+  [Promise](documents/Promise.md) and
   [Tuple](documents/Tuple.md)
 - [types](documents/type.md), and what a program declares:
   [Function](documents/Function.md), [struct](documents/struct.md),

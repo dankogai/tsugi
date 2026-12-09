@@ -1,0 +1,1 @@
+err_async_unawaited.tsugi:2:26: error: `n` is declared Int64 but initialized with Promise<Int64>

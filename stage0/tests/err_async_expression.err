@@ -1,0 +1,1 @@
+err_async_expression.tsugi:1:22: error: `async` is for a function with a body: `async let name() { ... }`, or a closure, `async { ... }`

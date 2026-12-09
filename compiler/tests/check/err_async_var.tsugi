@@ -1,0 +1,1 @@
+async var f():I64 { 1 }

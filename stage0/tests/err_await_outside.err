@@ -1,0 +1,1 @@
+err_await_outside.tsugi:1:15: error: `await` is for an `async` function: `async let name() { ... }`, or a closure, `async { ... }`

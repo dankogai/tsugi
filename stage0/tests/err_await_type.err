@@ -1,0 +1,1 @@
+err_await_type.tsugi:1:35: error: `x` is declared Bytes but initialized with Unit

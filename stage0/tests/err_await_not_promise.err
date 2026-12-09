@@ -1,0 +1,1 @@
+err_await_not_promise.tsugi:1:27: error: `await` needs a Promise, found Int64

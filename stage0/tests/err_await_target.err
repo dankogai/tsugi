@@ -1,0 +1,1 @@
+err_await_target.tsugi:1:31: error: `await` is not taken in what is assigned to: give what is awaited a name first, with `let`

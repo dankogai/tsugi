@@ -1,6 +1,7 @@
 // Tokens to the syntax tree of one file.
 
 use ast
+use awaits
 use lexer
 
 // A precedence group, as Swift declares one: the groups it binds tighter
@@ -473,6 +474,26 @@ struct Parser {
   .later:Bool = false,
   // Counts the statements at the top of the file.
   .statements:I64 = 0,
+  // `async` has been read, at `asyncPos`, and the function it is for has
+  // not; and whether what is being read is the body of such a function:
+  // only there is there an `await`. `made` numbers the names awaits.tsugi
+  // makes, from 0 in each declared function.
+  .asyncOn:Bool = false,
+  .asyncPos:ast.Pos = ast.Pos { line: 1, col: 1, file: '' },
+  .inAsync:Bool = false,
+  .made:I64 = 0,
+}
+
+// How the body of a declared function is rewritten if it is `async`: the
+// type it gives, the names of its parameters, and whether it is `main`,
+// which returns nothing.
+struct AsyncBody { .given:ast.TypeExpr, .names:[Bytes], .quiet:Bool }
+
+let asyncOnly = '`async` is for a function with a body: ' ++
+  '`async let name() { ... }`, or a closure, `async { ... }`'
+
+let promised(t:ast.TypeExpr, pos:ast.Pos):ast.TypeExpr {
+  .namedType(pos: pos, name: 'Promise', args: [t], std: true)
 }
 
 // `let (a, (b, _)) = value`: the names in the parentheses. One name, or a
@@ -1064,10 +1085,28 @@ extend Parser {
     } else {
       .memberName('a function name')
     }
+    let isAsync = .asyncOn
+    .asyncOn = false
     let tparams = .typeParams()
     var ps = .params(name.text, tparams, '')
+    if isAsync {
+      for p in ps {
+        if p.mut { noVarParam(p.pos) }
+      }
+    }
     if kind == 'method' { ps = [selfParam(name.pos, changes)] ++ ps }
-    let ret = if .accept(':') { Option.some(.typeExpr()) } else { nil }
+    var ret = if .accept(':') { Option.some(.typeExpr()) } else { nil }
+    var how:AsyncBody? = nil
+    if isAsync {
+      // `main` returns nothing, so an `async` one keeps its Promise.
+      let main = kind == 'fn' && ast.qualify(.modName, name.text) == 'main' &&
+        ps.count == 0 && !present(ret)
+      let given = ret ?? ast.TypeExpr.namedType(pos: name.pos, name: 'Unit')
+      var names:[Bytes] = []
+      for p in ps { names.push(p.name) }
+      how = .some(AsyncBody(given, names, main))
+      if !main { ret = .some(promised(given, name.pos)) }
+    }
     var decl = ast.fnDecl(
       name: ast.qualify(.modName, name.text),
       short: name.text,
@@ -1083,39 +1122,84 @@ extend Parser {
       let toks = .toks
       let start = .i
       .skipBlock()
-      decl.later = .some({ .bodyAt(toks, start, kind, name.text) })
+      decl.later = .some({ .bodyAt(toks, start, kind, name.text, how) })
     } else {
-      decl.body = .body(kind, name.text)
+      decl.body = .body(kind, name.text, how)
     }
     decl
   }
 
   // The body of the function `name`, which is `kind`, at the `{` next.
-  var .body(kind:Bytes, name:Bytes):ast.Expr {
+  // `how` for an `async` one.
+  var .body(kind:Bytes, name:Bytes, how:AsyncBody?):ast.Expr {
     let outer = .owner
     let outerName = .ownerName
     let inside = .closures
+    let wasAsync = .inAsync
+    let wasMade = .made
     .owner = kind
     .ownerName = name
     .closures = []
-    let body = .block()
+    .inAsync = present(how)
+    .made = 0
+    var body = .block()
     .owner = outer
     .ownerName = outerName
     .closures = inside
+    .inAsync = wasAsync
+    if let a = how {
+      var count = .made
+      body = awaits.rewrite(body, .some(a.given), a.names, var count, a.quiet)
+    }
+    .made = wasMade
     body
   }
 
   // The same where the `{` is the token `start` of `toks`, after all the
   // rest has been parsed.
-  var .bodyAt(toks:[lexer.Tok], start:I64, kind:Bytes, name:Bytes):ast.Expr {
+  var .bodyAt(
+    toks:[lexer.Tok],
+    start:I64,
+    kind:Bytes,
+    name:Bytes,
+    how:AsyncBody?,
+  ):ast.Expr {
     let outerToks = .toks
     let outerAt = .i
     .toks = toks
     .i = start
-    let body = .body(kind, name)
+    let body = .body(kind, name, how)
     .toks = outerToks
     .i = outerAt
     body
+  }
+
+  // `async`, if it is here, which is to be before `let` and a function.
+  var .asyncWord() {
+    if !.isKw('async') { return }
+    .asyncOn = true
+    .asyncPos = .next().pos
+    if !.isKw('let') { ast.fail(.asyncPos, asyncOnly) }
+  }
+
+  // What followed `async` was to be a function, which takes it.
+  let .asyncTaken() {
+    if .asyncOn { ast.fail(.asyncPos, asyncOnly) }
+  }
+
+  // `self`, where a closure is in a function that has one.
+  let .selfName():[Bytes] { if .owner == 'method' { ['self'] } else { [] } }
+
+  // The body of an `async` closure, rewritten.
+  var .rewritten(
+    body:ast.Expr,
+    ret:ast.TypeExpr?,
+    names:[Bytes],
+  ):ast.Expr {
+    var count = .made
+    let out = awaits.rewrite(body, ret, names, var count, false)
+    .made = count
+    out
   }
 
   // Moves past the block that the `{` next begins, and those inside it.
@@ -1158,14 +1242,30 @@ extend Parser {
         mut: p.mut,
       })
     }
-    let ret = if .accept(':') {
+    let isAsync = .asyncOn
+    .asyncOn = false
+    if isAsync {
+      for p in params {
+        if p.mut { noVarParam(p.pos) }
+      }
+    }
+    var ret = if .accept(':') {
       .typeExpr()
     } else {
       ast.TypeExpr.namedType(pos: pos, name: 'Unit')
     }
+    let wasAsync = .inAsync
+    .inAsync = isAsync
     .closures.push(-2)
-    let body = .block()
+    var body = .block()
     .closures.pop()
+    .inAsync = wasAsync
+    if isAsync {
+      var names:[Bytes] = []
+      for p in params { names.push(p.name) }
+      body = .rewritten(body, .some(ret), names ++ .selfName())
+      ret = promised(ret, pos)
+    }
     expression(pos, .lambdaExpr(
       params: params,
       ret: .some(ret),
@@ -1217,15 +1317,19 @@ extend Parser {
 
   // `{ x, y in body }`, `{ (x:T, y:U):R in body }`, or `{ body }` whose
   // parameters are `$0`, `$1` and so on, as many as the body uses.
-  var .closure():ast.Expr {
+  var .closure(isAsync:Bool = false):ast.Expr {
     let pos = .tok().pos
     let head = .closureHead(.i + 1)
     .i += 1
+    let wasAsync = .inAsync
+    .inAsync = isAsync
     if head < 0 {
       .closures.push(-1)
-      let body = .blockFrom(pos)
+      var body = .blockFrom(pos)
       let top = .closures[.closures.count - 1]
       .closures.pop()
+      .inAsync = wasAsync
+      if isAsync { body = .rewritten(body, nil, .selfName()) }
       var implied:[ast.LambdaParam] = []
       for n in 0 ..< top + 1 {
         implied.push(ast.LambdaParam {
@@ -1264,10 +1368,22 @@ extend Parser {
         if !.accept(',') { break }
       }
     }
+    if isAsync {
+      for p in params {
+        if p.mut { noVarParam(p.pos) }
+      }
+    }
     .kw('in')
     .closures.push(-2)
-    let body = .blockFrom(pos)
+    var body = .blockFrom(pos)
     .closures.pop()
+    .inAsync = wasAsync
+    if isAsync {
+      var names:[Bytes] = []
+      for p in params { names.push(p.name) }
+      body = .rewritten(body, ret, names ++ .selfName())
+      if let t = ret { ret = .some(promised(t, pos)) }
+    }
     expression(pos, .lambdaExpr(params: params, ret: ret, body: body))
   }
 
@@ -1444,6 +1560,7 @@ extend Parser {
 
   // `let` or `var`, which begins everything a trait or an extension holds.
   var .letOrVar():lexer.Tok {
+    .asyncWord()
     if .isKw('fn') { .noFn() }
     if !.isKw('let') && !.isKw('var') {
       ast.fail(
@@ -1469,6 +1586,9 @@ extend Parser {
     .op('{')
     while !.isOp('}') {
       let kw = .letOrVar()
+      // What a trait asks for has no body: it asks for a function that
+      // returns a Promise, which an `async` one is.
+      .asyncTaken()
       let settable = kw.text == 'var'
       let dotted = .accept('.')
       let typed = !dotted && .accept('::')
@@ -1692,6 +1812,7 @@ extend Parser {
         var globals,
         of.tparams.count > 0,
       )
+      .asyncTaken()
     }
     .extending = []
     .op('}')
@@ -2112,6 +2233,10 @@ extend Parser {
         .letTuple(to, init, ann, mut, var stmts)
         continue
       }
+      if .isKw('async') && .toks[.i + 1].kind == .kw {
+        .asyncWord()
+        if !.called(.i + 1) { ast.fail(.asyncPos, asyncOnly) }
+      }
       if (.isKw('let') || .isKw('var')) && .called(.i + 1) {
         // `let name(x:T):R { ... }` is `let name = { (x:T):R in ... }`.
         let kw = .next()
@@ -2437,6 +2562,17 @@ extend Parser {
       let t = .next()
       return expression(t.pos, .tryExpr(e: .unary()))
     }
+    if .isKw('await') {
+      let t = .next()
+      if !.inAsync {
+        ast.fail(
+          t.pos,
+          '`await` is for an `async` function: `async let name() ' ++
+            '{ ... }`, or a closure, `async { ... }`',
+        )
+      }
+      return expression(t.pos, .unaryExpr(op: 'await', e: .unary()))
+    }
     if .isOp('-') || .isOp('+') || .isOp('!') || .isOp('~') {
       let t = .next()
       prefixed(t)
@@ -2729,6 +2865,11 @@ extend Parser {
     }
     if .isOp('[') { return .brackets(pos) }
     if .isOp('{') { return .closure() }
+    if .isKw('async') {
+      .next()
+      if !.isOp('{') { ast.fail(pos, asyncOnly) }
+      return .closure(true)
+    }
     if .isKw('if') { return .conditional(pos) }
     if .isKw('while') {
       .i += 1
@@ -3129,6 +3270,8 @@ extend Parser {
         .program.impls.push(.implDecl())
       } else if .isKw('fn') {
         .noFn()
+      } else if .isKw('async') && .toks[.i + 1].kind != .op {
+        .asyncWord()
       } else if .isKw('let') || .isKw('var') {
         let kw = .next()
         if .tok().kind == .upper || .atQualified() {
@@ -3150,6 +3293,7 @@ extend Parser {
         } else {
           .program.globals.push(.letDecl(kw))
         }
+        .asyncTaken()
       } else {
         // Anything else is a statement, which the file being compiled may
         // have at its top: they run in order, among its variables.
@@ -3187,6 +3331,22 @@ extend Parser {
         ))
       }
     }
+  }
+}
+
+// An `async` function takes nothing declared `var`.
+let noVarParam(pos:ast.Pos) {
+  ast.fail(
+    pos,
+    'an `async` function has no `var` parameter: the caller\'s ' ++
+      'variable is not there to change once the call has returned',
+  )
+}
+
+let present<T>(found:T?):Bool {
+  match found {
+    .some(_) => true,
+    nil => false,
   }
 }
 

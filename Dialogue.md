@@ -379,3 +379,38 @@ A third Claude drafted this file up to here, from the commits and from what
 was said in the sessions, and the roadmap in `documents/` became `TODO.md`.
 The README kept what a newcomer needs, and its long list of what the language
 has moved to `documents/features.md`.
+
+## Promise, `async` and `await` (2026-12-10)
+
+First Dan found that `reduce(0) { (var a, v) in a += v; a }` no
+longer worked, since a `var` parameter had become the caller's variable.
+Claude offered a second `reduce` and Dan chose how to tell them apart:
+"Overload by label". `reduce(into:)` takes a function that changes what it is
+given (134d75e).
+
+Then: "Now let's add `Promise`, `async` and `await`". Claude asked four
+things first, and Dan answered each.
+
+How `await` suspends: WebAssembly has no way yet that every engine and
+wasmtime share, so the compiler takes an `async` function apart at each
+`await`, in the parser, and nothing after it knows. Dan wanted that and the
+engine's own Promise for `--js` builds, "Both in this stretch", as BigInt has
+both. What a failure is: a Promise is only ever resolved, and one that may
+fail is the Promise of a `Result`, so `try await p` reads as it should and
+nothing is thrown. How it is written: `async let f():T`, with the type that
+`await` gives. And what there is to wait for: timers everywhere, and `fetch`
+in a JavaScript engine.
+
+The rewriting was written twice, as everything is, in `awaits.ts` and
+`awaits.tsugi`, and the two compilers still make the same module of every
+program. The work in it was order: what is written before an `await` must
+be worked out before it, and a first version was too generous about what
+could safely be left where it stood: a variable that another function
+changes while this one waits would have been read too late. The rule
+became that only what the function cannot assign to stays.
+
+Under wasmtime a Promise, the queue of what waits and the timers are
+written in tsugi, and `sleep` is WASI's `poll_oneoff`. With `--js` a Promise
+holds one of the engine's, `sleep` is `setTimeout`, the engine's loop calls
+back into the module by number, and `fetch(url)` gives a `Response` or a
+`FetchError`. The tests of both run both ways and must print the same.

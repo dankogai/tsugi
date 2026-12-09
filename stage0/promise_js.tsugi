@@ -1,0 +1,107 @@
+// ---- Promise, by a JavaScript engine ----
+
+// More of core, in place of promise.tsugi in a program built for a
+// JavaScript engine: what a Promise is made of, where the waiting is the
+// engine's own. Such a program runs only where the host has the functions
+// these call. core.tsugi has what is made of either file.
+//
+// Nothing here runs what waits: the engine does, after the statements of
+// the program have ended, by calling `asyncCall`, which the module gives
+// it. So what is between two `await`s runs whole, as in JavaScript, of
+// which this is a part.
+
+// A Promise of the engine's, a value of the host's. A struct of core's
+// with this name and no fields is that to the compiler, and only the
+// functions it knows as `jsPromise` and the like make and take one.
+struct JSPromise {}
+
+// The functions that wait for the host, each by the number it was given,
+// which the host gives back when the time of the function has come.
+var asyncWaiting:[I64: ():Unit] = [:]
+var asyncNext = 0
+
+// Keeps `f` until the host calls for it, and gives its number.
+let asyncWait(f:():Unit):I64 {
+  let id = asyncNext
+  asyncNext += 1
+  asyncWaiting[id] = f
+  id
+}
+
+// Runs the function of that number, once. The host calls this, and it
+// alone: the module gives it out as `asyncCall`.
+let asyncCall(id:I64) {
+  if let f = asyncWaiting[id] {
+    asyncWaiting.remove(id)
+    f()
+  }
+}
+
+// Runs `f` once what is running now has ended, and what was put off
+// before it: one of the engine's microtasks.
+let asyncLater(f:():Unit) { jsLater(asyncWait(f)) }
+
+// What every copy of one Promise shares: whether it is resolved, the
+// value if it is, and the engine's Promise, which is resolved when this
+// is and has what waits for it run.
+struct PromiseState<T> { .resolved:Bool, .value:T?, .js:JSPromise }
+
+// A value that may not be there yet. `Promise<T>()` is one that is not,
+// `p.resolve(v)` gives it its value, once, and `await p` in an `async`
+// function is the value, when it is there.
+struct Promise<T> { ._state:PromiseState<T>^ = promiseState() }
+
+let promiseState<T>():PromiseState<T>^ {
+  let value:T? = nil
+  PromiseState^(false, value, jsPromise())
+}
+
+extend Promise<T> {
+  // Whether it has its value.
+  let .isResolved:Bool { ._state^.resolved }
+
+  // Gives it its value, and has every function that waits for it run
+  // later with that. A second value is dropped, as JavaScript's is.
+  let .resolve(v:T) {
+    if ._state^.resolved { return }
+    ._state^.resolved = true
+    ._state^.value = .some(v)
+    jsResolve(._state^.js)
+  }
+
+  // Has `f` run with the value, later, when there is one: never before
+  // what called this has ended. `await p` is this, with the rest of the
+  // function as `f`; to the engine it is `then`.
+  let .await(f:(T):Unit) {
+    let state = ._state
+    jsThen(state^.js, asyncWait {
+      if let v = state^.value { f(v) }
+    })
+  }
+}
+
+// A Promise that is resolved, with nothing, in `seconds` from now: the
+// engine's `setTimeout`.
+let sleep(seconds:F64):Promise<Unit> {
+  let p = Promise<Unit>()
+  jsAfter(if seconds > 0.0 { seconds } else { 0.0 }, asyncWait {
+    p.resolve(())
+  })
+  p
+}
+
+// The Promise of what the server at `url` answers, or of why there was no
+// answer: the engine's `fetch`, and the whole body with it.
+let fetch(url:Bytes):Promise<Result<Response, FetchError>> {
+  let p = Promise<Result<Response, FetchError>>()
+  let request = jsFetch(url)
+  jsThen(request, asyncWait {
+    let status = jsFetchStatus(request)
+    if status < 0 {
+      p.resolve(.err(.failed(jsFetchText(request, 1))))
+    } else {
+      p.resolve(.ok(Response(status, jsFetchText(request, 0))))
+    }
+  })
+  p
+}

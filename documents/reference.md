@@ -43,7 +43,7 @@ gentler introduction read [tour.md](tour.md) first.
   `Point(x: 1)`, `['a': 1]`, `outer: for ...`. Either is accepted.
 
 - These words are reserved: `let` `var` `struct` `union` `enum` `type` `typealias` `trait` `extend` `self` `for` `in`
-  `use` `import` `match` `if` `else` `while` `return` `break` `continue` `true` `false` `nil` `try`,
+  `use` `import` `match` `if` `else` `while` `return` `break` `continue` `true` `false` `nil` `try` `async` `await`,
   and `fn`, which means nothing. After a `.` or `::` any of them but `nil`
   can be the name of a field, property or function: `a.union(b)`,
   `let .in(other:Self):Bool`.
@@ -121,14 +121,15 @@ backtick.
 | `()`                     | `Unit`                                                    |
 | `(A, B):R`               | functions from `A` and `B` to `R`                         |
 | `(A):Unit`               | functions from `A` that return nothing                    |
+| `Promise<T>`             | a `T` that may not be there yet; see [Promise.md](Promise.md) |
 | `Name`, `Name<A, B>`     | a declared type, with type arguments if it is generic     |
 | `module.Name`            | a type declared in an imported module                     |
 
 Each of the standard types has a page of its own, with examples:
 [Integers](Integers.md), [BigInt](BigInt.md),
 [FloatingPoint](FloatingPoint.md), [Bool](Bool.md), [Bytes](Bytes.md), [Array](Array.md), [Map](Map.md),
-[Optional](Optional.md), [Ref](Ref.md), [Result](Result.md) and
-[Tuple](Tuple.md).
+[Optional](Optional.md), [Ref](Ref.md), [Result](Result.md),
+[Promise](Promise.md) and [Tuple](Tuple.md).
 [type.md](type.md) maps them all, and [Function.md](Function.md),
 [struct.md](struct.md), [union.md](union.md) and [trait.md](trait.md) go
 through what a program declares.
@@ -1120,6 +1121,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 | unary `!`                   | `Bool`                               | level of unary `-`            |
 | unary `~`                   | `Int64`                              | every bit flipped; level of unary `-` |
 | `try`                       | `Result<T, E>`, `T?`                 | the value, or else the function returns the failure; level of unary `-` |
+| `await`                     | `Promise<T>`                         | the value, when it is there; in an `async` function; level of unary `-` |
 | `f(args)` `x[i]` `x.name` `x^` |                                   | calls, indexing, fields, [references](#references) |
 
 Binary operators of one level group left to right, except `??` and `**`,
@@ -1225,6 +1227,7 @@ however they are written.
 | `break name` `continue name`           | the same for the loop of that name                           |
 | `return` `return expr`                 | leave the innermost function, declared or in braces          |
 | `try expr`                             | the `x` of `.ok(x)` or `.some(x)`; an `.err(e)` or `nil` is returned from the innermost function instead |
+| `await expr`                           | the value of a [`Promise`](Promise.md), in a function declared `async let name() { ... }` or a closure `async { ... }` |
 
 About `try`:
 
@@ -1238,6 +1241,18 @@ About `try`:
   The two do not mix, and nothing is converted.
 - It applies to what follows it as a unary operator does: `try f(x) + 1`
   is `(try f(x)) + 1`, and each call that may fail gets its own `try`.
+
+About `async` and `await`:
+
+- `async let name(...):T { ... }` is a function that can wait: a call
+  runs it as far as its first `await` and is a `Promise<T>`, which
+  `await` in another `async` function gives the `T` of. `async { x in
+  ... }` is a closure that does the same. A function with no body, a
+  `var` and an expression that is no closure take no `async`.
+- `await` binds as `try` does, and the two go together: `try await p`
+  for a `Promise<Result<T, E>>`.
+- [Promise.md](Promise.md) has the rest: the order things run in,
+  `sleep`, `then`, `Promise::all`, `Promise::race`, and `fetch`.
 
 About loops:
 

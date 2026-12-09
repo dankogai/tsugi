@@ -1,13 +1,15 @@
 // The host of a tsugi program in a JavaScript engine: WASI as far as the
-// runtime prelude asks for it, and the engine's BigInt for a program built
-// with `--js`. It is plain JavaScript that asks nothing of where it runs,
+// runtime prelude asks for it, and for a program built with `--js` the
+// engine's BigInt, and its Promise, timers and `fetch`. It is plain
+// JavaScript that asks nothing of where it runs,
 // so Deno, Node, Bun and a browser all take it as it is. What a program
 // sees of the world is a `Host`, a handful of functions: deno.js and
 // node.js have the shell's, and `memoryHost` here one that is all in
 // memory, which is what a page has.
 //
 //   run(wasm, host)               runs a module, and gives its exit status
-//   runAsync(wasm, host)          the same, for a page: see there
+//   runAsync(wasm, host)          the same, once what the program has put
+//                                 off is done too; and for a page
 //   build(compiler, file, host)   the module the compiler makes of a
 //                                 source file, without writing it anywhere
 //   memoryHost({ files, ... })    a world in memory
@@ -119,9 +121,138 @@ export function jsBigInt(memory) {
   return made;
 }
 
-// What a module imports, for a program that sees the world as `host`, and
+// What a program built with `--js` waits with: the module `promise` of its
+// imports. A Promise of the program's holds one of these, a Promise of the
+// engine's and what resolves it. A function of the program's that waits
+// goes by a number, which `call` takes back into the program when its
+// time has come. `count(n)` says that `n` more calls are sure to come, or
+// with less than 0 that as many have been made: the program is done when
+// there are none left. `memory` gives the program's memory, which text
+// crosses through.
+/**
+ * @typedef {{
+ *   promise: Promise<void>,
+ *   resolve: () => void,
+ *   settled: boolean,
+ *   waiting: number,
+ *   status: number,
+ *   body: Uint8Array,
+ *   error: Uint8Array,
+ * }} Waited
+ */
+/**
+ * @param {() => WebAssembly.Memory} memory
+ * @param {(id: bigint) => void} call
+ * @param {(n: number) => void} count
+ */
+function jsPromise(memory, call, count) {
+  /** @type {Uint8Array} */
+  const none = new Uint8Array(0);
+  /** @returns {Waited} */
+  const make = () => {
+    let resolve = () => {};
+    /** @type {Promise<void>} */
+    const promise = new Promise((done) => {
+      resolve = () => done();
+    });
+    return {
+      promise,
+      resolve,
+      settled: false,
+      waiting: 0,
+      status: 0,
+      body: none,
+      error: none,
+    };
+  };
+  // What waits for it is now sure to be called.
+  const settle = (/** @type {Waited} */ p) => {
+    if (p.settled) return;
+    p.settled = true;
+    count(p.waiting);
+    p.waiting = 0;
+    p.resolve();
+  };
+  const back = (/** @type {bigint} */ id) => {
+    call(id);
+    count(-1);
+  };
+  // The parts of a URL, for `fetch`, and what `fetchText` hands over.
+  /** @type {Uint8Array[]} */
+  let parts = [];
+  let handing = none;
+  /** @type {Record<string, (...given: any[]) => any>} */
+  const made = {
+    make,
+    resolve: settle,
+    then: (/** @type {Waited} */ p, /** @type {bigint} */ id) => {
+      if (p.settled) count(1);
+      else p.waiting++;
+      p.promise.then(() => back(id));
+    },
+    later: (id) => {
+      count(1);
+      queueMicrotask(() => back(id));
+    },
+    after: (seconds, id) => {
+      count(1);
+      setTimeout(() => back(id), seconds * 1000);
+    },
+    fetchPart: (at, n) => {
+      parts.push(new Uint8Array(memory().buffer, at, n).slice());
+    },
+    fetch: () => {
+      const url = new TextDecoder().decode(
+        new Uint8Array(parts.flatMap((part) => [...part])),
+      );
+      parts = [];
+      const p = make();
+      count(1);
+      fetch(url).then(async (answer) => {
+        p.body = new Uint8Array(await answer.arrayBuffer());
+        p.status = answer.status;
+      }).catch((e) => {
+        p.status = -1;
+        p.error = new TextEncoder().encode(String(e?.message ?? e));
+      }).then(() => {
+        settle(p);
+        count(-1);
+      });
+      return p;
+    },
+    fetchStatus: (/** @type {Waited} */ p) => BigInt(p.status),
+    fetchText: (/** @type {Waited} */ p, which) => {
+      handing = which === 0 ? p.body : p.error;
+      return handing.length;
+    },
+    fetchCopy: (from, at, n) => {
+      new Uint8Array(memory().buffer, at, n).set(
+        handing.subarray(from, from + n),
+      );
+    },
+  };
+  return made;
+}
+
+// Keeps the engine waiting for `ms` milliseconds: asleep where it may
+// sleep, which a page's own thread may not, and looking at the clock
+// until then where it may not.
+/** @param {number} ms */
+function wait(ms) {
+  if (!(ms > 0)) return;
+  try {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  } catch (_) {
+    const until = performance.now() + ms;
+    while (performance.now() < until);
+  }
+}
+
+// What a module imports, for a program that sees the world as `host`;
 // `start`, which runs an instance made with those and gives its exit
-// status. It is the smallest WASI host that satisfies the runtime prelude:
+// status; and `finish`, the Promise of that status once the program has
+// nothing left that it put off, which only one built with `--js` can have
+// when `start` returns. It is the smallest WASI host that satisfies the runtime prelude:
 // standard input, output and error, the command line, reading and writing
 // whole files, random bytes, and an exit status. It has opened two directories for the program: descriptor 3 is
 // `.`, where paths that do not begin with `/` are looked up, and descriptor 4
@@ -147,6 +278,39 @@ function prepare(host) {
   // Thrown by proc_exit to unwind out of the program.
   /** @type {{ status: number }[]} */
   const exiting = [];
+  // What the program has put off: how many calls of it are sure to come,
+  // and whether it has ended, with an exit or a trap, so that none are
+  // made. `asked` is who waits for the end, if `finish` was called.
+  let pending = 0;
+  let over = false;
+  let status = 0;
+  /** @type {(id: bigint) => void} */
+  let enter = () => {};
+  /** @type {{ done: (status: number) => void, fail: (e: unknown) => void }[]} */
+  const asked = [];
+  const settled = () => {
+    if (pending > 0 && !over) return;
+    for (const a of asked.splice(0)) a.done(status);
+  };
+  const promise = jsPromise(() => memory, (id) => {
+    if (over) return;
+    try {
+      enter(id);
+    } catch (e) {
+      over = true;
+      if (exiting.length > 0 && e === exiting[0]) {
+        status = exiting[0].status;
+        return;
+      }
+      // A trap: whoever waits for the end is told, and if nobody does,
+      // the engine is.
+      if (asked.length === 0) throw e;
+      for (const a of asked.splice(0)) a.fail(e);
+    }
+  }, (n) => {
+    pending += n;
+    settled();
+  });
   /** @type {Record<string, (...given: any[]) => number>} */
   const wasi = {
     fd_read(fd, iovs, iovsLen, nread) {
@@ -254,6 +418,25 @@ function prepare(host) {
       crypto.getRandomValues(new Uint8Array(memory.buffer, buffer, len));
       return 0;
     },
+    // Every clock is the one that only goes forward, in nanoseconds.
+    clock_time_get(_id, _precision, into) {
+      new DataView(memory.buffer).setBigUint64(
+        into,
+        BigInt(Math.round(performance.now() * 1e6)),
+        true,
+      );
+      return 0;
+    },
+    // One subscription, to a clock: this waits for its time, and says so.
+    // A program asks for nothing else.
+    poll_oneoff(subscriptions, events, _n, count) {
+      const view = new DataView(memory.buffer);
+      wait(Number(view.getBigUint64(subscriptions + 24, true)) / 1e6);
+      view.setBigUint64(events, view.getBigUint64(subscriptions, true), true);
+      view.setBigUint64(events + 8, 0n, true);
+      view.setUint32(count, 1, true);
+      return 0;
+    },
     args_get(pointers, buffer) {
       const view = new DataView(memory.buffer);
       for (let i = 0; i < argv.length; i++) {
@@ -282,23 +465,37 @@ function prepare(host) {
     },
   };
   return {
-    imports: { wasi_snapshot_preview1: wasi, bigint },
+    imports: { wasi_snapshot_preview1: wasi, bigint, promise },
     /** @param {WebAssembly.Instance} instance */
     start(instance) {
       memory = /** @type {WebAssembly.Memory} */ (instance.exports.memory);
+      const call = instance.exports.asyncCall;
+      if (call !== undefined) {
+        enter = /** @type {(id: bigint) => void} */ (call);
+      }
       try {
         /** @type {() => void} */ (instance.exports._start)();
       } catch (e) {
+        over = true;
         if (exiting.length === 0 || e !== exiting[0]) throw e;
-        return exiting[0].status;
+        status = exiting[0].status;
       }
-      return 0;
+      return status;
+    },
+    /** @returns {Promise<number>} */
+    finish() {
+      return new Promise((done, fail) => {
+        asked.push({ done, fail });
+        settled();
+      });
     },
   };
 }
 
 /**
- * Runs a compiled module, and gives its exit status.
+ * Runs a compiled module, and gives its exit status. What a program built
+ * with `--js` has put off is not done by then: the engine runs it later,
+ * and `runAsync` is what waits for that.
  * @param {Uint8Array} wasm
  * @param {Host} host
  */
@@ -311,8 +508,10 @@ export function run(wasm, host) {
 /**
  * The same, with the module compiled off the main thread, which a browser
  * asks of a page for any module but a small one. A module already
- * compiled, a `WebAssembly.Module`, is taken as it is. The program itself
- * still runs to its end before this gives anything.
+ * compiled, a `WebAssembly.Module`, is taken as it is. The statements of
+ * the program run to their end before anything else does; the status is
+ * given once what they put off is done too: what waits for a Promise, a
+ * timer or `fetch`, in a program built with `--js`.
  * @param {Uint8Array | WebAssembly.Module} wasm
  * @param {Host} host
  */
@@ -321,7 +520,8 @@ export async function runAsync(wasm, host) {
   const module = wasm instanceof WebAssembly.Module
     ? wasm
     : await WebAssembly.compile(/** @type {BufferSource} */ (wasm));
-  return made.start(await WebAssembly.instantiate(module, made.imports));
+  made.start(await WebAssembly.instantiate(module, made.imports));
+  return await made.finish();
 }
 
 /**
@@ -419,7 +619,8 @@ export async function buildAsync(compiler, file, host, js = false) {
  *
  *   FILE.wasm [ARG...]           run a module
  *   [--js] FILE.tsugi [ARG...]   build a program in memory and run it; with
- *                                `--js`, for the engine's BigInt
+ *                                `--js`, for the engine's BigInt and
+ *                                Promise
  *
  * `shell` is the world as each has it: `host(args)`, the Host of a program
  * with that command line; `read(path)`, a file's bytes, or a thrown error;
@@ -432,7 +633,7 @@ export async function buildAsync(compiler, file, host, js = false) {
  *   warn: (text: string) => void,
  * }} shell
  */
-export function command(args, shell) {
+export async function command(args, shell) {
   const js = args[0] === "--js";
   const rest = js ? args.slice(1) : args;
   const file = rest[0];
@@ -453,10 +654,10 @@ export function command(args, shell) {
   };
   if (!file.endsWith(".tsugi")) {
     const wasm = read(file);
-    return wasm === undefined ? 1 : run(wasm, shell.host(rest));
+    return wasm === undefined ? 1 : await runAsync(wasm, shell.host(rest));
   }
   const compiler = read(shell.compiler);
   if (compiler === undefined) return 1;
   const wasm = build(compiler, file, shell.host([]), js);
-  return wasm === undefined ? 1 : run(wasm, shell.host(rest));
+  return wasm === undefined ? 1 : await runAsync(wasm, shell.host(rest));
 }

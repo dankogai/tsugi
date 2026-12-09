@@ -1,0 +1,42 @@
+// What may change while a function waits is read before it waits: a
+// `var` of the file, what a function of a type gives.
+var counter = 0
+union Shape { .dot, .rect(w:I64, h:I64) }
+let area(s:Shape, scale:I64):I64 {
+  match s {
+    .dot => 0,
+    .rect(w, h) => w * h * scale,
+  }
+}
+let pair(a:I64, b:I64):(I64, I64) { (a, b) }
+async let bump(by:I64):I64 {
+  await sleep(0.001)
+  counter += by
+  counter
+}
+struct Box { .n:I64, .log:[I64]^ }
+extend Box {
+  let .note(v:I64):I64 {
+    .log^.push(v)
+    v
+  }
+  async let .work():(I64, I64) {
+    let r = pair(.note(1), await bump(.note(2)))
+    say(.log^)
+    (.n + r.0, area(Shape.rect(w: 2, h: 3), await bump(1)))
+  }
+}
+async let main() {
+  // the global is read before the await
+  say(pair(counter, await bump(5)))
+  say(area(.rect(w: 2, h: 3), await bump(1)))
+  var log:[I64] = []
+  let b = Box(10, log^)
+  say(await b.work())
+  let fs = [bump, bump]
+  var out:[I64] = []
+  for f in fs { out.push(await f(100)) }
+  say(out)
+  let opt:I64? = .some(3)
+  if let v = opt { say(pair(v, await bump(v))) }
+}

@@ -1,0 +1,3 @@
+let main() {
+  let f = async { (var n:I64) in n += 1 }
+}

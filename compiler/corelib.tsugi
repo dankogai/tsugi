@@ -1,8 +1,10 @@
 // The source of `core`, the module that is part of every program,
-// and of the two files either of which is its BigInt.
+// of the two files either of which is its BigInt, and of the two
+// either of which is its Promise.
 //
-// This file is made from core.tsugi, bigint.tsugi and bigint_js.tsugi
-// of stage0 by `deno task embed`. Change them there.
+// This file is made from core.tsugi, bigint.tsugi, bigint_js.tsugi,
+// promise.tsugi and promise_js.tsugi of stage0 by `deno task embed`.
+// Change them there.
 
 let source = '''\
 // The part of the runtime that is written in tsugi itself. It is compiled
@@ -3509,6 +3511,146 @@ extend Array<T:Printable>:Printable {
     }
     textOf(out ++ \']\')
   }
+}
+
+// ---- Promise ----
+
+// A value that may not be there yet: `Promise<T>()` is one that is not,
+// `p.resolve(v)` gives it its value, once, and `await p` in an `async`
+// function is the value, when it is there. What one is made of, with
+// `resolve`, `await`, `isResolved` and `sleep`, is in one of two files:
+// promise.tsugi, where what waits is run by tsugi itself, and
+// promise_js.tsugi, where a Promise is the JavaScript engine\'s own. What
+// is here is made of those.
+
+extend Promise<T> {
+  // One that has its value already.
+  let ::resolved(v:T):Promise<T> {
+    let p = Promise<T>()
+    p.resolve(v)
+    p
+  }
+
+  // What `return` is in an `async` function, and the end of its body.
+  let .asyncReturn(v:T) { .resolve(v) }
+
+  // The Promise of what `f` makes of the value.
+  let .then<U>(f:(T):U):Promise<U> {
+    let p = Promise<U>()
+    .await { v in p.resolve(f(v)) }
+    p
+  }
+
+  // The Promise of every value, in the order of `ps`, there when all are.
+  let ::all(ps:[Promise<T>]):Promise<[T]> {
+    let p = Promise<[T]>()
+    var values:[T] = []
+    var i = 0
+    asyncLoop { next in
+      if i < ps.count {
+        ps[i].await { v in
+          values.push(v)
+          i += 1
+          next()
+        }
+      } else {
+        p.resolve(values)
+      }
+    }
+    p
+  }
+
+  // The Promise of the first value any of `ps` has. Of none, it never
+  // has one.
+  let ::race(ps:[Promise<T>]):Promise<T> {
+    let p = Promise<T>()
+    for q in ps { q.await { v in p.resolve(v) } }
+    p
+  }
+}
+
+// What a server answered to `fetch`: the status it gave, and the body.
+struct Response { .status:I64, .body:Bytes }
+
+extend Response {
+  // Whether the status is one of the 200s: it went well.
+  let .isOk:Bool { .status >= 200 && .status < 300 }
+}
+
+// Why `fetch` has no answer.
+union FetchError {
+  // There is nothing to fetch with: the program does not run in a
+  // JavaScript engine, or was not built with `--js`.
+  .unsupported,
+  // The engine could not ask, or was not answered, and what it says of
+  // that.
+  .failed(Bytes),
+}
+
+extend FetchError:Printable {
+  let .text():String {
+    textOf(match self {
+      .unsupported => \'fetch needs a JavaScript engine: build with --js\',
+      .failed(why) => why,
+    })
+  }
+}
+
+// What follows is what the compiler writes an `async` function with.
+
+// Where the ways through an `if`, a `match` or a loop meet again: a value
+// and the function that waits for it, whichever comes first. Unlike a
+// Promise it is for one function, which runs at once when both are there.
+struct AsyncJoinState<T> { .value:T?, .waiting:((T):Unit)? }
+struct AsyncJoin<T> { ._state:AsyncJoinState<T>^ }
+
+extend AsyncJoin<T> {
+  let .set(v:T) {
+    match ._state^.waiting {
+      .some(f) => f(v),
+      nil => { ._state^.value = .some(v) }
+    }
+  }
+  let .on(f:(T):Unit) {
+    match ._state^.value {
+      .some(v) => f(v),
+      nil => { ._state^.waiting = .some(f) }
+    }
+  }
+}
+
+let asyncJoin<T>():AsyncJoin<T> {
+  let value:T? = nil
+  let waiting:((T):Unit)? = nil
+  AsyncJoin(AsyncJoinState^(value, waiting))
+}
+
+// The Promise of an `async` closure, whose type is found from what it is
+// resolved with.
+let asyncPromise<T>():Promise<T> { Promise<T>() }
+
+// A loop any turn of which may end later. `step` is one turn, and is
+// given `next`, which it calls when the turn is over and another is to
+// begin. A turn that calls it before it returns is followed by the next
+// here, in a loop, and not from inside itself, however many there are.
+let asyncLoop(step:(():Unit):Unit) {
+  var running = false
+  var again = false
+  var next:():Unit = { }
+  next = {
+    if running {
+      again = true
+      return
+    }
+    running = true
+    again = true
+    while again {
+      again = false
+      step(next)
+    }
+    running = false
+  }
+  next()
 }
 
 // ---- Option, and reading input ----
@@ -19653,5 +19795,235 @@ extend BigInt:Comparable {
 extend BigInt:Hashable {
   // The same number as bigint.tsugi makes of it.
   let .hashValue:I64 { jsHash(self) }
+}
+'''
+
+let promise = '''\
+// ---- Promise, by tsugi itself ----
+
+// More of core: what a Promise is made of, and what runs the functions
+// that wait for one. This file is tsugi\'s own; a program is given it
+// unless it is built with `--js`, which has promise_js.tsugi in its
+// place. core.tsugi has what is made of either file.
+//
+// Nothing here interrupts anything. A function that waits is put in a
+// queue, and the queue is run when the program\'s own statements have
+// ended: `asyncRun`, which the compiler calls last of all in a program
+// that can put anything there. So what is between two `await`s runs
+// whole, as in JavaScript.
+
+// The functions to run next, in the order they were put here.
+var asyncQueue:Array<():Unit> = []
+
+// What is to run when its time has come: `at` is that time, in the
+// nanoseconds of `clockNow`, and `order` tells those of one time apart.
+struct AsyncTimer { .at:I64, .order:I64, .run:():Unit }
+var asyncTimers:[AsyncTimer] = []
+var asyncOrder = 0
+
+// Runs `f` once what is running now has ended, and what was put here
+// before it.
+let asyncLater(f:():Unit) { asyncQueue.push(f) }
+
+// Runs `f` no sooner than `ns` nanoseconds from now.
+let asyncAfter(ns:I64, f:():Unit) {
+  asyncTimers.push(AsyncTimer(clockNow() + ns, asyncOrder, f))
+  asyncOrder += 1
+  asyncLater { }
+}
+
+// Runs what is in the queue until it is empty, then waits for the
+// earliest timer and runs that, until there is nothing of either.
+let asyncRun() {
+  while true {
+    while asyncQueue.count > 0 {
+      let batch = asyncQueue
+      asyncQueue = []
+      for f in batch { f() }
+    }
+    if asyncTimers.count == 0 { break }
+    var first = 0
+    for i in 1 ..< asyncTimers.count {
+      let a = asyncTimers[i]
+      let b = asyncTimers[first]
+      if a.at < b.at || (a.at == b.at && a.order < b.order) { first = i }
+    }
+    let timer = asyncTimers[first]
+    asyncTimers[first] = asyncTimers[asyncTimers.count - 1]
+    asyncTimers.pop()
+    let now = clockNow()
+    if timer.at > now { clockSleep(timer.at - now) }
+    timer.run()
+  }
+}
+
+// What every copy of one Promise shares: whether it is resolved, the
+// value if it is, and the functions that wait for it if it is not.
+struct PromiseState<T> {
+  .resolved:Bool,
+  .value:T?,
+  .waiting:Array<(T):Unit>,
+}
+
+// A value that may not be there yet. `Promise<T>()` is one that is not,
+// `p.resolve(v)` gives it its value, once, and `await p` in an `async`
+// function is the value, when it is there.
+struct Promise<T> { ._state:PromiseState<T>^ = promiseState() }
+
+let promiseState<T>():PromiseState<T>^ {
+  let waiting:Array<(T):Unit> = []
+  PromiseState^(false, nil, waiting)
+}
+
+extend Promise<T> {
+  // Whether it has its value.
+  let .isResolved:Bool { ._state^.resolved }
+
+  // Gives it its value, and has every function that waits for it run
+  // later with that. A second value is dropped, as JavaScript\'s is.
+  let .resolve(v:T) {
+    if ._state^.resolved { return }
+    ._state^.resolved = true
+    ._state^.value = .some(v)
+    let waiting = ._state^.waiting
+    ._state^.waiting = []
+    for f in waiting { asyncLater { f(v) } }
+  }
+
+  // Has `f` run with the value, later, when there is one: never before
+  // what called this has ended. `await p` is this, with the rest of the
+  // function as `f`.
+  let .await(f:(T):Unit) {
+    match ._state^.value {
+      .some(v) => asyncLater { f(v) },
+      nil => ._state^.waiting.push(f),
+    }
+  }
+}
+
+// A Promise that is resolved, with nothing, in `seconds` from now.
+let sleep(seconds:F64):Promise<Unit> {
+  let p = Promise<Unit>()
+  let ns = if seconds > 0.0 { I64(seconds * 1e9) } else { 0 }
+  asyncAfter(ns, { p.resolve(()) })
+  p
+}
+
+// The Promise of what the server at `url` answers. There is nothing here
+// to ask a server with: that takes a JavaScript engine, and a program
+// built with `--js`. So this is the Promise of `.err(.unsupported)`.
+let fetch(url:Bytes):Promise<Result<Response, FetchError>> {
+  let none:Result<Response, FetchError> = .err(.unsupported)
+  Promise::resolved(none)
+}
+'''
+
+let promiseJS = '''\
+// ---- Promise, by a JavaScript engine ----
+
+// More of core, in place of promise.tsugi in a program built for a
+// JavaScript engine: what a Promise is made of, where the waiting is the
+// engine\'s own. Such a program runs only where the host has the functions
+// these call. core.tsugi has what is made of either file.
+//
+// Nothing here runs what waits: the engine does, after the statements of
+// the program have ended, by calling `asyncCall`, which the module gives
+// it. So what is between two `await`s runs whole, as in JavaScript, of
+// which this is a part.
+
+// A Promise of the engine\'s, a value of the host\'s. A struct of core\'s
+// with this name and no fields is that to the compiler, and only the
+// functions it knows as `jsPromise` and the like make and take one.
+struct JSPromise {}
+
+// The functions that wait for the host, each by the number it was given,
+// which the host gives back when the time of the function has come.
+var asyncWaiting:[I64: ():Unit] = [:]
+var asyncNext = 0
+
+// Keeps `f` until the host calls for it, and gives its number.
+let asyncWait(f:():Unit):I64 {
+  let id = asyncNext
+  asyncNext += 1
+  asyncWaiting[id] = f
+  id
+}
+
+// Runs the function of that number, once. The host calls this, and it
+// alone: the module gives it out as `asyncCall`.
+let asyncCall(id:I64) {
+  if let f = asyncWaiting[id] {
+    asyncWaiting.remove(id)
+    f()
+  }
+}
+
+// Runs `f` once what is running now has ended, and what was put off
+// before it: one of the engine\'s microtasks.
+let asyncLater(f:():Unit) { jsLater(asyncWait(f)) }
+
+// What every copy of one Promise shares: whether it is resolved, the
+// value if it is, and the engine\'s Promise, which is resolved when this
+// is and has what waits for it run.
+struct PromiseState<T> { .resolved:Bool, .value:T?, .js:JSPromise }
+
+// A value that may not be there yet. `Promise<T>()` is one that is not,
+// `p.resolve(v)` gives it its value, once, and `await p` in an `async`
+// function is the value, when it is there.
+struct Promise<T> { ._state:PromiseState<T>^ = promiseState() }
+
+let promiseState<T>():PromiseState<T>^ {
+  let value:T? = nil
+  PromiseState^(false, value, jsPromise())
+}
+
+extend Promise<T> {
+  // Whether it has its value.
+  let .isResolved:Bool { ._state^.resolved }
+
+  // Gives it its value, and has every function that waits for it run
+  // later with that. A second value is dropped, as JavaScript\'s is.
+  let .resolve(v:T) {
+    if ._state^.resolved { return }
+    ._state^.resolved = true
+    ._state^.value = .some(v)
+    jsResolve(._state^.js)
+  }
+
+  // Has `f` run with the value, later, when there is one: never before
+  // what called this has ended. `await p` is this, with the rest of the
+  // function as `f`; to the engine it is `then`.
+  let .await(f:(T):Unit) {
+    let state = ._state
+    jsThen(state^.js, asyncWait {
+      if let v = state^.value { f(v) }
+    })
+  }
+}
+
+// A Promise that is resolved, with nothing, in `seconds` from now: the
+// engine\'s `setTimeout`.
+let sleep(seconds:F64):Promise<Unit> {
+  let p = Promise<Unit>()
+  jsAfter(if seconds > 0.0 { seconds } else { 0.0 }, asyncWait {
+    p.resolve(())
+  })
+  p
+}
+
+// The Promise of what the server at `url` answers, or of why there was no
+// answer: the engine\'s `fetch`, and the whole body with it.
+let fetch(url:Bytes):Promise<Result<Response, FetchError>> {
+  let p = Promise<Result<Response, FetchError>>()
+  let request = jsFetch(url)
+  jsThen(request, asyncWait {
+    let status = jsFetchStatus(request)
+    if status < 0 {
+      p.resolve(.err(.failed(jsFetchText(request, 1))))
+    } else {
+      p.resolve(.ok(Response(status, jsFetchText(request, 0))))
+    }
+  })
+  p
 }
 '''

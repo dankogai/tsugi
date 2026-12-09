@@ -1,0 +1,1 @@
+async struct S { .n:I64 }

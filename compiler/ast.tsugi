@@ -582,8 +582,9 @@ recursive union Node {
   .unaryExpr(op:Bytes, e:Expr),
   // `try e`: the value of a `Result` or an `Option`, or else the failure is
   // what the function around it returns. The checker turns it into a
-  // `match`.
-  .tryExpr(e:Expr),
+  // `match`. `to`: in an `async` function, the Promise that a failure is
+  // passed to.
+  .tryExpr(e:Expr, to:Bytes = ''),
   .binaryExpr(op:Bytes, l:Expr, r:Expr),
   .ifExpr(cond:Expr, then:Expr, otherwise:Expr?),
   // `quiet`: written as an `if let` without `else`, so it has no value.

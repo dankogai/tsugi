@@ -15,14 +15,14 @@ import {
   compileToWat,
   formatError,
   prettyWat,
-  run,
+  runAsync,
 } from "./compile.ts";
 import { shellHost } from "../host/deno.js";
 
 const USAGE =
   "usage: tsugi0 run [--js] FILE.tsugi [ARG...] | wat [--js] FILE.tsugi | build [--js] FILE.tsugi [OUT.wasm]";
 
-function main(given: string[]): number {
+async function main(given: string[]): Promise<number> {
   const js = given[1] === "--js";
   const args = js ? [given[0], ...given.slice(2)] : given;
   const options = { js };
@@ -48,7 +48,10 @@ function main(given: string[]): number {
       const target = out ?? file.replace(/(\.tsugi)?$/, ".wasm");
       Deno.writeFileSync(target, compileToWasm(file, read, options));
     } else {
-      return run(compileToWasm(file, read, options), shellHost(args.slice(1)));
+      return await runAsync(
+        compileToWasm(file, read, options),
+        shellHost(args.slice(1)),
+      );
     }
   } catch (e) {
     if (!(e instanceof CompileError)) throw e;
@@ -58,4 +61,4 @@ function main(given: string[]): number {
   return 0;
 }
 
-Deno.exit(main(Deno.args));
+Deno.exit(await main(Deno.args));

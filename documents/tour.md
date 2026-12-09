@@ -1551,6 +1551,33 @@ let main() {
 `try` on a line of its own keeps nothing of a success and passes a failure
 up, as `try writeFile(to, text)` does here.
 
+## Waiting
+
+A function declared `async` can wait for a value that is not there yet,
+with `await`, and a call of it is the `Promise` of what it returns.
+
+```tsugi
+async let slowly(n:I64):I64 {
+  await sleep(0.01)
+  n * n
+}
+
+async let main() {
+  say(await slowly(7))
+  let both = await Promise::all([slowly(2), slowly(3)])
+  say(both)
+}
+```
+
+```text
+49
+[4, 9]
+```
+
+`sleep(seconds)` is a Promise that a timer resolves. The two calls in the
+array wait at the same time: a call runs as far as its first `await` and
+returns. [Promise.md](Promise.md) has the rest, and `fetch`.
+
 ## Text
 
 Text is `Bytes`, and a handful of standard functions take it apart and put
@@ -1650,8 +1677,8 @@ still reach the standard ones.
   [Bool.md](Bool.md),
   [Bytes.md](Bytes.md), [Array.md](Array.md), [Map.md](Map.md),
   [Set.md](Set.md), [Sequence.md](Sequence.md),
-  [Optional.md](Optional.md), [Result.md](Result.md) and
-  [Tuple.md](Tuple.md).
+  [Optional.md](Optional.md), [Result.md](Result.md),
+  [Promise.md](Promise.md) and [Tuple.md](Tuple.md).
 - [type.md](type.md) is the map of the types, with `enum` and
   `typealias`; [Function.md](Function.md), [struct.md](struct.md),
   [union.md](union.md) and [trait.md](trait.md) go through what a program

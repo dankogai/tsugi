@@ -1,0 +1,1 @@
+let main() { let f = async 3 }

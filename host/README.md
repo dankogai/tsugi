@@ -2,7 +2,8 @@
 
 What runs a tsugi program in a JavaScript engine. A program is a wasm
 module that asks its host for WASI, and one built with `--js` asks for the
-engine's [`BigInt`](../documents/BigInt.md) too. These files are that host.
+engine's [`BigInt`](../documents/BigInt.md) and
+[`Promise`](../documents/Promise.md) too. These files are that host.
 
 | File                     | Is                                             |
 | ------------------------ | ---------------------------------------------- |
@@ -31,7 +32,16 @@ bin/tsugi run --js program.tsugi one two  # which this is too
 Given a `.tsugi` file, the host runs the compiler, `bootstrap/tsugi.wasm`
 or the module that `TSUGI_WASM` names, keeps the module it makes in memory,
 and runs that: nothing is written. `--js` builds it for the engine's
-`BigInt`; without it the program has tsugi's own, and runs all the same.
+`BigInt` and `Promise`; without it the program has tsugi's own, and runs
+all the same, but for `fetch`, which only the engine has.
+
+Deno asks before a program reaches a server. `bin/tsugi-js` does not
+allow it beforehand; to do so, run the host with what it may reach:
+
+```sh
+deno run --allow-read --allow-write --allow-env=TSUGI_WASM \
+  --allow-net=example.com host/deno.js --js program.tsugi
+```
 
 The engine has to know the garbage collector of WebAssembly, and for a
 program that uses `eval`, its exceptions as `try_table` has them. It is
@@ -50,7 +60,8 @@ python3 -m http.server 8000   # then http://localhost:8000/host/
 ```
 
 A program there has no files but the ones it writes itself, and it runs
-to its end before the page shows what it printed.
+to its end before the page shows what it printed: what it put off too,
+if it was built with `--js`.
 
 ## In a program of your own
 
@@ -68,6 +79,10 @@ const status = run(wasm, memoryHost({
 - `run(wasm, host)` runs a module and gives its exit status.
   `runAsync` is the same for a page, where a module of any size has to be
   compiled off the main thread; it takes a `WebAssembly.Module` too.
+  And it is the one that waits: a program built with `--js` leaves what
+  it [put off](../documents/Promise.md) to the engine, which runs it
+  after `run` has returned, and `runAsync` gives the status when none of
+  that is left.
 - `build(compiler, file, host, js)` gives the module the compiler makes
   of a source file, or undefined if it does not compile, with the reason
   sent to `host.error`. `buildAsync` is the same for a page.

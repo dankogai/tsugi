@@ -12,7 +12,9 @@ use parser
 // program's own; `world.tsugi` is more of `core`, with `World`, `Value`,
 // `eval` and `global`. A program has it when one of its files names one of
 // the last three.
-let libraryModules = ['ast', 'lexer', 'parser', 'check', 'interp', 'corelib']
+let libraryModules = [
+  'ast', 'lexer', 'awaits', 'parser', 'check', 'interp', 'corelib',
+]
 
 // Whether a file names what the eval library has: `World`, `eval` or
 // `global`, where it is not a field or a method (after a dot), a label or a
@@ -139,7 +141,7 @@ extend Loader {
       // than read. The BigInt of a World is tsugi's own, whatever the
       // program's is.
       let inner = library.source('value') ++ library.source('inner')
-      let whole = corelib.source ++ corelib.bigint
+      let whole = corelib.source ++ corelib.bigint ++ corelib.promise
       let texts = [('source', whole), ('inner', inner)]
       for (short, text) in texts {
         .program.globals.push(ast.globalDecl(
@@ -184,6 +186,12 @@ let load(path:Bytes, js:Bool = false):ast.Program {
     loader.add('bigint_js.tsugi', 'core', corelib.bigintJS)
   } else {
     loader.add('bigint.tsugi', 'core', corelib.bigint)
+  }
+  // And so is what a Promise is made of.
+  if js {
+    loader.add('promise_js.tsugi', 'core', corelib.promiseJS)
+  } else {
+    loader.add('promise.tsugi', 'core', corelib.promise)
   }
   if loader.library {
     loader.add('world.tsugi', 'core', library.source('world'), true)

@@ -592,8 +592,9 @@ recursive union Node {
   .unaryExpr(op:Bytes, e:Expr),
   // `try e`: the value of a `Result` or an `Option`, or else the failure is
   // what the function around it returns. The checker turns it into a
-  // `match`.
-  .tryExpr(e:Expr),
+  // `match`. `to`: in an `async` function, the Promise that a failure is
+  // passed to.
+  .tryExpr(e:Expr, to:Bytes = \'\'),
   .binaryExpr(op:Bytes, l:Expr, r:Expr),
   .ifExpr(cond:Expr, then:Expr, otherwise:Expr?),
   // `quiet`: written as an `if let` without `else`, so it has no value.
@@ -996,6 +997,7 @@ num\', \'trait\',
 , \'else\',
   \'while\', \'return\', \'break\', \'continue\', \'true\', \'false\', \'nil\',\
  \'try\',
+  \'async\', \'await\',
 ]
 
 // Operators are runs of these characters, as Swift has them in ASCII:
@@ -1881,10 +1883,912 @@ let unscored(text:Bytes):Bytes {
 }
 '''
 
+let awaitsSource = '''\
+// An `async` function, rewritten as one that is not: the parser calls this
+// with the body of each, so nothing after it knows of `async` or `await`.
+// stage0 does the same in awaits.ts, name for name and place for place.
+//
+//   async let twice(n:I64):I64 { await sleep(0.1); n * 2 }
+//
+// becomes a function that makes a Promise, runs its body as far as the
+// first `await`, and returns the Promise. What follows an `await` is a
+// closure handed to the Promise awaited, `p.await(f)`, which runs it with
+// the value when there is one; the end of the body resolves the function\'s
+// own Promise. So the body is cut at each `await`, and what is cut off is
+// nested in what goes before it:
+//
+//   let twice(n:I64):Promise<I64> {
+//     let %a0:Promise<I64> = STD::asyncPromise()
+//     let %a1 = {
+//       sleep(0.1).await({ %a2 in
+//         %a0.asyncReturn(n * 2)
+//       })
+//     }
+//     %a1()
+//     %a0
+//   }
+//
+// Where the ways through an `if` or a `match` come together again, and
+// one of them has an `await`, what follows waits at a join of core\'s,
+// `STD::asyncJoin()`: each way ends by setting it, and what follows is
+// the function it runs. A loop with an `await` in it is `STD::asyncLoop`,
+// whose function is one turn of the loop, and `break`, `continue` and
+// `return` leave the closure they are in, having said where to go on.
+// Core\'s part of this is in core.tsugi, under Promise.
+//
+// The tree is changed where it stands: an expression whose value comes
+// later is given the node of the name that will hold it.
+
+use ast
+
+// What is done with the value of an expression once it is there: `gen`
+// writes the statements, given the value, or nothing for a value that is
+// `()`. A `light` one is a call or two and may be written at the end of
+// each way through a branch; any other is written once. One that drops
+// the value takes values of any type. `ann` is the type the value is
+// declared to have, if it is.
+struct Then {
+  .gen:(ast.Expr?):[ast.Stmt],
+  .light:Bool,
+  .drop:Bool,
+  .ann:ast.TypeExpr? = nil,
+}
+
+// A loop the function is in: its label, and if it has an `await` in it,
+// the variable that holds the function for its next turn and the join
+// that what follows it waits at.
+struct Loop { .label:Bytes?, .next:Bytes = \'\', .gate:Bytes = \'\' }
+
+// What changes as a body is rewritten: the number of the next name made,
+// the loops we are in, and the names the function has given a value for
+// good, with `let` or as a parameter, and those it has declared `var`.
+// Only the first are sure to be the same after an `await` as before it:
+// any other name may be a `var` of the file\'s, or of the function this
+// one is written in.
+struct State {
+  .count:I64,
+  .loops:[Loop],
+  .lets:[Bytes:Bool],
+  .vars:[Bytes:Bool],
+}
+
+// `promise` is the name of the function\'s own Promise.
+struct Rewriter { .promise:Bytes, .inMethod:Bool, ._state:State^ }
+
+let put(e:ast.Expr, node:ast.Node) {
+  var cell = e
+  cell.node = node
+}
+
+let named(n:Bytes, pos:ast.Pos):ast.Expr {
+  ast.expr(pos: pos, node: .varExpr(name: n))
+}
+
+let blockOf(pos:ast.Pos, stmts:[ast.Stmt]):ast.Expr {
+  ast.expr(pos: pos, node: .blockExpr(stmts: stmts, tail: nil))
+}
+
+// `()`.
+let nothing(pos:ast.Pos):ast.Expr { blockOf(pos, []) }
+
+let statement(e:ast.Expr):ast.Stmt {
+  ast.stmt(pos: e.pos, node: .exprStmt(e: e, semi: true))
+}
+
+let bindTo(n:Bytes, init:ast.Expr, ann:ast.TypeExpr? = nil):ast.Stmt {
+  ast.stmt(
+    pos: init.pos,
+    node: .letStmt(name: n, ann: ann, init: init, mut: false),
+  )
+}
+
+let callOf(callee:ast.Expr, args:[ast.Expr]):ast.Expr {
+  ast.expr(pos: callee.pos, node: .callExpr(callee: callee, args: args))
+}
+
+let methodOf(on:ast.Expr, m:Bytes, args:[ast.Expr]):ast.Expr {
+  let f = ast.expr(
+    pos: on.pos,
+    node: .fieldExpr(e: on, name: m, namePos: on.pos),
+  )
+  callOf(f, args)
+}
+
+// `STD::m()`.
+let standardCall(m:Bytes, pos:ast.Pos):ast.Expr {
+  methodOf(named(\'STD\', pos), m, [])
+}
+
+let closureOf(params:[Bytes], stmts:[ast.Stmt], pos:ast.Pos):ast.Expr {
+  var ps:[ast.LambdaParam] = []
+  for n in params { ps.push(ast.LambdaParam { name: n, pos: pos, ann: nil }) }
+  ast.expr(
+    pos: pos,
+    node: .lambdaExpr(params: ps, ret: nil, body: blockOf(pos, stmts)),
+  )
+}
+
+let standardType(n:Bytes, args:[ast.TypeExpr], pos:ast.Pos):ast.TypeExpr {
+  .namedType(pos: pos, name: n, args: args, std: true)
+}
+
+let unitType(pos:ast.Pos):ast.TypeExpr { .namedType(pos: pos, name: \'Unit\') }
+
+// `join.set(v)`.
+let setOf(join:Bytes, v:ast.Expr?, pos:ast.Pos):ast.Expr {
+  methodOf(named(join, pos), \'set\', [v ?? nothing(pos)])
+}
+
+// Statements, then leaving the closure they are in.
+let leaving(pos:ast.Pos, stmts:[ast.Stmt]):ast.Node {
+  let back = ast.expr(pos: pos, node: .returnExpr(value: nil))
+  .blockExpr(stmts: stmts, tail: .some(back))
+}
+
+// A block that is `x`.
+let tailOf(x:ast.Expr):ast.Expr {
+  ast.expr(pos: x.pos, node: .blockExpr(stmts: [], tail: .some(x)))
+}
+
+// A value made here, which costs nothing to name again.
+let isMade(v:ast.Expr):Bool {
+  match v.node {
+    .varExpr(name: n) => n.startsWith(\'%a\'),
+    .blockExpr(stmts, tail) => match tail {
+      .some(_) => false,
+      nil => stmts.count == 0,
+    },
+    _ => false,
+  }
+}
+
+let discard(v:ast.Expr?):[ast.Stmt] {
+  if let x = v {
+    if !isMade(x) { return [statement(x)] }
+  }
+  []
+}
+
+// The expressions right inside `e`, but for the closures.
+let kids(e:ast.Expr):[ast.Expr] {
+  match e.node {
+    .optionalExpr(inner) => [inner],
+    .caretExpr(e: inner) => [inner],
+    .inoutExpr(e: inner) => [inner],
+    .unaryExpr(e: inner) => [inner],
+    .tryExpr(e: inner) => [inner],
+    .fieldExpr(e: inner) => [inner],
+    .callExpr(callee: callee, args: args) => [callee] ++ args,
+    .ctorExpr(args: args) => args,
+    .recordExpr(fields: fields) => {
+      var out:[ast.Expr] = []
+      for f in fields { out.push(f.value) }
+      out
+    }
+    .arrayExpr(elems) => elems,
+    .mapExpr(entries) => {
+      var out:[ast.Expr] = []
+      for m in entries {
+        out.push(m.key)
+        out.push(m.value)
+      }
+      out
+    }
+    .indexExpr(inner, i) => [inner, i],
+    .binaryExpr(l: l, r: r) => [l, r],
+    .ifExpr(cond, yes, no) => match no {
+      .some(other) => [cond, yes, other],
+      nil => [cond, yes],
+    },
+    .matchExpr(scrut: scrut, arms: arms) => {
+      var out = [scrut]
+      for a in arms { out.push(a.body) }
+      out
+    }
+    .blockExpr(stmts, tail) => {
+      var out:[ast.Expr] = []
+      for s in stmts {
+        match s.node {
+          .letStmt(init: init) => out.push(init),
+          .exprStmt(e: x) => out.push(x),
+        }
+      }
+      if let t = tail { out.push(t) }
+      out
+    }
+    .whileExpr(cond: cond, body: body) => [cond, body],
+    .forExpr(iter: iter, to: to, body: body) => match to {
+      .some(t) => [iter, t, body],
+      nil => [iter, body],
+    },
+    .assignExpr(target: target, value: value) => [target, value],
+    .returnExpr(value) => match value {
+      .some(v) => [v],
+      nil => [],
+    },
+    _ => [],
+  }
+}
+
+// Whether there is an `await` in `e`. One in a closure is not in `e`: an
+// `async` closure has been rewritten already, and any other has none.
+let waits(e:ast.Expr):Bool {
+  match e.node {
+    .unaryExpr(op: op) => {
+      if op == \'await\' { return true }
+    }
+    _ => {}
+  }
+  for k in kids(e) {
+    if waits(k) { return true }
+  }
+  false
+}
+
+extend Rewriter {
+  let .fresh():Bytes {
+    let n = ._state^.count
+    ._state^.count = n + 1
+    \'%a\' ++ n.text().bytes
+  }
+
+  let .declare(name:Bytes, mut:Bool) {
+    if mut { ._state^.vars[name] = true } else { ._state^.lets[name] = true }
+  }
+
+  let .binds(p:ast.Pattern) {
+    match p.node {
+      .bindPat(name: name, mut: mut) => .declare(name, mut),
+      .tuplePat(args) => {
+        for a in args { .binds(a) }
+      }
+      .ctorPat(args: args) => {
+        for a in args { .binds(a) }
+      }
+      _ => {}
+    }
+  }
+
+  // The names that `e` itself gives to what is inside it.
+  let .declares(e:ast.Expr) {
+    match e.node {
+      .matchExpr(arms: arms) => {
+        for a in arms { .binds(a.pat) }
+      }
+      .forExpr(name: name, mut: mut) => .declare(name, mut),
+      .blockExpr(stmts: stmts) => {
+        for s in stmts {
+          match s.node {
+            .letStmt(name: name, mut: mut) => .declare(name, mut),
+            _ => {}
+          }
+        }
+      }
+      _ => {}
+    }
+  }
+
+  // `promise.asyncReturn(v)`.
+  let .resolve(v:ast.Expr?, pos:ast.Pos):ast.Expr {
+    methodOf(named(.promise, pos), \'asyncReturn\', [v ?? nothing(pos)])
+  }
+
+  // The loop that a `break` or a `continue` with that label means.
+  let .target(label:Bytes?):Loop? {
+    var i = ._state^.loops.count
+    while i > 0 {
+      i -= 1
+      let l = ._state^.loops[i]
+      match label {
+        .some(want) => {
+          if let has = l.label {
+            if has == want { return .some(l) }
+          }
+        }
+        nil => { return .some(l) }
+      }
+    }
+    nil
+  }
+
+  // `e`, which has no `await` in it, as it stands in the rewritten
+  // function: its `return` resolves the Promise and leaves the closure it
+  // is in, its `try` passes a failure to the Promise, and a `break` or
+  // `continue` of a loop that has been rewritten goes where that goes.
+  let .plain(e:ast.Expr):ast.Expr {
+    .declares(e)
+    match e.node {
+      .lambdaExpr => { return e }
+      .returnExpr(value) => {
+        var v:ast.Expr? = nil
+        if let x = value { v = .some(.plain(x)) }
+        put(e, leaving(e.pos, [statement(.resolve(v, e.pos))]))
+        return e
+      }
+      .tryExpr(e: inner) => {
+        put(e, .tryExpr(e: .plain(inner), to: .promise))
+        return e
+      }
+      .breakExpr(label) => {
+        if let loop = .target(label) {
+          if loop.next != \'\' {
+            let go = statement(setOf(loop.gate, nil, e.pos))
+            put(e, leaving(e.pos, [go]))
+          }
+        }
+        return e
+      }
+      .continueExpr(label) => {
+        if let loop = .target(label) {
+          if loop.next != \'\' {
+            let go = statement(callOf(named(loop.next, e.pos), []))
+            put(e, leaving(e.pos, [go]))
+          }
+        }
+        return e
+      }
+      .whileExpr(label: label) => {
+        ._state^.loops.push(Loop { label: label })
+        for k in kids(e) { .plain(k) }
+        ._state^.loops.pop()
+        return e
+      }
+      .forExpr(label: label) => {
+        ._state^.loops.push(Loop { label: label })
+        for k in kids(e) { .plain(k) }
+        ._state^.loops.pop()
+        return e
+      }
+      _ => {}
+    }
+    for k in kids(e) { .plain(k) }
+    e
+  }
+
+  // Whether `e` is a variable, or a field or an element of one: what a
+  // function is called on, or is assigned to, and so is left where it is.
+  let .place(e:ast.Expr):Bool {
+    match e.node {
+      .varExpr => true,
+      .fieldExpr(e: inner) => .place(inner),
+      .caretExpr(e: inner) => .place(inner),
+      .indexExpr(inner, i) => .place(inner) && .pure(i),
+      _ => false,
+    }
+  }
+
+  let .allPure(es:[ast.Expr]):Bool {
+    for x in es {
+      if !.pure(x) { return false }
+    }
+    true
+  }
+
+  // Whether `e` is the same whenever it is worked out, and working it out
+  // does nothing else, so that it may be left until after an `await` that
+  // is written after it.
+  let .pure(e:ast.Expr):Bool {
+    match e.node {
+      .intExpr => true,
+      .boolExpr => true,
+      .floatExpr => true,
+      .strExpr => true,
+      .writtenType => true,
+      .typeNameExpr => true,
+      .lambdaExpr => true,
+      .calleeExpr => true,
+      .varExpr(name: name) => name.startsWith(\'%a\') || name.startsWith(\'$\')\
+ ||
+        ((._state^.lets[name] ?? false) && !(._state^.vars[name] ?? false)),
+      // `.name(x)` is a choice of a union, which is known for one only
+      // where it stands; but in a function of a type it may be a call of
+      // one of the type\'s own.
+      .callExpr(callee: callee, args: args) => match callee.node {
+        .fieldExpr(dot: dot) => !.inMethod && dot && .allPure(args),
+        _ => false,
+      },
+      .fieldExpr => .allPure(kids(e)),
+      .optionalExpr => .allPure(kids(e)),
+      .unaryExpr => .allPure(kids(e)),
+      .indexExpr => .allPure(kids(e)),
+      .binaryExpr => .allPure(kids(e)),
+      .arrayExpr => .allPure(kids(e)),
+      .mapExpr => .allPure(kids(e)),
+      .ctorExpr => .allPure(kids(e)),
+      .recordExpr => .allPure(kids(e)),
+      _ => false,
+    }
+  }
+
+  // The statements that work out `e` and go on with `then`, whether or
+  // not `e` has an `await`.
+  let .sub(e:ast.Expr, then:Then):[ast.Stmt] {
+    if waits(e) { .later(e, then) } else { then.gen(.some(.plain(e))) }
+  }
+
+  // The same for several expressions, worked out in the order they are
+  // written, and then `done`: each is left holding its value. One that
+  // comes before an `await` is given a name, unless it is the same
+  // afterwards; `keep` marks those that are left where they are if they
+  // are places.
+  let .seq(es:[ast.Expr], keep:[Bool], done:():[ast.Stmt]):[ast.Stmt] {
+    var last = -1
+    for i in 0 ..< es.count {
+      if waits(es[i]) { last = i }
+    }
+    .seqFrom(es, keep, last, 0, done)
+  }
+
+  let .seqFrom(
+    es:[ast.Expr],
+    keep:[Bool],
+    last:I64,
+    i:I64,
+    done:():[ast.Stmt],
+  ):[ast.Stmt] {
+    if i == es.count { return done() }
+    let e = es[i]
+    if i > last {
+      .plain(e)
+      return .seqFrom(es, keep, last, i + 1, done)
+    }
+    if waits(e) {
+      return .later(e, Then {
+        gen: { v in
+          let got = v ?? nothing(e.pos)
+          if i < last && !isMade(got) {
+            return .hoist(es, keep, last, i, got, done)
+          }
+          put(e, got.node)
+          .seqFrom(es, keep, last, i + 1, done)
+        },
+        light: false,
+        drop: false,
+      })
+    }
+    let kept = i < keep.count && keep[i]
+    if .pure(e) || (kept && .place(e)) {
+      .plain(e)
+      return .seqFrom(es, keep, last, i + 1, done)
+    }
+    .hoist(es, keep, last, i, .plain(e), done)
+  }
+
+  // `let h = v`, and `h` where expression `i` was.
+  let .hoist(
+    es:[ast.Expr],
+    keep:[Bool],
+    last:I64,
+    i:I64,
+    v:ast.Expr,
+    done:():[ast.Stmt],
+  ):[ast.Stmt] {
+    let h = .fresh()
+    let moved = ast.expr(pos: v.pos, node: v.node)
+    put(es[i], .varExpr(name: h))
+    [bindTo(h, moved)] ++ .seqFrom(es, keep, last, i + 1, done)
+  }
+
+  // `e` once the expressions `es` inside it hold their values.
+  let .operands(
+    e:ast.Expr,
+    es:[ast.Expr],
+    keep:[Bool],
+    then:Then,
+  ):[ast.Stmt] {
+    .seq(es, keep, { then.gen(.some(e)) })
+  }
+
+  // What follows a branch: at the end of each way through it if `then` is
+  // light, and otherwise once, at a join that each way sets.
+  let .branch(
+    pos:ast.Pos,
+    then:Then,
+    build:(Then):[ast.Stmt],
+  ):[ast.Stmt] {
+    if then.light { return build(then) }
+    let join = .fresh()
+    let inner = Then {
+      gen: { v in
+        if then.drop {
+          discard(v) ++ [statement(setOf(join, nil, pos))]
+        } else {
+          [statement(setOf(join, v, pos))]
+        }
+      },
+      light: true,
+      drop: then.drop,
+    }
+    let of = if then.drop { Option.some(unitType(pos)) } else { then.ann }
+    let x = .fresh()
+    var ann:ast.TypeExpr? = nil
+    if let t = of { ann = .some(standardType(\'AsyncJoin\', [t], pos)) }
+    var out = [bindTo(join, standardCall(\'asyncJoin\', pos), ann)]
+    for s in build(inner) { out.push(s) }
+    var value:ast.Expr? = nil
+    if !then.drop { value = .some(named(x, pos)) }
+    let rest = closureOf([x], then.gen(value), pos)
+    out.push(statement(methodOf(named(join, pos), \'on\', [rest])))
+    out
+  }
+
+  // One way through a branch, as a block that ends by going on with
+  // `then`.
+  let .arm(e:ast.Expr, then:Then):ast.Expr {
+    match e.node {
+      .blockExpr(stmts, tail) => blockOf(e.pos, .body(stmts, tail, then)),
+      _ => blockOf(e.pos, .sub(e, then)),
+    }
+  }
+
+  // A loop with an `await` in it. `turn` writes one turn, given what ends
+  // the loop.
+  let .loop(
+    pos:ast.Pos,
+    label:Bytes?,
+    then:Then,
+    turn:(Then, ():[ast.Stmt]):[ast.Stmt],
+  ):[ast.Stmt] {
+    let gate = .fresh()
+    let next = .fresh()
+    ._state^.loops.push(Loop { label: label, next: next, gate: gate })
+    let again = Then {
+      gen: { v in discard(v) ++ [statement(callOf(named(next, pos), []))] },
+      light: true,
+      drop: true,
+    }
+    let over():[ast.Stmt] { [statement(setOf(gate, nil, pos))] }
+    let step = turn(again, over)
+    ._state^.loops.pop()
+    let u = .fresh()
+    let run = ast.expr(
+      pos: pos,
+      node: .fieldExpr(e: named(\'STD\', pos), name: \'asyncLoop\', namePos: po\
+s),
+    )
+    let joined = standardType(\'AsyncJoin\', [unitType(pos)], pos)
+    let rest = closureOf([u], then.gen(nil), pos)
+    [
+      bindTo(gate, standardCall(\'asyncJoin\', pos), .some(joined)),
+      statement(callOf(run, [closureOf([next], step, pos)])),
+      statement(methodOf(named(gate, pos), \'on\', [rest])),
+    ]
+  }
+
+  // The statements that work out `e`, which has an `await` in it, and go
+  // on with `then`.
+  let .later(e:ast.Expr, then:Then):[ast.Stmt] {
+    .declares(e)
+    let pos = e.pos
+    match e.node {
+      .unaryExpr(op, inner) => {
+        if op != \'await\' { return .operands(e, [inner], [false], then) }
+        .sub(inner, Then {
+          gen: { v in
+            let got = .fresh()
+            let rest = closureOf([got], then.gen(.some(named(got, pos))), pos)
+            [statement(methodOf(v ?? nothing(pos), \'await\', [rest]))]
+          },
+          light: false,
+          drop: false,
+        })
+      }
+      .optionalExpr(inner) => .operands(e, [inner], [false], then),
+      .caretExpr(e: inner) => .operands(e, [inner], [true], then),
+      .inoutExpr(e: inner) => .operands(e, [inner], [true], then),
+      .fieldExpr(e: inner) => .operands(e, [inner], [true], then),
+      .tryExpr(e: inner) => .seq([inner], [false], {
+        put(e, .tryExpr(e: inner, to: .promise))
+        then.gen(.some(e))
+      }),
+      .callExpr(callee: callee, args: args) => {
+        var marks:[Bool] = []
+        for a in args {
+          marks.push(match a.node {
+            .inoutExpr => true,
+            _ => false,
+          })
+        }
+        match callee.node {
+          .fieldExpr(e: on) =>
+            .operands(e, [on] ++ args, [true] ++ marks, then),
+          .varExpr => .operands(e, args, marks, then),
+          .staticExpr => .operands(e, args, marks, then),
+          .calleeExpr => .operands(e, args, marks, then),
+          _ => .operands(e, [callee] ++ args, [false] ++ marks, then),
+        }
+      }
+      .ctorExpr => .operands(e, kids(e), [], then),
+      .recordExpr => .operands(e, kids(e), [], then),
+      .arrayExpr => .operands(e, kids(e), [], then),
+      .mapExpr => .operands(e, kids(e), [], then),
+      .indexExpr(inner, i) => .operands(e, [inner, i], [true, false], then),
+      .binaryExpr(op, l, r) => {
+        // What is on the right of these is worked out only if it is
+        // needed, so they are the branches they stand for.
+        if waits(r) && (op == \'&&\' || op == \'||\') {
+          let and = op == \'&&\'
+          let yes = if and {
+            r
+          } else {
+            ast.expr(pos: pos, node: .boolExpr(value: true))
+          }
+          let no = if and {
+            ast.expr(pos: pos, node: .boolExpr(value: false))
+          } else {
+            r
+          }
+          let choice = ast.Node.ifExpr(
+            cond: l,
+            then: tailOf(yes),
+            otherwise: .some(tailOf(no)),
+          )
+          return .later(ast.expr(pos: pos, node: choice), then)
+        }
+        if waits(r) && op == \'??\' {
+          let got = .fresh()
+          let bound = ast.pattern(pos: pos, node: .bindPat(name: got))
+          let some = ast.pattern(
+            pos: pos,
+            node: .ctorPat(name: \'some\', args: [bound], std: true),
+          )
+          let wild = ast.pattern(pos: pos, node: .wildPat)
+          let choice = ast.Node.matchExpr(scrut: l, arms: [
+            ast.Arm { pat: some, body: tailOf(named(got, pos)) },
+            ast.Arm { pat: wild, body: tailOf(r) },
+          ])
+          return .later(ast.expr(pos: pos, node: choice), then)
+        }
+        .operands(e, [l, r], [], then)
+      }
+      .assignExpr(target: target, value: value) => {
+        if waits(target) {
+          ast.fail(
+            target.pos,
+            \'`await` is not taken in what is assigned to: give what is \' ++
+              \'awaited a name first, with `let`\',
+          )
+        }
+        .sub(value, Then {
+          gen: { v in
+            .plain(target)
+            put(value, (v ?? nothing(value.pos)).node)
+            then.gen(.some(e))
+          },
+          light: false,
+          drop: false,
+        })
+      }
+      .returnExpr(value) => {
+        let back = ast.expr(pos: pos, node: .returnExpr(value: nil))
+        .sub(ast.sure(value), Then {
+          gen: { v in [statement(.resolve(v, pos)), statement(back)] },
+          light: false,
+          drop: false,
+        })
+      }
+      .ifExpr(cond, yes, no) => .sub(cond, Then {
+        gen: { c in
+          .branch(pos, then, { inner in
+            let test = c ?? nothing(cond.pos)
+            // Without an `else` there is no value to speak of.
+            let first = match no {
+              .some(_) => .arm(yes, inner),
+              nil => .arm(yes, Then {
+                gen: { v in discard(v) ++ inner.gen(nil) },
+                light: true,
+                drop: true,
+              }),
+            }
+            let second = match no {
+              .some(other) => .arm(other, inner),
+              nil => blockOf(pos, inner.gen(nil)),
+            }
+            let choice = ast.Node.ifExpr(
+              cond: test,
+              then: first,
+              otherwise: .some(second),
+            )
+            [statement(ast.expr(pos: pos, node: choice))]
+          })
+        },
+        light: false,
+        drop: false,
+      }),
+      .matchExpr(scrut, arms, quiet) => .sub(scrut, Then {
+        gen: { s in
+          .branch(pos, then, { inner in
+            var out:[ast.Arm] = []
+            for a in arms {
+              out.push(ast.Arm { pat: a.pat, body: .arm(a.body, inner) })
+            }
+            let choice = ast.Node.matchExpr(
+              scrut: s ?? nothing(scrut.pos),
+              arms: out,
+              quiet: quiet,
+            )
+            [statement(ast.expr(pos: pos, node: choice))]
+          })
+        },
+        light: false,
+        drop: false,
+      }),
+      .blockExpr(stmts, tail) => .branch(pos, then, { inner in
+        [statement(blockOf(pos, .body(stmts, tail, inner)))]
+      }),
+      .whileExpr(cond, body, label) =>
+        .loop(pos, label, then, { again, over in
+          .sub(cond, Then {
+            gen: { c in
+              let choice = ast.Node.ifExpr(
+                cond: c ?? nothing(cond.pos),
+                then: .arm(body, again),
+                otherwise: .some(blockOf(pos, over())),
+              )
+              [statement(ast.expr(pos: pos, node: choice))]
+            },
+            light: false,
+            drop: false,
+          })
+        }),
+      .forExpr(name, namePos, iter, to, through, body, label, mut) => {
+        // `for x in xs` is a `match` on what the sequence\'s iterator
+        // gives next, turn after turn.
+        let it = .fresh()
+        let bound = ast.pattern(
+          pos: namePos,
+          node: .bindPat(name: name, mut: mut),
+        )
+        let seen = ast.pattern(
+          pos: pos,
+          node: .ctorPat(name: \'some\', args: [bound], std: true),
+        )
+        let wild = ast.pattern(pos: pos, node: .wildPat)
+        var es = [iter]
+        if let t = to { es.push(t) }
+        .seq(es, [], {
+          var range = iter
+          if let t = to {
+            let op = if through { \'...\' } else { \'..<\' }
+            range = ast.expr(pos: pos, node: .binaryExpr(op: op, l: iter, r: t)\
+)
+          }
+          let first = bindTo(it, methodOf(range, \'iterator\', []))
+          [first] ++ .loop(pos, label, then, { again, over in
+            let choice = ast.Node.matchExpr(
+              scrut: methodOf(named(it, pos), \'next\', []),
+              arms: [
+                ast.Arm { pat: seen, body: .arm(body, again) },
+                ast.Arm { pat: wild, body: blockOf(pos, over()) },
+              ],
+            )
+            [statement(ast.expr(pos: pos, node: choice))]
+          })
+        })
+      }
+      _ => ast.failAs(pos, \'`await` is not taken here\'),
+    }
+  }
+
+  // The statements of a block from statement `from` on, then its value,
+  // going on with `then`. What follows a statement with an `await` in it
+  // is nested in that statement.
+  let .body(stmts:[ast.Stmt], tail:ast.Expr?, then:Then):[ast.Stmt] {
+    .bodyFrom(stmts, 0, tail, then)
+  }
+
+  let .bodyFrom(
+    stmts:[ast.Stmt],
+    from:I64,
+    tail:ast.Expr?,
+    then:Then,
+  ):[ast.Stmt] {
+    var out:[ast.Stmt] = []
+    var i = from
+    while i < stmts.count {
+      let s = stmts[i]
+      i += 1
+      let at = i
+      match s.node {
+        .letStmt(name: name, ann: ann, init: init, mut: mut) => {
+          if waits(init) {
+            return out ++ .later(init, Then {
+              gen: { v in
+                .declare(name, mut)
+                put(init, (v ?? nothing(init.pos)).node)
+                [s] ++ .bodyFrom(stmts, at, tail, then)
+              },
+              light: false,
+              drop: false,
+              ann: ann,
+            })
+          }
+          .plain(init)
+          .declare(name, mut)
+        }
+        .exprStmt(e: x) => {
+          if waits(x) {
+            return out ++ .later(x, Then {
+              gen: { v in discard(v) ++ .bodyFrom(stmts, at, tail, then) },
+              light: false,
+              drop: true,
+            })
+          }
+          .plain(x)
+        }
+      }
+      out.push(s)
+    }
+    match tail {
+      .some(t) => out ++ .sub(t, then),
+      nil => out ++ then.gen(nil),
+    }
+  }
+
+  // The whole body: the Promise, the closure that is the body, a call of
+  // that, and the Promise again, which is what the function returns.
+  let .whole(body:ast.Expr, ret:ast.TypeExpr?, quiet:Bool):ast.Expr {
+    let pos = body.pos
+    let end = Then {
+      gen: { v in [statement(.resolve(v, pos))] },
+      light: true,
+      drop: false,
+    }
+    let run = .fresh()
+    let stmts = match body.node {
+      .blockExpr(stmts, tail) => .body(stmts, tail, end),
+      _ => ast.failAs(pos, \'the body of a function is a block\'),
+    }
+    var ann:ast.TypeExpr? = nil
+    if let t = ret { ann = .some(standardType(\'Promise\', [t], pos)) }
+    var tail:ast.Expr? = nil
+    if !quiet { tail = .some(named(.promise, pos)) }
+    ast.expr(pos: pos, node: .blockExpr(
+      stmts: [
+        bindTo(.promise, standardCall(\'asyncPromise\', pos), ann),
+        bindTo(run, closureOf([], stmts, pos)),
+        statement(callOf(named(run, pos), [])),
+      ],
+      tail: tail,
+    ))
+  }
+}
+
+// The body of an `async` function, as the body of one that returns a
+// Promise. `ret` is the type the function is declared to give, which an
+// `async` closure need not say, and `params` the names of what it takes,
+// `self` among them if it has one. `count` numbers the names made here,
+// which begin with `%a`. With `quiet` the Promise is not returned: that is
+// `main`, which returns nothing.
+let rewrite(
+  body:ast.Expr,
+  ret:ast.TypeExpr?,
+  params:[Bytes],
+  var count:I64,
+  quiet:Bool,
+):ast.Expr {
+  var lets:[Bytes:Bool] = [:]
+  var inMethod = false
+  for p in params {
+    lets[p] = true
+    if p == \'self\' { inMethod = true }
+  }
+  let promise = \'%a\' ++ count.text().bytes
+  let vars:[Bytes:Bool] = [:]
+  let loops:[Loop] = []
+  let state = State^(count + 1, loops, lets, vars)
+  let rewriter = Rewriter(promise, inMethod, state)
+  let out = rewriter.whole(body, ret, quiet)
+  count = state^.count
+  out
+}
+'''
+
 let parserSource = '''\
 // Tokens to the syntax tree of one file.
 
 use ast
+use awaits
 use lexer
 
 // A precedence group, as Swift declares one: the groups it binds tighter
@@ -2365,6 +3269,26 @@ struct Parser {
   .later:Bool = false,
   // Counts the statements at the top of the file.
   .statements:I64 = 0,
+  // `async` has been read, at `asyncPos`, and the function it is for has
+  // not; and whether what is being read is the body of such a function:
+  // only there is there an `await`. `made` numbers the names awaits.tsugi
+  // makes, from 0 in each declared function.
+  .asyncOn:Bool = false,
+  .asyncPos:ast.Pos = ast.Pos { line: 1, col: 1, file: \'\' },
+  .inAsync:Bool = false,
+  .made:I64 = 0,
+}
+
+// How the body of a declared function is rewritten if it is `async`: the
+// type it gives, the names of its parameters, and whether it is `main`,
+// which returns nothing.
+struct AsyncBody { .given:ast.TypeExpr, .names:[Bytes], .quiet:Bool }
+
+let asyncOnly = \'`async` is for a function with a body: \' ++
+  \'`async let name() { ... }`, or a closure, `async { ... }`\'
+
+let promised(t:ast.TypeExpr, pos:ast.Pos):ast.TypeExpr {
+  .namedType(pos: pos, name: \'Promise\', args: [t], std: true)
 }
 
 // `let (a, (b, _)) = value`: the names in the parentheses. One name, or a
@@ -2963,10 +3887,29 @@ xt)
     } else {
       .memberName(\'a function name\')
     }
+    let isAsync = .asyncOn
+    .asyncOn = false
     let tparams = .typeParams()
     var ps = .params(name.text, tparams, \'\')
+    if isAsync {
+      for p in ps {
+        if p.mut { noVarParam(p.pos) }
+      }
+    }
     if kind == \'method\' { ps = [selfParam(name.pos, changes)] ++ ps }
-    let ret = if .accept(\':\') { Option.some(.typeExpr()) } else { nil }
+    var ret = if .accept(\':\') { Option.some(.typeExpr()) } else { nil }
+    var how:AsyncBody? = nil
+    if isAsync {
+      // `main` returns nothing, so an `async` one keeps its Promise.
+      let main = kind == \'fn\' && ast.qualify(.modName, name.text) == \'main\'\
+ &&
+        ps.count == 0 && !present(ret)
+      let given = ret ?? ast.TypeExpr.namedType(pos: name.pos, name: \'Unit\')
+      var names:[Bytes] = []
+      for p in ps { names.push(p.name) }
+      how = .some(AsyncBody(given, names, main))
+      if !main { ret = .some(promised(given, name.pos)) }
+    }
     var decl = ast.fnDecl(
       name: ast.qualify(.modName, name.text),
       short: name.text,
@@ -2982,39 +3925,85 @@ xt)
       let toks = .toks
       let start = .i
       .skipBlock()
-      decl.later = .some({ .bodyAt(toks, start, kind, name.text) })
+      decl.later = .some({ .bodyAt(toks, start, kind, name.text, how) })
     } else {
-      decl.body = .body(kind, name.text)
+      decl.body = .body(kind, name.text, how)
     }
     decl
   }
 
   // The body of the function `name`, which is `kind`, at the `{` next.
-  var .body(kind:Bytes, name:Bytes):ast.Expr {
+  // `how` for an `async` one.
+  var .body(kind:Bytes, name:Bytes, how:AsyncBody?):ast.Expr {
     let outer = .owner
     let outerName = .ownerName
     let inside = .closures
+    let wasAsync = .inAsync
+    let wasMade = .made
     .owner = kind
     .ownerName = name
     .closures = []
-    let body = .block()
+    .inAsync = present(how)
+    .made = 0
+    var body = .block()
     .owner = outer
     .ownerName = outerName
     .closures = inside
+    .inAsync = wasAsync
+    if let a = how {
+      var count = .made
+      body = awaits.rewrite(body, .some(a.given), a.names, var count, a.quiet)
+    }
+    .made = wasMade
     body
   }
 
   // The same where the `{` is the token `start` of `toks`, after all the
   // rest has been parsed.
-  var .bodyAt(toks:[lexer.Tok], start:I64, kind:Bytes, name:Bytes):ast.Expr {
+  var .bodyAt(
+    toks:[lexer.Tok],
+    start:I64,
+    kind:Bytes,
+    name:Bytes,
+    how:AsyncBody?,
+  ):ast.Expr {
     let outerToks = .toks
     let outerAt = .i
     .toks = toks
     .i = start
-    let body = .body(kind, name)
+    let body = .body(kind, name, how)
     .toks = outerToks
     .i = outerAt
     body
+  }
+
+  // `async`, if it is here, which is to be before `let` and a function.
+  var .asyncWord() {
+    if !.isKw(\'async\') { return }
+    .asyncOn = true
+    .asyncPos = .next().pos
+    if !.isKw(\'let\') { ast.fail(.asyncPos, asyncOnly) }
+  }
+
+  // What followed `async` was to be a function, which takes it.
+  let .asyncTaken() {
+    if .asyncOn { ast.fail(.asyncPos, asyncOnly) }
+  }
+
+  // `self`, where a closure is in a function that has one.
+  let .selfName():[Bytes] { if .owner == \'method\' { [\'self\'] } else { [] } \
+}
+
+  // The body of an `async` closure, rewritten.
+  var .rewritten(
+    body:ast.Expr,
+    ret:ast.TypeExpr?,
+    names:[Bytes],
+  ):ast.Expr {
+    var count = .made
+    let out = awaits.rewrite(body, ret, names, var count, false)
+    .made = count
+    out
   }
 
   // Moves past the block that the `{` next begins, and those inside it.
@@ -3059,14 +4048,30 @@ xt)
         mut: p.mut,
       })
     }
-    let ret = if .accept(\':\') {
+    let isAsync = .asyncOn
+    .asyncOn = false
+    if isAsync {
+      for p in params {
+        if p.mut { noVarParam(p.pos) }
+      }
+    }
+    var ret = if .accept(\':\') {
       .typeExpr()
     } else {
       ast.TypeExpr.namedType(pos: pos, name: \'Unit\')
     }
+    let wasAsync = .inAsync
+    .inAsync = isAsync
     .closures.push(-2)
-    let body = .block()
+    var body = .block()
     .closures.pop()
+    .inAsync = wasAsync
+    if isAsync {
+      var names:[Bytes] = []
+      for p in params { names.push(p.name) }
+      body = .rewritten(body, .some(ret), names ++ .selfName())
+      ret = promised(ret, pos)
+    }
     expression(pos, .lambdaExpr(
       params: params,
       ret: .some(ret),
@@ -3118,15 +4123,19 @@ xt)
 
   // `{ x, y in body }`, `{ (x:T, y:U):R in body }`, or `{ body }` whose
   // parameters are `$0`, `$1` and so on, as many as the body uses.
-  var .closure():ast.Expr {
+  var .closure(isAsync:Bool = false):ast.Expr {
     let pos = .tok().pos
     let head = .closureHead(.i + 1)
     .i += 1
+    let wasAsync = .inAsync
+    .inAsync = isAsync
     if head < 0 {
       .closures.push(-1)
-      let body = .blockFrom(pos)
+      var body = .blockFrom(pos)
       let top = .closures[.closures.count - 1]
       .closures.pop()
+      .inAsync = wasAsync
+      if isAsync { body = .rewritten(body, nil, .selfName()) }
       var implied:[ast.LambdaParam] = []
       for n in 0 ..< top + 1 {
         implied.push(ast.LambdaParam {
@@ -3165,10 +4174,22 @@ xt)
         if !.accept(\',\') { break }
       }
     }
+    if isAsync {
+      for p in params {
+        if p.mut { noVarParam(p.pos) }
+      }
+    }
     .kw(\'in\')
     .closures.push(-2)
-    let body = .blockFrom(pos)
+    var body = .blockFrom(pos)
     .closures.pop()
+    .inAsync = wasAsync
+    if isAsync {
+      var names:[Bytes] = []
+      for p in params { names.push(p.name) }
+      body = .rewritten(body, ret, names ++ .selfName())
+      if let t = ret { ret = .some(promised(t, pos)) }
+    }
     expression(pos, .lambdaExpr(params: params, ret: ret, body: body))
   }
 
@@ -3352,6 +4373,7 @@ of
 
   // `let` or `var`, which begins everything a trait or an extension holds.
   var .letOrVar():lexer.Tok {
+    .asyncWord()
     if .isKw(\'fn\') { .noFn() }
     if !.isKw(\'let\') && !.isKw(\'var\') {
       ast.fail(
@@ -3377,6 +4399,9 @@ of
     .op(\'{\')
     while !.isOp(\'}\') {
       let kw = .letOrVar()
+      // What a trait asks for has no body: it asks for a function that
+      // returns a Promise, which an `async` one is.
+      .asyncTaken()
       let settable = kw.text == \'var\'
       let dotted = .accept(\'.\')
       let typed = !dotted && .accept(\'::\')
@@ -3601,6 +4626,7 @@ ion
         var globals,
         of.tparams.count > 0,
       )
+      .asyncTaken()
     }
     .extending = []
     .op(\'}\')
@@ -4023,6 +5049,10 @@ ion
         .letTuple(to, init, ann, mut, var stmts)
         continue
       }
+      if .isKw(\'async\') && .toks[.i + 1].kind == .kw {
+        .asyncWord()
+        if !.called(.i + 1) { ast.fail(.asyncPos, asyncOnly) }
+      }
       if (.isKw(\'let\') || .isKw(\'var\')) && .called(.i + 1) {
         // `let name(x:T):R { ... }` is `let name = { (x:T):R in ... }`.
         let kw = .next()
@@ -4356,6 +5386,17 @@ prefix) {
       let t = .next()
       return expression(t.pos, .tryExpr(e: .unary()))
     }
+    if .isKw(\'await\') {
+      let t = .next()
+      if !.inAsync {
+        ast.fail(
+          t.pos,
+          \'`await` is for an `async` function: `async let name() \' ++
+            \'{ ... }`, or a closure, `async { ... }`\',
+        )
+      }
+      return expression(t.pos, .unaryExpr(op: \'await\', e: .unary()))
+    }
     if .isOp(\'-\') || .isOp(\'+\') || .isOp(\'!\') || .isOp(\'~\') {
       let t = .next()
       prefixed(t)
@@ -4650,6 +5691,11 @@ prefix) {
     }
     if .isOp(\'[\') { return .brackets(pos) }
     if .isOp(\'{\') { return .closure() }
+    if .isKw(\'async\') {
+      .next()
+      if !.isOp(\'{\') { ast.fail(pos, asyncOnly) }
+      return .closure(true)
+    }
     if .isKw(\'if\') { return .conditional(pos) }
     if .isKw(\'while\') {
       .i += 1
@@ -5054,6 +6100,8 @@ prefix) {
         .program.impls.push(.implDecl())
       } else if .isKw(\'fn\') {
         .noFn()
+      } else if .isKw(\'async\') && .toks[.i + 1].kind != .op {
+        .asyncWord()
       } else if .isKw(\'let\') || .isKw(\'var\') {
         let kw = .next()
         if .tok().kind == .upper || .atQualified() {
@@ -5075,6 +6123,7 @@ prefix) {
         } else {
           .program.globals.push(.letDecl(kw))
         }
+        .asyncTaken()
       } else {
         // Anything else is a statement, which the file being compiled may
         // have at its top: they run in order, among its variables.
@@ -5112,6 +6161,22 @@ prefix) {
         ))
       }
     }
+  }
+}
+
+// An `async` function takes nothing declared `var`.
+let noVarParam(pos:ast.Pos) {
+  ast.fail(
+    pos,
+    \'an `async` function has no `var` parameter: the caller\\\'s \' ++
+      \'variable is not there to change once the call has returned\',
+  )
+}
+
+let present<T>(found:T?):Bool {
+  match found {
+    .some(_) => true,
+    nil => false,
   }
 }
 
@@ -5905,6 +6970,8 @@ nh\', \'cbrt\',
   \'conj\', \'proj\',
   // And its `random`, a Float64.
   \'random\',
+  \'sleep\',
+  \'fetch\',
   // The eval library\'s, when a program has it.
   \'eval\',
 ]
@@ -5918,6 +6985,7 @@ let standardGlobals = [\'global\']
 struct Intrinsic { .params:[ast.Type], .ret:ast.Type }
 
 let jsBig:ast.Type = .adtTy(name: \'core.BigInt\', args: [])
+let jsPromise:ast.Type = .adtTy(name: \'core.JSPromise\', args: [])
 let intrinsics:[Bytes:Intrinsic] = [
   \'floatBits\': Intrinsic { params: [.floatTy], ret: .intTy },
   \'floatBits32\': Intrinsic { params: [.float32Ty], ret: .intTy },
@@ -5933,6 +7001,8 @@ let intrinsics:[Bytes:Intrinsic] = [
   \'argCount\': Intrinsic { params: [], ret: .intTy },
   \'arg\': Intrinsic { params: [.intTy], ret: .bytesTy },
   \'randomBits\': Intrinsic { params: [], ret: .intTy },
+  \'clockNow\': Intrinsic { params: [], ret: .intTy },
+  \'clockSleep\': Intrinsic { params: [.intTy], ret: .unitTy },
   // What the eval library unwinds with: `raise(why)` leaves every function
   // up to the nearest `catching(f)`, which hands back `why`, or \'\' if `f`
   // finished.
@@ -5969,6 +7039,17 @@ let intrinsics:[Bytes:Intrinsic] = [
   \'jsAnd\': Intrinsic { params: [jsBig, jsBig], ret: jsBig },
   \'jsOr\': Intrinsic { params: [jsBig, jsBig], ret: jsBig },
   \'jsXor\': Intrinsic { params: [jsBig, jsBig], ret: jsBig },
+  // And what promise_js.tsugi calls: the engine\'s Promise, its timers and
+  // its `fetch`. A function of the program\'s that waits for one of them
+  // goes by a number, which the host gives back to `asyncCall`.
+  \'jsPromise\': Intrinsic { params: [], ret: jsPromise },
+  \'jsResolve\': Intrinsic { params: [jsPromise], ret: .unitTy },
+  \'jsThen\': Intrinsic { params: [jsPromise, .intTy], ret: .unitTy },
+  \'jsLater\': Intrinsic { params: [.intTy], ret: .unitTy },
+  \'jsAfter\': Intrinsic { params: [.floatTy, .intTy], ret: .unitTy },
+  \'jsFetch\': Intrinsic { params: [.bytesTy], ret: jsPromise },
+  \'jsFetchStatus\': Intrinsic { params: [jsPromise], ret: .intTy },
+  \'jsFetchText\': Intrinsic { params: [jsPromise, .intTy], ret: .bytesTy },
 ]
 
 // The instructions WebAssembly has for a float, of one operand and of two,
@@ -7853,6 +8934,9 @@ extend Checker {
         \'the value before the dot\'
       } else if what.endsWith(\'=`\') {
         \'assigned value\'
+      } else if what == \'`asyncReturn`\' {
+        // What an `async` function resolves its Promise with.
+        \'returned value\'
       } else {
         \'argument \' ++ (i + 1 - skip).text().bytes ++ \' of \' ++ what
       }
@@ -8166,6 +9250,9 @@ r\')
       \'; the number of items is `.\' ++ count ++ \'`, without `()`\'
     } else {
       \'\'
+    }
+    if m == \'await\' && !present(found) {
+      ast.fail(pos, \'`await` needs a Promise, found \' ++ ast.showType(t))
     }
     let f = found ?? ast.failAs(
       pos,
@@ -8957,7 +10044,8 @@ e) {
       .forExpr(name, namePos, var iter, to, through, body, label, mut) => {
         .forLoop(var e, name, namePos, mut, var iter, to, through, body, label)
       }
-      .tryExpr(var operand) => .passUp(var e, var operand, hint, drop),
+      .tryExpr(var operand, to) =>
+        .passUp(var e, var operand, to, hint, drop),
       .returnExpr(value) => {
         if atTop && .rets.count == 1 {
           ast.fail(e.pos, \'`return` outside of a function\')
@@ -10058,12 +11146,22 @@ e) {
   var .passUp(
     var e:ast.Expr,
     var operand:ast.Expr,
+    to:Bytes,
     hint:ast.Type?,
     drop:Bool,
   ):ast.Type {
     let pos = e.pos
     let t = ast.prune(.expr(var operand, nil, false))
-    let ret = ast.prune(.rets[.rets.count - 1])
+    var ret = ast.prune(.rets[.rets.count - 1])
+    // In an `async` function a failure is what its Promise is resolved
+    // with, and so that is the type it is to be.
+    if to != \'\' {
+      var promise = variable(pos, to)
+      match ast.prune(.expr(var promise, nil, false)) {
+        .adtTy(args: args) => { ret = ast.prune(args[0]) }
+        _ => {}
+      }
+    }
     // If the operand does not say which it is, the function does.
     var which = standardOf(t)
     if which == \'\' && ast.isMeta(t) { which = standardOf(ret) }
@@ -10128,7 +11226,22 @@ e) {
         )
       },
     )
-    let back = ast.expr(pos: pos, node: .returnExpr(value: .some(failure)))
+    var back = ast.expr(pos: pos, node: .returnExpr(value: .some(failure)))
+    if to != \'\' {
+      let resolve = ast.expr(
+        pos: pos,
+        node: .fieldExpr(e: variable(pos, to), name: \'resolve\', namePos: pos)\
+,
+      )
+      let told = ast.expr(
+        pos: pos,
+        node: .callExpr(callee: resolve, args: [failure]),
+      )
+      back = ast.expr(pos: pos, node: .blockExpr(
+        stmts: [ast.stmt(pos: pos, node: .exprStmt(e: told, semi: true))],
+        tail: .some(ast.expr(pos: pos, node: .returnExpr(value: nil))),
+      ))
+    }
     e.node = .matchExpr(scrut: operand, arms: [
       ast.Arm { pat: good, body: kept },
       ast.Arm { pat: bad, body: back },
@@ -10576,6 +11689,9 @@ e) {
             ast.fail(e.pos, \'a `BigInt` is made of a number: `BigInt(x)`\')
           }
         }
+      }
+      if named == \'core.JSPromise\' {
+        ast.fail(e.pos, \'a `JSPromise` is the engine\\\'s to make\')
       }
       if named == \'core.RegExp\' {
         // `RegExp(source, switches)` is `source` compiled, or why it
@@ -13696,6 +14812,11 @@ extend Machine {
     if d == \'%argCount\' { return .int(argCount()) }
     if d == \'%arg\' { return .bytes(arg(intOf(a))) }
     if d == \'%randomBits\' { return .int(randomBits()) }
+    if d == \'%clockNow\' { return .int(clockNow()) }
+    if d == \'%clockSleep\' {
+      clockSleep(intOf(a))
+      return .unit
+    }
     let size = d.slice(d.count - 2, d.count)
     let op = d.slice(1, d.count - 2)
     if size == \'64\' { return .float(math64(op, given)) }
@@ -15165,6 +16286,7 @@ let eval(source:String):Result<Value, String> { global.eval(source) }
 let source(name:Bytes):Bytes {
   if name == 'ast' { return astSource }
   if name == 'lexer' { return lexerSource }
+  if name == 'awaits' { return awaitsSource }
   if name == 'parser' { return parserSource }
   if name == 'check' { return checkSource }
   if name == 'interp' { return interpSource }

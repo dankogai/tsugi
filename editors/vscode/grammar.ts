@@ -100,7 +100,7 @@ const NUM_NA = r`(?![\p{L}\p{N}_])`;
 // Every keyword after which a `/` begins a regular expression: all but
 // `self`, `true`, `false` and `nil`.
 const KW_OPENS =
-  "fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|match|if|else|while|return|break|continue|try";
+  "fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|match|if|else|while|return|break|continue|try|async|await";
 const KW_ALL = KW_OPENS + "|self|true|false|nil";
 // The rest of a regular expression, up to its closing `/` on the line.
 const RX_REST = r`(?=(?:[^/\\\[\n]|\\.|\[\^?\]?(?:[^\]\\\n]|\\.)*\])+/)`;
@@ -697,6 +697,10 @@ const grammar = {
           match: `${NB}(?:return|break|continue)${NA}`,
         },
         { name: "keyword.control.try.tsugi", match: `${NB}try${NA}` },
+        {
+          name: "keyword.control.async.tsugi",
+          match: `${NB}(?:async|await)${NA}`,
+        },
         {
           name: "keyword.control.import.tsugi",
           match: `${NB}(?:use|import)${NA}`,

@@ -24,12 +24,13 @@ deno task tsugi0 run ../compiler/main.tsugi build tests/expr.tsugi
 | `ast.tsugi`     | the syntax tree, types, error reporting | as `ast.ts`                        |
 | `lexer.tsugi`   | source text to tokens, floats included  | same tokens as `lexer.ts`          |
 | `parser.tsugi`  | tokens to the syntax tree               | same tree as `parser.ts`           |
+| `awaits.tsugi`  | `async` functions without `await`       | same tree as `awaits.ts`           |
 | `compile.tsugi` | a main file to its whole program        | loads modules as `compile.ts` does |
 | `check.tsugi`   | names and types                         | same checked program as `check.ts` |
 | `dump.tsugi`    | a tree as text, for comparing           | same text as `dump.ts`             |
 | `emit.tsugi`    | the checked tree to WAT                 | same WAT as `emit.ts`              |
 | `runtime.tsugi` | the WAT prelude                         | made from `runtime.ts`             |
-| `corelib.tsugi` | the source of `core`                    | made from `core.tsugi` and the two of `BigInt` |
+| `corelib.tsugi` | the source of `core`                    | made from `core.tsugi`, the two of `BigInt` and the two of `Promise` |
 | `assemble.tsugi` | WAT to a wasm module                   | same bytes as stage0's assembler   |
 | `main.tsugi`    | command line: `tokens`, `tree`, `check`, `wat`, `build` |                    |
 

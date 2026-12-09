@@ -1,0 +1,5 @@
+let parse(n:I64):Result<I64, Bytes> { .ok(n) }
+async let f():I64 {
+  let n = try parse(1)
+  n
+}

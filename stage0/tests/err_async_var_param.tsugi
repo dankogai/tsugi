@@ -1,0 +1,1 @@
+async let f(var n:I64) { n += 1 }

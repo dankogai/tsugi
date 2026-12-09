@@ -142,6 +142,10 @@ export const RUNTIME_FUNCS = `
     (func $%wasi.args_get (param i32 i32) (result i32)))
   (import "wasi_snapshot_preview1" "random_get"
     (func $%wasi.random_get (param i32 i32) (result i32)))
+  (import "wasi_snapshot_preview1" "clock_time_get"
+    (func $%wasi.clock_time_get (param i32 i64 i32) (result i32)))
+  (import "wasi_snapshot_preview1" "poll_oneoff"
+    (func $%wasi.poll_oneoff (param i32 i32 i32 i32) (result i32)))
   (memory (export "memory") 1)
   (global $%rt.failed (mut i32) (i32.const 0))
   (global $%rt.argc (mut i32) (i32.const -1))
@@ -408,6 +412,25 @@ export const RUNTIME_FUNCS = `
   (func $%rt.randomBits (result i64)
     (drop (call $%wasi.random_get (i32.const 0) (i32.const 8)))
     (i64.load (i32.const 0)))
+
+  ;; Nanoseconds on WASI's clock 1, which only goes forward, from a time
+  ;; of the host's choosing.
+  (func $%rt.clockNow (result i64)
+    (drop (call $%wasi.clock_time_get
+      (i32.const 1) (i64.const 1000) (i32.const 0)))
+    (i64.load (i32.const 0)))
+
+  ;; Waits for so many nanoseconds: one subscription of WASI's poll_oneoff,
+  ;; to that clock, written at 16, with the event it gives back at 64.
+  (func $%rt.clockSleep (param $ns i64)
+    (i64.store (i32.const 16) (i64.const 0))
+    (i64.store (i32.const 24) (i64.const 0))
+    (i64.store (i32.const 32) (i64.const 1))
+    (i64.store (i32.const 40) (local.get $ns))
+    (i64.store (i32.const 48) (i64.const 1000))
+    (i64.store (i32.const 56) (i64.const 0))
+    (drop (call $%wasi.poll_oneoff
+      (i32.const 16) (i32.const 64) (i32.const 1) (i32.const 96))))
 
   ;; Ends the program with a status, of which the host sees the low bits.
   (func $%rt.exit (param $status i64)
@@ -684,7 +707,19 @@ export const RUNTIME_JS_IMPORTS = "\n" +
     (func $%js.text (param (ref extern) i32) (result i32)))
   (import "bigint" "textCopy" (func $%js.textCopy (param i32 i32 i32)))
   (import "bigint" "parsePart" (func $%js.parsePart (param i32 i32)))
-  (import "bigint" "parseEnd" (func $%js.parseEnd (result (ref extern))))`;
+  (import "bigint" "parseEnd" (func $%js.parseEnd (result (ref extern))))
+  (import "promise" "make" (func $%rt.jsPromise (result (ref extern))))
+  (import "promise" "resolve" (func $%rt.jsResolve (param (ref extern))))
+  (import "promise" "then" (func $%rt.jsThen (param (ref extern) i64)))
+  (import "promise" "later" (func $%rt.jsLater (param i64)))
+  (import "promise" "after" (func $%rt.jsAfter (param f64 i64)))
+  (import "promise" "fetchPart" (func $%js.fetchPart (param i32 i32)))
+  (import "promise" "fetch" (func $%js.fetch (result (ref extern))))
+  (import "promise" "fetchStatus"
+    (func $%rt.jsFetchStatus (param (ref extern)) (result i64)))
+  (import "promise" "fetchText"
+    (func $%js.fetchText (param (ref extern) i32) (result i32)))
+  (import "promise" "fetchCopy" (func $%js.fetchCopy (param i32 i32 i32)))`;
 
 export const RUNTIME_JS_FUNCS = `
   ;; The quotient and the remainder of two BigInts. A division by zero
@@ -753,4 +788,55 @@ export const RUNTIME_JS_FUNCS = `
             (br $copy)))
         (call $%js.parsePart (i32.const 16) (local.get $k))
         (br $chunk)))
-    (call $%js.parseEnd))`;
+    (call $%js.parseEnd))
+
+  ;; The engine's Promise of what the server at a URL answers. The URL
+  ;; crosses as digits do, and so does what comes back: the body of the
+  ;; answer for 0, and for 1 what the engine says of having none.
+  (func $%rt.jsFetch (param $s (ref $Bytes)) (result (ref extern))
+    (local $n i32) (local $i i32) (local $k i32)
+    (local.set $n (array.len (local.get $s)))
+    (block $done
+      (loop $chunk
+        (br_if $done (i32.ge_u (local.get $i) (local.get $n)))
+        (local.set $k (i32.const 0))
+        (block $full
+          (loop $copy
+            (br_if $full (i32.ge_u (local.get $i) (local.get $n)))
+            (br_if $full (i32.ge_u (local.get $k) (i32.const 32768)))
+            (i32.store8
+              (i32.add (i32.const 16) (local.get $k))
+              (array.get_u $Bytes (local.get $s) (local.get $i)))
+            (local.set $i (i32.add (local.get $i) (i32.const 1)))
+            (local.set $k (i32.add (local.get $k) (i32.const 1)))
+            (br $copy)))
+        (call $%js.fetchPart (i32.const 16) (local.get $k))
+        (br $chunk)))
+    (call $%js.fetch))
+
+  (func $%rt.jsFetchText (param $x (ref extern)) (param $which i64)
+    (result (ref $Bytes))
+    (local $r (ref null $Bytes)) (local $n i32) (local $i i32) (local $k i32)
+    (local $j i32)
+    (local.set $n
+      (call $%js.fetchText (local.get $x) (i32.wrap_i64 (local.get $which))))
+    (local.set $r (array.new_default $Bytes (local.get $n)))
+    (block $done
+      (loop $chunk
+        (br_if $done (i32.ge_u (local.get $i) (local.get $n)))
+        (local.set $k (i32.sub (local.get $n) (local.get $i)))
+        (if (i32.gt_u (local.get $k) (i32.const 32768))
+          (then (local.set $k (i32.const 32768))))
+        (call $%js.fetchCopy (local.get $i) (i32.const 16) (local.get $k))
+        (local.set $j (i32.const 0))
+        (block $copied
+          (loop $copy
+            (br_if $copied (i32.ge_u (local.get $j) (local.get $k)))
+            (array.set $Bytes (local.get $r)
+              (i32.add (local.get $i) (local.get $j))
+              (i32.load8_u (i32.add (i32.const 16) (local.get $j))))
+            (local.set $j (i32.add (local.get $j) (i32.const 1)))
+            (br $copy)))
+        (local.set $i (i32.add (local.get $i) (local.get $k)))
+        (br $chunk)))
+    (ref.as_non_null (local.get $r)))`;

@@ -241,6 +241,8 @@ export function dump(program: Program): string {
         head(" " + e.op);
         return expr(e.e, d, "");
       case "try":
+        head(e.to === undefined ? "" : " " + e.to);
+        return expr(e.e, d, "");
       case "optional":
         head("");
         return expr(e.e, d, "");

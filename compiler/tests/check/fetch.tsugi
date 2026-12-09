@@ -1,0 +1,34 @@
+// `fetch(url)` is the Promise of what a server answers, or of why there
+// was no answer. Built with `--js` it is the engine's, and fetch.js.out is
+// what this prints; otherwise there is nothing to fetch with, and it is
+// the Promise of `.err(.unsupported)`.
+async let body(url:Bytes):Result<Bytes, FetchError> {
+  let answer = try await fetch(url)
+  .ok(answer.body)
+}
+
+let show(r:Result<Response, FetchError>) {
+  match r {
+    .ok(answer) => say((answer.status, answer.isOk, answer.body)),
+    .err(why) => match why {
+      .unsupported => say(why),
+      .failed(_) => say('failed'),
+    },
+  }
+}
+
+async let main() {
+  show(await fetch('data:text/plain,hello%20tsugi'))
+  show(await fetch('nonsense://nowhere'))
+  match await body('data:,a%20body') {
+    .ok(text) => say(text),
+    .err(why) => say(why),
+  }
+  let both = await Promise::all([fetch('data:,1'), fetch('data:,22')])
+  say(both.map { r in
+    match r {
+      .ok(answer) => answer.body.count,
+      .err(_) => -1,
+    }
+  })
+}

@@ -36,6 +36,7 @@ let keywords = [
   'fn', 'let', 'var', 'type', 'typealias', 'struct', 'union', 'enum', 'trait',
   'extend', 'self', 'for', 'in', 'use', 'import', 'match', 'if', 'else',
   'while', 'return', 'break', 'continue', 'true', 'false', 'nil', 'try',
+  'async', 'await',
 ]
 
 // Operators are runs of these characters, as Swift has them in ASCII:

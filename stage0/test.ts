@@ -12,12 +12,13 @@
 // The programs of ../examples are tested the same way, each against the
 // NAME.out beside it.
 //
-// A test whose name begins with `bigint` is run twice: with tsugi's own
-// BigInt, and built for a JavaScript engine, with the engine's. Both must
-// print the same.
+// A test whose name begins with `bigint`, `async` or `promise` is run
+// twice: with tsugi's own BigInt and Promise, and built for a JavaScript
+// engine, with the engine's. Both must print the same. So is a test with a
+// tests/NAME.js.out, which is what it must print when it is built so.
 
 import { CompileError } from "./ast.ts";
-import { compileToWasm, errno, formatError, run } from "./compile.ts";
+import { compileToWasm, errno, formatError, run, runAsync } from "./compile.ts";
 
 const tests = new URL("./tests/", import.meta.url);
 const examples = new URL("../examples/", import.meta.url);
@@ -51,17 +52,20 @@ const all = programs(tests).map((name) => ({ name, from: tests })).concat(
 );
 
 const runs = all.flatMap((t) =>
-  t.from === tests && t.name.startsWith("bigint")
+  t.from === tests &&
+    (/^(bigint|async|promise)/.test(t.name) ||
+      read(t.name.replace(/\.tsugi$/, ".js.out")) !== undefined)
     ? [{ ...t, js: false }, { ...t, js: true }]
     : [{ ...t, js: false }]
 );
 for (const { name, from, js } of runs) {
   const title = (from === examples ? "examples/" + name : name) +
     (js ? " --js" : "");
-  Deno.test(title, () => {
+  Deno.test(title, async () => {
     dir = from;
     const base = name.replace(/(\/main)?\.tsugi$/, "");
-    const out = read(base + ".out");
+    const out = (js ? read(base + ".js.out") : undefined) ??
+      read(base + ".out");
     const err = read(base + ".err");
     if ((out === undefined) === (err === undefined)) {
       throw new Error(
@@ -86,7 +90,9 @@ for (const { name, from, js } of runs) {
     const errors: string[] = [];
     const errDecoder = new TextDecoder();
     const written = new Map<string, Uint8Array>();
-    const status = run(wasm, {
+    // What a program built for a JavaScript engine has put off, the engine
+    // runs after its statements: `runAsync` waits for that.
+    const status = await (js ? runAsync : run)(wasm, {
       error: (bytes) => errors.push(errDecoder.decode(bytes, { stream: true })),
       writeFile: (path, data) => {
         // 2 is WASI's number for what is not allowed.

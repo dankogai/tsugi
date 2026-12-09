@@ -27,6 +27,7 @@ Each standard type has a page of its own:
 | [Optional.md](Optional.md)           | `T?`                                         |
 | [Ref.md](Ref.md)                     | `T^`, `x^` and `r^`                          |
 | [Result.md](Result.md)               | `Result<T, E>`                               |
+| [Promise.md](Promise.md)             | `Promise<T>`, `async`, `await` and `fetch`   |
 | [Tuple.md](Tuple.md)                 | `(A, B)`                                     |
 | [World.md](World.md)                 | `World`, `Value`, `eval` and `global`        |
 

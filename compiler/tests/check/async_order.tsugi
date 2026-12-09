@@ -1,0 +1,81 @@
+// What is written before an `await` is worked out before it, and a
+// loop of many turns does not grow.
+var trace:[I64] = []
+let note(n:I64):I64 {
+  trace.push(n)
+  n
+}
+async let twice(n:I64):I64 {
+  await sleep(0.001)
+  n * 2
+}
+async let later<T>(v:T):T {
+  await sleep(0.001)
+  v
+}
+let add3(a:I64, b:I64, c:I64):I64 { a + b + c }
+
+async let order():I64 {
+  var x = 1
+  let bump = { x += 10 }
+  // x is read before the await, as in JavaScript
+  x += await later({ bump(); 5 }())
+  say(('x', x))
+  let r = add3(note(1), await twice(note(2)), note(3))
+  let xs = [note(4), await later(note(5)), note(6)]
+  say((r, xs, trace))
+  var y = 0
+  let s = y + await later({ y = 7; 1 }())
+  say(('s', s, y))
+  r
+}
+
+async let quiet(n:I64) {
+  if n > 0 { await sleep(0.001) }
+  if n > 1 {
+    say('more than one')
+  }
+  var i = 0
+  while i < n {
+    i += 1
+    if i == 2 { await sleep(0.001) }
+  }
+  say(('quiet', n, i))
+}
+
+async let many(n:I64):I64 {
+  var total = 0
+  for i in 0 ..< n {
+    total += await Promise::resolved(i)
+  }
+  total
+}
+
+async let nested():I64 {
+  let inner = async { (a:I64):I64 in
+    let f = async { await twice($0) }
+    await f(a) + await f(a + 1)
+  }
+  let g(n:I64):I64 { n + 1 }
+  async let h(n:I64):I64 { g(await inner(n)) }
+  await h(1)
+}
+
+async let texts():Bytes {
+  let name = await later('tsugi')
+  say(('hello', name, await later(42)))
+  name
+}
+
+async let main() {
+  say(await order())
+  await quiet(0)
+  await quiet(3)
+  say(await many(200000))
+  say(await nested())
+  say(await texts())
+  let p = later('unawaited')
+  say(p.isResolved)
+  await sleep(0.01)
+  say(p.isResolved)
+}

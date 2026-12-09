@@ -560,6 +560,9 @@ const STANDARD_FNS = [
   "proj",
   // And its `random`, a Float64.
   "random",
+  // A Promise that is resolved after some time.
+  "sleep",
+  "fetch",
   // The eval library's, when a program has it.
   "eval",
 ];
@@ -586,6 +589,7 @@ function mathIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
 // engine's, a value that only these make and take.
 function jsIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
   const J: Type = { k: "adt", name: "core.BigInt", args: [] };
+  const P: Type = { k: "adt", name: "core.JSPromise", args: [] };
   const out: Record<string, { params: Type[]; ret: Type }> = {
     jsFromI64: { params: [INT], ret: J },
     jsToI64: { params: [J], ret: INT },
@@ -604,6 +608,17 @@ function jsIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
     jsHash: { params: [J], ret: INT },
     jsText: { params: [J, INT], ret: BYTES },
     jsParse: { params: [BYTES], ret: J },
+    // And what promise_js.tsugi calls: the engine's Promise, its timers
+    // and its `fetch`. A function of the program's that waits for one of
+    // them goes by a number, which the host gives back to `asyncCall`.
+    jsPromise: { params: [], ret: P },
+    jsResolve: { params: [P], ret: UNIT },
+    jsThen: { params: [P, INT], ret: UNIT },
+    jsLater: { params: [INT], ret: UNIT },
+    jsAfter: { params: [FLOAT, INT], ret: UNIT },
+    jsFetch: { params: [BYTES], ret: P },
+    jsFetchStatus: { params: [P], ret: INT },
+    jsFetchText: { params: [P, INT], ret: BYTES },
   };
   for (const op of ["Add", "Sub", "Mul", "Div", "Rem", "And", "Or", "Xor"]) {
     out["js" + op] = { params: [J, J], ret: J };
@@ -629,6 +644,8 @@ const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   argCount: { params: [], ret: INT },
   arg: { params: [INT], ret: BYTES },
   randomBits: { params: [], ret: INT },
+  clockNow: { params: [], ret: INT },
+  clockSleep: { params: [INT], ret: UNIT },
   // What the eval library unwinds with: `raise(why)` leaves every function
   // up to the nearest `catching(f)`, which hands back `why`, or '' if `f`
   // finished.
@@ -2195,6 +2212,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           ? "the value before the dot"
           : what.endsWith("=`")
           ? "assigned value"
+          : what === "`asyncReturn`"
+          // What an `async` function resolves its Promise with.
+          ? "returned value"
           : "argument " + (i + 1 - skip) + " of " + what,
       );
       // What this argument is may say what the next one takes.
@@ -2398,6 +2418,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const given = f === undefined ? inherited(info, head, m) : undefined;
     if (given !== undefined) return given;
     if (f === undefined) {
+      if (m === "await") {
+        fail(pos, "`await` needs a Promise, found " + showType(t));
+      }
       fail(
         pos,
         "`" + showType(t) + "` has no function `" + m + "`" +
@@ -3718,6 +3741,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             // the host's to make.
             fail(e.pos, "a `BigInt` is made of a number: `BigInt(x)`");
           }
+          if (made === "core.JSPromise") {
+            fail(e.pos, "a `JSPromise` is the engine's to make");
+          }
           if (made === "core.RegExp") {
             // `RegExp(source, switches)` is `source` compiled, or why it
             // cannot be: the work of `regexpOf` in core.tsugi.
@@ -4628,7 +4654,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             ? t.name
             : undefined;
         const t = prune(expr(e.e));
-        const ret = prune(rets[rets.length - 1]);
+        // In an `async` function a failure is what its Promise is
+        // resolved with, and so that is the type it is to be.
+        const to: Expr | undefined = e.to === undefined
+          ? undefined
+          : { k: "var", pos, name: e.to };
+        const promised = to === undefined ? undefined : prune(expr(to));
+        const ret = promised?.k === "adt"
+          ? prune(promised.args[0])
+          : prune(rets[rets.length - 1]);
         // If the operand does not say which it is, the function does.
         const which = standardOf(t) ??
           (t.k === "meta" ? standardOf(ret) : undefined);
@@ -4688,7 +4722,28 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             pat: result
               ? ctor("err", [{ k: "bind", pos, name: "%error" }])
               : ctor("nil", []),
-            body: { k: "return", pos, value: failure },
+            body: to === undefined ? { k: "return", pos, value: failure } : {
+              k: "block",
+              pos,
+              stmts: [{
+                k: "expr",
+                pos,
+                semi: true,
+                e: {
+                  k: "call",
+                  pos,
+                  callee: {
+                    k: "field",
+                    pos,
+                    e: { k: "var", pos, name: e.to! },
+                    name: "resolve",
+                    namePos: pos,
+                  },
+                  args: [failure],
+                },
+              }],
+              tail: { k: "return", pos },
+            },
           },
         ];
         Object.assign(e, { k: "match", scrut: e.e, arms });

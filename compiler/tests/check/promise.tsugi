@@ -1,0 +1,35 @@
+// A Promise without `async`: `resolve`, `await` with a function, `then`,
+// `Promise::all`, `Promise::race`, and `sleep`. What waits runs once the
+// statements of the program have ended, in the order it was put off.
+let tick(n:I64):Promise<I64> {
+  let p = Promise<I64>()
+  STD::asyncLater { p.resolve(n) }
+  p
+}
+
+let main() {
+  let p = Promise<I64>()
+  p.await { v in say(('awaited', v)) }
+  p.then { $0 * 2 }.await { v in say(('then', v)) }
+  say(p.isResolved)
+  p.resolve(21)
+  p.resolve(99)
+  say(p.isResolved)
+  let q = Promise<I64>()
+  q.await { v in say(('never', v)) }
+  say(q.isResolved)
+  Promise::all([tick(1), tick(2), tick(3)]).await { vs in say(vs) }
+  let none:[Promise<I64>] = []
+  Promise::all(none).await { vs in say(vs) }
+  let racers = [sleep(0.06).then { 'slow' }, sleep(0.02).then { 'fast' }]
+  Promise::race(racers).await { v in say(v) }
+  sleep(0.04).await { u in say('second') }
+  sleep(0.0).await { u in say('at once') }
+  sleep(-1.0).await { u in say('at once too') }
+  for n in [5, 3, 1] {
+    sleep(0.08 + 0.01 * F64(n)).await { u in say(('timer', n)) }
+  }
+  say(Promise::resolved('there').isResolved)
+  Promise::resolved('there').then { $0.count }.await { n in say(n) }
+  say('main ends')
+}

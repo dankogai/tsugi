@@ -18,8 +18,8 @@ function coreSource(): string {
 // bigint.tsugi, where the arithmetic is tsugi's own, and bigint_js.tsugi,
 // where it is the JavaScript engine's, for a program built with `js`.
 const bigints = new Map<string, string>();
-function bigintSource(js: boolean): string {
-  const name = js ? "bigint_js.tsugi" : "bigint.tsugi";
+function bigintSource(js: boolean, file?: string): string {
+  const name = file ?? (js ? "bigint_js.tsugi" : "bigint.tsugi");
   if (!bigints.has(name)) {
     bigints.set(name, Deno.readTextFileSync(new URL(name, import.meta.url)));
   }
@@ -36,7 +36,15 @@ export type Options = { js?: boolean };
 // `value.tsugi` are more of `core`, with `World`, `Value`, `eval` and
 // `global`. A program has it when one of its files names one of the last
 // three. `inner.tsugi` is what the program of a World has in their place.
-const LIBRARY = ["ast", "lexer", "parser", "check", "interp", "corelib"];
+const LIBRARY = [
+  "ast",
+  "lexer",
+  "awaits",
+  "parser",
+  "check",
+  "interp",
+  "corelib",
+];
 
 function librarySource(name: string): string {
   return Deno.readTextFileSync(
@@ -144,7 +152,8 @@ export function load(path: string, read: Read, options: Options = {}): Program {
           // rather than read. The BigInt of a World is tsugi's own,
           // whatever the program's is.
           const inner = librarySource("value") + librarySource("inner");
-          const whole = coreSource() + bigintSource(false);
+          const whole = coreSource() + bigintSource(false) +
+            bigintSource(false, "promise.tsugi");
           for (
             const [short, text] of [["source", whole], [
               "inner",
@@ -189,6 +198,9 @@ export function load(path: string, read: Read, options: Options = {}): Program {
   add("core.tsugi", "core", coreSource());
   const js = options.js === true;
   add(js ? "bigint_js.tsugi" : "bigint.tsugi", "core", bigintSource(js));
+  // And so is what a Promise is made of.
+  const promise = js ? "promise_js.tsugi" : "promise.tsugi";
+  add(promise, "core", bigintSource(false, promise));
   if (library) {
     add("world.tsugi", "core", librarySource("world"), true);
     add("value.tsugi", "core", librarySource("value"), true);
@@ -229,6 +241,6 @@ export function formatError(file: string, e: CompileError): string {
 
 // Running what is compiled is the work of ../host: tsugi.js for any
 // JavaScript engine, and deno.js for the files and streams of this one.
-export { jsBigInt, run } from "../host/tsugi.js";
+export { jsBigInt, run, runAsync } from "../host/tsugi.js";
 export type { Host } from "../host/tsugi.js";
 export { errno } from "../host/deno.js";

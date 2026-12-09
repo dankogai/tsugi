@@ -27,6 +27,7 @@ import {
   type TypeExpr,
   type TypeParam,
 } from "./ast.ts";
+import { rewriteAsync } from "./awaits.ts";
 import { lex } from "./lexer.ts";
 import { checkRegExp } from "./regexp.ts";
 import type { Fix, Tok, TokKind } from "./lexer.ts";
@@ -837,6 +838,45 @@ export function parse(
   type Owner = { kind: "fn" | "method" | "static"; name: string };
   let owner: Owner | undefined = undefined;
   let closures: number[] = [];
+  // Where `async` was written, until the function it is for is read, and
+  // whether what is being read is the body of such a function: only there
+  // is there an `await`. `made` numbers the names awaits.ts makes, from 0
+  // in each declared function.
+  let asyncAt: Pos | undefined = undefined;
+  let inAsync = false;
+  const made = { n: 0 };
+  const ASYNC = "`async` is for a function with a body: " +
+    "`async let name() { ... }`, or a closure, `async { ... }`";
+  const promised = (t: TypeExpr, pos: Pos): TypeExpr => ({
+    k: "name",
+    pos,
+    name: "Promise",
+    args: [t],
+    std: true,
+  });
+  // `self`, where a closure is in a function that has one.
+  const selfName = () => owner?.kind === "method" ? ["self"] : [];
+  // `async`, if it is here, which is to be before `let` and a function.
+  function asyncWord() {
+    if (!at("kw", "async")) return;
+    asyncAt = toks[i++].pos;
+    if (!at("kw", "let")) fail(asyncAt, ASYNC);
+  }
+  // An `async` function takes nothing declared `var`.
+  function asyncParams(ps: { mut?: boolean; pos: Pos }[]) {
+    const changed = ps.find((p) => p.mut);
+    if (changed !== undefined) {
+      fail(
+        changed.pos,
+        "an `async` function has no `var` parameter: the caller's " +
+          "variable is not there to change once the call has returned",
+      );
+    }
+  }
+  // What followed `async` was to be a function, which takes it.
+  function asyncTaken() {
+    if (asyncAt !== undefined) fail(asyncAt, ASYNC);
+  }
 
   // The rest of `let name<T>(params):Ret { body }`, from the name on.
   // `kind` says whose function it is: nobody's, every value's of a type
@@ -852,17 +892,36 @@ export function parse(
       : kind === "fn"
       ? expect("lower", undefined, "a function name")
       : memberName("a function name");
+    const isAsync = asyncAt !== undefined;
+    asyncAt = undefined;
     const tparams = typeParams();
     const ps = params({ name: name.text, tparams });
+    if (isAsync) asyncParams(ps);
     if (kind === "method") ps.unshift(selfParam(name.pos, changes));
-    const ret = accept(":") ? typeExpr() : undefined;
+    let ret = accept(":") ? typeExpr() : undefined;
     const outer = owner;
     const inside = closures;
+    const wasAsync = inAsync;
+    const wasMade = made.n;
     owner = { kind, name: name.text };
     closures = [];
-    const body = block();
+    inAsync = isAsync;
+    made.n = 0;
+    let body = block();
     owner = outer;
     closures = inside;
+    inAsync = wasAsync;
+    if (isAsync) {
+      // `main` returns nothing, so an `async` one keeps its Promise.
+      const main = kind === "fn" && qualify(modName, name.text) === "main" &&
+        ps.length === 0 && ret === undefined;
+      const given: TypeExpr = ret ??
+        { k: "name", pos: name.pos, name: "Unit", args: [] };
+      const names = ps.map((p) => p.name);
+      body = rewriteAsync(body, given, names, made, main);
+      if (!main) ret = promised(given, name.pos);
+    }
+    made.n = wasMade;
     return {
       name: qualify(modName, name.text),
       short: name.text,
@@ -898,12 +957,23 @@ export function parse(
         );
       }
     }
-    const ret: TypeExpr = accept(":")
+    const isAsync = asyncAt !== undefined;
+    asyncAt = undefined;
+    if (isAsync) asyncParams(ps);
+    let ret: TypeExpr = accept(":")
       ? typeExpr()
       : { k: "name", pos, name: "Unit", args: [] };
+    const wasAsync = inAsync;
+    inAsync = isAsync;
     closures.push(-2);
-    const body = block();
+    let body = block();
     closures.pop();
+    inAsync = wasAsync;
+    if (isAsync) {
+      const names = [...ps.map((p) => p.name), ...selfName()];
+      body = rewriteAsync(body, ret, names, made, false);
+      ret = promised(ret, pos);
+    }
     const params_ = ps.map((p): LambdaParam => ({
       name: p.name,
       pos: p.pos,
@@ -943,14 +1013,20 @@ export function parse(
 
   // `{ x, y in body }`, `{ (x:T, y:U):R in body }`, or `{ body }` whose
   // parameters are `$0`, `$1` and so on, as many as the body uses.
-  function closure(): Expr {
+  function closure(isAsync = false): Expr {
     const pos = toks[i].pos;
     const head = closureHead(i + 1);
     i++;
+    const wasAsync = inAsync;
+    inAsync = isAsync;
     if (head < 0) {
       closures.push(-1);
-      const body = block(pos);
+      let body = block(pos);
       const top = closures.pop()!;
+      inAsync = wasAsync;
+      if (isAsync) {
+        body = rewriteAsync(body, undefined, selfName(), made, false);
+      }
       const params: LambdaParam[] = [];
       for (let n = 0; n <= top; n++) params.push({ name: "$" + n, pos });
       return { k: "lambda", pos, params, body, implicit: true };
@@ -972,10 +1048,17 @@ export function parse(
         params.push({ name: p.text, pos: p.pos, ann: undefined, mut });
       } while (accept(","));
     }
+    if (isAsync) asyncParams(params);
     expect("kw", "in", "`in`");
     closures.push(-2);
-    const body = block(pos);
+    let body = block(pos);
     closures.pop();
+    inAsync = wasAsync;
+    if (isAsync) {
+      const names = [...params.map((p) => p.name), ...selfName()];
+      body = rewriteAsync(body, ret, names, made, false);
+      if (ret !== undefined) ret = promised(ret, pos);
+    }
     return { k: "lambda", pos, params, ret, body };
   }
 
@@ -1120,6 +1203,7 @@ export function parse(
 
   // `let` or `var`, which begins everything a trait or an extension holds.
   function letOrVar(): Tok {
+    asyncWord();
     if (at("kw", "fn")) noFn();
     if (!at("kw", "let") && !at("kw", "var")) {
       fail(toks[i].pos, "expected `let` or `var`, found " + describe(toks[i]));
@@ -1141,6 +1225,9 @@ export function parse(
     op("{");
     while (!at("op", "}")) {
       const kw = letOrVar();
+      // What a trait asks for has no body: it asks for a function that
+      // returns a Promise, which an `async` one is.
+      asyncTaken();
       const settable = kw.text === "var";
       const dotted = accept(".");
       const typed = !dotted && accept("::");
@@ -1448,6 +1535,7 @@ export function parse(
         globals,
         tparams.length > 0,
       );
+      asyncTaken();
     }
     extending = [];
     op("}");
@@ -1752,6 +1840,10 @@ export function parse(
         end();
         letTuple(to, init, ann, mut, stmts);
         continue;
+      }
+      if (at("kw", "async") && toks[i + 1].k === "kw") {
+        asyncWord();
+        if (!called(i + 1)) fail(asyncAt!, ASYNC);
       }
       if ((at("kw", "let") || at("kw", "var")) && called(i + 1)) {
         // `let name(x:T):R { ... }` is `let name = { (x:T):R in ... }`.
@@ -2103,6 +2195,17 @@ export function parse(
     if (at("kw", "try")) {
       const t = toks[i++];
       return { k: "try", pos: t.pos, e: unary() };
+    }
+    if (at("kw", "await")) {
+      const t = toks[i++];
+      if (!inAsync) {
+        fail(
+          t.pos,
+          "`await` is for an `async` function: `async let name() { ... }`, " +
+            "or a closure, `async { ... }`",
+        );
+      }
+      return { k: "unary", pos: t.pos, op: "await", e: unary() };
     }
     if (at("op", "-") || at("op", "+") || at("op", "!") || at("op", "~")) {
       const t = toks[i++];
@@ -2496,6 +2599,11 @@ export function parse(
       return { k: "array", pos, elems };
     }
     if (at("op", "{")) return closure();
+    if (at("kw", "async")) {
+      i++;
+      if (!at("op", "{")) fail(pos, ASYNC);
+      return closure(true);
+    }
     if (at("kw", "if")) {
       i++;
       // `if let pattern = value { } else { }` is a `match` with two arms.
@@ -2765,6 +2873,7 @@ export function parse(
     } else if (at("kw", "trait")) program.traits.push(traitDecl());
     else if (at("kw", "extend")) program.impls.push(implDecl());
     else if (at("kw", "fn")) noFn();
+    else if (at("kw", "async") && toks[i + 1].k !== "op") asyncWord();
     else if (at("kw", "let") || at("kw", "var")) {
       const kw = toks[i++];
       if (toks[i].k === "upper" || atQualified()) {
@@ -2784,6 +2893,7 @@ export function parse(
           mut: true,
         });
       } else program.globals.push(letDecl(kw));
+      asyncTaken();
     } else {
       // Anything else is a statement, which the file being compiled may
       // have at its top: they run in order, among its variables.

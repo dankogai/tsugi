@@ -1,0 +1,1 @@
+async let f():I64 { try sleep(0.1); 1 }

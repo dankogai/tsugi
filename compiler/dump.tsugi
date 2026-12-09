@@ -265,8 +265,8 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
       head(e, depth, label, 'unary', ' ' ++ op)
       expr(inner, d, '')
     }
-    .tryExpr(inner) => {
-      head(e, depth, label, 'try', '')
+    .tryExpr(inner, to) => {
+      head(e, depth, label, 'try', if to == '' { '' } else { ' ' ++ to })
       expr(inner, d, '')
     }
     .optionalExpr(inner) => {

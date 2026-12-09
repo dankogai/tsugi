@@ -425,7 +425,8 @@ export type Expr =
     // `try e`: the value of a `Result` or an `Option`, or else the failure
     // is what the function around it returns. The checker turns it into a
     // `match`.
-    | { k: "try"; e: Expr }
+    // to: in an `async` function, the Promise a failure is passed to
+    | { k: "try"; e: Expr; to?: string }
     | { k: "binary"; op: string; l: Expr; r: Expr }
     | { k: "if"; cond: Expr; then: Expr; else?: Expr }
     // `quiet`: written as an `if let` without `else`, so it has no value.

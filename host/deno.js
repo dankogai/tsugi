@@ -72,10 +72,12 @@ export function shellHost(args) {
 if (import.meta.main) {
   const compiler = Deno.env.get("TSUGI_WASM") ??
     new URL("../bootstrap/tsugi.wasm", import.meta.url).pathname;
-  Deno.exit(command(Deno.args, {
-    host: shellHost,
-    read: (path) => Deno.readFileSync(path),
-    compiler,
-    warn: (text) => console.error(text),
-  }));
+  Deno.exit(
+    await command(Deno.args, {
+      host: shellHost,
+      read: (path) => Deno.readFileSync(path),
+      compiler,
+      warn: (text) => console.error(text),
+    }),
+  );
 }

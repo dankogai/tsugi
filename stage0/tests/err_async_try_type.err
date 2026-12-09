@@ -1,0 +1,1 @@
+err_async_try_type.tsugi:3:11: error: `try` on a Result needs a function that returns one, but this one returns Int64

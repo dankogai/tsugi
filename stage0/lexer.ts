@@ -44,6 +44,8 @@ const KEYWORDS = [
   "false",
   "nil",
   "try",
+  "async",
+  "await",
 ];
 
 // Operators are runs of these characters, as Swift has them in ASCII:

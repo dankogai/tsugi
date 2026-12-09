@@ -1,0 +1,1 @@
+err_try_promise.tsugi:1:25: error: `try` needs a Result or an Option, found Promise<Unit>

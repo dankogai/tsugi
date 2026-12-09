@@ -303,6 +303,13 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   value of either or else returns the failure from the function it is in.
   A `FileError` is `.notFound`, `.denied`, `.isDirectory`, `.noSpace` or
   `.other(n)`, and prints as the reason. `deno task tsugi0 run FILE.tsugi ARG...` passes arguments on
+- waiting: `async let f():T { ... }` is a function that can `await` a
+  `Promise<T>`, and a call of it is one; `async { ... }` is such a
+  closure. `sleep(seconds)`, `p.then { ... }`, `Promise::all(ps)` and
+  `Promise::race(ps)` come with it, and `try await p` for a Promise of a
+  `Result`. Nothing is interrupted: what waits runs when what runs has
+  ended or awaits. Built with `--js` a Promise is the JavaScript
+  engine's own, and `fetch(url)` asks a server
 - text: `s.find(part)` and `s.findFrom(part, i)` give an
   `I64?`, `startsWith` and `endsWith` a `Bool`; `s.splitted(separator: sep)`
   and `s.lines()` give a `[Bytes]` that `parts.joined(separator: sep)` puts

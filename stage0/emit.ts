@@ -328,9 +328,12 @@ export function emit(program: Program, info: Info): string {
   let js = false;
   // Whether a BigInt is that engine's, a value of the host's: where the
   // struct has no fields, as in bigint_js.tsugi.
+  // So is a JSPromise, the engine's Promise, of promise_js.tsugi.
   const hostBig = info.adts.get("core.BigInt")?.fields?.length === 0;
   function isHost(t: Type): boolean {
-    return hostBig && t.k === "adt" && t.name === "core.BigInt";
+    if (t.k !== "adt") return false;
+    return (hostBig && t.name === "core.BigInt") ||
+      t.name === "core.JSPromise";
   }
   // Making one of those is a call to the host, so one that is written
   // out, `42n` or the `1` of `x + 1`, is made the first time it is come
@@ -1737,7 +1740,23 @@ export function emit(program: Program, info: Info): string {
     !program.globals.some((g) => g.stmt);
   if (runsMain) fnRef("main", [], { line: 1, col: 1 });
   const fns: string[] = [];
-  for (let i = 0; i < work.length; i++) fns.push(emitCode(work[i]));
+  let emitted = 0;
+  for (; emitted < work.length; emitted++) fns.push(emitCode(work[emitted]));
+  // A program that can put a function off until later ends by running
+  // what it has put off: core's `asyncRun`. One built for a JavaScript
+  // engine leaves that to the engine, which calls what waits by its
+  // number: core's `asyncCall`, which the module gives out.
+  let last = "";
+  let called = "";
+  if (info.fns.has("core.asyncRun") && fnSeen.has("$core.asyncLater")) {
+    last = " (call " + fnRef("core.asyncRun", [], { line: 1, col: 1 }) + ")";
+    for (; emitted < work.length; emitted++) fns.push(emitCode(work[emitted]));
+  }
+  if (info.fns.has("core.asyncCall") && fnSeen.has("$core.asyncWait")) {
+    called = '\n  (func (export "asyncCall") (param $id i64) (call ' +
+      fnRef("core.asyncCall", [], { line: 1, col: 1 }) + " (local.get $id)))";
+    for (; emitted < work.length; emitted++) fns.push(emitCode(work[emitted]));
+  }
 
   // The types that others extend, a union and a function type, go first.
   // watr 5.13.8 writes the number of a supertype as a single byte, so it has
@@ -1813,6 +1832,6 @@ export function emit(program: Program, info: Info): string {
       ...wrappers.values(),
       ...helpers.values(),
     ].join("\n") +
-    '\n  (func (export "_start")' + start + (runsMain ? " (call $main)" : "") +
-    "))\n";
+    called + '\n  (func (export "_start")' + start +
+    (runsMain ? " (call $main)" : "") + last + "))\n";
 }

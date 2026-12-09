@@ -95,10 +95,12 @@ export function shellHost(args) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const compiler = process.env.TSUGI_WASM ??
     fileURLToPath(new URL("../bootstrap/tsugi.wasm", import.meta.url));
-  process.exit(command(process.argv.slice(2), {
-    host: shellHost,
-    read: (path) => fs.readFileSync(path),
-    compiler,
-    warn: (text) => console.error(text),
-  }));
+  process.exit(
+    await command(process.argv.slice(2), {
+      host: shellHost,
+      read: (path) => fs.readFileSync(path),
+      compiler,
+      warn: (text) => console.error(text),
+    }),
+  );
 }

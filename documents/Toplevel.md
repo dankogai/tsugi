@@ -35,6 +35,8 @@ hello
 | `readFile(path)`              | `Result<Bytes, FileError>` | the whole file                           |
 | `writeFile(path, data)`       | `Result<Unit, FileError>`  | makes the file hold `data`               |
 | `exit(n)`                     | never returns              | ends the program with status `n`         |
+| `sleep(seconds)`              | `Promise<Unit>`            | [resolved](Promise.md) that much later   |
+| `fetch(url)`                  | `Promise<Result<Response, FetchError>>` | what a server answers, [with `--js`](Promise.md#in-a-javascript-engine---js-and-fetch) |
 | `array(n, f)`                 | `[T]`                      | `[f(0), f(1), ..., f(n-1)]`              |
 | `bytes(xs)`                   | `Bytes`                    | the bytes of `xs`, a `[Byte]`            |
 | `sequence(first: x, next: f)` | `Iterator<T>`              | `x`, `f(x)`, `f(f(x))`, ... until `nil`  |
@@ -364,6 +366,7 @@ Every standard type is known by its bare name, and several by two:
 | `RegExp`, `Match<T>`, `Matchable`                 | [RegExp.md](RegExp.md)               |
 | `T?`, `Option<T>`                                 | [Optional.md](Optional.md)           |
 | `Result<T, E>`, `FileError`                       | [Result.md](Result.md)               |
+| `Promise<T>`, `Response`, `FetchError`            | [Promise.md](Promise.md)             |
 | `Sequence<T>`, `Iterator<T>`, `Lazy<T>`           | [Sequence.md](Sequence.md)           |
 | `Unit`                                            | [type.md](type.md)                   |
 | `World`, `Value`                                  | [World.md](World.md)                 |

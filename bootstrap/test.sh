@@ -9,9 +9,10 @@
 #      literals in compiler/tests/string;
 #   4. a program reads files by paths that begin with `..` and with `/`;
 #   5. `bin/tsugi run` builds a program and runs it;
-#   6. where there is Deno, Node or Bun, the tests of BigInt are built with
-#      `--js` and run by bin/tsugi-js, a JavaScript engine's BigInt in
-#      place of tsugi's own, and must print the same.
+#   6. where there is Deno, Node or Bun, the tests of BigInt and of Promise
+#      are built with `--js` and run by bin/tsugi-js, a JavaScript engine's
+#      BigInt and Promise in place of tsugi's own, and must print the same;
+#      and `fetch`, which only such an engine has, what fetch.js.out says.
 #
 # Run it from anywhere: sh bootstrap/test.sh
 set -eu
@@ -127,29 +128,32 @@ if ! cmp -s "$work/out" input.out; then
 fi
 echo "ok   tsugi run"
 
-# A program built with `--js` has the BigInt of a JavaScript engine, and
-# prints what it does with tsugi's own. It needs such an engine to run:
-# each that is here is tried, by way of bin/tsugi-js, with the module that
+# A program built with `--js` has the BigInt and the Promise of a
+# JavaScript engine, and prints what it does with tsugi's own; with a
+# NAME.js.out, it prints that instead. It needs such an engine to run: each
+# that is here is tried, by way of bin/tsugi-js, with the module that
 # `tsugi build --js` wrote and with the program built in memory.
 ran=0
 for engine in deno node bun; do
   command -v "$engine" >/dev/null 2>&1 || continue
   ran=$((ran + 1))
-  for source in bigint*.tsugi; do
+  for source in bigint*.tsugi async*.tsugi promise*.tsugi fetch.tsugi; do
     base=${source%.tsugi}
+    want=$base.out
+    if [ -f "$base.js.out" ]; then want=$base.js.out; fi
     tsugi build --js "$source" "$base.js.wasm"
     for program in "$base.js.wasm" "--js $source"; do
       # shellcheck disable=SC2086
       TSUGI_JS=$engine TSUGI_WASM="$work/build/3.wasm" \
         "$root/bin/tsugi-js" $program >"$work/out" 2>"$work/err" || true
-      if ! cmp -s "$work/out" "$base.out" || [ -s "$work/err" ]; then
+      if ! cmp -s "$work/out" "$want" || [ -s "$work/err" ]; then
         echo "FAIL $source: built with --js, $engine prints something else" >&2
         exit 1
       fi
     done
   done
-  echo "ok   BigInt by a JavaScript engine: $engine"
+  echo "ok   BigInt and Promise by a JavaScript engine: $engine"
 done
 if [ "$ran" -eq 0 ]; then
-  echo "skip BigInt by a JavaScript engine: no deno, node or bun"
+  echo "skip BigInt and Promise by a JavaScript engine: no deno, node or bun"
 fi

@@ -1,0 +1,1 @@
+err_async_main.tsugi:1:11: error: `main` must take no parameters and return nothing

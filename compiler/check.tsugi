@@ -692,6 +692,8 @@ let standardFns = [
   'conj', 'proj',
   // And its `random`, a Float64.
   'random',
+  'sleep',
+  'fetch',
   // The eval library's, when a program has it.
   'eval',
 ]
@@ -705,6 +707,7 @@ let standardGlobals = ['global']
 struct Intrinsic { .params:[ast.Type], .ret:ast.Type }
 
 let jsBig:ast.Type = .adtTy(name: 'core.BigInt', args: [])
+let jsPromise:ast.Type = .adtTy(name: 'core.JSPromise', args: [])
 let intrinsics:[Bytes:Intrinsic] = [
   'floatBits': Intrinsic { params: [.floatTy], ret: .intTy },
   'floatBits32': Intrinsic { params: [.float32Ty], ret: .intTy },
@@ -720,6 +723,8 @@ let intrinsics:[Bytes:Intrinsic] = [
   'argCount': Intrinsic { params: [], ret: .intTy },
   'arg': Intrinsic { params: [.intTy], ret: .bytesTy },
   'randomBits': Intrinsic { params: [], ret: .intTy },
+  'clockNow': Intrinsic { params: [], ret: .intTy },
+  'clockSleep': Intrinsic { params: [.intTy], ret: .unitTy },
   // What the eval library unwinds with: `raise(why)` leaves every function
   // up to the nearest `catching(f)`, which hands back `why`, or '' if `f`
   // finished.
@@ -756,6 +761,17 @@ let intrinsics:[Bytes:Intrinsic] = [
   'jsAnd': Intrinsic { params: [jsBig, jsBig], ret: jsBig },
   'jsOr': Intrinsic { params: [jsBig, jsBig], ret: jsBig },
   'jsXor': Intrinsic { params: [jsBig, jsBig], ret: jsBig },
+  // And what promise_js.tsugi calls: the engine's Promise, its timers and
+  // its `fetch`. A function of the program's that waits for one of them
+  // goes by a number, which the host gives back to `asyncCall`.
+  'jsPromise': Intrinsic { params: [], ret: jsPromise },
+  'jsResolve': Intrinsic { params: [jsPromise], ret: .unitTy },
+  'jsThen': Intrinsic { params: [jsPromise, .intTy], ret: .unitTy },
+  'jsLater': Intrinsic { params: [.intTy], ret: .unitTy },
+  'jsAfter': Intrinsic { params: [.floatTy, .intTy], ret: .unitTy },
+  'jsFetch': Intrinsic { params: [.bytesTy], ret: jsPromise },
+  'jsFetchStatus': Intrinsic { params: [jsPromise], ret: .intTy },
+  'jsFetchText': Intrinsic { params: [jsPromise, .intTy], ret: .bytesTy },
 ]
 
 // The instructions WebAssembly has for a float, of one operand and of two,
@@ -2622,6 +2638,9 @@ extend Checker {
         'the value before the dot'
       } else if what.endsWith('=`') {
         'assigned value'
+      } else if what == '`asyncReturn`' {
+        // What an `async` function resolves its Promise with.
+        'returned value'
       } else {
         'argument ' ++ (i + 1 - skip).text().bytes ++ ' of ' ++ what
       }
@@ -2933,6 +2952,9 @@ extend Checker {
       '; the number of items is `.' ++ count ++ '`, without `()`'
     } else {
       ''
+    }
+    if m == 'await' && !present(found) {
+      ast.fail(pos, '`await` needs a Promise, found ' ++ ast.showType(t))
     }
     let f = found ?? ast.failAs(
       pos,
@@ -3717,7 +3739,8 @@ extend Checker {
       .forExpr(name, namePos, var iter, to, through, body, label, mut) => {
         .forLoop(var e, name, namePos, mut, var iter, to, through, body, label)
       }
-      .tryExpr(var operand) => .passUp(var e, var operand, hint, drop),
+      .tryExpr(var operand, to) =>
+        .passUp(var e, var operand, to, hint, drop),
       .returnExpr(value) => {
         if atTop && .rets.count == 1 {
           ast.fail(e.pos, '`return` outside of a function')
@@ -4815,12 +4838,22 @@ extend Checker {
   var .passUp(
     var e:ast.Expr,
     var operand:ast.Expr,
+    to:Bytes,
     hint:ast.Type?,
     drop:Bool,
   ):ast.Type {
     let pos = e.pos
     let t = ast.prune(.expr(var operand, nil, false))
-    let ret = ast.prune(.rets[.rets.count - 1])
+    var ret = ast.prune(.rets[.rets.count - 1])
+    // In an `async` function a failure is what its Promise is resolved
+    // with, and so that is the type it is to be.
+    if to != '' {
+      var promise = variable(pos, to)
+      match ast.prune(.expr(var promise, nil, false)) {
+        .adtTy(args: args) => { ret = ast.prune(args[0]) }
+        _ => {}
+      }
+    }
     // If the operand does not say which it is, the function does.
     var which = standardOf(t)
     if which == '' && ast.isMeta(t) { which = standardOf(ret) }
@@ -4885,7 +4918,21 @@ extend Checker {
         )
       },
     )
-    let back = ast.expr(pos: pos, node: .returnExpr(value: .some(failure)))
+    var back = ast.expr(pos: pos, node: .returnExpr(value: .some(failure)))
+    if to != '' {
+      let resolve = ast.expr(
+        pos: pos,
+        node: .fieldExpr(e: variable(pos, to), name: 'resolve', namePos: pos),
+      )
+      let told = ast.expr(
+        pos: pos,
+        node: .callExpr(callee: resolve, args: [failure]),
+      )
+      back = ast.expr(pos: pos, node: .blockExpr(
+        stmts: [ast.stmt(pos: pos, node: .exprStmt(e: told, semi: true))],
+        tail: .some(ast.expr(pos: pos, node: .returnExpr(value: nil))),
+      ))
+    }
     e.node = .matchExpr(scrut: operand, arms: [
       ast.Arm { pat: good, body: kept },
       ast.Arm { pat: bad, body: back },
@@ -5329,6 +5376,9 @@ extend Checker {
             ast.fail(e.pos, 'a `BigInt` is made of a number: `BigInt(x)`')
           }
         }
+      }
+      if named == 'core.JSPromise' {
+        ast.fail(e.pos, 'a `JSPromise` is the engine\'s to make')
       }
       if named == 'core.RegExp' {
         // `RegExp(source, switches)` is `source` compiled, or why it

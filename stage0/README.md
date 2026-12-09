@@ -18,11 +18,13 @@ deno task test                            # golden tests in tests/
 | `lexer.ts`   | source text to tokens                                  |
 | `float.ts`   | float literals to their exact bit patterns             |
 | `parser.ts`  | tokens to AST (`ast.ts`), recursive descent            |
+| `awaits.ts`  | `async` functions rewritten to have no `await`         |
 | `check.ts`   | name resolution, type inference, traits, exhaustiveness |
 | `emit.ts`    | checked AST to WAT: monomorphization, closure lifting  |
 | `runtime.ts` | hand-written WAT prelude: `print`, hex floats            |
 | `core.tsugi` | runtime in tsugi: standard traits, floats and text     |
 | `bigint.tsugi`, `bigint_js.tsugi` | more of `core`: `BigInt` by tsugi itself, or with `--js` by a JavaScript engine |
+| `promise.tsugi`, `promise_js.tsugi` | more of `core`: `Promise` likewise |
 | `compile.ts` | module loading, the pipeline                           |
 
 `tsugi0 run` runs what it compiled with the host in

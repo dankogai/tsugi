@@ -1,0 +1,1 @@
+async let f() { var xs = [1]; xs[await Promise::resolved(0)] = 2 }

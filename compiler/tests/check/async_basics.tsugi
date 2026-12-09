@@ -1,0 +1,37 @@
+// An `async` function gives a Promise at once and runs as far as its first
+// `await`; `await` is the value of a Promise, when it is there.
+async let twice(n:I64):I64 {
+  await sleep(0.01)
+  n * 2
+}
+
+async let sum(n:I64):I64 {
+  var total = 0
+  var i = 0
+  while i < n {
+    if i % 2 == 0 { total += await twice(i) } else { total += 1 }
+    i += 1
+  }
+  let bonus = if total > 5 { await twice(50) } else { 0 }
+  total + bonus
+}
+
+async let early(n:I64):I64 {
+  if n < 0 { return -1 }
+  for i in 0 ..< 10 {
+    if i == n { return await twice(i) }
+  }
+  99
+}
+
+async let main() {
+  say(await twice(21))
+  say(await sum(6))
+  say((await early(-5), await early(3), await early(20)))
+  let p = twice(1)
+  let q = twice(2)
+  say(await p + await q)
+  let f = async { x in await twice(x) + 1 }
+  say(await f(10))
+  say('done')
+}

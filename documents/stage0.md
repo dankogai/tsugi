@@ -34,6 +34,7 @@ source files
 | `lexer.ts`   | tokens; number and string literals                            |
 | `float.ts`   | float literals to exact bit patterns                          |
 | `parser.ts`  | recursive descent                                             |
+| `awaits.ts`  | an `async` function rewritten into functions without `await`  |
 | `check.ts`   | name resolution, type inference, exhaustiveness               |
 | `emit.ts`    | monomorphization and code generation                          |
 | `runtime.ts` | the part of the runtime written in WebAssembly text           |
@@ -41,6 +42,7 @@ source files
 | `regexp.ts`  | checks the pattern of a RegExp literal, as `core.tsugi` would |
 | `unicode.ts` | the Unicode tables of `core.tsugi`, from the UCD's files      |
 | `bigint.tsugi`, `bigint_js.tsugi` | more of `core`: what a `BigInt` is made of, by tsugi or by a JavaScript engine |
+| `promise.tsugi`, `promise_js.tsugi` | more of `core`: what a `Promise` is made of, likewise |
 | `compile.ts` | module loading and the pipeline                               |
 | `main.ts`    | the command line                                              |
 | `test.ts`    | the golden-test runner                                        |
@@ -179,6 +181,8 @@ arithmetic is tsugi's own, or for a program built with `--js`,
 and what works on its insides, under the same names; `core.tsugi` has
 what is made of those, the same for both. See
 [BigInt by a JavaScript engine](#bigint-by-a-javascript-engine).
+A [`Promise`](Promise.md) is the same: `promise.tsugi` or, with `--js`,
+`promise_js.tsugi`. See [async and await](#async-and-await).
 
 Top-level variables are kept in the order they are made: core's first, then
 each module's after those of the modules it imports. The checker turns each
@@ -680,6 +684,59 @@ tsugi, build a program whose [`BigInt`](BigInt.md) is the engine's.
   gives it, and `(ref null extern)` in the short form of one byte, as
   stage0's assembler does; and as that one does, it writes each local of
   that type alone, though the type is one byte as a number's is.
+
+### async and await
+
+[`async` and `await`](Promise.md) are gone before the checker runs. At the
+end of each `async` function and closure the parser hands its body to
+`awaits.ts`, which gives back one with no `await` in it:
+
+- `async let f(x:A):R { body }` becomes `let f(x:A):Promise<R>`, whose
+  body makes the Promise, `%a0`, runs the rewritten body as a closure and
+  gives `%a0`. `async let main()` keeps no Promise. The names made are
+  `%aN`, counted from 0 in each declared function, which no program can
+  write.
+- `await e` becomes `e.await({ %aN in rest })`, where `rest` is all that
+  followed it in the function. `return v` becomes `%a0.asyncReturn(v)`
+  and a bare `return`, and so does the end of the body. A `try` is told
+  which Promise it is under, and the checker makes its failure
+  `%a0.resolve(failure)`.
+- Where the ways part and one of them awaits, in an `if`, a `match`,
+  `&&`, `||` or `??`, what follows them all is written once: each way
+  sets an `AsyncJoin` of core, and the rest is the function it calls. A
+  loop that awaits is `asyncLoop` of core, given a function to call for
+  the next time round; `break` and `continue` in it are a `return` after
+  setting the loop's `AsyncJoin` or calling that function.
+- What is written before an `await` in one expression is worked out
+  before it: each such operand gets a `let` of its own, unless nothing
+  that runs meanwhile can change it, which is so of a literal, a closure
+  and a name the function cannot assign to.
+
+Nothing after the parser knows of any of it, and the emitter has one line
+for it: `_start` ends with a call of core's `asyncRun` if the program can
+put a function off at all, which runs what was put off and the timers
+until none are left. `sleep` there is the intrinsics `clockNow` and
+`clockSleep`, WASI's `clock_time_get` and `poll_oneoff`.
+
+With `--js`, `promise_js.tsugi` is added in place of `promise.tsugi`, and
+the engine runs what waits:
+
+- A `Promise<T>` holds its value and a `JSPromise`, which to the emitter
+  is `extern` as the engine's `BigInt` is: the host's record of an
+  engine's Promise and what resolves it. The value itself never leaves
+  the module.
+- A function that waits is kept in a `Map` of core under a number, and
+  the number is what the host is given: `jsThen(p, id)`, `jsLater(id)`,
+  `jsAfter(seconds, id)`. When its time has come the host calls
+  `asyncCall(id)`, which the module exports if the program can wait at
+  all, and that runs the function and forgets it.
+- `fetch` is `jsFetch`, which takes the URL through the scratch memory as
+  digits go, and gives a `JSPromise` that `jsFetchStatus` and
+  `jsFetchText` are asked about when it has settled.
+- The imports are of the module name `promise`, in `RUNTIME_JS_IMPORTS`
+  with those of `bigint`; the host's side is `jsPromise` in
+  `host/tsugi.js`, which also counts the calls still to come, so that
+  `runAsync` knows when the program is done.
 
 `host/deno.js` and `host/node.js` run by themselves run a module,
 `deno.js FILE.wasm [ARG...]`, with the files and streams of the shell, or

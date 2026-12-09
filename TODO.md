@@ -57,6 +57,25 @@ golden tests there. What is left before stage0 can go:
 - Private declarations, nested module paths, and importing a name for bare
   use.
 
+## Promise
+
+- `await` among the statements at the top of a file, which now goes in a
+  function: `async let main()`.
+- More of [`fetch`](documents/Promise.md): a method other than `GET`,
+  headers and a body to send, the headers of the answer, and a body that
+  comes in parts.
+- `fetch`, and more that waits, without a JavaScript engine: under
+  wasmtime only `sleep` does, by WASI's `poll_oneoff`. Reading standard
+  input and files without holding everything else up.
+- A Promise that can be given up, and a time limit that does more than
+  race a `sleep`.
+- A `World` that runs by itself what the source it evaluates has put off:
+  now that source calls `STD::asyncRun()`.
+- In a function of a type, a choice written `.name(x)` before an `await`
+  in the same expression is taken for a function of the type, and wants
+  its union's name.
+- A `var` parameter of an `async` function, as far as its first `await`.
+
 ## eval
 
 - Speed: evaluated code runs several hundred times slower than compiled,
@@ -86,6 +105,8 @@ golden tests there. What is left before stage0 can go:
 
 - [`host/node.js`](host/README.md) run by Node itself: it has been run by
   Bun, and by Deno as far as that is Node.
+- `bin/tsugi-js` with a way to say which servers a program may reach
+  under Deno, which now asks at each.
 - A page that runs a program in a worker, so that one that runs long
   does not hold the page, and shows what it prints as it prints it; and
   standard input that waits for the reader.

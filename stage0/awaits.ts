@@ -1,0 +1,843 @@
+// An `async` function, rewritten as one that is not: the parser calls this
+// with the body of each, so nothing after it knows of `async` or `await`.
+//
+//   async let twice(n:I64):I64 { await sleep(0.1); n * 2 }
+//
+// becomes a function that makes a Promise, runs its body as far as the
+// first `await`, and returns the Promise. What follows an `await` is a
+// closure handed to the Promise awaited, `p.await(f)`, which runs it with
+// the value when there is one; the end of the body resolves the function's
+// own Promise. So the body is cut at each `await`, and what is cut off is
+// nested in what goes before it:
+//
+//   let twice(n:I64):Promise<I64> {
+//     let %a0:Promise<I64> = STD::asyncPromise()
+//     let %a1 = {
+//       sleep(0.1).await({ %a2 in
+//         %a0.resolve(n * 2)
+//       })
+//     }
+//     %a1()
+//     %a0
+//   }
+//
+// Where the ways through an `if` or a `match` come together again, and
+// one of them has an `await`, what follows waits at a join of core's,
+// `STD::asyncJoin()`: each way ends by setting it, and what follows is
+// the function it runs. A loop with an `await` in it is `STD::asyncLoop`,
+// whose function is one turn of the loop, and `break`, `continue` and
+// `return` leave the closure they are in, having said where to go on.
+// Core's part of this is in promise.tsugi.
+
+import {
+  type Arm,
+  type Expr,
+  fail,
+  type Pattern,
+  type Pos,
+  type Stmt,
+  type TypeExpr,
+} from "./ast.ts";
+
+// What is done with the value of an expression once it is there: `gen`
+// writes the statements, given the value, or nothing for a value that is
+// `()`. A `light` one is a call or two and may be written at the end of
+// each way through a branch; any other is written once. One that drops
+// the value takes values of any type.
+type Then = {
+  gen: (v: Expr | undefined) => Stmt[];
+  light: boolean;
+  drop: boolean;
+  // The type the value is declared to have, if it is.
+  ann?: TypeExpr;
+};
+
+// A loop the function is in: its label, and if it has an `await` in it,
+// the variable that holds the function for its next turn and the join
+// that what follows it waits at.
+type Loop = { label?: string; next?: string; gate?: string };
+
+// The body of an `async` function, as the body of one that returns a
+// Promise. `ret` is the type the function is declared to give, which an
+// `async` closure need not say, and `params` the names of what it takes,
+// `self` among them if it has one. `count` numbers the names made here,
+// which begin with `%a`. With `quiet` the Promise is not returned: that is
+// `main`, which returns nothing.
+export function rewriteAsync(
+  whole: Expr,
+  ret: TypeExpr | undefined,
+  params: string[],
+  count: { n: number },
+  quiet: boolean,
+): Expr {
+  if (whole.k !== "block") throw new Error("the body of a function");
+  const fresh = () => "%a" + count.n++;
+  const promise = fresh();
+  const loops: Loop[] = [];
+  // The names this function has given a value for good, with `let` or as
+  // a parameter, and those it has declared `var`. Only the first are sure
+  // to be the same after an `await` as before it: any other name may be a
+  // `var` of the file's, or of the function this one is written in.
+  const lets = new Set<string>(params);
+  const vars = new Set<string>();
+  const inMethod = params.includes("self");
+  function binds(p: Pattern) {
+    if (p.k === "bind") (p.mut ? vars : lets).add(p.name);
+    else if (p.k === "tuple" || p.k === "ctor") p.args.forEach(binds);
+  }
+  // The names that `e` itself gives to what is inside it.
+  function declares(e: Expr) {
+    if (e.k === "match") { for (const a of e.arms) binds(a.pat); }
+    else if (e.k === "for") (e.mut ? vars : lets).add(e.name);
+    else if (e.k === "block") {
+      for (const s of e.stmts) {
+        if (s.k === "let") (s.mut ? vars : lets).add(s.name);
+      }
+    }
+  }
+
+  const name = (n: string, pos: Pos): Expr => ({ k: "var", pos, name: n });
+  const unit = (pos: Pos): Expr => ({ k: "block", pos, stmts: [] });
+  const stmt = (e: Expr): Stmt => ({ k: "expr", pos: e.pos, e, semi: true });
+  const bind = (n: string, init: Expr, ann?: TypeExpr): Stmt => ({
+    k: "let",
+    pos: init.pos,
+    name: n,
+    ann,
+    init,
+    mut: false,
+  });
+  const call = (callee: Expr, args: Expr[]): Expr => ({
+    k: "call",
+    pos: callee.pos,
+    callee,
+    args,
+  });
+  const method = (on: Expr, m: string, args: Expr[]): Expr =>
+    call({ k: "field", pos: on.pos, e: on, name: m, namePos: on.pos }, args);
+  const std = (m: string, pos: Pos): Expr => method(name("STD", pos), m, []);
+  const lambda = (params: string[], stmts: Stmt[], pos: Pos): Expr => ({
+    k: "lambda",
+    pos,
+    params: params.map((n) => ({ name: n, pos })),
+    body: { k: "block", pos, stmts },
+  });
+  const blockOf = (pos: Pos, stmts: Stmt[]): Expr => ({
+    k: "block",
+    pos,
+    stmts,
+  });
+  const standard = (n: string, args: TypeExpr[], pos: Pos): TypeExpr => ({
+    k: "name",
+    pos,
+    name: n,
+    args,
+    std: true,
+  });
+  const set = (join: string, v: Expr | undefined, pos: Pos): Expr =>
+    method(name(join, pos), "set", [v ?? unit(pos)]);
+  const resolve = (v: Expr | undefined, pos: Pos): Expr =>
+    method(name(promise, pos), "asyncReturn", [v ?? unit(pos)]);
+  // Statements, then leaving the closure they are in.
+  const leave = (pos: Pos, stmts: Stmt[]): Expr => ({
+    k: "block",
+    pos,
+    stmts,
+    tail: { k: "return", pos },
+  });
+  const heavy = (gen: Then["gen"]): Then => ({
+    gen,
+    light: false,
+    drop: false,
+  });
+  // A value made here, which costs nothing to name again.
+  const made = (v: Expr) =>
+    (v.k === "var" && v.name.startsWith("%a")) ||
+    (v.k === "block" && v.stmts.length === 0 && v.tail === undefined);
+  const discard = (v: Expr | undefined): Stmt[] =>
+    v === undefined || made(v) ? [] : [stmt(v)];
+
+  // The expressions right inside `e`, but for the closures.
+  function kids(e: Expr): Expr[] {
+    switch (e.k) {
+      case "optional":
+      case "caret":
+      case "inout":
+      case "unary":
+      case "try":
+      case "field":
+        return [e.e];
+      case "call":
+        return [e.callee, ...e.args];
+      case "ctor":
+        return e.args;
+      case "record":
+        return e.fields.map((f) => f.value);
+      case "array":
+        return e.elems;
+      case "map":
+        return e.entries.flatMap((m) => [m.key, m.value]);
+      case "index":
+        return [e.e, e.i];
+      case "binary":
+        return [e.l, e.r];
+      case "if":
+        return e.else === undefined
+          ? [e.cond, e.then]
+          : [e.cond, e.then, e.else];
+      case "match":
+        return [e.scrut, ...e.arms.map((a) => a.body)];
+      case "block":
+        return [
+          ...e.stmts.map((s) => s.k === "let" ? s.init : s.e),
+          ...(e.tail === undefined ? [] : [e.tail]),
+        ];
+      case "while":
+        return [e.cond, e.body];
+      case "for":
+        return e.to === undefined ? [e.iter, e.body] : [e.iter, e.to, e.body];
+      case "assign":
+        return [e.target, e.value];
+      case "return":
+        return e.value === undefined ? [] : [e.value];
+      default:
+        return [];
+    }
+  }
+
+  // `e` with `f` of each of those in its place.
+  function mapped(e: Expr, f: (x: Expr) => Expr): Expr {
+    switch (e.k) {
+      case "optional":
+      case "caret":
+      case "inout":
+      case "unary":
+      case "try":
+      case "field":
+        return { ...e, e: f(e.e) };
+      case "call":
+        return { ...e, callee: f(e.callee), args: e.args.map(f) };
+      case "ctor":
+        return { ...e, args: e.args.map(f) };
+      case "record":
+        return {
+          ...e,
+          fields: e.fields.map((x) => ({ ...x, value: f(x.value) })),
+        };
+      case "array":
+        return { ...e, elems: e.elems.map(f) };
+      case "map":
+        return {
+          ...e,
+          entries: e.entries.map((m) => ({ key: f(m.key), value: f(m.value) })),
+        };
+      case "index":
+        return { ...e, e: f(e.e), i: f(e.i) };
+      case "binary":
+        return { ...e, l: f(e.l), r: f(e.r) };
+      case "if":
+        return {
+          ...e,
+          cond: f(e.cond),
+          then: f(e.then),
+          else: e.else === undefined ? undefined : f(e.else),
+        };
+      case "match":
+        return {
+          ...e,
+          scrut: f(e.scrut),
+          arms: e.arms.map((a): Arm => ({ pat: a.pat, body: f(a.body) })),
+        };
+      case "block":
+        return {
+          ...e,
+          stmts: e.stmts.map((s): Stmt =>
+            s.k === "let" ? { ...s, init: f(s.init) } : { ...s, e: f(s.e) }
+          ),
+          tail: e.tail === undefined ? undefined : f(e.tail),
+        };
+      case "while":
+        return { ...e, cond: f(e.cond), body: f(e.body) };
+      case "for":
+        return {
+          ...e,
+          iter: f(e.iter),
+          to: e.to === undefined ? undefined : f(e.to),
+          body: f(e.body),
+        };
+      case "assign":
+        return { ...e, target: f(e.target), value: f(e.value) };
+      case "return":
+        return { ...e, value: e.value === undefined ? undefined : f(e.value) };
+      default:
+        return e;
+    }
+  }
+
+  // Whether there is an `await` in `e`. One in a closure is not in `e`:
+  // an `async` closure has been rewritten already, and any other has none.
+  function waits(e: Expr): boolean {
+    return (e.k === "unary" && e.op === "await") || kids(e).some(waits);
+  }
+
+  // The loop that a `break` or a `continue` with that label means.
+  function target(label: string | undefined): Loop | undefined {
+    for (let i = loops.length - 1; i >= 0; i--) {
+      if (label === undefined || loops[i].label === label) return loops[i];
+    }
+    return undefined;
+  }
+
+  // `e`, which has no `await` in it, as it stands in the rewritten
+  // function: its `return` resolves the Promise and leaves the closure it
+  // is in, its `try` passes a failure to the Promise, and a `break` or
+  // `continue` of a loop that has been rewritten goes where that goes.
+  function plain(e: Expr): Expr {
+    declares(e);
+    switch (e.k) {
+      case "lambda":
+        return e;
+      case "return":
+        return leave(e.pos, [
+          stmt(resolve(
+            e.value === undefined ? undefined : plain(e.value),
+            e.pos,
+          )),
+        ]);
+      case "try":
+        return { ...e, e: plain(e.e), to: promise };
+      case "break":
+      case "continue": {
+        const loop = target(e.label);
+        if (loop?.next === undefined) return e;
+        return leave(e.pos, [
+          stmt(
+            e.k === "break"
+              ? set(loop.gate!, undefined, e.pos)
+              : call(name(loop.next, e.pos), []),
+          ),
+        ]);
+      }
+      case "while":
+      case "for": {
+        loops.push({ label: e.label });
+        const out = mapped(e, plain);
+        loops.pop();
+        return out;
+      }
+      default:
+        return mapped(e, plain);
+    }
+  }
+
+  // Whether `e` is a variable, or a field or an element of one: what a
+  // function is called on, or is assigned to, and so is left where it is.
+  function place(e: Expr): boolean {
+    switch (e.k) {
+      case "var":
+        return true;
+      case "field":
+      case "caret":
+        return place(e.e);
+      case "index":
+        return place(e.e) && pure(e.i);
+      default:
+        return false;
+    }
+  }
+
+  // Whether `e` is the same whenever it is worked out, and working it out
+  // does nothing else, so that it may be left until after an `await` that
+  // is written after it.
+  function pure(e: Expr): boolean {
+    switch (e.k) {
+      case "int":
+      case "bool":
+      case "float":
+      case "str":
+      case "type":
+      case "typename":
+      case "lambda":
+      case "callee":
+        return true;
+      case "var":
+        return e.name.startsWith("%a") || e.name.startsWith("$") ||
+          (lets.has(e.name) && !vars.has(e.name));
+      case "call":
+        // `.name(x)` is a choice of a union, which is known for one only
+        // where it stands; but in a function of a type it may be a call
+        // of one of the type's own.
+        return !inMethod && e.callee.k === "field" && e.callee.dot === true &&
+          e.args.every(pure);
+      case "field":
+      case "optional":
+      case "unary":
+      case "index":
+      case "binary":
+      case "array":
+      case "map":
+      case "ctor":
+      case "record":
+        return kids(e).every(pure);
+      default:
+        return false;
+    }
+  }
+
+  // The statements that work out `e` and go on with `then`, whether or
+  // not `e` has an `await`.
+  function sub(e: Expr, then: Then): Stmt[] {
+    return waits(e) ? later(e, then) : then.gen(plain(e));
+  }
+
+  // The same for several expressions, worked out in the order they are
+  // written, and `done` with their values. One that comes before an
+  // `await` is given a name, unless it is the same afterwards; `keep`
+  // marks those that are left where they are if they are places.
+  function seq(
+    es: Expr[],
+    keep: boolean[],
+    done: (vs: Expr[]) => Stmt[],
+  ): Stmt[] {
+    let last = -1;
+    es.forEach((e, i) => {
+      if (waits(e)) last = i;
+    });
+    const vs: Expr[] = [];
+    const named = (v: Expr, i: number): Stmt[] => {
+      const h = fresh();
+      vs.push(name(h, v.pos));
+      return [bind(h, v), ...step(i + 1)];
+    };
+    const step = (i: number): Stmt[] => {
+      if (i === es.length) return done(vs);
+      const e = es[i];
+      if (i > last) {
+        vs.push(plain(e));
+        return step(i + 1);
+      }
+      if (waits(e)) {
+        return later(
+          e,
+          heavy((v) => {
+            const got = v ?? unit(e.pos);
+            if (i < last && !made(got)) return named(got, i);
+            vs.push(got);
+            return step(i + 1);
+          }),
+        );
+      }
+      if (pure(e) || (keep[i] && place(e))) {
+        vs.push(plain(e));
+        return step(i + 1);
+      }
+      return named(plain(e), i);
+    };
+    return step(0);
+  }
+
+  // What follows a branch: at the end of each way through it if `then` is
+  // light, and otherwise once, at a join that each way sets.
+  function branch(
+    pos: Pos,
+    then: Then,
+    build: (inner: Then) => Stmt[],
+  ): Stmt[] {
+    if (then.light) return build(then);
+    const join = fresh();
+    const inner: Then = {
+      gen: (v) =>
+        then.drop
+          ? [...discard(v), stmt(set(join, undefined, pos))]
+          : [stmt(set(join, v, pos))],
+      light: true,
+      drop: then.drop,
+    };
+    const of = then.drop
+      ? { k: "name", pos, name: "Unit", args: [] } as TypeExpr
+      : then.ann;
+    const x = fresh();
+    return [
+      bind(
+        join,
+        std("asyncJoin", pos),
+        of === undefined ? undefined : standard("AsyncJoin", [of], pos),
+      ),
+      ...build(inner),
+      stmt(method(name(join, pos), "on", [
+        lambda([x], then.gen(then.drop ? undefined : name(x, pos)), pos),
+      ])),
+    ];
+  }
+
+  // One way through a branch, as a block that ends by going on with
+  // `then`.
+  function arm(e: Expr, then: Then): Expr {
+    if (e.k === "block") return blockOf(e.pos, body(e.stmts, e.tail, then));
+    return blockOf(e.pos, sub(e, then));
+  }
+
+  // A loop with an `await` in it. `turn` writes one turn, given what ends
+  // the loop.
+  function loop(
+    pos: Pos,
+    label: string | undefined,
+    then: Then,
+    turn: (again: Then, over: () => Stmt[]) => Stmt[],
+  ): Stmt[] {
+    const gate = fresh();
+    const next = fresh();
+    loops.push({ label, next, gate });
+    const again: Then = {
+      gen: (v) => [...discard(v), stmt(call(name(next, pos), []))],
+      light: true,
+      drop: true,
+    };
+    const step = turn(again, () => [stmt(set(gate, undefined, pos))]);
+    loops.pop();
+    const u = fresh();
+    return [
+      bind(
+        gate,
+        std("asyncJoin", pos),
+        standard(
+          "AsyncJoin",
+          [{ k: "name", pos, name: "Unit", args: [] }],
+          pos,
+        ),
+      ),
+      stmt(
+        call(
+          {
+            k: "field",
+            pos,
+            e: name("STD", pos),
+            name: "asyncLoop",
+            namePos: pos,
+          },
+          [lambda([next], step, pos)],
+        ),
+      ),
+      stmt(method(name(gate, pos), "on", [
+        lambda([u], then.gen(undefined), pos),
+      ])),
+    ];
+  }
+
+  // The statements that work out `e`, which has an `await` in it, and go
+  // on with `then`.
+  function later(e: Expr, then: Then): Stmt[] {
+    declares(e);
+    const pos = e.pos;
+    const one = (build: (v: Expr) => Expr, keep = false) =>
+      seq(kids(e), [keep], (vs) => then.gen(build(vs[0])));
+    switch (e.k) {
+      case "unary":
+        if (e.op !== "await") return one((v) => ({ ...e, e: v }));
+        return sub(
+          e.e,
+          heavy((v) => {
+            const got = fresh();
+            return [
+              stmt(method(v ?? unit(pos), "await", [
+                lambda([got], then.gen(name(got, pos)), pos),
+              ])),
+            ];
+          }),
+        );
+      case "optional":
+        return one((v) => ({ ...e, e: v }));
+      case "caret":
+      case "inout":
+      case "field":
+        return one((v) => ({ ...e, e: v }), true);
+      case "try":
+        return one((v) => ({ ...e, e: v, to: promise }));
+      case "call": {
+        const c = e.callee;
+        const marks = e.args.map((a) => a.k === "inout");
+        if (c.k === "field") {
+          return seq(
+            [c.e, ...e.args],
+            [true, ...marks],
+            (vs) =>
+              then.gen({ ...e, callee: { ...c, e: vs[0] }, args: vs.slice(1) }),
+          );
+        }
+        if (c.k === "var" || c.k === "static" || c.k === "callee") {
+          return seq(e.args, marks, (vs) => then.gen({ ...e, args: vs }));
+        }
+        return seq(
+          [c, ...e.args],
+          [false, ...marks],
+          (vs) => then.gen({ ...e, callee: vs[0], args: vs.slice(1) }),
+        );
+      }
+      case "ctor":
+        return seq(e.args, [], (vs) => then.gen({ ...e, args: vs }));
+      case "record":
+        return seq(
+          e.fields.map((f) => f.value),
+          [],
+          (vs) =>
+            then.gen({
+              ...e,
+              fields: e.fields.map((f, i) => ({ ...f, value: vs[i] })),
+            }),
+        );
+      case "array":
+        return seq(e.elems, [], (vs) => then.gen({ ...e, elems: vs }));
+      case "map":
+        return seq(
+          e.entries.flatMap((m) => [m.key, m.value]),
+          [],
+          (vs) =>
+            then.gen({
+              ...e,
+              entries: e.entries.map((_, i) => ({
+                key: vs[2 * i],
+                value: vs[2 * i + 1],
+              })),
+            }),
+        );
+      case "index":
+        return seq(
+          [e.e, e.i],
+          [true, false],
+          (vs) => then.gen({ ...e, e: vs[0], i: vs[1] }),
+        );
+      case "binary": {
+        // What is on the right of these is worked out only if it is
+        // needed, so they are the branches they stand for.
+        const tail = (x: Expr): Expr => ({
+          k: "block",
+          pos: x.pos,
+          stmts: [],
+          tail: x,
+        });
+        const bool = (value: boolean): Expr => ({ k: "bool", pos, value });
+        if (waits(e.r) && (e.op === "&&" || e.op === "||")) {
+          const and = e.op === "&&";
+          return later({
+            k: "if",
+            pos,
+            cond: e.l,
+            then: tail(and ? e.r : bool(true)),
+            else: tail(and ? bool(false) : e.r),
+          }, then);
+        }
+        if (waits(e.r) && e.op === "??") {
+          const got = fresh();
+          const some: Pattern = {
+            k: "ctor",
+            pos,
+            name: "some",
+            args: [{ k: "bind", pos, name: got }],
+            std: true,
+          };
+          return later({
+            k: "match",
+            pos,
+            scrut: e.l,
+            arms: [
+              { pat: some, body: tail(name(got, pos)) },
+              { pat: { k: "wild", pos }, body: tail(e.r) },
+            ],
+          }, then);
+        }
+        return seq(
+          [e.l, e.r],
+          [],
+          (vs) => then.gen({ ...e, l: vs[0], r: vs[1] }),
+        );
+      }
+      case "assign":
+        if (waits(e.target)) {
+          fail(
+            e.target.pos,
+            "`await` is not taken in what is assigned to: give what is " +
+              "awaited a name first, with `let`",
+          );
+        }
+        return sub(
+          e.value,
+          heavy((v) =>
+            then.gen({
+              ...e,
+              target: plain(e.target),
+              value: v ?? unit(e.value.pos),
+            })
+          ),
+        );
+      case "return":
+        return sub(
+          e.value!,
+          heavy((v) => [stmt(resolve(v, pos)), stmt({ k: "return", pos })]),
+        );
+      case "if": {
+        // Without an `else` there is no value to speak of.
+        const each: (inner: Then) => Then = (inner) =>
+          e.else !== undefined ? inner : {
+            gen: (v) => [...discard(v), ...inner.gen(undefined)],
+            light: true,
+            drop: true,
+          };
+        return sub(
+          e.cond,
+          heavy((c) =>
+            branch(pos, then, (inner) => [
+              stmt({
+                k: "if",
+                pos,
+                cond: c ?? unit(e.cond.pos),
+                then: arm(e.then, each(inner)),
+                else: e.else === undefined
+                  ? blockOf(pos, inner.gen(undefined))
+                  : arm(e.else, inner),
+              }),
+            ])
+          ),
+        );
+      }
+      case "match":
+        return sub(
+          e.scrut,
+          heavy((s) =>
+            branch(pos, then, (inner) => [
+              stmt({
+                ...e,
+                scrut: s ?? unit(e.scrut.pos),
+                arms: e.arms.map((a): Arm => ({
+                  pat: a.pat,
+                  body: arm(a.body, inner),
+                })),
+              }),
+            ])
+          ),
+        );
+      case "block":
+        return branch(
+          pos,
+          then,
+          (inner) => [stmt(blockOf(pos, body(e.stmts, e.tail, inner)))],
+        );
+      case "while":
+        return loop(pos, e.label, then, (again, over) =>
+          sub(
+            e.cond,
+            heavy((c) => [
+              stmt({
+                k: "if",
+                pos,
+                cond: c ?? unit(e.cond.pos),
+                then: arm(e.body, again),
+                else: blockOf(pos, over()),
+              }),
+            ]),
+          ));
+      case "for": {
+        // `for x in xs` is a `match` on what the sequence's iterator
+        // gives next, turn after turn.
+        const it = fresh();
+        const seen: Pattern = {
+          k: "ctor",
+          pos,
+          name: "some",
+          args: [{ k: "bind", pos: e.namePos, name: e.name, mut: e.mut }],
+          std: true,
+        };
+        return seq(
+          e.to === undefined ? [e.iter] : [e.iter, e.to],
+          [],
+          (vs) => [
+            bind(
+              it,
+              method(
+                e.to === undefined ? vs[0] : {
+                  k: "binary",
+                  pos,
+                  op: e.through ? "..." : "..<",
+                  l: vs[0],
+                  r: vs[1],
+                },
+                "iterator",
+                [],
+              ),
+            ),
+            ...loop(pos, e.label, then, (again, over) => [
+              stmt({
+                k: "match",
+                pos,
+                scrut: method(name(it, pos), "next", []),
+                arms: [
+                  { pat: seen, body: arm(e.body, again) },
+                  { pat: { k: "wild", pos }, body: blockOf(pos, over()) },
+                ],
+              }),
+            ]),
+          ],
+        );
+      }
+      default:
+        return fail(pos, "`await` is not taken here");
+    }
+  }
+
+  // The statements of a block, then its value, going on with `then`. What
+  // follows a statement with an `await` in it is nested in that statement.
+  function body(stmts: Stmt[], tail: Expr | undefined, then: Then): Stmt[] {
+    const out: Stmt[] = [];
+    for (const [i, s] of stmts.entries()) {
+      const e = s.k === "let" ? s.init : s.e;
+      if (!waits(e)) {
+        out.push(
+          s.k === "let" ? { ...s, init: plain(e) } : { ...s, e: plain(e) },
+        );
+        if (s.k === "let") (s.mut ? vars : lets).add(s.name);
+        continue;
+      }
+      const rest = () => body(stmts.slice(i + 1), tail, then);
+      if (s.k !== "let") {
+        return out.concat(later(e, {
+          gen: (v) => [...discard(v), ...rest()],
+          light: false,
+          drop: true,
+        }));
+      }
+      return out.concat(later(e, {
+        gen: (v) => {
+          (s.mut ? vars : lets).add(s.name);
+          return [{ ...s, init: v ?? unit(e.pos) }, ...rest()];
+        },
+        light: false,
+        drop: false,
+        ann: s.ann,
+      }));
+    }
+    if (tail === undefined) return out.concat(then.gen(undefined));
+    return out.concat(sub(tail, then));
+  }
+
+  const pos = whole.pos;
+  const end: Then = {
+    gen: (v) => [stmt(resolve(v, pos))],
+    light: true,
+    drop: false,
+  };
+  const run = fresh();
+  const stmts = body(whole.stmts, whole.tail, end);
+  return {
+    k: "block",
+    pos,
+    stmts: [
+      bind(
+        promise,
+        std("asyncPromise", pos),
+        ret === undefined ? undefined : standard("Promise", [ret], pos),
+      ),
+      bind(run, lambda([], stmts, pos)),
+      stmt(call(name(run, pos), [])),
+    ],
+    tail: quiet ? undefined : name(promise, pos),
+  };
+}

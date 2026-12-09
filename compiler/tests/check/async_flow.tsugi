@@ -1,0 +1,113 @@
+// `await` in the ways through a function: `try`, branches, loops with
+// `break` and `continue`, `&&`, `||` and `??`, and functions of a type.
+union Oops { .negative, .tooBig(I64) }
+
+async let twice(n:I64):I64 {
+  await sleep(0.001)
+  n * 2
+}
+
+async let careful(n:I64):Result<I64, Oops> {
+  if n < 0 { return .err(.negative) }
+  if n > 100 { return .err(.tooBig(n)) }
+  .ok(await twice(n))
+}
+
+async let both(a:I64, b:I64):Result<I64, Oops> {
+  let x = try await careful(a)
+  let y = try await careful(b)
+  .ok(x + y)
+}
+
+let parse(n:I64):Result<I64, Oops> {
+  if n < 0 { .err(.negative) } else { .ok(n) }
+}
+
+async let mixed(n:I64):Result<I64, Oops> {
+  let a = try parse(n)
+  let b = await twice(a)
+  let c = try parse(b - 10)
+  .ok(c)
+}
+
+let show(r:Result<I64, Oops>) {
+  match r {
+    .ok(v) => say(('ok', v)),
+    .err(e) => match e {
+      .negative => say('negative'),
+      .tooBig(n) => say(('too big', n)),
+    },
+  }
+}
+
+struct Counter { .n:I64 }
+extend Counter {
+  async let .later(by:I64):I64 {
+    await sleep(0.001)
+    .n + by
+  }
+  async let ::make(n:I64):Counter {
+    await sleep(0.001)
+    Counter(n)
+  }
+}
+
+async let loops():I64 {
+  var total = 0
+  outer: for i in 0 ..< 5 {
+    for j in 0 ..< 5 {
+      if j == 3 { continue outer }
+      if i == 3 { break outer }
+      total += await twice(i * j)
+    }
+  }
+  var k = 0
+  while true {
+    k += 1
+    if k % 2 == 0 { continue }
+    if k > 7 { break }
+    total += await twice(k)
+  }
+  total
+}
+
+async let logic(n:I64):Bool {
+  let a = n > 0 && await twice(n) > 10
+  let b = n < 0 || await twice(n) == 4
+  let c:I64? = if n == 2 { nil } else { .some(n) }
+  let d = c ?? await twice(100)
+  say((a, b, d))
+  a || b
+}
+
+async let matching(n:I64):I64 {
+  let r = match n {
+    0 => 0,
+    1 => await twice(10),
+    _ => {
+      let x = await twice(n)
+      x + await twice(x)
+    },
+  }
+  r + 1
+}
+
+async let main() {
+  show(await both(1, 2))
+  show(await both(-1, 2))
+  show(await both(1, 200))
+  show(await mixed(8))
+  show(await mixed(2))
+  show(await mixed(-2))
+  let c = await Counter::make(5)
+  say(await c.later(by: 3))
+  say(await loops())
+  say(await logic(6))
+  say(await logic(2))
+  say(await logic(-1))
+  say((await matching(0), await matching(1), await matching(3)))
+  let ps = [twice(1), twice(2), twice(3)]
+  say(await Promise::all(ps))
+  say(await Promise::race([sleep(0.05).then { 'slow' }, sleep(0.01).then { 'fast' }]))
+  say(await twice(await twice(await twice(1))))
+}

@@ -689,9 +689,12 @@ extend Emitter {
   }
 
   // Whether `t` is the BigInt of a JavaScript engine, a value of the
-  // host's: where the struct has no fields, as in bigint_js.tsugi.
+  // host's: where the struct has no fields, as in bigint_js.tsugi. So is
+  // a JSPromise, the engine's Promise, of promise_js.tsugi.
   let .isHost(t:ast.Type):Bool {
-    if ast.kind(t) != 'adt' || adtName(t) != 'core.BigInt' { return false }
+    if ast.kind(t) != 'adt' { return false }
+    if adtName(t) == 'core.JSPromise' { return true }
+    if adtName(t) != 'core.BigInt' { return false }
     ast.sure(.info.adts[adtName(t)]).fields.count == 0
   }
 
@@ -2228,6 +2231,30 @@ let emit(program:ast.Program, info:check.Info):Bytes {
     fns.push(code.function())
     done += 1
   }
+  // A program that can put a function off until later ends by running
+  // what it has put off: core's `asyncRun`. One built for a JavaScript
+  // engine leaves that to the engine, which calls what waits by its
+  // number: core's `asyncCall`, which the module gives out.
+  var last = ''
+  var called = ''
+  let first = ast.Pos { line: 1, col: 1, file: '' }
+  if info.fns.has('core.asyncRun') && em.fnSeen.has('$core.asyncLater') {
+    last = ' (call ' ++ em.fnRef('core.asyncRun', none, first) ++ ')'
+    while done < em.work.count {
+      var code = Code { em: em^, w: em.work[done] }
+      fns.push(code.function())
+      done += 1
+    }
+  }
+  if info.fns.has('core.asyncCall') && em.fnSeen.has('$core.asyncWait') {
+    called = '\n  (func (export "asyncCall") (param $id i64) (call ' ++
+      em.fnRef('core.asyncCall', none, first) ++ ' (local.get $id)))'
+    while done < em.work.count {
+      var code = Code { em: em^, w: em.work[done] }
+      fns.push(code.function())
+      done += 1
+    }
+  }
 
   // The types that others extend, a union and a function type, go first.
   // watr 5.13.8 writes the number of a supertype as a single byte, so it
@@ -2306,6 +2333,7 @@ let emit(program:ast.Program, info:check.Info):Bytes {
   let more = if em.js { runtime.jsFuncs } else { '' }
   '(module' ++ runtime.types ++ rec ++ imports ++ runtime.funcs ++ more ++
     '\n' ++
-    parts.joined(separator: '\n') ++ '\n  (func (export "_start")' ++ start ++
-    if runsMain { ' (call $main)))' } else { '))' }
+    parts.joined(separator: '\n') ++ called ++
+    '\n  (func (export "_start")' ++ start ++
+    (if runsMain { ' (call $main)' } else { '' }) ++ last ++ '))'
 }

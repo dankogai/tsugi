@@ -1,0 +1,18 @@
+// A file of statements runs what it has put off when they have ended.
+async let double(n:I64):I64 {
+  await sleep(0.001)
+  n * 2
+}
+var seen:[I64] = []
+let p = double(4)
+p.then { seen.push($0) }
+double(5).await { v in
+  seen.push(v)
+  say(seen)
+}
+let last = async {
+  let all = await Promise::all([double(1), double(2)])
+  say(all)
+}
+last()
+say(p.isResolved)

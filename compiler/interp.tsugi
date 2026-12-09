@@ -1739,6 +1739,11 @@ extend Machine {
     if d == '%argCount' { return .int(argCount()) }
     if d == '%arg' { return .bytes(arg(intOf(a))) }
     if d == '%randomBits' { return .int(randomBits()) }
+    if d == '%clockNow' { return .int(clockNow()) }
+    if d == '%clockSleep' {
+      clockSleep(intOf(a))
+      return .unit
+    }
     let size = d.slice(d.count - 2, d.count)
     let op = d.slice(1, d.count - 2)
     if size == '64' { return .float(math64(op, given)) }

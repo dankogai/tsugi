@@ -163,3 +163,6 @@ scratch.wasm
 
 # What Claude Code keeps for itself
 .claude/
+
+# The VS Code extension as a package
+*.vsix

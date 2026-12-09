@@ -1,0 +1,1 @@
+err_bigint_shift.tsugi:1:24: error: argument 1 of `shiftLeft` must be Int64, found BigInt

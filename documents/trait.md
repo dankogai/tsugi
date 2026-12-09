@@ -538,9 +538,9 @@ Six more traits say what kind of number a type is.
 
 | Trait             | Types                               | Asks for                      |
 | ----------------- | ----------------------------------- | ----------------------------- |
-| `Numeric`         | every integer and float type        | `x.abs()`, and `a.plus(b)`, `a.minus(b)`, `a.times(b)`, `a.div(b)` and `a.unaryPlus()`, which are `+`, `-`, `*`, `/` and `+a` |
+| `Numeric`         | every integer and float type, and `BigInt` | `x.abs()`, and `a.plus(b)`, `a.minus(b)`, `a.times(b)`, `a.div(b)` and `a.unaryPlus()`, which are `+`, `-`, `*`, `/` and `+a` |
 | `Integer`         | `I8` to `I64`, `U8` to `U64`        | `T::max`, `T::min`, `x.advanced(by: n)`, `x.distance(to: y)`, `x.i64`, `T::fromI64(n)`, `x.hex`, `a.rem(b)`, `T::pow(base, exponent, modulus)`, and `a.plusNocheck(b)`, `minusNocheck`, `timesNocheck` and `divNocheck`, which are `&+`, `&-`, `&*` and `&/`; and `Numeric`, `Equatable`, `Comparable` and `Printable` |
-| `SignedInteger`   | `I8`, `I16`, `I32`, `I64`           | `a.unaryMinus()`, which is `-a` |
+| `SignedInteger`   | `I8`, `I16`, `I32`, `I64`, `BigInt` | `a.unaryMinus()`, which is `-a` |
 | `UnsignedInteger` | `U8`, `U16`, `U32`, `U64`           | nothing                       |
 | `ElementaryFunctions` | `F64`, `F32`, `Complex<F>`      | `T::exp(x)`, `T::log(x)`, `T::pow(x, y)`, `x.sqrt()`, and the trigonometric and hyperbolic functions and their inverses: `T::sin(x)` to `T::atanh(x)` |
 | `FloatingPoint`   | `F64`, `F32`                        | `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`, `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude`, `T::ulpOfOne`, the rest of the functions of JavaScript's `Math`, `T::atan2(y, x)` and the others of [FloatingPoint.md](FloatingPoint.md#the-functions-of-math), `x.f64`, `T::fromF64(x)`, `x.hex`, `a.unaryMinus()`; and `Numeric`, `ElementaryFunctions` and `Printable` |

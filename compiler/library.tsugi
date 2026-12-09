@@ -980,6 +980,7 @@ enum TokKind {
   .tmplMid,
   .tmplTail,
   .regexpLit,
+  .bigLit,
 }
 
 // Where an operator stands, by the spaces around it: between two values,
@@ -1145,6 +1146,13 @@ let hexOf(n:I64):Bytes {
     if rest == 0 { return out }
   }
   out
+}
+
+// Decimal digits without the zeros before them.
+let unpadded(digits:Bytes):Bytes {
+  var k = 0
+  while k + 1 < digits.count && I64(digits[k]) == 48 { k += 1 }
+  digits.slice(k, digits.count)
 }
 
 // Hex digits as the same number in decimal, however long it is.
@@ -1433,6 +1441,15 @@ extend Lexer {
       }
     } else if hex && float {
       ast.fail(pos, \'a hex float needs an exponent, as in `0x1.8p0`\')
+    }
+    if !float && .at(j) == 110 && !isIdent(.at(j + 1)) {
+      // `42n` is a BigInt, of as many digits as are written. It is
+      // handed on in decimal, as a hex integer is.
+      let digits = unscored(.src.slice(start, j))
+      let decimal = if hex { hexToDecimal(digits) } else { unpadded(digits) }
+      .push(.bigLit, decimal, pos)
+      .advance(j + 1 - i)
+      return
     }
     if isIdent(.at(j)) {
       ast.fail(pos, \'identifier cannot start with a digit\')
@@ -4321,8 +4338,9 @@ prefix) {
     let glued = next.kind == .op && next.text == \'=\' &&
       next.pos.line == here.line && next.pos.col == here.col + 1
     let k = next.kind
-    let operand = k == .intLit || k == .floatLit || k == .lower ||
-      k == .upper || k == .strLit || k == .textLit || k == .tmplHead
+    let operand = k == .intLit || k == .bigLit || k == .floatLit ||
+      k == .lower || k == .upper || k == .strLit || k == .textLit ||
+      k == .tmplHead
     if (glued || operand) && next.pos.line == here.line {
       ast.fail(
         here,
@@ -4475,6 +4493,24 @@ prefix) {
     if t.kind == .intLit {
       .i += 1
       return expression(pos, .intExpr(text: t.text))
+    }
+    if t.kind == .bigLit {
+      // `42n` is `BigInt::fromI64(42)`, and one of more digits than an
+      // Int64 is sure to hold is `BigInt::literal` of them.
+      .i += 1
+      let small = t.text.count <= 18
+      let callee = expression(pos, .staticExpr(
+        tyName: \'BigInt\',
+        mod: nil,
+        name: if small { \'fromI64\' } else { \'literal\' },
+        namePos: pos,
+        head: \'core.BigInt\',
+      ))
+      let digits = expression(
+        pos,
+        if small { .intExpr(text: t.text) } else { .strExpr(value: t.text) },
+      )
+      return expression(pos, .callExpr(callee: callee, args: [digits]))
     }
     if t.kind == .floatLit {
       .i += 1
@@ -5437,6 +5473,21 @@ let oneSided = [
   \'..<x\': \'rangeEndingUpTo\',
 ]
 let setOps = [\'|\': \'union\', \'&\': \'intersection\', \'~\': \'difference\']
+// On a BigInt they are of its bits, and the shifts are by an Int64.
+let bigOps = [
+  \'&\': \'bitAnd\',
+  \'|\': \'bitOr\',
+  \'~\': \'bitXor\',
+  \'<<\': \'shiftLeft\',
+  \'>>\': \'shiftRight\',
+]
+let bigType():ast.Type { .adtTy(name: \'core.BigInt\', args: []) }
+let isBig(t:ast.Type):Bool {
+  match t {
+    .adtTy(name, _, _) => name == \'core.BigInt\',
+    _ => false,
+  }
+}
 // On anything but a number `a + b` is `a.plus(b)`, and so on, and `-a` is
 // `a.unaryMinus()`: the arithmetic of a type of core\'s or the program\'s.
 // `a &+ b`, which on integers wraps around where `a + b` traps, is
@@ -7172,6 +7223,16 @@ let literal(e:ast.Expr):Bool {
   }
 }
 
+// Whether a number written out has a point in it.
+let floating(e:ast.Expr):Bool {
+  match e.node {
+    .unaryExpr(_, operand) => floating(operand),
+    .binaryExpr(_, l, r) => floating(l) || floating(r),
+    .floatExpr => true,
+    _ => false,
+  }
+}
+
 // Whether `e` is a number written out: `1`, `-2.5`, `1 + 2`.
 // `t` if it is a number type, as a hint for a number written out.
 let numberOr(t:ast.Type):ast.Type? {
@@ -7557,7 +7618,13 @@ extend Checker {
   // parameters may be of those types, or failing that the first. A type
   // parameter has the one its traits ask for or give, and any other type
   // its own or the one an extension of one of its traits gives.
-  let .operatorFn(ts:[ast.Type], name:Bytes, pos:ast.Pos):ast.Expr? {
+  // With `strict`, there is none unless the types fit one.
+  let .operatorFn(
+    ts:[ast.Type],
+    name:Bytes,
+    pos:ast.Pos,
+    strict:Bool = false,
+  ):ast.Expr? {
     // Each candidate: the type it is of, its function, whether that type
     // is a type parameter, and the trait that gives it, if one does.
     var tys:[Bytes] = []
@@ -7597,6 +7664,7 @@ extend Checker {
     }
     if tys.count == 0 { return nil }
     var chosen = 0
+    var fit = false
     for c in 0 ..< tys.count {
       let f = ast.sure(.info.fns[fns[c]])
       var all = true
@@ -7621,9 +7689,11 @@ extend Checker {
       }
       if all {
         chosen = c
+        fit = true
         break
       }
     }
+    if !fit && strict { return nil }
     let ty = tys[chosen]
     // What a trait gives is a function of the trait, whose `Self` the
     // values make the type.
@@ -7668,6 +7738,30 @@ extend Checker {
       ),
     )
     ast.expr(pos: e.pos, node: .callExpr(callee: callee, args: [e]))
+  }
+
+  // A number written out beside a value of a type that has `fromReal`
+  // is made one of it: `x ** 2` of a BigInt is `x ** BigInt::fromReal(2)`.
+  // With `big`, only beside a BigInt, which is so in a comparison too:
+  // `x == 0`. Whether one was.
+  var .promote(var l:ast.Expr, var r:ast.Expr, big:Bool = false):Bool {
+    let left = numeral(l) && !literal(r)
+    if !left && !(numeral(r) && !literal(l)) { return false }
+    let t = ast.prune(if left { .infer(var r) } else { .infer(var l) })
+    match t {
+      .adtTy(full, _, _) => {
+        if .info.fns.has(full ++ \'::fromReal\') && (!big || isBig(t)) {
+          if left {
+            l = .fromReal(var l, t, full)
+          } else {
+            r = .fromReal(var r, t, full)
+          }
+          return true
+        }
+      }
+      _ => {}
+    }
+    false
   }
 
   // The type of the two operands of a comparison, which is one type.
@@ -8736,6 +8830,19 @@ e) {
         if op == \'~\' {
           let t = ast.prune(.expr(var operand, hint, false))
           if ast.kind(t) == \'sized\' { return t }
+          if isBig(t) {
+            // `~x` of a BigInt is `x.bitNot()`.
+            let callee = ast.Node.fieldExpr(
+              e: operand,
+              name: \'bitNot\',
+              namePos: e.pos,
+            )
+            e.node = .callExpr(
+              callee: ast.expr(pos: e.pos, node: callee),
+              args: [],
+            )
+            return .inner(var e, hint, drop)
+          }
           if !unify(t, .intTy) {
             ast.fail(
               operand.pos,
@@ -9460,8 +9567,18 @@ e) {
     // `pow` is two functions of core.tsugi as well, told apart by the
     // first argument: the one of integers, which may have a `modulus`,
     // and the one of floats and complex numbers.
-    if (name ?? \'\') == \'core.pow\' && .integerPower(labels, given) {
-      name = .some(\'core.powInteger\')
+    // And a third, of BigInts.
+    if (name ?? \'\') == \'core.pow\' {
+      var big = false
+      for a in given {
+        var typed = a
+        if !big && !literal(a) { big = isBig(ast.prune(.infer(var typed))) }
+      }
+      if big {
+        name = .some(\'core.powBigInt\')
+      } else if .integerPower(labels, given) {
+        name = .some(\'core.powInteger\')
+      }
     }
     // Set when the call is `Type::name(...)` on a type parameter.
     var selfTy:ast.Type? = nil
@@ -10235,6 +10352,11 @@ e) {
       // The other float converts as well: to the nearest Float32, or to
       // the same number as a Float64.
       let other = if single { ast.Type.floatTy } else { .float32Ty }
+      if isBig(t) && !single {
+        // `F64(x)` of a BigInt is `x.f64`.
+        e.node = .fieldExpr(e: given[0], name: \'f64\', namePos: e.pos)
+        return .inner(var e, hint, drop)
+      }
       if !ast.isInteger(t) && k != \'bytes\' && k != ast.kind(other) {
         ast.fail(
           given[0].pos,
@@ -10268,6 +10390,14 @@ e) {
       let k = ast.kind(t)
       if k == \'meta\' {
         ast.fail(given[0].pos, \'cannot infer the type of this argument\')
+      }
+      if isBig(t) && !toByte {
+        // `I64(x)` of a BigInt is the work of `integerOfBig` in
+        // core.tsugi.
+        let callee = variable(e.pos, \'core.integerOfBig\')
+        e.node = .callExpr(callee: callee, args: given)
+        unify(.inner(var e, .some(made), drop), made)
+        return made
       }
       let fits = if toByte {
         ast.isInteger(t)
@@ -10381,6 +10511,28 @@ e) {
             }
             _ => {}
           }
+        }
+        e.node = .callExpr(callee: variable(e.pos, made), args: given)
+        return .inner(var e, hint, drop)
+      }
+      if named == \'core.BigInt\' && labels.count == 0 && given.count == 1 {
+        // `BigInt(x)` is an integer of any type as a BigInt, or a float
+        // without its fraction: the work of `bigIntOf` and of
+        // `bigIntOfFloat` in core.tsugi.
+        let t = ast.prune(.infer(var given[0]))
+        var made = \'\'
+        if isBig(t) {
+          made = \'core.bigIntOfBig\'
+        } else if ast.kind(t) == \'float\' {
+          made = \'core.bigIntOfFloat\'
+        } else if .ofIntegers(given[0]) {
+          made = \'core.bigIntOf\'
+        } else {
+          ast.fail(
+            given[0].pos,
+            \'argument 1 of `BigInt` must be an integer or a Float64, \' ++
+              \'found \' ++ ast.showType(t),
+          )
         }
         e.node = .callExpr(callee: variable(e.pos, made), args: given)
         return .inner(var e, hint, drop)
@@ -10557,7 +10709,28 @@ e) {
 e type `T`
       // of `a` if it has that, and otherwise of `b`\'s. A number written
       // out beside a number takes its type, as with `+`: `a ** 2` of a
-      // UInt8 `a`.
+      // UInt8 `a`. Beside a value of a type that has `fromReal` it is
+      // made one of that type, if the operator is of two of them and not
+      // of the number as it is: `x ** 2` of a BigInt.
+      if numeral(l) != numeral(r) {
+        let left = numeral(l)
+        let t = ast.prune(if left { .infer(var r) } else { .infer(var l) })
+        let plain = if floating(if left { l } else { r }) {
+          ast.Type.floatTy
+        } else {
+          .intTy
+        }
+        let named = \'infix\' ++ op
+        let has = match t {
+          .adtTy(full, _, _) => .info.fns.has(full ++ \'::fromReal\'),
+          _ => false,
+        }
+        let mixed = if left { [plain, t] } else { [t, plain] }
+        if has && !present(.operatorFn(mixed, named, e.pos, true)) &&
+          present(.operatorFn([t, t], named, e.pos, true)) {
+          .promote(var l, var r)
+        }
+      }
       var lt = ast.Type.unitTy
       var rt = ast.Type.unitTy
       if numeral(l) && !numeral(r) {
@@ -10589,6 +10762,13 @@ e type `T`
       var ends = [l, r]
       return .range(var e, name, var ends, hint)
     }
+    if ast.has([\'==\', \'!=\', \'<\', \'<=\', \'>\', \'>=\'], op) {
+      // With a number made the type beside it, it is checked over.
+      if .promote(var l, var r, true) {
+        e.node = .binaryExpr(op: op, l: l, r: r)
+        return .inner(var e, hint, false)
+      }
+    }
     if op == \'==\' || op == \'!=\' {
       let t = .sides(var l, var r, what)
       .duties.push(Duty { forTrait: \'core.Equatable\', ty: t, pos: e.pos })
@@ -10607,6 +10787,33 @@ e type `T`
       if ast.isMeta(t) { unify(t, .intTy) }
       .duties.push(Duty { forTrait: \'core.Comparable\', ty: t, pos: e.pos })
       return .boolTy
+    }
+    if let big = bigOps[op] {
+      // Of a BigInt, `a & b` is `a.bitAnd(b)` and so on, a number written
+      // beside it made a BigInt first; `a << n` is `a.shiftLeft(n)`, with
+      // `n` an Int64.
+      let shift = op == \'<<\' || op == \'>>\'
+      var onBig = false
+      if !literal(l) { onBig = isBig(ast.prune(.infer(var l))) }
+      if !onBig && !shift && !literal(r) {
+        onBig = isBig(ast.prune(.infer(var r)))
+      }
+      if onBig {
+        var a = l
+        var b = r
+        if !shift && numeral(a) {
+          a = .fromReal(var a, bigType(), \'core.BigInt\')
+        }
+        if !shift && numeral(b) {
+          b = .fromReal(var b, bigType(), \'core.BigInt\')
+        }
+        let callee = ast.Node.fieldExpr(e: a, name: big, namePos: e.pos)
+        e.node = .callExpr(
+          callee: ast.expr(pos: e.pos, node: callee),
+          args: [b],
+        )
+        return .inner(var e, hint, false)
+      }
     }
     if ast.has(bitwise, op) {
       // On anything but integers `a | b` is `a.union(b)`, and so on: a
@@ -10695,7 +10902,11 @@ e type `T`
             .some(.expr(var other, nil, false))
           }
         }
-        let number = if let known = ot {
+        // Beside a BigInt only a number written out is: one in a
+        // variable takes `BigInt(n)`.
+        let number = if isBig(t) {
+          numeral(other)
+        } else if let known = ot {
           let p = ast.prune(known)
           ast.isInteger(p) || isFloat(p)
         } else {
@@ -14787,7 +14998,8 @@ let valueTexts(xs:[Value]):Bytes {
 }
 
 // As `say` shows the value: `42`, `[1, 2]`, `some(1)`, `(1, 2)`, and a
-// struct as its name with its fields, `Point(1, 2)`.
+// struct as its name with its fields, `Point(1, 2)`; a BigInt, which is
+// one, as its number.
 extend Value:Printable {
   let .text():String { String { _bytes: valueText(self) } }
 }
@@ -14814,6 +15026,7 @@ let valueText(v:Value):Bytes {
     }
     .set(xs) => \'Set([\' ++ valueTexts(xs) ++ \'])\',
     .record(of, fields) => {
+      if of == \'core.BigInt\' { return bigValueText(fields) }
       let inside = \'(\' ++ valueTexts(fields) ++ \')\'
       if of.startsWith(\'core.Tuple\') { return inside }
       valueName(of) ++ inside
@@ -14824,6 +15037,28 @@ let valueText(v:Value):Bytes {
     }
     .function(_) => \'<function>\',
   }
+}
+
+// A BigInt, which is a record of its sign and its limbs, as the number
+// it is.
+let bigValueText(fields:[Value]):Bytes {
+  let negative = match fields[0] {
+    .bool(b) => b,
+    _ => false,
+  }
+  var limbs:[U64] = []
+  match fields[1] {
+    .array(xs) => {
+      for x in xs {
+        match x {
+          .int(n) => limbs.push(U64::fromI64(n)),
+          _ => {}
+        }
+      }
+    }
+    _ => {}
+  }
+  BigInt(negative, limbs).text().bytes
 }
 
 // The same, element by element and field by field; a function is equal

@@ -38,7 +38,9 @@ From loosest to tightest binding, in Swift's precedence groups:
 - Both operands of a binary operator have the same type. Nothing is converted:
   `1 + 2.0` is an error. The one exception is a number beside a value of a
   type with `fromReal` in arithmetic, below; comparisons have none, so
-  `z == 1.0` is an error where `z` is complex.
+  `z == 1.0` is an error where `z` is complex. Beside a
+  [`BigInt`](BigInt.md#with-other-numbers) a number written out is made
+  one in a comparison too: `x == 0`.
 - Postfix forms bind tighter than unary ones, so `-x.abs()` is `-(x.abs())`.
 - As in Swift, a binary operator has space on both sides or on neither, and
   a unary one is written against its operand: `a + b`, `a+b` and `-x`, but
@@ -136,6 +138,9 @@ let main() {
   operators do this: both sides of `==`, `!=` and the comparisons are of
   one type, so `z == 1.0` is an error and `z == 1.0 + 0.0.i` is the way
   to ask it.
+- `**`, and an operator a program declares, does it for a number written
+  out, where its function takes two of the type and none takes the
+  number as it is: `z ** 2.0` is `z ** Complex::fromReal(2.0)`.
 - `a += b` is `a = a + b`, as for numbers, and so are `-=`, `*=`, `/=`,
   `%=`, `**=` and the ones that wrap around, `&+=` and the others.
 - On a type parameter, the function is the one its traits ask for: with
@@ -254,7 +259,9 @@ zeros. `<<` and `>>` are written with nothing between their two characters.
 
 On a value that is not an integer, `a | b` is `a.union(b)`, `a & b` is
 `a.intersection(b)` and `a ~ b` is `a.difference(b)`: the operators of a
-[set](Set.md), and of any type that has those functions. `^` is no
+[set](Set.md), and of any type that has those functions. On a
+[`BigInt`](BigInt.md#bits) they are of its bits, as on an integer, and
+`<<` and `>>` shift it by an `Int64`; it has no `&<<` or `&>>`. `^` is no
 operator on numbers: it makes and follows [references](Ref.md).
 
 ## Joining and falling back

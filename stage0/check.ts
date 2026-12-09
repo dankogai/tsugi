@@ -250,6 +250,18 @@ const ONE_SIDED: Record<string, string> = {
 };
 // On anything but integers `a | b` is `a.union(b)`, and so on: a set's,
 // or those of a type of the program's.
+// On a BigInt they are of its bits, and the shifts are by an Int64.
+const BIG_OPS: Record<string, string> = {
+  "&": "bitAnd",
+  "|": "bitOr",
+  "~": "bitXor",
+  "<<": "shiftLeft",
+  ">>": "shiftRight",
+};
+const BIG: Type & { k: "adt" } = { k: "adt", name: "core.BigInt", args: [] };
+function isBig(t: Type | undefined): boolean {
+  return t?.k === "adt" && t.name === "core.BigInt";
+}
 const SET_OPS: Record<string, string> = {
   "|": "union",
   "&": "intersection",
@@ -1875,6 +1887,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       numeral(e.l) && numeral(e.r);
   }
 
+  // Whether a number written out has a point in it.
+  function floating(e: Expr): boolean {
+    if (e.k === "unary") return floating(e.e);
+    if (e.k === "binary") return floating(e.l) || floating(e.r);
+    return e.k === "float";
+  }
+
   // `t`, the type of the arithmetic `e`, if its operator is defined for it:
   // `%` and the ones that wrap around are not for floats.
   function integral(e: Expr & { k: "binary" }, t: Type): Type {
@@ -1889,7 +1908,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // parameters may be of those types, or failing that the first. A type
   // parameter has the one its traits ask for or give, and any other type
   // its own or the one an extension of one of its traits gives.
-  function operatorFn(ts: Type[], name: string, pos: Pos): Expr | undefined {
+  // With `strict`, there is none unless the types fit one.
+  function operatorFn(
+    ts: Type[],
+    name: string,
+    pos: Pos,
+    strict = false,
+  ): Expr | undefined {
     // Each candidate: the type it is of, the function, and the trait that
     // gives it, if one does.
     const found: {
@@ -1937,10 +1962,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       const b = headOf(t);
       return a === undefined || b === undefined || a === b;
     };
-    const c =
-      found.find((c) =>
-        info.fns.get(c.fn)!.params.every((p, k) => fits(c, p, ts[k]))
-      ) ?? found[0];
+    const fit = found.find((c) =>
+      info.fns.get(c.fn)!.params.every((p, k) => fits(c, p, ts[k]))
+    );
+    if (fit === undefined && strict) return undefined;
+    const c = fit ?? found[0];
     if (c.param) {
       return { k: "static", pos, tyName: c.ty, name, namePos: pos };
     }
@@ -1997,6 +2023,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       head: t.name,
     };
     return { k: "call", pos: e.pos, callee, args: [e] };
+  }
+
+  // A number written out beside a value of a type that has `fromReal`
+  // is made one of it: `x ** 2` of a BigInt is `x ** BigInt::fromReal(2)`.
+  // With `big`, only beside a BigInt, which is so in a comparison too:
+  // `x == 0`.
+  function promote(e: Expr & { k: "binary" }, big = false) {
+    const left = numeral(e.l) && !literal(e.r);
+    if (!left && !(numeral(e.r) && !literal(e.l))) return;
+    const t = prune(expr(left ? e.r : e.l));
+    if (t.k !== "adt" || !info.fns.has(t.name + "::fromReal")) return;
+    if (big && !isBig(t)) return;
+    if (left) e.l = fromReal(e.l, t);
+    else e.r = fromReal(e.r, t);
   }
 
   // The type of the two operands of a comparison, which is one type.
@@ -3062,7 +3102,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // `pow` is two functions of core.tsugi as well, told apart by the
         // first argument: the one of integers, which may have a
         // `modulus`, and the one of floats and complex numbers.
-        if (name === "core.pow" && integerPower(e)) name = "core.powInteger";
+        // And a third, of BigInts.
+        if (name === "core.pow") {
+          const big = e.args.some((a) => !literal(a) && isBig(prune(expr(a))));
+          if (big) name = "core.powBigInt";
+          else if (integerPower(e)) name = "core.powInteger";
+        }
         // Set when the call is `Type::name(...)` on a type parameter.
         let self: Type | undefined = undefined;
         // Set when it is `Type<A>::name(...)`.
@@ -3457,6 +3502,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // The other float converts as well: to the nearest Float32, or
           // to the same number as a Float64.
           const other = single ? FLOAT : FLOAT32;
+          if (isBig(t) && !single) {
+            // `F64(x)` of a BigInt is `x.f64`.
+            Object.assign(e, {
+              k: "field",
+              e: e.args[0],
+              name: "f64",
+              namePos: e.pos,
+            });
+            return exprInner(e, hint, drop);
+          }
           if (!isInteger(t) && t.k !== "bytes" && t.k !== other.k) {
             fail(
               e.args[0].pos,
@@ -3480,6 +3535,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const t = prune(expr(e.args[0]));
           if (t.k === "meta") {
             fail(e.args[0].pos, "cannot infer the type of this argument");
+          }
+          if (isBig(t) && made.k !== "byte") {
+            // `I64(x)` of a BigInt is the work of `integerOfBig` in
+            // core.tsugi.
+            Object.assign(e, {
+              k: "call",
+              callee: { k: "var", pos: e.pos, name: "core.integerOfBig" },
+              args: e.args,
+            });
+            unify(exprInner(e, made, drop), made);
+            return made;
           }
           const fits = made.k === "byte"
             ? isInteger(t)
@@ -3580,6 +3646,35 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             const joins = element?.k === "adt" &&
               element.name === "core.Character";
             const name = joins ? "core.stringFrom" : "core.stringOf";
+            Object.assign(e, {
+              k: "call",
+              callee: { k: "var", pos: e.pos, name },
+              args: e.args,
+            });
+            return exprInner(e, hint, drop);
+          }
+          if (
+            made === "core.BigInt" && e.labels === undefined &&
+            e.args.length === 1
+          ) {
+            // `BigInt(x)` is an integer of any type as a BigInt, or a
+            // float without its fraction: the work of `bigIntOf` and of
+            // `bigIntOfFloat` in core.tsugi.
+            const t = prune(expr(e.args[0]));
+            const name = isBig(t)
+              ? "core.bigIntOfBig"
+              : t.k === FLOAT.k
+              ? "core.bigIntOfFloat"
+              : ofIntegers(e.args[0])
+              ? "core.bigIntOf"
+              : undefined;
+            if (name === undefined) {
+              fail(
+                e.args[0].pos,
+                "argument 1 of `BigInt` must be an integer or a Float64, " +
+                  "found " + showType(t),
+              );
+            }
             Object.assign(e, {
               k: "call",
               callee: { k: "var", pos: e.pos, name },
@@ -3895,6 +3990,18 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (e.op === "~") {
           const t = prune(expr(e.e, hint));
           if (t.k === "sized") return t;
+          if (isBig(t)) {
+            // `~x` of a BigInt is `x.bitNot()`.
+            const callee: Expr = {
+              k: "field",
+              pos: e.pos,
+              e: e.e,
+              name: "bitNot",
+              namePos: e.pos,
+            };
+            Object.assign(e, { k: "call", callee, args: [] });
+            return exprInner(e, hint, drop);
+          }
           if (!unify(t, INT)) {
             fail(
               e.e.pos,
@@ -3928,7 +4035,22 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // A declared operator: `a ± b` is `T::infix±(a, b)`, of the type
           // `T` of `a` if it has that, and otherwise of `b`'s.
           // A number written out beside a number takes its type, as
-          // with `+`: `a ** 2` of a UInt8 `a`.
+          // with `+`: `a ** 2` of a UInt8 `a`. Beside a value of a type
+          // that has `fromReal` it is made one of that type, if the
+          // operator is of two of them and not of the number as it is:
+          // `x ** 2` of a BigInt.
+          if (numeral(e.l) !== numeral(e.r)) {
+            const left = numeral(e.l);
+            const t = prune(expr(left ? e.r : e.l));
+            const plain = floating(left ? e.l : e.r) ? FLOAT : INT;
+            const name = "infix" + e.op;
+            if (
+              t.k === "adt" && info.fns.has(t.name + "::fromReal") &&
+              operatorFn(left ? [plain, t] : [t, plain], name, e.pos, true) ===
+                undefined &&
+              operatorFn([t, t], name, e.pos, true) !== undefined
+            ) promote(e);
+          }
           const [lt, rt] = numeral(e.l) && !numeral(e.r)
             ? ((r) => [prune(expr(e.l, numberOr(r))), r])(prune(expr(e.r)))
             : ((l) => [
@@ -3956,6 +4078,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           return range(e, name, [e.l, e.r], hint);
         }
         if (e.op === "==" || e.op === "!=") {
+          promote(e, true);
           const l = sides(e.l, e.r, what);
           duties.push({
             trait: "core.Equatable",
@@ -3974,6 +4097,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (["<", "<=", ">", ">="].includes(e.op)) {
           // Any type with an `Comparable` impl. If neither operand says which type
           // that is, they are Ints.
+          promote(e, true);
           const l = sides(e.l, e.r, what);
           if (prune(l).k === "meta") unify(l, INT);
           duties.push({
@@ -3983,6 +4107,29 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             pos: e.pos,
           });
           return BOOL;
+        }
+        if (BIG_OPS[e.op] !== undefined) {
+          // Of a BigInt, `a & b` is `a.bitAnd(b)` and so on, a number
+          // written beside it made a BigInt first; `a << n` is
+          // `a.shiftLeft(n)`, with `n` an Int64.
+          const shift = e.op === "<<" || e.op === ">>";
+          const lt = literal(e.l) ? undefined : prune(expr(e.l));
+          const rt = shift || isBig(lt) || literal(e.r)
+            ? undefined
+            : prune(expr(e.r));
+          if (isBig(lt) || isBig(rt)) {
+            const made = (x: Expr) =>
+              !shift && numeral(x) ? fromReal(x, BIG) : x;
+            const callee: Expr = {
+              k: "field",
+              pos: e.pos,
+              e: made(e.l),
+              name: BIG_OPS[e.op],
+              namePos: e.pos,
+            };
+            Object.assign(e, { k: "call", callee, args: [made(e.r)] });
+            return exprInner(e, hint, drop);
+          }
         }
         if (BITWISE.includes(e.op)) {
           const named = SET_OPS[e.op];
@@ -4060,7 +4207,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             const t = own(lt) ? lt! : rt!;
             const other = own(lt) ? e.r : e.l;
             const ot = own(lt) ? (literal(e.r) ? undefined : expr(e.r)) : lt;
-            const number = ot === undefined
+            // Beside a BigInt only a number written out is: one in a
+            // variable takes `BigInt(n)`.
+            const number = ot === undefined || isBig(t)
               ? numeral(other)
               : isInteger(prune(ot)) || isFloat(prune(ot));
             const promoted = number && t.k === "adt" &&

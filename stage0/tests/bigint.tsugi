@@ -1,0 +1,159 @@
+// BigInt: an integer of any size, written with an `n` after it.
+
+let factorial(n:BigInt):BigInt { if n < 2 { 1n } else { n * factorial(n - 1) } }
+
+let fibonacci(n:I64):BigInt {
+  var a = 0n
+  var b = 1n
+  for i in 0 ..< n { (a, b) = (b, a + b) }
+  a
+}
+
+// Of any type that has the arithmetic, a BigInt among them.
+let sum<T:Numeric>(xs:[T], zero:T):T {
+  var total = zero
+  for x in xs { total = total + x }
+  total
+}
+
+let main() {
+  // Literals: decimal and hex, with `_` between digits.
+  say(42n)
+  say(-42n)
+  say(0n)
+  say(123_456_789_012_345_678_901_234_567_890n)
+  say(0xffff_ffff_ffff_ffff_ffffn)
+  say(0x0n)
+  say(007n)
+
+  // Arithmetic never overflows.
+  let a = 123456789012345678901234567890n
+  let b = -987654321098765432109876543210987654321n
+  say(a + b)
+  say(a - b)
+  say(a * b)
+  say(b / a)
+  say(b % a)
+  say(-b / a)
+  say(-b % a)
+  say(b.quotRem(a))
+  say(b.quotRem(-a))
+  say(9223372036854775807n + 1)
+  say(-9223372036854775808n - 1)
+  say(factorial(30n))
+  say(fibonacci(200))
+  say(sum([1n, 2n ** 64n, 3n], 0n))
+
+  // A number written beside one is made one.
+  say(a + 1)
+  say(1 - a)
+  say(2 * a)
+  say(a / 1000)
+  say(a % 1000)
+  say(a ** 2)
+  say(a == 0)
+  say(0 < a)
+  say(a >= 123456789012345678901234567890n)
+  say(a != a)
+  say(a < b)
+  say([b, a, 0n, -1n, 2n ** 70n].sorted(by: { x, y in x < y }))
+  say(a.abs() == a && b.abs() == -b)
+  say([a.signum, b.signum, 0n.signum])
+
+  // Compound assignment.
+  var x = 1n
+  x += 2
+  x *= x
+  x <<= 70
+  x **= 2n
+  x -= 1n
+  x /= 3
+  x %= 1_000_000_007
+  x >>= 3
+  x |= 0x100n
+  x &= 0xfffn
+  x ~= 0xffn
+  say(x)
+
+  // Powers: `**`, and `pow`, which takes a modulus as well.
+  say(2n ** 100n)
+  say((-3n) ** 33n)
+  say(7n ** 0n)
+  say(0n ** 0n)
+  say(2n ** -1n)
+  say((-1n) ** -3n)
+  say(pow(2n, 100n))
+  say(pow(2n, 100n, 1_000_000_007n))
+  say(pow(base: 3n, exponent: -1n, modulus: 7n))
+  say(pow(-2n, 5n, 7n))
+  say(pow(2n, 5n, -7n))
+  say(BigInt::pow(4n, 13n, 497n))
+  say(pow(2n, 2n ** 70n, 1_000_000_007n))
+
+  // Bits are those of two's complement, with as many as it takes.
+  let big = 2n ** 100n
+  say(big & (big - 1))
+  say((big - 1) & 0xff)
+  say(1 | big)
+  say(big ~ big)
+  say(-1n & big)
+  say(-big | 1)
+  say(-big ~ 5)
+  say(~big)
+  say(~(-1n))
+  say(1n << 200)
+  say(big >> 98)
+  say(big << -98)
+  say(-5n >> 1)
+  say(-1n >> 1000)
+  say(big.bitWidth)
+  say([0n.bitWidth, 1n.bitWidth, (-255n).bitWidth, 256n.bitWidth])
+
+  // To and from the other numbers.
+  let small:U8 = 200
+  let most:U64 = 18446744073709551615
+  say(BigInt(42))
+  say(BigInt(small))
+  say(BigInt(most) + 1)
+  say(BigInt(-1.5e30))
+  say(BigInt(0.999))
+  say(BigInt(a))
+  say(I64(2n ** 62n))
+  say(U64(2n ** 64n - 1))
+  say(U8(255n))
+  say(I8(-128n))
+  say((2n ** 64n + 5).i64)
+  say((-1n).i64)
+  say(F64(big))
+  say(F64(-a))
+  say(F64(9007199254740993n))
+  say(F64(18014398509481987n))
+  say(F64(10n ** 400n))
+  say(big.f64)
+
+  // Text.
+  say(a.text())
+  say(a.text(radix: 16))
+  say(a.text(radix: 36))
+  say(b.text(radix: 2))
+  say(a.text(sign: true))
+  say(a.hex)
+  say(b.hex)
+  say((-255n).bin)
+  say(8n.oct)
+  say(0n.hex)
+  say(BigInt::parse('123456789012345678901234567890'))
+  say(BigInt::parse('-0xff'))
+  say(BigInt::parse('+12'))
+  say(BigInt::parse('12a'))
+  say(BigInt::parse(''))
+  say(BigInt::parse('0x'))
+
+  // A key of a map and an element of a set.
+  var names = [1n: 'one', 2n ** 80n: 'large']
+  names[-1n] = 'minus one'
+  say(names[1208925819614629174706176n] ?? 'none')
+  say(names[0n - 1] ?? 'none')
+  say(names[2n] ?? 'none')
+  say(Set([1n, 2n, 1n, 2n ** 64n, 18446744073709551616n]).count)
+}

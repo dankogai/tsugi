@@ -3122,6 +3122,674 @@ extend GaussianInt<I:Integer>:Equatable {
   }
 }
 
+// ---- BigInt ----
+
+// An integer of any size: whether it is below zero, and its size in
+// limbs of 32 bits, the least first, the top one never 0. Zero has none,
+// and is not negative. The limbs are kept in UInt64s, where the product
+// of two and two more to add always fits.
+struct BigInt { ._negative:Bool, ._limbs:[U64] }
+
+// The least sizes at which a product is worked out in halves.
+let bigKaratsuba = 40
+
+let bigOne:[U64] = [1]
+
+let bigZeros(n:I64):[U64] { array(n, { i in U64(0) }) }
+
+// Takes the zeros off the top.
+let bigShrink(var a:[U64]) {
+  while a.count > 0 && a[a.count - 1] == 0 { a.pop() }
+}
+
+// `limbs` with its sign, which zero has none of.
+let bigMake(negative:Bool, limbs:[U64]):BigInt {
+  BigInt(negative && limbs.count > 0, limbs)
+}
+
+// -1, 0 or 1: how `a` stands to `b`.
+let bigCompare(a:[U64], b:[U64]):I64 {
+  if a.count != b.count { return if a.count < b.count { -1 } else { 1 } }
+  var i = a.count - 1
+  while i >= 0 {
+    if a[i] != b[i] { return if a[i] < b[i] { -1 } else { 1 } }
+    i -= 1
+  }
+  0
+}
+
+let bigAdd(a:[U64], b:[U64]):[U64] {
+  if a.count < b.count { return bigAdd(b, a) }
+  var out = bigZeros(a.count + 1)
+  var carry:U64 = 0
+  for i in 0 ..< b.count {
+    let s = a[i] &+ b[i] &+ carry
+    out[i] = s & 0xffffffff
+    carry = s &>> 32
+  }
+  for i in b.count ..< a.count {
+    let s = a[i] &+ carry
+    out[i] = s & 0xffffffff
+    carry = s &>> 32
+  }
+  out[a.count] = carry
+  bigShrink(var out)
+  out
+}
+
+// a - b, where a is not below b.
+let bigSub(a:[U64], b:[U64]):[U64] {
+  var out = bigZeros(a.count)
+  var borrow:U64 = 0
+  for i in 0 ..< b.count {
+    let d = a[i] &- b[i] &- borrow
+    out[i] = d & 0xffffffff
+    borrow = d &>> 63
+  }
+  for i in b.count ..< a.count {
+    let d = a[i] &- borrow
+    out[i] = d & 0xffffffff
+    borrow = d &>> 63
+  }
+  bigShrink(var out)
+  out
+}
+
+// Adds `x` into `out` from limb `at` on; `out` has room for the carry.
+let bigAddAt(var out:[U64], x:[U64], at:I64) {
+  var carry:U64 = 0
+  for i in 0 ..< x.count {
+    let s = out[at + i] &+ x[i] &+ carry
+    out[at + i] = s & 0xffffffff
+    carry = s &>> 32
+  }
+  var k = at + x.count
+  while carry != 0 {
+    let s = out[k] &+ carry
+    out[k] = s & 0xffffffff
+    carry = s &>> 32
+    k += 1
+  }
+}
+
+// The product, a limb of `a` at a time.
+let bigMulBasic(a:[U64], b:[U64]):[U64] {
+  if a.count == 0 || b.count == 0 { return [] }
+  let n = b.count
+  var out = bigZeros(a.count + n)
+  for i in 0 ..< a.count {
+    let x = a[i]
+    if x != 0 {
+      var carry:U64 = 0
+      for j in 0 ..< n {
+        let t = x &* b[j] &+ out[i + j] &+ carry
+        out[i + j] = t & 0xffffffff
+        carry = t &>> 32
+      }
+      out[i + n] = carry
+    }
+  }
+  bigShrink(var out)
+  out
+}
+
+// The product: of large numbers by Karatsuba\'s three products of halves.
+let bigMul(a:[U64], b:[U64]):[U64] {
+  if a.count < bigKaratsuba || b.count < bigKaratsuba {
+    return bigMulBasic(a, b)
+  }
+  let m = (if a.count > b.count { a.count } else { b.count }) / 2
+  let am = if m < a.count { m } else { a.count }
+  let bm = if m < b.count { m } else { b.count }
+  var a0 = a.slice(0, am)
+  var b0 = b.slice(0, bm)
+  bigShrink(var a0)
+  bigShrink(var b0)
+  let a1 = a.slice(am, a.count)
+  let b1 = b.slice(bm, b.count)
+  let z0 = bigMul(a0, b0)
+  let z2 = bigMul(a1, b1)
+  let both = bigMul(bigAdd(a0, a1), bigAdd(b0, b1))
+  let z1 = bigSub(bigSub(both, z0), z2)
+  var out = bigZeros(a.count + b.count + 1)
+  bigAddAt(var out, z0, 0)
+  bigAddAt(var out, z1, m)
+  bigAddAt(var out, z2, 2 * m)
+  bigShrink(var out)
+  out
+}
+
+// The quotient and the remainder by one limb, which is not 0.
+let bigDivSmall(a:[U64], d:U64):([U64], U64) {
+  var q = bigZeros(a.count)
+  var r:U64 = 0
+  var i = a.count - 1
+  while i >= 0 {
+    let cur = (r &<< 32) | a[i]
+    q[i] = cur / d
+    r = cur % d
+    i -= 1
+  }
+  bigShrink(var q)
+  (q, r)
+}
+
+// `a` with `n` zero bits below it; `n` is not negative.
+let bigShiftLeft(a:[U64], n:I64):[U64] {
+  if a.count == 0 { return a }
+  let whole = n / 32
+  let bits = U64(n % 32)
+  var out = bigZeros(a.count + whole + 1)
+  var carry:U64 = 0
+  for i in 0 ..< a.count {
+    let v = (a[i] &<< bits) | carry
+    out[i + whole] = v & 0xffffffff
+    carry = v &>> 32
+  }
+  out[a.count + whole] = carry
+  bigShrink(var out)
+  out
+}
+
+// `a` without its `n` lowest bits; `n` is not negative.
+let bigShiftRight(a:[U64], n:I64):[U64] {
+  let whole = n / 32
+  if whole >= a.count { return [] }
+  let bits = U64(n % 32)
+  let count = a.count - whole
+  var out = bigZeros(count)
+  for i in 0 ..< count {
+    var v = a[i + whole] &>> bits
+    if i + 1 < count {
+      v = v | ((a[i + whole + 1] &<< (32 - bits)) & 0xffffffff)
+    }
+    out[i] = v
+  }
+  bigShrink(var out)
+  out
+}
+
+// How many bits `x`, a limb, takes.
+let bigBits(x:U64):I64 {
+  var n = 0
+  var v = x
+  while v != 0 {
+    n += 1
+    v = v &>> 1
+  }
+  n
+}
+
+// How many bits the whole of `a` takes.
+let bigBitLength(a:[U64]):I64 {
+  if a.count == 0 { 0 } else {
+    (a.count - 1) * 32 + bigBits(a[a.count - 1])
+  }
+}
+
+// The quotient and the remainder of `a` by `b`, which is not zero:
+// Knuth\'s algorithm D.
+let bigDivRem(a:[U64], b:[U64]):([U64], [U64]) {
+  if bigCompare(a, b) < 0 { return ([], a) }
+  if b.count == 1 {
+    let (q, r) = bigDivSmall(a, b[0])
+    return (q, if r == 0 { [] } else { [r] })
+  }
+  let n = b.count
+  let m = a.count - n
+  // Both are shifted so that the top limb of the divisor has its top bit,
+  // which keeps each guessed limb of the quotient within 2 of the right
+  // one.
+  let s = 32 - bigBits(b[n - 1])
+  let v = bigShiftLeft(b, s)
+  var u = bigShiftLeft(a, s)
+  while u.count < a.count + 1 { u.push(0) }
+  var q = bigZeros(m + 1)
+  let top = v[n - 1]
+  let next = v[n - 2]
+  var j = m
+  while j >= 0 {
+    let num = (u[j + n] &<< 32) | u[j + n - 1]
+    var qhat = num / top
+    var rhat = num % top
+    while qhat > 0xffffffff ||
+      qhat &* next > ((rhat &<< 32) | u[j + n - 2]) {
+      qhat = qhat &- 1
+      rhat = rhat &+ top
+      if rhat > 0xffffffff { break }
+    }
+    // u[j ..] -= qhat * v
+    var borrow:U64 = 0
+    var carry:U64 = 0
+    for i in 0 ..< n {
+      let p = qhat &* v[i] &+ carry
+      carry = p &>> 32
+      let t = u[i + j] &- (p & 0xffffffff) &- borrow
+      u[i + j] = t & 0xffffffff
+      borrow = t &>> 63
+    }
+    let t = u[j + n] &- carry &- borrow
+    u[j + n] = t & 0xffffffff
+    if t &>> 63 != 0 {
+      // One too many: the divisor is added back.
+      qhat = qhat &- 1
+      var c:U64 = 0
+      for i in 0 ..< n {
+        let w = u[i + j] &+ v[i] &+ c
+        u[i + j] = w & 0xffffffff
+        c = w &>> 32
+      }
+      u[j + n] = (u[j + n] &+ c) & 0xffffffff
+    }
+    q[j] = qhat
+    j -= 1
+  }
+  bigShrink(var q)
+  var r = u.slice(0, n)
+  bigShrink(var r)
+  (q, bigShiftRight(r, s))
+}
+
+// The digits of `limbs` in `radix`: a chunk of them at a time, each the
+// remainder by the largest power of `radix` that a limb holds.
+let bigDigits(limbs:[U64], radix:I64):Bytes {
+  if limbs.count == 0 { return \'0\' }
+  let digits = \'0123456789abcdefghijklmnopqrstuvwxyz\'
+  let base = U64(radix)
+  var chunk = base
+  var width = 1
+  while chunk * base <= 0xffffffff {
+    chunk = chunk * base
+    width += 1
+  }
+  var w = limbs
+  var out:[Byte] = []
+  while w.count > 0 {
+    var r:U64 = 0
+    var i = w.count - 1
+    while i >= 0 {
+      let cur = (r &<< 32) | w[i]
+      w[i] = cur / chunk
+      r = cur % chunk
+      i -= 1
+    }
+    bigShrink(var w)
+    var k = 0
+    while k < width && (w.count > 0 || r != 0) {
+      out.push(digits[I64(r % base)])
+      r = r / base
+      k += 1
+    }
+  }
+  out.reverse()
+  bytes(out)
+}
+
+// `limbs * by + add`, in place; `by` and `add` are each a limb.
+let bigScale(var limbs:[U64], by:U64, add:U64) {
+  var carry = add
+  for k in 0 ..< limbs.count {
+    let t = limbs[k] &* by &+ carry
+    limbs[k] = t & 0xffffffff
+    carry = t &>> 32
+  }
+  if carry != 0 { limbs.push(carry) }
+}
+
+// The limbs of `x` in two\'s complement, `n` of them.
+let bigTwos(x:BigInt, n:I64):[U64] {
+  var out = bigZeros(n)
+  for i in 0 ..< x._limbs.count { out[i] = x._limbs[i] }
+  if x._negative { bigNegateTwos(var out) }
+  out
+}
+
+// Each bit flipped and one added: the same number with the other sign.
+let bigNegateTwos(var t:[U64]) {
+  var carry:U64 = 1
+  for i in 0 ..< t.count {
+    let v = (t[i] ~ 0xffffffff) &+ carry
+    t[i] = v & 0xffffffff
+    carry = v &>> 32
+  }
+}
+
+// The number that limbs in two\'s complement are.
+let bigFromTwos(limbs:[U64]):BigInt {
+  var t = limbs
+  let n = t.count
+  let negative = n > 0 && t[n - 1] &>> 31 != 0
+  if negative { bigNegateTwos(var t) }
+  bigShrink(var t)
+  bigMake(negative, t)
+}
+
+// `a & b`, `a | b` or `a ~ b`, for an `op` of 0, 1 or 2, as of numbers
+// in two\'s complement with as many bits as it takes.
+let bigBitwise(a:BigInt, b:BigInt, op:I64):BigInt {
+  let longer = if a._limbs.count > b._limbs.count { a } else { b }
+  let n = longer._limbs.count + 1
+  let x = bigTwos(a, n)
+  let y = bigTwos(b, n)
+  var out = bigZeros(n)
+  for i in 0 ..< n {
+    out[i] = if op == 0 { x[i] & y[i] } else if op == 1 { x[i] | y[i] } else {
+      x[i] ~ y[i]
+    }
+  }
+  bigFromTwos(out)
+}
+
+// What a division by zero is.
+let bigDivideByZero():BigInt { BigInt::fromI64(1 / \'\'.count) }
+
+// `base` to the power `n`, which is not negative.
+let bigPower(base:BigInt, n:I64):BigInt {
+  var out = BigInt::fromI64(1)
+  var b = base
+  var e = n
+  while true {
+    if e % 2 != 0 { out = out.times(b) }
+    e = e / 2
+    if e == 0 { break }
+    b = b.times(b)
+  }
+  out
+}
+
+// The inverse of `a` modulo `p`: Euclid\'s. Where there is none, it is a
+// division by zero.
+let bigInverse(a:BigInt, p:BigInt):BigInt {
+  var r0 = p
+  var r1 = a
+  var t0 = BigInt::fromI64(0)
+  var t1 = BigInt::fromI64(1)
+  while !r1.isZero {
+    let q = r0.div(r1)
+    let r = r0.minus(q.times(r1))
+    r0 = r1
+    r1 = r
+    let t = t0.minus(q.times(t1))
+    t0 = t1
+    t1 = t
+  }
+  if !r0.equals(BigInt::fromI64(1)) { return bigDivideByZero() }
+  if t0._negative { t0.plus(p) } else { t0.rem(p) }
+}
+
+// `pow(base, exponent)` of BigInts, and `BigInt::pow`: `base ** exponent`,
+// and with a `modulus` that is not 0 that power modulo it, as the `pow` of
+// the other integers is.
+let powBigInt(
+  base:BigInt,
+  exponent:BigInt,
+  modulus:BigInt = BigInt::fromI64(0),
+):BigInt {
+  if modulus.isZero { return BigInt::power(base, exponent) }
+  let p = modulus.abs()
+  var b = base.rem(p)
+  if b._negative { b = b.plus(p) }
+  if exponent._negative { b = bigInverse(b, p) }
+  var out = BigInt::fromI64(1).rem(p)
+  let e = exponent._limbs
+  let bits = bigBitLength(e)
+  for k in 0 ..< bits {
+    if (e[k / 32] &>> U64(k % 32)) & 1 != 0 { out = out.times(b).rem(p) }
+    if k + 1 < bits { b = b.times(b).rem(p) }
+  }
+  if modulus._negative && !out.isZero { out.minus(p) } else { out }
+}
+
+extend BigInt {
+  // A number beside a BigInt is made one first: `x + 1`.
+  let ::fromReal(n:I64):BigInt { BigInt::fromI64(n) }
+
+  let ::fromI64(n:I64):BigInt {
+    if n == 0 { return BigInt(false, []) }
+    // The size of the least Int64 is itself, wrapped around.
+    let size = U64::fromI64(if n < 0 { 0 &- n } else { n })
+    var limbs = [size & 0xffffffff, size &>> 32]
+    bigShrink(var limbs)
+    BigInt(n < 0, limbs)
+  }
+
+  // The number in an Int64, wrapping around where it does not fit: its
+  // lowest 64 bits in two\'s complement.
+  let .i64:I64 {
+    var size:U64 = 0
+    if ._limbs.count > 0 { size = ._limbs[0] }
+    if ._limbs.count > 1 { size = size | (._limbs[1] &<< 32) }
+    if ._negative { (0 &- size).i64 } else { size.i64 }
+  }
+
+  // The nearest Float64, the even one of two as near, and an infinity
+  // past the greatest: what `F64(x)` is.
+  let .f64:F64 {
+    let n = bigBitLength(._limbs)
+    var out = 0.0
+    if n < 64 {
+      out = F64(.abs().i64)
+    } else {
+      // The top 55 bits, the last of them set if any below is, round as
+      // the whole number does.
+      let top = bigShiftRight(._limbs, n - 55)
+      var m = (top[0] | (top[1] &<< 32)).i64
+      if bigCompare(bigShiftLeft(top, n - 55), ._limbs) != 0 { m = m | 1 }
+      out = scalbn(F64(m), n - 55)
+    }
+    if ._negative { 0.0 - out } else { out }
+  }
+
+  let .isZero:Bool { ._limbs.count == 0 }
+
+  // -1, 0 or 1.
+  let .signum:I64 { if ._negative { -1 } else if .isZero { 0 } else { 1 } }
+
+  // How many bits the size of the number takes: 0 for 0.
+  let .bitWidth:I64 { bigBitLength(._limbs) }
+
+  // The remainder has the sign of the number divided, as with the other
+  // integers.
+  let .rem(y:BigInt):BigInt { .quotRem(y).rem }
+  let .quotRem(d:BigInt):(quot:BigInt, rem:BigInt) {
+    if d.isZero { return (bigDivideByZero(), d) }
+    let (q, r) = bigDivRem(._limbs, d._limbs)
+    (bigMake(._negative != d._negative, q), bigMake(._negative, r))
+  }
+
+
+  // The bits are those of the number in two\'s complement, with as many
+  // as it takes: a negative one has ones all the way up.
+  let .bitAnd(y:BigInt):BigInt { bigBitwise(self, y, 0) }
+  let .bitOr(y:BigInt):BigInt { bigBitwise(self, y, 1) }
+  let .bitXor(y:BigInt):BigInt { bigBitwise(self, y, 2) }
+  let .bitNot():BigInt { .unaryMinus().minus(BigInt::fromI64(1)) }
+  let .shiftLeft(n:I64):BigInt {
+    if n < 0 { return .shiftRight(0 - n) }
+    bigMake(._negative, bigShiftLeft(._limbs, n))
+  }
+  // Toward the lower of the two integers, as `>>` of an Int64 goes.
+  let .shiftRight(n:I64):BigInt {
+    if n < 0 { return .shiftLeft(0 - n) }
+    if !._negative { return bigMake(false, bigShiftRight(._limbs, n)) }
+    let m = bigShiftRight(bigSub(._limbs, bigOne), n)
+    bigMake(true, bigAdd(m, bigOne))
+  }
+
+  // `base ** exponent`. A power below 0 is what `/` makes of it, as with
+  // the other integers.
+  let ::(infix **)(lhs:BigInt, rhs:BigInt):BigInt {
+    BigInt::power(lhs, rhs)
+  }
+  let ::power(base:BigInt, exponent:BigInt):BigInt {
+    let one = BigInt::fromI64(1)
+    let unit = base._limbs.count == 1 && base._limbs[0] == 1
+    if exponent._negative {
+      if base.isZero { return bigDivideByZero() }
+      if !unit { return BigInt(false, []) }
+    }
+    if unit {
+      let odd = exponent._limbs.count > 0 && exponent._limbs[0] & 1 != 0
+      return if base._negative && odd { base } else { one }
+    }
+    if exponent.isZero { return one }
+    if base.isZero { return base }
+    // Any other number to a power past an Int64 is past any memory.
+    if exponent._limbs.count > 2 || exponent.i64 < 0 {
+      writeFd(2, \'the power of a BigInt is too large\\n\')
+      \'\'.slice(1, 0)
+    }
+    bigPower(base, exponent.i64)
+  }
+
+  let ::pow(
+    base:BigInt,
+    exponent:BigInt,
+    modulus:BigInt = BigInt::fromI64(0),
+  ):BigInt {
+    powBigInt(base, exponent, modulus)
+  }
+
+  // The integer that `s` is, as `Int64::parse` reads one: an optional
+  // sign, then decimal digits, or `0x` and hex digits. nil for anything
+  // else.
+  let ::parse(s:Bytes):BigInt? {
+    var i = 0
+    let neg = s.startsWith(\'-\')
+    if neg || s.startsWith(\'+\') { i = 1 }
+    var base:U64 = 10
+    if partAt(s, i, \'0x\') || partAt(s, i, \'0X\') {
+      base = 16
+      i = i + 2
+    }
+    if i == s.count { return nil }
+    var limbs:[U64] = []
+    // The digits are gathered into chunks that a limb holds.
+    var chunk:U64 = 0
+    var scale:U64 = 1
+    while i < s.count {
+      let d = hexValue(I64(s[i]))
+      if d < 0 || d >= I64(base) { return nil }
+      chunk = chunk * base + U64(d)
+      scale = scale * base
+      if scale * base > 0xffffffff {
+        bigScale(var limbs, scale, chunk)
+        chunk = 0
+        scale = 1
+      }
+      i = i + 1
+    }
+    if scale > 1 { bigScale(var limbs, scale, chunk) }
+    bigShrink(var limbs)
+    .some(bigMake(neg, limbs))
+  }
+
+  // What `42n` is: the number its digits are.
+  let ::literal(digits:Bytes):BigInt {
+    BigInt::parse(digits) ?? BigInt(false, [])
+  }
+
+  let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):String {
+    checkRadix(radix)
+    let digits = bigDigits(._limbs, radix)
+    numberText(._negative, .isZero, digits, radix, sign, prefix)
+  }
+  let .textSign(sign:Bool, radix:I64 = 10, prefix:Bool = false):String {
+    .textRadix(radix, sign: sign, prefix: prefix)
+  }
+  let .textPrefix(prefix:Bool, radix:I64 = 10, sign:Bool = false):String {
+    .textRadix(radix, sign: sign, prefix: prefix)
+  }
+  let .hex:String { .textRadix(16, sign: true, prefix: true) }
+  let .oct:String { .textRadix(8, sign: true, prefix: true) }
+  let .bin:String { .textRadix(2, sign: true, prefix: true) }
+}
+
+extend BigInt:Numeric {
+  let .plus(y:BigInt):BigInt {
+    if ._negative == y._negative {
+      return bigMake(._negative, bigAdd(._limbs, y._limbs))
+    }
+    let c = bigCompare(._limbs, y._limbs)
+    if c == 0 { return BigInt(false, []) }
+    if c > 0 {
+      bigMake(._negative, bigSub(._limbs, y._limbs))
+    } else {
+      bigMake(y._negative, bigSub(y._limbs, ._limbs))
+    }
+  }
+  let .minus(y:BigInt):BigInt { .plus(y.unaryMinus()) }
+  let .times(y:BigInt):BigInt {
+    bigMake(._negative != y._negative, bigMul(._limbs, y._limbs))
+  }
+  // The quotient drops its fraction, and the remainder has the sign of
+  // the number divided, as with the other integers.
+  let .div(y:BigInt):BigInt { .quotRem(y).quot }
+  let .unaryPlus():BigInt { self }
+  let .abs():BigInt { BigInt(false, ._limbs) }
+}
+extend BigInt:SignedInteger {
+  let .unaryMinus():BigInt { bigMake(!._negative, ._limbs) }
+}
+extend BigInt:Equatable {
+  let .equals(y:BigInt):Bool {
+    ._negative == y._negative && bigCompare(._limbs, y._limbs) == 0
+  }
+}
+extend BigInt:Comparable {
+  let .less(y:BigInt):Bool {
+    if ._negative != y._negative { return ._negative }
+    let c = bigCompare(._limbs, y._limbs)
+    if ._negative { c > 0 } else { c < 0 }
+  }
+}
+extend BigInt:Hashable {
+  let .hashValue:I64 {
+    var h = if ._negative { 1 } else { 0 }
+    for limb in ._limbs { h = h &* 1000003 &+ limb.i64 }
+    h
+  }
+}
+extend BigInt:Printable {
+  let .text():String { .textRadix(10) }
+}
+
+// `BigInt(x)` of a float: `x` without its fraction. One that is not a
+// number, or is an infinity, has no integer to be, and traps.
+let bigIntOfFloat(x:F64):BigInt {
+  if x != x || x - x != 0.0 {
+    writeFd(2, \'BigInt of a float that is not finite\\n\')
+    \'\'.slice(1, 0)
+  }
+  // The size of an odd integer times a power of two.
+  let size = BigInt::fromI64(floatSignificand(x))
+  let e = floatExponent(x)
+  let whole = if e < 0 { size.shiftRight(0 - e) } else { size.shiftLeft(e) }
+  if x < 0.0 { whole.unaryMinus() } else { whole }
+}
+
+// `I64(x)`, `U8(x)` and the like of a BigInt: the same number, and a
+// trap where the type does not hold it, as arithmetic past it would be.
+let integerOfBig<I:Integer>(x:BigInt):I {
+  let r = I::fromI64(x.i64)
+  if !bigIntOf(r).equals(x) { return I::fromI64(I64::max + 1) }
+  r
+}
+
+// `BigInt(x)` of a BigInt.
+let bigIntOfBig(x:BigInt):BigInt { x }
+
+// `BigInt(n)`: an integer of any type as a BigInt.
+let bigIntOf<I:Integer>(n:I):BigInt {
+  let low = BigInt::fromI64(n.i64)
+  // A UInt64 past the greatest Int64 wrapped around on the way.
+  if n > I::fromI64(0) && low._negative {
+    low.plus(BigInt::fromI64(1).shiftLeft(64))
+  } else {
+    low
+  }
+}
+
 // `x`, an Int64, as an integer of type `I`. If it does not fit, it traps
 // as the arithmetic that made it would have.
 let fitted<I:Integer>(x:I64):I {

@@ -23,6 +23,7 @@ enum TokKind {
   .tmplMid,
   .tmplTail,
   .regexpLit,
+  .bigLit,
 }
 
 // Where an operator stands, by the spaces around it: between two values,
@@ -184,6 +185,13 @@ let hexOf(n:I64):Bytes {
     if rest == 0 { return out }
   }
   out
+}
+
+// Decimal digits without the zeros before them.
+let unpadded(digits:Bytes):Bytes {
+  var k = 0
+  while k + 1 < digits.count && I64(digits[k]) == 48 { k += 1 }
+  digits.slice(k, digits.count)
 }
 
 // Hex digits as the same number in decimal, however long it is.
@@ -472,6 +480,15 @@ extend Lexer {
       }
     } else if hex && float {
       ast.fail(pos, 'a hex float needs an exponent, as in `0x1.8p0`')
+    }
+    if !float && .at(j) == 110 && !isIdent(.at(j + 1)) {
+      // `42n` is a BigInt, of as many digits as are written. It is
+      // handed on in decimal, as a hex integer is.
+      let digits = unscored(.src.slice(start, j))
+      let decimal = if hex { hexToDecimal(digits) } else { unpadded(digits) }
+      .push(.bigLit, decimal, pos)
+      .advance(j + 1 - i)
+      return
     }
     if isIdent(.at(j)) {
       ast.fail(pos, 'identifier cannot start with a digit')

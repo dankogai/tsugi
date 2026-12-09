@@ -68,7 +68,9 @@ let main() {
 - A `_` may stand between two digits, to group them: `1_000_000`,
   `0xffff_ffff`, `6.022_140_76e23`, `1e1_0`. It changes nothing. It goes
   between digits only, so `1_`, `1_.5`, `1e_5` and `0x_ff` are errors.
-- There are no octal or binary forms, and no suffixes that pick a type.
+- An integer with `n` right after it, `42n` or `0xffn`, is a
+  [`BigInt`](BigInt.md), of as many digits as are written.
+- There are no octal or binary forms, and no other suffix picks a type.
 
 ## Bool and text
 

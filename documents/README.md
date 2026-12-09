@@ -13,6 +13,7 @@ Each standard type has a page of its own:
 | Document                             | Type                                         |
 | ------------------------------------ | -------------------------------------------- |
 | [Integers.md](Integers.md)           | `Int64`                                      |
+| [BigInt.md](BigInt.md)               | `BigInt` and `42n`, an integer of any size   |
 | [FloatingPoint.md](FloatingPoint.md) | `Float64` and `Float32`, and floats as text  |
 | [Complex.md](Complex.md)             | `Complex<F>` and `GaussianInt<I>`            |
 | [Bool.md](Bool.md)                   | `Bool`                                       |

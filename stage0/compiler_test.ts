@@ -44,6 +44,7 @@ function sources(dir: string): string[] {
 
 const KINDS: Record<TokKind, string> = {
   int: "intLit",
+  big: "bigLit",
   float: "floatLit",
   str: "strLit",
   regexp: "regexpLit",

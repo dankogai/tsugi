@@ -30,6 +30,7 @@ The [documents](documents/) folder has the full story:
 - [reference](documents/reference.md): every rule and built-in
 - a page for each standard type:
   [Integers](documents/Integers.md),
+  [BigInt](documents/BigInt.md),
   [FloatingPoint](documents/FloatingPoint.md),
   [Complex](documents/Complex.md),
   [Bool](documents/Bool.md), [Bytes](documents/Bytes.md),
@@ -208,6 +209,10 @@ and runs every golden test in `stage0/tests`.
   `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude` and `T::ulpOfOne`
 - a trait can ask for a property of the type, `let ::max:Self`, which an
   extension gives as `let ::max = 255`
+- `BigInt`, an integer of any size, written `42n` as in JavaScript:
+  `2n ** 100n`, with `+ - * / % **`, the bitwise operators and shifts,
+  `pow(a, b, m)`, `BigInt(n)`, `I64(x)` and `F64(x)`; a number written
+  beside one is made one, `x + 1` and `x == 0`
 - complex numbers: `Complex<F>` of either float type, `1.0 + 2.0.i`, with
   `+ - * /`, `z.abs`, `z.arg`, C11's functions (`exp(z)`, `sqrt(z)`,
   `Complex<F64>::atanh(z)`, `conj(z)`) and Annex G's infinities and
@@ -437,7 +442,8 @@ and runs every golden test in `stage0/tests`.
   a parameter bound by it then has too
 - `a + b` on a struct is `a.plus(b)`, and so on for `- * / %` and unary
   `-` and `+`; a number beside one is made one by `Type::fromReal(n)`.
-  `==` takes no such number: `z == 1.0 + 0.0.i`, not `z == 1.0`
+  `==` takes no such number: `z == 1.0 + 0.0.i`, not `z == 1.0`; but
+  beside a `BigInt` a number written out does, `x == 0`
 - trait extensions: `extend Sequence { let .map<U>(f:(Element):U):[U] { ... } }`
   gives a function to every type of a trait, written once in terms of
   what the trait asks for; a type's own function of that name wins. A

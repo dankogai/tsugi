@@ -1,0 +1,111 @@
+// The work that benchmark/run.ts times, with tsugi's BigInt:
+//
+//   bigint.wasm NAME N
+//
+// does the work called NAME at the size N, and says a number that the
+// same work in bigint.js must say too.
+
+let modulus = 1_000_000_007n
+
+// The product of 1 to n.
+let factorial(n:I64):BigInt {
+  var product = 1n
+  for i in 2 ... n { product *= BigInt(i) }
+  product
+}
+
+// The nth Fibonacci number, by n additions.
+let fibonacci(n:I64):BigInt {
+  var a = 0n
+  var b = 1n
+  for i in 0 ..< n { (a, b) = (b, a + b) }
+  a
+}
+
+// A number of `bits` bits that is the same wherever it is made.
+let made(bits:I64, seed:I64):BigInt {
+  var x = BigInt(seed)
+  while x.bitWidth < bits { x = x * x + BigInt(seed) }
+  x >> (x.bitWidth - bits)
+}
+
+let work(name:Bytes, n:I64):BigInt {
+  if name == 'factorial' { return factorial(n) % modulus }
+  if name == 'fibonacci' { return fibonacci(n) % modulus }
+  if name == 'power' { return 3n ** BigInt(n) % modulus }
+  if name == 'multiply' {
+    // 50 products of two numbers of n bits.
+    let a = made(n, 3)
+    let b = made(n, 7)
+    var sum = 0n
+    for i in 0 ..< 50 { sum += (a + BigInt(i)) * b % modulus }
+    return sum % modulus
+  }
+  if name == 'square' {
+    // 50 squares of a number of n bits.
+    let a = made(n, 3)
+    var sum = 0n
+    for i in 0 ..< 50 {
+      let x = a + BigInt(i)
+      sum += x * x % modulus
+    }
+    return sum % modulus
+  }
+  if name == 'divide' {
+    // 50 quotients of a number of 2n bits by one of n bits.
+    let a = made(2 * n, 3)
+    let b = made(n, 7)
+    var sum = 0n
+    for i in 0 ..< 50 { sum += (a + BigInt(i)) / b % modulus }
+    return sum % modulus
+  }
+  if name == 'modpow' {
+    // 5 powers modulo a number of n bits, of exponents of n bits: what
+    // RSA does with a key of that size.
+    let m = made(n, 3) | 1
+    let e = made(n, 5)
+    var sum = 0n
+    for i in 0 ..< 5 { sum += pow(made(n - 1, 7) + BigInt(i), e, m) }
+    return sum % modulus
+  }
+  if name == 'text' {
+    // A number of n bits as decimal text, 5 times.
+    let a = made(n, 3)
+    var count = 0
+    for i in 0 ..< 5 { count += (a + BigInt(i)).text().bytes.count }
+    return BigInt(count)
+  }
+  if name == 'parse' {
+    // And read back from it, 5 times.
+    let digits = made(n, 3).text().bytes
+    var sum = 0n
+    for i in 0 ..< 5 {
+      sum += (BigInt::parse(digits) ?? 0n) % modulus + BigInt(i)
+    }
+    return sum % modulus
+  }
+  if name == 'small' {
+    // n steps of arithmetic on numbers of about 128 bits.
+    var x = 1n
+    let m = 2n ** 127n - 1
+    for i in 0 ..< n { x = (x * x + BigInt(i)) % m }
+    return x % modulus
+  }
+  if name == 'collatz' {
+    // The steps from 2 ** n - 1 down to 1, by halving and tripling.
+    var x = 2n ** BigInt(n) - 1
+    var steps = 0
+    while x != 1 {
+      x = if x & 1 == 0 { x >> 1 } else { 3 * x + 1 }
+      steps += 1
+    }
+    return BigInt(steps)
+  }
+  0n
+}
+
+let main() {
+  let given = args()
+  if given.count < 2 { return }
+  say(work(given[0], I64::parse(given[1]) ?? 0))
+}

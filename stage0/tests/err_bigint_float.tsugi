@@ -1,0 +1,1 @@
+let main() { say(1.5n) }

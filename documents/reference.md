@@ -58,6 +58,7 @@ gentler introduction read [tour.md](tour.md) first.
 | Kind    | Examples                         | Notes                                                    |
 | ------- | -------------------------------- | -------------------------------------------------------- |
 | integer | `42` `0xff` `1_000`              | an `Int64`, or the integer type that is wanted; it must fit |
+| `BigInt` | `42n` `0xffn` `1_000n`          | an integer of any size: an integer with `n` right after it |
 | float   | `1.5` `1e9` `2.5e-3`             | a point needs a digit on both sides                      |
 | float   | `0x1.8p3` `0x.8p1` `0x1p-1074`   | hex digits, then `p` and a power of two; `p` is required |
 | Bool    | `true` `false`                   |                                                          |
@@ -104,6 +105,7 @@ backtick.
 | `Int64`, or `I64`        | integers from -2^63 to 2^63 - 1; see [Integers.md](Integers.md) |
 | `Int8` `Int16` `Int32`, or `I8` `I16` `I32` | integers of 8, 16 and 32 bits; see [Integers.md](Integers.md#other-sizes) |
 | `UInt8` `UInt16` `UInt32` `UInt64`, or `U8` `U16` `U32` `U64` | integers from 0, of that many bits |
+| `BigInt`                 | integers of any size, written `42n`; see [BigInt.md](BigInt.md) |
 | `Byte`                   | one element of a `Bytes`; see [Bytes.md](Bytes.md#byte)   |
 | `Float64`, or `F64`      | IEEE 754 binary64; see [FloatingPoint.md](FloatingPoint.md) |
 | `Float32`, or `F32`      | IEEE 754 binary32; see [FloatingPoint.md](FloatingPoint.md#float32)   |
@@ -123,8 +125,8 @@ backtick.
 | `module.Name`            | a type declared in an imported module                     |
 
 Each of the standard types has a page of its own, with examples:
-[Integers](Integers.md), [FloatingPoint](FloatingPoint.md),
-[Bool](Bool.md), [Bytes](Bytes.md), [Array](Array.md), [Map](Map.md),
+[Integers](Integers.md), [BigInt](BigInt.md),
+[FloatingPoint](FloatingPoint.md), [Bool](Bool.md), [Bytes](Bytes.md), [Array](Array.md), [Map](Map.md),
 [Optional](Optional.md), [Ref](Ref.md), [Result](Result.md) and
 [Tuple](Tuple.md).
 [type.md](type.md) maps them all, and [Function.md](Function.md),
@@ -1148,7 +1150,13 @@ is a number, a literal or of a number type, and the type has a function
 `::fromReal`, the number is first made `Type::fromReal(n)`: `1.0 + z` is
 `Complex::fromReal(1.0).plus(z)`. Compound assignments follow, as `a += b`
 is `a = a + b`. Comparisons do not: both operands of `==`, `!=`, `<` and
-the rest are of one type, so `z == 1.0` is an error.
+the rest are of one type, so `z == 1.0` is an error. Two things go
+further. Beside a [`BigInt`](BigInt.md) only a number written out is
+made one, not one of a number type, and in a comparison and beside a
+bitwise operator as well: `x == 0` and `x & 0xff`, but not `x + n` of an
+`Int64` `n`. And a number written out beside `**`, or beside an operator
+the program declares, is made the type where the operator's function
+takes two of the type and none takes the number as it is: `x ** 2`.
 
 `a === b` says whether the two are identical, and `a !== b` that they
 are not. It is what JavaScript's `Object.is` is, asks nothing of the
@@ -1453,8 +1461,8 @@ may be written or left out, and its function may be a trailing closure.
 `pow` is two functions too, told apart by the first argument: of
 integers it is [`pow(base, exponent, modulus: m)`](Integers.md#pow-with-a-modulus),
 and it is that one as well where an argument is named `base`,
-`exponent` or `modulus`; otherwise it is the one of floats and complex
-numbers. [Toplevel.md](Toplevel.md) has every bare name in one place.
+`exponent` or `modulus`; of [`BigInt`s](BigInt.md#powers) it is a third;
+otherwise it is the one of floats and complex numbers. [Toplevel.md](Toplevel.md) has every bare name in one place.
 
 ## Standard library
 
@@ -1469,13 +1477,15 @@ struct Iterator<Element> { ... }
 struct Set<T> { ... }
 struct Complex<F> { .real:F, .imag:F }
 struct GaussianInt<I> { .real:I, .imag:I }
+struct BigInt { ... }
 ```
 
 `Complex<F>` of a `FloatingPoint` `F` is a complex number, with the
 arithmetic operators, C11's functions and Annex G's special values;
 `GaussianInt<I>` of an `Integer` `I` is one with integer parts, whose
 `/` rounds to the nearest. `y.i` is `yi` of any number `y`.
-[Complex.md](Complex.md) has them in full.
+[Complex.md](Complex.md) has them in full. A `BigInt` is an integer of
+any size, written `42n`: [BigInt.md](BigInt.md).
 
 `T?` implements `Equatable` when `T` does, and `Printable` likewise, as `nil` or
 `some(x)`. `Result<T, E>` does when both `T` and `E` do, and prints as

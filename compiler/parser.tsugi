@@ -2421,8 +2421,9 @@ extend Parser {
     let glued = next.kind == .op && next.text == '=' &&
       next.pos.line == here.line && next.pos.col == here.col + 1
     let k = next.kind
-    let operand = k == .intLit || k == .floatLit || k == .lower ||
-      k == .upper || k == .strLit || k == .textLit || k == .tmplHead
+    let operand = k == .intLit || k == .bigLit || k == .floatLit ||
+      k == .lower || k == .upper || k == .strLit || k == .textLit ||
+      k == .tmplHead
     if (glued || operand) && next.pos.line == here.line {
       ast.fail(
         here,
@@ -2574,6 +2575,24 @@ extend Parser {
     if t.kind == .intLit {
       .i += 1
       return expression(pos, .intExpr(text: t.text))
+    }
+    if t.kind == .bigLit {
+      // `42n` is `BigInt::fromI64(42)`, and one of more digits than an
+      // Int64 is sure to hold is `BigInt::literal` of them.
+      .i += 1
+      let small = t.text.count <= 18
+      let callee = expression(pos, .staticExpr(
+        tyName: 'BigInt',
+        mod: nil,
+        name: if small { 'fromI64' } else { 'literal' },
+        namePos: pos,
+        head: 'core.BigInt',
+      ))
+      let digits = expression(
+        pos,
+        if small { .intExpr(text: t.text) } else { .strExpr(value: t.text) },
+      )
+      return expression(pos, .callExpr(callee: callee, args: [digits]))
     }
     if t.kind == .floatLit {
       .i += 1

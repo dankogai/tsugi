@@ -1,0 +1,4 @@
+let main() {
+  let n = 5
+  say(2n < n)
+}

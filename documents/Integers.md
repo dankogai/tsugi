@@ -7,7 +7,8 @@ are `I8`, `I16`, `I32`, and `U8`, `U16`, `U32` and `U64` without a sign.
 
 `I64` and `Int64` are one type under two names, and can be mixed freely.
 The compiler's messages use the long one. There is no `Int`; a size is
-always stated.
+always stated. An integer with no size at all is a
+[`BigInt`](BigInt.md), written `42n`.
 
 ## Arithmetic
 

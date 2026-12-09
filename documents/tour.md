@@ -1646,7 +1646,8 @@ still reach the standard ones.
 
 - [reference.md](reference.md) states every rule.
 - Each standard type has a page of its own: [Integers.md](Integers.md),
-  [FloatingPoint.md](FloatingPoint.md), [Bool.md](Bool.md),
+  [BigInt.md](BigInt.md), [FloatingPoint.md](FloatingPoint.md),
+  [Bool.md](Bool.md),
   [Bytes.md](Bytes.md), [Array.md](Array.md), [Map.md](Map.md),
   [Set.md](Set.md), [Sequence.md](Sequence.md),
   [Optional.md](Optional.md), [Result.md](Result.md) and

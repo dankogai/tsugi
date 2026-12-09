@@ -1,0 +1,341 @@
+# BigInt
+
+A `BigInt` is an integer of any size: its arithmetic never overflows. One
+is written with an `n` after its digits, `42n`, as in JavaScript. It is
+known in every program, with no `use`.
+
+```tsugi
+let factorial(n:BigInt):BigInt {
+  if n < 2 { 1n } else { n * factorial(n - 1) }
+}
+
+let main() {
+  say(2n ** 100n)
+  say(factorial(30n))
+  say(9223372036854775807n + 1)
+  say(0xffff_ffff_ffff_ffff_ffffn)
+  say(123_456_789_012_345_678_901_234_567_890n % 97)
+}
+```
+
+```text
+1267650600228229401496703205376
+265252859812191058636308480000000
+9223372036854775808
+1208925819614629174706175
+52
+```
+
+- A literal is an integer literal with `n` right after it: decimal or,
+  after `0x`, hexadecimal, of as many digits as it takes, with `_`
+  between digits. `1.5n` and `1e9n` are errors.
+- A minus sign is not part of it: `-42n` is `-` applied to `42n`.
+- It is no pattern of a `match` and no end of a range.
+
+## Arithmetic
+
+```tsugi
+let main() {
+  let a = 123456789012345678901234567890n
+  let b = -987654321n
+  say(a + b)
+  say(a - b)
+  say(a * b)
+  say(a / b)
+  say(a % b)
+  say(a.quotRem(b))
+  say(-a)
+  say(b.abs())
+  say([a.signum, b.signum, 0n.signum])
+  say(a > b && b < 0)
+  say([a, b, 0n].sorted(by: { x, y in x < y }))
+}
+```
+
+```text
+123456789012345678900246913569
+123456789012345678902222222211
+-121932631124828532112482853211126352690
+-124999998873437499901
+574845669
+(-124999998873437499901, 574845669)
+-123456789012345678901234567890
+987654321
+[1, -1, 0]
+true
+[-987654321, 0, 123456789012345678901234567890]
+```
+
+- `/` drops the fraction and `%` has the sign of the number divided, as
+  with [the other integers](Integers.md#arithmetic). `n.quotRem(d)` is
+  both at once, `(quot:, rem:)`.
+- Nothing overflows, so there is no `&+`, `&-`, `&*` or `&**`.
+- `==`, `!=`, `<`, `<=`, `>` and `>=` compare, and a `BigInt` is a key of
+  a [map](Map.md) and an element of a [set](Set.md).
+- `x.signum` is -1, 0 or 1, and `x.isZero` whether it is 0.
+
+## With other numbers
+
+```tsugi
+let main() {
+  let x = 2n ** 64n
+  say(x + 1)
+  say(1 - x)
+  say(x ** 2)
+  say(x == 0)
+  say(x > 18446744073709551615n)
+  let n = 5
+  say(x * BigInt(n))
+  var total = 0n
+  for i in 1 ... 30 { total += BigInt(i) * BigInt(i) }
+  say(total)
+}
+```
+
+```text
+18446744073709551617
+-18446744073709551615
+340282366920938463463374607431768211456
+false
+true
+92233720368547758080
+9455
+```
+
+- A number written out beside a `BigInt` is made one: `x + 1`, `1 - x`,
+  `x ** 2`, `x == 0`, `x & 0xff`. It is an `Int64` first, so one past
+  9223372036854775807 takes its own `n`.
+- A number in a variable is not: `x * n` of an `Int64` `n` is an error,
+  and `x * BigInt(n)` says what is meant.
+
+## Powers
+
+```tsugi
+let main() {
+  say(3n ** 100n)
+  say((-2n) ** 63n)
+  say(2n ** -1n)
+  say(pow(3n, 100n))
+  say(pow(3n, 100n, 1_000_000_007n))
+  say(pow(base: 3n, exponent: -1n, modulus: 7n))
+  say(BigInt::pow(4n, 13n, 497n))
+  // Fermat's test: 2 ** (p - 1) is 1 modulo a prime p.
+  let p = 2n ** 127n - 1
+  say(pow(2n, p - 1, p))
+}
+```
+
+```text
+515377520732011331036461129765621272702107522001
+-9223372036854775808
+0
+515377520732011331036461129765621272702107522001
+886041711
+5
+445
+1
+```
+
+- `a ** b` binds and groups as it does for
+  [the other integers](Integers.md#powers), and a power below 0 is what
+  `/` makes of it: 0, but for a base of 1 or -1.
+- `pow(a, b)` is `a ** b`, and `pow(a, b, m)` is that power modulo `m`
+  with the sign of `m`, as [`pow` of the other
+  integers](Integers.md#pow-with-a-modulus) is and Python's is. It never
+  works the whole power out, so the exponent may be of any size. With an
+  exponent below 0 it is a power of the inverse of `a` modulo `m`.
+  `BigInt::pow` is the same function.
+
+## Bits
+
+```tsugi
+let main() {
+  let x = 2n ** 100n
+  say(x & (x - 1))
+  say((x - 1) & 0xff)
+  say(x | 1)
+  say(x ~ (x | 1))
+  say(~x)
+  say(-1n & x)
+  say(1n << 100 == x)
+  say(x >> 98)
+  say(-5n >> 1)
+  say(x.bitWidth)
+}
+```
+
+```text
+0
+255
+1267650600228229401496703205377
+1
+-1267650600228229401496703205377
+1267650600228229401496703205376
+true
+4
+-3
+101
+```
+
+- `&`, `|`, `~` and prefix `~` work on the bits of the number in two's
+  complement, with as many bits as it takes: a negative number has ones
+  all the way up, so `-1n & x` is `x`.
+- `x << n` and `x >> n` shift by an `Int64` `n`, not by a `BigInt`. `>>`
+  goes toward the lower integer, as it does for an `Int64`: `-5n >> 1` is
+  -3. A negative `n` shifts the other way. There is no `&<<` or `&>>`.
+- `x.bitWidth` is the number of bits the size of `x` takes, without its
+  sign: 0 for 0, and 101 for 2¹⁰⁰.
+
+## To and from other types
+
+```tsugi
+let main() {
+  let most:U64 = 18446744073709551615
+  say(BigInt(42))
+  say(BigInt(most) + 1)
+  say(BigInt(-1.5e30))
+  say(BigInt(2.9))
+  say(I64(2n ** 62n))
+  say(U8(255n))
+  say((2n ** 64n + 5).i64)
+  say(F64(2n ** 100n))
+  say(F64(9007199254740993n))
+  say(F64(10n ** 400n))
+}
+```
+
+```text
+42
+18446744073709551616
+-1499999999999999889089448902656
+2
+4611686018427387904
+255
+5
+1.2676506002282294e+30
+9007199254740992
+inf
+```
+
+- `BigInt(n)` takes an integer of any type, and `BigInt(x)` a `Float64`
+  without its fraction. A float that is `nan` or an infinity traps.
+- `I64(x)`, `U8(x)` and the others are the same number in that type, and
+  trap if it does not fit. `x.i64` never traps: it is the lowest 64 bits,
+  so it wraps around.
+- `F64(x)`, or `x.f64`, is the nearest `Float64`, a tie going to the even
+  one, and an infinity past the greatest.
+
+## As text
+
+```tsugi
+let main() {
+  let x = 2n ** 70n - 1
+  say(x)
+  say(x.text(radix: 16))
+  say(x.text(radix: 36))
+  say(x.text(sign: true))
+  say(x.hex)
+  say((-255n).bin)
+  say(BigInt::parse('1180591620717411303423'))
+  say(BigInt::parse('-0xff'))
+  say(BigInt::parse('12 apples'))
+}
+```
+
+```text
+1180591620717411303423
+3fffffffffffffffff
+6x5kxtvuwilukf
++1180591620717411303423
++0x3fffffffffffffffff
+-0b11111111
+some(1180591620717411303423)
+some(-255)
+nil
+```
+
+- `x.text()` is the number in decimal, which `say(x)` writes, and
+  `x.text(radix: r, sign: s, prefix: p)`, `x.hex`, `x.oct` and `x.bin`
+  are as they are [for an `Int64`](Integers.md#in-other-bases).
+- `BigInt::parse(s)` is the integer that all of `s` is, as a `BigInt?`:
+  an optional sign, then decimal digits, or `0x` and hex digits, however
+  many. Anything else gives `nil`.
+
+## Everything it has
+
+| Written                  | Result    | Is                                    |
+| ------------------------ | --------- | ------------------------------------- |
+| `42n`, `0x2an`           | `BigInt`  | a literal                             |
+| `BigInt(n)`              | `BigInt`  | an integer of any type, or a `Float64` without its fraction |
+| `a + b`, `a - b`, `a * b` | `BigInt` | the sum, the difference, the product  |
+| `a / b`, `a % b`         | `BigInt`  | the quotient without its fraction, and the remainder |
+| `a.quotRem(b)`           | `(quot:BigInt, rem:BigInt)` | both                |
+| `-a`, `+a`, `a.abs()`    | `BigInt`  | the other sign, the same, and without one |
+| `a ** b`                 | `BigInt`  | the power                             |
+| `pow(a, b)`, `pow(a, b, m)`, `BigInt::pow(a, b, m)` | `BigInt` | the power, and the power modulo `m` |
+| `a == b`, `a < b` and the rest | `Bool` | how they compare                   |
+| `a & b`, `a \| b`, `a ~ b`, `~a` | `BigInt` | and, or, exclusive or, and not, bit by bit |
+| `a << n`, `a >> n`       | `BigInt`  | shifted by `n`, an `Int64`            |
+| `a.signum`               | `Int64`   | -1, 0 or 1                            |
+| `a.isZero`               | `Bool`    | whether it is 0                       |
+| `a.bitWidth`             | `Int64`   | the bits its size takes               |
+| `I64(a)`, `U8(a)` and the others | that type | the same number, or a trap    |
+| `a.i64`                  | `Int64`   | its lowest 64 bits                    |
+| `F64(a)`, `a.f64`        | `Float64` | the nearest float                     |
+| `a.text()`, `a.text(radix: r)`, `a.hex`, `a.oct`, `a.bin` | `String` | as text |
+| `BigInt::parse(s)`       | `BigInt?` | the integer that `s`, a `Bytes`, is   |
+| `a.hashValue`            | `Int64`   | what a map keeps it by                |
+
+## Traits
+
+`BigInt` is `Numeric`, `SignedInteger`, `Equatable`, `Comparable`,
+`Hashable` and `Printable`, so a function of any of those takes one:
+
+```tsugi
+let sum<T:Numeric>(xs:[T], zero:T):T {
+  var total = zero
+  for x in xs { total = total + x }
+  total
+}
+
+let main() {
+  say(sum([1n, 2n ** 64n, 3n], 0n))
+  var seen:[BigInt:Bytes] = [:]
+  seen[2n ** 80n] = 'large'
+  say(seen[1208925819614629174706176n] ?? 'none')
+  say(Set([1n, 2n, 1n]).count)
+}
+```
+
+```text
+18446744073709551620
+large
+2
+```
+
+It is not [`Integer`](trait.md), which asks for a greatest and a least
+value and for arithmetic that wraps around: a function of `T:Integer`
+does not take one.
+
+## Traps
+
+| Operation               | Traps when                                      |
+| ----------------------- | ----------------------------------------------- |
+| `a / b`, `a % b`, `a.quotRem(b)` | `b` is 0                               |
+| `a ** b`                | `a` is 0 and `b` below 0, or `b` is past an `Int64` and `a` is not 0, 1 or -1 |
+| `pow(a, b, m)`          | `a` has no inverse modulo `m` and `b` is below 0 |
+| `BigInt(x)`             | `x`, a float, is `nan` or an infinity           |
+| `I64(a)`, `U8(a)` and the others | `a` does not fit the type              |
+| `a.text(radix: r)`      | `r` is not from 2 to 36                         |
+
+Nothing else does, short of running out of memory.
+
+## How it is made
+
+A `BigInt` is a struct of core: a sign and the limbs of its size, 32 bits
+each. The arithmetic is tsugi's own: a product is worked out a limb at a
+time and, of large numbers, by Karatsuba's three products of halves; a
+quotient by Knuth's algorithm D; and text a chunk of digits at a time.
+The product of two numbers of a few thousand digits is quick; text, and
+the quotient of two numbers of many thousands, take time that grows with
+the square of their size.

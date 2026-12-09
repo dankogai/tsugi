@@ -40,7 +40,8 @@ let valueTexts(xs:[Value]):Bytes {
 }
 
 // As `say` shows the value: `42`, `[1, 2]`, `some(1)`, `(1, 2)`, and a
-// struct as its name with its fields, `Point(1, 2)`.
+// struct as its name with its fields, `Point(1, 2)`; a BigInt, which is
+// one, as its number.
 extend Value:Printable {
   let .text():String { String { _bytes: valueText(self) } }
 }
@@ -67,6 +68,7 @@ let valueText(v:Value):Bytes {
     }
     .set(xs) => 'Set([' ++ valueTexts(xs) ++ '])',
     .record(of, fields) => {
+      if of == 'core.BigInt' { return bigValueText(fields) }
       let inside = '(' ++ valueTexts(fields) ++ ')'
       if of.startsWith('core.Tuple') { return inside }
       valueName(of) ++ inside
@@ -77,6 +79,28 @@ let valueText(v:Value):Bytes {
     }
     .function(_) => '<function>',
   }
+}
+
+// A BigInt, which is a record of its sign and its limbs, as the number
+// it is.
+let bigValueText(fields:[Value]):Bytes {
+  let negative = match fields[0] {
+    .bool(b) => b,
+    _ => false,
+  }
+  var limbs:[U64] = []
+  match fields[1] {
+    .array(xs) => {
+      for x in xs {
+        match x {
+          .int(n) => limbs.push(U64::fromI64(n)),
+          _ => {}
+        }
+      }
+    }
+    _ => {}
+  }
+  BigInt(negative, limbs).text().bytes
 }
 
 // The same, element by element and field by field; a function is equal

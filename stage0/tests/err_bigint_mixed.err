@@ -1,0 +1,1 @@
+err_bigint_mixed.tsugi:3:12: error: argument 1 of `plus` must be BigInt, found Int64

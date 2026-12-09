@@ -10,6 +10,7 @@ a program declares, and how types are written.
 | ------------------------ | ------------------------------------ | ------------------------------------ |
 | `Int64`, or `I64`        | a whole number                       | [Integers.md](Integers.md)           |
 | `I8` to `I32`, `U8` to `U64` | a whole number of another size   | [Integers.md](Integers.md#other-sizes) |
+| `BigInt`                 | a whole number of any size           | [BigInt.md](BigInt.md)               |
 | `Byte`                   | one byte of a `Bytes`                | [Bytes.md](Bytes.md#byte)            |
 | `Float64`, `Float32`     | a floating-point number              | [FloatingPoint.md](FloatingPoint.md) |
 | `Bool`                   | `true` or `false`                    | [Bool.md](Bool.md)                   |

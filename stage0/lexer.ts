@@ -3,6 +3,7 @@ import { floatBits, floatBits32 } from "./float.ts";
 
 export type TokKind =
   | "int"
+  | "big"
   | "float"
   | "str"
   | "lower"
@@ -394,6 +395,14 @@ export function lex(src: string, file?: string): Tok[] {
         }
       } else if (hex && float) {
         fail(pos, "a hex float needs an exponent, as in `0x1.8p0`");
+      }
+      if (!float && at(j) === "n" && !isIdent(at(j + 1))) {
+        // `42n` is a BigInt, of as many digits as are written. It is
+        // handed on in decimal, as a hex integer is.
+        const digits = src.slice(i, j).replaceAll("_", "");
+        toks.push({ k: "big", text: BigInt(digits).toString(), pos });
+        advance(j + 1 - i);
+        continue;
       }
       if (isIdent(at(j))) {
         fail(pos, "identifier cannot start with a digit");

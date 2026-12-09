@@ -2089,7 +2089,8 @@ export function parse(
     const glued = next.k === "op" && next.text === "=" &&
       next.pos.line === toks[i].pos.line &&
       next.pos.col === toks[i].pos.col + 1;
-    const operand = ["int", "float", "lower", "upper", "str"].includes(next.k);
+    const operand = ["int", "big", "float", "lower", "upper", "str"]
+      .includes(next.k);
     if ((glued || operand) && next.pos.line === toks[i].pos.line) {
       fail(
         toks[i].pos,
@@ -2240,6 +2241,24 @@ export function parse(
     if (t.k === "int") {
       i++;
       return { k: "int", pos, text: t.text };
+    }
+    if (t.k === "big") {
+      // `42n` is `BigInt::fromI64(42)`, and one of more digits than an
+      // Int64 is sure to hold is `BigInt::literal` of them.
+      i++;
+      const small = t.text.length <= 18;
+      const callee: Expr = {
+        k: "static",
+        pos,
+        tyName: "BigInt",
+        name: small ? "fromI64" : "literal",
+        namePos: pos,
+        head: "core.BigInt",
+      };
+      const digits: Expr = small
+        ? { k: "int", pos, text: t.text }
+        : { k: "str", pos, value: t.text };
+      return { k: "call", pos, callee, args: [digits] };
     }
     if (t.k === "float") {
       i++;

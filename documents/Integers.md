@@ -385,7 +385,8 @@ err(divisionByZero)
 - `a + b`, `a - b`, `a * b`, `-a`, and `a / b` and `a % b` of the least
   signed value by -1 trap where the result does not fit the type, as in
   Swift. `&+`, `&-`, `&*` and `&/` wrap around instead, and so do `&+=`,
-  `&-=`, `&*=` and `&/=`. `&/` by zero still traps.
+  `&-=`, `&*=` and `&/=`. `&/` by zero still traps. `&<<=` and `&>>=`
+  shift as `&<<` and `&>>` do.
 - Each operator is a function of the type too: `a.plus(b)` is `a + b`,
   `minus`, `times`, `div`, `rem`, `unaryMinus` and `unaryPlus` are `-`,
   `*`, `/`, `%`, `-a` and `+a`, and `a.plusNocheck(b)` is `a &+ b`, as
@@ -431,6 +432,7 @@ err(divisionByZero)
   `a.powNocheck(b)`, wraps around instead, as `&*` does.
 - `a.powChecked(b)` is `.ok(a ** b)`, or `.err(.overflow)` where `**`
   would trap.
+- `a **= b` is `a = a ** b`, and `a &**= b` is `a = a &** b`.
 - A power below 0 is what `/` makes of it, `1 / a ** -b`: 1 of 1, 1 or -1
   of -1, and 0 of any other number. Of 0 it is a division by zero, which
   traps with `&**` too and is `.err(.divisionByZero)`. `0 ** 0` is 1.

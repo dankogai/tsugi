@@ -355,6 +355,10 @@ const COMPOUND = [
   "&-=",
   "&*=",
   "&/=",
+  "&<<=",
+  "&>>=",
+  "**=",
+  "&**=",
 ];
 
 // The types the compiler itself has, which core does not declare: `STD::`

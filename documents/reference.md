@@ -980,7 +980,7 @@ between its braces, optionally followed by a final expression.
 | `name = expr`                | assigns to a `var`                                        |
 | `expr[index] = expr`         | stores into an `Array` or `Bytes`; sets a key of a `Map`  |
 | `expr.field = expr`          | stores into a struct                                      |
-| `target += expr`             | `target = target + expr`; also `-=` `*=` `/=` `%=` `++=` `&=` `\|=` `~=` `<<=` `>>=` `&+=` `&-=` `&*=` `&/=` |
+| `target += expr`             | `target = target + expr`; also `-=` `*=` `/=` `%=` `++=` `&=` `\|=` `~=` `<<=` `>>=` `&<<=` `&>>=` `**=` `&+=` `&-=` `&*=` `&/=` `&**=` |
 | `expr`                       | evaluates `expr` and discards the value                   |
 
 - A name is in scope from the end of its own `let` or `var` to the end of the

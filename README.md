@@ -491,7 +491,8 @@ and runs every golden test in `stage0/tests`.
   at one field and no other
 - `if let x = m[k] { ... } else { ... }` for a value that may be missing
   (any pattern works: `if let .box(w, h) = s`), and `m[k] ?? 0` for a default
-- `x += 1`, and `-=` `*=` `/=` `%=` `++=` `&=` `|=` `~=` `<<=` `>>=`
+- `x += 1`, and `-=` `*=` `/=` `%=` `**=` `++=` `&=` `|=` `~=` `<<=` `>>=`,
+  and `&+=` `&-=` `&*=` `&/=` `&**=` `&<<=` `&>>=`
 - three kinds of type: `struct Point { .x:I64, .y:I64 }` has all of its
   fields, `union Shape { .dot, .box(I64, I64) }` is one of its choices,
   and `enum Signal { .red, .yellow, .green }` is one of a list of names. An

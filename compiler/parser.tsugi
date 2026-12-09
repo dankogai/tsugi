@@ -365,7 +365,7 @@ let ranged(e:ast.Expr):(ast.Expr, ast.Expr?, Bool) {
 }
 let compound = [
   '+=', '-=', '*=', '/=', '%=', '++=', '&=', '|=', '~=', '<<=', '>>=', '&+=',
-  '&-=', '&*=', '&/=',
+  '&-=', '&*=', '&/=', '&<<=', '&>>=', '**=', '&**=',
 ]
 
 // Expressions that end in `}` and can stand as a statement without `;`.

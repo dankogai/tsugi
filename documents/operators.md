@@ -136,8 +136,8 @@ let main() {
   operators do this: both sides of `==`, `!=` and the comparisons are of
   one type, so `z == 1.0` is an error and `z == 1.0 + 0.0.i` is the way
   to ask it.
-- `a += b` is `a = a + b`, as for numbers, and so are `-=`, `*=`, `/=`
-  and `%=`.
+- `a += b` is `a = a + b`, as for numbers, and so are `-=`, `*=`, `/=`,
+  `%=`, `**=` and the ones that wrap around, `&+=` and the others.
 - On a type parameter, the function is the one its traits ask for: with
   `T:Plus`, where `Plus` asks for `plus`, `a + b` adds two `T`s.
 

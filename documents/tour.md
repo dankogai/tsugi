@@ -558,8 +558,9 @@ That is the one place where values with and without names meet:
 A field can have a default value, and may then be left out. The
 default is worked out afresh for each value, so two structs never share one
 array. `x += 1` is short for `x = x + 1`, and every other binary operator
-that is not a comparison has its own: `-=`, `*=`, `/=`, `%=`, `++=`, `&=`,
-`|=`, `~=`, `<<=` and `>>=`.
+that is not a comparison has its own: `-=`, `*=`, `/=`, `%=`, `**=`,
+`++=`, `&=`, `|=`, `~=`, `<<=` and `>>=`, and `&+=` and the others of
+the operators that wrap around.
 
 ```tsugi
 struct Counter { .name:Bytes, .n:I64 = 0, .log:[I64] = [] }

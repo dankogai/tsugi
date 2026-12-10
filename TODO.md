@@ -105,8 +105,6 @@ golden tests there. What is left before stage0 can go:
 
 ## Hosts
 
-- [`host/node.js`](host/README.md) run by Node itself: it has been run by
-  Bun, and by Deno as far as that is Node.
 - `bin/tsugi-js` with a way to say which servers a program may reach
   under Deno, which now asks at each.
 - A page that runs a program in a worker, so that one that runs long

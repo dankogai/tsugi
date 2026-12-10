@@ -5,12 +5,13 @@ module that asks its host for WASI, and one built with `--js` asks for the
 engine's [`BigInt`](../documents/BigInt.md) and
 [`Promise`](../documents/Promise.md) too. These files are that host.
 
-| File                     | Is                                             |
-| ------------------------ | ---------------------------------------------- |
-| [tsugi.js](tsugi.js)     | the host itself, for any engine                |
-| [deno.js](deno.js)       | the shell's files and streams on Deno          |
-| [node.js](node.js)       | the same on Node, and on Bun                   |
-| [index.html](index.html) | a page that builds a program and runs it       |
+| File                         | Is                                       |
+| ---------------------------- | ---------------------------------------- |
+| [tsugi.js](tsugi.js)         | the host itself, for any engine          |
+| [deno.js](deno.js)           | the shell's files and streams on Deno    |
+| [node.js](node.js)           | the same on Node, and on Bun             |
+| [index.html](index.html)     | a page that builds a program and runs it |
+| [package.json](package.json) | what tells Node these files are modules  |
 
 `tsugi.js` is plain JavaScript that asks nothing of where it runs;
 `deno.js` and `node.js` are command lines too.
@@ -53,8 +54,7 @@ deno run --allow-read --allow-write --allow-env=TSUGI_WASM \
 
 The engine has to know the garbage collector of WebAssembly, and for a
 program that uses `eval`, its exceptions as `try_table` has them. It is
-tested on Deno 2.9 and on Bun 1.4, which is how `node.js` has been run:
-on Node itself it has not been tried yet.
+tested on Deno 2.9, on Node 26 and on Bun 1.4.
 
 ## In a page
 

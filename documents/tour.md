@@ -1706,7 +1706,8 @@ exports the functions in it.
 
 The standard library needs no `use`. Its names can be used bare, but a
 file may declare its own `say` or `log`, and `STD::say` and `STD::log`
-still reach the standard ones.
+still reach the standard ones. [module.md](module.md) has all of `use`
+and `export`.
 
 ## Where next
 

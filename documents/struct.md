@@ -270,7 +270,7 @@ arithmetic, until it has `plus` and the rest: then `p + q` is
   [traits](trait.md) say what types have in common.
 - Fields are all visible wherever the struct is; there is no `private`.
   Whether another file has the struct at all is its
-  [`export`](reference.md#modules).
+  [`export`](module.md#export).
 
 The rules are stated in full in the
 [reference](reference.md#structs).

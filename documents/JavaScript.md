@@ -36,7 +36,7 @@ bin/tsugi run --js main.tsugi
 done
 ```
 
-It is the [`use` with braces](reference.md#modules) of a tsugi module, with
+It is the [`use` with braces](module.md#names-used-bare) of a tsugi module, with
 each name followed by its parameters and what it gives, as a function is
 declared. The examples here are not run when the documents are checked,
 since they need a JavaScript engine and a file of JavaScript.

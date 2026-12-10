@@ -202,7 +202,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `Point { x: 3, y: 4 }` is the same thing written as a literal. `p.x`
   reads a field and `p.x = 3` assigns one. Structs can be generic, as in
   `struct Pair<A, B> { .first:A, .second:B }`, and like arrays are references
-- modules: every file is one. `use geometry` loads `geometry.tsugi` from
+- [modules](module.md): every file is one. `use geometry` loads `geometry.tsugi` from
   beside the file that says so, and `use geometry from './lib/shapes.tsugi'`
   the file at that path from it, as an `import` of JavaScript does. What
   the file declares with `export`, functions, types and

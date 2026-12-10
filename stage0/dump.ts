@@ -125,6 +125,7 @@ export function dump(program: Program): string {
       line(
         depth,
         "let " + at(s.pos) + " " + s.name + word + note("local", s.local) +
+          note("global", s.global) +
           (s.arity !== undefined ? " arity=" + s.arity : "") +
           (s.unique ? " unique" : ""),
       );
@@ -353,7 +354,8 @@ export function dump(program: Program): string {
       0,
       "global " + g.name + " " + g.short + " " + at(g.pos) + word +
         note("ty", g.ty === undefined ? undefined : showType(g.ty)) +
-        selfTy(g.selfTy),
+        selfTy(g.selfTy) + (g.late ? " late" : "") +
+        (g.callsMain ? " main" : ""),
     );
     if (g.ann !== undefined) type(g.ann, 1, "ann: ");
     expr(g.init, 1, "init: ");

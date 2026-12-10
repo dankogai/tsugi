@@ -2023,11 +2023,16 @@ extend Code {
     var out:[Bytes] = []
     for s in stmts {
       match s.node {
-        .letStmt(init: init, local: local, unique: unique) => {
+        .letStmt(init: init, local: local, unique: unique, global: g) => {
           // A copy given to a parameter declared `var`, `unique`, is the
           // value of its place made its own, as that is put back after.
           let code = if unique { .mutable(init) } else { .owned(init) }
-          out.push(.bindLocal(local, .typeOf(init), code))
+          if g != '' {
+            // A top-level variable made after an `await`.
+            out.push('(global.set $' ++ g ++ ' ' ++ code ++ ')')
+          } else {
+            out.push(.bindLocal(local, .typeOf(init), code))
+          }
         }
         .exprStmt(inner, _) => {
           if ast.kind(.typeOf(inner)) == 'unit' {
@@ -2209,6 +2214,8 @@ let emit(program:ast.Program, info:check.Info):Bytes {
     }
     globals.push('  (global $' ++ g.name ++ ' (mut ' ++ em.localType(t) ++
       ') ' ++ zero ++ ')')
+    // One made after an `await` is set by the statement that waits.
+    if g.late { continue }
     start ++= ' (global.set $' ++ g.name ++ ' (call ' ++
       em.fnRef(g.name ++ '%init', none, g.pos) ++ '))'
   }

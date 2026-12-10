@@ -1,0 +1,7 @@
+async let double(n:I64):I64 {
+  await sleep(0.001)
+  n * 2
+}
+async let may():Result<I64, Bytes> { .ok(1) }
+let x = try await may()
+say(x)

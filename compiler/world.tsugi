@@ -135,6 +135,14 @@ extend World {
     // other piece; the last one, if the piece ends in one, is its value.
     var n = 0
     for i in 0 ..< piece.globals.count {
+      if piece.globals[i].late {
+        // What it would wait for, only the program around it can run.
+        ast.fail(
+          piece.globals[i].pos,
+          '`await` at the top of what is evaluated is not there yet: ' ++
+            'it goes in an `async` function',
+        )
+      }
       if piece.globals[i].stmt {
         let name = '%eval' ++ s^.count.text().bytes ++ '.' ++ n.text().bytes
         piece.globals[i].name = name

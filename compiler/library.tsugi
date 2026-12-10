@@ -432,6 +432,9 @@ recursive union StmtNode {
     // A copy given to a parameter declared `var`, which is put back after
     // the call: `init` is a place, made to hold a value of its own.
     unique:Bool = false,
+    // The full name of the top-level variable this gives its value, where
+    // it is no local: one made after an `await` at the top of the file.
+    global:Bytes = \'\',
   ),
   // `semi` is false for a block-like expression used as a statement.
   .exprStmt(e:Expr, semi:Bool),
@@ -903,6 +906,13 @@ struct GlobalDecl {
   // The last statement of what the eval library evaluates, whose value is
   // kept, whatever its type.
   .result:Bool,
+  // A variable made after an `await` at the top of the file: a `let` in
+  // the statement that waits gives it its value, and `init` is nothing.
+  // That statement is `late` too.
+  .late:Bool,
+  // That statement, where the file has no statement of its own: it ends
+  // by calling `main`, if there is one.
+  .callsMain:Bool,
   ._cell:GlobalCell^,
 }
 
@@ -918,6 +928,8 @@ let globalDecl(
   mut:Bool,
   stmt:Bool = false,
   result:Bool = false,
+  late:Bool = false,
+  callsMain:Bool = false,
 ):GlobalDecl {
   GlobalDecl(
     short,
@@ -928,6 +940,8 @@ let globalDecl(
     mut,
     stmt,
     result,
+    late,
+    callsMain,
     GlobalCell^(name, nil, nil),
   )
 }
@@ -1952,8 +1966,14 @@ struct State {
   .vars:[Bytes:Bool],
 }
 
-// `promise` is the name of the function\'s own Promise.
-struct Rewriter { .promise:Bytes, .inMethod:Bool, ._state:State^ }
+// `promise` is the name of the function\'s own Promise. `top` is for what
+// a file has at its top, where there is nothing to return from.
+struct Rewriter {
+  .promise:Bytes,
+  .inMethod:Bool,
+  .top:Bool,
+  ._state:State^,
+}
 
 let put(e:ast.Expr, node:ast.Node) {
   var cell = e
@@ -2125,6 +2145,20 @@ let waits(e:ast.Expr):Bool {
   false
 }
 
+// The first of them, if there is one.
+let waitIn(e:ast.Expr):ast.Expr? {
+  match e.node {
+    .unaryExpr(op: op) => {
+      if op == \'await\' { return .some(e) }
+    }
+    _ => {}
+  }
+  for k in kids(e) {
+    if let found = waitIn(k) { return .some(found) }
+  }
+  nil
+}
+
 extend Rewriter {
   let .fresh():Bytes {
     let n = ._state^.count
@@ -2200,12 +2234,14 @@ extend Rewriter {
     match e.node {
       .lambdaExpr => { return e }
       .returnExpr(value) => {
+        if .top { ast.fail(e.pos, \'`return` outside of a function\') }
         var v:ast.Expr? = nil
         if let x = value { v = .some(.plain(x)) }
         put(e, leaving(e.pos, [statement(.resolve(v, e.pos))]))
         return e
       }
       .tryExpr(e: inner) => {
+        if .top { ast.fail(e.pos, \'`try` outside of a function\') }
         put(e, .tryExpr(e: .plain(inner), to: .promise))
         return e
       }
@@ -2477,10 +2513,13 @@ s),
       .caretExpr(e: inner) => .operands(e, [inner], [true], then),
       .inoutExpr(e: inner) => .operands(e, [inner], [true], then),
       .fieldExpr(e: inner) => .operands(e, [inner], [true], then),
-      .tryExpr(e: inner) => .seq([inner], [false], {
-        put(e, .tryExpr(e: inner, to: .promise))
-        then.gen(.some(e))
-      }),
+      .tryExpr(e: inner) => {
+        if .top { ast.fail(e.pos, \'`try` outside of a function\') }
+        .seq([inner], [false], {
+          put(e, .tryExpr(e: inner, to: .promise))
+          then.gen(.some(e))
+        })
+      }
       .callExpr(callee: callee, args: args) => {
         var marks:[Bool] = []
         for a in args {
@@ -2560,6 +2599,7 @@ s),
         })
       }
       .returnExpr(value) => {
+        if .top { ast.fail(pos, \'`return` outside of a function\') }
         let back = ast.expr(pos: pos, node: .returnExpr(value: nil))
         .sub(ast.sure(value), Then {
           gen: { v in [statement(.resolve(v, pos)), statement(back)] },
@@ -2758,7 +2798,8 @@ s),
 // Promise. `ret` is the type the function is declared to give, which an
 // `async` closure need not say, and `params` the names of what it takes,
 // `self` among them if it has one. `count` numbers the names made here,
-// which begin with `%a`. With `quiet` the Promise is not returned: that is
+// which begin with `%a`. With `top` the body is what a file has at its top
+// from its first `await` on. With `quiet` the Promise is not returned: that is
 // `main`, which returns nothing.
 let rewrite(
   body:ast.Expr,
@@ -2766,6 +2807,7 @@ let rewrite(
   params:[Bytes],
   var count:I64,
   quiet:Bool,
+  top:Bool = false,
 ):ast.Expr {
   var lets:[Bytes:Bool] = [:]
   var inMethod = false
@@ -2777,7 +2819,7 @@ let rewrite(
   let vars:[Bytes:Bool] = [:]
   let loops:[Loop] = []
   let state = State^(count + 1, loops, lets, vars)
-  let rewriter = Rewriter(promise, inMethod, state)
+  let rewriter = Rewriter(promise, inMethod, top, state)
   let out = rewriter.whole(body, ret, quiet)
   count = state^.count
   out
@@ -6121,7 +6163,20 @@ prefix) {
             mut: true,
           ))
         } else {
-          .program.globals.push(.letDecl(kw))
+          // The file being compiled may wait here: see `waitAtTop`.
+          .inAsync = true
+          let decl = .letDecl(kw)
+          .inAsync = false
+          if .modName != \'\' {
+            if let waited = awaits.waitIn(decl.init) {
+              ast.fail(
+                waited.pos,
+                \'`await` at the top of a file is for the file being \' ++
+                  \'compiled: in a module it goes in an `async` function\',
+              )
+            }
+          }
+          .program.globals.push(decl)
         }
         .asyncTaken()
       } else {
@@ -6136,7 +6191,9 @@ prefix) {
               \': only the file being compiled has statements at its top\',
           )
         }
+        .inAsync = true
         let e = .exprStmt()
+        .inAsync = false
         let ended = .accept(\';\') || .tok().kind == .eof || .newline()
         if !ended && !blockLike(e) {
           ast.fail(
@@ -6161,6 +6218,93 @@ prefix) {
         ))
       }
     }
+    .waitAtTop()
+  }
+
+  // An `await` at the top of the file being compiled. From the first
+  // variable or statement that has one, the rest of them are one
+  // statement, rewritten as the body of an `async` function is: what
+  // follows an `await` runs when its value is there. A variable among
+  // them is still the file\'s, there for every function, but it is that
+  // statement that gives it its value, with a `let` that names it. A file
+  // without statements runs its `main` when its variables are made, so
+  // here the statement ends by calling it.
+  var .waitAtTop() {
+    var first = -1
+    var scripted = false
+    for at in 0 ..< .program.globals.count {
+      let g = .program.globals[at]
+      if g.stmt { scripted = true }
+      if first < 0 && awaits.waits(g.init) { first = at }
+    }
+    if first < 0 { return }
+    let pos = .program.globals[first].pos
+    var kept:[ast.GlobalDecl] = []
+    var late:[ast.GlobalDecl] = []
+    var stmts:[ast.Stmt] = []
+    for at in 0 ..< .program.globals.count {
+      let g = .program.globals[at]
+      if at < first {
+        kept.push(g)
+      } else if g.stmt {
+        match g.init.node {
+          .blockExpr(stmts: inner) => { for s in inner { stmts.push(s) } }
+          _ => {}
+        }
+      } else {
+        stmts.push(ast.stmt(pos: g.pos, node: .letStmt(
+          name: g.short,
+          ann: g.ann,
+          init: g.init,
+          mut: g.mut,
+          global: g.name,
+        )))
+        late.push(ast.globalDecl(
+          name: g.name,
+          short: g.short,
+          mod: g.mod,
+          pos: g.pos,
+          ann: g.ann,
+          init: awaits.nothing(g.pos),
+          mut: g.mut,
+          late: true,
+        ))
+      }
+    }
+    var callsMain = false
+    for f in .program.fns {
+      if f.name == \'main\' && !scripted {
+        callsMain = true
+        stmts.push(awaits.statement(
+          awaits.callOf(awaits.named(\'main\', f.pos), []),
+        ))
+      }
+    }
+    let short = \'%stmt\' ++ .statements.text().bytes
+    .statements += 1
+    var count = .made
+    let init = awaits.rewrite(
+      awaits.blockOf(pos, stmts),
+      nil,
+      [],
+      var count,
+      true,
+      true,
+    )
+    .made = count
+    kept.push(ast.globalDecl(
+      name: short,
+      short: short,
+      mod: .mod,
+      pos: pos,
+      ann: nil,
+      init: init,
+      mut: false,
+      stmt: true,
+      late: true,
+      callsMain: callsMain,
+    ))
+    .program.globals = kept ++ late
   }
 }
 
@@ -7517,7 +7661,31 @@ let checkMore(
       selfTy: g.selfTy,
     )
     var sig = FnSig { tparams: [], bounds: [], params: [], ret: gInfo.ty }
+    if g.late && !g.stmt {
+      // Made by the statement that waits, which has been checked.
+      gInfo.ty = zonk(gInfo.ty, g.pos)
+      if ast.isUnit(gInfo.ty) {
+        ast.fail(g.pos, \'cannot bind a value of type Unit\')
+      }
+      g.ty = .some(gInfo.ty)
+      gInfo.ready = true
+      info.globals[g.name] = gInfo
+      program.globals[at] = g
+      continue
+    }
     info.fns[init.name] = sig
+    if g.callsMain {
+      // It ends by calling `main`, which must be one that can be.
+      let main = ast.sure(info.fns[\'main\'])
+      if main.tparams.count != 0 || main.params.count != 0 {
+        for f in program.fns {
+          if f.name == \'main\' {
+            ast.fail(f.pos, \'`main` must take no parameters and return nothing\
+\')
+          }
+        }
+      }
+    }
     if g.result {
       // A value of any type, Unit too.
       init.body = g.init
@@ -7572,7 +7740,7 @@ let checkMore(
   // A file with statements at its top is its own program. One without
   // them runs its `main`, if it has one.
   var scripted = false
-  for g in program.globals { if g.stmt { scripted = true } }
+  for g in program.globals { if g.stmt && !g.callsMain { scripted = true } }
   if let main = info.fns[\'main\'] {
     if !scripted && (main.tparams.count != 0 || main.params.count != 0 ||
       !ast.isUnit(main.ret)) {
@@ -8479,6 +8647,9 @@ struct Checker {
   .bound:[Bound] = [],
   // The hidden variables made for `var` arguments so far.
   .copies:I64 = 0,
+  // The top-level variables made after an `await` that have their values
+  // by now, in the statement that waits.
+  .given:[Bytes:Bool] = [:],
 }
 
 extend Checker {
@@ -9053,12 +9224,45 @@ extend Checker {
 
   // The top-level variable `full`, used at `pos`. One that is declared
   // further down has no value yet while this one\'s is being worked out.
+  // A top-level variable made after an `await`: its value is checked as
+  // an initializer is, and is there from here on.
+  var .makeGlobal(
+    var s:ast.Stmt,
+    name:Bytes,
+    ann:ast.TypeExpr?,
+    var init:ast.Expr,
+    mut:Bool,
+    global:Bytes,
+  ) {
+    let g = ast.sure(.info.globals[global])
+    let t = .expr(var init, .some(g.ty), false)
+    if !unify(t, g.ty) {
+      ast.fail(
+        init.pos,
+        \'`\' ++ name ++ \'` is declared \' ++ ast.showType(g.ty) ++
+          \' but initialized with \' ++ ast.showType(t),
+      )
+    }
+    .given[global] = true
+    s.node = .letStmt(
+      name: name,
+      ann: ann,
+      init: init,
+      mut: mut,
+      global: global,
+    )
+  }
+
   let .useGlobal(full:Bytes, name:Bytes, pos:ast.Pos):GlobalInfo {
     let g = ast.sure(.info.globals[full])
-    if !g.ready {
+    if !g.ready && !.given.has(full) {
       if full ++ \'%init\' == .f.name {
         ast.fail(pos, \'`\' ++ name ++ \'` cannot be used in its own initialize\
 r\')
+      }
+      if .f.short.startsWith(\'%stmt\') || .f.short.startsWith(\'%eval\') {
+        ast.fail(pos, \'`\' ++ name ++ \'` is used before it is given a value\'\
+)
       }
       ast.fail(
         pos,
@@ -11151,6 +11355,9 @@ e) {
     drop:Bool,
   ):ast.Type {
     let pos = e.pos
+    if atTop && .rets.count == 1 {
+      ast.fail(pos, \'`try` outside of a function\')
+    }
     let t = ast.prune(.expr(var operand, nil, false))
     var ret = ast.prune(.rets[.rets.count - 1])
     // In an `async` function a failure is what its Promise is resolved
@@ -12202,7 +12409,12 @@ e type `T`
           mut: mut,
           arity: arity,
           unique: unique,
+          global: global,
         ) => {
+          if global != \'\' {
+            .makeGlobal(var s, name, ann, var init, mut, global)
+            continue
+          }
           // What it is declared to be is what is wanted of its value.
           var wanted:ast.Type? = nil
           if let written = ann {
@@ -15829,6 +16041,14 @@ extend World {
     // other piece; the last one, if the piece ends in one, is its value.
     var n = 0
     for i in 0 ..< piece.globals.count {
+      if piece.globals[i].late {
+        // What it would wait for, only the program around it can run.
+        ast.fail(
+          piece.globals[i].pos,
+          \'`await` at the top of what is evaluated is not there yet: \' ++
+            \'it goes in an `async` function\',
+        )
+      }
       if piece.globals[i].stmt {
         let name = \'%eval\' ++ s^.count.text().bytes ++ \'.\' ++ n.text().byte\
 s

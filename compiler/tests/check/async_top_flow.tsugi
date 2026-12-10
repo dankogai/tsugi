@@ -1,0 +1,26 @@
+// The first statement waits, and so does every way through what follows.
+async let pick(n:I64):I64? {
+  await sleep(0.001)
+  if n % 2 == 0 { .some(n) } else { nil }
+}
+await sleep(0.001)
+var seen:[I64] = []
+var n = 0
+while n < 5 {
+  match await pick(n) {
+    .some(v) => seen.push(v),
+    nil => {},
+  }
+  n += 1
+}
+say(seen)
+let last = await pick(4) ?? -1
+let bump() { n += last }
+bump()
+say((n, last))
+let words = ['a', 'b']
+for w in words {
+  let k = await pick(w.count + 1)
+  say((w, k ?? 0))
+}
+say(if await pick(1) == nil { 'odd' } else { 'even' })

@@ -59,8 +59,8 @@ golden tests there. What is left before stage0 can go:
 
 ## Promise
 
-- `await` among the statements at the top of a file, which now goes in a
-  function: `async let main()`.
+- `await` at the top of a module, whose variables the file that uses it
+  would then wait for; and at the top of the source a `World` evaluates.
 - More of [`fetch`](documents/Promise.md): a method other than `GET`,
   headers and a body to send, the headers of the answer, and a body that
   comes in parts.

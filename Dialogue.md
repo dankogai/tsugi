@@ -414,3 +414,13 @@ written in tsugi, and `sleep` is WASI's `poll_oneoff`. With `--js` a Promise
 holds one of the engine's, `sleep` is `setTimeout`, the engine's loop calls
 back into the module by number, and `fetch(url)` gives a `Response` or a
 `FetchError`. The tests of both run both ways and must print the same.
+
+Dan asked for the one thing that page listed first as missing: "Now let's
+add top-level `await`". The file being compiled can now wait among its own
+statements. From the first `await` on, the rest of what the file has at its
+top is rewritten as the body of an `async` function is, with one
+difference: a variable declared there stays the file's own, which every
+function knows, and the statement that waits gives it its value. A file
+without statements still runs its `main`, once those variables are made. A
+module does not wait at its top yet, nor the source a `World` evaluates.
+

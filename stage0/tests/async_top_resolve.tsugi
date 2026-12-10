@@ -1,0 +1,15 @@
+// What a file waits for at its top may be resolved by what it started
+// before. With statements at its top, a file is its own program, and its
+// `main` is a function like any other.
+let p = Promise<I64>()
+let later = async {
+  await sleep(0.01)
+  say('resolving')
+  p.resolve(7)
+}
+later()
+say('waiting')
+let v = await p
+say(v)
+let main() { say('called') }
+main()

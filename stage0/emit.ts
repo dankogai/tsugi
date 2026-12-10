@@ -1557,7 +1557,10 @@ export function emit(program: Program, info: Info): string {
       if (e.k !== "block") return last(e);
       const out: string[] = [];
       for (const s of e.stmts) {
-        if (s.k === "let") {
+        if (s.k === "let" && s.global !== undefined) {
+          // A top-level variable made after an `await`.
+          out.push("(global.set $" + s.global + " " + owned(s.init) + ")");
+        } else if (s.k === "let") {
           // A copy given to a parameter declared `var`, `unique`, is the
           // value of its place made its own, as that is put back after.
           const init = s.unique ? mutable(s.init) : owned(s.init);
@@ -1729,6 +1732,8 @@ export function emit(program: Program, info: Info): string {
     globals.push(
       "  (global $" + g.name + " (mut " + localType(t) + ") " + zero + ")",
     );
+    // One made after an `await` is set by the statement that waits.
+    if (g.late) continue;
     start += " (global.set $" + g.name + " (call " +
       fnRef(g.name + "%init", [], g.pos) + "))";
   }

@@ -3291,7 +3291,20 @@ extend Parser {
             mut: true,
           ))
         } else {
-          .program.globals.push(.letDecl(kw))
+          // The file being compiled may wait here: see `waitAtTop`.
+          .inAsync = true
+          let decl = .letDecl(kw)
+          .inAsync = false
+          if .modName != '' {
+            if let waited = awaits.waitIn(decl.init) {
+              ast.fail(
+                waited.pos,
+                '`await` at the top of a file is for the file being ' ++
+                  'compiled: in a module it goes in an `async` function',
+              )
+            }
+          }
+          .program.globals.push(decl)
         }
         .asyncTaken()
       } else {
@@ -3306,7 +3319,9 @@ extend Parser {
               ': only the file being compiled has statements at its top',
           )
         }
+        .inAsync = true
         let e = .exprStmt()
+        .inAsync = false
         let ended = .accept(';') || .tok().kind == .eof || .newline()
         if !ended && !blockLike(e) {
           ast.fail(
@@ -3331,6 +3346,93 @@ extend Parser {
         ))
       }
     }
+    .waitAtTop()
+  }
+
+  // An `await` at the top of the file being compiled. From the first
+  // variable or statement that has one, the rest of them are one
+  // statement, rewritten as the body of an `async` function is: what
+  // follows an `await` runs when its value is there. A variable among
+  // them is still the file's, there for every function, but it is that
+  // statement that gives it its value, with a `let` that names it. A file
+  // without statements runs its `main` when its variables are made, so
+  // here the statement ends by calling it.
+  var .waitAtTop() {
+    var first = -1
+    var scripted = false
+    for at in 0 ..< .program.globals.count {
+      let g = .program.globals[at]
+      if g.stmt { scripted = true }
+      if first < 0 && awaits.waits(g.init) { first = at }
+    }
+    if first < 0 { return }
+    let pos = .program.globals[first].pos
+    var kept:[ast.GlobalDecl] = []
+    var late:[ast.GlobalDecl] = []
+    var stmts:[ast.Stmt] = []
+    for at in 0 ..< .program.globals.count {
+      let g = .program.globals[at]
+      if at < first {
+        kept.push(g)
+      } else if g.stmt {
+        match g.init.node {
+          .blockExpr(stmts: inner) => { for s in inner { stmts.push(s) } }
+          _ => {}
+        }
+      } else {
+        stmts.push(ast.stmt(pos: g.pos, node: .letStmt(
+          name: g.short,
+          ann: g.ann,
+          init: g.init,
+          mut: g.mut,
+          global: g.name,
+        )))
+        late.push(ast.globalDecl(
+          name: g.name,
+          short: g.short,
+          mod: g.mod,
+          pos: g.pos,
+          ann: g.ann,
+          init: awaits.nothing(g.pos),
+          mut: g.mut,
+          late: true,
+        ))
+      }
+    }
+    var callsMain = false
+    for f in .program.fns {
+      if f.name == 'main' && !scripted {
+        callsMain = true
+        stmts.push(awaits.statement(
+          awaits.callOf(awaits.named('main', f.pos), []),
+        ))
+      }
+    }
+    let short = '%stmt' ++ .statements.text().bytes
+    .statements += 1
+    var count = .made
+    let init = awaits.rewrite(
+      awaits.blockOf(pos, stmts),
+      nil,
+      [],
+      var count,
+      true,
+      true,
+    )
+    .made = count
+    kept.push(ast.globalDecl(
+      name: short,
+      short: short,
+      mod: .mod,
+      pos: pos,
+      ann: nil,
+      init: init,
+      mut: false,
+      stmt: true,
+      late: true,
+      callsMain: callsMain,
+    ))
+    .program.globals = kept ++ late
   }
 }
 

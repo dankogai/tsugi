@@ -422,6 +422,9 @@ recursive union StmtNode {
     // A copy given to a parameter declared `var`, which is put back after
     // the call: `init` is a place, made to hold a value of its own.
     unique:Bool = false,
+    // The full name of the top-level variable this gives its value, where
+    // it is no local: one made after an `await` at the top of the file.
+    global:Bytes = '',
   ),
   // `semi` is false for a block-like expression used as a statement.
   .exprStmt(e:Expr, semi:Bool),
@@ -893,6 +896,13 @@ struct GlobalDecl {
   // The last statement of what the eval library evaluates, whose value is
   // kept, whatever its type.
   .result:Bool,
+  // A variable made after an `await` at the top of the file: a `let` in
+  // the statement that waits gives it its value, and `init` is nothing.
+  // That statement is `late` too.
+  .late:Bool,
+  // That statement, where the file has no statement of its own: it ends
+  // by calling `main`, if there is one.
+  .callsMain:Bool,
   ._cell:GlobalCell^,
 }
 
@@ -908,6 +918,8 @@ let globalDecl(
   mut:Bool,
   stmt:Bool = false,
   result:Bool = false,
+  late:Bool = false,
+  callsMain:Bool = false,
 ):GlobalDecl {
   GlobalDecl(
     short,
@@ -918,6 +930,8 @@ let globalDecl(
     mut,
     stmt,
     result,
+    late,
+    callsMain,
     GlobalCell^(name, nil, nil),
   )
 }

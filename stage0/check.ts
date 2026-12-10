@@ -1425,7 +1425,24 @@ export function check(program: Program): Info {
       selfTy: g.selfTy,
     };
     const sig: FnSig = { tparams: [], bounds: [], params: [], ret: global.ty };
+    if (g.late && !g.stmt) {
+      // Made by the statement that waits, which has been checked.
+      global.ty = zonk(global.ty, g.pos);
+      if (global.ty.k === "unit") {
+        fail(g.pos, "cannot bind a value of type Unit");
+      }
+      g.ty = global.ty;
+      continue;
+    }
     info.fns.set(init.name, sig);
+    if (g.callsMain) {
+      // It ends by calling `main`, which must be one that can be.
+      const main = info.fns.get("main")!;
+      if (main.tparams.length !== 0 || main.params.length !== 0) {
+        const pos = program.fns.find((f) => f.name === "main")!.pos;
+        fail(pos, "`main` must take no parameters and return nothing");
+      }
+    }
     if (g.stmt) {
       // A statement: a function of nothing that returns nothing.
       init.body = g.init;
@@ -1459,7 +1476,8 @@ export function check(program: Program): Info {
   // them runs its `main`, if it has one.
   const main = info.fns.get("main");
   if (
-    main !== undefined && !program.globals.some((g) => g.stmt) && (
+    main !== undefined &&
+    !program.globals.some((g) => g.stmt && !g.callsMain) && (
       main.tparams.length !== 0 || main.params.length !== 0 ||
       main.ret.k !== "unit"
     )
@@ -2292,6 +2310,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         pos,
         full + "%init" === f.name
           ? "`" + name + "` cannot be used in its own initializer"
+          : f.short.startsWith("%stmt") || f.short.startsWith("%eval")
+          ? "`" + name + "` is used before it is given a value"
           : "`" + name + "` is declared after `" + f.short +
             "`, which cannot use it",
       );
@@ -4377,7 +4397,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "block": {
         pushScope();
         for (const s of e.stmts) {
-          if (s.k === "let") {
+          if (s.k === "let" && s.global !== undefined) {
+            // A top-level variable made after an `await`: its value is
+            // checked as an initializer is, and is ready from here on.
+            const g = info.globals.get(s.global)!;
+            const t = expr(s.init, g.ty);
+            if (!unify(t, g.ty)) {
+              fail(
+                s.init.pos,
+                "`" + s.name + "` is declared " + showType(g.ty) +
+                  " but initialized with " + showType(t),
+              );
+            }
+            g.ready = true;
+          } else if (s.k === "let") {
             // What it is declared to be is what is wanted of its value.
             const t = expr(
               s.init,
@@ -4648,6 +4681,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // `try e` is `match e { Ok(v) => v, Err(x) => return Err(x) }`, or
         // for an Option `match e { Some(v) => v, None => return None }`.
         const pos = e.pos;
+        if (atTop && rets.length === 1) {
+          fail(pos, "`try` outside of a function");
+        }
         const standardOf = (t: Type) =>
           t.k === "adt" && (t.name === "core.Result" ||
               t.name === "core.Option")

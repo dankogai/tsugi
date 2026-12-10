@@ -1,0 +1,11 @@
+// A file without statements runs its `main` once its variables are made.
+async let double(n:I64):I64 {
+  await sleep(0.001)
+  n * 2
+}
+let a = await double(1)
+let b = a + await double(a)
+async let main() {
+  say((a, b))
+  say(await double(b))
+}

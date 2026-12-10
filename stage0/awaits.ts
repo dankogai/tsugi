@@ -57,18 +57,83 @@ type Then = {
 // that what follows it waits at.
 type Loop = { label?: string; next?: string; gate?: string };
 
+// The expressions right inside `e`, but for the closures.
+function kids(e: Expr): Expr[] {
+  switch (e.k) {
+    case "optional":
+    case "caret":
+    case "inout":
+    case "unary":
+    case "try":
+    case "field":
+      return [e.e];
+    case "call":
+      return [e.callee, ...e.args];
+    case "ctor":
+      return e.args;
+    case "record":
+      return e.fields.map((f) => f.value);
+    case "array":
+      return e.elems;
+    case "map":
+      return e.entries.flatMap((m) => [m.key, m.value]);
+    case "index":
+      return [e.e, e.i];
+    case "binary":
+      return [e.l, e.r];
+    case "if":
+      return e.else === undefined ? [e.cond, e.then] : [e.cond, e.then, e.else];
+    case "match":
+      return [e.scrut, ...e.arms.map((a) => a.body)];
+    case "block":
+      return [
+        ...e.stmts.map((s) => s.k === "let" ? s.init : s.e),
+        ...(e.tail === undefined ? [] : [e.tail]),
+      ];
+    case "while":
+      return [e.cond, e.body];
+    case "for":
+      return e.to === undefined ? [e.iter, e.body] : [e.iter, e.to, e.body];
+    case "assign":
+      return [e.target, e.value];
+    case "return":
+      return e.value === undefined ? [] : [e.value];
+    default:
+      return [];
+  }
+}
+
+// Whether there is an `await` in `e`. One in a closure is not in `e`:
+// an `async` closure has been rewritten already, and any other has none.
+export function waits(e: Expr): boolean {
+  return (e.k === "unary" && e.op === "await") || kids(e).some(waits);
+}
+
+// The first of them, if there is one.
+export function waitIn(e: Expr): Expr | undefined {
+  if (e.k === "unary" && e.op === "await") return e;
+  for (const k of kids(e)) {
+    const found = waitIn(k);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
 // The body of an `async` function, as the body of one that returns a
 // Promise. `ret` is the type the function is declared to give, which an
 // `async` closure need not say, and `params` the names of what it takes,
 // `self` among them if it has one. `count` numbers the names made here,
 // which begin with `%a`. With `quiet` the Promise is not returned: that is
-// `main`, which returns nothing.
+// `main`, which returns nothing. With `top` the body is what a file has at
+// its top from its first `await` on, where there is nothing to return
+// from.
 export function rewriteAsync(
   whole: Expr,
   ret: TypeExpr | undefined,
   params: string[],
   count: { n: number },
   quiet: boolean,
+  top = false,
 ): Expr {
   if (whole.k !== "block") throw new Error("the body of a function");
   const fresh = () => "%a" + count.n++;
@@ -157,54 +222,6 @@ export function rewriteAsync(
   const discard = (v: Expr | undefined): Stmt[] =>
     v === undefined || made(v) ? [] : [stmt(v)];
 
-  // The expressions right inside `e`, but for the closures.
-  function kids(e: Expr): Expr[] {
-    switch (e.k) {
-      case "optional":
-      case "caret":
-      case "inout":
-      case "unary":
-      case "try":
-      case "field":
-        return [e.e];
-      case "call":
-        return [e.callee, ...e.args];
-      case "ctor":
-        return e.args;
-      case "record":
-        return e.fields.map((f) => f.value);
-      case "array":
-        return e.elems;
-      case "map":
-        return e.entries.flatMap((m) => [m.key, m.value]);
-      case "index":
-        return [e.e, e.i];
-      case "binary":
-        return [e.l, e.r];
-      case "if":
-        return e.else === undefined
-          ? [e.cond, e.then]
-          : [e.cond, e.then, e.else];
-      case "match":
-        return [e.scrut, ...e.arms.map((a) => a.body)];
-      case "block":
-        return [
-          ...e.stmts.map((s) => s.k === "let" ? s.init : s.e),
-          ...(e.tail === undefined ? [] : [e.tail]),
-        ];
-      case "while":
-        return [e.cond, e.body];
-      case "for":
-        return e.to === undefined ? [e.iter, e.body] : [e.iter, e.to, e.body];
-      case "assign":
-        return [e.target, e.value];
-      case "return":
-        return e.value === undefined ? [] : [e.value];
-      default:
-        return [];
-    }
-  }
-
   // `e` with `f` of each of those in its place.
   function mapped(e: Expr, f: (x: Expr) => Expr): Expr {
     switch (e.k) {
@@ -274,12 +291,6 @@ export function rewriteAsync(
     }
   }
 
-  // Whether there is an `await` in `e`. One in a closure is not in `e`:
-  // an `async` closure has been rewritten already, and any other has none.
-  function waits(e: Expr): boolean {
-    return (e.k === "unary" && e.op === "await") || kids(e).some(waits);
-  }
-
   // The loop that a `break` or a `continue` with that label means.
   function target(label: string | undefined): Loop | undefined {
     for (let i = loops.length - 1; i >= 0; i--) {
@@ -298,6 +309,7 @@ export function rewriteAsync(
       case "lambda":
         return e;
       case "return":
+        if (top) fail(e.pos, "`return` outside of a function");
         return leave(e.pos, [
           stmt(resolve(
             e.value === undefined ? undefined : plain(e.value),
@@ -305,6 +317,7 @@ export function rewriteAsync(
           )),
         ]);
       case "try":
+        if (top) fail(e.pos, "`try` outside of a function");
         return { ...e, e: plain(e.e), to: promise };
       case "break":
       case "continue": {
@@ -552,6 +565,7 @@ export function rewriteAsync(
       case "field":
         return one((v) => ({ ...e, e: v }), true);
       case "try":
+        if (top) fail(e.pos, "`try` outside of a function");
         return one((v) => ({ ...e, e: v, to: promise }));
       case "call": {
         const c = e.callee;
@@ -670,6 +684,7 @@ export function rewriteAsync(
           ),
         );
       case "return":
+        if (top) fail(pos, "`return` outside of a function");
         return sub(
           e.value!,
           heavy((v) => [stmt(resolve(v, pos)), stmt({ k: "return", pos })]),

@@ -1,0 +1,5 @@
+async let double(n:I64):I64 {
+  await sleep(0.001)
+  n * 2
+}
+let x:Bytes = await double(1)

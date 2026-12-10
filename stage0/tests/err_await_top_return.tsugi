@@ -1,0 +1,7 @@
+async let double(n:I64):I64 {
+  await sleep(0.001)
+  n * 2
+}
+let x = await double(1)
+if x > 1 { return }
+say(x)

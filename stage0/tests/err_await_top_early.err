@@ -1,0 +1,1 @@
+err_await_top_early.tsugi:5:18: error: `y` is used before it is given a value

@@ -1,0 +1,26 @@
+// `await` at the top of a file: what follows waits for the value.
+async let double(n:I64):I64 {
+  await sleep(0.001)
+  n * 2
+}
+let before = 10
+say('start')
+let x = await double(before)
+var total = x
+let show() { say((x, total, list)) }
+total += await double(x)
+let list:[I64] = [x, total]
+show()
+for i in 0 ..< 3 {
+  if i == 1 { continue }
+  total += await double(i)
+}
+say(total)
+let both = await Promise::all([double(1), double(2)])
+say(both)
+let f = { n in n + x }
+say(f(1))
+if await double(1) == 2 && total > 0 {
+  say('yes')
+}
+say(await double(await double(1)) + x)

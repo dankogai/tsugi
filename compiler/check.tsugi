@@ -1238,7 +1238,30 @@ let checkMore(
       selfTy: g.selfTy,
     )
     var sig = FnSig { tparams: [], bounds: [], params: [], ret: gInfo.ty }
+    if g.late && !g.stmt {
+      // Made by the statement that waits, which has been checked.
+      gInfo.ty = zonk(gInfo.ty, g.pos)
+      if ast.isUnit(gInfo.ty) {
+        ast.fail(g.pos, 'cannot bind a value of type Unit')
+      }
+      g.ty = .some(gInfo.ty)
+      gInfo.ready = true
+      info.globals[g.name] = gInfo
+      program.globals[at] = g
+      continue
+    }
     info.fns[init.name] = sig
+    if g.callsMain {
+      // It ends by calling `main`, which must be one that can be.
+      let main = ast.sure(info.fns['main'])
+      if main.tparams.count != 0 || main.params.count != 0 {
+        for f in program.fns {
+          if f.name == 'main' {
+            ast.fail(f.pos, '`main` must take no parameters and return nothing')
+          }
+        }
+      }
+    }
     if g.result {
       // A value of any type, Unit too.
       init.body = g.init
@@ -1293,7 +1316,7 @@ let checkMore(
   // A file with statements at its top is its own program. One without
   // them runs its `main`, if it has one.
   var scripted = false
-  for g in program.globals { if g.stmt { scripted = true } }
+  for g in program.globals { if g.stmt && !g.callsMain { scripted = true } }
   if let main = info.fns['main'] {
     if !scripted && (main.tparams.count != 0 || main.params.count != 0 ||
       !ast.isUnit(main.ret)) {
@@ -2184,6 +2207,9 @@ struct Checker {
   .bound:[Bound] = [],
   // The hidden variables made for `var` arguments so far.
   .copies:I64 = 0,
+  // The top-level variables made after an `await` that have their values
+  // by now, in the statement that waits.
+  .given:[Bytes:Bool] = [:],
 }
 
 extend Checker {
@@ -2757,11 +2783,43 @@ extend Checker {
 
   // The top-level variable `full`, used at `pos`. One that is declared
   // further down has no value yet while this one's is being worked out.
+  // A top-level variable made after an `await`: its value is checked as
+  // an initializer is, and is there from here on.
+  var .makeGlobal(
+    var s:ast.Stmt,
+    name:Bytes,
+    ann:ast.TypeExpr?,
+    var init:ast.Expr,
+    mut:Bool,
+    global:Bytes,
+  ) {
+    let g = ast.sure(.info.globals[global])
+    let t = .expr(var init, .some(g.ty), false)
+    if !unify(t, g.ty) {
+      ast.fail(
+        init.pos,
+        '`' ++ name ++ '` is declared ' ++ ast.showType(g.ty) ++
+          ' but initialized with ' ++ ast.showType(t),
+      )
+    }
+    .given[global] = true
+    s.node = .letStmt(
+      name: name,
+      ann: ann,
+      init: init,
+      mut: mut,
+      global: global,
+    )
+  }
+
   let .useGlobal(full:Bytes, name:Bytes, pos:ast.Pos):GlobalInfo {
     let g = ast.sure(.info.globals[full])
-    if !g.ready {
+    if !g.ready && !.given.has(full) {
       if full ++ '%init' == .f.name {
         ast.fail(pos, '`' ++ name ++ '` cannot be used in its own initializer')
+      }
+      if .f.short.startsWith('%stmt') || .f.short.startsWith('%eval') {
+        ast.fail(pos, '`' ++ name ++ '` is used before it is given a value')
       }
       ast.fail(
         pos,
@@ -4843,6 +4901,9 @@ extend Checker {
     drop:Bool,
   ):ast.Type {
     let pos = e.pos
+    if atTop && .rets.count == 1 {
+      ast.fail(pos, '`try` outside of a function')
+    }
     let t = ast.prune(.expr(var operand, nil, false))
     var ret = ast.prune(.rets[.rets.count - 1])
     // In an `async` function a failure is what its Promise is resolved
@@ -5885,7 +5946,12 @@ extend Checker {
           mut: mut,
           arity: arity,
           unique: unique,
+          global: global,
         ) => {
+          if global != '' {
+            .makeGlobal(var s, name, ann, var init, mut, global)
+            continue
+          }
           // What it is declared to be is what is wanted of its value.
           var wanted:ast.Type? = nil
           if let written = ann {

@@ -1,0 +1,1 @@
+err_await_module/lib.tsugi:2:9: error: `await` at the top of a file is for the file being compiled: in a module it goes in an `async` function

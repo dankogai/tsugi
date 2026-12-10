@@ -66,8 +66,14 @@ struct State {
   .vars:[Bytes:Bool],
 }
 
-// `promise` is the name of the function's own Promise.
-struct Rewriter { .promise:Bytes, .inMethod:Bool, ._state:State^ }
+// `promise` is the name of the function's own Promise. `top` is for what
+// a file has at its top, where there is nothing to return from.
+struct Rewriter {
+  .promise:Bytes,
+  .inMethod:Bool,
+  .top:Bool,
+  ._state:State^,
+}
 
 let put(e:ast.Expr, node:ast.Node) {
   var cell = e
@@ -239,6 +245,20 @@ let waits(e:ast.Expr):Bool {
   false
 }
 
+// The first of them, if there is one.
+let waitIn(e:ast.Expr):ast.Expr? {
+  match e.node {
+    .unaryExpr(op: op) => {
+      if op == 'await' { return .some(e) }
+    }
+    _ => {}
+  }
+  for k in kids(e) {
+    if let found = waitIn(k) { return .some(found) }
+  }
+  nil
+}
+
 extend Rewriter {
   let .fresh():Bytes {
     let n = ._state^.count
@@ -314,12 +334,14 @@ extend Rewriter {
     match e.node {
       .lambdaExpr => { return e }
       .returnExpr(value) => {
+        if .top { ast.fail(e.pos, '`return` outside of a function') }
         var v:ast.Expr? = nil
         if let x = value { v = .some(.plain(x)) }
         put(e, leaving(e.pos, [statement(.resolve(v, e.pos))]))
         return e
       }
       .tryExpr(e: inner) => {
+        if .top { ast.fail(e.pos, '`try` outside of a function') }
         put(e, .tryExpr(e: .plain(inner), to: .promise))
         return e
       }
@@ -589,10 +611,13 @@ extend Rewriter {
       .caretExpr(e: inner) => .operands(e, [inner], [true], then),
       .inoutExpr(e: inner) => .operands(e, [inner], [true], then),
       .fieldExpr(e: inner) => .operands(e, [inner], [true], then),
-      .tryExpr(e: inner) => .seq([inner], [false], {
-        put(e, .tryExpr(e: inner, to: .promise))
-        then.gen(.some(e))
-      }),
+      .tryExpr(e: inner) => {
+        if .top { ast.fail(e.pos, '`try` outside of a function') }
+        .seq([inner], [false], {
+          put(e, .tryExpr(e: inner, to: .promise))
+          then.gen(.some(e))
+        })
+      }
       .callExpr(callee: callee, args: args) => {
         var marks:[Bool] = []
         for a in args {
@@ -672,6 +697,7 @@ extend Rewriter {
         })
       }
       .returnExpr(value) => {
+        if .top { ast.fail(pos, '`return` outside of a function') }
         let back = ast.expr(pos: pos, node: .returnExpr(value: nil))
         .sub(ast.sure(value), Then {
           gen: { v in [statement(.resolve(v, pos)), statement(back)] },
@@ -869,7 +895,8 @@ extend Rewriter {
 // Promise. `ret` is the type the function is declared to give, which an
 // `async` closure need not say, and `params` the names of what it takes,
 // `self` among them if it has one. `count` numbers the names made here,
-// which begin with `%a`. With `quiet` the Promise is not returned: that is
+// which begin with `%a`. With `top` the body is what a file has at its top
+// from its first `await` on. With `quiet` the Promise is not returned: that is
 // `main`, which returns nothing.
 let rewrite(
   body:ast.Expr,
@@ -877,6 +904,7 @@ let rewrite(
   params:[Bytes],
   var count:I64,
   quiet:Bool,
+  top:Bool = false,
 ):ast.Expr {
   var lets:[Bytes:Bool] = [:]
   var inMethod = false
@@ -888,7 +916,7 @@ let rewrite(
   let vars:[Bytes:Bool] = [:]
   let loops:[Loop] = []
   let state = State^(count + 1, loops, lets, vars)
-  let rewriter = Rewriter(promise, inMethod, state)
+  let rewriter = Rewriter(promise, inMethod, top, state)
   let out = rewriter.whole(body, ret, quiet)
   count = state^.count
   out

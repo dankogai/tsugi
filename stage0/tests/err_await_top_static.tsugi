@@ -1,0 +1,6 @@
+async let double(n:I64):I64 {
+  await sleep(0.001)
+  n * 2
+}
+struct Box { .n:I64 }
+let Box::first = await double(1)

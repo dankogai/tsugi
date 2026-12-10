@@ -147,12 +147,12 @@ let pattern(p:ast.Pattern, depth:I64, label:Bytes) {
 
 let stmt(s:ast.Stmt, depth:I64) {
   match s.node {
-    .letStmt(name, ann, init, mut, local, arity, unique) => {
+    .letStmt(name, ann, init, mut, local, arity, unique, global) => {
       let word = if mut { ' var' } else { ' let' }
       let many = if arity > 0 { ' arity=' ++ arity.text().bytes } else { '' }
       let own = if unique { ' unique' } else { '' }
       line(depth, 'let ' ++ at(s.pos) ++ ' ' ++ name ++ word ++
-        noted('local', local) ++ many ++ own)
+        noted('local', local) ++ noted('global', global) ++ many ++ own)
       if let a = ann { typeExpr(a, depth + 1, 'ann: ') }
       expr(init, depth + 1, 'init: ')
     }
@@ -375,8 +375,10 @@ let program(p:ast.Program) {
   for g in p.globals {
     let word = if g.mut { ' var' } else { ' let' }
     let ty = if let t = g.ty { ' ty=' ++ ast.showType(t) } else { '' }
+    let late = if g.late { ' late' } else { '' }
+    let main = if g.callsMain { ' main' } else { '' }
     line(0, 'global ' ++ g.name ++ ' ' ++ g.short ++ ' ' ++ at(g.pos) ++ word ++
-      ty ++ selfTy(g.selfTy))
+      ty ++ selfTy(g.selfTy) ++ late ++ main)
     if let a = g.ann { typeExpr(a, 1, 'ann: ') }
     expr(g.init, 1, 'init: ')
   }

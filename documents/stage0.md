@@ -712,8 +712,20 @@ end of each `async` function and closure the parser hands its body to
   that runs meanwhile can change it, which is so of a literal, a closure
   and a name the function cannot assign to.
 
-Nothing after the parser knows of any of it, and the emitter has one line
-for it: `_start` ends with a call of core's `asyncRun` if the program can
+An `await` at the top of the file being compiled is the same rewriting
+of what the file has there. From the first variable or statement with an
+`await` in it, the parser gathers the rest of them into one statement,
+the body of a function that returns nothing, and has it rewritten. A
+variable among them stays a top-level variable, declared `late`, with no
+initializer of its own: its `let` in that statement carries its full
+name, and to the checker and the emitter such a `let` gives the variable
+its value, a `global.set`, where any other declares a local. The checker
+counts the variable as made from that `let` on, and takes its type from
+it. Where the file has no statements, the gathered one ends with a call
+of `main`, since `_start` no longer makes that call itself.
+
+Nothing after the parser knows of the rest of it, and the emitter has one
+line for it: `_start` ends with a call of core's `asyncRun` if the program can
 put a function off at all, which runs what was put off and the timers
 until none are left. `sleep` there is the intrinsics `clockNow` and
 `clockSleep`, WASI's `clock_time_get` and `poll_oneoff`.

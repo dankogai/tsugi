@@ -1,0 +1,2 @@
+// Only the file being compiled waits at its top.
+let x = await sleep(1.0)

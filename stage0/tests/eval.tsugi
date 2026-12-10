@@ -225,5 +225,15 @@ show(var copies, 'let grown(xs:[I64]):[I64] { var ys = xs; ys.push(0); ys }')
 show(var copies, 'let base = [5]; [grown(base), base]')
 show(var copies, 'var rows = [[0]]; for var row in rows { row.push(1) }; let first = rows[0]; rows[0].push(2); [first, rows[0]]')
 
+// A function can wait, and what it puts off runs when the source says so.
+// The source itself does not wait at its top yet.
+var waiting = World()
+show(var waiting, 'async let twice(n:I64):I64 { await sleep(0.001); n * 2 }')
+show(var waiting, 'var got = 0')
+show(var waiting, 'twice(21).then { got = $0 }; got')
+show(var waiting, 'STD::asyncRun(); got')
+show(var waiting, 'let late = await twice(1)')
+show(var waiting, 'await sleep(0.001)')
+
 // The String of `b`, which is UTF-8.
 let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }

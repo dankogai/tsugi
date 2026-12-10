@@ -30,9 +30,10 @@ async let main() {
   returns the Promise. So `a` and `b` above wait at the same time, and the
   two take one hundredth of a second, not two.
 - `await p` is the value of the Promise `p`, when it is there. It is
-  written only in an `async` function, and goes where `try` goes: before
-  what it applies to, and binding as tightly, so `await a + await b` adds
-  two values.
+  written in an `async` function, or [at the top of the
+  file](#at-the-top-of-a-file), and goes where `try` goes: before what it
+  applies to, and binding as tightly, so `await a + await b` adds two
+  values.
 - `async` goes before the `let` of any function that has a body: one at
   the top of a file, one of a type (`async let .name()`, `async let
   ::name()`), one inside another function. A closure is `async { x in
@@ -55,8 +56,8 @@ async let count(name:Bytes, pause:F64) {
 }
 
 let main() {
-  count('fast', 0.02)
-  count('slow', 0.05)
+  count('fast', 0.1)
+  count('slow', 0.25)
   say('main ends')
 }
 ```
@@ -106,6 +107,46 @@ async let main() {
 40
 true
 ```
+
+## At the top of a file
+
+The file being compiled can wait among its own statements, with no
+function around them.
+
+```tsugi
+async let twice(n:I64):I64 {
+  await sleep(0.01)
+  n * 2
+}
+
+say('start')
+let a = await twice(1)
+var total = a
+for i in 1 ... 3 { total += await twice(i) }
+let show() { say((a, total)) }
+show()
+```
+
+```text
+start
+(2, 14)
+```
+
+- From the first `await` on, what the file has at its top waits its turn:
+  each variable is made and each statement run when the value before it
+  has come.
+- A variable declared there is the file's own all the same, known to
+  every function, as `a` and `total` are to `show`. A function that runs
+  before the variable is made finds it without a value, as it would one
+  declared further down in any file.
+- A file without statements runs its `main`, and still does: once its
+  variables are made, awaited ones too. So `let settings = await load()`
+  can stand above `async let main()`.
+- `return` and `try` have no function to leave there, as in any statement
+  at the top of a file.
+- Only the file being compiled waits at its top. The variables of a
+  module it uses are made before it runs, so there `await` goes in a
+  function.
 
 ## One that may fail
 
@@ -235,8 +276,8 @@ that, and Promise itself is in `core`:
 
 Not there yet:
 
-- `await` at the top of a file, among its statements: it goes in a
-  function, and `async let main()` is where a program usually starts.
+- `await` at the top of a module, and at the top of the source that a
+  [`World`](World.md) evaluates: there it goes in a function.
 - A parameter declared `var` in an `async` function: the caller's variable
   is not there to change once the call has returned.
 - `await` in what is assigned to, `xs[await i] = v`: name what is awaited

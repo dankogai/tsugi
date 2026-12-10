@@ -1,0 +1,4 @@
+// What a module does not export is its own.
+use shapes from './export/shapes.tsugi'
+
+say(shapes.helper(shapes.Rect(1, 2)))

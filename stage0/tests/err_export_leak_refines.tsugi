@@ -1,0 +1,5 @@
+// So is the trait that a trait refines.
+trait Secret { let .secret():I64 }
+export trait Open: Secret { let .open():I64 }
+
+say(1)

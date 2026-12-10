@@ -1,0 +1,1 @@
+err_export_leak_trait.tsugi:3:26: error: `open` is exported, but `Hidden` in its type is not

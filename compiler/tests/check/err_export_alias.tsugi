@@ -1,0 +1,5 @@
+// Nor has another name for a type.
+use shapes from './export/shapes.tsugi'
+
+let n:shapes.Inner = 1
+say(n)

@@ -2,23 +2,23 @@
 
 use list
 
-struct Point { .x:I64, .y:I64 }
+export struct Point { .x:I64, .y:I64 }
 
-union Shape {
+export union Shape {
   .dot(Point),
   .rect(Point, Point),
 }
 
-let square(n:I64):I64 { n * n }
+export let square(n:I64):I64 { n * n }
 
-let area(s:Shape):I64 {
+export let area(s:Shape):I64 {
   match s {
     .dot(_) => 0,
     .rect(a, b) => (b.x - a.x) * (b.y - a.y),
   }
 }
 
-let grow(s:Shape, by:I64):Shape {
+export let grow(s:Shape, by:I64):Shape {
   match s {
     .dot(p) => .dot(p),
     .rect(a, b) => .rect(a, Point { x: b.x + by, y: b.y + by }),
@@ -26,7 +26,7 @@ let grow(s:Shape, by:I64):Shape {
 }
 
 // Unqualified names mean this module's own.
-let originArea():I64 {
+export let originArea():I64 {
   let shapes = list.List.cons(Shape.dot(Point { x: 0, y: 0 }), nil)
   list.sum(list.map(shapes, area)) + list.length(shapes)
 }

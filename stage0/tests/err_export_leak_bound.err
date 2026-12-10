@@ -1,0 +1,1 @@
+err_export_leak_bound.tsugi:3:12: error: `f` is exported, but `Secret` in its type is not

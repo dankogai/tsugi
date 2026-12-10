@@ -1,0 +1,5 @@
+// What is exported has nothing in its type that is not.
+struct Hidden { .n:I64 }
+export let make():Hidden { Hidden(1) }
+
+say(make().n)

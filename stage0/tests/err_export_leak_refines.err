@@ -1,0 +1,1 @@
+err_export_leak_refines.tsugi:3:8: error: `Open` is exported, but `Secret` in its type is not

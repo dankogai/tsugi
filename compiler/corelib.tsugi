@@ -6,7 +6,7 @@
 // promise.tsugi and promise_js.tsugi of stage0 by `deno task embed`.
 // Change them there.
 
-let source = '''\
+export let source = '''\
 // The part of the runtime that is written in tsugi itself. It is compiled
 // into every program as the module `core`, which nothing can `use`: a
 // program writes its names as `STD::name`. The compiler calls into it for
@@ -19135,7 +19135,7 @@ extend RegExp:Equatable {
 }
 '''
 
-let bigint = '''\
+export let bigint = '''\
 // ---- BigInt, by tsugi itself ----
 
 // More of core: what a BigInt is made of, and what works on its insides,
@@ -19696,7 +19696,7 @@ extend BigInt:Hashable {
 }
 '''
 
-let bigintJS = '''\
+export let bigintJS = '''\
 // ---- BigInt, by a JavaScript engine ----
 
 // More of core, in place of bigint.tsugi in a program built for a
@@ -19822,7 +19822,7 @@ extend BigInt:Hashable {
 }
 '''
 
-let promise = '''\
+export let promise = '''\
 // ---- Promise, by tsugi itself ----
 
 // More of core: what a Promise is made of, and what runs the functions
@@ -19942,7 +19942,7 @@ let fetch(url:Bytes):Promise<Result<Response, FetchError>> {
 }
 '''
 
-let promiseJS = '''\
+export let promiseJS = '''\
 // ---- Promise, by a JavaScript engine ----
 
 // More of core, in place of promise.tsugi in a program built for a

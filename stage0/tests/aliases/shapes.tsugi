@@ -1,7 +1,7 @@
-struct Point { .x:I64, .y:I64 }
+export struct Point { .x:I64, .y:I64 }
 
-extend Point {
+export extend Point {
   let ::origin():Point { Point { x: 0, y: 0 } }
 }
 
-typealias Path = [Point]
+export typealias Path = [Point]

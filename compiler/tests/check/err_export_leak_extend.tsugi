@@ -1,0 +1,5 @@
+// A function of a type takes the type.
+struct Hidden { .n:I64 }
+export extend Hidden { let .twice():I64 { .n * 2 } }
+
+say(Hidden(1).twice())

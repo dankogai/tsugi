@@ -1,0 +1,5 @@
+// A function is not there as a value either.
+use shapes from './export/shapes.tsugi'
+
+let f = shapes.helper
+say(f(shapes.Rect(1, 2)))

@@ -1,0 +1,5 @@
+// A struct's fields go where it does.
+struct Hidden { .n:I64 }
+export struct Open { .h:Hidden }
+
+say(Open(Hidden(1)).h.n)

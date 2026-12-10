@@ -1,0 +1,5 @@
+// A trait asked of a type parameter is part of the type.
+trait Secret { let .secret():I64 }
+export let f<T:Secret>(x:T):I64 { x.secret() }
+
+say(1)

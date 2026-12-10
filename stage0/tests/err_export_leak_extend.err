@@ -1,0 +1,1 @@
+err_export_leak_extend.tsugi:3:29: error: `twice` is exported, but `Hidden` in its type is not

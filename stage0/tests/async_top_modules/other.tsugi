@@ -1,5 +1,5 @@
 // This one waits for nothing itself, but is made after `config`.
 use config
-let double = config.value * 2
+export let double = config.value * 2
 let third = config.note('other')
-let describe():Bytes { 'other has ' ++ double.text().bytes }
+export let describe():Bytes { 'other has ' ++ double.text().bytes }

@@ -232,7 +232,7 @@ let kids(e:ast.Expr):[ast.Expr] {
 
 // Whether there is an `await` in `e`. One in a closure is not in `e`: an
 // `async` closure has been rewritten already, and any other has none.
-let waits(e:ast.Expr):Bool {
+export let waits(e:ast.Expr):Bool {
   match e.node {
     .unaryExpr(op: op) => {
       if op == 'await' { return true }
@@ -884,7 +884,7 @@ extend Rewriter {
 // which begin with `%a`. With `top` the body is what a file has at its top
 // from its first `await` on. With `quiet` the Promise is not returned: that is
 // `main`, which returns nothing.
-let rewrite(
+export let rewrite(
   body:ast.Expr,
   ret:ast.TypeExpr?,
   params:[Bytes],
@@ -922,7 +922,10 @@ let rewrite(
 // value, with a `let` that names it. A file without statements runs its
 // `main` when its variables are made, so here the last statement calls
 // it: `main` is that function, if the program has one.
-let gatherTop(globals:[ast.GlobalDecl], main:ast.FnDecl?):[ast.GlobalDecl] {
+export let gatherTop(
+  globals:[ast.GlobalDecl],
+  main:ast.FnDecl?,
+):[ast.GlobalDecl] {
   var first = -1
   var scripted = false
   for at in 0 ..< globals.count {
@@ -989,7 +992,7 @@ let topRun(
         mut: g.mut,
         global: g.name,
       )))
-      late.push(ast.globalDecl(
+      let made = ast.globalDecl(
         name: g.name,
         short: g.short,
         mod: g.mod,
@@ -999,7 +1002,9 @@ let topRun(
         mut: g.mut,
         result: g.result,
         late: true,
-      ))
+      )
+      if g.exported || g.local { made.access(g.exported) }
+      late.push(made)
     }
   }
   if let f = main { stmts.push(statement(callOf(named('main', f.pos), []))) }

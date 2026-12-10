@@ -308,7 +308,8 @@ export function dump(program: Program): string {
     line(
       depth,
       "fn " + f.name + " " + f.short + " " + at(f.pos) +
-        (f.self ? " self" : "") + selfTy(f.selfTy),
+        (f.self ? " self" : "") + selfTy(f.selfTy) +
+        (f.exported ? " export" : ""),
     );
     typeParams(f.tparams, depth + 1);
     params(f.params, depth + 1);
@@ -324,7 +325,11 @@ export function dump(program: Program): string {
   }
   for (const t of program.types) {
     const kind = t.fields !== undefined ? " struct" : " union";
-    line(0, "type " + t.name + " " + t.short + " " + at(t.pos) + kind);
+    line(
+      0,
+      "type " + t.name + " " + t.short + " " + at(t.pos) + kind +
+        (t.exported ? " export" : ""),
+    );
     typeParams(t.tparams, 1);
     for (const f of t.fields ?? []) {
       const made = f.default !== undefined ? " default=" + f.default : "";
@@ -346,7 +351,11 @@ export function dump(program: Program): string {
     }
   }
   for (const a of program.aliases) {
-    line(0, "typealias " + a.name + " " + a.short + " " + at(a.pos));
+    line(
+      0,
+      "typealias " + a.name + " " + a.short + " " + at(a.pos) +
+        (a.exported ? " export" : ""),
+    );
     typeParams(a.tparams, 1);
     type(a.target, 1, "");
   }
@@ -358,13 +367,17 @@ export function dump(program: Program): string {
       "global " + g.name + " " + g.short + " " + at(g.pos) + word +
         note("ty", g.ty === undefined ? undefined : showType(g.ty)) +
         selfTy(g.selfTy) + (g.late ? " late" : "") +
-        (g.callsMain ? " main" : ""),
+        (g.callsMain ? " main" : "") + (g.exported ? " export" : ""),
     );
     if (g.ann !== undefined) type(g.ann, 1, "ann: ");
     expr(g.init, 1, "init: ");
   }
   for (const t of program.traits) {
-    line(0, "trait " + t.name + " " + t.short + " " + at(t.pos));
+    line(
+      0,
+      "trait " + t.name + " " + t.short + " " + at(t.pos) +
+        (t.exported ? " export" : ""),
+    );
     typeParams(t.tparams, 1);
     for (const r of t.supers) traitRef(r, 1, "refines: ");
     for (const m of t.methods) {

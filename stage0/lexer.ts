@@ -46,6 +46,7 @@ const KEYWORDS = [
   "try",
   "async",
   "await",
+  "export",
 ];
 
 // Operators are runs of these characters, as Swift has them in ASCII:

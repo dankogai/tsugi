@@ -204,10 +204,11 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `struct Pair<A, B> { .first:A, .second:B }`, and like arrays are references
 - modules: every file is one. `use geometry` loads `geometry.tsugi` from
   beside the file that says so, and `use geometry from './lib/shapes.tsugi'`
-  the file at that path from it, as an `import` of JavaScript does. Its
-  functions, types and
-  the choices of its unions are then written `geometry.area(s)`,
-  `geometry.Point`, `geometry.Shape.rect(a, b)`. Unqualified names always mean the current file's
+  the file at that path from it, as an `import` of JavaScript does. What
+  the file declares with `export`, functions, types and
+  the choices of its unions, is then written `geometry.area(s)`,
+  `geometry.Point`, `geometry.Shape.rect(a, b)`, and the rest is the
+  file's own: `export` is the one access control. Unqualified names always mean the current file's
   own. Only the main file's statements, or else its `main`, run.
   `import geometry` is the older spelling of `use geometry`, kept for now
 - `STD::`, the namespace of the standard library: `STD::say` is the

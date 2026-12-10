@@ -1,9 +1,9 @@
 // A trait with a parameter, and what every type of it is given.
-trait Container<Item> {
+export trait Container<Item> {
   let .items():[Item]
 }
 
-extend Container {
+export extend Container {
   let .first:Item? { if .items().count > 0 { .some(.items()[0]) } else { nil } }
   let .size():I64 { .items().count }
   let .described<T:Printable>(label:T):Bytes {
@@ -11,7 +11,7 @@ extend Container {
   }
 }
 
-struct Bag { .held:[Bytes] }
+export struct Bag { .held:[Bytes] }
 extend Bag:Container<Bytes> {
   let .items():[Bytes] { .held }
 }

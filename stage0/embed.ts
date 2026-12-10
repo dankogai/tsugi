@@ -50,8 +50,9 @@ function literal(line: string): string[] {
 }
 
 // The text as one literal, which WebAssembly keeps as one segment of data.
-function lines(name: string, text: string): string {
-  return "let " + name + " = '''\\\n" +
+// `exported`: for the files that use the module to read.
+function lines(name: string, text: string, exported = true): string {
+  return (exported ? "export let " : "let ") + name + " = '''\\\n" +
     text.split("\n").flatMap(literal).join("\n") + "'''\n";
 }
 
@@ -105,8 +106,10 @@ export function libraryTsugi(): string {
     "//\n" +
     "// This file is made from the files of the same names by `deno task\n" +
     "// embed`. Change them there.\n\n" +
-    LIBRARY.map((name) => lines(name + "Source", read(name))).join("\n") +
-    "\nlet source(name:Bytes):Bytes {\n" +
+    LIBRARY.map((name) => lines(name + "Source", read(name), false)).join(
+      "\n",
+    ) +
+    "\nexport let source(name:Bytes):Bytes {\n" +
     LIBRARY.map((name) =>
       "  if name == '" + name + "' { return " + name + "Source }\n"
     ).join("") +

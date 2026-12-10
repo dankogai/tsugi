@@ -268,7 +268,9 @@ arithmetic, until it has `plus` and the rest: then `p + q` is
 - There is no pattern for a struct in `match`: read its fields.
 - There is no inheritance. One struct can hold another, and
   [traits](trait.md) say what types have in common.
-- Fields are all visible; there is no `private`.
+- Fields are all visible wherever the struct is; there is no `private`.
+  Whether another file has the struct at all is its
+  [`export`](reference.md#modules).
 
 The rules are stated in full in the
 [reference](reference.md#structs).

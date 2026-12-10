@@ -156,15 +156,19 @@ show(var outer, 'nest(60)')
 
 // `use` loads a module from the current directory: here, ones written
 // first. A later piece may name what an earlier one used.
-writeFile('evalshapes.tsugi', 'use evalunits\nstruct Rect { .w:I64, .h:I64 }\nlet area(r:Rect):I64 { evalunits.scale * r.w * r.h }\n')
-writeFile('evalunits.tsugi', 'let scale = 2\n')
-writeFile('evalbroken.tsugi', 'let half(n:I64):I64 {\n  n / 2.0\n}\n')
-writeFile('evaltrap.tsugi', 'let share(n:I64):I64 {\n  100 / n\n}\n')
+writeFile('evalshapes.tsugi', 'use evalunits\nexport struct Rect { .w:I64, .h:I64 }\nexport let area(r:Rect):I64 { evalunits.scale * double(r.w) * r.h / 2 }\nlet double(n:I64):I64 { n * 2 }\n')
+writeFile('evalunits.tsugi', 'let base = 1\nexport let scale = base + 1\n')
+writeFile('evalbroken.tsugi', 'export let half(n:I64):I64 {\n  n / 2.0\n}\n')
+writeFile('evaltrap.tsugi', 'export let share(n:I64):I64 {\n  100 / n\n}\n')
 var mods = World()
 show(var mods, 'use evalshapes')
 show(var mods, 'evalshapes.area(evalshapes.Rect(3, 4))')
 show(var mods, 'evalunits.scale')
 show(var mods, 'use evalunits; evalunits.scale * 10')
+// What a module does not export is its own.
+show(var mods, 'evalunits.base')
+show(var mods, 'evalshapes.double(2)')
+show(var mods, 'export let mine = 7; mine')
 show(var mods, 'use evalbroken')
 show(var mods, 'use core')
 show(var mods, 'use evaltrap; evaltrap.share(4)')
@@ -257,7 +261,7 @@ show(var waiting, 'await twice(5)')
 show(var waiting, 'p.resolve(7)')
 show(var waiting, '(y, never)')
 // A module that waits at its top is waited for by the piece that uses it.
-writeFile('evalslow.tsugi', 'async let later(n:I64):I64 {\n  await sleep(0.001)\n  n\n}\nlet ten = await later(10)\n')
+writeFile('evalslow.tsugi', 'export async let later(n:I64):I64 {\n  await sleep(0.001)\n  n\n}\nexport let ten = await later(10)\n')
 show(var waiting, 'use evalslow; evalslow.ten + 1')
 show(var waiting, 'let more = await evalslow.later(late); more + evalslow.ten')
 

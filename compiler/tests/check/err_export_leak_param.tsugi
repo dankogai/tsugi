@@ -1,0 +1,5 @@
+// Wherever in the type it is.
+struct Hidden { .n:I64 }
+export let count(hs:[Hidden?]):I64 { hs.count }
+
+say(count([]))

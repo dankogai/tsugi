@@ -1,0 +1,4 @@
+// A variable that is not exported is not there to read.
+use shapes from './export/shapes.tsugi'
+
+say(shapes.internal)

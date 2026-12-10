@@ -1,0 +1,4 @@
+// And one that a trait is given.
+use shapes from './export/shapes.tsugi'
+
+say(shapes.Rect(4, 2).big())

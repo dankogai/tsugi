@@ -43,7 +43,7 @@ gentler introduction read [tour.md](tour.md) first.
   `Point(x: 1)`, `['a': 1]`, `outer: for ...`. Either is accepted.
 
 - These words are reserved: `let` `var` `struct` `union` `enum` `type` `typealias` `trait` `extend` `self` `for` `in`
-  `use` `import` `match` `if` `else` `while` `return` `break` `continue` `true` `false` `nil` `try` `async` `await`,
+  `use` `import` `export` `match` `if` `else` `while` `return` `break` `continue` `true` `false` `nil` `try` `async` `await`,
   and `fn`, which means nothing. After a `.` or `::` any of them but `nil`
   can be the name of a field, property or function: `a.union(b)`,
   `let .in(other:Self):Bool`.
@@ -228,6 +228,20 @@ Makes a module available under `name`: the one in `name.tsugi` beside this
 file, or with `from` the one in the file at that path from this file. See
 [Modules](#modules). `import` means the same as `use`: it is the older
 spelling, kept for now so that programs written with it still compile.
+
+### `export`
+
+```
+export struct Name { ... }
+export let name(...) { ... }
+export var name = value
+export extend Type { ... }
+```
+
+Before a `struct`, `union`, `enum`, `typealias`, `trait`, `extend`, `let`
+or `var` at the top of a file, makes what it declares available to the
+files that use the file. What is declared without it is the file's own.
+See [Modules](#modules).
 
 ### Unions
 
@@ -2044,11 +2058,52 @@ Float arithmetic never traps; it yields `inf` or `nan` as IEEE 754 says.
   in a pattern or where its union is wanted.
 - An unqualified name always means the current file's own declaration. Two
   modules may use the same name for different things.
-- A module's top-level variables are written the same way, `config.limit`,
-  and its `var`s can be assigned to: `config.verbose = true`.
+- A module's exported top-level variables are written the same way,
+  `config.limit`, and its `var`s can be assigned to:
+  `config.verbose = true`.
 - A local variable hides a module of the same name.
-- Everything in a module is visible to the files that use it; there is no
-  `private`.
+- What a module declares is its own unless it is declared `export`, which
+  makes it available to the files that use the module. That is the one
+  access control: there is no `private`, and nothing between.
+  `geometry.helper(s)` of a `helper` that is not exported is an error,
+  `` `geometry.helper` is not exported by its module ``, and so are its
+  type in a type, its trait as a bound and its variable in an assignment.
+- `export` stands before `struct`, `union`, `enum`, `recursive`,
+  `typealias`, `trait`, `extend`, `let`, `var` and `async let`, at the top
+  of a file. A type's fields and choices go where the type does: none is
+  exported or kept by itself.
+- `export extend Type { ... }` exports every function and variable in the
+  block. In a block without it, `export let .name()` exports that one. So
+  a type's functions that are the file's own are in an `extend` of their
+  own, or are the ones not marked. `export let Type.name()` and
+  `export let Type::name = value` export the one they declare.
+- What a type has by a trait, in `extend Type: Trait { ... }`, is
+  available wherever the type and the trait both are, and `export` of it,
+  the block or one function, is an error. If the trait is not exported, no
+  other file can call it.
+- The functions a trait is given, in `extend Trait { ... }`, are exported
+  as a type's are, by the block or one at a time.
+- What is exported has nothing in its type that is not: the types of an
+  exported function's parameters and of its result, the traits asked of
+  its type parameters, an exported variable's type, an exported type's
+  fields and choices, what an exported `typealias` names, and what an
+  exported trait refines and its functions take and give. So a value of a
+  type that is a file's own never reaches another file. Its body may use
+  anything.
+  ```
+  struct Hidden { .n:I64 }
+  export let make():Hidden { Hidden(1) }
+  // error: `make` is exported, but `Hidden` in its type is not
+  ```
+- An exported `var` can be assigned to by the files that use the module,
+  and an exported `let` cannot.
+- A module's operators and precedence groups come with it, without
+  `export`. The standard library needs none either.
+- `export` in the file being compiled, or in what a
+  [World](World.md) evaluates, is checked as it is anywhere and changes
+  nothing, since no file uses those.
+- There is no `export` of a `use`: a file exports what it declares, not
+  what it uses.
 - Modules may use each other in a cycle. The file being compiled cannot be
   used, by any path, and only its statements, or else its `main`, are
   [the program](#the-program).

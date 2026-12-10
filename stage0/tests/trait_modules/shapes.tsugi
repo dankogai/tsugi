@@ -1,7 +1,7 @@
 // A trait, a type and an extension that other modules use.
-struct Circle { .r:I64 }
+export struct Circle { .r:I64 }
 
-trait Area {
+export trait Area {
   let .area():I64
 }
 
@@ -9,7 +9,7 @@ extend Circle:Area {
   let .area():I64 { 3 * self.r * self.r }
 }
 
-let total<T:Area>(xs:[T]):I64 {
+export let total<T:Area>(xs:[T]):I64 {
   var sum = 0
   var i = 0
   while i < xs.count {

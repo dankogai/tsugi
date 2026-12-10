@@ -1,1 +1,1 @@
-let twice(n:I64):I64 { n * 2 }
+export let twice(n:I64):I64 { n * 2 }

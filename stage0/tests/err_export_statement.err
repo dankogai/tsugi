@@ -1,0 +1,1 @@
+err_export_statement.tsugi:2:8: error: expected `struct`, `union`, `enum`, `typealias`, `trait`, `extend`, `let` or `var` after `export`, found `say`

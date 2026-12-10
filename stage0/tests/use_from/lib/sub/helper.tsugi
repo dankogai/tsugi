@@ -1,5 +1,5 @@
 use geometry from '../geometry.tsugi'
 
-let describe(r:geometry.Rect):Bytes {
+export let describe(r:geometry.Rect):Bytes {
   'a rect of ' ++ geometry.area(r).text().bytes
 }

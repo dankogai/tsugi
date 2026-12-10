@@ -3,11 +3,11 @@
 // This file is made from stage0/runtime.ts by `deno task embed`, and
 // that is where it is explained. Change it there.
 
-let types = '''\
+export let types = '''\
 
   (type $Bytes (array (mut i8)))'''
 
-let funcs = '''\
+export let funcs = '''\
 
   (import "wasi_snapshot_preview1" "fd_write"
     (func $%wasi.fd_write (param i32 i32 i32 i32) (result i32)))
@@ -629,7 +629,7 @@ rem_u (local.get $e) (i32.const 10))))))
         (br $copy)))
     (ref.as_non_null (local.get $r)))'''
 
-let jsImports = '''\
+export let jsImports = '''\
 
   (import "bigint" "fromI64"
     (func $%rt.jsFromI64 (param i64) (result (ref extern))))
@@ -698,7 +698,7 @@ lt (ref extern))))
     (func $%js.fetchText (param (ref extern) i32) (result i32)))
   (import "promise" "fetchCopy" (func $%js.fetchCopy (param i32 i32 i32)))'''
 
-let jsFuncs = '''\
+export let jsFuncs = '''\
 
   ;; The quotient and the remainder of two BigInts. A division by zero
   ;; traps as one of two Int64s does.

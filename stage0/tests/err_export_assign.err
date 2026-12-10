@@ -1,0 +1,1 @@
+err_export_assign.tsugi:4:1: error: `./export/shapes.internal` is not exported by its module

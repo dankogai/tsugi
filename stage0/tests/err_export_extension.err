@@ -1,0 +1,1 @@
+err_export_extension.tsugi:4:5: error: `./export/shapes.Measured::big` is not exported by its module

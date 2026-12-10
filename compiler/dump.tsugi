@@ -11,7 +11,7 @@ use check
 let hexDigits = '0123456789abcdef'
 
 // Text as the hex of its bytes, since it may hold anything.
-let hex(text:Bytes):Bytes {
+export let hex(text:Bytes):Bytes {
   var out:[Byte] = []
   for b in text {
     let n = I64(b)
@@ -329,10 +329,12 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
   }
 }
 
+let exportMark(exported:Bool):Bytes { if exported { ' export' } else { '' } }
+
 let fnDecl(f:ast.FnDecl, depth:I64) {
   let mark = if f.takesSelf { ' self' } else { '' }
   line(depth, 'fn ' ++ f.name ++ ' ' ++ f.short ++ ' ' ++ at(f.pos) ++ mark ++
-    selfTy(f.selfTy))
+    selfTy(f.selfTy) ++ exportMark(f.exported))
   typeParams(f.tparams, depth + 1)
   params(f.params, depth + 1)
   if let r = f.ret { typeExpr(r, depth + 1, 'ret: ') }
@@ -341,7 +343,8 @@ let fnDecl(f:ast.FnDecl, depth:I64) {
 
 let typeDecl(t:ast.TypeDecl) {
   let kind = if t.isStruct { ' struct' } else { ' union' }
-  line(0, 'type ' ++ t.name ++ ' ' ++ t.short ++ ' ' ++ at(t.pos) ++ kind)
+  line(0, 'type ' ++ t.name ++ ' ' ++ t.short ++ ' ' ++ at(t.pos) ++ kind ++
+    exportMark(t.exported))
   typeParams(t.tparams, 1)
   for f in t.fields {
     let made = if let name = f.default { ' default=' ++ name } else { '' }
@@ -363,14 +366,15 @@ let typeDecl(t:ast.TypeDecl) {
   }
 }
 
-let program(p:ast.Program) {
+export let program(p:ast.Program) {
   for i in p.imports {
     let id = if i.id == i.name { '' } else { ' ' ++ i.id }
     line(0, 'use ' ++ i.name ++ ' ' ++ at(i.pos) ++ id)
   }
   for t in p.types { typeDecl(t) }
   for a in p.aliases {
-    line(0, 'typealias ' ++ a.name ++ ' ' ++ a.short ++ ' ' ++ at(a.pos))
+    line(0, 'typealias ' ++ a.name ++ ' ' ++ a.short ++ ' ' ++ at(a.pos) ++
+      exportMark(a.exported))
     typeParams(a.tparams, 1)
     typeExpr(a.target, 1, '')
   }
@@ -381,12 +385,13 @@ let program(p:ast.Program) {
     let late = if g.late { ' late' } else { '' }
     let main = if g.callsMain { ' main' } else { '' }
     line(0, 'global ' ++ g.name ++ ' ' ++ g.short ++ ' ' ++ at(g.pos) ++ word ++
-      ty ++ selfTy(g.selfTy) ++ late ++ main)
+      ty ++ selfTy(g.selfTy) ++ late ++ main ++ exportMark(g.exported))
     if let a = g.ann { typeExpr(a, 1, 'ann: ') }
     expr(g.init, 1, 'init: ')
   }
   for t in p.traits {
-    line(0, 'trait ' ++ t.name ++ ' ' ++ t.short ++ ' ' ++ at(t.pos))
+    line(0, 'trait ' ++ t.name ++ ' ' ++ t.short ++ ' ' ++ at(t.pos) ++
+      exportMark(t.exported))
     typeParams(t.tparams, 1)
     for r in t.supers { traitRef(r, 1, 'refines: ') }
     for m in t.methods {
@@ -451,7 +456,7 @@ let sig(f:check.FnSig):Bytes {
 
 // What the checker learned of a program's declarations, in the order it
 // learned it.
-let info(info:check.Info) {
+export let info(info:check.Info) {
   for a in info.adts.values() {
     let kind = if a.isStruct { ' struct' } else { ' union' }
     let params = a.params.joined(separator: ',')

@@ -1,0 +1,32 @@
+// A file uses what another exports.
+use shapes
+
+// `export` in the file being compiled says the same and changes nothing.
+export struct Pair { .a:I64, .b:I64 }
+export let sum(p:Pair):I64 { p.a + p.b }
+
+let r = shapes.Rect(3, 4)
+say(shapes.area(r))
+shapes.count += 1
+say((shapes.count, shapes.limit))
+say(r.double().w)
+say((shapes.Rect::unit.w, shapes.Rect::square.h))
+say((r.openly(), r.perimeter()))
+say((r.size(), r.small(), shapes.large(r), shapes.known(r)))
+let s:shapes.Shape = .rect(r)
+match s {
+  .rect(q) => say(q.h),
+  .dot => say(0),
+}
+let c:shapes.Chain = .link(r, .end)
+match c {
+  .link(q, _) => say(q.w),
+  .end => say(0),
+}
+let color:shapes.Color = .green
+say(color == .green)
+let side:shapes.Side = 3
+say(side)
+say((shapes.bump(1), shapes.pick(5), shapes.shown(r)))
+say(sum(Pair(1, 2)))
+say(await shapes.later(5))

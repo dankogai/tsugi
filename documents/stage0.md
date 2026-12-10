@@ -181,6 +181,17 @@ prefix each of them stands for, and the checker reads the one for the
 other. A path is kept to letters, digits, `_`, `-`, `.` and `/`, which
 are all characters of an identifier in the text format of wasm.
 
+`export` is the checker's alone. The parser marks each declaration as
+exported or as its file's own, and the checker keeps the full names of the
+latter with the module each belongs to. A name of another module that is
+written is refused where it is resolved, `standard` for types and traits;
+a function or a variable is refused once a body is checked, from what each
+call and each name in it turned out to be, since a function of a type is
+found by the type of a value and not by a written name. Before the
+variables are checked, every exported declaration's type is walked for a
+name the file keeps. Nothing after the checker knows of `export`: the
+emitter gives a module's functions no other names for it.
+
 `core.tsugi` is added to every program as the module `core`. No file can
 `use` it; a program writes its names as `STD::name`, which the parser
 reads as it reads `module.name` and the checker as `core.name`, and the

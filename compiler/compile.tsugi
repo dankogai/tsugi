@@ -188,7 +188,7 @@ extend Loader {
 // Parses the file at `path` and every module it imports, directly or not.
 // `js`: the program is built for a JavaScript engine, whose BigInt is then
 // the program's.
-let load(path:Bytes, js:Bool = false):ast.Program {
+export let load(path:Bytes, js:Bool = false):ast.Program {
   ast.mainFile = path
   var slash = path.count
   while slash > 0 && path[slash - 1].u8 != 47 { slash -= 1 }

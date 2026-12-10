@@ -15,7 +15,7 @@ use parser
 // Every `name` here is a full name; `short` is the name as declared.
 // `names` is empty unless the fields have names; `defaults` then holds, for
 // each field, the function that makes its default value, if it has one.
-struct CtorInfo {
+export struct CtorInfo {
   .name:Bytes,
   .short:Bytes,
   .adt:Bytes,
@@ -24,7 +24,7 @@ struct CtorInfo {
   .defaults:[Bytes?],
 }
 
-struct FieldInfo {
+export struct FieldInfo {
   .name:Bytes,
   .ty:ast.Type,
   .default:Bytes?,
@@ -32,7 +32,7 @@ struct FieldInfo {
 }
 
 // A struct when `isStruct` is set, with `fields` and no constructors.
-struct AdtInfo {
+export struct AdtInfo {
   .name:Bytes,
   .pos:ast.Pos,
   .params:[Bytes] = [],
@@ -46,7 +46,7 @@ struct AdtInfo {
 }
 
 // A trait's function: the trait, and the function's name in it.
-struct Method { .forTrait:Bytes, .short:Bytes }
+export struct Method { .forTrait:Bytes, .short:Bytes }
 
 // bounds[i] lists the traits (full names) that type parameter i must
 // implement. `method` is set on a trait's function: one that is generic in
@@ -54,7 +54,7 @@ struct Method { .forTrait:Bytes, .short:Bytes }
 // `takesSelf`: the first parameter is `self`, so it is called on a value.
 // `boundArgs[i][j]` are the types that bound j of parameter i gives its
 // trait, `S:Sequence<E>`, in terms of the function's type parameters.
-struct FnSig {
+export struct FnSig {
   .tparams:[Bytes],
   .bounds:[[Bytes]],
   .boundArgs:[[[ast.Type]]] = [],
@@ -84,7 +84,7 @@ struct FnSig {
 // `params` are the trait's own type parameters. `defaults` maps the short
 // name of each function an extension of the trait gives to its full name:
 // a function generic in `Self`, which every type of the trait then has.
-struct TraitInfo {
+export struct TraitInfo {
   .name:Bytes,
   .short:Bytes,
   .methods:[Bytes] = [],
@@ -105,7 +105,7 @@ struct Refines {
 // One `extend Head<A, B>: Trait`. `args` are the extension's type
 // parameters in the order the type takes them; `methods` maps a function's
 // short name to the full name of the function that implements it.
-struct ImplInfo {
+export struct ImplInfo {
   .forTrait:Bytes,
   .head:Bytes,
   .tparams:[Bytes],
@@ -120,11 +120,11 @@ struct ImplInfo {
 
 // A top-level `let` or `var`. `ready` is false until its initializer has
 // been checked: the ones before it can be used there, the ones after cannot.
-struct GlobalInfo { .ty:ast.Type, .mut:Bool, .ready:Bool }
+export struct GlobalInfo { .ty:ast.Type, .mut:Bool, .ready:Bool }
 
 // `typealias Name<T> = Type`. `found` is shared by every copy, so that
 // what it stands for is worked out once.
-struct AliasInfo {
+export struct AliasInfo {
   .name:Bytes,
   .mod:ast.Module,
   .pos:ast.Pos,
@@ -136,9 +136,9 @@ struct AliasInfo {
 // `ty` is what an alias stands for, in terms of its `params`, once that has
 // been worked out; `busy` is true while it is, to catch one that names
 // itself.
-struct AliasFound { .ty:ast.Type? = nil, .busy:Bool = false }
+export struct AliasFound { .ty:ast.Type? = nil, .busy:Bool = false }
 
-struct Info {
+export struct Info {
   .adts:[Bytes:AdtInfo] = [:],
   .aliases:[Bytes:AliasInfo] = [:],
   .ctors:[Bytes:CtorInfo] = [:],
@@ -151,9 +151,14 @@ struct Info {
   // Functions whose bodies are to be checked when they are first wanted,
   // by name (see `checkMore`).
   .unchecked:[Bytes:ast.FnDecl] = [:],
+  // What a module declares without `export`, by its full name: the name
+  // of the module, whose files alone may use it.
+  .local:[Bytes:Bytes] = [:],
 }
 
-let implKey(forTrait:Bytes, head:Bytes):Bytes { forTrait ++ ' for ' ++ head }
+export let implKey(forTrait:Bytes, head:Bytes):Bytes {
+  forTrait ++ ' for ' ++ head
+}
 
 // What `Self` means in the signature or body being checked, if anything.
 var selfType:ast.Type? = nil
@@ -665,6 +670,7 @@ let typeParams(tparams:[ast.TypeParam], info:Info, mod:ast.Module):[Bytes] {
 // As fullName, for the kinds of thing `core` has standard ones of: a bare
 // name that the module itself does not define means core's, if `has` it.
 let standard(
+  info:Info,
   mod:ast.Module,
   q:Bytes?,
   name:Bytes,
@@ -675,7 +681,79 @@ let standard(
   if !present(q) && !has(full) && has('core.' ++ name) {
     return 'core.' ++ name
   }
+  if present(q) { reach(info, mod, full, pos) }
   full
+}
+
+// Fails unless `full`, named at `pos` in a file of `mod`, is that module's
+// own or one that its module exports.
+let reach(info:Info, mod:ast.Module, full:Bytes, pos:ast.Pos) {
+  if let home = info.local[full] {
+    if home != mod.name {
+      ast.fail(
+        pos,
+        '`' ++ shownName(full) ++ '` is not exported by its module',
+      )
+    }
+  }
+}
+
+// Whether what `mod` declares without `export` is its own: all but the
+// standard library's, which is everyone's.
+let keeps(mod:ast.Module):Bool { mod.name != 'core' }
+
+// The first thing in `t` that its module does not export, or ''.
+let unexported(info:Info, t:ast.Type):Bytes {
+  match ast.prune(t) {
+    .arrayTy(elem) => unexported(info, elem),
+    .fnTy(params, ret, _) => unexportedIn(info, params ++ [ret]),
+    .adtTy(name, args, _) => {
+      if info.local.has(name) { name } else { unexportedIn(info, args) }
+    }
+    _ => '',
+  }
+}
+
+let unexportedIn(info:Info, types:[ast.Type]):Bytes {
+  for t in types {
+    let kept = unexported(info, t)
+    if kept != '' { return kept }
+  }
+  ''
+}
+
+// What a file exports, other files read the type of, so that type can
+// have nothing in it that the file keeps: fails if `types` or `traits`,
+// which `short` at `pos` is declared with, have.
+let exportable(
+  info:Info,
+  short:Bytes,
+  pos:ast.Pos,
+  types:[ast.Type],
+  traits:[Bytes] = [],
+) {
+  var kept = unexportedIn(info, types)
+  for t in traits { if kept == '' && info.local.has(t) { kept = t } }
+  if kept != '' {
+    ast.fail(
+      pos,
+      '`' ++ short ++ '` is exported, but `' ++ shownName(kept) ++
+        '` in its type is not',
+    )
+  }
+}
+
+// The same of a function, by its full name.
+let signed(info:Info, short:Bytes, pos:ast.Pos, full:Bytes) {
+  let sig = ast.sure(info.fns[full])
+  var traits:[Bytes] = []
+  for bs in sig.bounds { for b in bs { traits.push(b) } }
+  // And what its type parameters' traits are given: `T:Sequence<Rect>`.
+  var types = sig.params ++ [sig.ret]
+  for all in sig.boundArgs {
+    for given in all { for t in given { types.push(t) } }
+  }
+  exportable(info, short, pos, types, traits)
 }
 
 // Functions of `core` that every module can call by their bare name, along
@@ -793,7 +871,7 @@ let mathIntrinsic(name:Bytes):Intrinsic? {
 }
 
 let traitName(info:Info, mod:ast.Module, ref:ast.TraitRef):Bytes {
-  let full = standard(mod, ref.mod, ref.name, ref.pos, { n in
+  let full = standard(info, mod, ref.mod, ref.name, ref.pos, { n in
     info.traits.has(n)
   })
   if !info.traits.has(full) {
@@ -846,7 +924,7 @@ let boundArgsOf(
 }
 
 // What bound j of type parameter i gives its trait, if anything.
-let boundArgsAt(all:[[[ast.Type]]], i:I64, j:I64):[ast.Type] {
+export let boundArgsAt(all:[[[ast.Type]]], i:I64, j:I64):[ast.Type] {
   if i < all.count && j < all[i].count { all[i][j] } else { [] }
 }
 
@@ -1040,7 +1118,7 @@ let resolveNamed(
   let full = if std {
     'core.' ++ name
   } else {
-    standard(mod, q, name, pos, { n in isType(info, n) })
+    standard(info, mod, q, name, pos, { n in isType(info, n) })
   }
   let shown = if qualified { full } else { name }
   if !std && !(!qualified && ast.has(tparams, name)) {
@@ -1113,7 +1191,7 @@ let resolveNamed(
 }
 
 // Declares everything the program has, then checks every function.
-let check(var program:ast.Program):Info {
+export let check(var program:ast.Program):Info {
   var info = Info()
   checkMore(var program, var info, true)
 }
@@ -1127,7 +1205,7 @@ let check(var program:ast.Program):Info {
 // signature, and nothing that checking its body finds is used elsewhere.
 // The initializers of variables are checked all the same, as their types
 // may be found from them.
-let checkMore(
+export let checkMore(
   var program:ast.Program,
   var info:Info,
   whole:Bool,
@@ -1136,6 +1214,21 @@ let checkMore(
   selfType = nil
   atTop = false
   negated = false
+  // What each module keeps to itself is known before any name is read.
+  for d in program.types {
+    if !d.exported && keeps(d.mod) { info.local[d.name] = d.mod.name }
+  }
+  for d in program.aliases {
+    if !d.exported && keeps(d.mod) { info.local[d.name] = d.mod.name }
+  }
+  for d in program.traits {
+    if d.exported || !keeps(d.mod) { continue }
+    info.local[d.name] = d.mod.name
+    for m in d.methods { info.local[d.name ++ '::' ++ m.name] = d.mod.name }
+  }
+  for d in program.fns {
+    if d.local && keeps(d.mod) { info.local[d.name] = d.mod.name }
+  }
   declareTypes(program, var info)
   declareTraits(program, var info)
   for f in program.fns {
@@ -1202,6 +1295,37 @@ let checkMore(
       }
     }
   }
+  // What is exported is declared with nothing its file keeps.
+  for d in program.types {
+    if !d.exported { continue }
+    let adt = ast.sure(info.adts[d.name])
+    var types:[ast.Type] = []
+    for f in adt.fields { types.push(f.ty) }
+    for c in adt.ctors { for t in c.fields { types.push(t) } }
+    exportable(info, d.short, d.pos, types)
+  }
+  for d in program.aliases {
+    if !d.exported { continue }
+    var names:[Bytes] = []
+    for p in d.tparams { names.push(p.name) }
+    let target = resolveType(info, d.mod, names, d.target)
+    exportable(info, d.short, d.pos, [target])
+  }
+  for d in program.traits {
+    if !d.exported { continue }
+    exportable(info, d.short, d.pos, [], ast.sure(info.traits[d.name]).supers)
+    for m in d.methods {
+      signed(info, m.name, m.pos, d.name ++ '::' ++ m.name)
+    }
+  }
+  for f in program.fns {
+    if f.exported { signed(info, f.short, f.pos, f.name) }
+  }
+  for d in ordered {
+    for m in d.methods {
+      if m.exported { signed(info, m.short, m.pos, m.name) }
+    }
+  }
   // Top-level variables. Each one's initializer is checked as the body of
   // a function of its own, `name%init`, which is also how it is compiled.
   for g in program.globals {
@@ -1219,6 +1343,7 @@ let checkMore(
     }
     selfType = nil
     info.globals[g.name] = GlobalInfo { ty: ty, mut: g.mut, ready: false }
+    if g.local && keeps(g.mod) { info.local[g.name] = g.mod.name }
   }
   var inits:[ast.FnDecl] = []
   for at in 0 ..< program.globals.count {
@@ -1246,6 +1371,7 @@ let checkMore(
         ast.fail(g.pos, 'cannot bind a value of type Unit')
       }
       g.ty = .some(gInfo.ty)
+      if g.exported { exportable(info, g.short, g.pos, [gInfo.ty]) }
       gInfo.ready = true
       info.globals[g.name] = gInfo
       program.globals[at] = g
@@ -1302,6 +1428,7 @@ let checkMore(
     }
     sig.ret = gInfo.ty
     g.ty = .some(gInfo.ty)
+    if g.exported { exportable(info, g.short, g.pos, [gInfo.ty]) }
     gInfo.ready = true
     inits.push(init)
     info.fns[init.name] = sig
@@ -1600,7 +1727,9 @@ let extendedTrait(info:Info, d:ast.ImplDecl):Bytes {
       if !present(q) && isType(info, ast.qualify(d.mod.name, name)) {
         return ''
       }
-      let full = standard(d.mod, q, name, pos, { n in info.traits.has(n) })
+      let full = standard(info, d.mod, q, name, pos, { n in
+        info.traits.has(n)
+      })
       if info.traits.has(full) { full } else { '' }
     }
     _ => '',
@@ -1694,6 +1823,7 @@ let declareDefaults(
     }
     var params:[ast.Type] = []
     for p in m.params { params.push(resolveType(info, d.mod, names, p.ty)) }
+    if m.local && keeps(d.mod) { info.local[name] = d.mod.name }
     info.fns[name] = FnSig {
       tparams: names,
       bounds: bounds ++ boundsOf(m.tparams, info, d.mod),
@@ -1896,6 +2026,11 @@ let declareImpl(
       made.methods[m.short] = full
       info.impls[implKey(made.forTrait, made.head)] = made
       impl = .some(made)
+    }
+    if m.local && keeps(d.mod) { info.local[full] = d.mod.name }
+    // What a type has by a trait is there wherever the two are.
+    if let t = forTrait {
+      if let from = info.local[t] { info.local[full] = from }
     }
     info.fns[full] = FnSig {
       tparams: names,
@@ -2777,7 +2912,10 @@ extend Checker {
       _ => {}
     }
     if let name = full {
-      if .info.globals.has(name) { return full }
+      if .info.globals.has(name) {
+        reach(.info, .mod, name, e.pos)
+        return full
+      }
     }
     nil
   }
@@ -3267,7 +3405,7 @@ extend Checker {
       head = tyName
     } else {
       let info = .info
-      head = standard(.mod, q, tyName, pos, { n in isType(info, n) })
+      head = standard(info, .mod, q, tyName, pos, { n in isType(info, n) })
       if let alias = info.aliases[head] {
         // The functions of a type are found by any of its names.
         head = ast.typeHead(aliasType(info, alias)) ?? ast.failAs(
@@ -3362,7 +3500,9 @@ extend Checker {
           (name == 'Self' || ast.has(.sig.tparams, name))
         if args.count == 0 && !std && !own {
           let info = .info
-          let full = standard(.mod, q, name, pos, { n in isType(info, n) })
+          let full = standard(info, .mod, q, name, pos, { n in
+            isType(info, n)
+          })
           let adt = try info.adts[full]
           made = .some(.adtTy(name: full, args: freshAll(adt.params.count)))
         }
@@ -4169,7 +4309,9 @@ extend Checker {
           ast.has(builtinTypes, name) || present(unsized(name)))
         if !known && !(bare && name == 'Self') {
           let info = .info
-          let full = standard(.mod, q, name, pos, { n in isType(info, n) })
+          let full = standard(info, .mod, q, name, pos, { n in
+            isType(info, n)
+          })
           if !isType(info, full) { return nil }
         }
         .some(.namedType(pos: pos, name: name, mod: q))
@@ -4278,7 +4420,7 @@ extend Checker {
     var full = if std {
       'core.' ++ name
     } else {
-      standard(.mod, q, name, e.pos, { n in isType(info, n) })
+      standard(info, .mod, q, name, e.pos, { n in isType(info, n) })
     }
     var meant:ast.Type? = nil
     if written.count > 0 {
@@ -5355,7 +5497,7 @@ extend Checker {
       // a field left out takes its default.
       // The module's own type of that name, or else core's.
       let info = .info
-      var named = standard(.mod, q, name, e.pos, { n in isType(info, n) })
+      var named = standard(info, .mod, q, name, e.pos, { n in isType(info, n) })
       if let alias = .info.aliases[named] {
         match aliasType(.info, alias) {
           .adtTy(real, _, _) => { named = real }
@@ -6648,6 +6790,22 @@ extend Checker {
     .improve()
     for var e in .typed {
       e.ty = .some(zonk(ast.sure(e.ty), e.pos))
+      // Whatever it was found by, a function or a variable of another
+      // module is one that module exports.
+      var named:[Bytes?] = []
+      match e.node {
+        .callExpr(direct: direct) => { named = [direct] }
+        .varExpr(function: function, global: glob) => {
+          named = [function, glob]
+        }
+        .fieldExpr(function: function, global: glob) => {
+          named = [function, glob]
+        }
+        _ => {}
+      }
+      for n in named {
+        if let full = n { reach(.info, .mod, full, e.pos) }
+      }
       match e.node {
         .callExpr(callee, args, direct, targs, _, _) => {
           if targs.count > 0 {
@@ -6779,7 +6937,7 @@ let builtinArity(m:Bytes):I64 {
 
 // `isGlobal`: `f` is the initializer of a top-level variable.
 // Checks the body of the function `name` if `checkMore` left it for later.
-let checkLater(var info:Info, name:Bytes) {
+export let checkLater(var info:Info, name:Bytes) {
   if var f = info.unchecked[name] {
     info.unchecked.remove(name)
     if let parse = f.later {

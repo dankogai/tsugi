@@ -1,0 +1,5 @@
+// A trait that is not exported is not there to ask for.
+use shapes from './export/shapes.tsugi'
+
+let f<T:shapes.Secret>(x:T):I64 { x.secret() }
+say(f(shapes.Rect(1, 2)))

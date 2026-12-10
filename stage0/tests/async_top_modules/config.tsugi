@@ -1,13 +1,13 @@
 // A module may wait at its top: the files that use it wait for it.
-async let later(n:I64):I64 {
+export async let later(n:I64):I64 {
   await sleep(0.001)
   n * 10
 }
-var made:[Bytes] = []
-let note(what:Bytes):I64 {
+export var made:[Bytes] = []
+export let note(what:Bytes):I64 {
   made.push(what)
   made.count
 }
 let first = note('config before')
-let value = await later(1)
+export let value = await later(1)
 let second = note('config after')

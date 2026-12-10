@@ -1,20 +1,20 @@
-recursive union List<T> { nil, .cons(T, List<T>) }
+export recursive union List<T> { nil, .cons(T, List<T>) }
 
-let length<T>(l:List<T>):I64 {
+export let length<T>(l:List<T>):I64 {
   match l {
     nil => 0,
     .cons(_, rest) => 1 + length(rest),
   }
 }
 
-let map<A, B>(l:List<A>, f:(A):B):List<B> {
+export let map<A, B>(l:List<A>, f:(A):B):List<B> {
   match l {
     nil => nil,
     .cons(x, rest) => .cons(f(x), map(rest, f)),
   }
 }
 
-let sum(l:List<I64>):I64 {
+export let sum(l:List<I64>):I64 {
   match l {
     nil => 0,
     .cons(x, rest) => x + sum(rest),

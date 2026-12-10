@@ -1,1 +1,1 @@
-let name = 'util in lib'
+export let name = 'util in lib'

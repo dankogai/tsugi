@@ -1,0 +1,5 @@
+// And the types of a trait's functions.
+struct Hidden { .n:I64 }
+export trait Open { let .open(h:Hidden):I64 }
+
+say(1)

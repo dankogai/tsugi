@@ -288,6 +288,7 @@ let marks(info:check.Info):[I64] {
     info.traits.allKeys.count,
     info.impls.allKeys.count,
     info.conforms.allKeys.count,
+    info.local.allKeys.count,
   ]
 }
 
@@ -300,6 +301,7 @@ let forgetAll(var info:check.Info, at:[I64]) {
   forget(var info.traits, at[5])
   forget(var info.impls, at[6])
   forget(var info.conforms, at[7])
+  forget(var info.local, at[8])
 }
 
 // Takes out of `m` every key it was given after it had had `mark`.

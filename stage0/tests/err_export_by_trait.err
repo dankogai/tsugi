@@ -1,0 +1,1 @@
+err_export_by_trait.tsugi:4:5: error: `./export/shapes.Rect::secret` is not exported by its module

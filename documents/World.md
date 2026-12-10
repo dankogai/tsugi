@@ -261,8 +261,9 @@ ok(43)
 
 `use name` in the source loads `name.tsugi`, and the modules it uses, from
 the current directory, as the compiler loads them from beside the file it
-compiles. What a module declares is written with its name, `name.x`, and a
-later piece may write it so without `use` again. Here the program writes
+compiles. What a module declares with `export` is written with its name,
+`name.x`, and a later piece may write it so without `use` again. The rest
+is the module's own, as it is to a file. Here the program writes
 its module itself; a program that reads modules needs the directory, as in
 `wasmtime run --dir . program.wasm`.
 
@@ -272,7 +273,7 @@ current directory, and in a module from where the module's own file is.
 
 ```tsugi
 let main() {
-  writeFile('shapes.tsugi', 'struct Rect { .w:I64, .h:I64 }\nlet area(r:Rect):I64 { r.w * r.h }\n')
+  writeFile('shapes.tsugi', 'export struct Rect { .w:I64, .h:I64 }\nexport let area(r:Rect):I64 { r.w * r.h }\n')
   var w = World()
   say(w.eval("use shapes"))
   say(w.eval("shapes.area(shapes.Rect(3, 4))"))

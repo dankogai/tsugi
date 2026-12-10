@@ -271,7 +271,7 @@
       "patterns": [
         {
           "contentName": "string.regexp.tsugi",
-          "begin": "(?<![\\p{L}\\p{M}\\p{N}_])(fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|match|if|else|while|return|break|continue|try|async|await)(?![\\p{L}\\p{M}\\p{N}_])\\s*(/)(?!/)(?=(?:[^/\\\\\\[\\n]|\\\\.|\\[\\^?\\]?(?:[^\\]\\\\\\n]|\\\\.)*\\])+/)",
+          "begin": "(?<![\\p{L}\\p{M}\\p{N}_])(fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|export|match|if|else|while|return|break|continue|try|async|await)(?![\\p{L}\\p{M}\\p{N}_])\\s*(/)(?!/)(?=(?:[^/\\\\\\[\\n]|\\\\.|\\[\\^?\\]?(?:[^\\]\\\\\\n]|\\\\.)*\\])+/)",
           "beginCaptures": {
             "1": {
               "patterns": [
@@ -484,7 +484,7 @@
           }
         },
         {
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(break|continue)[ \\t]+(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(break|continue)[ \\t]+(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|export|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
           "captures": {
             "1": {
               "name": "keyword.control.flow.tsugi"
@@ -500,7 +500,7 @@
       "patterns": [
         {
           "name": "meta.import.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(use|import)\\s+(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?:\\s+(from)(?![\\p{L}\\p{M}\\p{N}_]))?",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(use|import)\\s+(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|export|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?:\\s+(from)(?![\\p{L}\\p{M}\\p{N}_]))?",
           "captures": {
             "1": {
               "name": "keyword.control.import.tsugi"
@@ -753,7 +753,7 @@
         },
         {
           "name": "meta.definition.variable.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(let)\\s+(?!_(?![\\p{L}\\p{M}\\p{N}_]))(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(let)\\s+(?!_(?![\\p{L}\\p{M}\\p{N}_]))(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|export|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
           "captures": {
             "1": {
               "name": "storage.type.tsugi"
@@ -765,7 +765,7 @@
         },
         {
           "name": "meta.definition.variable.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(var)\\s+(?!_(?![\\p{L}\\p{M}\\p{N}_]))(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(var)\\s+(?!_(?![\\p{L}\\p{M}\\p{N}_]))(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|export|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
           "captures": {
             "1": {
               "name": "storage.type.tsugi"
@@ -1011,6 +1011,10 @@
         {
           "name": "keyword.control.import.tsugi",
           "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:use|import)(?![\\p{L}\\p{M}\\p{N}_])"
+        },
+        {
+          "name": "keyword.control.export.tsugi",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])export(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "storage.type.tsugi",

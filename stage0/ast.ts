@@ -550,10 +550,14 @@ export type FieldDecl = {
   variadic?: boolean;
 };
 // A type is a record when `fields` is set, and an ADT otherwise.
+// `exported`: declared `export`, and so there for the files that use the
+// module; what is not is the file's own. A type's fields and choices go
+// where the type does.
 export type TypeDecl = {
   name: string; // full name
   short: string; // as written
   mod: Module;
+  exported?: boolean;
   fields?: FieldDecl[];
   pos: Pos;
   tparams: TypeParam[];
@@ -569,6 +573,7 @@ export type AliasDecl = {
   name: string; // full name
   short: string; // as written
   mod: Module;
+  exported?: boolean;
   pos: Pos;
   tparams: TypeParam[];
   target: TypeExpr;
@@ -600,6 +605,7 @@ export type TraitDecl = {
   name: string; // full name
   short: string;
   mod: Module;
+  exported?: boolean;
   pos: Pos;
   // `trait Sequence<Element>`: types that each extension settles.
   tparams: TypeParam[];
@@ -637,10 +643,16 @@ export type Param = {
   variadic?: boolean;
   mut?: boolean;
 };
+// `exported`: declared `export`, by itself or by the `extend` it is in.
+// `local`: one a file declares without it, which is the file's own. A
+// function has neither if it is not for a file to say: one the compiler
+// makes, or one a type has by a trait, which goes where the two do.
 export type FnDecl = {
   name: string; // full name
   short: string; // as written
   mod: Module;
+  exported?: boolean;
+  local?: boolean;
   pos: Pos;
   tparams: TypeParam[];
   params: Param[];
@@ -666,6 +678,9 @@ export type GlobalDecl = {
   name: string; // full name
   short: string; // as written
   mod: Module;
+  // As a function's.
+  exported?: boolean;
+  local?: boolean;
   pos: Pos;
   ann?: TypeExpr;
   init: Expr;

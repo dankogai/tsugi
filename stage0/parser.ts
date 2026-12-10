@@ -1520,16 +1520,42 @@ export function parse(
     return { tparams, target };
   }
 
+  // What `export` before a declaration makes of it, and the lack of one.
+  function access<T extends { exported?: boolean; local?: boolean }>(
+    d: T,
+    exported: boolean,
+  ): T {
+    if (exported) d.exported = true;
+    else d.local = true;
+    return d;
+  }
+
+  // What a type has by a trait goes where the type and the trait do.
+  function noExport(pos: Pos): never {
+    return fail(
+      pos,
+      "there is no `export` of what a type has by a trait: it is there " +
+        "wherever the type and the trait are",
+    );
+  }
+
   // extend Type<T: Bound>: Trait { let .method(...) { ... } ... }
-  function implDecl(): ImplDecl {
+  // `exported`: where `export` is before it, which every function in it
+  // then has; one of them may have its own instead.
+  function implDecl(exported?: Pos): ImplDecl {
     const pos = expect("kw", "extend", "`extend`").pos;
     const { tparams, target } = extended();
     const trait = accept(":") ? traitRef() : undefined;
+    if (trait !== undefined && exported !== undefined) noExport(exported);
     const methods: FnDecl[] = [];
     const globals: GlobalDecl[] = [];
     op("{");
     extending = tparams;
     while (!at("op", "}")) {
+      const own = at("kw", "export") ? toks[i++].pos : exported;
+      if (trait !== undefined && own !== undefined) noExport(own);
+      const m = methods.length;
+      const g = globals.length;
       typeMember(
         letOrVar(),
         trait !== undefined,
@@ -1538,6 +1564,13 @@ export function parse(
         tparams.length > 0,
       );
       asyncTaken();
+      if (trait !== undefined) continue;
+      for (let k = m; k < methods.length; k++) {
+        access(methods[k], own !== undefined);
+      }
+      for (let k = g; k < globals.length; k++) {
+        access(globals[k], own !== undefined);
+      }
     }
     extending = [];
     op("}");
@@ -1546,7 +1579,7 @@ export function parse(
 
   // `let Type.name(...) { }`, `let Type::name = value` and the like, at
   // the top of a file: an extension of `Type` that holds that one thing.
-  function memberDecl(kw: Tok): ImplDecl {
+  function memberDecl(kw: Tok, exported: boolean): ImplDecl {
     const { tparams, target } = extended();
     if (!at("op", ".") && !at("op", "::")) {
       fail(
@@ -1560,6 +1593,8 @@ export function parse(
     extending = tparams;
     typeMember(kw, false, methods, globals, tparams.length > 0);
     extending = [];
+    for (const m of methods) access(m, exported);
+    for (const g of globals) access(g, exported);
     return {
       mod,
       pos: kw.pos,
@@ -2838,7 +2873,34 @@ export function parse(
     imports: [],
   };
   let statements = 0;
+  // Where `export` is, before the declaration being read.
+  let exportAt: Pos | undefined = undefined;
   while (!at("eof")) {
+    if (at("kw", "export")) {
+      exportAt = toks[i++].pos;
+      const declares = toks[i].k === "kw"
+        ? [
+          "struct",
+          "union",
+          "enum",
+          "typealias",
+          "trait",
+          "extend",
+          "let",
+          "var",
+          "async",
+        ].includes(toks[i].text)
+        : at("lower", "recursive");
+      if (!declares) {
+        fail(
+          toks[i].pos,
+          "expected `struct`, `union`, `enum`, `typealias`, `trait`, " +
+            "`extend`, `let` or `var` after `export`, found " +
+            describe(toks[i]),
+        );
+      }
+    }
+    const exported = exportAt !== undefined;
     if (at("kw", "use") || at("kw", "import")) {
       i++;
       if (at("upper", "STD")) {
@@ -2881,34 +2943,40 @@ export function parse(
       i = operatorDecl(toks, i)!.end;
       end();
     } else if (at("kw", "struct") || at("kw", "union") || at("kw", "enum")) {
-      program.types.push(typeDecl());
+      program.types.push({ ...typeDecl(), exported });
     } else if (
       at("lower", "recursive") && toks[i + 1].k === "kw" &&
       ["struct", "union", "enum"].includes(toks[i + 1].text)
     ) {
       i++;
-      program.types.push(typeDecl(true));
-    } else if (at("kw", "typealias")) program.aliases.push(aliasDecl());
-    else if (at("kw", "type")) {
+      program.types.push({ ...typeDecl(true), exported });
+    } else if (at("kw", "typealias")) {
+      program.aliases.push({ ...aliasDecl(), exported });
+    } else if (at("kw", "type")) {
       fail(
         toks[i].pos,
         "there is no `type`: name an existing type with `typealias`, or " +
           "declare a new one with `struct`, `union` or `enum`",
       );
-    } else if (at("kw", "trait")) program.traits.push(traitDecl());
-    else if (at("kw", "extend")) program.impls.push(implDecl());
-    else if (at("kw", "fn")) noFn();
-    else if (at("kw", "async") && toks[i + 1].k !== "op") asyncWord();
-    else if (at("kw", "let") || at("kw", "var")) {
+    } else if (at("kw", "trait")) {
+      program.traits.push({ ...traitDecl(), exported });
+    } else if (at("kw", "extend")) {
+      program.impls.push(implDecl(exportAt));
+    } else if (at("kw", "fn")) noFn();
+    else if (at("kw", "async") && toks[i + 1].k !== "op") {
+      // The `let` after it is the declaration, and `export` is its.
+      asyncWord();
+      continue;
+    } else if (at("kw", "let") || at("kw", "var")) {
       const kw = toks[i++];
       if (toks[i].k === "upper" || atQualified()) {
-        program.impls.push(memberDecl(kw));
+        program.impls.push(memberDecl(kw, exported));
       } else if (called(i) && kw.text === "let") {
-        program.fns.push(fnRest("fn"));
+        program.fns.push(access(fnRest("fn"), exported));
       } else if (called(i)) {
         // `var name(x:T):R { ... }` is a variable that holds a function.
         const name = toks[i++];
-        program.globals.push({
+        program.globals.push(access<GlobalDecl>({
           name: qualify(modName, name.text),
           short: name.text,
           mod,
@@ -2916,12 +2984,12 @@ export function parse(
           ann: undefined,
           init: fnValue(name.pos),
           mut: true,
-        });
+        }, exported));
       } else {
         // A file may wait here: `gatherTop` of awaits.ts does the rest,
         // when the whole program is there.
         inAsync = true;
-        program.globals.push(letDecl(kw));
+        program.globals.push(access(letDecl(kw), exported));
         inAsync = false;
       }
       asyncTaken();
@@ -2960,6 +3028,7 @@ export function parse(
         stmt: true,
       });
     }
+    exportAt = undefined;
   }
   return program;
 }

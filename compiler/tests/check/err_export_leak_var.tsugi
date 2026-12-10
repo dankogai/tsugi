@@ -1,0 +1,5 @@
+// A variable's type is its value's.
+struct Hidden { .n:I64 }
+export let one = Hidden(1)
+
+say(one.n)

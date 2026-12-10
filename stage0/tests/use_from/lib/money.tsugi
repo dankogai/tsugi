@@ -5,8 +5,8 @@ precedencegroup SharePrecedence {
 
 infix operator *%: SharePrecedence
 
-struct Cents { .n:I64 }
+export struct Cents { .n:I64 }
 
-extend Cents {
+export extend Cents {
   let ::(infix *%)(lhs:Self, rhs:I64):Self { Cents(lhs.n * rhs / 100) }
 }

@@ -1,0 +1,1 @@
+err_export_leak_choice.tsugi:3:8: error: `Open` is exported, but `Hidden` in its type is not

@@ -1,0 +1,5 @@
+// A type that is not exported has no name outside its file.
+use shapes from './export/shapes.tsugi'
+
+let h = shapes.Hidden(1)
+say(h.n)

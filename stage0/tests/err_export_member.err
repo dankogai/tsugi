@@ -1,0 +1,1 @@
+err_export_member.tsugi:4:5: error: `./export/shapes.Rect::half` is not exported by its module

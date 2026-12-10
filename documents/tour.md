@@ -1621,27 +1621,29 @@ there and the text may not be a number.
 ## Modules
 
 Every file is a module. `use` brings in another file from the same
-directory, and its functions and types are then written with the module's
-name in front. A file elsewhere is used by its path from the file that
-says so, under a name chosen there:
-`use geometry from './lib/shapes.tsugi'`.
+directory, and what that file declares with `export` is then written with
+the module's name in front. The rest is the file's own, as `width` is
+here. A file elsewhere is used by its path from the file that says so,
+under a name chosen there: `use geometry from './lib/shapes.tsugi'`.
 
 `geometry.tsugi`:
 
 ```tsugi
-struct Point { .x:I64, .y:I64 }
+export struct Point { .x:I64, .y:I64 }
 
-union Shape {
+export union Shape {
   .dot(Point),
   .rect(Point, Point),
 }
 
-let area(s:Shape):I64 {
+export let area(s:Shape):I64 {
   match s {
     .dot(_) => 0,
-    .rect(a, b) => (b.x - a.x) * (b.y - a.y),
+    .rect(a, b) => width(a, b) * (b.y - a.y),
   }
 }
+
+let width(a:Point, b:Point):I64 { b.x - a.x }
 ```
 
 `main.tsugi`:
@@ -1669,6 +1671,12 @@ let main() {
 
 A choice written with the dot alone needs no module name: the union it
 belongs to is known from the pattern's value, or from what `area` takes.
+
+`export` is the one access control. `geometry.width(a, b)` in `main.tsugi`
+is an error, `` `geometry.width` is not exported by its module ``, and an
+exported function cannot take or give a type that is not exported. A
+type's fields go where the type does, and `export extend Point { ... }`
+exports the functions in it.
 
 The standard library needs no `use`. Its names can be used bare, but a
 file may declare its own `say` or `log`, and `STD::say` and `STD::log`

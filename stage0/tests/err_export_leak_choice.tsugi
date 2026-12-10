@@ -1,0 +1,5 @@
+// And a union's choices.
+struct Hidden { .n:I64 }
+export union Open { .has(Hidden), .none }
+
+say(1)

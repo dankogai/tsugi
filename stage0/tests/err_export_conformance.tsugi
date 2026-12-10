@@ -1,0 +1,7 @@
+// What a type has by a trait is not for a file to export.
+struct R { .n:I64 }
+export extend R: Equatable {
+  let ::(infix ==)(lhs:Self, rhs:Self):Bool { lhs.n == rhs.n }
+}
+
+say(R(1) == R(1))

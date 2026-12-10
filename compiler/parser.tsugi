@@ -6,7 +6,7 @@ use lexer
 
 // A precedence group, as Swift declares one: the groups it binds tighter
 // and looser than, and which way a run of its operators groups.
-struct Group {
+export struct Group {
   .name:Bytes,
   .pos:ast.Pos,
   .higher:[Bytes] = [],
@@ -15,9 +15,14 @@ struct Group {
 }
 
 // `infix operator ±: Group`, `prefix operator √` or `postfix operator °`.
-struct OpDecl { .text:Bytes, .pos:ast.Pos, .fix:Bytes, .group:Bytes = '' }
+export struct OpDecl {
+  .text:Bytes,
+  .pos:ast.Pos,
+  .fix:Bytes,
+  .group:Bytes = '',
+}
 
-struct Operators { .groups:[Group] = [], .ops:[OpDecl] = [] }
+export struct Operators { .groups:[Group] = [], .ops:[OpDecl] = [] }
 
 // One of Swift's precedence groups: the group it is above, how it groups,
 // and the operators in it that are built in.
@@ -94,7 +99,7 @@ let rangeGroup = 'RangeFormationPrecedence'
 let declaredInfix = ['**', '&**']
 
 // The operators between two values that are built in.
-let builtinInfix = builtinOperators()
+export let builtinInfix = builtinOperators()
 
 let builtinOperators():[Bytes] {
   var out:[Bytes] = []
@@ -224,7 +229,7 @@ let operatorDecl(toks:[lexer.Tok], j:I64):Declared? {
 }
 
 // The precedence groups and operators a file declares.
-let declarations(toks:[lexer.Tok]):Operators {
+export let declarations(toks:[lexer.Tok]):Operators {
   var out = Operators()
   var j = 0
   while j < toks.count {
@@ -468,6 +473,8 @@ struct Parser {
   .closures:[I64] = [],
   // The type parameters of the extension we are in.
   .extending:[ast.TypeParam] = [],
+  // Where `export` is, before the declaration being read.
+  .exportAt:ast.Pos? = nil,
   // Counts the hidden variables made for tuples.
   .temps:I64 = 0,
   // The bodies of functions are parsed when they are wanted, not now.
@@ -1795,16 +1802,24 @@ extend Parser {
   }
 
   // extend Type<T: Bound>: Trait { let .method(...) { ... } ... }
-  var .implDecl():ast.ImplDecl {
+  // `exported`: where `export` is before it, which every function in it
+  // then has; one of them may have its own instead.
+  var .implDecl(exported:ast.Pos? = nil):ast.ImplDecl {
     let pos = .kw('extend').pos
     let of = .extended()
     let named = .accept(':')
     let forTrait = if named { Option.some(.traitRef()) } else { nil }
+    if named { noExport(exported) }
     var methods:[ast.FnDecl] = []
     var globals:[ast.GlobalDecl] = []
     .op('{')
     .extending = of.tparams
     while !.isOp('}') {
+      var own = exported
+      if .isKw('export') { own = .some(.next().pos) }
+      if named { noExport(own) }
+      let m = methods.count
+      let g = globals.count
       .typeMember(
         .letOrVar(),
         named,
@@ -1813,6 +1828,9 @@ extend Parser {
         of.tparams.count > 0,
       )
       .asyncTaken()
+      if named { continue }
+      for k in m ..< methods.count { methods[k].access(present(own)) }
+      for k in g ..< globals.count { globals[k].access(present(own)) }
     }
     .extending = []
     .op('}')
@@ -1829,7 +1847,7 @@ extend Parser {
 
   // `let Type.name(...) { }`, `let Type::name = value` and the like, at
   // the top of a file: an extension of `Type` that holds that one thing.
-  var .memberDecl(kw:lexer.Tok):ast.ImplDecl {
+  var .memberDecl(kw:lexer.Tok, exported:Bool):ast.ImplDecl {
     let of = .extended()
     if !.isOp('.') && !.isOp('::') {
       ast.fail(
@@ -1843,6 +1861,8 @@ extend Parser {
     .extending = of.tparams
     .typeMember(kw, false, var methods, var globals, of.tparams.count > 0)
     .extending = []
+    for m in methods { m.access(exported) }
+    for g in globals { g.access(exported) }
     ast.ImplDecl {
       mod: .mod,
       pos: kw.pos,
@@ -3231,6 +3251,24 @@ extend Parser {
   // The declarations of the file, one after another.
   var .run() {
     while .tok().kind != .eof {
+      if .isKw('export') {
+        .exportAt = .some(.next().pos)
+        let t = .tok()
+        let declares = if t.kind == .kw {
+          ast.has(declaring, t.text)
+        } else {
+          t.kind == .lower && t.text == 'recursive'
+        }
+        if !declares {
+          ast.fail(
+            t.pos,
+            'expected `struct`, `union`, `enum`, `typealias`, `trait`, ' ++
+              '`extend`, `let` or `var` after `export`, found ' ++
+              describe(t),
+          )
+        }
+      }
+      let exported = present(.exportAt)
       if .isKw('use') || .isKw('import') {
         .i += 1
         if .tok().kind == .upper && .tok().text == 'STD' {
@@ -3278,15 +3316,21 @@ extend Parser {
         .i = d.end
         .end()
       } else if .isKw('struct') || .isKw('union') || .isKw('enum') {
-        .program.types.push(.typeDecl())
+        var d = .typeDecl()
+        d.exported = exported
+        .program.types.push(d)
       } else if .tok().kind == .lower && .tok().text == 'recursive' &&
         .peek(1).kind == .kw &&
         (.peek(1).text == 'struct' || .peek(1).text == 'union' ||
           .peek(1).text == 'enum') {
         .i += 1
-        .program.types.push(.typeDecl(true))
+        var d = .typeDecl(true)
+        d.exported = exported
+        .program.types.push(d)
       } else if .isKw('typealias') {
-        .program.aliases.push(.aliasDecl())
+        var d = .aliasDecl()
+        d.exported = exported
+        .program.aliases.push(d)
       } else if .isKw('type') {
         ast.fail(
           .tok().pos,
@@ -3294,23 +3338,29 @@ extend Parser {
             'declare a new one with `struct`, `union` or `enum`',
         )
       } else if .isKw('trait') {
-        .program.traits.push(.traitDecl())
+        var d = .traitDecl()
+        d.exported = exported
+        .program.traits.push(d)
       } else if .isKw('extend') {
-        .program.impls.push(.implDecl())
+        .program.impls.push(.implDecl(.exportAt))
       } else if .isKw('fn') {
         .noFn()
       } else if .isKw('async') && .toks[.i + 1].kind != .op {
+        // The `let` after it is the declaration, and `export` is its.
         .asyncWord()
+        continue
       } else if .isKw('let') || .isKw('var') {
         let kw = .next()
         if .tok().kind == .upper || .atQualified() {
-          .program.impls.push(.memberDecl(kw))
+          .program.impls.push(.memberDecl(kw, exported))
         } else if .called(.i) && kw.text == 'let' {
-          .program.fns.push(.fnRest('fn'))
+          let f = .fnRest('fn')
+          f.access(exported)
+          .program.fns.push(f)
         } else if .called(.i) {
           // `var name(x:T):R { ... }` is a variable that holds a function.
           let name = .next()
-          .program.globals.push(ast.globalDecl(
+          let g = ast.globalDecl(
             name: ast.qualify(.modName, name.text),
             short: name.text,
             mod: .mod,
@@ -3318,13 +3368,17 @@ extend Parser {
             ann: nil,
             init: .fnValue(name.pos, ''),
             mut: true,
-          ))
+          )
+          g.access(exported)
+          .program.globals.push(g)
         } else {
           // A file may wait here: `gatherTop` of awaits does the rest,
           // when the whole program is there.
           .inAsync = true
-          .program.globals.push(.letDecl(kw))
+          let g = .letDecl(kw)
           .inAsync = false
+          g.access(exported)
+          .program.globals.push(g)
         }
         .asyncTaken()
       } else {
@@ -3365,7 +3419,26 @@ extend Parser {
           stmt: true,
         ))
       }
+      .exportAt = nil
     }
+  }
+}
+
+// What `export` may stand before, besides `recursive`.
+let declaring = [
+  'struct', 'union', 'enum', 'typealias', 'trait', 'extend', 'let', 'var',
+  'async',
+]
+
+// What a type has by a trait goes where the type and the trait do: fails
+// if `export` is written of it, at `at`.
+let noExport(at:ast.Pos?) {
+  if let pos = at {
+    ast.fail(
+      pos,
+      'there is no `export` of what a type has by a trait: it is there ' ++
+        'wherever the type and the trait are',
+    )
   }
 }
 
@@ -3423,7 +3496,7 @@ let isBlock(e:ast.Expr):Bool {
 // `imports`: the modules it uses without saying so, as a piece that a
 // World evaluates uses those that the pieces before it did, and `ids`
 // which module each of them is.
-let parse(
+export let parse(
   toks:[lexer.Tok],
   modName:Bytes,
   library:Bool = false,

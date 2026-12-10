@@ -1,0 +1,1 @@
+err_export_leak_fn.tsugi:3:12: error: `make` is exported, but `Hidden` in its type is not

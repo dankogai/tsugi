@@ -156,7 +156,7 @@ async let load(name:Bytes):I64 {
   name.count
 }
 
-let width = await load('width')
+export let width = await load('width')
 ```
 
 `main.tsugi`:

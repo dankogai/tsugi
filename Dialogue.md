@@ -464,3 +464,17 @@ name it is used by, but where its file is, so that two paths to one file
 are one module and two files of one name are two. A path begins with `./`
 or `../` and names its file whole, which leaves a bare name and a URL free
 for what comes next.
+
+"Now let's add `export`" was the second. What a file declares is now its
+own unless it is declared `export`, and that is all the access control
+there is: no `private`, nothing between. A type's fields and choices go
+where the type does. `export extend Type { ... }` exports the functions in
+it, or one function says so for itself, so the ones a file keeps are an
+`extend` apart or simply not marked; what a type has by a trait is not for
+a file to export, since it is there wherever the type and the trait are.
+One rule keeps the rest honest: what is exported has nothing in its type
+that is not, so a value of a file's own type never reaches another file,
+not even through a result nobody wrote the type of. It broke every module
+there was, the compiler's own files first: stage0 was made to list what
+each file used of another, and 141 declarations in the compiler took the
+word, most of them in the file that describes the syntax tree.

@@ -1,2 +1,2 @@
-let start = 20
-let twice(n:I64):I64 { n * 2 }
+export let start = 20
+export let twice(n:I64):I64 { n * 2 }

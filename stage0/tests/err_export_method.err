@@ -1,0 +1,1 @@
+err_export_method.tsugi:4:5: error: `./export/shapes.Rect::secretly` is not exported by its module

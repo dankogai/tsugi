@@ -1,0 +1,4 @@
+// A file exports what it declares, not what it uses.
+export use shapes from './export/shapes.tsugi'
+
+say(1)

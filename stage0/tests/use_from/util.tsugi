@@ -1,1 +1,1 @@
-let name = 'util beside main'
+export let name = 'util beside main'

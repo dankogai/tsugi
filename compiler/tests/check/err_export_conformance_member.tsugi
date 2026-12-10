@@ -1,0 +1,7 @@
+// Nor one function of it.
+struct R { .n:I64 }
+extend R: Equatable {
+  export let ::(infix ==)(lhs:Self, rhs:Self):Bool { lhs.n == rhs.n }
+}
+
+say(R(1) == R(1))

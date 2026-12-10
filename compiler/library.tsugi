@@ -10,23 +10,23 @@ let astSource = '''\
 // A constructor\'s name is unique in its module, so the kinds of each sort of
 // node end the same way: `.intExpr` is an expression, `.intPat` a pattern.
 
-struct Pos { .line:I64, .col:I64, .file:Bytes }
+export struct Pos { .line:I64, .col:I64, .file:Bytes }
 
 // The file being compiled, for the few errors that belong to no place in
 // particular: their position has no file.
-var mainFile = \'\'
+export var mainFile = \'\'
 
 // What the eval library does instead of stopping: it raises, and so
 // `fail` does not return.
-var failHook:((Pos, Bytes):Unit)? = nil
+export var failHook:((Pos, Bytes):Unit)? = nil
 
 // `b` as text to write out: the String it is the UTF-8 of, or else the
 // String of its escapes. Source and file names are UTF-8 as a rule, but
 // nothing makes them so.
-let shown(b:Bytes):String { String::fromUTF8(b) ?? String(b.escape()) }
+export let shown(b:Bytes):String { String::fromUTF8(b) ?? String(b.escape()) }
 
 // The compiler stops at the first error.
-let fail(pos:Pos, message:Bytes) {
+export let fail(pos:Pos, message:Bytes) {
   if let hook = failHook { hook(pos, message) }
   let file = if pos.file == \'\' { mainFile } else { pos.file }
   warn(shown(file ++ \':\' ++ pos.line.text().bytes ++ \':\' ++
@@ -36,13 +36,13 @@ let fail(pos:Pos, message:Bytes) {
 
 // The same where a value is wanted, of whatever type that is:
 // `let x = found ?? failAs(pos, "unknown")`.
-let failAs<T>(pos:Pos, message:Bytes):T {
+export let failAs<T>(pos:Pos, message:Bytes):T {
   fail(pos, message)
   exit(1)
 }
 
 // What is known to be there. If it is not, the compiler itself is wrong.
-let sure<T>(found:T?):T {
+export let sure<T>(found:T?):T {
   if let x = found { return x }
   let missing = \'the compiler expected something that is missing\'
   if let hook = failHook { hook(Pos { line: 0, col: 0, file: \'\' }, missing) }
@@ -50,16 +50,16 @@ let sure<T>(found:T?):T {
   exit(70)
 }
 
-let has(xs:[Bytes], x:Bytes):Bool { indexOf(xs, x) >= 0 }
+export let has(xs:[Bytes], x:Bytes):Bool { indexOf(xs, x) >= 0 }
 
 // A range pattern as it is written: `1...5`, `..<0`.
-let rangeText(lo:Bytes?, hi:Bytes?, closed:Bool):Bytes {
+export let rangeText(lo:Bytes?, hi:Bytes?, closed:Bool):Bytes {
   let op = if closed { \'...\' } else { \'..<\' }
   (lo ?? \'\') ++ op ++ (hi ?? \'\')
 }
 
 // Where `x` first is in `xs`, or -1.
-let indexOf(xs:[Bytes], x:Bytes):I64 {
+export let indexOf(xs:[Bytes], x:Bytes):I64 {
   for i in 0 ..< xs.count {
     if xs[i] == x { return i }
   }
@@ -73,7 +73,7 @@ let indexOf(xs:[Bytes], x:Bytes):I64 {
 // them is: see `moduleAt`.
 // `library`: one of the eval library\'s, whose modules have hidden names:
 // what it writes as `use ast` is the module `eval%ast`.
-struct Module {
+export struct Module {
   .name:Bytes,
   .imports:[Bytes] = [],
   .ids:[Bytes] = [],
@@ -81,7 +81,7 @@ struct Module {
 }
 
 // The module that `mod` means by `written`, a name it uses.
-let moduleNamed(mod:Module, written:Bytes):Bytes {
+export let moduleNamed(mod:Module, written:Bytes):Bytes {
   if mod.library { return \'eval%\' ++ written }
   let at = indexOf(mod.imports, written)
   if at < 0 { written } else { mod.ids[at] }
@@ -95,7 +95,7 @@ let moduleNamed(mod:Module, written:Bytes):Bytes {
 // alone if it is beside it and named as a module is, `geometry`, and else
 // by its path with `.` and `..` worked out, `./lib/geometry` or `../c`. So
 // two paths to one file are one module, and two files of one name are two.
-let moduleAt(from:Bytes, path:Bytes):Bytes {
+export let moduleAt(from:Bytes, path:Bytes):Bytes {
   var at = parts(if from.startsWith(\'./\') {
     from.slice(2, from.count)
   } else {
@@ -140,14 +140,14 @@ let isModuleName(name:Bytes):Bool {
 }
 
 // The file of the module `id`, where `dir` is the main file\'s directory.
-let moduleFile(dir:Bytes, id:Bytes):Bytes {
+export let moduleFile(dir:Bytes, id:Bytes):Bytes {
   dir ++ (if id.startsWith(\'./\') { id.slice(2, id.count) } else { id }) ++
     \'.tsugi\'
 }
 
 // What `use name from \'path\'` has between its quotes, less its `.tsugi`,
 // or else what is wrong with it.
-let modulePath(text:Bytes):Result<Bytes, Bytes> {
+export let modulePath(text:Bytes):Result<Bytes, Bytes> {
   if !text.startsWith(\'./\') && !text.startsWith(\'../\') {
     return .err(\'the path of a module begins with `./` or `../`\')
   }
@@ -175,7 +175,7 @@ let modulePath(text:Bytes):Result<Bytes, Bytes> {
   .ok(path)
 }
 
-let qualify(mod:Bytes, name:Bytes):Bytes {
+export let qualify(mod:Bytes, name:Bytes):Bytes {
   if mod == \'\' { name } else { mod ++ \'.\' ++ name }
 }
 
@@ -183,7 +183,7 @@ let qualify(mod:Bytes, name:Bytes):Bytes {
 //   .bytesTy  a sequence of bytes; what a string literal is
 //   .paramTy  a type parameter of the enclosing generic function or type
 //   .metaTy   an inference variable
-recursive union Type {
+export recursive union Type {
   .intTy,
   // An integer of another size than Int64: `UInt8`, `Int32` and so on.
   .sizedTy(bits:I64, signed:Bool),
@@ -209,17 +209,17 @@ recursive union Type {
 // `break` and `continue`, which never produce a value and so fit anywhere.
 // Every copy of a variable shares its `sol`, in a cell it refers to, so
 // that solving one solves it wherever it is.
-struct Meta { .id:I64, .div:Bool, ._cell:MetaCell^ }
-struct MetaCell { .sol:Type? }
+export struct Meta { .id:I64, .div:Bool, ._cell:MetaCell^ }
+export struct MetaCell { .sol:Type? }
 
-let meta(id:I64, div:Bool):Meta { Meta(id, div, MetaCell^(nil)) }
+export let meta(id:I64, div:Bool):Meta { Meta(id, div, MetaCell^(nil)) }
 
-extend Meta {
+export extend Meta {
   var .sol:Type? { get { ._cell^.sol } set { ._cell^.sol = newValue } }
 }
 
 // Follows solved inference variables to the type they stand for.
-let prune(t:Type):Type {
+export let prune(t:Type):Type {
   var u = t
   while true {
     match u {
@@ -234,7 +234,7 @@ let prune(t:Type):Type {
 
 // Which sort of type `t` is, as it stands: follow it with `prune` first to
 // see through solved variables.
-let kind(t:Type):Bytes {
+export let kind(t:Type):Bytes {
   match t {
     .intTy => \'int\',
     .sizedTy => \'sized\',
@@ -252,14 +252,14 @@ let kind(t:Type):Bytes {
   }
 }
 
-let isUnit(t:Type):Bool {
+export let isUnit(t:Type):Bool {
   match prune(t) {
     .unitTy => true,
     _ => false,
   }
 }
 
-let isMeta(t:Type):Bool {
+export let isMeta(t:Type):Bool {
   match prune(t) {
     .metaTy(_) => true,
     _ => false,
@@ -267,7 +267,7 @@ let isMeta(t:Type):Bool {
 }
 
 // Replaces type parameters by what `env` has for them.
-let subst(t:Type, env:[Bytes:Type]):Type {
+export let subst(t:Type, env:[Bytes:Type]):Type {
   match prune(t) {
     .paramTy(name) => env[name] ?? .paramTy(name: name),
     .arrayTy(elem) => .arrayTy(elem: subst(elem, env)),
@@ -283,7 +283,7 @@ let subst(t:Type, env:[Bytes:Type]):Type {
 
 // The parameters of `params` declared `var`, as a function type marks
 // them: empty if none is. `self` is not one of them.
-let varsOf(params:[Param], takesSelf:Bool):[Bool] {
+export let varsOf(params:[Param], takesSelf:Bool):[Bool] {
   var vars:[Bool] = []
   var any = false
   for i in 0 ..< params.count {
@@ -295,7 +295,7 @@ let varsOf(params:[Param], takesSelf:Bool):[Bool] {
 }
 
 // Whether two function types mark the same parameters `var`.
-let sameVars(a:[Bool], b:[Bool]):Bool {
+export let sameVars(a:[Bool], b:[Bool]):Bool {
   if a.count != b.count { return false }
   for i in 0 ..< a.count {
     if a[i] != b[i] { return false }
@@ -303,7 +303,7 @@ let sameVars(a:[Bool], b:[Bool]):Bool {
   true
 }
 
-let substAll(ts:[Type], env:[Bytes:Type]):[Type] {
+export let substAll(ts:[Type], env:[Bytes:Type]):[Type] {
   var out:[Type] = []
   for t in ts { out.push(subst(t, env)) }
   out
@@ -311,26 +311,26 @@ let substAll(ts:[Type], env:[Bytes:Type]):[Type] {
 
 // A tuple of n members is the struct `core.Tuple`n, with fields `_0`, `_1`
 // and so on, for n from 2 to 8.
-let maxTuple = 8
+export let maxTuple = 8
 
-let isTupleName(name:Bytes):Bool {
+export let isTupleName(name:Bytes):Bool {
   name.count == 11 && name.startsWith(\'core.Tuple\')
 }
 
-let isTuple(t:Type):Bool {
+export let isTuple(t:Type):Bool {
   match prune(t) {
     .adtTy(name, _, _) => isTupleName(name),
     _ => false,
   }
 }
 
-let bind(params:[Bytes], args:[Type]):[Bytes:Type] {
+export let bind(params:[Bytes], args:[Type]):[Bytes:Type] {
   var env:[Bytes:Type] = [:]
   for i in 0 ..< params.count { env[params[i]] = args[i] }
   env
 }
 
-let showTypes(ts:[Type]):Bytes {
+export let showTypes(ts:[Type]):Bytes {
   var shown:[Bytes] = []
   for t in ts { shown.push(showType(t)) }
   shown.joined(separator: \', \')
@@ -345,7 +345,7 @@ let isFn(t:Type):Bool {
 
 // The integer type that `name` is one of the names of. `Int64` is the one
 // that is not `sized`.
-let intType(name:Bytes):Type? {
+export let intType(name:Bytes):Type? {
   if name == \'Int64\' || name == \'I64\' { return .some(.intTy) }
   for bits in [8, 16, 32, 64] {
     let size = bits.text().bytes
@@ -359,7 +359,7 @@ let intType(name:Bytes):Type? {
   nil
 }
 
-let isInteger(t:Type):Bool {
+export let isInteger(t:Type):Bool {
   let k = kind(t)
   k == \'int\' || k == \'sized\'
 }
@@ -368,7 +368,7 @@ let sizedName(bits:I64, signed:Bool):Bytes {
   (if signed { \'Int\' } else { \'UInt\' }) ++ bits.text().bytes
 }
 
-let showType(t:Type):Bytes {
+export let showType(t:Type):Bytes {
   match prune(t) {
     .intTy => \'Int64\',
     .sizedTy(bits, signed) => sizedName(bits, signed),
@@ -421,13 +421,13 @@ let showType(t:Type):Bytes {
 }
 
 // A full name without the `core.` that the standard ones begin with.
-let bareName(name:Bytes):Bytes {
+export let bareName(name:Bytes):Bytes {
   if name.startsWith(\'core.\') { name.slice(5, name.count) } else { name }
 }
 
 // What decides which extension of a trait a type uses: the type without
 // its arguments. Function types have none.
-let typeHead(t:Type):Bytes? {
+export let typeHead(t:Type):Bytes? {
   match t {
     .intTy => .some(\'Int64\'),
     .sizedTy(bits, signed) => .some(sizedName(bits, signed)),
@@ -447,7 +447,7 @@ let typeHead(t:Type):Bytes? {
 // the module written before the name. `std` marks the standard type of that
 // name, which is what the short forms `T?` and `[K:V]` mean whatever else
 // the file declares.
-recursive union TypeExpr {
+export recursive union TypeExpr {
   .namedType(
     pos:Pos,
     name:Bytes,
@@ -463,14 +463,14 @@ recursive union TypeExpr {
 // A pattern, a statement and an expression keep what the checker fills in
 // in a cell that every copy of them shares: what it writes into one is
 // seen wherever the tree holds it.
-struct Pattern { .pos:Pos, ._cell:PatternCell^ }
-struct PatternCell { .node:PatternNode }
+export struct Pattern { .pos:Pos, ._cell:PatternCell^ }
+export struct PatternCell { .node:PatternNode }
 
-let pattern(pos:Pos, node:PatternNode):Pattern {
+export let pattern(pos:Pos, node:PatternNode):Pattern {
   Pattern(pos, PatternCell^(node))
 }
 
-extend Pattern {
+export extend Pattern {
   var .node:PatternNode {
     get { ._cell^.node }
     set { ._cell^.node = newValue }
@@ -479,7 +479,7 @@ extend Pattern {
 
 // The checker gives a name its `local`, and a constructor its full name,
 // `ctor`, and that of its type, `adt`.
-recursive union PatternNode {
+export recursive union PatternNode {
   .wildPat,
   // `mut` for `var name`: a `var` rather than a `let`.
   .bindPat(name:Bytes, local:Bytes = \'\', mut:Bool = false),
@@ -504,18 +504,18 @@ recursive union PatternNode {
   ),
 }
 
-struct Arm { .pat:Pattern, .body:Expr }
+export struct Arm { .pat:Pattern, .body:Expr }
 
-struct Stmt { .pos:Pos, ._cell:StmtCell^ }
-struct StmtCell { .node:StmtNode }
+export struct Stmt { .pos:Pos, ._cell:StmtCell^ }
+export struct StmtCell { .node:StmtNode }
 
-let stmt(pos:Pos, node:StmtNode):Stmt { Stmt(pos, StmtCell^(node)) }
+export let stmt(pos:Pos, node:StmtNode):Stmt { Stmt(pos, StmtCell^(node)) }
 
-extend Stmt {
+export extend Stmt {
   var .node:StmtNode { get { ._cell^.node } set { ._cell^.node = newValue } }
 }
 
-recursive union StmtNode {
+export recursive union StmtNode {
   // `mut` for `var` rather than `let`. `local` comes from the checker.
   .letStmt(
     name:Bytes,
@@ -541,9 +541,9 @@ recursive union StmtNode {
 // checker can put another node in the same place. The checker also gives
 // every expression its type, `ty`, and fills in the fields of a node that
 // are said below to be its own; they are empty after parsing.
-struct Expr { .pos:Pos, ._cell:ExprCell^ }
+export struct Expr { .pos:Pos, ._cell:ExprCell^ }
 
-struct ExprCell {
+export struct ExprCell {
   .node:Node,
   .ty:Type?,
   // For the interpreter: where in its struct the field that this reads
@@ -552,17 +552,17 @@ struct ExprCell {
   .place:I64,
 }
 
-let expr(pos:Pos, node:Node, ty:Type? = nil, place:I64 = -1):Expr {
+export let expr(pos:Pos, node:Node, ty:Type? = nil, place:I64 = -1):Expr {
   Expr(pos, ExprCell^(node, ty, place))
 }
 
-extend Expr {
+export extend Expr {
   var .node:Node { get { ._cell^.node } set { ._cell^.node = newValue } }
   var .ty:Type? { get { ._cell^.ty } set { ._cell^.ty = newValue } }
   var .place:I64 { get { ._cell^.place } set { ._cell^.place = newValue } }
 }
 
-recursive union Node {
+export recursive union Node {
   .intExpr(text:Bytes),
   .boolExpr(value:Bool),
   // The 64 bits of the number, as a decimal integer.
@@ -724,7 +724,7 @@ recursive union Node {
 
 // `local` comes from the checker.
 // `mut` for one declared `var name`: it can be assigned to in the body.
-struct LambdaParam {
+export struct LambdaParam {
   .name:Bytes,
   .pos:Pos,
   .ann:TypeExpr?,
@@ -732,16 +732,16 @@ struct LambdaParam {
   .mut:Bool = false,
 }
 
-struct Capture { .local:Bytes, .ty:Type }
+export struct Capture { .local:Bytes, .ty:Type }
 
-struct MapEntry { .key:Expr, .value:Expr }
+export struct MapEntry { .key:Expr, .value:Expr }
 
-struct FieldInit { .name:Bytes, .pos:Pos, .value:Expr }
+export struct FieldInit { .name:Bytes, .pos:Pos, .value:Expr }
 
 // `names` is empty, or has the name of every field, written `name: Type`;
 // `defaults` then holds, for each field, the hidden function that makes its
 // default value, if it has one.
-struct CtorDecl {
+export struct CtorDecl {
   .name:Bytes,
   .pos:Pos,
   .fields:[TypeExpr],
@@ -752,7 +752,7 @@ struct CtorDecl {
 // `default`: the hidden function that makes the field\'s default value.
 // `variadic` for a field declared `name: T...`: the last one, a `[T]`
 // that takes the values given after the others.
-struct FieldDecl {
+export struct FieldDecl {
   .name:Bytes,
   .pos:Pos,
   .ty:TypeExpr,
@@ -762,7 +762,7 @@ struct FieldDecl {
 
 // A struct when `isStruct` is set, with `fields`; a union otherwise, with
 // `ctors`. `name` is the full name and `short` the name as written.
-struct TypeDecl {
+export struct TypeDecl {
   .name:Bytes,
   .short:Bytes,
   .mod:Module,
@@ -775,26 +775,31 @@ struct TypeDecl {
   .isEnum:Bool = false,
   // Declared `recursive union`: it may hold a value of its own type.
   .recursive:Bool = false,
+  // Declared `export`, and so there for the files that use the module;
+  // what is not is the file\'s own. A type\'s fields and choices go where
+  // the type does.
+  .exported:Bool = false,
 }
 
 // `typealias Name = Type` or `typealias Name<T> = Type`: another name for
 // a type that exists, or for one of several according to `T`. `name` is
 // the full name and `short` the name as written.
-struct AliasDecl {
+export struct AliasDecl {
   .name:Bytes,
   .short:Bytes,
   .mod:Module,
   .pos:Pos,
   .tparams:[TypeParam],
   .target:TypeExpr,
+  .exported:Bool = false,
 }
 
 // `T` or `T: Printable + Equatable`; bounds name the traits `T` must have.
-struct TypeParam { .name:Bytes, .pos:Pos, .bounds:[TraitRef] }
+export struct TypeParam { .name:Bytes, .pos:Pos, .bounds:[TraitRef] }
 
 // `args` are the types a trait with parameters is given:
 // `Sequence<I64>`.
-struct TraitRef {
+export struct TraitRef {
   .name:Bytes,
   .mod:Bytes?,
   .pos:Pos,
@@ -803,7 +808,7 @@ struct TraitRef {
 
 // A function a trait asks for. `takesSelf`: its first parameter is `self`,
 // so it is called on a value.
-struct MethodSig {
+export struct MethodSig {
   .name:Bytes,
   .pos:Pos,
   .params:[Param],
@@ -813,7 +818,7 @@ struct MethodSig {
   .prop:Bool = false,
 }
 
-struct TraitDecl {
+export struct TraitDecl {
   .name:Bytes,
   .short:Bytes,
   .mod:Module,
@@ -823,12 +828,13 @@ struct TraitDecl {
   // `trait FloatingPoint: ElementaryFunctions`: the traits it refines.
   .supers:[TraitRef] = [],
   .methods:[MethodSig],
+  .exported:Bool = false,
 }
 
 // `extend List<T: Printable>: Printable { fn text(self): Bytes { .. } }`,
 // or without a trait, `extend List<T> { .. }`. `globals` are the `let`s and
 // `var`s written inside, which are also among the program\'s globals.
-struct ImplDecl {
+export struct ImplDecl {
   .mod:Module,
   .pos:Pos,
   .tparams:[TypeParam],
@@ -842,7 +848,7 @@ struct ImplDecl {
 // `variadic` for one declared `name: T...`: the last parameter, a `[T]` of
 // the arguments that follow the others. `mut` for one declared `var name`:
 // it can be assigned to in the body, which the caller does not see.
-struct Param {
+export struct Param {
   .name:Bytes,
   .pos:Pos,
   .ty:TypeExpr,
@@ -854,12 +860,12 @@ struct Param {
   .default:Bytes = \'\',
 }
 
-let variadic(ps:[Param]):Bool {
+export let variadic(ps:[Param]):Bool {
   ps.count > 0 && ps[ps.count - 1].variadic
 }
 
 // The names of `ps`.
-let names(ps:[Param]):[Bytes] {
+export let names(ps:[Param]):[Bytes] {
   var out:[Bytes] = []
   for p in ps { out.push(p.name) }
   out
@@ -867,7 +873,7 @@ let names(ps:[Param]):[Bytes] {
 
 // The hidden functions that make the default values of `ps`, \'\' for a
 // parameter without one; empty if none has one.
-let defaults(ps:[Param]):[Bytes] {
+export let defaults(ps:[Param]):[Bytes] {
   var out:[Bytes] = []
   var any = false
   for p in ps {
@@ -878,7 +884,7 @@ let defaults(ps:[Param]):[Bytes] {
 }
 
 // Whether the type `t` is written with the name `name` in it.
-let mentions(t:TypeExpr, name:Bytes):Bool {
+export let mentions(t:TypeExpr, name:Bytes):Bool {
   match t {
     .namedType(_, written, mod, args, _, _) => {
       if written == name && mod == nil { return true }
@@ -899,7 +905,7 @@ let mentions(t:TypeExpr, name:Bytes):Bool {
 // `body` is always a block. `takesSelf`: the first parameter is `self`.
 // What the checker fills in, and the body parsed late, are in a cell that
 // every copy of the declaration shares.
-struct FnDecl {
+export struct FnDecl {
   .short:Bytes,
   .mod:Module,
   .pos:Pos,
@@ -912,7 +918,7 @@ struct FnDecl {
   .isOperator:Bool = false,
 }
 
-struct FnCell {
+export struct FnCell {
   // A function of an extension is named after its type by the checker,
   // which gives it the type parameters of the extension too.
   .name:Bytes,
@@ -929,9 +935,15 @@ struct FnCell {
   // captures: each is kept in a box, which the lambda shares (set by the
   // checker).
   .boxed:[Bytes:Bool],
+  // `exported`: declared `export`, by itself or by the `extend` it is in.
+  // `local`: one a file declares without it, which is the file\'s own. A
+  // function has neither if it is not for a file to say: one the compiler
+  // makes, or one a type has by a trait, which goes where the two do.
+  .exported:Bool = false,
+  .local:Bool = false,
 }
 
-let fnDecl(
+export let fnDecl(
   name:Bytes,
   short:Bytes,
   mod:Module,
@@ -956,7 +968,7 @@ let fnDecl(
   )
 }
 
-extend FnDecl {
+export extend FnDecl {
   var .name:Bytes { get { ._cell^.name } set { ._cell^.name = newValue } }
   var .tparams:[TypeParam] {
     get { ._cell^.tparams }
@@ -979,6 +991,12 @@ extend FnDecl {
     get { ._cell^.boxed }
     set { ._cell^.boxed = newValue }
   }
+  let .exported:Bool { ._cell^.exported }
+  let .local:Bool { ._cell^.local }
+  // What `export` before the declaration makes of it, and the lack of one.
+  let .access(exported:Bool) {
+    if exported { ._cell^.exported = true } else { ._cell^.local = true }
+  }
   // Keeps `local` in a box.
   let .box(local:Bytes) { ._cell^.boxed[local] = true }
   // Gives parameter `i` its local name.
@@ -990,7 +1008,7 @@ extend FnDecl {
 // type `Self` stands for.
 // What the checker gives it, its full `name` too, is in a cell that every
 // copy of it shares.
-struct GlobalDecl {
+export struct GlobalDecl {
   .short:Bytes,
   .mod:Module,
   .pos:Pos,
@@ -1013,9 +1031,16 @@ struct GlobalDecl {
   ._cell:GlobalCell^,
 }
 
-struct GlobalCell { .name:Bytes, .ty:Type?, .selfTy:Type? }
+// `exported` and `local`: as a function\'s.
+export struct GlobalCell {
+  .name:Bytes,
+  .ty:Type?,
+  .selfTy:Type?,
+  .exported:Bool = false,
+  .local:Bool = false,
+}
 
-let globalDecl(
+export let globalDecl(
   name:Bytes,
   short:Bytes,
   mod:Module,
@@ -1043,20 +1068,25 @@ let globalDecl(
   )
 }
 
-extend GlobalDecl {
+export extend GlobalDecl {
   var .name:Bytes { get { ._cell^.name } set { ._cell^.name = newValue } }
   var .ty:Type? { get { ._cell^.ty } set { ._cell^.ty = newValue } }
   var .selfTy:Type? {
     get { ._cell^.selfTy }
     set { ._cell^.selfTy = newValue }
   }
+  let .exported:Bool { ._cell^.exported }
+  let .local:Bool { ._cell^.local }
+  let .access(exported:Bool) {
+    if exported { ._cell^.exported = true } else { ._cell^.local = true }
+  }
 }
 
 // `id`: the module that `name` is to the file: see `moduleAt`.
-struct Import { .name:Bytes, .pos:Pos, .id:Bytes }
+export struct Import { .name:Bytes, .pos:Pos, .id:Bytes }
 
 // What one file parses to, and what all of a program\'s files add up to.
-struct Program {
+export struct Program {
   .types:[TypeDecl] = [],
   .aliases:[AliasDecl] = [],
   .fns:[FnDecl] = [],
@@ -1079,7 +1109,7 @@ let lexerSource = '''\
 
 use ast
 
-enum TokKind {
+export enum TokKind {
   .intLit,
   .floatLit,
   .strLit,
@@ -1098,9 +1128,14 @@ enum TokKind {
 
 // Where an operator stands, by the spaces around it: between two values,
 // before one or after one. Other tokens have none.
-enum Fix { .unset, .infix, .prefix, .postfix }
+export enum Fix { .unset, .infix, .prefix, .postfix }
 
-struct Tok { .kind:TokKind, .text:Bytes, .pos:ast.Pos, .fix:Fix = .unset }
+export struct Tok {
+  .kind:TokKind,
+  .text:Bytes,
+  .pos:ast.Pos,
+  .fix:Fix = .unset,
+}
 
 let keywords = [
   \'fn\', \'let\', \'var\', \'type\', \'typealias\', \'struct\', \'union\', \'e\
@@ -1109,7 +1144,7 @@ num\', \'trait\',
 , \'else\',
   \'while\', \'return\', \'break\', \'continue\', \'true\', \'false\', \'nil\',\
  \'try\',
-  \'async\', \'await\',
+  \'async\', \'await\', \'export\',
 ]
 
 // Operators are runs of these characters, as Swift has them in ASCII:
@@ -1236,7 +1271,7 @@ let hexDigit(c:I64):I64 {
   if isDigit(c) { c - 48 } else { lower(c) - 87 }
 }
 
-let has(xs:[Bytes], x:Bytes):Bool {
+export let has(xs:[Bytes], x:Bytes):Bool {
   for y in xs {
     if y == x { return true }
   }
@@ -1979,7 +2014,7 @@ extend Lexer {
 }
 
 // The tokens of `src`. `file` is recorded in every position, for messages.
-let lex(src:Bytes, file:Bytes):[Tok] {
+export let lex(src:Bytes, file:Bytes):[Tok] {
   var lexer = Lexer { src: src, file: file }
   lexer.run()
   lexer.toks
@@ -2230,7 +2265,7 @@ let kids(e:ast.Expr):[ast.Expr] {
 
 // Whether there is an `await` in `e`. One in a closure is not in `e`: an
 // `async` closure has been rewritten already, and any other has none.
-let waits(e:ast.Expr):Bool {
+export let waits(e:ast.Expr):Bool {
   match e.node {
     .unaryExpr(op: op) => {
       if op == \'await\' { return true }
@@ -2885,7 +2920,7 @@ s),
 // which begin with `%a`. With `top` the body is what a file has at its top
 // from its first `await` on. With `quiet` the Promise is not returned: that is
 // `main`, which returns nothing.
-let rewrite(
+export let rewrite(
   body:ast.Expr,
   ret:ast.TypeExpr?,
   params:[Bytes],
@@ -2923,7 +2958,10 @@ let rewrite(
 // value, with a `let` that names it. A file without statements runs its
 // `main` when its variables are made, so here the last statement calls
 // it: `main` is that function, if the program has one.
-let gatherTop(globals:[ast.GlobalDecl], main:ast.FnDecl?):[ast.GlobalDecl] {
+export let gatherTop(
+  globals:[ast.GlobalDecl],
+  main:ast.FnDecl?,
+):[ast.GlobalDecl] {
   var first = -1
   var scripted = false
   for at in 0 ..< globals.count {
@@ -2990,7 +3028,7 @@ let topRun(
         mut: g.mut,
         global: g.name,
       )))
-      late.push(ast.globalDecl(
+      let made = ast.globalDecl(
         name: g.name,
         short: g.short,
         mod: g.mod,
@@ -3000,7 +3038,9 @@ let topRun(
         mut: g.mut,
         result: g.result,
         late: true,
-      ))
+      )
+      if g.exported || g.local { made.access(g.exported) }
+      late.push(made)
     }
   }
   if let f = main { stmts.push(statement(callOf(named(\'main\', f.pos), []))) }
@@ -3037,7 +3077,7 @@ use lexer
 
 // A precedence group, as Swift declares one: the groups it binds tighter
 // and looser than, and which way a run of its operators groups.
-struct Group {
+export struct Group {
   .name:Bytes,
   .pos:ast.Pos,
   .higher:[Bytes] = [],
@@ -3047,9 +3087,14 @@ struct Group {
 
 // `infix operator \xc2\xb1: Group`, `prefix operator \xe2\x88\x9a` or `postfix\
  operator \xc2\xb0`.
-struct OpDecl { .text:Bytes, .pos:ast.Pos, .fix:Bytes, .group:Bytes = \'\' }
+export struct OpDecl {
+  .text:Bytes,
+  .pos:ast.Pos,
+  .fix:Bytes,
+  .group:Bytes = \'\',
+}
 
-struct Operators { .groups:[Group] = [], .ops:[OpDecl] = [] }
+export struct Operators { .groups:[Group] = [], .ops:[OpDecl] = [] }
 
 // One of Swift\'s precedence groups: the group it is above, how it groups,
 // and the operators in it that are built in.
@@ -3126,7 +3171,7 @@ let rangeGroup = \'RangeFormationPrecedence\'
 let declaredInfix = [\'**\', \'&**\']
 
 // The operators between two values that are built in.
-let builtinInfix = builtinOperators()
+export let builtinInfix = builtinOperators()
 
 let builtinOperators():[Bytes] {
   var out:[Bytes] = []
@@ -3258,7 +3303,7 @@ xt) {
 }
 
 // The precedence groups and operators a file declares.
-let declarations(toks:[lexer.Tok]):Operators {
+export let declarations(toks:[lexer.Tok]):Operators {
   var out = Operators()
   var j = 0
   while j < toks.count {
@@ -3507,6 +3552,8 @@ struct Parser {
   .closures:[I64] = [],
   // The type parameters of the extension we are in.
   .extending:[ast.TypeParam] = [],
+  // Where `export` is, before the declaration being read.
+  .exportAt:ast.Pos? = nil,
   // Counts the hidden variables made for tuples.
   .temps:I64 = 0,
   // The bodies of functions are parsed when they are wanted, not now.
@@ -4853,16 +4900,24 @@ ion
   }
 
   // extend Type<T: Bound>: Trait { let .method(...) { ... } ... }
-  var .implDecl():ast.ImplDecl {
+  // `exported`: where `export` is before it, which every function in it
+  // then has; one of them may have its own instead.
+  var .implDecl(exported:ast.Pos? = nil):ast.ImplDecl {
     let pos = .kw(\'extend\').pos
     let of = .extended()
     let named = .accept(\':\')
     let forTrait = if named { Option.some(.traitRef()) } else { nil }
+    if named { noExport(exported) }
     var methods:[ast.FnDecl] = []
     var globals:[ast.GlobalDecl] = []
     .op(\'{\')
     .extending = of.tparams
     while !.isOp(\'}\') {
+      var own = exported
+      if .isKw(\'export\') { own = .some(.next().pos) }
+      if named { noExport(own) }
+      let m = methods.count
+      let g = globals.count
       .typeMember(
         .letOrVar(),
         named,
@@ -4871,6 +4926,9 @@ ion
         of.tparams.count > 0,
       )
       .asyncTaken()
+      if named { continue }
+      for k in m ..< methods.count { methods[k].access(present(own)) }
+      for k in g ..< globals.count { globals[k].access(present(own)) }
     }
     .extending = []
     .op(\'}\')
@@ -4887,7 +4945,7 @@ ion
 
   // `let Type.name(...) { }`, `let Type::name = value` and the like, at
   // the top of a file: an extension of `Type` that holds that one thing.
-  var .memberDecl(kw:lexer.Tok):ast.ImplDecl {
+  var .memberDecl(kw:lexer.Tok, exported:Bool):ast.ImplDecl {
     let of = .extended()
     if !.isOp(\'.\') && !.isOp(\'::\') {
       ast.fail(
@@ -4901,6 +4959,8 @@ ion
     .extending = of.tparams
     .typeMember(kw, false, var methods, var globals, of.tparams.count > 0)
     .extending = []
+    for m in methods { m.access(exported) }
+    for g in globals { g.access(exported) }
     ast.ImplDecl {
       mod: .mod,
       pos: kw.pos,
@@ -6304,6 +6364,24 @@ prefix) {
   // The declarations of the file, one after another.
   var .run() {
     while .tok().kind != .eof {
+      if .isKw(\'export\') {
+        .exportAt = .some(.next().pos)
+        let t = .tok()
+        let declares = if t.kind == .kw {
+          ast.has(declaring, t.text)
+        } else {
+          t.kind == .lower && t.text == \'recursive\'
+        }
+        if !declares {
+          ast.fail(
+            t.pos,
+            \'expected `struct`, `union`, `enum`, `typealias`, `trait`, \' ++
+              \'`extend`, `let` or `var` after `export`, found \' ++
+              describe(t),
+          )
+        }
+      }
+      let exported = present(.exportAt)
       if .isKw(\'use\') || .isKw(\'import\') {
         .i += 1
         if .tok().kind == .upper && .tok().text == \'STD\' {
@@ -6351,15 +6429,21 @@ prefix) {
         .i = d.end
         .end()
       } else if .isKw(\'struct\') || .isKw(\'union\') || .isKw(\'enum\') {
-        .program.types.push(.typeDecl())
+        var d = .typeDecl()
+        d.exported = exported
+        .program.types.push(d)
       } else if .tok().kind == .lower && .tok().text == \'recursive\' &&
         .peek(1).kind == .kw &&
         (.peek(1).text == \'struct\' || .peek(1).text == \'union\' ||
           .peek(1).text == \'enum\') {
         .i += 1
-        .program.types.push(.typeDecl(true))
+        var d = .typeDecl(true)
+        d.exported = exported
+        .program.types.push(d)
       } else if .isKw(\'typealias\') {
-        .program.aliases.push(.aliasDecl())
+        var d = .aliasDecl()
+        d.exported = exported
+        .program.aliases.push(d)
       } else if .isKw(\'type\') {
         ast.fail(
           .tok().pos,
@@ -6368,23 +6452,29 @@ prefix) {
             \'declare a new one with `struct`, `union` or `enum`\',
         )
       } else if .isKw(\'trait\') {
-        .program.traits.push(.traitDecl())
+        var d = .traitDecl()
+        d.exported = exported
+        .program.traits.push(d)
       } else if .isKw(\'extend\') {
-        .program.impls.push(.implDecl())
+        .program.impls.push(.implDecl(.exportAt))
       } else if .isKw(\'fn\') {
         .noFn()
       } else if .isKw(\'async\') && .toks[.i + 1].kind != .op {
+        // The `let` after it is the declaration, and `export` is its.
         .asyncWord()
+        continue
       } else if .isKw(\'let\') || .isKw(\'var\') {
         let kw = .next()
         if .tok().kind == .upper || .atQualified() {
-          .program.impls.push(.memberDecl(kw))
+          .program.impls.push(.memberDecl(kw, exported))
         } else if .called(.i) && kw.text == \'let\' {
-          .program.fns.push(.fnRest(\'fn\'))
+          let f = .fnRest(\'fn\')
+          f.access(exported)
+          .program.fns.push(f)
         } else if .called(.i) {
           // `var name(x:T):R { ... }` is a variable that holds a function.
           let name = .next()
-          .program.globals.push(ast.globalDecl(
+          let g = ast.globalDecl(
             name: ast.qualify(.modName, name.text),
             short: name.text,
             mod: .mod,
@@ -6392,13 +6482,17 @@ prefix) {
             ann: nil,
             init: .fnValue(name.pos, \'\'),
             mut: true,
-          ))
+          )
+          g.access(exported)
+          .program.globals.push(g)
         } else {
           // A file may wait here: `gatherTop` of awaits does the rest,
           // when the whole program is there.
           .inAsync = true
-          .program.globals.push(.letDecl(kw))
+          let g = .letDecl(kw)
           .inAsync = false
+          g.access(exported)
+          .program.globals.push(g)
         }
         .asyncTaken()
       } else {
@@ -6439,7 +6533,27 @@ prefix) {
           stmt: true,
         ))
       }
+      .exportAt = nil
     }
+  }
+}
+
+// What `export` may stand before, besides `recursive`.
+let declaring = [
+  \'struct\', \'union\', \'enum\', \'typealias\', \'trait\', \'extend\', \'let\
+\', \'var\',
+  \'async\',
+]
+
+// What a type has by a trait goes where the type and the trait do: fails
+// if `export` is written of it, at `at`.
+let noExport(at:ast.Pos?) {
+  if let pos = at {
+    ast.fail(
+      pos,
+      \'there is no `export` of what a type has by a trait: it is there \' ++
+        \'wherever the type and the trait are\',
+    )
   }
 }
 
@@ -6498,7 +6612,7 @@ let isBlock(e:ast.Expr):Bool {
 // `imports`: the modules it uses without saying so, as a piece that a
 // World evaluates uses those that the pieces before it did, and `ids`
 // which module each of them is.
-let parse(
+export let parse(
   toks:[lexer.Tok],
   modName:Bytes,
   library:Bool = false,
@@ -6567,7 +6681,7 @@ use parser
 // Every `name` here is a full name; `short` is the name as declared.
 // `names` is empty unless the fields have names; `defaults` then holds, for
 // each field, the function that makes its default value, if it has one.
-struct CtorInfo {
+export struct CtorInfo {
   .name:Bytes,
   .short:Bytes,
   .adt:Bytes,
@@ -6576,7 +6690,7 @@ struct CtorInfo {
   .defaults:[Bytes?],
 }
 
-struct FieldInfo {
+export struct FieldInfo {
   .name:Bytes,
   .ty:ast.Type,
   .default:Bytes?,
@@ -6584,7 +6698,7 @@ struct FieldInfo {
 }
 
 // A struct when `isStruct` is set, with `fields` and no constructors.
-struct AdtInfo {
+export struct AdtInfo {
   .name:Bytes,
   .pos:ast.Pos,
   .params:[Bytes] = [],
@@ -6598,7 +6712,7 @@ struct AdtInfo {
 }
 
 // A trait\'s function: the trait, and the function\'s name in it.
-struct Method { .forTrait:Bytes, .short:Bytes }
+export struct Method { .forTrait:Bytes, .short:Bytes }
 
 // bounds[i] lists the traits (full names) that type parameter i must
 // implement. `method` is set on a trait\'s function: one that is generic in
@@ -6606,7 +6720,7 @@ struct Method { .forTrait:Bytes, .short:Bytes }
 // `takesSelf`: the first parameter is `self`, so it is called on a value.
 // `boundArgs[i][j]` are the types that bound j of parameter i gives its
 // trait, `S:Sequence<E>`, in terms of the function\'s type parameters.
-struct FnSig {
+export struct FnSig {
   .tparams:[Bytes],
   .bounds:[[Bytes]],
   .boundArgs:[[[ast.Type]]] = [],
@@ -6636,7 +6750,7 @@ struct FnSig {
 // `params` are the trait\'s own type parameters. `defaults` maps the short
 // name of each function an extension of the trait gives to its full name:
 // a function generic in `Self`, which every type of the trait then has.
-struct TraitInfo {
+export struct TraitInfo {
   .name:Bytes,
   .short:Bytes,
   .methods:[Bytes] = [],
@@ -6657,7 +6771,7 @@ struct Refines {
 // One `extend Head<A, B>: Trait`. `args` are the extension\'s type
 // parameters in the order the type takes them; `methods` maps a function\'s
 // short name to the full name of the function that implements it.
-struct ImplInfo {
+export struct ImplInfo {
   .forTrait:Bytes,
   .head:Bytes,
   .tparams:[Bytes],
@@ -6672,11 +6786,11 @@ struct ImplInfo {
 
 // A top-level `let` or `var`. `ready` is false until its initializer has
 // been checked: the ones before it can be used there, the ones after cannot.
-struct GlobalInfo { .ty:ast.Type, .mut:Bool, .ready:Bool }
+export struct GlobalInfo { .ty:ast.Type, .mut:Bool, .ready:Bool }
 
 // `typealias Name<T> = Type`. `found` is shared by every copy, so that
 // what it stands for is worked out once.
-struct AliasInfo {
+export struct AliasInfo {
   .name:Bytes,
   .mod:ast.Module,
   .pos:ast.Pos,
@@ -6688,9 +6802,9 @@ struct AliasInfo {
 // `ty` is what an alias stands for, in terms of its `params`, once that has
 // been worked out; `busy` is true while it is, to catch one that names
 // itself.
-struct AliasFound { .ty:ast.Type? = nil, .busy:Bool = false }
+export struct AliasFound { .ty:ast.Type? = nil, .busy:Bool = false }
 
-struct Info {
+export struct Info {
   .adts:[Bytes:AdtInfo] = [:],
   .aliases:[Bytes:AliasInfo] = [:],
   .ctors:[Bytes:CtorInfo] = [:],
@@ -6703,9 +6817,14 @@ struct Info {
   // Functions whose bodies are to be checked when they are first wanted,
   // by name (see `checkMore`).
   .unchecked:[Bytes:ast.FnDecl] = [:],
+  // What a module declares without `export`, by its full name: the name
+  // of the module, whose files alone may use it.
+  .local:[Bytes:Bytes] = [:],
 }
 
-let implKey(forTrait:Bytes, head:Bytes):Bytes { forTrait ++ \' for \' ++ head }
+export let implKey(forTrait:Bytes, head:Bytes):Bytes {
+  forTrait ++ \' for \' ++ head
+}
 
 // What `Self` means in the signature or body being checked, if anything.
 var selfType:ast.Type? = nil
@@ -7225,6 +7344,7 @@ let typeParams(tparams:[ast.TypeParam], info:Info, mod:ast.Module):[Bytes] {
 // As fullName, for the kinds of thing `core` has standard ones of: a bare
 // name that the module itself does not define means core\'s, if `has` it.
 let standard(
+  info:Info,
   mod:ast.Module,
   q:Bytes?,
   name:Bytes,
@@ -7235,7 +7355,79 @@ let standard(
   if !present(q) && !has(full) && has(\'core.\' ++ name) {
     return \'core.\' ++ name
   }
+  if present(q) { reach(info, mod, full, pos) }
   full
+}
+
+// Fails unless `full`, named at `pos` in a file of `mod`, is that module\'s
+// own or one that its module exports.
+let reach(info:Info, mod:ast.Module, full:Bytes, pos:ast.Pos) {
+  if let home = info.local[full] {
+    if home != mod.name {
+      ast.fail(
+        pos,
+        \'`\' ++ shownName(full) ++ \'` is not exported by its module\',
+      )
+    }
+  }
+}
+
+// Whether what `mod` declares without `export` is its own: all but the
+// standard library\'s, which is everyone\'s.
+let keeps(mod:ast.Module):Bool { mod.name != \'core\' }
+
+// The first thing in `t` that its module does not export, or \'\'.
+let unexported(info:Info, t:ast.Type):Bytes {
+  match ast.prune(t) {
+    .arrayTy(elem) => unexported(info, elem),
+    .fnTy(params, ret, _) => unexportedIn(info, params ++ [ret]),
+    .adtTy(name, args, _) => {
+      if info.local.has(name) { name } else { unexportedIn(info, args) }
+    }
+    _ => \'\',
+  }
+}
+
+let unexportedIn(info:Info, types:[ast.Type]):Bytes {
+  for t in types {
+    let kept = unexported(info, t)
+    if kept != \'\' { return kept }
+  }
+  \'\'
+}
+
+// What a file exports, other files read the type of, so that type can
+// have nothing in it that the file keeps: fails if `types` or `traits`,
+// which `short` at `pos` is declared with, have.
+let exportable(
+  info:Info,
+  short:Bytes,
+  pos:ast.Pos,
+  types:[ast.Type],
+  traits:[Bytes] = [],
+) {
+  var kept = unexportedIn(info, types)
+  for t in traits { if kept == \'\' && info.local.has(t) { kept = t } }
+  if kept != \'\' {
+    ast.fail(
+      pos,
+      \'`\' ++ short ++ \'` is exported, but `\' ++ shownName(kept) ++
+        \'` in its type is not\',
+    )
+  }
+}
+
+// The same of a function, by its full name.
+let signed(info:Info, short:Bytes, pos:ast.Pos, full:Bytes) {
+  let sig = ast.sure(info.fns[full])
+  var traits:[Bytes] = []
+  for bs in sig.bounds { for b in bs { traits.push(b) } }
+  // And what its type parameters\' traits are given: `T:Sequence<Rect>`.
+  var types = sig.params ++ [sig.ret]
+  for all in sig.boundArgs {
+    for given in all { for t in given { types.push(t) } }
+  }
+  exportable(info, short, pos, types, traits)
 }
 
 // Functions of `core` that every module can call by their bare name, along
@@ -7357,7 +7549,7 @@ let mathIntrinsic(name:Bytes):Intrinsic? {
 }
 
 let traitName(info:Info, mod:ast.Module, ref:ast.TraitRef):Bytes {
-  let full = standard(mod, ref.mod, ref.name, ref.pos, { n in
+  let full = standard(info, mod, ref.mod, ref.name, ref.pos, { n in
     info.traits.has(n)
   })
   if !info.traits.has(full) {
@@ -7410,7 +7602,7 @@ let boundArgsOf(
 }
 
 // What bound j of type parameter i gives its trait, if anything.
-let boundArgsAt(all:[[[ast.Type]]], i:I64, j:I64):[ast.Type] {
+export let boundArgsAt(all:[[[ast.Type]]], i:I64, j:I64):[ast.Type] {
   if i < all.count && j < all[i].count { all[i][j] } else { [] }
 }
 
@@ -7604,7 +7796,7 @@ let resolveNamed(
   let full = if std {
     \'core.\' ++ name
   } else {
-    standard(mod, q, name, pos, { n in isType(info, n) })
+    standard(info, mod, q, name, pos, { n in isType(info, n) })
   }
   let shown = if qualified { full } else { name }
   if !std && !(!qualified && ast.has(tparams, name)) {
@@ -7677,7 +7869,7 @@ let resolveNamed(
 }
 
 // Declares everything the program has, then checks every function.
-let check(var program:ast.Program):Info {
+export let check(var program:ast.Program):Info {
   var info = Info()
   checkMore(var program, var info, true)
 }
@@ -7691,7 +7883,7 @@ let check(var program:ast.Program):Info {
 // signature, and nothing that checking its body finds is used elsewhere.
 // The initializers of variables are checked all the same, as their types
 // may be found from them.
-let checkMore(
+export let checkMore(
   var program:ast.Program,
   var info:Info,
   whole:Bool,
@@ -7700,6 +7892,21 @@ let checkMore(
   selfType = nil
   atTop = false
   negated = false
+  // What each module keeps to itself is known before any name is read.
+  for d in program.types {
+    if !d.exported && keeps(d.mod) { info.local[d.name] = d.mod.name }
+  }
+  for d in program.aliases {
+    if !d.exported && keeps(d.mod) { info.local[d.name] = d.mod.name }
+  }
+  for d in program.traits {
+    if d.exported || !keeps(d.mod) { continue }
+    info.local[d.name] = d.mod.name
+    for m in d.methods { info.local[d.name ++ \'::\' ++ m.name] = d.mod.name }
+  }
+  for d in program.fns {
+    if d.local && keeps(d.mod) { info.local[d.name] = d.mod.name }
+  }
   declareTypes(program, var info)
   declareTraits(program, var info)
   for f in program.fns {
@@ -7767,6 +7974,37 @@ let checkMore(
       }
     }
   }
+  // What is exported is declared with nothing its file keeps.
+  for d in program.types {
+    if !d.exported { continue }
+    let adt = ast.sure(info.adts[d.name])
+    var types:[ast.Type] = []
+    for f in adt.fields { types.push(f.ty) }
+    for c in adt.ctors { for t in c.fields { types.push(t) } }
+    exportable(info, d.short, d.pos, types)
+  }
+  for d in program.aliases {
+    if !d.exported { continue }
+    var names:[Bytes] = []
+    for p in d.tparams { names.push(p.name) }
+    let target = resolveType(info, d.mod, names, d.target)
+    exportable(info, d.short, d.pos, [target])
+  }
+  for d in program.traits {
+    if !d.exported { continue }
+    exportable(info, d.short, d.pos, [], ast.sure(info.traits[d.name]).supers)
+    for m in d.methods {
+      signed(info, m.name, m.pos, d.name ++ \'::\' ++ m.name)
+    }
+  }
+  for f in program.fns {
+    if f.exported { signed(info, f.short, f.pos, f.name) }
+  }
+  for d in ordered {
+    for m in d.methods {
+      if m.exported { signed(info, m.short, m.pos, m.name) }
+    }
+  }
   // Top-level variables. Each one\'s initializer is checked as the body of
   // a function of its own, `name%init`, which is also how it is compiled.
   for g in program.globals {
@@ -7784,6 +8022,7 @@ let checkMore(
     }
     selfType = nil
     info.globals[g.name] = GlobalInfo { ty: ty, mut: g.mut, ready: false }
+    if g.local && keeps(g.mod) { info.local[g.name] = g.mod.name }
   }
   var inits:[ast.FnDecl] = []
   for at in 0 ..< program.globals.count {
@@ -7811,6 +8050,7 @@ let checkMore(
         ast.fail(g.pos, \'cannot bind a value of type Unit\')
       }
       g.ty = .some(gInfo.ty)
+      if g.exported { exportable(info, g.short, g.pos, [gInfo.ty]) }
       gInfo.ready = true
       info.globals[g.name] = gInfo
       program.globals[at] = g
@@ -7868,6 +8108,7 @@ let checkMore(
     }
     sig.ret = gInfo.ty
     g.ty = .some(gInfo.ty)
+    if g.exported { exportable(info, g.short, g.pos, [gInfo.ty]) }
     gInfo.ready = true
     inits.push(init)
     info.fns[init.name] = sig
@@ -8171,7 +8412,9 @@ let extendedTrait(info:Info, d:ast.ImplDecl):Bytes {
       if !present(q) && isType(info, ast.qualify(d.mod.name, name)) {
         return \'\'
       }
-      let full = standard(d.mod, q, name, pos, { n in info.traits.has(n) })
+      let full = standard(info, d.mod, q, name, pos, { n in
+        info.traits.has(n)
+      })
       if info.traits.has(full) { full } else { \'\' }
     }
     _ => \'\',
@@ -8265,6 +8508,7 @@ let declareDefaults(
     }
     var params:[ast.Type] = []
     for p in m.params { params.push(resolveType(info, d.mod, names, p.ty)) }
+    if m.local && keeps(d.mod) { info.local[name] = d.mod.name }
     info.fns[name] = FnSig {
       tparams: names,
       bounds: bounds ++ boundsOf(m.tparams, info, d.mod),
@@ -8474,6 +8718,11 @@ let declareImpl(
       made.methods[m.short] = full
       info.impls[implKey(made.forTrait, made.head)] = made
       impl = .some(made)
+    }
+    if m.local && keeps(d.mod) { info.local[full] = d.mod.name }
+    // What a type has by a trait is there wherever the two are.
+    if let t = forTrait {
+      if let from = info.local[t] { info.local[full] = from }
     }
     info.fns[full] = FnSig {
       tparams: names,
@@ -9360,7 +9609,10 @@ extend Checker {
       _ => {}
     }
     if let name = full {
-      if .info.globals.has(name) { return full }
+      if .info.globals.has(name) {
+        reach(.info, .mod, name, e.pos)
+        return full
+      }
     }
     nil
   }
@@ -9856,7 +10108,7 @@ e) {
       head = tyName
     } else {
       let info = .info
-      head = standard(.mod, q, tyName, pos, { n in isType(info, n) })
+      head = standard(info, .mod, q, tyName, pos, { n in isType(info, n) })
       if let alias = info.aliases[head] {
         // The functions of a type are found by any of its names.
         head = ast.typeHead(aliasType(info, alias)) ?? ast.failAs(
@@ -9951,7 +10203,9 @@ e) {
           (name == \'Self\' || ast.has(.sig.tparams, name))
         if args.count == 0 && !std && !own {
           let info = .info
-          let full = standard(.mod, q, name, pos, { n in isType(info, n) })
+          let full = standard(info, .mod, q, name, pos, { n in
+            isType(info, n)
+          })
           let adt = try info.adts[full]
           made = .some(.adtTy(name: full, args: freshAll(adt.params.count)))
         }
@@ -10763,7 +11017,9 @@ e) {
           ast.has(builtinTypes, name) || present(unsized(name)))
         if !known && !(bare && name == \'Self\') {
           let info = .info
-          let full = standard(.mod, q, name, pos, { n in isType(info, n) })
+          let full = standard(info, .mod, q, name, pos, { n in
+            isType(info, n)
+          })
           if !isType(info, full) { return nil }
         }
         .some(.namedType(pos: pos, name: name, mod: q))
@@ -10872,7 +11128,7 @@ e) {
     var full = if std {
       \'core.\' ++ name
     } else {
-      standard(.mod, q, name, e.pos, { n in isType(info, n) })
+      standard(info, .mod, q, name, e.pos, { n in isType(info, n) })
     }
     var meant:ast.Type? = nil
     if written.count > 0 {
@@ -11955,7 +12211,8 @@ e) {
       // a field left out takes its default.
       // The module\'s own type of that name, or else core\'s.
       let info = .info
-      var named = standard(.mod, q, name, e.pos, { n in isType(info, n) })
+      var named = standard(info, .mod, q, name, e.pos, { n in isType(info, n) }\
+)
       if let alias = .info.aliases[named] {
         match aliasType(.info, alias) {
           .adtTy(real, _, _) => { named = real }
@@ -13263,6 +13520,22 @@ e type `T`
     .improve()
     for var e in .typed {
       e.ty = .some(zonk(ast.sure(e.ty), e.pos))
+      // Whatever it was found by, a function or a variable of another
+      // module is one that module exports.
+      var named:[Bytes?] = []
+      match e.node {
+        .callExpr(direct: direct) => { named = [direct] }
+        .varExpr(function: function, global: glob) => {
+          named = [function, glob]
+        }
+        .fieldExpr(function: function, global: glob) => {
+          named = [function, glob]
+        }
+        _ => {}
+      }
+      for n in named {
+        if let full = n { reach(.info, .mod, full, e.pos) }
+      }
       match e.node {
         .callExpr(callee, args, direct, targs, _, _) => {
           if targs.count > 0 {
@@ -13395,7 +13668,7 @@ let builtinArity(m:Bytes):I64 {
 
 // `isGlobal`: `f` is the initializer of a top-level variable.
 // Checks the body of the function `name` if `checkMore` left it for later.
-let checkLater(var info:Info, name:Bytes) {
+export let checkLater(var info:Info, name:Bytes) {
   if var f = info.unchecked[name] {
     info.unchecked.remove(name)
     if let parse = f.later {
@@ -13455,14 +13728,14 @@ use check
 // A box is the `var` that a reference to it, a lambda that captures it and
 // a parameter declared `var` that is given it share. A reference is its
 // box.
-union Held { .code(Fn), .box(Value^), .list(List^) }
+export union Held { .code(Fn), .box(Value^), .list(List^) }
 
 // A function as a value: a top-level function at its type arguments, or a
 // lambda with what it has captured. `named` is the local by which a lambda
 // declared with a name calls itself, `boxed` the locals of the function it
 // is written in that are kept in a box (see `Frame`), and `locals` those
 // of its parameters.
-struct Fn {
+export struct Fn {
   .name:Bytes = noName,
   .targs:[ast.Type] = noTypes,
   .params:[ast.LambdaParam] = noParams,
@@ -13479,7 +13752,7 @@ struct Fn {
 // unless `shared` says that something else may hold it too, as the flag of
 // an array does in a compiled program; then it changes a copy instead,
 // which is put where the array was. See `share`.
-struct List { .xs:[Value] = [], .shared:Bool = false }
+export struct List { .xs:[Value] = [], .shared:Bool = false }
 
 // A new box, holding `v`.
 let boxOf(v:Value):Value {
@@ -13488,7 +13761,7 @@ let boxOf(v:Value):Value {
 }
 
 // The `var` that the box `box` is.
-let cellOf(box:Value):Value^ {
+export let cellOf(box:Value):Value^ {
   match box {
     .function(.box(cell)) => cell,
     _ => bad(\'a box\'),
@@ -13507,7 +13780,7 @@ let listIn(v:Value):List^ {
 }
 
 // The elements of the array `v`, all at once: for what only reads them.
-let arrayOf(v:Value):[Value] { listIn(v)^.xs }
+export let arrayOf(v:Value):[Value] { listIn(v)^.xs }
 
 // The elements `from ..< to` of `l` put at the end of `c`, which holds
 // them as `l` does.
@@ -13595,7 +13868,7 @@ let rootOf(e:ast.Expr):ast.Expr {
 // A local of `boxed`, a `var` that a lambda captures or that is given to a
 // parameter declared `var`, is kept in a box, which the lambda captures in
 // place of the value, so that the two share it.
-struct Frame {
+export struct Frame {
   .names:[Bytes] = noNames,
   // The locals of the parameters.
   .params:[Bytes] = noNames,
@@ -13607,7 +13880,7 @@ struct Frame {
 }
 
 // The names of the locals of a call, and their values at the same places.
-struct Slots { .names:[Bytes] = [], .values:[Value] = [] }
+export struct Slots { .names:[Bytes] = [], .values:[Value] = [] }
 
 extend Frame {
   // The value of the local `name`, if it has one. A call has few locals,
@@ -13798,7 +14071,7 @@ let intOf(v:Value):I64 {
   }
 }
 
-let boolOf(v:Value):Bool {
+export let boolOf(v:Value):Bool {
   match v {
     .bool(b) => b,
     _ => bad(\'a Bool\'),
@@ -13820,14 +14093,14 @@ let float32Of(v:Value):F32 {
   }
 }
 
-let bytesOf(v:Value):Bytes {
+export let bytesOf(v:Value):Bytes {
   match v {
     .bytes(b) => b,
     _ => bad(\'Bytes\'),
   }
 }
 
-let fieldsOf(v:Value):[Value] {
+export let fieldsOf(v:Value):[Value] {
   match v {
     .record(_, fields) => fields,
     .choice(_, _, fields) => fields,
@@ -13969,7 +14242,7 @@ let fits(n:I64, t:ast.Type) {
 // and the values worked out so far in another, rather than on the stack of
 // the machine it runs on, so that a call in evaluated code takes none of
 // that stack and recursion can go as deep as in compiled code.
-union Task {
+export union Task {
   // Work out `e` in `f`, and leave its value on the list of values.
   .work(e:ast.Expr, f:Frame),
   // Go on with an expression from where it has got to, the values of its
@@ -14000,11 +14273,11 @@ union Task {
 // the way into it from there: the element of an array, or the field of a
 // struct, at each step. What is changed is a new value, put back in place
 // of the one before at each step on the way out.
-struct Place { .root:Root, .ways:[Way] = [] }
+export struct Place { .root:Root, .ways:[Way] = [] }
 
 // A local of a call that is not kept in a box, a top-level variable, a
 // box, or a value that nothing holds, which a change is lost to.
-union Root {
+export union Root {
   .local(f:Frame, name:Bytes),
   .global(name:Bytes),
   .box(cell:Value^),
@@ -14015,11 +14288,15 @@ union Root {
 // `e` names.
 // `slot` is a field by where it is, for the machine\'s own changes of a
 // map.
-union Way { .element(at:I64), .field(e:ast.Expr, name:Bytes), .slot(at:I64) }
+export union Way {
+  .element(at:I64),
+  .field(e:ast.Expr, name:Bytes),
+  .slot(at:I64),
+}
 
 // Where the working out of `e` has got to: its step `at`. One is made each
 // time an expression begins, and its task goes with it from step to step.
-struct Step { .e:ast.Expr, .f:Frame, .at:I64 }
+export struct Step { .e:ast.Expr, .f:Frame, .at:I64 }
 
 // The task that goes on with `e` at step `at`.
 let rested(e:ast.Expr, f:Frame, at:I64):Task {
@@ -14029,7 +14306,7 @@ let rested(e:ast.Expr, f:Frame, at:I64):Task {
 // A loop under way: whether its condition or its body is being worked out,
 // and how many values there were when it began. Each round has a task of
 // its own, which says which.
-struct Loop {
+export struct Loop {
   .f:Frame,
   .cond:ast.Expr,
   .body:ast.Expr,
@@ -14042,7 +14319,7 @@ struct Loop {
 // for a trait\'s function the extension that each type head has, which
 // every copy of it shares. `evaluates` is for `World.eval`, which the
 // machine carries out itself.
-struct Callee {
+export struct Callee {
   .name:Bytes,
   .sig:check.FnSig,
   .decl:ast.FnDecl? = nil,
@@ -14056,7 +14333,7 @@ struct Callee {
 }
 
 // The extensions of a trait\'s function found so far, by type head.
-struct Impls { .found:[Bytes:check.ImplInfo] = [:] }
+export struct Impls { .found:[Bytes:check.ImplInfo] = [:] }
 
 // What `native` is for core\'s `mapFind`, `mapPlace`, `mapGet` and
 // `mapSet`.
@@ -14102,7 +14379,7 @@ let slotOf(h:I64, n:I64):I64 {
 
 // The machine: the checked program, its top-level variables as they stand,
 // and what is under way.
-struct Machine {
+export struct Machine {
   .info:check.Info,
   .decls:[Bytes:ast.FnDecl] = [:],
   .globals:[Bytes:Value] = [:],
@@ -14146,14 +14423,14 @@ let evaluated(pos:ast.Pos):Bool {
 
 // `pos` as an error begins with it: `file:line:col: `, without the file of
 // a piece of source.
-let placeOf(pos:ast.Pos):Bytes {
+export let placeOf(pos:ast.Pos):Bytes {
   if pos.line <= 0 { return \'\' }
   var place = \'\'
   if pos.file != \'eval\' && pos.file != \'\' { place = pos.file ++ \':\' }
   place ++ pos.line.text().bytes ++ \':\' ++ pos.col.text().bytes ++ \': \'
 }
 
-extend Machine {
+export extend Machine {
   // How far what is under way has got, to go back to with `restore` if
   // an `eval` is cut short by `raise`. An `eval` may be under way inside
   // another, of the same World.
@@ -16373,6 +16650,7 @@ let marks(info:check.Info):[I64] {
     info.traits.allKeys.count,
     info.impls.allKeys.count,
     info.conforms.allKeys.count,
+    info.local.allKeys.count,
   ]
 }
 
@@ -16385,6 +16663,7 @@ let forgetAll(var info:check.Info, at:[I64]) {
   forget(var info.traits, at[5])
   forget(var info.impls, at[6])
   forget(var info.conforms, at[7])
+  forget(var info.local, at[8])
 }
 
 // Takes out of `m` every key it was given after it had had `mark`.
@@ -16734,7 +17013,7 @@ var global = World { _handle: 0^ }
 let eval(source:String):Result<Value, String> { global.eval(source) }
 '''
 
-let source(name:Bytes):Bytes {
+export let source(name:Bytes):Bytes {
   if name == 'ast' { return astSource }
   if name == 'lexer' { return lexerSource }
   if name == 'awaits' { return awaitsSource }

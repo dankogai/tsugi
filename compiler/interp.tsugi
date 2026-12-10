@@ -29,14 +29,14 @@ use check
 // A box is the `var` that a reference to it, a lambda that captures it and
 // a parameter declared `var` that is given it share. A reference is its
 // box.
-union Held { .code(Fn), .box(Value^), .list(List^) }
+export union Held { .code(Fn), .box(Value^), .list(List^) }
 
 // A function as a value: a top-level function at its type arguments, or a
 // lambda with what it has captured. `named` is the local by which a lambda
 // declared with a name calls itself, `boxed` the locals of the function it
 // is written in that are kept in a box (see `Frame`), and `locals` those
 // of its parameters.
-struct Fn {
+export struct Fn {
   .name:Bytes = noName,
   .targs:[ast.Type] = noTypes,
   .params:[ast.LambdaParam] = noParams,
@@ -53,7 +53,7 @@ struct Fn {
 // unless `shared` says that something else may hold it too, as the flag of
 // an array does in a compiled program; then it changes a copy instead,
 // which is put where the array was. See `share`.
-struct List { .xs:[Value] = [], .shared:Bool = false }
+export struct List { .xs:[Value] = [], .shared:Bool = false }
 
 // A new box, holding `v`.
 let boxOf(v:Value):Value {
@@ -62,7 +62,7 @@ let boxOf(v:Value):Value {
 }
 
 // The `var` that the box `box` is.
-let cellOf(box:Value):Value^ {
+export let cellOf(box:Value):Value^ {
   match box {
     .function(.box(cell)) => cell,
     _ => bad('a box'),
@@ -81,7 +81,7 @@ let listIn(v:Value):List^ {
 }
 
 // The elements of the array `v`, all at once: for what only reads them.
-let arrayOf(v:Value):[Value] { listIn(v)^.xs }
+export let arrayOf(v:Value):[Value] { listIn(v)^.xs }
 
 // The elements `from ..< to` of `l` put at the end of `c`, which holds
 // them as `l` does.
@@ -169,7 +169,7 @@ let rootOf(e:ast.Expr):ast.Expr {
 // A local of `boxed`, a `var` that a lambda captures or that is given to a
 // parameter declared `var`, is kept in a box, which the lambda captures in
 // place of the value, so that the two share it.
-struct Frame {
+export struct Frame {
   .names:[Bytes] = noNames,
   // The locals of the parameters.
   .params:[Bytes] = noNames,
@@ -181,7 +181,7 @@ struct Frame {
 }
 
 // The names of the locals of a call, and their values at the same places.
-struct Slots { .names:[Bytes] = [], .values:[Value] = [] }
+export struct Slots { .names:[Bytes] = [], .values:[Value] = [] }
 
 extend Frame {
   // The value of the local `name`, if it has one. A call has few locals,
@@ -371,7 +371,7 @@ let intOf(v:Value):I64 {
   }
 }
 
-let boolOf(v:Value):Bool {
+export let boolOf(v:Value):Bool {
   match v {
     .bool(b) => b,
     _ => bad('a Bool'),
@@ -393,14 +393,14 @@ let float32Of(v:Value):F32 {
   }
 }
 
-let bytesOf(v:Value):Bytes {
+export let bytesOf(v:Value):Bytes {
   match v {
     .bytes(b) => b,
     _ => bad('Bytes'),
   }
 }
 
-let fieldsOf(v:Value):[Value] {
+export let fieldsOf(v:Value):[Value] {
   match v {
     .record(_, fields) => fields,
     .choice(_, _, fields) => fields,
@@ -540,7 +540,7 @@ let fits(n:I64, t:ast.Type) {
 // and the values worked out so far in another, rather than on the stack of
 // the machine it runs on, so that a call in evaluated code takes none of
 // that stack and recursion can go as deep as in compiled code.
-union Task {
+export union Task {
   // Work out `e` in `f`, and leave its value on the list of values.
   .work(e:ast.Expr, f:Frame),
   // Go on with an expression from where it has got to, the values of its
@@ -571,11 +571,11 @@ union Task {
 // the way into it from there: the element of an array, or the field of a
 // struct, at each step. What is changed is a new value, put back in place
 // of the one before at each step on the way out.
-struct Place { .root:Root, .ways:[Way] = [] }
+export struct Place { .root:Root, .ways:[Way] = [] }
 
 // A local of a call that is not kept in a box, a top-level variable, a
 // box, or a value that nothing holds, which a change is lost to.
-union Root {
+export union Root {
   .local(f:Frame, name:Bytes),
   .global(name:Bytes),
   .box(cell:Value^),
@@ -586,11 +586,15 @@ union Root {
 // `e` names.
 // `slot` is a field by where it is, for the machine's own changes of a
 // map.
-union Way { .element(at:I64), .field(e:ast.Expr, name:Bytes), .slot(at:I64) }
+export union Way {
+  .element(at:I64),
+  .field(e:ast.Expr, name:Bytes),
+  .slot(at:I64),
+}
 
 // Where the working out of `e` has got to: its step `at`. One is made each
 // time an expression begins, and its task goes with it from step to step.
-struct Step { .e:ast.Expr, .f:Frame, .at:I64 }
+export struct Step { .e:ast.Expr, .f:Frame, .at:I64 }
 
 // The task that goes on with `e` at step `at`.
 let rested(e:ast.Expr, f:Frame, at:I64):Task {
@@ -600,7 +604,7 @@ let rested(e:ast.Expr, f:Frame, at:I64):Task {
 // A loop under way: whether its condition or its body is being worked out,
 // and how many values there were when it began. Each round has a task of
 // its own, which says which.
-struct Loop {
+export struct Loop {
   .f:Frame,
   .cond:ast.Expr,
   .body:ast.Expr,
@@ -613,7 +617,7 @@ struct Loop {
 // for a trait's function the extension that each type head has, which
 // every copy of it shares. `evaluates` is for `World.eval`, which the
 // machine carries out itself.
-struct Callee {
+export struct Callee {
   .name:Bytes,
   .sig:check.FnSig,
   .decl:ast.FnDecl? = nil,
@@ -627,7 +631,7 @@ struct Callee {
 }
 
 // The extensions of a trait's function found so far, by type head.
-struct Impls { .found:[Bytes:check.ImplInfo] = [:] }
+export struct Impls { .found:[Bytes:check.ImplInfo] = [:] }
 
 // What `native` is for core's `mapFind`, `mapPlace`, `mapGet` and
 // `mapSet`.
@@ -673,7 +677,7 @@ let slotOf(h:I64, n:I64):I64 {
 
 // The machine: the checked program, its top-level variables as they stand,
 // and what is under way.
-struct Machine {
+export struct Machine {
   .info:check.Info,
   .decls:[Bytes:ast.FnDecl] = [:],
   .globals:[Bytes:Value] = [:],
@@ -717,14 +721,14 @@ let evaluated(pos:ast.Pos):Bool {
 
 // `pos` as an error begins with it: `file:line:col: `, without the file of
 // a piece of source.
-let placeOf(pos:ast.Pos):Bytes {
+export let placeOf(pos:ast.Pos):Bytes {
   if pos.line <= 0 { return '' }
   var place = ''
   if pos.file != 'eval' && pos.file != '' { place = pos.file ++ ':' }
   place ++ pos.line.text().bytes ++ ':' ++ pos.col.text().bytes ++ ': '
 }
 
-extend Machine {
+export extend Machine {
   // How far what is under way has got, to go back to with `restore` if
   // an `eval` is cut short by `raise`. An `eval` may be under way inside
   // another, of the same World.

@@ -1,0 +1,60 @@
+// What a file declares with `export` is there for the files that use it;
+// the rest is its own.
+export struct Rect { .w:I64, .h:I64 }
+struct Hidden { .n:I64 }
+export union Shape { .rect(Rect), .dot }
+export recursive union Chain { .link(Rect, Chain), .end }
+export enum Color { .red, .green }
+export typealias Side = I64
+typealias Inner = I64
+
+export trait Measured { let .size():I64 }
+trait Secret { let .secret():I64 }
+
+// An exported function may call what is not.
+export let area(r:Rect):I64 { helper(r) }
+let helper(r:Rect):I64 {
+  let h = Hidden(r.w)
+  let n:Inner = h.n
+  n * r.h
+}
+
+export var count = 0
+var internal = 7
+export let limit = internal + 1
+
+// Every function of an exported `extend` is exported.
+export extend Rect {
+  let .double():Rect { Rect(.w * 2, .h * 2) }
+  let ::unit = Rect(1, 1)
+}
+
+// In one that is not, each says so for itself.
+extend Rect {
+  let .secretly():I64 { 1 }
+  export let .openly():I64 { .secretly() + 1 }
+}
+
+// So does one declared by itself.
+export let Rect.perimeter():I64 { 2 * (.w + .h) }
+let Rect.half():I64 { .w / 2 }
+export let Rect::square = Rect(2, 2)
+
+// What a type has by a trait is there wherever the two are.
+extend Rect: Measured { let .size():I64 { .w + .h + .half() - .half() } }
+extend Rect: Secret { let .secret():I64 { 42 } }
+export let known(r:Rect):I64 { r.secret() }
+
+// A trait gives its functions to the files that are given them.
+export extend Measured { let .small():Bool { .size() < 10 } }
+extend Measured { let .big():Bool { !.small() } }
+export let large(r:Rect):Bool { r.big() }
+
+export var bump(n:I64):I64 { n + 1 }
+export let pick<T>(x:T):T { x }
+export let shown = helper
+
+export async let later(n:I64):I64 {
+  await sleep(0.001)
+  n
+}

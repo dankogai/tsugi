@@ -2179,7 +2179,7 @@ extend Code {
 }
 
 // The WAT of the whole program, without the newline it ends with.
-let emit(program:ast.Program, info:check.Info):Bytes {
+export let emit(program:ast.Program, info:check.Info):Bytes {
   var em = Emitter { info: info }
   // Of two functions of one name, which the checker does not allow, the
   // first would be the one.

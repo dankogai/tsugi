@@ -9,7 +9,7 @@
 
 use ast
 
-enum TokKind {
+export enum TokKind {
   .intLit,
   .floatLit,
   .strLit,
@@ -28,15 +28,20 @@ enum TokKind {
 
 // Where an operator stands, by the spaces around it: between two values,
 // before one or after one. Other tokens have none.
-enum Fix { .unset, .infix, .prefix, .postfix }
+export enum Fix { .unset, .infix, .prefix, .postfix }
 
-struct Tok { .kind:TokKind, .text:Bytes, .pos:ast.Pos, .fix:Fix = .unset }
+export struct Tok {
+  .kind:TokKind,
+  .text:Bytes,
+  .pos:ast.Pos,
+  .fix:Fix = .unset,
+}
 
 let keywords = [
   'fn', 'let', 'var', 'type', 'typealias', 'struct', 'union', 'enum', 'trait',
   'extend', 'self', 'for', 'in', 'use', 'import', 'match', 'if', 'else',
   'while', 'return', 'break', 'continue', 'true', 'false', 'nil', 'try',
-  'async', 'await',
+  'async', 'await', 'export',
 ]
 
 // Operators are runs of these characters, as Swift has them in ASCII:
@@ -162,7 +167,7 @@ let hexDigit(c:I64):I64 {
   if isDigit(c) { c - 48 } else { lower(c) - 87 }
 }
 
-let has(xs:[Bytes], x:Bytes):Bool {
+export let has(xs:[Bytes], x:Bytes):Bool {
   for y in xs {
     if y == x { return true }
   }
@@ -900,7 +905,7 @@ extend Lexer {
 }
 
 // The tokens of `src`. `file` is recorded in every position, for messages.
-let lex(src:Bytes, file:Bytes):[Tok] {
+export let lex(src:Bytes, file:Bytes):[Tok] {
   var lexer = Lexer { src: src, file: file }
   lexer.run()
   lexer.toks

@@ -171,6 +171,9 @@ export type Info = {
   impls: Map<string, ImplInfo>;
   // The traits each type implements, by the type's head, in order.
   conforms: Map<string, string[]>;
+  // What a module declares without `export`, by its full name: the name
+  // of the module, whose files alone may use it.
+  local: Map<string, string>;
 };
 
 export function implKey(trait: string, head: string): string {
@@ -499,6 +502,7 @@ function typeParams(tparams: TypeParam[], info: Info, mod: Module): string[] {
 // As fullName, for the kinds of thing `core` has standard ones of: a bare
 // name that the module itself does not define means core's, if `has` it.
 function standard(
+  info: Info,
   mod: Module,
   q: string | undefined,
   name: string,
@@ -509,7 +513,59 @@ function standard(
   if (q === undefined && !has(full) && has("core." + name)) {
     return "core." + name;
   }
+  if (q !== undefined) reach(info, mod, full, pos);
   return full;
+}
+
+// Fails unless `full`, named at `pos` in a file of `mod`, is that module's
+// own or one that its module exports.
+function reach(info: Info, mod: Module, full: string, pos: Pos) {
+  const home = info.local.get(full);
+  if (home !== undefined && home !== mod.name) {
+    fail(pos, "`" + shownName(full) + "` is not exported by its module");
+  }
+}
+
+// Whether what `mod` declares without `export` is its own: all but the
+// standard library's, which is everyone's.
+function keeps(mod: Module): boolean {
+  return mod.name !== "core";
+}
+
+// The first thing in `t` that its module does not export, if there is one.
+function unexported(info: Info, t: Type): string | undefined {
+  t = prune(t);
+  if (t.k === "array") return unexported(info, t.elem);
+  if (t.k === "fn") {
+    return [...t.params, t.ret].map((p) => unexported(info, p)).find((n) =>
+      n !== undefined
+    );
+  }
+  if (t.k !== "adt") return undefined;
+  if (info.local.has(t.name)) return t.name;
+  return t.args.map((a) => unexported(info, a)).find((n) => n !== undefined);
+}
+
+// What a file exports, other files read the type of, so that type can
+// have nothing in it that the file keeps: fails if `types` or `traits`,
+// which `short` at `pos` is declared with, have.
+function exportable(
+  info: Info,
+  short: string,
+  pos: Pos,
+  types: Type[],
+  traits: string[] = [],
+) {
+  const kept =
+    types.map((t) => unexported(info, t)).find((n) => n !== undefined) ??
+      traits.find((t) => info.local.has(t));
+  if (kept !== undefined) {
+    fail(
+      pos,
+      "`" + short + "` is exported, but `" + shownName(kept) +
+        "` in its type is not",
+    );
+  }
 }
 
 // Functions of `core` that every module can call by their bare name, along
@@ -657,6 +713,7 @@ const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
 
 function traitName(info: Info, mod: Module, ref: TraitRef): string {
   const full = standard(
+    info,
     mod,
     ref.mod,
     ref.name,
@@ -805,7 +862,7 @@ function resolveType(
   }
   const full = t.std
     ? "core." + t.name
-    : standard(mod, t.mod, t.name, t.pos, (n) => isType(info, n));
+    : standard(info, mod, t.mod, t.name, t.pos, (n) => isType(info, n));
   const shown = t.mod === undefined ? t.name : full;
   const alias = t.std || (t.mod === undefined && tparams.includes(t.name))
     ? undefined
@@ -871,7 +928,22 @@ export function check(program: Program): Info {
     traits: new Map(),
     impls: new Map(),
     conforms: new Map(),
+    local: new Map(),
   };
+  // What each module keeps to itself is known before any name is read.
+  for (const d of [...program.types, ...program.aliases]) {
+    if (!d.exported && keeps(d.mod)) info.local.set(d.name, d.mod.name);
+  }
+  for (const d of program.traits) {
+    if (d.exported || !keeps(d.mod)) continue;
+    info.local.set(d.name, d.mod.name);
+    for (const m of d.methods) {
+      info.local.set(d.name + "::" + m.name, d.mod.name);
+    }
+  }
+  for (const d of program.fns) {
+    if (d.local && keeps(d.mod)) info.local.set(d.name, d.mod.name);
+  }
 
   // Declare every type name first so constructors can refer to any of them.
   for (const d of program.types) {
@@ -1097,6 +1169,7 @@ export function check(program: Program): Info {
       return undefined;
     }
     const full = standard(
+      info,
       d.mod,
       t.mod,
       t.name,
@@ -1165,6 +1238,7 @@ export function check(program: Program): Info {
       const given = trait.params.map((name): Type => ({ k: "param", name }));
       // `Self` has the traits this one refines too.
       const supers = refined(info, full);
+      if (m.local && keeps(d.mod)) info.local.set(name, d.mod.name);
       info.fns.set(name, {
         tparams: names,
         bounds: [[full, ...supers], ...trait.params.map(() => [])].concat(
@@ -1341,6 +1415,10 @@ export function check(program: Program): Info {
       m.tparams = all;
       m.selfTy = target;
       if (impl !== undefined) impl.methods.set(m.short, full);
+      if (m.local && keeps(d.mod)) info.local.set(full, d.mod.name);
+      // What a type has by a trait is there wherever the two are.
+      const from = trait === undefined ? undefined : info.local.get(trait);
+      if (from !== undefined) info.local.set(full, from);
       info.fns.set(full, {
         tparams: names,
         bounds: boundsOf(all, info, d.mod),
@@ -1398,6 +1476,47 @@ export function check(program: Program): Info {
       }
     }
   }
+  // What is exported is declared with nothing its file keeps.
+  for (const d of program.types) {
+    if (!d.exported) continue;
+    const adt = info.adts.get(d.name)!;
+    const types = [
+      ...(adt.fields ?? []).map((f) => f.ty),
+      ...adt.ctors.flatMap((c) => c.fields),
+    ];
+    exportable(info, d.short, d.pos, types);
+  }
+  for (const d of program.aliases) {
+    if (!d.exported) continue;
+    const names = d.tparams.map((p) => p.name);
+    const target = resolveType(info, d.mod, names, d.target);
+    exportable(info, d.short, d.pos, [target]);
+  }
+  const signed = (short: string, pos: Pos, full: string) => {
+    const sig = info.fns.get(full)!;
+    // And what its type parameters' traits are given: `T:Sequence<Rect>`.
+    const given = (sig.boundArgs ?? []).flat(2);
+    exportable(
+      info,
+      short,
+      pos,
+      [...sig.params, sig.ret, ...given],
+      sig.bounds.flat(),
+    );
+  };
+  for (const d of program.traits) {
+    if (!d.exported) continue;
+    exportable(info, d.short, d.pos, [], info.traits.get(d.name)!.supers);
+    for (const m of d.methods) signed(m.name, m.pos, d.name + "::" + m.name);
+  }
+  for (const f of program.fns) {
+    if (f.exported) signed(f.short, f.pos, f.name);
+  }
+  for (const d of impls) {
+    for (const m of d.methods) {
+      if (m.exported) signed(m.short, m.pos, m.name);
+    }
+  }
   // Top-level variables. Each one's initializer is checked as the body of
   // a function of its own, `name%init`, which is also how it is compiled.
   for (const g of program.globals) {
@@ -1411,6 +1530,7 @@ export function check(program: Program): Info {
     const ty = g.ann ? resolveType(info, g.mod, [], g.ann) : fresh();
     selfType = undefined;
     info.globals.set(g.name, { ty, mut: g.mut, ready: false });
+    if (g.local && keeps(g.mod)) info.local.set(g.name, g.mod.name);
   }
   const inits: FnDecl[] = [];
   for (const g of program.globals) {
@@ -1433,6 +1553,7 @@ export function check(program: Program): Info {
         fail(g.pos, "cannot bind a value of type Unit");
       }
       g.ty = global.ty;
+      if (g.exported) exportable(info, g.short, g.pos, [g.ty]);
       continue;
     }
     info.fns.set(init.name, sig);
@@ -1467,6 +1588,7 @@ export function check(program: Program): Info {
     }
     sig.ret = global.ty;
     g.ty = global.ty;
+    if (g.exported) exportable(info, g.short, g.pos, [g.ty]);
     global.ready = true;
     inits.push(init);
   }
@@ -2299,6 +2421,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       full = moduleNamed(mod, e.e.name) + "." + e.name;
     }
     if (full === undefined || !info.globals.has(full)) return undefined;
+    reach(info, mod, full, e.pos);
     return full;
   }
 
@@ -2656,7 +2779,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     ) {
       head = e.tyName;
     } else {
-      head = standard(mod, e.mod, e.tyName, e.pos, (n) => isType(info, n));
+      head = standard(
+        info,
+        mod,
+        e.mod,
+        e.tyName,
+        e.pos,
+        (n) => isType(info, n),
+      );
       const alias = info.aliases.get(head);
       if (alias !== undefined) {
         // The functions of a type are found by any of its names.
@@ -2724,7 +2854,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       !known && !(e.mod === undefined && e.name === "Self") &&
       !isType(
         info,
-        standard(mod, e.mod, e.name, e.pos, (n) => isType(info, n)),
+        standard(info, mod, e.mod, e.name, e.pos, (n) => isType(info, n)),
       )
     ) {
       return undefined;
@@ -2801,6 +2931,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         (written.name === "Self" || sig.tparams.includes(written.name)))
     ) {
       const full = standard(
+        info,
         mod,
         written.mod,
         written.name,
@@ -3074,7 +3205,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "record": {
         const named = e.std
           ? "core." + e.name
-          : standard(mod, e.mod, e.name, e.pos, (n) => isType(info, n));
+          : standard(info, mod, e.mod, e.name, e.pos, (n) => isType(info, n));
         // By another name, the struct is the one that name stands for, at
         // the types it gives it.
         const alias = info.aliases.get(named);
@@ -3664,6 +3795,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // order, and a field left out takes its default.
           // The module's own type of that name, or else core's.
           const named = standard(
+            info,
             mod,
             e.mod,
             e.name,
@@ -5179,6 +5311,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   improve();
   for (const e of typed) {
     e.ty = zonk(e.ty!, e.pos);
+    // Whatever it was found by, a function or a variable of another
+    // module is one that module exports.
+    const named = e.k === "call"
+      ? e.direct
+      : e.k === "var" || e.k === "field"
+      ? e.fn ?? e.global
+      : undefined;
+    if (named !== undefined) reach(info, mod, named, e.pos);
     if (
       (e.k === "call" || e.k === "var" || e.k === "field") &&
       e.targs !== undefined

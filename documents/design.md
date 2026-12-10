@@ -415,6 +415,15 @@ its module in front: `geometry.area(s)`. There is no way yet to import a name fo
 bare use. That makes every name's origin readable at the point of use, and
 lets two modules use the same name without any ceremony.
 
+What a file declares is its own unless it says `export`, as in JavaScript,
+and that is all the access control there is. Levels between, `internal`,
+`fileprivate`, `protected`, each answer a question that a file and its
+`export`s already answer. A struct's fields are not hidden one by one: a
+type that should keep its inside to itself is one the file does not
+export, behind functions that it does. And since what is exported may have
+only exported types in its type, a file's own types cannot leak out
+through an inferred result.
+
 ## Mistakes trap
 
 An out-of-range index, a bad slice, a float with no integer value, or an

@@ -1,0 +1,2 @@
+// `export` is before a declaration.
+export say(1)

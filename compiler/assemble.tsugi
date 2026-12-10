@@ -1012,7 +1012,7 @@ extend Body {
 }
 
 // The wasm binary of a module written as WAT.
-let assemble(wat:Bytes):Bytes {
+export let assemble(wat:Bytes):Bytes {
   var reader = Reader { src: wat }
   let module = reader.read()
   if head(module) != 'module' { fail('this is not a module') }

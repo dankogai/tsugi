@@ -243,7 +243,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `json.text()` writes it. Nothing fails: text that is not JSON, and a
   key that is not there, is an `.error` value that the next `[]` hands
   on. A `SION` has integers apart from floats, dates and bytes, and any
-  value as a key; `answer.json()` reads what `fetch` brought
+  value as a key, and is written and read as bytes too, in MessagePack
+  and in CBOR: `sion.toCBOR()`, `SION(msgPack: bytes)`;
+  `answer.json()` reads what `fetch` brought
 - `eval("6 * 7")`, which checks and runs tsugi source in a `World`, an
   interpreter apart from the program, and gives `.ok(.int(42))`, or
   `.err` with a compile error or a trap's message: see

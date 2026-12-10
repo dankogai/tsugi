@@ -36,6 +36,13 @@ true
 ["user":["name":"ada","langs":["c",nil,"tsugi"],"age":36],"café":["😀":[true,nil,"次"]]]
 true
 true
+84a1619301cb3ff8000000000000d6ff4000000002a374776fa16292c0a5636166c3a9a3e6aca1c403e6aca1
+true
+a461618301f93e00c11a40000000026374776f616282f665636166c3a963e6aca143e6aca1
+true
+true
+some(syntax(1: more bytes after the value))
+ok(array([int(1), string(a)]))
 ok(())
 ok(())
 ok([1,{"a":null,"b":[null,"x"]}])

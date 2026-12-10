@@ -42,7 +42,7 @@ It is part of the [standard library](Toplevel.md), and works as
 | `.date(F64)`          | seconds since the start of 1970 | `.Date(0x1p+30)`     |
 | `.string(String)`     | text                            | `"text"`             |
 | `.data(Bytes)`        | bytes                           | `.Data("aGk=")`      |
-| `.ext(Bytes)`         | bytes that are the writer's own | `.Ext("1w==")`       |
+| `.ext(Bytes)`         | an item of MessagePack's or CBOR's, as it was | `.Ext("1AEC")` |
 | `.array([SION])`      | values in a row                 | `[1, 2]`             |
 | `.dictionary([SION:SION])` | a value for each key       | `["a": 1]`, `[:]`    |
 | `.error(SIONError)`   | what went wrong                 | `nil`                |
@@ -71,9 +71,9 @@ let main() {
 - A float is written in hexadecimal, `0x1.8p+1` for 3.0, which loses
   nothing and reads back to the same bits; `nan`, `inf` and `-inf` are
   written so.
-- There is no type for a date yet, so a `.date` holds its seconds; and
-  `.ext` holds the bytes of [MessagePack](https://msgpack.org/)'s
-  extension type, which SION was made to carry.
+- There is no type for a date yet, so a `.date` holds its seconds.
+- An `.ext` holds what a SION has no kind for, in the bytes it came in:
+  see [MessagePack and CBOR](#messagepack-and-cbor).
 
 ## Reading
 
@@ -277,10 +277,108 @@ let main() {
 ["a":[1,0x1.8p0,0x1.7e43c8800759cp+996]]
 ```
 
+## MessagePack and CBOR
+
+A SION is written as bytes in either of two formats, and read back:
+
+| Written                 | Is                                           |
+| ----------------------- | -------------------------------------------- |
+| `sion.toMsgPack()`      | the value in [MessagePack](https://msgpack.org/), as `Bytes` |
+| `SION(msgPack: bytes)`  | the value that the bytes are, or an `.error` |
+| `sion.toCBOR()`         | the value in [CBOR](https://cbor.io/), as `Bytes` |
+| `SION(cbor: bytes)`     | the value that the bytes are, or an `.error` |
+
+```tsugi
+let main() {
+  let sion = SION::parse("[\"id\": 7, \"tags\": [\"a\", nil], 1.5: true]")
+  let packed = sion.toMsgPack()
+  say((packed.count, packed.toHex()))
+  say(SION(msgPack: packed) == sion)
+  let coded = sion.toCBOR()
+  say((coded.count, coded.toHex()))
+  say(SION(cbor: coded))
+  say(SION(cbor: 'not CBOR').error)
+}
+```
+
+```text
+(24, 83a2696407a47461677392a161c0cb3ff8000000000000c3)
+true
+(18, a3626964076474616773826161f6f93e00f5)
+["id":7,"tags":["a",nil],0x1.8p0:true]
+some(syntax(1: the bytes end before the value does))
+```
+
+Each kind has its place in both:
+
+| SION            | MessagePack                    | CBOR                           |
+| --------------- | ------------------------------ | ------------------------------ |
+| `nil`           | nil                            | null                           |
+| `.bool`         | true, false                    | true, false                    |
+| `.int`          | the shortest integer           | the shortest integer           |
+| `.float`        | float 64                       | the shortest float that loses nothing |
+| `.date`         | timestamp, the ext of type -1  | tag 1 and the seconds          |
+| `.string`       | str                            | text string                    |
+| `.data`         | bin                            | byte string                    |
+| `.array`        | array                          | array                          |
+| `.dictionary`   | map, in the order of its keys  | map, in the order of its keys  |
+| `.error`        | nil                            | null                           |
+
+What a format has and a SION has no kind for is read as an `.ext`, which
+holds the bytes of that one item as they were, what begins it included:
+
+- of MessagePack, an ext of any type but the timestamp, and a `uint 64`
+  too large for an `Int64`;
+- of CBOR, an integer too large or too small for an `Int64`, `undefined`
+  and the other simple values, and whatever is tagged, the tag and what
+  it holds, but for tag 1, which is a `.date`, and tag 55799, which only
+  says that CBOR follows.
+
+An `.ext` is written back as it is, to the format it was read from, so
+nothing of it is lost on the way through. To the other format, and
+wherever its bytes are not such an item, it is written as plain bytes: a
+bin, or a byte string.
+
+```tsugi
+let main() {
+  // 2 to the 64th, a bignum of CBOR's: tag 2 and nine bytes.
+  let big = SION(cbor: Bytes(hex: 'c249010000000000000000') ?? '')
+  say((big.kind, big))
+  say(big.toCBOR().toHex())
+  say(big.toMsgPack().toHex())
+  // An ext of MessagePack's, of type 5, and a date.
+  let both = SION(msgPack: Bytes(hex: '92d40507d6ff00000e10') ?? '')
+  say(both)
+  say(both.toMsgPack().toHex())
+}
+```
+
+```text
+(Ext, .Ext("wkkBAAAAAAAAAAA="))
+c249010000000000000000
+c40bc249010000000000000000
+[.Ext("1AUH"),.Date(0x1.c2p+11)]
+92d40507d6ff00000e10
+```
+
+- Reading does not fail: bytes that are not of the format are an
+  `.error` whose `.syntax` says where and why, and so are bytes that go
+  on after the value, and a string that is not UTF-8.
+- What is read is not always written back byte for byte, though it is
+  the same value: a float32, or a string of CBOR's that came in pieces,
+  is written the one way this page says.
+- A `.date` keeps its seconds as a `Float64`, which holds the
+  nanoseconds of a timestamp only to a quarter of a microsecond, for the
+  dates of this century. A date that is not finite is `nil` in
+  MessagePack.
+- A [`JSON`](JSON.md) goes by way of a SION: `json.toSION().toCBOR()`,
+  and `SION(cbor: bytes).toJSON()`, where an `.ext` is a string of its
+  Base64.
+
 ## What it does not have
 
 - No conversion from a number or a string written in the program:
   `.int(1)` and `.string("x")` are written out.
-- No MessagePack, which SION maps to one for one, and no YAML or
-  property list.
-- No sorting of keys: they are written in the order they were set.
+- No YAML and no property list.
+- No sorting of keys: they are written in the order they were set, in
+  text and in bytes.

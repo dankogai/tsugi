@@ -606,3 +606,17 @@ functions. Just discard the old value of the variable and reassign the
 new one." A value of another kind is not a change to the old one. It is
 another value, and the variable is assigned it: `json = .number(1.0)`,
 as `a = Point(0, 0)`.
+
+"Now let's add MessagePack to SION. but before that, can we add CBOR to
+SION as well? Can SION handle all the data types CBOR can?" It cannot.
+Everything a SION holds has a place in CBOR, but CBOR has integers of 64
+bits without a sign and as many below zero, tags of any number around
+any item, and `undefined`, and none of those is a kind of SION's.
+MessagePack has two such things itself, its largest integers and its
+exts. The choice was to give SION new kinds, which would make it another
+format than Dan's, or to keep what it has, and the answer was four words:
+"Keep kinds, use .ext". So an `.ext` is the bytes of one item that a SION
+has no kind for, just as they came, which is what swift-sion already did
+with an ext of MessagePack's; and it is written back as it was to the
+format it came from, and as plain bytes to the other. CBOR was checked
+against the examples at the end of its RFC, every one of them.

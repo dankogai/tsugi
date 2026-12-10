@@ -20512,6 +20512,673 @@ extend SION {
 
   let .toJSON():JSON { JSON::fromSion(self) }
 }
+
+// ---- MessagePack and CBOR ----
+//
+// A SION as bytes, in either of two formats. What a format has and a SION
+// has no kind for is an `.ext`, which holds the bytes of that one item as
+// they were: an ext of MessagePack\'s, a tag of CBOR\'s, an integer too
+// large for an Int64. It is written back as it is to the format it came
+// from, and as plain bytes to the other.
+
+// `n` at the end of `out` in `width` bytes, the highest first.
+let dataBig(var out:[Byte], n:I64, width:I64) {
+  var k = width - 1
+  while k >= 0 {
+    out.push(Byte((n >> (k * 8)) & 0xff))
+    k -= 1
+  }
+}
+
+// The float that `bits` are in a narrower form, with `e` bits of exponent
+// and `m` of fraction: 5 and 10 for a half, 8 and 23 for a single.
+let dataWiden(bits:I64, e:I64, m:I64):F64 {
+  let sign = (bits >> (e + m)) & 1
+  let exp = (bits >> m) & ((1 << e) - 1)
+  let frac = bits & ((1 << m) - 1)
+  let bias = (1 << (e - 1)) - 1
+  var out = sign << 63
+  if exp == (1 << e) - 1 {
+    out = out | (0x7ff << 52) | (frac << (52 - m))
+  } else if exp != 0 {
+    out = out | ((exp - bias + 1023) << 52) | (frac << (52 - m))
+  } else if frac != 0 {
+    // Below the least normal number: the first 1 is found.
+    var f = frac
+    var x = 1 - bias
+    while (f >> m) & 1 == 0 {
+      f = f << 1
+      x -= 1
+    }
+    out = out | ((x + 1023) << 52) | ((f & ((1 << m) - 1)) << (52 - m))
+  }
+  floatFromBits(out)
+}
+
+// The bits of `x` in such a narrower form, or -1 if it is not exactly
+// one of its numbers. Not for a NaN.
+let dataNarrow(x:F64, e:I64, m:I64):I64 {
+  let bits = floatBits(x)
+  let sign = ((bits >> 63) & 1) << (e + m)
+  let exp = (bits >> 52) & 0x7ff
+  let frac = bits & 0xfffffffffffff
+  let bias = (1 << (e - 1)) - 1
+  let drop = 52 - m
+  if exp == 0x7ff {
+    if frac != 0 { return -1 }
+    return sign | (((1 << e) - 1) << m)
+  }
+  if exp == 0 {
+    if frac != 0 { return -1 }
+    return sign
+  }
+  let power = exp - 1023
+  if power >= 1 - bias && power <= bias {
+    if frac & ((1 << drop) - 1) != 0 { return -1 }
+    return sign | ((power + bias) << m) | (frac >> drop)
+  }
+  if power < 1 - bias && power >= 1 - bias - m {
+    let shift = drop + (1 - bias - power)
+    let full = frac | (1 << 52)
+    if full & ((1 << shift) - 1) != 0 { return -1 }
+    return sign | (full >> shift)
+  }
+  -1
+}
+
+// An integer as MessagePack writes one, in as few bytes as hold it.
+let dataPackInt(var out:[Byte], n:I64) {
+  if n >= -32 && n < 128 {
+    out.push(Byte(n & 0xff))
+  } else if n >= 0 {
+    if n < 0x100 {
+      out.push(Byte(0xcc))
+      dataBig(var out, n, 1)
+    } else if n < 0x10000 {
+      out.push(Byte(0xcd))
+      dataBig(var out, n, 2)
+    } else if n < 0x100000000 {
+      out.push(Byte(0xce))
+      dataBig(var out, n, 4)
+    } else {
+      out.push(Byte(0xcf))
+      dataBig(var out, n, 8)
+    }
+  } else if n >= -0x80 {
+    out.push(Byte(0xd0))
+    dataBig(var out, n, 1)
+  } else if n >= -0x8000 {
+    out.push(Byte(0xd1))
+    dataBig(var out, n, 2)
+  } else if n >= -0x80000000 {
+    out.push(Byte(0xd2))
+    dataBig(var out, n, 4)
+  } else {
+    out.push(Byte(0xd3))
+    dataBig(var out, n, 8)
+  }
+}
+
+// The byte that begins a string, bytes, an array or a map of `n` in
+// MessagePack: `short` with `n` in it where `n` is below `limit`, or one
+// of `long`, `long + 1` and `long + 2` and then `n` in 1, 2 or 4 bytes.
+// An array and a map have no form with one byte of length: `byte` says
+// whether there is one.
+let dataPackHead(
+  var out:[Byte],
+  n:I64,
+  short:I64,
+  limit:I64,
+  long:I64,
+  byte:Bool,
+) {
+  if n < limit {
+    out.push(Byte(short | n))
+  } else if byte && n < 0x100 {
+    out.push(Byte(long))
+    dataBig(var out, n, 1)
+  } else if n < 0x10000 {
+    out.push(Byte(long + 1))
+    dataBig(var out, n, 2)
+  } else {
+    out.push(Byte(long + 2))
+    dataBig(var out, n, 4)
+  }
+}
+
+// A date as MessagePack\'s timestamp, an ext of type -1: in 4 bytes of
+// seconds, in 8 with the nanoseconds, or in 12 for the dates those do
+// not reach. One that is not finite is `nil`.
+let dataPackDate(var out:[Byte], x:F64) {
+  let whole = x.floor()
+  if x - x != 0.0 || whole < -9223372036854775808.0 ||
+    whole >= 9223372036854775808.0 {
+    out.push(Byte(0xc0))
+    return
+  }
+  let sec = I64(whole)
+  var nsec = I64(((x - whole) * 1e9 + 0.5).floor())
+  if nsec > 999999999 { nsec = 999999999 }
+  if nsec == 0 && sec >= 0 && sec < 0x100000000 {
+    out.push(Byte(0xd6))
+    out.push(Byte(0xff))
+    dataBig(var out, sec, 4)
+  } else if sec >= 0 && sec < 0x400000000 {
+    out.push(Byte(0xd7))
+    out.push(Byte(0xff))
+    dataBig(var out, (nsec << 34) | sec, 8)
+  } else {
+    out.push(Byte(0xc7))
+    out.push(Byte(12))
+    out.push(Byte(0xff))
+    dataBig(var out, nsec, 4)
+    dataBig(var out, sec, 8)
+  }
+}
+
+// Whether `b` is an item of MessagePack\'s that a SION keeps as it is: an
+// ext, whole, or an integer of 64 bits without a sign.
+let dataPackOwn(b:Bytes):Bool {
+  if b.count < 1 { return false }
+  let c = I64(b[0])
+  if c == 0xcf { return b.count == 9 }
+  if c >= 0xd4 && c <= 0xd8 { return b.count == 2 + (1 << (c - 0xd4)) }
+  if c >= 0xc7 && c <= 0xc9 {
+    let width = 1 << (c - 0xc7)
+    if b.count < width + 2 { return false }
+    var n = 0
+    for k in 0 ..< width { n = (n << 8) | I64(b[1 + k]) }
+    return b.count == width + 2 + n
+  }
+  false
+}
+
+// What begins an item of CBOR: its major type, and a number in as few
+// bytes as hold it.
+let dataCborHead(var out:[Byte], major:I64, n:I64) {
+  let top = major << 5
+  if n < 0 || n >= 0x100000000 {
+    out.push(Byte(top | 27))
+    dataBig(var out, n, 8)
+  } else if n < 24 {
+    out.push(Byte(top | n))
+  } else if n < 0x100 {
+    out.push(Byte(top | 24))
+    dataBig(var out, n, 1)
+  } else if n < 0x10000 {
+    out.push(Byte(top | 25))
+    dataBig(var out, n, 2)
+  } else {
+    out.push(Byte(top | 26))
+    dataBig(var out, n, 4)
+  }
+}
+
+// A float as CBOR prefers it: in the fewest bytes that lose nothing.
+let dataCborFloat(var out:[Byte], x:F64) {
+  if x != x {
+    out.push(Byte(0xf9))
+    dataBig(var out, 0x7e00, 2)
+    return
+  }
+  let half = dataNarrow(x, 5, 10)
+  if half >= 0 {
+    out.push(Byte(0xf9))
+    dataBig(var out, half, 2)
+    return
+  }
+  let single = dataNarrow(x, 8, 23)
+  if single >= 0 {
+    out.push(Byte(0xfa))
+    dataBig(var out, single, 4)
+    return
+  }
+  out.push(Byte(0xfb))
+  dataBig(var out, floatBits(x), 8)
+}
+
+// Whether `b` is an item of CBOR\'s that a SION keeps as it is: one item,
+// whole, that is tagged, a simple value, or an integer of 64 bits.
+let dataCborOwn(b:Bytes):Bool {
+  if b.count < 1 { return false }
+  let c = I64(b[0])
+  if c >> 5 < 6 && c != 0x1b && c != 0x3b { return false }
+  var r = DataReader { s: b }
+  let _ = r.cborValue()
+  !r.failed && r.i == b.count
+}
+
+extend DataReader {
+  // Whether `n` more bytes are there.
+  var .has(n:I64):Bool {
+    if n < 0 || n > .s.count - .i {
+      .fail(\'the bytes end before the value does\')
+      return false
+    }
+    true
+  }
+
+  // The next `width` bytes as one number, the highest first; they are
+  // passed. Eight of them fill an Int64, its sign too.
+  var .uint(width:I64):I64 {
+    var n = 0
+    for k in 0 ..< width { n = (n << 8) | I64(.s[.i + k]) }
+    .i += width
+    n
+  }
+
+  // A length in `width` bytes, if they are there.
+  var .length(width:I64):I64 {
+    if !.has(width) { return 0 }
+    .uint(width)
+  }
+
+  // The next `n` bytes as a string, which they are if they are UTF-8.
+  var .binaryString(n:I64):SION {
+    if !.has(n) { return nil }
+    let text = .s.slice(.i, .i + n)
+    if !utf8AllValid(text) {
+      .fail(\'a string that is not UTF-8\')
+      return nil
+    }
+    .i += n
+    SION.string(textOf(text))
+  }
+
+  // An item of MessagePack.
+  var .packValue():SION {
+    if .i >= .s.count {
+      .fail(\'the bytes end where a value is due\')
+      return nil
+    }
+    let from = .i
+    let c = I64(.s[.i])
+    .i += 1
+    if c < 0x80 { return SION.int(c) }
+    if c >= 0xe0 { return SION.int(c - 0x100) }
+    if c < 0x90 { return .packMap(c - 0x80) }
+    if c < 0xa0 { return .packArray(c - 0x90) }
+    if c < 0xc0 { return .binaryString(c - 0xa0) }
+    if c == 0xc0 { return nil }
+    if c == 0xc2 { return SION.bool(false) }
+    if c == 0xc3 { return SION.bool(true) }
+    if c >= 0xc4 && c <= 0xc6 {
+      let n = .length(1 << (c - 0xc4))
+      if .failed || !.has(n) { return nil }
+      .i += n
+      return SION.data(.s.slice(.i - n, .i))
+    }
+    if c >= 0xc7 && c <= 0xc9 {
+      let n = .length(1 << (c - 0xc7))
+      if .failed { return nil }
+      return .packExt(from, n)
+    }
+    if c == 0xca {
+      if !.has(4) { return nil }
+      return SION.float(dataWiden(.uint(4), 8, 23))
+    }
+    if c == 0xcb {
+      if !.has(8) { return nil }
+      return SION.float(floatFromBits(.uint(8)))
+    }
+    if c >= 0xcc && c <= 0xcf {
+      let width = 1 << (c - 0xcc)
+      if !.has(width) { return nil }
+      let n = .uint(width)
+      // Beyond an Int64: kept as it is.
+      if n < 0 { return SION.ext(.s.slice(from, .i)) }
+      return SION.int(n)
+    }
+    if c >= 0xd0 && c <= 0xd3 {
+      let width = 1 << (c - 0xd0)
+      if !.has(width) { return nil }
+      let n = .uint(width)
+      if width < 8 && n >= 1 << (width * 8 - 1) {
+        return SION.int(n - (1 << (width * 8)))
+      }
+      return SION.int(n)
+    }
+    if c >= 0xd4 && c <= 0xd8 { return .packExt(from, 1 << (c - 0xd4)) }
+    if c >= 0xd9 && c <= 0xdb {
+      let n = .length(1 << (c - 0xd9))
+      if .failed { return nil }
+      return .binaryString(n)
+    }
+    if c == 0xdc || c == 0xdd {
+      let n = .length(if c == 0xdc { 2 } else { 4 })
+      if .failed { return nil }
+      return .packArray(n)
+    }
+    if c == 0xde || c == 0xdf {
+      let n = .length(if c == 0xde { 2 } else { 4 })
+      if .failed { return nil }
+      return .packMap(n)
+    }
+    .i = from
+    .fail(\'a byte that begins no value\')
+    nil
+  }
+
+  // An ext of `n` bytes that began at `from`, from its type: a timestamp
+  // is a date, and any other is kept whole.
+  var .packExt(from:I64, n:I64):SION {
+    if !.has(n + 1) { return nil }
+    let kind = I64(.s[.i])
+    .i += 1
+    if kind == 0xff && n == 4 { return SION.date(F64(.uint(4))) }
+    if kind == 0xff && n == 8 {
+      let both = .uint(8)
+      let nsec = (both >> 34) & 0x3fffffff
+      return SION.date(F64(both & 0x3ffffffff) + F64(nsec) / 1e9)
+    }
+    if kind == 0xff && n == 12 {
+      let nsec = .uint(4)
+      return SION.date(F64(.uint(8)) + F64(nsec) / 1e9)
+    }
+    .i += n
+    SION.ext(.s.slice(from, .i))
+  }
+
+  var .packArray(n:I64):SION {
+    var items:[SION] = []
+    if !.deeper() { return nil }
+    for k in 0 ..< n {
+      items.push(.packValue())
+      if .failed { return nil }
+    }
+    .depth -= 1
+    SION.array(items)
+  }
+
+  var .packMap(n:I64):SION {
+    var fields:[SION:SION] = [:]
+    if !.deeper() { return nil }
+    for k in 0 ..< n {
+      let key = .packValue()
+      if .failed { return nil }
+      let value = .packValue()
+      if .failed { return nil }
+      fields[key] = value
+    }
+    .depth -= 1
+    SION.dictionary(fields)
+  }
+
+  // Whether the item that is next is the `break` that ends what has no
+  // length written; it is passed if so. The bytes may not end first.
+  var .cborBreak():Bool {
+    if .i >= .s.count {
+      .fail(\'the bytes end before the value does\')
+      return true
+    }
+    if I64(.s[.i]) != 0xff { return false }
+    .i += 1
+    true
+  }
+
+  // The bytes of a string of CBOR\'s, of `major` 2 or 3, after what began
+  // it: `n` of them, or pieces up to a `break`.
+  var .cborBytes(major:I64, n:I64, pieces:Bool):Bytes {
+    if !pieces {
+      if !.has(n) { return \'\' }
+      .i += n
+      return .s.slice(.i - n, .i)
+    }
+    var all:[Byte] = []
+    while !.cborBreak() {
+      let c = I64(.s[.i])
+      let info = c & 31
+      if c >> 5 != major || info > 27 {
+        .fail(\'a piece of a string that is none\')
+        return \'\'
+      }
+      .i += 1
+      var size = info
+      if info >= 24 { size = .length(1 << (info - 24)) }
+      if .failed || !.has(size) { return \'\' }
+      dataPush(var all, .s.slice(.i, .i + size))
+      .i += size
+    }
+    bytes(all)
+  }
+
+  // An item of CBOR.
+  var .cborValue():SION {
+    if .i >= .s.count {
+      .fail(\'the bytes end where a value is due\')
+      return nil
+    }
+    let from = .i
+    let c = I64(.s[.i])
+    .i += 1
+    let major = c >> 5
+    let info = c & 31
+    if major == 7 {
+      if info == 20 { return SION.bool(false) }
+      if info == 21 { return SION.bool(true) }
+      if info == 22 { return nil }
+      if info == 25 {
+        if !.has(2) { return nil }
+        return SION.float(dataWiden(.uint(2), 5, 10))
+      }
+      if info == 26 {
+        if !.has(4) { return nil }
+        return SION.float(dataWiden(.uint(4), 8, 23))
+      }
+      if info == 27 {
+        if !.has(8) { return nil }
+        return SION.float(floatFromBits(.uint(8)))
+      }
+      // `undefined` and the other simple values: kept as they are.
+      if info < 24 { return SION.ext(.s.slice(from, .i)) }
+      if info == 24 {
+        if !.has(1) { return nil }
+        if .uint(1) >= 32 { return SION.ext(.s.slice(from, .i)) }
+      }
+      .i = from
+      .fail(\'a byte that begins no value\')
+      return nil
+    }
+    var n = info
+    let pieces = info == 31 && major >= 2 && major <= 5
+    if info >= 24 && info <= 27 {
+      n = .length(1 << (info - 24))
+      if .failed { return nil }
+    } else if info >= 28 && !pieces {
+      .i = from
+      .fail(\'a byte that begins no value\')
+      return nil
+    }
+    if major == 0 {
+      // Beyond an Int64: kept as it is.
+      if n < 0 { return SION.ext(.s.slice(from, .i)) }
+      return SION.int(n)
+    }
+    if major == 1 {
+      if n < 0 { return SION.ext(.s.slice(from, .i)) }
+      return SION.int(-1 - n)
+    }
+    if major == 2 {
+      let data = .cborBytes(2, n, pieces)
+      if .failed { return nil }
+      return SION.data(data)
+    }
+    if major == 3 {
+      let start = .i
+      let text = .cborBytes(3, n, pieces)
+      if .failed { return nil }
+      if !utf8AllValid(text) {
+        .i = start
+        .fail(\'a string that is not UTF-8\')
+        return nil
+      }
+      return SION.string(textOf(text))
+    }
+    if !.deeper() { return nil }
+    if major == 4 {
+      var items:[SION] = []
+      var k = 0
+      while if pieces { !.cborBreak() } else { k < n || n < 0 } {
+        items.push(.cborValue())
+        if .failed { return nil }
+        k += 1
+      }
+      if .failed { return nil }
+      .depth -= 1
+      return SION.array(items)
+    }
+    if major == 5 {
+      var fields:[SION:SION] = [:]
+      var k = 0
+      while if pieces { !.cborBreak() } else { k < n || n < 0 } {
+        let key = .cborValue()
+        if .failed { return nil }
+        let value = .cborValue()
+        if .failed { return nil }
+        fields[key] = value
+        k += 1
+      }
+      if .failed { return nil }
+      .depth -= 1
+      return SION.dictionary(fields)
+    }
+    // A tag. The seconds since 1970 are a date, and what says only that
+    // CBOR follows is what follows; any other is kept whole.
+    let tagged = .cborValue()
+    if .failed { return nil }
+    .depth -= 1
+    if n == 1 {
+      if let seconds = tagged.int { return SION.date(F64(seconds)) }
+      if let seconds = tagged.float { return SION.date(seconds) }
+    }
+    if n == 55799 { return tagged }
+    SION.ext(.s.slice(from, .i))
+  }
+}
+
+extend SION {
+  // `SION(msgPack: bytes)`: the value that the bytes are in MessagePack,
+  // or an `.error` that says why they are none.
+  let ::fromMsgPack(msgPack:Bytes):SION {
+    var r = DataReader { s: msgPack }
+    let value = r.packValue()
+    if !r.failed && r.i < r.s.count { r.fail(\'more bytes after the value\') }
+    if r.failed { return .error(.syntax(textOf(r.why))) }
+    value
+  }
+
+  // The value in MessagePack. An `.error` is written as `nil` is.
+  let .toMsgPack():Bytes {
+    var out:[Byte] = []
+    ._pack(var out)
+    bytes(out)
+  }
+
+  let ._pack(var out:[Byte]) {
+    match self {
+      .error(_) => { out.push(Byte(0xc0)) }
+      nil => { out.push(Byte(0xc0)) }
+      .bool(b) => { out.push(Byte(if b { 0xc3 } else { 0xc2 })) }
+      .int(n) => { dataPackInt(var out, n) }
+      .float(x) => {
+        out.push(Byte(0xcb))
+        dataBig(var out, floatBits(x), 8)
+      }
+      .date(x) => { dataPackDate(var out, x) }
+      .string(s) => {
+        dataPackHead(var out, s._bytes.count, 0xa0, 32, 0xd9, true)
+        dataPush(var out, s._bytes)
+      }
+      .data(b) => {
+        dataPackHead(var out, b.count, 0, 0, 0xc4, true)
+        dataPush(var out, b)
+      }
+      .ext(b) => {
+        if !dataPackOwn(b) {
+          dataPackHead(var out, b.count, 0, 0, 0xc4, true)
+        }
+        dataPush(var out, b)
+      }
+      .array(items) => {
+        dataPackHead(var out, items.count, 0x90, 16, 0xdb, false)
+        for item in items { item._pack(var out) }
+      }
+      .dictionary(fields) => {
+        dataPackHead(var out, fields.count, 0x80, 16, 0xdd, false)
+        for (key, value) in fields {
+          key._pack(var out)
+          value._pack(var out)
+        }
+      }
+    }
+  }
+
+  // `SION(cbor: bytes)`: the value that the bytes are in CBOR, or an
+  // `.error` that says why they are none.
+  let ::fromCbor(cbor:Bytes):SION {
+    var r = DataReader { s: cbor }
+    let value = r.cborValue()
+    if !r.failed && r.i < r.s.count { r.fail(\'more bytes after the value\') }
+    if r.failed { return .error(.syntax(textOf(r.why))) }
+    value
+  }
+
+  // The value in CBOR. An `.error` is written as `nil` is.
+  let .toCBOR():Bytes {
+    var out:[Byte] = []
+    ._cbor(var out)
+    bytes(out)
+  }
+
+  let ._cbor(var out:[Byte]) {
+    match self {
+      .error(_) => { out.push(Byte(0xf6)) }
+      nil => { out.push(Byte(0xf6)) }
+      .bool(b) => { out.push(Byte(if b { 0xf5 } else { 0xf4 })) }
+      .int(n) => {
+        if n >= 0 {
+          dataCborHead(var out, 0, n)
+        } else {
+          dataCborHead(var out, 1, -1 - n)
+        }
+      }
+      .float(x) => { dataCborFloat(var out, x) }
+      .date(x) => {
+        // Tag 1: the seconds since 1970, an integer if they are whole.
+        out.push(Byte(0xc1))
+        if x.floor() == x && x >= -9223372036854775808.0 &&
+          x < 9223372036854775808.0 {
+          SION.int(I64(x))._cbor(var out)
+        } else {
+          dataCborFloat(var out, x)
+        }
+      }
+      .string(s) => {
+        dataCborHead(var out, 3, s._bytes.count)
+        dataPush(var out, s._bytes)
+      }
+      .data(b) => {
+        dataCborHead(var out, 2, b.count)
+        dataPush(var out, b)
+      }
+      .ext(b) => {
+        if !dataCborOwn(b) { dataCborHead(var out, 2, b.count) }
+        dataPush(var out, b)
+      }
+      .array(items) => {
+        dataCborHead(var out, 4, items.count)
+        for item in items { item._cbor(var out) }
+      }
+      .dictionary(fields) => {
+        dataCborHead(var out, 5, fields.count)
+        for (key, value) in fields {
+          key._cbor(var out)
+          value._cbor(var out)
+        }
+      }
+    }
+  }
+}
 '''
 
 export let bigint = '''\

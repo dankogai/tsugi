@@ -26,7 +26,8 @@ golden tests there. What is left before stage0 can go:
 - More of `Range`: ends that are not integers, and assigning to a slice.
 - Properties with a getter and a setter, as in Swift, read and assigned
   like fields: `x.count` is the first property, and is built in.
-- More of `JSON` and `SION`: MessagePack, which SION maps to one for one;
+- More of `JSON` and `SION`: several items one after another in
+  MessagePack and CBOR, and CBOR's keys in its fixed order;
   a type for the date that a `.date` now holds in seconds; values from
   what is written in the program, `let j:JSON = ["a": 1]`; walking one
   as a sequence; and keys sorted on the way out.

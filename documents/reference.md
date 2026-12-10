@@ -2087,6 +2087,12 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
 - `sion.toJSON()`, `JSON(sion: sion)`, `json.toSION()` and
   `SION(json: json)` go between the two, and `response.json()` reads the
   body of what `fetch` answered.
+- `sion.toMsgPack()` and `sion.toCBOR()` are a `SION` as `Bytes` in
+  MessagePack and in CBOR, and `SION(msgPack: bytes)` and
+  `SION(cbor: bytes)` read them, with an `.error` for bytes that are
+  neither. An item that a `SION` has no kind for, an ext, a tag, an
+  integer beyond an `Int64`, is an `.ext` of its bytes, written back as
+  they are.
 - Each is on a page of its own: [JSON.md](JSON.md), [SION.md](SION.md).
 
 ### Evaluation

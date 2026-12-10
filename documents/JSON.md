@@ -282,5 +282,7 @@ false
 - No integers apart from floats, and no keys but strings:
   [`SION`](SION.md) has both, and `json.toSION()` and `JSON(sion: value)`
   go between the two.
+- No bytes of its own: `json.toSION().toCBOR()` and `.toMsgPack()` are
+  [a SION's](SION.md#messagepack-and-cbor).
 - Nothing here stops the program: a wrong step is an `.error`, where
   an array's `[i]` would trap.

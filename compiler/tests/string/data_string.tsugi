@@ -29,7 +29,18 @@ say(SION(json: json))
 say(JSON(sion: sion) == sion.toJSON())
 say(SION::parse("\"\\u{1f600}\\0\"").string == .some("\u{1f600}\u{0}"))
 
+// As bytes, in MessagePack and in CBOR, and back.
+let packed = sion.toMsgPack()
+say(packed.toHex())
+say(SION(msgPack: packed) == sion)
+let coded = sion.toCBOR()
+say(coded.toHex())
+say(SION(cbor: coded) == sion)
+say(SION(cbor: json.toSION().toCBOR()).toJSON() == json)
+say(SION(msgPack: "\u{6b21}".bytes).error)
+
 var w = World()
+say(w.eval("SION(cbor: SION::parse(\"[1, \\\"a\\\"]\").toCBOR())"))
 say(w.eval("var j = JSON::parse(\"[1, {\\\"a\\\": null}]\")"))
 say(w.eval("j[1][\"b\"][1] = .string(\"x\")"))
 say(w.eval("j.text()"))

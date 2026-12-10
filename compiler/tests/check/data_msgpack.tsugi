@@ -1,0 +1,64 @@
+// MessagePack: each format of its specification.
+let hex = { (b:Bytes):Bytes in b.toHex() }
+let from = { (h:Bytes):SION in SION::fromMsgPack(Bytes::fromHex(h) ?? '') }
+for t in [
+  'nil', 'false', 'true', '0', '127', '128', '255', '256', '65535', '65536',
+  '4294967295', '4294967296', '9223372036854775807', '-1', '-32', '-33',
+  '-128', '-129', '-32768', '-32769', '-2147483648', '-2147483649',
+  '-9223372036854775808', '1.5', '-0.0', 'inf', 'nan', '""', '"a"',
+  '"\\u6b21"', '.Data("")', '.Data("AQID")', '[]', '[1, [2, "x"], nil]',
+  '[:]', '["a": 1, 2: [true], nil: 1.5]', '.Date(0)', '.Date(1363896240)',
+  '.Date(1363896240.5)', '.Date(4294967296)', '.Date(17179869184)',
+  '.Date(-1.5)', '.Date(nan)',
+] {
+  let sion = SION::parse(t)
+  let bytes = sion.toMsgPack()
+  let back = SION::fromMsgPack(bytes)
+  say((t, hex(bytes), back == sion || t == 'nan' || t == '.Date(nan)', back))
+}
+var long = ''
+for k in 0 ..< 32 { long = long ++ 'x' }
+var items:[SION] = []
+for k in 0 ..< 16 { items.push(.int(k)) }
+var fields:[SION:SION] = [:]
+for k in 0 ..< 16 { fields[SION.int(k)] = nil }
+var big:[SION] = []
+for k in 0 ..< 65536 { big.push(nil) }
+let wide = long ++ long ++ long ++ long
+for sion in [
+  SION.string(String(long)), SION.data(wide ++ wide), .array(items),
+  .dictionary(fields), .array(big),
+] {
+  let bytes = sion.toMsgPack()
+  say((hex(bytes.slice(0, 6)), bytes.count, SION::fromMsgPack(bytes) == sion))
+}
+for h in [
+  'cc7f', 'cd0001', 'ce00000001', 'cf0000000000000001', 'cfffffffffffffffff',
+  'd07f', 'd0ff', 'd1ffff', 'd2ffffffff', 'd3ffffffffffffffff',
+  'ca3fc00000', 'ca7fc00000', 'cb3ff8000000000000', 'd90161', 'da000161',
+  'db0000000161', 'c50001ff', 'c600000001ff', 'dc000101', 'dd0000000101',
+  'de00010102', 'df000000010102', 'd40102', 'd5010203', 'd60102030405',
+  'd7010203040506070809', 'd80102030405060708091011121314151617',
+  'c7030a0b0c0d', 'c800030a0b0c0d', 'c9000000030a0b0c0d', 'c700ff',
+  'd6ff514b67b0', 'd7ff7735940000000001', 'c70cff3b9ac9ffffffffffffffffff',
+  'd4ff00', '81a16101', '920102',
+] {
+  let sion = from(h)
+  say((h, sion, sion.kind, hex(sion.toMsgPack()), sion.error))
+}
+// An `.ext` of one format is plain bytes to the other.
+let tagged = SION::fromCbor(Bytes::fromHex('d74401020304') ?? '')
+say((hex(tagged.toMsgPack()), hex(from('d40102').toCBOR())))
+say((hex(SION.ext('').toMsgPack()), hex(SION.ext('').toCBOR())))
+say((hex(SION.ext('\x01').toMsgPack()), hex(SION.ext('\x01').toCBOR())))
+let none:SION = .error(.indexOutOfRange(1))
+say((hex(none.toMsgPack()), hex(none.toCBOR())))
+for h in [
+  '', 'c1', 'cc', 'd9', 'd902', 'a2c328', '92', '9201', '81a161', 'c4',
+  'c402ff', 'd4', 'd401', 'c703', '0000', 'cb00', 'dc', 'df7fffffff',
+] {
+  say((h, from(h).error))
+}
+var deep = ''
+for k in 0 ..< 600 { deep = deep ++ '91' }
+say(from(deep ++ 'c0').error)

@@ -25,6 +25,7 @@ a program declares, and how types are written.
 | `JSON`                   | a value of JSON's                    | [JSON.md](JSON.md)                   |
 | `SION`                   | a value of SION's, with more kinds   | [SION.md](SION.md)                   |
 | `Date`                   | a moment, in seconds since 1970      | [Date.md](Date.md)                   |
+| `Duration`               | a length of time, in seconds         | [Duration.md](Duration.md)           |
 | `JSValue`                | a value of JavaScript's, with `--js` | [JavaScript.md](JavaScript.md#jsvalue) |
 | `(A, B)`                 | a tuple of an `A` and a `B`          | [Tuple.md](Tuple.md)                 |
 | `(A, B):R`               | a function                           | [Function.md](Function.md)           |

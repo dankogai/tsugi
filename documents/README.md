@@ -31,6 +31,7 @@ Each standard type has a page of its own:
 | [JSON.md](JSON.md)                   | `JSON`: read, reached into and written       |
 | [SION.md](SION.md)                   | `SION`, which holds more than JSON           |
 | [Date.md](Date.md)                   | `Date`: a moment, its calendar and its text  |
+| [Duration.md](Duration.md)           | `Duration`: a length of time                 |
 | [Tuple.md](Tuple.md)                 | `(A, B)`                                     |
 | [World.md](World.md)                 | `World`, `Value`, `eval` and `global`        |
 

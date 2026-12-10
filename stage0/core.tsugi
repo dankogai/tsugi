@@ -19379,12 +19379,16 @@ extend Date {
     if n > 999999999 { 999999999 } else { n }
   }
 
-  // So many seconds later, and earlier.
-  let ::(infix +)(lhs:Self, rhs:F64):Self { Date(lhs.epoch + rhs) }
-  let ::(infix -)(lhs:Self, rhs:F64):Self { Date(lhs.epoch - rhs) }
+  // So much later, and earlier.
+  let ::(infix +)(lhs:Self, rhs:Duration):Self {
+    Date(lhs.epoch + rhs.seconds)
+  }
+  let ::(infix -)(lhs:Self, rhs:Duration):Self {
+    Date(lhs.epoch - rhs.seconds)
+  }
 
-  // The seconds from `other` to it: below zero if it is the earlier.
-  let .since(other:Date):F64 { .epoch - other.epoch }
+  // The time from `other` to it: below zero if it is the earlier.
+  let .since(other:Date):Duration { Duration(.epoch - other.epoch) }
 
   // As ISO 8601 writes it, in UTC: `2026-12-11T09:30:00Z`, with what is
   // past the second after a point if there is any. A year before 0 or
@@ -19439,6 +19443,199 @@ extend Date:Comparable {
 extend Date:Hashable {
   let .hashValue:I64 {
     if .epoch == 0.0 { 0 } else { .epoch.bits() &* 0x100000001b3 }
+  }
+}
+
+// ---- Duration ----
+//
+// A length of time: seconds, as a Float64, below zero for one that goes
+// back. It is what lies between two Dates, and what is added to one.
+
+struct Duration { .seconds:F64 }
+
+// The duration that all of `s` is in ISO 8601: `P`, then weeks and days,
+// `P2W`, `P21D`, and after `T` hours, minutes and seconds, `PT1H30M`,
+// `PT0.5S`, with a sign before it all for one that goes back. Years and
+// months are not read: they are not of one length.
+let durationParse(s:Bytes):Duration? {
+  var i = 0
+  var sign = 1.0
+  if dateAt(s, 0, 45) || dateAt(s, 0, 43) {
+    if dateAt(s, 0, 45) { sign = -1.0 }
+    i = 1
+  }
+  if !dateAt(s, i, 80) && !dateAt(s, i, 112) { return nil }
+  i += 1
+  var total = 0.0
+  var inTime = false
+  // Which units have been read, each a bit: weeks, days, hours, minutes,
+  // seconds. They come in that order, each once at most.
+  var seen = 0
+  var parts = 0
+  while i < s.count {
+    if dateAt(s, i, 84) || dateAt(s, i, 116) {
+      if inTime { return nil }
+      inTime = true
+      i += 1
+      if i == s.count { return nil }
+    }
+    var n = 0
+    let from = i
+    while dateDigits(s, i, 1) >= 0 && i - from < 18 {
+      n = n * 10 + I64(s[i]) - 48
+      i += 1
+    }
+    if i == from { return nil }
+    var part = 0
+    var scale = 1
+    var pointed = false
+    if dateAt(s, i, 46) || dateAt(s, i, 44) {
+      pointed = true
+      i += 1
+      let start = i
+      while dateDigits(s, i, 1) >= 0 {
+        if i - start < 9 {
+          part = part * 10 + I64(s[i]) - 48
+          scale *= 10
+        }
+        i += 1
+      }
+      if i == start { return nil }
+    }
+    if i == s.count { return nil }
+    let unit = lower(I64(s[i]))
+    i += 1
+    var bit = 0
+    var size = 0.0
+    if !inTime && unit == 119 {
+      bit = 1
+      size = 604800.0
+    } else if !inTime && unit == 100 {
+      bit = 2
+      size = 86400.0
+    } else if inTime && unit == 104 {
+      bit = 4
+      size = 3600.0
+    } else if inTime && unit == 109 {
+      bit = 8
+      size = 60.0
+    } else if inTime && unit == 115 {
+      bit = 16
+      size = 1.0
+    } else {
+      return nil
+    }
+    // Only the seconds have a part past the point.
+    if bit <= seen || pointed && bit != 16 { return nil }
+    seen = seen | bit
+    parts += 1
+    total += F64(n) * size
+    if pointed { total += F64(part) / F64(scale) }
+  }
+  if parts == 0 { return nil }
+  .some(Duration(sign * total))
+}
+
+extend Duration {
+  // `Duration(days: 1, hours: 12)`, `Duration(hours: 1, minutes: 30)`,
+  // `Duration(minutes: 1, seconds: 30.5)`: so much time, from the largest
+  // unit named down. The seconds alone are the field: `Duration(0.5)`.
+  let ::fromDays(
+    days:I64,
+    hours:I64 = 0,
+    minutes:I64 = 0,
+    seconds:F64 = 0.0,
+  ):Duration {
+    Duration(F64(days) * 86400.0 + F64(hours) * 3600.0 +
+      F64(minutes) * 60.0 + seconds)
+  }
+  let ::fromHours(hours:I64, minutes:I64 = 0, seconds:F64 = 0.0):Duration {
+    Duration(F64(hours) * 3600.0 + F64(minutes) * 60.0 + seconds)
+  }
+  let ::fromMinutes(minutes:I64, seconds:F64 = 0.0):Duration {
+    Duration(F64(minutes) * 60.0 + seconds)
+  }
+
+  // `Duration(string: text)` and `Duration::parse(text)`: the duration
+  // that the text is in ISO 8601, or nil.
+  let ::fromString<S:Matchable>(string:S):Duration? {
+    durationParse(string._text)
+  }
+  let ::parse<S:Matchable>(text:S):Duration? { durationParse(text._text) }
+
+  // All of it in a larger unit, as Perl's Time::Seconds has them.
+  let .minutes:F64 { .seconds / 60.0 }
+  let .hours:F64 { .seconds / 3600.0 }
+  let .days:F64 { .seconds / 86400.0 }
+
+  // The same length, forwards.
+  let .abs():Duration { Duration(.seconds.abs()) }
+
+  let ::(infix +)(lhs:Self, rhs:Self):Self {
+    Duration(lhs.seconds + rhs.seconds)
+  }
+  let ::(infix -)(lhs:Self, rhs:Self):Self {
+    Duration(lhs.seconds - rhs.seconds)
+  }
+  let ::(prefix -)(x:Self):Self { Duration(-x.seconds) }
+  // So many times as long, and one part of so many.
+  let ::(infix *)(lhs:Self, rhs:F64):Self { Duration(lhs.seconds * rhs) }
+  let ::(infix /)(lhs:Self, rhs:F64):Self { Duration(lhs.seconds / rhs) }
+
+  // As ISO 8601 writes it: `PT1H30M`, `P21D`, `P1DT0.5S`, `PT0S` for
+  // none, and `-PT5M` for one that goes back. A day is 24 hours, and
+  // nothing larger is written. What is past the second is in the fewest
+  // digits that read back, nine at most. One whose seconds are no number
+  // that an Int64 holds is written as they are.
+  let ._iso():Bytes {
+    let all = .seconds.abs()
+    if !(all < 9223372036854775808.0) { return .seconds.text()._bytes }
+    let whole = all.floor()
+    let n = I64(whole)
+    var out:[Byte] = []
+    if .seconds < 0.0 { out.push(Byte(45)) }
+    out.push(Byte(80))
+    if n >= 86400 {
+      datePad(var out, n / 86400, 1)
+      out.push(Byte(68))
+    }
+    let rest = n % 86400
+    if rest == 0 && all == whole && n >= 86400 { return bytes(out) }
+    out.push(Byte(84))
+    if rest >= 3600 {
+      datePad(var out, rest / 3600, 1)
+      out.push(Byte(72))
+    }
+    if rest % 3600 >= 60 {
+      datePad(var out, rest % 3600 / 60, 1)
+      out.push(Byte(77))
+    }
+    if rest % 60 != 0 || all != whole || n == 0 {
+      // The seconds past the minute, and what is past them, which reads
+      // back with all the whole seconds before it.
+      datePad(var out, rest % 60, 1)
+      dateFraction(var out, whole, all)
+      out.push(Byte(83))
+    }
+    bytes(out)
+  }
+}
+
+extend Duration:Printable {
+  let .text():String { textOf(._iso()) }
+}
+
+extend Duration:Equatable {
+  let .equals(b:Duration):Bool { .seconds == b.seconds }
+}
+
+extend Duration:Comparable {
+  let .less(b:Duration):Bool { .seconds < b.seconds }
+}
+
+extend Duration:Hashable {
+  let .hashValue:I64 {
+    if .seconds == 0.0 { 0 } else { .seconds.bits() &* 0x100000001b3 }
   }
 }
 

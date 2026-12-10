@@ -17,7 +17,7 @@ say(show(Date(year: 2026, month: 12, day: 11, hour: 9, minute: 30)))
 say(show(Date(year: 2026)))
 say(show(Date(year: 2000, month: 2, day: 29, hour: 23, minute: 59, second: 59)))
 say(show(Date(year: 1900, month: 2, day: 29)))
-say(show(Date(year: 2100, month: 3, day: 1) - 1.0))
+say(show(Date(year: 2100, month: 3, day: 1) - Duration(1.0)))
 say(show(Date(year: 1, month: 1, day: 1)))
 say(show(Date(year: 0, month: 12, day: 31)))
 say(show(Date(year: -1, month: 6, day: 15)))
@@ -47,7 +47,7 @@ for n in 0 ..< 150000 {
   let d = Date(year: 1800, month: 1, day: 1 + n)
   let back = Date(year: d.year, month: d.month, day: d.day)
   if back != d || d.weekday != (last.weekday + 1) % 7 { bad += 1 }
-  if d.since(last) != 86400.0 || d.hour != 0 || d.second != 0 { bad += 1 }
+  if d.since(last) != Duration(days: 1) || d.hour != 0 { bad += 1 }
   if Date::parse(d.text()) ?? last != d { bad += 1 }
   if d.month == 2 && d.day == 29 { leaps += 1 }
   last = d
@@ -103,8 +103,9 @@ say(Date(string: 'never'))
 
 // Later and earlier, and which is which.
 let a = Date(year: 2026, month: 12, day: 11)
-let b = a + 86400.0 * 21.0
-say((b, b - 3600.0, b.since(a), a.since(b)))
+let b = a + Duration(days: 21)
+say((b, b - Duration(hours: 1), b.since(a), a.since(b)))
+say((b.since(a).seconds, b.since(a).days, a + b.since(a) == b))
 say((a < b, a > b, a <= a, a == a, a != b, a == Date(a.epoch)))
 say([b, a, Date(0.0)].sorted(by: { $0 < $1 }))
 var names:[Date:Bytes] = [:]

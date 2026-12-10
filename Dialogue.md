@@ -634,3 +634,16 @@ day, only the one timers go by, so `Date::now()` brought one. A SION's
 `.date` now holds a `Date`, and CBOR's tag 0, a date as text, which was
 kept as an `.ext` the day before for want of anything to read it, is a
 date now.
+
+"Now let's add a Duration type" came while Date's tests were still
+running, so the two questions were asked and answered before anything
+could be written. It holds seconds in a Float64, as a Date does, and it
+takes the place of the plain seconds a Date was added to an hour
+before: `date + duration`, `date - duration`, and `a.since(b)` is a
+Duration. There the language's own rule decided the shape: a type has
+one function for an operator, so `-` after a Date takes a Duration or a
+Date, not both, and the difference of two dates stays `since`. Its text
+is ISO 8601's, `PT1H30M`; a day is 24 hours, and the years and the
+months, which are of no one length, are neither written nor read. Its
+`.hours` and `.days` are all of it in that unit, as Perl's Time::Seconds
+has them.

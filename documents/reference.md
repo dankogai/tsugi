@@ -2108,10 +2108,22 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
 - `.year`, `.month`, `.day`, `.hour`, `.minute`, `.second`,
   `.nanosecond` and `.weekday`, 0 for Sunday, are each an `Int64`, by
   the Gregorian calendar in UTC, with no leap seconds.
-- `date + seconds` and `date - seconds` are dates, `a.since(b)` is the
-  seconds between, and `date.text()` and `date.toISOString()` are
+- `date + duration` and `date - duration` are dates, `a.since(b)` is the
+  `Duration` between, and `date.text()` and `date.toISOString()` are
   `2026-12-11T09:30:00Z`, with what is past the second after a point.
-- It is on a page of its own: [Date.md](Date.md).
+- `struct Duration { .seconds:F64 }` is a length of time, below zero for
+  one that goes back, and is `Equatable`, `Comparable`, `Hashable` and
+  `Printable`. `Duration(seconds: x)`; `Duration(days: d, hours: h,
+  minutes: m, seconds: s)`, `Duration(hours: h, ...)` and
+  `Duration(minutes: m, ...)`, which are `Duration::fromDays`,
+  `::fromHours` and `::fromMinutes`, with whole days, hours and minutes;
+  and `Duration::parse(text)` and `Duration(string: text)`, a
+  `Duration?` from ISO 8601.
+- `.minutes`, `.hours` and `.days` are all of it in that unit, a
+  `Float64`. `a + b`, `a - b`, `-a`, `d * x` and `d / x`, with `x` a
+  `Float64`, and `d.abs()` are durations. `d.text()` is `PT1H30M`.
+- Each is on a page of its own: [Date.md](Date.md),
+  [Duration.md](Duration.md).
 
 ### Evaluation
 

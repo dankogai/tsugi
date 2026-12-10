@@ -1,0 +1,221 @@
+# Duration
+
+A `Duration` is a length of time: seconds, as a `Float64`, below zero
+for one that goes back. It is what lies between two
+[`Date`](Date.md)s, and what is added to one.
+
+```tsugi
+let main() {
+  let talk = Duration(hours: 1, minutes: 30)
+  say(talk)
+  say((talk.seconds, talk.minutes, talk.hours))
+  let start = Date(year: 2026, month: 12, day: 11, hour: 9)
+  say(start + talk)
+  say(Date(year: 2027).since(start))
+  say(talk * 2.0 - Duration(minutes: 45))
+  say(Duration::parse("PT45M"))
+}
+```
+
+```text
+PT1H30M
+(5400, 90, 1.5)
+2026-12-11T10:30:00Z
+P20DT15H
+PT2H15M
+some(PT45M)
+```
+
+It is part of the [standard library](Toplevel.md), a struct of one
+field:
+
+```tsugi
+struct Duration { .seconds:Float64 }
+```
+
+- A day is 24 hours, 86400 seconds, as it is to a `Date`. Nothing is
+  larger: a month and a year are of no one length.
+- It is `Equatable`, `Comparable`, `Hashable` and `Printable`.
+
+## Making one
+
+| Written                               | Is                                  |
+| ------------------------------------- | ----------------------------------- |
+| `Duration(90.0)`, `Duration(seconds: 90.0)` | so many seconds               |
+| `Duration(minutes: 1, seconds: 30.0)` | minutes, and seconds if given       |
+| `Duration(hours: 1, minutes: 30)`     | hours, and minutes and seconds if given |
+| `Duration(days: 2, hours: 12)`        | days, and the rest if given         |
+| `Duration(string: text)`, `Duration::parse(text)` | the one that the text is, a `Duration?` |
+| `a.since(b)`                          | the time from the `Date` `b` to `a` |
+
+`Duration(days:)`, `Duration(hours:)` and `Duration(minutes:)` are
+`Duration::fromDays`, `::fromHours` and `::fromMinutes`. The days, the
+hours and the minutes are each an `Int64`, and the seconds a `Float64`.
+
+```tsugi
+let main() {
+  say(Duration(seconds: 0.25))
+  say(Duration(minutes: 90))
+  say(Duration(days: 1, hours: 2, minutes: 3, seconds: 4.5))
+  say(Duration(hours: -1, minutes: 30))
+  say(Duration(days: 7).seconds)
+  // An hour and a half, by the seconds.
+  say(Duration(seconds: 1.5 * 3600.0))
+}
+```
+
+```text
+PT0.25S
+PT1H30M
+P1DT2H3M4.5S
+-PT30M
+604800
+PT1H30M
+```
+
+- The parts are added up, whatever their signs and sizes: 90 minutes is
+  an hour and a half, and an hour back with 30 minutes on is half an
+  hour back.
+- Part of an hour or of a day is given in seconds, or by `*` and `/`.
+
+## How long
+
+| Written       | Is                                            |
+| ------------- | --------------------------------------------- |
+| `d.seconds`   | all of it in seconds, the field itself        |
+| `d.minutes`   | all of it in minutes                          |
+| `d.hours`     | all of it in hours                            |
+| `d.days`      | all of it in days                             |
+
+Each is a `Float64`, and all of the duration, not what is left over of
+a larger unit: `Duration(minutes: 90).minutes` is 90, and its `.hours`
+is 1.5. The names are Perl's, of `Time::Seconds`.
+
+```tsugi
+let main() {
+  let flight = Duration(hours: 13, minutes: 45)
+  say((flight.seconds, flight.minutes, flight.hours, flight.days))
+  // The hours and the minutes left over.
+  let hours = I64(flight.hours.floor())
+  say((hours, I64(flight.minutes) - hours * 60))
+}
+```
+
+```text
+(49500, 825, 13.75, 0.57291666666666663)
+(13, 45)
+```
+
+## Sums
+
+| Written            | Is                                                |
+| ------------------ | ------------------------------------------------- |
+| `a + b`, `a - b`   | the two together, and `a` without `b`             |
+| `-d`               | as long, the other way                            |
+| `d * x`, `d / x`   | `x` times as long, and one of `x` parts; `x` a `Float64` |
+| `d.abs()`          | as long, forwards                                 |
+| `a < b`, `a == b`  | whether `a` is the shorter; as long               |
+| `date + d`, `date - d` | the [`Date`](Date.md) so much later, and earlier |
+
+```tsugi
+let main() {
+  let lap = Duration(minutes: 1, seconds: 23.5)
+  let race = lap * 58.0
+  say((race, race.hours))
+  say((race - lap, -lap, (lap - race).abs()))
+  say((lap < race, race.seconds / lap.seconds))
+  var laps = [Duration(83.5), Duration(81.25), Duration(84.0)]
+  laps.sort(by: { $0 < $1 })
+  say(laps)
+  var total = Duration(0.0)
+  for one in laps { total = total + one }
+  say((total, total / 3.0))
+}
+```
+
+```text
+(PT1H20M43S, 1.3452777777777778)
+(PT1H19M19.5S, -PT1M23.5S, PT1H19M19.5S)
+(true, 58)
+[PT1M21.25S, PT1M23.5S, PT1M24S]
+(PT4M8.75S, PT1M22.916666667S)
+```
+
+- How many times one goes into another is of their seconds:
+  `a.seconds / b.seconds`. `/` takes a `Float64`, and a type has one
+  function for an operator.
+- One that goes back is the shorter of any that goes forward: `<` is of
+  the seconds, signs and all.
+
+## Text
+
+`d.text()`, which is what `say` writes, is the duration as
+[ISO 8601](https://www.rfc-editor.org/rfc/rfc3339#appendix-A) has it:
+`P`, the days and `D` if there are any, and after `T` the hours with
+`H`, the minutes with `M` and the seconds with `S`.
+
+```tsugi
+let main() {
+  for seconds in [0.0, 0.5, 90.0, 3600.0, 86400.0, 93784.25, -300.0] {
+    say(Duration(seconds))
+  }
+  say(Duration(F64::infinity))
+  for text in [
+    "PT1H30M", "P2W", "P1DT12H", "PT90M", "pt0,5s", "-PT5M", "P1M", "1h30m",
+  ] {
+    say((text, Duration::parse(text)))
+  }
+}
+```
+
+```text
+PT0S
+PT0.5S
+PT1M30S
+PT1H
+P1D
+P1DT2H3M4.25S
+-PT5M
+inf
+(PT1H30M, some(PT1H30M))
+(P2W, some(P14D))
+(P1DT12H, some(P1DT12H))
+(PT90M, some(PT1H30M))
+(pt0,5s, some(PT0.5S))
+(-PT5M, some(-PT5M))
+(P1M, nil)
+(1h30m, nil)
+```
+
+Written:
+
+- Only the parts that are not zero are written, and `PT0S` for none at
+  all. A duration that goes back has `-` before the `P`.
+- What is past the second comes after a point, in the fewest digits
+  that read back as the same duration, and in nine at most.
+- One whose seconds are `nan`, infinite or past what an `Int64` holds
+  is written as its seconds are.
+
+Read, by `Duration::parse(text)` and `Duration(string: text)`, which
+take a `String` or `Bytes` and give a `Duration?`:
+
+- weeks, `W`, and days, `D`, before the `T`; hours, minutes and seconds
+  after it, in that order, each once at most and at least one of them
+  all. The letters may be small.
+- Any number of each: `PT90M` is an hour and a half, and is written
+  back `PT1H30M`.
+- A point, or a comma, in the seconds only, of which nine digits are
+  kept.
+- `-` or `+` before the `P`, for all of it.
+- Years and months are not read, `P1Y`, `P1M`: they are of no one
+  length. Nor is a time written as a date is, `P0000-00-01T12:00:00`.
+
+## What it does not have
+
+- No parts of its own but in its text: the hours and minutes left over
+  are worked out from `.hours` and `.minutes`, as above.
+- No months and no years. The same day a month later is by the
+  calendar: [`Date(year:month:day:)`](Date.md#making-one) carries.
+- No place in `sleep` yet, which takes seconds: `sleep(d.seconds)`.
+- No kind of its own in a [`SION`](SION.md): its seconds are a float
+  there, or its text a string.

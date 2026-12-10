@@ -44,8 +44,10 @@ true
 some(syntax(1: more bytes after the value))
 (2026-12-11T00:30:00Z, true, nil)
 1796949000
+(PT1H30M, true, 2026-12-11T02:00:00Z, nil)
 ok(5)
 ok(true)
+ok(1970-01-02T12:00:00Z)
 ok(array([int(1), string(a)]))
 ok(())
 ok(())

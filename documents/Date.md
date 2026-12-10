@@ -10,9 +10,9 @@ let main() {
   say(day)
   say(day.epoch)
   say((day.year, day.month, day.day, day.weekday))
-  let later = day + 86400.0 * 21.0
+  let later = day + Duration(days: 21)
   say(later)
-  say(later.since(day) / 3600.0)
+  say(later.since(day).hours)
   say(Date::parse("2026-12-11T09:30:00+09:00"))
   say(Date::now() > Date(year: 2026))
 }
@@ -96,8 +96,8 @@ let main() {
   below zero is in the day before. So the hundredth day after a day is
   `day: d + 100`, and the same day a month later is `month: m + 1`.
 - `Date::now()` reads the clock that tells the time of day, which the
-  machine may set back: to time a piece of work, the difference of two
-  of them is only as good as that. It is the one thing here that is not
+  machine may set back: to time a piece of work, the `since` of two of
+  them is only as good as that. It is the one thing here that is not
   the same from one run to the next.
 - A year beyond 300 billion either way is a date that is no number,
   `Date(F64::nan)`.
@@ -226,9 +226,9 @@ Read, by `Date::parse(text)` and `Date(string: text)`, which take a
 
 | Written              | Is                                               |
 | -------------------- | ------------------------------------------------ |
-| `date + seconds`     | the date so many seconds later, `seconds` a `Float64` |
-| `date - seconds`     | the date so many seconds earlier                 |
-| `a.since(b)`         | the seconds from `b` to `a`, below zero if `a` is the earlier |
+| `date + duration`    | the date so much later, by a [`Duration`](Duration.md) |
+| `date - duration`    | the date so much earlier                         |
+| `a.since(b)`         | the `Duration` from `b` to `a`, below zero if `a` is the earlier |
 | `a < b`, `a == b`    | whether `a` is the earlier; the same moment      |
 | `date.hashValue`     | what makes it the key of a map                   |
 
@@ -237,8 +237,9 @@ A `Date` is `Equatable`, `Comparable`, `Hashable` and `Printable`.
 ```tsugi
 let main() {
   let launch = Date(year: 2026, month: 12, day: 11, hour: 9)
-  let landing = launch + 3600.0 * 30.0
+  let landing = launch + Duration(hours: 30)
   say((landing, landing.since(launch), launch.since(landing)))
+  say(landing.since(launch).seconds)
   say((launch < landing, launch == Date(launch.epoch)))
   var days = [landing, Date(0.0), launch]
   days.sort(by: { $0 < $1 })
@@ -246,19 +247,21 @@ let main() {
   var log:[Date:String] = [:]
   log[launch] = "up"
   log[landing] = "down"
-  say(log[launch + 108000.0])
+  say(log[launch + Duration(seconds: 108000.0)])
 }
 ```
 
 ```text
-(2026-12-12T15:00:00Z, 108000, -108000)
+(2026-12-12T15:00:00Z, P1DT6H, -P1DT6H)
+108000
 (true, true)
 [1970-01-01T00:00:00Z, 2026-12-11T09:00:00Z, 2026-12-12T15:00:00Z]
 some(down)
 ```
 
-- `a - b` of two dates is not written: `-` takes seconds, and
-  `a.since(b)` is the seconds between.
+- `a - b` of two dates is not written: `-` takes a `Duration`, and
+  `a.since(b)` is the one between.
+- Seconds as a plain `Float64` are not added: `date + Duration(90.0)`.
 - A month or a year later is by the calendar, not by seconds:
   `Date(year: d.year, month: d.month + 1, day: d.day, hour: d.hour)`.
 
@@ -290,7 +293,6 @@ some(1815-12-10T00:00:00Z)
 
 - No time zone but UTC, and so no local time: WASI has no zone to ask
   for. A zone is read in text, and none is written.
-- No type for a length of time: seconds are a `Float64`.
 - No text but ISO 8601: no names of months or days, and no pattern to
   write or read by.
 - No week of the year and no day of the year.

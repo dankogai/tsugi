@@ -1,0 +1,60 @@
+// Duration: a length of time in seconds, and what lies between Dates.
+let d = Duration(hours: 1, minutes: 30)
+say((d, d.seconds, d.minutes, d.hours, d.days))
+say((Duration(0.5), Duration(seconds: 90.0), Duration(minutes: 90)))
+say((Duration(minutes: 1, seconds: 30.5), Duration(hours: 36)))
+say((Duration(days: 1, hours: 2, minutes: 3, seconds: 4.5), Duration(days: 7)))
+say((Duration(hours: -1, minutes: 30), Duration(days: 1, hours: -24)))
+
+// As text, and read back.
+for x in [
+  0.0, 0.5, 59.0, 60.0, 61.5, 3600.0, 3661.0, 86400.0, 90000.0, 1814400.0,
+  86400.5, -300.0, -0.25, 1e-9, 1e-10, 0.1, 1700000000.123, 1e18, 1e19,
+  -1e19,
+] {
+  let t = Duration(x)
+  say((t, Duration::parse(t.text()), Duration::parse(t.text()) == .some(t)))
+}
+say((Duration(F64::nan), Duration(F64::infinity), Duration(-F64::infinity)))
+say((d.toString(), d.text() == String('PT1H30M')))
+for text in [
+  'PT1H30M', 'P21D', 'P2W', 'P1W2DT3H4M5.5S', 'pt1h30m', '-PT5M', '+PT5M',
+  'PT0S', 'PT0,5S', 'PT36H', 'PT90M', 'PT3600S', 'P0D', '-P1DT12H',
+  'PT0.123456789012S',
+] {
+  if let t = Duration::parse(text) {
+    say((text, t, t.seconds))
+  } else {
+    say((text, 'none'))
+  }
+}
+for text in [
+  '', 'P', 'PT', 'P1DT', 'P1Y', 'P1M', 'P1Y2M3D', 'PT1S1M', 'PT1H1H', 'PT1.5H',
+  'P1.5D', 'P1D2W', 'T1H', 'PT1', 'PT.5S', 'PT5.S', 'P1DT1D', 'P1H', 'PT1D',
+  'PT1H ', ' PT1H', '1H', 'PTS', '--PT1S', 'P-1D', 'ninety minutes',
+] {
+  if let t = Duration::parse(text) { say((text, t)) }
+}
+say(Duration(string: 'PT45M'))
+say(Duration(string: String('P1D')))
+say(Duration(string: 'soon'))
+
+// Sums, and which is the longer.
+let e = Duration(minutes: 45)
+say((d + e, d - e, e - d, -d, d * 2.0, d / 3.0, e * -1.5))
+say(((e - d).abs(), d.abs(), d.seconds / e.seconds))
+say((e < d, d < e, d <= d, d == Duration(5400.0), d != e, -d < e))
+say([d, e, -d, Duration(0.0)].sorted(by: { $0 < $1 }))
+var names:[Duration:Bytes] = [:]
+names[d] = 'long'
+names[e] = 'short'
+names[Duration(minutes: 90)] = 'again'
+say((names.count, names[d] ?? '', names[e] ?? '', names.has(-d)))
+
+// With a Date.
+let day = Date(year: 2026, month: 12, day: 11, hour: 9, minute: 30)
+say((day + d, day - d, day + d * 16.0, day - Duration(days: 365)))
+let later = Date(year: 2027, month: 1, day: 1)
+say((later.since(day), day.since(later), later.since(day).days))
+say((day + later.since(day) == later, later.since(later)))
+say((Date(0.0) + Duration(0.25), Date(0.25).since(Date(0.0))))

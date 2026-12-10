@@ -248,8 +248,12 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `answer.json()` reads what `fetch` brought
 - [`Date`](Date.md), a moment as seconds since 1970 in a `Float64`:
   `Date::now()`, `Date(year: 2026, month: 12, day: 11)`, `date.year`
-  and the rest of the calendar in UTC, `date + 3600.0`, `a.since(b)`,
-  and ISO 8601 written by `date.text()` and read by `Date::parse(text)`
+  and the rest of the calendar in UTC, and ISO 8601 written by
+  `date.text()` and read by `Date::parse(text)`
+- [`Duration`](Duration.md), a length of time as seconds in a
+  `Float64`, and what lies between two dates: `Duration(hours: 1,
+  minutes: 30)`, `date + duration`, `a.since(b)`, `d.hours`, and
+  `PT1H30M` written and read
 - `eval("6 * 7")`, which checks and runs tsugi source in a `World`, an
   interpreter apart from the program, and gives `.ok(.int(42))`, or
   `.err` with a compile error or a trap's message: see

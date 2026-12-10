@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/tsugi-logo-horizontal.svg" alt="tsugi" width="420"></p>
+
 # tsugi
 
 The tsugi programming language: statically typed, garbage-collected, with

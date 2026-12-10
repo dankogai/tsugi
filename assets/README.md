@@ -14,6 +14,7 @@ the bars. Together they read 次, and the seam between them is the
 - `tsugi-icon.svg` — mark only
 - `tsugi-icon-mono.svg` — mark only, monochrome (seam gap kept)
 - `tsugi-icon-white.svg` — mark only, white
+- `tsugi-social-preview.svg` — 1280×640 social preview (export PNG to upload under Settings → Social preview)
 
 The wordmark is outlined to paths, so the files do not depend on any
 font being installed.

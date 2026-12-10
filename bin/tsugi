@@ -18,13 +18,90 @@
 # The program is let into the directories the compiler is. The second is
 # bin/tsugi-js: a JavaScript engine builds the program in memory, for its
 # own BigInt, and runs it there, with nothing written.
+#
+# A program may use modules by their URLs. The compiler reads those from
+# `.tsugi/` beside the main file and reaches no network itself, so `build`,
+# `wat`, `check` and `run` fetch the ones that are missing there with curl,
+# saying which on standard error, and compile again. To fetch them and do
+# nothing else:
+#
+#   bin/tsugi fetch FILE.tsugi
 here=$(dirname "$0")
 compiler=${TSUGI_WASM:-$here/../bootstrap/tsugi.wasm}
+compile() {
+  wasmtime run --dir . --dir .. --dir / "$compiler" "$@"
+}
+
+# Fetches what the program of the file $1 uses by URL and has not got, and
+# then what those use, until nothing is missing.
+fetch() {
+  while :; do
+    needed=$(compile needs "$1") || return $?
+    [ -n "$needed" ] || return 0
+    printf '%s\n' "$needed" | while read -r url to; do
+      echo "fetch $url" >&2
+      mkdir -p "$(dirname "$to")" &&
+        curl -fsSL --proto '=https,http' --proto-redir '=https,http' \
+          -o "$to.part" "$url" &&
+        mv "$to.part" "$to" && continue
+      rm -f "$to.part"
+      echo "tsugi: cannot fetch $url" >&2
+      exit 1
+    done || return 1
+  done
+}
+
+# Runs the compiler with what follows the file $1 and the file $2 to keep
+# its errors in. If it fails and the program lacks modules that it uses by
+# URL, they are fetched and the compiler is run again.
+fetching() {
+  file=$1
+  errors=$2
+  shift 2
+  status=0
+  compile "$@" 2>"$errors" || status=$?
+  if [ "$status" -eq 0 ] || [ -z "$(compile needs "$file" 2>/dev/null)" ]; then
+    cat "$errors" >&2
+    return "$status"
+  fi
+  fetch "$file" || return 1
+  compile "$@"
+}
+
+# The file that the command line names: what follows the command, and
+# `--js` if that is there.
+named() {
+  if [ "${2:-}" = --js ]; then echo "${3:-}"; else echo "${2:-}"; fi
+}
+
+case "${1:-}" in
+fetch)
+  if [ $# -ne 2 ]; then
+    echo "usage: tsugi fetch FILE.tsugi" >&2
+    exit 2
+  fi
+  fetch "$2"
+  exit $?
+  ;;
+build | wat | check)
+  file=$(named "$@")
+  if [ -n "$file" ]; then
+    errors=$(mktemp) || exit 1
+    trap 'rm -f "$errors"' EXIT
+    fetching "$file" "$errors" "$@"
+    exit $?
+  fi
+  ;;
+esac
 if [ "${1:-}" != run ]; then
   exec wasmtime run --dir . --dir .. --dir / "$compiler" "$@"
 fi
 shift
 if [ "${1:-}" = --js ]; then
+  # What it uses by URL is fetched first: the engine builds from files.
+  if [ -n "${2:-}" ] && [ -n "$(compile needs "$2" 2>/dev/null)" ]; then
+    fetch "$2" || exit 1
+  fi
   exec "$here/tsugi-js" "$@"
 fi
 if [ $# -eq 0 ]; then
@@ -37,6 +114,5 @@ work=$(mktemp -d) || exit 1
 trap 'rm -rf "$work"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-wasmtime run --dir . --dir .. --dir / "$compiler" \
-  build "$file" "$work/program.wasm" || exit $?
+fetching "$file" "$work/errors" build "$file" "$work/program.wasm" || exit $?
 wasmtime run --dir . --dir .. --dir / "$work/program.wasm" "$@"

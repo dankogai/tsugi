@@ -6,6 +6,7 @@ use corelib
 use lexer
 use library
 use parser
+use sha256
 
 // The eval library: the compiler's own lexer, parser and checker, and an
 // interpreter, whose sources the compiler carries in `library`. Its modules
@@ -89,6 +90,29 @@ struct Loader {
   .library:Bool = false,
   // The tokens of each file read, by its path.
   .lexed:[Bytes:[lexer.Tok]] = [:],
+  // `tsugi.lock`, beside the main file: the SHA-256 of each module used
+  // by its URL, as it was when it was first compiled. A line is the hash,
+  // two spaces and the URL. `added`: it has more to say than the file.
+  .lock:[Bytes:Bytes] = [:],
+  .lockRead:Bool = false,
+  .added:Bool = false,
+}
+
+let lockName = 'tsugi.lock'
+
+// Whether `line` of `tsugi.lock` is written as one is.
+let lockLine(line:Bytes):Bool {
+  if line.count < 67 { return false }
+  for i in 0 ..< line.count {
+    let c = I64(line[i].u8)
+    if i < 64 {
+      let digit = c >= 48 && c <= 57
+      if !digit && (c < 97 || c > 102) { return false }
+    } else if (c == 32) != (i < 66) {
+      return false
+    }
+  }
+  true
 }
 
 extend Loader {
@@ -148,11 +172,14 @@ extend Loader {
       let target = ast.moduleFile(.dir, imp.id)
       let text = match readFile(target) {
         .ok(found) => found,
-        .err(_) => ast.failAs(
-          imp.pos,
-          'cannot find module `' ++ imp.name ++ '` at ' ++ target,
-        ),
+        .err(_) => ast.failAs(imp.pos, if ast.isURL(imp.id) {
+          '`' ++ imp.id ++ '.tsugi` has not been fetched to ' ++ target ++
+            ': `tsugi fetch` does that'
+        } else {
+          'cannot find module `' ++ imp.name ++ '` at ' ++ target
+        }),
       }
+      if ast.isURL(imp.id) { .pin(imp, text) }
       .add(target, imp.id, text)
     }
     // What a file uses by bare names is for the checker to look at.
@@ -162,6 +189,62 @@ extend Loader {
     // Top-level variables are made in this order: a module's after those
     // of the modules it imports.
     for g in parsed.globals { .program.globals.push(g) }
+  }
+
+  // What `tsugi.lock` says, read once.
+  var .readLock() {
+    if .lockRead { return }
+    .lockRead = true
+    let file = .dir ++ lockName
+    let text = match readFile(file) {
+      .ok(found) => found,
+      .err(_) => '',
+    }
+    let lines = text.splitted('\n')
+    for n in 0 ..< lines.count {
+      if lines[n] == '' { continue }
+      if !lockLine(lines[n]) {
+        ast.fail(
+          ast.Pos { line: n + 1, col: 1, file: file },
+          'expected a SHA-256, two spaces and the URL it is of',
+        )
+      }
+      .lock[lines[n].slice(66, lines[n].count)] = lines[n].slice(0, 64)
+    }
+  }
+
+  // The module `imp`, used by its URL, is what the lock says it is, or is
+  // new to it.
+  var .pin(imp:ast.Import, text:Bytes) {
+    .readLock()
+    let url = imp.id ++ '.tsugi'
+    let hash = sha256.hex(text)
+    if let known = .lock[url] {
+      if known != hash {
+        ast.fail(
+          imp.pos,
+          '`' ++ url ++ '` is not what `tsugi.lock` says it is: to take ' ++
+            'it as it is now, remove its line there',
+        )
+      }
+    } else {
+      .lock[url] = hash
+      .added = true
+    }
+  }
+
+  // Writes `tsugi.lock`, if it has more to say than it had.
+  let .writeLock() {
+    if !.added { return }
+    var urls = .lock.allKeys
+    urls.sort(by: { a, b in a < b })
+    var text = ''
+    for url in urls { text ++= ast.sure(.lock[url]) ++ '  ' ++ url ++ '\n' }
+    let file = .dir ++ lockName
+    if let .err(why) = writeFile(file, text) {
+      warn(ast.shown(file ++ ': cannot write: ' ++ why.text().bytes))
+      exit(1)
+    }
   }
 
   var .tokens(file:Bytes, src:Bytes):[lexer.Tok] {
@@ -191,7 +274,7 @@ extend Loader {
         .program.globals.push(ast.globalDecl(
           name: name ++ '.' ++ short,
           short: short,
-          mod: ast.Module { name: name, library: true },
+          mod: ast.module(name, true),
           pos: imp.pos,
           ann: nil,
           init: ast.expr(pos: imp.pos, node: .strExpr(value: text)),
@@ -252,5 +335,52 @@ export let load(path:Bytes, js:Bool = false):ast.Program {
     }
   }
   for g in awaits.gatherTop(mine, main) { loader.program.globals.push(g) }
+  loader.writeLock()
   loader.program
+}
+
+// What the program of the file at `path` uses by its URL, of all that is
+// there to read, and has not been fetched: a line for each, the URL, a
+// space and the file to fetch it to.
+export let needs(path:Bytes):[Bytes] {
+  ast.mainFile = path
+  var slash = path.count
+  while slash > 0 && path[slash - 1].u8 != 47 { slash -= 1 }
+  let dir = path.slice(0, slash)
+  var files = [path]
+  var mods = ['']
+  var seen:[Bytes] = []
+  var out:[Bytes] = []
+  var n = 0
+  while n < files.count {
+    let src = match readFile(files[n]) {
+      .ok(found) => found,
+      .err(_) => ast.failAs(
+        ast.Pos { line: 1, col: 1, file: files[n] },
+        'cannot read this file',
+      ),
+    }
+    let toks = lexer.lex(src, files[n])
+    var j = 0
+    while j + 1 < toks.count {
+      if let id = usedAt(toks, j, mods[n]) {
+        if !ast.has(seen, id) {
+          seen.push(id)
+          let target = ast.moduleFile(dir, id)
+          match readFile(target) {
+            .ok(_) => {
+              files.push(target)
+              mods.push(id)
+            }
+            .err(_) => {
+              if ast.isURL(id) { out.push(id ++ '.tsugi ' ++ target) }
+            }
+          }
+        }
+      }
+      j += 1
+    }
+    n += 1
+  }
+  out
 }

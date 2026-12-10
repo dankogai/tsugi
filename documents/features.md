@@ -212,7 +212,10 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `use { area, Point as P } from './geometry.tsugi'` makes some of them
   the file's to write bare, under their own names or others. A bare name
   otherwise always means the current file's
-  own. Only the main file's statements, or else its `main`, run.
+  own. A module may be at a URL,
+  `use geometry from 'https://example.com/lib/geometry.tsugi'`:
+  `bin/tsugi` fetches it once into `.tsugi/` beside the program, and
+  `tsugi.lock` there keeps its SHA-256, which the compiler holds it to. Only the main file's statements, or else its `main`, run.
   `import geometry` is the older spelling of `use geometry`, kept for now
 - `STD::`, the namespace of the standard library: `STD::say` is the
   standard `say` even in a file that declares its own, and

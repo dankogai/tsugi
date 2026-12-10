@@ -1,0 +1,4 @@
+// Written without `.` and `..`: it is the module's name.
+use { far } from 'https://tsugi.example/a/../far.tsugi'
+
+say(1)

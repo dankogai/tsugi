@@ -39,6 +39,14 @@ sh bootstrap/test.sh              # build the compiler with itself and test it
 whole path such as `/etc/hosts`. `bin/tsugi` gives the compiler all three,
 and `run` the program.
 
+A program may [use a module by its URL](documents/reference.md#modules-by-url).
+`bin/tsugi` fetches it with `curl` the first time, into `.tsugi/` beside
+the program, and `tsugi.lock` there pins what was fetched:
+
+```bash
+bin/tsugi fetch hello.tsugi       # fetch what it uses by URL, and no more
+```
+
 A program runs in a JavaScript engine too: [Deno](https://deno.com), Node,
 Bun or a browser, by the [host](host/README.md) for them. Built with `--js`
 it has the engine's [`BigInt`](documents/BigInt.md), several times faster

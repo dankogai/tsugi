@@ -25,7 +25,10 @@ const USAGE =
 async function main(given: string[]): Promise<number> {
   const js = given[1] === "--js";
   const args = js ? [given[0], ...given.slice(2)] : given;
-  const options = { js };
+  const options = {
+    js,
+    write: (path: string, text: string) => Deno.writeTextFileSync(path, text),
+  };
   const [command, file, out] = args;
   if (file === undefined || !["run", "wat", "build"].includes(command)) {
     console.error(USAGE);

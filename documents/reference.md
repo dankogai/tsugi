@@ -222,14 +222,17 @@ top-level variables above it.
 ```
 use name
 use name from './path/file.tsugi'
+use name from 'https://example.com/path/file.tsugi'
 use { name, Name, name as other, Name as Other } from './path/file.tsugi'
 ```
 
 Makes a module available under `name`: the one in `name.tsugi` beside this
-file, or with `from` the one in the file at that path from this file. With
-braces it makes some of what that module exports available under bare
-names, their own or with `as` others. See [Modules](#modules). `import` means the same as `use`: it is the older
-spelling, kept for now so that programs written with it still compile.
+file, or with `from` the one in the file at that path from this file, or
+at that URL. With braces it makes some of what that module exports
+available under bare names, their own or with `as` others. See
+[Modules](#modules) and [Modules by URL](#modules-by-url). `import` means
+the same as `use`: it is the older spelling, kept for now so that programs
+written with it still compile.
 
 ### `export`
 
@@ -2041,7 +2044,8 @@ Float arithmetic never traps; it yields `inf` or `nan` as IEEE 754 says.
   says so, which need not be the directory of the file being compiled.
 - `use name from './lib/shapes.tsugi'` is the file at that path, known as
   `name` in the file that says so. The path is from that file's directory,
-  as an `import` of JavaScript is: it begins with `./` or `../`, names
+  as an `import` of JavaScript is: it begins with `./` or `../`, or is
+  [a URL](#modules-by-url), names
   the file whole, with its `.tsugi`, and has letters, digits, `_`, `-`,
   `.` and `/` alone. So `use name` is `use name from './name.tsugi'`.
   `import` is the same as `use`, with `from` or without.
@@ -2098,6 +2102,58 @@ Float arithmetic never traps; it yields `inf` or `nan` as IEEE 754 says.
   `config.limit`, and its `var`s can be assigned to:
   `config.verbose = true`.
 - A local variable hides a module of the same name.
+- A `use` may be anywhere at the top of a file, after what needs it too.
+
+### Modules by URL
+
+```
+use geometry from 'https://example.com/lib/geometry.tsugi'
+use { area, Point as P } from 'https://example.com/lib/geometry.tsugi'
+```
+
+- The path after `from` may be a URL, of `https://` or `http://`. The
+  module is then the file there, used as any other is, by a name or in
+  part.
+- The URL is a host, with a port or without, and the path of a file on it
+  that ends in `.tsugi`. It has letters, digits, `_`, `-`, `.`, `/` and
+  `:` alone, so no `?query`, no `#part`, no `%20` and no `user@`, and no
+  `.` or `..` among its parts: it is written one way, since it is what
+  the module is known by. Two files that use one URL use one module.
+- A `use` inside such a module is from its URL, as a link in a page is:
+  `use util` there is `util.tsugi` beside it on the same host, and
+  `use { scale } from '../top.tsugi'` the file a directory up. Nothing is
+  above the top of a site. It may use another URL too.
+- The compiler reaches no network. It reads the module from `.tsugi/` in
+  the directory of the file being compiled, where
+  `https://example.com/lib/geometry.tsugi` is
+  `.tsugi/https/example.com/lib/geometry.tsugi`, and a host with a port,
+  `localhost:8080`, is the directory `localhost_8080`. A module that is
+  not there is an error that says where it should be.
+- `bin/tsugi` puts it there. `build`, `run`, `wat` and `check` fetch what
+  the program uses by URL and has not got, with `curl`, saying
+  `fetch URL` for each on standard error, and then what those use in
+  turn. `bin/tsugi fetch FILE.tsugi` does that and nothing else. What has
+  been fetched is not fetched again, so a program that has all it uses
+  builds with no network. To fetch a module anew, remove its file.
+- `tsugi.lock`, beside the file being compiled, says what each of those
+  modules was when the program was first compiled with it: a line for
+  each, its SHA-256 as 64 hexadecimal digits, two spaces, and its URL,
+  in the order of the URLs.
+  ```
+  62db745e142eecd0050dcba7500067f641ce08528e223b883519db6478eb0ade  https://example.com/top.tsugi
+  ```
+  The compiler writes the line of a module it has not seen, and after
+  that refuses one whose bytes are not what the line says, whether it
+  changed where it came from or in `.tsugi/`:
+  `` `https://example.com/top.tsugi` is not what `tsugi.lock` says it is ``.
+  To take a module as it is now, remove its line. The file is meant to
+  be kept with the program, so that everyone who builds it builds the
+  same thing; `.tsugi/` can be thrown away and fetched again.
+- The compiler's `needs FILE.tsugi` prints what `bin/tsugi` then fetches:
+  a line for each module that is used by URL, by the file or by what is
+  there of what it uses, and has not been fetched, the URL, a space and
+  the file it goes to.
+- A `World` does not use a module by its URL yet.
 - What a module declares is its own unless it is declared `export`, which
   makes it available to the files that use the module. That is the one
   access control: there is no `private`, and nothing between.

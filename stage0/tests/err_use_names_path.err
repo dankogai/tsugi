@@ -1,1 +1,1 @@
-err_use_names_path.tsugi:2:19: error: the path of a module begins with `./` or `../`
+err_use_names_path.tsugi:2:19: error: the path of a module begins with `./`, `../` or `https://`

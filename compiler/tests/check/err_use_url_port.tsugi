@@ -1,0 +1,4 @@
+// A port is a number.
+use far from 'https://tsugi.example:http/far.tsugi'
+
+say(1)

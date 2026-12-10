@@ -1,0 +1,1 @@
+err_use_url_scheme.tsugi:2:14: error: the path of a module begins with `./`, `../` or `https://`

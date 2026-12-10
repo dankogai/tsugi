@@ -239,6 +239,9 @@ let loadModule(var program:ast.Program, imp:ast.Import, var loaded:[Bytes]) {
   if imp.id == 'core' {
     ast.fail(imp.pos, '`core` is the compiler\'s own module')
   }
+  if ast.isURL(imp.id) {
+    ast.fail(imp.pos, 'a World does not use a module by its URL yet')
+  }
   if ast.has(loaded, imp.id) { return }
   loaded.push(imp.id)
   let file = ast.moduleFile('', imp.id)

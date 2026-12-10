@@ -1,0 +1,5 @@
+// A file's declarations are in any order, its `use`s among them.
+export let width(a:geometry.Point):I64 { a.x - origin.x }
+
+use geometry
+use { origin } from './geometry.tsugi'

@@ -1,0 +1,9 @@
+// A module that is used by its URL. What it uses in turn is from where it
+// is, as a link in a page is.
+use util
+use { twice } from './sub/more.tsugi'
+
+export struct Point { .x:I64, .y:I64 }
+export let area(a:Point, b:Point):I64 {
+  twice(util.width(a, b) * (b.y - a.y)) / 2
+}

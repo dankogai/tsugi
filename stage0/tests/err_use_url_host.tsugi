@@ -1,0 +1,4 @@
+// The URL has a host.
+use far from 'https:///far.tsugi'
+
+say(1)

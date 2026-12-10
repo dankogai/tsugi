@@ -1,0 +1,1 @@
+err_use_url_unfetched.tsugi:2:5: error: `https://tsugi.example/lib/far.tsugi` has not been fetched to .tsugi/https/tsugi.example/lib/far.tsugi: `tsugi fetch` does that

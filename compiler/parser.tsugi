@@ -1849,8 +1849,7 @@ extend Parser {
       let full = ast.qualify(id, n.name)
       let known = ast.indexOf(.mod.names, n.local)
       if known < 0 {
-        .mod.names.push(n.local)
-        .mod.fulls.push(full)
+        .mod.useBare(n.local, full)
       } else if .mod.fulls[known] != full {
         ast.fail(
           n.at,
@@ -3389,8 +3388,7 @@ extend Parser {
         .end()
         let known = ast.indexOf(.mod.imports, m.text)
         if known < 0 {
-          .mod.imports.push(m.text)
-          .mod.ids.push(id)
+          .mod.use(m.text, id)
           .program.imports.push(ast.Import {
             name: m.text,
             pos: m.pos,
@@ -3603,14 +3601,7 @@ export let parse(
   var parser = Parser {
     toks: toks,
     modName: modName,
-    mod: ast.Module {
-      name: modName,
-      library: library,
-      imports: imports,
-      ids: ids,
-      names: names,
-      fulls: fulls,
-    },
+    mod: ast.module(modName, library, imports, ids, names, fulls),
     program: ast.Program(),
     later: later,
     table: operatorTable(operators ++ [declarations(toks)]),

@@ -1681,6 +1681,15 @@ use { area, Point as P, Shape } from './geometry.tsugi'
 say(area(Shape.rect(P(0, 0), P(3, 4))))
 ```
 
+A module may be somewhere else altogether. `bin/tsugi` fetches it the
+first time the program is built, keeps it in `.tsugi/` beside the program,
+and writes its hash to `tsugi.lock`, so that what is built later is what
+was built then:
+
+```
+use { area, Point } from 'https://example.com/lib/geometry.tsugi'
+```
+
 `export` is the one access control. `geometry.width(a, b)` in `main.tsugi`
 is an error, `` `geometry.width` is not exported by its module ``, and an
 exported function cannot take or give a type that is not exported. A

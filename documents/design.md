@@ -426,6 +426,16 @@ export, behind functions that it does. And since what is exported may have
 only exported types in its type, a file's own types cannot leak out
 through an inferred result.
 
+A module may be at a URL, as in a browser or Deno, and no registry or
+manifest stands between: the URL in the source is the whole of it. What
+a browser does not have is added. The module is fetched once and kept
+beside the program, so a build needs no network and does not change under
+the builder's feet, and `tsugi.lock` holds each module to the bytes it
+first had, so that a server cannot hand a second builder something else.
+The compiler does none of the fetching. It is a WASI program with no
+network to reach, and that is as it should be: compiling reads files and
+writes one, and the one command that goes out says so on standard error.
+
 ## Mistakes trap
 
 An out-of-range index, a bad slice, a float with no integer value, or an

@@ -1,0 +1,8 @@
+// Beside the module that uses it. Nothing is above the top of a site, so
+// this is `top.tsugi` there.
+use geometry
+use { scale } from '../../../top.tsugi'
+
+export let width(a:geometry.Point, b:geometry.Point):I64 {
+  (b.x - a.x) * scale / scale
+}

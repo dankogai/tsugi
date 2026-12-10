@@ -1,0 +1,9 @@
+// A module by its URL. The compiler reads it from `.tsugi/` beside this
+// file, where it was fetched to, and `tsugi.lock` says what it was then.
+use geometry from 'https://tsugi.example/lib/geometry.tsugi'
+use { Point as P } from 'https://tsugi.example/lib/geometry.tsugi'
+use { scale } from 'https://tsugi.example/top.tsugi'
+use { port } from 'http://localhost:8080/local.tsugi'
+
+say(geometry.area(P(0, 0), P(3, 4)))
+say((scale, port))

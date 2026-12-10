@@ -1,0 +1,5 @@
+0324847bf2c097b48e91b558913cba592536353d9d4830f6c0cf849ab54aa2e9  http://localhost:8080/local.tsugi
+538265c43bf7dff2ddea82ee0e6a3c9c4b8211e9e9c1bfe4e4e41ada5aab5182  https://tsugi.example/lib/geometry.tsugi
+68b32fd868eca94685a8d8dbc2a1b2e6a25351a696f3d4fe6b5e2f7ac3e61fcc  https://tsugi.example/lib/sub/more.tsugi
+a511ddc8cd04c2752368e44b0183edab9bbfbea9f8b4bafa462771c3743eb5c4  https://tsugi.example/lib/util.tsugi
+62db745e142eecd0050dcba7500067f641ce08528e223b883519db6478eb0ade  https://tsugi.example/top.tsugi

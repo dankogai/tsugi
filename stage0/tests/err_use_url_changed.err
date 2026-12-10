@@ -1,0 +1,1 @@
+err_use_url_changed/main.tsugi:2:20: error: `https://tsugi.example/top.tsugi` is not what `tsugi.lock` says it is: to take it as it is now, remove its line there

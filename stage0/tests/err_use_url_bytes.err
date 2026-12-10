@@ -1,0 +1,1 @@
+err_use_url_bytes.tsugi:2:14: error: the URL of a module has letters, digits, `_`, `-`, `.`, `/` and `:` alone

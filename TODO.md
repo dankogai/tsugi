@@ -54,10 +54,12 @@ golden tests there. What is left before stage0 can go:
   arm.
 - Knowing that `while true { ... }` never falls through, so a function ending
   in one needs no dummy result.
-- More of `use`, after the `import` of JavaScript: a module by its URL,
-  `use name from 'https://...'`, fetched before compiling, kept, and
-  pinned by a hash. Then one from a URL in a `World` as it runs, and
-  functions of a JavaScript module, declared with their types.
+- More of `use`, after the `import` of JavaScript: a module from a URL in
+  a `World` as it runs, and functions of a JavaScript module, declared
+  with their types.
+- For modules by URL: a way to take a module anew without editing
+  `tsugi.lock` by hand, fetching in the browser's host, and a URL with
+  `?` or `%` in it.
 - A path from `/` in `use`, and a path with other characters in it.
 
 ## Promise

@@ -35,6 +35,12 @@ and runs that: nothing is written. `--js` builds it for the engine's
 `BigInt` and `Promise`; without it the program has tsugi's own, and runs
 all the same, but for `fetch`, which only the engine has.
 
+A program that [uses modules by URL](../documents/reference.md#modules-by-url)
+is built from what is in `.tsugi/` beside it: the host fetches none of
+them. `bin/tsugi run --js` and `bin/tsugi fetch` do, beforehand. The one
+file a build may write is the `tsugi.lock` there, when it meets a module
+the lock does not have.
+
 Deno asks before a program reaches a server. `bin/tsugi-js` does not
 allow it beforehand; to do so, run the host with what it may reach:
 

@@ -43,6 +43,7 @@ source files
 | `unicode.ts` | the Unicode tables of `core.tsugi`, from the UCD's files      |
 | `bigint.tsugi`, `bigint_js.tsugi` | more of `core`: what a `BigInt` is made of, by tsugi or by a JavaScript engine |
 | `promise.tsugi`, `promise_js.tsugi` | more of `core`: what a `Promise` is made of, likewise |
+| `sha256.ts`  | SHA-256, for the modules `tsugi.lock` pins                    |
 | `compile.ts` | module loading and the pipeline                               |
 | `main.ts`    | the command line                                              |
 | `test.ts`    | the golden-test runner                                        |
@@ -180,6 +181,16 @@ do it: each file's `Module` has, beside the names it uses modules by, the
 prefix each of them stands for, and the checker reads the one for the
 other. A path is kept to letters, digits, `_`, `-`, `.` and `/`, which
 are all characters of an identifier in the text format of wasm.
+
+A module used by its URL is known by the URL, less its `.tsugi`, and
+`moduleAt` resolves what it uses in turn against that. `moduleFile` is
+where its text is: under `.tsugi/` beside the main file, the scheme and
+the host as directories. The loader reads it from there and nowhere else,
+checks it against `tsugi.lock` with `sha256.ts`, and writes the lock anew
+when it met a module the lock did not have. stage0's own command line
+fetches nothing: `bin/tsugi` does, by the compiler's `needs`, which lists
+what is missing by lexing the files and looking for `use`, with no
+parsing, so that it works on a program that does not compile yet.
 
 A bare name is the file's own, `module.name` with the file's module, or
 one that `use { name } from 'path'` gave it. The parser keeps those in the

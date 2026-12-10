@@ -2,11 +2,14 @@ import { compile as assemble, print } from "watr";
 import {
   CompileError,
   fail,
+  type Import,
+  isURL,
   moduleAt,
   moduleFile,
   modulePath,
   type Program,
 } from "./ast.ts";
+import { sha256 } from "./sha256.ts";
 import { gatherTop } from "./awaits.ts";
 import { check } from "./check.ts";
 import { emit } from "./emit.ts";
@@ -36,7 +39,11 @@ function bigintSource(js: boolean, file?: string): string {
 
 // How a program is built. `js`: for a JavaScript engine, whose BigInt is
 // then the program's.
-export type Options = { js?: boolean };
+// `write`: how `tsugi.lock` is written, when it has more to say.
+export type Options = {
+  js?: boolean;
+  write?: (path: string, text: string) => void;
+};
 
 // The eval library: the compiler's own lexer, parser and checker, and an
 // interpreter, in ../compiler. Its modules have hidden names, `eval%ast` for
@@ -148,6 +155,47 @@ export function load(path: string, read: Read, options: Options = {}): Program {
   const loaded: string[] = [];
   let library = false;
 
+  // `tsugi.lock`, beside the main file: the SHA-256 of each module used by
+  // its URL, as it was when it was first compiled. A line is the hash, two
+  // spaces and the URL.
+  const lockFile = dir + "tsugi.lock";
+  let lock: Map<string, string> | undefined = undefined;
+  let added = false;
+  function locked(): Map<string, string> {
+    if (lock !== undefined) return lock;
+    lock = new Map();
+    const lines = (read(lockFile) ?? "").split("\n");
+    for (let n = 0; n < lines.length; n++) {
+      if (lines[n] === "") continue;
+      const found = /^([0-9a-f]{64})  ([^ ]+)$/.exec(lines[n]);
+      if (found === null) {
+        fail(
+          { line: n + 1, col: 1, file: lockFile },
+          "expected a SHA-256, two spaces and the URL it is of",
+        );
+      }
+      lock.set(found[2], found[1]);
+    }
+    return lock;
+  }
+  // The module `imp`, used by its URL, is what the lock says it is, or is
+  // new to it.
+  function pin(imp: Import, text: string) {
+    const url = imp.id + ".tsugi";
+    const hash = sha256(new TextEncoder().encode(text));
+    const known = locked().get(url);
+    if (known === undefined) {
+      locked().set(url, hash);
+      added = true;
+    } else if (known !== hash) {
+      fail(
+        imp.pos,
+        "`" + url + "` is not what `tsugi.lock` says it is: to take it as " +
+          "it is now, remove its line there",
+      );
+    }
+  }
+
   // `hidden`: a file of the eval library, whose modules are its own.
   // The tokens of each file read, by its path.
   const lexed = new Map<string, Tok[]>();
@@ -226,9 +274,17 @@ export function load(path: string, read: Read, options: Options = {}): Program {
       loaded.push(imp.id);
       const target = moduleFile(dir, imp.id);
       const text = read(target);
+      if (text === undefined && isURL(imp.id)) {
+        fail(
+          imp.pos,
+          "`" + imp.id + ".tsugi` has not been fetched to " + target +
+            ": `tsugi fetch` does that",
+        );
+      }
       if (text === undefined) {
         fail(imp.pos, "cannot find module `" + imp.name + "` at " + target);
       }
+      if (isURL(imp.id)) pin(imp, text);
       add(target, imp.id, text);
     }
     // What a file uses by bare names is for the checker to look at.
@@ -260,6 +316,13 @@ export function load(path: string, read: Read, options: Options = {}): Program {
   // core's come before everyone else's, which may wait at their tops.
   const main = program.fns.find((f) => f.name === "main");
   program.globals.push(...gatherTop(mine, main));
+  if (added && options.write !== undefined) {
+    const lines = [...locked()].sort((a, b) => a[0] < b[0] ? -1 : 1);
+    options.write(
+      lockFile,
+      lines.map(([url, hash]) => hash + "  " + url + "\n").join(""),
+    );
+  }
   return program;
 }
 

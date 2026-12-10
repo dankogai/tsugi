@@ -39,7 +39,23 @@ export function bare(mod: Module, name: string): string {
 // alone if it is beside it and named as a module is, `geometry`, and else
 // by its path with `.` and `..` worked out, `./lib/geometry` or `../c`. So
 // two paths to one file are one module, and two files of one name are two.
+//
+// A module used by its URL is known by the URL, and so is what it uses in
+// turn, whose path is from that URL as a link in a page is.
 export function moduleAt(from: string, path: string): string {
+  if (isURL(path)) return path;
+  if (isURL(from)) {
+    const root = from.indexOf("/", from.indexOf("://") + 3);
+    const under = from.slice(root + 1).split("/");
+    under.pop();
+    for (const part of path.split("/")) {
+      if (part === ".") continue;
+      // Nothing is above the top of a site.
+      if (part === "..") under.pop();
+      else under.push(part);
+    }
+    return from.slice(0, root) + "/" + under.join("/");
+  }
   const at = (from.startsWith("./") ? from.slice(2) : from).split("/");
   at.pop();
   for (const part of path.split("/")) {
@@ -54,16 +70,55 @@ export function moduleAt(from: string, path: string): string {
   return (at[0] === ".." ? "" : "./") + at.join("/");
 }
 
+// Whether a module's `id`, or the path it is used by, is a URL.
+export function isURL(id: string): boolean {
+  return id.startsWith("https://") || id.startsWith("http://");
+}
+
 // The file of the module `id`, where `dir` is the main file's directory.
+// One that is used by its URL is in `.tsugi` there, where it was fetched
+// to: `.tsugi/https/example.com/lib/geometry.tsugi`, a port after `_`.
 export function moduleFile(dir: string, id: string): string {
+  if (isURL(id)) {
+    const [scheme, rest] = id.split("://");
+    return dir + ".tsugi/" + scheme + "/" + rest.replace(":", "_") + ".tsugi";
+  }
   return dir + (id.startsWith("./") ? id.slice(2) : id) + ".tsugi";
+}
+
+// What is wrong with `text`, the URL of a module, if anything is.
+function wrongURL(text: string): string | undefined {
+  if (!/^[A-Za-z0-9_.\/:-]*$/.test(text)) {
+    return "the URL of a module has letters, digits, `_`, `-`, `.`, `/` " +
+      "and `:` alone";
+  }
+  if (!text.endsWith(".tsugi")) {
+    return "a module is a file whose name ends in `.tsugi`";
+  }
+  const parts = text.slice(text.indexOf("://") + 3, text.length - 6).split("/");
+  const path = parts.slice(1);
+  if (
+    !/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*(:[0-9]+)?$/.test(parts[0]) ||
+    path.length === 0 ||
+    path.some((p) => p === "" || p === "." || p === ".." || p.includes(":"))
+  ) {
+    return "this is not the URL of a file";
+  }
+  return undefined;
 }
 
 // What `use name from 'path'` has between its quotes, less its `.tsugi`,
 // or else what is wrong with it.
 export function modulePath(text: string): { path?: string; wrong?: string } {
+  if (isURL(text)) {
+    const wrong = wrongURL(text);
+    if (wrong !== undefined) return { wrong };
+    return { path: text.slice(0, text.length - 6) };
+  }
   if (!text.startsWith("./") && !text.startsWith("../")) {
-    return { wrong: "the path of a module begins with `./` or `../`" };
+    return {
+      wrong: "the path of a module begins with `./`, `../` or `https://`",
+    };
   }
   if (!/^[A-Za-z0-9_.\/-]*$/.test(text)) {
     return {

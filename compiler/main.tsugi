@@ -9,6 +9,9 @@
 //   build FILE.tsugi [OUT]
 //                       write the program as a wasm module, to OUT or to
 //                       FILE.wasm
+//   needs FILE.tsugi    print the modules the program uses by URL that
+//                       have not been fetched, each with the file it is
+//                       fetched to: bin/tsugi fetches them
 //
 // With `--js` after `wat` or `build` the program is built for a JavaScript
 // engine, whose BigInt is then the program's: `tsugi build --js FILE.tsugi`.
@@ -39,7 +42,8 @@ let usage() {
     '       tsugi tree FILE.tsugi\n' ++
     '       tsugi check FILE.tsugi\n' ++
     '       tsugi wat [--js] FILE.tsugi\n' ++
-    '       tsugi build [--js] FILE.tsugi [OUT.wasm]')
+    '       tsugi build [--js] FILE.tsugi [OUT.wasm]\n' ++
+    '       tsugi needs FILE.tsugi')
   exit(2)
 }
 
@@ -75,6 +79,10 @@ let main() {
       file
     }
     build(file, stem ++ '.wasm', js)
+    return
+  }
+  if argv[0] == 'needs' {
+    for line in compile.needs(file) { say(ast.shown(line)) }
     return
   }
   if argv[0] == 'check' {

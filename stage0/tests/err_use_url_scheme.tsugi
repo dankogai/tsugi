@@ -1,0 +1,4 @@
+// A URL is of `https` or `http`.
+use far from 'ftp://tsugi.example/far.tsugi'
+
+say(1)

@@ -69,13 +69,44 @@ export let indexOf(xs:[Bytes], x:Bytes):I64 {
 // what it writes as `use ast` is the module `eval%ast`.
 // `names`: what it uses of other modules by a bare name, and `fulls` the
 // full name of each: see `bare`.
-export struct Module {
-  .name:Bytes,
-  .imports:[Bytes] = [],
-  .ids:[Bytes] = [],
-  .library:Bool = false,
-  .names:[Bytes] = [],
-  .fulls:[Bytes] = [],
+// What it uses is in a cell that every copy of it shares, since each
+// declaration of a file has one and a `use` may come after any of them.
+export struct Module { .name:Bytes, .library:Bool, ._uses:Uses^ }
+
+export struct Uses {
+  .imports:[Bytes],
+  .ids:[Bytes],
+  .names:[Bytes],
+  .fulls:[Bytes],
+}
+
+// A module that uses those, and may come to use more.
+export let module(
+  name:Bytes,
+  library:Bool = false,
+  imports:[Bytes] = [],
+  ids:[Bytes] = [],
+  names:[Bytes] = [],
+  fulls:[Bytes] = [],
+):Module {
+  Module(name, library, Uses^(imports, ids, names, fulls))
+}
+
+export extend Module {
+  let .imports:[Bytes] { ._uses^.imports }
+  let .ids:[Bytes] { ._uses^.ids }
+  let .names:[Bytes] { ._uses^.names }
+  let .fulls:[Bytes] { ._uses^.fulls }
+  // `use name`, of the module `id`.
+  let .use(name:Bytes, id:Bytes) {
+    ._uses^.imports.push(name)
+    ._uses^.ids.push(id)
+  }
+  // `use { local }`, which is `full`.
+  let .useBare(local:Bytes, full:Bytes) {
+    ._uses^.names.push(local)
+    ._uses^.fulls.push(full)
+  }
 }
 
 // The full name of what a file of `mod` writes as the bare `name`: what it
@@ -106,7 +137,27 @@ export let moduleNamed(mod:Module, written:Bytes):Bytes {
 // alone if it is beside it and named as a module is, `geometry`, and else
 // by its path with `.` and `..` worked out, `./lib/geometry` or `../c`. So
 // two paths to one file are one module, and two files of one name are two.
+//
+// A module used by its URL is known by the URL, and so is what it uses in
+// turn, whose path is from that URL as a link in a page is.
 export let moduleAt(from:Bytes, path:Bytes):Bytes {
+  if isURL(path) { return path }
+  if isURL(from) {
+    var root = if from.startsWith('https://') { 8 } else { 7 }
+    while from[root].u8 != 47 { root += 1 }
+    var under = parts(from.slice(root + 1, from.count))
+    under.pop()
+    for part in parts(path) {
+      if part == '.' { continue }
+      // Nothing is above the top of a site.
+      if part != '..' {
+        under.push(part)
+      } else if under.count > 0 {
+        under.pop()
+      }
+    }
+    return from.slice(0, root) ++ '/' ++ under.joined(separator: '/')
+  }
   var at = parts(if from.startsWith('./') {
     from.slice(2, from.count)
   } else {
@@ -150,8 +201,85 @@ let isModuleName(name:Bytes):Bool {
   name.count > 0
 }
 
+// Whether a module's `id`, or the path it is used by, is a URL.
+export let isURL(id:Bytes):Bool {
+  id.startsWith('https://') || id.startsWith('http://')
+}
+
+// Whether `c` is a letter or a digit of ASCII.
+let alphanumeric(c:I64):Bool {
+  (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57)
+}
+
+// Whether `host` is the name of one, `example.com`, with a port or not.
+let isHost(host:Bytes):Bool {
+  var end = host.count
+  for i in 0 ..< host.count {
+    if host[i].u8 == 58 && end == host.count { end = i }
+  }
+  // A port is digits, one at least.
+  if end < host.count {
+    if end + 1 == host.count { return false }
+    for i in end + 1 ..< host.count {
+      let c = I64(host[i].u8)
+      if c < 48 || c > 57 { return false }
+    }
+  }
+  // And the name is parts with dots between, none empty.
+  var part = 0
+  for i in 0 ..< end {
+    let c = I64(host[i].u8)
+    if c == 46 {
+      if part == 0 { return false }
+      part = 0
+    } else if alphanumeric(c) || c == 45 {
+      part += 1
+    } else {
+      return false
+    }
+  }
+  part > 0
+}
+
+// What is wrong with `text`, the URL of a module, if anything is.
+let wrongURL(text:Bytes):Bytes? {
+  for i in 0 ..< text.count {
+    let c = I64(text[i].u8)
+    // `_`, `:`, `-`, `.` and `/`.
+    if !alphanumeric(c) && c != 95 && c != 58 && (c < 45 || c > 47) {
+      return .some(
+        'the URL of a module has letters, digits, `_`, `-`, `.`, `/` ' ++
+          'and `:` alone',
+      )
+    }
+  }
+  if !text.endsWith('.tsugi') {
+    return .some('a module is a file whose name ends in `.tsugi`')
+  }
+  let from = if text.startsWith('https://') { 8 } else { 7 }
+  let all = parts(text.slice(from, text.count - 6))
+  var right = all.count > 1 && isHost(all[0])
+  for i in 1 ..< all.count {
+    let p = all[i]
+    if p == '' || p == '.' || p == '..' { right = false }
+    for b in p { if b.u8 == 58 { right = false } }
+  }
+  if right { nil } else { .some('this is not the URL of a file') }
+}
+
 // The file of the module `id`, where `dir` is the main file's directory.
+// One that is used by its URL is in `.tsugi` there, where it was fetched
+// to: `.tsugi/https/example.com/lib/geometry.tsugi`, a port after `_`.
 export let moduleFile(dir:Bytes, id:Bytes):Bytes {
+  if isURL(id) {
+    let colon = if id.startsWith('https://') { 5 } else { 4 }
+    var rest:[Byte] = []
+    for b in id.slice(colon + 3, id.count) {
+      rest.push(if b.u8 == 58 { '_'[0] } else { b })
+    }
+    return dir ++ '.tsugi/' ++ id.slice(0, colon) ++ '/' ++ bytes(rest) ++
+      '.tsugi'
+  }
   dir ++ (if id.startsWith('./') { id.slice(2, id.count) } else { id }) ++
     '.tsugi'
 }
@@ -159,8 +287,14 @@ export let moduleFile(dir:Bytes, id:Bytes):Bytes {
 // What `use name from 'path'` has between its quotes, less its `.tsugi`,
 // or else what is wrong with it.
 export let modulePath(text:Bytes):Result<Bytes, Bytes> {
+  if isURL(text) {
+    if let wrong = wrongURL(text) { return .err(wrong) }
+    return .ok(text.slice(0, text.count - 6))
+  }
   if !text.startsWith('./') && !text.startsWith('../') {
-    return .err('the path of a module begins with `./` or `../`')
+    return .err(
+      'the path of a module begins with `./`, `../` or `https://`',
+    )
   }
   for i in 0 ..< text.count {
     let c = I64(text[i].u8)

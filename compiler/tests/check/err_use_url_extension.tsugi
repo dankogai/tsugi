@@ -1,0 +1,4 @@
+// A module is a tsugi file there too.
+use far from 'https://tsugi.example/far.js'
+
+say(1)

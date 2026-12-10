@@ -1,0 +1,5 @@
+// A `use` may come after what needs it.
+say(util.width(Point(3)))
+
+use util
+use { Point } from './geometry.tsugi'

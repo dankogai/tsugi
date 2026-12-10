@@ -490,3 +490,21 @@ declare it. Underneath it was small, because every bare name already
 became a full one in a handful of places: they now ask the file's list
 first. Nothing had to be done for tree shaking, since a function nothing
 calls was never compiled in.
+
+"Now let's add `use` from a URL, with cache and lock file" was the fourth.
+Two answers settled where things go: the modules are kept beside the main
+file, in `.tsugi/`, with `tsugi.lock` next to it, and building or running
+a program fetches what is missing. `use geometry from
+'https://example.com/lib/geometry.tsugi'` is a module like any other, in
+whole or in part; what it uses in turn is from its URL, as a link in a
+page is. The lock has a line for each module, its SHA-256 and its URL. The
+compiler writes the line of a module it has not seen and refuses one that
+is no longer what its line says, so the first build trusts the server and
+no later one has to. Who fetches was decided by what the compiler is: a
+WASI program has no network, so it only reads `.tsugi/` and can say what
+is missing, `tsugi needs`, and the `bin/tsugi` script fetches that with
+curl and compiles again. Both compilers got SHA-256, one in TypeScript and
+one in tsugi. On the way a difference between them turned up: a `use`
+written after the declaration that needed it worked in stage0 and not in
+the compiler, where each declaration had its own copy of the file's list
+of modules. They now share one.

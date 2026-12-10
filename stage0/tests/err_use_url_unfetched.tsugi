@@ -1,0 +1,4 @@
+// A module used by its URL is read from where it was fetched to.
+use far from 'https://tsugi.example/lib/far.tsugi'
+
+say(1)

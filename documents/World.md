@@ -297,6 +297,8 @@ err(1:5: cannot find module `nowhere` at nowhere.tsugi)
 - A module that a used module uses is loaded, but a piece names it only
   if it uses it too, as a file of a compiled program does.
 - `use core` is an error, as it is in a file.
+- A module [by its URL](reference.md#modules-by-url) is not for a World
+  yet: `use far from 'https://...'` is an error there.
 
 ## Waiting
 

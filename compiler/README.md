@@ -26,13 +26,14 @@ deno task tsugi0 run ../compiler/main.tsugi build tests/expr.tsugi
 | `parser.tsugi`  | tokens to the syntax tree               | same tree as `parser.ts`           |
 | `awaits.tsugi`  | `async` functions without `await`       | same tree as `awaits.ts`           |
 | `compile.tsugi` | a main file to its whole program        | loads modules as `compile.ts` does |
+| `sha256.tsugi`  | SHA-256, for `tsugi.lock`               | same hash as `sha256.ts`           |
 | `check.tsugi`   | names and types                         | same checked program as `check.ts` |
 | `dump.tsugi`    | a tree as text, for comparing           | same text as `dump.ts`             |
 | `emit.tsugi`    | the checked tree to WAT                 | same WAT as `emit.ts`              |
 | `runtime.tsugi` | the WAT prelude                         | made from `runtime.ts`             |
 | `corelib.tsugi` | the source of `core`                    | made from `core.tsugi`, the two of `BigInt` and the two of `Promise` |
 | `assemble.tsugi` | WAT to a wasm module                   | same bytes as stage0's assembler   |
-| `main.tsugi`    | command line: `tokens`, `tree`, `check`, `wat`, `build` |                    |
+| `main.tsugi`    | command line: `tokens`, `tree`, `check`, `wat`, `build`, `needs` |           |
 
 `deno task test` compares the two lexers, the two parsers, the two checkers,
 the two emitters and the two assemblers on every tsugi source in the

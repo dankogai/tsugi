@@ -1,0 +1,4 @@
+// The lock is a hash and a URL to a line.
+use { scale } from 'https://tsugi.example/top.tsugi'
+
+say(scale)

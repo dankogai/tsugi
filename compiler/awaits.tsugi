@@ -966,7 +966,7 @@ let topRun(
   main:ast.FnDecl?,
   callsMain:Bool,
 ) {
-  var mod = ast.Module { name: '' }
+  var mod = ast.module('')
   var pos = ast.Pos { line: 1, col: 1, file: '' }
   if from < to {
     mod = globals[from].mod

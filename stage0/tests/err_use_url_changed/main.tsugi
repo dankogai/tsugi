@@ -1,0 +1,4 @@
+// A module that is not what it was when the lock was written is refused.
+use { scale } from 'https://tsugi.example/top.tsugi'
+
+say(scale)

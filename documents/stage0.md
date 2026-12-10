@@ -169,6 +169,18 @@ bare for the main file, `module.name` for the others. From then on the
 checker and emitter work in a single global namespace of full names, and a
 module is just a prefix plus the list of modules its file imported.
 
+The prefix says which file the module is, so that two paths to one file
+are one module and two files of one name are two. It is the module's name
+alone for a file beside the main file that is named as a module is,
+`geometry`, and else its path from the main file with `.` and `..` worked
+out and no `.tsugi`: `./lib/geometry`, `../shared/util`. `moduleAt` of
+`ast.ts` makes it from the prefix of the file that says `use` and what
+that `use` names, without looking at the file system, so the parser can
+do it: each file's `Module` has, beside the names it uses modules by, the
+prefix each of them stands for, and the checker reads the one for the
+other. A path is kept to letters, digits, `_`, `-`, `.` and `/`, which
+are all characters of an identifier in the text format of wasm.
+
 `core.tsugi` is added to every program as the module `core`. No file can
 `use` it; a program writes its names as `STD::name`, which the parser
 reads as it reads `module.name` and the checker as `core.name`, and the
@@ -289,7 +301,8 @@ counted, as each takes some of the stack.
 `use name` in a piece loads `name.tsugi` from the current directory as
 the compiler's loader does, with the modules it uses that the World has
 not, and checks them with the piece. The parser takes the modules that
-earlier pieces used as ones the new piece uses without saying so.
+earlier pieces used as ones the new piece uses without saying so, with
+the prefix of each.
 
 ## The checker
 

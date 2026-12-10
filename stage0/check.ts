@@ -392,8 +392,9 @@ function zonk(t: Type, pos: Pos): Type {
 // is core.
 function moduleNamed(mod: Module, name: string): string | undefined {
   if (name === "STD") return "core";
-  if (!mod.imports.includes(name)) return undefined;
-  return mod.library ? "eval%" + name : name;
+  const at = mod.imports.indexOf(name);
+  if (at < 0) return undefined;
+  return mod.library ? "eval%" + name : mod.ids[at];
 }
 
 // A full name as an error shows it: one of core's as the program writes

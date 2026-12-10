@@ -1,0 +1,4 @@
+// The file being compiled is no module, by any path to it.
+use back from './lib/back.tsugi'
+
+say(back.one)

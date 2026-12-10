@@ -1,5 +1,12 @@
 import { compile as assemble, print } from "watr";
-import { CompileError, fail, type Program } from "./ast.ts";
+import {
+  CompileError,
+  fail,
+  moduleAt,
+  moduleFile,
+  modulePath,
+  type Program,
+} from "./ast.ts";
 import { gatherTop } from "./awaits.ts";
 import { check } from "./check.ts";
 import { emit } from "./emit.ts";
@@ -81,14 +88,40 @@ function wantsLibrary(toks: Tok[], parsed: Program): boolean {
   );
 }
 
+// The module that the `use` at `toks[j]` names, in a file of the module
+// `mod`, if there is one there and it is well written: as the parser has
+// it, for what is wanted of a module before its user is parsed.
+function usedAt(toks: Tok[], j: number, mod: string): string | undefined {
+  if (toks[j].k !== "kw") return undefined;
+  if (toks[j].text !== "use" && toks[j].text !== "import") return undefined;
+  const name = toks[j + 1];
+  if (name.k !== "lower") return undefined;
+  const from = toks[j + 2];
+  const path = toks[j + 3];
+  if (
+    from === undefined || path === undefined || from.k !== "lower" ||
+    from.text !== "from" || from.pos.line !== name.pos.line
+  ) {
+    return moduleAt(mod, name.text);
+  }
+  if (path.k !== "str") return undefined;
+  const found = modulePath(path.text);
+  return found.path === undefined ? undefined : moduleAt(mod, found.path);
+}
+
 // How the compiler gets at source files; undefined means there is none.
 export type Read = (path: string) => string | undefined;
 
 // Parses the file at `path` and every module it imports, directly or not.
-// `use name` means the file `name.tsugi` next to `path`.
+// `use name` means the file `name.tsugi` next to the file that says so,
+// and `use name from './a/b.tsugi'` the file there from it.
 export function load(path: string, read: Read, options: Options = {}): Program {
   const dir = path.slice(0, path.lastIndexOf("/") + 1);
-  const root = path.slice(dir.length).replace(/\.tsugi$/, "");
+  // What the main file would be as a module, which it cannot be.
+  const root = moduleAt(
+    "",
+    "./" + path.slice(dir.length).replace(/\.tsugi$/, ""),
+  );
   const program: Program = {
     types: [],
     aliases: [],
@@ -116,9 +149,9 @@ export function load(path: string, read: Read, options: Options = {}): Program {
     // The operators that the modules it uses declare, which it may use.
     const imported: Operators[] = [];
     for (let j = 0; j + 1 < toks.length && !hidden; j++) {
-      if (toks[j].k !== "kw" || toks[j].text !== "use") continue;
-      if (toks[j + 1].k !== "lower") continue;
-      const target = dir + toks[j + 1].text + ".tsugi";
+      const id = usedAt(toks, j, mod);
+      if (id === undefined) continue;
+      const target = moduleFile(dir, id);
       const text = read(target);
       if (text !== undefined) {
         imported.push(declarations(tokens(target, text)));
@@ -134,11 +167,11 @@ export function load(path: string, read: Read, options: Options = {}): Program {
     program.traits.push(...parsed.traits);
     program.impls.push(...parsed.impls);
     for (const imp of parsed.imports) {
-      if (imp.name === "core") {
+      if (imp.id === "core") {
         fail(imp.pos, "`core` is the compiler's own module");
       }
-      if (imp.name === root) {
-        fail(imp.pos, "cannot use `" + root + "`: it is the main file");
+      if (imp.id === root) {
+        fail(imp.pos, "cannot use `" + imp.name + "`: it is the main file");
       }
       if (hidden) {
         const name = "eval%" + imp.name;
@@ -164,7 +197,7 @@ export function load(path: string, read: Read, options: Options = {}): Program {
             program.globals.push({
               name: name + "." + short,
               short,
-              mod: { name, imports: [], library: true },
+              mod: { name, imports: [], ids: [], library: true },
               pos: imp.pos,
               init: { k: "str", value: byteString(text), pos: imp.pos },
               mut: false,
@@ -175,14 +208,14 @@ export function load(path: string, read: Read, options: Options = {}): Program {
         add(imp.name + ".tsugi", name, librarySource(imp.name), true);
         continue;
       }
-      if (loaded.includes(imp.name)) continue;
-      loaded.push(imp.name);
-      const target = dir + imp.name + ".tsugi";
+      if (loaded.includes(imp.id)) continue;
+      loaded.push(imp.id);
+      const target = moduleFile(dir, imp.id);
       const text = read(target);
       if (text === undefined) {
         fail(imp.pos, "cannot find module `" + imp.name + "` at " + target);
       }
-      add(target, imp.name, text);
+      add(target, imp.id, text);
     }
     // Top-level variables are made in this order: a module's after those of
     // the modules it imports.

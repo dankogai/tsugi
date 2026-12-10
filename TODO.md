@@ -54,8 +54,15 @@ golden tests there. What is left before stage0 can go:
   arm.
 - Knowing that `while true { ... }` never falls through, so a function ending
   in one needs no dummy result.
-- Private declarations, nested module paths, and importing a name for bare
-  use.
+- More of `use`, after the `import` of JavaScript. `export`, as the one
+  access control: what a module declares would be its own unless it says
+  otherwise. Then using some of a module's names bare,
+  `use { area, Point } from './geometry.tsugi'`, with `as` to rename one.
+- A module by its URL, `use name from 'https://...'`, fetched before
+  compiling, kept, and pinned by a hash. Then one from a URL in a `World`
+  as it runs, and functions of a JavaScript module, declared with their
+  types.
+- A path from `/` in `use`, and a path with other characters in it.
 
 ## Promise
 

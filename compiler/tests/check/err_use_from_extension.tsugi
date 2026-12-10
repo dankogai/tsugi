@@ -1,0 +1,4 @@
+// A path names the file whole.
+use a from './lib/a'
+
+say(1)

@@ -500,13 +500,16 @@
       "patterns": [
         {
           "name": "meta.import.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(use|import)\\s+(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(use|import)\\s+(?!(?:fn|let|var|typealias|type|struct|union|enum|trait|extend|for|in|use|import|match|if|else|while|return|break|continue|try|async|await|self|true|false|nil)(?![\\p{L}\\p{M}\\p{N}_]))((?![\\p{Lu}\\p{Lt}])[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?:\\s+(from)(?![\\p{L}\\p{M}\\p{N}_]))?",
           "captures": {
             "1": {
               "name": "keyword.control.import.tsugi"
             },
             "2": {
               "name": "entity.name.namespace.tsugi"
+            },
+            "3": {
+              "name": "keyword.control.import.tsugi"
             }
           }
         },

@@ -1622,7 +1622,9 @@ there and the text may not be a number.
 
 Every file is a module. `use` brings in another file from the same
 directory, and its functions and types are then written with the module's
-name in front.
+name in front. A file elsewhere is used by its path from the file that
+says so, under a name chosen there:
+`use geometry from './lib/shapes.tsugi'`.
 
 `geometry.tsugi`:
 

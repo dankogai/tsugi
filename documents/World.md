@@ -266,6 +266,10 @@ later piece may write it so without `use` again. Here the program writes
 its module itself; a program that reads modules needs the directory, as in
 `wasmtime run --dir . program.wasm`.
 
+`use name from './lib/shapes.tsugi'` loads the file at that path, as it
+does [in a file](reference.md#modules). In a piece the path is from the
+current directory, and in a module from where the module's own file is.
+
 ```tsugi
 let main() {
   writeFile('shapes.tsugi', 'struct Rect { .w:I64, .h:I64 }\nlet area(r:Rect):I64 { r.w * r.h }\n')

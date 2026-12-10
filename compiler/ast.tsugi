@@ -63,13 +63,110 @@ let indexOf(xs:[Bytes], x:Bytes):I64 {
 // One source file. Its top-level names are known everywhere by their full
 // name, `module.name`; the file being compiled is the module "" and its
 // names stay bare.
+// `imports`: the names it uses modules by, and `ids` which module each of
+// them is: see `moduleAt`.
 // `library`: one of the eval library's, whose modules have hidden names:
 // what it writes as `use ast` is the module `eval%ast`.
-struct Module { .name:Bytes, .imports:[Bytes] = [], .library:Bool = false }
+struct Module {
+  .name:Bytes,
+  .imports:[Bytes] = [],
+  .ids:[Bytes] = [],
+  .library:Bool = false,
+}
 
 // The module that `mod` means by `written`, a name it uses.
 let moduleNamed(mod:Module, written:Bytes):Bytes {
-  if mod.library { 'eval%' ++ written } else { written }
+  if mod.library { return 'eval%' ++ written }
+  let at = indexOf(mod.imports, written)
+  if at < 0 { written } else { mod.ids[at] }
+}
+
+// Which module the file at `path` is to the module `from`, whose file it
+// is relative to. `path` is as `use` has it, less its `.tsugi`: `./a/b`,
+// `../c`, or a bare name, which is the file of that name beside `from`.
+//
+// A module is known by where its file is from the main file: by its name
+// alone if it is beside it and named as a module is, `geometry`, and else
+// by its path with `.` and `..` worked out, `./lib/geometry` or `../c`. So
+// two paths to one file are one module, and two files of one name are two.
+let moduleAt(from:Bytes, path:Bytes):Bytes {
+  var at = parts(if from.startsWith('./') {
+    from.slice(2, from.count)
+  } else {
+    from
+  })
+  at.pop()
+  for part in parts(path) {
+    if part == '.' { continue }
+    if part == '..' && at.count > 0 && at[at.count - 1] != '..' {
+      at.pop()
+    } else {
+      at.push(part)
+    }
+  }
+  if at.count == 1 && isModuleName(at[0]) { return at[0] }
+  (if at[0] == '..' { '' } else { './' }) ++ at.joined(separator: '/')
+}
+
+// What `path` has between its slashes: one part at least.
+let parts(path:Bytes):[Bytes] {
+  var out:[Bytes] = []
+  var from = 0
+  for i in 0 ..< path.count {
+    if path[i].u8 == 47 {
+      out.push(path.slice(from, i))
+      from = i + 1
+    }
+  }
+  out.push(path.slice(from, path.count))
+  out
+}
+
+// Whether `name` is written as a module's name is: as a variable's.
+let isModuleName(name:Bytes):Bool {
+  for i in 0 ..< name.count {
+    let c = I64(name[i].u8)
+    let lower = (c >= 97 && c <= 122) || c == 95
+    let other = (c >= 65 && c <= 90) || (c >= 48 && c <= 57)
+    if !lower && (i == 0 || !other) { return false }
+  }
+  name.count > 0
+}
+
+// The file of the module `id`, where `dir` is the main file's directory.
+let moduleFile(dir:Bytes, id:Bytes):Bytes {
+  dir ++ (if id.startsWith('./') { id.slice(2, id.count) } else { id }) ++
+    '.tsugi'
+}
+
+// What `use name from 'path'` has between its quotes, less its `.tsugi`,
+// or else what is wrong with it.
+let modulePath(text:Bytes):Result<Bytes, Bytes> {
+  if !text.startsWith('./') && !text.startsWith('../') {
+    return .err('the path of a module begins with `./` or `../`')
+  }
+  for i in 0 ..< text.count {
+    let c = I64(text[i].u8)
+    let letter = (c >= 97 && c <= 122) || (c >= 65 && c <= 90)
+    let digit = c >= 48 && c <= 57
+    // `_`, `-`, `.` and `/`.
+    if !letter && !digit && c != 95 && (c < 45 || c > 47) {
+      return .err(
+        'the path of a module has letters, digits, `_`, `-`, `.` ' ++
+          'and `/` alone',
+      )
+    }
+  }
+  if !text.endsWith('.tsugi') {
+    return .err('a module is a file whose name ends in `.tsugi`')
+  }
+  let path = text.slice(0, text.count - 6)
+  let found = parts(path)
+  let last = found[found.count - 1]
+  if has(found, '') || last == '.' || last == '..' {
+    return .err('this is not the path of a file')
+  }
+  .ok(path)
 }
 
 let qualify(mod:Bytes, name:Bytes):Bytes {
@@ -945,7 +1042,8 @@ extend GlobalDecl {
   }
 }
 
-struct Import { .name:Bytes, .pos:Pos }
+// `id`: the module that `name` is to the file: see `moduleAt`.
+struct Import { .name:Bytes, .pos:Pos, .id:Bytes }
 
 // What one file parses to, and what all of a program's files add up to.
 struct Program {

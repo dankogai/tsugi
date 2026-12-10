@@ -1,0 +1,1 @@
+err_use_from_main/lib/back.tsugi:1:5: error: cannot use `start`: it is the main file

@@ -1,0 +1,1 @@
+err_use_from_twice.tsugi:3:5: error: `a` is another module already

@@ -1,0 +1,9 @@
+// Modules outside the directory of the file being compiled.
+use geometry from '../use_from/lib/geometry.tsugi'
+use util from '../use_from/util.tsugi'
+use helper from '../use_from/lib/sub/helper.tsugi'
+
+say(util.name)
+say(geometry.where())
+say(helper.describe(geometry.Rect(4, 5)))
+say(geometry.made)

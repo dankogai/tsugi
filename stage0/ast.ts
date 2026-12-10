@@ -9,9 +9,68 @@ export type Pos = { line: number; col: number; file?: string };
 // One source file. Its top-level names are known everywhere by their full
 // name, `module.name`; the file being compiled is the module "" and its
 // names stay bare.
+// `imports`: the names it uses modules by, and `ids` which module each of
+// them is: see `moduleAt`.
 // `library`: one of the eval library's, whose modules have hidden names:
 // what it writes as `use ast` is the module `eval%ast`.
-export type Module = { name: string; imports: string[]; library?: boolean };
+export type Module = {
+  name: string;
+  imports: string[];
+  ids: string[];
+  library?: boolean;
+};
+
+// Which module the file at `path` is to the module `from`, whose file it
+// is relative to. `path` is as `use` has it, less its `.tsugi`: `./a/b`,
+// `../c`, or a bare name, which is the file of that name beside `from`.
+//
+// A module is known by where its file is from the main file: by its name
+// alone if it is beside it and named as a module is, `geometry`, and else
+// by its path with `.` and `..` worked out, `./lib/geometry` or `../c`. So
+// two paths to one file are one module, and two files of one name are two.
+export function moduleAt(from: string, path: string): string {
+  const at = (from.startsWith("./") ? from.slice(2) : from).split("/");
+  at.pop();
+  for (const part of path.split("/")) {
+    if (part === ".") continue;
+    if (part === ".." && at.length > 0 && at[at.length - 1] !== "..") {
+      at.pop();
+    } else {
+      at.push(part);
+    }
+  }
+  if (at.length === 1 && /^[a-z_][A-Za-z0-9_]*$/.test(at[0])) return at[0];
+  return (at[0] === ".." ? "" : "./") + at.join("/");
+}
+
+// The file of the module `id`, where `dir` is the main file's directory.
+export function moduleFile(dir: string, id: string): string {
+  return dir + (id.startsWith("./") ? id.slice(2) : id) + ".tsugi";
+}
+
+// What `use name from 'path'` has between its quotes, less its `.tsugi`,
+// or else what is wrong with it.
+export function modulePath(text: string): { path?: string; wrong?: string } {
+  if (!text.startsWith("./") && !text.startsWith("../")) {
+    return { wrong: "the path of a module begins with `./` or `../`" };
+  }
+  if (!/^[A-Za-z0-9_.\/-]*$/.test(text)) {
+    return {
+      wrong: "the path of a module has letters, digits, `_`, `-`, `.` " +
+        "and `/` alone",
+    };
+  }
+  if (!text.endsWith(".tsugi")) {
+    return { wrong: "a module is a file whose name ends in `.tsugi`" };
+  }
+  const path = text.slice(0, text.length - 6);
+  const parts = path.split("/");
+  const last = parts[parts.length - 1];
+  if (parts.includes("") || last === "." || last === "..") {
+    return { wrong: "this is not the path of a file" };
+  }
+  return { path };
+}
 
 export function qualify(mod: string, name: string): string {
   return mod === "" ? name : mod + "." + name;
@@ -626,7 +685,8 @@ export type GlobalDecl = {
   selfTy?: Type;
 };
 
-export type Import = { name: string; pos: Pos };
+// `id`: the module that `name` is to the file: see `moduleAt`.
+export type Import = { name: string; pos: Pos; id: string };
 
 // What one file parses to, and what all of a program's files add up to.
 export type Program = {

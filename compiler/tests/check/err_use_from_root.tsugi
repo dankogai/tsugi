@@ -1,0 +1,4 @@
+// A path from `/` is not there yet.
+use a from '/lib/a.tsugi'
+
+say(1)

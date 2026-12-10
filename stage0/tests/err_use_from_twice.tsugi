@@ -1,0 +1,5 @@
+// One name is one module in a file.
+use a from './lib/a.tsugi'
+use a
+
+say(1)

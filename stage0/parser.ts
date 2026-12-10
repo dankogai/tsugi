@@ -15,6 +15,8 @@ import {
   MAX_TUPLE,
   type MethodSig,
   type Module,
+  moduleAt,
+  modulePath,
   type Param,
   type Pattern,
   type Pos,
@@ -394,7 +396,7 @@ export function parse(
   let i = 0;
   // The operators of the modules this one uses, and its own.
   const table = operatorTable([...imported, declarations(toks)]);
-  const mod: Module = { name: modName, imports: [] };
+  const mod: Module = { name: modName, imports: [], ids: [] };
   if (library) mod.library = true;
 
   // At `module.Name`: a lower-case name, a dot, an upper-case name; or at
@@ -2847,10 +2849,32 @@ export function parse(
         );
       }
       const m = expect("lower", undefined, "a module name");
+      // `use name` is the file of that name beside this one, and `from`
+      // says where another is from here.
+      let id = moduleAt(mod.name, m.text);
+      if (at("lower", "from") && !newline()) {
+        i++;
+        const p = toks[i];
+        if (p.k !== "str" || newline()) {
+          fail(
+            p.pos,
+            "expected the path of a module, as in `'./" + m.text +
+              ".tsugi'`, found " + describe(p),
+          );
+        }
+        i++;
+        const found = modulePath(p.text);
+        if (found.path === undefined) fail(p.pos, found.wrong!);
+        id = moduleAt(mod.name, found.path);
+      }
       end();
-      if (!mod.imports.includes(m.text)) {
+      const known = mod.imports.indexOf(m.text);
+      if (known < 0) {
         mod.imports.push(m.text);
-        program.imports.push({ name: m.text, pos: m.pos });
+        mod.ids.push(id);
+        program.imports.push({ name: m.text, pos: m.pos, id });
+      } else if (mod.ids[known] !== id) {
+        fail(m.pos, "`" + m.text + "` is another module already");
       }
     } else if (operatorDecl(toks, i) !== undefined) {
       // Precedence groups and operators, which `declarations` has read.

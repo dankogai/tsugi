@@ -1,0 +1,23 @@
+// A module by its path, from the file that says `use`.
+use geometry from './lib/geometry.tsugi'
+use util
+use helper from './lib/sub/helper.tsugi'
+import money from './lib/money.tsugi'
+// Two paths to one file are one module, whatever it is called here.
+use same from './lib/../lib/geometry.tsugi'
+use again from './util.tsugi'
+
+let main() {
+  say(util.name)
+  say(geometry.area(geometry.Rect(3, 4)))
+  // `use util` in lib/geometry.tsugi is the file beside it, not this one's.
+  say(geometry.where())
+  say(helper.describe(geometry.Rect(2, 5)))
+  say(same.area(same.Rect(1, 1)))
+  say((geometry.made, same.made, geometry.count))
+  say(again.name == util.name)
+  // The operators of a module come with it by a path too.
+  say((money.Cents(1000) *% 15).n)
+  let r:same.Rect = geometry.Rect(6, 7)
+  say((r.w, r.h))
+}

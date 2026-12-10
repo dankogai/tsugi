@@ -1,0 +1,4 @@
+// `core` beside the file being compiled is the compiler's, by a path too.
+use mine from './core.tsugi'
+
+say(mine.one)

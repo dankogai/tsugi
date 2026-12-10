@@ -3241,10 +3241,37 @@ extend Parser {
           )
         }
         let m = .expect(.lower, 'a module name')
+        // `use name` is the file of that name beside this one, and `from`
+        // says where another is from here.
+        var id = ast.moduleAt(.mod.name, m.text)
+        if .tok().kind == .lower && .tok().text == 'from' && !.newline() {
+          .i += 1
+          let p = .tok()
+          if p.kind != .strLit || .newline() {
+            ast.fail(
+              p.pos,
+              'expected the path of a module, as in `\'./' ++ m.text ++
+                '.tsugi\'`, found ' ++ describe(p),
+            )
+          }
+          .i += 1
+          id = ast.moduleAt(.mod.name, match ast.modulePath(p.text) {
+            .ok(path) => path,
+            .err(wrong) => ast.failAs(p.pos, wrong),
+          })
+        }
         .end()
-        if !lexer.has(.mod.imports, m.text) {
+        let known = ast.indexOf(.mod.imports, m.text)
+        if known < 0 {
           .mod.imports.push(m.text)
-          .program.imports.push(ast.Import { name: m.text, pos: m.pos })
+          .mod.ids.push(id)
+          .program.imports.push(ast.Import {
+            name: m.text,
+            pos: m.pos,
+            id: id,
+          })
+        } else if .mod.ids[known] != id {
+          ast.fail(m.pos, '`' ++ m.text ++ '` is another module already')
         }
       } else if let d = operatorDecl(.toks, .i) {
         // Precedence groups and operators, which `declarations` has read.
@@ -3394,12 +3421,14 @@ let isBlock(e:ast.Expr):Bool {
 // everything the file declares.
 // `library`: a file of the eval library, whose modules are its own.
 // `imports`: the modules it uses without saying so, as a piece that a
-// World evaluates uses those that the pieces before it did.
+// World evaluates uses those that the pieces before it did, and `ids`
+// which module each of them is.
 let parse(
   toks:[lexer.Tok],
   modName:Bytes,
   library:Bool = false,
   imports:[Bytes] = [],
+  ids:[Bytes] = [],
   // Whether to leave the bodies of functions to be parsed when they are
   // wanted, by `later` of each: core's, which a World may never call.
   later:Bool = false,
@@ -3409,7 +3438,12 @@ let parse(
   var parser = Parser {
     toks: toks,
     modName: modName,
-    mod: ast.Module { name: modName, library: library, imports: imports },
+    mod: ast.Module {
+      name: modName,
+      library: library,
+      imports: imports,
+      ids: ids,
+    },
     program: ast.Program(),
     later: later,
     table: operatorTable(operators ++ [declarations(toks)]),

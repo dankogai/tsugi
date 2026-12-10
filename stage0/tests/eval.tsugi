@@ -169,6 +169,11 @@ show(var mods, 'use evalbroken')
 show(var mods, 'use core')
 show(var mods, 'use evaltrap; evaltrap.share(4)')
 show(var mods, 'evaltrap.share(0)')
+// A module by its path, which is from the current directory in a piece.
+show(var mods, 'use units from \'./evalunits.tsugi\'; units.scale + evalunits.scale')
+show(var mods, 'units.scale')
+show(var mods, 'use units from \'./evalshapes.tsugi\'')
+show(var mods, 'use far from \'evalunits.tsugi\'')
 
 // Maps whose keys the interpreter hashes itself, and one whose it does not.
 var maps = World()

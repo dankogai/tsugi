@@ -1,0 +1,4 @@
+// A path says where it starts from.
+use a from 'lib/a.tsugi'
+
+say(1)

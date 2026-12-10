@@ -30,13 +30,15 @@ typealias Function = interp.Held
 // far each of the checker's tables had got before the piece being checked,
 // so that one that does not check can be taken out again.
 // `loaded` are the modules the World has, and `used` those its pieces have
-// used, which a later piece may write the names of as an earlier one did.
+// used, which a later piece may write the names of as an earlier one did:
+// `usedIds` is which module each of those names is.
 struct WorldState {
   .machine:interp.Machine,
   .count:I64 = 0,
   .marks:[I64] = [],
   .loaded:[Bytes] = [],
   .used:[Bytes] = [],
+  .usedIds:[Bytes] = [],
 }
 
 // How many `eval`s are under way, one inside another, in any World. Each
@@ -117,7 +119,7 @@ extend World {
       coreToks = lexer.lex(corelib.source, 'core.tsugi')
       innerToks = lexer.lex(corelib.inner, '%inner')
     }
-    var program = parser.parse(coreToks, 'core', false, [], true)
+    var program = parser.parse(coreToks, 'core', later: true)
     absorb(var program, parser.parse(innerToks, 'core'))
     var made = check.Info()
     let info = check.checkMore(var program, var made, false, true)
@@ -133,8 +135,13 @@ extend World {
   var .run(source:Bytes):Value {
     let s = .started()
     s^.count += 1
-    let imports = s^.used.slice(0, s^.used.count)
-    var piece = parser.parse(lexer.lex(source, 'eval'), '', false, imports)
+    var piece = parser.parse(
+      lexer.lex(source, 'eval'),
+      '',
+      false,
+      s^.used.slice(0, s^.used.count),
+      s^.usedIds.slice(0, s^.usedIds.count),
+    )
     // The modules it uses that the World has not loaded come before it.
     var program = ast.Program()
     var loaded = s^.loaded.slice(0, s^.loaded.count)
@@ -172,7 +179,10 @@ extend World {
     check.checkMore(var program, var s^.machine.info, false)
     s^.marks = []
     s^.loaded = loaded
-    for imp in piece.imports { s^.used.push(imp.name) }
+    for imp in piece.imports {
+      s^.used.push(imp.name)
+      s^.usedIds.push(imp.id)
+    }
     s^.machine.learn(program.fns)
     var value:Value = .unit
     var first = ast.Pos { line: 1, col: 1, file: 'eval' }
@@ -208,15 +218,16 @@ extend World {
 }
 
 // Adds to `program` the module that `imp` names, and before it those it
-// uses, but not those in `loaded`: as the compiler does, from the file of
-// its name, here in the current directory.
+// uses, but not those in `loaded`: as the compiler does, from its file,
+// which a piece names from the current directory and a module from where
+// its own file is.
 let loadModule(var program:ast.Program, imp:ast.Import, var loaded:[Bytes]) {
-  if imp.name == 'core' {
+  if imp.id == 'core' {
     ast.fail(imp.pos, '`core` is the compiler\'s own module')
   }
-  if ast.has(loaded, imp.name) { return }
-  loaded.push(imp.name)
-  let file = imp.name ++ '.tsugi'
+  if ast.has(loaded, imp.id) { return }
+  loaded.push(imp.id)
+  let file = ast.moduleFile('', imp.id)
   let text = match readFile(file) {
     .ok(found) => found,
     .err(_) => ast.failAs(
@@ -224,7 +235,7 @@ let loadModule(var program:ast.Program, imp:ast.Import, var loaded:[Bytes]) {
       'cannot find module `' ++ imp.name ++ '` at ' ++ file,
     ),
   }
-  let parsed = parser.parse(lexer.lex(text, file), imp.name)
+  let parsed = parser.parse(lexer.lex(text, file), imp.id)
   for used in parsed.imports { loadModule(var program, used, var loaded) }
   absorb(var program, parsed)
 }

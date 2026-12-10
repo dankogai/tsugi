@@ -364,7 +364,10 @@ let typeDecl(t:ast.TypeDecl) {
 }
 
 let program(p:ast.Program) {
-  for i in p.imports { line(0, 'use ' ++ i.name ++ ' ' ++ at(i.pos)) }
+  for i in p.imports {
+    let id = if i.id == i.name { '' } else { ' ' ++ i.id }
+    line(0, 'use ' ++ i.name ++ ' ' ++ at(i.pos) ++ id)
+  }
   for t in p.types { typeDecl(t) }
   for a in p.aliases {
     line(0, 'typealias ' ++ a.name ++ ' ' ++ a.short ++ ' ' ++ at(a.pos))

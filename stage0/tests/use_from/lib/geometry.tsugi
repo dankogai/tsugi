@@ -1,0 +1,16 @@
+// `util` is lib/util.tsugi, and `top` the one a directory up.
+use util
+use top from '../util.tsugi'
+
+struct Rect { .w:I64, .h:I64 }
+
+let area(r:Rect):I64 { r.w * r.h }
+let where():(Bytes, Bytes) { (util.name, top.name) }
+
+// Made once, however many names and paths the module is used by.
+var count = 0
+let once():I64 {
+  count += 1
+  count
+}
+let made = once()

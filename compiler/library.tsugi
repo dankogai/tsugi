@@ -69,13 +69,110 @@ let indexOf(xs:[Bytes], x:Bytes):I64 {
 // One source file. Its top-level names are known everywhere by their full
 // name, `module.name`; the file being compiled is the module "" and its
 // names stay bare.
+// `imports`: the names it uses modules by, and `ids` which module each of
+// them is: see `moduleAt`.
 // `library`: one of the eval library\'s, whose modules have hidden names:
 // what it writes as `use ast` is the module `eval%ast`.
-struct Module { .name:Bytes, .imports:[Bytes] = [], .library:Bool = false }
+struct Module {
+  .name:Bytes,
+  .imports:[Bytes] = [],
+  .ids:[Bytes] = [],
+  .library:Bool = false,
+}
 
 // The module that `mod` means by `written`, a name it uses.
 let moduleNamed(mod:Module, written:Bytes):Bytes {
-  if mod.library { \'eval%\' ++ written } else { written }
+  if mod.library { return \'eval%\' ++ written }
+  let at = indexOf(mod.imports, written)
+  if at < 0 { written } else { mod.ids[at] }
+}
+
+// Which module the file at `path` is to the module `from`, whose file it
+// is relative to. `path` is as `use` has it, less its `.tsugi`: `./a/b`,
+// `../c`, or a bare name, which is the file of that name beside `from`.
+//
+// A module is known by where its file is from the main file: by its name
+// alone if it is beside it and named as a module is, `geometry`, and else
+// by its path with `.` and `..` worked out, `./lib/geometry` or `../c`. So
+// two paths to one file are one module, and two files of one name are two.
+let moduleAt(from:Bytes, path:Bytes):Bytes {
+  var at = parts(if from.startsWith(\'./\') {
+    from.slice(2, from.count)
+  } else {
+    from
+  })
+  at.pop()
+  for part in parts(path) {
+    if part == \'.\' { continue }
+    if part == \'..\' && at.count > 0 && at[at.count - 1] != \'..\' {
+      at.pop()
+    } else {
+      at.push(part)
+    }
+  }
+  if at.count == 1 && isModuleName(at[0]) { return at[0] }
+  (if at[0] == \'..\' { \'\' } else { \'./\' }) ++ at.joined(separator: \'/\')
+}
+
+// What `path` has between its slashes: one part at least.
+let parts(path:Bytes):[Bytes] {
+  var out:[Bytes] = []
+  var from = 0
+  for i in 0 ..< path.count {
+    if path[i].u8 == 47 {
+      out.push(path.slice(from, i))
+      from = i + 1
+    }
+  }
+  out.push(path.slice(from, path.count))
+  out
+}
+
+// Whether `name` is written as a module\'s name is: as a variable\'s.
+let isModuleName(name:Bytes):Bool {
+  for i in 0 ..< name.count {
+    let c = I64(name[i].u8)
+    let lower = (c >= 97 && c <= 122) || c == 95
+    let other = (c >= 65 && c <= 90) || (c >= 48 && c <= 57)
+    if !lower && (i == 0 || !other) { return false }
+  }
+  name.count > 0
+}
+
+// The file of the module `id`, where `dir` is the main file\'s directory.
+let moduleFile(dir:Bytes, id:Bytes):Bytes {
+  dir ++ (if id.startsWith(\'./\') { id.slice(2, id.count) } else { id }) ++
+    \'.tsugi\'
+}
+
+// What `use name from \'path\'` has between its quotes, less its `.tsugi`,
+// or else what is wrong with it.
+let modulePath(text:Bytes):Result<Bytes, Bytes> {
+  if !text.startsWith(\'./\') && !text.startsWith(\'../\') {
+    return .err(\'the path of a module begins with `./` or `../`\')
+  }
+  for i in 0 ..< text.count {
+    let c = I64(text[i].u8)
+    let letter = (c >= 97 && c <= 122) || (c >= 65 && c <= 90)
+    let digit = c >= 48 && c <= 57
+    // `_`, `-`, `.` and `/`.
+    if !letter && !digit && c != 95 && (c < 45 || c > 47) {
+      return .err(
+        \'the path of a module has letters, digits, `_`, `-`, `.` \' ++
+          \'and `/` alone\',
+      )
+    }
+  }
+  if !text.endsWith(\'.tsugi\') {
+    return .err(\'a module is a file whose name ends in `.tsugi`\')
+  }
+  let path = text.slice(0, text.count - 6)
+  let found = parts(path)
+  let last = found[found.count - 1]
+  if has(found, \'\') || last == \'.\' || last == \'..\' {
+    return .err(\'this is not the path of a file\')
+  }
+  .ok(path)
 }
 
 let qualify(mod:Bytes, name:Bytes):Bytes {
@@ -955,7 +1052,8 @@ extend GlobalDecl {
   }
 }
 
-struct Import { .name:Bytes, .pos:Pos }
+// `id`: the module that `name` is to the file: see `moduleAt`.
+struct Import { .name:Bytes, .pos:Pos, .id:Bytes }
 
 // What one file parses to, and what all of a program\'s files add up to.
 struct Program {
@@ -6216,10 +6314,37 @@ prefix) {
           )
         }
         let m = .expect(.lower, \'a module name\')
+        // `use name` is the file of that name beside this one, and `from`
+        // says where another is from here.
+        var id = ast.moduleAt(.mod.name, m.text)
+        if .tok().kind == .lower && .tok().text == \'from\' && !.newline() {
+          .i += 1
+          let p = .tok()
+          if p.kind != .strLit || .newline() {
+            ast.fail(
+              p.pos,
+              \'expected the path of a module, as in `\\\'./\' ++ m.text ++
+                \'.tsugi\\\'`, found \' ++ describe(p),
+            )
+          }
+          .i += 1
+          id = ast.moduleAt(.mod.name, match ast.modulePath(p.text) {
+            .ok(path) => path,
+            .err(wrong) => ast.failAs(p.pos, wrong),
+          })
+        }
         .end()
-        if !lexer.has(.mod.imports, m.text) {
+        let known = ast.indexOf(.mod.imports, m.text)
+        if known < 0 {
           .mod.imports.push(m.text)
-          .program.imports.push(ast.Import { name: m.text, pos: m.pos })
+          .mod.ids.push(id)
+          .program.imports.push(ast.Import {
+            name: m.text,
+            pos: m.pos,
+            id: id,
+          })
+        } else if .mod.ids[known] != id {
+          ast.fail(m.pos, \'`\' ++ m.text ++ \'` is another module already\')
         }
       } else if let d = operatorDecl(.toks, .i) {
         // Precedence groups and operators, which `declarations` has read.
@@ -6371,12 +6496,14 @@ let isBlock(e:ast.Expr):Bool {
 // everything the file declares.
 // `library`: a file of the eval library, whose modules are its own.
 // `imports`: the modules it uses without saying so, as a piece that a
-// World evaluates uses those that the pieces before it did.
+// World evaluates uses those that the pieces before it did, and `ids`
+// which module each of them is.
 let parse(
   toks:[lexer.Tok],
   modName:Bytes,
   library:Bool = false,
   imports:[Bytes] = [],
+  ids:[Bytes] = [],
   // Whether to leave the bodies of functions to be parsed when they are
   // wanted, by `later` of each: core\'s, which a World may never call.
   later:Bool = false,
@@ -6386,7 +6513,12 @@ let parse(
   var parser = Parser {
     toks: toks,
     modName: modName,
-    mod: ast.Module { name: modName, library: library, imports: imports },
+    mod: ast.Module {
+      name: modName,
+      library: library,
+      imports: imports,
+      ids: ids,
+    },
     program: ast.Program(),
     later: later,
     table: operatorTable(operators ++ [declarations(toks)]),
@@ -15983,13 +16115,15 @@ typealias Function = interp.Held
 // far each of the checker\'s tables had got before the piece being checked,
 // so that one that does not check can be taken out again.
 // `loaded` are the modules the World has, and `used` those its pieces have
-// used, which a later piece may write the names of as an earlier one did.
+// used, which a later piece may write the names of as an earlier one did:
+// `usedIds` is which module each of those names is.
 struct WorldState {
   .machine:interp.Machine,
   .count:I64 = 0,
   .marks:[I64] = [],
   .loaded:[Bytes] = [],
   .used:[Bytes] = [],
+  .usedIds:[Bytes] = [],
 }
 
 // How many `eval`s are under way, one inside another, in any World. Each
@@ -16070,7 +16204,7 @@ extend World {
       coreToks = lexer.lex(corelib.source, \'core.tsugi\')
       innerToks = lexer.lex(corelib.inner, \'%inner\')
     }
-    var program = parser.parse(coreToks, \'core\', false, [], true)
+    var program = parser.parse(coreToks, \'core\', later: true)
     absorb(var program, parser.parse(innerToks, \'core\'))
     var made = check.Info()
     let info = check.checkMore(var program, var made, false, true)
@@ -16086,8 +16220,13 @@ extend World {
   var .run(source:Bytes):Value {
     let s = .started()
     s^.count += 1
-    let imports = s^.used.slice(0, s^.used.count)
-    var piece = parser.parse(lexer.lex(source, \'eval\'), \'\', false, imports)
+    var piece = parser.parse(
+      lexer.lex(source, \'eval\'),
+      \'\',
+      false,
+      s^.used.slice(0, s^.used.count),
+      s^.usedIds.slice(0, s^.usedIds.count),
+    )
     // The modules it uses that the World has not loaded come before it.
     var program = ast.Program()
     var loaded = s^.loaded.slice(0, s^.loaded.count)
@@ -16125,7 +16264,10 @@ extend World {
     check.checkMore(var program, var s^.machine.info, false)
     s^.marks = []
     s^.loaded = loaded
-    for imp in piece.imports { s^.used.push(imp.name) }
+    for imp in piece.imports {
+      s^.used.push(imp.name)
+      s^.usedIds.push(imp.id)
+    }
     s^.machine.learn(program.fns)
     var value:Value = .unit
     var first = ast.Pos { line: 1, col: 1, file: \'eval\' }
@@ -16161,15 +16303,16 @@ extend World {
 }
 
 // Adds to `program` the module that `imp` names, and before it those it
-// uses, but not those in `loaded`: as the compiler does, from the file of
-// its name, here in the current directory.
+// uses, but not those in `loaded`: as the compiler does, from its file,
+// which a piece names from the current directory and a module from where
+// its own file is.
 let loadModule(var program:ast.Program, imp:ast.Import, var loaded:[Bytes]) {
-  if imp.name == \'core\' {
+  if imp.id == \'core\' {
     ast.fail(imp.pos, \'`core` is the compiler\\\'s own module\')
   }
-  if ast.has(loaded, imp.name) { return }
-  loaded.push(imp.name)
-  let file = imp.name ++ \'.tsugi\'
+  if ast.has(loaded, imp.id) { return }
+  loaded.push(imp.id)
+  let file = ast.moduleFile(\'\', imp.id)
   let text = match readFile(file) {
     .ok(found) => found,
     .err(_) => ast.failAs(
@@ -16177,7 +16320,7 @@ let loadModule(var program:ast.Program, imp:ast.Import, var loaded:[Bytes]) {
       \'cannot find module `\' ++ imp.name ++ \'` at \' ++ file,
     ),
   }
-  let parsed = parser.parse(lexer.lex(text, file), imp.name)
+  let parsed = parser.parse(lexer.lex(text, file), imp.id)
   for used in parsed.imports { loadModule(var program, used, var loaded) }
   absorb(var program, parsed)
 }

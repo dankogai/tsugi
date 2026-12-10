@@ -446,3 +446,21 @@ held. A bare `_` there now stands for `.some(_)`, as in Swift: it asks
 whether a value is there and names nothing. One function of the standard
 library had been written as if it already did, `shift` of a lazy sequence,
 which gave the right answer all the same but never stopped early.
+
+Then `use`, beginning with questions: what does `use mod` use, and where
+is it found; and Dan's own leanings, the `import` of JavaScript as the
+model, `export` as the only access control ("other languages add too much
+levels"), some of a module's names used bare, modules from a URL, modules
+of JavaScript, and `await use(url)`. The answers were that a module was
+only ever a tsugi source file beside the file being compiled, that the
+whole program is one wasm module, and that functions nothing calls are
+already left out; and an order to do the rest in.
+
+"Now let's add `from 'path'` and importer-relative `use`" took the first
+step of it. `use name` is now the file beside the file that says so, and
+`use name from './lib/shapes.tsugi'` the file at that path from it. What
+had to change underneath was what a module is known by: no longer the
+name it is used by, but where its file is, so that two paths to one file
+are one module and two files of one name are two. A path begins with `./`
+or `../` and names its file whole, which leaves a bare name and a URL free
+for what comes next.

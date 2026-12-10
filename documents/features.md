@@ -203,7 +203,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   reads a field and `p.x = 3` assigns one. Structs can be generic, as in
   `struct Pair<A, B> { .first:A, .second:B }`, and like arrays are references
 - modules: every file is one. `use geometry` loads `geometry.tsugi` from
-  the directory of the file being compiled, and its functions, types and
+  beside the file that says so, and `use geometry from './lib/shapes.tsugi'`
+  the file at that path from it, as an `import` of JavaScript does. Its
+  functions, types and
   the choices of its unions are then written `geometry.area(s)`,
   `geometry.Point`, `geometry.Shape.rect(a, b)`. Unqualified names always mean the current file's
   own. Only the main file's statements, or else its `main`, run.

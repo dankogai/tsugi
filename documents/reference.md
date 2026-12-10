@@ -221,11 +221,13 @@ top-level variables above it.
 
 ```
 use name
+use name from './path/file.tsugi'
 ```
 
-Makes the module in `name.tsugi` available. See [Modules](#modules).
-`import name` means the same: it is the older spelling, kept for now so
-that programs written with it still compile.
+Makes a module available under `name`: the one in `name.tsugi` beside this
+file, or with `from` the one in the file at that path from this file. See
+[Modules](#modules). `import` means the same as `use`: it is the older
+spelling, kept for now so that programs written with it still compile.
 
 ### Unions
 
@@ -1978,7 +1980,9 @@ the details.
   evaluated code recurses as deeply as compiled code.
 - `use name` in the source loads `name.tsugi`, and the modules it uses,
   from the current directory, once for each World; a later piece may write
-  `name.x` without `use` again. An error in a module names its file.
+  `name.x` without `use` again. `use name from './path/file.tsugi'` is
+  the file there from the current directory. An error in a module names
+  its file.
 - `global` is a `World` made when the program starts, and `eval(source)`
   is `global.eval(source)`.
 - Evaluated code has `World`, `Value`, `eval` and `global` too: its
@@ -2014,11 +2018,25 @@ Float arithmetic never traps; it yields `inf` or `nan` as IEEE 754 says.
 
 ## Modules
 
-- Every file is a module, named after the file without `.tsugi`. A module
-  name therefore has to be a lower-case name.
-- `use name` loads `name.tsugi` from the directory of the file being
-  compiled. It is not relative to the using file's own directory, and there
-  are no nested paths. `import name` is the same.
+- Every file is a module. A file names the modules it uses, each with a
+  lower-case name that is its own choice.
+- `use name` is the file `name.tsugi` in the directory of the file that
+  says so, which need not be the directory of the file being compiled.
+- `use name from './lib/shapes.tsugi'` is the file at that path, known as
+  `name` in the file that says so. The path is from that file's directory,
+  as an `import` of JavaScript is: it begins with `./` or `../`, names
+  the file whole, with its `.tsugi`, and has letters, digits, `_`, `-`,
+  `.` and `/` alone. So `use name` is `use name from './name.tsugi'`.
+  `import` is the same as `use`, with `from` or without.
+- A module is its file. Two paths to one file are one module, whatever
+  each file that uses it calls it, and its variables are made once. Two
+  files of one name in two directories are two modules.
+- In one file a name is one module: a second `use` of the name for another
+  file is an error, and one for the same file changes nothing.
+- An error that names something of a module names it by the name of the
+  module's file if that is beside the file being compiled,
+  `geometry.Point`, and by its path from there if not:
+  `./lib/geometry.Point`.
 - What a used module declares is always written with the module's name:
   `geometry.area(s)`, `geometry.Point`, `geometry.Point(0, 0)`,
   `geometry.Shape.rect(a, b)`. This holds in expressions and types. A
@@ -2032,7 +2050,7 @@ Float arithmetic never traps; it yields `inf` or `nan` as IEEE 754 says.
 - Everything in a module is visible to the files that use it; there is no
   `private`.
 - Modules may use each other in a cycle. The file being compiled cannot be
-  used, and only its statements, or else its `main`, are
+  used, by any path, and only its statements, or else its `main`, are
   [the program](#the-program).
 - `STD` is the namespace of the standard library, which every file has:
   `STD::name` is always its `name`, even in a file that declares a `name`
@@ -2045,7 +2063,8 @@ Float arithmetic never traps; it yields `inf` or `nan` as IEEE 754 says.
   `use STD` and a type, trait or type parameter named `STD`. So nothing
   hides it. `std` is a name like any other.
 - `use core` is an error: `core` is the compiler's own name for the module
-  that `STD` is.
+  that `STD` is. A file `core.tsugi` beside the file being compiled cannot
+  be used by a path either.
 - A program that names `World`, `eval` or `global` has, besides, the
   compiler's own modules for [evaluation](#evaluation), under names that
   no file can write: they do not collide with a module of the program's

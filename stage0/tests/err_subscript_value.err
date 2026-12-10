@@ -1,0 +1,1 @@
+err_subscript_value.tsugi:10:10: error: assigned value must be Int64, found Bytes

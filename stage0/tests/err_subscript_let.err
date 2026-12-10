@@ -1,0 +1,1 @@
+err_subscript_let.tsugi:10:1: error: cannot assign to `s`: declare it with `var`

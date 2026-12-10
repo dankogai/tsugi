@@ -654,12 +654,15 @@ let Type::name(param:Type, ...):Type { body }
 let Type.name:Type { body }
 let Type.name:Type = expr
 var Type.name:Type { get { body } set { body } }
+let Type([name:Type]):Type { body }
+var Type([name:Type]):Type { get { body } set { body } }
 let Type::name = expr
 var Type::name = expr
 let Type<T, U:Bound>.name ...
 ```
 
-A type is given functions, properties and variables of its own by writing
+A type is given functions, properties, [subscripts](#subscripts) and
+variables of its own by writing
 it before the name: a dot for what every value of the type has, `::` for
 what the type itself has. A type may be given things any number of times,
 in any module of the program, and what it is given can be used everywhere
@@ -671,6 +674,7 @@ extend Type {
   var .name(param:Type, ...):Type { body }
   let ::name(param:Type, ...):Type { body }
   let .name:Type { body }
+  let ([name:Type]):Type { body }
   let ::name = expr
   ...
 }
@@ -778,6 +782,83 @@ let main() {
 212
 0
 10
+```
+
+### Subscripts
+
+```
+let Type([name:Type]):Type { body }
+let Type([name:Type]):Type = expr
+var Type([name:Type]):Type {
+  get { body }
+  set { body }
+}
+```
+
+A subscript is what `value[i]` is, for a value of a type that declares
+one. In an `extend` it is written without the type's name, as an
+operator's function is written in parentheses: `let ([i:I64]):T { ... }`.
+
+- Between the brackets is one name and its type: what is written in
+  `value[...]`. The type after the parentheses is what `value[i]` is,
+  and is required. The body is a function's body with `self` and that
+  name in scope; `= expr` is short for `{ expr }`.
+- A `let` subscript is read-only: assigning to `value[i]` is an error.
+- A `var` subscript can be assigned to as well. It has a `get` and a
+  `set`, both required, in either order; `set` runs when `value[i] = x`
+  is written, with `x` as `newValue`.
+- In `set`, `self` is the variable that was assigned into, and can be
+  given another value altogether, `self = other`, which is how the
+  subscript of a union changes it. `value` must be a `var`, or a field or
+  an element of one.
+- `value[i] += x` reads with `get` and then writes with `set`; `i` is
+  worked out twice.
+- A subscript of a subscript is assigned to from the inside out:
+  `tree[1][0] = x` reads `tree[1]`, runs its `set` for `[0]`, and then
+  runs the `set` of `tree` for `[1]` with what that left.
+- `value[i]` can be given to a parameter declared `var`, `f(var
+  value[i])`, when the subscript has a `set`: what the function leaves
+  is assigned back.
+- A type may have several subscripts, which take different types:
+  `value[0]` and `value['name']` are then two different functions. They
+  are told apart by the type itself and not by its arguments, so `[I64]`
+  and `[Bytes]`, both arrays, are one too many; a type parameter is taken
+  when no other fits.
+- Any type can be given one, numbers and `Bool` too, but for `Bytes`,
+  `String`, arrays and maps, which have their own `[]`.
+- A subscript is exported as a function is, alone or with its `extend`.
+  A trait does not ask for one, but an extension of a trait can give one
+  to every type that implements it.
+
+```tsugi
+struct Grid { .width:I64, .cells:[I64] }
+
+extend Grid {
+  var ([i:I64]):I64 {
+    get { .cells[i] }
+    set { .cells[i] = newValue }
+  }
+  var ([at:(I64, I64)]):I64 {
+    get { .cells[at.1 * .width + at.0] }
+    set { .cells[at.1 * .width + at.0] = newValue }
+  }
+  let ([row:Bytes]):[I64] {
+    if row == 'top' { .cells[0 ..< .width] } else { .cells[.width...] }
+  }
+}
+
+let main() {
+  var g = Grid(2, [1, 2, 3, 4])
+  g[0] = 10
+  g[(1, 1)] += 36
+  say((g[0], g[3], g[(0, 1)]))
+  say(g['top'])
+}
+```
+
+```text
+(10, 40, 3)
+[10, 2]
 ```
 
 ### Traits

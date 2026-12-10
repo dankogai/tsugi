@@ -1,0 +1,1 @@
+err_subscript_in_assign.tsugi:4:3: error: what is in `[]` must be Int64, found Bytes

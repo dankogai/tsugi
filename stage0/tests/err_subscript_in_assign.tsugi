@@ -1,0 +1,4 @@
+struct P { .xs:[I64] }
+extend P { var ([i:I64]):I64 { get { .xs[i] } set { .xs[i] = newValue } } }
+var p = P([1])
+p['a'] = 1

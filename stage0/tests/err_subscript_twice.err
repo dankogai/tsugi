@@ -1,0 +1,1 @@
+err_subscript_twice.tsugi:9:20: error: `Stack` already has a subscript `[I64]`

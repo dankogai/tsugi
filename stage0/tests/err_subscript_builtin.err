@@ -1,0 +1,1 @@
+err_subscript_builtin.tsugi:1:20: error: `Bytes` has its own `[i]`: it is not given a subscript

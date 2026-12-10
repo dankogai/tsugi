@@ -263,6 +263,57 @@ until the program says how; see [trait.md](trait.md). Nor has it
 arithmetic, until it has `plus` and the rest: then `p + q` is
 `p.plus(q)`, as [operators.md](operators.md#arithmetic) has it.
 
+## Subscripts
+
+`let ([i:I64]):T { ... }` in an `extend` says what `value[i]` is, and
+`var ([i:I64]):T { get { ... } set { ... } }` what `value[i] = x` does as
+well, with `x` as `newValue`. A type may have several, which take
+different types:
+
+```tsugi
+struct Scores { .names:[Bytes], .points:[I64] }
+
+extend Scores {
+  var ([name:Bytes]):I64 {
+    get {
+      for i in 0 ..< .names.count {
+        if .names[i] == name { return .points[i] }
+      }
+      0
+    }
+    set {
+      for i in 0 ..< .names.count {
+        if .names[i] == name {
+          .points[i] = newValue
+          return
+        }
+      }
+      .names.push(name)
+      .points.push(newValue)
+    }
+  }
+  let ([i:I64]):Bytes { .names[i] }
+}
+
+let main() {
+  var scores = Scores([], [])
+  scores['ada'] = 3
+  scores['alan'] = 2
+  scores['ada'] += 10
+  say((scores['ada'], scores['alan'], scores['kurt']))
+  say(scores[0])
+}
+```
+
+```text
+(13, 2, 0)
+ada
+```
+
+Outside an `extend` the type comes first, `let Scores([i:I64]):Bytes
+{ ... }`. The rules are in the
+[reference](reference.md#subscripts).
+
 ## What a struct does not have
 
 - There is no pattern for a struct in `match`: read its fields.

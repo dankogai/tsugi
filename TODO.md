@@ -26,6 +26,10 @@ golden tests there. What is left before stage0 can go:
 - More of `Range`: ends that are not integers, and assigning to a slice.
 - Properties with a getter and a setter, as in Swift, read and assigned
   like fields: `x.count` is the first property, and is built in.
+- More of subscripts: more than one value between the brackets,
+  `grid[x, y]`; two that take the same type with different arguments,
+  `[I64]` and `[Bytes]`; one that a trait asks for; and one for a range
+  of a type's own, to assign to a slice.
 - `Type.name` on a function type and on `T??`, which can now be asked
   only by way of a `typealias` or a type parameter; and more to ask of a
   type than its name.

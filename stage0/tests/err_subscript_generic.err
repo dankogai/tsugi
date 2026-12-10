@@ -1,0 +1,1 @@
+err_subscript_generic.tsugi:1:21: error: `T` declares no subscript: a value of it has no `[i]`

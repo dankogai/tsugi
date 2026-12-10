@@ -153,6 +153,12 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `var .name:T { get { ... } set { ... } }` can be: `p.name = x` runs
   `set` with `x` as `newValue`. A trait can ask for either:
   `trait Hashable { let .hashValue:I64 }`
+- subscripts: `let ([i:I64]):T { ... }` in an extension is what
+  `value[i]` is, for any type without a `[]` of its own, and
+  `var ([key:Bytes]):T { get { ... } set { ... } }` what
+  `value[key] = x` does as well. A type may have several, told apart by
+  what they take, and in `set` `self` is the variable assigned into,
+  which a union's subscript gives a new value: `tree[1][0] = x`
 - `===` and `!==`, identical and not, for any type, as JavaScript's
   `Object.is`: numbers bit for bit (`F64::zero !== -F64::zero`,
   `F64::nan === F64::nan`), anything else when it is the same object

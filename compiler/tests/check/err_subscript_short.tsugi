@@ -1,0 +1,2 @@
+struct P { .x:I64 }
+let P(x:I64):I64 { 0 }

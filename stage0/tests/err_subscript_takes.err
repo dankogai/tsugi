@@ -1,0 +1,1 @@
+err_subscript_takes.tsugi:10:7: error: `Stack` has no subscript that takes Float64: it has `[Bytes]` and `[I64]`

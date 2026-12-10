@@ -1,0 +1,1 @@
+err_subscript_lacks.tsugi:9:45: error: a `var` subscript needs a `set`: declare it with `let` if it has none

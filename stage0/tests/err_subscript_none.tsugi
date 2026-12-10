@@ -1,0 +1,3 @@
+struct P { .x:I64 }
+var p = P(1)
+say(p[0])

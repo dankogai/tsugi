@@ -1,0 +1,1 @@
+err_subscript_module/main.tsugi:5:7: error: `shelf.Shelf::[I64]` is not exported by its module

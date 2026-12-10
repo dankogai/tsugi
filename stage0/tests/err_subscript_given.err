@@ -1,0 +1,1 @@
+err_subscript_given.tsugi:8:5: error: `P` has more than one subscript that takes Int64: `[I64]` and `[Int64]`

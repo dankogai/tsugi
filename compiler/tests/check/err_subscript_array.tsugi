@@ -1,0 +1,5 @@
+struct P { .xs:[I64] }
+extend P {
+  let ([a:[I64]]):I64 { 0 }
+  let ([b:[Bytes]]):I64 { 1 }
+}

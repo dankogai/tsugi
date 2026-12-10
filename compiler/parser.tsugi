@@ -1725,6 +1725,12 @@ extend Parser {
     generic:Bool = false,
   ) {
     let settable = kw.text == 'var'
+    if .isOp('(') && .opAt(.i + 1, '[') {
+      for m in .subscriptDecl(settable, kw.pos, forTrait) {
+        methods.push(m)
+      }
+      return
+    }
     if .isOp('.') {
       if .memberCalled(.i + 1) {
         .i += 1
@@ -2016,7 +2022,9 @@ extend Parser {
   // the top of a file: an extension of `Type` that holds that one thing.
   var .memberDecl(kw:lexer.Tok, exported:Bool):ast.ImplDecl {
     let of = .extended()
-    if !.isOp('.') && !.isOp('::') {
+    // `let Type([i:Int64]):T { }` is a subscript.
+    let subscript = .isOp('(') && .opAt(.i + 1, '[')
+    if !.isOp('.') && !.isOp('::') && !subscript {
       ast.fail(
         .tok().pos,
         'expected `.` or `::` and a name after the type, found ' ++
@@ -2335,6 +2343,140 @@ extend Parser {
         ret: nil,
         body: body,
         takesSelf: true,
+      ))
+    }
+    made
+  }
+
+  // `let ([i:Int64]):Type { ... }`: what `value[i]` is, for a value of the
+  // type. It is a function of the value and of what is between the
+  // brackets, by the name `[Int64]`: the type as it is written. A type
+  // may have several, of different types, and `value[i]` is the one of
+  // the type that `i` has.
+  //
+  // `var ([i:Int64]):Type { get { ... } set { ... } }` can be assigned to
+  // as well: `value[i] = x` runs `set` with `x` as `newValue`. The setter
+  // is a second function, `[Int64]=`, of the type and not of a value:
+  // its first parameter is the variable that holds the value, by the name
+  // `self`, as if declared `var`, so that `set` may give it another.
+  var .subscriptDecl(
+    settable:Bool,
+    pos:ast.Pos,
+    conforming:Bool,
+  ):[ast.FnDecl] {
+    let open = .tok().pos
+    if conforming {
+      ast.fail(
+        open,
+        'a subscript is not what a trait asks for: declare it in an ' ++
+          '`extend` of the type alone',
+      )
+    }
+    .op('(')
+    .op('[')
+    let key = .expect(.lower, 'the name of what is in `[]`')
+    .op(':')
+    let from = .i
+    let ty = .typeExpr()
+    // The name is what the assembler takes too: of a tuple or a function,
+    // `<` and `>` stand for the parentheses and `|` for the commas.
+    var text = '['
+    for j in from ..< .i {
+      let part = .toks[j].text
+      text = text ++ if part == '(' {
+        '<'
+      } else if part == ')' {
+        '>'
+      } else if part == ',' {
+        '|'
+      } else {
+        part
+      }
+    }
+    text = text ++ ']'
+    if .isOp(',') { ast.fail(.tok().pos, 'a subscript takes one value') }
+    .op(']')
+    .op(')')
+    if !.isOp(':') {
+      ast.fail(
+        .tok().pos,
+        'expected `:` and the type of `value[' ++ key.text ++ ']`, found ' ++
+          describe(.tok()),
+      )
+    }
+    .op(':')
+    let ret = .typeExpr()
+    var getter:ast.Expr? = nil
+    var setter:ast.Expr? = nil
+    var hasGet = false
+    var hasSet = false
+    if settable {
+      .op('{')
+      while !.isOp('}') {
+        let t = .tok()
+        if t.kind == .lower && t.text == 'get' {
+          if hasGet { ast.fail(t.pos, '`get` is written twice') }
+          .next()
+          getter = .some(.block())
+          hasGet = true
+        } else if t.kind == .lower && t.text == 'set' {
+          if hasSet { ast.fail(t.pos, '`set` is written twice') }
+          .next()
+          setter = .some(.block())
+          hasSet = true
+        } else {
+          ast.fail(t.pos, 'expected `get` or `set`')
+        }
+      }
+      let close = .tok().pos
+      .op('}')
+      if !hasGet {
+        ast.fail(close, 'a `var` subscript needs a `get`')
+      }
+      if !hasSet {
+        ast.fail(
+          close,
+          'a `var` subscript needs a `set`: declare it with `let` if it ' ++
+            'has none',
+        )
+      }
+    } else if .accept('=') {
+      let value = .expr()
+      .end()
+      getter = .some(expression(
+        value.pos,
+        .blockExpr(stmts: [], tail: .some(value)),
+      ))
+    }
+    var made = [ast.fnDecl(
+      name: ast.qualify(.modName, text),
+      short: text,
+      mod: .mod,
+      pos: open,
+      tparams: [],
+      params: [
+        selfParam(pos),
+        ast.Param { name: key.text, pos: key.pos, ty: ty },
+      ],
+      ret: .some(ret),
+      body: getter ?? .block(),
+      takesSelf: true,
+    )]
+    if let body = setter {
+      made.push(ast.fnDecl(
+        name: ast.qualify(.modName, text ++ '='),
+        short: text ++ '=',
+        mod: .mod,
+        pos: open,
+        tparams: [],
+        params: [
+          selfParam(pos, true),
+          ast.Param { name: key.text, pos: key.pos, ty: ty },
+          ast.Param { name: 'newValue', pos: key.pos, ty: ret },
+        ],
+        ret: nil,
+        body: body,
+        takesSelf: false,
       ))
     }
     made

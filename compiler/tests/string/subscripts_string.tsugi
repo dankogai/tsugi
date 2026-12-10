@@ -1,0 +1,45 @@
+// Subscripts that take a String, which stage0 does not read.
+struct Index { .names:[String], .pages:[I64] }
+
+extend Index {
+  var ([name:String]):I64 {
+    get {
+      for i in 0 ..< .names.count { if .names[i] == name { return .pages[i] } }
+      0
+    }
+    set {
+      for i in 0 ..< .names.count {
+        if .names[i] == name {
+          .pages[i] = newValue
+          return
+        }
+      }
+      .names.push(name)
+      .pages.push(newValue)
+    }
+  }
+  var ([i:I64]):String {
+    get { .names[i] }
+    set { .names[i] = newValue }
+  }
+}
+
+var index = Index([], [])
+index["stra\u{df}e"] = 12
+index["caf\u{e9}"] = 7
+index["caf\u{e9}"] += 1
+say((index["stra\u{df}e"], index["caf\u{e9}"], index["none"]))
+index[0] = index[0].upper()
+say(index.names)
+say(index[`${index[1]}`])
+
+var w = World()
+say(w.eval("struct P { .xs:[I64] }"))
+say(w.eval(
+  "extend P { var ([i:I64]):I64 { get { .xs[i] } set { .xs[i] = newValue } } }",
+))
+say(w.eval("var p = P([1, 2])"))
+say(w.eval("p[1] = 20"))
+say(w.eval("p[0] += 5"))
+say(w.eval("p.xs"))
+say(w.eval("p[true]"))

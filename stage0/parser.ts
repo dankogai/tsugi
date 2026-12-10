@@ -1092,37 +1092,7 @@ export function parse(
     const name = memberName("a property name");
     op(":");
     const ret = typeExpr();
-    let body: Expr | undefined;
-    let setter: Expr | undefined;
-    if (settable) {
-      op("{");
-      while (!at("op", "}")) {
-        const t = toks[i];
-        if (at("lower", "get")) {
-          if (body !== undefined) fail(t.pos, "`get` is written twice");
-          i++;
-          body = block();
-        } else if (at("lower", "set")) {
-          if (setter !== undefined) fail(t.pos, "`set` is written twice");
-          i++;
-          setter = block();
-        } else fail(t.pos, "expected `get` or `set`");
-      }
-      const close = toks[i].pos;
-      op("}");
-      if (body === undefined) fail(close, "a `var` property needs a `get`");
-      if (setter === undefined) {
-        fail(
-          close,
-          "a `var` property needs a `set`: declare it with `let` if it " +
-            "has none",
-        );
-      }
-    } else if (accept("=")) {
-      const value = expr();
-      end();
-      body = { k: "block", pos: value.pos, stmts: [], tail: value };
-    } else body = block();
+    const { body, setter } = accessors(settable, "property");
     const made: FnDecl[] = [{
       name: qualify(modName, name.text),
       short: name.text,
@@ -1131,7 +1101,7 @@ export function parse(
       tparams: [],
       params: [self],
       ret,
-      body: body!,
+      body,
       self: true,
       prop: true,
     }];
@@ -1148,6 +1118,129 @@ export function parse(
         ],
         body: setter,
         self: true,
+      });
+    }
+    return made;
+  }
+
+  // What a property or a subscript is worked out by, after its type: a
+  // body, or `= value`; or for one declared `var`, `{ get { ... } set {
+  // ... } }`, both, in either order.
+  function accessors(
+    settable: boolean,
+    what: string,
+  ): { body: Expr; setter?: Expr } {
+    if (!settable) {
+      if (accept("=")) {
+        const value = expr();
+        end();
+        return { body: { k: "block", pos: value.pos, stmts: [], tail: value } };
+      }
+      return { body: block() };
+    }
+    let body: Expr | undefined;
+    let setter: Expr | undefined;
+    op("{");
+    while (!at("op", "}")) {
+      const t = toks[i];
+      if (at("lower", "get")) {
+        if (body !== undefined) fail(t.pos, "`get` is written twice");
+        i++;
+        body = block();
+      } else if (at("lower", "set")) {
+        if (setter !== undefined) fail(t.pos, "`set` is written twice");
+        i++;
+        setter = block();
+      } else fail(t.pos, "expected `get` or `set`");
+    }
+    const close = toks[i].pos;
+    op("}");
+    if (body === undefined) {
+      fail(close, "a `var` " + what + " needs a `get`");
+    }
+    if (setter === undefined) {
+      fail(
+        close,
+        "a `var` " + what + " needs a `set`: declare it with `let` if it " +
+          "has none",
+      );
+    }
+    return { body, setter };
+  }
+
+  // `let ([i:Int64]):Type { ... }`: what `value[i]` is, for a value of the
+  // type. It is a function of the value and of what is between the
+  // brackets, by the name `[Int64]`: the type as it is written. A type
+  // may have several, of different types, and `value[i]` is the one of
+  // the type that `i` has.
+  //
+  // `var ([i:Int64]):Type { get { ... } set { ... } }` can be assigned to
+  // as well: `value[i] = x` runs `set` with `x` as `newValue`. The setter
+  // is a second function, `[Int64]=`, of the type and not of a value:
+  // its first parameter is the variable that holds the value, by the name
+  // `self`, as if declared `var`, so that `set` may give it another.
+  function subscriptDecl(
+    settable: boolean,
+    pos: Pos,
+    conforming: boolean,
+  ): FnDecl[] {
+    const open = toks[i].pos;
+    if (conforming) {
+      fail(
+        open,
+        "a subscript is not what a trait asks for: declare it in an " +
+          "`extend` of the type alone",
+      );
+    }
+    op("(");
+    op("[");
+    const key = expect("lower", undefined, "the name of what is in `[]`");
+    op(":");
+    const from = i;
+    const ty = typeExpr();
+    // The name is what the assembler takes too: of a tuple or a function,
+    // `<` and `>` stand for the parentheses and `|` for the commas.
+    const safe: Record<string, string> = { "(": "<", ")": ">", ",": "|" };
+    const text = "[" +
+      toks.slice(from, i).map((t) => safe[t.text] ?? t.text).join("") + "]";
+    if (at("op", ",")) fail(toks[i].pos, "a subscript takes one value");
+    op("]");
+    op(")");
+    if (!at("op", ":")) {
+      fail(
+        toks[i].pos,
+        "expected `:` and the type of `value[" + key.text + "]`, found " +
+          describe(toks[i]),
+      );
+    }
+    op(":");
+    const ret = typeExpr();
+    const { body, setter } = accessors(settable, "subscript");
+    const at_: Param = { name: key.text, pos: key.pos, ty };
+    const made: FnDecl[] = [{
+      name: qualify(modName, text),
+      short: text,
+      mod,
+      pos: open,
+      tparams: [],
+      params: [selfParam(pos), at_],
+      ret,
+      body,
+      self: true,
+    }];
+    if (setter !== undefined) {
+      made.push({
+        name: qualify(modName, text + "="),
+        short: text + "=",
+        mod,
+        pos: open,
+        tparams: [],
+        params: [
+          selfParam(pos, true),
+          { ...at_ },
+          { name: "newValue", pos: key.pos, ty: ret },
+        ],
+        body: setter,
       });
     }
     return made;
@@ -1357,6 +1450,10 @@ export function parse(
     generic = false,
   ) {
     const settable = kw.text === "var";
+    if (at("op", "(") && toks[i + 1].k === "op" && toks[i + 1].text === "[") {
+      methods.push(...subscriptDecl(settable, kw.pos, forTrait));
+      return;
+    }
     if (at("op", ".")) {
       if (called(i + 1, true)) {
         i++;
@@ -1726,7 +1823,10 @@ export function parse(
   // the top of a file: an extension of `Type` that holds that one thing.
   function memberDecl(kw: Tok, exported: boolean): ImplDecl {
     const { tparams, target } = extended();
-    if (!at("op", ".") && !at("op", "::")) {
+    // `let Type([i:Int64]):T { }` is a subscript.
+    const subscript = at("op", "(") && toks[i + 1].k === "op" &&
+      toks[i + 1].text === "[";
+    if (!at("op", ".") && !at("op", "::") && !subscript) {
       fail(
         toks[i].pos,
         "expected `.` or `::` and a name after the type, found " +

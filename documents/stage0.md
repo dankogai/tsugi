@@ -468,6 +468,25 @@ reading `value.name` is rewritten into a call of it. A `var` property's
 `set` is a second function, `name=`, of `self` and `newValue`, and
 `value.name = x` is rewritten into a call of that.
 
+**Subscripts.** `let ([i:Int64]):T { body }` is a function of `self` and
+`i` under the name `[Int64]`, the type as it is written between the
+brackets (with `<`, `>` and `|` for the parentheses and commas of a tuple
+or a function, which the assembler would not take in a name). `value[i]`
+of a type that is not `Bytes`, a `String`, an array or a map is looked up
+among the subscripts its type has: the only one, or the one whose
+parameter has the type of `i`, compared by its head alone; and the index
+is rewritten into a call of it. The `set` of a `var` subscript is a
+second function, `[Int64]=`, which is not one of `self`: it belongs to
+the type and takes the value as a first parameter declared `var`, named
+`self`, then `i` and `newValue`. So `self` can be assigned to in it,
+which a function called on a value does not allow, and `value[i] = x` is
+rewritten into `Type::[Int64]=(var value, i, x)`, as `m[k] = v` of a map
+is into `mapSet(var m, k, v)`. Where `value` is itself a field, an
+element or `other[j]`, the call is given a hidden `var` that is assigned
+back afterwards, which is what a `var` argument that is not a local
+variable always gets; that assignment is how the `set` of the outer
+subscript comes to run.
+
 **Short forms.** Several things are rewritten before the emitter sees them.
 `try e` has to wait for the checker, which knows whether `e` is a `Result`
 or an `Option`: once it has the type of `e`, it puts a `match` in the

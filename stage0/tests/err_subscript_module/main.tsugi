@@ -1,0 +1,6 @@
+use shelf
+
+let main() {
+  let s = shelf.Shelf(['a'])
+  say(s[0])
+}

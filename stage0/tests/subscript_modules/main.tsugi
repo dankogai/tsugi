@@ -1,0 +1,12 @@
+// The subscripts a module exports are those of the type wherever it is.
+use shelf
+use { Shelf as S } from './shelf.tsugi'
+
+let main() {
+  var s = shelf.Shelf(['a', 'b', 'c'])
+  s[0] = 'z'
+  say((s[0], s[I8(0)], shelf.find(s, 'b')))
+  var t = S(['x'])
+  t[0] = t[0] ++ 'y'
+  say(t.books)
+}

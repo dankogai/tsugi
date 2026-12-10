@@ -1,0 +1,1 @@
+extend Bytes { let ([k:Bool]):I64 { 0 } }

@@ -1,0 +1,8 @@
+trait Sized { let .size:I64 }
+extend Sized {
+  let ([scale:I64]):I64 { .size * scale }
+}
+struct P { .xs:[I64] }
+extend P: Sized { let .size:I64 { .xs.count } }
+extend P { let ([i:Int64]):I64 { .xs[i] } }
+say(P([1])[0])

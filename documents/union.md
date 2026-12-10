@@ -320,4 +320,49 @@ circle of 2
 A union whose choices hold nothing is better declared an `enum`, which
 has all of that without being told; see [type.md](type.md#enum).
 
+## Subscripts
+
+A union may be given a [subscript](reference.md#subscripts), as any type
+may. A union is a value and has no fields to change, so the `set` of one
+gives `self` another value: in it, `self` is the variable that was
+assigned into.
+
+```tsugi
+recursive union Tree { .leaf(I64), .node([Tree]), nil }
+
+extend Tree {
+  var ([i:I64]):Tree {
+    get {
+      match self {
+        .node(kids) => if i < kids.count { kids[i] } else { nil },
+        _ => nil,
+      }
+    }
+    set {
+      var kids:[Tree] = []
+      if let .node(old) = self { kids = old }
+      while kids.count <= i { kids.push(nil) }
+      kids[i] = newValue
+      self = .node(kids)
+    }
+  }
+}
+
+let main() {
+  var t:Tree = nil
+  t[1] = .leaf(7)
+  t[0] = .node([])
+  t[0][2] = .leaf(9)
+  if let .leaf(n) = t[0][2] { say(n) }
+  if let .node(kids) = t[0] { say(kids.count) }
+  if let .leaf(n) = t[1] { say(n) }
+}
+```
+
+```text
+9
+3
+7
+```
+
 The rules are stated in full in the [reference](reference.md#unions).

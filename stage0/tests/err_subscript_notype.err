@@ -1,0 +1,1 @@
+err_subscript_notype.tsugi:9:29: error: expected `:` and the type of `value[i]`, found `{`

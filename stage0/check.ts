@@ -423,6 +423,20 @@ function fullName(
 
 // Whether a function of `params`, called on a value if `self`, is declared
 // `var .name`, which changes the value: its `self` is a `var`.
+// What a type's function of this name is called when it is there twice.
+function memberKind(short: string): string {
+  return short.startsWith("[") ? "subscript" : "function";
+}
+
+// What tells the types that two subscripts take apart: a type parameter,
+// which is any type, is "".
+function subscriptHead(t: Type): string {
+  t = prune(t);
+  if (t.k === "param") return "";
+  if (t.k === "sized") return (t.signed ? "Int" : "UInt") + t.bits;
+  return t.k === "adt" ? t.name : t.k;
+}
+
 function changes(params: { mut?: boolean }[], self?: boolean): boolean {
   return self === true && params[0]?.mut === true;
 }
@@ -1319,7 +1333,8 @@ export function check(program: Program): Info {
       if (info.fns.has(name)) {
         fail(
           m.pos,
-          "`" + trait.short + "` already has a function `" + m.short + "`",
+          "`" + trait.short + "` already has a " + memberKind(m.short) +
+            " `" + m.short + "`",
         );
       }
       const outer: TypeParam[] = ["Self", ...trait.params].map((name) => ({
@@ -1434,10 +1449,20 @@ export function check(program: Program): Info {
       ) {
         fail(m.pos, "`" + m.short + "` is built into `" + shown + "`");
       }
+      if (
+        m.short.startsWith("[") &&
+        ["Bytes", "Array", "core.Map", STRING].includes(head)
+      ) {
+        fail(
+          m.pos,
+          "`" + shown + "` has its own `[i]`: it is not given a subscript",
+        );
+      }
       if (info.fns.has(full)) {
         fail(
           m.pos,
-          "`" + shown + "` already has a function `" + m.short + "`",
+          "`" + shown + "` already has a " + memberKind(m.short) + " `" +
+            m.short + "`",
         );
       }
       const wanted = trait === undefined
@@ -1464,6 +1489,22 @@ export function check(program: Program): Info {
       const names = typeParams(all, info, d.mod);
       const params = m.params.map((p) => resolveType(info, d.mod, names, p.ty));
       let ret = m.ret ? resolveType(info, d.mod, names, m.ret) : UNIT;
+      if (m.short.startsWith("[") && !m.short.endsWith("=")) {
+        // The subscripts of a type are told apart by what they take.
+        for (const [other, f] of info.fns) {
+          if (
+            other.startsWith(head + "::[") && !other.endsWith("=") &&
+            subscriptHead(f.params[1]) === subscriptHead(params[1])
+          ) {
+            fail(
+              m.pos,
+              "`" + shown + "` already has a subscript that takes " +
+                (params[1].k === "array" ? "an Array" : showType(params[1])) +
+                ": `" + other.slice(head.length + 2) + "`",
+            );
+          }
+        }
+      }
       if (wanted !== undefined && d.trait !== undefined) {
         // It must be the trait's function with `Self` replaced by the type.
         const env = bind(
@@ -1997,6 +2038,128 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     };
   }
 
+  // The subscripts that types declare, by their names, `[Int64]` and the
+  // like: the type of what is between the brackets, as it was written.
+  let declared: string[] | undefined = undefined;
+  function subscriptNames(): string[] {
+    if (declared !== undefined) return declared;
+    const names = new Set<string>();
+    for (const full of info.fns.keys()) {
+      const at = full.indexOf("::[");
+      if (at >= 0 && full.endsWith("]")) names.add(full.slice(at + 2));
+    }
+    declared = [...names].sort();
+    return declared;
+  }
+
+  // The subscript of a value of type `on` that `value[i]` is, by its
+  // name, if the type has any: the only one, or the one that takes what
+  // `i` is. A type parameter has those its traits give.
+  function subscriptOf(on: Type, i: Expr, pos: Pos): string | undefined {
+    // Bytes, an Array, a Map and a String have their own.
+    if (on.k === "bytes" || on.k === "array" || on.k === "meta") {
+      return undefined;
+    }
+    if (on.k === "adt" && (on.name === "core.Map" || on.name === STRING)) {
+      return undefined;
+    }
+    const found = subscriptNames().filter((n) => onValue(on, n)?.self);
+    if (found.length === 0) return undefined;
+    if (found.length === 1) return found[0];
+    const taken = (n: string) => onValue(on, n)!.params[1];
+    const at = prune(expr(i));
+    if (at.k === "meta") {
+      fail(
+        i.pos,
+        "`" + showType(on) + "` has more than one subscript, and what is " +
+          "in `[]` could be of any type: give it a type",
+      );
+    }
+    const fit = found.filter((n) =>
+      subscriptHead(taken(n)) === subscriptHead(at)
+    );
+    const any = found.filter((n) => subscriptHead(taken(n)) === "");
+    const one = fit.length > 0 ? fit : any;
+    if (one.length === 1) return one[0];
+    if (one.length > 1) {
+      fail(
+        pos,
+        "`" + showType(on) + "` has more than one subscript that takes " +
+          showType(at) + ": " + one.map((n) => "`" + n + "`").join(" and "),
+      );
+    }
+    return fail(
+      i.pos,
+      "`" + showType(on) + "` has no subscript that takes " + showType(at) +
+        ": it has " + found.map((n) => "`" + n + "`").join(" and "),
+    );
+  }
+
+  // `value[i]` of a type of the program's or the library's, or of a type
+  // parameter, that has no subscript.
+  function noSubscript(on: Type, pos: Pos) {
+    if (
+      on.k === "param" ||
+      (on.k === "adt" && on.name !== "core.Map" && on.name !== STRING)
+    ) {
+      fail(
+        pos,
+        "`" + showType(on) + "` declares no subscript: a value of it has " +
+          "no `[i]`",
+      );
+    }
+  }
+
+  // A copy of what `p` is written as, as far as it is a variable, its
+  // fields and its elements: it can be looked at for its type while `p`
+  // itself stays as written, to be given as a `var`.
+  function place(p: Expr): Expr {
+    if (p.ty !== undefined) return p;
+    if (p.k === "var") return { ...p };
+    if (p.k === "field" || p.k === "index" || p.k === "caret") {
+      return { ...p, e: place(p.e) };
+    }
+    return p;
+  }
+
+  // `Type::[K]=(var value, i, v)`: the `set` of a subscript, which is
+  // given the variable to change as `mapSet` is. `head` is the type, or
+  // the trait that gives the subscript to it.
+  function subscriptSetCall(
+    pos: Pos,
+    ty: string,
+    head: string,
+    name: string,
+    value: Expr,
+    i: Expr,
+    v: Expr,
+  ): Expr {
+    let root = value;
+    while (root.k === "field" || root.k === "index") root = root.e;
+    const call: Expr = {
+      k: "call",
+      pos,
+      callee: { k: "static", pos, tyName: ty, name, namePos: pos, head },
+      args: [{ k: "inout", pos: value.pos, e: value }, i, v],
+    };
+    if (root.k === "var" || root.k === "caret") return call;
+    const hidden = "%v" + copies++;
+    (call.args[0] as Expr & { k: "inout" }).e = {
+      k: "var",
+      pos: value.pos,
+      name: hidden,
+    };
+    return {
+      k: "block",
+      pos,
+      stmts: [
+        { k: "let", pos: value.pos, name: hidden, init: value, mut: true },
+        { k: "expr", pos, e: call, semi: true },
+      ],
+      tail: undefined,
+    };
+  }
+
   // `mapSet(var m, k, v)`. A map that is not a variable, as what a call
   // returns, is put in one first.
   function mapSetCall(pos: Pos, m: Expr, k: Expr, v: Expr): Expr {
@@ -2453,6 +2616,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         want[i],
         i < skip
           ? "the value before the dot"
+          // A subscript: `[Int64]`, or `[Int64]=` with the value after.
+          : what.includes("[") &&
+              i === es.length - (what.endsWith("=`") ? 2 : 1)
+          ? "what is in `[]`"
           : what.endsWith("=`")
           ? "assigned value"
           : what === "`asyncReturn`"
@@ -4232,6 +4399,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           });
           return ranged ? on : { k: "adt", name: "core.Character", args: [] };
         }
+        const sub = subscriptOf(on, e.i, e.pos);
+        if (sub !== undefined) {
+          // A subscript is its function, called on the value.
+          const callee: Expr = {
+            k: "field",
+            pos: e.pos,
+            e: e.e,
+            name: sub,
+            namePos: e.pos,
+          };
+          Object.assign(e, { k: "call", callee, args: [e.i], reads: true });
+          return exprInner(e, hint, drop);
+        }
+        noSubscript(on, e.e.pos);
         const t = container(e.e, "indexed value");
         if (t.k === "adt") {
           // A map may not have the key, so what comes back is an Option.
@@ -5087,7 +5268,43 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           deref(target);
           expect(e.value, t.args[0], "assigned value");
         } else if (target.k === "index") {
-          const on = prune(expr(target.e));
+          // What is assigned into stays as it is written: the `set` of a
+          // subscript is given it as a `var`.
+          const on = prune(expr(place(target.e)));
+          const sub = subscriptOf(on, target.i, target.pos);
+          if (sub !== undefined) {
+            const head = typeHead(on);
+            const own = head !== undefined &&
+              info.fns.has(head + "::" + sub + "=");
+            const given = head === undefined || own
+              ? undefined
+              : inherited(info, head, sub + "=");
+            if (head === undefined || (!own && given === undefined)) {
+              fail(
+                target.pos,
+                "this subscript of `" + showType(on) + "` has no `set`: " +
+                  "it cannot be assigned to",
+              );
+            }
+            changed(target.e, "whose elements cannot be assigned to");
+            const from = given === undefined
+              ? head
+              : given.slice(0, given.length - sub.length - 3);
+            replace(
+              e,
+              subscriptSetCall(
+                e.pos,
+                head,
+                from,
+                sub + "=",
+                target.e,
+                target.i,
+                e.value,
+              ),
+            );
+            // An assignment leaves nothing, wherever it is written.
+            return exprInner(e, undefined, true);
+          }
           if (on.k === "adt" && on.name === STRING) {
             fail(
               target.pos,
@@ -5101,6 +5318,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                 "`[Byte]` and make Bytes of it with `bytes(xs)`",
             );
           }
+          noSubscript(on, target.e.pos);
           const t = container(target.e, "indexed value");
           changed(target.e, "whose elements cannot be assigned to");
           if (t.k === "adt") {

@@ -1,0 +1,11 @@
+struct Stack { .items:[I64] }
+extend Stack {
+  let ([i:I64]):I64 { .items[i] }
+  var ([k:Bytes]):I64 {
+    get { .items[0] }
+    set { .items[0] = newValue }
+  }
+}
+extend Stack { let ([i:Int64]):I64 { 0 } }
+var s = Stack([1])
+say(s[0])

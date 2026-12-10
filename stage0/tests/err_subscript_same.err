@@ -1,0 +1,1 @@
+err_subscript_same.tsugi:9:20: error: `Stack` already has a subscript that takes Int64: `[I64]`

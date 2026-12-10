@@ -1,0 +1,1 @@
+err_subscript_in.tsugi:3:12: error: what is in `[]` must be Int64, found Bool

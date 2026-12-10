@@ -330,7 +330,9 @@ ab
 `target op= value` is `target = target op value`, for `+` `-` `*` `/` `%` `++`
 `&` `|` `~` `<<` and `>>`. The target is written once but worked out twice, so
 an index such as `xs[next()]` calls `next` twice. Assigning to a
-[`var` property](reference.md#properties) runs its `set`.
+[`var` property](reference.md#properties) runs its `set`, and so does
+assigning to `x[i]` where the type of `x` has a
+[`var` subscript](reference.md#subscripts).
 
 ## Reaching in
 
@@ -340,6 +342,7 @@ an index such as `xs[next()]` calls `next` twice. Assigning to a
 | `x.name(a)`  | a call of the function `name` of the type of `x`   |
 | `x.0`        | a member of a tuple                                |
 | `x[i]`       | an element of an array or `Bytes`, or a map's `V?` |
+| `x[i]`       | a [subscript](reference.md#subscripts) of its type |
 | `f(a, b)`    | a call                                             |
 | `Type::name` | a function or variable of a type                   |
 | `.name`      | `self.name`, inside a function of a type           |

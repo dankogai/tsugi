@@ -561,3 +561,23 @@ JavaScript has an object. The tests reach no server. The three engines
 are tried on `data:` URLs, which no engine sends anything to, and what is
 sent is checked by a host that answers with what it was asked: a `Host`
 may now bring a `fetch` of its own.
+
+"Let's add `SION` and `JSON`." They had been meant for a module of their
+own, and `fetch` changed Dan's mind: what it brings back is so often JSON
+that the two "deserve to be included in `STD`", with the semantics of
+swift-sion. That library leans on Swift's subscripts, `json["a"][0] = x`,
+and tsugi had `[]` for four types of its own and no more. Asked whether
+the two types should get brackets as a special case, Dan answered with
+the general thing: "Make subscript available for any type." It is "a
+special operator like getter/setter properties", declared like them and,
+like an operator's function, in parentheses: `var ([idx:I64]):T { get {
+... } set { ... } }` and `var ([key:String]):T { ... }` side by side on
+one type. So subscripts came first. Two things had to be settled on the
+way. A type with several is asked which one by the type of what is
+between the brackets. And a `set` must be able to replace the value it is
+run on, since a union has no fields to change and SION is a union: a
+function called on a value may not assign to `self`, so the `set` of a
+subscript is not one. It takes the variable itself, as a `var` parameter
+does, by the name `self`; and `tree[1][0] = x` then works by the rule
+that `var` arguments already had, the inner value changed in a hidden
+variable and assigned back, which runs the outer `set`.

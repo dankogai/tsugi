@@ -1,0 +1,3 @@
+struct P { .xs:[I64] }
+extend P { let ([i:I64]):I64 { .xs[i] } }
+say(P([1])[true])

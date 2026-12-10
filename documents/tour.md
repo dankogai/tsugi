@@ -819,6 +819,36 @@ let main() {
 10
 ```
 
+A subscript says what `value[i]` is. It is declared in parentheses, with
+what goes between the brackets inside them, and like a property it is
+read-only with `let` and has a `get` and a `set` with `var`:
+
+```tsugi
+struct Week { .hours:[I64] }
+
+extend Week {
+  var ([day:Bytes]):I64 {
+    get { .hours[if day == 'sat' { 5 } else { 6 }] }
+    set { .hours[if day == 'sat' { 5 } else { 6 }] = newValue }
+  }
+  let ([day:I64]):I64 { .hours[day] }
+}
+
+let main() {
+  var w = Week([8, 8, 8, 8, 6, 0, 0])
+  w['sat'] = 2
+  w['sun'] += 1
+  say((w[4], w['sat'], w[6]))
+}
+```
+
+```text
+(6, 2, 1)
+```
+
+A type may have several, as `Week` has one for a name and one for a
+number; [more in the reference](reference.md#subscripts).
+
 Any type can be extended, the built-in ones included, and as often as you
 like. For a generic type the extension is generic too:
 

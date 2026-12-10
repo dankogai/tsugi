@@ -1,0 +1,61 @@
+// Subscripts of a generic type, used in its own functions, through
+// fields and elements, as `var` arguments, and given by a trait.
+struct Stack<T> { .items:[T] }
+
+extend Stack<T> {
+  var ([i:I64]):T {
+    get { .items[.items.count - 1 - i] }
+    set { .items[.items.count - 1 - i] = newValue }
+  }
+  let ([r:Range<I64>]):[T] { .items[r] }
+  var .top:T {
+    get { self[0] }
+    set { self[0] = newValue }
+  }
+  var .swap() {
+    let a = self[0]
+    self[0] = self[1]
+    self[1] = a
+  }
+}
+
+struct Shelf { .left:Stack<Bytes>, .rows:[Stack<I64>] }
+
+trait Sized { let .size:I64 }
+extend Sized {
+  let ([scale:F64]):F64 { F64(.size) * scale }
+}
+extend Shelf: Sized { let .size:I64 { .rows.count } }
+
+let bump(var n:I64) { n += 100 }
+let first<S:Sized>(s:S):F64 { s[0.5] }
+
+var top = Stack<I64>([1, 2, 3])
+
+let main() {
+  var s = Stack<Bytes>(['a', 'b', 'c'])
+  say((s[0], s[2], s[0 ..< 2]))
+  s[0] = 'z'
+  s.swap()
+  say(s.items)
+  s.top = 'top'
+  say(s.top)
+  var shelf = Shelf(s, [Stack<I64>([1, 2]), Stack<I64>([3, 4])])
+  shelf.left[1] = 'L'
+  shelf.rows[1][0] = 40
+  shelf.rows[0][1] += 9
+  say((shelf.left.items, shelf.rows[0].items, shelf.rows[1].items))
+  bump(var shelf.rows[1][1])
+  say(shelf.rows[1].items)
+  say(shelf[2.5])
+  say(first(shelf))
+  top[0] = 30
+  top[2] += 1
+  bump(var top[1])
+  say(top.items)
+  let i = { (k:I64):I64 in k + 1 }
+  say(top[i(0)])
+  say(top[if top[0] > 5 { let two = 2; two } else { 0 }])
+  let frozen = Stack<I64>([7])
+  say(frozen[0])
+}

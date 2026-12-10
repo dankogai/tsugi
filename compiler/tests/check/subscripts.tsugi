@@ -1,0 +1,90 @@
+// `let ([i:Int64]):T { ... }` in an `extend` is what `value[i]` is, and
+// `var ([i:Int64]):T { get { ... } set { ... } }` what `value[i] = x`
+// does as well. A type may have several, told apart by what they take.
+struct Grid { .w:I64, .cells:[I64] }
+
+extend Grid {
+  var ([i:I64]):I64 {
+    get { .cells[i] }
+    set { .cells[i] = newValue }
+  }
+  var ([at:(I64, I64)]):I64 {
+    get { .cells[at.1 * .w + at.0] }
+    set { .cells[at.1 * .w + at.0] = newValue }
+  }
+  // `set` may give the variable another value altogether.
+  var ([name:Bytes]):I64 {
+    get { if name == 'first' { .cells[0] } else { .cells[.cells.count - 1] } }
+    set {
+      if name == 'first' {
+        .cells[0] = newValue
+      } else {
+        self = Grid(1, [newValue])
+      }
+    }
+  }
+  // Declared `let`, it is only read.
+  let ([pick:(I64):Bool]):[I64] { .cells.filter(pick) }
+  let ([key:I64?]):I64 = key ?? -1
+}
+
+// A union is a value: its `set` gives the variable a new one.
+recursive union Tree { .leaf(I64), .node([Tree]), nil }
+
+extend Tree {
+  var ([i:I64]):Tree {
+    get {
+      match self {
+        .node(kids) => if i < kids.count { kids[i] } else { nil },
+        _ => nil,
+      }
+    }
+    set {
+      match self {
+        .node(kids) => {
+          var now = kids.slice(0, kids.count)
+          while now.count <= i { now.push(nil) }
+          now[i] = newValue
+          self = .node(now)
+        }
+        _ => { self = .node([newValue]) }
+      }
+    }
+  }
+  let .n:I64 {
+    match self {
+      .leaf(n) => n,
+      .node(kids) => kids.count,
+      nil => -1,
+    }
+  }
+}
+
+var g = Grid(2, [1, 2, 3, 4])
+say(g[3])
+g[3] = 40
+g[0] += 5
+say(g.cells)
+g[(1, 0)] = 20
+g[(0, 1)] += 1
+say((g[(0, 0)], g[(1, 0)], g[(0, 1)], g[(1, 1)]))
+say((g['first'], g['last']))
+say(g[{ $0 > 5 }])
+let none:I64? = nil
+say((g[none], g[Option.some(5)]))
+g['first'] = 9
+say(g.cells)
+g['other'] = 7
+say(g.cells)
+
+var t:Tree = nil
+t[0] = .leaf(1)
+t[2] = .leaf(3)
+say((t.n, t[0].n, t[1].n, t[2].n, t[9].n))
+// One in another: each `set` is run, the innermost first.
+t[1] = .node([])
+t[1][0] = .leaf(10)
+t[1][1] = .leaf(11)
+say((t[1].n, t[1][0].n, t[1][1].n))
+t[1][1][0] = .leaf(110)
+say(t[1][1][0].n)

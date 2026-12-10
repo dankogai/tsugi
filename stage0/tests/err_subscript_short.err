@@ -1,0 +1,1 @@
+err_subscript_short.tsugi:2:6: error: expected `.` or `::` and a name after the type, found `(`

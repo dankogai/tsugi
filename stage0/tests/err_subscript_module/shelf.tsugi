@@ -1,0 +1,5 @@
+export struct Shelf { .books:[Bytes] }
+
+extend Shelf {
+  let ([i:I64]):Bytes { .books[i] }
+}

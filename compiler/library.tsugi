@@ -5042,6 +5042,12 @@ ion
     generic:Bool = false,
   ) {
     let settable = kw.text == \'var\'
+    if .isOp(\'(\') && .opAt(.i + 1, \'[\') {
+      for m in .subscriptDecl(settable, kw.pos, forTrait) {
+        methods.push(m)
+      }
+      return
+    }
     if .isOp(\'.\') {
       if .memberCalled(.i + 1) {
         .i += 1
@@ -5335,7 +5341,9 @@ ion
   // the top of a file: an extension of `Type` that holds that one thing.
   var .memberDecl(kw:lexer.Tok, exported:Bool):ast.ImplDecl {
     let of = .extended()
-    if !.isOp(\'.\') && !.isOp(\'::\') {
+    // `let Type([i:Int64]):T { }` is a subscript.
+    let subscript = .isOp(\'(\') && .opAt(.i + 1, \'[\')
+    if !.isOp(\'.\') && !.isOp(\'::\') && !subscript {
       ast.fail(
         .tok().pos,
         \'expected `.` or `::` and a name after the type, found \' ++
@@ -5656,6 +5664,141 @@ ion
         ret: nil,
         body: body,
         takesSelf: true,
+      ))
+    }
+    made
+  }
+
+  // `let ([i:Int64]):Type { ... }`: what `value[i]` is, for a value of the
+  // type. It is a function of the value and of what is between the
+  // brackets, by the name `[Int64]`: the type as it is written. A type
+  // may have several, of different types, and `value[i]` is the one of
+  // the type that `i` has.
+  //
+  // `var ([i:Int64]):Type { get { ... } set { ... } }` can be assigned to
+  // as well: `value[i] = x` runs `set` with `x` as `newValue`. The setter
+  // is a second function, `[Int64]=`, of the type and not of a value:
+  // its first parameter is the variable that holds the value, by the name
+  // `self`, as if declared `var`, so that `set` may give it another.
+  var .subscriptDecl(
+    settable:Bool,
+    pos:ast.Pos,
+    conforming:Bool,
+  ):[ast.FnDecl] {
+    let open = .tok().pos
+    if conforming {
+      ast.fail(
+        open,
+        \'a subscript is not what a trait asks for: declare it in an \' ++
+          \'`extend` of the type alone\',
+      )
+    }
+    .op(\'(\')
+    .op(\'[\')
+    let key = .expect(.lower, \'the name of what is in `[]`\')
+    .op(\':\')
+    let from = .i
+    let ty = .typeExpr()
+    // The name is what the assembler takes too: of a tuple or a function,
+    // `<` and `>` stand for the parentheses and `|` for the commas.
+    var text = \'[\'
+    for j in from ..< .i {
+      let part = .toks[j].text
+      text = text ++ if part == \'(\' {
+        \'<\'
+      } else if part == \')\' {
+        \'>\'
+      } else if part == \',\' {
+        \'|\'
+      } else {
+        part
+      }
+    }
+    text = text ++ \']\'
+    if .isOp(\',\') { ast.fail(.tok().pos, \'a subscript takes one value\') }
+    .op(\']\')
+    .op(\')\')
+    if !.isOp(\':\') {
+      ast.fail(
+        .tok().pos,
+        \'expected `:` and the type of `value[\' ++ key.text ++ \']`, found \' \
+++
+          describe(.tok()),
+      )
+    }
+    .op(\':\')
+    let ret = .typeExpr()
+    var getter:ast.Expr? = nil
+    var setter:ast.Expr? = nil
+    var hasGet = false
+    var hasSet = false
+    if settable {
+      .op(\'{\')
+      while !.isOp(\'}\') {
+        let t = .tok()
+        if t.kind == .lower && t.text == \'get\' {
+          if hasGet { ast.fail(t.pos, \'`get` is written twice\') }
+          .next()
+          getter = .some(.block())
+          hasGet = true
+        } else if t.kind == .lower && t.text == \'set\' {
+          if hasSet { ast.fail(t.pos, \'`set` is written twice\') }
+          .next()
+          setter = .some(.block())
+          hasSet = true
+        } else {
+          ast.fail(t.pos, \'expected `get` or `set`\')
+        }
+      }
+      let close = .tok().pos
+      .op(\'}\')
+      if !hasGet {
+        ast.fail(close, \'a `var` subscript needs a `get`\')
+      }
+      if !hasSet {
+        ast.fail(
+          close,
+          \'a `var` subscript needs a `set`: declare it with `let` if it \' ++
+            \'has none\',
+        )
+      }
+    } else if .accept(\'=\') {
+      let value = .expr()
+      .end()
+      getter = .some(expression(
+        value.pos,
+        .blockExpr(stmts: [], tail: .some(value)),
+      ))
+    }
+    var made = [ast.fnDecl(
+      name: ast.qualify(.modName, text),
+      short: text,
+      mod: .mod,
+      pos: open,
+      tparams: [],
+      params: [
+        selfParam(pos),
+        ast.Param { name: key.text, pos: key.pos, ty: ty },
+      ],
+      ret: .some(ret),
+      body: getter ?? .block(),
+      takesSelf: true,
+    )]
+    if let body = setter {
+      made.push(ast.fnDecl(
+        name: ast.qualify(.modName, text ++ \'=\'),
+        short: text ++ \'=\',
+        mod: .mod,
+        pos: open,
+        tparams: [],
+        params: [
+          selfParam(pos, true),
+          ast.Param { name: key.text, pos: key.pos, ty: ty },
+          ast.Param { name: \'newValue\', pos: key.pos, ty: ret },
+        ],
+        ret: nil,
+        body: body,
+        takesSelf: false,
       ))
     }
     made
@@ -9025,7 +9168,8 @@ let declareDefaults(
     if info.fns.has(name) {
       ast.fail(
         m.pos,
-        \'`\' ++ t.short ++ \'` already has a function `\' ++ m.short ++ \'`\',
+        \'`\' ++ t.short ++ \'` already has a \' ++ memberKind(m.short) ++
+          \' `\' ++ m.short ++ \'`\',
       )
     }
     var outer = [ast.TypeParam { name: \'Self\', pos: m.pos, bounds: [] }]
@@ -9163,10 +9307,19 @@ let declareImpl(
       ast.fail(m.pos, \'`\' ++ m.short ++ \'` is built into `\' ++ shown ++ \'`\
 \')
     }
+    if m.short.startsWith(\'[\') &&
+      ast.has([\'Bytes\', \'Array\', \'core.Map\', stringName], head) {
+      ast.fail(
+        m.pos,
+        \'`\' ++ shown ++ \'` has its own `[i]`: it is not given a subscript\',
+      )
+    }
     if info.fns.has(full) {
       ast.fail(
         m.pos,
-        \'`\' ++ shown ++ \'` already has a function `\' ++ m.short ++ \'`\',
+        \'`\' ++ shown ++ \'` already has a \' ++ memberKind(m.short) ++ \' `\'\
+ ++
+          m.short ++ \'`\',
       )
     }
     var wanted:FnSig? = nil
@@ -9196,6 +9349,28 @@ let declareImpl(
     var params:[ast.Type] = []
     for p in m.params { params.push(resolveType(info, d.mod, names, p.ty)) }
     var ret = resolveOr(info, d.mod, names, m.ret)
+    if m.short.startsWith(\'[\') && !m.short.endsWith(\'=\') {
+      // The subscripts of a type are told apart by what they take.
+      for other in info.fns.keys() {
+        if !other.startsWith(head ++ \'::[\') || other.endsWith(\'=\') {
+          continue
+        }
+        let takes = ast.sure(info.fns[other]).params[1]
+        if subscriptHead(takes) == subscriptHead(params[1]) {
+          let what = if ast.kind(params[1]) == \'array\' {
+            \'an Array\'
+          } else {
+            ast.showType(params[1])
+          }
+          ast.fail(
+            m.pos,
+            \'`\' ++ shown ++ \'` already has a subscript that takes \' ++ what\
+ ++
+              \': `\' ++ other.slice(head.count + 2, other.count) ++ \'`\',
+          )
+        }
+      }
+    }
     if let w = wanted {
       // It must be the trait\'s function with `Self` replaced by the type.
       let kept = ast.sure(impl)
@@ -9527,6 +9702,34 @@ let open(p:ast.Pattern):Bool {
   }
 }
 
+// What a type\'s function of this name is called when it is there twice.
+let memberKind(short:Bytes):Bytes {
+  if short.startsWith(\'[\') { \'subscript\' } else { \'function\' }
+}
+
+// What tells the types that two subscripts take apart: a type parameter,
+// which is any type, is \'\'.
+let subscriptHead(t:ast.Type):Bytes {
+  match ast.prune(t) {
+    .paramTy => \'\',
+    .sizedTy(bits, signed) => {
+      (if signed { \'Int\' } else { \'UInt\' }) ++ bits.text().bytes
+    }
+    .adtTy(name, _, _) => name,
+    other => ast.kind(other),
+  }
+}
+
+// Names as a message lists them: `a` and `b`.
+let quoted(names:[Bytes]):Bytes {
+  var all = \'\'
+  for n in names {
+    if all != \'\' { all = all ++ \' and \' }
+    all = all ++ \'`\' ++ n ++ \'`\'
+  }
+  all
+}
+
 let variable(pos:ast.Pos, name:Bytes):ast.Expr {
   ast.expr(pos: pos, node: .varExpr(name: name))
 }
@@ -9590,6 +9793,9 @@ struct Checker {
   .bound:[Bound] = [],
   // The hidden variables made for `var` arguments so far.
   .copies:I64 = 0,
+  // The subscripts that types declare, by their names, once looked for.
+  .subscripts:[Bytes] = [],
+  .subscriptsKnown:Bool = false,
   // The top-level variables made after an `await` that have their values
   // by now, in the statement that waits.
   .given:[Bytes:Bool] = [:],
@@ -10044,9 +10250,14 @@ extend Checker {
       )
     }
     for i in 0 ..< es.count {
+      let setter = what.endsWith(\'=`\')
       let role = if i < skip {
         \'the value before the dot\'
-      } else if what.endsWith(\'=`\') {
+      } else if present(what.find(\'[\')) &&
+        i == es.count - (if setter { 2 } else { 1 }) {
+        // A subscript: `[Int64]`, or `[Int64]=` with the value after.
+        \'what is in `[]`\'
+      } else if setter {
         \'assigned value\'
       } else if what == \'`asyncReturn`\' {
         // What an `async` function resolves its Promise with.
@@ -11038,6 +11249,17 @@ e) {
       .indexExpr(var base, var i) => {
         let on = ast.prune(.infer(var base))
         if isNamed(on, stringName) { return .place(var e, base, var i, on) }
+        if let sub = .subscriptOf(on, var i, e.pos) {
+          // A subscript is its function, called on the value.
+          let callee = ast.Node.fieldExpr(e: base, name: sub, namePos: e.pos)
+          e.node = .callExpr(
+            callee: ast.expr(pos: e.pos, node: callee),
+            args: [i],
+            reads: true,
+          )
+          return .inner(var e, hint, drop)
+        }
+        .noSubscript(on, base.pos)
         let t = .container(var base, \'indexed value\', nil)
         match t {
           .adtTy(_, args, _) => {
@@ -11301,6 +11523,202 @@ e) {
       }
     }
     true
+  }
+
+  // The subscripts that types declare, by their names, `[Int64]` and the
+  // like: the type of what is between the brackets, as it was written.
+  var .subscriptNames():[Bytes] {
+    if .subscriptsKnown { return .subscripts }
+    var names:[Bytes] = []
+    for full in .info.fns.keys() {
+      if !full.endsWith(\']\') { continue }
+      if let at = full.find(\'::[\') {
+        let name = full.slice(at + 2, full.count)
+        if ast.has(names, name) { continue }
+        // Kept in order, whatever order the functions are in.
+        var k = names.count
+        names.push(name)
+        while k > 0 && name < names[k - 1] {
+          names[k] = names[k - 1]
+          k -= 1
+        }
+        names[k] = name
+      }
+    }
+    .subscripts = names
+    .subscriptsKnown = true
+    names
+  }
+
+  // The subscript `name` of a value of type `on`, if it has it: its own,
+  // one that a trait of the type gives, or for a type parameter one that
+  // its traits give.
+  let .subscriptSig(on:ast.Type, name:Bytes):FnSig? {
+    match on {
+      .paramTy(of) => {
+        for b in .boundsFor(of) {
+          if let f = .onValue(b ++ \'::\' ++ name) { return .some(f) }
+        }
+        nil
+      }
+      _ => {
+        let h = try ast.typeHead(on)
+        .onValue(.named(h, name))
+      }
+    }
+  }
+
+  // The subscript of a value of type `on` that `value[i]` is, by its
+  // name, if the type has any: the only one, or the one that takes what
+  // `i` is. A type parameter has those its traits give.
+  var .subscriptOf(on:ast.Type, var i:ast.Expr, pos:ast.Pos):Bytes? {
+    // Bytes, an Array, a Map and a String have their own.
+    let k = ast.kind(on)
+    if k == \'bytes\' || k == \'array\' || k == \'meta\' { return nil }
+    if isNamed(on, \'core.Map\') || isNamed(on, stringName) { return nil }
+    var found:[Bytes] = []
+    for n in .subscriptNames() {
+      if present(.subscriptSig(on, n)) { found.push(n) }
+    }
+    if found.count == 0 { return nil }
+    if found.count == 1 { return .some(found[0]) }
+    let at = ast.prune(.infer(var i))
+    if ast.kind(at) == \'meta\' {
+      ast.fail(
+        i.pos,
+        \'`\' ++ ast.showType(on) ++ \'` has more than one subscript, and \' ++
+          \'what is in `[]` could be of any type: give it a type\',
+      )
+    }
+    var fit:[Bytes] = []
+    var any:[Bytes] = []
+    for n in found {
+      let takes = subscriptHead(ast.sure(.subscriptSig(on, n)).params[1])
+      if takes == subscriptHead(at) { fit.push(n) }
+      if takes == \'\' { any.push(n) }
+    }
+    let one = if fit.count > 0 { fit } else { any }
+    if one.count == 1 { return .some(one[0]) }
+    if one.count > 1 {
+      ast.fail(
+        pos,
+        \'`\' ++ ast.showType(on) ++ \'` has more than one subscript that \' ++
+          \'takes \' ++ ast.showType(at) ++ \': \' ++ quoted(one),
+      )
+    }
+    ast.failAs(
+      i.pos,
+      \'`\' ++ ast.showType(on) ++ \'` has no subscript that takes \' ++
+        ast.showType(at) ++ \': it has \' ++ quoted(found),
+    )
+  }
+
+  // `value[i]` of a type of the program\'s or the library\'s, or of a type
+  // parameter, that has no subscript.
+  let .noSubscript(on:ast.Type, pos:ast.Pos) {
+    let k = ast.kind(on)
+    if k == \'param\' ||
+      (k == \'adt\' && !isNamed(on, \'core.Map\') && !isNamed(on, stringName)) \
+{
+      ast.fail(
+        pos,
+        \'`\' ++ ast.showType(on) ++ \'` declares no subscript: a value of \' +\
++
+          \'it has no `[i]`\',
+      )
+    }
+  }
+
+  // A copy of what `p` is written as, as far as it is a variable, its
+  // fields and its elements: it can be looked at for its type while `p`
+  // itself stays as written, to be given as a `var`.
+  let .written(p:ast.Expr):ast.Expr {
+    if present(p.ty) { return p }
+    match p.node {
+      .varExpr(name, local, function, targs, global) => ast.expr(
+        pos: p.pos,
+        node: .varExpr(
+          name: name,
+          local: local,
+          function: function,
+          targs: targs,
+          global: global,
+        ),
+      ),
+      .fieldExpr(e, name, namePos, function, targs, global, dot, deref) => {
+        ast.expr(
+          pos: p.pos,
+          node: .fieldExpr(
+            e: .written(e),
+            name: name,
+            namePos: namePos,
+            function: function,
+            targs: targs,
+            global: global,
+            dot: dot,
+            deref: deref,
+          ),
+        )
+      }
+      .indexExpr(e, i) => ast.expr(
+        pos: p.pos,
+        node: .indexExpr(e: .written(e), i: i),
+      ),
+      .caretExpr(e, local) => ast.expr(
+        pos: p.pos,
+        node: .caretExpr(e: .written(e), local: local),
+      ),
+      _ => p,
+    }
+  }
+
+  // `Type::[K]=(var value, i, v)`: the `set` of a subscript, which is
+  // given the variable to change as `mapSet` is. `head` is the type, or
+  // the trait that gives the subscript to it.
+  var .subscriptSetCall(
+    pos:ast.Pos,
+    ty:Bytes,
+    head:Bytes,
+    name:Bytes,
+    value:ast.Expr,
+    i:ast.Expr,
+    v:ast.Expr,
+  ):ast.Node {
+    var root = value
+    while true {
+      match root.node {
+        .fieldExpr(e: inner) => { root = inner }
+        .indexExpr(e: inner) => { root = inner }
+        _ => { break }
+      }
+    }
+    var given = value
+    var stmts:[ast.Stmt] = []
+    match root.node {
+      .varExpr => {}
+      .caretExpr => {}
+      _ => {
+        let hidden = .hide(var stmts, value, true, value.pos)
+        given = variable(value.pos, hidden)
+      }
+    }
+    let callee = ast.expr(
+      pos: pos,
+      node: .staticExpr(
+        tyName: ty,
+        mod: nil,
+        name: name,
+        namePos: pos,
+        head: head,
+      ),
+    )
+    let call = ast.Node.callExpr(
+      callee: callee,
+      args: [ast.expr(pos: value.pos, node: .inoutExpr(e: given)), i, v],
+    )
+    if stmts.count == 0 { return call }
+    stmts.push(exprStmt(pos, ast.expr(pos: pos, node: call)))
+    .blockExpr(stmts: stmts, tail: nil)
   }
 
   // `mapSet(var m, k, v)`. A map that is not a variable, as what a call
@@ -13676,13 +14094,40 @@ e type `T`
         )
       }
       .indexExpr(var base, var i) => {
-        if isNamed(ast.prune(.infer(var base)), stringName) {
+        // What is assigned into stays as it is written: the `set` of a
+        // subscript is given it as a `var`.
+        var seen = .written(base)
+        let on = ast.prune(.infer(var seen))
+        if let sub = .subscriptOf(on, var i, target.pos) {
+          let setter = sub ++ \'=\'
+          var ty = \'\'
+          var from = \'\'
+          if let h = ast.typeHead(on) {
+            ty = h
+            if .info.fns.has(h ++ \'::\' ++ setter) {
+              from = h
+            } else if let given = inherited(.info, h, setter) {
+              from = given.slice(0, given.count - setter.count - 2)
+            }
+          }
+          if from == \'\' {
+            ast.fail(
+              target.pos,
+              \'this subscript of `\' ++ ast.showType(on) ++
+                \'` has no `set`: it cannot be assigned to\',
+            )
+          }
+          .changed(base, \'whose elements cannot be assigned to\')
+          e.node = .subscriptSetCall(e.pos, ty, from, setter, base, i, value)
+          return .inner(var e, nil, true)
+        }
+        if isNamed(on, stringName) {
           ast.fail(
             target.pos,
             \'a String is not changed: `s[n]` cannot be assigned to\',
           )
         }
-        match ast.prune(.infer(var base)) {
+        match on {
           .bytesTy => {
             ast.fail(
               target.pos,
@@ -13693,6 +14138,7 @@ e type `T`
           }
           _ => {}
         }
+        .noSubscript(on, base.pos)
         let t = .container(var base, \'indexed value\', nil)
         .changed(base, \'whose elements cannot be assigned to\')
         match t {

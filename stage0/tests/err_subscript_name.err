@@ -1,0 +1,1 @@
+err_subscript_name.tsugi:9:22: error: expected the name of what is in `[]`, found `U8`

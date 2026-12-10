@@ -49,6 +49,17 @@ for n in 0 ..< 150000 {
   if back != d || d.weekday != (last.weekday + 1) % 7 { bad += 1 }
   if d.since(last) != Duration(days: 1) || d.hour != 0 { bad += 1 }
   if Date::parse(d.text()) ?? last != d { bad += 1 }
+  // The day of the year, and the week, which is read back.
+  let first = d.month == 1 && d.day == 1
+  if d.dayOfYear != if first { 1 } else { last.dayOfYear + 1 } { bad += 1 }
+  if d.dayOfWeek != if d.weekday == 0 { 7 } else { d.weekday } { bad += 1 }
+  let monday = d.dayOfWeek == 1
+  if d.weekOfYear != last.weekOfYear && !monday { bad += 1 }
+  if d.yearOfWeek != last.yearOfWeek && d.weekOfYear != 1 { bad += 1 }
+  var week = d.yearOfWeek.text()._bytes ++ '-W'
+  if d.weekOfYear < 10 { week = week ++ '0' }
+  week = week ++ d.weekOfYear.text()._bytes ++ '-' ++ d.dayOfWeek.text()._bytes
+  if Date::parse(week) ?? last != d { bad += 1 }
   if d.month == 2 && d.day == 29 { leaps += 1 }
   last = d
 }
@@ -84,10 +95,10 @@ for text in [
   }
 }
 for text in [
-  '', '2026', '2026-12', '2026-12-1', '2026-1-11', '26-12-11', '20261211',
+  '', '2026', '2026-12', '2026-12-1', '2026-1-11', '26-12-11', '202612',
   '2026-13-01', '2026-00-10', '2026-12-00', '2026-12-32', '2026-02-29',
   '1900-02-29', '2026-04-31', '2026-12-11T', '2026-12-11T09',
-  '2026-12-11T0930', '2026-12-11T24:00', '2026-12-11T09:60',
+  '2026-12-11T093', '2026-12-11T24:00', '2026-12-11T09:60',
   '2026-12-11T09:30:61', '2026-12-11T09:30:15.', '2026-12-11T09:30.5',
   '2026-12-11T09:30:15+', '2026-12-11T09:30:15+9', '2026-12-11T09:30:15+24',
   '2026-12-11T09:30:15+09:60', '2026-12-11T09:30:15+09:0',
@@ -97,6 +108,44 @@ for text in [
 ] {
   if let d = Date::parse(text) { say((text, d)) }
 }
+
+// With nothing between the parts, of the year, and of a week.
+let ofYear = { (d:Date):Bytes in
+  var out = d.text()._bytes ++ ' day'
+  for part in [d.dayOfYear, d.yearOfWeek, d.weekOfYear, d.dayOfWeek] {
+    out = out ++ ' ' ++ part.text()._bytes
+  }
+  out
+}
+for text in [
+  '20251231T230000Z', '20251231t230000z', '20251231', '20251231T2300',
+  '20251231T230000.5+0900', '2025-12-31T230000Z', '20251231T23:00:00Z',
+  '2025-365', '2025365', '2024-366', '2024366T1200Z', '2025-001', '2025123',
+  '2026-W50-5', '2026W505', '2026-W50', '2026W50', '2026-w50-5t09:30z',
+  '2026-W01-1', '2020-W53-7', '2021-W01-1', '2025-W01-1', '2026-W53-4',
+  '+0020251231', '-0000010615', '+002025-365', '+002026-W50-5',
+] {
+  if let d = Date::parse(text) {
+    say((text, ofYear(d)))
+  } else {
+    say((text, 'none'))
+  }
+}
+for text in [
+  '2025-366', '2025366', '2025-000', '2025000', '2025-W53-1', '2025W531',
+  '2026-W00-1', '2026-W54-1', '2026-W50-0', '2026-W50-8', '2026-W5-1',
+  '2026-W50-', '2026W50-5', '2026-W505', '20251', '202513011', '20251232',
+  '20250229', '2025-1231', '202512-31', '20251231T', '20251231T23',
+  '20251231T2360', '20251231T230061', '20251231T23:0000',
+  '20251231T2300:00', '20251231230000', '2025W', '+2025365',
+] {
+  if let d = Date::parse(text) { say((text, d)) }
+}
+say(ofYear(Date(year: 2026, month: 1, day: 1)))
+say(ofYear(Date(year: 2027, month: 1, day: 1)))
+say(ofYear(Date(year: 2024, month: 12, day: 31)))
+say(ofYear(Date(year: 2026, month: 1, day: 345)))
+say(ofYear(Date(F64::nan)))
 say(Date(string: '2026-12-11T09:30:00+09:00'))
 say(Date(string: String('2026-12-11')))
 say(Date(string: 'never'))

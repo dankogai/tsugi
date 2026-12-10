@@ -2106,7 +2106,9 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   range carried; `Date::parse(text)` and `Date(string: text)`, a `Date?`
   from ISO 8601; and `Date::now()`, from the clock of the machine.
 - `.year`, `.month`, `.day`, `.hour`, `.minute`, `.second`,
-  `.nanosecond` and `.weekday`, 0 for Sunday, are each an `Int64`, by
+  `.nanosecond`, `.weekday`, 0 for Sunday, `.dayOfYear`, and ISO 8601's
+  `.dayOfWeek`, 1 for Monday, `.weekOfYear` and `.yearOfWeek` are each
+  an `Int64`, by
   the Gregorian calendar in UTC, with no leap seconds.
 - `date + duration` and `date - duration` are dates, `a.since(b)` is the
   `Duration` between, and `date.text()` and `date.toISOString()` are

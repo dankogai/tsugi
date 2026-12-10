@@ -19249,56 +19249,129 @@ let dateDigits(s:Bytes, i:I64, width:I64):I64 {
 // Whether the byte of `s` at `i` is `c`.
 let dateAt(s:Bytes, i:I64, c:I64):Bool { i < s.count && I64(s[i]) == c }
 
-// The date that all of `s` is in ISO 8601, as RFC 3339 has it: a day,
-// `2026-12-11`, and after it, if any, `T` and a time, `09:30`, with its
-// seconds, their fraction and the zone, `Z` or `+09:00`, if any. A year
+// The day of the week of the day so many days from the start of 1970,
+// as ISO 8601 counts it: from 1, which is Monday, to 7.
+let dateWeekday(days:I64):I64 {
+  let n = days + 3
+  n - dateFloor(n, 7) * 7 + 1
+}
+
+// The days to the Monday that week 1 of `year` begins with: the week
+// that has 4 January in it, and so the year\'s first Thursday.
+let dateWeekOne(year:I64):I64 {
+  let fourth = dateDays(year, 1, 4)
+  fourth - dateWeekday(fourth) + 1
+}
+
+// How many of the bytes of `s` from `i` on are digits.
+let dateRun(s:Bytes, i:I64):I64 {
+  var n = 0
+  while dateDigits(s, i + n, 1) >= 0 { n += 1 }
+  n
+}
+
+// Whether the byte of `s` at `i` is the letter `c`, small or capital.
+let dateLetter(s:Bytes, i:I64, c:I64):Bool {
+  dateAt(s, i, c) || dateAt(s, i, c + 32)
+}
+
+// The days from the start of 1970 to the day that `s` begins with, in
+// ISO 8601, and where in `s` it ends; `(0, -1)` if it begins with none.
+// A day is of the calendar, `2026-12-11`, of the year, `2026-345`, or
+// of a week, `2026-W50-5`, with the `-`s or with none of them. A year
 // that is not of four digits has a sign before it.
-let dateParse(s:Bytes):Date? {
+let dateDay(s:Bytes):(I64, I64) {
+  let none = (0, -1)
   var i = 0
   var sign = 1
-  var width = 4
-  if dateAt(s, 0, 43) || dateAt(s, 0, 45) {
+  let signed = dateAt(s, 0, 43) || dateAt(s, 0, 45)
+  if signed {
     if dateAt(s, 0, 45) { sign = -1 }
     i = 1
-    width = 0
-    while dateDigits(s, i + width, 1) >= 0 { width += 1 }
-    if width < 4 || width > 11 { return nil }
   }
+  let run = dateRun(s, i)
+  let dashed = dateAt(s, i + run, 45)
+  let weekly = dateLetter(s, i + run, 87) ||
+    dashed && dateLetter(s, i + run + 1, 87)
+  // The digits of the year: all of them before a `-` or a `W`, and all
+  // but those of the month and the day, or of the day of the year,
+  // where nothing parts them.
+  var width = run
+  if !dashed && !weekly {
+    width = if !signed && run == 7 { 4 } else { run - 4 }
+  }
+  if width < 4 || width > 11 || !signed && width != 4 { return none }
   let year = dateDigits(s, i, width) * sign
-  let month = dateDigits(s, i + width + 1, 2)
-  let day = dateDigits(s, i + width + 4, 2)
-  if dateDigits(s, i, width) < 0 || !dateAt(s, i + width, 45) ||
-    !dateAt(s, i + width + 3, 45) || month < 1 || month > 12 || day < 1 {
-    return nil
+  i += width
+  if dashed { i += 1 }
+  if weekly {
+    let week = dateDigits(s, i + 1, 2)
+    if week < 1 || week > 53 { return none }
+    i += 3
+    var day = 1
+    if dashed && dateAt(s, i, 45) {
+      day = dateDigits(s, i + 1, 1)
+      i += 2
+    } else if !dashed && dateDigits(s, i, 1) >= 0 {
+      day = dateDigits(s, i, 1)
+      i += 1
+    }
+    if day < 1 || day > 7 { return none }
+    let monday = dateWeekOne(year) + (week - 1) * 7
+    if monday >= dateWeekOne(year + 1) { return none }
+    return (monday + day - 1, i)
   }
+  let first = dateDays(year, 1, 1)
+  if dateRun(s, i) == 3 {
+    let ofYear = dateDigits(s, i, 3)
+    if ofYear < 1 || first + ofYear > dateDays(year + 1, 1, 1) {
+      return none
+    }
+    return (first + ofYear - 1, i + 3)
+  }
+  let month = dateDigits(s, i, 2)
+  if dashed {
+    if !dateAt(s, i + 2, 45) { return none }
+    i += 1
+  }
+  let day = dateDigits(s, i + 2, 2)
+  if month < 1 || month > 12 || day < 1 { return none }
   let days = dateDays(year, month, day)
   let next = if month == 12 {
     dateDays(year + 1, 1, 1)
   } else {
     dateDays(year, month + 1, 1)
   }
-  if days >= next { return nil }
-  i += width + 6
+  if days >= next { return none }
+  (days, i + 4)
+}
+
+// The date that all of `s` is in ISO 8601: a day, as `dateDay` reads
+// one, and after it, if any, `T` and a time, `09:30` or `0930`, with
+// its seconds, their fraction and the zone, `Z` or `+09:00`, if any.
+// The letters may be small.
+let dateParse(s:Bytes):Date? {
+  let (days, end) = dateDay(s)
+  if end < 0 { return nil }
+  var i = end
   var seconds = days * 86400
   if i == s.count { return .some(Date(F64(seconds))) }
-  if !dateAt(s, i, 84) && !dateAt(s, i, 116) && !dateAt(s, i, 32) {
-    return nil
-  }
+  if !dateLetter(s, i, 84) && !dateAt(s, i, 32) { return nil }
   let hour = dateDigits(s, i + 1, 2)
-  let minute = dateDigits(s, i + 4, 2)
-  if hour < 0 || hour > 23 || !dateAt(s, i + 3, 58) || minute < 0 ||
-    minute > 59 {
-    return nil
-  }
+  // With `:` between the parts of the time, or with nothing.
+  let colons = dateAt(s, i + 3, 58)
+  let step = if colons { 3 } else { 2 }
+  let minute = dateDigits(s, i + 1 + step, 2)
+  if hour < 0 || hour > 23 || minute < 0 || minute > 59 { return nil }
   seconds += hour * 3600 + minute * 60
-  i += 6
+  i += 3 + step
   var part = 0
   var scale = 1
-  if dateAt(s, i, 58) {
-    let second = dateDigits(s, i + 1, 2)
+  if if colons { dateAt(s, i, 58) } else { dateDigits(s, i, 1) >= 0 } {
+    let second = dateDigits(s, i + step - 2, 2)
     if second < 0 || second > 60 { return nil }
     seconds += second
-    i += 3
+    i += step
     if dateAt(s, i, 46) || dateAt(s, i, 44) {
       i += 1
       let from = i
@@ -19312,7 +19385,7 @@ let dateParse(s:Bytes):Date? {
       if i == from { return nil }
     }
   }
-  if dateAt(s, i, 90) || dateAt(s, i, 122) {
+  if dateLetter(s, i, 90) {
     i += 1
   } else if dateAt(s, i, 43) || dateAt(s, i, 45) {
     let east = if dateAt(s, i, 43) { 1 } else { -1 }
@@ -19399,6 +19472,32 @@ extend Date {
     if !._onCalendar { return 0 }
     let n = ._days + 4
     n - dateFloor(n, 7) * 7
+  }
+  // The day of the year, from 1, which is 1 January, to 365 or 366.
+  let .dayOfYear:I64 {
+    if !._onCalendar { return 0 }
+    let days = ._days
+    let (year, _, _) = dateCivil(days)
+    days - dateDays(year, 1, 1) + 1
+  }
+  // The week as ISO 8601 counts them, under the names JavaScript\'s
+  // Temporal has. A week is from Monday to Sunday, and is of the year
+  // that its Thursday is in: `.dayOfWeek` is from 1, which is Monday, to
+  // 7; `.weekOfYear` from 1 to 52 or 53; and `.yearOfWeek` the year the
+  // week is of, which is not `.year` on some days about 1 January.
+  let .dayOfWeek:I64 { if ._onCalendar { dateWeekday(._days) } else { 0 } }
+  let .yearOfWeek:I64 {
+    if !._onCalendar { return 0 }
+    let days = ._days
+    let (year, _, _) = dateCivil(days - dateWeekday(days) + 4)
+    year
+  }
+  let .weekOfYear:I64 {
+    if !._onCalendar { return 0 }
+    let days = ._days
+    let thursday = days - dateWeekday(days) + 4
+    let (year, _, _) = dateCivil(thursday)
+    (thursday - dateWeekOne(year)) / 7 + 1
   }
   let .hour:I64 { if ._onCalendar { ._ofDay / 3600 } else { 0 } }
   let .minute:I64 { if ._onCalendar { ._ofDay % 3600 / 60 } else { 0 } }

@@ -31,8 +31,8 @@ golden tests there. What is left before stage0 can go:
   what is written in the program, `let j:JSON = ["a": 1]`; walking one
   as a sequence; and keys sorted on the way out.
 - More of `Date`: the machine's own time zone, which WASI does not
-  tell; text other than ISO 8601, by a pattern; and the week and the
-  day of the year.
+  tell; text other than ISO 8601, by a pattern; and a date made from,
+  and written as, a week or a day of the year.
 - More of subscripts: more than one value between the brackets,
   `grid[x, y]`; two that take the same type with different arguments,
   `[I64]` and `[Bytes]`; one that a trait asks for; and one for a range

@@ -665,3 +665,17 @@ a Date has them, `.hour` beside `.hours`, or a tuple. Dan took the
 struct, and for a duration that goes back, every part below zero, as
 JavaScript's Temporal has it: the parts are then always the duration
 when added up, and `Duration(parts:)` does the adding.
+
+"Now let's add the week and the day of the year AFTER fixing
+`Date::parse("20251231T230000Z")` returning `nil`. It is supposed to be
+`some(2025-12-31T23:00:00Z)`. Also make it accept `20251231t230000z`,
+case-insensitive". The page had said that ISO 8601's basic format was
+not read, and Dan's word for that was a bug, which is the better
+reading: the format with nothing between its parts is the one in file
+names and in iCalendar. So the day and the time are each read with
+their `-` and `:` or without; and since the week and the day of the
+year have texts of their own in the same standard, `2026-W50-5` and
+`2026-345`, those are read too. The properties took JavaScript's
+Temporal's names, `dayOfYear`, `weekOfYear`, `yearOfWeek` and
+`dayOfWeek`; the test walks every day of four centuries, writes each as
+a week date and reads it back.

@@ -43,6 +43,7 @@ say(SION(msgPack: "\u{6b21}".bytes).error)
 let day = Date(string: "2026-12-11T09:30:00+09:00") ?? Date(0.0)
 say((day, day.text() == "2026-12-11T00:30:00Z", Date::parse("次")))
 say(SION.date(day).toJSON())
+say((Date::parse("20251231T230000Z"), Date(string: "2026-W50-5")))
 let span = Duration(string: "PT1H30M") ?? Duration(0.0)
 say((span, span.text() == "PT1H30M", day + span, Duration::parse("次")))
 

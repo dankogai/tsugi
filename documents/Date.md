@@ -114,6 +114,10 @@ let main() {
 | `date.second`    | from 0 to 59                                          |
 | `date.nanosecond` | what is past the second, from 0 to 999999999         |
 | `date.weekday`   | the day of the week, from 0, which is Sunday, to 6    |
+| `date.dayOfYear` | the day of the year, from 1 to 365 or 366             |
+| `date.dayOfWeek` | the day of the week, from 1, which is Monday, to 7    |
+| `date.weekOfYear` | the week of the year, from 1 to 52 or 53             |
+| `date.yearOfWeek` | the year that the week is of                         |
 | `date.epoch`     | the seconds since the start of 1970, the field itself |
 
 All but the last are an `Int64`, and all are in UTC.
@@ -148,6 +152,46 @@ let main() {
   `Date(1700000000.1)` it is 99999905, not 100000000.
 - A date that the calendar does not reach, one whose seconds are `nan`
   or infinite or past what an `Int64` holds, has 0 for every part.
+
+### The week and the day of the year
+
+`.dayOfWeek`, `.weekOfYear` and `.yearOfWeek` are the week as ISO 8601
+counts it, under the names JavaScript's `Temporal` has. A week is from
+Monday to Sunday, and is of the year that its Thursday is in, so the
+first days of January may be of the last week of the year before, and
+the last of December of week 1 of the year after: there `.yearOfWeek`
+is not `.year`.
+
+```tsugi
+let main() {
+  for text in ["2026-12-11", "2025-12-31", "2027-01-01", "2024-12-31"] {
+    if let date = Date::parse(text) {
+      let week = (date.yearOfWeek, date.weekOfYear, date.dayOfWeek)
+      say((text, date.dayOfYear, week, date.weekday))
+    }
+  }
+  // The day of a year, and of a week, to the calendar.
+  say(Date::parse("2026-345"))
+  say(Date::parse("2026-W50-5"))
+  say(Date(year: 2026, month: 1, day: 345))
+}
+```
+
+```text
+(2026-12-11, 345, (2026, 50, 5), 5)
+(2025-12-31, 365, (2026, 1, 3), 3)
+(2027-01-01, 1, (2026, 53, 5), 5)
+(2024-12-31, 366, (2025, 1, 2), 2)
+some(2026-12-11T00:00:00Z)
+some(2026-12-11T00:00:00Z)
+2026-12-11T00:00:00Z
+```
+
+- `.weekday` is as JavaScript's `getDay`, with Sunday 0, and
+  `.dayOfWeek` as ISO 8601 and `Temporal`, with Sunday 7. The other six
+  days are the same number in both.
+- The day so many into a year is made by carrying:
+  `Date(year: y, month: 1, day: n)`.
 
 ## Text
 
@@ -207,8 +251,10 @@ Read, by `Date::parse(text)` and `Date(string: text)`, which take a
 
 | Part     | Written                        | Notes                              |
 | -------- | ------------------------------ | ---------------------------------- |
-| the day  | `2026-12-11`                   | alone, it is midnight in UTC       |
-| the time | `T09:30`, `T09:30:15`          | after `T`, `t` or a space          |
+| the day  | `2026-12-11`, `20261211`       | alone, it is midnight in UTC       |
+| or the day of the year | `2026-345`, `2026345` | three digits, from 001         |
+| or the day of a week | `2026-W50-5`, `2026W505`, `2026-W50` | the week of `yearOfWeek`; no day is Monday |
+| the time | `T09:30`, `T09:30:15`, `T0930`, `T093015` | after `T` or a space  |
 | the fraction | `.25`, `,25`               | after the seconds; nine digits are kept |
 | the zone | `Z`, `+09:00`, `-0800`, `+05`  | no zone is UTC                     |
 | the year | `2026`, `+012026`, `-000043`   | four digits, or a sign and four to eleven |
@@ -219,8 +265,18 @@ Read, by `Date::parse(text)` and `Date(string: text)`, which take a
   A zone moves the moment: `09:30+09:00` is `00:30Z`.
 - Second 60, which a leap second is written as, is read as the second
   after.
-- ISO 8601's other forms are not read: `20261211`, a week `2026-W50-5`,
-  a day of the year `2026-345`.
+- The day and the time are each written with what parts them, ISO
+  8601's extended format, or with nothing, its basic one:
+  `20251231T230000Z` is `2025-12-31T23:00:00Z`. Within the day, and
+  within the time, it is one or the other: `2025-1231` is `nil`.
+- The letters `T`, `Z` and `W` may be small: `20251231t230000z`.
+- A week 53 of a year that has 52, and a day 366 of a year that has
+  365, are `nil`.
+- With a sign before the year and nothing after it, the last four
+  digits are the month and the day: the day of the year is not read
+  there.
+- Not read: a month alone, `2026-12`; an hour alone, `T09`; and a time
+  with no day.
 
 ## Later, earlier and between
 
@@ -295,5 +351,5 @@ some(1815-12-10T00:00:00Z)
   for. A zone is read in text, and none is written.
 - No text but ISO 8601: no names of months or days, and no pattern to
   write or read by.
-- No week of the year and no day of the year.
+- No text of a week or of a day of the year written, only read.
 - No leap seconds.

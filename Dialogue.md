@@ -657,3 +657,11 @@ which a Float64 and a Duration each are, and nothing that was written
 before had to change. Node's timers turned out to fire up to a
 millisecond early by its own clock, which a test that measured a sleep
 with `Date::now()` found at once.
+
+"Now let's add the parts of a Duration". Its `.hours` was already all of
+it in hours, so the hours left over of its days needed another name, and
+the choice was of three: a struct at `d.parts`, names in the singular as
+a Date has them, `.hour` beside `.hours`, or a tuple. Dan took the
+struct, and for a duration that goes back, every part below zero, as
+JavaScript's Temporal has it: the parts are then always the duration
+when added up, and `Duration(parts:)` does the adding.

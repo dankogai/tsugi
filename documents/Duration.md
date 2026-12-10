@@ -95,16 +95,67 @@ is 1.5. The names are Perl's, of `Time::Seconds`.
 let main() {
   let flight = Duration(hours: 13, minutes: 45)
   say((flight.seconds, flight.minutes, flight.hours, flight.days))
-  // The hours and the minutes left over.
-  let hours = I64(flight.hours.floor())
-  say((hours, I64(flight.minutes) - hours * 60))
 }
 ```
 
 ```text
 (49500, 825, 13.75, 0.57291666666666663)
-(13, 45)
 ```
+
+## Its parts
+
+`d.parts` is what it is made of: its whole days, and the hours, the
+minutes, the seconds and the nanoseconds left over, in a struct of
+their own.
+
+```tsugi
+struct DurationParts {
+  .days:Int64 = 0,
+  .hours:Int64 = 0,
+  .minutes:Int64 = 0,
+  .seconds:Int64 = 0,
+  .nanoseconds:Int64 = 0,
+}
+```
+
+| Written                | Is                                          |
+| ---------------------- | ------------------------------------------- |
+| `d.parts`              | the parts of `d`, a `DurationParts`         |
+| `d.parts.hours`        | the hours left over of its days, from 0 to 23 |
+| `Duration(parts: p)`   | the duration that the parts are together    |
+
+```tsugi
+let main() {
+  let flight = Duration(hours: 37, minutes: 45, seconds: 30.5)
+  let p = flight.parts
+  say((p.days, p.hours, p.minutes, p.seconds, p.nanoseconds))
+  say((flight.hours, p.hours))
+  // One that goes back: every part is below zero.
+  let back = (-flight).parts
+  say((back.days, back.hours, back.minutes, back.seconds))
+  say(Duration(parts: p) == flight)
+  say(Duration(parts: DurationParts(hours: 1, minutes: 30)))
+}
+```
+
+```text
+(1, 13, 45, 30, 500000000)
+(37.758472222222224, 13)
+(-1, -13, -45, -30)
+true
+PT1H30M
+```
+
+- The parts are of the length, whichever way it goes, and each has the
+  sign of the duration, as in JavaScript's `Temporal`: together they are
+  always the duration, with no sign apart to remember.
+- `.parts.hours` is what is left over, and `.hours` is all of it:
+  of a day and a half they are 12 and 36.
+- `.nanoseconds` is as near as a `Float64` of seconds keeps it.
+- The parts of a duration whose seconds are `nan`, infinite or past
+  what an `Int64` holds are all 0.
+- A `DurationParts` may be made by hand, each part 0 if it is not
+  given, and of any size and sign: `Duration(parts:)` adds them up.
 
 ## Sums
 
@@ -236,8 +287,7 @@ the same way: `let wait<T:Elapsing>(time:T) { sleep(time) }`.
 
 ## What it does not have
 
-- No parts of its own but in its text: the hours and minutes left over
-  are worked out from `.hours` and `.minutes`, as above.
+- No weeks, months or years among its parts: the days are the largest.
 - No months and no years. The same day a month later is by the
   calendar: [`Date(year:month:day:)`](Date.md#making-one) carries.
 - No kind of its own in a [`SION`](SION.md): its seconds are a float

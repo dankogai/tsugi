@@ -2122,6 +2122,11 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
 - `.minutes`, `.hours` and `.days` are all of it in that unit, a
   `Float64`. `a + b`, `a - b`, `-a`, `d * x` and `d / x`, with `x` a
   `Float64`, and `d.abs()` are durations. `d.text()` is `PT1H30M`.
+- `d.parts` is a `DurationParts`, a struct of `.days`, `.hours`,
+  `.minutes`, `.seconds` and `.nanoseconds`, each an `Int64`: the whole
+  days and what is left over of each smaller unit, all below zero in a
+  duration that goes back. `Duration(parts: p)` is what they are
+  together.
 - `sleep(time)` takes a `Duration` or a `Float64` of seconds: each is
   of the trait `Elapsing`.
 - Each is on a page of its own: [Date.md](Date.md),

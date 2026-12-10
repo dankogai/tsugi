@@ -374,7 +374,7 @@ Every standard type is known by its bare name, and several by two:
 | `JSON`, `JSONError`                               | [JSON.md](JSON.md)                   |
 | `SION`, `SIONError`                               | [SION.md](SION.md)                   |
 | `Date`                                            | [Date.md](Date.md)                   |
-| `Duration`, `Elapsing`                            | [Duration.md](Duration.md)           |
+| `Duration`, `DurationParts`, `Elapsing`           | [Duration.md](Duration.md)           |
 | `Sequence<T>`, `Iterator<T>`, `Lazy<T>`           | [Sequence.md](Sequence.md)           |
 | `Unit`                                            | [type.md](type.md)                   |
 | `World`, `Value`                                  | [World.md](World.md)                 |

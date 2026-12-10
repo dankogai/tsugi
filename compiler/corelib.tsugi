@@ -19666,6 +19666,46 @@ extend Duration {
   }
 }
 
+// What a Duration is made of: its whole days, and the hours, minutes,
+// seconds and nanoseconds left over, each below zero in one that goes
+// back, so that together they are the duration.
+struct DurationParts {
+  .days:I64 = 0,
+  .hours:I64 = 0,
+  .minutes:I64 = 0,
+  .seconds:I64 = 0,
+  .nanoseconds:I64 = 0,
+}
+
+extend Duration {
+  // Its parts. Those of one whose seconds are no number that an Int64
+  // holds are all 0.
+  let .parts:DurationParts {
+    let all = .seconds.abs()
+    if !(all < 9223372036854775808.0) { return DurationParts() }
+    let whole = all.floor()
+    let n = I64(whole)
+    var nano = I64(((all - whole) * 1e9).round())
+    if nano > 999999999 { nano = 999999999 }
+    let sign = if .seconds < 0.0 { -1 } else { 1 }
+    DurationParts(
+      sign * (n / 86400),
+      sign * (n % 86400 / 3600),
+      sign * (n % 3600 / 60),
+      sign * (n % 60),
+      sign * nano,
+    )
+  }
+
+  // `Duration(parts: parts)`: what the parts are together.
+  let ::fromParts(parts:DurationParts):Duration {
+    let whole = F64(parts.days) * 86400.0 + F64(parts.hours) * 3600.0 +
+      F64(parts.minutes) * 60.0 + F64(parts.seconds)
+    if parts.nanoseconds == 0 { return Duration(whole) }
+    Duration(whole + F64(parts.nanoseconds) / 1e9)
+  }
+}
+
 extend Duration:Printable {
   let .text():String { textOf(._iso()) }
 }

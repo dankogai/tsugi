@@ -1,0 +1,4 @@
+use config
+let fourth = config.note('slow before')
+let late = await config.later(config.value)
+let fifth = config.note('slow after')

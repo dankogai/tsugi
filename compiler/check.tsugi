@@ -1241,7 +1241,8 @@ let checkMore(
     if g.late && !g.stmt {
       // Made by the statement that waits, which has been checked.
       gInfo.ty = zonk(gInfo.ty, g.pos)
-      if ast.isUnit(gInfo.ty) {
+      // But for the value of what a World evaluates, which may be `()`.
+      if ast.isUnit(gInfo.ty) && !g.result {
         ast.fail(g.pos, 'cannot bind a value of type Unit')
       }
       g.ty = .some(gInfo.ty)
@@ -2818,7 +2819,8 @@ extend Checker {
       if full ++ '%init' == .f.name {
         ast.fail(pos, '`' ++ name ++ '` cannot be used in its own initializer')
       }
-      if .f.short.startsWith('%stmt') || .f.short.startsWith('%eval') {
+      if .f.short.startsWith('%stmt') || .f.short.startsWith('%eval') ||
+        .f.short == '%top' {
         ast.fail(pos, '`' ++ name ++ '` is used before it is given a value')
       }
       ast.fail(

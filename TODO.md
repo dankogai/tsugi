@@ -59,8 +59,6 @@ golden tests there. What is left before stage0 can go:
 
 ## Promise
 
-- `await` at the top of a module, whose variables the file that uses it
-  would then wait for; and at the top of the source a `World` evaluates.
 - More of [`fetch`](documents/Promise.md): a method other than `GET`,
   headers and a body to send, the headers of the answer, and a body that
   comes in parts.
@@ -69,8 +67,6 @@ golden tests there. What is left before stage0 can go:
   input and files without holding everything else up.
 - A Promise that can be given up, and a time limit that does more than
   race a `sleep`.
-- A `World` that runs by itself what the source it evaluates has put off:
-  now that source calls `STD::asyncRun()`.
 - In a function of a type, a choice written `.name(x)` before an `await`
   in the same expression is taken for a function of the type, and wants
   its union's name.

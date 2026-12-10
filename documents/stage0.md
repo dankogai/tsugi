@@ -712,17 +712,30 @@ end of each `async` function and closure the parser hands its body to
   that runs meanwhile can change it, which is so of a literal, a closure
   and a name the function cannot assign to.
 
-An `await` at the top of the file being compiled is the same rewriting
-of what the file has there. From the first variable or statement with an
-`await` in it, the parser gathers the rest of them into one statement,
-the body of a function that returns nothing, and has it rewritten. A
-variable among them stays a top-level variable, declared `late`, with no
+An `await` at the top of a file is the same rewriting of what the files
+have there, and it is the loader's work, `gatherTop` of `awaits.ts`, since
+it takes the whole program: the variables and statements of every file,
+in the order they are made in. From the first with an `await` in it, the
+rest are gathered a file at a time, each file's into one statement, the
+body of a function that returns nothing, which is rewritten. A variable
+among them stays a top-level variable, declared `late`, with no
 initializer of its own: its `let` in that statement carries its full
 name, and to the checker and the emitter such a `let` gives the variable
 its value, a `global.set`, where any other declares a local. The checker
 counts the variable as made from that `let` on, and takes its type from
-it. Where the file has no statements, the gathered one ends with a call
-of `main`, since `_start` no longer makes that call itself.
+it.
+
+One function could not hold what several files have, as each is checked
+with its own file's names. So each file's statement hands its body to
+core's `asyncTop`, which runs it at once or keeps it until the one before
+has ended, and each body ends with `asyncTopNext()`, which starts the
+next. Where the file being compiled has no statements, the last body
+calls `main` first, since `_start` no longer makes that call itself.
+
+A `World` does the same with each piece that waits, or that uses a module
+that does, and then runs core's `asyncRun` itself, interpreted, before
+`eval` returns. The last statement of such a piece is made a variable, so
+that its value is there to give once it has come.
 
 Nothing after the parser knows of the rest of it, and the emitter has one
 line for it: `_start` ends with a call of core's `asyncRun` if the program can

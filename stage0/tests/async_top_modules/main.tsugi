@@ -1,0 +1,8 @@
+use other
+use slow
+use config
+say((config.value, other.double, slow.late))
+say(other.describe())
+let mine = await config.later(slow.late)
+say(mine)
+say(config.made)

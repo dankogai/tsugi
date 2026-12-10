@@ -27,7 +27,7 @@ import {
   type TypeExpr,
   type TypeParam,
 } from "./ast.ts";
-import { rewriteAsync, waitIn, waits } from "./awaits.ts";
+import { rewriteAsync } from "./awaits.ts";
 import { lex } from "./lexer.ts";
 import { checkRegExp } from "./regexp.ts";
 import type { Fix, Tok, TokKind } from "./lexer.ts";
@@ -2893,19 +2893,11 @@ export function parse(
           mut: true,
         });
       } else {
-        // The file being compiled may wait here: see below.
+        // A file may wait here: `gatherTop` of awaits.ts does the rest,
+        // when the whole program is there.
         inAsync = true;
-        const decl = letDecl(kw);
+        program.globals.push(letDecl(kw));
         inAsync = false;
-        const waited = modName === "" ? undefined : waitIn(decl.init);
-        if (waited !== undefined) {
-          fail(
-            waited.pos,
-            "`await` at the top of a file is for the file being compiled: " +
-              "in a module it goes in an `async` function",
-          );
-        }
-        program.globals.push(decl);
       }
       asyncTaken();
     } else {
@@ -2943,79 +2935,6 @@ export function parse(
         stmt: true,
       });
     }
-  }
-  // An `await` at the top of the file being compiled. From the first
-  // variable or statement that has one, the rest of them are one
-  // statement, rewritten as the body of an `async` function is: what
-  // follows an `await` runs when its value is there. A variable among
-  // them is still the file's, there for every function, but it is that
-  // statement that gives it its value, with a `let` that names it. A file
-  // without statements runs its `main` when its variables are made, so
-  // here the statement ends by calling it.
-  const first = program.globals.findIndex((g) => waits(g.init));
-  if (first >= 0) {
-    const rest = program.globals.slice(first);
-    const pos = rest[0].pos;
-    const stmts: Stmt[] = [];
-    for (const g of rest) {
-      if (g.stmt) {
-        stmts.push(...(g.init as Expr & { k: "block" }).stmts);
-      } else {
-        stmts.push({
-          k: "let",
-          pos: g.pos,
-          name: g.short,
-          ann: g.ann,
-          init: g.init,
-          mut: g.mut,
-          global: g.name,
-        });
-      }
-    }
-    const main = program.fns.find((f) => f.name === "main");
-    const callsMain = main !== undefined &&
-      !program.globals.some((g) => g.stmt);
-    if (main !== undefined && callsMain) {
-      const at = main.pos;
-      stmts.push({
-        k: "expr",
-        pos: at,
-        e: {
-          k: "call",
-          pos: at,
-          callee: { k: "var", pos: at, name: "main" },
-          args: [],
-        },
-        semi: true,
-      });
-    }
-    const short = "%stmt" + statements++;
-    program.globals = [
-      ...program.globals.slice(0, first),
-      {
-        name: short,
-        short,
-        mod,
-        pos,
-        init: rewriteAsync(
-          { k: "block", pos, stmts },
-          undefined,
-          [],
-          made,
-          true,
-          true,
-        ),
-        mut: false,
-        stmt: true,
-        late: true,
-        callsMain,
-      },
-      ...rest.filter((g) => !g.stmt).map((g): GlobalDecl => ({
-        ...g,
-        init: { k: "block", pos: g.pos, stmts: [] },
-        late: true,
-      })),
-    ];
   }
   return program;
 }

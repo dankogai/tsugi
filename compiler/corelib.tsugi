@@ -3629,6 +3629,30 @@ let asyncJoin<T>():AsyncJoin<T> {
 // resolved with.
 let asyncPromise<T>():Promise<T> { Promise<T>() }
 
+// What files have at their tops from the first `await` among them on,
+// each as a function that calls `asyncTopNext` when it has ended. They run
+// one after another, as they would with nothing to wait for: the first at
+// once, and each of the others when the one before it has ended.
+var asyncTops:Array<():Unit> = []
+var asyncTopBusy = false
+let asyncTop(run:():Unit) {
+  if asyncTopBusy {
+    asyncTops.push(run)
+    return
+  }
+  asyncTopBusy = true
+  run()
+}
+let asyncTopNext() {
+  if asyncTops.count == 0 {
+    asyncTopBusy = false
+    return
+  }
+  let run = asyncTops[0]
+  asyncTops = asyncTops.shift()
+  run()
+}
+
 // A loop any turn of which may end later. `step` is one turn, and is
 // given `next`, which it calls when the turn is over and another is to
 // begin. A turn that calls it before it returns is followed by the next

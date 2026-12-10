@@ -144,9 +144,46 @@ start
   can stand above `async let main()`.
 - `return` and `try` have no function to leave there, as in any statement
   at the top of a file.
-- Only the file being compiled waits at its top. The variables of a
-  module it uses are made before it runs, so there `await` goes in a
-  function.
+
+A module has no statements at its top, but it can wait in what its
+variables are made of, and the files that use it then wait for it.
+
+`settings.tsugi`:
+
+```tsugi
+async let load(name:Bytes):I64 {
+  await sleep(0.01)
+  name.count
+}
+
+let width = await load('width')
+```
+
+`main.tsugi`:
+
+```tsugi
+use settings
+
+let twice = settings.width * 2
+say((settings.width, twice))
+```
+
+```text
+(5, 10)
+```
+
+- Files take turns, in the order a program makes its variables in: a
+  module before the files that use it, and the file being compiled last.
+  From the first file that waits, each one makes its variables and runs
+  its statements when the one before it is through, whether it waits
+  itself or not. So `twice` above is made when `settings.width` is there.
+- Variables that come before the first `await` of the whole program are
+  made as ever, before anything waits.
+- `main` runs last of all, after the awaited variables of every module.
+
+The source that a [`World`](World.md) evaluates can wait at its top too,
+and use modules that do: `w.eval("await twice(21)")` is `ok(42)`.
+[World.md](World.md#waiting) has what `eval` does then.
 
 ## One that may fail
 
@@ -276,8 +313,6 @@ that, and Promise itself is in `core`:
 
 Not there yet:
 
-- `await` at the top of a module, and at the top of the source that a
-  [`World`](World.md) evaluates: there it goes in a function.
 - A parameter declared `var` in an `async` function: the caller's variable
   is not there to change once the call has returned.
 - `await` in what is assigned to, `xs[await i] = v`: name what is awaited
@@ -285,5 +320,3 @@ Not there yet:
 - In a function of a type, `.name(x)` written before an `await` in the
   same expression is read as a function of the type, so a choice of a
   union there wants its union's name, `Shape.rect(x)`.
-- A [`World`](World.md) runs what the source it evaluates has put off only
-  when that source says so, with `STD::asyncRun()`.

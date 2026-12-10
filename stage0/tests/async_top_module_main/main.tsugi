@@ -1,0 +1,8 @@
+// The file being compiled has no statements and waits for nothing: its
+// `main` runs when the modules have made their variables.
+use config
+let twice = config.value * 2
+let main() {
+  say((config.value, twice))
+  say(config.made)
+}

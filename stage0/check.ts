@@ -2310,7 +2310,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         pos,
         full + "%init" === f.name
           ? "`" + name + "` cannot be used in its own initializer"
-          : f.short.startsWith("%stmt") || f.short.startsWith("%eval")
+          : f.short.startsWith("%stmt") || f.short.startsWith("%eval") ||
+              f.short === "%top"
           ? "`" + name + "` is used before it is given a value"
           : "`" + name + "` is declared after `" + f.short +
             "`, which cannot use it",

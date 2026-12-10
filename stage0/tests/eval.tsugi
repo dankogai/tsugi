@@ -225,15 +225,36 @@ show(var copies, 'let grown(xs:[I64]):[I64] { var ys = xs; ys.push(0); ys }')
 show(var copies, 'let base = [5]; [grown(base), base]')
 show(var copies, 'var rows = [[0]]; for var row in rows { row.push(1) }; let first = rows[0]; rows[0].push(2); [first, rows[0]]')
 
-// A function can wait, and what it puts off runs when the source says so.
-// The source itself does not wait at its top yet.
+// A function can wait, and what a piece puts off runs before `eval` gives
+// its value. A piece can wait at its top, and its value is then that of
+// its last statement all the same.
 var waiting = World()
 show(var waiting, 'async let twice(n:I64):I64 { await sleep(0.001); n * 2 }')
 show(var waiting, 'var got = 0')
 show(var waiting, 'twice(21).then { got = $0 }; got')
-show(var waiting, 'STD::asyncRun(); got')
-show(var waiting, 'let late = await twice(1)')
+show(var waiting, 'got')
+show(var waiting, 'await twice(4)')
+show(var waiting, 'let late = await twice(1); late + 1')
+show(var waiting, 'late')
 show(var waiting, 'await sleep(0.001)')
+show(var waiting, 'var total = 0; for i in 0 ..< 3 { total += await twice(i) }; total')
+show(var waiting, 'await twice(await twice(1)) + late')
+show(var waiting, 'let z = await twice(1); return')
+// A piece that traps after its `await` does not hold up the next.
+show(var waiting, 'let zero = await twice(0); 1 / zero')
+show(var waiting, 'await twice(3)')
+// What nothing resolves is still awaited when there is nothing left to run.
+show(var waiting, 'let p = Promise<I64>()')
+show(var waiting, 'let y = await p; y')
+show(var waiting, 'y')
+show(var waiting, 'let never = await p')
+show(var waiting, 'await twice(5)')
+show(var waiting, 'p.resolve(7)')
+show(var waiting, '(y, never)')
+// A module that waits at its top is waited for by the piece that uses it.
+writeFile('evalslow.tsugi', 'async let later(n:I64):I64 {\n  await sleep(0.001)\n  n\n}\nlet ten = await later(10)\n')
+show(var waiting, 'use evalslow; evalslow.ten + 1')
+show(var waiting, 'let more = await evalslow.later(late); more + evalslow.ten')
 
 // The String of `b`, which is UTF-8.
 let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }

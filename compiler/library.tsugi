@@ -433,7 +433,7 @@ recursive union StmtNode {
     // the call: `init` is a place, made to hold a value of its own.
     unique:Bool = false,
     // The full name of the top-level variable this gives its value, where
-    // it is no local: one made after an `await` at the top of the file.
+    // it is no local: one made after an `await` at the top of a file.
     global:Bytes = \'\',
   ),
   // `semi` is false for a block-like expression used as a statement.
@@ -906,12 +906,12 @@ struct GlobalDecl {
   // The last statement of what the eval library evaluates, whose value is
   // kept, whatever its type.
   .result:Bool,
-  // A variable made after an `await` at the top of the file: a `let` in
+  // A variable made after an `await` at the top of a file: a `let` in
   // the statement that waits gives it its value, and `init` is nothing.
-  // That statement is `late` too.
+  // That statement is `late` too: see `gatherTop` of awaits.
   .late:Bool,
-  // That statement, where the file has no statement of its own: it ends
-  // by calling `main`, if there is one.
+  // Such a statement, in a program whose main file has no statements of
+  // its own: the last of them ends by calling `main`.
   .callsMain:Bool,
   ._cell:GlobalCell^,
 }
@@ -2145,20 +2145,6 @@ let waits(e:ast.Expr):Bool {
   false
 }
 
-// The first of them, if there is one.
-let waitIn(e:ast.Expr):ast.Expr? {
-  match e.node {
-    .unaryExpr(op: op) => {
-      if op == \'await\' { return .some(e) }
-    }
-    _ => {}
-  }
-  for k in kids(e) {
-    if let found = waitIn(k) { return .some(found) }
-  }
-  nil
-}
-
 extend Rewriter {
   let .fresh():Bytes {
     let n = ._state^.count
@@ -2823,6 +2809,124 @@ let rewrite(
   let out = rewriter.whole(body, ret, quiet)
   count = state^.count
   out
+}
+
+// An `await` at the top of a file. `globals` are the top-level variables
+// and statements of a program in the order they are made, a module\'s
+// after those of the modules it uses. From the first of them that has an
+// `await` in it, what each file has left is gathered into one statement
+// and rewritten as the body of an `async` function is: what follows an
+// `await` runs when its value is there. The statement hands that to
+// core\'s `asyncTop`, which runs the files one after another, and it ends
+// by calling `asyncTopNext`, for the next file to begin.
+//
+// A variable among them is still a top-level one, there for every
+// function, but it is `late`: it is that statement that gives it its
+// value, with a `let` that names it. A file without statements runs its
+// `main` when its variables are made, so here the last statement calls
+// it: `main` is that function, if the program has one.
+let gatherTop(globals:[ast.GlobalDecl], main:ast.FnDecl?):[ast.GlobalDecl] {
+  var first = -1
+  var scripted = false
+  for at in 0 ..< globals.count {
+    if globals[at].stmt { scripted = true }
+    if first < 0 && waits(globals[at].init) { first = at }
+  }
+  if first < 0 { return globals }
+  let callsMain = match main {
+    .some(_) => !scripted,
+    nil => false,
+  }
+  var out:[ast.GlobalDecl] = []
+  for at in 0 ..< first { out.push(globals[at]) }
+  // What each file has from there on: those of one file are together.
+  var at = first
+  var last = \'\'
+  while at < globals.count {
+    last = globals[at].mod.name
+    var end = at + 1
+    while end < globals.count && globals[end].mod.name == last { end += 1 }
+    let ends = callsMain && end == globals.count && last == \'\'
+    topRun(var out, globals, at, end, if ends { main } else { nil }, callsMain)
+    at = end
+  }
+  // The file being compiled comes last, with or without variables.
+  if callsMain && last != \'\' { topRun(var out, globals, at, at, main, true) }
+  out
+}
+
+// The statement that is what one file has at its top, `globals[from]` up
+// to `globals[to]`, added to `out` with its variables after it. `main` is
+// the function it ends by calling, if it does.
+let topRun(
+  var out:[ast.GlobalDecl],
+  globals:[ast.GlobalDecl],
+  from:I64,
+  to:I64,
+  main:ast.FnDecl?,
+  callsMain:Bool,
+) {
+  var mod = ast.Module { name: \'\' }
+  var pos = ast.Pos { line: 1, col: 1, file: \'\' }
+  if from < to {
+    mod = globals[from].mod
+    pos = globals[from].pos
+  } else if let f = main {
+    mod = f.mod
+    pos = f.pos
+  }
+  var stmts:[ast.Stmt] = []
+  var late:[ast.GlobalDecl] = []
+  for at in from ..< to {
+    let g = globals[at]
+    if g.stmt {
+      match g.init.node {
+        .blockExpr(stmts: inner) => { for s in inner { stmts.push(s) } }
+        _ => {}
+      }
+    } else {
+      stmts.push(ast.stmt(pos: g.pos, node: .letStmt(
+        name: g.short,
+        ann: g.ann,
+        init: g.init,
+        mut: g.mut,
+        global: g.name,
+      )))
+      late.push(ast.globalDecl(
+        name: g.name,
+        short: g.short,
+        mod: g.mod,
+        pos: g.pos,
+        ann: g.ann,
+        init: nothing(g.pos),
+        mut: g.mut,
+        result: g.result,
+        late: true,
+      ))
+    }
+  }
+  if let f = main { stmts.push(statement(callOf(named(\'main\', f.pos), []))) }
+  stmts.push(statement(standardCall(\'asyncTopNext\', pos)))
+  var count = 0
+  let body = rewrite(blockOf(pos, stmts), nil, [], var count, true, true)
+  let run = ast.expr(
+    pos: pos,
+    node: .lambdaExpr(params: [], ret: nil, body: body),
+  )
+  let started = methodOf(named(\'STD\', pos), \'asyncTop\', [run])
+  out.push(ast.globalDecl(
+    name: ast.qualify(mod.name, \'%top\'),
+    short: \'%top\',
+    mod: mod,
+    pos: pos,
+    ann: nil,
+    init: blockOf(pos, [statement(started)]),
+    mut: false,
+    stmt: true,
+    late: true,
+    callsMain: callsMain,
+  ))
+  for g in late { out.push(g) }
 }
 '''
 
@@ -6163,20 +6267,11 @@ prefix) {
             mut: true,
           ))
         } else {
-          // The file being compiled may wait here: see `waitAtTop`.
+          // A file may wait here: `gatherTop` of awaits does the rest,
+          // when the whole program is there.
           .inAsync = true
-          let decl = .letDecl(kw)
+          .program.globals.push(.letDecl(kw))
           .inAsync = false
-          if .modName != \'\' {
-            if let waited = awaits.waitIn(decl.init) {
-              ast.fail(
-                waited.pos,
-                \'`await` at the top of a file is for the file being \' ++
-                  \'compiled: in a module it goes in an `async` function\',
-              )
-            }
-          }
-          .program.globals.push(decl)
         }
         .asyncTaken()
       } else {
@@ -6218,93 +6313,6 @@ prefix) {
         ))
       }
     }
-    .waitAtTop()
-  }
-
-  // An `await` at the top of the file being compiled. From the first
-  // variable or statement that has one, the rest of them are one
-  // statement, rewritten as the body of an `async` function is: what
-  // follows an `await` runs when its value is there. A variable among
-  // them is still the file\'s, there for every function, but it is that
-  // statement that gives it its value, with a `let` that names it. A file
-  // without statements runs its `main` when its variables are made, so
-  // here the statement ends by calling it.
-  var .waitAtTop() {
-    var first = -1
-    var scripted = false
-    for at in 0 ..< .program.globals.count {
-      let g = .program.globals[at]
-      if g.stmt { scripted = true }
-      if first < 0 && awaits.waits(g.init) { first = at }
-    }
-    if first < 0 { return }
-    let pos = .program.globals[first].pos
-    var kept:[ast.GlobalDecl] = []
-    var late:[ast.GlobalDecl] = []
-    var stmts:[ast.Stmt] = []
-    for at in 0 ..< .program.globals.count {
-      let g = .program.globals[at]
-      if at < first {
-        kept.push(g)
-      } else if g.stmt {
-        match g.init.node {
-          .blockExpr(stmts: inner) => { for s in inner { stmts.push(s) } }
-          _ => {}
-        }
-      } else {
-        stmts.push(ast.stmt(pos: g.pos, node: .letStmt(
-          name: g.short,
-          ann: g.ann,
-          init: g.init,
-          mut: g.mut,
-          global: g.name,
-        )))
-        late.push(ast.globalDecl(
-          name: g.name,
-          short: g.short,
-          mod: g.mod,
-          pos: g.pos,
-          ann: g.ann,
-          init: awaits.nothing(g.pos),
-          mut: g.mut,
-          late: true,
-        ))
-      }
-    }
-    var callsMain = false
-    for f in .program.fns {
-      if f.name == \'main\' && !scripted {
-        callsMain = true
-        stmts.push(awaits.statement(
-          awaits.callOf(awaits.named(\'main\', f.pos), []),
-        ))
-      }
-    }
-    let short = \'%stmt\' ++ .statements.text().bytes
-    .statements += 1
-    var count = .made
-    let init = awaits.rewrite(
-      awaits.blockOf(pos, stmts),
-      nil,
-      [],
-      var count,
-      true,
-      true,
-    )
-    .made = count
-    kept.push(ast.globalDecl(
-      name: short,
-      short: short,
-      mod: .mod,
-      pos: pos,
-      ann: nil,
-      init: init,
-      mut: false,
-      stmt: true,
-      late: true,
-      callsMain: callsMain,
-    ))
-    .program.globals = kept ++ late
   }
 }
 
@@ -7664,7 +7672,8 @@ let checkMore(
     if g.late && !g.stmt {
       // Made by the statement that waits, which has been checked.
       gInfo.ty = zonk(gInfo.ty, g.pos)
-      if ast.isUnit(gInfo.ty) {
+      // But for the value of what a World evaluates, which may be `()`.
+      if ast.isUnit(gInfo.ty) && !g.result {
         ast.fail(g.pos, \'cannot bind a value of type Unit\')
       }
       g.ty = .some(gInfo.ty)
@@ -9260,7 +9269,8 @@ extend Checker {
         ast.fail(pos, \'`\' ++ name ++ \'` cannot be used in its own initialize\
 r\')
       }
-      if .f.short.startsWith(\'%stmt\') || .f.short.startsWith(\'%eval\') {
+      if .f.short.startsWith(\'%stmt\') || .f.short.startsWith(\'%eval\') ||
+        .f.short == \'%top\' {
         ast.fail(pos, \'`\' ++ name ++ \'` is used before it is given a value\'\
 )
       }
@@ -14060,6 +14070,32 @@ extend Machine {
     v
   }
 
+  // Runs what the World has put off, until nothing is left: core\'s
+  // `asyncRun`, as a program ends with.
+  var .drain() {
+    let base = .todo.count
+    .here = nowhere
+    .call(\'core.asyncRun\', [], [])
+    while .todo.count > base { .next(.todo.pop()) }
+    .vals.pop()
+  }
+
+  // Whether what waits at its top has not ended: core\'s `asyncTopBusy`.
+  let .topBusy():Bool {
+    match .globals[\'core.asyncTopBusy\'] {
+      .some(v) => boolOf(v),
+      nil => false,
+    }
+  }
+
+  // Lets the next piece that waits at its top start, whatever the last
+  // one was waiting for: core\'s `asyncTop` as it was at first.
+  var .freeTop() {
+    if !.globals.has(\'core.asyncTopBusy\') { return }
+    .globals[\'core.asyncTopBusy\'] = no
+    .globals[\'core.asyncTops\'] = listOf([])
+  }
+
   var .give(v:Value) { .vals.push(v) }
 
   // The last `n` values, taken off the list.
@@ -14119,6 +14155,10 @@ extend Machine {
     }
     if ast.has(.making, name) {
       raise(\'`\' ++ name ++ \'` is used while its value is being made\')
+    }
+    // One made after an `await` has no function that makes it.
+    if !.decls.has(name ++ \'%init\') {
+      raise(\'`\' ++ name ++ \'` is used before it is given a value\')
     }
     .making.push(name)
     .todo.push(Task.made(name))
@@ -14806,12 +14846,17 @@ extend Machine {
     while true {
       if i > 0 {
         match stmts[i - 1].node {
-          .letStmt(local: local, init: init, unique: unique) => {
-            frame.bind(local, if unique {
-              .uniqueAt(.placeTaken(init, frame))
+          .letStmt(local: local, init: init, unique: unique, global: g) => {
+            if g != \'\' {
+              // A top-level variable made after an `await`.
+              .globals[g] = owned(init, .vals.pop())
             } else {
-              owned(init, .vals.pop())
-            })
+              frame.bind(local, if unique {
+                .uniqueAt(.placeTaken(init, frame))
+              } else {
+                owned(init, .vals.pop())
+              })
+            }
           }
           .exprStmt(_, _) => { .vals.pop() }
         }
@@ -15921,6 +15966,7 @@ let worldSource = '''\
 // in the World it is, which this file does while it is under way there.
 
 use ast
+use awaits
 use check
 use corelib
 use interp
@@ -16003,6 +16049,9 @@ extend World {
     } else if stopped.count == 0 {
       why = s^.machine.where(at[0]) ++ why
     }
+    // A piece that was waiting at its top when it failed goes no further,
+    // and the next one that waits does not wait for it.
+    s^.machine.freeTop()
     // A piece that does not check leaves nothing behind.
     if s^.marks.count > 0 { forgetAll(var s^.machine.info, s^.marks) }
     s^.marks = []
@@ -16037,35 +16086,39 @@ extend World {
     s^.count += 1
     let imports = s^.used.slice(0, s^.used.count)
     var piece = parser.parse(lexer.lex(source, \'eval\'), \'\', false, imports)
-    // Statements are hidden variables, named apart from those of every
-    // other piece; the last one, if the piece ends in one, is its value.
-    var n = 0
-    for i in 0 ..< piece.globals.count {
-      if piece.globals[i].late {
-        // What it would wait for, only the program around it can run.
-        ast.fail(
-          piece.globals[i].pos,
-          \'`await` at the top of what is evaluated is not there yet: \' ++
-            \'it goes in an `async` function\',
-        )
-      }
-      if piece.globals[i].stmt {
-        let name = \'%eval\' ++ s^.count.text().bytes ++ \'.\' ++ n.text().byte\
-s
-        piece.globals[i].name = name
-        piece.globals[i].short = name
-        n += 1
-      }
-    }
-    if piece.globals.count > 0 {
-      let last = piece.globals.count - 1
-      if piece.globals[last].stmt { keepValue(var piece.globals[last]) }
-    }
     // The modules it uses that the World has not loaded come before it.
     var program = ast.Program()
     var loaded = s^.loaded.slice(0, s^.loaded.count)
     for imp in piece.imports { loadModule(var program, imp, var loaded) }
+    // A piece may wait at its top, or for a module that does. Its value
+    // is then that of a variable, which its last statement is made.
+    var waiting = false
+    for g in program.globals { if awaits.waits(g.init) { waiting = true } }
+    for g in piece.globals { if awaits.waits(g.init) { waiting = true } }
+    let tag = \'%eval\' ++ s^.count.text().bytes ++ \'.\'
+    var result = \'\'
+    if piece.globals.count > 0 {
+      let last = piece.globals.count - 1
+      if piece.globals[last].stmt && waiting {
+        result = tag ++ \'value\'
+        asVariable(var piece.globals[last], result)
+      } else if piece.globals[last].stmt {
+        keepValue(var piece.globals[last])
+      }
+    }
     absorb(var program, piece)
+    if waiting { program.globals = awaits.gatherTop(program.globals, nil) }
+    // Statements are hidden variables, named apart from those of every
+    // other piece; the last one, if the piece ends in one, is its value.
+    var n = 0
+    for i in 0 ..< program.globals.count {
+      if program.globals[i].stmt {
+        let name = tag ++ n.text().bytes
+        program.globals[i].name = name
+        program.globals[i].short = name
+        n += 1
+      }
+    }
     s^.marks = marks(s^.machine.info)
     check.checkMore(var program, var s^.machine.info, false)
     s^.marks = []
@@ -16073,9 +16126,33 @@ s
     for imp in piece.imports { s^.used.push(imp.name) }
     s^.machine.learn(program.fns)
     var value:Value = .unit
+    var first = ast.Pos { line: 1, col: 1, file: \'eval\' }
+    var found = false
     for g in program.globals {
+      if !found && g.late {
+        first = g.pos
+        found = true
+      }
+      // One made after an `await` is made by the statement that waits.
+      if g.late && !g.stmt { continue }
       let v = s^.machine.run(g)
       if g.result { value = exported(s^.machine, v, ast.sure(g.ty)) }
+    }
+    // What the piece has put off runs before its value is given, as what
+    // a program has put off runs before it ends.
+    if s^.machine.callees.has(\'core.asyncLater\') { s^.machine.drain() }
+    if s^.machine.topBusy() {
+      ast.fail(
+        first,
+        \'what this waits for has not come, and nothing is left to run\',
+      )
+    }
+    for g in program.globals {
+      if g.name == result {
+        if let v = s^.machine.globals[result] {
+          value = exported(s^.machine, v, ast.sure(g.ty))
+        }
+      }
     }
     value
   }
@@ -16111,6 +16188,15 @@ let absorb(var into:ast.Program, from:ast.Program) {
   for t in from.traits { into.traits.push(t) }
   for i in from.impls { into.impls.push(i) }
   for g in from.globals { into.globals.push(g) }
+}
+
+// Makes the statement `g` a variable, `name`, whose value is that of the
+// expression it is made of: of any type, `()` too.
+let asVariable(var g:ast.GlobalDecl, name:Bytes) {
+  keepValue(var g)
+  g.name = name
+  g.short = name
+  g.stmt = false
 }
 
 // Makes the statement `g` one whose value is kept: the expression it is

@@ -1576,8 +1576,9 @@ async let main() {
 
 `sleep(seconds)` is a Promise that a timer resolves. The two calls in the
 array wait at the same time: a call runs as far as its first `await` and
-returns. A file with statements at its top can `await` among them, with
-no function around. [Promise.md](Promise.md) has the rest, and `fetch`.
+returns. A file can `await` at its top, with no function around: among
+its statements, and in what its variables are made of, a module's too.
+[Promise.md](Promise.md) has the rest, and `fetch`.
 
 ## Text
 

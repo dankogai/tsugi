@@ -33,8 +33,11 @@ import {
   type Arm,
   type Expr,
   fail,
+  type FnDecl,
+  type GlobalDecl,
   type Pattern,
   type Pos,
+  qualify,
   type Stmt,
   type TypeExpr,
 } from "./ast.ts";
@@ -107,16 +110,6 @@ function kids(e: Expr): Expr[] {
 // an `async` closure has been rewritten already, and any other has none.
 export function waits(e: Expr): boolean {
   return (e.k === "unary" && e.op === "await") || kids(e).some(waits);
-}
-
-// The first of them, if there is one.
-export function waitIn(e: Expr): Expr | undefined {
-  if (e.k === "unary" && e.op === "await") return e;
-  for (const k of kids(e)) {
-    const found = waitIn(k);
-    if (found !== undefined) return found;
-  }
-  return undefined;
 }
 
 // The body of an `async` function, as the body of one that returns a
@@ -855,4 +848,112 @@ export function rewriteAsync(
     ],
     tail: quiet ? undefined : name(promise, pos),
   };
+}
+
+// An `await` at the top of a file. `globals` are the top-level variables
+// and statements of a program in the order they are made, a module's
+// after those of the modules it uses. From the first of them that has an
+// `await` in it, what each file has left is gathered into one statement
+// and rewritten as the body of an `async` function is: what follows an
+// `await` runs when its value is there. The statement hands that to
+// core's `asyncTop`, which runs the files one after another, and it ends
+// by calling `asyncTopNext`, for the next file to begin.
+//
+// A variable among them is still a top-level one, there for every
+// function, but it is `late`: it is that statement that gives it its
+// value, with a `let` that names it. A file without statements runs its
+// `main` when its variables are made, so here the last statement calls
+// it: `main` is that function, if the program has one.
+export function gatherTop(
+  globals: GlobalDecl[],
+  main: FnDecl | undefined,
+): GlobalDecl[] {
+  const first = globals.findIndex((g) => waits(g.init));
+  if (first < 0) return globals;
+  const callsMain = main !== undefined && !globals.some((g) => g.stmt);
+  // What each file has from there on: those of one file are together.
+  const runs: GlobalDecl[][] = [];
+  for (const g of globals.slice(first)) {
+    const last = runs[runs.length - 1];
+    if (last !== undefined && last[0].mod.name === g.mod.name) last.push(g);
+    else runs.push([g]);
+  }
+  // The file being compiled comes last, with or without variables.
+  if (callsMain && runs[runs.length - 1][0].mod.name !== "") runs.push([]);
+  const out = globals.slice(0, first);
+  const call = (callee: Expr): Stmt => ({
+    k: "expr",
+    pos: callee.pos,
+    e: { k: "call", pos: callee.pos, callee, args: [] },
+    semi: true,
+  });
+  const std = (name: string, pos: Pos): Expr => ({
+    k: "field",
+    pos,
+    e: { k: "var", pos, name: "STD" },
+    name,
+    namePos: pos,
+  });
+  for (const [at, run] of runs.entries()) {
+    const mod = run.length > 0 ? run[0].mod : main!.mod;
+    const pos = run.length > 0 ? run[0].pos : main!.pos;
+    const stmts: Stmt[] = [];
+    for (const g of run) {
+      if (g.stmt) {
+        stmts.push(...(g.init as Expr & { k: "block" }).stmts);
+      } else {
+        stmts.push({
+          k: "let",
+          pos: g.pos,
+          name: g.short,
+          ann: g.ann,
+          init: g.init,
+          mut: g.mut,
+          global: g.name,
+        });
+      }
+    }
+    if (callsMain && at === runs.length - 1) {
+      stmts.push(call({ k: "var", pos: main!.pos, name: "main" }));
+    }
+    stmts.push(call(std("asyncTopNext", pos)));
+    const body = rewriteAsync(
+      { k: "block", pos, stmts },
+      undefined,
+      [],
+      { n: 0 },
+      true,
+      true,
+    );
+    const started: Expr = {
+      k: "call",
+      pos,
+      callee: std("asyncTop", pos),
+      args: [{ k: "lambda", pos, params: [], body }],
+    };
+    out.push({
+      name: qualify(mod.name, "%top"),
+      short: "%top",
+      mod,
+      pos,
+      init: {
+        k: "block",
+        pos,
+        stmts: [{ k: "expr", pos, e: started, semi: true }],
+      },
+      mut: false,
+      stmt: true,
+      late: true,
+      callsMain,
+    });
+    for (const g of run) {
+      if (g.stmt) continue;
+      out.push({
+        ...g,
+        init: { k: "block", pos: g.pos, stmts: [] },
+        late: true,
+      });
+    }
+  }
+  return out;
 }

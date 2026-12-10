@@ -775,6 +775,32 @@ extend Machine {
     v
   }
 
+  // Runs what the World has put off, until nothing is left: core's
+  // `asyncRun`, as a program ends with.
+  var .drain() {
+    let base = .todo.count
+    .here = nowhere
+    .call('core.asyncRun', [], [])
+    while .todo.count > base { .next(.todo.pop()) }
+    .vals.pop()
+  }
+
+  // Whether what waits at its top has not ended: core's `asyncTopBusy`.
+  let .topBusy():Bool {
+    match .globals['core.asyncTopBusy'] {
+      .some(v) => boolOf(v),
+      nil => false,
+    }
+  }
+
+  // Lets the next piece that waits at its top start, whatever the last
+  // one was waiting for: core's `asyncTop` as it was at first.
+  var .freeTop() {
+    if !.globals.has('core.asyncTopBusy') { return }
+    .globals['core.asyncTopBusy'] = no
+    .globals['core.asyncTops'] = listOf([])
+  }
+
   var .give(v:Value) { .vals.push(v) }
 
   // The last `n` values, taken off the list.
@@ -834,6 +860,10 @@ extend Machine {
     }
     if ast.has(.making, name) {
       raise('`' ++ name ++ '` is used while its value is being made')
+    }
+    // One made after an `await` has no function that makes it.
+    if !.decls.has(name ++ '%init') {
+      raise('`' ++ name ++ '` is used before it is given a value')
     }
     .making.push(name)
     .todo.push(Task.made(name))
@@ -1521,12 +1551,17 @@ extend Machine {
     while true {
       if i > 0 {
         match stmts[i - 1].node {
-          .letStmt(local: local, init: init, unique: unique) => {
-            frame.bind(local, if unique {
-              .uniqueAt(.placeTaken(init, frame))
+          .letStmt(local: local, init: init, unique: unique, global: g) => {
+            if g != '' {
+              // A top-level variable made after an `await`.
+              .globals[g] = owned(init, .vals.pop())
             } else {
-              owned(init, .vals.pop())
-            })
+              frame.bind(local, if unique {
+                .uniqueAt(.placeTaken(init, frame))
+              } else {
+                owned(init, .vals.pop())
+              })
+            }
           }
           .exprStmt(_, _) => { .vals.pop() }
         }

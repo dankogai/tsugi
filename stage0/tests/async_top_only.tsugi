@@ -1,0 +1,9 @@
+// A file of variables alone, some of them awaited, and no `main`.
+async let noted(n:I64):I64 {
+  await sleep(0.001)
+  say(('made', n))
+  n
+}
+let a = await noted(1)
+let b = a + await noted(2)
+let c = noted(b)

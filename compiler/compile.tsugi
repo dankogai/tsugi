@@ -1,6 +1,7 @@
 // From a source file to the whole program it is the main file of.
 
 use ast
+use awaits
 use corelib
 use lexer
 use library
@@ -197,7 +198,15 @@ let load(path:Bytes, js:Bool = false):ast.Program {
     loader.add('world.tsugi', 'core', library.source('world'), true)
     loader.add('value.tsugi', 'core', library.source('value'), true)
   }
-  // core's come before everyone else's.
-  for g in mine { loader.program.globals.push(g) }
+  // core's come before everyone else's, which may wait at their tops.
+  var main:ast.FnDecl? = nil
+  var found = false
+  for f in loader.program.fns {
+    if f.name == 'main' && !found {
+      main = .some(f)
+      found = true
+    }
+  }
+  for g in awaits.gatherTop(mine, main) { loader.program.globals.push(g) }
   loader.program
 }

@@ -424,3 +424,17 @@ function knows, and the statement that waits gives it its value. A file
 without statements still runs its `main`, once those variables are made. A
 module does not wait at its top yet, nor the source a `World` evaluates.
 
+Both followed at once: "Now let's add top-level `await` to modules and
+`World`". A module can now wait in what its variables are made of, and the
+files that use it wait for it. Gathering the rest of a file into one
+function, as the parser did, no longer worked: several files cannot share
+one function, each being checked with its own names. So the gathering
+moved to where the whole program is known, each file got a statement of
+its own, and the files take turns through a short queue in core.
+
+A `World` does the same with each piece it is given, and no longer leaves
+what was put off to the source: every `eval` runs it before returning, so
+`w.eval("await twice(21)")` is `ok(42)`. A piece still waiting when nothing
+is left to run is an `.err`. Porting the gathering to tsugi turned up one
+thing by the way: `if let _ = x` takes its branch for a `nil` too, in both
+compilers, and the port had leaned on it the other way.

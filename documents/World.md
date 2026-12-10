@@ -291,6 +291,46 @@ err(1:5: cannot find module `nowhere` at nowhere.tsugi)
   if it uses it too, as a file of a compiled program does.
 - `use core` is an error, as it is in a file.
 
+## Waiting
+
+A piece can declare `async` functions, and it can `await` at its top as a
+[file can](Promise.md#at-the-top-of-a-file). `eval` returns when nothing
+the World has put off is left to run, timers too, so the value of a piece
+that waits is still that of its last statement.
+
+```tsugi
+let main() {
+  var w = World()
+  say(w.eval("async let twice(n:I64):I64 { await sleep(0.01); n * 2 }"))
+  say(w.eval("await twice(21)"))
+  say(w.eval("let x = await twice(2); x + 1"))
+  say(w.eval("var got = 0; twice(5).then { got = $0 }; got"))
+  say(w.eval("got"))
+  say(w.eval("let p = Promise<I64>(); await p"))
+}
+```
+
+```text
+ok(())
+ok(42)
+ok(5)
+ok(0)
+ok(10)
+err(1:25: what this waits for has not come, and nothing is left to run)
+```
+
+- What a piece puts off without waiting for it, as `then` does above, runs
+  before `eval` returns but after the piece's own statements: `got` is
+  still `0` in the piece that sets it going, and `10` in the next.
+- A piece that waits for what nothing resolves is an `.err`, when the
+  World has nothing left to run. What it declares stays, without a value
+  from the `await` on; if a later piece resolves what it waited for, the
+  rest of it runs then.
+- A module that waits at its top is waited for by the piece that uses it.
+- The World of evaluated code is not the program's: what the program
+  itself has put off does not run during an `eval`, nor the other way
+  round.
+
 ## What it costs
 
 A program has `World`, `Value`, `eval` and `global` when one of its files

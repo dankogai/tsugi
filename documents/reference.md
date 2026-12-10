@@ -1227,7 +1227,7 @@ however they are written.
 | `break name` `continue name`           | the same for the loop of that name                           |
 | `return` `return expr`                 | leave the innermost function, declared or in braces          |
 | `try expr`                             | the `x` of `.ok(x)` or `.some(x)`; an `.err(e)` or `nil` is returned from the innermost function instead |
-| `await expr`                           | the value of a [`Promise`](Promise.md), in a function declared `async let name() { ... }`, a closure `async { ... }`, or at the top of the file being compiled |
+| `await expr`                           | the value of a [`Promise`](Promise.md), in a function declared `async let name() { ... }`, a closure `async { ... }`, or at the top of a file |
 
 About `try`:
 
@@ -1251,10 +1251,13 @@ About `async` and `await`:
   `var` and an expression that is no closure take no `async`.
 - `await` binds as `try` does, and the two go together: `try await p`
   for a `Promise<Result<T, E>>`.
-- The file being compiled may `await` at its top, in a statement or in
-  what a `let` or `var` there is made of. What follows waits for the
-  value; a variable declared after it is still known to every function,
+- A file may `await` at its top: in what a `let` or `var` there is made
+  of, and in a statement of the file being compiled. What follows waits
+  for the value, in that file and in every file made after it, so a
+  module's awaited variable is there for the files that use it. A
+  variable declared after an `await` is still known to every function,
   and a file without statements runs its `main` when they are all made.
+  The source a [`World`](World.md) evaluates may wait at its top too.
 - [Promise.md](Promise.md) has the rest: the order things run in,
   `sleep`, `then`, `Promise::all`, `Promise::race`, and `fetch`.
 

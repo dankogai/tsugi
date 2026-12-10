@@ -1,5 +1,6 @@
 import { compile as assemble, print } from "watr";
 import { CompileError, fail, type Program } from "./ast.ts";
+import { gatherTop } from "./awaits.ts";
 import { check } from "./check.ts";
 import { emit } from "./emit.ts";
 import { lex, type Tok } from "./lexer.ts";
@@ -205,8 +206,9 @@ export function load(path: string, read: Read, options: Options = {}): Program {
     add("world.tsugi", "core", librarySource("world"), true);
     add("value.tsugi", "core", librarySource("value"), true);
   }
-  // core's come before everyone else's.
-  program.globals.push(...mine);
+  // core's come before everyone else's, which may wait at their tops.
+  const main = program.fns.find((f) => f.name === "main");
+  program.globals.push(...gatherTop(mine, main));
   return program;
 }
 

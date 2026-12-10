@@ -277,7 +277,7 @@ export type Stmt =
     mut: boolean; // `var` rather than `let`
     local?: string; // set by the checker
     // The full name of the top-level variable this gives its value, where
-    // it is no local: one made after an `await` at the top of the file.
+    // it is no local: one made after an `await` at the top of a file.
     global?: string;
     // The value must be a tuple of this many members: `let (a, b) = ...`.
     arity?: number;
@@ -614,12 +614,12 @@ export type GlobalDecl = {
   // A statement at the top of the file being compiled, run in its place
   // among the variables: `init` is the statement and there is no value.
   stmt?: boolean;
-  // A variable made after an `await` at the top of the file: a `let` in
+  // A variable made after an `await` at the top of a file: a `let` in
   // the statement that waits gives it its value, and `init` is nothing.
-  // That statement is `late` too.
+  // That statement is `late` too: see `gatherTop` of awaits.ts.
   late?: boolean;
-  // That statement, where the file has no statement of its own: it ends
-  // by calling `main`, if there is one.
+  // Such a statement, in a program whose main file has no statements of
+  // its own: the last of them ends by calling `main`.
   callsMain?: boolean;
   ty?: Type;
   // In an extension: the type `Self` stands for (set by the checker).

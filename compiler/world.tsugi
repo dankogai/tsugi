@@ -15,6 +15,7 @@
 // in the World it is, which this file does while it is under way there.
 
 use ast
+use awaits
 use check
 use corelib
 use interp
@@ -97,6 +98,9 @@ extend World {
     } else if stopped.count == 0 {
       why = s^.machine.where(at[0]) ++ why
     }
+    // A piece that was waiting at its top when it failed goes no further,
+    // and the next one that waits does not wait for it.
+    s^.machine.freeTop()
     // A piece that does not check leaves nothing behind.
     if s^.marks.count > 0 { forgetAll(var s^.machine.info, s^.marks) }
     s^.marks = []
@@ -131,34 +135,39 @@ extend World {
     s^.count += 1
     let imports = s^.used.slice(0, s^.used.count)
     var piece = parser.parse(lexer.lex(source, 'eval'), '', false, imports)
-    // Statements are hidden variables, named apart from those of every
-    // other piece; the last one, if the piece ends in one, is its value.
-    var n = 0
-    for i in 0 ..< piece.globals.count {
-      if piece.globals[i].late {
-        // What it would wait for, only the program around it can run.
-        ast.fail(
-          piece.globals[i].pos,
-          '`await` at the top of what is evaluated is not there yet: ' ++
-            'it goes in an `async` function',
-        )
-      }
-      if piece.globals[i].stmt {
-        let name = '%eval' ++ s^.count.text().bytes ++ '.' ++ n.text().bytes
-        piece.globals[i].name = name
-        piece.globals[i].short = name
-        n += 1
-      }
-    }
-    if piece.globals.count > 0 {
-      let last = piece.globals.count - 1
-      if piece.globals[last].stmt { keepValue(var piece.globals[last]) }
-    }
     // The modules it uses that the World has not loaded come before it.
     var program = ast.Program()
     var loaded = s^.loaded.slice(0, s^.loaded.count)
     for imp in piece.imports { loadModule(var program, imp, var loaded) }
+    // A piece may wait at its top, or for a module that does. Its value
+    // is then that of a variable, which its last statement is made.
+    var waiting = false
+    for g in program.globals { if awaits.waits(g.init) { waiting = true } }
+    for g in piece.globals { if awaits.waits(g.init) { waiting = true } }
+    let tag = '%eval' ++ s^.count.text().bytes ++ '.'
+    var result = ''
+    if piece.globals.count > 0 {
+      let last = piece.globals.count - 1
+      if piece.globals[last].stmt && waiting {
+        result = tag ++ 'value'
+        asVariable(var piece.globals[last], result)
+      } else if piece.globals[last].stmt {
+        keepValue(var piece.globals[last])
+      }
+    }
     absorb(var program, piece)
+    if waiting { program.globals = awaits.gatherTop(program.globals, nil) }
+    // Statements are hidden variables, named apart from those of every
+    // other piece; the last one, if the piece ends in one, is its value.
+    var n = 0
+    for i in 0 ..< program.globals.count {
+      if program.globals[i].stmt {
+        let name = tag ++ n.text().bytes
+        program.globals[i].name = name
+        program.globals[i].short = name
+        n += 1
+      }
+    }
     s^.marks = marks(s^.machine.info)
     check.checkMore(var program, var s^.machine.info, false)
     s^.marks = []
@@ -166,9 +175,33 @@ extend World {
     for imp in piece.imports { s^.used.push(imp.name) }
     s^.machine.learn(program.fns)
     var value:Value = .unit
+    var first = ast.Pos { line: 1, col: 1, file: 'eval' }
+    var found = false
     for g in program.globals {
+      if !found && g.late {
+        first = g.pos
+        found = true
+      }
+      // One made after an `await` is made by the statement that waits.
+      if g.late && !g.stmt { continue }
       let v = s^.machine.run(g)
       if g.result { value = exported(s^.machine, v, ast.sure(g.ty)) }
+    }
+    // What the piece has put off runs before its value is given, as what
+    // a program has put off runs before it ends.
+    if s^.machine.callees.has('core.asyncLater') { s^.machine.drain() }
+    if s^.machine.topBusy() {
+      ast.fail(
+        first,
+        'what this waits for has not come, and nothing is left to run',
+      )
+    }
+    for g in program.globals {
+      if g.name == result {
+        if let v = s^.machine.globals[result] {
+          value = exported(s^.machine, v, ast.sure(g.ty))
+        }
+      }
     }
     value
   }
@@ -204,6 +237,15 @@ let absorb(var into:ast.Program, from:ast.Program) {
   for t in from.traits { into.traits.push(t) }
   for i in from.impls { into.impls.push(i) }
   for g in from.globals { into.globals.push(g) }
+}
+
+// Makes the statement `g` a variable, `name`, whose value is that of the
+// expression it is made of: of any type, `()` too.
+let asVariable(var g:ast.GlobalDecl, name:Bytes) {
+  keepValue(var g)
+  g.name = name
+  g.short = name
+  g.stmt = false
 }
 
 // Makes the statement `g` one whose value is kept: the expression it is

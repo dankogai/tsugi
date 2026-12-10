@@ -198,6 +198,9 @@ A `JSONError` is one of four:
 - A value of another kind, a number or a string, is left as it is: the
   assignment does nothing.
 - `json.removing(key)` is the object without the key.
+- A value is not changed into one of another kind: the variable, or the
+  place it is at, is assigned the new one, `json = .array([])` or
+  `json["count"] = nil`.
 
 ```tsugi
 let main() {

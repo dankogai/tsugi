@@ -596,7 +596,13 @@ next subscript hands on, so that `json["a"][0]["b"]` is checked once, at
 the end. Assigning needed a rule of its own, so that it would not be the
 one thing here that stops the program: what is `nil` or was not there is
 made, an array or an object as the subscript asks, as Perl would; and a
-number or a string that is in the way is left alone. Two things of swift-sion's were not carried over,
-because the language cannot say them yet: a property that is assigned to
-change the value, `json.int = 1`, and a function that changes it, since
-only a subscript's `set` may give a union a new value.
+number or a string that is in the way is left alone. Two things of
+swift-sion's were not carried over: a property that is assigned to change
+the value, `json.int = 1`, and a function that changes it, since only a
+subscript's `set` may give a union a new value. That was first noted as
+something missing, `self = value` in a function declared `var`, and Dan
+struck it off: "We do not have to allow `self = value` in `var`
+functions. Just discard the old value of the variable and reassign the
+new one." A value of another kind is not a change to the old one. It is
+another value, and the variable is assigned it: `json = .number(1.0)`,
+as `a = Point(0, 0)`.

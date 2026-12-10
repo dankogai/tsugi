@@ -175,6 +175,9 @@ key as SION writes it, and `.notSubscriptable`.
   a dictionary or an array first.
 - A value of another kind is left as it is.
 - `sion.removing(key)` is the dictionary without the key, a `SION`.
+- A value is not changed into one of another kind: the variable, or the
+  place it is at, is assigned the new one, `sion = .int(1)` or
+  `sion["count"] = nil`.
 
 ```tsugi
 let main() {

@@ -30,8 +30,6 @@ golden tests there. What is left before stage0 can go:
   a type for the date that a `.date` now holds in seconds; values from
   what is written in the program, `let j:JSON = ["a": 1]`; walking one
   as a sequence; and keys sorted on the way out.
-- `self = value` in a function declared `var`, which only the `set` of a
-  subscript can do now: a union has no other way to change in place.
 - More of subscripts: more than one value between the brackets,
   `grid[x, y]`; two that take the same type with different arguments,
   `[I64]` and `[Bytes]`; one that a trait asks for; and one for a range

@@ -28,7 +28,7 @@ true
 次 😀 é
 1
 {}
-some(1073741824)
+some(2004-01-10T13:37:04Z)
 "two"
 ["a":[1,0x1.8p0,.Date(0x1p+30)],2:"two","b":[nil,"café"],"次":.Data("5qyh")]
 true
@@ -42,6 +42,10 @@ a461618301f93e00c11a40000000026374776f616282f665636166c3a963e6aca143e6aca1
 true
 true
 some(syntax(1: more bytes after the value))
+(2026-12-11T00:30:00Z, true, nil)
+1796949000
+ok(5)
+ok(true)
 ok(array([int(1), string(a)]))
 ok(())
 ok(())

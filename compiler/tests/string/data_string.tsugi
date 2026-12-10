@@ -39,7 +39,14 @@ say(SION(cbor: coded) == sion)
 say(SION(cbor: json.toSION().toCBOR()).toJSON() == json)
 say(SION(msgPack: "\u{6b21}".bytes).error)
 
+// A date, from a String and in one.
+let day = Date(string: "2026-12-11T09:30:00+09:00") ?? Date(0.0)
+say((day, day.text() == "2026-12-11T00:30:00Z", Date::parse("次")))
+say(SION.date(day).toJSON())
+
 var w = World()
+say(w.eval("Date(year: 2026, month: 12, day: 11).weekday"))
+say(w.eval("Date::now() > Date(string: \"2026-01-01\") ?? Date(0.0)"))
 say(w.eval("SION(cbor: SION::parse(\"[1, \\\"a\\\"]\").toCBOR())"))
 say(w.eval("var j = JSON::parse(\"[1, {\\\"a\\\": null}]\")"))
 say(w.eval("j[1][\"b\"][1] = .string(\"x\")"))

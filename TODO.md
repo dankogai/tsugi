@@ -27,10 +27,12 @@ golden tests there. What is left before stage0 can go:
 - Properties with a getter and a setter, as in Swift, read and assigned
   like fields: `x.count` is the first property, and is built in.
 - More of `JSON` and `SION`: several items one after another in
-  MessagePack and CBOR, and CBOR's keys in its fixed order;
-  a type for the date that a `.date` now holds in seconds; values from
+  MessagePack and CBOR, and CBOR's keys in its fixed order; values from
   what is written in the program, `let j:JSON = ["a": 1]`; walking one
   as a sequence; and keys sorted on the way out.
+- More of `Date`: the machine's own time zone, which WASI does not
+  tell; a type for a length of time; text other than ISO 8601, by a
+  pattern; and the week and the day of the year.
 - More of subscripts: more than one value between the brackets,
   `grid[x, y]`; two that take the same type with different arguments,
   `[I64]` and `[Bytes]`; one that a trait asks for; and one for a range

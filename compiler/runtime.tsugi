@@ -328,6 +328,13 @@ ose
       (i32.const 1) (i64.const 1000) (i32.const 0)))
     (i64.load (i32.const 0)))
 
+  ;; Nanoseconds since the start of 1970 on WASI\'s clock 0, the one that
+  ;; tells the time of day, and that the host may set back.
+  (func $%rt.clockTime (result i64)
+    (drop (call $%wasi.clock_time_get
+      (i32.const 0) (i64.const 1000) (i32.const 0)))
+    (i64.load (i32.const 0)))
+
   ;; Waits for so many nanoseconds: one subscription of WASI\'s poll_oneoff,
   ;; to that clock, written at 16, with the event it gives back at 64.
   (func $%rt.clockSleep (param $ns i64)

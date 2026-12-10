@@ -1,0 +1,142 @@
+// Date: a moment as seconds since 1970, with the calendar in UTC.
+let show = { (d:Date):Bytes in
+  let parts = [d.year, d.month, d.day, d.hour, d.minute, d.second]
+  var out = d.text()._bytes ++ ' ='
+  for part in parts { out = out ++ ' ' ++ part.text()._bytes }
+  out ++ ' +' ++ d.nanosecond.text()._bytes ++ ' w' ++
+    d.weekday.text()._bytes
+}
+
+// Made from its seconds, and from the calendar.
+say(show(Date(0.0)))
+say(show(Date(epoch: 1363896240.0)))
+say(show(Date(epoch: 1363896240.5)))
+say(show(Date(epoch: -1.0)))
+say(show(Date(epoch: -0.25)))
+say(show(Date(year: 2026, month: 12, day: 11, hour: 9, minute: 30)))
+say(show(Date(year: 2026)))
+say(show(Date(year: 2000, month: 2, day: 29, hour: 23, minute: 59, second: 59)))
+say(show(Date(year: 1900, month: 2, day: 29)))
+say(show(Date(year: 2100, month: 3, day: 1) - 1.0))
+say(show(Date(year: 1, month: 1, day: 1)))
+say(show(Date(year: 0, month: 12, day: 31)))
+say(show(Date(year: -1, month: 6, day: 15)))
+say(show(Date(year: 9999, month: 12, day: 31, hour: 23)))
+say(show(Date(year: 10000)))
+say(show(Date(year: -271821, month: 4, day: 20)))
+say(show(Date(year: 2026, month: 1, day: 1, nanosecond: 500000000)))
+say(Date(year: 2026, month: 12, day: 11).epoch)
+
+// What is past its range is carried.
+say(Date(year: 2026, month: 13, day: 1))
+say(Date(year: 2026, month: 0, day: 1))
+say(Date(year: 2026, month: -11, day: 1))
+say(Date(year: 2026, month: 3, day: 0))
+say(Date(year: 2026, month: 1, day: 366))
+say(Date(year: 2026, month: 1, day: 1, hour: 25, minute: 61, second: 61))
+say(Date(year: 2026, month: 1, day: 1, second: -1))
+say(Date(year: 2026, month: 1, day: 1, nanosecond: 1500000000))
+say(Date(year: 400000000000))
+
+// Every day of four centuries and more: the calendar and back, and the
+// days of the week in their order.
+var bad = 0
+var leaps = 0
+var last = Date(year: 1799, month: 12, day: 31)
+for n in 0 ..< 150000 {
+  let d = Date(year: 1800, month: 1, day: 1 + n)
+  let back = Date(year: d.year, month: d.month, day: d.day)
+  if back != d || d.weekday != (last.weekday + 1) % 7 { bad += 1 }
+  if d.since(last) != 86400.0 || d.hour != 0 || d.second != 0 { bad += 1 }
+  if Date::parse(d.text()) ?? last != d { bad += 1 }
+  if d.month == 2 && d.day == 29 { leaps += 1 }
+  last = d
+}
+say((bad, leaps, last))
+
+// What is past the second, in the fewest digits that read back.
+for x in [
+  0.1, 0.5, 0.001, 0.999, 1e-9, 1e-10, 1700000000.1, 1700000000.123,
+  1700000000.000001, 1796981400.75, -0.1, -1700000000.9, 4e9 + 0.3,
+] {
+  let d = Date(x)
+  say((d, d.nanosecond, (Date::parse(d.text()) ?? Date(0.0)) == d))
+}
+
+// Text, read.
+for text in [
+  '2026-12-11', '2026-12-11T09:30', '2026-12-11T09:30:15',
+  '2026-12-11T09:30:15Z', '2026-12-11t09:30:15z', '2026-12-11 09:30:15',
+  '2026-12-11T09:30:15.5Z', '2026-12-11T09:30:15,25Z',
+  '2026-12-11T09:30:15.123456789Z', '2026-12-11T09:30:15.1234567891234Z',
+  '2026-12-11T09:30:15+09:00', '2026-12-11T09:30:15-08:00',
+  '2026-12-11T09:30:15+0530', '2026-12-11T09:30:15+05',
+  '2026-12-11T09:30+09:00', '2026-12-11T00:00:00-00:00',
+  '2026-12-31T23:59:60Z', '2024-02-29', '2000-02-29T12:00:00Z',
+  '0000-01-01', '0001-01-01T00:00:00Z', '+002026-12-11', '-000001-06-15',
+  '+010000-01-01T00:00:00Z', '-271821-04-20', '+2026-12-11',
+  '1969-12-31T23:59:59.75Z', '2013-03-21T20:04:00Z',
+] {
+  if let d = Date::parse(text) {
+    say((text, d, d.epoch))
+  } else {
+    say((text, 'none'))
+  }
+}
+for text in [
+  '', '2026', '2026-12', '2026-12-1', '2026-1-11', '26-12-11', '20261211',
+  '2026-13-01', '2026-00-10', '2026-12-00', '2026-12-32', '2026-02-29',
+  '1900-02-29', '2026-04-31', '2026-12-11T', '2026-12-11T09',
+  '2026-12-11T0930', '2026-12-11T24:00', '2026-12-11T09:60',
+  '2026-12-11T09:30:61', '2026-12-11T09:30:15.', '2026-12-11T09:30.5',
+  '2026-12-11T09:30:15+', '2026-12-11T09:30:15+9', '2026-12-11T09:30:15+24',
+  '2026-12-11T09:30:15+09:60', '2026-12-11T09:30:15+09:0',
+  '2026-12-11T09:30:15ZZ', '2026-12-11Z', ' 2026-12-11', '2026-12-11 ',
+  '2026/12/11', '+26-12-11', '-2026-12-1x', 'today', '002026-12-11',
+  '+123456789012-01-01',
+] {
+  if let d = Date::parse(text) { say((text, d)) }
+}
+say(Date(string: '2026-12-11T09:30:00+09:00'))
+say(Date(string: String('2026-12-11')))
+say(Date(string: 'never'))
+
+// Later and earlier, and which is which.
+let a = Date(year: 2026, month: 12, day: 11)
+let b = a + 86400.0 * 21.0
+say((b, b - 3600.0, b.since(a), a.since(b)))
+say((a < b, a > b, a <= a, a == a, a != b, a == Date(a.epoch)))
+say([b, a, Date(0.0)].sorted(by: { $0 < $1 }))
+var names:[Date:Bytes] = [:]
+names[a] = 'a'
+names[b] = 'b'
+names[Date(a.epoch)] = 'again'
+say((names.count, names[a] ?? '', names[b] ?? '', names.has(Date(0.0))))
+say((a.toISOString(), a.toString(), a.text() == a.toISOString()))
+
+// Dates that the calendar does not reach.
+for x in [F64::nan, F64::infinity, -F64::infinity, 1e300, -1e19] {
+  let d = Date(x)
+  say((d, d.year, d.month, d.day, d.hour, d.weekday, d.nanosecond))
+}
+say((Date(9.2e18).year, Date(-9.2e18).year))
+
+// The clock.
+let now = Date::now()
+say((now.epoch > 1.7e9, now.year >= 2026, Date::now() >= now))
+
+// In a SION, which holds one.
+let sion = SION::parse('["at": .Date(1363896240.5), "on": .Date(0)]')
+say(sion)
+let at = sion[String('at')].date
+say((at, sion[String('on')].date, sion[String('none')].date))
+var made:SION = nil
+made[String('born')] = .date(Date(year: 1815, month: 12, day: 10))
+say((made, made[String('born')].kind, made.toJSON()))
+say(made[String('born')] == SION.date(Date(-4861728000.0)))
+say(SION(msgPack: made.toMsgPack()) == made)
+say(SION(cbor: made.toCBOR()) == made)
+// CBOR's tag 0 is a date as text.
+let tagged = '\xc0\x742013-03-21T20:04:00Z'
+say((SION(cbor: tagged), SION(cbor: tagged).toCBOR().toHex()))
+say(SION(cbor: '\xc0\x63now').kind)

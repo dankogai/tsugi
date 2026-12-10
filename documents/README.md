@@ -30,6 +30,7 @@ Each standard type has a page of its own:
 | [Promise.md](Promise.md)             | `Promise<T>`, `async`, `await` and `fetch`   |
 | [JSON.md](JSON.md)                   | `JSON`: read, reached into and written       |
 | [SION.md](SION.md)                   | `SION`, which holds more than JSON           |
+| [Date.md](Date.md)                   | `Date`: a moment, its calendar and its text  |
 | [Tuple.md](Tuple.md)                 | `(A, B)`                                     |
 | [World.md](World.md)                 | `World`, `Value`, `eval` and `global`        |
 

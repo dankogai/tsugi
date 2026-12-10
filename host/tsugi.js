@@ -583,11 +583,14 @@ function prepare(host) {
       crypto.getRandomValues(new Uint8Array(memory.buffer, buffer, len));
       return 0;
     },
-    // Every clock is the one that only goes forward, in nanoseconds.
-    clock_time_get(_id, _precision, into) {
+    // Clock 0 tells the time of day, since the start of 1970; every other
+    // is the one that only goes forward. Both are in nanoseconds.
+    clock_time_get(id, _precision, into) {
       new DataView(memory.buffer).setBigUint64(
         into,
-        BigInt(Math.round(performance.now() * 1e6)),
+        id === 0
+          ? BigInt(Date.now()) * 1000000n
+          : BigInt(Math.round(performance.now() * 1e6)),
         true,
       );
       return 0;

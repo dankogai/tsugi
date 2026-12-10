@@ -2063,7 +2063,7 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
 - `JSON` is a union of `nil`, `.bool(Bool)`, `.number(F64)`,
   `.string(String)`, `.array([JSON])`, `.object([String:JSON])` and
   `.error(JSONError)`. `SION` is one of `nil`, `.bool(Bool)`,
-  `.int(I64)`, `.float(F64)`, `.date(F64)`, `.string(String)`,
+  `.int(I64)`, `.float(F64)`, `.date(Date)`, `.string(String)`,
   `.data(Bytes)`, `.ext(Bytes)`, `.array([SION])`,
   `.dictionary([SION:SION])` and `.error(SIONError)`. Both are
   `Equatable` and `Printable`, and a `SION` is `Hashable`.
@@ -2094,6 +2094,24 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   integer beyond an `Int64`, is an `.ext` of its bytes, written back as
   they are.
 - Each is on a page of its own: [JSON.md](JSON.md), [SION.md](SION.md).
+
+### Date
+
+- `struct Date { .epoch:F64 }` is a moment, the seconds since the start
+  of 1970 in UTC. It is `Equatable`, `Comparable`, `Hashable` and
+  `Printable`.
+- `Date(epoch: x)`; `Date(year: y, month: m, day: d, hour: h, minute: n,
+  second: s, nanosecond: f)`, which is `Date::fromYear`, every name
+  after the first with a value if it is not given, and what is past its
+  range carried; `Date::parse(text)` and `Date(string: text)`, a `Date?`
+  from ISO 8601; and `Date::now()`, from the clock of the machine.
+- `.year`, `.month`, `.day`, `.hour`, `.minute`, `.second`,
+  `.nanosecond` and `.weekday`, 0 for Sunday, are each an `Int64`, by
+  the Gregorian calendar in UTC, with no leap seconds.
+- `date + seconds` and `date - seconds` are dates, `a.since(b)` is the
+  seconds between, and `date.text()` and `date.toISOString()` are
+  `2026-12-11T09:30:00Z`, with what is past the second after a point.
+- It is on a page of its own: [Date.md](Date.md).
 
 ### Evaluation
 

@@ -862,6 +862,7 @@ let intrinsics:[Bytes:Intrinsic] = [
   'arg': Intrinsic { params: [.intTy], ret: .bytesTy },
   'randomBits': Intrinsic { params: [], ret: .intTy },
   'clockNow': Intrinsic { params: [], ret: .intTy },
+  'clockTime': Intrinsic { params: [], ret: .intTy },
   'clockSleep': Intrinsic { params: [.intTy], ret: .unitTy },
   // What the eval library unwinds with: `raise(why)` leaves every function
   // up to the nearest `catching(f)`, which hands back `why`, or '' if `f`

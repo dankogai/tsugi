@@ -620,3 +620,17 @@ has no kind for, just as they came, which is what swift-sion already did
 with an ext of MessagePack's; and it is written back as it was to the
 format it came from, and as plain bytes to the other. CBOR was checked
 against the examples at the end of its RFC, every one of them.
+
+"Now let's add a Date type". Two things were asked before any of it was
+written: what a date holds, and how much of the calendar comes with it.
+Dan took the first of each: seconds since 1970 in a Float64, which is
+what a SION's date already was, and the calendar in UTC with ISO 8601
+written and read, and no local time, since WASI has no time zone to
+tell. So `Date` is a struct of one field, `.epoch`, the name Perl has
+for it; the months and the leap years are arithmetic on days, with no
+table; and what is past the second is written in the fewest digits that
+read back as the same Float64. tsugi had no clock that tells the time of
+day, only the one timers go by, so `Date::now()` brought one. A SION's
+`.date` now holds a `Date`, and CBOR's tag 0, a date as text, which was
+kept as an `.ext` the day before for want of anything to read it, is a
+date now.

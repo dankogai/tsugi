@@ -736,6 +736,7 @@ const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   arg: { params: [INT], ret: BYTES },
   randomBits: { params: [], ret: INT },
   clockNow: { params: [], ret: INT },
+  clockTime: { params: [], ret: INT },
   clockSleep: { params: [INT], ret: UNIT },
   // What the eval library unwinds with: `raise(why)` leaves every function
   // up to the nearest `catching(f)`, which hands back `why`, or '' if `f`

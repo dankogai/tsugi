@@ -246,6 +246,10 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   value as a key, and is written and read as bytes too, in MessagePack
   and in CBOR: `sion.toCBOR()`, `SION(msgPack: bytes)`;
   `answer.json()` reads what `fetch` brought
+- [`Date`](Date.md), a moment as seconds since 1970 in a `Float64`:
+  `Date::now()`, `Date(year: 2026, month: 12, day: 11)`, `date.year`
+  and the rest of the calendar in UTC, `date + 3600.0`, `a.since(b)`,
+  and ISO 8601 written by `date.text()` and read by `Date::parse(text)`
 - `eval("6 * 7")`, which checks and runs tsugi source in a `World`, an
   interpreter apart from the program, and gives `.ok(.int(42))`, or
   `.err` with a compile error or a trap's message: see

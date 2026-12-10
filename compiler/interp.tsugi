@@ -1780,6 +1780,7 @@ export extend Machine {
     if d == '%arg' { return .bytes(arg(intOf(a))) }
     if d == '%randomBits' { return .int(randomBits()) }
     if d == '%clockNow' { return .int(clockNow()) }
+    if d == '%clockTime' { return .int(clockTime()) }
     if d == '%clockSleep' {
       clockSleep(intOf(a))
       return .unit

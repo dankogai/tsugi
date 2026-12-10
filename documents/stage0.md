@@ -492,6 +492,13 @@ and nothing of the compiler knows them: each is a `recursive union` with
 subscripts, and one `DataReader` reads the text of either from its
 bytes. A program that names neither carries none of it.
 
+**Date.** A `Date` is a struct in `core.tsugi` too, and its calendar is
+arithmetic on days counted from 1970, with no table of months. The one
+thing it asks of the runtime is `clockTime`, WASI's clock 0, which
+tells the time of day; `clockNow`, which timers go by, is clock 1, which
+only goes forward. The host for JavaScript's engines answers the first
+from `Date.now()` and the second from `performance.now()`.
+
 **Short forms.** Several things are rewritten before the emitter sees them.
 `try e` has to wait for the checker, which knows whether `e` is a `Result`
 or an `Option`: once it has the type of `e`, it puts a `match` in the

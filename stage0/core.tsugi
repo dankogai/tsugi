@@ -19123,6 +19123,325 @@ extend RegExp:Equatable {
   }
 }
 
+// ---- Date ----
+//
+// A moment: the seconds since the start of 1970, in UTC, as a Float64,
+// which is what a date is in a SION and what Swift's and JavaScript's
+// come to. The calendar is the Gregorian one at every year, in UTC, and
+// a day is 86400 seconds: there are no leap seconds, as on POSIX's clock.
+
+struct Date { .epoch:F64 }
+
+// `a` over `b`, which is above zero, rounded down.
+let dateFloor(a:I64, b:I64):I64 {
+  let q = a / b
+  if a % b < 0 { q - 1 } else { q }
+}
+
+// The days from the start of 1970 to a day of the calendar, whose month
+// is from 1 to 12.
+let dateDays(year:I64, month:I64, day:I64):I64 {
+  let y = if month <= 2 { year - 1 } else { year }
+  let era = dateFloor(y, 400)
+  let ofEra = y - era * 400
+  let m = if month > 2 { month - 3 } else { month + 9 }
+  let ofYear = (153 * m + 2) / 5 + day - 1
+  era * 146097 + ofEra * 365 + ofEra / 4 - ofEra / 100 + ofYear - 719468
+}
+
+// The year, the month and the day so many days from the start of 1970.
+let dateCivil(days:I64):(I64, I64, I64) {
+  let z = days + 719468
+  let era = dateFloor(z, 146097)
+  let d = z - era * 146097
+  let ofEra = (d - d / 1460 + d / 36524 - d / 146096) / 365
+  let ofYear = d - (365 * ofEra + ofEra / 4 - ofEra / 100)
+  let m = (5 * ofYear + 2) / 153
+  let day = ofYear - (153 * m + 2) / 5 + 1
+  let month = if m < 10 { m + 3 } else { m - 9 }
+  let year = ofEra + era * 400
+  (if month <= 2 { year + 1 } else { year }, month, day)
+}
+
+// `n` in decimal at the end of `out`, with zeros before it to `width`.
+let datePad(var out:[Byte], n:I64, width:I64) {
+  let digits = n.text()._bytes
+  var k = digits.count
+  while k < width {
+    out.push(Byte(48))
+    k += 1
+  }
+  dataPush(var out, digits)
+}
+
+// The part of a second that `epoch` is past `whole`, in the fewest
+// digits that read back as the same Float64, and in nine at most.
+let dateFraction(var out:[Byte], whole:F64, epoch:F64) {
+  let part = epoch - whole
+  if part <= 0.0 { return }
+  var scale = 10
+  for width in 1 ... 9 {
+    let n = I64((part * F64(scale)).round())
+    if n < scale && whole + F64(n) / F64(scale) == epoch {
+      out.push(Byte(46))
+      datePad(var out, n, width)
+      return
+    }
+    scale *= 10
+  }
+  var n = I64((part * 1e9).round())
+  var width = 9
+  if n > 999999999 { n = 999999999 }
+  while width > 0 && n % 10 == 0 {
+    n /= 10
+    width -= 1
+  }
+  if width > 0 {
+    out.push(Byte(46))
+    datePad(var out, n, width)
+  }
+}
+
+// The number that the `width` bytes of `s` at `i` are, if they are all
+// digits, and -1 if not.
+let dateDigits(s:Bytes, i:I64, width:I64):I64 {
+  if i + width > s.count { return -1 }
+  var n = 0
+  for k in 0 ..< width {
+    let c = I64(s[i + k])
+    if c < 48 || c > 57 { return -1 }
+    n = n * 10 + c - 48
+  }
+  n
+}
+
+// Whether the byte of `s` at `i` is `c`.
+let dateAt(s:Bytes, i:I64, c:I64):Bool { i < s.count && I64(s[i]) == c }
+
+// The date that all of `s` is in ISO 8601, as RFC 3339 has it: a day,
+// `2026-12-11`, and after it, if any, `T` and a time, `09:30`, with its
+// seconds, their fraction and the zone, `Z` or `+09:00`, if any. A year
+// that is not of four digits has a sign before it.
+let dateParse(s:Bytes):Date? {
+  var i = 0
+  var sign = 1
+  var width = 4
+  if dateAt(s, 0, 43) || dateAt(s, 0, 45) {
+    if dateAt(s, 0, 45) { sign = -1 }
+    i = 1
+    width = 0
+    while dateDigits(s, i + width, 1) >= 0 { width += 1 }
+    if width < 4 || width > 11 { return nil }
+  }
+  let year = dateDigits(s, i, width) * sign
+  let month = dateDigits(s, i + width + 1, 2)
+  let day = dateDigits(s, i + width + 4, 2)
+  if dateDigits(s, i, width) < 0 || !dateAt(s, i + width, 45) ||
+    !dateAt(s, i + width + 3, 45) || month < 1 || month > 12 || day < 1 {
+    return nil
+  }
+  let days = dateDays(year, month, day)
+  let next = if month == 12 {
+    dateDays(year + 1, 1, 1)
+  } else {
+    dateDays(year, month + 1, 1)
+  }
+  if days >= next { return nil }
+  i += width + 6
+  var seconds = days * 86400
+  if i == s.count { return .some(Date(F64(seconds))) }
+  if !dateAt(s, i, 84) && !dateAt(s, i, 116) && !dateAt(s, i, 32) {
+    return nil
+  }
+  let hour = dateDigits(s, i + 1, 2)
+  let minute = dateDigits(s, i + 4, 2)
+  if hour < 0 || hour > 23 || !dateAt(s, i + 3, 58) || minute < 0 ||
+    minute > 59 {
+    return nil
+  }
+  seconds += hour * 3600 + minute * 60
+  i += 6
+  var part = 0
+  var scale = 1
+  if dateAt(s, i, 58) {
+    let second = dateDigits(s, i + 1, 2)
+    if second < 0 || second > 60 { return nil }
+    seconds += second
+    i += 3
+    if dateAt(s, i, 46) || dateAt(s, i, 44) {
+      i += 1
+      let from = i
+      while dateDigits(s, i, 1) >= 0 {
+        if i - from < 9 {
+          part = part * 10 + I64(s[i]) - 48
+          scale *= 10
+        }
+        i += 1
+      }
+      if i == from { return nil }
+    }
+  }
+  if dateAt(s, i, 90) || dateAt(s, i, 122) {
+    i += 1
+  } else if dateAt(s, i, 43) || dateAt(s, i, 45) {
+    let east = if dateAt(s, i, 43) { 1 } else { -1 }
+    let hours = dateDigits(s, i + 1, 2)
+    if hours < 0 || hours > 23 { return nil }
+    i += 3
+    var minutes = 0
+    if i < s.count {
+      if dateAt(s, i, 58) { i += 1 }
+      minutes = dateDigits(s, i, 2)
+      if minutes < 0 || minutes > 59 { return nil }
+      i += 2
+    }
+    seconds -= east * (hours * 3600 + minutes * 60)
+  }
+  if i != s.count { return nil }
+  if scale == 1 { return .some(Date(F64(seconds))) }
+  .some(Date(F64(seconds) + F64(part) / F64(scale)))
+}
+
+extend Date {
+  // The moment it is, by the clock of the machine.
+  let ::now():Date { Date(F64(clockTime()) / 1e9) }
+
+  // `Date(year: 2026, month: 12, day: 11, hour: 9)`: that moment of the
+  // calendar, in UTC. What is past its range is carried: month 13 is the
+  // January after, day 0 the last day of the month before.
+  let ::fromYear(
+    year:I64,
+    month:I64 = 1,
+    day:I64 = 1,
+    hour:I64 = 0,
+    minute:I64 = 0,
+    second:I64 = 0,
+    nanosecond:I64 = 0,
+  ):Date {
+    let limit = 300000000000
+    if year < -limit || year > limit || month < -limit || month > limit {
+      return Date(F64::nan)
+    }
+    let years = dateFloor(month - 1, 12)
+    let days = dateDays(year + years, month - years * 12, 1)
+    let whole = (F64(days) + F64(day) - 1.0) * 86400.0 + F64(hour) * 3600.0 +
+      F64(minute) * 60.0 + F64(second)
+    if nanosecond == 0 { return Date(whole) }
+    Date(whole + F64(nanosecond) / 1e9)
+  }
+
+  // `Date(string: text)` and `Date::parse(text)`: the date that the text
+  // is in ISO 8601, or nil. A time with no zone after it is in UTC.
+  let ::fromString<S:Matchable>(string:S):Date? { dateParse(string._text) }
+  let ::parse<S:Matchable>(text:S):Date? { dateParse(text._text) }
+
+  // Whether the calendar reaches it: its seconds are a number, and one
+  // that an Int64 holds. Of any other the parts below are 0.
+  let ._onCalendar:Bool {
+    .epoch >= -9223372036854775808.0 && .epoch < 9223372036854775808.0
+  }
+
+  // Its days since the start of 1970, and its seconds since that of the
+  // day.
+  let ._days:I64 { dateFloor(I64(.epoch.floor()), 86400) }
+  let ._ofDay:I64 { I64(.epoch.floor()) - ._days * 86400 }
+
+  let .year:I64 {
+    if !._onCalendar { return 0 }
+    let (year, _, _) = dateCivil(._days)
+    year
+  }
+  // From 1, which is January, to 12.
+  let .month:I64 {
+    if !._onCalendar { return 0 }
+    let (_, month, _) = dateCivil(._days)
+    month
+  }
+  // The day of the month, from 1.
+  let .day:I64 {
+    if !._onCalendar { return 0 }
+    let (_, _, day) = dateCivil(._days)
+    day
+  }
+  // The day of the week, from 0, which is Sunday, to 6.
+  let .weekday:I64 {
+    if !._onCalendar { return 0 }
+    let n = ._days + 4
+    n - dateFloor(n, 7) * 7
+  }
+  let .hour:I64 { if ._onCalendar { ._ofDay / 3600 } else { 0 } }
+  let .minute:I64 { if ._onCalendar { ._ofDay % 3600 / 60 } else { 0 } }
+  let .second:I64 { if ._onCalendar { ._ofDay % 60 } else { 0 } }
+  // What is past the second, as near as a Float64 of seconds keeps it.
+  let .nanosecond:I64 {
+    if !._onCalendar { return 0 }
+    let n = I64(((.epoch - .epoch.floor()) * 1e9).round())
+    if n > 999999999 { 999999999 } else { n }
+  }
+
+  // So many seconds later, and earlier.
+  let ::(infix +)(lhs:Self, rhs:F64):Self { Date(lhs.epoch + rhs) }
+  let ::(infix -)(lhs:Self, rhs:F64):Self { Date(lhs.epoch - rhs) }
+
+  // The seconds from `other` to it: below zero if it is the earlier.
+  let .since(other:Date):F64 { .epoch - other.epoch }
+
+  // As ISO 8601 writes it, in UTC: `2026-12-11T09:30:00Z`, with what is
+  // past the second after a point if there is any. A year before 0 or
+  // after 9999 has a sign and six digits or more. A date the calendar
+  // does not reach is written as its seconds are.
+  let ._iso():Bytes {
+    if !._onCalendar { return .epoch.text()._bytes }
+    let whole = .epoch.floor()
+    let (year, month, day) = dateCivil(._days)
+    let rest = ._ofDay
+    var out:[Byte] = []
+    if year < 0 {
+      out.push(Byte(45))
+      datePad(var out, -year, 6)
+    } else if year > 9999 {
+      out.push(Byte(43))
+      datePad(var out, year, 6)
+    } else {
+      datePad(var out, year, 4)
+    }
+    out.push(Byte(45))
+    datePad(var out, month, 2)
+    out.push(Byte(45))
+    datePad(var out, day, 2)
+    out.push(Byte(84))
+    datePad(var out, rest / 3600, 2)
+    out.push(Byte(58))
+    datePad(var out, rest % 3600 / 60, 2)
+    out.push(Byte(58))
+    datePad(var out, rest % 60, 2)
+    dateFraction(var out, whole, .epoch)
+    out.push(Byte(90))
+    bytes(out)
+  }
+
+  // `.text()` under JavaScript's name.
+  let .toISOString():String { textOf(._iso()) }
+}
+
+extend Date:Printable {
+  let .text():String { textOf(._iso()) }
+}
+
+extend Date:Equatable {
+  let .equals(b:Date):Bool { .epoch == b.epoch }
+}
+
+extend Date:Comparable {
+  let .less(b:Date):Bool { .epoch < b.epoch }
+}
+
+extend Date:Hashable {
+  let .hashValue:I64 {
+    if .epoch == 0.0 { 0 } else { .epoch.bits() &* 0x100000001b3 }
+  }
+}
+
 // ---- JSON and SION ----
 //
 // Two types for data that comes as text. A JSON is what JSON has: null,
@@ -19619,8 +19938,8 @@ extend DataReader {
         return nil
       }
       .i += 1
-      if let n = at.int { return SION.date(F64(n)) }
-      if let x = at.float { return SION.date(x) }
+      if let n = at.int { return SION.date(Date(F64(n))) }
+      if let x = at.float { return SION.date(Date(x)) }
       return nil
     }
     .sionNumber()
@@ -20025,7 +20344,7 @@ recursive union SION {
   .int(I64),
   .float(F64),
   // Seconds since the first moment of 1970, UTC.
-  .date(F64),
+  .date(Date),
   .string(String),
   .data(Bytes),
   // Bytes that mean something to whoever wrote them: MessagePack's ext.
@@ -20074,7 +20393,7 @@ extend SION {
       .float(x) => { dataPush(var out, sionFloatText(x)) }
       .date(x) => {
         dataPush(var out, '.Date(')
-        dataPush(var out, sionFloatText(x))
+        dataPush(var out, sionFloatText(x.epoch))
         out.push(Byte(41))
       }
       .string(s) => { dataQuote(var out, s._bytes) }
@@ -20183,7 +20502,7 @@ extend SION {
     }
   }
 
-  let .date:F64? {
+  let .date:Date? {
     match self {
       .date(x) => .some(x),
       _ => nil,
@@ -20385,7 +20704,7 @@ extend SION:Hashable {
       .bool(b) => if b { 3 } else { 2 },
       .int(n) => n &* 0x100000001b3 &+ 4,
       .float(x) => sionFloatHash(x) &+ 5,
-      .date(x) => sionFloatHash(x) &+ 6,
+      .date(x) => x.hashValue &+ 6,
       .string(s) => s.hashValue &+ 7,
       .data(b) => b.hashValue &+ 8,
       .ext(b) => b.hashValue &+ 9,
@@ -20424,7 +20743,7 @@ extend JSON {
       .bool(b) => .bool(b),
       .int(n) => .number(F64(n)),
       .float(x) => .number(x),
-      .date(x) => .number(x),
+      .date(x) => .number(x.epoch),
       .string(s) => .string(s),
       .data(b) => .string(textOf(b.toBase64(padding: true))),
       .ext(b) => .string(textOf(b.toBase64(padding: true))),
@@ -20834,15 +21153,16 @@ extend DataReader {
     if !.has(n + 1) { return nil }
     let kind = I64(.s[.i])
     .i += 1
-    if kind == 0xff && n == 4 { return SION.date(F64(.uint(4))) }
+    if kind == 0xff && n == 4 { return SION.date(Date(F64(.uint(4)))) }
     if kind == 0xff && n == 8 {
       let both = .uint(8)
       let nsec = (both >> 34) & 0x3fffffff
-      return SION.date(F64(both & 0x3ffffffff) + F64(nsec) / 1e9)
+      let whole = F64(both & 0x3ffffffff)
+      return SION.date(Date(whole + F64(nsec) / 1e9))
     }
     if kind == 0xff && n == 12 {
       let nsec = .uint(4)
-      return SION.date(F64(.uint(8)) + F64(nsec) / 1e9)
+      return SION.date(Date(F64(.uint(8)) + F64(nsec) / 1e9))
     }
     .i += n
     SION.ext(.s.slice(from, .i))
@@ -21011,14 +21331,20 @@ extend DataReader {
       .depth -= 1
       return SION.dictionary(fields)
     }
-    // A tag. The seconds since 1970 are a date, and what says only that
-    // CBOR follows is what follows; any other is kept whole.
+    // A tag. The seconds since 1970 are a date, and so is a string that
+    // is one in ISO 8601; what says only that CBOR follows is what
+    // follows; any other is kept whole.
     let tagged = .cborValue()
     if .failed { return nil }
     .depth -= 1
     if n == 1 {
-      if let seconds = tagged.int { return SION.date(F64(seconds)) }
-      if let seconds = tagged.float { return SION.date(seconds) }
+      if let seconds = tagged.int { return SION.date(Date(F64(seconds))) }
+      if let seconds = tagged.float { return SION.date(Date(seconds)) }
+    }
+    if n == 0 {
+      if let text = tagged.string {
+        if let date = Date::parse(text) { return SION.date(date) }
+      }
     }
     if n == 55799 { return tagged }
     SION.ext(.s.slice(from, .i))
@@ -21053,7 +21379,7 @@ extend SION {
         out.push(Byte(0xcb))
         dataBig(var out, floatBits(x), 8)
       }
-      .date(x) => { dataPackDate(var out, x) }
+      .date(date) => { dataPackDate(var out, date.epoch) }
       .string(s) => {
         dataPackHead(var out, s._bytes.count, 0xa0, 32, 0xd9, true)
         dataPush(var out, s._bytes)
@@ -21112,8 +21438,9 @@ extend SION {
         }
       }
       .float(x) => { dataCborFloat(var out, x) }
-      .date(x) => {
+      .date(date) => {
         // Tag 1: the seconds since 1970, an integer if they are whole.
+        let x = date.epoch
         out.push(Byte(0xc1))
         if x.floor() == x && x >= -9223372036854775808.0 &&
           x < 9223372036854775808.0 {

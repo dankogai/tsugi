@@ -10,7 +10,7 @@
 (ext, Ext, .Ext("1w=="))
 (some(true), some(-42), some(3))
 (some(-42), some(3))
-(some(0), some(text))
+(some(1970-01-01T00:00:00Z), some(text))
 (3, 2, 1w, true)
 (nil, nil)
 (nil, nil, nil)

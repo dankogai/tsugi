@@ -39,7 +39,7 @@ It is part of the [standard library](Toplevel.md), and works as
 | `.bool(Bool)`         | `true` or `false`               | `true`               |
 | `.int(I64)`           | an integer                      | `42`                 |
 | `.float(F64)`         | a float                         | `0x1.8p+1`           |
-| `.date(F64)`          | seconds since the start of 1970 | `.Date(0x1p+30)`     |
+| `.date(Date)`         | a [`Date`](Date.md), written as its seconds | `.Date(0x1p+30)` |
 | `.string(String)`     | text                            | `"text"`             |
 | `.data(Bytes)`        | bytes                           | `.Data("aGk=")`      |
 | `.ext(Bytes)`         | an item of MessagePack's or CBOR's, as it was | `.Ext("1AEC")` |
@@ -52,7 +52,7 @@ let main() {
   let sion:SION = .dictionary([
     .string("id"): .int(7),
     .int(7): .array([.float(1.5), nil, .data('hi')]),
-    nil: .date(0.0),
+    nil: .date(Date(0.0)),
   ])
   say(sion)
   match sion["id"] {
@@ -71,7 +71,8 @@ let main() {
 - A float is written in hexadecimal, `0x1.8p+1` for 3.0, which loses
   nothing and reads back to the same bits; `nan`, `inf` and `-inf` are
   written so.
-- There is no type for a date yet, so a `.date` holds its seconds.
+- A `.date` holds a [`Date`](Date.md), and is written as its seconds
+  since the start of 1970: `.Date(0x1p+30)` is `2004-01-10T13:37:04Z`.
 - An `.ext` holds what a SION has no kind for, in the bytes it came in:
   see [MessagePack and CBOR](#messagepack-and-cbor).
 
@@ -149,7 +150,7 @@ of another kind:
 | `sion.int`        | `Int64?`        | the integer                           |
 | `sion.float`      | `Float64?`      | the float                             |
 | `sion.number`     | `Float64?`      | the integer or the float, as a float  |
-| `sion.date`       | `Float64?`      | the seconds of a date                 |
+| `sion.date`       | `Date?`         | the [`Date`](Date.md)                 |
 | `sion.string`     | `String?`       | the text                              |
 | `sion.data`       | `Bytes?`        | the bytes of a `.data`                |
 | `sion.ext`        | `Bytes?`        | the bytes of an `.ext`                |
@@ -183,7 +184,7 @@ key as SION writes it, and `.notSubscriptable`.
 let main() {
   var sion:SION = nil
   sion["user"]["name"] = .string("ada")
-  sion["user"]["born"] = .date(-4861296000.0)
+  sion["user"]["born"] = .date(Date(year: 1815, month: 12, day: 10))
   sion["primes"][2] = .int(5)
   say(sion)
   let user:SION = .string("user")
@@ -192,7 +193,7 @@ let main() {
 ```
 
 ```text
-["user":["name":"ada","born":.Date(-0x1.21c17d8p+32)],"primes":[nil,nil,5]]
+["user":["name":"ada","born":.Date(-0x1.21c815p+32)],"primes":[nil,nil,5]]
 ["primes":[nil,nil,5]]
 ```
 
@@ -331,8 +332,9 @@ holds the bytes of that one item as they were, what begins it included:
   too large for an `Int64`;
 - of CBOR, an integer too large or too small for an `Int64`, `undefined`
   and the other simple values, and whatever is tagged, the tag and what
-  it holds, but for tag 1, which is a `.date`, and tag 55799, which only
-  says that CBOR follows.
+  it holds, but for tag 1, which is a `.date`, tag 0 around a string
+  that is a date in ISO 8601, which is one too, and tag 55799, which
+  only says that CBOR follows.
 
 An `.ext` is written back as it is, to the format it was read from, so
 nothing of it is lost on the way through. To the other format, and
@@ -365,9 +367,10 @@ c40bc249010000000000000000
   `.error` whose `.syntax` says where and why, and so are bytes that go
   on after the value, and a string that is not UTF-8.
 - What is read is not always written back byte for byte, though it is
-  the same value: a float32, or a string of CBOR's that came in pieces,
-  is written the one way this page says.
-- A `.date` keeps its seconds as a `Float64`, which holds the
+  the same value: a float32, a string of CBOR's that came in pieces, or
+  a date that came as text under tag 0, is written the one way this page
+  says.
+- A [`Date`](Date.md) keeps its seconds as a `Float64`, which holds the
   nanoseconds of a timestamp only to a quarter of a microsecond, for the
   dates of this century. A date that is not finite is `nil` in
   MessagePack.

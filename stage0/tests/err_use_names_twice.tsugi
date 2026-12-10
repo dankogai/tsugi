@@ -1,0 +1,5 @@
+// One name is one thing in a file.
+use { area as f } from './use_names/geometry.tsugi'
+use { pick as f } from './use_names/geometry.tsugi'
+
+say(1)

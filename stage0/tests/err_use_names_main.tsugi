@@ -1,0 +1,4 @@
+// And not the file being compiled.
+use { area } from './err_use_names_main.tsugi'
+
+say(1)

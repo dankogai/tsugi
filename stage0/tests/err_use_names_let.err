@@ -1,0 +1,1 @@
+err_use_names_let.tsugi:4:1: error: cannot assign to `limit`: declare it with `var`

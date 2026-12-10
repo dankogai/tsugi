@@ -1,0 +1,4 @@
+// The module is a file.
+use { area } from './use_names/nowhere.tsugi'
+
+say(1)

@@ -1,0 +1,4 @@
+// Not by its name alone.
+use { area } from geometry
+
+say(1)

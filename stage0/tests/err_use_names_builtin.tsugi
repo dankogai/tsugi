@@ -1,0 +1,4 @@
+// Nor is a type the language has.
+use { Point as I64 } from './use_names/geometry.tsugi'
+
+say(1)

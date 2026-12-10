@@ -208,7 +208,10 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   the file declares with `export`, functions, types and
   the choices of its unions, is then written `geometry.area(s)`,
   `geometry.Point`, `geometry.Shape.rect(a, b)`, and the rest is the
-  file's own: `export` is the one access control. Unqualified names always mean the current file's
+  file's own: `export` is the one access control.
+  `use { area, Point as P } from './geometry.tsugi'` makes some of them
+  the file's to write bare, under their own names or others. A bare name
+  otherwise always means the current file's
   own. Only the main file's statements, or else its `main`, run.
   `import geometry` is the older spelling of `use geometry`, kept for now
 - `STD::`, the namespace of the standard library: `STD::say` is the

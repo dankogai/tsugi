@@ -1,0 +1,1 @@
+err_use_names_unexported_type.tsugi:2:7: error: `./use_names/geometry.Hidden` is not exported by its module

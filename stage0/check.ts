@@ -10,6 +10,7 @@
 
 import {
   type Arm,
+  bare,
   bind,
   BOOL,
   BYTE,
@@ -412,7 +413,7 @@ function fullName(
   name: string,
   pos: Pos,
 ): string {
-  if (q === undefined) return qualify(mod.name, name);
+  if (q === undefined) return bare(mod, name);
   if (q === "STD") return "core." + name;
   if (!mod.imports.includes(q)) {
     fail(pos, "unknown module `" + q + "`; add `use " + q + "`");
@@ -486,8 +487,8 @@ function typeParams(tparams: TypeParam[], info: Info, mod: Module): string[] {
   for (const p of tparams) {
     if (
       BUILTIN_TYPES.includes(p.name) ||
-      info.adts.has(qualify(mod.name, p.name)) ||
-      info.aliases.has(qualify(mod.name, p.name))
+      info.adts.has(bare(mod, p.name)) ||
+      info.aliases.has(bare(mod, p.name))
     ) {
       fail(p.pos, "type parameter `" + p.name + "` shadows a type");
     }
@@ -944,6 +945,41 @@ export function check(program: Program): Info {
   for (const d of program.fns) {
     if (d.local && keeps(d.mod)) info.local.set(d.name, d.mod.name);
   }
+  // What a file uses by a bare name is something that the module declares
+  // at its top and exports, and not what the file declares too.
+  const declared = new Set<string>();
+  for (
+    const d of [
+      ...program.types,
+      ...program.aliases,
+      ...program.traits,
+      ...program.fns,
+      ...program.globals.filter((g) => !g.member && !g.stmt),
+    ]
+  ) declared.add(d.name);
+  for (const g of program.globals) {
+    if (g.local && !g.member && keeps(g.mod)) {
+      info.local.set(g.name, g.mod.name);
+    }
+  }
+  for (const imp of program.imports) {
+    for (const n of imp.names ?? []) {
+      const full = qualify(imp.id, n.name);
+      if (!declared.has(full)) {
+        fail(n.pos, "module `" + imp.id + "` has no `" + n.name + "`");
+      }
+      reach(info, imp.by!, full, n.pos);
+      if (BUILTIN_TYPES.includes(n.local)) {
+        fail(n.at, "`" + n.local + "` is a built-in type");
+      }
+      if (BUILTIN_FNS.includes(n.local)) {
+        fail(n.at, "`" + n.local + "` is a built-in function");
+      }
+      if (declared.has(qualify(imp.by!.name, n.local))) {
+        fail(n.at, "`" + n.local + "` is declared here too");
+      }
+    }
+  }
 
   // Declare every type name first so constructors can refer to any of them.
   for (const d of program.types) {
@@ -1165,7 +1201,7 @@ export function check(program: Program): Info {
     if (d.trait !== undefined || t.k !== "name" || t.args.length > 0) {
       return undefined;
     }
-    if (t.mod === undefined && isType(info, qualify(d.mod.name, t.name))) {
+    if (t.mod === undefined && isType(info, bare(d.mod, t.name))) {
       return undefined;
     }
     const full = standard(
@@ -2369,7 +2405,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // A name with a dot in it is one the compiler made, and is full
     // already: the hidden function of a default value, or one of core's.
     if (name.includes(".")) return name;
-    const full = qualify(mod.name, name);
+    const full = bare(mod, name);
     if (!info.fns.has(full) && STANDARD_FNS.includes(name)) {
       return "core." + name;
     }
@@ -2379,7 +2415,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // The full name of the top-level variable written as a bare `name`: this
   // module's, or failing that one of the standard ones in `core`.
   function ownGlobal(name: string): string {
-    const full = qualify(mod.name, name);
+    const full = bare(mod, name);
     if (
       !info.globals.has(full) && STANDARD_GLOBALS.includes(name) &&
       info.globals.has("core." + name)
@@ -2522,7 +2558,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     if (
       base.k === "var" && lookup(base.name) === undefined &&
-      !info.fns.has(qualify(mod.name, base.name)) &&
+      !info.fns.has(bare(mod, base.name)) &&
       !info.globals.has(ownGlobal(base.name))
     ) {
       fail(base.pos, "unknown variable or module `" + base.name + "`");

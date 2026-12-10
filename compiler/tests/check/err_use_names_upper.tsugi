@@ -1,0 +1,4 @@
+// And another name for a type or a trait.
+use { Point as point } from './use_names/geometry.tsugi'
+
+say(1)

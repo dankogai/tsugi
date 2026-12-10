@@ -1,0 +1,1 @@
+err_use_names_keyword.tsugi:2:15: error: expected another name for `area`, found `let`

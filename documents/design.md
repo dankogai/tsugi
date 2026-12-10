@@ -410,10 +410,12 @@ round-trip its own numbers cannot be trusted with them. See
 
 ## Modules are files
 
-Every file is a module, and a name from another one is always written with
-its module in front: `geometry.area(s)`. There is no way yet to import a name for
-bare use. That makes every name's origin readable at the point of use, and
-lets two modules use the same name without any ceremony.
+Every file is a module, and a name from another one is written with its
+module in front, `geometry.area(s)`, unless the file says at its top which
+names it uses bare: `use { area } from './geometry.tsugi'`. Either way a
+name's origin is readable in the file that uses it, and two modules can
+use the same name without any ceremony. There is no `use *`, which would
+take that away: a bare name is the file's own or one the file lists.
 
 What a file declares is its own unless it says `export`, as in JavaScript,
 and that is all the access control there is. Levels between, `internal`,

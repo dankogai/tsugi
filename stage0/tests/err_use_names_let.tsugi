@@ -1,0 +1,4 @@
+// A variable used of a module is a `let` or a `var` as it is there.
+use { limit } from './use_names/geometry.tsugi'
+
+limit = 3

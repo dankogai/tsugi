@@ -1,0 +1,4 @@
+// A name that is used is one the module declares.
+use { nothing } from './use_names/geometry.tsugi'
+
+say(1)

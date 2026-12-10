@@ -318,6 +318,17 @@ export function dump(program: Program): string {
   }
 
   for (const i of program.imports) {
+    if (i.names !== undefined) {
+      line(0, "use {} " + at(i.pos) + " " + i.id);
+      for (const n of i.names) {
+        line(
+          1,
+          "name " + n.name + " " + at(n.pos) +
+            (n.local === n.name ? "" : " as " + n.local + " " + at(n.at)),
+        );
+      }
+      continue;
+    }
     line(
       0,
       "use " + i.name + " " + at(i.pos) + (i.id === i.name ? "" : " " + i.id),

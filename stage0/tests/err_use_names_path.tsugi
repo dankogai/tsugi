@@ -1,0 +1,4 @@
+// The path is from this file.
+use { area } from 'geometry.tsugi'
+
+say(1)

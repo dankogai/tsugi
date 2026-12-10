@@ -48,6 +48,21 @@ let usedAt(toks:[lexer.Tok], j:I64, mod:Bytes):Bytes? {
   if toks[j].kind != .kw { return nil }
   if toks[j].text != 'use' && toks[j].text != 'import' { return nil }
   let name = toks[j + 1]
+  if name.kind == .op && name.text == '{' {
+    // `use { a, b } from 'path'`.
+    var k = j + 2
+    while toks[k].kind != .eof && toks[k].text != '}' { k += 1 }
+    if toks[k].kind == .eof || k + 2 >= toks.count { return nil }
+    let path = toks[k + 2]
+    if path.kind != .strLit { return nil }
+    if toks[k + 1].kind != .lower || toks[k + 1].text != 'from' {
+      return nil
+    }
+    return match ast.modulePath(path.text) {
+      .ok(found) => .some(ast.moduleAt(mod, found)),
+      .err(_) => nil,
+    }
+  }
   if name.kind != .lower { return nil }
   var plain = j + 3 >= toks.count
   if !plain {
@@ -139,6 +154,10 @@ extend Loader {
         ),
       }
       .add(target, imp.id, text)
+    }
+    // What a file uses by bare names is for the checker to look at.
+    for imp in parsed.imports {
+      if let _ = imp.by { .program.imports.push(imp) }
     }
     // Top-level variables are made in this order: a module's after those
     // of the modules it imports.

@@ -1,0 +1,36 @@
+// A module some of whose names a file uses bare.
+infix operator <+>: AdditionPrecedence
+
+export struct Point { .x:I64, .y:I64 }
+export union Shape { .dot(Point), .rect(Point, Point) }
+export enum Color { .red, .green }
+export typealias Side = I64
+export trait Measured { let .size():I64 }
+trait Secret { let .secret():I64 }
+struct Hidden { .n:I64 }
+
+export let area(s:Shape):I64 {
+  match s {
+    .dot(_) => 0,
+    .rect(a, b) => width(a, b) * (b.y - a.y),
+  }
+}
+let width(a:Point, b:Point):I64 { b.x - a.x }
+
+export var count = 0
+export let limit = 10
+
+export extend Point {
+  let .double():Point { Point(.x * 2, .y * 2) }
+  let ::origin = Point(0, 0)
+  let ::(infix <+>)(lhs:Self, rhs:Self):Self {
+    Point(lhs.x + rhs.x, lhs.y + rhs.y)
+  }
+}
+extend Point: Measured { let .size():I64 { .x + .y } }
+
+export let pick<T>(x:T):T { x }
+export async let later(n:I64):I64 {
+  await sleep(0.001)
+  n
+}

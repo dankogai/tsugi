@@ -1,0 +1,5 @@
+// Names are apart by commas.
+use { area
+  Point } from './use_names/geometry.tsugi'
+
+say(1)

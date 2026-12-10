@@ -1,0 +1,1 @@
+err_use_names_unexported.tsugi:2:7: error: `./use_names/geometry.width` is not exported by its module

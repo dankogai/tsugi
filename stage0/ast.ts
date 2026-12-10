@@ -13,12 +13,23 @@ export type Pos = { line: number; col: number; file?: string };
 // them is: see `moduleAt`.
 // `library`: one of the eval library's, whose modules have hidden names:
 // what it writes as `use ast` is the module `eval%ast`.
+// `names`: what it uses of other modules by a bare name, and `fulls` the
+// full name of each: see `bare`.
 export type Module = {
   name: string;
   imports: string[];
   ids: string[];
+  names?: string[];
+  fulls?: string[];
   library?: boolean;
 };
+
+// The full name of what a file of `mod` writes as the bare `name`: what it
+// uses of another module by that name, or else its own.
+export function bare(mod: Module, name: string): string {
+  const at = mod.names === undefined ? -1 : mod.names.indexOf(name);
+  return at < 0 ? qualify(mod.name, name) : mod.fulls![at];
+}
 
 // Which module the file at `path` is to the module `from`, whose file it
 // is relative to. `path` is as `use` has it, less its `.tsugi`: `./a/b`,
@@ -653,6 +664,8 @@ export type FnDecl = {
   mod: Module;
   exported?: boolean;
   local?: boolean;
+  // Declared in an `extend`, or as `let Type::name`: the type's own.
+  member?: boolean;
   pos: Pos;
   tparams: TypeParam[];
   params: Param[];
@@ -681,6 +694,8 @@ export type GlobalDecl = {
   // As a function's.
   exported?: boolean;
   local?: boolean;
+  // Declared in an `extend`, or as `let Type::name`: the type's own.
+  member?: boolean;
   pos: Pos;
   ann?: TypeExpr;
   init: Expr;
@@ -701,7 +716,19 @@ export type GlobalDecl = {
 };
 
 // `id`: the module that `name` is to the file: see `moduleAt`.
-export type Import = { name: string; pos: Pos; id: string };
+// `names`: with `use { a, b as c } from 'path'`, what the file `by` uses
+// of the module by a bare name; `name` is then the name of the module's
+// file, for messages.
+export type Import = {
+  name: string;
+  pos: Pos;
+  id: string;
+  names?: UseName[];
+  by?: Module;
+};
+
+// `name as local`: `pos` is where `name` is, and `at` where `local` is.
+export type UseName = { name: string; local: string; pos: Pos; at: Pos };
 
 // What one file parses to, and what all of a program's files add up to.
 export type Program = {

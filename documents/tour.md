@@ -1672,6 +1672,15 @@ let main() {
 A choice written with the dot alone needs no module name: the union it
 belongs to is known from the pattern's value, or from what `area` takes.
 
+Some of a module's names can be used bare, as in JavaScript, each under
+its own name or another:
+
+```
+use { area, Point as P, Shape } from './geometry.tsugi'
+
+say(area(Shape.rect(P(0, 0), P(3, 4))))
+```
+
 `export` is the one access control. `geometry.width(a, b)` in `main.tsugi`
 is an error, `` `geometry.width` is not exported by its module ``, and an
 exported function cannot take or give a type that is not exported. A

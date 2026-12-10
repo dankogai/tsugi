@@ -1,0 +1,55 @@
+// `use { a, B as C } from 'path'`: some of what a module exports, each
+// under a bare name, its own or another.
+use { area, Point, Shape as S, Color, Side } from './geometry.tsugi'
+use {
+  Measured,
+  count,
+  limit as top,
+  pick,
+  later,
+} from './geometry.tsugi'
+// The same thing may have two names, and the module one too.
+use { area as surface, Point as P } from './geometry.tsugi'
+use geo from './geometry.tsugi'
+// And nothing of a module may be named: its operators come all the same.
+use {} from './geometry.tsugi'
+
+// A type, a trait and a function are used as the file's own are.
+let total<T:Measured>(x:T):I64 { x.size() }
+struct Line { .from:Point, .to:P }
+extend Line: Measured { let .size():I64 { .from.size() + .to.size() } }
+
+let origin = Point::origin
+let p = Point(3, 4)
+let r = S.rect(origin, p)
+say(area(r))
+say(surface(.dot(p)))
+
+// A variable is the module's own, whatever it is written as.
+count += 2
+geo.count += 1
+say((count, geo.count, top))
+
+say((p.double().x, total(p), (p <+> P(1, 1)).y))
+say(total(Line(p, P::origin)))
+let c:Color = .green
+let n:Side = 7
+say((c == .green, n, pick(5)))
+let q:geo.Point = p
+say(q.x)
+match r {
+  .rect(_, far) => say(far.x),
+  .dot(_) => say(0),
+}
+
+// A function is a value by its bare name.
+let f = area
+say(f(r))
+
+// A local variable hides a name that is used, as it hides the file's own.
+let shadowed():I64 {
+  let area = 5
+  area + 1
+}
+say(shadowed())
+say(await later(9))

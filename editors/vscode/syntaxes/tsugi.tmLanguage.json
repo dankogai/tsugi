@@ -514,6 +514,46 @@
           }
         },
         {
+          "name": "meta.import.tsugi",
+          "begin": "(?<![\\p{L}\\p{M}\\p{N}_])(use|import)\\s*(\\{)",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.control.import.tsugi"
+            },
+            "2": {
+              "name": "punctuation.section.braces.begin.tsugi"
+            }
+          },
+          "end": "(\\})(?:\\s*(from)(?![\\p{L}\\p{M}\\p{N}_]))?",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.section.braces.end.tsugi"
+            },
+            "2": {
+              "name": "keyword.control.import.tsugi"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "name": "keyword.control.import.tsugi",
+              "match": "(?<![\\p{L}\\p{M}\\p{N}_])as(?![\\p{L}\\p{M}\\p{N}_])"
+            },
+            {
+              "include": "#types"
+            },
+            {
+              "include": "#names"
+            },
+            {
+              "name": "punctuation.separator.comma.tsugi",
+              "match": ","
+            }
+          ]
+        },
+        {
           "name": "meta.definition.type.tsugi",
           "begin": "(?<![\\p{L}\\p{M}\\p{N}_])(?:(recursive)\\s+)?(union|enum)\\s+([\\p{Lu}\\p{Lt}][\\p{L}\\p{M}\\p{N}_]*)(?:(<)((?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*)(>))?",
           "beginCaptures": {

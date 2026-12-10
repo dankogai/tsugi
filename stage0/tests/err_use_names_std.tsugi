@@ -1,0 +1,4 @@
+// Nor the standard library's namespace.
+use { Point as STD } from './use_names/geometry.tsugi'
+
+say(1)

@@ -181,6 +181,15 @@ prefix each of them stands for, and the checker reads the one for the
 other. A path is kept to letters, digits, `_`, `-`, `.` and `/`, which
 are all characters of an identifier in the text format of wasm.
 
+A bare name is the file's own, `module.name` with the file's module, or
+one that `use { name } from 'path'` gave it. The parser keeps those in the
+file's `Module`, each with the full name it stands for, and `bare` of the
+syntax tree is the one place that turns a bare name into a full one. The
+checker looks at each such `use` before anything else: that the module
+declares the name at its top and exports it, and that the file does not
+declare it too. After that a name used so is in no way different from one
+written with its module.
+
 `export` is the checker's alone. The parser marks each declaration as
 exported or as its file's own, and the checker keeps the full names of the
 latter with the module each belongs to. A name of another module that is

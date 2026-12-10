@@ -1,0 +1,4 @@
+// And so has what it is used as.
+use { area as } from './use_names/geometry.tsugi'
+
+say(1)

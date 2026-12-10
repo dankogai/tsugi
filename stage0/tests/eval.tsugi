@@ -178,6 +178,16 @@ show(var mods, 'use units from \'./evalunits.tsugi\'; units.scale + evalunits.sc
 show(var mods, 'units.scale')
 show(var mods, 'use units from \'./evalshapes.tsugi\'')
 show(var mods, 'use far from \'evalunits.tsugi\'')
+// Some of a module's names, used bare, which stay for the pieces after.
+show(var mods, 'use { area, Rect as R } from \'./evalshapes.tsugi\'; area(R(3, 4))')
+show(var mods, 'area(R(2, 2))')
+show(var mods, 'use { double } from \'./evalshapes.tsugi\'')
+show(var mods, 'use { nothing } from \'./evalshapes.tsugi\'')
+show(var mods, 'let area = 3')
+show(var mods, 'let total = 1; total')
+show(var mods, 'use { scale as total } from \'./evalunits.tsugi\'')
+show(var mods, 'use { scale as area } from \'./evalunits.tsugi\'')
+show(var mods, 'use { scale } from \'./evalunits.tsugi\'; scale + units.scale')
 
 // Maps whose keys the interpreter hashes itself, and one whose it does not.
 var maps = World()

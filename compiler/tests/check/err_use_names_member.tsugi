@@ -1,0 +1,4 @@
+// At its top: what a type has comes with the type.
+use { double } from './use_names/geometry.tsugi'
+
+say(1)

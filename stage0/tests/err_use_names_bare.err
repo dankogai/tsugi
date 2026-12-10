@@ -1,0 +1,1 @@
+err_use_names_bare.tsugi:2:19: error: expected `from` and the path of a module, as in `from './name.tsugi'`, found `geometry`

@@ -73,11 +73,28 @@ export let indexOf(xs:[Bytes], x:Bytes):I64 {
 // them is: see `moduleAt`.
 // `library`: one of the eval library\'s, whose modules have hidden names:
 // what it writes as `use ast` is the module `eval%ast`.
+// `names`: what it uses of other modules by a bare name, and `fulls` the
+// full name of each: see `bare`.
 export struct Module {
   .name:Bytes,
   .imports:[Bytes] = [],
   .ids:[Bytes] = [],
   .library:Bool = false,
+  .names:[Bytes] = [],
+  .fulls:[Bytes] = [],
+}
+
+// The full name of what a file of `mod` writes as the bare `name`: what it
+// uses of another module by that name, or else its own.
+export let bare(mod:Module, name:Bytes):Bytes {
+  let at = indexOf(mod.names, name)
+  if at < 0 { qualify(mod.name, name) } else { mod.fulls[at] }
+}
+
+// The name of the file of the module `id`, less its `.tsugi`.
+export let fileName(id:Bytes):Bytes {
+  let all = parts(id)
+  all[all.count - 1]
 }
 
 // The module that `mod` means by `written`, a name it uses.
@@ -1032,12 +1049,14 @@ export struct GlobalDecl {
 }
 
 // `exported` and `local`: as a function\'s.
+// `member`: declared in an `extend`, or as `let Type::name`: the type\'s.
 export struct GlobalCell {
   .name:Bytes,
   .ty:Type?,
   .selfTy:Type?,
   .exported:Bool = false,
   .local:Bool = false,
+  .member:Bool = false,
 }
 
 export let globalDecl(
@@ -1080,10 +1099,24 @@ export extend GlobalDecl {
   let .access(exported:Bool) {
     if exported { ._cell^.exported = true } else { ._cell^.local = true }
   }
+  let .member:Bool { ._cell^.member }
+  let .asMember() { ._cell^.member = true }
 }
 
 // `id`: the module that `name` is to the file: see `moduleAt`.
-export struct Import { .name:Bytes, .pos:Pos, .id:Bytes }
+// `by`: with `use { a, b as c } from \'path\'`, the file that says so, which
+// uses `names` of the module by a bare name; `name` is then the name of
+// the module\'s file, for messages.
+export struct Import {
+  .name:Bytes,
+  .pos:Pos,
+  .id:Bytes,
+  .names:[UseName] = [],
+  .by:Module? = nil,
+}
+
+// `name as local`: `pos` is where `name` is, and `at` where `local` is.
+export struct UseName { .name:Bytes, .local:Bytes, .pos:Pos, .at:Pos }
 
 // What one file parses to, and what all of a program\'s files add up to.
 export struct Program {
@@ -4876,8 +4909,93 @@ ion
     }
     .accept(\'::\')
     let g = .letDecl(kw)
+    g.asMember()
     globals.push(g)
     .program.globals.push(g)
+  }
+
+  // `use { area, Point as P } from \'./geometry.tsugi\'`: some of what a
+  // module exports, each under a bare name, its own or another.
+  var .useNames() {
+    let names = .list(\'{\', \'}\', {
+      let t = .tok()
+      if t.kind != .lower && t.kind != .upper {
+        ast.fail(
+          t.pos,
+          \'expected a name that the module exports, found \' ++ describe(t),
+        )
+      }
+      .i += 1
+      var local = t
+      if .tok().kind == .lower && .tok().text == \'as\' {
+        .i += 1
+        local = .tok()
+        if local.kind != .lower && local.kind != .upper {
+          ast.fail(
+            local.pos,
+            \'expected another name for `\' ++ t.text ++ \'`, found \' ++
+              describe(local),
+          )
+        }
+        // A name says what it is by its first letter.
+        if local.kind != t.kind {
+          let how = if t.kind == .lower {
+            \'in lower case\'
+          } else {
+            \'with a capital\'
+          }
+          ast.fail(
+            local.pos,
+            \'another name for `\' ++ t.text ++ \'` begins \' ++ how ++
+              \', as it does\',
+          )
+        }
+        .i += 1
+      }
+      ast.UseName {
+        name: t.text,
+        local: local.text,
+        pos: t.pos,
+        at: local.pos,
+      }
+    })
+    let wanted = \'expected `from` and the path of a module, as in \' ++
+      \'`from \\\'./name.tsugi\\\'`, found \'
+    if .tok().kind != .lower || .tok().text != \'from\' {
+      ast.fail(.tok().pos, wanted ++ describe(.tok()))
+    }
+    .i += 1
+    let p = .tok()
+    if p.kind != .strLit { ast.fail(p.pos, wanted ++ describe(p)) }
+    .i += 1
+    let id = ast.moduleAt(.mod.name, match ast.modulePath(p.text) {
+      .ok(path) => path,
+      .err(wrong) => ast.failAs(p.pos, wrong),
+    })
+    .end()
+    for n in names {
+      if n.local == \'STD\' {
+        ast.fail(n.at, \'`STD` is the namespace of the standard library\')
+      }
+      let full = ast.qualify(id, n.name)
+      let known = ast.indexOf(.mod.names, n.local)
+      if known < 0 {
+        .mod.names.push(n.local)
+        .mod.fulls.push(full)
+      } else if .mod.fulls[known] != full {
+        ast.fail(
+          n.at,
+          \'`\' ++ n.local ++ \'` is `\' ++ .mod.fulls[known] ++ \'` already\',
+        )
+      }
+    }
+    .program.imports.push(ast.Import {
+      name: ast.fileName(id),
+      pos: p.pos,
+      id: id,
+      names: names,
+      by: .some(.mod),
+    })
   }
 
   // The type an extension is of, `Type<T: Bound>`. Its arguments are the
@@ -6382,7 +6500,10 @@ prefix) {
         }
       }
       let exported = present(.exportAt)
-      if .isKw(\'use\') || .isKw(\'import\') {
+      if (.isKw(\'use\') || .isKw(\'import\')) && .opAt(.i + 1, \'{\') {
+        .i += 1
+        .useNames()
+      } else if .isKw(\'use\') || .isKw(\'import\') {
         .i += 1
         if .tok().kind == .upper && .tok().text == \'STD\' {
           ast.fail(
@@ -6623,6 +6744,10 @@ export let parse(
   later:Bool = false,
   // The operators that the modules it uses declare.
   operators:[Operators] = [],
+  // What a World\'s earlier pieces used by bare names, and the full name
+  // of each.
+  names:[Bytes] = [],
+  fulls:[Bytes] = [],
 ):ast.Program {
   var parser = Parser {
     toks: toks,
@@ -6632,6 +6757,8 @@ export let parse(
       library: library,
       imports: imports,
       ids: ids,
+      names: names,
+      fulls: fulls,
     },
     program: ast.Program(),
     later: later,
@@ -7323,14 +7450,14 @@ let fullName(mod:ast.Module, q:Bytes?, name:Bytes, pos:ast.Pos):Bytes {
     }
     return ast.moduleNamed(mod, m) ++ \'.\' ++ name
   }
-  ast.qualify(mod.name, name)
+  ast.bare(mod, name)
 }
 
 let typeParams(tparams:[ast.TypeParam], info:Info, mod:ast.Module):[Bytes] {
   var names:[Bytes] = []
   for p in tparams {
     if ast.has(builtinTypes, p.name) ||
-      isType(info, ast.qualify(mod.name, p.name)) {
+      isType(info, ast.bare(mod, p.name)) {
       ast.fail(p.pos, \'type parameter `\' ++ p.name ++ \'` shadows a type\')
     }
     if ast.has(names, p.name) {
@@ -7369,6 +7496,65 @@ let reach(info:Info, mod:ast.Module, full:Bytes, pos:ast.Pos) {
         \'`\' ++ shownName(full) ++ \'` is not exported by its module\',
       )
     }
+  }
+}
+
+// What a file uses by a bare name is something that the module declares
+// at its top and exports, and not what the file declares too.
+let usedBare(program:ast.Program, var info:Info) {
+  var declared:[Bytes:Bool] = [:]
+  for d in program.types { declared[d.name] = true }
+  for d in program.aliases { declared[d.name] = true }
+  for d in program.traits { declared[d.name] = true }
+  for d in program.fns { declared[d.name] = true }
+  for g in program.globals {
+    if g.member || g.stmt { continue }
+    declared[g.name] = true
+    if g.local && keeps(g.mod) { info.local[g.name] = g.mod.name }
+  }
+  // Declared here, or by what a World had before.
+  let known = { (full:Bytes):Bool in
+    declared.has(full) || info.fns.has(full) || info.globals.has(full) ||
+      isType(info, full) || info.traits.has(full)
+  }
+  for imp in program.imports {
+    if let by = imp.by {
+      for n in imp.names {
+        let full = ast.qualify(imp.id, n.name)
+        if !known(full) {
+          ast.fail(
+            n.pos,
+            \'module `\' ++ imp.id ++ \'` has no `\' ++ n.name ++ \'`\',
+          )
+        }
+        reach(info, by, full, n.pos)
+        if ast.has(builtinTypes, n.local) {
+          ast.fail(n.at, \'`\' ++ n.local ++ \'` is a built-in type\')
+        }
+        if ast.has(builtinFns, n.local) {
+          ast.fail(n.at, \'`\' ++ n.local ++ \'` is a built-in function\')
+        }
+        if known(ast.qualify(by.name, n.local)) {
+          ast.fail(n.at, \'`\' ++ n.local ++ \'` is declared here too\')
+        }
+      }
+    }
+  }
+  // And what a later piece of a World declares is not what an earlier
+  // one used by that name.
+  let taken = { (mod:ast.Module, short:Bytes, pos:ast.Pos) in
+    let at = ast.indexOf(mod.names, short)
+    if at >= 0 {
+      ast.fail(pos, \'`\' ++ short ++ \'` is `\' ++ mod.fulls[at] ++ \'` alread\
+y\')
+    }
+  }
+  for d in program.types { taken(d.mod, d.short, d.pos) }
+  for d in program.aliases { taken(d.mod, d.short, d.pos) }
+  for d in program.traits { taken(d.mod, d.short, d.pos) }
+  for d in program.fns { taken(d.mod, d.short, d.pos) }
+  for g in program.globals {
+    if !g.member && !g.stmt { taken(g.mod, g.short, g.pos) }
   }
 }
 
@@ -7907,6 +8093,7 @@ export let checkMore(
   for d in program.fns {
     if d.local && keeps(d.mod) { info.local[d.name] = d.mod.name }
   }
+  usedBare(program, var info)
   declareTypes(program, var info)
   declareTraits(program, var info)
   for f in program.fns {
@@ -8409,7 +8596,7 @@ let extendedTrait(info:Info, d:ast.ImplDecl):Bytes {
   match d.target {
     .namedType(pos, name, q, args, _, _) => {
       if args.count > 0 { return \'\' }
-      if !present(q) && isType(info, ast.qualify(d.mod.name, name)) {
+      if !present(q) && isType(info, ast.bare(d.mod, name)) {
         return \'\'
       }
       let full = standard(info, d.mod, q, name, pos, { n in
@@ -9538,7 +9725,7 @@ extend Checker {
     // A name with a dot in it is one the compiler made, and is full
     // already: the hidden function of a default value, or one of core\'s.
     if present(name.find(\'.\')) { return name }
-    let full = ast.qualify(.mod.name, name)
+    let full = ast.bare(.mod, name)
     if !.info.fns.has(full) && ast.has(standardFns, name) {
       return \'core.\' ++ name
     }
@@ -9548,7 +9735,7 @@ extend Checker {
   // The full name of the top-level variable written as a bare `name`: this
   // module\'s, or failing that one of the standard ones in `core`.
   let .ownGlobal(name:Bytes):Bytes {
-    let full = ast.qualify(.mod.name, name)
+    let full = ast.bare(.mod, name)
     if !.info.globals.has(full) && ast.has(standardGlobals, name) &&
       .info.globals.has(\'core.\' ++ name) {
       return \'core.\' ++ name
@@ -9776,7 +9963,7 @@ r\')
     match base.node {
       .varExpr(name: name) => {
         if name == \'self\' && !.isLocal(\'self\') { .noSelf(base.pos) }
-        if !.isLocal(name) && !.info.fns.has(ast.qualify(.mod.name, name)) &&
+        if !.isLocal(name) && !.info.fns.has(ast.bare(.mod, name)) &&
           !.info.globals.has(.ownGlobal(name)) {
           ast.fail(base.pos, \'unknown variable or module `\' ++ name ++ \'`\')
         }
@@ -16401,6 +16588,9 @@ struct WorldState {
   .loaded:[Bytes] = [],
   .used:[Bytes] = [],
   .usedIds:[Bytes] = [],
+  // And what they have used by bare names, with the full name of each.
+  .usedNames:[Bytes] = [],
+  .usedFulls:[Bytes] = [],
 }
 
 // How many `eval`s are under way, one inside another, in any World. Each
@@ -16503,6 +16693,8 @@ extend World {
       false,
       s^.used.slice(0, s^.used.count),
       s^.usedIds.slice(0, s^.usedIds.count),
+      names: s^.usedNames.slice(0, s^.usedNames.count),
+      fulls: s^.usedFulls.slice(0, s^.usedFulls.count),
     )
     // The modules it uses that the World has not loaded come before it.
     var program = ast.Program()
@@ -16542,6 +16734,15 @@ extend World {
     s^.marks = []
     s^.loaded = loaded
     for imp in piece.imports {
+      if let _ = imp.by {
+        for n in imp.names {
+          if !ast.has(s^.usedNames, n.local) {
+            s^.usedNames.push(n.local)
+            s^.usedFulls.push(ast.qualify(imp.id, n.name))
+          }
+        }
+        continue
+      }
       s^.used.push(imp.name)
       s^.usedIds.push(imp.id)
     }
@@ -16610,6 +16811,10 @@ let absorb(var into:ast.Program, from:ast.Program) {
   for t in from.traits { into.traits.push(t) }
   for i in from.impls { into.impls.push(i) }
   for g in from.globals { into.globals.push(g) }
+  // What a file uses by bare names is for the checker to look at.
+  for i in from.imports {
+    if let _ = i.by { into.imports.push(i) }
+  }
 }
 
 // Makes the statement `g` a variable, `name`, whose value is that of the

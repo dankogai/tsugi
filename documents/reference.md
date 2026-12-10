@@ -222,11 +222,13 @@ top-level variables above it.
 ```
 use name
 use name from './path/file.tsugi'
+use { name, Name, name as other, Name as Other } from './path/file.tsugi'
 ```
 
 Makes a module available under `name`: the one in `name.tsugi` beside this
-file, or with `from` the one in the file at that path from this file. See
-[Modules](#modules). `import` means the same as `use`: it is the older
+file, or with `from` the one in the file at that path from this file. With
+braces it makes some of what that module exports available under bare
+names, their own or with `as` others. See [Modules](#modules). `import` means the same as `use`: it is the older
 spelling, kept for now so that programs written with it still compile.
 
 ### `export`
@@ -1995,8 +1997,9 @@ the details.
 - `use name` in the source loads `name.tsugi`, and the modules it uses,
   from the current directory, once for each World; a later piece may write
   `name.x` without `use` again. `use name from './path/file.tsugi'` is
-  the file there from the current directory. An error in a module names
-  its file.
+  the file there from the current directory, and
+  `use { name } from './path/file.tsugi'` gives its `name` bare to that
+  piece and those after. An error in a module names its file.
 - `global` is a `World` made when the program starts, and `eval(source)`
   is `global.eval(source)`.
 - Evaluated code has `World`, `Value`, `eval` and `global` too: its
@@ -2051,13 +2054,46 @@ Float arithmetic never traps; it yields `inf` or `nan` as IEEE 754 says.
   module's file if that is beside the file being compiled,
   `geometry.Point`, and by its path from there if not:
   `./lib/geometry.Point`.
-- What a used module declares is always written with the module's name:
+- What a used module declares is written with the module's name:
   `geometry.area(s)`, `geometry.Point`, `geometry.Point(0, 0)`,
   `geometry.Shape.rect(a, b)`. This holds in expressions and types. A
   choice written with the dot alone, `.rect(a, b)`, needs no module name,
   in a pattern or where its union is wanted.
-- An unqualified name always means the current file's own declaration. Two
-  modules may use the same name for different things.
+- `use { area, Point } from './geometry.tsugi'` makes those two names of
+  the module the file's to write bare: `area(s)`, `Point(0, 0)`,
+  `Point::origin`, `p:Point`. It does not make the module available by a
+  name: that is `use geometry`, which the file may say as well.
+  ```
+  use { area, Point as P, Shape } from './geometry.tsugi'
+
+  say(area(Shape.rect(P(0, 0), P(3, 4))))
+  ```
+- What can be named so is what the module declares at its top and
+  exports: a function, a variable, a `struct`, `union` or `enum`, a
+  `typealias` and a trait. A name the module does not have is an error,
+  `` module `geometry` has no `nothing` ``, and so is one it does not
+  export. What a type has, its functions and `Type::name`s, is not named:
+  it comes with the type, and with a value of it.
+- `name as other` uses it under another name, of the same kind: one that
+  begins in lower case for a function or a variable, and with a capital
+  for a type or a trait. One thing may have several names.
+- A name that is used is the module's own thing and no copy: a `var` that
+  is used bare is assigned to as the module's is, and the two files see
+  one value.
+- In one file a bare name is one thing: a name that is used cannot also be
+  declared at the top of the file, and cannot be used again for something
+  else. Using it again for the same thing changes nothing. A local
+  variable or a parameter hides it, as it hides the file's own.
+- The path is written as for `use name from`, and is not optional: there
+  is no `use { area } from geometry`. The braces may hold nothing,
+  `use {} from './operators.tsugi'`, which loads the module, for its
+  operators or the conformances it declares.
+- The names may be on several lines, and a comma may follow the last.
+- A function nothing calls is not compiled into the program, whether its
+  module was used whole or in part, so using less of a module makes
+  nothing smaller. A module's top-level variables are all made.
+- A bare name that is not used so always means the current file's own
+  declaration. Two modules may use the same name for different things.
 - A module's exported top-level variables are written the same way,
   `config.limit`, and its `var`s can be assigned to:
   `config.verbose = true`.

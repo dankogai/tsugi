@@ -268,7 +268,9 @@ its module itself; a program that reads modules needs the directory, as in
 `wasmtime run --dir . program.wasm`.
 
 `use name from './lib/shapes.tsugi'` loads the file at that path, as it
-does [in a file](reference.md#modules). In a piece the path is from the
+does [in a file](reference.md#modules), and
+`use { area, Rect as R } from './shapes.tsugi'` gives the piece, and those
+after it, some of the module's names to write bare. In a piece the path is from the
 current directory, and in a module from where the module's own file is.
 
 ```tsugi

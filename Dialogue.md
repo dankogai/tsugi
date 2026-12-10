@@ -478,3 +478,15 @@ not even through a result nobody wrote the type of. It broke every module
 there was, the compiler's own files first: stage0 was made to list what
 each file used of another, and 141 declarations in the compiler took the
 word, most of them in the file that describes the syntax tree.
+
+"Now let's add partial `use` with `{ }` and `as`" was the third.
+`use { area, Point as P } from './geometry.tsugi'` gives a file some of
+what a module exports to write bare, each under its own name or another
+of the same kind, lower case for a function or a variable and a capital
+for a type or a trait. It names things and not the module, which is still
+`use geometry`; a name that is used is the module's own thing, so a `var`
+used bare is the one variable; and a file cannot both use a name and
+declare it. Underneath it was small, because every bare name already
+became a full one in a handful of places: they now ask the file's list
+first. Nothing had to be done for tree shaking, since a function nothing
+calls was never compiled in.

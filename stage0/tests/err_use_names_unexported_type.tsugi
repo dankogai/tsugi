@@ -1,0 +1,4 @@
+// A type as much as a function.
+use { Hidden } from './use_names/geometry.tsugi'
+
+say(1)

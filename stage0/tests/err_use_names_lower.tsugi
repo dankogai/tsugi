@@ -1,0 +1,4 @@
+// Another name for a function or a variable is one of those.
+use { area as Area } from './use_names/geometry.tsugi'
+
+say(1)

@@ -67,11 +67,28 @@ export let indexOf(xs:[Bytes], x:Bytes):I64 {
 // them is: see `moduleAt`.
 // `library`: one of the eval library's, whose modules have hidden names:
 // what it writes as `use ast` is the module `eval%ast`.
+// `names`: what it uses of other modules by a bare name, and `fulls` the
+// full name of each: see `bare`.
 export struct Module {
   .name:Bytes,
   .imports:[Bytes] = [],
   .ids:[Bytes] = [],
   .library:Bool = false,
+  .names:[Bytes] = [],
+  .fulls:[Bytes] = [],
+}
+
+// The full name of what a file of `mod` writes as the bare `name`: what it
+// uses of another module by that name, or else its own.
+export let bare(mod:Module, name:Bytes):Bytes {
+  let at = indexOf(mod.names, name)
+  if at < 0 { qualify(mod.name, name) } else { mod.fulls[at] }
+}
+
+// The name of the file of the module `id`, less its `.tsugi`.
+export let fileName(id:Bytes):Bytes {
+  let all = parts(id)
+  all[all.count - 1]
 }
 
 // The module that `mod` means by `written`, a name it uses.
@@ -1022,12 +1039,14 @@ export struct GlobalDecl {
 }
 
 // `exported` and `local`: as a function's.
+// `member`: declared in an `extend`, or as `let Type::name`: the type's.
 export struct GlobalCell {
   .name:Bytes,
   .ty:Type?,
   .selfTy:Type?,
   .exported:Bool = false,
   .local:Bool = false,
+  .member:Bool = false,
 }
 
 export let globalDecl(
@@ -1070,10 +1089,24 @@ export extend GlobalDecl {
   let .access(exported:Bool) {
     if exported { ._cell^.exported = true } else { ._cell^.local = true }
   }
+  let .member:Bool { ._cell^.member }
+  let .asMember() { ._cell^.member = true }
 }
 
 // `id`: the module that `name` is to the file: see `moduleAt`.
-export struct Import { .name:Bytes, .pos:Pos, .id:Bytes }
+// `by`: with `use { a, b as c } from 'path'`, the file that says so, which
+// uses `names` of the module by a bare name; `name` is then the name of
+// the module's file, for messages.
+export struct Import {
+  .name:Bytes,
+  .pos:Pos,
+  .id:Bytes,
+  .names:[UseName] = [],
+  .by:Module? = nil,
+}
+
+// `name as local`: `pos` is where `name` is, and `at` where `local` is.
+export struct UseName { .name:Bytes, .local:Bytes, .pos:Pos, .at:Pos }
 
 // What one file parses to, and what all of a program's files add up to.
 export struct Program {

@@ -1,0 +1,4 @@
+// The names are of a module, by its path.
+use { area }
+
+say(1)

@@ -1,0 +1,1 @@
+err_use_names_from.tsugi:4:1: error: expected `from` and the path of a module, as in `from './name.tsugi'`, found `say`

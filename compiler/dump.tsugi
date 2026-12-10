@@ -368,6 +368,18 @@ let typeDecl(t:ast.TypeDecl) {
 
 export let program(p:ast.Program) {
   for i in p.imports {
+    if let _ = i.by {
+      line(0, 'use {} ' ++ at(i.pos) ++ ' ' ++ i.id)
+      for n in i.names {
+        let other = if n.local == n.name {
+          ''
+        } else {
+          ' as ' ++ n.local ++ ' ' ++ at(n.at)
+        }
+        line(1, 'name ' ++ n.name ++ ' ' ++ at(n.pos) ++ other)
+      }
+      continue
+    }
     let id = if i.id == i.name { '' } else { ' ' ++ i.id }
     line(0, 'use ' ++ i.name ++ ' ' ++ at(i.pos) ++ id)
   }

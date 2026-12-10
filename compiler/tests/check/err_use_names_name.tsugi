@@ -1,0 +1,4 @@
+// What is used has a name.
+use { 1 } from './use_names/geometry.tsugi'
+
+say(1)

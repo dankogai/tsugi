@@ -1,0 +1,5 @@
+// Whatever it is.
+use { Point as P } from './use_names/geometry.tsugi'
+
+struct P { .n:I64 }
+say(P(1).n)

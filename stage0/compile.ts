@@ -95,6 +95,20 @@ function usedAt(toks: Tok[], j: number, mod: string): string | undefined {
   if (toks[j].k !== "kw") return undefined;
   if (toks[j].text !== "use" && toks[j].text !== "import") return undefined;
   const name = toks[j + 1];
+  if (name.text === "{" && name.k === "op") {
+    // `use { a, b } from 'path'`.
+    let k = j + 2;
+    while (toks[k].k !== "eof" && toks[k].text !== "}") k++;
+    const path = toks[k + 2];
+    if (toks[k].k === "eof" || path === undefined || path.k !== "str") {
+      return undefined;
+    }
+    if (toks[k + 1].k !== "lower" || toks[k + 1].text !== "from") {
+      return undefined;
+    }
+    const found = modulePath(path.text);
+    return found.path === undefined ? undefined : moduleAt(mod, found.path);
+  }
   if (name.k !== "lower") return undefined;
   const from = toks[j + 2];
   const path = toks[j + 3];
@@ -216,6 +230,10 @@ export function load(path: string, read: Read, options: Options = {}): Program {
         fail(imp.pos, "cannot find module `" + imp.name + "` at " + target);
       }
       add(target, imp.id, text);
+    }
+    // What a file uses by bare names is for the checker to look at.
+    for (const imp of parsed.imports) {
+      if (imp.names !== undefined) program.imports.push(imp);
     }
     // Top-level variables are made in this order: a module's after those of
     // the modules it imports.

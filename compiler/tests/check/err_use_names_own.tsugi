@@ -1,0 +1,5 @@
+// A name that is used is not one the file declares too.
+use { area } from './use_names/geometry.tsugi'
+
+let area(n:I64):I64 { n }
+say(area(1))

@@ -39,6 +39,9 @@ struct WorldState {
   .loaded:[Bytes] = [],
   .used:[Bytes] = [],
   .usedIds:[Bytes] = [],
+  // And what they have used by bare names, with the full name of each.
+  .usedNames:[Bytes] = [],
+  .usedFulls:[Bytes] = [],
 }
 
 // How many `eval`s are under way, one inside another, in any World. Each
@@ -141,6 +144,8 @@ extend World {
       false,
       s^.used.slice(0, s^.used.count),
       s^.usedIds.slice(0, s^.usedIds.count),
+      names: s^.usedNames.slice(0, s^.usedNames.count),
+      fulls: s^.usedFulls.slice(0, s^.usedFulls.count),
     )
     // The modules it uses that the World has not loaded come before it.
     var program = ast.Program()
@@ -180,6 +185,15 @@ extend World {
     s^.marks = []
     s^.loaded = loaded
     for imp in piece.imports {
+      if let _ = imp.by {
+        for n in imp.names {
+          if !ast.has(s^.usedNames, n.local) {
+            s^.usedNames.push(n.local)
+            s^.usedFulls.push(ast.qualify(imp.id, n.name))
+          }
+        }
+        continue
+      }
       s^.used.push(imp.name)
       s^.usedIds.push(imp.id)
     }
@@ -248,6 +262,10 @@ let absorb(var into:ast.Program, from:ast.Program) {
   for t in from.traits { into.traits.push(t) }
   for i in from.impls { into.impls.push(i) }
   for g in from.globals { into.globals.push(g) }
+  // What a file uses by bare names is for the checker to look at.
+  for i in from.imports {
+    if let _ = i.by { into.imports.push(i) }
+  }
 }
 
 // Makes the statement `g` a variable, `name`, whose value is that of the

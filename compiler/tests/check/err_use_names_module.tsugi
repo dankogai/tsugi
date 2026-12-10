@@ -1,0 +1,4 @@
+// Using some of a module's names is not using the module by its name.
+use { area } from './use_names/geometry.tsugi'
+
+say(geometry.limit)

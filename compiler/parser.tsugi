@@ -1778,8 +1778,93 @@ extend Parser {
     }
     .accept('::')
     let g = .letDecl(kw)
+    g.asMember()
     globals.push(g)
     .program.globals.push(g)
+  }
+
+  // `use { area, Point as P } from './geometry.tsugi'`: some of what a
+  // module exports, each under a bare name, its own or another.
+  var .useNames() {
+    let names = .list('{', '}', {
+      let t = .tok()
+      if t.kind != .lower && t.kind != .upper {
+        ast.fail(
+          t.pos,
+          'expected a name that the module exports, found ' ++ describe(t),
+        )
+      }
+      .i += 1
+      var local = t
+      if .tok().kind == .lower && .tok().text == 'as' {
+        .i += 1
+        local = .tok()
+        if local.kind != .lower && local.kind != .upper {
+          ast.fail(
+            local.pos,
+            'expected another name for `' ++ t.text ++ '`, found ' ++
+              describe(local),
+          )
+        }
+        // A name says what it is by its first letter.
+        if local.kind != t.kind {
+          let how = if t.kind == .lower {
+            'in lower case'
+          } else {
+            'with a capital'
+          }
+          ast.fail(
+            local.pos,
+            'another name for `' ++ t.text ++ '` begins ' ++ how ++
+              ', as it does',
+          )
+        }
+        .i += 1
+      }
+      ast.UseName {
+        name: t.text,
+        local: local.text,
+        pos: t.pos,
+        at: local.pos,
+      }
+    })
+    let wanted = 'expected `from` and the path of a module, as in ' ++
+      '`from \'./name.tsugi\'`, found '
+    if .tok().kind != .lower || .tok().text != 'from' {
+      ast.fail(.tok().pos, wanted ++ describe(.tok()))
+    }
+    .i += 1
+    let p = .tok()
+    if p.kind != .strLit { ast.fail(p.pos, wanted ++ describe(p)) }
+    .i += 1
+    let id = ast.moduleAt(.mod.name, match ast.modulePath(p.text) {
+      .ok(path) => path,
+      .err(wrong) => ast.failAs(p.pos, wrong),
+    })
+    .end()
+    for n in names {
+      if n.local == 'STD' {
+        ast.fail(n.at, '`STD` is the namespace of the standard library')
+      }
+      let full = ast.qualify(id, n.name)
+      let known = ast.indexOf(.mod.names, n.local)
+      if known < 0 {
+        .mod.names.push(n.local)
+        .mod.fulls.push(full)
+      } else if .mod.fulls[known] != full {
+        ast.fail(
+          n.at,
+          '`' ++ n.local ++ '` is `' ++ .mod.fulls[known] ++ '` already',
+        )
+      }
+    }
+    .program.imports.push(ast.Import {
+      name: ast.fileName(id),
+      pos: p.pos,
+      id: id,
+      names: names,
+      by: .some(.mod),
+    })
   }
 
   // The type an extension is of, `Type<T: Bound>`. Its arguments are the
@@ -3269,7 +3354,10 @@ extend Parser {
         }
       }
       let exported = present(.exportAt)
-      if .isKw('use') || .isKw('import') {
+      if (.isKw('use') || .isKw('import')) && .opAt(.i + 1, '{') {
+        .i += 1
+        .useNames()
+      } else if .isKw('use') || .isKw('import') {
         .i += 1
         if .tok().kind == .upper && .tok().text == 'STD' {
           ast.fail(
@@ -3507,6 +3595,10 @@ export let parse(
   later:Bool = false,
   // The operators that the modules it uses declare.
   operators:[Operators] = [],
+  // What a World's earlier pieces used by bare names, and the full name
+  // of each.
+  names:[Bytes] = [],
+  fulls:[Bytes] = [],
 ):ast.Program {
   var parser = Parser {
     toks: toks,
@@ -3516,6 +3608,8 @@ export let parse(
       library: library,
       imports: imports,
       ids: ids,
+      names: names,
+      fulls: fulls,
     },
     program: ast.Program(),
     later: later,

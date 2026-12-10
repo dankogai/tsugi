@@ -430,6 +430,27 @@ const grammar = {
           },
         },
         {
+          // `use { area, Point as P } from './geometry.tsugi'`.
+          name: "meta.import.tsugi",
+          begin: `${NB}(use|import)\\s*(\\{)`,
+          beginCaptures: {
+            1: { name: "keyword.control.import.tsugi" },
+            2: { name: "punctuation.section.braces.begin.tsugi" },
+          },
+          end: `(\\})(?:\\s*(from)${NA})?`,
+          endCaptures: {
+            1: { name: "punctuation.section.braces.end.tsugi" },
+            2: { name: "keyword.control.import.tsugi" },
+          },
+          patterns: [
+            inc("#comment"),
+            { name: "keyword.control.import.tsugi", match: `${NB}as${NA}` },
+            inc("#types"),
+            inc("#names"),
+            { name: "punctuation.separator.comma.tsugi", match: "," },
+          ],
+        },
+        {
           // `union` and `enum`: the choices in the braces are declared there.
           name: "meta.definition.type.tsugi",
           begin:

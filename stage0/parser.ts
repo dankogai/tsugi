@@ -28,6 +28,7 @@ import {
   type TypeDecl,
   type TypeExpr,
   type TypeParam,
+  type UseName,
 } from "./ast.ts";
 import { rewriteAsync } from "./awaits.ts";
 import { lex } from "./lexer.ts";
@@ -1401,6 +1402,7 @@ export function parse(
     }
     accept("::");
     const g = letDecl(kw);
+    g.member = true;
     globals.push(g);
     program.globals.push(g);
   }
@@ -1531,6 +1533,72 @@ export function parse(
   }
 
   // What a type has by a trait goes where the type and the trait do.
+  // `use { area, Point as P } from './geometry.tsugi'`: some of what a
+  // module exports, each under a bare name, its own or another.
+  function useNames() {
+    const names = list("{", "}", (): UseName => {
+      const t = toks[i];
+      if (t.k !== "lower" && t.k !== "upper") {
+        fail(
+          t.pos,
+          "expected a name that the module exports, found " + describe(t),
+        );
+      }
+      i++;
+      if (!at("lower", "as")) {
+        return { name: t.text, local: t.text, pos: t.pos, at: t.pos };
+      }
+      i++;
+      const local = toks[i];
+      if (local.k !== "lower" && local.k !== "upper") {
+        fail(
+          local.pos,
+          "expected another name for `" + t.text + "`, found " +
+            describe(local),
+        );
+      }
+      // A name says what it is by its first letter.
+      if (local.k !== t.k) {
+        fail(
+          local.pos,
+          "another name for `" + t.text + "` begins " +
+            (t.k === "lower" ? "in lower case" : "with a capital") +
+            ", as it does",
+        );
+      }
+      i++;
+      return { name: t.text, local: local.text, pos: t.pos, at: local.pos };
+    });
+    const wanted = "expected `from` and the path of a module, as in " +
+      "`from './name.tsugi'`, found ";
+    if (!at("lower", "from")) fail(toks[i].pos, wanted + describe(toks[i]));
+    i++;
+    const p = toks[i];
+    if (p.k !== "str") fail(p.pos, wanted + describe(p));
+    i++;
+    const found = modulePath(p.text);
+    if (found.path === undefined) fail(p.pos, found.wrong!);
+    const id = moduleAt(mod.name, found.path);
+    end();
+    mod.names ??= [];
+    mod.fulls ??= [];
+    for (const n of names) {
+      if (n.local === "STD") {
+        fail(n.at, "`STD` is the namespace of the standard library");
+      }
+      const full = qualify(id, n.name);
+      const known = mod.names.indexOf(n.local);
+      if (known < 0) {
+        mod.names.push(n.local);
+        mod.fulls.push(full);
+      } else if (mod.fulls[known] !== full) {
+        fail(n.at, "`" + n.local + "` is `" + mod.fulls[known] + "` already");
+      }
+    }
+    const name = id.slice(id.lastIndexOf("/") + 1);
+    program.imports.push({ name, pos: p.pos, id, names, by: mod });
+  }
+
   function noExport(pos: Pos): never {
     return fail(
       pos,
@@ -2901,7 +2969,13 @@ export function parse(
       }
     }
     const exported = exportAt !== undefined;
-    if (at("kw", "use") || at("kw", "import")) {
+    if (
+      (at("kw", "use") || at("kw", "import")) && toks[i + 1].k === "op" &&
+      toks[i + 1].text === "{"
+    ) {
+      i++;
+      useNames();
+    } else if (at("kw", "use") || at("kw", "import")) {
       i++;
       if (at("upper", "STD")) {
         fail(

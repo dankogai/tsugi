@@ -1,6 +1,6 @@
-# String
+# Text
 
-A `String` is text that knows about Unicode. It is a sequence of
+A `Text` is text that knows about Unicode. It is a sequence of
 characters, and a character is what a reader takes for one: a grapheme
 cluster, however many code points and bytes it is made of.
 
@@ -33,26 +33,46 @@ tsugi
 ```
 
 [`Bytes`](Bytes.md) is the other kind of text: bytes, in single quotes,
-with nothing assumed about what they mean. A `String` is kept as UTF-8
+with nothing assumed about what they mean. A `Text` is kept as UTF-8
 that is always valid, and it is never changed once made.
+
+`String` is another name of the same type, for those who know it by
+that one: `let s:String = "x"` is a `Text`, `String(42)` makes one, and
+the compiler says `Text` of either. `Text` is the name that goes with
+`.text()`, which every [`Printable`](trait.md) value has, and which
+gives one.
+
+```tsugi
+let shout(s:String):Text { s.upper() ++ "!" }
+
+let main() {
+  let a:Text = "tsugi"
+  let b:String = shout(a)
+  say((b, String(42) == 42.text()))
+}
+```
+
+```text
+(TSUGI!, true)
+```
 
 ## stage0
 
-The `String` type is part of the core library, so both compilers have it.
+The `Text` type is part of the core library, so both compilers have it.
 The literals are not: `"..."` and templates are read by the compiler
 written in tsugi, `bin/tsugi`, and stage0 stops at the first `"` or
 backtick. Its world is ASCII. A program that stage0 must compile makes
-its strings of Bytes: `String('tea')` of ASCII, and
-`String::fromUTF8('caf\xc3\xa9')` of anything else, as the compiler's
+its strings of Bytes: `Text('tea')` of ASCII, and
+`Text::fromUTF8('caf\xc3\xa9')` of anything else, as the compiler's
 own source does.
 
 ## Literals
 
 | Written       | Is                                                   |
 | ------------- | ---------------------------------------------------- |
-| `"text"`      | a String, on one line                                |
-| `"""text"""`  | a String that may run over several lines             |
-| `` `text` ``  | a template: a String with values in it, `${value}`   |
+| `"text"`      | a Text, on one line                                  |
+| `"""text"""`  | a Text that may run over several lines               |
+| `` `text` ``  | a template: a Text with values in it, `${value}`     |
 
 Between the quotes anything that is UTF-8 stands for itself: `"次"`,
 `"é"`, `"😀"`. What does not is written as an escape.
@@ -70,7 +90,7 @@ Between the quotes anything that is UTF-8 stands for itself: `"次"`,
 | `\u{1F600}` | the code point with that number, in hex         |
 
 - `\u{...}` takes one to six hex digits. A surrogate, `\u{D800}` to
-  `\u{DFFF}`, and anything past `\u{10FFFF}` is an error: a String cannot
+  `\u{DFFF}`, and anything past `\u{10FFFF}` is an error: a Text cannot
   hold it.
 - There is no `\x`: a byte alone is not text. `"\xe9"` is an error that
   points to `"\u{e9}"`.
@@ -103,13 +123,13 @@ two still two
 
 Between backticks, `${value}` is replaced by the text of the value: its
 `text()`, so anything [`Printable`](trait.md) can stand there. The
-result is a String.
+result is a Text.
 
 ```tsugi
 struct Point { .x:I64, .y:I64 }
 
 extend Point:Printable {
-  let .text():String { `(${.x}, ${.y})` }
+  let .text():Text { `(${.x}, ${.y})` }
 }
 
 let main() {
@@ -140,12 +160,12 @@ cost: $42, and Bytes too
 
 ## Characters
 
-The element of a String is a `Character`: one grapheme cluster, as
+The element of a Text is a `Character`: one grapheme cluster, as
 [Unicode Standard Annex #29](https://unicode.org/reports/tr29/) defines
 it, for Unicode 18.0.
 
 ```tsugi
-let show(s:String) {
+let show(s:Text) {
   let sizes = s.map { $0.codepoints.count }
   say(`${s}: ${s.count} characters, of ${sizes} code points`)
 }
@@ -178,14 +198,14 @@ b: 3 characters, of [1, 2, 1] code points
 | ------------------ | ------------ | ------------------------------- |
 | `c.codepoints`     | `CodePoints` | its code points                 |
 | `c.bytes`          | `Bytes`      | its UTF-8                       |
-| `c.string`         | `String`     | the String of that one character |
+| `c.string`         | `Text`       | the Text of that one character  |
 
 A Character is `Equatable`, `Comparable`, `Hashable` and `Printable`, as
-a String is. There is no literal for one: `"é".first` is a `Character?`.
+a Text is. There is no literal for one: `"é".first` is a `Character?`.
 
 ## Views
 
-A String can be looked at as three things.
+A Text can be looked at as three things.
 
 | Written        | Is                                   | Elements    |
 | -------------- | ------------------------------------ | ----------- |
@@ -214,12 +234,12 @@ let main() {
 [110, 97, 195, 175]
 ```
 
-- `s.count` counts characters, and walks the String to do it, every
+- `s.count` counts characters, and walks the Text to do it, every
   time. `s.codepoints.count` and `s.bytes.count` are cheaper, and
   `s.isEmpty` costs nothing.
 - `s.codepoints` is a [sequence](Sequence.md) of `U32`, worked out as it
   is walked; `.array()` makes an array of it.
-- `s.bytes` is a copy. Changing it does not change the String, which
+- `s.bytes` is a copy. Changing it does not change the Text, which
   nothing does.
 - There is no view of UTF-16.
 
@@ -227,23 +247,23 @@ let main() {
 
 | Written                       | Result     | Is                                         |
 | ----------------------------- | ---------- | ------------------------------------------ |
-| `"..."` and a template        | `String`   | what is written                            |
-| `String(x)`                   | `String`   | `x.text()`, of `x` that is `Printable`     |
-| `String(characters)`          | `String`   | a sequence of `Character`, joined          |
-| `String::fromUTF8(bytes)`     | `String?`  | the String of that UTF-8, or `nil`         |
-| `String::fromCodePoints(us)`  | `String?`  | the String of a sequence of `U32`, or `nil` |
-| `a ++ b`                      | `String`   | one after the other                        |
+| `"..."` and a template        | `Text`     | what is written                            |
+| `Text(x)`                     | `Text`     | `x.text()`, of `x` that is `Printable`     |
+| `Text(characters)`            | `Text`     | a sequence of `Character`, joined          |
+| `Text::fromUTF8(bytes)`       | `Text?`    | the Text of that UTF-8, or `nil`           |
+| `Text::fromCodePoints(us)`    | `Text?`    | the Text of a sequence of `U32`, or `nil`  |
+| `a ++ b`                      | `Text`     | one after the other                        |
 
 ```tsugi
 let main() {
-  say(String(42) ++ "!")
-  say(String("日本語".shift()))
-  say(String("naïve".filter { $0.bytes.count == 1 }))
-  say(String::fromUTF8('caf\xc3\xa9'))
-  say(String::fromUTF8('caf\xc3'))
-  say(String::fromCodePoints([U32(0x6b21), U32(0x1f600)]))
-  say(String::fromCodePoints([U32(0xd800)]))
-  say(String('plain ASCII'))
+  say(Text(42) ++ "!")
+  say(Text("日本語".shift()))
+  say(Text("naïve".filter { $0.bytes.count == 1 }))
+  say(Text::fromUTF8('caf\xc3\xa9'))
+  say(Text::fromUTF8('caf\xc3'))
+  say(Text::fromCodePoints([U32(0x6b21), U32(0x1f600)]))
+  say(Text::fromCodePoints([U32(0xd800)]))
+  say(Text('plain ASCII'))
 }
 ```
 
@@ -258,20 +278,20 @@ nil
 plain ASCII
 ```
 
-- `String(x)` is `x.text()`, which every `Printable` type gives as a
-  String. Of Bytes, that is only for ASCII: a byte past `~`, 0x7e,
-  traps, as Bytes need not be UTF-8. `String::fromUTF8(bytes)` makes a
-  String of any UTF-8, and gives `nil` for what is not;
+- `Text(x)` is `x.text()`, which every `Printable` type gives as a
+  Text. Of Bytes, that is only for ASCII: a byte past `~`, 0x7e,
+  traps, as Bytes need not be UTF-8. `Text::fromUTF8(bytes)` makes a
+  Text of any UTF-8, and gives `nil` for what is not;
   [`bytes.escape()`](Bytes.md#escapes) makes any Bytes ASCII.
 - UTF-8 here is the strict kind: no code point in a longer form than it
   needs, no surrogate, nothing past U+10FFFF.
-- `String(s)` of a String is that String, and of its characters, the
-  same. So `String(s.shift())`, `String(s.filter(keep))` and
-  `String(s.lazy.map(f))` are how the functions of a sequence get back
-  to a String.
-- `a ++ b` joins two Strings, and only those: `"a" ++ 'b'` is an error.
+- `Text(s)` of a Text is that Text, and of its characters, the
+  same. So `Text(s.shift())`, `Text(s.filter(keep))` and
+  `Text(s.lazy.map(f))` are how the functions of a sequence get back
+  to a Text.
+- `a ++ b` joins two Texts, and only those: `"a" ++ 'b'` is an error.
   `s ++= t` is `s = s ++ t`.
-- A String is `Printable`, and its `text()` is itself: `say` writes its
+- A Text is `Printable`, and its `text()` is itself: `say` writes its
   UTF-8, and a template takes it as it is.
 
 ## Comparing
@@ -297,17 +317,17 @@ true
 some(2)
 ```
 
-- Two Strings are equal when their code points are the same ones. Nothing
+- Two Texts are equal when their code points are the same ones. Nothing
   is normalized: `é` as one code point and `e` with an accent after it
   look alike and are not equal, but their
   [`.normalize()`](#normalization-and-case) are.
 - `<` orders by code point, which is the order of the UTF-8 bytes.
-- A String is `Hashable`: a key of a [map](Map.md), an element of a
+- A Text is `Hashable`: a key of a [map](Map.md), an element of a
   [set](Set.md).
 
 ## A sequence
 
-A String is a `Sequence<Character>`, so it has everything
+A Text is a `Sequence<Character>`, so it has everything
 [a sequence has](Sequence.md#what-every-sequence-has).
 
 ```tsugi
@@ -315,13 +335,13 @@ let main() {
   let s = "tsugi 次"
   say(s.first)
   say(s.prefix(2))
-  say(String(s.shift(6)))
+  say(Text(s.shift(6)))
   say(s.filter { $0.bytes.count > 1 })
   say(s.enumerated().prefix(2))
   var reversed = ""
   for ch in s { reversed = ch.string ++ reversed }
   say(reversed)
-  say(String(s.lazy.filter { $0.string != " " }))
+  say(Text(s.lazy.filter { $0.string != " " }))
 }
 ```
 
@@ -337,7 +357,7 @@ tsugi次
 
 ## Places and slices
 
-`s[n]` is the character at place `n`, and `s[m..<n]` the String of the
+`s[n]` is the character at place `n`, and `s[m..<n]` the Text of the
 characters at the places of a [range](Range.md). A place is counted in
 characters, from zero.
 
@@ -377,7 +397,7 @@ true
 naïve
 ```
 
-- `s[n]` is a `Character`, and `s[m..<n]` and `s[m...n]` are Strings, new
+- `s[n]` is a `Character`, and `s[m..<n]` and `s[m...n]` are Texts, new
   ones.
 - The place is an `Int64`, and the range one of `Int64`, a literal or a
   value: `s[word]`.
@@ -389,7 +409,7 @@ naïve
 - Finding a place means walking from the start: a character is as many
   bytes as it is. `s[n]` costs as much as `n` characters do, so a loop
   over `s[i]` for every `i` is slow where `for ch in s` is not.
-- A String is not changed: `s[0] = c` is an error.
+- A Text is not changed: `s[0] = c` is an error.
 - The views are not indexed. `s.bytes` is `Bytes`, which is, by byte:
   `s.bytes[0]`.
 
@@ -449,7 +469,7 @@ istanbul
 | `s.ucfirst()`          | its first code point in title case, as Perl's `ucfirst`     |
 | `s.lcfirst()`          | its first code point in the lower case, as Perl's `lcfirst` |
 | `s.upper(language: l)` | in the language `l`: `'tr'`, `'az'` or `'lt'` change it; so with the others above |
-| `s.graphemes`          | its characters, each a String of its own, in an array       |
+| `s.graphemes`          | its characters, each a Text of its own, in an array         |
 
 - The forms are those of
   [Unicode Standard Annex #15](https://www.unicode.org/reports/tr15/),
@@ -464,7 +484,7 @@ istanbul
 - The case mappings are the full ones, of UnicodeData.txt and
   SpecialCasing.txt, which may make one code point more: `ß` is `SS` in
   capitals, `ﬁ` `FI`. The folding is the full one of CaseFolding.txt, so
-  `s.fold() == t.fold()` compares two Strings whatever their case,
+  `s.fold() == t.fold()` compares two Texts whatever their case,
   `Straße` and `STRASSE` too.
 - A capital sigma is a final `ς` in the lower case where a word ends, the
   context SpecialCasing.txt calls Final_Sigma: after a cased letter, and
@@ -527,19 +547,19 @@ abc-=-=
 | `s.repeat(n)`               | `s` `n` times over                                       |
 | `s.reversed()`              | its characters the other way round                       |
 | `s.sorted(by: f)`           | its characters in the order `f` says                     |
-| `s.splitted(separator: sep)` | the pieces of `s` between each `sep`, a `[String]`      |
-| `parts.joined(separator: sep)` | the Strings `parts` with `sep` between each two       |
+| `s.splitted(separator: sep)` | the pieces of `s` between each `sep`, a `[Text]`         |
+| `parts.joined(separator: sep)` | the Texts `parts` with `sep` between each two            |
 | `s.reverse()` `s.sort(by: f)` | the same as `reversed` and `sorted`, changing `s` in place |
 
 - The names are JavaScript's. A name in the past tense gives a new
-  String; the same name in the present tense changes `s` itself, as
+  Text; the same name in the present tense changes `s` itself, as
   [for any sequence](Sequence.md#in-order).
 - White space is a character whose code points are all White_Space: the
   space, the tab, the line ends, the no-break space U+00A0, the
   ideographic space U+3000 and the rest. A space with an accent on it is
   one character, and not white space.
 - `padStart` and `padEnd` count characters: an `é` written as `e` and an
-  accent is one. A String that long already, or a fill that is empty,
+  accent is one. A Text that long already, or a fill that is empty,
   comes back as it is.
 - `repeat` with a negative count traps.
 - `reversed` keeps each character whole: `é` keeps its accent, and a flag
@@ -586,12 +606,12 @@ true
 
 | On a `U32`          | Is                                                                 |
 | ------------------- | ------------------------------------------------------------------ |
-| `.name`             | its name, a `String`: `LATIN SMALL LETTER E WITH ACUTE`; empty where it has none |
+| `.name`             | its name, a `Text`: `LATIN SMALL LETTER E WITH ACUTE`; empty where it has none |
 | `.category`         | its general category, two letters in `Bytes`: `Lu`, `Ll`, `Nd`, `Zs`, `So` |
 | `.isLetter` `.isMark` `.isNumber` `.isPunctuation` `.isSymbol` `.isSpace` | whether that category begins with L, M, N, P, S or Z |
 | `.combining`        | its canonical combining class, an `I64`: 0 for a starter, 230 for an acute |
 | `.upper` `.lower` `.fold` `.title` | the simple case mappings, a `U32`: itself where there is none |
-| `.decomposition`    | its canonical decomposition, as `.nfd` takes it apart, a `String`; empty where it has none |
+| `.decomposition`    | its canonical decomposition, as `.nfd` takes it apart, a `Text`; empty where it has none |
 | `.compatibility`    | that with the compatibility decompositions too, as `.nfkd` does    |
 | `.script`           | its script, by its long name in `Bytes`: `Latin`, `Han`, `Common`, `Unknown` |
 | `.hasProperty(name)` | whether it has the binary property `name`, by its name or alias, as `\p{...}` takes them: `'White_Space'`, `'Emoji'`, `'Alpha'`; false for a name there is none of |
@@ -633,15 +653,15 @@ some(café &)
 nil
 ```
 
-- `s.escape()` is `s` as a [literal](literals.md#strings) writes it,
+- `s.escape()` is `s` as a [literal](literals.md#texts-and-unicode) writes it,
   without the quotes, in printable ASCII alone. `\n`, `\t`, `\r`, `\0`,
   `\\`, `\'` and `\"` stand for what they escape. Any other control
   character, and each code point past U+007E, is `\u{XXXX}` in four
   lower-case hex digits, or `\u{XXXXXX}` in six past U+FFFF. A `` ` ``
   and a `$` are left as they are, so what it gives is ready for `"..."`
   but not for a template.
-- `s.unescape()` is the String that a literal with `s` between its quotes
-  would be, as a `String?`: each escape a literal has is what it stands
+- `s.unescape()` is the Text that a literal with `s` between its quotes
+  would be, as a `Text?`: each escape a literal has is what it stands
   for, `` \` ``, `\$` and `\u{H}` of one to six hex digits in either case
   among them, and everything else is itself. A `\` that begins no escape,
   a `\u{...}` that is a surrogate or past U+10FFFF, and a `\` at the end
@@ -655,13 +675,13 @@ nil
   [`Bytes`](Bytes.md#percent-encoding) has `toPercent()`, which encodes
   `!*'()` too.
 
-## What a String does not have
+## What a Text does not have
 
 - A way of keeping where a character is, so that going back there is
   free.
 - Searching and splitting, but for what a [`RegExp`](RegExp.md) does:
   `/é/.test(s)`, `/\s+/.splitted(s)`.
-- A literal for a `Character`, and patterns that are String literals.
+- A literal for a `Character`, and patterns that are Text literals.
 - Literals in stage0.
 
-The rules are stated in full in the [reference](reference.md#strings).
+The rules are stated in full in the [reference](reference.md#texts).

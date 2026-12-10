@@ -243,7 +243,7 @@ const BUILTIN_METHODS = ["slice", "push", "pop"];
 // Operators on the bits of an Int64.
 const BITWISE = ["&", "|", "~", "<<", ">>", "&<<", "&>>"];
 const RANGE = "core.Range";
-const STRING = "core.String";
+const STRING = "core.Text";
 const REF = "core.Ref";
 // The ranges with one end, as the parser names them, and what in
 // core.tsugi makes each.
@@ -953,10 +953,10 @@ function resolveType(
 }
 
 // Whether a value of type `t` crosses to JavaScript and back: a number, a
-// Bool, a String, Bytes, a BigInt, or a value of JavaScript's own.
+// Bool, a Text, Bytes, a BigInt, or a value of JavaScript's own.
 function crosses(t: Type): boolean {
   if (t.k === "adt") {
-    return ["core.String", "core.BigInt", "core.JSValue"].includes(t.name);
+    return ["core.Text", "core.BigInt", "core.JSValue"].includes(t.name);
   }
   return ["int", "sized", "float", "float32", "bool", "bytes"].includes(t.k);
 }
@@ -964,7 +964,7 @@ function crosses(t: Type): boolean {
 // A function of a JavaScript module takes what crosses, and gives that,
 // the Promise of that or of nothing, or nothing.
 function crossing(f: FnDecl, sig: FnSig) {
-  const what = "a number, a `Bool`, a `String`, a `Bytes`, a `BigInt` or " +
+  const what = "a number, a `Bool`, a `Text`, a `Bytes`, a `BigInt` or " +
     "a `JSValue`";
   for (const [i, t] of sig.params.entries()) {
     if (crosses(t)) continue;
@@ -2057,7 +2057,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // name, if the type has any: the only one, or the one that takes what
   // `i` is. A type parameter has those its traits give.
   function subscriptOf(on: Type, i: Expr, pos: Pos): string | undefined {
-    // Bytes, an Array, a Map and a String have their own.
+    // Bytes, an Array, a Map and a Text have their own.
     if (on.k === "bytes" || on.k === "array" || on.k === "meta") {
       return undefined;
     }
@@ -4113,7 +4113,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             }
           }
           if (
-            made === "core.String" && e.labels === undefined &&
+            made === "core.Text" && e.labels === undefined &&
             e.args.length === 1
           ) {
             // `String(x)` is the text of `x`, the work of `stringOf` in
@@ -4378,14 +4378,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "index": {
         const on = prune(expr(e.e));
         if (on.k === "adt" && on.name === STRING) {
-          // `s[n]` is a character and `s[a ..< b]` a String: the work of
+          // `s[n]` is a character and `s[a ..< b]` a Text: the work of
           // `stringAt` and `stringSlice` in core.tsugi.
           const at = prune(expr(e.i, INT));
           const ranged = at.k === "adt" && at.name === RANGE;
           if (!unify(ranged ? at.args[0] : at, INT)) {
             fail(
               e.i.pos,
-              "the place in a String must be Int64 or a Range of it, " +
+              "the place in a Text must be Int64 or a Range of it, " +
                 "found " + showType(at),
             );
           }
@@ -4663,7 +4663,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           return INT;
         }
         if (e.op === "++") {
-          // On a type that has `concat`, a String, `a ++ b` is
+          // On a type that has `concat`, a Text, `a ++ b` is
           // `a.concat(b)`.
           const on = prune(expr(e.l, hint));
           if (
@@ -5309,7 +5309,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (on.k === "adt" && on.name === STRING) {
             fail(
               target.pos,
-              "a String is not changed: `s[n]` cannot be assigned to",
+              "a Text is not changed: `s[n]` cannot be assigned to",
             );
           }
           if (on.k === "bytes") {

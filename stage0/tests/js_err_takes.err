@@ -1,1 +1,1 @@
-js_err_takes.tsugi:2:14: error: a function of a JavaScript module takes a number, a `Bool`, a `String`, a `Bytes`, a `BigInt` or a `JSValue`, not [Float64]
+js_err_takes.tsugi:2:14: error: a function of a JavaScript module takes a number, a `Bool`, a `Text`, a `Bytes`, a `BigInt` or a `JSValue`, not [Float64]

@@ -1,0 +1,15 @@
+// A literal in `"` is a `Text`, and `String` is another name of `Text`.
+let a:Text = "次の言語"
+let b:String = "tsugi"
+say((a, b, a ++ " " ++ b, a.count))
+let both:[Text] = [a, "x", `${b}!`]
+let same:[String] = both
+say((same, a == "次の言語", Text(b.bytes) == b))
+let greet(name:Text, with:String = "こんにちは"):Text { `${with}、${name}` }
+say((greet(b), greet("世界", "Hello")))
+// So it is in a World.
+var w = World()
+say(w.eval("let t:Text = \"次\""))
+say(w.eval("let s:String = t ++ t"))
+say(w.eval("(s, s.count, Text(42), String(4.5))"))
+say(w.eval("let n:String = 1"))

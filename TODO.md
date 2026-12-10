@@ -29,8 +29,8 @@ golden tests there. What is left before stage0 can go:
 - More of `JSON` and `SION`: several items one after another in
   MessagePack and CBOR, and CBOR's keys in its fixed order; several
   documents in one text of YAML, and its comments kept; values from
-  what is written in the program, `let j:JSON = ["a": 1]`; walking one
-  as a sequence; and keys sorted on the way out.
+  what is written in the program, `let j:JSON = ["a": 1]`; and walking
+  one as a sequence.
 - More of `Date`: the machine's own time zone, which WASI does not
   tell; text other than ISO 8601, by a pattern; and a date made from,
   and written as, a week or a day of the year.
@@ -58,8 +58,8 @@ golden tests there. What is left before stage0 can go:
   types, an extension for one instance of a generic
   type (`Array<Bytes>`).
 - Trait values, where the extension is chosen at run time.
-- More of `String`: searching, splitting, a
-  literal for a `Character`, String literals as patterns, and a way of
+- More of `Text`: searching, splitting, a
+  literal for a `Character`, Text literals as patterns, and a way of
   keeping where a character is, so that `s[n]` need not walk.
 - Struct patterns in `match`, and `while let`.
 - Full exhaustiveness checking. Nested patterns currently need a catch-all

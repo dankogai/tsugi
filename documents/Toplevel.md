@@ -49,11 +49,11 @@ hello
 | `pow(base, exponent, modulus: m)` | as `base`, an integer  | `base ** exponent`, [modulo `m`](Integers.md#pow-with-a-modulus) if it is given, as Python's `pow` |
 | `pow(base, exponent, modulus)` | `BigInt`              | the same of [`BigInt`s](BigInt.md#powers) |
 | `conj(z)` `proj(z)`           | as `z`                     | the conjugate of a complex number, and its projection |
-| `eval(source)`                | `Result<Value, String>`    | runs tsugi source, as `global.eval`      |
+| `eval(source)`                | `Result<Value, Text>`      | runs tsugi source, as `global.eval`      |
 | `global`                      | `World`                    | the World that `eval` runs in            |
 
 A type's name called as a function converts to that type: `I64(x)`,
-`U8(x)`, `F64(x)`, `Byte(n)`, `Set(xs)`, `String(x)`. Those are listed with their
+`U8(x)`, `F64(x)`, `Byte(n)`, `Set(xs)`, `Text(x)`. Those are listed with their
 types, [further down](#types-and-conversions).
 
 ## Two kinds of name
@@ -93,7 +93,7 @@ let main() {
   log('starting')
   say(STD::log(STD::exp(1.0)))
   STD::say(STD::array(3, { i in i * 10 }))
-  let s:STD::String = STD::String('text')
+  let s:STD::Text = STD::Text('text')
   say(s.count)
 }
 ```
@@ -109,7 +109,7 @@ log: starting
   an error; no module, `use STD` is an error; and no name a file can give
   its own type, trait or type parameter. So nothing hides it.
 - It reaches functions and top-level variables (`STD::say`), types
-  (`STD::String`, `STD::F64`), traits (`<T:STD::Printable>`), functions of
+  (`STD::Text`, `STD::F64`), traits (`<T:STD::Printable>`), functions of
   a type (`STD::F64::pi`) and the built in ones (`STD::array`).
 
 `true`, `false` and `nil` are keywords.
@@ -303,7 +303,7 @@ let main() {
 
 ## `eval` and `global`
 
-`eval(source)` checks a piece of tsugi, a `String`, and runs it. It is
+`eval(source)` checks a piece of tsugi, a `Text`, and runs it. It is
 `global.eval(source)`: `global` is a `World`, a program apart from this
 one that starts with the standard library and keeps what each `eval`
 declares. `World()` makes another.
@@ -362,7 +362,7 @@ Every standard type is known by its bare name, and several by two:
 | `F32` `F64`, `Float32` `Float64`                  | [FloatingPoint.md](FloatingPoint.md) |
 | `Bool`                                            | [Bool.md](Bool.md)                   |
 | `Byte`, `Bytes`                                   | [Bytes.md](Bytes.md)                 |
-| `String`, `Character`, `CodePoints`               | [String.md](String.md)               |
+| `Text`, `Character`, `CodePoints`                 | [Text.md](Text.md)                   |
 | `[T]`, `Array<T>`                                 | [Array.md](Array.md)                 |
 | `[K:V]`, `Map<K, V>`                              | [Map.md](Map.md)                     |
 | `Set<T>`                                          | [Set.md](Set.md)                     |

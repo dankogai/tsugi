@@ -1094,7 +1094,7 @@ export extend Machine {
     if handle >= .worlds.count {
       raise('there is no World ' ++ handle.text().bytes)
     }
-    let source = String { _bytes: bytesOf(fieldsOf(args[1])[0]) }
+    let source = Text { _bytes: bytesOf(fieldsOf(args[1])[0]) }
     .give(imported(.worlds[handle].eval(source)))
   }
 
@@ -2341,8 +2341,8 @@ export extend Machine {
 }
 
 // What `World.eval` gives, as the program being run has it: a `Result` of
-// its own `Value` and `String`.
-let imported(r:Result<Value, String>):Value {
+// its own `Value` and `Text`.
+let imported(r:Result<Value, Text>):Value {
   match r {
     .ok(v) => .choice('core.Result', 'core.Result.ok', [valueOf(v)]),
     .err(why) => {
@@ -2367,7 +2367,7 @@ let inward(v:Value):Inward {
   Inward(v, inside)
 }
 
-let stringValue(b:Bytes):Value { .record('core.String', [.bytes(b)]) }
+let stringValue(b:Bytes):Value { .record('core.Text', [.bytes(b)]) }
 
 // The program's own `Value` for `v`: the choice of the same name, whose
 // fields hold what `v` does as the program holds it. It is made without

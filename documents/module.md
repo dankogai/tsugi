@@ -311,7 +311,7 @@ STD::say(21)
 ```
 
 - `STD::name` is always the library's `name`: `STD::say(x)`,
-  `STD::String`, `STD::Option<I64>`, `<T:STD::Printable>`, `STD::F64::pi`.
+  `STD::Text`, `STD::Option<I64>`, `<T:STD::Printable>`, `STD::F64::pi`.
   It holds the types, traits and functions of
   [Toplevel.md](Toplevel.md) and the rest of the library.
 - `STD` is a namespace alone: `STD` by itself is an error, as are

@@ -15,8 +15,8 @@ export const later = (seconds) =>
 ```
 use {
   now():Float64,
-  label(seconds:Float64):String as stamp,
-  later(seconds:Float64):Promise<String>,
+  label(seconds:Float64):Text as stamp,
+  later(seconds:Float64):Promise<Text>,
 } from './clock.js'
 
 async let main() {
@@ -47,8 +47,8 @@ since they need a JavaScript engine and a file of JavaScript.
   that the module exports as `name` the file's own, to call by that name.
   Without `:Type` it gives nothing, and what JavaScript returns is dropped.
 - `name(...) as other` uses it under another name. One function may be used
-  under several, each with a type of its own: `describe(x:Float64):String`
-  and `describe(s:String):String as ofString`.
+  under several, each with a type of its own: `describe(x:Float64):Text`
+  and `describe(s:Text):Text as ofString`.
 - It is a function like any other: called with arguments in order or by
   name, `stamp(seconds: 0.0)`, and a value, `xs.map(twice)`.
 - It is the file's own and not exported. Another file that wants it uses
@@ -78,7 +78,7 @@ A parameter is one of these, and so is what a function gives.
 | `Int8` to `Int32`, `UInt8` to `UInt32` | a number, which is a whole one |
 | `BigInt`                           | a BigInt                           |
 | `Bool`                             | `true` or `false`                  |
-| `String`                           | a string                           |
+| `Text`                             | a string                           |
 | `Bytes`                            | a `Uint8Array`                     |
 | `JSValue`                          | any value                          |
 
@@ -89,10 +89,10 @@ Optional, a tuple, a struct, nor a function.
 - An `Int64` is a BigInt on the other side, `42n` and not `42`. A count or
   an index that JavaScript has as a number is declared `Int32`, or
   `Float64`, and converted in tsugi: `I64(count(s))`.
-- A `String` and a `Bytes` are copied each way. A string of JavaScript's is
-  UTF-16 and a `String` is UTF-8, of the same characters; a lone surrogate
+- A `Text` and a `Bytes` are copied each way. A string of JavaScript's is
+  UTF-16 and a `Text` is UTF-8, of the same characters; a lone surrogate
   comes back as U+FFFD.
-- What comes back is held to its type. A number where a `String` was
+- What comes back is held to its type. A number where a `Text` was
   declared, a fraction or a number out of range where an `Int32` was, a
   number where an `Int64` was: each is a `TypeError` of the engine's,
   which ends the program. A `Float64` alone is whatever JavaScript makes a
@@ -128,7 +128,7 @@ let main() {
 ```
 
 - `say(v)` and `v.text()` are what JavaScript's `String(v)` is.
-- `v.kind` is what `typeof v` is, a `String`, but `null` for null.
+- `v.kind` is what `typeof v` is, a `Text`, but `null` for null.
 - `a === b` is what `Object.is(a, b)` is. There is no `==`.
 - What a value is made of is JavaScript's to say, so a function of
   JavaScript's is how to ask: `same` above, the function that gives what it

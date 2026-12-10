@@ -118,7 +118,7 @@ another keeps the first order among equals.
 A name in the past tense gives a new value and leaves the sequence as it
 was; the same name in the present tense changes the sequence itself, in
 place, and so is declared `var` and called only on a `var`. Arrays,
-`Bytes` and `String` have both:
+`Bytes` and `Text` have both:
 
 | Gives a new one         | Changes it in place | Is                              |
 | ----------------------- | ------------------- | ------------------------------- |
@@ -127,12 +127,12 @@ place, and so is declared `var` and called only on a `var`. Arrays,
 | `parts.joined(separator: sep)` |              | `parts` with `sep` between each two |
 | `s.splitted(separator: sep)` |                | the pieces between each `sep`   |
 
-- Of `Bytes`, `reversed` and `sorted` give `Bytes`, and of a `String` a
-  `String`, sorted by its characters. Of any other sequence they give an
+- Of `Bytes`, `reversed` and `sorted` give `Bytes`, and of a `Text` a
+  `Text`, sorted by its characters. Of any other sequence they give an
   array.
-- `joined` is of an array of `Bytes`, of `String`s or of arrays, whose
+- `joined` is of an array of `Bytes`, of `Text`s or of arrays, whose
   kind is [`Joinable`](#joinable); it gives one of the same kind.
-- `splitted` is of `Bytes` and of a `String`, where `sep` is a piece of
+- `splitted` is of `Bytes` and of a `Text`, where `sep` is a piece of
   text, and of an array of elements that are `Equatable`, where `sep` is
   one element. There is always one more piece than there are separators,
   so some may be empty.
@@ -183,7 +183,7 @@ trait Joinable {
 ```
 
 `sep.between(parts)` is `parts` with `sep` between each two, which is
-what `parts.joined(separator: sep)` gives. `Bytes`, `String` and every
+what `parts.joined(separator: sep)` gives. `Bytes`, `Text` and every
 array are `Joinable`; a type of your own that is can be joined too.
 
 ## The trait and the iterator
@@ -220,7 +220,7 @@ some(1)
 
 ## The standard sequences
 
-A [`String`](String.md) is one too, of its characters, and its
+A [`Text`](Text.md) is one too, of its characters, and its
 `codepoints` another, of `U32`.
 
 | Type        | Its elements                                              |
@@ -423,7 +423,7 @@ nothing yet
 - No lazy `flatMap` yet, and no `last` or `pop` of a sequence that is not
   an array.
 - No `joined` or `splitted` of a sequence that is not an array, `Bytes`
-  or a `String`: an extension of a trait cannot yet ask more of the
+  or a `Text`: an extension of a trait cannot yet ask more of the
   elements.
 
 The rules are stated in full in the

@@ -321,7 +321,7 @@ async let main() {
   `fetch(url, 'DELETE')`.
 - A method is written as a server reads it, in capitals.
 - A header's name is in any case, and its value is sent as the bytes it
-  is. Of a [`String`](String.md) `s`, `s.bytes` is what to send.
+  is. Of a [`Text`](Text.md) `s`, `s.bytes` is what to send.
 - An empty body is no body.
 - `answer.json()` is the body read as [`JSON`](JSON.md), and
   `JSON::stringify(value).bytes` a body to send.

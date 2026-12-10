@@ -1,1 +1,1 @@
-err_string_surrogate.tsugi:2:8: error: `\u{d800}` is not a code point a `String` can hold
+err_string_surrogate.tsugi:2:8: error: `\u{d800}` is not a code point a `Text` can hold

@@ -247,7 +247,7 @@ Written:
   are: `nan`, `inf`.
 
 Read, by `Date::parse(text)` and `Date(string: text)`, which take a
-`String` or `Bytes` and give a `Date?`:
+`Text` or `Bytes` and give a `Date?`:
 
 | Part     | Written                        | Notes                              |
 | -------- | ------------------------------ | ---------------------------------- |
@@ -300,7 +300,7 @@ let main() {
   var days = [landing, Date(0.0), launch]
   days.sort(by: { $0 < $1 })
   say(days)
-  var log:[Date:String] = [:]
+  var log:[Date:Text] = [:]
   log[launch] = "up"
   log[landing] = "down"
   say(log[launch + Duration(seconds: 108000.0)])

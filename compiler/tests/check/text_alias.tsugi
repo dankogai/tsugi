@@ -1,0 +1,40 @@
+// `Text` is the type, and `String` is the same type by another name.
+let a:Text = Text('abc')
+let b:String = String('def')
+let join(s:String, t:Text):Text { s ++ t }
+say((a, b, join(a, b), join(b, a) == Text('defabc')))
+// What makes one, by either name.
+say((Text(42), String(1.5), Text::fromUTF8('xyz'), String::fromUTF8('\xff')))
+say((Text::fromCodePoints([U32(116), U32(115)]), String('ab').repeat(2)))
+// In the types of other things.
+let xs:[Text] = [a, b]
+let ys:[String] = xs
+var m:[String:Text] = [a: b]
+m[Text('k')] = String('v')
+let maybe:Text? = .some(b)
+let other:String? = maybe
+say((ys, m, other, m[String('abc')] ?? a))
+// What every value has, `.text()`, is one.
+let shown:Text = 42.text()
+let named:String = true.text()
+say((shown.count, named, shown == String('42')))
+// A function of the one is a function of the other.
+extend Text {
+  let .twice:Text { self ++ self }
+}
+extend String {
+  let .shout():String { .upper() ++ String('!') }
+}
+say((b.twice, a.shout(), String('x').twice.shout()))
+// A trait that the one has, the other has.
+trait Tagged { let .tag:Bytes }
+extend String:Tagged { let .tag:Bytes { 'text' } }
+let tagOf<T:Tagged>(x:T):Bytes { x.tag }
+say((tagOf(a), tagOf(b)))
+// And a program's own type may be made of either.
+struct Line { .words:[Text], .end:String }
+let line = Line { words: [a, b], end: String('.') }
+say((line.words, line.end))
+typealias Name = Text
+let name:Name = b
+say(name == b)

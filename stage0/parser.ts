@@ -1735,7 +1735,7 @@ export function parse(
     program.imports.push({ name, pos: p.pos, id, names, by: mod });
   }
 
-  // `use { now():Float64, label(n:Int64):String as tag } from './clock.js'`:
+  // `use { now():Float64, label(n:Int64):Text as tag } from './clock.js'`:
   // functions of a JavaScript module, each with the type the file gives
   // it, since JavaScript says nothing of types. Each is a function of
   // the file's own, which the checker and the emitter know by its `js`.
@@ -2010,7 +2010,9 @@ export function parse(
 
   // An enum is equal to itself, ordered as declared, hashed, and printed
   // as its name. The extensions that say so are written here as source text
-  // and parsed next, as if they followed the declaration.
+  // and parsed next, as if they followed the declaration. Its text is a
+  // `String` there, the other name of `Text`, which a program is likelier
+  // to give to a type of its own.
   function derive(name: string, ctors: CtorDecl[], pos: Tok["pos"]) {
     const names = ctors.map((c) => c.name);
     const pat = (c: string) => c === "nil" ? c : "." + c;

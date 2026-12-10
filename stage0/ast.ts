@@ -177,8 +177,7 @@ export function fail(pos: Pos, message: string): never {
 }
 
 // Resolved types, produced by the checker.
-//   bytes  a sequence of bytes; what a string literal is. There is no
-//          Unicode-aware String type yet
+//   bytes  a sequence of bytes; what a literal in `'` is
 //   param  a type parameter of the enclosing generic function or type
 //   meta   an inference variable; `sol` is filled in by unification. `div`
 //          marks the type of `return`, `break` and `continue`, which never

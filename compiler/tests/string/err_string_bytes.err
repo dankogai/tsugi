@@ -1,1 +1,1 @@
-err_string_bytes.tsugi:2:18: error: `s` is declared String but initialized with Bytes
+err_string_bytes.tsugi:2:18: error: `s` is declared Text but initialized with Bytes

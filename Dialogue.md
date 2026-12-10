@@ -699,3 +699,26 @@ wrote YAML to be read, `plutil` did the same for property lists, which
 is how a date with a fraction of a second turned out to be one that
 Apple does not read, and Bun read the TOML. A test makes values at
 random and takes each through all three and back.
+
+"let's make `Text` an alias of `String`. Better yet, `Text` is canonical
+and `String` is alias. That is also consistent with `.text()` method for
+any `Printable`." The language had the means already, `typealias`, so
+the type was renamed where it is made and `typealias String = Text` put
+after it; both compilers knew the type by name in a handful of places,
+and their messages now say `Text` whichever name was written. The
+compiler's own source and the documents went over to `Text`; the tests
+were left saying `String`, which makes every one of them a test of the
+alias. One place kept `String` on purpose: the text that an `enum` gets
+written for it, since a program's own type is likelier to be called
+`Text`, and a program's type hides the library's.
+
+"let's sort keys on the way out. default is `{ k0, k1 in k0 < k1 }` but
+you can optionally add the custom comparator." The question back was
+where the sorting should be: in every writer always, in every writer
+when asked, or on the value. Dan took the value: `sion.sorted()` and
+`json.sorted()` give the same value with the keys of every dictionary
+in it in order, so each writer, text, YAML or CBOR, stays as it was and
+a file that was read is still written back in its own order. The
+default wants `<` between any two keys of a SION, which may be of any
+kind, so a SION became `Comparable`: by kind first, and an integer and
+a float in one order as the numbers they are.

@@ -1,1 +1,1 @@
-err_string_concat.tsugi:2:14: error: argument 1 of `concat` must be String, found Bytes
+err_string_concat.tsugi:2:14: error: argument 1 of `concat` must be Text, found Bytes

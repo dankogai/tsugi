@@ -265,7 +265,7 @@ let standardOf(t:ast.Type):Bytes {
 // Operators on the bits of an Int64.
 let bitwise = ['&', '|', '~', '<<', '>>', '&<<', '&>>']
 let rangeName = 'core.Range'
-let stringName = 'core.String'
+let stringName = 'core.Text'
 let refName = 'core.Ref'
 
 // The ranges with one end, as the parser names them, and what in
@@ -1268,7 +1268,7 @@ let resolveNamed(
 }
 
 // Whether a value of type `t` crosses to JavaScript and back: a number, a
-// Bool, a String, Bytes, a BigInt, or a value of JavaScript's own.
+// Bool, a Text, Bytes, a BigInt, or a value of JavaScript's own.
 let crosses(t:ast.Type):Bool {
   match t {
     .intTy => true,
@@ -1278,7 +1278,7 @@ let crosses(t:ast.Type):Bool {
     .boolTy => true,
     .bytesTy => true,
     .adtTy(name, _, _) =>
-      name == 'core.String' || name == 'core.BigInt' || name == 'core.JSValue',
+      name == 'core.Text' || name == 'core.BigInt' || name == 'core.JSValue',
     _ => false,
   }
 }
@@ -1286,7 +1286,7 @@ let crosses(t:ast.Type):Bool {
 // A function of a JavaScript module takes what crosses, and gives that,
 // the Promise of that or of nothing, or nothing.
 let crossing(f:ast.FnDecl, sig:FnSig) {
-  let what = 'a number, a `Bool`, a `String`, a `Bytes`, a `BigInt` or ' ++
+  let what = 'a number, a `Bool`, a `Text`, a `Bytes`, a `BigInt` or ' ++
     'a `JSValue`'
   for i in 0 ..< sig.params.count {
     if crosses(sig.params[i]) { continue }
@@ -4320,7 +4320,7 @@ extend Checker {
   // name, if the type has any: the only one, or the one that takes what
   // `i` is. A type parameter has those its traits give.
   var .subscriptOf(on:ast.Type, var i:ast.Expr, pos:ast.Pos):Bytes? {
-    // Bytes, an Array, a Map and a String have their own.
+    // Bytes, an Array, a Map and a Text have their own.
     let k = ast.kind(on)
     if k == 'bytes' || k == 'array' || k == 'meta' { return nil }
     if isNamed(on, 'core.Map') || isNamed(on, stringName) { return nil }
@@ -5628,7 +5628,7 @@ extend Checker {
     .adtTy(name: rangeName, args: [targs[0]])
   }
 
-  // `s[n]` is a character and `s[a ..< b]` a String: the work of
+  // `s[n]` is a character and `s[a ..< b]` a Text: the work of
   // `stringAt` and `stringSlice` in core.tsugi.
   var .place(
     var e:ast.Expr,
@@ -5645,7 +5645,7 @@ extend Checker {
     if !unify(of, .intTy) {
       ast.fail(
         i.pos,
-        'the place in a String must be Int64 or a Range of it, found ' ++
+        'the place in a Text must be Int64 or a Range of it, found ' ++
           ast.showType(at),
       )
     }
@@ -5957,8 +5957,8 @@ extend Checker {
           ast.fail(e.pos, '`' ++ name ++ '` has no `' ++ from ++ '`')
         }
       }
-      if named == 'core.String' && labels.count == 0 && given.count == 1 {
-        // `String(x)` is the text of `x`, the work of `stringOf` in
+      if named == 'core.Text' && labels.count == 0 && given.count == 1 {
+        // `Text(x)` is the text of `x`, the work of `stringOf` in
         // core.tsugi; or, of a sequence of characters, all of them
         // joined, the work of `stringFrom`.
         var made = 'core.stringOf'
@@ -6321,7 +6321,7 @@ extend Checker {
       return .intTy
     }
     if op == '++' {
-      // On a type that has `concat`, a String, `a ++ b` is `a.concat(b)`.
+      // On a type that has `concat`, a Text, `a ++ b` is `a.concat(b)`.
       let on = ast.prune(.expr(var l, hint, false))
       let onType = match on {
         .adtTy(_, _, _) => true,
@@ -6858,7 +6858,7 @@ extend Checker {
         if isNamed(on, stringName) {
           ast.fail(
             target.pos,
-            'a String is not changed: `s[n]` cannot be assigned to',
+            'a Text is not changed: `s[n]` cannot be assigned to',
           )
         }
         match on {

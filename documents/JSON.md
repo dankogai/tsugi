@@ -46,9 +46,9 @@ async let main() {
 | `nil`              | nothing                           | `null`         |
 | `.bool(Bool)`      | `true` or `false`                 | `true`         |
 | `.number(F64)`     | a number                          | `1.5`          |
-| `.string(String)`  | text                              | `"text"`       |
+| `.string(Text)`    | text                              | `"text"`       |
 | `.array([JSON])`   | values in a row                   | `[1, 2]`       |
-| `.object([String:JSON])` | a value for each key        | `{"a": 1}`     |
+| `.object([Text:JSON])` | a value for each key              | `{"a": 1}`     |
 | `.error(JSONError)` | what went wrong: see below       | `null`         |
 
 ```tsugi
@@ -85,7 +85,7 @@ which JSON does not have, are written `null`.
 | `JSON::fromString(text)` | the same                                    |
 | `answer.json()`         | the body of a `Response`, read               |
 
-- The text is a `String` or [`Bytes`](Bytes.md).
+- The text is a `Text` or [`Bytes`](Bytes.md).
 - It is JSON as [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259)
   has it, and nothing more: no comments, no comma after the last value,
   no quotes but `"`.
@@ -148,12 +148,12 @@ of another kind:
 | `json.bool`    | `Bool?`           | the `Bool`                              |
 | `json.number`  | `Float64?`        | the number                              |
 | `json.int`     | `Int64?`          | the number, if it is whole and fits     |
-| `json.string`  | `String?`         | the text                                |
+| `json.string`  | `Text?`           | the text                                |
 | `json.array`   | `[JSON]?`         | the values of an array                  |
-| `json.object`  | `[String:JSON]?`  | the keys and values of an object        |
+| `json.object`  | `[Text:JSON]?`    | the keys and values of an object        |
 | `json.error`   | `JSONError?`      | what went wrong                         |
 | `json.isNil`   | `Bool`            | whether it is `null`                    |
-| `json.kind`    | `String`          | `Null`, `Bool`, `Number`, `String`, `Array`, `Object` or `Error` |
+| `json.kind`    | `Text`            | `Null`, `Bool`, `Number`, `String`, `Array`, `Object` or `Error` |
 | `json.count`   | `Int64`           | how many values an array or an object holds; 0 for the rest |
 
 ```tsugi
@@ -181,10 +181,10 @@ A `JSONError` is one of four:
 
 | Choice                      | Says                                         |
 | --------------------------- | -------------------------------------------- |
-| `.syntax(String)`           | the text is not JSON: where and why          |
+| `.syntax(Text)`             | the text is not JSON: where and why          |
 | `.indexOutOfRange(Int64)`   | the array is not that long                   |
-| `.keyNonexistent(String)`   | the object has no such key                   |
-| `.notSubscriptable(String)` | the value has no `[]` of that sort: its kind |
+| `.keyNonexistent(Text)`     | the object has no such key                   |
+| `.notSubscriptable(Text)`   | the value has no `[]` of that sort: its kind |
 
 ## Changing
 
@@ -225,7 +225,7 @@ let main() {
 
 | Written                           | Is                                      |
 | --------------------------------- | --------------------------------------- |
-| `JSON::stringify(json)`           | its text on one line, as a `String`     |
+| `JSON::stringify(json)`           | its text on one line, as a `Text`       |
 | `JSON::stringify(json, space: 2)` | spread out, two spaces a level          |
 | `json.text()`                     | `JSON::stringify(json)`                 |
 
@@ -273,6 +273,28 @@ let main() {
 true
 false
 false
+```
+
+## Keys in order
+
+An object keeps its keys in the order they were set, and they are
+written in that order. `json.sorted()` is the value with the keys of
+every object in it in order, that of their code points, and
+`json.sorted(by:)` in the order that a function of two keys gives.
+
+```tsugi
+let main() {
+  let json = JSON::parse("{\"b\": 1, \"a\": {\"z\": null, \"y\": 2}, \"B\": 3}")
+  say(json.sorted())
+  say(json.sorted(by: { k0, k1 in k0.lower() < k1.lower() }))
+  say(json)
+}
+```
+
+```text
+{"B":3,"a":{"y":2,"z":null},"b":1}
+{"a":{"y":2,"z":null},"b":1,"B":3}
+{"b":1,"a":{"z":null,"y":2},"B":3}
 ```
 
 ## What it does not have

@@ -1,7 +1,7 @@
 # World
 
 A `World` evaluates tsugi while a program runs. `w.eval(source)` checks the
-source and runs it, and its answer is a `Result<Value, String>`: `.ok` with
+source and runs it, and its answer is a `Result<Value, Text>`: `.ok` with
 the value of the last statement, or `.err` with what went wrong. What the
 source declares stays in the World for the next `eval`.
 
@@ -34,10 +34,10 @@ an error, because `.195` is no float and an Int64 does not add to one.
 | Name               | Result                   | Does                                         |
 | ------------------ | ------------------------ | -------------------------------------------- |
 | `World()`          | `World`                  | a world with nothing in it but the standard library |
-| `w.eval(source)`   | `Result<Value, String>`  | checks `source`, a `String`, and runs it in `w` |
-| `w.fetch(source)`  | `Promise<Result<[String], String>>` | fetches the modules `source` [uses by URL](#modules-by-url) and are not there |
+| `w.eval(source)`   | `Result<Value, Text>`    | checks `source`, a `Text`, and runs it in `w` |
+| `w.fetch(source)`  | `Promise<Result<[Text], Text>>` | fetches the modules `source` [uses by URL](#modules-by-url) and are not there |
 | `global`           | `World`                  | the world the program has from the start     |
-| `eval(source)`     | `Result<Value, String>`  | `global.eval(source)`                        |
+| `eval(source)`     | `Result<Value, Text>`    | `global.eval(source)`                        |
 
 ## A piece of source
 
@@ -97,7 +97,7 @@ The value of a program that a World runs is a `Value`, one of:
 | `.float(F64)`, `.float32(F32)`  | a float                                          |
 | `.bool(Bool)`                   | a `Bool`                                         |
 | `.bytes(Bytes)`                 | `Bytes`                                          |
-| `.string(String)`               | a `String`                                       |
+| `.string(Text)`                 | a `Text`                                         |
 | `.unit`                         | `()`                                             |
 | `.array([Value])`               | an array                                         |
 | `.map(keys:[Value], values:[Value])` | a map, its keys in the order they were set  |
@@ -250,7 +250,7 @@ ok(err(1:1: unknown variable `base`))
 ok(43)
 ```
 
-- What an `eval` there gives is that program's `Result<Value, String>`,
+- What an `eval` there gives is that program's `Result<Value, Text>`,
   and comes out as the one it is: `ok(ok(21))`.
 - An `eval` that fails there is an `.err` there, and what evaluates it
   goes on.

@@ -1,1 +1,1 @@
-err_string_beyond.tsugi:2:8: error: `\u{110000}` is not a code point a `String` can hold
+err_string_beyond.tsugi:2:8: error: `\u{110000}` is not a code point a `Text` can hold

@@ -472,7 +472,7 @@ reading `value.name` is rewritten into a call of it. A `var` property's
 `i` under the name `[Int64]`, the type as it is written between the
 brackets (with `<`, `>` and `|` for the parentheses and commas of a tuple
 or a function, which the assembler would not take in a name). `value[i]`
-of a type that is not `Bytes`, a `String`, an array or a map is looked up
+of a type that is not `Bytes`, a `Text`, an array or a map is looked up
 among the subscripts its type has: the only one, or the one whose
 parameter has the type of `i`, compared by its head alone; and the index
 is rewritten into a call of it. The `set` of a `var` subscript is a
@@ -862,7 +862,7 @@ build a program in memory and run it, `deno.js --js FILE.tsugi [ARG...]`;
 
 ### Functions of JavaScript modules
 
-`use { label(seconds:Float64):String as stamp } from './clock.js'`, in a
+`use { label(seconds:Float64):Text as stamp } from './clock.js'`, in a
 program built with `--js`, is a function of the host's that the module
 imports. See [JavaScript.md](JavaScript.md) for what a program sees.
 
@@ -884,12 +884,12 @@ imports. See [JavaScript.md](JavaScript.md) for what a program sees.
   and a `UInt64` that comes back cross as they are; an integer of fewer
   bits goes as an `f64`; and the rest are `extern`, a value of the
   host's: a `Bool` by `$%rt.jsBool`, `Bytes` by `$%rt.jsBytes`, a
-  `String` by `jsFromString` of `value_js.tsugi`, a `UInt64` going out by
+  `Text` by `jsFromText` of `value_js.tsugi`, a `UInt64` going out by
   `$%rt.jsUnsigned`, and a `BigInt` as the `extern` it already is.
 - What comes back as `extern` may be null, which to WebAssembly is no
   value of the host's. `$%rt.jsValue` makes of it the value the host
   keeps for null, and `$%rt.jsOut` makes that null again on the way out,
-  so a `JSValue` is never null inside the module. Then `jsToString`,
+  so a `JSValue` is never null inside the module. Then `jsToText`,
   `jsToBool`, `jsToInt32` and the rest of `value_js.tsugi`, by the name
   of the type, ask the host for what it is, and the host throws if it is
   not that.
@@ -930,7 +930,7 @@ does not list takes the value of its `@missing` lines.
 The numbers in them are in base 32, read by `rxNumbers`. To move to a
 newer Unicode, run it on the new files, then `deno task embed` and
 `deno task bootstrap`, and check `GraphemeBreakTest.txt` against what a
-String makes of it and `NormalizationTest.txt` against `normalize`.
+Text makes of it and `NormalizationTest.txt` against `normalize`.
 
 ## Tests
 

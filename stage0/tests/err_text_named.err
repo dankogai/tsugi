@@ -1,0 +1,1 @@
+err_text_named.tsugi:2:5: error: `f` must return Int64, found Text

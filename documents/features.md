@@ -100,11 +100,12 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `'''text'''` over several lines. Only printable ASCII is written as it
   is; anything else is an escape, `\t` or `\xNN`, so `次` is
   `'\xe6\xac\xa1'`
-- `String`, text as characters, each a grapheme cluster as in Swift:
+- `Text`, which `String` is another name of: text as characters, each
+  a grapheme cluster as in Swift:
   `"次"`, `"""` over several lines, and a template between
   backticks, `` `n is ${n}` ``, where `${value}` is the text of a value.
   `s.codepoints` and `s.bytes` are its other two views. `s[n]` is the
-  character at place `n` and `s[m ..< n]` the String of a
+  character at place `n` and `s[m ..< n]` the Text of a
   [range](Range.md) of places, counted in characters. stage0 has the
   type but reads no literal of it
 - the Unicode Character Database, as Python's `unicodedata` has it:
@@ -169,7 +170,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   program's own types do once it writes
   `extend Point:Equatable { let .equals(b:Point):Bool { ... } }`,
   and likewise `less` for `Comparable` and `text` for `Printable`.
-  `(42).text()` is `"42"`, a String, and so is `x.toString()`. The text
+  `(42).text()` is `"42"`, a Text, and so is `x.toString()`. The text
   of Bytes is only for ASCII: escape them first, `bs.escape()`
 - mutation: `var x = 0` declares a variable that `x = x + 1` can assign
   to, and `xs[i] = v` stores into an `Array` or `Bytes`. Those two are
@@ -222,10 +223,10 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `use geometry from 'https://example.com/lib/geometry.tsugi'`:
   `bin/tsugi` fetches it once into `.tsugi/` beside the program, and
   `tsugi.lock` there keeps its SHA-256, which the compiler holds it to.
-- `use { now():Float64, label(s:Float64):String as stamp } from
+- `use { now():Float64, label(s:Float64):Text as stamp } from
   './clock.js'`, in a program built with `--js`: the functions of a
   [JavaScript module](JavaScript.md), each with the type the file gives
-  it. Numbers, `Bool`, `String`, `Bytes` and `BigInt` cross; a `JSValue`
+  it. Numbers, `Bool`, `Text`, `Bytes` and `BigInt` cross; a `JSValue`
   is any value of JavaScript's, to hold and hand back; and a function
   that gives a Promise is declared to give a `Promise<T>`, to `await`
 - `makeDirectory(path)`, beside `readFile` and `writeFile`: the directory
@@ -233,7 +234,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `import geometry` is the older spelling of `use geometry`, kept for now
 - `STD::`, the namespace of the standard library: `STD::say` is the
   standard `say` even in a file that declares its own, and
-  `STD::log(STD::exp(1.0))`, `STD::String` and `STD::F64::pi` are always
+  `STD::log(STD::exp(1.0))`, `STD::Text` and `STD::F64::pi` are always
   the library's. `STD` is a namespace and nothing else: no value, no
   module to `use`, and no name a file can declare
 - [`JSON`](JSON.md) and [`SION`](SION.md), data that comes as text:
@@ -246,7 +247,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   value as a key, and is written and read as bytes too, in MessagePack
   and in CBOR: `sion.toCBOR()`, `SION(msgPack: bytes)`; and as text in
   YAML, in TOML and as a property list in XML: `sion.toYAML()`,
-  `SION(toml: text)`, `sion.toXML()`;
+  `SION(toml: text)`, `sion.toXML()`; and `value.sorted()` of either
+  has its keys in order;
   `answer.json()` reads what `fetch` brought
 - [`Date`](Date.md), a moment as seconds since 1970 in a `Float64`:
   `Date::now()`, `Date(year: 2026, month: 12, day: 11)`, `date.year`
@@ -305,7 +307,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   is always the function and `()` always the call: `print` is a value,
   `Point::norm` is the function taking a point, and `p.norm` is that
   function already holding `p`
-- traits: `trait Printable { let .text():String }` declares functions a
+- traits: `trait Printable { let .text():Text }` declares functions a
   type may promise, `extend Point:Printable { ... }` keeps the promise, and
   `let f<T:Printable + Zero>(x:T)` requires it of a type parameter, which
   can then use `x.text()` and `T::zero()`. An extension for a generic type
@@ -408,7 +410,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   and ranges as patterns: `match n { ..<0 => ..., 1...9 => ... }`
 - `RegExp`, regular expressions in PCRE's syntax with an engine of its
   own: `/(\w+)@(\w+)/i` is checked when compiled, `RegExp(s, 'i')` at run
-  time. They match `String` or `Bytes`, a character at a time (`.` is a
+  time. They match `Text` or `Bytes`, a character at a time (`.` is a
   whole grapheme) or, with `/.../b`, a byte at a time; lazy and possessive
   repeats, atomic and named groups, back references, lookahead and
   lookbehind (of more than one length too), Unicode properties

@@ -79,7 +79,7 @@ The [documents](documents/) folder has the full story:
   [FloatingPoint](documents/FloatingPoint.md),
   [Complex](documents/Complex.md),
   [Bool](documents/Bool.md), [Bytes](documents/Bytes.md),
-  [String](documents/String.md),
+  [Text](documents/Text.md),
   [Array](documents/Array.md), [Map](documents/Map.md),
   [Set](documents/Set.md), [Range](documents/Range.md),
   [RegExp](documents/RegExp.md),

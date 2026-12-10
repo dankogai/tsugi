@@ -64,7 +64,7 @@ gentler introduction read [tour.md](tour.md) first.
 | Bool    | `true` `false`                   |                                                          |
 | nil     | `nil`                            | `nil` where a `T?` is wanted, else the value of `Nil`   |
 | Bytes   | `'text'` `'''text'''`            | printable ASCII and escapes; `'''` may span lines        |
-| String  | `"text"` `"""text"""` `` `n: ${n}` `` | UTF-8 and escapes; see [Strings](#strings). Not read by stage0 |
+| Text    | `"text"` `"""text"""` `` `n: ${n}` `` | UTF-8 and escapes; see [Texts](#texts). Not read by stage0 |
 | array   | `[1, 2, 3]` `[]`                 | all elements of one type                                 |
 | map     | `['a': 1, 'b': 2]` `[:]`         | all keys of one type, all values of one type             |
 | RegExp  | `/a+b?/` `/\w+/i`                | a `RegExp`, checked as it is compiled; see [Regular expressions](#regular-expressions) |
@@ -95,7 +95,7 @@ Between the quotes a byte from the space to `~` stands for itself, except
 `\` and, in `'...'`, the `'`. Any other byte must be an escape, and there is
 no `\u`. `'''...'''` ends at the next `'''` and may hold line ends, each
 the byte 10 however the file ends its lines; a `\` before a line end
-removes it. `"` begins a [`String`](#strings) literal, and so does a
+removes it. `"` begins a [`Text`](#texts) literal, and so does a
 backtick.
 
 ## Types
@@ -825,7 +825,7 @@ operator's function is written in parentheses: `let ([i:I64]):T { ... }`.
   and `[Bytes]`, both arrays, are one too many; a type parameter is taken
   when no other fits.
 - Any type can be given one, numbers and `Bool` too, but for `Bytes`,
-  `String`, arrays and maps, which have their own `[]`.
+  `Text`, arrays and maps, which have their own `[]`.
 - A subscript is exported as a function is, alone or with its `extend`.
   A trait does not ask for one, but an extension of a trait can give one
   to every type that implements it.
@@ -972,7 +972,7 @@ Three traits stand behind operators and `print` (a fourth, `Hashable`, is for
 ```
 trait Equatable  { let .equals(b:Self):Bool }
 trait Comparable { let .less(b:Self):Bool }
-trait Printable  { let .text():String }
+trait Printable  { let .text():Text }
 ```
 
 | Written    | Means                  |
@@ -984,7 +984,7 @@ trait Printable  { let .text():String }
 | `a <= b`   | `!b.less(a)`           |
 | `a >= b`   | `!a.less(b)`           |
 | `say(x)` | writing out `x.text()` |
-| `x.toString()` `String(x)` | `x.text()` |
+| `x.toString()` `Text(x)` | `x.text()`             |
 
 The operands are evaluated once each, left first, whichever way round `less`
 is then called.
@@ -1020,7 +1020,7 @@ trait Numeric {
 trait Integer: Numeric + Equatable + Comparable + Printable {
   let ::max:Self; let ::min:Self
   let .advanced(by:Int64):Self; let .distance(to:Self):Int64
-  let .i64:Int64; let ::fromI64(x:Int64):Self; let .hex:String
+  let .i64:Int64; let ::fromI64(x:Int64):Self; let .hex:Text
   let .rem(y:Self):Self
   let .plusNocheck(y:Self):Self; let .minusNocheck(y:Self):Self
   let .timesNocheck(y:Self):Self; let .divNocheck(y:Self):Self
@@ -1047,7 +1047,7 @@ trait FloatingPoint: Numeric + ElementaryFunctions + Printable {
   let .min(b:Self):Self; let .max(b:Self):Self
   let ::atan2(y:Self, x:Self):Self; let ::hypot(x:Self, y:Self):Self
   // and the rest
-  let .f64:Float64; let ::fromF64(x:Float64):Self; let .hex:String
+  let .f64:Float64; let ::fromF64(x:Float64):Self; let .hex:Text
 }
 ```
 
@@ -1151,7 +1151,7 @@ let main() {
   `xs[i] = v`, or to a field, `p.x = v`, `push` and `pop`, and calling a
   function declared `var .name`, such as `xs.sort(by: f)`. Each is an
   error through a `let`.
-- `Bytes` and a `String` are not changed at all: `b[i] = v` is an error.
+- `Bytes` and a `Text` are not changed at all: `b[i] = v` is an error.
   A `var` of either is given a new value instead, `b ++= c`.
 - What decides is the variable the target begins with: `a.b[i].c = v`
   needs `a` to be a `var`, whatever `a.b` is. What a call returns is no
@@ -1667,14 +1667,14 @@ which stops when either sequence ends, `every` and `some`, which stop at
 the first element that settles them, and `lazy`, which asks for nothing.
 
 A name in the past tense gives a new value; the same name in the present
-tense changes what it is asked of, in place. Arrays, `Bytes` and `String`
+tense changes what it is asked of, in place. Arrays, `Bytes` and `Text`
 have functions of their own:
 
 | Function                | Of                 | Result      | Is                                         |
 | ----------------------- | ------------------ | ----------- | ------------------------------------------ |
-| `s.reversed()` `s.sorted(by: f)` | `Bytes`, `String` | the same type | as for any sequence; a String by characters |
-| `s.reverse()` `s.sort(by: f)` | `[T]`, `String` |  | the same as `reversed` and `sorted`, in place |
-| `s.splitted(separator: sep)` | `Bytes`, `String` | `[Bytes]`, `[String]` | the pieces between each `sep`, one more than there are separators |
+| `s.reversed()` `s.sorted(by: f)` | `Bytes`, `Text`    | the same type | as for any sequence; a Text by characters  |
+| `s.reverse()` `s.sort(by: f)` | `[T]`, `Text`      |             | the same as `reversed` and `sorted`, in place |
+| `s.splitted(separator: sep)` | `Bytes`, `Text`    | `[Bytes]`, `[Text]` | the pieces between each `sep`, one more than there are separators |
 | `xs.splitted(separator: x)` | `[T]`, `T:Equatable` | `[[T]]` | the pieces between each element equal to `x` |
 | `parts.joined(separator: sep)` | `[T]`, `T:Joinable` | `T` | `parts` one after another, `sep` between each two |
 
@@ -1683,7 +1683,7 @@ trait Joinable { let .between(parts:[Self]):Self }
 ```
 
 `sep.between(parts)` is what `parts.joined(separator: sep)` gives.
-`Bytes`, `String` and every array are `Joinable`.
+`Bytes`, `Text` and every array are `Joinable`.
 
 ```
 struct Lazy<Element> { .walk:():Iterator<Element> }
@@ -1710,15 +1710,19 @@ after `n` elements `prefix` asks for no more. Nothing is remembered from
 one walk to the next. `reduce`, `flatMap`, `array` and `for` are those of
 every sequence, and walk it.
 
-### Strings
+### Texts
 
 ```
-struct String { ._bytes:Bytes }
+struct Text { ._bytes:Bytes }
+typealias String = Text
 struct Character { ._bytes:Bytes }
 struct CodePoints { ._bytes:Bytes }
 ```
 
-A `String` is text as a sequence of characters. It holds UTF-8 that is
+`String` is `Text` by another name: either is written wherever a type
+is, and a message of the compiler's names the type `Text`.
+
+A `Text` is text as a sequence of characters. It holds UTF-8 that is
 well formed, always, and is not changed once made; `_bytes` is not for a
 program to touch, and `s.bytes`, `c.bytes` and `s.codepoints.bytes` are
 copies of it. A `Character` is one extended grapheme cluster of
@@ -1729,7 +1733,7 @@ where `"` and a backtick are errors:
 
 | Written       | Is                                                        |
 | ------------- | --------------------------------------------------------- |
-| `"..."`       | a String on one line                                      |
+| `"..."`       | a Text on one line                                        |
 | `"""..."""` | one that may hold line ends, each the code point 10; a `\` before a line end removes it |
 | `` `...` ``   | a template, which may hold line ends, and `${e}` for any expression `e` |
 
@@ -1739,37 +1743,37 @@ where `"` and a backtick are errors:
   `` \` ``, `\$`, and `\u{H}` with one to six hex digits for the code
   point of that number, which must not be a surrogate nor past 10FFFF.
   There is no `\x`.
-- A template is the String of its pieces with `e.text()` for each
+- A template is the Text of its pieces with `e.text()` for each
   `${e}` between them, so every `e` is `Printable`. Inside `${...}`
   braces pair up, and the `}` that has no `{` ends it.
 
 | Function                         | Result       | Is                                              |
 | -------------------------------- | ------------ | ----------------------------------------------- |
-| `String(x)`                      | `String`     | of a `Printable` `x`, `x.text()`, which traps for Bytes past ASCII; of a `Sequence<Character>`, the characters joined |
-| `String::fromUTF8(utf8)`         | `String?`    | the String of those Bytes, `nil` unless they are well-formed UTF-8 |
-| `String::fromCodePoints(us)`     | `String?`    | of a `Sequence<U32>`, `nil` if one is a surrogate or past 0x10FFFF |
+| `Text(x)`                        | `Text`       | of a `Printable` `x`, `x.text()`, which traps for Bytes past ASCII; of a `Sequence<Character>`, the characters joined |
+| `Text::fromUTF8(utf8)`           | `Text?`      | the Text of those Bytes, `nil` unless they are well-formed UTF-8 |
+| `Text::fromCodePoints(us)`       | `Text?`      | of a `Sequence<U32>`, `nil` if one is a surrogate or past 0x10FFFF |
 | `s.count`                        | `Int64`      | how many characters; counted at each call       |
 | `s.isEmpty`                      | `Bool`       | whether it has none                             |
 | `s.codepoints`                   | `CodePoints` | a `Sequence<U32>` of its code points, with a `count`, and `bytes`, a copy of its UTF-8 |
 | `s.bytes`                        | `Bytes`      | a copy of its UTF-8                             |
-| `s.escape()`                     | `String`     | `s` as a literal writes it, in printable ASCII: `\n` `\t` `\r` `\0` `\\` `\'` `\"`, and `\u{XXXX}` or `\u{XXXXXX}` in lower-case hex for other control characters and code points past U+007E |
-| `s.unescape()`                   | `String?`    | the String a literal with `s` between its quotes is; `nil` for a `\` that begins no escape |
-| `s.encodeURIComponent()`         | `String`     | as JavaScript's: letters, digits and `-_.!~*'()` as they are, other bytes of the UTF-8 `%` and two upper-case hex digits |
-| `s.decodeURIComponent()`         | `String?`    | as JavaScript's: each `%` and two hex digits the byte they are; `nil` if a `%` lacks them or the bytes are not UTF-8 |
-| `s.concat(t)`, `s ++ t`          | `String`     | `s` and then `t`                                |
+| `s.escape()`                     | `Text`       | `s` as a literal writes it, in printable ASCII: `\n` `\t` `\r` `\0` `\\` `\'` `\"`, and `\u{XXXX}` or `\u{XXXXXX}` in lower-case hex for other control characters and code points past U+007E |
+| `s.unescape()`                   | `Text?`      | the Text a literal with `s` between its quotes is; `nil` for a `\` that begins no escape |
+| `s.encodeURIComponent()`         | `Text`       | as JavaScript's: letters, digits and `-_.!~*'()` as they are, other bytes of the UTF-8 `%` and two upper-case hex digits |
+| `s.decodeURIComponent()`         | `Text?`      | as JavaScript's: each `%` and two hex digits the byte they are; `nil` if a `%` lacks them or the bytes are not UTF-8 |
+| `s.concat(t)`, `s ++ t`          | `Text`       | `s` and then `t`                                |
 | `s[n]`                           | `Character`  | the character at place `n`, an `Int64`; traps unless `0 <= n < s.count` |
-| `s[r]`                           | `String`     | with `r` a `Range<Int64>`, the characters at its places; traps unless `0 <= a <= b <= s.count` for `a ..< b`. `s[a...]`, `s[...b]` and `s[..<b]` are as for an array |
+| `s[r]`                           | `Text`       | with `r` a `Range<Int64>`, the characters at its places; traps unless `0 <= a <= b <= s.count` for `a ..< b`. `s[a...]`, `s[...b]` and `s[..<b]` are as for an array |
 | `c.codepoints` `c.bytes`         | as above     | of a `Character`                                |
-| `c.string`                       | `String`     | the String of the one `Character`               |
+| `c.string`                       | `Text`       | the Text of the one `Character`                 |
 
-- `String` is a `Sequence<Character>`, and with `Character` is
+- `Text` is a `Sequence<Character>`, and with `Character` is
   `Equatable`, `Comparable`, `Hashable` and `Printable`. Equality and
   order are those of the UTF-8 bytes, which is the order of the code
-  points; nothing is normalized. `text()` is the String itself.
+  points; nothing is normalized. `text()` is the Text itself.
 - `a ++ b` on a value of any type that has a function `concat` is
   `a.concat(b)`.
 - A place is counted in characters from zero, and found by walking
-  from the start of the String. `s[n]` and `s[r]` are not assigned to.
+  from the start of the Text. `s[n]` and `s[r]` are not assigned to.
 
 ### Ranges
 
@@ -1959,12 +1963,12 @@ knows about UTF-8 or about upper and lower case.
 | `s.reverse()` `s.sort(by: f)` |          | the same, changing `s` in place                             |
 | `s.escape()`            | `Bytes` | `s` as a literal writes it, in printable ASCII: `\n` `\t` `\r` `\0` `\\` `\'` `\"`, and `\xNN` in lower-case hex for every other byte that is not |
 | `s.unescape()`          | `Bytes?` | the Bytes a literal with `s` between its quotes is; `nil` for a `\` that begins no escape |
-| `s.text()` `String(s)`  | `String` | `s`, which must be ASCII: a byte past `~`, 0x7e, traps |
+| `s.text()` `Text(s)`    | `Text`         | `s`, which must be ASCII: a byte past `~`, 0x7e, traps      |
 | `Int64::parse(s)`       | `I64?`  | the integer that `s` is; a function of `Int64`, not `Bytes` |
-| `n.text(radix: r, sign: s, prefix: p)` | `String` | the integer `n` in base `r`, 2 to 36, 10 if left out; `+` before a positive `n` if `s`, and `0x`, `0o` or `0b` for 16, 8 and 2 if `p`; see [Integers.md](Integers.md#in-other-bases) |
-| `n.hex` `n.oct` `n.bin` | `String` | `n.text(radix: 16, sign: true, prefix: true)` and the same of 8 and 2; no sign for an unsigned `n` |
-| `x.text(radix: r, sign: s, prefix: p, expsign: e)` | `String` | the float `x` in decimal, as `%.17g`, or with `radix: 16` a hex float; see [FloatingPoint.md](FloatingPoint.md#choosing-the-form-xtext) |
-| `x.hex`                 | `String` | the `Float64` `x` as hex float text, `x.text(radix: 16, sign: true, prefix: true, expsign: true)`; see [FloatingPoint.md](FloatingPoint.md) |
+| `n.text(radix: r, sign: s, prefix: p)` | `Text`         | the integer `n` in base `r`, 2 to 36, 10 if left out; `+` before a positive `n` if `s`, and `0x`, `0o` or `0b` for 16, 8 and 2 if `p`; see [Integers.md](Integers.md#in-other-bases) |
+| `n.hex` `n.oct` `n.bin` | `Text`         | `n.text(radix: 16, sign: true, prefix: true)` and the same of 8 and 2; no sign for an unsigned `n` |
+| `x.text(radix: r, sign: s, prefix: p, expsign: e)` | `Text`         | the float `x` in decimal, as `%.17g`, or with `radix: 16` a hex float; see [FloatingPoint.md](FloatingPoint.md#choosing-the-form-xtext) |
+| `x.hex`                 | `Text`         | the `Float64` `x` as hex float text, `x.text(radix: 16, sign: true, prefix: true, expsign: true)`; see [FloatingPoint.md](FloatingPoint.md) |
 | `x.bits()`              | `Int64` | the 64 bits of the `Float64` `x`, read as an integer |
 | `x.sqrt()` `x.abs()` `x.ceil()` `x.floor()` `x.trunc()` `x.round()` `x.roundEven()` | as `x` | of a float: the square root, the number without its sign, and the whole number above, below, toward zero and nearest; see [FloatingPoint.md](FloatingPoint.md#math) |
 | `x.min(y)` `x.max(y)` `x.copysign(y)` | as `x` | of two floats: the lesser, the greater, and `x` with the sign of `y` |
@@ -2010,7 +2014,7 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
 - The switches are `i` `m` `s` `x` `xx` `n` and one of `b` (bytes mode)
   and `u` (Unicode mode, the default). Any other is an error.
 - In Unicode mode the unit of matching is a character, a grapheme cluster
-  as `String` counts them: `.` and `\X` match one, a literal matches only
+  as `Text` counts them: `.` and `\X` match one, a literal matches only
   whole characters, and a class tests a character's first code point. In
   bytes mode the unit is a byte.
 - `\d`, `\w`, `\s`, `\b` and the POSIX classes are of ASCII, or of
@@ -2053,7 +2057,7 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
 - The functions are `re.test(s)`, `re.exec(s)`, `re.matchAll(s)`,
   `re.replace(s, with: t)`, `re.replaceAll(s, with: t)`,
   `re.replaceWith(s, f)`, `re.replaceAllWith(s, f)`, `re.splitted(s)` and
-  `re.callout(f)`, where `s` is a `String` or `Bytes` and the text that
+  `re.callout(f)`, where `s` is a `Text` or `Bytes` and the text that
   comes back is of its type. A `Match<T>` has `.text`, `.index`, `.range`,
   `.captures`, `.named`, `.mark` and `.input`, its places counted in
   units.
@@ -2061,19 +2065,19 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
 ### JSON and SION
 
 - `JSON` is a union of `nil`, `.bool(Bool)`, `.number(F64)`,
-  `.string(String)`, `.array([JSON])`, `.object([String:JSON])` and
+  `.string(Text)`, `.array([JSON])`, `.object([Text:JSON])` and
   `.error(JSONError)`. `SION` is one of `nil`, `.bool(Bool)`,
-  `.int(I64)`, `.float(F64)`, `.date(Date)`, `.string(String)`,
+  `.int(I64)`, `.float(F64)`, `.date(Date)`, `.string(Text)`,
   `.data(Bytes)`, `.ext(Bytes)`, `.array([SION])`,
   `.dictionary([SION:SION])` and `.error(SIONError)`. Both are
   `Equatable` and `Printable`, and a `SION` is `Hashable`.
 - `JSON::parse(text)`, `JSON(string: text)` and `JSON::fromString(text)`
-  read a `String` or `Bytes`; `JSON::stringify(json, space: n)` and
-  `json.text()` write a `String`. `SION` has the same five.
+  read a `Text` or `Bytes`; `JSON::stringify(json, space: n)` and
+  `json.text()` write a `Text`. `SION` has the same five.
 - Reading does not fail. Text that is neither is
   `.error(.syntax(why))`, where `why` begins with the number of the byte
   it stopped at.
-- `value[i]` with an `Int64` and `value[key]` with a `String`, and for a
+- `value[i]` with an `Int64` and `value[key]` with a `Text`, and for a
   `SION` with a `SION`, are [subscripts](#subscripts) with a `set`.
   Reading what is not there gives `.error(.indexOutOfRange(i))`,
   `.error(.keyNonexistent(key))` or `.error(.notSubscriptable(kind))`,
@@ -2093,8 +2097,14 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   neither. An item that a `SION` has no kind for, an ext, a tag, an
   integer beyond an `Int64`, is an `.ext` of its bytes, written back as
   they are.
+- `sion.sorted()` and `json.sorted()` are the value with the keys of
+  every dictionary, or object, in it in the order of `<`, and
+  `sorted(by: { k0, k1 in ... })` in the order that the function says:
+  what writes the value then writes them so. A `SION` is `Comparable`:
+  by kind, `nil`, truths, numbers, dates, strings, data, exts, arrays
+  and dictionaries, and by value within a kind.
 - `sion.toYAML()`, `sion.toXML()` and `sion.toTOML()` are a `SION` as a
-  `String` in YAML, as a property list in XML, and in TOML, and
+  `Text` in YAML, as a property list in XML, and in TOML, and
   `SION(yaml: text)`, `SION(xml: text)` and `SION(toml: text)` read
   them, with an `.error` for text that is none. `toPropertyList()` and
   `SION(propertyList: text)` are the XML two by another name. YAML
@@ -2145,10 +2155,10 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
 ### Evaluation
 
 `World()` is a program apart, which starts with the standard library
-alone. `w.eval(source)`, with `source` a `String`, parses it as more of
+alone. `w.eval(source)`, with `source` a `Text`, parses it as more of
 that program, checks it against what the World already has, and runs its
 statements and the initializers of its variables in order, in an
-interpreter. It gives a `Result<Value, String>`. [World.md](World.md) has
+interpreter. It gives a `Result<Value, Text>`. [World.md](World.md) has
 the details.
 
 - The answer is `.ok` of the value of the last statement, if the source
@@ -2326,7 +2336,7 @@ Float arithmetic never traps; it yields `inf` or `nan` as IEEE 754 says.
   of its own. That is how such a file reaches the standard one:
   `STD::say(x)`, `STD::log(STD::exp(1.0))`. It holds the types, traits and
   functions of [Toplevel.md](Toplevel.md) and the rest of the library:
-  `STD::String`, `STD::Option<I64>`, `<T:STD::Printable>`, `STD::F64::pi`,
+  `STD::Text`, `STD::Option<I64>`, `<T:STD::Printable>`, `STD::F64::pi`,
   `STD::array(3, f)`.
 - `STD` is a namespace alone: `STD` by itself is an error, as are
   `use STD` and a type, trait or type parameter named `STD`. So nothing
@@ -2396,7 +2406,7 @@ use { area, Point as P } from 'https://example.com/lib/geometry.tsugi'
 ### JavaScript modules
 
 ```
-use { now():Float64, label(seconds:Float64):String as stamp } from './clock.js'
+use { now():Float64, label(seconds:Float64):Text as stamp } from './clock.js'
 ```
 
 - A program built with `--js` uses the functions that a JavaScript module
@@ -2406,7 +2416,7 @@ use { now():Float64, label(seconds:Float64):String as stamp } from './clock.js'
 - Each is a function of the file's own, not exported, and called and
   passed as any function is. It has no type parameters, defaults,
   variadic or `var` parameter.
-- What crosses, either way, is a number, a `Bool`, a `String`, a `Bytes`,
+- What crosses, either way, is a number, a `Bool`, a `Text`, a `Bytes`,
   a `BigInt` and a `JSValue`, any value of JavaScript's; a function may
   also give a `Promise` of one of those or of nothing, or nothing. An
   `Int64` and a `UInt64` are BigInts to JavaScript, and the other

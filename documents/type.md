@@ -133,7 +133,8 @@ holds something, `.box(I64)`, also needs a `union`.
 
 `typealias` gives a type that exists another name. It makes no new type:
 the two names can be used for each other everywhere, and `Type.name` is
-the one name the type has.
+the one name the type has. The standard library has one of its own:
+`String` is another name of [`Text`](Text.md).
 
 ```tsugi
 struct Point { .x:I64, .y:I64 }

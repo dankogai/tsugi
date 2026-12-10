@@ -1,7 +1,7 @@
 // Source text to tokens.
 //
 // A string token holds one byte per byte of the literal, escapes applied.
-// So does the token of a `String` literal, whose bytes are its UTF-8. A
+// So does the token of a `Text` literal, whose bytes are its UTF-8. A
 // template, `a ${x} b` between backticks, is a head, the tokens of each
 // value, a middle between two values, and a tail.
 // A float token holds the 64 bits of its value, as a decimal integer, and an
@@ -81,7 +81,7 @@ let apostrophe = 39
 let hexDigits = '0123456789abcdef'
 
 let backtick = 96
-let noHex = 'there is no `\\x` in a `String` literal: write the code ' ++
+let noHex = 'there is no `\\x` in a `Text` literal: write the code ' ++
   'point, as in `\\u{e9}`'
 let noUnicode = 'there is no `\\u` in a `Bytes` literal: write the ' ++
   'bytes, as in `\\xe6\\xac\\xa1`'
@@ -175,7 +175,7 @@ export let has(xs:[Bytes], x:Bytes):Bool {
 }
 
 let isUTF8(s:Bytes):Bool {
-  match String::fromUTF8(s) {
+  match Text::fromUTF8(s) {
     .some(_) => true,
     nil => false,
   }
@@ -626,7 +626,7 @@ extend Lexer {
     .push(.strLit, value, pos)
   }
 
-  // The text of a `String` literal from here to `close`, which is passed
+  // The text of a `Text` literal from here to `close`, which is passed
   // over; or, in a template, to a `${`, passed over too, and `more` says
   // which it was. Over several lines if `many`.
   var .piece(pos:ast.Pos, close:Bytes, many:Bool, template:Bool):Bytes {
@@ -664,7 +664,7 @@ extend Lexer {
         if d == 127 || (d < 32 && !(many && d == newline)) {
           ast.fail(
             .pos(),
-            'a control character is not written as it is: in a `String` ' ++
+            'a control character is not written as it is: in a `Text` ' ++
               'literal it is `\\u{' ++ hexOf(d) ++ '}`',
           )
         }
@@ -681,7 +681,7 @@ extend Lexer {
         let end = if .i + size > .src.count { .src.count } else { .i + size }
         let ch = .src.slice(.i, end)
         if !isUTF8(ch) {
-          ast.fail(.pos(), 'this is not UTF-8, which a `String` is')
+          ast.fail(.pos(), 'this is not UTF-8, which a `Text` is')
         }
         value ++= ch
         .advance(ch.count)
@@ -712,11 +712,11 @@ extend Lexer {
             '`\\u` needs one to six hex digits in braces: `\\u{e9}`',
           )
         }
-        match String::fromCodePoints([U32(cp)]) {
+        match Text::fromCodePoints([U32(cp)]) {
           .some(one) => { value ++= one.bytes }
           nil => ast.fail(
             .pos(),
-            '`\\u{' ++ hexOf(cp) ++ '}` is not a code point a `String` ' ++
+            '`\\u{' ++ hexOf(cp) ++ '}` is not a code point a `Text` ' ++
               'can hold',
           ),
         }
@@ -744,7 +744,7 @@ extend Lexer {
     value
   }
 
-  // `"..."` on one line, or `"""..."""` over several: a `String`.
+  // `"..."` on one line, or `"""..."""` over several: a `Text`.
   var .text(pos:ast.Pos) {
     let close = if .startsWith('"""') { '"""' } else { '"' }
     .advance(close.count)

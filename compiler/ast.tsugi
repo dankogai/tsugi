@@ -14,10 +14,10 @@ export var mainFile = ''
 // `fail` does not return.
 export var failHook:((Pos, Bytes):Unit)? = nil
 
-// `b` as text to write out: the String it is the UTF-8 of, or else the
-// String of its escapes. Source and file names are UTF-8 as a rule, but
+// `b` as text to write out: the Text it is the UTF-8 of, or else the
+// Text of its escapes. Source and file names are UTF-8 as a rule, but
 // nothing makes them so.
-export let shown(b:Bytes):String { String::fromUTF8(b) ?? String(b.escape()) }
+export let shown(b:Bytes):Text { Text::fromUTF8(b) ?? Text(b.escape()) }
 
 // The compiler stops at the first error.
 export let fail(pos:Pos, message:Bytes) {

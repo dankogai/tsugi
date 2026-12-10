@@ -76,9 +76,9 @@ struct World { .state:WorldState^? = nil }
 extend World {
   // The value of `source`, a piece of tsugi: of its last statement, or `()`
   // if it does not end in one. Its declarations stay for the next `eval`.
-  var .eval(source:String):Result<Value, String> {
+  var .eval(source:Text):Result<Value, Text> {
     if evalsUnderWay >= maxEvals {
-      return .err(String { _bytes: 'evals nest too deeply' })
+      return .err(Text { _bytes: 'evals nest too deeply' })
     }
     var made:[Value] = []
     let s = .started()
@@ -111,7 +111,7 @@ extend World {
     if s^.marks.count > 0 { forgetAll(var s^.machine.info, s^.marks) }
     s^.marks = []
     s^.machine.restore(at)
-    .err(String { _bytes: why })
+    .err(Text { _bytes: why })
   }
 
   // Fetches the modules that the piece `source` uses by URL and are not
@@ -119,7 +119,7 @@ extend World {
   // and then those that they use in turn: the Promise of the URLs that
   // were fetched, none if nothing was missing, or of why one could not be.
   // Only a JavaScript engine has anything to fetch with.
-  let .fetch(source:String):Promise<Result<[String], String>> {
+  let .fetch(source:Text):Promise<Result<[Text], Text>> {
     var has:[Bytes] = []
     if let s = .state { has = s^.loaded.slice(0, s^.loaded.count) }
     fetchLacking(source._bytes, has)
@@ -291,7 +291,7 @@ let loadModule(
 // What the piece `source` uses by URL and has not been fetched, as
 // `remote.missing` has it, but for the modules in `has`; or why that
 // cannot be said, of a piece or a module that is not even tokens.
-let lacks(source:Bytes, has:[Bytes]):Result<[(Bytes, Bytes)], String> {
+let lacks(source:Bytes, has:[Bytes]):Result<[(Bytes, Bytes)], Text> {
   var found:[[(Bytes, Bytes)]] = []
   let outer = ast.failHook
   let file = ast.mainFile
@@ -304,13 +304,13 @@ let lacks(source:Bytes, has:[Bytes]):Result<[(Bytes, Bytes)], String> {
   }
   ast.failHook = outer
   ast.mainFile = file
-  if why == '' { .ok(found[0]) } else { .err(String { _bytes: why }) }
+  if why == '' { .ok(found[0]) } else { .err(Text { _bytes: why }) }
 }
 
 // Fetches what `source` lacks, and then what that lacks, until nothing
 // is missing: the URLs fetched, in order.
-async let fetchLacking(source:Bytes, has:[Bytes]):Result<[String], String> {
-  var got:[String] = []
+async let fetchLacking(source:Bytes, has:[Bytes]):Result<[Text], Text> {
+  var got:[Text] = []
   var urls:[Bytes] = []
   while true {
     let missing = match lacks(source, has) {
@@ -337,9 +337,9 @@ async let fetchLacking(source:Bytes, has:[Bytes]):Result<[String], String> {
       }
       if failed != '' {
         let why = 'cannot fetch `' ++ url ++ '`: ' ++ failed
-        return .err(String { _bytes: why })
+        return .err(Text { _bytes: why })
       }
-      got.push(String { _bytes: url })
+      got.push(Text { _bytes: url })
     }
   }
   .ok(got)
@@ -439,7 +439,7 @@ let forget<V>(var m:[Bytes:V], mark:I64) {
   }
 }
 
-// A value as a program that evaluates it sees it, of type `t`: a `String`,
+// A value as a program that evaluates it sees it, of type `t`: a `Text`,
 // a map and a set are their own variants rather than the structs they are
 // made of, and a reference what it refers to. It is worked out without
 // recursion, as deep as the interpreter can make a value: what is inside a
@@ -510,7 +510,7 @@ let exporting(m:interp.Machine, v:Value, t:ast.Type):Export {
           }
           _ => {}
         }
-      } else if name != 'core.String' {
+      } else if name != 'core.Text' {
         match v {
           .record(_, fields) => {
             let types = m.fieldTypes(t)
@@ -561,8 +561,8 @@ let exportOne(v:Value, t:ast.Type, inside:[Value]):Value {
       if name == 'core.Value' { return decoded(v, inside) }
       match v {
         .record(of, fields) => {
-          if name == 'core.String' {
-            return .string(String { _bytes: interp.bytesOf(fields[0]) })
+          if name == 'core.Text' {
+            return .string(Text { _bytes: interp.bytesOf(fields[0]) })
           }
           .record(of, inside)
         }
@@ -584,7 +584,7 @@ let decoded(v:Value, inside:[Value]):Value {
   }
   if name == 'string' {
     let text = interp.bytesOf(interp.fieldsOf(fields[0])[0])
-    return .string(String { _bytes: text })
+    return .string(Text { _bytes: text })
   }
   if name == 'unit' { return .unit }
   if name == 'array' { return .array(inside) }
@@ -606,4 +606,4 @@ let decoded(v:Value, inside:[Value]):Value {
 var global = World()
 
 // `global.eval(source)`.
-let eval(source:String):Result<Value, String> { global.eval(source) }
+let eval(source:Text):Result<Value, Text> { global.eval(source) }

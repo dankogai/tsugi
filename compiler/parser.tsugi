@@ -408,7 +408,7 @@ let expression(pos:ast.Pos, node:ast.Node):ast.Expr {
   ast.expr(pos: pos, node: node)
 }
 
-// A `String` literal: a call of `stringLiteral` in core.tsugi on its
+// A `Text` literal: a call of `stringLiteral` in core.tsugi on its
 // UTF-8, which the lexer has seen to be that.
 let stringOf(pos:ast.Pos, utf8:ast.Expr):ast.Expr {
   let callee = expression(pos, .varExpr(name: 'core.stringLiteral'))
@@ -680,7 +680,7 @@ extend Parser {
 
   // An expression between brackets of some kind.
   // A template: its pieces with the `text()` of each value between them,
-  // one after another, as a `String`.
+  // one after another, as a `Text`.
   var .template():ast.Expr {
     let head = .next()
     var all = expression(head.pos, .strExpr(value: head.text))
@@ -1915,7 +1915,7 @@ extend Parser {
     })
   }
 
-  // `use { now():Float64, label(n:Int64):String as tag } from './clock.js'`:
+  // `use { now():Float64, label(n:Int64):Text as tag } from './clock.js'`:
   // functions of a JavaScript module, each with the type the file gives
   // it, since JavaScript says nothing of types. Each is a function of
   // the file's own, which the checker and the emitter know by its `js`.
@@ -2231,7 +2231,9 @@ extend Parser {
 
   // An enum is equal to itself, ordered as declared, hashed, and printed
   // as its name. The extensions that say so are written here as source text
-  // and parsed next, as if they followed the declaration.
+  // and parsed next, as if they followed the declaration. Its text is a
+  // `String` there, the other name of `Text`, which a program is likelier
+  // to give to a type of its own.
   var .derive(name:Bytes, ctors:[ast.CtorDecl], pos:ast.Pos) {
     var numbered = ''
     var named = ''

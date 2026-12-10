@@ -368,8 +368,8 @@ export function emit(program: Program, info: Info): string {
       } else {
         wires += " (ref extern)";
         call += " " + (name === "BigInt" ? x : "(call " +
-          (name === "String"
-            ? fnRef("core.jsFromString", [], pos)
+          (name === "Text"
+            ? fnRef("core.jsFromText", [], pos)
             : name === "UInt64"
             ? "$%rt.jsUnsigned"
             : "$%rt.js" + name) +
@@ -867,7 +867,7 @@ export function emit(program: Program, info: Info): string {
     return name;
   }
 
-  // String literals become passive data segments, one per distinct value.
+  // Bytes literals become passive data segments, one per distinct value.
   const strings = new Map<string, { id: string; len: number; data: string }>();
 
   function stringLit(value: string): string {

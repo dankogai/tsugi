@@ -17,8 +17,8 @@ struct World { ._handle:I64^ = (-1)^ }
 extend World {
   // The value of `source`, as `World.eval` gives it where this program is
   // evaluated. The interpreter does that in place of this body.
-  let .eval(source:String):Result<Value, String> {
-    .err(String { _bytes: 'only the interpreter evaluates' })
+  let .eval(source:Text):Result<Value, Text> {
+    .err(Text { _bytes: 'only the interpreter evaluates' })
   }
 }
 
@@ -26,4 +26,4 @@ extend World {
 var global = World { _handle: 0^ }
 
 // `global.eval(source)`.
-let eval(source:String):Result<Value, String> { global.eval(source) }
+let eval(source:Text):Result<Value, Text> { global.eval(source) }

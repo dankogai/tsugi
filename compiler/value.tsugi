@@ -5,7 +5,7 @@
 
 // A value of the program a World runs, of whatever type: every integer
 // type is an `.int`, a struct or a tuple a `.record`, a choice of a union a
-// `.choice`. A `String`, a map and a set are what they are made of while
+// `.choice`. A `Text`, a map and a set are what they are made of while
 // the program runs, and their own variants when it hands them out. A
 // record or a choice is of a type, `of`, and a choice has a `name`; both
 // are full names: `Point`, `core.Option`, `core.Option.some`.
@@ -15,7 +15,7 @@ recursive union Value {
   .float32(F32),
   .bool(Bool),
   .bytes(Bytes),
-  .string(String),
+  .string(Text),
   .unit,
   .array([Value]),
   .map(keys:[Value], values:[Value]),
@@ -43,7 +43,7 @@ let valueTexts(xs:[Value]):Bytes {
 // struct as its name with its fields, `Point(1, 2)`; a BigInt, which is
 // one, as its number.
 extend Value:Printable {
-  let .text():String { String { _bytes: valueText(self) } }
+  let .text():Text { Text { _bytes: valueText(self) } }
 }
 
 // The UTF-8 of `v.text()`: Bytes past ASCII trap, as they do in `say`.

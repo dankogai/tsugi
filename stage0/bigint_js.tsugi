@@ -92,7 +92,7 @@ extend BigInt {
     .some(if neg { jsNeg(size) } else { size })
   }
 
-  let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):String {
+  let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
     checkRadix(radix)
     let s = jsSign(self)
     numberText(s < 0, s == 0, jsText(jsAbs(self), radix), radix, sign, prefix)

@@ -1,1 +1,1 @@
-err_string_hex.tsugi:2:11: error: there is no `\x` in a `String` literal: write the code point, as in `\u{e9}`
+err_string_hex.tsugi:2:11: error: there is no `\x` in a `Text` literal: write the code point, as in `\u{e9}`

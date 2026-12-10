@@ -248,7 +248,7 @@ Written:
   is written as its seconds are.
 
 Read, by `Duration::parse(text)` and `Duration(string: text)`, which
-take a `String` or `Bytes` and give a `Duration?`:
+take a `Text` or `Bytes` and give a `Duration?`:
 
 - weeks, `W`, and days, `D`, before the `T`; hours, minutes and seconds
   after it, in that order, each once at most and at least one of them

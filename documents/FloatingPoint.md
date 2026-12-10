@@ -478,7 +478,7 @@ and `nan` included. They cannot be assigned to.
 
 A float has two written forms: decimal, which is what `print` and
 `x.text()` give, and hexadecimal, which is what `x.hex` gives. Both are a
-[`String`](String.md); `F64(text)` reads either from Bytes.
+[`Text`](Text.md); `F64(text)` reads either from Bytes.
 
 ```tsugi
 let main() {
@@ -534,7 +534,7 @@ is not done yet.
 
 ### Hexadecimal: `x.hex`
 
-`x.hex` is a `String` holding the float as a hex float. Nothing is rounded;
+`x.hex` is a `Text` holding the float as a hex float. Nothing is rounded;
 the digits are the bits.
 
 - The value always has a sign, `+` or `-`.

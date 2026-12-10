@@ -289,7 +289,7 @@ fields.
 union Shape { .circle(I64), .square(I64) }
 
 extend Shape:Printable {
-  let .text():String {
+  let .text():Text {
     match self {
       .circle(r) => `circle of ${r}`,
       .square(s) => `square of ${s}`,

@@ -1,0 +1,9 @@
+(abc, def, abcdef, true)
+(42, 1.5, some(xyz), nil)
+(some(ts), abab)
+([abc, def], [abc: def, k: v], some(def), def)
+(2, true, true)
+(defdef, ABC!, XX!)
+(text, text)
+([abc, def], .)
+true

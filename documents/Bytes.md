@@ -3,7 +3,7 @@
 `Bytes` is a sequence of bytes, each a [`Byte`](#byte). It is also
 what text is when nothing is assumed about it: a literal in single
 quotes, `'text'`, is the bytes that were written. Text that knows about
-Unicode is a [`String`](String.md), in double quotes.
+Unicode is a [`Text`](Text.md), in double quotes.
 
 ```tsugi
 let main() {
@@ -99,7 +99,7 @@ TSUGI
 | `n.byte`   | `Byte`  | the byte whose number is `n`, a `UInt8`             |
 | `Byte(n)`  | `Byte`  | the same of any integer; traps unless 0 to 255      |
 | `I64(b)`   | `Int64` | the number as any integer type: `U8(b)`, `U32(b)`   |
-| `b.text()` | `String` | the one byte, which is also what `say(b)` writes; ASCII only |
+| `b.text()` | `Text`  | the one byte, which is also what `say(b)` writes; ASCII only |
 
 - A `Byte` is `Equatable`, `Comparable`, `Hashable` and `Printable`, so
   bytes can be compared, sorted, and be the keys of a map or the
@@ -130,8 +130,8 @@ TSUGI
 - `'''` begins a literal of several lines, which ends at the next `'''`.
   Each line end in it is one byte, 10, and a `\` at the end of a line
   joins it to the next. One or two `'` in it are themselves.
-- `"..."` and `"""..."""` are a [`String`](String.md), not Bytes.
-  `String::fromUTF8(bytes)` makes one of Bytes, and `s.bytes` gives the
+- `"..."` and `"""..."""` are a [`Text`](Text.md), not Bytes.
+  `Text::fromUTF8(bytes)` makes one of Bytes, and `s.bytes` gives the
   Bytes of one.
 - `bs.escape()` writes Bytes as a literal would, with `\xNN` for a byte
   that is not printable ASCII, and `bs.unescape()` reads that back, as a
@@ -244,21 +244,21 @@ ready: true
 2500
 ```
 
-Everything `Printable` has `x.text()`, a [`String`](String.md), which is
+Everything `Printable` has `x.text()`, a [`Text`](Text.md), which is
 what `say(x)` writes; `x.text().bytes` is its UTF-8, to join to Bytes.
 [`Int64::parse`](Integers.md) and [`F64(text)`](FloatingPoint.md) read
 numbers back.
 
 Bytes need not be UTF-8, so the text of Bytes is only for ASCII: `say`,
-`print`, `bs.text()` and `String(bs)` trap on a byte past `~`, 0x7e.
-Write such Bytes as `bs.escape()`, or make a String of their UTF-8 with
-`String::fromUTF8(bs)`.
+`print`, `bs.text()` and `Text(bs)` trap on a byte past `~`, 0x7e.
+Write such Bytes as `bs.escape()`, or make a Text of their UTF-8 with
+`Text::fromUTF8(bs)`.
 
 ```tsugi
 let main() {
   let word = 'caf\xc3\xa9'
   say(word.escape())
-  say(String::fromUTF8(word) ?? "")
+  say(Text::fromUTF8(word) ?? "")
 }
 ```
 
@@ -397,4 +397,4 @@ true
 | --------------- | ------------------------------------------ |
 | `s[i]`          | `i` is negative or not less than `s.count` |
 | `s.slice(a, b)`, `s[a ..< b]` | not `0 <= a <= b <= s.count` |
-| `say(s)`, `s.text()`, `String(s)` | a byte of `s` is past `~`, 0x7e |
+| `say(s)`, `s.text()`, `Text(s)` | a byte of `s` is past `~`, 0x7e            |

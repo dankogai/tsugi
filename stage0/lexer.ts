@@ -72,13 +72,13 @@ const PUNCTUATION = [
   "^",
 ];
 
-// Double quotes and backticks are for a `String`, text that knows about
+// Double quotes and backticks are for a `Text`, text that knows about
 // Unicode. stage0 has the type, which core.tsugi gives, but reads no
 // literal of it: its world is ASCII. So are its names and operators.
 const NO_STRING = (quote: string) =>
   (quote === "`" ? "a backtick" : "`" + quote + "`") +
-  " begins a `String` literal, which stage0 does not " +
-  "read: use the compiler written in tsugi, or `String('...')`";
+  " begins a `Text` literal, which stage0 does not " +
+  "read: use the compiler written in tsugi, or `Text('...')`";
 const NO_UNICODE = "there is no `\\u` in a `Bytes` literal: write the " +
   "bytes, as in `\\xe6\\xac\\xa1`";
 const NOT_ASCII = (ch: string) =>

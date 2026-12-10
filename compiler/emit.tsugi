@@ -606,7 +606,7 @@ struct Emitter {
   .uses:[Bytes] = [],
 }
 
-// The name of a type as value_js.tsugi has it: `String` of `core.String`.
+// The name of a type as value_js.tsugi has it: `Text` of `core.Text`.
 let jsHead(t:ast.Type):Bytes {
   let head = ast.sure(ast.typeHead(t))
   if head.startsWith('core.') { head.slice(5, head.count) } else { head }
@@ -741,8 +741,8 @@ extend Emitter {
         wires ++= ' (ref extern)'
         call ++= ' ' ++ x
       } else {
-        let by = if name == 'String' {
-          .fnRef('core.jsFromString', [], pos)
+        let by = if name == 'Text' {
+          .fnRef('core.jsFromText', [], pos)
         } else if name == 'UInt64' {
           '$%rt.jsUnsigned'
         } else {

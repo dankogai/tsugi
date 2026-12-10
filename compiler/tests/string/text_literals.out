@@ -1,0 +1,7 @@
+(次の言語, tsugi, 次の言語 tsugi, 4)
+([次の言語, x, tsugi!], true, true)
+(こんにちは、tsugi, Hello、世界)
+ok(())
+ok(())
+ok((次次, 2, 42, 4.5))
+err(1:16: `n` is declared Text but initialized with Int64)

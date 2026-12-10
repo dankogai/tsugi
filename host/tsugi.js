@@ -202,7 +202,7 @@ export function jsValue(memory) {
       new TextDecoder("utf-8", { ignoreBOM: true }).decode(gathered()),
     bytes: gathered,
     text: (x) =>
-      typeof x === "string" ? hand(encoder.encode(x)) : unfit(x, "a String"),
+      typeof x === "string" ? hand(encoder.encode(x)) : unfit(x, "a Text"),
     data: (x) =>
       x instanceof Uint8Array ? hand(x.slice()) : unfit(x, "a Bytes"),
     show: (x) => hand(encoder.encode(String(real(x)))),

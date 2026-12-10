@@ -1,1 +1,1 @@
-js_err_promise.tsugi:1:13: error: a function of a JavaScript module gives a number, a `Bool`, a `String`, a `Bytes`, a `BigInt` or a `JSValue`, a `Promise` of one or of nothing, or nothing, not Promise<[Bytes]>
+js_err_promise.tsugi:1:13: error: a function of a JavaScript module gives a number, a `Bool`, a `Text`, a `Bytes`, a `BigInt` or a `JSValue`, a `Promise` of one or of nothing, or nothing, not Promise<[Bytes]>

@@ -1,0 +1,2 @@
+// The type's name is `Text`, by whichever name it was written.
+let f(s:String):I64 { s }

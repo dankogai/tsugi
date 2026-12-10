@@ -160,7 +160,7 @@ nil
   fraction of a float, rounding toward zero, and takes an integer of
   another type or a `Byte` as it is. See
   [FloatingPoint.md](FloatingPoint.md).
-- `n.text()` is the integer in decimal, as a [`String`](String.md),
+- `n.text()` is the integer in decimal, as a [`Text`](Text.md),
   which is also what `say(n)` writes. [In other bases](#in-other-bases)
   are below.
 - `Int64::parse(s)` is the integer that all of `s` is, as an `I64?`: an

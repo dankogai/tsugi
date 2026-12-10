@@ -314,25 +314,25 @@ state that changes.
 
 `Bytes` is a sequence of bytes, and a literal in single quotes is exactly
 the bytes written: printable ASCII as it is, anything else as an escape.
-`String` is text that knows about Unicode, in double quotes.
+`Text` is text that knows about Unicode, in double quotes.
 
 For a long time there was only `Bytes`, and that was deliberate. A proper
 string type has to answer hard questions about Unicode: what an element
-is, what length means, what is valid. Calling a byte array `String` would
+is, what length means, what is valid. Calling a byte array `Text` would
 have answered them all wrongly by accident, so the name was reserved until
 there was a type that deserved it.
 
-The answers `String` gives are Swift's. An element is a `Character`, a
+The answers `Text` gives are Swift's. An element is a `Character`, a
 grapheme cluster, because that is what a reader counts; so `count` is the
 number of those, and costs a walk. Code points and UTF-8 are views, asked
-for by name, and there is no UTF-16. What is in a String is valid always:
+for by name, and there is no UTF-16. What is in a Text is valid always:
 making one of Bytes repairs or refuses. `s[n]` is the character at
 place `n`, found by walking there: a number is not where a character is,
 and the cost is stated instead of hidden behind an index type.
 
-The two do not mix by accident. `'a'` is never a String and `"a"` never
+The two do not mix by accident. `'a'` is never a Text and `"a"` never
 Bytes, `++` joins two of one kind, and going from one to the other is
-written: `String(bytes)`, `s.bytes`.
+written: `Text(bytes)`, `s.bytes`.
 
 A template is JavaScript's, backticks and `${}`, since a language whose
 functions are braces has no better use for `\(`. Only stage0 is left
@@ -451,7 +451,7 @@ not a wrong value some time later.
   What it is made of is asked of JavaScript, by a function declared with
   the type of the answer, so the language needs no second way to reach
   into an object.
-- Nothing of tsugi's own crosses but values: a `String` is copied, and
+- Nothing of tsugi's own crosses but values: a `Text` is copied, and
   no array, struct or function is handed over. JavaScript cannot then
   hold a part of the program's memory or call into it when it likes.
 - A function that throws, or a Promise that is rejected, ends the

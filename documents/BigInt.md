@@ -283,7 +283,7 @@ nil
 | `I64(a)`, `U8(a)` and the others | that type | the same number, or a trap    |
 | `a.i64`                  | `Int64`   | its lowest 64 bits                    |
 | `F64(a)`, `a.f64`        | `Float64` | the nearest float                     |
-| `a.text()`, `a.text(radix: r)`, `a.hex`, `a.oct`, `a.bin` | `String` | as text |
+| `a.text()`, `a.text(radix: r)`, `a.hex`, `a.oct`, `a.bin` | `Text`    | as text                               |
 | `BigInt::parse(s)`       | `BigInt?` | the integer that `s`, a `Bytes`, is   |
 | `a.hashValue`            | `Int64`   | what a map keeps it by                |
 

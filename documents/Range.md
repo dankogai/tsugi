@@ -363,8 +363,8 @@ world
   place `n` through the last, and `xs[..<n]` and `xs[...n]` begin at the
   first.
 - A slice is read and not assigned to: `xs[0..<2] = ys` is an error.
-- A [`String`](String.md#places-and-slices) is sliced too, by places
-  counted in characters: `s[m..<n]` is a String.
+- A [`Text`](Text.md#places-and-slices) is sliced too, by places
+  counted in characters: `s[m..<n]` is a Text.
 - A map is not sliced: its brackets take a key.
 
 ## A pattern

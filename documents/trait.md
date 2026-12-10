@@ -175,10 +175,10 @@ extend I64:Monoid {
   let ::(prefix ~~)(x:I64):I64 { x * 10 }
 }
 
-extend String:Monoid {
-  let ::empty = String('')
-  let ::(infix <+>)(lhs:String, rhs:String):String { lhs ++ rhs }
-  let ::(prefix ~~)(x:String):String { x ++ x }
+extend Text:Monoid {
+  let ::empty = Text('')
+  let ::(infix <+>)(lhs:Text, rhs:Text):Text { lhs ++ rhs }
+  let ::(prefix ~~)(x:Text):Text { x ++ x }
 }
 
 let concat<T:Monoid>(xs:[T]):T {
@@ -189,7 +189,7 @@ let concat<T:Monoid>(xs:[T]):T {
 
 let main() {
   say(concat([1, 2, 3]))
-  say(concat([String('ab'), String('c')]))
+  say(concat([Text('ab'), Text('c')]))
 }
 ```
 
@@ -262,7 +262,7 @@ extend Square:Named {
 }
 
 extend Square:Printable {
-  let .text():String { String('[]') }
+  let .text():Text { Text('[]') }
 }
 
 extend Square:Shape {
@@ -305,7 +305,7 @@ says what it needs of them.
 recursive union List<T> { .cons(T, List<T>), nil }
 
 extend List<T:Printable>:Printable {
-  let .text():String {
+  let .text():Text {
     match self {
       .cons(head, nil) => head.text(),
       .cons(head, rest) => `${head} then ${rest}`,
@@ -461,7 +461,7 @@ Four traits are known to every program, and stand behind operators,
 trait Equatable  { let .equals(b:Self):Bool }
 trait Comparable { let .less(b:Self):Bool }
 trait Hashable   { let .hashValue:I64 }
-trait Printable  { let .text():String }
+trait Printable  { let .text():Text }
 ```
 
 | Trait        | Gives a type                                  |
@@ -469,7 +469,7 @@ trait Printable  { let .text():String }
 | `Equatable`  | `==` and `!=`                                 |
 | `Comparable` | `<`, `<=`, `>` and `>=`                       |
 | `Hashable`   | use as the key of a map, with `Equatable`     |
-| `Printable`  | `say`, `print`, `warn`, `x.text()` and `String(x)` |
+| `Printable`  | `say`, `print`, `warn`, `x.text()` and `Text(x)` |
 
 ```tsugi
 struct Version { .major:I64, .minor:I64 }
@@ -491,7 +491,7 @@ extend Version:Hashable {
 }
 
 extend Version:Printable {
-  let .text():String { `${.major}.${.minor}` }
+  let .text():Text { `${.major}.${.minor}` }
 }
 
 let main() {
@@ -516,7 +516,7 @@ some(new)
 [1.10, 1.2]
 ```
 
-`x.text()` is a [`String`](String.md), and `x.toString()` is the same,
+`x.text()` is a [`Text`](Text.md), and `x.toString()` is the same,
 as JavaScript has it; a template, `` `${x}` ``, takes it too. A type may
 give its `text` arguments of its own, each with a default:
 [`n.text(radix: 16)`](Integers.md#in-other-bases) is an integer in hex.

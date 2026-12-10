@@ -20,10 +20,10 @@ export var mainFile = \'\'
 // `fail` does not return.
 export var failHook:((Pos, Bytes):Unit)? = nil
 
-// `b` as text to write out: the String it is the UTF-8 of, or else the
-// String of its escapes. Source and file names are UTF-8 as a rule, but
+// `b` as text to write out: the Text it is the UTF-8 of, or else the
+// Text of its escapes. Source and file names are UTF-8 as a rule, but
 // nothing makes them so.
-export let shown(b:Bytes):String { String::fromUTF8(b) ?? String(b.escape()) }
+export let shown(b:Bytes):Text { Text::fromUTF8(b) ?? Text(b.escape()) }
 
 // The compiler stops at the first error.
 export let fail(pos:Pos, message:Bytes) {
@@ -1320,7 +1320,7 @@ let lexerSource = '''\
 // Source text to tokens.
 //
 // A string token holds one byte per byte of the literal, escapes applied.
-// So does the token of a `String` literal, whose bytes are its UTF-8. A
+// So does the token of a `Text` literal, whose bytes are its UTF-8. A
 // template, `a ${x} b` between backticks, is a head, the tokens of each
 // value, a middle between two values, and a tail.
 // A float token holds the 64 bits of its value, as a decimal integer, and an
@@ -1404,7 +1404,7 @@ let apostrophe = 39
 let hexDigits = \'0123456789abcdef\'
 
 let backtick = 96
-let noHex = \'there is no `\\\\x` in a `String` literal: write the code \' ++
+let noHex = \'there is no `\\\\x` in a `Text` literal: write the code \' ++
   \'point, as in `\\\\u{e9}`\'
 let noUnicode = \'there is no `\\\\u` in a `Bytes` literal: write the \' ++
   \'bytes, as in `\\\\xe6\\\\xac\\\\xa1`\'
@@ -1498,7 +1498,7 @@ export let has(xs:[Bytes], x:Bytes):Bool {
 }
 
 let isUTF8(s:Bytes):Bool {
-  match String::fromUTF8(s) {
+  match Text::fromUTF8(s) {
     .some(_) => true,
     nil => false,
   }
@@ -1952,7 +1952,7 @@ extend Lexer {
     .push(.strLit, value, pos)
   }
 
-  // The text of a `String` literal from here to `close`, which is passed
+  // The text of a `Text` literal from here to `close`, which is passed
   // over; or, in a template, to a `${`, passed over too, and `more` says
   // which it was. Over several lines if `many`.
   var .piece(pos:ast.Pos, close:Bytes, many:Bool, template:Bool):Bytes {
@@ -1990,7 +1990,7 @@ extend Lexer {
         if d == 127 || (d < 32 && !(many && d == newline)) {
           ast.fail(
             .pos(),
-            \'a control character is not written as it is: in a `String` \' ++
+            \'a control character is not written as it is: in a `Text` \' ++
               \'literal it is `\\\\u{\' ++ hexOf(d) ++ \'}`\',
           )
         }
@@ -2007,7 +2007,7 @@ extend Lexer {
         let end = if .i + size > .src.count { .src.count } else { .i + size }
         let ch = .src.slice(.i, end)
         if !isUTF8(ch) {
-          ast.fail(.pos(), \'this is not UTF-8, which a `String` is\')
+          ast.fail(.pos(), \'this is not UTF-8, which a `Text` is\')
         }
         value ++= ch
         .advance(ch.count)
@@ -2038,12 +2038,11 @@ extend Lexer {
             \'`\\\\u` needs one to six hex digits in braces: `\\\\u{e9}`\',
           )
         }
-        match String::fromCodePoints([U32(cp)]) {
+        match Text::fromCodePoints([U32(cp)]) {
           .some(one) => { value ++= one.bytes }
           nil => ast.fail(
             .pos(),
-            \'`\\\\u{\' ++ hexOf(cp) ++ \'}` is not a code point a `String` \' \
-++
+            \'`\\\\u{\' ++ hexOf(cp) ++ \'}` is not a code point a `Text` \' ++
               \'can hold\',
           ),
         }
@@ -2071,7 +2070,7 @@ extend Lexer {
     value
   }
 
-  // `"..."` on one line, or `"""..."""` over several: a `String`.
+  // `"..."` on one line, or `"""..."""` over several: a `Text`.
   var .text(pos:ast.Pos) {
     let close = if .startsWith(\'"""\') { \'"""\' } else { \'"\' }
     .advance(close.count)
@@ -3704,7 +3703,7 @@ let expression(pos:ast.Pos, node:ast.Node):ast.Expr {
   ast.expr(pos: pos, node: node)
 }
 
-// A `String` literal: a call of `stringLiteral` in core.tsugi on its
+// A `Text` literal: a call of `stringLiteral` in core.tsugi on its
 // UTF-8, which the lexer has seen to be that.
 let stringOf(pos:ast.Pos, utf8:ast.Expr):ast.Expr {
   let callee = expression(pos, .varExpr(name: \'core.stringLiteral\'))
@@ -3979,7 +3978,7 @@ extend Parser {
 
   // An expression between brackets of some kind.
   // A template: its pieces with the `text()` of each value between them,
-  // one after another, as a `String`.
+  // one after another, as a `Text`.
   var .template():ast.Expr {
     let head = .next()
     var all = expression(head.pos, .strExpr(value: head.text))
@@ -5233,7 +5232,7 @@ ion
     })
   }
 
-  // `use { now():Float64, label(n:Int64):String as tag } from \'./clock.js\'`:
+  // `use { now():Float64, label(n:Int64):Text as tag } from \'./clock.js\'`:
   // functions of a JavaScript module, each with the type the file gives
   // it, since JavaScript says nothing of types. Each is a function of
   // the file\'s own, which the checker and the emitter know by its `js`.
@@ -5552,7 +5551,9 @@ ion
 
   // An enum is equal to itself, ordered as declared, hashed, and printed
   // as its name. The extensions that say so are written here as source text
-  // and parsed next, as if they followed the declaration.
+  // and parsed next, as if they followed the declaration. Its text is a
+  // `String` there, the other name of `Text`, which a program is likelier
+  // to give to a type of its own.
   var .derive(name:Bytes, ctors:[ast.CtorDecl], pos:ast.Pos) {
     var numbered = \'\'
     var named = \'\'
@@ -7475,7 +7476,7 @@ let standardOf(t:ast.Type):Bytes {
 // Operators on the bits of an Int64.
 let bitwise = [\'&\', \'|\', \'~\', \'<<\', \'>>\', \'&<<\', \'&>>\']
 let rangeName = \'core.Range\'
-let stringName = \'core.String\'
+let stringName = \'core.Text\'
 let refName = \'core.Ref\'
 
 // The ranges with one end, as the parser names them, and what in
@@ -8488,7 +8489,7 @@ let resolveNamed(
 }
 
 // Whether a value of type `t` crosses to JavaScript and back: a number, a
-// Bool, a String, Bytes, a BigInt, or a value of JavaScript\'s own.
+// Bool, a Text, Bytes, a BigInt, or a value of JavaScript\'s own.
 let crosses(t:ast.Type):Bool {
   match t {
     .intTy => true,
@@ -8498,8 +8499,8 @@ let crosses(t:ast.Type):Bool {
     .boolTy => true,
     .bytesTy => true,
     .adtTy(name, _, _) =>
-      name == \'core.String\' || name == \'core.BigInt\' || name == \'core.JSVa\
-lue\',
+      name == \'core.Text\' || name == \'core.BigInt\' || name == \'core.JSValu\
+e\',
     _ => false,
   }
 }
@@ -8507,7 +8508,7 @@ lue\',
 // A function of a JavaScript module takes what crosses, and gives that,
 // the Promise of that or of nothing, or nothing.
 let crossing(f:ast.FnDecl, sig:FnSig) {
-  let what = \'a number, a `Bool`, a `String`, a `Bytes`, a `BigInt` or \' ++
+  let what = \'a number, a `Bool`, a `Text`, a `Bytes`, a `BigInt` or \' ++
     \'a `JSValue`\'
   for i in 0 ..< sig.params.count {
     if crosses(sig.params[i]) { continue }
@@ -11573,7 +11574,7 @@ e) {
   // name, if the type has any: the only one, or the one that takes what
   // `i` is. A type parameter has those its traits give.
   var .subscriptOf(on:ast.Type, var i:ast.Expr, pos:ast.Pos):Bytes? {
-    // Bytes, an Array, a Map and a String have their own.
+    // Bytes, an Array, a Map and a Text have their own.
     let k = ast.kind(on)
     if k == \'bytes\' || k == \'array\' || k == \'meta\' { return nil }
     if isNamed(on, \'core.Map\') || isNamed(on, stringName) { return nil }
@@ -12886,7 +12887,7 @@ e) {
     .adtTy(name: rangeName, args: [targs[0]])
   }
 
-  // `s[n]` is a character and `s[a ..< b]` a String: the work of
+  // `s[n]` is a character and `s[a ..< b]` a Text: the work of
   // `stringAt` and `stringSlice` in core.tsugi.
   var .place(
     var e:ast.Expr,
@@ -12903,7 +12904,7 @@ e) {
     if !unify(of, .intTy) {
       ast.fail(
         i.pos,
-        \'the place in a String must be Int64 or a Range of it, found \' ++
+        \'the place in a Text must be Int64 or a Range of it, found \' ++
           ast.showType(at),
       )
     }
@@ -13220,8 +13221,8 @@ e) {
           ast.fail(e.pos, \'`\' ++ name ++ \'` has no `\' ++ from ++ \'`\')
         }
       }
-      if named == \'core.String\' && labels.count == 0 && given.count == 1 {
-        // `String(x)` is the text of `x`, the work of `stringOf` in
+      if named == \'core.Text\' && labels.count == 0 && given.count == 1 {
+        // `Text(x)` is the text of `x`, the work of `stringOf` in
         // core.tsugi; or, of a sequence of characters, all of them
         // joined, the work of `stringFrom`.
         var made = \'core.stringOf\'
@@ -13588,7 +13589,7 @@ e type `T`
       return .intTy
     }
     if op == \'++\' {
-      // On a type that has `concat`, a String, `a ++ b` is `a.concat(b)`.
+      // On a type that has `concat`, a Text, `a ++ b` is `a.concat(b)`.
       let on = ast.prune(.expr(var l, hint, false))
       let onType = match on {
         .adtTy(_, _, _) => true,
@@ -14125,7 +14126,7 @@ e type `T`
         if isNamed(on, stringName) {
           ast.fail(
             target.pos,
-            \'a String is not changed: `s[n]` cannot be assigned to\',
+            \'a Text is not changed: `s[n]` cannot be assigned to\',
           )
         }
         match on {
@@ -15794,7 +15795,7 @@ export extend Machine {
     if handle >= .worlds.count {
       raise(\'there is no World \' ++ handle.text().bytes)
     }
-    let source = String { _bytes: bytesOf(fieldsOf(args[1])[0]) }
+    let source = Text { _bytes: bytesOf(fieldsOf(args[1])[0]) }
     .give(imported(.worlds[handle].eval(source)))
   }
 
@@ -17042,8 +17043,8 @@ export extend Machine {
 }
 
 // What `World.eval` gives, as the program being run has it: a `Result` of
-// its own `Value` and `String`.
-let imported(r:Result<Value, String>):Value {
+// its own `Value` and `Text`.
+let imported(r:Result<Value, Text>):Value {
   match r {
     .ok(v) => .choice(\'core.Result\', \'core.Result.ok\', [valueOf(v)]),
     .err(why) => {
@@ -17068,7 +17069,7 @@ let inward(v:Value):Inward {
   Inward(v, inside)
 }
 
-let stringValue(b:Bytes):Value { .record(\'core.String\', [.bytes(b)]) }
+let stringValue(b:Bytes):Value { .record(\'core.Text\', [.bytes(b)]) }
 
 // The program\'s own `Value` for `v`: the choice of the same name, whose
 // fields hold what `v` does as the program holds it. It is made without
@@ -17438,9 +17439,9 @@ struct World { .state:WorldState^? = nil }
 extend World {
   // The value of `source`, a piece of tsugi: of its last statement, or `()`
   // if it does not end in one. Its declarations stay for the next `eval`.
-  var .eval(source:String):Result<Value, String> {
+  var .eval(source:Text):Result<Value, Text> {
     if evalsUnderWay >= maxEvals {
-      return .err(String { _bytes: \'evals nest too deeply\' })
+      return .err(Text { _bytes: \'evals nest too deeply\' })
     }
     var made:[Value] = []
     let s = .started()
@@ -17473,7 +17474,7 @@ extend World {
     if s^.marks.count > 0 { forgetAll(var s^.machine.info, s^.marks) }
     s^.marks = []
     s^.machine.restore(at)
-    .err(String { _bytes: why })
+    .err(Text { _bytes: why })
   }
 
   // Fetches the modules that the piece `source` uses by URL and are not
@@ -17481,7 +17482,7 @@ extend World {
   // and then those that they use in turn: the Promise of the URLs that
   // were fetched, none if nothing was missing, or of why one could not be.
   // Only a JavaScript engine has anything to fetch with.
-  let .fetch(source:String):Promise<Result<[String], String>> {
+  let .fetch(source:Text):Promise<Result<[Text], Text>> {
     var has:[Bytes] = []
     if let s = .state { has = s^.loaded.slice(0, s^.loaded.count) }
     fetchLacking(source._bytes, has)
@@ -17653,7 +17654,7 @@ let loadModule(
 // What the piece `source` uses by URL and has not been fetched, as
 // `remote.missing` has it, but for the modules in `has`; or why that
 // cannot be said, of a piece or a module that is not even tokens.
-let lacks(source:Bytes, has:[Bytes]):Result<[(Bytes, Bytes)], String> {
+let lacks(source:Bytes, has:[Bytes]):Result<[(Bytes, Bytes)], Text> {
   var found:[[(Bytes, Bytes)]] = []
   let outer = ast.failHook
   let file = ast.mainFile
@@ -17666,13 +17667,13 @@ let lacks(source:Bytes, has:[Bytes]):Result<[(Bytes, Bytes)], String> {
   }
   ast.failHook = outer
   ast.mainFile = file
-  if why == \'\' { .ok(found[0]) } else { .err(String { _bytes: why }) }
+  if why == \'\' { .ok(found[0]) } else { .err(Text { _bytes: why }) }
 }
 
 // Fetches what `source` lacks, and then what that lacks, until nothing
 // is missing: the URLs fetched, in order.
-async let fetchLacking(source:Bytes, has:[Bytes]):Result<[String], String> {
-  var got:[String] = []
+async let fetchLacking(source:Bytes, has:[Bytes]):Result<[Text], Text> {
+  var got:[Text] = []
   var urls:[Bytes] = []
   while true {
     let missing = match lacks(source, has) {
@@ -17699,9 +17700,9 @@ async let fetchLacking(source:Bytes, has:[Bytes]):Result<[String], String> {
       }
       if failed != \'\' {
         let why = \'cannot fetch `\' ++ url ++ \'`: \' ++ failed
-        return .err(String { _bytes: why })
+        return .err(Text { _bytes: why })
       }
-      got.push(String { _bytes: url })
+      got.push(Text { _bytes: url })
     }
   }
   .ok(got)
@@ -17801,7 +17802,7 @@ let forget<V>(var m:[Bytes:V], mark:I64) {
   }
 }
 
-// A value as a program that evaluates it sees it, of type `t`: a `String`,
+// A value as a program that evaluates it sees it, of type `t`: a `Text`,
 // a map and a set are their own variants rather than the structs they are
 // made of, and a reference what it refers to. It is worked out without
 // recursion, as deep as the interpreter can make a value: what is inside a
@@ -17872,7 +17873,7 @@ let exporting(m:interp.Machine, v:Value, t:ast.Type):Export {
           }
           _ => {}
         }
-      } else if name != \'core.String\' {
+      } else if name != \'core.Text\' {
         match v {
           .record(_, fields) => {
             let types = m.fieldTypes(t)
@@ -17923,8 +17924,8 @@ let exportOne(v:Value, t:ast.Type, inside:[Value]):Value {
       if name == \'core.Value\' { return decoded(v, inside) }
       match v {
         .record(of, fields) => {
-          if name == \'core.String\' {
-            return .string(String { _bytes: interp.bytesOf(fields[0]) })
+          if name == \'core.Text\' {
+            return .string(Text { _bytes: interp.bytesOf(fields[0]) })
           }
           .record(of, inside)
         }
@@ -17946,7 +17947,7 @@ let decoded(v:Value, inside:[Value]):Value {
   }
   if name == \'string\' {
     let text = interp.bytesOf(interp.fieldsOf(fields[0])[0])
-    return .string(String { _bytes: text })
+    return .string(Text { _bytes: text })
   }
   if name == \'unit\' { return .unit }
   if name == \'array\' { return .array(inside) }
@@ -17968,7 +17969,7 @@ let decoded(v:Value, inside:[Value]):Value {
 var global = World()
 
 // `global.eval(source)`.
-let eval(source:String):Result<Value, String> { global.eval(source) }
+let eval(source:Text):Result<Value, Text> { global.eval(source) }
 '''
 
 let valueSource = '''\
@@ -17979,7 +17980,7 @@ let valueSource = '''\
 
 // A value of the program a World runs, of whatever type: every integer
 // type is an `.int`, a struct or a tuple a `.record`, a choice of a union a
-// `.choice`. A `String`, a map and a set are what they are made of while
+// `.choice`. A `Text`, a map and a set are what they are made of while
 // the program runs, and their own variants when it hands them out. A
 // record or a choice is of a type, `of`, and a choice has a `name`; both
 // are full names: `Point`, `core.Option`, `core.Option.some`.
@@ -17989,7 +17990,7 @@ recursive union Value {
   .float32(F32),
   .bool(Bool),
   .bytes(Bytes),
-  .string(String),
+  .string(Text),
   .unit,
   .array([Value]),
   .map(keys:[Value], values:[Value]),
@@ -18017,7 +18018,7 @@ let valueTexts(xs:[Value]):Bytes {
 // struct as its name with its fields, `Point(1, 2)`; a BigInt, which is
 // one, as its number.
 extend Value:Printable {
-  let .text():String { String { _bytes: valueText(self) } }
+  let .text():Text { Text { _bytes: valueText(self) } }
 }
 
 // The UTF-8 of `v.text()`: Bytes past ASCII trap, as they do in `say`.
@@ -18126,8 +18127,8 @@ struct World { ._handle:I64^ = (-1)^ }
 extend World {
   // The value of `source`, as `World.eval` gives it where this program is
   // evaluated. The interpreter does that in place of this body.
-  let .eval(source:String):Result<Value, String> {
-    .err(String { _bytes: \'only the interpreter evaluates\' })
+  let .eval(source:Text):Result<Value, Text> {
+    .err(Text { _bytes: \'only the interpreter evaluates\' })
   }
 }
 
@@ -18135,7 +18136,7 @@ extend World {
 var global = World { _handle: 0^ }
 
 // `global.eval(source)`.
-let eval(source:String):Result<Value, String> { global.eval(source) }
+let eval(source:Text):Result<Value, Text> { global.eval(source) }
 '''
 
 let remoteSource = '''\

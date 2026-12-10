@@ -1,8 +1,8 @@
 # RegExp
 
 A `RegExp` is a regular expression, in the syntax of PCRE (Perl's), with
-its own engine. It matches a `String` or `Bytes`, and in its default
-mode it reads text as characters, as `String` does: `.` is a whole
+its own engine. It matches a `Text` or `Bytes`, and in its default
+mode it reads text as characters, as `Text` does: `.` is a whole
 character, however many code points make it.
 
 ```tsugi
@@ -58,7 +58,7 @@ stage0 reads only ASCII in a literal; write `\x{e9}` for `é` there.
 ## Making one at run time
 
 `RegExp(source)` and `RegExp(source, switches)` compile a pattern while the
-program runs. Each may be a `String` or `Bytes`, and the result is a
+program runs. Each may be a `Text` or `Bytes`, and the result is a
 `Result<RegExp, Bytes>`, the error saying what is wrong:
 
 ```tsugi
@@ -109,7 +109,7 @@ see [Settings](#settings).
 ## Characters and bytes
 
 In Unicode mode, the default, the unit of matching is a character: a
-grapheme cluster, as `String` counts them. `.` is one character (other
+grapheme cluster, as `Text` counts them. `.` is one character (other
 than a line end, unless `s` is on), and so is `\X`, which is there for
 the patterns of other languages and matches a line end too. A literal
 character matches only a whole character, so `/e/` does not match the
@@ -120,10 +120,10 @@ A class (`[a-z]`, `\w`, `[[:alpha:]]`) looks at the first code point of a
 character.
 
 A `Bytes` matched in Unicode mode is read as UTF-8, a byte that is not
-part of a character standing for itself, as `String(bs)` reads it.
+part of a character standing for itself, as `Text(bs)` reads it.
 
 In bytes mode, `/.../b`, the unit is a byte: `.` is one byte, `\xff` is the
-byte 255, and a `String` is matched as its UTF-8.
+byte 255, and a `Text` is matched as its UTF-8.
 
 ```tsugi
 let main() {
@@ -607,8 +607,8 @@ and so on. Inside the pattern, `(?aD)` makes `\d` of ASCII again,
 nothing.
 
 ```tsugi
-let words(re:RegExp, s:String):[String] {
-  var out:[String] = []
+let words(re:RegExp, s:Text):[Text] {
+  var out:[Text] = []
   for m in re.matchAll(s) { out.push(m.text) }
   out
 }
@@ -729,7 +729,7 @@ Tsugi
 | `re.source`              | `Bytes`        | the pattern                                            |
 | `re.switches`            | `Bytes`        | the switches                                           |
 
-`T` is the type of `s`, `String` or `Bytes`, and what comes back is of the
+`T` is the type of `s`, `Text` or `Bytes`, and what comes back is of the
 same type. A `RegExp` prints as `/source/switches`, and two are `==` when
 their sources and switches are.
 
@@ -768,7 +768,7 @@ let main() {
 | `.input`    | `T`            | the text that was searched                                 |
 
 Places count units: characters in Unicode mode, so that `s[m.range]` of a
-`String` is the match, and bytes in bytes mode.
+`Text` is the match, and bytes in bytes mode.
 
 ```tsugi
 let main() {

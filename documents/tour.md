@@ -1025,7 +1025,7 @@ in terms of them:
 | ------------ | --------------------------------- | ----------------------- |
 | `Equatable`  | `let .equals(b:Self):Bool`      | `==` and `!=`           |
 | `Comparable` | `let .less(b:Self):Bool`        | `<`, `>`, `<=` and `>=` |
-| `Printable`  | `let .text():String`            | `say`, `print`          |
+| `Printable`  | `let .text():Text`                | `say`, `print`          |
 
 Numbers, `Bool`, `Bytes` and arrays of them already implement all three.
 Implement them for a type of your own and the operators and `say` work on
@@ -1047,7 +1047,7 @@ extend Version:Comparable {
 }
 
 extend Version:Printable {
-  let .text():String { `${.major}.${.minor}` }
+  let .text():Text { `${.major}.${.minor}` }
 }
 
 let largest<T:Comparable>(xs:[T]):T {
@@ -1082,7 +1082,7 @@ v1.10
 ```
 
 `text` is also how a number becomes text: `(42).text()` is `"42"`, a
-[String](String.md), and `(42).text(radix: 16)` is `"2a"`. A type
+[Text](Text.md), and `(42).text(radix: 16)` is `"2a"`. A type
 can have only one function of a given name, so a trait of your own cannot
 ask `Int64` for another `text`.
 
@@ -1228,7 +1228,8 @@ x
 
 Text is `Bytes`: a sequence of bytes, not of characters, written in single
 quotes with anything that is not printable ASCII as an escape. Text as
-characters is a [`String`](String.md), in double quotes. `[T]` holds any
+characters is a [`Text`](Text.md), in double quotes, which `String`
+is another name of. `[T]` holds any
 number of values of one type. Both share the same handful of operations.
 
 ```tsugi
@@ -1725,7 +1726,7 @@ be JavaScript. It has no types, so the file says what type each function
 it uses has, and [JavaScript.md](JavaScript.md) has the rest:
 
 ```
-use { now():Float64, label(seconds:Float64):String } from './clock.js'
+use { now():Float64, label(seconds:Float64):Text } from './clock.js'
 ```
 
 `export` is the one access control. `geometry.width(a, b)` in `main.tsugi`

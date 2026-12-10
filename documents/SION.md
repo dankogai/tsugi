@@ -40,7 +40,7 @@ It is part of the [standard library](Toplevel.md), and works as
 | `.int(I64)`           | an integer                      | `42`                 |
 | `.float(F64)`         | a float                         | `0x1.8p+1`           |
 | `.date(Date)`         | a [`Date`](Date.md), written as its seconds | `.Date(0x1p+30)` |
-| `.string(String)`     | text                            | `"text"`             |
+| `.string(Text)`       | text                            | `"text"`             |
 | `.data(Bytes)`        | bytes                           | `.Data("aGk=")`      |
 | `.ext(Bytes)`         | an item of MessagePack's or CBOR's, as it was | `.Ext("1AEC")` |
 | `.array([SION])`      | values in a row                 | `[1, 2]`             |
@@ -84,7 +84,7 @@ let main() {
 | `SION(string: text)`     | the same                           |
 | `SION::fromString(text)` | the same                           |
 
-- The text is a `String` or [`Bytes`](Bytes.md).
+- The text is a `Text` or [`Bytes`](Bytes.md).
 - An integer is written in decimal, or after `0x`, `0o` or `0b`. A
   number with a point, an exponent, or `p` and a power of two is a
   float; so is an integer too large for an `Int64`.
@@ -114,7 +114,7 @@ some(syntax(8: expected `:` after a key))
 ## Reaching in
 
 `sion[key]` is the value of a key in a dictionary, where the key is a
-`String` or any `SION`; `sion[i]`, with an integer, is the value at `i`
+`Text` or any `SION`; `sion[i]`, with an integer, is the value at `i`
 of an array, or of the key `i` in a dictionary. Where there is no such
 value the result is an `.error`, and a subscript of an `.error` is that
 same `.error`.
@@ -151,14 +151,14 @@ of another kind:
 | `sion.float`      | `Float64?`      | the float                             |
 | `sion.number`     | `Float64?`      | the integer or the float, as a float  |
 | `sion.date`       | `Date?`         | the [`Date`](Date.md)                 |
-| `sion.string`     | `String?`       | the text                              |
+| `sion.string`     | `Text?`         | the text                              |
 | `sion.data`       | `Bytes?`        | the bytes of a `.data`                |
 | `sion.ext`        | `Bytes?`        | the bytes of an `.ext`                |
 | `sion.array`      | `[SION]?`       | the values of an array                |
 | `sion.dictionary` | `[SION:SION]?`  | the keys and values of a dictionary   |
 | `sion.error`      | `SIONError?`    | what went wrong                       |
 | `sion.isNil`      | `Bool`          | whether it is `nil`                   |
-| `sion.kind`       | `String`        | the name of its kind, `Int` or `Dictionary` |
+| `sion.kind`       | `Text`          | the name of its kind, `Int` or `Dictionary` |
 | `sion.count`      | `Int64`         | how many values an array or a dictionary holds |
 
 A `SIONError` is one of four, as a [`JSONError`](JSON.md#reaching-in)
@@ -201,7 +201,7 @@ let main() {
 
 | Written                           | Is                                    |
 | --------------------------------- | ------------------------------------- |
-| `SION::stringify(sion)`           | its text on one line, as a `String`   |
+| `SION::stringify(sion)`           | its text on one line, as a `Text`     |
 | `SION::stringify(sion, space: 2)` | spread out, two spaces a level        |
 | `sion.text()`                     | `SION::stringify(sion)`               |
 
@@ -248,6 +248,58 @@ let main() {
 true
 false
 some(a pair)
+```
+
+## Keys in order
+
+A dictionary keeps its keys in the order they were set, and that is the
+order they are written in. `sion.sorted()` is the value with the keys of
+every dictionary in it in order, however deep, so whatever writes it
+then, `text()`, `toYAML()` or `toCBOR()`, writes them so.
+`sorted(by:)` takes the order from a function of two keys, which says
+whether the first is before the second.
+
+```tsugi
+let main() {
+  let sion = SION::parse("[\"b\": 1, 2.5: 4, \"a\": [\"z\": nil, 9: 3, 10: 2]]")
+  say(sion.sorted())
+  say(sion.sorted(by: { k0, k1 in k0 > k1 }))
+  print(sion.sorted().toYAML())
+  say(sion)
+}
+```
+
+```text
+[0x1.4p+1:4,"a":[9:3,10:2,"z":nil],"b":1]
+["b":1,"a":["z":nil,10:2,9:3],0x1.4p+1:4]
+2.5: 4
+a:
+  9: 3
+  10: 2
+  z: ~
+b: 1
+["b":1,0x1.4p+1:4,"a":["z":nil,9:3,10:2]]
+```
+
+The order with no function given is that of `<`, which a `SION` has
+with any other: it is [`Comparable`](trait.md). Values are in order by
+kind first, `nil`, then `false` and `true`, numbers, dates, strings,
+data, exts, arrays and dictionaries, and by value within a kind. An
+integer and a float are numbers both, in the order of what they count;
+strings are in the order of their UTF-8, which is that of their code
+points; arrays by the first item that differs.
+
+```tsugi
+let main() {
+  let mixed = SION::parse("[\"b\", 2, [1], nil, 1.5, \"B\", true, [:], -1]")
+  say((mixed.array ?? []).sorted(by: { $0 < $1 }))
+  say(SION.int(2) < SION.float(2.5))
+}
+```
+
+```text
+[nil, true, -1, 0x1.8p0, 2, "B", "b", [1], [:]]
+true
 ```
 
 ## To JSON and back
@@ -384,7 +436,7 @@ A SION is written as text in three more formats, and read back:
 
 | Written                | Is                                            |
 | ---------------------- | --------------------------------------------- |
-| `sion.toYAML()`        | the value in [YAML](https://yaml.org/), as a `String` |
+| `sion.toYAML()`        | the value in [YAML](https://yaml.org/), as a `Text` |
 | `SION(yaml: text)`     | the value that the text is, or an `.error`    |
 | `sion.toXML()`         | the value as a property list in XML           |
 | `SION(xml: text)`      | the value that the text is, or an `.error`    |
@@ -566,5 +618,6 @@ a SION, and is kept as a `.string`. A key given twice is an `.error`.
   `.int(1)` and `.string("x")` are written out.
 - No property list in its binary form, and of YAML one document to a
   text.
-- No sorting of keys: they are written in the order they were set, in
-  text and in bytes.
+- No sorting of keys by itself: they are written in the order they were
+  set, in text and in bytes, unless the value is
+  [`sorted()`](#keys-in-order) first.

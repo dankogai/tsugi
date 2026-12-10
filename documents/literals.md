@@ -10,7 +10,7 @@ page for each type says what can be done with the value.
 | Bool     | `true` `false`                 | [`Bool`](Bool.md)                           |
 | nil      | `nil`                          | [`T?`, or `Nil`](Optional.md#nil)           |
 | text     | `'text'`                       | [`Bytes`](Bytes.md)                         |
-| String   | `"text"` `"""text"""` `` `n is ${n}` `` | [`String`](String.md)          |
+| Text     | `"text"` `"""text"""` `` `n is ${n}` `` | [`Text`](Text.md)                           |
 | array    | `[1, 2, 3]` `[]`               | [`[T]`](Array.md)                           |
 | map      | `['a': 1, 'b': 2]` `[:]`       | [`[K:V]`](Map.md)                          |
 | tuple    | `(1, 'one')` `(x: 1, y: 2)`    | [`(A, B)`](Tuple.md)                        |
@@ -98,8 +98,8 @@ bytes: AB
 
 Text in single quotes is a `Bytes`: only printable ASCII stands for
 itself, and anything else is an escape. `'''` begins one of several
-lines. Double quotes are a [`String`](String.md#literals), and backticks
-a String with values in it, `` `n is ${n}` ``.
+lines. Double quotes are a [`Text`](Text.md#literals), and backticks
+a Text with values in it, `` `n is ${n}` ``.
 There is nothing written inside a literal that is worked out: join pieces
 with `++`. [Bytes.md](Bytes.md#escapes) has the rules.
 
@@ -114,7 +114,7 @@ with `++`. [Bytes.md](Bytes.md#escapes) has the rules.
 | `\"`   | a double quote      |
 | `\xNN` | the byte `NN`, hex  |
 
-## Strings and Unicode
+## Texts and Unicode
 
 ```tsugi
 let main() {
@@ -135,11 +135,11 @@ n is 3, `quoted`, $5
 tab\t\u{6b21}\n
 ```
 
-Text in double quotes is a [`String`](String.md): Unicode text, held as
+Text in double quotes is a [`Text`](Text.md): Unicode text, held as
 its UTF-8. Anything that is UTF-8 stands for itself between the quotes,
 `"é"`, `"次"` and `"😀"` among them; a control character, `\` and the
 quote that would end the literal are written as escapes. `"""` begins
-one of several lines, and backticks a template, a String with the text of
+one of several lines, and backticks a template, a Text with the text of
 values in it, `` `n is ${n}` ``.
 
 | Escape          | Code point                                      |
@@ -157,19 +157,19 @@ values in it, `` `n is ${n}` ``.
 
 - `\u{...}` takes one to six hex digits, in either case: `\u{e9}`,
   `\u{00E9}` and `\u{0000e9}` are all `é`. A surrogate, `\u{D800}` to
-  `\u{DFFF}`, and anything past `\u{10FFFF}` are errors: a String holds
+  `\u{DFFF}`, and anything past `\u{10FFFF}` are errors: a Text holds
   only code points that UTF-8 can.
-- There is no `\x` in a String: a byte alone is not text. `"\xe9"` is an
+- There is no `\x` in a Text: a byte alone is not text. `"\xe9"` is an
   error that points to `"\u{e9}"`.
 - A control character is always an escape, but a line end in `"""` and
   in a template.
 - `` \` `` and `\$` are needed only in a template, and mean the same
   everywhere.
-- `s.escape()` writes a String the way a literal does, with `\u{...}` for
+- `s.escape()` writes a Text the way a literal does, with `\u{...}` for
   each code point past U+007E, and `s.unescape()` reads it back: see
-  [String.md](String.md#escaping-and-uris).
-- stage0 has no String literals: they are read by the compiler written in
-  tsugi alone. See [String.md](String.md#stage0).
+  [Text.md](Text.md#escaping-and-uris).
+- stage0 has no Text literals: they are read by the compiler written in
+  tsugi alone. See [Text.md](Text.md#stage0).
 
 ## Regular expressions
 

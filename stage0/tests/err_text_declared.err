@@ -1,0 +1,1 @@
+err_text_declared.tsugi:1:16: error: `s` is declared Text but initialized with Int64

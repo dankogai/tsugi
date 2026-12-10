@@ -1336,8 +1336,9 @@ no zoe
 0
 ```
 
-`if let` takes any pattern, `if let Rect(w, h) = shape { ... }`; a bare name
-is short for `.some(name)`.
+`if let` takes any pattern, `if let .rect(w, h) = shape { ... }`; a bare
+name is short for `.some(name)`, and a bare `_` for `.some(_)`, which asks
+only whether a value is there.
 
 A map
 remembers the order in which its keys were first set. Keys can be integers,

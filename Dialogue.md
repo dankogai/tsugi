@@ -438,3 +438,11 @@ what was put off to the source: every `eval` runs it before returning, so
 is left to run is an `.err`. Porting the gathering to tsugi turned up one
 thing by the way: `if let _ = x` takes its branch for a `nil` too, in both
 compilers, and the port had leaned on it the other way.
+
+"Now let's fix `if let _ = x`" came next. In `if let name = x` a bare name
+stands for `.some(name)`, but `_` was read as the pattern that fits
+anything, so the rule passed it by and the branch was taken whatever `x`
+held. A bare `_` there now stands for `.some(_)`, as in Swift: it asks
+whether a value is there and names nothing. One function of the standard
+library had been written as if it already did, `shift` of a lazy sequence,
+which gave the right answer all the same but never stopped early.

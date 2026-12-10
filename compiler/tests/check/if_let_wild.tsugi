@@ -1,0 +1,22 @@
+// `if let _ = e` asks whether `e` holds a value, and binds nothing.
+let half(n:I64):I64? { if n % 2 == 0 { .some(n / 2) } else { nil } }
+
+let main() {
+  let none:I64? = nil
+  let one:I64? = .some(1)
+  if let _ = none { say('none holds') } else { say('none is nil') }
+  if let _ = one { say('one holds') } else { say('one is nil') }
+  if let _ = half(7) { say('7 halves') }
+  if let _ = half(8) { say('8 halves') }
+  if var _ = none { say('var none holds') } else { say('var none is nil') }
+  say(if let _ = one { 1 } else { 0 })
+  // In a pattern of its own, `_` still fits anything.
+  if let (_, b) = (none, 2) { say(b) }
+  if let .some(_) = one { say('some') }
+  match none {
+    _ => say('anything'),
+  }
+  // What `shift` of a lazy sequence stops at.
+  say([1, 2, 3].lazy.shift(2).array())
+  say([1, 2, 3].lazy.shift(5).array())
+}

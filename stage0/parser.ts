@@ -2607,14 +2607,15 @@ export function parse(
     if (at("kw", "if")) {
       i++;
       // `if let pattern = value { } else { }` is a `match` with two arms.
-      // A bare name stands for `Some(name)`, as in Swift. With `var` for
-      // `let`, each name the pattern binds is a `var`.
+      // A bare name stands for `.some(name)`, as in Swift, and so does a
+      // bare `_`, which asks only whether a value is there. With `var`
+      // for `let`, each name the pattern binds is a `var`.
       let pat: Pattern | undefined = undefined;
       if (at("kw", "let") || at("kw", "var")) {
         const mut = toks[i++].text === "var";
         pat = pattern();
         if (mut) varPattern(pat);
-        if (pat.k === "bind") pat = some(pat);
+        if (pat.k === "bind" || pat.k === "wild") pat = some(pat);
         op("=");
       }
       const cond = plain();

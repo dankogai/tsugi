@@ -1214,6 +1214,7 @@ however they are written.
 | `if c { a }`                           | no value; `a` must produce none                              |
 | `if let p = e { a } else { b }`        | `a` if `e` fits the pattern `p`, whose names `a` can use     |
 | `if let name = e { a }`                | the same with `.some(name)` for `p`: `e` is a `T?`            |
+| `if let _ = e { a }`                   | the same with `.some(_)` for `p`: `a` if `e` is not `nil`     |
 | `if var p = e { a }`                   | the same, with each name `p` binds a `var`                   |
 | `match e { pattern => expr, ... }`     | the first arm whose pattern fits                             |
 | `while c { body }`                     | no value; repeats while `c` holds                            |

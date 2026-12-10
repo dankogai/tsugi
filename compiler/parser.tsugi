@@ -3088,7 +3088,8 @@ extend Parser {
 
   // `if cond { } else { }`, and `if let pattern = value { } else { }`,
   // which is a `match` with two arms. A bare name there stands for
-  // `.some(name)`, as in Swift. With `var` for `let`, each name the pattern
+  // `.some(name)`, as in Swift, and so does a bare `_`, which asks only
+  // whether a value is there. With `var` for `let`, each name the pattern
   // binds is a `var`.
   var .conditional(pos:ast.Pos):ast.Expr {
     .i += 1
@@ -3099,6 +3100,7 @@ extend Parser {
       if mut { varPattern(var p) }
       pat = .some(match p.node {
         .bindPat => some(p),
+        .wildPat => some(p),
         _ => p,
       })
       .op('=')

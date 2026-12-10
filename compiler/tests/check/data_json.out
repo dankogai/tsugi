@@ -1,0 +1,80 @@
+{"name":"tsugi","tags":["wasm","wasi"],"stars":42,"ratio":0.5,"ok":true,"none":null}
+(Object, 6, Array, 2)
+("tsugi", some(tsugi), nil, 0)
+(some(42), some(42), nil)
+(some(true), true, false)
+"wasi"
+some(["wasm", "wasi"])
+[name, tags, stars, ratio, ok, none]
+some(indexOutOfRange(2))
+some(keyNonexistent("nope"))
+some(notSubscriptable(String))
+some(notSubscriptable(Object))
+some(notSubscriptable(Array))
+(null, Error, false)
+{"name":"tsugi","tags":["wasm","wasi",null,"gc"],"stars":44,"ratio":0.5,"ok":true,"none":null,"new":{"deep":[null,false]}}
+{"name":"tsugi","stars":44,"ratio":0.5,"ok":true,"none":null}
+("tsugi", 44)
+[null,1]
+{"a":[{"b":[null,true]}]}
+{
+  "name": "tsugi",
+  "tags": [
+    "wasm",
+    "wasi",
+    null,
+    "gc"
+  ],
+  "stars": 44,
+  "ratio": 0.5,
+  "ok": true,
+  "none": null
+}
+[]
+[
+ {},
+ [
+  null
+ ]
+]
+true
+true
+([1,2.5,-300], [1,2.5,-300])
+[0,-0,1,1000,0.01,123456789012,1e+21,0.10000000000000001]
+[9007199254740992,null,null]
+null
+(some(1000), nil, nil)
+"a\"b\\c/d\b\f\n\r\tAé"
+5
+"q\"b\\\n\t\u0001 "
+"spaces"
+{"b":3,"a":2}
+{}
+{"":{"":[]}}
+true
+false
+true
+true
+some(syntax(0: the text ends where a value is due))
+some(syntax(5: expected `,` or `]`))
+some(syntax(3: expected `,` or `]`))
+some(syntax(5: expected `:` after a key))
+some(syntax(1: expected a key in quotes))
+some(syntax(8: expected a key in quotes))
+some(syntax(3: expected a value))
+some(syntax(0: expected a value))
+some(syntax(1: more text after the value))
+some(syntax(2: expected a digit after `.`))
+some(syntax(2: expected a digit in the exponent))
+some(syntax(1: expected a digit))
+some(syntax(0: expected a value))
+some(syntax(0: expected a value))
+some(syntax(4: a string without its closing quote))
+some(syntax(1: an escape that is none))
+some(syntax(3: expected four hexadecimal digits))
+some(syntax(0: expected a value))
+some(syntax(4: more text after the value))
+some(syntax(0: expected a value))
+some(syntax(2: a control character in a string))
+some(syntax(5: more text after the value))
+some(syntax(513: arrays more than 512 deep))

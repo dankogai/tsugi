@@ -19122,3 +19122,1362 @@ extend RegExp:Equatable {
     .source == b.source && .switches == b.switches
   }
 }
+
+// ---- JSON and SION ----
+//
+// Two types for data that comes as text. A JSON is what JSON has: null,
+// true and false, numbers, strings, arrays and objects. A SION has more:
+// integers apart from floats, dates, bytes, and anything as a key.
+//
+// Neither fails. Text that could not be read is a value, `.error`, and so
+// is what a subscript did not find, which a further subscript hands on:
+// `json['a'][0]['b']` is the value or the first thing that went wrong.
+
+// What reads the text of either: where it is in the bytes, how deep in
+// arrays, and what went wrong, if anything has.
+struct DataReader {
+  .s:Bytes,
+  .i:I64 = 0,
+  .depth:I64 = 0,
+  .why:Bytes = '',
+  // A SION has `//` comments, and more escapes in a string.
+  .sion:Bool = false,
+}
+
+// As deep as arrays and objects may be, one in another.
+let dataDepth = 512
+
+// `text` at the end of `out`.
+let dataPush(var out:[Byte], text:Bytes) {
+  for k in 0 ..< text.count { out.push(text[k]) }
+}
+
+// A new line and what it begins with, where the text is spread out.
+let dataBreak(var out:[Byte], space:I64, level:I64) {
+  if space <= 0 { return }
+  out.push(Byte(10))
+  var n = space * level
+  while n > 0 {
+    out.push(Byte(32))
+    n -= 1
+  }
+}
+
+// `s` in quotes, as both write a string.
+let dataQuote(var out:[Byte], s:Bytes) {
+  let digits = '0123456789abcdef'
+  out.push(Byte(34))
+  for k in 0 ..< s.count {
+    let c = I64(s[k])
+    if c == 34 || c == 92 {
+      out.push(Byte(92))
+      out.push(Byte(c))
+    } else if c >= 32 {
+      out.push(Byte(c))
+    } else {
+      out.push(Byte(92))
+      if c == 8 {
+        out.push(Byte(98))
+      } else if c == 9 {
+        out.push(Byte(116))
+      } else if c == 10 {
+        out.push(Byte(110))
+      } else if c == 12 {
+        out.push(Byte(102))
+      } else if c == 13 {
+        out.push(Byte(114))
+      } else {
+        out.push(Byte(117))
+        out.push(Byte(48))
+        out.push(Byte(48))
+        out.push(digits[c >> 4])
+        out.push(digits[c & 15])
+      }
+    }
+  }
+  out.push(Byte(34))
+}
+
+// Whether `c` may be part of a number or a word of a SION.
+let dataWord(c:I64):Bool {
+  isDigit(c) || (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || c == 43 ||
+    c == 45 || c == 46
+}
+
+// The integer that all of `word` is, as a SION writes one: in decimal, or
+// after `0x`, `0o` or `0b`.
+let dataInt(word:Bytes):I64? {
+  var i = 0
+  var negative = false
+  if word.count > 0 && (I64(word[0]) == 45 || I64(word[0]) == 43) {
+    negative = I64(word[0]) == 45
+    i = 1
+  }
+  var base = 10
+  if i + 1 < word.count && I64(word[i]) == 48 {
+    let p = I64(word[i + 1])
+    if p == 120 {
+      base = 16
+    } else if p == 111 {
+      base = 8
+    } else if p == 98 {
+      base = 2
+    }
+    if base != 10 { i += 2 }
+  }
+  if i >= word.count { return nil }
+  // Counted downwards, as the least integer has no positive.
+  let least = -9223372036854775807 - 1
+  var n = 0
+  while i < word.count {
+    let d = hexValue(I64(word[i]))
+    if d < 0 || d >= base { return nil }
+    if n < (least + d) / base { return nil }
+    n = n * base - d
+    i += 1
+  }
+  if negative { return .some(n) }
+  if n == least { return nil }
+  .some(-n)
+}
+
+// Whether all of `word` is a float as a SION writes one: in decimal, in
+// hexadecimal with `p` before the power of two, or `nan` or `inf`.
+let dataFloat(word:Bytes):Bool {
+  let n = word.count
+  var i = 0
+  if i < n && (I64(word[i]) == 45 || I64(word[i]) == 43) { i += 1 }
+  let rest = word.slice(i, n)
+  if rest == 'nan' || rest == 'inf' { return true }
+  var hex = false
+  if i + 1 < n && I64(word[i]) == 48 && I64(word[i + 1]) == 120 {
+    hex = true
+    i += 2
+  }
+  var digits = 0
+  var point = false
+  while i < n {
+    let c = I64(word[i])
+    if c == 46 && !point {
+      point = true
+    } else if if hex { hexValue(c) >= 0 } else { isDigit(c) } {
+      digits += 1
+    } else {
+      break
+    }
+    i += 1
+  }
+  if digits == 0 { return false }
+  if i == n { return true }
+  if lower(I64(word[i])) != if hex { 112 } else { 101 } { return false }
+  i += 1
+  if i < n && (I64(word[i]) == 45 || I64(word[i]) == 43) { i += 1 }
+  if i == n { return false }
+  while i < n {
+    if !isDigit(I64(word[i])) { return false }
+    i += 1
+  }
+  true
+}
+
+extend DataReader {
+  var .fail(why:Bytes) {
+    if .why.count == 0 { .why = .i.text()._bytes ++ ': ' ++ why }
+  }
+
+  let .failed:Bool { .why.count > 0 }
+
+  // The byte that is next, or -1 at the end.
+  let .peek:I64 { if .i < .s.count { I64(.s[.i]) } else { -1 } }
+
+  // Past spaces, and the comments of a SION.
+  var .skip() {
+    while .i < .s.count {
+      let c = I64(.s[.i])
+      if c == 32 || c == 9 || c == 10 || c == 13 {
+        .i += 1
+      } else if .sion && c == 47 && .i + 1 < .s.count &&
+        I64(.s[.i + 1]) == 47 {
+        while .i < .s.count && I64(.s[.i]) != 10 { .i += 1 }
+      } else {
+        break
+      }
+    }
+  }
+
+  // Whether `word` is next; it is passed if so.
+  var .takes(word:Bytes):Bool {
+    if .i + word.count > .s.count { return false }
+    for k in 0 ..< word.count {
+      if .s[.i + k] != word[k] { return false }
+    }
+    .i += word.count
+    true
+  }
+
+  // One level deeper, if there may be one more.
+  var .deeper():Bool {
+    .depth += 1
+    if .depth > dataDepth {
+      .fail('arrays more than ' ++ dataDepth.text()._bytes ++ ' deep')
+      return false
+    }
+    true
+  }
+
+  // How many digits are next; they are passed.
+  var .digits():I64 {
+    var n = 0
+    while isDigit(.peek) {
+      .i += 1
+      n += 1
+    }
+    n
+  }
+
+  // Four hexadecimal digits, or -1.
+  var .hex4():I64 {
+    if .i + 4 > .s.count { return -1 }
+    var n = 0
+    for k in 0 ..< 4 {
+      let d = hexValue(I64(.s[.i + k]))
+      if d < 0 { return -1 }
+      n = n * 16 + d
+    }
+    .i += 4
+    n
+  }
+
+  // The code point of an escape, after its `u`: four digits, two such
+  // for one code point beyond U+FFFF, or in a SION any number in braces.
+  var .escaped():I64 {
+    if .sion && .peek == 123 {
+      .i += 1
+      var n = 0
+      var count = 0
+      while .peek != 125 {
+        let d = hexValue(.peek)
+        if d < 0 || count == 8 {
+          .fail('expected hexadecimal digits and `}`')
+          return 0
+        }
+        n = n * 16 + d
+        count += 1
+        .i += 1
+      }
+      .i += 1
+      if count == 0 {
+        .fail('expected hexadecimal digits in `{}`')
+        return 0
+      }
+      if n > 0x10ffff || (n >= 0xd800 && n < 0xe000) { return 0xfffd }
+      return n
+    }
+    let high = .hex4()
+    if high < 0 {
+      .fail('expected four hexadecimal digits')
+      return 0
+    }
+    if high >= 0xd800 && high < 0xdc00 {
+      if .i + 6 <= .s.count && I64(.s[.i]) == 92 && I64(.s[.i + 1]) == 117 {
+        let back = .i
+        .i += 2
+        let low = .hex4()
+        if low >= 0xdc00 && low < 0xe000 {
+          return 0x10000 + ((high - 0xd800) << 10) + (low - 0xdc00)
+        }
+        .i = back
+      }
+      return 0xfffd
+    }
+    if high >= 0xdc00 && high < 0xe000 { return 0xfffd }
+    high
+  }
+
+  // A string in quotes, from its first quote: its UTF-8.
+  var .quoted():Bytes {
+    var out:[Byte] = []
+    .i += 1
+    while true {
+      if .i >= .s.count {
+        .fail('a string without its closing quote')
+        return ''
+      }
+      let c = I64(.s[.i])
+      if c == 34 {
+        .i += 1
+        break
+      }
+      if c < 32 && !.sion {
+        .fail('a control character in a string')
+        return ''
+      }
+      .i += 1
+      if c != 92 {
+        out.push(Byte(c))
+        continue
+      }
+      let e = .peek
+      .i += 1
+      if e == 34 || e == 92 || e == 47 {
+        out.push(Byte(e))
+      } else if e == 98 {
+        out.push(Byte(8))
+      } else if e == 102 {
+        out.push(Byte(12))
+      } else if e == 110 {
+        out.push(Byte(10))
+      } else if e == 114 {
+        out.push(Byte(13))
+      } else if e == 116 {
+        out.push(Byte(9))
+      } else if e == 48 && .sion {
+        out.push(Byte(0))
+      } else if e == 117 {
+        let cp = .escaped()
+        if .failed { return '' }
+        utf8Push(var out, cp)
+      } else {
+        .i -= 2
+        .fail('an escape that is none')
+        return ''
+      }
+    }
+    utf8Repaired(bytes(out))
+  }
+
+  // A number as JSON writes one.
+  var .jsonNumber():F64 {
+    let from = .i
+    if .peek == 45 { .i += 1 }
+    if .peek == 48 {
+      .i += 1
+    } else if .digits() == 0 {
+      .fail('expected a digit')
+      return 0.0
+    }
+    if .peek == 46 {
+      .i += 1
+      if .digits() == 0 {
+        .fail('expected a digit after `.`')
+        return 0.0
+      }
+    }
+    if .peek == 101 || .peek == 69 {
+      .i += 1
+      if .peek == 43 || .peek == 45 { .i += 1 }
+      if .digits() == 0 {
+        .fail('expected a digit in the exponent')
+        return 0.0
+      }
+    }
+    F64(.s.slice(from, .i))
+  }
+
+  var .jsonValue():JSON {
+    .skip()
+    let c = .peek
+    if c == 123 { return .jsonObject() }
+    if c == 91 { return .jsonArray() }
+    if c == 34 { return JSON.string(textOf(.quoted())) }
+    if .takes('true') { return JSON.bool(true) }
+    if .takes('false') { return JSON.bool(false) }
+    if .takes('null') { return nil }
+    if c == 45 || isDigit(c) { return JSON.number(.jsonNumber()) }
+    .fail(if c < 0 { 'the text ends where a value is due' } else {
+      'expected a value'
+    })
+    nil
+  }
+
+  var .jsonArray():JSON {
+    var items:[JSON] = []
+    .i += 1
+    if !.deeper() { return nil }
+    .skip()
+    if .peek == 93 {
+      .i += 1
+    } else {
+      while true {
+        items.push(.jsonValue())
+        if .failed { return nil }
+        .skip()
+        let c = .peek
+        if c != 93 && c != 44 {
+          .fail('expected `,` or `]`')
+          return nil
+        }
+        .i += 1
+        if c == 93 { break }
+      }
+    }
+    .depth -= 1
+    JSON.array(items)
+  }
+
+  var .jsonObject():JSON {
+    var fields:[String:JSON] = [:]
+    .i += 1
+    if !.deeper() { return nil }
+    .skip()
+    if .peek == 125 {
+      .i += 1
+    } else {
+      while true {
+        .skip()
+        if .peek != 34 {
+          .fail('expected a key in quotes')
+          return nil
+        }
+        let key = textOf(.quoted())
+        if .failed { return nil }
+        .skip()
+        if .peek != 58 {
+          .fail('expected `:` after a key')
+          return nil
+        }
+        .i += 1
+        let value = .jsonValue()
+        if .failed { return nil }
+        fields[key] = value
+        .skip()
+        let c = .peek
+        if c != 125 && c != 44 {
+          .fail('expected `,` or `}`')
+          return nil
+        }
+        .i += 1
+        if c == 125 { break }
+      }
+    }
+    .depth -= 1
+    JSON.object(fields)
+  }
+
+  // An integer or a float of a SION: `42`, `0x2a`, `1.5`, `0x1.8p+1`,
+  // `nan`, `inf`.
+  var .sionNumber():SION {
+    let from = .i
+    while dataWord(.peek) { .i += 1 }
+    let word = .s.slice(from, .i)
+    if word.count == 0 {
+      .fail(if .peek < 0 { 'the text ends where a value is due' } else {
+        'expected a value'
+      })
+      return nil
+    }
+    if let n = dataInt(word) { return SION.int(n) }
+    if dataFloat(word) { return SION.float(F64(word)) }
+    .i = from
+    .fail('expected a value')
+    nil
+  }
+
+  // `.Data("...")` and `.Ext("...")`, after the parenthesis: bytes in
+  // Base64.
+  var .sionData(ext:Bool):SION {
+    .skip()
+    if .peek != 34 {
+      .fail('expected Base64 in quotes')
+      return nil
+    }
+    let from = .i
+    let text = .quoted()
+    .skip()
+    if .failed { return nil }
+    if .peek != 41 {
+      .fail('expected `)`')
+      return nil
+    }
+    .i += 1
+    if let data = Bytes::fromBase64(text) {
+      if ext { return SION.ext(data) }
+      return SION.data(data)
+    }
+    .i = from
+    .fail('expected Base64 in quotes')
+    nil
+  }
+
+  var .sionValue():SION {
+    .skip()
+    let c = .peek
+    if c == 91 { return .sionList() }
+    if c == 34 { return SION.string(textOf(.quoted())) }
+    if .takes('true') { return SION.bool(true) }
+    if .takes('false') { return SION.bool(false) }
+    if .takes('nil') { return nil }
+    if .takes('.Data(') { return .sionData(false) }
+    if .takes('.Ext(') { return .sionData(true) }
+    if .takes('.Date(') {
+      .skip()
+      let at = .sionNumber()
+      .skip()
+      if .failed { return nil }
+      if .peek != 41 {
+        .fail('expected `)`')
+        return nil
+      }
+      .i += 1
+      if let n = at.int { return SION.date(F64(n)) }
+      if let x = at.float { return SION.date(x) }
+      return nil
+    }
+    .sionNumber()
+  }
+
+  // An array, `[a, b]`, or a dictionary, `[k: v]`; `[:]` is one with
+  // nothing in it. The commas may be left out.
+  var .sionList():SION {
+    .i += 1
+    if !.deeper() { return nil }
+    .skip()
+    if .peek == 58 {
+      .i += 1
+      .skip()
+      if .peek != 93 {
+        .fail('expected `]` after `[:`')
+        return nil
+      }
+      .i += 1
+      .depth -= 1
+      return SION.dictionary([:])
+    }
+    var items:[SION] = []
+    var fields:[SION:SION] = [:]
+    var keyed = false
+    var first = true
+    while true {
+      .skip()
+      if .peek == 93 {
+        .i += 1
+        break
+      }
+      if .peek == 44 && !first {
+        .i += 1
+        continue
+      }
+      let value = .sionValue()
+      if .failed { return nil }
+      .skip()
+      if first { keyed = .peek == 58 }
+      first = false
+      if keyed {
+        if .peek != 58 {
+          .fail('expected `:` after a key')
+          return nil
+        }
+        .i += 1
+        let held = .sionValue()
+        if .failed { return nil }
+        fields[value] = held
+      } else {
+        items.push(value)
+      }
+    }
+    .depth -= 1
+    if keyed { SION.dictionary(fields) } else { SION.array(items) }
+  }
+}
+
+// ---- JSON ----
+
+// What an `.error` of a JSON says.
+union JSONError {
+  // The text is not JSON: where, in bytes, and why.
+  .syntax(String),
+  // `value[i]` or `value[key]` of a value that has neither: its kind.
+  .notSubscriptable(String),
+  // `array[i]` where the array is not that long.
+  .indexOutOfRange(I64),
+  // `object[key]` where the object has no such key.
+  .keyNonexistent(String),
+}
+
+extend JSONError:Printable {
+  let .text():String {
+    textOf(match self {
+      .syntax(why) => 'syntax(' ++ why._bytes ++ ')',
+      .notSubscriptable(kind) => 'notSubscriptable(' ++ kind._bytes ++ ')',
+      .indexOutOfRange(i) => 'indexOutOfRange(' ++ i.text()._bytes ++ ')',
+      .keyNonexistent(key) => {
+        var quoted:[Byte] = []
+        dataQuote(var quoted, key._bytes)
+        'keyNonexistent(' ++ bytes(quoted) ++ ')'
+      }
+    })
+  }
+}
+
+recursive union JSON {
+  .error(JSONError),
+  // `null`.
+  nil,
+  .bool(Bool),
+  .number(F64),
+  .string(String),
+  .array([JSON]),
+  // The keys stay in the order they were first set.
+  .object([String:JSON]),
+}
+
+// A number as JSON writes one: there is none that is not finite.
+let jsonNumberText(x:F64):Bytes {
+  if x - x != 0.0 { 'null' } else { x.text()._bytes }
+}
+
+extend JSON {
+  // `JSON(string: text)`: the value that the text is, or an `.error` that
+  // says why it is none. The text is a String or Bytes.
+  let ::fromString<S:Matchable>(string:S):JSON {
+    var r = DataReader { s: string._text }
+    let value = r.jsonValue()
+    r.skip()
+    if !r.failed && r.i < r.s.count { r.fail('more text after the value') }
+    if r.failed { return .error(.syntax(textOf(r.why))) }
+    value
+  }
+
+  // As JavaScript has them.
+  let ::parse<S:Matchable>(text:S):JSON { JSON::fromString(text) }
+
+  // The text of `json`: on one line, or with `space` spaces more at each
+  // level. An `.error` is written `null`.
+  let ::stringify(json:JSON, space:I64 = 0):String {
+    var out:[Byte] = []
+    json._write(var out, space, 0)
+    textOf(bytes(out))
+  }
+
+  let ._write(var out:[Byte], space:I64, level:I64) {
+    match self {
+      .error(_) => { dataPush(var out, 'null') }
+      nil => { dataPush(var out, 'null') }
+      .bool(b) => { dataPush(var out, if b { 'true' } else { 'false' }) }
+      .number(x) => { dataPush(var out, jsonNumberText(x)) }
+      .string(s) => { dataQuote(var out, s._bytes) }
+      .array(items) => {
+        out.push(Byte(91))
+        var first = true
+        for item in items {
+          if !first { out.push(Byte(44)) }
+          first = false
+          dataBreak(var out, space, level + 1)
+          item._write(var out, space, level + 1)
+        }
+        if !first { dataBreak(var out, space, level) }
+        out.push(Byte(93))
+      }
+      .object(fields) => {
+        out.push(Byte(123))
+        var first = true
+        for (key, value) in fields {
+          if !first { out.push(Byte(44)) }
+          first = false
+          dataBreak(var out, space, level + 1)
+          dataQuote(var out, key._bytes)
+          out.push(Byte(58))
+          if space > 0 { out.push(Byte(32)) }
+          value._write(var out, space, level + 1)
+        }
+        if !first { dataBreak(var out, space, level) }
+        out.push(Byte(125))
+      }
+    }
+  }
+
+  // What kind of value it is, by name.
+  let .kind:String {
+    textOf(match self {
+      .error(_) => 'Error',
+      nil => 'Null',
+      .bool(_) => 'Bool',
+      .number(_) => 'Number',
+      .string(_) => 'String',
+      .array(_) => 'Array',
+      .object(_) => 'Object',
+    })
+  }
+
+  let .isNil:Bool {
+    match self {
+      nil => true,
+      _ => false,
+    }
+  }
+
+  // What went wrong, if it is an `.error`.
+  let .error:JSONError? {
+    match self {
+      .error(e) => .some(e),
+      _ => nil,
+    }
+  }
+
+  // The value of each kind, if it is of that kind.
+  let .bool:Bool? {
+    match self {
+      .bool(b) => .some(b),
+      _ => nil,
+    }
+  }
+
+  let .number:F64? {
+    match self {
+      .number(x) => .some(x),
+      _ => nil,
+    }
+  }
+
+  // The number as an integer, if it is a whole one that fits.
+  let .int:I64? {
+    match self {
+      .number(x) => {
+        if x.floor() == x && x >= -9223372036854775808.0 &&
+          x < 9223372036854775808.0 {
+          .some(I64(x))
+        } else {
+          nil
+        }
+      }
+      _ => nil,
+    }
+  }
+
+  let .string:String? {
+    match self {
+      .string(s) => .some(s),
+      _ => nil,
+    }
+  }
+
+  let .array:[JSON]? {
+    match self {
+      .array(items) => .some(items),
+      _ => nil,
+    }
+  }
+
+  let .object:[String:JSON]? {
+    match self {
+      .object(fields) => .some(fields),
+      _ => nil,
+    }
+  }
+
+  // How many values an array or an object holds; 0 for any other.
+  let .count:I64 {
+    match self {
+      .array(items) => items.count,
+      .object(fields) => fields.count,
+      _ => 0,
+    }
+  }
+
+  // The object without `key`; any other value as it is.
+  let .removing(key:String):JSON {
+    match self {
+      .object(fields) => {
+        var rest = fields
+        let _ = rest.remove(key)
+        .object(rest)
+      }
+      _ => self,
+    }
+  }
+
+  // `json[i]`: the value at `i` of an array. Where there is none it is an
+  // `.error`, and of an `.error` it is that same one.
+  //
+  // `json[i] = value` puts it there, with `null` before it where the
+  // array was shorter. What is `null`, or an `.error` that a subscript
+  // gave, becomes an array first; any other value is left as it is.
+  var ([i:I64]):JSON {
+    get {
+      match self {
+        .array(items) => if i >= 0 && i < items.count {
+          items[i]
+        } else {
+          .error(.indexOutOfRange(i))
+        },
+        .error(_) => self,
+        _ => .error(.notSubscriptable(.kind)),
+      }
+    }
+    set {
+      var items:[JSON] = []
+      match self {
+        .array(old) => { items = old }
+        nil => {}
+        .error(_) => {}
+        _ => { return }
+      }
+      if i < 0 { return }
+      while items.count <= i { items.push(nil) }
+      items[i] = newValue
+      self = .array(items)
+    }
+  }
+
+  // `json[key]` and `json[key] = value`, likewise of an object.
+  var ([key:String]):JSON {
+    get {
+      match self {
+        .object(fields) => if let found = fields[key] {
+          found
+        } else {
+          .error(.keyNonexistent(key))
+        },
+        .error(_) => self,
+        _ => .error(.notSubscriptable(.kind)),
+      }
+    }
+    set {
+      var fields:[String:JSON] = [:]
+      match self {
+        .object(old) => { fields = old }
+        nil => {}
+        .error(_) => {}
+        _ => { return }
+      }
+      fields[key] = newValue
+      self = .object(fields)
+    }
+  }
+}
+
+extend JSON:Printable {
+  let .text():String { JSON::stringify(self) }
+}
+
+// Arrays are equal in order, objects whatever the order of their keys.
+extend JSON:Equatable {
+  let .equals(other:JSON):Bool {
+    match self {
+      .error(a) => if let .error(b) = other {
+        a.text() == b.text()
+      } else {
+        false
+      },
+      nil => other.isNil,
+      .bool(a) => if let .bool(b) = other { a == b } else { false },
+      .number(a) => if let .number(b) = other { a == b } else { false },
+      .string(a) => if let .string(b) = other { a == b } else { false },
+      .array(a) => {
+        if let .array(b) = other {
+          if a.count != b.count { return false }
+          for k in 0 ..< a.count {
+            if !a[k].equals(b[k]) { return false }
+          }
+          return true
+        }
+        false
+      }
+      .object(a) => {
+        if let .object(b) = other {
+          if a.count != b.count { return false }
+          for (key, value) in a {
+            if let held = b[key] {
+              if !value.equals(held) { return false }
+            } else {
+              return false
+            }
+          }
+          return true
+        }
+        false
+      }
+    }
+  }
+}
+
+extend Response {
+  // The body as JSON, as JavaScript's `response.json()`.
+  let .json():JSON { JSON::fromString(.body) }
+}
+
+// ---- SION ----
+
+// What an `.error` of a SION says: see JSONError.
+union SIONError {
+  .syntax(String),
+  .notSubscriptable(String),
+  .indexOutOfRange(I64),
+  // The key, as a SION writes it.
+  .keyNonexistent(String),
+}
+
+extend SIONError:Printable {
+  let .text():String {
+    textOf(match self {
+      .syntax(why) => 'syntax(' ++ why._bytes ++ ')',
+      .notSubscriptable(kind) => 'notSubscriptable(' ++ kind._bytes ++ ')',
+      .indexOutOfRange(i) => 'indexOutOfRange(' ++ i.text()._bytes ++ ')',
+      .keyNonexistent(key) => 'keyNonexistent(' ++ key._bytes ++ ')',
+    })
+  }
+}
+
+recursive union SION {
+  .error(SIONError),
+  nil,
+  .bool(Bool),
+  .int(I64),
+  .float(F64),
+  // Seconds since the first moment of 1970, UTC.
+  .date(F64),
+  .string(String),
+  .data(Bytes),
+  // Bytes that mean something to whoever wrote them: MessagePack's ext.
+  .ext(Bytes),
+  .array([SION]),
+  // Any SION is a key. The keys stay in the order they were first set.
+  .dictionary([SION:SION]),
+}
+
+// A float as a SION writes one: in hexadecimal, which loses nothing.
+let sionFloatText(x:F64):Bytes {
+  if x != x { return 'nan' }
+  if x - x != 0.0 { return if x > 0.0 { 'inf' } else { '-inf' } }
+  x.text(radix: 16, prefix: true, expsign: true)._bytes
+}
+
+extend SION {
+  // `SION(string: text)`: the value that the text is, or an `.error` that
+  // says why it is none. The text is a String or Bytes.
+  let ::fromString<S:Matchable>(string:S):SION {
+    var r = DataReader { s: string._text, sion: true }
+    let value = r.sionValue()
+    r.skip()
+    if !r.failed && r.i < r.s.count { r.fail('more text after the value') }
+    if r.failed { return .error(.syntax(textOf(r.why))) }
+    value
+  }
+
+  // As JSON has them.
+  let ::parse<S:Matchable>(text:S):SION { SION::fromString(text) }
+
+  // The text of `sion`: on one line, or with `space` spaces more at each
+  // level. An `.error` is written `nil`.
+  let ::stringify(sion:SION, space:I64 = 0):String {
+    var out:[Byte] = []
+    sion._write(var out, space, 0)
+    textOf(bytes(out))
+  }
+
+  let ._write(var out:[Byte], space:I64, level:I64) {
+    match self {
+      .error(_) => { dataPush(var out, 'nil') }
+      nil => { dataPush(var out, 'nil') }
+      .bool(b) => { dataPush(var out, if b { 'true' } else { 'false' }) }
+      .int(n) => { dataPush(var out, n.text()._bytes) }
+      .float(x) => { dataPush(var out, sionFloatText(x)) }
+      .date(x) => {
+        dataPush(var out, '.Date(')
+        dataPush(var out, sionFloatText(x))
+        out.push(Byte(41))
+      }
+      .string(s) => { dataQuote(var out, s._bytes) }
+      .data(b) => {
+        dataPush(var out, '.Data(')
+        dataQuote(var out, b.toBase64(padding: true))
+        out.push(Byte(41))
+      }
+      .ext(b) => {
+        dataPush(var out, '.Ext(')
+        dataQuote(var out, b.toBase64(padding: true))
+        out.push(Byte(41))
+      }
+      .array(items) => {
+        out.push(Byte(91))
+        var first = true
+        for item in items {
+          if !first { out.push(Byte(44)) }
+          first = false
+          dataBreak(var out, space, level + 1)
+          item._write(var out, space, level + 1)
+        }
+        if !first { dataBreak(var out, space, level) }
+        out.push(Byte(93))
+      }
+      .dictionary(fields) => {
+        out.push(Byte(91))
+        var first = true
+        for (key, value) in fields {
+          if !first { out.push(Byte(44)) }
+          first = false
+          dataBreak(var out, space, level + 1)
+          key._write(var out, space, level + 1)
+          out.push(Byte(58))
+          if space > 0 { out.push(Byte(32)) }
+          value._write(var out, space, level + 1)
+        }
+        if first { out.push(Byte(58)) } else {
+          dataBreak(var out, space, level)
+        }
+        out.push(Byte(93))
+      }
+    }
+  }
+
+  // What kind of value it is, by name.
+  let .kind:String {
+    textOf(match self {
+      .error(_) => 'Error',
+      nil => 'Nil',
+      .bool(_) => 'Bool',
+      .int(_) => 'Int',
+      .float(_) => 'Float',
+      .date(_) => 'Date',
+      .string(_) => 'String',
+      .data(_) => 'Data',
+      .ext(_) => 'Ext',
+      .array(_) => 'Array',
+      .dictionary(_) => 'Dictionary',
+    })
+  }
+
+  let .isNil:Bool {
+    match self {
+      nil => true,
+      _ => false,
+    }
+  }
+
+  // What went wrong, if it is an `.error`.
+  let .error:SIONError? {
+    match self {
+      .error(e) => .some(e),
+      _ => nil,
+    }
+  }
+
+  // The value of each kind, if it is of that kind.
+  let .bool:Bool? {
+    match self {
+      .bool(b) => .some(b),
+      _ => nil,
+    }
+  }
+
+  let .int:I64? {
+    match self {
+      .int(n) => .some(n),
+      _ => nil,
+    }
+  }
+
+  let .float:F64? {
+    match self {
+      .float(x) => .some(x),
+      _ => nil,
+    }
+  }
+
+  // An integer or a float, as a float.
+  let .number:F64? {
+    match self {
+      .int(n) => .some(F64(n)),
+      .float(x) => .some(x),
+      _ => nil,
+    }
+  }
+
+  let .date:F64? {
+    match self {
+      .date(x) => .some(x),
+      _ => nil,
+    }
+  }
+
+  let .string:String? {
+    match self {
+      .string(s) => .some(s),
+      _ => nil,
+    }
+  }
+
+  let .data:Bytes? {
+    match self {
+      .data(b) => .some(b),
+      _ => nil,
+    }
+  }
+
+  let .ext:Bytes? {
+    match self {
+      .ext(b) => .some(b),
+      _ => nil,
+    }
+  }
+
+  let .array:[SION]? {
+    match self {
+      .array(items) => .some(items),
+      _ => nil,
+    }
+  }
+
+  let .dictionary:[SION:SION]? {
+    match self {
+      .dictionary(fields) => .some(fields),
+      _ => nil,
+    }
+  }
+
+  // How many values an array or a dictionary holds; 0 for any other.
+  let .count:I64 {
+    match self {
+      .array(items) => items.count,
+      .dictionary(fields) => fields.count,
+      _ => 0,
+    }
+  }
+
+  // The dictionary without `key`; any other value as it is.
+  let .removing(key:SION):SION {
+    match self {
+      .dictionary(fields) => {
+        var rest = fields
+        let _ = rest.remove(key)
+        .dictionary(rest)
+      }
+      _ => self,
+    }
+  }
+
+  // `sion[key]`: the value of `key` in a dictionary. Where there is none
+  // it is an `.error`, and of an `.error` it is that same one.
+  //
+  // `sion[key] = value` sets it. What is `nil`, or an `.error` that a
+  // subscript gave, becomes a dictionary first; any other value is left
+  // as it is.
+  var ([key:SION]):SION {
+    get {
+      match self {
+        .dictionary(fields) => if let found = fields[key] {
+          found
+        } else {
+          .error(.keyNonexistent(SION::stringify(key)))
+        },
+        .error(_) => self,
+        _ => .error(.notSubscriptable(.kind)),
+      }
+    }
+    set {
+      var fields:[SION:SION] = [:]
+      match self {
+        .dictionary(old) => { fields = old }
+        nil => {}
+        .error(_) => {}
+        _ => { return }
+      }
+      fields[key] = newValue
+      self = .dictionary(fields)
+    }
+  }
+
+  // The same with a String for a key.
+  var ([key:String]):SION {
+    get { self[SION.string(key)] }
+    set { self[SION.string(key)] = newValue }
+  }
+
+  // `sion[i]`: the value at `i` of an array, or of the key `i` in a
+  // dictionary.
+  //
+  // `sion[i] = value` puts it there, with `nil` before it where the
+  // array was shorter. What is `nil`, or an `.error` that a subscript
+  // gave, becomes an array first.
+  var ([i:I64]):SION {
+    get {
+      match self {
+        .array(items) => if i >= 0 && i < items.count {
+          items[i]
+        } else {
+          .error(.indexOutOfRange(i))
+        },
+        .dictionary(_) => self[SION.int(i)],
+        .error(_) => self,
+        _ => .error(.notSubscriptable(.kind)),
+      }
+    }
+    set {
+      var items:[SION] = []
+      match self {
+        .array(old) => { items = old }
+        .dictionary(_) => {
+          self[SION.int(i)] = newValue
+          return
+        }
+        nil => {}
+        .error(_) => {}
+        _ => { return }
+      }
+      if i < 0 { return }
+      while items.count <= i { items.push(nil) }
+      items[i] = newValue
+      self = .array(items)
+    }
+  }
+}
+
+extend SION:Printable {
+  let .text():String { SION::stringify(self) }
+}
+
+// An integer is not the float of the same value. Arrays are equal in
+// order, dictionaries whatever the order of their keys.
+extend SION:Equatable {
+  let .equals(other:SION):Bool {
+    match self {
+      .error(a) => if let .error(b) = other {
+        a.text() == b.text()
+      } else {
+        false
+      },
+      nil => other.isNil,
+      .bool(a) => if let .bool(b) = other { a == b } else { false },
+      .int(a) => if let .int(b) = other { a == b } else { false },
+      .float(a) => if let .float(b) = other { a == b } else { false },
+      .date(a) => if let .date(b) = other { a == b } else { false },
+      .string(a) => if let .string(b) = other { a == b } else { false },
+      .data(a) => if let .data(b) = other { a == b } else { false },
+      .ext(a) => if let .ext(b) = other { a == b } else { false },
+      .array(a) => {
+        if let .array(b) = other {
+          if a.count != b.count { return false }
+          for k in 0 ..< a.count {
+            if !a[k].equals(b[k]) { return false }
+          }
+          return true
+        }
+        false
+      }
+      .dictionary(a) => {
+        if let .dictionary(b) = other {
+          if a.count != b.count { return false }
+          for (key, value) in a {
+            if let held = b[key] {
+              if !value.equals(held) { return false }
+            } else {
+              return false
+            }
+          }
+          return true
+        }
+        false
+      }
+    }
+  }
+}
+
+// The hash of a float: the two zeros are equal.
+let sionFloatHash(x:F64):I64 {
+  if x == 0.0 { 0 } else { x.bits() &* 0x100000001b3 }
+}
+
+extend SION:Hashable {
+  let .hashValue:I64 {
+    match self {
+      .error(_) => 0,
+      nil => 1,
+      .bool(b) => if b { 3 } else { 2 },
+      .int(n) => n &* 0x100000001b3 &+ 4,
+      .float(x) => sionFloatHash(x) &+ 5,
+      .date(x) => sionFloatHash(x) &+ 6,
+      .string(s) => s.hashValue &+ 7,
+      .data(b) => b.hashValue &+ 8,
+      .ext(b) => b.hashValue &+ 9,
+      .array(items) => {
+        var h = 10
+        for item in items { h = (h &+ item.hashValue) &* 0x100000001b3 }
+        h
+      }
+      .dictionary(fields) => {
+        // Whatever the order of the keys.
+        var h = 11
+        for (key, value) in fields {
+          h = h &+ (key.hashValue &* 31 &+ value.hashValue)
+        }
+        h
+      }
+    }
+  }
+}
+
+// ---- between the two ----
+
+extend JSON {
+  // `JSON(sion: value)`: an integer, a float and a date are numbers;
+  // bytes are a string of their Base64; and a key that is not a string is
+  // the text of what it is.
+  let ::fromSion(sion:SION):JSON {
+    match sion {
+      .error(e) => .error(match e {
+        .syntax(why) => .syntax(why),
+        .notSubscriptable(kind) => .notSubscriptable(kind),
+        .indexOutOfRange(i) => .indexOutOfRange(i),
+        .keyNonexistent(key) => .keyNonexistent(key),
+      }),
+      nil => nil,
+      .bool(b) => .bool(b),
+      .int(n) => .number(F64(n)),
+      .float(x) => .number(x),
+      .date(x) => .number(x),
+      .string(s) => .string(s),
+      .data(b) => .string(textOf(b.toBase64(padding: true))),
+      .ext(b) => .string(textOf(b.toBase64(padding: true))),
+      .array(items) => {
+        var all:[JSON] = []
+        for item in items { all.push(JSON::fromSion(item)) }
+        .array(all)
+      }
+      .dictionary(fields) => {
+        var all:[String:JSON] = [:]
+        for (key, value) in fields {
+          let name = if let .string(s) = key { s } else {
+            SION::stringify(key)
+          }
+          all[name] = JSON::fromSion(value)
+        }
+        .object(all)
+      }
+    }
+  }
+
+  let .toSION():SION { SION::fromJson(self) }
+}
+
+extend SION {
+  // `SION(json: value)`: a number is an integer if it is a whole one that
+  // fits, and otherwise a float.
+  let ::fromJson(json:JSON):SION {
+    match json {
+      .error(e) => .error(match e {
+        .syntax(why) => .syntax(why),
+        .notSubscriptable(kind) => .notSubscriptable(kind),
+        .indexOutOfRange(i) => .indexOutOfRange(i),
+        .keyNonexistent(key) => .keyNonexistent(key),
+      }),
+      nil => nil,
+      .bool(b) => .bool(b),
+      .number(x) => if let n = json.int { .int(n) } else { .float(x) },
+      .string(s) => .string(s),
+      .array(items) => {
+        var all:[SION] = []
+        for item in items { all.push(SION::fromJson(item)) }
+        .array(all)
+      }
+      .object(fields) => {
+        var all:[SION:SION] = [:]
+        for (key, value) in fields {
+          all[SION.string(key)] = SION::fromJson(value)
+        }
+        .dictionary(all)
+      }
+    }
+  }
+
+  let .toJSON():JSON { JSON::fromSion(self) }
+}

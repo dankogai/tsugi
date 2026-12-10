@@ -487,6 +487,11 @@ back afterwards, which is what a `var` argument that is not a local
 variable always gets; that assignment is how the `set` of the outer
 subscript comes to run.
 
+**JSON and SION.** Both are written in tsugi, at the end of `core.tsugi`,
+and nothing of the compiler knows them: each is a `recursive union` with
+subscripts, and one `DataReader` reads the text of either from its
+bytes. A program that names neither carries none of it.
+
 **Short forms.** Several things are rewritten before the emitter sees them.
 `try e` has to wait for the checker, which knows whether `e` is a `Result`
 or an `Option`: once it has the type of `e`, it puts a `match` in the

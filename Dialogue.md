@@ -581,3 +581,22 @@ subscript is not one. It takes the variable itself, as a `var` parameter
 does, by the name `self`; and `tree[1][0] = x` then works by the rule
 that `var` arguments already had, the inner value changed in a hidden
 variable and assigned back, which runs the outer `set`.
+
+Then the two types themselves, in the library and not a module, written
+in tsugi with those subscripts. Two more questions had been put with the
+first. How a value is written in a program: by its choices,
+`.array([.bool(true), nil])`, and by parsing; no conversion from a
+literal. And what a number of JSON's is: "One kind, Float64", as in
+JavaScript, with `.int` for a whole one. Reading takes `JSON(string:)`
+and writing `.text()`, and Dan asked for JavaScript's names as well, "for
+the sake of cosmetics": `JSON::parse` and `JSON::stringify`. From
+swift-sion comes the rule that nothing fails. Text that cannot be read is
+a value, an `.error`, and so is what a subscript does not find, which the
+next subscript hands on, so that `json["a"][0]["b"]` is checked once, at
+the end. Assigning needed a rule of its own, so that it would not be the
+one thing here that stops the program: what is `nil` or was not there is
+made, an array or an object as the subscript asks, as Perl would; and a
+number or a string that is in the way is left alone. Two things of swift-sion's were not carried over,
+because the language cannot say them yet: a property that is assigned to
+change the value, `json.int = 1`, and a function that changes it, since
+only a subscript's `set` may give a union a new value.

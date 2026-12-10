@@ -1,0 +1,42 @@
+"ada"
+c
+{"user":{"name":"ada","langs":["c",null,"tsugi"],"age":36},"café":{"😀":[true,null,"次"]}}
+{
+  "user": {
+    "name": "ada",
+    "langs": [
+      "c",
+      null,
+      "tsugi"
+    ],
+    "age": 36
+  },
+  "café": {
+    "😀": [
+      true,
+      null,
+      "次"
+    ]
+  }
+}
+true
+true
+true
+some(indexOutOfRange(5))
+some(keyNonexistent("nope"))
+true
+次 😀 é
+1
+{}
+some(1073741824)
+"two"
+["a":[1,0x1.8p0,.Date(0x1p+30)],2:"two","b":[nil,"café"],"次":.Data("5qyh")]
+true
+{"a":[1,1.5,1073741824],"2":"two","b":[null,"café"],"次":"5qyh"}
+["user":["name":"ada","langs":["c",nil,"tsugi"],"age":36],"café":["😀":[true,nil,"次"]]]
+true
+true
+ok(())
+ok(())
+ok([1,{"a":null,"b":[null,"x"]}])
+ok(some(indexOutOfRange(3)))

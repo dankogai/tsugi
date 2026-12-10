@@ -236,6 +236,14 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `STD::log(STD::exp(1.0))`, `STD::String` and `STD::F64::pi` are always
   the library's. `STD` is a namespace and nothing else: no value, no
   module to `use`, and no name a file can declare
+- [`JSON`](JSON.md) and [`SION`](SION.md), data that comes as text:
+  `JSON::parse(text)` or `JSON(string: text)` reads it,
+  `json["user"]["langs"][0]` reaches in and `= value` there changes it,
+  making what is on the way, and `JSON::stringify(json)` or
+  `json.text()` writes it. Nothing fails: text that is not JSON, and a
+  key that is not there, is an `.error` value that the next `[]` hands
+  on. A `SION` has integers apart from floats, dates and bytes, and any
+  value as a key; `answer.json()` reads what `fetch` brought
 - `eval("6 * 7")`, which checks and runs tsugi source in a `World`, an
   interpreter apart from the program, and gives `.ok(.int(42))`, or
   `.err` with a compile error or a trap's message: see

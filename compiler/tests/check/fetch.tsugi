@@ -29,6 +29,11 @@ async let main() {
   show(await fetch('data:,posted', method: 'POST', body: 'sent'))
   show(await fetch('data:,asked', headers: ['x-with': 'a header']))
   show(await fetch('data:,gone', 'DELETE'))
+  // What is answered is often JSON, which `.json()` reads.
+  match await fetch('data:application/json,%7B%22a%22%3A%5B1%2C2%5D%7D') {
+    .ok(answer) => say(answer.json()[String('a')][1]),
+    .err(why) => say(why),
+  }
   let both = await Promise::all([fetch('data:,1'), fetch('data:,22')])
   say(both.map { r in
     match r {

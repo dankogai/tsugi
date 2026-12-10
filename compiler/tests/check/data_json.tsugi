@@ -1,0 +1,91 @@
+// JSON: read from text, reached into, changed, and written.
+let name = String('name')
+let tags = String('tags')
+let stars = String('stars')
+let ratio = String('ratio')
+
+var json = JSON::parse(
+  '{"name": "tsugi", "tags": ["wasm", "wasi"], "stars": 42, ' ++
+    '"ratio": 0.5, "ok": true, "none": null}',
+)
+say(json)
+say((json.kind, json.count, json[tags].kind, json[tags].count))
+say((json[name], json[name].string, json[name].number, json[name].count))
+say((json[stars].int, json[stars].number, json[ratio].int))
+say((json[String('ok')].bool, json[String('none')].isNil, json[name].isNil))
+say(json[tags][1])
+say(json[tags].array)
+if let fields = json.object { say(fields.keys()) }
+
+// What is not there is an `.error`, which the next subscript hands on.
+say(json[tags][2].error)
+say(json[String('nope')][0][name].error)
+say(json[name][0].error)
+say(json[0].error)
+say(json[tags][name].error)
+say((json[tags][2], json[tags][2].kind, json[tags][2].isNil))
+
+// Assigning: an array grows, and what is not there yet is made.
+json[tags][3] = .string(String('gc'))
+json[String('new')][String('deep')][1] = .bool(false)
+json[stars] = .number(43.0)
+json[stars] = .number((json[stars].number ?? 0.0) + 1.0)
+say(JSON::stringify(json))
+say(json.removing(tags).removing(String('new')).removing(String('no')))
+// A value of another kind is left as it is.
+json[name][0] = nil
+json[stars][name] = nil
+say((json[name], json[stars]))
+var fresh:JSON = nil
+fresh[1] = .number(1.0)
+say(fresh)
+fresh = nil
+fresh[String('a')][0][String('b')] = .array([nil, .bool(true)])
+say(fresh)
+
+// Spread out.
+say(JSON::stringify(json.removing(String('new')), space: 2))
+say(JSON::stringify(.array([]), space: 2))
+say(JSON::stringify(.array([.object([:]), .array([nil])]), space: 1))
+
+// The same three ways to read, and two to write.
+let three = '[1, 2.5, -3e2]'
+say(JSON(string: three) == JSON::parse(three))
+say(JSON::fromString(String('[1, 2.5, -3e2]')) == JSON::parse(three))
+say((JSON::parse(three).text(), JSON::stringify(JSON::parse(three))))
+
+// Numbers are floats: the whole ones are written without a point.
+say(JSON::parse('[0, -0, 1.0, 1e3, 1E-2, 123456789012, 1e21, 0.1]'))
+say(JSON::parse('[9007199254740993, 1e400, -1e400]'))
+say(JSON.number(F64::nan))
+say((JSON::parse('1e3').int, JSON::parse('1.5').int, JSON::parse('1e19').int))
+
+// Strings.
+say(JSON::parse('"a\\"b\\\\c\\/d\\b\\f\\n\\r\\t\\u0041\\u00e9"'))
+let pair = JSON::parse('"\\ud83d\\ude00 \\ud83d \\ude00"').string
+say((pair ?? String('')).count)
+say(JSON::parse('"q\\"b\\\\\\n\\t\\u0001\\u007f\\u2028"'))
+say(JSON::parse(' \t\n\r "spaces" \n'))
+
+// Objects keep the order of their keys; a key given twice has the last.
+say(JSON::parse('{"b": 1, "a": 2, "b": 3}'))
+say(JSON::parse('{}'))
+say(JSON::parse('{"": {"": []}}'))
+
+// Equality: arrays in order, objects in any.
+say(JSON::parse('{"a": 1, "b": [1, 2]}') == JSON::parse('{"b":[1,2],"a":1.0}'))
+say(JSON::parse('[1, 2]') == JSON::parse('[2, 1]'))
+say(JSON::parse('null') == nil)
+say(JSON::parse('"1"') != JSON::parse('1'))
+
+// What is not JSON says where and why.
+for bad in [
+  '', '[1, 2', '[1 2]', '{"a" 1}', '{a: 1}', '{"a": 1,}', '[1,]', 'nul',
+  '01', '1.', '1e', '-', '+1', '.5', '"abc', '"\\x"', '"\\u12g4"', '\'a\'',
+  '[1] 2', 'NaN', '"a\nb"', 'true false',
+] {
+  say(JSON::parse(bad).error)
+}
+var deep = ''
+for k in 0 ..< 600 { deep = deep ++ '[' }
+say(JSON::parse(deep).error)

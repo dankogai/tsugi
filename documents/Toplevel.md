@@ -371,6 +371,8 @@ Every standard type is known by its bare name, and several by two:
 | `T?`, `Option<T>`                                 | [Optional.md](Optional.md)           |
 | `Result<T, E>`, `FileError`                       | [Result.md](Result.md)               |
 | `Promise<T>`, `Response`, `FetchError`            | [Promise.md](Promise.md)             |
+| `JSON`, `JSONError`                               | [JSON.md](JSON.md)                   |
+| `SION`, `SIONError`                               | [SION.md](SION.md)                   |
 | `Sequence<T>`, `Iterator<T>`, `Lazy<T>`           | [Sequence.md](Sequence.md)           |
 | `Unit`                                            | [type.md](type.md)                   |
 | `World`, `Value`                                  | [World.md](World.md)                 |

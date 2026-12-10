@@ -2058,6 +2058,37 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   `.captures`, `.named`, `.mark` and `.input`, its places counted in
   units.
 
+### JSON and SION
+
+- `JSON` is a union of `nil`, `.bool(Bool)`, `.number(F64)`,
+  `.string(String)`, `.array([JSON])`, `.object([String:JSON])` and
+  `.error(JSONError)`. `SION` is one of `nil`, `.bool(Bool)`,
+  `.int(I64)`, `.float(F64)`, `.date(F64)`, `.string(String)`,
+  `.data(Bytes)`, `.ext(Bytes)`, `.array([SION])`,
+  `.dictionary([SION:SION])` and `.error(SIONError)`. Both are
+  `Equatable` and `Printable`, and a `SION` is `Hashable`.
+- `JSON::parse(text)`, `JSON(string: text)` and `JSON::fromString(text)`
+  read a `String` or `Bytes`; `JSON::stringify(json, space: n)` and
+  `json.text()` write a `String`. `SION` has the same five.
+- Reading does not fail. Text that is neither is
+  `.error(.syntax(why))`, where `why` begins with the number of the byte
+  it stopped at.
+- `value[i]` with an `Int64` and `value[key]` with a `String`, and for a
+  `SION` with a `SION`, are [subscripts](#subscripts) with a `set`.
+  Reading what is not there gives `.error(.indexOutOfRange(i))`,
+  `.error(.keyNonexistent(key))` or `.error(.notSubscriptable(kind))`,
+  and reading an `.error` gives it back. Assigning makes an array or an
+  object of `nil` and of such an `.error`, fills an array with `nil` up
+  to `i`, and leaves a value of another kind as it is.
+- `.bool`, `.number`, `.string`, `.array`, `.object` and `.error`, and a
+  `SION`'s `.int`, `.float`, `.date`, `.data`, `.ext` and `.dictionary`,
+  are the value as an Option; `json.int` is the number if it is whole.
+  `.isNil`, `.kind`, `.count` and `.removing(key)` are for both.
+- `sion.toJSON()`, `JSON(sion: sion)`, `json.toSION()` and
+  `SION(json: json)` go between the two, and `response.json()` reads the
+  body of what `fetch` answered.
+- Each is on a page of its own: [JSON.md](JSON.md), [SION.md](SION.md).
+
 ### Evaluation
 
 `World()` is a program apart, which starts with the standard library

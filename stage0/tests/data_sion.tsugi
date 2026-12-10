@@ -1,0 +1,112 @@
+// SION: more kinds than JSON has, and any of them as a key.
+var sion = SION::parse(
+  '["nil": nil, "bool": true, "int": -42, "float": 0x1.8p+1, ' ++
+    '"date": .Date(0x0p+0), "string": "text", ' ++
+    '"data": .Data("AAEC"), "ext": .Ext("1w=="), ' ++
+    '"array": [nil, true, 1, 1.0, "one", [1], ["one": 1.0]], ' ++
+    '"dictionary": [nil: "Unknown", false: "No", true: "Yes", ' ++
+    '0: "zero", 1.5: "float", [1]: "array"]]',
+)
+say(sion)
+let key = { (k:Bytes):SION in SION.string(String(k)) }
+say((sion.kind, sion.count, sion[key('array')].count))
+for k in ['nil', 'bool', 'int', 'float', 'date', 'string', 'data', 'ext'] {
+  say((k, sion[key(k)].kind, sion[key(k)]))
+}
+say((sion[key('bool')].bool, sion[key('int')].int, sion[key('float')].float))
+say((sion[key('int')].number, sion[key('float')].number))
+say((sion[key('date')].date, sion[key('string')].string))
+let data = sion[key('data')].data ?? ''
+let ext = sion[key('ext')].ext ?? ''
+say((data.count, I64(data[2]), ext.toBase64(), sion[key('nil')].isNil))
+say((sion[key('data')].ext, sion[key('string')].data))
+say((sion[key('int')].float, sion[key('float')].int, sion[key('bool')].int))
+
+// By a String, by any SION, and by an integer.
+let items = String('array')
+let table = String('dictionary')
+say((sion[items][4], sion[items][6][String('one')]))
+let yes:SION = .bool(true)
+let none:SION = nil
+let list:SION = .array([.int(1)])
+say((sion[table][yes], sion[table][none], sion[table][list]))
+say((sion[table][0], sion[table][SION.float(1.5)]))
+if let fields = sion[table].dictionary { say(fields.keys()) }
+if let all = sion[items].array { say(all.count) }
+
+// What is not there.
+say(sion[items][9].error)
+say(sion[table][SION.int(7)].error)
+say(sion[String('nope')][0].error)
+say(sion[key('int')][0].error)
+say(sion[items][yes].error)
+
+// Assigning.
+sion[items][8] = .float(0.5)
+sion[table][yes] = .string(String('Oui'))
+sion[table][2] = .int(2)
+sion[String('new')][String('deep')][1] = .data('hi')
+say(sion[items])
+say(sion[table])
+say(sion[String('new')])
+say(sion[table].removing(none).removing(yes).removing(list).count)
+sion[key('int')][0] = nil
+say(sion[key('int')])
+var fresh:SION = nil
+fresh[1] = .int(1)
+fresh[0][none] = .array([])
+say(fresh)
+
+// Spread out.
+say(SION::stringify(sion[items], space: 2))
+say(SION::stringify(.array([.dictionary([:]), .array([])]), space: 1))
+
+// Three ways to read and two to write.
+let three = '[1, 2.5, 0x10]'
+say(SION(string: three) == SION::parse(three))
+say(SION::fromString(String('[1 2.5 16]')) == SION::parse(three))
+say((SION::parse(three).text(), SION::stringify(SION::parse(three))))
+
+// Integers and floats are apart.
+say(SION::parse('[42, 0x2a, 0o52, 0b101010, -0x2a, +42]'))
+say(SION::parse('[9223372036854775807, -9223372036854775808]'))
+say(SION::parse('[9223372036854775808, 1e3, 1.5, -0.0, .5, 0x1p-1]'))
+say(SION::parse('[nan, inf, -inf]'))
+say(SION::parse('1') == SION::parse('1.0'))
+say(SION::parse('0.0') == SION::parse('-0.0'))
+say(SION::parse('nan') == SION::parse('nan'))
+
+// Comments, and commas that may be left out.
+say(SION::parse('[ // an array\n 1 2,3 // of three\n]'))
+say(SION::parse('["a": 1 "b": 2]'))
+say(SION::parse('[:]'))
+say(SION::parse('[]'))
+let escaped = SION::parse('"a\\0b\\u{1f600}\\u0041"').string
+say((escaped ?? String('')).count)
+
+// Equality, and as keys: dictionaries in any order.
+say(SION::parse('["a": 1, "b": [1]]') == SION::parse('["b": [1], "a": 1]'))
+say(SION::parse('[1, 2]') == SION::parse('[2, 1]'))
+var seen:[SION:I64] = [:]
+seen[SION::parse('["a": 1, "b": 2]')] = 1
+seen[SION::parse('["b": 2, "a": 1]')] = 2
+seen[SION::parse('1')] = 3
+seen[SION::parse('1.0')] = 4
+say(seen)
+
+// To JSON and back.
+let json = sion[items].toJSON()
+say(json)
+say(JSON(sion: sion[table].removing(list)))
+say(json.toSION())
+say(SION(json: JSON::parse('{"a": [1, 1.5, 1e300, null, "s"]}')))
+say(JSON(sion: sion[String('nope')]).error)
+
+// What is not a SION says where and why.
+for bad in [
+  '', '[1, 2', '[1: 2, 3]', '[1, 2: 3]', '[:', 'nil nil', 'abc', '1x',
+  '.Data(1)', '.Data("*")', '.Date("x")', '.Ext("AA==" ', '"abc', '{}',
+  '"\\u{110000000}"', '"\\q"', '[,]',
+] {
+  say(SION::parse(bad).error)
+}

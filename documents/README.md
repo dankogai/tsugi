@@ -28,6 +28,8 @@ Each standard type has a page of its own:
 | [Ref.md](Ref.md)                     | `T^`, `x^` and `r^`                          |
 | [Result.md](Result.md)               | `Result<T, E>`                               |
 | [Promise.md](Promise.md)             | `Promise<T>`, `async`, `await` and `fetch`   |
+| [JSON.md](JSON.md)                   | `JSON`: read, reached into and written       |
+| [SION.md](SION.md)                   | `SION`, which holds more than JSON           |
 | [Tuple.md](Tuple.md)                 | `(A, B)`                                     |
 | [World.md](World.md)                 | `World`, `Value`, `eval` and `global`        |
 

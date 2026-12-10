@@ -1,0 +1,1 @@
+err_use_js_untyped.tsugi:2:7: error: `now` is JavaScript's, which says nothing of types: write the type it has here, as in `now():Float64`

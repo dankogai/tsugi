@@ -311,6 +311,8 @@ export function load(path: string, read: Read, options: Options = {}): Program {
   // And so is what a Promise is made of.
   const promise = js ? "promise_js.tsugi" : "promise.tsugi";
   add(promise, "core", bigintSource(false, promise));
+  // And a value of JavaScript's, for the functions of its modules.
+  if (js) add("value_js.tsugi", "core", bigintSource(false, "value_js.tsugi"));
   if (library) {
     add("world.tsugi", "core", librarySource("world"), true);
     add("value.tsugi", "core", librarySource("value"), true);

@@ -1,0 +1,3 @@
+use { all():Promise<[Bytes]> } from './js_use.js'
+
+let main() {}

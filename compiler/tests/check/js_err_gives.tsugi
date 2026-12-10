@@ -1,0 +1,4 @@
+// Nor does an Optional come back.
+use { find(s:String):Int64? } from './js_use.js'
+
+let main() {}

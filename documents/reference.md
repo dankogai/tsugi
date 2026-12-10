@@ -122,6 +122,7 @@ backtick.
 | `(A, B):R`               | functions from `A` and `B` to `R`                         |
 | `(A):Unit`               | functions from `A` that return nothing                    |
 | `Promise<T>`             | a `T` that may not be there yet; see [Promise.md](Promise.md) |
+| `JSValue`                | any value of JavaScript's, in a program built with `--js`; see [JavaScript.md](JavaScript.md#jsvalue) |
 | `Name`, `Name<A, B>`     | a declared type, with type arguments if it is generic     |
 | `module.Name`            | a type declared in an imported module                     |
 
@@ -224,13 +225,17 @@ use name
 use name from './path/file.tsugi'
 use name from 'https://example.com/path/file.tsugi'
 use { name, Name, name as other, Name as Other } from './path/file.tsugi'
+use { name(param:Type):Type, name():Type as other } from './path/file.js'
 ```
 
 Makes a module available under `name`: the one in `name.tsugi` beside this
 file, or with `from` the one in the file at that path from this file, or
 at that URL. With braces it makes some of what that module exports
-available under bare names, their own or with `as` others. See
-[Modules](#modules) and [Modules by URL](#modules-by-url). `import` means
+available under bare names, their own or with `as` others. From a file
+of JavaScript, in a program built with `--js`, each name is a function
+with the type written after it. See
+[Modules](#modules), [Modules by URL](#modules-by-url) and
+[JavaScript modules](#javascript-modules). `import` means
 the same as `use`: it is the older spelling, kept for now so that programs
 written with it still compile.
 
@@ -2221,6 +2226,33 @@ use { area, Point as P } from 'https://example.com/lib/geometry.tsugi'
   no file can write: they do not collide with a module of the program's
   that has the same name.
 
+### JavaScript modules
+
+```
+use { now():Float64, label(seconds:Float64):String as stamp } from './clock.js'
+```
+
+- A program built with `--js` uses the functions that a JavaScript module
+  exports, each with the type the file gives it: its parameters, and
+  after `:` what it gives, as a function is declared. `as` names it
+  otherwise. [JavaScript.md](JavaScript.md) has the whole of it.
+- Each is a function of the file's own, not exported, and called and
+  passed as any function is. It has no type parameters, defaults,
+  variadic or `var` parameter.
+- What crosses, either way, is a number, a `Bool`, a `String`, a `Bytes`,
+  a `BigInt` and a `JSValue`, any value of JavaScript's; a function may
+  also give a `Promise` of one of those or of nothing, or nothing. An
+  `Int64` and a `UInt64` are BigInts to JavaScript, and the other
+  integers and the floats are numbers.
+- What comes back is held to its type by the host, which throws a
+  `TypeError` if it is not that; so does a function that throws, and a
+  Promise that is rejected. Any of them ends the program.
+- The path begins with `./` or `../`, from the file that says `use`, and
+  ends in `.js` or `.mjs`. The module is no part of the `.wasm`: the host
+  loads it when the program starts, by its path from the main file.
+- It is an error without `--js`, in a module that is used by its URL, and
+  in what a [World](World.md) evaluates.
+
 ## The compiler
 
 From the `stage0` directory:
@@ -2238,4 +2270,7 @@ stops at the first one. The compiled module imports `fd_write`, `fd_read`,
 `proc_exit`, `args_sizes_get` and `args_get` from
 `wasi_snapshot_preview1`, exports `_start` and `memory`, and needs a runtime
 with the WebAssembly garbage collection proposal; a program that uses
-[`eval`](#evaluation) needs the exception handling proposal too.
+[`eval`](#evaluation) needs the exception handling proposal too. One built
+with `--js` imports from `bigint`, `promise` and `value` besides, which
+[the host](../host/README.md) has, and from each JavaScript module it
+uses, by its path, the functions it calls.

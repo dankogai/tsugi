@@ -1,0 +1,1 @@
+err_use_js_typed.tsugi:2:7: error: `area` has its type where it is declared: only a function of a JavaScript module is given one here

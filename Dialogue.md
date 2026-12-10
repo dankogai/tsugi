@@ -524,3 +524,22 @@ code that says what is missing and keeps the lock moved out of the
 compiler's loader into a module that the World has too. One thing was
 missing altogether: nothing in tsugi could make a directory. So there is
 `makeDirectory` now, and the hosts learned `path_create_directory`.
+
+"Now let's add JS externs" was the sixth and last of the order. Three
+questions came first, and Dan took the recommendation on one. The syntax
+is the `use` with braces that was already there, each name with its type
+after it, `use { now():Float64, label(seconds:Float64):String as stamp }
+from './clock.js'`, so that using JavaScript reads as using a module
+does. An `Int64` crosses as a BigInt, "as WebAssembly does it", where the
+recommendation had been a number checked for exactness: what JavaScript
+has as a number is declared `Float64` or `Int32`. And the first step was
+to be the widest offered, with `JSValue`, any value of JavaScript's, and
+functions that give a Promise. The compiler never reads the JavaScript.
+A used function is a declaration without a body, which the emitter turns
+into an import and a small function around it, and the host loads the
+module when the program starts and holds what comes back to the type
+that was declared. JavaScript's null is no value of the host's to
+WebAssembly, so the host keeps a value of its own to stand for it. On the
+way, the compiler turned out to sit right at a limit of the assembler
+that stage0 borrows, 128 union and function types, and the new fields
+were written so as to add none.

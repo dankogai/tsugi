@@ -22,6 +22,7 @@ a program declares, and how types are written.
 | `T^`, or `Ref<T>`        | a reference to a `var` of a `T`      | [Ref.md](Ref.md)                     |
 | `Result<T, E>`           | a `T`, or an `E` that says why not   | [Result.md](Result.md)               |
 | `Promise<T>`             | a `T` that may not be there yet      | [Promise.md](Promise.md)             |
+| `JSValue`                | a value of JavaScript's, with `--js` | [JavaScript.md](JavaScript.md#jsvalue) |
 | `(A, B)`                 | a tuple of an `A` and a `B`          | [Tuple.md](Tuple.md)                 |
 | `(A, B):R`               | a function                           | [Function.md](Function.md)           |
 | `Unit`                   | nothing; its one value is `()`       |                                      |

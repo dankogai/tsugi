@@ -1795,6 +1795,33 @@ extend Parser {
         )
       }
       .i += 1
+      // A function of a JavaScript module has its type here.
+      var typed = false
+      var given:[ast.Param] = []
+      var ret:ast.TypeExpr? = nil
+      if .isOp('(') {
+        if t.kind != .lower {
+          ast.fail(t.pos, 'a function has a name that begins in lower case')
+        }
+        let ps = .params(
+          '',
+          [],
+          'a function of a JavaScript module has no defaults',
+        )
+        for p in ps {
+          if p.variadic || p.mut {
+            let what = if p.variadic { 'variadic' } else { '`var`' }
+            ast.fail(
+              p.pos,
+              'a function of a JavaScript module has no ' ++ what ++
+                ' parameter',
+            )
+          }
+        }
+        if .accept(':') { ret = .some(.typeExpr()) }
+        typed = true
+        given = ps
+      }
       var local = t
       if .tok().kind == .lower && .tok().text == 'as' {
         .i += 1
@@ -1826,6 +1853,9 @@ extend Parser {
         local: local.text,
         pos: t.pos,
         at: local.pos,
+        typed: typed,
+        params: given,
+        ret: ret,
       }
     })
     let wanted = 'expected `from` and the path of a module, as in ' ++
@@ -1837,6 +1867,19 @@ extend Parser {
     let p = .tok()
     if p.kind != .strLit { ast.fail(p.pos, wanted ++ describe(p)) }
     .i += 1
+    if ast.isJS(p.text) {
+      .useJS(names, p)
+      return
+    }
+    for n in names {
+      if n.typed {
+        ast.fail(
+          n.pos,
+          '`' ++ n.name ++ '` has its type where it is declared: only a ' ++
+            'function of a JavaScript module is given one here',
+        )
+      }
+    }
     let id = ast.moduleAt(.mod.name, match ast.modulePath(p.text) {
       .ok(path) => path,
       .err(wrong) => ast.failAs(p.pos, wrong),
@@ -1864,6 +1907,46 @@ extend Parser {
       names: names,
       by: .some(.mod),
     })
+  }
+
+  // `use { now():Float64, label(n:Int64):String as tag } from './clock.js'`:
+  // functions of a JavaScript module, each with the type the file gives
+  // it, since JavaScript says nothing of types. Each is a function of
+  // the file's own, which the checker and the emitter know by its `js`.
+  var .useJS(names:[ast.UseName], p:lexer.Tok) {
+    if let wrong = ast.wrongJS(p.text) { ast.fail(p.pos, wrong) }
+    if ast.isURL(.mod.name) {
+      ast.fail(
+        p.pos,
+        'a module that is used by its URL uses no JavaScript module',
+      )
+    }
+    let id = ast.moduleAt(.mod.name, p.text)
+    .end()
+    for n in names {
+      if !n.typed {
+        ast.fail(
+          n.pos,
+          '`' ++ n.name ++ '` is JavaScript\'s, which says nothing of ' ++
+            'types: write the type it has here, as in `' ++ n.name ++
+            '():Float64`',
+        )
+      }
+      var decl = ast.fnDecl(
+        name: ast.qualify(.modName, n.local),
+        short: n.local,
+        mod: .mod,
+        pos: n.at,
+        tparams: [],
+        params: n.params,
+        ret: n.ret,
+        body: expression(n.at, .blockExpr(stmts: [], tail: nil)),
+        takesSelf: false,
+      )
+      decl.access(false)
+      decl.js = ast.JSUse(id, n.name, n.pos)
+      .program.fns.push(decl)
+    }
   }
 
   // The type an extension is of, `Type<T: Bound>`. Its arguments are the
@@ -3380,6 +3463,14 @@ extend Parser {
             )
           }
           .i += 1
+          if ast.isJS(p.text) {
+            if let wrong = ast.wrongJS(p.text) { ast.fail(p.pos, wrong) }
+            ast.fail(
+              p.pos,
+              'a JavaScript module is used by its functions, each with ' ++
+                'its type: `use { name():Type } from \'' ++ p.text ++ '\'`',
+            )
+          }
           id = ast.moduleAt(.mod.name, match ast.modulePath(p.text) {
             .ok(path) => path,
             .err(wrong) => ast.failAs(p.pos, wrong),

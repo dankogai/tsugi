@@ -1,0 +1,24 @@
+// A String crosses to JavaScript and back as the characters it has,
+// whatever each side makes them of.
+use {
+  shout(s:String):String,
+  units(s:String):Int32,
+  points(s:String):Int32,
+  greet(name:String):String,
+  later(s:String):Promise<String>,
+  parse(s:String):JSValue,
+  show(v:JSValue):String,
+  encode(s:String):Bytes,
+} from './js_string.js'
+
+async let main() {
+  say(shout("héllo, 世界"))
+  say(`${units("🎉")} units, ${points("🎉")} point, ${"🎉".count} character`)
+  say(greet("ダン"))
+  say(greet("ダン").count)
+  say(await later("あとで"))
+  let v = parse("{\"名前\": [1, 2, \"三\"]}")
+  say(`${v.kind}: ${show(v)}`)
+  say(encode("é").count)
+  say(shout("") == "!")
+}

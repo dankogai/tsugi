@@ -436,6 +436,27 @@ The compiler does none of the fetching. It is a WASI program with no
 network to reach, and that is as it should be: compiling reads files and
 writes one, and the one command that goes out says so on standard error.
 
+A program built for a JavaScript engine may call JavaScript, and it does
+so as it uses a module: `use { now():Float64 } from './clock.js'`. There
+is no second kind of declaration, and no file of types beside the
+JavaScript one. JavaScript has no types to check against, so the file
+that uses a function says what type it uses it by, and the host holds
+what comes back to that: a wrong guess is an error where it happens and
+not a wrong value some time later.
+
+- An `Int64` crosses as a BigInt, as WebAssembly itself has it, and not
+  as a number: it is exact and costs nothing, and what JavaScript has as
+  a number is declared `Float64` or `Int32`, which says what it is.
+- A `JSValue` is any value of JavaScript's and nothing tsugi looks into.
+  What it is made of is asked of JavaScript, by a function declared with
+  the type of the answer, so the language needs no second way to reach
+  into an object.
+- Nothing of tsugi's own crosses but values: a `String` is copied, and
+  no array, struct or function is handed over. JavaScript cannot then
+  hold a part of the program's memory or call into it when it likes.
+- A function that throws, or a Promise that is rejected, ends the
+  program, as a trap does. Catching either is for a later type to say.
+
 ## Mistakes trap
 
 An out-of-range index, a bad slice, a float with no integer value, or an

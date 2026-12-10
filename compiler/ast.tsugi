@@ -320,6 +320,34 @@ export let modulePath(text:Bytes):Result<Bytes, Bytes> {
   .ok(path)
 }
 
+// Whether what `use` has between its quotes names a file of JavaScript.
+export let isJS(text:Bytes):Bool {
+  text.endsWith('.js') || text.endsWith('.mjs')
+}
+
+// What is wrong with `text`, the path of a JavaScript module, if anything
+// is: it is written as a module's is, but for how it ends, and is no URL.
+export let wrongJS(text:Bytes):Bytes? {
+  if !text.startsWith('./') && !text.startsWith('../') {
+    return .some('the path of a JavaScript module begins with `./` or `../`')
+  }
+  for i in 0 ..< text.count {
+    let c = I64(text[i].u8)
+    // `_`, `-`, `.` and `/`.
+    if !alphanumeric(c) && c != 95 && (c < 45 || c > 47) {
+      return .some(
+        'the path of a module has letters, digits, `_`, `-`, `.` ' ++
+          'and `/` alone',
+      )
+    }
+  }
+  let found = parts(text)
+  if has(found, '') || found[found.count - 1].startsWith('.') {
+    return .some('this is not the path of a file')
+  }
+  nil
+}
+
 export let qualify(mod:Bytes, name:Bytes):Bytes {
   if mod == '' { name } else { mod ++ '.' ++ name }
 }
@@ -1057,6 +1085,18 @@ export struct FnDecl {
   ._cell:FnCell^,
   // `let ::(infix ±)(...)`: the function of an operator.
   .isOperator:Bool = false,
+  // A function of a JavaScript module, which a file uses with this type:
+  // `use { name(x:T):R as local } from './file.js'`. There is no body.
+  .js:JSUse = JSUse(),
+}
+
+// `module` is the file as the program knows it, by its path from the main
+// file, and `name` what it calls the function. A function of tsugi's has
+// no module here.
+export struct JSUse {
+  .module:Bytes = '',
+  .name:Bytes = '',
+  .pos:Pos = Pos { line: 0, col: 0, file: '' },
 }
 
 export struct FnCell {
@@ -1134,6 +1174,8 @@ export extend FnDecl {
   }
   let .exported:Bool { ._cell^.exported }
   let .local:Bool { ._cell^.local }
+  // Whether it is a function of a JavaScript module.
+  let .isJS:Bool { .js.module != '' }
   // What `export` before the declaration makes of it, and the lack of one.
   let .access(exported:Bool) {
     if exported { ._cell^.exported = true } else { ._cell^.local = true }
@@ -1240,7 +1282,17 @@ export struct Import {
 }
 
 // `name as local`: `pos` is where `name` is, and `at` where `local` is.
-export struct UseName { .name:Bytes, .local:Bytes, .pos:Pos, .at:Pos }
+// `typed`: it was given a type, `params` and `ret`, as a function of a
+// JavaScript module is.
+export struct UseName {
+  .name:Bytes,
+  .local:Bytes,
+  .pos:Pos,
+  .at:Pos,
+  .typed:Bool = false,
+  .params:[Param] = [],
+  .ret:TypeExpr? = nil,
+}
 
 // What one file parses to, and what all of a program's files add up to.
 export struct Program {

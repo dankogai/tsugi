@@ -1,0 +1,67 @@
+// ---- JSValue, and what crosses to JavaScript ----
+
+// More of core in a program built for a JavaScript engine: what the
+// functions of a JavaScript module take and give. A file declares those
+// with their types, `use { name(x:Float64):String } from './file.js'`,
+// and the compiler writes each as a function that calls the host's with
+// what is below, by the names of the types: `jsFromString` for a String
+// given and `jsToString` for one that comes back.
+
+// Any value of JavaScript's, a value of the host's. A struct of core's
+// with this name and no fields is that to the compiler, and only the
+// functions it knows as `jsString` and the like make and take one.
+struct JSValue {}
+
+extend JSValue {
+  // What JavaScript's `typeof` says of it, but `null` of null.
+  let .kind:String { String { _bytes: jsKind(self) } }
+}
+
+// As JavaScript's `String(x)` has it.
+extend JSValue:Printable {
+  let .text():String { String { _bytes: jsShow(self) } }
+}
+
+// `a === b` of two: what JavaScript's `Object.is` says.
+let jsSameValue(a:JSValue, b:JSValue):Bool { jsSame(a, b) }
+
+// What goes to JavaScript as a value of its own: a Bool as `true` or
+// `false`, a String as a string and Bytes as a Uint8Array, both copied.
+// A Float64 goes as it is, a number, an Int64 as a BigInt and a BigInt
+// as the BigInt it is.
+let jsFromString(x:String):JSValue { jsString(x._bytes) }
+
+// And what comes back: the value, if it is what the type says, a number
+// for a Float64 or an integer of 32 bits or fewer, a BigInt for an Int64,
+// a UInt64 or a BigInt. The host throws a TypeError if it is not.
+let jsToFloat64(v:JSValue):F64 { jsFloat(v) }
+let jsToFloat32(v:JSValue):F32 { F32(jsFloat(v)) }
+let jsToInt64(v:JSValue):I64 { jsInt(v) }
+let jsToUInt64(v:JSValue):U64 { U64::fromI64(jsInt(v)) }
+let jsToInt32(v:JSValue):I32 {
+  I32::fromI64(jsWhole(v, -2147483648, 2147483647))
+}
+let jsToInt16(v:JSValue):I16 { I16::fromI64(jsWhole(v, -32768, 32767)) }
+let jsToInt8(v:JSValue):I8 { I8::fromI64(jsWhole(v, -128, 127)) }
+let jsToUInt32(v:JSValue):U32 { U32::fromI64(jsWhole(v, 0, 4294967295)) }
+let jsToUInt16(v:JSValue):U16 { U16::fromI64(jsWhole(v, 0, 65535)) }
+let jsToUInt8(v:JSValue):U8 { U8::fromI64(jsWhole(v, 0, 255)) }
+let jsToBool(v:JSValue):Bool { jsTruth(v) }
+let jsToString(v:JSValue):String { String { _bytes: jsUTF8(v) } }
+let jsToBytes(v:JSValue):Bytes { jsData(v) }
+let jsToBigInt(v:JSValue):BigInt { jsBig(v) }
+let jsToJSValue(v:JSValue):JSValue { v }
+let jsToUnit(v:JSValue) {}
+
+// The Promise of what a Promise of JavaScript's comes to, as `take` makes
+// of it: what a function declared to give a `Promise<T>` gives. A value
+// that is no Promise is what it comes to, at once. One that is rejected
+// ends the program, as a trap does.
+let jsAwait<T>(given:JSValue, take:(JSValue):T):Promise<T> {
+  let p = Promise<T>()
+  let waited = jsAdopt(given)
+  jsThen(waited, asyncWait {
+    p.resolve(take(jsSettled(waited)))
+  })
+  p
+}

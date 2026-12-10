@@ -1,0 +1,3 @@
+use { now():Float64 } from './lib/.js'
+
+let main() {}

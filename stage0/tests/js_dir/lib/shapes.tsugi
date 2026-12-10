@@ -1,0 +1,9 @@
+// A module's JavaScript is found from the module's own file.
+use {
+  area(w:Float64, h:Float64):Float64,
+  label(s:String):String,
+} from './helper.js'
+
+export let rect(w:Float64, h:Float64):String {
+  label(String('rect ') ++ area(w, h).text())
+}

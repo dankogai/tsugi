@@ -16,6 +16,9 @@
 // twice: with tsugi's own BigInt and Promise, and built for a JavaScript
 // engine, with the engine's. Both must print the same. So is a test with a
 // tests/NAME.js.out, which is what it must print when it is built so.
+//
+// A test whose name begins with `js` is built for a JavaScript engine
+// alone: it uses the functions of a JavaScript module, a file beside it.
 
 import { CompileError } from "./ast.ts";
 import { compileToWasm, errno, formatError, run, runAsync } from "./compile.ts";
@@ -52,9 +55,11 @@ const all = programs(tests).map((name) => ({ name, from: tests })).concat(
 );
 
 const runs = all.flatMap((t) =>
-  t.from === tests &&
-    (/^(bigint|async|promise)/.test(t.name) ||
-      read(t.name.replace(/\.tsugi$/, ".js.out")) !== undefined)
+  t.from === tests && t.name.startsWith("js")
+    ? [{ ...t, js: true }]
+    : t.from === tests &&
+        (/^(bigint|async|promise)/.test(t.name) ||
+          read(t.name.replace(/\.tsugi$/, ".js.out")) !== undefined)
     ? [{ ...t, js: false }, { ...t, js: true }]
     : [{ ...t, js: false }]
 );
@@ -121,6 +126,8 @@ for (const { name, from, js } of runs) {
           return errno(e);
         }
       },
+      // A JavaScript module is where its path leads from the main file.
+      load: (path) => import(new URL(path, new URL(name, dir)).href),
     });
     equal(chunks.join(""), out);
     equal(errors.join(""), read(base + ".stderr") ?? "");

@@ -151,6 +151,7 @@ const files = [
   "stage0/bigint_js.tsugi",
   "stage0/promise.tsugi",
   "stage0/promise_js.tsugi",
+  "stage0/value_js.tsugi",
 ];
 
 // Runs `command` on every file and compares it with what stage0 says.
@@ -237,15 +238,31 @@ Deno.test(
 
 // `tsugi build --js FILE` writes the module that stage0 makes of the file
 // for a JavaScript engine: of the programs with a BigInt or a Promise in
-// them.
+// them, and of those that use a JavaScript module, or stops with the
+// error that stage0 does.
 Deno.test("compiler: agrees with stage0 on programs built with --js", () => {
   const big = files.filter((f) =>
-    /^stage0\/tests\/(bigint|eval|async|promise|fetch)[^/]*\.tsugi$/.test(f)
+    /^stage0\/tests\/(bigint|eval|async|promise|fetch|js)[^/]*(\/main)?\.tsugi$/
+      .test(f)
   );
   if (big.length < 2) throw new Error("no programs with a BigInt");
   for (const file of big) {
-    const want = compileToWasm(file, read, { js: true });
-    const made = tsugi(compiler(), ["build", "--js", file, "out.wasm"]).file;
+    const got = tsugi(compiler(), ["build", "--js", file, "out.wasm"]);
+    let want: Uint8Array;
+    try {
+      want = compileToWasm(file, read, { js: true });
+    } catch (e) {
+      if (!(e instanceof CompileError)) throw e;
+      const error = formatError(file, e) + "\n";
+      if (got.err !== error || got.status !== 1 || got.file !== undefined) {
+        throw new Error(
+          file + ": built with --js, stage0 says `" + error + "`, tsugi `" +
+            got.err + "`",
+        );
+      }
+      continue;
+    }
+    const made = got.file;
     if (made === undefined) throw new Error(file + ": no module written");
     if (want.length !== made.length || want.some((b, i) => b !== made[i])) {
       throw new Error(file + ": the modules built with --js differ");

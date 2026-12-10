@@ -1690,6 +1690,14 @@ was built then:
 use { area, Point } from 'https://example.com/lib/geometry.tsugi'
 ```
 
+And in a program built with `--js`, for a JavaScript engine, a module may
+be JavaScript. It has no types, so the file says what type each function
+it uses has, and [JavaScript.md](JavaScript.md) has the rest:
+
+```
+use { now():Float64, label(seconds:Float64):String } from './clock.js'
+```
+
 `export` is the one access control. `geometry.width(a, b)` in `main.tsugi`
 is an error, `` `geometry.width` is not exported by its module ``, and an
 exported function cannot take or give a type that is not exported. A

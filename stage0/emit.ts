@@ -33,6 +33,7 @@ import {
   type Capture,
   type Expr,
   fail,
+  type FnDecl,
   intRange,
   type Pattern,
   type Pos,
@@ -42,7 +43,7 @@ import {
   type Type,
   typeHead,
 } from "./ast.ts";
-import { implKey, type Info, MATH_ONE, MATH_TWO } from "./check.ts";
+import { type FnSig, implKey, type Info, MATH_ONE, MATH_TWO } from "./check.ts";
 import {
   RUNTIME_FUNCS,
   RUNTIME_JS_FUNCS,
@@ -333,7 +334,77 @@ export function emit(program: Program, info: Info): string {
   function isHost(t: Type): boolean {
     if (t.k !== "adt") return false;
     return (hostBig && t.name === "core.BigInt") ||
-      t.name === "core.JSPromise";
+      t.name === "core.JSPromise" || t.name === "core.JSValue";
+  }
+  // What the module imports of JavaScript modules: a function for each
+  // that a file uses and something calls.
+  const uses: string[] = [];
+  // A function of a JavaScript module, as the file that uses it knows it:
+  // one that calls the host's with what it was given, each as JavaScript
+  // has it, and gives what comes back as tsugi does. A Float64 and an
+  // Int64 cross as they are, a number and a BigInt; an integer of fewer
+  // bits is a number too; and the rest are values of the host's, which
+  // value_js.tsugi and the runtime make and take.
+  function jsFunction(wasmName: string, decl: FnDecl, sig: FnSig) {
+    js = true;
+    const pos = decl.pos;
+    const head = (t: Type) => typeHead(t)!.replace("core.", "");
+    let header = "(func " + wasmName;
+    let wires = "";
+    let call = "(call " + wasmName + "%js";
+    for (const [i, t] of sig.params.entries()) {
+      header += " (param $p" + i + " " + valType(t) + ")";
+      const x = "(local.get $p" + i + ")";
+      const name = head(t);
+      if (["Float64", "Float32", "Int64"].includes(name)) {
+        wires += " " + valType(t);
+        call += " " + x;
+      } else if (t.k === "sized" && t.bits < 64) {
+        wires += " f64";
+        call += " (f64.convert_i64_s " + x + ")";
+      } else if (name === "JSValue") {
+        wires += " (ref null extern)";
+        call += " (call $%rt.jsOut " + x + ")";
+      } else {
+        wires += " (ref extern)";
+        call += " " + (name === "BigInt" ? x : "(call " +
+          (name === "String"
+            ? fnRef("core.jsFromString", [], pos)
+            : name === "UInt64"
+            ? "$%rt.jsUnsigned"
+            : "$%rt.js" + name) +
+          " " + x + ")");
+      }
+    }
+    call += ")";
+    const ret = sig.ret;
+    let wire = "";
+    let body = call;
+    if (ret.k !== "unit") {
+      const name = head(ret);
+      if (["Float64", "Float32", "Int64", "UInt64"].includes(name)) {
+        wire = " (result " + valType(ret) + ")";
+      } else {
+        wire = " (result (ref null extern))";
+        const value = "(call $%rt.jsValue " + call + ")";
+        if (name === "Promise") {
+          const of = ret.k === "adt" ? ret.args[0] : ret;
+          body = "(call " + fnRef("core.jsAwait", [of], pos) + " " + value +
+            " " + fnValue("core.jsTo" + head(of), [], pos) + ")";
+        } else if (name === "JSValue") {
+          body = value;
+        } else {
+          body = "(call " + fnRef("core.jsTo" + name, [], pos) + " " + value +
+            ")";
+        }
+      }
+    }
+    uses.push(
+      '  (import "' + decl.js!.module + '" "' + decl.js!.name + '" (func ' +
+        wasmName + "%js" + (wires === "" ? "" : " (param" + wires + ")") +
+        wire + "))",
+    );
+    helpers.set(wasmName, "  " + header + result(ret) + "\n    " + body + ")");
   }
   // Making one of those is a call to the host, so one that is written
   // out, `42n` or the `1` of `x + 1`, is made the first time it is come
@@ -393,6 +464,10 @@ export function emit(program: Program, info: Info): string {
       fnSeen.add(wasmName);
       const decl = program.fns.find((f) => f.name === name)!;
       const sig = info.fns.get(name)!;
+      if (decl.js !== undefined) {
+        jsFunction(wasmName, decl, sig);
+        return wasmName;
+      }
       const env = bind(sig.tparams, targs);
       work.push({
         name: wasmName,
@@ -843,6 +918,11 @@ export function emit(program: Program, info: Info): string {
         // `bigSame` in core.tsugi.
         return "(call " + fnRef("core.bigSame", [], pos) + " " + l + " " + r +
           ")";
+      }
+      if (t.k === "adt" && t.name === "core.JSValue") {
+        // A value of JavaScript's, which is the one to say.
+        return "(call " + fnRef("core.jsSameValue", [], pos) + " " + l + " " +
+          r + ")";
       }
       const a = temp(t);
       const b = temp(t);
@@ -1826,7 +1906,8 @@ export function emit(program: Program, info: Info): string {
     ? ""
     : "\n  (rec\n    " + types.join("\n    ") + ")";
   return "(module" + RUNTIME_TYPES + rec + (js ? RUNTIME_JS_IMPORTS : "") +
-    RUNTIME_FUNCS + (js ? RUNTIME_JS_FUNCS : "") + "\n" +
+    uses.map((u) => "\n" + u).join("") + RUNTIME_FUNCS +
+    (js ? RUNTIME_JS_FUNCS : "") + "\n" +
     [
       ...globals,
       ...constants,

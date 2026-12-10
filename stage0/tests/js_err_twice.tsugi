@@ -1,0 +1,6 @@
+// A function that is used is the file's, under the name it is used by.
+use { same(x:Float64):Float64 } from './js_use.js'
+
+let same(x:Float64):Float64 { x }
+
+let main() {}

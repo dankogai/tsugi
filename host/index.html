@@ -196,6 +196,8 @@ $("run").addEventListener("click", async () => {
           input: encoder.encode($("input").value),
           write: to(false),
           error: to(true),
+          // A JavaScript module is where its path leads from this page.
+          load: (name) => import(new URL(name, location.href).href),
         }),
       );
       const ms = (t) => t.toFixed(0) + " ms";

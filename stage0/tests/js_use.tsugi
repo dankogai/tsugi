@@ -1,0 +1,117 @@
+// The functions of a JavaScript module, each used with the type it is
+// given here: what crosses, each way, and what comes back later.
+use {
+  twice(x:Float64):Float64,
+  twice(x:Float32):Float32 as double,
+  next(n:Int64):Int64,
+  describe(x:Float64):String,
+  describe(n:Int64):String as ofInt,
+  describe(n:Int32):String as ofSmall,
+  describe(n:UInt64):String as ofUnsigned,
+  describe(b:Bool):String as ofBool,
+  describe(s:String):String as ofString,
+  describe(n:BigInt):String as ofBig,
+  not(b:Bool):Bool,
+  shout(s:String):String,
+  reversed(b:Bytes):Bytes,
+  square(n:BigInt):BigInt,
+  join(a:Int8, b:UInt8, c:Int16, d:UInt16, e:Int32, f:UInt32):String,
+  keep(n:Int32),
+  held():Int32,
+} from './js_use.js'
+// A value of JavaScript's own is a `JSValue`, and a function may be used
+// under several types.
+use {
+  epoch():JSValue,
+  iso(d:JSValue):String,
+  nothing():JSValue,
+  missing():JSValue,
+  isNull(x:JSValue):Bool,
+  same(x:JSValue):JSValue,
+  same(x:Float64):JSValue as boxed,
+  same(x:JSValue):Float64 as number,
+  same(x:UInt64):UInt64 as unsigned,
+  same(x:Int8):Int8 as tiny,
+  same(x:UInt32):UInt32 as wide,
+} from './js_use.js'
+// What a function gives later is a Promise.
+use {
+  later(s:String):Promise<String>,
+  soon(n:Int64):Promise<Int64>,
+  same(x:Float64):Promise<Float64> as atOnce,
+  same(b:Bool):Promise<Bool> as truly,
+  same(n:Int16):Promise<Int16> as short,
+  same(v:JSValue):Promise<JSValue> as settled,
+  keep(n:Int32):Promise<Unit> as kept,
+  reversed(b:Bytes):Promise<Bytes> as back,
+  square(n:BigInt):Promise<BigInt> as squared,
+} from './js_use.js'
+
+async let waits() {
+  say(await later(String('sooner')))
+  say(await soon(21))
+  say(await atOnce(1.5))
+  say(await truly(true))
+  say(await short(-300))
+  say(iso(await settled(epoch())))
+  await kept(7)
+  say(held())
+  say(await back('xyz'))
+  say(await squared(4294967296n))
+  let all = [later(String('a')), later(String('b'))]
+  for p in all { say(await p) }
+}
+
+let main() {
+  say(twice(1.5))
+  say(double(1.25))
+  say(next(41))
+  say(describe(0.5))
+  say(ofInt(-7))
+  say(ofSmall(-7))
+  let most:U64 = 18446744073709551615
+  say(ofUnsigned(most))
+  say(ofBool(true))
+  say(ofString(String('text')))
+  say(ofBig(123456789012345678901234567890n))
+  say(not(false))
+  say(shout(String('hello')))
+  say(reversed('abc'))
+  say(reversed('').count)
+  say(square(12345678901234567890n))
+  say(join(-128, 255, -32768, 65535, -2147483648, 4294967295))
+  keep(42)
+  say(held())
+  say(unsigned(most))
+  say(tiny(-128))
+  say(wide(4294967295))
+  // Arguments by name, and a function as a value.
+  say(twice(x: 4.0))
+  say([1.0, 2.0, 3.0].map(twice))
+  let f = shout
+  say(f(String('value')))
+  // A value of JavaScript's.
+  let d = epoch()
+  say(iso(d))
+  say(d.kind)
+  say(d === d)
+  say(d === epoch())
+  say(same(d) === d)
+  let n = nothing()
+  say(n)
+  say(n.kind)
+  say(isNull(n))
+  say(isNull(d))
+  say(n === nothing())
+  say(missing())
+  say(missing().kind)
+  let x = boxed(2.5)
+  say(x)
+  say(x.kind)
+  say(number(x) + 1.0)
+  say(x.text().count)
+  let many = [boxed(1.0), n, x]
+  say(many.count)
+  say(many[2] === x)
+  waits()
+}

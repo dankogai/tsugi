@@ -309,7 +309,10 @@ export function dump(program: Program): string {
       depth,
       "fn " + f.name + " " + f.short + " " + at(f.pos) +
         (f.self ? " self" : "") + selfTy(f.selfTy) +
-        (f.exported ? " export" : ""),
+        (f.exported ? " export" : "") +
+        (f.js === undefined
+          ? ""
+          : " js " + f.js.module + " " + f.js.name + " " + at(f.js.pos)),
     );
     typeParams(f.tparams, depth + 1);
     params(f.params, depth + 1);

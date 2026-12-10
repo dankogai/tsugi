@@ -649,6 +649,7 @@ function mathIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
 function jsIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
   const J: Type = { k: "adt", name: "core.BigInt", args: [] };
   const P: Type = { k: "adt", name: "core.JSPromise", args: [] };
+  const V: Type = { k: "adt", name: "core.JSValue", args: [] };
   const out: Record<string, { params: Type[]; ret: Type }> = {
     jsFromI64: { params: [INT], ret: J },
     jsToI64: { params: [J], ret: INT },
@@ -678,6 +679,21 @@ function jsIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
     jsFetch: { params: [BYTES], ret: P },
     jsFetchStatus: { params: [P], ret: INT },
     jsFetchText: { params: [P, INT], ret: BYTES },
+    // And value_js.tsugi: what crosses to the functions of a JavaScript
+    // module and back, and the Promise one of them gave.
+    jsString: { params: [BYTES], ret: V },
+    jsUTF8: { params: [V], ret: BYTES },
+    jsData: { params: [V], ret: BYTES },
+    jsShow: { params: [V], ret: BYTES },
+    jsKind: { params: [V], ret: BYTES },
+    jsTruth: { params: [V], ret: BOOL },
+    jsFloat: { params: [V], ret: FLOAT },
+    jsInt: { params: [V], ret: INT },
+    jsWhole: { params: [V, INT, INT], ret: INT },
+    jsBig: { params: [V], ret: J },
+    jsSame: { params: [V, V], ret: BOOL },
+    jsAdopt: { params: [V], ret: P },
+    jsSettled: { params: [P], ret: V },
   };
   for (const op of ["Add", "Sub", "Mul", "Div", "Rem", "And", "Or", "Xor"]) {
     out["js" + op] = { params: [J, J], ret: J };
@@ -920,6 +936,40 @@ function resolveType(
   return ty;
 }
 
+// Whether a value of type `t` crosses to JavaScript and back: a number, a
+// Bool, a String, Bytes, a BigInt, or a value of JavaScript's own.
+function crosses(t: Type): boolean {
+  if (t.k === "adt") {
+    return ["core.String", "core.BigInt", "core.JSValue"].includes(t.name);
+  }
+  return ["int", "sized", "float", "float32", "bool", "bytes"].includes(t.k);
+}
+
+// A function of a JavaScript module takes what crosses, and gives that,
+// the Promise of that or of nothing, or nothing.
+function crossing(f: FnDecl, sig: FnSig) {
+  const what = "a number, a `Bool`, a `String`, a `Bytes`, a `BigInt` or " +
+    "a `JSValue`";
+  for (const [i, t] of sig.params.entries()) {
+    if (crosses(t)) continue;
+    fail(
+      f.params[i].ty.pos,
+      "a function of a JavaScript module takes " + what + ", not " +
+        showType(t),
+    );
+  }
+  const ret = sig.ret;
+  const given = ret.k === "adt" && ret.name === "core.Promise"
+    ? ret.args[0]
+    : ret;
+  if (given.k === "unit" || crosses(given)) return;
+  fail(
+    f.ret!.pos,
+    "a function of a JavaScript module gives " + what +
+      ", a `Promise` of one or of nothing, or nothing, not " + showType(ret),
+  );
+}
+
 export function check(program: Program): Info {
   selfType = undefined;
   const info: Info = {
@@ -933,6 +983,17 @@ export function check(program: Program): Info {
     conforms: new Map(),
     local: new Map(),
   };
+  // The functions of a JavaScript module are the host's to call, which a
+  // program built for a JavaScript engine has one that can.
+  const used = program.fns.find((f) => f.js !== undefined);
+  if (
+    used !== undefined && !program.types.some((d) => d.name === "core.JSValue")
+  ) {
+    fail(
+      used.js!.pos,
+      "a program that uses a JavaScript module is built with `--js`",
+    );
+  }
   // What each module keeps to itself is known before any name is read.
   for (const d of [...program.types, ...program.aliases]) {
     if (!d.exported && keeps(d.mod)) info.local.set(d.name, d.mod.name);
@@ -1187,6 +1248,7 @@ export function check(program: Program): Info {
       defaults: defaultsOf(f.params),
       names: f.params.map((p) => p.name),
     });
+    if (f.js !== undefined) crossing(f, info.fns.get(f.name)!);
   }
   // Impls. Each method is an ordinary function under a name of its own,
   // generic in the impl's type parameters.
@@ -1630,7 +1692,8 @@ export function check(program: Program): Info {
     global.ready = true;
     inits.push(init);
   }
-  for (const f of program.fns) checkFn(f, info);
+  // A function of a JavaScript module has no body to look at.
+  for (const f of program.fns) if (f.js === undefined) checkFn(f, info);
   program.fns.push(...inits);
 
   // A file with statements at its top is its own program. One without

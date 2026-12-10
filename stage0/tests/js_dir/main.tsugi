@@ -1,0 +1,14 @@
+// JavaScript modules by their paths: beside this file, in a directory
+// under it, and one that a module uses from where it is. Each file gives
+// the functions it uses its own names and types.
+use shapes from './lib/shapes.tsugi'
+use { label(s:String):String } from './top.js'
+use { label(s:String):String as inner } from './lib/helper.js'
+use { area(w:Int32, h:Int32):Int32 } from './lib/../lib/helper.js'
+
+let main() {
+  say(shapes.rect(3.0, 4.0))
+  say(label(String('top')))
+  say(inner(String('lib')))
+  say(area(6, 7))
+}

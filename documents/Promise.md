@@ -289,6 +289,10 @@ async let main() {
 }
 ```
 
+There too, a function of a [JavaScript module](JavaScript.md#a-promise)
+that gives a Promise of the engine's is declared to give a `Promise<T>`,
+and gives one of these.
+
 Only a JavaScript engine has anything to fetch with. Anywhere else, and in
 a program built without `--js`, it is the Promise of `.err(.unsupported)`,
 which prints as `fetch needs a JavaScript engine: build with --js`.

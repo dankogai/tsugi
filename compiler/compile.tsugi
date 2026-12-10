@@ -218,6 +218,8 @@ export let load(path:Bytes, js:Bool = false):ast.Program {
   // And so is what a Promise is made of.
   if js {
     loader.add('promise_js.tsugi', 'core', corelib.promiseJS)
+    // And a value of JavaScript's, for the functions of its modules.
+    loader.add('value_js.tsugi', 'core', corelib.valueJS)
   } else {
     loader.add('promise.tsugi', 'core', corelib.promise)
   }

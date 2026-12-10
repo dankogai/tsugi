@@ -180,6 +180,9 @@ show(var mods, 'use units from \'./evalshapes.tsugi\'')
 show(var mods, 'use far from \'evalunits.tsugi\'')
 // A module by its URL is one that was fetched: world_url.tsugi has more.
 show(var mods, 'use far from \'https://tsugi.example/far.tsugi\'')
+// What is evaluated is run by the program, which a host's function is
+// not there for.
+show(var mods, 'use { now():Float64 } from \'./clock.js\'')
 // Some of a module's names, used bare, which stay for the pieces after.
 show(var mods, 'use { area, Rect as R } from \'./evalshapes.tsugi\'; area(R(3, 4))')
 show(var mods, 'area(R(2, 2))')

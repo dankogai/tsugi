@@ -51,7 +51,9 @@ A program runs in a JavaScript engine too: [Deno](https://deno.com), Node,
 Bun or a browser, by the [host](host/README.md) for them. Built with `--js`
 it has the engine's [`BigInt`](documents/BigInt.md), several times faster
 than tsugi's own, and its [`Promise`](documents/Promise.md), with `fetch`;
-and then it needs such an engine.
+and it can call [JavaScript](documents/JavaScript.md), the functions of a
+module that it uses with their types,
+`use { now():Float64 } from './clock.js'`. Then it needs such an engine.
 
 ```bash
 bin/tsugi run --js big.tsugi      # build it in memory and run it
@@ -93,6 +95,8 @@ The [documents](documents/) folder has the full story:
   functions and values every program has
 - [World](documents/World.md): `eval`, which runs tsugi source while the
   program runs
+- [JavaScript](documents/JavaScript.md): the functions of JavaScript
+  modules, and `JSValue`
 - [features](documents/features.md): everything the language has, a
   line or a few each
 - [design](documents/design.md): the decisions and their reasons

@@ -1,0 +1,1 @@
+err_use_js_whole.tsugi:2:16: error: a JavaScript module is used by its functions, each with its type: `use { name():Type } from './clock.js'`

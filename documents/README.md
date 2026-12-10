@@ -41,13 +41,14 @@ And so has each kind of declaration:
 | [union.md](union.md)   | `union`: choices, `match`, `nil`                   |
 | [trait.md](trait.md)   | `trait`: promises, bounds, the standard traits     |
 
-And three pages cut across the types:
+And four pages cut across the types:
 
 | Document                     | Covers                                         |
 | ---------------------------- | ---------------------------------------------- |
 | [literals.md](literals.md)   | every way to write a value out                 |
 | [operators.md](operators.md) | every operator, its binding and its meaning    |
 | [Toplevel.md](Toplevel.md)   | the functions and values known by bare name    |
+| [JavaScript.md](JavaScript.md) | the functions of JavaScript modules, and `JSValue` |
 
 Structs, unions, enums and functions are types a program declares; the
 tour and the reference cover them.

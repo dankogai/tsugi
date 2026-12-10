@@ -12,7 +12,9 @@
 #   6. where there is Deno, Node or Bun, the tests of BigInt and of Promise
 #      are built with `--js` and run by bin/tsugi-js, a JavaScript engine's
 #      BigInt and Promise in place of tsugi's own, and must print the same;
-#      and `fetch`, which only such an engine has, what fetch.js.out says.
+#      and `fetch`, which only such an engine has, what fetch.js.out says;
+#      and the tests whose names begin with `js`, which use the functions
+#      of JavaScript modules and are built no other way.
 #
 # Run it from anywhere: sh bootstrap/test.sh
 set -eu
@@ -53,6 +55,8 @@ chmod 555 forbidden
 passed=0
 failed=0
 for source in *.tsugi */main.tsugi; do
+  # One that uses a JavaScript module is for a JavaScript engine, below.
+  case $source in js*) continue ;; esac
   base=${source%.tsugi}
   base=${base%/main}
   rm -f "$work/out" "$work/err"
@@ -142,14 +146,29 @@ echo "ok   tsugi needs"
 # NAME.js.out, it prints that instead. It needs such an engine to run: each
 # that is here is tried, by way of bin/tsugi-js, with the module that
 # `tsugi build --js` wrote and with the program built in memory.
+#
+# A test whose name begins with `js` uses the functions of a JavaScript
+# module, a file it names by its path from its own, so its module is
+# written beside its source. With a NAME.err, it must not compile.
 ran=0
 for engine in deno node bun; do
   command -v "$engine" >/dev/null 2>&1 || continue
   ran=$((ran + 1))
-  for source in bigint*.tsugi async*.tsugi promise*.tsugi fetch.tsugi; do
+  for source in bigint*.tsugi async*.tsugi promise*.tsugi fetch.tsugi \
+    js*.tsugi js*/main.tsugi; do
     base=${source%.tsugi}
-    want=$base.out
-    if [ -f "$base.js.out" ]; then want=$base.js.out; fi
+    name=${base%/main}
+    if [ -f "$name.err" ]; then
+      status=0
+      tsugi build --js "$source" "$base.js.wasm" 2>"$work/err" || status=$?
+      if [ "$status" -ne 1 ] || ! cmp -s "$work/err" "$name.err"; then
+        echo "FAIL $source: built with --js, the error differs" >&2
+        exit 1
+      fi
+      continue
+    fi
+    want=$name.out
+    if [ -f "$name.js.out" ]; then want=$name.js.out; fi
     tsugi build --js "$source" "$base.js.wasm"
     for program in "$base.js.wasm" "--js $source"; do
       # shellcheck disable=SC2086
@@ -161,8 +180,8 @@ for engine in deno node bun; do
       fi
     done
   done
-  echo "ok   BigInt and Promise by a JavaScript engine: $engine"
+  echo "ok   BigInt, Promise and modules of a JavaScript engine: $engine"
 done
 if [ "$ran" -eq 0 ]; then
-  echo "skip BigInt and Promise by a JavaScript engine: no deno, node or bun"
+  echo "skip what needs a JavaScript engine: no deno, node or bun"
 fi

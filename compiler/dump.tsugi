@@ -333,8 +333,13 @@ let exportMark(exported:Bool):Bytes { if exported { ' export' } else { '' } }
 
 let fnDecl(f:ast.FnDecl, depth:I64) {
   let mark = if f.takesSelf { ' self' } else { '' }
+  let js = if f.isJS {
+    ' js ' ++ f.js.module ++ ' ' ++ f.js.name ++ ' ' ++ at(f.js.pos)
+  } else {
+    ''
+  }
   line(depth, 'fn ' ++ f.name ++ ' ' ++ f.short ++ ' ' ++ at(f.pos) ++ mark ++
-    selfTy(f.selfTy) ++ exportMark(f.exported))
+    selfTy(f.selfTy) ++ exportMark(f.exported) ++ js)
   typeParams(f.tparams, depth + 1)
   params(f.params, depth + 1)
   if let r = f.ret { typeExpr(r, depth + 1, 'ret: ') }

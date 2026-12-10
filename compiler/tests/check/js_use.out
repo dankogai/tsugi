@@ -1,0 +1,52 @@
+3
+2.5
+42
+number 0.5
+bigint -7
+number -7
+bigint 18446744073709551615
+boolean true
+string text
+bigint 123456789012345678901234567890
+true
+HELLO!
+cba
+0
+152415787532388367501905199875019052100
+number -128, number 255, number -32768, number 65535, number -2147483648, number 4294967295
+42
+18446744073709551615
+-128
+4294967295
+8
+[2, 4, 6]
+VALUE!
+1970-01-01T00:00:00.000Z
+object
+true
+false
+true
+null
+null
+true
+false
+true
+undefined
+undefined
+2.5
+number
+3.5
+3
+3
+true
+sooner, later
+42
+1.5
+true
+-300
+1970-01-01T00:00:00.000Z
+7
+zyx
+18446744073709551616
+a, later
+b, later

@@ -42,8 +42,8 @@ repository, and on the samples in `compiler/tests`, and has the compiler
 build itself twice over. The compiler carries the runtime prelude and the
 source of `core` inside itself: `runtime.tsugi` and `corelib.tsugi` are
 written by `deno task embed`, which is to be run after changing `runtime.ts`,
-`core.tsugi`, `bigint.tsugi` or `bigint_js.tsugi`, and a test fails if it
-was not.
+`core.tsugi` or one of the other files of core in `stage0`, and a test
+fails if it was not.
 
 `bootstrap/tsugi.wasm` is a compiler built earlier, kept so that the
 compiler can be built without stage0. It need not be the newest, only able

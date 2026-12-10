@@ -1,0 +1,1 @@
+js_err_call.tsugi:4:24: error: argument 1 of `twice` must be Float64, found Bytes

@@ -1,0 +1,1 @@
+err_use_js.tsugi:2:7: error: a program that uses a JavaScript module is built with `--js`

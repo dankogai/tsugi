@@ -1,0 +1,4 @@
+// A JavaScript module has no types to be used whole by.
+use clock from './clock.js'
+
+let main() {}

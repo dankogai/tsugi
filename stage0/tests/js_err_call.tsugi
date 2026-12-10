@@ -1,0 +1,4 @@
+// It is called as any function is, with what its type says.
+use { twice(x:Float64):Float64 } from './js_use.js'
+
+let main() { say(twice('two')) }

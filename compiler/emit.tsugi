@@ -601,6 +601,15 @@ struct Emitter {
   // The variables that hold the BigInts of the host's that are written
   // out, each made once.
   .constants:[Bytes] = [],
+  // What the module imports of JavaScript modules: a function for each
+  // that a file uses and something calls.
+  .uses:[Bytes] = [],
+}
+
+// The name of a type as value_js.tsugi has it: `String` of `core.String`.
+let jsHead(t:ast.Type):Bytes {
+  let head = ast.sure(ast.typeHead(t))
+  if head.startsWith('core.') { head.slice(5, head.count) } else { head }
 }
 
 extend Emitter {
@@ -636,6 +645,10 @@ extend Emitter {
       }
       .fnSeen[wasmName] = true
       let decl = ast.sure(.decls[name])
+      if decl.isJS {
+        .jsFunction(wasmName, decl, decl.js, sig)
+        return wasmName
+      }
       let env = ast.bind(sig.tparams, targs)
       var params:[ast.Capture] = []
       var inout:[Bool] = []
@@ -688,12 +701,103 @@ extend Emitter {
     '(struct.new ' ++ fnType ++ ' (ref.func ' ++ wrapper ++ '))'
   }
 
+  // A function of a JavaScript module, as the file that uses it knows it:
+  // one that calls the host's with what it was given, each as JavaScript
+  // has it, and gives what comes back as tsugi does. A Float64 and an
+  // Int64 cross as they are, a number and a BigInt; an integer of fewer
+  // bits is a number too; and the rest are values of the host's, which
+  // value_js.tsugi and the runtime make and take.
+  var .jsFunction(
+    wasmName:Bytes,
+    decl:ast.FnDecl,
+    origin:ast.JSUse,
+    sig:check.FnSig,
+  ) {
+    .js = true
+    let pos = decl.pos
+    var header = '(func ' ++ wasmName
+    var wires = ''
+    var call = '(call ' ++ wasmName ++ '%js'
+    for i in 0 ..< sig.params.count {
+      let t = sig.params[i]
+      let n = i.text().bytes
+      header ++= ' (param $p' ++ n ++ ' ' ++ .valType(t) ++ ')'
+      let x = '(local.get $p' ++ n ++ ')'
+      let name = jsHead(t)
+      let small = match t {
+        .sizedTy(bits, _) => bits < 64,
+        _ => false,
+      }
+      if name == 'Float64' || name == 'Float32' || name == 'Int64' {
+        wires ++= ' ' ++ .valType(t)
+        call ++= ' ' ++ x
+      } else if small {
+        wires ++= ' f64'
+        call ++= ' (f64.convert_i64_s ' ++ x ++ ')'
+      } else if name == 'JSValue' {
+        wires ++= ' (ref null extern)'
+        call ++= ' (call $%rt.jsOut ' ++ x ++ ')'
+      } else if name == 'BigInt' {
+        wires ++= ' (ref extern)'
+        call ++= ' ' ++ x
+      } else {
+        let by = if name == 'String' {
+          .fnRef('core.jsFromString', [], pos)
+        } else if name == 'UInt64' {
+          '$%rt.jsUnsigned'
+        } else {
+          '$%rt.js' ++ name
+        }
+        wires ++= ' (ref extern)'
+        call ++= ' (call ' ++ by ++ ' ' ++ x ++ ')'
+      }
+    }
+    call ++= ')'
+    var wire = ''
+    var body = call
+    let nothing = match sig.ret {
+      .unitTy => true,
+      _ => false,
+    }
+    if !nothing {
+      let name = jsHead(sig.ret)
+      if name == 'Float64' || name == 'Float32' || name == 'Int64' ||
+        name == 'UInt64' {
+        wire = ' (result ' ++ .valType(sig.ret) ++ ')'
+      } else {
+        wire = ' (result (ref null extern))'
+        let value = '(call $%rt.jsValue ' ++ call ++ ')'
+        if name == 'Promise' {
+          let of = match sig.ret {
+            .adtTy(_, args, _) => args[0],
+            _ => sig.ret,
+          }
+          let wait = .fnRef('core.jsAwait', [of], pos)
+          let take = .fnValue('core.jsTo' ++ jsHead(of), [], pos)
+          body = '(call ' ++ wait ++ ' ' ++ value ++ ' ' ++ take ++ ')'
+        } else if name == 'JSValue' {
+          body = value
+        } else {
+          let take = .fnRef('core.jsTo' ++ name, [], pos)
+          body = '(call ' ++ take ++ ' ' ++ value ++ ')'
+        }
+      }
+    }
+    let params = if wires == '' { '' } else { ' (param' ++ wires ++ ')' }
+    .uses.push('  (import "' ++ origin.module ++ '" "' ++ origin.name ++
+      '" (func ' ++ wasmName ++ '%js' ++ params ++ wire ++ '))')
+    .helpers[wasmName] = '  ' ++ header ++ .result(sig.ret) ++ '\n    ' ++
+      body ++ ')'
+  }
+
   // Whether `t` is the BigInt of a JavaScript engine, a value of the
   // host's: where the struct has no fields, as in bigint_js.tsugi. So is
-  // a JSPromise, the engine's Promise, of promise_js.tsugi.
+  // a JSPromise, the engine's Promise, of promise_js.tsugi, and a
+  // JSValue, any value of the engine's, of value_js.tsugi.
   let .isHost(t:ast.Type):Bool {
     if ast.kind(t) != 'adt' { return false }
     if adtName(t) == 'core.JSPromise' { return true }
+    if adtName(t) == 'core.JSValue' { return true }
     if adtName(t) != 'core.BigInt' { return false }
     ast.sure(.info.adts[adtName(t)]).fields.count == 0
   }
@@ -1171,6 +1275,11 @@ extend Code {
       // A number, whatever it is made of: the same number, the work of
       // `bigSame` in core.tsugi.
       let same = .em^.fnRef('core.bigSame', [], pos)
+      return '(call ' ++ same ++ ' ' ++ l ++ ' ' ++ r ++ ')'
+    }
+    if k == 'adt' && adtName(t) == 'core.JSValue' {
+      // A value of JavaScript's, which is the one to say.
+      let same = .em^.fnRef('core.jsSameValue', [], pos)
       return '(call ' ++ same ++ ' ' ++ l ++ ' ' ++ r ++ ')'
     }
     let a = .temp(t)
@@ -2336,7 +2445,8 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
   } else {
     '\n  (rec\n    ' ++ all.joined(separator: '\n    ') ++ ')'
   }
-  let imports = if em.js { runtime.jsImports } else { '' }
+  var imports = if em.js { runtime.jsImports } else { '' }
+  for u in em.uses { imports ++= '\n' ++ u }
   let more = if em.js { runtime.jsFuncs } else { '' }
   '(module' ++ runtime.types ++ rec ++ imports ++ runtime.funcs ++ more ++
     '\n' ++

@@ -707,6 +707,11 @@ const jsName = (name: string) =>
 // gathers what `parsePart` gives it for `parseEnd` to read. `div` and
 // `rem` give null for a division by zero, which the host is the one to
 // see: asking it first would be a call more for every division.
+//
+// The module `value` is what value_js.tsugi calls, and what the functions
+// of a JavaScript module are called through: a `JSValue` is any value of
+// the engine's, and these make one of bytes or a Bool, and say what one
+// is. The host throws where one is not what was declared.
 export const RUNTIME_JS_IMPORTS = "\n" +
   JS_IMPORTS.map(([name, params, result]) =>
     '  (import "bigint" "' + name + '"\n    (func ' + jsName(name) +
@@ -734,7 +739,36 @@ export const RUNTIME_JS_IMPORTS = "\n" +
     (func $%rt.jsFetchStatus (param (ref extern)) (result i64)))
   (import "promise" "fetchText"
     (func $%js.fetchText (param (ref extern) i32) (result i32)))
-  (import "promise" "fetchCopy" (func $%js.fetchCopy (param i32 i32 i32)))`;
+  (import "promise" "fetchCopy" (func $%js.fetchCopy (param i32 i32 i32)))
+  (import "promise" "adopt"
+    (func $%rt.jsAdopt (param (ref extern)) (result (ref extern))))
+  (import "promise" "value"
+    (func $%rt.jsSettled (param (ref extern)) (result (ref extern))))
+  (import "value" "part" (func $%jv.part (param i32 i32)))
+  (import "value" "string" (func $%jv.string (result (ref extern))))
+  (import "value" "bytes" (func $%jv.bytes (result (ref extern))))
+  (import "value" "text" (func $%jv.text (param (ref extern)) (result i32)))
+  (import "value" "data" (func $%jv.data (param (ref extern)) (result i32)))
+  (import "value" "show" (func $%jv.show (param (ref extern)) (result i32)))
+  (import "value" "kind" (func $%jv.kind (param (ref extern)) (result i32)))
+  (import "value" "copy" (func $%jv.copy (param i32 i32 i32)))
+  (import "value" "null" (func $%jv.null (result (ref extern))))
+  (import "value" "out"
+    (func $%rt.jsOut (param (ref extern)) (result (ref null extern))))
+  (import "value" "bool" (func $%rt.jsBool (param i32) (result (ref extern))))
+  (import "value" "truth"
+    (func $%rt.jsTruth (param (ref extern)) (result i32)))
+  (import "value" "float"
+    (func $%rt.jsFloat (param (ref extern)) (result f64)))
+  (import "value" "int" (func $%rt.jsInt (param (ref extern)) (result i64)))
+  (import "value" "whole"
+    (func $%rt.jsWhole (param (ref extern) i64 i64) (result i64)))
+  (import "value" "big"
+    (func $%rt.jsBig (param (ref extern)) (result (ref extern))))
+  (import "value" "unsigned"
+    (func $%rt.jsUnsigned (param i64) (result (ref extern))))
+  (import "value" "same"
+    (func $%rt.jsSame (param (ref extern) (ref extern)) (result i32)))`;
 
 export const RUNTIME_JS_FUNCS = `
   ;; The quotient and the remainder of two BigInts. A division by zero
@@ -854,4 +888,81 @@ export const RUNTIME_JS_FUNCS = `
             (br $copy)))
         (local.set $i (i32.add (local.get $i) (local.get $k)))
         (br $chunk)))
-    (ref.as_non_null (local.get $r)))`;
+    (ref.as_non_null (local.get $r)))
+
+  ;; What a function of a JavaScript module gave, as a JSValue: JavaScript's
+  ;; null is no value of the host's to WebAssembly, so the host has a
+  ;; value of its own that stands for it, which \`jsOut\` makes null again.
+  (func $%rt.jsValue (param $x (ref null extern)) (result (ref extern))
+    (if (result (ref extern)) (ref.is_null (local.get $x))
+      (then (call $%jv.null))
+      (else (ref.as_non_null (local.get $x)))))
+
+  ;; Bytes cross to the host as digits do, a part at a time, and it makes
+  ;; a string of them all, which they are the UTF-8 of, or a Uint8Array.
+  (func $%rt.jsSend (param $s (ref $Bytes))
+    (local $n i32) (local $i i32) (local $k i32)
+    (local.set $n (array.len (local.get $s)))
+    (block $done
+      (loop $chunk
+        (br_if $done (i32.ge_u (local.get $i) (local.get $n)))
+        (local.set $k (i32.const 0))
+        (block $full
+          (loop $copy
+            (br_if $full (i32.ge_u (local.get $i) (local.get $n)))
+            (br_if $full (i32.ge_u (local.get $k) (i32.const 32768)))
+            (i32.store8
+              (i32.add (i32.const 16) (local.get $k))
+              (array.get_u $Bytes (local.get $s) (local.get $i)))
+            (local.set $i (i32.add (local.get $i) (i32.const 1)))
+            (local.set $k (i32.add (local.get $k) (i32.const 1)))
+            (br $copy)))
+        (call $%jv.part (i32.const 16) (local.get $k))
+        (br $chunk))))
+
+  (func $%rt.jsString (param $s (ref $Bytes)) (result (ref extern))
+    (call $%rt.jsSend (local.get $s))
+    (call $%jv.string))
+
+  (func $%rt.jsBytes (param $s (ref $Bytes)) (result (ref extern))
+    (call $%rt.jsSend (local.get $s))
+    (call $%jv.bytes))
+
+  ;; And back: the host keeps the bytes of what it was asked for, \`$n\` of
+  ;; them, and hands them over a part at a time.
+  (func $%rt.jsTake (param $n i32) (result (ref $Bytes))
+    (local $r (ref null $Bytes)) (local $i i32) (local $k i32) (local $j i32)
+    (local.set $r (array.new_default $Bytes (local.get $n)))
+    (block $done
+      (loop $chunk
+        (br_if $done (i32.ge_u (local.get $i) (local.get $n)))
+        (local.set $k (i32.sub (local.get $n) (local.get $i)))
+        (if (i32.gt_u (local.get $k) (i32.const 32768))
+          (then (local.set $k (i32.const 32768))))
+        (call $%jv.copy (local.get $i) (i32.const 16) (local.get $k))
+        (local.set $j (i32.const 0))
+        (block $copied
+          (loop $copy
+            (br_if $copied (i32.ge_u (local.get $j) (local.get $k)))
+            (array.set $Bytes (local.get $r)
+              (i32.add (local.get $i) (local.get $j))
+              (i32.load8_u (i32.add (i32.const 16) (local.get $j))))
+            (local.set $j (i32.add (local.get $j) (i32.const 1)))
+            (br $copy)))
+        (local.set $i (i32.add (local.get $i) (local.get $k)))
+        (br $chunk)))
+    (ref.as_non_null (local.get $r)))
+
+  ;; The UTF-8 of a string, the bytes of a Uint8Array, what \`String\` of
+  ;; JavaScript makes of any value, and what \`typeof\` says of it.
+  (func $%rt.jsUTF8 (param $x (ref extern)) (result (ref $Bytes))
+    (call $%rt.jsTake (call $%jv.text (local.get $x))))
+
+  (func $%rt.jsData (param $x (ref extern)) (result (ref $Bytes))
+    (call $%rt.jsTake (call $%jv.data (local.get $x))))
+
+  (func $%rt.jsShow (param $x (ref extern)) (result (ref $Bytes))
+    (call $%rt.jsTake (call $%jv.show (local.get $x))))
+
+  (func $%rt.jsKind (param $x (ref extern)) (result (ref $Bytes))
+    (call $%rt.jsTake (call $%jv.kind (local.get $x))))`;

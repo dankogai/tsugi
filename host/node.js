@@ -14,7 +14,7 @@
 
 import fs from "node:fs";
 import process from "node:process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { command } from "./tsugi.js";
 
 /**
@@ -109,6 +109,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     await command(process.argv.slice(2), {
       host: shellHost,
       read: (path) => fs.readFileSync(path),
+      load: (path) => import(pathToFileURL(path).href),
       compiler,
       warn: (text) => console.error(text),
     }),

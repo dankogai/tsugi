@@ -1,6 +1,7 @@
 // The host of a tsugi program in a JavaScript engine: WASI as far as the
 // runtime prelude asks for it, and for a program built with `--js` the
-// engine's BigInt, and its Promise, timers and `fetch`. It is plain
+// engine's BigInt, and its Promise, timers and `fetch`, and the functions
+// of the JavaScript modules the program uses. It is plain
 // JavaScript that asks nothing of where it runs,
 // so Deno, Node, Bun and a browser all take it as it is. What a program
 // sees of the world is a `Host`, a handful of functions: deno.js and
@@ -32,6 +33,10 @@
  *             for writing, and with all of it when the file is closed
  *   makeDirectory makes a directory in one that is there: 0, or WASI's
  *             number for why not, which is 20 if something is there
+ *   load      the JavaScript module that the program uses by `name`, which
+ *             is its path from the program's own file, `./lib/clock.js`:
+ *             what `import()` gives of it. A host without it runs only
+ *             programs that use none
  * @typedef {{
  *   write: (bytes: Uint8Array) => void,
  *   error: (bytes: Uint8Array) => void,
@@ -40,6 +45,7 @@
  *   readFile: (path: string) => Uint8Array | number,
  *   writeFile: (path: string, data: Uint8Array) => number,
  *   makeDirectory: (path: string) => number,
+ *   load?: (name: string) => Promise<Record<string, unknown>>,
  * }} Host
  */
 
@@ -124,6 +130,103 @@ export function jsBigInt(memory) {
   return made;
 }
 
+// What stands for JavaScript's null in a program: to WebAssembly null is
+// no value of the host's, so a `JSValue` that is null is this, and is
+// made null again on its way out.
+const NULL = Symbol("null");
+
+/** @param {unknown} x */
+const held = (x) => x === null ? NULL : x;
+/** @param {unknown} x */
+const real = (x) => x === NULL ? null : x;
+
+// What a value is, for saying that it is not what was declared.
+/** @param {unknown} x */
+function described(x) {
+  if (x === null) return "null";
+  if (typeof x === "string") return JSON.stringify(x);
+  if (typeof x === "bigint") return x + "n";
+  if (typeof x === "function") return "a function";
+  if (typeof x === "object") return "an object";
+  return String(x);
+}
+
+/**
+ * @param {unknown} x
+ * @param {string} wanted
+ * @returns {never}
+ */
+function unfit(x, wanted) {
+  throw new TypeError(
+    "JavaScript gave " + described(real(x)) + " where " + wanted +
+      " was declared",
+  );
+}
+
+// The values of this engine, for a program that uses the functions of a
+// JavaScript module: what the module `value` of its imports is. `memory`
+// gives the program's memory, which text and bytes cross through.
+/** @param {() => WebAssembly.Memory} memory */
+export function jsValue(memory) {
+  // What `part` gathers, and the bytes that `copy` hands over.
+  /** @type {Uint8Array[]} */
+  let parts = [];
+  /** @type {Uint8Array} */
+  let handing = new Uint8Array(0);
+  const gathered = () => {
+    const all = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
+    let at = 0;
+    for (const part of parts) {
+      all.set(part, at);
+      at += part.length;
+    }
+    parts = [];
+    return all;
+  };
+  /** @param {Uint8Array} bytes */
+  const hand = (bytes) => {
+    handing = bytes;
+    return bytes.length;
+  };
+  const encoder = new TextEncoder();
+  /** @type {Record<string, (...given: any[]) => any>} */
+  const made = {
+    part: (at, n) => {
+      parts.push(new Uint8Array(memory().buffer, at, n).slice());
+    },
+    // A byte order mark is a character like any other.
+    string: () =>
+      new TextDecoder("utf-8", { ignoreBOM: true }).decode(gathered()),
+    bytes: gathered,
+    text: (x) =>
+      typeof x === "string" ? hand(encoder.encode(x)) : unfit(x, "a String"),
+    data: (x) =>
+      x instanceof Uint8Array ? hand(x.slice()) : unfit(x, "a Bytes"),
+    show: (x) => hand(encoder.encode(String(real(x)))),
+    kind: (x) => hand(encoder.encode(x === NULL ? "null" : typeof x)),
+    copy: (from, at, n) => {
+      new Uint8Array(memory().buffer, at, n).set(
+        handing.subarray(from, from + n),
+      );
+    },
+    null: () => NULL,
+    out: real,
+    bool: (b) => b !== 0,
+    truth: (x) => typeof x === "boolean" ? (x ? 1 : 0) : unfit(x, "a Bool"),
+    float: (x) => typeof x === "number" ? x : unfit(x, "a Float64"),
+    int: (x) =>
+      typeof x === "bigint" ? BigInt.asIntN(64, x) : unfit(x, "an Int64"),
+    whole: (x, low, high) =>
+      typeof x === "number" && Number.isInteger(x) && x >= low && x <= high
+        ? BigInt(x)
+        : unfit(x, "an integer from " + low + " to " + high),
+    big: (x) => typeof x === "bigint" ? x : unfit(x, "a BigInt"),
+    unsigned: (n) => BigInt.asUintN(64, n),
+    same: (x, y) => Object.is(x, y) ? 1 : 0,
+  };
+  return made;
+}
+
 // What a program built with `--js` waits with: the module `promise` of its
 // imports. A Promise of the program's holds one of these, a Promise of the
 // engine's and what resolves it. A function of the program's that waits
@@ -131,7 +234,8 @@ export function jsBigInt(memory) {
 // time has come. `count(n)` says that `n` more calls are sure to come, or
 // with less than 0 that as many have been made: the program is done when
 // there are none left. `memory` gives the program's memory, which text
-// crosses through.
+// crosses through. `fail(e)` ends the program with what a Promise of a
+// JavaScript module's was rejected with.
 /**
  * @typedef {{
  *   promise: Promise<void>,
@@ -141,14 +245,16 @@ export function jsBigInt(memory) {
  *   status: number,
  *   body: Uint8Array,
  *   error: Uint8Array,
+ *   value: unknown,
  * }} Waited
  */
 /**
  * @param {() => WebAssembly.Memory} memory
  * @param {(id: bigint) => void} call
  * @param {(n: number) => void} count
+ * @param {(e: unknown) => void} fail
  */
-function jsPromise(memory, call, count) {
+function jsPromise(memory, call, count, fail) {
   /** @type {Uint8Array} */
   const none = new Uint8Array(0);
   /** @returns {Waited} */
@@ -166,6 +272,7 @@ function jsPromise(memory, call, count) {
       status: 0,
       body: none,
       error: none,
+      value: undefined,
     };
   };
   // What waits for it is now sure to be called.
@@ -233,6 +340,20 @@ function jsPromise(memory, call, count) {
         handing.subarray(from, from + n),
       );
     },
+    // What a function of a JavaScript module gave, where a Promise was
+    // declared: one of the engine's, or a value, which is what it comes
+    // to at once.
+    adopt: (x) => {
+      const p = make();
+      count(1);
+      Promise.resolve(real(x)).then((value) => {
+        p.value = value;
+        settle(p);
+        count(-1);
+      }, fail);
+      return p;
+    },
+    value: (/** @type {Waited} */ p) => held(p.value),
   };
   return made;
 }
@@ -295,25 +416,32 @@ function prepare(host) {
     if (pending > 0 && !over) return;
     for (const a of asked.splice(0)) a.done(status);
   };
+  // A trap, or what JavaScript threw: whoever waits for the end is told,
+  // and if nobody does, the engine is.
+  const failed = (/** @type {unknown} */ e) => {
+    over = true;
+    if (asked.length === 0) throw e;
+    for (const a of asked.splice(0)) a.fail(e);
+  };
   const promise = jsPromise(() => memory, (id) => {
     if (over) return;
     try {
       enter(id);
     } catch (e) {
-      over = true;
       if (exiting.length > 0 && e === exiting[0]) {
+        over = true;
         status = exiting[0].status;
         return;
       }
-      // A trap: whoever waits for the end is told, and if nobody does,
-      // the engine is.
-      if (asked.length === 0) throw e;
-      for (const a of asked.splice(0)) a.fail(e);
+      failed(e);
     }
   }, (n) => {
     pending += n;
     settled();
+  }, (e) => {
+    if (!over) failed(e);
   });
+  const value = jsValue(() => memory);
   /** @type {Record<string, (...given: any[]) => number>} */
   const wasi = {
     fd_read(fd, iovs, iovsLen, nread) {
@@ -475,7 +603,8 @@ function prepare(host) {
     },
   };
   return {
-    imports: { wasi_snapshot_preview1: wasi, bigint, promise },
+    /** @type {WebAssembly.Imports} */
+    imports: { wasi_snapshot_preview1: wasi, bigint, promise, value },
     /** @param {WebAssembly.Instance} instance */
     start(instance) {
       memory = /** @type {WebAssembly.Memory} */ (instance.exports.memory);
@@ -512,7 +641,59 @@ function prepare(host) {
 export function run(wasm, host) {
   const made = prepare(host);
   const module = new WebAssembly.Module(/** @type {BufferSource} */ (wasm));
+  for (const { module: from } of WebAssembly.Module.imports(module)) {
+    if (!(from in made.imports)) {
+      throw new LoadError(
+        "`" + from + "` is a JavaScript module, which takes time to " +
+          "load: `runAsync` runs a program that uses one",
+      );
+    }
+  }
   return made.start(new WebAssembly.Instance(module, made.imports));
+}
+
+// Why a program did not start: a JavaScript module it uses is not there,
+// or has not the function the program calls.
+export class LoadError extends Error {}
+
+// What `module` imports: `imports`, and the functions it uses of
+// JavaScript modules, each loaded by its name as `load` does it.
+/**
+ * @param {WebAssembly.Module} module
+ * @param {WebAssembly.Imports} imports
+ * @param {Host["load"]} load
+ */
+async function withModules(module, imports, load) {
+  /** @type {WebAssembly.Imports} */
+  const all = { ...imports };
+  /** @type {Map<string, Record<string, unknown>>} */
+  const loaded = new Map();
+  for (const { module: from, name } of WebAssembly.Module.imports(module)) {
+    if (from in imports) continue;
+    if (load === undefined) {
+      throw new LoadError(
+        "`" + from + "` is a JavaScript module, and this host loads none",
+      );
+    }
+    let space = loaded.get(from);
+    if (space === undefined) {
+      try {
+        space = await load(from);
+      } catch (e) {
+        throw new LoadError(
+          "cannot load `" + from + "`: " + /** @type {Error} */ (e).message,
+        );
+      }
+      loaded.set(from, space);
+      all[from] = {};
+    }
+    const f = space[name];
+    if (typeof f !== "function") {
+      throw new LoadError("`" + from + "` has no function `" + name + "`");
+    }
+    all[from][name] = /** @type {WebAssembly.ImportValue} */ (f);
+  }
+  return all;
 }
 
 /**
@@ -521,7 +702,8 @@ export function run(wasm, host) {
  * compiled, a `WebAssembly.Module`, is taken as it is. The statements of
  * the program run to their end before anything else does; the status is
  * given once what they put off is done too: what waits for a Promise, a
- * timer or `fetch`, in a program built with `--js`.
+ * timer or `fetch`, in a program built with `--js`. The JavaScript modules
+ * that the program uses are loaded first, by `host.load`.
  * @param {Uint8Array | WebAssembly.Module} wasm
  * @param {Host} host
  */
@@ -530,20 +712,23 @@ export async function runAsync(wasm, host) {
   const module = wasm instanceof WebAssembly.Module
     ? wasm
     : await WebAssembly.compile(/** @type {BufferSource} */ (wasm));
-  made.start(await WebAssembly.instantiate(module, made.imports));
+  const imports = await withModules(module, made.imports, host.load);
+  made.start(await WebAssembly.instantiate(module, imports));
   return await made.finish();
 }
 
 /**
  * A world that is all in memory: `files` by their paths, which the program
  * reads from and writes to, `input` as its standard input, and what it
- * prints handed to `write` and `error`, or dropped.
+ * prints handed to `write` and `error`, or dropped. `load` is how it gets
+ * a JavaScript module, which is nothing in memory, if it does.
  * @param {{
  *   files?: Map<string, Uint8Array>,
  *   args?: string[],
  *   input?: Uint8Array,
  *   write?: (bytes: Uint8Array) => void,
  *   error?: (bytes: Uint8Array) => void,
+ *   load?: Host["load"],
  * }} [given]
  * @returns {Host}
  */
@@ -569,6 +754,7 @@ export function memoryHost(given = {}) {
     },
     // A file here is its whole path, and there is no directory to make.
     makeDirectory: () => 0,
+    load: given.load,
   };
 }
 
@@ -636,11 +822,15 @@ export async function buildAsync(compiler, file, host, js = false) {
  *
  * `shell` is the world as each has it: `host(args)`, the Host of a program
  * with that command line; `read(path)`, a file's bytes, or a thrown error;
- * `compiler`, where the compiler's module is; and `warn(text)`.
+ * `load(path)`, the JavaScript module in the file at that path;
+ * `compiler`, where the compiler's module is; and `warn(text)`. A program
+ * uses a JavaScript module by its path from the program's file, the module
+ * or the source that was named.
  * @param {string[]} args
  * @param {{
  *   host: (args: string[]) => Host,
  *   read: (path: string) => Uint8Array,
+ *   load: (path: string) => Promise<Record<string, unknown>>,
  *   compiler: string,
  *   warn: (text: string) => void,
  * }} shell
@@ -664,12 +854,25 @@ export async function command(args, shell) {
       return undefined;
     }
   };
-  if (!file.endsWith(".tsugi")) {
-    const wasm = read(file);
-    return wasm === undefined ? 1 : await runAsync(wasm, shell.host(rest));
-  }
+  const dir = file.slice(0, file.lastIndexOf("/") + 1);
+  /** @type {Host} */
+  const host = {
+    ...shell.host(rest),
+    load: (name) => shell.load(dir + name),
+  };
+  /** @param {Uint8Array | undefined} wasm */
+  const started = async (wasm) => {
+    if (wasm === undefined) return 1;
+    try {
+      return await runAsync(wasm, host);
+    } catch (e) {
+      if (!(e instanceof LoadError)) throw e;
+      shell.warn(file + ": " + e.message);
+      return 1;
+    }
+  };
+  if (!file.endsWith(".tsugi")) return await started(read(file));
   const compiler = read(shell.compiler);
   if (compiler === undefined) return 1;
-  const wasm = build(compiler, file, shell.host([]), js);
-  return wasm === undefined ? 1 : await runAsync(wasm, shell.host(rest));
+  return await started(build(compiler, file, shell.host([]), js));
 }

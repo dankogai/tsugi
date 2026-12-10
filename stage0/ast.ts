@@ -138,6 +138,28 @@ export function modulePath(text: string): { path?: string; wrong?: string } {
   return { path };
 }
 
+// Whether what `use` has between its quotes names a file of JavaScript.
+export function isJS(text: string): boolean {
+  return text.endsWith(".js") || text.endsWith(".mjs");
+}
+
+// What is wrong with `text`, the path of a JavaScript module, if anything
+// is: it is written as a module's is, but for how it ends, and is no URL.
+export function wrongJS(text: string): string | undefined {
+  if (!text.startsWith("./") && !text.startsWith("../")) {
+    return "the path of a JavaScript module begins with `./` or `../`";
+  }
+  if (!/^[A-Za-z0-9_.\/-]*$/.test(text)) {
+    return "the path of a module has letters, digits, `_`, `-`, `.` " +
+      "and `/` alone";
+  }
+  const parts = text.split("/");
+  if (parts.includes("") || parts[parts.length - 1].startsWith(".")) {
+    return "this is not the path of a file";
+  }
+  return undefined;
+}
+
 export function qualify(mod: string, name: string): string {
   return mod === "" ? name : mod + "." + name;
 }
@@ -728,6 +750,11 @@ export type FnDecl = {
   body: Expr; // always a block
   // In an extension: the type `Self` stands for (set by the checker).
   selfTy?: Type;
+  // A function of a JavaScript module, which a file uses with this type:
+  // `use { name(x:T):R as local } from './file.js'`. `module` is the file
+  // as the program knows it, by its path from the main file, and `name`
+  // what it calls the function. There is no body.
+  js?: { module: string; name: string; pos: Pos };
   // The first parameter is `self`.
   self?: boolean;
   // `let .name: T { ... }`: a property, read as `value.name`.
@@ -783,7 +810,14 @@ export type Import = {
 };
 
 // `name as local`: `pos` is where `name` is, and `at` where `local` is.
-export type UseName = { name: string; local: string; pos: Pos; at: Pos };
+// `sig`: the type it was given, as a function of a JavaScript module is.
+export type UseName = {
+  name: string;
+  local: string;
+  pos: Pos;
+  at: Pos;
+  sig?: { params: Param[]; ret?: TypeExpr };
+};
 
 // What one file parses to, and what all of a program's files add up to.
 export type Program = {

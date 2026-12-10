@@ -1,0 +1,4 @@
+// A program that uses a JavaScript module runs in a JavaScript engine.
+use { now():Float64 } from './clock.js'
+
+let main() { say(now()) }

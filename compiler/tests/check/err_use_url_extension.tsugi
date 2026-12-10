@@ -1,4 +1,4 @@
-// A module is a tsugi file there too.
+// A module is a tsugi file there too: one of JavaScript is not at a URL.
 use far from 'https://tsugi.example/far.js'
 
 say(1)

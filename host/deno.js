@@ -11,6 +11,7 @@
 
 // @ts-check
 
+import { pathToFileURL } from "node:url";
 import { command } from "./tsugi.js";
 
 /**
@@ -85,6 +86,7 @@ if (import.meta.main) {
     await command(Deno.args, {
       host: shellHost,
       read: (path) => Deno.readFileSync(path),
+      load: (path) => import(pathToFileURL(path).href),
       compiler,
       warn: (text) => console.error(text),
     }),

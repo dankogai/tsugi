@@ -3,7 +3,9 @@
 What runs a tsugi program in a JavaScript engine. A program is a wasm
 module that asks its host for WASI, and one built with `--js` asks for the
 engine's [`BigInt`](../documents/BigInt.md) and
-[`Promise`](../documents/Promise.md) too. These files are that host.
+[`Promise`](../documents/Promise.md) too, and may use the functions of
+[JavaScript modules](../documents/JavaScript.md). These files are that
+host.
 
 | File                         | Is                                       |
 | ---------------------------- | ---------------------------------------- |
@@ -100,5 +102,13 @@ const status = run(wasm, memoryHost({
   directories. `memoryHost` makes one
   that is all in memory; `shellHost` of `deno.js` and of `node.js` is the
   shell's.
+- `load(name)`, if a `Host` has it, gives the
+  [JavaScript module](../documents/JavaScript.md) that a program uses by
+  that name, its path from the program's main file: what `import()`
+  gives. `runAsync` loads each before the program starts, and throws a
+  `LoadError` if one is not there or has not a function the program
+  calls; `run` cannot wait for a module, and throws one for any. The
+  command lines load a module from where the program's file is, and the
+  page from where the page is.
 - A trap, such as a division by zero, is thrown as a
   `WebAssembly.RuntimeError`.

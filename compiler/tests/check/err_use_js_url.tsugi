@@ -1,0 +1,4 @@
+// A JavaScript module is a file, by its path.
+use { now():Float64 } from 'https://example.com/clock.js'
+
+let main() {}

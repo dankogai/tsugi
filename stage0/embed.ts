@@ -3,11 +3,12 @@
 //
 //   runtime.tsugi  the runtime prelude, the WAT of runtime.ts
 //   corelib.tsugi  the sources of core.tsugi, bigint.tsugi,
-//                  bigint_js.tsugi, promise.tsugi and promise_js.tsugi
+//                  bigint_js.tsugi, promise.tsugi, promise_js.tsugi and
+//                  value_js.tsugi
 //   library.tsugi  the sources of the eval library
 //
 // Run it with `deno task embed` after changing runtime.ts, one of those
-// five or a file of the eval library.
+// six or a file of the eval library.
 
 import {
   RUNTIME_FUNCS,
@@ -70,17 +71,19 @@ export function corelibTsugi(): string {
   const read = (name: string) =>
     Deno.readTextFileSync(new URL(name, import.meta.url));
   return "// The source of `core`, the module that is part of every program,\n" +
-    "// of the two files either of which is its BigInt, and of the two\n" +
-    "// either of which is its Promise.\n" +
+    "// of the two files either of which is its BigInt, of the two either\n" +
+    "// of which is its Promise, and of what a program built for a\n" +
+    "// JavaScript engine has besides.\n" +
     "//\n" +
     "// This file is made from core.tsugi, bigint.tsugi, bigint_js.tsugi,\n" +
-    "// promise.tsugi and promise_js.tsugi of stage0 by `deno task embed`.\n" +
-    "// Change them there.\n\n" +
+    "// promise.tsugi, promise_js.tsugi and value_js.tsugi of stage0 by\n" +
+    "// `deno task embed`. Change them there.\n\n" +
     lines("source", read("core.tsugi")) + "\n" +
     lines("bigint", read("bigint.tsugi")) + "\n" +
     lines("bigintJS", read("bigint_js.tsugi")) + "\n" +
     lines("promise", read("promise.tsugi")) + "\n" +
-    lines("promiseJS", read("promise_js.tsugi"));
+    lines("promiseJS", read("promise_js.tsugi")) + "\n" +
+    lines("valueJS", read("value_js.tsugi"));
 }
 
 // The sources of the eval library, which the compiler hands a program that

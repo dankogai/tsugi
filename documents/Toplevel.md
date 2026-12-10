@@ -38,6 +38,7 @@ hello
 | `exit(n)`                     | never returns              | ends the program with status `n`         |
 | `sleep(seconds)`              | `Promise<Unit>`            | [resolved](Promise.md) that much later   |
 | `fetch(url)`                  | `Promise<Result<Response, FetchError>>` | what a server answers, [with `--js`](Promise.md#in-a-javascript-engine---js-and-fetch) |
+| a name from `use { name():T } from './file.js'` | as declared | a function of a [JavaScript module](JavaScript.md), with `--js` |
 | `array(n, f)`                 | `[T]`                      | `[f(0), f(1), ..., f(n-1)]`              |
 | `bytes(xs)`                   | `Bytes`                    | the bytes of `xs`, a `[Byte]`            |
 | `sequence(first: x, next: f)` | `Iterator<T>`              | `x`, `f(x)`, `f(f(x))`, ... until `nil`  |

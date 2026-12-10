@@ -1,1 +1,1 @@
-err_use_url_extension.tsugi:2:14: error: a module is a file whose name ends in `.tsugi`
+err_use_url_extension.tsugi:2:14: error: the path of a JavaScript module begins with `./` or `../`

@@ -216,6 +216,12 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `use geometry from 'https://example.com/lib/geometry.tsugi'`:
   `bin/tsugi` fetches it once into `.tsugi/` beside the program, and
   `tsugi.lock` there keeps its SHA-256, which the compiler holds it to.
+- `use { now():Float64, label(s:Float64):String as stamp } from
+  './clock.js'`, in a program built with `--js`: the functions of a
+  [JavaScript module](JavaScript.md), each with the type the file gives
+  it. Numbers, `Bool`, `String`, `Bytes` and `BigInt` cross; a `JSValue`
+  is any value of JavaScript's, to hold and hand back; and a function
+  that gives a Promise is declared to give a `Promise<T>`, to `await`
 - `makeDirectory(path)`, beside `readFile` and `writeFile`: the directory
   and those above it that are missing. Only the main file's statements, or else its `main`, run.
   `import geometry` is the older spelling of `use geometry`, kept for now

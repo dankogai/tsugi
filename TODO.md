@@ -54,8 +54,13 @@ golden tests there. What is left before stage0 can go:
   arm.
 - Knowing that `while true { ... }` never falls through, so a function ending
   in one needs no dummy result.
-- More of `use`, after the `import` of JavaScript: functions of a
-  JavaScript module, declared with their types.
+- More of [JavaScript modules](documents/JavaScript.md): `T?` for what
+  may be `null` or `undefined`; a `Result` for a function that throws or
+  a Promise that is rejected, which now end the program; a function of
+  tsugi's handed to JavaScript to call back; an array, as an Array or a
+  typed one; a value that a module exports and is no function; a module
+  by its URL or by a name such as `node:fs`; and a way to keep the
+  JavaScript with the `.wasm`.
 - For modules by URL: a way to take a module anew without editing
   `tsugi.lock` by hand, fetching in the browser's host, a URL with `?` or
   `%` in it, and a `fetch` for the Worlds of evaluated code.

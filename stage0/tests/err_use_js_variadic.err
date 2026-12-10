@@ -1,0 +1,1 @@
+err_use_js_variadic.tsugi:1:11: error: a function of a JavaScript module has no variadic parameter

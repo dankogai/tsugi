@@ -1,0 +1,4 @@
+// JavaScript says nothing of types, so the file that uses a function does.
+use { now } from './clock.js'
+
+let main() {}

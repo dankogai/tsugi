@@ -43,6 +43,7 @@ source files
 | `unicode.ts` | the Unicode tables of `core.tsugi`, from the UCD's files      |
 | `bigint.tsugi`, `bigint_js.tsugi` | more of `core`: what a `BigInt` is made of, by tsugi or by a JavaScript engine |
 | `promise.tsugi`, `promise_js.tsugi` | more of `core`: what a `Promise` is made of, likewise |
+| `value_js.tsugi` | more of `core` with `--js`: `JSValue`, and what crosses to a JavaScript module |
 | `sha256.ts`  | SHA-256, for the modules `tsugi.lock` pins                    |
 | `compile.ts` | module loading and the pipeline                               |
 | `main.ts`    | the command line                                              |
@@ -106,7 +107,8 @@ Some things differ by necessity:
 - stage0 reads `core.tsugi` from where it is itself. A wasm module is not
   anywhere in particular, so the compiler carries the text of `core.tsugi`
   in `corelib.tsugi`, which `embed.ts` also writes, as one literal too,
-  with `bigint.tsugi` and `bigint_js.tsugi` as two more.
+  with `bigint.tsugi`, `bigint_js.tsugi` and the other files of core as
+  more.
   It writes `library.tsugi` as well, the sources of the
   [eval library](#the-eval-library), a literal each. A test checks that
   the three files are what `embed.ts` would write now.
@@ -225,7 +227,9 @@ and what works on its insides, under the same names; `core.tsugi` has
 what is made of those, the same for both. See
 [BigInt by a JavaScript engine](#bigint-by-a-javascript-engine).
 A [`Promise`](Promise.md) is the same: `promise.tsugi` or, with `--js`,
-`promise_js.tsugi`. See [async and await](#async-and-await).
+`promise_js.tsugi`. See [async and await](#async-and-await). And with
+`--js` there is `value_js.tsugi` besides, for
+[the functions of JavaScript modules](#functions-of-javascript-modules).
 
 Top-level variables are kept in the order they are made: core's first, then
 each module's after those of the modules it imports. The checker turns each
@@ -820,6 +824,53 @@ the engine runs what waits:
 `deno.js FILE.wasm [ARG...]`, with the files and streams of the shell, or
 build a program in memory and run it, `deno.js --js FILE.tsugi [ARG...]`;
 `bin/tsugi-js` is that, with the engine it finds.
+
+### Functions of JavaScript modules
+
+`use { label(seconds:Float64):String as stamp } from './clock.js'`, in a
+program built with `--js`, is a function of the host's that the module
+imports. See [JavaScript.md](JavaScript.md) for what a program sees.
+
+- The parser makes each name a function declaration of the file's own,
+  with the parameters and the result as written and no body, marked with
+  where it is from: `js`, the module and the function's name there. The
+  module is known as a tsugi module is, by its path from the main file,
+  `./lib/clock.js`. It is not loaded, nor read: the compiler never sees
+  JavaScript.
+- The checker gives it its signature like any function's, sees that each
+  type is one that crosses, and skips the body. A call is then a call,
+  with labels, and the function is a value, with nothing new. Without
+  `--js` there is no `JSValue` in core, which is how the checker knows to
+  refuse the program.
+- The emitter writes two things the first time one is called: an import,
+  `(import "./clock.js" "label" (func $stamp%js (param f64) (result (ref
+  null extern))))`, after those of `RUNTIME_JS_IMPORTS`, and the function
+  `$stamp` itself, which calls it. A `Float64`, a `Float32`, an `Int64`
+  and a `UInt64` that comes back cross as they are; an integer of fewer
+  bits goes as an `f64`; and the rest are `extern`, a value of the
+  host's: a `Bool` by `$%rt.jsBool`, `Bytes` by `$%rt.jsBytes`, a
+  `String` by `jsFromString` of `value_js.tsugi`, a `UInt64` going out by
+  `$%rt.jsUnsigned`, and a `BigInt` as the `extern` it already is.
+- What comes back as `extern` may be null, which to WebAssembly is no
+  value of the host's. `$%rt.jsValue` makes of it the value the host
+  keeps for null, and `$%rt.jsOut` makes that null again on the way out,
+  so a `JSValue` is never null inside the module. Then `jsToString`,
+  `jsToBool`, `jsToInt32` and the rest of `value_js.tsugi`, by the name
+  of the type, ask the host for what it is, and the host throws if it is
+  not that.
+- Text and bytes cross through the scratch memory as a BigInt's digits
+  do: `$%rt.jsSend` hands the host parts, which it joins into a string
+  or a `Uint8Array`, and `$%rt.jsTake` copies back what the host keeps.
+- A function that gives a `Promise<T>` is `jsAwait<T>` of what came
+  back, with `jsToT` as a function value: the host adopts the engine's
+  Promise, `jsAdopt`, as it makes one for `fetch`, and when it has
+  settled `jsSettled` is its value, which `jsToT` makes a `T` of.
+- The imports of the module name `value` are the host's `jsValue` in
+  `host/tsugi.js`. `runAsync` there reads what else the module imports,
+  loads each JavaScript module by `host.load`, and hands the functions
+  to WebAssembly as they are.
+- A `JSValue` is `extern` to the emitter as a `JSPromise` is, and
+  `a === b` of two is `jsSameValue` of core.
 
 ### Unicode tables
 

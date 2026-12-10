@@ -10,6 +10,8 @@ import {
   type GlobalDecl,
   type ImplDecl,
   INT_TYPES,
+  isJS,
+  isURL,
   type LambdaParam,
   type MapEntry,
   MAX_TUPLE,
@@ -29,6 +31,7 @@ import {
   type TypeExpr,
   type TypeParam,
   type UseName,
+  wrongJS,
 } from "./ast.ts";
 import { rewriteAsync } from "./awaits.ts";
 import { lex } from "./lexer.ts";
@@ -1545,8 +1548,26 @@ export function parse(
         );
       }
       i++;
+      // A function of a JavaScript module has its type here.
+      let sig: UseName["sig"] = undefined;
+      if (at("op", "(")) {
+        if (t.k !== "lower") {
+          fail(t.pos, "a function has a name that begins in lower case");
+        }
+        const ps = params("a function of a JavaScript module has no defaults");
+        for (const p of ps) {
+          if (p.variadic || p.mut) {
+            fail(
+              p.pos,
+              "a function of a JavaScript module has no " +
+                (p.variadic ? "variadic" : "`var`") + " parameter",
+            );
+          }
+        }
+        sig = { params: ps, ret: accept(":") ? typeExpr() : undefined };
+      }
       if (!at("lower", "as")) {
-        return { name: t.text, local: t.text, pos: t.pos, at: t.pos };
+        return { name: t.text, local: t.text, pos: t.pos, at: t.pos, sig };
       }
       i++;
       const local = toks[i];
@@ -1567,7 +1588,13 @@ export function parse(
         );
       }
       i++;
-      return { name: t.text, local: local.text, pos: t.pos, at: local.pos };
+      return {
+        name: t.text,
+        local: local.text,
+        pos: t.pos,
+        at: local.pos,
+        sig,
+      };
     });
     const wanted = "expected `from` and the path of a module, as in " +
       "`from './name.tsugi'`, found ";
@@ -1576,6 +1603,18 @@ export function parse(
     const p = toks[i];
     if (p.k !== "str") fail(p.pos, wanted + describe(p));
     i++;
+    if (isJS(p.text)) {
+      useJS(names, p);
+      return;
+    }
+    const typed = names.find((n) => n.sig !== undefined);
+    if (typed !== undefined) {
+      fail(
+        typed.pos,
+        "`" + typed.name + "` has its type where it is declared: only a " +
+          "function of a JavaScript module is given one here",
+      );
+    }
     const found = modulePath(p.text);
     if (found.path === undefined) fail(p.pos, found.wrong!);
     const id = moduleAt(mod.name, found.path);
@@ -1597,6 +1636,44 @@ export function parse(
     }
     const name = id.slice(id.lastIndexOf("/") + 1);
     program.imports.push({ name, pos: p.pos, id, names, by: mod });
+  }
+
+  // `use { now():Float64, label(n:Int64):String as tag } from './clock.js'`:
+  // functions of a JavaScript module, each with the type the file gives
+  // it, since JavaScript says nothing of types. Each is a function of
+  // the file's own, which the checker and the emitter know by its `js`.
+  function useJS(names: UseName[], p: Tok) {
+    const wrong = wrongJS(p.text);
+    if (wrong !== undefined) fail(p.pos, wrong);
+    if (isURL(mod.name)) {
+      fail(
+        p.pos,
+        "a module that is used by its URL uses no JavaScript module",
+      );
+    }
+    const id = moduleAt(mod.name, p.text);
+    end();
+    for (const n of names) {
+      if (n.sig === undefined) {
+        fail(
+          n.pos,
+          "`" + n.name + "` is JavaScript's, which says nothing of types: " +
+            "write the type it has here, as in `" + n.name + "():Float64`",
+        );
+      }
+      program.fns.push({
+        name: qualify(modName, n.local),
+        short: n.local,
+        mod,
+        local: true,
+        pos: n.at,
+        tparams: [],
+        params: n.sig.params,
+        ret: n.sig.ret,
+        body: { k: "block", pos: n.at, stmts: [] },
+        js: { module: id, name: n.name, pos: n.pos },
+      });
+    }
   }
 
   function noExport(pos: Pos): never {
@@ -2999,6 +3076,15 @@ export function parse(
           );
         }
         i++;
+        if (isJS(p.text)) {
+          const wrong = wrongJS(p.text);
+          if (wrong !== undefined) fail(p.pos, wrong);
+          fail(
+            p.pos,
+            "a JavaScript module is used by its functions, each with its " +
+              "type: `use { name():Type } from '" + p.text + "'`",
+          );
+        }
         const found = modulePath(p.text);
         if (found.path === undefined) fail(p.pos, found.wrong!);
         id = moduleAt(mod.name, found.path);

@@ -679,3 +679,23 @@ year have texts of their own in the same standard, `2026-W50-5` and
 Temporal's names, `dayOfYear`, `weekOfYear`, `yearOfWeek` and
 `dayOfWeek`; the test walks every day of four centuries, writes each as
 a week date and reads it back.
+
+"Have `SION` support YAML, both encoding and decoding. And propertylist
+but only support XML format and call it `xml` (`propertylist` is fine as
+an alias but xml is canonical). binary formats are just for Apple. And
+Toml". swift-sion, where SION began, was no guide this time: it writes a
+loose YAML and reads none, hands property lists to Foundation, and has
+no TOML. So each was written from its own standard: YAML 1.2 with its
+core schema, where `yes` is a string and not a truth; Apple's nine
+elements and no more of XML; TOML 1.0. The names are `toYAML`, `toXML`,
+`toTOML` and `SION(yaml:)`, `SION(xml:)`, `SION(toml:)`, with
+`toPropertyList` and `SION(propertyList:)` as the other name. What a
+format has no place for decided the rest: YAML keeps every kind of a
+SION, with `!!binary` for bytes and a tag of its own, `!ext`, for an
+ext; the other two have no `nil`, so an entry that is `nil` is left
+out, and TOML is of a dictionary only. The checks were the readers that
+were already on the machine: Ruby read the YAML that was written and
+wrote YAML to be read, `plutil` did the same for property lists, which
+is how a date with a fraction of a second turned out to be one that
+Apple does not read, and Bun read the TOML. A test makes values at
+random and takes each through all three and back.

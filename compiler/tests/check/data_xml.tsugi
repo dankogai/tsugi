@@ -1,0 +1,85 @@
+// Property lists in XML in and out of a SION.
+let show = { (sion:SION) in
+  if let error = sion.error {
+    say(error)
+  } else {
+    say(sion)
+  }
+}
+let head = '<?xml version="1.0" encoding="UTF-8"?>\n' ++
+  '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" ' ++
+  '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n' ++
+  '<!-- a comment -->\n<plist version="1.0">\n'
+for text in [
+  '<plist version="1.0"><string>hi</string></plist>',
+  '<string>bare</string>',
+  head ++ '<dict>\n\t<key>a</key>\n\t<integer> 42 </integer>\n' ++
+    '\t<key>b</key><real>1.5e3</real><key>c</key><true/>' ++
+    '<key>d</key><false></false>\n<key>e</key>' ++
+    '<array><string>x</string><array/><dict/></array>\n' ++
+    '<key>f</key><date>2026-12-11T09:30:00Z</date>' ++
+    '<key>g</key><data>\n AQID\n BAUG\n</data></dict></plist>\n',
+  '<string>a &lt;b&gt; &amp; &quot;c&quot; &apos;d&apos; &#65;&#x42;' ++
+    '<![CDATA[<raw&>]]><!-- no --> end</string>',
+  '<array><integer>-7</integer><integer>0x1F</integer><real>nan</real>' ++
+    '<real>+infinity</real><real>-INF</real><real>5</real><string/>' ++
+    '<string></string><data/></array>',
+  '<!DOCTYPE plist [ <!ENTITY x "y"> ]><plist><integer>1</integer></plist>',
+  '<dict><key>a</key><integer>1</integer><key>a</key><integer>2</integer>' ++
+    '<key/><string>empty key</string></dict>',
+  '\xef\xbb\xbf<plist><string>bom</string></plist>',
+  '<plist\n version = "1.0" ><true /></plist >',
+] {
+  show(SION(xml: text))
+}
+say('-- not property lists')
+for text in [
+  '', 'text', '<plist></plist>', '<plist/>', '<integer>x</integer>',
+  '<real>1.5x</real>', '<date>today</date>', '<data>!!</data>',
+  '<number>1</number>', '<dict><string>a</string></dict>',
+  '<dict><key>a</key></dict>', '<array><string>a</string>',
+  '<string>a', '<string>&bogus;</string>', '<string>&#xD800;</string>',
+  '<string>&#1114112;</string>', '<string>a</string><string>b</string>',
+  '<plist><string>a</string>', '<string>a</strong>', '<!-- open',
+  '<?xml open', '<string>\xff</string>', '<string', '<![CDATA[x]]>',
+] {
+  show(SION(xml: text))
+}
+var deep:[Byte] = []
+for k in 0 ..< 600 {
+  for c in '<array>' { deep.push(c) }
+}
+show(SION(xml: bytes(deep)))
+say('-- written')
+print(SION::parse('["a": 1, "b": [true, 1.5, "x<y&z>"], ' ++
+  '"c": ["d": .Date(0.5), "e": .Data("AQID")]]').toXML())
+// The value alone, from each kind: what a property list has no place
+// for is an empty string, but for an entry of a dictionary, which is
+// left out. A date is in whole seconds, and bytes are bytes.
+for source in [
+  'nil', 'true', 'false', '42', '-7', '1.5', '1.0', '1e300', 'nan', 'inf',
+  '-inf', '"a<b>&c"', '""', '"line\\r\\n"', '.Date(1796981400.5)',
+  '.Date(-0.5)', '.Date(nan)', '.Data("AQID")', '.Ext("1AEC")', '[]', '[:]',
+  '[nil, 1]', '["a": nil, "b": 1, 2: "two", true: [1], [1]: "k"]',
+  '["only": nil]', '[[[1]], ["a": ["b": [:]]]]',
+] {
+  let sion = SION::parse(source)
+  let xml = sion.toXML()._bytes
+  // Without the three lines before the value and the one after it.
+  var body:[Byte] = []
+  var line = 0
+  for c in xml.slice(0, xml.count - 10) {
+    if I64(c) == 10 {
+      line += 1
+      if line > 3 { body.push(Byte(32)) }
+    } else if line >= 3 && I64(c) != 9 {
+      body.push(c)
+    }
+  }
+  say(bytes(body))
+  show(SION(propertyList: xml))
+}
+// The two names are of the same.
+let both = SION::parse('["k": [1, "two"]]')
+say(both.toPropertyList() == both.toXML())
+say(SION(propertyList: both.toXML()) == both)

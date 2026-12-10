@@ -1,0 +1,95 @@
+// Values made at random, each written in YAML, as a property list and
+// in TOML, and read back: what is read is what was written.
+struct Rng { .seed:I64 }
+extend Rng {
+  var .next(n:I64):I64 {
+    .seed = (.seed * 1103515245 + 12345) % 2147483648
+    (.seed / 65536) % n
+  }
+}
+let word(var r:Rng):SION {
+  let alphabet =
+    ' :#-\'"\\\n\t[]{},&*!|>%@`0123456789.e~abxyzTFN<=?_+/\r\x01\x7f'
+  var out:[Byte] = []
+  let n = r.next(7)
+  for k in 0 ..< n {
+    if r.next(12) == 0 {
+      out.push(Byte(0xc3))
+      out.push(Byte(0xa9))
+    } else {
+      out.push(alphabet[r.next(alphabet.count)])
+    }
+  }
+  if let s = String::fromUTF8(bytes(out)) { return SION.string(s) }
+  nil
+}
+// A scalar. With `plain`, one that all three formats keep as it is.
+let scalar(var r:Rng, plain:Bool):SION {
+  let words = [
+    'true', 'false', 'null', 'yes', 'No', 'on', '~', '1', '-1', '1.5', '1e3',
+    '.inf', '.nan', '0x1f', '0o17', '2026-12-11', '2026-12-11T09:30:00Z',
+    '-', '--- x', '...', '<<', 'a: b', 'a #b', '12:30', '1_000', 'key',
+    'plain text', 'inf', 'nan', '+1', '07:32:00', '1979-05-27',
+  ]
+  let k = r.next(if plain { 7 } else { 11 })
+  if k == 0 { return SION.int(r.next(2000001) - 1000000) }
+  if k == 1 { return SION.float(F64(r.next(2000001) - 1000000) / 64.0) }
+  if k == 2 { return SION.bool(r.next(2) == 0) }
+  if k == 3 { return SION.date(Date(F64(r.next(2000000000) - 500000000))) }
+  if k == 4 { return SION.string(String(words[r.next(words.count)])) }
+  if k == 5 || k == 6 { return word(var r) }
+  if k == 7 { return nil }
+  if k == 8 { return SION.data('\x01\x02\xff') }
+  if k == 9 { return SION.ext('\xd4\x01\x02') }
+  SION.date(Date(F64(r.next(2000000000)) + 0.125))
+}
+let make(var r:Rng, depth:I64, plain:Bool):SION {
+  let k = r.next(if depth > 3 { 1 } else { 4 })
+  if k == 2 {
+    var items:[SION] = []
+    for j in 0 ..< r.next(4) { items.push(make(var r, depth + 1, plain)) }
+    return SION.array(items)
+  }
+  if k == 3 {
+    var fields:[SION:SION] = [:]
+    for j in 0 ..< r.next(4) {
+      let key = if plain || r.next(4) > 0 {
+        word(var r)
+      } else {
+        make(var r, depth + 2, plain)
+      }
+      fields[key] = make(var r, depth + 1, plain)
+    }
+    return SION.dictionary(fields)
+  }
+  scalar(var r, plain)
+}
+var r = Rng { seed: 20261211 }
+var bad = 0
+for round in 0 ..< 1000 {
+  // YAML keeps a value of any kind, and a key of any kind.
+  let any = make(var r, 0, false)
+  if SION(yaml: any.toYAML()) != any {
+    bad += 1
+    say(('yaml', any))
+  }
+  // A property list and TOML keep a dictionary whose keys are strings,
+  // without nil, bytes that are not data, or a date between seconds.
+  var fields:[SION:SION] = [:]
+  fields[word(var r)] = make(var r, 0, true)
+  fields[word(var r)] = make(var r, 0, true)
+  let root = SION.dictionary(fields)
+  if SION(xml: root.toXML()) != root {
+    bad += 1
+    say(('xml', root))
+  }
+  if SION(toml: root.toTOML()) != root {
+    bad += 1
+    say(('toml', root))
+  }
+  if SION(yaml: root.toYAML()) != root {
+    bad += 1
+    say(('yaml', root))
+  }
+}
+say(('differing', bad))

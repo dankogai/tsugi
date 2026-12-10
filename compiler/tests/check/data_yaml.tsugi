@@ -1,0 +1,124 @@
+// YAML in and out of a SION.
+let show = { (text:Bytes) in
+  let sion = SION(yaml: text)
+  if let error = sion.error {
+    say(error)
+  } else {
+    say(sion)
+  }
+}
+// One scalar is a document.
+for text in [
+  '', '~', 'null', 'true', 'False', '42', '-7', '+7', '0x1F', '0o17', '007',
+  '1.5', '.5', '-1e3', '1.', '.inf', '-.INF', '.nan', 'text', 'two words',
+  '"quoted"', '\'single \'\'quote\'\'\'', '"1"', '2026-12-11',
+  '2026-12-11T09:30:00+09:00', '2026-12-11 09:30:00 +09:00', '20261211',
+  '2026-12', '1e', '0b101', '-', '99999999999999999999', 'yes', '12:30',
+  '!!str 42', '!!float 1', '! true', '!!binary AQID', '!ext "1AEC"',
+  '!!timestamp 2026-12-11', '!!int "7"', '!custom thing',
+  '!<tag:yaml.org,2002:str> 5', '"a\\tb\\x41\\n\\u0042\\U00000043\\e"',
+  '# only a comment', 'a # comment', 'a#b', '--- text', '---\ntext\n...\n',
+] {
+  show(text)
+}
+say('-- blocks')
+for text in [
+  'a: 1\nb: two\nc: [1, 2]\n',
+  '- 1\n- two\n- - 3\n  - 4\n- a: 1\n  b: 2\n',
+  'a:\n  b:\n    c: 1\n  d: 2\ne: 3\n',
+  'a:\n- 1\n- 2\nb:\n  - 3\n',
+  'a:\nb: ~\nc:\n\nd: \'\'\n',
+  '? a\n: 1\n? [1, 2]\n: two\n? b\n',
+  '1: one\ntrue: yes\n~: nil\n2026-12-11: day\n[1, 2]: pair\n{a: 1}: map\n',
+  '"a b": 1\n\'c: d\': 2\ne f: 3\n',
+  'a: b\n  c\n\n  d\ne: f\n',
+  'top:\n  - a: 1\n\n    b: 2\n\n  - c: 3\nend: x\n',
+  '-\n  a: 1\n-\n  - 2\n-\n- ~\n',
+  'a: # nothing\nb: "#not" # c\nc: x#y\n',
+  '# c\na: 1 # c\n# c\nb:   # c\n  - 2 # c\n',
+  'a:\r\n  - 1\r\n  - 2\r\n',
+  'k: http://example.com:80/x\nt: 12:30\n',
+  '%YAML 1.2\n---\na: 1\n',
+  'a: [1,\n\t2]\nb:\t1\nc: 2\t# x\n',
+] {
+  show(text)
+}
+say('-- block scalars')
+for text in [
+  'a: |\n  one\n   two\n\n  three\nb: 1\n',
+  'a: >\n  one\n  two\n\n  three\n   four\n  five\nb: 1\n',
+  'keep: |+\n  a\n\nstrip: >-\n  a\n  b\n\nlast: |2\n   x\n',
+  '- |\n  a\n- >\n  b\n- "c\n  d\n\n  e"\n- \'f\n  g\'\n',
+  'a: !!binary |\n  AQID\n  BAUG\nb: !!str\nc: !!set\n  x:\n',
+  '|\n  top\n',
+] {
+  show(text)
+}
+say('-- flow')
+for text in [
+  '{a: 1, "b": 2, c: [1, {d: e}], f: , g}\n',
+  '[a, b: 1, [c], {d: 1},\n  e f,\n]\n',
+  '{"a":1,"b":[true,null,"x"]}',
+  '{a: [1, 2], ? b : c, "d"}',
+  '- [a, [b, [c, {d: [e]}]]]\n- {a: {b: {c: [1]}}}\n',
+  'a: {b: 1,\n  c: 2}\nd: [1,\n  2]\n',
+  '[]', '{}', '[[]]', '- - - a',
+] {
+  show(text)
+}
+say('-- anchors, aliases and merges')
+for text in [
+  'base: &b {x: 1}\ncopy: *b\nlist: &l\n  - 1\nagain: *l\n',
+  '&k key: &v value\nother: *k\nlast: *v\n',
+  'a: &m\n  x: 1\nb: *m\n',
+  '- &a x\n- *a\n- &s\n  - 1\n- *s\n',
+  'base: &b\n  x: 1\n  y: 2\nmore:\n  <<: *b\n  y: 3\n  z: 4\n',
+  'b: &b {x: 1}\nboth: {<<: [*b, {w: 0}], x: 9}\n"<<": kept\n',
+  '!!binary "AQID": !!str 5\n!ext "1AEC": [1]\n',
+  'a: !!map\n  b: 1\nc: !!seq\n- 1\n',
+] {
+  show(text)
+}
+say('-- not YAML')
+for text in [
+  'a: 1\n b: 2\n', 'a: b: c\n', 'a: - 1\n', '[1, 2', '{a: 1', '"open',
+  '\'open', '*none', 'a: 1\n---\nb: 2\n', '"\\q"', '"\\ud800"',
+  '!!binary "!!"', '!!timestamp today', '[1 2]: x\n- 1\n', 'a: 1\nb\n',
+  '\xff', 'a:\n\tb: 1\n', '- a\n-b\n', 'a: "x" y\n', 'a: [1, 2] 3\n',
+  'a: |\n  text\n more\n', '<<: 5\n', 'a: | x\n', ']', '&m\nk: *m\n',
+] {
+  show(text)
+}
+var deep:[Byte] = []
+for k in 0 ..< 600 { deep.push(Byte(91)) }
+show(bytes(deep))
+say('-- written')
+let write = { (source:Bytes) in
+  let sion = SION::parse(source)
+  let yaml = sion.toYAML()
+  print(yaml)
+  let back = SION(yaml: yaml)
+  if back != sion { say(('differs', back)) }
+}
+for source in [
+  'nil', 'true', '42', '-7', '1.5', '1.0', '-0.0', '1e300', 'inf', '-inf',
+  '"text"', '""', '" lead"', '"trail "', '"a: b"', '"a:"', '"a #b"',
+  '"#a"', '"- a"', '"-a"', '"?x"', '"[x]"', '"{x}"', '"a, b"', '"a\\nb"',
+  '"a\\tb"', '"true"', '"null"', '"~"', '"42"', '"1.5"', '".inf"',
+  '"2026-12-11"', '"0x1F"', '"..."', '"---"', '"!tag"', '"&a"', '"*a"',
+  '"|"', '">"', '"%x"', '"@x"', '"`x"', '"it\'s"', '"say \\"hi\\""',
+  '"back\\\\slash"', '"yes"', '"No"', '"12:30"', '"1_000"', '"<<"',
+  '"x\\u007fy"', '.Date(1796981400)', '.Date(0.5)',
+  '.Data("AQID")', '.Data("")', '.Ext("1AEC")', '[]', '[:]', '[1, 2, 3]',
+  '[[1, 2], [3, [4, []]], [:]]', '["a": 1, "b": [1, 2], "c": ["d": nil]]',
+  '[["a": 1, "b": 2], ["c": [1, 2]], [[["x": 1]]]]',
+  '[1: "one", true: 2, nil: 3, 1.5: 4, .Date(0): 5, [1, 2]: 6, ["k": 1]: 7]',
+  '["a b": 1, "c: d": 2, "": 3, "#": 4, "k": "v", .Data("AQ=="): 5]',
+  '["deep": ["er": ["and": ["deeper": [1, ["x": [nil, true]]]]]]]',
+] {
+  write(source)
+}
+// What is not a number is not equal to itself, and what has no place in
+// YAML is written as nil is: a date off the calendar, and an error.
+print(SION::parse('[nan, .Date(nan)]').toYAML())
+print(SION(yaml: '[').toYAML())

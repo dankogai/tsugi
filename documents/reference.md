@@ -2093,6 +2093,14 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   neither. An item that a `SION` has no kind for, an ext, a tag, an
   integer beyond an `Int64`, is an `.ext` of its bytes, written back as
   they are.
+- `sion.toYAML()`, `sion.toXML()` and `sion.toTOML()` are a `SION` as a
+  `String` in YAML, as a property list in XML, and in TOML, and
+  `SION(yaml: text)`, `SION(xml: text)` and `SION(toml: text)` read
+  them, with an `.error` for text that is none. `toPropertyList()` and
+  `SION(propertyList: text)` are the XML two by another name. YAML
+  keeps every kind; the other two leave out an entry that is `nil`,
+  write a key that is no string as its text, and TOML is of a
+  dictionary only.
 - Each is on a page of its own: [JSON.md](JSON.md), [SION.md](SION.md).
 
 ### Date

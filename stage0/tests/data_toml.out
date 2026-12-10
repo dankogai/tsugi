@@ -1,0 +1,141 @@
+[:]
+[:]
+["a":1]
+["a":1,"b":2]
+["a":1]
+["a":["b":["c":1,"d":2],"e":3]]
+["a":["b c":["d":1]]]
+["a":["b":1,"c":["d":2]],"e":[:]]
+["a":["b":["c":["x":1]],"y":2]]
+["a":["b":["x":1]]]
+["a":[[:],["x":1,"b":[[:]],"c":["y":2]]]]
+["f":[["n":"apple","p":["c":"red"],"v":[["n":1],["n":2]]],["n":"banana","v":[["n":3]]]]]
+["a":[1,[2,3],["x":1],"s",0x1.8p0,true,.Date(0x1.1aded8p+28)]]
+["a":[1,2],"b":["x":1,"y":["z":2]],"c":[:],"d":[]]
+["t":.Date(0x1.1ae577p+28),"u":.Date(0x1.1aeb9e08p+28),"v":.Date(0x1.1ae577p+28),"w":.Date(0x1.1aded8p+28),"x":"07:32:00.5"]
+["f":[0x1.8p0,-0x0p0,0x1.e848p+19,0x1.47ae147ae147bp-7,0x1.fe154f457ea13p+78,inf,inf,-inf,nan,nan]]
+["i":[99,-17,0,1000,3735928559,63,2]]
+["s":"a\"b\\c\tABCD\u001b","l":"C:\\raw\\n"]
+["m":"Roses\nViolets","n":"The quick fox."]
+["r":"raw \\\n","q":"two \"\" and three \"\"\" quotes\"\""]
+["k":"","":1,"q k":2,"1234":3,"bare-key_1":4]
+-- not TOML
+syntax(1: expected `=`)
+syntax(3: expected a value)
+syntax(4: expected a value)
+syntax(6: a key that is given twice)
+syntax(6: a key in what is no table)
+syntax(8: expected `]`)
+syntax(9: expected `,` or `]`)
+syntax(10: expected `,` or `}`)
+syntax(9: a string that does not end)
+syntax(7: an escape that is none)
+syntax(11: an escape that is none)
+syntax(8: a string that does not end)
+syntax(4: expected a value)
+syntax(4: expected a value)
+syntax(4: expected a value)
+syntax(4: expected a value)
+syntax(4: expected a value)
+syntax(4: expected a value)
+syntax(4: expected a value)
+syntax(4: expected a value)
+syntax(4: expected a value)
+syntax(4: expected a value)
+syntax(4: expected a value)
+syntax(4: expected a value)
+syntax(4: expected a value)
+syntax(4: expected a value)
+syntax(0: expected a key)
+syntax(2: expected `=`)
+syntax(10: a table whose name is given twice)
+syntax(6: a table whose name is given twice)
+syntax(6: a table whose name is given twice)
+syntax(8: a table whose name is given twice)
+syntax(0: text that is not UTF-8)
+syntax(4: expected a value)
+syntax(12: a key that is given twice)
+syntax(1: expected a key)
+syntax(4: expected the end of the line)
+syntax(514: arrays more than 512 deep)
+-- written
+(of, nil)
+[:]
+(of, 42)
+[:]
+(of, [1])
+[:]
+(of, [:])
+[:]
+(of, ["a":nil,"b":[nil,1],"c":["d":nil]])
+b = ["", 1]
+
+[c]
+["b":["",1],"c":[:]]
+(of, ["s":"a\"b\\c\n\t\u0001","i":-7,"f":0x1.8p0,"w":0x1p+1])
+s = "a\"b\\c\n\t\u0001\u007f"
+i = -7
+f = 1.5
+w = 2.0
+["s":"a\"b\\c\n\t\u0001","i":-7,"f":0x1.8p0,"w":0x1p+1]
+(of, ["k":.Data("AQID"),"e":.Ext("1AEC"),"d":.Date(0x1p-1),"n":.Date(nan)])
+k = "AQID"
+e = "1AEC"
+d = 1970-01-01T00:00:00.5Z
+["k":"AQID","e":"1AEC","d":.Date(0x1p-1)]
+(of, ["x":nan,"y":-0x0p0,"z":0x1.b1ae4d6e2ef5p+69,"p":inf,"m":-inf,"t":true])
+x = nan
+y = -0.0
+z = 1e+21
+p = inf
+m = -inf
+t = true
+["x":nan,"y":-0x0p0,"z":0x1.b1ae4d6e2ef5p+69,"p":inf,"m":-inf,"t":true]
+(of, [1:"one",true:"t",[1]:"k","a b":1,"":2,"a.b":3,"A-z_9":4])
+1 = "one"
+true = "t"
+"[1]" = "k"
+"a b" = 1
+"" = 2
+"a.b" = 3
+A-z_9 = 4
+["1":"one","true":"t","[1]":"k","a b":1,"":2,"a.b":3,"A-z_9":4]
+(of, ["a":[["x":1],2],"b":[[:],[:]],"c":[],"d":[[["x":1]]]])
+a = [{ x = 1 }, 2]
+c = []
+d = [[{ x = 1 }]]
+
+[[b]]
+
+[[b]]
+["a":[["x":1],2],"c":[],"d":[[["x":1]]],"b":[[:],[:]]]
+(of, ["t":[["in":["a":1],"list":[["b":2],["c":["d":3]]]]],"z":1])
+z = 1
+
+[[t]]
+
+[t.in]
+a = 1
+
+[[t.list]]
+b = 2
+
+[[t.list]]
+
+[t.list.c]
+d = 3
+["z":1,"t":[["in":["a":1],"list":[["b":2],["c":["d":3]]]]]]
+(of, ["a":["b":["c":["d":1],"e":2],"f":["g h":["i":[1,[2]]]]]])
+[a]
+
+[a.b]
+e = 2
+
+[a.b.c]
+d = 1
+
+[a.f]
+
+[a.f."g h"]
+i = [1, [2]]
+["a":["b":["e":2,"c":["d":1]],"f":["g h":["i":[1,[2]]]]]]

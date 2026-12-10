@@ -284,5 +284,8 @@ false
   go between the two.
 - No bytes of its own: `json.toSION().toCBOR()` and `.toMsgPack()` are
   [a SION's](SION.md#messagepack-and-cbor).
+- No YAML, TOML or property list of its own either:
+  `json.toSION().toYAML()` and `SION(toml: text).toJSON()` go
+  [by way of a SION](SION.md#yaml-property-lists-and-toml).
 - Nothing here stops the program: a wrong step is an `.error`, where
   an array's `[i]` would trap.

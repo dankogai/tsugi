@@ -1,0 +1,227 @@
+nil
+nil
+nil
+true
+false
+42
+-7
+7
+31
+15
+7
+0x1.8p0
+0x1p-1
+-0x1.f4p+9
+0x1p0
+inf
+-inf
+nan
+"text"
+"two words"
+"quoted"
+"single 'quote'"
+"1"
+.Date(0x1.ac6cf4p+30)
+.Date(0x1.ac6d102p+30)
+.Date(0x1.ac6d102p+30)
+20261211
+"2026-12"
+"1e"
+"0b101"
+[nil]
+0x1.5af1d78b58c4p+66
+"yes"
+"12:30"
+"42"
+0x1p0
+"true"
+.Data("AQID")
+.Ext("1AEC")
+.Date(0x1.ac6cf4p+30)
+7
+"thing"
+"5"
+"a\tbA\nBC\u001b"
+nil
+"a"
+"a#b"
+"text"
+"text"
+-- blocks
+["a":1,"b":"two","c":[1,2]]
+[1,"two",[3,4],["a":1,"b":2]]
+["a":["b":["c":1],"d":2],"e":3]
+["a":[1,2],"b":[3]]
+["a":nil,"b":nil,"c":nil,"d":""]
+["a":1,[1,2]:"two","b":nil]
+[1:"one",true:"yes",nil:"nil",.Date(0x1.ac6cf4p+30):"day",[1,2]:"pair",["a":1]:"map"]
+["a b":1,"c: d":2,"e f":3]
+["a":"b c\nd","e":"f"]
+["top":[["a":1,"b":2],["c":3]],"end":"x"]
+[["a":1],[2],nil,nil]
+["a":nil,"b":"#not","c":"x#y"]
+["a":1,"b":[2]]
+["a":[1,2]]
+["k":"http://example.com:80/x","t":"12:30"]
+["a":1]
+["a":[1,2],"b":1,"c":2]
+-- block scalars
+["a":"one\n two\n\nthree\n","b":1]
+["a":"one two\nthree\n four\nfive\n","b":1]
+["keep":"a\n\n","strip":"a b","last":" x\n"]
+["a\n","b\n","c d\ne","f g"]
+["a":.Data("AQIDBAUG"),"b":"","c":["x":nil]]
+"top\n"
+-- flow
+["a":1,"b":2,"c":[1,["d":"e"]],"f":nil,"g":nil]
+["a",["b":1],["c"],["d":1],"e f"]
+["a":1,"b":[true,nil,"x"]]
+["a":[1,2],"b":"c","d":nil]
+[["a",["b",["c",["d":["e"]]]]],["a":["b":["c":[1]]]]]
+["a":["b":1,"c":2],"d":[1,2]]
+[]
+[:]
+[[]]
+[[["a"]]]
+-- anchors, aliases and merges
+["base":["x":1],"copy":["x":1],"list":[1],"again":[1]]
+["key":"value","other":"key","last":"value"]
+["a":["x":1],"b":["x":1]]
+["x","x",[1],[1]]
+["base":["x":1,"y":2],"more":["x":1,"y":3,"z":4]]
+["b":["x":1],"both":["x":9,"w":0],"<<":"kept"]
+[.Data("AQID"):"5",.Ext("1AEC"):[1]]
+["a":["b":1],"c":[1]]
+-- not YAML
+syntax(7: a mapping that begins inside a line)
+syntax(4: a mapping that begins inside a line)
+syntax(3: a block that begins inside a line)
+syntax(5: expected `,` or `]`)
+syntax(5: expected `,` or `}`)
+syntax(5: a string that does not end)
+syntax(5: a string that does not end)
+syntax(5: an alias of no anchor)
+syntax(5: more than one document)
+syntax(3: an escape that is none)
+syntax(7: an escape that is none)
+syntax(13: bytes that are not in Base64)
+syntax(17: a timestamp that is no date)
+syntax(12: expected `:` after a key)
+syntax(6: expected `:` after a key)
+syntax(0: text that is not UTF-8)
+syntax(4: a tab where a line is indented)
+syntax(4: text that is no part of the value)
+syntax(7: a line indented by more than its mapping)
+syntax(10: a line indented by more than its mapping)
+syntax(13: a line indented by more than its mapping)
+syntax(5: a `<<` of what is no mapping)
+syntax(5: text after the mark of a block scalar)
+syntax(0: expected a value)
+syntax(8: an alias of no anchor)
+syntax(512: collections more than 512 deep)
+-- written
+~
+true
+42
+-7
+1.5
+1.0
+-0.0
+1.0000000000000001e+300
+.inf
+-.inf
+text
+""
+" lead"
+"trail "
+"a: b"
+"a:"
+"a #b"
+"#a"
+"- a"
+"-a"
+"?x"
+"[x]"
+"{x}"
+a, b
+"a\nb"
+"a\tb"
+"true"
+"null"
+"~"
+"42"
+"1.5"
+".inf"
+"2026-12-11"
+"0x1F"
+"..."
+"---"
+"!tag"
+"&a"
+"*a"
+"|"
+">"
+"%x"
+"@x"
+"`x"
+it's
+say "hi"
+back\slash
+"yes"
+"No"
+"12:30"
+"1_000"
+"<<"
+"x\u007fy"
+2026-12-11T09:30:00Z
+1970-01-01T00:00:00.5Z
+!!binary "AQID"
+!!binary ""
+!ext "1AEC"
+[]
+{}
+- 1
+- 2
+- 3
+- - 1
+  - 2
+- - 3
+  - - 4
+    - []
+- {}
+a: 1
+b:
+  - 1
+  - 2
+c:
+  d: ~
+- a: 1
+  b: 2
+- c:
+    - 1
+    - 2
+- - - x: 1
+1: one
+true: 2
+~: 3
+1.5: 4
+1970-01-01T00:00:00Z: 5
+[1, 2]: 6
+{k: 1}: 7
+a b: 1
+"c: d": 2
+"": 3
+"#": 4
+k: v
+!!binary "AQ==": 5
+deep:
+  er:
+    and:
+      deeper:
+        - 1
+        - x:
+            - ~
+            - true
+- .nan
+- ~
+~

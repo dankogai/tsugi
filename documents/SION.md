@@ -378,10 +378,193 @@ c40bc249010000000000000000
   and `SION(cbor: bytes).toJSON()`, where an `.ext` is a string of its
   Base64.
 
+## YAML, property lists and TOML
+
+A SION is written as text in three more formats, and read back:
+
+| Written                | Is                                            |
+| ---------------------- | --------------------------------------------- |
+| `sion.toYAML()`        | the value in [YAML](https://yaml.org/), as a `String` |
+| `SION(yaml: text)`     | the value that the text is, or an `.error`    |
+| `sion.toXML()`         | the value as a property list in XML           |
+| `SION(xml: text)`      | the value that the text is, or an `.error`    |
+| `sion.toTOML()`        | the value in [TOML](https://toml.io/)         |
+| `SION(toml: text)`     | the value that the text is, or an `.error`    |
+
+`sion.toPropertyList()` and `SION(propertyList: text)` are `toXML` and
+`SION(xml:)` under the name of what the XML is. A property list has a
+binary form too, which only Apple's own programs read: it is not here.
+
+```tsugi
+let main() {
+  let sion = SION(yaml: "name: tsugi\ntags: [wasm, wasi]\nbuilt: 2026-12-11\n")
+  say(sion)
+  print(sion.toYAML())
+  print(sion.toTOML())
+  print(sion.toXML())
+  say(SION(xml: sion.toXML()) == sion)
+  say(SION(toml: "name = 'tsugi'\n[built]\nday = 2026-12-11\n"))
+  say(SION(yaml: "a: [1, 2").error)
+}
+```
+
+```text
+["name":"tsugi","tags":["wasm","wasi"],"built":.Date(0x1.ac6cf4p+30)]
+name: tsugi
+tags:
+  - wasm
+  - wasi
+built: 2026-12-11T00:00:00Z
+name = "tsugi"
+tags = ["wasm", "wasi"]
+built = 2026-12-11T00:00:00Z
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>name</key>
+	<string>tsugi</string>
+	<key>tags</key>
+	<array>
+		<string>wasm</string>
+		<string>wasi</string>
+	</array>
+	<key>built</key>
+	<date>2026-12-11T00:00:00Z</date>
+</dict>
+</plist>
+true
+["name":"tsugi","built":["day":.Date(0x1.ac6cf4p+30)]]
+some(syntax(8: expected `,` or `]`))
+```
+
+Each kind has its place in the three, or the nearest there is:
+
+| SION          | YAML                    | Property list         | TOML                     |
+| ------------- | ----------------------- | --------------------- | ------------------------ |
+| `nil`         | `~`                     | left out              | left out                 |
+| `.bool`       | `true`, `false`         | `<true/>`, `<false/>` | `true`, `false`          |
+| `.int`        | an integer              | `<integer>`           | an integer               |
+| `.float`      | a float, `.inf`, `.nan` | `<real>`              | a float, `inf`, `nan`    |
+| `.date`       | a timestamp             | `<date>`, in whole seconds | a date-time in UTC  |
+| `.string`     | plain, or in `"`        | `<string>`            | a string in `"`          |
+| `.data`       | `!!binary`, in Base64   | `<data>`              | a string of its Base64   |
+| `.ext`        | `!ext`, in Base64       | `<data>`              | a string of its Base64   |
+| `.array`      | a sequence, in lines    | `<array>`             | an array, or `[[tables]]` |
+| `.dictionary` | a mapping, in lines     | `<dict>`              | a table                  |
+| `.error`      | `~`                     | left out              | left out                 |
+
+- YAML keeps every kind, and a key of any kind, so what is written is
+  read back as the same value. A string is written plain where a reader
+  takes it for the same string, and in quotes where it would be taken
+  for something else: `"true"`, `"42"`, `"2026-12-11"`, `"a: b"`.
+- A property list and TOML have no `nil`: an entry of a dictionary whose
+  value is `nil` is left out, and a `nil` in an array, or alone, is an
+  empty string. So is an `.error`, and a date that the calendar does not
+  reach.
+- Their keys are strings: a key of another kind is written as its text
+  in SION, `1` or `[1,2]`.
+- TOML is of a dictionary only: of any other value, `toTOML()` is the
+  empty text. In it the plain values come first, then the dictionaries
+  as `[tables]`, and an array of nothing but dictionaries as
+  `[[tables]]`.
+
+### Reading YAML
+
+What is read is one document of YAML 1.2, with its core schema:
+
+- mappings and sequences in lines, by their indentation, and in `{}` and
+  `[]`, which is where JSON is YAML too; a key of any kind, after `?`
+  where it is not on one line;
+- scalars plain, in `'` and in `"` with its escapes, and as blocks after
+  `|` and `>`, with `+`, `-` and a digit for the indentation;
+- `&name` and `*name`: an alias is a copy of the value, and `<<` merges
+  the mapping, or the mappings, after it into the one it is in;
+- the tags `!!str`, `!!int`, `!!float`, `!!bool`, `!!null`, `!!binary`,
+  which is a `.data`, and `!!timestamp`; `!ext` is an `.ext`, and any
+  other tag is passed over;
+- comments, `%` directives, `---` and `...`.
+
+A plain scalar is `nil` if it is `~`, `null` or nothing; a `.bool` if it
+is `true` or `false`; an `.int` in decimal, or after `0x` or `0o`; a
+`.float` with a point or an exponent, and `.inf` and `.nan`; a `.date`
+if it is a day of the calendar in ISO 8601, with a time or not; and a
+`.string` otherwise. `yes`, `no`, `on` and `off` are strings, as YAML
+1.2 has them, though they are written in quotes for the readers that
+still take them for truths.
+
+```tsugi
+let main() {
+  let yaml = "base: &base\n  os: linux\n  jobs: 2\n" ++
+    "test:\n  <<: *base\n  jobs: 8\n  run: |\n    make\n    make test\n"
+  var sion = SION(yaml: yaml)
+  say(sion["test"])
+  sion["test"]["when"] = .date(Date(year: 2026, month: 12, day: 11))
+  sion["test"]["yes"] = .string("yes")
+  sion["test"][1] = .data('\x01\x02')
+  print(sion["test"].toYAML())
+}
+```
+
+```text
+["os":"linux","jobs":8,"run":"make\nmake test\n"]
+os: linux
+jobs: 8
+run: "make\nmake test\n"
+when: 2026-12-11T00:00:00Z
+"yes": "yes"
+1: !!binary "AQI="
+```
+
+Not read: a second document in the same text, which is an `.error`, as
+is a tab where a line is indented, and an alias of what it is inside.
+
+### Reading a property list
+
+The text is `<plist>` around one value, with or without the `<?xml` and
+`<!DOCTYPE` lines before it, or the value alone. The elements are those
+of Apple's: `<dict>` with a `<key>` before each value, `<array>`,
+`<string>`, `<integer>`, `<real>`, `<true/>`, `<false/>`, `<date>` and
+`<data>`. `&lt;`, `&#38;` and the like are read, and so is
+`<![CDATA[...]]>`; comments are passed over. Any other element is an
+`.error`: this reads property lists, not XML at large.
+
+### Reading TOML
+
+What is read is TOML 1.0: keys plain, in quotes and with dots; the four
+kinds of strings; integers with `_`, and after `0x`, `0o` and `0b`;
+floats, `inf` and `nan`; arrays over several lines; tables in `{}`,
+under `[name]`, and in arrays under `[[name]]`.
+
+```tsugi
+let main() {
+  let toml = "title = \"tsugi\"\n\n[made]\nof = \"wasm\"\n\n" ++
+    "[[stage]]\nname = \"stage0\"\nin = \"TypeScript\"\n\n" ++
+    "[[stage]]\nname = \"compiler\"\nin = \"tsugi\"\n"
+  let sion = SION(toml: toml)
+  say(sion)
+  say(sion["stage"][1]["in"])
+  say(sion.toTOML() == toml)
+  say(SION(toml: "a = 1\na = 2").error)
+}
+```
+
+```text
+["title":"tsugi","made":["of":"wasm"],"stage":[["name":"stage0","in":"TypeScript"],["name":"compiler","in":"tsugi"]]]
+"tsugi"
+true
+some(syntax(6: a key that is given twice))
+```
+
+A date-time is a `.date`: one with no offset, and a date with no time,
+are taken to be in UTC. A time with no date, `07:32:00`, has no kind in
+a SION, and is kept as a `.string`. A key given twice is an `.error`.
+
 ## What it does not have
 
 - No conversion from a number or a string written in the program:
   `.int(1)` and `.string("x")` are written out.
-- No YAML and no property list.
+- No property list in its binary form, and of YAML one document to a
+  text.
 - No sorting of keys: they are written in the order they were set, in
   text and in bytes.

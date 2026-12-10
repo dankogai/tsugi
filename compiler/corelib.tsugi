@@ -21856,6 +21856,2117 @@ extend SION {
     }
   }
 }
+
+// ---- YAML, property lists and TOML ----
+//
+// A SION as text in three more formats. What a format has no place for
+// is written the nearest way it has: a key that is not a string as its
+// SION text where keys are strings, and bytes in Base64 where there are
+// no bytes.
+
+// A float in decimal with a point or an exponent, so that it is not
+// read back as an integer. Not for `nan` or an infinity.
+let dataDecimal(x:F64):Bytes {
+  let text = x.text()._bytes
+  for k in 0 ..< text.count {
+    let c = I64(text[k])
+    if c == 46 || c == 101 { return text }
+  }
+  text ++ \'.0\'
+}
+
+// Whether all of `word` is a number in decimal: a sign if any, digits
+// with a point among them or before them if any, and an exponent if any.
+let dataDecimalWord(word:Bytes):Bool {
+  let n = word.count
+  var i = 0
+  if i < n && (I64(word[i]) == 43 || I64(word[i]) == 45) { i += 1 }
+  var digits = 0
+  while i < n && isDigit(I64(word[i])) {
+    i += 1
+    digits += 1
+  }
+  if i < n && I64(word[i]) == 46 {
+    i += 1
+    while i < n && isDigit(I64(word[i])) {
+      i += 1
+      digits += 1
+    }
+  }
+  if digits == 0 { return false }
+  if i < n && lower(I64(word[i])) == 101 {
+    i += 1
+    if i < n && (I64(word[i]) == 43 || I64(word[i]) == 45) { i += 1 }
+    let from = i
+    while i < n && isDigit(I64(word[i])) { i += 1 }
+    if i == from { return false }
+  }
+  i == n
+}
+
+// `n` spaces at the end of `out`.
+let dataSpaces(var out:[Byte], n:I64) {
+  for k in 0 ..< n { out.push(Byte(32)) }
+}
+
+// Whether `c` ends a word of YAML: a space, the end of a line or of the
+// text.
+let yamlBlank(c:I64):Bool { c == 32 || c == 9 || c == 10 || c == 13 || c < 0 }
+
+// Whether `c` is one of the marks of a flow collection: `,[]{}`.
+let yamlFlowMark(c:I64):Bool {
+  c == 44 || c == 91 || c == 93 || c == 123 || c == 125
+}
+
+// Whether `text` is an integer as YAML\'s core schema has one: in
+// decimal with a sign if any, or after `0o` or `0x`.
+let yamlIntWord(text:Bytes):Bool {
+  let n = text.count
+  var i = 0
+  var radix = 10
+  if n > 2 && I64(text[0]) == 48 && I64(text[1]) == 111 {
+    radix = 8
+    i = 2
+  } else if n > 2 && I64(text[0]) == 48 && I64(text[1]) == 120 {
+    radix = 16
+    i = 2
+  } else if n > 0 && (I64(text[0]) == 43 || I64(text[0]) == 45) {
+    i = 1
+  }
+  if i == n { return false }
+  while i < n {
+    let v = hexValue(I64(text[i]))
+    if v < 0 || v >= radix { return false }
+    i += 1
+  }
+  true
+}
+
+// Whether `text` begins as a day of the calendar does, `2026-12-11`:
+// only such a date is one when written plain.
+let yamlDateWord(text:Bytes):Bool {
+  var i = 0
+  if dateAt(text, 0, 43) || dateAt(text, 0, 45) { i = 1 }
+  let run = dateRun(text, i)
+  run >= 4 && dateAt(text, i + run, 45) && dateRun(text, i + run + 1) == 2 &&
+    dateAt(text, i + run + 3, 45)
+}
+
+// What a scalar written plain is, by YAML\'s core schema: `~` and `null`,
+// `true` and `false`, an integer, a float, and, with those, a date; any
+// other is a string.
+let yamlPlain(text:Bytes):SION {
+  let n = text.count
+  if n == 0 || text == \'~\' || text == \'null\' || text == \'Null\' ||
+    text == \'NULL\' {
+    return nil
+  }
+  if text == \'true\' || text == \'True\' || text == \'TRUE\' {
+    return SION.bool(true)
+  }
+  if text == \'false\' || text == \'False\' || text == \'FALSE\' {
+    return SION.bool(false)
+  }
+  let c = I64(text[0])
+  if isDigit(c) || c == 43 || c == 45 || c == 46 {
+    if yamlIntWord(text) {
+      if let v = dataInt(text) { return SION.int(v) }
+    }
+    if dataDecimalWord(text) { return SION.float(F64(text)) }
+    let rest = if c == 43 || c == 45 { text.slice(1, n) } else { text }
+    if rest == \'.inf\' || rest == \'.Inf\' || rest == \'.INF\' {
+      return SION.float(if c == 45 { -F64::infinity } else { F64::infinity })
+    }
+    if text == \'.nan\' || text == \'.NaN\' || text == \'.NAN\' {
+      return SION.float(F64::nan)
+    }
+    if yamlDateWord(text) {
+      if let date = dateParse(text) { return SION.date(date) }
+      // A space may be before the zone: `2026-12-11 09:30:00 +09:00`.
+      var at = n - 1
+      while at > 0 && I64(text[at]) != 32 { at -= 1 }
+      if at > 0 && !isDigit(I64(text[at + 1])) {
+        let joined = text.slice(0, at) ++ text.slice(at + 1, n)
+        if let date = dateParse(joined) { return SION.date(date) }
+      }
+    }
+  }
+  SION.string(textOf(text))
+}
+
+// Whether a string is something else to a reader of the YAML before
+// 1.2, which is still about: `yes`, `no`, `on`, `off`, `y` and `n` were
+// truths, and digits might have `_`, `:` and `,` among them, and be
+// after `0b`. Such a string is written in quotes.
+let yamlOlder(s:Bytes):Bool {
+  var small:[Byte] = []
+  for k in 0 ..< s.count { small.push(Byte(lower(I64(s[k])))) }
+  let word = bytes(small)
+  if word == \'yes\' || word == \'no\' || word == \'on\' || word == \'off\' ||
+    word == \'y\' || word == \'n\' || word == \'=\' || word == \'<<\' {
+    return true
+  }
+  let c = I64(s[0])
+  if !isDigit(c) && c != 43 && c != 45 && c != 46 { return false }
+  for k in 0 ..< word.count {
+    let d = I64(word[k])
+    if hexValue(d) < 0 && d != 95 && d != 58 && d != 46 && d != 44 &&
+      d != 43 && d != 45 && d != 120 && d != 111 {
+      return false
+    }
+  }
+  true
+}
+
+// Whether a string may be written plain, with no quotes, and read back
+// as the same string: `flow` is whether it is inside `[]` or `{}`.
+let yamlPlainOk(s:Bytes, flow:Bool):Bool {
+  let n = s.count
+  if n == 0 || I64(s[0]) == 32 || I64(s[n - 1]) == 32 { return false }
+  let marks = \'-?:,[]{}#&*!|>\\\'"%@`\'
+  for k in 0 ..< marks.count {
+    if s[0] == marks[k] { return false }
+  }
+  if n >= 3 && I64(s[0]) == 46 && I64(s[1]) == 46 && I64(s[2]) == 46 {
+    return false
+  }
+  for k in 0 ..< n {
+    let c = I64(s[k])
+    if c < 32 || c == 127 { return false }
+    if c == 58 && (k + 1 == n || I64(s[k + 1]) == 32) { return false }
+    if c == 35 && I64(s[k - 1]) == 32 { return false }
+    if flow && yamlFlowMark(c) { return false }
+  }
+  if yamlOlder(s) { return false }
+  match yamlPlain(s) {
+    .string(_) => true,
+    _ => false,
+  }
+}
+
+// What reads YAML: the text, where it is, how deep, what went wrong, the
+// tag that the next scalar is to be read by, whether the node just read
+// is `<<` written plain, the anchor that is for the key on this line if
+// a key is what comes, how many flow collections it is inside, and the
+// values with names.
+struct YAMLReader {
+  .s:Bytes,
+  .i:I64 = 0,
+  .depth:I64 = 0,
+  .why:Bytes = \'\',
+  .tag:Bytes = \'\',
+  .merging:Bool = false,
+  .held:Bytes = \'\',
+  .flow:I64 = 0,
+  .anchors:[String:SION] = [:],
+}
+
+// Puts into `fields` what a `<<` key gives: the pairs of a mapping, or
+// of each mapping of a sequence, but for the keys that are there
+// already. Whether `from` was such a value.
+let yamlMerge(var fields:[SION:SION], from:SION):Bool {
+  match from {
+    .dictionary(more) => {
+      for (key, value) in more {
+        if !fields.has(key) { fields[key] = value }
+      }
+      true
+    }
+    .array(items) => {
+      for item in items {
+        if item.kind != String(\'Dictionary\') { return false }
+        let _ = yamlMerge(var fields, item)
+      }
+      true
+    }
+    _ => false,
+  }
+}
+
+extend YAMLReader {
+  var .fail(why:Bytes) {
+    if .why.count == 0 { .why = .i.text()._bytes ++ \': \' ++ why }
+  }
+
+  let .failed:Bool { .why.count > 0 }
+
+  // The byte `k` after the next, or -1 past the end.
+  let .at(k:I64):I64 {
+    if .i + k < .s.count { I64(.s[.i + k]) } else { -1 }
+  }
+
+  // How far into its line the next byte is.
+  let .column:I64 {
+    var j = .i
+    while j > 0 && I64(.s[j - 1]) != 10 { j -= 1 }
+    .i - j
+  }
+
+  // Whether only spaces are before the next byte on its line.
+  let .leads:Bool {
+    var j = .i
+    while j > 0 && I64(.s[j - 1]) == 32 { j -= 1 }
+    j == 0 || I64(.s[j - 1]) == 10
+  }
+
+  // Whether the mark of a document is next, three of `c` at the start
+  // of a line: `---` or `...`.
+  let .marker(c:I64):Bool {
+    .at(0) == c && .at(1) == c && .at(2) == c && yamlBlank(.at(3)) &&
+      (.i == 0 || I64(.s[.i - 1]) == 10)
+  }
+
+  // Past spaces, the ends of lines, and comments; whether a line ended
+  // on the way. A tab is no indentation: outside a flow collection, one
+  // before the first of a line\'s text is an error.
+  var .skipBlank():Bool {
+    var crossed = false
+    var tabbed = false
+    while .i < .s.count {
+      let c = I64(.s[.i])
+      if c == 10 {
+        crossed = true
+        tabbed = false
+        .i += 1
+      } else if c == 9 {
+        if .flow == 0 && .leads { tabbed = true }
+        .i += 1
+      } else if c == 32 || c == 13 {
+        .i += 1
+      } else if c == 35 && (.i == 0 || yamlBlank(I64(.s[.i - 1]))) {
+        while .i < .s.count && I64(.s[.i]) != 10 { .i += 1 }
+      } else {
+        if tabbed { .fail(\'a tab where a line is indented\') }
+        break
+      }
+    }
+    crossed
+  }
+
+  var .deeper():Bool {
+    .depth += 1
+    if .depth > dataDepth {
+      .fail(\'collections more than \' ++ dataDepth.text()._bytes ++ \' deep\')
+      return false
+    }
+    true
+  }
+
+  // The name of an anchor or an alias, which is next.
+  var .name():String {
+    let from = .i
+    while !yamlBlank(.at(0)) && !yamlFlowMark(.at(0)) { .i += 1 }
+    textOf(.s.slice(from, .i))
+  }
+
+  // A tag, which is next, is kept for the scalar after it. One of
+  // YAML\'s own is kept in its short form, `!!str`.
+  var .takeTag() {
+    let from = .i
+    if .at(1) == 60 {
+      while .i < .s.count && .at(0) != 62 && .at(0) != 10 { .i += 1 }
+      if .at(0) == 62 { .i += 1 }
+    } else {
+      while !yamlBlank(.at(0)) && !yamlFlowMark(.at(0)) { .i += 1 }
+    }
+    let tag = .s.slice(from, .i)
+    let long = \'!<tag:yaml.org,2002:\'
+    .tag = if tag.count > long.count && tag.slice(0, long.count) == long {
+      \'!!\' ++ tag.slice(long.count, tag.count - 1)
+    } else {
+      tag
+    }
+  }
+
+  // The value that an alias, which is next, names.
+  var .alias():SION {
+    .i += 1
+    .tag = \'\'
+    .merging = false
+    let name = .name()
+    if let value = .anchors[name] { return value }
+    .fail(\'an alias of no anchor\')
+    nil
+  }
+
+  // What a scalar of the text `text` is: by the tag before it if there
+  // was one, and if not, a string, or what one written plain reads as.
+  var .scalar(text:Bytes, plain:Bool):SION {
+    let tag = .tag
+    .tag = \'\'
+    .merging = plain && tag.count == 0 && text == \'<<\'
+    if tag == \'!!binary\' || tag == \'!ext\' {
+      var packed:[Byte] = []
+      for k in 0 ..< text.count {
+        if !yamlBlank(I64(text[k])) { packed.push(text[k]) }
+      }
+      if let data = Bytes::fromBase64(bytes(packed)) {
+        return if tag == \'!ext\' { SION.ext(data) } else { SION.data(data) }
+      }
+      .fail(\'bytes that are not in Base64\')
+      return nil
+    }
+    if tag == \'!!timestamp\' {
+      if let date = dateParse(text) { return SION.date(date) }
+      .fail(\'a timestamp that is no date\')
+      return nil
+    }
+    if tag == \'!!str\' || tag == \'!\' || !plain && tag != \'!!float\' &&
+      tag != \'!!int\' && tag != \'!!bool\' && tag != \'!!null\' {
+      return SION.string(textOf(text))
+    }
+    let value = yamlPlain(text)
+    if tag == \'!!float\' {
+      if let n = value.int { return SION.float(F64(n)) }
+    }
+    value
+  }
+
+  // So many hexadecimal digits, which are next, as a number; -1 if they
+  // are not there.
+  var .hex(width:I64):I64 {
+    var n = 0
+    for k in 0 ..< width {
+      let v = hexValue(.at(0))
+      if v < 0 { return -1 }
+      n = n * 16 + v
+      .i += 1
+    }
+    n
+  }
+
+  // The end of a line inside quotes, which is next, with the lines that
+  // are empty after it: one is a space, and more are line ends.
+  var .fold(var out:[Byte]) {
+    while out.count > 0 && (I64(out[out.count - 1]) == 32 ||
+      I64(out[out.count - 1]) == 9) {
+      let _ = out.pop()
+    }
+    var breaks = 0
+    while yamlBlank(.at(0)) && .i < .s.count {
+      if .at(0) == 10 { breaks += 1 }
+      .i += 1
+    }
+    if breaks <= 1 {
+      out.push(Byte(32))
+    } else {
+      for k in 1 ..< breaks { out.push(Byte(10)) }
+    }
+  }
+
+  // A scalar in `"`, with its escapes.
+  var .double():Bytes {
+    .i += 1
+    var out:[Byte] = []
+    while true {
+      let c = .at(0)
+      if c < 0 {
+        .fail(\'a string that does not end\')
+        return \'\'
+      }
+      if c == 34 {
+        .i += 1
+        break
+      }
+      if c == 10 || c == 13 {
+        .fold(var out)
+      } else if c != 92 {
+        out.push(Byte(c))
+        .i += 1
+      } else {
+        let e = .at(1)
+        .i += 2
+        var cp = -1
+        if e == 48 {
+          cp = 0
+        } else if e == 97 {
+          cp = 7
+        } else if e == 98 {
+          cp = 8
+        } else if e == 116 || e == 9 {
+          cp = 9
+        } else if e == 110 {
+          cp = 10
+        } else if e == 118 {
+          cp = 11
+        } else if e == 102 {
+          cp = 12
+        } else if e == 114 {
+          cp = 13
+        } else if e == 101 {
+          cp = 27
+        } else if e == 32 || e == 34 || e == 47 || e == 92 {
+          cp = e
+        } else if e == 78 {
+          cp = 0x85
+        } else if e == 95 {
+          cp = 0xa0
+        } else if e == 76 {
+          cp = 0x2028
+        } else if e == 80 {
+          cp = 0x2029
+        } else if e == 120 {
+          cp = .hex(2)
+        } else if e == 117 {
+          cp = .hex(4)
+          // Two halves, as JSON writes what is past U+FFFF.
+          if cp >= 0xd800 && cp < 0xdc00 && .at(0) == 92 && .at(1) == 117 {
+            .i += 2
+            let low = .hex(4)
+            cp = if low >= 0xdc00 && low < 0xe000 {
+              0x10000 + ((cp - 0xd800) << 10) + (low - 0xdc00)
+            } else {
+              -1
+            }
+          }
+        } else if e == 85 {
+          cp = .hex(8)
+        } else if e == 10 || e == 13 {
+          // A line that goes on: its end, and the spaces after, are not
+          // of the string.
+          while yamlBlank(.at(0)) && .i < .s.count { .i += 1 }
+          cp = -2
+        }
+        if cp == -1 || cp > 0x10ffff || cp >= 0xd800 && cp < 0xe000 {
+          .fail(\'an escape that is none\')
+          return \'\'
+        }
+        if cp >= 0 { utf8Push(var out, cp) }
+      }
+    }
+    bytes(out)
+  }
+
+  // A scalar in `\'`, where `\'\'` is the one `\'`.
+  var .single():Bytes {
+    .i += 1
+    var out:[Byte] = []
+    while true {
+      let c = .at(0)
+      if c < 0 {
+        .fail(\'a string that does not end\')
+        return \'\'
+      }
+      if c == 39 {
+        if .at(1) != 39 {
+          .i += 1
+          break
+        }
+        out.push(Byte(39))
+        .i += 2
+      } else if c == 10 || c == 13 {
+        .fold(var out)
+      } else {
+        out.push(Byte(c))
+        .i += 1
+      }
+    }
+    bytes(out)
+  }
+
+  // A scalar written plain, from here to where a line of it ends: at
+  // `: `, at a comment, and in a flow collection at one of its marks. It
+  // goes on over the lines after, as long as they are indented by more
+  // than `n`, each joined to the last by a space.
+  var .plain(n:I64, flow:Bool):Bytes {
+    var out:[Byte] = []
+    while true {
+      let from = .i
+      var end = .i
+      while .i < .s.count {
+        let c = .at(0)
+        if c == 10 || c == 13 { break }
+        if c == 58 && (yamlBlank(.at(1)) || flow && yamlFlowMark(.at(1))) {
+          break
+        }
+        if c == 35 && .i > 0 && yamlBlank(I64(.s[.i - 1])) { break }
+        if flow && yamlFlowMark(c) { break }
+        .i += 1
+        if c != 32 && c != 9 { end = .i }
+      }
+      dataPush(var out, .s.slice(from, end))
+      if .at(0) != 10 && .at(0) != 13 { break }
+      // The lines after: none that is a comment, or not indented enough.
+      let back = .i
+      var breaks = 0
+      while yamlBlank(.at(0)) && .i < .s.count {
+        if .at(0) == 10 { breaks += 1 }
+        .i += 1
+      }
+      let c = .at(0)
+      if c < 0 || c == 35 || c == 58 && yamlBlank(.at(1)) || !flow &&
+        (.column <= n || .marker(45) || .marker(46)) || flow &&
+        (yamlFlowMark(c) || c == 58) {
+        .i = back
+        break
+      }
+      if breaks <= 1 {
+        out.push(Byte(32))
+      } else {
+        for k in 1 ..< breaks { out.push(Byte(10)) }
+      }
+    }
+    bytes(out)
+  }
+
+  // A block scalar, after `|`, which keeps its lines, or `>`, which
+  // joins them: the lines after this one that are indented by more than
+  // `n`, without that indentation.
+  var .blockScalar(n:I64, folded:Bool):Bytes {
+    .i += 1
+    // What is after the mark: `+` keeps the empty lines at the end and
+    // `-` drops even the one line end; a digit is the indentation.
+    var chomp = 0
+    var indent = -1
+    while true {
+      let c = .at(0)
+      if c == 43 {
+        chomp = 1
+      } else if c == 45 {
+        chomp = -1
+      } else if c >= 49 && c <= 57 {
+        indent = (if n < 0 { 0 } else { n }) + c - 48
+      } else {
+        break
+      }
+      .i += 1
+    }
+    while .at(0) == 32 || .at(0) == 9 { .i += 1 }
+    if .at(0) == 35 {
+      while .i < .s.count && .at(0) != 10 { .i += 1 }
+    }
+    if .at(0) == 13 { .i += 1 }
+    if .at(0) == 10 {
+      .i += 1
+    } else if .i < .s.count {
+      .fail(\'text after the mark of a block scalar\')
+      return \'\'
+    }
+    var lines:[Bytes] = []
+    while .i < .s.count {
+      var j = .i
+      while j < .s.count && I64(.s[j]) == 32 { j += 1 }
+      let width = j - .i
+      var end = j
+      while end < .s.count && I64(.s[end]) != 10 { end += 1 }
+      var stop = end
+      if stop > j && I64(.s[stop - 1]) == 13 { stop -= 1 }
+      if stop == j {
+        lines.push(\'\')
+      } else {
+        if indent < 0 {
+          if width <= n { break }
+          indent = width
+        }
+        if width < indent { break }
+        if width == 0 && (.marker(45) || .marker(46)) { break }
+        lines.push(.s.slice(.i + indent, stop))
+      }
+      .i = if end < .s.count { end + 1 } else { end }
+    }
+    var last = lines.count
+    while last > 0 && lines[last - 1].count == 0 { last -= 1 }
+    var out:[Byte] = []
+    var empty = 0
+    var any = false
+    var wasMore = false
+    for k in 0 ..< last {
+      let line = lines[k]
+      if line.count == 0 {
+        empty += 1
+      } else {
+        let more = I64(line[0]) == 32 || I64(line[0]) == 9
+        if !any {
+          for e in 0 ..< empty { out.push(Byte(10)) }
+        } else if folded && !more && !wasMore {
+          if empty == 0 { out.push(Byte(32)) }
+          for e in 0 ..< empty { out.push(Byte(10)) }
+        } else {
+          for e in 0 ... empty { out.push(Byte(10)) }
+        }
+        dataPush(var out, line)
+        any = true
+        wasMore = more
+        empty = 0
+      }
+    }
+    if any && chomp >= 0 { out.push(Byte(10)) }
+    if chomp > 0 {
+      for e in last ..< lines.count { out.push(Byte(10)) }
+    }
+    bytes(out)
+  }
+
+  // A node that is all on its line, or in quotes or a flow collection:
+  // not a block of lines.
+  var .inline(n:I64, flow:Bool):SION {
+    let c = .at(0)
+    if c == 34 {
+      let text = .double()
+      return .scalar(text, false)
+    }
+    if c == 39 {
+      let text = .single()
+      return .scalar(text, false)
+    }
+    if c == 91 { return .flowSequence() }
+    if c == 123 { return .flowMapping() }
+    if c == 93 || c == 125 || c == 44 || c == 37 || c == 64 || c == 96 {
+      .fail(\'expected a value\')
+      return nil
+    }
+    let text = .plain(n, flow)
+    .scalar(text, true)
+  }
+
+  // A node inside a flow collection, with what is before it.
+  var .flowNode():SION {
+    let c = .at(0)
+    if c == 38 {
+      .i += 1
+      let name = .name()
+      let _ = .skipBlank()
+      let value = .flowNode()
+      .anchors[name] = value
+      return value
+    }
+    if c == 33 {
+      .takeTag()
+      let _ = .skipBlank()
+      return .flowNode()
+    }
+    if c == 42 { return .alias() }
+    if c == 44 || c == 93 || c == 125 || c == 58 { return .scalar(\'\', true) }
+    .inline(-1, true)
+  }
+
+  // `[a, b]`. An item that is `key: value` is a mapping of the one pair.
+  var .flowSequence():SION {
+    if !.deeper() { return nil }
+    .tag = \'\'
+    .i += 1
+    .flow += 1
+    var items:[SION] = []
+    while true {
+      let _ = .skipBlank()
+      if .i >= .s.count {
+        .fail(\'a `[` that is not closed\')
+        return nil
+      }
+      if .at(0) == 93 { break }
+      var item = .flowNode()
+      if .failed { return nil }
+      let _ = .skipBlank()
+      if .at(0) == 58 {
+        .i += 1
+        let _ = .skipBlank()
+        var pair:[SION:SION] = [:]
+        pair[item] = .flowNode()
+        if .failed { return nil }
+        item = SION.dictionary(pair)
+        let _ = .skipBlank()
+      }
+      items.push(item)
+      if .at(0) == 44 {
+        .i += 1
+      } else if .at(0) != 93 {
+        .fail(\'expected `,` or `]`\')
+        return nil
+      }
+    }
+    .i += 1
+    .depth -= 1
+    .flow -= 1
+    .merging = false
+    SION.array(items)
+  }
+
+  // `{a: 1, b: 2}`. A key with no value has none.
+  var .flowMapping():SION {
+    if !.deeper() { return nil }
+    .tag = \'\'
+    .i += 1
+    .flow += 1
+    var fields:[SION:SION] = [:]
+    while true {
+      let _ = .skipBlank()
+      if .i >= .s.count {
+        .fail(\'a `{` that is not closed\')
+        return nil
+      }
+      if .at(0) == 125 { break }
+      if .at(0) == 63 && yamlBlank(.at(1)) {
+        .i += 1
+        let _ = .skipBlank()
+      }
+      let key = .flowNode()
+      if .failed { return nil }
+      let merge = .merging
+      let _ = .skipBlank()
+      var value:SION = nil
+      if .at(0) == 58 {
+        .i += 1
+        let _ = .skipBlank()
+        value = .flowNode()
+        if .failed { return nil }
+        let _ = .skipBlank()
+      }
+      if !merge {
+        fields[key] = value
+      } else if !yamlMerge(var fields, value) {
+        .fail(\'a `<<` of what is no mapping\')
+        return nil
+      }
+      if .at(0) == 44 {
+        .i += 1
+      } else if .at(0) != 125 {
+        .fail(\'expected `,` or `}`\')
+        return nil
+      }
+    }
+    .i += 1
+    .depth -= 1
+    .flow -= 1
+    .merging = false
+    SION.dictionary(fields)
+  }
+
+  // A key of a block mapping, with what is before it: all on its line.
+  var .key(n:I64):SION {
+    let c = .at(0)
+    if c == 38 {
+      .i += 1
+      let name = .name()
+      while .at(0) == 32 || .at(0) == 9 { .i += 1 }
+      let value = .key(n)
+      .anchors[name] = value
+      return value
+    }
+    if c == 33 {
+      .takeTag()
+      while .at(0) == 32 || .at(0) == 9 { .i += 1 }
+      return .key(n)
+    }
+    if c == 42 { return .alias() }
+    .inline(n, false)
+  }
+
+  // Whether `:` and a space are next, after spaces if any: the mark
+  // between a key and its value. The spaces are passed if so.
+  var .colon():Bool {
+    var j = .i
+    while j < .s.count && (I64(.s[j]) == 32 || I64(.s[j]) == 9) { j += 1 }
+    if j >= .s.count || I64(.s[j]) != 58 { return false }
+    if j + 1 < .s.count && !yamlBlank(I64(.s[j + 1])) { return false }
+    .i = j
+    true
+  }
+
+  // The node that is next, in a block whose parent is indented by `n`:
+  // nothing, if what is next is not indented by more. `compact` is
+  // whether it comes right after a `-` or a `?`, where a sequence or a
+  // mapping may begin on the same line. `sequenceToo` is whether it is
+  // the value of a key, where a sequence may be indented as the key is.
+  // `at` is the column of the tag or the anchor before it on its line,
+  // which is where it begins, or -1.
+  var .block(n:I64, compact:Bool, sequenceToo:Bool, at:I64):SION {
+    let crossed = .skipBlank()
+    let leads = .leads
+    let column = if at >= 0 && !crossed { at } else { .column }
+    let item = .at(0) == 45 && yamlBlank(.at(1))
+    if .i >= .s.count { return .scalar(\'\', true) }
+    if leads {
+      if .marker(45) || .marker(46) { return .scalar(\'\', true) }
+      if column <= n {
+        if sequenceToo && column == n && item { return .sequence(column) }
+        return .scalar(\'\', true)
+      }
+    }
+    let fresh = crossed || compact || leads
+    let c = .at(0)
+    if c == 38 && !yamlBlank(.at(1)) {
+      .i += 1
+      let name = .name()
+      // With the node on the same line, the anchor is its first key\'s
+      // if it is a mapping; if not, the node\'s own.
+      var j = .i
+      while j < .s.count && (I64(.s[j]) == 32 || I64(.s[j]) == 9) { j += 1 }
+      let inline = j < .s.count && I64(.s[j]) != 10 && I64(.s[j]) != 13 &&
+        I64(.s[j]) != 35
+      let outer = .held
+      .held = if inline { name._bytes } else { \'\' }
+      let value = .block(n, fresh, sequenceToo, column)
+      if !inline || .held.count > 0 { .anchors[name] = value }
+      .held = outer
+      return value
+    }
+    if c == 33 {
+      .takeTag()
+      return .block(n, fresh, sequenceToo, column)
+    }
+    if item || c == 63 && yamlBlank(.at(1)) {
+      if !fresh {
+        .fail(\'a block that begins inside a line\')
+        return nil
+      }
+      let held = .held
+      .held = \'\'
+      let value = if item {
+        .sequence(column)
+      } else {
+        .mapping(column, nil, false)
+      }
+      .held = held
+      return value
+    }
+    if c == 124 || c == 62 {
+      let text = .blockScalar(n, c == 62)
+      return .scalar(text, false)
+    }
+    let value = if c == 42 { .alias() } else { .inline(n, false) }
+    if .failed { return nil }
+    // A key, if `:` is after it: the first of a mapping.
+    if .colon() {
+      if !fresh {
+        .fail(\'a mapping that begins inside a line\')
+        return nil
+      }
+      if .held.count > 0 {
+        .anchors[textOf(.held)] = value
+        .held = \'\'
+      }
+      return .mapping(column, value, true)
+    }
+    value
+  }
+
+  // A block sequence whose `-`s are at column `m`; the first is next.
+  var .sequence(m:I64):SION {
+    if !.deeper() { return nil }
+    .tag = \'\'
+    var items:[SION] = []
+    while true {
+      .i += 1
+      items.push(.block(m, true, false, -1))
+      if .failed { return nil }
+      let _ = .skipBlank()
+      if .i >= .s.count || .marker(45) || .marker(46) { break }
+      let column = .column
+      if column > m {
+        .fail(\'a line indented by more than its sequence\')
+        return nil
+      }
+      if column < m || .at(0) != 45 || !yamlBlank(.at(1)) { break }
+    }
+    .depth -= 1
+    SION.array(items)
+  }
+
+  // A block mapping whose keys are at column `m`. With `keyed`, `first`
+  // is its first key and the `:` after it is next; without, a key is.
+  var .mapping(m:I64, first:SION, keyed:Bool):SION {
+    if !.deeper() { return nil }
+    .tag = \'\'
+    var fields:[SION:SION] = [:]
+    var key = first
+    var have = keyed
+    while true {
+      var valued = true
+      if !have {
+        if .at(0) == 63 && yamlBlank(.at(1)) {
+          // `? key`, and its value after a `:` at the same column.
+          .i += 1
+          key = .block(m, true, false, -1)
+          if .failed { return nil }
+          if key != SION.string(String(\'<<\')) { .merging = false }
+          let _ = .skipBlank()
+          valued = .i < .s.count && .column == m && .at(0) == 58 &&
+            yamlBlank(.at(1))
+        } else {
+          key = .key(m)
+          if .failed { return nil }
+          if !.colon() {
+            .fail(\'expected `:` after a key\')
+            return nil
+          }
+        }
+      }
+      let merge = .merging
+      var value:SION = nil
+      if valued {
+        .i += 1
+        value = .block(m, false, true, -1)
+        if .failed { return nil }
+      }
+      if !merge {
+        fields[key] = value
+      } else if !yamlMerge(var fields, value) {
+        .fail(\'a `<<` of what is no mapping\')
+        return nil
+      }
+      have = false
+      let _ = .skipBlank()
+      if .i >= .s.count || .marker(45) || .marker(46) { break }
+      let column = .column
+      if column > m {
+        .fail(\'a line indented by more than its mapping\')
+        return nil
+      }
+      if column < m { break }
+    }
+    .depth -= 1
+    SION.dictionary(fields)
+  }
+
+  // A document: what may be before it, its one value, and nothing more.
+  var .document():SION {
+    if .at(0) == 0xef && .at(1) == 0xbb && .at(2) == 0xbf { .i += 3 }
+    let _ = .skipBlank()
+    while .at(0) == 37 && .leads {
+      while .i < .s.count && .at(0) != 10 { .i += 1 }
+      let _ = .skipBlank()
+    }
+    if .marker(45) { .i += 3 }
+    let value = .block(-1, false, false, -1)
+    if .failed { return nil }
+    let _ = .skipBlank()
+    if .marker(46) {
+      .i += 3
+      let _ = .skipBlank()
+    }
+    if .i < .s.count {
+      .fail(if .marker(45) { \'more than one document\' } else {
+        \'text that is no part of the value\'
+      })
+      return nil
+    }
+    value
+  }
+}
+
+// A value on one line: a scalar, or a collection in its flow form.
+let yamlLine(var out:[Byte], value:SION, flow:Bool) {
+  match value {
+    .error(_) => { out.push(Byte(126)) }
+    nil => { out.push(Byte(126)) }
+    .bool(b) => { dataPush(var out, if b { \'true\' } else { \'false\' }) }
+    .int(n) => { dataPush(var out, n.text()._bytes) }
+    .float(x) => {
+      dataPush(var out, if x != x {
+        \'.nan\'
+      } else if x - x != 0.0 {
+        if x > 0.0 { \'.inf\' } else { \'-.inf\' }
+      } else {
+        dataDecimal(x)
+      })
+    }
+    .date(date) => {
+      if date._onCalendar {
+        dataPush(var out, date._iso())
+      } else {
+        out.push(Byte(126))
+      }
+    }
+    .string(s) => {
+      if yamlPlainOk(s._bytes, flow) {
+        dataPush(var out, s._bytes)
+      } else {
+        dataQuoteAll(var out, s._bytes)
+      }
+    }
+    .data(b) => {
+      dataPush(var out, \'!!binary \')
+      dataQuote(var out, b.toBase64(padding: true))
+    }
+    .ext(b) => {
+      dataPush(var out, \'!ext \')
+      dataQuote(var out, b.toBase64(padding: true))
+    }
+    .array(items) => {
+      out.push(Byte(91))
+      var first = true
+      for item in items {
+        if !first { dataPush(var out, \', \') }
+        first = false
+        yamlLine(var out, item, true)
+      }
+      out.push(Byte(93))
+    }
+    .dictionary(fields) => {
+      out.push(Byte(123))
+      var first = true
+      for (key, item) in fields {
+        if !first { dataPush(var out, \', \') }
+        first = false
+        yamlLine(var out, key, true)
+        dataPush(var out, \': \')
+        yamlLine(var out, item, true)
+      }
+      out.push(Byte(125))
+    }
+  }
+}
+
+// Whether a value is written as a block of lines: an array or a
+// dictionary with something in it.
+let yamlIsBlock(value:SION):Bool {
+  match value {
+    .array(items) => items.count > 0,
+    .dictionary(fields) => fields.count > 0,
+    _ => false,
+  }
+}
+
+// A value as lines indented by `indent`. With `led`, the first of them
+// is on a line that is begun already, after a `- `.
+let yamlBlock(var out:[Byte], value:SION, indent:I64, led:Bool) {
+  var first = led
+  match value {
+    .array(items) => {
+      if items.count > 0 {
+        for item in items {
+          if !first { dataSpaces(var out, indent) }
+          first = false
+          dataPush(var out, \'- \')
+          yamlBlock(var out, item, indent + 2, true)
+        }
+        return
+      }
+    }
+    .dictionary(fields) => {
+      if fields.count > 0 {
+        for (key, item) in fields {
+          if !first { dataSpaces(var out, indent) }
+          first = false
+          yamlLine(var out, key, false)
+          out.push(Byte(58))
+          if yamlIsBlock(item) {
+            out.push(Byte(10))
+            yamlBlock(var out, item, indent + 2, false)
+          } else {
+            out.push(Byte(32))
+            yamlLine(var out, item, false)
+            out.push(Byte(10))
+          }
+        }
+        return
+      }
+    }
+    _ => {}
+  }
+  if !first { dataSpaces(var out, indent) }
+  yamlLine(var out, value, false)
+  out.push(Byte(10))
+}
+
+extend SION {
+  // `SION(yaml: text)`: the value that the text is in YAML, or an
+  // `.error` that says why it is none.
+  let ::fromYaml<S:Matchable>(yaml:S):SION {
+    var r = YAMLReader { s: yaml._text }
+    if !utf8AllValid(r.s) { r.fail(\'text that is not UTF-8\') }
+    let value = r.document()
+    if r.failed { return .error(.syntax(textOf(r.why))) }
+    value
+  }
+
+  // The value in YAML, in lines.
+  let .toYAML():String {
+    var out:[Byte] = []
+    yamlBlock(var out, self, 0, true)
+    textOf(bytes(out))
+  }
+}
+
+// `b` without the spaces and line ends at its two ends.
+let dataTrim(b:Bytes):Bytes {
+  var from = 0
+  var to = b.count
+  while from < to && yamlBlank(I64(b[from])) { from += 1 }
+  while to > from && yamlBlank(I64(b[to - 1])) { to -= 1 }
+  b.slice(from, to)
+}
+
+// The float that `word` is where it is no number in digits: `nan`, and
+// `inf` or `infinity` with a sign if any, in small letters or capital.
+// Otherwise 0.
+let dataNotFinite(word:Bytes):F64 {
+  var i = 0
+  var negative = false
+  if dateAt(word, 0, 43) || dateAt(word, 0, 45) {
+    negative = dateAt(word, 0, 45)
+    i = 1
+  }
+  var small:[Byte] = []
+  for k in i ..< word.count { small.push(Byte(lower(I64(word[k])))) }
+  let name = bytes(small)
+  if name == \'nan\' { return F64::nan }
+  if name == \'inf\' || name == \'infinity\' {
+    return if negative { -F64::infinity } else { F64::infinity }
+  }
+  0.0
+}
+
+// A key as text, where a key is nothing else: a string is itself, and
+// any other value is as a SION writes it.
+let dataKey(key:SION):Bytes {
+  if let .string(s) = key { s._bytes } else { SION::stringify(key)._bytes }
+}
+
+// Whether a value has no place where there is no `nil`: `nil`, an
+// error, and a date that the calendar does not reach.
+let dataAbsent(value:SION):Bool {
+  match value {
+    .error(_) => true,
+    nil => true,
+    .date(date) => !date._onCalendar,
+    _ => false,
+  }
+}
+
+// A dictionary with nothing in it.
+let dataEmpty():SION {
+  var fields:[SION:SION] = [:]
+  SION.dictionary(fields)
+}
+
+// `s` in quotes as `dataQuote` writes it, with U+007F escaped as well.
+let dataQuoteAll(var out:[Byte], s:Bytes) {
+  var quoted:[Byte] = []
+  dataQuote(var quoted, s)
+  for k in 0 ..< quoted.count {
+    if I64(quoted[k]) == 127 {
+      dataPush(var out, \'\\\\u007f\')
+    } else {
+      out.push(quoted[k])
+    }
+  }
+}
+
+// Text between two tags of XML: `&`, `<` and `>` are written as their
+// entities, and so is a carriage return, which a reader of XML would
+// otherwise make a line feed of.
+let xmlEscape(var out:[Byte], s:Bytes) {
+  for k in 0 ..< s.count {
+    let c = I64(s[k])
+    if c == 13 {
+      dataPush(var out, \'&#13;\')
+    } else if c == 38 {
+      dataPush(var out, \'&amp;\')
+    } else if c == 60 {
+      dataPush(var out, \'&lt;\')
+    } else if c == 62 {
+      dataPush(var out, \'&gt;\')
+    } else {
+      out.push(s[k])
+    }
+  }
+}
+
+// `text` between `<name>` and `</name>`.
+let xmlElement(var out:[Byte], name:Bytes, text:Bytes) {
+  out.push(Byte(60))
+  dataPush(var out, name)
+  out.push(Byte(62))
+  xmlEscape(var out, text)
+  dataPush(var out, \'</\')
+  dataPush(var out, name)
+  out.push(Byte(62))
+}
+
+// A value as an element of a property list, on lines of its own that
+// begin with `level` tabs. What has no place there is an empty string,
+// but for the entries of a dictionary, which are left out.
+let xmlValue(var out:[Byte], value:SION, level:I64) {
+  for k in 0 ..< level { out.push(Byte(9)) }
+  match value {
+    .error(_) => { xmlElement(var out, \'string\', \'\') }
+    nil => { xmlElement(var out, \'string\', \'\') }
+    .bool(b) => { dataPush(var out, if b { \'<true/>\' } else { \'<false/>\' })\
+ }
+    .int(n) => { xmlElement(var out, \'integer\', n.text()._bytes) }
+    .float(x) => {
+      xmlElement(var out, \'real\', if x != x {
+        \'nan\'
+      } else if x - x != 0.0 {
+        if x > 0.0 { \'+infinity\' } else { \'-infinity\' }
+      } else {
+        x.text()._bytes
+      })
+    }
+    .date(date) => {
+      if date._onCalendar {
+        // In whole seconds, which is all that such a list has of a date.
+        let whole = Date { epoch: date.epoch.floor() }
+        xmlElement(var out, \'date\', whole._iso())
+      } else {
+        xmlElement(var out, \'string\', \'\')
+      }
+    }
+    .string(s) => { xmlElement(var out, \'string\', s._bytes) }
+    .data(b) => { xmlElement(var out, \'data\', b.toBase64(padding: true)) }
+    .ext(b) => { xmlElement(var out, \'data\', b.toBase64(padding: true)) }
+    .array(items) => {
+      if items.count == 0 {
+        dataPush(var out, \'<array/>\')
+      } else {
+        dataPush(var out, \'<array>\\n\')
+        for item in items { xmlValue(var out, item, level + 1) }
+        for k in 0 ..< level { out.push(Byte(9)) }
+        dataPush(var out, \'</array>\')
+      }
+    }
+    .dictionary(fields) => {
+      var any = false
+      for (key, item) in fields {
+        if !dataAbsent(item) {
+          if !any { dataPush(var out, \'<dict>\\n\') }
+          any = true
+          for k in 0 ... level { out.push(Byte(9)) }
+          xmlElement(var out, \'key\', dataKey(key))
+          out.push(Byte(10))
+          xmlValue(var out, item, level + 1)
+        }
+      }
+      if any {
+        for k in 0 ..< level { out.push(Byte(9)) }
+        dataPush(var out, \'</dict>\')
+      } else {
+        dataPush(var out, \'<dict/>\')
+      }
+    }
+  }
+  out.push(Byte(10))
+}
+
+extend DataReader {
+  // The byte `k` after the next, or -1 past the end.
+  let .ahead(k:I64):I64 {
+    if .i + k < .s.count { I64(.s[.i + k]) } else { -1 }
+  }
+
+  // Past the next `end`, if there is one.
+  var .past(end:Bytes):Bool {
+    while .i < .s.count {
+      if .takes(end) { return true }
+      .i += 1
+    }
+    false
+  }
+
+  // Past spaces, comments, and what is before the first element of XML:
+  // `<?xml ...?>` and `<!DOCTYPE ...>`.
+  var .xmlSkip() {
+    while !.failed {
+      while yamlBlank(.peek) && .i < .s.count { .i += 1 }
+      if .takes(\'<!--\') {
+        if !.past(\'-->\') { .fail(\'a comment that does not end\') }
+      } else if .takes(\'<?\') {
+        if !.past(\'?>\') { .fail(\'a `<?` that does not end\') }
+      } else if .takes(\'<!DOCTYPE\') {
+        var inner = 0
+        while .i < .s.count && (inner > 0 || .peek != 62) {
+          if .peek == 91 { inner += 1 }
+          if .peek == 93 { inner -= 1 }
+          .i += 1
+        }
+        if !.takes(\'>\') { .fail(\'a `<!DOCTYPE` that does not end\') }
+      } else {
+        break
+      }
+    }
+  }
+
+  // The tag that is next, `<name ...>`: its name, and whether it closes
+  // itself, `<name/>`. It is passed.
+  var .xmlOpen():(Bytes, Bool) {
+    if .peek != 60 || .ahead(1) == 47 || .ahead(1) == 33 {
+      .fail(\'expected an element\')
+      return (\'\', false)
+    }
+    .i += 1
+    let from = .i
+    while !yamlBlank(.peek) && .peek != 62 && .peek != 47 { .i += 1 }
+    let name = .s.slice(from, .i)
+    var closed = false
+    while .i < .s.count && .peek != 62 {
+      let c = .peek
+      .i += 1
+      if c == 34 || c == 39 {
+        while .i < .s.count && .peek != c { .i += 1 }
+        .i += 1
+      }
+      closed = c == 47
+    }
+    if !.takes(\'>\') {
+      .fail(\'a tag that does not end\')
+      return (\'\', false)
+    }
+    (name, closed)
+  }
+
+  // `</name>`, which is to be next.
+  var .xmlClose(name:Bytes) {
+    if .takes(\'</\') && .takes(name) {
+      while yamlBlank(.peek) && .i < .s.count { .i += 1 }
+      if .takes(\'>\') { return }
+    }
+    .fail(\'expected `</\' ++ name ++ \'>`\')
+  }
+
+  // The text from here to `</name>`, which is passed, with its entities
+  // and its `<![CDATA[` sections read.
+  var .xmlText(name:Bytes):Bytes {
+    var out:[Byte] = []
+    while true {
+      let c = .peek
+      if c < 0 { break }
+      if c == 60 {
+        if .takes(\'<![CDATA[\') {
+          let from = .i
+          if !.past(\']]>\') {
+            .fail(\'a `<![CDATA[` that does not end\')
+            return \'\'
+          }
+          dataPush(var out, .s.slice(from, .i - 3))
+        } else if .takes(\'<!--\') {
+          if !.past(\'-->\') {
+            .fail(\'a comment that does not end\')
+            return \'\'
+          }
+        } else {
+          break
+        }
+      } else if c == 38 {
+        let from = .i + 1
+        while .i < .s.count && .peek != 59 && .i - from < 10 { .i += 1 }
+        let word = .s.slice(from, .i)
+        var cp = -1
+        if word == \'lt\' {
+          cp = 60
+        } else if word == \'gt\' {
+          cp = 62
+        } else if word == \'amp\' {
+          cp = 38
+        } else if word == \'quot\' {
+          cp = 34
+        } else if word == \'apos\' {
+          cp = 39
+        } else if word.count > 1 && I64(word[0]) == 35 {
+          // `&#65;` and `&#x41;`.
+          let hex = lower(I64(word[1])) == 120
+          cp = 0
+          for k in (if hex { 2 } else { 1 }) ..< word.count {
+            let v = hexValue(I64(word[k]))
+            if v < 0 || v >= (if hex { 16 } else { 10 }) || cp > 0x10ffff {
+              cp = 0x110000
+            } else {
+              cp = cp * (if hex { 16 } else { 10 }) + v
+            }
+          }
+        }
+        if !.takes(\';\') || cp < 0 || cp > 0x10ffff ||
+          cp >= 0xd800 && cp < 0xe000 {
+          .i = from - 1
+          .fail(\'an entity that is none\')
+          return \'\'
+        }
+        utf8Push(var out, cp)
+      } else {
+        out.push(Byte(c))
+        .i += 1
+      }
+    }
+    .xmlClose(name)
+    bytes(out)
+  }
+
+  // A value of a property list: the element that is next.
+  var .xmlValue():SION {
+    .xmlSkip()
+    let from = .i
+    let (name, closed) = .xmlOpen()
+    if .failed { return nil }
+    if name == \'dict\' {
+      var fields:[SION:SION] = [:]
+      if closed { return SION.dictionary(fields) }
+      if !.deeper() { return nil }
+      while true {
+        .xmlSkip()
+        if .failed || .peek == 60 && .ahead(1) == 47 { break }
+        let at = .i
+        let (key, empty) = .xmlOpen()
+        if !.failed && key != \'key\' {
+          .i = at
+          .fail(\'expected `<key>`\')
+        }
+        let text = if empty || .failed { \'\' } else { .xmlText(\'key\') }
+        var value:SION = nil
+        if !.failed { value = .xmlValue() }
+        if .failed { return nil }
+        fields[SION.string(textOf(text))] = value
+      }
+      .xmlClose(\'dict\')
+      .depth -= 1
+      return SION.dictionary(fields)
+    }
+    if name == \'array\' {
+      var items:[SION] = []
+      if closed { return SION.array(items) }
+      if !.deeper() { return nil }
+      while true {
+        .xmlSkip()
+        if .failed || .peek == 60 && .ahead(1) == 47 { break }
+        items.push(.xmlValue())
+        if .failed { return nil }
+      }
+      .xmlClose(\'array\')
+      .depth -= 1
+      return SION.array(items)
+    }
+    if name == \'true\' || name == \'false\' {
+      if !closed {
+        .xmlSkip()
+        .xmlClose(name)
+      }
+      return SION.bool(name == \'true\')
+    }
+    let text = if closed { \'\' } else { .xmlText(name) }
+    if .failed { return nil }
+    if name == \'string\' { return SION.string(textOf(text)) }
+    let word = dataTrim(text)
+    if name == \'integer\' {
+      if let n = dataInt(word) { return SION.int(n) }
+    } else if name == \'real\' {
+      if dataDecimalWord(word) { return SION.float(F64(word)) }
+      let x = dataNotFinite(word)
+      if x != 0.0 { return SION.float(x) }
+    } else if name == \'date\' {
+      if let date = dateParse(word) { return SION.date(date) }
+    } else if name == \'data\' {
+      var packed:[Byte] = []
+      for k in 0 ..< word.count {
+        if !yamlBlank(I64(word[k])) { packed.push(word[k]) }
+      }
+      if let data = Bytes::fromBase64(bytes(packed)) {
+        return SION.data(data)
+      }
+    } else {
+      .i = from
+      .fail(\'an element that a property list has not: `<\' ++ name ++ \'>`\')
+      return nil
+    }
+    .i = from
+    .fail(\'a `<\' ++ name ++ \'>` that is none\')
+    nil
+  }
+
+  // A property list: `<plist>` and the one value in it, with what may be
+  // before. The value alone is one too.
+  var .xmlDocument():SION {
+    if .takes(\'\\xef\\xbb\\xbf\') { }
+    .xmlSkip()
+    if .failed { return nil }
+    let from = .i
+    let (name, closed) = .xmlOpen()
+    if .failed { return nil }
+    var value:SION = nil
+    if name == \'plist\' {
+      if closed {
+        .fail(\'a property list with nothing in it\')
+        return nil
+      }
+      value = .xmlValue()
+      if .failed { return nil }
+      .xmlSkip()
+      .xmlClose(\'plist\')
+    } else {
+      .i = from
+      value = .xmlValue()
+    }
+    .xmlSkip()
+    if !.failed && .i < .s.count { .fail(\'more text after the value\') }
+    if .failed { return nil }
+    value
+  }
+}
+
+extend SION {
+  // `SION(xml: text)`: the value that the text is as a property list
+  // in XML, or an `.error` that says why it is none.
+  let ::fromXml<S:Matchable>(xml:S):SION {
+    var r = DataReader { s: xml._text }
+    if !utf8AllValid(r.s) { r.fail(\'text that is not UTF-8\') }
+    let value = r.xmlDocument()
+    if r.failed { return .error(.syntax(textOf(r.why))) }
+    value
+  }
+
+  // The value as a property list in XML.
+  let .toXML():String {
+    var out:[Byte] = []
+    dataPush(var out, \'<?xml version="1.0" encoding="UTF-8"?>\\n\')
+    dataPush(var out, \'<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" \'\
+)
+    dataPush(var out, \'"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\\n\')
+    dataPush(var out, \'<plist version="1.0">\\n\')
+    xmlValue(var out, self, 0)
+    dataPush(var out, \'</plist>\\n\')
+    textOf(bytes(out))
+  }
+
+  // The same two under the name of what the XML is.
+  let ::fromPropertyList<S:Matchable>(propertyList:S):SION {
+    SION::fromXml(propertyList)
+  }
+  let .toPropertyList():String { .toXML() }
+}
+
+// Whether `c` may be in a key of TOML that is not in quotes.
+let tomlBare(c:I64):Bool {
+  isDigit(c) || (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || c == 95 ||
+    c == 45
+}
+
+// Whether a number is written as TOML has it, in what the readers of
+// numbers here are not strict about: no sign before `0x`, `0o` and
+// `0b`, no `0` before the digits of a decimal, and a digit on each side
+// of a point.
+let tomlNumber(word:Bytes):Bool {
+  let n = word.count
+  let signed = dateAt(word, 0, 43) || dateAt(word, 0, 45)
+  let from = if signed { 1 } else { 0 }
+  if dateAt(word, from, 48) && from + 1 < n {
+    let c = I64(word[from + 1])
+    if isDigit(c) { return false }
+    if c == 120 || c == 111 || c == 98 { return !signed }
+  }
+  for k in from ..< n {
+    if I64(word[k]) == 46 && (k == from ||
+      dateDigits(word, k - 1, 1) < 0 || dateDigits(word, k + 1, 1) < 0) {
+      return false
+    }
+  }
+  true
+}
+
+// Gives `value` the name that `names` are from the `k`th on, inside
+// `node`, making the tables on the way; where one of them is an array,
+// it is its last table that is meant. What went wrong, if anything did.
+let tomlPut(var node:SION, names:[String], k:I64, value:SION):Bytes {
+  match node {
+    .dictionary(fields) => {
+      var all = fields
+      let name = SION.string(names[k])
+      if k == names.count - 1 {
+        if all.has(name) { return \'a key that is given twice\' }
+        all[name] = value
+      } else {
+        var inner = all[name] ?? dataEmpty()
+        let why = tomlPut(var inner, names, k + 1, value)
+        if why.count > 0 { return why }
+        all[name] = inner
+      }
+      node = SION.dictionary(all)
+      \'\'
+    }
+    .array(items) => {
+      if items.count == 0 { return \'a key in what is no table\' }
+      var all = items
+      var last = all[all.count - 1]
+      let why = tomlPut(var last, names, k, value)
+      if why.count > 0 { return why }
+      all[all.count - 1] = last
+      node = SION.array(all)
+      \'\'
+    }
+    _ => \'a key in what is no table\',
+  }
+}
+
+// Whether a value is written as `[[name]]` tables: an array with
+// something in it, all of it dictionaries.
+let tomlIsTables(value:SION):Bool {
+  if let .array(items) = value {
+    for item in items {
+      if item.kind != String(\'Dictionary\') { return false }
+    }
+    return items.count > 0
+  }
+  false
+}
+
+// Makes the table that `[names]` begins, if it is not there, or with
+// `double`, one more table of the array that `[[names]]` is of.
+let tomlOpen(var node:SION, names:[String], k:I64, double:Bool):Bytes {
+  match node {
+    .dictionary(fields) => {
+      var all = fields
+      let name = SION.string(names[k])
+      if k < names.count - 1 {
+        var inner = all[name] ?? dataEmpty()
+        let why = tomlOpen(var inner, names, k + 1, double)
+        if why.count > 0 { return why }
+        all[name] = inner
+      } else if double {
+        var tables:[SION] = []
+        if let old = all[name] {
+          if !tomlIsTables(old) { return \'a table whose name is given twice\' \
+}
+          if let .array(items) = old {
+            for item in items { tables.push(item) }
+          }
+        }
+        tables.push(dataEmpty())
+        all[name] = SION.array(tables)
+      } else if let old = all[name] {
+        if old.kind != String(\'Dictionary\') {
+          return \'a table whose name is given twice\'
+        }
+      } else {
+        all[name] = dataEmpty()
+      }
+      node = SION.dictionary(all)
+      \'\'
+    }
+    .array(items) => {
+      if items.count == 0 { return \'a table in what is none\' }
+      var all = items
+      var last = all[all.count - 1]
+      let why = tomlOpen(var last, names, k, double)
+      if why.count > 0 { return why }
+      all[all.count - 1] = last
+      node = SION.array(all)
+      \'\'
+    }
+    _ => \'a table in what is none\',
+  }
+}
+
+extend DataReader {
+  // Past the spaces of this line.
+  var .tomlSpace() {
+    while .peek == 32 || .peek == 9 { .i += 1 }
+  }
+
+  // Past spaces, comments and the ends of lines.
+  var .tomlSkip() {
+    while true {
+      let c = .peek
+      if c == 32 || c == 9 || c == 10 || c == 13 {
+        .i += 1
+      } else if c == 35 {
+        while .i < .s.count && .peek != 10 { .i += 1 }
+      } else {
+        break
+      }
+    }
+  }
+
+  // The end of a line: a comment if any, and nothing else.
+  var .tomlEnd() {
+    .tomlSpace()
+    if .peek == 35 {
+      while .i < .s.count && .peek != 10 { .i += 1 }
+    }
+    if .peek == 13 { .i += 1 }
+    if .peek == 10 {
+      .i += 1
+    } else if .peek >= 0 {
+      .fail(\'expected the end of the line\')
+    }
+  }
+
+  // A string, in `"` with escapes or in `\'` with none, and in three of
+  // either if it is of more than one line.
+  var .tomlString():Bytes {
+    let q = .peek
+    let lines = .ahead(1) == q && .ahead(2) == q
+    .i += if lines { 3 } else { 1 }
+    if lines {
+      // A line end right after the quotes is not of the string.
+      if .peek == 13 && .ahead(1) == 10 { .i += 1 }
+      if .peek == 10 { .i += 1 }
+    }
+    var out:[Byte] = []
+    while true {
+      let c = .peek
+      if c < 0 || !lines && c == 10 {
+        .fail(\'a string that does not end\')
+        return \'\'
+      }
+      if c == q {
+        if !lines {
+          .i += 1
+          break
+        }
+        // Three end it, and up to two more before them are of it.
+        var run = 0
+        while .ahead(run) == q && run < 5 { run += 1 }
+        if run >= 3 {
+          for k in 3 ..< run { out.push(Byte(q)) }
+          .i += run
+          break
+        }
+        out.push(Byte(q))
+        .i += 1
+      } else if c == 92 && q == 34 {
+        let e = .ahead(1)
+        .i += 2
+        var cp = -1
+        if e == 98 {
+          cp = 8
+        } else if e == 116 {
+          cp = 9
+        } else if e == 110 {
+          cp = 10
+        } else if e == 102 {
+          cp = 12
+        } else if e == 114 {
+          cp = 13
+        } else if e == 101 {
+          cp = 27
+        } else if e == 34 || e == 92 {
+          cp = e
+        } else if e == 120 || e == 117 || e == 85 {
+          let width = if e == 120 { 2 } else if e == 117 { 4 } else { 8 }
+          cp = 0
+          for k in 0 ..< width {
+            let v = hexValue(.peek)
+            if v < 0 || cp < 0 {
+              cp = -1
+            } else {
+              cp = cp * 16 + v
+              .i += 1
+            }
+          }
+        } else if lines && yamlBlank(e) {
+          // A `\\` that ends a line: the line end, and the spaces and
+          // line ends after it, are not of the string.
+          while yamlBlank(.peek) && .i < .s.count { .i += 1 }
+          cp = -2
+        }
+        if cp == -1 || cp > 0x10ffff || cp >= 0xd800 && cp < 0xe000 {
+          .fail(\'an escape that is none\')
+          return \'\'
+        }
+        if cp >= 0 { utf8Push(var out, cp) }
+      } else {
+        out.push(Byte(c))
+        .i += 1
+      }
+    }
+    bytes(out)
+  }
+
+  // A key: one name, or several with `.` between them, each plain or in
+  // quotes.
+  var .tomlKey():[String] {
+    var names:[String] = []
+    while true {
+      .tomlSpace()
+      if .peek == 34 || .peek == 39 {
+        let name = .tomlString()
+        names.push(textOf(name))
+      } else {
+        let from = .i
+        while tomlBare(.peek) { .i += 1 }
+        if .i == from { .fail(\'expected a key\') }
+        names.push(textOf(.s.slice(from, .i)))
+      }
+      if .failed { break }
+      .tomlSpace()
+      if .peek != 46 { break }
+      .i += 1
+    }
+    names
+  }
+
+  // `key = value`, which is next, put into `table`.
+  var .tomlPair(var table:SION, path:[String]) {
+    let from = .i
+    let names = .tomlKey()
+    if .failed { return }
+    if .peek != 61 {
+      .fail(\'expected `=`\')
+      return
+    }
+    .i += 1
+    .tomlSpace()
+    let value = .tomlValue()
+    if .failed { return }
+    var full:[String] = []
+    for name in path { full.push(name) }
+    for name in names { full.push(name) }
+    let why = tomlPut(var table, full, 0, value)
+    if why.count > 0 {
+      .i = from
+      .fail(why)
+    }
+  }
+
+  // A value: a string, a number, `true` or `false`, a date, an array or
+  // a table written on its line.
+  var .tomlValue():SION {
+    let c = .peek
+    if c == 34 || c == 39 {
+      let text = .tomlString()
+      return SION.string(textOf(text))
+    }
+    if c == 91 {
+      if !.deeper() { return nil }
+      .i += 1
+      var items:[SION] = []
+      while true {
+        .tomlSkip()
+        if .peek == 93 { break }
+        if .peek < 0 {
+          .fail(\'a `[` that is not closed\')
+          return nil
+        }
+        items.push(.tomlValue())
+        if .failed { return nil }
+        .tomlSkip()
+        if .peek == 44 {
+          .i += 1
+        } else if .peek != 93 {
+          .fail(\'expected `,` or `]`\')
+          return nil
+        }
+      }
+      .i += 1
+      .depth -= 1
+      return SION.array(items)
+    }
+    if c == 123 {
+      if !.deeper() { return nil }
+      .i += 1
+      var table = dataEmpty()
+      while true {
+        .tomlSkip()
+        if .peek == 125 { break }
+        if .peek < 0 {
+          .fail(\'a `{` that is not closed\')
+          return nil
+        }
+        .tomlPair(var table, [])
+        if .failed { return nil }
+        .tomlSkip()
+        if .peek == 44 {
+          .i += 1
+        } else if .peek != 125 {
+          .fail(\'expected `,` or `}`\')
+          return nil
+        }
+      }
+      .i += 1
+      .depth -= 1
+      return table
+    }
+    // A word, to what ends a value: a number, a date or a truth.
+    let from = .i
+    while .i < .s.count && .peek != 44 && .peek != 93 && .peek != 125 &&
+      .peek != 35 && .peek != 10 && .peek != 13 {
+      .i += 1
+    }
+    while .i > from && (I64(.s[.i - 1]) == 32 || I64(.s[.i - 1]) == 9) {
+      .i -= 1
+    }
+    let word = .s.slice(from, .i)
+    if word == \'true\' { return SION.bool(true) }
+    if word == \'false\' { return SION.bool(false) }
+    if word.count >= 10 && isDigit(I64(word[0])) && I64(word[4]) == 45 {
+      if let date = dateParse(word) { return SION.date(date) }
+    } else if word.count >= 5 && isDigit(I64(word[0])) &&
+      I64(word[2]) == 58 {
+      // A time of day with no day: kept as it is written.
+      if dateParse(\'1970-01-01T\' ++ word) != nil {
+        return SION.string(textOf(word))
+      }
+    } else if word.count > 0 {
+      // A number, whose digits may have `_` between them.
+      var digits:[Byte] = []
+      var apart = true
+      for k in 0 ..< word.count {
+        let d = I64(word[k])
+        if d != 95 {
+          digits.push(word[k])
+        } else if k == 0 || k + 1 == word.count ||
+          hexValue(I64(word[k - 1])) < 0 || hexValue(I64(word[k + 1])) < 0 {
+          apart = false
+        }
+      }
+      let number = bytes(digits)
+      if apart && tomlNumber(number) {
+        if let n = dataInt(number) { return SION.int(n) }
+        if dataDecimalWord(number) { return SION.float(F64(number)) }
+        let x = dataNotFinite(number)
+        if x != 0.0 && number.count <= 4 { return SION.float(x) }
+      }
+    }
+    .i = from
+    .fail(\'expected a value\')
+    nil
+  }
+
+  // A document: pairs, and the tables that `[name]` and `[[name]]`
+  // begin, which the pairs after them are of.
+  var .tomlDocument():SION {
+    var root = dataEmpty()
+    var path:[String] = []
+    if .takes(\'\\xef\\xbb\\xbf\') { }
+    while true {
+      .tomlSkip()
+      if .peek < 0 { break }
+      if .peek == 91 {
+        let from = .i
+        let double = .ahead(1) == 91
+        .i += if double { 2 } else { 1 }
+        path = .tomlKey()
+        if .failed { return nil }
+        if !.takes(if double { \']]\' } else { \']\' }) {
+          .fail(\'expected `]`\')
+          return nil
+        }
+        let why = tomlOpen(var root, path, 0, double)
+        if why.count > 0 {
+          .i = from
+          .fail(why)
+          return nil
+        }
+      } else {
+        .tomlPair(var root, path)
+      }
+      if !.failed { .tomlEnd() }
+      if .failed { return nil }
+    }
+    root
+  }
+}
+
+// A key of TOML: plain if it may be, and in quotes if not.
+let tomlName(var out:[Byte], key:SION) {
+  let name = dataKey(key)
+  var bare = name.count > 0
+  for k in 0 ..< name.count {
+    if !tomlBare(I64(name[k])) { bare = false }
+  }
+  if bare {
+    dataPush(var out, name)
+  } else {
+    dataQuoteAll(var out, name)
+  }
+}
+
+// A value on its line. What has no place in TOML is an empty string,
+// but for the entries of a table, which are left out.
+let tomlValue(var out:[Byte], value:SION) {
+  match value {
+    .error(_) => { dataPush(var out, \'""\') }
+    nil => { dataPush(var out, \'""\') }
+    .bool(b) => { dataPush(var out, if b { \'true\' } else { \'false\' }) }
+    .int(n) => { dataPush(var out, n.text()._bytes) }
+    .float(x) => {
+      dataPush(var out, if x != x {
+        \'nan\'
+      } else if x - x != 0.0 {
+        if x > 0.0 { \'inf\' } else { \'-inf\' }
+      } else {
+        dataDecimal(x)
+      })
+    }
+    .date(date) => {
+      dataPush(var out, if date._onCalendar { date._iso() } else { \'""\' })
+    }
+    .string(s) => { dataQuoteAll(var out, s._bytes) }
+    .data(b) => { dataQuote(var out, b.toBase64(padding: true)) }
+    .ext(b) => { dataQuote(var out, b.toBase64(padding: true)) }
+    .array(items) => {
+      out.push(Byte(91))
+      var first = true
+      for item in items {
+        if !first { dataPush(var out, \', \') }
+        first = false
+        tomlValue(var out, item)
+      }
+      out.push(Byte(93))
+    }
+    .dictionary(fields) => {
+      out.push(Byte(123))
+      var first = true
+      for (key, item) in fields {
+        if !dataAbsent(item) {
+          dataPush(var out, if first { \' \' } else { \', \' })
+          first = false
+          tomlName(var out, key)
+          dataPush(var out, \' = \')
+          tomlValue(var out, item)
+        }
+      }
+      dataPush(var out, if first { \'}\' } else { \' }\' })
+    }
+  }
+}
+
+// A table: its pairs, and then the tables in it, each under its name
+// in full, which begins with `path`.
+let tomlTable(var out:[Byte], fields:[SION:SION], path:Bytes) {
+  for (key, item) in fields {
+    if !dataAbsent(item) && item.kind != String(\'Dictionary\') &&
+      !tomlIsTables(item) {
+      tomlName(var out, key)
+      dataPush(var out, \' = \')
+      tomlValue(var out, item)
+      out.push(Byte(10))
+    }
+  }
+  for (key, item) in fields {
+    var name:[Byte] = []
+    dataPush(var name, path)
+    if path.count > 0 { name.push(Byte(46)) }
+    tomlName(var name, key)
+    let full = bytes(name)
+    match item {
+      .dictionary(inner) => {
+        if out.count > 0 { out.push(Byte(10)) }
+        dataPush(var out, \'[\' ++ full ++ \']\\n\')
+        tomlTable(var out, inner, full)
+      }
+      .array(items) => {
+        if tomlIsTables(item) {
+          for one in items {
+            if let .dictionary(inner) = one {
+              if out.count > 0 { out.push(Byte(10)) }
+              dataPush(var out, \'[[\' ++ full ++ \']]\\n\')
+              tomlTable(var out, inner, full)
+            }
+          }
+        }
+      }
+      _ => {}
+    }
+  }
+}
+
+extend SION {
+  // `SION(toml: text)`: the dictionary that the text is in TOML, or an
+  // `.error` that says why it is none.
+  let ::fromToml<S:Matchable>(toml:S):SION {
+    var r = DataReader { s: toml._text }
+    if !utf8AllValid(r.s) { r.fail(\'text that is not UTF-8\') }
+    let value = r.tomlDocument()
+    if r.failed { return .error(.syntax(textOf(r.why))) }
+    value
+  }
+
+  // The value in TOML, which only a dictionary has: of any other, the
+  // text is empty.
+  let .toTOML():String {
+    var out:[Byte] = []
+    if let .dictionary(fields) = self { tomlTable(var out, fields, \'\') }
+    textOf(bytes(out))
+  }
+}
 '''
 
 export let bigint = '''\

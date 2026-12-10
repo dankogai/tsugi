@@ -244,7 +244,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   key that is not there, is an `.error` value that the next `[]` hands
   on. A `SION` has integers apart from floats, dates and bytes, and any
   value as a key, and is written and read as bytes too, in MessagePack
-  and in CBOR: `sion.toCBOR()`, `SION(msgPack: bytes)`;
+  and in CBOR: `sion.toCBOR()`, `SION(msgPack: bytes)`; and as text in
+  YAML, in TOML and as a property list in XML: `sion.toYAML()`,
+  `SION(toml: text)`, `sion.toXML()`;
   `answer.json()` reads what `fetch` brought
 - [`Date`](Date.md), a moment as seconds since 1970 in a `Float64`:
   `Date::now()`, `Date(year: 2026, month: 12, day: 11)`, `date.year`

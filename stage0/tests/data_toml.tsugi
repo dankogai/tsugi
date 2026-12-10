@@ -1,0 +1,66 @@
+// TOML in and out of a SION.
+let show = { (text:Bytes) in
+  let sion = SION(toml: text)
+  if let error = sion.error {
+    say(error)
+  } else {
+    say(sion)
+  }
+}
+for text in [
+  '', '# only\n', 'a = 1', 'a = 1\r\nb = 2\r\n', '\xef\xbb\xbfa = 1\n',
+  'a.b.c = 1\na.b.d = 2\na.e = 3', 'a . "b c" . \'d\' = 1\n',
+  '[a]\nb = 1\n[a.c]\nd = 2\n[e]\n', '[a.b.c]\nx = 1\n[a]\ny = 2\n',
+  '  [ a . b ]  # c\n  x = 1  # c\n',
+  '[[a]]\n[[a]]\nx = 1\n[[a.b]]\n[a.c]\ny = 2\n',
+  '[[f]]\nn = "apple"\n[f.p]\nc = "red"\n[[f.v]]\nn = 1\n[[f.v]]\nn = 2\n' ++
+    '[[f]]\nn = "banana"\n[[f.v]]\nn = 3\n',
+  'a = [1, [2, 3], {x = 1}, "s", 1.5, true, 1979-05-27]\n',
+  'a = [\n  1, # one\n  2,\n]\nb = { x = 1, y.z = 2 }\nc = {}\nd = []\n',
+  't = 1979-05-27 07:32:00Z\nu = 1979-05-27T07:32:00.5-07:00\n' ++
+    'v = 1979-05-27T07:32:00\nw = 1979-05-27\nx = 07:32:00.5\n',
+  'f = [+1.5, -0.0, 1e6, 1E-2, 6.02_2e2_3, inf, +inf, -inf, nan, +nan]\n',
+  'i = [+99, -17, 0, 1_000, 0xdead_beef, 0o7_7, 0b1_0]\n',
+  's = "a\\"b\\\\c\\tA\\u0042\\U00000043\\x44\\e"\nl = \'C:\\raw\\n\'\n',
+  'm = """\nRoses\nViolets"""\nn = """\\\n  The quick \\\n  fox.\\\n  """\n',
+  'r = \'\'\'\nraw \\\n\'\'\'\nq = """two "" and three \\""" quotes"""""\n',
+  'k = \'\'\n"" = 1\n\'q k\' = 2\n1234 = 3\nbare-key_1 = 4\n',
+] {
+  show(text)
+}
+say('-- not TOML')
+for text in [
+  'a', 'a =', 'a = 1 b = 2', 'a = 1\na = 2', 'a = 1\na.b = 2', '[a]\n[a.b',
+  'a = [1, 2', 'a = {x = 1', 'a = "open', 'a = "\\q"', 'a = "\\ud800"',
+  'a = "two\nlines"', 'a = 01', 'a = 1__0', 'a = _1', 'a = 1_', 'a = 1.',
+  'a = .5', 'a = 1e', 'a = 0x', 'a = +0x1', 'a = tru', 'a = True',
+  'a = 1979-05-27T', 'a = 25:00:00', 'a = 1979-13-01', '= 1', 'a b = 1',
+  '[a]\nb = 1\n[[a]]\n', '[[a]]\n[a]\n', 'a = 1\n[a]\n', 'a = [1]\n[[a]]\n',
+  'a = "x"\n"\xff" = 1', 'a = infinity', 'a = {x = 1, x = 2}', '[]', '[a] b',
+] {
+  show(text)
+}
+var deep:[Byte] = [Byte(97), Byte(61)]
+for k in 0 ..< 600 { deep.push(Byte(91)) }
+show(bytes(deep))
+say('-- written')
+// Only a dictionary is a document. Its values come first, then the
+// tables in it, and then the arrays of tables. What TOML has no place
+// for is an empty string, but for an entry of a table, which is left
+// out; bytes are in Base64, and a key is as a SION writes it.
+for source in [
+  'nil', '42', '[1]', '[:]', '["a": nil, "b": [nil, 1], "c": ["d": nil]]',
+  '["s": "a\\"b\\\\c\\n\\t\\u0001\\u007f", "i": -7, "f": 1.5, "w": 2.0]',
+  '["k": .Data("AQID"), "e": .Ext("1AEC"), "d": .Date(0.5), "n": .Date(nan)]',
+  '["x": nan, "y": -0.0, "z": 1e21, "p": inf, "m": -inf, "t": true]',
+  '[1: "one", true: "t", [1]: "k", "a b": 1, "": 2, "a.b": 3, "A-z_9": 4]',
+  '["a": [["x": 1], 2], "b": [[:], [:]], "c": [], "d": [[["x": 1]]]]',
+  '["t": [["in": ["a": 1], "list": [["b": 2], ["c": ["d": 3]]]]], "z": 1]',
+  '["a": ["b": ["c": ["d": 1], "e": 2], "f": ["g h": ["i": [1, [2]]]]]]',
+] {
+  let sion = SION::parse(source)
+  let toml = sion.toTOML()
+  say(('of', sion))
+  print(toml)
+  show(toml._bytes)
+}

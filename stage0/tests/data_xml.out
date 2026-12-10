@@ -1,0 +1,109 @@
+"hi"
+"bare"
+["a":42,"b":0x1.77p+10,"c":true,"d":false,"e":["x",[],[:]],"f":.Date(0x1.ac6f0a6p+30),"g":.Data("AQIDBAUG")]
+"a <b> & \"c\" 'd' AB<raw&> end"
+[-7,31,nan,inf,-inf,0x1.4p+2,"","",.Data("")]
+1
+["a":2,"":"empty key"]
+"bom"
+true
+-- not property lists
+syntax(0: expected an element)
+syntax(0: expected an element)
+syntax(7: expected an element)
+syntax(8: a property list with nothing in it)
+syntax(0: a `<integer>` that is none)
+syntax(0: a `<real>` that is none)
+syntax(0: a `<date>` that is none)
+syntax(0: a `<data>` that is none)
+syntax(0: an element that a property list has not: `<number>`)
+syntax(6: expected `<key>`)
+syntax(18: expected an element)
+syntax(25: expected an element)
+syntax(9: expected `</string>`)
+syntax(8: an entity that is none)
+syntax(8: an entity that is none)
+syntax(8: an entity that is none)
+syntax(18: more text after the value)
+syntax(25: expected `</plist>`)
+syntax(11: expected `</string>`)
+syntax(9: a comment that does not end)
+syntax(10: a `<?` that does not end)
+syntax(0: text that is not UTF-8)
+syntax(7: a tag that does not end)
+syntax(0: expected an element)
+syntax(3591: arrays more than 512 deep)
+-- written
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>a</key>
+	<integer>1</integer>
+	<key>b</key>
+	<array>
+		<true/>
+		<real>1.5</real>
+		<string>x&lt;y&amp;z&gt;</string>
+	</array>
+	<key>c</key>
+	<dict>
+		<key>d</key>
+		<date>1970-01-01T00:00:00Z</date>
+		<key>e</key>
+		<data>AQID</data>
+	</dict>
+</dict>
+</plist>
+<string></string>
+""
+<true/>
+true
+<false/>
+false
+<integer>42</integer>
+42
+<integer>-7</integer>
+-7
+<real>1.5</real>
+0x1.8p0
+<real>1</real>
+0x1p0
+<real>1.0000000000000001e+300</real>
+0x1.7e43c8800759cp+996
+<real>nan</real>
+nan
+<real>+infinity</real>
+inf
+<real>-infinity</real>
+-inf
+<string>a&lt;b&gt;&amp;c</string>
+"a<b>&c"
+<string></string>
+""
+<string>line&#13; </string>
+"line\r\n"
+<date>2026-12-11T09:30:00Z</date>
+.Date(0x1.ac6f0a6p+30)
+<date>1969-12-31T23:59:59Z</date>
+.Date(-0x1p0)
+<string></string>
+""
+<data>AQID</data>
+.Data("AQID")
+<data>1AEC</data>
+.Data("1AEC")
+<array/>
+[]
+<dict/>
+[:]
+<array> <string></string> <integer>1</integer> </array>
+["",1]
+<dict> <key>b</key> <integer>1</integer> <key>2</key> <string>two</string> <key>true</key> <array> <integer>1</integer> </array> <key>[1]</key> <string>k</string> </dict>
+["b":1,"2":"two","true":[1],"[1]":"k"]
+<dict/>
+[:]
+<array> <array> <array> <integer>1</integer> </array> </array> <dict> <key>a</key> <dict> <key>b</key> <dict/> </dict> </dict> </array>
+[[[1]],["a":["b":[:]]]]
+true
+true

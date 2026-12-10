@@ -56,6 +56,15 @@ export function shellHost(args) {
         return errno(e);
       }
     },
+    makeDirectory: (path) => {
+      try {
+        Deno.mkdirSync(path);
+        return 0;
+      } catch (e) {
+        // 20 is WASI's number for what is there already.
+        return e instanceof Deno.errors.AlreadyExists ? 20 : errno(e);
+      }
+    },
     args,
     stdin: (into) => Deno.stdin.readSync(into) ?? 0,
     // Paths mean what they mean to the shell: relative to where it is.

@@ -265,6 +265,13 @@ file but two globals: `eval%corelib.source`, holding the text of
 `core.tsugi` and `bigint.tsugi`, and `eval%corelib.inner`, that of `value.tsugi` and
 `inner.tsugi`, which a World's program has as more of its core.
 
+`remote.tsugi` and `sha256.tsugi` are library modules too, and the same
+ones the compiler loads a program's URL modules with: a World finds what
+a piece lacks with `remote.missing`, holds what it loads to `tsugi.lock`
+with `remote.Lock`, and its `fetch` is an `async` function of
+`world.tsugi` that waits for core's `fetch`, the program's own, and so the
+engine's when the program was built with `--js`.
+
 Two intrinsics, which core and library modules alone may call, carry the
 errors. `raise(why)` throws a wasm exception of the tag `$%fail`, whose
 payload is the `Bytes`; `catching(f)` calls `f` inside a `try_table` that
@@ -644,7 +651,9 @@ opened, descriptors 3 and up, with `fd_prestat_get` and
 `fd_prestat_dir_name`, and takes the one whose name the path begins with,
 the longest if several do. `.` and `./` at the front of a name count for
 nothing, so `.` is the directory of every path that does not begin with
-`/`. The rest of the path goes to `path_open` with that descriptor. The
+`/`. The rest of the path goes to `path_open` with that descriptor, or
+for `makeDirectory` to `path_create_directory`, one directory at a time:
+core makes the one above when the host says it is missing. The
 host in [`host/`](../host/README.md) has two directories, `.` and `/`, and hands
 `readFile` and `writeFile` the path as the program wrote it.
 

@@ -39,7 +39,9 @@ A program that [uses modules by URL](../documents/reference.md#modules-by-url)
 is built from what is in `.tsugi/` beside it: the host fetches none of
 them. `bin/tsugi run --js` and `bin/tsugi fetch` do, beforehand. The one
 file a build may write is the `tsugi.lock` there, when it meets a module
-the lock does not have.
+the lock does not have. A program's own [`World`](../documents/World.md#modules-by-url)
+can fetch as it runs, into `.tsugi/` in the current directory, which
+takes `--js` and, under Deno, leave to reach the server.
 
 Deno asks before a program reaches a server. `bin/tsugi-js` does not
 allow it beforehand; to do so, run the host with what it may reach:
@@ -94,7 +96,8 @@ const status = run(wasm, memoryHost({
   sent to `host.error`. `buildAsync` is the same for a page.
 - A `Host` is what a program sees of the world: `write` and `error` take
   what it prints, `args` is its command line, `stdin` fills a buffer,
-  and `readFile` and `writeFile` are its files. `memoryHost` makes one
+  and `readFile`, `writeFile` and `makeDirectory` are its files and
+  directories. `memoryHost` makes one
   that is all in memory; `shellHost` of `deno.js` and of `node.js` is the
   shell's.
 - A trap, such as a division by zero, is thrown as a

@@ -59,6 +59,8 @@ const LIBRARY = [
   "check",
   "interp",
   "corelib",
+  "remote",
+  "sha256",
 ];
 
 function librarySource(name: string): string {

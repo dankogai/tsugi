@@ -1774,6 +1774,7 @@ export extend Machine {
     if d == '%open' { return .int(open(bytesOf(a))) }
     if d == '%close' { return .int(close(intOf(a))) }
     if d == '%create' { return .int(create(bytesOf(a))) }
+    if d == '%makeDir' { return .int(makeDir(bytesOf(a))) }
     if d == '%writeFd' { return .int(writeFd(intOf(a), bytesOf(given[1]))) }
     if d == '%argCount' { return .int(argCount()) }
     if d == '%arg' { return .bytes(arg(intOf(a))) }

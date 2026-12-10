@@ -35,6 +35,7 @@ an error, because `.195` is no float and an Int64 does not add to one.
 | ------------------ | ------------------------ | -------------------------------------------- |
 | `World()`          | `World`                  | a world with nothing in it but the standard library |
 | `w.eval(source)`   | `Result<Value, String>`  | checks `source`, a `String`, and runs it in `w` |
+| `w.fetch(source)`  | `Promise<Result<[String], String>>` | fetches the modules `source` [uses by URL](#modules-by-url) and are not there |
 | `global`           | `World`                  | the world the program has from the start     |
 | `eval(source)`     | `Result<Value, String>`  | `global.eval(source)`                        |
 
@@ -297,8 +298,65 @@ err(1:5: cannot find module `nowhere` at nowhere.tsugi)
 - A module that a used module uses is loaded, but a piece names it only
   if it uses it too, as a file of a compiled program does.
 - `use core` is an error, as it is in a file.
-- A module [by its URL](reference.md#modules-by-url) is not for a World
-  yet: `use far from 'https://...'` is an error there.
+
+### Modules by URL
+
+A piece may use a module [by its URL](reference.md#modules-by-url), as a
+file may, and a World finds it as the compiler does: in `.tsugi/`, here in
+the current directory, where `https://example.com/lib/shapes.tsugi` is
+`.tsugi/https/example.com/lib/shapes.tsugi`. `eval` reaches no network.
+What does is `w.fetch(source)`, which fetches the modules that the piece
+`source` uses by URL and are not there, and what those use in turn, and
+puts them there: the run-time twin of `bin/tsugi fetch`. It is a
+[Promise](Promise.md), of the URLs it fetched.
+
+```
+async let main() {
+  var w = World()
+  let piece = "use { area } from 'https://example.com/lib/shapes.tsugi'; area(3, 4)"
+  say(w.eval(piece))
+  say(await w.fetch(piece))
+  say(w.eval(piece))
+  say(await w.fetch(piece))
+}
+```
+
+Built with `--js` and run where it may reach `example.com`, that prints
+
+```text
+err(1:5: `https://example.com/lib/shapes.tsugi` has not been fetched to .tsugi/https/example.com/lib/shapes.tsugi: `fetch` of the World does that)
+ok([https://example.com/lib/shapes.tsugi])
+ok(12)
+ok([])
+```
+
+and the next time, under wasmtime too, `ok(12)` at once: the module is in
+`.tsugi/`, and nothing is missing.
+
+- Only a JavaScript engine has anything to fetch with, as for
+  [`fetch(url)`](Promise.md#in-a-javascript-engine---js-and-fetch).
+  Anywhere else `w.fetch` is `ok([])` if nothing is missing, and if
+  something is, the `.err` that says so:
+  ``cannot fetch `https://...`: fetch needs a JavaScript engine: build with --js``.
+- It is an `.err` too if a server does not answer with a status of the
+  200s, `` cannot fetch `https://...`: status 404 ``, if the file cannot
+  be written, or if the piece is not even tokens. It fetches nothing for a
+  URL that is not written as a module's is: `eval` says what is wrong
+  with that.
+- `w.fetch` does not change the World, and `eval` does not wait for it:
+  it is the program that waits, with `await`, before it evaluates.
+- A World holds a module to `tsugi.lock` in the current directory, as the
+  compiler does to the one beside the main file: `eval` writes the line of
+  a module that has none, and one that is no longer what its line says is
+  an `.err`. A program run in the directory of its main file shares both
+  the modules and the lock with `bin/tsugi`.
+- A World has a module once. If the file changes after that, the World
+  goes on with what it has, and another World reads it anew.
+- The directories are made as [`makeDirectory`](Toplevel.md#files) makes
+  them, and under WASI the program must have been let into the current
+  directory to write there: `wasmtime run --dir . program.wasm`.
+- Evaluated code has no `fetch` of a World: its Worlds are the program's,
+  and it is the program that fetches for them.
 
 ## Waiting
 

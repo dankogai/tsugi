@@ -4861,6 +4861,25 @@ let writeFile(path:Bytes, data:Bytes):Result<Unit, FileError> {
   .ok(())
 }
 
+// Makes the directory at `path`, and before it those it is to be in that
+// are not there. One that is there already is left as it is.
+let makeDirectory(path:Bytes):Result<Unit, FileError> {
+  // 20 is WASI\'s number for what is there already.
+  let failed = makeDir(path)
+  if failed == 0 || failed == 20 { return .ok(()) }
+  if failed != 44 { return .err(fileError(failed)) }
+  // What is missing is the directory to make it in.
+  var end = path.count
+  while end > 0 && path[end - 1].u8 == 47 { end -= 1 }
+  while end > 0 && path[end - 1].u8 != 47 { end -= 1 }
+  while end > 0 && path[end - 1].u8 == 47 { end -= 1 }
+  if end == 0 { return .err(.notFound) }
+  if let .err(why) = makeDirectory(path.slice(0, end)) { return .err(why) }
+  let again = makeDir(path)
+  if again == 0 || again == 20 { return .ok(()) }
+  .err(fileError(again))
+}
+
 // Writes `x.text()._bytes` to standard output.
 let print<T:Printable>(x:T) {
   writeFd(1, x.text()._bytes)

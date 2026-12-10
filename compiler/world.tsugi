@@ -21,6 +21,7 @@ use corelib
 use interp
 use lexer
 use parser
+use remote
 
 // A function of the program a World runs, as a `Value` holds it.
 typealias Function = interp.Held
@@ -113,6 +114,17 @@ extend World {
     .err(String { _bytes: why })
   }
 
+  // Fetches the modules that the piece `source` uses by URL and are not
+  // in `.tsugi` in the current directory, where `eval` reads them from,
+  // and then those that they use in turn: the Promise of the URLs that
+  // were fetched, none if nothing was missing, or of why one could not be.
+  // Only a JavaScript engine has anything to fetch with.
+  let .fetch(source:String):Promise<Result<[String], String>> {
+    var has:[Bytes] = []
+    if let s = .state { has = s^.loaded.slice(0, s^.loaded.count) }
+    fetchLacking(source._bytes, has)
+  }
+
   var .started():WorldState^ {
     if let s = .state { return s }
     makeRoom()
@@ -150,7 +162,18 @@ extend World {
     // The modules it uses that the World has not loaded come before it.
     var program = ast.Program()
     var loaded = s^.loaded.slice(0, s^.loaded.count)
-    for imp in piece.imports { loadModule(var program, imp, var loaded) }
+    // Those used by URL are held to `tsugi.lock`, which is read anew: a
+    // World is not all that writes it.
+    var lock = remote.Lock { dir: '' }
+    for imp in piece.imports {
+      loadModule(var program, imp, var loaded, var lock)
+    }
+    if let .err(why) = lock.write() {
+      ast.fail(
+        piece.imports[0].pos,
+        'cannot write `' ++ remote.lockName ++ '`: ' ++ why.text()._bytes,
+      )
+    }
     // A piece may wait at its top, or for a module that does. Its value
     // is then that of a variable, which its last statement is made.
     var waiting = false
@@ -234,27 +257,108 @@ extend World {
 // Adds to `program` the module that `imp` names, and before it those it
 // uses, but not those in `loaded`: as the compiler does, from its file,
 // which a piece names from the current directory and a module from where
-// its own file is.
-let loadModule(var program:ast.Program, imp:ast.Import, var loaded:[Bytes]) {
+// its own file is. One that is used by its URL is in `.tsugi` in the
+// current directory, where it was fetched to, and is what `lock` says.
+let loadModule(
+  var program:ast.Program,
+  imp:ast.Import,
+  var loaded:[Bytes],
+  var lock:remote.Lock,
+) {
   if imp.id == 'core' {
     ast.fail(imp.pos, '`core` is the compiler\'s own module')
-  }
-  if ast.isURL(imp.id) {
-    ast.fail(imp.pos, 'a World does not use a module by its URL yet')
   }
   if ast.has(loaded, imp.id) { return }
   loaded.push(imp.id)
   let file = ast.moduleFile('', imp.id)
   let text = match readFile(file) {
     .ok(found) => found,
-    .err(_) => ast.failAs(
-      imp.pos,
-      'cannot find module `' ++ imp.name ++ '` at ' ++ file,
-    ),
+    .err(_) => ast.failAs(imp.pos, if ast.isURL(imp.id) {
+      '`' ++ imp.id ++ '.tsugi` has not been fetched to ' ++ file ++
+        ': `fetch` of the World does that'
+    } else {
+      'cannot find module `' ++ imp.name ++ '` at ' ++ file
+    }),
   }
+  if ast.isURL(imp.id) { lock.pin(imp, text) }
   let parsed = parser.parse(lexer.lex(text, file), imp.id)
-  for used in parsed.imports { loadModule(var program, used, var loaded) }
+  for used in parsed.imports {
+    loadModule(var program, used, var loaded, var lock)
+  }
   absorb(var program, parsed)
+}
+
+// What the piece `source` uses by URL and has not been fetched, as
+// `remote.missing` has it, but for the modules in `has`; or why that
+// cannot be said, of a piece or a module that is not even tokens.
+let lacks(source:Bytes, has:[Bytes]):Result<[(Bytes, Bytes)], String> {
+  var found:[[(Bytes, Bytes)]] = []
+  let outer = ast.failHook
+  let file = ast.mainFile
+  ast.mainFile = 'eval'
+  ast.failHook = .some({ (pos:ast.Pos, message:Bytes) in
+    raise(interp.placeOf(pos) ++ message)
+  })
+  let why = catching {
+    found.push(remote.missing('', lexer.lex(source, 'eval'), has))
+  }
+  ast.failHook = outer
+  ast.mainFile = file
+  if why == '' { .ok(found[0]) } else { .err(String { _bytes: why }) }
+}
+
+// Fetches what `source` lacks, and then what that lacks, until nothing
+// is missing: the URLs fetched, in order.
+async let fetchLacking(source:Bytes, has:[Bytes]):Result<[String], String> {
+  var got:[String] = []
+  var urls:[Bytes] = []
+  while true {
+    let missing = match lacks(source, has) {
+      .ok(found) => found,
+      .err(why) => { return .err(why) }
+    }
+    if missing.count == 0 { return .ok(got) }
+    for (url, to) in missing {
+      var failed = ''
+      // What was fetched and is still missing would be fetched for ever.
+      if ast.has(urls, url) { failed = 'it cannot be read from ' ++ to }
+      urls.push(url)
+      if failed == '' {
+        match await fetch(url) {
+          .ok(answer) => {
+            if answer.isOk {
+              failed = kept(to, answer.body)
+            } else {
+              failed = 'status ' ++ answer.status.text()._bytes
+            }
+          }
+          .err(why) => { failed = why.text()._bytes }
+        }
+      }
+      if failed != '' {
+        let why = 'cannot fetch `' ++ url ++ '`: ' ++ failed
+        return .err(String { _bytes: why })
+      }
+      got.push(String { _bytes: url })
+    }
+  }
+  .ok(got)
+}
+
+// Makes the file `to` hold `text`, in directories that are made for it if
+// they are not there: '' if it does, or why it does not.
+let kept(to:Bytes, text:Bytes):Bytes {
+  var slash = to.count
+  while slash > 0 && to[slash - 1].u8 != 47 { slash -= 1 }
+  if slash > 1 {
+    if let .err(why) = makeDirectory(to.slice(0, slash - 1)) {
+      return 'cannot write ' ++ to ++ ': ' ++ why.text()._bytes
+    }
+  }
+  if let .err(why) = writeFile(to, text) {
+    return 'cannot write ' ++ to ++ ': ' ++ why.text()._bytes
+  }
+  ''
 }
 
 // Adds what `from` declares to `into`, after what is there.

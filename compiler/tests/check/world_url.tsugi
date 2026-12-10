@@ -1,0 +1,58 @@
+// A World uses a module by its URL as the compiler does: from `.tsugi/`,
+// here in the current directory, where it was fetched to, and held to
+// `tsugi.lock` there. `fetch` of a World fetches what a piece lacks, which
+// takes a JavaScript engine; with nothing lacking it has nothing to do.
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
+
+let show(var w:World, source:Bytes) {
+  say(source ++ ' => ' ++ w.eval(utf8(source)).text().bytes)
+}
+
+let site = '.tsugi/https/world.example/'
+let far = 'use far from \'https://world.example/lib/far.tsugi\''
+let scale = 'use { scale } from \'https://world.example/top.tsugi\'; scale'
+
+var w = World()
+show(var w, far)
+say(await w.fetch(utf8(far)))
+
+// Directories are made with those they are in, and once is enough.
+say(makeDirectory(site ++ 'lib'))
+say(makeDirectory(site ++ 'lib'))
+say(writeFile(
+  site ++ 'lib/far.tsugi',
+  'use near\nuse { scale } from \'../top.tsugi\'\n' ++
+    'export let reach(n:I64):I64 { near.step(n) * scale }\n',
+))
+// What a module uses in turn is from its URL, and is wanted too.
+say(await w.fetch(utf8(far)))
+say(writeFile(
+  site ++ 'lib/near.tsugi',
+  'export let step(n:I64):I64 { n + 1 }\n',
+))
+say(writeFile(site ++ 'top.tsugi', 'export let scale = 10\n'))
+say(await w.fetch(utf8(far)))
+show(var w, far)
+show(var w, 'far.reach(4)')
+show(var w, scale)
+
+// The lock has a line for each module the World has used.
+match readFile('tsugi.lock') {
+  .ok(text) => print(text),
+  .err(why) => say(why),
+}
+
+// A World has a module once, so it does not see this one change; another
+// World reads it anew, and the lock says it is not what it was.
+say(writeFile(site ++ 'top.tsugi', 'export let scale = 11\n'))
+show(var w, scale)
+var other = World()
+show(var other, scale)
+show(var other, 'scale')
+
+// A URL that is not one of a module is not asked for, and a piece that
+// is not even tokens is an `.err`.
+let odd = 'use far from \'https://world.example/far.tsugi?v=2\''
+say(await other.fetch(utf8(odd)))
+show(var other, odd)
+say(await other.fetch(utf8('let open = \'')))

@@ -34,6 +34,7 @@ hello
 | `args()`                      | `[Bytes]`                  | the command line                         |
 | `readFile(path)`              | `Result<Bytes, FileError>` | the whole file                           |
 | `writeFile(path, data)`       | `Result<Unit, FileError>`  | makes the file hold `data`               |
+| `makeDirectory(path)`         | `Result<Unit, FileError>`  | makes the directory, and those above it  |
 | `exit(n)`                     | never returns              | ends the program with status `n`         |
 | `sleep(seconds)`              | `Promise<Unit>`            | [resolved](Promise.md) that much later   |
 | `fetch(url)`                  | `Promise<Result<Response, FetchError>>` | what a server answers, [with `--js`](Promise.md#in-a-javascript-engine---js-and-fetch) |
@@ -161,9 +162,11 @@ Nothing is decoded: input and arguments are the bytes they are.
 
 ## Files
 
-`readFile` and `writeFile` give a `Result`, whose failure is a
-`FileError`: `.notFound`, `.denied`, `.isDirectory`, `.noSpace` or
-`.other(n)`.
+`readFile`, `writeFile` and `makeDirectory` give a `Result`, whose failure
+is a `FileError`: `.notFound`, `.denied`, `.isDirectory`, `.noSpace` or
+`.other(n)`. `writeFile` makes a file but no directory for it:
+`makeDirectory('a/b/c')` makes `c`, and `a` and `b` before it if they are
+not there, and is `.ok(())` if `c` was there already.
 
 ```tsugi
 let main() {

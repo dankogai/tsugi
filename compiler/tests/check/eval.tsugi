@@ -178,7 +178,7 @@ show(var mods, 'use units from \'./evalunits.tsugi\'; units.scale + evalunits.sc
 show(var mods, 'units.scale')
 show(var mods, 'use units from \'./evalshapes.tsugi\'')
 show(var mods, 'use far from \'evalunits.tsugi\'')
-// A module by its URL is for a file, which has it fetched beforehand.
+// A module by its URL is one that was fetched: world_url.tsugi has more.
 show(var mods, 'use far from \'https://tsugi.example/far.tsugi\'')
 // Some of a module's names, used bare, which stay for the pieces after.
 show(var mods, 'use { area, Rect as R } from \'./evalshapes.tsugi\'; area(R(3, 4))')

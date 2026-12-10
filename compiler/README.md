@@ -26,6 +26,7 @@ deno task tsugi0 run ../compiler/main.tsugi build tests/expr.tsugi
 | `parser.tsugi`  | tokens to the syntax tree               | same tree as `parser.ts`           |
 | `awaits.tsugi`  | `async` functions without `await`       | same tree as `awaits.ts`           |
 | `compile.tsugi` | a main file to its whole program        | loads modules as `compile.ts` does |
+| `remote.tsugi`  | modules by URL: which are missing, and `tsugi.lock` | as `compile.ts` has it; a World's too |
 | `sha256.tsugi`  | SHA-256, for `tsugi.lock`               | same hash as `sha256.ts`           |
 | `check.tsugi`   | names and types                         | same checked program as `check.ts` |
 | `dump.tsugi`    | a tree as text, for comparing           | same text as `dump.ts`             |

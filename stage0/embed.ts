@@ -95,6 +95,8 @@ const LIBRARY = [
   "world",
   "value",
   "inner",
+  "remote",
+  "sha256",
 ];
 
 export function libraryTsugi(): string {

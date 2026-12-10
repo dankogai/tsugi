@@ -117,6 +117,7 @@ function tsugi(wasm: Uint8Array, args: string[]): Result {
       file = data.slice();
       return 0;
     },
+    makeDirectory: () => 0,
     args: ["tsugi", ...args],
     stdin: () => 0,
     readFile: (path) => {

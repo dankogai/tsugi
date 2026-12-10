@@ -30,6 +30,8 @@
  *   writeFile makes a file hold `data`: 0, or if it cannot, WASI's number
  *             for why not. It is called with no data when a file is opened
  *             for writing, and with all of it when the file is closed
+ *   makeDirectory makes a directory in one that is there: 0, or WASI's
+ *             number for why not, which is 20 if something is there
  * @typedef {{
  *   write: (bytes: Uint8Array) => void,
  *   error: (bytes: Uint8Array) => void,
@@ -37,6 +39,7 @@
  *   stdin: (into: Uint8Array) => number,
  *   readFile: (path: string) => Uint8Array | number,
  *   writeFile: (path: string, data: Uint8Array) => number,
+ *   makeDirectory: (path: string) => number,
  * }} Host
  */
 
@@ -408,6 +411,13 @@ function prepare(host) {
       nextFd++;
       return 0;
     },
+    path_create_directory(dir, path, pathLen) {
+      if (!DIRS.has(dir)) return BADF;
+      const name = (dir === 4 ? "/" : "") + new TextDecoder().decode(
+        new Uint8Array(memory.buffer, path, pathLen),
+      );
+      return host.makeDirectory(name);
+    },
     args_sizes_get(count, size) {
       const view = new DataView(memory.buffer);
       view.setUint32(count, argv.length, true);
@@ -557,6 +567,8 @@ export function memoryHost(given = {}) {
       files.set(path, data);
       return 0;
     },
+    // A file here is its whole path, and there is no directory to make.
+    makeDirectory: () => 0,
   };
 }
 

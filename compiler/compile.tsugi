@@ -6,7 +6,7 @@ use corelib
 use lexer
 use library
 use parser
-use sha256
+use remote
 
 // The eval library: the compiler's own lexer, parser and checker, and an
 // interpreter, whose sources the compiler carries in `library`. Its modules
@@ -15,7 +15,8 @@ use sha256
 // `eval` and `global`. A program has it when one of its files names one of
 // the last three.
 let libraryModules = [
-  'ast', 'lexer', 'awaits', 'parser', 'check', 'interp', 'corelib',
+  'ast', 'lexer', 'awaits', 'parser', 'check', 'interp', 'corelib', 'remote',
+  'sha256',
 ]
 
 // Whether a file names what the eval library has: `World`, `eval` or
@@ -42,44 +43,6 @@ let wantsLibrary(toks:[lexer.Tok], parsed:ast.Program):Bool {
   false
 }
 
-// The module that the `use` at `toks[j]` names, in a file of the module
-// `mod`, if there is one there and it is well written: as the parser has
-// it, for what is wanted of a module before its user is parsed.
-let usedAt(toks:[lexer.Tok], j:I64, mod:Bytes):Bytes? {
-  if toks[j].kind != .kw { return nil }
-  if toks[j].text != 'use' && toks[j].text != 'import' { return nil }
-  let name = toks[j + 1]
-  if name.kind == .op && name.text == '{' {
-    // `use { a, b } from 'path'`.
-    var k = j + 2
-    while toks[k].kind != .eof && toks[k].text != '}' { k += 1 }
-    if toks[k].kind == .eof || k + 2 >= toks.count { return nil }
-    let path = toks[k + 2]
-    if path.kind != .strLit { return nil }
-    if toks[k + 1].kind != .lower || toks[k + 1].text != 'from' {
-      return nil
-    }
-    return match ast.modulePath(path.text) {
-      .ok(found) => .some(ast.moduleAt(mod, found)),
-      .err(_) => nil,
-    }
-  }
-  if name.kind != .lower { return nil }
-  var plain = j + 3 >= toks.count
-  if !plain {
-    let from = toks[j + 2]
-    plain = from.kind != .lower || from.text != 'from' ||
-      from.pos.line != name.pos.line
-  }
-  if plain { return .some(ast.moduleAt(mod, name.text)) }
-  let path = toks[j + 3]
-  if path.kind != .strLit { return nil }
-  match ast.modulePath(path.text) {
-    .ok(found) => .some(ast.moduleAt(mod, found)),
-    .err(_) => nil,
-  }
-}
-
 // `dir` is where the main file is, and `root` what it would be as a module,
 // which it cannot be.
 struct Loader {
@@ -90,29 +53,8 @@ struct Loader {
   .library:Bool = false,
   // The tokens of each file read, by its path.
   .lexed:[Bytes:[lexer.Tok]] = [:],
-  // `tsugi.lock`, beside the main file: the SHA-256 of each module used
-  // by its URL, as it was when it was first compiled. A line is the hash,
-  // two spaces and the URL. `added`: it has more to say than the file.
-  .lock:[Bytes:Bytes] = [:],
-  .lockRead:Bool = false,
-  .added:Bool = false,
-}
-
-let lockName = 'tsugi.lock'
-
-// Whether `line` of `tsugi.lock` is written as one is.
-let lockLine(line:Bytes):Bool {
-  if line.count < 67 { return false }
-  for i in 0 ..< line.count {
-    let c = I64(line[i].u8)
-    if i < 64 {
-      let digit = c >= 48 && c <= 57
-      if !digit && (c < 97 || c > 102) { return false }
-    } else if (c == 32) != (i < 66) {
-      return false
-    }
-  }
-  true
+  // `tsugi.lock`, beside the main file.
+  .lock:remote.Lock,
 }
 
 extend Loader {
@@ -133,7 +75,7 @@ extend Loader {
     var imported:[parser.Operators] = []
     var j = 0
     while j + 1 < toks.count && !hidden {
-      if let id = usedAt(toks, j, mod) {
+      if let id = remote.usedAt(toks, j, mod) {
         let target = ast.moduleFile(.dir, id)
         match readFile(target) {
           .ok(text) => {
@@ -179,7 +121,7 @@ extend Loader {
           'cannot find module `' ++ imp.name ++ '` at ' ++ target
         }),
       }
-      if ast.isURL(imp.id) { .pin(imp, text) }
+      if ast.isURL(imp.id) { .lock.pin(imp, text) }
       .add(target, imp.id, text)
     }
     // What a file uses by bare names is for the checker to look at.
@@ -191,57 +133,10 @@ extend Loader {
     for g in parsed.globals { .program.globals.push(g) }
   }
 
-  // What `tsugi.lock` says, read once.
-  var .readLock() {
-    if .lockRead { return }
-    .lockRead = true
-    let file = .dir ++ lockName
-    let text = match readFile(file) {
-      .ok(found) => found,
-      .err(_) => '',
-    }
-    let lines = text.splitted('\n')
-    for n in 0 ..< lines.count {
-      if lines[n] == '' { continue }
-      if !lockLine(lines[n]) {
-        ast.fail(
-          ast.Pos { line: n + 1, col: 1, file: file },
-          'expected a SHA-256, two spaces and the URL it is of',
-        )
-      }
-      .lock[lines[n].slice(66, lines[n].count)] = lines[n].slice(0, 64)
-    }
-  }
-
-  // The module `imp`, used by its URL, is what the lock says it is, or is
-  // new to it.
-  var .pin(imp:ast.Import, text:Bytes) {
-    .readLock()
-    let url = imp.id ++ '.tsugi'
-    let hash = sha256.hex(text)
-    if let known = .lock[url] {
-      if known != hash {
-        ast.fail(
-          imp.pos,
-          '`' ++ url ++ '` is not what `tsugi.lock` says it is: to take ' ++
-            'it as it is now, remove its line there',
-        )
-      }
-    } else {
-      .lock[url] = hash
-      .added = true
-    }
-  }
-
   // Writes `tsugi.lock`, if it has more to say than it had.
-  let .writeLock() {
-    if !.added { return }
-    var urls = .lock.allKeys
-    urls.sort(by: { a, b in a < b })
-    var text = ''
-    for url in urls { text ++= ast.sure(.lock[url]) ++ '  ' ++ url ++ '\n' }
-    let file = .dir ++ lockName
-    if let .err(why) = writeFile(file, text) {
+  var .writeLock() {
+    if let .err(why) = .lock.write() {
+      let file = .dir ++ remote.lockName
       warn(ast.shown(file ++ ': cannot write: ' ++ why.text().bytes))
       exit(1)
     }
@@ -298,7 +193,12 @@ export let load(path:Bytes, js:Bool = false):ast.Program {
   var root = path.slice(slash, path.count)
   if root.endsWith('.tsugi') { root = root.slice(0, root.count - 6) }
   root = ast.moduleAt('', './' ++ root)
-  var loader = Loader { dir: dir, root: root, program: ast.Program() }
+  var loader = Loader {
+    dir: dir,
+    root: root,
+    program: ast.Program(),
+    lock: remote.Lock { dir: dir },
+  }
   let first = ast.Pos { line: 1, col: 1, file: path }
   let src = match readFile(path) {
     .ok(found) => found,
@@ -346,41 +246,17 @@ export let needs(path:Bytes):[Bytes] {
   ast.mainFile = path
   var slash = path.count
   while slash > 0 && path[slash - 1].u8 != 47 { slash -= 1 }
-  let dir = path.slice(0, slash)
-  var files = [path]
-  var mods = ['']
-  var seen:[Bytes] = []
+  let src = match readFile(path) {
+    .ok(found) => found,
+    .err(_) => ast.failAs(
+      ast.Pos { line: 1, col: 1, file: path },
+      'cannot read this file',
+    ),
+  }
   var out:[Bytes] = []
-  var n = 0
-  while n < files.count {
-    let src = match readFile(files[n]) {
-      .ok(found) => found,
-      .err(_) => ast.failAs(
-        ast.Pos { line: 1, col: 1, file: files[n] },
-        'cannot read this file',
-      ),
-    }
-    let toks = lexer.lex(src, files[n])
-    var j = 0
-    while j + 1 < toks.count {
-      if let id = usedAt(toks, j, mods[n]) {
-        if !ast.has(seen, id) {
-          seen.push(id)
-          let target = ast.moduleFile(dir, id)
-          match readFile(target) {
-            .ok(_) => {
-              files.push(target)
-              mods.push(id)
-            }
-            .err(_) => {
-              if ast.isURL(id) { out.push(id ++ '.tsugi ' ++ target) }
-            }
-          }
-        }
-      }
-      j += 1
-    }
-    n += 1
+  let dir = path.slice(0, slash)
+  for (url, to) in remote.missing(dir, lexer.lex(src, path), []) {
+    out.push(url ++ ' ' ++ to)
   }
   out
 }

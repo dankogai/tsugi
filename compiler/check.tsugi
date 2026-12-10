@@ -818,7 +818,7 @@ let signed(info:Info, short:Bytes, pos:ast.Pos, full:Bytes) {
 // with the functions of core's traits.
 let standardFns = [
   'say', 'input', 'readLine', 'args', 'readFile', 'writeFile', 'warn',
-  'print', 'eprint',
+  'print', 'eprint', 'makeDirectory',
   // The functions of JavaScript's `Math`, for any float type.
   'abs', 'acos', 'acosh', 'asin', 'asinh', 'atan', 'atan2', 'atanh', 'cbrt',
   'ceil', 'cos', 'cosh', 'exp', 'expm1', 'floor', 'hypot', 'log', 'log10',
@@ -855,6 +855,7 @@ let intrinsics:[Bytes:Intrinsic] = [
   'open': Intrinsic { params: [.bytesTy], ret: .intTy },
   'close': Intrinsic { params: [.intTy], ret: .intTy },
   'create': Intrinsic { params: [.bytesTy], ret: .intTy },
+  'makeDir': Intrinsic { params: [.bytesTy], ret: .intTy },
   'writeFd': Intrinsic { params: [.intTy, .bytesTy], ret: .intTy },
   'argCount': Intrinsic { params: [], ret: .intTy },
   'arg': Intrinsic { params: [.intTy], ret: .bytesTy },

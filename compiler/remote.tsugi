@@ -1,0 +1,169 @@
+// Modules that are used by their URLs: which of them a program has not
+// got yet, and `tsugi.lock`, which holds each to what it was when it was
+// first used. The compiler has this for the files of a program, and a
+// World for the pieces it evaluates.
+
+use ast
+use lexer
+use sha256
+
+// The module that the `use` at `toks[j]` names, in a file of the module
+// `mod`, if there is one there and it is well written: as the parser has
+// it, for what is wanted of a module before its user is parsed.
+export let usedAt(toks:[lexer.Tok], j:I64, mod:Bytes):Bytes? {
+  if toks[j].kind != .kw { return nil }
+  if toks[j].text != 'use' && toks[j].text != 'import' { return nil }
+  let name = toks[j + 1]
+  if name.kind == .op && name.text == '{' {
+    // `use { a, b } from 'path'`.
+    var k = j + 2
+    while toks[k].kind != .eof && toks[k].text != '}' { k += 1 }
+    if toks[k].kind == .eof || k + 2 >= toks.count { return nil }
+    let path = toks[k + 2]
+    if path.kind != .strLit { return nil }
+    if toks[k + 1].kind != .lower || toks[k + 1].text != 'from' {
+      return nil
+    }
+    return match ast.modulePath(path.text) {
+      .ok(found) => .some(ast.moduleAt(mod, found)),
+      .err(_) => nil,
+    }
+  }
+  if name.kind != .lower { return nil }
+  var plain = j + 3 >= toks.count
+  if !plain {
+    let from = toks[j + 2]
+    plain = from.kind != .lower || from.text != 'from' ||
+      from.pos.line != name.pos.line
+  }
+  if plain { return .some(ast.moduleAt(mod, name.text)) }
+  let path = toks[j + 3]
+  if path.kind != .strLit { return nil }
+  match ast.modulePath(path.text) {
+    .ok(found) => .some(ast.moduleAt(mod, found)),
+    .err(_) => nil,
+  }
+}
+
+// What is used by its URL and has not been fetched, by the file whose
+// tokens are `toks` and by every module that is there to read of those it
+// uses, but for the modules in `has`: for each the URL and the file to
+// fetch it to, under `dir`. Files are only lexed for this, so one that
+// does not parse yet still says what it needs.
+export let missing(
+  dir:Bytes,
+  toks:[lexer.Tok],
+  has:[Bytes],
+):[(Bytes, Bytes)] {
+  var all = [toks]
+  var mods = ['']
+  var seen = has.slice(0, has.count)
+  var out:[(Bytes, Bytes)] = []
+  var n = 0
+  while n < all.count {
+    let these = all[n]
+    var j = 0
+    while j + 1 < these.count {
+      if let id = usedAt(these, j, mods[n]) {
+        if !ast.has(seen, id) {
+          seen.push(id)
+          let target = ast.moduleFile(dir, id)
+          match readFile(target) {
+            .ok(text) => {
+              all.push(lexer.lex(text, target))
+              mods.push(id)
+            }
+            .err(_) => {
+              if ast.isURL(id) { out.push((id ++ '.tsugi', target)) }
+            }
+          }
+        }
+      }
+      j += 1
+    }
+    n += 1
+  }
+  out
+}
+
+export let lockName = 'tsugi.lock'
+
+// `tsugi.lock` in `dir`: the SHA-256 of each module used by its URL, as
+// it was when it was first used. A line is the hash, two spaces and the
+// URL. `added`: it has more to say than the file.
+export struct Lock {
+  .dir:Bytes,
+  .known:[Bytes:Bytes] = [:],
+  .seen:Bool = false,
+  .added:Bool = false,
+}
+
+// Whether `line` of `tsugi.lock` is written as one is.
+let lockLine(line:Bytes):Bool {
+  if line.count < 67 { return false }
+  for i in 0 ..< line.count {
+    let c = I64(line[i].u8)
+    if i < 64 {
+      let digit = c >= 48 && c <= 57
+      if !digit && (c < 97 || c > 102) { return false }
+    } else if (c == 32) != (i < 66) {
+      return false
+    }
+  }
+  true
+}
+
+export extend Lock {
+  // What the file says, read once.
+  var .read() {
+    if .seen { return }
+    .seen = true
+    let file = .dir ++ lockName
+    let text = match readFile(file) {
+      .ok(found) => found,
+      .err(_) => '',
+    }
+    let lines = text.splitted('\n')
+    for n in 0 ..< lines.count {
+      if lines[n] == '' { continue }
+      if !lockLine(lines[n]) {
+        ast.fail(
+          ast.Pos { line: n + 1, col: 1, file: file },
+          'expected a SHA-256, two spaces and the URL it is of',
+        )
+      }
+      .known[lines[n].slice(66, lines[n].count)] = lines[n].slice(0, 64)
+    }
+  }
+
+  // The module `imp`, used by its URL, is what the lock says it is, or is
+  // new to it.
+  var .pin(imp:ast.Import, text:Bytes) {
+    .read()
+    let url = imp.id ++ '.tsugi'
+    let hash = sha256.hex(text)
+    if let known = .known[url] {
+      if known != hash {
+        ast.fail(
+          imp.pos,
+          '`' ++ url ++ '` is not what `tsugi.lock` says it is: to take ' ++
+            'it as it is now, remove its line there',
+        )
+      }
+    } else {
+      .known[url] = hash
+      .added = true
+    }
+  }
+
+  // Writes the file, if there is more to say than it had.
+  var .write():Result<Unit, FileError> {
+    if !.added { return .ok(()) }
+    .added = false
+    var urls = .known.allKeys
+    urls.sort(by: { a, b in a < b })
+    var text = ''
+    for url in urls { text ++= ast.sure(.known[url]) ++ '  ' ++ url ++ '\n' }
+    writeFile(.dir ++ lockName, text)
+  }
+}

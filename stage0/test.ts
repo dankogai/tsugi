@@ -100,6 +100,8 @@ for (const { name, from, js } of runs) {
         written.set(path, data);
         return 0;
       },
+      // Files are kept by their whole paths, in no directories.
+      makeDirectory: () => 0,
       write: (bytes) => chunks.push(decoder.decode(bytes, { stream: true })),
       args: [name].concat(
         (read(base + ".args") ?? "").split("\n").slice(0, -1),

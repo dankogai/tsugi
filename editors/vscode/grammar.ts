@@ -108,7 +108,7 @@ const RX_REST = r`(?=(?:[^/\\\[\n]|\\.|\[\^?\]?(?:[^\]\\\n]|\\.)*\])+/)`;
 const BUILTIN_TYPES =
   "Int8|Int16|Int32|Int64|UInt8|UInt16|UInt32|UInt64|I8|I16|I32|I64|U8|U16|U32|U64|Float32|Float64|F32|F64|BigInt|Byte|Bytes|Bool|Nil|Unit|String|Character|Array|Map|Option|Ref|Result|Set|Range|Iterator";
 const CORE_FUNCS =
-  "say|print|warn|eprint|input|readLine|args|readFile|writeFile|exit|array|bytes|sequence|eval";
+  "say|print|warn|eprint|input|readLine|args|readFile|writeFile|makeDirectory|exit|array|bytes|sequence|eval";
 const MATH_FUNCS =
   "sin|cos|tan|asin|acos|atan2|atan|sinh|cosh|tanh|asinh|acosh|atanh|expm1|exp|log1p|log2|log10|log|pow|sqrt|cbrt|hypot|abs|sign|ceil|floor|trunc|round|min|max|random|conj|proj";
 

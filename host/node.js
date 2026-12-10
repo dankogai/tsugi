@@ -66,6 +66,16 @@ export function shellHost(args) {
         return errno(e);
       }
     },
+    makeDirectory: (path) => {
+      try {
+        fs.mkdirSync(path);
+        return 0;
+      } catch (e) {
+        const code = /** @type {{ code?: string }} */ (e).code;
+        // 20 is WASI's number for what is there already.
+        return code === "EEXIST" ? 20 : errno(e);
+      }
+    },
     args,
     stdin: (into) => {
       while (true) {

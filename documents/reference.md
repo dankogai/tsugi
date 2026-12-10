@@ -1802,6 +1802,7 @@ Equal keys must have equal `hashValue`s. `Int64`, `Bool` and `Bytes` implement
 | `args()`          | `[Bytes]`   | the command line, without the program's name                      |
 | `readFile(path)` | `Result<Bytes, FileError>` | the whole file at `path`, or why it cannot be read |
 | `writeFile(path, data)` | `Result<Unit, FileError>` | makes the file at `path` hold exactly `data`, creating or replacing it, or says why it cannot |
+| `makeDirectory(path)` | `Result<Unit, FileError>` | makes the directory at `path`, and those it is to be in that are not there; one that is there is left as it is |
 | `print(x)`        | nothing          | writes `x.text()` to standard output                              |
 | `say(x)`          | nothing          | as `print(x)`, with a newline after it                            |
 | `warn(x)`         | nothing          | as `say(x)`, to standard error                                    |
@@ -2153,7 +2154,10 @@ use { area, Point as P } from 'https://example.com/lib/geometry.tsugi'
   a line for each module that is used by URL, by the file or by what is
   there of what it uses, and has not been fetched, the URL, a space and
   the file it goes to.
-- A `World` does not use a module by its URL yet.
+- A [`World`](World.md#modules-by-url) uses a module by its URL from
+  `.tsugi/` in the current directory, held to `tsugi.lock` there, and
+  `await w.fetch(source)` fetches what a piece lacks as the program runs,
+  in a JavaScript engine.
 - What a module declares is its own unless it is declared `export`, which
   makes it available to the files that use the module. That is the one
   access control: there is no `private`, and nothing between.
@@ -2229,8 +2233,8 @@ deno task tsugi0 build FILE.tsugi [OUT]    # write FILE.wasm, or OUT
 
 An error is reported as `file:line:column: error: message`, and compilation
 stops at the first one. The compiled module imports `fd_write`, `fd_read`,
-`fd_close`, `path_open`, `fd_fdstat_get`, `fd_prestat_get`,
-`fd_prestat_dir_name`,
+`fd_close`, `path_open`, `path_create_directory`, `fd_fdstat_get`,
+`fd_prestat_get`, `fd_prestat_dir_name`,
 `proc_exit`, `args_sizes_get` and `args_get` from
 `wasi_snapshot_preview1`, exports `_start` and `memory`, and needs a runtime
 with the WebAssembly garbage collection proposal; a program that uses

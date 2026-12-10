@@ -215,7 +215,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   own. A module may be at a URL,
   `use geometry from 'https://example.com/lib/geometry.tsugi'`:
   `bin/tsugi` fetches it once into `.tsugi/` beside the program, and
-  `tsugi.lock` there keeps its SHA-256, which the compiler holds it to. Only the main file's statements, or else its `main`, run.
+  `tsugi.lock` there keeps its SHA-256, which the compiler holds it to.
+- `makeDirectory(path)`, beside `readFile` and `writeFile`: the directory
+  and those above it that are missing. Only the main file's statements, or else its `main`, run.
   `import geometry` is the older spelling of `use geometry`, kept for now
 - `STD::`, the namespace of the standard library: `STD::say` is the
   standard `say` even in a file that declares its own, and
@@ -226,7 +228,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   interpreter apart from the program, and gives `.ok(.int(42))`, or
   `.err` with a compile error or a trap's message: see
   [World](World.md). Evaluated code may `use` modules from the
-  current directory, and `eval` in turn. A program carries the compiler
+  current directory, and by URL those that `await w.fetch(source)`
+  fetched there, and `eval` in turn. A program carries the compiler
   for it only if it names `eval`, `World` or `global`
 - `for x in xs { ... }` over an array, `Bytes`, a map
   (`for (k, v) in m`), a set or any other `Sequence`, and over integers

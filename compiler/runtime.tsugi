@@ -18,6 +18,8 @@ export let funcs = '''\
   (import "wasi_snapshot_preview1" "path_open"
     (func $%wasi.path_open
       (param i32 i32 i32 i32 i32 i64 i64 i32 i32) (result i32)))
+  (import "wasi_snapshot_preview1" "path_create_directory"
+    (func $%wasi.path_create_directory (param i32 i32 i32) (result i32)))
   (import "wasi_snapshot_preview1" "fd_fdstat_get"
     (func $%wasi.fd_fdstat_get (param i32 i32) (result i32)))
   (import "wasi_snapshot_preview1" "fd_prestat_get"
@@ -221,6 +223,13 @@ ose
         (i32.store8 (i32.const 16) (i32.const 46))
         (local.set $i (i32.const 0))
         (local.set $n (i32.const 1))))
+    ;; No flags there are stand for making a directory of the path, which
+    ;; opens nothing: 0 then, or the host\'s number negated as below.
+    (if (i32.eq (local.get $oflags) (i32.const -1))
+      (then (return (i64.sub (i64.const 0) (i64.extend_i32_u
+        (call $%wasi.path_create_directory (local.get $dir)
+          (i32.add (i32.const 16) (local.get $i))
+          (i32.sub (local.get $n) (local.get $i))))))))
     ;; Symbolic links are followed.
     (if (local.tee $m (call $%wasi.path_open (local.get $dir) (i32.const 1)
           (i32.add (i32.const 16) (local.get $i))
@@ -253,6 +262,12 @@ ose
   ;; with the right to write (bit 6).
   (func $%rt.create (param $path (ref $Bytes)) (result i64)
     (call $%rt.open_with (local.get $path) (i32.const 9) (i64.const 64)))
+
+  ;; Makes a directory, in the one that is to hold it: 0, or the host\'s
+  ;; number for why it could not, which is 20 if something is there.
+  (func $%rt.makeDir (param $path (ref $Bytes)) (result i64)
+    (i64.sub (i64.const 0)
+      (call $%rt.open_with (local.get $path) (i32.const -1) (i64.const 0))))
 
   ;; 0 if closing went well, or the host\'s number for what went wrong; for
   ;; a file being written that is when the host may find it cannot keep the

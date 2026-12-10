@@ -54,12 +54,13 @@ golden tests there. What is left before stage0 can go:
   arm.
 - Knowing that `while true { ... }` never falls through, so a function ending
   in one needs no dummy result.
-- More of `use`, after the `import` of JavaScript: a module from a URL in
-  a `World` as it runs, and functions of a JavaScript module, declared
-  with their types.
+- More of `use`, after the `import` of JavaScript: functions of a
+  JavaScript module, declared with their types.
 - For modules by URL: a way to take a module anew without editing
-  `tsugi.lock` by hand, fetching in the browser's host, and a URL with
-  `?` or `%` in it.
+  `tsugi.lock` by hand, fetching in the browser's host, a URL with `?` or
+  `%` in it, and a `fetch` for the Worlds of evaluated code.
+- More for files beside `makeDirectory`: listing a directory, removing a
+  file, and asking what a path is.
 - A path from `/` in `use`, and a path with other characters in it.
 
 ## Promise

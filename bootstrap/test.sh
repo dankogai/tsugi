@@ -128,11 +128,6 @@ if ! cmp -s "$work/out" input.out; then
 fi
 echo "ok   tsugi run"
 
-# A program built with `--js` has the BigInt and the Promise of a
-# JavaScript engine, and prints what it does with tsugi's own; with a
-# NAME.js.out, it prints that instead. It needs such an engine to run: each
-# that is here is tried, by way of bin/tsugi-js, with the module that
-# `tsugi build --js` wrote and with the program built in memory.
 # What a program uses by URL and has not got, and where it is fetched to.
 got=$(tsugi needs err_use_url_unfetched.tsugi; tsugi needs use_url/main.tsugi)
 want="https://tsugi.example/lib/far.tsugi .tsugi/https/tsugi.example/lib/far.tsugi"
@@ -142,6 +137,11 @@ if [ "$got" != "$want" ]; then
 fi
 echo "ok   tsugi needs"
 
+# A program built with `--js` has the BigInt and the Promise of a
+# JavaScript engine, and prints what it does with tsugi's own; with a
+# NAME.js.out, it prints that instead. It needs such an engine to run: each
+# that is here is tried, by way of bin/tsugi-js, with the module that
+# `tsugi build --js` wrote and with the program built in memory.
 ran=0
 for engine in deno node bun; do
   command -v "$engine" >/dev/null 2>&1 || continue

@@ -1,0 +1,22 @@
+use far from 'https://world.example/lib/far.tsugi' => err(1:5: `https://world.example/lib/far.tsugi` has not been fetched to .tsugi/https/world.example/lib/far.tsugi: `fetch` of the World does that)
+err(cannot fetch `https://world.example/lib/far.tsugi`: fetch needs a JavaScript engine: build with --js)
+ok(())
+ok(())
+ok(())
+err(cannot fetch `https://world.example/lib/near.tsugi`: fetch needs a JavaScript engine: build with --js)
+ok(())
+ok(())
+ok([])
+use far from 'https://world.example/lib/far.tsugi' => ok(())
+far.reach(4) => ok(50)
+use { scale } from 'https://world.example/top.tsugi'; scale => ok(10)
+a11c5e0bbb83700ce74fe7283915ef812bd46b09f8e93d4de45df3f7db65de85  https://world.example/lib/far.tsugi
+6001a656e285fa069bdd6fc8e2fe96e07ab4be715125a80378302b61e07df1a1  https://world.example/lib/near.tsugi
+fc66c7407e2026fc86a5162af33822af054ca377edfc69d47a16aa5c4d1e9efd  https://world.example/top.tsugi
+ok(())
+use { scale } from 'https://world.example/top.tsugi'; scale => ok(10)
+use { scale } from 'https://world.example/top.tsugi'; scale => err(1:20: `https://world.example/top.tsugi` is not what `tsugi.lock` says it is: to take it as it is now, remove its line there)
+scale => err(1:1: unknown variable `scale`)
+ok([])
+use far from 'https://world.example/far.tsugi?v=2' => err(1:14: the URL of a module has letters, digits, `_`, `-`, `.`, `/` and `:` alone)
+err(1:12: unterminated literal: its closing `'` is missing)

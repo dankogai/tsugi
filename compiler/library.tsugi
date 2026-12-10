@@ -7746,7 +7746,7 @@ let signed(info:Info, short:Bytes, pos:ast.Pos, full:Bytes) {
 let standardFns = [
   \'say\', \'input\', \'readLine\', \'args\', \'readFile\', \'writeFile\', \'wa\
 rn\',
-  \'print\', \'eprint\',
+  \'print\', \'eprint\', \'makeDirectory\',
   // The functions of JavaScript\'s `Math`, for any float type.
   \'abs\', \'acos\', \'acosh\', \'asin\', \'asinh\', \'atan\', \'atan2\', \'ata\
 nh\', \'cbrt\',
@@ -7786,6 +7786,7 @@ let intrinsics:[Bytes:Intrinsic] = [
   \'open\': Intrinsic { params: [.bytesTy], ret: .intTy },
   \'close\': Intrinsic { params: [.intTy], ret: .intTy },
   \'create\': Intrinsic { params: [.bytesTy], ret: .intTy },
+  \'makeDir\': Intrinsic { params: [.bytesTy], ret: .intTy },
   \'writeFd\': Intrinsic { params: [.intTy, .bytesTy], ret: .intTy },
   \'argCount\': Intrinsic { params: [], ret: .intTy },
   \'arg\': Intrinsic { params: [.intTy], ret: .bytesTy },
@@ -15788,6 +15789,7 @@ export extend Machine {
     if d == \'%open\' { return .int(open(bytesOf(a))) }
     if d == \'%close\' { return .int(close(intOf(a))) }
     if d == \'%create\' { return .int(create(bytesOf(a))) }
+    if d == \'%makeDir\' { return .int(makeDir(bytesOf(a))) }
     if d == \'%writeFd\' { return .int(writeFd(intOf(a), bytesOf(given[1]))) }
     if d == \'%argCount\' { return .int(argCount()) }
     if d == \'%arg\' { return .bytes(arg(intOf(a))) }
@@ -16695,6 +16697,7 @@ use corelib
 use interp
 use lexer
 use parser
+use remote
 
 // A function of the program a World runs, as a `Value` holds it.
 typealias Function = interp.Held
@@ -16787,6 +16790,17 @@ extend World {
     .err(String { _bytes: why })
   }
 
+  // Fetches the modules that the piece `source` uses by URL and are not
+  // in `.tsugi` in the current directory, where `eval` reads them from,
+  // and then those that they use in turn: the Promise of the URLs that
+  // were fetched, none if nothing was missing, or of why one could not be.
+  // Only a JavaScript engine has anything to fetch with.
+  let .fetch(source:String):Promise<Result<[String], String>> {
+    var has:[Bytes] = []
+    if let s = .state { has = s^.loaded.slice(0, s^.loaded.count) }
+    fetchLacking(source._bytes, has)
+  }
+
   var .started():WorldState^ {
     if let s = .state { return s }
     makeRoom()
@@ -16824,7 +16838,18 @@ extend World {
     // The modules it uses that the World has not loaded come before it.
     var program = ast.Program()
     var loaded = s^.loaded.slice(0, s^.loaded.count)
-    for imp in piece.imports { loadModule(var program, imp, var loaded) }
+    // Those used by URL are held to `tsugi.lock`, which is read anew: a
+    // World is not all that writes it.
+    var lock = remote.Lock { dir: \'\' }
+    for imp in piece.imports {
+      loadModule(var program, imp, var loaded, var lock)
+    }
+    if let .err(why) = lock.write() {
+      ast.fail(
+        piece.imports[0].pos,
+        \'cannot write `\' ++ remote.lockName ++ \'`: \' ++ why.text()._bytes,
+      )
+    }
     // A piece may wait at its top, or for a module that does. Its value
     // is then that of a variable, which its last statement is made.
     var waiting = false
@@ -16908,27 +16933,108 @@ extend World {
 // Adds to `program` the module that `imp` names, and before it those it
 // uses, but not those in `loaded`: as the compiler does, from its file,
 // which a piece names from the current directory and a module from where
-// its own file is.
-let loadModule(var program:ast.Program, imp:ast.Import, var loaded:[Bytes]) {
+// its own file is. One that is used by its URL is in `.tsugi` in the
+// current directory, where it was fetched to, and is what `lock` says.
+let loadModule(
+  var program:ast.Program,
+  imp:ast.Import,
+  var loaded:[Bytes],
+  var lock:remote.Lock,
+) {
   if imp.id == \'core\' {
     ast.fail(imp.pos, \'`core` is the compiler\\\'s own module\')
-  }
-  if ast.isURL(imp.id) {
-    ast.fail(imp.pos, \'a World does not use a module by its URL yet\')
   }
   if ast.has(loaded, imp.id) { return }
   loaded.push(imp.id)
   let file = ast.moduleFile(\'\', imp.id)
   let text = match readFile(file) {
     .ok(found) => found,
-    .err(_) => ast.failAs(
-      imp.pos,
-      \'cannot find module `\' ++ imp.name ++ \'` at \' ++ file,
-    ),
+    .err(_) => ast.failAs(imp.pos, if ast.isURL(imp.id) {
+      \'`\' ++ imp.id ++ \'.tsugi` has not been fetched to \' ++ file ++
+        \': `fetch` of the World does that\'
+    } else {
+      \'cannot find module `\' ++ imp.name ++ \'` at \' ++ file
+    }),
   }
+  if ast.isURL(imp.id) { lock.pin(imp, text) }
   let parsed = parser.parse(lexer.lex(text, file), imp.id)
-  for used in parsed.imports { loadModule(var program, used, var loaded) }
+  for used in parsed.imports {
+    loadModule(var program, used, var loaded, var lock)
+  }
   absorb(var program, parsed)
+}
+
+// What the piece `source` uses by URL and has not been fetched, as
+// `remote.missing` has it, but for the modules in `has`; or why that
+// cannot be said, of a piece or a module that is not even tokens.
+let lacks(source:Bytes, has:[Bytes]):Result<[(Bytes, Bytes)], String> {
+  var found:[[(Bytes, Bytes)]] = []
+  let outer = ast.failHook
+  let file = ast.mainFile
+  ast.mainFile = \'eval\'
+  ast.failHook = .some({ (pos:ast.Pos, message:Bytes) in
+    raise(interp.placeOf(pos) ++ message)
+  })
+  let why = catching {
+    found.push(remote.missing(\'\', lexer.lex(source, \'eval\'), has))
+  }
+  ast.failHook = outer
+  ast.mainFile = file
+  if why == \'\' { .ok(found[0]) } else { .err(String { _bytes: why }) }
+}
+
+// Fetches what `source` lacks, and then what that lacks, until nothing
+// is missing: the URLs fetched, in order.
+async let fetchLacking(source:Bytes, has:[Bytes]):Result<[String], String> {
+  var got:[String] = []
+  var urls:[Bytes] = []
+  while true {
+    let missing = match lacks(source, has) {
+      .ok(found) => found,
+      .err(why) => { return .err(why) }
+    }
+    if missing.count == 0 { return .ok(got) }
+    for (url, to) in missing {
+      var failed = \'\'
+      // What was fetched and is still missing would be fetched for ever.
+      if ast.has(urls, url) { failed = \'it cannot be read from \' ++ to }
+      urls.push(url)
+      if failed == \'\' {
+        match await fetch(url) {
+          .ok(answer) => {
+            if answer.isOk {
+              failed = kept(to, answer.body)
+            } else {
+              failed = \'status \' ++ answer.status.text()._bytes
+            }
+          }
+          .err(why) => { failed = why.text()._bytes }
+        }
+      }
+      if failed != \'\' {
+        let why = \'cannot fetch `\' ++ url ++ \'`: \' ++ failed
+        return .err(String { _bytes: why })
+      }
+      got.push(String { _bytes: url })
+    }
+  }
+  .ok(got)
+}
+
+// Makes the file `to` hold `text`, in directories that are made for it if
+// they are not there: \'\' if it does, or why it does not.
+let kept(to:Bytes, text:Bytes):Bytes {
+  var slash = to.count
+  while slash > 0 && to[slash - 1].u8 != 47 { slash -= 1 }
+  if slash > 1 {
+    if let .err(why) = makeDirectory(to.slice(0, slash - 1)) {
+      return \'cannot write \' ++ to ++ \': \' ++ why.text()._bytes
+    }
+  }
+  if let .err(why) = writeFile(to, text) {
+    return \'cannot write \' ++ to ++ \': \' ++ why.text()._bytes
+  }
+  \'\'
 }
 
 // Adds what `from` declares to `into`, after what is there.
@@ -17346,6 +17452,271 @@ var global = World { _handle: 0^ }
 let eval(source:String):Result<Value, String> { global.eval(source) }
 '''
 
+let remoteSource = '''\
+// Modules that are used by their URLs: which of them a program has not
+// got yet, and `tsugi.lock`, which holds each to what it was when it was
+// first used. The compiler has this for the files of a program, and a
+// World for the pieces it evaluates.
+
+use ast
+use lexer
+use sha256
+
+// The module that the `use` at `toks[j]` names, in a file of the module
+// `mod`, if there is one there and it is well written: as the parser has
+// it, for what is wanted of a module before its user is parsed.
+export let usedAt(toks:[lexer.Tok], j:I64, mod:Bytes):Bytes? {
+  if toks[j].kind != .kw { return nil }
+  if toks[j].text != \'use\' && toks[j].text != \'import\' { return nil }
+  let name = toks[j + 1]
+  if name.kind == .op && name.text == \'{\' {
+    // `use { a, b } from \'path\'`.
+    var k = j + 2
+    while toks[k].kind != .eof && toks[k].text != \'}\' { k += 1 }
+    if toks[k].kind == .eof || k + 2 >= toks.count { return nil }
+    let path = toks[k + 2]
+    if path.kind != .strLit { return nil }
+    if toks[k + 1].kind != .lower || toks[k + 1].text != \'from\' {
+      return nil
+    }
+    return match ast.modulePath(path.text) {
+      .ok(found) => .some(ast.moduleAt(mod, found)),
+      .err(_) => nil,
+    }
+  }
+  if name.kind != .lower { return nil }
+  var plain = j + 3 >= toks.count
+  if !plain {
+    let from = toks[j + 2]
+    plain = from.kind != .lower || from.text != \'from\' ||
+      from.pos.line != name.pos.line
+  }
+  if plain { return .some(ast.moduleAt(mod, name.text)) }
+  let path = toks[j + 3]
+  if path.kind != .strLit { return nil }
+  match ast.modulePath(path.text) {
+    .ok(found) => .some(ast.moduleAt(mod, found)),
+    .err(_) => nil,
+  }
+}
+
+// What is used by its URL and has not been fetched, by the file whose
+// tokens are `toks` and by every module that is there to read of those it
+// uses, but for the modules in `has`: for each the URL and the file to
+// fetch it to, under `dir`. Files are only lexed for this, so one that
+// does not parse yet still says what it needs.
+export let missing(
+  dir:Bytes,
+  toks:[lexer.Tok],
+  has:[Bytes],
+):[(Bytes, Bytes)] {
+  var all = [toks]
+  var mods = [\'\']
+  var seen = has.slice(0, has.count)
+  var out:[(Bytes, Bytes)] = []
+  var n = 0
+  while n < all.count {
+    let these = all[n]
+    var j = 0
+    while j + 1 < these.count {
+      if let id = usedAt(these, j, mods[n]) {
+        if !ast.has(seen, id) {
+          seen.push(id)
+          let target = ast.moduleFile(dir, id)
+          match readFile(target) {
+            .ok(text) => {
+              all.push(lexer.lex(text, target))
+              mods.push(id)
+            }
+            .err(_) => {
+              if ast.isURL(id) { out.push((id ++ \'.tsugi\', target)) }
+            }
+          }
+        }
+      }
+      j += 1
+    }
+    n += 1
+  }
+  out
+}
+
+export let lockName = \'tsugi.lock\'
+
+// `tsugi.lock` in `dir`: the SHA-256 of each module used by its URL, as
+// it was when it was first used. A line is the hash, two spaces and the
+// URL. `added`: it has more to say than the file.
+export struct Lock {
+  .dir:Bytes,
+  .known:[Bytes:Bytes] = [:],
+  .seen:Bool = false,
+  .added:Bool = false,
+}
+
+// Whether `line` of `tsugi.lock` is written as one is.
+let lockLine(line:Bytes):Bool {
+  if line.count < 67 { return false }
+  for i in 0 ..< line.count {
+    let c = I64(line[i].u8)
+    if i < 64 {
+      let digit = c >= 48 && c <= 57
+      if !digit && (c < 97 || c > 102) { return false }
+    } else if (c == 32) != (i < 66) {
+      return false
+    }
+  }
+  true
+}
+
+export extend Lock {
+  // What the file says, read once.
+  var .read() {
+    if .seen { return }
+    .seen = true
+    let file = .dir ++ lockName
+    let text = match readFile(file) {
+      .ok(found) => found,
+      .err(_) => \'\',
+    }
+    let lines = text.splitted(\'\\n\')
+    for n in 0 ..< lines.count {
+      if lines[n] == \'\' { continue }
+      if !lockLine(lines[n]) {
+        ast.fail(
+          ast.Pos { line: n + 1, col: 1, file: file },
+          \'expected a SHA-256, two spaces and the URL it is of\',
+        )
+      }
+      .known[lines[n].slice(66, lines[n].count)] = lines[n].slice(0, 64)
+    }
+  }
+
+  // The module `imp`, used by its URL, is what the lock says it is, or is
+  // new to it.
+  var .pin(imp:ast.Import, text:Bytes) {
+    .read()
+    let url = imp.id ++ \'.tsugi\'
+    let hash = sha256.hex(text)
+    if let known = .known[url] {
+      if known != hash {
+        ast.fail(
+          imp.pos,
+          \'`\' ++ url ++ \'` is not what `tsugi.lock` says it is: to take \' +\
++
+            \'it as it is now, remove its line there\',
+        )
+      }
+    } else {
+      .known[url] = hash
+      .added = true
+    }
+  }
+
+  // Writes the file, if there is more to say than it had.
+  var .write():Result<Unit, FileError> {
+    if !.added { return .ok(()) }
+    .added = false
+    var urls = .known.allKeys
+    urls.sort(by: { a, b in a < b })
+    var text = \'\'
+    for url in urls { text ++= ast.sure(.known[url]) ++ \'  \' ++ url ++ \'\\n\
+\' }
+    writeFile(.dir ++ lockName, text)
+  }
+}
+'''
+
+let sha256Source = '''\
+// SHA-256, as FIPS 180-4 has it: what `tsugi.lock` keeps of each module
+// that is used by its URL. A word of 32 bits is kept in an I64.
+
+let k = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
+  0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+  0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+  0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+  0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+  0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+  0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+  0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+  0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+]
+
+let mask = 0xffffffff
+let digits = \'0123456789abcdef\'
+
+// `x` turned `n` bits to the right, those that fall off coming back on
+// the left.
+let rotr(x:I64, n:I64):I64 { ((x >> n) | (x << (32 - n))) & mask }
+
+// The hash of `text`, as 64 hexadecimal digits in lower case.
+export let hex(text:Bytes):Bytes {
+  var h = [
+    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c,
+    0x1f83d9ab, 0x5be0cd19,
+  ]
+  // The message, a 1 bit, zeros, and its length in bits as 64 of them: a
+  // whole number of blocks of 64 bytes.
+  let size = ((text.count + 8) / 64 + 1) * 64
+  var m:[I64] = []
+  for b in text { m.push(I64(b)) }
+  m.push(0x80)
+  while m.count < size - 8 { m.push(0) }
+  let bits = text.count * 8
+  for i in 0 ..< 8 { m.push((bits >> (56 - 8 * i)) & 0xff) }
+  var w:[I64] = []
+  for i in 0 ..< 64 { w.push(0) }
+  var at = 0
+  while at < size {
+    for i in 0 ..< 16 {
+      let j = at + i * 4
+      w[i] = (m[j] << 24) | (m[j + 1] << 16) | (m[j + 2] << 8) | m[j + 3]
+    }
+    for i in 16 ..< 64 {
+      let x = w[i - 15]
+      let y = w[i - 2]
+      let s0 = (rotr(x, 7) ~ rotr(x, 18)) ~ (x >> 3)
+      let s1 = (rotr(y, 17) ~ rotr(y, 19)) ~ (y >> 10)
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) & mask
+    }
+    var a = h[0]
+    var b = h[1]
+    var c = h[2]
+    var d = h[3]
+    var e = h[4]
+    var f = h[5]
+    var g = h[6]
+    var last = h[7]
+    for i in 0 ..< 64 {
+      let s1 = (rotr(e, 6) ~ rotr(e, 11)) ~ rotr(e, 25)
+      let ch = (e & f) ~ ((e ~ mask) & g)
+      let t1 = (last + s1 + ch + k[i] + w[i]) & mask
+      let s0 = (rotr(a, 2) ~ rotr(a, 13)) ~ rotr(a, 22)
+      let maj = ((a & b) ~ (a & c)) ~ (b & c)
+      let t2 = (s0 + maj) & mask
+      last = g
+      g = f
+      f = e
+      e = (d + t1) & mask
+      d = c
+      c = b
+      b = a
+      a = (t1 + t2) & mask
+    }
+    let now = [a, b, c, d, e, f, g, last]
+    for i in 0 ..< 8 { h[i] = (h[i] + now[i]) & mask }
+    at += 64
+  }
+  var out:[Byte] = []
+  for x in h {
+    for i in 0 ..< 8 { out.push(digits[(x >> (28 - 4 * i)) & 15]) }
+  }
+  bytes(out)
+}
+'''
+
 export let source(name:Bytes):Bytes {
   if name == 'ast' { return astSource }
   if name == 'lexer' { return lexerSource }
@@ -17356,5 +17727,7 @@ export let source(name:Bytes):Bytes {
   if name == 'world' { return worldSource }
   if name == 'value' { return valueSource }
   if name == 'inner' { return innerSource }
+  if name == 'remote' { return remoteSource }
+  if name == 'sha256' { return sha256Source }
   ''
 }

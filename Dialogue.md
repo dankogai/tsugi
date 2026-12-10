@@ -508,3 +508,19 @@ one in tsugi. On the way a difference between them turned up: a `use`
 written after the declaration that needed it worked in stage0 and not in
 the compiler, where each declaration had its own copy of the file's list
 of modules. They now share one.
+
+"Now let's add `use` from a URL in a `World`" was the fifth, and it began
+by finding that the answer given at the start, a small step, was wrong:
+`eval` is synchronous and a World's code has tsugi's own Promises, so a
+World cannot go out to a server while it evaluates. Only the program can,
+with the engine's `fetch`. So the two answers this time were that fetching
+is a function of its own, `await w.fetch(source)`, the run-time twin of
+`tsugi fetch FILE`, and that a World keeps to the compiler's arrangement:
+`.tsugi/` and `tsugi.lock`, here in the current directory. `eval` then
+reads a URL module as it reads any file, and holds it to the lock; a
+program run where its main file is shares both with the compiler, and
+what was fetched once in Deno is there under wasmtime afterwards. The
+code that says what is missing and keeps the lock moved out of the
+compiler's loader into a module that the World has too. One thing was
+missing altogether: nothing in tsugi could make a directory. So there is
+`makeDirectory` now, and the hosts learned `path_create_directory`.

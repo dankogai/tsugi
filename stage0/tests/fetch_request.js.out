@@ -1,0 +1,11 @@
+(200, true, GET plain [] 0:)
+(200, true, POST post [] 5:hello)
+(200, true, PUT put [accept=*/*; x-one=1] 4:data)
+(200, true, DELETE delete [x-why=done] 0:)
+(404, false, PATCH 404 [] 1:b)
+no answer from fail
+(200, true, GET after [] 0:)
+(200, true, POST big [] 50000:...)
+(200, true, POST one [] 1:A)
+(200, true, GET two [x-b=B] 0:)
+(200, true, POST made [content-type=text/plain; x-count=1] 1:x)

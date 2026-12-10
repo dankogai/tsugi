@@ -19955,8 +19955,14 @@ let sleep(seconds:F64):Promise<Unit> {
 
 // The Promise of what the server at `url` answers. There is nothing here
 // to ask a server with: that takes a JavaScript engine, and a program
-// built with `--js`. So this is the Promise of `.err(.unsupported)`.
-let fetch(url:Bytes):Promise<Result<Response, FetchError>> {
+// built with `--js`. So this is the Promise of `.err(.unsupported)`,
+// whatever was to be asked.
+let fetch(
+  url:Bytes,
+  method:Bytes = \'GET\',
+  headers:[Bytes:Bytes] = [:],
+  body:Bytes = \'\',
+):Promise<Result<Response, FetchError>> {
   let none:Result<Response, FetchError> = .err(.unsupported)
   Promise::resolved(none)
 }
@@ -20056,9 +20062,22 @@ let sleep(seconds:F64):Promise<Unit> {
 }
 
 // The Promise of what the server at `url` answers, or of why there was no
-// answer: the engine\'s `fetch`, and the whole body with it.
-let fetch(url:Bytes):Promise<Result<Response, FetchError>> {
+// answer: the engine\'s `fetch`, and the whole body with it. It is asked
+// by `method`, with `headers` and, if it is not empty, with `body`.
+let fetch(
+  url:Bytes,
+  method:Bytes = \'GET\',
+  headers:[Bytes:Bytes] = [:],
+  body:Bytes = \'\',
+):Promise<Result<Response, FetchError>> {
   let p = Promise<Result<Response, FetchError>>()
+  // What the host keeps for the `jsFetch` that follows.
+  jsFetchSet(1, method)
+  for (name, value) in headers {
+    jsFetchSet(2, name)
+    jsFetchSet(3, value)
+  }
+  if body.count > 0 { jsFetchSet(4, body) }
   let request = jsFetch(url)
   jsThen(request, asyncWait {
     let status = jsFetchStatus(request)

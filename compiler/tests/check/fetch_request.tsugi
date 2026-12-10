@@ -1,0 +1,38 @@
+// `fetch` asks by a method, with headers and with a body, each of which
+// may be given by its name. Built with `--js`, this test's host answers
+// `echo:` with what it was asked, and fetch_request.js.out is what this
+// prints; otherwise there is nothing to fetch with, whatever is asked.
+let show(r:Result<Response, FetchError>) {
+  match r {
+    .ok(answer) => say((answer.status, answer.isOk, answer.body)),
+    .err(why) => say(why),
+  }
+}
+
+async let main() {
+  show(await fetch('echo:plain'))
+  show(await fetch('echo:post', method: 'POST', body: 'hello'))
+  // In order, as any arguments are.
+  show(await fetch('echo:put', 'PUT', ['X-One': '1', 'Accept': '*/*'], 'data'))
+  show(await fetch('echo:delete', method: 'DELETE', headers: ['x-why': 'done']))
+  show(await fetch('echo:404', body: 'b', method: 'PATCH'))
+  // What is not answered, or cannot be asked, is an `.err`.
+  show(await fetch('echo:fail', method: 'POST', body: 'unheard'))
+  // Nothing of one request is left for the next.
+  show(await fetch('echo:after'))
+  // A body crosses whole, whatever its size.
+  var big = ''
+  for _ in 0 ..< 5000 { big = big ++ '0123456789' }
+  show(await fetch('echo:big', method: 'POST', body: big))
+  // Each of several at once is asked what it was given.
+  let both = await Promise::all([
+    fetch('echo:one', method: 'POST', body: 'A'),
+    fetch('echo:two', headers: ['x-b': 'B']),
+  ])
+  for r in both { show(r) }
+  // The headers are a map like any other.
+  var headers:[Bytes:Bytes] = [:]
+  headers['Content-Type'] = 'text/plain'
+  headers['X-Count'] = '1'
+  show(await fetch('echo:made', method: 'POST', headers: headers, body: 'x'))
+}

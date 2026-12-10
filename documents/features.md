@@ -329,7 +329,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   ended or awaits. A file can `await` at its top, among its variables
   and statements, a module too, and so can what a `World` evaluates.
   Built with `--js` a Promise is the
-  JavaScript engine's own, and `fetch(url)` asks a server
+  JavaScript engine's own, and `fetch(url)` asks a server, by
+  `method: 'POST'`, with `headers: [...]` and a `body:` if it is told so
 - text: `s.find(part)` and `s.findFrom(part, i)` give an
   `I64?`, `startsWith` and `endsWith` a `Bool`; `s.splitted(separator: sep)`
   and `s.lines()` give a `[Bytes]` that `parts.joined(separator: sep)` puts

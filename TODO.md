@@ -70,9 +70,8 @@ golden tests there. What is left before stage0 can go:
 
 ## Promise
 
-- More of [`fetch`](documents/Promise.md): a method other than `GET`,
-  headers and a body to send, the headers of the answer, and a body that
-  comes in parts.
+- More of [`fetch`](documents/Promise.md): the headers of the answer,
+  and a body that comes in parts.
 - `fetch`, and more that waits, without a JavaScript engine: under
   wasmtime only `sleep` does, by WASI's `poll_oneoff`. Reading standard
   input and files without holding everything else up.

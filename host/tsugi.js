@@ -37,6 +37,8 @@
  *             is its path from the program's own file, `./lib/clock.js`:
  *             what `import()` gives of it. A host without it runs only
  *             programs that use none
+ *   fetch     what a program's `fetch` asks a server with, in place of
+ *             the engine's own `fetch`, and called as that is
  * @typedef {{
  *   write: (bytes: Uint8Array) => void,
  *   error: (bytes: Uint8Array) => void,
@@ -46,6 +48,7 @@
  *   writeFile: (path: string, data: Uint8Array) => number,
  *   makeDirectory: (path: string) => number,
  *   load?: (name: string) => Promise<Record<string, unknown>>,
+ *   fetch?: typeof fetch,
  * }} Host
  */
 
@@ -253,8 +256,9 @@ export function jsValue(memory) {
  * @param {(id: bigint) => void} call
  * @param {(n: number) => void} count
  * @param {(e: unknown) => void} fail
+ * @param {typeof fetch} ask
  */
-function jsPromise(memory, call, count, fail) {
+function jsPromise(memory, call, count, fail, ask) {
   /** @type {Uint8Array} */
   const none = new Uint8Array(0);
   /** @returns {Waited} */
@@ -291,6 +295,20 @@ function jsPromise(memory, call, count, fail) {
   /** @type {Uint8Array[]} */
   let parts = [];
   let handing = none;
+  const sent = () => {
+    const all = new Uint8Array(parts.flatMap((part) => [...part]));
+    parts = [];
+    return all;
+  };
+  // A method, and a header's name and value, are sent as the bytes they
+  // are: a character for each.
+  const bytewise = (/** @type {Uint8Array} */ bytes) =>
+    Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
+  // What `fetchSet` has for the next `fetch`, and the name of the header
+  // whose value comes next.
+  /** @type {RequestInit & { headers?: [string, string][] }} */
+  let asking = {};
+  let header = "";
   /** @type {Record<string, (...given: any[]) => any>} */
   const made = {
     make,
@@ -311,14 +329,23 @@ function jsPromise(memory, call, count, fail) {
     fetchPart: (at, n) => {
       parts.push(new Uint8Array(memory().buffer, at, n).slice());
     },
+    fetchSet: (kind) => {
+      const given = sent();
+      if (kind === 1) asking.method = bytewise(given);
+      else if (kind === 2) header = bytewise(given);
+      else if (kind === 3) {
+        (asking.headers ??= []).push([header, bytewise(given)]);
+      } else asking.body = given;
+    },
     fetch: () => {
-      const url = new TextDecoder().decode(
-        new Uint8Array(parts.flatMap((part) => [...part])),
-      );
-      parts = [];
+      const url = new TextDecoder().decode(sent());
+      const how = asking;
+      asking = {};
       const p = make();
       count(1);
-      fetch(url).then(async (answer) => {
+      // What cannot be asked at all is a Promise that is rejected, in
+      // every engine, as what is not answered is.
+      Promise.resolve().then(() => ask(url, how)).then(async (answer) => {
         p.body = new Uint8Array(await answer.arrayBuffer());
         p.status = answer.status;
       }).catch((e) => {
@@ -440,7 +467,7 @@ function prepare(host) {
     settled();
   }, (e) => {
     if (!over) failed(e);
-  });
+  }, host.fetch ?? ((url, how) => fetch(url, how)));
   const value = jsValue(() => memory);
   /** @type {Record<string, (...given: any[]) => number>} */
   const wasi = {
@@ -721,7 +748,8 @@ export async function runAsync(wasm, host) {
  * A world that is all in memory: `files` by their paths, which the program
  * reads from and writes to, `input` as its standard input, and what it
  * prints handed to `write` and `error`, or dropped. `load` is how it gets
- * a JavaScript module, which is nothing in memory, if it does.
+ * a JavaScript module, which is nothing in memory, if it does, and `fetch`
+ * what it asks a server with, if not the engine's.
  * @param {{
  *   files?: Map<string, Uint8Array>,
  *   args?: string[],
@@ -729,6 +757,7 @@ export async function runAsync(wasm, host) {
  *   write?: (bytes: Uint8Array) => void,
  *   error?: (bytes: Uint8Array) => void,
  *   load?: Host["load"],
+ *   fetch?: Host["fetch"],
  * }} [given]
  * @returns {Host}
  */
@@ -755,6 +784,7 @@ export function memoryHost(given = {}) {
     // A file here is its whole path, and there is no directory to make.
     makeDirectory: () => 0,
     load: given.load,
+    fetch: given.fetch,
   };
 }
 

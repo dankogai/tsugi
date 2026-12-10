@@ -677,6 +677,7 @@ function jsIntrinsics(): Record<string, { params: Type[]; ret: Type }> {
     jsLater: { params: [INT], ret: UNIT },
     jsAfter: { params: [FLOAT, INT], ret: UNIT },
     jsFetch: { params: [BYTES], ret: P },
+    jsFetchSet: { params: [INT, BYTES], ret: UNIT },
     jsFetchStatus: { params: [P], ret: INT },
     jsFetchText: { params: [P, INT], ret: BYTES },
     // And value_js.tsugi: what crosses to the functions of a JavaScript

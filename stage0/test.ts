@@ -19,6 +19,10 @@
 //
 // A test whose name begins with `js` is built for a JavaScript engine
 // alone: it uses the functions of a JavaScript module, a file beside it.
+//
+// No test reaches a server. What a program built for a JavaScript engine
+// fetches from `echo:` is answered here, with what it was asked: see
+// `echo` below.
 
 import { CompileError } from "./ast.ts";
 import { compileToWasm, errno, formatError, run, runAsync } from "./compile.ts";
@@ -34,6 +38,24 @@ function read(name: string): string | undefined {
     if (e instanceof Deno.errors.NotFound) return undefined;
     throw e;
   }
+}
+
+// What a server would answer to `fetch` of `echo:NAME`, if it said back
+// what it was asked: the method, the name, the headers in the order of
+// their names, and the body, as its size and itself if that is short.
+// The status is NAME if that is a number, and `echo:fail` is not answered.
+function echo(url: string, how: RequestInit = {}): Response {
+  const name = url.slice("echo:".length);
+  if (name === "fail") throw new TypeError("no answer from " + name);
+  const headers = [...new Headers(how.headers)].map(([k, v]) => k + "=" + v);
+  const body = new TextDecoder().decode(how.body as Uint8Array | undefined);
+  const said = [
+    how.method ?? "GET",
+    name,
+    "[" + headers.sort().join("; ") + "]",
+    body.length + ":" + (body.length > 40 ? "..." : body),
+  ];
+  return new Response(said.join(" "), { status: Number(name) || 200 });
 }
 
 function equal(actual: string, expected: string) {
@@ -128,6 +150,10 @@ for (const { name, from, js } of runs) {
       },
       // A JavaScript module is where its path leads from the main file.
       load: (path) => import(new URL(path, new URL(name, dir)).href),
+      fetch: (url, how) =>
+        String(url).startsWith("echo:")
+          ? Promise.resolve().then(() => echo(String(url), how))
+          : fetch(url, how),
     });
     equal(chunks.join(""), out);
     equal(errors.join(""), read(base + ".stderr") ?? "");

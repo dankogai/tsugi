@@ -110,8 +110,14 @@ let sleep(seconds:F64):Promise<Unit> {
 
 // The Promise of what the server at `url` answers. There is nothing here
 // to ask a server with: that takes a JavaScript engine, and a program
-// built with `--js`. So this is the Promise of `.err(.unsupported)`.
-let fetch(url:Bytes):Promise<Result<Response, FetchError>> {
+// built with `--js`. So this is the Promise of `.err(.unsupported)`,
+// whatever was to be asked.
+let fetch(
+  url:Bytes,
+  method:Bytes = 'GET',
+  headers:[Bytes:Bytes] = [:],
+  body:Bytes = '',
+):Promise<Result<Response, FetchError>> {
   let none:Result<Response, FetchError> = .err(.unsupported)
   Promise::resolved(none)
 }

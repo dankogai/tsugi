@@ -908,6 +908,7 @@ let intrinsics:[Bytes:Intrinsic] = [
   'jsLater': Intrinsic { params: [.intTy], ret: .unitTy },
   'jsAfter': Intrinsic { params: [.floatTy, .intTy], ret: .unitTy },
   'jsFetch': Intrinsic { params: [.bytesTy], ret: jsPromise },
+  'jsFetchSet': Intrinsic { params: [.intTy, .bytesTy], ret: .unitTy },
   'jsFetchStatus': Intrinsic { params: [jsPromise], ret: .intTy },
   'jsFetchText': Intrinsic { params: [jsPromise, .intTy], ret: .bytesTy },
   // And value_js.tsugi: what crosses to the functions of a JavaScript

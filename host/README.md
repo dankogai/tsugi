@@ -110,5 +110,10 @@ const status = run(wasm, memoryHost({
   calls; `run` cannot wait for a module, and throws one for any. The
   command lines load a module from where the program's file is, and the
   page from where the page is.
+- `fetch(url, init)`, if a `Host` has it, is what a program's
+  [`fetch`](../documents/Promise.md#in-a-javascript-engine---js-and-fetch)
+  asks a server with, in place of the engine's own and called as that
+  is: to say which servers a program may reach, or to answer it without
+  one.
 - A trap, such as a division by zero, is thrown as a
   `WebAssembly.RuntimeError`.

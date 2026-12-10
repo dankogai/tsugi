@@ -815,6 +815,10 @@ the engine runs what waits:
 - `fetch` is `jsFetch`, which takes the URL through the scratch memory as
   digits go, and gives a `JSPromise` that `jsFetchStatus` and
   `jsFetchText` are asked about when it has settled.
+- What `fetch` asks with besides the URL goes before it, by `jsFetchSet`: a
+  number for what it is, the method, a header's name, its value or the
+  body, and the bytes, which cross as the URL does. The host keeps them
+  for the `jsFetch` that follows, and nothing runs between.
 - The imports are of the module name `promise`, in `RUNTIME_JS_IMPORTS`
   with those of `bigint`; the host's side is `jsPromise` in
   `host/tsugi.js`, which also counts the calls still to come, so that

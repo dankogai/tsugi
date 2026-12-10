@@ -1,4 +1,7 @@
 (200, true, hello tsugi)
 failed
 a body
+(200, true, posted)
+(200, true, asked)
+(200, true, gone)
 [1, 2]

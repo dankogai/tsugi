@@ -734,6 +734,7 @@ export const RUNTIME_JS_IMPORTS = "\n" +
   (import "promise" "later" (func $%rt.jsLater (param i64)))
   (import "promise" "after" (func $%rt.jsAfter (param f64 i64)))
   (import "promise" "fetchPart" (func $%js.fetchPart (param i32 i32)))
+  (import "promise" "fetchSet" (func $%js.fetchSet (param i32)))
   (import "promise" "fetch" (func $%js.fetch (result (ref extern))))
   (import "promise" "fetchStatus"
     (func $%rt.jsFetchStatus (param (ref extern)) (result i64)))
@@ -843,6 +844,17 @@ export const RUNTIME_JS_FUNCS = `
   ;; crosses as digits do, and so does what comes back: the body of the
   ;; answer for 0, and for 1 what the engine says of having none.
   (func $%rt.jsFetch (param $s (ref $Bytes)) (result (ref extern))
+    (call $%rt.jsFetchSend (local.get $s))
+    (call $%js.fetch))
+
+  ;; What the next jsFetch asks with, besides its URL, each crossing as
+  ;; the URL does: the method for 1, the name of a header for 2 and its
+  ;; value for 3, and the body to send for 4.
+  (func $%rt.jsFetchSet (param $kind i64) (param $s (ref $Bytes))
+    (call $%rt.jsFetchSend (local.get $s))
+    (call $%js.fetchSet (i32.wrap_i64 (local.get $kind))))
+
+  (func $%rt.jsFetchSend (param $s (ref $Bytes))
     (local $n i32) (local $i i32) (local $k i32)
     (local.set $n (array.len (local.get $s)))
     (block $done
@@ -860,8 +872,7 @@ export const RUNTIME_JS_FUNCS = `
             (local.set $k (i32.add (local.get $k) (i32.const 1)))
             (br $copy)))
         (call $%js.fetchPart (i32.const 16) (local.get $k))
-        (br $chunk)))
-    (call $%js.fetch))
+        (br $chunk))))
 
   (func $%rt.jsFetchText (param $x (ref extern)) (param $which i64)
     (result (ref $Bytes))

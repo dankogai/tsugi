@@ -289,6 +289,46 @@ async let main() {
 }
 ```
 
+It asks with `GET`, and nothing more than the URL, unless it is told
+otherwise. A method, headers and a body to send are what JavaScript's
+`fetch` takes in an object, and here are arguments, given by name:
+
+```tsugi
+async let main() {
+  let answer = await fetch(
+    'https://example.com/notes',
+    method: 'POST',
+    headers: ['Content-Type': 'application/json'],
+    body: '{"text": "hello"}',
+  )
+  match answer {
+    .ok(made) => say((made.status, made.isOk)),
+    .err(why) => say(why),
+  }
+}
+```
+
+| Parameter | Type            | Left out | Is                                    |
+| --------- | --------------- | -------- | ------------------------------------- |
+| `url`     | `Bytes`         |          | where to ask                          |
+| `method`  | `Bytes`         | `'GET'`  | how: `'POST'`, `'PUT'`, `'DELETE'`... |
+| `headers` | `[Bytes:Bytes]` | `[:]`    | a [map](Map.md), of each name to its value |
+| `body`    | `Bytes`         | `''`     | what to send, if it is not empty      |
+
+- They are arguments like any others, so they may be given in order too:
+  `fetch(url, 'DELETE')`.
+- A method is written as a server reads it, in capitals.
+- A header's name is in any case, and its value is sent as the bytes it
+  is. Of a [`String`](String.md) `s`, `s.bytes` is what to send.
+- An empty body is no body.
+- An answer with a status that is not of the 200s is an answer still:
+  `.ok` of a `Response` whose `isOk` is false. `.err` is for no answer.
+- What an engine will not ask at all is an `.err` too, `.failed` with
+  what the engine says of it, which differs from one engine to the next:
+  a body with `GET` or `HEAD`, a header's name that is none.
+- Not there yet: the headers of the answer, and a body that comes in
+  parts. The whole body comes with the answer.
+
 There too, a function of a [JavaScript module](JavaScript.md#a-promise)
 that gives a Promise of the engine's is declared to give a `Promise<T>`,
 and gives one of these.

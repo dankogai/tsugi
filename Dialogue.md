@@ -543,3 +543,21 @@ WebAssembly, so the host keeps a value of its own to stand for it. On the
 way, the compiler turned out to sit right at a limit of the assembler
 that stage0 borrows, 128 union and function types, and the new fields
 were written so as to add none.
+
+Dan then asked where it was all written down, and for one thing that was
+missing: "We need a distinct document for an ordinary `use`". Modules had
+a section of the reference and a part of the tour, and no page of their
+own as `struct`, `union` and `trait` have. `documents/module.md` is that
+page.
+
+"Now let is add `async fetch` like JS. you `await` the result and the
+result is in `Result`." It was there already, from the Promise work:
+`await fetch(url)` gave a `Result<Response, FetchError>`. What it could
+not do was ask in any way but `GET`. So the question back was what to add
+of JavaScript's, and the answer was the request: a method, headers and a
+body to send, as arguments with defaults and names, `fetch(url, method:
+'POST', headers: ['Content-Type': 'text/plain'], body: text)`, where
+JavaScript has an object. The tests reach no server. The three engines
+are tried on `data:` URLs, which no engine sends anything to, and what is
+sent is checked by a host that answers with what it was asked: a `Host`
+may now bring a `fetch` of its own.

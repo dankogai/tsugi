@@ -24,6 +24,11 @@ async let main() {
     .ok(text) => say(text),
     .err(why) => say(why),
   }
+  // It asks by a method, with headers and a body: fetch_request.tsugi has
+  // what a server is then asked.
+  show(await fetch('data:,posted', method: 'POST', body: 'sent'))
+  show(await fetch('data:,asked', headers: ['x-with': 'a header']))
+  show(await fetch('data:,gone', 'DELETE'))
   let both = await Promise::all([fetch('data:,1'), fetch('data:,22')])
   say(both.map { r in
     match r {

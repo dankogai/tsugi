@@ -19453,6 +19453,20 @@ extend Date:Hashable {
 
 struct Duration { .seconds:F64 }
 
+// What a length of time may be given as, to `sleep`: a Duration, or its
+// seconds alone as a Float64.
+trait Elapsing {
+  let ._seconds:F64
+}
+
+extend F64:Elapsing {
+  let ._seconds:F64 { self }
+}
+
+extend Duration:Elapsing {
+  let ._seconds:F64 { .seconds }
+}
+
 // The duration that all of `s` is in ISO 8601: `P`, then weeks and days,
 // `P2W`, `P21D`, and after `T` hours, minutes and seconds, `PT1H30M`,
 // `PT0.5S`, with a sign before it all for one that goes back. Years and

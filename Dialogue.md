@@ -647,3 +647,13 @@ is ISO 8601's, `PT1H30M`; a day is 24 hours, and the years and the
 months, which are of no one length, are neither written nor read. Its
 `.hours` and `.days` are all of it in that unit, as Perl's Time::Seconds
 has them.
+
+"Now let sleep and the timers take a Duration". `sleep` is the one timer
+a program can call, and it was called with plain seconds in ninety-six
+places of the tests and the documents; a function has one signature. So
+the question was whether seconds were still to be taken, and Dan's
+answer was "Both, by a trait". `sleep` is now generic over `Elapsing`,
+which a Float64 and a Duration each are, and nothing that was written
+before had to change. Node's timers turned out to fire up to a
+millisecond early by its own clock, which a test that measured a sleep
+with `Date::now()` found at once.

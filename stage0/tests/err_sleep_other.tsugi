@@ -1,0 +1,5 @@
+struct Wait { .seconds:F64 }
+
+async let main() {
+  await sleep(Wait(1.0))
+}

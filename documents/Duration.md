@@ -210,12 +210,35 @@ take a `String` or `Bytes` and give a `Duration?`:
 - Years and months are not read, `P1Y`, `P1M`: they are of no one
   length. Nor is a time written as a date is, `P0000-00-01T12:00:00`.
 
+## Waiting
+
+[`sleep`](Promise.md) takes a `Duration`, as it takes seconds, and is
+resolved that much later. One of none, or one that goes back, is no
+wait at all.
+
+```tsugi
+async let main() {
+  let from = Date::now()
+  await sleep(Duration(seconds: 0.05))
+  await sleep(0.05)
+  let took = Date::now().since(from)
+  say((took > Duration(0.09), took < Duration(minutes: 1)))
+}
+```
+
+```text
+(true, true)
+```
+
+What `sleep` takes is of the trait `Elapsing`, which a `Duration` and a
+`Float64` of seconds each are, so a function of one's own takes either
+the same way: `let wait<T:Elapsing>(time:T) { sleep(time) }`.
+
 ## What it does not have
 
 - No parts of its own but in its text: the hours and minutes left over
   are worked out from `.hours` and `.minutes`, as above.
 - No months and no years. The same day a month later is by the
   calendar: [`Date(year:month:day:)`](Date.md#making-one) carries.
-- No place in `sleep` yet, which takes seconds: `sleep(d.seconds)`.
 - No kind of its own in a [`SION`](SION.md): its seconds are a float
   there, or its text a string.

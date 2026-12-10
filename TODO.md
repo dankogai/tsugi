@@ -33,8 +33,8 @@ golden tests there. What is left before stage0 can go:
 - More of `Date`: the machine's own time zone, which WASI does not
   tell; text other than ISO 8601, by a pattern; and the week and the
   day of the year.
-- More of `Duration`: `sleep` and the timers taking one, and its parts,
-  the hours and the minutes left over, apart from its text.
+- More of `Duration`: its parts, the hours and the minutes left over,
+  apart from its text.
 - More of subscripts: more than one value between the brackets,
   `grid[x, y]`; two that take the same type with different arguments,
   `[I64]` and `[Bytes]`; one that a trait asks for; and one for a range

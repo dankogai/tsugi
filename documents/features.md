@@ -252,8 +252,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `date.text()` and read by `Date::parse(text)`
 - [`Duration`](Duration.md), a length of time as seconds in a
   `Float64`, and what lies between two dates: `Duration(hours: 1,
-  minutes: 30)`, `date + duration`, `a.since(b)`, `d.hours`, and
-  `PT1H30M` written and read
+  minutes: 30)`, `date + duration`, `a.since(b)`, `d.hours`,
+  `sleep(duration)`, and `PT1H30M` written and read
 - `eval("6 * 7")`, which checks and runs tsugi source in a `World`, an
   interpreter apart from the program, and gives `.ok(.int(42))`, or
   `.err` with a compile error or a trap's message: see

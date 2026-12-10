@@ -80,10 +80,11 @@ extend Promise<T> {
   }
 }
 
-// A Promise that is resolved, with nothing, in `seconds` from now: the
-// engine's `setTimeout`.
-let sleep(seconds:F64):Promise<Unit> {
+// A Promise that is resolved, with nothing, so long from now: `time` is
+// a Duration, or seconds as a Float64. It is the engine's `setTimeout`.
+let sleep<T:Elapsing>(time:T):Promise<Unit> {
   let p = Promise<Unit>()
+  let seconds = time._seconds
   jsAfter(if seconds > 0.0 { seconds } else { 0.0 }, asyncWait {
     p.resolve(())
   })

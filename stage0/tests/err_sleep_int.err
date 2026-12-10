@@ -1,0 +1,1 @@
+err_sleep_int.tsugi:2:9: error: `Int64` does not implement `Elapsing`

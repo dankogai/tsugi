@@ -1,0 +1,1 @@
+err_sleep_other.tsugi:4:9: error: `Wait` does not implement `Elapsing`

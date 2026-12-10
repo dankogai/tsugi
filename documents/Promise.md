@@ -39,6 +39,8 @@ async let main() {
   ::name()`), one inside another function. A closure is `async { x in
   ... }`. `main` can be `async`.
 - `sleep(seconds)` is a `Promise<Unit>` that is resolved that much later.
+  It takes a `Float64` of seconds, or a [`Duration`](Duration.md):
+  `sleep(Duration(minutes: 1))`.
 
 ## One thing at a time
 

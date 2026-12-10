@@ -2122,6 +2122,8 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
 - `.minutes`, `.hours` and `.days` are all of it in that unit, a
   `Float64`. `a + b`, `a - b`, `-a`, `d * x` and `d / x`, with `x` a
   `Float64`, and `d.abs()` are durations. `d.text()` is `PT1H30M`.
+- `sleep(time)` takes a `Duration` or a `Float64` of seconds: each is
+  of the trait `Elapsing`.
 - Each is on a page of its own: [Date.md](Date.md),
   [Duration.md](Duration.md).
 

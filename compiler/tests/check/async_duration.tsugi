@@ -1,0 +1,34 @@
+// `sleep` takes a Duration, or seconds as a Float64.
+async let after<T:Elapsing>(time:T, name:Bytes):Bytes {
+  await sleep(time)
+  say(name)
+  name
+}
+
+async let main() {
+  let from = Date::now()
+  await sleep(0.02)
+  await sleep(Duration(0.03))
+  await sleep(Duration(minutes: 0, seconds: 0.01))
+  // A timer of JavaScript's may be a millisecond early.
+  let took = Date::now().since(from)
+  say((took >= Duration(0.05), took < Duration(5.0)))
+
+  // The shortest first, however each was given.
+  let slow = after(Duration(0.06), 'third')
+  let quick = after(0.02, 'first')
+  let middle = after(Duration(hours: 0, seconds: 0.04), 'second')
+  say((await slow, await quick, await middle))
+
+  // None, and one that goes back, are no wait at all.
+  let before = Date::now()
+  await sleep(Duration(0.0))
+  await sleep(-Duration(hours: 1))
+  await sleep(-1.0)
+  say(Date::now().since(before) < Duration(5.0))
+
+  // The time between two dates is one.
+  let soon = Date::now() + Duration(0.02)
+  await sleep(soon.since(Date::now()))
+  say(Date::now().since(soon) > Duration(-0.01))
+}

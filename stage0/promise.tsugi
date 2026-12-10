@@ -100,9 +100,11 @@ extend Promise<T> {
   }
 }
 
-// A Promise that is resolved, with nothing, in `seconds` from now.
-let sleep(seconds:F64):Promise<Unit> {
+// A Promise that is resolved, with nothing, so long from now: `time` is
+// a Duration, or seconds as a Float64.
+let sleep<T:Elapsing>(time:T):Promise<Unit> {
   let p = Promise<Unit>()
+  let seconds = time._seconds
   let ns = if seconds > 0.0 { I64(seconds * 1e9) } else { 0 }
   asyncAfter(ns, { p.resolve(()) })
   p

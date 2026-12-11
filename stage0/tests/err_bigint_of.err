@@ -1,1 +1,1 @@
-err_bigint_of.tsugi:1:25: error: argument 1 of `BigInt` must be an integer or a Float64, found Bytes
+err_bigint_of.tsugi:1:25: error: argument 1 of `BigInt` must be an integer, a Float64, Bytes or Text, found Bool

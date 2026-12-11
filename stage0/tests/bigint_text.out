@@ -9,4 +9,6 @@
 (true, true, true, true, true)
 true
 true
+(true, true, 42n)
+(-255n, 0n, 8n)
 (some(5n), 23, true)

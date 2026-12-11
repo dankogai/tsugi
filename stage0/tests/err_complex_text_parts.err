@@ -1,0 +1,1 @@
+err_complex_text_parts.tsugi:3:33: error: operand of `==` must be Complex<Float64>, found Complex<Float32>

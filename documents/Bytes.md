@@ -246,8 +246,9 @@ ready: true
 
 Everything `Printable` has `x.text()`, a [`Text`](Text.md), which is
 what `say(x)` writes; `x.text().bytes` is its UTF-8, to join to Bytes.
-[`Int64::parse`](Integers.md) and [`F64(text)`](FloatingPoint.md) read
-numbers back.
+[`I64(text)`](Integers.md#to-and-from-other-types),
+[`F64(text)`](FloatingPoint.md#reading-f64text) and the like read numbers
+back, and [`Int64::parse`](Integers.md) one that may not be there.
 
 Bytes need not be UTF-8, so the text of Bytes is only for ASCII: `say`,
 `print`, `bs.text()` and `Text(bs)` trap on a byte past `~`, 0x7e.

@@ -1915,10 +1915,12 @@ extend Code {
       if args.count == 3 || from == 'bytes' {
         let name = if args.count == 3 { 'compose' } else { 'parse' }
         let none:[ast.Type] = []
+        let full = 'core.' ++ name ++ if single { '32' } else { '' }
+        // Referred to before what it is given is, as stage0 does.
+        let reader = .em^.fnRef(full, none, e.pos)
         var given:[Bytes] = []
         for a in args { given.push(.expr(a)) }
-        let full = 'core.' ++ name ++ if single { '32' } else { '' }
-        let call = '(call ' ++ .em^.fnRef(full, none, e.pos) ++ ' ' ++
+        let call = '(call ' ++ reader ++ ' ' ++
           given.joined(separator: ' ') ++ ')'
         if single {
           return '(f32.reinterpret_i32 (i32.wrap_i64 ' ++ call ++ '))'

@@ -93,6 +93,11 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   ignored. The result is the nearest float, ties to even, so text from
   `print` or `.hex` reads back as the same number. Text with no number in it
   reads as `nan` (where `strtod` returns 0 and reports it another way)
+- Every number type is made of its text, a `Text` or `Bytes`, so that
+  `N(x.text())` is `x`: `I64(text)`, `U8(text)` and the other integers,
+  `F64(text)` and `F32(text)`, `BigInt(text)`, `Complex(text)` and
+  `GaussianInt(text)`. An integer's wants all of the text and traps on
+  anything else, where `Int64::parse` and `BigInt::parse` give `nil`
 - `nan` is written `nan` in both forms, never with a sign; infinity is `inf`
   and `-inf` in decimal, `+inf` and `-inf` in hex
 - `Bool`

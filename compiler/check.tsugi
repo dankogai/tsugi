@@ -294,6 +294,20 @@ let isBig(t:ast.Type):Bool {
     _ => false,
   }
 }
+// Whether `t` is what a number is read from: a Text or Bytes.
+let isTextual(t:ast.Type):Bool {
+  match t {
+    .bytesTy => true,
+    .adtTy(name, _, _) => name == stringName,
+    _ => false,
+  }
+}
+// What makes a number type of core's of its text: `Complex(text)`.
+let ofText:[Bytes:Bytes] = [
+  'core.BigInt': 'core.bigIntOfText',
+  'core.Complex': 'core.complexOfText',
+  'core.GaussianInt': 'core.gaussianOfText',
+]
 // On anything but a number `a + b` is `a.plus(b)`, and so on, and `-a` is
 // `a.unaryMinus()`: the arithmetic of a type of core's or the program's.
 // `a &+ b`, which on integers wraps around where `a + b` traps, is
@@ -6203,11 +6217,20 @@ extend Checker {
       if given.count != 1 {
         ast.fail(e.pos, '`' ++ name ++ '` takes 1 or 3 arguments')
       }
-      let t = ast.prune(.infer(var given[0]))
-      let k = ast.kind(t)
-      if k == 'meta' {
+      var t = ast.prune(.infer(var given[0]))
+      if ast.kind(t) == 'meta' {
         ast.fail(given[0].pos, 'cannot infer the type of this argument')
       }
+      if isTextual(t) && ast.kind(t) != 'bytes' {
+        // A Text is read as its bytes are: `F64(x.text())`.
+        let of = given[0]
+        given[0] = ast.expr(
+          pos: of.pos,
+          node: .fieldExpr(e: of, name: 'bytes', namePos: of.pos),
+        )
+        t = ast.prune(.infer(var given[0]))
+      }
+      let k = ast.kind(t)
       // The other float converts as well: to the nearest Float32, or to
       // the same number as a Float64.
       let other = if single { ast.Type.floatTy } else { .float32Ty }
@@ -6220,7 +6243,8 @@ extend Checker {
         ast.fail(
           given[0].pos,
           'argument 1 of `' ++ name ++ '` must be an integer, ' ++
-            ast.showType(other) ++ ' or Bytes, found ' ++ ast.showType(t),
+            ast.showType(other) ++ ', Bytes or Text, found ' ++
+            ast.showType(t),
         )
       }
       e.node = .ctorExpr(
@@ -6258,13 +6282,25 @@ extend Checker {
         unify(.inner(var e, .some(made), drop), made)
         return made
       }
+      if isTextual(t) && !toByte {
+        // `I64(text)` is the integer that the text is, the work of
+        // `integerOfText` in core.tsugi.
+        let callee = variable(e.pos, 'core.integerOfText')
+        e.node = .callExpr(callee: callee, args: given)
+        unify(.inner(var e, .some(made), drop), made)
+        return made
+      }
       let fits = if toByte {
         ast.isInteger(t)
       } else {
         ast.isInteger(t) || isFloat(t) || k == 'byte'
       }
       if !fits {
-        let wants = if toByte { 'an integer' } else { 'a number or a Byte' }
+        let wants = if toByte {
+          'an integer'
+        } else {
+          'a number, a Byte, Bytes or Text'
+        }
         ast.fail(
           given[0].pos,
           'argument 1 of `' ++ name ++ '` must be ' ++ wants ++ ', found ' ++
@@ -6379,6 +6415,8 @@ extend Checker {
         var made = ''
         if isBig(t) {
           made = 'core.bigIntOfBig'
+        } else if isTextual(t) {
+          made = ofText[named] ?? ''
         } else if ast.kind(t) == 'float' {
           made = 'core.bigIntOfFloat'
         } else if .ofIntegers(given[0]) {
@@ -6386,12 +6424,45 @@ extend Checker {
         } else {
           ast.fail(
             given[0].pos,
-            'argument 1 of `BigInt` must be an integer or a Float64, ' ++
-              'found ' ++ ast.showType(t),
+            'argument 1 of `BigInt` must be an integer, a Float64, ' ++
+              'Bytes or Text, found ' ++ ast.showType(t),
           )
         }
         e.node = .callExpr(callee: variable(e.pos, made), args: given)
         return .inner(var e, hint, drop)
+      }
+      let complex = named == 'core.Complex' || named == 'core.GaussianInt'
+      if complex && labels.count == 0 && given.count == 1 {
+        if isTextual(ast.prune(.infer(var given[0]))) {
+          // `Complex(text)` is the number that `(1.0+2.0.i)` is, and
+          // `GaussianInt(text)` the one that `(1+2.i)` is: the work of
+          // `complexOfText`, `complex32OfText` and `gaussianOfText` in
+          // core.tsugi. The parts are of the type that is wanted, or
+          // else Float64 and Int64, as a number written out is.
+          var part:ast.Type? = nil
+          match ast.prune(hint ?? fresh()) {
+            .adtTy(wanted, args, _) => {
+              if wanted == named { part = .some(ast.prune(args[0])) }
+            }
+            _ => {}
+          }
+          var made = ofText[named] ?? ''
+          if let p = part {
+            if ast.kind(p) == 'float32' { made = 'core.complex32OfText' }
+          }
+          e.node = .callExpr(callee: variable(e.pos, made), args: given)
+          let t = .inner(var e, hint, drop)
+          if named == 'core.GaussianInt' {
+            let of = argsOf(.some(t))
+            let wanted = part ?? ast.Type.unitTy
+            if ast.isInteger(wanted) {
+              unify(of[0], wanted)
+            } else if ast.kind(ast.prune(of[0])) == 'meta' {
+              unify(of[0], .intTy)
+            }
+          }
+          return t
+        }
       }
       if named == 'core.BigInt' {
         // One of a JavaScript engine's has no fields to give: it is the

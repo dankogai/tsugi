@@ -1,0 +1,15 @@
+// A number of its text, written as a `String`: `I64("42")`.
+let main() {
+  say((I64("42"), U8("0xff"), F64("2.5e3"), F32("0.1"), BigInt("42n")))
+  say((Complex("(1.0-2.0.i)"), GaussianInt("(1-2.i)"), I64(`${6 * 7}`)))
+  let x = 2n ** 80n
+  // Only ASCII digits are a number: a float of anything else is `nan`.
+  say((BigInt(`${x}`) == x, F64("２.５"), F64(`${0.1}`) == 0.1))
+  let s:String = (-12).text()
+  say((I64(s), I64(s.reversed().reversed()), I16(s) + 1))
+  var w = World()
+  say(w.eval("I64(\"42\") + 1"))
+  say(w.eval("BigInt((2n ** 70n).text()) == 2n ** 70n"))
+  say(w.eval("Complex(\"(1.0+2.0.i)\") * 2.0"))
+  say(w.eval("U8(\"２\")"))
+}

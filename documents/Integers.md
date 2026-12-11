@@ -135,6 +135,9 @@ let main() {
   say(F64(n) / 5.0)
   say(I64(8.75))
   say(I64(-8.75))
+  say(I64(n.text()) == n)
+  say(I64('-0x2a') + 1)
+  say(U8(U8::max.text()))
   say(Int64::parse('42'))
   say(Int64::parse('-0x2a'))
   say(Int64::parse('42 apples'))
@@ -148,6 +151,9 @@ let main() {
 8.4000000000000004
 8
 -8
+true
+-41
+255
 some(42)
 some(-42)
 nil
@@ -163,11 +169,16 @@ nil
 - `n.text()` is the integer in decimal, as a [`Text`](Text.md),
   which is also what `say(n)` writes. [In other bases](#in-other-bases)
   are below.
-- `Int64::parse(s)` is the integer that all of `s` is, as an `I64?`: an
-  optional `+` or `-`, then decimal digits, or `0x` and hex digits.
-  Anything else gives `nil`, including white space, an empty `s`, and a
-  number outside `Int64`. It is a function of the type, so it is written
-  with the long name.
+- `I64(text)` is the integer that the text is, a `Text` or `Bytes`, so
+  `I64(n.text())` is `n` again, and `I64(n.hex)` too. `U8(text)` and
+  [the other sizes](#other-sizes) read theirs. All of the text must be
+  the integer: an optional `+` or `-`, then decimal digits, or `0x` and
+  hex digits. Anything else **traps**, as a number that does not fit
+  does: white space, an empty text, `'42 apples'`, `U8('256')`.
+- `Int64::parse(s)` reads the same of `s`, a `Bytes`, as an `I64?`, and
+  gives `nil` where `I64(s)` traps: it is the one for text that may not
+  be a number. It is a function of the type, so it is written with the
+  long name.
 
 ## In other bases
 
@@ -516,6 +527,7 @@ the sign of `n`. It traps where `/` does.
 | `n.quotRem(d)`   | as `n / d`                                             |
 | `x.abs()`        | `x` is the least of a signed type                      |
 | `I64(x)`, `U8(x)` and the others | `x` does not fit the type, or is `nan` |
+| `I64(text)`, `U8(text)` and the others | the text is not an integer of the type |
 | `n.text(radix: r)` | `r` is not from 2 to 36                              |
 
 `&+`, `&-` and `&*`, the shifts and the bitwise operators never trap.

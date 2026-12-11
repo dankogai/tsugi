@@ -246,8 +246,9 @@ let main() {
   say(BigInt::parse('1180591620717411303423'))
   say(BigInt::parse('-0xffn'))
   say(BigInt::parse('12 apples'))
-  say(BigInt::parse(x.text().bytes) == .some(x))
-  say(BigInt::parse(x.hex.bytes) == .some(x))
+  say(BigInt(x.text()) == x)
+  say(BigInt(x.hex) == x)
+  say(BigInt('42') + 1)
 }
 ```
 
@@ -264,6 +265,7 @@ some(-255n)
 nil
 true
 true
+43n
 ```
 
 - `x.text()` is the number in decimal with the `n` that its literal ends
@@ -277,8 +279,10 @@ true
 - `BigInt::parse(s)` is the integer that all of `s` is, as a `BigInt?`:
   an optional sign, then decimal digits, or `0x` and hex digits, however
   many, and then the `n` or none. Anything else gives `nil`.
-- `BigInt::parse(x.text().bytes)` is `.some(x)` for every `x`, and so is
-  `BigInt::parse(x.hex.bytes)`.
+- `BigInt(text)` is the integer itself, of a `Text` or `Bytes`, read as
+  `parse` reads it: `BigInt(x.text())` is `x` for every `x`, and so is
+  `BigInt(x.hex)`. Text that is no integer has none to be, and traps;
+  `parse` is for text that may not be one.
 
 ## Everything it has
 
@@ -286,6 +290,7 @@ true
 | ------------------------ | --------- | ------------------------------------- |
 | `42n`, `0x2an`           | `BigInt`  | a literal                             |
 | `BigInt(n)`              | `BigInt`  | an integer of any type, or a `Float64` without its fraction |
+| `BigInt(text)`           | `BigInt`  | the integer that a `Text` or `Bytes` is, or a trap |
 | `a + b`, `a - b`, `a * b` | `BigInt` | the sum, the difference, the product  |
 | `a / b`, `a % b`         | `BigInt`  | the quotient without its fraction, and the remainder |
 | `a.quotRem(b)`           | `(quot:BigInt, rem:BigInt)` | both                |
@@ -344,6 +349,7 @@ does not take one.
 | `a ** b`                | `a` is 0 and `b` below 0, or `b` is past an `Int64` and `a` is not 0, 1 or -1 |
 | `pow(a, b, m)`          | `a` has no inverse modulo `m` and `b` is below 0 |
 | `BigInt(x)`             | `x`, a float, is `nan` or an infinity           |
+| `BigInt(text)`          | the text is not an integer                      |
 | `I64(a)`, `U8(a)` and the others | `a` does not fit the type              |
 | `a.text(radix: r)`      | `r` is not from 2 to 36                         |
 

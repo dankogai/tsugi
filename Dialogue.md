@@ -837,3 +837,18 @@ first cut had missed: an arm that ends in an `if` whose blocks say
 `.some(...)` is an optional already, and has to be seen as one before
 it is checked.
 
+"Now let `N(nv.text())` compile for every number type". It did for
+none: a float was read from `Bytes` only, and no other number from text
+at all. Now `I64(text)`, `U8(text)` and the other integers,
+`BigInt(text)`, `Complex(text)` and `GaussianInt(text)` are there, and
+all of them and `F64(text)` take a `Text` or `Bytes`. What to do with
+text that is no number was the question, since only a float has a `nan`
+to be. An integer traps, as `U8(300)` does: it reads what
+`Int64::parse` reads, all of the text, and `parse` stays for text that
+may not be a number. A float is as lenient as it was, and a complex
+number is `nan` in both parts unless it is written `(x+y.i)`. With no
+type wanted, the parts of a complex number are `Float64` and those of a
+Gaussian integer `Int64`, as a number written out is. Making the float
+read a `Text` showed that the two compilers had disagreed all along on
+`F64(bytes)` of anything that calls a function: one noted the reader
+before its argument and one after, which no test had done.

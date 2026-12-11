@@ -1603,12 +1603,15 @@ them to be `Int64`.
 | `sequence(state: s, next: f)` | `S`, `(var S):T?` | `Iterator<T>` | `f(var s)` again and again until it gives `nil`; `f` changes `s` to remember |
 | `I64(x)` `Int64(x)` | `Float64` or `Float32`  | `Int64`     | `x` without its fraction                                     |
 | `I64(x)` `U8(x)` and each other integer type | any integer, a float or a `Byte` | that type | the same number; traps if it does not fit          |
+| `I64(s)` `U8(s)` and each other integer type | `Text` or `Bytes` | that type | the integer that all of `s` is, as `Int64::parse` reads one; traps if it is none of the type, so `I64(n.text())` is `n` |
 | `Byte(n)`           | any integer             | `Byte`      | the byte with that number; traps unless 0 to 255             |
 | `F64(n)` `Float64(n)` | any integer           | `Float64`   | the nearest float to `n`                                     |
 | `F64(x)` `Float64(x)` | `Float32`             | `Float64`   | the same number                                              |
 | `F32(x)` `Float32(x)` | `Float64`             | `Float32`   | the nearest `Float32` to `x`, `inf` if too large             |
-| `F32(...)` `Float32(...)` | as `F64`          | `Float32`   | from an `Int64`, from `Bytes`, and from a sign, an exponent and a significand, as `F64` |
-| `F64(s)` `Float64(s)` | `Bytes`               | `Float64`   | the number that `s` starts with; see [FloatingPoint.md](FloatingPoint.md) |
+| `F32(...)` `Float32(...)` | as `F64`          | `Float32`   | from an `Int64`, from text, and from a sign, an exponent and a significand, as `F64` |
+| `F64(s)` `Float64(s)` | `Text` or `Bytes`     | `Float64`   | the number that `s` starts with, and `nan` if none; see [FloatingPoint.md](FloatingPoint.md) |
+| `BigInt(s)` | `Text` or `Bytes`     | `BigInt`   | the integer that all of `s` is, with its `n` or without; traps if it is none; see [BigInt.md](BigInt.md#as-text) |
+| `Complex(s)` `GaussianInt(s)` | `Text` or `Bytes` | that type | the number that `s` is, written `(x+y.i)`; see [Complex.md](Complex.md#as-text) |
 | `F64(sign: s, exponent: e, significand: m)` | three `Int64` | `Float64` | the nearest float to `s * m * 2^e`, and `nan` when `s` is 0; by name in any order or by position; see [FloatingPoint.md](FloatingPoint.md) |
 
 Built into `Bytes` and arrays, and called on a value:
@@ -2034,7 +2037,8 @@ knows about UTF-8 or about upper and lower case.
   then decimal digits, or `0x` and hex digits. Anything else gives `nil`,
   including white space, an empty `s`, and a number outside `Int64`. This is
   stricter than `F64(s)`, which reads the number at the start and ignores
-  the rest.
+  the rest. `I64(s)` reads what `Int64::parse(s)` does and is the integer
+  itself, and traps where that gives `nil`.
 
 ### Regular expressions
 

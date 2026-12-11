@@ -610,8 +610,8 @@ A NaN is written `nan` in both forms, never with a sign, whatever its bits.
 
 ### Reading: `F64(text)`
 
-`F64(text)` reads a number from `Bytes` the way C's `strtod` does. It accepts,
-in order:
+`F64(text)` reads a number from a `Text` or `Bytes` the way C's `strtod`
+does, and `F32(text)` reads a `Float32`. It accepts, in order:
 
 1. any amount of white space (space, tab, newline and the like);
 2. an optional `+` or `-`;
@@ -659,4 +659,7 @@ nan
 ```
 
 Because both written forms identify one float and reading is exact, a float
-survives the trip to text and back unchanged, through either form.
+survives the trip to text and back unchanged, through either form:
+`F64(x.text())` and `F64(x.hex)` are `x`, and so it is with `F32` of a
+`Float32`. [Every number type](Integers.md#to-and-from-other-types) is made
+of its text so.

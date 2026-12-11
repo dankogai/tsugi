@@ -1,1 +1,1 @@
-let main() { say(BigInt('12')) }
+let main() { say(BigInt(true)) }

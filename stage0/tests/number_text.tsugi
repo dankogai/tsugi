@@ -1,0 +1,59 @@
+// A number is made of its text, a Text or Bytes: `I64(n.text())` is `n`,
+// and so it is for every number type.
+let show(var w:World, src:Bytes) {
+  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).text().bytes))
+}
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
+
+let main() {
+  // Integers of every size, to their ends.
+  say((I64(42.text()), I64('-42'), I64(Text('+7')), I64('-0x2a')))
+  say((I8(I8::min.text()), I8(I8::max.text()), U8(U8::max.text())))
+  say((I16(I16::min.text()), I16(I16::max.text()), U16(U16::max.text())))
+  say((I32(I32::min.text()), I32(I32::max.text()), U32(U32::max.text())))
+  say((I64(I64::min.text()), I64(I64::max.text()), U64(U64::max.text())))
+  say((Int8('-0x80'), UInt16('0xFFFF'), U64(U64::max.hex), I64('-0')))
+  say((I64(I64::min.hex) == I64::min, I32((-5).text()) == -5, U8('0')))
+  let small:U8 = U8(200.text())
+  say((small &+ 100, [U8('1'), 2, 3]))
+  // Floats, as `F64(bytes)` has read them: what the text starts with.
+  let third = 1.0 / 3.0
+  say((F64(third.text()) == third, F64(third.hex) == third, F64(Text('x'))))
+  say((F64(2.5.text()), F64(Text('  42')), F64(Text('3.25 metres'))))
+  let single:F32 = 0.1
+  say((F32(single.text()) == single, F32(single.hex) == single))
+  say((F32(Text('16777217')), F64(1e300.text()), F64((0.0 / 0.0).text())))
+  // Complex numbers, the parts of the type that is wanted or else Float64.
+  let z = 1.5 - 2.5e-3.i
+  say((Complex(z.text()), Complex(z.text()) == z, Complex(z.hex) == z))
+  say((Complex('(1e+17+nan.i)'), Complex('(-0.0-inf.i)'), Complex('(1+2.i)')))
+  say((Complex(Text('(0x1p-1+0x1ep0.i)')), Complex('(-1e-5-1E+5.i)')))
+  let narrow:Complex<F32> = Complex(real: 0.1, imag: -0.3)
+  let read:Complex<F32> = Complex(narrow.text())
+  say((read, read == narrow))
+  // What is not written so is not a number.
+  say((Complex('apples'), Complex('(1.0+2.0)'), Complex('1.0+2.0.i')))
+  say((Complex('(1.0.i)'), Complex('( 1.0+2.0.i)'), Complex('(1.0+2.0x.i)')))
+  // Gaussian integers, of the type that is wanted or else Int64.
+  let g = 3 - 4.i
+  say((GaussianInt(g.text()), GaussianInt(g.text()) == g))
+  say((GaussianInt(g.hex) == g, GaussianInt(Text('(-0x10+0.i)'))))
+  let bytes:GaussianInt<U8> = GaussianInt('(200+255.i)')
+  let wide:GaussianInt<U64> = GaussianInt(U64::max.i.text())
+  say((bytes, wide, wide == U64::max.i))
+  // Text that is no integer of the type traps.
+  var w = World()
+  show(var w, 'I64(\'42\') + I64(8.text())')
+  show(var w, 'I64(\'apples\')')
+  show(var w, 'I64(\'\')')
+  show(var w, 'I64(\' 42\')')
+  show(var w, 'I64(\'4.2\')')
+  show(var w, 'I64(\'9223372036854775808\')')
+  show(var w, 'U8(\'256\')')
+  show(var w, 'U8(\'-1\')')
+  show(var w, 'I8(\'-129\')')
+  show(var w, 'I64(42n.text())')
+  show(var w, 'GaussianInt(\'(1+2)\')')
+  show(var w, 'GaussianInt(\'(1.5+2.i)\')')
+  show(var w, 'GaussianInt(\'(-1-2.i)\')')
+}

@@ -20,6 +20,9 @@ let main() {
   say((back(x), back(-x), back(0n), back(10n ** 100n), back(-1n)))
   say(BigInt::parse(x.hex.bytes) == .some(x))
   say(BigInt::parse((-x).hex.bytes) == .some(-x))
+  // `BigInt(text)` is the number itself, of a Text or Bytes.
+  say((BigInt(x.text()) == x, BigInt((-x).hex) == -x, BigInt('42')))
+  say((BigInt(Text('-0xffn')), BigInt(0n.text()), BigInt('+7n') + 1))
   let o:BigInt? = .some(5n)
   say((o, x.text().count, x.text().bytes.endsWith('n')))
 }

@@ -1,0 +1,8 @@
+(42, 255, 2500, 0.100000001, 42n)
+((1.0-2.0.i), (1-2.i), 42)
+(true, nan, true)
+(-12, -12, -11)
+ok(43)
+ok(true)
+ok(Complex(2, 4))
+err(1:1: slice out of range)

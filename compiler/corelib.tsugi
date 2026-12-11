@@ -5354,6 +5354,161 @@ extend Int64 {
   }
 }
 
+// The integer that all of `s` is, as `Int64::parse` reads one, if it is
+// one of the type `I`: nil for 256 as a UInt8, and for -1.
+let integerRead<I:Integer>(s:Bytes):I? {
+  var i = 0
+  let neg = s.startsWith(\'-\')
+  if neg || s.startsWith(\'+\') { i = 1 }
+  var base = U64(10)
+  if partAt(s, i, \'0x\') || partAt(s, i, \'0X\') {
+    base = U64(16)
+    i = i + 2
+  }
+  if i == s.count { return nil }
+  // Gathered without its sign, in the type with the most room.
+  let most:U64 = 18446744073709551615
+  var n = U64(0)
+  while i < s.count {
+    let d = hexValue(I64(s[i]))
+    if d < 0 || U64(d) >= base { return nil }
+    if n > (most - U64(d)) / base { return nil }
+    n = n * base + U64(d)
+    i = i + 1
+  }
+  // How far from zero the type goes on that side: the least Int64 is its
+  // own negative, which as a UInt64 is the 2^63 it is away.
+  let end = if neg { 0 &- I::min.i64 } else { I::max.i64 }
+  if n > U64::fromI64(end) { return nil }
+  .some(I::fromI64(if neg { 0 &- n.i64 } else { n.i64 }))
+}
+
+// `I64(text)`, `U8(text)` and the like: the integer that the text is, a
+// Text or Bytes, so that `I64(n.text())` is `n`. Text that is no integer
+// of the type has none to be, and traps.
+let integerOfText<I:Integer, S:Matchable>(text:S):I {
+  let read:I? = integerRead(text._text)
+  if let n = read { return n }
+  writeFd(2, \'an integer of text that is not one of its type\\n\')
+  \'\'.slice(1, 0)
+  I::fromI64(0)
+}
+
+// `BigInt(text)`: the integer that the text is, as `BigInt::parse` reads
+// one, with its `n` or without. Text that is no integer traps.
+let bigIntOfText<S:Matchable>(text:S):BigInt {
+  if let x = BigInt::parse(text._text) { return x }
+  writeFd(2, \'BigInt of text that is not an integer\\n\')
+  \'\'.slice(1, 0)
+  BigInt::fromI64(0)
+}
+
+// Whether all of `s` is a number as `F64(text)` reads one, with no space
+// before it and nothing after: an optional sign, and then digits with a
+// point among them and an `e` exponent if any, or `0x`, hex digits and a
+// `p` exponent if any, or `inf`, `infinity` or `nan`.
+let wholeFloat(s:Bytes):Bool {
+  var i = 0
+  if at(s, i) == 45 || at(s, i) == 43 { i = i + 1 }
+  if hasWord(s, i, \'infinity\') { return i + 8 == s.count }
+  if hasWord(s, i, \'inf\') || hasWord(s, i, \'nan\') { return i + 3 == s.count\
+ }
+  let hex = at(s, i) == 48 && lower(at(s, i + 1)) == 120
+  if hex { i = i + 2 }
+  var digits = 0
+  var pointed = false
+  while true {
+    let c = at(s, i)
+    if c == 46 && !pointed {
+      pointed = true
+    } else if isDigit(c) || (hex && hexValue(c) >= 0) {
+      digits = digits + 1
+    } else {
+      break
+    }
+    i = i + 1
+  }
+  if digits == 0 { return false }
+  if lower(at(s, i)) == (if hex { 112 } else { 101 }) {
+    i = i + 1
+    if at(s, i) == 45 || at(s, i) == 43 { i = i + 1 }
+    if !isDigit(at(s, i)) { return false }
+    while isDigit(at(s, i)) { i = i + 1 }
+  }
+  i == s.count
+}
+
+// What is between the `(` and the `.i)` of `(a+b.i)`, the text of a
+// complex number, or nil if `s` is not written so.
+let complexInside(s:Bytes):Bytes? {
+  if s.count < 4 || !s.startsWith(\'(\') || !s.endsWith(\'.i)\') { return nil }
+  .some(s.slice(1, s.count - 3))
+}
+
+// Where the sign of the imaginary part of `inside` is at or before `from`:
+// the last `+` or `-` there that is not the first byte. -1 if none.
+let complexSign(inside:Bytes, from:I64):I64 {
+  var k = from
+  while k > 0 {
+    if at(inside, k) == 43 || at(inside, k) == 45 { return k }
+    k = k - 1
+  }
+  0 - 1
+}
+
+// `Complex(text)`: the number that `(1.0+2.0.i)` is, the parts read as
+// `F64(text)` reads a number that is all of its text. A float is `nan`
+// where its text is no number, and so are both parts here.
+let complexOfText<S:Matchable>(text:S):Complex<F64> {
+  if let inside = complexInside(text._text) {
+    var k = complexSign(inside, inside.count - 1)
+    while k > 0 {
+      let re = inside.slice(0, k)
+      let im = inside.slice(k, inside.count)
+      if wholeFloat(re) && wholeFloat(im) {
+        return Complex(real: F64(re), imag: F64(im))
+      }
+      k = complexSign(inside, k - 1)
+    }
+  }
+  Complex(real: F64::nan, imag: F64::nan)
+}
+
+// The same of a Complex<F32>, each part rounded once from its text.
+let complex32OfText<S:Matchable>(text:S):Complex<F32> {
+  if let inside = complexInside(text._text) {
+    var k = complexSign(inside, inside.count - 1)
+    while k > 0 {
+      let re = inside.slice(0, k)
+      let im = inside.slice(k, inside.count)
+      if wholeFloat(re) && wholeFloat(im) {
+        return Complex(real: F32(re), imag: F32(im))
+      }
+      k = complexSign(inside, k - 1)
+    }
+  }
+  Complex(real: F32::nan, imag: F32::nan)
+}
+
+// `GaussianInt(text)`: the number that `(1+2.i)` is, the parts read as
+// `I64(text)` and the like read one. Text that is not so written, or
+// has a part that is no integer of the type, traps.
+let gaussianOfText<I:Integer, S:Matchable>(text:S):GaussianInt<I> {
+  if let inside = complexInside(text._text) {
+    let k = complexSign(inside, inside.count - 1)
+    if k > 0 {
+      let re:I? = integerRead(inside.slice(0, k))
+      let im:I? = integerRead(inside.slice(k, inside.count))
+      if let a = re {
+        if let b = im { return GaussianInt(real: a, imag: b) }
+      }
+    }
+  }
+  writeFd(2, \'GaussianInt of text that is not one of its type\\n\')
+  \'\'.slice(1, 0)
+  GaussianInt(real: I::fromI64(0), imag: I::fromI64(0))
+}
+
 // Numbers of many digits: an array of limbs, each 0..999999999, least
 // significant first, of which the first `n` are in use. The array is made
 // large enough up front, since arrays cannot grow.

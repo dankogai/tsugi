@@ -180,6 +180,12 @@ let main() {
   say((1.0 - 2.0.i).hex)
   let f:Complex<F32> = Complex(real: 0.1, imag: 0.0)
   say(f)
+  let z = 1.5 - 2.5e-3.i
+  say(Complex(z.text()) == z)
+  say(Complex(z.hex) == z)
+  let g:Complex<F32> = Complex(f.text())
+  say(g == f)
+  say(Complex('1.0+2.0.i'))
 }
 ```
 
@@ -191,6 +197,10 @@ let main() {
 (+0x1p0+0x1p+1.i)
 (+0x1p0-0x1p+1.i)
 (0.100000001+0.0.i)
+true
+true
+true
+(nan+nan.i)
 ```
 
 - `z.text()`, which `say` writes, is `(x+y.i)`: the parts as
@@ -200,6 +210,13 @@ let main() {
   would write the number.
 - `z.hex` is `(x.hex` and `y.hex.i)`, the parts in
   [hex](FloatingPoint.md#hexadecimal-xhex), each with its sign.
+- `Complex(text)` is the number that the text is, a `Text` or `Bytes`
+  written as either of those: `Complex(z.text())` and `Complex(z.hex)`
+  are `z`. The parts are `F32` where a `Complex<F32>` is wanted, as in
+  `let g:Complex<F32> = Complex(text)`, and `F64` otherwise. Each part is
+  read [as a float is](FloatingPoint.md#reading-f64text), but must be
+  all of its place; text not written `(x+y.i)` reads as `nan` in both
+  parts, as text that is no number is a `nan` float.
 
 ### Functions
 
@@ -337,3 +354,9 @@ let main() {
 - `z.text()` is `(a+b.i)`, and `(a-b.i)` when b is negative. `z.hex`
   writes each part in hex with its sign, a `+` even for a part that
   [`x.hex`](Integers.md#in-other-bases) writes without one.
+- `GaussianInt(text)` is the number that either of those is, a `Text` or
+  `Bytes`: `GaussianInt(z.text())` is `z`. The parts are of the type that
+  is wanted, as in `let g:GaussianInt<U8> = GaussianInt(text)`, and
+  `Int64` otherwise, each read [as `I64(text)` reads
+  one](Integers.md#to-and-from-other-types). Text not written so, or
+  with a part that is no integer of the type, traps.

@@ -272,6 +272,16 @@ const BIG: Type & { k: "adt" } = { k: "adt", name: "core.BigInt", args: [] };
 function isBig(t: Type | undefined): boolean {
   return t?.k === "adt" && t.name === "core.BigInt";
 }
+// Whether `t` is what a number is read from: a Text or Bytes.
+function isTextual(t: Type): boolean {
+  return t.k === "bytes" || (t.k === "adt" && t.name === "core.Text");
+}
+// What makes a number type of core's of its text: `Complex(text)`.
+const OF_TEXT: Record<string, string> = {
+  "core.BigInt": "core.bigIntOfText",
+  "core.Complex": "core.complexOfText",
+  "core.GaussianInt": "core.gaussianOfText",
+};
 const SET_OPS: Record<string, string> = {
   "|": "union",
   "&": "intersection",
@@ -4208,9 +4218,21 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (e.args.length !== 1) {
             fail(e.pos, "`" + e.name + "` takes 1 or 3 arguments");
           }
-          const t = prune(expr(e.args[0]));
+          let t = prune(expr(e.args[0]));
           if (t.k === "meta") {
             fail(e.args[0].pos, "cannot infer the type of this argument");
+          }
+          if (t.k === "adt" && t.name === STRING) {
+            // A Text is read as its bytes are: `F64(x.text())`.
+            const of = e.args[0];
+            e.args[0] = {
+              k: "field",
+              pos: of.pos,
+              e: of,
+              name: "bytes",
+              namePos: of.pos,
+            };
+            t = prune(expr(e.args[0]));
           }
           // The other float converts as well: to the nearest Float32, or
           // to the same number as a Float64.
@@ -4229,7 +4251,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             fail(
               e.args[0].pos,
               "argument 1 of `" + e.name + "` must be an integer, " +
-                showType(other) + " or Bytes, found " + showType(t),
+                showType(other) + ", Bytes or Text, found " + showType(t),
             );
           }
           e.conv = showType(made);
@@ -4260,6 +4282,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             unify(exprInner(e, made, drop), made);
             return made;
           }
+          if (isTextual(t) && made.k !== "byte") {
+            // `I64(text)` is the integer that the text is, the work of
+            // `integerOfText` in core.tsugi.
+            Object.assign(e, {
+              k: "call",
+              callee: { k: "var", pos: e.pos, name: "core.integerOfText" },
+              args: e.args,
+            });
+            unify(exprInner(e, made, drop), made);
+            return made;
+          }
           const fits = made.k === "byte"
             ? isInteger(t)
             : isInteger(t) || isFloat(t) || t.k === "byte";
@@ -4267,7 +4300,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             fail(
               e.args[0].pos,
               "argument 1 of `" + e.name + "` must be " +
-                (made.k === "byte" ? "an integer" : "a number or a Byte") +
+                (made.k === "byte"
+                  ? "an integer"
+                  : "a number, a Byte, Bytes or Text") +
                 ", found " + showType(t),
             );
           }
@@ -4377,6 +4412,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             const t = prune(expr(e.args[0]));
             const name = isBig(t)
               ? "core.bigIntOfBig"
+              : isTextual(t)
+              ? OF_TEXT[made]
               : t.k === FLOAT.k
               ? "core.bigIntOfFloat"
               : ofIntegers(e.args[0])
@@ -4385,8 +4422,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             if (name === undefined) {
               fail(
                 e.args[0].pos,
-                "argument 1 of `BigInt` must be an integer or a Float64, " +
-                  "found " + showType(t),
+                "argument 1 of `BigInt` must be an integer, a Float64, " +
+                  "Bytes or Text, found " + showType(t),
               );
             }
             Object.assign(e, {
@@ -4395,6 +4432,35 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               args: e.args,
             });
             return exprInner(e, hint, drop);
+          }
+          if (
+            (made === "core.Complex" || made === "core.GaussianInt") &&
+            e.labels === undefined && e.args.length === 1 &&
+            isTextual(prune(expr(e.args[0])))
+          ) {
+            // `Complex(text)` is the number that `(1.0+2.0.i)` is, and
+            // `GaussianInt(text)` the one that `(1+2.i)` is: the work of
+            // `complexOfText`, `complex32OfText` and `gaussianOfText` in
+            // core.tsugi. The parts are of the type that is wanted, or
+            // else Float64 and Int64, as a number written out is.
+            const want = prune(hint ?? fresh());
+            const part = want.k === "adt" && want.name === made
+              ? prune(want.args[0])
+              : undefined;
+            const name = part?.k === "float32"
+              ? "core.complex32OfText"
+              : OF_TEXT[made];
+            Object.assign(e, {
+              k: "call",
+              callee: { k: "var", pos: e.pos, name },
+              args: e.args,
+            });
+            const t = exprInner(e, hint, drop);
+            if (made === "core.GaussianInt" && t.k === "adt") {
+              if (part !== undefined && isInteger(part)) unify(t.args[0], part);
+              else if (prune(t.args[0]).k === "meta") unify(t.args[0], INT);
+            }
+            return t;
           }
           if (made === "core.BigInt" && decl?.length === 0) {
             // One of a JavaScript engine's has no fields to give: it is

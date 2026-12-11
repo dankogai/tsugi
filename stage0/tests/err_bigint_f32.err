@@ -1,1 +1,1 @@
-err_bigint_f32.tsugi:1:22: error: argument 1 of `F32` must be an integer, Float64 or Bytes, found BigInt
+err_bigint_f32.tsugi:1:22: error: argument 1 of `F32` must be an integer, Float64, Bytes or Text, found BigInt

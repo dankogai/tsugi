@@ -98,6 +98,18 @@ the byte 10 however the file ends its lines; a `\` before a line end
 removes it. `"` begins a [`Text`](#texts) literal, and so does a
 backtick.
 
+A literal where a type other than its own is wanted is given to a
+function of that type, if it has the one for it, and is what the
+function makes: `T::fromIntegerLiteral` for a number written without a
+point, `::fromFloatLiteral` for one with, `::fromBoolLiteral`,
+`::fromTextLiteral`, `::fromBytesLiteral`, `::fromArrayLiteral` for
+`[a, b]` and `::fromMapLiteral` for `[key: value]`. The literal is
+checked as the function's parameter, so what is in an array or a map is
+wanted as that parameter's items are. A number may have a sign, or be
+arithmetic of numbers written out. [`JSON`](JSON.md) and
+[`SION`](SION.md) have these functions, and [a type of the program's
+own](literals.md#a-type-made-of-what-is-written-out) may declare them.
+
 ## Types
 
 | Type                     | Values                                                    |
@@ -2107,6 +2119,12 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   array the places of its items, as a `.number` or an `.int`, with the
   items, of an object or a dictionary its keys with their values, and
   of any other kind nothing. `for (key, value) in sion` walks one level.
+- What is written out where a `JSON` or a `SION` is wanted is one:
+  `let j:JSON = ["a": [1, true, nil]]`. A number is a `.number`, or in a
+  `SION` an `.int` or a `.float`; `true` and `false` a `.bool`; a `Text`
+  a `.string`; `[a, b]` an `.array` and `[key: value]` an `.object` or
+  a `.dictionary`, of what is made of their items in turn; and in a
+  `SION`, `'bytes'` is a `.data`.
 - `sion.walk(visit, collect)` walks it to the bottom and makes one
   value of any type: `visit` of what is no array and no dictionary, and
   `collect` of each of those after the values in it, with itself, its

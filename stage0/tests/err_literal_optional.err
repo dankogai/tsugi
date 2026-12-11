@@ -1,0 +1,1 @@
+err_literal_optional.tsugi:2:15: error: `j` is declared JSON? but initialized with Int64

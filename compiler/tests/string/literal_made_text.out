@@ -1,0 +1,9 @@
+{"a":1}
+{"名前":"次","数":[1,2.5,-3],"x":"n is 3","o":{}}
+["a":1,2:"two","b":[nil,true,.Data("cmF3")],"次":[0x1.8p0]]
+(true, true, true, true)
+({"k":"text","more":["a",1]}, true)
+354
+ok(())
+ok(object([a: array([number(1), bool(true), string(x)])]))
+ok(dictionary([int(1): string(one), string(k): array([float(2.5)])]))

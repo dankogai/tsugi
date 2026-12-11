@@ -3262,6 +3262,44 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     Object.assign(e, made);
   }
 
+  // What is written out where a type that can be made of it is wanted
+  // becomes a call of the function of the type that makes one: `1` where
+  // a `T` with `::fromIntegerLiteral` is wanted is
+  // `T::fromIntegerLiteral(1)`. A number may have a sign, or be
+  // arithmetic of numbers written out.
+  function asLiteral(e: Expr, hint: Type | undefined) {
+    if (hint === undefined) return;
+    const t = prune(hint);
+    if (t.k !== "adt") return;
+    let name: string;
+    if (numeral(e)) {
+      name = floating(e) ? "fromFloatLiteral" : "fromIntegerLiteral";
+    } else if (e.k === "bool") name = "fromBoolLiteral";
+    else if (e.k === "str") name = "fromBytesLiteral";
+    else if (e.k === "array") name = "fromArrayLiteral";
+    else if (e.k === "map") name = "fromMapLiteral";
+    else if (
+      e.k === "call" && e.callee.k === "var" &&
+      e.callee.name === "core.stringLiteral"
+    ) name = "fromTextLiteral";
+    else return;
+    if (!info.fns.has(t.name + "::" + name)) return;
+    const written = { ...e } as Expr;
+    const callee: Expr = {
+      k: "static",
+      pos: e.pos,
+      tyName: t.name,
+      name,
+      namePos: e.pos,
+      head: t.name,
+    };
+    const made: Expr = { k: "call", pos: e.pos, callee, args: [written] };
+    for (const key of Object.keys(e)) {
+      delete (e as Record<string, unknown>)[key];
+    }
+    Object.assign(e, made);
+  }
+
   function exprInner(e: Expr, hint?: Type, drop = false): Type {
     if (e.k === "ctor" && e.std && e.name === "nil" && e.of === undefined) {
       // `nil` is the choice `nil` of the union that is wanted, an optional
@@ -3271,6 +3309,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         : { k: "adt", name: "core.Nil", args: [] };
     }
     asChoice(e, hint);
+    asLiteral(e, hint);
     switch (e.k) {
       case "int": {
         // An integer literal is the integer that is wanted of it, and an

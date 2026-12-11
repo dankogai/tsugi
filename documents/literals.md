@@ -262,3 +262,63 @@ literal form: `Point(1, 2)`, `Point { x: 1, y: 2 }`, `.some(1)`. See
 [struct.md](struct.md) and [union.md](union.md). `nil` is the one exception: it is the empty optional
 where an optional is wanted, and otherwise the value of
 [`Nil`](Optional.md#nil).
+
+## A type made of what is written out
+
+A literal is of its own type: `1` is an integer and `"a"` a Text. Where
+another type is wanted, and that type has the function for it, the
+literal is given to that function and is what it makes:
+
+| Written                                    | The function           | Takes      |
+| ------------------------------------------ | ---------------------- | ---------- |
+| a number with no point: `7`, `-7`, `1 + 2` | `::fromIntegerLiteral` | an integer |
+| a number with one: `2.5`, `-0.5`           | `::fromFloatLiteral`   | a float    |
+| `true`, `false`                            | `::fromBoolLiteral`    | a `Bool`   |
+| `"text"`, or a template                    | `::fromTextLiteral`    | a `Text`   |
+| `'bytes'`                                  | `::fromBytesLiteral`   | `Bytes`    |
+| `[a, b]`, `[]`                             | `::fromArrayLiteral`   | an array   |
+| `[key: value]`, `[:]`                      | `::fromMapLiteral`     | a map      |
+
+[`JSON`](JSON.md#written-in-the-program) and
+[`SION`](SION.md#written-in-the-program) have them, so
+`let j:JSON = ["a": [1, true]]` is a JSON, and a type of the program's
+own has them by declaring them:
+
+```typescript
+union Money { .cents(I64) }
+
+extend Money {
+  let ::fromIntegerLiteral(n:I64):Money { .cents(n * 100) }
+  let ::fromFloatLiteral(x:F64):Money { .cents(I64(x * 100.0)) }
+  let ::fromArrayLiteral(items:[Money]):Money { .cents(total(items)) }
+}
+
+let total(of:[Money]):I64 {
+  of.reduce(0) { sum, each in sum + match each { .cents(n) => n } }
+}
+
+let main() {
+  let price:Money = 3
+  say(total([price, 2.5, [1, 1]]))
+  say(total([Money(integerLiteral: 1)]))
+}
+```
+
+```text
+750
+100
+```
+
+- A type is wanted where it is written or known: the type a variable
+  or a field is declared with, a parameter's, what a function returns,
+  the other side of `==`, and what is assigned to.
+- The literal is then what the function's parameter wants. So the items
+  of `[a, b]` are wanted as the items of that array, and what is written
+  inside is made the same way, as deep as it goes.
+- Only what is written out is made: a variable that holds a number is
+  the number, and `let n = 1; let m:Money = n` is an error.
+- An optional of the type does not want the type: `let m:Money? = 3` is
+  an error, as `let n:I64? = 3` is, and `.some(3)` is written.
+- The functions are functions like any other, and
+  `Money(integerLiteral: 1)` is `Money::fromIntegerLiteral(1)`, [as
+  with any label](reference.md#structs).

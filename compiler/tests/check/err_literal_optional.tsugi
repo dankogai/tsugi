@@ -1,0 +1,3 @@
+// An optional is not made of what its type is made of.
+let j:JSON? = 1
+let main() { say(j) }

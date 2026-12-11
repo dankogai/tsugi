@@ -1,0 +1,30 @@
+// A JSON and a SION of what is written out, with `Text` literals; and a
+// type of the program's own made of one.
+union Money { .cents(I64) }
+extend Money {
+  let ::fromIntegerLiteral(n:I64):Money { .cents(n * 100) }
+  let ::fromFloatLiteral(x:F64):Money { .cents(I64(x * 100.0)) }
+  let ::fromTextLiteral(text:Text):Money { .cents(text.count) }
+}
+let total(of:[Money]):I64 {
+  of.reduce(0) { sum, each in sum + match each { .cents(n) => n } }
+}
+let main() {
+  let j:JSON = ["a": 1]
+  say(j)
+  let n = 3
+  let k:JSON = ["名前": "次", "数": [1, 2.5, -3], "x": `n is ${n}`, "o": [:]]
+  say(k)
+  let s:SION = ["a": 1, 2: "two", "b": [nil, true, 'raw'], "次": [1.5]]
+  say(s)
+  say((s["a"] == 1, s[2] == "two", s["b"][2] == 'raw', s["次"][0] == 1.5))
+  var t:JSON = "text"
+  t = ["k": t]
+  t["more"] = ["a", 1]
+  say((t, t["k"] == "text"))
+  say(total([1, 2.5, "four"]))
+  var w = World()
+  say(w.eval("let j:JSON = [\"a\": [1, true, \"x\"]]"))
+  say(w.eval("j"))
+  say(w.eval("let s:SION = [1: \"one\", \"k\": [2.5]]; s"))
+}

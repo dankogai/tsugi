@@ -1,0 +1,1 @@
+err_literal_bytes.tsugi:2:14: error: `j` is declared JSON but initialized with Bytes

@@ -27,9 +27,8 @@ golden tests there. What is left before stage0 can go:
 - Properties with a getter and a setter, as in Swift, read and assigned
   like fields: `x.count` is the first property, and is built in.
 - More of `JSON` and `SION`: several items one after another in
-  MessagePack and CBOR, and CBOR's keys in its fixed order; several
-  documents in one text of YAML, and its comments kept; and values
-  from what is written in the program, `let j:JSON = ["a": 1]`.
+  MessagePack and CBOR, and CBOR's keys in its fixed order; and
+  several documents in one text of YAML, and its comments kept.
 - More of `Date`: the machine's own time zone, which WASI does not
   tell; text other than ISO 8601, by a pattern; and a date made from,
   and written as, a week or a day of the year.

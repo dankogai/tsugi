@@ -1,0 +1,4 @@
+// Only what is written out is made a JSON: a variable is what it is.
+let n = 1
+let j:JSON = [n]
+let main() { say(j) }

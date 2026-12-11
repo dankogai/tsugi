@@ -11044,6 +11044,55 @@ e) {
     }
   }
 
+  // What is written out where a type that can be made of it is wanted
+  // becomes a call of the function of the type that makes one: `1` where
+  // a `T` with `::fromIntegerLiteral` is wanted is
+  // `T::fromIntegerLiteral(1)`. A number may have a sign, or be
+  // arithmetic of numbers written out.
+  var .asLiteral(var e:ast.Expr, hint:ast.Type?) {
+    var full = \'\'
+    match ast.prune(hint ?? ast.Type.unitTy) {
+      .adtTy(name, _, _) => { full = name }
+      _ => { return }
+    }
+    var name = \'\'
+    if numeral(e) {
+      name = if floating(e) { \'fromFloatLiteral\' } else {
+        \'fromIntegerLiteral\'
+      }
+    } else {
+      match e.node {
+        .boolExpr => { name = \'fromBoolLiteral\' }
+        .strExpr => { name = \'fromBytesLiteral\' }
+        .arrayExpr => { name = \'fromArrayLiteral\' }
+        .mapExpr => { name = \'fromMapLiteral\' }
+        .callExpr(callee: callee) => {
+          match callee.node {
+            .varExpr(name: called) => {
+              if called == \'core.stringLiteral\' { name = \'fromTextLiteral\' \
+}
+            }
+            _ => {}
+          }
+        }
+        _ => {}
+      }
+    }
+    if name == \'\' || !.info.fns.has(full ++ \'::\' ++ name) { return }
+    let written = ast.expr(pos: e.pos, node: e.node)
+    let callee = ast.expr(
+      pos: e.pos,
+      node: .staticExpr(
+        tyName: full,
+        mod: nil,
+        name: name,
+        namePos: e.pos,
+        head: full,
+      ),
+    )
+    e.node = .callExpr(callee: callee, args: [written])
+  }
+
   var .inner(var e:ast.Expr, hint:ast.Type?, drop:Bool):ast.Type {
     if isNil(e) {
       // `nil` is the choice `nil` of the union that is wanted, an optional
@@ -11062,6 +11111,7 @@ e) {
       )
     }
     .asChoice(var e, hint)
+    .asLiteral(var e, hint)
     match e.node {
       .intExpr(text) => {
         // An integer literal is the integer that is wanted of it, and an

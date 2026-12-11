@@ -24306,6 +24306,33 @@ extend JSON {
     .walk(visit, collect, depth)
   }
 }
+
+// ---- A JSON and a SION of what is written in the program ----
+
+// Where a JSON is wanted, a number, `true` or `false`, a Text, an array
+// or a map that is written out is one: `let j:JSON = [1, 2.5, true]`.
+// The compilers call these for it, and what is in an array or a map
+// is wanted as a JSON in its turn.
+extend JSON {
+  let ::fromIntegerLiteral(n:I64):JSON { .number(F64(n)) }
+  let ::fromFloatLiteral(x:F64):JSON { .number(x) }
+  let ::fromBoolLiteral(b:Bool):JSON { .bool(b) }
+  let ::fromTextLiteral(text:Text):JSON { .string(text) }
+  let ::fromArrayLiteral(items:[JSON]):JSON { .array(items) }
+  let ::fromMapLiteral(fields:[Text:JSON]):JSON { .object(fields) }
+}
+
+// The same of a SION, where an integer stays one, Bytes written out are
+// data, and a key is a SION too.
+extend SION {
+  let ::fromIntegerLiteral(n:I64):SION { .int(n) }
+  let ::fromFloatLiteral(x:F64):SION { .float(x) }
+  let ::fromBoolLiteral(b:Bool):SION { .bool(b) }
+  let ::fromTextLiteral(text:Text):SION { .string(text) }
+  let ::fromBytesLiteral(bytes:Bytes):SION { .data(bytes) }
+  let ::fromArrayLiteral(items:[SION]):SION { .array(items) }
+  let ::fromMapLiteral(fields:[SION:SION]):SION { .dictionary(fields) }
+}
 '''
 
 export let bigint = '''\

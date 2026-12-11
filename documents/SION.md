@@ -76,6 +76,56 @@ let main() {
 - An `.ext` holds what a SION has no kind for, in the bytes it came in:
   see [MessagePack and CBOR](#messagepack-and-cbor).
 
+## Written in the program
+
+Where a SION is wanted, what is written out is one, with no choice
+named:
+
+| Written                 | Is                                               |
+| ----------------------- | ------------------------------------------------ |
+| a number with no point  | an `.int`                                        |
+| a number with one       | a `.float`                                       |
+| `true`, `false`         | a `.bool`                                        |
+| `"text"`, or a template | a `.string`                                      |
+| `'bytes'`               | a `.data`                                        |
+| `[a, b]`, `[]`          | an `.array`, of each item as a SION              |
+| `[key: value]`, `[:]`   | a `.dictionary`, of each key and value as a SION |
+| `nil`                   | `nil`                                            |
+
+```typescript
+let main() {
+  var sion:SION = [
+    "name": "tsugi",
+    "sizes": [1, 2.5, -3],
+    7: ["raw": 'bytes', true: nil],
+  ]
+  say(sion)
+  sion["more"] = [[:], []]
+  say(sion)
+  say((sion["name"] == "tsugi", sion["sizes"][1] == 2.5, sion[7].count))
+}
+```
+
+```text
+["name":"tsugi","sizes":[1,0x1.4p+1,-3],7:["raw":.Data("Ynl0ZXM="),true:nil]]
+["name":"tsugi","sizes":[1,0x1.4p+1,-3],7:["raw":.Data("Ynl0ZXM="),true:nil],"more":[[:],[]]]
+(true, true, 2)
+```
+
+- A SION is wanted where the type says so: a variable or a field
+  declared `SION`, a parameter, what a function returns, an item of a
+  `[SION]`, what is assigned to `sion[key]`, and the other side of `==`.
+- Only what is written out is made one: a variable that holds a number
+  is the number, and its choice is named, `.int(n)`. A date has no
+  literal, and is `.date(d)`.
+- A `SION?` does not want a SION: `.some(1)` is written.
+- Between the brackets of `sion[key]` a key is an integer, a Text or a
+  SION as it is written, and nothing is made of it: a key of another
+  kind is named, `sion[SION.bool(true)]`.
+- The compilers do this by calling `SION::fromIntegerLiteral(1)` and
+  the like, which [any type may
+  have](literals.md#a-type-made-of-what-is-written-out).
+
 ## Reading
 
 | Written                  | Is                                 |
@@ -725,8 +775,6 @@ a SION, and is kept as a `.string`. A key given twice is an `.error`.
 
 ## What it does not have
 
-- No conversion from a number or a string written in the program:
-  `.int(1)` and `.string("x")` are written out.
 - No property list in its binary form, and of YAML one document to a
   text.
 - No sorting of keys by itself: they are written in the order they were

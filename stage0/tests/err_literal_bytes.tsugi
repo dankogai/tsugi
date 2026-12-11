@@ -1,0 +1,3 @@
+// A JSON has no function that makes one of Bytes written out.
+let j:JSON = 'abc'
+let main() { say(j) }

@@ -76,6 +76,56 @@ JavaScript: `JSON::parse("1")` is `.number(1.0)`, and is written back as
 digits, so that it reads back to the same one; `nan` and the infinities,
 which JSON does not have, are written `null`.
 
+## Written in the program
+
+Where a JSON is wanted, what is written out is one, with no choice
+named:
+
+| Written                 | Is                                         |
+| ----------------------- | ------------------------------------------ |
+| a number, `7` or `-2.5` | a `.number`, an integer as the float it is |
+| `true`, `false`         | a `.bool`                                  |
+| `"text"`, or a template | a `.string`                                |
+| `[a, b]`, `[]`          | an `.array`, of each item as a JSON        |
+| `[key: value]`, `[:]`   | an `.object`, of each value as a JSON      |
+| `nil`                   | `nil`                                      |
+
+```typescript
+let twice(json:JSON):JSON { [json, json] }
+
+let main() {
+  let name = "tsugi"
+  var json:JSON = [
+    "id": 7,
+    "tags": ["a", nil, true],
+    "about": ["name": .string(name), "note": `made of ${name}`],
+  ]
+  say(json)
+  json["id"] = 8
+  json["more"] = [1.5, [:]]
+  say(json)
+  say((json["id"] == 8, json["tags"][0] == "a", twice(1)))
+}
+```
+
+```text
+{"id":7,"tags":["a",null,true],"about":{"name":"tsugi","note":"made of tsugi"}}
+{"id":8,"tags":["a",null,true],"about":{"name":"tsugi","note":"made of tsugi"},"more":[1.5,{}]}
+(true, true, [1,1])
+```
+
+- A JSON is wanted where the type says so: a variable or a field
+  declared `JSON`, a parameter, what a function returns, an item of a
+  `[JSON]`, what is assigned to `json[key]`, and the other side of `==`.
+- Only what is written out is made one. `name` above is a variable that
+  holds a Text, so its choice is named, `.string(name)`; the template
+  beside it is written out, and needs none.
+- A `JSON?` does not want a JSON: `let j:JSON? = 1` is an error, and
+  `.some(1)` is written.
+- The compilers do this by calling `JSON::fromIntegerLiteral(7)` and
+  the like, which [any type may
+  have](literals.md#a-type-made-of-what-is-written-out).
+
 ## Reading
 
 | Written                 | Is                                           |
@@ -358,8 +408,6 @@ let main() {
 
 ## What it does not have
 
-- No conversion from a number or a string written in the program:
-  `.number(1.0)` and `.string("x")` are written out.
 - No integers apart from floats, and no keys but strings:
   [`SION`](SION.md) has both, and `json.toSION()` and `JSON(sion: value)`
   go between the two.

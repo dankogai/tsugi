@@ -239,6 +239,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   module to `use`, and no name a file can declare
 - [`JSON`](JSON.md) and [`SION`](SION.md), data that comes as text:
   `JSON::parse(text)` or `JSON(string: text)` reads it,
+  `let j:JSON = ["a": [1, true]]` is one written in the program,
   `json["user"]["langs"][0]` reaches in and `= value` there changes it,
   making what is on the way, and `JSON::stringify(json)` or
   `json.text()` writes it. Nothing fails: text that is not JSON, and a

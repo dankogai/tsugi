@@ -758,3 +758,15 @@ pieces that are not whole programs, a lone `struct` or a line of
 `use`, are marked `ts`, which colors the same: the two marks are how
 the check of the documents tells what to build and run from what only
 to show.
+
+"Now let's have values from literals, `let j:JSON = ["a": 1]`". Swift
+does this with a protocol for each kind of literal, and tsugi already
+had the two halves of a plainer way: `Type(label: x)` is
+`Type::fromLabel(x)`, and a number beside a `Complex` is made one by
+its `::fromReal`. So where a type is wanted and a literal is written,
+the literal is given to the function the type has for it,
+`::fromIntegerLiteral` and its six fellows, and no trait is declared.
+`JSON` and `SION` have them, and so may a type of the program's own.
+The compilers know none of the three by name. What stays strict is
+what was strict: only what is written out is made, not a variable that
+holds a number, and a `JSON?` wants its `.some`.

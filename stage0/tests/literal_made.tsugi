@@ -1,0 +1,73 @@
+// What is written out where a JSON or a SION is wanted is one.
+struct Box { .j:JSON, .s:SION }
+let same(j:JSON):JSON { j }
+let orSeven(s:SION = 7):SION { s }
+let made():SION { [1, [2: 'two'], -3.5] }
+
+// A type of the program's own is made of what is written out too, by
+// the functions it has for that.
+union Money { .cents(I64) }
+extend Money {
+  let ::fromIntegerLiteral(n:I64):Money { .cents(n * 100) }
+  let ::fromFloatLiteral(x:F64):Money { .cents(I64(x * 100.0)) }
+  let ::fromBoolLiteral(b:Bool):Money { .cents(if b { 1 } else { 0 }) }
+  let ::fromBytesLiteral(bytes:Bytes):Money { .cents(bytes.count) }
+  let ::fromArrayLiteral(items:[Money]):Money { .cents(total(items)) }
+  let ::fromMapLiteral(fields:[Bytes:Money]):Money {
+    .cents(total(fields.map({ $0.value })) + fields.count)
+  }
+}
+let total(of:[Money]):I64 {
+  of.reduce(0, { sum, each in sum + match each { .cents(n) => n } })
+}
+
+let main() {
+  // A number, a Bool, an array and a map, and `nil` as it was.
+  let a:JSON = 1
+  let b:JSON = -2.5
+  let c:JSON = true
+  let d:JSON = [1, 2.5, false, nil, [3], [String('k'): 1]]
+  let e:JSON = [String('a'): 1, String('b'): [true, nil]]
+  say((a, b, c, d, e))
+  let empty:[JSON] = [[], [:]]
+  say(empty)
+  // In a SION an integer stays one, Bytes are data, and a key is a SION.
+  let s:SION = [1: 2, true: [3.5, 'data', nil], [4]: [:]]
+  say(s)
+  let inner = s[SION.bool(true)]
+  say((s[1].int, inner[0].float, inner[1].data, inner[2].isNil))
+  // Wherever one is wanted: an argument, a default, what is returned, a
+  // field, an element, a branch.
+  say((same(1), same([1, 2]), orSeven(), orSeven(1.5), made()))
+  let p = Box(1, 2)
+  let q = Box { j: [1], s: [1: 1] }
+  say((p.j, p.s, q.j, q.s))
+  let xs:[SION] = [1, 2.5, [3]]
+  let m:SION = if a == 1 { 1 } else { [2] }
+  say((xs, m, JSON.array([1, 2]), JSON?.some(1)))
+  // Assigned, and compared with.
+  var k:JSON = [1, 2]
+  k[0] = 5
+  say(k)
+  k = 3
+  say((k, k == 3, k != 3.5, d[0] == 1, d[2] == false))
+  var t:SION = [:]
+  t[1] = 'x'
+  t[2] = [1, 2]
+  t[SION.bool(false)] = 2.5
+  say(t)
+  // A number may have a sign, or be arithmetic of numbers written out;
+  // an integer in a JSON is the float it is, and as large as an Int64.
+  let n:JSON = 1 + 2
+  let most:SION = 9223372036854775807
+  let least:SION = -9223372036854775807
+  let wide:JSON = 9007199254740993
+  say((n, most, least, wide, a.number == .some(1.0)))
+  // The function can be called by name, as any `Type(label: value)`.
+  say((JSON(integerLiteral: 4), SION(arrayLiteral: [1, 'a']),
+    SION::fromFloatLiteral(0.5)))
+  // The program's own.
+  let price:Money = 3
+  let prices:[Money] = [1, 2.5, true, 'four', [1, 1], ['a': 1, 'b': 2]]
+  say((total([price]), prices.map({ total([$0]) }), total(prices)))
+}

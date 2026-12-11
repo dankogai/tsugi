@@ -297,6 +297,35 @@ let main() {
 {"b":1,"a":{"z":null,"y":2},"B":3}
 ```
 
+## Walking
+
+A JSON is a [sequence](Sequence.md) of its keys with their values. Of
+an array each `key` is the place of an item, as a `.number`, and of an
+object it is the name, as a `.string`, in the order they were set. Any
+other value is an empty one.
+
+```tsugi
+let main() {
+  let json = JSON::parse("{\"name\": \"tsugi\", \"tags\": [\"wasm\", null]}")
+  for (key, value) in json { say((key, value)) }
+  for (key, value) in json["tags"] { say((key.int ?? -1, value)) }
+  say(json.map({ $0.key.string ?? "" }))
+  say(json["tags"].filter({ !$0.value.isNil }).count)
+}
+```
+
+```text
+("name", "tsugi")
+("tags", ["wasm",null])
+(0, "wasm")
+(1, null)
+[name, tags]
+1
+```
+
+It is one level at a time, and `json.count`, `json.array` and
+`json.sorted()` are still a JSON's own.
+
 ## What it does not have
 
 - No conversion from a number or a string written in the program:

@@ -722,3 +722,15 @@ a file that was read is still written back in its own order. The
 default wants `<` between any two keys of a SION, which may be of any
 kind, so a SION became `Comparable`: by kind first, and an integer and
 a float in one order as the numbers they are.
+
+"Now let's walk a JSON or SION as a sequence". swift-sion had the
+answer this time: its SION is a sequence of a key and a value, where an
+array's key is the place of the item as an integer, and anything that
+is neither an array nor a dictionary is empty. tsugi's does the same,
+and its JSON too, with a `.number` and a `.string` for keys where
+swift-json has a type of its own for them. Being a sequence brings
+`map` and `filter` and the rest; what a SION had under the same names
+already, `count`, `array` and the day-old `sorted`, stays its own. The
+walk is of one level, so going deeper is a function that calls itself;
+swift-sion's `walk`, which does that for you, is in the list of what
+is still to do.

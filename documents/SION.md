@@ -302,6 +302,56 @@ let main() {
 true
 ```
 
+## Walking
+
+A SION is a [sequence](Sequence.md) of its keys with their values:
+
+| Of             | Each `key` is             | Each `value` is  |
+| -------------- | ------------------------- | ---------------- |
+| an array       | the place, as an `.int`   | the item there   |
+| a dictionary   | the key, in the order set | what it holds    |
+| any other kind | nothing: it is empty      |                  |
+
+So `for (key, value) in sion` walks one level of it, and what every
+sequence has, `map`, `filter`, `reduce`, `first`, `lazy`, it has.
+
+```tsugi
+let leaves(sion:SION, at:Text):[Text] {
+  if sion.first == nil { return [`${at} = ${sion}`] }
+  sion.flatMap({ leaves($0.value, `${at}/${$0.key}`) })
+}
+
+let main() {
+  let sion = SION::parse("[\"name\": \"tsugi\", \"tags\": [\"wasm\", nil], 7: true]")
+  for (key, value) in sion { say((key, value)) }
+  for (key, value) in sion["tags"] { say((key, value)) }
+  say(sion.map({ $0.key }))
+  say(sion.filter({ $0.value.string != nil }).count)
+  for pair in sion["name"] { say(pair) }
+  for line in leaves(sion, "") { say(line) }
+}
+```
+
+```text
+("name", "tsugi")
+("tags", ["wasm",nil])
+(7, true)
+(0, "wasm")
+(1, nil)
+["name", "tags", 7]
+1
+/"name" = "tsugi"
+/"tags"/0 = "wasm"
+/"tags"/1 = nil
+/7 = true
+```
+
+- It is one level at a time: to go to the bottom, a function calls
+  itself on each `value`, as `leaves` does.
+- `sion.count`, `sion.array` and `sion.sorted()` are still a SION's
+  own, not the sequence's: the count of its items, the array if it is
+  one, and [the value with its keys in order](#keys-in-order).
+
 ## To JSON and back
 
 | Written              | Is                                             |

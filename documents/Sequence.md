@@ -232,6 +232,7 @@ A [`Text`](Text.md) is one too, of its characters, and its
 | [`Stride<I>`](Range.md#a-step) | every `n`th integer of a range         |
 | `Bytes`     | each [`Byte`](Bytes.md#byte)                              |
 | `Iterator<T>` | what is left of the walk                                |
+| [`JSON`](JSON.md#walking), [`SION`](SION.md#walking) | each `(key, value)` of an array or of an object |
 
 ```tsugi
 let main() {

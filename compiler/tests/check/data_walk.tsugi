@@ -1,0 +1,60 @@
+// A SION and a JSON are walked as sequences of keys and values.
+let sion = SION::parse('["b": 1, "a": [10, 20, ["x": nil]], 3: true]')
+for (key, value) in sion { say((key, value)) }
+// An array's keys are the places of its items.
+for (key, value) in sion[String('a')] { say((key, value)) }
+// What is neither has nothing to walk.
+for pair in SION.int(1) { say(pair) }
+for pair in sion[String('none')] { say(pair) }
+say((SION.string(String('text')).first, SION::parse('[]').first))
+// What a sequence has, it has.
+say(sion.map({ $0.key }))
+say(sion.filter({ !$0.value.isNil }).count)
+say(sion.reduce(0, { $0 + ($1.value.int ?? 0) }))
+say((sion.first, sion.every({ $0.key.kind != String('Nil') })))
+say(sion.enumerated().map({ ($0.offset, $0.element.key) }))
+for (key, value) in sion.lazy.filter({ $0.key.string != nil }) { say(key) }
+// Its own functions are still its own.
+say((sion.count, sion.array, sion[String('a')].array, sion.sorted()))
+// To the bottom of it, by a function that calls itself.
+let isLeaf(x:SION):Bool {
+  match x {
+    .array(_) => false,
+    .dictionary(_) => false,
+    _ => true,
+  }
+}
+let leaves(x:SION):I64 {
+  if isLeaf(x) { return 1 }
+  x.reduce(0, { $0 + leaves($1.value) })
+}
+say(leaves(sion))
+let paths(x:SION, at:Bytes, var out:[Bytes]) {
+  if isLeaf(x) {
+    out.push(at ++ ' = ' ++ SION::stringify(x).bytes)
+    return
+  }
+  for (key, value) in x {
+    paths(value, at ++ '/' ++ SION::stringify(key).bytes, var out)
+  }
+}
+var found:[Bytes] = []
+paths(sion, '', var found)
+for line in found { say(line) }
+
+let json = JSON::parse('{"b": 1, "a": [10, 20, {"x": null}], "c": true}')
+for (key, value) in json { say((key, value)) }
+for (key, value) in json[String('a')] { say((key, value, key.number)) }
+for pair in JSON.number(1.0) { say(pair) }
+say(json.map({ $0.key.string ?? String('?') }))
+say(json[String('a')].map({ $0.key.int ?? -1 }))
+say((json.count, json.first, json.sorted().first))
+let depth(x:JSON):I64 {
+  var deepest = 0
+  for (_, value) in x {
+    let d = depth(value)
+    if d > deepest { deepest = d }
+  }
+  deepest + 1
+}
+say(depth(json))

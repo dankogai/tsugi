@@ -24131,6 +24131,56 @@ extend JSON {
     }
   }
 }
+
+// ---- A JSON and a SION as sequences ----
+
+// An array is the sequence of its items, each with its place as the
+// key, and a dictionary that of its keys with their values, in the
+// order they were set. A value of any other kind is an empty one.
+extend SION:Sequence<(key:SION, value:SION)> {
+  let .iterator():Iterator<(key:SION, value:SION)> {
+    match self {
+      .array(items) => {
+        var at = [0]
+        Iterator({
+          if at[0] >= items.count { return nil }
+          at[0] += 1
+          .some((key: SION.int(at[0] - 1), value: items[at[0] - 1]))
+        })
+      }
+      .dictionary(fields) => fields.iterator(),
+      _ => Iterator({ nil }),
+    }
+  }
+}
+
+// The same of a JSON: the key of an item is its place as a `.number`,
+// and that of a value in an object its name as a `.string`.
+extend JSON:Sequence<(key:JSON, value:JSON)> {
+  let .iterator():Iterator<(key:JSON, value:JSON)> {
+    match self {
+      .array(items) => {
+        var at = [0]
+        Iterator({
+          if at[0] >= items.count { return nil }
+          at[0] += 1
+          .some((key: JSON.number(F64(at[0] - 1)), value: items[at[0] - 1]))
+        })
+      }
+      .object(fields) => {
+        let inner = fields.iterator()
+        Iterator({
+          if let pair = inner.next() {
+            .some((key: JSON.string(pair.key), value: pair.value))
+          } else {
+            nil
+          }
+        })
+      }
+      _ => Iterator({ nil }),
+    }
+  }
+}
 '''
 
 export let bigint = '''\

@@ -2103,6 +2103,10 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   what writes the value then writes them so. A `SION` is `Comparable`:
   by kind, `nil`, truths, numbers, dates, strings, data, exts, arrays
   and dictionaries, and by value within a kind.
+- A `JSON` and a `SION` are each a `Sequence` of `(key, value)`: of an
+  array the places of its items, as a `.number` or an `.int`, with the
+  items, of an object or a dictionary its keys with their values, and
+  of any other kind nothing. `for (key, value) in sion` walks one level.
 - `sion.toYAML()`, `sion.toXML()` and `sion.toTOML()` are a `SION` as a
   `Text` in YAML, as a property list in XML, and in TOML, and
   `SION(yaml: text)`, `SION(xml: text)` and `SION(toml: text)` read

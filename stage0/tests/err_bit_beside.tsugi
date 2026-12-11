@@ -1,0 +1,4 @@
+let main() {
+  let on = true
+  say(on + 2)
+}

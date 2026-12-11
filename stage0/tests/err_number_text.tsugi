@@ -1,1 +1,1 @@
-let main() { say(I64(true)) }
+let main() { say(I64([1])) }

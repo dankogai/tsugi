@@ -63,7 +63,7 @@ gentler introduction read [tour.md](tour.md) first.
 | `BigInt` | `42n` `0xffn` `0b101n` `1_000n` | an integer of any size: an integer with `n` right after it, as its text has |
 | float   | `1.5` `1e9` `2.5e-3`             | a point needs a digit on both sides                      |
 | float   | `0x1.8p3` `0x.8p1` `0x1p-1074`   | hex digits, then `p` and a power of two; `p` is required |
-| Bool    | `true` `false`                   |                                                          |
+| Bool    | `true` `false`                   | and `0` and `1` where a `Bool` is wanted: see [Bool.md](Bool.md#a-bit) |
 | nil     | `nil`                            | `nil` where a `T?` is wanted, else the value of `Nil`   |
 | Bytes   | `'text'` `'''text'''`            | printable ASCII and escapes; `'''` may span lines        |
 | Text    | `"text"` `"""text"""` `` `n: ${n}` `` | UTF-8 and escapes; see [Texts](#texts). Not read by stage0 |
@@ -125,7 +125,7 @@ own](literals.md#a-type-made-of-what-is-written-out) may declare them.
 | `Byte`                   | one element of a `Bytes`; see [Bytes.md](Bytes.md#byte)   |
 | `Float64`, or `F64`      | IEEE 754 binary64; see [FloatingPoint.md](FloatingPoint.md) |
 | `Float32`, or `F32`      | IEEE 754 binary32; see [FloatingPoint.md](FloatingPoint.md#float32)   |
-| `Bool`                   | `true` and `false`                                        |
+| `Bool`, or `Bit`         | `true` and `false`, the integer of one bit; see [Bool.md](Bool.md#a-bit) |
 | `Nil`                    | `nil` and nothing else; see [Optional.md](Optional.md#nil) |
 | `Bytes`                  | a sequence of `Byte`                                      |
 | `[T]`, or `Array<T>`     | a sequence of `T` that can grow at its end                |
@@ -1041,9 +1041,11 @@ trait Integer: Numeric + Equatable + Comparable + Printable {
   let .plusNocheck(y:Self):Self; let .minusNocheck(y:Self):Self
   let .timesNocheck(y:Self):Self; let .divNocheck(y:Self):Self
   let ::pow(base:Self, exponent:Self, modulus:Self):Self
+  let ::parse(s:Bytes):Self?
 }
 trait SignedInteger   { let .unaryMinus():Self }
 trait UnsignedInteger {}
+trait BinaryInteger   {}  // what has `.bits`
 trait ElementaryFunctions {
   let ::exp(x:Self):Self; let ::log(x:Self):Self
   let ::pow(x:Self, y:Self):Self; let .sqrt():Self
@@ -1067,8 +1069,10 @@ trait FloatingPoint: Numeric + ElementaryFunctions + Printable {
 }
 ```
 
-`Numeric` is every integer and float type; `Integer` every integer type,
-each of which is also `SignedInteger` or `UnsignedInteger`; and
+`Numeric` is every integer and float type, and `Bool`, the integer of
+one bit; `Integer` every integer type, each of which is also
+`SignedInteger` or `UnsignedInteger`; `BinaryInteger` is every integer
+type and `BigInt`, and gives them [`bits`](Integers.md#one-by-one); and
 `FloatingPoint` is `Float64` and `Float32`, and asks for the functions of
 JavaScript's `Math`, which [FloatingPoint.md](FloatingPoint.md#the-functions-of-math)
 lists. `ElementaryFunctions` has those of them that complex numbers have
@@ -1230,21 +1234,21 @@ From loosest to tightest binding, in Swift's precedence groups:
 | `<` `<=` `>` `>=`           | any type with [`Comparable`](#standard-traits) | comparisons do not chain   |
 | `??`                        | `T?` and `T`                         | the left side's value, or else the right; groups right to left |
 | `..<` `...`                 | two integers of one type             | a [`Range`](#ranges); they do not chain |
-| `+` `-`                     | numbers, or a type with `plus`, `minus` | see below                  |
+| `+` `-`                     | numbers, a `Bool`, or a type with `plus`, `minus` | see below; a `Bool` is an integer of [one bit](Bool.md#a-bit) in these and in `*` `/` `%` `&+` `&-` `&*` |
 | `&+` `&-`                   | integers, or a type with `plusNocheck`, `minusNocheck` | wrapping around; level of `+` |
 | `++`                        | `Bytes`, `[T]`                  | concatenation; level of `+`   |
-| `\|` `~`                    | `Int64`, or a type with `union`, `difference` | bitwise or, exclusive or; level of `+` |
+| `\|` `~`                    | integers, a `Bool`, or a type with `union`, `difference` | bitwise or, exclusive or; level of `+` |
 | `*` `/`                     | numbers, or a type with `times`, `div` | see below                   |
 | `%`                         | integers, or a type with `rem`       | remainder; level of `*`       |
 | `&*` `&/`                   | integers, or a type with `timesNocheck`, `divNocheck` | wrapping around; level of `*` |
-| `&`                         | `Int64`, or a type with `intersection` | bitwise and; level of `*`   |
+| `&`                         | integers, a `Bool`, or a type with `intersection` | bitwise and; level of `*`   |
 | `<<` `>>`                   | `Int64`                              | smart shifts; `>>` keeps the sign; they do not chain |
 | `&<<` `&>>`                 | `Int64`                              | shifts by the amount modulo the bits |
 | `**`                        | numbers, complex numbers, or a type with its function | a power; groups right to left |
 | `&**`                       | integers, or a type with its function | wrapping around; level of `**` |
 | unary `-` `+`               | numbers, or a type with `unaryMinus`, `unaryPlus` |                  |
 | unary `!`                   | `Bool`                               | level of unary `-`            |
-| unary `~`                   | `Int64`                              | every bit flipped; level of unary `-` |
+| unary `~`                   | integers, a `Bool`                   | every bit flipped; level of unary `-` |
 | `try`                       | `Result<T, E>`, `T?`                 | the value, or else the function returns the failure; level of unary `-` |
 | `await`                     | `Promise<T>`                         | the value, when it is there; in an `async` function; level of unary `-` |
 | `f(args)` `x[i]` `x.name` `x^` |                                   | calls, indexing, fields, [references](#references) |
@@ -1603,6 +1607,8 @@ them to be `Int64`.
 | `sequence(state: s, next: f)` | `S`, `(var S):T?` | `Iterator<T>` | `f(var s)` again and again until it gives `nil`; `f` changes `s` to remember |
 | `I64(x)` `Int64(x)` | `Float64` or `Float32`  | `Int64`     | `x` without its fraction                                     |
 | `I64(x)` `U8(x)` and each other integer type | any integer, a float or a `Byte` | that type | the same number; traps if it does not fit          |
+| `I64(b)` `U8(b)` and each other integer type | `Bool` | that type | 1 for `true` and 0 for `false` |
+| `Bool(n)` `Bit(n)`  | any integer             | `Bool`      | `false` for 0 and `true` for 1; traps for any other, and `Bool(2)` written out is an error |
 | `I64(s)` `U8(s)` and each other integer type | `Text` or `Bytes` | that type | the integer that all of `s` is, as `Int64::parse` reads one; traps if it is none of the type, so `I64(n.text())` is `n` |
 | `Byte(n)`           | any integer             | `Byte`      | the byte with that number; traps unless 0 to 255             |
 | `F64(n)` `Float64(n)` | any integer           | `Float64`   | the nearest float to `n`                                     |
@@ -2007,6 +2013,9 @@ knows about UTF-8 or about upper and lower case.
 | `s.unescape()`          | `Bytes?` | the Bytes a literal with `s` between its quotes is; `nil` for a `\` that begins no escape |
 | `s.text()` `Text(s)`    | `Text`         | `s`, which must be ASCII: a byte past `~`, 0x7e, traps      |
 | `Int64::parse(s)`       | `I64?`  | the integer that `s` is; a function of `Int64`, not `Bytes` |
+| `U8::parse(s)` and each other integer type | that type, optional | the same, and `nil` too if the integer does not fit the type |
+| `n.bits`                | `Bits<Int64>`, or of the type of `n` | the bits of the integer `n` as a [sequence](#sequences) of `Bool`, the lowest first, with `count`; `n.bits[i]` is read, and set in a `var` `n`; a `BigInt` has it too; see [Integers.md](Integers.md#one-by-one) |
+| `b.flip()`              |         | turns the `Bool` `b` over where it is, a `var`, an element or a field: `n.bits[i].flip()` |
 | `n.text(radix: r, sign: s, prefix: p)` | `Text`         | the integer `n` in base `r`, 2 to 36, 10 if left out; `+` before a positive `n` if `s`, and `0x`, `0o` or `0b` for 16, 8 and 2 if `p`; see [Integers.md](Integers.md#in-other-bases) |
 | `n.hex` `n.oct` `n.bin` | `Text`         | `n.text(radix: 16, sign: true, prefix: true)` and the same of 8 and 2; no sign for an unsigned `n` |
 | `x.text(radix: r, sign: s, prefix: p, expsign: e)` | `Text`         | the float `x` in decimal, as `%.17g`, or with `radix: 16` a hex float; see [FloatingPoint.md](FloatingPoint.md#choosing-the-form-xtext) |
@@ -2039,7 +2048,8 @@ knows about UTF-8 or about upper and lower case.
   number outside `Int64`. This is stricter than `F64(s)`, which reads the
   number at the start and ignores the rest. `I64(s)` reads what
   `Int64::parse(s)` does and is the integer itself, and traps where that
-  gives `nil`.
+  gives `nil`. `I8::parse`, `U8::parse` and the other integer types read
+  the same, and give `nil` for a number outside the type.
 
 ### Regular expressions
 

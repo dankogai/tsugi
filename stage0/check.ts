@@ -3523,6 +3523,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const minus = negated;
         negated = false;
         const want = hint === undefined ? INT : prune(hint);
+        if (want.k === "bool") {
+          // A Bool is an integer of one bit: 0 is `false` and 1 is `true`,
+          // and no other integer is one.
+          if ((e.text !== "0" && e.text !== "1") || (minus && e.text === "1")) {
+            fail(e.pos, "integer literal is out of range for Bool");
+          }
+          replace(e, { k: "bool", pos: e.pos, value: e.text === "1" });
+          return BOOL;
+        }
         if (want.k === "sized") {
           const [low, high] = intRange(want);
           const n = minus ? -BigInt(e.text) : BigInt(e.text);
@@ -3801,6 +3810,21 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "call": {
         if (e.args.some((a) => a.k === "inout" && copied(a.e))) {
           copyArgs(e, drop);
+          return exprInner(e, hint, drop);
+        }
+        if (
+          e.callee.k === "field" && e.callee.name === "flip" &&
+          e.args.length === 0 && prune(expr(place(e.callee.e))).k === "bool"
+        ) {
+          // `b.flip()` turns a Bool over where it is: `flipBit(var b)` of
+          // core.tsugi, which is given the variable, element or field.
+          const at = e.callee.e;
+          changed(at, "which `flip` cannot turn over");
+          Object.assign(e, {
+            k: "call",
+            callee: { k: "var", pos: e.pos, name: "core.flipBit" },
+            args: [{ k: "inout", pos: at.pos, e: at }],
+          });
           return exprInner(e, hint, drop);
         }
         let name = global(e.callee);
@@ -4282,12 +4306,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             unify(exprInner(e, made, drop), made);
             return made;
           }
-          if (isTextual(t) && made.k !== "byte") {
+          if ((isTextual(t) || t.k === "bool") && made.k !== "byte") {
             // `I64(text)` is the integer that the text is, the work of
-            // `integerOfText` in core.tsugi.
+            // `integerOfText` in core.tsugi; `I64(b)` of a Bool is 0 or 1,
+            // the work of `integerOfBit`.
+            const name = t.k === "bool"
+              ? "core.integerOfBit"
+              : "core.integerOfText";
             Object.assign(e, {
               k: "call",
-              callee: { k: "var", pos: e.pos, name: "core.integerOfText" },
+              callee: { k: "var", pos: e.pos, name },
               args: e.args,
             });
             unify(exprInner(e, made, drop), made);
@@ -4302,12 +4330,44 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               "argument 1 of `" + e.name + "` must be " +
                 (made.k === "byte"
                   ? "an integer"
-                  : "a number, a Byte, Bytes or Text") +
+                  : "a number, a Byte, a Bool, Bytes or Text") +
                 ", found " + showType(t),
             );
           }
           e.conv = showType(made);
           return made;
+        }
+        if (
+          e.mod === undefined && e.labels === undefined &&
+          e.args.length === 1 && e.of === undefined && !e.std &&
+          (e.name === "Bool" ||
+            (e.name === "Bit" && !isType(info, bare(mod, "Bit"))))
+        ) {
+          // `Bool(n)` is `false` of 0 and `true` of 1, and no other
+          // integer is one: the work of `bitOf` in core.tsugi. `Bit` is
+          // the same type by its other name.
+          // One written out is known here: `Bool(2)` does not compile.
+          const t = prune(
+            expr(e.args[0], e.args[0].k === "int" ? BOOL : undefined),
+          );
+          if (t.k === "bool") {
+            // It is where `Bool(...)` was written.
+            replace(e, { ...e.args[0], pos: e.pos });
+            return BOOL;
+          }
+          if (!isInteger(t)) {
+            fail(
+              e.args[0].pos,
+              "argument 1 of `" + e.name + "` must be an integer, found " +
+                showType(t),
+            );
+          }
+          Object.assign(e, {
+            k: "call",
+            callee: { k: "var", pos: e.pos, name: "core.bitOf" },
+            args: e.args,
+          });
+          return exprInner(e, hint, drop);
         }
         if (e.std && e.name.startsWith("Tuple")) {
           // A tuple is a struct of core's, its members the fields `_0`,
@@ -4792,8 +4852,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (e.op === "~") {
           const t = prune(expr(e.e, hint));
           if (t.k === "sized") return t;
-          if (isBig(t)) {
-            // `~x` of a BigInt is `x.bitNot()`.
+          if (isBig(t) || t.k === "bool") {
+            // `~x` of a BigInt is `x.bitNot()`, and so it is of a Bool.
             const callee: Expr = {
               k: "field",
               pos: e.pos,
@@ -4919,9 +4979,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const rt = shift || isBig(lt) || literal(e.r)
             ? undefined
             : prune(expr(e.r));
-          if (isBig(lt) || isBig(rt)) {
-            const made = (x: Expr) =>
-              !shift && numeral(x) ? fromReal(x, BIG) : x;
+          // And of a Bool, the integer of one bit, with a 0 or a 1
+          // written beside it the bit that it is. It has no shifts.
+          const bit = !shift && (lt?.k === "bool" || rt?.k === "bool");
+          if (isBig(lt) || isBig(rt) || bit) {
+            const made = (x: Expr) => {
+              if (bit) {
+                if (literal(x)) expect(x, BOOL, what);
+                return x;
+              }
+              return !shift && numeral(x) ? fromReal(x, BIG) : x;
+            };
             const callee: Expr = {
               k: "field",
               pos: e.pos,
@@ -4999,8 +5067,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             : literal(e.r) && !numeral(e.l)
             ? prune(expr(e.l, numberHint(hint)))
             : undefined;
+          // And on a Bool, which is an integer of one bit with its
+          // arithmetic in core.tsugi.
           const own = (t: Type | undefined) =>
-            t !== undefined && (t.k === "adt" || t.k === "param");
+            t !== undefined &&
+            (t.k === "adt" || t.k === "param" || t.k === "bool");
           let rt: Type | undefined = undefined;
           if (!literal(e.r) && (lt === undefined || !own(lt))) {
             rt = prune(expr(e.r));
@@ -5018,6 +5089,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
                 info.fns.has(t.name + "::fromReal")
               ? fromReal(other, t)
               : other;
+            // A number written out before a Bool is the bit that it is.
+            if (t.k === "bool" && !own(lt) && literal(e.l)) {
+              expect(e.l, BOOL, what);
+            }
             const [l, r] = own(lt) ? [e.l, promoted] : [promoted, e.r];
             const callee: Expr = {
               k: "field",
@@ -5681,6 +5756,22 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               target.namePos,
               "`" + COUNT + "` cannot be assigned to; use `push` and `pop`",
             );
+          }
+          if (target.name === "bits" && (isInteger(base) || isBig(base))) {
+            // The bits of a number are the number: what is assigned to
+            // `n.bits`, as `n.bits[i] = true` does once it has changed
+            // its copy of them, is put in `n`.
+            const bits: Type = { k: "adt", name: "core.Bits", args: [base] };
+            expect(e.value, bits, "assigned value");
+            const value: Expr = {
+              k: "field",
+              pos: e.value.pos,
+              e: e.value,
+              name: "of",
+              namePos: e.value.pos,
+            };
+            replace(e, { k: "assign", pos: e.pos, target: target.e, value });
+            return exprInner(e, undefined, true);
           }
           const stored = base.k === "adt" &&
             info.adts.get(base.name)?.fields?.some((f) =>

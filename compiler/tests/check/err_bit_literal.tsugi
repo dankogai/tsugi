@@ -1,0 +1,4 @@
+let main() {
+  let on:Bool = 2
+  say(on)
+}

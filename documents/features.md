@@ -103,7 +103,15 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   are read back
 - `nan` is written `nan` in both forms, never with a sign; infinity is `inf`
   and `-inf` in decimal, `+inf` and `-inf` in hex
-- `Bool`
+- `Bool`, which is `Bit` by another name, the integer of one bit: `0` is
+  `false` and `1` is `true` where one is wanted, and no other integer is;
+  `Bool(n)` takes 0 and 1 and traps on the rest, `I64(b)` is 0 or 1;
+  `+ - * / %` trap where the result does not fit one bit and `&+ &- &*`
+  wrap around; `& | ~` are of its bit; `b.flip()` turns one over in
+  place
+- `n.bits` is the bits of an integer of any size, or of a `BigInt`, as a
+  sequence of `Bool`, the lowest first: `n.bits[i]` is read, set with
+  `n.bits[i] = true` and turned over with `n.bits[i].flip()`
 - `Bytes`, a sequence of bytes, quoted with `'`: `'text'`, or
   `'''text'''` over several lines. Only printable ASCII is written as it
   is; anything else is an escape, `\t` or `\xNN`, so `次` is
@@ -374,7 +382,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `I64?`, `startsWith` and `endsWith` a `Bool`; `s.splitted(separator: sep)`
   and `s.lines()` give a `[Bytes]` that `parts.joined(separator: sep)` puts
   back together; `s.trim()` drops white space at both ends; and `Int64::parse(s)` is
-  an `I64?`, `nil` unless all of `s` is an integer that fits
+  an `I64?`, `nil` unless all of `s` is an integer that fits, as
+  `U8::parse(s)` and that of every other integer type is for its own
 - output: `say(x)` writes `x` and a newline to standard output, and
   `warn(x)` to standard error, as in Perl; `print(x)` and `eprint(x)` are
   the two without the newline;

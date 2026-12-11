@@ -1,1 +1,1 @@
-err_bits_let.tsugi:3:3: error: cannot assign to `x`: declare it with `var`
+err_bits_let.tsugi:3:3: error: `n` is a `let`, whose elements cannot be assigned to: declare it with `var`

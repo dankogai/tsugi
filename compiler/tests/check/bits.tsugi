@@ -1,0 +1,94 @@
+// `n.bits` is the bits of an integer as Bools, the lowest first:
+// `n.bits[i]` is the one worth 2^i, which can be read, set and flipped.
+struct Pixel { .rgb:U32, .flags:U8 = 0 }
+
+let ones<N:BinaryInteger>(n:N):I64 {
+  var count = 0
+  for b in n.bits { count += I64(b) }
+  count
+}
+
+let main() {
+  var n = 5
+  say((n.bits[0], n.bits[1], n.bits[2], n.bits[63], n.bits.count))
+  // Setting one changes the number.
+  n.bits[1] = true
+  say(n)
+  n.bits[0] = 0
+  n.bits[4] = 1
+  say(n)
+  // And so does turning one over.
+  n.bits[4].flip()
+  n.bits[3].flip()
+  say(n)
+  // The highest of a signed integer is its sign.
+  n.bits[63] = 1
+  say((n, n == I64::min + 14))
+  var small:I8 = 0
+  small.bits[7] = true
+  say((small, small.bits.count, small.bits))
+  small.bits[7].flip()
+  small.bits[0].flip()
+  say((small, (-1 - small).bits))
+  // Every integer type has as many as its size.
+  let a:U8 = 0xa5
+  let b:I16 = -2
+  let c:U16 = 0x8001
+  let d:I32 = 0x7fffffff
+  let e:U32 = 0x80000000
+  let f:U64 = U64::max
+  say((a.bits.count, b.bits.count, c.bits.count, d.bits.count))
+  say((e.bits.count, f.bits.count, 0.bits.count))
+  say((a.bits, ones(a), ones(b), ones(c), ones(d), ones(e), ones(f), ones(-1)))
+  say((b.bits[0], b.bits[15], c.bits[15], d.bits[31], e.bits[31], f.bits[63]))
+  var wide:U64 = 0
+  wide.bits[63] = true
+  wide.bits[0] = true
+  say((wide, wide.hex))
+  // They are a sequence of Bools.
+  let low = a.bits.map({ if $0 { 1 } else { 0 } })
+  say((low, a.bits.filter({ $0 }).count))
+  var text = ''
+  for bit in a.bits { text = (if bit { '1' } else { '0' }) ++ text }
+  say((text, a.textRadix(2)))
+  for (i, bit) in U8(6).bits.enumerated() { if bit { say(i) } }
+  // In an array, a field and a global, and through an index worked out
+  // once.
+  var ns = [1, 2, 4]
+  ns[1].bits[0] = true
+  ns[2].bits[2].flip()
+  say(ns)
+  var p = Pixel(rgb: 0)
+  p.rgb.bits[31] = 1
+  p.flags.bits[1].flip()
+  var ps = [p, p]
+  ps[1].flags.bits[0] = !ps[1].flags.bits[0]
+  say((p.rgb.hex, p.flags, ps[1].flags, ps[0].flags))
+  var calls = 0
+  let next = {
+    calls += 1
+    calls
+  }
+  ns[0].bits[next()] = true
+  ns[0].bits[next()].flip()
+  say((ns, calls))
+  mask.bits[3] = true
+  mask.bits[0].flip()
+  say(mask)
+  // A view is a value: one that is kept can be changed by itself, and
+  // put back.
+  var view = n.bits
+  view[63] = false
+  view[0] = true
+  say((view.of, n == I64::min + 14))
+  n.bits = view
+  say(n)
+  n.bits = 0.bits
+  say(n)
+  // Each bit is a Bit: it adds, and it is 0 or 1 where one is wanted.
+  var sieve:U32 = 0
+  for i in 0 ..< 32 { sieve.bits[i] = i % 3 == 0 }
+  say((sieve.hex, sieve.bits[0] + sieve.bits[1], sieve.bits[3] & 1))
+}
+
+var mask:U8 = 0

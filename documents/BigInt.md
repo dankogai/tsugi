@@ -195,6 +195,49 @@ true
 - `x.bitWidth` is the number of bits the size of `x` takes, without its
   sign: 0 for 0, and 101 for 2¹⁰⁰.
 
+### One by one
+
+`x.bits` is the bits of `x` as [Bools](Bool.md#a-bit), the lowest first,
+as [an integer's](Integers.md#one-by-one) are.
+
+```typescript
+let main() {
+  var x = 5n
+  say((x.bits, x.bits.count, x.bits[0], x.bits[1], x.bits[200]))
+  x.bits[1] = true
+  x.bits[0].flip()
+  say(x)
+  x.bits[100] = 1
+  say((x == 2n ** 100n + 6, x.bits.count))
+  x.bits[100].flip()
+  say((x, x.bits))
+  let m = -8n
+  say((m.bits, m.bits[2], m.bits[3], m.bits[200]))
+  var ones = 0
+  for bit in (2n ** 100n - 1).bits { ones += I64(bit) }
+  say(ones)
+}
+```
+
+```text
+([true, false, true], 3, true, false, false)
+6n
+(true, 101)
+(6n, [false, true, true])
+([false, false, false, true], false, true, true)
+100
+```
+
+- `x.bits[i]` reads the bit worth 2^i, `x.bits[i] = true` sets it in
+  `x`, and `x.bits[i].flip()` turns it over, as for an integer.
+- There are `x.bitWidth` of them, as many as the size of `x` takes: 3 of
+  `5n`, none of `0n`. They are what a `for` goes through.
+- It has no last bit, though: past them every bit is that of its sign,
+  `false` of a positive number and `true` of a negative one, as in an
+  integer of any width. Reading one never traps, and setting one makes
+  the number as long as it takes; clearing its highest makes it shorter.
+  Only an index below 0 **traps**.
+
 ## To and from other types
 
 ```typescript
@@ -310,6 +353,7 @@ true
 | `a.signum`               | `Int64`   | -1, 0 or 1                            |
 | `a.isZero`               | `Bool`    | whether it is 0                       |
 | `a.bitWidth`             | `Int64`   | the bits its size takes               |
+| `a.bits`                 | `Bits<BigInt>` | [its bits](#one-by-one) as Bools, the lowest first; `a.bits[i]` is read, set and flipped |
 | `I64(a)`, `U8(a)` and the others | that type | the same number, or a trap    |
 | `a.i64`                  | `Int64`   | its lowest 64 bits                    |
 | `F64(a)`, `a.f64`        | `Float64` | the nearest float                     |

@@ -1,0 +1,64 @@
+// `Bit` is another name of `Bool`, the integer of one bit: 0 is `false`
+// and 1 is `true`, and no other integer is one.
+struct Lamp { .on:Bit = 0, .name:Bytes }
+
+var ready:Bool = 0
+
+let both(a:Bit, b:Bit):Bit { a * b }
+
+let main() {
+  let one:Bit = 1
+  let zero:Bool = 0
+  say((one, zero, one == true, zero == false, one == 1, 0 == zero))
+  // Where a Bool is wanted, 0 and 1 are the two of them.
+  if 1 { say('one is true') }
+  if 0 { say('never') } else { say('zero is false') }
+  var turns = 0
+  while 1 {
+    turns += 1
+    if turns == 3 { break }
+  }
+  say((turns, !1, !0, 1 && one, zero || 0, both(1, 1), both(1, 0)))
+  let row:[Bit] = [1, 0, 1, 1]
+  say((row, row.filter({ $0 }).count))
+  // `Bool(n)` and `Bit(n)` of an integer, and an integer of a Bool.
+  let n = 1
+  let big:U64 = 0
+  say((Bool(1), Bit(0), Bool(n), Bit(n - 1), Bool(big), Bool(true)))
+  say((I64(one), I64(zero), U8(one), I16(zero) - 1, I64(n > 0) * 10))
+  // Arithmetic of one bit.
+  say((zero + one, one + 0, 0 + zero, one - one, one - 0, 1 - one))
+  say((one * one, one * zero, 1 * one, one / one, zero / one, zero % one))
+  // What does not fit wraps around with `&+`, `&-` and `&*`.
+  say((one &+ one, one &+ zero, zero &- one, one &- one, one &* one))
+  // Its bits: `&`, `|`, `~`.
+  say((one & zero, one | zero, one ~ one, one ~ zero, ~one, ~zero))
+  say((1 & one, one | 0, 1 ~ one, zero ~ 1))
+  // It is ordered as the integers are: false before true.
+  say((zero < one, one < one, one <= 1, zero >= 1))
+  // `flip` turns one over where it is.
+  var b = false
+  b.flip()
+  var bs = [false, true]
+  bs[0].flip()
+  bs[1].flip()
+  var lamp = Lamp(name: 'desk')
+  lamp.on.flip()
+  var lamps = [lamp, Lamp(name: 'hall')]
+  lamps[1].on.flip()
+  lamps[0].on.flip()
+  ready.flip()
+  say((b, bs, lamp.on, lamps[0].on, lamps[1].on, ready))
+  // A sum of them counts.
+  var count = 0
+  for x in row { count += I64(x) }
+  say(count)
+  say((product([one, zero, one]), product([one, one]), product([3, 4])))
+}
+
+// A Bool is `Numeric`, and what is written for numbers takes it.
+let product<N:Numeric>(xs:[N]):N {
+  var all = xs[0]
+  for i in 1 ..< xs.count { all = all * xs[i] }
+  all
+}

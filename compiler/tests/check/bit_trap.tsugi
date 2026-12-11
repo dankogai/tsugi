@@ -1,0 +1,33 @@
+// One bit is one bit: what is not 0 or 1 is no Bool, a sum that does not
+// fit one traps, and a number has no bit before its first or past its
+// last.
+let show(var w:World, src:Bytes) {
+  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).text().bytes))
+}
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
+
+let main() {
+  var w = World()
+  show(var w, 'Bool(1 + 0)')
+  show(var w, 'Bool(1 + 1)')
+  show(var w, 'Bit(0 - 1)')
+  show(var w, 'Bool(U64::max)')
+  show(var w, 'Bool(I8::min)')
+  show(var w, 'true + false')
+  show(var w, 'true + true')
+  show(var w, 'true &+ true')
+  show(var w, 'false - true')
+  show(var w, 'false &- true')
+  show(var w, 'true / false')
+  show(var w, 'true % false')
+  show(var w, 'I64(true) + I64(true)')
+  show(var w, '5.bits[2]')
+  show(var w, '5.bits[64]')
+  show(var w, '5.bits[0 - 1]')
+  show(var w, 'U8(5).bits[7]')
+  show(var w, 'U8(5).bits[8]')
+  show(var w, 'I16(5).bits[16]')
+  show(var w, 'U32(5).bits[32]')
+  show(var w, '5n.bits[64]')
+  show(var w, '5n.bits[0 - 1]')
+}

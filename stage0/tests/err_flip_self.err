@@ -1,0 +1,1 @@
+err_flip_self.tsugi:3:19: error: `self` is a `let` in a function declared `let`, which `flip` cannot turn over: declare it `var .toggle`

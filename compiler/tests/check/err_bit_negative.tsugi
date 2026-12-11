@@ -1,0 +1,4 @@
+let main() {
+  let on:Bit = -1
+  say(on)
+}

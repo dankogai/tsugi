@@ -1,1 +1,1 @@
-err_type.tsugi:2:15: error: operand of `+` must be Int64, found Bool
+err_type.tsugi:2:15: error: operand of `+` must be Int64, found Bytes

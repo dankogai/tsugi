@@ -1,0 +1,4 @@
+let main() {
+  let n = 5
+  n.bits[0] = true
+}

@@ -863,3 +863,27 @@ they do a hex integer, so nothing after the lexer had to learn of them.
 The letter may be a capital, as the `X` of `0X2a` may. A digit the base
 does not have is an error that says so, and so is a fraction: only hex
 has a float.
+
+"Now add `parse` to every integer type. Also add `.bits` view", which
+"is a sequence of bools", where "each bit can be get AND set via
+`.bits[i]`" and "`.bits[i]` has `.flip()` that flips the bit at `i`";
+"`Bool` is an synonym of `Bit` which is a 1-bit arithmetic. `0` is
+`false` and `1` is `true`. But `n` which `n != 0` is not exactly `true`
+like C. `Bool(2)` fails. Only `Bool(0)` or `Bool(1)` are acceptable.
+1bit is 1bit", and "don't forget `.bits` view applies to `BigInt`".
+`parse` was the short part: each type reads what `Int64::parse` reads
+and gives `nil` for a number outside itself. A Bit took decisions. `0`
+and `1` written out are the two Bools wherever one is wanted, a
+condition too, and `2` is an error there; an integer in a variable
+still needs `Bool(n)`, which traps on anything but 0 and 1 as `U8(256)`
+traps. Its arithmetic is a `U8`'s with one bit: `true + true` traps,
+and `&+` wraps, so it is the exclusive or; `&`, `|` and `~` came with
+it. The view is a value that holds the number, with bit 0 the lowest.
+Writing through it needed no way for a function to replace `self`,
+which the language does not have: `n.bits[i] = true` changes a copy of
+the view and then assigns `n.bits`, and assigning `n.bits` is defined
+as putting the view's number in `n`. `flip` is given the place as a
+`var` argument, so it works on any Bool, not only on a bit. An integer
+has as many bits as its type and traps past them. A BigInt has
+`bitWidth` of them to go through, but no last one: past them every bit
+is that of its sign, and setting one makes the number longer.

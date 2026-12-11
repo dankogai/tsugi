@@ -1,0 +1,59 @@
+// `x.bits` of a BigInt: as many bits as its size takes, the lowest first.
+// Past them every bit is that of its sign, and one of them can be set.
+let ones(x:BigInt):I64 {
+  var count = 0
+  for b in x.bits { count += I64(b) }
+  count
+}
+
+let main() {
+  var x = 5n
+  say((x.bits, x.bits.count, x.bits[0], x.bits[1], x.bits[2], x.bits[200]))
+  x.bits[1] = true
+  x.bits[0].flip()
+  say(x)
+  // It grows when a bit past its end is set.
+  x.bits[70] = 1
+  say((x, x == 2n ** 70n + 6, x.bits.count, x.bitWidth))
+  x.bits[100].flip()
+  x.bits[70].flip()
+  say((x == 2n ** 100n + 6, x.bits.count, ones(x)))
+  // And shrinks when its highest is cleared.
+  x.bits[100] = false
+  say((x, x.bits.count, x.bits))
+  x.bits[2] = 0
+  x.bits[1] = 0
+  say((x, x.bits.count, x.bits, ones(x)))
+  // A negative one is in two's complement, as an integer of any width
+  // is: every bit past its size is set.
+  let m = -8n
+  say((m.bits, m.bits.count, m.bits[2], m.bits[3], m.bits[64], m.bits[999]))
+  var y = -1n
+  say((y.bits, y.bits[0], y.bits[500]))
+  y.bits[0] = false
+  say(y)
+  y.bits[3].flip()
+  say((y, y.bits))
+  y.bits[80] = false
+  say((y, y == -(2n ** 80n) - 10))
+  // Setting the bits of zero one by one.
+  var z = 0n
+  for i in 0 ..< 130 { if i % 13 == 0 { z.bits[i] = true } }
+  say((z.hex, ones(z), z.bits.count))
+  // As the bits of the Int64 it fits.
+  let small = 0xa5
+  let big = BigInt(small)
+  let same = big.bits.map({ $0 }) == small.bits.map({ $0 }).slice(0, 8)
+  say((same, big.bits.filter({ $0 }).count))
+  // In an array and a field, and as a view that is kept.
+  var xs = [1n, 2n]
+  xs[1].bits[65] = true
+  xs[0].bits[0].flip()
+  say(xs)
+  var view = xs[1].bits
+  view[65] = false
+  view[0] = true
+  say((view.of, view.count, xs[1] == 2n ** 65n + 2))
+  xs[0].bits = view
+  say(xs[0])
+}

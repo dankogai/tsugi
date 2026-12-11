@@ -46,10 +46,71 @@ true!
   is never called above.
 - The condition of an `if` or a `while` is a `Bool` and nothing else. A
   number, an optional or an array is not one: write `n != 0`,
-  `x != nil` or `xs.count > 0`.
+  `x != nil` or `xs.count > 0`. Only the two integers written out, `0`
+  and `1`, are Bools where one is wanted: see [below](#a-bit).
 - `true` and `false` are patterns, and the two together cover a `match`.
 - A `Bool` is `Equatable`, `Comparable` with `false < true`, `Printable`
   as `true` or `false`, and `Hashable`, so it can be the key of a
   [map](Map.md). `===` on it is the same as `==`.
-- There is no conversion between `Bool` and numbers. `if b { 1 } else { 0 }`
-  says which number is meant.
+
+## A Bit
+
+A `Bool` is an integer of one bit, and `Bit` is another name of the same
+type: 0 is `false` and 1 is `true`.
+
+```typescript
+struct Lamp { .on:Bit = 0 }
+
+let main() {
+  let one:Bit = 1
+  let zero:Bool = 0
+  say((one, zero, one == true, zero == 0))
+  if 1 { say('always') }
+  let n = 1
+  say((Bool(n), Bit(n - 1), I64(one), U8(zero)))
+  say((zero + one, one * one, one - one, one / one))
+  say((one &+ one, zero &- one))
+  say((one & zero, one | zero, one ~ one, ~one))
+  var count = 0
+  for bit in [one, zero, one, one] { count += I64(bit) }
+  say(count)
+  var lamp = Lamp()
+  lamp.on.flip()
+  var row = [zero, one]
+  row[0].flip()
+  say((lamp.on, row))
+}
+```
+
+```text
+(true, false, true, true)
+always
+(true, false, 1, 0)
+(true, true, false, true)
+(false, true)
+(false, true, false, false)
+3
+(true, [true, true])
+```
+
+- Where a `Bool` is wanted, `0` is `false` and `1` is `true`: in
+  `let on:Bit = 1`, in `on == 1`, as an argument and as a condition. No
+  other integer is one: `let on:Bool = 2` is an error, and so is an
+  `Int64` in a variable, since nothing converts behind your back. This is
+  not C, where every number but 0 is true.
+- `Bool(n)` and `Bit(n)` make one of an integer of any type: `false` of
+  0, `true` of 1, and a **trap** for anything else, as `U8(256)` traps.
+  One bit is one bit. `Bool(2)`, written out, is an error.
+- `I64(b)`, `U8(b)` and each other integer type make 0 or 1 of a `Bool`,
+  which is how to count them: `count += I64(bit)`.
+- Its arithmetic is that of the [other integers](Integers.md#other-sizes),
+  with one bit to hold the result: `+`, `-`, `*`, `/` and `%` trap where
+  it does not fit, so `true + true` traps as `200 + 100` does in a `U8`,
+  and `&+`, `&-` and `&*` wrap around, which makes `&+` and `&-` the
+  exclusive or. `/` and `%` by `false` trap. A `Bool` is `Numeric`.
+- `&`, `|`, `~` and the unary `~` are of its bit: and, or, exclusive or
+  and not. Unlike `&&` and `||` they work out both sides. It has no
+  shifts.
+- `b.flip()` turns `b` over where it is, a `var`, an element or a field:
+  it is `b = !b`, with what `b` is in worked out once.
+- The bits of an integer are Bools: [`n.bits`](Integers.md#one-by-one).

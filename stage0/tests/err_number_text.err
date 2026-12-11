@@ -1,1 +1,1 @@
-err_number_text.tsugi:1:22: error: argument 1 of `I64` must be a number, a Byte, Bytes or Text, found Bool
+err_number_text.tsugi:1:22: error: argument 1 of `I64` must be a number, a Byte, a Bool, Bytes or Text, found [Int64]

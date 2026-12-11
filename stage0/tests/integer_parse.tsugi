@@ -1,0 +1,36 @@
+// Every integer type reads one of its own from text: `U8::parse('200')`
+// is the UInt8, and nil if the text is no integer or one that does not
+// fit the type.
+let main() {
+  say((I8::parse('-128'), I8::parse('127'), I8::parse('128')))
+  say((I16::parse('-32768'), I16::parse('32767'), I16::parse('-32769')))
+  say((I32::parse('2147483647'), I32::parse('2147483648')))
+  say((I64::parse('-9223372036854775808'), I64::parse('9223372036854775808')))
+  say((U8::parse('0'), U8::parse('255'), U8::parse('256'), U8::parse('-1')))
+  say((U16::parse('65535'), U16::parse('65536')))
+  say((U32::parse('4294967295'), U32::parse('4294967296')))
+  say((U64::parse('18446744073709551615'), U64::parse('18446744073709551616')))
+  // The long names are the same types.
+  say((Int8::parse('7'), UInt16::parse('7'), Int64::parse('7')))
+  // A sign, and the other bases, as `Int64::parse` reads them.
+  say((I8::parse('+5'), U8::parse('+5'), U8::parse('-0')))
+  say(I16::parse('-0x8000'))
+  say((U8::parse('0xff'), U8::parse('0o377'), U8::parse('0b11111111')))
+  say((U8::parse('0x100'), U16::parse('0B101'), U32::parse('0O17')))
+  // All of the text is the number, or there is none.
+  say((U8::parse(''), U8::parse(' 1'), U8::parse('1 '), U8::parse('1.0')))
+  say((U8::parse('one'), U8::parse('0x'), U8::parse('-'), U8::parse('1_0')))
+  // Text and Bytes alike, and `x.text()` is read back.
+  let t = Text('42')
+  say((U8::parse(t.bytes), I32::parse((-7).text().bytes)))
+  for x in [0, 1, 127, 128, 255] {
+    let u = U8(x)
+    if U8::parse(u.text().bytes) != .some(u) { say(('lost', x)) }
+  }
+  // In a function of any integer type.
+  say((read(U8(0), '12'), read(I16(0), '-12'), read(U8(0), '1000')))
+}
+
+let read<I:Integer + Printable>(like:I, s:Bytes):Text {
+  if let n = I::parse(s) { n.text() } else { Text('none') }
+}

@@ -100,9 +100,9 @@ golden tests there. What is left before stage0 can go:
 
 ## Numbers
 
-- `parse` for the integer types other than `Int64`; a literal for one
-  `Byte`; `plus` and the rest on the number types, so that one trait can
-  add numbers and complex numbers alike.
+- A literal for one `Byte`, and its `bits`, which the integers have;
+  `plus` and the rest on the number types, so that one trait can add
+  numbers and complex numbers alike.
 - Comparing a complex number with a float directly, `z == 1.0`, as
   arithmetic already does; and `Complex<F>` made of an integer literal.
 - `%` on `Float64` and `Float32`.

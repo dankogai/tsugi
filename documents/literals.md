@@ -7,7 +7,7 @@ page for each type says what can be done with the value.
 | -------- | ------------------------------ | ------------------------------------------- |
 | integer  | `42` `0xff` `0o17` `0b101`     | [`Int64`](Integers.md), or the integer type wanted |
 | float    | `1.5` `1e9` `2.5e-3` `0x1.8p3` | [`Float64`, or `Float32`](FloatingPoint.md) |
-| Bool     | `true` `false`                 | [`Bool`](Bool.md)                           |
+| Bool     | `true` `false`, and `0` `1` where one is wanted | [`Bool`](Bool.md#a-bit)    |
 | nil      | `nil`                          | [`T?`, or `Nil`](Optional.md#nil)           |
 | text     | `'text'`                       | [`Bytes`](Bytes.md)                         |
 | Text     | `"text"` `"""text"""` `` `n is ${n}` `` | [`Text`](Text.md)                           |

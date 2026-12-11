@@ -1,0 +1,1 @@
+err_bits_assigned.tsugi:3:12: error: assigned value must be Bits<Int64>, found Int64

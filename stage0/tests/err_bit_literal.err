@@ -1,0 +1,1 @@
+err_bit_literal.tsugi:2:17: error: integer literal is out of range for Bool

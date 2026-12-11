@@ -1,0 +1,1 @@
+err_bit_condition.tsugi:3:6: error: `if` condition must be Bool, found Int64

@@ -85,6 +85,68 @@ true
 - `>>` fills with the sign bit. There is no shift that fills with zeros.
 - `1 << 64` is 0 and `1 << -1` is `1 >> 1`, 0; `1 &<< 65` is 2.
 
+### One by one
+
+`n.bits` is the bits of `n` as [Bools](Bool.md#a-bit), the lowest first:
+`n.bits[i]` is the one worth 2^i.
+
+```typescript
+let main() {
+  var n = 5
+  say((n.bits[0], n.bits[1], n.bits[2], n.bits.count))
+  n.bits[1] = true
+  say(n)
+  n.bits[0] = 0
+  n.bits[3].flip()
+  say(n)
+  var flags:U8 = 0
+  flags.bits[7] = 1
+  say((flags, flags.bits))
+  var ones = 0
+  for bit in flags.bits { ones += I64(bit) }
+  say((ones, flags.bits.map({ I64($0) })))
+  var masks = [1, 2]
+  masks[1].bits[0].flip()
+  say(masks)
+  var view = n.bits
+  view[0] = true
+  say((view.of, n))
+  n.bits = view
+  say(n)
+}
+```
+
+```text
+(true, false, true, 64)
+7
+14
+(128, [false, false, false, false, false, false, false, true])
+(1, [0, 0, 0, 0, 0, 0, 0, 1])
+[1, 3]
+(15, 14)
+15
+```
+
+- `n.bits[i]` reads a bit, `n.bits[i] = true` sets it in `n`, `= false`
+  clears it, and `n.bits[i].flip()` turns it over. `n` is a `var` then, or
+  an element or a field of one. `0` and `1` are the two Bools here as
+  anywhere one is wanted.
+- There are as many as the type is wide: 64 of an `Int64`, 8 of a `U8`,
+  and so on for the [other sizes](#other-sizes). The highest of a signed
+  type is its sign. An index before the first or past the last
+  **traps**.
+- `n.bits` is a [sequence](Sequence.md) of `Bool`: it goes in a `for`,
+  and has `map`, `filter` and the rest. It has `count`, and is `Printable`
+  as the array of them.
+- It is a view, a value of the type `Bits<Int64>` here, that holds the
+  number as `of`: one kept in a variable changes by itself, and `n.bits =
+  view` puts its number in `n`.
+- What has `bits` is a `BinaryInteger`, the trait of every integer type
+  and of `BigInt`: `let ones<N:BinaryInteger>(n:N):I64` takes any of them.
+- A [`BigInt`](BigInt.md#one-by-one) has them too. A float has `x.bits()`,
+  which is its pattern as an `Int64`: see
+  [FloatingPoint.md](FloatingPoint.md).
+
 ## Comparing, counting and matching
 
 ```typescript
@@ -150,6 +212,7 @@ let main() {
   say(Int64::parse('42 apples'))
   say(Int64::parse(''))
   say(Int64::parse('12') ?? 0)
+  say((U8::parse('255'), U8::parse('256'), I8::parse('-0x80')))
 }
 ```
 
@@ -168,6 +231,7 @@ some(42)
 nil
 nil
 12
+(some(255), nil, some(-128))
 ```
 
 - Nothing converts a number behind your back: `1 + 2.0` is an error.
@@ -187,8 +251,10 @@ nil
   space, an empty text, `'42 apples'`, `U8('256')`.
 - `Int64::parse(s)` reads the same of `s`, a `Bytes`, as an `I64?`, and
   gives `nil` where `I64(s)` traps: it is the one for text that may not
-  be a number. It is a function of the type, so it is written with the
-  long name.
+  be a number. Every integer type has its own, `U8::parse(s)` a `U8?`
+  and so on, which is `nil` too for a number that does not fit the type.
+  `I64::parse` is the same function by the short name.
+- `I64(b)` of a [`Bool`](Bool.md#a-bit) is 0 or 1.
 
 ## In other bases
 

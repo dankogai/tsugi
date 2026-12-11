@@ -9939,6 +9939,9 @@ let owned(t:ast.Type):Bool {
   }
 }
 
+// Whether `t` is Bool, the integer of one bit.
+let isBit(t:ast.Type):Bool { ast.kind(ast.prune(t)) == \'bool\' }
+
 let idle(node:ast.Node):Bool {
   match node {
     .intExpr => true,
@@ -11672,6 +11675,15 @@ e) {
         negated = false
         if let want = hint {
           match ast.prune(want) {
+            .boolTy => {
+              // A Bool is an integer of one bit: 0 is `false` and 1 is
+              // `true`, and no other integer is one.
+              if text != \'0\' && text != \'1\' || minus && text == \'1\' {
+                ast.fail(e.pos, \'integer literal is out of range for Bool\')
+              }
+              e.node = .boolExpr(value: text == \'1\')
+              return .boolTy
+            }
             .sizedTy(bits, signed) => {
               if exceeds(text, sizedMost(bits, signed, minus)) {
                 ast.fail(
@@ -11754,6 +11766,26 @@ e) {
             .inoutExpr(e: place) => {
               if .copied(place) {
                 .copyArgs(var e, drop)
+                return .inner(var e, hint, drop)
+              }
+            }
+            _ => {}
+          }
+        }
+        if args.count == 0 {
+          match callee.node {
+            .fieldExpr(e: at, name: member) => {
+              var tried = .written(at)
+              if member == \'flip\' && isBit(.infer(var tried)) {
+                // `b.flip()` turns a Bool over where it is: `flipBit(var
+                // b)` of core.tsugi, which is given the variable, element
+                // or field.
+                .changed(at, \'which `flip` cannot turn over\')
+                let given = ast.expr(pos: at.pos, node: .inoutExpr(e: at))
+                e.node = .callExpr(
+                  callee: variable(e.pos, \'core.flipBit\'),
+                  args: [given],
+                )
                 return .inner(var e, hint, drop)
               }
             }
@@ -11927,8 +11959,8 @@ e) {
         if op == \'~\' {
           let t = ast.prune(.expr(var operand, hint, false))
           if ast.kind(t) == \'sized\' { return t }
-          if isBig(t) {
-            // `~x` of a BigInt is `x.bitNot()`.
+          if isBig(t) || isBit(t) {
+            // `~x` of a BigInt is `x.bitNot()`, and so it is of a Bool.
             let callee = ast.Node.fieldExpr(
               e: operand,
               name: \'bitNot\',
@@ -13767,10 +13799,15 @@ e) {
         unify(.inner(var e, .some(made), drop), made)
         return made
       }
-      if isTextual(t) && !toByte {
+      if (isTextual(t) || isBit(t)) && !toByte {
         // `I64(text)` is the integer that the text is, the work of
-        // `integerOfText` in core.tsugi.
-        let callee = variable(e.pos, \'core.integerOfText\')
+        // `integerOfText` in core.tsugi; `I64(b)` of a Bool is 0 or 1,
+        // the work of `integerOfBit`.
+        let callee = variable(e.pos, if isBit(t) {
+          \'core.integerOfBit\'
+        } else {
+          \'core.integerOfText\'
+        })
         e.node = .callExpr(callee: callee, args: given)
         unify(.inner(var e, .some(made), drop), made)
         return made
@@ -13784,7 +13821,7 @@ e) {
         let wants = if toByte {
           \'an integer\'
         } else {
-          \'a number, a Byte, Bytes or Text\'
+          \'a number, a Byte, a Bool, Bytes or Text\'
         }
         ast.fail(
           given[0].pos,
@@ -13802,6 +13839,38 @@ e) {
         written: written,
       )
       return made
+    }
+    let bit = name == \'Bool\' ||
+      name == \'Bit\' && !isType(.info, ast.bare(.mod, \'Bit\'))
+    if bare && bit && labels.count == 0 && given.count == 1 && !std &&
+      !present(of) {
+      // `Bool(n)` is `false` of 0 and `true` of 1, and no other integer
+      // is one: the work of `bitOf` in core.tsugi. `Bit` is the same
+      // type by its other name.
+      // One written out is known here: `Bool(2)` does not compile.
+      let known = match given[0].node {
+        .intExpr => true,
+        _ => false,
+      }
+      let t = ast.prune(.expr(var given[0], if known {
+        .some(ast.Type.boolTy)
+      } else {
+        nil
+      }, false))
+      if isBit(t) {
+        // What holds `e` holds what it is in: that is what changes.
+        e.node = given[0].node
+        return .boolTy
+      }
+      if !ast.isInteger(t) {
+        ast.fail(
+          given[0].pos,
+          \'argument 1 of `\' ++ name ++ \'` must be an integer, found \' ++
+            ast.showType(t),
+        )
+      }
+      e.node = .callExpr(callee: variable(e.pos, \'core.bitOf\'), args: given)
+      return .inner(var e, hint, drop)
     }
     if std && name.startsWith(\'Tuple\') {
       // A tuple is a struct of core\'s, its members the fields `_0`, `_1`
@@ -14220,19 +14289,29 @@ e type `T`
       // beside it made a BigInt first; `a << n` is `a.shiftLeft(n)`, with
       // `n` an Int64.
       let shift = op == \'<<\' || op == \'>>\'
+      // And of a Bool, the integer of one bit, with a 0 or a 1 written
+      // beside it the bit that it is. It has no shifts.
       var onBig = false
-      if !literal(l) { onBig = isBig(ast.prune(.infer(var l))) }
-      if !onBig && !shift && !literal(r) {
-        onBig = isBig(ast.prune(.infer(var r)))
+      var onBit = false
+      if !literal(l) {
+        let t = ast.prune(.infer(var l))
+        onBig = isBig(t)
+        onBit = !shift && isBit(t)
       }
-      if onBig {
+      if !onBig && !shift && !literal(r) {
+        let t = ast.prune(.infer(var r))
+        onBig = isBig(t)
+        onBit = onBit || isBit(t)
+      }
+      if onBig || onBit {
         var a = l
         var b = r
-        if !shift && numeral(a) {
-          a = .fromReal(var a, bigType(), \'core.BigInt\')
-        }
-        if !shift && numeral(b) {
-          b = .fromReal(var b, bigType(), \'core.BigInt\')
+        if onBit {
+          if literal(a) { .expect(var a, .boolTy, what) }
+          if literal(b) { .expect(var b, .boolTy, what) }
+        } else if !shift {
+          if numeral(a) { a = .fromReal(var a, bigType(), \'core.BigInt\') }
+          if numeral(b) { b = .fromReal(var b, bigType(), \'core.BigInt\') }
         }
         let callee = ast.Node.fieldExpr(e: a, name: big, namePos: e.pos)
         e.node = .callExpr(
@@ -14312,12 +14391,14 @@ e type `T`
       } else if literal(r) && !numeral(l) {
         lt = .some(ast.prune(.expr(var l, numberHint(hint), false)))
       }
-      let leftOwned = if let t = lt { owned(t) } else { false }
+      // And on a Bool, which is an integer of one bit with its
+      // arithmetic in core.tsugi.
+      let leftOwned = if let t = lt { owned(t) || isBit(t) } else { false }
       var rt:ast.Type? = nil
       if !literal(r) && !leftOwned {
         rt = .some(ast.prune(.expr(var r, nil, false)))
       }
-      let rightOwned = if let t = rt { owned(t) } else { false }
+      let rightOwned = if let t = rt { owned(t) || isBit(t) } else { false }
       if leftOwned || rightOwned {
         let t = ast.sure(if leftOwned { lt } else { rt })
         var other = if leftOwned { r } else { l }
@@ -14348,6 +14429,10 @@ e type `T`
             }
             _ => {}
           }
+        }
+        // A number written out before a Bool is the bit that it is.
+        if isBit(t) && !leftOwned && literal(other) {
+          .expect(var other, .boolTy, what)
         }
         let callee = ast.Node.fieldExpr(
           e: if leftOwned { l } else { other },
@@ -14887,6 +14972,19 @@ e type `T`
             \'`\' ++ count ++ \'` cannot be assigned to; use `push` and `pop`\'\
 ,
           )
+        }
+        if name == \'bits\' && (ast.isInteger(t) || isBig(t)) {
+          // The bits of a number are the number: what is assigned to
+          // `n.bits`, as `n.bits[i] = true` does once it has changed its
+          // copy of them, is put in `n`.
+          let bits = ast.Type.adtTy(name: \'core.Bits\', args: [t])
+          .expect(var value, bits, \'assigned value\')
+          let of = ast.expr(
+            pos: value.pos,
+            node: .fieldExpr(e: value, name: \'of\', namePos: value.pos),
+          )
+          e.node = .assignExpr(target: base, value: of)
+          return .inner(var e, nil, true)
         }
         if !.hasField(t, name) && .isProperty(t, name) &&
           .settable(t, name) {

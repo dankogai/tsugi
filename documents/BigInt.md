@@ -14,6 +14,7 @@ let main() {
   say(factorial(30n))
   say(9223372036854775807n + 1)
   say(0xffff_ffff_ffff_ffff_ffffn)
+  say(0o7777n + 0b1n)
   say(123_456_789_012_345_678_901_234_567_890n % 97)
 }
 ```
@@ -23,12 +24,14 @@ let main() {
 265252859812191058636308480000000n
 9223372036854775808n
 1208925819614629174706175n
+4096n
 52n
 ```
 
 - A literal is an integer literal with `n` right after it: decimal or,
-  after `0x`, hexadecimal, of as many digits as it takes, with `_`
-  between digits. `1.5n` and `1e9n` are errors.
+  after `0x`, `0o` or `0b`, hexadecimal, octal or binary, of as many
+  digits as it takes, with `_` between digits. `1.5n` and `1e9n` are
+  errors.
 - A minus sign is not part of it: `-42n` is `-` applied to `42n`.
 - It is no pattern of a `match` and no end of a range.
 
@@ -248,6 +251,7 @@ let main() {
   say(BigInt::parse('12 apples'))
   say(BigInt(x.text()) == x)
   say(BigInt(x.hex) == x)
+  say(BigInt(x.bin) == x)
   say(BigInt('42') + 1)
 }
 ```
@@ -265,6 +269,7 @@ some(-255n)
 nil
 true
 true
+true
 43n
 ```
 
@@ -277,18 +282,20 @@ true
   The digits of another base alone, `x.text(radix: 16)`, have none: from
   base 24 up `n` is a digit.
 - `BigInt::parse(s)` is the integer that all of `s` is, as a `BigInt?`:
-  an optional sign, then decimal digits, or `0x` and hex digits, however
-  many, and then the `n` or none. Anything else gives `nil`.
+  an optional sign, then decimal digits, or `0x`, `0o` or `0b` and
+  digits of that base, however many, and then the `n` or none. Anything
+  else gives `nil`.
 - `BigInt(text)` is the integer itself, of a `Text` or `Bytes`, read as
-  `parse` reads it: `BigInt(x.text())` is `x` for every `x`, and so is
-  `BigInt(x.hex)`. Text that is no integer has none to be, and traps;
-  `parse` is for text that may not be one.
+  `parse` reads it: `BigInt(x.text())` is `x` for every `x`, and so are
+  `BigInt(x.hex)`, `BigInt(x.oct)` and `BigInt(x.bin)`. Text that is no
+  integer has none to be, and traps; `parse` is for text that may not be
+  one.
 
 ## Everything it has
 
 | Written                  | Result    | Is                                    |
 | ------------------------ | --------- | ------------------------------------- |
-| `42n`, `0x2an`           | `BigInt`  | a literal                             |
+| `42n`, `0x2an`, `0o52n`, `0b101010n` | `BigInt` | a literal                  |
 | `BigInt(n)`              | `BigInt`  | an integer of any type, or a `Float64` without its fraction |
 | `BigInt(text)`           | `BigInt`  | the integer that a `Text` or `Bytes` is, or a trap |
 | `a + b`, `a - b`, `a * b` | `BigInt` | the sum, the difference, the product  |

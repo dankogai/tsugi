@@ -12,4 +12,8 @@ let main() {
   say(w.eval("BigInt((2n ** 70n).text()) == 2n ** 70n"))
   say(w.eval("Complex(\"(1.0+2.0.i)\") * 2.0"))
   say(w.eval("U8(\"２\")"))
+  // Octal and binary, written out and as text.
+  say((I64("0b101"), U8("0o377"), BigInt("-0b11n"), `${0o17} ${0b101n}`))
+  say(w.eval("0b101 + 0o17 + I64(\"0b1\")"))
+  say(w.eval("0b12"))
 }

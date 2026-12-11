@@ -1594,11 +1594,16 @@ let unpadded(digits:Bytes):Bytes {
 }
 
 // Hex digits as the same number in decimal, however long it is.
-let hexToDecimal(digits:Bytes):Bytes {
-  // Up to fifteen digits fit in an Int64.
-  if digits.count <= 15 {
+let hexToDecimal(digits:Bytes):Bytes { inDecimal(digits, 16) }
+
+// The digits of a number in base 16, 8 or 2 as the same number in
+// decimal, however long it is.
+let inDecimal(digits:Bytes, base:I64):Bytes {
+  // What takes up to sixty bits fits in an Int64.
+  let bits = if base == 16 { 4 } else if base == 8 { 3 } else { 1 }
+  if digits.count * bits <= 60 {
     var n = 0
-    for d in digits { n = n * 16 + hexDigit(I64(d)) }
+    for d in digits { n = n * base + hexDigit(I64(d)) }
     return n.text().bytes
   }
   // The number so far in decimal, lowest digit first.
@@ -1606,7 +1611,7 @@ let hexToDecimal(digits:Bytes):Bytes {
   for d in digits {
     var carry = hexDigit(I64(d))
     for k in 0 ..< out.count {
-      let v = out[k] * 16 + carry
+      let v = out[k] * base + carry
       out[k] = v % 10
       carry = v / 10
     }
@@ -1857,6 +1862,40 @@ extend Lexer {
     if .at(end) != 46 && !isIdent(.at(end)) {
       .push(.intLit, .src.slice(i, end), pos)
       .skip(end - i)
+      return
+    }
+    // `0o17` and `0b101`: an integer in octal or binary, and a BigInt
+    // with an `n` after it. It is handed on in decimal, as a hex one is.
+    let letter = if .at(i) == 48 { lower(.at(i + 1)) } else { 0 }
+    if letter == 111 || letter == 98 {
+      let radix = if letter == 111 { 8 } else { 2 }
+      let to = .digits(i + 2, false, pos)
+      let digits = unscored(.src.slice(i + 2, to))
+      if digits.count == 0 {
+        ast.fail(pos, if radix == 8 {
+          \'`0o` needs octal digits after it\'
+        } else {
+          \'`0b` needs binary digits after it\'
+        })
+      }
+      for d in digits {
+        if I64(d) - 48 >= radix {
+          ast.fail(pos, if radix == 8 {
+            \'`0o` takes the digits 0 to 7\'
+          } else {
+            \'`0b` takes the digits 0 and 1\'
+          })
+        }
+      }
+      if .at(to) == 46 && isDigit(.at(to + 1)) {
+        ast.fail(pos, \'`0o` and `0b` write integers: there is no fraction\')
+      }
+      let big = .at(to) == 110 && !isIdent(.at(to + 1))
+      if !big && isIdent(.at(to)) {
+        ast.fail(pos, \'identifier cannot start with a digit\')
+      }
+      .push(if big { .bigLit } else { .intLit }, inDecimal(digits, radix), pos)
+      .advance(to + (if big { 1 } else { 0 }) - i)
       return
     }
     let hex = .at(i) == 48 && lower(.at(i + 1)) == 120

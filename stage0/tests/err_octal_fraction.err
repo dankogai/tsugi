@@ -1,0 +1,1 @@
+err_octal_fraction.tsugi:1:18: error: `0o` and `0b` write integers: there is no fraction

@@ -59,8 +59,8 @@ gentler introduction read [tour.md](tour.md) first.
 
 | Kind    | Examples                         | Notes                                                    |
 | ------- | -------------------------------- | -------------------------------------------------------- |
-| integer | `42` `0xff` `1_000`              | an `Int64`, or the integer type that is wanted; it must fit |
-| `BigInt` | `42n` `0xffn` `1_000n`          | an integer of any size: an integer with `n` right after it, as its text has |
+| integer | `42` `0xff` `0o17` `0b101` `1_000` | an `Int64`, or the integer type that is wanted; it must fit; hex, octal and binary after `0x`, `0o` and `0b` |
+| `BigInt` | `42n` `0xffn` `0b101n` `1_000n` | an integer of any size: an integer with `n` right after it, as its text has |
 | float   | `1.5` `1e9` `2.5e-3`             | a point needs a digit on both sides                      |
 | float   | `0x1.8p3` `0x.8p1` `0x1p-1074`   | hex digits, then `p` and a power of two; `p` is required |
 | Bool    | `true` `false`                   |                                                          |
@@ -2034,11 +2034,12 @@ knows about UTF-8 or about upper and lower case.
 - White space for `trim` is the space and bytes 9 to 13 (tab, line feed,
   vertical tab, form feed, carriage return).
 - `Int64::parse` wants all of `s` to be an integer: an optional `+` or `-`,
-  then decimal digits, or `0x` and hex digits. Anything else gives `nil`,
-  including white space, an empty `s`, and a number outside `Int64`. This is
-  stricter than `F64(s)`, which reads the number at the start and ignores
-  the rest. `I64(s)` reads what `Int64::parse(s)` does and is the integer
-  itself, and traps where that gives `nil`.
+  then decimal digits, or `0x`, `0o` or `0b` and digits of that base.
+  Anything else gives `nil`, including white space, an empty `s`, and a
+  number outside `Int64`. This is stricter than `F64(s)`, which reads the
+  number at the start and ignores the rest. `I64(s)` reads what
+  `Int64::parse(s)` does and is the integer itself, and traps where that
+  gives `nil`.
 
 ### Regular expressions
 

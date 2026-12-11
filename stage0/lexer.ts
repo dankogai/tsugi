@@ -375,6 +375,37 @@ export function lex(src: string, file?: string): Tok[] {
           } else return k;
         }
       };
+      // `0o17` and `0b101`: an integer in octal or binary, and a BigInt
+      // with an `n` after it. It is handed on in decimal, as a hex one is.
+      const radix = c !== "0"
+        ? undefined
+        : at(i + 1).toLowerCase() === "o"
+        ? 8
+        : at(i + 1).toLowerCase() === "b"
+        ? 2
+        : undefined;
+      if (radix !== undefined) {
+        const j = run(i + 2, isDigit);
+        const digits = src.slice(i + 2, j).replaceAll("_", "");
+        if (radix === 8) {
+          if (digits === "") fail(pos, "`0o` needs octal digits after it");
+          if (/[89]/.test(digits)) fail(pos, "`0o` takes the digits 0 to 7");
+        } else {
+          if (digits === "") fail(pos, "`0b` needs binary digits after it");
+          if (/[2-9]/.test(digits)) fail(pos, "`0b` takes the digits 0 and 1");
+        }
+        if (at(j) === "." && isDigit(at(j + 1))) {
+          fail(pos, "`0o` and `0b` write integers: there is no fraction");
+        }
+        const big = at(j) === "n" && !isIdent(at(j + 1));
+        if (!big && isIdent(at(j))) {
+          fail(pos, "identifier cannot start with a digit");
+        }
+        const text = BigInt((radix === 8 ? "0o" : "0b") + digits).toString();
+        toks.push({ k: big ? "big" : "int", text, pos });
+        advance(j + (big ? 1 : 0) - i);
+        continue;
+      }
       const hex = c === "0" && (at(i + 1) === "x" || at(i + 1) === "X");
       const digit = hex ? isHex : isDigit;
       let float = false;

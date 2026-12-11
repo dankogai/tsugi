@@ -5310,19 +5310,17 @@ extend Bytes:Joinable {
 }
 
 extend Int64 {
-  // The integer that `s` is: an optional sign, then decimal digits, or `0x`
-  // and hex digits. nil if `s` is anything else, down to a stray space, or
-  // if the number does not fit in an Int64.
+  // The integer that `s` is: an optional sign, then decimal digits, or
+  // `0x` and hex digits, `0o` and octal digits, or `0b` and binary
+  // digits. nil if `s` is anything else, down to a stray space, or if the
+  // number does not fit in an Int64.
   let ::parse(s:Bytes):I64? {
     let min = 0 - 9223372036854775807 - 1
     var i = 0
     let neg = s.startsWith('-')
     if neg || s.startsWith('+') { i = 1 }
-    var base = 10
-    if partAt(s, i, '0x') || partAt(s, i, '0X') {
-      base = 16
-      i = i + 2
-    }
+    let base = radixAt(s, i)
+    if base != 10 { i = i + 2 }
     if i == s.count { return nil }
     // Gathered as a negative number, which has room for one more value.
     var n = 0
@@ -5344,11 +5342,8 @@ let integerRead<I:Integer>(s:Bytes):I? {
   var i = 0
   let neg = s.startsWith('-')
   if neg || s.startsWith('+') { i = 1 }
-  var base = U64(10)
-  if partAt(s, i, '0x') || partAt(s, i, '0X') {
-    base = U64(16)
-    i = i + 2
-  }
+  let base = U64(radixAt(s, i))
+  if base != U64(10) { i = i + 2 }
   if i == s.count { return nil }
   // Gathered without its sign, in the type with the most room.
   let most:U64 = 18446744073709551615
@@ -5734,6 +5729,15 @@ let hexValue(c:I64):I64 {
   if isDigit(c) { return c - 48 }
   let l = lower(c)
   if l >= 97 && l <= 102 { l - 87 } else { 0 - 1 }
+}
+
+// The base that the number at `i` of `s` says it is written in: 16
+// after `0x`, 8 after `0o` and 2 after `0b`, the letter in either case,
+// and 10 with none of them.
+let radixAt(s:Bytes, i:I64):I64 {
+  if at(s, i) != 48 { return 10 }
+  let c = lower(at(s, i + 1))
+  if c == 120 { 16 } else if c == 111 { 8 } else if c == 98 { 2 } else { 10 }
 }
 
 // Whether `word`, given in lower case, is at `i`, in either case.

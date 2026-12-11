@@ -1,0 +1,15 @@
+// A BigInt in octal and binary: `0o17n`, `0b101n`, and as text.
+let main() {
+  say((0o17n, 0b101n, 0O17n, 0B101n, 0b1010_1010n, 0o0n, -0b11n))
+  say((0b1n << 100, 0o7777777777777777777777777777n, 0b11n + 0o11n + 0x11n))
+  say(0b1111111111111111111111111111111111111111111111111111111111111111n)
+  say(0o17777777777777777777777777777777777777777777n == 2n ** 130n - 1)
+  let x:BigInt = 0b101
+  say((x, x == 0o5n, [0b1n, 0o2n, 0x3n]))
+  say((BigInt::parse('0o17n'), BigInt::parse('-0b101'), BigInt::parse('0B1n')))
+  say((BigInt::parse('0o8'), BigInt::parse('0b2n'), BigInt::parse('0b')))
+  say((BigInt::parse('0on'), BigInt::parse('0O17'), BigInt::parse('+0b0n')))
+  let y = -(2n ** 90n) + 12345
+  say((y.oct, BigInt(y.oct) == y, BigInt(y.bin) == y, BigInt(y.hex) == y))
+  say((BigInt::parse(y.bin.bytes) == .some(y), BigInt('0b11'), BigInt('0o11n')))
+}

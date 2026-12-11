@@ -19,6 +19,8 @@ let main() {
   say(7 % 2)
   say(-7 % 2)
   say(0xff)
+  say(0o377)
+  say(0b1111_1111)
   say(9223372036854775807 &+ 1)
 }
 ```
@@ -29,11 +31,14 @@ let main() {
 1
 -1
 255
+255
+255
 -9223372036854775808
 ```
 
-- Literals are decimal or, after `0x`, hexadecimal, and a `_` between
-  two digits groups them: `1_000_000`, `0xff_ff`.
+- Literals are decimal or, after `0x`, `0o` or `0b`, hexadecimal, octal
+  or binary, and a `_` between two digits groups them: `1_000_000`,
+  `0xff_ff`, `0b1111_1111`.
 - Division drops the fraction, rounding toward zero. The remainder `%` has
   the sign of the left operand.
 - A sum, difference or product that does not fit traps, as in Swift:
@@ -137,9 +142,11 @@ let main() {
   say(I64(-8.75))
   say(I64(n.text()) == n)
   say(I64('-0x2a') + 1)
+  say(I64(n.bin) == n)
   say(U8(U8::max.text()))
   say(Int64::parse('42'))
   say(Int64::parse('-0x2a'))
+  say(Int64::parse('0b101010'))
   say(Int64::parse('42 apples'))
   say(Int64::parse(''))
   say(Int64::parse('12') ?? 0)
@@ -153,9 +160,11 @@ let main() {
 -8
 true
 -41
+true
 255
 some(42)
 some(-42)
+some(42)
 nil
 nil
 12
@@ -170,11 +179,12 @@ nil
   which is also what `say(n)` writes. [In other bases](#in-other-bases)
   are below.
 - `I64(text)` is the integer that the text is, a `Text` or `Bytes`, so
-  `I64(n.text())` is `n` again, and `I64(n.hex)` too. `U8(text)` and
-  [the other sizes](#other-sizes) read theirs. All of the text must be
-  the integer: an optional `+` or `-`, then decimal digits, or `0x` and
-  hex digits. Anything else **traps**, as a number that does not fit
-  does: white space, an empty text, `'42 apples'`, `U8('256')`.
+  `I64(n.text())` is `n` again, and so are `I64(n.hex)`, `I64(n.oct)`
+  and `I64(n.bin)`. `U8(text)` and [the other sizes](#other-sizes) read
+  theirs. All of the text must be the integer: an optional `+` or `-`,
+  then decimal digits, or `0x`, `0o` or `0b` and digits of that base.
+  Anything else **traps**, as a number that does not fit does: white
+  space, an empty text, `'42 apples'`, `U8('256')`.
 - `Int64::parse(s)` reads the same of `s`, a `Bytes`, as an `I64?`, and
   gives `nil` where `I64(s)` traps: it is the one for text that may not
   be a number. It is a function of the type, so it is written with the
@@ -223,6 +233,9 @@ the others `false`. `42.text(sign: true)` is `+42`.
   true, prefix: true)` and the same in 8 and 2: `+0x2a`, `-0x2a` and
   `0x0`. Of an unsigned integer they have no sign: `U8(42).hex` is
   `0x2a`.
+- What these three write is read back: `I64(n.hex)`, `I64(n.oct)` and
+  `I64(n.bin)` are `n`, and [`Int64::parse`](#to-and-from-other-types)
+  reads them too. The digits of another base alone are not.
 - A radix outside 2 to 36 traps.
 
 ## Other sizes

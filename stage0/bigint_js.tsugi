@@ -70,17 +70,14 @@ extend BigInt {
   let .shiftRight(n:I64):BigInt { jsShiftRight(self, n) }
 
   // The integer that `s` is, as `Int64::parse` reads one: an optional
-  // sign, then decimal digits, or `0x` and hex digits, and then the `n`
-  // of a BigInt or none. nil for anything else.
+  // sign, then decimal digits, or `0x`, `0o` or `0b` and digits of that
+  // base, and then the `n` of a BigInt or none. nil for anything else.
   let ::parse(s:Bytes):BigInt? {
     var i = 0
     let neg = s.startsWith('-')
     if neg || s.startsWith('+') { i = 1 }
-    var base = 10
-    if partAt(s, i, '0x') || partAt(s, i, '0X') {
-      base = 16
-      i = i + 2
-    }
+    let base = radixAt(s, i)
+    if base != 10 { i = i + 2 }
     let end = bigDigitsEnd(s)
     if i >= end { return nil }
     let digits = s.slice(i, end)
@@ -88,8 +85,17 @@ extend BigInt {
       let d = hexValue(I64(c))
       if d < 0 || d >= base { return nil }
     }
-    // The engine reads hex after `0x`.
-    let size = jsParse(if base == 16 { '0x' ++ digits } else { digits })
+    // The engine reads the other bases after `0x`, `0o` and `0b`.
+    let prefix = if base == 16 {
+      '0x'
+    } else if base == 8 {
+      '0o'
+    } else if base == 2 {
+      '0b'
+    } else {
+      ''
+    }
+    let size = jsParse(prefix ++ digits)
     .some(if neg { jsNeg(size) } else { size })
   }
 

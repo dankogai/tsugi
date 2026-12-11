@@ -471,17 +471,14 @@ extend BigInt {
   }
 
   // The integer that `s` is, as `Int64::parse` reads one: an optional
-  // sign, then decimal digits, or `0x` and hex digits, and then the `n`
-  // of a BigInt or none. nil for anything else.
+  // sign, then decimal digits, or `0x`, `0o` or `0b` and digits of that
+  // base, and then the `n` of a BigInt or none. nil for anything else.
   let ::parse(s:Bytes):BigInt? {
     var i = 0
     let neg = s.startsWith('-')
     if neg || s.startsWith('+') { i = 1 }
-    var base:U64 = 10
-    if partAt(s, i, '0x') || partAt(s, i, '0X') {
-      base = 16
-      i = i + 2
-    }
+    let base = U64(radixAt(s, i))
+    if base != U64(10) { i = i + 2 }
     let end = bigDigitsEnd(s)
     if i >= end { return nil }
     var limbs:[U64] = []

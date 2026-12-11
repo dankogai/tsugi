@@ -11,8 +11,8 @@ errors.
   `typealias`, `use`, `if`, `else`, `match`, `for`, `in`, `while`,
   `return`, `break`, `continue`, `try`; `true`, `false`, `nil`, `self`.
   After a `.` or `::`, and before a label's `:`, they are names.
-- Numbers: `42`, `0xff`, `1_000`, `1.5`, `2.5e-3`, the hex float
-  `0x1.8p3`, and a BigInt, `42n`.
+- Numbers: `42`, `0xff`, `0o17`, `0b101`, `1_000`, `1.5`, `2.5e-3`, the
+  hex float `0x1.8p3`, and a BigInt, `42n`.
 - Text: `'Bytes'` and `'''...'''` with their escapes, `"String"` and
   `"""..."""` with theirs, and templates between backticks, with the code
   in `${...}` colored as code. An escape the literal does not have is

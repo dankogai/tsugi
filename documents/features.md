@@ -6,8 +6,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 
 - number types state their size: `Int64`, `Float64` and `Float32` (IEEE
   754), with `I64`, `F64` and `F32` as built-in shorter names for them. There is
-  no `Int` or `Float`. Integer literals may be hex (`0xff`), and a `_`
-  between digits groups them (`1_000_000`)
+  no `Int` or `Float`. Integer literals may be hex (`0xff`), octal
+  (`0o17`) or binary (`0b101`), and a `_` between digits groups them
+  (`1_000_000`)
 - integers of other sizes: `I8`, `I16`, `I32` and `U8`, `U16`, `U32`,
   `U64` (`Int8`, `UInt8` and so on). A literal is the type wanted of it
   (`let a:U8 = 200`), and nothing mixes: `I64(a)`, `U16(a)` convert, and
@@ -97,7 +98,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `N(x.text())` is `x`: `I64(text)`, `U8(text)` and the other integers,
   `F64(text)` and `F32(text)`, `BigInt(text)`, `Complex(text)` and
   `GaussianInt(text)`. An integer's wants all of the text and traps on
-  anything else, where `Int64::parse` and `BigInt::parse` give `nil`
+  anything else, where `Int64::parse` and `BigInt::parse` give `nil`;
+  all of them read `0x`, `0o` and `0b`, so `x.hex`, `x.oct` and `x.bin`
+  are read back
 - `nan` is written `nan` in both forms, never with a sign; infinity is `inf`
   and `-inf` in decimal, `+inf` and `-inf` in hex
 - `Bool`

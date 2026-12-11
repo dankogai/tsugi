@@ -1,0 +1,1 @@
+err_octal_empty.tsugi:1:18: error: `0o` needs octal digits after it

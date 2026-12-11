@@ -852,3 +852,14 @@ Gaussian integer `Int64`, as a number written out is. Making the float
 read a `Text` showed that the two compilers had disagreed all along on
 `F64(bytes)` of anything that calls a function: one noted the reader
 before its argument and one after, which no test had done.
+
+"Now let `parse` read `0o` and `0b`, too", and then: "Let `0o17` and
+`0b101` be literals, too". `x.oct` and `x.bin` had written what nothing
+read. Now `Int64::parse`, `BigInt::parse` and with them `I64(text)` and
+the rest read `0o` and `0b` as they read `0x`, so all three short forms
+go there and back; and both lexers read `0o17` and `0b101`, with `_`
+between digits and `n` for a BigInt, and hand them on in decimal as
+they do a hex integer, so nothing after the lexer had to learn of them.
+The letter may be a capital, as the `X` of `0X2a` may. A digit the base
+does not have is an error that says so, and so is a fraction: only hex
+has a float.

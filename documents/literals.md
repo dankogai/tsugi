@@ -5,7 +5,7 @@ page for each type says what can be done with the value.
 
 | Kind     | Examples                       | Type                                        |
 | -------- | ------------------------------ | ------------------------------------------- |
-| integer  | `42` `0xff`                    | [`Int64`](Integers.md), or the integer type wanted |
+| integer  | `42` `0xff` `0o17` `0b101`     | [`Int64`](Integers.md), or the integer type wanted |
 | float    | `1.5` `1e9` `2.5e-3` `0x1.8p3` | [`Float64`, or `Float32`](FloatingPoint.md) |
 | Bool     | `true` `false`                 | [`Bool`](Bool.md)                           |
 | nil      | `nil`                          | [`T?`, or `Nil`](Optional.md#nil)           |
@@ -24,6 +24,8 @@ page for each type says what can be done with the value.
 let main() {
   say(42)
   say(0xff)
+  say(0o17)
+  say(0b101)
   say(-5)
   say(9_223_372_036_854_775_807)
   say(1_000_000)
@@ -41,6 +43,8 @@ let main() {
 ```text
 42
 255
+15
+5
 -5
 9223372036854775807
 1000000
@@ -53,8 +57,11 @@ let main() {
 0.10000000000000001
 ```
 
-- An integer is decimal or, after `0x`, hexadecimal. The largest is
-  9223372036854775807; one more is an error.
+- An integer is decimal or, after `0x`, `0o` or `0b`, hexadecimal, octal
+  or binary; the letter may be a capital. The largest is
+  9223372036854775807; one more is an error. Octal and binary write
+  integers only: `0o1.5` is an error, and only a [hex
+  float](FloatingPoint.md) is a float in another base.
 - A minus sign is not part of a number: `-5` is the operator `-` applied to `5`.
   The smallest integer is therefore written `-9223372036854775807 - 1`.
 - A float has a point with a digit on both sides, an exponent after `e`, or
@@ -66,11 +73,13 @@ let main() {
   nothing says. It is rounded once to the nearest float of that type, a tie
   going to the even one, and one too large for the type is an error.
 - A `_` may stand between two digits, to group them: `1_000_000`,
-  `0xffff_ffff`, `6.022_140_76e23`, `1e1_0`. It changes nothing. It goes
-  between digits only, so `1_`, `1_.5`, `1e_5` and `0x_ff` are errors.
-- An integer with `n` right after it, `42n` or `0xffn`, is a
+  `0xffff_ffff`, `0b1010_1010`, `6.022_140_76e23`, `1e1_0`. It changes
+  nothing. It goes between digits only, so `1_`, `1_.5`, `1e_5` and
+  `0x_ff` are errors.
+- An integer with `n` right after it, `42n`, `0xffn` or `0b101n`, is a
   [`BigInt`](BigInt.md), of as many digits as are written.
-- There are no octal or binary forms, and no other suffix picks a type.
+- A zero before decimal digits means nothing, `017` is seventeen, and no
+  other suffix picks a type.
 
 ## Bool and text
 

@@ -94,6 +94,8 @@ const PREFIX = `(?:${LOWER}\\.)?${UPPER}(?:<${GENIN}>)?`;
 
 const D = r`[0-9]+(?:_+[0-9]+)*`;
 const H = r`[0-9a-fA-F]+(?:_+[0-9a-fA-F]+)*`;
+const O = r`[0-7]+(?:_+[0-7]+)*`;
+const B = r`[01]+(?:_+[01]+)*`;
 const NUM_NB = NB;
 const NUM_NA = r`(?![\p{L}\p{N}_])`;
 
@@ -638,6 +640,28 @@ const grammar = {
         {
           name: "constant.numeric.integer.hexadecimal.tsugi",
           match: `${NUM_NB}0[xX]${H}${NUM_NA}`,
+        },
+        {
+          match: `${NUM_NB}(0[oO]${O})(n)${NUM_NA}`,
+          captures: {
+            0: { name: "constant.numeric.bigint.octal.tsugi" },
+            2: { name: "storage.type.numeric.bigint.tsugi" },
+          },
+        },
+        {
+          name: "constant.numeric.integer.octal.tsugi",
+          match: `${NUM_NB}0[oO]${O}${NUM_NA}`,
+        },
+        {
+          match: `${NUM_NB}(0[bB]${B})(n)${NUM_NA}`,
+          captures: {
+            0: { name: "constant.numeric.bigint.binary.tsugi" },
+            2: { name: "storage.type.numeric.bigint.tsugi" },
+          },
+        },
+        {
+          name: "constant.numeric.integer.binary.tsugi",
+          match: `${NUM_NB}0[bB]${B}${NUM_NA}`,
         },
         {
           name: "constant.numeric.float.decimal.tsugi",

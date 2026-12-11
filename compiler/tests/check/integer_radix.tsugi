@@ -1,0 +1,37 @@
+// `0o17` and `0b101` are integers written in octal and binary, as `0x2a`
+// is one in hex, and `parse` and `I64(text)` read them as text.
+let main() {
+  say((0o17, 0b101, 0O17, 0B101, 0b1010_1010, 0o7_7, 0o0, 0b0))
+  say((-0b11, 0b11 + 0o11 + 0x11 + 11, 0o17.text(), 0b101.hex, [0b1, 0o2]))
+  // Of the type that is wanted, to its ends.
+  let a:U8 = 0b1111_1111
+  let b:U64 = 0o1777777777777777777777
+  let c:I8 = -0b1000_0000
+  let most = 0b111111111111111111111111111111111111111111111111111111111111111
+  say((a, b, c, most == I64::max, a == 0o377, U16(0b11) << 0o2))
+  // In a pattern, a range and an index.
+  match 5 {
+    0b101 => say('five'),
+    _ => say('other'),
+  }
+  var sum = 0
+  for i in 0b0 ..< 0b100 { sum += [0o10, 0o20, 0o30, 0o40][i] }
+  say((sum, 0b1 ... 0o3, (0b11, 0o11).0))
+  // As text: what `oct` and `bin` write is read back.
+  say((Int64::parse('0o17'), Int64::parse('-0b101'), Int64::parse('+0B11')))
+  say((Int64::parse('0O777'), Int64::parse('0b0'), Int64::parse('-0o0')))
+  say((Int64::parse('0o18'), Int64::parse('0b12'), Int64::parse('0o')))
+  say((Int64::parse('0b'), Int64::parse('0b1n'), Int64::parse('0b 1')))
+  say((Int64::parse('0b1_0'), Int64::parse('b1'), Int64::parse('0o-1')))
+  let n = -1234567
+  say((n.oct, n.bin, I64(n.oct) == n, I64(n.bin) == n, I64(n.hex) == n))
+  say((I64(I64::min.bin) == I64::min, I64(I64::max.oct) == I64::max))
+  say((U8(a.bin), U64(b.oct) == b, I8(c.bin), U64(U64::max.bin) == U64::max))
+  say((I16(Text('-0o100000')), U32('0b11111111111111111111111111111111')))
+  // One bit or one digit too many is no number of the type.
+  let wide = '0b10000000000000000000000000000000000000000000000000000000'
+  say((Int64::parse(wide ++ '0000000'), Int64::parse(wide ++ '00000000')))
+  say((Int64::parse('0o777777777777777777777'), Int64::parse('-' ++ wide ++
+    '00000000')))
+  say((GaussianInt('(0b11-0o17.i)'), GaussianInt(Text('(-0o10+0b1.i)'))))
+}

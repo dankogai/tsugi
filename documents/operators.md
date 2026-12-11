@@ -37,10 +37,11 @@ From loosest to tightest binding, in Swift's precedence groups:
   `a << b << c` are errors.
 - Both operands of a binary operator have the same type. Nothing is converted:
   `1 + 2.0` is an error. The one exception is a number beside a value of a
-  type with `fromReal` in arithmetic, below; comparisons have none, so
-  `z == 1.0` is an error where `z` is complex. Beside a
-  [`BigInt`](BigInt.md#with-other-numbers) a number written out is made
-  one in a comparison too: `x == 0`.
+  type with `fromReal` in arithmetic, below. In a comparison only a
+  number written out is made the type of the other side, as [a literal
+  is](literals.md#a-type-made-of-what-is-written-out) wherever such a
+  type is wanted: `z == 1.0` where `z` is complex, and `x == 0` beside a
+  [`BigInt`](BigInt.md#with-other-numbers).
 - Postfix forms bind tighter than unary ones, so `-x.abs()` is `-(x.abs())`.
 - As in Swift, a binary operator has space on both sides or on neither, and
   a unary one is written against its operand: `a + b`, `a+b` and `-x`, but
@@ -136,8 +137,9 @@ let main() {
   type first: `1000 - a` is `Money::fromReal(1000).minus(a)`. That is how
   `1.0 + 2.0.i` makes a [complex number](Complex.md). Only the arithmetic
   operators do this: both sides of `==`, `!=` and the comparisons are of
-  one type, so `z == 1.0` is an error and `z == 1.0 + 0.0.i` is the way
-  to ask it.
+  one type, so `z == x` of a float `x` is an error. A float written out
+  is another matter, `z == 1.0`: it is made complex as [a literal
+  is](literals.md#a-type-made-of-what-is-written-out) wherever one is wanted.
 - `**`, and an operator a program declares, does it for a number written
   out, where its function takes two of the type and none takes the
   number as it is: `z ** 2.0` is `z ** Complex::fromReal(2.0)`.

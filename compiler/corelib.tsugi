@@ -2488,6 +2488,11 @@ extend Complex<F:FloatingPoint> {
   let ::fromReal(real:F):Complex<F> {
     Complex(real: real, imag: F::fromF64(0.0))
   }
+  // A float written out where a complex number is wanted is `x + 0i`:
+  // `let z:Complex<F64> = 1.5`.
+  let ::fromFloatLiteral(real:F):Complex<F> {
+    Complex(real: real, imag: F::fromF64(0.0))
+  }
   // r(cos t + i sin t): `Complex(abs: r, arg: t)`.
   let ::fromAbs(abs:F, arg:F):Complex<F> {
     let r = abs.f64
@@ -3040,6 +3045,11 @@ extend GaussianInt<I:Integer> {
   let ::fromReal(real:I):GaussianInt<I> {
     GaussianInt(real: real, imag: I::fromI64(0))
   }
+  // An integer written out where one of these is wanted is `n + 0i`:
+  // `let z:GaussianInt<I64> = 3`.
+  let ::fromIntegerLiteral(real:I):GaussianInt<I> {
+    GaussianInt(real: real, imag: I::fromI64(0))
+  }
   // Int64 parts as those of the type, wrapping.
   let ::fromI64(real:I64, imag:I64):GaussianInt<I> {
     GaussianInt(real: I::fromI64(real), imag: I::fromI64(imag))
@@ -3179,6 +3189,9 @@ let powBigInt(
 extend BigInt {
   // A number beside a BigInt is made one first: `x + 1`.
   let ::fromReal(n:I64):BigInt { BigInt::fromI64(n) }
+  // An integer written out where a BigInt is wanted is one:
+  // `let x:BigInt = 1`.
+  let ::fromIntegerLiteral(n:I64):BigInt { BigInt::fromI64(n) }
 
   // `base ** exponent`. A power below 0 is what `/` makes of it, as with
   // the other integers.

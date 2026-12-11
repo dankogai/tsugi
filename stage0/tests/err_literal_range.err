@@ -1,0 +1,1 @@
+err_literal_range.tsugi:2:25: error: integer literal is out of range for UInt8

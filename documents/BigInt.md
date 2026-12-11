@@ -108,6 +108,11 @@ true
   9223372036854775807 takes its own `n`.
 - A number in a variable is not: `x * n` of an `Int64` `n` is an error,
   and `x * BigInt(n)` says what is meant.
+- An integer written out where a `BigInt` is wanted is one too:
+  `let x:BigInt = 1`, an argument, an item of a `[BigInt]`. It is made
+  by `BigInt::fromIntegerLiteral`, [as any type's literal
+  is](literals.md#a-type-made-of-what-is-written-out), and is an
+  `Int64` first here as well.
 
 ## Powers
 

@@ -1,0 +1,4 @@
+// An integer written out where a BigInt is wanted is an Int64 first:
+// one past the largest takes its own `n`.
+let b:BigInt = 9223372036854775808
+let main() { say(b) }

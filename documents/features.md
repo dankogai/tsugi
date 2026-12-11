@@ -239,7 +239,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   module to `use`, and no name a file can declare
 - [`JSON`](JSON.md) and [`SION`](SION.md), data that comes as text:
   `JSON::parse(text)` or `JSON(string: text)` reads it,
-  `let j:JSON = ["a": [1, true]]` is one written in the program,
+  `let j:JSON = ["a": [1, true]]` is one written in the program, as
+  `let x:BigInt = 1` and `let z:Complex<F64> = 1.5` are of theirs,
   `json["user"]["langs"][0]` reaches in and `= value` there changes it,
   making what is on the way, and `JSON::stringify(json)` or
   `json.text()` writes it. Nothing fails: text that is not JSON, and a
@@ -319,8 +320,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   a parameter bound by it then has too
 - `a + b` on a struct is `a.plus(b)`, and so on for `- * / %` and unary
   `-` and `+`; a number beside one is made one by `Type::fromReal(n)`.
-  `==` takes no such number: `z == 1.0 + 0.0.i`, not `z == 1.0`; but
-  beside a `BigInt` a number written out does, `x == 0`
+  `==` takes such a number only where it is written out: `z == 1.0`,
+  and `x == 0` beside a `BigInt`
 - trait extensions: `extend Sequence { let .map<U>(f:(Element):U):[U] { ... } }`
   gives a function to every type of a trait, written once in terms of
   what the trait asks for; a type's own function of that name wins. A

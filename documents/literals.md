@@ -281,8 +281,10 @@ literal is given to that function and is what it makes:
 
 [`JSON`](JSON.md#written-in-the-program) and
 [`SION`](SION.md#written-in-the-program) have them, so
-`let j:JSON = ["a": [1, true]]` is a JSON, and a type of the program's
-own has them by declaring them:
+`let j:JSON = ["a": [1, true]]` is a JSON. [`BigInt`](BigInt.md) and
+`GaussianInt` have the one for an integer, `let x:BigInt = 1`, and
+[`Complex`](Complex.md) the one for a float, `let z:Complex<F64> = 1.5`.
+A type of the program's own has them by declaring them:
 
 ```typescript
 union Money { .cents(I64) }
@@ -317,6 +319,9 @@ let main() {
   inside is made the same way, as deep as it goes.
 - Only what is written out is made: a variable that holds a number is
   the number, and `let n = 1; let m:Money = n` is an error.
+- Where the type has parameters, the literal is of the type they make
+  the function take: `1.5` where a `Complex<F32>` is wanted is a
+  `Float32`.
 - An optional of the type does not want the type: `let m:Money? = 3` is
   an error, as `let n:I64? = 3` is, and `.some(3)` is written.
 - The functions are functions like any other, and

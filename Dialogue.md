@@ -770,3 +770,15 @@ the literal is given to the function the type has for it,
 The compilers know none of the three by name. What stays strict is
 what was strict: only what is written out is made, not a variable that
 holds a number, and a `JSON?` wants its `.some`.
+
+"Now let BigInt and Complex take literals the same way". Each got one
+function: `BigInt::fromIntegerLiteral` and `Complex::fromFloatLiteral`,
+and `GaussianInt`, the complex number of integers, the one for an
+integer. A type with parameters needed one more step in the checkers,
+so that `1.5` where a `Complex<F32>` is wanted is a Float32. One rule
+gave way. `z == 1.0` had been an error, on purpose, since both sides of
+`==` are of one type; but a `JSON` already took `json == 1`, the other
+side of `==` being a place where a type is wanted, and the same way
+means the same there. What is still an error is the float in a
+variable, `z == x`. An integer is still no float: `let z:Complex<F64> =
+1` is as wrong as `let x:F64 = 1`.

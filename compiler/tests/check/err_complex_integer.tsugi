@@ -1,0 +1,3 @@
+// An integer written out is no float, and so no complex number of floats.
+let z:Complex<F64> = 1
+let main() { say(z) }

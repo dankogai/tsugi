@@ -413,7 +413,8 @@ export function emit(program: Program, info: Info): string {
   const written = (direct: string, args: Expr[]): string | undefined => {
     const a = args.length === 1 ? args[0] : undefined;
     const ofInt = direct === "core.BigInt::fromI64" ||
-      direct === "core.BigInt::fromReal";
+      direct === "core.BigInt::fromReal" ||
+      direct === "core.BigInt::fromIntegerLiteral";
     return a?.k === "int" && ofInt
       ? a.text
       : a?.k === "str" && direct === "core.BigInt::literal"

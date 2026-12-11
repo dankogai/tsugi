@@ -3283,8 +3283,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       e.callee.name === "core.stringLiteral"
     ) name = "fromTextLiteral";
     else return;
-    if (!info.fns.has(t.name + "::" + name)) return;
+    const f = info.fns.get(t.name + "::" + name);
+    if (f === undefined) return;
     const written = { ...e } as Expr;
+    if (f.tparams.length > 0 && f.params.length > 0) {
+      // It is of the type the function wants for `t`: `1.5` where a
+      // Complex<F32> is wanted is a Float32.
+      const env = bind(f.tparams, instantiate(f, e.pos));
+      unify(subst(f.ret, env), t);
+      expr(written, prune(subst(f.params[0], env)));
+    }
     const callee: Expr = {
       k: "static",
       pos: e.pos,

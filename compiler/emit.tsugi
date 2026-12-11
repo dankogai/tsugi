@@ -286,7 +286,8 @@ let mangleArgs(args:[ast.Type]):Bytes {
 let written(direct:Bytes, args:[ast.Expr]):Bytes? {
   if args.count != 1 { return nil }
   let ofInt = direct == 'core.BigInt::fromI64' ||
-    direct == 'core.BigInt::fromReal'
+    direct == 'core.BigInt::fromReal' ||
+    direct == 'core.BigInt::fromIntegerLiteral'
   match args[0].node {
     .intExpr(text) => { if ofInt { return .some(text) } }
     .strExpr(value) => {

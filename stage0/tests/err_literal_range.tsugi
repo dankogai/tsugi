@@ -1,0 +1,3 @@
+// What is written out is of the type the parts are, and must fit it.
+let h:GaussianInt<U8> = 300
+let main() { say(h) }

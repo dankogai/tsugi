@@ -107,7 +107,9 @@ point, `::fromFloatLiteral` for one with, `::fromBoolLiteral`,
 checked as the function's parameter, so what is in an array or a map is
 wanted as that parameter's items are. A number may have a sign, or be
 arithmetic of numbers written out. [`JSON`](JSON.md) and
-[`SION`](SION.md) have these functions, and [a type of the program's
+[`SION`](SION.md) have these functions, [`BigInt`](BigInt.md) and
+`GaussianInt` the one for an integer and [`Complex`](Complex.md) the one
+for a float, and [a type of the program's
 own](literals.md#a-type-made-of-what-is-written-out) may declare them.
 
 ## Types
@@ -1271,7 +1273,9 @@ is a number, a literal or of a number type, and the type has a function
 `::fromReal`, the number is first made `Type::fromReal(n)`: `1.0 + z` is
 `Complex::fromReal(1.0).plus(z)`. Compound assignments follow, as `a += b`
 is `a = a + b`. Comparisons do not: both operands of `==`, `!=`, `<` and
-the rest are of one type, so `z == 1.0` is an error. Two things go
+the rest are of one type, so `z == x` of a float `x` is an error, though
+a number written out is made of the other side's type [as a literal
+is](#literals), `z == 1.0`. Two things go
 further. Beside a [`BigInt`](BigInt.md) only a number written out is
 made one, not one of a number type, and in a comparison and beside a
 bitwise operator as well: `x == 0` and `x & 0xff`, but not `x + n` of an

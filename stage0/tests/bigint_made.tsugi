@@ -1,0 +1,32 @@
+// An integer written out where a BigInt is wanted is one.
+struct Account { .owner:Bytes, .balance:BigInt }
+let next(x:BigInt = 1):BigInt { x + 1 }
+let negated(x:BigInt):BigInt { -x }
+let hundred():BigInt { 100 }
+
+let main() {
+  let b:BigInt = 5
+  let c:BigInt = -5
+  let d:BigInt = 3 * 4 + 1
+  let most:BigInt = 9223372036854775807
+  say((b, c, d, most, most + 1))
+  // An argument, a default, what is returned, a field, an item.
+  say((next(), next(41), negated(7), hundred()))
+  let a = Account('ada', 250)
+  let bs:[BigInt] = [1, 2, 3 * 4, 0xff]
+  let byName:[Bytes:BigInt] = ['one': 1, 'two': 2]
+  say((a.balance, bs, byName))
+  // Assigned, and in a branch.
+  var total:BigInt = 0
+  for x in bs { total += x }
+  say(total)
+  total = 7
+  let sign:BigInt = if total > 0 { 1 } else { -1 }
+  say((total, sign))
+  // Compared with, as before; and by its name.
+  say((b == 5, 5 == b, b != 6, b > 4, 4 < b))
+  say((BigInt(integerLiteral: 9), BigInt::fromIntegerLiteral(-9)))
+  say(BigInt?.some(1))
+  // The same number as its own literal makes.
+  say((b == 5n, most == 9223372036854775807n, hundred() ** 10))
+}

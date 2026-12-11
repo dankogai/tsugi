@@ -64,6 +64,12 @@ let main() {
   `Complex::fromAbs(r, arg: t)`, as [struct.md](struct.md#making-one) has
   it.
 - `Complex<F>::origin` is 0 + 0i. `Complex::fromReal(x)` is x + 0i.
+- A float written out where a complex number is wanted is x + 0i:
+  `let z:Complex<F64> = 1.5`, an argument, an item of a
+  `[Complex<F32>]`, where it is a `Float32`. It is made by
+  `Complex::fromFloatLiteral`, [as any type's literal
+  is](literals.md#a-type-made-of-what-is-written-out). An integer is
+  not a float here either: `let z:Complex<F64> = 1` is an error.
 - `Type<A>::name` says which `Complex` is meant where nothing else does:
   `Complex<F32>::origin`, `Complex<F64>::sin(z)`.
 
@@ -106,9 +112,9 @@ true
   `1.0 / z` is `Complex::fromReal(1.0) / z`. It must be of the parts'
   type.
 - `==` is equal parts, so a number with a `nan` part equals nothing.
-  There is no `<`. Both sides of `==` and `!=` are complex: a float is
-  not taken as one there, so `z == 1.0` is an error, and
-  `z == 1.0 + 0.0.i` asks it.
+  There is no `<`. Both sides of `==` and `!=` are complex: a float
+  written out is made one there, `z == 1.0`, and a float in a variable
+  is not, so `z == Complex::fromReal(x)` asks it.
 - Infinities and zeros are as C11's Annex G has them: a product with an
   infinite factor is infinite even where its parts would come out `nan`,
   and a nonzero number over zero is infinite.
@@ -316,7 +322,9 @@ let main() {
 
 - `GaussianInt(real: a, imag: b)` is a + bi, and `b.i` is bi, of any
   integer type: `2.i` is a `GaussianInt<I64>`. An integer beside one is
-  taken as one in arithmetic, and not by `==`: `g == 3 + 0.i`.
+  taken as one in arithmetic. An integer written out is one by `==` as
+  well, and wherever one is wanted: `g == 3`,
+  `let g:GaussianInt<I64> = 3`.
 - `+`, `-`, `*`, unary `-` and `+` and `==` are as on Complex, and trap
   where a part does not fit, as the parts' type does: `I8(100).i * I8(2)`
   traps. `&+`, `&-` and `&*` [wrap around](Integers.md#overflow) instead.

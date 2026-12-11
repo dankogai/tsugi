@@ -3802,7 +3802,8 @@ extend Checker {
   // arithmetic of numbers written out.
   var .asLiteral(var e:ast.Expr, hint:ast.Type?) {
     var full = ''
-    match ast.prune(hint ?? ast.Type.unitTy) {
+    let t = ast.prune(hint ?? ast.Type.unitTy)
+    match t {
       .adtTy(name, _, _) => { full = name }
       _ => { return }
     }
@@ -3829,7 +3830,15 @@ extend Checker {
       }
     }
     if name == '' || !.info.fns.has(full ++ '::' ++ name) { return }
-    let written = ast.expr(pos: e.pos, node: e.node)
+    let f = ast.sure(.info.fns[full ++ '::' ++ name])
+    var written = ast.expr(pos: e.pos, node: e.node)
+    if f.tparams.count > 0 && f.params.count > 0 {
+      // It is of the type the function wants for `t`: `1.5` where a
+      // Complex<F32> is wanted is a Float32.
+      let env = ast.bind(f.tparams, .instantiate(f, e.pos))
+      unify(ast.subst(f.ret, env), t)
+      .expr(var written, .some(ast.prune(ast.subst(f.params[0], env))), false)
+    }
     let callee = ast.expr(
       pos: e.pos,
       node: .staticExpr(

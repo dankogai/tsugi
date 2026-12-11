@@ -918,9 +918,20 @@ them, no others, each with the trait's signature after `Self` is replaced by
 the type. They become functions of the type like any other, so
 `value.name()` and `Type::name()` call them directly.
 
+It leaves out those the type already has, so `extend Int64:Plus {}` is
+enough where `Plus` asks for `plus`. A function or property from any
+other extension counts, if the extension's file can see it, and a field
+of a struct counts as a property, read or assigned to. Each must have
+the trait's signature, and for a generic type be there wherever the
+extension is: the extension's bounds include those of the function's
+own. What is built into the compiler, such as `count` of `Bytes`, and
+what an extension of a trait gives do not count.
+
 - A trait can be implemented for a type at most once in a program.
-- Because a type has one function of each name, a type cannot implement two
-  traits that both ask for the same name.
+- Because a type has one function of each name, a type implements two
+  traits that both ask for the same name only if they ask for the same
+  function: the second extension leaves it out.
+- A property does not have the name of a field of its type.
 - `trait Name: A + B` refines `A` and `B`: a type that implements `Name`
   must implement them too, each in an extension of its own, and a type
   parameter bound by `Name` has their functions as well. A trait refines

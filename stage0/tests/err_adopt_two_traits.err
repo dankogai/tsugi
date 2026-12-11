@@ -1,0 +1,1 @@
+err_adopt_two_traits.tsugi:5:1: error: `Duck` has a `move` that is not `let .move():Int64`, which `Swimmer` asks for

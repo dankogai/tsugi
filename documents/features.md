@@ -334,7 +334,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `let f<T:Printable + Zero>(x:T)` requires it of a type parameter, which
   can then use `x.text()` and `T::zero()`. An extension for a generic type
   covers all its arguments, `extend List<T:Printable>:Printable`. Which
-  extension runs is chosen at compile time. A trait may refine others,
+  extension runs is chosen at compile time. An extension leaves out what
+  the type already has, a function or a field: `extend Int64:Plus {}`.
+  A trait may refine others,
   `trait FloatingPoint: ElementaryFunctions + Printable`, whose functions
   a parameter bound by it then has too
 - `a + b` on a struct is `a.plus(b)`, and so on for `- * / %` and unary

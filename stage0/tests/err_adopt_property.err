@@ -1,0 +1,1 @@
+err_adopt_property.tsugi:4:1: error: `Tag` has a `name` that is not `let .name:Bytes`, which `Named` asks for

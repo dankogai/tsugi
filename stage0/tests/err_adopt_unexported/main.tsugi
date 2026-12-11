@@ -1,0 +1,4 @@
+use shapes
+trait Secret { let .secret():I64 }
+extend shapes.Circle:Secret {}
+let main() { }

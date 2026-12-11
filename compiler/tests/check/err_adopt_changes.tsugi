@@ -1,0 +1,5 @@
+trait Changer { var .bump() }
+struct Tag { .id:I64 }
+extend Tag { let .bump() { } }
+extend Tag:Changer {}
+let main() { }

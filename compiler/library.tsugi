@@ -7615,12 +7615,17 @@ export struct TraitInfo {
   .supers:[Bytes] = [],
 }
 
-// An extension of a trait, for the traits that one refines.
+// An extension of a trait, for the traits that one refines and for what
+// the type already has of what the trait asks for. `written` is the
+// trait\'s name as the extension has it, for messages.
 struct Refines {
   .forTrait:Bytes,
   .head:Bytes,
   .shown:Bytes,
   .pos:ast.Pos,
+  .d:ast.ImplDecl,
+  .target:ast.Type,
+  .written:Bytes,
 }
 
 // One `extend Head<A, B>: Trait`. `args` are the extension\'s type
@@ -8976,6 +8981,8 @@ export let checkMore(
       declareImpl(var program, var info, ordered[n], var refines)
     }
   }
+  // Every extension has been read: what one lacks, the type may have.
+  for r in refines { adopt(var program, var info, r) }
   // A type of a trait is of every trait that one refines.
   for r in refines {
     let made = ast.sure(info.traits[r.forTrait])
@@ -9653,6 +9660,13 @@ let declareImpl(
           m.short ++ \'`\',
       )
     }
+    // A property is not named as a field is: the field would hide it.
+    let sets = m.short.endsWith(\'=\')
+    let read = if sets { m.short.slice(0, m.short.count - 1) } else { m.short }
+    if (m.prop || sets) && m.takesSelf && hasField(info, head, read) {
+      ast.fail(m.pos, \'`\' ++ shown ++ \'` already has a field `\' ++ read ++ \
+\'`\')
+    }
     var wanted:FnSig? = nil
     if let t = forTrait {
       wanted = info.fns[t ++ \'::\' ++ m.short]
@@ -9722,48 +9736,10 @@ let declareImpl(
         m.takesSelf != w.takesSelf ||
         changes(m.params, m.takesSelf) != w.changes ||
         ast.variadic(m.params) != w.variadic || m.prop != w.prop {
-        if w.prop {
-          ast.fail(
-            m.pos,
-            \'`\' ++ m.short ++ \'` must be `let \' ++
-              (if w.takesSelf { \'.\' } else { \'::\' }) ++ m.short ++ \':\' ++
-              ast.showType(wantRet) ++ \'` to implement `\' ++ written ++ \'`\'\
-,
-          )
-        }
-        var shownParams:[Bytes] = []
-        for i in 0 ..< wantParams.count {
-          let mark = if i < w.vars.count && w.vars[i] { \'var \' } else { \'\' \
-}
-          shownParams.push(mark ++ ast.showType(wantParams[i]))
-        }
-        if w.variadic {
-          let last = shownParams.count - 1
-          match wantParams[last] {
-            .arrayTy(elem) => {
-              shownParams[last] = ast.showType(elem) ++ \'...\'
-            }
-            _ => {}
-          }
-        }
-        let shown = if w.takesSelf {
-          shownParams.slice(1, shownParams.count)
-        } else {
-          shownParams
-        }
-        let r = if ast.isUnit(wantRet) {
-          \'\'
-        } else {
-          \':\' ++ ast.showType(wantRet)
-        }
-        let head = if w.takesSelf { \'.\' } else { \'::\' }
-        let word = if w.changes { \'var \' } else { \'let \' }
         ast.fail(
           m.pos,
-          \'`\' ++ m.short ++ \'` must be `\' ++ word ++ head ++ m.short ++ \'(\
-\' ++
-            shown.joined(separator: \', \') ++ \')\' ++ r ++ \'` to implement `\
-\' ++
+          \'`\' ++ m.short ++ \'` must be `\' ++
+            asked(m.short, w, wantParams, wantRet) ++ \'` to implement `\' ++
             written ++ \'`\',
         )
       }
@@ -9807,30 +9783,251 @@ let declareImpl(
   }
   selfType = nil
   if let made = impl {
-    for name in ast.sure(info.traits[made.forTrait]).methods {
-      if !made.methods.has(name) && name.endsWith(\'=\') {
-        ast.fail(
-          d.pos,
-          \'`\' ++ name.slice(0, name.count - 1) ++
-            \'` must be a `var` with a `set` to implement `\' ++ written ++ \'`\
-\',
-        )
-      }
-      if !made.methods.has(name) {
-        ast.fail(
-          d.pos,
-          \'this extension lacks `\' ++ name ++ \'`, which `\' ++ written ++
-            \'` asks for\',
-        )
-      }
-    }
     refines.push(Refines {
       forTrait: made.forTrait,
       head: head,
       shown: shown,
       pos: d.pos,
+      d: d,
+      target: target,
+      written: written,
     })
   }
+}
+
+// Whether the struct `head` has a field `name`.
+let hasField(info:Info, head:Bytes, name:Bytes):Bool {
+  if let adt = info.adts[head] {
+    for f in adt.fields { if f.name == name { return true } }
+  }
+  false
+}
+
+// How a function that a trait asks for is declared, with `Self` and the
+// trait\'s parameters as the type has them: `let .plus(Money):Money`.
+let asked(
+  short:Bytes,
+  w:FnSig,
+  wantParams:[ast.Type],
+  wantRet:ast.Type,
+):Bytes {
+  let head = if w.takesSelf { \'.\' } else { \'::\' }
+  if w.prop { return \'let \' ++ head ++ short ++ \':\' ++ ast.showType(wantRet\
+) }
+  var all:[Bytes] = []
+  for i in 0 ..< wantParams.count {
+    let mark = if i < w.vars.count && w.vars[i] { \'var \' } else { \'\' }
+    all.push(mark ++ ast.showType(wantParams[i]))
+  }
+  if w.variadic {
+    let last = all.count - 1
+    match wantParams[last] {
+      .arrayTy(elem) => { all[last] = ast.showType(elem) ++ \'...\' }
+      _ => {}
+    }
+  }
+  let shown = if w.takesSelf { all.slice(1, all.count) } else { all }
+  let r = if ast.isUnit(wantRet) { \'\' } else { \':\' ++ ast.showType(wantRet)\
+ }
+  let word = if w.changes { \'var \' } else { \'let \' }
+  word ++ head ++ short ++ \'(\' ++ shown.joined(separator: \', \') ++ \')\' ++\
+ r
+}
+
+// What a trait asks for and its extension does not give may be what the
+// type already has: a function of its own, from another extension, or a
+// field, for a property. Every extension has been read by now.
+let adopt(var program:ast.Program, var info:Info, r:Refines) {
+  let asks = ast.sure(info.traits[r.forTrait])
+  let key = implKey(r.forTrait, r.head)
+  var made = ast.sure(info.impls[key])
+  var mine:[ast.Type] = []
+  for name in made.tparams { mine.push(.paramTy(name: name)) }
+  for name in asks.methods {
+    if made.methods.has(name) { continue }
+    let full = r.head ++ \'::\' ++ name
+    let w = ast.sure(info.fns[r.forTrait ++ \'::\' ++ name])
+    let env = ast.bind([\'Self\'] ++ asks.params, [r.target] ++ made.traitArgs)
+    let wantParams = ast.substAll(w.params, env)
+    let wantRet = ast.subst(w.ret, env)
+    var reached = true
+    if let home = info.local[full] { reached = home == r.d.mod.name }
+    let own = info.fns[full]
+    if let f = own {
+      if reached {
+        adoptOwn(info, r, made, name, f, w, wantParams, wantRet, mine)
+        made.methods[name] = full
+        info.impls[key] = made
+        continue
+      }
+    }
+    // A field is a property that is read, and one that is set.
+    let sets = name.endsWith(\'=\')
+    let read = if sets { name.slice(0, name.count - 1) } else { name }
+    var found:FieldInfo? = nil
+    var typeParams:[Bytes] = []
+    if let adt = info.adts[r.head] {
+      typeParams = adt.params
+      for f in adt.fields {
+        if f.name == read && !present(found) { found = .some(f) }
+      }
+    }
+    if let field = found {
+      if !present(own) && w.takesSelf && (sets || w.prop) {
+        let ty = ast.subst(field.ty, ast.bind(typeParams, mine))
+        let asksFor = if sets { wantParams[1] } else { wantRet }
+        if !unify(ty, asksFor) {
+          ast.fail(
+            r.pos,
+            \'the field `\' ++ read ++ \'` of `\' ++ r.shown ++ \'` is \' ++
+              ast.showType(ty) ++ \', and `\' ++ r.written ++ \'` asks for \' +\
++
+              ast.showType(asksFor),
+          )
+        }
+        let m = accessor(r, full, name, read, sets)
+        info.fns[full] = FnSig {
+          tparams: made.tparams,
+          bounds: made.bounds,
+          boundArgs: made.boundArgs,
+          params: if sets { [r.target, ty] } else { [r.target] },
+          ret: if sets { .unitTy } else { ty },
+          takesSelf: true,
+          vars: ast.varsOf(m.params, true),
+          changes: sets,
+          variadic: false,
+          defaults: ast.defaults(m.params),
+          names: ast.names(m.params),
+          prop: !sets,
+          owner: .some(r.target),
+        }
+        if let from = info.local[r.forTrait] { info.local[full] = from }
+        program.fns.push(m)
+        made.methods[name] = full
+        info.impls[key] = made
+        continue
+      }
+    }
+    if sets {
+      ast.fail(
+        r.pos,
+        \'`\' ++ read ++ \'` must be a `var` with a `set` to implement `\' ++
+          r.written ++ \'`\',
+      )
+    }
+    ast.fail(
+      r.pos,
+      \'this extension lacks `\' ++ name ++ \'`, which `\' ++ r.written ++
+        \'` asks for\',
+    )
+  }
+}
+
+// Fails unless `own`, the function `name` that the type of `r` already
+// has, is what the trait asks for, `w` with `Self` as the type, and is
+// there for every type the extension is for.
+let adoptOwn(
+  info:Info,
+  r:Refines,
+  made:ImplInfo,
+  name:Bytes,
+  own:FnSig,
+  w:FnSig,
+  wantParams:[ast.Type],
+  wantRet:ast.Type,
+  mine:[ast.Type],
+) {
+  // The type\'s own function, in the extension\'s type parameters.
+  var fits = own.tparams.count == mine.count
+  var renamed:[Bytes:ast.Type] = [:]
+  if fits {
+    renamed = ast.bind(own.tparams, mine)
+    let got = ast.Type.fnTy(
+      params: ast.substAll(own.params, renamed),
+      ret: ast.subst(own.ret, renamed),
+      vars: own.vars,
+    )
+    let want = ast.Type.fnTy(params: wantParams, ret: wantRet, vars: w.vars)
+    fits = unify(got, want) && own.takesSelf == w.takesSelf &&
+      own.changes == w.changes && own.variadic == w.variadic &&
+      own.prop == w.prop
+  }
+  if !fits {
+    ast.fail(
+      r.pos,
+      \'`\' ++ r.shown ++ \'` has a `\' ++ name ++ \'` that is not `\' ++
+        asked(name, w, wantParams, wantRet) ++ \'`, which `\' ++ r.written ++
+        \'` asks for\',
+    )
+  }
+  for i in 0 ..< mine.count {
+    for j in 0 ..< own.bounds[i].count {
+      let b = own.bounds[i][j]
+      let k = ast.indexOf(made.bounds[i], b)
+      var theirs:[ast.Type] = []
+      if i < own.boundArgs.count && j < own.boundArgs[i].count {
+        theirs = ast.substAll(own.boundArgs[i][j], renamed)
+      }
+      var ours:[ast.Type] = []
+      if k >= 0 && i < made.boundArgs.count && k < made.boundArgs[i].count {
+        ours = made.boundArgs[i][k]
+      }
+      var same = k >= 0 && theirs.count == ours.count
+      if same { same = unifyAll(theirs, ours) }
+      if !same {
+        ast.fail(
+          r.pos,
+          \'`\' ++ r.shown ++ \'` has `\' ++ name ++ \'` only where `\' ++
+            made.tparams[i] ++ \'` is `\' ++ ast.sure(info.traits[b]).short ++
+            \'`: this extension must ask for that too\',
+        )
+      }
+    }
+  }
+}
+
+// The function that reads the field `read` of the type of `r`, or sets
+// it, as the property `name` of a trait. The checker goes by the
+// signature, not by the types written here.
+let accessor(
+  r:Refines,
+  full:Bytes,
+  name:Bytes,
+  read:Bytes,
+  sets:Bool,
+):ast.FnDecl {
+  let pos = r.pos
+  let own = ast.TypeExpr.namedType(pos: pos, name: \'Self\')
+  let place = ast.expr(pos, .fieldExpr(
+    e: ast.expr(pos, .varExpr(name: \'self\')),
+    name: read,
+    namePos: pos,
+  ))
+  var params = [ast.Param { name: \'self\', pos: pos, ty: own, mut: sets }]
+  if sets { params.push(ast.Param { name: \'newValue\', pos: pos, ty: own }) }
+  let body = if sets {
+    let value = ast.expr(pos, .varExpr(name: \'newValue\'))
+    let put = ast.expr(pos, .assignExpr(target: place, value: value))
+    ast.expr(pos, .blockExpr(
+      stmts: [ast.stmt(pos, .exprStmt(e: put, semi: true))],
+      tail: nil,
+    ))
+  } else {
+    ast.expr(pos, .blockExpr(stmts: [], tail: .some(place)))
+  }
+  ast.fnDecl(
+    name: full,
+    short: name,
+    mod: r.d.mod,
+    pos: pos,
+    tparams: r.d.tparams,
+    params: params,
+    ret: nil,
+    body: body,
+    takesSelf: true,
+    selfTy: .some(r.target),
+    prop: !sets,
+  )
 }
 
 // A "this type must implement that trait" that a use of a bounded function

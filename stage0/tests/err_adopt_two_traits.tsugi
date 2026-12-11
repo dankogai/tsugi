@@ -1,0 +1,6 @@
+trait Walker { let .move():Bytes }
+trait Swimmer { let .move():I64 }
+struct Duck { .depth:I64 }
+extend Duck:Walker { let .move():Bytes { 'waddle' } }
+extend Duck:Swimmer {}
+let main() { }

@@ -1,0 +1,3 @@
+trait Countable { let .count:I64 }
+extend Bytes:Countable {}
+let main() { }

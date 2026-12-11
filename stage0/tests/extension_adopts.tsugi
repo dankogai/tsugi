@@ -1,0 +1,83 @@
+// A trait of the program's takes what the types already have.
+trait Plus { let .plus(y:Self):Self }
+extend Int64:Plus {}
+extend Float64:Plus {}
+extend BigInt:Plus {}
+extend Complex<F:FloatingPoint>:Plus {}
+struct Money { .cents:I64 }
+extend Money { let .plus(b:Money):Money { Money(.cents + b.cents) } }
+extend Money:Plus {}
+let sum<T:Plus>(a:T, b:T):T { a + b }
+
+// A property of the type itself, and one of a value.
+trait Bounded { let ::max:Self; let ::min:Self }
+extend I8:Bounded {}
+extend U16:Bounded {}
+let span<T:Bounded + Printable>(x:T):Bytes {
+  T::min.text().bytes ++ '...' ++ T::max.text().bytes
+}
+
+// A field is a property.
+trait Named { let .name:Bytes }
+struct Tag { .name:Bytes, .weight:I64 }
+extend Tag:Named {}
+struct City { .name:Bytes }
+extend City:Named {}
+let hello<T:Named>(x:T):Bytes { 'hello, ' ++ x.name }
+
+// One that is set, too.
+trait Weighted { var .weight:I64 }
+extend Tag:Weighted {}
+let heavier<T:Weighted>(var x:T, by:I64) { x.weight += by }
+let reset<T:Weighted>(var x:T) { x.weight = 0 }
+
+// Some from the extension, the rest from the type.
+trait Shape { let .area():I64; let .name:Bytes; let .sides():I64 }
+struct Square { .side:I64, .name:Bytes }
+extend Square { let .area():I64 { .side * .side } }
+extend Square:Shape { let .sides():I64 { 4 } }
+let about<T:Shape>(x:T):Bytes {
+  x.name ++ ' ' ++ x.sides().text().bytes ++ ' ' ++ x.area().text().bytes
+}
+
+// A generic type's field and function.
+trait Holder<E> { let .value:E; let .twice():[E] }
+struct Box<T> { .value:T }
+extend Box<T> { let .twice():[T] { [.value, .value] } }
+extend Box<T>:Holder<T> {}
+let held<E, H:Holder<E>>(h:H):E { h.value }
+let both<E, H:Holder<E>>(h:H):[E] { h.twice() }
+
+// Two traits that ask for the same function are both met by the one.
+trait Walker { let .move():Bytes }
+trait Swimmer { let .move():Bytes; let .depth:I64 }
+struct Duck { .depth:I64 }
+extend Duck:Swimmer {}
+extend Duck:Walker { let .move():Bytes { 'waddle' } }
+let walk<T:Walker>(x:T):Bytes { x.move() }
+let swim<T:Swimmer>(x:T):Bytes {
+  x.move() ++ ' at ' ++ x.depth.text().bytes
+}
+
+let main() {
+  say(sum(1, 2))
+  say(sum(1.5, 2.0))
+  say(sum(BigInt(1) << 64, BigInt(1)))
+  say(sum(Complex(1.0, 2.0), Complex(3.0, 4.0)))
+  say(sum(Money(150), Money(275)).cents)
+  say(span(I8(0)))
+  say(span(U16(0)))
+  say(hello(Tag('a', 1)))
+  say(hello(City('Tokyo')))
+  var t = Tag('b', 5)
+  heavier(var t, 7)
+  say(t.weight)
+  reset(var t)
+  say(t.weight)
+  say(t.name)
+  say(about(Square(3, 'square')))
+  say(held(Box(42)))
+  say(both(Box('x')))
+  say(walk(Duck(2)))
+  say(swim(Duck(2)))
+}

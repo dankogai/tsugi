@@ -1,0 +1,21 @@
+// A trait here takes what a type of another module already has.
+use shapes
+
+trait Area { let .area():I64 }
+extend shapes.Circle:Area {}
+extend shapes.Square:Area {}
+trait Named { let .name:Bytes }
+extend shapes.Circle:Named {}
+
+let total<T:Area>(xs:[T]):I64 {
+  var sum = 0
+  for x in xs { sum += x.area() }
+  sum
+}
+let called<T:Named>(x:T):Bytes { x.name }
+
+let main() {
+  say(total([shapes.Circle(1, 'a'), shapes.Circle(2, 'b')]))
+  say(total([shapes.Square(3)]))
+  say(called(shapes.Circle(1, 'round')))
+}

@@ -1,0 +1,1 @@
+err_adopt_generic.tsugi:4:1: error: `Tag` has a `same` that is not `let .same(Int64):Int64`, which `Same` asks for

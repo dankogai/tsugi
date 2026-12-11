@@ -1,0 +1,5 @@
+trait Sized { var .size:I64 }
+struct Tag { .id:I64 }
+extend Tag { let .size:I64 { .id } }
+extend Tag:Sized {}
+let main() { }

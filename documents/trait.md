@@ -90,11 +90,72 @@ true
 ```
 
 An extension that names a trait gives the type everything the trait asks
-for, each with the trait's signature, and nothing else. What it gives
+for that the type [does not have yet](#what-the-type-already-has), each
+with the trait's signature, and nothing else. What it gives
 becomes the type's own, so `Square(2).area` works without any trait in
 sight. A `let` property in a trait is also met by a `var` one. A
 function must be declared `var` exactly when the trait's is: a caller that
 knows only the trait knows from it whether the value changes.
+
+## What the type already has
+
+An extension leaves out what the type already has. A function from
+another extension counts, the program's or the standard library's, and
+so does a field of a struct, for a property:
+
+```typescript
+trait Plus { let .plus(y:Self):Self }
+trait Named { let .name:Bytes }
+
+struct Money { .cents:I64, .name:Bytes }
+extend Money {
+  let .plus(b:Money):Money { Money(.cents + b.cents, .name) }
+}
+
+extend Money:Plus {}
+extend Money:Named {}
+extend Int64:Plus {}
+extend Complex<F:FloatingPoint>:Plus {}
+
+let sum<T:Plus>(a:T, b:T):T { a + b }
+let hello<T:Named>(x:T):Bytes { 'hello, ' ++ x.name }
+
+let main() {
+  say(sum(1, 2))
+  say(sum(1.0 + 2.0.i, 3.0 + 4.0.i))
+  say(sum(Money(150, 'yen'), Money(275, 'yen')).cents)
+  say(hello(Money(1, 'yen')))
+}
+```
+
+```text
+3
+(4.0+6.0.i)
+425
+hello, yen
+```
+
+- The extension is still written, if with nothing in it: a type is of a
+  trait only where an `extend` says so.
+- What the type has must be what the trait asks for, the same types and
+  `let` or `var` alike. If it is not, the error says what it should be:
+  "`Money` has a `plus` that is not `let .plus(Money):Money`, which
+  `Plus` asks for".
+- A field meets `let .name:T`, and `var .name:T` too: it is read and
+  assigned to. A property is never given the name of a field, in any
+  extension: "`Money` already has a field `name`".
+- An extension may give some of what the trait asks for and leave the
+  rest to the type.
+- Two traits that ask for the same function are both met by the one
+  the type has.
+- For a generic type, the extension asks of its type parameters what
+  the function's own extension does: `Complex<F>` has `plus` only where
+  `F` is `FloatingPoint`.
+- A function that its module does not export is not there for an
+  extension in another file.
+- What is built into the compiler does not count, `count` and `push` of
+  `Bytes` and arrays among it, nor what an
+  [extension of a trait](#extending-a-trait) gives.
 
 ## Bounds
 
@@ -641,8 +702,8 @@ err(overflow)
 - A trait's parameters cannot have bounds.
 - A trait is not a type: there is no value "of some `Described`", only
   generic functions over types that implement it.
-- A type has one function of each name, so it cannot implement two
-  traits that ask for the same one.
+- A type has one function of each name, so it implements two traits
+  that ask for the same one only if they ask for it the same way.
 - A trait is implemented for a type at most once in a program.
 
 The rules are stated in full in the [reference](reference.md#traits).

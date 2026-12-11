@@ -32,6 +32,7 @@ import {
   isInteger,
   isTupleName,
   type Module,
+  type Param,
   type Pattern,
   type Pos,
   type Program,
@@ -447,6 +448,25 @@ function fullName(
 // Whether a function of `params`, called on a value if `self`, is declared
 // `var .name`, which changes the value: its `self` is a `var`.
 // What a type's function of this name is called when it is there twice.
+// How a function that a trait asks for is declared, with `Self` and the
+// trait's parameters as the type has them: `let .plus(Money):Money`.
+function asked(short: string, wanted: FnSig, want: Type): string {
+  if (want.k !== "fn") return short;
+  const head = wanted.self ? "." : "::";
+  if (wanted.prop) return "let " + head + short + ":" + showType(want.ret);
+  const all = want.params.map((t, i) =>
+    (want.vars?.[i] ? "var " : "") + showType(t)
+  );
+  const last = want.params.at(-1);
+  if (wanted.variadic && last?.k === "array") {
+    all[all.length - 1] = showType(last.elem) + "...";
+  }
+  if (wanted.self) all.shift();
+  const r = want.ret.k === "unit" ? "" : ":" + showType(want.ret);
+  return (wanted.changes ? "var" : "let") + " " + head + short + "(" +
+    all.join(", ") + ")" + r;
+}
+
 function memberKind(short: string): string {
   return short.startsWith("[") ? "subscript" : "function";
 }
@@ -1408,8 +1428,15 @@ export function check(program: Program): Info {
     }
     selfType = undefined;
   }
-  const refines: { trait: string; head: string; shown: string; pos: Pos }[] =
-    [];
+  const refines: {
+    trait: string;
+    head: string;
+    shown: string;
+    pos: Pos;
+    d: ImplDecl;
+    impl: ImplInfo;
+    target: Type;
+  }[] = [];
   for (const d of impls) {
     if (extended(d) !== undefined) continue;
     const tparams = typeParams(d.tparams, info, d.mod);
@@ -1489,6 +1516,14 @@ export function check(program: Program): Info {
             m.short + "`",
         );
       }
+      // A property is not named as a field is: the field would hide it.
+      const read = m.short.endsWith("=") ? m.short.slice(0, -1) : m.short;
+      if (
+        (m.prop || m.short.endsWith("=")) && m.self &&
+        info.adts.get(head)?.fields?.some((f) => f.name === read)
+      ) {
+        fail(m.pos, "`" + shown + "` already has a field `" + read + "`");
+      }
       const wanted = trait === undefined
         ? undefined
         : info.fns.get(trait + "::" + m.short);
@@ -1551,29 +1586,10 @@ export function check(program: Program): Info {
             (wanted.variadic === true) ||
           (m.prop === true) !== (wanted.prop === true)
         ) {
-          if (wanted.prop) {
-            fail(
-              m.pos,
-              "`" + m.short + "` must be `let " + (wanted.self ? "." : "::") +
-                m.short + ":" +
-                showType(want.ret) + "` to implement `" + d.trait.name + "`",
-            );
-          }
-          const all = want.params.map((t, i) =>
-            (want.vars?.[i] ? "var " : "") + showType(t)
-          );
-          const last = want.params.at(-1);
-          if (wanted.variadic && last?.k === "array") {
-            all[all.length - 1] = showType(last.elem) + "...";
-          }
-          if (wanted.self) all.shift();
-          const r = want.ret.k === "unit" ? "" : ":" + showType(want.ret);
           fail(
             m.pos,
-            "`" + m.short + "` must be `" + (wanted.changes ? "var" : "let") +
-              " " + (wanted.self ? "." : "::") +
-              m.short + "(" + all.join(", ") + ")" + r + "` to implement `" +
-              d.trait.name + "`",
+            "`" + m.short + "` must be `" + asked(m.short, wanted, want) +
+              "` to implement `" + d.trait.name + "`",
           );
         }
       }
@@ -1611,23 +1627,170 @@ export function check(program: Program): Info {
     }
     selfType = undefined;
     if (impl !== undefined && trait !== undefined && d.trait !== undefined) {
-      for (const name of info.traits.get(trait)!.methods) {
-        if (!impl.methods.has(name) && name.endsWith("=")) {
+      refines.push({ trait, head, shown, pos: d.pos, d, impl, target });
+    }
+  }
+  // What a trait asks for and its extension does not give may be what the
+  // type already has: a function of its own, from another extension, or a
+  // field, for a property. Every extension has been read by now.
+  for (const r of refines) {
+    const asks = info.traits.get(r.trait)!;
+    const written = r.d.trait!.name;
+    const mine = r.impl.tparams.map((name): Type => ({ k: "param", name }));
+    for (const name of asks.methods) {
+      if (r.impl.methods.has(name)) continue;
+      const full = r.head + "::" + name;
+      const wanted = info.fns.get(r.trait + "::" + name)!;
+      const env = bind(["Self", ...asks.params], [
+        r.target,
+        ...r.impl.traitArgs,
+      ]);
+      const want: Type = {
+        k: "fn",
+        params: wanted.params.map((t) => subst(t, env)),
+        ret: subst(wanted.ret, env),
+        vars: wanted.vars,
+      };
+      if (want.k !== "fn") continue;
+      const own = info.fns.get(full);
+      const home = info.local.get(full);
+      if (own !== undefined && (home === undefined || home === r.d.mod.name)) {
+        // The type's own function, in the extension's type parameters.
+        const renamed = own.tparams.length === mine.length
+          ? bind(own.tparams, mine)
+          : undefined;
+        if (
+          renamed === undefined ||
+          !unify({
+            k: "fn",
+            params: own.params.map((t) => subst(t, renamed)),
+            ret: subst(own.ret, renamed),
+            vars: own.vars,
+          }, want) ||
+          (own.self === true) !== (wanted.self === true) ||
+          (own.changes === true) !== (wanted.changes === true) ||
+          (own.variadic === true) !== (wanted.variadic === true) ||
+          (own.prop === true) !== (wanted.prop === true)
+        ) {
           fail(
-            d.pos,
-            "`" + name.slice(0, -1) + "` must be a `var` with a `set` to " +
-              "implement `" + d.trait.name + "`",
-          );
-        }
-        if (!impl.methods.has(name)) {
-          fail(
-            d.pos,
-            "this extension lacks `" + name + "`, which `" + d.trait.name +
+            r.pos,
+            "`" + r.shown + "` has a `" + name + "` that is not `" +
+              asked(name, wanted, want) + "`, which `" + written +
               "` asks for",
           );
         }
+        // It is there for every type the extension is for.
+        for (let i = 0; i < mine.length; i++) {
+          own.bounds[i].forEach((b, j) => {
+            const k = r.impl.bounds[i].indexOf(b);
+            const theirs = (own.boundArgs?.[i]?.[j] ?? []).map((t) =>
+              subst(t, renamed)
+            );
+            const ours = k < 0 ? [] : r.impl.boundArgs[i]?.[k] ?? [];
+            if (
+              k < 0 || theirs.length !== ours.length ||
+              theirs.some((t, n) => !unify(t, ours[n]))
+            ) {
+              fail(
+                r.pos,
+                "`" + r.shown + "` has `" + name + "` only where `" +
+                  r.impl.tparams[i] + "` is `" + info.traits.get(b)!.short +
+                  "`: this extension must ask for that too",
+              );
+            }
+          });
+        }
+        r.impl.methods.set(name, full);
+        continue;
       }
-      refines.push({ trait, head, shown, pos: d.pos });
+      // A field is a property that is read, and one that is set.
+      const sets = name.endsWith("=");
+      const read = sets ? name.slice(0, -1) : name;
+      const adt = info.adts.get(r.head);
+      const field = adt?.fields?.find((f) => f.name === read);
+      if (
+        own === undefined && field !== undefined && adt !== undefined &&
+        wanted.self === true && (sets || wanted.prop === true)
+      ) {
+        const ty = subst(field.ty, bind(adt.params, mine));
+        const asksFor = sets ? want.params[1] : want.ret;
+        if (!unify(ty, asksFor)) {
+          fail(
+            r.pos,
+            "the field `" + read + "` of `" + r.shown + "` is " +
+              showType(ty) + ", and `" + written + "` asks for " +
+              showType(asksFor),
+          );
+        }
+        const pos = r.pos;
+        // The checker goes by the signature, not by what is written here.
+        const self: TypeExpr = { k: "name", pos, name: "Self", args: [] };
+        const place: Expr = {
+          k: "field",
+          pos,
+          e: { k: "var", pos, name: "self" },
+          name: read,
+          namePos: pos,
+        };
+        const params: Param[] = [{ name: "self", pos, ty: self, mut: sets }];
+        if (sets) params.push({ name: "newValue", pos, ty: self });
+        const value: Expr = { k: "var", pos, name: "newValue" };
+        const m: FnDecl = {
+          name: full,
+          short: name,
+          mod: r.d.mod,
+          pos,
+          tparams: r.d.tparams,
+          params,
+          body: sets
+            ? {
+              k: "block",
+              pos,
+              stmts: [{
+                k: "expr",
+                pos,
+                e: { k: "assign", pos, target: place, value },
+                semi: true,
+              }],
+            }
+            : { k: "block", pos, stmts: [], tail: place },
+          self: true,
+          prop: !sets,
+          selfTy: r.target,
+        };
+        info.fns.set(full, {
+          tparams: r.impl.tparams,
+          bounds: r.impl.bounds,
+          boundArgs: r.impl.boundArgs,
+          params: sets ? [r.target, ty] : [r.target],
+          ret: sets ? UNIT : ty,
+          self: true,
+          vars: varsOf(params, true),
+          changes: sets,
+          variadic: undefined,
+          defaults: undefined,
+          names: params.map((p) => p.name),
+          prop: !sets,
+          owner: r.target,
+        });
+        const from = info.local.get(r.trait);
+        if (from !== undefined) info.local.set(full, from);
+        program.fns.push(m);
+        r.impl.methods.set(name, full);
+        continue;
+      }
+      if (sets) {
+        fail(
+          r.pos,
+          "`" + read + "` must be a `var` with a `set` to implement `" +
+            written + "`",
+        );
+      }
+      fail(
+        r.pos,
+        "this extension lacks `" + name + "`, which `" + written +
+          "` asks for",
+      );
     }
   }
   // A type of a trait is of every trait that one refines.

@@ -1,0 +1,1 @@
+err_adopt_unexported/main.tsugi:3:1: error: this extension lacks `secret`, which `Secret` asks for

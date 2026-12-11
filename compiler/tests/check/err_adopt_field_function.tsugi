@@ -1,0 +1,4 @@
+trait Named { let .name():Bytes }
+struct Tag { .name:Bytes }
+extend Tag:Named {}
+let main() { }

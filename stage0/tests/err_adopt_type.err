@@ -1,0 +1,1 @@
+err_adopt_type.tsugi:4:1: error: `Money` has a `plus` that is not `let .plus(Money):Money`, which `Plus` asks for

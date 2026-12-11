@@ -1,0 +1,16 @@
+// A module whose types have functions of their own.
+export struct Circle { .radius:I64, .name:Bytes }
+
+export extend Circle {
+  let .area():I64 { 3 * .radius * .radius }
+}
+
+// One that the module keeps to itself.
+extend Circle {
+  let .secret():I64 { 42 }
+}
+
+export struct Square { .side:I64 }
+export extend Square {
+  let .area():I64 { .side * .side }
+}

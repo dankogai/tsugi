@@ -1,0 +1,1 @@
+err_adopt_set.tsugi:4:1: error: `size` must be a `var` with a `set` to implement `Sized`

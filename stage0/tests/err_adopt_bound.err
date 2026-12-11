@@ -1,0 +1,1 @@
+err_adopt_bound.tsugi:6:1: error: `Pair` has `show` only where `T` is `Printable`: this extension must ask for that too

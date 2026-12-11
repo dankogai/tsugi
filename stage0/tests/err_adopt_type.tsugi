@@ -1,0 +1,5 @@
+trait Plus { let .plus(y:Self):Self }
+struct Money { .cents:I64 }
+extend Money { let .plus(b:I64):Money { Money(.cents + b) } }
+extend Money:Plus {}
+let main() { }

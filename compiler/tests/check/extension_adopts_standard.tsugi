@@ -1,0 +1,48 @@
+// Standard traits take what a type has, too.
+struct Money { .cents:I64 }
+extend Money {
+  let .plus(y:Money):Money { Money(.cents + y.cents) }
+  let .minus(y:Money):Money { Money(.cents - y.cents) }
+  let .times(y:Money):Money { Money(.cents * y.cents / 100) }
+  let .div(y:Money):Money { Money(.cents * 100 / y.cents) }
+  let .unaryPlus():Money { self }
+  let .abs():Money { Money(.cents.abs()) }
+  let .equals(b:Money):Bool { .cents == b.cents }
+  let .less(b:Money):Bool { .cents < b.cents }
+  let .hashValue:I64 { .cents }
+  let .text():Text { Text('$' ++ .cents.text().bytes) }
+}
+extend Money:Arithmetic {}
+extend Money:Numeric {}
+extend Money:Equatable {}
+extend Money:Comparable {}
+extend Money:Hashable {}
+extend Money:Printable {}
+let size<T:Numeric>(x:T, y:T):T { (x - y).abs() }
+
+// A field named as the trait's property is.
+struct Id { .hashValue:I64 }
+extend Id { let .equals(b:Id):Bool { .hashValue == b.hashValue } }
+extend Id:Equatable {}
+extend Id:Hashable {}
+
+// A core type's property.
+trait Counted { let .count:I64 }
+extend Text:Counted {}
+extend Set<T:Hashable>:Counted {}
+extend Map<K:Hashable, V>:Counted {}
+let howMany<T:Counted>(x:T):I64 { x.count }
+
+let main() {
+  say(size(Money(100), Money(350)))
+  say(Money(1) + Money(2) == Money(3))
+  say(Money(1) < Money(2))
+  say([Money(5): 'five'][Money(5)] ?? 'none')
+  var ms = [Money(3), Money(1), Money(2)]
+  ms.sort(by: { $0 < $1 })
+  say(ms)
+  say(Set([Id(1), Id(2), Id(1)]).count)
+  say(howMany(Text('abc')))
+  say(howMany(Set([1, 2, 2])))
+  say(howMany(['a': 1, 'b': 2, 'c': 3]))
+}

@@ -1,0 +1,1 @@
+err_property_field_trait.tsugi:3:25: error: `Tag` already has a field `name`

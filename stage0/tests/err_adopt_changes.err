@@ -1,0 +1,1 @@
+err_adopt_changes.tsugi:4:1: error: `Tag` has a `bump` that is not `var .bump()`, which `Changer` asks for

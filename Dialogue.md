@@ -982,3 +982,17 @@ key. A hash is the same number for equal values, which says nothing
 without `==`. "Yes, implement it": `Hashable` refines `Equatable`, as in
 Swift, so `K:Hashable` is all a key needs to be, and a type made
 `Hashable` before it is `Equatable` is told so where it is extended.
+
+"Please explain \"Now let an extension count the functions a type already
+has\"." An extension for a trait had to hold everything the trait asks
+for, and a type that had a function already could neither leave it out,
+"this extension lacks `plus`", nor write it again, "`Int64` already has a
+function `plus`": so no trait of the program's took a number's own
+arithmetic. "Yes, implement it": an extension now leaves out what the
+type has, a function from another extension or, for a property, a field
+of a struct, so `extend Int64:Plus {}` is enough. It is still written, so
+a type is of a trait only where the program says so, and what the type
+has must be just what the trait asks for. What is built into the compiler
+waits, `count` of `Bytes` and the like. On the way a property named as a
+field was found to be let through and then hidden by the field wherever
+the type was known: it is refused now.

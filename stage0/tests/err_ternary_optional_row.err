@@ -1,0 +1,1 @@
+err_ternary_optional_row.tsugi:3:17: error: what is after `:` must be Int64?, found Bytes?

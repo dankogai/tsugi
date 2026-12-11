@@ -6,10 +6,16 @@ let main() {
   say(`${n} ${n == 1 ? "item" : "items"}, ${n > 5 ? `${n}!` : "few"}`)
   let o:Text? = n > 2 ? .some("é") : nil
   say((o, o ?? "none", n > 5 ? o : nil))
+  // Beside a `nil` that is written out, the other side is an optional.
+  let p:Text? = n > 2 ? "é" : nil
+  let q = n > 5 ? `${n}` : n > 2 ? nil : "少"
+  say((p, q, n > 2 ? "多".count : nil))
   var w = World()
   say(w.eval("let n = 3; n > 2 ? \"多い\" : \"少ない\""))
   say(w.eval("let f(n:I64):I64 { n < 2 ? 1 : n * f(n - 1) }"))
   say(w.eval("f(6) > 700 ? f(3) : f(4)"))
+  say(w.eval("n > 2 ? \"多い\" : nil"))
+  say(w.eval("let o:I64? = .some(1); n > 2 ? 1 : o"))
   say(w.eval("n > 2 ? 1"))
   say(w.eval("n ? 1 : 2"))
   say(w.eval("n > 2? 1 : 2"))

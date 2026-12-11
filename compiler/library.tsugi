@@ -833,6 +833,10 @@ export recursive union Node {
     // The union this is a choice of: the checker makes one of these from
     // `Type.name(...)` and from `.name(...)` where a union is wanted.
     of:Type? = nil,
+    // Written by `awaits` for a side of an `if` whose other side is a
+    // `nil`: a `.some(x)` that is only `x` if `x` is an optional already,
+    // and a `nil` that is an optional\'s unless told otherwise.
+    soft:Bool = false,
   ),
   // `Point { x: 1, y: 2 }`; `adt` is the struct\'s full name, from the
   // checker.
@@ -1320,6 +1324,41 @@ export struct Program {
   .traits:[TraitDecl] = [],
   .impls:[ImplDecl] = [],
   .imports:[Import] = [],
+}
+
+// Whether `e` is `nil` as the parser left it.
+export let isNil(e:Expr):Bool {
+  match e.node {
+    .ctorExpr(name: name, std: std, of: of) => match of {
+      .some(_) => false,
+      nil => std && name == \'nil\',
+    },
+    _ => false,
+  }
+}
+
+// Whether `e` is `nil` as it is written, or a block that ends in one.
+export let bareNil(e:Expr):Bool {
+  match e.node {
+    .blockExpr(_, tail) => if let last = tail { bareNil(last) } else { false },
+    _ => isNil(e),
+  }
+}
+
+// Whether some way through `e`, a block or an `if`, ends in a `nil` as it
+// is written.
+export let endsNil(e:Expr):Bool {
+  match e.node {
+    .blockExpr(_, tail) => if let last = tail { endsNil(last) } else { false },
+    .ifExpr(_, then, otherwise) => {
+      if let other = otherwise {
+        endsNil(then) || endsNil(other)
+      } else {
+        false
+      }
+    }
+    _ => isNil(e),
+  }
 }
 '''
 
@@ -2314,6 +2353,42 @@ struct Then {
   .ann:ast.TypeExpr? = nil,
 }
 
+// `v` as a side of an `if` whose other side is a `nil`: see `softened` in
+// check.tsugi.
+let soft(v:ast.Expr):ast.Expr {
+  let empty = ast.isNil(v)
+  ast.expr(pos: v.pos, node: .ctorExpr(
+    name: if empty { \'nil\' } else { \'some\' },
+    mod: nil,
+    args: if empty { [] } else { [v] },
+    labels: [],
+    std: true,
+    soft: true,
+  ))
+}
+
+// What follows `side`, one of the sides `yes` and `no` of an `if`, which
+// `inner` follows. Beside a `nil` that is written out the other side is
+// to be an optional. Here each side goes its own way to what follows, so
+// each is marked for the checker, which knows the types.
+let lifted(side:ast.Expr, yes:ast.Expr, no:ast.Expr, inner:Then):Then {
+  let lifts = (ast.endsNil(yes) || ast.endsNil(no)) &&
+    !(ast.bareNil(yes) && ast.bareNil(no))
+  if !lifts || inner.drop || ast.endsNil(side) && !ast.bareNil(side) {
+    return inner
+  }
+  Then {
+    gen: { v in
+      var marked:ast.Expr? = nil
+      if let x = v { marked = .some(soft(x)) }
+      inner.gen(marked)
+    },
+    light: inner.light,
+    drop: inner.drop,
+    ann: inner.ann,
+  }
+}
+
 // A loop the function is in: its label, and if it has an `await` in it,
 // the variable that holds the function for its next turn and the join
 // that what follows it waits at.
@@ -2965,7 +3040,7 @@ s),
             let test = c ?? nothing(cond.pos)
             // Without an `else` there is no value to speak of.
             let first = match no {
-              .some(_) => .arm(yes, inner),
+              .some(other) => .arm(yes, lifted(yes, yes, other, inner)),
               nil => .arm(yes, Then {
                 gen: { v in discard(v) ++ inner.gen(nil) },
                 light: true,
@@ -2973,7 +3048,7 @@ s),
               }),
             }
             let second = match no {
-              .some(other) => .arm(other, inner),
+              .some(other) => .arm(other, lifted(other, yes, other, inner)),
               nil => blockOf(pos, inner.gen(nil)),
             }
             let choice = ast.Node.ifExpr(
@@ -9649,15 +9724,6 @@ let wantedArgs(name:Bytes, targs:[ast.Type], hint:ast.Type?) {
 
 // Whether `e` is made of float literals alone, so that its type is
 // whichever float is wanted.
-// Whether `e` is `nil` as the parser left it.
-let isNil(e:ast.Expr):Bool {
-  match e.node {
-    .ctorExpr(name: name, std: std, of: of) => {
-      std && name == \'nil\' && !present(of)
-    }
-    _ => false,
-  }
-}
 
 // The union whose choices `try`, `if let`, `??` and `nil` mean.
 let stdChoice(name:Bytes):Bytes {
@@ -9705,6 +9771,40 @@ let literal(e:ast.Expr):Bool {
     .binaryExpr(op, l, r) => {
       ast.has([\'+\', \'-\', \'*\', \'/\'], op) && literal(l) && literal(r)
     }
+    _ => false,
+  }
+}
+
+// The name in `.name` or `.name(...)`, if `e` or what a block ends in is
+// written so, and \'\' if not.
+let choiceWritten(e:ast.Expr):Bytes {
+  match e.node {
+    .blockExpr(_, tail) => {
+      if let last = tail { choiceWritten(last) } else { \'\' }
+    }
+    .fieldExpr(name: name, dot: dot) => if dot { name } else { \'\' },
+    .callExpr(callee: callee) => match callee.node {
+      .fieldExpr(name: name, dot: dot) => if dot { name } else { \'\' },
+      _ => \'\',
+    },
+    _ => \'\',
+  }
+}
+
+// What `t` is an optional of, if it is one.
+let optionOf(t:ast.Type):ast.Type? {
+  match t {
+    .adtTy(name, args, _) => {
+      if name == \'core.Option\' { .some(args[0]) } else { nil }
+    }
+    _ => nil,
+  }
+}
+
+// Whether `t` is the type of what does not come back.
+let gone(t:ast.Type):Bool {
+  match t {
+    .metaTy(m) => m.div,
     _ => false,
   }
 }
@@ -11160,6 +11260,139 @@ e) {
     }
   }
 
+  // Puts what `e` comes to in `.some(...)`: `e`, which has been checked,
+  // or the last expression of a block. Gives its type then.
+  var .inSome(var e:ast.Expr):ast.Type {
+    match e.node {
+      .blockExpr(_, tail) => {
+        if var last = tail {
+          let t = .inSome(var last)
+          e.ty = .some(t)
+          return t
+        }
+      }
+      _ => {}
+    }
+    let inner = ast.expr(e.pos, e.node, e.ty)
+    .typed.push(inner)
+    e.node = .ctorExpr(
+      name: \'some\',
+      mod: nil,
+      args: [inner],
+      labels: [],
+      std: true,
+    )
+    e.ty = nil
+    .expr(var e, nil, false)
+  }
+
+  // `c ? 1 : nil`, and `if c { 1 } else { nil }`: where one side of an
+  // `if` is `nil` as it is written, the whole is an optional, and a side
+  // that is none yet is put in `.some(...)`. A side that is such an `if`
+  // counts as a `nil`, so `a ? 1 : b ? 2 : nil` is one too. Nothing else
+  // is made an optional: `c ? 1 : o` is still an error. Gives the type,
+  // or nothing if this is no such `if`.
+  var .optional(
+    var then:ast.Expr,
+    var other:ast.Expr,
+    hint:ast.Type?,
+    ternary:Bool,
+  ):ast.Type? {
+    var sides = [then, other]
+    let bare = [ast.bareNil(then), ast.bareNil(other)]
+    let ends = [ast.endsNil(then), ast.endsNil(other)]
+    if !(ends[0] || ends[1]) || (bare[0] && bare[1]) { return nil }
+    var want:ast.Type? = nil
+    if let h = hint { want = .some(ast.prune(h)) }
+    // What is wanted of a side that is not an optional yet, and of one
+    // that is.
+    var base = want
+    var wanted = false
+    if let w = want {
+      if let inner = optionOf(w) {
+        base = .some(inner)
+        wanted = true
+      }
+    }
+    var whole = want
+    var result:ast.Type? = nil
+    var left:[ast.Type] = []
+    for i in 0 ..< 2 {
+      if bare[i] { continue }
+      var b = sides[i]
+      let what = if ternary {
+        \'what is \' ++ (if i == 0 { \'before\' } else { \'after\' }) ++ \' `:`\
+\'
+      } else if i == 0 {
+        \'`if` branch\'
+      } else {
+        \'`else` branch\'
+      }
+      // `.some(1)`, a choice of the optional itself, is wanted as one.
+      let name = choiceWritten(b)
+      let given = ends[i] || name != \'\' && present(.choiceOf(whole, name))
+      let t = ast.prune(.expr(var b, if given { whole } else { base }, false))
+      // A side that does not come back is whatever the other is.
+      if gone(t) {
+        left.push(t)
+        continue
+      }
+      var all = t
+      if let known = result {
+        all = known
+      } else {
+        // A side with no value is left to the rule for any `if`.
+        match t {
+          .unitTy => return nil,
+          _ => {}
+        }
+        // An optional if one is wanted; or else the type of this side
+        // if it has a `nil` of its own, and an optional of it if not.
+        if wanted {
+          all = want ?? t
+        } else if !present(.choiceOf(.some(t), \'nil\')) {
+          all = .adtTy(name: \'core.Option\', args: [t])
+        }
+        result = .some(all)
+        if !present(whole) { whole = .some(all) }
+        if !present(base) { base = .some(optionOf(all) ?? all) }
+      }
+      if let inner = optionOf(ast.prune(all)) {
+        if !present(optionOf(t)) {
+          if !unify(.inSome(var b), all) {
+            ast.fail(
+              b.pos,
+              what ++ \' must be \' ++ ast.showType(inner) ++ \', found \' ++
+                ast.showType(t),
+            )
+          }
+          continue
+        }
+      }
+      if !unify(t, all) {
+        ast.fail(
+          b.pos,
+          what ++ \' must be \' ++ ast.showType(all) ++ \', found \' ++
+            ast.showType(t),
+        )
+      }
+    }
+    for i in 0 ..< 2 {
+      if !bare[i] { continue }
+      var b = sides[i]
+      // Beside a side that does not come back, `nil` is what is wanted.
+      if let all = result {
+        .expect(var b, all, \'`nil`\')
+      } else {
+        result = .some(.expr(var b, hint, false))
+      }
+    }
+    if let all = result {
+      for t in left { unify(t, all) }
+    }
+    result
+  }
+
   // What is written out where a type that can be made of it is wanted
   // becomes a call of the function of the type that makes one: `1` where
   // a `T` with `::fromIntegerLiteral` is wanted is
@@ -11218,8 +11451,80 @@ e) {
     e.node = .callExpr(callee: callee, args: [written])
   }
 
+  // What `awaits` left of `c ? a : nil` where a side waits: each side
+  // goes its own way to what follows, `a` as a `.some(a)` and `nil` as
+  // itself, both marked. `a` is an optional as `optional` would have it:
+  // left as it is if it is one already, where one is wanted, or has a
+  // `nil` of its own, where none is. Gives the type of `a` if the `.some`
+  // is taken off, and nothing if `e` is still to be checked.
+  var .softened(var e:ast.Expr, hint:ast.Type?):ast.Type? {
+    var name = \'\'
+    var given:[ast.Expr] = []
+    match e.node {
+      .ctorExpr(name: n, args: args, soft: soft) => {
+        if !soft { return nil }
+        name = n
+        given = args
+      }
+      _ => return nil,
+    }
+    var want:ast.Type? = nil
+    if let h = hint { want = .some(ast.prune(h)) }
+    if name == \'nil\' {
+      // With nothing known of what is wanted, an optional\'s.
+      var open = true
+      if let w = want {
+        open = match w {
+          .metaTy(_) => true,
+          _ => false,
+        }
+      }
+      var of:ast.Type? = nil
+      if open { of = .some(.adtTy(name: \'core.Option\', args: [fresh()])) }
+      e.node = .ctorExpr(
+        name: name,
+        mod: nil,
+        args: [],
+        labels: [],
+        std: true,
+        of: of,
+      )
+      return nil
+    }
+    var arg = given[0]
+    var inner:ast.Type? = nil
+    if let w = want { inner = optionOf(w) }
+    var base = want
+    if let i = inner { base = .some(i) }
+    let written = choiceWritten(arg)
+    let whole = written != \'\' && present(.choiceOf(want, written))
+    let t = ast.prune(.expr(var arg, if whole { want } else { base }, false))
+    let none = match t {
+      .unitTy => true,
+      _ => gone(t),
+    }
+    let has = if present(inner) {
+      present(optionOf(t))
+    } else {
+      present(.choiceOf(.some(t), \'nil\'))
+    }
+    if !none && !has {
+      e.node = .ctorExpr(
+        name: name,
+        mod: nil,
+        args: [arg],
+        labels: [],
+        std: true,
+      )
+      return nil
+    }
+    e.node = arg.node
+    .some(t)
+  }
+
   var .inner(var e:ast.Expr, hint:ast.Type?, drop:Bool):ast.Type {
-    if isNil(e) {
+    if let plain = .softened(var e, hint) { return plain }
+    if ast.isNil(e) {
       // `nil` is the choice `nil` of the union that is wanted, an optional
       // most often, and the one value of `Nil` anywhere else.
       var of:ast.Type = .adtTy(name: \'core.Nil\', args: [])
@@ -11563,6 +11868,9 @@ e) {
             .expr(var then, nil, true)
             .expr(var other, nil, true)
             return .unitTy
+          }
+          if let made = .optional(var then, var other, hint, ternary) {
+            return made
           }
           let t = .expr(var then, hint, false)
           .expect(var other, t, if ternary {

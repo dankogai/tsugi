@@ -809,3 +809,15 @@ type, as in `I64?.some(2)`; so, as in Swift, the one with a space before
 it is the operator and the one that touches what is before it is the
 mark, and `n > 3? a : b` has an error of its own that says which is
 which.
+
+"Now let `c ? 1 : nil` make an optional". It did not: the two sides had
+to be of one type, as the blocks of an `if` do, so one wrote
+`c ? .some(1) : nil`. Now a `nil` that is written out on one side puts
+the other in `.some(...)`, unless it is an optional already. Since
+`cond ? a : b` is an `if`, an `if` does the same, and a row of them with
+a `nil` anywhere in it. It is the written `nil` that does this and
+nothing else: `c ? 1 : o` with an optional `o` is an error still, and so
+is `let n:I64? = 1`. In an `async` function a side that waits goes its
+own way to what follows before any type is known, so there the sides
+are marked and the checker decides each when it comes to it.
+

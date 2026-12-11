@@ -209,7 +209,7 @@ let expr(e:ast.Expr, depth:I64, label:Bytes) {
       if let r = ret { typeExpr(r, d, 'ret: ') }
       expr(body, d, 'body: ')
     }
-    .ctorExpr(name, mod, args, labels, adt, ctor, conv, _, written, _) => {
+    .ctorExpr(name, mod, args, labels, adt, ctor, conv, _, written, _, _) => {
       head(e, depth, label, 'ctor', ' ' ++ path(mod, name) ++
         labelled(labels) ++ noted('adt', adt) ++ noted('ctor', ctor) ++
         noted('conv', conv))

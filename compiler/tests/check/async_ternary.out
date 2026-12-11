@@ -1,0 +1,5 @@
+(10, 2, -1)
+(some(10), some(2), nil)
+(some(5), nil, nil, some(1))
+(some(100), some(120), nil, some(160), nil, some(180))
+(18, 100)

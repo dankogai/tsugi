@@ -1,0 +1,37 @@
+// `cond ? a : b` where a side waits, and beside a `nil` an optional.
+async let twice(n:I64):I64 {
+  await sleep(0.001)
+  n * 2
+}
+async let maybe(n:I64):I64? {
+  await sleep(0.001)
+  n > 0 ? n : nil
+}
+async let sign(n:I64):I64 {
+  n > 3 ? await twice(n) : n < 0 ? -1 : await twice(1)
+}
+async let pick(n:I64):I64? {
+  n > 3 ? await twice(n) : n < 0 ? nil : await twice(1)
+}
+// What is an optional already is left as it is.
+async let both(n:I64):I64? { n > 3 ? await maybe(n) : nil }
+// The condition waits, and neither side.
+async let late(n:I64):I64? { await twice(n) > 6 ? nil : n }
+
+async let main() {
+  say((await sign(5), await sign(1), await sign(-2)))
+  say((await pick(5), await pick(1), await pick(-2)))
+  say((await both(5), await both(1), await late(5), await late(1)))
+  let c = true
+  let o = c ? await twice(50) : nil
+  let p = !c ? nil : await twice(60)
+  let q = c ? nil : await twice(70)
+  let r:I64? = if c { await twice(80) } else { nil }
+  let s = c ? await maybe(-1) : nil
+  let t:U8? = c ? U8(await twice(90)) : nil
+  say((o, p, q, r, s, t))
+  var total = 0
+  if let v = c ? await twice(4) : nil { total += v }
+  total += await twice(1) > 1 ? 10 : 20
+  say((total, await pick(9) != nil ? await twice(50) : 0))
+}

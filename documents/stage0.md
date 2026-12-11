@@ -507,7 +507,9 @@ choices it writes there are marked as the standard ones, `Result`'s and
 `Option`'s.
 
 The parser turns `if let` and `??` into a `match`, `cond ? a : b` into an
-`if` that stands where its `?` is, `x += y` into an
+`if` that stands where its `?` is (the checker, which knows the types,
+puts a side in `.some(...)` when the other is a `nil` that is written
+out), `x += y` into an
 assignment (reading the target from the tokens a second time, so the two
 uses are separate nodes), and a field's default into a hidden function
 `Owner%default.field` with the type's parameters. The checker puts named

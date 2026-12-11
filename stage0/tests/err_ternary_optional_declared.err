@@ -1,0 +1,1 @@
+err_ternary_optional_declared.tsugi:3:17: error: `n` is declared Int64 but initialized with Int64?

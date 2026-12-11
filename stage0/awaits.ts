@@ -31,6 +31,8 @@
 
 import {
   type Arm,
+  bareNil,
+  endsNil,
   type Expr,
   fail,
   type FnDecl,
@@ -47,6 +49,20 @@ import {
 // `()`. A `light` one is a call or two and may be written at the end of
 // each way through a branch; any other is written once. One that drops
 // the value takes values of any type.
+// `v` as a side of an `if` whose other side is a `nil`: see `softened` in
+// check.ts.
+function soft(v: Expr): Expr {
+  if (v.k === "ctor" && bareNil(v)) return { ...v, soft: true };
+  return {
+    k: "ctor",
+    pos: v.pos,
+    name: "some",
+    args: [v],
+    std: true,
+    soft: true,
+  };
+}
+
 type Then = {
   gen: (v: Expr | undefined) => Stmt[];
   light: boolean;
@@ -690,6 +706,19 @@ export function rewriteAsync(
             light: true,
             drop: true,
           };
+        // Beside a `nil` that is written out the other side is to be an
+        // optional. Here each side goes its own way to what follows, so
+        // each is marked for the checker, which knows the types: see
+        // `softened` there.
+        const other = e.else;
+        const lifts = other !== undefined &&
+          (endsNil(e.then) || endsNil(other)) &&
+          !(bareNil(e.then) && bareNil(other));
+        const lifted = (side: Expr, inner: Then): Then =>
+          !lifts || inner.drop || (endsNil(side) && !bareNil(side)) ? inner : {
+            ...inner,
+            gen: (v) => inner.gen(v === undefined ? v : soft(v)),
+          };
         return sub(
           e.cond,
           heavy((c) =>
@@ -698,10 +727,10 @@ export function rewriteAsync(
                 k: "if",
                 pos,
                 cond: c ?? unit(e.cond.pos),
-                then: arm(e.then, each(inner)),
-                else: e.else === undefined
+                then: arm(e.then, each(lifted(e.then, inner))),
+                else: other === undefined
                   ? blockOf(pos, inner.gen(undefined))
-                  : arm(e.else, inner),
+                  : arm(other, lifted(other, inner)),
               }),
             ])
           ),

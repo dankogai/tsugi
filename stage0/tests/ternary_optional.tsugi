@@ -1,0 +1,65 @@
+// Beside a `nil` that is written out, the other side of `cond ? a : b`,
+// or of an `if`, is put in `.some(...)`: the whole is an optional.
+union Light { .red, .green, nil }
+let name(l:Light):Bytes {
+  match l { .red => 'red', .green => 'green', nil => 'none' }
+}
+
+let grade(n:I64):Bytes? { n > 89 ? 'a' : n > 79 ? 'b' : nil }
+let small(n:I64):U8? { n < 256 ? U8(n) : nil }
+// A side that returns leaves the type to the other.
+let first(c:Bool):I64? { if c { return .some(1) } else { nil } }
+let last(c:Bool):I64? { if c { nil } else { return .some(7) } }
+
+let main() {
+  let c = true
+  // On either side, and with what is wanted of the whole.
+  let a = c ? 1 : nil
+  let b = c ? nil : 1.5
+  let d:U8? = c ? 255 : nil
+  let e:F32? = !c ? nil : 1.5
+  say((a, b, d, e, a ?? 0, I64?.name, F32?.name))
+  // What is an optional already is left as it is.
+  let o:I64? = .some(4)
+  let f:I64? = c ? .some(3) : nil
+  let g = c ? o : nil
+  let h = c ? nil : o
+  say((f, g, h, typeOf(g)))
+  // A row of them, with a `nil` anywhere in it.
+  say((grade(95), grade(85), grade(5), small(7), small(700)))
+  let i = c ? nil : c ? nil : 'deep'
+  let j = !c ? 1 : c ? nil : 2
+  let k = !c ? 1 : !c ? 2 : c ? 3 : nil
+  let l = !c ? nil : (c ? 5 : nil)
+  say((i, j, k, l))
+  // An `if` is the same thing, and its blocks may do more.
+  let m = if c { 1 } else { nil }
+  let n = if !c { nil } else if c { [1, 2] } else { [] }
+  let p = if c {
+    let x = 20
+    x + 1
+  } else {
+    say('not here')
+    nil
+  }
+  say((m, n, p, first(c), first(!c), last(c), last(!c)))
+  // A union with a `nil` of its own has that one, unless an optional
+  // of it is wanted.
+  let q:Light = c ? .green : nil
+  let r:Light = !c ? .green : nil
+  let s:Light? = c ? .red : nil
+  let t = c ? Light.red : nil
+  say((name(q), name(r), name(s ?? .green), name(t)))
+  // A type made of what is written out, an array, a closure.
+  let u:JSON? = c ? [1, true] : nil
+  let v:[I64?] = [c ? 1 : nil, !c ? 2 : nil]
+  let w = [1, 2, 3].map { $0 > 1 ? $0 * 2 : nil }
+  let x = c ? { $0 + 1 } : nil
+  say((u, v, w, if let inc = x { inc(1) } else { 0 }))
+  // Where an optional is taken apart.
+  if let y = c ? 5 : nil { say(y) }
+  say((c ? 6 : nil) ?? 0)
+  say(match !c ? 7 : nil { .some(z) => z, nil => -1 })
+}
+
+let typeOf<T>(x:T):Bytes { T.name }

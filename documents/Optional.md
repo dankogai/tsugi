@@ -47,6 +47,7 @@ true
 | ------------------------------- | ------------------------------------------------------ |
 | `.some(x)` `nil`                | makes one, where a `T?` is wanted                      |
 | `Option.some(x)` `Option.nil`   | makes one anywhere                                     |
+| `c ? x : nil`                   | [makes one](#one-or-nil): `.some(x)` if `c`, or else `nil` |
 | `e ?? other`                    | the `x` of `.some(x)`, or else `other`                 |
 | `if let name = e { ... }`       | runs with `name` as the `x` of `.some(x)`              |
 | `if let .some(p) = e { ... } else { ... }` | the same with any pattern `p`, and an `else` |
@@ -152,6 +153,52 @@ nil
 
 `try` on an optional needs a function that returns an optional; it does
 not turn a `nil` into the `.err` of a [`Result`](Result.md).
+
+## One or `nil`
+
+```typescript
+let grade(n:I64):Bytes? { n > 89 ? 'a' : n > 79 ? 'b' : nil }
+
+let half(n:I64):I64? {
+  if n % 2 == 0 { n / 2 } else { nil }
+}
+
+let main() {
+  let n = 7
+  let big = n > 5 ? n : nil
+  let small:U8? = n < 5 ? 255 : nil
+  say((big, small, I64?.name))
+  say((grade(95), grade(85), grade(5)))
+  say((half(10), half(3)))
+  let known:I64? = .some(1)
+  say(n > 5 ? known : nil)
+}
+```
+
+```text
+(some(7), nil, Int64?)
+(some(a), some(b), nil)
+(some(5), nil)
+some(1)
+```
+
+- Where one side of `cond ? a : b` is `nil` as it is written, the other
+  is put in `.some(...)` and the whole is an optional: `n > 5 ? n : nil`
+  is `n > 5 ? .some(n) : nil`. The `nil` may be on either side.
+- An `if` with an `else` is the same thing, and so does the same: what
+  the other block ends in is put in `.some(...)`.
+- A row of them with a `nil` anywhere in it is an optional:
+  `a ? x : b ? y : nil`.
+- A side that is an optional already is left as it is, `known` above,
+  and so is one of a [union](union.md) with a `nil` of its own, unless
+  an optional of it is wanted.
+- What is wanted of the whole is wanted of each side: `255` above is a
+  `U8`.
+- Only a `nil` that is written out does this. `c ? 1 : known` is an
+  error still, as `let n:I64? = 1` is: a value is not made an optional
+  by being beside one, or by being wanted as one.
+- In an [`async` function](Promise.md) a side may `await`:
+  `c ? await f() : nil`.
 
 ## Where optionals come from
 

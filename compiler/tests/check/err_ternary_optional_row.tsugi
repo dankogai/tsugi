@@ -1,0 +1,4 @@
+let main() {
+  let c = true
+  say(c ? 1 : c ? 'a' : nil)
+}

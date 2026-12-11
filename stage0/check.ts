@@ -11,10 +11,12 @@
 import {
   type Arm,
   bare,
+  bareNil,
   bind,
   BOOL,
   BYTE,
   BYTES,
+  endsNil,
   type Expr,
   fail,
   type FieldInit,
@@ -3327,7 +3329,161 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     Object.assign(e, made);
   }
 
+  // The name in `.name` or `.name(...)`, if `e` or what a block ends in
+  // is written so.
+  function choiceWritten(e: Expr): string | undefined {
+    if (e.k === "block") {
+      return e.tail === undefined ? undefined : choiceWritten(e.tail);
+    }
+    if (e.k === "field" && e.dot) return e.name;
+    if (e.k === "call" && e.callee.k === "field" && e.callee.dot) {
+      return e.callee.name;
+    }
+    return undefined;
+  }
+
+  // Puts what `e` comes to in `.some(...)`: `e`, which has been checked,
+  // or the last expression of a block. Gives its type then.
+  function inSome(e: Expr): Type {
+    if (e.k === "block" && e.tail !== undefined) {
+      e.ty = inSome(e.tail);
+      return e.ty;
+    }
+    const inner = { ...e } as Expr;
+    typed.push(inner);
+    for (const key of Object.keys(e)) {
+      delete (e as Record<string, unknown>)[key];
+    }
+    Object.assign(e, {
+      k: "ctor",
+      pos: inner.pos,
+      name: "some",
+      args: [inner],
+      std: true,
+    });
+    return expr(e);
+  }
+
+  // `c ? 1 : nil`, and `if c { 1 } else { nil }`: where one side of an
+  // `if` is `nil` as it is written, the whole is an optional, and a side
+  // that is none yet is put in `.some(...)`. A side that is such an `if`
+  // counts as a `nil`, so `a ? 1 : b ? 2 : nil` is one too. Nothing
+  // else is made an optional: `c ? 1 : o` is still an error. Gives the
+  // type, or nothing if this is no such `if`.
+  function optional(
+    then: Expr,
+    other: Expr,
+    hint: Type | undefined,
+    ternary: boolean,
+  ): Type | undefined {
+    const sides = [then, other];
+    const nils = sides.map(bareNil);
+    const ends = sides.map(endsNil);
+    if (!ends.includes(true) || !nils.includes(false)) return undefined;
+    const option = (t: Type): Type | undefined =>
+      t.k === "adt" && t.name === "core.Option" ? t.args[0] : undefined;
+    const want = hint === undefined ? undefined : prune(hint);
+    // What is wanted of a side that is not an optional yet, and of one
+    // that is.
+    let base = want === undefined ? undefined : option(want) ?? want;
+    let whole = want;
+    let result: Type | undefined = undefined;
+    const left: Type[] = [];
+    for (let i = 0; i < 2; i++) {
+      if (nils[i]) continue;
+      const b = sides[i];
+      const what = ternary
+        ? "what is " + (i === 0 ? "before" : "after") + " `:`"
+        : i === 0
+        ? "`if` branch"
+        : "`else` branch";
+      // `.some(1)`, a choice of the optional itself, is wanted as one.
+      const name = choiceWritten(b);
+      const given = ends[i] ||
+        (name !== undefined && choiceOf(whole, name) !== undefined);
+      const t = prune(expr(b, given ? whole : base));
+      // A side that does not come back is whatever the other is.
+      if (t.k === "meta" && t.div === true) {
+        left.push(t);
+        continue;
+      }
+      if (result === undefined) {
+        // A side with no value is left to the rule for any `if`.
+        if (t.k === "unit") return undefined;
+        // An optional if one is wanted; or else the type of this side
+        // if it has a `nil` of its own, and an optional of it if not.
+        result = want !== undefined && option(want) !== undefined
+          ? want
+          : choiceOf(t, "nil") !== undefined
+          ? t
+          : { k: "adt", name: "core.Option", args: [t] };
+        whole = whole ?? result;
+        base = base ?? option(result) ?? result;
+      }
+      const inner = option(prune(result));
+      if (inner === undefined || option(t) !== undefined) {
+        if (!unify(t, result)) {
+          fail(
+            b.pos,
+            what + " must be " + showType(result) + ", found " + showType(t),
+          );
+        }
+      } else if (!unify(inSome(b), result)) {
+        fail(
+          b.pos,
+          what + " must be " + showType(inner) + ", found " + showType(t),
+        );
+      }
+    }
+    for (let i = 0; i < 2; i++) {
+      if (!nils[i]) continue;
+      // Beside a side that does not come back, `nil` is what is wanted.
+      if (result === undefined) result = expr(sides[i], hint);
+      else expect(sides[i], result, "`nil`");
+    }
+    if (result !== undefined) { for (const t of left) unify(t, result); }
+    return result;
+  }
+
+  // What `awaits` left of `c ? a : nil` where a side waits: each side
+  // goes its own way to what follows, `a` as a `.some(a)` and `nil`
+  // as itself, both marked. `a` is an optional as `optional` would have
+  // it: left as it is if it is one already, where one is wanted, or
+  // has a `nil` of its own, where none is. Gives the type of `a` if the
+  // `.some` is taken off, and nothing if `e` is still to be checked.
+  function softened(e: Expr, hint: Type | undefined): Type | undefined {
+    if (e.k !== "ctor" || e.soft !== true) return undefined;
+    e.soft = undefined;
+    const want = hint === undefined ? undefined : prune(hint);
+    const option = (t: Type): Type | undefined =>
+      t.k === "adt" && t.name === "core.Option" ? t.args[0] : undefined;
+    if (e.name === "nil") {
+      // With nothing known of what is wanted, an optional's.
+      if (want === undefined || want.k === "meta") {
+        e.of = { k: "adt", name: "core.Option", args: [fresh()] };
+      }
+      return undefined;
+    }
+    const arg = e.args[0];
+    const inner = want === undefined ? undefined : option(want);
+    const name = choiceWritten(arg);
+    const given = name !== undefined && choiceOf(want, name) !== undefined;
+    const t = prune(expr(arg, given ? want : inner ?? want));
+    const keep = t.k !== "unit" && !(t.k === "meta" && t.div === true) &&
+      (inner !== undefined
+        ? option(t) === undefined
+        : choiceOf(t, "nil") === undefined);
+    if (keep) return undefined;
+    for (const key of Object.keys(e)) {
+      delete (e as Record<string, unknown>)[key];
+    }
+    Object.assign(e, arg);
+    return t;
+  }
+
   function exprInner(e: Expr, hint?: Type, drop = false): Type {
+    const plain = softened(e, hint);
+    if (plain !== undefined) return plain;
     if (e.k === "ctor" && e.std && e.name === "nil" && e.of === undefined) {
       // `nil` is the choice `nil` of the union that is wanted, an optional
       // most often, and the one value of `Nil` anywhere else.
@@ -4848,6 +5004,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (e.else !== undefined) expr(e.else, undefined, true);
           return UNIT;
         }
+        const made = optional(e.then, e.else, hint, ternary);
+        if (made !== undefined) return made;
         const then = expr(e.then, hint);
         expect(e.else, then, ternary ? "what is after `:`" : "`else` branch");
         return then;

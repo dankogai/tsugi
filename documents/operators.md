@@ -242,6 +242,7 @@ let main() {
   say((sign(-3), sign(0), sign(n)))
   say(n > 3 && n < 10 ? n * 2 : n + 1)
   say(n > 3 ? noted('left') : noted('right'))
+  say((n > 5 ? n : nil, n > 9 ? 'big' : n > 8 ? 'large' : nil))
   let size = n < 10
     ? 'small'
     : 'large'
@@ -255,6 +256,7 @@ odd
 14
 asked for left
 left
+(some(7), nil)
 small
 ```
 
@@ -263,6 +265,9 @@ small
   taken is worked out.
 - `cond` is a `Bool`, and `a` and `b` are of one type, which is the type
   of the whole.
+- Beside a `nil` that is written out, the other side is made an
+  [optional](Optional.md#one-or-nil): `n > 5 ? n : nil` is an `I64?`,
+  `.some(n)` or `nil`.
 - It binds looser than every other operator, so each of the three is
   taken whole: `n > 3 && n < 10 ? n * 2 : n + 1` needs no parentheses.
   Only `=` and its like are looser, so `x = c ? a : b` and

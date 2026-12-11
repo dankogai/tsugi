@@ -823,6 +823,10 @@ export recursive union Node {
     // The union this is a choice of: the checker makes one of these from
     // `Type.name(...)` and from `.name(...)` where a union is wanted.
     of:Type? = nil,
+    // Written by `awaits` for a side of an `if` whose other side is a
+    // `nil`: a `.some(x)` that is only `x` if `x` is an optional already,
+    // and a `nil` that is an optional's unless told otherwise.
+    soft:Bool = false,
   ),
   // `Point { x: 1, y: 2 }`; `adt` is the struct's full name, from the
   // checker.
@@ -1310,4 +1314,39 @@ export struct Program {
   .traits:[TraitDecl] = [],
   .impls:[ImplDecl] = [],
   .imports:[Import] = [],
+}
+
+// Whether `e` is `nil` as the parser left it.
+export let isNil(e:Expr):Bool {
+  match e.node {
+    .ctorExpr(name: name, std: std, of: of) => match of {
+      .some(_) => false,
+      nil => std && name == 'nil',
+    },
+    _ => false,
+  }
+}
+
+// Whether `e` is `nil` as it is written, or a block that ends in one.
+export let bareNil(e:Expr):Bool {
+  match e.node {
+    .blockExpr(_, tail) => if let last = tail { bareNil(last) } else { false },
+    _ => isNil(e),
+  }
+}
+
+// Whether some way through `e`, a block or an `if`, ends in a `nil` as it
+// is written.
+export let endsNil(e:Expr):Bool {
+  match e.node {
+    .blockExpr(_, tail) => if let last = tail { endsNil(last) } else { false },
+    .ifExpr(_, then, otherwise) => {
+      if let other = otherwise {
+        endsNil(then) || endsNil(other)
+      } else {
+        false
+      }
+    }
+    _ => isNil(e),
+  }
 }

@@ -526,6 +526,10 @@ export type Expr =
       // The union this is a choice of: the checker makes one of these
       // from `Type.name(...)` and from `.name(...)` where a union is wanted.
       of?: Type;
+      // Written by `awaits` for a side of an `if` whose other side is a
+      // `nil`: a `.some(x)` that is only `x` if `x` is an optional
+      // already, and a `nil` that is an optional's unless told otherwise.
+      soft?: boolean;
       adt?: string;
       ctor?: string; // full name, set by the checker
       // Set instead of `ctor` when this is a number conversion such as
@@ -861,4 +865,21 @@ export function typeHead(t: Type): string | undefined {
     default:
       return undefined;
   }
+}
+
+// Whether `e` is `nil` as it is written, or a block that ends in one.
+export function bareNil(e: Expr): boolean {
+  if (e.k === "block") return e.tail !== undefined && bareNil(e.tail);
+  return e.k === "ctor" && e.std === true && e.name === "nil" &&
+    e.of === undefined;
+}
+
+// Whether some way through `e`, a block or an `if`, ends in a `nil` as
+// it is written.
+export function endsNil(e: Expr): boolean {
+  if (e.k === "block") return e.tail !== undefined && endsNil(e.tail);
+  if (e.k === "if") {
+    return e.else !== undefined && (endsNil(e.then) || endsNil(e.else));
+  }
+  return bareNil(e);
 }

@@ -1261,6 +1261,14 @@ expression, and what is after `:` is everything but an assignment, another
 `? :` included: `a ? b : c ? d : e` is `a ? b : (c ? d : e)`. The `?` has a
 space before it, and a line may begin with it or with the `:`.
 
+Where one side of it, or of an `if` with an `else`, is `nil` as it is
+written, the other is put in `.some(...)` and the whole is an optional:
+`c ? 1 : nil` is an `I64?`. A side that is itself such an `if` counts as a
+`nil`, so `a ? 1 : b ? 2 : nil` is one too. A side that is an optional
+already is left as it is, and so is one of a union with a `nil` of its
+own, unless an optional of it is wanted. Nothing else is made an optional:
+`c ? 1 : o`, where `o` is an `I64?`, is an error.
+
 A program declares operators of its own as Swift does, with
 `precedencegroup Name { higherThan: A lowerThan: B associativity: right }`,
 `infix operator ±: Group`, `prefix operator √` and `postfix operator °`, at

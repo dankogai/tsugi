@@ -1,0 +1,10 @@
+(some(1), nil, some(255), some(1.5), 1, Int64?, Float32?)
+(some(3), some(4), nil, Int64?)
+(some(a), some(b), nil, some(7), nil)
+(nil, nil, some(3), some(5))
+(some(1), some([1, 2]), some(21), some(1), nil, nil, some(7))
+(green, none, red, red)
+(some([1,true]), [some(1), nil], [nil, some(4), some(6)], 2)
+5
+6
+-1

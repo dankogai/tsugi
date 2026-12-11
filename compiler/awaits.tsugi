@@ -48,6 +48,42 @@ struct Then {
   .ann:ast.TypeExpr? = nil,
 }
 
+// `v` as a side of an `if` whose other side is a `nil`: see `softened` in
+// check.tsugi.
+let soft(v:ast.Expr):ast.Expr {
+  let empty = ast.isNil(v)
+  ast.expr(pos: v.pos, node: .ctorExpr(
+    name: if empty { 'nil' } else { 'some' },
+    mod: nil,
+    args: if empty { [] } else { [v] },
+    labels: [],
+    std: true,
+    soft: true,
+  ))
+}
+
+// What follows `side`, one of the sides `yes` and `no` of an `if`, which
+// `inner` follows. Beside a `nil` that is written out the other side is
+// to be an optional. Here each side goes its own way to what follows, so
+// each is marked for the checker, which knows the types.
+let lifted(side:ast.Expr, yes:ast.Expr, no:ast.Expr, inner:Then):Then {
+  let lifts = (ast.endsNil(yes) || ast.endsNil(no)) &&
+    !(ast.bareNil(yes) && ast.bareNil(no))
+  if !lifts || inner.drop || ast.endsNil(side) && !ast.bareNil(side) {
+    return inner
+  }
+  Then {
+    gen: { v in
+      var marked:ast.Expr? = nil
+      if let x = v { marked = .some(soft(x)) }
+      inner.gen(marked)
+    },
+    light: inner.light,
+    drop: inner.drop,
+    ann: inner.ann,
+  }
+}
+
 // A loop the function is in: its label, and if it has an `await` in it,
 // the variable that holds the function for its next turn and the join
 // that what follows it waits at.
@@ -697,7 +733,7 @@ extend Rewriter {
             let test = c ?? nothing(cond.pos)
             // Without an `else` there is no value to speak of.
             let first = match no {
-              .some(_) => .arm(yes, inner),
+              .some(other) => .arm(yes, lifted(yes, yes, other, inner)),
               nil => .arm(yes, Then {
                 gen: { v in discard(v) ++ inner.gen(nil) },
                 light: true,
@@ -705,7 +741,7 @@ extend Rewriter {
               }),
             }
             let second = match no {
-              .some(other) => .arm(other, inner),
+              .some(other) => .arm(other, lifted(other, yes, other, inner)),
               nil => blockOf(pos, inner.gen(nil)),
             }
             let choice = ast.Node.ifExpr(

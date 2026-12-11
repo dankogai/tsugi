@@ -2382,9 +2382,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   }
 
   // `t`, the type of the arithmetic `e`, if its operator is defined for it:
-  // `%` and the ones that wrap around are not for floats.
+  // the ones that wrap around are not for floats. `%` of floats is C's
+  // `fmod`, the work of `floatRem` in core.tsugi.
   function integral(e: Expr & { k: "binary" }, t: Type): Type {
-    if ((e.op === "%" || e.op.startsWith("&")) && isFloat(t)) {
+    if (!isFloat(t)) return t;
+    if (e.op === "%") {
+      const name = t.k === "float32" ? "core.floatRem32" : "core.floatRem";
+      Object.assign(e, {
+        k: "call",
+        callee: { k: "var", pos: e.pos, name },
+        args: [e.l, e.r],
+      });
+      return exprInner(e);
+    }
+    if (e.op.startsWith("&")) {
       fail(e.pos, "`" + e.op + "` is not defined for " + showType(t));
     }
     return t;

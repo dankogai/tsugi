@@ -104,7 +104,6 @@ golden tests there. What is left before stage0 can go:
   that one trait can add numbers and complex numbers alike.
 - Comparing a complex number with a float directly, `z == 1.0`, as
   arithmetic already does; and `Complex<F>` made of an integer literal.
-- `%` on `Float64` and `Float32`.
 - An operation on small [`BigInt`](documents/BigInt.md)s built with `--js`
   that is not a call to the host each: they take some twice the engine's
   own time.

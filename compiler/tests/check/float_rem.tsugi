@@ -1,0 +1,37 @@
+// `x % y` of floats is what is left of `x` once `y` is taken from it a
+// whole number of times, toward zero: C's `fmod`. It has the sign of
+// `x`, as the `%` of integers has, and is exact.
+let wrap<F:FloatingPoint>(x:F, turn:F):F { x % turn }
+
+let main() {
+  say((5.5 % 2.0, -5.5 % 2.0, 5.5 % -2.0, -5.5 % -2.0))
+  say((1.0 % 3.0, 6.0 % 3.0, -6.0 % 3.0, 0.0 % 3.0, -0.0 % 3.0))
+  say((-7 % 3, -7.0 % 3.0, 7 % -3, 7.0 % -3.0))
+  // Exact, however far apart the two are, and down to the least numbers.
+  say((1e300 % 7.0, 1e300 % 0.001, 0.1 % 0.01, 1.0 % 0.1))
+  say((0x1p-1074 % 0x1p-1070, 1.0 % 0x1p-1074, 5.0 % 0x1.8p-1073))
+  say((0x1.8p-1073 % 0x1p-1074, 0x1.fffffffffffffp1023 % 0x1p-1074))
+  say(((2.0 ** 53.0 + 2.0) % 3.0, 0x1.fffffffffffffp1023 % 3.0))
+  // nan where there is no quotient, and `x` itself beside an infinity.
+  let inf = F64::infinity
+  say((1.0 % 0.0, inf % 2.0, -inf % 2.0, F64::nan % 1.0, 1.0 % F64::nan))
+  say((2.0 % inf, -2.0 % -inf, 0.0 % 0.0, inf % inf))
+  // A Float32 has it too, and it is the same number.
+  let a:F32 = 5.5
+  let b:F32 = 2.0
+  say((a % b, -a % b, a % 0.75, 7.5 % a, a % 0.0))
+  let third:F32 = 0.1
+  say((third % 0.01, F64(third) % F64(F32(0.01)) == F64(third % 0.01)))
+  say((F32::greatestFiniteMagnitude % 3.0, 1.0 % F32::leastNonzeroMagnitude))
+  // It groups as `*` and `/` do, and is assigned with `%=`.
+  say((1.0 + 7.5 % 2.0 * 2.0, 10.0 / 4.0 % 2.0, 2.0 ** 3.0 % 5.0))
+  var angle = 725.0
+  angle %= 360.0
+  say(angle)
+  var xs = [7.5, -7.5]
+  xs[1] %= 2.0
+  say(xs)
+  // `x.rem(y)` is its function, which a `FloatingPoint` has.
+  say((7.5.rem(2.0), a.rem(b), wrap(-450.0, 360.0), wrap(F32(450.0), 360.0)))
+  say([10.0, 20.5, -3.25].map({ $0 % 4.0 }))
+}

@@ -899,3 +899,15 @@ Bytes are not changed, and the error that already said so says so here.
 already familiar with `a ≡ b mod m`". So it is `pow(2, 10, mod: 1000)`,
 of the integers and of BigInt, in `T::pow` and in the trait. The old
 name is gone, not kept beside the new: a label is one name.
+
+"Now add `%` to `Float64` and `Float32`". WebAssembly has no
+instruction for it, so it is a function of core that the checker calls
+where `%` meets two floats. Which remainder was the question, and the
+answer was already in the language: the `%` of integers has the sign of
+its left side, so this one is C's `fmod` and JavaScript's `%`, not the
+one of IEEE 754 that rounds the quotient to the nearest. It is worked
+out on the two significands as integers, a place at a time, so it is
+exact however far apart the numbers are; and a `Float32`'s is the
+`Float64`'s, which is exact and so fits. Twelve hundred random pairs
+agree with a JavaScript engine to the bit. The wrapping operators stay
+out: `1.5 &+ 2.0` is still an error.

@@ -1063,6 +1063,7 @@ trait FloatingPoint: Numeric + ElementaryFunctions + Printable {
   let .ceil():Self; let .floor():Self
   let .trunc():Self; let .round():Self
   let .min(b:Self):Self; let .max(b:Self):Self
+  let .rem(y:Self):Self
   let ::atan2(y:Self, x:Self):Self; let ::hypot(x:Self, y:Self):Self
   // and the rest
   let .f64:Float64; let ::fromF64(x:Float64):Self; let .hex:Text
@@ -1240,7 +1241,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 | `++`                        | `Bytes`, `[T]`                  | concatenation; level of `+`   |
 | `\|` `~`                    | integers, a `Bool`, or a type with `union`, `difference` | bitwise or, exclusive or; level of `+` |
 | `*` `/`                     | numbers, or a type with `times`, `div` | see below                   |
-| `%`                         | integers, or a type with `rem`       | remainder; level of `*`       |
+| `%`                         | numbers, or a type with `rem`        | remainder, with the sign of the left side; of floats it is C's [`fmod`](FloatingPoint.md#the-remainder); level of `*` |
 | `&*` `&/`                   | integers, or a type with `timesNocheck`, `divNocheck` | wrapping around; level of `*` |
 | `&`                         | integers, a `Bool`, or a type with `intersection` | bitwise and; level of `*`   |
 | `<<` `>>`                   | `Int64`                              | smart shifts; `>>` keeps the sign; they do not chain |

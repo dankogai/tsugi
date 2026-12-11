@@ -17,7 +17,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 |                                | `++`                             | `Bytes`, `[T]`        | one after the other                   |
 |                                | `\|` `~`                         | `Int64`, sets         | bitwise or, exclusive or              |
 | `MultiplicationPrecedence`     | `*` `/`                          | numbers, any type with `times`, `div` | product, quotient     |
-|                                | `%`                              | `Int64`, any type with `rem` | remainder                      |
+|                                | `%`                              | numbers, any type with `rem` | remainder                      |
 |                                | `&*` `&/`                        | integers, any type with `timesNocheck`, `divNocheck` | the same, wrapping around |
 |                                | `&`                              | `Int64`, sets         | bitwise and                           |
 | `BitwiseShiftPrecedence`       | `<<` `>>` `&<<` `&>>`            | `Int64`               | shifts                                |
@@ -77,8 +77,9 @@ let main() {
 On [integers](Integers.md), `/` drops the fraction, `%` has the sign of its left
 operand, and a result that does not fit traps, as in Swift. `&+`, `&-`, `&*`
 and `&/` [wrap around](Integers.md#overflow) instead: `I64::max &+ 1` is
-`I64::min`. On [floats](FloatingPoint.md) there is no `%` and no `&+`, and
-nothing traps.
+`I64::min`. On [floats](FloatingPoint.md) `%` is
+[C's `fmod`](FloatingPoint.md#the-remainder), with the sign of its left
+operand too; there is no `&+`, and nothing traps.
 
 `a ** b` is `a` to the power `b`: of integers it traps where the result
 does not fit, and `&**` [wraps around](Integers.md#powers); of floats and

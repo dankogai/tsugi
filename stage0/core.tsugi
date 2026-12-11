@@ -624,6 +624,9 @@ trait FloatingPoint: Numeric + ElementaryFunctions + Printable {
   let .round():Self
   let .min(b:Self):Self
   let .max(b:Self):Self
+  // `x % y`: what is left of `x` once `y` is taken from it a whole number
+  // of times, toward zero. See `floatRem`.
+  let .rem(y:Self):Self
   // The rest of the functions of JavaScript's `Math`, as functions of the
   // type: `F64::hypot(x, y)`.
   let ::atan2(y:Self, x:Self):Self
@@ -913,6 +916,7 @@ extend F64:FloatingPoint {
   let .ceil():F64 { ceil64(self) }
   let .floor():F64 { floor64(self) }
   let .trunc():F64 { trunc64(self) }
+  let .rem(y:F64):F64 { self % y }
   let .round():F64 {
     let t = trunc64(self)
     if abs64(self - t) >= 0.5 { t + copysign64(1.0, self) } else { t }
@@ -967,6 +971,7 @@ extend F32:FloatingPoint {
   let .ceil():F32 { ceil32(self) }
   let .floor():F32 { floor32(self) }
   let .trunc():F32 { trunc32(self) }
+  let .rem(y:F32):F32 { self % y }
   let .round():F32 {
     let t = trunc32(self)
     if abs32(self - t) >= 0.5 { t + copysign32(1.0, self) } else { t }
@@ -1160,6 +1165,69 @@ let fromWords(high:I64, low:I64):F64 {
 }
 let withHighWord(x:F64, high:I64):F64 { fromWords(high, lowWord(x)) }
 let withLowWord(x:F64, low:I64):F64 { fromWords(highWord(x), low) }
+
+// `x % y` of two Float64: `x - n * y`, with `n` the quotient `x / y` cut
+// toward zero, which is C's `fmod` and JavaScript's `%`. It has the sign
+// of `x`, as the `%` of integers has, and is below `y` in size. It is
+// exact: no rounding is done, however far apart the two are. It is nan if
+// either is, if `x` is an infinity or if `y` is zero, and `x` itself if
+// `y` is an infinity.
+// The two significands are lined up as integers, and `y`'s is taken from
+// `x`'s wherever it goes, one place at a time down to the place of `y`.
+let floatRem(x:F64, y:F64):F64 {
+  let hidden = 0x10000000000000
+  let ax = floatBits(x) & I64::max
+  let ay = floatBits(y) & I64::max
+  var ex = ax >> 52
+  var ey = ay >> 52
+  if ay == 0 || y != y || ex == 0x7ff { return x * y / (x * y) }
+  if ax <= ay { return if ax == ay { 0.0 * x } else { x } }
+  // The significand of each with its hidden bit, a subnormal one moved
+  // up to where that bit is.
+  var mx = ax & (hidden - 1)
+  var my = ay & (hidden - 1)
+  if ex == 0 {
+    ex = 1
+    while mx < hidden {
+      mx = mx << 1
+      ex -= 1
+    }
+  } else {
+    mx = mx | hidden
+  }
+  if ey == 0 {
+    ey = 1
+    while my < hidden {
+      my = my << 1
+      ey -= 1
+    }
+  } else {
+    my = my | hidden
+  }
+  while ex > ey {
+    if mx >= my {
+      if mx == my { return 0.0 * x }
+      mx = mx - my
+    }
+    mx = mx << 1
+    ex -= 1
+  }
+  if mx >= my {
+    if mx == my { return 0.0 * x }
+    mx = mx - my
+  }
+  while mx < hidden {
+    mx = mx << 1
+    ex -= 1
+  }
+  // Put together again: a subnormal number if it is that small.
+  let bits = if ex > 0 { (mx - hidden) | (ex << 52) } else { mx >> (1 - ex) }
+  copysign64(floatFromBits(bits), x)
+}
+
+// The same of two Float32. As Float64s they are the same numbers, and
+// what is left of them is exact, so it is a Float32 too.
+let floatRem32(x:F32, y:F32):F32 { F32(floatRem(F64(x), F64(y))) }
 
 // x * 2^n, rounded once.
 let scalbn(x:F64, n:I64):F64 {

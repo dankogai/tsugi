@@ -1,4 +1,0 @@
-let main() {
-  let x:F32 = 1.5
-  say(x % 2.0)
-}

@@ -56,8 +56,8 @@ A literal that is not exactly a `Float64` is rounded to the nearest one. If
 it lies exactly halfway between two, it goes to the one whose last bit is
 zero. A literal too large to be a float is a compile error.
 
-The operators are `+ - * /`, the comparisons, and `==`/`!=`. There is no `%`
-for floats. Arithmetic follows IEEE 754: it never traps, and yields `inf`,
+The operators are `+ - * /`, [`%`](#the-remainder), the comparisons, and
+`==`/`!=`. Arithmetic follows IEEE 754: it never traps, and yields `inf`,
 `-inf` or `nan` where the mathematics has no finite answer. `nan` is not
 equal to anything, itself included, which makes `x != x` the test for it.
 
@@ -115,6 +115,53 @@ false
 - They cannot be assigned to, and an extension of `Float64` cannot
   define one of these names again.
 - `-F64::zero` is the negative zero, said outright.
+
+### The remainder
+
+`x % y` is what is left of `x` once `y` is taken from it a whole number
+of times, with that number cut toward zero: C's `fmod`, and JavaScript's
+`%`.
+
+```typescript
+let main() {
+  say((5.5 % 2.0, -5.5 % 2.0, 5.5 % -2.0))
+  say((-7 % 3, -7.0 % 3.0))
+  say((1e300 % 7.0, 0.1 % 0.01))
+  say((1.0 % 0.0, F64::infinity % 2.0, 2.0 % F64::infinity))
+  var angle = 725.0
+  angle %= 360.0
+  say(angle)
+  let x:F32 = 5.5
+  say((x % 2.0, x.rem(0.75)))
+}
+```
+
+```text
+(1.5, -1.5, 1.5)
+(-1, -1)
+(1, 3.4694469519536142e-18)
+(nan, nan, 2)
+5
+(1.5, 0.25)
+```
+
+- The result has the sign of `x`, as the [`%` of
+  integers](Integers.md#arithmetic) has, and is less than `y` in size:
+  `-5.5 % 2.0` is -1.5. So `x % 360.0` is not always an angle from 0 up:
+  add 360 to a negative one.
+- It is exact. Nothing is rounded, however far apart the two are:
+  `1e300 % 7.0` is the remainder of that very number. What looks wrong is
+  the literal, not the remainder: `0.1 % 0.01` is not 0 because neither
+  0.1 nor 0.01 is exactly a float.
+- It never traps. It is `nan` if either is, if `x` is an infinity, or if
+  `y` is zero; with `y` an infinity it is `x`.
+- This is not the remainder of IEEE 754, which takes the nearest whole
+  number of times, and may give half of `y`.
+- `x.rem(y)` is its function, which every
+  [`FloatingPoint`](trait.md) type has, so `a % b` is there for a
+  `<F:FloatingPoint>`. A [`Float32`](#float32) has it too.
+- `&+`, `&-`, `&*` and `&/` are for integers: a float has nothing to wrap
+  around.
 
 ### Math
 
@@ -371,7 +418,7 @@ true
 - `x.sqrt()`, `x.abs()` and the other [math functions](#math) are there
   for a `Float32`, and give one.
 - `==`, `<` and the others, `===`, `say`, arrays, structs and tuples all
-  take a `Float32` as they take a `Float64`. There is no `%`.
+  take a `Float32` as they take a `Float64`, and so does `%`.
 
 ## Floats and integers do not mix
 

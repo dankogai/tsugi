@@ -50,7 +50,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   parts, `3 + 4.i`, and a `/` that rounds to the nearest, with `%`
 - `Byte`, one element of a `Bytes`: it prints as its character, `b.u8` is
   its number as a `U8`, and `n.byte` the byte of a `U8`
-- `+ - * /`, comparisons and `==` on both (`%` on `Int64` only), and on
+- `+ - * /`, `%`, comparisons and `==` on both (`x % y` of floats is C's
+  `fmod`, exact and with the sign of `x`, as that of integers), and on
   `Int64` the bitwise `& | ~` (`a ~ b` is the exclusive or, `~a` flips
   every bit) and the shifts `<< >>`. The two
   never mix: convert with `F64(n)` and `I64(x)`, or `Float64(n)` and

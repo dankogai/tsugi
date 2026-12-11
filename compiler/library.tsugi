@@ -7755,16 +7755,6 @@ let arithOps = [
 ]
 let unaryOps = [\'-\': \'unaryMinus\', \'+\': \'unaryPlus\']
 
-// `t`, the type of the arithmetic `e`, if its operator is defined for it:
-// `%` and the ones that wrap around are not for floats.
-let integral(e:ast.Expr, op:Bytes, t:ast.Type):ast.Type {
-  if (op == \'%\' || op.startsWith(\'&\')) && isFloat(t) {
-    ast.fail(e.pos, \'`\' ++ op ++ \'` is not defined for \' ++ ast.showType(t)\
-)
-  }
-  t
-}
-
 // `x.count`, how many items a Bytes or an Array holds, is read like a field:
 // it is kept, not worked out.
 let count = \'count\'
@@ -14455,7 +14445,7 @@ e type `T`
       let right = ast.prune(.infer(var r))
       if isFloat(right) || ast.kind(right) == \'sized\' {
         .expect(var l, right, what)
-        return integral(e, op, right)
+        return .integral(var e, op, l, r, right)
       }
       let first = ast.prune(.infer(var l))
       if !unify(right, first) {
@@ -14489,7 +14479,34 @@ e type `T`
       }
       .expect(var r, left, what)
     }
-    integral(e, op, left)
+    .integral(var e, op, l, r, left)
+  }
+
+  // `t`, the type of the arithmetic `e`, `l op r`, if its operator is
+  // defined for it: the ones that wrap around are not for floats. `%` of
+  // floats is C\'s `fmod`, the work of `floatRem` in core.tsugi.
+  var .integral(
+    var e:ast.Expr,
+    op:Bytes,
+    l:ast.Expr,
+    r:ast.Expr,
+    t:ast.Type,
+  ):ast.Type {
+    if !isFloat(t) { return t }
+    if op == \'%\' {
+      let name = if ast.kind(t) == \'float32\' {
+        \'core.floatRem32\'
+      } else {
+        \'core.floatRem\'
+      }
+      e.node = .callExpr(callee: variable(e.pos, name), args: [l, r])
+      return .inner(var e, nil, false)
+    }
+    if op.startsWith(\'&\') {
+      ast.fail(e.pos, \'`\' ++ op ++ \'` is not defined for \' ++ ast.showType(\
+t))
+    }
+    t
   }
 
   // `quiet`: nothing wants the value.

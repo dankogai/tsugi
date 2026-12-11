@@ -496,8 +496,8 @@ afkpuz
   it has `x.advanced(by: n)` and `x.distance(to: y)`, `T::max` and
   `T::min`. The integer types and `Byte` are.
 - A literal alone is still `Bytes`: `'a'.advanced(by: 1)` is an error.
-  Say what it is, `let a:Byte = 'a'`, or take it from a range or a
-  `Bytes`.
+  Say what it is, `Byte('a').advanced(by: 1)` or `let a:Byte = 'a'`, or
+  take it from a range or a `Bytes`.
 
 ## What a range does not have
 

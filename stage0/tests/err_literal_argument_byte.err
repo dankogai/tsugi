@@ -1,0 +1,1 @@
+err_literal_argument_byte.tsugi:3:17: error: argument 2 of `same` must be Bytes, found Float64

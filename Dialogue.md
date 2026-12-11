@@ -949,3 +949,14 @@ the Bytes pattern again, looking at what the Text keeps. It is in the
 tsugi compiler only, as the literal itself is: stage0 reads no `"..."`.
 A `match` on a Text needs its catch-all arm, which the check for a
 struct, having no choices to go through, would have let it do without.
+
+"Would you explain \"Now make a one-byte literal a `Byte` in generic
+arguments\"?" A literal took its type the moment it was looked at, and
+arguments are looked at from the left, so `span('a', b)` failed where
+`span(b, 'z')` worked; and integers did the same, `span(1, U8(5))`.
+Three ways were put: let a literal wait for the arguments after it, let
+the bounds of the type parameter choose, or write `Byte('a')`. "1 and
+3": a literal now waits for an argument after it of the same type
+parameter, as one beside an operator does, and `Byte('a')` says what
+nothing else does. The bounds do not choose, so `after('a')` is still of
+`Bytes`: what `'a'` is does not turn on which traits `Bytes` has.

@@ -2539,12 +2539,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     else e.r = fromReal(e.r, t);
   }
 
+  // Whether `e` is a literal of one byte, `'a'`.
+  function oneByte(e: Expr): boolean {
+    return e.k === "str" && e.value.length === 1;
+  }
+
   // The type of the two operands of a comparison, which is one type.
   // Float literals on the left take theirs from the right.
   function sides(l: Expr, r: Expr, what: string): Type {
     // A literal of one byte may be a Byte, if the other side is one.
-    const one = (e: Expr) => e.k === "str" && e.value.length === 1;
-    if ((literal(l) || one(l)) && !literal(r) && !one(r)) {
+    if ((literal(l) || oneByte(l)) && !literal(r) && !oneByte(r)) {
       const t = expr(r);
       expect(l, t, what);
       return t;
@@ -2645,7 +2649,28 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           (es.length - skip),
       );
     }
-    for (let i = 0; i < es.length; i++) {
+    // A number written out, or a literal of one byte, takes the type of
+    // its place at once if that is known. Where it is still open, and an
+    // argument after it that is no such literal is of that same type, the
+    // literal waits for it, as one beside an operator does:
+    // `span(1, U8(5))`, `same('t', b)`.
+    const written = (e: Expr) => numeral(e) || oneByte(e);
+    const waits = (i: number): boolean => {
+      if (i < skip || vars?.[i] === true || !written(es[i])) return false;
+      const open = prune(want[i]);
+      if (open.k !== "meta") return false;
+      for (let j = i + 1; j < es.length; j++) {
+        if (prune(want[j]) === open && !written(es[j])) return true;
+      }
+      return false;
+    };
+    const late: number[] = [];
+    for (let turn = 0; turn < es.length + late.length; turn++) {
+      const i = turn < es.length ? turn : late[turn - es.length];
+      if (turn < es.length && waits(i)) {
+        late.push(i);
+        continue;
+      }
       const arg = es[i];
       const which = "argument " + (i + 1 - skip) + " of " + what;
       if (vars?.[i] === true || arg.k === "inout") {
@@ -4326,6 +4351,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const made = e.name === "Byte" ? BYTE : INT_TYPES[e.name];
           if (e.args.length !== 1) {
             args(e.pos, "`" + e.name + "`", e.args, [INT]);
+          }
+          if (made.k === "byte" && e.args[0].k === "str") {
+            // `Byte('a')`: the Byte that a literal of one byte is.
+            expect(e.args[0], BYTE, "argument 1 of `Byte`");
+            replace(e, { ...e.args[0], pos: e.pos });
+            return BYTE;
           }
           const t = prune(expr(e.args[0]));
           if (t.k === "meta") {

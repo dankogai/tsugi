@@ -1,0 +1,45 @@
+// A number written out, or a literal of one byte, among the arguments of
+// a generic function: where its type is still open it waits for an
+// argument after it of that same type. And `Byte('a')`, the Byte that a
+// literal of one byte is, where nothing else says so.
+let after<T:Strideable>(x:T):T { x.advanced(by: 1) }
+let span<T:Strideable>(a:T, b:T):I64 { a.distance(to: b) }
+let same<T:Equatable>(a:T, b:T):Bool { a == b }
+let both<T>(a:T, b:T):(T, T) { (a, b) }
+let pick<T>(first:Bool, a:T, b:T):T { if first { a } else { b } }
+let most<T:Comparable>(a:T, b:T, c:T):T {
+  if a < b { if b < c { c } else { b } } else if a < c { c } else { a }
+}
+let fill<T>(x:T, into:[T]):[T] { into.map({ _ in x }) }
+
+struct Box<T> { .value:T }
+extend Box<T:Strideable> {
+  let .reach(to:T, from:T):I64 { from.distance(to: to) }
+}
+
+let main() {
+  let b = 'tsugi'[0]
+  // A literal of one byte before a Byte.
+  say((span('a', b), span(b, 'z'), same('t', b), same(b, 't')))
+  say((both('a', b), pick(true, 'x', b), most('a', 'z', b)))
+  // A number before one of another type.
+  say((span(1, U8(5)), span(U8(1), 5), same(1, I8(1)), both(2, U16(3))))
+  say((pick(false, 1.5, F32(2.5)), most(1, 2, U8(3)), most(1, U8(9), 2)))
+  say((same(-1, I8(-1)), span(1 + 1, U8(9)), both(0x10, U32(1))))
+  // In a function of a type.
+  let box = Box(U8(0))
+  say((box.reach(to: 9, from: U8(4)), Box(b).reach(to: 'z', from: b)))
+  // With no other argument to say, a literal is what it always was.
+  say((both('a', 'b'), both(1, 2), same('t', 't'), span(1, 5)))
+  say((both(1.5, 2.0), pick(true, 'ab', 'c')))
+  // An argument that is of another shape does not say: `[T]` is not `T`.
+  say(fill(7, into: [1, 2]))
+  // Arguments that lean on a literal before them still do.
+  say([1, 2, 3].reduce(0, { $0 + $1 }))
+  say([U8(1), 2].reduce(0, { $0 + I64($1) }))
+  // `Byte('a')`.
+  say((after(Byte('a')), Byte('a').advanced(by: 2), Byte('\n').u8))
+  let z = Byte('z')
+  say((z, span(Byte('a'), z), [Byte('o'), Byte('k')], Byte('\xff').u8))
+  say((Byte('a') == b, Byte('t') == b, Byte('a').bits.count))
+}

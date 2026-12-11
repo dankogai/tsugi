@@ -1,0 +1,4 @@
+let span<T:Strideable>(a:T, b:T):I64 { a.distance(to: b) }
+let main() {
+  say(span(1, 'tsugi'[0]))
+}

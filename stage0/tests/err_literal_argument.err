@@ -1,0 +1,1 @@
+err_literal_argument.tsugi:3:12: error: argument 1 of `span` must be Byte, found Int64

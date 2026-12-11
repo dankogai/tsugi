@@ -96,6 +96,7 @@ let main() {
   word.push('!')
   say((tab.u8, bytes(word), kind(' '), kind(s[1])))
   say(('a'.count, 'a'[0] == 'a'))
+  say((Byte('a'), Byte('a').advanced(by: 2), Byte('a') == s[0]))
 }
 ```
 
@@ -114,6 +115,7 @@ TSUGI
 c
 (9, ok!, a space, another)
 (1, true)
+(a, c, false)
 ```
 
 | Written    | Result  | Does                                                |
@@ -121,6 +123,7 @@ c
 | `b.u8`     | `UInt8` | the number of the byte, 0 to 255                    |
 | `n.byte`   | `Byte`  | the byte whose number is `n`, a `UInt8`             |
 | `Byte(n)`  | `Byte`  | the same of any integer; traps unless 0 to 255      |
+| `Byte('a')` | `Byte` | the byte that a literal of one byte is              |
 | `I64(b)`   | `Int64` | the number as any integer type: `U8(b)`, `U32(b)`   |
 | `b.text()` | `Text`  | the one byte, which is also what `say(b)` writes; ASCII only |
 | `b.bits`   | `Bits<Byte>` | its eight bits as Bools, the lowest first; `b.bits[i]` is read, set and flipped |
@@ -134,6 +137,14 @@ c
   [escapes](#escapes) a `Bytes` takes: `'\t'`, `'\x9f'`, `'\''`. Where
   nothing wants a `Byte` it is the `Bytes` it always was: `'a'.count` is
   1, and `'a'[0]` is its byte, as `Byte(97)` is.
+- `Byte('a')` says it outright, where nothing else does: a `Byte` to
+  call a function of, `Byte('a').advanced(by: 1)`, or the only argument
+  of a generic function, `after(Byte('a'))`. It takes a literal, of one
+  byte: `Byte(s)` of a `Bytes` that is not written there is an error.
+- Among the arguments of a generic function a literal of one byte takes
+  the type of an argument after it, as a number written out does:
+  `same('t', b)` with `b` a `Byte` compares two Bytes. See the
+  [reference](reference.md#type-inference).
 - One byte it must be: `let b:Byte = 'ab'` is an error, and so are `''`
   and a character past ASCII written as itself, which is more than one
   byte.

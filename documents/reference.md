@@ -1616,6 +1616,17 @@ When the compiler cannot tell, it says so and an annotation fixes it. An
 arithmetic or ordering operator whose operands are otherwise unknown takes
 them to be `Int64`.
 
+A number written out and a literal of one byte take the type that is
+wanted of them, and with nothing wanted are an `Int64`, a `Float64` and
+`Bytes`. As an argument of a generic function, such a literal whose type
+is a type parameter not yet settled waits for an argument after it that
+is of that same parameter and is no such literal, and takes its type:
+with `span<T>(a:T, b:T)`, `span(1, U8(5))` is of `U8`, and `same('t', b)`
+of `Byte` where `b` is one. Only an argument of the parameter itself is
+waited for, not one of `[T]` or `(T):T`. With no such argument the
+literal is what it is alone: `after('a')` is of `Bytes`, and
+`after(Byte('a'))` of `Byte`.
+
 ## Built-in functions
 
 | Function            | Argument                | Result      | Does                                                         |
@@ -1628,6 +1639,7 @@ them to be `Int64`.
 | `I64(x)` `Int64(x)` | `Float64` or `Float32`  | `Int64`     | `x` without its fraction                                     |
 | `I64(x)` `U8(x)` and each other integer type | any integer, a float or a `Byte` | that type | the same number; traps if it does not fit          |
 | `I64(b)` `U8(b)` and each other integer type | `Bool` | that type | 1 for `true` and 0 for `false` |
+| `Byte('a')`         | a `Bytes` literal of one byte | `Byte` | the byte it is; a literal of another length is an error |
 | `Bool(n)` `Bit(n)`  | any integer             | `Bool`      | `false` for 0 and `true` for 1; traps for any other, and `Bool(2)` written out is an error |
 | `I64(s)` `U8(s)` and each other integer type | `Text` or `Bytes` | that type | the integer that all of `s` is, as `Int64::parse` reads one; traps if it is none of the type, so `I64(n.text())` is `n` |
 | `Byte(n)`           | any integer             | `Byte`      | the byte with that number; traps unless 0 to 255             |

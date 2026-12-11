@@ -1,0 +1,4 @@
+let after<T:Strideable>(x:T):T { x.advanced(by: 1) }
+let main() {
+  say(after('a'))
+}

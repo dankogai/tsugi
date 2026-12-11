@@ -2474,6 +2474,28 @@ let oneByte(e:ast.Expr):Bool {
   }
 }
 
+// Whether argument `i` of `es` is a number written out or a literal of
+// one byte whose type, `want[i]`, is still open, with an argument after it
+// that is no such literal and is of that same type.
+let waits(es:[ast.Expr], want:[ast.Type], i:I64):Bool {
+  if !numeral(es[i]) && !oneByte(es[i]) { return false }
+  match ast.prune(want[i]) {
+    .metaTy(open) => {
+      for j in i + 1 ..< es.count {
+        if numeral(es[j]) || oneByte(es[j]) { continue }
+        match ast.prune(want[j]) {
+          .metaTy(m) => {
+            if m.id == open.id { return true }
+          }
+          _ => {}
+        }
+      }
+    }
+    _ => {}
+  }
+  false
+}
+
 // Whether `e` is a Bytes literal, `'a'` or `'abc'`.
 let lettered(e:ast.Expr):Bool {
   match e.node {
@@ -3087,7 +3109,22 @@ extend Checker {
           ' argument(s), found ' ++ (es.count - skip).text().bytes,
       )
     }
-    for i in 0 ..< es.count {
+    // A number written out, or a literal of one byte, takes the type of
+    // its place at once if that is known. Where it is still open, and an
+    // argument after it that is no such literal is of that same type, the
+    // literal waits for it, as one beside an operator does:
+    // `span(1, U8(5))`, `same('t', b)`.
+    var late:[I64] = []
+    var turn = 0
+    while turn < es.count + late.count {
+      let first = turn < es.count
+      let i = if first { turn } else { late[turn - es.count] }
+      turn += 1
+      if first && i >= skip && !(vars.count > 0 && vars[i]) &&
+        waits(es, want, i) {
+        late.push(i)
+        continue
+      }
       let setter = what.endsWith('=`')
       let role = if i < skip {
         'the value before the dot'
@@ -6335,6 +6372,12 @@ extend Checker {
       }
       if given.count != 1 {
         .args(e.pos, '`' ++ name ++ '`', var given, [.intTy], 0)
+      }
+      if toByte && lettered(given[0]) {
+        // `Byte('a')`: the Byte that a literal of one byte is.
+        .expect(var given[0], .byteTy, 'argument 1 of `Byte`')
+        e.node = given[0].node
+        return .byteTy
       }
       let t = ast.prune(.infer(var given[0]))
       let k = ast.kind(t)

@@ -433,6 +433,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - a literal of one byte, `'a'`, `'\t'` or `'\x9f'`, is a `Byte` where
   one is wanted, and a pattern of one: `b == 'a'`,
   `match b { '\n' => ..., _ => ... }`
+- `Byte('a')`, the `Byte` that a literal is where nothing else says so;
+  and a literal among the arguments of a generic function takes the type
+  of an argument after it: `span(1, U8(5))`, `same('t', b)`
 - a range of Bytes, `'a'...'z'`, as a value, `('a'...'z').has(b)` and
   `for b in 'a'...'z'`, and as a pattern,
   `match b { 'a'...'z' => ..., '0'...'9' => ..., _ => ... }`

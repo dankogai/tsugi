@@ -460,7 +460,7 @@ Four traits are known to every program, and stand behind operators,
 ```ts
 trait Equatable  { let .equals(b:Self):Bool }
 trait Comparable { let .less(b:Self):Bool }
-trait Hashable   { let .hashValue:I64 }
+trait Hashable: Equatable { let .hashValue:I64 }
 trait Printable  { let .text():Text }
 ```
 
@@ -468,7 +468,7 @@ trait Printable  { let .text():Text }
 | ------------ | --------------------------------------------- |
 | `Equatable`  | `==` and `!=`                                 |
 | `Comparable` | `<`, `<=`, `>` and `>=`                       |
-| `Hashable`   | use as the key of a map, with `Equatable`     |
+| `Hashable`   | use as the key of a map; it refines `Equatable` |
 | `Printable`  | `say`, `print`, `warn`, `x.text()` and `Text(x)` |
 
 ```typescript
@@ -521,6 +521,11 @@ as JavaScript has it; a template, `` `${x}` ``, takes it too. A type may
 give its `text` arguments of its own, each with a default:
 [`n.text(radix: 16)`](Integers.md#in-other-bases) is an integer in hex.
 The text of Bytes is only for ASCII; see [Bytes.md](Bytes.md#text-and-other-types).
+
+`Hashable` refines `Equatable`: equal values must have equal
+`hashValue`s, which says nothing without `==`. So a type is made
+`Hashable` only once it is `Equatable`, and a `T:Hashable` can be
+compared with `==` as well as be a key.
 
 The numbers, `Bool` and `Bytes` implement all four, except that the
 floats are not `Hashable`. Arrays, tuples and optionals implement each

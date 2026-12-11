@@ -4237,10 +4237,10 @@ let readFile(path:Bytes):Result<Bytes, FileError> {
 
 // ---- Map ----
 
-// What a type needs, with Equatable, to be the key of a Map: a number that is \
-the
-// same for equal values and, as far as possible, different for others.
-trait Hashable {
+// What a type needs to be the key of a Map: a number that is the same for
+// equal values and, as far as possible, different for others. It means
+// nothing without `==`, so what is Hashable is Equatable.
+trait Hashable: Equatable {
   let .hashValue:I64
 }
 
@@ -4319,7 +4319,7 @@ let mapSlot<K:Hashable>(k:K, n:I64):I64 {
 }
 
 // The entry holding `k`, or -1.
-let mapFind<K:Hashable + Equatable, V>(m:[K:V], k:K):I64 {
+let mapFind<K:Hashable, V>(m:[K:V], k:K):I64 {
   let n = m.slots.count
   var s = mapSlot(k, n)
   var e = m.slots[s]
@@ -4363,13 +4363,13 @@ let mapRebuild<K:Hashable, V>(var m:[K:V]) {
 }
 
 // m[k]
-let mapGet<K:Hashable + Equatable, V>(m:[K:V], k:K):V? {
+let mapGet<K:Hashable, V>(m:[K:V], k:K):V? {
   let e = mapFind(m, k)
   if e < 0 { nil } else { .some(m.allValues[e]) }
 }
 
 // m[k] = v
-let mapSet<K:Hashable + Equatable, V>(var m:[K:V], k:K, v:V) {
+let mapSet<K:Hashable, V>(var m:[K:V], k:K, v:V) {
   let e = mapFind(m, k)
   if e >= 0 {
     m.allValues[e] = v
@@ -4383,7 +4383,7 @@ let mapSet<K:Hashable + Equatable, V>(var m:[K:V], k:K, v:V) {
   m.count = m.count + 1
 }
 
-extend Map<K:Hashable + Equatable, V> {
+extend Map<K:Hashable, V> {
   // Whether the map has the key.
   let .has(k:K):Bool {
     mapFind(self, k) >= 0
@@ -5145,7 +5145,7 @@ let bytesSlice(bs:Bytes, r:Range<I64>):Bytes {
 struct Set<T> { .index:[T:Bool] = mapNew() }
 
 // `Set(xs)`: the elements of an array.
-let setOf<T:Hashable + Equatable>(xs:[T]):Set<T> {
+let setOf<T:Hashable>(xs:[T]):Set<T> {
   var s = Set<T>()
   for x in xs { s.index[x] = true }
   s
@@ -5156,7 +5156,7 @@ extend Set<T> {
   let .count:I64 { .index.count }
 }
 
-extend Set<T:Hashable + Equatable> {
+extend Set<T:Hashable> {
   // Whether `x` is one of the elements.
   let .has(x:T):Bool { .index.has(x) }
 
@@ -5204,7 +5204,7 @@ extend Set<T>:Sequence<T> {
 }
 
 // Sets are equal when they have the same elements, in whatever order.
-extend Set<T:Hashable + Equatable>:Equatable {
+extend Set<T:Hashable>:Equatable {
   let .equals(b:Set<T>):Bool { .count == b.count && .isSubset(b) }
 }
 

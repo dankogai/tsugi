@@ -971,3 +971,14 @@ a type already has. "Yes, implement 1": `Arithmetic` asks for `plus`,
 `minus`, `times`, `div` and `unaryPlus`, `Numeric` refines it and keeps
 `abs`, and `Complex<F>` implements it, so a `T:Arithmetic` adds numbers
 and complex numbers alike. The other way stays in the list.
+
+"Leave this one TODO: \"Now add comparing a complex number with a float,
+`z == 1.0`\". It's even mathematically right but it sort of breaks the
+type equality rule." It stays in the list: `==` is between two values of
+one type. "Is there any way a `Hashable` value is NOT `Equatable`? Should
+we not make every `Hashable` `Equatable`?" There was a way and no use for
+it: a type could be `Hashable` alone, and failed only when it became a
+key. A hash is the same number for equal values, which says nothing
+without `==`. "Yes, implement it": `Hashable` refines `Equatable`, as in
+Swift, so `K:Hashable` is all a key needs to be, and a type made
+`Hashable` before it is `Equatable` is told so where it is extended.

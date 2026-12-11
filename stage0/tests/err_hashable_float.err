@@ -1,0 +1,1 @@
+err_hashable_float.tsugi:3:18: error: `Float64` does not implement `Hashable`

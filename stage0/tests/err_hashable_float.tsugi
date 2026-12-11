@@ -1,0 +1,3 @@
+// A float is Equatable and not Hashable.
+let same<T:Hashable>(a:T, b:T):Bool { a == b }
+let main() { say(same(1.5, 1.5)) }

@@ -1375,7 +1375,7 @@ only whether a value is there.
 A map
 remembers the order in which its keys were first set. Keys can be integers,
 `Bool`, `Bytes`, arrays of those, or any type that implements the standard
-traits `Hashable` and `Equatable`.
+trait `Hashable`, and `Equatable`, which it refines.
 
 ## Sequences and sets
 

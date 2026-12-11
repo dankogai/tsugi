@@ -1,0 +1,54 @@
+struct P { .x:I64, .y:I64 }
+extend P:Equatable { let .equals(b:P):Bool { .x == b.x && .y == b.y } }
+extend P:Hashable { let .hashValue:I64 { .x * 31 + .y } }
+// A Hashable is Equatable: one bound is enough for `==` and for a key.
+let same<T:Hashable>(a:T, b:T):Bool { a == b && a.hashValue == b.hashValue }
+let count<T:Hashable>(xs:[T]):I64 { Set(xs).count }
+let tally<K:Hashable>(xs:[K]):[K:I64] {
+  var m:[K:I64] = [:]
+  for x in xs { m[x] = (m[x] ?? 0) + 1 }
+  m
+}
+let twice<T:Hashable>(xs:[T]):[T] {
+  var seen = Set<T>([])
+  var out:[T] = []
+  for x in xs {
+    if !seen.insert(x) { out.push(x) }
+  }
+  out
+}
+// A trait that refines Hashable has `==` and keys through it.
+trait Named: Hashable { let .label():Bytes }
+struct Tag { .name:Bytes }
+extend Tag:Equatable { let .equals(b:Tag):Bool { .name == b.name } }
+extend Tag:Hashable { let .hashValue:I64 { .name.hashValue } }
+extend Tag:Named { let .label():Bytes { 'tag ' ++ .name } }
+let labels<T:Named>(xs:[T], x:T):Bytes {
+  var m:[T:Bytes] = [:]
+  for y in xs { m[y] = y.label() }
+  (m[x] ?? 'none') ++ (if xs[0] == x { ', the first' } else { '' })
+}
+
+let main() {
+  say(same(1, 1))
+  say(same('ab', 'ac'))
+  say(same(P(1, 2), P(1, 2)))
+  say(same(P(1, 2), P(2, 1)))
+  say(count([1, 2, 1, 3, 2]))
+  say(count([P(1, 2), P(1, 2), P(2, 1)]))
+  say(count(['a', 'b', 'a']))
+  let t = tally([3, 1, 3, 3])
+  say(t[3] ?? 0)
+  say(t[1] ?? 0)
+  say(tally([P(0, 0), P(0, 0)])[P(0, 0)] ?? 0)
+  say(tally([(1, 'a'), (1, 'a'), (2, 'b')])[(1, 'a')] ?? 0)
+  say(twice([4, 5, 6, 5, 4]))
+  say(twice(['x', 'y']).count)
+  say(same([1, 2], [1, 2]))
+  say(same(BigInt(1) << 80, BigInt(1) << 80))
+  say(labels([Tag('a'), Tag('b')], Tag('b')))
+  say(labels([Tag('a'), Tag('b')], Tag('a')))
+  say(labels([Tag('a')], Tag('c')))
+  // A set of Hashables is Equatable, as its elements are.
+  say(Set([P(1, 2), P(3, 4)]) == Set([P(3, 4), P(1, 2)]))
+}

@@ -46,7 +46,7 @@ Set([3, 2, 7])
 | `s.isSubset(t)`      | `Bool`    | whether `t` has every element of `s`              |
 
 - The elements are what the keys of a [map](Map.md) may be: types that
-  are `Hashable` and `Equatable`.
+  are `Hashable`, and so `Equatable`.
 - A set keeps the order its elements were first put in, which is the
   order it prints them and hands them out.
 - A set is a value, like an array: `insert` and `remove` change the set

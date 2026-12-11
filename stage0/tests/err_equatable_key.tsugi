@@ -1,0 +1,3 @@
+// Equatable alone is no key.
+let count<T:Equatable>(xs:[T]):I64 { Set(xs).count }
+let main() { say(count([1, 2, 1])) }

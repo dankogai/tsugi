@@ -1,0 +1,3 @@
+struct P { .x:I64 }
+extend P:Hashable { let .hashValue:I64 { .x } }
+let main() { say(P(7).hashValue) }

@@ -1,0 +1,1 @@
+err_hashable_alone.tsugi:2:1: error: `P` must implement `Equatable` too, which `Hashable` refines

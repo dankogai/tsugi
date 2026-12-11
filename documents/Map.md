@@ -131,10 +131,11 @@ let main() {
 
 ## Keys
 
-A key type must implement two standard traits, `Hashable` and `Equatable`:
+A key type must implement the standard trait `Hashable`, which refines
+`Equatable`:
 
 ```ts
-trait Hashable { let .hashValue:I64 }
+trait Hashable: Equatable { let .hashValue:I64 }
 ```
 
 `Int64`, `Bool` and `Bytes` do, `[T]` when `T` does, and a tuple when all
@@ -168,6 +169,29 @@ nil
 some(east)
 ```
 
-- Equal keys must have equal hashes.
+- Equal keys must have equal hashes. A hash says nothing without `==`,
+  so a type is made `Hashable` only once it is `Equatable`: an
+  `extend Point:Hashable` alone is an error.
+- So `K:Hashable` is all a generic function asks of a key, and it has
+  `==` with it:
+
+```typescript
+let tally<K:Hashable>(xs:[K]):[K:I64] {
+  var counts:[K:I64] = [:]
+  for x in xs { counts[x] = (counts[x] ?? 0) + 1 }
+  counts
+}
+
+let main() {
+  say(tally(['a', 'b', 'a']))
+  say(tally([(1, 2), (1, 2), (2, 1)]))
+}
+```
+
+```text
+[a: 2, b: 1]
+[(1, 2): 2, (2, 1): 1]
+```
+
 - A key that is itself mutable, such as an array or a struct, must not be
   changed while it is in a map.

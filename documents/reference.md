@@ -1915,7 +1915,7 @@ to the other end. There is no `a..<`.
 struct Set<T> { ... }
 ```
 
-`Set<T>` holds values of `T`, which must be `Hashable` and `Equatable`,
+`Set<T>` holds values of `T`, which must be `Hashable`,
 each at most once, in the order they were first put in.
 
 | Written              | Result    | Does                                              |
@@ -1942,13 +1942,15 @@ being equal when they have the same elements in any order, and
 ### Maps
 
 `[K:V]` is a standard type. Its keys must implement the standard trait
-`Hashable` as well as `Equatable`:
+`Hashable`, which refines `Equatable`:
 
 ```ts
-trait Hashable { let .hashValue:I64 }
+trait Hashable: Equatable { let .hashValue:I64 }
 ```
 
-Equal keys must have equal `hashValue`s. `Int64`, `Bool` and `Bytes` implement
+Equal keys must have equal `hashValue`s, which says nothing without
+`==`: so a type is `Hashable` only once it is `Equatable`, and a
+`K:Hashable` has `==` and can be a key. `Int64`, `Bool` and `Bytes` implement
 `Hashable`, and `[T]` when `T` does; `Float64` and `Float32` do not.
 
 | Written            | Type          | Does                                                        |

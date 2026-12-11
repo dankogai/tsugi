@@ -1,0 +1,1 @@
+err_equatable_key.tsugi:2:38: error: `T` is not known to implement `Hashable`; declare it `T:Hashable`

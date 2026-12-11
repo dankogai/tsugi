@@ -380,8 +380,8 @@ round-trip its own numbers cannot be trusted with them. See
   are still `Array`, `Map` and `Option`, declared and extended by name.
 - A map keeps its keys in the order they were set. Output that depends on a
   hash function's whim makes programs, and compilers above all, hard to test.
-- `Map` is written in tsugi, in `core.tsugi`, on top of arrays and the traits
-  `Hashable` and `Equatable`. Only its literal and its brackets are known to the compiler.
+- `Map` is written in tsugi, in `core.tsugi`, on top of arrays and the trait
+  `Hashable`, which refines `Equatable`. Only its literal and its brackets are known to the compiler.
 - There is no shared notion of sequence yet. `Bytes`, arrays and maps each
   answer `count` and brackets because the compiler knows the three of them;
   a trait that says what they have in common comes after self-hosting.

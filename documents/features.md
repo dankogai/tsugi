@@ -143,8 +143,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   empty. `m[k]` is an
   `V?`, `m[k] = v` sets a key, and there are `m.count`, `m.has(k)`,
   `m.remove(k)`, `m.keys()` and `m.values()`. Keys stay in the order they
-  were first set, and may be of any type with the standard traits `Hashable`
-  and `Equatable`: integers, `Bool`, `Bytes`, arrays of those, or your own
+  were first set, and may be of any type with the standard trait `Hashable`,
+  which refines `Equatable`: integers, `Bool`, `Bytes`, arrays of those, or your own
 - on both `Bytes` and arrays: `x.count`, `x[i]` (a `Byte` for
   `Bytes`), `x.slice(from, to)`, which is also `x[from ..< to]`, and
   `a ++ b`. A bad index or range traps
@@ -172,7 +172,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   worked out at each read, `p.norm`, and cannot be assigned to.
   `var .name:T { get { ... } set { ... } }` can be: `p.name = x` runs
   `set` with `x` as `newValue`. A trait can ask for either:
-  `trait Hashable { let .hashValue:I64 }`
+  `trait Hashable: Equatable { let .hashValue:I64 }`
 - subscripts: `let ([i:I64]):T { ... }` in an extension is what
   `value[i]` is, for any type without a `[]` of its own, and
   `var ([key:Bytes]):T { get { ... } set { ... } }` what

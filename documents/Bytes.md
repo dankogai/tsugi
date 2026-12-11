@@ -138,8 +138,12 @@ c
   and a character past ASCII written as itself, which is more than one
   byte.
 - It is a pattern too: `match b { 'a' => ..., '\n' => ..., _ => ... }`.
-  A `match` on a `Byte` needs its catch-all, and such a pattern matches a
-  `Byte` only, not an integer and not a `Bytes`.
+  Such a pattern matches a `Byte` only, not an integer and not a `Bytes`,
+  and a `match` on a `Byte` needs its catch-all unless ranges cover the
+  rest.
+- `'a'...'z'` is a [range of Bytes](Range.md#bytes), a value and a
+  pattern: `('a'...'z').has(b)`, `for b in 'a'...'z'`,
+  `match b { '0'...'9' => ..., _ => ... }`.
 - `b.bits` is the bits of its number, as
   [an integer's](Integers.md#one-by-one) are: `b.bits[i]` is the one
   worth 2^i, with `i` from 0 to 7. `b.bits[i] = true` and

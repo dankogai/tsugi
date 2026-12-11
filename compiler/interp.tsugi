@@ -2273,7 +2273,7 @@ export extend Machine {
         true
       }
       .intPat(text: text) => intOf(v) == literal(text),
-      .rangePat(lo, hi, closed) => {
+      .rangePat(lo, hi, closed, _) => {
         let n = intOf(v)
         let less = { (a:I64, b:I64):Bool in
           if unsigned64(t) { below(a, b) } else { a < b }

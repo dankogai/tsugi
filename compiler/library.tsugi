@@ -52,10 +52,43 @@ export let sure<T>(found:T?):T {
 
 export let has(xs:[Bytes], x:Bytes):Bool { indexOf(xs, x) >= 0 }
 
-// A range pattern as it is written: `1...5`, `..<0`.
-export let rangeText(lo:Bytes?, hi:Bytes?, closed:Bool):Bytes {
+// A range pattern as it is written: `1...5`, `..<0`, and `\'a\'...\'z\'` if
+// its ends are the numbers of Bytes.
+export let rangeText(
+  lo:Bytes?,
+  hi:Bytes?,
+  closed:Bool,
+  byte:Bool = false,
+):Bytes {
   let op = if closed { \'...\' } else { \'..<\' }
-  (lo ?? \'\') ++ op ++ (hi ?? \'\')
+  rangeEnd(lo, byte) ++ op ++ rangeEnd(hi, byte)
+}
+
+let rangeEnd(text:Bytes?, byte:Bool):Bytes {
+  if let s = text {
+    return if byte { byteText(I64::parse(s) ?? 0) } else { s }
+  }
+  \'\'
+}
+
+// The Byte of number `n` as a literal of it is written: `\'a\'`, `\'\\n\'`,
+// `\'\\x9f\'`.
+export let byteText(n:I64):Bytes {
+  let hex = \'0123456789abcdef\'
+  let inside = match n {
+    0 => \'\\\\0\',
+    9 => \'\\\\t\',
+    10 => \'\\\\n\',
+    13 => \'\\\\r\',
+    39 => \'\\\\\\\'\',
+    92 => \'\\\\\\\\\',
+    _ => {
+      if n >= 32 && n < 127 { bytes([Byte(n)]) } else {
+        \'\\\\x\' ++ bytes([hex[n >> 4], hex[n & 15]])
+      }
+    }
+  }
+  \'\\\'\' ++ inside ++ \'\\\'\'
 }
 
 // Where `x` first is in `xs`, or -1.
@@ -673,7 +706,8 @@ export recursive union PatternNode {
   .intPat(text:Bytes, byte:Bool = false),
   // `lo...hi` and `lo..<hi`, integer literals, either of which may be left
   // out, as in `lo...` and `..<hi`.
-  .rangePat(lo:Bytes?, hi:Bytes?, closed:Bool),
+  // `byte` for `\'a\'...\'z\'`: the ends are the numbers of Bytes.
+  .rangePat(lo:Bytes?, hi:Bytes?, closed:Bool, byte:Bool = false),
   .boolPat(value:Bool),
   // `(p, q)`: a tuple whose members fit the patterns.
   .tuplePat(args:[Pattern]),
@@ -7028,6 +7062,22 @@ prefix) {
     nil
   }
 
+  // `\'a\'` in a pattern: the number of the one Byte that a literal of one
+  // byte is.
+  var .patternByte():Bytes? {
+    let t = .tok()
+    if t.kind != .strLit { return nil }
+    .i += 1
+    if t.text.count != 1 {
+      ast.fail(
+        t.pos,
+        \'this literal has \' ++ t.text.count.text().bytes ++
+          \' bytes: a `Byte` is written with one\',
+      )
+    }
+    .some(I64(t.text[0]).text().bytes)
+  }
+
   var .pattern():ast.Pattern {
     let t = .tok()
     let pos = t.pos
@@ -7075,20 +7125,33 @@ prefix) {
           node: .rangePat(lo: nil, hi: .some(hi), closed: closed),
         )
       }
-      ast.fail(.tok().pos, \'expected an integer, found \' ++ describe(.tok()))
-    }
-    if t.kind == .strLit {
-      // `\'a\'`: the Byte that a literal of one byte is, kept as its number.
-      .i += 1
-      if t.text.count != 1 {
-        ast.fail(
-          pos,
-          \'this literal has \' ++ t.text.count.text().bytes ++
-            \' bytes: a `Byte` is written with one\',
+      if let hi = .patternByte() {
+        return ast.pattern(
+          pos: pos,
+          node: .rangePat(lo: nil, hi: .some(hi), closed: closed, byte: true),
         )
       }
-      let text = I64(t.text[0]).text().bytes
-      return ast.pattern(pos: pos, node: .intPat(text: text, byte: true))
+      ast.fail(.tok().pos, \'expected an integer, found \' ++ describe(.tok()))
+    }
+    if let lo = .patternByte() {
+      // `\'a\'`: the Byte that a literal of one byte is, kept as its number.
+      if !.isOp(\'...\') && !.isOp(\'..<\') {
+        return ast.pattern(pos: pos, node: .intPat(text: lo, byte: true))
+      }
+      // `\'a\'...\'z\'`, `\'a\'..<\'z\'`, or `\'a\'...` with no end of its own\
+.
+      let closed = .next().text == \'...\'
+      let hi = .patternByte()
+      let open = closed && lexer.has([\'=>\', \'=\', \',\', \')\'], .tok().text\
+) &&
+        .tok().kind == .op
+      if !open && (hi ?? \'\') == \'\' {
+        ast.fail(.tok().pos, \'expected a `Byte`, found \' ++ describe(.tok()))
+      }
+      return ast.pattern(
+        pos: pos,
+        node: .rangePat(lo: .some(lo), hi: hi, closed: closed, byte: true),
+      )
     }
     if let lo = .patternInt() {
       if !.isOp(\'...\') && !.isOp(\'..<\') {
@@ -7870,6 +7933,8 @@ let patternKey(text:Bytes, t:ast.Type):I64 {
 // The least and the greatest integer of `t`, as `patternKey` has them.
 let keyRange(t:ast.Type):(I64, I64) {
   match t {
+    // Of a Byte, its number.
+    .byteTy => (0, 255),
     .sizedTy(bits, signed) => {
       if bits == 64 { return (0 - intMost - 1, intMost) }
       let half = 1 << (bits - 1)
@@ -7924,7 +7989,7 @@ let integerGap(arms:[ast.Arm], t:ast.Type):I64? {
           spans.push((n, n))
         }
       }
-      .rangePat(lo, hi, closed) => {
+      .rangePat(lo, hi, closed, _) => {
         let from = if let x = lo { patternKey(x, t) } else { least }
         var to = if let x = hi { patternKey(x, t) } else { most }
         if !closed { to -= 1 }
@@ -9950,6 +10015,19 @@ let oneByte(e:ast.Expr):Bool {
     _ => false,
   }
 }
+
+// Whether `e` is a Bytes literal, `\'a\'` or `\'abc\'`.
+let lettered(e:ast.Expr):Bool {
+  match e.node {
+    .strExpr => true,
+    _ => false,
+  }
+}
+
+// Whether a range can be of `t`: an integer type or Byte.
+let stepped(t:ast.Type):Bool { ast.isInteger(t) || ast.kind(t) == \'byte\' }
+
+let noRange = \'a range is of integers or of `Byte`s, not of \'
 
 // Whether `t` is Bool, the integer of one bit.
 let isBit(t:ast.Type):Bool { ast.kind(ast.prune(t)) == \'bool\' }
@@ -13525,8 +13603,8 @@ e) {
     .inner(var e, hint, drop)
   }
 
-  // A range of integers, `e`, of one end or two: the work of `name` in
-  // core.tsugi.
+  // A range of integers or of Bytes, `e`, of one end or two: the work of
+  // `name` in core.tsugi.
   var .range(
     var e:ast.Expr,
     name:Bytes,
@@ -13546,18 +13624,21 @@ e) {
             hinted = true
             let wanted = ast.prune(targs[0])
             let k = ast.kind(wanted)
-            if k != \'meta\' && k != \'param\' && !ast.isInteger(wanted) {
-              ast.fail(
-                e.pos,
-                \'a range is of integers, not of \' ++ ast.showType(wanted),
-              )
+            if k != \'meta\' && k != \'param\' && !stepped(wanted) {
+              ast.fail(e.pos, noRange ++ ast.showType(wanted))
             }
           }
         }
         _ => {}
       }
     }
-    if hinted {
+    if !hinted {
+      // An end written as a literal is a Byte: there is no range of Bytes.
+      for x in ends {
+        if lettered(x) { unify(targs[0], .byteTy) }
+      }
+    }
+    if hinted || ast.kind(ast.prune(targs[0])) == \'byte\' {
       if whole {
         .expect(var ends[0], targs[0], \'start of the range\')
         .expect(var ends[1], targs[0], \'end of the range\')
@@ -13573,8 +13654,8 @@ e) {
     let k = ast.kind(of)
     if k == \'meta\' {
       unify(of, .intTy)
-    } else if !ast.isInteger(of) && k != \'param\' {
-      ast.fail(e.pos, \'a range is of integers, not of \' ++ ast.showType(of))
+    } else if !stepped(of) && k != \'param\' {
+      ast.fail(e.pos, noRange ++ ast.showType(of))
     }
     e.node = .callExpr(
       callee: variable(e.pos, name),
@@ -14808,8 +14889,11 @@ t))
     var counted = false
     if var end = to {
       // A range of Int64 is counted through. Of another integer it is
-      // made, and walked as any sequence is.
-      let of = ast.prune(.sides(var iter, var end, \'end of the range\'))
+      // made, and walked as any sequence is; and so is one with an end
+      // written as a literal, which is of Bytes.
+      let of = if lettered(iter) || lettered(end) { ast.Type.byteTy } else {
+        ast.prune(.sides(var iter, var end, \'end of the range\'))
+      }
       if ast.kind(of) == \'meta\' { unify(of, .intTy) }
       if ast.kind(ast.prune(of)) == \'int\' {
         counted = true
@@ -15118,8 +15202,15 @@ t))
 )
         }
       }
-      .rangePat(lo, hi, closed) => {
-        if ast.kind(ast.prune(ty)) != \'sized\' && !unify(ty, .intTy) {
+      .rangePat(lo, hi, closed, byte) => {
+        if byte {
+          if !unify(ty, .byteTy) {
+            ast.fail(
+              p.pos,
+              \'Byte range pattern cannot match \' ++ ast.showType(ty),
+            )
+          }
+        } else if ast.kind(ast.prune(ty)) != \'sized\' && !unify(ty, .intTy) {
           ast.fail(p.pos, \'range pattern cannot match \' ++ ast.showType(ty))
         }
         // The ends must be of the type, and have an integer between them.
@@ -15131,7 +15222,7 @@ t))
 {
           ast.fail(
             p.pos,
-            \'the range `\' ++ ast.rangeText(lo, hi, closed) ++
+            \'the range `\' ++ ast.rangeText(lo, hi, closed, byte) ++
               \'` matches nothing\',
           )
         }
@@ -15315,13 +15406,16 @@ t))
       }
       _ => {
         let k = ast.kind(ty)
-        if k == \'int\' || k == \'sized\' {
-          // The integers each arm covers, from the least of the type up.
+        if k == \'int\' || k == \'sized\' || k == \'byte\' {
+          // The integers each arm covers, from the least of the type up:
+          // of a Byte, its number.
           if let gap = integerGap(arms, ty) {
             for a in arms {
               match a.pat.node {
                 .rangePat => {
-                  let text = keyText(gap, ty)
+                  let text = if k == \'byte\' { ast.byteText(gap) } else {
+                    keyText(gap, ty)
+                  }
                   ast.fail(pos, \'`match` does not cover `\' ++ text ++ \'`\')
                 }
                 _ => {}
@@ -17847,7 +17941,7 @@ export extend Machine {
         true
       }
       .intPat(text: text) => intOf(v) == literal(text),
-      .rangePat(lo, hi, closed) => {
+      .rangePat(lo, hi, closed, _) => {
         let n = intOf(v)
         let less = { (a:I64, b:I64):Bool in
           if unsigned64(t) { below(a, b) } else { a < b }

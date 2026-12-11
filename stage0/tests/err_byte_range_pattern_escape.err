@@ -1,0 +1,1 @@
+err_byte_range_pattern_escape.tsugi:2:3: error: `match` does not cover `'\0'`

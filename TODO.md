@@ -102,8 +102,10 @@ golden tests there. What is left before stage0 can go:
 
 - `plus` and the rest on the number types, so that one trait can add
   numbers and complex numbers alike.
-- A range of `Byte`s, `'a'...'z'`, as a value and as a pattern; and
-  Bytes of any length as a pattern, `match s { 'yes' => ... }`.
+- Bytes of any length as a pattern, `match s { 'yes' => ... }`. A
+  literal of one byte where a type is still to be found, as the
+  argument of a generic function, is `Bytes`: `after('a')` of
+  `after<T:Strideable>(x:T)` is an error.
 - Comparing a complex number with a float directly, `z == 1.0`, as
   arithmetic already does; and `Complex<F>` made of an integer literal.
 - An operation on small [`BigInt`](documents/BigInt.md)s built with `--js`

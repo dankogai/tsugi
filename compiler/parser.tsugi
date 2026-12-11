@@ -3533,6 +3533,22 @@ extend Parser {
     nil
   }
 
+  // `'a'` in a pattern: the number of the one Byte that a literal of one
+  // byte is.
+  var .patternByte():Bytes? {
+    let t = .tok()
+    if t.kind != .strLit { return nil }
+    .i += 1
+    if t.text.count != 1 {
+      ast.fail(
+        t.pos,
+        'this literal has ' ++ t.text.count.text().bytes ++
+          ' bytes: a `Byte` is written with one',
+      )
+    }
+    .some(I64(t.text[0]).text().bytes)
+  }
+
   var .pattern():ast.Pattern {
     let t = .tok()
     let pos = t.pos
@@ -3580,20 +3596,31 @@ extend Parser {
           node: .rangePat(lo: nil, hi: .some(hi), closed: closed),
         )
       }
-      ast.fail(.tok().pos, 'expected an integer, found ' ++ describe(.tok()))
-    }
-    if t.kind == .strLit {
-      // `'a'`: the Byte that a literal of one byte is, kept as its number.
-      .i += 1
-      if t.text.count != 1 {
-        ast.fail(
-          pos,
-          'this literal has ' ++ t.text.count.text().bytes ++
-            ' bytes: a `Byte` is written with one',
+      if let hi = .patternByte() {
+        return ast.pattern(
+          pos: pos,
+          node: .rangePat(lo: nil, hi: .some(hi), closed: closed, byte: true),
         )
       }
-      let text = I64(t.text[0]).text().bytes
-      return ast.pattern(pos: pos, node: .intPat(text: text, byte: true))
+      ast.fail(.tok().pos, 'expected an integer, found ' ++ describe(.tok()))
+    }
+    if let lo = .patternByte() {
+      // `'a'`: the Byte that a literal of one byte is, kept as its number.
+      if !.isOp('...') && !.isOp('..<') {
+        return ast.pattern(pos: pos, node: .intPat(text: lo, byte: true))
+      }
+      // `'a'...'z'`, `'a'..<'z'`, or `'a'...` with no end of its own.
+      let closed = .next().text == '...'
+      let hi = .patternByte()
+      let open = closed && lexer.has(['=>', '=', ',', ')'], .tok().text) &&
+        .tok().kind == .op
+      if !open && (hi ?? '') == '' {
+        ast.fail(.tok().pos, 'expected a `Byte`, found ' ++ describe(.tok()))
+      }
+      return ast.pattern(
+        pos: pos,
+        node: .rangePat(lo: .some(lo), hi: hi, closed: closed, byte: true),
+      )
     }
     if let lo = .patternInt() {
       if !.isOp('...') && !.isOp('..<') {

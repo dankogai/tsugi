@@ -2180,7 +2180,7 @@ extend Code {
         out.push('(br_if ' ++ next ++ ' (i64.ne ' ++ localGet(v, t) ++
           ' (i64.const ' ++ text ++ ')))')
       }
-      .rangePat(lo, hi, closed) => {
+      .rangePat(lo, hi, closed, _) => {
         // A UInt64 is ordered as one; the rest are numbers an Int64 holds.
         let s = if unsigned64(t) { '_u' } else { '_s' }
         if let a = lo {

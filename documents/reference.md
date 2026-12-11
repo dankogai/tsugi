@@ -1034,9 +1034,11 @@ trait Numeric {
   let .plus(y:Self):Self; let .minus(y:Self):Self
   let .times(y:Self):Self; let .div(y:Self):Self; let .unaryPlus():Self
 }
-trait Integer: Numeric + Equatable + Comparable + Printable {
+trait Strideable: Comparable {
   let ::max:Self; let ::min:Self
   let .advanced(by:Int64):Self; let .distance(to:Self):Int64
+}
+trait Integer: Numeric + Equatable + Comparable + Printable + Strideable {
   let .i64:Int64; let ::fromI64(x:Int64):Self; let .hex:Text
   let .rem(y:Self):Self
   let .plusNocheck(y:Self):Self; let .minusNocheck(y:Self):Self
@@ -1449,6 +1451,7 @@ they name parameters, `=> { x in ... }`, or stand in parentheses.
 | `1...` `...9` `..<10` | likewise, with one end                                    |
 | `true` `false`        | that `Bool`                                               |
 | `'a'` `'\n'`          | that `Byte`: a literal of one byte                        |
+| `'a'...'z'` `'a'..<'z'` `'a'...` `...'z'` | a `Byte` in that range              |
 | `nil`                 | the choice `nil` of the union matched, or the `nil` of `Nil` |
 | `(p, q)`              | a tuple, if its members fit the sub-patterns              |
 | `( p )`               | what `p` fits                                             |
@@ -1473,7 +1476,8 @@ of its arms, those at the top and not inside another pattern, leave no
 integer of its type out: `..<0`, `0` and `1...` cover an `Int64`, and
 `...127` and `128...` a `U8`. If they leave some out and one of them is a
 range, the error names the least: `` `match` does not cover `0` ``; if none
-is a range, it asks for a catch-all arm.
+is a range, it asks for a catch-all arm. A `match` on a `Byte` is the
+same, by the Bytes' numbers: `..<'\x80'` and `'\x80'...` cover it.
 
 A tuple pattern whose members are all names, `_` or such tuple patterns
 fits every tuple, so it is a catch-all, and it counts as a name inside a
@@ -1858,10 +1862,13 @@ to the other end. There is no `a..<`.
 | `r.count`        | `Int64`   | how many integers are in it; 0 if it is empty, and `Int64::max` if there are more than that |
 | `r.has(x)`       | `Bool`    | whether `x` is one of them                      |
 
-- These, and `Sequence<I>`, are of a `Range<I>` where `I` is `Integer`
-  and `Comparable`. The elements are the integers from `a` up, each
-  `x.advanced(by: 1)` of the one before; none past the last is worked
-  out.
+- These, and `Sequence<I>`, are of a `Range<I>` where `I` is
+  `Strideable`: an integer type or `Byte`. The elements are those from
+  `a` up, each `x.advanced(by: 1)` of the one before; none past the last
+  is worked out.
+- A range is of integers or of Bytes. An end written as a `Bytes` literal
+  makes it a `Range<Byte>`, and each end is then a `Byte`: `'a'...'z'`,
+  `s[0]..<'z'`, `'x'...`.
 - `r.stride(by: n)`, with `n` an `Int64`, is a `Stride<I>`:
   `struct Stride<I> { .range:Range<I>, .step:Int64 }`, a `Sequence<I>`
   with a `count` and an `isEmpty`. Its elements are the first integer of

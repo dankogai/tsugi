@@ -258,11 +258,18 @@ trait Numeric {
 // not fit. `pow` is `base ** exponent`, modulo `mod` unless that is 0:
 // see `powInteger`. `parse` is the integer that all of a text is, or nil
 // if it is none of the type.
-trait Integer: Numeric + Equatable + Comparable + Printable {
+// What a range is of, the integers and Byte: each has one that comes
+// next. `advanced(by: n)` is the one `n` steps on, `distance(to: y)` how
+// many steps `y` is away, and `max` and `min` are the last and the first
+// of the type, where a range with one end stops.
+trait Strideable: Comparable {
   let ::max:Self
   let ::min:Self
   let .advanced(by:I64):Self
   let .distance(to:Self):I64
+}
+
+trait Integer: Numeric + Equatable + Comparable + Printable + Strideable {
   let .i64:I64
   let ::fromI64(x:I64):Self
   let .hex:Text
@@ -737,6 +744,12 @@ extend F32:Numeric {
   let .unaryPlus():F32 { self }
 }
 
+extend I8:Strideable {
+  let ::max = 127
+  let ::min = -128
+  let .advanced(by:I64):I8 { I8(I64(self) + by) }
+  let .distance(to:I8):I64 { I64(to) - I64(self) }
+}
 extend I8:Integer {
   let .rem(y:I8):I8 { self % y }
   let .plusNocheck(y:I8):I8 { self &+ y }
@@ -746,10 +759,6 @@ extend I8:Integer {
   let ::pow(base:I8, exponent:I8, mod:I8 = 0):I8 {
     powInteger(base, exponent, mod)
   }
-  let ::max = 127
-  let ::min = -128
-  let .advanced(by:I64):I8 { I8(I64(self) + by) }
-  let .distance(to:I8):I64 { I64(to) - I64(self) }
   let .i64:I64 { I64(self) }
   let ::fromI64(x:I64):I8 { I8((x << 56) >> 56) }
   let .hex:Text { .textRadix(16, sign: true, prefix: true) }
@@ -757,6 +766,12 @@ extend I8:Integer {
   let ::parse(s:Bytes):I8? { integerRead(s) }
 }
 extend I8:SignedInteger { let .unaryMinus():I8 { -self } }
+extend I16:Strideable {
+  let ::max = 32767
+  let ::min = -32768
+  let .advanced(by:I64):I16 { I16(I64(self) + by) }
+  let .distance(to:I16):I64 { I64(to) - I64(self) }
+}
 extend I16:Integer {
   let .rem(y:I16):I16 { self % y }
   let .plusNocheck(y:I16):I16 { self &+ y }
@@ -766,10 +781,6 @@ extend I16:Integer {
   let ::pow(base:I16, exponent:I16, mod:I16 = 0):I16 {
     powInteger(base, exponent, mod)
   }
-  let ::max = 32767
-  let ::min = -32768
-  let .advanced(by:I64):I16 { I16(I64(self) + by) }
-  let .distance(to:I16):I64 { I64(to) - I64(self) }
   let .i64:I64 { I64(self) }
   let ::fromI64(x:I64):I16 { I16((x << 48) >> 48) }
   let .hex:Text { .textRadix(16, sign: true, prefix: true) }
@@ -777,6 +788,12 @@ extend I16:Integer {
   let ::parse(s:Bytes):I16? { integerRead(s) }
 }
 extend I16:SignedInteger { let .unaryMinus():I16 { -self } }
+extend I32:Strideable {
+  let ::max = 2147483647
+  let ::min = -2147483648
+  let .advanced(by:I64):I32 { I32(I64(self) + by) }
+  let .distance(to:I32):I64 { I64(to) - I64(self) }
+}
 extend I32:Integer {
   let .rem(y:I32):I32 { self % y }
   let .plusNocheck(y:I32):I32 { self &+ y }
@@ -786,10 +803,6 @@ extend I32:Integer {
   let ::pow(base:I32, exponent:I32, mod:I32 = 0):I32 {
     powInteger(base, exponent, mod)
   }
-  let ::max = 2147483647
-  let ::min = -2147483648
-  let .advanced(by:I64):I32 { I32(I64(self) + by) }
-  let .distance(to:I32):I64 { I64(to) - I64(self) }
   let .i64:I64 { I64(self) }
   let ::fromI64(x:I64):I32 { I32((x << 32) >> 32) }
   let .hex:Text { .textRadix(16, sign: true, prefix: true) }
@@ -797,6 +810,12 @@ extend I32:Integer {
   let ::parse(s:Bytes):I32? { integerRead(s) }
 }
 extend I32:SignedInteger { let .unaryMinus():I32 { -self } }
+extend I64:Strideable {
+  let ::max = 9223372036854775807
+  let ::min = 0 - 9223372036854775807 - 1
+  let .advanced(by:I64):I64 { self + by }
+  let .distance(to:I64):I64 { to &- self }
+}
 extend I64:Integer {
   let .rem(y:I64):I64 { self % y }
   let .plusNocheck(y:I64):I64 { self &+ y }
@@ -806,10 +825,6 @@ extend I64:Integer {
   let ::pow(base:I64, exponent:I64, mod:I64 = 0):I64 {
     powInteger(base, exponent, mod)
   }
-  let ::max = 9223372036854775807
-  let ::min = 0 - 9223372036854775807 - 1
-  let .advanced(by:I64):I64 { self + by }
-  let .distance(to:I64):I64 { to &- self }
   let .i64:I64 { self }
   let ::fromI64(x:I64):I64 { x }
   let .hex:Text { .textRadix(16, sign: true, prefix: true) }
@@ -817,6 +832,12 @@ extend I64:Integer {
   let ::parse(s:Bytes):I64? { integerRead(s) }
 }
 extend I64:SignedInteger { let .unaryMinus():I64 { -self } }
+extend U8:Strideable {
+  let ::max = 255
+  let ::min = 0
+  let .advanced(by:I64):U8 { U8(I64(self) + by) }
+  let .distance(to:U8):I64 { I64(to) - I64(self) }
+}
 extend U8:Integer {
   let .rem(y:U8):U8 { self % y }
   let .plusNocheck(y:U8):U8 { self &+ y }
@@ -826,10 +847,6 @@ extend U8:Integer {
   let ::pow(base:U8, exponent:U8, mod:U8 = 0):U8 {
     powInteger(base, exponent, mod)
   }
-  let ::max = 255
-  let ::min = 0
-  let .advanced(by:I64):U8 { U8(I64(self) + by) }
-  let .distance(to:U8):I64 { I64(to) - I64(self) }
   let .i64:I64 { I64(self) }
   let ::fromI64(x:I64):U8 { U8(x & 0xff) }
   let .hex:Text { .textRadix(16, prefix: true) }
@@ -837,6 +854,12 @@ extend U8:Integer {
   let ::parse(s:Bytes):U8? { integerRead(s) }
 }
 extend U8:UnsignedInteger {}
+extend U16:Strideable {
+  let ::max = 65535
+  let ::min = 0
+  let .advanced(by:I64):U16 { U16(I64(self) + by) }
+  let .distance(to:U16):I64 { I64(to) - I64(self) }
+}
 extend U16:Integer {
   let .rem(y:U16):U16 { self % y }
   let .plusNocheck(y:U16):U16 { self &+ y }
@@ -846,10 +869,6 @@ extend U16:Integer {
   let ::pow(base:U16, exponent:U16, mod:U16 = 0):U16 {
     powInteger(base, exponent, mod)
   }
-  let ::max = 65535
-  let ::min = 0
-  let .advanced(by:I64):U16 { U16(I64(self) + by) }
-  let .distance(to:U16):I64 { I64(to) - I64(self) }
   let .i64:I64 { I64(self) }
   let ::fromI64(x:I64):U16 { U16(x & 0xffff) }
   let .hex:Text { .textRadix(16, prefix: true) }
@@ -857,6 +876,12 @@ extend U16:Integer {
   let ::parse(s:Bytes):U16? { integerRead(s) }
 }
 extend U16:UnsignedInteger {}
+extend U32:Strideable {
+  let ::max = 4294967295
+  let ::min = 0
+  let .advanced(by:I64):U32 { U32(I64(self) + by) }
+  let .distance(to:U32):I64 { I64(to) - I64(self) }
+}
 extend U32:Integer {
   let .rem(y:U32):U32 { self % y }
   let .plusNocheck(y:U32):U32 { self &+ y }
@@ -866,10 +891,6 @@ extend U32:Integer {
   let ::pow(base:U32, exponent:U32, mod:U32 = 0):U32 {
     powInteger(base, exponent, mod)
   }
-  let ::max = 4294967295
-  let ::min = 0
-  let .advanced(by:I64):U32 { U32(I64(self) + by) }
-  let .distance(to:U32):I64 { I64(to) - I64(self) }
   let .i64:I64 { I64(self) }
   let ::fromI64(x:I64):U32 { U32(x & 0xffffffff) }
   let .hex:Text { .textRadix(16, prefix: true) }
@@ -877,6 +898,16 @@ extend U32:Integer {
   let ::parse(s:Bytes):U32? { integerRead(s) }
 }
 extend U32:UnsignedInteger {}
+extend U64:Strideable {
+  let ::max = 18446744073709551615
+  let ::min = 0
+  let .advanced(by:I64):U64 {
+    if by < 0 { self - U64(0 - by) } else { self + U64(by) }
+  }
+  let .distance(to:U64):I64 {
+    if self <= to { I64(to - self) } else { 0 - I64(self - to) }
+  }
+}
 extend U64:Integer {
   let .rem(y:U64):U64 { self % y }
   let .plusNocheck(y:U64):U64 { self &+ y }
@@ -885,14 +916,6 @@ extend U64:Integer {
   let .divNocheck(y:U64):U64 { self &/ y }
   let ::pow(base:U64, exponent:U64, mod:U64 = 0):U64 {
     powInteger(base, exponent, mod)
-  }
-  let ::max = 18446744073709551615
-  let ::min = 0
-  let .advanced(by:I64):U64 {
-    if by < 0 { self - U64(0 - by) } else { self + U64(by) }
-  }
-  let .distance(to:U64):I64 {
-    if self <= to { I64(to - self) } else { 0 - I64(self - to) }
   }
   // The bits as they are: the integers past Int64 are negative.
   let .i64:I64 {
@@ -3781,6 +3804,14 @@ extend Byte:Printable { let .text():Text { asciiText(bytes([self])) } }
 
 // A byte as a number, and the number as a byte.
 extend Byte { let .u8:U8 { U8(self) } }
+
+// A Byte steps as its number does, so `\'a\'...\'z\'` is a range of them.
+extend Byte:Strideable {
+  let ::max = \'\\xff\'
+  let ::min = \'\\0\'
+  let .advanced(by:I64):Byte { Byte(I64(self) + by) }
+  let .distance(to:Byte):I64 { I64(to) - I64(self) }
+}
 extend U8 { let .byte:Byte { Byte(self) } }
 
 // A Float32 is a Float64 exactly, so its digits are that one\'s: nine.
@@ -4910,29 +4941,29 @@ extend Map<K, V>:Sequence<(key:K, value:V)> {
 struct Range<I> { .lowerBound:I, .upperBound:I, .closed:Bool }
 
 // `a ..< b` and `a ... b`.
-let rangeUpTo<I:Integer + Comparable>(lower:I, upper:I):Range<I> {
+let rangeUpTo<I:Strideable>(lower:I, upper:I):Range<I> {
   Range(lower, upper, false)
 }
 
-let rangeThrough<I:Integer + Comparable>(lower:I, upper:I):Range<I> {
+let rangeThrough<I:Strideable>(lower:I, upper:I):Range<I> {
   Range(lower, upper, true)
 }
 
 // `a...`, `...b` and `..<b`: the end that is not written is the greatest
 // or the least integer of the type.
-let rangeFrom<I:Integer + Comparable>(lower:I):Range<I> {
+let rangeFrom<I:Strideable>(lower:I):Range<I> {
   Range(lower, I::max, true)
 }
 
-let rangeEndingThrough<I:Integer + Comparable>(upper:I):Range<I> {
+let rangeEndingThrough<I:Strideable>(upper:I):Range<I> {
   Range(I::min, upper, true)
 }
 
-let rangeEndingUpTo<I:Integer + Comparable>(upper:I):Range<I> {
+let rangeEndingUpTo<I:Strideable>(upper:I):Range<I> {
   Range(I::min, upper, false)
 }
 
-extend Range<I:Integer + Comparable> {
+extend Range<I:Strideable> {
   let .isEmpty:Bool {
     if .closed { .upperBound < .lowerBound } else {
       .upperBound <= .lowerBound
@@ -4953,7 +4984,7 @@ extend Range<I:Integer + Comparable> {
   }
 }
 
-extend Range<I:Integer + Comparable>:Sequence<I> {
+extend Range<I:Strideable>:Sequence<I> {
   let .iterator():Iterator<I> {
     let last = .upperBound
     let closed = .closed
@@ -4989,11 +5020,11 @@ extend Range<I:Printable>:Printable {
   }
 }
 
-// Every `step`th integer of `range`: from its first up if `step` is more
+// Every `step`th one of `range`: from its first up if `step` is more
 // than zero, and from its last down if it is less.
 struct Stride<I> { .range:Range<I>, .step:I64 }
 
-extend Range<I:Integer + Comparable> {
+extend Range<I:Strideable> {
   // `r.stride(by: n)`. A step of zero goes nowhere, and traps.
   let .stride(by:I64):Stride<I> {
     if by == 0 { return Stride(self, \'\'.slice(1, 0).count) }
@@ -5001,7 +5032,7 @@ extend Range<I:Integer + Comparable> {
   }
 }
 
-extend Stride<I:Integer + Comparable> {
+extend Stride<I:Strideable> {
   // How many integers a walk comes to.
   let .count:I64 {
     let n = .range.count
@@ -5014,7 +5045,7 @@ extend Stride<I:Integer + Comparable> {
   let .isEmpty:Bool { .range.isEmpty }
 }
 
-extend Stride<I:Integer + Comparable>:Sequence<I> {
+extend Stride<I:Strideable>:Sequence<I> {
   let .iterator():Iterator<I> {
     let r = .range
     let step = .step

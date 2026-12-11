@@ -1,0 +1,1 @@
+err_byte_range_hint.tsugi:2:22: error: start of the range must be Int64, found Bytes

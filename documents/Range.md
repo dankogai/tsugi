@@ -2,7 +2,8 @@
 
 A `Range<I>` is the integers from one to another, as a value. It is a type
 of its own: a range is kept in a variable, handed to a function, walked,
-and asked what is in it.
+and asked what is in it. A range may be of [`Byte`s](#bytes) too,
+`'a'...'z'`.
 
 ```typescript
 let main() {
@@ -74,10 +75,10 @@ The last line is `false`. Two ranges are equal when they are written
 alike: the same ends, and the same kind. `1..<3` and `1...2` hold the same
 integers and are not equal.
 
-## Integers only
+## Integers
 
-For the time being a range is of integers, and of nothing else:
-`1.0..<2.0` and `'a'...'z'` are errors. Any integer type will do.
+A range is of integers, or of [`Byte`s](#bytes), and of nothing else:
+`1.0..<2.0` is an error. Any integer type will do.
 
 ```typescript
 let main() {
@@ -434,9 +435,73 @@ a few
 - A range pattern is written, not computed: `0...m` is an error, with
   `m` a name. Use `if` for that, or `r.has(x)`.
 
+## Bytes
+
+A range may be of [`Byte`s](Bytes.md#byte), from one to another by their
+numbers. Its ends are [literals of one byte](Bytes.md#byte), or Bytes
+that something else gave.
+
+```typescript
+let kind(b:Byte):Bytes {
+  match b {
+    'a'...'z' => 'lower'
+    'A'...'Z' => 'upper'
+    '0'...'9' => 'digit'
+    ...' ' => 'blank'
+    _ => 'other'
+  }
+}
+
+let half(b:Byte):Bytes {
+  match b {
+    ..<'\x80' => 'ASCII'
+    '\x80'... => 'past it'
+  }
+}
+
+let main() {
+  let lower = 'a'...'z'
+  say((lower, lower.count, lower.has('q'), lower.has('Q')))
+  for b in 'a'..<'e' { print(b) }
+  say('')
+  say(bytes(lower.stride(by: 5).map { $0 }))
+  let s = 'Tsugi 5'
+  say(s.map { kind($0) })
+  say((s[1]...'z', (s[1]...'z').count, half(s[0]), half('\x9f')))
+  let rest:Range<Byte> = 'x'...
+  say((rest.count, Byte::max.u8))
+}
+```
+
+```text
+(a...z, 26, true, false)
+abcd
+afkpuz
+[upper, lower, lower, lower, lower, blank, digit]
+(s...z, 8, ASCII, past it)
+(136, 255)
+```
+
+- An end written as a literal makes the range one of Bytes, and each end
+  must then be one `Byte`: `'a'...'zz'` and `'a'...122` are errors. There
+  is no range of `Bytes`.
+- It has what a range of integers has: `count`, `has(b)`, `isEmpty`, its
+  bounds, `stride(by: n)`, and it is a `Sequence<Byte>`. A range with one
+  end stops at `Byte::max`, `'\xff'`, or starts at `Byte::min`, `'\0'`.
+- As a pattern it matches a `Byte` only, and its ends are literals of one
+  byte. A `match` whose arms leave no `Byte` out needs no `_`, as `half`
+  above does not; one that leaves some out names the least, as it is
+  written: `` `match` does not cover `'{'` ``.
+- What a range can be of is [`Strideable`](trait.md#the-number-traits):
+  it has `x.advanced(by: n)` and `x.distance(to: y)`, `T::max` and
+  `T::min`. The integer types and `Byte` are.
+- A literal alone is still `Bytes`: `'a'.advanced(by: 1)` is an error.
+  Say what it is, `let a:Byte = 'a'`, or take it from a range or a
+  `Bytes`.
+
 ## What a range does not have
 
-- Ends that are not integers: floats, `Byte`, `Character`.
+- Ends that are not integers or Bytes: floats, `Character`.
 - Assigning to a slice.
 
 The rules are stated in full in the [reference](reference.md#ranges).

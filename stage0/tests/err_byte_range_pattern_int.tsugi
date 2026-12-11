@@ -1,0 +1,7 @@
+let main() {
+  let n = 100
+  match n {
+    'a'...'z' => say(1),
+    _ => say(0),
+  }
+}

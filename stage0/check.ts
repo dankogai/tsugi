@@ -16,6 +16,7 @@ import {
   BOOL,
   BYTE,
   BYTES,
+  byteText,
   endsNil,
   type Expr,
   fail,
@@ -249,6 +250,7 @@ const BUILTIN_METHODS = ["slice", "push", "pop"];
 // Operators on the bits of an Int64.
 const BITWISE = ["&", "|", "~", "<<", ">>", "&<<", "&>>"];
 const RANGE = "core.Range";
+const NO_RANGE = "a range is of integers or of `Byte`s, not of ";
 const STRING = "core.Text";
 const REF = "core.Ref";
 // The ranges with one end, as the parser names them, and what in
@@ -2552,22 +2554,28 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return t;
   }
 
-  // A range of integers, `e`, of one end or two: the work of `name` in
-  // core.tsugi.
+  // A range of integers or of Bytes, `e`, of one end or two: the work of
+  // `name` in core.tsugi.
   function range(e: Expr, name: string, ends: Expr[], hint?: Type): Type {
     const f = info.fns.get("core." + name)!;
     const targs = instantiate(f, e.pos);
     const want = hint === undefined ? undefined : prune(hint);
     const whole = ends.length === 2;
     const end = name === "rangeFrom" ? "start" : "end";
-    if (want !== undefined && want.k === "adt" && want.name === RANGE) {
+    const stepped = (t: Type) => isInteger(t) || t.k === "byte";
+    const hinted = want !== undefined && want.k === "adt" &&
+      want.name === RANGE;
+    if (hinted) {
       unify(targs[0], want.args[0]);
       const wanted = prune(targs[0]);
-      if (
-        wanted.k !== "meta" && wanted.k !== "param" && !isInteger(wanted)
-      ) {
-        fail(e.pos, "a range is of integers, not of " + showType(wanted));
+      if (wanted.k !== "meta" && wanted.k !== "param" && !stepped(wanted)) {
+        fail(e.pos, NO_RANGE + showType(wanted));
       }
+    } else if (ends.some((x) => x.k === "str")) {
+      // An end written as a literal is a Byte: there is no range of Bytes.
+      unify(targs[0], BYTE);
+    }
+    if (hinted || prune(targs[0]).k === "byte") {
       if (whole) {
         expect(ends[0], targs[0], "start of the range");
         expect(ends[1], targs[0], "end of the range");
@@ -2581,8 +2589,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     const of = prune(targs[0]);
     if (of.k === "meta") unify(of, INT);
-    else if (!isInteger(of) && of.k !== "param") {
-      fail(e.pos, "a range is of integers, not of " + showType(of));
+    else if (!stepped(of) && of.k !== "param") {
+      fail(e.pos, NO_RANGE + showType(of));
     }
     Object.assign(e, {
       k: "call",
@@ -5371,8 +5379,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         let limit: Expr;
         if (e.to !== undefined) {
           // A range of Int64 is counted through. Of another integer it
-          // is made, and walked as any sequence is.
-          const of = prune(sides(e.iter, e.to, "end of the range"));
+          // is made, and walked as any sequence is; and so is one with an
+          // end written as a literal, which is of Bytes.
+          const lettered = e.iter.k === "str" || e.to.k === "str";
+          const of = lettered
+            ? BYTE
+            : prune(sides(e.iter, e.to, "end of the range"));
           if (of.k === "meta") unify(of, INT);
           if (prune(of).k !== "int") {
             e.iter = {
@@ -5866,6 +5878,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         return;
       case "range": {
+        if (p.byte) {
+          if (!unify(ty, BYTE)) {
+            fail(p.pos, "Byte range pattern cannot match " + showType(ty));
+          }
+          // An end that is not written is the first or the last Byte.
+          const hi = Number(p.hi ?? 255);
+          if (Number(p.lo ?? 0) > (p.closed ? hi : hi - 1)) {
+            fail(p.pos, "the range `" + rangeText(p) + "` matches nothing");
+          }
+          return;
+        }
         const t = prune(ty);
         if (t.k !== "sized" && !unify(ty, INT)) {
           fail(p.pos, "range pattern cannot match " + showType(ty));
@@ -6018,9 +6041,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       }
       return;
     }
-    if (ty.k === "int" || ty.k === "sized") {
-      // The integers each arm covers, from the least of the type up.
-      const [least, most] = intRange(ty);
+    if (ty.k === "int" || ty.k === "sized" || ty.k === "byte") {
+      // The integers each arm covers, from the least of the type up: of a
+      // Byte, its number.
+      const byte = ty.k === "byte";
+      const [least, most] = byte ? [0n, 255n] : intRange(ty);
       const spans: [bigint, bigint][] = [];
       for (const a of arms) {
         const p = a.pat;
@@ -6043,7 +6068,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         next = span[1] + 1n;
       }
       if (arms.some((a) => a.pat.k === "range")) {
-        fail(pos, "`match` does not cover `" + next + "`");
+        const lacking = byte ? byteText(Number(next)) : next;
+        fail(pos, "`match` does not cover `" + lacking + "`");
       }
     }
     if (ty.k === "bool") {

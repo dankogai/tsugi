@@ -1,0 +1,6 @@
+let main() {
+  match 'tsugi'[0] {
+    '\x01'...'\x7f' => say(1),
+    '\x81'... => say(2),
+  }
+}

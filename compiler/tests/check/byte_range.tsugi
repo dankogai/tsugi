@@ -1,0 +1,86 @@
+// A range of Bytes, `'a'...'z'`: its ends are literals of one byte, or
+// Bytes that something else gave. It is a value, and a pattern.
+let kind(b:Byte):Bytes {
+  match b {
+    'a'...'z' => 'lower',
+    'A'...'Z' => 'upper',
+    '0'...'9' => 'digit',
+    ...' ' => 'blank',
+    '\x7f'... => 'high',
+    _ => 'other',
+  }
+}
+
+// Every Byte is in one arm or another, so no arm catches the rest.
+let half(b:Byte):Bytes {
+  match b {
+    ..<'\x80' => 'ASCII',
+    '\x80'... => 'past it',
+  }
+}
+
+let parts(b:Byte):I64 {
+  match b {
+    '\0' => 0,
+    '\x01'..<'a' => 1,
+    'a' => 2,
+    'b'...'\xff' => 3,
+  }
+}
+
+let past(from:Byte, b:Byte):I64 { from.distance(to: b) }
+
+let hexValue(b:Byte):I64? {
+  match b {
+    '0'...'9' => past('0', b),
+    'a'...'f' => past('a', b) + 10,
+    'A'...'F' => past('A', b) + 10,
+    _ => nil,
+  }
+}
+
+// What a range is of steps: the integers do, and a Byte.
+let span<T:Strideable>(from:T, to:T):I64 { from.distance(to: to) }
+let after<T:Strideable>(x:T):T { x.advanced(by: 1) }
+
+let main() {
+  let lower = 'a'...'z'
+  say((lower, lower.count, lower.has('q'), lower.has('Q'), lower.isEmpty))
+  say((lower.lowerBound, lower.upperBound, lower.closed))
+  let few = 'a'..<'e'
+  say((few, few.count, few.has('e'), few == 'a'..<'e', few == 'a'...'d'))
+  // Walked, as a range of integers is.
+  for b in 'a'..<'e' { say(b) }
+  var word:[Byte] = []
+  for b in 'x'...'z' { word.push(b) }
+  say((bytes(word), bytes(('a'...'e').map({ $0 }))))
+  say(('a'...'e').map({ $0.u8 }))
+  say(bytes(('a'...'z').stride(by: 5).map({ $0 })))
+  say(bytes(('a'...'z').stride(by: -5).map({ $0 })))
+  say((('a'...'z').filter({ $0 > 'w' }), ('a'..<'a').count, ('b'...'a').count))
+  // An end may be a Byte that is not written here.
+  let s = 'tsugi'
+  say((s[0]...s[1], (s[4]...'z').count, ('a'..<s[0]).count))
+  for b in s[1]...'u' { say(b) }
+  say(s.filter({ ('a'...'i').has($0) }))
+  // With one end, it stops at the last Byte or starts at the first.
+  let rest:Range<Byte> = 'x'...
+  say((rest.count, rest.lowerBound, (...'b').count, (..<'b').count))
+  let a = lower.lowerBound
+  say((Byte::max.u8, Byte::min.u8, a.advanced(by: 2), a.distance(to: 'z')))
+  // In a pattern.
+  say((kind('q'), kind('Q'), kind('7'), kind('\t'), kind('\xf0'), kind('~')))
+  say((half('~'), half('\x9f')))
+  say((parts('\0'), parts('A'), parts('a'), parts('z')))
+  say((hexValue('7'), hexValue('c'), hexValue('F'), hexValue('g')))
+  if let 'a'...'z' = s[0] { say('lower') }
+  let pair = (s[2], 5)
+  match pair {
+    ('a'...'m', n) => say(('early', n)),
+    ('n'...'z', n) => say(('late', n)),
+    (_, _) => say('neither'),
+  }
+  // What steps.
+  say((span(a, 'z'), span(3, 10), span(U8(250), U8(255)), after(a)))
+  say((after(41), after(I8(-1)), after(U64(7))))
+}

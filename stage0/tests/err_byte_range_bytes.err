@@ -1,0 +1,1 @@
+err_byte_range_bytes.tsugi:3:7: error: start of the range must be Byte, found Bytes

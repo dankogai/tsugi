@@ -3085,6 +3085,21 @@ export function parse(
     return undefined;
   }
 
+  // `'a'` in a pattern: the number of the one Byte that a literal of one
+  // byte is.
+  function patternByte(): string | undefined {
+    if (!at("str")) return undefined;
+    const t = toks[i++];
+    if (t.text.length !== 1) {
+      fail(
+        t.pos,
+        "this literal has " + t.text.length +
+          " bytes: a `Byte` is written with one",
+      );
+    }
+    return String(t.text.charCodeAt(0));
+  }
+
   // Makes each name that `p` binds a `var`, as `if var` does.
   function varPattern(p: Pattern) {
     if (p.k === "bind") p.mut = true;
@@ -3137,6 +3152,10 @@ export function parse(
       const closed = toks[i++].text === "...";
       const hi = patternInt();
       if (hi === undefined) {
+        const byte = patternByte();
+        if (byte !== undefined) {
+          return { k: "range", pos, hi: byte, closed, byte: true };
+        }
         return fail(
           toks[i].pos,
           "expected an integer, found " + describe(toks[i]),
@@ -3165,18 +3184,23 @@ export function parse(
       i++;
       return { k: "bool", pos, value: t.text === "true" };
     }
-    if (t.k === "str") {
+    const byte = patternByte();
+    if (byte !== undefined) {
       // `'a'`: the Byte that a literal of one byte is, kept as its number.
-      i++;
-      if (t.text.length !== 1) {
-        fail(
-          pos,
-          "this literal has " + t.text.length +
-            " bytes: a `Byte` is written with one",
+      if (!at("op", "...") && !at("op", "..<")) {
+        return { k: "int", pos, text: byte, byte: true };
+      }
+      // `'a'...'z'`, `'a'..<'z'`, or `'a'...` with no end of its own.
+      const closed = toks[i++].text === "...";
+      const hi = patternByte();
+      const open = closed && ["=>", "=", ",", ")"].some((c) => at("op", c));
+      if (hi === undefined && !open) {
+        return fail(
+          toks[i].pos,
+          "expected a `Byte`, found " + describe(toks[i]),
         );
       }
-      const text = String(t.text.charCodeAt(0));
-      return { k: "int", pos, text, byte: true };
+      return { k: "range", pos, lo: byte, hi, closed, byte: true };
     }
     if (at("kw", "nil")) {
       i++;

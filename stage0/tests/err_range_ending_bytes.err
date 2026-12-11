@@ -1,1 +1,1 @@
-err_range_ending_bytes.tsugi:3:7: error: a range is of integers, not of Bytes
+err_range_ending_bytes.tsugi:4:7: error: a range is of integers or of `Byte`s, not of Bytes

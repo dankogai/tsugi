@@ -1,5 +1,6 @@
 let main() {
   let a = [1, 2, 3]
-  say(...'b')
+  let s = 'ab'
+  say(...s)
   say(a)
 }

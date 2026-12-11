@@ -1,0 +1,3 @@
+let main() {
+  for b in 'a'...122 { say(b) }
+}

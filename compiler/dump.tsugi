@@ -128,8 +128,8 @@ let pattern(p:ast.Pattern, depth:I64, label:Bytes) {
       let kind = if byte { ' byte' } else { '' }
       line(depth, label ++ 'int' ++ pos ++ ' ' ++ text ++ kind)
     }
-    .rangePat(lo, hi, closed) => {
-      let text = ast.rangeText(lo, hi, closed)
+    .rangePat(lo, hi, closed, byte) => {
+      let text = ast.rangeText(lo, hi, closed, byte)
       line(depth, label ++ 'range' ++ pos ++ ' ' ++ text)
     }
     .boolPat(value) => {

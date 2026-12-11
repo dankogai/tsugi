@@ -924,3 +924,12 @@ it is a pattern of `match` too, kept as the byte's number, and a
 comparison looks at the other side first when the literal is on the
 left, so `'a' <= b` works as `b >= 'a'` does. A range of them,
 `'a'...'z'`, waits.
+
+"Now add a range of `Byte`s, `'a'...'z'`." A range was of integers
+because walking and counting one asks for `advanced(by:)` and
+`distance(to:)`, which only an `Integer` had. Those, with `max` and
+`min`, became a trait of their own, `Strideable`, which `Integer`
+refines and `Byte` is, so the same `Range<I>` holds either. An end
+written as a literal makes the range one of Bytes, there being no range
+of `Bytes`, and as a pattern `'a'...'z'` matches a `Byte`: a `match`
+whose ranges leave no `Byte` out needs no catch-all arm.

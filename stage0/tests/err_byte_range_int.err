@@ -1,0 +1,1 @@
+err_byte_range_int.tsugi:2:18: error: end of the range must be Byte, found Int64

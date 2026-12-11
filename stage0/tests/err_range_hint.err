@@ -1,1 +1,1 @@
-err_range_hint.tsugi:3:23: error: a range is of integers, not of Float64
+err_range_hint.tsugi:3:23: error: a range is of integers or of `Byte`s, not of Float64

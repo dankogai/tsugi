@@ -1,0 +1,4 @@
+let main() {
+  let r:Range<I64> = 'a'...'z'
+  say(r)
+}

@@ -46,10 +46,43 @@ export let sure<T>(found:T?):T {
 
 export let has(xs:[Bytes], x:Bytes):Bool { indexOf(xs, x) >= 0 }
 
-// A range pattern as it is written: `1...5`, `..<0`.
-export let rangeText(lo:Bytes?, hi:Bytes?, closed:Bool):Bytes {
+// A range pattern as it is written: `1...5`, `..<0`, and `'a'...'z'` if
+// its ends are the numbers of Bytes.
+export let rangeText(
+  lo:Bytes?,
+  hi:Bytes?,
+  closed:Bool,
+  byte:Bool = false,
+):Bytes {
   let op = if closed { '...' } else { '..<' }
-  (lo ?? '') ++ op ++ (hi ?? '')
+  rangeEnd(lo, byte) ++ op ++ rangeEnd(hi, byte)
+}
+
+let rangeEnd(text:Bytes?, byte:Bool):Bytes {
+  if let s = text {
+    return if byte { byteText(I64::parse(s) ?? 0) } else { s }
+  }
+  ''
+}
+
+// The Byte of number `n` as a literal of it is written: `'a'`, `'\n'`,
+// `'\x9f'`.
+export let byteText(n:I64):Bytes {
+  let hex = '0123456789abcdef'
+  let inside = match n {
+    0 => '\\0',
+    9 => '\\t',
+    10 => '\\n',
+    13 => '\\r',
+    39 => '\\\'',
+    92 => '\\\\',
+    _ => {
+      if n >= 32 && n < 127 { bytes([Byte(n)]) } else {
+        '\\x' ++ bytes([hex[n >> 4], hex[n & 15]])
+      }
+    }
+  }
+  '\'' ++ inside ++ '\''
 }
 
 // Where `x` first is in `xs`, or -1.
@@ -663,7 +696,8 @@ export recursive union PatternNode {
   .intPat(text:Bytes, byte:Bool = false),
   // `lo...hi` and `lo..<hi`, integer literals, either of which may be left
   // out, as in `lo...` and `..<hi`.
-  .rangePat(lo:Bytes?, hi:Bytes?, closed:Bool),
+  // `byte` for `'a'...'z'`: the ends are the numbers of Bytes.
+  .rangePat(lo:Bytes?, hi:Bytes?, closed:Bool, byte:Bool = false),
   .boolPat(value:Bool),
   // `(p, q)`: a tuple whose members fit the patterns.
   .tuplePat(args:[Pattern]),

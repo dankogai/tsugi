@@ -406,10 +406,10 @@ let main() {
 
 - Every integer type is an [`Integer`](trait.md#the-number-traits), with
   `T::max` and `T::min`, the greatest and the least value it holds, and a
-  `SignedInteger` or an `UnsignedInteger`. It has `x.advanced(by: n)`,
-  the integer `n` steps on, and `x.distance(to: y)`, how many steps away
-  `y` is, an `Int64`: what a [range](Range.md) is walked and counted
-  with.
+  `SignedInteger` or an `UnsignedInteger`. It is `Strideable`, as a
+  [`Byte`](Range.md#bytes) is: it has `x.advanced(by: n)`, the integer
+  `n` steps on, and `x.distance(to: y)`, how many steps away `y` is, an
+  `Int64`: what a [range](Range.md) is walked and counted with.
 - Every number is a `Numeric`, with `x.abs()`, the number without its
   sign. The least value of a signed type has no positive, and traps.
 - `Numeric` asks for the arithmetic too, so a generic function of

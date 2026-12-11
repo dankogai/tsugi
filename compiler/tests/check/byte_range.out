@@ -1,0 +1,27 @@
+(a...z, 26, true, false, false)
+(a, z, true)
+(a..<e, 4, false, true, false)
+a
+b
+c
+d
+(xyz, abcde)
+[97, 98, 99, 100, 101]
+afkpuz
+zupkfa
+([x, y, z], 0, 0)
+(t...s, 18, 19)
+s
+t
+u
+[g, i]
+(136, x, 99, 98)
+(255, 0, c, 25)
+(lower, upper, digit, blank, high, other)
+(ASCII, past it)
+(0, 1, 2, 3)
+(some(7), some(12), some(15), nil)
+lower
+(late, 5)
+(25, 7, 5, b)
+(42, 0, 8)

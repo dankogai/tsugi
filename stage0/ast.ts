@@ -231,9 +231,28 @@ export function intRange(t: Type): [bigint, bigint] {
 
 // A range pattern as it is written: `1...5`, `..<0`.
 export function rangeText(
-  p: { lo?: string; hi?: string; closed: boolean },
+  p: { lo?: string; hi?: string; closed: boolean; byte?: boolean },
 ): string {
-  return (p.lo ?? "") + (p.closed ? "..." : "..<") + (p.hi ?? "");
+  const end = (text?: string) =>
+    text === undefined ? "" : p.byte ? byteText(Number(text)) : text;
+  return end(p.lo) + (p.closed ? "..." : "..<") + end(p.hi);
+}
+// The Byte of number `n` as a literal of it is written: `'a'`, `'\n'`,
+// `'\x9f'`.
+export function byteText(n: number): string {
+  const names: Record<number, string> = {
+    0: "\\0",
+    9: "\\t",
+    10: "\\n",
+    13: "\\r",
+    39: "\\'",
+    92: "\\\\",
+  };
+  const inside = names[n] ??
+    (n >= 32 && n < 127
+      ? String.fromCharCode(n)
+      : "\\x" + n.toString(16).padStart(2, "0"));
+  return "'" + inside + "'";
 }
 export const FLOAT: Type = { k: "float" };
 export const FLOAT32: Type = { k: "float32" };
@@ -397,7 +416,15 @@ export type Pattern =
   | { k: "int"; pos: Pos; text: string; byte?: boolean }
   // `lo...hi` and `lo..<hi`, integer literals, either of which may be left
   // out, as in `lo...` and `..<hi`.
-  | { k: "range"; pos: Pos; lo?: string; hi?: string; closed: boolean }
+  // `byte` for `'a'...'z'`: the ends are the numbers of Bytes.
+  | {
+    k: "range";
+    pos: Pos;
+    lo?: string;
+    hi?: string;
+    closed: boolean;
+    byte?: boolean;
+  }
   | { k: "bool"; pos: Pos; value: boolean }
   // `(p, q)`: a tuple whose members fit the patterns
   | { k: "tuple"; pos: Pos; args: Pattern[] }

@@ -1467,8 +1467,10 @@ pattern has no names for its members; a value of type
 - A function type is written `(A, B):R`: the parameters' types in
   parentheses, a colon, and what is returned, which is `Unit` for a
   function that returns nothing, `(A):Unit`. `():R` takes nothing.
-- The first colon inside brackets is a map's, so `[(A):R]` is the map
-  `[A:R]`. An array of functions is `[((A):R)]`.
+- A colon inside brackets is a map's, so `[(A, B):R]` is the map whose
+  key is the tuple `(A, B)`, and an array of such functions is
+  `[((A, B):R)]`. Parentheses about one type, or none, are no key that
+  is written: `[(A):R]` and `[():R]` are arrays of functions.
 - A name is the function itself and parentheses call it: `f` is a function,
   `f()` what it returns. That holds for every function, and there is nothing
   that is called by being named.
@@ -1506,9 +1508,11 @@ A function value is written in braces, a closure:
   innermost closure, or else the declared function, which for a function
   of a type is called on the same `self`.
 - A function declared in a body, `let fact(n:I64):I64 { ... }`, can also
-  call itself by its name, and so can the closures inside it. One
-  declared with `var`, or a closure given to a variable with `=`, cannot:
-  that variable is not yet in scope inside it, and `$` is the way.
+  call itself by its name, and so can the closures inside it. A closure
+  that is the value of a variable, `let name = { ... }` or `var name`,
+  local or top-level, can call itself by the variable's name too, where
+  that names nothing else already: inside it the name is the closure
+  itself, whatever the variable holds later, and is not assigned to.
 - A closure that is the last argument of a call may follow it, on the
   line where the call ends: `array(5) { i in i * i }` is
   `array(5, { i in i * i })`. With no other argument the parentheses may

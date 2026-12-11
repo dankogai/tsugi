@@ -832,7 +832,9 @@ extend Parser {
   var .typeExpr():ast.TypeExpr { .typeIn(false) }
 
   // `key` is set for the key of `[K:V]`, whose colon is the map's: there
-  // `(A):R` is not read as a function.
+  // `(A, B):R` is not read as a function, but a tuple and what it is the
+  // key of. One type in parentheses, or none, is no key that is written,
+  // so `[(A):R]` and `[():R]` are arrays of functions.
   var .typeIn(key:Bool):ast.TypeExpr {
     var t = .typeAtom(key)
     while .isOp('?') || .isOp('??') || .isOp('^') {
@@ -891,7 +893,8 @@ extend Parser {
         if !.accept(',') { break }
       }
       .op(')')
-      if !key && .isOp(':') {
+      let tuple = args.count > 1 || labels.count > 0
+      if !(key && tuple) && .isOp(':') {
         if labels.count > 0 {
           ast.fail(pos, 'the parameters of a function type have no names')
         }

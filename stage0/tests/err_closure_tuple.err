@@ -1,0 +1,1 @@
+err_closure_tuple.tsugi:4:29: error: `fs` is declared [(Int64, Int64):Int64] but initialized with [((Int64, Int64):Int64)]

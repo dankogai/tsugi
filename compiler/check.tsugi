@@ -177,6 +177,9 @@ struct Binding {
   .level:I64,
   .mut:Bool,
   .through:Bool,
+  // Set for the name a function declared in a body, or a closure that
+  // is the value of a variable, has for itself.
+  .own:Bool = false,
 }
 
 struct Scope { .level:I64, .vars:[Bytes:Binding] = [:] }
@@ -1499,6 +1502,12 @@ export let checkMore(
   for at in 0 ..< program.globals.count {
     var g = program.globals[at]
     var gInfo = ast.sure(info.globals[g.name])
+    // A closure that is the value of a top-level variable can call
+    // itself by the variable's name.
+    if !present(g.selfTy) {
+      var value = g.init
+      naming(var value, g.short)
+    }
     let body = ast.Node.blockExpr(stmts: [], tail: .some(g.init))
     var init = ast.fnDecl(
       name: g.name ++ '%init',
@@ -2382,6 +2391,27 @@ let literal(e:ast.Expr):Bool {
   }
 }
 
+// Gives the closure `e` the name `name`, if it is one and has none.
+let naming(var e:ast.Expr, name:Bytes) {
+  match e.node {
+    .lambdaExpr(params, ret, body, id, captures, implicit, own, local) => {
+      if own == '' {
+        e.node = .lambdaExpr(
+          params: params,
+          ret: ret,
+          body: body,
+          id: id,
+          captures: captures,
+          implicit: implicit,
+          name: name,
+          nameLocal: local,
+        )
+      }
+    }
+    _ => {}
+  }
+}
+
 // Whether a number written out has a point in it.
 let floating(e:ast.Expr):Bool {
   match e.node {
@@ -2727,6 +2757,14 @@ extend Checker {
   }
 
   var .isLocal(name:Bytes):Bool { present(.lookup(name)) }
+
+  // Whether the bare `name` is something here already: a local, a
+  // top-level variable or a function.
+  let .taken(name:Bytes):Bool {
+    for scope in .scopes { if scope.vars.has(name) { return true } }
+    .info.globals.has(.ownGlobal(name)) || ast.has(builtinFns, name) ||
+      .info.fns.has(.own(name))
+  }
 
   // Refuses to change what `e` holds, which `how` says, when the variable
   // it is reached through is a `let`: `xs` in `xs[i] = v`, `p.at.x = v`
@@ -3151,6 +3189,7 @@ extend Checker {
     global:Bytes,
   ) {
     let g = ast.sure(.info.globals[global])
+    naming(var init, name)
     let t = .expr(var init, .some(g.ty), false)
     if !unify(t, g.ty) {
       ast.fail(
@@ -5480,6 +5519,19 @@ extend Checker {
     } else {
       .declare(name, made, e.pos, false)
     }
+    if name != '' {
+      let top = .scopes.count - 1
+      if let b = .scopes[top].vars[name] {
+        .scopes[top].vars[name] = Binding {
+          local: b.local,
+          ty: b.ty,
+          level: b.level,
+          mut: b.mut,
+          through: b.through,
+          own: true,
+        }
+      }
+    }
     var seen:[Bytes] = []
     for i in 0 ..< written.count {
       var p = written[i]
@@ -6577,6 +6629,11 @@ extend Checker {
             .makeGlobal(var s, name, ann, var init, mut, global)
             continue
           }
+          // A closure that is the value of a variable can call itself
+          // by the variable's name, where that names nothing else: it
+          // is given the name, as a function declared in a body has
+          // its own.
+          if arity == 0 && !.taken(name) { naming(var init, name) }
           // What it is declared to be is what is wanted of its value.
           var wanted:ast.Type? = nil
           if let written = ann {
@@ -6860,7 +6917,12 @@ extend Checker {
         if !b.mut && !(moved && name == 'self') {
           ast.fail(
             target.pos,
-            'cannot assign to `' ++ name ++ '`: declare it with `var`',
+            if b.own {
+              '`' ++ name ++ '` is the function it is written in ' ++
+                'here, and is not assigned to'
+            } else {
+              'cannot assign to `' ++ name ++ '`: declare it with `var`'
+            },
           )
         }
         .share(b)

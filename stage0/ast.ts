@@ -323,8 +323,13 @@ export function showType(t: Type): string {
     case "bytes":
       return "Bytes";
     case "array": {
+      // A function of two parameters or more is in parentheses, where
+      // it would read as a map with a tuple for its key.
+      const of = prune(t.elem);
       const elem = showType(t.elem);
-      return prune(t.elem).k === "fn" ? "[(" + elem + ")]" : "[" + elem + "]";
+      return of.k === "fn" && of.params.length > 1
+        ? "[(" + elem + ")]"
+        : "[" + elem + "]";
     }
     case "unit":
       return "Unit";

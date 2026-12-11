@@ -1,0 +1,6 @@
+3 → 2 → 1 → 次
+[É, é!]
+ok(())
+ok(720)
+ok(7)
+err(1:26: `g` is the function it is written in here, and is not assigned to)

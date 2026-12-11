@@ -552,7 +552,14 @@ export let showType(t:Type):Bytes {
     .bytesTy => 'Bytes',
     .unitTy => 'Unit',
     .arrayTy(elem) => {
-      if isFn(elem) {
+      // A function of two parameters or more is in parentheses, where
+      // it would read as a map with a tuple for its key.
+      var many = false
+      match prune(elem) {
+        .fnTy(params, _, _) => { many = params.count > 1 }
+        _ => {}
+      }
+      if many {
         '[(' ++ showType(elem) ++ ')]'
       } else {
         '[' ++ showType(elem) ++ ']'

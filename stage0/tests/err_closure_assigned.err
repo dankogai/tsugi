@@ -1,0 +1,1 @@
+err_closure_assigned.tsugi:5:5: error: `f` is the function it is written in here, and is not assigned to

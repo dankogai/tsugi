@@ -1,0 +1,81 @@
+// A closure that is the value of a variable can call itself by the
+// variable's name; and `[(A):R]` is an array of functions.
+let twice(n:I64):I64 { n * 2 }
+let typeOf<T>(x:T):Bytes { T.name }
+
+// At the top of a file too, a `let` or a `var`.
+let fact = { n in if n < 2 { 1 } else { n * fact(n - 1) } }
+var count:(I64):I64 = { n in if n == 0 { 0 } else { 1 + count(n - 1) } }
+
+// What it was wanted for: a function that remembers what it has made,
+// given to itself to call for a smaller case.
+let memoized<T:Hashable + Equatable, R>(f:((T):R, T):R):(T):R {
+  var memo:[T:R] = [:]
+  var again:(T):R = {
+    if let v = memo[$0] { return v }
+    let v = f(again, $0)
+    memo[$0] = v
+    v
+  }
+  again
+}
+
+let main() {
+  let fib = memoized({ fib, n in
+    if n < 2 { 1 } else { fib(n - 2) + fib(n - 1) }
+  })
+  say((fib(50), fib(90), fact(10), count(4)))
+  // With its type declared, or left to be worked out.
+  let down:(I64):I64 = { n in if n > 0 { down(n - 1) } else { n } }
+  let sum = { n in if n == 0 { 0 } else { n + sum(n - 1) } }
+  let gcd = { a, b in if b == 0 { a } else { gcd(b, a % b) } }
+  say((down(3), sum(100), gcd(1071, 462)))
+  // A name that is something already stays what it was: a function, a
+  // variable outside.
+  let step = 3
+  let twice = { n in twice(n) + 1 }
+  let add = { n in
+    let step = { step + n }
+    step()
+  }
+  say((twice(5), add(4)))
+  // Inside, the name is the closure itself, whatever the variable holds
+  // afterwards.
+  var loop:(I64):I64 = { n in if n == 0 { 100 } else { loop(n - 1) } }
+  let kept = loop
+  loop = { n in n }
+  say((kept(3), loop(3)))
+  // Two that call each other: the second is reached by its variable.
+  var odd:(I64):Bool = { n in false }
+  let even:(I64):Bool = { n in if n == 0 { true } else { odd(n - 1) } }
+  odd = { n in if n == 0 { false } else { even(n - 1) } }
+  say((even(10), odd(7), even(7)))
+  // One that captures, and is captured.
+  var calls = 0
+  let counted = { n in
+    calls += 1
+    if n == 0 { 0 } else { counted(n - 1) }
+  }
+  let run = { counted(4) }
+  say((run(), calls))
+  // A function declared with `var` is such a variable.
+  var depth(n:I64):I64 { if n == 0 { 0 } else { 1 + depth(n - 1) } }
+  let before = depth
+  depth = { n in -n }
+  say((before(6), depth(6)))
+
+  // Between brackets, parentheses about one type, or none, and then a
+  // colon are a function's; about two or more they are a tuple, the key
+  // of a map.
+  var steps:[(I64):I64] = [fact, { $0 + 1 }]
+  steps.push(twice)
+  let makers:[():I64] = [{ 7 }, { fact(3) }]
+  let both:[((I64, I64):I64)] = [{ a, b in a + b }, gcd]
+  let grid:[(I64, I64):Bytes] = [(0, 0): 'origin']
+  let named:[Bytes:(I64):I64] = ['fact': fact]
+  let nested:[[(I64):I64]] = [steps]
+  say((steps.map({ $0(5) }), makers.map({ $0() }), both.map({ $0(12, 18) })))
+  say((grid, fact(4) == (named['fact'] ?? twice)(4), nested[0][1](1)))
+  say((typeOf(steps), typeOf(makers), typeOf(both), typeOf(grid)))
+  say((typeOf(named), typeOf(nested)))
+}

@@ -782,3 +782,16 @@ side of `==` being a place where a type is wanted, and the same way
 means the same there. What is still an error is the float in a
 variable, `z == x`. An integer is still no float: `let z:Complex<F64> =
 1` is as wrong as `let x:F64 = 1`.
+
+"Let a `var` closure name itself, and fix `[(T):R]`". Both came out of
+a memoizing function that Dan asked to have fixed. A closure could
+already call itself, by `$`, and a function declared in a body by its
+name; what could not was `var again = { ... again ... }`, which the
+documents said on purpose. Now the closure written after the `=` has
+the variable's name for itself, as the declared one has its own: it is
+the closure and not the variable, so it goes on calling itself when the
+variable is given another. A name that was something already is left
+as it was, so no program that compiled means anything new. As for the
+brackets, `[(A, B):R]` was, and by Dan's choice stays, a map with a
+tuple for its key; but one type in parentheses was never a key anyone
+wrote, so `[(T):R]` is the array of functions it looks like.

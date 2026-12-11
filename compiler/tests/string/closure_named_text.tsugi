@@ -1,0 +1,14 @@
+// A closure that names itself, with `Text`, and in a `World`.
+let main() {
+  let chain:(I64):Text = { n in
+    if n == 0 { "次" } else { `${n} → ${chain(n - 1)}` }
+  }
+  say(chain(3))
+  let shout:[(Text):Text] = [{ $0.upper() }, { $0 ++ "!" }]
+  say(shout.map { $0("é") })
+  var w = World()
+  say(w.eval("let f:(I64):I64 = { n in if n < 2 { 1 } else { n * f(n - 1) } }"))
+  say(w.eval("f(6)"))
+  say(w.eval("let fs:[(I64):I64] = [f, { $0 + 1 }]; fs[1](fs[0](3))"))
+  say(w.eval("var g:(I64):I64 = { n in g = f; n }"))
+}

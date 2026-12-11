@@ -200,6 +200,9 @@ type Binding = {
   level: number;
   mut: boolean;
   through: boolean;
+  // Set for the name a function declared in a body, or a closure that
+  // is the value of a variable, has for itself.
+  own?: boolean;
 };
 type Scope = { level: number; vars: Map<string, Binding> };
 
@@ -361,6 +364,11 @@ function unify(a: Type, b: Type): boolean {
 
 function isFloat(t: Type): boolean {
   return t.k === "float" || t.k === "float32";
+}
+
+// Gives the closure `e` the name `name`, if it is one and has none.
+function naming(e: Expr, name: string) {
+  if (e.k === "lambda" && e.name === undefined) e.name = name;
 }
 
 // The fully solved form of `t`; fails if inference left a gap.
@@ -1678,6 +1686,9 @@ export function check(program: Program): Info {
   const inits: FnDecl[] = [];
   for (const g of program.globals) {
     const global = info.globals.get(g.name)!;
+    // A closure that is the value of a top-level variable can call
+    // itself by the variable's name.
+    if (g.selfTy === undefined) naming(g.init, g.short);
     const init: FnDecl = {
       name: g.name + "%init",
       short: g.short,
@@ -1921,6 +1932,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       return b;
     }
     return undefined;
+  }
+
+  // Whether the bare `name` is something here already: a local, a
+  // top-level variable or a function.
+  function taken(name: string): boolean {
+    return scopes.some((s) => s.vars.has(name)) ||
+      info.globals.has(ownGlobal(name)) || BUILTIN_FNS.includes(name) ||
+      info.fns.has(own(name));
   }
 
   // Refuses to change what `e` holds, which `how` says, when the variable
@@ -3953,6 +3972,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // A function declared in a body knows its own name.
         if (e.name !== undefined) {
           e.nameLocal = declare(e.name, made, e.pos);
+          scopes[scopes.length - 1].vars.get(e.name)!.own = true;
         }
         const seen: string[] = [];
         for (let i = 0; i < e.params.length; i++) {
@@ -4866,6 +4886,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             // A top-level variable made after an `await`: its value is
             // checked as an initializer is, and is ready from here on.
             const g = info.globals.get(s.global)!;
+            naming(s.init, s.name);
             const t = expr(s.init, g.ty);
             if (!unify(t, g.ty)) {
               fail(
@@ -4876,6 +4897,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             }
             g.ready = true;
           } else if (s.k === "let") {
+            // A closure that is the value of a variable can call itself
+            // by the variable's name, where that names nothing else: it
+            // is given the name, as a function declared in a body has
+            // its own.
+            if (s.arity === undefined && !taken(s.name)) {
+              naming(s.init, s.name);
+            }
             // What it is declared to be is what is wanted of its value.
             const t = expr(
               s.init,
@@ -5298,7 +5326,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (!b.mut && !(e.moved && target.name === "self")) {
             fail(
               target.pos,
-              "cannot assign to `" + target.name + "`: declare it with `var`",
+              b.own
+                ? "`" + target.name + "` is the function it is written in " +
+                  "here, and is not assigned to"
+                : "cannot assign to `" + target.name +
+                  "`: declare it with `var`",
             );
           }
           share(b);

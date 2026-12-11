@@ -1,0 +1,6 @@
+// A closure names itself, not one that is declared after it.
+let main() {
+  let f = { n in g(n) }
+  let g = { n in f(n) }
+  say(f(1))
+}

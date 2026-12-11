@@ -184,20 +184,29 @@ let main() {
   parameters; it cannot be used in a declared function.
 - `$` is the innermost closure, or else the declared function. In a
   function of a type, `$(...)` is called on the same `self`.
-- A closure given to a variable with `=` has no other way to call
-  itself: that variable is not yet in scope inside it.
 - A function declared with `let name(...)` in a body can use its name as
-  well, and so can the closures inside it:
+  well, and so can the closures inside it.
+- So can a closure that is the value of a variable, `let name = { ... }`
+  or `var name`, in a body or at the top of a file: inside it the
+  variable's name is the closure. A function declared with
+  [`var`](#var), `var name(...) { ... }`, is such a variable.
 
 ```typescript
 let main() {
   let fact(n:I64):I64 { if n < 2 { 1 } else { n * fact(n - 1) } }
   say(fact(10))
+
+  let gcd = { a, b in if b == 0 { a } else { gcd(b, a % b) } }
+  var down:(I64):I64 = { n in if n == 0 { 100 } else { down(n - 1) } }
+  let kept = down
+  down = { n in n }
+  say((gcd(48, 18), kept(3), down(3)))
 }
 ```
 
 ```text
 3628800
+(6, 100, 3)
 ```
 
 ## Function types
@@ -210,7 +219,8 @@ let main() {
 | `(A):(B):R`      | from an `A` to a function from a `B` to an `R`     |
 | `(A):R?`         | from an `A` to an optional `R`                     |
 | `((A):R)?`       | that may be missing                                |
-| `[((A):R)]`      | in an array: parentheses keep the colon its own    |
+| `[(A):R]`        | in an array                                        |
+| `[((A, B):R)]`   | of two or more, in an array: `[(A, B):R]` is a map |
 
 ```typescript
 let adder(n:I64):(I64):I64 { { $0 + n } }
@@ -219,7 +229,7 @@ let compose(f:(I64):I64, g:(I64):I64):(I64):I64 { { x in g(f(x)) } }
 
 let main() {
   let add2 = adder(2)
-  let steps:[((I64):I64)] = [add2, { $0 * 10 }, adder(-1)]
+  let steps:[(I64):I64] = [add2, { $0 * 10 }, adder(-1)]
   var x = 1
   for step in steps { x = step(x) }
   say(x)
@@ -239,11 +249,14 @@ let typeOf<T>(x:T):Bytes { T.name }
 4
 2
 42
-[((Int64):Int64)]
+[(Int64):Int64]
 ```
 
-Inside brackets the first colon is a map's, so `[(A):R]` is the map
-`[A:R]`; an array of functions takes the extra parentheses. The
+Inside brackets a colon is a map's, and `[(A, B):R]` is the
+[map](Map.md) whose key is the tuple `(A, B)`. So an array of functions
+of two parameters or more takes parentheses of its own, `[((A, B):R)]`.
+One type in parentheses, or none, is no key that anyone writes, so
+`[(A):R]` and `[():R]` are arrays of functions as they stand. The
 parameters of a function type have no names.
 
 ## A name is the function
@@ -666,6 +679,15 @@ After the `=>` of a `match`, braces hold the statements of the arm, and
 are a function only if they name parameters, `=> { x in ... }`. The
 bodies of `if`, `else`, `while` and `for` are not functions either.
 
+- The name is the closure itself, not the variable. `kept` above still
+  counts down to 100 after `down` is given another closure, and inside
+  the closure the name is not assigned to.
+- It is so only for the closure written right after the `=`, and where
+  the name is nothing else already. `let twice = { twice($0) + 1 }` calls
+  a function `twice` that the file declares, as it did before there was
+  this; and of two closures that call each other, the second is reached
+  through a `var` that is assigned afterwards.
+
 ## What functions do not have
 
 - No `fn`: `let` declares, braces make.
@@ -675,8 +697,8 @@ bodies of `if`, `else`, `while` and `for` are not functions either.
   name on a type.
 - No type parameters on a closure, and none written at a call:
   `first(xs, 0)`, never `first<I64>(xs, 0)`.
-- A function held by a `var`, or a closure given to a name with `=`,
-  cannot call itself by that name; `$(...)` does that.
+- No two closures that name each other as they are made: one of them
+  is a `var`, assigned once the other is there.
 
 The rules are stated in full in the
 [reference](reference.md#function-values).

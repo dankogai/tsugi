@@ -608,7 +608,9 @@ export function parse(
 
   // A type, and after it any number of `?`: `T?` is `Option<T>`.
   // `key` is set for the key of `[K:V]`, whose colon is the map's: there
-  // `(A):R` is not read as a function.
+  // `(A, B):R` is not read as a function, but a tuple and what it is the
+  // key of. One type in parentheses, or none, is no key that is written,
+  // so `[(A):R]` and `[():R]` are arrays of functions.
   function typeExpr(key = false): TypeExpr {
     let t = typeAtom(key);
     while (at("op", "?") || at("op", "??") || at("op", "^")) {
@@ -656,7 +658,8 @@ export function parse(
         if (!accept(",")) break;
       }
       op(")");
-      if (!key && at("op", ":")) {
+      const tuple = args.length > 1 || labels.length > 0;
+      if (!(key && tuple) && at("op", ":")) {
         if (labels.length > 0) {
           fail(pos, "the parameters of a function type have no names");
         }

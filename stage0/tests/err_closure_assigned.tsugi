@@ -1,0 +1,9 @@
+// Inside a closure the name of the variable it is the value of is the
+// closure itself, and so nothing to assign to.
+let main() {
+  var f:(I64):I64 = { n in
+    f = { m in m }
+    n
+  }
+  say(f(1))
+}

@@ -1,0 +1,6 @@
+// Between brackets, two types in parentheses and a colon are a map with
+// a tuple for its key: an array of such functions takes parentheses.
+let main() {
+  let fs:[(I64, I64):I64] = [{ a, b in a + b }]
+  say(fs[0](1, 2))
+}

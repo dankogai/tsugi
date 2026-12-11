@@ -9834,9 +9834,53 @@ let asked(
  r
 }
 
+// What is built into a value of type `t` by the name `name`, as a function
+// would be declared: `count`, `slice`, `push` and `pop` of Bytes and
+// arrays, and the parts of a float.
+let builtIn(t:ast.Type, name:Bytes):FnSig? {
+  match ast.prune(t) {
+    .bytesTy => {
+      if name == count { return .some(built([t], .intTy, true, false)) }
+      if name == \'slice\' {
+        return .some(built([t, .intTy, .intTy], t, false, false))
+      }
+    }
+    .arrayTy(elem) => {
+      if name == count { return .some(built([t], .intTy, true, false)) }
+      if name == \'slice\' {
+        return .some(built([t, .intTy, .intTy], t, false, false))
+      }
+      if name == \'push\' {
+        return .some(built([t, elem], .unitTy, false, true))
+      }
+      if name == \'pop\' { return .some(built([t], elem, false, true)) }
+    }
+    _ => {}
+  }
+  if isFloat(t) && ast.has(floatParts, name) {
+    return .some(built([t], .intTy, true, false))
+  }
+  nil
+}
+
+let built(params:[ast.Type], ret:ast.Type, prop:Bool, changes:Bool):FnSig {
+  let none:[Bytes] = []
+  let unbound:[[Bytes]] = []
+  FnSig {
+    tparams: none,
+    bounds: unbound,
+    params: params,
+    ret: ret,
+    takesSelf: true,
+    changes: changes,
+    prop: prop,
+  }
+}
+
 // What a trait asks for and its extension does not give may be what the
-// type already has: a function of its own, from another extension, or a
-// field, for a property. Every extension has been read by now.
+// type already has: what is built into it, a function of its own from
+// another extension, a field, for a property, or what an extension of
+// one of its traits gives. Every extension has been read by now.
 let adopt(var program:ast.Program, var info:Info, r:Refines) {
   let asks = ast.sure(info.traits[r.forTrait])
   let key = implKey(r.forTrait, r.head)
@@ -9850,20 +9894,53 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
     let env = ast.bind([\'Self\'] ++ asks.params, [r.target] ++ made.traitArgs)
     let wantParams = ast.substAll(w.params, env)
     let wantRet = ast.subst(w.ret, env)
+    let sets = name.endsWith(\'=\')
+    let read = if sets { name.slice(0, name.count - 1) } else { name }
+    // What is built into Bytes, arrays and floats.
+    if w.takesSelf {
+      if let b = builtIn(r.target, name) {
+        fit(r, name, b.params, b.ret, b, false, w, wantParams, wantRet)
+        forward(
+          var program,
+          var info,
+          r,
+          var made,
+          name,
+          read,
+          w,
+          wantParams,
+          wantRet,
+        )
+        continue
+      }
+    }
     var reached = true
     if let home = info.local[full] { reached = home == r.d.mod.name }
     let own = info.fns[full]
     if let f = own {
       if reached {
-        adoptOwn(info, r, made, name, f, w, wantParams, wantRet, mine)
+        // The type\'s own function, in the extension\'s type parameters.
+        let generic = f.tparams.count != mine.count
+        var renamed:[Bytes:ast.Type] = [:]
+        if !generic { renamed = ast.bind(f.tparams, mine) }
+        fit(
+          r,
+          name,
+          ast.substAll(f.params, renamed),
+          ast.subst(f.ret, renamed),
+          f,
+          generic,
+          w,
+          wantParams,
+          wantRet,
+        )
+        everywhere(info, r, made, name, f.bounds, f.boundArgs, renamed)
         made.methods[name] = full
         info.impls[key] = made
         continue
       }
     }
     // A field is a property that is read, and one that is set.
-    let sets = name.endsWith(\'=\')
-    let read = if sets { name.slice(0, name.count - 1) } else { name }
     var found:FieldInfo? = nil
     var typeParams:[Bytes] = []
     if let adt = info.adts[r.head] {
@@ -9908,6 +9985,58 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
         continue
       }
     }
+    // What an extension of one of the type\'s traits gives every type of
+    // that trait: `plusChecked` of an Integer.
+    var giving = \'\'
+    if !present(own) && w.takesSelf {
+      let none:[Bytes] = []
+      for t in info.conforms[r.head] ?? none {
+        if giving == \'\' && ast.sure(info.traits[t]).defaults.has(name) {
+          giving = t
+        }
+      }
+    }
+    if giving != \'\' {
+      let gives = ast.sure(info.traits[giving])
+      let given = ast.sure(gives.defaults[name])
+      let g = ast.sure(info.fns[given])
+      let from = ast.sure(info.impls[implKey(giving, r.head)])
+      var reach = true
+      if let home = info.local[given] { reach = home == r.d.mod.name }
+      if reach && !g.variadic {
+        // It is generic in `Self` and in the trait\'s own parameters, which
+        // the type\'s extension for that trait settles.
+        let renamed = ast.bind(from.tparams, mine)
+        let settled = ast.bind(
+          [\'Self\'] ++ gives.params,
+          [r.target] ++ ast.substAll(from.traitArgs, renamed),
+        )
+        fit(
+          r,
+          name,
+          ast.substAll(g.params, settled),
+          ast.subst(g.ret, settled),
+          g,
+          g.tparams.count != 1 + gives.params.count,
+          w,
+          wantParams,
+          wantRet,
+        )
+        everywhere(info, r, made, name, from.bounds, from.boundArgs, renamed)
+        forward(
+          var program,
+          var info,
+          r,
+          var made,
+          name,
+          read,
+          w,
+          wantParams,
+          wantRet,
+        )
+        continue
+      }
+    }
     if sets {
       ast.fail(
         r.pos,
@@ -9923,34 +10052,28 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
   }
 }
 
-// Fails unless `own`, the function `name` that the type of `r` already
-// has, is what the trait asks for, `w` with `Self` as the type, and is
-// there for every type the extension is for.
-let adoptOwn(
-  info:Info,
+// Fails unless what the type of `r` has by the name `name`, a function of
+// `params` and `ret` declared as `got` is, is what the trait asks for:
+// `w`, with `Self` as the type. `generic`: it has type parameters of its
+// own, which a trait\'s function has not.
+let fit(
   r:Refines,
-  made:ImplInfo,
   name:Bytes,
-  own:FnSig,
+  params:[ast.Type],
+  ret:ast.Type,
+  got:FnSig,
+  generic:Bool,
   w:FnSig,
   wantParams:[ast.Type],
   wantRet:ast.Type,
-  mine:[ast.Type],
 ) {
-  // The type\'s own function, in the extension\'s type parameters.
-  var fits = own.tparams.count == mine.count
-  var renamed:[Bytes:ast.Type] = [:]
+  var fits = !generic
   if fits {
-    renamed = ast.bind(own.tparams, mine)
-    let got = ast.Type.fnTy(
-      params: ast.substAll(own.params, renamed),
-      ret: ast.subst(own.ret, renamed),
-      vars: own.vars,
-    )
+    let mine = ast.Type.fnTy(params: params, ret: ret, vars: got.vars)
     let want = ast.Type.fnTy(params: wantParams, ret: wantRet, vars: w.vars)
-    fits = unify(got, want) && own.takesSelf == w.takesSelf &&
-      own.changes == w.changes && own.variadic == w.variadic &&
-      own.prop == w.prop
+    fits = unify(mine, want) && got.takesSelf == w.takesSelf &&
+      got.changes == w.changes && got.variadic == w.variadic &&
+      got.prop == w.prop
   }
   if !fits {
     ast.fail(
@@ -9960,13 +10083,27 @@ let adoptOwn(
         \'` asks for\',
     )
   }
-  for i in 0 ..< mine.count {
-    for j in 0 ..< own.bounds[i].count {
-      let b = own.bounds[i][j]
+}
+
+// Fails unless `name` is there for every type the extension of `r` is
+// for: `bounds` are those of the extension it is from, whose type
+// parameters `renamed` gives in this one\'s.
+let everywhere(
+  info:Info,
+  r:Refines,
+  made:ImplInfo,
+  name:Bytes,
+  bounds:[[Bytes]],
+  boundArgs:[[[ast.Type]]],
+  renamed:[Bytes:ast.Type],
+) {
+  for i in 0 ..< made.tparams.count {
+    for j in 0 ..< bounds[i].count {
+      let b = bounds[i][j]
       let k = ast.indexOf(made.bounds[i], b)
       var theirs:[ast.Type] = []
-      if i < own.boundArgs.count && j < own.boundArgs[i].count {
-        theirs = ast.substAll(own.boundArgs[i][j], renamed)
+      if i < boundArgs.count && j < boundArgs[i].count {
+        theirs = ast.substAll(boundArgs[i][j], renamed)
       }
       var ours:[ast.Type] = []
       if k >= 0 && i < made.boundArgs.count && k < made.boundArgs[i].count {
@@ -9984,6 +10121,86 @@ let adoptOwn(
       }
     }
   }
+}
+
+// Gives the trait of `r` a function that does what `name` of the type
+// does, for what is no function of the type\'s own: it reads or sets
+// `value.name`, or calls `value.name(...)`. Its name is one no program
+// writes. The checker goes by the signature, not by the types written
+// in it.
+let forward(
+  var program:ast.Program,
+  var info:Info,
+  r:Refines,
+  var made:ImplInfo,
+  name:Bytes,
+  read:Bytes,
+  w:FnSig,
+  wantParams:[ast.Type],
+  wantRet:ast.Type,
+) {
+  let hidden = r.head ++ \'::\' ++ name ++ \'%\' ++ r.forTrait
+  let pos = r.pos
+  let own = ast.TypeExpr.namedType(pos: pos, name: \'Self\')
+  var params:[ast.Param] = []
+  for i in 0 ..< wantParams.count {
+    let mut = if i == 0 { w.changes } else { i < w.vars.count && w.vars[i] }
+    let called = if i == 0 { \'self\' } else { \'%a\' ++ i.text().bytes }
+    params.push(ast.Param { name: called, pos: pos, ty: own, mut: mut })
+  }
+  let place = ast.expr(pos, .fieldExpr(
+    e: ast.expr(pos, .varExpr(name: \'self\')),
+    name: read,
+    namePos: pos,
+  ))
+  var passed:[ast.Expr] = []
+  for i in 1 ..< params.count {
+    let e = ast.expr(pos, .varExpr(name: params[i].name))
+    passed.push(if params[i].mut { ast.expr(pos, .inoutExpr(e: e)) } else { e }\
+)
+  }
+  var body = ast.expr(pos, .blockExpr(stmts: [], tail: .some(place)))
+  if name.endsWith(\'=\') {
+    let put = ast.expr(pos, .assignExpr(target: place, value: passed[0]))
+    body = ast.expr(pos, .blockExpr(
+      stmts: [ast.stmt(pos, .exprStmt(e: put, semi: true))],
+      tail: nil,
+    ))
+  } else if !w.prop {
+    let call = ast.expr(pos, .callExpr(callee: place, args: passed))
+    body = ast.expr(pos, .blockExpr(stmts: [], tail: .some(call)))
+  }
+  info.fns[hidden] = FnSig {
+    tparams: made.tparams,
+    bounds: made.bounds,
+    boundArgs: made.boundArgs,
+    params: wantParams,
+    ret: wantRet,
+    takesSelf: true,
+    vars: ast.varsOf(params, true),
+    changes: w.changes,
+    variadic: false,
+    defaults: ast.defaults(params),
+    names: ast.names(params),
+    prop: w.prop,
+    owner: .some(r.target),
+  }
+  if let from = info.local[r.forTrait] { info.local[hidden] = from }
+  program.fns.push(ast.fnDecl(
+    name: hidden,
+    short: name,
+    mod: r.d.mod,
+    pos: pos,
+    tparams: r.d.tparams,
+    params: params,
+    ret: nil,
+    body: body,
+    takesSelf: true,
+    selfTy: .some(r.target),
+    prop: w.prop,
+  ))
+  made.methods[name] = hidden
+  info.impls[implKey(made.forTrait, made.head)] = made
 }
 
 // The function that reads the field `read` of the type of `r`, or sets

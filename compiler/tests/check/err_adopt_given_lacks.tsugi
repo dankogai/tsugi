@@ -1,0 +1,3 @@
+trait Checked { let .plusChecked(y:Self):Result<Self, ArithmeticError> }
+extend F64:Checked {}
+let main() { }

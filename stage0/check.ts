@@ -448,6 +448,27 @@ function fullName(
 // Whether a function of `params`, called on a value if `self`, is declared
 // `var .name`, which changes the value: its `self` is a `var`.
 // What a type's function of this name is called when it is there twice.
+// What is built into a value of type `t` by the name `name`, as a function
+// would be declared: `count`, `slice`, `push` and `pop` of Bytes and
+// arrays, and the parts of a float.
+function builtIn(t: Type, name: string): FnSig | undefined {
+  const base = { tparams: [], bounds: [], self: true };
+  if (t.k === "bytes" || t.k === "array") {
+    if (name === COUNT) return { ...base, params: [t], ret: INT, prop: true };
+    if (name === "slice") return { ...base, params: [t, INT, INT], ret: t };
+  }
+  if (t.k === "array" && name === "push") {
+    return { ...base, params: [t, t.elem], ret: UNIT, changes: true };
+  }
+  if (t.k === "array" && name === "pop") {
+    return { ...base, params: [t], ret: t.elem, changes: true };
+  }
+  if (isFloat(t) && FLOAT_PARTS.includes(name)) {
+    return { ...base, params: [t], ret: INT, prop: true };
+  }
+  return undefined;
+}
+
 // How a function that a trait asks for is declared, with `Self` and the
 // trait's parameters as the type has them: `let .plus(Money):Money`.
 function asked(short: string, wanted: FnSig, want: Type): string {
@@ -1631,8 +1652,9 @@ export function check(program: Program): Info {
     }
   }
   // What a trait asks for and its extension does not give may be what the
-  // type already has: a function of its own, from another extension, or a
-  // field, for a property. Every extension has been read by now.
+  // type already has: what is built into it, a function of its own from
+  // another extension, a field, for a property, or what an extension of
+  // one of its traits gives. Every extension has been read by now.
   for (const r of refines) {
     const asks = info.traits.get(r.trait)!;
     const written = r.d.trait!.name;
@@ -1652,25 +1674,20 @@ export function check(program: Program): Info {
         vars: wanted.vars,
       };
       if (want.k !== "fn") continue;
-      const own = info.fns.get(full);
-      const home = info.local.get(full);
-      if (own !== undefined && (home === undefined || home === r.d.mod.name)) {
-        // The type's own function, in the extension's type parameters.
-        const renamed = own.tparams.length === mine.length
-          ? bind(own.tparams, mine)
-          : undefined;
+      const sets = name.endsWith("=");
+      const read = sets ? name.slice(0, -1) : name;
+      // Fails unless what the type has, `got`, is what the trait asks for.
+      const fit = (got: FnSig, generic: boolean) => {
         if (
-          renamed === undefined ||
-          !unify({
-            k: "fn",
-            params: own.params.map((t) => subst(t, renamed)),
-            ret: subst(own.ret, renamed),
-            vars: own.vars,
-          }, want) ||
-          (own.self === true) !== (wanted.self === true) ||
-          (own.changes === true) !== (wanted.changes === true) ||
-          (own.variadic === true) !== (wanted.variadic === true) ||
-          (own.prop === true) !== (wanted.prop === true)
+          generic ||
+          !unify(
+            { k: "fn", params: got.params, ret: got.ret, vars: got.vars },
+            want,
+          ) ||
+          (got.self === true) !== (wanted.self === true) ||
+          (got.changes === true) !== (wanted.changes === true) ||
+          (got.variadic === true) !== (wanted.variadic === true) ||
+          (got.prop === true) !== (wanted.prop === true)
         ) {
           fail(
             r.pos,
@@ -1679,11 +1696,19 @@ export function check(program: Program): Info {
               "` asks for",
           );
         }
-        // It is there for every type the extension is for.
+      };
+      // Fails unless it is there for every type the extension is for:
+      // `bounds` are those of the extension it is from, whose type
+      // parameters `renamed` gives in this one's.
+      const everywhere = (
+        bounds: string[][],
+        boundArgs: Type[][][] | undefined,
+        renamed: Map<string, Type>,
+      ) => {
         for (let i = 0; i < mine.length; i++) {
-          own.bounds[i].forEach((b, j) => {
+          bounds[i].forEach((b, j) => {
             const k = r.impl.bounds[i].indexOf(b);
-            const theirs = (own.boundArgs?.[i]?.[j] ?? []).map((t) =>
+            const theirs = (boundArgs?.[i]?.[j] ?? []).map((t) =>
               subst(t, renamed)
             );
             const ours = k < 0 ? [] : r.impl.boundArgs[i]?.[k] ?? [];
@@ -1700,12 +1725,105 @@ export function check(program: Program): Info {
             }
           });
         }
+      };
+      // A function of the trait's that does the same, for what is no
+      // function of the type's own: it reads or sets `value.name`, or
+      // calls `value.name(...)`. Its name is one no program writes. The
+      // checker goes by the signature, not by the types written here.
+      const forward = () => {
+        const hidden = full + "%" + r.trait;
+        const pos = r.pos;
+        const self: TypeExpr = { k: "name", pos, name: "Self", args: [] };
+        const params: Param[] = want.params.map((_, i) => ({
+          name: i === 0 ? "self" : "%a" + i,
+          pos,
+          ty: self,
+          mut: i === 0 ? wanted.changes === true : wanted.vars?.[i] === true,
+        }));
+        const place: Expr = {
+          k: "field",
+          pos,
+          e: { k: "var", pos, name: "self" },
+          name: read,
+          namePos: pos,
+        };
+        const passed = params.slice(1).map((p): Expr => {
+          const e: Expr = { k: "var", pos, name: p.name };
+          return p.mut ? { k: "inout", pos, e } : e;
+        });
+        const body: Expr = sets
+          ? {
+            k: "block",
+            pos,
+            stmts: [{
+              k: "expr",
+              pos,
+              e: { k: "assign", pos, target: place, value: passed[0] },
+              semi: true,
+            }],
+          }
+          : {
+            k: "block",
+            pos,
+            stmts: [],
+            tail: wanted.prop
+              ? place
+              : { k: "call", pos, callee: place, args: passed },
+          };
+        info.fns.set(hidden, {
+          tparams: r.impl.tparams,
+          bounds: r.impl.bounds,
+          boundArgs: r.impl.boundArgs,
+          params: want.params,
+          ret: want.ret,
+          self: true,
+          vars: varsOf(params, true),
+          changes: wanted.changes === true,
+          variadic: undefined,
+          defaults: undefined,
+          names: params.map((p) => p.name),
+          prop: wanted.prop,
+          owner: r.target,
+        });
+        const from = info.local.get(r.trait);
+        if (from !== undefined) info.local.set(hidden, from);
+        program.fns.push({
+          name: hidden,
+          short: name,
+          mod: r.d.mod,
+          pos,
+          tparams: r.d.tparams,
+          params,
+          body,
+          self: true,
+          prop: wanted.prop,
+          selfTy: r.target,
+        });
+        r.impl.methods.set(name, hidden);
+      };
+      // What is built into Bytes, arrays and floats.
+      const built = wanted.self === true ? builtIn(r.target, name) : undefined;
+      if (built !== undefined) {
+        fit(built, false);
+        forward();
+        continue;
+      }
+      const own = info.fns.get(full);
+      const home = info.local.get(full);
+      if (own !== undefined && (home === undefined || home === r.d.mod.name)) {
+        // The type's own function, in the extension's type parameters.
+        const generic = own.tparams.length !== mine.length;
+        const renamed = bind(generic ? [] : own.tparams, mine);
+        fit({
+          ...own,
+          params: own.params.map((t) => subst(t, renamed)),
+          ret: subst(own.ret, renamed),
+        }, generic);
+        everywhere(own.bounds, own.boundArgs, renamed);
         r.impl.methods.set(name, full);
         continue;
       }
       // A field is a property that is read, and one that is set.
-      const sets = name.endsWith("=");
-      const read = sets ? name.slice(0, -1) : name;
       const adt = info.adts.get(r.head);
       const field = adt?.fields?.find((f) => f.name === read);
       if (
@@ -1778,6 +1896,39 @@ export function check(program: Program): Info {
         program.fns.push(m);
         r.impl.methods.set(name, full);
         continue;
+      }
+      // What an extension of one of the type's traits gives every type
+      // of that trait: `plusChecked` of an Integer.
+      const giving = own !== undefined || wanted.self !== true
+        ? undefined
+        : (info.conforms.get(r.head) ?? []).find((t) =>
+          info.traits.get(t)!.defaults.has(name)
+        );
+      if (giving !== undefined) {
+        const gives = info.traits.get(giving)!;
+        const given = gives.defaults.get(name)!;
+        const g = info.fns.get(given)!;
+        const from = info.impls.get(implKey(giving, r.head))!;
+        const reach = info.local.get(given);
+        if (
+          (reach === undefined || reach === r.d.mod.name) && !g.variadic
+        ) {
+          // It is generic in `Self` and in the trait's own parameters,
+          // which the type's extension for that trait settles.
+          const renamed = bind(from.tparams, mine);
+          const settled = bind(["Self", ...gives.params], [
+            r.target,
+            ...from.traitArgs.map((t) => subst(t, renamed)),
+          ]);
+          fit({
+            ...g,
+            params: g.params.map((t) => subst(t, settled)),
+            ret: subst(g.ret, settled),
+          }, g.tparams.length !== 1 + gives.params.length);
+          everywhere(from.bounds, from.boundArgs, renamed);
+          forward();
+          continue;
+        }
       }
       if (sets) {
         fail(

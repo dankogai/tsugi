@@ -924,8 +924,11 @@ other extension counts, if the extension's file can see it, and a field
 of a struct counts as a property, read or assigned to. Each must have
 the trait's signature, and for a generic type be there wherever the
 extension is: the extension's bounds include those of the function's
-own. What is built into the compiler, such as `count` of `Bytes`, and
-what an extension of a trait gives do not count.
+own. What is built into `Bytes`, arrays and floats counts as well,
+`count`, `slice`, `push`, `pop` and the parts of a float, and so does
+what an extension of one of the type's traits gives it, unless that
+has type parameters of its own. The `[i]` built into `Bytes`, arrays,
+maps and `Text` does not count.
 
 - A trait can be implemented for a type at most once in a program.
 - Because a type has one function of each name, a type implements two

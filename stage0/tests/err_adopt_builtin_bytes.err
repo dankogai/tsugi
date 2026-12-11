@@ -1,0 +1,1 @@
+err_adopt_builtin_bytes.tsugi:2:1: error: this extension lacks `push`, which `Grows` asks for

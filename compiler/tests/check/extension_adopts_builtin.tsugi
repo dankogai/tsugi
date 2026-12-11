@@ -1,0 +1,73 @@
+// What is built into Bytes and arrays counts for a trait.
+trait Counted { let .count:I64 }
+extend Bytes:Counted {}
+extend Array<T>:Counted {}
+extend Text:Counted {}
+extend Set<T:Hashable>:Counted {}
+let empty<T:Counted>(x:T):Bool { x.count == 0 }
+let longer<A:Counted, B:Counted>(a:A, b:B):Bool { a.count > b.count }
+
+trait Sliced { let .slice(from:I64, to:I64):Self }
+extend Bytes:Sliced {}
+extend Array<T>:Sliced {}
+let middle<T:Sliced + Counted>(x:T):T { x.slice(1, x.count - 1) }
+
+trait Stack<E> { var .push(x:E); var .pop():E; let .count:I64 }
+extend Array<T>:Stack<T> {}
+let swapTop<E, S:Stack<E>>(var s:S) {
+  let a = s.pop()
+  let b = s.pop()
+  s.push(a)
+  s.push(b)
+}
+let fill<S:Stack<I64>>(var s:S, n:I64) {
+  for i in 0 ..< n { s.push(i * i) }
+}
+
+// The parts of a float.
+trait Parts { let .sign:I64; let .exponent:I64; let .significand:I64 }
+extend F64:Parts {}
+extend F32:Parts {}
+let parts<T:Parts>(x:T):[I64] { [x.sign, x.exponent, x.significand] }
+
+// A function of the type by the name of a part is still its own.
+trait Signs { let ::sign(x:Self):Self }
+extend F64:Signs {}
+let signOf<T:Signs>(x:T):T { T::sign(x) }
+
+// What an extension of a trait gives its types.
+trait Checked { let .plusChecked(y:Self):Result<Self, ArithmeticError> }
+extend I64:Checked {}
+extend U8:Checked {}
+let safe<T:Checked + Printable>(a:T, b:T):Bytes {
+  match a.plusChecked(b) {
+    .ok(n) => n.text().bytes,
+    .err(_) => 'too large',
+  }
+}
+trait Turned { let .reversed():Self }
+extend Array<T>:Turned {}
+extend Bytes:Turned {}
+let back<T:Turned>(x:T):T { x.reversed() }
+
+let main() {
+  say(empty(''))
+  say(empty([1]))
+  say(empty(Text('')))
+  say(empty(Set([1, 2])))
+  say(longer('abc', [1, 2]))
+  say(middle('[tsugi]'))
+  say(middle([1, 2, 3, 4]))
+  var xs = [1, 2, 3]
+  swapTop(var xs)
+  say(xs)
+  fill(var xs, 3)
+  say(xs)
+  say(parts(-2.5))
+  say(parts(F32(1.0)))
+  say(signOf(-3.5))
+  say(safe(1, 2))
+  say(safe(U8(200), U8(100)))
+  say(back([1, 2, 3]))
+  say(back('abc'))
+}

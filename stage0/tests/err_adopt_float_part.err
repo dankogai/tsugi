@@ -1,0 +1,1 @@
+err_adopt_float_part.tsugi:2:1: error: `Float64` has a `sign` that is not `let .sign:Float64`, which `Signed` asks for

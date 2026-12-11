@@ -153,9 +153,63 @@ hello, yen
   `F` is `FloatingPoint`.
 - A function that its module does not export is not there for an
   extension in another file.
-- What is built into the compiler does not count, `count` and `push` of
-  `Bytes` and arrays among it, nor what an
-  [extension of a trait](#extending-a-trait) gives.
+- What is built into `Bytes`, arrays and floats counts too: `count` and
+  `slice` of `Bytes` and arrays, `push` and `pop` of arrays, and
+  `sign`, `exponent` and `significand` of a float. So does what an
+  [extension of a trait](#extending-a-trait) gives every type of that
+  trait, such as `plusChecked` of the integers:
+
+```typescript
+trait Counted { let .count:I64 }
+extend Bytes:Counted {}
+extend Array<T>:Counted {}
+extend Text:Counted {}
+
+trait Stack<E> { var .push(x:E); var .pop():E }
+extend Array<T>:Stack<T> {}
+
+trait Checked { let .plusChecked(y:Self):Result<Self, ArithmeticError> }
+extend I64:Checked {}
+extend U8:Checked {}
+
+let empty<T:Counted>(x:T):Bool { x.count == 0 }
+let swapTop<E, S:Stack<E>>(var s:S) {
+  let a = s.pop()
+  let b = s.pop()
+  s.push(a)
+  s.push(b)
+}
+let fits<T:Checked>(a:T, b:T):Bool {
+  match a.plusChecked(b) {
+    .ok(_) => true,
+    .err(_) => false,
+  }
+}
+
+let main() {
+  say(empty(''))
+  say(empty([1, 2]))
+  say(empty(Text('')))
+  var xs = [1, 2, 3]
+  swapTop(var xs)
+  say(xs)
+  say(fits(100, 200))
+  say(fits(U8(100), U8(200)))
+}
+```
+
+```text
+true
+false
+true
+[1, 3, 2]
+true
+false
+```
+
+- The `[i]` of `Bytes`, arrays, maps and a `Text` does not count yet,
+  nor a function that a trait's extension gives with type parameters
+  of its own, such as `map`.
 
 ## Bounds
 

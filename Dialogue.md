@@ -996,3 +996,13 @@ has must be just what the trait asks for. What is built into the compiler
 waits, `count` of `Bytes` and the like. On the way a property named as a
 field was found to be let through and then hidden by the field wherever
 the type was known: it is refused now.
+
+"Please explain \"Now let an extension count what is built in\"." Two
+kinds of thing were left out. A few names are no functions at all but the
+compiler's own work, `count`, `slice`, `push` and `pop` of Bytes and
+arrays and the parts of a float; and what an extension of a trait gives,
+`plusChecked` of the integers, belongs to the trait and not to the type.
+"Yes, both parts": for either, the compiler writes the trait a small
+function that does the same, under a name no program writes, so
+`extend Bytes:Counted {}` and `extend Array<T>:Stack<T> {}` are enough.
+`[i]` waits, as does a given function with type parameters of its own.

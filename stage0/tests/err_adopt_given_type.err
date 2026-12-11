@@ -1,0 +1,1 @@
+err_adopt_given_type.tsugi:2:1: error: `Int64` has a `plusChecked` that is not `let .plusChecked(Int64):Int64`, which `Checked` asks for

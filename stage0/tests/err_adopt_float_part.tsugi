@@ -1,0 +1,3 @@
+trait Signed { let .sign:F64 }
+extend F64:Signed {}
+let main() { }

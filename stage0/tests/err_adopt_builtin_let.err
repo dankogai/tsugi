@@ -1,0 +1,1 @@
+err_adopt_builtin_let.tsugi:2:1: error: `Array` has a `pop` that is not `let .pop():T`, which `Popper` asks for

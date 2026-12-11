@@ -1,0 +1,1 @@
+err_adopt_given_bound.tsugi:2:1: error: `Set` has `has` only where `T` is `Hashable`: this extension must ask for that too

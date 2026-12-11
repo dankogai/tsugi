@@ -1,1 +1,1 @@
-err_adopt_builtin.tsugi:2:1: error: this extension lacks `count`, which `Countable` asks for
+err_adopt_builtin.tsugi:2:1: error: `Bytes` has a `count` that is not `let .count():Int64`, which `Counted` asks for

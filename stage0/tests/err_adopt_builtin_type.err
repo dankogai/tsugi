@@ -1,0 +1,1 @@
+err_adopt_builtin_type.tsugi:2:1: error: `Array` has a `push` that is not `var .push(Bytes)`, which `Stack` asks for

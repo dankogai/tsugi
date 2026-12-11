@@ -46,8 +46,8 @@ hello
 | `true` `false`                | `Bool`                     | the two truths                           |
 | `nil`                         | any `T?`                   | no value: `.none` of `Option`            |
 | `sin(x)`, `log(x)`, `pow(x, y)` and the rest | as `x`      | the functions of JavaScript's `Math`; those C11 has for [complex numbers](Complex.md#functions) take those too |
-| `pow(base, exponent, modulus: m)` | as `base`, an integer  | `base ** exponent`, [modulo `m`](Integers.md#pow-with-a-modulus) if it is given, as Python's `pow` |
-| `pow(base, exponent, modulus)` | `BigInt`              | the same of [`BigInt`s](BigInt.md#powers) |
+| `pow(base, exponent, mod: m)` | as `base`, an integer  | `base ** exponent`, [modulo `m`](Integers.md#pow-with-a-modulus) if it is given, as Python's `pow` |
+| `pow(base, exponent, mod: m)` | `BigInt`               | the same of [`BigInt`s](BigInt.md#powers) |
 | `conj(z)` `proj(z)`           | as `z`                     | the conjugate of a complex number, and its projection |
 | `eval(source)`                | `Result<Value, Text>`      | runs tsugi source, as `global.eval`      |
 | `global`                      | `World`                    | the World that `eval` runs in            |

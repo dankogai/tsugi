@@ -537,11 +537,11 @@ err(divisionByZero)
 ```typescript
 let main() {
   say(pow(2, 10))
-  say(pow(2, 10, modulus: 1000))
-  say(pow(2, 1000000, modulus: 1000000007))
-  say(U8::pow(7, 200, modulus: 251))
-  say(pow(-2, 3, modulus: 5))
-  say(pow(38, -1, modulus: 97))
+  say(pow(2, 10, mod: 1000))
+  say(pow(2, 1000000, mod: 1000000007))
+  say(U8::pow(7, 200, mod: 251))
+  say(pow(-2, 3, mod: 5))
+  say(pow(38, -1, mod: 97))
 }
 ```
 
@@ -557,17 +557,18 @@ let main() {
 - `pow(base, exponent)` is `base ** exponent`, and so is
   `T::pow(base, exponent)` of an integer type `T`. The arguments may be
   named: `pow(base: 2, exponent: 10)`.
-- With a `modulus` it is that power modulo `modulus`, as Python's `pow`
-  is: it is worked out without the power itself, which need not fit.
-- The result then has the sign of `modulus`, as Python's has and `%` has
-  not: it is from 0 up to a `modulus` above 0, so `pow(-2, 3, modulus: 5)`
+- With a `mod` it is that power modulo `mod`, as Python's `pow` is: it
+  is worked out without the power itself, which need not fit. The name
+  is the one in a ≡ b mod m.
+- The result then has the sign of `mod`, as Python's has and `%` has
+  not: it is from 0 up to a `mod` above 0, so `pow(-2, 3, mod: 5)`
   is 2, where `(-2) ** 3 % 5` is -3.
-- A negative `exponent` with a `modulus` takes the inverse of `base`
-  modulo `modulus` to the power: `pow(38, -1, modulus: 97)` is 23, since
+- A negative `exponent` with a `mod` takes the inverse of `base`
+  modulo `mod` to the power: `pow(38, -1, mod: 97)` is 23, since
   38 * 23 is 1 modulo 97. Where `base` has no inverse, it traps as a
   division by zero does.
-- A `modulus` of 0 is none, and the same as leaving it out. The least
-  value of a signed type traps as a `modulus`, as its `abs()` does.
+- A `mod` of 0 is none, and the same as leaving it out. The least
+  value of a signed type traps as a `mod`, as its `abs()` does.
 - The top-level `pow` is this one when its first argument is an integer
   or it names an argument, and the [floats'](FloatingPoint.md) otherwise.
 
@@ -604,7 +605,7 @@ the sign of `n`. It traps where `/` does.
 | `a &/ b`         | `b` is zero                                            |
 | `a ** b`         | the result does not fit, or `a` is 0 and `b` below 0   |
 | `a &** b`        | `a` is 0 and `b` below 0                               |
-| `pow(a, b, modulus: m)` | `a` has no inverse modulo `m` and `b` is below 0, or `m` is the least of a signed type |
+| `pow(a, b, mod: m)` | `a` has no inverse modulo `m` and `b` is below 0, or `m` is the least of a signed type |
 | `n.quotRem(d)`   | as `n / d`                                             |
 | `x.abs()`        | `x` is the least of a signed type                      |
 | `I64(x)`, `U8(x)` and the others | `x` does not fit the type, or is `nan` |

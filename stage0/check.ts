@@ -2468,7 +2468,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // Whether `pow(...)`, the call `e`, is of integers: it names an
   // argument as the function of integers does, or its first is one.
   function integerPower(e: Expr & { k: "call" }): boolean {
-    const names = ["base", "exponent", "modulus"];
+    const names = ["base", "exponent", "mod"];
     if ((e.labels ?? []).some((l) => l !== undefined && names.includes(l))) {
       return true;
     }
@@ -3847,7 +3847,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         // `pow` is two functions of core.tsugi as well, told apart by the
         // first argument: the one of integers, which may have a
-        // `modulus`, and the one of floats and complex numbers.
+        // `mod`, and the one of floats and complex numbers.
         // And a third, of BigInts.
         if (name === "core.pow") {
           const big = e.args.some((a) => !literal(a) && isBig(prune(expr(a))));

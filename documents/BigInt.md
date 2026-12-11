@@ -126,7 +126,7 @@ let main() {
   say(2n ** -1n)
   say(pow(3n, 100n))
   say(pow(3n, 100n, 1_000_000_007n))
-  say(pow(base: 3n, exponent: -1n, modulus: 7n))
+  say(pow(base: 3n, exponent: -1n, mod: 7n))
   say(BigInt::pow(4n, 13n, 497n))
   // Fermat's test: 2 ** (p - 1) is 1 modulo a prime p.
   let p = 2n ** 127n - 1

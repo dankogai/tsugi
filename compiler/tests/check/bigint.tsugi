@@ -84,7 +84,7 @@ let main() {
   say((-1n) ** -3n)
   say(pow(2n, 100n))
   say(pow(2n, 100n, 1_000_000_007n))
-  say(pow(base: 3n, exponent: -1n, modulus: 7n))
+  say(pow(base: 3n, exponent: -1n, mod: 7n))
   say(pow(-2n, 5n, 7n))
   say(pow(2n, 5n, -7n))
   say(BigInt::pow(4n, 13n, 497n))

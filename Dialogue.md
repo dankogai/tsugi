@@ -894,3 +894,8 @@ that number's, so it is a `BinaryInteger` as the integers and BigInt
 are, and the view needed nothing new. A Byte in a `var` or in a
 `[Byte]` is changed bit by bit; one in a `Bytes` is only read, because
 Bytes are not changed, and the error that already said so says so here.
+
+"Rename the label `modulus` of `pow(b, e, modulus:m)` to `mod`. We are
+already familiar with `a ≡ b mod m`". So it is `pow(2, 10, mod: 1000)`,
+of the integers and of BigInt, in `T::pow` and in the trait. The old
+name is gone, not kept beside the new: a label is one name.

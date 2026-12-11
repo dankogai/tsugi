@@ -1040,7 +1040,7 @@ trait Integer: Numeric + Equatable + Comparable + Printable {
   let .rem(y:Self):Self
   let .plusNocheck(y:Self):Self; let .minusNocheck(y:Self):Self
   let .timesNocheck(y:Self):Self; let .divNocheck(y:Self):Self
-  let ::pow(base:Self, exponent:Self, modulus:Self):Self
+  let ::pow(base:Self, exponent:Self, mod:Self):Self
   let ::parse(s:Bytes):Self?
 }
 trait SignedInteger   { let .unaryMinus():Self }
@@ -1638,9 +1638,9 @@ may hide one, and they are not values.
 first, `first:` or `state:`, must be written and picks the form. `next:`
 may be written or left out, and its function may be a trailing closure.
 `pow` is two functions too, told apart by the first argument: of
-integers it is [`pow(base, exponent, modulus: m)`](Integers.md#pow-with-a-modulus),
+integers it is [`pow(base, exponent, mod: m)`](Integers.md#pow-with-a-modulus),
 and it is that one as well where an argument is named `base`,
-`exponent` or `modulus`; of [`BigInt`s](BigInt.md#powers) it is a third;
+`exponent` or `mod`; of [`BigInt`s](BigInt.md#powers) it is a third;
 otherwise it is the one of floats and complex numbers. [Toplevel.md](Toplevel.md) has every bare name in one place.
 
 ## Standard library

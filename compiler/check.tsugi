@@ -5374,7 +5374,7 @@ extend Checker {
   // function of integers does, or its first is one.
   var .integerPower(labels:[Bytes], given:[ast.Expr]):Bool {
     for l in labels {
-      if ast.has(['base', 'exponent', 'modulus'], l) { return true }
+      if ast.has(['base', 'exponent', 'mod'], l) { return true }
     }
     given.count > 0 && .ofIntegers(given[0])
   }
@@ -5432,7 +5432,7 @@ extend Checker {
       })
     }
     // `pow` is two functions of core.tsugi as well, told apart by the
-    // first argument: the one of integers, which may have a `modulus`,
+    // first argument: the one of integers, which may have a `mod`,
     // and the one of floats and complex numbers.
     // And a third, of BigInts.
     if (name ?? '') == 'core.pow' {

@@ -19,7 +19,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `.err(.overflow)` where `+` would trap. `<<` and `>>` are smart shifts,
   and `&<<` and `&>>` shift modulo the width. `a ** b` is a power, which
   traps as `*` does; `&**` wraps around, and `a.powChecked(b)` is a
-  `Result`. `pow(base, exponent, modulus: m)` is the power modulo `m`,
+  `Result`. `pow(base, exponent, mod: m)` is the power modulo `m`,
   as Python's is, and `n.quotRem(d)` the tuple `(quot:, rem:)`, as C's
   `div`
 - operators of one's own, as Swift declares them: `precedencegroup`,

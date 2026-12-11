@@ -10,12 +10,18 @@ let main() {
   let p:Text? = n > 2 ? "é" : nil
   let q = n > 5 ? `${n}` : n > 2 ? nil : "少"
   say((p, q, n > 2 ? "多".count : nil))
+  // The arms of a `match` likewise, and a BigInt ends in its `n`.
+  let r = match n { 3 => "三", 4 => "四", _ => nil }
+  say((r, match n { 3 => nil, _ => "他" }, `${2n ** 64n} and ${-5n}`))
   var w = World()
   say(w.eval("let n = 3; n > 2 ? \"多い\" : \"少ない\""))
   say(w.eval("let f(n:I64):I64 { n < 2 ? 1 : n * f(n - 1) }"))
   say(w.eval("f(6) > 700 ? f(3) : f(4)"))
   say(w.eval("n > 2 ? \"多い\" : nil"))
   say(w.eval("let o:I64? = .some(1); n > 2 ? 1 : o"))
+  say(w.eval("match n { 3 => \"三\", _ => nil }"))
+  say(w.eval("match n { 3 => 10n ** 20n, _ => nil }"))
+  say(w.eval("BigInt::parse((2n ** 70n).text().bytes)"))
   say(w.eval("n > 2 ? 1"))
   say(w.eval("n ? 1 : 2"))
   say(w.eval("n > 2? 1 : 2"))

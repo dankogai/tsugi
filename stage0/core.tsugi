@@ -174,6 +174,17 @@ let numberText(
   sign:Bool,
   prefix:Bool,
 ):Text {
+  textOf(numberBytes(negative, zero, digits, radix, sign, prefix))
+}
+
+let numberBytes(
+  negative:Bool,
+  zero:Bool,
+  digits:Bytes,
+  radix:I64,
+  sign:Bool,
+  prefix:Bool,
+):Bytes {
   var out = if negative { '-' } else if sign && !zero { '+' } else { '' }
   if prefix {
     if radix == 16 {
@@ -184,7 +195,31 @@ let numberText(
       out = out ++ '0b'
     }
   }
-  textOf(out ++ digits)
+  out ++ digits
+}
+
+// The same of a BigInt, which ends in the `n` that its literal does, so
+// that it is read back as what it was: in decimal, and after `0x`, `0o`
+// or `0b`. The digits of another base alone have none, `n` being a digit
+// from base 24 up.
+let bigNumberText(
+  negative:Bool,
+  zero:Bool,
+  digits:Bytes,
+  radix:I64,
+  sign:Bool,
+  prefix:Bool,
+):Text {
+  let marked = radix == 10 ||
+    prefix && (radix == 16 || radix == 8 || radix == 2)
+  let number = numberBytes(negative, zero, digits, radix, sign, prefix)
+  textOf(if marked { number ++ 'n' } else { number })
+}
+
+// Where the digits of the BigInt that `s` is end: before the `n` that
+// its literal ends in, if `s` has one.
+let bigDigitsEnd(s:Bytes):I64 {
+  if s.endsWith('n') { s.count - 1 } else { s.count }
 }
 
 // The number as hex float text, such as `+0x1.8p+1`.

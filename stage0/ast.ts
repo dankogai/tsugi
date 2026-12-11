@@ -874,12 +874,22 @@ export function bareNil(e: Expr): boolean {
     e.of === undefined;
 }
 
-// Whether some way through `e`, a block or an `if`, ends in a `nil` as
-// it is written.
+// The ways through `e` that give its value, if it is an `if` with an
+// `else` or a `match`: the two blocks, or the arms.
+export function sidesOf(e: Expr): Expr[] | undefined {
+  if (e.k === "if") {
+    return e.else === undefined ? undefined : [e.then, e.else];
+  }
+  if (e.k !== "match" || e.quiet) return undefined;
+  // `a ?? b` is a `match` too, whose `b` is no side of this kind.
+  const first = e.arms[0]?.body;
+  if (first?.k === "var" && first.name === "%value") return undefined;
+  return e.arms.map((a) => a.body);
+}
+
+// Whether some way through `e`, a block, an `if` or a `match`, ends in a
+// `nil` as it is written.
 export function endsNil(e: Expr): boolean {
   if (e.k === "block") return e.tail !== undefined && endsNil(e.tail);
-  if (e.k === "if") {
-    return e.else !== undefined && (endsNil(e.then) || endsNil(e.else));
-  }
-  return bareNil(e);
+  return sidesOf(e)?.some(endsNil) ?? bareNil(e);
 }

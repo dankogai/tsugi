@@ -1,0 +1,1 @@
+err_match_optional_arm.tsugi:3:30: error: `match` arm must be Int64, found Bytes

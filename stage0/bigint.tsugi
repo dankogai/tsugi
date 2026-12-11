@@ -471,8 +471,8 @@ extend BigInt {
   }
 
   // The integer that `s` is, as `Int64::parse` reads one: an optional
-  // sign, then decimal digits, or `0x` and hex digits. nil for anything
-  // else.
+  // sign, then decimal digits, or `0x` and hex digits, and then the `n`
+  // of a BigInt or none. nil for anything else.
   let ::parse(s:Bytes):BigInt? {
     var i = 0
     let neg = s.startsWith('-')
@@ -482,12 +482,13 @@ extend BigInt {
       base = 16
       i = i + 2
     }
-    if i == s.count { return nil }
+    let end = bigDigitsEnd(s)
+    if i >= end { return nil }
     var limbs:[U64] = []
     // The digits are gathered into chunks that a limb holds.
     var chunk:U64 = 0
     var scale:U64 = 1
-    while i < s.count {
+    while i < end {
       let d = hexValue(I64(s[i]))
       if d < 0 || d >= I64(base) { return nil }
       chunk = chunk * base + U64(d)
@@ -507,7 +508,7 @@ extend BigInt {
   let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
     checkRadix(radix)
     let digits = bigDigits(._limbs, radix)
-    numberText(._negative, .isZero, digits, radix, sign, prefix)
+    bigNumberText(._negative, .isZero, digits, radix, sign, prefix)
   }
 }
 

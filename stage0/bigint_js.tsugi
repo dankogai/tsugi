@@ -70,8 +70,8 @@ extend BigInt {
   let .shiftRight(n:I64):BigInt { jsShiftRight(self, n) }
 
   // The integer that `s` is, as `Int64::parse` reads one: an optional
-  // sign, then decimal digits, or `0x` and hex digits. nil for anything
-  // else.
+  // sign, then decimal digits, or `0x` and hex digits, and then the `n`
+  // of a BigInt or none. nil for anything else.
   let ::parse(s:Bytes):BigInt? {
     var i = 0
     let neg = s.startsWith('-')
@@ -81,8 +81,9 @@ extend BigInt {
       base = 16
       i = i + 2
     }
-    if i == s.count { return nil }
-    let digits = s.slice(i, s.count)
+    let end = bigDigitsEnd(s)
+    if i >= end { return nil }
+    let digits = s.slice(i, end)
     for c in digits {
       let d = hexValue(I64(c))
       if d < 0 || d >= base { return nil }
@@ -95,7 +96,8 @@ extend BigInt {
   let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
     checkRadix(radix)
     let s = jsSign(self)
-    numberText(s < 0, s == 0, jsText(jsAbs(self), radix), radix, sign, prefix)
+    let digits = jsText(jsAbs(self), radix)
+    bigNumberText(s < 0, s == 0, digits, radix, sign, prefix)
   }
 }
 

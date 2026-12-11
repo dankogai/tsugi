@@ -1,0 +1,1 @@
+err_match_optional_declared.tsugi:3:15: error: `x` is declared Int64 but initialized with Int64?

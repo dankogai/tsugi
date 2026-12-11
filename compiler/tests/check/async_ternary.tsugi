@@ -1,4 +1,5 @@
-// `cond ? a : b` where a side waits, and beside a `nil` an optional.
+// `cond ? a : b` where a side waits, and beside a `nil` an optional; the
+// arms of a `match` likewise.
 async let twice(n:I64):I64 {
   await sleep(0.001)
   n * 2
@@ -18,6 +19,15 @@ async let both(n:I64):I64? { n > 3 ? await maybe(n) : nil }
 // The condition waits, and neither side.
 async let late(n:I64):I64? { await twice(n) > 6 ? nil : n }
 
+async let arm(n:I64):I64? {
+  match n {
+    1 => await twice(n),
+    2 => await maybe(-n),
+    3 => n,
+    _ => nil,
+  }
+}
+
 async let main() {
   say((await sign(5), await sign(1), await sign(-2)))
   say((await pick(5), await pick(1), await pick(-2)))
@@ -34,4 +44,9 @@ async let main() {
   if let v = c ? await twice(4) : nil { total += v }
   total += await twice(1) > 1 ? 10 : 20
   say((total, await pick(9) != nil ? await twice(50) : 0))
+  say((await arm(1), await arm(2), await arm(3), await arm(4)))
+  let u = match total { 18 => await twice(9), _ => nil }
+  let v = match total { 18 => nil, _ => await twice(9) }
+  let w = if let x = u { await twice(x) } else { nil }
+  say((u, v, w))
 }

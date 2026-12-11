@@ -60,7 +60,7 @@ gentler introduction read [tour.md](tour.md) first.
 | Kind    | Examples                         | Notes                                                    |
 | ------- | -------------------------------- | -------------------------------------------------------- |
 | integer | `42` `0xff` `1_000`              | an `Int64`, or the integer type that is wanted; it must fit |
-| `BigInt` | `42n` `0xffn` `1_000n`          | an integer of any size: an integer with `n` right after it |
+| `BigInt` | `42n` `0xffn` `1_000n`          | an integer of any size: an integer with `n` right after it, as its text has |
 | float   | `1.5` `1e9` `2.5e-3`             | a point needs a digit on both sides                      |
 | float   | `0x1.8p3` `0x.8p1` `0x1p-1074`   | hex digits, then `p` and a power of two; `p` is required |
 | Bool    | `true` `false`                   |                                                          |
@@ -1261,13 +1261,14 @@ expression, and what is after `:` is everything but an assignment, another
 `? :` included: `a ? b : c ? d : e` is `a ? b : (c ? d : e)`. The `?` has a
 space before it, and a line may begin with it or with the `:`.
 
-Where one side of it, or of an `if` with an `else`, is `nil` as it is
-written, the other is put in `.some(...)` and the whole is an optional:
-`c ? 1 : nil` is an `I64?`. A side that is itself such an `if` counts as a
+Where one side of it, of an `if` with an `else`, or one arm of a `match`,
+is `nil` as it is written, the others are put in `.some(...)` and the
+whole is an optional: `c ? 1 : nil` and `match n { 1 => 5, _ => nil }` are
+each an `I64?`. A side that is itself such an `if` or `match` counts as a
 `nil`, so `a ? 1 : b ? 2 : nil` is one too. A side that is an optional
 already is left as it is, and so is one of a union with a `nil` of its
 own, unless an optional of it is wanted. Nothing else is made an optional:
-`c ? 1 : o`, where `o` is an `I64?`, is an error.
+`c ? 1 : o`, where `o` is an `I64?`, is an error, and so is `o ?? nil`.
 
 A program declares operators of its own as Swift does, with
 `precedencegroup Name { higherThan: A lowerThan: B associativity: right }`,

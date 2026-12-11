@@ -1335,18 +1335,42 @@ export let bareNil(e:Expr):Bool {
   }
 }
 
-// Whether some way through `e`, a block or an `if`, ends in a `nil` as it
-// is written.
+// The ways through `e` that give its value, if it is an `if` with an
+// `else` or a `match`: the two blocks, or the arms. None if it is not.
+export let sidesOf(e:Expr):[Expr] {
+  match e.node {
+    .ifExpr(_, then, otherwise) => {
+      if let other = otherwise { [then, other] } else { [] }
+    }
+    .matchExpr(_, arms, quiet) => {
+      if quiet || arms.count == 0 { return [] }
+      // `a ?? b` is a `match` too, whose `b` is no side of this kind.
+      match arms[0].body.node {
+        .varExpr(name: name) => {
+          if name == '%value' { return [] }
+        }
+        _ => {}
+      }
+      var sides:[Expr] = []
+      for a in arms { sides.push(a.body) }
+      sides
+    }
+    _ => [],
+  }
+}
+
+// Whether some way through `e`, a block, an `if` or a `match`, ends in a
+// `nil` as it is written.
 export let endsNil(e:Expr):Bool {
   match e.node {
     .blockExpr(_, tail) => if let last = tail { endsNil(last) } else { false },
-    .ifExpr(_, then, otherwise) => {
-      if let other = otherwise {
-        endsNil(then) || endsNil(other)
-      } else {
-        false
+    _ => {
+      let sides = sidesOf(e)
+      if sides.count == 0 { return isNil(e) }
+      for s in sides {
+        if endsNil(s) { return true }
       }
+      false
     }
-    _ => isNil(e),
   }
 }

@@ -19,11 +19,11 @@ let main() {
 ```
 
 ```text
-1267650600228229401496703205376
-265252859812191058636308480000000
-9223372036854775808
-1208925819614629174706175
-52
+1267650600228229401496703205376n
+265252859812191058636308480000000n
+9223372036854775808n
+1208925819614629174706175n
+52n
 ```
 
 - A literal is an integer literal with `n` right after it: decimal or,
@@ -53,17 +53,17 @@ let main() {
 ```
 
 ```text
-123456789012345678900246913569
-123456789012345678902222222211
--121932631124828532112482853211126352690
--124999998873437499901
-574845669
-(-124999998873437499901, 574845669)
--123456789012345678901234567890
-987654321
+123456789012345678900246913569n
+123456789012345678902222222211n
+-121932631124828532112482853211126352690n
+-124999998873437499901n
+574845669n
+(-124999998873437499901n, 574845669n)
+-123456789012345678901234567890n
+987654321n
 [1, -1, 0]
 true
-[-987654321, 0, 123456789012345678901234567890]
+[-987654321n, 0n, 123456789012345678901234567890n]
 ```
 
 - `/` drops the fraction and `%` has the sign of the number divided, as
@@ -94,13 +94,13 @@ let main() {
 ```
 
 ```text
-18446744073709551617
--18446744073709551615
-340282366920938463463374607431768211456
+18446744073709551617n
+-18446744073709551615n
+340282366920938463463374607431768211456n
 false
 true
-92233720368547758080
-9455
+92233720368547758080n
+9455n
 ```
 
 - A number written out beside a `BigInt` is made one: `x + 1`, `1 - x`,
@@ -132,14 +132,14 @@ let main() {
 ```
 
 ```text
-515377520732011331036461129765621272702107522001
--9223372036854775808
-0
-515377520732011331036461129765621272702107522001
-886041711
-5
-445
-1
+515377520732011331036461129765621272702107522001n
+-9223372036854775808n
+0n
+515377520732011331036461129765621272702107522001n
+886041711n
+5n
+445n
+1n
 ```
 
 - `a ** b` binds and groups as it does for
@@ -171,15 +171,15 @@ let main() {
 ```
 
 ```text
-0
-255
-1267650600228229401496703205377
-1
--1267650600228229401496703205377
-1267650600228229401496703205376
+0n
+255n
+1267650600228229401496703205377n
+1n
+-1267650600228229401496703205377n
+1267650600228229401496703205376n
 true
-4
--3
+4n
+-3n
 101
 ```
 
@@ -211,10 +211,10 @@ let main() {
 ```
 
 ```text
-42
-18446744073709551616
--1499999999999999889089448902656
-2
+42n
+18446744073709551616n
+-1499999999999999889089448902656n
+2n
 4611686018427387904
 255
 5
@@ -242,30 +242,43 @@ let main() {
   say(x.text(sign: true))
   say(x.hex)
   say((-255n).bin)
+  say(BigInt::parse('1180591620717411303423n'))
   say(BigInt::parse('1180591620717411303423'))
-  say(BigInt::parse('-0xff'))
+  say(BigInt::parse('-0xffn'))
   say(BigInt::parse('12 apples'))
+  say(BigInt::parse(x.text().bytes) == .some(x))
+  say(BigInt::parse(x.hex.bytes) == .some(x))
 }
 ```
 
 ```text
-1180591620717411303423
+1180591620717411303423n
 3fffffffffffffffff
 6x5kxtvuwilukf
-+1180591620717411303423
-+0x3fffffffffffffffff
--0b11111111
-some(1180591620717411303423)
-some(-255)
++1180591620717411303423n
++0x3fffffffffffffffffn
+-0b11111111n
+some(1180591620717411303423n)
+some(1180591620717411303423n)
+some(-255n)
 nil
+true
+true
 ```
 
-- `x.text()` is the number in decimal, which `say(x)` writes, and
-  `x.text(radix: r, sign: s, prefix: p)`, `x.hex`, `x.oct` and `x.bin`
-  are as they are [for an `Int64`](Integers.md#in-other-bases).
+- `x.text()` is the number in decimal with the `n` that its literal ends
+  in, `42n`, and is what `say(x)` writes. So the text says that it is a
+  `BigInt`, and read back it is the number it was.
+- `x.text(radix: r, sign: s, prefix: p)`, `x.hex`, `x.oct` and `x.bin`
+  are as they are [for an `Int64`](Integers.md#in-other-bases), and end
+  in `n` too where the number is in decimal or after `0x`, `0o` or `0b`.
+  The digits of another base alone, `x.text(radix: 16)`, have none: from
+  base 24 up `n` is a digit.
 - `BigInt::parse(s)` is the integer that all of `s` is, as a `BigInt?`:
   an optional sign, then decimal digits, or `0x` and hex digits, however
-  many. Anything else gives `nil`.
+  many, and then the `n` or none. Anything else gives `nil`.
+- `BigInt::parse(x.text().bytes)` is `.some(x)` for every `x`, and so is
+  `BigInt::parse(x.hex.bytes)`.
 
 ## Everything it has
 
@@ -289,7 +302,7 @@ nil
 | `a.i64`                  | `Int64`   | its lowest 64 bits                    |
 | `F64(a)`, `a.f64`        | `Float64` | the nearest float                     |
 | `a.text()`, `a.text(radix: r)`, `a.hex`, `a.oct`, `a.bin` | `Text`    | as text                               |
-| `BigInt::parse(s)`       | `BigInt?` | the integer that `s`, a `Bytes`, is   |
+| `BigInt::parse(s)`       | `BigInt?` | the integer that `s`, a `Bytes`, is, with its `n` or without |
 | `a.hashValue`            | `Int64`   | what a map keeps it by                |
 
 ## Traits
@@ -314,7 +327,7 @@ let main() {
 ```
 
 ```text
-18446744073709551620
+18446744073709551620n
 large
 2
 ```

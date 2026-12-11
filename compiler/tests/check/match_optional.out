@@ -1,0 +1,8 @@
+(some(3), nil, some(one), nil, some(5), nil)
+(some(plus), nil, some(two), nil)
+(some(20), some(1.5), some(255), some(4), some(4), Int64?, Float64?)
+(some(2), some(7), some(8))
+(some(5), some(8), some(201), -1)
+(green, none, red)
+[nil, some(two), nil]
+here

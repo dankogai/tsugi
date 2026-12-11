@@ -40,6 +40,7 @@ import {
   type Pattern,
   type Pos,
   qualify,
+  sidesOf,
   type Stmt,
   type TypeExpr,
 } from "./ast.ts";
@@ -60,6 +61,20 @@ function soft(v: Expr): Expr {
     args: [v],
     std: true,
     soft: true,
+  };
+}
+
+// What follows `side`, one of the `sides` of an `if` or a `match`, which
+// `inner` follows. Beside a `nil` that is written out the other sides are
+// to be optionals. Each side goes its own way to what follows, so each is
+// marked for the checker, which knows the types: see `softened` there.
+function lifted(side: Expr, sides: Expr[] | undefined, inner: Then): Then {
+  const lifts = sides !== undefined && sides.some(endsNil) &&
+    !sides.every(bareNil);
+  if (!lifts || inner.drop || (endsNil(side) && !bareNil(side))) return inner;
+  return {
+    ...inner,
+    gen: (v) => inner.gen(v === undefined ? v : soft(v)),
   };
 }
 
@@ -706,19 +721,8 @@ export function rewriteAsync(
             light: true,
             drop: true,
           };
-        // Beside a `nil` that is written out the other side is to be an
-        // optional. Here each side goes its own way to what follows, so
-        // each is marked for the checker, which knows the types: see
-        // `softened` there.
         const other = e.else;
-        const lifts = other !== undefined &&
-          (endsNil(e.then) || endsNil(other)) &&
-          !(bareNil(e.then) && bareNil(other));
-        const lifted = (side: Expr, inner: Then): Then =>
-          !lifts || inner.drop || (endsNil(side) && !bareNil(side)) ? inner : {
-            ...inner,
-            gen: (v) => inner.gen(v === undefined ? v : soft(v)),
-          };
+        const sides = sidesOf(e);
         return sub(
           e.cond,
           heavy((c) =>
@@ -727,10 +731,10 @@ export function rewriteAsync(
                 k: "if",
                 pos,
                 cond: c ?? unit(e.cond.pos),
-                then: arm(e.then, each(lifted(e.then, inner))),
+                then: arm(e.then, each(lifted(e.then, sides, inner))),
                 else: other === undefined
                   ? blockOf(pos, inner.gen(undefined))
-                  : arm(other, lifted(other, inner)),
+                  : arm(other, lifted(other, sides, inner)),
               }),
             ])
           ),
@@ -746,7 +750,7 @@ export function rewriteAsync(
                 scrut: s ?? unit(e.scrut.pos),
                 arms: e.arms.map((a): Arm => ({
                   pat: a.pat,
-                  body: arm(a.body, inner),
+                  body: arm(a.body, lifted(a.body, sidesOf(e), inner)),
                 })),
               }),
             ])

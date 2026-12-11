@@ -39,6 +39,7 @@ import {
   rangeText,
   sameVars,
   showType,
+  sidesOf,
   type Stmt,
   subst,
   type TraitRef,
@@ -3329,17 +3330,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     Object.assign(e, made);
   }
 
-  // The name in `.name` or `.name(...)`, if `e` or what a block ends in
-  // is written so.
-  function choiceWritten(e: Expr): string | undefined {
+  // Whether `e` is written `.name` or `.name(...)`, a choice of `whole`:
+  // `e`, what a block ends in, or one way through an `if` or a `match`.
+  function choiceWritten(e: Expr, whole: Type | undefined): boolean {
     if (e.k === "block") {
-      return e.tail === undefined ? undefined : choiceWritten(e.tail);
+      return e.tail !== undefined && choiceWritten(e.tail, whole);
     }
-    if (e.k === "field" && e.dot) return e.name;
+    if (e.k === "field" && e.dot) return choiceOf(whole, e.name) !== undefined;
     if (e.k === "call" && e.callee.k === "field" && e.callee.dot) {
-      return e.callee.name;
+      return choiceOf(whole, e.callee.name) !== undefined;
     }
-    return undefined;
+    return sidesOf(e)?.some((s) => choiceWritten(s, whole)) ?? false;
   }
 
   // Puts what `e` comes to in `.some(...)`: `e`, which has been checked,
@@ -3364,24 +3365,37 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return expr(e);
   }
 
-  // `c ? 1 : nil`, and `if c { 1 } else { nil }`: where one side of an
-  // `if` is `nil` as it is written, the whole is an optional, and a side
-  // that is none yet is put in `.some(...)`. A side that is such an `if`
-  // counts as a `nil`, so `a ? 1 : b ? 2 : nil` is one too. Nothing
-  // else is made an optional: `c ? 1 : o` is still an error. Gives the
-  // type, or nothing if this is no such `if`.
+  // `c ? 1 : nil`, `if c { 1 } else { nil }` and
+  // `match x { 1 => 5, _ => nil }`: where one side of an `if` or a
+  // `match` is `nil` as it is written, the whole is an optional, and a
+  // side that is none yet is put in `.some(...)`. A side that is itself
+  // such an `if` or `match` counts as a `nil`, so `a ? 1 : b ? 2 : nil`
+  // is one too. Nothing else is made an optional: `c ? 1 : o` is still
+  // an error. `whats` says what each side is, and `arms` has the arms of
+  // a `match` on a `scrut`, each pattern of which is looked at before
+  // its side. Gives the type, or nothing, with nothing looked at, if
+  // this is no such `if` or `match`.
   function optional(
-    then: Expr,
-    other: Expr,
+    sides: Expr[],
     hint: Type | undefined,
-    ternary: boolean,
+    whats: string[],
+    arms?: Arm[],
+    scrut?: Type,
   ): Type | undefined {
-    const sides = [then, other];
     const nils = sides.map(bareNil);
     const ends = sides.map(endsNil);
     if (!ends.includes(true) || !nils.includes(false)) return undefined;
     const option = (t: Type): Type | undefined =>
       t.k === "adt" && t.name === "core.Option" ? t.args[0] : undefined;
+    // The type of side `i`, of which `h` is wanted.
+    const side = (i: number, h: Type | undefined): Type => {
+      if (arms === undefined) return expr(sides[i], h);
+      pushScope();
+      pattern(arms[i].pat, scrut!, new Set());
+      const t = expr(sides[i], h);
+      scopes.pop();
+      return t;
+    };
     const want = hint === undefined ? undefined : prune(hint);
     // What is wanted of a side that is not an optional yet, and of one
     // that is.
@@ -3389,32 +3403,24 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     let whole = want;
     let result: Type | undefined = undefined;
     const left: Type[] = [];
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < sides.length; i++) {
       if (nils[i]) continue;
       const b = sides[i];
-      const what = ternary
-        ? "what is " + (i === 0 ? "before" : "after") + " `:`"
-        : i === 0
-        ? "`if` branch"
-        : "`else` branch";
       // `.some(1)`, a choice of the optional itself, is wanted as one.
-      const name = choiceWritten(b);
-      const given = ends[i] ||
-        (name !== undefined && choiceOf(whole, name) !== undefined);
-      const t = prune(expr(b, given ? whole : base));
-      // A side that does not come back is whatever the other is.
+      const given = ends[i] || choiceWritten(b, whole);
+      const t = prune(side(i, given ? whole : base));
+      // A side that does not come back is whatever the others are.
       if (t.k === "meta" && t.div === true) {
         left.push(t);
         continue;
       }
       if (result === undefined) {
-        // A side with no value is left to the rule for any `if`.
-        if (t.k === "unit") return undefined;
         // An optional if one is wanted; or else the type of this side
-        // if it has a `nil` of its own, and an optional of it if not.
+        // if it has a `nil` of its own or no value, and an optional of
+        // it if not.
         result = want !== undefined && option(want) !== undefined
           ? want
-          : choiceOf(t, "nil") !== undefined
+          : t.k === "unit" || choiceOf(t, "nil") !== undefined
           ? t
           : { k: "adt", name: "core.Option", args: [t] };
         whole = whole ?? result;
@@ -3425,23 +3431,31 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (!unify(t, result)) {
           fail(
             b.pos,
-            what + " must be " + showType(result) + ", found " + showType(t),
+            whats[i] + " must be " + showType(result) + ", found " +
+              showType(t),
           );
         }
       } else if (!unify(inSome(b), result)) {
         fail(
           b.pos,
-          what + " must be " + showType(inner) + ", found " + showType(t),
+          whats[i] + " must be " + showType(inner) + ", found " + showType(t),
         );
       }
     }
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < sides.length; i++) {
       if (!nils[i]) continue;
-      // Beside a side that does not come back, `nil` is what is wanted.
-      if (result === undefined) result = expr(sides[i], hint);
-      else expect(sides[i], result, "`nil`");
+      // Beside sides that do not come back, `nil` is what is wanted.
+      const t = side(i, result ?? hint);
+      if (result === undefined) result = t;
+      else if (!unify(t, result)) {
+        fail(
+          sides[i].pos,
+          whats[i] + " must be " + showType(result) + ", found " +
+            showType(t),
+        );
+      }
     }
-    if (result !== undefined) { for (const t of left) unify(t, result); }
+    for (const t of left) unify(t, result!);
     return result;
   }
 
@@ -3466,8 +3480,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     const arg = e.args[0];
     const inner = want === undefined ? undefined : option(want);
-    const name = choiceWritten(arg);
-    const given = name !== undefined && choiceOf(want, name) !== undefined;
+    const given = choiceWritten(arg, want);
     const t = prune(expr(arg, given ? want : inner ?? want));
     const keep = t.k !== "unit" && !(t.k === "meta" && t.div === true) &&
       (inner !== undefined
@@ -5004,7 +5017,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (e.else !== undefined) expr(e.else, undefined, true);
           return UNIT;
         }
-        const made = optional(e.then, e.else, hint, ternary);
+        const made = optional(
+          [e.then, e.else],
+          hint,
+          ternary
+            ? ["what is before `:`", "what is after `:`"]
+            : ["`if` branch", "`else` branch"],
+        );
         if (made !== undefined) return made;
         const then = expr(e.then, hint);
         expect(e.else, then, ternary ? "what is after `:`" : "`else` branch");
@@ -5013,8 +5032,19 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "match": {
         const scrut = expr(e.scrut);
         if (e.arms.length === 0) fail(e.pos, "`match` has no arms");
-        let result: Type | undefined = undefined;
-        for (const arm of e.arms) {
+        // Beside a `nil` that is written out, the other arms are put in
+        // `.some(...)`.
+        const sides = drop ? undefined : sidesOf(e);
+        let result: Type | undefined = sides === undefined
+          ? undefined
+          : optional(
+            sides,
+            hint,
+            sides.map(() => "`match` arm"),
+            e.arms,
+            scrut,
+          );
+        for (const arm of result === undefined ? e.arms : []) {
           pushScope();
           pattern(arm.pat, scrut, new Set());
           if (drop || e.quiet) {

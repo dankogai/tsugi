@@ -185,6 +185,17 @@ let numberText(
   sign:Bool,
   prefix:Bool,
 ):Text {
+  textOf(numberBytes(negative, zero, digits, radix, sign, prefix))
+}
+
+let numberBytes(
+  negative:Bool,
+  zero:Bool,
+  digits:Bytes,
+  radix:I64,
+  sign:Bool,
+  prefix:Bool,
+):Bytes {
   var out = if negative { \'-\' } else if sign && !zero { \'+\' } else { \'\' }
   if prefix {
     if radix == 16 {
@@ -195,7 +206,31 @@ let numberText(
       out = out ++ \'0b\'
     }
   }
-  textOf(out ++ digits)
+  out ++ digits
+}
+
+// The same of a BigInt, which ends in the `n` that its literal does, so
+// that it is read back as what it was: in decimal, and after `0x`, `0o`
+// or `0b`. The digits of another base alone have none, `n` being a digit
+// from base 24 up.
+let bigNumberText(
+  negative:Bool,
+  zero:Bool,
+  digits:Bytes,
+  radix:I64,
+  sign:Bool,
+  prefix:Bool,
+):Text {
+  let marked = radix == 10 ||
+    prefix && (radix == 16 || radix == 8 || radix == 2)
+  let number = numberBytes(negative, zero, digits, radix, sign, prefix)
+  textOf(if marked { number ++ \'n\' } else { number })
+}
+
+// Where the digits of the BigInt that `s` is end: before the `n` that
+// its literal ends in, if `s` has one.
+let bigDigitsEnd(s:Bytes):I64 {
+  if s.endsWith(\'n\') { s.count - 1 } else { s.count }
 }
 
 // The number as hex float text, such as `+0x1.8p+1`.
@@ -24822,8 +24857,8 @@ extend BigInt {
   }
 
   // The integer that `s` is, as `Int64::parse` reads one: an optional
-  // sign, then decimal digits, or `0x` and hex digits. nil for anything
-  // else.
+  // sign, then decimal digits, or `0x` and hex digits, and then the `n`
+  // of a BigInt or none. nil for anything else.
   let ::parse(s:Bytes):BigInt? {
     var i = 0
     let neg = s.startsWith(\'-\')
@@ -24833,12 +24868,13 @@ extend BigInt {
       base = 16
       i = i + 2
     }
-    if i == s.count { return nil }
+    let end = bigDigitsEnd(s)
+    if i >= end { return nil }
     var limbs:[U64] = []
     // The digits are gathered into chunks that a limb holds.
     var chunk:U64 = 0
     var scale:U64 = 1
-    while i < s.count {
+    while i < end {
       let d = hexValue(I64(s[i]))
       if d < 0 || d >= I64(base) { return nil }
       chunk = chunk * base + U64(d)
@@ -24858,7 +24894,7 @@ extend BigInt {
   let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
     checkRadix(radix)
     let digits = bigDigits(._limbs, radix)
-    numberText(._negative, .isZero, digits, radix, sign, prefix)
+    bigNumberText(._negative, .isZero, digits, radix, sign, prefix)
   }
 }
 
@@ -24982,8 +25018,8 @@ extend BigInt {
   let .shiftRight(n:I64):BigInt { jsShiftRight(self, n) }
 
   // The integer that `s` is, as `Int64::parse` reads one: an optional
-  // sign, then decimal digits, or `0x` and hex digits. nil for anything
-  // else.
+  // sign, then decimal digits, or `0x` and hex digits, and then the `n`
+  // of a BigInt or none. nil for anything else.
   let ::parse(s:Bytes):BigInt? {
     var i = 0
     let neg = s.startsWith(\'-\')
@@ -24993,8 +25029,9 @@ extend BigInt {
       base = 16
       i = i + 2
     }
-    if i == s.count { return nil }
-    let digits = s.slice(i, s.count)
+    let end = bigDigitsEnd(s)
+    if i >= end { return nil }
+    let digits = s.slice(i, end)
     for c in digits {
       let d = hexValue(I64(c))
       if d < 0 || d >= base { return nil }
@@ -25007,7 +25044,8 @@ extend BigInt {
   let .textRadix(radix:I64, sign:Bool = false, prefix:Bool = false):Text {
     checkRadix(radix)
     let s = jsSign(self)
-    numberText(s < 0, s == 0, jsText(jsAbs(self), radix), radix, sign, prefix)
+    let digits = jsText(jsAbs(self), radix)
+    bigNumberText(s < 0, s == 0, digits, radix, sign, prefix)
   }
 }
 

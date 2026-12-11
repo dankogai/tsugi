@@ -105,7 +105,9 @@ true
 
 ## Taking one apart
 
-`match` has an arm for each choice, and must cover them all. In a pattern
+`match` has an arm for each choice, and must cover them all. Its arms
+are of one type; beside an arm that is `nil`, the others are made
+[optionals](Optional.md#one-or-nil). In a pattern
 a choice is always written with the dot alone, since the type of what is
 matched is known; a name without a dot binds whatever is there, and `_`
 fits anything.

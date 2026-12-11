@@ -62,13 +62,18 @@ let soft(v:ast.Expr):ast.Expr {
   ))
 }
 
-// What follows `side`, one of the sides `yes` and `no` of an `if`, which
-// `inner` follows. Beside a `nil` that is written out the other side is
-// to be an optional. Here each side goes its own way to what follows, so
-// each is marked for the checker, which knows the types.
-let lifted(side:ast.Expr, yes:ast.Expr, no:ast.Expr, inner:Then):Then {
-  let lifts = (ast.endsNil(yes) || ast.endsNil(no)) &&
-    !(ast.bareNil(yes) && ast.bareNil(no))
+// What follows `side`, one of the `sides` of an `if` or a `match`, which
+// `inner` follows. Beside a `nil` that is written out the other sides are
+// to be optionals. Each side goes its own way to what follows, so each is
+// marked for the checker, which knows the types: see `softened` there.
+let lifted(side:ast.Expr, sides:[ast.Expr], inner:Then):Then {
+  var ends = false
+  var plain = false
+  for s in sides {
+    if ast.endsNil(s) { ends = true }
+    if !ast.bareNil(s) { plain = true }
+  }
+  let lifts = ends && plain
   if !lifts || inner.drop || ast.endsNil(side) && !ast.bareNil(side) {
     return inner
   }
@@ -733,7 +738,7 @@ extend Rewriter {
             let test = c ?? nothing(cond.pos)
             // Without an `else` there is no value to speak of.
             let first = match no {
-              .some(other) => .arm(yes, lifted(yes, yes, other, inner)),
+              .some(_) => .arm(yes, lifted(yes, ast.sidesOf(e), inner)),
               nil => .arm(yes, Then {
                 gen: { v in discard(v) ++ inner.gen(nil) },
                 light: true,
@@ -741,7 +746,9 @@ extend Rewriter {
               }),
             }
             let second = match no {
-              .some(other) => .arm(other, lifted(other, yes, other, inner)),
+              .some(other) => {
+                .arm(other, lifted(other, ast.sidesOf(e), inner))
+              }
               nil => blockOf(pos, inner.gen(nil)),
             }
             let choice = ast.Node.ifExpr(
@@ -759,8 +766,10 @@ extend Rewriter {
         gen: { s in
           .branch(pos, then, { inner in
             var out:[ast.Arm] = []
+            let sides = ast.sidesOf(e)
             for a in arms {
-              out.push(ast.Arm { pat: a.pat, body: .arm(a.body, inner) })
+              let follows = lifted(a.body, sides, inner)
+              out.push(ast.Arm { pat: a.pat, body: .arm(a.body, follows) })
             }
             let choice = ast.Node.matchExpr(
               scrut: s ?? nothing(scrut.pos),

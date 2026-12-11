@@ -1345,19 +1345,43 @@ export let bareNil(e:Expr):Bool {
   }
 }
 
-// Whether some way through `e`, a block or an `if`, ends in a `nil` as it
-// is written.
+// The ways through `e` that give its value, if it is an `if` with an
+// `else` or a `match`: the two blocks, or the arms. None if it is not.
+export let sidesOf(e:Expr):[Expr] {
+  match e.node {
+    .ifExpr(_, then, otherwise) => {
+      if let other = otherwise { [then, other] } else { [] }
+    }
+    .matchExpr(_, arms, quiet) => {
+      if quiet || arms.count == 0 { return [] }
+      // `a ?? b` is a `match` too, whose `b` is no side of this kind.
+      match arms[0].body.node {
+        .varExpr(name: name) => {
+          if name == \'%value\' { return [] }
+        }
+        _ => {}
+      }
+      var sides:[Expr] = []
+      for a in arms { sides.push(a.body) }
+      sides
+    }
+    _ => [],
+  }
+}
+
+// Whether some way through `e`, a block, an `if` or a `match`, ends in a
+// `nil` as it is written.
 export let endsNil(e:Expr):Bool {
   match e.node {
     .blockExpr(_, tail) => if let last = tail { endsNil(last) } else { false },
-    .ifExpr(_, then, otherwise) => {
-      if let other = otherwise {
-        endsNil(then) || endsNil(other)
-      } else {
-        false
+    _ => {
+      let sides = sidesOf(e)
+      if sides.count == 0 { return isNil(e) }
+      for s in sides {
+        if endsNil(s) { return true }
       }
+      false
     }
-    _ => isNil(e),
   }
 }
 '''
@@ -2367,13 +2391,18 @@ let soft(v:ast.Expr):ast.Expr {
   ))
 }
 
-// What follows `side`, one of the sides `yes` and `no` of an `if`, which
-// `inner` follows. Beside a `nil` that is written out the other side is
-// to be an optional. Here each side goes its own way to what follows, so
-// each is marked for the checker, which knows the types.
-let lifted(side:ast.Expr, yes:ast.Expr, no:ast.Expr, inner:Then):Then {
-  let lifts = (ast.endsNil(yes) || ast.endsNil(no)) &&
-    !(ast.bareNil(yes) && ast.bareNil(no))
+// What follows `side`, one of the `sides` of an `if` or a `match`, which
+// `inner` follows. Beside a `nil` that is written out the other sides are
+// to be optionals. Each side goes its own way to what follows, so each is
+// marked for the checker, which knows the types: see `softened` there.
+let lifted(side:ast.Expr, sides:[ast.Expr], inner:Then):Then {
+  var ends = false
+  var plain = false
+  for s in sides {
+    if ast.endsNil(s) { ends = true }
+    if !ast.bareNil(s) { plain = true }
+  }
+  let lifts = ends && plain
   if !lifts || inner.drop || ast.endsNil(side) && !ast.bareNil(side) {
     return inner
   }
@@ -3040,7 +3069,7 @@ s),
             let test = c ?? nothing(cond.pos)
             // Without an `else` there is no value to speak of.
             let first = match no {
-              .some(other) => .arm(yes, lifted(yes, yes, other, inner)),
+              .some(_) => .arm(yes, lifted(yes, ast.sidesOf(e), inner)),
               nil => .arm(yes, Then {
                 gen: { v in discard(v) ++ inner.gen(nil) },
                 light: true,
@@ -3048,7 +3077,9 @@ s),
               }),
             }
             let second = match no {
-              .some(other) => .arm(other, lifted(other, yes, other, inner)),
+              .some(other) => {
+                .arm(other, lifted(other, ast.sidesOf(e), inner))
+              }
               nil => blockOf(pos, inner.gen(nil)),
             }
             let choice = ast.Node.ifExpr(
@@ -3066,8 +3097,10 @@ s),
         gen: { s in
           .branch(pos, then, { inner in
             var out:[ast.Arm] = []
+            let sides = ast.sidesOf(e)
             for a in arms {
-              out.push(ast.Arm { pat: a.pat, body: .arm(a.body, inner) })
+              let follows = lifted(a.body, sides, inner)
+              out.push(ast.Arm { pat: a.pat, body: .arm(a.body, follows) })
             }
             let choice = ast.Node.matchExpr(
               scrut: s ?? nothing(scrut.pos),
@@ -9775,22 +9808,6 @@ let literal(e:ast.Expr):Bool {
   }
 }
 
-// The name in `.name` or `.name(...)`, if `e` or what a block ends in is
-// written so, and \'\' if not.
-let choiceWritten(e:ast.Expr):Bytes {
-  match e.node {
-    .blockExpr(_, tail) => {
-      if let last = tail { choiceWritten(last) } else { \'\' }
-    }
-    .fieldExpr(name: name, dot: dot) => if dot { name } else { \'\' },
-    .callExpr(callee: callee) => match callee.node {
-      .fieldExpr(name: name, dot: dot) => if dot { name } else { \'\' },
-      _ => \'\',
-    },
-    _ => \'\',
-  }
-}
-
 // What `t` is an optional of, if it is one.
 let optionOf(t:ast.Type):ast.Type? {
   match t {
@@ -11260,6 +11277,31 @@ e) {
     }
   }
 
+  // Whether `e` is written `.name` or `.name(...)`, a choice of `whole`:
+  // `e`, what a block ends in, or one way through an `if` or a `match`.
+  let .choiceWritten(e:ast.Expr, whole:ast.Type?):Bool {
+    match e.node {
+      .blockExpr(_, tail) => {
+        if let last = tail { return .choiceWritten(last, whole) }
+        return false
+      }
+      .fieldExpr(name: name, dot: dot) => {
+        return dot && present(.choiceOf(whole, name))
+      }
+      .callExpr(callee: callee) => match callee.node {
+        .fieldExpr(name: name, dot: dot) => {
+          return dot && present(.choiceOf(whole, name))
+        }
+        _ => return false,
+      },
+      _ => {}
+    }
+    for s in ast.sidesOf(e) {
+      if .choiceWritten(s, whole) { return true }
+    }
+    false
+  }
+
   // Puts what `e` comes to in `.some(...)`: `e`, which has been checked,
   // or the last expression of a block. Gives its type then.
   var .inSome(var e:ast.Expr):ast.Type {
@@ -11286,22 +11328,34 @@ e) {
     .expr(var e, nil, false)
   }
 
-  // `c ? 1 : nil`, and `if c { 1 } else { nil }`: where one side of an
-  // `if` is `nil` as it is written, the whole is an optional, and a side
-  // that is none yet is put in `.some(...)`. A side that is such an `if`
-  // counts as a `nil`, so `a ? 1 : b ? 2 : nil` is one too. Nothing else
-  // is made an optional: `c ? 1 : o` is still an error. Gives the type,
-  // or nothing if this is no such `if`.
+  // `c ? 1 : nil`, `if c { 1 } else { nil }` and
+  // `match x { 1 => 5, _ => nil }`: where one side of an `if` or a
+  // `match` is `nil` as it is written, the whole is an optional, and a
+  // side that is none yet is put in `.some(...)`. A side that is itself
+  // such an `if` or `match` counts as a `nil`, so `a ? 1 : b ? 2 : nil`
+  // is one too. Nothing else is made an optional: `c ? 1 : o` is still an
+  // error. `whats` says what each side is, and `arms` has the arms of a
+  // `match` on a `scrut`, each pattern of which is looked at before its
+  // side. Gives the type, or nothing, with nothing looked at, if this is
+  // no such `if` or `match`.
   var .optional(
-    var then:ast.Expr,
-    var other:ast.Expr,
+    var sides:[ast.Expr],
     hint:ast.Type?,
-    ternary:Bool,
+    whats:[Bytes],
+    arms:[ast.Arm],
+    scrut:ast.Type,
   ):ast.Type? {
-    var sides = [then, other]
-    let bare = [ast.bareNil(then), ast.bareNil(other)]
-    let ends = [ast.endsNil(then), ast.endsNil(other)]
-    if !(ends[0] || ends[1]) || (bare[0] && bare[1]) { return nil }
+    var bare:[Bool] = []
+    var ends:[Bool] = []
+    var some = false
+    var plain = false
+    for s in sides {
+      bare.push(ast.bareNil(s))
+      ends.push(ast.endsNil(s))
+      if ast.endsNil(s) { some = true }
+      if !ast.bareNil(s) { plain = true }
+    }
+    if !some || !plain { return nil }
     var want:ast.Type? = nil
     if let h = hint { want = .some(ast.prune(h)) }
     // What is wanted of a side that is not an optional yet, and of one
@@ -11317,22 +11371,15 @@ e) {
     var whole = want
     var result:ast.Type? = nil
     var left:[ast.Type] = []
-    for i in 0 ..< 2 {
+    for i in 0 ..< sides.count {
       if bare[i] { continue }
       var b = sides[i]
-      let what = if ternary {
-        \'what is \' ++ (if i == 0 { \'before\' } else { \'after\' }) ++ \' `:`\
-\'
-      } else if i == 0 {
-        \'`if` branch\'
-      } else {
-        \'`else` branch\'
-      }
+      let what = whats[i]
       // `.some(1)`, a choice of the optional itself, is wanted as one.
-      let name = choiceWritten(b)
-      let given = ends[i] || name != \'\' && present(.choiceOf(whole, name))
-      let t = ast.prune(.expr(var b, if given { whole } else { base }, false))
-      // A side that does not come back is whatever the other is.
+      let given = ends[i] || .choiceWritten(b, whole)
+      let h = if given { whole } else { base }
+      let t = ast.prune(.side(var b, h, arms, i, scrut))
+      // A side that does not come back is whatever the others are.
       if gone(t) {
         left.push(t)
         continue
@@ -11341,16 +11388,12 @@ e) {
       if let known = result {
         all = known
       } else {
-        // A side with no value is left to the rule for any `if`.
-        match t {
-          .unitTy => return nil,
-          _ => {}
-        }
         // An optional if one is wanted; or else the type of this side
-        // if it has a `nil` of its own, and an optional of it if not.
+        // if it has a `nil` of its own or no value, and an optional of
+        // it if not.
         if wanted {
           all = want ?? t
-        } else if !present(.choiceOf(.some(t), \'nil\')) {
+        } else if !ast.isUnit(t) && !present(.choiceOf(.some(t), \'nil\')) {
           all = .adtTy(name: \'core.Option\', args: [t])
         }
         result = .some(all)
@@ -11377,20 +11420,47 @@ e) {
         )
       }
     }
-    for i in 0 ..< 2 {
+    for i in 0 ..< sides.count {
       if !bare[i] { continue }
       var b = sides[i]
-      // Beside a side that does not come back, `nil` is what is wanted.
+      // Beside sides that do not come back, `nil` is what is wanted.
+      let h = if present(result) { result } else { hint }
+      let t = .side(var b, h, arms, i, scrut)
       if let all = result {
-        .expect(var b, all, \'`nil`\')
+        if !unify(t, all) {
+          ast.fail(
+            b.pos,
+            whats[i] ++ \' must be \' ++ ast.showType(all) ++ \', found \' ++
+              ast.showType(t),
+          )
+        }
       } else {
-        result = .some(.expr(var b, hint, false))
+        result = .some(t)
       }
     }
     if let all = result {
       for t in left { unify(t, all) }
     }
     result
+  }
+
+  // The type of the side `b`, of which `hint` is wanted: of a `match`
+  // with `arms` on a `scrut`, the `i`th, whose pattern is looked at first.
+  var .side(
+    var b:ast.Expr,
+    hint:ast.Type?,
+    arms:[ast.Arm],
+    i:I64,
+    scrut:ast.Type,
+  ):ast.Type {
+    if arms.count == 0 { return .expr(var b, hint, false) }
+    .pushScope()
+    var arm = arms[i]
+    var seen:[Bytes] = []
+    .pattern(var arm.pat, scrut, var seen)
+    let t = .expr(var b, hint, false)
+    .scopes.pop()
+    t
   }
 
   // What is written out where a type that can be made of it is wanted
@@ -11496,8 +11566,7 @@ e) {
     if let w = want { inner = optionOf(w) }
     var base = want
     if let i = inner { base = .some(i) }
-    let written = choiceWritten(arg)
-    let whole = written != \'\' && present(.choiceOf(want, written))
+    let whole = .choiceWritten(arg, want)
     let t = ast.prune(.expr(var arg, if whole { want } else { base }, false))
     let none = match t {
       .unitTy => true,
@@ -11869,7 +11938,13 @@ e) {
             .expr(var other, nil, true)
             return .unitTy
           }
-          if let made = .optional(var then, var other, hint, ternary) {
+          var sides = [then, other]
+          let whats = if ternary {
+            [\'what is before `:`\', \'what is after `:`\']
+          } else {
+            [\'`if` branch\', \'`else` branch\']
+          }
+          if let made = .optional(var sides, hint, whats, [], .unitTy) {
             return made
           }
           let t = .expr(var then, hint, false)
@@ -14234,7 +14309,16 @@ e type `T`
     let scrutTy = .infer(var scrut)
     if arms.count == 0 { ast.fail(e.pos, \'`match` has no arms\') }
     var result:ast.Type? = nil
-    for var arm in arms {
+    // Beside a `nil` that is written out, the other arms are put in
+    // `.some(...)`.
+    var sides:[ast.Expr] = if quiet { [] } else { ast.sidesOf(e) }
+    if sides.count > 0 {
+      var whats:[Bytes] = []
+      for _ in sides { whats.push(\'`match` arm\') }
+      result = .optional(var sides, hint, whats, arms, scrutTy)
+    }
+    let rest:[ast.Arm] = if present(result) { [] } else { arms }
+    for var arm in rest {
       .pushScope()
       var seen:[Bytes] = []
       .pattern(var arm.pat, scrutTy, var seen)

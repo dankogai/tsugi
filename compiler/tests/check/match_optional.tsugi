@@ -1,0 +1,79 @@
+// Beside an arm that is `nil` as it is written, the other arms of a
+// `match` are put in `.some(...)`: the whole is an optional.
+union Shape { .circle(I64), .square(I64), .dot }
+union Light { .red, .green, nil }
+let shown(l:Light):Bytes {
+  match l { .red => 'red', .green => 'green', nil => 'none' }
+}
+
+let side(s:Shape):I64? {
+  match s {
+    .square(n) => n,
+    _ => nil,
+  }
+}
+let name(n:I64):Bytes? {
+  match n { 1 => 'one', 2 => 'two', _ => nil }
+}
+// An arm that returns leaves the type to the others.
+let first(xs:[I64]):I64? {
+  match xs.count {
+    0 => return nil,
+    1 => xs[0],
+    _ => nil,
+  }
+}
+// Arms that are optionals already are left as they are, however deep
+// the `.some` is written.
+let own(n:I64, local:Bool):Bytes? {
+  match n {
+    1 => {
+      if local { return nil }
+      if n > 0 { .some('plus') } else { .some('minus') }
+    }
+    2 => .some('two'),
+    _ => nil,
+  }
+}
+
+let main() {
+  say((side(.square(3)), side(.dot), name(1), name(9), first([5]), first([])))
+  say((own(1, false), own(1, true), own(2, false), own(3, false)))
+  let n = 2
+  // With the `nil` anywhere, and with what is wanted of the whole.
+  let a = match n { 1 => 10, 2 => 20, _ => nil }
+  let b = match n { 1 => nil, _ => 1.5 }
+  let c:U8? = match n { 2 => 255, _ => nil }
+  let o:I64? = .some(4)
+  let d = match n { 2 => o, _ => nil }
+  let e = match n { 1 => 1, 2 => o, _ => nil }
+  say((a, b, c, d, e, typeOf(a), typeOf(b)))
+  // With `cond ? a : b` and `if` in it, and in them.
+  let f = match n { 1 => 1, _ => n > 1 ? 2 : nil }
+  let g = n > 5 ? 0 : match n { 2 => 7, _ => nil }
+  let h = if n > 5 { nil } else { match n { 2 => 8, _ => 9 } }
+  say((f, g, h))
+  // `if let` with an `else` is a `match`.
+  let i = if let x = o { x + 1 } else { nil }
+  let j = match o { .some(x) => x * 2, nil => nil }
+  let k = match n {
+    2 => {
+      let y = n * 100
+      y + 1
+    }
+    _ => nil,
+  }
+  say((i, j, k, (match n { 1 => 1, _ => nil }) ?? -1))
+  // A union with a `nil` of its own has that one, unless an optional
+  // of it is wanted.
+  let l:Light = match n { 2 => .green, _ => nil }
+  let m:Light = match n { 1 => .green, _ => nil }
+  let p:Light? = match n { 2 => .red, _ => nil }
+  say((shown(l), shown(m), shown(p ?? .green)))
+  // In a closure, and where an optional is taken apart.
+  let q = [1, 2, 3].map { match $0 { 2 => 'two', _ => nil } }
+  say(q)
+  if let r = match n { 2 => 'here', _ => nil } { say(r) }
+}
+
+let typeOf<T>(x:T):Bytes { T.name }

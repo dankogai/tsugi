@@ -821,3 +821,19 @@ is `let n:I64? = 1`. In an `async` function a side that waits goes its
 own way to what follows before any type is known, so there the sides
 are marked and the checker decides each when it comes to it.
 
+"Now let's fix `BigInt.text()`. IT MUST END with an 'n' !!. The whole
+point of `N.text()` is `N(nv.text())` round-trips where `nv` is a
+numerical value including BigInt." It did not: `42n` was written `42`,
+which read back is an `Int64`. Now the text ends in the `n` of the
+literal, in decimal and after `0x`, `0o` and `0b`; the digits of
+another base alone, `x.text(radix: 36)`, have none, since `n` is a
+digit there. `BigInt::parse` reads the `n` or does without, so
+`BigInt::parse(x.text().bytes)` is the number again. "After that, let
+`match` arms make an optional beside `nil`, too." So they do, by the
+rule of `cond ? a : b`, which was two sides and is now any number of
+them; `if let` with an `else` is a `match` and follows, and `e ?? nil`,
+a `match` too, is kept out. The compiler's own source showed what the
+first cut had missed: an arm that ends in an `if` whose blocks say
+`.some(...)` is an optional already, and has to be seen as one before
+it is checked.
+

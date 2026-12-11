@@ -1,0 +1,1 @@
+err_ternary_statement.tsugi:3:25: error: expected `;` or a new line, found `say`

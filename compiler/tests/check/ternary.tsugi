@@ -1,0 +1,65 @@
+// `cond ? a : b` is `if cond { a } else { b }`.
+infix operator <>: ComparisonPrecedence
+infix operator +-
+let I64::(infix <>)(a:I64, b:I64):Bool { a != b }
+let I64::(infix +-)(a:I64, b:I64):I64 { a + b - 1 }
+
+let sign(n:I64):Bytes { n < 0 ? 'minus' : n == 0 ? 'zero' : 'plus' }
+let fib(n:I64):I64 { n < 2 ? 1 : $(n - 2) + $(n - 1) }
+let abs(n:I64):I64 { n < 0 ? -n : n }
+let noted(what:Bytes, n:I64):I64 {
+  say(what)
+  n
+}
+
+let main() {
+  say((sign(-3), sign(0), sign(8), fib(20), abs(-7), abs(7)))
+  // Below every operator but `=`: what is on each side is taken whole.
+  let x = 5
+  let big = x > 3 ? x * 2 : x + 1
+  let both = x > 3 && x < 10 ? 'in' : 'out'
+  let either = x < 3 || x > 4 ? 1 + 2 * 3 : 0
+  let ranged = x > 3 ? 0 ..< x : 0 ... x
+  say((big, both, either, ranged, x <> 5 ? 'other' : 'five'))
+  // An operator of one's own, in a group or in none, binds tighter too.
+  say(x <> 4 ? x +- 1 : x +- 2)
+  // With `??`, which binds tighter, and of optionals.
+  let o:I64? = x > 3 ? .some(x) : nil
+  let none:I64? = nil
+  say((o, none ?? 0 > 3 ? -1 : 1, x > 3 ? o ?? 0 : none ?? 1))
+  // One in another: to the right without parentheses, and between `?`
+  // and `:` anything at all.
+  say((x > 9 ? 'a' : x > 4 ? 'b' : 'c', x > 4 ? x > 9 ? 'a' : 'b' : 'c'))
+  say((x > 4 ? (x > 9 ? 1 : 2) : 3, (x > 9 ? 1 : 2) == 2 ? 'two' : 'one'))
+  // Only the side that is taken is worked out.
+  say(x > 3 ? noted('left', 1) : noted('right', 2))
+  say(x < 3 ? noted('left', 1) : noted('right', 2))
+  // In an array, a map, an argument, a closure; over lines.
+  let xs = [x > 3 ? 1 : 2, x < 3 ? 3 : 4]
+  let m = [x > 3 ? 'a' : 'b': x > 3 ? 1 : 2]
+  say((xs, m, [1, 2].map { $0 > 1 ? 'many' : 'one' }))
+  let pick = x > 3
+    ? 'first'
+    : 'second'
+  let other = x < 3 ?
+    'first' :
+    'second'
+  say((pick, other, max(x > 3 ? 1.5 : 2.5, 2.0)))
+  // What is wanted of the whole is wanted of each side.
+  let wide:[U8] = [x > 3 ? 255 : 0]
+  let f:(I64):I64 = x > 3 ? { $0 + 1 } : { $0 - 1 }
+  let j:JSON = x > 3 ? [1, true] : nil
+  say((wide, f(1), j))
+  // As a statement, in a condition, and assigned.
+  var total = 0
+  total += x > 3 ? 10 : 20
+  total = total > 5 ? total * 2 : 0
+  x > 3 ? say('yes') : say('no')
+  if x > 3 ? true : false { say(total) }
+  while total > 0 ? total > 15 : false { total -= 3 }
+  say(match x > 3 ? 1 : 2 { 1 => 'one', _ => 'two' })
+  // A `?` that touches what is before it still marks an optional.
+  let t:I64? = nil
+  let u:[I64?] = [t, x > 3 ? .some(1) : nil]
+  say((u, I64?.some(2), total))
+}

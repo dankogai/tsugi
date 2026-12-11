@@ -4,6 +4,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 
 | Group                          | Operators                        | Operands              | Does                                  |
 | ------------------------------ | -------------------------------- | --------------------- | ------------------------------------- |
+| `TernaryPrecedence`            | `? :`                            | a `Bool`, and two of one type | [the one, or else the other](#choosing) |
 | `LogicalDisjunctionPrecedence` | `\|\|`                           | `Bool`                | or                                    |
 | `LogicalConjunctionPrecedence` | `&&`                             | `Bool`                | and                                   |
 | `ComparisonPrecedence`         | `==` `!=`                        | any `Equatable` type  | equal, not equal                      |
@@ -32,7 +33,7 @@ From loosest to tightest binding, in Swift's precedence groups:
   tighter than `MultiplicationPrecedence`, and has no order with
   `BitwiseShiftPrecedence`, so `a << b ** c` needs parentheses.
 - `AdditionPrecedence` and `MultiplicationPrecedence` group left to right,
-  and `??` and `**` right to left: `2 ** 3 ** 2` is `2 ** 9`. The
+  and `? :`, `??` and `**` right to left: `2 ** 3 ** 2` is `2 ** 9`. The
   comparisons, the ranges and the shifts do not chain: `a < b < c` and
   `a << b << c` are errors.
 - Both operands of a binary operator have the same type. Nothing is converted:
@@ -224,6 +225,54 @@ true
 
 `&&` and `||` work out their right side only when the left has not settled the
 answer. Their operands are `Bool` and nothing else.
+
+## Choosing
+
+```typescript
+let sign(n:I64):Bytes { n < 0 ? 'minus' : n == 0 ? 'zero' : 'plus' }
+
+let noted(what:Bytes):Bytes {
+  say('asked for ' ++ what)
+  what
+}
+
+let main() {
+  let n = 7
+  say(n % 2 == 0 ? 'even' : 'odd')
+  say((sign(-3), sign(0), sign(n)))
+  say(n > 3 && n < 10 ? n * 2 : n + 1)
+  say(n > 3 ? noted('left') : noted('right'))
+  let size = n < 10
+    ? 'small'
+    : 'large'
+  say(size)
+}
+```
+
+```text
+odd
+(minus, zero, plus)
+14
+asked for left
+left
+small
+```
+
+- `cond ? a : b` is `a` if `cond` is true and otherwise `b`: it is
+  `if cond { a } else { b }`, written as an operator. Only the one that is
+  taken is worked out.
+- `cond` is a `Bool`, and `a` and `b` are of one type, which is the type
+  of the whole.
+- It binds looser than every other operator, so each of the three is
+  taken whole: `n > 3 && n < 10 ? n * 2 : n + 1` needs no parentheses.
+  Only `=` and its like are looser, so `x = c ? a : b` and
+  `x += c ? a : b` assign what was chosen.
+- It groups to the right, so a row of them reads as `else if` does:
+  `a ? b : c ? d : e` is `a ? b : (c ? d : e)`. Between `?` and `:` is any
+  expression, another of these too.
+- The `?` has a space before it. One that touches what is before it marks
+  an optional type, `T?`, so `n > 3? a : b` is an error that says so.
+- A line may begin with `?` or with `:`, and the expression goes on.
 
 ## Bits
 

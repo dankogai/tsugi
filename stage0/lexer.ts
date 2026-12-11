@@ -556,7 +556,15 @@ export function lex(src: string, file?: string): Tok[] {
     }
     const mark = PUNCTUATION.find((p) => src.startsWith(p, i));
     if (mark !== undefined) {
-      const fix = mark === "??" ? fixity(i, i + 2) : undefined;
+      // A `?` with space before it is the one of `cond ? a : b`, an
+      // operator between values; one that touches what is before it
+      // marks an optional, `T?`.
+      const spaced = i === 0 || " \t\r\n([{,;:".includes(src[i - 1]);
+      const fix: Fix | undefined = mark === "??"
+        ? fixity(i, i + 2)
+        : mark === "?" && spaced
+        ? "infix"
+        : undefined;
       toks.push(
         fix ? { k: "op", text: mark, pos, fix } : { k: "op", text: mark, pos },
       );

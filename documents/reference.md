@@ -25,7 +25,9 @@ gentler introduction read [tour.md](tour.md) first.
   so a sign after an operator has a space before it, `a + -b`. A run that
   begins with `..` may hold dots too, as `...` and `..<` do. A run of `>`
   is a token each, so that `>>` can close two lists of type arguments.
-  `?`, `??` and `^` are tokens of their own.
+  `?`, `??` and `^` are tokens of their own. A `?` with space before it is
+  the operator of `cond ? a : b`; one that touches what is before it
+  marks an optional.
 - The spaces around an operator say where it stands, as in Swift. With
   space on both sides or on neither, `a + b` or `a+b`, it is between two
   values; with space before it only, `-x`, it is before one; and with
@@ -1211,7 +1213,8 @@ follows one. [Ref.md](Ref.md) has examples.
 ## Expressions
 
 From loosest to tightest binding, in Swift's precedence groups:
-`LogicalDisjunctionPrecedence`, `LogicalConjunctionPrecedence`,
+`TernaryPrecedence`, `LogicalDisjunctionPrecedence`,
+`LogicalConjunctionPrecedence`,
 `ComparisonPrecedence`, `NilCoalescingPrecedence`,
 `RangeFormationPrecedence`, `AdditionPrecedence`,
 `MultiplicationPrecedence`, and above it both `BitwiseShiftPrecedence` and
@@ -1219,6 +1222,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 
 | Operators                   | Operands                             | Notes                         |
 | --------------------------- | ------------------------------------ | ----------------------------- |
+| `cond ? a : b`              | a `Bool`, and two values of one type | `a` if `cond` is true, or else `b`; only that one is worked out; groups right to left |
 | `\|\|`                      | `Bool`                               | right side only if needed     |
 | `&&`                        | `Bool`                               | right side only if needed     |
 | `==` `!=`                   | any type with [`Equatable`](#standard-traits) | same level as the next row  |
@@ -1245,11 +1249,17 @@ From loosest to tightest binding, in Swift's precedence groups:
 | `await`                     | `Promise<T>`                         | the value, when it is there; in an `async` function; level of unary `-` |
 | `f(args)` `x[i]` `x.name` `x^` |                                   | calls, indexing, fields, [references](#references) |
 
-Binary operators of one level group left to right, except `??` and `**`,
-which group right to left, and comparisons, ranges and shifts, which cannot be
+Binary operators of one level group left to right, except `? :`, `??` and
+`**`, which group right to left, and comparisons, ranges and shifts, which cannot be
 chained at all: `a < b < c` is an error. Both operands of a binary operator have the same type; nothing is
 converted implicitly. Postfix forms bind tighter than unary ones, so `-x.hex`
 means `-(x.hex)`.
+
+`cond ? a : b` is `if cond { a } else { b }`. What is before the `?` is
+everything back to an assignment, what is between `?` and `:` is any
+expression, and what is after `:` is everything but an assignment, another
+`? :` included: `a ? b : c ? d : e` is `a ? b : (c ? d : e)`. The `?` has a
+space before it, and a line may begin with it or with the `:`.
 
 A program declares operators of its own as Swift does, with
 `precedencegroup Name { higherThan: A lowerThan: B associativity: right }`,

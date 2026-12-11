@@ -106,6 +106,8 @@ const SWIFT_GROUPS: [string, string, string, string[]][] = [
   ]],
 ];
 const RANGE_GROUP = "RangeFormationPrecedence";
+// The group of `cond ? a : b`, below every operator but assignment.
+const TERNARY_GROUP = "TernaryPrecedence";
 // The operators that are declared from the start, and have functions as
 // declared ones do: those of core.
 export const DECLARED_INFIX = ["**", "&**"];
@@ -451,6 +453,11 @@ export function parse(
   }
   function op(text: string): Tok {
     return expect("op", text, "`" + text + "`");
+  }
+  // Whether what was read last ended at a `}`: an `if` written with
+  // braces does, and one written `cond ? a : b` need not.
+  function closed(): boolean {
+    return toks[i - 1].k === "op" && toks[i - 1].text === "}";
   }
   function accept(text: string): boolean {
     if (at("op", text)) {
@@ -2171,7 +2178,7 @@ export function parse(
         tail = e;
       } else if (newline()) {
         stmts.push({ k: "expr", pos: e.pos, e, semi: true });
-      } else if (blockLike(e)) {
+      } else if (blockLike(e) && closed()) {
         stmts.push({ k: "expr", pos: e.pos, e, semi: false });
       } else {
         fail(
@@ -2348,6 +2355,8 @@ export function parse(
       fresh() &&
       (["+", "-", "~", "...", "..<"].includes(t.text) || t.fix === "prefix")
     ) return undefined;
+    // The `?` of `cond ? a : b`, which has space before it.
+    if (t.text === "?" && t.fix === "infix") return TERNARY_GROUP;
     const text = operator();
     const g = table.infix.get(text);
     if (g !== undefined) return g;
@@ -2395,6 +2404,35 @@ export function parse(
       }
       last = g;
       lastText = text;
+      if (g === TERNARY_GROUP) {
+        // `cond ? a : b` is `if cond { a } else { b }`. Between `?` and
+        // `:` is any expression, and after `:` what binds tighter, or
+        // another of these: `a ? b : c ? d : e` is `a ? b : (c ? d : e)`.
+        i++;
+        const then = expr();
+        if (!at("op", ":")) {
+          fail(
+            toks[i].pos,
+            "expected `:`, as in `cond ? a : b`, found " + describe(toks[i]),
+          );
+        }
+        i++;
+        const otherwise = chain(operand(), g);
+        const branch = (e: Expr): Expr => ({
+          k: "block",
+          pos: e.pos,
+          stmts: [],
+          tail: e,
+        });
+        l = {
+          k: "if",
+          pos: t.pos,
+          cond: l,
+          then: branch(then),
+          else: branch(otherwise),
+        };
+        continue;
+      }
       if (text === "..." && t.fix === "postfix") {
         // `a...`: a range with no end of its own.
         i++;
@@ -2442,7 +2480,8 @@ export function parse(
   function unordered(t: Tok, text: string, group: string): never {
     fail(
       t.pos,
-      "nothing orders `" + text + "`, of " + table.infix.get(text) +
+      "nothing orders `" + text + "`, of " +
+        (text === "?" ? TERNARY_GROUP : table.infix.get(text)) +
         ", and the operator before it, of " + group +
         ": put one in parentheses",
     );
@@ -2530,6 +2569,30 @@ export function parse(
   // `[index]` or `.name`, repeatedly. Block-like
   // expressions are excluded so that a statement such as `if c { .. }` is
   // not glued to a parenthesized expression on the next line.
+  // Whether a `?` that marks an optional is next: one that touches what
+  // is before it. With space before it, it is the `?` of `cond ? a : b`.
+  function optionalMark(): boolean {
+    return at("op", "?") && toks[i].fix === undefined;
+  }
+
+  // `x > 3? a : b`: a `?` that touches what is before it, with a value
+  // after a space, is taken for the one of `cond ? a : b`.
+  function spacedChoice() {
+    const here = toks[i].pos;
+    const next = toks[i + 1];
+    const operand = ["int", "big", "float", "lower", "upper", "str"]
+      .includes(next.k);
+    if (
+      operand && next.pos.line === here.line && next.pos.col > here.col + 1
+    ) {
+      fail(
+        here,
+        "the `?` of `cond ? a : b` has a space before it: one that " +
+          "touches what is before it marks an optional",
+      );
+    }
+  }
+
   function postfix(): Expr {
     // An `if`, `match` or block ends where its braces do, unless it was
     // put in parentheses.
@@ -2565,14 +2628,17 @@ export function parse(
         continue;
       }
       if (
-        !(at("op", "(") || at("op", "[") || at("op", ".") || at("op", "?") ||
+        !(at("op", "(") || at("op", "[") || at("op", ".") || optionalMark() ||
           at("op", "^")) ||
         fresh()
       ) break;
       trailed = false;
       // `T?` is a type: the Option of the type before it.
-      if (accept("?")) e = { k: "optional", pos: e.pos, e };
-      else if (at("op", "^")) {
+      if (optionalMark()) {
+        spacedChoice();
+        i++;
+        e = { k: "optional", pos: e.pos, e };
+      } else if (at("op", "^")) {
         noXor();
         i++;
         e = { k: "caret", pos: e.pos, e };
@@ -3272,7 +3338,9 @@ export function parse(
       inAsync = true;
       const e = exprStmt();
       inAsync = false;
-      if (!accept(";") && !at("eof") && !newline() && !blockLike(e)) {
+      if (
+        !accept(";") && !at("eof") && !newline() && !(blockLike(e) && closed())
+      ) {
         fail(
           toks[i].pos,
           "expected `;` or a new line, found " + describe(toks[i]),

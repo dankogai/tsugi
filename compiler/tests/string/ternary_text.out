@@ -1,0 +1,9 @@
+(たくさん, 多, many)
+3 items, few
+(some(é), é, nil)
+ok(多い)
+ok(())
+ok(6)
+err(1:10: expected `:`, as in `cond ? a : b`, found end of file)
+err(1:1: what is before `?` must be Bool, found Int64)
+err(1:6: the `?` of `cond ? a : b` has a space before it: one that touches what is before it marks an optional)

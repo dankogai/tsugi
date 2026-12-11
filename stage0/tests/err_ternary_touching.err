@@ -1,0 +1,1 @@
+err_ternary_touching.tsugi:3:12: error: the `?` of `cond ? a : b` has a space before it: one that touches what is before it marks an optional

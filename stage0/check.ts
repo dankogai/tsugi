@@ -4836,7 +4836,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return integral(e, l);
       }
       case "if": {
-        expect(e.cond, BOOL, "`if` condition");
+        // One written `cond ? a : b` is where its `?` is, after the
+        // condition, and its errors say so.
+        const ternary = e.pos.line > e.cond.pos.line ||
+          (e.pos.line === e.cond.pos.line && e.pos.col > e.cond.pos.col);
+        expect(e.cond, BOOL, ternary ? "what is before `?`" : "`if` condition");
         // Without an `else` there is no value to give when the condition
         // fails, so there is none at all.
         if (drop || e.else === undefined) {
@@ -4845,7 +4849,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           return UNIT;
         }
         const then = expr(e.then, hint);
-        expect(e.else, then, "`else` branch");
+        expect(e.else, then, ternary ? "what is after `:`" : "`else` branch");
         return then;
       }
       case "match": {

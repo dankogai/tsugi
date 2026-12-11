@@ -795,3 +795,17 @@ as it was, so no program that compiled means anything new. As for the
 brackets, `[(A, B):R]` was, and by Dan's choice stays, a map with a
 tuple for its key; but one type in parentheses was never a key anyone
 wrote, so `[(T):R]` is the array of functions it looks like.
+
+"Let's introduce the ternary operator `cond ? a : b`. I thought we had
+it from the beginning." It was the first thing wrong with the memoizing
+function above: `n < 2 ? 1 : ...` did not parse, and had to be written
+as an `if`. Now it is an `if`: the parser makes one of it, with a block
+on each side, so nothing after the parser knows of a new form, and only
+the side that is taken is worked out. It is in Swift's
+`TernaryPrecedence`, which was in the table with no operator in it,
+below every operator but assignment and grouping to the right. The one
+thing to settle was the `?` itself, which already marks an optional
+type, as in `I64?.some(2)`; so, as in Swift, the one with a space before
+it is the operator and the one that touches what is before it is the
+mark, and `n > 3? a : b` has an error of its own that says which is
+which.

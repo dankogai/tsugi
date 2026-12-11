@@ -237,7 +237,8 @@ bye, tsugi.
 
 ## Everything is an expression
 
-`if` and `match` produce values, so they can go anywhere a value can.
+`if` and `match` produce values, so they can go anywhere a value can;
+`cond ? a : b` is the short way to write an `if` that picks one of two.
 Braces on their own are a function, so a few statements that work out a
 value are written as one and called on the spot.
 

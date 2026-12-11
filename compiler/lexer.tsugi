@@ -824,6 +824,14 @@ extend Lexer {
       .skip(2)
       return
     }
+    // A `?` with space before it is the one of `cond ? a : b`, an
+    // operator between values; one that touches what is before it marks
+    // an optional, `T?`.
+    if c == 63 && (.i == 0 || oneOf(' \t\r\n([{,;:', .at(.i - 1))) {
+      .pushOperator('?', pos, .infix)
+      .skip(1)
+      return
+    }
     if c < 128 {
       for op in opsAt[c] {
         if .startsWith(op) {

@@ -4217,7 +4217,15 @@ extend Checker {
       }
       .binaryExpr(op, var l, var r) => .binary(var e, op, var l, var r, hint),
       .ifExpr(var cond, var then, otherwise) => {
-        .expect(var cond, .boolTy, '`if` condition')
+        // One written `cond ? a : b` is where its `?` is, after the
+        // condition, and its errors say so.
+        let ternary = e.pos.line > cond.pos.line ||
+          (e.pos.line == cond.pos.line && e.pos.col > cond.pos.col)
+        .expect(var cond, .boolTy, if ternary {
+          'what is before `?`'
+        } else {
+          '`if` condition'
+        })
         // Without an `else` there is no value to give when the condition
         // fails, so there is none at all.
         if var other = otherwise {
@@ -4227,7 +4235,11 @@ extend Checker {
             return .unitTy
           }
           let t = .expr(var then, hint, false)
-          .expect(var other, t, '`else` branch')
+          .expect(var other, t, if ternary {
+            'what is after `:`'
+          } else {
+            '`else` branch'
+          })
           return t
         }
         .expr(var then, nil, true)

@@ -93,6 +93,8 @@ let swiftGroups = [
   ),
 ]
 let rangeGroup = 'RangeFormationPrecedence'
+// The group of `cond ? a : b`, below every operator but assignment.
+let ternaryGroup = 'TernaryPrecedence'
 
 // The operators that are declared from the start, and have functions as
 // declared ones do: those of core.
@@ -408,6 +410,11 @@ let expression(pos:ast.Pos, node:ast.Node):ast.Expr {
   ast.expr(pos: pos, node: node)
 }
 
+// One side of `cond ? a : b`: `e` as the block an `if` has.
+let branch(e:ast.Expr):ast.Expr {
+  expression(e.pos, .blockExpr(stmts: [], tail: .some(e)))
+}
+
 // A `Text` literal: a call of `stringLiteral` in core.tsugi on its
 // UTF-8, which the lexer has seen to be that.
 let stringOf(pos:ast.Pos, utf8:ast.Expr):ast.Expr {
@@ -578,6 +585,10 @@ extend Parser {
     }
     .next()
   }
+
+  // Whether what was read last ended at a `}`: an `if` written with
+  // braces does, and one written `cond ? a : b` need not.
+  let .closed():Bool { .peek(-1).kind == .op && .peek(-1).text == '}' }
 
   var .op(text:Bytes):lexer.Tok {
     if !.isOp(text) {
@@ -2608,7 +2619,7 @@ extend Parser {
         tail = .some(e)
       } else if .newline() {
         stmts.push(statement(e, true))
-      } else if blockLike(e) {
+      } else if blockLike(e) && .closed() {
         stmts.push(statement(e, false))
       } else {
         ast.fail(
@@ -2761,6 +2772,8 @@ extend Parser {
       (lexer.has(['+', '-', '~', '...', '..<'], t.text) || t.fix == .prefix) {
       return nil
     }
+    // The `?` of `cond ? a : b`, which has space before it.
+    if t.text == '?' && t.fix == .infix { return .some(ternaryGroup) }
     let text = .operator()
     if let g = .table.infix[text] { return .some(g) }
     // An operator that is no other kind, after a value: one that wants
@@ -2808,6 +2821,27 @@ extend Parser {
       }
       last = g
       lastText = text
+      if g == ternaryGroup {
+        // `cond ? a : b` is `if cond { a } else { b }`. Between `?` and
+        // `:` is any expression, and after `:` what binds tighter, or
+        // another of these: `a ? b : c ? d : e` is `a ? b : (c ? d : e)`.
+        .i += 1
+        let then = .expr()
+        if !.isOp(':') {
+          ast.fail(
+            .tok().pos,
+            'expected `:`, as in `cond ? a : b`, found ' ++ describe(.tok()),
+          )
+        }
+        .i += 1
+        let otherwise = .chain(.operand(), .some(g))
+        l = expression(t.pos, .ifExpr(
+          cond: l,
+          then: branch(then),
+          otherwise: .some(branch(otherwise)),
+        ))
+        continue
+      }
       if text == '...' && t.fix == .postfix {
         // `a...`: a range with no end of its own.
         .i += 1
@@ -2853,7 +2887,8 @@ extend Parser {
   let .unordered(t:lexer.Tok, text:Bytes, group:Bytes) {
     ast.fail(
       t.pos,
-      'nothing orders `' ++ text ++ '`, of ' ++ (.table.infix[text] ?? '') ++
+      'nothing orders `' ++ text ++ '`, of ' ++
+        (if text == '?' { ternaryGroup } else { .table.infix[text] ?? '' }) ++
         ', and the operator before it, of ' ++ group ++
         ': put one in parentheses',
     )
@@ -2932,6 +2967,28 @@ extend Parser {
   // `[index]` or `.name`, repeatedly. Block-like expressions are excluded
   // so that a statement such as `if c { .. }` is not glued to a
   // parenthesized expression on the next line.
+  // Whether a `?` that marks an optional is next: one that touches what
+  // is before it. With space before it, it is the `?` of `cond ? a : b`.
+  let .optionalMark():Bool { .isOp('?') && .tok().fix == .unset }
+
+  // `x > 3? a : b`: a `?` that touches what is before it, with a value
+  // after a space, is taken for the one of `cond ? a : b`.
+  let .spacedChoice() {
+    let here = .tok().pos
+    let next = .peek(1)
+    let k = next.kind
+    let operand = k == .intLit || k == .bigLit || k == .floatLit ||
+      k == .lower || k == .upper || k == .strLit || k == .textLit ||
+      k == .tmplHead
+    if operand && next.pos.line == here.line && next.pos.col > here.col + 1 {
+      ast.fail(
+        here,
+        'the `?` of `cond ? a : b` has a space before it: one that ' ++
+          'touches what is before it marks an optional',
+      )
+    }
+  }
+
   var .postfix():ast.Expr {
     // An `if`, `match` or block ends where its braces do, unless it was
     // put in parentheses.
@@ -2969,13 +3026,15 @@ extend Parser {
         e = expression(after.pos, .unaryExpr(op: 'x' ++ after.text, e: e))
         continue
       }
-      if !(.isOp('(') || .isOp('[') || .isOp('.') || .isOp('?') ||
+      if !(.isOp('(') || .isOp('[') || .isOp('.') || .optionalMark() ||
         .isOp('^')) || .fresh() {
         break
       }
       trailed = false
       // `T?` is a type: the Option of the type before it.
-      if .accept('?') {
+      if .optionalMark() {
+        .spacedChoice()
+        .i += 1
         e = expression(e.pos, .optionalExpr(e: e))
       } else if .isOp('^') {
         .noXor()
@@ -3721,7 +3780,7 @@ extend Parser {
         let e = .exprStmt()
         .inAsync = false
         let ended = .accept(';') || .tok().kind == .eof || .newline()
-        if !ended && !blockLike(e) {
+        if !ended && !(blockLike(e) && .closed()) {
           ast.fail(
             .tok().pos,
             'expected `;` or a new line, found ' ++ describe(.tok()),

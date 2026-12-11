@@ -1,0 +1,4 @@
+let main() {
+  let x = 5
+  say(x > 3 ? 1 : 'one')
+}

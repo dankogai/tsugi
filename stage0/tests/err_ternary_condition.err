@@ -1,0 +1,1 @@
+err_ternary_condition.tsugi:3:7: error: what is before `?` must be Bool, found Int64

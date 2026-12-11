@@ -1,0 +1,4 @@
+let main() {
+  let x = 5
+  let n = x > 3 ? 1 : 2 say(n)
+}

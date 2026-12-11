@@ -103,7 +103,11 @@ arithmetic operators call functions of the type:
 | `a &* b` | `a.timesNocheck(b)` |
 | `a &/ b` | `a.divNocheck(b)` |
 
-The numbers have these functions too, so `3.plus(4)` is 7.
+The numbers have these functions too, so `3.plus(4)` is 7. The first
+four and `unaryPlus` are what the trait
+[`Arithmetic`](trait.md#the-number-traits) asks for, which every number
+and every complex number implements: `a + b` of a `T:Arithmetic` adds
+any of them.
 
 ```typescript
 struct Money { .cents:I64 }

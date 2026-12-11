@@ -1,0 +1,2 @@
+let flip<T:Arithmetic>(a:T):T { -a }
+let main() { say(flip(7)) }

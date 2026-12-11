@@ -1,0 +1,5 @@
+struct Money { .cents:I64 }
+extend Money:Numeric {
+  let .abs():Money { Money(.cents.abs()) }
+}
+let main() { say(Money(-1).abs().cents) }

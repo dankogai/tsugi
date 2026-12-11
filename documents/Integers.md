@@ -412,9 +412,11 @@ let main() {
   `Int64`: what a [range](Range.md) is walked and counted with.
 - Every number is a `Numeric`, with `x.abs()`, the number without its
   sign. The least value of a signed type has no positive, and traps.
-- `Numeric` asks for the arithmetic too, so a generic function of
-  `T:Numeric`, `T:Integer` or `T:FloatingPoint` can add and multiply:
-  `let sum<T:Numeric>(xs:[T], zero:T):T` may do `s = s + x`.
+- `Numeric` refines `Arithmetic`, which asks for the arithmetic, so a
+  generic function of `T:Arithmetic`, `T:Numeric`, `T:Integer` or
+  `T:FloatingPoint` can add and multiply:
+  `let sum<T:Numeric>(xs:[T], zero:T):T` may do `s = s + x`. One of
+  `T:Arithmetic` takes [complex numbers](Complex.md#arithmetic) too.
 
 ```typescript
 let main() {

@@ -1,0 +1,2 @@
+let size<T:Numeric>(x:T):T { x.abs() }
+let main() { say(size(Complex(3.0, 4.0))) }

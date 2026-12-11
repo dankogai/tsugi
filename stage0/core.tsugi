@@ -225,17 +225,22 @@ let bigDigitsEnd(s:Bytes):I64 {
 // The number as hex float text, such as `+0x1.8p+1`.
 // ---- Numbers ----
 
-// What every number has: the number without its sign, which for the least
-// of a signed integer type does not fit and traps, and the arithmetic of
-// `+`, `-`, `*`, `/` and unary `+`, as functions: `a.plus(b)` is `a + b`.
-// With these a type parameter of a number trait can be added and so on.
-trait Numeric {
-  let .abs():Self
+// What can be added and so on, the numbers and the complex numbers: the
+// arithmetic of `+`, `-`, `*`, `/` and unary `+`, as functions, so
+// `a.plus(b)` is `a + b`. With these a type parameter of the trait, or of
+// a number trait, can be added and so on.
+trait Arithmetic {
   let .plus(y:Self):Self
   let .minus(y:Self):Self
   let .times(y:Self):Self
   let .div(y:Self):Self
   let .unaryPlus():Self
+}
+
+// What every number has besides: the number without its sign, which for
+// the least of a signed integer type does not fit and traps.
+trait Numeric: Arithmetic {
+  let .abs():Self
 }
 
 // The integers: the greatest and the least of the type, the integer
@@ -345,13 +350,15 @@ let flipBit(var b:Bool) { b = !b }
 // true` as 200 + 100 of a UInt8, and `&+`, `&-` and `&*` wrap around.
 typealias Bit = Bool
 
-extend Bool:Numeric {
-  let .abs():Bool { self }
+extend Bool:Arithmetic {
   let .plus(y:Bool):Bool { bitOf(.i64 + y.i64) }
   let .minus(y:Bool):Bool { bitOf(.i64 - y.i64) }
   let .times(y:Bool):Bool { self && y }
   let .div(y:Bool):Bool { bitOf(.i64 / y.i64) }
   let .unaryPlus():Bool { self }
+}
+extend Bool:Numeric {
+  let .abs():Bool { self }
 }
 
 extend Bool {
@@ -652,85 +659,105 @@ trait FloatingPoint: Numeric + ElementaryFunctions + Printable {
   let .hex:Text
 }
 
-extend I8:Numeric {
-  let .abs():I8 { if self < 0 { -self } else { self } }
+extend I8:Arithmetic {
   let .plus(y:I8):I8 { self + y }
   let .minus(y:I8):I8 { self - y }
   let .times(y:I8):I8 { self * y }
   let .div(y:I8):I8 { self / y }
   let .unaryPlus():I8 { self }
 }
-extend I16:Numeric {
-  let .abs():I16 { if self < 0 { -self } else { self } }
+extend I8:Numeric {
+  let .abs():I8 { if self < 0 { -self } else { self } }
+}
+extend I16:Arithmetic {
   let .plus(y:I16):I16 { self + y }
   let .minus(y:I16):I16 { self - y }
   let .times(y:I16):I16 { self * y }
   let .div(y:I16):I16 { self / y }
   let .unaryPlus():I16 { self }
 }
-extend I32:Numeric {
-  let .abs():I32 { if self < 0 { -self } else { self } }
+extend I16:Numeric {
+  let .abs():I16 { if self < 0 { -self } else { self } }
+}
+extend I32:Arithmetic {
   let .plus(y:I32):I32 { self + y }
   let .minus(y:I32):I32 { self - y }
   let .times(y:I32):I32 { self * y }
   let .div(y:I32):I32 { self / y }
   let .unaryPlus():I32 { self }
 }
-extend I64:Numeric {
-  let .abs():I64 { if self < 0 { -self } else { self } }
+extend I32:Numeric {
+  let .abs():I32 { if self < 0 { -self } else { self } }
+}
+extend I64:Arithmetic {
   let .plus(y:I64):I64 { self + y }
   let .minus(y:I64):I64 { self - y }
   let .times(y:I64):I64 { self * y }
   let .div(y:I64):I64 { self / y }
   let .unaryPlus():I64 { self }
 }
-extend U8:Numeric {
-  let .abs():U8 { self }
+extend I64:Numeric {
+  let .abs():I64 { if self < 0 { -self } else { self } }
+}
+extend U8:Arithmetic {
   let .plus(y:U8):U8 { self + y }
   let .minus(y:U8):U8 { self - y }
   let .times(y:U8):U8 { self * y }
   let .div(y:U8):U8 { self / y }
   let .unaryPlus():U8 { self }
 }
-extend U16:Numeric {
-  let .abs():U16 { self }
+extend U8:Numeric {
+  let .abs():U8 { self }
+}
+extend U16:Arithmetic {
   let .plus(y:U16):U16 { self + y }
   let .minus(y:U16):U16 { self - y }
   let .times(y:U16):U16 { self * y }
   let .div(y:U16):U16 { self / y }
   let .unaryPlus():U16 { self }
 }
-extend U32:Numeric {
-  let .abs():U32 { self }
+extend U16:Numeric {
+  let .abs():U16 { self }
+}
+extend U32:Arithmetic {
   let .plus(y:U32):U32 { self + y }
   let .minus(y:U32):U32 { self - y }
   let .times(y:U32):U32 { self * y }
   let .div(y:U32):U32 { self / y }
   let .unaryPlus():U32 { self }
 }
-extend U64:Numeric {
-  let .abs():U64 { self }
+extend U32:Numeric {
+  let .abs():U32 { self }
+}
+extend U64:Arithmetic {
   let .plus(y:U64):U64 { self + y }
   let .minus(y:U64):U64 { self - y }
   let .times(y:U64):U64 { self * y }
   let .div(y:U64):U64 { self / y }
   let .unaryPlus():U64 { self }
 }
-extend F64:Numeric {
-  let .abs():F64 { abs64(self) }
+extend U64:Numeric {
+  let .abs():U64 { self }
+}
+extend F64:Arithmetic {
   let .plus(y:F64):F64 { self + y }
   let .minus(y:F64):F64 { self - y }
   let .times(y:F64):F64 { self * y }
   let .div(y:F64):F64 { self / y }
   let .unaryPlus():F64 { self }
 }
-extend F32:Numeric {
-  let .abs():F32 { abs32(self) }
+extend F64:Numeric {
+  let .abs():F64 { abs64(self) }
+}
+extend F32:Arithmetic {
   let .plus(y:F32):F32 { self + y }
   let .minus(y:F32):F32 { self - y }
   let .times(y:F32):F32 { self * y }
   let .div(y:F32):F32 { self / y }
   let .unaryPlus():F32 { self }
+}
+extend F32:Numeric {
+  let .abs():F32 { abs32(self) }
 }
 
 extend I8:Strideable {
@@ -2749,19 +2776,8 @@ extend Complex<F:FloatingPoint> {
     }
   }
 
-  // `z + w`, `z - w`, `z * w`, `z / w`, `-z` and `+z`.
-  let .plus(w:Complex<F>):Complex<F> {
-    ::fromF64(cplx(.real.f64 + w.real.f64, .imag.f64 + w.imag.f64))
-  }
-  let .minus(w:Complex<F>):Complex<F> {
-    ::fromF64(cplx(.real.f64 - w.real.f64, .imag.f64 - w.imag.f64))
-  }
-  let .times(w:Complex<F>):Complex<F> {
-    ::fromF64(complexTimes(.f64, w.f64))
-  }
-  let .div(w:Complex<F>):Complex<F> { ::fromF64(complexDiv(.f64, w.f64)) }
+  // `-z`.
   let .unaryMinus():Complex<F> { ::fromF64(cplx(-.real.f64, -.imag.f64)) }
-  let .unaryPlus():Complex<F> { self }
 
   // `x - yi`, C11's `conj`, and the number on the Riemann sphere, `cproj`:
   // every infinity is the one of `+inf` and the sign of the imaginary part.
@@ -2782,6 +2798,22 @@ extend Complex<F:FloatingPoint> {
   let .hex:Text {
     textOf('(' ++ .real.hex.bytes ++ .imag.hex.bytes ++ '.i)')
   }
+}
+
+// `z + w`, `z - w`, `z * w`, `z / w` and `+z`. A complex number is not
+// Numeric: its `abs` is a float.
+extend Complex<F:FloatingPoint>:Arithmetic {
+  let .plus(w:Complex<F>):Complex<F> {
+    ::fromF64(cplx(.real.f64 + w.real.f64, .imag.f64 + w.imag.f64))
+  }
+  let .minus(w:Complex<F>):Complex<F> {
+    ::fromF64(cplx(.real.f64 - w.real.f64, .imag.f64 - w.imag.f64))
+  }
+  let .times(w:Complex<F>):Complex<F> {
+    ::fromF64(complexTimes(.f64, w.f64))
+  }
+  let .div(w:Complex<F>):Complex<F> { ::fromF64(complexDiv(.f64, w.f64)) }
+  let .unaryPlus():Complex<F> { self }
 }
 
 // `(1.0+2.0.i)`: each part with a point, and `-` for `+` if the imaginary

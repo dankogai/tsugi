@@ -1,0 +1,1 @@
+err_numeric_alone.tsugi:2:1: error: `Money` must implement `Arithmetic` too, which `Numeric` refines

@@ -1,0 +1,64 @@
+// One trait adds numbers and complex numbers alike.
+let sum<T:Arithmetic>(a:T, b:T):T { a + b }
+let mean<T:Arithmetic>(xs:[T], zero:T, count:T):T {
+  var s = zero
+  for x in xs { s = s + x }
+  s / count
+}
+let twice<T:Arithmetic>(x:T):T { x.plus(x) }
+let poly<T:Arithmetic>(x:T, a:T, b:T):T { a * x * x - b * x + +a }
+
+// A type of the program's joins them with the five functions.
+struct Money { .cents:I64 }
+extend Money:Arithmetic {
+  let .plus(y:Money):Money { Money(.cents + y.cents) }
+  let .minus(y:Money):Money { Money(.cents - y.cents) }
+  let .times(y:Money):Money { Money(.cents * y.cents / 100) }
+  let .div(y:Money):Money { Money(.cents * 100 / y.cents) }
+  let .unaryPlus():Money { self }
+}
+// And is a Numeric once it has `abs` too.
+extend Money:Numeric {
+  let .abs():Money { Money(.cents.abs()) }
+}
+
+// A trait that refines Arithmetic has the arithmetic.
+trait Scalable: Arithmetic { let ::unit:Self }
+extend I64:Scalable { let ::unit:I64 = 1 }
+extend Money:Scalable { let ::unit = Money(100) }
+let doubled<T:Scalable>(x:T):T { x * (T::unit + T::unit) }
+
+let half<T:FloatingPoint>(x:T, two:T):T { x / two }
+let next<T:Integer>(x:T, one:T):T { x + one }
+let size<T:Numeric>(x:T, y:T):T { (x - y).abs() }
+
+let main() {
+  say(sum(1, 2))
+  say(sum(1.5, 2.0))
+  say(sum(U8(200), U8(55)))
+  say(sum(F32(0.5), F32(0.25)))
+  say(sum(true, false))
+  say(sum(Complex(1.0, 2.0), Complex(3.0, 4.0)))
+  say(mean([1, 2, 3, 6], 0, 4))
+  say(mean([1.0, 2.0, 4.0], 0.0, 3.0))
+  say(mean([Complex(1.0, 1.0), Complex(3.0, -5.0)], Complex(0.0, 0.0),
+    Complex(2.0, 0.0)))
+  say(twice(21))
+  say(twice(Complex(0.5, -0.25)))
+  say(poly(3, 2, 1))
+  say(poly(0.5, 4.0, 2.0))
+  say(poly(Complex(0.0, 1.0), Complex(1.0, 0.0), Complex(0.0, 2.0)))
+  // A number trait still has the arithmetic.
+  say(half(3.0, 2.0))
+  say(next(I8(41), 1))
+  say(size(3, 10))
+  say(size(BigInt(3), BigInt(10)))
+  say(sum(BigInt(1) << 70, BigInt(1)))
+  say(sum(Money(150), Money(275)).cents)
+  say(mean([Money(100), Money(250)], Money(0), Money(200)).cents)
+  say(poly(Money(300), Money(200), Money(100)).cents)
+  say(size(Money(100), Money(350)).cents)
+  say(abs(Money(-5)).cents)
+  say(doubled(21))
+  say(doubled(Money(250)).cents)
+}

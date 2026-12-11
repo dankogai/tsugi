@@ -1,0 +1,1 @@
+err_arithmetic_abs.tsugi:1:35: error: `T` is not known to have a function `abs`; give it a trait that does

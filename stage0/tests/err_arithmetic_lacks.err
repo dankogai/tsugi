@@ -1,0 +1,1 @@
+err_arithmetic_lacks.tsugi:2:1: error: this extension lacks `div`, which `Arithmetic` asks for

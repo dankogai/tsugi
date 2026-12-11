@@ -509,7 +509,7 @@ extend BigInt {
   }
 }
 
-extend BigInt:Numeric {
+extend BigInt:Arithmetic {
   let .plus(y:BigInt):BigInt {
     if ._negative == y._negative {
       return bigMake(._negative, bigAdd(._limbs, y._limbs))
@@ -530,6 +530,8 @@ extend BigInt:Numeric {
   // the number divided, as with the other integers.
   let .div(y:BigInt):BigInt { .quotRem(y).quot }
   let .unaryPlus():BigInt { self }
+}
+extend BigInt:Numeric {
   let .abs():BigInt { BigInt(false, ._limbs) }
 }
 extend BigInt:SignedInteger {

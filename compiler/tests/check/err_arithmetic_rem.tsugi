@@ -1,0 +1,2 @@
+let rest<T:Arithmetic>(a:T, b:T):T { a % b }
+let main() { say(rest(7, 2)) }

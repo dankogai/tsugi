@@ -151,7 +151,7 @@ type `T` turns out to be; nothing is looked up while it runs.
 On a type parameter, as on any type but a number, `a + b` is
 `a.plus(b)`, so with a trait that asks for `let .plus(y:Self):Self`,
 `sum = sum + x` works: see [operators.md](operators.md#arithmetic). The
-numbers have `plus` already, from [`Numeric`](#the-number-traits).
+numbers have `plus` already, from [`Arithmetic`](#the-number-traits).
 
 ## Operators
 
@@ -534,11 +534,12 @@ sets have in common, and gives them `map`, `filter`, `reduce` and
 
 ## The number traits
 
-Six more traits say what kind of number a type is.
+Eight more traits say what kind of number a type is.
 
 | Trait             | Types                               | Asks for                      |
 | ----------------- | ----------------------------------- | ----------------------------- |
-| `Numeric`         | every integer and float type, and `BigInt` | `x.abs()`, and `a.plus(b)`, `a.minus(b)`, `a.times(b)`, `a.div(b)` and `a.unaryPlus()`, which are `+`, `-`, `*`, `/` and `+a` |
+| `Arithmetic`      | every integer and float type, `Bool`, `BigInt`, `Complex<F>` | `a.plus(b)`, `a.minus(b)`, `a.times(b)`, `a.div(b)` and `a.unaryPlus()`, which are `+`, `-`, `*`, `/` and `+a` |
+| `Numeric`         | every integer and float type, `Bool`, `BigInt` | `x.abs()`; and `Arithmetic` |
 | `Strideable`      | `I8` to `I64`, `U8` to `U64`, `Byte` | `T::max`, `T::min`, `x.advanced(by: n)`, `x.distance(to: y)`: what a [range](Range.md) is of |
 | `Integer`         | `I8` to `I64`, `U8` to `U64`        | what `Strideable` has, and `x.i64`, `T::fromI64(n)`, `x.hex`, `a.rem(b)`, `T::pow(base, exponent, mod)`, and `a.plusNocheck(b)`, `minusNocheck`, `timesNocheck` and `divNocheck`, which are `&+`, `&-`, `&*` and `&/`; and `Numeric`, `Equatable`, `Comparable` and `Printable` |
 | `SignedInteger`   | `I8`, `I16`, `I32`, `I64`, `BigInt` | `a.unaryMinus()`, which is `-a` |
@@ -559,6 +560,8 @@ let total<T:Numeric>(xs:[T], zero:T):T {
   s
 }
 
+let twice<T:Arithmetic>(x:T):T { x + x }
+
 let top<T:FloatingPoint>(x:T):T { T::greatestFiniteMagnitude }
 
 let main() {
@@ -570,6 +573,8 @@ let main() {
   say(size(-3.5))
   say(total([1, 2, 3], 0))
   say(total([0.5, 0.25], 0.0))
+  say(twice(21))
+  say(twice(Complex(1.5, -2.0)))
   say(I8(100).plusChecked(28))
   say(top(1.0))
   say(top(F32(1.0)))
@@ -585,6 +590,8 @@ let main() {
 3.5
 6
 0.75
+42
+(3.0-4.0.i)
 err(overflow)
 1.7976931348623157e+308
 3.40282347e+38
@@ -609,9 +616,17 @@ err(overflow)
   `ElementaryFunctions` takes [complex numbers](Complex.md#functions) as
   well as floats. `sin`, `exp`, `sqrt` and the others at the top are
   such functions.
-- The traits ask for the arithmetic, so `a + b` of a `T:Numeric` is
-  `a.plus(b)`, which on a number type is the machine's `+`. `-a` needs
-  `SignedInteger` or `FloatingPoint`, and `%` and `&+` need `Integer`.
+- `Arithmetic` asks for the arithmetic, and `Numeric` refines it, as
+  `Integer` and `FloatingPoint` refine `Numeric`: so `a + b` of a
+  `T:Arithmetic` or of a `T:Numeric` is `a.plus(b)`, which on a number
+  type is the machine's `+`. `-a` needs `SignedInteger` or
+  `FloatingPoint`, and `%` and `&+` need `Integer`.
+- A [complex number](Complex.md) is `Arithmetic` and not `Numeric`:
+  its `abs` is a float, not another complex number. So a function that
+  only adds and multiplies takes a `T:Arithmetic`, and has numbers and
+  complex numbers alike.
+- A type of your own is `Arithmetic` with the five functions, in an
+  `extend Money:Arithmetic { ... }`, and `Numeric` with `abs` besides.
 
 ## What a trait does not have
 

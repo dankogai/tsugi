@@ -380,8 +380,9 @@ Every standard type is known by its bare name, and several by two:
 | `World`, `Value`                                  | [World.md](World.md)                 |
 
 and so is every standard trait: `Printable`, `Equatable`, `Comparable`,
-`Hashable`, `Sequence`, `Numeric`, `Integer`, `SignedInteger`,
-`UnsignedInteger` and `FloatingPoint`. [trait.md](trait.md) has them.
+`Hashable`, `Sequence`, `Arithmetic`, `Numeric`, `Integer`,
+`SignedInteger`, `UnsignedInteger` and `FloatingPoint`.
+[trait.md](trait.md) has them.
 
 A type's name, called, converts to it:
 

@@ -1025,15 +1025,15 @@ generic code too, so `nan <= nan` is false as IEEE 754 has it. For every
 other type `<=` and `>=` are defined by `less` as above, which for an array
 holding a `nan` makes them true where `<` is false.
 
-Six traits sort the number types, and each type implements those that
+Nine traits sort the number types, and each type implements those that
 fit it:
 
 ```ts
-trait Numeric {
-  let .abs():Self
+trait Arithmetic {
   let .plus(y:Self):Self; let .minus(y:Self):Self
   let .times(y:Self):Self; let .div(y:Self):Self; let .unaryPlus():Self
 }
+trait Numeric: Arithmetic { let .abs():Self }
 trait Strideable: Comparable {
   let ::max:Self; let ::min:Self
   let .advanced(by:Int64):Self; let .distance(to:Self):Int64
@@ -1073,8 +1073,11 @@ trait FloatingPoint: Numeric + ElementaryFunctions + Printable {
 }
 ```
 
-`Numeric` is every integer and float type, and `Bool`, the integer of
-one bit; `Integer` every integer type, each of which is also
+`Arithmetic` is what can be added, subtracted, multiplied and divided:
+every `Numeric` type, and `Complex<F>`, which is not `Numeric` since its
+`abs` is a float.
+`Numeric` is every integer and float type, `BigInt`, and `Bool`, the
+integer of one bit; `Integer` every integer type, each of which is also
 `SignedInteger` or `UnsignedInteger`; `BinaryInteger` is every integer
 type, `Byte` and `BigInt`, and gives them
 [`bits`](Integers.md#one-by-one); and

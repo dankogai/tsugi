@@ -8618,22 +8618,23 @@ let bounded(
   out
 }
 
-// Every trait that `of` refines, directly or through another.
+// Every trait that `of` refines, directly or through another: each is
+// followed by those it refines, as stage0 lists them.
 let refined(info:Info, of:Bytes):[Bytes] {
   var out:[Bytes] = []
-  var todo = [of]
-  while todo.count > 0 {
-    let t = todo.pop()
-    if let known = info.traits[t] {
-      for s in known.supers {
-        if !ast.has(out, s) {
-          out.push(s)
-          todo.push(s)
-        }
+  refining(info, of, var out)
+  out
+}
+
+let refining(info:Info, of:Bytes, var out:[Bytes]) {
+  if let known = info.traits[of] {
+    for s in known.supers {
+      if !ast.has(out, s) {
+        out.push(s)
+        refining(info, s, var out)
       }
     }
   }
-  out
 }
 
 let typePos(t:ast.TypeExpr):ast.Pos {

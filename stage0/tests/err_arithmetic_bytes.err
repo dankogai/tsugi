@@ -1,0 +1,1 @@
+err_arithmetic_bytes.tsugi:2:18: error: `Bytes` does not implement `Arithmetic`

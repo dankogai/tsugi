@@ -1,0 +1,2 @@
+let size<T:Arithmetic>(x:T):T { x.abs() }
+let main() { say(size(-3)) }

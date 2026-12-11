@@ -31,8 +31,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   give one to every type of the trait. Spaces say where an operator
   stands, as in Swift: `a + b` or `a+b`, and `-x`
 - names and operators past ASCII, as Swift has them: `café`, `次`, `±`
-- the number traits: every number is `Numeric`, with `x.abs()` and the
-  arithmetic, so generic code can add; the
+- the number traits: every number, and every complex number, is
+  `Arithmetic`, so generic code can add; every number is `Numeric`,
+  with `x.abs()`; the
   integers are `Integer`, with `T::max` and `T::min`, and
   `SignedInteger` or `UnsignedInteger`; the floats are `FloatingPoint`,
   with `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`,

@@ -108,6 +108,10 @@ true
 - `+`, `-`, `*`, `/` and unary `-` and `+` are the functions `plus`,
   `minus`, `times`, `div`, `unaryMinus` and `unaryPlus`, as on any type
   that has them; see [operators.md](operators.md#arithmetic).
+- A complex number is [`Arithmetic`](trait.md#the-number-traits), the
+  trait of what `+`, `-`, `*` and `/` work on, as every number is: a
+  function of `T:Arithmetic` takes either. It is not `Numeric`, which
+  asks for an `abs` of the type itself, and `z.abs` is a float.
 - A float beside a complex number, on either side, is taken as one:
   `1.0 / z` is `Complex::fromReal(1.0) / z`. It must be of the parts'
   type.
@@ -304,6 +308,28 @@ let main() {
 ```text
 2
 (1.4142135623730951+1.4142135623730949.i)
+```
+
+So does a generic function of `Arithmetic`, which has the operators:
+
+```typescript
+let mean<T:Arithmetic>(xs:[T], zero:T, count:T):T {
+  var sum = zero
+  for x in xs { sum = sum + x }
+  sum / count
+}
+
+let main() {
+  say(mean([1, 2, 6], 0, 3))
+  say(mean([1.0, 2.5], 0.0, 2.0))
+  say(mean([1.0 + 1.0.i, 3.0 - 5.0.i], 0.0 + 0.0.i, 2.0 + 0.0.i))
+}
+```
+
+```text
+3
+1.75
+(2.0-2.0.i)
 ```
 
 ## Gaussian integers

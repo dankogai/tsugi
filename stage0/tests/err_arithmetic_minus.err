@@ -1,0 +1,1 @@
+err_arithmetic_minus.tsugi:1:33: error: `T` is not known to have a function `unaryMinus`; give it a trait that does

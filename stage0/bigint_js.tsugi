@@ -107,13 +107,15 @@ extend BigInt {
   }
 }
 
-extend BigInt:Numeric {
+extend BigInt:Arithmetic {
   let .plus(y:BigInt):BigInt { jsAdd(self, y) }
   let .minus(y:BigInt):BigInt { jsSub(self, y) }
   let .times(y:BigInt):BigInt { jsMul(self, y) }
   // The quotient drops its fraction, as with the other integers.
   let .div(y:BigInt):BigInt { jsDiv(self, y) }
   let .unaryPlus():BigInt { self }
+}
+extend BigInt:Numeric {
   let .abs():BigInt { jsAbs(self) }
 }
 extend BigInt:SignedInteger {

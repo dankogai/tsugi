@@ -1,0 +1,8 @@
+struct Money { .cents:I64 }
+extend Money:Arithmetic {
+  let .plus(y:Money):Money { Money(.cents + y.cents) }
+  let .minus(y:Money):Money { Money(.cents - y.cents) }
+  let .times(y:Money):Money { Money(.cents * y.cents) }
+  let .unaryPlus():Money { self }
+}
+let main() { say(Money(1).plus(Money(2)).cents) }

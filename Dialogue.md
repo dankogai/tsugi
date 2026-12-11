@@ -960,3 +960,14 @@ the bounds of the type parameter choose, or write `Byte('a')`. "1 and
 parameter, as one beside an operator does, and `Byte('a')` says what
 nothing else does. The bounds do not choose, so `after('a')` is still of
 `Bytes`: what `'a'` is does not turn on which traits `Bytes` has.
+
+"Please explain \"Now add `plus` and the rest on the number types\"." The
+entry was half done already: the numbers had `plus` and the rest, from
+`Numeric`, but `Numeric` asks for an `abs` of the type itself and a
+complex number's is a float, so no one trait had both; and a trait of the
+program's could not take a number's own `plus`. Two ways were put: split
+the arithmetic out of `Numeric`, or let an extension count the functions
+a type already has. "Yes, implement 1": `Arithmetic` asks for `plus`,
+`minus`, `times`, `div` and `unaryPlus`, `Numeric` refines it and keeps
+`abs`, and `Complex<F>` implements it, so a `T:Arithmetic` adds numbers
+and complex numbers alike. The other way stays in the list.

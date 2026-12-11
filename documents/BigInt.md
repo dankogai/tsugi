@@ -363,8 +363,9 @@ true
 
 ## Traits
 
-`BigInt` is `Numeric`, `SignedInteger`, `Equatable`, `Comparable`,
-`Hashable` and `Printable`, so a function of any of those takes one:
+`BigInt` is `Arithmetic`, `Numeric`, `SignedInteger`, `Equatable`,
+`Comparable`, `Hashable` and `Printable`, so a function of any of those
+takes one:
 
 ```typescript
 let sum<T:Numeric>(xs:[T], zero:T):T {

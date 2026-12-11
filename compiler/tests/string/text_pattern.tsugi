@@ -1,0 +1,82 @@
+// A Text literal as a pattern: the Text that is equal to it matches.
+union Verb { .get, .post, .other(Text) }
+
+let answer(s:Text):Bool? {
+  match s {
+    "yes" => true,
+    "はい" => true,
+    "no" => false,
+    "いいえ" => false,
+    "" => false,
+    _ => nil,
+  }
+}
+
+let verb(s:Text):Verb {
+  match s {
+    "GET" => .get,
+    "POST" => .post,
+    other => .other(other),
+  }
+}
+
+let route(method:Text, path:Text):Text {
+  match (method, path) {
+    ("GET", "/") => "home",
+    ("GET", p) => `page ${p}`,
+    ("POST", _) => "form",
+    (_, _) => "refused",
+  }
+}
+
+// Written in more ways than one, a literal is the same Text.
+let written(s:Text):I64 {
+  match s {
+    "caf\u{e9}" => 1,
+    """two
+lines""" => 2,
+    "a \"quote\"" => 3,
+    `plain` => 4,
+    _ => 0,
+  }
+}
+
+let show(var w:World, src:Text) {
+  say(`${src} => ${w.eval(src)}`)
+}
+
+let main() {
+  say((answer("yes"), answer("はい"), answer("no"), answer("いいえ")))
+  say((answer(""), answer("maybe"), answer("YES"), answer("ye" ++ "s")))
+  for s in ["GET", "POST", "PUT", "HEAD"] {
+    match verb(s) {
+      .get => say("get"),
+      .post => say("post"),
+      .other("PUT") => say("put, which is another"),
+      .other(name) => say(name),
+    }
+  }
+  say((route("GET", "/"), route("GET", "/a"), route("POST", "/")))
+  say(route("PUT", ""))
+  let found:Text? = .some("鍵")
+  say(match found {
+    .some("鍵") => "the key",
+    .some(_) => "another",
+    nil => "none",
+  })
+  if let "次" = "次" { say("next") }
+  say((written("café"), written("two\nlines"), written("a \"quote\"")))
+  say((written("plain"), written("cafe")))
+  let words = ["on", "off", "x"]
+  say(words.map({ match $0 { "on" => 1, "off" => 0, _ => -1 } }))
+  // Bytes and Text side by side, each matched by a literal of its own.
+  let pair = ('raw', "written")
+  say(match pair {
+    ('raw', "written") => "both",
+    (_, _) => "neither",
+  })
+  // In what is evaluated as the program runs.
+  var w = World()
+  show(var w, "let pick(s:Text):I64 { match s { \"on\" => 1, _ => 0 } }")
+  show(var w, "(pick(\"on\"), pick(\"off\"), pick(\"\"))")
+}

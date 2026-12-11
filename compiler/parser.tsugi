@@ -3604,6 +3604,11 @@ extend Parser {
       }
       ast.fail(.tok().pos, 'expected an integer, found ' ++ describe(.tok()))
     }
+    if t.kind == .textLit {
+      // `"yes"`: the Text that is equal to it.
+      .i += 1
+      return ast.pattern(pos: pos, node: .strPat(value: t.text, text: true))
+    }
     if t.kind == .strLit {
       // `'yes'`: Bytes, or the one Byte, which the type matched says.
       let next = .peek(1)

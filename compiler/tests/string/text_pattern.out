@@ -1,0 +1,16 @@
+(some(true), some(true), some(false), some(false))
+(some(false), nil, nil, some(true))
+get
+post
+put, which is another
+HEAD
+(home, page /a, form)
+refused
+the key
+next
+(1, 2, 3)
+(4, 0)
+[1, 0, -1]
+both
+let pick(s:Text):I64 { match s { "on" => 1, _ => 0 } } => ok(())
+(pick("on"), pick("off"), pick("")) => ok((1, 0, 0))

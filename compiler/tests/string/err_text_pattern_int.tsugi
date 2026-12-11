@@ -1,0 +1,7 @@
+let main() {
+  let n = 5
+  match n {
+    "five" => say(1),
+    _ => say(0),
+  }
+}

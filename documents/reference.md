@@ -1451,6 +1451,7 @@ they name parameters, `=> { x in ... }`, or stand in parentheses.
 | `1...` `...9` `..<10` | likewise, with one end                                    |
 | `true` `false`        | that `Bool`                                               |
 | `'yes'` `''`          | the `Bytes` equal to it                                   |
+| `"yes"` `""`          | the `Text` equal to it. Not read by stage0                |
 | `'a'` `'\n'`          | on a `Byte`, that `Byte`: a literal of one byte           |
 | `'a'...'z'` `'a'..<'z'` `'a'...` `...'z'` | a `Byte` in that range              |
 | `nil`                 | the choice `nil` of the union matched, or the `nil` of `Nil` |
@@ -1467,6 +1468,11 @@ A `Bytes` literal in a pattern is what the type matched makes it. On
 `Bytes`, and where nothing says what is matched, it matches the `Bytes`
 equal to it, of any length. On a `Byte` it must be of one byte, and is
 that `Byte`. A `match` on `Bytes` needs a catch-all arm.
+
+A `Text` literal in a pattern, `"yes"` or `"""yes"""`, matches the
+`Text` equal to it, and nothing of another type. A template with
+`${...}` in it is not a pattern. A `match` on a `Text` needs a catch-all
+arm.
 
 A choice in a pattern is one of the union that is matched, so the union
 is not named, whichever module declares it; the type of what is matched

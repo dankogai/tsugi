@@ -325,6 +325,60 @@ some(2)
 - A Text is `Hashable`: a key of a [map](Map.md), an element of a
   [set](Set.md).
 
+## A pattern
+
+A Text literal is a pattern in `match`: the Text that is equal to it
+fits.
+
+```typescript
+let answer(s:Text):Bool? {
+  match s {
+    "yes" => true
+    "はい" => true
+    "no" => false
+    "いいえ" => false
+    _ => nil
+  }
+}
+
+let route(method:Text, path:Text):Text {
+  match (method, path) {
+    ("GET", "/") => "home"
+    ("GET", p) => `page ${p}`
+    ("POST", _) => "form"
+    (_, _) => "refused"
+  }
+}
+
+let main() {
+  say((answer("yes"), answer("はい"), answer("いいえ"), answer("maybe")))
+  say((route("GET", "/"), route("GET", "/a"), route("PUT", "/")))
+  say(match "caf\u{e9}" {
+    "cafe\u{301}" => "with an accent after",
+    "café" => "one code point",
+    _ => "neither",
+  })
+}
+```
+
+```text
+(some(true), some(true), some(false), nil)
+(home, page /a, refused)
+one code point
+```
+
+- The literal is one in quotes, `"yes"` or `"""yes"""`, with the
+  [escapes](#literals) it takes anywhere. A [template](#templates) with
+  a `${...}` in it is no pattern: it is worked out, not written.
+- Equal is what `==` says, so nothing is normalized here either.
+- A `match` on a Text always needs a catch-all arm, `_` or a name: no
+  list of literals has every Text in it.
+- Arms are tried in order, each compared in turn. It nests, in a tuple's
+  pattern or a choice's, and `if let` takes it as it takes any pattern.
+- A Text literal matches a Text only, and a
+  [`Bytes` literal](Bytes.md#a-pattern) `Bytes` only:
+  `match "yes" { 'yes' => ... }` is an error.
+
 ## A sequence
 
 A Text is a `Sequence<Character>`, so it has everything
@@ -681,7 +735,7 @@ nil
   free.
 - Searching and splitting, but for what a [`RegExp`](RegExp.md) does:
   `/é/.test(s)`, `/\s+/.splitted(s)`.
-- A literal for a `Character`, and patterns that are Text literals.
+- A literal for a `Character`.
 - Literals in stage0.
 
 The rules are stated in full in the [reference](reference.md#texts).

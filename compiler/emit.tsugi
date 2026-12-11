@@ -2180,9 +2180,15 @@ extend Code {
         out.push('(br_if ' ++ next ++ ' (i64.ne ' ++ localGet(v, t) ++
           ' (i64.const ' ++ text ++ ')))')
       }
-      .strPat(value) => {
+      .strPat(value, text) => {
+        // A Text is matched by the Bytes it keeps, its one field.
+        let got = if text {
+          '(struct.get ' ++ .em^.heapType(t) ++ ' 0 ' ++ localGet(v, t) ++ ')'
+        } else {
+          localGet(v, t)
+        }
         out.push('(br_if ' ++ next ++ ' (i32.eqz (call ' ++
-          .em^.helper(t, 'eq') ++ ' ' ++ localGet(v, t) ++ ' ' ++
+          .em^.helper(.bytesTy, 'eq') ++ ' ' ++ got ++ ' ' ++
           .em^.stringLit(value) ++ ')))')
       }
       .rangePat(lo, hi, closed, _) => {

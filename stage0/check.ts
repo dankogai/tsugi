@@ -6048,7 +6048,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       p.k === "wild" || p.k === "bind" ||
       (p.k === "tuple" && p.args.every(open));
     if (arms.some((a) => open(a.pat))) return;
-    if (ty.k === "adt" && !isTupleName(ty.name)) {
+    // No list of literals has every Text in it.
+    if (ty.k === "adt" && !isTupleName(ty.name) && ty.name !== STRING) {
       for (const c of info.adts.get(ty.name)!.ctors) {
         const covered = arms.some((a) =>
           a.pat.k === "ctor" && a.pat.ctor === c.name && a.pat.args.every(open)

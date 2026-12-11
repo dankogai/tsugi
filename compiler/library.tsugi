@@ -705,8 +705,9 @@ export recursive union PatternNode {
   // `byte` for `\'a\'` where a Byte is matched: the number of that Byte,
   // which the checker makes of a `.strPat`.
   .intPat(text:Bytes, byte:Bool = false),
-  // `\'yes\'`: the Bytes that are equal to these.
-  .strPat(value:Bytes),
+  // `\'yes\'`: the Bytes that are equal to these. `text` for `"yes"`: the
+  // Text of these, which are its UTF-8.
+  .strPat(value:Bytes, text:Bool = false),
   // `lo...hi` and `lo..<hi`, integer literals, either of which may be left
   // out, as in `lo...` and `..<hi`.
   // `byte` for `\'a\'...\'z\'`: the ends are the numbers of Bytes.
@@ -7135,6 +7136,11 @@ prefix) {
         )
       }
       ast.fail(.tok().pos, \'expected an integer, found \' ++ describe(.tok()))
+    }
+    if t.kind == .textLit {
+      // `"yes"`: the Text that is equal to it.
+      .i += 1
+      return ast.pattern(pos: pos, node: .strPat(value: t.text, text: true))
     }
     if t.kind == .strLit {
       // `\'yes\'`: Bytes, or the one Byte, which the type matched says.
@@ -15197,11 +15203,16 @@ t))
           mut: mut,
         )
       }
-      .strPat(value) => {
-        // Where a Byte is matched, a literal of one byte is that Byte,
-        // kept as its number. Anywhere else it is Bytes, which those
-        // equal to it match.
-        if ast.kind(ast.prune(ty)) == \'byte\' {
+      .strPat(value, text) => {
+        // `"yes"` is a Text, which the Text equal to it matches. Where a
+        // Byte is matched, a literal of one byte is that Byte, kept as
+        // its number. Anywhere else it is Bytes, which those equal to it
+        // match.
+        if text {
+          if !unify(ty, .adtTy(name: stringName, args: [])) {
+            ast.fail(p.pos, \'Text pattern cannot match \' ++ ast.showType(ty))
+          }
+        } else if ast.kind(ast.prune(ty)) == \'byte\' {
           if value.count != 1 {
             ast.fail(
               p.pos,
@@ -15386,7 +15397,8 @@ t))
     let tuple = ast.isTuple(ty)
     match ty {
       .adtTy(name, _, _) => {
-        if tuple {
+        // No list of literals has every Text in it.
+        if tuple || name == stringName {
           ast.fail(
             pos,
             \'`match` on \' ++ ast.showType(ty) ++ \' needs a catch-all arm\',
@@ -17965,7 +17977,12 @@ export extend Machine {
         true
       }
       .intPat(text: text) => intOf(v) == literal(text),
-      .strPat(value) => bytesOf(v) == value,
+      .strPat(value, text) => {
+        // A Text is matched by the Bytes it keeps, its one field.
+        if text { bytesOf(fieldsOf(v)[0]) == value } else {
+          bytesOf(v) == value
+        }
+      }
       .rangePat(lo, hi, closed, _) => {
         let n = intOf(v)
         let less = { (a:I64, b:I64):Bool in

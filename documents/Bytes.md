@@ -489,8 +489,8 @@ the key
   that [`Byte`](#byte), and there a literal of another length is an
   error; on `Bytes` it is the Bytes of one byte. A
   [range](Range.md#bytes), `'a'...'z'`, matches a `Byte` only.
-- There is no such pattern for a [`Text`](Text.md) yet: compare it with
-  `==`.
+- A [`Text`](Text.md#a-pattern) is matched by a Text literal, `"yes"`,
+  in the same way, and not by a `Bytes` literal.
 
 ## Traps
 

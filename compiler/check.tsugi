@@ -7619,11 +7619,16 @@ extend Checker {
           mut: mut,
         )
       }
-      .strPat(value) => {
-        // Where a Byte is matched, a literal of one byte is that Byte,
-        // kept as its number. Anywhere else it is Bytes, which those
-        // equal to it match.
-        if ast.kind(ast.prune(ty)) == 'byte' {
+      .strPat(value, text) => {
+        // `"yes"` is a Text, which the Text equal to it matches. Where a
+        // Byte is matched, a literal of one byte is that Byte, kept as
+        // its number. Anywhere else it is Bytes, which those equal to it
+        // match.
+        if text {
+          if !unify(ty, .adtTy(name: stringName, args: [])) {
+            ast.fail(p.pos, 'Text pattern cannot match ' ++ ast.showType(ty))
+          }
+        } else if ast.kind(ast.prune(ty)) == 'byte' {
           if value.count != 1 {
             ast.fail(
               p.pos,
@@ -7802,7 +7807,8 @@ extend Checker {
     let tuple = ast.isTuple(ty)
     match ty {
       .adtTy(name, _, _) => {
-        if tuple {
+        // No list of literals has every Text in it.
+        if tuple || name == stringName {
           ast.fail(
             pos,
             '`match` on ' ++ ast.showType(ty) ++ ' needs a catch-all arm',

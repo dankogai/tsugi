@@ -695,8 +695,9 @@ export recursive union PatternNode {
   // `byte` for `'a'` where a Byte is matched: the number of that Byte,
   // which the checker makes of a `.strPat`.
   .intPat(text:Bytes, byte:Bool = false),
-  // `'yes'`: the Bytes that are equal to these.
-  .strPat(value:Bytes),
+  // `'yes'`: the Bytes that are equal to these. `text` for `"yes"`: the
+  // Text of these, which are its UTF-8.
+  .strPat(value:Bytes, text:Bool = false),
   // `lo...hi` and `lo..<hi`, integer literals, either of which may be left
   // out, as in `lo...` and `..<hi`.
   // `byte` for `'a'...'z'`: the ends are the numbers of Bytes.

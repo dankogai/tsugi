@@ -942,3 +942,10 @@ says what it is, as it does for the literal as a value: on a `Byte` the
 one `Byte`, and on `Bytes` the Bytes equal to it, of any length. No list
 of literals has every `Bytes` in it, so such a `match` keeps its
 catch-all arm. A `Text` literal as a pattern waits.
+
+"Now add a `Text` literal as a pattern." A Text keeps its UTF-8 as
+Bytes and is equal to another when those are, so `"yes"` in a pattern is
+the Bytes pattern again, looking at what the Text keeps. It is in the
+tsugi compiler only, as the literal itself is: stage0 reads no `"..."`.
+A `match` on a Text needs its catch-all arm, which the check for a
+struct, having no choices to go through, would have let it do without.

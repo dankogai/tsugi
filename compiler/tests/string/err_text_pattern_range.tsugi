@@ -1,0 +1,6 @@
+let main() {
+  match "q" {
+    "a"..."z" => say(1),
+    _ => say(0),
+  }
+}

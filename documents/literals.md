@@ -10,6 +10,7 @@ page for each type says what can be done with the value.
 | Bool     | `true` `false`, and `0` `1` where one is wanted | [`Bool`](Bool.md#a-bit)    |
 | nil      | `nil`                          | [`T?`, or `Nil`](Optional.md#nil)           |
 | text     | `'text'`                       | [`Bytes`](Bytes.md)                         |
+| one byte | `'a'` `'\t'` `'\x9f'`          | [`Byte`](Bytes.md#byte), where one is wanted |
 | Text     | `"text"` `"""text"""` `` `n is ${n}` `` | [`Text`](Text.md)                           |
 | array    | `[1, 2, 3]` `[]`               | [`[T]`](Array.md)                           |
 | map      | `['a': 1, 'b': 2]` `[:]`       | [`[K:V]`](Map.md)                          |

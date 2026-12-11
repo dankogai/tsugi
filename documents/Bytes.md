@@ -55,14 +55,23 @@ tab	here, quote ", byte A
 A `Byte` is one element of a `Bytes`. It is not a number: it prints as
 the character it stands for, and there is no arithmetic on it. Its
 number is `b.u8`, a [`U8`](Integers.md#other-sizes), and `n.byte` is the
-byte of a `U8`.
+byte of a `U8`. It is written as a literal of one byte, `'a'`, where a
+`Byte` is wanted.
 
 ```typescript
 let upper(s:Bytes):Bytes {
   bytes(s.map { b in
-    let c = b.u8
-    if c >= 97 && c <= 122 { (c - 32).byte } else { b }
+    if b >= 'a' && b <= 'z' { (b.u8 - 32).byte } else { b }
   })
+}
+
+let kind(b:Byte):Bytes {
+  match b {
+    ' ' => 'a space',
+    '\n' => 'a new line',
+    '\x9f' => 'past ASCII',
+    _ => 'another',
+  }
 }
 
 let main() {
@@ -72,7 +81,7 @@ let main() {
   say(s[0].u8.byte)
   say(s.map { $0 })
   say(s.map { $0.u8 })
-  say(s[0] == 't'[0])
+  say(s[0] == 't')
   say(s[0] < s[1])
   say(Byte(65))
   say(I64(s[0]) + 1)
@@ -82,6 +91,11 @@ let main() {
   b.bits[1].flip()
   b.bits[5] = true
   say(b)
+  let tab:Byte = '\t'
+  var word:[Byte] = ['o', 'k']
+  word.push('!')
+  say((tab.u8, bytes(word), kind(' '), kind(s[1])))
+  say(('a'.count, 'a'[0] == 'a'))
 }
 ```
 
@@ -98,6 +112,8 @@ A
 TSUGI
 ([false, false, true, false, true, true, true, false], true)
 c
+(9, ok!, a space, another)
+(1, true)
 ```
 
 | Written    | Result  | Does                                                |
@@ -112,8 +128,18 @@ c
 - A `Byte` is `Equatable`, `Comparable`, `Hashable` and `Printable`, so
   bytes can be compared, sorted, and be the keys of a map or the
   elements of a set.
-- There is no literal for one byte: `'a'[0]` is the byte of `a`, and
-  `Byte(97)` the same.
+- A literal of one byte is a `Byte` where one is wanted: in
+  `let b:Byte = 'a'`, beside a `Byte` in `b == 'a'` and `'a' <= b`, as an
+  argument, an element of a `[Byte]`, a key or a field. It takes the
+  [escapes](#escapes) a `Bytes` takes: `'\t'`, `'\x9f'`, `'\''`. Where
+  nothing wants a `Byte` it is the `Bytes` it always was: `'a'.count` is
+  1, and `'a'[0]` is its byte, as `Byte(97)` is.
+- One byte it must be: `let b:Byte = 'ab'` is an error, and so are `''`
+  and a character past ASCII written as itself, which is more than one
+  byte.
+- It is a pattern too: `match b { 'a' => ..., '\n' => ..., _ => ... }`.
+  A `match` on a `Byte` needs its catch-all, and such a pattern matches a
+  `Byte` only, not an integer and not a `Bytes`.
 - `b.bits` is the bits of its number, as
   [an integer's](Integers.md#one-by-one) are: `b.bits[i]` is the one
   worth 2^i, with `i` from 0 to 7. `b.bits[i] = true` and

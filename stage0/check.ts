@@ -2540,7 +2540,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // The type of the two operands of a comparison, which is one type.
   // Float literals on the left take theirs from the right.
   function sides(l: Expr, r: Expr, what: string): Type {
-    if (literal(l) && !literal(r)) {
+    // A literal of one byte may be a Byte, if the other side is one.
+    const one = (e: Expr) => e.k === "str" && e.value.length === 1;
+    if ((literal(l) || one(l)) && !literal(r) && !one(r)) {
       const t = expr(r);
       expect(l, t, what);
       return t;
@@ -3570,6 +3572,21 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         }
         return FLOAT;
       case "str":
+        // Where a Byte is wanted, a literal of one byte is that Byte: it
+        // is kept as its number, as a Byte is.
+        if (hint !== undefined && prune(hint).k === "byte") {
+          if (e.value.length !== 1) {
+            fail(
+              e.pos,
+              "this literal has " + e.value.length +
+                " bytes: a `Byte` is written with one",
+            );
+          }
+          const text = String(e.value.charCodeAt(0));
+          replace(e, { k: "int", pos: e.pos, text });
+          return BYTE;
+        }
+        return BYTES;
       case "typename":
         return BYTES;
       case "optional":
@@ -5838,6 +5855,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         p.local = declare(p.name, ty, p.pos, p.mut ?? false);
         return;
       case "int":
+        if (p.byte) {
+          if (!unify(ty, BYTE)) {
+            fail(p.pos, "Byte pattern cannot match " + showType(ty));
+          }
+          return;
+        }
         if (prune(ty).k !== "sized" && !unify(ty, INT)) {
           fail(p.pos, "integer pattern cannot match " + showType(ty));
         }

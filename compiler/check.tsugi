@@ -466,7 +466,7 @@ let integerGap(arms:[ast.Arm], t:ast.Type):I64? {
   var spans:[(I64, I64)] = []
   for a in arms {
     match a.pat.node {
-      .intPat(text) => {
+      .intPat(text: text) => {
         if fits(text, t) {
           let n = patternKey(text, t)
           spans.push((n, n))
@@ -2464,6 +2464,14 @@ let owned(t:ast.Type):Bool {
   }
 }
 
+// Whether `e` is a literal of one byte, `'a'`.
+let oneByte(e:ast.Expr):Bool {
+  match e.node {
+    .strExpr(value) => value.count == 1,
+    _ => false,
+  }
+}
+
 // Whether `t` is Bool, the integer of one bit.
 let isBit(t:ast.Type):Bool { ast.kind(ast.prune(t)) == 'bool' }
 
@@ -3013,7 +3021,8 @@ extend Checker {
   // The type of the two operands of a comparison, which is one type.
   // Float literals on the left take theirs from the right.
   var .sides(var l:ast.Expr, var r:ast.Expr, what:Bytes):ast.Type {
-    if literal(l) && !literal(r) {
+    // A literal of one byte may be a Byte, if the other side is one.
+    if (literal(l) || oneByte(l)) && !literal(r) && !oneByte(r) {
       let t = .infer(var r)
       .expect(var l, t, what)
       return t
@@ -4231,7 +4240,24 @@ extend Checker {
         }
         .floatTy
       }
-      .strExpr => .bytesTy,
+      .strExpr(value) => {
+        // Where a Byte is wanted, a literal of one byte is that Byte: it
+        // is kept as its number, as a Byte is.
+        if let want = hint {
+          if ast.kind(ast.prune(want)) == 'byte' {
+            if value.count != 1 {
+              ast.fail(
+                e.pos,
+                'this literal has ' ++ value.count.text().bytes ++
+                  ' bytes: a `Byte` is written with one',
+              )
+            }
+            e.node = .intExpr(text: I64(value[0]).text().bytes)
+            return .byteTy
+          }
+        }
+        .bytesTy
+      }
       .typeNameExpr => .bytesTy,
       .optionalExpr => {
         if !present(.typeWritten(e)) { ast.fail(e.pos, notOptional) }
@@ -7571,6 +7597,11 @@ extend Checker {
           local: .declare(name, ty, p.pos, mut),
           mut: mut,
         )
+      }
+      .intPat(byte: true) => {
+        if !unify(ty, .byteTy) {
+          ast.fail(p.pos, 'Byte pattern cannot match ' ++ ast.showType(ty))
+        }
       }
       .intPat => {
         if ast.kind(ast.prune(ty)) != 'sized' && !unify(ty, .intTy) {

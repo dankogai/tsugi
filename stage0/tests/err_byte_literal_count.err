@@ -1,0 +1,1 @@
+err_byte_literal_count.tsugi:2:16: error: this literal has 2 bytes: a `Byte` is written with one

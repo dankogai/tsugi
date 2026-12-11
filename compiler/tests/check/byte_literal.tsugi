@@ -1,0 +1,79 @@
+// A literal of one byte is a Byte where one is wanted: `'a'`, `'\t'`,
+// `'\x9f'`. Anywhere else it is the Bytes it always was.
+struct Key { .code:Byte, .shift:Bool = false }
+
+let kind(b:Byte):Bytes {
+  match b {
+    'a' => 'the first',
+    '\n' => 'a new line',
+    '\x9f' => 'past ASCII',
+    '\'' => 'a quote',
+    _ => 'another',
+  }
+}
+
+let vowel(b:Byte):Bool {
+  match b {
+    'a' => true,
+    'e' => true,
+    'i' => true,
+    'o' => true,
+    'u' => true,
+    _ => false,
+  }
+}
+
+let classify(pair:(Byte, I64)):Bytes {
+  match pair {
+    ('a', 0) => 'first',
+    ('z', n) => 'last',
+    (_, _) => 'other',
+  }
+}
+
+let isLower(b:Byte):Bool { b >= 'a' && b <= 'z' }
+
+let upper(s:Bytes):Bytes {
+  bytes(s.map({ if isLower($0) { ($0.u8 - 32).byte } else { $0 } }))
+}
+
+let main() {
+  let a:Byte = 'a'
+  let tab:Byte = '\t'
+  let high:Byte = '\x9f'
+  let zero:Byte = '\0'
+  say((a, a.u8, tab.u8, high.u8, zero.u8))
+  // Beside a Byte, on either side of a comparison.
+  let s = 'tsugi\n'
+  say((s[0] == 't', 't' == s[0], s[1] != 's', 'u' < s[0], s[5] == '\n'))
+  say((a === 'a', 'b' !== a, a <= 'a', 'a' > a))
+  // As an argument, an element, a key and a field.
+  var bs:[Byte] = ['o', 'k']
+  bs.push('!')
+  bs[0] = 'O'
+  say((bs, bytes(bs), kind(s[0]), kind('a'), kind(s[5]), kind(high)))
+  say((kind('\''), isLower('q'), isLower('Q'), upper('tsugi 5.2')))
+  let counts:[Byte:I64] = ['a': 1, 'b': 2]
+  say((counts['a'], counts['c']))
+  var seen = Set<Byte>()
+  seen.insert('x')
+  say((seen.has('x'), seen.has('z')))
+  let k = Key(code: 'q')
+  say((k.code, Key('w', true).code == 'w'))
+  // In a pattern, alone and in a tuple.
+  say((classify(('a', 0)), classify(('z', 5)), classify(('a', 1))))
+  say((s.filter({ vowel($0) }), s.filter({ $0 != 'u' && $0 != '\n' })))
+  var count = 0
+  for b in s { if b == 'u' || b == 'g' { count += 1 } }
+  say(count)
+  // In an optional that is written as one.
+  let first:Byte? = .some('a')
+  if let b = first { say(b == 'a') }
+  let none:Byte? = nil
+  say((first ?? '-', none ?? '-', s.find('g')))
+  // With nothing wanted it is Bytes still.
+  let one = 'a'
+  say((one.count, one == 'a', 'a' == one, one[0] == 'a', 'a' ++ 'b'))
+  // The bits of one.
+  say(('a'[0].bits[0], a.bits.count))
+}

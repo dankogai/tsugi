@@ -2176,7 +2176,7 @@ extend Code {
       .bindPat(_, local, _) => {
         out.push(.bindLocal(local, t, .shared(t, localGet(v, t))))
       }
-      .intPat(text) => {
+      .intPat(text: text) => {
         out.push('(br_if ' ++ next ++ ' (i64.ne ' ++ localGet(v, t) ++
           ' (i64.const ' ++ text ++ ')))')
       }

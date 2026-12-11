@@ -911,3 +911,16 @@ exact however far apart the numbers are; and a `Float32`'s is the
 `Float64`'s, which is exact and so fits. Twelve hundred random pairs
 agree with a JavaScript engine to the bit. The wrapping operators stay
 out: `1.5 &+ 2.0` is still an error.
+
+"Before adding a literal for one `Byte`, how's that expressed? Like
+'a', '\t', and '\x9f' like C or Tsugi's Bytes which `.count` is 1?"
+Both, as it turned out: it is written as C writes it, and it is the
+Bytes literal the language has. `'a'` could not be made a new kind of
+literal, since it is a Bytes already; but a literal is the type that is
+wanted of it, as `200` is a `U8` and `1` a `Bool`, so one of a single
+byte is a `Byte` where a `Byte` is wanted, and the Bytes it always was
+anywhere else. Any other count is an error there. "Yes, implement it":
+it is a pattern of `match` too, kept as the byte's number, and a
+comparison looks at the other side first when the literal is on the
+left, so `'a' <= b` works as `b >= 'a'` does. A range of them,
+`'a'...'z'`, waits.

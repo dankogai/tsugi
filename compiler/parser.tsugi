@@ -3582,6 +3582,19 @@ extend Parser {
       }
       ast.fail(.tok().pos, 'expected an integer, found ' ++ describe(.tok()))
     }
+    if t.kind == .strLit {
+      // `'a'`: the Byte that a literal of one byte is, kept as its number.
+      .i += 1
+      if t.text.count != 1 {
+        ast.fail(
+          pos,
+          'this literal has ' ++ t.text.count.text().bytes ++
+            ' bytes: a `Byte` is written with one',
+        )
+      }
+      let text = I64(t.text[0]).text().bytes
+      return ast.pattern(pos: pos, node: .intPat(text: text, byte: true))
+    }
     if let lo = .patternInt() {
       if !.isOp('...') && !.isOp('..<') {
         return ast.pattern(pos: pos, node: .intPat(text: lo))

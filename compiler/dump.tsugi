@@ -124,7 +124,10 @@ let pattern(p:ast.Pattern, depth:I64, label:Bytes) {
       line(depth, label ++ 'bind' ++ pos ++ ' ' ++ name ++
         noted('local', local) ++ if mut { ' var' } else { '' })
     }
-    .intPat(text) => line(depth, label ++ 'int' ++ pos ++ ' ' ++ text),
+    .intPat(text, byte) => {
+      let kind = if byte { ' byte' } else { '' }
+      line(depth, label ++ 'int' ++ pos ++ ' ' ++ text ++ kind)
+    }
     .rangePat(lo, hi, closed) => {
       let text = ast.rangeText(lo, hi, closed)
       line(depth, label ++ 'range' ++ pos ++ ' ' ++ text)

@@ -1,0 +1,15 @@
+(a, 97, 9, 159, 0)
+(true, true, false, false, true)
+(true, true, true, false)
+([O, k, !], Ok!, another, the first, a new line, past ASCII)
+(a quote, true, false, TSUGI 5.2)
+(some(1), nil)
+(true, false)
+(q, true)
+(first, last, other)
+([u, i], [t, s, g, i])
+2
+true
+(a, -, some(3))
+(1, true, true, true, ab)
+(true, 8)

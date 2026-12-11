@@ -2272,7 +2272,7 @@ export extend Machine {
         f.bind(local, v)
         true
       }
-      .intPat(text) => intOf(v) == literal(text),
+      .intPat(text: text) => intOf(v) == literal(text),
       .rangePat(lo, hi, closed) => {
         let n = intOf(v)
         let less = { (a:I64, b:I64):Bool in

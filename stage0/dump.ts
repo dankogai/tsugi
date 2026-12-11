@@ -97,7 +97,7 @@ export function dump(program: Program): string {
           head + " " + p.name + note("local", p.local) + (p.mut ? " var" : ""),
         );
       case "int":
-        return line(depth, head + " " + p.text);
+        return line(depth, head + " " + p.text + (p.byte ? " byte" : ""));
       case "range":
         return line(depth, head + " " + rangeText(p));
       case "bool":

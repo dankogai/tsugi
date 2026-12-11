@@ -1,0 +1,6 @@
+let main() {
+  match 'a' {
+    'a' => say(1),
+    _ => say(0),
+  }
+}

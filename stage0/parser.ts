@@ -3165,6 +3165,19 @@ export function parse(
       i++;
       return { k: "bool", pos, value: t.text === "true" };
     }
+    if (t.k === "str") {
+      // `'a'`: the Byte that a literal of one byte is, kept as its number.
+      i++;
+      if (t.text.length !== 1) {
+        fail(
+          pos,
+          "this literal has " + t.text.length +
+            " bytes: a `Byte` is written with one",
+        );
+      }
+      const text = String(t.text.charCodeAt(0));
+      return { k: "int", pos, text, byte: true };
+    }
     if (at("kw", "nil")) {
       i++;
       return { k: "ctor", pos, name: "nil", args: [], std: true };

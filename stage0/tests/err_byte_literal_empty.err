@@ -1,0 +1,1 @@
+err_byte_literal_empty.tsugi:2:25: error: this literal has 0 bytes: a `Byte` is written with one

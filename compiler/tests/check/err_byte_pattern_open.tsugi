@@ -1,0 +1,5 @@
+let main() {
+  match 'tsugi'[0] {
+    't' => say(1),
+  }
+}

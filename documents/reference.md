@@ -66,6 +66,7 @@ gentler introduction read [tour.md](tour.md) first.
 | Bool    | `true` `false`                   | and `0` and `1` where a `Bool` is wanted: see [Bool.md](Bool.md#a-bit) |
 | nil     | `nil`                            | `nil` where a `T?` is wanted, else the value of `Nil`   |
 | Bytes   | `'text'` `'''text'''`            | printable ASCII and escapes; `'''` may span lines        |
+| `Byte`  | `'a'` `'\t'` `'\x9f'`            | a `Bytes` literal of one byte, where a `Byte` is wanted; see [Bytes.md](Bytes.md#byte) |
 | Text    | `"text"` `"""text"""` `` `n: ${n}` `` | UTF-8 and escapes; see [Texts](#texts). Not read by stage0 |
 | array   | `[1, 2, 3]` `[]`                 | all elements of one type                                 |
 | map     | `['a': 1, 'b': 2]` `[:]`         | all keys of one type, all values of one type             |
@@ -1447,6 +1448,7 @@ they name parameters, `=> { x in ... }`, or stand in parentheses.
 | `1...9` `0..<10`      | an integer of the type matched in that range              |
 | `1...` `...9` `..<10` | likewise, with one end                                    |
 | `true` `false`        | that `Bool`                                               |
+| `'a'` `'\n'`          | that `Byte`: a literal of one byte                        |
 | `nil`                 | the choice `nil` of the union matched, or the `nil` of `Nil` |
 | `(p, q)`              | a tuple, if its members fit the sub-patterns              |
 | `( p )`               | what `p` fits                                             |

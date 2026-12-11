@@ -430,6 +430,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `T` is there
 - unions with positional fields; nested, literal and wildcard patterns,
   and ranges as patterns: `match n { ..<0 => ..., 1...9 => ... }`
+- a literal of one byte, `'a'`, `'\t'` or `'\x9f'`, is a `Byte` where
+  one is wanted, and a pattern of one: `b == 'a'`,
+  `match b { '\n' => ..., _ => ... }`
 - `RegExp`, regular expressions in PCRE's syntax with an engine of its
   own: `/(\w+)@(\w+)/i` is checked when compiled, `RegExp(s, 'i')` at run
   time. They match `Text` or `Bytes`, a character at a time (`.` is a

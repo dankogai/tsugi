@@ -2180,6 +2180,11 @@ extend Code {
         out.push('(br_if ' ++ next ++ ' (i64.ne ' ++ localGet(v, t) ++
           ' (i64.const ' ++ text ++ ')))')
       }
+      .strPat(value) => {
+        out.push('(br_if ' ++ next ++ ' (i32.eqz (call ' ++
+          .em^.helper(t, 'eq') ++ ' ' ++ localGet(v, t) ++ ' ' ++
+          .em^.stringLit(value) ++ ')))')
+      }
       .rangePat(lo, hi, closed, _) => {
         // A UInt64 is ordered as one; the rest are numbers an Int64 holds.
         let s = if unsigned64(t) { '_u' } else { '_s' }

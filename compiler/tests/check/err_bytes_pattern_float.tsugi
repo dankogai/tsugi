@@ -1,0 +1,6 @@
+let main() {
+  match 1.5 {
+    'one' => say(1),
+    _ => say(0),
+  }
+}

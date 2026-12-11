@@ -1,0 +1,1 @@
+err_bytes_pattern_float.tsugi:3:5: error: Bytes pattern cannot match Float64

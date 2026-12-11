@@ -1,0 +1,1 @@
+err_bytes_pattern_tuple.tsugi:2:3: error: `match` on (Int64, Bytes) needs a catch-all arm

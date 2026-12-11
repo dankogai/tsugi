@@ -1,6 +1,6 @@
 let main() {
-  match 'a' {
-    'a' => say(1),
+  match 'tsugi' {
+    5 => say(1),
     _ => say(0),
   }
 }

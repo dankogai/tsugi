@@ -3184,13 +3184,15 @@ export function parse(
       i++;
       return { k: "bool", pos, value: t.text === "true" };
     }
-    const byte = patternByte();
-    if (byte !== undefined) {
-      // `'a'`: the Byte that a literal of one byte is, kept as its number.
-      if (!at("op", "...") && !at("op", "..<")) {
-        return { k: "int", pos, text: byte, byte: true };
+    if (t.k === "str") {
+      // `'yes'`: Bytes, or the one Byte, which the type matched says.
+      const next = toks[i + 1];
+      if (next.k !== "op" || (next.text !== "..." && next.text !== "..<")) {
+        i++;
+        return { k: "str", pos, value: t.text };
       }
       // `'a'...'z'`, `'a'..<'z'`, or `'a'...` with no end of its own.
+      const byte = patternByte()!;
       const closed = toks[i++].text === "...";
       const hi = patternByte();
       const open = closed && ["=>", "=", ",", ")"].some((c) => at("op", c));

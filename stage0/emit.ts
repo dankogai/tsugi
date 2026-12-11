@@ -1678,6 +1678,11 @@ export function emit(program: Program, info: Info): string {
             "(br_if " + next + " (i64.ne " + get(v, t) + " (i64.const " +
             p.text + ")))",
           ];
+        case "str":
+          return [
+            "(br_if " + next + " (i32.eqz (call " + helper(t, "eq") + " " +
+            get(v, t) + " " + stringLit(p.value) + ")))",
+          ];
         case "range": {
           // A UInt64 is ordered as one; the rest are numbers an Int64 holds.
           const s = t.k === "sized" && t.bits === 64 ? "_u" : "_s";

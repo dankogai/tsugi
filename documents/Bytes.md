@@ -138,9 +138,9 @@ c
   and a character past ASCII written as itself, which is more than one
   byte.
 - It is a pattern too: `match b { 'a' => ..., '\n' => ..., _ => ... }`.
-  Such a pattern matches a `Byte` only, not an integer and not a `Bytes`,
-  and a `match` on a `Byte` needs its catch-all unless ranges cover the
-  rest.
+  On a `Byte` it is that `Byte`, and on a `Bytes` the
+  [Bytes of one byte](#a-pattern). A `match` on a `Byte` needs its
+  catch-all unless ranges cover the rest.
 - `'a'...'z'` is a [range of Bytes](Range.md#bytes), a value and a
   pattern: `('a'...'z').has(b)`, `for b in 'a'...'z'`,
   `match b { '0'...'9' => ..., _ => ... }`.
@@ -433,7 +433,64 @@ true
 - `Bytes` is never changed, so binding one to another name needs no
   copy: `a` and `c` are the very same object, which is what `===` asks.
 - `Bytes` is `Hashable`, so it can be the key of a [map](Map.md).
-- There are no patterns for `Bytes`: a value of it cannot be matched on.
+
+## A pattern
+
+A `Bytes` literal is a pattern in `match`: the Bytes that are equal to
+it, as `==` has it, fit.
+
+```typescript
+let answer(s:Bytes):Bool? {
+  match s {
+    'yes' => true
+    'y' => true
+    'no' => false
+    '' => false
+    _ => nil
+  }
+}
+
+let route(method:Bytes, path:Bytes):Bytes {
+  match (method, path) {
+    ('GET', '/') => 'home'
+    ('GET', p) => 'page ' ++ p
+    ('POST', _) => 'form'
+    (_, _) => 'refused'
+  }
+}
+
+let main() {
+  say((answer('yes'), answer('y'), answer(''), answer('maybe')))
+  say((route('GET', '/'), route('GET', '/a'), route('PUT', '/')))
+  let found:Bytes? = .some('k')
+  say(match found {
+    .some('k') => 'the key',
+    .some(_) => 'another',
+    nil => 'none',
+  })
+}
+```
+
+```text
+(some(true), some(true), some(false), nil)
+(home, page /a, refused)
+the key
+```
+
+- The literal is of any length, `''` too, and takes the
+  [escapes](#escapes) a literal takes anywhere.
+- A `match` on `Bytes` always needs a catch-all arm, `_` or a name: no
+  list of literals has every `Bytes` in it.
+- Arms are tried in order, each compared in turn, so of two that are
+  equal the first is taken.
+- It nests, in a tuple's pattern or a choice's, and `if let` takes it as
+  it takes any pattern.
+- What is matched says what a literal of one byte is: on a `Byte` it is
+  that [`Byte`](#byte), and there a literal of another length is an
+  error; on `Bytes` it is the Bytes of one byte. A
+  [range](Range.md#bytes), `'a'...'z'`, matches a `Byte` only.
+- There is no such pattern for a [`Text`](Text.md) yet: compare it with
+  `==`.
 
 ## Traps
 

@@ -933,3 +933,12 @@ refines and `Byte` is, so the same `Range<I>` holds either. An end
 written as a literal makes the range one of Bytes, there being no range
 of `Bytes`, and as a pattern `'a'...'z'` matches a `Byte`: a `match`
 whose ranges leave no `Byte` out needs no catch-all arm.
+
+"Explain \"now add Bytes of any length as a pattern\"", and then "Yes,
+implement it". A literal in a pattern had been a `Byte` and nothing
+else, so `match s { 'yes' => ... }` on a `Bytes` was refused before it
+was looked at. Now the parser keeps the literal and the type matched
+says what it is, as it does for the literal as a value: on a `Byte` the
+one `Byte`, and on `Bytes` the Bytes equal to it, of any length. No list
+of literals has every `Bytes` in it, so such a `match` keeps its
+catch-all arm. A `Text` literal as a pattern waits.

@@ -692,8 +692,11 @@ export recursive union PatternNode {
   .wildPat,
   // `mut` for `var name`: a `var` rather than a `let`.
   .bindPat(name:Bytes, local:Bytes = '', mut:Bool = false),
-  // `byte` for `'a'`: the number of the one Byte it matches.
+  // `byte` for `'a'` where a Byte is matched: the number of that Byte,
+  // which the checker makes of a `.strPat`.
   .intPat(text:Bytes, byte:Bool = false),
+  // `'yes'`: the Bytes that are equal to these.
+  .strPat(value:Bytes),
   // `lo...hi` and `lo..<hi`, integer literals, either of which may be left
   // out, as in `lo...` and `..<hi`.
   // `byte` for `'a'...'z'`: the ends are the numbers of Bytes.

@@ -7109,7 +7109,7 @@ extend Checker {
       .scopes.pop()
     }
     let t = ast.prune(scrutTy)
-    if ast.kind(t) == 'unit' || ast.kind(t) == 'bytes' {
+    if ast.kind(t) == 'unit' {
       ast.fail(
         scrut.pos,
         'cannot match on a value of type ' ++ ast.showType(t),
@@ -7618,6 +7618,24 @@ extend Checker {
           local: .declare(name, ty, p.pos, mut),
           mut: mut,
         )
+      }
+      .strPat(value) => {
+        // Where a Byte is matched, a literal of one byte is that Byte,
+        // kept as its number. Anywhere else it is Bytes, which those
+        // equal to it match.
+        if ast.kind(ast.prune(ty)) == 'byte' {
+          if value.count != 1 {
+            ast.fail(
+              p.pos,
+              'this literal has ' ++ value.count.text().bytes ++
+                ' bytes: a `Byte` is written with one',
+            )
+          }
+          let text = I64(value[0]).text().bytes
+          p.node = .intPat(text: text, byte: true)
+        } else if !unify(ty, .bytesTy) {
+          ast.fail(p.pos, 'Bytes pattern cannot match ' ++ ast.showType(ty))
+        }
       }
       .intPat(byte: true) => {
         if !unify(ty, .byteTy) {

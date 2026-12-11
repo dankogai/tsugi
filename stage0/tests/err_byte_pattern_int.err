@@ -1,1 +1,1 @@
-err_byte_pattern_int.tsugi:4:5: error: Byte pattern cannot match Int64
+err_byte_pattern_int.tsugi:4:5: error: Bytes pattern cannot match Int64

@@ -3604,12 +3604,15 @@ extend Parser {
       }
       ast.fail(.tok().pos, 'expected an integer, found ' ++ describe(.tok()))
     }
-    if let lo = .patternByte() {
-      // `'a'`: the Byte that a literal of one byte is, kept as its number.
-      if !.isOp('...') && !.isOp('..<') {
-        return ast.pattern(pos: pos, node: .intPat(text: lo, byte: true))
+    if t.kind == .strLit {
+      // `'yes'`: Bytes, or the one Byte, which the type matched says.
+      let next = .peek(1)
+      if next.kind != .op || next.text != '...' && next.text != '..<' {
+        .i += 1
+        return ast.pattern(pos: pos, node: .strPat(value: t.text))
       }
       // `'a'...'z'`, `'a'..<'z'`, or `'a'...` with no end of its own.
+      let lo = .patternByte() ?? ''
       let closed = .next().text == '...'
       let hi = .patternByte()
       let open = closed && lexer.has(['=>', '=', ',', ')'], .tok().text) &&

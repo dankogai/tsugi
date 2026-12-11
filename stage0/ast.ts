@@ -412,8 +412,11 @@ export type Pattern =
   | { k: "wild"; pos: Pos }
   // `mut` for `var name`: a `var` rather than a `let`.
   | { k: "bind"; pos: Pos; name: string; local?: string; mut?: boolean }
-  // `byte` for `'a'`: the number of the one Byte it matches.
+  // `byte` for `'a'` where a Byte is matched: the number of that Byte,
+  // which the checker makes of a `str`.
   | { k: "int"; pos: Pos; text: string; byte?: boolean }
+  // `'yes'`: the Bytes that are equal to these.
+  | { k: "str"; pos: Pos; value: string }
   // `lo...hi` and `lo..<hi`, integer literals, either of which may be left
   // out, as in `lo...` and `..<hi`.
   // `byte` for `'a'...'z'`: the ends are the numbers of Bytes.

@@ -1,0 +1,86 @@
+// A Bytes literal as a pattern: Bytes match it if they are equal to it.
+// On a Byte, a literal of one byte is that Byte still.
+union Verb { .get, .post, .other(Bytes) }
+
+let answer(s:Bytes):Bool? {
+  match s {
+    'yes' => true,
+    'y' => true,
+    'no' => false,
+    '' => false,
+    _ => nil,
+  }
+}
+
+let verb(s:Bytes):Verb {
+  match s {
+    'GET' => .get,
+    'POST' => .post,
+    other => .other(other),
+  }
+}
+
+let route(method:Bytes, path:Bytes):Bytes {
+  match (method, path) {
+    ('GET', '/') => 'home',
+    ('GET', p) => 'page ' ++ p,
+    ('POST', _) => 'form',
+    (_, _) => 'refused',
+  }
+}
+
+// One byte, of a Byte and of Bytes.
+let kind(b:Byte):Bytes {
+  match b {
+    'a' => 'first',
+    'b'...'z' => 'lower',
+    _ => 'other',
+  }
+}
+
+let one(s:Bytes):Bytes {
+  match s {
+    'a' => 'the letter',
+    '\n' => 'a new line',
+    '\'' => 'a quote',
+    '\x9f\xa0' => 'past ASCII',
+    _ => 'more',
+  }
+}
+
+let show(var w:World, src:Bytes) {
+  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).text().bytes))
+}
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
+
+let main() {
+  say((answer('yes'), answer('y'), answer('no'), answer(''), answer('maybe')))
+  say((answer('ye' ++ 's'), answer('YES'), answer('yes ')))
+  for s in ['GET', 'POST', 'PUT'] {
+    match verb(s) {
+      .get => say('get'),
+      .post => say('post'),
+      .other('PUT') => say('put, which is another'),
+      .other(name) => say(name),
+    }
+  }
+  say((route('GET', '/'), route('GET', '/a'), route('POST', '/')))
+  say(route('PUT', ''))
+  let found:Bytes? = .some('k')
+  say(match found {
+    .some('k') => 'the key',
+    .some(_) => 'another',
+    nil => 'none',
+  })
+  if let 'tsugi' = 'tsu' ++ 'gi' { say('joined') }
+  say((kind('a'), kind('q'), kind('A')))
+  say((one('a'), one('\n'), one('\''), one('\x9f\xa0'), one('ab'), one('')))
+  let words = ['on', 'off', 'x']
+  say(words.map({ match $0 { 'on' => 1, 'off' => 0, _ => -1 } }))
+  // Arms are tried in order, so the first that is equal is taken.
+  say(match 'twice' { 'twice' => 1, 'twice' => 2, _ => 0 })
+  // In what is evaluated as the program runs.
+  var w = World()
+  show(var w, 'let pick(s:Bytes):I64 { match s { \'on\' => 1, _ => 0 } }')
+  show(var w, '(pick(\'on\'), pick(\'off\'), pick(\'\'))')
+}

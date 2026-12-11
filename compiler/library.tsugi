@@ -702,8 +702,11 @@ export recursive union PatternNode {
   .wildPat,
   // `mut` for `var name`: a `var` rather than a `let`.
   .bindPat(name:Bytes, local:Bytes = \'\', mut:Bool = false),
-  // `byte` for `\'a\'`: the number of the one Byte it matches.
+  // `byte` for `\'a\'` where a Byte is matched: the number of that Byte,
+  // which the checker makes of a `.strPat`.
   .intPat(text:Bytes, byte:Bool = false),
+  // `\'yes\'`: the Bytes that are equal to these.
+  .strPat(value:Bytes),
   // `lo...hi` and `lo..<hi`, integer literals, either of which may be left
   // out, as in `lo...` and `..<hi`.
   // `byte` for `\'a\'...\'z\'`: the ends are the numbers of Bytes.
@@ -7133,13 +7136,16 @@ prefix) {
       }
       ast.fail(.tok().pos, \'expected an integer, found \' ++ describe(.tok()))
     }
-    if let lo = .patternByte() {
-      // `\'a\'`: the Byte that a literal of one byte is, kept as its number.
-      if !.isOp(\'...\') && !.isOp(\'..<\') {
-        return ast.pattern(pos: pos, node: .intPat(text: lo, byte: true))
+    if t.kind == .strLit {
+      // `\'yes\'`: Bytes, or the one Byte, which the type matched says.
+      let next = .peek(1)
+      if next.kind != .op || next.text != \'...\' && next.text != \'..<\' {
+        .i += 1
+        return ast.pattern(pos: pos, node: .strPat(value: t.text))
       }
       // `\'a\'...\'z\'`, `\'a\'..<\'z\'`, or `\'a\'...` with no end of its own\
 .
+      let lo = .patternByte() ?? \'\'
       let closed = .next().text == \'...\'
       let hi = .patternByte()
       let open = closed && lexer.has([\'=>\', \'=\', \',\', \')\'], .tok().text\
@@ -14678,7 +14684,7 @@ t))
       .scopes.pop()
     }
     let t = ast.prune(scrutTy)
-    if ast.kind(t) == \'unit\' || ast.kind(t) == \'bytes\' {
+    if ast.kind(t) == \'unit\' {
       ast.fail(
         scrut.pos,
         \'cannot match on a value of type \' ++ ast.showType(t),
@@ -15190,6 +15196,24 @@ t))
           local: .declare(name, ty, p.pos, mut),
           mut: mut,
         )
+      }
+      .strPat(value) => {
+        // Where a Byte is matched, a literal of one byte is that Byte,
+        // kept as its number. Anywhere else it is Bytes, which those
+        // equal to it match.
+        if ast.kind(ast.prune(ty)) == \'byte\' {
+          if value.count != 1 {
+            ast.fail(
+              p.pos,
+              \'this literal has \' ++ value.count.text().bytes ++
+                \' bytes: a `Byte` is written with one\',
+            )
+          }
+          let text = I64(value[0]).text().bytes
+          p.node = .intPat(text: text, byte: true)
+        } else if !unify(ty, .bytesTy) {
+          ast.fail(p.pos, \'Bytes pattern cannot match \' ++ ast.showType(ty))
+        }
       }
       .intPat(byte: true) => {
         if !unify(ty, .byteTy) {
@@ -17941,6 +17965,7 @@ export extend Machine {
         true
       }
       .intPat(text: text) => intOf(v) == literal(text),
+      .strPat(value) => bytesOf(v) == value,
       .rangePat(lo, hi, closed, _) => {
         let n = intOf(v)
         let less = { (a:I64, b:I64):Bool in

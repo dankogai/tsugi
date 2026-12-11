@@ -1,0 +1,15 @@
+(some(true), some(true), some(false), some(false), nil)
+(some(true), nil, nil)
+get
+post
+put, which is another
+(home, page /a, form)
+refused
+the key
+joined
+(first, lower, other)
+(the letter, a new line, a quote, past ASCII, more, more)
+[1, 0, -1]
+1
+let pick(s:Bytes):I64 { match s { 'on' => 1, _ => 0 } } => ok(())
+(pick('on'), pick('off'), pick('')) => ok((1, 0, 0))

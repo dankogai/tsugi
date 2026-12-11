@@ -5242,7 +5242,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           scopes.pop();
         }
         const t = prune(scrut);
-        if (t.k === "unit" || t.k === "bytes") {
+        if (t.k === "unit") {
           fail(e.scrut.pos, "cannot match on a value of type " + showType(t));
         }
         exhaustive(e.pos, e.arms, t);
@@ -5866,6 +5866,28 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         seen.add(p.name);
         p.local = declare(p.name, ty, p.pos, p.mut ?? false);
         return;
+      case "str": {
+        // Where a Byte is matched, a literal of one byte is that Byte,
+        // kept as its number. Anywhere else it is Bytes, which those
+        // equal to it match.
+        if (prune(ty).k === "byte") {
+          if (p.value.length !== 1) {
+            fail(
+              p.pos,
+              "this literal has " + p.value.length +
+                " bytes: a `Byte` is written with one",
+            );
+          }
+          const text = String(p.value.charCodeAt(0));
+          delete (p as Record<string, unknown>).value;
+          Object.assign(p, { k: "int", text, byte: true });
+          return;
+        }
+        if (!unify(ty, BYTES)) {
+          fail(p.pos, "Bytes pattern cannot match " + showType(ty));
+        }
+        return;
+      }
       case "int":
         if (p.byte) {
           if (!unify(ty, BYTE)) {

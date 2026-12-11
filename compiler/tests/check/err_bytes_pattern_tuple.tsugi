@@ -1,0 +1,6 @@
+let main() {
+  match (1, 'tsugi') {
+    (1, 'tsugi') => say(1),
+    (_, 'next') => say(2),
+  }
+}

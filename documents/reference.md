@@ -1450,7 +1450,8 @@ they name parameters, `=> { x in ... }`, or stand in parentheses.
 | `1...9` `0..<10`      | an integer of the type matched in that range              |
 | `1...` `...9` `..<10` | likewise, with one end                                    |
 | `true` `false`        | that `Bool`                                               |
-| `'a'` `'\n'`          | that `Byte`: a literal of one byte                        |
+| `'yes'` `''`          | the `Bytes` equal to it                                   |
+| `'a'` `'\n'`          | on a `Byte`, that `Byte`: a literal of one byte           |
 | `'a'...'z'` `'a'..<'z'` `'a'...` `...'z'` | a `Byte` in that range              |
 | `nil`                 | the choice `nil` of the union matched, or the `nil` of `Nil` |
 | `(p, q)`              | a tuple, if its members fit the sub-patterns              |
@@ -1461,6 +1462,11 @@ they name parameters, `=> { x in ... }`, or stand in parentheses.
 The ends of a range pattern are integer literals, `-` before them or
 not, of the type matched: `0...300` cannot match a `U8`. A range that has
 no integer in it, as `5...1` and `0..<0` have not, is an error.
+
+A `Bytes` literal in a pattern is what the type matched makes it. On
+`Bytes`, and where nothing says what is matched, it matches the `Bytes`
+equal to it, of any length. On a `Byte` it must be of one byte, and is
+that `Byte`. A `match` on `Bytes` needs a catch-all arm.
 
 A choice in a pattern is one of the union that is matched, so the union
 is not named, whichever module declares it; the type of what is matched

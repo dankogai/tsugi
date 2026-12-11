@@ -1,0 +1,1 @@
+err_bytes_pattern_range.tsugi:3:5: error: Byte range pattern cannot match Bytes

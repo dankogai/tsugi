@@ -436,6 +436,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - a range of Bytes, `'a'...'z'`, as a value, `('a'...'z').has(b)` and
   `for b in 'a'...'z'`, and as a pattern,
   `match b { 'a'...'z' => ..., '0'...'9' => ..., _ => ... }`
+- a `Bytes` literal of any length as a pattern, which the Bytes equal to
+  it fit: `match s { 'yes' => ..., 'no' => ..., _ => ... }`
 - `RegExp`, regular expressions in PCRE's syntax with an engine of its
   own: `/(\w+)@(\w+)/i` is checked when compiled, `RegExp(s, 'i')` at run
   time. They match `Text` or `Bytes`, a character at a time (`.` is a

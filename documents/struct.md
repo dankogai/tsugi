@@ -3,7 +3,7 @@
 A `struct` is a type whose values have every one of its fields. A field is
 declared with a dot, the way it is read inside the type's own functions.
 
-```tsugi
+```typescript
 struct Point { .x:I64, .y:I64 }
 
 let main() {
@@ -44,7 +44,7 @@ if `Celsius` has that function. It gives what the function returns. Any
 values after it are passed on with their names: `Complex(abs: r, arg: t)`
 is `Complex::fromAbs(r, arg: t)`.
 
-```tsugi
+```typescript
 struct Celsius { .degrees:F64 }
 
 extend Celsius {
@@ -67,7 +67,7 @@ let main() {
 A field may have a default, and can then be left out. The default is
 worked out anew for each value, so two structs never share one array.
 
-```tsugi
+```typescript
 struct Counter { .name:Bytes, .n:I64 = 0, .log:[I64] = [] }
 
 let main() {
@@ -88,7 +88,7 @@ let main() {
 
 The last field may take all the values that are left, as an array.
 
-```tsugi
+```typescript
 struct Path { .name:Bytes, .closed:Bool = false, .points:I64... }
 
 let main() {
@@ -112,7 +112,7 @@ let main() {
 A struct may have type parameters, which are worked out from the values
 it is made of, or written after the name.
 
-```tsugi
+```typescript
 struct Pair<A, B> { .first:A, .second:B }
 
 let swap<A, B>(p:Pair<A, B>):Pair<B, A> { Pair(p.second, p.first) }
@@ -139,7 +139,7 @@ An extension of a generic struct may give it properties of the type,
 with their type written. Each is worked out when it is read, and the
 type's arguments may be written before `::` to say which one is meant.
 
-```tsugi
+```typescript
 struct Stack<T> { .items:[T] }
 
 extend Stack<T> {
@@ -166,7 +166,7 @@ Giving a struct another name copies it: a change through one name is not
 seen through the other. What both are meant to share is held through a
 [reference](Ref.md), `Point^`.
 
-```tsugi
+```typescript
 struct Point { .x:I64, .y:I64 }
 
 let move(var p:Point) { p.x = p.x + 1 }
@@ -212,7 +212,7 @@ end. It holds a [reference](Ref.md) to one, which may be `nil`:
 its own, and `extend` several at once.
 Inside them `.x` is `self.x`, and `::name` is something of the type.
 
-```tsugi
+```typescript
 struct Point { .x:I64, .y:I64 }
 
 extend Point {
@@ -270,7 +270,7 @@ arithmetic, until it has `plus` and the rest: then `p + q` is
 well, with `x` as `newValue`. A type may have several, which take
 different types:
 
-```tsugi
+```typescript
 struct Scores { .names:[Bytes], .points:[I64] }
 
 extend Scores {

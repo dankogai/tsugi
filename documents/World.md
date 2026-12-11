@@ -5,7 +5,7 @@ source and runs it, and its answer is a `Result<Value, Text>`: `.ok` with
 the value of the last statement, or `.err` with what went wrong. What the
 source declares stays in the World for the next `eval`.
 
-```tsugi
+```typescript
 let main() {
   var w = World()
   say(w.eval("42.0 + 0.195"))
@@ -60,7 +60,7 @@ initializers of its variables run in the order they are written.
   declared `var .eval`: a World is kept in a `var` to be given source,
   `var w = World()`.
 
-```tsugi
+```typescript
 let main() {
   var w = World()
   say(w.eval("var count = 0"))
@@ -109,7 +109,7 @@ The value of a program that a World runs is a `Value`, one of:
 `of` is the full name of the type and `name` that of the choice: `Point`,
 `STD::Option` as `core.Option`, `core.Option.some`.
 
-```tsugi
+```typescript
 let main() {
   for source in ["(1, \"one\")", "[\"a\": 1]", "Option.some(2.5)", "{ (x:I64) in x }"] {
     match eval(source) {
@@ -145,7 +145,7 @@ line and column in front: `1:8: argument 1 of ...`. What would trap in a
 compiled program is an `.err` with what happened, the line and column of
 what trapped in front.
 
-```tsugi
+```typescript
 let main() {
   var w = World()
   say(w.eval("nope"))
@@ -196,7 +196,7 @@ stack of the machine it runs on, so evaluated code may recurse as deeply as
 compiled code. A recursion that never ends is an `.err`, and the World goes
 on.
 
-```tsugi
+```typescript
 let main() {
   var w = World()
   say(w.eval("let down(n:I64):I64 { if n == 0 { 0 } else { 1 + down(n - 1) } }"))
@@ -229,7 +229,7 @@ has, and adds to it; `World()` makes another. These Worlds are the
 evaluating program's own, and it is that program that evaluates in them:
 the evaluator is not itself interpreted.
 
-```tsugi
+```typescript
 let main() {
   var w = World()
   say(w.eval("let base = 20"))
@@ -274,7 +274,7 @@ does [in a file](module.md#the-path), and
 after it, some of the module's names to write bare. In a piece the path is from the
 current directory, and in a module from where the module's own file is.
 
-```tsugi
+```typescript
 let main() {
   writeFile('shapes.tsugi', 'export struct Rect { .w:I64, .h:I64 }\nexport let area(r:Rect):I64 { r.w * r.h }\n')
   var w = World()
@@ -310,7 +310,7 @@ What does is `w.fetch(source)`, which fetches the modules that the piece
 puts them there: the run-time twin of `bin/tsugi fetch`. It is a
 [Promise](Promise.md), of the URLs it fetched.
 
-```
+```ts
 async let main() {
   var w = World()
   let piece = "use { area } from 'https://example.com/lib/shapes.tsugi'; area(3, 4)"
@@ -365,7 +365,7 @@ A piece can declare `async` functions, and it can `await` at its top as a
 the World has put off is left to run, timers too, so the value of a piece
 that waits is still that of its last statement.
 
-```tsugi
+```typescript
 let main() {
   var w = World()
   say(w.eval("async let twice(n:I64):I64 { await sleep(0.01); n * 2 }"))

@@ -3,7 +3,7 @@
 What a program can use by its bare name without declaring or importing
 anything: a handful of functions, a few values, and the standard types.
 
-```tsugi
+```typescript
 let main() {
   say('hello')
   let squares = array(5) { $0 * $0 }
@@ -86,7 +86,7 @@ Every name on this page, and every other name of the standard library, can
 also be written with `STD::` in front. A file that declares its own `log`
 still reaches the standard one that way.
 
-```tsugi
+```typescript
 let log(message:Bytes) { say('log: ' ++ message) }
 
 let main() {
@@ -119,7 +119,7 @@ log: starting
 `say`, `print`, `warn` and `eprint` take anything that is `Printable`, and
 write its `.text()`.
 
-```tsugi
+```typescript
 let main() {
   print('one ')
   print(2)
@@ -145,7 +145,7 @@ they return.
 one line of it without its line end, and `args()` the command line
 without the program's name.
 
-```tsugi
+```typescript
 let main() {
   var total = 0
   while true {
@@ -169,7 +169,7 @@ is a `FileError`: `.notFound`, `.denied`, `.isDirectory`, `.noSpace` or
 `makeDirectory('a/b/c')` makes `c`, and `a` and `b` before it if they are
 not there, and is `.ok(())` if `c` was there already.
 
-```tsugi
+```typescript
 let main() {
   match readFile('no/such/file') {
     .ok(text) => say(text.count),
@@ -187,7 +187,7 @@ its directory.
 `exit(n)` ends the program at once with status `n`. It never returns, so
 it may stand where a value of any type is expected, as `return` may.
 
-```tsugi
+```typescript
 let main() {
   let n = if let n = I64::parse('42') { n } else { exit(1) }
   say(n)
@@ -207,7 +207,7 @@ A program that reaches its end ends with status 0.
 `array(n, f)` makes an array of `n` elements by asking `f` for each, in
 order, with its index. `bytes(xs)` makes `Bytes` of an array of `Byte`.
 
-```tsugi
+```typescript
 let main() {
   say(array(4) { $0 * 10 })
   say(array(3) { i in 'ab'.slice(0, i) })
@@ -231,7 +231,7 @@ worked out one at a time, as they are asked for.
 `sequence(first: x, next: f)` begins with `x`, and each element after
 that is what `f` makes of the one before. It ends when `f` gives `nil`.
 
-```tsugi
+```typescript
 let main() {
   let halves = sequence(first: 40) { n in
     if n > 1 { .some(n / 2) } else { nil }
@@ -255,7 +255,7 @@ let main() {
 it must remember there: its parameter is declared `var`, so a number
 does as well as an array or a struct.
 
-```tsugi
+```typescript
 struct Countdown { .left:I64 }
 
 let main() {
@@ -308,7 +308,7 @@ let main() {
 one that starts with the standard library and keeps what each `eval`
 declares. `World()` makes another.
 
-```tsugi
+```typescript
 let main() {
   say(eval("let square(n:I64):I64 { n * n }"))
   say(eval("square(12)"))
@@ -335,7 +335,7 @@ interpreter they need, only when it names one of them.
 `.none` of an [`Option`](Optional.md), and takes its type from where it
 stands.
 
-```tsugi
+```typescript
 let main() {
   let found:I64? = nil
   say(found)
@@ -385,7 +385,7 @@ and so is every standard trait: `Printable`, `Equatable`, `Comparable`,
 
 A type's name, called, converts to it:
 
-```tsugi
+```typescript
 let main() {
   say(I64(3.99))
   say(U8(200) &+ U8(100))

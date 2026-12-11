@@ -4,7 +4,7 @@
 `x` of type `T`, or `.err(e)` with an `e` of type `E` that says why. It is
 an ordinary [union](union.md), declared for every program:
 
-```
+```ts
 union Result<T, E> { .ok(T), .err(E) }
 ```
 
@@ -12,7 +12,7 @@ An [optional](Optional.md) says that a value may be missing; a `Result`
 also says why, with an `E` of the program's choosing: a message, an `enum`
 of what can go wrong, or a struct with the details.
 
-```tsugi
+```typescript
 let divide(a:I64, b:I64):Result<I64, Bytes> {
   if b == 0 { .err('division by zero') } else { .ok(a / b) }
 }
@@ -48,7 +48,7 @@ true
 In a function that itself returns a `Result`, `try e` is the `x` of an
 `.ok(x)`, and an `.err(e)` is returned from the function at once.
 
-```tsugi
+```typescript
 enum Problem { .empty, .notANumber, .tooBig }
 
 let read(s:Bytes):Result<I64, Problem> {
@@ -93,7 +93,7 @@ err(tooBig)
 What may fail but has nothing to give back returns `Result<Unit, E>`, and
 succeeds with `.ok(())`. As a statement, `try` keeps nothing of a success.
 
-```tsugi
+```typescript
 let check(n:I64):Result<Unit, Bytes> {
   if n < 0 { return .err('negative') }
   .ok(())
@@ -121,7 +121,7 @@ err(negative)
 `readFile(path)` is a `Result<Bytes, FileError>` and `writeFile(path, data)`
 a `Result<Unit, FileError>`.
 
-```
+```ts
 union FileError { .notFound, .denied, .isDirectory, .noSpace, .other(I64) }
 ```
 

@@ -49,7 +49,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 
 ## Arithmetic
 
-```tsugi
+```typescript
 let main() {
   say(1 + 2 * 3)
   say((1 + 2) * 3)
@@ -102,7 +102,7 @@ arithmetic operators call functions of the type:
 
 The numbers have these functions too, so `3.plus(4)` is 7.
 
-```tsugi
+```typescript
 struct Money { .cents:I64 }
 
 extend Money {
@@ -148,7 +148,7 @@ let main() {
 
 ## Comparing
 
-```tsugi
+```typescript
 struct Point { .x:I64, .y:I64 }
 
 extend Point:Equatable {
@@ -197,7 +197,7 @@ same object.
 
 ## Logic
 
-```tsugi
+```typescript
 let loud():Bool {
   say('asked')
   true
@@ -225,7 +225,7 @@ answer. Their operands are `Bool` and nothing else.
 
 ## Bits
 
-```tsugi
+```typescript
 let main() {
   say(0xf0 & 0x3c)
   say(0xf0 | 0x0f)
@@ -266,7 +266,7 @@ operator on numbers: it makes and follows [references](Ref.md).
 
 ## Joining and falling back
 
-```tsugi
+```typescript
 let main() {
   say('ab' ++ 'cd')
   say([1, 2] ++ [3])
@@ -294,7 +294,7 @@ or else `b`, which is worked out only then.
 Assignment is a statement, not an operator: it has no value and cannot stand
 inside a condition or an argument.
 
-```tsugi
+```typescript
 let main() {
   var n = 10
   n += 5
@@ -349,7 +349,7 @@ assigning to `x[i]` where the type of `x` has a
 | `::name`     | `Self::name`, inside an extension                  |
 | `Type.name`  | the name of the type, as `Bytes`                   |
 
-```tsugi
+```typescript
 struct Point { .x:I64, .y:I64 }
 
 extend Point {
@@ -394,7 +394,7 @@ One end may be left out: `a...`, `...b` and `..<b`.
 As in Swift, an operator of one's own is declared, with the group it
 binds as, and then given a function on a type:
 
-```tsugi
+```typescript
 precedencegroup ScalePrecedence {
   higherThan: MultiplicationPrecedence
   associativity: right

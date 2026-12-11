@@ -4,7 +4,7 @@ A `Sequence<Element>` is anything whose elements can be walked over, one
 after another. Arrays, maps and sets are sequences, and so is any type of
 your own that says how.
 
-```tsugi
+```typescript
 let main() {
   let xs = [1, 2, 3, 4]
   say(xs.map { $0 * $0 })
@@ -73,7 +73,7 @@ let main() {
   [extension of it](trait.md#extending-a-trait): a type only has to give
   `iterator`.
 
-```tsugi
+```typescript
 let main() {
   let xs = [3, 1, 4, 1, 5]
   say(xs.first)
@@ -139,7 +139,7 @@ place, and so is declared `var` and called only on a `var`. Arrays,
 - `joined` and `splitted` have no present tense: what they give is of
   another type than what they are asked of.
 
-```tsugi
+```typescript
 let main() {
   let xs = [3, 1, 4, 1, 5]
   say(xs.sorted(by: { a, b in a < b }))
@@ -176,7 +176,7 @@ hlloé
 
 ### `Joinable`
 
-```
+```ts
 trait Joinable {
   let .between(parts:[Self]):Self
 }
@@ -188,7 +188,7 @@ array are `Joinable`; a type of your own that is can be joined too.
 
 ## The trait and the iterator
 
-```
+```ts
 struct Iterator<Element> { .step:():Element? }
 trait Sequence<Element> { let .iterator():Iterator<Element> }
 ```
@@ -197,7 +197,7 @@ An `Iterator` is one walk. Each call of `next` hands out the element that
 follows, and `nil` when none is left. A sequence gives a new iterator
 each time it is asked, so two walks never disturb each other.
 
-```tsugi
+```typescript
 let main() {
   let it = ['a', 'b'].iterator()
   say(it.next())
@@ -234,7 +234,7 @@ A [`Text`](Text.md) is one too, of its characters, and its
 | `Iterator<T>` | what is left of the walk                                |
 | [`JSON`](JSON.md#walking), [`SION`](SION.md#walking) | each `(key, value)` of an array or of an object |
 
-```tsugi
+```typescript
 let main() {
   let stock = ['apples': 3, 'pears': 0, 'plums': 12]
   say(stock.filter { $0.value > 0 }.map { $0.key })
@@ -256,7 +256,7 @@ function that hands out the next element each time it is called; what it
 must remember between calls it keeps in something it can change, such as
 a one-element array.
 
-```tsugi
+```typescript
 struct Countdown { .from:I64 }
 
 extend Countdown:Sequence<I64> {
@@ -291,7 +291,7 @@ let main() {
 `for` goes over any sequence. `break`, `continue` and the names of loops
 work as in any other loop.
 
-```tsugi
+```typescript
 struct Countdown { .from:I64 }
 
 extend Countdown:Sequence<I64> {
@@ -335,7 +335,7 @@ to the same elements.
 A bound says what the sequence holds, with a type or with another type
 parameter.
 
-```tsugi
+```typescript
 let total<S:Sequence<I64>>(s:S):I64 { s.reduce(0) { $0 + $1 } }
 
 let count<E, S:Sequence<E>>(s:S):I64 { s.reduce(0) { n, x in n + 1 } }
@@ -361,7 +361,7 @@ let main() {
 not: they give another sequence, and call their function for an element
 only when a walk comes to it.
 
-```tsugi
+```typescript
 let main() {
   let xs = [1, 2, 3, 4, 5, 6]
   let squares = xs.lazy.map { n in
@@ -400,7 +400,7 @@ nothing yet
   is how a lazy sequence becomes an array.
 - Laziness is what lets a chain begin with a sequence that has no end:
 
-  ```tsugi
+  ```typescript
   let main() {
     let naturals = sequence(first: 1) { .some($0 + 1) }
     let sevens = naturals.lazy.filter { $0 % 7 == 0 }.map { $0 * $0 }

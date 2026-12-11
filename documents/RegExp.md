@@ -5,7 +5,7 @@ its own engine. It matches a `Text` or `Bytes`, and in its default
 mode it reads text as characters, as `Text` does: `.` is a whole
 character, however many code points make it.
 
-```tsugi
+```typescript
 let main() {
   let s = "café ne\u{301}e 🇯🇵 ok"
   say(/caf./.test(s))
@@ -35,7 +35,7 @@ here at me there at you
 `/pattern/switches` is a `RegExp`. The pattern is checked when the
 program is compiled, and a mistake in it is a compile error:
 
-```
+```ts
 let main() { say(/a{3,2}/) }
 ```
 
@@ -61,7 +61,7 @@ stage0 reads only ASCII in a literal; write `\x{e9}` for `é` there.
 program runs. Each may be a `Text` or `Bytes`, and the result is a
 `Result<RegExp, Bytes>`, the error saying what is wrong:
 
-```tsugi
+```typescript
 let main() {
   let word = "caf"
   if let .ok(re) = RegExp(word ++ "é", "i") { say(re.test("CAFé")) }
@@ -125,7 +125,7 @@ part of a character standing for itself, as `Text(bs)` reads it.
 In bytes mode, `/.../b`, the unit is a byte: `.` is one byte, `\xff` is the
 byte 255, and a `Text` is matched as its UTF-8.
 
-```tsugi
+```typescript
 let main() {
   say(/^.$/.test("🇯🇵"))
   say(/^.$/b.test("🇯🇵"))
@@ -204,7 +204,7 @@ long. A choice that may be of more than one length, such as `a{1,3}` or
 `ab?`, is tried from each, the longest first, as PCRE2 has it; but
 one without a limit, such as `a+`, is an error.
 
-```tsugi
+```typescript
 let main() {
   for m in /(?<=\$\d{1,3})\d/.matchAll("$1234 5678") { say(m.text) }
 }
@@ -255,7 +255,7 @@ A property is the same whether or not case is ignored, but for `Lu`,
 case, and `/\p{Uppercase}/i` only capitals. In bytes mode a byte is taken
 for the code point of its number.
 
-```tsugi
+```typescript
 let main() {
   if let m = /\p{L}+/.exec("1 αβγ!") { say(m.text) }
   say(/\p{Greek}/.test("abc"))
@@ -297,7 +297,7 @@ that is not ASCII and folds to one that is, or to text with one in it,
 folds then by its simple folding if that is not ASCII, and if it is, not
 at all.
 
-```tsugi
+```typescript
 let main() {
   say(/k/i.test("K"))
   say(/(?r)k/i.test("K"))
@@ -318,7 +318,7 @@ true
 and `İ` match each other, and `I` and `ı`, but `i` and `I` do not. It
 cannot be on with `(?r)`, nor in bytes mode.
 
-```tsugi
+```typescript
 let main() {
   say(/(*TURKISH_CASING)İSTANBUL/i.test("istanbul"))
   say(/(*TURKISH_CASING)ISPARTA/i.test("ısparta"))
@@ -340,7 +340,7 @@ In bytes mode case is folded for ASCII letters only.
 again, not the text it matched matched again, as `\1` does. `(?R)` or `(?0)`
 does it for the whole pattern, so a pattern can match what nests:
 
-```tsugi
+```typescript
 let main() {
   let balanced = /\((?:[^()]|(?R))*\)/
   for m in balanced.matchAll("a(b(c)d)e(f)(") { say(m.text) }
@@ -366,7 +366,7 @@ does not. A call of a group at the place where a call of it is already
 under way fails, so `(?R)` alone matches nothing rather than nothing for
 ever.
 
-```tsugi
+```typescript
 let main() {
   let day = /(?<day>(?<short>Sat|Sun)day)?(?&day(<short>)),\k<short>/
   say(day.test("Sunday,Sun"))
@@ -397,7 +397,7 @@ without `|no` it matches nothing if not. The condition is one of:
 | `VERSION>=10.4`, `VERSION=10.49` | the syntax is that of this version of PCRE2 (`=`), or of a later one (`>=`): it is that of 10.49. The part after the `.` is one or two digits, or none |
 | `DEFINE`                     | never: its groups are there only to be called    |
 
-```tsugi
+```typescript
 let main() {
   for m in /(\()?\d+(?(1)\))/.matchAll("(12) 34 (56") { say(m.text) }
   let ip = /(?(DEFINE)(?<n>25[0-5]|2[0-4]\d|1?\d?\d))^(?&n)(\.(?&n)){3}$/
@@ -421,7 +421,7 @@ one group has what matched whichever choice matched. The groups after it
 are numbered from the most that any choice has. Groups of one number may
 share a name, but not have two.
 
-```tsugi
+```typescript
 let main() {
   let date = /(?|(\d+)年(\d+)月|(\d+)\/(\d+))/
   for s in ["2026年12月", "2026/12"] {
@@ -453,7 +453,7 @@ escapes such as `\d`, `\p{Greek}` and `\x{e9}`, and POSIX classes such as
 group. Spaces and tabs are passed over, inside the classes too, as with
 `xx`. A character on its own is an error: it goes in a class, `[a]`.
 
-```tsugi
+```typescript
 let main() {
   for m in /(?[ [a-z] - [aeiou] ])+/.matchAll("strength") { say(m.text) }
   if let m = /(?[ \p{Greek} & \p{Ll} ])+/.exec("ΑΒγδ") { say(m.text) }
@@ -478,7 +478,7 @@ look back before the start. The list may have more groups than one, as a
 call's does, and the first of them that has matched is the one scanned.
 It may be backtracked into, as `(*napla:x)` may.
 
-```tsugi
+```typescript
 let main() {
   // A word, and then a word that starts as that one does.
   let echo = /(\w+) (\w+)(*scs:(2)\1)/
@@ -513,7 +513,7 @@ more groups than one of a name:
   if the latest call is of any of them;
 - `m.named[name]` and `${name}` are the first of them that matched.
 
-```tsugi
+```typescript
 let main() {
   let re = /(?J)(?:(?<y>\d{4})-\d\d|\d\d\/(?<y>\d{4}))/
   for s in ["2026-12", "12/2026"] {
@@ -558,7 +558,7 @@ the group called. In a lookaround that is negative, they make it hold;
 search tries every place in turn, as PCRE2 does with `(*NO_START_OPT)`, so
 `/(*COMMIT)abc/` does not match `"xabc"`: it fails at 0, for good.
 
-```tsugi
+```typescript
 let main() {
   say(/a+(*COMMIT)b/.test("aaac aab"))
   say(/a+b/.test("aaac aab"))
@@ -606,7 +606,7 @@ and so on. Inside the pattern, `(?aD)` makes `\d` of ASCII again,
 `(?-aD)` and the others turn them off. Without `(*UCP)` they change
 nothing.
 
-```tsugi
+```typescript
 let words(re:RegExp, s:Text):[Text] {
   var out:[Text] = []
   for m in re.matchAll(s) { out.push(m.text) }
@@ -644,7 +644,7 @@ Script_Extensions. If not, it may be tried another way: `(*asr:x)`, or
 `(*atomic_script_run:x)`, is not. Such a check catches a name spelt with
 a letter of another script that looks the same.
 
-```tsugi
+```typescript
 let main() {
   say(/^(*sr:\p{L}+)$/.test("paypal"))
   say(/^(*sr:\p{L}+)$/.test("pаypal"))
@@ -687,7 +687,7 @@ Places count units, as those of a `Match` do. The function may be a
 closure that keeps what it learns, in an array or a map, since it cannot
 change a `var`.
 
-```tsugi
+```typescript
 let main() {
   var tried:[I64] = []
   let re = /\w+(?C1)!/.callout({ c in
@@ -741,7 +741,7 @@ matches at 2 and 3.
 are not among the pieces. An empty match at the very start or end of `s`
 does not split it.
 
-```tsugi
+```typescript
 let main() {
   say(/\s*,\s*/.splitted("a , b,c,, d"))
   if let .ok(empty) = RegExp("") { say(empty.splitted("abc")) }
@@ -770,7 +770,7 @@ let main() {
 Places count units: characters in Unicode mode, so that `s[m.range]` of a
 `Text` is the match, and bytes in bytes mode.
 
-```tsugi
+```typescript
 let main() {
   let s = "née 2026-12-07"
   if let m = /(?<y>\d+)-(?<m>\d+)-(\d+)?/.exec(s) {
@@ -810,7 +810,7 @@ In the text that replaces a match:
 A group that took no part is empty, and a `$` that is none of these is
 itself.
 
-```tsugi
+```typescript
 let main() {
   let re = /(?<w>\w+)@(\w+)/
   say(re.replaceAll("me@here you@there", with: "$2:${w}"))
@@ -829,7 +829,7 @@ f$$
 each match is replaced by what the function gives for it, a `Match<T>`,
 as it is, with no `$` in it read.
 
-```tsugi
+```typescript
 let main() {
   let prices = "tea $3, cake $12"
   say(/\$(\d+)/.replaceAllWith(prices, { m in

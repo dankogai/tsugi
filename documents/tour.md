@@ -13,7 +13,7 @@ deno task tsugi0 run hello.tsugi
 
 ## Hello
 
-```tsugi
+```typescript
 say('hello, world')
 ```
 
@@ -28,7 +28,7 @@ first to the last. `say` writes one value and a newline. Comments run from
 A file that only declares things, with no statement at its top, starts at
 its function `main` instead, which takes nothing and returns nothing:
 
-```tsugi
+```typescript
 let main() {
   say('hello, world')
 }
@@ -45,7 +45,7 @@ keeps them, or its `main`, in the one that is run.
 
 ## Values and variables
 
-```tsugi
+```typescript
 let main() {
   let answer = 42            // Int64, inferred
   let ratio:F64 = 1.5       // an annotation is allowed, rarely needed
@@ -80,7 +80,7 @@ one operation; [Integers.md](Integers.md) and
 once, in its place among the statements at the top and before `main` runs,
 and every function in the file can use it:
 
-```tsugi
+```typescript
 let keywords = ['let', 'var', 'if']
 var errors = 0
 
@@ -106,7 +106,7 @@ but not from those below.
 
 ## Functions
 
-```tsugi
+```typescript
 let square(n:I64):I64 {
   n * n
 }
@@ -140,7 +140,7 @@ A parameter is a `let`: the body cannot assign to it, and works on a
 `var` of its own. One declared `var` is the caller's variable instead,
 which the call gives as `var x`, and the caller sees what is done to it:
 
-```tsugi
+```typescript
 let gcd(a:I64, b:I64):I64 {
   var x = a
   var y = b
@@ -169,7 +169,7 @@ declaration above is the short way to write a name, a type and a function
 in braces, with its parameters before `in`, or with none named and `$0`,
 `$1` in their places:
 
-```tsugi
+```typescript
 let add(a:I64, b:I64):I64 { a + b }
 let plus:(I64, I64):I64 = { a, b in a + b }
 let times:(I64, I64):I64 = { $0 * $1 }
@@ -193,7 +193,7 @@ in braces [further on](#functions-as-values).
 The last parameter may be variadic, written with `...` after its type. It
 is an array of however many arguments follow the others, none included:
 
-```tsugi
+```typescript
 let sum(xs:I64...):I64 {
   var total = 0
   for x in xs { total += x }
@@ -215,7 +215,7 @@ A parameter may have a default value, and a call may then leave it out.
 Those with one come last. An argument may also be given by the name of
 its parameter, and then in any order:
 
-```tsugi
+```typescript
 let greet(name:Bytes, greeting:Bytes = 'hello', mark:Bytes = '!'):Bytes {
   greeting ++ ', ' ++ name ++ mark
 }
@@ -241,7 +241,7 @@ bye, tsugi.
 Braces on their own are a function, so a few statements that work out a
 value are written as one and called on the spot.
 
-```tsugi
+```typescript
 let main() {
   let n = 7
   let size = if n < 10 { 'small' } else { 'large' }
@@ -267,7 +267,7 @@ the value of `b`, and `{ a; b }` has none.
 An expression can run over several lines if each line but the last ends in
 the middle of it, most simply with an operator:
 
-```tsugi
+```typescript
 let main() {
   let total = 1 +
     2 +
@@ -301,7 +301,7 @@ or the integers of a [range](Range.md): `a ..< b` stops before `b`, and
 slice, `xs[1 ..< 3]`. `for` takes the elements of a map, a set or any other
 [sequence](#sequences-and-sets) the same way. The loop's variable is a new `let` each time round.
 
-```tsugi
+```typescript
 let main() {
   for word in ['one', 'two'] {
     say(word)
@@ -325,7 +325,7 @@ two
 `continue` goes on to its next turn; a loop can be given a name, and then
 either can say which loop is meant.
 
-```tsugi
+```typescript
 let main() {
   let rows = [[1, 2, 3], [4, 5, 6]]
   var found = 'nowhere'
@@ -355,7 +355,7 @@ let main() {
 A `union` is a type whose values are one of several choices. A choice is
 written with a dot and a lower-case name, and may hold fields.
 
-```tsugi
+```typescript
 union Shape {
   .circle(I64),
   .rect(I64, I64),
@@ -391,7 +391,7 @@ known. [union.md](union.md) has the whole story.
 `match` must cover every case, and the compiler says which one is missing.
 Patterns nest, and can hold literals, names to bind, and `_` for "anything":
 
-```tsugi
+```typescript
 recursive union Expr {
   .num(I64),
   .add(Expr, Expr),
@@ -430,7 +430,7 @@ A choice's fields can have names instead of positions. They are then
 given by name, in any order, and a pattern names only the fields it wants.
 A field with a default value can be left out.
 
-```tsugi
+```typescript
 recursive union Node {
   .leaf(value:I64),
   .call(name:Bytes, args:[Node], note:Bytes? = nil),
@@ -458,7 +458,7 @@ An `enum` is a union whose choices are only names. Because there is
 nothing more to them, the compiler already knows how to compare, order, hash
 and print them.
 
-```tsugi
+```typescript
 enum Signal { .red, .yellow, .green }
 
 extend Signal {
@@ -497,7 +497,7 @@ A `struct` is a type whose values have every one of its named fields. A
 field is declared with a dot, the way it is read inside the type's own
 functions.
 
-```tsugi
+```typescript
 struct Point { .x:I64, .y:I64 }
 
 let add(a:Point, b:Point):Point {
@@ -533,7 +533,7 @@ The last field may be variadic, written with `...` after its type. It is
 an array of the values that come, with no name, after the others, however
 those were given, and empty when none come:
 
-```tsugi
+```typescript
 struct Path { .name:Bytes, .closed:Bool, .points:I64... }
 
 let main() {
@@ -562,7 +562,7 @@ that is not a comparison has its own: `-=`, `*=`, `/=`, `%=`, `**=`,
 `++=`, `&=`, `|=`, `~=`, `<<=` and `>>=`, and `&+=` and the others of
 the operators that wrap around.
 
-```tsugi
+```typescript
 struct Counter { .name:Bytes, .n:I64 = 0, .log:[I64] = [] }
 
 let main() {
@@ -590,7 +590,7 @@ A tuple is two values or more in parentheses, and a type of its own: no
 declaration comes first. Its members are reached by their places, counted
 from zero.
 
-```tsugi
+```typescript
 let divmod(a:I64, b:I64):(I64, I64) { (a / b, a % b) }
 
 let main() {
@@ -625,7 +625,7 @@ Members can be given names, which are then another way to reach them. The
 names are no part of the type: `(name:Bytes, value:I64)` is the type
 `(Bytes, I64)`, and a value of one is a value of the other.
 
-```tsugi
+```typescript
 typealias Entry = (name:Bytes, value:I64)
 
 let largest(entries:[Entry]):Entry {
@@ -660,7 +660,7 @@ A pattern in parentheses takes a tuple apart, in `match` and `if let`, and
 `for` names the members of each element the same way. Putting two values
 in a tuple is how to `match` on both at once:
 
-```tsugi
+```typescript
 let both(a:I64?, b:I64?):I64 {
   match (a, b) {
     (.some(x), .some(y)) => x + y,
@@ -691,7 +691,7 @@ b=2
 Types and functions can take type parameters. You never write the type
 arguments at a use; they are inferred.
 
-```tsugi
+```typescript
 union Maybe<T> { .nothing, .just(T) }
 
 struct Pair<A, B> { .first:A, .second:B }
@@ -735,7 +735,7 @@ value each time it is read, and is read like a field.
 `extend Point { ... }` holds several of them at once, each written without
 the type's name:
 
-```tsugi
+```typescript
 struct Point { .x:I64, .y:I64 }
 
 extend Point {
@@ -796,7 +796,7 @@ A property declared with `var` can be assigned to as well. It says how to
 `get` its value and what to do when one is `set`, which arrives as
 `newValue`:
 
-```tsugi
+```typescript
 struct Celsius { .degrees:F64 }
 
 extend Celsius {
@@ -823,7 +823,7 @@ A subscript says what `value[i]` is. It is declared in parentheses, with
 what goes between the brackets inside them, and like a property it is
 read-only with `let` and has a `get` and a `set` with `var`:
 
-```tsugi
+```typescript
 struct Week { .hours:[I64] }
 
 extend Week {
@@ -852,7 +852,7 @@ number; [more in the reference](reference.md#subscripts).
 Any type can be extended, the built-in ones included, and as often as you
 like. For a generic type the extension is generic too:
 
-```tsugi
+```typescript
 struct Stack<T> { .items:[T] = [] }
 
 extend Stack<T> {
@@ -883,7 +883,7 @@ The standard types work the same way: `xs.count`, `xs.push(x)`,
 
 A type can be given another name, and asked for its own:
 
-```tsugi
+```typescript
 struct Point { .x:I64, .y:I64 }
 
 typealias Path = [Point]
@@ -920,7 +920,7 @@ A trait names functions that a type may promise to have. `extend Type:Trait`
 keeps the promise for one type, and a bound such as `T:Described` lets a
 generic function rely on it.
 
-```tsugi
+```typescript
 struct Point { .x:I64, .y:I64 }
 recursive union List<T> { nil, .cons(T, List<T>) }
 
@@ -972,7 +972,7 @@ error.
 A trait can also ask for a function of the type itself, `let ::name`. A generic function
 reaches it through its type parameter, `T::zero()`:
 
-```tsugi
+```typescript
 trait Zero {
   let ::zero():Self
   let .add(other:Self):Self
@@ -1031,7 +1031,7 @@ Numbers, `Bool`, `Bytes` and arrays of them already implement all three.
 Implement them for a type of your own and the operators and `say` work on
 it, and on arrays of it.
 
-```tsugi
+```typescript
 struct Version { .major:I64, .minor:I64 }
 
 extend Version:Equatable {
@@ -1090,7 +1090,7 @@ ask `Int64` for another `text`.
 whether two values are identical, the same number bit for bit or the very
 same object, and `!==` that they are not.
 
-```tsugi
+```typescript
 struct Point { .x:I64, .y:I64 }
 
 extend Point:Equatable {
@@ -1125,7 +1125,7 @@ types because they come from where it is used. With no names at all, the
 parameters are `$0`, `$1` and so on. It can use the `let` variables and
 parameters around it.
 
-```tsugi
+```typescript
 let twice(f:(I64):I64):(I64):I64 {
   { x in f(f(x)) }
 }
@@ -1155,7 +1155,7 @@ let main() {
 A closure that is the last argument of a call may be written after it,
 and if it is the only one the parentheses may go:
 
-```tsugi
+```typescript
 let each(xs:[I64], f:(I64):Unit) { for x in xs { f(x) } }
 
 let main() {
@@ -1178,7 +1178,7 @@ let main() {
 That is how a function with no name calls itself, and a declared one may
 do the same:
 
-```tsugi
+```typescript
 let fib(n:I64):I64 { if n < 2 { n } else { $(n - 1) + $(n - 2) } }
 
 let main() {
@@ -1197,7 +1197,7 @@ A name is always the function itself, and parentheses are what call it. That
 goes for the standard functions and for the functions of a type: after a
 value, the name gives the function with that value already in hand.
 
-```tsugi
+```typescript
 let each<T>(xs:[T], f:(T):Unit) {
   var i = 0
   while i < xs.count {
@@ -1232,7 +1232,7 @@ characters is a [`Text`](Text.md), in double quotes, which `String`
 is another name of. `[T]` holds any
 number of values of one type. Both share the same handful of operations.
 
-```tsugi
+```typescript
 let sum(xs:[I64]):I64 {
   var total = 0
   var i = 0
@@ -1295,7 +1295,7 @@ The types are written the way their values are: `[Bytes]` is an array of
 also be written `nil`. Their full
 names are `Array<Bytes>`, `Map<Bytes, I64>` and `Option<I64>`.
 
-```tsugi
+```typescript
 let main() {
   // An array grows at its end.
   var words:[Bytes] = []
@@ -1346,7 +1346,7 @@ short forms save writing a `match` each time: `if let` runs its block when
 there is a value, binding it to the name, and `a ?? b` is the value of `a`
 if it has one and `b` if not.
 
-```tsugi
+```typescript
 let main() {
   let ages = ['ann': 31, 'bob': 27]
   if let age = ages['ann'] {
@@ -1383,7 +1383,7 @@ Every sequence has `map`, `filter`, `reduce` and `flatMap`, which take a
 function and give an array, or for `reduce` one value. A `Set` holds each
 value once, and is a sequence too.
 
-```tsugi
+```typescript
 let main() {
   let xs = [3, 1, 4, 1, 5]
   say(xs.map { $0 * 2 })
@@ -1421,7 +1421,7 @@ show how.
 
 A program reads three things: standard input, its command line, and files.
 
-```tsugi
+```typescript
 let countLines(text:Bytes):I64 {
   var n = 0
   var i = 0
@@ -1487,7 +1487,7 @@ nothing.txt: no such file or directory
 `writeFile` writes a whole file, and `exit` ends the program with a status
 for whoever ran it.
 
-```tsugi
+```typescript
 let main() {
   let names = args()
   if names.count != 2 {
@@ -1522,7 +1522,7 @@ output that is put together a piece at a time.
 `.ok(value)`, or `.err(reason)` with a reason of whatever type the program
 likes.
 
-```
+```ts
 let digit(c:I64):Result<I64, Bytes> {
   if c >= 48 && c <= 57 {
     .ok(c - 48)
@@ -1564,7 +1564,7 @@ A function that can fail but has nothing to return when it does not returns
 a `Result<Unit, E>`. `Unit` is the type of nothing, the one a function
 without a return type has, and `()` is its value:
 
-```
+```ts
 let copy(from:Bytes, to:Bytes):Result<Unit, FileError> {
   let text = try readFile(from)
   try writeFile(to, text)
@@ -1588,7 +1588,7 @@ up, as `try writeFile(to, text)` does here.
 A function declared `async` can wait for a value that is not there yet,
 with `await`, and a call of it is the `Promise` of what it returns.
 
-```tsugi
+```typescript
 async let slowly(n:I64):I64 {
   await sleep(0.01)
   n * n
@@ -1617,7 +1617,7 @@ its statements, and in what its variables are made of, a module's too.
 Text is `Bytes`, and a handful of standard functions take it apart and put
 it together:
 
-```tsugi
+```typescript
 let main() {
   let config = 'name = tsugi\nstage = 0\n'
   let rows = config.lines()
@@ -1659,7 +1659,7 @@ under a name chosen there: `use geometry from './lib/shapes.tsugi'`.
 
 `geometry.tsugi`:
 
-```tsugi
+```typescript
 export struct Point { .x:I64, .y:I64 }
 
 export union Shape {
@@ -1679,7 +1679,7 @@ let width(a:Point, b:Point):I64 { b.x - a.x }
 
 `main.tsugi`:
 
-```tsugi
+```typescript
 use geometry
 
 let main() {
@@ -1706,7 +1706,7 @@ belongs to is known from the pattern's value, or from what `area` takes.
 Some of a module's names can be used bare, as in JavaScript, each under
 its own name or another:
 
-```
+```ts
 use { area, Point as P, Shape } from './geometry.tsugi'
 
 say(area(Shape.rect(P(0, 0), P(3, 4))))
@@ -1717,7 +1717,7 @@ first time the program is built, keeps it in `.tsugi/` beside the program,
 and writes its hash to `tsugi.lock`, so that what is built later is what
 was built then:
 
-```
+```ts
 use { area, Point } from 'https://example.com/lib/geometry.tsugi'
 ```
 
@@ -1725,7 +1725,7 @@ And in a program built with `--js`, for a JavaScript engine, a module may
 be JavaScript. It has no types, so the file says what type each function
 it uses has, and [JavaScript.md](JavaScript.md) has the rest:
 
-```
+```ts
 use { now():Float64, label(seconds:Float64):Text } from './clock.js'
 ```
 

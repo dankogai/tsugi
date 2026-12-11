@@ -4,7 +4,7 @@ A function is a value, so `let` declares it, as it declares every other
 value. Its type is written `(A, B):R`: what it takes, a colon, and what it
 returns.
 
-```tsugi
+```typescript
 let add(a:I64, b:I64):I64 { a + b }
 
 let greet(name:Bytes) { say('hello, ' ++ name) }
@@ -39,7 +39,7 @@ hello, tsugi
 A function without a name is written in braces. It is the same thing: the
 declaration above is the short way to write a name, a type and a closure.
 
-```tsugi
+```typescript
 let add(a:I64, b:I64):I64 { a + b }
 let plus:(I64, I64):I64 = { a, b in a + b }
 let sum = { (a:I64, b:I64):I64 in a + b }
@@ -72,7 +72,7 @@ Types that are not written come from where the closure is used: the type
 of the variable it is given to, the parameter it is passed for, or what is
 done with it.
 
-```tsugi
+```typescript
 let apply(f:(I64):I64, x:I64):I64 { f(x) }
 
 let each(xs:[I64], f:(I64):Unit) {
@@ -106,7 +106,7 @@ When the last argument of a call is a closure, it may be written after
 the parentheses instead of inside them. If it is the only argument, the
 parentheses may go as well.
 
-```tsugi
+```typescript
 let each(xs:[I64], f:(I64):Unit) { for x in xs { f(x) } }
 let twice(f:():Unit) { f(); f() }
 
@@ -154,7 +154,7 @@ if that is more, so parameters at the end can simply be ignored.
 is how a function with no name calls itself, as `arguments.callee` did in
 JavaScript, and a declared function may do the same.
 
-```tsugi
+```typescript
 let fib(n:I64):I64 { if n < 2 { n } else { $(n - 1) + $(n - 2) } }
 
 let main() {
@@ -189,7 +189,7 @@ let main() {
 - A function declared with `let name(...)` in a body can use its name as
   well, and so can the closures inside it:
 
-```tsugi
+```typescript
 let main() {
   let fact(n:I64):I64 { if n < 2 { 1 } else { n * fact(n - 1) } }
   say(fact(10))
@@ -212,7 +212,7 @@ let main() {
 | `((A):R)?`       | that may be missing                                |
 | `[((A):R)]`      | in an array: parentheses keep the colon its own    |
 
-```tsugi
+```typescript
 let adder(n:I64):(I64):I64 { { $0 + n } }
 
 let compose(f:(I64):I64, g:(I64):I64):(I64):I64 { { x in g(f(x)) } }
@@ -252,7 +252,7 @@ parameters of a function type have no names.
 is. A function of a type is a value under its full name, and after a
 value its name is the function with that value already in hand.
 
-```tsugi
+```typescript
 struct Counter { .n:I64 = 0 }
 
 var Counter.bump(by:I64):I64 {
@@ -294,7 +294,7 @@ time round a loop is a new one each time, so a closure made in one turn
 keeps its own. A top-level variable is not copied. There is one of it, and a
 closure reads and assigns it like any other function.
 
-```tsugi
+```typescript
 var calls = 0
 
 let counted(f:(I64):I64):(I64):I64 {
@@ -337,7 +337,7 @@ let main() {
 given another one of the same type later, at the top of a file or in a
 body.
 
-```tsugi
+```typescript
 var report(what:Bytes) { say('note: ' ++ what) }
 
 let main() {
@@ -364,7 +364,7 @@ A parameter is a `let` unless it is declared `var`. One declared `var` is
 the caller's variable: the call is given it as `var x`, and what the
 function does to it, the caller sees.
 
-```tsugi
+```typescript
 let plusequal(var n:Int64, m:Int64) { n += m }
 let swap(var a:I64, var b:I64) { (a, b) = (b, a) }
 
@@ -415,7 +415,7 @@ let main() {
 A parameter of a declared function may have a default value, and a call
 may then leave it out.
 
-```tsugi
+```typescript
 let greet(name:Bytes, greeting:Bytes = 'hello', mark:Bytes = '!'):Bytes {
   greeting ++ ', ' ++ name ++ mark
 }
@@ -479,7 +479,7 @@ some(1)
 An argument may be given by the name of its parameter. Named arguments
 come in any order, and the ones not given take their defaults.
 
-```tsugi
+```typescript
 let box(width:I64, height:I64, depth:I64 = 1):Bytes {
   width.text().bytes ++ 'x' ++ height.text().bytes ++ 'x' ++ depth.text().bytes
 }
@@ -530,7 +530,7 @@ A closure's type has no room for type parameters, so a generic function
 is declared, at the top of a file. So is one whose last parameter is
 variadic, and one with default values.
 
-```tsugi
+```typescript
 let first<T>(xs:[T], other:T):T {
   if xs.count > 0 { xs[0] } else { other }
 }
@@ -569,7 +569,7 @@ dot the function is called on a value, which is `self` in its body; with
 `::` it belongs to the type itself. Properties and variables are given
 the same way, and `extend` holds several at once.
 
-```tsugi
+```typescript
 struct Point { .x:I64, .y:I64 }
 
 let Point.plus(other:Point):Point { Point(.x + other.x, .y + other.y) }
@@ -635,7 +635,7 @@ See [struct.md](struct.md) for more, and [trait.md](trait.md).
 Braces are always a function. To use a few statements as a value, call
 the function on the spot.
 
-```tsugi
+```typescript
 let main() {
   let n = 7
   let cube = {

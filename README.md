@@ -5,7 +5,7 @@
 The tsugi programming language: statically typed, garbage-collected, with
 unions and pattern matching, compiled to WebAssembly.
 
-```
+```ts
 recursive union Expr {
   .num(I64),
   .add(Expr, Expr),

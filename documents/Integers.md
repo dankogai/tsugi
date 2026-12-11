@@ -12,7 +12,7 @@ always stated. An integer with no size at all is a
 
 ## Arithmetic
 
-```tsugi
+```typescript
 let main() {
   say(7 / 2)
   say(-7 / 2)
@@ -52,7 +52,7 @@ let main() {
 
 ## Bits
 
-```tsugi
+```typescript
 let main() {
   say(0xf0 & 0x3c)
   say(0xf0 | 0x0f)
@@ -82,7 +82,7 @@ true
 
 ## Comparing, counting and matching
 
-```tsugi
+```typescript
 let kind(n:I64):Bytes {
   match n {
     0 => 'none',
@@ -128,7 +128,7 @@ many
 
 ## To and from other types
 
-```tsugi
+```typescript
 let main() {
   let n = 42
   say(n.text() ++ "!")
@@ -171,7 +171,7 @@ nil
 
 ## In other bases
 
-```tsugi
+```typescript
 let main() {
   say(42.hex)
   say((-42).hex)
@@ -227,7 +227,7 @@ the others `false`. `42.text(sign: true)` is `+42`.
 | `U32`           | `UInt32`  | 0 to 2³² - 1                    |
 | `U64`           | `UInt64`  | 0 to 2⁶⁴ - 1                    |
 
-```tsugi
+```typescript
 let main() {
   let a:U8 = 200
   let b:U8 = 100
@@ -290,7 +290,7 @@ true
 
 ## Greatest, least and without a sign
 
-```tsugi
+```typescript
 let main() {
   say(I64::max)
   say(I64::min)
@@ -324,7 +324,7 @@ let main() {
   `T:Numeric`, `T:Integer` or `T:FloatingPoint` can add and multiply:
   `let sum<T:Numeric>(xs:[T], zero:T):T` may do `s = s + x`.
 
-```tsugi
+```typescript
 let main() {
   say(U8(200).i64)
   say(U8::fromI64(-1))
@@ -356,7 +356,7 @@ let main() {
 
 ## Overflow
 
-```tsugi
+```typescript
 let main() {
   let a:U8 = 200
   say(a &+ 100)
@@ -401,7 +401,7 @@ err(divisionByZero)
 
 ## Powers
 
-```tsugi
+```typescript
 let main() {
   say(2 ** 10)
   say(2 ** 3 ** 2)
@@ -442,7 +442,7 @@ err(divisionByZero)
 
 ### pow, with a modulus
 
-```tsugi
+```typescript
 let main() {
   say(pow(2, 10))
   say(pow(2, 10, modulus: 1000))
@@ -481,7 +481,7 @@ let main() {
 
 ## Quotient and remainder at once
 
-```tsugi
+```typescript
 let main() {
   let d = 17.quotRem(5)
   say(d.quot)

@@ -4,7 +4,7 @@
 reference shares. It is short for `Ref<T>`. `x^` makes one, and `r^`
 follows one to what it refers to.
 
-```tsugi
+```typescript
 let bump(r:I64^) { r^ += 1 }
 
 let main() {
@@ -40,7 +40,7 @@ tightly: `p^.x` is the field `x` of what `p` refers to.
 `Name^(args)` makes a value of the struct `Name` and a reference to it, as
 `Name(args)^` does:
 
-```tsugi
+```typescript
 struct Point { .x:I64, .y:I64 }
 
 let main() {
@@ -72,7 +72,7 @@ program share one instead. Every copy of the reference refers to the same
 `var`; what that `var` holds is a value as any other, and a copy of it,
 `r^` given another name, changes apart again.
 
-```tsugi
+```typescript
 struct Counter { .n:I64 }
 
 let main() {
@@ -105,7 +105,7 @@ A struct cannot hold a value of its own type, through its fields or
 through other types: that would be a value that goes on without end. It
 holds a reference to one instead. A list linked through references:
 
-```tsugi
+```typescript
 struct Node { .value:I64, .next:Node^? }
 
 let total(head:Node^):I64 {

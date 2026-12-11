@@ -17,7 +17,7 @@ page of their own, [Integers.md](Integers.md).
 
 ## Floats
 
-```tsugi
+```typescript
 let main() {
   say(0.1 + 0.2)
   say(1.0 / 3.0)
@@ -87,7 +87,7 @@ names: `F64::pi` or `Float64::pi`. `Float32` has the same, as `F32`s.
 | `F64::sqrt2`    | the square root of 2       | `1.4142135623730951`   |
 | `F64::sqrt1_2`  | and of one half            | `0.70710678118654757`  |
 
-```tsugi
+```typescript
 let area(r:F64):F64 { F64::pi * r * r }
 
 let main() {
@@ -118,7 +118,7 @@ false
 
 ### Math
 
-```tsugi
+```typescript
 let hypot(a:F64, b:F64):F64 { (a * a + b * b).sqrt() }
 
 let main() {
@@ -180,7 +180,7 @@ The functions of JavaScript's `Math` are functions of `F64` and `F32`, and
 standard functions at the top that take either: `F64::sin(x)` and `sin(x)`
 are the same.
 
-```tsugi
+```typescript
 let main() {
   say(F64::sin(F64::pi / 6.0))
   say(cos(F64::pi))
@@ -267,7 +267,7 @@ let main() {
 identical, as JavaScript's `Object.is` does: the same bits, except that
 any `nan` is identical to any other. `!==` is its opposite.
 
-```tsugi
+```typescript
 let main() {
   say(F64::zero == -F64::zero)
   say(F64::zero === -F64::zero)
@@ -290,7 +290,7 @@ what it means for each.
 
 ### To other float types, and to complex numbers
 
-```tsugi
+```typescript
 let main() {
   let x:F32 = 0.1
   say(x.f64)
@@ -319,7 +319,7 @@ let main() {
 `Float64` has 53. A float literal is a `Float32` wherever one is wanted,
 and a `Float64` where nothing says.
 
-```tsugi
+```typescript
 let half(x:F32):F32 { x / 2.0 }
 
 let main() {
@@ -375,14 +375,14 @@ true
 
 ## Floats and integers do not mix
 
-```
+```ts
 say(1 + 2.0)   // error: operand of `+` must be Int64, found Float64
 ```
 
 Nothing converts a number behind your back. Convert explicitly, by writing
 the type you want as if it were a function:
 
-```tsugi
+```typescript
 let main() {
   let n = 7
   let x = F64(n) / 2.0
@@ -411,7 +411,7 @@ let main() {
 `s * m * 2^e` out of three integers, much as Swift's
 `init(sign:exponent:significand:)` does.
 
-```tsugi
+```typescript
 let main() {
   say(F64(sign: 1, exponent: -1, significand: 3))
   say(F64(sign: -1, exponent: 2, significand: 5))
@@ -442,7 +442,7 @@ nan
 apart again. Many triples make the same float; these are the one whose
 significand is odd, so as small as can be.
 
-```tsugi
+```typescript
 let main() {
   let x = 0.1
   say(x.sign)
@@ -480,7 +480,7 @@ A float has two written forms: decimal, which is what `print` and
 `x.text()` give, and hexadecimal, which is what `x.hex` gives. Both are a
 [`Text`](Text.md); `F64(text)` reads either from Bytes.
 
-```tsugi
+```typescript
 let main() {
   let x = 0.1
   say(x)
@@ -576,7 +576,7 @@ the others `false`. They come in any order:
 | `prefix: true`   | `0x` before the hex digits                             |
 | `expsign: true`  | a `+` before a positive exponent of a hex float        |
 
-```tsugi
+```typescript
 let main() {
   let x = 42.195
   say(x.text())
@@ -634,7 +634,7 @@ When the text does not start with a number at all, the result is `nan`. This
 is the one place `F64` differs from `strtod`, which returns 0 and reports the
 failure separately.
 
-```tsugi
+```typescript
 let main() {
   say(F64('  42'))
   say(F64('3.25 metres'))

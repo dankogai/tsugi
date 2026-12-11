@@ -4,7 +4,7 @@ A `Duration` is a length of time: seconds, as a `Float64`, below zero
 for one that goes back. It is what lies between two
 [`Date`](Date.md)s, and what is added to one.
 
-```tsugi
+```typescript
 let main() {
   let talk = Duration(hours: 1, minutes: 30)
   say(talk)
@@ -29,7 +29,7 @@ some(PT45M)
 It is part of the [standard library](Toplevel.md), a struct of one
 field:
 
-```tsugi
+```typescript
 struct Duration { .seconds:Float64 }
 ```
 
@@ -52,7 +52,7 @@ struct Duration { .seconds:Float64 }
 `Duration::fromDays`, `::fromHours` and `::fromMinutes`. The days, the
 hours and the minutes are each an `Int64`, and the seconds a `Float64`.
 
-```tsugi
+```typescript
 let main() {
   say(Duration(seconds: 0.25))
   say(Duration(minutes: 90))
@@ -91,7 +91,7 @@ Each is a `Float64`, and all of the duration, not what is left over of
 a larger unit: `Duration(minutes: 90).minutes` is 90, and its `.hours`
 is 1.5. The names are Perl's, of `Time::Seconds`.
 
-```tsugi
+```typescript
 let main() {
   let flight = Duration(hours: 13, minutes: 45)
   say((flight.seconds, flight.minutes, flight.hours, flight.days))
@@ -108,7 +108,7 @@ let main() {
 minutes, the seconds and the nanoseconds left over, in a struct of
 their own.
 
-```tsugi
+```typescript
 struct DurationParts {
   .days:Int64 = 0,
   .hours:Int64 = 0,
@@ -124,7 +124,7 @@ struct DurationParts {
 | `d.parts.hours`        | the hours left over of its days, from 0 to 23 |
 | `Duration(parts: p)`   | the duration that the parts are together    |
 
-```tsugi
+```typescript
 let main() {
   let flight = Duration(hours: 37, minutes: 45, seconds: 30.5)
   let p = flight.parts
@@ -168,7 +168,7 @@ PT1H30M
 | `a < b`, `a == b`  | whether `a` is the shorter; as long               |
 | `date + d`, `date - d` | the [`Date`](Date.md) so much later, and earlier |
 
-```tsugi
+```typescript
 let main() {
   let lap = Duration(minutes: 1, seconds: 23.5)
   let race = lap * 58.0
@@ -205,7 +205,7 @@ let main() {
 `P`, the days and `D` if there are any, and after `T` the hours with
 `H`, the minutes with `M` and the seconds with `S`.
 
-```tsugi
+```typescript
 let main() {
   for seconds in [0.0, 0.5, 90.0, 3600.0, 86400.0, 93784.25, -300.0] {
     say(Duration(seconds))
@@ -267,7 +267,7 @@ take a `Text` or `Bytes` and give a `Duration?`:
 resolved that much later. One of none, or one that goes back, is no
 wait at all.
 
-```tsugi
+```typescript
 async let main() {
   let from = Date::now()
   await sleep(Duration(seconds: 0.05))

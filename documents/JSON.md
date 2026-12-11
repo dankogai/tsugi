@@ -4,7 +4,7 @@ A `JSON` is a value of [JSON](https://www.json.org/)'s: `null`, `true`
 or `false`, a number, a string, an array, or an object. It is read from
 text, reached into with `[]`, changed the same way, and written back.
 
-```tsugi
+```typescript
 let main() {
   var json = JSON::parse("{\"name\": \"tsugi\", \"tags\": [\"wasm\"]}")
   say(json["name"])
@@ -28,7 +28,7 @@ It is part of the [standard library](Toplevel.md), with
 [`fetch`](Promise.md) brings back is read with it:
 `answer.json()` is `JSON::parse(answer.body)`.
 
-```tsugi
+```typescript
 async let main() {
   match await fetch('https://example.com/data.json') {
     .ok(answer) => say(answer.json()["title"].string ?? "untitled"),
@@ -51,7 +51,7 @@ async let main() {
 | `.object([Text:JSON])` | a value for each key              | `{"a": 1}`     |
 | `.error(JSONError)` | what went wrong: see below       | `null`         |
 
-```tsugi
+```typescript
 let main() {
   let json:JSON = .object([
     "id": .number(7.0),
@@ -97,7 +97,7 @@ which JSON does not have, are written `null`.
   as U+FFFD.
 - Arrays and objects may be 512 deep, one in another.
 
-```tsugi
+```typescript
 let main() {
   say(JSON::parse("[1, 2.5, \"three\", null]"))
   say(JSON(string: '{"bytes": true}'))
@@ -121,7 +121,7 @@ the result is an `.error`, and a subscript of an `.error` is that same
 `.error`, so a long way in can be written without a check at each step,
 and looked at once at the end.
 
-```tsugi
+```typescript
 let main() {
   let json = JSON::parse("{\"a\": [{\"b\": 1}, {\"b\": 2}]}")
   say(json["a"][1]["b"])
@@ -156,7 +156,7 @@ of another kind:
 | `json.kind`    | `Text`            | `Null`, `Bool`, `Number`, `String`, `Array`, `Object` or `Error` |
 | `json.count`   | `Int64`           | how many values an array or an object holds; 0 for the rest |
 
-```tsugi
+```typescript
 let main() {
   let json = JSON::parse("{\"n\": 3, \"x\": 2.5, \"list\": [1, 2, 3]}")
   say((json["n"].int, json["x"].int, json["x"].number, json["n"].string))
@@ -202,7 +202,7 @@ A `JSONError` is one of four:
   place it is at, is assigned the new one, `json = .array([])` or
   `json["count"] = nil`.
 
-```tsugi
+```typescript
 let main() {
   var json:JSON = nil
   json["user"]["name"] = .string("ada")
@@ -233,7 +233,7 @@ let main() {
 [`Printable`](trait.md#the-standard-traits) type. An `.error` is written
 `null`: ask for `.error` to see it.
 
-```tsugi
+```typescript
 let main() {
   let json = JSON::parse("{\"a\": [1, {\"b\": null}], \"c\": \"\\u00e9\\n\"}")
   say(JSON::stringify(json))
@@ -259,7 +259,7 @@ let main() {
 Two values are `==` when they are of one kind and hold the same: arrays
 in the same order, objects whatever the order of their keys.
 
-```tsugi
+```typescript
 let main() {
   let a = JSON::parse("{\"x\": 1, \"y\": [1, 2]}")
   let b = JSON::parse("{\"y\": [1, 2], \"x\": 1.0}")
@@ -282,7 +282,7 @@ written in that order. `json.sorted()` is the value with the keys of
 every object in it in order, that of their code points, and
 `json.sorted(by:)` in the order that a function of two keys gives.
 
-```tsugi
+```typescript
 let main() {
   let json = JSON::parse("{\"b\": 1, \"a\": {\"z\": null, \"y\": 2}, \"B\": 3}")
   say(json.sorted())
@@ -304,7 +304,7 @@ an array each `key` is the place of an item, as a `.number`, and of an
 object it is the name, as a `.string`, in the order they were set. Any
 other value is an empty one.
 
-```tsugi
+```typescript
 let main() {
   let json = JSON::parse("{\"name\": \"tsugi\", \"tags\": [\"wasm\", null]}")
   for (key, value) in json { say((key, value)) }
@@ -335,7 +335,7 @@ after the values in it, with itself, its keys each with what was made
 of its value, and its depth. `walk` makes one value of any type, and
 `walked` a JSON, where a function left out leaves things as they are.
 
-```tsugi
+```typescript
 let main() {
   let json = JSON::parse("{\"a\": [1, 2.5, {\"b\": null}], \"c\": 4}")
   say(json.walk({ _ in 1 }, { node, pairs, depth in

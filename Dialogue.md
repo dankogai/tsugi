@@ -746,3 +746,15 @@ array can be rebuilt of what was made of its items. That rebuilding is
 a function of its own, `rebuilt`, because a `collect` that drops or
 changes a few pairs wants it for the rest. swift-sion's `pick` is then
 one line, and was left as one.
+
+"GitHub thinks this repo is 90% TypeScript. Taking advantage of that,
+let's add `typescript` before ``` so sample codes are syntax-colored.
+also add `.gitattributes` so .tsugi and .tsg are typescript." GitHub
+has no grammar for tsugi, and TypeScript's is near enough to color the
+words and the texts and the comments. So every sample in the documents
+that is a whole program is marked `typescript`, and `.gitattributes`
+tells GitHub to read a `.tsugi` or a `.tsg` file as TypeScript. The
+pieces that are not whole programs, a lone `struct` or a line of
+`use`, are marked `ts`, which colors the same: the two marks are how
+the check of the documents tells what to build and run from what only
+to show.

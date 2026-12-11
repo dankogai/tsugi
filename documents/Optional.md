@@ -4,11 +4,11 @@
 of type `T`, or `nil`. It is an ordinary [union](union.md), declared for
 every program:
 
-```
+```ts
 union Option<T> { .some(T), nil }
 ```
 
-```tsugi
+```typescript
 let half(n:I64):I64? {
   if n % 2 == 0 { .some(n / 2) } else { nil }
 }
@@ -73,7 +73,7 @@ true
 declared type, a parameter, a returned value, the other side of `==` or a
 pattern for an optional, `nil` is the empty optional of that type.
 
-```tsugi
+```typescript
 let find(xs:[I64], x:I64):I64? {
   for i in 0 ..< xs.count {
     if xs[i] == x { return .some(i) }
@@ -127,7 +127,7 @@ is, `let n = Option.nil`.
 In a function that itself returns an optional, `try e` is the value of
 `e` if there is one, and otherwise returns `nil` at once.
 
-```tsugi
+```typescript
 let half(n:I64):I64? {
   if n % 2 == 0 { .some(n / 2) } else { nil }
 }

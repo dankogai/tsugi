@@ -4,7 +4,7 @@ A `Date` is a moment: the seconds since the start of 1970, in UTC, as a
 `Float64`. It is made from those seconds, from the calendar, from text
 or from the clock, and it gives the calendar and the text back.
 
-```tsugi
+```typescript
 let main() {
   let day = Date(year: 2026, month: 12, day: 11, hour: 9, minute: 30)
   say(day)
@@ -31,7 +31,7 @@ true
 It is part of the [standard library](Toplevel.md), a struct of one
 field:
 
-```tsugi
+```typescript
 struct Date { .epoch:Float64 }
 ```
 
@@ -68,7 +68,7 @@ order, each with what it is if it is not given:
 | `second:`     | 0            | from 0 to 59                          |
 | `nanosecond:` | 0            | from 0 to 999999999                   |
 
-```tsugi
+```typescript
 let main() {
   say(Date(epoch: 1363896240.5))
   say(Date(year: 2026))
@@ -122,7 +122,7 @@ let main() {
 
 All but the last are an `Int64`, and all are in UTC.
 
-```tsugi
+```typescript
 let main() {
   let names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
   for text in ["1970-01-01", "2000-02-29", "2026-12-11", "1969-07-20"] {
@@ -162,7 +162,7 @@ first days of January may be of the last week of the year before, and
 the last of December of week 1 of the year after: there `.yearOfWeek`
 is not `.year`.
 
-```tsugi
+```typescript
 let main() {
   for text in ["2026-12-11", "2025-12-31", "2027-01-01", "2024-12-31"] {
     if let date = Date::parse(text) {
@@ -200,7 +200,7 @@ some(2026-12-11T00:00:00Z)
 `2026-12-11T09:30:00Z`. `date.toISOString()` is the same under
 JavaScript's name.
 
-```tsugi
+```typescript
 let main() {
   say(Date(0.0))
   say(Date(1363896240.5))
@@ -290,7 +290,7 @@ Read, by `Date::parse(text)` and `Date(string: text)`, which take a
 
 A `Date` is `Equatable`, `Comparable`, `Hashable` and `Printable`.
 
-```tsugi
+```typescript
 let main() {
   let launch = Date(year: 2026, month: 12, day: 11, hour: 9)
   let landing = launch + Duration(hours: 30)
@@ -327,7 +327,7 @@ A [`SION`](SION.md) holds a date as one of its kinds, `.date(Date)`,
 written `.Date(seconds)` in its text, and as a timestamp in MessagePack
 and tag 1 in CBOR. `sion.date` is the `Date?`.
 
-```tsugi
+```typescript
 let main() {
   var sion:SION = nil
   sion["born"] = .date(Date(year: 1815, month: 12, day: 10))

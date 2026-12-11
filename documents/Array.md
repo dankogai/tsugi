@@ -3,7 +3,7 @@
 `[T]`, or `Array<T>`, is a sequence of values of one type that can grow at
 its end.
 
-```tsugi
+```typescript
 let main() {
   var xs = [10, 20, 30]
   say(xs)
@@ -65,7 +65,7 @@ let main() {
 
 ## Loops
 
-```tsugi
+```typescript
 let main() {
   let names = ['ada', 'bob']
   for name in names { say(name) }
@@ -95,7 +95,7 @@ a copy, so what is pushed during it is not visited.
 
 ## A value
 
-```tsugi
+```typescript
 let fill(var xs:[I64]) { xs.push(99) }
 
 let main() {
@@ -126,7 +126,7 @@ where it is. What is meant to be shared is held through a
 
 ## Comparing and printing
 
-```tsugi
+```typescript
 let main() {
   say([1, 2] == [1, 2])
   say([1, 2] < [1, 3])
@@ -156,7 +156,7 @@ An array is a [sequence](Sequence.md) of its elements, so it has `map`,
 `filter`, `reduce` and `flatMap`. Each gives a new array, or for
 `reduce` one value.
 
-```tsugi
+```typescript
 let main() {
   let xs = [3, 1, 4, 1, 5]
   say(xs.map { $0 * 2 })
@@ -180,7 +180,7 @@ Set([3, 1, 4, 5])
 `extend Array<T>` gives every array a function. The long name is what
 `extend` takes.
 
-```tsugi
+```typescript
 extend Array<T> {
   let .last():T? {
     if .count == 0 { nil } else { .some(self[.count - 1]) }

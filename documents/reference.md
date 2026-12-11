@@ -220,7 +220,7 @@ top-level variables above it.
 
 ### `use`
 
-```
+```ts
 use name
 use name from './path/file.tsugi'
 use name from 'https://example.com/path/file.tsugi'
@@ -241,7 +241,7 @@ written with it still compile.
 
 ### `export`
 
-```
+```ts
 export struct Name { ... }
 export let name(...) { ... }
 export var name = value
@@ -255,7 +255,7 @@ See [Modules](#modules).
 
 ### Unions
 
-```
+```ts
 union Name { .choice, .choice(Type, Type), nil, ... }
 union Name<T, U> { ... }
 recursive union Name { ... }
@@ -272,7 +272,7 @@ without it such a loop is an error, unless another union on the loop is
 `recursive`. Only a union is `recursive`. [union.md](union.md) has
 examples.
 
-```
+```ts
 union Name { .choice(field:Type, field:Type = expr), ... }
 ```
 
@@ -282,7 +282,7 @@ declared, or by name, `.choice(field: a, field: b)`, in any order; the
 values are worked out in the order the fields are declared. A field with a
 default may be left out.
 
-```
+```ts
 Name.choice    Name.choice(a, b)    Name.nil
 .choice        .choice(a, b)        nil
 ```
@@ -305,7 +305,7 @@ union, or with the dot alone where that union is already what is wanted:
 
 ### Enums
 
-```
+```ts
 enum Name { .choice, .choice, ... }
 ```
 
@@ -325,7 +325,7 @@ own `equals`, `less`, `hashValue` or `text`; declare a `union` to write them.
 
 ### Structs
 
-```
+```ts
 struct Name { .field:Type, .field:Type, ... }
 struct Name<T> { ... }
 ```
@@ -334,11 +334,11 @@ Declares a type whose values have every one of the named fields. A field
 is declared with a dot, as it is read inside the type's own functions.
 [struct.md](struct.md) has examples.
 
-```
+```ts
 struct Name { .field:Type = expr, ... }
 ```
 
-```
+```ts
 struct Name { .field:Type, .rest:Type... }
 ```
 
@@ -355,7 +355,7 @@ the value of `expr`, worked out anew each time, so a default such as `[]`
 is never shared. The expression can use what the top level of its file
 can: functions, types and top-level variables, but not other fields.
 
-```
+```ts
 Name(a, b)
 Name(field: a, field: b)
 Name<A, B>(a, b)
@@ -396,7 +396,7 @@ The name of the type makes a value of it. There is no `new`.
 
 ### Tuples
 
-```
+```ts
 (Type, Type, ...)
 (name:Type, name:Type, ...)
 ```
@@ -434,7 +434,7 @@ members or more, and at most eight.
 
 ### Type aliases
 
-```
+```ts
 typealias Name = Type
 typealias Name<T, ...> = Type
 ```
@@ -466,7 +466,7 @@ other, and error messages use the type's own name.
 
 ### Functions
 
-```
+```ts
 let name(param:Type, ...):Type { body }
 let name(param:Type, ...) { body }
 let name<T, U>(...) ...
@@ -482,7 +482,7 @@ Then the body may assign to it as to a local `var`, which changes nothing
 for the caller. `let name:Type` may be written and is the same as
 `name:Type`. Neither word is part of the function's type.
 
-```
+```ts
 let name:(Type, ...):Type = { param, ... in body }
 var name(param:Type, ...):Type { body }
 ```
@@ -494,7 +494,7 @@ variadic one. `var` declares a variable that holds the function and can be
 assigned another of its type. In a body, `let name(...) { ... }` and
 `var name(...) { ... }` declare a local variable the same way.
 
-```
+```ts
 let name(param:Type, rest:Type...) { body }
 ```
 
@@ -514,7 +514,7 @@ the arguments that follow, none or more, make the array.
   and called by way of a [function value](#function-values) it is given
   one: after `let f = sum`, `f([1, 2])`.
 
-```
+```ts
 let name(param:Type, other:Type = value) { body }
 ```
 
@@ -545,7 +545,7 @@ argument out: `name(1)` is `name(1, value)`.
 - A call with too few or too many arguments is an error that says how
   many the function takes: `takes 1 to 3 argument(s)`.
 
-```
+```ts
 name(value, param: value, other: value)
 ```
 
@@ -599,7 +599,7 @@ Running a program runs the file that was compiled:
   if they call it.
 - A file with neither is a program that does nothing.
 
-```tsugi
+```typescript
 var total = 0
 for n in [1, 2, 3] { total += n }
 let report() { say(total) }
@@ -621,7 +621,7 @@ report()
 
 ### Top-level variables
 
-```
+```ts
 let name = expr
 let name:Type = expr
 var name = expr
@@ -647,7 +647,7 @@ so a top-level `var` can be read and assigned inside one.
 
 ### Extensions
 
-```
+```ts
 let Type.name(param:Type, ...):Type { body }
 var Type.name(param:Type, ...):Type { body }
 let Type::name(param:Type, ...):Type { body }
@@ -668,7 +668,7 @@ what the type itself has. A type may be given things any number of times,
 in any module of the program, and what it is given can be used everywhere
 without an import.
 
-```
+```ts
 extend Type {
   let .name(param:Type, ...):Type { body }
   var .name(param:Type, ...):Type { body }
@@ -729,7 +729,7 @@ A struct's field that holds a function is called the same way,
 
 ### Properties
 
-```
+```ts
 let Type.name:Type { body }
 let Type.name:Type = expr
 var Type.name:Type {
@@ -758,7 +758,7 @@ read as a field is, `value.name`, and inside the type's own functions as
 - Nothing is stored: `get` runs at every read and `set` at every
   assignment. What they keep, they keep in fields.
 
-```tsugi
+```typescript
 struct Celsius { .degrees:F64 }
 
 extend Celsius {
@@ -786,7 +786,7 @@ let main() {
 
 ### Subscripts
 
-```
+```ts
 let Type([name:Type]):Type { body }
 let Type([name:Type]):Type = expr
 var Type([name:Type]):Type {
@@ -830,7 +830,7 @@ operator's function is written in parentheses: `let ([i:I64]):T { ... }`.
   A trait does not ask for one, but an extension of a trait can give one
   to every type that implements it.
 
-```tsugi
+```typescript
 struct Grid { .width:I64, .cells:[I64] }
 
 extend Grid {
@@ -863,7 +863,7 @@ let main() {
 
 ### Traits
 
-```
+```ts
 trait Name {
   let .name(param:Type, ...):Type
   let ::name(param:Type, ...):Type
@@ -890,7 +890,7 @@ out each time it is read. `let ::(infix ±)(...)`, and `prefix` and
 operators that are methods, it asks for the method, `.plus(rhs:Self)`,
 and its first value is a `Self`.
 
-```
+```ts
 extend Type:Trait { let .name(...) ... { body } ... }
 extend Type<T:Bound>:Trait { ... }
 ```
@@ -913,7 +913,7 @@ the type. They become functions of the type like any other, so
 - One `extend` names at most one trait, and holds no variables when it
   names one.
 
-```
+```ts
 trait Name<A, B> { ... }
 extend Type:Name<Type, ...> { ... }
 ```
@@ -924,7 +924,7 @@ parameters: `extend Array<T>:Sequence<T>`. Since a type implements a
 trait once, the trait's arguments follow from the type. A trait's
 parameters have no bounds.
 
-```
+```ts
 extend Trait { let .name(...) ... { body } ... }
 ```
 
@@ -969,7 +969,7 @@ is compiled, from the type `T` turns out to be.
 Three traits stand behind operators and `print` (a fourth, `Hashable`, is for
 [map](#maps) keys). They are used without a module name, in every file:
 
-```
+```ts
 trait Equatable  { let .equals(b:Self):Bool }
 trait Comparable { let .less(b:Self):Bool }
 trait Printable  { let .text():Text }
@@ -1011,7 +1011,7 @@ holding a `nan` makes them true where `<` is false.
 Six traits sort the number types, and each type implements those that
 fit it:
 
-```
+```ts
 trait Numeric {
   let .abs():Self
   let .plus(y:Self):Self; let .minus(y:Self):Self
@@ -1133,7 +1133,7 @@ between its braces, optionally followed by a final expression.
 A `let` cannot be assigned to, and what it holds cannot be changed through
 it. A `var` can be both.
 
-```tsugi
+```typescript
 let main() {
   var xs = [1, 2]
   xs.push(3)
@@ -1521,7 +1521,7 @@ Types and functions may declare type parameters in `<...>`. Type arguments
 are not written where a generic thing is used; they are inferred from the
 arguments, the expected result, or an annotation:
 
-```
+```ts
 let empty:List<I64> = nil
 ```
 
@@ -1599,7 +1599,7 @@ otherwise it is the one of floats and complex numbers. [Toplevel.md](Toplevel.md
 Besides the [standard traits](#standard-traits), these are declared for
 every program and used without a module name:
 
-```
+```ts
 union Option<T> { .some(T), nil }
 union Result<T, E> { .ok(T), .err(E) }
 union FileError { .notFound, .denied, .isDirectory, .noSpace, .other(I64) }
@@ -1627,7 +1627,7 @@ passes the failure of either to the caller.
 
 ### Sequences
 
-```
+```ts
 struct Iterator<Element> { .step:():Element? }
 trait Sequence<Element> { let .iterator():Iterator<Element> }
 ```
@@ -1678,14 +1678,14 @@ have functions of their own:
 | `xs.splitted(separator: x)` | `[T]`, `T:Equatable` | `[[T]]` | the pieces between each element equal to `x` |
 | `parts.joined(separator: sep)` | `[T]`, `T:Joinable` | `T` | `parts` one after another, `sep` between each two |
 
-```
+```ts
 trait Joinable { let .between(parts:[Self]):Self }
 ```
 
 `sep.between(parts)` is what `parts.joined(separator: sep)` gives.
 `Bytes`, `Text` and every array are `Joinable`.
 
-```
+```ts
 struct Lazy<Element> { .walk:():Iterator<Element> }
 ```
 
@@ -1712,7 +1712,7 @@ every sequence, and walk it.
 
 ### Texts
 
-```
+```ts
 struct Text { ._bytes:Bytes }
 typealias String = Text
 struct Character { ._bytes:Bytes }
@@ -1777,7 +1777,7 @@ where `"` and a backtick are errors:
 
 ### Ranges
 
-```
+```ts
 struct Range<I> { .lowerBound:I, .upperBound:I, .closed:Bool }
 ```
 
@@ -1825,7 +1825,7 @@ to the other end. There is no `a..<`.
 
 ### Sets
 
-```
+```ts
 struct Set<T> { ... }
 ```
 
@@ -1858,7 +1858,7 @@ being equal when they have the same elements in any order, and
 `[K:V]` is a standard type. Its keys must implement the standard trait
 `Hashable` as well as `Equatable`:
 
-```
+```ts
 trait Hashable { let .hashValue:I64 }
 ```
 
@@ -2262,7 +2262,7 @@ Float arithmetic never traps; it yields `inf` or `nan` as IEEE 754 says.
   the module the file's to write bare: `area(s)`, `Point(0, 0)`,
   `Point::origin`, `p:Point`. It does not make the module available by a
   name: that is `use geometry`, which the file may say as well.
-  ```
+  ```ts
   use { area, Point as P, Shape } from './geometry.tsugi'
 
   say(area(Shape.rect(P(0, 0), P(3, 4))))
@@ -2326,7 +2326,7 @@ Float arithmetic never traps; it yields `inf` or `nan` as IEEE 754 says.
   exported trait refines and its functions take and give. So a value of a
   type that is a file's own never reaches another file. Its body may use
   anything.
-  ```
+  ```ts
   struct Hidden { .n:I64 }
   export let make():Hidden { Hidden(1) }
   // error: `make` is exported, but `Hidden` in its type is not
@@ -2363,7 +2363,7 @@ Float arithmetic never traps; it yields `inf` or `nan` as IEEE 754 says.
 
 ### Modules by URL
 
-```
+```ts
 use geometry from 'https://example.com/lib/geometry.tsugi'
 use { area, Point as P } from 'https://example.com/lib/geometry.tsugi'
 ```
@@ -2417,7 +2417,7 @@ use { area, Point as P } from 'https://example.com/lib/geometry.tsugi'
 
 ### JavaScript modules
 
-```
+```ts
 use { now():Float64, label(seconds:Float64):Text as stamp } from './clock.js'
 ```
 

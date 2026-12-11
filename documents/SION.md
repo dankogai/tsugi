@@ -6,7 +6,7 @@ from floats, dates, bytes, and a dictionary whose keys are any value.
 Its text looks like a literal of Swift's, or of tsugi's: square brackets
 for arrays and dictionaries alike.
 
-```tsugi
+```typescript
 let main() {
   var sion = SION::parse("[\"name\": \"tsugi\", \"pi\": 0x1.921fb54442d18p+1]")
   say(sion["name"])
@@ -47,7 +47,7 @@ It is part of the [standard library](Toplevel.md), and works as
 | `.dictionary([SION:SION])` | a value for each key       | `["a": 1]`, `[:]`    |
 | `.error(SIONError)`   | what went wrong                 | `nil`                |
 
-```tsugi
+```typescript
 let main() {
   let sion:SION = .dictionary([
     .string("id"): .int(7),
@@ -95,7 +95,7 @@ let main() {
 - Reading does not fail: text that is not SION is an `.error` whose
   `.syntax` says where, in bytes from the start, and why.
 
-```tsugi
+```typescript
 let main() {
   say(SION::parse("[42, 0x2a, 0b101010, 42.0, 4.2e1]"))
   say(SION::parse("[\"k\": 1 // one\n \"l\": [true nil] ]"))
@@ -119,7 +119,7 @@ of an array, or of the key `i` in a dictionary. Where there is no such
 value the result is an `.error`, and a subscript of an `.error` is that
 same `.error`.
 
-```tsugi
+```typescript
 let main() {
   let sion = SION::parse("[\"a\": [[\"b\": 1], [\"b\": 2]], 3: \"three\"]")
   say(sion["a"][1]["b"])
@@ -180,7 +180,7 @@ key as SION writes it, and `.notSubscriptable`.
   place it is at, is assigned the new one, `sion = .int(1)` or
   `sion["count"] = nil`.
 
-```tsugi
+```typescript
 let main() {
   var sion:SION = nil
   sion["user"]["name"] = .string("ada")
@@ -207,7 +207,7 @@ let main() {
 
 `say(sion)` writes the same text. An `.error` is written `nil`.
 
-```tsugi
+```typescript
 let main() {
   let sion = SION::parse("[\"a\": [1, 1.0, [:]], 2: .Data(\"aGk=\")]")
   say(SION::stringify(sion))
@@ -234,7 +234,7 @@ in the same order, dictionaries whatever the order of their keys. A
 `SION` is [`Hashable`](Map.md), which is what lets one be a key, of a
 dictionary of its own or of any [map](Map.md).
 
-```tsugi
+```typescript
 let main() {
   say(SION::parse("[\"x\": 1, \"y\": 2]") == SION::parse("[\"y\": 2, \"x\": 1]"))
   say(SION::parse("1") == SION::parse("1.0"))
@@ -259,7 +259,7 @@ then, `text()`, `toYAML()` or `toCBOR()`, writes them so.
 `sorted(by:)` takes the order from a function of two keys, which says
 whether the first is before the second.
 
-```tsugi
+```typescript
 let main() {
   let sion = SION::parse("[\"b\": 1, 2.5: 4, \"a\": [\"z\": nil, 9: 3, 10: 2]]")
   say(sion.sorted())
@@ -289,7 +289,7 @@ integer and a float are numbers both, in the order of what they count;
 strings are in the order of their UTF-8, which is that of their code
 points; arrays by the first item that differs.
 
-```tsugi
+```typescript
 let main() {
   let mixed = SION::parse("[\"b\", 2, [1], nil, 1.5, \"B\", true, [:], -1]")
   say((mixed.array ?? []).sorted(by: { $0 < $1 }))
@@ -315,7 +315,7 @@ A SION is a [sequence](Sequence.md) of its keys with their values:
 So `for (key, value) in sion` walks one level of it, and what every
 sequence has, `map`, `filter`, `reduce`, `first`, `lazy`, it has.
 
-```tsugi
+```typescript
 let leaves(sion:SION, at:Text):[Text] {
   if sion.first == nil { return [`${at} = ${sion}`] }
   sion.flatMap({ leaves($0.value, `${at}/${$0.key}`) })
@@ -371,7 +371,7 @@ it, and then given to `collect` with three things: itself, its keys
 each with what the walk made of its value, and its depth, 0 at the top.
 So `collect` always sees what is below it already done.
 
-```tsugi
+```typescript
 let main() {
   let sion = SION::parse("[\"a\": [1, 2.5, [\"b\": nil]], \"c\": 4]")
   // How many values that hold no others, and how deep it goes.
@@ -428,7 +428,7 @@ let main() {
 - From JSON, a number is an integer if it is a whole one that fits an
   `Int64`, and otherwise a float.
 
-```tsugi
+```typescript
 let main() {
   let sion = SION::parse("[\"n\": 1, \"x\": 1.5, 2: .Data(\"aGk=\"), nil: nil]")
   say(sion.toJSON())
@@ -452,7 +452,7 @@ A SION is written as bytes in either of two formats, and read back:
 | `sion.toCBOR()`         | the value in [CBOR](https://cbor.io/), as `Bytes` |
 | `SION(cbor: bytes)`     | the value that the bytes are, or an `.error` |
 
-```tsugi
+```typescript
 let main() {
   let sion = SION::parse("[\"id\": 7, \"tags\": [\"a\", nil], 1.5: true]")
   let packed = sion.toMsgPack()
@@ -504,7 +504,7 @@ nothing of it is lost on the way through. To the other format, and
 wherever its bytes are not such an item, it is written as plain bytes: a
 bin, or a byte string.
 
-```tsugi
+```typescript
 let main() {
   // 2 to the 64th, a bignum of CBOR's: tag 2 and nine bytes.
   let big = SION(cbor: Bytes(hex: 'c249010000000000000000') ?? '')
@@ -558,7 +558,7 @@ A SION is written as text in three more formats, and read back:
 `SION(xml:)` under the name of what the XML is. A property list has a
 binary form too, which only Apple's own programs read: it is not here.
 
-```tsugi
+```typescript
 let main() {
   let sion = SION(yaml: "name: tsugi\ntags: [wasm, wasi]\nbuilt: 2026-12-11\n")
   say(sion)
@@ -656,7 +656,7 @@ if it is a day of the calendar in ISO 8601, with a time or not; and a
 1.2 has them, though they are written in quotes for the readers that
 still take them for truths.
 
-```tsugi
+```typescript
 let main() {
   let yaml = "base: &base\n  os: linux\n  jobs: 2\n" ++
     "test:\n  <<: *base\n  jobs: 8\n  run: |\n    make\n    make test\n"
@@ -699,7 +699,7 @@ kinds of strings; integers with `_`, and after `0x`, `0o` and `0b`;
 floats, `inf` and `nan`; arrays over several lines; tables in `{}`,
 under `[name]`, and in arrays under `[[name]]`.
 
-```tsugi
+```typescript
 let main() {
   let toml = "title = \"tsugi\"\n\n[made]\nof = \"wasm\"\n\n" ++
     "[[stage]]\nname = \"stage0\"\nin = \"TypeScript\"\n\n" ++

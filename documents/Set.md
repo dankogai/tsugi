@@ -2,7 +2,7 @@
 
 A `Set<T>` holds values of type `T`, each at most once.
 
-```tsugi
+```typescript
 let main() {
   var seen = Set([3, 1, 3, 2, 1])
   say(seen)
@@ -57,7 +57,7 @@ Set([3, 2, 7])
 
 ## Putting sets together
 
-```tsugi
+```typescript
 let main() {
   let a = Set([1, 2, 3, 4])
   let b = Set([3, 4, 5])
@@ -88,7 +88,7 @@ they were put in.
 `a.difference(b)`. They bind as they do on integers, `&` tighter than
 the other two, and `|=`, `&=` and `~=` put the result back.
 
-```tsugi
+```typescript
 let main() {
   let a = Set([1, 2, 3, 4])
   let b = Set([3, 4, 5])
@@ -122,7 +122,7 @@ a `difference`.
 A set is a [sequence](Sequence.md) of its elements, so it has `map`,
 `filter`, `reduce` and `flatMap`, which give arrays.
 
-```tsugi
+```typescript
 let main() {
   let words = Set('the cat saw the other cat'.splitted(' '))
   say(words)

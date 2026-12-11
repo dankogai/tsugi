@@ -2,7 +2,7 @@
 
 `Bool` has two values, `true` and `false`.
 
-```tsugi
+```typescript
 let describe(ok:Bool):Bytes {
   match ok {
     true => 'yes',

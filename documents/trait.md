@@ -4,7 +4,7 @@ A `trait` names what a type may promise to have: functions and
 properties, without bodies. `extend Type:Trait` keeps the promise, and a
 generic function can then ask for it.
 
-```tsugi
+```typescript
 trait Described {
   let .describe():Bytes
 }
@@ -50,7 +50,7 @@ a point at 3,4
 
 `Self` in a trait stands for the type that implements it.
 
-```tsugi
+```typescript
 trait Shape {
   let .area:I64
   var .side:I64
@@ -103,7 +103,7 @@ it, and inside the function what the trait asks for can be used on it.
 Several traits are joined with `+`. A function of the type is reached
 through the parameter: `T::zero()`.
 
-```tsugi
+```typescript
 trait Zero {
   let ::zero():Self
 }
@@ -159,7 +159,7 @@ A trait may ask for the function of an operator, written as a type gives
 one (see [operators.md](operators.md#your-own-operators)). Generic code
 can then use the operator on the type parameter:
 
-```tsugi
+```typescript
 infix operator <+>: AdditionPrecedence
 prefix operator ~~
 
@@ -211,7 +211,7 @@ An [extension of the trait](#extending-a-trait) may give an operator a
 function, which every type of the trait then has. It takes a `Self`, so
 that the values it is given say which type's it is:
 
-```tsugi
+```typescript
 infix operator <+>: AdditionPrecedence
 
 trait Joined {
@@ -246,7 +246,7 @@ A trait may name other traits after a colon, joined with `+`: every type
 of it must be of those too. A parameter bound by it has their functions
 as well as its own.
 
-```tsugi
+```typescript
 trait Named {
   let .name():Bytes
 }
@@ -301,7 +301,7 @@ square
 An extension of a generic type covers all its arguments at once, and
 says what it needs of them.
 
-```tsugi
+```typescript
 recursive union List<T> { .cons(T, List<T>), nil }
 
 extend List<T:Printable>:Printable {
@@ -333,7 +333,7 @@ gives functions and properties to every type that implements the trait.
 Their bodies use what the trait asks for, so a type writes the one
 function the trait needs and has all the others.
 
-```tsugi
+```typescript
 trait Named {
   let .name():Bytes
 }
@@ -399,7 +399,7 @@ A trait may take types of its own, which each type that implements it
 settles. `Sequence<Element>` is the standard one: an array of `T` is a
 `Sequence<T>`.
 
-```tsugi
+```typescript
 trait Container<Item> {
   let .items():[Item]
 }
@@ -457,7 +457,7 @@ some(x)
 Four traits are known to every program, and stand behind operators,
 `say` and maps:
 
-```
+```ts
 trait Equatable  { let .equals(b:Self):Bool }
 trait Comparable { let .less(b:Self):Bool }
 trait Hashable   { let .hashValue:I64 }
@@ -471,7 +471,7 @@ trait Printable  { let .text():Text }
 | `Hashable`   | use as the key of a map, with `Equatable`     |
 | `Printable`  | `say`, `print`, `warn`, `x.text()` and `Text(x)` |
 
-```tsugi
+```typescript
 struct Version { .major:I64, .minor:I64 }
 
 extend Version:Equatable {
@@ -545,7 +545,7 @@ Six more traits say what kind of number a type is.
 | `ElementaryFunctions` | `F64`, `F32`, `Complex<F>`      | `T::exp(x)`, `T::log(x)`, `T::pow(x, y)`, `x.sqrt()`, and the trigonometric and hyperbolic functions and their inverses: `T::sin(x)` to `T::atanh(x)` |
 | `FloatingPoint`   | `F64`, `F32`                        | `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`, `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude`, `T::ulpOfOne`, the rest of the functions of JavaScript's `Math`, `T::atan2(y, x)` and the others of [FloatingPoint.md](FloatingPoint.md#the-functions-of-math), `x.f64`, `T::fromF64(x)`, `x.hex`, `a.unaryMinus()`; and `Numeric`, `ElementaryFunctions` and `Printable` |
 
-```tsugi
+```typescript
 let span<T:Integer + Printable>(x:T):Bytes {
   T::min.text().bytes ++ ' to ' ++ T::max.text().bytes
 }

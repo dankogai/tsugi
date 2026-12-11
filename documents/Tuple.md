@@ -3,7 +3,7 @@
 `(A, B)` is a tuple: a value made of two to eight others, each of a type
 of its own. A tuple type is not declared; it is there once it is written.
 
-```tsugi
+```typescript
 let divide(a:I64, b:I64):(quotient:I64, remainder:I64) {
   (a / b, a % b)
 }
@@ -48,7 +48,7 @@ one
 
 ## Taking one apart
 
-```tsugi
+```typescript
 let main() {
   let (a, b) = (1, 'one')
   say(b ++ ' is ' ++ a.text().bytes)
@@ -80,7 +80,7 @@ y=2
 
 ## Patterns
 
-```tsugi
+```typescript
 let both(a:I64?, b:I64?):I64 {
   match (a, b) {
     (.some(x), .some(y)) => x + y,
@@ -112,7 +112,7 @@ A tuple pattern has no names for its members.
 
 ## Comparing and printing
 
-```tsugi
+```typescript
 let main() {
   say((1, 'a') == (1, 'a'))
   say((1, 'a') < (1, 'b'))

@@ -5,7 +5,7 @@ what text is when nothing is assumed about it: a literal in single
 quotes, `'text'`, is the bytes that were written. Text that knows about
 Unicode is a [`Text`](Text.md), in double quotes.
 
-```tsugi
+```typescript
 let main() {
   let s = 'tsugi'
   say(s.count)
@@ -57,7 +57,7 @@ the character it stands for, and there is no arithmetic on it. Its
 number is `b.u8`, a [`U8`](Integers.md#other-sizes), and `n.byte` is the
 byte of a `U8`.
 
-```tsugi
+```typescript
 let upper(s:Bytes):Bytes {
   bytes(s.map { b in
     let c = b.u8
@@ -137,7 +137,7 @@ TSUGI
   that is not printable ASCII, and `bs.unescape()` reads that back, as a
   `Bytes?` that is `nil` for an escape that is not one of these.
 
-```tsugi
+```typescript
 let main() {
   say('tab\t\xe6\xac\xa1\n'.escape())
   say('tab\\t\\x41!'.unescape())
@@ -189,7 +189,7 @@ characters of UTF-8 or, with `/.../b`, as bytes.
 - `sorted` is as for [any sequence](Sequence.md#in-order):
   `f(a, b)` is whether `a` goes before `b`.
 
-```tsugi
+```typescript
 let main() {
   let line = '  name = tsugi  '
   let parts = line.trim().splitted(' = ')
@@ -225,7 +225,7 @@ a, b, c
 
 ## Text and other types
 
-```tsugi
+```typescript
 let main() {
   let n = 42
   say('n is ' ++ n.text().bytes)
@@ -254,7 +254,7 @@ Bytes need not be UTF-8, so the text of Bytes is only for ASCII: `say`,
 Write such Bytes as `bs.escape()`, or make a Text of their UTF-8 with
 `Text::fromUTF8(bs)`.
 
-```tsugi
+```typescript
 let main() {
   let word = 'caf\xc3\xa9'
   say(word.escape())
@@ -269,7 +269,7 @@ café
 
 ## Base64
 
-```tsugi
+```typescript
 let main() {
   say('hi?'.toBase64())
   say('hi?'.toBase64(urlsafe: true))
@@ -304,7 +304,7 @@ nil
 
 ## Hex
 
-```tsugi
+```typescript
 let main() {
   say('hi?'.toHex())
   say('hi?'.toHex(uppercase: true))
@@ -331,7 +331,7 @@ nil
 
 ## Percent-encoding
 
-```tsugi
+```typescript
 let main() {
   say('a b&c=d/e'.toPercent())
   say('100%'.toPercent())
@@ -363,7 +363,7 @@ nil
 
 ## Comparing
 
-```tsugi
+```typescript
 let main() {
   let a = 'pear'
   let b = 'pear'

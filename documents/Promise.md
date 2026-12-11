@@ -5,7 +5,7 @@ a timer, the answer of a server, what another function is still working
 out. An `async` function is one that can wait for such values, with
 `await`, and a call of it is a Promise itself.
 
-```tsugi
+```typescript
 async let twice(n:I64):I64 {
   await sleep(0.01)
   n * 2
@@ -49,7 +49,7 @@ Nothing is interrupted. A function runs until it returns or reaches an
 timer when its time has come. So what is between two `await`s runs whole,
 as in JavaScript, and no two parts of a program run at once.
 
-```tsugi
+```typescript
 async let count(name:Bytes, pause:F64) {
   for i in 1 ... 3 {
     await sleep(pause)
@@ -84,7 +84,7 @@ there: in a branch, in a loop with `break` and `continue`, on the right of
 `&&`, `||` and `??`, in the arguments of a call. What is written before it
 is worked out before it, as everywhere.
 
-```tsugi
+```typescript
 async let twice(n:I64):I64 {
   await sleep(0.001)
   n * 2
@@ -115,7 +115,7 @@ true
 The file being compiled can wait among its own statements, with no
 function around them.
 
-```tsugi
+```typescript
 async let twice(n:I64):I64 {
   await sleep(0.01)
   n * 2
@@ -152,7 +152,7 @@ variables are made of, and the files that use it then wait for it.
 
 `settings.tsugi`:
 
-```tsugi
+```typescript
 async let load(name:Bytes):I64 {
   await sleep(0.01)
   name.count
@@ -163,7 +163,7 @@ export let width = await load('width')
 
 `main.tsugi`:
 
-```tsugi
+```typescript
 use settings
 
 let twice = settings.width * 2
@@ -195,7 +195,7 @@ thrown. What may fail is the Promise of a [`Result`](Result.md), and
 own Promise is resolved with, as `try` returns it from a function that
 does not wait.
 
-```tsugi
+```typescript
 enum Problem { .negative, .tooBig }
 
 async let checked(n:I64):Result<I64, Problem> {
@@ -239,7 +239,7 @@ array, handed to a function. These are its functions.
   Promises, in their order, there when all of them are.
 - `Promise::race(ps)` is the Promise of the value that comes first.
 
-```tsugi
+```typescript
 async let after(seconds:F64, name:Bytes):Bytes {
   await sleep(seconds)
   name
@@ -282,7 +282,7 @@ is the same and prints the same.
 `isOk` for a status of the 200s; or of a `FetchError` that says why there
 was no answer.
 
-```tsugi
+```typescript
 async let main() {
   match await fetch('https://example.com/') {
     .ok(answer) => say((answer.status, answer.body.count)),
@@ -295,7 +295,7 @@ It asks with `GET`, and nothing more than the URL, unless it is told
 otherwise. A method, headers and a body to send are what JavaScript's
 `fetch` takes in an object, and here are arguments, given by name:
 
-```tsugi
+```typescript
 async let main() {
   let answer = await fetch(
     'https://example.com/notes',

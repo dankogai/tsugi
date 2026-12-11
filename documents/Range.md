@@ -4,7 +4,7 @@ A `Range<I>` is the integers from one to another, as a value. It is a type
 of its own: a range is kept in a variable, handed to a function, walked,
 and asked what is in it.
 
-```tsugi
+```typescript
 let main() {
   let upTo = 1..<5
   let through = 1...5
@@ -51,7 +51,7 @@ let main() {
 - One end may be [left out](#one-end): `first...`, `...last` and
   `..<finish`.
 
-```tsugi
+```typescript
 let main() {
   let n = 3
   say(-1 ... +1)
@@ -79,7 +79,7 @@ integers and are not equal.
 For the time being a range is of integers, and of nothing else:
 `1.0..<2.0` and `'a'...'z'` are errors. Any integer type will do.
 
-```tsugi
+```typescript
 let main() {
   let small = U8(250)...U8(255)
   say(small.array())
@@ -119,7 +119,7 @@ let main() {
 | `r.has(x)`       | `Bool`    | whether `x` is one of them                   |
 | `r.stride(by: n)` | `Stride<I>` | every `n`th of them: [a step](#a-step)    |
 
-```tsugi
+```typescript
 let main() {
   let r = -1 ... +1
   say(r.lowerBound)
@@ -167,7 +167,7 @@ type goes: its greatest integer, or its least.
 | `...last`    | everything through `last`            | `I64::min...last`       |
 | `..<finish`  | everything before `finish`           | `I64::min..<finish`     |
 
-```tsugi
+```typescript
 let main() {
   let xs = [10, 20, 30, 40, 50]
   say(xs[2...])
@@ -227,7 +227,7 @@ A range is a `Sequence<I>`, so it has everything
 [a sequence has](Sequence.md#what-every-sequence-has), and a `for` takes
 one.
 
-```tsugi
+```typescript
 let total(r:Range<I64>):I64 { r.reduce(0) { $0 + $1 } }
 
 let main() {
@@ -265,7 +265,7 @@ range at all: it counts. Any other is walked as a sequence is.
 than zero it begins at the first and goes up; with `n` less than zero it
 begins at the last and goes down.
 
-```tsugi
+```typescript
 let main() {
   say((0..<10).stride(by: 2).array())
   say((0...10).stride(by: 5).array())
@@ -320,7 +320,7 @@ As an index, a range takes the elements at its places: `a[m..<n]` is a
 new array of `a[m]` up to but not `a[n]`, and `a[m...n]` includes `a[n]`.
 [`Bytes`](Bytes.md) are sliced the same way.
 
-```tsugi
+```typescript
 let main() {
   let xs = [10, 20, 30, 40, 50]
   let n = 3
@@ -372,7 +372,7 @@ world
 A range is a pattern in `match`, which an integer fits if it is in the
 range. One end may be left out here too.
 
-```tsugi
+```typescript
 let sign(n:I64):Bytes {
   match n {
     ..<0 => 'negative'

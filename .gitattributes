@@ -1,0 +1,4 @@
+# GitHub has no grammar of its own for tsugi: it reads these as TypeScript,
+# the nearest it has, to color them.
+*.tsugi linguist-language=TypeScript
+*.tsg linguist-language=TypeScript

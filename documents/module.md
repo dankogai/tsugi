@@ -7,7 +7,7 @@ what module it is.
 
 `geometry.tsugi`:
 
-```tsugi
+```typescript
 export struct Point { .x:I64, .y:I64 }
 
 export union Shape {
@@ -27,7 +27,7 @@ let width(a:Point, b:Point):I64 { b.x - a.x }
 
 `main.tsugi`, beside it:
 
-```tsugi
+```typescript
 use geometry
 
 let main() {
@@ -100,7 +100,7 @@ written with that name in front.
 
 ## The path
 
-```
+```ts
 use geometry from './lib/geometry.tsugi'
 use util from '../util.tsugi'
 ```
@@ -120,7 +120,7 @@ use util from '../util.tsugi'
 `use { ... } from` makes some of a module's names the file's to write
 without the module's name, each under its own name or, with `as`, another.
 
-```tsugi
+```typescript
 use { area, Point as P, Shape } from './geometry.tsugi'
 
 let corner:P = P(3, 4)
@@ -163,7 +163,7 @@ the one access control: there is no `private`, and nothing between.
 
 `account.tsugi`:
 
-```tsugi
+```typescript
 export struct Account { .owner:Bytes, .cents:I64 }
 
 // Every function and variable of an exported `extend` is exported.
@@ -195,7 +195,7 @@ export let noted():I64 { notes.count }
 
 A file that uses it:
 
-```tsugi
+```typescript
 use bank from './account.tsugi'
 
 let a = bank.open('ann').deposit(2500)
@@ -241,7 +241,7 @@ its module ``, and so are `bank.note('x')` and `bank.notes`.
 
 What is exported has nothing in its type that is not.
 
-```
+```ts
 struct Hidden { .n:I64 }
 export let make():Hidden { Hidden(1) }
 // error: `make` is exported, but `Hidden` in its type is not
@@ -298,7 +298,7 @@ The standard library needs no `use`, and its names are written bare. A
 file may still declare a `say` or a `log` of its own, and then `STD::`
 reaches the standard one.
 
-```tsugi
+```typescript
 let say(n:I64) { STD::say(n * 2) }
 
 say(21)

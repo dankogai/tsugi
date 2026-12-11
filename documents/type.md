@@ -43,7 +43,7 @@ a program declares, and how types are written.
 | `trait`     | not a type: what types may promise to have      | [trait.md](trait.md)   |
 | `let`       | not a type: a value, and a function is one      | [Function.md](Function.md) |
 
-```tsugi
+```typescript
 struct Point { .x:I64, .y:I64 }
 
 union Shape { .dot(Point), .line(Point, Point) }
@@ -82,7 +82,7 @@ An `enum` is a union whose choices hold nothing, and which has no type
 parameters. Because there is nothing more to it, it can be compared,
 ordered, printed and used as the key of a map without being told how.
 
-```tsugi
+```typescript
 enum Signal { .red, .yellow, .green }
 
 extend Signal {
@@ -136,7 +136,7 @@ the two names can be used for each other everywhere, and `Type.name` is
 the one name the type has. The standard library has one of its own:
 `String` is another name of [`Text`](Text.md).
 
-```tsugi
+```typescript
 struct Point { .x:I64, .y:I64 }
 
 typealias Path = [Point]
@@ -166,7 +166,7 @@ A struct, a union and an alias may have type parameters, written after
 the name. The arguments are worked out from the values and from what is
 wanted, or written out.
 
-```tsugi
+```typescript
 struct Pair<A, B> { .first:A, .second:B }
 
 recursive union Tree<T> { .node(Tree<T>, T, Tree<T>), nil }
@@ -216,7 +216,7 @@ variables, functions, fields, choices and modules are lower case.
 `Type.name` is the name of a type as `Bytes`, and inside a generic
 function `T.name` is the name of what `T` is there.
 
-```tsugi
+```typescript
 let describe<T>(x:T):Bytes { 'a ' ++ T.name }
 
 let main() {

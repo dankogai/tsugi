@@ -4,7 +4,7 @@ A `Text` is text that knows about Unicode. It is a sequence of
 characters, and a character is what a reader takes for one: a grapheme
 cluster, however many code points and bytes it is made of.
 
-```tsugi
+```typescript
 let main() {
   let family = "👨‍👩‍👧"
   say(family)
@@ -42,7 +42,7 @@ the compiler says `Text` of either. `Text` is the name that goes with
 `.text()`, which every [`Printable`](trait.md) value has, and which
 gives one.
 
-```tsugi
+```typescript
 let shout(s:String):Text { s.upper() ++ "!" }
 
 let main() {
@@ -100,7 +100,7 @@ Between the quotes anything that is UTF-8 stands for itself: `"次"`,
 - `"""` ends at the next `"""`, and a `\` at the end of a line joins it
   to the next, as in [`'''`](Bytes.md#escapes).
 
-```tsugi
+```typescript
 let main() {
   say("tab\there, \"quoted\", back\\slash")
   say("\u{e9}\u{6B21}\u{1F600}")
@@ -125,7 +125,7 @@ Between backticks, `${value}` is replaced by the text of the value: its
 `text()`, so anything [`Printable`](trait.md) can stand there. The
 result is a Text.
 
-```tsugi
+```typescript
 struct Point { .x:I64, .y:I64 }
 
 extend Point:Printable {
@@ -164,7 +164,7 @@ The element of a Text is a `Character`: one grapheme cluster, as
 [Unicode Standard Annex #29](https://unicode.org/reports/tr29/) defines
 it, for Unicode 18.0.
 
-```tsugi
+```typescript
 let show(s:Text) {
   let sizes = s.map { $0.codepoints.count }
   say(`${s}: ${s.count} characters, of ${sizes} code points`)
@@ -213,7 +213,7 @@ A Text can be looked at as three things.
 | `s.codepoints` | its code points                      | `U32`       |
 | `s.bytes`      | its UTF-8, in `Bytes` of their own   | `Byte`      |
 
-```tsugi
+```typescript
 let main() {
   let s = "naïve 👍🏽"
   say(s.count)
@@ -254,7 +254,7 @@ let main() {
 | `Text::fromCodePoints(us)`    | `Text?`    | the Text of a sequence of `U32`, or `nil`  |
 | `a ++ b`                      | `Text`     | one after the other                        |
 
-```tsugi
+```typescript
 let main() {
   say(Text(42) ++ "!")
   say(Text("日本語".shift()))
@@ -296,7 +296,7 @@ plain ASCII
 
 ## Comparing
 
-```tsugi
+```typescript
 let main() {
   say("café" == "caf\u{e9}")
   say("café" == "cafe\u{301}")
@@ -330,7 +330,7 @@ some(2)
 A Text is a `Sequence<Character>`, so it has everything
 [a sequence has](Sequence.md#what-every-sequence-has).
 
-```tsugi
+```typescript
 let main() {
   let s = "tsugi 次"
   say(s.first)
@@ -361,7 +361,7 @@ tsugi次
 characters at the places of a [range](Range.md). A place is counted in
 characters, from zero.
 
-```tsugi
+```typescript
 let main() {
   let s = "naïve 👨‍👩‍👧 café"
   say(s.count)
@@ -415,7 +415,7 @@ naïve
 
 ## Normalization and case
 
-```tsugi
+```typescript
 let main() {
   let s = "e\u{301} ﬁ 가"
   say(s.codepoints.count)
@@ -514,7 +514,7 @@ istanbul
 
 ## Trimming, padding, repeating and reversing
 
-```tsugi
+```typescript
 let main() {
   say(`[${"\u{3000} 次 \u{a0}\n".trim()}]`)
   say(`[${"  hello  ".trimStart()}]`)
@@ -570,7 +570,7 @@ abc-=-=
 A code point is a `U32`, as `s.codepoints` gives it, and these are what the
 Unicode Character Database knows of it.
 
-```tsugi
+```typescript
 let main() {
   let e = "é".codepoints.array()[0]
   say(e)
@@ -630,7 +630,7 @@ true
 
 ## Escaping, and URIs
 
-```tsugi
+```typescript
 let main() {
   let s = "tab\t\"quoted\" café 😀"
   say(s.escape())

@@ -4,7 +4,7 @@ A `BigInt` is an integer of any size: its arithmetic never overflows. One
 is written with an `n` after its digits, `42n`, as in JavaScript. It is
 known in every program, with no `use`.
 
-```tsugi
+```typescript
 let factorial(n:BigInt):BigInt {
   if n < 2 { 1n } else { n * factorial(n - 1) }
 }
@@ -34,7 +34,7 @@ let main() {
 
 ## Arithmetic
 
-```tsugi
+```typescript
 let main() {
   let a = 123456789012345678901234567890n
   let b = -987654321n
@@ -77,7 +77,7 @@ true
 
 ## With other numbers
 
-```tsugi
+```typescript
 let main() {
   let x = 2n ** 64n
   say(x + 1)
@@ -111,7 +111,7 @@ true
 
 ## Powers
 
-```tsugi
+```typescript
 let main() {
   say(3n ** 100n)
   say((-2n) ** 63n)
@@ -149,7 +149,7 @@ let main() {
 
 ## Bits
 
-```tsugi
+```typescript
 let main() {
   let x = 2n ** 100n
   say(x & (x - 1))
@@ -189,7 +189,7 @@ true
 
 ## To and from other types
 
-```tsugi
+```typescript
 let main() {
   let most:U64 = 18446744073709551615
   say(BigInt(42))
@@ -228,7 +228,7 @@ inf
 
 ## As text
 
-```tsugi
+```typescript
 let main() {
   let x = 2n ** 70n - 1
   say(x)
@@ -292,7 +292,7 @@ nil
 `BigInt` is `Numeric`, `SignedInteger`, `Equatable`, `Comparable`,
 `Hashable` and `Printable`, so a function of any of those takes one:
 
-```tsugi
+```typescript
 let sum<T:Numeric>(xs:[T], zero:T):T {
   var total = zero
   for x in xs { total = total + x }

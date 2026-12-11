@@ -5,7 +5,7 @@ C11's `double complex` and `float complex`. `GaussianInt<I>` is one whose
 parts are integers of any type. Both are structs of core, with `.real`
 and `.imag` fields, and the arithmetic operators work on them.
 
-```tsugi
+```typescript
 let main() {
   let z = 1.0 + 2.0.i
   say(z)
@@ -33,7 +33,7 @@ let main() {
 
 ### Making one
 
-```tsugi
+```typescript
 let main() {
   say(Complex(real: 1.0, imag: -2.0))
   say(2.0.i)
@@ -69,7 +69,7 @@ let main() {
 
 ### Arithmetic
 
-```tsugi
+```typescript
 let main() {
   let z = 1.0 + 2.0.i
   let w = 3.0 - 1.0.i
@@ -113,7 +113,7 @@ true
   infinite factor is infinite even where its parts would come out `nan`,
   and a nonzero number over zero is infinite.
 
-```tsugi
+```typescript
 let main() {
   let inf = 1.0 / 0.0
   let nan = 0.0 / 0.0
@@ -131,7 +131,7 @@ let main() {
 
 ### Parts
 
-```tsugi
+```typescript
 let main() {
   var z = 3.0 + 4.0.i
   say(z.real)
@@ -164,7 +164,7 @@ let main() {
 
 ### As text
 
-```tsugi
+```typescript
 let main() {
   say(1.0 + 2.0.i)
   say(1.0 - 2.0.i)
@@ -201,7 +201,7 @@ C11's functions of `<complex.h>` are functions of the type, and
 standard functions at the top for floats and complex numbers alike:
 `Complex<F64>::sin(z)`, `Complex::sin(z)` and `sin(z)` are the same.
 
-```tsugi
+```typescript
 let main() {
   let z = 1.0 + 2.0.i
   say(exp(z))
@@ -246,7 +246,7 @@ let main() {
   C11's Annex G: the infinities, the `nan`s, and the sign of a zero on a
   branch cut.
 
-```tsugi
+```typescript
 let main() {
   say(sqrt(-4.0 + 0.0.i))
   say(sqrt(conj(-4.0 + 0.0.i)))
@@ -269,7 +269,7 @@ let main() {
   floats and complex numbers both implement. A generic function of it
   takes either.
 
-```tsugi
+```typescript
 let fourthRoot<Z:ElementaryFunctions>(x:Z):Z { x.sqrt().sqrt() }
 
 let main() {
@@ -285,7 +285,7 @@ let main() {
 
 ## Gaussian integers
 
-```tsugi
+```typescript
 let main() {
   let z = 3 + 4.i
   say(z)

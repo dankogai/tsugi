@@ -3,7 +3,7 @@
 `[K:V]`, or `Map<K, V>`, holds keys of type `K`, each with a value of
 type `V`.
 
-```tsugi
+```typescript
 let main() {
   var ages = ['ada': 36, 'bob': 41]
   ages['cy'] = 29
@@ -67,7 +67,7 @@ A `for` goes over a map's keys with their values, in the order the keys
 were first set. Each is a tuple, `(key:K, value:V)`, which the loop can
 take apart.
 
-```tsugi
+```typescript
 let main() {
   let stock = ['apples': 3, 'pears': 0, 'plums': 12]
   for (name, n) in stock {
@@ -98,7 +98,7 @@ A map is a [sequence](Sequence.md) of its keys with their values, each a
 tuple `(key:K, value:V)`, so it has `map`, `filter`, `reduce` and
 `flatMap`. They give arrays.
 
-```tsugi
+```typescript
 let main() {
   let stock = ['apples': 3, 'pears': 0, 'plums': 12]
   say(stock.map { $0.key ++ ': ' ++ $0.value.text().bytes })
@@ -115,7 +115,7 @@ let main() {
 
 ## Counting things
 
-```tsugi
+```typescript
 let main() {
   var counts:[Bytes:I64] = [:]
   for word in 'the cat and the hat and the bat'.splitted(' ') {
@@ -133,7 +133,7 @@ let main() {
 
 A key type must implement two standard traits, `Hashable` and `Equatable`:
 
-```
+```ts
 trait Hashable { let .hashValue:I64 }
 ```
 
@@ -141,7 +141,7 @@ trait Hashable { let .hashValue:I64 }
 its members do. The floats do not. A type of your own can, by giving
 itself the [property](reference.md#properties) `hashValue`:
 
-```tsugi
+```typescript
 struct Point { .x:I64, .y:I64 }
 
 extend Point:Equatable {

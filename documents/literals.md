@@ -20,7 +20,7 @@ page for each type says what can be done with the value.
 
 ## Numbers
 
-```tsugi
+```typescript
 let main() {
   say(42)
   say(0xff)
@@ -74,7 +74,7 @@ let main() {
 
 ## Bool and text
 
-```tsugi
+```typescript
 let main() {
   say(true)
   say(false)
@@ -116,7 +116,7 @@ with `++`. [Bytes.md](Bytes.md#escapes) has the rules.
 
 ## Texts and Unicode
 
-```tsugi
+```typescript
 let main() {
   say("café, 次, 😀")
   say("caf\u{e9}, \u{6B21}, \u{1F600}")
@@ -177,7 +177,7 @@ values in it, `` `n is ${n}` ``.
 is compiled. A `/` begins one where a value is wanted, and divides after a
 value, so `a / b` is still division.
 
-```tsugi
+```typescript
 let main() {
   if let m = /(\d+)-(\d+)/.exec('10-20') { say(m.captures) }
   say(/hello/i.test('Hello'))
@@ -193,7 +193,7 @@ true
 
 ## Arrays, maps and tuples
 
-```tsugi
+```typescript
 let main() {
   say([1, 2, 3])
   say([[1], [2, 3]])
@@ -232,7 +232,7 @@ let main() {
 
 ## Functions
 
-```tsugi
+```typescript
 let apply(f:(I64):I64, x:I64):I64 { f(x) }
 
 let main() {

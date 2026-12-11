@@ -3,7 +3,7 @@
 A `union` is a type whose values are one of several choices. A choice is
 declared with a dot and a lower-case name, and may hold fields.
 
-```tsugi
+```typescript
 union Shape {
   .circle(I64),
   .rect(I64, I64),
@@ -46,7 +46,7 @@ A union is wanted by a declared type, whether of a variable, a parameter,
 a field or a result; by the other side of `==`; by the other branch of an
 `if` or a `match`; and by the other elements of an array.
 
-```tsugi
+```typescript
 enum Color { .red, .green }
 
 let name(c:Color):Bytes { if c == .red { 'stop' } else { 'go' } }
@@ -78,7 +78,7 @@ Inside a function that has `self`, `.name` also means `self.name`. It is
 a choice when the union that is wanted has one of that name, and
 `self.name` otherwise:
 
-```tsugi
+```typescript
 union State { .idle, .busy(I64) }
 
 struct Worker { .state:State, .jobs:I64 }
@@ -110,7 +110,7 @@ a choice is always written with the dot alone, since the type of what is
 matched is known; a name without a dot binds whatever is there, and `_`
 fits anything.
 
-```tsugi
+```typescript
 recursive union Expr {
   .num(I64),
   .add(Expr, Expr),
@@ -146,7 +146,7 @@ A choice's fields can have names instead of positions. They are then
 given in order or by name, a field with a default can be left out, and a
 pattern names only the fields it wants.
 
-```tsugi
+```typescript
 recursive union Node {
   .leaf(value:I64),
   .call(name:Bytes, args:[Node], note:Bytes? = nil),
@@ -175,7 +175,7 @@ g with 0
 One choice of a union may be `nil`, the choice that stands for nothing.
 It is written without a dot, and holds no fields.
 
-```tsugi
+```typescript
 recursive union List<T> { .cons(T, List<T>), nil }
 
 let length<T>(l:List<T>):I64 {
@@ -211,7 +211,7 @@ A union that holds a value of its own type is declared
 end. So is one whose values hold their own type further in, through an
 array, a map, a struct or another union.
 
-```tsugi
+```typescript
 recursive union Json {
   .null,
   .number(I64),
@@ -255,7 +255,7 @@ for an empty list, they are written: `List<I64>.nil`.
 A choice belongs to its union, so two unions can use the same word, and a
 pattern never needs the name of a module.
 
-```tsugi
+```typescript
 union Door { .open, .closed }
 union File { .open(Bytes), .missing }
 
@@ -285,7 +285,7 @@ the rest once it says how. `===` is there from the start: two values are
 identical when they are the same object, or the same choice without
 fields.
 
-```tsugi
+```typescript
 union Shape { .circle(I64), .square(I64) }
 
 extend Shape:Printable {
@@ -327,7 +327,7 @@ may. A union is a value and has no fields to change, so the `set` of one
 gives `self` another value: in it, `self` is the variable that was
 assigned into.
 
-```tsugi
+```typescript
 recursive union Tree { .leaf(I64), .node([Tree]), nil }
 
 extend Tree {

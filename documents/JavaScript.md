@@ -12,7 +12,7 @@ export const later = (seconds) =>
   new Promise((done) => setTimeout(() => done("done"), seconds * 1000));
 ```
 
-```
+```ts
 use {
   now():Float64,
   label(seconds:Float64):Text as stamp,
@@ -111,7 +111,7 @@ export const year = (date) => date.getUTCFullYear();
 export const same = (x) => x;
 ```
 
-```
+```ts
 use {
   epoch():JSValue,
   year(date:JSValue):Int32,

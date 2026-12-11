@@ -326,6 +326,36 @@ let main() {
 It is one level at a time, and `json.count`, `json.array` and
 `json.sorted()` are still a JSON's own.
 
+## To the bottom
+
+`json.walk(visit, collect)` and `json.walked(visit:, collect:)` walk a
+JSON all the way down, as [a SION's](SION.md#to-the-bottom) do: `visit`
+is given what is no array and no object, and `collect` each of those
+after the values in it, with itself, its keys each with what was made
+of its value, and its depth. `walk` makes one value of any type, and
+`walked` a JSON, where a function left out leaves things as they are.
+
+```tsugi
+let main() {
+  let json = JSON::parse("{\"a\": [1, 2.5, {\"b\": null}], \"c\": 4}")
+  say(json.walk({ _ in 1 }, { node, pairs, depth in
+    pairs.reduce(0) { $0 + $1.value }
+  }))
+  say(json.walked(visit: {
+    if let x = $0.number { .number(x * 2.0) } else { $0 }
+  }))
+  say(json.walked(collect: { node, pairs, depth in
+    node.rebuilt(pairs.filter { !$0.value.isNil })
+  }))
+}
+```
+
+```text
+4
+{"a":[2,5,{"b":null}],"c":8}
+{"a":[1,2.5,{}],"c":4}
+```
+
 ## What it does not have
 
 - No conversion from a number or a string written in the program:

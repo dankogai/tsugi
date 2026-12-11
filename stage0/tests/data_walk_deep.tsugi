@@ -1,0 +1,75 @@
+// A walk of a SION and of a JSON to the bottom.
+let sion = SION::parse('["a": [1, 2.5, ["b": nil, "c": "x"]], "d": 4, 5: []]')
+// To one value of any type: what is no array and no dictionary is
+// visited, and each of those collects what was made of its values.
+let leaves = sion.walk({ _ in 1 }, { node, pairs, depth in
+  pairs.reduce(0, { $0 + $1.value })
+})
+let deepest = sion.walk(visit: { _ in 0 }, collect: { node, pairs, depth in
+  pairs.reduce(depth, { if $1.value > $0 { $1.value } else { $0 } })
+})
+say((leaves, deepest))
+// The values are walked before what holds them, in their order, and
+// the depth is that of what collects.
+var order:[Bytes] = []
+let shown = sion.walk(
+  visit: { SION::stringify($0).bytes },
+  collect: { node, pairs, depth in
+    var inner = ''
+    for pair in pairs {
+      if inner.count > 0 { inner ++= ' ' }
+      inner ++= SION::stringify(pair.key).bytes ++ '=' ++ pair.value
+    }
+    depth.text().bytes ++ node.kind.bytes.slice(0, 1) ++ '(' ++ inner ++ ')'
+  },
+)
+say(shown)
+// The depth begins where it is told to.
+say(sion.walk({ _ in -1 }, { node, pairs, depth in depth }, 7))
+// To a SION again. With no `collect`, each is rebuilt of what was made.
+say(sion.walked(visit: { if let n = $0.int { SION.int(n * 10) } else { $0 } }))
+// With no `visit`, the values are as they are, and `collect` remakes.
+say(sion.walked(collect: { node, pairs, depth in
+  node.rebuilt(pairs.filter({
+    !$0.value.isNil && !($0.value.isIterable && $0.value.count == 0)
+  }))
+}))
+say(sion.walked(collect: { node, pairs, depth in SION.int(pairs.count) }))
+say(sion.walked(collect: { node, pairs, depth in
+  if depth < 2 { node.rebuilt(pairs) } else { SION.string(String('...')) }
+}))
+// With neither it is the same value, and what is neither an array nor a
+// dictionary is only visited.
+say((sion.walked() == sion, SION.int(1).walked(), SION.int(2).walked({
+  SION.float(F64($0.int ?? 0) / 2.0)
+})))
+say((sion.isIterable, SION.int(1).isIterable, SION::parse('[]').isIterable))
+// Rebuilt of pairs: an array of the values, a dictionary of both.
+let pairs = sion.filter({ $0.key.string != nil })
+say((sion.rebuilt(pairs), SION::parse('[0]').rebuilt(pairs), SION.int(1)
+  .rebuilt(pairs)))
+// An array that is walked keeps its order, and a dictionary its keys.
+say(SION::parse('[3, [2, [1, []]]]').walked({ SION.array([$0]) }))
+
+let json = JSON::parse('{"a": [1, 2.5, {"b": null, "c": "x"}], "d": 4}')
+say(json.walk({ _ in 1 }, { node, pairs, depth in
+  pairs.reduce(0, { $0 + $1.value })
+}))
+say(json.walk(visit: { JSON::stringify($0).bytes }, collect: {
+  node, pairs, depth in
+  var inner = ''
+  for pair in pairs {
+    inner ++= '<' ++ JSON::stringify(pair.key).bytes ++ ':' ++ pair.value ++
+      '>'
+  }
+  depth.text().bytes ++ inner
+}))
+say(json.walked(visit: {
+  if let x = $0.number { JSON.number(x * 2.0) } else { $0 }
+}))
+say(json.walked(collect: { node, pairs, depth in
+  node.rebuilt(pairs.filter({ !$0.value.isNil }))
+}))
+say((json.walked() == json, JSON.bool(true).walked(), json.isIterable))
+// Of pairs whose keys are places, an object has their texts for keys.
+say(json.rebuilt(json[String('a')].map({ $0 })))

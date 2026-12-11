@@ -24147,3 +24147,128 @@ extend JSON:Sequence<(key:JSON, value:JSON)> {
     }
   }
 }
+
+// ---- A walk to the bottom ----
+
+extend SION {
+  // Whether it has values in it to walk: an array or a dictionary.
+  let .isIterable:Bool {
+    match self {
+      .array(_) => true,
+      .dictionary(_) => true,
+      _ => false,
+    }
+  }
+
+  // An array or a dictionary, as this is, of `pairs`: an array of their
+  // values in order, whatever their keys, and a dictionary of the keys
+  // with the values. What is neither is itself.
+  let .rebuilt(pairs:[(key:SION, value:SION)]):SION {
+    match self {
+      .array(_) => {
+        var items:[SION] = []
+        for pair in pairs { items.push(pair.value) }
+        .array(items)
+      }
+      .dictionary(_) => {
+        var fields:[SION:SION] = [:]
+        for pair in pairs { fields[pair.key] = pair.value }
+        .dictionary(fields)
+      }
+      _ => self,
+    }
+  }
+
+  // A walk to the bottom, which makes one value of the whole. What is
+  // no array and no dictionary is given to `visit`. An array or a
+  // dictionary is walked first, each value in it, and then given to
+  // `collect`: itself, its keys with what the walk made of their
+  // values, and how deep it is, which is `depth` for this one and one
+  // more with each level down.
+  let .walk<R>(
+    visit:(SION):R,
+    collect:(SION, [(key:SION, value:R)], I64):R,
+    depth:I64 = 0,
+  ):R {
+    if !.isIterable { return visit(self) }
+    var pairs:[(key:SION, value:R)] = []
+    for (key, value) in self {
+      pairs.push((key: key, value: value.walk(visit, collect, depth + 1)))
+    }
+    collect(self, pairs, depth)
+  }
+
+  // The same walk where what is made is a SION again. With no `visit`
+  // a value is left as it is, and with no `collect` an array or a
+  // dictionary is rebuilt of what the walk made of its values.
+  let .walked(
+    visit:(SION):SION = { $0 },
+    collect:(SION, [(key:SION, value:SION)], I64):SION = { node, pairs, _ in
+      node.rebuilt(pairs)
+    },
+    depth:I64 = 0,
+  ):SION {
+    .walk(visit, collect, depth)
+  }
+}
+
+extend JSON {
+  // Whether it has values in it to walk: an array or an object.
+  let .isIterable:Bool {
+    match self {
+      .array(_) => true,
+      .object(_) => true,
+      _ => false,
+    }
+  }
+
+  // An array or an object, as this is, of `pairs`: an array of their
+  // values in order, whatever their keys, and an object of the keys
+  // with the values, where a key that is no string is its text. What
+  // is neither is itself.
+  let .rebuilt(pairs:[(key:JSON, value:JSON)]):JSON {
+    match self {
+      .array(_) => {
+        var items:[JSON] = []
+        for pair in pairs { items.push(pair.value) }
+        .array(items)
+      }
+      .object(_) => {
+        var fields:[Text:JSON] = [:]
+        for pair in pairs {
+          fields[pair.key.string ?? JSON::stringify(pair.key)] = pair.value
+        }
+        .object(fields)
+      }
+      _ => self,
+    }
+  }
+
+  // A walk to the bottom, which makes one value of the whole: `visit`
+  // of what is no array and no object, and `collect` of each of those
+  // after the values in it, with itself, its keys with what the walk
+  // made of their values, and how deep it is.
+  let .walk<R>(
+    visit:(JSON):R,
+    collect:(JSON, [(key:JSON, value:R)], I64):R,
+    depth:I64 = 0,
+  ):R {
+    if !.isIterable { return visit(self) }
+    var pairs:[(key:JSON, value:R)] = []
+    for (key, value) in self {
+      pairs.push((key: key, value: value.walk(visit, collect, depth + 1)))
+    }
+    collect(self, pairs, depth)
+  }
+
+  // The same walk where what is made is a JSON again.
+  let .walked(
+    visit:(JSON):JSON = { $0 },
+    collect:(JSON, [(key:JSON, value:JSON)], I64):JSON = { node, pairs, _ in
+      node.rebuilt(pairs)
+    },
+    depth:I64 = 0,
+  ):JSON {
+    .walk(visit, collect, depth)
+  }
+}

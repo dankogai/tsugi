@@ -734,3 +734,15 @@ already, `count`, `array` and the day-old `sorted`, stays its own. The
 walk is of one level, so going deeper is a function that calls itself;
 swift-sion's `walk`, which does that for you, is in the list of what
 is still to do.
+
+"Now let's add the deep walk, as swift-sion's `walk` is". swift-sion has
+three functions of that one name, told apart by their arguments, and
+tsugi gives a name one meaning. So there are two: `walk`, which makes a
+value of any type and so needs both of its functions, what to make of a
+value at the bottom and what to make of an array or a dictionary once
+its values are done; and `walked`, which makes a SION again, where
+either function may be left out, since a value can stay as it is and an
+array can be rebuilt of what was made of its items. That rebuilding is
+a function of its own, `rebuilt`, because a `collect` that drops or
+changes a few pairs wants it for the rest. swift-sion's `pick` is then
+one line, and was left as one.

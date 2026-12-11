@@ -248,7 +248,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   and in CBOR: `sion.toCBOR()`, `SION(msgPack: bytes)`; and as text in
   YAML, in TOML and as a property list in XML: `sion.toYAML()`,
   `SION(toml: text)`, `sion.toXML()`; `value.sorted()` of either
-  has its keys in order, and `for (key, value) in value` walks it;
+  has its keys in order, `for (key, value) in value` walks it, and
+  `value.walk(visit, collect)` walks it to the bottom;
   `answer.json()` reads what `fetch` brought
 - [`Date`](Date.md), a moment as seconds since 1970 in a `Float64`:
   `Date::now()`, `Date(year: 2026, month: 12, day: 11)`, `date.year`

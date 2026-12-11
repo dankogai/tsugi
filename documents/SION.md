@@ -347,10 +347,71 @@ let main() {
 ```
 
 - It is one level at a time: to go to the bottom, a function calls
-  itself on each `value`, as `leaves` does.
+  itself on each `value`, as `leaves` does, or [`walk`](#to-the-bottom)
+  does it.
 - `sion.count`, `sion.array` and `sion.sorted()` are still a SION's
   own, not the sequence's: the count of its items, the array if it is
   one, and [the value with its keys in order](#keys-in-order).
+
+## To the bottom
+
+Two functions walk a SION all the way down, as
+[swift-sion](https://github.com/dankogai/swift-sion)'s `walk` does:
+
+| Written                         | Is                                             |
+| ------------------------------- | ---------------------------------------------- |
+| `sion.walk(visit, collect)`     | one value of any type, made of the whole       |
+| `sion.walked(visit:, collect:)` | a SION again, with either function or both     |
+| `sion.isIterable`               | whether it is an array or a dictionary         |
+| `sion.rebuilt(pairs)`           | an array or a dictionary, as it is, of `pairs` |
+
+What is no array and no dictionary is given to `visit`, which makes a
+value of it. An array or a dictionary is walked first, each value in
+it, and then given to `collect` with three things: itself, its keys
+each with what the walk made of its value, and its depth, 0 at the top.
+So `collect` always sees what is below it already done.
+
+```tsugi
+let main() {
+  let sion = SION::parse("[\"a\": [1, 2.5, [\"b\": nil]], \"c\": 4]")
+  // How many values that hold no others, and how deep it goes.
+  say(sion.walk({ _ in 1 }, { node, pairs, depth in
+    pairs.reduce(0) { $0 + $1.value }
+  }))
+  say(sion.walk({ _ in 0 }, { node, pairs, depth in
+    pairs.reduce(depth) { if $1.value > $0 { $1.value } else { $0 } }
+  }))
+  // Each integer ten times itself.
+  say(sion.walked(visit: { if let n = $0.int { .int(n * 10) } else { $0 } }))
+  // Without what is nil, at any depth.
+  say(sion.walked(collect: { node, pairs, depth in
+    node.rebuilt(pairs.filter { !$0.value.isNil })
+  }))
+  // No deeper than one level.
+  say(sion.walked(collect: { node, pairs, depth in
+    if depth < 1 { node.rebuilt(pairs) } else { .string("...") }
+  }))
+}
+```
+
+```text
+4
+2
+["a":[10,0x1.4p+1,["b":nil]],"c":40]
+["a":[1,0x1.4p+1,[:]],"c":4]
+["a":"...","c":4]
+```
+
+- `walk` makes a value of any one type, so both functions are needed:
+  what `visit` gives and what `collect` gives are of that type.
+- `walked` makes a SION, so each has something to fall back on: with no
+  `visit` a value stays as it is, and with no `collect` an array or a
+  dictionary is rebuilt of what was made of its values, which is what
+  `node.rebuilt(pairs)` does. `sion.walked()` is `sion`.
+- `rebuilt` of an array takes the values of the pairs in their order,
+  whatever their keys; of a dictionary, the keys with the values.
+- A third argument is the depth to begin at, where 0 is not it:
+  `sion.walk(visit, collect, 1)`.
 
 ## To JSON and back
 

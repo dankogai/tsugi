@@ -1,0 +1,26 @@
+// A walk to the bottom, with `Text` literals.
+let menu = SION(yaml: "名前: 次\n品: [茶, \"é\\u6b21\", 3]\n")
+// Each `Text` in it in capitals, and the texts counted.
+say(menu.walked(visit: {
+  if let s = $0.string { SION.string(s.upper()) } else { $0 }
+}))
+say(menu.walk(visit: { if $0.string == nil { 0 } else { 1 } }, collect: {
+  node, pairs, depth in pairs.reduce(0, { $0 + $1.value })
+}))
+// As lines, each indented by its depth.
+let lines = menu.walk(visit: { [`${$0}`] }, collect: { node, pairs, depth in
+  var out:[Text] = []
+  for pair in pairs {
+    let key = "  ".repeat(depth) ++ `${pair.key}`
+    if pair.value.count == 1 {
+      out.push(key ++ ": " ++ pair.value[0])
+    } else {
+      out.push(key ++ ":")
+      for line in pair.value { out.push(line) }
+    }
+  }
+  out
+})
+for line in lines { say(line) }
+let json = JSON::parse("{\"名前\": \"次\", \"数\": [1, [2, 3]]}")
+say(json.walked({ if let x = $0.number { .number(x + 1.0) } else { $0 } }))

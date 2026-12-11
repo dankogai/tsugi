@@ -2107,6 +2107,14 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
   array the places of its items, as a `.number` or an `.int`, with the
   items, of an object or a dictionary its keys with their values, and
   of any other kind nothing. `for (key, value) in sion` walks one level.
+- `sion.walk(visit, collect)` walks it to the bottom and makes one
+  value of any type: `visit` of what is no array and no dictionary, and
+  `collect` of each of those after the values in it, with itself, its
+  keys each with what was made of its value, and its depth.
+  `sion.walked(visit:, collect:)` makes a `SION` the same way, and a
+  function left out leaves a value as it is, or rebuilds, as
+  `node.rebuilt(pairs)` does. A `JSON` has the same four, `isIterable`
+  among them.
 - `sion.toYAML()`, `sion.toXML()` and `sion.toTOML()` are a `SION` as a
   `Text` in YAML, as a property list in XML, and in TOML, and
   `SION(yaml: text)`, `SION(xml: text)` and `SION(toml: text)` read

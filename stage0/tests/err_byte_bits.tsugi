@@ -1,0 +1,4 @@
+let main() {
+  var s = 'tsugi'
+  s[0].bits[5] = false
+}

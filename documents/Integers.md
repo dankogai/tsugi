@@ -141,9 +141,11 @@ let main() {
 - It is a view, a value of the type `Bits<Int64>` here, that holds the
   number as `of`: one kept in a variable changes by itself, and `n.bits =
   view` puts its number in `n`.
-- What has `bits` is a `BinaryInteger`, the trait of every integer type
-  and of `BigInt`: `let ones<N:BinaryInteger>(n:N):I64` takes any of them.
-- A [`BigInt`](BigInt.md#one-by-one) has them too. A float has `x.bits()`,
+- What has `bits` is a `BinaryInteger`, the trait of every integer type,
+  of `Byte` and of `BigInt`: `let ones<N:BinaryInteger>(n:N):I64` takes
+  any of them.
+- A [`BigInt`](BigInt.md#one-by-one) has them too, and a
+  [`Byte`](Bytes.md#byte) its eight. A float has `x.bits()`,
   which is its pattern as an `Int64`: see
   [FloatingPoint.md](FloatingPoint.md).
 

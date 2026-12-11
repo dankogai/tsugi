@@ -109,9 +109,10 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `+ - * / %` trap where the result does not fit one bit and `&+ &- &*`
   wrap around; `& | ~` are of its bit; `b.flip()` turns one over in
   place
-- `n.bits` is the bits of an integer of any size, or of a `BigInt`, as a
-  sequence of `Bool`, the lowest first: `n.bits[i]` is read, set with
-  `n.bits[i] = true` and turned over with `n.bits[i].flip()`
+- `n.bits` is the bits of an integer of any size, a `Byte` or a
+  `BigInt`, as a sequence of `Bool`, the lowest first: `n.bits[i]` is
+  read, set with `n.bits[i] = true` and turned over with
+  `n.bits[i].flip()`
 - `Bytes`, a sequence of bytes, quoted with `'`: `'text'`, or
   `'''text'''` over several lines. Only printable ASCII is written as it
   is; anything else is an escape, `\t` or `\xNN`, so `次` is

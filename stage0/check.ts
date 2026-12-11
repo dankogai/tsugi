@@ -5757,7 +5757,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               "`" + COUNT + "` cannot be assigned to; use `push` and `pop`",
             );
           }
-          if (target.name === "bits" && (isInteger(base) || isBig(base))) {
+          if (
+            target.name === "bits" &&
+            (isInteger(base) || isBig(base) || base.k === "byte")
+          ) {
             // The bits of a number are the number: what is assigned to
             // `n.bits`, as `n.bits[i] = true` does once it has changed
             // its copy of them, is put in `n`.

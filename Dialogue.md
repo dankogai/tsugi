@@ -887,3 +887,10 @@ as putting the view's number in `n`. `flip` is given the place as a
 has as many bits as its type and traps past them. A BigInt has
 `bitWidth` of them to go through, but no last one: past them every bit
 is that of its sign, and setting one makes the number longer.
+
+"Now add `.bits` to `Byte`, too". A Byte is not a number, and stays
+none: it has no arithmetic. But it has a number, and its eight bits are
+that number's, so it is a `BinaryInteger` as the integers and BigInt
+are, and the view needed nothing new. A Byte in a `var` or in a
+`[Byte]` is changed bit by bit; one in a `Bytes` is only read, because
+Bytes are not changed, and the error that already said so says so here.

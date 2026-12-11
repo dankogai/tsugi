@@ -281,8 +281,8 @@ trait SignedInteger {
 }
 trait UnsignedInteger {}
 
-// What has bits that `n.bits` shows one by one: the integer types and
-// BigInt. `_bitCount` is how many there are to show, `_bit(i)` whether
+// What has bits that `n.bits` shows one by one: the integer types, Byte
+// and BigInt. `_bitCount` is how many there are to show, `_bit(i)` whether
 // the one worth 2^i is set, and `_withBit(i, on)` the number with that
 // one set or cleared.
 trait BinaryInteger {
@@ -3430,6 +3430,12 @@ extend U64:BinaryInteger {
   let ._bitCount:I64 { 64 }
   let ._bit(i:I64):Bool { bitAt(self, i, 64) }
   let ._withBit(i:I64, on:Bool):U64 { bitPut(self, i, on, 64) }
+}
+// A Byte has the eight of its number.
+extend Byte:BinaryInteger {
+  let ._bitCount:I64 { 8 }
+  let ._bit(i:I64):Bool { bitAt(.u8, i, 8) }
+  let ._withBit(i:I64, on:Bool):Byte { bitPut(.u8, i, on, 8).byte }
 }
 // A BigInt has as many bits to show as its size takes, `bitWidth`; past
 // them every bit is that of its sign, as in an integer of any width, and

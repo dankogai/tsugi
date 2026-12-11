@@ -28,6 +28,8 @@ let main() {
   show(var w, 'U8(5).bits[8]')
   show(var w, 'I16(5).bits[16]')
   show(var w, 'U32(5).bits[32]')
+  show(var w, 'Byte(65).bits[6]')
+  show(var w, 'Byte(65).bits[8]')
   show(var w, '5n.bits[64]')
   show(var w, '5n.bits[0 - 1]')
 }

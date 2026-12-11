@@ -1072,7 +1072,8 @@ trait FloatingPoint: Numeric + ElementaryFunctions + Printable {
 `Numeric` is every integer and float type, and `Bool`, the integer of
 one bit; `Integer` every integer type, each of which is also
 `SignedInteger` or `UnsignedInteger`; `BinaryInteger` is every integer
-type and `BigInt`, and gives them [`bits`](Integers.md#one-by-one); and
+type, `Byte` and `BigInt`, and gives them
+[`bits`](Integers.md#one-by-one); and
 `FloatingPoint` is `Float64` and `Float32`, and asks for the functions of
 JavaScript's `Math`, which [FloatingPoint.md](FloatingPoint.md#the-functions-of-math)
 lists. `ElementaryFunctions` has those of them that complex numbers have
@@ -2014,7 +2015,7 @@ knows about UTF-8 or about upper and lower case.
 | `s.text()` `Text(s)`    | `Text`         | `s`, which must be ASCII: a byte past `~`, 0x7e, traps      |
 | `Int64::parse(s)`       | `I64?`  | the integer that `s` is; a function of `Int64`, not `Bytes` |
 | `U8::parse(s)` and each other integer type | that type, optional | the same, and `nil` too if the integer does not fit the type |
-| `n.bits`                | `Bits<Int64>`, or of the type of `n` | the bits of the integer `n` as a [sequence](#sequences) of `Bool`, the lowest first, with `count`; `n.bits[i]` is read, and set in a `var` `n`; a `BigInt` has it too; see [Integers.md](Integers.md#one-by-one) |
+| `n.bits`                | `Bits<Int64>`, or of the type of `n` | the bits of the integer `n` as a [sequence](#sequences) of `Bool`, the lowest first, with `count`; `n.bits[i]` is read, and set in a `var` `n`; a `Byte` and a `BigInt` have it too; see [Integers.md](Integers.md#one-by-one) |
 | `b.flip()`              |         | turns the `Bool` `b` over where it is, a `var`, an element or a field: `n.bits[i].flip()` |
 | `n.text(radix: r, sign: s, prefix: p)` | `Text`         | the integer `n` in base `r`, 2 to 36, 10 if left out; `+` before a positive `n` if `s`, and `0x`, `0o` or `0b` for 16, 8 and 2 if `p`; see [Integers.md](Integers.md#in-other-bases) |
 | `n.hex` `n.oct` `n.bin` | `Text`         | `n.text(radix: 16, sign: true, prefix: true)` and the same of 8 and 2; no sign for an unsigned `n` |

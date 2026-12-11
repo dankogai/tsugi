@@ -77,6 +77,11 @@ let main() {
   say(Byte(65))
   say(I64(s[0]) + 1)
   say(upper(s))
+  say((s[0].bits, s[0].bits[2]))
+  var b = Byte(65)
+  b.bits[1].flip()
+  b.bits[5] = true
+  say(b)
 }
 ```
 
@@ -91,6 +96,8 @@ false
 A
 117
 TSUGI
+([false, false, true, false, true, true, true, false], true)
+c
 ```
 
 | Written    | Result  | Does                                                |
@@ -100,12 +107,18 @@ TSUGI
 | `Byte(n)`  | `Byte`  | the same of any integer; traps unless 0 to 255      |
 | `I64(b)`   | `Int64` | the number as any integer type: `U8(b)`, `U32(b)`   |
 | `b.text()` | `Text`  | the one byte, which is also what `say(b)` writes; ASCII only |
+| `b.bits`   | `Bits<Byte>` | its eight bits as Bools, the lowest first; `b.bits[i]` is read, set and flipped |
 
 - A `Byte` is `Equatable`, `Comparable`, `Hashable` and `Printable`, so
   bytes can be compared, sorted, and be the keys of a map or the
   elements of a set.
 - There is no literal for one byte: `'a'[0]` is the byte of `a`, and
   `Byte(97)` the same.
+- `b.bits` is the bits of its number, as
+  [an integer's](Integers.md#one-by-one) are: `b.bits[i]` is the one
+  worth 2^i, with `i` from 0 to 7. `b.bits[i] = true` and
+  `b.bits[i].flip()` change a `Byte` in a `var` or in a `[Byte]`. One in
+  a `Bytes` is only read, since Bytes are not changed.
 - Any byte can be held, not only those of ASCII: `'\xe6\xac\xa1'[0].u8` is 230.
   But only ASCII is text: `say(b)` of a byte past `~`, 0x7e, traps, as
   it does for [Bytes](#text-and-other-types).

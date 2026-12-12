@@ -92,8 +92,9 @@ The [documents](documents/) folder has the full story:
   [Tuple](documents/Tuple.md)
 - [types](documents/type.md), and what a program declares:
   [Function](documents/Function.md), [struct](documents/struct.md),
-  [union](documents/union.md), [trait](documents/trait.md) and
-  [module](documents/module.md)
+  [union](documents/union.md), [trait](documents/trait.md), with
+  [the tree](documents/trait.md#the-trait-tree) of the traits that come
+  with the language, and [module](documents/module.md)
 - [literals](documents/literals.md) and
   [operators](documents/operators.md): every one, by example
 - [top level](documents/Toplevel.md): `say`, `sequence` and the other

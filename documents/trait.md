@@ -748,6 +748,111 @@ err(overflow)
 - A type of your own is `Arithmetic` with the five functions, in an
   `extend Money:Arithmetic { ... }`, and `Numeric` with `abs` besides.
 
+## The trait tree
+
+Every trait that comes with the language, and the number types. Traits
+are rounded and types are square. An arrow runs from a trait to a trait
+that refines it, or to a type that implements it, so what is at the
+head of an arrow has everything behind it. A dotted arrow holds only
+where the type's parameter is of the trait it names. Gray are the four
+[standard traits](#the-standard-traits), blue the
+[number traits](#the-number-traits), green the other traits and orange
+the types.
+
+```mermaid
+graph LR
+  classDef standardTrait fill:#8a8a8a,stroke:none,color:#fff
+  classDef numberTrait   fill:#0066cc,stroke:none,color:#fff
+  classDef otherTrait    fill:#008844,stroke:none,color:#fff
+  classDef numberType    fill:#cc6600,stroke:none,color:#fff
+
+  %% The standard traits
+  Equatable(Equatable):::standardTrait
+  Comparable(Comparable):::standardTrait
+  Hashable(Hashable):::standardTrait
+  Printable(Printable):::standardTrait
+
+  Equatable --> Hashable
+
+  %% The traits of numbers
+  Arithmetic(Arithmetic):::numberTrait
+  Numeric(Numeric):::numberTrait
+  Strideable(Strideable):::numberTrait
+  Integer(Integer):::numberTrait
+  SignedInteger(SignedInteger):::numberTrait
+  UnsignedInteger(UnsignedInteger):::numberTrait
+  BinaryInteger(BinaryInteger):::numberTrait
+  ElementaryFunctions(ElementaryFunctions):::numberTrait
+  FloatingPoint(FloatingPoint):::numberTrait
+
+  Arithmetic --> Numeric
+  Comparable --> Strideable
+  Numeric --> Integer
+  Equatable --> Integer
+  Comparable --> Integer
+  Printable --> Integer
+  Strideable --> Integer
+  Numeric --> FloatingPoint
+  ElementaryFunctions --> FloatingPoint
+  Printable --> FloatingPoint
+
+  %% The traits that stand apart
+  Sequence("Sequence&lt;Element&gt;"):::otherTrait
+  Joinable(Joinable):::otherTrait
+  Matchable(Matchable):::otherTrait
+  Elapsing(Elapsing):::otherTrait
+
+  Sequence ~~~ Joinable ~~~ Matchable ~~~ Elapsing
+
+  %% The number types
+  Signed["Int8, Int16, Int32, Int64"]:::numberType
+  Unsigned["UInt8, UInt16, UInt32, UInt64"]:::numberType
+  Byte[Byte]:::numberType
+  BigInt[BigInt]:::numberType
+  Bool[Bool]:::numberType
+  Float["Float64, Float32"]:::numberType
+  Complex["Complex&lt;F&gt;"]:::numberType
+
+  Integer --> Signed
+  Integer --> Unsigned
+  SignedInteger --> Signed
+  SignedInteger --> BigInt
+  UnsignedInteger --> Unsigned
+  BinaryInteger --> Signed
+  BinaryInteger --> Unsigned
+  BinaryInteger --> Byte
+  BinaryInteger --> BigInt
+  Strideable --> Byte
+  Numeric --> BigInt
+  Numeric --> Bool
+  FloatingPoint --> Float
+  Arithmetic -. "F:FloatingPoint" .-> Complex
+  ElementaryFunctions -. "F:FloatingPoint" .-> Complex
+```
+
+- The arrows between traits are the declarations:
+  `trait Integer: Numeric + Equatable + Comparable + Printable + Strideable`
+  draws five of them.
+- The arrows from the gray traits to the types are left out, as they
+  would cross all the others. Every type here is `Equatable` and
+  `Printable`; all but `Complex<F>` are `Comparable`; and all but
+  `Complex<F>` and the floats are `Hashable`.
+- `SignedInteger`, `UnsignedInteger` and `BinaryInteger` refine nothing,
+  which is how a `BigInt` is a `SignedInteger` and a `Byte` a
+  `BinaryInteger`, what has [`bits`](Integers.md#bits), and neither an
+  `Integer`.
+- A complex number is `Arithmetic` and not `Numeric`: its `abs` is a
+  float, not a complex number.
+- The green traits have nothing to do with one another, or with the
+  rest. [`Sequence`](Sequence.md) is what a `for` goes over, and
+  [`Joinable`](Sequence.md#joinable) what `joined` puts together;
+  `Matchable` is what a [`RegExp`](RegExp.md) looks through, `Bytes` and
+  `Text`; and `Elapsing` is what `sleep` takes, a
+  [`Duration`](Duration.md) or a `Float64`.
+- A type of the program's joins the tree with an
+  [`extend`](#what-the-type-already-has), and a trait of the program's
+  with what it [refines](#refining-a-trait).
+
 ## What a trait does not have
 
 - A trait refines only traits without type parameters, and the functions

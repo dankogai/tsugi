@@ -1006,3 +1006,14 @@ arrays and the parts of a float; and what an extension of a trait gives,
 function that does the same, under a name no program writes, so
 `extend Bytes:Counted {}` and `extend Array<T>:Stack<T> {}` are enough.
 `[i]` waits, as does a given function with type parameters of its own.
+
+"I want you to explain \"Now let an extension count the built-in `[i]`\"
+AFTER adding a mermaid graph of trait dependencies a la" the README of
+swift-pons. There traits are rounded and types square, an arrow runs
+from what is refined to what refines or implements it, and colour says
+where a thing is declared. The tree in trait.md is drawn the same way,
+left to right so that it fits a page: every trait that comes with the
+language, and of the types only the numbers. The arrows from
+`Equatable`, `Comparable`, `Hashable` and `Printable` to the types were
+drawn first and taken out again, sixteen of them crossing everything
+else; one sentence under the graph says what they said.

@@ -44,7 +44,7 @@ And so has each kind of declaration:
 | [module.md](module.md) | modules: `use`, `export`, paths and `STD::`        |
 | [struct.md](struct.md) | `struct`: fields, constructing, functions          |
 | [union.md](union.md)   | `union`: choices, `match`, `nil`                   |
-| [trait.md](trait.md)   | `trait`: promises, bounds, the standard traits     |
+| [trait.md](trait.md)   | `trait`: promises, bounds, standard traits, a tree  |
 
 And four pages cut across the types:
 

@@ -133,12 +133,19 @@ place, and so is declared `var` and called only on a `var`. Arrays,
 - Of `Bytes`, `reversed` and `sorted` give `Bytes`, and of a `Text` a
   `Text`, sorted by its characters. Of any other sequence they give an
   array.
-- `joined` is of an array of `Bytes`, of `Text`s or of arrays, whose
-  kind is [`Joinable`](#joinable); it gives one of the same kind.
+- `joined` is of any sequence whose elements are
+  [`Joinable`](#joinable), `Bytes`, `Text`s or arrays: an array of
+  them, a set, a lazy sequence. It gives one of the same kind as the
+  elements.
 - `splitted` is of `Bytes` and of a `Text`, where `sep` is a piece of
-  text, and of an array of elements that are `Equatable`, where `sep` is
-  one element. There is always one more piece than there are separators,
-  so some may be empty.
+  text, and of any other sequence whose elements are `Equatable`, where
+  `sep` is one element and the pieces are arrays. There is always one
+  more piece than there are separators, so some may be empty.
+- Both are written once, for the trait, in an
+  [extension with a bound](trait.md#extensions-with-bounds):
+  `extend Sequence<Element:Equatable> { let .splitted ... }`. An array
+  has the two of its own as well, which count along it in place of
+  walking it, and are quicker.
 - `joined` and `splitted` have no present tense: what they give is of
   another type than what they are asked of.
 
@@ -161,6 +168,8 @@ let main() {
   say("9: ", 'to be or not to be'.splitted(' ').sorted(by: { a, b in
     a.count < b.count
   }))
+  say("10: ", (1 ... 7).splitted(separator: 4))
+  say("11: ", Set(['b', 'a', 'b']).joined(separator: '+'))
 }
 ```
 
@@ -175,6 +184,8 @@ let main() {
 7: [1, 2, 0, 3]
 8: hlloé
 9: [to, be, or, to, be, not]
+10: [[1, 2, 3], [5, 6, 7]]
+11: b+a
 ```
 
 ### `Joinable`
@@ -426,9 +437,6 @@ nothing yet
 
 - No lazy `flatMap` yet, and no `last` or `pop` of a sequence that is not
   an array.
-- No `joined` or `splitted` of a sequence that is not an array, `Bytes`
-  or a `Text`: an extension of a trait cannot yet ask more of the
-  elements.
 
 The rules are stated in full in the
 [reference](reference.md#sequences).

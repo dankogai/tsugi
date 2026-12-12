@@ -1158,3 +1158,16 @@ parameters", which is gone. A trait still has each name once, whatever
 its extensions ask, and an extension that counts such a function for
 another trait must ask for the same. Core is as it was: nothing there
 uses the new form yet.
+
+"Now let core use the new form for `Sequence`". What the Sequence
+document said was missing for want of it is `joined` and `splitted` of
+a sequence that is not an array, `Bytes` or a `Text`. They are now
+written in `extend Sequence<Element:Joinable>` and `extend
+Sequence<Element:Equatable>`, so a set of texts joins and a range
+splits. Moving the array's own two there made `splitted` of an array
+four times slower and `joined` slower by two fifths, since a walk asks
+the iterator for each element where the array's own counts along it;
+so the array keeps its own as well, which is called in place of the
+trait's, as `Bytes` and `Text` keep their own `sorted` and `splitted`.
+Nothing else was added: `sorted()` of `Comparable` elements, `min`,
+`max` and the like would be new functions, not the new form put to use.

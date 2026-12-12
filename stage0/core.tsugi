@@ -4760,8 +4760,35 @@ extend Array<T>:Joinable {
   }
 }
 
-extend Array<T:Joinable> {
+// What a sequence of what can be joined has.
+extend Sequence<Element:Joinable> {
   // The elements one after another, with `separator` between each two.
+  let .joined(separator:Element):Element { separator.between(.array()) }
+}
+
+// What a sequence of what can be told equal has.
+extend Sequence<Element:Equatable> {
+  // The pieces between each element equal to `separator`: always one more
+  // piece than there are separators, so some may be empty.
+  let .splitted(separator:Element):[[Element]] {
+    var parts:[[Element]] = []
+    var piece:[Element] = []
+    for x in self {
+      if x == separator {
+        parts.push(piece)
+        piece = []
+      } else {
+        piece.push(x)
+      }
+    }
+    parts.push(piece)
+    parts
+  }
+}
+
+// An array has `joined` and `splitted` of its own, which count along it
+// in place of walking it, and so are quicker.
+extend Array<T:Joinable> {
   let .joined(separator:T):T { separator.between(self) }
 }
 
@@ -4774,8 +4801,6 @@ extend Array<T> {
 }
 
 extend Array<T:Equatable> {
-  // The pieces between each element equal to `separator`: always one more
-  // piece than there are separators, so some may be empty.
   let .splitted(separator:T):[[T]] {
     var parts:[[T]] = []
     var piece:[T] = []

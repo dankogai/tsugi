@@ -1,0 +1,1 @@
+err_sequence_joined_joinable.tsugi:1:21: error: `Int64` does not implement `Joinable`

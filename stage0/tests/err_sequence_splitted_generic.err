@@ -1,0 +1,1 @@
+err_sequence_splitted_generic.tsugi:1:48: error: `E` is not known to implement `Equatable`; declare it `E:Equatable`

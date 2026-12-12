@@ -653,6 +653,9 @@ let main() {
 - An extension that [counts](#what-the-type-already-has) such a
   function for another trait asks its type parameter for the same:
   `extend Box<T:Printable>:Labelled {}`.
+- Core gives every sequence `joined` and `splitted` so: of one whose
+  elements are `Joinable`, and of one whose elements are `Equatable`.
+  See [Sequence](Sequence.md#in-order).
 
 ## Generic functions
 

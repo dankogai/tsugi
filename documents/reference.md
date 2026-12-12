@@ -1810,15 +1810,17 @@ the first element that settles them, and `lazy`, which asks for nothing.
 
 A name in the past tense gives a new value; the same name in the present
 tense changes what it is asked of, in place. Arrays, `Bytes` and `Text`
-have functions of their own:
+have functions of their own, and a sequence of `Equatable` or of
+`Joinable` elements two more, from extensions of `Sequence` with
+[bounds](#traits):
 
 | Function                | Of                 | Result      | Is                                         |
 | ----------------------- | ------------------ | ----------- | ------------------------------------------ |
 | `s.reversed()` `s.sorted(by: f)` | `Bytes`, `Text`    | the same type | as for any sequence; a Text by characters  |
 | `s.reverse()` `s.sort(by: f)` | `[T]`, `Text`      |             | the same as `reversed` and `sorted`, in place |
 | `s.splitted(separator: sep)` | `Bytes`, `Text`    | `[Bytes]`, `[Text]` | the pieces between each `sep`, one more than there are separators |
-| `xs.splitted(separator: x)` | `[T]`, `T:Equatable` | `[[T]]` | the pieces between each element equal to `x` |
-| `parts.joined(separator: sep)` | `[T]`, `T:Joinable` | `T` | `parts` one after another, `sep` between each two |
+| `xs.splitted(separator: x)` | `Sequence<T>`, `T:Equatable` | `[[T]]` | the pieces between each element equal to `x` |
+| `parts.joined(separator: sep)` | `Sequence<T>`, `T:Joinable` | `T` | `parts` one after another, `sep` between each two |
 
 ```ts
 trait Joinable { let .between(parts:[Self]):Self }

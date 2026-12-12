@@ -1,0 +1,10 @@
+// `splitted` of a `Text` is its own, by a piece of text; of its
+// characters and its code points it is the trait's, by one element.
+let main() {
+  let l = "hello".map { $0 }[2]
+  say("0: ", "a b  c".splitted(separator: " "))
+  say("1: ", "héllo".codepoints.splitted(separator: 108))
+  say("2: ", "héllo".lazy.splitted(separator: l))
+  say("3: ", Set(["ä", "ö"]).joined(separator: "·"))
+  say("4: ", "abc".lazy.map { $0.text() }.joined(separator: "-"))
+}

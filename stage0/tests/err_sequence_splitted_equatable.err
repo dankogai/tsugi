@@ -1,0 +1,1 @@
+err_sequence_splitted_equatable.tsugi:4:7: error: `Opaque` does not implement `Equatable`

@@ -366,7 +366,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `m.reduce(0) { sum, each in sum + each.value }`, and
   `xs.reduce(into: 0) { (var sum, x) in sum += x }` where the function
   changes what it is given. `s.iterator()` is one
-  walk, whose `next()` is the next element or `nil`
+  walk, whose `next()` is the next element or `nil`. One of `Equatable`
+  elements has `splitted`, and one of `Joinable` elements `joined`:
+  `Set(['a', 'b']).joined(separator: ',')`
 - a word of the language can be a name after a `.` or `::`:
   `a.union(b)`, `let .in(other:Self):Bool`
 - sets: `Set([3, 1, 3])` holds each value once, with `has`, `insert`,

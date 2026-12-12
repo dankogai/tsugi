@@ -1,0 +1,1 @@
+err_adopt_given_subscript_set.tsugi:14:1: error: `[I64]` must be a `var` with a `set` to implement `Cells`

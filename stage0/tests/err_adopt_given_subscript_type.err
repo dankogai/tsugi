@@ -1,0 +1,1 @@
+err_adopt_given_subscript_type.tsugi:14:1: error: `Row` has a `[I64]` that is not `let ([Int64]):Int64`, which `Cells` asks for

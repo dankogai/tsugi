@@ -1,0 +1,1 @@
+err_adopt_given_subscript_unexported/main.tsugi:11:1: error: this extension lacks `let ([Bytes]):Int64`, which `Named` asks for

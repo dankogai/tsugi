@@ -1,0 +1,17 @@
+// The `set` of the subscript a trait's extension gives must take
+// what the trait asks for.
+trait Stored<E> {
+  let .at(i:I64):E
+  var .put(i:I64, x:E)
+}
+struct Row { .cells:[F64] }
+extend Row:Stored<F64> {
+  let .at(i:I64):F64 { .cells[i] }
+  var .put(i:I64, x:F64) { .cells[i] = x }
+}
+extend Stored {
+  var ([i:I64]):E { get { .at(i) } set { .put(i, newValue) } }
+}
+trait Cells { var ([i:I64]):I64 }
+extend Row:Cells {}
+let main() {}

@@ -1,0 +1,1 @@
+err_adopt_given_subscript_bound.tsugi:10:1: error: `Pair` has `[I64]` only where `T` is `Printable`: this extension must ask for that too

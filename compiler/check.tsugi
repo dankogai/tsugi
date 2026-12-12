@@ -2668,9 +2668,15 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
       }
     }
     // What an extension of one of the type's traits gives every type of
-    // that trait: `plusChecked` of an Integer.
+    // that trait: `plusChecked` of an Integer. A subscript it gives is
+    // the one that takes the same, whatever it is named there.
     var giving = ''
-    if !present(own) && w.takesSelf && !subscript {
+    var theirs = name
+    if !present(own) && subscript {
+      let found = gift(info, r, mine, wantParams[1], sets)
+      giving = found.0
+      if giving != '' { theirs = found.1 }
+    } else if !present(own) && w.takesSelf {
       let none:[Bytes] = []
       for t in info.conforms[r.head] ?? none {
         if giving == '' && ast.sure(info.traits[t]).defaults.has(name) {
@@ -2680,7 +2686,7 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
     }
     if giving != '' {
       let gives = ast.sure(info.traits[giving])
-      let given = ast.sure(gives.defaults[name])
+      let given = ast.sure(gives.defaults[theirs])
       let g = ast.sure(info.fns[given])
       let from = ast.sure(info.impls[implKey(giving, r.head)])
       var reach = true
@@ -2689,14 +2695,12 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
         // It is generic in `Self` and in the trait's own parameters, which
         // the type's extension for that trait settles.
         let renamed = ast.bind(from.tparams, mine)
-        let settled = ast.bind(
-          ['Self'] ++ gives.params,
-          [r.target] ++ ast.substAll(from.traitArgs, renamed),
-        )
+        let settled = settle(info, r, mine, giving)
+        let had = if subscript { theirs } else { has }
         fit(
           r,
           name,
-          has,
+          had,
           ast.substAll(g.params, settled),
           ast.subst(g.ret, settled),
           g,
@@ -2704,8 +2708,9 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
           w,
           wantParams,
           wantRet,
+          settable,
         )
-        everywhere(info, r, made, has, from.bounds, from.boundArgs, renamed)
+        everywhere(info, r, made, had, from.bounds, from.boundArgs, renamed)
         forward(
           var program,
           var info,
@@ -2721,7 +2726,15 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
       }
     }
     if sets {
-      let reads = if subscript { has.slice(0, has.count - 1) } else { read }
+      // The subscript that is read, as it is named where it is from:
+      // the type's own, or else the one a trait's extension gives.
+      var reads = read
+      if subscript && info.fns.has(full.slice(0, full.count - 1)) {
+        reads = has.slice(0, has.count - 1)
+      } else if subscript {
+        let found = gift(info, r, mine, wantParams[1], false)
+        if found.0 != '' { reads = found.1 }
+      }
       ast.fail(
         r.pos,
         '`' ++ reads ++ '` must be a `var` with a `set` to implement `' ++
@@ -2739,6 +2752,40 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
         '` asks for',
     )
   }
+}
+
+// The parameters of the trait `t`, as the extension of the type of `r`
+// for that trait settles them, and `Self`.
+let settle(info:Info, r:Refines, mine:[ast.Type], t:Bytes):[Bytes:ast.Type] {
+  let gives = ast.sure(info.traits[t])
+  let from = ast.sure(info.impls[implKey(t, r.head)])
+  let renamed = ast.bind(from.tparams, mine)
+  ast.bind(
+    ['Self'] ++ gives.params,
+    [r.target] ++ ast.substAll(from.traitArgs, renamed),
+  )
+}
+
+// The trait of the type's whose extension gives the subscript that takes
+// what `takes` is, read or `set`, and its name there: '' if there is none.
+let gift(
+  info:Info,
+  r:Refines,
+  mine:[ast.Type],
+  takes:ast.Type,
+  set:Bool,
+):(Bytes, Bytes) {
+  let none:[Bytes] = []
+  for t in info.conforms[r.head] ?? none {
+    let gives = ast.sure(info.traits[t])
+    for short in gives.defaults.keys() {
+      if !short.startsWith('[') || short.endsWith(']') == set { continue }
+      let g = ast.sure(info.fns[ast.sure(gives.defaults[short])])
+      let theirs = ast.subst(g.params[1], settle(info, r, mine, t))
+      if subscriptHead(theirs) == subscriptHead(takes) { return (t, short) }
+    }
+  }
+  ('', '')
 }
 
 // Fails unless what the type of `r` has for the trait's `name`, a

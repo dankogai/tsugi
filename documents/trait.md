@@ -210,7 +210,8 @@ let main() {
 ```
 
 - The `[i]` of `Bytes`, arrays, maps and a `Text` counts for a
-  [subscript](#subscripts) that a trait asks for.
+  [subscript](#subscripts) that a trait asks for, and so does a
+  subscript that an extension of another of the type's traits gives.
 - A function that a trait's extension gives with type parameters of its
   own, such as `map`, does not count yet.
 
@@ -654,8 +655,8 @@ let main() {
   may have several.
 - An extension of the trait reads it as `self[i]`, as `first` does, and
   assigns to it in a function declared `var`, as `fill` does.
-- A subscript that an extension of another trait gives does not count
-  yet.
+- So is one that an extension of another of the type's traits gives,
+  which is shown further down.
 
 `JSON` and `SION` have the same two subscripts, and one trait names
 them:
@@ -739,6 +740,62 @@ let main() {
   those it asks for and those its extensions give.
 - A type's own subscript comes before the one its trait gives, as its
   own function does, when the two are written alike.
+
+Another trait may ask for the subscript that this one gives, and an
+empty extension takes it, as it takes a function the type already has:
+
+```typescript
+trait Stored<E> {
+  let .at(i:I64):E
+  var .put(i:I64, x:E)
+}
+
+extend Stored {
+  var ([i:I64]):E {
+    get { .at(i) }
+    set { .put(i, newValue) }
+  }
+}
+
+trait Cells<E> { var ([i:Int64]):E }
+
+struct Row { .cells:[F64] }
+
+extend Row:Stored<F64> {
+  let .at(i:I64):F64 { .cells[i] }
+  var .put(i:I64, x:F64) { .cells[i] = x }
+}
+
+extend Row:Cells<F64> {}
+
+let swap<E, C:Cells<E>>(var xs:C, i:I64, j:I64) {
+  let kept = xs[i]
+  xs[i] = xs[j]
+  xs[j] = kept
+}
+
+let main() {
+  var row = Row([1.5, 2.5, 3.5])
+  swap(var row, 0, 2)
+  say(row.cells)
+}
+```
+
+```text
+[3.5, 2.5, 1.5]
+```
+
+- `Cells` asks for a subscript that takes an `Int64`, and `Row` has
+  one through `Stored`: it is the one that takes the same type, by
+  whatever name that was written, `I64` here.
+- One that is only read, given with `let`, meets a trait that asks
+  with `let` and none that asks with `var`.
+- It must give back what the trait asks for, `F64` here, once the
+  giving trait's own parameters are those of the type's extension for
+  it: `E` is `F64` for a `Row`.
+- A subscript of the type's own for the same type is the one counted.
+- An extension of a trait that its module does not export gives its
+  subscript only in that module, and counts only there.
 
 The `[i]` built into `Bytes`, arrays, maps and a `Text` is a subscript
 to a trait as well, and an empty extension takes it:

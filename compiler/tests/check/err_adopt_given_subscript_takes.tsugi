@@ -1,0 +1,15 @@
+// The subscript a trait's extension gives is counted only for the
+// type it takes.
+trait Stored<E> {
+  let .at(i:I64):E
+  var .put(i:I64, x:E)
+}
+struct Row { .cells:[F64] }
+extend Row:Stored<F64> {
+  let .at(i:I64):F64 { .cells[i] }
+  var .put(i:I64, x:F64) { .cells[i] = x }
+}
+extend Stored { let ([i:I64]):E { .at(i) } }
+trait Named<E> { let ([name:Bytes]):E }
+extend Row:Named<F64> {}
+let main() {}

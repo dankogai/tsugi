@@ -1834,7 +1834,7 @@ export function check(program: Program): Info {
       }
       // The `[]` built into the type is no function of that name.
       const indexed = subscript && ownIndex(r.target);
-      const has = indexed ? "[i]" : full.slice(r.head.length + 2);
+      let has = indexed ? "[i]" : full.slice(r.head.length + 2);
       // Whether the trait asks for the `set` of this subscript too.
       const settable = subscript &&
         info.fns.has(r.trait + "::" + read + "=");
@@ -2091,28 +2091,58 @@ export function check(program: Program): Info {
         continue;
       }
       // What an extension of one of the type's traits gives every type
-      // of that trait: `plusChecked` of an Integer.
-      const giving = own !== undefined || wanted.self !== true || subscript
-        ? undefined
-        : (info.conforms.get(r.head) ?? []).find((t) =>
+      // of that trait: `plusChecked` of an Integer. A subscript it gives
+      // is the one that takes the same, whatever it is named there.
+      let theirs = name;
+      // The trait's own parameters, as the type's extension for that
+      // trait settles them, and `Self`.
+      const settle = (t: string) => {
+        const gives = info.traits.get(t)!;
+        const from = info.impls.get(implKey(t, r.head))!;
+        const renamed = bind(from.tparams, mine);
+        const settled = bind(["Self", ...gives.params], [
+          r.target,
+          ...from.traitArgs.map((t) => subst(t, renamed)),
+        ]);
+        return { gives, from, renamed, settled };
+      };
+      // The trait of the type's whose extension gives the subscript
+      // that takes what this one does, read or set, and its name there.
+      const gift = (set: boolean): [string, string] | undefined => {
+        for (const t of info.conforms.get(r.head) ?? []) {
+          for (const [short, given] of info.traits.get(t)!.defaults) {
+            if (!short.startsWith("[") || short.endsWith("]") === set) {
+              continue;
+            }
+            const takes = subst(
+              info.fns.get(given)!.params[1],
+              settle(t).settled,
+            );
+            if (subscriptHead(takes) === subscriptHead(want.params[1])) {
+              return [t, short];
+            }
+          }
+        }
+        return undefined;
+      };
+      let giving: string | undefined = undefined;
+      if (own === undefined && subscript) {
+        [giving, theirs] = gift(sets) ?? [undefined, name];
+      } else if (own === undefined && wanted.self === true) {
+        giving = (info.conforms.get(r.head) ?? []).find((t) =>
           info.traits.get(t)!.defaults.has(name)
         );
+      }
       if (giving !== undefined) {
-        const gives = info.traits.get(giving)!;
-        const given = gives.defaults.get(name)!;
+        const { gives, from, renamed, settled } = settle(giving);
+        const given = gives.defaults.get(theirs)!;
         const g = info.fns.get(given)!;
-        const from = info.impls.get(implKey(giving, r.head))!;
         const reach = info.local.get(given);
         if (
           (reach === undefined || reach === r.d.mod.name) && !g.variadic
         ) {
-          // It is generic in `Self` and in the trait's own parameters,
-          // which the type's extension for that trait settles.
-          const renamed = bind(from.tparams, mine);
-          const settled = bind(["Self", ...gives.params], [
-            r.target,
-            ...from.traitArgs.map((t) => subst(t, renamed)),
-          ]);
+          // It is generic in `Self` and in the trait's own parameters.
+          if (subscript) has = theirs;
           fit({
             ...g,
             params: g.params.map((t) => subst(t, settled)),
@@ -2124,10 +2154,17 @@ export function check(program: Program): Info {
         }
       }
       if (sets) {
+        // The subscript that is read, as it is named where it is from:
+        // the type's own, or else the one a trait's extension gives.
+        const reads = !subscript
+          ? read
+          : info.fns.has(full.slice(0, -1))
+          ? has.slice(0, -1)
+          : gift(false)?.[1] ?? read;
         fail(
           r.pos,
-          "`" + (subscript ? has.slice(0, -1) : read) +
-            "` must be a `var` with a `set` to implement `" + written + "`",
+          "`" + reads + "` must be a `var` with a `set` to implement `" +
+            written + "`",
         );
       }
       fail(

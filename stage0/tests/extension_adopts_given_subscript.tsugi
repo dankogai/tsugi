@@ -1,0 +1,130 @@
+// An extension counts a subscript that the extension of another of the
+// type's traits gives: the one that takes the same, whatever it is
+// named there.
+trait Stored<E> {
+  let .size:I64
+  let .at(i:I64):E
+  var .put(i:I64, x:E)
+}
+extend Stored {
+  var ([i:I64]):E {
+    get { .at(i) }
+    set { .put(i, newValue) }
+  }
+}
+
+// One trait asks to read and to set, one only to read.
+trait Cells<E> {
+  var ([i:Int64]):E
+}
+trait Reads<E> {
+  let ([i:I64]):E
+}
+extend Reads {
+  let .first:E { self[0] }
+}
+
+struct Row { .cells:[F64] }
+extend Row:Stored<F64> {
+  let .size:I64 { .cells.count }
+  let .at(i:I64):F64 { .cells[i] }
+  var .put(i:I64, x:F64) { .cells[i] = x }
+}
+extend Row:Cells<F64> {}
+extend Row:Reads<F64> {}
+
+// A generic type, for every type it holds.
+struct Pair<T> { .a:T, .b:T }
+extend Pair<T>:Stored<T> {
+  let .size:I64 { 2 }
+  let .at(i:I64):T { if i == 0 { .a } else { .b } }
+  var .put(i:I64, x:T) { if i == 0 { .a = x } else { .b = x } }
+}
+extend Pair<T>:Cells<T> {}
+extend Pair<T>:Reads<T> {}
+
+// What the subscript takes is the giving trait's own parameter.
+trait Keyed<K, V> {
+  let .find(k:K):V
+}
+extend Keyed {
+  let ([k:K]):V { .find(k) }
+}
+trait ByName<V> {
+  let ([name:Bytes]):V
+}
+trait ByPlace<V> {
+  let ([place:I64]):V
+}
+struct Ages { .names:[Bytes], .ages:[I64] }
+extend Ages:Keyed<Bytes, I64> {
+  let .find(k:Bytes):I64 {
+    for i in 0 ..< .names.count { if .names[i] == k { return .ages[i] } }
+    -1
+  }
+}
+extend Ages:ByName<I64> {}
+struct Squares {}
+extend Squares:Keyed<I64, I64> { let .find(k:I64):I64 { k * k } }
+extend Squares:ByPlace<I64> {}
+
+// Two traits count the one subscript, of a trait without parameters.
+trait Counter {
+  let .n:I64
+}
+extend Counter {
+  let ([by:I64]):I64 { .n * by }
+}
+struct Count { .n:I64 }
+extend Count:Counter {}
+extend Count:Reads<I64> {}
+extend Count:ByPlace<I64> {}
+
+// A subscript of the type's own comes before the one a trait gives.
+struct Twice { .cells:[F64] }
+extend Twice:Stored<F64> {
+  let .size:I64 { .cells.count }
+  let .at(i:I64):F64 { .cells[i] }
+  var .put(i:I64, x:F64) { .cells[i] = x }
+}
+extend Twice {
+  let ([i:I64]):F64 { .cells[i] * 2.0 }
+}
+extend Twice:Reads<F64> {}
+
+let swap<E, C:Cells<E>>(var xs:C, i:I64, j:I64) {
+  let kept = xs[i]
+  xs[i] = xs[j]
+  xs[j] = kept
+}
+let raise<C:Cells<F64>>(var xs:C, i:I64) { xs[i] += 0.5 }
+let double(var x:F64) { x *= 2.0 }
+let twice<C:Cells<F64>>(var xs:C, i:I64) { double(var xs[i]) }
+let first<E, R:Reads<E>>(xs:R):E { xs.first }
+let named<V, N:ByName<V>>(xs:N, name:Bytes):V { xs[name] }
+let placed<V, P:ByPlace<V>>(xs:P, i:I64):V { xs[i] }
+
+let main() {
+  var row = Row(cells: [1.5, 2.5, 3.5])
+  swap(var row, 0, 2)
+  raise(var row, 1)
+  twice(var row, 2)
+  say(row.cells)
+  say(first(row))
+  say(row[1])
+  var pair = Pair('a', 'b')
+  swap(var pair, 0, 1)
+  say(pair.a ++ pair.b)
+  say(first(pair))
+  var floats = Pair(1.0, 2.0)
+  raise(var floats, 0)
+  say((floats.a, floats.b))
+  let ages = Ages(names: ['ann', 'bob'], ages: [30, 41])
+  say(named(ages, 'bob'))
+  say(named(ages, 'cy'))
+  say(placed(Squares(), 12))
+  let count = Count(n: 7)
+  say(first(count))
+  say(placed(count, 3))
+  say(first(Twice(cells: [1.5])))
+}

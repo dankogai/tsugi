@@ -948,7 +948,11 @@ the trait asks with `let`, a `var` one where it asks with `var`. The
 an `Int64` or a `Range<Int64>`, and for an array assigned to at an
 `Int64` as well; a map's is read at its key for an optional, and is
 given a value and no optional, so it meets no `var`. A subscript that an
-extension of another trait gives does not count.
+extension of another of the type's traits gives counts too, where the
+type has none of its own for that type: the one that takes the same
+type once the giving trait's parameters are those of the type's
+extension for it, read where it is given with `let`, read and assigned
+to with `var`, and only in a file that can see the extension.
 
 - A trait can be implemented for a type at most once in a program.
 - Because a type has one function of each name, a type implements two

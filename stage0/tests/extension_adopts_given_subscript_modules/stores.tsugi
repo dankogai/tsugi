@@ -1,0 +1,42 @@
+// A trait whose extension gives a subscript to every type of it and one
+// that the module keeps to itself, and traits that ask for them.
+export trait Stored<E> {
+  let .size:I64
+  let .at(i:I64):E
+  var .put(i:I64, x:E)
+}
+
+export extend Stored {
+  var ([i:I64]):E {
+    get { .at(i) }
+    set { .put(i, newValue) }
+  }
+}
+
+extend Stored {
+  let ([name:Bytes]):E { .at(name.count) }
+}
+
+export trait Cells<E> {
+  var ([i:I64]):E
+}
+export trait Named<E> {
+  let ([name:Bytes]):E
+}
+
+export struct Shelf { .books:[Bytes] }
+extend Shelf:Stored<Bytes> {
+  let .size:I64 { .books.count }
+  let .at(i:I64):Bytes { .books[i] }
+  var .put(i:I64, x:Bytes) { .books[i] = x }
+}
+// Here the one the module keeps to itself is counted too.
+extend Shelf:Cells<Bytes> {}
+extend Shelf:Named<Bytes> {}
+
+export let last<E, C:Cells<E>>(var xs:C, at:I64, to:E):E {
+  let was = xs[at]
+  xs[at] = to
+  was
+}
+export let named<E, N:Named<E>>(xs:N, name:Bytes):E { xs[name] }

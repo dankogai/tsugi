@@ -1,0 +1,13 @@
+// A subscript that a module's extension of its trait keeps to itself
+// is not there to count outside the module.
+use stores
+
+struct Tape { .cells:[I64] }
+extend Tape:stores.Stored<I64> {
+  let .size:I64 { .cells.count }
+  let .at(i:I64):I64 { .cells[i] }
+  var .put(i:I64, x:I64) { .cells[i] = x }
+}
+extend Tape:stores.Named<I64> {}
+
+let main() {}

@@ -1105,3 +1105,18 @@ now. Four kinds do not: the only `say` of an example, a `say` that
 only ends a line `print` began, a `say` inside source handed to
 `World.eval`, and the example of `lazy`, where the lines begin with
 what `print` wrote from inside the walk.
+
+"Yes, start", to letting an extension count a subscript that another
+trait's extension gives. `extend Row:Cells<F64> {}` is now enough where
+`Cells` asks for `var ([i:Int64]):E` and `Row` is `Stored<F64>`, whose
+extension gives `var ([i:I64]):E`: the checker looks through the
+type's traits for a subscript that takes the same type once that
+trait's own parameters are settled, as it already looked for a
+function by its name, and makes the same hidden function that passes
+the call on. A type's own subscript is still the one counted first,
+one given with `let` meets no trait that asks with `var`, and what a
+module keeps to itself counts only there. The test that had said this
+was an error, `err_trait_gives_subscript_other`, went away with it.
+Two tests of mine had taken the names of older ones,
+`err_adopt_given_bound` and `err_adopt_given_type`; the older ones
+were put back from git and mine have `subscript` in their names.

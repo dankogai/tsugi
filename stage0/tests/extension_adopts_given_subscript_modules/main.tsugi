@@ -1,0 +1,30 @@
+// An extension counts the subscript that a trait of another module
+// gives, for that module's trait and for one of this file's.
+use stores
+
+trait Reads<E> {
+  let ([i:Int64]):E
+}
+
+struct Tape { .cells:[I64] }
+extend Tape:stores.Stored<I64> {
+  let .size:I64 { .cells.count }
+  let .at(i:I64):I64 { .cells[i] }
+  var .put(i:I64, x:I64) { .cells[i] = x }
+}
+extend Tape:stores.Cells<I64> {}
+extend Tape:Reads<I64> {}
+extend stores.Shelf:Reads<Bytes> {}
+
+let first<E, R:Reads<E>>(xs:R):E { xs[0] }
+
+let main() {
+  var tape = Tape([1, 2, 3])
+  say(stores.last(var tape, 2, 30))
+  say(tape.cells)
+  say(first(tape))
+  var shelf = stores.Shelf(['a', 'b', 'c'])
+  say(stores.last(var shelf, 0, 'z'))
+  say(first(shelf))
+  say(stores.named(shelf, 'ab'))
+}

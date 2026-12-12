@@ -1,0 +1,1 @@
+err_adopt_index_given.tsugi:2:34: error: `Array` has its own `[i]`: it is not given a subscript

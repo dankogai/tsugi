@@ -1,0 +1,1 @@
+err_adopt_index_map.tsugi:2:1: error: `Map` has a `[i]` that is not `var ([K]):V?`, which `Keyed` asks for

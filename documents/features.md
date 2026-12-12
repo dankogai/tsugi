@@ -181,7 +181,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   what they take, and in `set` `self` is the variable assigned into,
   which a union's subscript gives a new value: `tree[1][0] = x`. A
   trait asks for one, `trait Cells<E> { var ([i:I64]):E }`, and `xs[i]`
-  and `xs[i] = x` are then written for any `S:Cells<E>`
+  and `xs[i] = x` are then written for any `S:Cells<E>`, an array
+  among them: `extend Array<T>:Cells<T> {}` takes the `[i]` it has
 - `===` and `!==`, identical and not, for any type, as JavaScript's
   `Object.is`: numbers bit for bit (`F64::zero !== -F64::zero`,
   `F64::nan === F64::nan`), anything else when it is the same object

@@ -943,8 +943,11 @@ what an extension of one of the type's traits gives it, unless that
 has type parameters of its own. A subscript counts when it takes the
 type the trait's takes, by whatever name: a `let` or a `var` one where
 the trait asks with `let`, a `var` one where it asks with `var`. The
-`[i]` built into `Bytes`, arrays, maps and `Text` does not count, nor
-does a subscript that an extension of another trait gives.
+`[i]` built into `Bytes`, arrays, maps and `Text` counts as one: read at
+an `Int64` or a `Range<Int64>`, and for an array assigned to at an
+`Int64` as well; a map's is read at its key for an optional, and is
+given a value and no optional, so it meets no `var`. A subscript that an
+extension of another trait gives does not count.
 
 - A trait can be implemented for a type at most once in a program.
 - Because a type has one function of each name, a type implements two

@@ -209,9 +209,10 @@ true
 false
 ```
 
-- The `[i]` of `Bytes`, arrays, maps and a `Text` does not count yet,
-  nor a function that a trait's extension gives with type parameters
-  of its own, such as `map`.
+- The `[i]` of `Bytes`, arrays, maps and a `Text` counts for a
+  [subscript](#subscripts) that a trait asks for.
+- A function that a trait's extension gives with type parameters of its
+  own, such as `map`, does not count yet.
 
 ## Bounds
 
@@ -653,8 +654,8 @@ let main() {
 - An extension of the trait reads it as `self[i]`, as `first` does, and
   assigns to it in a function declared `var`, as `fill` does. It gives a
   subscript that is read, and none with a `set`.
-- The `[i]` built into `Bytes`, arrays, maps and a `Text` does not count
-  yet, nor does a subscript that an extension of another trait gives.
+- A subscript that an extension of another trait gives does not count
+  yet.
 
 `JSON` and `SION` have the same two subscripts, and one trait names
 them:
@@ -687,6 +688,69 @@ let main() {
 {"users":["zoe","bob"]}
 ["users":["zed","di"]]
 ```
+
+The `[i]` built into `Bytes`, arrays, maps and a `Text` is a subscript
+to a trait as well, and an empty extension takes it:
+
+```typescript
+trait Indexed<E> {
+  let .count:I64
+  let ([i:I64]):E
+}
+
+extend Array<T>:Indexed<T> {}
+extend Bytes:Indexed<Byte> {}
+
+trait Slots<E> {
+  let .count:I64
+  var ([i:I64]):E
+}
+
+extend Array<T>:Slots<T> {}
+
+trait Lookup<K, V> { let ([key:K]):V? }
+
+extend Map<K:Hashable, V>:Lookup<K, V> {}
+
+let last<E, S:Indexed<E>>(xs:S):E { xs[xs.count - 1] }
+
+let reverse<E, S:Slots<E>>(var xs:S) {
+  for i in 0 ..< xs.count / 2 {
+    let j = xs.count - 1 - i
+    let kept = xs[i]
+    xs[i] = xs[j]
+    xs[j] = kept
+  }
+}
+
+let find<K, V, T:Lookup<K, V>>(t:T, key:K, or:V):V { t[key] ?? or }
+
+let main() {
+  say((last([1, 2, 3]), last('abc')))
+  var xs = ['a', 'b', 'c']
+  reverse(var xs)
+  say(xs)
+  let ages = ['ann': 30]
+  say((find(ages, 'ann', or: 0), find(ages, 'bob', or: -1)))
+}
+```
+
+```text
+(3, c)
+[c, b, a]
+(30, -1)
+```
+
+- An array's `[i]` is read and assigned to, so it meets a trait that
+  asks with `let` and one that asks with `var`. Those of `Bytes` and a
+  `Text` are only read, and meet `let`: a `Byte` and a `Character`.
+- A map's `[key]` gives a `V?`, since the key may not be there, and is
+  given a `V`: it meets `let ([key:K]):V?` and no `var`. A key is
+  `Hashable`, which the extension says: `Map<K:Hashable, V>`.
+- A range of places counts too: `let ([places:Range<I64>]):Self` is met
+  by arrays, `Bytes` and a `Text`, and is only read.
+- These types are still given no subscript of their own: where a trait
+  asks for one, their extension for it is empty.
 
 ## The standard traits
 

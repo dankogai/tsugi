@@ -1,0 +1,1 @@
+err_adopt_index_type.tsugi:2:1: error: `Array` has a `[i]` that is not `let ([Int64]):Bytes`, which `Indexed` asks for

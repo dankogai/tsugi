@@ -1,0 +1,1 @@
+err_adopt_index_text.tsugi:2:1: error: `Text` has a `[i]` that is not `var ([Int64]):Character`, which `Cells` asks for

@@ -1,0 +1,1 @@
+err_adopt_index_bytes.tsugi:2:1: error: `Bytes` has a `[i]` that is not `var ([Int64]):Byte`, which `Cells` asks for

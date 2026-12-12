@@ -469,6 +469,53 @@ function builtIn(t: Type, name: string): FnSig | undefined {
   return undefined;
 }
 
+// Whether a value of type `t` has a `[]` of its own: Bytes, an array, a
+// map and a Text.
+function ownIndex(t: Type): boolean {
+  return t.k === "bytes" || t.k === "array" ||
+    (t.k === "adt" && (t.name === "core.Map" || t.name === STRING));
+}
+
+// What `value[i]` is of such a value, as a subscript would be declared,
+// where `i` is of type `at`; with `sets`, what `value[i] = x` is, which
+// is a function of the type as a subscript's `set` is. Only an array and
+// a map are assigned into, and no range of places is.
+function builtInSubscript(
+  t: Type,
+  at: Type,
+  sets: boolean,
+): FnSig | undefined {
+  at = prune(at);
+  const base = { tparams: [], bounds: [] };
+  const got = (index: Type, value: Type): FnSig =>
+    sets
+      ? {
+        ...base,
+        params: [t, index, value],
+        ret: UNIT,
+        vars: [true, false, false],
+      }
+      : { ...base, params: [t, index], ret: value, self: true };
+  if (t.k === "adt" && t.name === "core.Map") {
+    // A map may not have the key, and is given a value for it.
+    return got(
+      t.args[0],
+      sets ? t.args[1] : { k: "adt", name: "core.Option", args: [t.args[1]] },
+    );
+  }
+  const text = t.k === "adt" && t.name === STRING;
+  if (t.k !== "bytes" && t.k !== "array" && !text) return undefined;
+  if (at.k === "adt" && at.name === RANGE) {
+    return sets ? undefined : got({ k: "adt", name: RANGE, args: [INT] }, t);
+  }
+  if (t.k === "array") return got(INT, t.elem);
+  if (sets) return undefined;
+  return got(
+    INT,
+    text ? { k: "adt", name: "core.Character", args: [] } : BYTE,
+  );
+}
+
 // How a function that a trait asks for is declared, with `Self` and the
 // trait's parameters as the type has them: `let .plus(Money):Money`.
 function asked(
@@ -1757,7 +1804,9 @@ export function check(program: Program): Info {
           }
         }
       }
-      const has = full.slice(r.head.length + 2);
+      // The `[]` built into the type is no function of that name.
+      const indexed = subscript && ownIndex(r.target);
+      const has = indexed ? "[i]" : full.slice(r.head.length + 2);
       // Whether the trait asks for the `set` of this subscript too.
       const settable = subscript &&
         info.fns.has(r.trait + "::" + read + "=");
@@ -1819,11 +1868,16 @@ export function check(program: Program): Info {
         const hidden = full + "%" + r.trait;
         const pos = r.pos;
         const self: TypeExpr = { k: "name", pos, name: "Self", args: [] };
+        // The `set` of a subscript is a function of the type, given the
+        // variable to change.
+        const setter = subscript && sets;
         const params: Param[] = want.params.map((_, i) => ({
           name: i === 0 ? "self" : "%a" + i,
           pos,
           ty: self,
-          mut: i === 0 ? wanted.changes === true : wanted.vars?.[i] === true,
+          mut: i === 0
+            ? wanted.changes === true || setter
+            : wanted.vars?.[i] === true,
         }));
         const place: Expr = {
           k: "field",
@@ -1836,6 +1890,13 @@ export function check(program: Program): Info {
           const e: Expr = { k: "var", pos, name: p.name };
           return p.mut ? { k: "inout", pos, e } : e;
         });
+        // `self[i]`, of the `[]` built into the type.
+        const at: Expr = {
+          k: "index",
+          pos,
+          e: { k: "var", pos, name: "self" },
+          i: passed[0],
+        };
         const body: Expr = sets
           ? {
             k: "block",
@@ -1843,10 +1904,14 @@ export function check(program: Program): Info {
             stmts: [{
               k: "expr",
               pos,
-              e: { k: "assign", pos, target: place, value: passed[0] },
+              e: subscript
+                ? { k: "assign", pos, target: at, value: passed[1] }
+                : { k: "assign", pos, target: place, value: passed[0] },
               semi: true,
             }],
           }
+          : subscript
+          ? { k: "block", pos, stmts: [], tail: at }
           : {
             k: "block",
             pos,
@@ -1861,8 +1926,8 @@ export function check(program: Program): Info {
           boundArgs: r.impl.boundArgs,
           params: want.params,
           ret: want.ret,
-          self: true,
-          vars: varsOf(params, true),
+          self: !setter,
+          vars: varsOf(params, !setter),
           changes: wanted.changes === true,
           variadic: undefined,
           defaults: undefined,
@@ -1880,12 +1945,27 @@ export function check(program: Program): Info {
           tparams: r.d.tparams,
           params,
           body,
-          self: true,
+          self: setter ? undefined : true,
           prop: wanted.prop,
           selfTy: r.target,
         });
         r.impl.methods.set(name, hidden);
       };
+      if (indexed) {
+        // The `[]` built into Bytes, arrays, maps and a Text.
+        const index = builtInSubscript(r.target, want.params[1], sets);
+        if (index === undefined) {
+          fail(
+            r.pos,
+            "`" + r.shown + "` has a `[i]` that is not `" +
+              asked(name, wanted, want, settable) + "`, which `" + written +
+              "` asks for",
+          );
+        }
+        fit(index, false);
+        forward();
+        continue;
+      }
       // What is built into Bytes, arrays and floats.
       const built = wanted.self === true ? builtIn(r.target, name) : undefined;
       if (built !== undefined) {

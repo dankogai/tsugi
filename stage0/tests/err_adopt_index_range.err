@@ -1,0 +1,1 @@
+err_adopt_index_range.tsugi:2:1: error: `Array` has a `[i]` that is not `var ([Range<Int64>]):[T]`, which `Sliced` asks for

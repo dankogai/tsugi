@@ -1,0 +1,1 @@
+err_adopt_index_takes.tsugi:2:1: error: `Array` has a `[i]` that is not `let ([Bytes]):T`, which `Named` asks for

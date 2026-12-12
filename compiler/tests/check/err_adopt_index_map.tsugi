@@ -1,0 +1,3 @@
+trait Keyed<K, V> { var ([key:K]):V? }
+extend Map<K:Hashable, V>:Keyed<K, V> {}
+let main() {}

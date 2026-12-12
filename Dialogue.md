@@ -1057,3 +1057,13 @@ that reads, and a bounded `T` finds it through its bound. An extension
 for a trait declares a `var` subscript now, where until then only
 `let` was let in, and a `set` the trait did not ask for is kept as a
 property's is. `JSON` and `SION` are assigned to through one trait.
+
+"Now let an extension count the built-in `[i]`." The entry had waited in
+the list since extensions learned to count `count` and `push`: it could
+not be built while no trait asked for a subscript. `extend
+Array<T>:Indexed<T> {}` is enough now. An array's `[i]` is read and
+assigned to, so it meets `let` and `var`; those of `Bytes` and a `Text`
+are only read; a map's gives a `V?` and is given a `V`, so it is read
+through a trait and not assigned to. A range of places counts as one
+more subscript. What it cost was a function of the trait's that does
+`self[i]`, as `count` got one that does `self.count`.

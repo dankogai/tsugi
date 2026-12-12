@@ -1,0 +1,3 @@
+trait Cells<E> { var ([i:I64]):E }
+extend Text:Cells<Character> {}
+let main() {}

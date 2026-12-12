@@ -2369,6 +2369,81 @@ let builtIn(t:ast.Type, name:Bytes):FnSig? {
   nil
 }
 
+// Whether a value of type `t` has a `[]` of its own: Bytes, an array, a
+// map and a Text.
+let ownIndex(t:ast.Type):Bool {
+  match ast.prune(t) {
+    .bytesTy => true,
+    .arrayTy(_) => true,
+    .adtTy(name, _, _) => name == 'core.Map' || name == stringName,
+    _ => false,
+  }
+}
+
+// What `value[i]` is of such a value, as a subscript would be declared,
+// where `i` is of type `at`; with `sets`, what `value[i] = x` is, which
+// is a function of the type as a subscript's `set` is. Only an array and
+// a map are assigned into, and no range of places is.
+let builtInSubscript(t:ast.Type, at:ast.Type, sets:Bool):FnSig? {
+  let ranged = isNamed(ast.prune(at), rangeName)
+  let places = ast.Type.adtTy(name: rangeName, args: [.intTy])
+  match ast.prune(t) {
+    .adtTy(name, args, _) => {
+      if name == 'core.Map' {
+        // A map may not have the key, and is given a value for it.
+        let value = if sets { args[1] } else {
+          ast.Type.adtTy(name: 'core.Option', args: [args[1]])
+        }
+        return .some(subscriptSig(t, args[0], value, sets))
+      }
+      if name != stringName || sets { return nil }
+      if ranged { return .some(subscriptSig(t, places, t, false)) }
+      let character = ast.Type.adtTy(name: 'core.Character', args: [])
+      return .some(subscriptSig(t, .intTy, character, false))
+    }
+    .arrayTy(elem) => {
+      if !ranged { return .some(subscriptSig(t, .intTy, elem, sets)) }
+      if sets { return nil }
+      return .some(subscriptSig(t, places, t, false))
+    }
+    .bytesTy => {
+      if sets { return nil }
+      if ranged { return .some(subscriptSig(t, places, t, false)) }
+      return .some(subscriptSig(t, .intTy, .byteTy, false))
+    }
+    _ => {}
+  }
+  nil
+}
+
+// A subscript of `t` that takes an `index` and gives a `value`, or with
+// `sets` its `set`, which is given the variable, the index and the value.
+let subscriptSig(
+  t:ast.Type,
+  index:ast.Type,
+  value:ast.Type,
+  sets:Bool,
+):FnSig {
+  let none:[Bytes] = []
+  let unbound:[[Bytes]] = []
+  if sets {
+    return FnSig {
+      tparams: none,
+      bounds: unbound,
+      params: [t, index, value],
+      ret: .unitTy,
+      vars: [true, false, false],
+    }
+  }
+  FnSig {
+    tparams: none,
+    bounds: unbound,
+    params: [t, index],
+    ret: value,
+    takesSelf: true,
+  }
+}
+
 let built(params:[ast.Type], ret:ast.Type, prop:Bool, changes:Bool):FnSig {
   let none:[Bytes] = []
   let unbound:[[Bytes]] = []
@@ -2416,10 +2491,50 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
         }
       }
     }
-    let has = full.slice(r.head.count + 2, full.count)
+    // The `[]` built into the type is no function of that name.
+    let ownsIndex = subscript && ownIndex(r.target)
+    let has = if ownsIndex { '[i]' } else {
+      full.slice(r.head.count + 2, full.count)
+    }
     // Whether the trait asks for the `set` of this subscript too.
     let settable = subscript &&
       info.fns.has(r.forTrait ++ '::' ++ read ++ '=')
+    if ownsIndex {
+      // The `[]` built into Bytes, arrays, maps and a Text.
+      if let b = builtInSubscript(r.target, wantParams[1], sets) {
+        fit(
+          r,
+          name,
+          has,
+          b.params,
+          b.ret,
+          b,
+          false,
+          w,
+          wantParams,
+          wantRet,
+          settable,
+        )
+        forward(
+          var program,
+          var info,
+          r,
+          var made,
+          name,
+          read,
+          w,
+          wantParams,
+          wantRet,
+        )
+        continue
+      }
+      ast.fail(
+        r.pos,
+        '`' ++ r.shown ++ '` has a `[i]` that is not `' ++
+          asked(name, w, wantParams, wantRet, settable) ++ '`, which `' ++
+          r.written ++ '` asks for',
+      )
+    }
     // What is built into Bytes, arrays and floats.
     if w.takesSelf {
       if let b = builtIn(r.target, name) {
@@ -2688,9 +2803,15 @@ let forward(
   let hidden = r.head ++ '::' ++ name ++ '%' ++ r.forTrait
   let pos = r.pos
   let own = ast.TypeExpr.namedType(pos: pos, name: 'Self')
+  // The `set` of a subscript is a function of the type, given the
+  // variable to change.
+  let subscript = name.startsWith('[')
+  let setter = subscript && name.endsWith('=')
   var params:[ast.Param] = []
   for i in 0 ..< wantParams.count {
-    let mut = if i == 0 { w.changes } else { i < w.vars.count && w.vars[i] }
+    let mut = if i == 0 { w.changes || setter } else {
+      i < w.vars.count && w.vars[i]
+    }
     let called = if i == 0 { 'self' } else { '%a' ++ i.text().bytes }
     params.push(ast.Param { name: called, pos: pos, ty: own, mut: mut })
   }
@@ -2705,7 +2826,21 @@ let forward(
     passed.push(if params[i].mut { ast.expr(pos, .inoutExpr(e: e)) } else { e })
   }
   var body = ast.expr(pos, .blockExpr(stmts: [], tail: .some(place)))
-  if name.endsWith('=') {
+  if subscript {
+    // `self[i]`, of the `[]` built into the type.
+    let at = ast.expr(pos, .indexExpr(
+      e: ast.expr(pos, .varExpr(name: 'self')),
+      i: passed[0],
+    ))
+    body = ast.expr(pos, .blockExpr(stmts: [], tail: .some(at)))
+    if setter {
+      let put = ast.expr(pos, .assignExpr(target: at, value: passed[1]))
+      body = ast.expr(pos, .blockExpr(
+        stmts: [ast.stmt(pos, .exprStmt(e: put, semi: true))],
+        tail: nil,
+      ))
+    }
+  } else if name.endsWith('=') {
     let put = ast.expr(pos, .assignExpr(target: place, value: passed[0]))
     body = ast.expr(pos, .blockExpr(
       stmts: [ast.stmt(pos, .exprStmt(e: put, semi: true))],
@@ -2721,8 +2856,8 @@ let forward(
     boundArgs: made.boundArgs,
     params: wantParams,
     ret: wantRet,
-    takesSelf: true,
-    vars: ast.varsOf(params, true),
+    takesSelf: !setter,
+    vars: ast.varsOf(params, !setter),
     changes: w.changes,
     variadic: false,
     defaults: ast.defaults(params),
@@ -2740,7 +2875,7 @@ let forward(
     params: params,
     ret: nil,
     body: body,
-    takesSelf: true,
+    takesSelf: !setter,
     selfTy: .some(r.target),
     prop: w.prop,
   ))

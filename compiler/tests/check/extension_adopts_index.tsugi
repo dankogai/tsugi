@@ -1,0 +1,70 @@
+// An empty extension counts the `[i]` built into arrays, Bytes, maps
+// and a Text.
+trait Indexed<E> {
+  let .count:I64
+  let ([i:I64]):E
+}
+extend Array<T>:Indexed<T> {}
+extend Bytes:Indexed<Byte> {}
+
+let last<E, S:Indexed<E>>(xs:S):E { xs[xs.count - 1] }
+let all<E, S:Indexed<E>>(xs:S):[E] {
+  var out:[E] = []
+  for i in 0 ..< xs.count { out.push(xs[i]) }
+  out
+}
+
+// One that is assigned to: an array's.
+trait Cells<E> {
+  let .count:I64
+  var ([i:I64]):E
+}
+extend Array<T>:Cells<T> {}
+let swap<E, S:Cells<E>>(var xs:S, i:I64, j:I64) {
+  let kept = xs[i]
+  xs[i] = xs[j]
+  xs[j] = kept
+}
+let bump<S:Cells<I64>>(var xs:S) {
+  for i in 0 ..< xs.count { xs[i] += 10 }
+}
+
+// A map gives an Option for a key.
+trait Keyed<K, V> { let ([key:K]):V? }
+extend Map<K:Hashable, V>:Keyed<K, V> {}
+let lookup<K, V, T:Keyed<K, V>>(t:T, k:K, or:V):V { t[k] ?? or }
+
+// A range of places.
+trait Sliced { let ([places:Range<I64>]):Self }
+extend Array<T>:Sliced {}
+extend Bytes:Sliced {}
+let middle<T:Sliced>(xs:T):T { xs[1 ..< 3] }
+
+// A type of the program's beside the built-in ones.
+struct Ring { .items:[I64] }
+extend Ring:Indexed<I64> {
+  let .count:I64 { .items.count }
+  let ([i:I64]):I64 { .items[i % .items.count] }
+}
+
+// A Text gives a Character, and a Text for a range.
+extend Text:Indexed<Character> {}
+extend Text:Sliced {}
+
+let main() {
+  say((last([1, 2, 3]), last('abc'), last(Ring([4, 5]))))
+  say((all(['x', 'y']), all('hi')))
+  var xs = [1, 2, 3]
+  swap(var xs, 0, 2)
+  bump(var xs)
+  say(xs)
+  var rows = [[1, 2], [3, 4]]
+  swap(var rows, 0, 1)
+  swap(var rows[0], 0, 1)
+  say(rows)
+  let ages = ['ann': 30]
+  say((lookup(ages, 'ann', 0), lookup(ages, 'bob', -1)))
+  say((middle([1, 2, 3, 4]), middle('abcd')))
+  let text = Text('hello')
+  say((last(text), middle(text)))
+}

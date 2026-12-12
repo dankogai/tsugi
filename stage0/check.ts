@@ -1454,7 +1454,10 @@ export function check(program: Program): Info {
     const self: Type = { k: "param", name: "Self" };
     selfType = self;
     for (const m of d.methods) {
-      if (!m.self && !m.operator) {
+      // The `set` of a subscript is a function of the type, given the
+      // variable to change.
+      const setter = m.short.startsWith("[") && m.short.endsWith("=");
+      if (!m.self && !m.operator && !setter) {
         fail(
           m.pos,
           "an extension of a trait gives functions of values and of " +
@@ -1481,6 +1484,28 @@ export function check(program: Program): Info {
           "`" + trait.short + "` already has a " + memberKind(m.short) +
             " `" + m.short + "`",
         );
+      }
+      if (m.short.startsWith("[") && !m.short.endsWith("=")) {
+        // The subscripts of a trait, asked for or given, are told apart
+        // by what they take, as a type's are.
+        const takes = resolveType(
+          info,
+          d.mod,
+          ["Self", ...trait.params],
+          m.params[1].ty,
+        );
+        for (const [other, f] of info.fns) {
+          if (
+            other.startsWith(full + "::[") && other.endsWith("]") &&
+            subscriptHead(f.params[1]) === subscriptHead(takes)
+          ) {
+            fail(
+              m.pos,
+              "`" + trait.short + "` already has a subscript that takes " +
+                taken(takes) + ": `" + other.slice(full.length + 2) + "`",
+            );
+          }
+        }
       }
       const outer: TypeParam[] = ["Self", ...trait.params].map((name) => ({
         name,

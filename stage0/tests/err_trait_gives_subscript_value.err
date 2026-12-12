@@ -1,0 +1,1 @@
+err_trait_gives_subscript_value.tsugi:19:12: error: assigned value must be Float64, found Bytes

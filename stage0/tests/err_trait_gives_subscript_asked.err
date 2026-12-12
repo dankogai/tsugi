@@ -1,0 +1,1 @@
+err_trait_gives_subscript_asked.tsugi:3:7: error: `Cells` already has a subscript that takes Int64: `[I64]`

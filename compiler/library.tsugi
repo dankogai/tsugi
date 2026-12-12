@@ -9546,7 +9546,10 @@ let declareDefaults(
   let me = ast.Type.paramTy(name: \'Self\')
   selfType = .some(me)
   for var m in d.methods {
-    if !m.takesSelf && !m.isOperator {
+    // The `set` of a subscript is a function of the type, given the
+    // variable to change.
+    let setter = m.short.startsWith(\'[\') && m.short.endsWith(\'=\')
+    if !m.takesSelf && !m.isOperator && !setter {
       ast.fail(
         m.pos,
         \'an extension of a trait gives functions of values and of \' ++
@@ -9568,6 +9571,30 @@ let declareDefaults(
         \'`\' ++ t.short ++ \'` already has a \' ++ memberKind(m.short) ++
           \' `\' ++ m.short ++ \'`\',
       )
+    }
+    if m.short.startsWith(\'[\') && !m.short.endsWith(\'=\') {
+      // The subscripts of a trait, asked for or given, are told apart
+      // by what they take, as a type\'s are.
+      let takes = resolveType(
+        info,
+        d.mod,
+        [\'Self\'] ++ t.params,
+        m.params[1].ty,
+      )
+      for other in info.fns.keys() {
+        if !other.startsWith(full ++ \'::[\') || !other.endsWith(\']\') {
+          continue
+        }
+        let theirs = ast.sure(info.fns[other]).params[1]
+        if subscriptHead(theirs) == subscriptHead(takes) {
+          ast.fail(
+            m.pos,
+            \'`\' ++ t.short ++ \'` already has a subscript that takes \' ++
+              taken(takes) ++ \': `\' ++
+              other.slice(full.count + 2, other.count) ++ \'`\',
+          )
+        }
+      }
     }
     var outer = [ast.TypeParam { name: \'Self\', pos: m.pos, bounds: [] }]
     for p in t.params {
@@ -9989,22 +10016,22 @@ let builtInSubscript(t:ast.Type, at:ast.Type, sets:Bool):FnSig? {
         let value = if sets { args[1] } else {
           ast.Type.adtTy(name: \'core.Option\', args: [args[1]])
         }
-        return .some(subscriptSig(t, args[0], value, sets))
+        return .some(indexSig(t, args[0], value, sets))
       }
       if name != stringName || sets { return nil }
-      if ranged { return .some(subscriptSig(t, places, t, false)) }
+      if ranged { return .some(indexSig(t, places, t, false)) }
       let character = ast.Type.adtTy(name: \'core.Character\', args: [])
-      return .some(subscriptSig(t, .intTy, character, false))
+      return .some(indexSig(t, .intTy, character, false))
     }
     .arrayTy(elem) => {
-      if !ranged { return .some(subscriptSig(t, .intTy, elem, sets)) }
+      if !ranged { return .some(indexSig(t, .intTy, elem, sets)) }
       if sets { return nil }
-      return .some(subscriptSig(t, places, t, false))
+      return .some(indexSig(t, places, t, false))
     }
     .bytesTy => {
       if sets { return nil }
-      if ranged { return .some(subscriptSig(t, places, t, false)) }
-      return .some(subscriptSig(t, .intTy, .byteTy, false))
+      if ranged { return .some(indexSig(t, places, t, false)) }
+      return .some(indexSig(t, .intTy, .byteTy, false))
     }
     _ => {}
   }
@@ -10013,7 +10040,7 @@ let builtInSubscript(t:ast.Type, at:ast.Type, sets:Bool):FnSig? {
 
 // A subscript of `t` that takes an `index` and gives a `value`, or with
 // `sets` its `set`, which is given the variable, the index and the value.
-let subscriptSig(
+let indexSig(
   t:ast.Type,
   index:ast.Type,
   value:ast.Type,

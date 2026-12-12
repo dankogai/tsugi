@@ -1,0 +1,1 @@
+err_trait_gives_subscript_other.tsugi:19:1: error: this extension lacks `var ([Int64]):Float64`, which `Cells` asks for

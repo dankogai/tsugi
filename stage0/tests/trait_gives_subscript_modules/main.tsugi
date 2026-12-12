@@ -1,0 +1,26 @@
+// The subscript that a trait of another module gives is assigned to
+// here, on that module's type and on one of this file's.
+use stores
+
+struct Tape { .cells:[I64] }
+extend Tape:stores.Stored<I64> {
+  let .size:I64 { .cells.count }
+  let .at(i:I64):I64 { .cells[i] }
+  var .put(i:I64, x:I64) { .cells[i] = x }
+}
+
+let shift<E, S:stores.Stored<E>>(var s:S) {
+  for i in 1 ..< s.size { s[i - 1] = s[i] }
+}
+
+let main() {
+  var shelf = stores.Shelf(['a', 'b', 'c'])
+  shelf[0] = 'z'
+  stores.rename(var shelf)
+  shift(var shelf)
+  say(shelf.books)
+  var tape = Tape([1, 2, 3])
+  tape[2] += 10
+  shift(var tape)
+  say(tape.cells)
+}

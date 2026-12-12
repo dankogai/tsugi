@@ -1067,3 +1067,15 @@ are only read; a map's gives a `V?` and is given a `V`, so it is read
 through a trait and not assigned to. A range of places counts as one
 more subscript. What it cost was a function of the trait's that does
 `self[i]`, as `count` got one that does `self.count`.
+
+"Now let an extension of a trait give a `var` subscript." It gave only
+the kind that is read: the `set` of a subscript is a function of the
+type, not of a value, and an extension of a trait held none of those
+but an operator's. It holds a subscript's `set` now, and nothing else
+had to change, since assigning to `value[i]` already looked for a `set`
+among what the type's traits give. A trait's extension is refused a
+second subscript for a type between the brackets, whether the first was
+asked for or given. One rule was tried and taken back: a type's own
+subscript winning over its trait's when the two are spelled
+differently, `[I64]` and `[Int64]`, which an older test says is an
+error, two subscripts for one type.

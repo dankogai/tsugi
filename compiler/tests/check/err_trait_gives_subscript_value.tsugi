@@ -1,0 +1,20 @@
+trait Stored<E> {
+  let .at(i:I64):E
+  var .put(i:I64, x:E)
+}
+extend Stored {
+  var ([i:I64]):E {
+    get { .at(i) }
+    set { .put(i, newValue) }
+  }
+}
+struct Row { .cells:[F64] }
+extend Row:Stored<F64> {
+  let .at(i:I64):F64 { .cells[i] }
+  var .put(i:I64, x:F64) { .cells[i] = x }
+}
+
+let main() {
+  var row = Row([1.5])
+  row[0] = 'a'
+}

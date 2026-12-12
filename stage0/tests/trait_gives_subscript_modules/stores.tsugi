@@ -1,0 +1,30 @@
+// A trait whose extension gives a subscript with a `set`, and one
+// that the module keeps to itself.
+export trait Stored<E> {
+  let .size:I64
+  let .at(i:I64):E
+  var .put(i:I64, x:E)
+}
+
+export extend Stored {
+  var ([i:I64]):E {
+    get { .at(i) }
+    set { .put(i, newValue) }
+  }
+}
+
+extend Stored {
+  var ([name:Bytes]):E {
+    get { .at(name.count) }
+    set { .put(name.count, newValue) }
+  }
+}
+
+export struct Shelf { .books:[Bytes] }
+extend Shelf:Stored<Bytes> {
+  let .size:I64 { .books.count }
+  let .at(i:I64):Bytes { .books[i] }
+  var .put(i:I64, x:Bytes) { .books[i] = x }
+}
+
+export let rename<S:Stored<Bytes>>(var s:S) { s['ab'] = s['a'] }

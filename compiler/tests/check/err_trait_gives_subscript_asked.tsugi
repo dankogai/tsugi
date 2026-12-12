@@ -1,0 +1,8 @@
+trait Cells<E> { let ([i:I64]):E }
+extend Cells {
+  var ([at:Int64]):E {
+    get { self[at] }
+    set {}
+  }
+}
+let main() {}

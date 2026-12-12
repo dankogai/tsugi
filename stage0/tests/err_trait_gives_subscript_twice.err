@@ -1,0 +1,1 @@
+err_trait_gives_subscript_twice.tsugi:4:7: error: `Stored` already has a subscript that takes Int64: `[I64]`

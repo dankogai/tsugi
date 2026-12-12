@@ -34,8 +34,9 @@ golden tests there. What is left before stage0 can go:
   and written as, a week or a day of the year.
 - More of subscripts: more than one value between the brackets,
   `grid[x, y]`; two that take the same type with different arguments,
-  `[I64]` and `[Bytes]`; one with a `set` that an extension of a trait
-  gives; and one for a range of a type's own, to assign to a slice.
+  `[I64]` and `[Bytes]`; a type's own beside one its trait gives for
+  the same type, when the two are written differently, `[I64]` and
+  `[Int64]`; and one for a range of a type's own, to assign to a slice.
 - `Type.name` on a function type and on `T??`, which can now be asked
   only by way of a `typealias` or a type parameter; and more to ask of a
   type than its name.

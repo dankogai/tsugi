@@ -852,8 +852,9 @@ operator's function is written in parentheses: `let ([i:I64]):T { ... }`.
   value whose type is a type parameter bound by the trait is then the
   trait's, and is assigned to, `value[i] = x`, `value[i] += x` and
   `f(var value[i])`, only where the trait asks with `var`.
-- An extension of a trait can give a `let` one to every type that
-  implements it, and none with a `set`.
+- An extension of a trait can give one, `let` or `var`, to every type
+  that implements it. A trait has one for each type between the
+  brackets, among those it asks for and those its extensions give.
 
 ```typescript
 struct Grid { .width:I64, .cells:[I64] }
@@ -979,8 +980,8 @@ extend Trait { let .name(...) ... { body } ... }
 ```
 
 An extension whose target is a trait, with no type parameters and no
-second trait, gives functions and properties of values to every type
-that implements the trait.
+second trait, gives functions and properties of values, and
+[subscripts](#subscripts), to every type that implements the trait.
 
 - In it `self` has the type `Self`, a type parameter bound by the trait,
   and the trait's own parameters are in scope by their names. Its
@@ -989,7 +990,7 @@ that implements the trait.
   the type's own function of that name if it has one, and otherwise the
   one given by the trait's extension. On a value whose type is a type
   parameter bound by the trait it always means the trait's.
-- It holds only `let .name` and the functions of operators,
+- It holds only `let .name`, subscripts and the functions of operators,
   `let ::(infix ±)(...)`, each of which takes a `Self`: no other
   functions of the type, no variables. `a ± b` on a value of a type of
   the trait, and `T::(infix ±)(a, b)`, call the trait's, unless the type

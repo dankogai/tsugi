@@ -505,9 +505,10 @@ hello, unit 9!
   only known as a type parameter, as in `welcome` above, the trait's
   is called: which function runs is settled from what is known where
   the call is written.
-- Only functions and properties of values are given, `let .name`, and
-  the functions of [operators](#operators); not other functions of the
-  type, and not variables.
+- Only functions and properties of values are given, `let .name`,
+  [subscripts](#subscripts) and the functions of
+  [operators](#operators); not other functions of the type, and not
+  variables.
 - A trait may be extended in any file, any number of times, but with
   each name once.
 
@@ -652,8 +653,7 @@ let main() {
 - A trait may ask for several, which take different types, as a type
   may have several.
 - An extension of the trait reads it as `self[i]`, as `first` does, and
-  assigns to it in a function declared `var`, as `fill` does. It gives a
-  subscript that is read, and none with a `set`.
+  assigns to it in a function declared `var`, as `fill` does.
 - A subscript that an extension of another trait gives does not count
   yet.
 
@@ -688,6 +688,57 @@ let main() {
 {"users":["zoe","bob"]}
 ["users":["zed","di"]]
 ```
+
+An extension of a trait gives a subscript to every type of the trait,
+as it gives a function, and with `var` a `set` as well:
+
+```typescript
+trait Stored<E> {
+  let .size:I64
+  let .at(i:I64):E
+  var .put(i:I64, x:E)
+}
+
+extend Stored {
+  var ([i:I64]):E {
+    get { .at(i) }
+    set { .put(i, newValue) }
+  }
+}
+
+struct Row { .cells:[F64] }
+
+extend Row:Stored<F64> {
+  let .size:I64 { .cells.count }
+  let .at(i:I64):F64 { .cells[i] }
+  var .put(i:I64, x:F64) { .cells[i] = x }
+}
+
+let shift<E, S:Stored<E>>(var xs:S) {
+  for i in 1 ..< xs.size { xs[i - 1] = xs[i] }
+}
+
+let main() {
+  var row = Row([1.5, 2.5, 3.5])
+  row[0] = 9.5
+  row[1] += 1.0
+  say(row.cells)
+  shift(var row)
+  say((row.cells, row[0]))
+}
+```
+
+```text
+[9.5, 3.5, 3.5]
+([3.5, 3.5, 3.5], 3.5)
+```
+
+- `row[0] = 9.5` runs the trait's `set` with `row` as `self`, and so
+  does `xs[i - 1] = xs[i]` on a value known only by the trait.
+- A trait has one subscript for each type between the brackets, among
+  those it asks for and those its extensions give.
+- A type's own subscript comes before the one its trait gives, as its
+  own function does, when the two are written alike.
 
 The `[i]` built into `Bytes`, arrays, maps and a `Text` is a subscript
 to a trait as well, and an empty extension takes it:

@@ -1,0 +1,11 @@
+trait Stored { let .at(i:I64):I64 }
+extend Stored {
+  let ([i:I64]):I64 { .at(i) }
+  var ([j:Int64]):I64 {
+    get { .at(j) }
+    set {}
+  }
+}
+struct One {}
+extend One:Stored { let .at(i:I64):I64 { i } }
+let main() { say(One()[3]) }

@@ -1,0 +1,9 @@
+// A `let` subscript given by a trait is not assigned to.
+trait Stored { let .at(i:I64):I64 }
+extend Stored { let ([i:I64]):I64 { .at(i) } }
+struct One {}
+extend One:Stored { let .at(i:I64):I64 { i } }
+let main() {
+  var one = One()
+  one[3] = 4
+}

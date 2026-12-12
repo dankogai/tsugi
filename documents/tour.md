@@ -22,8 +22,8 @@ hello, world
 ```
 
 That is a whole program: the statements at the top of a file run from the
-first to the last. `say` writes one value and a newline. Comments run from
-`//` to the end of the line.
+first to the last. `say` writes a value and a newline, or several values
+one after another. Comments run from `//` to the end of the line.
 
 A file that only declares things, with no statement at its top, starts at
 its function `main` instead, which takes nothing and returns nothing:

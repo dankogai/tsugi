@@ -1,0 +1,33 @@
+// `say`, `print`, `warn` and `eprint` take one value or several, and
+// write them one after another with nothing between.
+struct Point { .x:I64, .y:I64 }
+extend Point:Printable {
+  let .text():Text {
+    Text('(') ++ .x.text() ++ Text(';') ++ .y.text() ++ Text(')')
+  }
+}
+
+// A file's own function of one of these names is its own.
+let warn(a:I64, b:I64):I64 { a + b }
+
+let show<T:Printable>(label:Bytes, x:T) { say(label, ': ', x) }
+
+let main() {
+  say('0: ', [3, 6, 9])
+  say('1: ', 1, ' and ', 2.5, ' and ', true)
+  print('2: ', 'no newline', ', ')
+  print('then ', 3)
+  say('')
+  let name = 'x'
+  say(name, ' = ', Option.some(7), ' ', (1, 'a'), ' ', Point(1, 2))
+  show('3', U8(255))
+  eprint('to ', 'standard error')
+  say('4: ', warn(1, 2))
+  // One value is as before, and so is the function as a value.
+  say(Point(3, 4))
+  say([1, 2].map(say).count)
+  // The values are worked out from the first to the last.
+  var n = 0
+  let next = { n += 1; n }
+  say(next(), next(), next())
+}

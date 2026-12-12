@@ -273,6 +273,9 @@ let standardOf(t:ast.Type):Bytes {
 // Operators on the bits of an Int64.
 let bitwise = ['&', '|', '~', '<<', '>>', '&<<', '&>>']
 let rangeName = 'core.Range'
+// The functions of core.tsugi that write values out, each of which takes
+// one value or several.
+let writers = ['core.say', 'core.print', 'core.warn', 'core.eprint']
 let stringName = 'core.Text'
 let refName = 'core.Ref'
 
@@ -6193,6 +6196,23 @@ extend Checker {
       } else if .integerPower(labels, given) {
         name = .some('core.powInteger')
       }
+    }
+    // `say(a, b, c)` writes the texts of its values one after another:
+    // it is `say(_texts(_texts(a, b), c))` of core.tsugi, and so it is
+    // with `print`, `warn` and `eprint`.
+    var named = false
+    for l in labels { named = named || l != '' }
+    if ast.has(writers, name ?? '') && given.count > 1 && !named {
+      var all = given[0]
+      for i in 1 ..< given.count {
+        let next = given[i]
+        all = ast.expr(pos: next.pos, node: .callExpr(
+          callee: variable(next.pos, 'core._texts'),
+          args: [all, next],
+        ))
+      }
+      e.node = .callExpr(callee: written, args: [all])
+      return .call(var e, written, [all], reads)
     }
     // Set when the call is `Type::name(...)` on a type parameter.
     var selfTy:ast.Type? = nil

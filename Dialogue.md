@@ -1079,3 +1079,17 @@ asked for or given. One rule was tried and taken back: a type's own
 subscript winning over its trait's when the two are spelled
 differently, `[I64]` and `[Int64]`, which an older test says is an
 error, two subscripts for one type.
+
+"Before letting an extension count a subscript another trait's extension
+gives, please improve the documents by adding line numbers to the result
+of examples like: before: `say((1...10).filter { $0 % 3 == 0 })`, after:
+`say("0: ", (1...10).filter { $0 % 3 == 0 })`." `say` took one value, so
+the line after did not compile, and three things were Dan's to choose.
+"Several values, nothing between": `say(a, b, c)` writes the texts of
+its values one after another and then the newline, as Perl's does, and
+`print`, `warn` and `eprint` do the same; the compilers write it as
+`say` of the texts joined, so each value is `Printable` as before.
+"Order of the `say`, from 0": the label is the place of the `say` in
+its example, not the line it is on, which every edit above it would
+change. "Examples with two or more `say`": one line of output has
+nothing to be told apart from.

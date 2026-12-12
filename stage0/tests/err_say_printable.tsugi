@@ -1,0 +1,4 @@
+struct P { .x:I64 }
+let main() {
+  say('0: ', P(1))
+}

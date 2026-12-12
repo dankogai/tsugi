@@ -2056,6 +2056,12 @@ Equal keys must have equal `hashValue`s, which says nothing without
   `readFile(path) == .err(.notFound)` and `say(why)` work, and `match`
   tells the reasons apart.
 - Nothing is decoded: input, arguments and files are the bytes they are.
+- `print`, `say`, `warn` and `eprint` take one value or several, each
+  of them `Printable`: `say(a, b, c)` writes their texts one after
+  another with nothing between, and then the newline, so
+  `say('x = ', x)` writes `x = 1`. The values are worked out from the
+  first to the last. As a value, `xs.map(say)`, each is the function
+  of one value.
 - Nothing is buffered: what `print`, `say`, `warn`, `eprint` and
   `writeFile` write has been handed to the host when they return.
 - `exit(n)` ends the program at once. Because it never returns it may stand

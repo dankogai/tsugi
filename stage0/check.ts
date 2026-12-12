@@ -251,6 +251,9 @@ const BUILTIN_METHODS = ["slice", "push", "pop"];
 // Operators on the bits of an Int64.
 const BITWISE = ["&", "|", "~", "<<", ">>", "&<<", "&>>"];
 const RANGE = "core.Range";
+// The functions of core.tsugi that write values out, each of which takes
+// one value or several.
+const WRITERS = ["core.say", "core.print", "core.warn", "core.eprint"];
 const NO_RANGE = "a range is of integers or of `Byte`s, not of ";
 const STRING = "core.Text";
 const REF = "core.Ref";
@@ -4420,6 +4423,25 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const big = e.args.some((a) => !literal(a) && isBig(prune(expr(a))));
           if (big) name = "core.powBigInt";
           else if (integerPower(e)) name = "core.powInteger";
+        }
+        // `say(a, b, c)` writes the texts of its values one after
+        // another: it is `say(_texts(_texts(a, b), c))` of core.tsugi,
+        // and so it is with `print`, `warn` and `eprint`.
+        if (
+          name !== undefined && WRITERS.includes(name) && e.args.length > 1 &&
+          !(e.labels ?? []).some((l) => l !== "")
+        ) {
+          let all = e.args[0];
+          for (const next of e.args.slice(1)) {
+            all = {
+              k: "call",
+              pos: next.pos,
+              callee: { k: "var", pos: next.pos, name: "core._texts" },
+              args: [all, next],
+            };
+          }
+          e.args = [all];
+          e.labels = undefined;
         }
         // Set when the call is `Type::name(...)` on a type parameter.
         let self: Type | undefined = undefined;

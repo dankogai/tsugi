@@ -5274,6 +5274,11 @@ let makeDirectory(path:Bytes):Result<Unit, FileError> {
   .err(fileError(again))
 }
 
+// The texts of two values, one after the other. `say(a, b, c)` is
+// `say(_texts(_texts(a, b), c))`, and so it is with `print`, `warn` and
+// `eprint`: the compilers write that, and each value is `Printable`.
+let _texts<A:Printable, B:Printable>(a:A, b:B):Text { a.text() ++ b.text() }
+
 // Writes `x.text()._bytes` to standard output.
 let print<T:Printable>(x:T) {
   writeFd(1, x.text()._bytes)

@@ -117,7 +117,8 @@ log: starting
 ## Writing
 
 `say`, `print`, `warn` and `eprint` take anything that is `Printable`, and
-write its `.text()`.
+write its `.text()`. Each takes several values as well, and writes them
+one after another with nothing between: `say('x = ', x)`.
 
 ```typescript
 let main() {

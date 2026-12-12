@@ -1,0 +1,7 @@
+// `say` with a label before a value: several values, nothing between.
+let main() {
+  say("0: ", [3, 6, 9])
+  say("1: ", "text", " and ", 'bytes', " and ", 1.5)
+  print("2: ", "次", "\n")
+  say("3: ", JSON::parse("[1, \"two\"]"), " ", "é".count)
+}

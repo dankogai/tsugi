@@ -396,7 +396,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `U8::parse(s)` and that of every other integer type is for its own
 - output: `say(x)` writes `x` and a newline to standard output, and
   `warn(x)` to standard error, as in Perl; `print(x)` and `eprint(x)` are
-  the two without the newline;
+  the two without the newline; each takes several values, written one
+  after another with nothing between, `say('x = ', x)`;
   `writeFile(path, data)` to write a whole file (a
   `Result<Unit, FileError>` says whether it worked, and why not), and
   `exit(n)` to end the program with a status

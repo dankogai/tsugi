@@ -43,6 +43,7 @@ let main() {
 | `let .name(a:A):R`          | a function called on a value, `x.name(a)`    |
 | `var .name(a:A):R`          | the same, which changes the value            |
 | `let ::name(a:A):R`         | a function of the type, `T::name(a)`         |
+| `let .name<U>(a:U):R`       | a function with type parameters of its own; [below](#generic-functions) |
 | `let .name:R`              | a property that is read, `x.name`            |
 | `let ::name:R`             | a property of the type, `T::name`            |
 | `var .name:R`              | a property that is read and assigned to      |
@@ -212,8 +213,9 @@ let main() {
 - The `[i]` of `Bytes`, arrays, maps and a `Text` counts for a
   [subscript](#subscripts) that a trait asks for, and so does a
   subscript that an extension of another of the type's traits gives.
-- A function that a trait's extension gives with type parameters of its
-  own, such as `map`, does not count yet.
+- A function with type parameters of its own, such as `map`, counts
+  for one that the trait asks for with as many:
+  [generic functions](#generic-functions).
 
 ## Bounds
 
@@ -571,6 +573,72 @@ let main() {
   with a type parameter that is then whatever the type makes it.
 - A type implements a trait once, so its arguments follow from the
   type: a `Pair` is a `Container<I64>` and nothing else.
+
+## Generic functions
+
+A function that a trait asks for may have type parameters of its own,
+as a function in an extension may. They come after the trait's, and
+each call settles them anew.
+
+```typescript
+trait Mapped<E> {
+  let .map<U>(f:(E):U):[U]
+  let .tagged<U:Printable>(tag:U):[Text]
+}
+
+struct Pair<T> { .a:T, .b:T }
+
+extend Pair<T:Printable>:Mapped<T> {
+  let .map<R>(f:(T):R):[R] { [f(.a), f(.b)] }
+  let .tagged<L:Printable>(tag:L):[Text] {
+    .map { tag.text() ++ " " ++ $0.text() }
+  }
+}
+
+extend Array<T> {
+  let .tagged<L>(tag:L):[Text] { [.count.text() ++ " items"] }
+}
+
+extend Array<T>:Mapped<T> {}
+
+let lengths<S:Mapped<Bytes>>(s:S):[I64] { s.map { $0.count } }
+let halves<S:Mapped<I64>>(s:S):[Float64] { s.map { Float64($0) / 2.0 } }
+let numbered<S:Mapped<E>, E>(s:S):[Text] { s.tagged(1) ++ s.tagged("no.") }
+
+let main() {
+  say("0: ", lengths(Pair('four', 'seven')))
+  say("1: ", lengths(['a', 'bc', 'def']))
+  say("2: ", halves(Pair(1, 2)))
+  say("3: ", halves([3, 4, 5]))
+  say("4: ", numbered(Pair(2.5, 3.5)))
+  say("5: ", numbered([true, false]))
+}
+```
+
+```text
+0: [4, 5]
+1: [1, 2, 3]
+2: [0.5, 1]
+3: [1.5, 2, 2.5]
+4: [1 2.5, 1 3.5, no. 2.5, no. 3.5]
+5: [2 items, 2 items]
+```
+
+- `s.map { $0.count }` makes `U` an `Int64` and
+  `s.map { Float64($0) / 2.0 }` a `Float64`, whatever `S` is.
+- The function that keeps the promise has as many type parameters, in
+  the same places. Their names are its own: `R` for `U`, `L` for `U`.
+- A type parameter may have bounds, `U:Printable`, and a call must then
+  give it such a type. The function that keeps the promise asks for
+  the same or for less, as the `tagged` of an Array does, never for
+  more: "`tagged` must be `let .tagged<U:Printable>(U):[Text]` to
+  implement `Mapped`".
+- What the type already has counts here as anywhere:
+  `extend Array<T>:Mapped<T> {}` is enough, for `map` is what the
+  extension of `Sequence` gives every Array, and `tagged` is its own.
+- A type parameter of the function is not named as one of the trait's.
+- Only a function has them: a property, a subscript and the function
+  of an operator have none.
 
 ## Subscripts
 
@@ -1219,9 +1287,7 @@ types are a table instead:
 
 ## What a trait does not have
 
-- A trait refines only traits without type parameters, and the functions
-  it asks for have no type parameters of their own; the ones an extension
-  gives may.
+- A trait refines only traits without type parameters.
 - A trait's parameters cannot have bounds.
 - A trait is not a type: there is no value "of some `Described`", only
   generic functions over types that implement it.

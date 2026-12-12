@@ -1,0 +1,5 @@
+// The type parameters are told apart by their places, not their names.
+trait Wrap { let .wrap<U, V>(u:U, v:V):[U] }
+struct P { .x:I64 }
+extend P:Wrap { let .wrap<U, V>(u:U, v:V):[V] { [v] } }
+let main() { }

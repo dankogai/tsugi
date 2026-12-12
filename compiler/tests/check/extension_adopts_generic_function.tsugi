@@ -1,0 +1,67 @@
+// An extension counts the generic function that the type already has
+// for the one the trait asks for, type parameters and all.
+trait Mapped<E> {
+  let .map<U>(f:(E):U):[U]
+}
+
+// What an extension of Sequence gives every Array. The extension's own
+// parameter is named as the trait's function names its own.
+extend Array<U>:Mapped<U> {}
+
+struct Pair<T> { .a:T, .b:T }
+
+extend Pair<T> {
+  let .map<R>(f:(T):R):[R] { [f(.a), f(.b)] }
+}
+
+// The type's own function, from another extension.
+extend Pair<X>:Mapped<X> {}
+
+let lengths<S:Mapped<Bytes>>(s:S):[I64] { s.map { $0.count } }
+let shown<S:Mapped<E>, E:Printable>(s:S):[Bytes] { s.map { $0.text().bytes } }
+
+// A function that asks its type parameter for less than the trait's
+// does is one the trait's can be.
+trait Tagged {
+  let .tag<U:Printable + Equatable>(u:U):Bytes
+}
+
+struct Item { .n:I64 }
+
+extend Item {
+  let .tag<V:Printable>(v:V):Bytes { 'item ' ++ v.text().bytes }
+}
+
+extend Item:Tagged {}
+
+let tagged<T:Tagged>(t:T):Bytes { t.tag(1) ++ ', ' ++ t.tag('one') }
+
+// What a trait's extension gives, counted for another trait.
+trait Named {
+  let .name:Bytes
+}
+
+extend Named {
+  let .labelled<U:Printable>(u:U):Bytes { .name ++ ': ' ++ u.text().bytes }
+}
+
+trait Labels {
+  let .labelled<V:Printable>(v:V):Bytes
+}
+
+extend Item:Named {
+  let .name:Bytes { 'an item' }
+}
+
+extend Item:Labels {}
+
+let labels<T:Labels>(t:T):Bytes { t.labelled(2.5) ++ '; ' ++ t.labelled(true) }
+
+let main() {
+  say(lengths(['a', 'bc', 'def']))
+  say(lengths(Pair('four', 'seven')))
+  say(shown([1, 2, 3]))
+  say(shown(Pair(1.5, 2.5)))
+  say(tagged(Item(1)))
+  say(labels(Item(2)))
+}

@@ -345,7 +345,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   the type already has, a function or a field: `extend Int64:Plus {}`.
   A trait may refine others,
   `trait FloatingPoint: ElementaryFunctions + Printable`, whose functions
-  a parameter bound by it then has too
+  a parameter bound by it then has too. A function it asks for may have
+  type parameters of its own, `trait Mapped<E> { let .map<U>(f:(E):U):[U] }`,
+  which each call settles
 - `a + b` on a struct is `a.plus(b)`, and so on for `- * / %` and unary
   `-` and `+`; a number beside one is made one by `Type::fromReal(n)`.
   `==` takes such a number only where it is written out: `z == 1.0`,

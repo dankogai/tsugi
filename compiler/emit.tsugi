@@ -632,6 +632,10 @@ extend Emitter {
       for p in impl.tparams {
         implArgs.push(given[ast.indexOf(impl.args, p)])
       }
+      // The function's own type parameters come after `Self` and the
+      // trait's, and after the extension's in the function that fits.
+      let outer = 1 + ast.sure(.info.traits[method.forTrait]).params.count
+      for n in outer ..< targs.count { implArgs.push(targs[n]) }
       return .fnRef(ast.sure(impl.methods[method.short]), implArgs, pos)
     }
     let wasmName = '$' ++ name ++ mangleArgs(targs)

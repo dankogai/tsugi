@@ -1,0 +1,1 @@
+err_adopt_given_generic_function.tsugi:3:1: error: `Array` has a `map` that is not `let .map<U:Printable>((T):U):[T]`, which `Mapped` asks for

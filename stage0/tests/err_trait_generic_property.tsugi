@@ -1,0 +1,3 @@
+// Only a function has type parameters of its own.
+trait Wrap { let .size<U>:I64 }
+let main() { }

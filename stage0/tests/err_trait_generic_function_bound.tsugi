@@ -1,0 +1,5 @@
+// It asks its type parameter for no more than the trait does.
+trait Wrap { let .wrap<U:Printable>(u:U):[U] }
+struct P { .x:I64 }
+extend P:Wrap { let .wrap<V:Printable + Equatable>(v:V):[V] { [v] } }
+let main() { }

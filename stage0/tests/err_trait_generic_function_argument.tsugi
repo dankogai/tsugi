@@ -1,0 +1,4 @@
+// A call gives the type parameter a type of its trait.
+trait Wrap { let .wrap<U:Numeric>(u:U):[U] }
+let wrapped<T:Wrap>(t:T):[Bytes] { t.wrap('no') }
+let main() { }

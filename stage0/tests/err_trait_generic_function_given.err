@@ -1,0 +1,1 @@
+err_trait_generic_function_given.tsugi:4:29: error: `each` must be `let .each<R>((Int64):R):[R]` to implement `Source`

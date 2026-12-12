@@ -1396,7 +1396,10 @@ export function parse(
         continue;
       }
       const m = memberName("a name");
-      if (at("op", "(")) {
+      // `let .name<U>(...)`: a function may have type parameters of its
+      // own, as one in an extension may.
+      const own = typeParams();
+      if (own.length > 0 || at("op", "(")) {
         // `let .name(...)` is called on a value and `let ::name(...)` on
         // the type; `var .name(...)` changes the value.
         if (settable && !dotted) fail(kw.pos, FN_LET);
@@ -1413,6 +1416,7 @@ export function parse(
           params: ps,
           ret,
           self: dotted,
+          tparams: own,
         });
         continue;
       }

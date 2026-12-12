@@ -893,6 +893,7 @@ let main() {
 trait Name {
   let .name(param:Type, ...):Type
   let ::name(param:Type, ...):Type
+  let .name<T:Bound, ...>(param:Type, ...):Type
   let .name:Type
   var .name:Type
   let ::name:Type
@@ -940,10 +941,10 @@ the trait's signature, and for a generic type be there wherever the
 extension is: the extension's bounds include those of the function's
 own. What is built into `Bytes`, arrays and floats counts as well,
 `count`, `slice`, `push`, `pop` and the parts of a float, and so does
-what an extension of one of the type's traits gives it, unless that
-has type parameters of its own. A subscript counts when it takes the
-type the trait's takes, by whatever name: a `let` or a `var` one where
-the trait asks with `let`, a `var` one where it asks with `var`. The
+what an extension of one of the type's traits gives it. A subscript
+counts when it takes the type the trait's takes, by whatever name: a
+`let` or a `var` one where the trait asks with `let`, a `var` one where
+it asks with `var`. The
 `[i]` built into `Bytes`, arrays, maps and `Text` counts as one: read at
 an `Int64` or a `Range<Int64>`, and for an array assigned to at an
 `Int64` as well; a map's is read at its key for an optional, and is
@@ -964,7 +965,13 @@ to with `var`, and only in a file that can see the extension.
   parameter bound by `Name` has their functions as well. A trait refines
   what those refine in turn, but never itself, and only traits without
   type parameters.
-- The functions a trait asks for have no type parameters of their own.
+- A function a trait asks for may have type parameters of its own,
+  `let .name<U:Bound>(u:U):R`, which come after `Self` and the trait's
+  and are named as none of those. Each call settles them. The function
+  that keeps the promise has as many, told apart by their places and
+  named as it likes, each asking for no trait that the trait's in its
+  place does not; what the type already has counts by the same rule. A
+  property, a subscript and the function of an operator have none.
 - One `extend` names at most one trait, and holds no variables when it
   names one.
 

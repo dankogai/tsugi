@@ -1685,7 +1685,10 @@ extend Parser {
         continue
       }
       let m = .memberName('a name')
-      if .isOp('(') {
+      // `let .name<U>(...)`: a function may have type parameters of its
+      // own, as one in an extension may.
+      let own = .typeParams()
+      if own.count > 0 || .isOp('(') {
         // `let .name(...)` is called on a value and `let ::name(...)` on
         // the type; `var .name(...)` changes the value.
         if settable && !dotted { ast.fail(kw.pos, fnLet) }
@@ -1704,6 +1707,7 @@ extend Parser {
           params: ps,
           ret: ret,
           takesSelf: dotted,
+          tparams: own,
         })
         continue
       }

@@ -1,0 +1,104 @@
+// A trait asks for functions with type parameters of their own, as an
+// extension gives them: each call settles them anew.
+trait Wrap {
+  let .wrap<U>(u:U):[U]
+  let .shown<U:Printable>(u:U):Bytes
+  let .pair<A, B>(a:A, b:B):(B, A)
+  let ::made<U>(u:U):(Self, U)
+  var .keep<U:Printable>(u:U)
+}
+
+// What the trait's extension gives calls what it asks for.
+extend Wrap {
+  let .twice<U>(u:U):[U] { .wrap(u) ++ .wrap(u) }
+}
+
+struct Note { .text:Bytes }
+
+// The names of the type parameters are the extension's to choose.
+extend Note:Wrap {
+  let .wrap<V>(v:V):[V] { [v] }
+  let .shown<V:Printable>(v:V):Bytes { .text ++ '=' ++ v.text().bytes }
+  let .pair<X, Y>(x:X, y:Y):(Y, X) { (y, x) }
+  let ::made<V>(v:V):(Note, V) { (Note('made'), v) }
+  var .keep<V:Printable>(v:V) { .text = .text ++ '+' ++ v.text().bytes }
+}
+
+// A generic type, whose own parameter is named as the trait's function
+// names its own.
+struct Box<T> { .items:[T] }
+
+extend Box<U>:Wrap {
+  let .wrap<V>(v:V):[V] { [v, v] }
+  // It may ask for less than the trait does.
+  let .shown<V>(v:V):Bytes { 'a box' }
+  let .pair<X, Y>(x:X, y:Y):(Y, X) { (y, x) }
+  let ::made<V>(v:V):(Box<U>, V) { (Box([]), v) }
+  var .keep<V:Printable>(v:V) { }
+}
+
+let both<T:Wrap, U>(t:T, u:U):[U] { t.wrap(u) }
+let said<T:Wrap>(t:T):Bytes { t.shown(42) ++ ' ' ++ t.shown(2.5) }
+let swapped<T:Wrap>(t:T):(Bytes, I64) { t.pair(1, 'one') }
+let fresh<T:Wrap>(t:T):Bytes { T::made('fresh').1 }
+let kept<T:Wrap>(var t:T):T {
+  t.keep(1)
+  t.keep(true)
+  t
+}
+
+// A trait with parameters: the function's own come after them, and a
+// bound of its own names them and a trait declared further down.
+trait Source<E> {
+  let .each<R>(f:(E):R):[R]
+  let .with<O:Other<X>, X>(o:O):[(E, X)]
+}
+
+trait Other<X> {
+  let .first:X
+}
+
+struct Two<T> { .a:T, .b:T }
+
+extend Two<T>:Other<T> {
+  let .first:T { .a }
+}
+
+extend Two<T>:Source<T> {
+  let .each<R>(f:(T):R):[R] { [f(.a), f(.b)] }
+  let .with<O:Other<X>, X>(o:O):[(T, X)] { [(.a, o.first), (.b, o.first)] }
+}
+
+let lengths<S:Source<Bytes>>(s:S):[I64] { s.each { $0.count } }
+let beside<S:Source<E>, E>(s:S):[(E, Bool)] { s.with(Two(true, false)) }
+
+// A trait that refines one has its functions too.
+trait Loud: Wrap {
+  let .loud<U:Printable>(u:U):Bytes
+}
+
+extend Note:Loud {
+  let .loud<U:Printable>(u:U):Bytes { .shown(u) ++ '!' }
+}
+
+let heard<T:Loud>(t:T):Bytes { t.loud(7) ++ ' ' ++ t.shown(8) }
+
+let main() {
+  let n = Note('note')
+  say(n.wrap(3))
+  say(n.twice(2.5))
+  say(both(n, 'seven'))
+  say(both(Box([1]), true))
+  say(said(n))
+  say(said(Box(['b'])))
+  say(fresh(Box([0.5])))
+  say(swapped(n))
+  say(fresh(n))
+  var m = Note('kept')
+  say(kept(var m).text)
+  say(m.text)
+  say(Box([2.5]).twice(1))
+  say(lengths(Two('four', 'seven')))
+  say(beside(Two(1, 2)))
+  say(heard(n))
+}

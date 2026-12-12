@@ -931,6 +931,12 @@ export extend Machine {
       for p in impl.tparams {
         implArgs.push(given[ast.indexOf(impl.args, p)])
       }
+      // The function's own type parameters come after `Self` and the
+      // trait's, and after the extension's in the function that fits.
+      let asks = .info.traits[method.forTrait] ?? bad('the trait')
+      for n in 1 + asks.params.count ..< targs.count {
+        implArgs.push(targs[n])
+      }
       let target = impl.methods[method.short] ?? bad('the method')
       .call(target, implArgs, args, back)
       return

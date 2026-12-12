@@ -1120,3 +1120,22 @@ was an error, `err_trait_gives_subscript_other`, went away with it.
 Two tests of mine had taken the names of older ones,
 `err_adopt_given_bound` and `err_adopt_given_type`; the older ones
 were put back from git and mine have `subscript` in their names.
+
+Dan asked what "Now let one `extend` be for several traits" would
+mean, and was told: `extend Money:Plus + Named {}` for two extensions,
+a shorthand that lets nothing new be written, and so the least of the
+list; generic functions inside a trait, bounds on a trait's parameters
+and a trait that refines one with parameters each do. "I got it. Go as
+you suggested. Now let a trait hold generic functions."
+`trait Mapped<E> { let .map<U>(f:(E):U):[U] }` is now read: the
+function's own type parameters come after `Self` and the trait's, and
+a call settles them as it does any function's. The function that keeps
+the promise has as many, told apart by their places and named as it
+likes, and may ask of each for less than the trait does, never more;
+that was mine to decide, since what is called through the trait is
+then always given a type the function takes. What the type already has
+counts by the same rule, so `extend Array<T>:Mapped<T> {}` is enough,
+`map` being what the extension of `Sequence` gives every Array: the
+hidden function that passes the call on has the type parameters too.
+The error "a trait's function cannot be generic" is gone, and a
+property, a subscript and the function of an operator still have none.

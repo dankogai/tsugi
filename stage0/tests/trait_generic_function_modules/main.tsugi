@@ -1,0 +1,37 @@
+// A generic function that a trait of another module asks for: kept by
+// that module's type, by one of this file's, and counted for a type
+// that already has it.
+use shapes
+
+struct Deck { .cards:[Float64] }
+
+extend Deck:shapes.Folds<Float64> {
+  let .fold<R>(from:R, f:(R, Float64):R):R {
+    var acc = from
+    for c in .cards { acc = f(acc, c) }
+    acc
+  }
+}
+
+extend shapes.Bag:shapes.Folds<Bytes> {}
+
+let joined<S:shapes.Folds<E>, E:Printable>(s:S):Bytes {
+  s.fold('') { $0 ++ '<' ++ $1.text().bytes ++ '>' }
+}
+let size<S:shapes.Folds<E>, E>(s:S):I64 { s.fold(0) { n, _ in n + 1 } }
+
+let main() {
+  let row = shapes.Row([1, 2, 3])
+  say(joined(row))
+  say(size(row))
+  say(row.gathered { $0 * 2 })
+  say(row.gathered { Float64($0) / 2.0 })
+  let deck = Deck([1.5, 2.5])
+  say(joined(deck))
+  say(size(deck))
+  say(deck.gathered { $0 > 2.0 })
+  let bag = shapes.Bag(['a', 'bc'])
+  say(joined(bag))
+  say(size(bag))
+  say(bag.gathered { $0.count })
+}

@@ -1,0 +1,1 @@
+err_adopt_generic_function_bound.tsugi:5:1: error: `P` has a `wrap` that is not `let .wrap<U>(U):[U]`, which `Wrap` asks for

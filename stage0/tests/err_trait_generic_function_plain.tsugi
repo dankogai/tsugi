@@ -1,0 +1,5 @@
+// A function the trait asks for with a type parameter is given with one.
+trait Wrap { let .wrap<U>(u:U):[U] }
+struct P { .x:I64 }
+extend P:Wrap { let .wrap(u:I64):[I64] { [u] } }
+let main() { }

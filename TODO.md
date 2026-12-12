@@ -48,11 +48,10 @@ golden tests there. What is left before stage0 can go:
   it, and arguments by name for a variadic function.
 - Deriving `Equatable`, `Comparable` and `Printable` for structs and
   unions.
-- More of traits: generic functions inside a trait, a trait that refines
-  a trait with type parameters, bounds on a trait's parameters, functions
-  of the type in an extension of a trait, one `extend` for several
-  traits, and two traits that ask one type for the same name in
-  different ways.
+- More of traits: a trait that refines a trait with type parameters,
+  bounds on a trait's parameters, functions of the type in an extension
+  of a trait, one `extend` for several traits, and two traits that ask
+  one type for the same name in different ways.
 - More of extensions: `array(n, f)` and `bytes(xs)` as functions of their
   types, an extension for one instance of a generic
   type (`Array<Bytes>`).

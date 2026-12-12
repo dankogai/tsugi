@@ -398,6 +398,7 @@ export function dump(program: Program): string {
     for (const r of t.supers) traitRef(r, 1, "refines: ");
     for (const m of t.methods) {
       line(1, "method " + m.name + " " + at(m.pos) + (m.self ? " self" : ""));
+      typeParams(m.tparams ?? [], 2);
       params(m.params, 2);
       if (m.ret !== undefined) type(m.ret, 2, "ret: ");
     }

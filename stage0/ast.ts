@@ -727,6 +727,8 @@ export type MethodSig = {
   self: boolean;
   // `let .name: T`: a property.
   prop?: boolean;
+  // `let .name<U>(...)`: the type parameters of the function's own.
+  tparams?: TypeParam[];
 };
 export type TraitDecl = {
   name: string; // full name

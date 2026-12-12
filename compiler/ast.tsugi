@@ -1035,6 +1035,8 @@ export struct MethodSig {
   .takesSelf:Bool,
   // `let .name: T`: a property.
   .prop:Bool = false,
+  // `let .name<U>(...)`: the type parameters of the function's own.
+  .tparams:[TypeParam] = [],
 }
 
 export struct TraitDecl {

@@ -1,0 +1,5 @@
+// The trait's parameter is what the extension makes it.
+trait Source<E> { let .each<R>(f:(E):R):[R] }
+struct P { .x:I64 }
+extend P:Source<I64> { let .each<R>(f:(Bytes):R):[R] { [] } }
+let main() { }

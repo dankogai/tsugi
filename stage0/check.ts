@@ -526,6 +526,7 @@ function asked(
   wanted: FnSig,
   want: Type,
   settable = false,
+  own = "",
 ): string {
   if (want.k !== "fn") return short;
   if (short.startsWith("[")) {
@@ -546,8 +547,84 @@ function asked(
   }
   if (wanted.self) all.shift();
   const r = want.ret.k === "unit" ? "" : ":" + showType(want.ret);
-  return (wanted.changes ? "var" : "let") + " " + head + short + "(" +
+  return (wanted.changes ? "var" : "let") + " " + head + short + own + "(" +
     all.join(", ") + ")" + r;
+}
+
+// The type parameters of `f`'s own, those after its first `skip`, as they
+// are declared: `<U:Printable, V>`. `env` says what the ones before them
+// are. A trait that another of the same parameter's refines goes unsaid.
+function generics(
+  info: Info,
+  f: FnSig,
+  skip: number,
+  env: Map<string, Type>,
+): string {
+  const all = f.tparams.slice(skip).map((name, n) => {
+    const bounds = f.bounds[skip + n];
+    const shown = bounds.flatMap((b, j) =>
+      bounds.some((o) => refined(info, o).includes(b)) ? [] : [showTrait(
+        info.traits.get(b)!.short,
+        (f.boundArgs?.[skip + n]?.[j] ?? []).map((t) => subst(t, env)),
+      )]
+    );
+    return name + (shown.length === 0 ? "" : ":" + shown.join(" + "));
+  });
+  return all.length === 0 ? "" : "<" + all.join(", ") + ">";
+}
+
+// The type parameters of a function's own, those after its first `skip`,
+// as a comparison of two functions has them: each by its place, whatever
+// it is named. `env` says what the type parameters before them are.
+function placed(
+  f: FnSig,
+  skip: number,
+  env: Map<string, Type>,
+): Map<string, Type> {
+  const out = new Map(env);
+  f.tparams.slice(skip).forEach((name, n) =>
+    out.set(name, { k: "param", name: "%" + n })
+  );
+  return out;
+}
+
+// Whether the function `got` is of the type of `wanted`: it has as many
+// type parameters of its own, those after its first `g` and after
+// `wanted`'s first `w`, each asking for no trait that the one in its
+// place does not, and then takes and returns the same. `from` and `to`
+// say what the type parameters before those are.
+function sameFn(
+  got: FnSig,
+  g: number,
+  from: Map<string, Type>,
+  wanted: FnSig,
+  w: number,
+  to: Map<string, Type>,
+): boolean {
+  if (got.tparams.length - g !== wanted.tparams.length - w) return false;
+  const theirs = placed(got, g, from);
+  const ours = placed(wanted, w, to);
+  for (let n = g; n < got.tparams.length; n++) {
+    const asks = wanted.bounds[w + n - g];
+    for (let j = 0; j < got.bounds[n].length; j++) {
+      const k = asks.indexOf(got.bounds[n][j]);
+      if (k < 0) return false;
+      const a = (got.boundArgs?.[n]?.[j] ?? []).map((t) => subst(t, theirs));
+      const b = (wanted.boundArgs?.[w + n - g]?.[k] ?? []).map((t) =>
+        subst(t, ours)
+      );
+      if (a.length !== b.length || a.some((t, i) => !unify(t, b[i]))) {
+        return false;
+      }
+    }
+  }
+  const typed = (f: FnSig, env: Map<string, Type>): Type => ({
+    k: "fn",
+    params: f.params.map((t) => subst(t, env)),
+    ret: subst(f.ret, env),
+    vars: f.vars,
+  });
+  return unify(typed(got, theirs), typed(wanted, ours));
 }
 
 // What a subscript takes, as an error says it.
@@ -1335,22 +1412,34 @@ export function check(program: Program): Info {
       fail(d.pos, "`" + d.short + "` refines itself");
     }
   }
+  // Every trait's parameters are known before a function of one names
+  // another in a bound of its own: `let .zip<O:Sequence<X>, X>(o:O)`.
   for (const d of program.traits) {
-    const self: Type = { k: "param", name: "Self" };
-    selfType = self;
     for (const p of d.tparams) {
       if (p.bounds.length > 0) {
         fail(p.bounds[0].pos, "a trait's parameters cannot have bounds");
       }
     }
-    const names = typeParams(d.tparams, info, d.mod);
-    info.traits.get(d.name)!.params = names;
-    const given = names.map((name): Type => ({ k: "param", name }));
+    info.traits.get(d.name)!.params = typeParams(d.tparams, info, d.mod);
+  }
+  for (const d of program.traits) {
+    const self: Type = { k: "param", name: "Self" };
+    selfType = self;
+    const outer = info.traits.get(d.name)!.params;
+    const given = outer.map((name): Type => ({ k: "param", name }));
     for (const m of d.methods) {
       // A trait's functions are named after it: `Printable::text`.
       const full = d.name + "::" + m.name;
       if (info.fns.has(full)) {
         fail(m.pos, "function `" + m.name + "` is defined twice");
+      }
+      // A function may add type parameters of its own to the trait's.
+      const own = m.tparams ?? [];
+      const names = outer.concat(typeParams(own, info, d.mod));
+      for (const p of own) {
+        if (names.indexOf(p.name) < outer.length) {
+          fail(p.pos, "type parameter `" + p.name + "` is defined twice");
+        }
       }
       const params = m.params.map((p) => resolveType(info, d.mod, names, p.ty));
       const ret = m.ret ? resolveType(info, d.mod, names, m.ret) : UNIT;
@@ -1372,8 +1461,12 @@ export function check(program: Program): Info {
       }
       info.fns.set(full, {
         tparams: ["Self", ...names],
-        bounds: [[d.name], ...names.map(() => [])],
-        boundArgs: [[given], ...names.map(() => [])],
+        bounds: [[d.name], ...outer.map((): string[] => [])].concat(
+          boundsOf(own, info, d.mod),
+        ),
+        boundArgs: [[given], ...outer.map((): Type[][] => [])].concat(
+          boundArgsOf(own, info, d.mod, ["Self", ...names]),
+        ),
         params,
         ret,
         method: { trait: d.name, short: m.name },
@@ -1671,9 +1764,6 @@ export function check(program: Program): Info {
             "`" + d.trait.name + "` has no function `" + m.short + "`",
           );
         }
-        if (m.tparams.length > 0 && wanted !== undefined) {
-          fail(m.tparams[0].pos, "a trait's function cannot be generic");
-        }
       }
       // A function may add type parameters of its own to the type's.
       const all = d.tparams.concat(m.tparams);
@@ -1723,11 +1813,10 @@ export function check(program: Program): Info {
         if (wanted !== undefined) known = found + (sets ? "=" : "");
       }
       if (wanted !== undefined && d.trait !== undefined) {
-        // It must be the trait's function with `Self` replaced by the type.
-        const env = bind(
-          ["Self", ...info.traits.get(trait!)!.params],
-          [target, ...impl!.traitArgs],
-        );
+        // It must be the trait's function with `Self` replaced by the
+        // type, and with the type parameters of its own that it has.
+        const outer = ["Self", ...info.traits.get(trait!)!.params];
+        const env = bind(outer, [target, ...impl!.traitArgs]);
         const want: Type = {
           k: "fn",
           params: wanted.params.map((t) => subst(t, env)),
@@ -1735,9 +1824,17 @@ export function check(program: Program): Info {
           vars: wanted.vars,
         };
         if (m.ret === undefined && m.prop) ret = want.ret;
-        const vars = varsOf(m.params, m.self);
+        const got: FnSig = {
+          tparams: names,
+          bounds: boundsOf(all, info, d.mod),
+          boundArgs: boundArgsOf(all, info, d.mod, names),
+          params,
+          ret,
+          vars: varsOf(m.params, m.self),
+        };
+        const mine = d.tparams.length;
         if (
-          !unify({ k: "fn", params, ret, vars }, want) ||
+          !sameFn(got, mine, new Map(), wanted, outer.length, env) ||
           (m.self === true) !== (wanted.self === true) ||
           changes(m.params, m.self) !== (wanted.changes === true) ||
           (m.params.at(-1)?.variadic === true) !==
@@ -1752,6 +1849,7 @@ export function check(program: Program): Info {
                 wanted,
                 want,
                 info.fns.has(trait + "::" + known + "="),
+                generics(info, wanted, outer.length, env),
               ) +
               "` to implement `" + d.trait.name + "`",
           );
@@ -1817,6 +1915,8 @@ export function check(program: Program): Info {
         vars: wanted.vars,
       };
       if (want.k !== "fn") continue;
+      // The trait's function has its own type parameters after these.
+      const outer = 1 + asks.params.length;
       const sets = name.endsWith("=");
       const read = sets ? name.slice(0, -1) : name;
       // A subscript of the type's own is the one that takes the same,
@@ -1838,14 +1938,12 @@ export function check(program: Program): Info {
       // Whether the trait asks for the `set` of this subscript too.
       const settable = subscript &&
         info.fns.has(r.trait + "::" + read + "=");
-      // Fails unless what the type has, `got`, is what the trait asks for.
-      const fit = (got: FnSig, generic: boolean) => {
+      // Fails unless what the type has, `got`, is what the trait asks
+      // for. Its own type parameters are those after its first `skip`,
+      // and `from` says what the ones before them are.
+      const fit = (got: FnSig, skip: number, from: Map<string, Type>) => {
         if (
-          generic ||
-          !unify(
-            { k: "fn", params: got.params, ret: got.ret, vars: got.vars },
-            want,
-          ) ||
+          !sameFn(got, skip, from, wanted, outer, env) ||
           (got.self === true) !== (wanted.self === true) ||
           (got.changes === true) !== (wanted.changes === true) ||
           (got.variadic === true) !== (wanted.variadic === true) ||
@@ -1854,8 +1952,13 @@ export function check(program: Program): Info {
           fail(
             r.pos,
             "`" + r.shown + "` has a `" + has + "` that is not `" +
-              asked(name, wanted, want, settable) + "`, which `" + written +
-              "` asks for",
+              asked(
+                name,
+                wanted,
+                want,
+                settable,
+                generics(info, wanted, outer, env),
+              ) + "`, which `" + written + "` asks for",
           );
         }
       };
@@ -1948,12 +2051,20 @@ export function check(program: Program): Info {
               ? place
               : { k: "call", pos, callee: place, args: passed },
           };
+        // It has the type parameters of its own that the trait's has,
+        // each named by its place.
+        const ours = placed(wanted, outer, env);
+        const added = wanted.tparams.slice(outer).map((_, n) => "%" + n);
         info.fns.set(hidden, {
-          tparams: r.impl.tparams,
-          bounds: r.impl.bounds,
-          boundArgs: r.impl.boundArgs,
-          params: want.params,
-          ret: want.ret,
+          tparams: r.impl.tparams.concat(added),
+          bounds: r.impl.bounds.concat(wanted.bounds.slice(outer)),
+          boundArgs: r.impl.boundArgs.concat(
+            (wanted.boundArgs ?? []).slice(outer).map((traits) =>
+              traits.map((args) => args.map((t) => subst(t, ours)))
+            ),
+          ),
+          params: wanted.params.map((t) => subst(t, ours)),
+          ret: subst(wanted.ret, ours),
           self: !setter,
           vars: varsOf(params, !setter),
           changes: wanted.changes === true,
@@ -1970,7 +2081,9 @@ export function check(program: Program): Info {
           short: name,
           mod: r.d.mod,
           pos,
-          tparams: r.d.tparams,
+          tparams: r.d.tparams.concat(
+            added.map((name) => ({ name, pos, bounds: [] })),
+          ),
           params,
           body,
           self: setter ? undefined : true,
@@ -1990,28 +2103,24 @@ export function check(program: Program): Info {
               "` asks for",
           );
         }
-        fit(index, false);
+        fit(index, 0, new Map());
         forward();
         continue;
       }
       // What is built into Bytes, arrays and floats.
       const built = wanted.self === true ? builtIn(r.target, name) : undefined;
       if (built !== undefined) {
-        fit(built, false);
+        fit(built, 0, new Map());
         forward();
         continue;
       }
       const own = info.fns.get(full);
       const home = info.local.get(full);
       if (own !== undefined && (home === undefined || home === r.d.mod.name)) {
-        // The type's own function, in the extension's type parameters.
-        const generic = own.tparams.length !== mine.length;
-        const renamed = bind(generic ? [] : own.tparams, mine);
-        fit({
-          ...own,
-          params: own.params.map((t) => subst(t, renamed)),
-          ret: subst(own.ret, renamed),
-        }, generic);
+        // The type's own function, in the extension's type parameters:
+        // any after those are the function's own.
+        const renamed = bind(own.tparams.slice(0, mine.length), mine);
+        fit(own, mine.length, renamed);
         everywhere(own.bounds, own.boundArgs, renamed);
         r.impl.methods.set(name, full);
         continue;
@@ -2141,13 +2250,10 @@ export function check(program: Program): Info {
         if (
           (reach === undefined || reach === r.d.mod.name) && !g.variadic
         ) {
-          // It is generic in `Self` and in the trait's own parameters.
+          // It is generic in `Self` and in the trait's own parameters:
+          // any after those are the function's own.
           if (subscript) has = theirs;
-          fit({
-            ...g,
-            params: g.params.map((t) => subst(t, settled)),
-            ret: subst(g.ret, settled),
-          }, g.tparams.length !== 1 + gives.params.length);
+          fit(g, 1 + gives.params.length, settled);
           everywhere(from.bounds, from.boundArgs, renamed);
           forward();
           continue;

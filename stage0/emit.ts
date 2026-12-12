@@ -455,7 +455,10 @@ export function emit(program: Program, info: Info): string {
         ? [self.elem]
         : [];
       const implArgs = impl.tparams.map((p) => args[impl.args.indexOf(p)]);
-      return fnRef(impl.methods.get(method.short)!, implArgs, pos);
+      // The function's own type parameters come after `Self` and the
+      // trait's, and after the extension's in the function that fits.
+      const own = targs.slice(1 + info.traits.get(method.trait)!.params.length);
+      return fnRef(impl.methods.get(method.short)!, implArgs.concat(own), pos);
     }
     const wasmName = "$" + name + mangleArgs(targs);
     if (!fnSeen.has(wasmName)) {

@@ -1,0 +1,32 @@
+// A trait that asks for a generic function, a type of it, and a type
+// that only has a function of that name.
+export trait Folds<E> {
+  let .fold<A>(from:A, f:(A, E):A):A
+}
+
+export extend Folds {
+  let .gathered<R>(f:(E):R):[R] {
+    let none:[R] = []
+    .fold(none) { $0 ++ [f($1)] }
+  }
+}
+
+export struct Row { .cells:[I64] }
+
+extend Row:Folds<I64> {
+  let .fold<A>(from:A, f:(A, I64):A):A {
+    var acc = from
+    for c in .cells { acc = f(acc, c) }
+    acc
+  }
+}
+
+export struct Bag { .names:[Bytes] }
+
+export extend Bag {
+  let .fold<B>(from:B, f:(B, Bytes):B):B {
+    var acc = from
+    for n in .names { acc = f(acc, n) }
+    acc
+  }
+}

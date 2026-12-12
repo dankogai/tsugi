@@ -1,0 +1,4 @@
+// What the trait of the type gives is not what this one asks for.
+trait Mapped<E> { let .map<U:Printable>(f:(E):U):[E] }
+extend Array<T>:Mapped<T> {}
+let main() { }

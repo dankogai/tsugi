@@ -421,6 +421,7 @@ export let program(p:ast.Program) {
     for m in t.methods {
       let mark = if m.takesSelf { ' self' } else { '' }
       line(1, 'method ' ++ m.name ++ ' ' ++ at(m.pos) ++ mark)
+      typeParams(m.tparams, 2)
       params(m.params, 2)
       if let r = m.ret { typeExpr(r, 2, 'ret: ') }
     }

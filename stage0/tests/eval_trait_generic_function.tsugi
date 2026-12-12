@@ -1,0 +1,19 @@
+// Evaluated code has generic functions in its traits too: one that an
+// extension gives, and one counted for what the type already has.
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
+let show(var w:World, src:Bytes) {
+  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).text().bytes))
+}
+
+var w = World()
+show(var w, 'trait Wrap { let .wrap<U>(u:U):[U] }')
+show(var w, 'struct P { .x:I64 }')
+show(var w, 'extend P:Wrap { let .wrap<V>(v:V):[V] { [v, v] } }')
+show(var w, 'let both<T:Wrap, U>(t:T, u:U):[U] { t.wrap(u) }')
+show(var w, 'both(P(1), 2.5)')
+show(var w, 'both(P(1), both(P(2), true))')
+show(var w, 'trait Mapped<E> { let .map<U>(f:(E):U):[U] }')
+show(var w, 'extend Array<T>:Mapped<T> {}')
+show(var w, 'let sizes<S:Mapped<Bytes>>(s:S):[I64] { s.map { $0.count } }')
+show(var w, 'sizes([[1, 2].text().bytes, 7.text().bytes])')
+show(var w, 'extend P:Wrap { let .wrap(v:I64):[I64] { [v] } }')

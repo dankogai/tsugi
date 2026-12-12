@@ -1034,3 +1034,16 @@ draws every type of a trait beyond the four standard ones now, all
 thirteen sequences among them, and a table under it says which type is
 `Equatable`, `Comparable`, `Hashable` and `Printable`, where arrows had
 been left out for a sentence.
+
+"Please explain \"one that a trait asks for\"." A trait could not ask
+for a subscript at all: `trait Indexed<E> { let ([i:I64]):E }` stopped at
+the parenthesis, so no generic function could write `xs[i]` on a value
+it knew only by a trait, short of a trait's extension giving one. "Yes,
+implement it, starting with read-only `let` subscripts." A trait asks
+for one now as an extension declares one, without the body. A subscript
+has no name of its own, only the type it takes, so the type's meets the
+trait's by that: `[i:I64]` in the trait and `[at:Int64]` in the type are
+one. A type's `var` subscript meets it too and keeps its `set`, which is
+how `JSON` and `SION` come under one trait with two empty extensions.
+What a trait cannot ask for yet is the `set`: `xs[i] = x` on a bounded
+`T` waits, with the `[i]` built into arrays and the rest.

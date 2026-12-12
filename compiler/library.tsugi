@@ -3955,6 +3955,16 @@ ool\', \'Byte\',
 
 // `quiet` counts the parentheses and brackets we are inside, within the
 // nearest block: there are no statements there and line ends mean nothing.
+// `([name:Type]):Type`, what a subscript is declared with, and asked for
+// by a trait: the name and the type of what is in `[]`, the name of the
+// subscript, and the type of `value[i]`.
+struct SubscriptHead {
+  .key:lexer.Tok,
+  .ty:ast.TypeExpr,
+  .text:Bytes,
+  .ret:ast.TypeExpr,
+}
+
 struct Parser {
   .toks:[lexer.Tok],
   .modName:Bytes,
@@ -5127,6 +5137,30 @@ of
       // returns a Promise, which an `async` one is.
       .asyncTaken()
       let settable = kw.text == \'var\'
+      if .isOp(\'(\') && .opAt(.i + 1, \'[\') {
+        // `let ([i:Int64]):Type` asks for a subscript, which is read.
+        let open = .tok().pos
+        if settable {
+          ast.fail(
+            open,
+            \'a trait asks only for a subscript that is read: \' ++
+              \'`let ([i:Type]):Type`\',
+          )
+        }
+        let head = .subscriptHead()
+        .end()
+        methods.push(ast.MethodSig {
+          name: head.text,
+          pos: open,
+          params: [
+            selfParam(kw.pos),
+            ast.Param { name: head.key.text, pos: head.key.pos, ty: head.ty },
+          ],
+          ret: .some(head.ret),
+          takesSelf: true,
+        })
+        continue
+      }
       let dotted = .accept(\'.\')
       let typed = !dotted && .accept(\'::\')
       if typed && .atOperatorName(.i) {
@@ -5902,48 +5936,18 @@ ion
     conforming:Bool,
   ):[ast.FnDecl] {
     let open = .tok().pos
-    if conforming {
+    if conforming && settable {
       ast.fail(
         open,
-        \'a subscript is not what a trait asks for: declare it in an \' ++
-          \'`extend` of the type alone\',
+        \'a trait asks only for a subscript that is read: declare one \' ++
+          \'with a `set` in an `extend` of the type alone\',
       )
     }
-    .op(\'(\')
-    .op(\'[\')
-    let key = .expect(.lower, \'the name of what is in `[]`\')
-    .op(\':\')
-    let from = .i
-    let ty = .typeExpr()
-    // The name is what the assembler takes too: of a tuple or a function,
-    // `<` and `>` stand for the parentheses and `|` for the commas.
-    var text = \'[\'
-    for j in from ..< .i {
-      let part = .toks[j].text
-      text = text ++ if part == \'(\' {
-        \'<\'
-      } else if part == \')\' {
-        \'>\'
-      } else if part == \',\' {
-        \'|\'
-      } else {
-        part
-      }
-    }
-    text = text ++ \']\'
-    if .isOp(\',\') { ast.fail(.tok().pos, \'a subscript takes one value\') }
-    .op(\']\')
-    .op(\')\')
-    if !.isOp(\':\') {
-      ast.fail(
-        .tok().pos,
-        \'expected `:` and the type of `value[\' ++ key.text ++ \']`, found \' \
-++
-          describe(.tok()),
-      )
-    }
-    .op(\':\')
-    let ret = .typeExpr()
+    let head = .subscriptHead()
+    let key = head.key
+    let ty = head.ty
+    let text = head.text
+    let ret = head.ret
     var getter:ast.Expr? = nil
     var setter:ast.Expr? = nil
     var hasGet = false
@@ -6018,6 +6022,45 @@ ion
       ))
     }
     made
+  }
+
+  var .subscriptHead():SubscriptHead {
+    .op(\'(\')
+    .op(\'[\')
+    let key = .expect(.lower, \'the name of what is in `[]`\')
+    .op(\':\')
+    let from = .i
+    let ty = .typeExpr()
+    // The name is what the assembler takes too: of a tuple or a function,
+    // `<` and `>` stand for the parentheses and `|` for the commas.
+    var text = \'[\'
+    for j in from ..< .i {
+      let part = .toks[j].text
+      text = text ++ if part == \'(\' {
+        \'<\'
+      } else if part == \')\' {
+        \'>\'
+      } else if part == \',\' {
+        \'|\'
+      } else {
+        part
+      }
+    }
+    text = text ++ \']\'
+    if .isOp(\',\') { ast.fail(.tok().pos, \'a subscript takes one value\') }
+    .op(\']\')
+    .op(\')\')
+    if !.isOp(\':\') {
+      ast.fail(
+        .tok().pos,
+        \'expected `:` and the type of `value[\' ++ key.text ++ \']`, found \' \
+++
+          describe(.tok()),
+      )
+    }
+    .op(\':\')
+    let ret = .typeExpr()
+    SubscriptHead { key: key, ty: ty, text: text, ret: ret }
   }
 
   // `let name = value` or `var name: Type = value`, in a block or at the
@@ -9412,12 +9455,28 @@ let declareTraits(program:ast.Program, var info:Info) {
       for p in m.params {
         params.push(resolveType(info, d.mod, names, p.ty))
       }
+      let ret = resolveOr(info, d.mod, names, m.ret)
+      if m.name.startsWith(\'[\') {
+        // The subscripts it asks for are told apart by what they take.
+        for other in traitInfo.methods {
+          if !other.startsWith(\'[\') { continue }
+          let takes = ast.sure(info.fns[d.name ++ \'::\' ++ other]).params[1]
+          if subscriptHead(takes) == subscriptHead(params[1]) {
+            ast.fail(
+              m.pos,
+              \'`\' ++ d.short ++ \'` already asks for a subscript that takes \
+\' ++
+                taken(params[1]) ++ \': `\' ++ other ++ \'`\',
+            )
+          }
+        }
+      }
       info.fns[full] = FnSig {
         tparams: [\'Self\'] ++ names,
         bounds: bounds,
         boundArgs: boundArgs,
         params: params,
-        ret: resolveOr(info, d.mod, names, m.ret),
+        ret: ret,
         method: .some(Method { forTrait: d.name, short: m.name }),
         takesSelf: m.takesSelf,
         vars: ast.varsOf(m.params, m.takesSelf),
@@ -9668,7 +9727,12 @@ let declareImpl(
 \'`\')
     }
     var wanted:FnSig? = nil
-    if let t = forTrait {
+    let asksFor = present(forTrait) && m.short.startsWith(\'[\') &&
+      !m.short.endsWith(\'=\')
+    // The name the trait knows it by.
+    var known = m.short
+    let named:Bytes? = if asksFor { nil } else { forTrait }
+    if let t = named {
       wanted = info.fns[t ++ \'::\' ++ m.short]
       // A property the trait only reads may still have a `set`.
       var extra = false
@@ -9702,19 +9766,40 @@ let declareImpl(
         }
         let takes = ast.sure(info.fns[other]).params[1]
         if subscriptHead(takes) == subscriptHead(params[1]) {
-          let what = if ast.kind(params[1]) == \'array\' {
-            \'an Array\'
-          } else {
-            ast.showType(params[1])
-          }
           ast.fail(
             m.pos,
-            \'`\' ++ shown ++ \'` already has a subscript that takes \' ++ what\
- ++
-              \': `\' ++ other.slice(head.count + 2, other.count) ++ \'`\',
+            \'`\' ++ shown ++ \'` already has a subscript that takes \' ++
+              taken(params[1]) ++ \': `\' ++
+              other.slice(head.count + 2, other.count) ++ \'`\',
           )
         }
       }
+    }
+    if asksFor {
+      // In an extension for a trait it is the subscript the trait asks
+      // for that takes the same, whatever each is named.
+      let t = ast.sure(forTrait)
+      let asks = ast.sure(info.traits[t])
+      let env = ast.bind(
+        [\'Self\'] ++ asks.params,
+        [target] ++ ast.sure(impl).traitArgs,
+      )
+      var found = \'\'
+      for n in asks.methods {
+        if found != \'\' || !n.startsWith(\'[\') { continue }
+        let takes = ast.subst(ast.sure(info.fns[t ++ \'::\' ++ n]).params[1], e\
+nv)
+        if subscriptHead(takes) == subscriptHead(params[1]) { found = n }
+      }
+      if found == \'\' {
+        ast.fail(
+          m.pos,
+          \'`\' ++ written ++ \'` asks for no subscript that takes \' ++
+            taken(params[1]),
+        )
+      }
+      wanted = info.fns[t ++ \'::\' ++ found]
+      known = found
     }
     if let w = wanted {
       // It must be the trait\'s function with `Self` replaced by the type.
@@ -9748,7 +9833,7 @@ let declareImpl(
     m.tparams = all
     m.selfTy = .some(target)
     if var made = impl {
-      made.methods[m.short] = full
+      made.methods[known] = full
       info.impls[implKey(made.forTrait, made.head)] = made
       impl = .some(made)
     }
@@ -9811,6 +9896,10 @@ let asked(
   wantParams:[ast.Type],
   wantRet:ast.Type,
 ):Bytes {
+  if short.startsWith(\'[\') {
+    return \'let ([\' ++ ast.showType(wantParams[1]) ++ \']):\' ++
+      ast.showType(wantRet)
+  }
   let head = if w.takesSelf { \'.\' } else { \'::\' }
   if w.prop { return \'let \' ++ head ++ short ++ \':\' ++ ast.showType(wantRet\
 ) }
@@ -9889,17 +9978,31 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
   for name in made.tparams { mine.push(.paramTy(name: name)) }
   for name in asks.methods {
     if made.methods.has(name) { continue }
-    let full = r.head ++ \'::\' ++ name
+    var full = r.head ++ \'::\' ++ name
     let w = ast.sure(info.fns[r.forTrait ++ \'::\' ++ name])
     let env = ast.bind([\'Self\'] ++ asks.params, [r.target] ++ made.traitArgs)
     let wantParams = ast.substAll(w.params, env)
     let wantRet = ast.subst(w.ret, env)
     let sets = name.endsWith(\'=\')
     let read = if sets { name.slice(0, name.count - 1) } else { name }
+    // A subscript of the type\'s own is the one that takes the same,
+    // whatever it is named.
+    let subscript = name.startsWith(\'[\')
+    if subscript {
+      for other in info.fns.keys() {
+        if !other.startsWith(r.head ++ \'::[\') || !other.endsWith(\']\') {
+          continue
+        }
+        let takes = ast.sure(info.fns[other]).params[1]
+        if subscriptHead(takes) == subscriptHead(wantParams[1]) { full = other \
+}
+      }
+    }
+    let has = full.slice(r.head.count + 2, full.count)
     // What is built into Bytes, arrays and floats.
     if w.takesSelf {
       if let b = builtIn(r.target, name) {
-        fit(r, name, b.params, b.ret, b, false, w, wantParams, wantRet)
+        fit(r, name, has, b.params, b.ret, b, false, w, wantParams, wantRet)
         forward(
           var program,
           var info,
@@ -9926,6 +10029,7 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
         fit(
           r,
           name,
+          has,
           ast.substAll(f.params, renamed),
           ast.subst(f.ret, renamed),
           f,
@@ -9934,7 +10038,7 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
           wantParams,
           wantRet,
         )
-        everywhere(info, r, made, name, f.bounds, f.boundArgs, renamed)
+        everywhere(info, r, made, has, f.bounds, f.boundArgs, renamed)
         made.methods[name] = full
         info.impls[key] = made
         continue
@@ -9988,7 +10092,7 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
     // What an extension of one of the type\'s traits gives every type of
     // that trait: `plusChecked` of an Integer.
     var giving = \'\'
-    if !present(own) && w.takesSelf {
+    if !present(own) && w.takesSelf && !subscript {
       let none:[Bytes] = []
       for t in info.conforms[r.head] ?? none {
         if giving == \'\' && ast.sure(info.traits[t]).defaults.has(name) {
@@ -10014,6 +10118,7 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
         fit(
           r,
           name,
+          has,
           ast.substAll(g.params, settled),
           ast.subst(g.ret, settled),
           g,
@@ -10022,7 +10127,7 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
           wantParams,
           wantRet,
         )
-        everywhere(info, r, made, name, from.bounds, from.boundArgs, renamed)
+        everywhere(info, r, made, has, from.bounds, from.boundArgs, renamed)
         forward(
           var program,
           var info,
@@ -10044,21 +10149,25 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
           r.written ++ \'`\',
       )
     }
+    let lacks = if subscript { asked(name, w, wantParams, wantRet) } else {
+      name
+    }
     ast.fail(
       r.pos,
-      \'this extension lacks `\' ++ name ++ \'`, which `\' ++ r.written ++
+      \'this extension lacks `\' ++ lacks ++ \'`, which `\' ++ r.written ++
         \'` asks for\',
     )
   }
 }
 
-// Fails unless what the type of `r` has by the name `name`, a function of
-// `params` and `ret` declared as `got` is, is what the trait asks for:
-// `w`, with `Self` as the type. `generic`: it has type parameters of its
-// own, which a trait\'s function has not.
+// Fails unless what the type of `r` has for the trait\'s `name`, a
+// function called `has` of `params` and `ret` declared as `got` is, is
+// what the trait asks for: `w`, with `Self` as the type. `generic`: it
+// has type parameters of its own, which a trait\'s function has not.
 let fit(
   r:Refines,
   name:Bytes,
+  has:Bytes,
   params:[ast.Type],
   ret:ast.Type,
   got:FnSig,
@@ -10078,7 +10187,7 @@ let fit(
   if !fits {
     ast.fail(
       r.pos,
-      \'`\' ++ r.shown ++ \'` has a `\' ++ name ++ \'` that is not `\' ++
+      \'`\' ++ r.shown ++ \'` has a `\' ++ has ++ \'` that is not `\' ++
         asked(name, w, wantParams, wantRet) ++ \'`, which `\' ++ r.written ++
         \'` asks for\',
     )
@@ -10524,6 +10633,11 @@ let open(p:ast.Pattern):Bool {
 }
 
 // What a type\'s function of this name is called when it is there twice.
+// What a subscript takes, as an error says it.
+let taken(t:ast.Type):Bytes {
+  if ast.kind(t) == \'array\' { \'an Array\' } else { ast.showType(t) }
+}
+
 let memberKind(short:Bytes):Bytes {
   if short.startsWith(\'[\') { \'subscript\' } else { \'function\' }
 }

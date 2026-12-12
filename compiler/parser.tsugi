@@ -457,6 +457,16 @@ let builtInTypes = [
 
 // `quiet` counts the parentheses and brackets we are inside, within the
 // nearest block: there are no statements there and line ends mean nothing.
+// `([name:Type]):Type`, what a subscript is declared with, and asked for
+// by a trait: the name and the type of what is in `[]`, the name of the
+// subscript, and the type of `value[i]`.
+struct SubscriptHead {
+  .key:lexer.Tok,
+  .ty:ast.TypeExpr,
+  .text:Bytes,
+  .ret:ast.TypeExpr,
+}
+
 struct Parser {
   .toks:[lexer.Tok],
   .modName:Bytes,
@@ -1611,6 +1621,30 @@ extend Parser {
       // returns a Promise, which an `async` one is.
       .asyncTaken()
       let settable = kw.text == 'var'
+      if .isOp('(') && .opAt(.i + 1, '[') {
+        // `let ([i:Int64]):Type` asks for a subscript, which is read.
+        let open = .tok().pos
+        if settable {
+          ast.fail(
+            open,
+            'a trait asks only for a subscript that is read: ' ++
+              '`let ([i:Type]):Type`',
+          )
+        }
+        let head = .subscriptHead()
+        .end()
+        methods.push(ast.MethodSig {
+          name: head.text,
+          pos: open,
+          params: [
+            selfParam(kw.pos),
+            ast.Param { name: head.key.text, pos: head.key.pos, ty: head.ty },
+          ],
+          ret: .some(head.ret),
+          takesSelf: true,
+        })
+        continue
+      }
       let dotted = .accept('.')
       let typed = !dotted && .accept('::')
       if typed && .atOperatorName(.i) {
@@ -2381,47 +2415,18 @@ extend Parser {
     conforming:Bool,
   ):[ast.FnDecl] {
     let open = .tok().pos
-    if conforming {
+    if conforming && settable {
       ast.fail(
         open,
-        'a subscript is not what a trait asks for: declare it in an ' ++
-          '`extend` of the type alone',
+        'a trait asks only for a subscript that is read: declare one ' ++
+          'with a `set` in an `extend` of the type alone',
       )
     }
-    .op('(')
-    .op('[')
-    let key = .expect(.lower, 'the name of what is in `[]`')
-    .op(':')
-    let from = .i
-    let ty = .typeExpr()
-    // The name is what the assembler takes too: of a tuple or a function,
-    // `<` and `>` stand for the parentheses and `|` for the commas.
-    var text = '['
-    for j in from ..< .i {
-      let part = .toks[j].text
-      text = text ++ if part == '(' {
-        '<'
-      } else if part == ')' {
-        '>'
-      } else if part == ',' {
-        '|'
-      } else {
-        part
-      }
-    }
-    text = text ++ ']'
-    if .isOp(',') { ast.fail(.tok().pos, 'a subscript takes one value') }
-    .op(']')
-    .op(')')
-    if !.isOp(':') {
-      ast.fail(
-        .tok().pos,
-        'expected `:` and the type of `value[' ++ key.text ++ ']`, found ' ++
-          describe(.tok()),
-      )
-    }
-    .op(':')
-    let ret = .typeExpr()
+    let head = .subscriptHead()
+    let key = head.key
+    let ty = head.ty
+    let text = head.text
+    let ret = head.ret
     var getter:ast.Expr? = nil
     var setter:ast.Expr? = nil
     var hasGet = false
@@ -2496,6 +2501,44 @@ extend Parser {
       ))
     }
     made
+  }
+
+  var .subscriptHead():SubscriptHead {
+    .op('(')
+    .op('[')
+    let key = .expect(.lower, 'the name of what is in `[]`')
+    .op(':')
+    let from = .i
+    let ty = .typeExpr()
+    // The name is what the assembler takes too: of a tuple or a function,
+    // `<` and `>` stand for the parentheses and `|` for the commas.
+    var text = '['
+    for j in from ..< .i {
+      let part = .toks[j].text
+      text = text ++ if part == '(' {
+        '<'
+      } else if part == ')' {
+        '>'
+      } else if part == ',' {
+        '|'
+      } else {
+        part
+      }
+    }
+    text = text ++ ']'
+    if .isOp(',') { ast.fail(.tok().pos, 'a subscript takes one value') }
+    .op(']')
+    .op(')')
+    if !.isOp(':') {
+      ast.fail(
+        .tok().pos,
+        'expected `:` and the type of `value[' ++ key.text ++ ']`, found ' ++
+          describe(.tok()),
+      )
+    }
+    .op(':')
+    let ret = .typeExpr()
+    SubscriptHead { key: key, ty: ty, text: text, ret: ret }
   }
 
   // `let name = value` or `var name: Type = value`, in a block or at the

@@ -473,6 +473,9 @@ function builtIn(t: Type, name: string): FnSig | undefined {
 // trait's parameters as the type has them: `let .plus(Money):Money`.
 function asked(short: string, wanted: FnSig, want: Type): string {
   if (want.k !== "fn") return short;
+  if (short.startsWith("[")) {
+    return "let ([" + showType(want.params[1]) + "]):" + showType(want.ret);
+  }
   const head = wanted.self ? "." : "::";
   if (wanted.prop) return "let " + head + short + ":" + showType(want.ret);
   const all = want.params.map((t, i) =>
@@ -486,6 +489,11 @@ function asked(short: string, wanted: FnSig, want: Type): string {
   const r = want.ret.k === "unit" ? "" : ":" + showType(want.ret);
   return (wanted.changes ? "var" : "let") + " " + head + short + "(" +
     all.join(", ") + ")" + r;
+}
+
+// What a subscript takes, as an error says it.
+function taken(t: Type): string {
+  return t.k === "array" ? "an Array" : showType(t);
 }
 
 function memberKind(short: string): string {
@@ -1287,6 +1295,22 @@ export function check(program: Program): Info {
       }
       const params = m.params.map((p) => resolveType(info, d.mod, names, p.ty));
       const ret = m.ret ? resolveType(info, d.mod, names, m.ret) : UNIT;
+      if (m.name.startsWith("[")) {
+        // The subscripts it asks for are told apart by what they take.
+        for (const other of info.traits.get(d.name)!.methods) {
+          const f = info.fns.get(d.name + "::" + other)!;
+          if (
+            other.startsWith("[") &&
+            subscriptHead(f.params[1]) === subscriptHead(params[1])
+          ) {
+            fail(
+              m.pos,
+              "`" + d.short + "` already asks for a subscript that takes " +
+                taken(params[1]) + ": `" + other + "`",
+            );
+          }
+        }
+      }
       info.fns.set(full, {
         tparams: ["Self", ...names],
         bounds: [[d.name], ...names.map(() => [])],
@@ -1545,10 +1569,14 @@ export function check(program: Program): Info {
       ) {
         fail(m.pos, "`" + shown + "` already has a field `" + read + "`");
       }
-      const wanted = trait === undefined
+      const asked_ = d.trait !== undefined && m.short.startsWith("[") &&
+        !m.short.endsWith("=");
+      let wanted = trait === undefined || asked_
         ? undefined
         : info.fns.get(trait + "::" + m.short);
-      if (d.trait !== undefined) {
+      // The name the trait knows it by.
+      let known = m.short;
+      if (d.trait !== undefined && !asked_) {
         // A property the trait only reads may still have a `set`.
         const extra = m.short.endsWith("=") &&
           info.fns.get(trait + "::" + m.short.slice(0, -1))?.prop === true;
@@ -1579,11 +1607,35 @@ export function check(program: Program): Info {
             fail(
               m.pos,
               "`" + shown + "` already has a subscript that takes " +
-                (params[1].k === "array" ? "an Array" : showType(params[1])) +
-                ": `" + other.slice(head.length + 2) + "`",
+                taken(params[1]) + ": `" + other.slice(head.length + 2) + "`",
             );
           }
         }
+      }
+      if (asked_ && d.trait !== undefined) {
+        // In an extension for a trait it is the subscript the trait asks
+        // for that takes the same, whatever each is named.
+        const asks = info.traits.get(trait!)!;
+        const env = bind(["Self", ...asks.params], [
+          target,
+          ...impl!.traitArgs,
+        ]);
+        const found = asks.methods.find((n) =>
+          n.startsWith("[") &&
+          subscriptHead(
+              subst(info.fns.get(trait + "::" + n)!.params[1], env),
+            ) ===
+            subscriptHead(params[1])
+        );
+        if (found === undefined) {
+          fail(
+            m.pos,
+            "`" + d.trait.name + "` asks for no subscript that takes " +
+              taken(params[1]),
+          );
+        }
+        wanted = info.fns.get(trait + "::" + found);
+        known = found!;
       }
       if (wanted !== undefined && d.trait !== undefined) {
         // It must be the trait's function with `Self` replaced by the type.
@@ -1617,7 +1669,7 @@ export function check(program: Program): Info {
       m.name = full;
       m.tparams = all;
       m.selfTy = target;
-      if (impl !== undefined) impl.methods.set(m.short, full);
+      if (impl !== undefined) impl.methods.set(known, full);
       if (m.local && keeps(d.mod)) info.local.set(full, d.mod.name);
       // What a type has by a trait is there wherever the two are.
       const from = trait === undefined ? undefined : info.local.get(trait);
@@ -1661,7 +1713,7 @@ export function check(program: Program): Info {
     const mine = r.impl.tparams.map((name): Type => ({ k: "param", name }));
     for (const name of asks.methods) {
       if (r.impl.methods.has(name)) continue;
-      const full = r.head + "::" + name;
+      let full = r.head + "::" + name;
       const wanted = info.fns.get(r.trait + "::" + name)!;
       const env = bind(["Self", ...asks.params], [
         r.target,
@@ -1676,6 +1728,20 @@ export function check(program: Program): Info {
       if (want.k !== "fn") continue;
       const sets = name.endsWith("=");
       const read = sets ? name.slice(0, -1) : name;
+      // A subscript of the type's own is the one that takes the same,
+      // whatever it is named.
+      const subscript = name.startsWith("[");
+      if (subscript) {
+        for (const [other, f] of info.fns) {
+          if (
+            other.startsWith(r.head + "::[") && other.endsWith("]") &&
+            subscriptHead(f.params[1]) === subscriptHead(want.params[1])
+          ) {
+            full = other;
+          }
+        }
+      }
+      const has = full.slice(r.head.length + 2);
       // Fails unless what the type has, `got`, is what the trait asks for.
       const fit = (got: FnSig, generic: boolean) => {
         if (
@@ -1691,7 +1757,7 @@ export function check(program: Program): Info {
         ) {
           fail(
             r.pos,
-            "`" + r.shown + "` has a `" + name + "` that is not `" +
+            "`" + r.shown + "` has a `" + has + "` that is not `" +
               asked(name, wanted, want) + "`, which `" + written +
               "` asks for",
           );
@@ -1718,7 +1784,7 @@ export function check(program: Program): Info {
             ) {
               fail(
                 r.pos,
-                "`" + r.shown + "` has `" + name + "` only where `" +
+                "`" + r.shown + "` has `" + has + "` only where `" +
                   r.impl.tparams[i] + "` is `" + info.traits.get(b)!.short +
                   "`: this extension must ask for that too",
               );
@@ -1899,7 +1965,7 @@ export function check(program: Program): Info {
       }
       // What an extension of one of the type's traits gives every type
       // of that trait: `plusChecked` of an Integer.
-      const giving = own !== undefined || wanted.self !== true
+      const giving = own !== undefined || wanted.self !== true || subscript
         ? undefined
         : (info.conforms.get(r.head) ?? []).find((t) =>
           info.traits.get(t)!.defaults.has(name)
@@ -1939,8 +2005,9 @@ export function check(program: Program): Info {
       }
       fail(
         r.pos,
-        "this extension lacks `" + name + "`, which `" + written +
-          "` asks for",
+        "this extension lacks `" +
+          (subscript ? asked(name, wanted, want) : name) + "`, which `" +
+          written + "` asks for",
       );
     }
   }

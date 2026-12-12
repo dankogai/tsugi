@@ -47,6 +47,7 @@ a point at 3,4
 | `let ::name:R`             | a property of the type, `T::name`            |
 | `var .name:R`              | a property that is read and assigned to      |
 | `let ::(infix ±)(lhs:Self, rhs:Self):R` | the function of an operator, `a ± b`; [below](#operators) |
+| `let ([i:A]):R`             | a subscript that is read, `x[i]`; [below](#subscripts) |
 
 `Self` in a trait stands for the type that implements it.
 
@@ -567,6 +568,100 @@ some(x)
 - A type implements a trait once, so its arguments follow from the
   type: a `Pair` is a `Container<I64>` and nothing else.
 
+## Subscripts
+
+A trait asks for a subscript as an extension declares one, without the
+body: `let ([i:I64]):E` asks that `x[i]` be an `E` when `i` is an `I64`.
+
+```typescript
+trait Indexed<E> {
+  let .size:I64
+  let ([i:I64]):E
+}
+
+struct Row { .cells:[F64] }
+
+extend Row:Indexed<F64> {
+  let .size:I64 { .cells.count }
+  let ([i:I64]):F64 { .cells[i] }
+}
+
+struct Ring { .items:[Bytes] }
+
+extend Ring {
+  let .size:I64 { .items.count }
+  var ([at:Int64]):Bytes {
+    get { .items[at % .items.count] }
+    set { .items[at % .items.count] = newValue }
+  }
+}
+
+extend Ring:Indexed<Bytes> {}
+
+extend Indexed {
+  let .first:E { self[0] }
+}
+
+let last<E, S:Indexed<E>>(xs:S):E { xs[xs.size - 1] }
+
+let main() {
+  say(last(Row([1.5, 2.5, 3.5])))
+  var ring = Ring(['a', 'b', 'c'])
+  ring[4] = 'B'
+  say(last(ring))
+  say((ring.first, ring[1]))
+}
+```
+
+```text
+3.5
+c
+(a, B)
+```
+
+- A subscript is known by what it takes, not by a name: the type's
+  meets the trait's when it takes the same type and gives the same one.
+  The name between the brackets is each one's own, `i` and `at` above,
+  and `I64` and `Int64` are one type.
+- A trait asks only for a subscript that is read, with `let`. A type's
+  `var` subscript meets it, as a `var` property meets a `let` one, and
+  keeps its `set`: `ring[4] = 'B'` above. On a value known only by the
+  trait, `xs[i]` is read and not assigned to.
+- In `extend Type:Trait { }` the subscript is a `let` one. One with a
+  `set` is declared in an `extend` of the type alone, and an empty
+  `extend Type:Trait {}` then takes it
+  [as the type has it](#what-the-type-already-has).
+- A trait may ask for several, which take different types, as a type
+  may have several.
+- An extension of the trait reads it as `self[i]`, as `first` does.
+- The `[i]` built into `Bytes`, arrays, maps and a `Text` does not count
+  yet, nor does a subscript that an extension of another trait gives.
+
+`JSON` and `SION` have the same two subscripts, and one trait names
+them:
+
+```typescript
+trait Keyed {
+  let ([key:Text]):Self
+  let ([i:I64]):Self
+}
+
+extend JSON:Keyed {}
+extend SION:Keyed {}
+
+let firstUser<T:Keyed>(doc:T):T { doc["users"][0] }
+
+let main() {
+  say(firstUser(JSON::parse("{\"users\": [\"ann\", \"bob\"]}")))
+  say(firstUser(SION::parse("[\"users\": [\"cy\", \"di\"]]")))
+}
+```
+
+```text
+"ann"
+"cy"
+```
+
 ## The standard traits
 
 Four traits are known to every program, and stand behind operators,
@@ -930,6 +1025,8 @@ types are a table instead:
   it asks for have no type parameters of their own; the ones an extension
   gives may.
 - A trait's parameters cannot have bounds.
+- A trait asks for a subscript that is read, not for one with a `set`:
+  `xs[i] = x` is not written on a value known only by its trait.
 - A trait is not a type: there is no value "of some `Described`", only
   generic functions over types that implement it.
 - A type has one function of each name, so it implements two traits

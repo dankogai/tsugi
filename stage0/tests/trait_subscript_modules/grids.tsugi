@@ -1,0 +1,24 @@
+// A module with a trait that asks for a subscript, a type that gives it
+// there, and one with a subscript of its own.
+export trait Cells {
+  let .count:I64
+  let ([i:I64]):I64
+}
+
+export struct Line { .cells:[I64] }
+extend Line:Cells {
+  let .count:I64 { .cells.count }
+  let ([i:I64]):I64 { .cells[i] }
+}
+
+export struct Evens { .upTo:I64 }
+export extend Evens {
+  let .count:I64 { .upTo / 2 }
+  let ([i:I64]):I64 { i * 2 }
+}
+
+export let sum<T:Cells>(xs:T):I64 {
+  var total = 0
+  for i in 0 ..< xs.count { total += xs[i] }
+  total
+}

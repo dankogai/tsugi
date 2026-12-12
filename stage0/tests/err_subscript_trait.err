@@ -1,1 +1,1 @@
-err_subscript_trait.tsugi:9:31: error: a subscript is not what a trait asks for: declare it in an `extend` of the type alone
+err_subscript_trait.tsugi:9:31: error: `Equatable` asks for no subscript that takes UInt8

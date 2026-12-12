@@ -1,0 +1,1 @@
+err_trait_subscript_twice.tsugi:1:41: error: `Indexed` already asks for a subscript that takes Int64: `[I64]`

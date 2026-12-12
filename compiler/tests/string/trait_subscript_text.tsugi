@@ -1,0 +1,24 @@
+// JSON and SION have the same two subscripts, and one trait names them:
+// each is taken as the type has it, a `var` subscript with its `set`
+// read through the trait.
+trait Keyed {
+  let ([key:Text]):Self
+  let ([i:I64]):Self
+}
+extend JSON:Keyed {}
+extend SION:Keyed {}
+let firstUser<T:Keyed>(doc:T):T { doc["users"][0] }
+let path<T:Keyed>(doc:T, keys:[Text]):T {
+  var at = doc
+  for key in keys { at = at[key] }
+  at
+}
+
+let main() {
+  let json = JSON::parse("{\"users\": [\"ann\", \"bob\"], \"a\": {\"b\": 1}}")
+  let sion = SION::parse("[\"users\": [\"cy\", \"di\"], \"a\": [\"b\": 2]]")
+  say(firstUser(json))
+  say(firstUser(sion))
+  say(path(json, ["a", "b"]))
+  say(path(sion, ["a", "b"]))
+}

@@ -1,0 +1,1 @@
+err_trait_subscript_type.tsugi:3:31: error: `[I64]` must be `let ([Int64]):Float64` to implement `Indexed`

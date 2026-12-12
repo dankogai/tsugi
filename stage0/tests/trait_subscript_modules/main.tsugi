@@ -1,0 +1,18 @@
+// A trait of another module asks for a subscript: a type here gives it,
+// and a type of that module is taken as it is.
+use grids
+
+struct Squares { .n:I64 }
+extend Squares:grids.Cells {
+  let .count:I64 { .n }
+  let ([i:I64]):I64 { i * i }
+}
+extend grids.Evens:grids.Cells {}
+
+let top<T:grids.Cells>(xs:T):I64 { xs[xs.count - 1] }
+
+let main() {
+  say((grids.sum(grids.Line([1, 2, 3])), top(grids.Line([4, 5]))))
+  say((grids.sum(Squares(4)), top(Squares(4))))
+  say((grids.sum(grids.Evens(10)), top(grids.Evens(10))))
+}

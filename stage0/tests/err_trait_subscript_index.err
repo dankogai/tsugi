@@ -1,0 +1,1 @@
+err_trait_subscript_index.tsugi:2:40: error: what is in `[]` must be Int64, found Bytes

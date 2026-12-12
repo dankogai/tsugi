@@ -1195,36 +1195,14 @@ export function parse(
     conforming: boolean,
   ): FnDecl[] {
     const open = toks[i].pos;
-    if (conforming) {
+    if (conforming && settable) {
       fail(
         open,
-        "a subscript is not what a trait asks for: declare it in an " +
-          "`extend` of the type alone",
+        "a trait asks only for a subscript that is read: declare one " +
+          "with a `set` in an `extend` of the type alone",
       );
     }
-    op("(");
-    op("[");
-    const key = expect("lower", undefined, "the name of what is in `[]`");
-    op(":");
-    const from = i;
-    const ty = typeExpr();
-    // The name is what the assembler takes too: of a tuple or a function,
-    // `<` and `>` stand for the parentheses and `|` for the commas.
-    const safe: Record<string, string> = { "(": "<", ")": ">", ",": "|" };
-    const text = "[" +
-      toks.slice(from, i).map((t) => safe[t.text] ?? t.text).join("") + "]";
-    if (at("op", ",")) fail(toks[i].pos, "a subscript takes one value");
-    op("]");
-    op(")");
-    if (!at("op", ":")) {
-      fail(
-        toks[i].pos,
-        "expected `:` and the type of `value[" + key.text + "]`, found " +
-          describe(toks[i]),
-      );
-    }
-    op(":");
-    const ret = typeExpr();
+    const { key, ty, text, ret } = subscriptHead();
     const { body, setter } = accessors(settable, "subscript");
     const at_: Param = { name: key.text, pos: key.pos, ty };
     const made: FnDecl[] = [{
@@ -1254,6 +1232,41 @@ export function parse(
       });
     }
     return made;
+  }
+
+  // `([name:Type]):Type`, what a subscript is declared with, and asked
+  // for by a trait: the name and the type of what is in `[]`, the name
+  // of the subscript, and the type of `value[i]`.
+  function subscriptHead(): {
+    key: Tok;
+    ty: TypeExpr;
+    text: string;
+    ret: TypeExpr;
+  } {
+    op("(");
+    op("[");
+    const key = expect("lower", undefined, "the name of what is in `[]`");
+    op(":");
+    const from = i;
+    const ty = typeExpr();
+    // The name is what the assembler takes too: of a tuple or a function,
+    // `<` and `>` stand for the parentheses and `|` for the commas.
+    const safe: Record<string, string> = { "(": "<", ")": ">", ",": "|" };
+    const text = "[" +
+      toks.slice(from, i).map((t) => safe[t.text] ?? t.text).join("") + "]";
+    if (at("op", ",")) fail(toks[i].pos, "a subscript takes one value");
+    op("]");
+    op(")");
+    if (!at("op", ":")) {
+      fail(
+        toks[i].pos,
+        "expected `:` and the type of `value[" + key.text + "]`, found " +
+          describe(toks[i]),
+      );
+    }
+    op(":");
+    const ret = typeExpr();
+    return { key, ty, text, ret };
   }
 
   // Whether token `j` is a name with parameters after it: a function.
@@ -1338,6 +1351,29 @@ export function parse(
       // returns a Promise, which an `async` one is.
       asyncTaken();
       const settable = kw.text === "var";
+      if (
+        at("op", "(") && toks[i + 1].k === "op" && toks[i + 1].text === "["
+      ) {
+        // `let ([i:Int64]):Type` asks for a subscript, which is read.
+        const open = toks[i].pos;
+        if (settable) {
+          fail(
+            open,
+            "a trait asks only for a subscript that is read: " +
+              "`let ([i:Type]):Type`",
+          );
+        }
+        const { key, ty, text, ret } = subscriptHead();
+        end();
+        methods.push({
+          name: text,
+          pos: open,
+          params: [selfParam(kw.pos), { name: key.text, pos: key.pos, ty }],
+          ret,
+          self: true,
+        });
+        continue;
+      }
       const dotted = accept(".");
       const typed = !dotted && accept("::");
       if (typed && atOperatorName()) {

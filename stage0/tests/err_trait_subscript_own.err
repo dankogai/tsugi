@@ -1,0 +1,1 @@
+err_trait_subscript_own.tsugi:4:1: error: `Row` has a `[I64]` that is not `let ([Int64]):Float64`, which `Indexed` asks for

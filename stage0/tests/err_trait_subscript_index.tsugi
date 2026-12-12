@@ -1,0 +1,3 @@
+trait Indexed<E> { let ([i:I64]):E }
+let bad<S:Indexed<I64>>(xs:S):I64 { xs['a'] }
+let main() {}

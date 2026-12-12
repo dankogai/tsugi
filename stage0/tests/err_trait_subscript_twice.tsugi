@@ -1,0 +1,2 @@
+trait Indexed<E> { let ([i:I64]):E; let ([j:Int64]):E }
+let main() {}

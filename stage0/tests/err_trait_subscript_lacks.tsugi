@@ -1,0 +1,4 @@
+trait Indexed<E> { let ([i:I64]):E }
+struct Row { .cells:[F64] }
+extend Row:Indexed<F64> {}
+let main() {}

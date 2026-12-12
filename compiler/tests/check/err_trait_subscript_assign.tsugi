@@ -1,0 +1,3 @@
+trait Indexed<E> { let ([i:I64]):E }
+let put<S:Indexed<I64>>(var xs:S) { xs[0] = 1 }
+let main() {}

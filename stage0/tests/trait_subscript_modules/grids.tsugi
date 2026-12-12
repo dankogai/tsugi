@@ -8,7 +8,10 @@ export trait Cells {
 export struct Line { .cells:[I64] }
 extend Line:Cells {
   let .count:I64 { .cells.count }
-  let ([i:I64]):I64 { .cells[i] }
+  var ([i:I64]):I64 {
+    get { .cells[i] }
+    set { .cells[i] = newValue }
+  }
 }
 
 export struct Evens { .upTo:I64 }
@@ -22,3 +25,10 @@ export let sum<T:Cells>(xs:T):I64 {
   for i in 0 ..< xs.count { total += xs[i] }
   total
 }
+
+// A trait that asks for a `set` as well, which `Line` already has.
+export trait Slots {
+  var ([i:I64]):I64
+}
+extend Line:Slots {}
+export let raise<T:Slots>(var xs:T, i:I64) { xs[i] += 100 }

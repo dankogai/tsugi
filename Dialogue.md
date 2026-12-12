@@ -1047,3 +1047,13 @@ one. A type's `var` subscript meets it too and keeps its `set`, which is
 how `JSON` and `SION` come under one trait with two empty extensions.
 What a trait cannot ask for yet is the `set`: `xs[i] = x` on a bounded
 `T` waits, with the `[i]` built into arrays and the rest.
+
+"Now let a trait ask for a `var` subscript." `var ([i:I64]):E` in a
+trait asks for the `set` as well, and `xs[i] = x`, `xs[i] += x` and
+`f(var xs[i])` are written on a value known only by its trait. Under
+the name the `set` was already a function of the type, given the
+variable to change; the trait asks for that function beside the one
+that reads, and a bounded `T` finds it through its bound. An extension
+for a trait declares a `var` subscript now, where until then only
+`let` was let in, and a `set` the trait did not ask for is kept as a
+property's is. `JSON` and `SION` are assigned to through one trait.

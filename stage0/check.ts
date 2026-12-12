@@ -471,10 +471,19 @@ function builtIn(t: Type, name: string): FnSig | undefined {
 
 // How a function that a trait asks for is declared, with `Self` and the
 // trait's parameters as the type has them: `let .plus(Money):Money`.
-function asked(short: string, wanted: FnSig, want: Type): string {
+function asked(
+  short: string,
+  wanted: FnSig,
+  want: Type,
+  settable = false,
+): string {
   if (want.k !== "fn") return short;
   if (short.startsWith("[")) {
-    return "let ([" + showType(want.params[1]) + "]):" + showType(want.ret);
+    // A subscript, or its `set`, which is given the new value last.
+    const set = short.endsWith("=");
+    return (settable || set ? "var" : "let") + " ([" +
+      showType(want.params[1]) + "]):" +
+      showType(set ? want.params[2] : want.ret);
   }
   const head = wanted.self ? "." : "::";
   if (wanted.prop) return "let " + head + short + ":" + showType(want.ret);
@@ -1295,12 +1304,12 @@ export function check(program: Program): Info {
       }
       const params = m.params.map((p) => resolveType(info, d.mod, names, p.ty));
       const ret = m.ret ? resolveType(info, d.mod, names, m.ret) : UNIT;
-      if (m.name.startsWith("[")) {
+      if (m.name.startsWith("[") && !m.name.endsWith("=")) {
         // The subscripts it asks for are told apart by what they take.
         for (const other of info.traits.get(d.name)!.methods) {
           const f = info.fns.get(d.name + "::" + other)!;
           if (
-            other.startsWith("[") &&
+            other.startsWith("[") && !other.endsWith("=") &&
             subscriptHead(f.params[1]) === subscriptHead(params[1])
           ) {
             fail(
@@ -1569,8 +1578,7 @@ export function check(program: Program): Info {
       ) {
         fail(m.pos, "`" + shown + "` already has a field `" + read + "`");
       }
-      const asked_ = d.trait !== undefined && m.short.startsWith("[") &&
-        !m.short.endsWith("=");
+      const asked_ = d.trait !== undefined && m.short.startsWith("[");
       let wanted = trait === undefined || asked_
         ? undefined
         : info.fns.get(trait + "::" + m.short);
@@ -1621,7 +1629,7 @@ export function check(program: Program): Info {
           ...impl!.traitArgs,
         ]);
         const found = asks.methods.find((n) =>
-          n.startsWith("[") &&
+          n.startsWith("[") && !n.endsWith("=") &&
           subscriptHead(
               subst(info.fns.get(trait + "::" + n)!.params[1], env),
             ) ===
@@ -1634,8 +1642,10 @@ export function check(program: Program): Info {
               taken(params[1]),
           );
         }
-        wanted = info.fns.get(trait + "::" + found);
-        known = found!;
+        // A subscript the trait only reads may still have a `set`.
+        const sets = m.short.endsWith("=");
+        wanted = info.fns.get(trait + "::" + found + (sets ? "=" : ""));
+        if (wanted !== undefined) known = found + (sets ? "=" : "");
       }
       if (wanted !== undefined && d.trait !== undefined) {
         // It must be the trait's function with `Self` replaced by the type.
@@ -1661,7 +1671,13 @@ export function check(program: Program): Info {
         ) {
           fail(
             m.pos,
-            "`" + m.short + "` must be `" + asked(m.short, wanted, want) +
+            "`" + m.short + "` must be `" +
+              asked(
+                m.short,
+                wanted,
+                want,
+                info.fns.has(trait + "::" + known + "="),
+              ) +
               "` to implement `" + d.trait.name + "`",
           );
         }
@@ -1737,11 +1753,14 @@ export function check(program: Program): Info {
             other.startsWith(r.head + "::[") && other.endsWith("]") &&
             subscriptHead(f.params[1]) === subscriptHead(want.params[1])
           ) {
-            full = other;
+            full = other + (sets ? "=" : "");
           }
         }
       }
       const has = full.slice(r.head.length + 2);
+      // Whether the trait asks for the `set` of this subscript too.
+      const settable = subscript &&
+        info.fns.has(r.trait + "::" + read + "=");
       // Fails unless what the type has, `got`, is what the trait asks for.
       const fit = (got: FnSig, generic: boolean) => {
         if (
@@ -1758,7 +1777,7 @@ export function check(program: Program): Info {
           fail(
             r.pos,
             "`" + r.shown + "` has a `" + has + "` that is not `" +
-              asked(name, wanted, want) + "`, which `" + written +
+              asked(name, wanted, want, settable) + "`, which `" + written +
               "` asks for",
           );
         }
@@ -1999,14 +2018,15 @@ export function check(program: Program): Info {
       if (sets) {
         fail(
           r.pos,
-          "`" + read + "` must be a `var` with a `set` to implement `" +
-            written + "`",
+          "`" + (subscript ? has.slice(0, -1) : read) +
+            "` must be a `var` with a `set` to implement `" + written + "`",
         );
       }
       fail(
         r.pos,
         "this extension lacks `" +
-          (subscript ? asked(name, wanted, want) : name) + "`, which `" +
+          (subscript ? asked(name, wanted, want, settable) : name) +
+          "`, which `" +
           written + "` asks for",
       );
     }
@@ -6144,7 +6164,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             const given = head === undefined || own
               ? undefined
               : inherited(info, head, sub + "=");
-            if (head === undefined || (!own && given === undefined)) {
+            // A type parameter has the `set` that one of its traits
+            // asks for.
+            const n = on.k === "param" ? sig.tparams.indexOf(on.name) : -1;
+            const asks = (n >= 0 ? sig.bounds[n] : []).find((t) =>
+              info.fns.has(t + "::" + sub + "=")
+            );
+            if (
+              asks === undefined &&
+              (head === undefined || (!own && given === undefined))
+            ) {
               fail(
                 target.pos,
                 "this subscript of `" + showType(on) + "` has no `set`: " +
@@ -6152,14 +6181,16 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               );
             }
             changed(target.e, "whose elements cannot be assigned to");
-            const from = given === undefined
-              ? head
+            const from = asks !== undefined
+              ? asks
+              : given === undefined
+              ? head!
               : given.slice(0, given.length - sub.length - 3);
             replace(
               e,
               subscriptSetCall(
                 e.pos,
-                head,
+                head ?? showType(on),
                 from,
                 sub + "=",
                 target.e,

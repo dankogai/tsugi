@@ -48,6 +48,7 @@ a point at 3,4
 | `var .name:R`              | a property that is read and assigned to      |
 | `let ::(infix ±)(lhs:Self, rhs:Self):R` | the function of an operator, `a ± b`; [below](#operators) |
 | `let ([i:A]):R`             | a subscript that is read, `x[i]`; [below](#subscripts) |
+| `var ([i:A]):R`             | a subscript that is read and assigned to     |
 
 `Self` in a trait stands for the type that implements it.
 
@@ -571,19 +572,23 @@ some(x)
 ## Subscripts
 
 A trait asks for a subscript as an extension declares one, without the
-body: `let ([i:I64]):E` asks that `x[i]` be an `E` when `i` is an `I64`.
+body: `let ([i:I64]):E` asks that `x[i]` be an `E` when `i` is an `I64`,
+and `var ([i:I64]):E` that `x[i] = e` can be written as well.
 
 ```typescript
-trait Indexed<E> {
+trait Cells<E> {
   let .size:I64
-  let ([i:I64]):E
+  var ([i:I64]):E
 }
 
 struct Row { .cells:[F64] }
 
-extend Row:Indexed<F64> {
+extend Row:Cells<F64> {
   let .size:I64 { .cells.count }
-  let ([i:I64]):F64 { .cells[i] }
+  var ([i:I64]):F64 {
+    get { .cells[i] }
+    set { .cells[i] = newValue }
+  }
 }
 
 struct Ring { .items:[Bytes] }
@@ -596,44 +601,58 @@ extend Ring {
   }
 }
 
-extend Ring:Indexed<Bytes> {}
+extend Ring:Cells<Bytes> {}
 
-extend Indexed {
+extend Cells {
   let .first:E { self[0] }
+  var .fill(with:E) { for i in 0 ..< .size { self[i] = with } }
 }
 
-let last<E, S:Indexed<E>>(xs:S):E { xs[xs.size - 1] }
+let swap<E, S:Cells<E>>(var xs:S, i:I64, j:I64) {
+  let kept = xs[i]
+  xs[i] = xs[j]
+  xs[j] = kept
+}
 
 let main() {
-  say(last(Row([1.5, 2.5, 3.5])))
+  var row = Row([1.5, 2.5, 3.5])
+  swap(var row, 0, 2)
+  say((row.cells, row.first))
   var ring = Ring(['a', 'b', 'c'])
-  ring[4] = 'B'
-  say(last(ring))
-  say((ring.first, ring[1]))
+  swap(var ring, 0, 4)
+  say(ring.items)
+  ring.fill(with: 'z')
+  say(ring.items)
 }
 ```
 
 ```text
-3.5
-c
-(a, B)
+([3.5, 2.5, 1.5], 3.5)
+[b, a, c]
+[z, z, z]
 ```
 
 - A subscript is known by what it takes, not by a name: the type's
   meets the trait's when it takes the same type and gives the same one.
   The name between the brackets is each one's own, `i` and `at` above,
   and `I64` and `Int64` are one type.
-- A trait asks only for a subscript that is read, with `let`. A type's
-  `var` subscript meets it, as a `var` property meets a `let` one, and
-  keeps its `set`: `ring[4] = 'B'` above. On a value known only by the
-  trait, `xs[i]` is read and not assigned to.
-- In `extend Type:Trait { }` the subscript is a `let` one. One with a
-  `set` is declared in an `extend` of the type alone, and an empty
-  `extend Type:Trait {}` then takes it
+- `let` asks for a subscript that is read. A type's `var` subscript
+  meets it, as a `var` property meets a `let` one, and keeps its `set`;
+  on a value known only by the trait, `xs[i]` is then read and not
+  assigned to.
+- `var` asks for the `set` as well, and the type's must be a `var`
+  subscript. `xs[i] = x`, `xs[i] += x` and `f(var xs[i])` are then
+  written on a value known only by the trait, which must be a `var`, as
+  `xs` of `swap` is.
+- In `extend Type:Trait { }` the subscript is declared as in any other
+  extension. One that the type has from another extension is taken by
+  an empty `extend Type:Trait {}`
   [as the type has it](#what-the-type-already-has).
 - A trait may ask for several, which take different types, as a type
   may have several.
-- An extension of the trait reads it as `self[i]`, as `first` does.
+- An extension of the trait reads it as `self[i]`, as `first` does, and
+  assigns to it in a function declared `var`, as `fill` does. It gives a
+  subscript that is read, and none with a `set`.
 - The `[i]` built into `Bytes`, arrays, maps and a `Text` does not count
   yet, nor does a subscript that an extension of another trait gives.
 
@@ -642,24 +661,31 @@ them:
 
 ```typescript
 trait Keyed {
-  let ([key:Text]):Self
-  let ([i:I64]):Self
+  var ([key:Text]):Self
+  var ([i:I64]):Self
 }
 
 extend JSON:Keyed {}
 extend SION:Keyed {}
 
 let firstUser<T:Keyed>(doc:T):T { doc["users"][0] }
+let rename<T:Keyed>(var doc:T, to:T) { doc["users"][0] = to }
 
 let main() {
-  say(firstUser(JSON::parse("{\"users\": [\"ann\", \"bob\"]}")))
-  say(firstUser(SION::parse("[\"users\": [\"cy\", \"di\"]]")))
+  var json = JSON::parse("{\"users\": [\"ann\", \"bob\"]}")
+  var sion = SION::parse("[\"users\": [\"cy\", \"di\"]]")
+  say((firstUser(json), firstUser(sion)))
+  rename(var json, to: "zoe")
+  rename(var sion, to: "zed")
+  say(json)
+  say(sion)
 }
 ```
 
 ```text
-"ann"
-"cy"
+("ann", "cy")
+{"users":["zoe","bob"]}
+["users":["zed","di"]]
 ```
 
 ## The standard traits
@@ -1025,8 +1051,6 @@ types are a table instead:
   it asks for have no type parameters of their own; the ones an extension
   gives may.
 - A trait's parameters cannot have bounds.
-- A trait asks for a subscript that is read, not for one with a `set`:
-  `xs[i] = x` is not written on a value known only by its trait.
 - A trait is not a type: there is no value "of some `Described`", only
   generic functions over types that implement it.
 - A type has one function of each name, so it implements two traits

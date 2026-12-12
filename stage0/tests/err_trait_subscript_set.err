@@ -1,1 +1,1 @@
-err_trait_subscript_set.tsugi:4:7: error: a trait asks only for a subscript that is read: declare one with a `set` in an `extend` of the type alone
+err_trait_subscript_set.tsugi:4:1: error: `[Int64]` must be a `var` with a `set` to implement `Cells`

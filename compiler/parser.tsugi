@@ -1622,27 +1622,37 @@ extend Parser {
       .asyncTaken()
       let settable = kw.text == 'var'
       if .isOp('(') && .opAt(.i + 1, '[') {
-        // `let ([i:Int64]):Type` asks for a subscript, which is read.
+        // `let ([i:Int64]):Type` asks for a subscript that is read, and
+        // `var ([i:Int64]):Type` for one that is assigned to as well:
+        // for its `set` too, a function of the type as the type's own is.
         let open = .tok().pos
-        if settable {
-          ast.fail(
-            open,
-            'a trait asks only for a subscript that is read: ' ++
-              '`let ([i:Type]):Type`',
-          )
-        }
         let head = .subscriptHead()
         .end()
+        let index = ast.Param {
+          name: head.key.text,
+          pos: head.key.pos,
+          ty: head.ty,
+        }
         methods.push(ast.MethodSig {
           name: head.text,
           pos: open,
-          params: [
-            selfParam(kw.pos),
-            ast.Param { name: head.key.text, pos: head.key.pos, ty: head.ty },
-          ],
+          params: [selfParam(kw.pos), index],
           ret: .some(head.ret),
           takesSelf: true,
         })
+        if settable {
+          methods.push(ast.MethodSig {
+            name: head.text ++ '=',
+            pos: open,
+            params: [
+              selfParam(kw.pos, true),
+              index,
+              ast.Param { name: 'newValue', pos: head.key.pos, ty: head.ret },
+            ],
+            ret: nil,
+            takesSelf: false,
+          })
+        }
         continue
       }
       let dotted = .accept('.')
@@ -1774,7 +1784,7 @@ extend Parser {
   ) {
     let settable = kw.text == 'var'
     if .isOp('(') && .opAt(.i + 1, '[') {
-      for m in .subscriptDecl(settable, kw.pos, forTrait) {
+      for m in .subscriptDecl(settable, kw.pos) {
         methods.push(m)
       }
       return
@@ -2409,19 +2419,8 @@ extend Parser {
   // is a second function, `[Int64]=`, of the type and not of a value:
   // its first parameter is the variable that holds the value, by the name
   // `self`, as if declared `var`, so that `set` may give it another.
-  var .subscriptDecl(
-    settable:Bool,
-    pos:ast.Pos,
-    conforming:Bool,
-  ):[ast.FnDecl] {
+  var .subscriptDecl(settable:Bool, pos:ast.Pos):[ast.FnDecl] {
     let open = .tok().pos
-    if conforming && settable {
-      ast.fail(
-        open,
-        'a trait asks only for a subscript that is read: declare one ' ++
-          'with a `set` in an `extend` of the type alone',
-      )
-    }
     let head = .subscriptHead()
     let key = head.key
     let ty = head.ty

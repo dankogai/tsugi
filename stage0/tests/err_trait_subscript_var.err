@@ -1,1 +1,1 @@
-err_trait_subscript_var.tsugi:1:24: error: a trait asks only for a subscript that is read: `let ([i:Type]):Type`
+err_trait_subscript_var.tsugi:3:1: error: `[I64]` must be a `var` with a `set` to implement `Cells`

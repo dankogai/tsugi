@@ -1189,19 +1189,8 @@ export function parse(
   // is a second function, `[Int64]=`, of the type and not of a value:
   // its first parameter is the variable that holds the value, by the name
   // `self`, as if declared `var`, so that `set` may give it another.
-  function subscriptDecl(
-    settable: boolean,
-    pos: Pos,
-    conforming: boolean,
-  ): FnDecl[] {
+  function subscriptDecl(settable: boolean, pos: Pos): FnDecl[] {
     const open = toks[i].pos;
-    if (conforming && settable) {
-      fail(
-        open,
-        "a trait asks only for a subscript that is read: declare one " +
-          "with a `set` in an `extend` of the type alone",
-      );
-    }
     const { key, ty, text, ret } = subscriptHead();
     const { body, setter } = accessors(settable, "subscript");
     const at_: Param = { name: key.text, pos: key.pos, ty };
@@ -1354,24 +1343,32 @@ export function parse(
       if (
         at("op", "(") && toks[i + 1].k === "op" && toks[i + 1].text === "["
       ) {
-        // `let ([i:Int64]):Type` asks for a subscript, which is read.
+        // `let ([i:Int64]):Type` asks for a subscript that is read, and
+        // `var ([i:Int64]):Type` for one that is assigned to as well:
+        // for its `set` too, a function of the type as the type's own is.
         const open = toks[i].pos;
-        if (settable) {
-          fail(
-            open,
-            "a trait asks only for a subscript that is read: " +
-              "`let ([i:Type]):Type`",
-          );
-        }
         const { key, ty, text, ret } = subscriptHead();
         end();
+        const index: Param = { name: key.text, pos: key.pos, ty };
         methods.push({
           name: text,
           pos: open,
-          params: [selfParam(kw.pos), { name: key.text, pos: key.pos, ty }],
+          params: [selfParam(kw.pos), index],
           ret,
           self: true,
         });
+        if (settable) {
+          methods.push({
+            name: text + "=",
+            pos: open,
+            params: [
+              selfParam(kw.pos, true),
+              { ...index },
+              { name: "newValue", pos: key.pos, ty: ret },
+            ],
+            self: false,
+          });
+        }
         continue;
       }
       const dotted = accept(".");
@@ -1497,7 +1494,7 @@ export function parse(
   ) {
     const settable = kw.text === "var";
     if (at("op", "(") && toks[i + 1].k === "op" && toks[i + 1].text === "[") {
-      methods.push(...subscriptDecl(settable, kw.pos, forTrait));
+      methods.push(...subscriptDecl(settable, kw.pos));
       return;
     }
     if (at("op", ".")) {

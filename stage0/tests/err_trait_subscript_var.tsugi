@@ -1,2 +1,4 @@
-trait Indexed<E> { var ([i:I64]):E }
+trait Cells<E> { var ([i:I64]):E }
+struct Row { .cells:[F64] }
+extend Row:Cells<F64> { let ([i:I64]):F64 { .cells[i] } }
 let main() {}

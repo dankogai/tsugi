@@ -1,0 +1,1 @@
+err_trait_subscript_let.tsugi:2:31: error: `xs` is a `let`, whose elements cannot be assigned to: declare it with `var`

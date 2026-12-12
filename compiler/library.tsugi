@@ -5138,27 +5138,38 @@ of
       .asyncTaken()
       let settable = kw.text == \'var\'
       if .isOp(\'(\') && .opAt(.i + 1, \'[\') {
-        // `let ([i:Int64]):Type` asks for a subscript, which is read.
+        // `let ([i:Int64]):Type` asks for a subscript that is read, and
+        // `var ([i:Int64]):Type` for one that is assigned to as well:
+        // for its `set` too, a function of the type as the type\'s own is.
         let open = .tok().pos
-        if settable {
-          ast.fail(
-            open,
-            \'a trait asks only for a subscript that is read: \' ++
-              \'`let ([i:Type]):Type`\',
-          )
-        }
         let head = .subscriptHead()
         .end()
+        let index = ast.Param {
+          name: head.key.text,
+          pos: head.key.pos,
+          ty: head.ty,
+        }
         methods.push(ast.MethodSig {
           name: head.text,
           pos: open,
-          params: [
-            selfParam(kw.pos),
-            ast.Param { name: head.key.text, pos: head.key.pos, ty: head.ty },
-          ],
+          params: [selfParam(kw.pos), index],
           ret: .some(head.ret),
           takesSelf: true,
         })
+        if settable {
+          methods.push(ast.MethodSig {
+            name: head.text ++ \'=\',
+            pos: open,
+            params: [
+              selfParam(kw.pos, true),
+              index,
+              ast.Param { name: \'newValue\', pos: head.key.pos, ty: head.ret }\
+,
+            ],
+            ret: nil,
+            takesSelf: false,
+          })
+        }
         continue
       }
       let dotted = .accept(\'.\')
@@ -5291,7 +5302,7 @@ ion
   ) {
     let settable = kw.text == \'var\'
     if .isOp(\'(\') && .opAt(.i + 1, \'[\') {
-      for m in .subscriptDecl(settable, kw.pos, forTrait) {
+      for m in .subscriptDecl(settable, kw.pos) {
         methods.push(m)
       }
       return
@@ -5930,19 +5941,8 @@ ion
   // is a second function, `[Int64]=`, of the type and not of a value:
   // its first parameter is the variable that holds the value, by the name
   // `self`, as if declared `var`, so that `set` may give it another.
-  var .subscriptDecl(
-    settable:Bool,
-    pos:ast.Pos,
-    conforming:Bool,
-  ):[ast.FnDecl] {
+  var .subscriptDecl(settable:Bool, pos:ast.Pos):[ast.FnDecl] {
     let open = .tok().pos
-    if conforming && settable {
-      ast.fail(
-        open,
-        \'a trait asks only for a subscript that is read: declare one \' ++
-          \'with a `set` in an `extend` of the type alone\',
-      )
-    }
     let head = .subscriptHead()
     let key = head.key
     let ty = head.ty
@@ -9456,10 +9456,10 @@ let declareTraits(program:ast.Program, var info:Info) {
         params.push(resolveType(info, d.mod, names, p.ty))
       }
       let ret = resolveOr(info, d.mod, names, m.ret)
-      if m.name.startsWith(\'[\') {
+      if m.name.startsWith(\'[\') && !m.name.endsWith(\'=\') {
         // The subscripts it asks for are told apart by what they take.
         for other in traitInfo.methods {
-          if !other.startsWith(\'[\') { continue }
+          if !other.startsWith(\'[\') || other.endsWith(\'=\') { continue }
           let takes = ast.sure(info.fns[d.name ++ \'::\' ++ other]).params[1]
           if subscriptHead(takes) == subscriptHead(params[1]) {
             ast.fail(
@@ -9727,8 +9727,7 @@ let declareImpl(
 \'`\')
     }
     var wanted:FnSig? = nil
-    let asksFor = present(forTrait) && m.short.startsWith(\'[\') &&
-      !m.short.endsWith(\'=\')
+    let asksFor = present(forTrait) && m.short.startsWith(\'[\')
     // The name the trait knows it by.
     var known = m.short
     let named:Bytes? = if asksFor { nil } else { forTrait }
@@ -9786,7 +9785,8 @@ let declareImpl(
       )
       var found = \'\'
       for n in asks.methods {
-        if found != \'\' || !n.startsWith(\'[\') { continue }
+        if found != \'\' || !n.startsWith(\'[\') || n.endsWith(\'=\') { continu\
+e }
         let takes = ast.subst(ast.sure(info.fns[t ++ \'::\' ++ n]).params[1], e\
 nv)
         if subscriptHead(takes) == subscriptHead(params[1]) { found = n }
@@ -9798,8 +9798,10 @@ nv)
             taken(params[1]),
         )
       }
-      wanted = info.fns[t ++ \'::\' ++ found]
-      known = found
+      // A subscript the trait only reads may still have a `set`.
+      let asksAs = if m.short.endsWith(\'=\') { found ++ \'=\' } else { found }
+      wanted = info.fns[t ++ \'::\' ++ asksAs]
+      if present(wanted) { known = asksAs }
     }
     if let w = wanted {
       // It must be the trait\'s function with `Self` replaced by the type.
@@ -9824,8 +9826,13 @@ nv)
         ast.fail(
           m.pos,
           \'`\' ++ m.short ++ \'` must be `\' ++
-            asked(m.short, w, wantParams, wantRet) ++ \'` to implement `\' ++
-            written ++ \'`\',
+            asked(
+              m.short,
+              w,
+              wantParams,
+              wantRet,
+              info.fns.has(kept.forTrait ++ \'::\' ++ known ++ \'=\'),
+            ) ++ \'` to implement `\' ++ written ++ \'`\',
         )
       }
     }
@@ -9895,10 +9902,15 @@ let asked(
   w:FnSig,
   wantParams:[ast.Type],
   wantRet:ast.Type,
+  settable:Bool = false,
 ):Bytes {
   if short.startsWith(\'[\') {
-    return \'let ([\' ++ ast.showType(wantParams[1]) ++ \']):\' ++
-      ast.showType(wantRet)
+    // A subscript, or its `set`, which is given the new value last.
+    let set = short.endsWith(\'=\')
+    let word = if settable || set { \'var\' } else { \'let\' }
+    let gives = if set { wantParams[2] } else { wantRet }
+    return word ++ \' ([\' ++ ast.showType(wantParams[1]) ++ \']):\' ++
+      ast.showType(gives)
   }
   let head = if w.takesSelf { \'.\' } else { \'::\' }
   if w.prop { return \'let \' ++ head ++ short ++ \':\' ++ ast.showType(wantRet\
@@ -9994,15 +10006,31 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
           continue
         }
         let takes = ast.sure(info.fns[other]).params[1]
-        if subscriptHead(takes) == subscriptHead(wantParams[1]) { full = other \
-}
+        if subscriptHead(takes) == subscriptHead(wantParams[1]) {
+          full = if sets { other ++ \'=\' } else { other }
+        }
       }
     }
     let has = full.slice(r.head.count + 2, full.count)
+    // Whether the trait asks for the `set` of this subscript too.
+    let settable = subscript &&
+      info.fns.has(r.forTrait ++ \'::\' ++ read ++ \'=\')
     // What is built into Bytes, arrays and floats.
     if w.takesSelf {
       if let b = builtIn(r.target, name) {
-        fit(r, name, has, b.params, b.ret, b, false, w, wantParams, wantRet)
+        fit(
+          r,
+          name,
+          has,
+          b.params,
+          b.ret,
+          b,
+          false,
+          w,
+          wantParams,
+          wantRet,
+          settable,
+        )
         forward(
           var program,
           var info,
@@ -10037,6 +10065,7 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
           w,
           wantParams,
           wantRet,
+          settable,
         )
         everywhere(info, r, made, has, f.bounds, f.boundArgs, renamed)
         made.methods[name] = full
@@ -10143,13 +10172,16 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
       }
     }
     if sets {
+      let reads = if subscript { has.slice(0, has.count - 1) } else { read }
       ast.fail(
         r.pos,
-        \'`\' ++ read ++ \'` must be a `var` with a `set` to implement `\' ++
+        \'`\' ++ reads ++ \'` must be a `var` with a `set` to implement `\' ++
           r.written ++ \'`\',
       )
     }
-    let lacks = if subscript { asked(name, w, wantParams, wantRet) } else {
+    let lacks = if subscript {
+      asked(name, w, wantParams, wantRet, settable)
+    } else {
       name
     }
     ast.fail(
@@ -10175,6 +10207,7 @@ let fit(
   w:FnSig,
   wantParams:[ast.Type],
   wantRet:ast.Type,
+  settable:Bool = false,
 ) {
   var fits = !generic
   if fits {
@@ -10188,8 +10221,8 @@ let fit(
     ast.fail(
       r.pos,
       \'`\' ++ r.shown ++ \'` has a `\' ++ has ++ \'` that is not `\' ++
-        asked(name, w, wantParams, wantRet) ++ \'`, which `\' ++ r.written ++
-        \'` asks for\',
+        asked(name, w, wantParams, wantRet, settable) ++ \'`, which `\' ++
+        r.written ++ \'` asks for\',
     )
   }
 }
@@ -15632,6 +15665,19 @@ t))
             } else if let given = inherited(.info, h, setter) {
               from = given.slice(0, given.count - setter.count - 2)
             }
+          }
+          // A type parameter has the `set` that one of its traits asks
+          // for.
+          match on {
+            .paramTy(name) => {
+              for t in .boundsFor(name) {
+                if from == \'\' && .info.fns.has(t ++ \'::\' ++ setter) {
+                  from = t
+                  ty = name
+                }
+              }
+            }
+            _ => {}
           }
           if from == \'\' {
             ast.fail(

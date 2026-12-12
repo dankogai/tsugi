@@ -11,8 +11,27 @@ extend grids.Evens:grids.Cells {}
 
 let top<T:grids.Cells>(xs:T):I64 { xs[xs.count - 1] }
 
+// A type here with a `set` of its own is taken for the other trait.
+struct Box { .value:I64 }
+extend Box {
+  var ([i:I64]):I64 {
+    get { .value }
+    set { .value = newValue + i }
+  }
+}
+extend Box:grids.Slots {}
+let lower<T:grids.Slots>(var xs:T, i:I64) { xs[i] -= 1 }
+
 let main() {
   say((grids.sum(grids.Line([1, 2, 3])), top(grids.Line([4, 5]))))
   say((grids.sum(Squares(4)), top(Squares(4))))
   say((grids.sum(grids.Evens(10)), top(grids.Evens(10))))
+  var line = grids.Line([1, 2, 3])
+  grids.raise(var line, 1)
+  lower(var line, 2)
+  say(line.cells)
+  var box = Box(5)
+  grids.raise(var box, 2)
+  lower(var box, 1)
+  say(box.value)
 }

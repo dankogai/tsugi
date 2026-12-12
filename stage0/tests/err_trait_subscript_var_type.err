@@ -1,0 +1,1 @@
+err_trait_subscript_var_type.tsugi:4:7: error: `[I64]` must be `var ([Int64]):Float64` to implement `Cells`

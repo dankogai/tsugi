@@ -844,14 +844,16 @@ operator's function is written in parentheses: `let ([i:I64]):T { ... }`.
 - Any type can be given one, numbers and `Bool` too, but for `Bytes`,
   `Text`, arrays and maps, which have their own `[]`.
 - A subscript is exported as a function is, alone or with its `extend`.
-- A [trait](#traits) asks for one as `let ([i:Type]):Type`, without a
-  body: a subscript that is read. A type meets it with a subscript that
-  takes the same type and gives the same, `let` or `var`, whatever the
-  name between the brackets; in `extend Type:Trait { }` it is declared
-  with `let`. `value[i]` on a value whose type is a type parameter bound
-  by the trait is then the trait's, and cannot be assigned to.
+- A [trait](#traits) asks for one without a body: `let ([i:Type]):Type`
+  for a subscript that is read, `var ([i:Type]):Type` for one that is
+  assigned to as well. A type meets it with a subscript that takes the
+  same type and gives the same, whatever the name between the brackets;
+  a `var` one meets either, a `let` one only a `let`. `value[i]` on a
+  value whose type is a type parameter bound by the trait is then the
+  trait's, and is assigned to, `value[i] = x`, `value[i] += x` and
+  `f(var value[i])`, only where the trait asks with `var`.
 - An extension of a trait can give a `let` one to every type that
-  implements it.
+  implements it, and none with a `set`.
 
 ```typescript
 struct Grid { .width:I64, .cells:[I64] }
@@ -895,6 +897,7 @@ trait Name {
   let ::name:Type
   let ::(infix ±)(lhs:Self, rhs:Self):Type
   let ([name:Type]):Type
+  var ([name:Type]):Type
   ...
 }
 trait Name: Trait + Trait { ... }
@@ -913,8 +916,9 @@ out each time it is read. `let ::(infix ±)(...)`, and `prefix` and
 [operator](operators.md#your-own-operators); of `+` and the other
 operators that are methods, it asks for the method, `.plus(rhs:Self)`,
 and its first value is a `Self`. `let ([name:Type]):Type` asks for a
-[subscript](#subscripts) that is read: a trait asks for one of each type
-between the brackets, and for none with a `set`.
+[subscript](#subscripts) that is read, and `var ([name:Type]):Type` for
+one with a `set` as well; a trait asks for one of each type between the
+brackets.
 
 ```ts
 extend Type:Trait { let .name(...) ... { body } ... }
@@ -937,9 +941,10 @@ own. What is built into `Bytes`, arrays and floats counts as well,
 `count`, `slice`, `push`, `pop` and the parts of a float, and so does
 what an extension of one of the type's traits gives it, unless that
 has type parameters of its own. A subscript counts when it takes the
-type the trait's takes, by whatever name, a `var` one too. The `[i]`
-built into `Bytes`, arrays, maps and `Text` does not count, nor does a
-subscript that an extension of another trait gives.
+type the trait's takes, by whatever name: a `let` or a `var` one where
+the trait asks with `let`, a `var` one where it asks with `var`. The
+`[i]` built into `Bytes`, arrays, maps and `Text` does not count, nor
+does a subscript that an extension of another trait gives.
 
 - A trait can be implemented for a type at most once in a program.
 - Because a type has one function of each name, a type implements two

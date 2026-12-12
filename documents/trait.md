@@ -615,7 +615,10 @@ let top<C:Container<E>, E:Comparable>(c:C):E? { c.largest }
 
 // A standard trait is extended the same way.
 extend Sequence<Element:Comparable> {
-  let .least:Element? { .sorted { $0 < $1 }.first }
+  let .median:Element? {
+    let all = .sorted()
+    all.slice(all.count / 2, all.count).first
+  }
 }
 
 let main() {
@@ -623,8 +626,8 @@ let main() {
   say("1: ", Box([3, 9, 4]).largest)
   say("2: ", Box([Opaque(1)]).size)
   say("3: ", top(Box(['b', 'a'])))
-  say("4: ", [2.5, 1.5].least)
-  say("5: ", 'tsugi'.least)
+  say("4: ", [2.5, 1.5].median)
+  say("5: ", 'tsugi'.median)
 }
 ```
 
@@ -633,8 +636,8 @@ let main() {
 1: some(9)
 2: 1
 3: some(b)
-4: some(1.5)
-5: some(g)
+4: some(2.5)
+5: some(s)
 ```
 
 - It names every parameter of the trait, in order, under the trait's
@@ -653,9 +656,9 @@ let main() {
 - An extension that [counts](#what-the-type-already-has) such a
   function for another trait asks its type parameter for the same:
   `extend Box<T:Printable>:Labelled {}`.
-- Core gives every sequence `joined` and `splitted` so: of one whose
-  elements are `Joinable`, and of one whose elements are `Equatable`.
-  See [Sequence](Sequence.md#in-order).
+- Core gives sequences `joined`, `splitted`, `sorted()`, `min` and
+  `max` so: of one whose elements are `Joinable`, `Equatable` or
+  `Comparable`. See [Sequence](Sequence.md#in-order).
 
 ## Generic functions
 

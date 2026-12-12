@@ -1,0 +1,41 @@
+// `sorted()`, `min` and `max` of a sequence of `Comparable` elements, and
+// `sort()` of such an array; `sorted(by:)` and `sort(by:)` of any.
+struct Opaque { .n:I64 }
+
+struct Countdown { .from:I64 }
+
+extend Countdown:Sequence<I64> {
+  let .iterator():Iterator<I64> {
+    var left = [.from]
+    Iterator({
+      if left[0] <= 0 { return nil }
+      left[0] -= 1
+      .some(left[0] + 1)
+    })
+  }
+}
+
+let least<E:Comparable, S:Sequence<E>>(s:S):E? { s.min }
+
+let main() {
+  let xs = [3, 1, 4, 1, 5]
+  say('0: ', xs.sorted(), ' ', xs.sorted(by: { a, b in a > b }))
+  say('1: ', xs.sorted { $0 > $1 }, ' ', xs.min, ' ', xs.max)
+  say('2: ', Countdown(4).sorted(), ' ', Countdown(4).min, ' ', Countdown(0).max)
+  say('3: ', Set([5, -1]).sorted(), ' ', [2.5, -1.0].sorted(), ' ', (3 ... 9).max)
+  say('4: ', 'banana'.sorted(), ' ', 'banana'.min, ' ', 'banana'.sorted(by: { a, b in a > b }))
+  let os = [Opaque(2), Opaque(1)]
+  say('5: ', os.sorted(by: { a, b in a.n < b.n }).map { $0.n })
+  var ys = [2, 7, 1]
+  ys.sort()
+  say('6: ', ys)
+  ys.sort(by: { a, b in a > b })
+  say('7: ', ys)
+  var zs = [Opaque(3), Opaque(1)]
+  zs.sort(by: { a, b in a.n < b.n })
+  say('8: ', zs.map { $0.n })
+  say('9: ', least(['pear', 'apple']), ' ', ['b': 1, 'a': 2].map { $0.key }.max)
+  say('10: ', [[2, 1], [1, 5]].sorted(), ' ', [[2], [1, 9]].min)
+  say('11: ', ['b', 'a'].lazy.sorted(), ' ', ['x'].lazy.map { $0 }.max)
+  say('12: ', [1, 1].lazy.filter { $0 > 1 }.min)
+}

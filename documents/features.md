@@ -134,10 +134,10 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   final sigma, with `language: 'tr'`, `'az'` or `'lt'` for theirs;
   `s.title()`, `s.ucfirst()` and `s.lcfirst()` in title case;
   `s.graphemes`; `s.trim()`, `s.trimStart()`, `s.trimEnd()`,
-  `s.padStart(n, with: f)`, `s.padEnd(n)`, `s.repeat(n)`, `s.reversed()`
-  and `s.sorted(by: f)`, by characters; and of a code point, a `U32`,
-  `.name`, `.category`, `.isLetter` and the like, `.combining`, `.upper`,
-  `.decomposition`, `.script` and `.hasProperty('Emoji')`
+  `s.padStart(n, with: f)`, `s.padEnd(n)`, `s.repeat(n)`, `s.reversed()`,
+  `s.sorted(by: f)` and `s.sorted()`, by characters; and of a code
+  point, a `U32`, `.name`, `.category`, `.isLetter` and the like,
+  `.combining`, `.upper`, `.decomposition`, `.script` and `.hasProperty('Emoji')`
 - arrays: `[T]` (or `Array<T>`), written `[1, 2, 3]`, which grows at its end: `xs.push(x)`
   and `xs.pop()`
 - maps: `[K:V]` (or `Map<K, V>`), written `['a': 1, 'b': 2]` or `[:]` when
@@ -367,8 +367,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `xs.reduce(into: 0) { (var sum, x) in sum += x }` where the function
   changes what it is given. `s.iterator()` is one
   walk, whose `next()` is the next element or `nil`. One of `Equatable`
-  elements has `splitted`, and one of `Joinable` elements `joined`:
-  `Set(['a', 'b']).joined(separator: ',')`
+  elements has `splitted`, one of `Joinable` elements `joined`:
+  `Set(['a', 'b']).joined(separator: ',')`, and one of `Comparable`
+  elements `sorted()`, `min` and `max`
 - a word of the language can be a name after a `.` or `::`:
   `a.union(b)`, `let .in(other:Self):Bool`
 - sets: `Set([3, 1, 3])` holds each value once, with `has`, `insert`,

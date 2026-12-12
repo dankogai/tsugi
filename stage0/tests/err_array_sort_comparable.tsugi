@@ -1,0 +1,6 @@
+struct Opaque { .n:I64 }
+
+let main() {
+  var xs = [Opaque(2), Opaque(1)]
+  xs.sort()
+}

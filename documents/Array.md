@@ -49,11 +49,12 @@ let main() {
 | `xs ++ ys`       | `[T]`   | a new array of the elements of both                     |
 | `xs.reverse()`   |         | turns the array round, in place                         |
 | `xs.sort(by: f)` |         | sorts it in place: `f(a, b)` is whether `a` goes first  |
+| `xs.sort()`      |         | sorts it in place from the least up, if `T:Comparable` |
 
 - An array is a [sequence](Sequence.md), with all that every sequence
   has: `xs.reversed()` and `xs.sorted(by: f)` are new arrays, and
-  `xs.splitted(separator: x)` and `parts.joined(separator: sep)` are
-  [there too](Sequence.md#in-order).
+  `xs.sorted()`, `xs.min`, `xs.max`, `xs.splitted(separator: x)` and
+  `parts.joined(separator: sep)` are [there too](Sequence.md#in-order).
 
 - An array is changed only through a `var`: `push`, `pop`, `xs[i] = x`,
   `reverse` and `sort` are errors on a `let`. `let ys = xs` is a

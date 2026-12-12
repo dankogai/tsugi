@@ -14029,6 +14029,9 @@ e) {
     reads:Bool,
   ):ast.Type {
     var name = .global(written)
+    // The name as written, when that of the first argument was added to
+    // it: `sort` of `xs.sort(by: f)`.
+    var spelled = \'\'
     // The names the arguments are given, one for each up to the last
     // named one, \'\' where none is written.
     var labels = match e.node {
@@ -14137,6 +14140,7 @@ e) {
               let long = short ++ capital(labels[0])
               if .isFunction(t, long) {
                 // The name has done its work, and is not a parameter\'s.
+                spelled = short
                 m = long
                 labels = [\'\'] ++ labels.slice(1, labels.count)
               }
@@ -14232,6 +14236,7 @@ e) {
         let at = called.find(\'::\') ?? -2
         shown = called.slice(at + 2, called.count)
       }
+      if spelled != \'\' { shown = spelled }
       var given = args
       var least = params.count
       for n in 0 ..< f.defaults.count {

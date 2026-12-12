@@ -1,0 +1,3 @@
+struct Opaque { .n:I64 }
+
+let main() { say([Opaque(1)].sorted().count) }

@@ -1,0 +1,1 @@
+err_sequence_sorted_comparable.tsugi:3:18: error: `Opaque` does not implement `Comparable`

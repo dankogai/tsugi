@@ -4618,6 +4618,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         let owner: Type | undefined = undefined;
         // 1 when the call is `value.name(...)`.
         let skip = 0;
+        // The name as written, when that of the first argument was added
+        // to it: `sort` of `xs.sort(by: f)`.
+        let spelled: string | undefined = undefined;
         const callee = e.callee;
         if (name === undefined && callee.k === "static") {
           const s = typeMember(callee);
@@ -4652,6 +4655,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               const f = onValue(t, long);
               if (f !== undefined && !f.prop) {
                 // The name has done its work, and is not a parameter's.
+                spelled = callee.name;
                 callee.name = long;
                 e.labels = ["", ...e.labels!.slice(1)];
               }
@@ -4739,7 +4743,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const params = f.params.map((t) => subst(t, env));
           // A function of a type is shown as written: `split`, `Point::origin`.
           const at = name.indexOf("::");
-          const shown = skip === 1
+          const shown = spelled !== undefined
+            ? spelled
+            : skip === 1
             ? name.slice(at + 2)
             : name.startsWith("core.")
             ? name.slice(5)

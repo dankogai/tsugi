@@ -1810,17 +1810,26 @@ the first element that settles them, and `lazy`, which asks for nothing.
 
 A name in the past tense gives a new value; the same name in the present
 tense changes what it is asked of, in place. Arrays, `Bytes` and `Text`
-have functions of their own, and a sequence of `Equatable` or of
-`Joinable` elements two more, from extensions of `Sequence` with
-[bounds](#traits):
+have functions of their own, and a sequence of `Equatable`, of
+`Joinable` or of `Comparable` elements more, from extensions of
+`Sequence` with [bounds](#traits):
 
 | Function                | Of                 | Result      | Is                                         |
 | ----------------------- | ------------------ | ----------- | ------------------------------------------ |
 | `s.reversed()` `s.sorted(by: f)` | `Bytes`, `Text`    | the same type | as for any sequence; a Text by characters  |
 | `s.reverse()` `s.sort(by: f)` | `[T]`, `Text`      |             | the same as `reversed` and `sorted`, in place |
+| `s.sorted()`            | `Sequence<T>`, `T:Comparable` | `[T]`; `Bytes`, `Text` | the elements from the least up: `sorted(by: { $0 < $1 })` |
+| `s.sort()`              | `[T]`, `T:Comparable`; `Text` |      | the same, in place                         |
+| `s.min` `s.max`         | `Sequence<T>`, `T:Comparable` | `T?` | the first of the least or the greatest elements; `nil` if there are none |
 | `s.splitted(separator: sep)` | `Bytes`, `Text`    | `[Bytes]`, `[Text]` | the pieces between each `sep`, one more than there are separators |
 | `xs.splitted(separator: x)` | `Sequence<T>`, `T:Equatable` | `[[T]]` | the pieces between each element equal to `x` |
 | `parts.joined(separator: sep)` | `Sequence<T>`, `T:Joinable` | `T` | `parts` one after another, `sep` between each two |
+
+`s.sorted(by: f)` is the function `sortedBy` and `s.sort(by: f)` is
+`sortBy`, which are of any sequence and any array; `sorted` and `sort`
+take `by` too, `{ $0 < $1 }` if it is left out. A closure written after
+the call has no name, so `s.sorted { ... }` is `sorted`, of `Comparable`
+elements only.
 
 ```ts
 trait Joinable { let .between(parts:[Self]):Self }
@@ -2115,7 +2124,7 @@ knows about UTF-8 or about upper and lower case.
 | `s.toPercent(keep: k)` | `Bytes` | `s` percent-encoded: letters, digits, `-`, `.`, `_`, `~` and the bytes of `k` as they are, every other byte `%` and two hex digits in upper case; `k` is `''` if left out |
 | `Bytes(percent: s)` `Bytes::fromPercent(s)` | `Bytes?` | the Bytes that `s` percent-encodes, each `%` and two hex digits the byte they are; `nil` if a `%` lacks its two digits |
 | `s.reversed()` `s.sorted(by: f)` | `Bytes` | the bytes the last first, or in the order `f` says |
-| `s.reverse()` `s.sort(by: f)` |          | the same, changing `s` in place                             |
+| `s.sorted()`            | `Bytes` | the bytes from the least up                                 |
 | `s.escape()`            | `Bytes` | `s` as a literal writes it, in printable ASCII: `\n` `\t` `\r` `\0` `\\` `\'` `\"`, and `\xNN` in lower-case hex for every other byte that is not |
 | `s.unescape()`          | `Bytes?` | the Bytes a literal with `s` between its quotes is; `nil` for a `\` that begins no escape |
 | `s.text()` `Text(s)`    | `Text`         | `s`, which must be ASCII: a byte past `~`, 0x7e, traps      |

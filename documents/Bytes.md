@@ -239,10 +239,12 @@ characters of UTF-8 or, with `/.../b`, as bytes.
 | `s.trim()`               | `Bytes`   | `s` without the white space at either end       |
 | `s.reversed()`           | `Bytes`   | the bytes of `s`, the last first                |
 | `s.sorted(by: f)`        | `Bytes`   | the bytes of `s` in the order `f` says          |
+| `s.sorted()`             | `Bytes`   | the bytes of `s` from the least up              |
 
 - `separator:` may be left out: `s.splitted(',')`.
 - `sorted` is as for [any sequence](Sequence.md#in-order):
-  `f(a, b)` is whether `a` goes before `b`.
+  `f(a, b)` is whether `a` goes before `b`. `s.min` and `s.max` are a
+  `Byte?`.
 
 ```typescript
 let main() {

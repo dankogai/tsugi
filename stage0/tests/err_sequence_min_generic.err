@@ -1,0 +1,1 @@
+err_sequence_min_generic.tsugi:1:39: error: `E` is not known to implement `Comparable`; declare it `E:Comparable`

@@ -601,9 +601,11 @@ let main() {
 | `s.repeat(n)`               | `s` `n` times over                                       |
 | `s.reversed()`              | its characters the other way round                       |
 | `s.sorted(by: f)`           | its characters in the order `f` says                     |
+| `s.sorted()`                | its characters from the least up                         |
+| `s.min` `s.max`             | its least and its greatest character, a `Character?`     |
 | `s.splitted(separator: sep)` | the pieces of `s` between each `sep`, a `[Text]`         |
 | `parts.joined(separator: sep)` | the Texts `parts` with `sep` between each two            |
-| `s.reverse()` `s.sort(by: f)` | the same as `reversed` and `sorted`, changing `s` in place |
+| `s.reverse()` `s.sort(by: f)` `s.sort()` | the same as `reversed` and `sorted`, changing `s` in place |
 
 - The names are JavaScript's. A name in the past tense gives a new
   Text; the same name in the present tense changes `s` itself, as

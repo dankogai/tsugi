@@ -1,0 +1,1 @@
+err_sequence_sorted_trailing.tsugi:4:18: error: `Opaque` does not implement `Comparable`

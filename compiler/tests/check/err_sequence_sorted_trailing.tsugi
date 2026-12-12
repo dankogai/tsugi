@@ -1,0 +1,4 @@
+// A function without `by:` is the one of `Comparable` elements.
+struct Opaque { .n:I64 }
+
+let main() { say([Opaque(1)].sorted { $0.n < $1.n }.count) }

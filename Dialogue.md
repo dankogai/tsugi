@@ -1171,3 +1171,21 @@ so the array keeps its own as well, which is called in place of the
 trait's, as `Bytes` and `Text` keep their own `sorted` and `splitted`.
 Nothing else was added: `sorted()` of `Comparable` elements, `min`,
 `max` and the like would be new functions, not the new form put to use.
+
+"Now give sequences of Comparable elements `sorted()`, `min` and
+`max`". They are in `extend Sequence<Element:Comparable>`, with `sort()`
+for arrays and a `Text` beside them. A trait has each name once, and
+`sorted(by:)` was already `sorted`; so it is now the function
+`sortedBy`, which `xs.sorted(by: f)` finds by the name of its argument
+as `xs.prefix(while: f)` finds `prefixWhile`, and `sorted` takes a
+`by` that is `{ $0 < $1 }` if left out, as `sion.sorted()` did. So
+`sorted()`, `sorted(by: f)` and `sorted { ... }` all work, the last only
+of `Comparable` elements, since a closure after the call has no name;
+`sort` is the same. `Bytes`, `Text`, `SION` and `JSON` had `sorted(by:)`
+of their own, and each now has its own `sortedBy` too, or the trait's
+would be found first. `min` and `max` are properties, as `first` is,
+and give the first of the least or the greatest, or `nil`. A message
+about such a call used to show the longer name, "which `sortBy`
+changes": it now shows the name as written. The documents said that
+`Bytes` has `reverse()` and `sort(by:)`, which it never had; they no
+longer do.

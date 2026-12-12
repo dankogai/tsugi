@@ -116,23 +116,39 @@ let main() {
 `sorted(by: f)` puts the elements in the order that `f` says: `f(a, b)`
 is whether `a` goes before `b`. Elements of which neither goes before the
 other keep the order they had, so sorting by one thing after sorting by
-another keeps the first order among equals.
+another keeps the first order among equals. Where the elements are
+`Comparable`, `sorted()` puts them from the least up, and `min` and
+`max` are the least and the greatest.
 
 A name in the past tense gives a new value and leaves the sequence as it
 was; the same name in the present tense changes the sequence itself, in
-place, and so is declared `var` and called only on a `var`. Arrays,
-`Bytes` and `Text` have both:
+place, and so is declared `var` and called only on a `var`. Arrays and
+`Text` have both, and `Bytes` the past tense:
 
 | Gives a new one         | Changes it in place | Is                              |
 | ----------------------- | ------------------- | ------------------------------- |
 | `s.reversed()`          | `s.reverse()`       | the last first                  |
 | `s.sorted(by: f)`       | `s.sort(by: f)`     | in the order `f` says           |
+| `s.sorted()`            | `s.sort()`          | from the least up               |
+| `s.min` `s.max`         |                     | the least and the greatest element, or `nil` |
 | `parts.joined(separator: sep)` |              | `parts` with `sep` between each two |
 | `s.splitted(separator: sep)` |                | the pieces between each `sep`   |
 
 - Of `Bytes`, `reversed` and `sorted` give `Bytes`, and of a `Text` a
   `Text`, sorted by its characters. Of any other sequence they give an
   array.
+- `sorted()`, `sort()`, `min` and `max` are of a sequence whose
+  elements are `Comparable`, as numbers, characters, `Bytes`, `Text`s
+  and arrays of them are, and go by `<`. `sorted(by:)` and `sort(by:)`
+  are of any.
+- `min` and `max` are the first of the least or the greatest where more
+  than one is, and `nil` if there are no elements. They are properties,
+  as `first` is, and walk every element.
+- `s.sorted(by: f)` is the function `sortedBy`, as `s.prefix(while: f)`
+  is `prefixWhile`; `sorted` takes a `by` too, which is `{ $0 < $1 }`
+  if left out. A closure after the call has no name, so
+  `s.sorted { $0 > $1 }` is `sorted`, and asks the elements to be
+  `Comparable`: of any others write `by:`. The same is so of `sort`.
 - `joined` is of any sequence whose elements are
   [`Joinable`](#joinable), `Bytes`, `Text`s or arrays: an array of
   them, a set, a lazy sequence. It gives one of the same kind as the
@@ -170,6 +186,11 @@ let main() {
   }))
   say("10: ", (1 ... 7).splitted(separator: 4))
   say("11: ", Set(['b', 'a', 'b']).joined(separator: '+'))
+  say("12: ", xs.sorted(), " ", xs.min, " ", xs.max)
+  say("13: ", (1 ..< 5).sorted { $0 > $1 }, " ", "tsugi".max)
+  var zs = [2.5, -1.0, 0.5]
+  zs.sort()
+  say("14: ", zs, " ", Set(['kiwi', 'fig']).min, " ", xs.filter { $0 > 5 }.max)
 }
 ```
 
@@ -186,6 +207,9 @@ let main() {
 9: [to, be, or, to, be, not]
 10: [[1, 2, 3], [5, 6, 7]]
 11: b+a
+12: [1, 1, 3, 4, 5] some(1) some(5)
+13: [4, 3, 2, 1] some(u)
+14: [-1, 0.5, 2.5] some(fig) nil
 ```
 
 ### `Joinable`

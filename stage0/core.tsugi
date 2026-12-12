@@ -4726,10 +4726,10 @@ extend Sequence {
     out
   }
 
-  // The elements in the order that `by` says, where `by(a, b)` is whether
-  // `a` goes before `b`. Elements of which neither goes before the other
-  // keep their order.
-  let .sorted(by:(Element, Element):Bool):[Element] {
+  // `sorted(by:)`: the elements in the order that `by` says, where
+  // `by(a, b)` is whether `a` goes before `b`. Elements of which neither
+  // goes before the other keep their order.
+  let .sortedBy(by:(Element, Element):Bool):[Element] {
     var out = .array()
     sortValues(var out, by)
     out
@@ -4786,6 +4786,42 @@ extend Sequence<Element:Equatable> {
   }
 }
 
+// What a sequence of what is in an order has.
+extend Sequence<Element:Comparable> {
+  // The elements from the least up, or in the order that `by` says.
+  let .sorted(by:(Element, Element):Bool = { $0 < $1 }):[Element] {
+    .sortedBy(by)
+  }
+
+  // The least element, the first of them if more than one is; nil if
+  // there are none.
+  let .min:Element? {
+    let it = .iterator()
+    var least = it.next()
+    while true {
+      match it.next() {
+        .some(x) => { if let m = least { if x < m { least = .some(x) } } }
+        nil => break,
+      }
+    }
+    least
+  }
+
+  // The greatest element, the first of them if more than one is; nil if
+  // there are none.
+  let .max:Element? {
+    let it = .iterator()
+    var most = it.next()
+    while true {
+      match it.next() {
+        .some(x) => { if let m = most { if m < x { most = .some(x) } } }
+        nil => break,
+      }
+    }
+    most
+  }
+}
+
 // An array has `joined` and `splitted` of its own, which count along it
 // in place of walking it, and so are quicker.
 extend Array<T:Joinable> {
@@ -4796,8 +4832,13 @@ extend Array<T> {
   // Turns the array round, in place.
   var .reverse() { reverseValues(var self) }
 
-  // Sorts the array in place, as `sorted(by:)` gives it.
-  var .sort(by:(T, T):Bool) { sortValues(var self, by) }
+  // `sort(by:)`: sorts the array in place, as `sorted(by:)` gives it.
+  var .sortBy(by:(T, T):Bool) { sortValues(var self, by) }
+}
+
+extend Array<T:Comparable> {
+  // Sorts it in place, from the least up or as `by` says.
+  var .sort(by:(T, T):Bool = { $0 < $1 }) { sortValues(var self, by) }
 }
 
 extend Array<T:Equatable> {
@@ -5393,11 +5434,14 @@ extend Bytes {
   // The bytes in the order that `by` says, where `by(a, b)` is whether `a`
   // goes before `b`. Bytes of which neither goes before the other keep
   // their order.
-  let .sorted(by:(Byte, Byte):Bool):Bytes {
+  let .sortedBy(by:(Byte, Byte):Bool):Bytes {
     var xs = self.array()
     sortValues(var xs, by)
     bytes(xs)
   }
+
+  // The bytes from the least up, or in the order that `by` says.
+  let .sorted(by:(Byte, Byte):Bool = { $0 < $1 }):Bytes { .sortedBy(by) }
 
   // The lines of the text. Each ends at a newline, which is left out along with a
   // carriage return before it; the last one need not end in a newline.
@@ -8432,15 +8476,24 @@ extend Text {
   // Its characters in the order that `by` says, where `by(a, b)` is
   // whether `a` goes before `b`. Characters of which neither goes before
   // the other keep their order.
-  let .sorted(by:(Character, Character):Bool):Text {
+  let .sortedBy(by:(Character, Character):Bool):Text {
     var cs = self.array()
     sortValues(var cs, by)
     Text { _bytes: cs.map({ c in c._bytes }).joined(separator: '') }
   }
 
+  // Its characters from the least up, or in the order that `by` says.
+  let .sorted(by:(Character, Character):Bool = { $0 < $1 }):Text {
+    .sortedBy(by)
+  }
+
   // Sorts its characters in place, as `sorted(by:)` gives them.
-  var .sort(by:(Character, Character):Bool) {
-    ._bytes = .sorted(by: by)._bytes
+  var .sortBy(by:(Character, Character):Bool) {
+    ._bytes = .sortedBy(by)._bytes
+  }
+
+  var .sort(by:(Character, Character):Bool = { $0 < $1 }) {
+    ._bytes = .sortedBy(by)._bytes
   }
 
   // The pieces between each `separator`: always one more piece than there
@@ -24613,7 +24666,10 @@ extend SION {
   // The value with the keys of every dictionary in it in order: that of
   // `<`, or the one that `by` says, which is whether its first key is
   // before its second. Whatever writes the value then writes them so.
-  let .sorted(by:(SION, SION):Bool = { $0 < $1 }):SION {
+  let .sorted(by:(SION, SION):Bool = { $0 < $1 }):SION { .sortedBy(by) }
+
+  // `sorted(by:)`, which a SION has of its own, not of a sequence.
+  let .sortedBy(by:(SION, SION):Bool):SION {
     match self {
       .array(items) => {
         var out:[SION] = []
@@ -24637,7 +24693,10 @@ extend SION {
 extend JSON {
   // The value with the keys of every object in it in order: that of
   // `<`, or the one that `by` says.
-  let .sorted(by:(Text, Text):Bool = { $0 < $1 }):JSON {
+  let .sorted(by:(Text, Text):Bool = { $0 < $1 }):JSON { .sortedBy(by) }
+
+  // `sorted(by:)`, which a JSON has of its own, not of a sequence.
+  let .sortedBy(by:(Text, Text):Bool):JSON {
     match self {
       .array(items) => {
         var out:[JSON] = []

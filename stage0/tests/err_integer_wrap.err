@@ -1,0 +1,1 @@
+err_integer_wrap.tsugi:2:32: error: `T` is not known to have a function `plusNocheck`; give it a trait that does

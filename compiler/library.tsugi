@@ -15584,8 +15584,7 @@ t))
 ,
           )
         }
-        if name == \'bits\' && (ast.isInteger(t) || isBig(t) || k == \'byte\') \
-{
+        if name == \'bits\' && (ast.isInteger(t) || isBig(t)) {
           // The bits of a number are the number: what is assigned to
           // `n.bits`, as `n.bits[i] = true` does once it has changed its
           // copy of them, is put in `n`.

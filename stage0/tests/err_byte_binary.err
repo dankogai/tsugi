@@ -1,0 +1,1 @@
+err_byte_binary.tsugi:3:18: error: `Byte` does not implement `BinaryInteger`

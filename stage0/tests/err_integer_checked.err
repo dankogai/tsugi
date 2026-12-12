@@ -1,0 +1,1 @@
+err_integer_checked.tsugi:2:11: error: `T` is not known to have a function `plusChecked`; give it a trait that does

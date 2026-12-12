@@ -1,0 +1,6 @@
+// What is put in order must be told apart too.
+struct Version { .major:I64 }
+extend Version:Comparable {
+  let .less(b:Version):Bool { .major < b.major }
+}
+let main() { say(Version(1) < Version(2)) }

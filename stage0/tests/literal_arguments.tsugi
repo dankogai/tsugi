@@ -41,5 +41,5 @@ let main() {
   say((after(Byte('a')), Byte('a').advanced(by: 2), Byte('\n').u8))
   let z = Byte('z')
   say((z, span(Byte('a'), z), [Byte('o'), Byte('k')], Byte('\xff').u8))
-  say((Byte('a') == b, Byte('t') == b, Byte('a').bits.count))
+  say((Byte('a') == b, Byte('t') == b, Byte('a').u8.bits.count))
 }

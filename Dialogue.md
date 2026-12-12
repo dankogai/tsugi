@@ -1017,3 +1017,20 @@ language, and of the types only the numbers. The arrows from
 `Equatable`, `Comparable`, `Hashable` and `Printable` to the types were
 drawn first and taken out again, sixteen of them crossing everything
 else; one sentence under the graph says what they said.
+
+"Before moving forward, let's fix our current trait hierarchy." The tree,
+once drawn, showed what was wrong with it. "`Comparable` must be
+`Equatable`": it refines it now, as `Hashable` does. "`SignedInteger`,
+`UnsignedInteger` and other Integers all must inherit `Integer`": they
+do, and since a BigInt is a signed integer with no greatest, `Integer`
+was split as Swift splits it. `Integer` is what every integer has, BigInt
+too, `%`, `i64`, `fromI64` and `parse`; a new `FixedWidthInteger` refines
+it and `Strideable` and takes the rest, `T::max`, `&+` and `plusChecked`.
+`BinaryInteger`, what has `bits`, is under `Integer` as well, which a
+Byte is not, so a Byte lost its `bits`: `b.u8.bits` has them. "DO NOT
+OMIT `Range`, `Array`, `Map` and `Set` which all inherit `Sequence`.
+Where is `Text`? and `Bytes`?" The tree had drawn only the numbers; it
+draws every type of a trait beyond the four standard ones now, all
+thirteen sequences among them, and a table under it says which type is
+`Equatable`, `Comparable`, `Hashable` and `Printable`, where arrows had
+been left out for a sentence.

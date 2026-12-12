@@ -118,6 +118,8 @@ extend BigInt:Arithmetic {
 extend BigInt:Numeric {
   let .abs():BigInt { jsAbs(self) }
 }
+// `i64`, `fromI64`, `rem` and `parse` are above.
+extend BigInt:Integer {}
 extend BigInt:SignedInteger {
   let .unaryMinus():BigInt { jsNeg(self) }
 }

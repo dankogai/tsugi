@@ -1002,7 +1002,7 @@ Three traits stand behind operators and `print` (a fourth, `Hashable`, is for
 
 ```ts
 trait Equatable  { let .equals(b:Self):Bool }
-trait Comparable { let .less(b:Self):Bool }
+trait Comparable: Equatable { let .less(b:Self):Bool }
 trait Printable  { let .text():Text }
 ```
 
@@ -1018,7 +1018,9 @@ trait Printable  { let .text():Text }
 | `x.toString()` `Text(x)` | `x.text()`             |
 
 The operands are evaluated once each, left first, whichever way round `less`
-is then called.
+is then called. `Comparable` refines `Equatable`: what is put in order is
+told apart as well, so a type is made `Equatable` before it is
+`Comparable`, and a `T:Comparable` has `==`.
 
 These types implement them from the start:
 
@@ -1039,7 +1041,7 @@ generic code too, so `nan <= nan` is false as IEEE 754 has it. For every
 other type `<=` and `>=` are defined by `less` as above, which for an array
 holding a `nan` makes them true where `<` is false.
 
-Nine traits sort the number types, and each type implements those that
+Ten traits sort the number types, and each type implements those that
 fit it:
 
 ```ts
@@ -1052,17 +1054,20 @@ trait Strideable: Comparable {
   let ::max:Self; let ::min:Self
   let .advanced(by:Int64):Self; let .distance(to:Self):Int64
 }
-trait Integer: Numeric + Equatable + Comparable + Printable + Strideable {
-  let .i64:Int64; let ::fromI64(x:Int64):Self; let .hex:Text
+trait Integer: Numeric + Comparable + Printable {
+  let .i64:Int64; let ::fromI64(x:Int64):Self
   let .rem(y:Self):Self
+  let ::parse(s:Bytes):Self?
+}
+trait FixedWidthInteger: Integer + Strideable {
+  let .hex:Text
   let .plusNocheck(y:Self):Self; let .minusNocheck(y:Self):Self
   let .timesNocheck(y:Self):Self; let .divNocheck(y:Self):Self
   let ::pow(base:Self, exponent:Self, mod:Self):Self
-  let ::parse(s:Bytes):Self?
 }
-trait SignedInteger   { let .unaryMinus():Self }
-trait UnsignedInteger {}
-trait BinaryInteger   {}  // what has `.bits`
+trait SignedInteger: Integer { let .unaryMinus():Self }
+trait UnsignedInteger: Integer {}
+trait BinaryInteger: Integer {}  // what has `.bits`
 trait ElementaryFunctions {
   let ::exp(x:Self):Self; let ::log(x:Self):Self
   let ::pow(x:Self, y:Self):Self; let .sqrt():Self
@@ -1091,10 +1096,12 @@ trait FloatingPoint: Numeric + ElementaryFunctions + Printable {
 every `Numeric` type, and `Complex<F>`, which is not `Numeric` since its
 `abs` is a float.
 `Numeric` is every integer and float type, `BigInt`, and `Bool`, the
-integer of one bit; `Integer` every integer type, each of which is also
-`SignedInteger` or `UnsignedInteger`; `BinaryInteger` is every integer
-type, `Byte` and `BigInt`, and gives them
-[`bits`](Integers.md#one-by-one); and
+integer of one bit; `Integer` every integer type and `BigInt`, each of
+which is also `SignedInteger` or `UnsignedInteger`, and a
+`BinaryInteger`, which gives them [`bits`](Integers.md#one-by-one);
+`FixedWidthInteger` is the integer types of a fixed size, `I8` to
+`U64`, which have a greatest and a least and arithmetic that wraps
+around; and
 `FloatingPoint` is `Float64` and `Float32`, and asks for the functions of
 JavaScript's `Math`, which [FloatingPoint.md](FloatingPoint.md#the-functions-of-math)
 lists. `ElementaryFunctions` has those of them that complex numbers have
@@ -1106,7 +1113,7 @@ the same for a float, rounding. `x.abs()` of the least value
 of a signed integer type traps. Arithmetic on a type parameter bound by
 a number trait calls the functions it asks for, which are the
 operators': `a.plus(b)` is `a + b` and `a.plusNocheck(b)` is `a &+ b`.
-Every `Integer` also has `a.plusChecked(b)`, `minusChecked`,
+Every `FixedWidthInteger` also has `a.plusChecked(b)`, `minusChecked`,
 `timesChecked`, `divChecked`, `remChecked` and `powChecked`, which give a
 `Result<T, ArithmeticError>`: the number, or `.err(.overflow)` or
 `.err(.divisionByZero)` where the operator would trap. See
@@ -1709,7 +1716,8 @@ struct BigInt { ... }
 
 `Complex<F>` of a `FloatingPoint` `F` is a complex number, with the
 arithmetic operators, C11's functions and Annex G's special values;
-`GaussianInt<I>` of an `Integer` `I` is one with integer parts, whose
+`GaussianInt<I>` of a `FixedWidthInteger` `I` is one with integer
+parts, whose
 `/` rounds to the nearest. `y.i` is `yi` of any number `y`.
 [Complex.md](Complex.md) has them in full. A `BigInt` is an integer of
 any size, written `42n`: [BigInt.md](BigInt.md).
@@ -2068,7 +2076,7 @@ knows about UTF-8 or about upper and lower case.
 | `s.text()` `Text(s)`    | `Text`         | `s`, which must be ASCII: a byte past `~`, 0x7e, traps      |
 | `Int64::parse(s)`       | `I64?`  | the integer that `s` is; a function of `Int64`, not `Bytes` |
 | `U8::parse(s)` and each other integer type | that type, optional | the same, and `nil` too if the integer does not fit the type |
-| `n.bits`                | `Bits<Int64>`, or of the type of `n` | the bits of the integer `n` as a [sequence](#sequences) of `Bool`, the lowest first, with `count`; `n.bits[i]` is read, and set in a `var` `n`; a `Byte` and a `BigInt` have it too; see [Integers.md](Integers.md#one-by-one) |
+| `n.bits`                | `Bits<Int64>`, or of the type of `n` | the bits of the integer `n` as a [sequence](#sequences) of `Bool`, the lowest first, with `count`; `n.bits[i]` is read, and set in a `var` `n`; a `BigInt` has it too; see [Integers.md](Integers.md#one-by-one) |
 | `b.flip()`              |         | turns the `Bool` `b` over where it is, a `var`, an element or a field: `n.bits[i].flip()` |
 | `n.text(radix: r, sign: s, prefix: p)` | `Text`         | the integer `n` in base `r`, 2 to 36, 10 if left out; `+` before a positive `n` if `s`, and `0x`, `0o` or `0b` for 16, 8 and 2 if `p`; see [Integers.md](Integers.md#in-other-bases) |
 | `n.hex` `n.oct` `n.bin` | `Text`         | `n.text(radix: 16, sign: true, prefix: true)` and the same of 8 and 2; no sign for an unsigned `n` |

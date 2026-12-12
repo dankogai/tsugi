@@ -363,9 +363,9 @@ true
 
 ## Traits
 
-`BigInt` is `Arithmetic`, `Numeric`, `SignedInteger`, `Equatable`,
-`Comparable`, `Hashable` and `Printable`, so a function of any of those
-takes one:
+`BigInt` is `Arithmetic`, `Numeric`, `Integer`, `SignedInteger`,
+`BinaryInteger`, `Equatable`, `Comparable`, `Hashable` and `Printable`,
+so a function of any of those takes one:
 
 ```typescript
 let sum<T:Numeric>(xs:[T], zero:T):T {
@@ -374,12 +374,15 @@ let sum<T:Numeric>(xs:[T], zero:T):T {
   total
 }
 
+let odd<T:Integer>(x:T):Bool { x % T::fromI64(2) != T::fromI64(0) }
+
 let main() {
   say(sum([1n, 2n ** 64n, 3n], 0n))
   var seen:[BigInt:Bytes] = [:]
   seen[2n ** 80n] = 'large'
   say(seen[1208925819614629174706176n] ?? 'none')
   say(Set([1n, 2n, 1n]).count)
+  say((odd(2n ** 64n + 1n), odd(7), odd(U8(8))))
 }
 ```
 
@@ -387,10 +390,12 @@ let main() {
 18446744073709551620n
 large
 2
+(true, true, false)
 ```
 
-It is not [`Integer`](trait.md), which asks for a greatest and a least
-value and for arithmetic that wraps around: a function of `T:Integer`
+It is an [`Integer`](trait.md#the-number-traits) as `Int64` is, and not
+a `FixedWidthInteger`, which asks for a greatest and a least value and
+for arithmetic that wraps around: a function of `T:FixedWidthInteger`
 does not take one.
 
 ## Traps

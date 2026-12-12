@@ -1,40 +1,30 @@
-// A Byte has its eight bits as an integer has its own: `b.bits[i]` is
-// the one worth 2^i of its number, read, set and flipped.
+// A Byte is no integer and has no bits of its own; its number has them,
+// `b.u8.bits`, and a changed number is made a Byte again with `.byte`.
 let upper(s:Bytes):Bytes {
   bytes(s.map({ c in
-    var up = c
-    if up.bits[6] && up.bits[5] { up.bits[5] = false }
-    up
+    var n = c.u8
+    if n.bits[6] && n.bits[5] { n.bits[5] = false }
+    n.byte
   }))
 }
 
 let main() {
   let s = 'tsugi'
-  say((s[0].bits, s[0].bits.count, s[0].bits[2], s[0].bits[7]))
-  // One in a variable is changed bit by bit.
-  var b = Byte(65)
-  b.bits[0] = false
-  b.bits[1].flip()
-  say((b, b.u8))
-  b.bits[7] = 1
-  say((b.u8, b.bits))
-  b.bits[7].flip()
-  // And so is an element of an array of them.
-  var bs = s.map({ $0 })
-  bs[0].bits[5] = 0
-  bs[1].bits[5].flip()
-  say((bs, bytes(bs), upper(s)))
-  // The view is a value that holds the Byte.
-  var view = b.bits
-  view[0] = true
-  say((view.of, b))
-  b.bits = view
-  say(b)
+  let t = s[0].u8
+  say((t.bits, t.bits.count, t.bits[2], t.bits[7]))
+  // The number in a variable is changed bit by bit.
+  var n = Byte(65).u8
+  n.bits[0] = false
+  n.bits[1].flip()
+  say((n.byte, n))
+  n.bits[7] = 1
+  say((n, n.bits))
+  n.bits[7].flip()
+  say((n.byte, upper(s)))
   // It is a sequence of Bools.
   var ones = 0
-  for bit in Byte(255).bits { ones += I64(bit) }
-  say((ones, Byte(0).bits.filter({ $0 }).count, count(Byte(7)), count(7)))
-  say(b.bits.map({ I64($0) }))
+  for bit in Byte(255).u8.bits { ones += I64(bit) }
+  say((ones, count(Byte(7).u8), count(7), count(BigInt(7))))
 }
 
 let count<N:BinaryInteger>(n:N):I64 { n.bits.filter({ $0 }).count }

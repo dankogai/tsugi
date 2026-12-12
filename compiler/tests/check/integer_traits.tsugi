@@ -1,0 +1,44 @@
+// Every integer trait is under `Integer`, which BigInt is of as well as
+// the integers of a fixed size; what only those have is asked of a
+// `FixedWidthInteger`.
+let odd<T:Integer>(x:T):Bool { x % T::fromI64(2) != T::fromI64(0) }
+let digits<T:Integer>(x:T):I64 { x.abs().text().bytes.count }
+let read<T:Integer>(like:T, s:Bytes):T { T::parse(s) ?? like }
+
+// A signed integer is an integer: `%` and `fromI64` beside `-x`.
+let mirror<T:SignedInteger>(x:T):T { -x % T::fromI64(10) }
+// One without a sign is one too.
+let half<T:UnsignedInteger>(x:T):T { x / T::fromI64(2) + x % T::fromI64(2) }
+// And one whose bits show.
+let evenBits<N:BinaryInteger>(n:N):Bool {
+  var ones = 0
+  for b in n.bits { if b { ones += 1 } }
+  !odd(n) && ones % 2 == 0
+}
+
+// Only a fixed size has a greatest, wraps around and overflows.
+let top<T:FixedWidthInteger>(x:T):T { T::max }
+let wrapped<T:FixedWidthInteger>(x:T):T { T::max &+ x }
+let fits<T:FixedWidthInteger>(a:T, b:T):Bool {
+  match a.plusChecked(b) {
+    .ok(_) => true,
+    .err(_) => false,
+  }
+}
+// It is an integer and steps, so a range is made of it.
+let upTo<T:FixedWidthInteger>(x:T):I64 {
+  var n = 0
+  for _ in T::fromI64(0) ..< x { n += 1 }
+  n
+}
+
+let main() {
+  say((odd(7), odd(U8(8)), odd(BigInt(9))))
+  say((digits(-1234), digits(BigInt(2) ** BigInt(100))))
+  say((read(0, '42'), read(U8(7), '256'), read(BigInt(0), '-99')))
+  say((mirror(123), mirror(I8(-7)), mirror(BigInt(45))))
+  say((half(U8(255)), half(U64(10))))
+  say((evenBits(6), evenBits(U16(4)), evenBits(BigInt(10))))
+  say((top(I8(0)), top(U16(0)), wrapped(I8(1)), wrapped(U8(2))))
+  say((fits(I8(100), 27), fits(I8(100), 28), upTo(U8(5))))
+}

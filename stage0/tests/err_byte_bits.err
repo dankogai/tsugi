@@ -1,1 +1,1 @@
-err_byte_bits.tsugi:3:3: error: Bytes are not changed: `b[n]` cannot be assigned to; build a `[Byte]` and make Bytes of it with `bytes(xs)`
+err_byte_bits.tsugi:3:8: error: a value of type Byte has no fields

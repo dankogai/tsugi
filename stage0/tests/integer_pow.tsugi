@@ -37,6 +37,6 @@ let main() {
   say(halves(9))
 }
 
-let power<I:Integer>(b:I, e:I, m:I):I { pow(b, e, mod: m) }
-let cube<I:Integer>(x:I):I { I::pow(x, I::fromI64(3), I::fromI64(0)) }
-let halves<I:Integer>(x:I):I { x.quotRem(I::fromI64(2)).quot }
+let power<I:FixedWidthInteger>(b:I, e:I, m:I):I { pow(b, e, mod: m) }
+let cube<I:FixedWidthInteger>(x:I):I { I::pow(x, I::fromI64(3), I::fromI64(0)) }
+let halves<I:FixedWidthInteger>(x:I):I { x.quotRem(I::fromI64(2)).quot }

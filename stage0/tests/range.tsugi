@@ -4,7 +4,7 @@
 
 let total(r:Range<I64>):I64 { r.reduce(0) { $0 + $1 } }
 
-let show<I:Integer + Comparable + Printable>(r:Range<I>) {
+let show<I:FixedWidthInteger>(r:Range<I>) {
   say(r.text().bytes ++ ': ' ++ r.count.text().bytes ++ ' of them, ' ++ r.array().text().bytes)
 }
 

@@ -6,7 +6,7 @@ let sum<T:Numeric>(xs:[T], zero:T):T {
   for x in xs { s = s + x }
   s
 }
-let wrapped<I:Integer>(a:I, b:I):I { a &* b &+ b }
+let wrapped<I:FixedWidthInteger>(a:I, b:I):I { a &* b &+ b }
 let main() {
   // `&` wraps around, of every size.
   say(I64::max &+ 1)

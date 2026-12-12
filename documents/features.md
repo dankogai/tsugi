@@ -34,8 +34,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - the number traits: every number, and every complex number, is
   `Arithmetic`, so generic code can add; every number is `Numeric`,
   with `x.abs()`; the
-  integers are `Integer`, with `T::max` and `T::min`, and
-  `SignedInteger` or `UnsignedInteger`; the floats are `FloatingPoint`,
+  integers are `Integer`, as a `BigInt` is, and `SignedInteger` or
+  `UnsignedInteger`; those of a fixed size are `FixedWidthInteger`, with
+  `T::max` and `T::min`; the floats are `FloatingPoint`,
   with `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`,
   `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude` and `T::ulpOfOne`
 - a trait can ask for a property of the type, `let ::max:Self`, which an
@@ -111,7 +112,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `+ - * / %` trap where the result does not fit one bit and `&+ &- &*`
   wrap around; `& | ~` are of its bit; `b.flip()` turns one over in
   place
-- `n.bits` is the bits of an integer of any size, a `Byte` or a
+- `n.bits` is the bits of an integer of any size or of a
   `BigInt`, as a sequence of `Bool`, the lowest first: `n.bits[i]` is
   read, set with `n.bits[i] = true` and turned over with
   `n.bits[i].flip()`
@@ -182,8 +183,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - `===` and `!==`, identical and not, for any type, as JavaScript's
   `Object.is`: numbers bit for bit (`F64::zero !== -F64::zero`,
   `F64::nan === F64::nan`), anything else when it is the same object
-- three standard traits: `Equatable` behind `==` and `!=`, `Comparable`
-  behind `<`, `>`, `<=` and `>=`, and `Printable` behind `print`. Numbers,
+- three standard traits: `Equatable` behind `==` and `!=`, `Comparable`,
+  which refines it, behind `<`, `>`, `<=` and `>=`, and `Printable`
+  behind `print`. Numbers,
   `Bool`, `Bytes` and arrays of them implement all three
   (`'apple' < 'pear'`, `[1, 2] == [1, 2]`, `say([1.5, 2.5])`); a
   program's own types do once it writes

@@ -1,0 +1,2 @@
+let odd<T:Integer>(x:T):Bool { x % T::fromI64(2) != T::fromI64(0) }
+let main() { say(odd(Byte('a'))) }

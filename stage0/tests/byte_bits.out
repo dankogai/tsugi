@@ -1,8 +1,5 @@
 ([false, false, true, false, true, true, true, false], 8, true, false)
 (B, 66)
 (194, [false, true, false, false, false, false, true, true])
-([T, S, u, g, i], TSugi, TSUGI)
-(C, B)
-C
-(8, 0, 3, 3)
-[1, 1, 0, 0, 0, 0, 1, 0]
+(B, TSUGI)
+(8, 3, 3, 3)

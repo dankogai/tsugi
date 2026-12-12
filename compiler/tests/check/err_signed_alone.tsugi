@@ -1,0 +1,6 @@
+// A signed integer is an integer first.
+struct Count { .n:I64 }
+extend Count:SignedInteger {
+  let .unaryMinus():Count { Count(-.n) }
+}
+let main() {}

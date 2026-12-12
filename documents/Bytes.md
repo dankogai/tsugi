@@ -86,11 +86,11 @@ let main() {
   say(Byte(65))
   say(I64(s[0]) + 1)
   say(upper(s))
-  say((s[0].bits, s[0].bits[2]))
-  var b = Byte(65)
-  b.bits[1].flip()
-  b.bits[5] = true
-  say(b)
+  say((s[0].u8.bits, s[0].u8.bits[2]))
+  var n = Byte(65).u8
+  n.bits[1].flip()
+  n.bits[5] = true
+  say(n.byte)
   let tab:Byte = '\t'
   var word:[Byte] = ['o', 'k']
   word.push('!')
@@ -126,7 +126,7 @@ c
 | `Byte('a')` | `Byte` | the byte that a literal of one byte is              |
 | `I64(b)`   | `Int64` | the number as any integer type: `U8(b)`, `U32(b)`   |
 | `b.text()` | `Text`  | the one byte, which is also what `say(b)` writes; ASCII only |
-| `b.bits`   | `Bits<Byte>` | its eight bits as Bools, the lowest first; `b.bits[i]` is read, set and flipped |
+| `b.u8.bits` | `Bits<UInt8>` | the eight bits of its number as Bools, the lowest first |
 
 - A `Byte` is `Equatable`, `Comparable`, `Hashable` and `Printable`, so
   bytes can be compared, sorted, and be the keys of a map or the
@@ -155,11 +155,12 @@ c
 - `'a'...'z'` is a [range of Bytes](Range.md#bytes), a value and a
   pattern: `('a'...'z').has(b)`, `for b in 'a'...'z'`,
   `match b { '0'...'9' => ..., _ => ... }`.
-- `b.bits` is the bits of its number, as
-  [an integer's](Integers.md#one-by-one) are: `b.bits[i]` is the one
-  worth 2^i, with `i` from 0 to 7. `b.bits[i] = true` and
-  `b.bits[i].flip()` change a `Byte` in a `var` or in a `[Byte]`. One in
-  a `Bytes` is only read, since Bytes are not changed.
+- A `Byte` is no integer: it has no arithmetic, and no `bits` of its
+  own. Its number has them, as
+  [every integer](Integers.md#one-by-one) has: `b.u8.bits[i]` is the
+  one worth 2^i, with `i` from 0 to 7. To change one, change the
+  number and make a `Byte` of it: `var n = b.u8`, `n.bits[5] = true`,
+  `n.byte`.
 - Any byte can be held, not only those of ASCII: `'\xe6\xac\xa1'[0].u8` is 230.
   But only ASCII is text: `say(b)` of a byte past `~`, 0x7e, traps, as
   it does for [Bytes](#text-and-other-types).

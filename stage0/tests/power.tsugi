@@ -29,5 +29,5 @@ let main() {
   say(power(3, 3))
 }
 
-// Generic code has it from `Integer`.
-let power<I:Integer>(x:I, n:I):I { x ** n }
+// Generic code has it from `FixedWidthInteger`.
+let power<I:FixedWidthInteger>(x:I, n:I):I { x ** n }

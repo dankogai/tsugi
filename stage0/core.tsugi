@@ -13,7 +13,9 @@ trait Equatable {
   let .equals(b:Self):Bool
 }
 
-trait Comparable {
+// What is put in order is told apart as well: `a <= b` is `a < b` or
+// `a == b`.
+trait Comparable: Equatable {
   let .less(b:Self):Bool
 }
 
@@ -243,19 +245,10 @@ trait Numeric: Arithmetic {
   let .abs():Self
 }
 
-// The integers: the greatest and the least of the type, the integer
-// `by` steps away, and how many steps away `to` is. `i64` is the integer
-// as an Int64, and `fromI64` an Int64 as one of the type, both wrapping as
-// arithmetic does: `U8::fromI64(-1)` is 255. `hex` is the integer in base
-// 16 as `x.hex` writes it. `rem` is `%`, and `plusNocheck` and the others
-// are `&+`, `&-`, `&*` and `&/`, which wrap around where the result does
-// not fit. `pow` is `base ** exponent`, modulo `mod` unless that is 0:
-// see `powInteger`. `parse` is the integer that all of a text is, or nil
-// if it is none of the type.
-// What a range is of, the integers and Byte: each has one that comes
-// next. `advanced(by: n)` is the one `n` steps on, `distance(to: y)` how
-// many steps `y` is away, and `max` and `min` are the last and the first
-// of the type, where a range with one end stops.
+// What a range is of, the integers of a fixed size and Byte: each has one
+// that comes next. `advanced(by: n)` is the one `n` steps on,
+// `distance(to: y)` how many steps `y` is away, and `max` and `min` are
+// the last and the first of the type, where a range with one end stops.
 trait Strideable: Comparable {
   let ::max:Self
   let ::min:Self
@@ -263,30 +256,43 @@ trait Strideable: Comparable {
   let .distance(to:Self):I64
 }
 
-trait Integer: Numeric + Equatable + Comparable + Printable + Strideable {
+// Every integer type, of a fixed size or not, BigInt among them. `i64`
+// is the integer as an Int64, and `fromI64` an Int64 as one of the type,
+// both wrapping as arithmetic does where the type has a size:
+// `U8::fromI64(-1)` is 255. `rem` is `%`. `parse` is the integer that all
+// of a text is, or nil if it is none of the type.
+trait Integer: Numeric + Comparable + Printable {
   let .i64:I64
   let ::fromI64(x:I64):Self
-  let .hex:Text
   let .rem(y:Self):Self
+  let ::parse(s:Bytes):Self?
+}
+
+// The integers of a fixed size, `I8` to `U64`: each has a greatest and a
+// least, as what is `Strideable` has. `hex` is the integer in base 16 as
+// `x.hex` writes it. `plusNocheck` and the others are `&+`, `&-`, `&*`
+// and `&/`, which wrap around where the result does not fit. `pow` is
+// `base ** exponent`, modulo `mod` unless that is 0: see `powInteger`.
+trait FixedWidthInteger: Integer + Strideable {
+  let .hex:Text
   let .plusNocheck(y:Self):Self
   let .minusNocheck(y:Self):Self
   let .timesNocheck(y:Self):Self
   let .divNocheck(y:Self):Self
   let ::pow(base:Self, exponent:Self, mod:Self):Self
-  let ::parse(s:Bytes):Self?
 }
 
 // The integers with a sign, which have `-x`, and those without.
-trait SignedInteger {
+trait SignedInteger: Integer {
   let .unaryMinus():Self
 }
-trait UnsignedInteger {}
+trait UnsignedInteger: Integer {}
 
-// What has bits that `n.bits` shows one by one: the integer types, Byte
-// and BigInt. `_bitCount` is how many there are to show, `_bit(i)` whether
+// What has bits that `n.bits` shows one by one: the integer types and
+// BigInt. `_bitCount` is how many there are to show, `_bit(i)` whether
 // the one worth 2^i is set, and `_withBit(i, on)` the number with that
 // one set or cleared.
-trait BinaryInteger {
+trait BinaryInteger: Integer {
   let ._bitCount:I64
   let ._bit(i:I64):Bool
   let ._withBit(i:I64, on:Bool):Self
@@ -312,11 +318,11 @@ extend BinaryInteger {
 
 // The bit of `n` worth 2^i, of the `width` bits its type has, and `n`
 // with that bit set or cleared. One past either end traps.
-let bitAt<I:Integer>(n:I, i:I64, width:I64):Bool {
+let bitAt<I:FixedWidthInteger>(n:I, i:I64, width:I64):Bool {
   bitInside(i, width)
   (n.i64 >> i) & 1 == 1
 }
-let bitPut<I:Integer>(n:I, i:I64, on:Bool, width:I64):I {
+let bitPut<I:FixedWidthInteger>(n:I, i:I64, on:Bool, width:I64):I {
   bitInside(i, width)
   let mask = 1 << i
   I::fromI64(if on { n.i64 | mask } else { n.i64 & ~mask })
@@ -331,7 +337,7 @@ let bitInside(i:I64, width:I64) {
 // `Bool(n)` and `Bit(n)` of an integer: 0 is `false` and 1 is `true`. No
 // other integer is a bit, and it traps as one that does not fit another
 // integer type does.
-let bitOf<I:Integer>(n:I):Bool {
+let bitOf<I:FixedWidthInteger>(n:I):Bool {
   // A UInt64 past the greatest Int64 is negative here, and no bit either.
   let x = n.i64
   if x == 0 { return false }
@@ -340,7 +346,9 @@ let bitOf<I:Integer>(n:I):Bool {
 }
 
 // `I64(b)`, `U8(b)` and the like of a Bool: 1 for `true`, 0 for `false`.
-let integerOfBit<I:Integer>(b:Bool):I { I::fromI64(if b { 1 } else { 0 }) }
+let integerOfBit<I:FixedWidthInteger>(b:Bool):I {
+  I::fromI64(if b { 1 } else { 0 })
+}
 
 // `b.flip()`: the other of the two, put where `b` was.
 let flipBit(var b:Bool) { b = !b }
@@ -383,7 +391,7 @@ enum ArithmeticError { .overflow, .divisionByZero }
 // `divChecked` and `remChecked` are so for `-`, `*`, `/` and `%`, and the
 // last two give `.err(.divisionByZero)` for a `b` of 0. No operator is
 // written for them.
-extend Integer {
+extend FixedWidthInteger {
   let .plusChecked(y:Self):Result<Self, ArithmeticError> {
     let r = self &+ y
     if (y < Self::fromI64(0)) != (r < self) { .err(.overflow) } else {
@@ -422,7 +430,7 @@ extend Integer {
 // `**` would trap. A negative power is what `/` makes of it, `1 / a ** -b`:
 // 0 of any `a` but 1 and -1, and of 0 a division by zero, which traps,
 // with `&**` too, and is `.err(.divisionByZero)`. `0 ** 0` is 1.
-extend Integer {
+extend FixedWidthInteger {
   let .powChecked(y:Self):Result<Self, ArithmeticError> {
     let zero = Self::fromI64(0)
     if y < zero {
@@ -481,7 +489,7 @@ extend Integer {
 // `a ** n` for an `n` below 0, which is `1 / a ** -n` as `/` makes it:
 // 1 for an `a` of 1, -1 or 1 for -1, and 0 for any other, but nil for 0,
 // whose is a division by zero.
-let negativePower<I:Integer>(a:I, n:I):I? {
+let negativePower<I:FixedWidthInteger>(a:I, n:I):I? {
   let zero = I::fromI64(0)
   let one = I::fromI64(1)
   if a == zero { return nil }
@@ -501,13 +509,17 @@ let negativePower<I:Integer>(a:I, n:I):I? {
 // the inverse of `base` modulo `mod`; where `base` has none, it traps
 // as a division by zero does. So does the least `mod` of a signed
 // type, as its `abs()` does.
-let powInteger<I:Integer>(base:I, exponent:I, mod:I = I::fromI64(0)):I {
+let powInteger<I:FixedWidthInteger>(
+  base:I,
+  exponent:I,
+  mod:I = I::fromI64(0),
+):I {
   if mod == I::fromI64(0) { base ** exponent } else {
     powModulo(base, exponent, mod)
   }
 }
 
-let powModulo<I:Integer>(base:I, exponent:I, mod:I):I {
+let powModulo<I:FixedWidthInteger>(base:I, exponent:I, mod:I):I {
   let zero = I::fromI64(0)
   let two = I::fromI64(2)
   // All of it is done among 0 up to `p`.
@@ -527,14 +539,14 @@ let powModulo<I:Integer>(base:I, exponent:I, mod:I):I {
 }
 
 // a + b modulo p, for a and b from 0 up to p, whose sum need not fit.
-let plusModulo<I:Integer>(a:I, b:I, p:I):I {
+let plusModulo<I:FixedWidthInteger>(a:I, b:I, p:I):I {
   let room = p - b
   if a >= room { a - room } else { a + b }
 }
 
 // a * b modulo p, likewise: of the product where that fits, and otherwise
 // by doubling a for each bit of b.
-let timesModulo<I:Integer>(a:I, b:I, p:I):I {
+let timesModulo<I:FixedWidthInteger>(a:I, b:I, p:I):I {
   if let .ok(t) = a.timesChecked(b) { return t % p }
   let zero = I::fromI64(0)
   let two = I::fromI64(2)
@@ -552,7 +564,7 @@ let timesModulo<I:Integer>(a:I, b:I, p:I):I {
 // The inverse of a modulo p, which times a is 1 modulo p, for an a from
 // 0 up to p: Euclid's, with the coefficient of a kept modulo p. Where a
 // and p share a factor there is none, and it is a division by zero.
-let inverseModulo<I:Integer>(a:I, p:I):I {
+let inverseModulo<I:FixedWidthInteger>(a:I, p:I):I {
   let zero = I::fromI64(0)
   let one = I::fromI64(1)
   var r0 = p
@@ -574,7 +586,7 @@ let inverseModulo<I:Integer>(a:I, p:I):I {
 }
 
 // What is wrong with `a / b`, if anything.
-let quotientCheck<I:Integer>(a:I, b:I):ArithmeticError? {
+let quotientCheck<I:FixedWidthInteger>(a:I, b:I):ArithmeticError? {
   let zero = I::fromI64(0)
   if b == zero { return .some(.divisionByZero) }
   if I::min < zero && a == I::min && b == I::fromI64(-1) {
@@ -768,6 +780,12 @@ extend I8:Strideable {
 }
 extend I8:Integer {
   let .rem(y:I8):I8 { self % y }
+  let .i64:I64 { I64(self) }
+  let ::fromI64(x:I64):I8 { I8((x << 56) >> 56) }
+  // The integer that all of `s` is, or nil if it is none of this type.
+  let ::parse(s:Bytes):I8? { integerRead(s) }
+}
+extend I8:FixedWidthInteger {
   let .plusNocheck(y:I8):I8 { self &+ y }
   let .minusNocheck(y:I8):I8 { self &- y }
   let .timesNocheck(y:I8):I8 { self &* y }
@@ -775,11 +793,7 @@ extend I8:Integer {
   let ::pow(base:I8, exponent:I8, mod:I8 = 0):I8 {
     powInteger(base, exponent, mod)
   }
-  let .i64:I64 { I64(self) }
-  let ::fromI64(x:I64):I8 { I8((x << 56) >> 56) }
   let .hex:Text { .textRadix(16, sign: true, prefix: true) }
-  // The integer that all of `s` is, or nil if it is none of this type.
-  let ::parse(s:Bytes):I8? { integerRead(s) }
 }
 extend I8:SignedInteger { let .unaryMinus():I8 { -self } }
 extend I16:Strideable {
@@ -790,6 +804,12 @@ extend I16:Strideable {
 }
 extend I16:Integer {
   let .rem(y:I16):I16 { self % y }
+  let .i64:I64 { I64(self) }
+  let ::fromI64(x:I64):I16 { I16((x << 48) >> 48) }
+  // The integer that all of `s` is, or nil if it is none of this type.
+  let ::parse(s:Bytes):I16? { integerRead(s) }
+}
+extend I16:FixedWidthInteger {
   let .plusNocheck(y:I16):I16 { self &+ y }
   let .minusNocheck(y:I16):I16 { self &- y }
   let .timesNocheck(y:I16):I16 { self &* y }
@@ -797,11 +817,7 @@ extend I16:Integer {
   let ::pow(base:I16, exponent:I16, mod:I16 = 0):I16 {
     powInteger(base, exponent, mod)
   }
-  let .i64:I64 { I64(self) }
-  let ::fromI64(x:I64):I16 { I16((x << 48) >> 48) }
   let .hex:Text { .textRadix(16, sign: true, prefix: true) }
-  // The integer that all of `s` is, or nil if it is none of this type.
-  let ::parse(s:Bytes):I16? { integerRead(s) }
 }
 extend I16:SignedInteger { let .unaryMinus():I16 { -self } }
 extend I32:Strideable {
@@ -812,6 +828,12 @@ extend I32:Strideable {
 }
 extend I32:Integer {
   let .rem(y:I32):I32 { self % y }
+  let .i64:I64 { I64(self) }
+  let ::fromI64(x:I64):I32 { I32((x << 32) >> 32) }
+  // The integer that all of `s` is, or nil if it is none of this type.
+  let ::parse(s:Bytes):I32? { integerRead(s) }
+}
+extend I32:FixedWidthInteger {
   let .plusNocheck(y:I32):I32 { self &+ y }
   let .minusNocheck(y:I32):I32 { self &- y }
   let .timesNocheck(y:I32):I32 { self &* y }
@@ -819,11 +841,7 @@ extend I32:Integer {
   let ::pow(base:I32, exponent:I32, mod:I32 = 0):I32 {
     powInteger(base, exponent, mod)
   }
-  let .i64:I64 { I64(self) }
-  let ::fromI64(x:I64):I32 { I32((x << 32) >> 32) }
   let .hex:Text { .textRadix(16, sign: true, prefix: true) }
-  // The integer that all of `s` is, or nil if it is none of this type.
-  let ::parse(s:Bytes):I32? { integerRead(s) }
 }
 extend I32:SignedInteger { let .unaryMinus():I32 { -self } }
 extend I64:Strideable {
@@ -834,6 +852,12 @@ extend I64:Strideable {
 }
 extend I64:Integer {
   let .rem(y:I64):I64 { self % y }
+  let .i64:I64 { self }
+  let ::fromI64(x:I64):I64 { x }
+  // The integer that all of `s` is, or nil if it is none of this type.
+  let ::parse(s:Bytes):I64? { integerRead(s) }
+}
+extend I64:FixedWidthInteger {
   let .plusNocheck(y:I64):I64 { self &+ y }
   let .minusNocheck(y:I64):I64 { self &- y }
   let .timesNocheck(y:I64):I64 { self &* y }
@@ -841,11 +865,7 @@ extend I64:Integer {
   let ::pow(base:I64, exponent:I64, mod:I64 = 0):I64 {
     powInteger(base, exponent, mod)
   }
-  let .i64:I64 { self }
-  let ::fromI64(x:I64):I64 { x }
   let .hex:Text { .textRadix(16, sign: true, prefix: true) }
-  // The integer that all of `s` is, or nil if it is none of this type.
-  let ::parse(s:Bytes):I64? { integerRead(s) }
 }
 extend I64:SignedInteger { let .unaryMinus():I64 { -self } }
 extend U8:Strideable {
@@ -856,6 +876,12 @@ extend U8:Strideable {
 }
 extend U8:Integer {
   let .rem(y:U8):U8 { self % y }
+  let .i64:I64 { I64(self) }
+  let ::fromI64(x:I64):U8 { U8(x & 0xff) }
+  // The integer that all of `s` is, or nil if it is none of this type.
+  let ::parse(s:Bytes):U8? { integerRead(s) }
+}
+extend U8:FixedWidthInteger {
   let .plusNocheck(y:U8):U8 { self &+ y }
   let .minusNocheck(y:U8):U8 { self &- y }
   let .timesNocheck(y:U8):U8 { self &* y }
@@ -863,11 +889,7 @@ extend U8:Integer {
   let ::pow(base:U8, exponent:U8, mod:U8 = 0):U8 {
     powInteger(base, exponent, mod)
   }
-  let .i64:I64 { I64(self) }
-  let ::fromI64(x:I64):U8 { U8(x & 0xff) }
   let .hex:Text { .textRadix(16, prefix: true) }
-  // The integer that all of `s` is, or nil if it is none of this type.
-  let ::parse(s:Bytes):U8? { integerRead(s) }
 }
 extend U8:UnsignedInteger {}
 extend U16:Strideable {
@@ -878,6 +900,12 @@ extend U16:Strideable {
 }
 extend U16:Integer {
   let .rem(y:U16):U16 { self % y }
+  let .i64:I64 { I64(self) }
+  let ::fromI64(x:I64):U16 { U16(x & 0xffff) }
+  // The integer that all of `s` is, or nil if it is none of this type.
+  let ::parse(s:Bytes):U16? { integerRead(s) }
+}
+extend U16:FixedWidthInteger {
   let .plusNocheck(y:U16):U16 { self &+ y }
   let .minusNocheck(y:U16):U16 { self &- y }
   let .timesNocheck(y:U16):U16 { self &* y }
@@ -885,11 +913,7 @@ extend U16:Integer {
   let ::pow(base:U16, exponent:U16, mod:U16 = 0):U16 {
     powInteger(base, exponent, mod)
   }
-  let .i64:I64 { I64(self) }
-  let ::fromI64(x:I64):U16 { U16(x & 0xffff) }
   let .hex:Text { .textRadix(16, prefix: true) }
-  // The integer that all of `s` is, or nil if it is none of this type.
-  let ::parse(s:Bytes):U16? { integerRead(s) }
 }
 extend U16:UnsignedInteger {}
 extend U32:Strideable {
@@ -900,6 +924,12 @@ extend U32:Strideable {
 }
 extend U32:Integer {
   let .rem(y:U32):U32 { self % y }
+  let .i64:I64 { I64(self) }
+  let ::fromI64(x:I64):U32 { U32(x & 0xffffffff) }
+  // The integer that all of `s` is, or nil if it is none of this type.
+  let ::parse(s:Bytes):U32? { integerRead(s) }
+}
+extend U32:FixedWidthInteger {
   let .plusNocheck(y:U32):U32 { self &+ y }
   let .minusNocheck(y:U32):U32 { self &- y }
   let .timesNocheck(y:U32):U32 { self &* y }
@@ -907,11 +937,7 @@ extend U32:Integer {
   let ::pow(base:U32, exponent:U32, mod:U32 = 0):U32 {
     powInteger(base, exponent, mod)
   }
-  let .i64:I64 { I64(self) }
-  let ::fromI64(x:I64):U32 { U32(x & 0xffffffff) }
   let .hex:Text { .textRadix(16, prefix: true) }
-  // The integer that all of `s` is, or nil if it is none of this type.
-  let ::parse(s:Bytes):U32? { integerRead(s) }
 }
 extend U32:UnsignedInteger {}
 extend U64:Strideable {
@@ -926,13 +952,6 @@ extend U64:Strideable {
 }
 extend U64:Integer {
   let .rem(y:U64):U64 { self % y }
-  let .plusNocheck(y:U64):U64 { self &+ y }
-  let .minusNocheck(y:U64):U64 { self &- y }
-  let .timesNocheck(y:U64):U64 { self &* y }
-  let .divNocheck(y:U64):U64 { self &/ y }
-  let ::pow(base:U64, exponent:U64, mod:U64 = 0):U64 {
-    powInteger(base, exponent, mod)
-  }
   // The bits as they are: the integers past Int64 are negative.
   let .i64:I64 {
     if self <= U64(9223372036854775807) {
@@ -948,9 +967,18 @@ extend U64:Integer {
       U64(x & 9223372036854775807) + U64(9223372036854775807) + U64(1)
     }
   }
-  let .hex:Text { .textRadix(16, prefix: true) }
   // The integer that all of `s` is, or nil if it is none of this type.
   let ::parse(s:Bytes):U64? { integerRead(s) }
+}
+extend U64:FixedWidthInteger {
+  let .plusNocheck(y:U64):U64 { self &+ y }
+  let .minusNocheck(y:U64):U64 { self &- y }
+  let .timesNocheck(y:U64):U64 { self &* y }
+  let .divNocheck(y:U64):U64 { self &/ y }
+  let ::pow(base:U64, exponent:U64, mod:U64 = 0):U64 {
+    powInteger(base, exponent, mod)
+  }
+  let .hex:Text { .textRadix(16, prefix: true) }
 }
 extend U64:UnsignedInteger {}
 
@@ -3291,7 +3319,7 @@ struct GaussianInt<I> {
   .imag:I,
 }
 
-extend GaussianInt<I:Integer> {
+extend GaussianInt<I:FixedWidthInteger> {
   // 0 + 0i.
   let ::origin:GaussianInt<I> = GaussianInt(
     real: I::fromI64(0),
@@ -3378,7 +3406,7 @@ extend GaussianInt<I:Integer> {
 }
 
 // `(1+2.i)`, and `(1-2.i)` if the imaginary part is negative.
-extend GaussianInt<I:Integer>:Printable {
+extend GaussianInt<I:FixedWidthInteger>:Printable {
   let .text():Text {
     let im = .imag.text().bytes
     let sign = if im.startsWith('-') { '' } else { '+' }
@@ -3386,7 +3414,7 @@ extend GaussianInt<I:Integer>:Printable {
   }
 }
 
-extend GaussianInt<I:Integer>:Equatable {
+extend GaussianInt<I:FixedWidthInteger>:Equatable {
   let .equals(w:GaussianInt<I>):Bool {
     .real.i64 == w.real.i64 && .imag.i64 == w.imag.i64
   }
@@ -3543,12 +3571,6 @@ extend U64:BinaryInteger {
   let ._bit(i:I64):Bool { bitAt(self, i, 64) }
   let ._withBit(i:I64, on:Bool):U64 { bitPut(self, i, on, 64) }
 }
-// A Byte has the eight of its number.
-extend Byte:BinaryInteger {
-  let ._bitCount:I64 { 8 }
-  let ._bit(i:I64):Bool { bitAt(.u8, i, 8) }
-  let ._withBit(i:I64, on:Bool):Byte { bitPut(.u8, i, on, 8).byte }
-}
 // A BigInt has as many bits to show as its size takes, `bitWidth`; past
 // them every bit is that of its sign, as in an integer of any width, and
 // one of them can be set, which makes the number longer.
@@ -3602,7 +3624,7 @@ let bigIntOfFloat(x:F64):BigInt {
 
 // `I64(x)`, `U8(x)` and the like of a BigInt: the same number, and a
 // trap where the type does not hold it, as arithmetic past it would be.
-let integerOfBig<I:Integer>(x:BigInt):I {
+let integerOfBig<I:FixedWidthInteger>(x:BigInt):I {
   let r = I::fromI64(x.i64)
   if !bigIntOf(r).equals(x) { return I::fromI64(I64::max + 1) }
   r
@@ -3616,7 +3638,7 @@ let bigIntOfBig(x:BigInt):BigInt { x }
 let bigSame(a:BigInt, b:BigInt):Bool { a.equals(b) }
 
 // `BigInt(n)`: an integer of any type as a BigInt.
-let bigIntOf<I:Integer>(n:I):BigInt {
+let bigIntOf<I:FixedWidthInteger>(n:I):BigInt {
   let low = n.i64
   // A UInt64 past the greatest Int64 wrapped around on the way.
   if low < 0 && n > I::fromI64(0) {
@@ -3628,7 +3650,7 @@ let bigIntOf<I:Integer>(n:I):BigInt {
 
 // `x`, an Int64, as an integer of type `I`. If it does not fit, it traps
 // as the arithmetic that made it would have.
-let fitted<I:Integer>(x:I64):I {
+let fitted<I:FixedWidthInteger>(x:I64):I {
   let r = I::fromI64(x)
   if r.i64 != x { return I::fromI64(I64::max + 1) }
   r
@@ -5638,7 +5660,7 @@ extend Bytes:Joinable {
 // decimal digits, or `0x` and hex digits, `0o` and octal digits, or `0b`
 // and binary digits. nil if `s` is anything else, down to a stray space,
 // or if the number does not fit the type: 256 as a UInt8, and -1.
-let integerRead<I:Integer>(s:Bytes):I? {
+let integerRead<I:FixedWidthInteger>(s:Bytes):I? {
   var i = 0
   let neg = s.startsWith('-')
   if neg || s.startsWith('+') { i = 1 }
@@ -5665,7 +5687,7 @@ let integerRead<I:Integer>(s:Bytes):I? {
 // `I64(text)`, `U8(text)` and the like: the integer that the text is, a
 // Text or Bytes, so that `I64(n.text())` is `n`. Text that is no integer
 // of the type has none to be, and traps.
-let integerOfText<I:Integer, S:Matchable>(text:S):I {
+let integerOfText<I:FixedWidthInteger, S:Matchable>(text:S):I {
   let read:I? = integerRead(text._text)
   if let n = read { return n }
   writeFd(2, 'an integer of text that is not one of its type\n')
@@ -5771,7 +5793,7 @@ let complex32OfText<S:Matchable>(text:S):Complex<F32> {
 // `GaussianInt(text)`: the number that `(1+2.i)` is, the parts read as
 // `I64(text)` and the like read one. Text that is not so written, or
 // has a part that is no integer of the type, traps.
-let gaussianOfText<I:Integer, S:Matchable>(text:S):GaussianInt<I> {
+let gaussianOfText<I:FixedWidthInteger, S:Matchable>(text:S):GaussianInt<I> {
   if let inside = complexInside(text._text) {
     let k = complexSign(inside, inside.count - 1)
     if k > 0 {

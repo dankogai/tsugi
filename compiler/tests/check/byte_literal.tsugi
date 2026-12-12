@@ -75,5 +75,5 @@ let main() {
   let one = 'a'
   say((one.count, one == 'a', 'a' == one, one[0] == 'a', 'a' ++ 'b'))
   // The bits of one.
-  say(('a'[0].bits[0], a.bits.count))
+  say(('a'[0].u8.bits[0], a.u8.bits.count))
 }

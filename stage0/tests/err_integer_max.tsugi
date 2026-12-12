@@ -1,0 +1,3 @@
+// Not every integer has a greatest: a BigInt has none.
+let top<T:Integer>(x:T):T { T::max }
+let main() { say(top(1)) }

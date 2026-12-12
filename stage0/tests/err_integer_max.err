@@ -1,0 +1,1 @@
+err_integer_max.tsugi:2:32: error: `T` is not known to have `max`; give it a trait that does

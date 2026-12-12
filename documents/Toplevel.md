@@ -381,7 +381,8 @@ Every standard type is known by its bare name, and several by two:
 
 and so is every standard trait: `Printable`, `Equatable`, `Comparable`,
 `Hashable`, `Sequence`, `Arithmetic`, `Numeric`, `Integer`,
-`SignedInteger`, `UnsignedInteger` and `FloatingPoint`.
+`FixedWidthInteger`, `SignedInteger`, `UnsignedInteger` and
+`FloatingPoint`.
 [trait.md](trait.md) has them.
 
 A type's name, called, converts to it:

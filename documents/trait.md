@@ -353,7 +353,7 @@ let main() {
 ```
 
 That is how every integer and float has `**`: core gives it to
-`Integer` and `ElementaryFunctions`.
+`FixedWidthInteger` and `ElementaryFunctions`.
 
 ## Refining a trait
 
@@ -574,7 +574,7 @@ Four traits are known to every program, and stand behind operators,
 
 ```ts
 trait Equatable  { let .equals(b:Self):Bool }
-trait Comparable { let .less(b:Self):Bool }
+trait Comparable: Equatable { let .less(b:Self):Bool }
 trait Hashable: Equatable { let .hashValue:I64 }
 trait Printable  { let .text():Text }
 ```
@@ -582,7 +582,7 @@ trait Printable  { let .text():Text }
 | Trait        | Gives a type                                  |
 | ------------ | --------------------------------------------- |
 | `Equatable`  | `==` and `!=`                                 |
-| `Comparable` | `<`, `<=`, `>` and `>=`                       |
+| `Comparable` | `<`, `<=`, `>` and `>=`; it refines `Equatable` |
 | `Hashable`   | use as the key of a map; it refines `Equatable` |
 | `Printable`  | `say`, `print`, `warn`, `x.text()` and `Text(x)` |
 
@@ -642,6 +642,11 @@ The text of Bytes is only for ASCII; see [Bytes.md](Bytes.md#text-and-other-type
 `Hashable` only once it is `Equatable`, and a `T:Hashable` can be
 compared with `==` as well as be a key.
 
+`Comparable` refines `Equatable` too: `a <= b` is `a < b` or `a == b`,
+and two values neither of which is less are the same one. So a type is
+made `Comparable` only once it is `Equatable`, and a `T:Comparable` has
+`==` beside `<`.
+
 The numbers, `Bool` and `Bytes` implement all four, except that the
 floats are not `Hashable`. Arrays, tuples and optionals implement each
 when what they hold does, an [`enum`](type.md#enum) implements all four
@@ -654,21 +659,23 @@ sets have in common, and gives them `map`, `filter`, `reduce` and
 
 ## The number traits
 
-Eight more traits say what kind of number a type is.
+Ten more traits say what kind of number a type is.
 
 | Trait             | Types                               | Asks for                      |
 | ----------------- | ----------------------------------- | ----------------------------- |
 | `Arithmetic`      | every integer and float type, `Bool`, `BigInt`, `Complex<F>` | `a.plus(b)`, `a.minus(b)`, `a.times(b)`, `a.div(b)` and `a.unaryPlus()`, which are `+`, `-`, `*`, `/` and `+a` |
 | `Numeric`         | every integer and float type, `Bool`, `BigInt` | `x.abs()`; and `Arithmetic` |
-| `Strideable`      | `I8` to `I64`, `U8` to `U64`, `Byte` | `T::max`, `T::min`, `x.advanced(by: n)`, `x.distance(to: y)`: what a [range](Range.md) is of |
-| `Integer`         | `I8` to `I64`, `U8` to `U64`        | what `Strideable` has, and `x.i64`, `T::fromI64(n)`, `x.hex`, `a.rem(b)`, `T::pow(base, exponent, mod)`, and `a.plusNocheck(b)`, `minusNocheck`, `timesNocheck` and `divNocheck`, which are `&+`, `&-`, `&*` and `&/`; and `Numeric`, `Equatable`, `Comparable` and `Printable` |
-| `SignedInteger`   | `I8`, `I16`, `I32`, `I64`, `BigInt` | `a.unaryMinus()`, which is `-a` |
-| `UnsignedInteger` | `U8`, `U16`, `U32`, `U64`           | nothing                       |
+| `Strideable`      | `I8` to `I64`, `U8` to `U64`, `Byte` | `T::max`, `T::min`, `x.advanced(by: n)`, `x.distance(to: y)`: what a [range](Range.md) is of; and `Comparable` |
+| `Integer`         | `I8` to `I64`, `U8` to `U64`, `BigInt` | `x.i64`, `T::fromI64(n)`, `T::parse(s)`, and `a.rem(b)`, which is `%`; and `Numeric`, `Comparable` and `Printable` |
+| `FixedWidthInteger` | `I8` to `I64`, `U8` to `U64`      | `x.hex`, `T::pow(base, exponent, mod)`, and `a.plusNocheck(b)`, `minusNocheck`, `timesNocheck` and `divNocheck`, which are `&+`, `&-`, `&*` and `&/`; and `Integer` and `Strideable` |
+| `SignedInteger`   | `I8`, `I16`, `I32`, `I64`, `BigInt` | `a.unaryMinus()`, which is `-a`; and `Integer` |
+| `UnsignedInteger` | `U8`, `U16`, `U32`, `U64`           | nothing but `Integer`         |
+| `BinaryInteger`   | `I8` to `I64`, `U8` to `U64`, `BigInt` | what [`n.bits`](Integers.md#bits) shows; and `Integer` |
 | `ElementaryFunctions` | `F64`, `F32`, `Complex<F>`      | `T::exp(x)`, `T::log(x)`, `T::pow(x, y)`, `x.sqrt()`, and the trigonometric and hyperbolic functions and their inverses: `T::sin(x)` to `T::atanh(x)` |
 | `FloatingPoint`   | `F64`, `F32`                        | `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`, `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude`, `T::ulpOfOne`, the rest of the functions of JavaScript's `Math`, `T::atan2(y, x)` and the others of [FloatingPoint.md](FloatingPoint.md#the-functions-of-math), `x.f64`, `T::fromF64(x)`, `x.hex`, `a.unaryMinus()`, `a.rem(b)`; and `Numeric`, `ElementaryFunctions` and `Printable` |
 
 ```typescript
-let span<T:Integer + Printable>(x:T):Bytes {
+let span<T:FixedWidthInteger>(x:T):Bytes {
   T::min.text().bytes ++ ' to ' ++ T::max.text().bytes
 }
 
@@ -725,12 +732,17 @@ err(overflow)
 - `x.i64` and `T::fromI64(n)` carry an integer of any type to an Int64
   and back, wrapping around: `U8::fromI64(-1)` is 255. `x.f64` and
   `T::fromF64(x)` do the same for floats, rounding.
-- Every `Integer` has `a.plusChecked(b)`, `minusChecked`,
+- `Integer` is every integer type, [`BigInt`](BigInt.md) with those of
+  a fixed size, and every other integer trait refines it: a
+  `T:SignedInteger` has `%` and `T::fromI64` beside `-a`. What only a
+  fixed size has, a greatest and a least and arithmetic that wraps
+  around, is asked of a `FixedWidthInteger`.
+- Every `FixedWidthInteger` has `a.plusChecked(b)`, `minusChecked`,
   `timesChecked`, `divChecked`, `remChecked` and `powChecked` too, given
   by an extension of the trait: each is a `Result<T, ArithmeticError>`,
   the number or why there is none. See [Integers.md](Integers.md#overflow).
   The extension gives `**`, `&**`, `a.powNocheck(b)` and `n.quotRem(d)`
-  as well, so a `T:Integer` has [powers](Integers.md#powers).
+  as well, so a `T:FixedWidthInteger` has [powers](Integers.md#powers).
 - `FloatingPoint` refines `ElementaryFunctions`, so a `T:FloatingPoint`
   has `T::sin` and `x.sqrt()` as it always had, and a function of
   `ElementaryFunctions` takes [complex numbers](Complex.md#functions) as
@@ -740,7 +752,8 @@ err(overflow)
   `Integer` and `FloatingPoint` refine `Numeric`: so `a + b` of a
   `T:Arithmetic` or of a `T:Numeric` is `a.plus(b)`, which on a number
   type is the machine's `+`. `-a` needs `SignedInteger` or
-  `FloatingPoint`, and `%` and `&+` need `Integer`.
+  `FloatingPoint`, `%` needs `Integer` or `FloatingPoint`, and `&+`
+  needs `FixedWidthInteger`.
 - A [complex number](Complex.md) is `Arithmetic` and not `Numeric`:
   its `abs` is a float, not another complex number. So a function that
   only adds and multiplies takes a `T:Arithmetic`, and has numbers and
@@ -750,21 +763,21 @@ err(overflow)
 
 ## The trait tree
 
-Every trait that comes with the language, and the number types. Traits
-are rounded and types are square. An arrow runs from a trait to a trait
-that refines it, or to a type that implements it, so what is at the
-head of an arrow has everything behind it. A dotted arrow holds only
-where the type's parameter is of the trait it names. Gray are the four
-[standard traits](#the-standard-traits), blue the
-[number traits](#the-number-traits), green the other traits and orange
-the types.
+Every trait that comes with the language, and the types that are of
+them. Traits are rounded and types are square. An arrow runs from a
+trait to a trait that refines it, or to a type that implements it, so
+what is at the head of an arrow has everything behind it. A dotted arrow
+holds for some of the type only: a range is a sequence where what it is
+of steps. Gray are the four [standard traits](#the-standard-traits),
+blue the [number traits](#the-number-traits), green the other traits and
+orange the types.
 
 ```mermaid
 graph LR
   classDef standardTrait fill:#8a8a8a,stroke:none,color:#fff
   classDef numberTrait   fill:#0066cc,stroke:none,color:#fff
   classDef otherTrait    fill:#008844,stroke:none,color:#fff
-  classDef numberType    fill:#cc6600,stroke:none,color:#fff
+  classDef someType      fill:#cc6600,stroke:none,color:#fff
 
   %% The standard traits
   Equatable(Equatable):::standardTrait
@@ -772,13 +785,15 @@ graph LR
   Hashable(Hashable):::standardTrait
   Printable(Printable):::standardTrait
 
+  Equatable --> Comparable
   Equatable --> Hashable
 
-  %% The traits of numbers
+  %% The number traits
   Arithmetic(Arithmetic):::numberTrait
   Numeric(Numeric):::numberTrait
   Strideable(Strideable):::numberTrait
   Integer(Integer):::numberTrait
+  FixedWidthInteger(FixedWidthInteger):::numberTrait
   SignedInteger(SignedInteger):::numberTrait
   UnsignedInteger(UnsignedInteger):::numberTrait
   BinaryInteger(BinaryInteger):::numberTrait
@@ -788,67 +803,123 @@ graph LR
   Arithmetic --> Numeric
   Comparable --> Strideable
   Numeric --> Integer
-  Equatable --> Integer
   Comparable --> Integer
   Printable --> Integer
-  Strideable --> Integer
+  Integer --> FixedWidthInteger
+  Strideable --> FixedWidthInteger
+  Integer --> SignedInteger
+  Integer --> UnsignedInteger
+  Integer --> BinaryInteger
   Numeric --> FloatingPoint
   ElementaryFunctions --> FloatingPoint
   Printable --> FloatingPoint
 
-  %% The traits that stand apart
+  %% The traits of sequences and the rest
   Sequence("Sequence&lt;Element&gt;"):::otherTrait
   Joinable(Joinable):::otherTrait
   Matchable(Matchable):::otherTrait
   Elapsing(Elapsing):::otherTrait
 
-  Sequence ~~~ Joinable ~~~ Matchable ~~~ Elapsing
+  %% The numbers
+  Signed["Int8, Int16, Int32, Int64"]:::someType
+  Unsigned["UInt8, UInt16, UInt32, UInt64"]:::someType
+  BigInt[BigInt]:::someType
+  Bool[Bool]:::someType
+  Float64[Float64]:::someType
+  Float32[Float32]:::someType
+  Complex["Complex&lt;F&gt;"]:::someType
 
-  %% The number types
-  Signed["Int8, Int16, Int32, Int64"]:::numberType
-  Unsigned["UInt8, UInt16, UInt32, UInt64"]:::numberType
-  Byte[Byte]:::numberType
-  BigInt[BigInt]:::numberType
-  Bool[Bool]:::numberType
-  Float["Float64, Float32"]:::numberType
-  Complex["Complex&lt;F&gt;"]:::numberType
-
-  Integer --> Signed
-  Integer --> Unsigned
+  FixedWidthInteger --> Signed
   SignedInteger --> Signed
-  SignedInteger --> BigInt
-  UnsignedInteger --> Unsigned
   BinaryInteger --> Signed
+  FixedWidthInteger --> Unsigned
+  UnsignedInteger --> Unsigned
   BinaryInteger --> Unsigned
-  BinaryInteger --> Byte
+  SignedInteger --> BigInt
   BinaryInteger --> BigInt
-  Strideable --> Byte
-  Numeric --> BigInt
   Numeric --> Bool
-  FloatingPoint --> Float
-  Arithmetic -. "F:FloatingPoint" .-> Complex
-  ElementaryFunctions -. "F:FloatingPoint" .-> Complex
+  FloatingPoint --> Float64
+  Elapsing --> Float64
+  FloatingPoint --> Float32
+  Arithmetic --> Complex
+  ElementaryFunctions --> Complex
+
+  %% The other types
+  Byte[Byte]:::someType
+  Bytes[Bytes]:::someType
+  Text[Text]:::someType
+  Array["Array&lt;T&gt;"]:::someType
+  Range["Range&lt;I&gt;"]:::someType
+  Set["Set&lt;T&gt;"]:::someType
+  Map["Map&lt;K, V&gt;"]:::someType
+  Stride["Stride&lt;I&gt;"]:::someType
+  JSON[JSON]:::someType
+  SION[SION]:::someType
+  Bits["Bits&lt;N&gt;"]:::someType
+  CodePoints[CodePoints]:::someType
+  Lazy["Lazy&lt;Element&gt;"]:::someType
+  Iterator["Iterator&lt;Element&gt;"]:::someType
+  Duration[Duration]:::someType
+
+  Strideable --> Byte
+  Sequence --> Bytes
+  Joinable --> Bytes
+  Matchable --> Bytes
+  Sequence --> Text
+  Joinable --> Text
+  Matchable --> Text
+  Sequence --> Array
+  Joinable --> Array
+  Sequence -.-> Range
+  Sequence --> Set
+  Sequence --> Map
+  Sequence -.-> Stride
+  Sequence --> JSON
+  Sequence --> SION
+  Sequence --> Bits
+  Sequence --> CodePoints
+  Sequence --> Lazy
+  Sequence --> Iterator
+  Elapsing --> Duration
 ```
 
+Nearly every type is of the four gray traits, so their arrows to the
+types are a table instead:
+
+| Type                           | `Equatable` | `Comparable` | `Hashable` | `Printable` |
+| ------------------------------ | ----------- | ------------ | ---------- | ----------- |
+| `I8` to `U64`, `BigInt`, `Bool`, `Byte` | yes | yes         | yes        | yes         |
+| `Float64`, `Float32`           | yes         | yes          |            | yes         |
+| `Complex<F>`                   | yes         |              |            | yes         |
+| `Bytes`, `Text`, `Duration`, `SION` | yes    | yes          | yes        | yes         |
+| `Array<T>`                     | if `T` is   | if `T` is    | if `T` is  | if `T` is   |
+| `Range<I>`                     | if `I` is   |              |            | if `I` is   |
+| `Set<T>`                       | yes         |              |            | if `T` is   |
+| `Map<K, V>`                    |             |              |            | if `K` and `V` are |
+| `Stride<I>`                    |             |              |            | if `I` is   |
+| `JSON`                         | yes         |              |            | yes         |
+| `Bits<N>`, `CodePoints`        |             |              |            | yes         |
+| `Lazy<Element>`, `Iterator<Element>` |       |              |            |             |
+
 - The arrows between traits are the declarations:
-  `trait Integer: Numeric + Equatable + Comparable + Printable + Strideable`
-  draws five of them.
-- The arrows from the gray traits to the types are left out, as they
-  would cross all the others. Every type here is `Equatable` and
-  `Printable`; all but `Complex<F>` are `Comparable`; and all but
-  `Complex<F>` and the floats are `Hashable`.
-- `SignedInteger`, `UnsignedInteger` and `BinaryInteger` refine nothing,
-  which is how a `BigInt` is a `SignedInteger` and a `Byte` a
-  `BinaryInteger`, what has [`bits`](Integers.md#bits), and neither an
-  `Integer`.
+  `trait FixedWidthInteger: Integer + Strideable` draws two of them.
+- Every integer trait is under `Integer`. A `BigInt` is a
+  `SignedInteger` and a `BinaryInteger`, and no `FixedWidthInteger`: it
+  has no greatest. A `Byte` is no integer at all: it only steps, which
+  is what makes `'a'...'z'` a range.
 - A complex number is `Arithmetic` and not `Numeric`: its `abs` is a
   float, not a complex number.
-- The green traits have nothing to do with one another, or with the
-  rest. [`Sequence`](Sequence.md) is what a `for` goes over, and
-  [`Joinable`](Sequence.md#joinable) what `joined` puts together;
-  `Matchable` is what a [`RegExp`](RegExp.md) looks through, `Bytes` and
-  `Text`; and `Elapsing` is what `sleep` takes, a
-  [`Duration`](Duration.md) or a `Float64`.
+- A [`Sequence`](Sequence.md) is what a `for` goes over, and every one
+  is drawn: an array, a map, a set, a range and a stride of one, `Bytes`,
+  a `Text` and its `codepoints`, the `bits` of an integer, `JSON` and
+  `SION`, and what `lazy` and an iterator give.
+- [`Joinable`](Sequence.md#joinable) is what `joined` puts together;
+  `Matchable` is what a [`RegExp`](RegExp.md) looks through; and
+  `Elapsing` is what `sleep` takes, a [`Duration`](Duration.md) or
+  seconds as a `Float64`.
+- A type that is of the gray traits only is not drawn. `Character`,
+  `Date` and `nil` are of all four; an optional, a `Result`, a `RegExp`
+  and a `GaussianInt<I>` are `Equatable` and `Printable`.
 - A type of the program's joins the tree with an
   [`extend`](#what-the-type-already-has), and a trait of the program's
   with what it [refines](#refining-a-trait).

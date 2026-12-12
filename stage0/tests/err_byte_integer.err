@@ -1,0 +1,1 @@
+err_byte_integer.tsugi:2:18: error: `Byte` does not implement `Integer`

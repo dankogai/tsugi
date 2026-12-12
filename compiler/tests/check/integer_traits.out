@@ -1,0 +1,8 @@
+(true, false, true)
+(4, 32)
+(42, 7, -99n)
+(-3, 7, -5n)
+(128, 5)
+(true, false, true)
+(127, 65535, -128, 1)
+(true, false, 5)

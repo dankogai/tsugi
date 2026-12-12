@@ -1,0 +1,1 @@
+err_float_integer.tsugi:2:18: error: `Float64` does not implement `Integer`

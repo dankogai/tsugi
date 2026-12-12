@@ -141,11 +141,12 @@ let main() {
 - It is a view, a value of the type `Bits<Int64>` here, that holds the
   number as `of`: one kept in a variable changes by itself, and `n.bits =
   view` puts its number in `n`.
-- What has `bits` is a `BinaryInteger`, the trait of every integer type,
-  of `Byte` and of `BigInt`: `let ones<N:BinaryInteger>(n:N):I64` takes
-  any of them.
-- A [`BigInt`](BigInt.md#one-by-one) has them too, and a
-  [`Byte`](Bytes.md#byte) its eight. A float has `x.bits()`,
+- What has `bits` is a `BinaryInteger`, the trait of every integer type
+  and of `BigInt`: `let ones<N:BinaryInteger>(n:N):I64` takes any of
+  them.
+- A [`BigInt`](BigInt.md#one-by-one) has them too. A
+  [`Byte`](Bytes.md#byte) is no integer and has none; its number has,
+  `b.u8.bits`. A float has `x.bits()`,
   which is its pattern as an `Int64`: see
   [FloatingPoint.md](FloatingPoint.md).
 
@@ -404,9 +405,13 @@ let main() {
 127
 ```
 
-- Every integer type is an [`Integer`](trait.md#the-number-traits), with
-  `T::max` and `T::min`, the greatest and the least value it holds, and a
-  `SignedInteger` or an `UnsignedInteger`. It is `Strideable`, as a
+- Every integer type is an [`Integer`](trait.md#the-number-traits), as
+  a [`BigInt`](BigInt.md#traits) is, and a `SignedInteger` or an
+  `UnsignedInteger`, which refine it. Those of this page have a size,
+  and are `FixedWidthInteger` as well, with `T::max` and `T::min`, the
+  greatest and the least value the type holds, and with `&+` and
+  `plusChecked`: a generic function that needs those asks for a
+  `T:FixedWidthInteger`. It is `Strideable`, as a
   [`Byte`](Range.md#bytes) is: it has `x.advanced(by: n)`, the integer
   `n` steps on, and `x.distance(to: y)`, how many steps away `y` is, an
   `Int64`: what a [range](Range.md) is walked and counted with.

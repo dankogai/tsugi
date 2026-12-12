@@ -534,6 +534,8 @@ extend BigInt:Arithmetic {
 extend BigInt:Numeric {
   let .abs():BigInt { BigInt(false, ._limbs) }
 }
+// `i64`, `fromI64`, `rem` and `parse` are above.
+extend BigInt:Integer {}
 extend BigInt:SignedInteger {
   let .unaryMinus():BigInt { bigMake(!._negative, ._limbs) }
 }

@@ -1,0 +1,7 @@
+let sum<T:Integer>(a:T, b:T):Bool {
+  match a.plusChecked(b) {
+    .ok(_) => true,
+    .err(_) => false,
+  }
+}
+let main() { say(sum(1, 2)) }

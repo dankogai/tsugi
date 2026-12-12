@@ -7,29 +7,29 @@ cluster, however many code points and bytes it is made of.
 ```typescript
 let main() {
   let family = "👨‍👩‍👧"
-  say(family)
-  say(family.count)
-  say(family.codepoints.count)
-  say(family.bytes.count)
+  say("0: ", family)
+  say("1: ", family.count)
+  say("2: ", family.codepoints.count)
+  say("3: ", family.bytes.count)
 
   let name = "世界"
-  say(`こんにちは、${name}！ ${name.count} characters`)
+  say("4: ", `こんにちは、${name}！ ${name.count} characters`)
   for ch in "né🇯🇵" { print(`[${ch}]`) }
   say("")
-  say(name[1])
-  say("tsugi 次"[0..<5])
+  say("5: ", name[1])
+  say("6: ", "tsugi 次"[0..<5])
 }
 ```
 
 ```text
-👨‍👩‍👧
-1
-5
-18
-こんにちは、世界！ 2 characters
+0: 👨‍👩‍👧
+1: 1
+2: 5
+3: 18
+4: こんにちは、世界！ 2 characters
 [n][é][🇯🇵]
-界
-tsugi
+5: 界
+6: tsugi
 ```
 
 [`Bytes`](Bytes.md) is the other kind of text: bytes, in single quotes,
@@ -102,20 +102,20 @@ Between the quotes anything that is UTF-8 stands for itself: `"次"`,
 
 ```typescript
 let main() {
-  say("tab\there, \"quoted\", back\\slash")
-  say("\u{e9}\u{6B21}\u{1F600}")
-  say("e\u{301}".count)
-  say("""one
+  say("0: ", "tab\there, \"quoted\", back\\slash")
+  say("1: ", "\u{e9}\u{6B21}\u{1F600}")
+  say("2: ", "e\u{301}".count)
+  say("3: ", """one
 two \
 still two""")
 }
 ```
 
 ```text
-tab	here, "quoted", back\slash
-é次😀
-1
-one
+0: tab	here, "quoted", back\slash
+1: é次😀
+2: 1
+3: one
 two still two
 ```
 
@@ -135,20 +135,20 @@ extend Point:Printable {
 let main() {
   let n = 42
   let who = "世界"
-  say(`n is ${n}, twice ${n * 2}`)
-  say(`${who} has ${who.count} characters`)
-  say(`a point ${Point(1, 2)} and an array ${[n, n + 1]}`)
-  say(`nested: ${`inner ${n + 1}`}`)
-  say(`cost: \$${n}, and ${'Bytes'} too`)
+  say("0: ", `n is ${n}, twice ${n * 2}`)
+  say("1: ", `${who} has ${who.count} characters`)
+  say("2: ", `a point ${Point(1, 2)} and an array ${[n, n + 1]}`)
+  say("3: ", `nested: ${`inner ${n + 1}`}`)
+  say("4: ", `cost: \$${n}, and ${'Bytes'} too`)
 }
 ```
 
 ```text
-n is 42, twice 84
-世界 has 2 characters
-a point (1, 2) and an array [42, 43]
-nested: inner 43
-cost: $42, and Bytes too
+0: n is 42, twice 84
+1: 世界 has 2 characters
+2: a point (1, 2) and an array [42, 43]
+3: nested: inner 43
+4: cost: $42, and Bytes too
 ```
 
 - Any expression goes in `${...}`: a call, a closure, braces of its own,
@@ -216,22 +216,22 @@ A Text can be looked at as three things.
 ```typescript
 let main() {
   let s = "naïve 👍🏽"
-  say(s.count)
-  say(s.codepoints.count)
-  say(s.bytes.count)
-  say(s.codepoints)
-  say(s.codepoints.map { $0 > 0x7f })
-  say(s.bytes.prefix(4).map { $0.u8 })
+  say("0: ", s.count)
+  say("1: ", s.codepoints.count)
+  say("2: ", s.bytes.count)
+  say("3: ", s.codepoints)
+  say("4: ", s.codepoints.map { $0 > 0x7f })
+  say("5: ", s.bytes.prefix(4).map { $0.u8 })
 }
 ```
 
 ```text
-7
-8
-15
-[110, 97, 239, 118, 101, 32, 128077, 127997]
-[false, false, true, false, false, false, true, true]
-[110, 97, 195, 175]
+0: 7
+1: 8
+2: 15
+3: [110, 97, 239, 118, 101, 32, 128077, 127997]
+4: [false, false, true, false, false, false, true, true]
+5: [110, 97, 195, 175]
 ```
 
 - `s.count` counts characters, and walks the Text to do it, every
@@ -256,26 +256,26 @@ let main() {
 
 ```typescript
 let main() {
-  say(Text(42) ++ "!")
-  say(Text("日本語".shift()))
-  say(Text("naïve".filter { $0.bytes.count == 1 }))
-  say(Text::fromUTF8('caf\xc3\xa9'))
-  say(Text::fromUTF8('caf\xc3'))
-  say(Text::fromCodePoints([U32(0x6b21), U32(0x1f600)]))
-  say(Text::fromCodePoints([U32(0xd800)]))
-  say(Text('plain ASCII'))
+  say("0: ", Text(42) ++ "!")
+  say("1: ", Text("日本語".shift()))
+  say("2: ", Text("naïve".filter { $0.bytes.count == 1 }))
+  say("3: ", Text::fromUTF8('caf\xc3\xa9'))
+  say("4: ", Text::fromUTF8('caf\xc3'))
+  say("5: ", Text::fromCodePoints([U32(0x6b21), U32(0x1f600)]))
+  say("6: ", Text::fromCodePoints([U32(0xd800)]))
+  say("7: ", Text('plain ASCII'))
 }
 ```
 
 ```text
-42!
-本語
-nave
-some(café)
-nil
-some(次😀)
-nil
-plain ASCII
+0: 42!
+1: 本語
+2: nave
+3: some(café)
+4: nil
+5: some(次😀)
+6: nil
+7: plain ASCII
 ```
 
 - `Text(x)` is `x.text()`, which every `Printable` type gives as a
@@ -298,23 +298,23 @@ plain ASCII
 
 ```typescript
 let main() {
-  say("café" == "caf\u{e9}")
-  say("café" == "cafe\u{301}")
-  say("abc" < "abd")
-  say("Z" < "a")
-  say("z" < "é")
+  say("0: ", "café" == "caf\u{e9}")
+  say("1: ", "café" == "cafe\u{301}")
+  say("2: ", "abc" < "abd")
+  say("3: ", "Z" < "a")
+  say("4: ", "z" < "é")
   let ages = ["次": 2, "tsugi": 5]
-  say(ages["次"])
+  say("5: ", ages["次"])
 }
 ```
 
 ```text
-true
-false
-true
-true
-true
-some(2)
+0: true
+1: false
+2: true
+3: true
+4: true
+5: some(2)
 ```
 
 - Two Texts are equal when their code points are the same ones. Nothing
@@ -351,9 +351,9 @@ let route(method:Text, path:Text):Text {
 }
 
 let main() {
-  say((answer("yes"), answer("はい"), answer("いいえ"), answer("maybe")))
-  say((route("GET", "/"), route("GET", "/a"), route("PUT", "/")))
-  say(match "caf\u{e9}" {
+  say("0: ", (answer("yes"), answer("はい"), answer("いいえ"), answer("maybe")))
+  say("1: ", (route("GET", "/"), route("GET", "/a"), route("PUT", "/")))
+  say("2: ", match "caf\u{e9}" {
     "cafe\u{301}" => "with an accent after",
     "café" => "one code point",
     _ => "neither",
@@ -362,9 +362,9 @@ let main() {
 ```
 
 ```text
-(some(true), some(true), some(false), nil)
-(home, page /a, refused)
-one code point
+0: (some(true), some(true), some(false), nil)
+1: (home, page /a, refused)
+2: one code point
 ```
 
 - The literal is one in quotes, `"yes"` or `"""yes"""`, with the
@@ -387,26 +387,26 @@ A Text is a `Sequence<Character>`, so it has everything
 ```typescript
 let main() {
   let s = "tsugi 次"
-  say(s.first)
-  say(s.prefix(2))
-  say(Text(s.shift(6)))
-  say(s.filter { $0.bytes.count > 1 })
-  say(s.enumerated().prefix(2))
+  say("0: ", s.first)
+  say("1: ", s.prefix(2))
+  say("2: ", Text(s.shift(6)))
+  say("3: ", s.filter { $0.bytes.count > 1 })
+  say("4: ", s.enumerated().prefix(2))
   var reversed = ""
   for ch in s { reversed = ch.string ++ reversed }
-  say(reversed)
-  say(Text(s.lazy.filter { $0.string != " " }))
+  say("5: ", reversed)
+  say("6: ", Text(s.lazy.filter { $0.string != " " }))
 }
 ```
 
 ```text
-some(t)
-[t, s]
-次
-[次]
-[(0, t), (1, s)]
-次 igust
-tsugi次
+0: some(t)
+1: [t, s]
+2: 次
+3: [次]
+4: [(0, t), (1, s)]
+5: 次 igust
+6: tsugi次
 ```
 
 ## Places and slices
@@ -418,37 +418,37 @@ characters, from zero.
 ```typescript
 let main() {
   let s = "naïve 👨‍👩‍👧 café"
-  say(s.count)
-  say(s[2])
-  say(s[6])
-  say(s[6].codepoints.count)
-  say(s[s.count - 1])
-  say(s[0..<5])
-  say(s[8...11])
-  say(s[8...11] == "café")
+  say("0: ", s.count)
+  say("1: ", s[2])
+  say("2: ", s[6])
+  say("3: ", s[6].codepoints.count)
+  say("4: ", s[s.count - 1])
+  say("5: ", s[0..<5])
+  say("6: ", s[8...11])
+  say("7: ", s[8...11] == "café")
   let word = 0..<5
-  say(`${s[word]} has ${s[word].count} characters`)
-  say("🇯🇵🇺🇸"[1])
-  say("abc"[1..<1].isEmpty)
-  say(s[6...])
-  say(s[..<5])
+  say("8: ", `${s[word]} has ${s[word].count} characters`)
+  say("9: ", "🇯🇵🇺🇸"[1])
+  say("10: ", "abc"[1..<1].isEmpty)
+  say("11: ", s[6...])
+  say("12: ", s[..<5])
 }
 ```
 
 ```text
-12
-ï
-👨‍👩‍👧
-5
-é
-naïve
-café
-true
-naïve has 5 characters
-🇺🇸
-true
-👨‍👩‍👧 café
-naïve
+0: 12
+1: ï
+2: 👨‍👩‍👧
+3: 5
+4: é
+5: naïve
+6: café
+7: true
+8: naïve has 5 characters
+9: 🇺🇸
+10: true
+11: 👨‍👩‍👧 café
+12: naïve
 ```
 
 - `s[n]` is a `Character`, and `s[m..<n]` and `s[m...n]` are Texts, new
@@ -472,44 +472,44 @@ naïve
 ```typescript
 let main() {
   let s = "e\u{301} ﬁ 가"
-  say(s.codepoints.count)
-  say(s.normalize().codepoints.count)
-  say(s.normalize(form: .nfd).codepoints.count)
-  say(s.normalize(form: .nfkc))
-  say("é" == "e\u{301}")
-  say("é".normalize() == "e\u{301}".normalize())
-  say("㌀".normalize(form: .nfkc))
-  say("Straße".upper())
-  say("ΣΊΣΥΦΟΣ".lower())
-  say("Straße".fold() == "STRASSE".fold())
-  say("İstanbul".lower())
-  say("İstanbul".lower(language: 'tr'))
-  say("istanbul".upper(language: 'tr'))
-  say("ǆemal’s ΌΣΟΣ ﬁle, they're 1st".title())
-  say("élan vital".ucfirst())
-  say("ÉLAN".lcfirst())
-  say("e\u{301}x".graphemes)
+  say("0: ", s.codepoints.count)
+  say("1: ", s.normalize().codepoints.count)
+  say("2: ", s.normalize(form: .nfd).codepoints.count)
+  say("3: ", s.normalize(form: .nfkc))
+  say("4: ", "é" == "e\u{301}")
+  say("5: ", "é".normalize() == "e\u{301}".normalize())
+  say("6: ", "㌀".normalize(form: .nfkc))
+  say("7: ", "Straße".upper())
+  say("8: ", "ΣΊΣΥΦΟΣ".lower())
+  say("9: ", "Straße".fold() == "STRASSE".fold())
+  say("10: ", "İstanbul".lower())
+  say("11: ", "İstanbul".lower(language: 'tr'))
+  say("12: ", "istanbul".upper(language: 'tr'))
+  say("13: ", "ǆemal’s ΌΣΟΣ ﬁle, they're 1st".title())
+  say("14: ", "élan vital".ucfirst())
+  say("15: ", "ÉLAN".lcfirst())
+  say("16: ", "e\u{301}x".graphemes)
 }
 ```
 
 ```text
-6
-5
-7
-é fi 가
-false
-true
-アパート
-STRASSE
-σίσυφος
-true
-i̇stanbul
-istanbul
-İSTANBUL
-ǅemal’s Όσος File, They're 1st
-Élan vital
-éLAN
-[é, x]
+0: 6
+1: 5
+2: 7
+3: é fi 가
+4: false
+5: true
+6: アパート
+7: STRASSE
+8: σίσυφος
+9: true
+10: i̇stanbul
+11: istanbul
+12: İSTANBUL
+13: ǅemal’s Όσος File, They're 1st
+14: Élan vital
+15: éLAN
+16: [é, x]
 ```
 
 | Written                | Is                                                          |
@@ -570,26 +570,26 @@ istanbul
 
 ```typescript
 let main() {
-  say(`[${"\u{3000} 次 \u{a0}\n".trim()}]`)
-  say(`[${"  hello  ".trimStart()}]`)
-  say(`[${"  hello  ".trimEnd()}]`)
-  say("7".padStart(3, with: "0"))
-  say("abc".padEnd(7, with: "-="))
-  say("次".padStart(3))
-  say("🇯🇵".repeat(3))
-  say("naïve 👨‍👩‍👧".reversed())
+  say("0: ", `[${"\u{3000} 次 \u{a0}\n".trim()}]`)
+  say("1: ", `[${"  hello  ".trimStart()}]`)
+  say("2: ", `[${"  hello  ".trimEnd()}]`)
+  say("3: ", "7".padStart(3, with: "0"))
+  say("4: ", "abc".padEnd(7, with: "-="))
+  say("5: ", "次".padStart(3))
+  say("6: ", "🇯🇵".repeat(3))
+  say("7: ", "naïve 👨‍👩‍👧".reversed())
 }
 ```
 
 ```text
-[次]
-[hello  ]
-[  hello]
-007
-abc-=-=
-  次
-🇯🇵🇯🇵🇯🇵
-👨‍👩‍👧 evïan
+0: [次]
+1: [hello  ]
+2: [  hello]
+3: 007
+4: abc-=-=
+5:   次
+6: 🇯🇵🇯🇵🇯🇵
+7: 👨‍👩‍👧 evïan
 ```
 
 | Written                     | Is                                                       |
@@ -627,35 +627,35 @@ Unicode Character Database knows of it.
 ```typescript
 let main() {
   let e = "é".codepoints.array()[0]
-  say(e)
-  say(e.name)
-  say(e.category)
-  say(e.upper)
-  say(e.decomposition.codepoints)
-  say(U32(0xfb01).compatibility)
-  say(U32(0x301).combining)
+  say("0: ", e)
+  say("1: ", e.name)
+  say("2: ", e.category)
+  say("3: ", e.upper)
+  say("4: ", e.decomposition.codepoints)
+  say("5: ", U32(0xfb01).compatibility)
+  say("6: ", U32(0x301).combining)
   for c in "a中ア😀".codepoints {
-    say(`${c.name}: ${c.category} ${c.script} ${c.isLetter}`)
+    say("7: ", `${c.name}: ${c.category} ${c.script} ${c.isLetter}`)
   }
-  say(U32(0xac00).name)
-  say(U32(0x20).hasProperty('White_Space'))
+  say("8: ", U32(0xac00).name)
+  say("9: ", U32(0x20).hasProperty('White_Space'))
 }
 ```
 
 ```text
-233
-LATIN SMALL LETTER E WITH ACUTE
-Ll
-201
-[101, 769]
-fi
-230
-LATIN SMALL LETTER A: Ll Latin true
-CJK UNIFIED IDEOGRAPH-4E2D: Lo Han true
-KATAKANA LETTER A: Lo Katakana true
-GRINNING FACE: So Common false
-HANGUL SYLLABLE GA
-true
+0: 233
+1: LATIN SMALL LETTER E WITH ACUTE
+2: Ll
+3: 201
+4: [101, 769]
+5: fi
+6: 230
+7: LATIN SMALL LETTER A: Ll Latin true
+7: CJK UNIFIED IDEOGRAPH-4E2D: Lo Han true
+7: KATAKANA LETTER A: Lo Katakana true
+7: GRINNING FACE: So Common false
+8: HANGUL SYLLABLE GA
+9: true
 ```
 
 | On a `U32`          | Is                                                                 |
@@ -687,24 +687,24 @@ true
 ```typescript
 let main() {
   let s = "tab\t\"quoted\" café 😀"
-  say(s.escape())
-  say(s.escape().unescape() == .some(s))
-  say("\\u{6B21}\\u{1F600}".unescape())
-  say("\\q".unescape())
-  say("café & 次".encodeURIComponent())
-  say("caf%C3%A9%20%26".decodeURIComponent())
-  say("%E6%AC".decodeURIComponent())
+  say("0: ", s.escape())
+  say("1: ", s.escape().unescape() == .some(s))
+  say("2: ", "\\u{6B21}\\u{1F600}".unescape())
+  say("3: ", "\\q".unescape())
+  say("4: ", "café & 次".encodeURIComponent())
+  say("5: ", "caf%C3%A9%20%26".decodeURIComponent())
+  say("6: ", "%E6%AC".decodeURIComponent())
 }
 ```
 
 ```text
-tab\t\"quoted\" caf\u{00e9} \u{01f600}
-true
-some(次😀)
-nil
-caf%C3%A9%20%26%20%E6%AC%A1
-some(café &)
-nil
+0: tab\t\"quoted\" caf\u{00e9} \u{01f600}
+1: true
+2: some(次😀)
+3: nil
+4: caf%C3%A9%20%26%20%E6%AC%A1
+5: some(café &)
+6: nil
 ```
 
 - `s.escape()` is `s` as a [literal](literals.md#texts-and-unicode) writes it,

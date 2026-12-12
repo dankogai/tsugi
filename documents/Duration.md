@@ -7,23 +7,23 @@ for one that goes back. It is what lies between two
 ```typescript
 let main() {
   let talk = Duration(hours: 1, minutes: 30)
-  say(talk)
-  say((talk.seconds, talk.minutes, talk.hours))
+  say("0: ", talk)
+  say("1: ", (talk.seconds, talk.minutes, talk.hours))
   let start = Date(year: 2026, month: 12, day: 11, hour: 9)
-  say(start + talk)
-  say(Date(year: 2027).since(start))
-  say(talk * 2.0 - Duration(minutes: 45))
-  say(Duration::parse("PT45M"))
+  say("2: ", start + talk)
+  say("3: ", Date(year: 2027).since(start))
+  say("4: ", talk * 2.0 - Duration(minutes: 45))
+  say("5: ", Duration::parse("PT45M"))
 }
 ```
 
 ```text
-PT1H30M
-(5400, 90, 1.5)
-2026-12-11T10:30:00Z
-P20DT15H
-PT2H15M
-some(PT45M)
+0: PT1H30M
+1: (5400, 90, 1.5)
+2: 2026-12-11T10:30:00Z
+3: P20DT15H
+4: PT2H15M
+5: some(PT45M)
 ```
 
 It is part of the [standard library](Toplevel.md), a struct of one
@@ -54,23 +54,23 @@ hours and the minutes are each an `Int64`, and the seconds a `Float64`.
 
 ```typescript
 let main() {
-  say(Duration(seconds: 0.25))
-  say(Duration(minutes: 90))
-  say(Duration(days: 1, hours: 2, minutes: 3, seconds: 4.5))
-  say(Duration(hours: -1, minutes: 30))
-  say(Duration(days: 7).seconds)
+  say("0: ", Duration(seconds: 0.25))
+  say("1: ", Duration(minutes: 90))
+  say("2: ", Duration(days: 1, hours: 2, minutes: 3, seconds: 4.5))
+  say("3: ", Duration(hours: -1, minutes: 30))
+  say("4: ", Duration(days: 7).seconds)
   // An hour and a half, by the seconds.
-  say(Duration(seconds: 1.5 * 3600.0))
+  say("5: ", Duration(seconds: 1.5 * 3600.0))
 }
 ```
 
 ```text
-PT0.25S
-PT1H30M
-P1DT2H3M4.5S
--PT30M
-604800
-PT1H30M
+0: PT0.25S
+1: PT1H30M
+2: P1DT2H3M4.5S
+3: -PT30M
+4: 604800
+5: PT1H30M
 ```
 
 - The parts are added up, whatever their signs and sizes: 90 minutes is
@@ -128,22 +128,22 @@ struct DurationParts {
 let main() {
   let flight = Duration(hours: 37, minutes: 45, seconds: 30.5)
   let p = flight.parts
-  say((p.days, p.hours, p.minutes, p.seconds, p.nanoseconds))
-  say((flight.hours, p.hours))
+  say("0: ", (p.days, p.hours, p.minutes, p.seconds, p.nanoseconds))
+  say("1: ", (flight.hours, p.hours))
   // One that goes back: every part is below zero.
   let back = (-flight).parts
-  say((back.days, back.hours, back.minutes, back.seconds))
-  say(Duration(parts: p) == flight)
-  say(Duration(parts: DurationParts(hours: 1, minutes: 30)))
+  say("2: ", (back.days, back.hours, back.minutes, back.seconds))
+  say("3: ", Duration(parts: p) == flight)
+  say("4: ", Duration(parts: DurationParts(hours: 1, minutes: 30)))
 }
 ```
 
 ```text
-(1, 13, 45, 30, 500000000)
-(37.758472222222224, 13)
-(-1, -13, -45, -30)
-true
-PT1H30M
+0: (1, 13, 45, 30, 500000000)
+1: (37.758472222222224, 13)
+2: (-1, -13, -45, -30)
+3: true
+4: PT1H30M
 ```
 
 - The parts are of the length, whichever way it goes, and each has the
@@ -172,24 +172,24 @@ PT1H30M
 let main() {
   let lap = Duration(minutes: 1, seconds: 23.5)
   let race = lap * 58.0
-  say((race, race.hours))
-  say((race - lap, -lap, (lap - race).abs()))
-  say((lap < race, race.seconds / lap.seconds))
+  say("0: ", (race, race.hours))
+  say("1: ", (race - lap, -lap, (lap - race).abs()))
+  say("2: ", (lap < race, race.seconds / lap.seconds))
   var laps = [Duration(83.5), Duration(81.25), Duration(84.0)]
   laps.sort(by: { $0 < $1 })
-  say(laps)
+  say("3: ", laps)
   var total = Duration(0.0)
   for one in laps { total = total + one }
-  say((total, total / 3.0))
+  say("4: ", (total, total / 3.0))
 }
 ```
 
 ```text
-(PT1H20M43S, 1.3452777777777778)
-(PT1H19M19.5S, -PT1M23.5S, PT1H19M19.5S)
-(true, 58)
-[PT1M21.25S, PT1M23.5S, PT1M24S]
-(PT4M8.75S, PT1M22.916666667S)
+0: (PT1H20M43S, 1.3452777777777778)
+1: (PT1H19M19.5S, -PT1M23.5S, PT1H19M19.5S)
+2: (true, 58)
+3: [PT1M21.25S, PT1M23.5S, PT1M24S]
+4: (PT4M8.75S, PT1M22.916666667S)
 ```
 
 - How many times one goes into another is of their seconds:
@@ -208,34 +208,34 @@ let main() {
 ```typescript
 let main() {
   for seconds in [0.0, 0.5, 90.0, 3600.0, 86400.0, 93784.25, -300.0] {
-    say(Duration(seconds))
+    say("0: ", Duration(seconds))
   }
-  say(Duration(F64::infinity))
+  say("1: ", Duration(F64::infinity))
   for text in [
     "PT1H30M", "P2W", "P1DT12H", "PT90M", "pt0,5s", "-PT5M", "P1M", "1h30m",
   ] {
-    say((text, Duration::parse(text)))
+    say("2: ", (text, Duration::parse(text)))
   }
 }
 ```
 
 ```text
-PT0S
-PT0.5S
-PT1M30S
-PT1H
-P1D
-P1DT2H3M4.25S
--PT5M
-inf
-(PT1H30M, some(PT1H30M))
-(P2W, some(P14D))
-(P1DT12H, some(P1DT12H))
-(PT90M, some(PT1H30M))
-(pt0,5s, some(PT0.5S))
-(-PT5M, some(-PT5M))
-(P1M, nil)
-(1h30m, nil)
+0: PT0S
+0: PT0.5S
+0: PT1M30S
+0: PT1H
+0: P1D
+0: P1DT2H3M4.25S
+0: -PT5M
+1: inf
+2: (PT1H30M, some(PT1H30M))
+2: (P2W, some(P14D))
+2: (P1DT12H, some(P1DT12H))
+2: (PT90M, some(PT1H30M))
+2: (pt0,5s, some(PT0.5S))
+2: (-PT5M, some(-PT5M))
+2: (P1M, nil)
+2: (1h30m, nil)
 ```
 
 Written:

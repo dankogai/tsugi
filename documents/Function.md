@@ -7,24 +7,24 @@ returns.
 ```typescript
 let add(a:I64, b:I64):I64 { a + b }
 
-let greet(name:Bytes) { say('hello, ' ++ name) }
+let greet(name:Bytes) { say("0: ", 'hello, ' ++ name) }
 
 let main() {
-  say(add(1, 2))
+  say("1: ", add(1, 2))
   greet('tsugi')
   let f = add
-  say(f(3, 4))
-  say(typeOf(add))
+  say("2: ", f(3, 4))
+  say("3: ", typeOf(add))
 }
 
 let typeOf<T>(x:T):Bytes { T.name }
 ```
 
 ```text
-3
-hello, tsugi
-7
-(Int64, Int64):Int64
+1: 3
+0: hello, tsugi
+2: 7
+3: (Int64, Int64):Int64
 ```
 
 - Parameters always have types. The result's type follows the parameters;
@@ -46,18 +46,18 @@ let sum = { (a:I64, b:I64):I64 in a + b }
 let total:(I64, I64):I64 = { $0 + $1 }
 
 let main() {
-  say(add(1, 2))
-  say(plus(1, 2))
-  say(sum(1, 2))
-  say(total(1, 2))
+  say("0: ", add(1, 2))
+  say("1: ", plus(1, 2))
+  say("2: ", sum(1, 2))
+  say("3: ", total(1, 2))
 }
 ```
 
 ```text
-3
-3
-3
-3
+0: 3
+1: 3
+2: 3
+3: 3
 ```
 
 | Written                      | Is a function                                    |
@@ -80,24 +80,24 @@ let each(xs:[I64], f:(I64):Unit) {
 }
 
 let main() {
-  say(apply({ x in x * 2 }, 21))
-  say(apply({ $0 + 1 }, 41))
-  each([1, 2], { say($0 * 10) })
+  say("0: ", apply({ x in x * 2 }, 21))
+  say("1: ", apply({ $0 + 1 }, 41))
+  each([1, 2], { say("2: ", $0 * 10) })
   each([3], { x in
     let y = x * x
-    say(y)
+    say("3: ", y)
   })
-  say(array(4, { $0 * $0 }))
+  say("4: ", array(4, { $0 * $0 }))
 }
 ```
 
 ```text
-42
-42
-10
-20
-9
-[0, 1, 4, 9]
+0: 42
+1: 42
+2: 10
+2: 20
+3: 9
+4: [0, 1, 4, 9]
 ```
 
 ## A closure after the call
@@ -112,23 +112,23 @@ let twice(f:():Unit) { f(); f() }
 
 let main() {
   let squares = array(5) { i in i * i }
-  say(squares)
+  say("0: ", squares)
   each(squares) { x in
-    if x > 3 { say(x) }
+    if x > 3 { say("1: ", x) }
   }
-  twice { say('hi') }
-  say(array(3) { $0 + 1 }.count)
+  twice { say("2: ", 'hi') }
+  say("3: ", array(3) { $0 + 1 }.count)
 }
 ```
 
 ```text
-[0, 1, 4, 9, 16]
-4
-9
-16
-hi
-hi
-3
+0: [0, 1, 4, 9, 16]
+1: 4
+1: 9
+1: 16
+2: hi
+2: hi
+3: 3
 ```
 
 - `array(5) { i in i * i }` is `array(5, { i in i * i })`, and
@@ -160,24 +160,24 @@ let fib(n:I64):I64 { if n < 2 { n } else { $(n - 1) + $(n - 2) } }
 let main() {
   let second:(I64, I64):I64 = { $1 }
   let seven:(I64, I64):I64 = { 7 }
-  say(second(1, 2))
-  say(seven(1, 2))
+  say("0: ", second(1, 2))
+  say("1: ", seven(1, 2))
 
   let factorial:(I64):I64 = { if $0 < 2 { 1 } else { $0 * $($0 - 1) } }
-  say(factorial(10))
-  say(fib(20))
+  say("2: ", factorial(10))
+  say("3: ", fib(20))
 
   let gcd:(I64, I64):I64 = { a, b in if b == 0 { a } else { $(b, a % b) } }
-  say(gcd(48, 18))
+  say("4: ", gcd(48, 18))
 }
 ```
 
 ```text
-2
-7
-3628800
-6765
-6
+0: 2
+1: 7
+2: 3628800
+3: 6765
+4: 6
 ```
 
 - `$0` belongs to the innermost closure, which must be one that names no
@@ -194,19 +194,19 @@ let main() {
 ```typescript
 let main() {
   let fact(n:I64):I64 { if n < 2 { 1 } else { n * fact(n - 1) } }
-  say(fact(10))
+  say("0: ", fact(10))
 
   let gcd = { a, b in if b == 0 { a } else { gcd(b, a % b) } }
   var down:(I64):I64 = { n in if n == 0 { 100 } else { down(n - 1) } }
   let kept = down
   down = { n in n }
-  say((gcd(48, 18), kept(3), down(3)))
+  say("1: ", (gcd(48, 18), kept(3), down(3)))
 }
 ```
 
 ```text
-3628800
-(6, 100, 3)
+0: 3628800
+1: (6, 100, 3)
 ```
 
 ## Function types
@@ -232,24 +232,24 @@ let main() {
   let steps:[(I64):I64] = [add2, { $0 * 10 }, adder(-1)]
   var x = 1
   for step in steps { x = step(x) }
-  say(x)
-  say(compose(add2, add2)(0))
-  say(adder(1)(1))
+  say("0: ", x)
+  say("1: ", compose(add2, add2)(0))
+  say("2: ", adder(1)(1))
 
   let maybe:((I64):I64)? = .some(add2)
-  if let f = maybe { say(f(40)) }
-  say(typeOf(steps))
+  if let f = maybe { say("3: ", f(40)) }
+  say("4: ", typeOf(steps))
 }
 
 let typeOf<T>(x:T):Bytes { T.name }
 ```
 
 ```text
-29
-4
-2
-42
-[(Int64):Int64]
+0: 29
+1: 4
+2: 2
+3: 42
+4: [(Int64):Int64]
 ```
 
 Inside brackets a colon is a map's, and `[(A, B):R]` is the
@@ -280,21 +280,21 @@ let main() {
   var c = Counter()
   let bump = c.bump                 // the `bump` of this counter
   bump(5)
-  say(bump(1))
+  say("0: ", bump(1))
 
   let general = Counter::bump       // takes the counter first
-  say(general(c, 10))
+  say("1: ", general(c, 10))
 
   let trim = Bytes::trim
-  say(trim('  x  '))
+  say("2: ", trim('  x  '))
 }
 ```
 
 ```text
 say is a value
-6
-16
-x
+0: 6
+1: 16
+2: x
 ```
 
 ## What a closure can use
@@ -321,25 +321,25 @@ let main() {
   var base = 10
   let addBase:(I64):I64 = { $0 + base }
   base = 20
-  say(addBase(1))
+  say("0: ", addBase(1))
 
   var steps = 0
   let step = { steps += 1 }
   step()
   step()
-  say(steps)
+  say("1: ", steps)
 
   let double = counted({ $0 * 2 })
-  say(double(double(3)))
-  say(calls)
+  say("2: ", double(double(3)))
+  say("3: ", calls)
 }
 ```
 
 ```text
-21
-2
-12
-2
+0: 21
+1: 2
+2: 12
+3: 2
 ```
 
 `return` in a closure leaves the closure, not the function around it.
@@ -351,7 +351,7 @@ given another one of the same type later, at the top of a file or in a
 body.
 
 ```typescript
-var report(what:Bytes) { say('note: ' ++ what) }
+var report(what:Bytes) { say("0: ", 'note: ' ++ what) }
 
 let main() {
   report('starting')
@@ -359,16 +359,16 @@ let main() {
   report('this goes to standard error')
 
   var step(x:I64):I64 { x + 1 }
-  say(step(1))
+  say("1: ", step(1))
   step = { $0 * 100 }
-  say(step(1))
+  say("2: ", step(1))
 }
 ```
 
 ```text
-note: starting
-2
-100
+0: note: starting
+1: 2
+2: 100
 ```
 
 ## `var` parameters
@@ -384,20 +384,20 @@ let swap(var a:I64, var b:I64) { (a, b) = (b, a) }
 let main() {
   var x = 1
   plusequal(var x, 2)
-  say(x)
+  say("0: ", x)
   var y = 10
   swap(var x, var y)
-  say([x, y])
+  say("1: ", [x, y])
   var xs = [1, 2, 3]
   swap(var xs[0], var xs[2])
-  say(xs)
+  say("2: ", xs)
 }
 ```
 
 ```text
-3
-[10, 3]
-[3, 2, 1]
+0: 3
+1: [10, 3]
+2: [3, 2, 1]
 ```
 
 - `var` is written at the call as well as in the declaration, so that
@@ -451,28 +451,28 @@ let orElse<T>(x:T?, other:T? = nil):T? {
 }
 
 let main() {
-  say(greet('tsugi'))
-  say(greet('tsugi', 'hi'))
-  say(greet('tsugi', 'hi', '?'))
-  say(queue())
-  say(queue(40))
-  say(queue())
-  say('x'.wrap())
-  say('x'.wrap('['))
-  say(orElse(Option.some(1)))
+  say("0: ", greet('tsugi'))
+  say("1: ", greet('tsugi', 'hi'))
+  say("2: ", greet('tsugi', 'hi', '?'))
+  say("3: ", queue())
+  say("4: ", queue(40))
+  say("5: ", queue())
+  say("6: ", 'x'.wrap())
+  say("7: ", 'x'.wrap('['))
+  say("8: ", orElse(Option.some(1)))
 }
 ```
 
 ```text
-hello, tsugi!
-hi, tsugi!
-hi, tsugi?
-number 1
-number 40
-number 2
-(x)
-[x)
-some(1)
+0: hello, tsugi!
+1: hi, tsugi!
+2: hi, tsugi?
+3: number 1
+4: number 40
+5: number 2
+6: (x)
+7: [x)
+8: some(1)
 ```
 
 - The parameters with a default come last, and arguments are left out
@@ -506,22 +506,22 @@ let repeat(times:I64 = 2, each:(I64):Unit = { _ in }) {
 }
 
 let main() {
-  say(box(width: 1, height: 2))
-  say(box(depth: 3, height: 2, width: 1))
-  say(box(1, depth: 3, height: 2))
-  say(greet('tsugi', mark: '?'))
-  say(greet(greeting: 'hi', name: 'tsugi'))
+  say("0: ", box(width: 1, height: 2))
+  say("1: ", box(depth: 3, height: 2, width: 1))
+  say("2: ", box(1, depth: 3, height: 2))
+  say("3: ", greet('tsugi', mark: '?'))
+  say("4: ", greet(greeting: 'hi', name: 'tsugi'))
   repeat(times: 3) { print($0) }
   say('')
 }
 ```
 
 ```text
-1x2x1
-1x2x3
-1x2x3
-hello, tsugi?
-hi, tsugi!
+0: 1x2x1
+1: 1x2x3
+2: 1x2x3
+3: hello, tsugi?
+4: hi, tsugi!
 012
 ```
 
@@ -555,21 +555,21 @@ let sum(xs:I64...):I64 {
 }
 
 let main() {
-  say(first(['a', 'b'], 'none'))
-  say(first([], 0))
-  say(sum())
-  say(sum(1, 2, 3))
+  say("0: ", first(['a', 'b'], 'none'))
+  say("1: ", first([], 0))
+  say("2: ", sum())
+  say("3: ", sum(1, 2, 3))
   let pick:([Bytes], Bytes):Bytes = first
-  say(pick([], 'empty'))
+  say("4: ", pick([], 'empty'))
 }
 ```
 
 ```text
-a
-0
-0
-6
-empty
+0: a
+1: 0
+2: 0
+3: 6
+4: empty
 ```
 
 A generic function is still a value: where it is used, it is the function
@@ -600,20 +600,20 @@ extend Point {
 
 let main() {
   let p = Point::diagonal(2).plus(Point::unit())
-  say(p.norm)
-  say(p.scaled(2).x)
-  say(Point::origin.norm)
-  say('hey'.shout())
-  say((4).isEven)
+  say("0: ", p.norm)
+  say("1: ", p.scaled(2).x)
+  say("2: ", Point::origin.norm)
+  say("3: ", 'hey'.shout())
+  say("4: ", (4).isEven)
 }
 ```
 
 ```text
-18
-6
-0
-hey!
-true
+0: 18
+1: 6
+2: 0
+3: hey!
+4: true
 ```
 
 | Written                              | Gives the type                         |
@@ -655,24 +655,24 @@ let main() {
     let square = n * n
     square * n
   }()
-  say(cube)
+  say("0: ", cube)
 
   let size = match n {
     0 => 'none',
     7 => {
-      say('lucky')
+      say("1: ", 'lucky')
       'seven'
     }
     _ => 'some',
   }
-  say(size)
+  say("2: ", size)
 }
 ```
 
 ```text
-343
-lucky
-seven
+0: 343
+1: lucky
+2: seven
 ```
 
 After the `=>` of a `match`, braces hold the statements of the arm, and

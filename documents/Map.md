@@ -8,35 +8,35 @@ let main() {
   var ages = ['ada': 36, 'bob': 41]
   ages['cy'] = 29
   ages['ada'] = 37
-  say(ages)
-  say(ages.count)
-  say(ages['bob'])
-  say(ages['dee'])
-  say(ages['dee'] ?? 0)
-  if let age = ages['cy'] { say('cy is ' ++ age.text().bytes) }
-  say(ages.has('ada'))
-  say(ages.remove('bob'))
-  say(ages.remove('bob'))
-  say(ages.keys())
-  say(ages.values())
+  say("0: ", ages)
+  say("1: ", ages.count)
+  say("2: ", ages['bob'])
+  say("3: ", ages['dee'])
+  say("4: ", ages['dee'] ?? 0)
+  if let age = ages['cy'] { say("5: ", 'cy is ' ++ age.text().bytes) }
+  say("6: ", ages.has('ada'))
+  say("7: ", ages.remove('bob'))
+  say("8: ", ages.remove('bob'))
+  say("9: ", ages.keys())
+  say("10: ", ages.values())
   let empty:[I64:Bool] = [:]
-  say(empty.count)
+  say("11: ", empty.count)
 }
 ```
 
 ```text
-[ada: 37, bob: 41, cy: 29]
-3
-some(41)
-nil
-0
-cy is 29
-true
-true
-false
-[ada, cy]
-[37, 29]
-0
+0: [ada: 37, bob: 41, cy: 29]
+1: 3
+2: some(41)
+3: nil
+4: 0
+5: cy is 29
+6: true
+7: true
+8: false
+9: [ada, cy]
+10: [37, 29]
+11: 0
 ```
 
 | Written        | Type     | Does                                                    |
@@ -71,22 +71,22 @@ take apart.
 let main() {
   let stock = ['apples': 3, 'pears': 0, 'plums': 12]
   for (name, n) in stock {
-    if n > 0 { say(name ++ ': ' ++ n.text().bytes) }
+    if n > 0 { say("0: ", name ++ ': ' ++ n.text().bytes) }
   }
-  for each in stock { say(each.key) }
+  for each in stock { say("1: ", each.key) }
   var total = 0
   for n in stock.values() { total += n }
-  say(total)
+  say("2: ", total)
 }
 ```
 
 ```text
-apples: 3
-plums: 12
-apples
-pears
-plums
-15
+0: apples: 3
+0: plums: 12
+1: apples
+1: pears
+1: plums
+2: 15
 ```
 
 `m.keys()` and `m.values()` are new arrays, so the map can be changed
@@ -101,16 +101,16 @@ tuple `(key:K, value:V)`, so it has `map`, `filter`, `reduce` and
 ```typescript
 let main() {
   let stock = ['apples': 3, 'pears': 0, 'plums': 12]
-  say(stock.map { $0.key ++ ': ' ++ $0.value.text().bytes })
-  say(stock.filter { $0.value > 0 }.map { $0.key })
-  say(stock.reduce(0) { sum, each in sum + each.value })
+  say("0: ", stock.map { $0.key ++ ': ' ++ $0.value.text().bytes })
+  say("1: ", stock.filter { $0.value > 0 }.map { $0.key })
+  say("2: ", stock.reduce(0) { sum, each in sum + each.value })
 }
 ```
 
 ```text
-[apples: 3, pears: 0, plums: 12]
-[apples, plums]
-15
+0: [apples: 3, pears: 0, plums: 12]
+1: [apples, plums]
+2: 15
 ```
 
 ## Counting things
@@ -156,17 +156,17 @@ extend Point:Hashable {
 let main() {
   var names = [Point(0, 0): 'origin']
   names[Point(1, 0)] = 'east'
-  say(names[Point(0, 0)])
-  say(names[Point(5, 5)])
+  say("0: ", names[Point(0, 0)])
+  say("1: ", names[Point(5, 5)])
   let grid = [(0, 0): 'origin', (1, 0): 'east']
-  say(grid[(1, 0)])
+  say("2: ", grid[(1, 0)])
 }
 ```
 
 ```text
-some(origin)
-nil
-some(east)
+0: some(origin)
+1: nil
+2: some(east)
 ```
 
 - Equal keys must have equal hashes. A hash says nothing without `==`,
@@ -183,14 +183,14 @@ let tally<K:Hashable>(xs:[K]):[K:I64] {
 }
 
 let main() {
-  say(tally(['a', 'b', 'a']))
-  say(tally([(1, 2), (1, 2), (2, 1)]))
+  say("0: ", tally(['a', 'b', 'a']))
+  say("1: ", tally([(1, 2), (1, 2), (2, 1)]))
 }
 ```
 
 ```text
-[a: 2, b: 1]
-[(1, 2): 2, (2, 1): 1]
+0: [a: 2, b: 1]
+1: [(1, 2): 2, (2, 1): 1]
 ```
 
 - A key that is itself mutable, such as an array or a struct, must not be

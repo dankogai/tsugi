@@ -53,25 +53,25 @@ From loosest to tightest binding, in Swift's precedence groups:
 
 ```typescript
 let main() {
-  say(1 + 2 * 3)
-  say((1 + 2) * 3)
-  say(7 / 2)
-  say(7 % 2)
-  say(7.0 / 2.0)
-  say(-7 / 2)
+  say("0: ", 1 + 2 * 3)
+  say("1: ", (1 + 2) * 3)
+  say("2: ", 7 / 2)
+  say("3: ", 7 % 2)
+  say("4: ", 7.0 / 2.0)
+  say("5: ", -7 / 2)
   let x = 3
-  say(-x + +x)
+  say("6: ", -x + +x)
 }
 ```
 
 ```text
-7
-9
-3
-1
-3.5
--3
-0
+0: 7
+1: 9
+2: 3
+3: 1
+4: 3.5
+5: -3
+6: 0
 ```
 
 On [integers](Integers.md), `/` drops the fraction, `%` has the sign of its left
@@ -121,20 +121,20 @@ extend Money {
 
 let main() {
   let a = Money(250)
-  say((a + Money(100)).cents)
-  say((-a).cents)
-  say((1000 - a).cents)
+  say("0: ", (a + Money(100)).cents)
+  say("1: ", (-a).cents)
+  say("2: ", (1000 - a).cents)
   var b = a
   b += 50
-  say(b.cents)
+  say("3: ", b.cents)
 }
 ```
 
 ```text
-350
--250
-750
-300
+0: 350
+1: -250
+2: 750
+3: 300
 ```
 
 - A type without the function, or one whose function takes something
@@ -164,30 +164,30 @@ extend Point:Equatable {
 }
 
 let main() {
-  say(1 < 2)
-  say('apple' < 'pear')
-  say([1, 2] == [1, 2])
+  say("0: ", 1 < 2)
+  say("1: ", 'apple' < 'pear')
+  say("2: ", [1, 2] == [1, 2])
   let p = Point(1, 2)
   let q = Point(1, 2)
-  say(p == q)
-  say(p != q)
-  say(p === q)
-  say(p === p)
-  say(0.0 == -0.0)
-  say(0.0 === -0.0)
+  say("3: ", p == q)
+  say("4: ", p != q)
+  say("5: ", p === q)
+  say("6: ", p === p)
+  say("7: ", 0.0 == -0.0)
+  say("8: ", 0.0 === -0.0)
 }
 ```
 
 ```text
-true
-true
-true
-true
-false
-false
-true
-true
-false
+0: true
+1: true
+2: true
+3: true
+4: false
+5: false
+6: true
+7: true
+8: false
 ```
 
 | Written             | Means                                                    |
@@ -207,25 +207,25 @@ same object.
 
 ```typescript
 let loud():Bool {
-  say('asked')
+  say("0: ", 'asked')
   true
 }
 
 let main() {
-  say(true && false)
-  say(true || loud())
-  say(false && loud())
-  say(!true)
-  say(1 < 2 && 2 < 3)
+  say("1: ", true && false)
+  say("2: ", true || loud())
+  say("3: ", false && loud())
+  say("4: ", !true)
+  say("5: ", 1 < 2 && 2 < 3)
 }
 ```
 
 ```text
-false
-true
-false
-false
-true
+1: false
+2: true
+3: false
+4: false
+5: true
 ```
 
 `&&` and `||` work out their right side only when the left has not settled the
@@ -237,32 +237,32 @@ answer. Their operands are `Bool` and nothing else.
 let sign(n:I64):Bytes { n < 0 ? 'minus' : n == 0 ? 'zero' : 'plus' }
 
 let noted(what:Bytes):Bytes {
-  say('asked for ' ++ what)
+  say("0: ", 'asked for ' ++ what)
   what
 }
 
 let main() {
   let n = 7
-  say(n % 2 == 0 ? 'even' : 'odd')
-  say((sign(-3), sign(0), sign(n)))
-  say(n > 3 && n < 10 ? n * 2 : n + 1)
-  say(n > 3 ? noted('left') : noted('right'))
-  say((n > 5 ? n : nil, n > 9 ? 'big' : n > 8 ? 'large' : nil))
+  say("1: ", n % 2 == 0 ? 'even' : 'odd')
+  say("2: ", (sign(-3), sign(0), sign(n)))
+  say("3: ", n > 3 && n < 10 ? n * 2 : n + 1)
+  say("4: ", n > 3 ? noted('left') : noted('right'))
+  say("5: ", (n > 5 ? n : nil, n > 9 ? 'big' : n > 8 ? 'large' : nil))
   let size = n < 10
     ? 'small'
     : 'large'
-  say(size)
+  say("6: ", size)
 }
 ```
 
 ```text
-odd
-(minus, zero, plus)
-14
-asked for left
-left
-(some(7), nil)
-small
+1: odd
+2: (minus, zero, plus)
+3: 14
+0: asked for left
+4: left
+5: (some(7), nil)
+6: small
 ```
 
 - `cond ? a : b` is `a` if `cond` is true and otherwise `b`: it is
@@ -288,26 +288,26 @@ small
 
 ```typescript
 let main() {
-  say(0xf0 & 0x3c)
-  say(0xf0 | 0x0f)
-  say(0xff ~ 0x0f)
-  say(~0)
-  say(1 << 10)
-  say(-1024 >> 3)
-  say(6 & 1 == 0)
-  say(1 + 2 << 3)
+  say("0: ", 0xf0 & 0x3c)
+  say("1: ", 0xf0 | 0x0f)
+  say("2: ", 0xff ~ 0x0f)
+  say("3: ", ~0)
+  say("4: ", 1 << 10)
+  say("5: ", -1024 >> 3)
+  say("6: ", 6 & 1 == 0)
+  say("7: ", 1 + 2 << 3)
 }
 ```
 
 ```text
-48
-255
-240
--1
-1024
--128
-true
-17
+0: 48
+1: 255
+2: 240
+3: -1
+4: 1024
+5: -128
+6: true
+7: 17
 ```
 
 The bitwise operators bind as they do in Swift, not as in C: `x & 1 == 0` is
@@ -329,22 +329,22 @@ operator on numbers: it makes and follows [references](Ref.md).
 
 ```typescript
 let main() {
-  say('ab' ++ 'cd')
-  say([1, 2] ++ [3])
+  say("0: ", 'ab' ++ 'cd')
+  say("1: ", [1, 2] ++ [3])
   let found:I64? = nil
-  say(found ?? 0)
-  say(Option.some(7) ?? 0)
+  say("2: ", found ?? 0)
+  say("3: ", Option.some(7) ?? 0)
   let other:I64? = .some(2)
-  say(found ?? other ?? 1)
+  say("4: ", found ?? other ?? 1)
 }
 ```
 
 ```text
-abcd
-[1, 2, 3]
-0
-7
-2
+0: abcd
+1: [1, 2, 3]
+2: 0
+3: 7
+4: 2
 ```
 
 `a ++ b` is a new `Bytes` or array of both. `a ?? b` is the `x` of a `.some(x)`,
@@ -363,29 +363,29 @@ let main() {
   n *= 2
   n /= 4
   n %= 4
-  say(n)
+  say("0: ", n)
   var bits = 0xf0
   bits &= 0x3c
   bits |= 1
   bits ~= 0xff
   bits <<= 1
   bits >>= 2
-  say(bits)
+  say("1: ", bits)
   var s = 'a'
   s ++= 'b'
-  say(s)
+  say("2: ", s)
   var x = 1
   var y = 2
   (x, y) = (y, x)
-  say(x * 10 + y)
+  say("3: ", x * 10 + y)
 }
 ```
 
 ```text
-2
-103
-ab
-21
+0: 2
+1: 103
+2: ab
+3: 21
 ```
 
 `target op= value` is `target = target op value`, for `+` `-` `*` `/` `%` `++`
@@ -421,20 +421,20 @@ extend Point {
 
 let main() {
   let p = Point(3, 4)
-  say(p.x)
-  say(p.norm)
-  say(p.isHome())
-  say(Point::origin.isHome())
-  say(Point.name)
+  say("0: ", p.x)
+  say("1: ", p.norm)
+  say("2: ", p.isHome())
+  say("3: ", Point::origin.isHome())
+  say("4: ", Point.name)
 }
 ```
 
 ```text
-3
-25
-false
-true
-Point
+0: 3
+1: 25
+2: false
+3: true
+4: Point
 ```
 
 ## Other marks
@@ -484,25 +484,25 @@ extend Vec {
 }
 
 let main() {
-  say(-7 % 3)
-  say(-7 %% 3)
-  say(+/10)
-  say(5*! + 1)
+  say("0: ", -7 % 3)
+  say("1: ", -7 %% 3)
+  say("2: ", +/10)
+  say("3: ", 5*! + 1)
   let v = Vec(1, 2) + 3 <*> Vec(1, 1)
-  say(v.x)
-  say((2 <*> 3 <*> v).y)
-  say(I64::(infix %%)(-7, 3))
+  say("4: ", v.x)
+  say("5: ", (2 <*> 3 <*> v).y)
+  say("6: ", I64::(infix %%)(-7, 3))
 }
 ```
 
 ```text
--1
-2
-55
-121
-4
-30
-2
+0: -1
+1: 2
+2: 55
+3: 121
+4: 4
+5: 30
+6: 2
 ```
 
 - `precedencegroup Name { ... }` says any of `higherThan:` and `lowerThan:`,

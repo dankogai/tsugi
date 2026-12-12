@@ -5,31 +5,31 @@ A `Set<T>` holds values of type `T`, each at most once.
 ```typescript
 let main() {
   var seen = Set([3, 1, 3, 2, 1])
-  say(seen)
-  say(seen.count)
-  say(seen.has(2))
-  say(seen.has(7))
-  say(seen.insert(7))
-  say(seen.insert(7))
-  say(seen.remove(1))
-  say(seen.remove(1))
-  say(seen)
+  say("0: ", seen)
+  say("1: ", seen.count)
+  say("2: ", seen.has(2))
+  say("3: ", seen.has(7))
+  say("4: ", seen.insert(7))
+  say("5: ", seen.insert(7))
+  say("6: ", seen.remove(1))
+  say("7: ", seen.remove(1))
+  say("8: ", seen)
   let empty = Set<Bytes>()
-  say(empty.count)
+  say("9: ", empty.count)
 }
 ```
 
 ```text
-Set([3, 1, 2])
-3
-true
-false
-true
-false
-true
-false
-Set([3, 2, 7])
-0
+0: Set([3, 1, 2])
+1: 3
+2: true
+3: false
+4: true
+5: false
+6: true
+7: false
+8: Set([3, 2, 7])
+9: 0
 ```
 
 | Written              | Result    | Does                                              |
@@ -61,22 +61,22 @@ Set([3, 2, 7])
 let main() {
   let a = Set([1, 2, 3, 4])
   let b = Set([3, 4, 5])
-  say(a.union(b))
-  say(a.intersection(b))
-  say(a.difference(b))
-  say(Set([3, 4]).isSubset(a))
-  say(b.isSubset(a))
-  say(Set([1, 2]) == Set([2, 1]))
+  say("0: ", a.union(b))
+  say("1: ", a.intersection(b))
+  say("2: ", a.difference(b))
+  say("3: ", Set([3, 4]).isSubset(a))
+  say("4: ", b.isSubset(a))
+  say("5: ", Set([1, 2]) == Set([2, 1]))
 }
 ```
 
 ```text
-Set([1, 2, 3, 4, 5])
-Set([3, 4])
-Set([1, 2])
-true
-false
-true
+0: Set([1, 2, 3, 4, 5])
+1: Set([3, 4])
+2: Set([1, 2])
+3: true
+4: false
+5: true
 ```
 
 Two sets are equal when they have the same elements, in whatever order
@@ -92,25 +92,25 @@ the other two, and `|=`, `&=` and `~=` put the result back.
 let main() {
   let a = Set([1, 2, 3, 4])
   let b = Set([3, 4, 5])
-  say(a | b)
-  say(a & b)
-  say(a ~ b)
-  say(b ~ a)
-  say((a ~ b) | (b ~ a))
+  say("0: ", a | b)
+  say("1: ", a & b)
+  say("2: ", a ~ b)
+  say("3: ", b ~ a)
+  say("4: ", (a ~ b) | (b ~ a))
   var seen = Set<I64>()
   seen |= a
   seen ~= Set([1, 2])
-  say(seen)
+  say("5: ", seen)
 }
 ```
 
 ```text
-Set([1, 2, 3, 4, 5])
-Set([3, 4])
-Set([1, 2])
-Set([5])
-Set([1, 2, 5])
-Set([3, 4])
+0: Set([1, 2, 3, 4, 5])
+1: Set([3, 4])
+2: Set([1, 2])
+3: Set([5])
+4: Set([1, 2, 5])
+5: Set([3, 4])
 ```
 
 The operators are only another way to write the three functions, so
@@ -125,20 +125,20 @@ A set is a [sequence](Sequence.md) of its elements, so it has `map`,
 ```typescript
 let main() {
   let words = Set('the cat saw the other cat'.splitted(' '))
-  say(words)
-  say(words.count)
-  say(words.map { $0.count })
-  say(words.filter { $0.count > 3 })
-  say(Set(words.map { $0.count }))
+  say("0: ", words)
+  say("1: ", words.count)
+  say("2: ", words.map { $0.count })
+  say("3: ", words.filter { $0.count > 3 })
+  say("4: ", Set(words.map { $0.count }))
 }
 ```
 
 ```text
-Set([the, cat, saw, other])
-4
-[3, 3, 3, 5]
-[other]
-Set([3, 5])
+0: Set([the, cat, saw, other])
+1: 4
+2: [3, 3, 3, 5]
+3: [other]
+4: Set([3, 5])
 ```
 
 `for x in s` goes over the elements in the same order.

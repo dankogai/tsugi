@@ -9,28 +9,28 @@ and asked what is in it. A range may be of [`Byte`s](#bytes) too,
 let main() {
   let upTo = 1..<5
   let through = 1...5
-  say(upTo)
-  say(through)
-  say(upTo.array())
-  say(through.array())
-  say(through.count)
-  say(through.map { $0 * $0 })
+  say("0: ", upTo)
+  say("1: ", through)
+  say("2: ", upTo.array())
+  say("3: ", through.array())
+  say("4: ", through.count)
+  say("5: ", through.map { $0 * $0 })
   for i in -1 ... +1 { print(i) }
   say('')
   let xs = [10, 20, 30, 40, 50]
-  say(xs[1..<3])
+  say("6: ", xs[1..<3])
 }
 ```
 
 ```text
-1..<5
-1...5
-[1, 2, 3, 4]
-[1, 2, 3, 4, 5]
-5
-[1, 4, 9, 16, 25]
+0: 1..<5
+1: 1...5
+2: [1, 2, 3, 4]
+3: [1, 2, 3, 4, 5]
+4: 5
+5: [1, 4, 9, 16, 25]
 -101
-[20, 30]
+6: [20, 30]
 ```
 
 ## Literals
@@ -55,20 +55,20 @@ let main() {
 ```typescript
 let main() {
   let n = 3
-  say(-1 ... +1)
-  say((-3 ..< -1).array())
-  say((n - 1...n + 1).array())
-  say(1..<n == 1..<3)
-  say(1..<3 == 1...2)
+  say("0: ", -1 ... +1)
+  say("1: ", (-3 ..< -1).array())
+  say("2: ", (n - 1...n + 1).array())
+  say("3: ", 1..<n == 1..<3)
+  say("4: ", 1..<3 == 1...2)
 }
 ```
 
 ```text
--1...1
-[-3, -2]
-[2, 3, 4]
-true
-false
+0: -1...1
+1: [-3, -2]
+2: [2, 3, 4]
+3: true
+4: false
 ```
 
 The last line is `false`. Two ranges are equal when they are written
@@ -83,22 +83,22 @@ A range is of integers, or of [`Byte`s](#bytes), and of nothing else:
 ```typescript
 let main() {
   let small = U8(250)...U8(255)
-  say(small.array())
+  say("0: ", small.array())
   let signed:Range<I8> = -128 ... -126
-  say(signed.array())
+  say("1: ", signed.array())
   let high:U8 = 3
-  say((0..<high).array())
-  say((I64::max - 1...I64::max).array())
-  say((U64::max - 2 ..< U64::max).count)
+  say("2: ", (0..<high).array())
+  say("3: ", (I64::max - 1...I64::max).array())
+  say("4: ", (U64::max - 2 ..< U64::max).count)
 }
 ```
 
 ```text
-[250, 251, 252, 253, 254, 255]
-[-128, -127, -126]
-[0, 1, 2]
-[9223372036854775806, 9223372036854775807]
-2
+0: [250, 251, 252, 253, 254, 255]
+1: [-128, -127, -126]
+2: [0, 1, 2]
+3: [9223372036854775806, 9223372036854775807]
+4: 2
 ```
 
 - With nothing else to go on the ends are `Int64`, as any integer literal
@@ -123,30 +123,30 @@ let main() {
 ```typescript
 let main() {
   let r = -1 ... +1
-  say(r.lowerBound)
-  say(r.upperBound)
-  say(r.closed)
-  say(r.count)
-  say(r.has(1))
-  say(r.has(2))
-  say((3..<3).isEmpty)
-  say((3...3).isEmpty)
-  say((5..<1).array())
-  say((5...1).count)
+  say("0: ", r.lowerBound)
+  say("1: ", r.upperBound)
+  say("2: ", r.closed)
+  say("3: ", r.count)
+  say("4: ", r.has(1))
+  say("5: ", r.has(2))
+  say("6: ", (3..<3).isEmpty)
+  say("7: ", (3...3).isEmpty)
+  say("8: ", (5..<1).array())
+  say("9: ", (5...1).count)
 }
 ```
 
 ```text
--1
-1
-true
-3
-true
-false
-true
-false
-[]
-0
+0: -1
+1: 1
+2: true
+3: 3
+4: true
+5: false
+6: true
+7: false
+8: []
+9: 0
 ```
 
 - A range whose end comes before its start is empty. Writing one is not
@@ -171,41 +171,41 @@ type goes: its greatest integer, or its least.
 ```typescript
 let main() {
   let xs = [10, 20, 30, 40, 50]
-  say(xs[2...])
-  say(xs[...2])
-  say(xs[..<2])
-  say('hello, world'[7...])
+  say("0: ", xs[2...])
+  say("1: ", xs[...2])
+  say("2: ", xs[..<2])
+  say("3: ", 'hello, world'[7...])
   let from = 3...
-  say(from.prefix(3))
-  say(from.has(1000000))
-  say((...3).has(-1000000))
-  say((1...).lazy.map { $0 * $0 }.prefix(4).array())
+  say("4: ", from.prefix(3))
+  say("5: ", from.has(1000000))
+  say("6: ", (...3).has(-1000000))
+  say("7: ", (1...).lazy.map { $0 * $0 }.prefix(4).array())
   for i in 7... {
     if i > 9 { break }
     print(i)
   }
   say('')
-  say((U8(253)...).array())
-  say((..<U8(3)).array())
-  say((3...) == 3...I64::max)
-  say(from)
+  say("8: ", (U8(253)...).array())
+  say("9: ", (..<U8(3)).array())
+  say("10: ", (3...) == 3...I64::max)
+  say("11: ", from)
 }
 ```
 
 ```text
-[30, 40, 50]
-[10, 20, 30]
-[10, 20]
-world
-[3, 4, 5]
-true
-true
-[1, 4, 9, 16]
+0: [30, 40, 50]
+1: [10, 20, 30]
+2: [10, 20]
+3: world
+4: [3, 4, 5]
+5: true
+6: true
+7: [1, 4, 9, 16]
 789
-[253, 254, 255]
-[0, 1, 2]
-true
-3...9223372036854775807
+8: [253, 254, 255]
+9: [0, 1, 2]
+10: true
+11: 3...9223372036854775807
 ```
 
 - It is a `Range` like any other, of the type of the end that is
@@ -232,12 +232,12 @@ one.
 let total(r:Range<I64>):I64 { r.reduce(0) { $0 + $1 } }
 
 let main() {
-  say(total(1...100))
-  say((1...10).filter { $0 % 3 == 0 })
-  say((1...3).first)
-  say((1...5).shift(2))
-  say((1...3).zip(4...6))
-  say((1...1000000).lazy.map { $0 * 2 }.prefix(3).array())
+  say("0: ", total(1...100))
+  say("1: ", (1...10).filter { $0 % 3 == 0 })
+  say("2: ", (1...3).first)
+  say("3: ", (1...5).shift(2))
+  say("4: ", (1...3).zip(4...6))
+  say("5: ", (1...1000000).lazy.map { $0 * 2 }.prefix(3).array())
   let countdown = 0..<3
   for i in countdown { print(i) }
   say('')
@@ -247,12 +247,12 @@ let main() {
 ```
 
 ```text
-5050
-[3, 6, 9]
-some(1)
-[3, 4, 5]
-[(1, 4), (2, 5), (3, 6)]
-[2, 4, 6]
+0: 5050
+1: [3, 6, 9]
+2: some(1)
+3: [3, 4, 5]
+4: [(1, 4), (2, 5), (3, 6)]
+5: [2, 4, 6]
 012
 254255
 ```
@@ -268,36 +268,36 @@ begins at the last and goes down.
 
 ```typescript
 let main() {
-  say((0..<10).stride(by: 2).array())
-  say((0...10).stride(by: 5).array())
-  say((0..<10).stride(by: 3).array())
-  say((0..<10).stride(by: -2).array())
-  say((1...10).stride(by: -1).array())
+  say("0: ", (0..<10).stride(by: 2).array())
+  say("1: ", (0...10).stride(by: 5).array())
+  say("2: ", (0..<10).stride(by: 3).array())
+  say("3: ", (0..<10).stride(by: -2).array())
+  say("4: ", (1...10).stride(by: -1).array())
   for i in (1...3).stride(by: -1) { print(i) }
   say('')
   let evens = (0..<10).stride(by: 2)
-  say(evens)
-  say(evens.count)
-  say(evens.map { $0 * $0 })
-  say((0...).stride(by: 1000).prefix(3))
-  say((U8(0)...).stride(by: 100).array())
-  say((10...1).stride(by: -1).array())
+  say("5: ", evens)
+  say("6: ", evens.count)
+  say("7: ", evens.map { $0 * $0 })
+  say("8: ", (0...).stride(by: 1000).prefix(3))
+  say("9: ", (U8(0)...).stride(by: 100).array())
+  say("10: ", (10...1).stride(by: -1).array())
 }
 ```
 
 ```text
-[0, 2, 4, 6, 8]
-[0, 5, 10]
-[0, 3, 6, 9]
-[9, 7, 5, 3, 1]
-[10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+0: [0, 2, 4, 6, 8]
+1: [0, 5, 10]
+2: [0, 3, 6, 9]
+3: [9, 7, 5, 3, 1]
+4: [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
 321
-(0..<10).stride(by: 2)
-5
-[0, 4, 16, 36, 64]
-[0, 1000, 2000]
-[0, 100, 200]
-[]
+5: (0..<10).stride(by: 2)
+6: 5
+7: [0, 4, 16, 36, 64]
+8: [0, 1000, 2000]
+9: [0, 100, 200]
+10: []
 ```
 
 - The result is a `Stride<I>`, a sequence of its own, with `range` and
@@ -325,32 +325,32 @@ new array of `a[m]` up to but not `a[n]`, and `a[m...n]` includes `a[n]`.
 let main() {
   let xs = [10, 20, 30, 40, 50]
   let n = 3
-  say(xs[1..<n])
-  say(xs[1...n])
-  say(xs[n..<xs.count])
-  say(xs[2..<2])
+  say("0: ", xs[1..<n])
+  say("1: ", xs[1...n])
+  say("2: ", xs[n..<xs.count])
+  say("3: ", xs[2..<2])
   let middle = 1..<4
-  say(xs[middle])
+  say("4: ", xs[middle])
   let text = 'hello, world'
-  say(text[0..<5])
-  say(text[7...11])
+  say("5: ", text[0..<5])
+  say("6: ", text[7...11])
   var ys = xs[0...1]
   ys.push(99)
-  say(ys)
-  say(xs)
+  say("7: ", ys)
+  say("8: ", xs)
 }
 ```
 
 ```text
-[20, 30]
-[20, 30, 40]
-[40, 50]
-[]
-[20, 30, 40]
-hello
-world
-[10, 20, 99]
-[10, 20, 30, 40, 50]
+0: [20, 30]
+1: [20, 30, 40]
+2: [40, 50]
+3: []
+4: [20, 30, 40]
+5: hello
+6: world
+7: [10, 20, 99]
+8: [10, 20, 30, 40, 50]
 ```
 
 - `xs[m..<n]` is `xs.slice(m, n)`: a copy, so changing it does not change
@@ -398,13 +398,13 @@ let main() {
   for s in [U8(100), 85, 70, 3, 101] { print(grade(s)) }
   say('')
   let at = (3, 12)
-  say(match at {
+  say("0: ", match at {
     (0..<10, 0..<10) => 'near',
     (_, 10...) => 'far down',
     _ => 'far',
   })
   let found:I64? = .some(2)
-  say(match found {
+  say("1: ", match found {
     .some(1...3) => 'a few',
     .some(_) => 'more',
     nil => 'none',
@@ -415,8 +415,8 @@ let main() {
 ```text
 negative zero positive 
 ABCF?
-far down
-a few
+0: far down
+1: a few
 ```
 
 - The ends are integer literals, with `-` before them or not, and are of
@@ -461,25 +461,25 @@ let half(b:Byte):Bytes {
 
 let main() {
   let lower = 'a'...'z'
-  say((lower, lower.count, lower.has('q'), lower.has('Q')))
+  say("0: ", (lower, lower.count, lower.has('q'), lower.has('Q')))
   for b in 'a'..<'e' { print(b) }
   say('')
-  say(bytes(lower.stride(by: 5).map { $0 }))
+  say("1: ", bytes(lower.stride(by: 5).map { $0 }))
   let s = 'Tsugi 5'
-  say(s.map { kind($0) })
-  say((s[1]...'z', (s[1]...'z').count, half(s[0]), half('\x9f')))
+  say("2: ", s.map { kind($0) })
+  say("3: ", (s[1]...'z', (s[1]...'z').count, half(s[0]), half('\x9f')))
   let rest:Range<Byte> = 'x'...
-  say((rest.count, Byte::max.u8))
+  say("4: ", (rest.count, Byte::max.u8))
 }
 ```
 
 ```text
-(a...z, 26, true, false)
+0: (a...z, 26, true, false)
 abcd
-afkpuz
-[upper, lower, lower, lower, lower, blank, digit]
-(s...z, 8, ASCII, past it)
-(136, 255)
+1: afkpuz
+2: [upper, lower, lower, lower, lower, blank, digit]
+3: (s...z, 8, ASCII, past it)
+4: (136, 255)
 ```
 
 - An end written as a literal makes the range one of Bytes, and each end

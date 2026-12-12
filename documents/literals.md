@@ -23,39 +23,39 @@ page for each type says what can be done with the value.
 
 ```typescript
 let main() {
-  say(42)
-  say(0xff)
-  say(0o17)
-  say(0b101)
-  say(-5)
-  say(9_223_372_036_854_775_807)
-  say(1_000_000)
-  say(0xffff_ffff)
-  say(1.5)
-  say(6.02e23)
-  say(2.5e-3)
-  say(0x1.8p3)
+  say("0: ", 42)
+  say("1: ", 0xff)
+  say("2: ", 0o17)
+  say("3: ", 0b101)
+  say("4: ", -5)
+  say("5: ", 9_223_372_036_854_775_807)
+  say("6: ", 1_000_000)
+  say("7: ", 0xffff_ffff)
+  say("8: ", 1.5)
+  say("9: ", 6.02e23)
+  say("10: ", 2.5e-3)
+  say("11: ", 0x1.8p3)
   let single:F32 = 0.1
-  say(single)
-  say(0.1)
+  say("12: ", single)
+  say("13: ", 0.1)
 }
 ```
 
 ```text
-42
-255
-15
-5
--5
-9223372036854775807
-1000000
-4294967295
-1.5
-6.02e+23
-0.0025000000000000001
-12
-0.100000001
-0.10000000000000001
+0: 42
+1: 255
+2: 15
+3: 5
+4: -5
+5: 9223372036854775807
+6: 1000000
+7: 4294967295
+8: 1.5
+9: 6.02e+23
+10: 0.0025000000000000001
+11: 12
+12: 0.100000001
+13: 0.10000000000000001
 ```
 
 - An integer is decimal or, after `0x`, `0o` or `0b`, hexadecimal, octal
@@ -86,24 +86,24 @@ let main() {
 
 ```typescript
 let main() {
-  say(true)
-  say(false)
-  say('plain text')
-  say('a tab\tand "quotes"')
-  say('bytes: \x41\x42')
-  say('\xe6\xac\xa1'.count)
-  say(''.count)
+  say("0: ", true)
+  say("1: ", false)
+  say("2: ", 'plain text')
+  say("3: ", 'a tab\tand "quotes"')
+  say("4: ", 'bytes: \x41\x42')
+  say("5: ", '\xe6\xac\xa1'.count)
+  say("6: ", ''.count)
 }
 ```
 
 ```text
-true
-false
-plain text
-a tab	and "quotes"
-bytes: AB
-3
-0
+0: true
+1: false
+2: plain text
+3: a tab	and "quotes"
+4: bytes: AB
+5: 3
+6: 0
 ```
 
 Text in single quotes is a `Bytes`: only printable ASCII stands for
@@ -128,21 +128,21 @@ with `++`. [Bytes.md](Bytes.md#escapes) has the rules.
 
 ```typescript
 let main() {
-  say("café, 次, 😀")
-  say("caf\u{e9}, \u{6B21}, \u{1F600}")
-  say("café".bytes.count)
+  say("0: ", "café, 次, 😀")
+  say("1: ", "caf\u{e9}, \u{6B21}, \u{1F600}")
+  say("2: ", "café".bytes.count)
   let n = 3
-  say(`n is ${n}, \`quoted\`, \$5`)
-  say("tab\t次\n".escape())
+  say("3: ", `n is ${n}, \`quoted\`, \$5`)
+  say("4: ", "tab\t次\n".escape())
 }
 ```
 
 ```text
-café, 次, 😀
-café, 次, 😀
-5
-n is 3, `quoted`, $5
-tab\t\u{6b21}\n
+0: café, 次, 😀
+1: café, 次, 😀
+2: 5
+3: n is 3, `quoted`, $5
+4: tab\t\u{6b21}\n
 ```
 
 Text in double quotes is a [`Text`](Text.md): Unicode text, held as
@@ -189,46 +189,46 @@ value, so `a / b` is still division.
 
 ```typescript
 let main() {
-  if let m = /(\d+)-(\d+)/.exec('10-20') { say(m.captures) }
-  say(/hello/i.test('Hello'))
-  say(/./b)
+  if let m = /(\d+)-(\d+)/.exec('10-20') { say("0: ", m.captures) }
+  say("1: ", /hello/i.test('Hello'))
+  say("2: ", /./b)
 }
 ```
 
 ```text
-[some(10-20), some(10), some(20)]
-true
-/./b
+0: [some(10-20), some(10), some(20)]
+1: true
+2: /./b
 ```
 
 ## Arrays, maps and tuples
 
 ```typescript
 let main() {
-  say([1, 2, 3])
-  say([[1], [2, 3]])
-  say(['one': 1, 'two': 2])
-  say((1, 'one'))
-  say((name: 'tsugi', value: 42).value)
+  say("0: ", [1, 2, 3])
+  say("1: ", [[1], [2, 3]])
+  say("2: ", ['one': 1, 'two': 2])
+  say("3: ", (1, 'one'))
+  say("4: ", (name: 'tsugi', value: 42).value)
   let none:[I64] = []
   let empty:[Bytes:I64] = [:]
-  say(none.count + empty.count)
+  say("5: ", none.count + empty.count)
   let trailing = [
     1,
     2,
   ]
-  say(trailing)
+  say("6: ", trailing)
 }
 ```
 
 ```text
-[1, 2, 3]
-[[1], [2, 3]]
-[one: 1, two: 2]
-(1, one)
-42
-0
-[1, 2]
+0: [1, 2, 3]
+1: [[1], [2, 3]]
+2: [one: 1, two: 2]
+3: (1, one)
+4: 42
+5: 0
+6: [1, 2]
 ```
 
 - All elements of an array are of one type, as are all keys of a map and all its
@@ -247,17 +247,17 @@ let apply(f:(I64):I64, x:I64):I64 { f(x) }
 
 let main() {
   let double = { (x:I64) in x * 2 }
-  say(double(21))
-  say(apply({ x in x + 1 }, 41))
+  say("0: ", double(21))
+  say("1: ", apply({ x in x + 1 }, 41))
   let base = 40
-  say(apply({ x in x + base }, 2))
+  say("2: ", apply({ x in x + base }, 2))
 }
 ```
 
 ```text
-42
-42
-42
+0: 42
+1: 42
+2: 42
 ```
 
 `{ x, y in body }` is a function value, and so is `{ $0 + $1 }`, whose
@@ -311,14 +311,14 @@ let total(of:[Money]):I64 {
 
 let main() {
   let price:Money = 3
-  say(total([price, 2.5, [1, 1]]))
-  say(total([Money(integerLiteral: 1)]))
+  say("0: ", total([price, 2.5, [1, 1]]))
+  say("1: ", total([Money(integerLiteral: 1)]))
 }
 ```
 
 ```text
-750
-100
+0: 750
+1: 100
 ```
 
 - A type is wanted where it is written or known: the type a variable

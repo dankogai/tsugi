@@ -10,22 +10,22 @@ let factorial(n:BigInt):BigInt {
 }
 
 let main() {
-  say(2n ** 100n)
-  say(factorial(30n))
-  say(9223372036854775807n + 1)
-  say(0xffff_ffff_ffff_ffff_ffffn)
-  say(0o7777n + 0b1n)
-  say(123_456_789_012_345_678_901_234_567_890n % 97)
+  say("0: ", 2n ** 100n)
+  say("1: ", factorial(30n))
+  say("2: ", 9223372036854775807n + 1)
+  say("3: ", 0xffff_ffff_ffff_ffff_ffffn)
+  say("4: ", 0o7777n + 0b1n)
+  say("5: ", 123_456_789_012_345_678_901_234_567_890n % 97)
 }
 ```
 
 ```text
-1267650600228229401496703205376n
-265252859812191058636308480000000n
-9223372036854775808n
-1208925819614629174706175n
-4096n
-52n
+0: 1267650600228229401496703205376n
+1: 265252859812191058636308480000000n
+2: 9223372036854775808n
+3: 1208925819614629174706175n
+4: 4096n
+5: 52n
 ```
 
 - A literal is an integer literal with `n` right after it: decimal or,
@@ -41,32 +41,32 @@ let main() {
 let main() {
   let a = 123456789012345678901234567890n
   let b = -987654321n
-  say(a + b)
-  say(a - b)
-  say(a * b)
-  say(a / b)
-  say(a % b)
-  say(a.quotRem(b))
-  say(-a)
-  say(b.abs())
-  say([a.signum, b.signum, 0n.signum])
-  say(a > b && b < 0)
-  say([a, b, 0n].sorted(by: { x, y in x < y }))
+  say("0: ", a + b)
+  say("1: ", a - b)
+  say("2: ", a * b)
+  say("3: ", a / b)
+  say("4: ", a % b)
+  say("5: ", a.quotRem(b))
+  say("6: ", -a)
+  say("7: ", b.abs())
+  say("8: ", [a.signum, b.signum, 0n.signum])
+  say("9: ", a > b && b < 0)
+  say("10: ", [a, b, 0n].sorted(by: { x, y in x < y }))
 }
 ```
 
 ```text
-123456789012345678900246913569n
-123456789012345678902222222211n
--121932631124828532112482853211126352690n
--124999998873437499901n
-574845669n
-(-124999998873437499901n, 574845669n)
--123456789012345678901234567890n
-987654321n
-[1, -1, 0]
-true
-[-987654321n, 0n, 123456789012345678901234567890n]
+0: 123456789012345678900246913569n
+1: 123456789012345678902222222211n
+2: -121932631124828532112482853211126352690n
+3: -124999998873437499901n
+4: 574845669n
+5: (-124999998873437499901n, 574845669n)
+6: -123456789012345678901234567890n
+7: 987654321n
+8: [1, -1, 0]
+9: true
+10: [-987654321n, 0n, 123456789012345678901234567890n]
 ```
 
 - `/` drops the fraction and `%` has the sign of the number divided, as
@@ -83,27 +83,27 @@ true
 ```typescript
 let main() {
   let x = 2n ** 64n
-  say(x + 1)
-  say(1 - x)
-  say(x ** 2)
-  say(x == 0)
-  say(x > 18446744073709551615n)
+  say("0: ", x + 1)
+  say("1: ", 1 - x)
+  say("2: ", x ** 2)
+  say("3: ", x == 0)
+  say("4: ", x > 18446744073709551615n)
   let n = 5
-  say(x * BigInt(n))
+  say("5: ", x * BigInt(n))
   var total = 0n
   for i in 1 ... 30 { total += BigInt(i) * BigInt(i) }
-  say(total)
+  say("6: ", total)
 }
 ```
 
 ```text
-18446744073709551617n
--18446744073709551615n
-340282366920938463463374607431768211456n
-false
-true
-92233720368547758080n
-9455n
+0: 18446744073709551617n
+1: -18446744073709551615n
+2: 340282366920938463463374607431768211456n
+3: false
+4: true
+5: 92233720368547758080n
+6: 9455n
 ```
 
 - A number written out beside a `BigInt` is made one: `x + 1`, `1 - x`,
@@ -121,28 +121,28 @@ true
 
 ```typescript
 let main() {
-  say(3n ** 100n)
-  say((-2n) ** 63n)
-  say(2n ** -1n)
-  say(pow(3n, 100n))
-  say(pow(3n, 100n, 1_000_000_007n))
-  say(pow(base: 3n, exponent: -1n, mod: 7n))
-  say(BigInt::pow(4n, 13n, 497n))
+  say("0: ", 3n ** 100n)
+  say("1: ", (-2n) ** 63n)
+  say("2: ", 2n ** -1n)
+  say("3: ", pow(3n, 100n))
+  say("4: ", pow(3n, 100n, 1_000_000_007n))
+  say("5: ", pow(base: 3n, exponent: -1n, mod: 7n))
+  say("6: ", BigInt::pow(4n, 13n, 497n))
   // Fermat's test: 2 ** (p - 1) is 1 modulo a prime p.
   let p = 2n ** 127n - 1
-  say(pow(2n, p - 1, p))
+  say("7: ", pow(2n, p - 1, p))
 }
 ```
 
 ```text
-515377520732011331036461129765621272702107522001n
--9223372036854775808n
-0n
-515377520732011331036461129765621272702107522001n
-886041711n
-5n
-445n
-1n
+0: 515377520732011331036461129765621272702107522001n
+1: -9223372036854775808n
+2: 0n
+3: 515377520732011331036461129765621272702107522001n
+4: 886041711n
+5: 5n
+6: 445n
+7: 1n
 ```
 
 - `a ** b` binds and groups as it does for
@@ -160,30 +160,30 @@ let main() {
 ```typescript
 let main() {
   let x = 2n ** 100n
-  say(x & (x - 1))
-  say((x - 1) & 0xff)
-  say(x | 1)
-  say(x ~ (x | 1))
-  say(~x)
-  say(-1n & x)
-  say(1n << 100 == x)
-  say(x >> 98)
-  say(-5n >> 1)
-  say(x.bitWidth)
+  say("0: ", x & (x - 1))
+  say("1: ", (x - 1) & 0xff)
+  say("2: ", x | 1)
+  say("3: ", x ~ (x | 1))
+  say("4: ", ~x)
+  say("5: ", -1n & x)
+  say("6: ", 1n << 100 == x)
+  say("7: ", x >> 98)
+  say("8: ", -5n >> 1)
+  say("9: ", x.bitWidth)
 }
 ```
 
 ```text
-0n
-255n
-1267650600228229401496703205377n
-1n
--1267650600228229401496703205377n
-1267650600228229401496703205376n
-true
-4n
--3n
-101
+0: 0n
+1: 255n
+2: 1267650600228229401496703205377n
+3: 1n
+4: -1267650600228229401496703205377n
+5: 1267650600228229401496703205376n
+6: true
+7: 4n
+8: -3n
+9: 101
 ```
 
 - `&`, `|`, `~` and prefix `~` work on the bits of the number in two's
@@ -203,29 +203,29 @@ as [an integer's](Integers.md#one-by-one) are.
 ```typescript
 let main() {
   var x = 5n
-  say((x.bits, x.bits.count, x.bits[0], x.bits[1], x.bits[200]))
+  say("0: ", (x.bits, x.bits.count, x.bits[0], x.bits[1], x.bits[200]))
   x.bits[1] = true
   x.bits[0].flip()
-  say(x)
+  say("1: ", x)
   x.bits[100] = 1
-  say((x == 2n ** 100n + 6, x.bits.count))
+  say("2: ", (x == 2n ** 100n + 6, x.bits.count))
   x.bits[100].flip()
-  say((x, x.bits))
+  say("3: ", (x, x.bits))
   let m = -8n
-  say((m.bits, m.bits[2], m.bits[3], m.bits[200]))
+  say("4: ", (m.bits, m.bits[2], m.bits[3], m.bits[200]))
   var ones = 0
   for bit in (2n ** 100n - 1).bits { ones += I64(bit) }
-  say(ones)
+  say("5: ", ones)
 }
 ```
 
 ```text
-([true, false, true], 3, true, false, false)
-6n
-(true, 101)
-(6n, [false, true, true])
-([false, false, false, true], false, true, true)
-100
+0: ([true, false, true], 3, true, false, false)
+1: 6n
+2: (true, 101)
+3: (6n, [false, true, true])
+4: ([false, false, false, true], false, true, true)
+5: 100
 ```
 
 - `x.bits[i]` reads the bit worth 2^i, `x.bits[i] = true` sets it in
@@ -243,30 +243,30 @@ let main() {
 ```typescript
 let main() {
   let most:U64 = 18446744073709551615
-  say(BigInt(42))
-  say(BigInt(most) + 1)
-  say(BigInt(-1.5e30))
-  say(BigInt(2.9))
-  say(I64(2n ** 62n))
-  say(U8(255n))
-  say((2n ** 64n + 5).i64)
-  say(F64(2n ** 100n))
-  say(F64(9007199254740993n))
-  say(F64(10n ** 400n))
+  say("0: ", BigInt(42))
+  say("1: ", BigInt(most) + 1)
+  say("2: ", BigInt(-1.5e30))
+  say("3: ", BigInt(2.9))
+  say("4: ", I64(2n ** 62n))
+  say("5: ", U8(255n))
+  say("6: ", (2n ** 64n + 5).i64)
+  say("7: ", F64(2n ** 100n))
+  say("8: ", F64(9007199254740993n))
+  say("9: ", F64(10n ** 400n))
 }
 ```
 
 ```text
-42n
-18446744073709551616n
--1499999999999999889089448902656n
-2n
-4611686018427387904
-255
-5
-1.2676506002282294e+30
-9007199254740992
-inf
+0: 42n
+1: 18446744073709551616n
+2: -1499999999999999889089448902656n
+3: 2n
+4: 4611686018427387904
+5: 255
+6: 5
+7: 1.2676506002282294e+30
+8: 9007199254740992
+9: inf
 ```
 
 - `BigInt(n)` takes an integer of any type, and `BigInt(x)` a `Float64`
@@ -282,38 +282,38 @@ inf
 ```typescript
 let main() {
   let x = 2n ** 70n - 1
-  say(x)
-  say(x.text(radix: 16))
-  say(x.text(radix: 36))
-  say(x.text(sign: true))
-  say(x.hex)
-  say((-255n).bin)
-  say(BigInt::parse('1180591620717411303423n'))
-  say(BigInt::parse('1180591620717411303423'))
-  say(BigInt::parse('-0xffn'))
-  say(BigInt::parse('12 apples'))
-  say(BigInt(x.text()) == x)
-  say(BigInt(x.hex) == x)
-  say(BigInt(x.bin) == x)
-  say(BigInt('42') + 1)
+  say("0: ", x)
+  say("1: ", x.text(radix: 16))
+  say("2: ", x.text(radix: 36))
+  say("3: ", x.text(sign: true))
+  say("4: ", x.hex)
+  say("5: ", (-255n).bin)
+  say("6: ", BigInt::parse('1180591620717411303423n'))
+  say("7: ", BigInt::parse('1180591620717411303423'))
+  say("8: ", BigInt::parse('-0xffn'))
+  say("9: ", BigInt::parse('12 apples'))
+  say("10: ", BigInt(x.text()) == x)
+  say("11: ", BigInt(x.hex) == x)
+  say("12: ", BigInt(x.bin) == x)
+  say("13: ", BigInt('42') + 1)
 }
 ```
 
 ```text
-1180591620717411303423n
-3fffffffffffffffff
-6x5kxtvuwilukf
-+1180591620717411303423n
-+0x3fffffffffffffffffn
--0b11111111n
-some(1180591620717411303423n)
-some(1180591620717411303423n)
-some(-255n)
-nil
-true
-true
-true
-43n
+0: 1180591620717411303423n
+1: 3fffffffffffffffff
+2: 6x5kxtvuwilukf
+3: +1180591620717411303423n
+4: +0x3fffffffffffffffffn
+5: -0b11111111n
+6: some(1180591620717411303423n)
+7: some(1180591620717411303423n)
+8: some(-255n)
+9: nil
+10: true
+11: true
+12: true
+13: 43n
 ```
 
 - `x.text()` is the number in decimal with the `n` that its literal ends
@@ -377,20 +377,20 @@ let sum<T:Numeric>(xs:[T], zero:T):T {
 let odd<T:Integer>(x:T):Bool { x % T::fromI64(2) != T::fromI64(0) }
 
 let main() {
-  say(sum([1n, 2n ** 64n, 3n], 0n))
+  say("0: ", sum([1n, 2n ** 64n, 3n], 0n))
   var seen:[BigInt:Bytes] = [:]
   seen[2n ** 80n] = 'large'
-  say(seen[1208925819614629174706176n] ?? 'none')
-  say(Set([1n, 2n, 1n]).count)
-  say((odd(2n ** 64n + 1n), odd(7), odd(U8(8))))
+  say("1: ", seen[1208925819614629174706176n] ?? 'none')
+  say("2: ", Set([1n, 2n, 1n]).count)
+  say("3: ", (odd(2n ** 64n + 1n), odd(7), odd(U8(8))))
 }
 ```
 
 ```text
-18446744073709551620n
-large
-2
-(true, true, false)
+0: 18446744073709551620n
+1: large
+2: 2
+3: (true, true, false)
 ```
 
 It is an [`Integer`](trait.md#the-number-traits) as `Int64` is, and not

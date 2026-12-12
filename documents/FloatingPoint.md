@@ -19,26 +19,26 @@ page of their own, [Integers.md](Integers.md).
 
 ```typescript
 let main() {
-  say(0.1 + 0.2)
-  say(1.0 / 3.0)
-  say(1e23)
-  say(0x1.8p1)
-  say(1.0 / 0.0)
-  say(-1.0 / 0.0)
-  say(0.0 / 0.0)
-  say(0.1 + 0.2 == 0.3)
+  say("0: ", 0.1 + 0.2)
+  say("1: ", 1.0 / 3.0)
+  say("2: ", 1e23)
+  say("3: ", 0x1.8p1)
+  say("4: ", 1.0 / 0.0)
+  say("5: ", -1.0 / 0.0)
+  say("6: ", 0.0 / 0.0)
+  say("7: ", 0.1 + 0.2 == 0.3)
 }
 ```
 
 ```text
-0.30000000000000004
-0.33333333333333331
-9.9999999999999992e+22
-3
-inf
--inf
-nan
-false
+0: 0.30000000000000004
+1: 0.33333333333333331
+2: 9.9999999999999992e+22
+3: 3
+4: inf
+5: -inf
+6: nan
+7: false
 ```
 
 Literals come in two forms.
@@ -91,16 +91,16 @@ names: `F64::pi` or `Float64::pi`. `Float32` has the same, as `F32`s.
 let area(r:F64):F64 { F64::pi * r * r }
 
 let main() {
-  say(area(2.0))
-  say(-F64::infinity)
-  say(F64::nan == F64::nan)
+  say("0: ", area(2.0))
+  say("1: ", -F64::infinity)
+  say("2: ", F64::nan == F64::nan)
 }
 ```
 
 ```text
-12.566370614359172
--inf
-false
+0: 12.566370614359172
+1: -inf
+2: false
 ```
 
 - `pi` and the last seven are the constants of JavaScript's `Math`,
@@ -124,25 +124,25 @@ of times, with that number cut toward zero: C's `fmod`, and JavaScript's
 
 ```typescript
 let main() {
-  say((5.5 % 2.0, -5.5 % 2.0, 5.5 % -2.0))
-  say((-7 % 3, -7.0 % 3.0))
-  say((1e300 % 7.0, 0.1 % 0.01))
-  say((1.0 % 0.0, F64::infinity % 2.0, 2.0 % F64::infinity))
+  say("0: ", (5.5 % 2.0, -5.5 % 2.0, 5.5 % -2.0))
+  say("1: ", (-7 % 3, -7.0 % 3.0))
+  say("2: ", (1e300 % 7.0, 0.1 % 0.01))
+  say("3: ", (1.0 % 0.0, F64::infinity % 2.0, 2.0 % F64::infinity))
   var angle = 725.0
   angle %= 360.0
-  say(angle)
+  say("4: ", angle)
   let x:F32 = 5.5
-  say((x % 2.0, x.rem(0.75)))
+  say("5: ", (x % 2.0, x.rem(0.75)))
 }
 ```
 
 ```text
-(1.5, -1.5, 1.5)
-(-1, -1)
-(1, 3.4694469519536142e-18)
-(nan, nan, 2)
-5
-(1.5, 0.25)
+0: (1.5, -1.5, 1.5)
+1: (-1, -1)
+2: (1, 3.4694469519536142e-18)
+3: (nan, nan, 2)
+4: 5
+5: (1.5, 0.25)
 ```
 
 - The result has the sign of `x`, as the [`%` of
@@ -169,34 +169,34 @@ let main() {
 let hypot(a:F64, b:F64):F64 { (a * a + b * b).sqrt() }
 
 let main() {
-  say(2.0.sqrt())
-  say(hypot(3.0, 4.0))
-  say((-2.5).abs())
-  say(2.5.ceil())
-  say(2.5.floor())
-  say((-2.5).trunc())
-  say(2.5.round())
-  say(2.5.roundEven())
-  say(1.5.min(2.5))
-  say(1.5.max(2.5))
-  say(3.0.copysign(-1.0))
-  say((-1.0).sqrt())
+  say("0: ", 2.0.sqrt())
+  say("1: ", hypot(3.0, 4.0))
+  say("2: ", (-2.5).abs())
+  say("3: ", 2.5.ceil())
+  say("4: ", 2.5.floor())
+  say("5: ", (-2.5).trunc())
+  say("6: ", 2.5.round())
+  say("7: ", 2.5.roundEven())
+  say("8: ", 1.5.min(2.5))
+  say("9: ", 1.5.max(2.5))
+  say("10: ", 3.0.copysign(-1.0))
+  say("11: ", (-1.0).sqrt())
 }
 ```
 
 ```text
-1.4142135623730951
-5
-2.5
-3
-2
--2
-3
-2
-1.5
-2.5
--3
-nan
+0: 1.4142135623730951
+1: 5
+2: 2.5
+3: 3
+4: 2
+5: -2
+6: 3
+7: 2
+8: 1.5
+9: 2.5
+10: -3
+11: nan
 ```
 
 | Function        | Is                                                        |
@@ -229,35 +229,35 @@ are the same.
 
 ```typescript
 let main() {
-  say(F64::sin(F64::pi / 6.0))
-  say(cos(F64::pi))
-  say(atan2(1.0, -1.0))
-  say(exp(1.0))
-  say(log(F64::e))
-  say(log10(1000.0))
-  say(pow(2.0, 0.5))
-  say(cbrt(-27.0))
-  say(hypot(3.0, 4.0))
-  say(sign(-0.0))
-  say(abs(-3))
+  say("0: ", F64::sin(F64::pi / 6.0))
+  say("1: ", cos(F64::pi))
+  say("2: ", atan2(1.0, -1.0))
+  say("3: ", exp(1.0))
+  say("4: ", log(F64::e))
+  say("5: ", log10(1000.0))
+  say("6: ", pow(2.0, 0.5))
+  say("7: ", cbrt(-27.0))
+  say("8: ", hypot(3.0, 4.0))
+  say("9: ", sign(-0.0))
+  say("10: ", abs(-3))
   let x:F32 = 0.5
-  say(asin(x))
+  say("11: ", asin(x))
 }
 ```
 
 ```text
-0.49999999999999994
--1
-2.3561944901923448
-2.7182818284590451
-1
-3
-1.4142135623730951
--3
-5
--0
-3
-0.52359879
+0: 0.49999999999999994
+1: -1
+2: 2.3561944901923448
+3: 2.7182818284590451
+4: 1
+5: 3
+6: 1.4142135623730951
+7: -3
+8: 5
+9: -0
+10: 3
+11: 0.52359879
 ```
 
 | Function                     | Is                                                         |
@@ -316,20 +316,20 @@ any `nan` is identical to any other. `!==` is its opposite.
 
 ```typescript
 let main() {
-  say(F64::zero == -F64::zero)
-  say(F64::zero === -F64::zero)
-  say(F64::zero !== -F64::zero)
-  say(F64::nan == F64::nan)
-  say(F64::nan === F64::nan)
+  say("0: ", F64::zero == -F64::zero)
+  say("1: ", F64::zero === -F64::zero)
+  say("2: ", F64::zero !== -F64::zero)
+  say("3: ", F64::nan == F64::nan)
+  say("4: ", F64::nan === F64::nan)
 }
 ```
 
 ```text
-true
-false
-true
-false
-true
+0: true
+1: false
+2: true
+3: false
+4: true
 ```
 
 `===` holds for every type; the [reference](reference.md#expressions) says
@@ -340,18 +340,18 @@ what it means for each.
 ```typescript
 let main() {
   let x:F32 = 0.1
-  say(x.f64)
-  say(F32::fromF64(0.1))
-  say(2.0.i)
-  say(1.5 + 2.0.i)
+  say("0: ", x.f64)
+  say("1: ", F32::fromF64(0.1))
+  say("2: ", 2.0.i)
+  say("3: ", 1.5 + 2.0.i)
 }
 ```
 
 ```text
-0.10000000149011612
-0.100000001
-(0.0+2.0.i)
-(1.5+2.0.i)
+0: 0.10000000149011612
+1: 0.100000001
+2: (0.0+2.0.i)
+3: (1.5+2.0.i)
 ```
 
 - `x.f64` is a float of either type as a `Float64`, and `T::fromF64(x)` a
@@ -372,24 +372,24 @@ let half(x:F32):F32 { x / 2.0 }
 let main() {
   let x:F32 = 0.1
   let y = 0.1
-  say(x)
-  say(y)
-  say(2.0 * x + 1.5)
-  say(half(3.0))
-  say(F64(x))
-  say(F32(y) == x)
-  say(x.hex)
+  say("0: ", x)
+  say("1: ", y)
+  say("2: ", 2.0 * x + 1.5)
+  say("3: ", half(3.0))
+  say("4: ", F64(x))
+  say("5: ", F32(y) == x)
+  say("6: ", x.hex)
 }
 ```
 
 ```text
-0.100000001
-0.10000000000000001
-1.70000005
-1.5
-0.10000000149011612
-true
-+0x1.99999ap-4
+0: 0.100000001
+1: 0.10000000000000001
+2: 1.70000005
+3: 1.5
+4: 0.10000000149011612
+5: true
+6: +0x1.99999ap-4
 ```
 
 - What is wanted comes from a declared type (`let x:F32 = 0.1`), a
@@ -433,18 +433,18 @@ the type you want as if it were a function:
 let main() {
   let n = 7
   let x = F64(n) / 2.0
-  say(x)
-  say(I64(x))
-  say(I64(-3.99))
-  say(Float64(9007199254740993))
+  say("0: ", x)
+  say("1: ", I64(x))
+  say("2: ", I64(-3.99))
+  say("3: ", Float64(9007199254740993))
 }
 ```
 
 ```text
-3.5
-3
--3
-9007199254740992
+0: 3.5
+1: 3
+2: -3
+3: 9007199254740992
 ```
 
 - `F64(n)` gives the float nearest to the integer `n`. Integers beyond 2⁵³
@@ -460,20 +460,20 @@ let main() {
 
 ```typescript
 let main() {
-  say(F64(sign: 1, exponent: -1, significand: 3))
-  say(F64(sign: -1, exponent: 2, significand: 5))
-  say(F64(sign: 1, exponent: 1024, significand: 1))
-  say(F64(sign: 0, exponent: 0, significand: 1))
-  say(F64(sign: 1, exponent: 0, significand: 9007199254740993))
+  say("0: ", F64(sign: 1, exponent: -1, significand: 3))
+  say("1: ", F64(sign: -1, exponent: 2, significand: 5))
+  say("2: ", F64(sign: 1, exponent: 1024, significand: 1))
+  say("3: ", F64(sign: 0, exponent: 0, significand: 1))
+  say("4: ", F64(sign: 1, exponent: 0, significand: 9007199254740993))
 }
 ```
 
 ```text
-1.5
--20
-inf
-nan
-9007199254740992
+0: 1.5
+1: -20
+2: inf
+3: nan
+4: 9007199254740992
 ```
 
 - `sign` is `1` or `-1`, and `0` makes `nan`, whatever the rest. Of any
@@ -492,22 +492,25 @@ significand is odd, so as small as can be.
 ```typescript
 let main() {
   let x = 0.1
-  say(x.sign)
-  say(x.exponent)
-  say(x.significand)
-  say(F64(sign: x.sign, exponent: x.exponent, significand: x.significand) == x)
-  say(F64('-inf').sign)
-  say(F64('nan').sign)
+  say("0: ", x.sign)
+  say("1: ", x.exponent)
+  say("2: ", x.significand)
+  say(
+    "3: ",
+    F64(sign: x.sign, exponent: x.exponent, significand: x.significand) == x,
+  )
+  say("4: ", F64('-inf').sign)
+  say("5: ", F64('nan').sign)
 }
 ```
 
 ```text
-1
--55
-3602879701896397
-true
--1
-0
+0: 1
+1: -55
+2: 3602879701896397
+3: true
+4: -1
+5: 0
 ```
 
 | `x`             | `.sign` | `.exponent` | `.significand` |
@@ -530,20 +533,20 @@ A float has two written forms: decimal, which is what `print` and
 ```typescript
 let main() {
   let x = 0.1
-  say(x)
-  say(x.hex)
-  say(F64('0.1') == x)
-  say(F64('0.10000000000000001') == x)
-  say(F64(x.hex.bytes) == x)
+  say("0: ", x)
+  say("1: ", x.hex)
+  say("2: ", F64('0.1') == x)
+  say("3: ", F64('0.10000000000000001') == x)
+  say("4: ", F64(x.hex.bytes) == x)
 }
 ```
 
 ```text
-0.10000000000000001
-+0x1.999999999999ap-4
-true
-true
-true
+0: 0.10000000000000001
+1: +0x1.999999999999ap-4
+2: true
+3: true
+4: true
 ```
 
 ### Decimal: `say(x)`
@@ -626,22 +629,22 @@ the others `false`. They come in any order:
 ```typescript
 let main() {
   let x = 42.195
-  say(x.text())
-  say(x.text(sign: true))
-  say(x.hex)
-  say(x.text(radix: 16))
-  say(x.text(radix: 16, prefix: true))
-  say((-0.0).hex)
+  say("0: ", x.text())
+  say("1: ", x.text(sign: true))
+  say("2: ", x.hex)
+  say("3: ", x.text(radix: 16))
+  say("4: ", x.text(radix: 16, prefix: true))
+  say("5: ", (-0.0).hex)
 }
 ```
 
 ```text
-42.195
-+42.195
-+0x1.518f5c28f5c29p+5
-1.518f5c28f5c29p5
-0x1.518f5c28f5c29p5
--0x0p0
+0: 42.195
+1: +42.195
+2: +0x1.518f5c28f5c29p+5
+3: 1.518f5c28f5c29p5
+4: 0x1.518f5c28f5c29p5
+5: -0x0p0
 ```
 
 - A radix other than 10 or 16 traps. Floats have no `.oct` or `.bin`.
@@ -683,26 +686,26 @@ failure separately.
 
 ```typescript
 let main() {
-  say(F64('  42'))
-  say(F64('3.25 metres'))
-  say(F64('-1e-3'))
-  say(F64('0x1.8p1'))
-  say(F64('-Infinity'))
-  say(F64('9007199254740993'))
-  say(F64('1e400'))
-  say(F64('metres'))
+  say("0: ", F64('  42'))
+  say("1: ", F64('3.25 metres'))
+  say("2: ", F64('-1e-3'))
+  say("3: ", F64('0x1.8p1'))
+  say("4: ", F64('-Infinity'))
+  say("5: ", F64('9007199254740993'))
+  say("6: ", F64('1e400'))
+  say("7: ", F64('metres'))
 }
 ```
 
 ```text
-42
-3.25
--0.001
-3
--inf
-9007199254740992
-inf
-nan
+0: 42
+1: 3.25
+2: -0.001
+3: 3
+4: -inf
+5: 9007199254740992
+6: inf
+7: nan
 ```
 
 Because both written forms identify one float and reading is exact, a float

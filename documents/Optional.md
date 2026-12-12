@@ -14,33 +14,33 @@ let half(n:I64):I64? {
 }
 
 let main() {
-  say(half(10))
-  say(half(7))
-  say(half(7) ?? -1)
-  if let h = half(10) { say('half is ' ++ h.text().bytes) }
-  if let .some(h) = half(7) { say(h) } else { say('odd') }
+  say("0: ", half(10))
+  say("1: ", half(7))
+  say("2: ", half(7) ?? -1)
+  if let h = half(10) { say("3: ", 'half is ' ++ h.text().bytes) }
+  if let .some(h) = half(7) { say("4: ", h) } else { say("5: ", 'odd') }
   let words = match half(4) {
     .some(2) => 'two',
     .some(n) => n.text().bytes,
     nil => 'nothing',
   }
-  say(words)
-  say(half(4) == .some(2))
-  say(half(3) == nil)
-  say(half(3) === nil)
+  say("6: ", words)
+  say("7: ", half(4) == .some(2))
+  say("8: ", half(3) == nil)
+  say("9: ", half(3) === nil)
 }
 ```
 
 ```text
-some(5)
-nil
--1
-half is 5
-odd
-two
-true
-true
-true
+0: some(5)
+1: nil
+2: -1
+3: half is 5
+5: odd
+6: two
+7: true
+8: true
+9: true
 ```
 
 | Written                         | Does                                                   |
@@ -91,25 +91,25 @@ let show(x:I64?):Bytes {
 }
 
 let main() {
-  say(show(find([5, 6], 6)))
-  say(show(find([5, 6], 7)))
+  say("0: ", show(find([5, 6], 6)))
+  say("1: ", show(find([5, 6], 7)))
   var x:I64? = nil
-  say(x == nil)
+  say("2: ", x == nil)
   x = .some(1)
-  say(x != nil)
+  say("3: ", x != nil)
   let n = nil
-  say(n)
-  say(Nil.name)
+  say("4: ", n)
+  say("5: ", Nil.name)
 }
 ```
 
 ```text
-at 1
-nowhere
-true
-true
-nil
-Nil
+0: at 1
+1: nowhere
+2: true
+3: true
+4: nil
+5: Nil
 ```
 
 Where nothing asks for an optional, `nil` is the one value of the standard
@@ -140,16 +140,16 @@ let quarter(n:I64):I64? {
 }
 
 let main() {
-  say(quarter(12))
-  say(quarter(6))
-  say(quarter(5))
+  say("0: ", quarter(12))
+  say("1: ", quarter(6))
+  say("2: ", quarter(5))
 }
 ```
 
 ```text
-some(3)
-nil
-nil
+0: some(3)
+1: nil
+2: nil
 ```
 
 `try` on an optional needs a function that returns an optional; it does
@@ -172,19 +172,19 @@ let main() {
   let n = 7
   let big = n > 5 ? n : nil
   let small:U8? = n < 5 ? 255 : nil
-  say((big, small, I64?.name))
-  say((grade(95), grade(85), grade(5)))
-  say((half(10), half(3), word(2), word(7)))
+  say("0: ", (big, small, I64?.name))
+  say("1: ", (grade(95), grade(85), grade(5)))
+  say("2: ", (half(10), half(3), word(2), word(7)))
   let known:I64? = .some(1)
-  say(n > 5 ? known : nil)
+  say("3: ", n > 5 ? known : nil)
 }
 ```
 
 ```text
-(some(7), nil, Int64?)
-(some(a), some(b), nil)
-(some(5), nil, some(two), nil)
-some(1)
+0: (some(7), nil, Int64?)
+1: (some(a), some(b), nil)
+2: (some(5), nil, some(two), nil)
+3: some(1)
 ```
 
 - Where one side of `cond ? a : b` is `nil` as it is written, the other

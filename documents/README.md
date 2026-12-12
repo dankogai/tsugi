@@ -9,6 +9,10 @@
 | [features.md](features.md)   | everything the language has, a line or a few each        |
 | [TODO.md](../TODO.md)        | what is missing                                          |
 
+An example that writes more than one line labels each `say`,
+`say("0: ", x)`, and the lines of its output begin with the same `0: `,
+`1: ` and so on, in the order the `say`s are written.
+
 Each standard type has a page of its own:
 
 | Document                             | Type                                         |

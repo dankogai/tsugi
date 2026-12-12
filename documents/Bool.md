@@ -11,34 +11,34 @@ let describe(ok:Bool):Bytes {
 }
 
 let loud():Bool {
-  say('asked')
+  say("0: ", 'asked')
   true
 }
 
 let main() {
   let a = 3 < 5
-  say(a)
-  say(!a)
-  say(a && 1 == 2)
-  say(a || loud())
-  say(false && loud())
-  say(describe(a))
-  say(true == false)
-  say(false < true)
-  say(a.text().bytes ++ '!')
+  say("1: ", a)
+  say("2: ", !a)
+  say("3: ", a && 1 == 2)
+  say("4: ", a || loud())
+  say("5: ", false && loud())
+  say("6: ", describe(a))
+  say("7: ", true == false)
+  say("8: ", false < true)
+  say("9: ", a.text().bytes ++ '!')
 }
 ```
 
 ```text
-true
-false
-false
-true
-false
-yes
-false
-true
-true!
+1: true
+2: false
+3: false
+4: true
+5: false
+6: yes
+7: false
+8: true
+9: true!
 ```
 
 - `!` is not, `&&` is and, `||` is or. `&&` and `||` work out their right
@@ -64,33 +64,33 @@ struct Lamp { .on:Bit = 0 }
 let main() {
   let one:Bit = 1
   let zero:Bool = 0
-  say((one, zero, one == true, zero == 0))
-  if 1 { say('always') }
+  say("0: ", (one, zero, one == true, zero == 0))
+  if 1 { say("1: ", 'always') }
   let n = 1
-  say((Bool(n), Bit(n - 1), I64(one), U8(zero)))
-  say((zero + one, one * one, one - one, one / one))
-  say((one &+ one, zero &- one))
-  say((one & zero, one | zero, one ~ one, ~one))
+  say("2: ", (Bool(n), Bit(n - 1), I64(one), U8(zero)))
+  say("3: ", (zero + one, one * one, one - one, one / one))
+  say("4: ", (one &+ one, zero &- one))
+  say("5: ", (one & zero, one | zero, one ~ one, ~one))
   var count = 0
   for bit in [one, zero, one, one] { count += I64(bit) }
-  say(count)
+  say("6: ", count)
   var lamp = Lamp()
   lamp.on.flip()
   var row = [zero, one]
   row[0].flip()
-  say((lamp.on, row))
+  say("7: ", (lamp.on, row))
 }
 ```
 
 ```text
-(true, false, true, true)
-always
-(true, false, 1, 0)
-(true, true, false, true)
-(false, true)
-(false, true, false, false)
-3
-(true, [true, true])
+0: (true, false, true, true)
+1: always
+2: (true, false, 1, 0)
+3: (true, true, false, true)
+4: (false, true)
+5: (false, true, false, false)
+6: 3
+7: (true, [true, true])
 ```
 
 - Where a `Bool` is wanted, `0` is `false` and `1` is `true`: in

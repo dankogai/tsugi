@@ -8,31 +8,31 @@ Unicode is a [`Text`](Text.md), in double quotes.
 ```typescript
 let main() {
   let s = 'tsugi'
-  say(s.count)
-  say(s[0])
-  say(s.slice(1, 3))
-  say((s ++ ' ' ++ '\xe6\xac\xa1').escape())
-  say('\xe6\xac\xa1'.count)
+  say("0: ", s.count)
+  say("1: ", s[0])
+  say("2: ", s.slice(1, 3))
+  say("3: ", (s ++ ' ' ++ '\xe6\xac\xa1').escape())
+  say("4: ", '\xe6\xac\xa1'.count)
   var letters = [Byte(72), Byte(105)]
   letters[1] = Byte(73)
   var shout = bytes(letters)
   shout ++= '!'
-  say(shout)
+  say("5: ", shout)
   for b in 'abc' { print(b.u8 - 96) }
   say('')
-  say('tab\there, quote ", byte \x41')
+  say("6: ", 'tab\there, quote ", byte \x41')
 }
 ```
 
 ```text
-5
-t
-su
-tsugi \xe6\xac\xa1
-3
-HI!
+0: 5
+1: t
+2: su
+3: tsugi \xe6\xac\xa1
+4: 3
+5: HI!
 123
-tab	here, quote ", byte A
+6: tab	here, quote ", byte A
 ```
 
 - `s.count` is the number of bytes, not of characters: `'\xe6\xac\xa1'` is three.
@@ -76,46 +76,46 @@ let kind(b:Byte):Bytes {
 
 let main() {
   let s = 'tsugi'
-  say(s[0])
-  say(s[0].u8)
-  say(s[0].u8.byte)
-  say(s.map { $0 })
-  say(s.map { $0.u8 })
-  say(s[0] == 't')
-  say(s[0] < s[1])
-  say(Byte(65))
-  say(I64(s[0]) + 1)
-  say(upper(s))
-  say((s[0].u8.bits, s[0].u8.bits[2]))
+  say("0: ", s[0])
+  say("1: ", s[0].u8)
+  say("2: ", s[0].u8.byte)
+  say("3: ", s.map { $0 })
+  say("4: ", s.map { $0.u8 })
+  say("5: ", s[0] == 't')
+  say("6: ", s[0] < s[1])
+  say("7: ", Byte(65))
+  say("8: ", I64(s[0]) + 1)
+  say("9: ", upper(s))
+  say("10: ", (s[0].u8.bits, s[0].u8.bits[2]))
   var n = Byte(65).u8
   n.bits[1].flip()
   n.bits[5] = true
-  say(n.byte)
+  say("11: ", n.byte)
   let tab:Byte = '\t'
   var word:[Byte] = ['o', 'k']
   word.push('!')
-  say((tab.u8, bytes(word), kind(' '), kind(s[1])))
-  say(('a'.count, 'a'[0] == 'a'))
-  say((Byte('a'), Byte('a').advanced(by: 2), Byte('a') == s[0]))
+  say("12: ", (tab.u8, bytes(word), kind(' '), kind(s[1])))
+  say("13: ", ('a'.count, 'a'[0] == 'a'))
+  say("14: ", (Byte('a'), Byte('a').advanced(by: 2), Byte('a') == s[0]))
 }
 ```
 
 ```text
-t
-116
-t
-[t, s, u, g, i]
-[116, 115, 117, 103, 105]
-true
-false
-A
-117
-TSUGI
-([false, false, true, false, true, true, true, false], true)
-c
-(9, ok!, a space, another)
-(1, true)
-(a, c, false)
+0: t
+1: 116
+2: t
+3: [t, s, u, g, i]
+4: [116, 115, 117, 103, 105]
+5: true
+6: false
+7: A
+8: 117
+9: TSUGI
+10: ([false, false, true, false, true, true, true, false], true)
+11: c
+12: (9, ok!, a space, another)
+13: (1, true)
+14: (a, c, false)
 ```
 
 | Written    | Result  | Does                                                |
@@ -194,31 +194,31 @@ c
 
 ```typescript
 let main() {
-  say('tab\t\xe6\xac\xa1\n'.escape())
-  say('tab\\t\\x41!'.unescape())
-  say('\\q'.unescape())
-  say('it\'s "quoted"')
-  say('\xe6\xac\xa1'.count)
+  say("0: ", 'tab\t\xe6\xac\xa1\n'.escape())
+  say("1: ", 'tab\\t\\x41!'.unescape())
+  say("2: ", '\\q'.unescape())
+  say("3: ", 'it\'s "quoted"')
+  say("4: ", '\xe6\xac\xa1'.count)
   let poem = '''roses are red
   violets are 'blue'
 '''
   print(poem)
-  say(poem.lines())
-  say('''joined \
+  say("5: ", poem.lines())
+  say("6: ", '''joined \
 to this''')
 }
 ```
 
 ```text
-tab\t\xe6\xac\xa1\n
-some(tab	A!)
-nil
-it's "quoted"
-3
+0: tab\t\xe6\xac\xa1\n
+1: some(tab	A!)
+2: nil
+3: it's "quoted"
+4: 3
 roses are red
   violets are 'blue'
-[roses are red,   violets are 'blue']
-joined to this
+5: [roses are red,   violets are 'blue']
+6: joined to this
 ```
 
 ## Text
@@ -248,26 +248,26 @@ characters of UTF-8 or, with `/.../b`, as bytes.
 let main() {
   let line = '  name = tsugi  '
   let parts = line.trim().splitted(' = ')
-  say(parts)
-  say(parts[0].startsWith('na'))
-  say(line.find('='))
-  say(line.find('?'))
-  say(line.findFrom(' ', 3))
-  say(['a', 'b', 'c'].joined(separator: ', '))
-  say(',a,'.splitted(','))
-  say('one\ntwo\r\nthree\n'.lines())
+  say("0: ", parts)
+  say("1: ", parts[0].startsWith('na'))
+  say("2: ", line.find('='))
+  say("3: ", line.find('?'))
+  say("4: ", line.findFrom(' ', 3))
+  say("5: ", ['a', 'b', 'c'].joined(separator: ', '))
+  say("6: ", ',a,'.splitted(','))
+  say("7: ", 'one\ntwo\r\nthree\n'.lines())
 }
 ```
 
 ```text
-[name, tsugi]
-true
-some(7)
-nil
-some(6)
-a, b, c
-[, a, ]
-[one, two, three]
+0: [name, tsugi]
+1: true
+2: some(7)
+3: nil
+4: some(6)
+5: a, b, c
+6: [, a, ]
+7: [one, two, three]
 ```
 
 - An empty `part` is at the start, at the end, and found wherever the
@@ -283,20 +283,20 @@ a, b, c
 ```typescript
 let main() {
   let n = 42
-  say('n is ' ++ n.text().bytes)
-  say('pi is about ' ++ 3.14.text().bytes)
-  say('ready: ' ++ true.text().bytes)
-  say(Int64::parse('42') ?? 0)
-  say(F64('2.5e3'))
+  say("0: ", 'n is ' ++ n.text().bytes)
+  say("1: ", 'pi is about ' ++ 3.14.text().bytes)
+  say("2: ", 'ready: ' ++ true.text().bytes)
+  say("3: ", Int64::parse('42') ?? 0)
+  say("4: ", F64('2.5e3'))
 }
 ```
 
 ```text
-n is 42
-pi is about 3.1400000000000001
-ready: true
-42
-2500
+0: n is 42
+1: pi is about 3.1400000000000001
+2: ready: true
+3: 42
+4: 2500
 ```
 
 Everything `Printable` has `x.text()`, a [`Text`](Text.md), which is
@@ -313,38 +313,38 @@ Write such Bytes as `bs.escape()`, or make a Text of their UTF-8 with
 ```typescript
 let main() {
   let word = 'caf\xc3\xa9'
-  say(word.escape())
-  say(Text::fromUTF8(word) ?? "")
+  say("0: ", word.escape())
+  say("1: ", Text::fromUTF8(word) ?? "")
 }
 ```
 
 ```text
-caf\xc3\xa9
-café
+0: caf\xc3\xa9
+1: café
 ```
 
 ## Base64
 
 ```typescript
 let main() {
-  say('hi?'.toBase64())
-  say('hi?'.toBase64(urlsafe: true))
-  say('hi'.toBase64(padding: true))
-  say(Bytes(base64: 'aGk_'))
-  say(Bytes::fromBase64('aGk='))
-  say(Bytes(base64: 'aGk'))
-  say(Bytes(base64: 'a'))
+  say("0: ", 'hi?'.toBase64())
+  say("1: ", 'hi?'.toBase64(urlsafe: true))
+  say("2: ", 'hi'.toBase64(padding: true))
+  say("3: ", Bytes(base64: 'aGk_'))
+  say("4: ", Bytes::fromBase64('aGk='))
+  say("5: ", Bytes(base64: 'aGk'))
+  say("6: ", Bytes(base64: 'a'))
 }
 ```
 
 ```text
-aGk/
-aGk_
-aGk=
-some(hi?)
-some(hi)
-some(hi)
-nil
+0: aGk/
+1: aGk_
+2: aGk=
+3: some(hi?)
+4: some(hi)
+5: some(hi)
+6: nil
 ```
 
 - `bs.toBase64(urlsafe: false, padding: false)` is `bs` in base64. With
@@ -362,20 +362,20 @@ nil
 
 ```typescript
 let main() {
-  say('hi?'.toHex())
-  say('hi?'.toHex(uppercase: true))
-  say(Bytes(hex: '68693f'))
-  say(Bytes::fromHex('6A6b'))
-  say(Bytes(hex: '686'))
+  say("0: ", 'hi?'.toHex())
+  say("1: ", 'hi?'.toHex(uppercase: true))
+  say("2: ", Bytes(hex: '68693f'))
+  say("3: ", Bytes::fromHex('6A6b'))
+  say("4: ", Bytes(hex: '686'))
 }
 ```
 
 ```text
-68693f
-68693F
-some(hi?)
-some(jk)
-nil
+0: 68693f
+1: 68693F
+2: some(hi?)
+3: some(jk)
+4: nil
 ```
 
 - `bs.toHex(uppercase: false)` is `bs` in hex, two digits to a byte, in
@@ -389,22 +389,22 @@ nil
 
 ```typescript
 let main() {
-  say('a b&c=d/e'.toPercent())
-  say('100%'.toPercent())
-  say('/my docs/a b.txt'.toPercent(keep: '/'))
-  say(Bytes(percent: 'a%20b%2fc'))
-  say(Bytes::fromPercent('plain+text'))
-  say(Bytes(percent: '100%'))
+  say("0: ", 'a b&c=d/e'.toPercent())
+  say("1: ", '100%'.toPercent())
+  say("2: ", '/my docs/a b.txt'.toPercent(keep: '/'))
+  say("3: ", Bytes(percent: 'a%20b%2fc'))
+  say("4: ", Bytes::fromPercent('plain+text'))
+  say("5: ", Bytes(percent: '100%'))
 }
 ```
 
 ```text
-a%20b%26c%3Dd%2Fe
-100%25
-/my%20docs/a%20b.txt
-some(a b/c)
-some(plain+text)
-nil
+0: a%20b%26c%3Dd%2Fe
+1: 100%25
+2: /my%20docs/a%20b.txt
+3: some(a b/c)
+4: some(plain+text)
+5: nil
 ```
 
 - `bs.toPercent()` is `bs` as a URL may hold it: the letters, the digits,
@@ -423,21 +423,21 @@ nil
 let main() {
   let a = 'pear'
   let b = 'pear'
-  say(a == b)
-  say(a === b)
-  say('apple' < 'pear')
-  say('pea' < 'pear')
+  say("0: ", a == b)
+  say("1: ", a === b)
+  say("2: ", 'apple' < 'pear')
+  say("3: ", 'pea' < 'pear')
   let c = a
-  say(a === c)
+  say("4: ", a === c)
 }
 ```
 
 ```text
-true
-false
-true
-true
-true
+0: true
+1: false
+2: true
+3: true
+4: true
 ```
 
 - `==` holds when the bytes are the same, and `<` compares byte by byte,
@@ -472,10 +472,10 @@ let route(method:Bytes, path:Bytes):Bytes {
 }
 
 let main() {
-  say((answer('yes'), answer('y'), answer(''), answer('maybe')))
-  say((route('GET', '/'), route('GET', '/a'), route('PUT', '/')))
+  say("0: ", (answer('yes'), answer('y'), answer(''), answer('maybe')))
+  say("1: ", (route('GET', '/'), route('GET', '/a'), route('PUT', '/')))
   let found:Bytes? = .some('k')
-  say(match found {
+  say("2: ", match found {
     .some('k') => 'the key',
     .some(_) => 'another',
     nil => 'none',
@@ -484,9 +484,9 @@ let main() {
 ```
 
 ```text
-(some(true), some(true), some(false), nil)
-(home, page /a, refused)
-the key
+0: (some(true), some(true), some(false), nil)
+1: (home, page /a, refused)
+2: the key
 ```
 
 - The literal is of any length, `''` too, and takes the

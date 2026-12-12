@@ -8,25 +8,25 @@ and `.imag` fields, and the arithmetic operators work on them.
 ```typescript
 let main() {
   let z = 1.0 + 2.0.i
-  say(z)
-  say(z * z)
-  say(z / 2.0)
-  say(sqrt(-4.0 + 0.0.i))
-  say(exp(F64::pi.i))
+  say("0: ", z)
+  say("1: ", z * z)
+  say("2: ", z / 2.0)
+  say("3: ", sqrt(-4.0 + 0.0.i))
+  say("4: ", exp(F64::pi.i))
   let g = 3 + 4.i
-  say(g * g)
-  say(g.norm)
+  say("5: ", g * g)
+  say("6: ", g.norm)
 }
 ```
 
 ```text
-(1.0+2.0.i)
-(-3.0+4.0.i)
-(0.5+1.0.i)
-(0.0+2.0.i)
-(-1.0+1.2246467991473532e-16.i)
-(-7+24.i)
-25
+0: (1.0+2.0.i)
+1: (-3.0+4.0.i)
+2: (0.5+1.0.i)
+3: (0.0+2.0.i)
+4: (-1.0+1.2246467991473532e-16.i)
+5: (-7+24.i)
+6: 25
 ```
 
 ## Complex
@@ -35,25 +35,25 @@ let main() {
 
 ```typescript
 let main() {
-  say(Complex(real: 1.0, imag: -2.0))
-  say(2.0.i)
-  say(1.0 + 2.0.i)
-  say(Complex(abs: 2.0, arg: F64::pi / 2.0))
-  say(Complex<F64>::origin)
+  say("0: ", Complex(real: 1.0, imag: -2.0))
+  say("1: ", 2.0.i)
+  say("2: ", 1.0 + 2.0.i)
+  say("3: ", Complex(abs: 2.0, arg: F64::pi / 2.0))
+  say("4: ", Complex<F64>::origin)
   let f:Complex<F32> = Complex(real: 0.5, imag: 0.25)
-  say(f)
-  say(F32(1.5).i)
+  say("5: ", f)
+  say("6: ", F32(1.5).i)
 }
 ```
 
 ```text
-(1.0-2.0.i)
-(0.0+2.0.i)
-(1.0+2.0.i)
-(1.2246467991473532e-16+2.0.i)
-(0.0+0.0.i)
-(0.5+0.25.i)
-(0.0+1.5.i)
+0: (1.0-2.0.i)
+1: (0.0+2.0.i)
+2: (1.0+2.0.i)
+3: (1.2246467991473532e-16+2.0.i)
+4: (0.0+0.0.i)
+5: (0.5+0.25.i)
+6: (0.0+1.5.i)
 ```
 
 - `Complex(real: x, imag: y)` is x + yi. The parts' type is the number's:
@@ -79,30 +79,30 @@ let main() {
 let main() {
   let z = 1.0 + 2.0.i
   let w = 3.0 - 1.0.i
-  say(z + w)
-  say(z - w)
-  say(z * w)
-  say(z / w)
-  say(-z)
-  say(1.0 / z)
+  say("0: ", z + w)
+  say("1: ", z - w)
+  say("2: ", z * w)
+  say("3: ", z / w)
+  say("4: ", -z)
+  say("5: ", 1.0 / z)
   var v = z
   v *= 2.0.i
-  say(v)
-  say(z == Complex(real: 1.0, imag: 2.0))
-  say(z - 2.0.i == 1.0 + 0.0.i)
+  say("6: ", v)
+  say("7: ", z == Complex(real: 1.0, imag: 2.0))
+  say("8: ", z - 2.0.i == 1.0 + 0.0.i)
 }
 ```
 
 ```text
-(4.0+1.0.i)
-(-2.0+3.0.i)
-(5.0+5.0.i)
-(0.10000000000000001+0.69999999999999996.i)
-(-1.0-2.0.i)
-(0.20000000000000001-0.40000000000000002.i)
-(-4.0+2.0.i)
-true
-true
+0: (4.0+1.0.i)
+1: (-2.0+3.0.i)
+2: (5.0+5.0.i)
+3: (0.10000000000000001+0.69999999999999996.i)
+4: (-1.0-2.0.i)
+5: (0.20000000000000001-0.40000000000000002.i)
+6: (-4.0+2.0.i)
+7: true
+8: true
 ```
 
 - `+`, `-`, `*`, `/` and unary `-` and `+` are the functions `plus`,
@@ -127,16 +127,16 @@ true
 let main() {
   let inf = 1.0 / 0.0
   let nan = 0.0 / 0.0
-  say(Complex(real: inf, imag: nan) * 2.0)
-  say((1.0 + 1.0.i) / 0.0)
-  say(1.0 / Complex(real: inf, imag: nan))
+  say("0: ", Complex(real: inf, imag: nan) * 2.0)
+  say("1: ", (1.0 + 1.0.i) / 0.0)
+  say("2: ", 1.0 / Complex(real: inf, imag: nan))
 }
 ```
 
 ```text
-(inf+nan.i)
-(inf+inf.i)
-(0.0+0.0.i)
+0: (inf+nan.i)
+1: (inf+inf.i)
+2: (0.0+0.0.i)
 ```
 
 ### Parts
@@ -144,27 +144,27 @@ let main() {
 ```typescript
 let main() {
   var z = 3.0 + 4.0.i
-  say(z.real)
-  say(z.imag)
-  say(z.abs)
-  say(z.arg)
+  say("0: ", z.real)
+  say("1: ", z.imag)
+  say("2: ", z.abs)
+  say("3: ", z.arg)
   z.abs = 10.0
-  say(z)
+  say("4: ", z)
   z.arg = 0.0
-  say(z)
+  say("5: ", z)
   z.imag = -1.0
-  say(z)
+  say("6: ", z)
 }
 ```
 
 ```text
-3
-4
-5
-0.92729521800161219
-(6.0000000000000009+7.9999999999999991.i)
-(10.0+0.0.i)
-(10.0-1.0.i)
+0: 3
+1: 4
+2: 5
+3: 0.92729521800161219
+4: (6.0000000000000009+7.9999999999999991.i)
+5: (10.0+0.0.i)
+6: (10.0-1.0.i)
 ```
 
 - `z.abs` is |z|, C11's `cabs`, and `z.arg` the angle from the positive
@@ -176,35 +176,35 @@ let main() {
 
 ```typescript
 let main() {
-  say(1.0 + 2.0.i)
-  say(1.0 - 2.0.i)
-  say(Complex(real: 1e17, imag: 0.0 / 0.0))
-  say(Complex(real: -0.0, imag: -0.0))
-  say((1.0 + 2.0.i).hex)
-  say((1.0 - 2.0.i).hex)
+  say("0: ", 1.0 + 2.0.i)
+  say("1: ", 1.0 - 2.0.i)
+  say("2: ", Complex(real: 1e17, imag: 0.0 / 0.0))
+  say("3: ", Complex(real: -0.0, imag: -0.0))
+  say("4: ", (1.0 + 2.0.i).hex)
+  say("5: ", (1.0 - 2.0.i).hex)
   let f:Complex<F32> = Complex(real: 0.1, imag: 0.0)
-  say(f)
+  say("6: ", f)
   let z = 1.5 - 2.5e-3.i
-  say(Complex(z.text()) == z)
-  say(Complex(z.hex) == z)
+  say("7: ", Complex(z.text()) == z)
+  say("8: ", Complex(z.hex) == z)
   let g:Complex<F32> = Complex(f.text())
-  say(g == f)
-  say(Complex('1.0+2.0.i'))
+  say("9: ", g == f)
+  say("10: ", Complex('1.0+2.0.i'))
 }
 ```
 
 ```text
-(1.0+2.0.i)
-(1.0-2.0.i)
-(1e+17+nan.i)
-(-0.0-0.0.i)
-(+0x1p0+0x1p+1.i)
-(+0x1p0-0x1p+1.i)
-(0.100000001+0.0.i)
-true
-true
-true
-(nan+nan.i)
+0: (1.0+2.0.i)
+1: (1.0-2.0.i)
+2: (1e+17+nan.i)
+3: (-0.0-0.0.i)
+4: (+0x1p0+0x1p+1.i)
+5: (+0x1p0-0x1p+1.i)
+6: (0.100000001+0.0.i)
+7: true
+8: true
+9: true
+10: (nan+nan.i)
 ```
 
 - `z.text()`, which `say` writes, is `(x+y.i)`: the parts as
@@ -231,26 +231,26 @@ standard functions at the top for floats and complex numbers alike:
 ```typescript
 let main() {
   let z = 1.0 + 2.0.i
-  say(exp(z))
-  say(log(z))
-  say(z.sqrt())
-  say(pow(z, 2.0 + 0.0.i))
-  say(sin(z))
-  say(Complex<F64>::atanh(z))
-  say(conj(z))
-  say(proj(Complex(real: 1.0, imag: -1.0 / 0.0)))
+  say("0: ", exp(z))
+  say("1: ", log(z))
+  say("2: ", z.sqrt())
+  say("3: ", pow(z, 2.0 + 0.0.i))
+  say("4: ", sin(z))
+  say("5: ", Complex<F64>::atanh(z))
+  say("6: ", conj(z))
+  say("7: ", proj(Complex(real: 1.0, imag: -1.0 / 0.0)))
 }
 ```
 
 ```text
-(-1.1312043837568135+2.4717266720048188.i)
-(0.80471895621705025+1.1071487177940904.i)
-(1.272019649514069+0.78615137775742328.i)
-(-3.0+4.0000000000000018.i)
-(3.1657785132161682+1.9596010414216063.i)
-(0.17328679513998629+1.1780972450961724.i)
-(1.0-2.0.i)
-(inf-0.0.i)
+0: (-1.1312043837568135+2.4717266720048188.i)
+1: (0.80471895621705025+1.1071487177940904.i)
+2: (1.272019649514069+0.78615137775742328.i)
+3: (-3.0+4.0000000000000018.i)
+4: (3.1657785132161682+1.9596010414216063.i)
+5: (0.17328679513998629+1.1780972450961724.i)
+6: (1.0-2.0.i)
+7: (inf-0.0.i)
 ```
 
 | C11               | tsugi                                   | Is                                  |
@@ -275,20 +275,20 @@ let main() {
 
 ```typescript
 let main() {
-  say(sqrt(-4.0 + 0.0.i))
-  say(sqrt(conj(-4.0 + 0.0.i)))
-  say(log(0.0.i))
-  say(atanh(1.0 + 0.0.i))
-  say(exp(Complex(real: -1.0 / 0.0, imag: 1.0)))
+  say("0: ", sqrt(-4.0 + 0.0.i))
+  say("1: ", sqrt(conj(-4.0 + 0.0.i)))
+  say("2: ", log(0.0.i))
+  say("3: ", atanh(1.0 + 0.0.i))
+  say("4: ", exp(Complex(real: -1.0 / 0.0, imag: 1.0)))
 }
 ```
 
 ```text
-(0.0+2.0.i)
-(0.0-2.0.i)
-(-inf+0.0.i)
-(inf+0.0.i)
-(0.0+0.0.i)
+0: (0.0+2.0.i)
+1: (0.0-2.0.i)
+2: (-inf+0.0.i)
+3: (inf+0.0.i)
+4: (0.0+0.0.i)
 ```
 
 - `sqrt`, `exp` and the others at the top are those of
@@ -300,14 +300,14 @@ let main() {
 let fourthRoot<Z:ElementaryFunctions>(x:Z):Z { x.sqrt().sqrt() }
 
 let main() {
-  say(fourthRoot(16.0))
-  say(fourthRoot(-16.0 + 0.0.i))
+  say("0: ", fourthRoot(16.0))
+  say("1: ", fourthRoot(-16.0 + 0.0.i))
 }
 ```
 
 ```text
-2
-(1.4142135623730951+1.4142135623730949.i)
+0: 2
+1: (1.4142135623730951+1.4142135623730949.i)
 ```
 
 So does a generic function of `Arithmetic`, which has the operators:
@@ -320,16 +320,16 @@ let mean<T:Arithmetic>(xs:[T], zero:T, count:T):T {
 }
 
 let main() {
-  say(mean([1, 2, 6], 0, 3))
-  say(mean([1.0, 2.5], 0.0, 2.0))
-  say(mean([1.0 + 1.0.i, 3.0 - 5.0.i], 0.0 + 0.0.i, 2.0 + 0.0.i))
+  say("0: ", mean([1, 2, 6], 0, 3))
+  say("1: ", mean([1.0, 2.5], 0.0, 2.0))
+  say("2: ", mean([1.0 + 1.0.i, 3.0 - 5.0.i], 0.0 + 0.0.i, 2.0 + 0.0.i))
 }
 ```
 
 ```text
-3
-1.75
-(2.0-2.0.i)
+0: 3
+1: 1.75
+2: (2.0-2.0.i)
 ```
 
 ## Gaussian integers
@@ -337,30 +337,30 @@ let main() {
 ```typescript
 let main() {
   let z = 3 + 4.i
-  say(z)
-  say(z * (1 - 2.i))
-  say(z / (1 + 2.i))
-  say(z % (1 + 2.i))
-  say(z.norm)
-  say(GaussianInt::conj(z))
-  say(z.hex)
-  say(I8(100).i &* I8(2))
-  say(GaussianInt(real: U8(1), imag: U8(0)).hex)
-  say(GaussianInt<I64>::origin)
+  say("0: ", z)
+  say("1: ", z * (1 - 2.i))
+  say("2: ", z / (1 + 2.i))
+  say("3: ", z % (1 + 2.i))
+  say("4: ", z.norm)
+  say("5: ", GaussianInt::conj(z))
+  say("6: ", z.hex)
+  say("7: ", I8(100).i &* I8(2))
+  say("8: ", GaussianInt(real: U8(1), imag: U8(0)).hex)
+  say("9: ", GaussianInt<I64>::origin)
 }
 ```
 
 ```text
-(3+4.i)
-(11-2.i)
-(2+0.i)
-(1+0.i)
-25
-(3-4.i)
-(+0x3+0x4.i)
-(0-56.i)
-(+0x1+0x0.i)
-(0+0.i)
+0: (3+4.i)
+1: (11-2.i)
+2: (2+0.i)
+3: (1+0.i)
+4: 25
+5: (3-4.i)
+6: (+0x3+0x4.i)
+7: (0-56.i)
+8: (+0x1+0x0.i)
+9: (0+0.i)
 ```
 
 - `GaussianInt(real: a, imag: b)` is a + bi, and `b.i` is bi, of any

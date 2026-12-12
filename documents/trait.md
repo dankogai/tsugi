@@ -21,19 +21,19 @@ extend Bool:Described {
   let .describe():Bytes { if self { 'yes' } else { 'no' } }
 }
 
-let announce<T:Described>(x:T) { say('this is ' ++ x.describe()) }
+let announce<T:Described>(x:T) { say("0: ", 'this is ' ++ x.describe()) }
 
 let main() {
   announce(Point(1, 2))
   announce(true)
-  say(Point(3, 4).describe())
+  say("1: ", Point(3, 4).describe())
 }
 ```
 
 ```text
-this is a point at 1,2
-this is yes
-a point at 3,4
+0: this is a point at 1,2
+0: this is yes
+1: a point at 3,4
 ```
 
 ## What a trait can ask for
@@ -81,14 +81,14 @@ let grown<T:Shape>(x:T):T {
 let main() {
   let u = Square::unit()
   let g = grown(Square(2))
-  say(g.area)
-  say(g.bigger(u))
+  say("0: ", g.area)
+  say("1: ", g.bigger(u))
 }
 ```
 
 ```text
-9
-true
+0: 9
+1: true
 ```
 
 An extension that names a trait gives the type everything the trait asks
@@ -123,18 +123,18 @@ let sum<T:Plus>(a:T, b:T):T { a + b }
 let hello<T:Named>(x:T):Bytes { 'hello, ' ++ x.name }
 
 let main() {
-  say(sum(1, 2))
-  say(sum(1.0 + 2.0.i, 3.0 + 4.0.i))
-  say(sum(Money(150, 'yen'), Money(275, 'yen')).cents)
-  say(hello(Money(1, 'yen')))
+  say("0: ", sum(1, 2))
+  say("1: ", sum(1.0 + 2.0.i, 3.0 + 4.0.i))
+  say("2: ", sum(Money(150, 'yen'), Money(275, 'yen')).cents)
+  say("3: ", hello(Money(1, 'yen')))
 }
 ```
 
 ```text
-3
-(4.0+6.0.i)
-425
-hello, yen
+0: 3
+1: (4.0+6.0.i)
+2: 425
+3: hello, yen
 ```
 
 - The extension is still written, if with nothing in it: a type is of a
@@ -189,24 +189,24 @@ let fits<T:Checked>(a:T, b:T):Bool {
 }
 
 let main() {
-  say(empty(''))
-  say(empty([1, 2]))
-  say(empty(Text('')))
+  say("0: ", empty(''))
+  say("1: ", empty([1, 2]))
+  say("2: ", empty(Text('')))
   var xs = [1, 2, 3]
   swapTop(var xs)
-  say(xs)
-  say(fits(100, 200))
-  say(fits(U8(100), U8(200)))
+  say("3: ", xs)
+  say("4: ", fits(100, 200))
+  say("5: ", fits(U8(100), U8(200)))
 }
 ```
 
 ```text
-true
-false
-true
-[1, 3, 2]
-true
-false
+0: true
+1: false
+2: true
+3: [1, 3, 2]
+4: true
+5: false
 ```
 
 - The `[i]` of `Bytes`, arrays, maps and a `Text` counts for a
@@ -253,14 +253,14 @@ let total<T:Zero + Joins>(xs:[T]):T {
 }
 
 let main() {
-  say(total([1, 2, 3]))
-  say(total(['a', 'b', 'c']))
+  say("0: ", total([1, 2, 3]))
+  say("1: ", total(['a', 'b', 'c']))
 }
 ```
 
 ```text
-6
-abc
+0: 6
+1: abc
 ```
 
 Which extension runs is settled when the program is compiled, from the
@@ -306,14 +306,14 @@ let concat<T:Monoid>(xs:[T]):T {
 }
 
 let main() {
-  say(concat([1, 2, 3]))
-  say(concat([Text('ab'), Text('c')]))
+  say("0: ", concat([1, 2, 3]))
+  say("1: ", concat([Text('ab'), Text('c')]))
 }
 ```
 
 ```text
-60
-ababcc
+0: 60
+1: ababcc
 ```
 
 - An operator is asked for as `let ::(infix ±)`, `let ::(prefix √)` or
@@ -345,14 +345,14 @@ extend I64:Joined {
 }
 
 let main() {
-  say(1 <+> 2 <+> 3)
-  say(I64::(infix <+>)(4, 5))
+  say("0: ", 1 <+> 2 <+> 3)
+  say("1: ", I64::(infix <+>)(4, 5))
 }
 ```
 
 ```text
-123
-45
+0: 123
+1: 45
 ```
 
 That is how every integer and float has `**`: core gives it to
@@ -394,14 +394,14 @@ let describe<S:Shape>(s:S):Bytes {
 let named<N:Named>(n:N):Bytes { n.name() }
 
 let main() {
-  say(describe(Square(3)))
-  say(named(Square(2)))
+  say("0: ", describe(Square(3)))
+  say("1: ", named(Square(2)))
 }
 ```
 
 ```text
-square of 9 []
-square
+0: square of 9 []
+1: square
 ```
 
 - A type that implements `Shape` must implement `Named` and `Printable`
@@ -434,14 +434,14 @@ extend List<T:Printable>:Printable {
 
 let main() {
   let l:List<I64> = .cons(1, .cons(2, .cons(3, nil)))
-  say(l)
-  say(List<Bytes>.nil)
+  say("0: ", l)
+  say("1: ", List<Bytes>.nil)
 }
 ```
 
 ```text
-1 then 2 then 3
-nothing
+0: 1 then 2 then 3
+1: nothing
 ```
 
 ## Extending a trait
@@ -474,26 +474,26 @@ extend Robot:Named {
   let .greeting():Bytes { 'BEEP' }
 }
 
-let welcome<T:Named>(x:T) { say(x.greeting() ++ '!') }
+let welcome<T:Named>(x:T) { say("0: ", x.greeting() ++ '!') }
 
 let main() {
   let ada = Person('ada')
-  say(ada.greeting())
-  say(ada.initial)
-  say(ada.tagged(7))
-  say(Robot(9).greeting())
+  say("1: ", ada.greeting())
+  say("2: ", ada.initial)
+  say("3: ", ada.tagged(7))
+  say("4: ", Robot(9).greeting())
   welcome(ada)
   welcome(Robot(9))
 }
 ```
 
 ```text
-hello, ada
-a
-ada#7
-BEEP
-hello, ada!
-hello, unit 9!
+1: hello, ada
+2: a
+3: ada#7
+4: BEEP
+0: hello, ada!
+0: hello, unit 9!
 ```
 
 - Inside, `self` is a value of whatever type implements the trait, and
@@ -547,20 +547,20 @@ let sum<C:Container<I64>>(c:C):I64 {
 }
 
 let main() {
-  say(Pair(7, 8).first)
-  say(Box('x').first)
-  say(size(Pair(1, 2)))
-  say(size(Box(true)))
-  say(sum(Pair(3, 4)))
+  say("0: ", Pair(7, 8).first)
+  say("1: ", Box('x').first)
+  say("2: ", size(Pair(1, 2)))
+  say("3: ", size(Box(true)))
+  say("4: ", sum(Pair(3, 4)))
 }
 ```
 
 ```text
-some(7)
-some(x)
-2
-1
-7
+0: some(7)
+1: some(x)
+2: 2
+3: 1
+4: 7
 ```
 
 - The parameters are named in the trait's functions and in its
@@ -619,19 +619,19 @@ let swap<E, S:Cells<E>>(var xs:S, i:I64, j:I64) {
 let main() {
   var row = Row([1.5, 2.5, 3.5])
   swap(var row, 0, 2)
-  say((row.cells, row.first))
+  say("0: ", (row.cells, row.first))
   var ring = Ring(['a', 'b', 'c'])
   swap(var ring, 0, 4)
-  say(ring.items)
+  say("1: ", ring.items)
   ring.fill(with: 'z')
-  say(ring.items)
+  say("2: ", ring.items)
 }
 ```
 
 ```text
-([3.5, 2.5, 1.5], 3.5)
-[b, a, c]
-[z, z, z]
+0: ([3.5, 2.5, 1.5], 3.5)
+1: [b, a, c]
+2: [z, z, z]
 ```
 
 - A subscript is known by what it takes, not by a name: the type's
@@ -675,18 +675,18 @@ let rename<T:Keyed>(var doc:T, to:T) { doc["users"][0] = to }
 let main() {
   var json = JSON::parse("{\"users\": [\"ann\", \"bob\"]}")
   var sion = SION::parse("[\"users\": [\"cy\", \"di\"]]")
-  say((firstUser(json), firstUser(sion)))
+  say("0: ", (firstUser(json), firstUser(sion)))
   rename(var json, to: "zoe")
   rename(var sion, to: "zed")
-  say(json)
-  say(sion)
+  say("1: ", json)
+  say("2: ", sion)
 }
 ```
 
 ```text
-("ann", "cy")
-{"users":["zoe","bob"]}
-["users":["zed","di"]]
+0: ("ann", "cy")
+1: {"users":["zoe","bob"]}
+2: ["users":["zed","di"]]
 ```
 
 An extension of a trait gives a subscript to every type of the trait,
@@ -722,15 +722,15 @@ let main() {
   var row = Row([1.5, 2.5, 3.5])
   row[0] = 9.5
   row[1] += 1.0
-  say(row.cells)
+  say("0: ", row.cells)
   shift(var row)
-  say((row.cells, row[0]))
+  say("1: ", (row.cells, row[0]))
 }
 ```
 
 ```text
-[9.5, 3.5, 3.5]
-([3.5, 3.5, 3.5], 3.5)
+0: [9.5, 3.5, 3.5]
+1: ([3.5, 3.5, 3.5], 3.5)
 ```
 
 - `row[0] = 9.5` runs the trait's `set` with `row` as `self`, and so
@@ -777,19 +777,19 @@ let reverse<E, S:Slots<E>>(var xs:S) {
 let find<K, V, T:Lookup<K, V>>(t:T, key:K, or:V):V { t[key] ?? or }
 
 let main() {
-  say((last([1, 2, 3]), last('abc')))
+  say("0: ", (last([1, 2, 3]), last('abc')))
   var xs = ['a', 'b', 'c']
   reverse(var xs)
-  say(xs)
+  say("1: ", xs)
   let ages = ['ann': 30]
-  say((find(ages, 'ann', or: 0), find(ages, 'bob', or: -1)))
+  say("2: ", (find(ages, 'ann', or: 0), find(ages, 'bob', or: -1)))
 }
 ```
 
 ```text
-(3, c)
-[c, b, a]
-(30, -1)
+0: (3, c)
+1: [c, b, a]
+2: (30, -1)
 ```
 
 - An array's `[i]` is read and assigned to, so it meets a trait that
@@ -848,23 +848,23 @@ extend Version:Printable {
 let main() {
   let a = Version(1, 2)
   let b = Version(1, 10)
-  say(a)
-  say(a == b)
-  say(a < b)
-  say(a >= b)
+  say("0: ", a)
+  say("1: ", a == b)
+  say("2: ", a < b)
+  say("3: ", a >= b)
   let names = [a: 'old', b: 'new']
-  say(names[Version(1, 10)])
-  say([b, a])
+  say("4: ", names[Version(1, 10)])
+  say("5: ", [b, a])
 }
 ```
 
 ```text
-1.2
-false
-true
-false
-some(new)
-[1.10, 1.2]
+0: 1.2
+1: false
+2: true
+3: false
+4: some(new)
+5: [1.10, 1.2]
 ```
 
 `x.text()` is a [`Text`](Text.md), and `x.toString()` is the same,
@@ -928,36 +928,36 @@ let twice<T:Arithmetic>(x:T):T { x + x }
 let top<T:FloatingPoint>(x:T):T { T::greatestFiniteMagnitude }
 
 let main() {
-  say(U8::max)
-  say(I8::min)
-  say(span(U16(0)))
-  say(span(0))
-  say(size(-3))
-  say(size(-3.5))
-  say(total([1, 2, 3], 0))
-  say(total([0.5, 0.25], 0.0))
-  say(twice(21))
-  say(twice(Complex(1.5, -2.0)))
-  say(I8(100).plusChecked(28))
-  say(top(1.0))
-  say(top(F32(1.0)))
+  say("0: ", U8::max)
+  say("1: ", I8::min)
+  say("2: ", span(U16(0)))
+  say("3: ", span(0))
+  say("4: ", size(-3))
+  say("5: ", size(-3.5))
+  say("6: ", total([1, 2, 3], 0))
+  say("7: ", total([0.5, 0.25], 0.0))
+  say("8: ", twice(21))
+  say("9: ", twice(Complex(1.5, -2.0)))
+  say("10: ", I8(100).plusChecked(28))
+  say("11: ", top(1.0))
+  say("12: ", top(F32(1.0)))
 }
 ```
 
 ```text
-255
--128
-0 to 65535
--9223372036854775808 to 9223372036854775807
-3
-3.5
-6
-0.75
-42
-(3.0-4.0.i)
-err(overflow)
-1.7976931348623157e+308
-3.40282347e+38
+0: 255
+1: -128
+2: 0 to 65535
+3: -9223372036854775808 to 9223372036854775807
+4: 3
+5: 3.5
+6: 6
+7: 0.75
+8: 42
+9: (3.0-4.0.i)
+10: err(overflow)
+11: 1.7976931348623157e+308
+12: 3.40282347e+38
 ```
 
 - `T::max` and `T::min` are [properties of the type](#what-a-trait-can-ask-for),

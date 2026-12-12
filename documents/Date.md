@@ -7,25 +7,25 @@ or from the clock, and it gives the calendar and the text back.
 ```typescript
 let main() {
   let day = Date(year: 2026, month: 12, day: 11, hour: 9, minute: 30)
-  say(day)
-  say(day.epoch)
-  say((day.year, day.month, day.day, day.weekday))
+  say("0: ", day)
+  say("1: ", day.epoch)
+  say("2: ", (day.year, day.month, day.day, day.weekday))
   let later = day + Duration(days: 21)
-  say(later)
-  say(later.since(day).hours)
-  say(Date::parse("2026-12-11T09:30:00+09:00"))
-  say(Date::now() > Date(year: 2026))
+  say("3: ", later)
+  say("4: ", later.since(day).hours)
+  say("5: ", Date::parse("2026-12-11T09:30:00+09:00"))
+  say("6: ", Date::now() > Date(year: 2026))
 }
 ```
 
 ```text
-2026-12-11T09:30:00Z
-1796981400
-(2026, 12, 11, 5)
-2027-01-01T09:30:00Z
-504
-some(2026-12-11T00:30:00Z)
-true
+0: 2026-12-11T09:30:00Z
+1: 1796981400
+2: (2026, 12, 11, 5)
+3: 2027-01-01T09:30:00Z
+4: 504
+5: some(2026-12-11T00:30:00Z)
+6: true
 ```
 
 It is part of the [standard library](Toplevel.md), a struct of one
@@ -70,25 +70,28 @@ order, each with what it is if it is not given:
 
 ```typescript
 let main() {
-  say(Date(epoch: 1363896240.5))
-  say(Date(year: 2026))
-  say(Date(year: 2026, month: 12, day: 11, hour: 23, minute: 59, second: 59))
+  say("0: ", Date(epoch: 1363896240.5))
+  say("1: ", Date(year: 2026))
+  say(
+    "2: ",
+    Date(year: 2026, month: 12, day: 11, hour: 23, minute: 59, second: 59),
+  )
   // What is past its range is carried.
-  say(Date(year: 2026, month: 13))
-  say(Date(year: 2026, month: 3, day: 0))
-  say(Date(year: 2026, month: 1, day: 1 + 100))
-  say(Date(year: 2026, month: 1, day: 1, hour: -1))
+  say("3: ", Date(year: 2026, month: 13))
+  say("4: ", Date(year: 2026, month: 3, day: 0))
+  say("5: ", Date(year: 2026, month: 1, day: 1 + 100))
+  say("6: ", Date(year: 2026, month: 1, day: 1, hour: -1))
 }
 ```
 
 ```text
-2013-03-21T20:04:00.5Z
-2026-01-01T00:00:00Z
-2026-12-11T23:59:59Z
-2027-01-01T00:00:00Z
-2026-02-28T00:00:00Z
-2026-04-11T00:00:00Z
-2025-12-31T23:00:00Z
+0: 2013-03-21T20:04:00.5Z
+1: 2026-01-01T00:00:00Z
+2: 2026-12-11T23:59:59Z
+3: 2027-01-01T00:00:00Z
+4: 2026-02-28T00:00:00Z
+5: 2026-04-11T00:00:00Z
+6: 2025-12-31T23:00:00Z
 ```
 
 - What is past its range is carried, as JavaScript does: month 13 is the
@@ -127,25 +130,25 @@ let main() {
   let names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
   for text in ["1970-01-01", "2000-02-29", "2026-12-11", "1969-07-20"] {
     if let date = Date::parse(text) {
-      say((text, names[date.weekday], date.epoch))
+      say("0: ", (text, names[date.weekday], date.epoch))
     }
   }
   let moment = Date(epoch: -0.25)
-  say((moment, moment.year, moment.second, moment.nanosecond))
+  say("1: ", (moment, moment.year, moment.second, moment.nanosecond))
   // The last day of February, any year.
-  say(Date(year: 2100, month: 3, day: 0).day)
-  say(Date(year: 2400, month: 3, day: 0).day)
+  say("2: ", Date(year: 2100, month: 3, day: 0).day)
+  say("3: ", Date(year: 2400, month: 3, day: 0).day)
 }
 ```
 
 ```text
-(1970-01-01, Thu, 0)
-(2000-02-29, Tue, 951782400)
-(2026-12-11, Fri, 1796947200)
-(1969-07-20, Sun, -14256000)
-(1969-12-31T23:59:59.75Z, 1969, 59, 750000000)
-28
-29
+0: (1970-01-01, Thu, 0)
+0: (2000-02-29, Tue, 951782400)
+0: (2026-12-11, Fri, 1796947200)
+0: (1969-07-20, Sun, -14256000)
+1: (1969-12-31T23:59:59.75Z, 1969, 59, 750000000)
+2: 28
+3: 29
 ```
 
 - `.nanosecond` is as near as a `Float64` of seconds keeps it: of
@@ -167,24 +170,24 @@ let main() {
   for text in ["2026-12-11", "2025-12-31", "2027-01-01", "2024-12-31"] {
     if let date = Date::parse(text) {
       let week = (date.yearOfWeek, date.weekOfYear, date.dayOfWeek)
-      say((text, date.dayOfYear, week, date.weekday))
+      say("0: ", (text, date.dayOfYear, week, date.weekday))
     }
   }
   // The day of a year, and of a week, to the calendar.
-  say(Date::parse("2026-345"))
-  say(Date::parse("2026-W50-5"))
-  say(Date(year: 2026, month: 1, day: 345))
+  say("1: ", Date::parse("2026-345"))
+  say("2: ", Date::parse("2026-W50-5"))
+  say("3: ", Date(year: 2026, month: 1, day: 345))
 }
 ```
 
 ```text
-(2026-12-11, 345, (2026, 50, 5), 5)
-(2025-12-31, 365, (2026, 1, 3), 3)
-(2027-01-01, 1, (2026, 53, 5), 5)
-(2024-12-31, 366, (2025, 1, 2), 2)
-some(2026-12-11T00:00:00Z)
-some(2026-12-11T00:00:00Z)
-2026-12-11T00:00:00Z
+0: (2026-12-11, 345, (2026, 50, 5), 5)
+0: (2025-12-31, 365, (2026, 1, 3), 3)
+0: (2027-01-01, 1, (2026, 53, 5), 5)
+0: (2024-12-31, 366, (2025, 1, 2), 2)
+1: some(2026-12-11T00:00:00Z)
+2: some(2026-12-11T00:00:00Z)
+3: 2026-12-11T00:00:00Z
 ```
 
 - `.weekday` is as JavaScript's `getDay`, with Sunday 0, and
@@ -202,37 +205,37 @@ JavaScript's name.
 
 ```typescript
 let main() {
-  say(Date(0.0))
-  say(Date(1363896240.5))
-  say(Date(1700000000.123))
-  say(Date(year: 10000))
-  say(Date(year: -43, month: 3, day: 15))
-  say(Date(F64::nan))
+  say("0: ", Date(0.0))
+  say("1: ", Date(1363896240.5))
+  say("2: ", Date(1700000000.123))
+  say("3: ", Date(year: 10000))
+  say("4: ", Date(year: -43, month: 3, day: 15))
+  say("5: ", Date(F64::nan))
   for text in [
     "2026-12-11", "2026-12-11T09:30", "2026-12-11 09:30:15.25",
     "2026-12-11T09:30:15-08:00", "2026-12-11T09:30:15+0530",
     "+012026-12-11", "2026-02-30", "11 Dec 2026",
   ] {
-    say((text, Date::parse(text)))
+    say("6: ", (text, Date::parse(text)))
   }
 }
 ```
 
 ```text
-1970-01-01T00:00:00Z
-2013-03-21T20:04:00.5Z
-2023-11-14T22:13:20.123Z
-+010000-01-01T00:00:00Z
--000043-03-15T00:00:00Z
-nan
-(2026-12-11, some(2026-12-11T00:00:00Z))
-(2026-12-11T09:30, some(2026-12-11T09:30:00Z))
-(2026-12-11 09:30:15.25, some(2026-12-11T09:30:15.25Z))
-(2026-12-11T09:30:15-08:00, some(2026-12-11T17:30:15Z))
-(2026-12-11T09:30:15+0530, some(2026-12-11T04:00:15Z))
-(+012026-12-11, some(+012026-12-11T00:00:00Z))
-(2026-02-30, nil)
-(11 Dec 2026, nil)
+0: 1970-01-01T00:00:00Z
+1: 2013-03-21T20:04:00.5Z
+2: 2023-11-14T22:13:20.123Z
+3: +010000-01-01T00:00:00Z
+4: -000043-03-15T00:00:00Z
+5: nan
+6: (2026-12-11, some(2026-12-11T00:00:00Z))
+6: (2026-12-11T09:30, some(2026-12-11T09:30:00Z))
+6: (2026-12-11 09:30:15.25, some(2026-12-11T09:30:15.25Z))
+6: (2026-12-11T09:30:15-08:00, some(2026-12-11T17:30:15Z))
+6: (2026-12-11T09:30:15+0530, some(2026-12-11T04:00:15Z))
+6: (+012026-12-11, some(+012026-12-11T00:00:00Z))
+6: (2026-02-30, nil)
+6: (11 Dec 2026, nil)
 ```
 
 Written:
@@ -294,25 +297,25 @@ A `Date` is `Equatable`, `Comparable`, `Hashable` and `Printable`.
 let main() {
   let launch = Date(year: 2026, month: 12, day: 11, hour: 9)
   let landing = launch + Duration(hours: 30)
-  say((landing, landing.since(launch), launch.since(landing)))
-  say(landing.since(launch).seconds)
-  say((launch < landing, launch == Date(launch.epoch)))
+  say("0: ", (landing, landing.since(launch), launch.since(landing)))
+  say("1: ", landing.since(launch).seconds)
+  say("2: ", (launch < landing, launch == Date(launch.epoch)))
   var days = [landing, Date(0.0), launch]
   days.sort(by: { $0 < $1 })
-  say(days)
+  say("3: ", days)
   var log:[Date:Text] = [:]
   log[launch] = "up"
   log[landing] = "down"
-  say(log[launch + Duration(seconds: 108000.0)])
+  say("4: ", log[launch + Duration(seconds: 108000.0)])
 }
 ```
 
 ```text
-(2026-12-12T15:00:00Z, P1DT6H, -P1DT6H)
-108000
-(true, true)
-[1970-01-01T00:00:00Z, 2026-12-11T09:00:00Z, 2026-12-12T15:00:00Z]
-some(down)
+0: (2026-12-12T15:00:00Z, P1DT6H, -P1DT6H)
+1: 108000
+2: (true, true)
+3: [1970-01-01T00:00:00Z, 2026-12-11T09:00:00Z, 2026-12-12T15:00:00Z]
+4: some(down)
 ```
 
 - `a - b` of two dates is not written: `-` takes a `Duration`, and
@@ -331,18 +334,18 @@ and tag 1 in CBOR. `sion.date` is the `Date?`.
 let main() {
   var sion:SION = nil
   sion["born"] = .date(Date(year: 1815, month: 12, day: 10))
-  say(sion)
-  say(sion["born"].date)
-  if let born = SION(cbor: sion.toCBOR())["born"].date { say(born.year) }
-  say(sion.toJSON())
+  say("0: ", sion)
+  say("1: ", sion["born"].date)
+  if let born = SION(cbor: sion.toCBOR())["born"].date { say("2: ", born.year) }
+  say("3: ", sion.toJSON())
 }
 ```
 
 ```text
-["born":.Date(-0x1.21c815p+32)]
-some(1815-12-10T00:00:00Z)
-1815
-{"born":-4861728000}
+0: ["born":.Date(-0x1.21c815p+32)]
+1: some(1815-12-10T00:00:00Z)
+2: 1815
+3: {"born":-4861728000}
 ```
 
 ## What it does not have

@@ -10,29 +10,29 @@ let divide(a:I64, b:I64):(quotient:I64, remainder:I64) {
 
 let main() {
   let pair = (1, 'one')
-  say(pair)
-  say(pair.0)
-  say(pair.1)
+  say("0: ", pair)
+  say("1: ", pair.0)
+  say("2: ", pair.1)
   let entry = (name: 'tsugi', value: 42)
-  say(entry.value)
-  say(entry.1)
+  say("3: ", entry.value)
+  say("4: ", entry.1)
   let d = divide(17, 5)
-  say(d.quotient)
-  say(d.remainder)
+  say("5: ", d.quotient)
+  say("6: ", d.remainder)
   let nested = ((1, 2), 3)
-  say(nested.0.1)
+  say("7: ", nested.0.1)
 }
 ```
 
 ```text
-(1, one)
-1
-one
-42
-42
-3
-2
-2
+0: (1, one)
+1: 1
+2: one
+3: 42
+4: 42
+5: 3
+6: 2
+7: 2
 ```
 
 - `t.0`, `t.1` and so on are the members, counted from zero, and `t.0.1`
@@ -51,24 +51,24 @@ one
 ```typescript
 let main() {
   let (a, b) = (1, 'one')
-  say(b ++ ' is ' ++ a.text().bytes)
+  say("0: ", b ++ ' is ' ++ a.text().bytes)
   let ((x, y), _) = ((3, 4), 'unused')
-  say(x * y)
+  say("1: ", x * y)
   var first = 'left'
   var second = 'right'
   (first, second) = (second, first)
-  say(first ++ ' ' ++ second)
+  say("2: ", first ++ ' ' ++ second)
   let pairs = [('x', 1), ('y', 2)]
-  for (key, value) in pairs { say(key ++ '=' ++ value.text().bytes) }
+  for (key, value) in pairs { say("3: ", key ++ '=' ++ value.text().bytes) }
 }
 ```
 
 ```text
-one is 1
-12
-right left
-x=1
-y=2
+0: one is 1
+1: 12
+2: right left
+3: x=1
+3: y=2
 ```
 
 - `let (a, b) = t` and `var (a, b) = t` declare a variable for each
@@ -91,19 +91,19 @@ let both(a:I64?, b:I64?):I64 {
 }
 
 let main() {
-  say(both(.some(1), .some(2)))
-  say(both(nil, .some(2)))
-  say(both(nil, nil))
+  say("0: ", both(.some(1), .some(2)))
+  say("1: ", both(nil, .some(2)))
+  say("2: ", both(nil, nil))
   let found:(I64, Bytes)? = .some((7, 'seven'))
-  if let .some((n, name)) = found { say(name ++ ': ' ++ n.text().bytes) }
+  if let .some((n, name)) = found { say("3: ", name ++ ': ' ++ n.text().bytes) }
 }
 ```
 
 ```text
-3
-2
-0
-seven: 7
+0: 3
+1: 2
+2: 0
+3: seven: 7
 ```
 
 `(p, q)` is a pattern in `match` and `if let`. One made only of names and
@@ -114,26 +114,26 @@ A tuple pattern has no names for its members.
 
 ```typescript
 let main() {
-  say((1, 'a') == (1, 'a'))
-  say((1, 'a') < (1, 'b'))
-  say((1, 9) < (2, 0))
+  say("0: ", (1, 'a') == (1, 'a'))
+  say("1: ", (1, 'a') < (1, 'b'))
+  say("2: ", (1, 9) < (2, 0))
   let t = (1, 2)
-  say(t === t)
-  say(t === (1, 2))
+  say("3: ", t === t)
+  say("4: ", t === (1, 2))
   let grid = [(0, 0): 'origin']
-  say(grid[(0, 0)])
-  say((x:I64, y:Bytes).name)
+  say("5: ", grid[(0, 0)])
+  say("6: ", (x:I64, y:Bytes).name)
 }
 ```
 
 ```text
-true
-true
-true
-true
-false
-some(origin)
-(Int64, Bytes)
+0: true
+1: true
+2: true
+3: true
+4: false
+5: some(origin)
+6: (Int64, Bytes)
 ```
 
 A tuple is `Printable`, `Equatable`, `Comparable` and `Hashable` when all

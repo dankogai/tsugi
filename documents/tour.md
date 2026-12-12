@@ -55,21 +55,26 @@ let main() {
   var count = 0              // `var` can be assigned to, `let` cannot
   count = count + 1
 
-  say(answer)
-  say(ratio)
-  say(ok)
-  say(name)
-  say(count)
+  say("0: ", answer)
+  say("1: ", ratio)
+  say("2: ", ok)
+  say("3: ", name)
+  say("4: ", count)
 }
 ```
 
 ```text
-42
-1.5
-true
-tsugi
-1
+0: 42
+1: 1.5
+2: true
+3: tsugi
+4: 1
 ```
+
+The `"0: "` before each value is a label, there so that a line of the
+output can be found from the `say` that wrote it: an example that has more
+than one `say` numbers them from 0, in the order they are written. A `say`
+in a loop writes its label each time round.
 
 The basic types are `Int64`, `Float64`, `Bool` and `Bytes`. `I64` and `F64`
 are shorter names for the two number types. There is a `Float32` too, `F32`. Integers and floats never mix in
@@ -90,15 +95,15 @@ let complain(what:Bytes) {
 }
 
 let main() {
-  say(keywords.count)
+  say("0: ", keywords.count)
   complain('oops')
-  say(errors)
+  say("1: ", errors)
 }
 ```
 
 ```text
-3
-1
+0: 3
+1: 1
 ```
 
 They are made from top to bottom, so one can be built from those above it,
@@ -119,16 +124,16 @@ let describe(n:I64):Bytes {
 }
 
 let main() {
-  say(square(7))
-  say(describe(-3))
-  say(describe(0))
+  say("0: ", square(7))
+  say("1: ", describe(-3))
+  say("2: ", describe(0))
 }
 ```
 
 ```text
-49
-negative
-zero
+0: 49
+1: negative
+2: zero
 ```
 
 Parameter types are always written. The return type follows the parameter
@@ -153,15 +158,15 @@ let swap(var a:I64, var b:I64) { (a, b) = (b, a) }
 let main() {
   var x = 48
   var y = 18
-  say(gcd(x, y))
+  say("0: ", gcd(x, y))
   swap(var x, var y)
-  say([x, y])
+  say("1: ", [x, y])
 }
 ```
 
 ```text
-6
-[18, 48]
+0: 6
+1: [18, 48]
 ```
 
 A function is a value like any other, which is why `let` declares it. The
@@ -175,16 +180,16 @@ let plus:(I64, I64):I64 = { a, b in a + b }
 let times:(I64, I64):I64 = { $0 * $1 }
 
 let main() {
-  say(add(1, 2))
-  say(plus(1, 2))
-  say(times(3, 4))
+  say("0: ", add(1, 2))
+  say("1: ", plus(1, 2))
+  say("2: ", times(3, 4))
 }
 ```
 
 ```text
-3
-3
-12
+0: 3
+1: 3
+2: 12
 ```
 
 `(I64, I64):I64` is the type of all three. There is more about functions
@@ -201,14 +206,14 @@ let sum(xs:I64...):I64 {
 }
 
 let main() {
-  say(sum())
-  say(sum(1, 2, 3))
+  say("0: ", sum())
+  say("1: ", sum(1, 2, 3))
 }
 ```
 
 ```text
-0
-6
+0: 0
+1: 6
 ```
 
 A parameter may have a default value, and a call may then leave it out.
@@ -221,18 +226,18 @@ let greet(name:Bytes, greeting:Bytes = 'hello', mark:Bytes = '!'):Bytes {
 }
 
 let main() {
-  say(greet('tsugi'))
-  say(greet('tsugi', 'welcome'))
-  say(greet('tsugi', mark: '?'))
-  say(greet(mark: '.', greeting: 'bye', name: 'tsugi'))
+  say("0: ", greet('tsugi'))
+  say("1: ", greet('tsugi', 'welcome'))
+  say("2: ", greet('tsugi', mark: '?'))
+  say("3: ", greet(mark: '.', greeting: 'bye', name: 'tsugi'))
 }
 ```
 
 ```text
-hello, tsugi!
-welcome, tsugi!
-hello, tsugi?
-bye, tsugi.
+0: hello, tsugi!
+1: welcome, tsugi!
+2: hello, tsugi?
+3: bye, tsugi.
 ```
 
 ## Everything is an expression
@@ -250,14 +255,14 @@ let main() {
     let sq = n * n
     sq * n
   }()
-  say(size)
-  say(cube)
+  say("0: ", size)
+  say("1: ", cube)
 }
 ```
 
 ```text
-small
-343
+0: small
+1: 343
 ```
 
 A statement ends with its line. A semicolon does the same job and is only
@@ -277,14 +282,14 @@ let main() {
     'one',
     'two',
   ]
-  say(total)
-  say(words)
+  say("0: ", total)
+  say("1: ", words)
 }
 ```
 
 ```text
-6
-[one, two]
+0: 6
+1: [one, two]
 ```
 
 Inside parentheses and brackets line ends mean nothing, and the last item of
@@ -305,21 +310,21 @@ slice, `xs[1 ..< 3]`. `for` takes the elements of a map, a set or any other
 ```typescript
 let main() {
   for word in ['one', 'two'] {
-    say(word)
+    say("0: ", word)
   }
   var total = 0
   for i in 1 ... 10 {
     if i % 2 == 1 { continue }
     total = total + i
   }
-  say(total)
+  say("1: ", total)
 }
 ```
 
 ```text
-one
-two
-30
+0: one
+0: two
+1: 30
 ```
 
 `while` repeats for as long as a condition holds. `break` leaves a loop and
@@ -338,17 +343,17 @@ let main() {
       }
     }
   }
-  say(found)
+  say("0: ", found)
 
   var n = 1
   while n < 100 { n = n * 2 }
-  say(n)
+  say("1: ", n)
 }
 ```
 
 ```text
-1,1
-128
+0: 1,1
+1: 128
 ```
 
 ## Unions and `match`
@@ -372,16 +377,16 @@ let area(s:Shape):I64 {
 }
 
 let main() {
-  say(area(.circle(2)))
-  say(area(.rect(3, 4)))
-  say(area(.empty))
+  say("0: ", area(.circle(2)))
+  say("1: ", area(.rect(3, 4)))
+  say("2: ", area(.empty))
 }
 ```
 
 ```text
-12
-12
-0
+0: 12
+1: 12
+2: 0
 ```
 
 `area` wants a `Shape`, so `.circle(2)` is enough there. Where nothing
@@ -417,14 +422,14 @@ let eval(e:Expr):I64 {
 }
 
 let main() {
-  say(eval(simplify(.add(.num(0), .mul(.num(1), .num(9))))))
-  say(eval(.mul(.add(.num(1), .num(2)), .num(5))))
+  say("0: ", eval(simplify(.add(.num(0), .mul(.num(1), .num(9))))))
+  say("1: ", eval(.mul(.add(.num(1), .num(2)), .num(5))))
 }
 ```
 
 ```text
-9
-15
+0: 9
+1: 15
 ```
 
 A choice's fields can have names instead of positions. They are then
@@ -474,19 +479,19 @@ extend Signal {
 
 let main() {
   let s = Signal.red
-  say(s.next())
-  say(s == .red)
-  say(Signal.red < .green)
+  say("0: ", s.next())
+  say("1: ", s == .red)
+  say("2: ", Signal.red < .green)
   let wait = [Signal.red: 30, .green: 25]
-  say(wait.keys())
+  say("3: ", wait.keys())
 }
 ```
 
 ```text
-green
-true
-true
-[red, green]
+0: green
+1: true
+2: true
+3: [red, green]
 ```
 
 A union with fields gets none of that until the program says how, with an
@@ -508,18 +513,18 @@ let add(a:Point, b:Point):Point {
 let main() {
   let p = Point(1, 2)                      // in the order declared
   var q = add(p, Point(y: 20, x: 10))      // by name, in any order
-  say(q.x)
-  say(q.y)
+  say("0: ", q.x)
+  say("1: ", q.y)
 
   q.x = 0                                  // fields can be assigned
-  say(q.x)
+  say("2: ", q.x)
 }
 ```
 
 ```text
-11
-22
-0
+0: 11
+1: 22
+2: 0
 ```
 
 The name of a type is what makes a value of it, as in Swift, and there is
@@ -541,16 +546,16 @@ let main() {
   let a = Path('a', false, 1, 2, 3)
   let b = Path(closed: true, name: 'b', 4, 5)
   let c = Path('c', true)
-  say(a.points)
-  say(b.points)
-  say(c.points.count)
+  say("0: ", a.points)
+  say("1: ", b.points)
+  say("2: ", c.points.count)
 }
 ```
 
 ```text
-[1, 2, 3]
-[4, 5]
-0
+0: [1, 2, 3]
+1: [4, 5]
+2: 0
 ```
 
 That is the one place where values with and without names meet:
@@ -571,18 +576,18 @@ let main() {
   let b = Counter(name: 'b', n: 10)
   a.n += 1
   a.log ++= [a.n]
-  say(a.n)
-  say(b.n)
-  say(a.log)
-  say(b.log)
+  say("0: ", a.n)
+  say("1: ", b.n)
+  say("2: ", a.log)
+  say("3: ", b.log)
 }
 ```
 
 ```text
-1
-10
-[1]
-[]
+0: 1
+1: 10
+2: [1]
+3: []
 ```
 
 ## Tuples
@@ -596,30 +601,30 @@ let divmod(a:I64, b:I64):(I64, I64) { (a / b, a % b) }
 
 let main() {
   let t = (1, 'one', 2.5)
-  say(t.0)
-  say(t.1)
-  say(t)
+  say("0: ", t.0)
+  say("1: ", t.1)
+  say("2: ", t)
 
   let (q, r) = divmod(17, 5)       // names for the members
-  say(q)
-  say(r)
+  say("3: ", q)
+  say("4: ", r)
 
   var x = 1
   var y = 2
   (x, y) = (y, x)                  // swaps the two
-  say(x)
-  say(y)
+  say("5: ", x)
+  say("6: ", y)
 }
 ```
 
 ```text
-1
-one
-(1, one, 2.5)
-3
-2
-2
-1
+0: 1
+1: one
+2: (1, one, 2.5)
+3: 3
+4: 2
+5: 2
+6: 1
 ```
 
 Members can be given names, which are then another way to reach them. The
@@ -639,18 +644,18 @@ let largest(entries:[Entry]):Entry {
 
 let main() {
   let e = largest([('a', 1), (name: 'b', value: 3), ('c', 2)])
-  say(e.name)
-  say(e.1)
-  say((1, 2) == (1, 2))
-  say((1, 'b') < (1, 'c'))
+  say("0: ", e.name)
+  say("1: ", e.1)
+  say("2: ", (1, 2) == (1, 2))
+  say("3: ", (1, 'b') < (1, 'c'))
 }
 ```
 
 ```text
-b
-3
-true
-true
+0: b
+1: 3
+2: true
+3: true
 ```
 
 A tuple is printed, compared with `==` and `<`, and can be the key of a
@@ -672,19 +677,19 @@ let both(a:I64?, b:I64?):I64 {
 }
 
 let main() {
-  say(both(.some(1), .some(2)))
-  say(both(nil, .some(2)))
+  say("0: ", both(.some(1), .some(2)))
+  say("1: ", both(nil, .some(2)))
   for (name, n) in [('a', 1), ('b', 2)] {
-    say(name ++ '=' ++ n.text().bytes)
+    say("2: ", name ++ '=' ++ n.text().bytes)
   }
 }
 ```
 
 ```text
-3
-2
-a=1
-b=2
+0: 3
+1: 2
+2: a=1
+2: b=2
 ```
 
 ## Generics
@@ -710,18 +715,18 @@ let orElse<T>(o:Maybe<T>, fallback:T):T {
 
 let main() {
   let p = swap(Pair { first: 1, second: 'one' })
-  say(p.first)
-  say(p.second)
-  say(orElse(.just(5), 0))
-  say(orElse(.nothing, 'nothing'))
+  say("0: ", p.first)
+  say("1: ", p.second)
+  say("2: ", orElse(.just(5), 0))
+  say("3: ", orElse(.nothing, 'nothing'))
 }
 ```
 
 ```text
-one
-1
-5
-nothing
+0: one
+1: 1
+2: 5
+3: nothing
 ```
 
 ## Functions of a type
@@ -765,20 +770,20 @@ let main() {
   let p = Point::diagonal(1)
   var q = p.plus(Point::origin).plus(p)
   q.double()
-  say(q.x)
-  say(q.scaled(2).x)
-  say(q.norm)
-  say(q.isOrigin())
-  say(Point::origin.isOrigin())
+  say("0: ", q.x)
+  say("1: ", q.scaled(2).x)
+  say("2: ", q.norm)
+  say("3: ", q.isOrigin())
+  say("4: ", Point::origin.isOrigin())
 }
 ```
 
 ```text
-4
-8
-32
-false
-true
+0: 4
+1: 8
+2: 32
+3: false
+4: true
 ```
 
 Inside such a function `self` is the value it was called on, and `.x` is
@@ -809,15 +814,15 @@ extend Celsius {
 
 let main() {
   var c = Celsius(100.0)
-  say(c.fahrenheit)
+  say("0: ", c.fahrenheit)
   c.fahrenheit = 50.0
-  say(c.degrees)
+  say("1: ", c.degrees)
 }
 ```
 
 ```text
-212
-10
+0: 212
+1: 10
 ```
 
 A subscript says what `value[i]` is. It is declared in parentheses, with
@@ -869,14 +874,14 @@ let main() {
   var s = Stack<Bytes>()
   s.put('a')
   s.put('b')
-  say(s.size())
-  say('hey'.shout())
+  say("0: ", s.size())
+  say("1: ", 'hey'.shout())
 }
 ```
 
 ```text
-2
-hey!
+0: 2
+1: hey!
 ```
 
 The standard types work the same way: `xs.count`, `xs.push(x)`,
@@ -893,20 +898,20 @@ let describe<T>(x:T):Bytes { 'a ' ++ T.name }
 
 let main() {
   let path:Path = [Point(0, 0)]
-  say(Path.name)
-  say([I64].name)
-  say([Bytes:I64].name)
-  say(describe(path))
-  say(describe(1.5))
+  say("0: ", Path.name)
+  say("1: ", [I64].name)
+  say("2: ", [Bytes:I64].name)
+  say("3: ", describe(path))
+  say("4: ", describe(1.5))
 }
 ```
 
 ```text
-[Point]
-[Int64]
-[Bytes:Int64]
-a [Point]
-a Float64
+0: [Point]
+1: [Int64]
+2: [Bytes:Int64]
+3: a [Point]
+4: a Float64
 ```
 
 `typealias` makes no new type: a `Path` is a `[Point]`, and that is its
@@ -953,16 +958,16 @@ let loud<T:Described>(x:T):Bytes {
 }
 
 let main() {
-  say(true.describe())
-  say(loud(Point { x: 0, y: 0 }))
-  say(List.cons(true, .cons(false, nil)).describe())
+  say("0: ", true.describe())
+  say("1: ", loud(Point { x: 0, y: 0 }))
+  say("2: ", List.cons(true, .cons(false, nil)).describe())
 }
 ```
 
 ```text
-yes
-origin!
-yes, no, nil
+0: yes
+1: origin!
+2: yes, no, nil
 ```
 
 Which `describe` runs is settled by the type of the value when the program
@@ -1000,14 +1005,14 @@ let sum<T:Zero>(xs:[T]):T {
 }
 
 let main() {
-  say(sum([1, 2, 3]))
-  say(sum(['a', 'b']))
+  say("0: ", sum([1, 2, 3]))
+  say("1: ", sum(['a', 'b']))
 }
 ```
 
 ```text
-6
-ab
+0: 6
+1: ab
 ```
 
 `Self` is the type doing the promising: `Int64` in the first extension,
@@ -1064,22 +1069,22 @@ let largest<T:Comparable>(xs:[T]):T {
 let main() {
   let old = Version { major: 1, minor: 9 }
   let new = Version { major: 1, minor: 10 }
-  say(new)
-  say(old < new)
-  say([old, new] == [old, new])
-  say(largest([old, new]))
-  say(largest(['fig', 'pear', 'apple']))
-  say('v' ++ new.text().bytes)
+  say("0: ", new)
+  say("1: ", old < new)
+  say("2: ", [old, new] == [old, new])
+  say("3: ", largest([old, new]))
+  say("4: ", largest(['fig', 'pear', 'apple']))
+  say("5: ", 'v' ++ new.text().bytes)
 }
 ```
 
 ```text
-1.10
-true
-true
-1.10
-pear
-v1.10
+0: 1.10
+1: true
+2: true
+3: 1.10
+4: pear
+5: v1.10
 ```
 
 `text` is also how a number becomes text: `(42).text()` is `"42"`, a
@@ -1102,20 +1107,20 @@ let main() {
   let p = Point(1, 2)
   let q = Point(1, 2)
   let r = p
-  say(p == q)
-  say(p === q)
-  say(p === r)
-  say(F64::zero == -F64::zero)
-  say(F64::zero === -F64::zero)
+  say("0: ", p == q)
+  say("1: ", p === q)
+  say("2: ", p === r)
+  say("3: ", F64::zero == -F64::zero)
+  say("4: ", F64::zero === -F64::zero)
 }
 ```
 
 ```text
-true
-false
-true
-true
-false
+0: true
+1: false
+2: true
+3: true
+4: false
 ```
 
 ## Functions as values
@@ -1139,18 +1144,18 @@ let double(x:I64):I64 { x * 2 }
 
 let main() {
   let add10 = adder(10)
-  say(add10(5))
-  say(twice(double)(3))          // a named function is a value too
-  say(twice({ x in x - 1 })(0))
-  say(twice({ $0 * $0 })(3))
+  say("0: ", add10(5))
+  say("1: ", twice(double)(3))          // a named function is a value too
+  say("2: ", twice({ x in x - 1 })(0))
+  say("3: ", twice({ $0 * $0 })(3))
 }
 ```
 
 ```text
-15
-12
--2
-81
+0: 15
+1: 12
+2: -2
+3: 81
 ```
 
 A closure that is the last argument of a call may be written after it,
@@ -1161,18 +1166,18 @@ let each(xs:[I64], f:(I64):Unit) { for x in xs { f(x) } }
 
 let main() {
   let squares = array(4) { i in i * i }
-  each(squares) { say($0) }
-  let report:(():Bytes):Unit = { say('>> ' ++ $0()) }
+  each(squares) { say("0: ", $0) }
+  let report:(():Bytes):Unit = { say("1: ", '>> ' ++ $0()) }
   report { 'done' }
 }
 ```
 
 ```text
-0
-1
-4
-9
->> done
+0: 0
+0: 1
+0: 4
+0: 9
+1: >> done
 ```
 
 `$` alone is the function it is written in, so `$(...)` calls it again.
@@ -1184,14 +1189,14 @@ let fib(n:I64):I64 { if n < 2 { n } else { $(n - 1) + $(n - 2) } }
 
 let main() {
   let factorial:(I64):I64 = { if $0 < 2 { 1 } else { $0 * $($0 - 1) } }
-  say(factorial(10))
-  say(fib(20))
+  say("0: ", factorial(10))
+  say("1: ", fib(20))
 }
 ```
 
 ```text
-3628800
-6765
+0: 3628800
+1: 6765
 ```
 
 A name is always the function itself, and parentheses are what call it. That
@@ -1211,18 +1216,18 @@ let main() {
   each(['a', 'b'], say)          // `say` itself, not a call of it
   var seen:[I64] = []
   each([1, 2, 3], seen.push)     // the `push` of this array
-  say(seen)
+  say("0: ", seen)
   seen.push(4)
   let trim = Bytes::trim         // takes the text as its argument
-  say(trim('  x  '))
+  say("1: ", trim('  x  '))
 }
 ```
 
 ```text
 a
 b
-[1, 2, 3]
-x
+0: [1, 2, 3]
+1: x
 ```
 
 ## Bytes and arrays
@@ -1246,38 +1251,38 @@ let sum(xs:[I64]):I64 {
 
 let main() {
   var xs = [3, 1, 4, 1, 5]
-  say(xs.count)
-  say(xs[2])
-  say(sum(xs ++ [9, 2, 6]))
-  say(sum(xs.slice(1, 3)))
+  say("0: ", xs.count)
+  say("1: ", xs[2])
+  say("2: ", sum(xs ++ [9, 2, 6]))
+  say("3: ", sum(xs.slice(1, 3)))
 
   let squares = array(5) { i in i * i }
-  say(squares[4])
+  say("4: ", squares[4])
 
   xs[0] = 100                 // arrays can be stored into
-  say(sum(xs))
+  say("5: ", sum(xs))
 
   let s = 'hello, world'
-  say(s.count)
-  say(s[0].u8)              // the number of a byte, a U8
-  say(s.slice(7, 12) ++ '!')
-  say('\xe6\xac\xa1'.count)            // three bytes of UTF-8
-  say(s == 'hello, ' ++ 'world')
+  say("6: ", s.count)
+  say("7: ", s[0].u8)              // the number of a byte, a U8
+  say("8: ", s.slice(7, 12) ++ '!')
+  say("9: ", '\xe6\xac\xa1'.count)            // three bytes of UTF-8
+  say("10: ", s == 'hello, ' ++ 'world')
 }
 ```
 
 ```text
-5
-4
-31
-5
-16
-111
-12
-104
-world!
-3
-true
+0: 5
+1: 4
+2: 31
+3: 5
+4: 16
+5: 111
+6: 12
+7: 104
+8: world!
+9: 3
+10: true
 ```
 
 Arrays, `Bytes` and structs are references: assigning one to another name
@@ -1303,43 +1308,43 @@ let main() {
   words.push('one')
   words.push('two')
   words.push('one')
-  say(words)
-  say(words.pop())
-  say(words.count)
+  say("0: ", words)
+  say("1: ", words.pop())
+  say("2: ", words.count)
 
   // A map takes keys to values.
   var ages = ['ann': 31, 'bob': 27]
   ages['cy'] = 5
   ages['ann'] = 32
-  say(ages)
-  say(ages['bob'])
-  say(ages['zed'])
+  say("3: ", ages)
+  say("4: ", ages['bob'])
+  say("5: ", ages['zed'])
   match ages['ann'] {
-    .some(age) => say(age + 1),
-    nil => say('who?'),
+    .some(age) => say("6: ", age + 1),
+    nil => say("7: ", 'who?'),
   }
   ages.remove('bob')
-  say(ages.keys())
-  say(ages.count)
+  say("8: ", ages.keys())
+  say("9: ", ages.count)
 
   // An empty map needs its type said.
   var seen:[I64:Bool] = [:]
   seen[42] = true
-  say(seen.has(42))
+  say("10: ", seen.has(42))
 }
 ```
 
 ```text
-[one, two, one]
-one
-2
-[ann: 32, bob: 27, cy: 5]
-some(27)
-nil
-33
-[ann, cy]
-2
-true
+0: [one, two, one]
+1: one
+2: 2
+3: [ann: 32, bob: 27, cy: 5]
+4: some(27)
+5: nil
+6: 33
+8: [ann, cy]
+9: 2
+10: true
 ```
 
 Reading a map gives an `Option`, because the key may not be there. Two
@@ -1351,21 +1356,21 @@ if it has one and `b` if not.
 let main() {
   let ages = ['ann': 31, 'bob': 27]
   if let age = ages['ann'] {
-    say(age + 1)
+    say("0: ", age + 1)
   }
   if let age = ages['zoe'] {
-    say(age)
+    say("1: ", age)
   } else {
-    say('no zoe')
+    say("2: ", 'no zoe')
   }
-  say(ages['zoe'] ?? 0)
+  say("3: ", ages['zoe'] ?? 0)
 }
 ```
 
 ```text
-32
-no zoe
-0
+0: 32
+2: no zoe
+3: 0
 ```
 
 `if let` takes any pattern, `if let .rect(w, h) = shape { ... }`; a bare
@@ -1387,29 +1392,29 @@ value once, and is a sequence too.
 ```typescript
 let main() {
   let xs = [3, 1, 4, 1, 5]
-  say(xs.map { $0 * 2 })
-  say(xs.filter { $0 > 1 }.reduce(0) { $0 + $1 })
-  say(xs.flatMap { [$0, $0] }.count)
+  say("0: ", xs.map { $0 * 2 })
+  say("1: ", xs.filter { $0 > 1 }.reduce(0) { $0 + $1 })
+  say("2: ", xs.flatMap { [$0, $0] }.count)
 
   let ages = ['ada': 36, 'bob': 41]
-  say(ages.filter { $0.value > 40 }.map { $0.key })
+  say("3: ", ages.filter { $0.value > 40 }.map { $0.key })
 
   var seen = Set(xs)
-  say(seen)
-  say(seen.has(4))
+  say("4: ", seen)
+  say("5: ", seen.has(4))
   seen.insert(9)
-  say(seen.count)
+  say("6: ", seen.count)
 }
 ```
 
 ```text
-[6, 2, 8, 2, 10]
-12
-10
-[bob]
-Set([3, 1, 4, 5])
-true
-5
+0: [6, 2, 8, 2, 10]
+1: 12
+2: 10
+3: [bob]
+4: Set([3, 1, 4, 5])
+5: true
+6: 5
 ```
 
 Those four functions are written once, for the trait `Sequence`, in an
@@ -1596,15 +1601,15 @@ async let slowly(n:I64):I64 {
 }
 
 async let main() {
-  say(await slowly(7))
+  say("0: ", await slowly(7))
   let both = await Promise::all([slowly(2), slowly(3)])
-  say(both)
+  say("1: ", both)
 }
 ```
 
 ```text
-49
-[4, 9]
+0: 49
+1: [4, 9]
 ```
 
 `sleep(seconds)` is a Promise that a timer resolves. The two calls in the
@@ -1629,22 +1634,22 @@ let main() {
     let value = pair[1].trim()
     match Int64::parse(value) {
       .some(n) => { print(key ++ ' is the number '); say(n + 1) }
-      nil => { say(key ++ ' is the text ' ++ value) }
+      nil => { say("0: ", key ++ ' is the text ' ++ value) }
     }
     i = i + 1
   }
-  say(config.find('stage'))
-  say(config.startsWith('name'))
-  say(['a', 'b', 'c'].joined(separator: '-'))
+  say("1: ", config.find('stage'))
+  say("2: ", config.startsWith('name'))
+  say("3: ", ['a', 'b', 'c'].joined(separator: '-'))
 }
 ```
 
 ```text
-name is the text tsugi
+0: name is the text tsugi
 stage is the number 1
-some(13)
-true
-a-b-c
+1: some(13)
+2: true
+3: a-b-c
 ```
 
 `find` and `Int64::parse` answer with an `Option`, since the part may not be
@@ -1686,19 +1691,19 @@ use geometry
 let main() {
   let origin = geometry.Point(0, 0)
   let r = geometry.Shape.rect(origin, geometry.Point(3, 4))
-  say(geometry.area(r))
-  say(geometry.area(.dot(origin)))
+  say("0: ", geometry.area(r))
+  say("1: ", geometry.area(.dot(origin)))
   match r {
-    .rect(_, far) => say(far.x),
-    .dot(_) => say('a dot'),
+    .rect(_, far) => say("2: ", far.x),
+    .dot(_) => say("3: ", 'a dot'),
   }
 }
 ```
 
 ```text
-12
-0
-3
+0: 12
+1: 0
+2: 3
 ```
 
 A choice written with the dot alone needs no module name: the union it

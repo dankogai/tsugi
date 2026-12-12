@@ -18,23 +18,23 @@ let divide(a:I64, b:I64):Result<I64, Bytes> {
 }
 
 let main() {
-  say(divide(7, 2))
-  say(divide(7, 0))
+  say("0: ", divide(7, 2))
+  say("1: ", divide(7, 0))
   match divide(9, 3) {
-    .ok(n) => say('got ' ++ n.text().bytes),
-    .err(why) => say('failed: ' ++ why),
+    .ok(n) => say("2: ", 'got ' ++ n.text().bytes),
+    .err(why) => say("3: ", 'failed: ' ++ why),
   }
-  if let .err(why) = divide(1, 0) { say(why) }
-  say(divide(8, 2) == .ok(4))
+  if let .err(why) = divide(1, 0) { say("4: ", why) }
+  say("5: ", divide(8, 2) == .ok(4))
 }
 ```
 
 ```text
-ok(3)
-err(division by zero)
-got 3
-division by zero
-true
+0: ok(3)
+1: err(division by zero)
+2: got 3
+4: division by zero
+5: true
 ```
 
 - `Result<T, E>` is `Equatable` when both `T` and `E` are, and `Printable`
@@ -67,18 +67,18 @@ let sum(a:Bytes, b:Bytes):Result<I64, Problem> {
 }
 
 let main() {
-  say(sum('40', '2'))
-  say(sum('40', 'two'))
-  say(sum('', '2'))
-  say(sum('400', '2'))
+  say("0: ", sum('40', '2'))
+  say("1: ", sum('40', 'two'))
+  say("2: ", sum('', '2'))
+  say("3: ", sum('400', '2'))
 }
 ```
 
 ```text
-ok(42)
-err(notANumber)
-err(empty)
-err(tooBig)
+0: ok(42)
+1: err(notANumber)
+2: err(empty)
+3: err(tooBig)
 ```
 
 - The function around a `try` must return a `Result` with the same `E`;
@@ -106,14 +106,14 @@ let both(a:I64, b:I64):Result<Unit, Bytes> {
 }
 
 let main() {
-  say(both(1, 2))
-  say(both(1, -2))
+  say("0: ", both(1, 2))
+  say("1: ", both(1, -2))
 }
 ```
 
 ```text
-ok(())
-err(negative)
+0: ok(())
+1: err(negative)
 ```
 
 ## Files

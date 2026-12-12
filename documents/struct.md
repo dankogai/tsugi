@@ -8,19 +8,19 @@ struct Point { .x:I64, .y:I64 }
 
 let main() {
   var p = Point(3, 4)
-  say(p.x + p.y)
+  say("0: ", p.x + p.y)
   p.x = 10
-  say(p.x)
+  say("1: ", p.x)
   let q = Point(y: 2, x: 1)
   let r = Point { x: 5, y: 6 }
-  say(q.x * 10 + r.y)
+  say("2: ", q.x * 10 + r.y)
 }
 ```
 
 ```text
-7
-10
-16
+0: 7
+1: 10
+2: 16
 ```
 
 ## Making one
@@ -52,14 +52,14 @@ extend Celsius {
 }
 
 let main() {
-  say(Celsius(fahrenheit: 212.0).degrees)
-  say(Celsius(degrees: 37.0).degrees)
+  say("0: ", Celsius(fahrenheit: 212.0).degrees)
+  say("1: ", Celsius(degrees: 37.0).degrees)
 }
 ```
 
 ```text
-100
-37
+0: 100
+1: 37
 ```
 
 ## Defaults
@@ -74,14 +74,14 @@ let main() {
   var a = Counter('a')
   let b = Counter(name: 'b', n: 5)
   a.log.push(1)
-  say(a.n + b.n)
-  say(a.log.count + b.log.count)
+  say("0: ", a.n + b.n)
+  say("1: ", a.log.count + b.log.count)
 }
 ```
 
 ```text
-5
-1
+0: 5
+1: 1
 ```
 
 ## A variadic last field
@@ -95,16 +95,16 @@ let main() {
   let a = Path('a', true, 1, 2, 3)
   let b = Path(name: 'b', 4, 5)
   let c = Path('c')
-  say(a.points)
-  say(b.points)
-  say(c.points.count)
+  say("0: ", a.points)
+  say("1: ", b.points)
+  say("2: ", c.points.count)
 }
 ```
 
 ```text
-[1, 2, 3]
-[4, 5]
-0
+0: [1, 2, 3]
+1: [4, 5]
+2: 0
 ```
 
 ## Generic structs
@@ -120,19 +120,19 @@ let swap<A, B>(p:Pair<A, B>):Pair<B, A> { Pair(p.second, p.first) }
 let main() {
   let p = Pair('one', 1)
   let q = swap(p)
-  say(q.first)
-  say(q.second)
+  say("0: ", q.first)
+  say("1: ", q.second)
   let empty = Pair<[I64], Bytes>([], 'none')
-  say(empty.first.count)
-  say(Pair<Bytes, I64>.name)
+  say("2: ", empty.first.count)
+  say("3: ", Pair<Bytes, I64>.name)
 }
 ```
 
 ```text
-1
-one
-0
-Pair<Bytes, Int64>
+0: 1
+1: one
+2: 0
+3: Pair<Bytes, Int64>
 ```
 
 An extension of a generic struct may give it properties of the type,
@@ -150,14 +150,14 @@ extend Stack<T> {
 let main() {
   var s:Stack<I64> = Stack::empty
   s.push(1)
-  say(s.items.count)
-  say(Stack<Bytes>::empty.items.count)
+  say("0: ", s.items.count)
+  say("1: ", Stack<Bytes>::empty.items.count)
 }
 ```
 
 ```text
-1
-0
+0: 1
+1: 0
 ```
 
 ## A struct is a value
@@ -174,19 +174,19 @@ let move(var p:Point) { p.x = p.x + 1 }
 let main() {
   let p = Point(1, 2)
   var q = p
-  say(p === q)
+  say("0: ", p === q)
   move(var q)
-  say(p.x)
-  say(q.x)
-  say(p === q)
+  say("1: ", p.x)
+  say("2: ", q.x)
+  say("3: ", p === q)
 }
 ```
 
 ```text
-true
-1
-2
-false
+0: true
+1: 1
+2: 2
+3: false
 ```
 
 A field is assigned to through a `var`, never a `let`: without `var` in
@@ -237,20 +237,20 @@ extend Point {
 
 let main() {
   var p = Point::diagonal(3).plus(Point::origin)
-  say(p.norm)
+  say("0: ", p.norm)
   p.both = 7
-  say(p.x)
-  say(p.both)
+  say("1: ", p.x)
+  say("2: ", p.both)
   p.shift(by: 2)
-  say(p.x)
+  say("3: ", p.x)
 }
 ```
 
 ```text
-18
-7
-7
-9
+0: 18
+1: 7
+2: 7
+3: 9
 ```
 
 A function that changes the value it is called on is declared `var`, as
@@ -300,14 +300,14 @@ let main() {
   scores['ada'] = 3
   scores['alan'] = 2
   scores['ada'] += 10
-  say((scores['ada'], scores['alan'], scores['kurt']))
-  say(scores[0])
+  say("0: ", (scores['ada'], scores['alan'], scores['kurt']))
+  say("1: ", scores[0])
 }
 ```
 
 ```text
-(13, 2, 0)
-ada
+0: (13, 2, 0)
+1: ada
 ```
 
 Outside an `extend` the type comes first, `let Scores([i:I64]):Bytes

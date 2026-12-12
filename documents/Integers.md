@@ -14,26 +14,26 @@ always stated. An integer with no size at all is a
 
 ```typescript
 let main() {
-  say(7 / 2)
-  say(-7 / 2)
-  say(7 % 2)
-  say(-7 % 2)
-  say(0xff)
-  say(0o377)
-  say(0b1111_1111)
-  say(9223372036854775807 &+ 1)
+  say("0: ", 7 / 2)
+  say("1: ", -7 / 2)
+  say("2: ", 7 % 2)
+  say("3: ", -7 % 2)
+  say("4: ", 0xff)
+  say("5: ", 0o377)
+  say("6: ", 0b1111_1111)
+  say("7: ", 9223372036854775807 &+ 1)
 }
 ```
 
 ```text
-3
--3
-1
--1
-255
-255
-255
--9223372036854775808
+0: 3
+1: -3
+2: 1
+3: -1
+4: 255
+5: 255
+6: 255
+7: -9223372036854775808
 ```
 
 - Literals are decimal or, after `0x`, `0o` or `0b`, hexadecimal, octal
@@ -59,25 +59,25 @@ let main() {
 
 ```typescript
 let main() {
-  say(0xf0 & 0x3c)
-  say(0xf0 | 0x0f)
-  say(0xff ~ 0x0f)
-  say(~0)
-  say(1 << 10)
-  say(-1024 >> 3)
+  say("0: ", 0xf0 & 0x3c)
+  say("1: ", 0xf0 | 0x0f)
+  say("2: ", 0xff ~ 0x0f)
+  say("3: ", ~0)
+  say("4: ", 1 << 10)
+  say("5: ", -1024 >> 3)
   let x = 6
-  say(x & 1 == 0)
+  say("6: ", x & 1 == 0)
 }
 ```
 
 ```text
-48
-255
-240
--1
-1024
--128
-true
+0: 48
+1: 255
+2: 240
+3: -1
+4: 1024
+5: -128
+6: true
 ```
 
 - The bitwise operators bind as they do in Swift, not as in C: `x & 1 == 0`
@@ -93,38 +93,38 @@ true
 ```typescript
 let main() {
   var n = 5
-  say((n.bits[0], n.bits[1], n.bits[2], n.bits.count))
+  say("0: ", (n.bits[0], n.bits[1], n.bits[2], n.bits.count))
   n.bits[1] = true
-  say(n)
+  say("1: ", n)
   n.bits[0] = 0
   n.bits[3].flip()
-  say(n)
+  say("2: ", n)
   var flags:U8 = 0
   flags.bits[7] = 1
-  say((flags, flags.bits))
+  say("3: ", (flags, flags.bits))
   var ones = 0
   for bit in flags.bits { ones += I64(bit) }
-  say((ones, flags.bits.map({ I64($0) })))
+  say("4: ", (ones, flags.bits.map({ I64($0) })))
   var masks = [1, 2]
   masks[1].bits[0].flip()
-  say(masks)
+  say("5: ", masks)
   var view = n.bits
   view[0] = true
-  say((view.of, n))
+  say("6: ", (view.of, n))
   n.bits = view
-  say(n)
+  say("7: ", n)
 }
 ```
 
 ```text
-(true, false, true, 64)
-7
-14
-(128, [false, false, false, false, false, false, false, true])
-(1, [0, 0, 0, 0, 0, 0, 0, 1])
-[1, 3]
-(15, 14)
-15
+0: (true, false, true, 64)
+1: 7
+2: 14
+3: (128, [false, false, false, false, false, false, false, true])
+4: (1, [0, 0, 0, 0, 0, 0, 0, 1])
+5: [1, 3]
+6: (15, 14)
+7: 15
 ```
 
 - `n.bits[i]` reads a bit, `n.bits[i] = true` sets it in `n`, `= false`
@@ -163,27 +163,27 @@ let kind(n:I64):Bytes {
 }
 
 let main() {
-  say(3 < 5)
-  say(3 == 3 && 3 !== 4)
+  say("0: ", 3 < 5)
+  say("1: ", 3 == 3 && 3 !== 4)
   var total = 0
   for i in 1 ... 10 { total += i }
-  say(total)
+  say("2: ", total)
   for i in 0 ..< 3 { print(i) }
   say('')
-  say(kind(1))
-  say(kind(-1))
-  say(kind(7))
+  say("3: ", kind(1))
+  say("4: ", kind(-1))
+  say("5: ", kind(7))
 }
 ```
 
 ```text
-true
-true
-55
+0: true
+1: true
+2: 55
 012
-one
-owed
-many
+3: one
+4: owed
+5: many
 ```
 
 - `==`, `!=`, `<`, `<=`, `>` and `>=` are the machine's own. `===` on
@@ -201,40 +201,40 @@ many
 ```typescript
 let main() {
   let n = 42
-  say(n.text() ++ "!")
-  say(F64(n) / 5.0)
-  say(I64(8.75))
-  say(I64(-8.75))
-  say(I64(n.text()) == n)
-  say(I64('-0x2a') + 1)
-  say(I64(n.bin) == n)
-  say(U8(U8::max.text()))
-  say(Int64::parse('42'))
-  say(Int64::parse('-0x2a'))
-  say(Int64::parse('0b101010'))
-  say(Int64::parse('42 apples'))
-  say(Int64::parse(''))
-  say(Int64::parse('12') ?? 0)
-  say((U8::parse('255'), U8::parse('256'), I8::parse('-0x80')))
+  say("0: ", n.text() ++ "!")
+  say("1: ", F64(n) / 5.0)
+  say("2: ", I64(8.75))
+  say("3: ", I64(-8.75))
+  say("4: ", I64(n.text()) == n)
+  say("5: ", I64('-0x2a') + 1)
+  say("6: ", I64(n.bin) == n)
+  say("7: ", U8(U8::max.text()))
+  say("8: ", Int64::parse('42'))
+  say("9: ", Int64::parse('-0x2a'))
+  say("10: ", Int64::parse('0b101010'))
+  say("11: ", Int64::parse('42 apples'))
+  say("12: ", Int64::parse(''))
+  say("13: ", Int64::parse('12') ?? 0)
+  say("14: ", (U8::parse('255'), U8::parse('256'), I8::parse('-0x80')))
 }
 ```
 
 ```text
-42!
-8.4000000000000004
-8
--8
-true
--41
-true
-255
-some(42)
-some(-42)
-some(42)
-nil
-nil
-12
-(some(255), nil, some(-128))
+0: 42!
+1: 8.4000000000000004
+2: 8
+3: -8
+4: true
+5: -41
+6: true
+7: 255
+8: some(42)
+9: some(-42)
+10: some(42)
+11: nil
+12: nil
+13: 12
+14: (some(255), nil, some(-128))
 ```
 
 - Nothing converts a number behind your back: `1 + 2.0` is an error.
@@ -263,30 +263,30 @@ nil
 
 ```typescript
 let main() {
-  say(42.hex)
-  say((-42).hex)
-  say(0.hex)
-  say(42.oct)
-  say(42.bin)
-  say(255.text(radix: 16))
-  say(255.text(radix: 36, sign: true))
-  say(255.text(radix: 2, prefix: true))
-  say(42.text(sign: true))
-  say(U8(42).hex)
+  say("0: ", 42.hex)
+  say("1: ", (-42).hex)
+  say("2: ", 0.hex)
+  say("3: ", 42.oct)
+  say("4: ", 42.bin)
+  say("5: ", 255.text(radix: 16))
+  say("6: ", 255.text(radix: 36, sign: true))
+  say("7: ", 255.text(radix: 2, prefix: true))
+  say("8: ", 42.text(sign: true))
+  say("9: ", U8(42).hex)
 }
 ```
 
 ```text
-+0x2a
--0x2a
-0x0
-+0o52
-+0b101010
-ff
-+73
-0b11111111
-+42
-0x2a
+0: +0x2a
+1: -0x2a
+2: 0x0
+3: +0o52
+4: +0b101010
+5: ff
+6: +73
+7: 0b11111111
+8: +42
+9: 0x2a
 ```
 
 `n.text(radix: r, sign: s, prefix: p)` writes `n` in base `r`, from 2 to
@@ -324,42 +324,42 @@ the others `false`. `42.text(sign: true)` is `+42`.
 let main() {
   let a:U8 = 200
   let b:U8 = 100
-  say(a &+ b)
-  say(a &- b &- b &- 1)
-  say(a / 3)
-  say(~a)
-  say(a << 1)
+  say("0: ", a &+ b)
+  say("1: ", a &- b &- b &- 1)
+  say("2: ", a / 3)
+  say("3: ", ~a)
+  say("4: ", a << 1)
   let c:I8 = -128
-  say(c &- 1)
+  say("5: ", c &- 1)
   let d:U64 = 18446744073709551615
-  say(d)
-  say(d / 3)
-  say(d &+ 2)
-  say(I64(a) + 1000)
-  say(U16(a) * 300)
-  say(F64(a) / 8.0)
-  say(U8(3.9))
-  say(a == 200)
-  say([a, b, 3])
+  say("6: ", d)
+  say("7: ", d / 3)
+  say("8: ", d &+ 2)
+  say("9: ", I64(a) + 1000)
+  say("10: ", U16(a) * 300)
+  say("11: ", F64(a) / 8.0)
+  say("12: ", U8(3.9))
+  say("13: ", a == 200)
+  say("14: ", [a, b, 3])
 }
 ```
 
 ```text
-44
-255
-66
-55
-144
-127
-18446744073709551615
-6148914691236517205
-1
-1200
-60000
-25
-3
-true
-[200, 100, 3]
+0: 44
+1: 255
+2: 66
+3: 55
+4: 144
+5: 127
+6: 18446744073709551615
+7: 6148914691236517205
+8: 1
+9: 1200
+10: 60000
+11: 25
+12: 3
+13: true
+14: [200, 100, 3]
 ```
 
 - Each is a type of its own, and none mixes with another: `a + n`, with
@@ -385,24 +385,24 @@ true
 
 ```typescript
 let main() {
-  say(I64::max)
-  say(I64::min)
-  say(U8::max)
-  say(I16::min)
-  say(U64::max)
-  say((-5).abs())
-  say(I8(-127).abs())
+  say("0: ", I64::max)
+  say("1: ", I64::min)
+  say("2: ", U8::max)
+  say("3: ", I16::min)
+  say("4: ", U64::max)
+  say("5: ", (-5).abs())
+  say("6: ", I8(-127).abs())
 }
 ```
 
 ```text
-9223372036854775807
--9223372036854775808
-255
--32768
-18446744073709551615
-5
-127
+0: 9223372036854775807
+1: -9223372036854775808
+2: 255
+3: -32768
+4: 18446744073709551615
+5: 5
+6: 127
 ```
 
 - Every integer type is an [`Integer`](trait.md#the-number-traits), as
@@ -425,25 +425,25 @@ let main() {
 
 ```typescript
 let main() {
-  say(U8(200).i64)
-  say(U8::fromI64(-1))
-  say(I8::fromI64(200))
+  say("0: ", U8(200).i64)
+  say("1: ", U8::fromI64(-1))
+  say("2: ", I8::fromI64(200))
   let big:U64 = U64::max
-  say(big.i64)
-  say(U64::fromI64(-1))
-  say(3.i)
-  say(1 + 2.i)
+  say("3: ", big.i64)
+  say("4: ", U64::fromI64(-1))
+  say("5: ", 3.i)
+  say("6: ", 1 + 2.i)
 }
 ```
 
 ```text
-200
-255
--56
--1
-18446744073709551615
-(0+3.i)
-(1+2.i)
+0: 200
+1: 255
+2: -56
+3: -1
+4: 18446744073709551615
+5: (0+3.i)
+6: (1+2.i)
 ```
 
 - `x.i64` is an integer of any type as an `Int64`, and `T::fromI64(n)` an
@@ -458,28 +458,28 @@ let main() {
 ```typescript
 let main() {
   let a:U8 = 200
-  say(a &+ 100)
-  say(a.plusChecked(55))
-  say(a.plusChecked(56))
-  say(I8::min.divChecked(-1))
-  say(7.divChecked(0))
-  say(a.plus(55))
-  say(I64::max &* 2)
+  say("0: ", a &+ 100)
+  say("1: ", a.plusChecked(55))
+  say("2: ", a.plusChecked(56))
+  say("3: ", I8::min.divChecked(-1))
+  say("4: ", 7.divChecked(0))
+  say("5: ", a.plus(55))
+  say("6: ", I64::max &* 2)
   var n:I16 = 32767
   n &+= 1
-  say(n)
+  say("7: ", n)
 }
 ```
 
 ```text
-44
-ok(255)
-err(overflow)
-err(overflow)
-err(divisionByZero)
-255
--2
--32768
+0: 44
+1: ok(255)
+2: err(overflow)
+3: err(overflow)
+4: err(divisionByZero)
+5: 255
+6: -2
+7: -32768
 ```
 
 - `a + b`, `a - b`, `a * b`, `-a`, and `a / b` and `a % b` of the least
@@ -502,29 +502,29 @@ err(divisionByZero)
 
 ```typescript
 let main() {
-  say(2 ** 10)
-  say(2 ** 3 ** 2)
+  say("0: ", 2 ** 10)
+  say("1: ", 2 ** 3 ** 2)
   let a:U8 = 2
-  say(a ** 7)
-  say(a &** 9)
-  say(a.powChecked(8))
-  say(I8(-2) ** I8(7))
-  say(2 ** -1)
-  say((-1) ** -3)
-  say(0.powChecked(-1))
+  say("2: ", a ** 7)
+  say("3: ", a &** 9)
+  say("4: ", a.powChecked(8))
+  say("5: ", I8(-2) ** I8(7))
+  say("6: ", 2 ** -1)
+  say("7: ", (-1) ** -3)
+  say("8: ", 0.powChecked(-1))
 }
 ```
 
 ```text
-1024
-512
-128
-0
-err(overflow)
--128
-0
--1
-err(divisionByZero)
+0: 1024
+1: 512
+2: 128
+3: 0
+4: err(overflow)
+5: -128
+6: 0
+7: -1
+8: err(divisionByZero)
 ```
 
 - `a ** b` is `a` to the power `b`, both of one type. It traps where the
@@ -543,22 +543,22 @@ err(divisionByZero)
 
 ```typescript
 let main() {
-  say(pow(2, 10))
-  say(pow(2, 10, mod: 1000))
-  say(pow(2, 1000000, mod: 1000000007))
-  say(U8::pow(7, 200, mod: 251))
-  say(pow(-2, 3, mod: 5))
-  say(pow(38, -1, mod: 97))
+  say("0: ", pow(2, 10))
+  say("1: ", pow(2, 10, mod: 1000))
+  say("2: ", pow(2, 1000000, mod: 1000000007))
+  say("3: ", U8::pow(7, 200, mod: 251))
+  say("4: ", pow(-2, 3, mod: 5))
+  say("5: ", pow(38, -1, mod: 97))
 }
 ```
 
 ```text
-1024
-24
-235042059
-20
-2
-23
+0: 1024
+1: 24
+2: 235042059
+3: 20
+4: 2
+5: 23
 ```
 
 - `pow(base, exponent)` is `base ** exponent`, and so is
@@ -584,19 +584,19 @@ let main() {
 ```typescript
 let main() {
   let d = 17.quotRem(5)
-  say(d.quot)
-  say(d.rem)
-  say((-17).quotRem(5))
+  say("0: ", d.quot)
+  say("1: ", d.rem)
+  say("2: ", (-17).quotRem(5))
   let (q, r) = U8(200).quotRem(7)
-  say(q + r)
+  say("3: ", q + r)
 }
 ```
 
 ```text
-3
-2
-(-3, -2)
-32
+0: 3
+1: 2
+2: (-3, -2)
+3: 32
 ```
 
 `n.quotRem(d)` is the [tuple](Tuple.md) `(quot: n / d, rem: n % d)`, as

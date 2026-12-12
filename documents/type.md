@@ -57,19 +57,19 @@ let main() {
   let s:Shape = .line(p, Point(3, 4))
   let c = Color.green
   let path:Path = [p]
-  say(c)
-  say(path.count)
+  say("0: ", c)
+  say("1: ", path.count)
   match s {
-    .dot(_) => say('a dot'),
-    .line(a, b) => say(b.x - a.x),
+    .dot(_) => say("2: ", 'a dot'),
+    .line(a, b) => say("3: ", b.x - a.x),
   }
 }
 ```
 
 ```text
-green
-1
-2
+0: green
+1: 1
+3: 2
 ```
 
 A member is declared with a dot, a field of a struct and a choice of a
@@ -97,23 +97,23 @@ extend Signal {
 
 let main() {
   let s = Signal.red
-  say(s)
-  say(s.next())
-  say(s == .red)
-  say(Signal.red < .green)
+  say("0: ", s)
+  say("1: ", s.next())
+  say("2: ", s == .red)
+  say("3: ", Signal.red < .green)
   let wait = [Signal.red: 30, .yellow: 5]
-  say(wait[.yellow])
-  say([Signal.green, .red])
+  say("4: ", wait[.yellow])
+  say("5: ", [Signal.green, .red])
 }
 ```
 
 ```text
-red
-green
-true
-true
-some(5)
-[green, red]
+0: red
+1: green
+2: true
+3: true
+4: some(5)
+5: [green, red]
 ```
 
 | Trait        | For an `enum`                                   |
@@ -148,16 +148,16 @@ let first(p:Path):Try<Point> {
 
 let main() {
   let path:Path = [Point(1, 2)]
-  if let .ok(p) = first(path) { say(p.x) }
-  say(Path.name)
-  say(Try<I64>.name)
+  if let .ok(p) = first(path) { say("0: ", p.x) }
+  say("1: ", Path.name)
+  say("2: ", Try<I64>.name)
 }
 ```
 
 ```text
-1
-[Point]
-Result<Int64, Bytes>
+0: 1
+1: [Point]
+2: Result<Int64, Bytes>
 ```
 
 ## Generic types
@@ -181,16 +181,16 @@ let size<T>(t:Tree<T>):I64 {
 let main() {
   let p = Pair('one', 1)
   let t:Tree<Bytes> = .node(nil, p.first, nil)
-  say(size(t))
-  say(size(Tree<I64>.nil))
-  say(Pair<Bytes, I64>.name)
+  say("0: ", size(t))
+  say("1: ", size(Tree<I64>.nil))
+  say("2: ", Pair<Bytes, I64>.name)
 }
 ```
 
 ```text
-1
-0
-Pair<Bytes, Int64>
+0: 1
+1: 0
+2: Pair<Bytes, Int64>
 ```
 
 ## Writing a type
@@ -220,20 +220,20 @@ function `T.name` is the name of what `T` is there.
 let describe<T>(x:T):Bytes { 'a ' ++ T.name }
 
 let main() {
-  say(I64.name)
-  say([Bytes:I64?].name)
-  say((I64, Bool).name)
-  say(describe(1.5))
-  say(describe([nil]))
+  say("0: ", I64.name)
+  say("1: ", [Bytes:I64?].name)
+  say("2: ", (I64, Bool).name)
+  say("3: ", describe(1.5))
+  say("4: ", describe([nil]))
 }
 ```
 
 ```text
-Int64
-[Bytes:Int64?]
-(Int64, Bool)
-a Float64
-a [Nil]
+0: Int64
+1: [Bytes:Int64?]
+2: (Int64, Bool)
+3: a Float64
+4: a [Nil]
 ```
 
 For that reason no choice of a union can be called `name`.

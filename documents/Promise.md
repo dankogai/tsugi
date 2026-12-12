@@ -12,16 +12,16 @@ async let twice(n:I64):I64 {
 }
 
 async let main() {
-  say(await twice(21))
+  say("0: ", await twice(21))
   let a = twice(1)
   let b = twice(2)
-  say(await a + await b)
+  say("1: ", await a + await b)
 }
 ```
 
 ```text
-42
-6
+0: 42
+1: 6
 ```
 
 - `async let name(...):T { ... }` declares one. The type written is what
@@ -53,25 +53,25 @@ as in JavaScript, and no two parts of a program run at once.
 async let count(name:Bytes, pause:F64) {
   for i in 1 ... 3 {
     await sleep(pause)
-    say((name, i))
+    say("0: ", (name, i))
   }
 }
 
 let main() {
   count('fast', 0.1)
   count('slow', 0.25)
-  say('main ends')
+  say("1: ", 'main ends')
 }
 ```
 
 ```text
-main ends
-(fast, 1)
-(fast, 2)
-(slow, 1)
-(fast, 3)
-(slow, 2)
-(slow, 3)
+1: main ends
+0: (fast, 1)
+0: (fast, 2)
+0: (slow, 1)
+0: (fast, 3)
+0: (slow, 2)
+0: (slow, 3)
 ```
 
 The program ends when nothing waits any more: here after `main` has
@@ -100,14 +100,14 @@ async let sum(n:I64):I64 {
 }
 
 async let main() {
-  say(await sum(10))
-  say(await twice(await twice(1)) > 3 && await twice(0) == 0)
+  say("0: ", await sum(10))
+  say("1: ", await twice(await twice(1)) > 3 && await twice(0) == 0)
 }
 ```
 
 ```text
-40
-true
+0: 40
+1: true
 ```
 
 ## At the top of a file
@@ -121,17 +121,17 @@ async let twice(n:I64):I64 {
   n * 2
 }
 
-say('start')
+say("0: ", 'start')
 let a = await twice(1)
 var total = a
 for i in 1 ... 3 { total += await twice(i) }
-let show() { say((a, total)) }
+let show() { say("1: ", (a, total)) }
 show()
 ```
 
 ```text
-start
-(2, 14)
+0: start
+1: (2, 14)
 ```
 
 - From the first `await` on, what the file has at its top waits its turn:
@@ -212,16 +212,16 @@ async let sum(a:I64, b:I64):Result<I64, Problem> {
 }
 
 async let main() {
-  say(await sum(40, 2))
-  say(await sum(40, -2))
-  say(await sum(400, -2))
+  say("0: ", await sum(40, 2))
+  say("1: ", await sum(40, -2))
+  say("2: ", await sum(400, -2))
 }
 ```
 
 ```text
-ok(42)
-err(negative)
-err(tooBig)
+0: ok(42)
+1: err(negative)
+2: err(tooBig)
 ```
 
 ## Promises as values
@@ -248,20 +248,20 @@ async let after(seconds:F64, name:Bytes):Bytes {
 async let main() {
   let p = Promise<I64>()
   let q = p.then { $0 + 1 }
-  say((p.isResolved, q.isResolved))
+  say("0: ", (p.isResolved, q.isResolved))
   p.resolve(41)
   p.resolve(0)
-  say(await q)
-  say(await Promise::all([after(0.02, 'a'), after(0.01, 'b')]))
-  say(await Promise::race([after(0.02, 'a'), after(0.01, 'b')]))
+  say("1: ", await q)
+  say("2: ", await Promise::all([after(0.02, 'a'), after(0.01, 'b')]))
+  say("3: ", await Promise::race([after(0.02, 'a'), after(0.01, 'b')]))
 }
 ```
 
 ```text
-(false, false)
-42
-[a, b]
-b
+0: (false, false)
+1: 42
+2: [a, b]
+3: b
 ```
 
 What waits for a Promise never runs before the function that resolved it

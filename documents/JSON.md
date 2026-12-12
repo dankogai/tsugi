@@ -7,20 +7,20 @@ text, reached into with `[]`, changed the same way, and written back.
 ```typescript
 let main() {
   var json = JSON::parse("{\"name\": \"tsugi\", \"tags\": [\"wasm\"]}")
-  say(json["name"])
-  say(json["tags"][0].string ?? "none")
+  say("0: ", json["name"])
+  say("1: ", json["tags"][0].string ?? "none")
   json["tags"][1] = .string("wasi")
   json["stars"] = .number(42.0)
-  say(json)
-  say(json["tags"][5].error)
+  say("2: ", json)
+  say("3: ", json["tags"][5].error)
 }
 ```
 
 ```text
-"tsugi"
-wasm
-{"name":"tsugi","tags":["wasm","wasi"],"stars":42}
-some(indexOutOfRange(5))
+0: "tsugi"
+1: wasm
+2: {"name":"tsugi","tags":["wasm","wasi"],"stars":42}
+3: some(indexOutOfRange(5))
 ```
 
 It is part of the [standard library](Toplevel.md), with
@@ -57,17 +57,17 @@ let main() {
     "id": .number(7.0),
     "tags": .array([.string("a"), nil, .bool(true)]),
   ])
-  say(json)
+  say("0: ", json)
   match json["id"] {
-    .number(n) => say(n + 1.0),
-    _ => say("not a number"),
+    .number(n) => say("1: ", n + 1.0),
+    _ => say("2: ", "not a number"),
   }
 }
 ```
 
 ```text
-{"id":7,"tags":["a",null,true]}
-8
+0: {"id":7,"tags":["a",null,true]}
+1: 8
 ```
 
 There is one kind of number, a [`Float64`](FloatingPoint.md), as in
@@ -100,18 +100,18 @@ let main() {
     "tags": ["a", nil, true],
     "about": ["name": .string(name), "note": `made of ${name}`],
   ]
-  say(json)
+  say("0: ", json)
   json["id"] = 8
   json["more"] = [1.5, [:]]
-  say(json)
-  say((json["id"] == 8, json["tags"][0] == "a", twice(1)))
+  say("1: ", json)
+  say("2: ", (json["id"] == 8, json["tags"][0] == "a", twice(1)))
 }
 ```
 
 ```text
-{"id":7,"tags":["a",null,true],"about":{"name":"tsugi","note":"made of tsugi"}}
-{"id":8,"tags":["a",null,true],"about":{"name":"tsugi","note":"made of tsugi"},"more":[1.5,{}]}
-(true, true, [1,1])
+0: {"id":7,"tags":["a",null,true],"about":{"name":"tsugi","note":"made of tsugi"}}
+1: {"id":8,"tags":["a",null,true],"about":{"name":"tsugi","note":"made of tsugi"},"more":[1.5,{}]}
+2: (true, true, [1,1])
 ```
 
 - A JSON is wanted where the type says so: a variable or a field
@@ -149,18 +149,18 @@ let main() {
 
 ```typescript
 let main() {
-  say(JSON::parse("[1, 2.5, \"three\", null]"))
-  say(JSON(string: '{"bytes": true}'))
-  say(JSON::parse("[1, 2").error)
-  say(JSON::parse("{'a': 1}").error)
+  say("0: ", JSON::parse("[1, 2.5, \"three\", null]"))
+  say("1: ", JSON(string: '{"bytes": true}'))
+  say("2: ", JSON::parse("[1, 2").error)
+  say("3: ", JSON::parse("{'a': 1}").error)
 }
 ```
 
 ```text
-[1,2.5,"three",null]
-{"bytes":true}
-some(syntax(5: expected `,` or `]`))
-some(syntax(1: expected a key in quotes))
+0: [1,2.5,"three",null]
+1: {"bytes":true}
+2: some(syntax(5: expected `,` or `]`))
+3: some(syntax(1: expected a key in quotes))
 ```
 
 ## Reaching in
@@ -174,20 +174,20 @@ and looked at once at the end.
 ```typescript
 let main() {
   let json = JSON::parse("{\"a\": [{\"b\": 1}, {\"b\": 2}]}")
-  say(json["a"][1]["b"])
-  say(json["a"][2]["b"].error)
-  say(json["x"]["y"][0].error)
-  say(json["a"]["b"].error)
-  say(json["a"][0]["b"]["c"].error)
+  say("0: ", json["a"][1]["b"])
+  say("1: ", json["a"][2]["b"].error)
+  say("2: ", json["x"]["y"][0].error)
+  say("3: ", json["a"]["b"].error)
+  say("4: ", json["a"][0]["b"]["c"].error)
 }
 ```
 
 ```text
-2
-some(indexOutOfRange(2))
-some(keyNonexistent("x"))
-some(notSubscriptable(Array))
-some(notSubscriptable(Number))
+0: 2
+1: some(indexOutOfRange(2))
+2: some(keyNonexistent("x"))
+3: some(notSubscriptable(Array))
+4: some(notSubscriptable(Number))
 ```
 
 What a value holds is asked by kind. Each of these is `nil` for a value
@@ -209,22 +209,22 @@ of another kind:
 ```typescript
 let main() {
   let json = JSON::parse("{\"n\": 3, \"x\": 2.5, \"list\": [1, 2, 3]}")
-  say((json["n"].int, json["x"].int, json["x"].number, json["n"].string))
-  say((json.kind, json.count, json["list"].kind, json["list"].count))
+  say("0: ", (json["n"].int, json["x"].int, json["x"].number, json["n"].string))
+  say("1: ", (json.kind, json.count, json["list"].kind, json["list"].count))
   var sum = 0.0
   for item in json["list"].array ?? [] { sum += item.number ?? 0.0 }
-  say(sum)
-  for (key, value) in json.object ?? [:] { say((key, value.kind)) }
+  say("2: ", sum)
+  for (key, value) in json.object ?? [:] { say("3: ", (key, value.kind)) }
 }
 ```
 
 ```text
-(some(3), nil, some(2.5), nil)
-(Object, 3, Array, 3)
-6
-(n, Number)
-(x, Number)
-(list, Array)
+0: (some(3), nil, some(2.5), nil)
+1: (Object, 3, Array, 3)
+2: 6
+3: (n, Number)
+3: (x, Number)
+3: (list, Array)
 ```
 
 A `JSONError` is one of four:
@@ -258,17 +258,17 @@ let main() {
   json["user"]["name"] = .string("ada")
   json["user"]["langs"][1] = .string("tsugi")
   json["count"] = .number((json["count"].number ?? 0.0) + 1.0)
-  say(json)
+  say("0: ", json)
   json["count"]["x"] = .bool(true)
-  say(json["count"])
-  say(json.removing("user"))
+  say("1: ", json["count"])
+  say("2: ", json.removing("user"))
 }
 ```
 
 ```text
-{"user":{"name":"ada","langs":[null,"tsugi"]},"count":1}
-1
-{"count":1}
+0: {"user":{"name":"ada","langs":[null,"tsugi"]},"count":1}
+1: 1
+2: {"count":1}
 ```
 
 ## Writing
@@ -286,14 +286,14 @@ let main() {
 ```typescript
 let main() {
   let json = JSON::parse("{\"a\": [1, {\"b\": null}], \"c\": \"\\u00e9\\n\"}")
-  say(JSON::stringify(json))
-  say(JSON::stringify(json, space: 2))
+  say("0: ", JSON::stringify(json))
+  say("1: ", JSON::stringify(json, space: 2))
 }
 ```
 
 ```text
-{"a":[1,{"b":null}],"c":"é\n"}
-{
+0: {"a":[1,{"b":null}],"c":"é\n"}
+1: {
   "a": [
     1,
     {
@@ -313,16 +313,16 @@ in the same order, objects whatever the order of their keys.
 let main() {
   let a = JSON::parse("{\"x\": 1, \"y\": [1, 2]}")
   let b = JSON::parse("{\"y\": [1, 2], \"x\": 1.0}")
-  say(a == b)
-  say(a["y"] == JSON::parse("[2, 1]"))
-  say(a["z"] == nil)
+  say("0: ", a == b)
+  say("1: ", a["y"] == JSON::parse("[2, 1]"))
+  say("2: ", a["z"] == nil)
 }
 ```
 
 ```text
-true
-false
-false
+0: true
+1: false
+2: false
 ```
 
 ## Keys in order
@@ -335,16 +335,16 @@ every object in it in order, that of their code points, and
 ```typescript
 let main() {
   let json = JSON::parse("{\"b\": 1, \"a\": {\"z\": null, \"y\": 2}, \"B\": 3}")
-  say(json.sorted())
-  say(json.sorted(by: { k0, k1 in k0.lower() < k1.lower() }))
-  say(json)
+  say("0: ", json.sorted())
+  say("1: ", json.sorted(by: { k0, k1 in k0.lower() < k1.lower() }))
+  say("2: ", json)
 }
 ```
 
 ```text
-{"B":3,"a":{"y":2,"z":null},"b":1}
-{"a":{"y":2,"z":null},"b":1,"B":3}
-{"b":1,"a":{"z":null,"y":2},"B":3}
+0: {"B":3,"a":{"y":2,"z":null},"b":1}
+1: {"a":{"y":2,"z":null},"b":1,"B":3}
+2: {"b":1,"a":{"z":null,"y":2},"B":3}
 ```
 
 ## Walking
@@ -357,20 +357,20 @@ other value is an empty one.
 ```typescript
 let main() {
   let json = JSON::parse("{\"name\": \"tsugi\", \"tags\": [\"wasm\", null]}")
-  for (key, value) in json { say((key, value)) }
-  for (key, value) in json["tags"] { say((key.int ?? -1, value)) }
-  say(json.map({ $0.key.string ?? "" }))
-  say(json["tags"].filter({ !$0.value.isNil }).count)
+  for (key, value) in json { say("0: ", (key, value)) }
+  for (key, value) in json["tags"] { say("1: ", (key.int ?? -1, value)) }
+  say("2: ", json.map({ $0.key.string ?? "" }))
+  say("3: ", json["tags"].filter({ !$0.value.isNil }).count)
 }
 ```
 
 ```text
-("name", "tsugi")
-("tags", ["wasm",null])
-(0, "wasm")
-(1, null)
-[name, tags]
-1
+0: ("name", "tsugi")
+0: ("tags", ["wasm",null])
+1: (0, "wasm")
+1: (1, null)
+2: [name, tags]
+3: 1
 ```
 
 It is one level at a time, and `json.count`, `json.array` and
@@ -388,22 +388,22 @@ of its value, and its depth. `walk` makes one value of any type, and
 ```typescript
 let main() {
   let json = JSON::parse("{\"a\": [1, 2.5, {\"b\": null}], \"c\": 4}")
-  say(json.walk({ _ in 1 }, { node, pairs, depth in
+  say("0: ", json.walk({ _ in 1 }, { node, pairs, depth in
     pairs.reduce(0) { $0 + $1.value }
   }))
-  say(json.walked(visit: {
+  say("1: ", json.walked(visit: {
     if let x = $0.number { .number(x * 2.0) } else { $0 }
   }))
-  say(json.walked(collect: { node, pairs, depth in
+  say("2: ", json.walked(collect: { node, pairs, depth in
     node.rebuilt(pairs.filter { !$0.value.isNil })
   }))
 }
 ```
 
 ```text
-4
-{"a":[2,5,{"b":null}],"c":8}
-{"a":[1,2.5,{}],"c":4}
+0: 4
+1: {"a":[2,5,{"b":null}],"c":8}
+2: {"a":[1,2.5,{}],"c":4}
 ```
 
 ## What it does not have

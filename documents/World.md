@@ -8,22 +8,22 @@ source declares stays in the World for the next `eval`.
 ```typescript
 let main() {
   var w = World()
-  say(w.eval("42.0 + 0.195"))
-  say(w.eval("let double(n:I64):I64 { n * 2 }"))
-  say(w.eval("double(21)"))
-  say(w.eval("double(1.5)"))
-  say(w.eval("[1, 2, 3].map { double($0) }"))
-  if let .ok(.int(n)) = w.eval("double(3) + 1") { say(n * 10) }
+  say("0: ", w.eval("42.0 + 0.195"))
+  say("1: ", w.eval("let double(n:I64):I64 { n * 2 }"))
+  say("2: ", w.eval("double(21)"))
+  say("3: ", w.eval("double(1.5)"))
+  say("4: ", w.eval("[1, 2, 3].map { double($0) }"))
+  if let .ok(.int(n)) = w.eval("double(3) + 1") { say("5: ", n * 10) }
 }
 ```
 
 ```text
-ok(42.195)
-ok(())
-ok(42)
-err(1:8: argument 1 of `double` must be Int64, found Float64)
-ok([2, 4, 6])
-70
+0: ok(42.195)
+1: ok(())
+2: ok(42)
+3: err(1:8: argument 1 of `double` must be Int64, found Float64)
+4: ok([2, 4, 6])
+5: 70
 ```
 
 The source is tsugi, checked as strictly as any program: `"42 + .195"` is
@@ -63,28 +63,28 @@ initializers of its variables run in the order they are written.
 ```typescript
 let main() {
   var w = World()
-  say(w.eval("var count = 0"))
-  say(w.eval("for i in 1 ... 4 { count += i }; count"))
-  say(w.eval("struct Point { .x:I64, .y:I64 }"))
-  say(w.eval("let p = Point { x: count, y: 2 }"))
-  say(w.eval("say(p.x * p.y); p"))
+  say("0: ", w.eval("var count = 0"))
+  say("1: ", w.eval("for i in 1 ... 4 { count += i }; count"))
+  say("2: ", w.eval("struct Point { .x:I64, .y:I64 }"))
+  say("3: ", w.eval("let p = Point { x: count, y: 2 }"))
+  say("4: ", w.eval("say(p.x * p.y); p"))
   var fresh = World()
-  say(fresh.eval("count"))
-  say(eval("let shared = 5"))
-  say(global.eval("shared * 2"))
+  say("5: ", fresh.eval("count"))
+  say("6: ", eval("let shared = 5"))
+  say("7: ", global.eval("shared * 2"))
 }
 ```
 
 ```text
-ok(())
-ok(10)
-ok(())
-ok(())
+0: ok(())
+1: ok(10)
+2: ok(())
+3: ok(())
 20
-ok(Point(10, 2))
-err(1:1: unknown variable `count`)
-ok(())
-ok(10)
+4: ok(Point(10, 2))
+5: err(1:1: unknown variable `count`)
+6: ok(())
+7: ok(10)
 ```
 
 ## `Value`
@@ -113,20 +113,26 @@ The value of a program that a World runs is a `Value`, one of:
 let main() {
   for source in ["(1, \"one\")", "[\"a\": 1]", "Option.some(2.5)", "{ (x:I64) in x }"] {
     match eval(source) {
-      .ok(.record(of, fields)) => say(`a record of ${of}, ${fields.count} fields`),
-      .ok(.choice(_, name, fields)) => say(`the choice ${name} of ${fields[0]}`),
-      .ok(v) => say(v),
-      .err(why) => say(why),
+      .ok(.record(of, fields)) => say(
+        "0: ",
+        `a record of ${of}, ${fields.count} fields`,
+      ),
+      .ok(.choice(_, name, fields)) => say(
+        "1: ",
+        `the choice ${name} of ${fields[0]}`,
+      ),
+      .ok(v) => say("2: ", v),
+      .err(why) => say("3: ", why),
     }
   }
 }
 ```
 
 ```text
-a record of core.Tuple2, 2 fields
-[a: 1]
-the choice core.Option.some of 2.5
-<function>
+0: a record of core.Tuple2, 2 fields
+2: [a: 1]
+1: the choice core.Option.some of 2.5
+2: <function>
 ```
 
 - `Value` is `Printable`, as `say` would show what it stands for: `42`,
@@ -148,33 +154,33 @@ what trapped in front.
 ```typescript
 let main() {
   var w = World()
-  say(w.eval("nope"))
-  say(w.eval("[1, 2][2]"))
-  say(w.eval("1 / (2 - 2)"))
-  say(w.eval("I8(300)"))
-  say(w.eval("let half(n:I64):I64 { n / 2.0 }"))
-  say(w.eval("let half(n:I64):I64 { n / 2 }"))
-  say(w.eval("half(9)"))
-  say(w.eval("let pick(xs:[I64], i:I64):I64 {\n  xs[i]\n}"))
-  say(w.eval("pick([1, 2], 5)"))
-  say(w.eval("\"ab\".repeat(-1)"))
-  say(w.eval("say(1); exit(3); say(2)"))
+  say("0: ", w.eval("nope"))
+  say("1: ", w.eval("[1, 2][2]"))
+  say("2: ", w.eval("1 / (2 - 2)"))
+  say("3: ", w.eval("I8(300)"))
+  say("4: ", w.eval("let half(n:I64):I64 { n / 2.0 }"))
+  say("5: ", w.eval("let half(n:I64):I64 { n / 2 }"))
+  say("6: ", w.eval("half(9)"))
+  say("7: ", w.eval("let pick(xs:[I64], i:I64):I64 {\n  xs[i]\n}"))
+  say("8: ", w.eval("pick([1, 2], 5)"))
+  say("9: ", w.eval("\"ab\".repeat(-1)"))
+  say("10: ", w.eval("say(1); exit(3); say(2)"))
 }
 ```
 
 ```text
-err(1:1: unknown variable `nope`)
-err(1:1: index out of range)
-err(1:3: division by zero)
-err(1:1: the number does not fit in Int8)
-err(1:27: operand of `/` must be Int64, found Float64)
-ok(())
-ok(4)
-ok(())
-err(2:3: index out of range)
-err(1:1: cannot make an array of -1)
+0: err(1:1: unknown variable `nope`)
+1: err(1:1: index out of range)
+2: err(1:3: division by zero)
+3: err(1:1: the number does not fit in Int8)
+4: err(1:27: operand of `/` must be Int64, found Float64)
+5: ok(())
+6: ok(4)
+7: ok(())
+8: err(2:3: index out of range)
+9: err(1:1: cannot make an array of -1)
 1
-err(exit(3))
+10: err(exit(3))
 ```
 
 - A trap in a function that an earlier piece declared has the line and
@@ -199,20 +205,23 @@ on.
 ```typescript
 let main() {
   var w = World()
-  say(w.eval("let down(n:I64):I64 { if n == 0 { 0 } else { 1 + down(n - 1) } }"))
-  say(w.eval("down(50000)"))
-  say(w.eval("let forever(n:I64):I64 { forever(n + 1) + 1 }"))
-  say(w.eval("forever(0)"))
-  say(w.eval("down(3)"))
+  say(
+    "0: ",
+    w.eval("let down(n:I64):I64 { if n == 0 { 0 } else { 1 + down(n - 1) } }"),
+  )
+  say("1: ", w.eval("down(50000)"))
+  say("2: ", w.eval("let forever(n:I64):I64 { forever(n + 1) + 1 }"))
+  say("3: ", w.eval("forever(0)"))
+  say("4: ", w.eval("down(3)"))
 }
 ```
 
 ```text
-ok(())
-ok(50000)
-ok(())
-err(1:26: calls nest too deeply)
-ok(3)
+0: ok(())
+1: ok(50000)
+2: ok(())
+3: err(1:26: calls nest too deeply)
+4: ok(3)
 ```
 
 - Up to 100,000 calls may be under way at once, more than compiled code
@@ -232,22 +241,22 @@ the evaluator is not itself interpreted.
 ```typescript
 let main() {
   var w = World()
-  say(w.eval("let base = 20"))
-  say(w.eval("eval(`base + 1`)"))
-  say(w.eval("eval(`let more = base * 2`)"))
-  say(w.eval("more"))
-  say(w.eval("World().eval(`base`)"))
-  say(w.eval("match eval(`6 * 7`) { .ok(.int(n)) => n + 1, _ => 0 }"))
+  say("0: ", w.eval("let base = 20"))
+  say("1: ", w.eval("eval(`base + 1`)"))
+  say("2: ", w.eval("eval(`let more = base * 2`)"))
+  say("3: ", w.eval("more"))
+  say("4: ", w.eval("World().eval(`base`)"))
+  say("5: ", w.eval("match eval(`6 * 7`) { .ok(.int(n)) => n + 1, _ => 0 }"))
 }
 ```
 
 ```text
-ok(())
-ok(ok(21))
-ok(ok(()))
-ok(40)
-ok(err(1:1: unknown variable `base`))
-ok(43)
+0: ok(())
+1: ok(ok(21))
+2: ok(ok(()))
+3: ok(40)
+4: ok(err(1:1: unknown variable `base`))
+5: ok(43)
 ```
 
 - What an `eval` there gives is that program's `Result<Value, Text>`,
@@ -278,18 +287,18 @@ current directory, and in a module from where the module's own file is.
 let main() {
   writeFile('shapes.tsugi', 'export struct Rect { .w:I64, .h:I64 }\nexport let area(r:Rect):I64 { r.w * r.h }\n')
   var w = World()
-  say(w.eval("use shapes"))
-  say(w.eval("shapes.area(shapes.Rect(3, 4))"))
-  say(w.eval("let big = shapes.Rect(10, 10)"))
-  say(w.eval("use nowhere"))
+  say("0: ", w.eval("use shapes"))
+  say("1: ", w.eval("shapes.area(shapes.Rect(3, 4))"))
+  say("2: ", w.eval("let big = shapes.Rect(10, 10)"))
+  say("3: ", w.eval("use nowhere"))
 }
 ```
 
 ```text
-ok(())
-ok(12)
-ok(())
-err(1:5: cannot find module `nowhere` at nowhere.tsugi)
+0: ok(())
+1: ok(12)
+2: ok(())
+3: err(1:5: cannot find module `nowhere` at nowhere.tsugi)
 ```
 
 - A World loads a module once. One that does not check is not kept, and
@@ -368,22 +377,22 @@ that waits is still that of its last statement.
 ```typescript
 let main() {
   var w = World()
-  say(w.eval("async let twice(n:I64):I64 { await sleep(0.01); n * 2 }"))
-  say(w.eval("await twice(21)"))
-  say(w.eval("let x = await twice(2); x + 1"))
-  say(w.eval("var got = 0; twice(5).then { got = $0 }; got"))
-  say(w.eval("got"))
-  say(w.eval("let p = Promise<I64>(); await p"))
+  say("0: ", w.eval("async let twice(n:I64):I64 { await sleep(0.01); n * 2 }"))
+  say("1: ", w.eval("await twice(21)"))
+  say("2: ", w.eval("let x = await twice(2); x + 1"))
+  say("3: ", w.eval("var got = 0; twice(5).then { got = $0 }; got"))
+  say("4: ", w.eval("got"))
+  say("5: ", w.eval("let p = Promise<I64>(); await p"))
 }
 ```
 
 ```text
-ok(())
-ok(42)
-ok(5)
-ok(0)
-ok(10)
-err(1:25: what this waits for has not come, and nothing is left to run)
+0: ok(())
+1: ok(42)
+2: ok(5)
+3: ok(0)
+4: ok(10)
+5: err(1:25: what this waits for has not come, and nothing is left to run)
 ```
 
 - What a piece puts off without waiting for it, as `then` does above, runs

@@ -6,32 +6,32 @@ its end.
 ```typescript
 let main() {
   var xs = [10, 20, 30]
-  say(xs)
-  say(xs.count)
-  say(xs[0] + xs[2])
+  say("0: ", xs)
+  say("1: ", xs.count)
+  say("2: ", xs[0] + xs[2])
   xs[1] = 25
   xs.push(40)
-  say(xs)
-  say(xs.pop())
-  say(xs.slice(1, 3))
-  say(xs ++ [1, 2])
+  say("3: ", xs)
+  say("4: ", xs.pop())
+  say("5: ", xs.slice(1, 3))
+  say("6: ", xs ++ [1, 2])
   let squares = array(5) { i in i * i }
-  say(squares)
+  say("7: ", squares)
   let none:[Bytes] = []
-  say(none.count)
+  say("8: ", none.count)
 }
 ```
 
 ```text
-[10, 20, 30]
-3
-40
-[10, 25, 30, 40]
-40
-[25, 30]
-[10, 25, 30, 1, 2]
-[0, 1, 4, 9, 16]
-0
+0: [10, 20, 30]
+1: 3
+2: 40
+3: [10, 25, 30, 40]
+4: 40
+5: [25, 30]
+6: [10, 25, 30, 1, 2]
+7: [0, 1, 4, 9, 16]
+8: 0
 ```
 
 | Written          | Result  | Does                                                    |
@@ -68,26 +68,26 @@ let main() {
 ```typescript
 let main() {
   let names = ['ada', 'bob']
-  for name in names { say(name) }
-  for i in 0 ..< names.count { say(i.text().bytes ++ ': ' ++ names[i]) }
+  for name in names { say("0: ", name) }
+  for i in 0 ..< names.count { say("1: ", i.text().bytes ++ ': ' ++ names[i]) }
   let pairs = [('x', 1), ('y', 2)]
-  for (key, value) in pairs { say(key ++ '=' ++ value.text().bytes) }
+  for (key, value) in pairs { say("2: ", key ++ '=' ++ value.text().bytes) }
   var queue = [3]
   for n in queue {
     if n > 0 { queue.push(n - 1) }
   }
-  say(queue)
+  say("3: ", queue)
 }
 ```
 
 ```text
-ada
-bob
 0: ada
-1: bob
-x=1
-y=2
-[3, 2]
+0: bob
+1: 0: ada
+1: 1: bob
+2: x=1
+2: y=2
+3: [3, 2]
 ```
 
 `for x in xs` goes over `xs` as it was when the loop began: the loop has
@@ -101,19 +101,19 @@ let fill(var xs:[I64]) { xs.push(99) }
 let main() {
   let a = [1, 2]
   var b = a
-  say(a === b)
+  say("0: ", a === b)
   fill(var b)
-  say(a)
-  say(b)
-  say(a === b)
+  say("1: ", a)
+  say("2: ", b)
+  say("3: ", a === b)
 }
 ```
 
 ```text
-true
-[1, 2]
-[1, 2, 99]
-false
+0: true
+1: [1, 2]
+2: [1, 2, 99]
+3: false
 ```
 
 An array is a **value**. Binding it to another name, passing it, or
@@ -128,21 +128,21 @@ where it is. What is meant to be shared is held through a
 
 ```typescript
 let main() {
-  say([1, 2] == [1, 2])
-  say([1, 2] < [1, 3])
-  say([1, 2] < [1, 2, 0])
-  say([['a'], ['b', 'c']])
+  say("0: ", [1, 2] == [1, 2])
+  say("1: ", [1, 2] < [1, 3])
+  say("2: ", [1, 2] < [1, 2, 0])
+  say("3: ", [['a'], ['b', 'c']])
   let seen = [[1, 2]: 'first']
-  say(seen[[1, 2]])
+  say("4: ", seen[[1, 2]])
 }
 ```
 
 ```text
-true
-true
-true
-[[a], [b, c]]
-some(first)
+0: true
+1: true
+2: true
+3: [[a], [b, c]]
+4: some(first)
 ```
 
 `[T]` is `Equatable`, `Comparable`, `Printable` and `Hashable` when `T`
@@ -159,20 +159,20 @@ An array is a [sequence](Sequence.md) of its elements, so it has `map`,
 ```typescript
 let main() {
   let xs = [3, 1, 4, 1, 5]
-  say(xs.map { $0 * 2 })
-  say(xs.filter { $0 > 1 })
-  say(xs.reduce(0) { $0 + $1 })
-  say(xs.flatMap { [$0, $0] })
-  say(Set(xs))
+  say("0: ", xs.map { $0 * 2 })
+  say("1: ", xs.filter { $0 > 1 })
+  say("2: ", xs.reduce(0) { $0 + $1 })
+  say("3: ", xs.flatMap { [$0, $0] })
+  say("4: ", Set(xs))
 }
 ```
 
 ```text
-[6, 2, 8, 2, 10]
-[3, 4, 5]
-14
-[3, 3, 1, 1, 4, 4, 1, 1, 5, 5]
-Set([3, 1, 4, 5])
+0: [6, 2, 8, 2, 10]
+1: [3, 4, 5]
+2: 14
+3: [3, 3, 1, 1, 4, 4, 1, 1, 5, 5]
+4: Set([3, 1, 4, 5])
 ```
 
 ## Functions of your own
@@ -194,17 +194,17 @@ let sum(xs:I64...):I64 {
 }
 
 let main() {
-  say([1, 2, 3].last())
+  say("0: ", [1, 2, 3].last())
   let none:[I64] = []
-  say(none.last())
-  say(sum(1, 2, 3))
+  say("1: ", none.last())
+  say("2: ", sum(1, 2, 3))
 }
 ```
 
 ```text
-some(3)
-nil
-6
+0: some(3)
+1: nil
+2: 6
 ```
 
 A variadic parameter, `xs:I64...`, is an array of the arguments given.

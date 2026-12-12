@@ -787,18 +787,18 @@ extend Celsius {
 
 let main() {
   var c = Celsius(100.0)
-  say(c.fahrenheit)
+  say("0: ", c.fahrenheit)
   c.fahrenheit = 32.0
-  say(c.degrees)
+  say("1: ", c.degrees)
   c.fahrenheit += 18.0
-  say(c.degrees)
+  say("2: ", c.degrees)
 }
 ```
 
 ```text
-212
-0
-10
+0: 212
+1: 0
+2: 10
 ```
 
 ### Subscripts
@@ -877,14 +877,14 @@ let main() {
   var g = Grid(2, [1, 2, 3, 4])
   g[0] = 10
   g[(1, 1)] += 36
-  say((g[0], g[3], g[(0, 1)]))
-  say(g['top'])
+  say("0: ", (g[0], g[3], g[(0, 1)]))
+  say("1: ", g['top'])
 }
 ```
 
 ```text
-(10, 40, 3)
-[10, 2]
+0: (10, 40, 3)
+1: [10, 2]
 ```
 
 ### Traits

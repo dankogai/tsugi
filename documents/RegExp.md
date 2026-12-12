@@ -8,26 +8,26 @@ character, however many code points make it.
 ```typescript
 let main() {
   let s = "café ne\u{301}e 🇯🇵 ok"
-  say(/caf./.test(s))
+  say("0: ", /caf./.test(s))
   if let m = /(\X) (\w+)$/.exec(s) {
-    say(m.text)
-    say(m.captures[1] ?? "")
+    say("1: ", m.text)
+    say("2: ", m.captures[1] ?? "")
   }
-  for m in /./.matchAll("né🇯🇵") { say(`${m.index}: ${m.text}`) }
-  say(/\s+/.splitted(s))
-  say(/(\w+)@(\w+)/.replaceAll("me@here you@there", with: "$2 at $1"))
+  for m in /./.matchAll("né🇯🇵") { say("3: ", `${m.index}: ${m.text}`) }
+  say("4: ", /\s+/.splitted(s))
+  say("5: ", /(\w+)@(\w+)/.replaceAll("me@here you@there", with: "$2 at $1"))
 }
 ```
 
 ```text
-true
-🇯🇵 ok
-🇯🇵
-0: n
-1: é
+0: true
+1: 🇯🇵 ok
 2: 🇯🇵
-[café, née, 🇯🇵, ok]
-here at me there at you
+3: 0: n
+3: 1: é
+3: 2: 🇯🇵
+4: [café, née, 🇯🇵, ok]
+5: here at me there at you
 ```
 
 ## Literals
@@ -64,17 +64,17 @@ program runs. Each may be a `Text` or `Bytes`, and the result is a
 ```typescript
 let main() {
   let word = "caf"
-  if let .ok(re) = RegExp(word ++ "é", "i") { say(re.test("CAFé")) }
+  if let .ok(re) = RegExp(word ++ "é", "i") { say("0: ", re.test("CAFé")) }
   match RegExp('(ab') {
-    .ok(re) => say(re),
-    .err(why) => say(why),
+    .ok(re) => say("1: ", re),
+    .err(why) => say("2: ", why),
   }
 }
 ```
 
 ```text
-true
-`(` is not closed
+0: true
+2: `(` is not closed
 ```
 
 ## Switches
@@ -127,18 +127,18 @@ byte 255, and a `Text` is matched as its UTF-8.
 
 ```typescript
 let main() {
-  say(/^.$/.test("🇯🇵"))
-  say(/^.$/b.test("🇯🇵"))
-  say(/e/.test("e\u{301}"))
-  say(/\xc3/b.test("é"))
+  say("0: ", /^.$/.test("🇯🇵"))
+  say("1: ", /^.$/b.test("🇯🇵"))
+  say("2: ", /e/.test("e\u{301}"))
+  say("3: ", /\xc3/b.test("é"))
 }
 ```
 
 ```text
-true
-false
-false
-true
+0: true
+1: false
+2: false
+3: true
 ```
 
 ## What a pattern can hold
@@ -257,26 +257,26 @@ for the code point of its number.
 
 ```typescript
 let main() {
-  if let m = /\p{L}+/.exec("1 αβγ!") { say(m.text) }
-  say(/\p{Greek}/.test("abc"))
-  if let m = /[\p{Han}\p{Hiragana}]+/.exec("その漢字とかな") { say(m.text) }
-  for m in /\p{ea=H}+/.matchAll("ｶﾅ and カナ") { say(m.text) }
-  say(/^\p{lb=ID}+$/.test("漢字"))
-  say(/^\p{InHiragana}+$/.test("ひらがな"))
-  say(/^\p{age=6.1}$/.test("😀"))
-  say(/^\p{in=6.0}$/.test("😀"))
+  if let m = /\p{L}+/.exec("1 αβγ!") { say("0: ", m.text) }
+  say("1: ", /\p{Greek}/.test("abc"))
+  if let m = /[\p{Han}\p{Hiragana}]+/.exec("その漢字とかな") { say("2: ", m.text) }
+  for m in /\p{ea=H}+/.matchAll("ｶﾅ and カナ") { say("3: ", m.text) }
+  say("4: ", /^\p{lb=ID}+$/.test("漢字"))
+  say("5: ", /^\p{InHiragana}+$/.test("ひらがな"))
+  say("6: ", /^\p{age=6.1}$/.test("😀"))
+  say("7: ", /^\p{in=6.0}$/.test("😀"))
 }
 ```
 
 ```text
-αβγ
-false
-その漢字とかな
-ｶﾅ
-true
-true
-true
-false
+0: αβγ
+1: false
+2: その漢字とかな
+3: ｶﾅ
+4: true
+5: true
+6: true
+7: false
 ```
 
 ## Case
@@ -299,18 +299,18 @@ at all.
 
 ```typescript
 let main() {
-  say(/k/i.test("K"))
-  say(/(?r)k/i.test("K"))
-  say(/(?r)straße/i.test("STRASSE"))
-  say(/(?r)straße/i.test("STRAẞE"))
+  say("0: ", /k/i.test("K"))
+  say("1: ", /(?r)k/i.test("K"))
+  say("2: ", /(?r)straße/i.test("STRASSE"))
+  say("3: ", /(?r)straße/i.test("STRAẞE"))
 }
 ```
 
 ```text
-true
-false
-false
-true
+0: true
+1: false
+2: false
+3: true
 ```
 
 `(*CASELESS_RESTRICT)` at the start of a pattern is `(?r)` for all of it.
@@ -320,16 +320,16 @@ cannot be on with `(?r)`, nor in bytes mode.
 
 ```typescript
 let main() {
-  say(/(*TURKISH_CASING)İSTANBUL/i.test("istanbul"))
-  say(/(*TURKISH_CASING)ISPARTA/i.test("ısparta"))
-  say(/(*TURKISH_CASING)ISPARTA/i.test("isparta"))
+  say("0: ", /(*TURKISH_CASING)İSTANBUL/i.test("istanbul"))
+  say("1: ", /(*TURKISH_CASING)ISPARTA/i.test("ısparta"))
+  say("2: ", /(*TURKISH_CASING)ISPARTA/i.test("isparta"))
 }
 ```
 
 ```text
-true
-true
-false
+0: true
+1: true
+2: false
 ```
 
 In bytes mode case is folded for ASCII letters only.
@@ -343,15 +343,15 @@ does it for the whole pattern, so a pattern can match what nests:
 ```typescript
 let main() {
   let balanced = /\((?:[^()]|(?R))*\)/
-  for m in balanced.matchAll("a(b(c)d)e(f)(") { say(m.text) }
-  say(/^((.)(?1)\2|.?)$/.test("racecar"))
+  for m in balanced.matchAll("a(b(c)d)e(f)(") { say("0: ", m.text) }
+  say("1: ", /^((.)(?1)\2|.?)$/.test("racecar"))
 }
 ```
 
 ```text
-(b(c)d)
-(f)
-true
+0: (b(c)d)
+0: (f)
+1: true
 ```
 
 `(?+1)` calls the next group to be opened, and `(?-1)` the last opened;
@@ -369,16 +369,19 @@ ever.
 ```typescript
 let main() {
   let day = /(?<day>(?<short>Sat|Sun)day)?(?&day(<short>)),\k<short>/
-  say(day.test("Sunday,Sun"))
-  say(day.test("Sunday,Sat"))
-  say(/(?<day>(?<short>Sat|Sun)day)?(?&day),\k<short>/.test("Sunday,Sun"))
+  say("0: ", day.test("Sunday,Sun"))
+  say("1: ", day.test("Sunday,Sat"))
+  say(
+    "2: ",
+    /(?<day>(?<short>Sat|Sun)day)?(?&day),\k<short>/.test("Sunday,Sun"),
+  )
 }
 ```
 
 ```text
-true
-false
-false
+0: true
+1: false
+2: false
 ```
 
 ## Conditions
@@ -399,19 +402,19 @@ without `|no` it matches nothing if not. The condition is one of:
 
 ```typescript
 let main() {
-  for m in /(\()?\d+(?(1)\))/.matchAll("(12) 34 (56") { say(m.text) }
+  for m in /(\()?\d+(?(1)\))/.matchAll("(12) 34 (56") { say("0: ", m.text) }
   let ip = /(?(DEFINE)(?<n>25[0-5]|2[0-4]\d|1?\d?\d))^(?&n)(\.(?&n)){3}$/
-  say(ip.test("192.168.1.255"))
-  say(ip.test("192.168.1.256"))
+  say("1: ", ip.test("192.168.1.255"))
+  say("2: ", ip.test("192.168.1.256"))
 }
 ```
 
 ```text
-(12)
-34
-56
-true
-false
+0: (12)
+0: 34
+0: 56
+1: true
+2: false
 ```
 
 ## Branch reset
@@ -455,17 +458,19 @@ group. Spaces and tabs are passed over, inside the classes too, as with
 
 ```typescript
 let main() {
-  for m in /(?[ [a-z] - [aeiou] ])+/.matchAll("strength") { say(m.text) }
-  if let m = /(?[ \p{Greek} & \p{Ll} ])+/.exec("ΑΒγδ") { say(m.text) }
-  if let m = /(?[ !(\d | [a-c]) & [0-z] ])+/.exec("1ab;cd") { say(m.text) }
+  for m in /(?[ [a-z] - [aeiou] ])+/.matchAll("strength") { say("0: ", m.text) }
+  if let m = /(?[ \p{Greek} & \p{Ll} ])+/.exec("ΑΒγδ") { say("1: ", m.text) }
+  if let m = /(?[ !(\d | [a-c]) & [0-z] ])+/.exec("1ab;cd") {
+    say("2: ", m.text)
+  }
 }
 ```
 
 ```text
-str
-ngth
-γδ
-;
+0: str
+0: ngth
+1: γδ
+2: ;
 ```
 
 ## Scanning what a group matched
@@ -482,21 +487,21 @@ It may be backtracked into, as `(*napla:x)` may.
 let main() {
   // A word, and then a word that starts as that one does.
   let echo = /(\w+) (\w+)(*scs:(2)\1)/
-  say(echo.test("cat catalog"))
-  say(echo.test("dog catalog"))
+  say("0: ", echo.test("cat catalog"))
+  say("1: ", echo.test("dog catalog"))
   // Words of four letters with an `x` in them.
   for m in /\b(\w{4})\b(*scs:(1).*x)/.matchAll("taxi box next six text") {
-    say(m.text)
+    say("2: ", m.text)
   }
 }
 ```
 
 ```text
-true
-false
-taxi
-next
-text
+0: true
+1: false
+2: taxi
+2: next
+2: text
 ```
 
 ## Names shared by groups
@@ -517,16 +522,16 @@ more groups than one of a name:
 let main() {
   let re = /(?J)(?:(?<y>\d{4})-\d\d|\d\d\/(?<y>\d{4}))/
   for s in ["2026-12", "12/2026"] {
-    if let m = re.exec(s) { say(m.named['y'] ?? "") }
+    if let m = re.exec(s) { say("0: ", m.named['y'] ?? "") }
   }
-  say(re.replaceAll("2026-12 and 01/2027", with: "${y}"))
+  say("1: ", re.replaceAll("2026-12 and 01/2027", with: "${y}"))
 }
 ```
 
 ```text
-2026
-2026
-2026 and 2027
+0: 2026
+0: 2026
+1: 2026 and 2027
 ```
 
 ## Verbs
@@ -560,20 +565,20 @@ search tries every place in turn, as PCRE2 does with `(*NO_START_OPT)`, so
 
 ```typescript
 let main() {
-  say(/a+(*COMMIT)b/.test("aaac aab"))
-  say(/a+b/.test("aaac aab"))
-  for m in /a+(*SKIP)b/.matchAll("aaacaab") { say(m.text) }
-  if let m = /a(*THEN)b|ac/.exec("ac") { say(m.text) }
-  if let m = /(*MARK:x)a|(*MARK:y)b/.exec("b") { say(m.mark ?? '') }
+  say("0: ", /a+(*COMMIT)b/.test("aaac aab"))
+  say("1: ", /a+b/.test("aaac aab"))
+  for m in /a+(*SKIP)b/.matchAll("aaacaab") { say("2: ", m.text) }
+  if let m = /a(*THEN)b|ac/.exec("ac") { say("3: ", m.text) }
+  if let m = /(*MARK:x)a|(*MARK:y)b/.exec("b") { say("4: ", m.mark ?? '') }
 }
 ```
 
 ```text
-false
-true
-aab
-ac
-y
+0: false
+1: true
+2: aab
+3: ac
+4: y
 ```
 
 ## Settings
@@ -615,22 +620,22 @@ let words(re:RegExp, s:Text):[Text] {
 
 let main() {
   let s = "naïve ２０２６"
-  say(words(/\w+/, s))
-  say(words(/(*UCP)\w+/, s))
-  say(words(/(*UCP)\d+/, s))
-  say(words(/(*UCP)(?aW)\w+/, s))
-  say(words(/(*NOTEMPTY)x*/, "axxb"))
-  say(words(/(*CRLF)^\w/m, "a\nb\r\nc"))
+  say("0: ", words(/\w+/, s))
+  say("1: ", words(/(*UCP)\w+/, s))
+  say("2: ", words(/(*UCP)\d+/, s))
+  say("3: ", words(/(*UCP)(?aW)\w+/, s))
+  say("4: ", words(/(*NOTEMPTY)x*/, "axxb"))
+  say("5: ", words(/(*CRLF)^\w/m, "a\nb\r\nc"))
 }
 ```
 
 ```text
-[na, ve]
-[naïve, ２０２６]
-[２０２６]
-[na, ve]
-[xx]
-[a, c]
+0: [na, ve]
+1: [naïve, ２０２６]
+2: [２０２６]
+3: [na, ve]
+4: [xx]
+5: [a, c]
 ```
 
 ## Script runs
@@ -646,18 +651,18 @@ a letter of another script that looks the same.
 
 ```typescript
 let main() {
-  say(/^(*sr:\p{L}+)$/.test("paypal"))
-  say(/^(*sr:\p{L}+)$/.test("pаypal"))
-  say(/^(*sr:\p{L}+)$/.test("東京とトウキョウ"))
-  if let m = /(*sr:\d+)/.exec("12٣٤") { say(m.text) }
+  say("0: ", /^(*sr:\p{L}+)$/.test("paypal"))
+  say("1: ", /^(*sr:\p{L}+)$/.test("pаypal"))
+  say("2: ", /^(*sr:\p{L}+)$/.test("東京とトウキョウ"))
+  if let m = /(*sr:\d+)/.exec("12٣٤") { say("3: ", m.text) }
 }
 ```
 
 ```text
-true
-false
-true
-12
+0: true
+1: false
+2: true
+3: 12
 ```
 
 ## Callouts
@@ -694,23 +699,23 @@ let main() {
     tried.push(c.index)
     0
   })
-  say(re.test("ab!"))
-  say(tried)
+  say("0: ", re.test("ab!"))
+  say("1: ", tried)
   // Only the words that begin with a capital: the closure has the text.
   let s = "Hello world, and Tsugi"
   let capital = /\b(\w+)(?C"cap")/.callout({ c in
     let at = c.captures[1] ?? (0..<0)
     if /^\p{Lu}/.test(s[at]) { 0 } else { 1 }
   })
-  for m in capital.matchAll(s) { say(m.text) }
+  for m in capital.matchAll(s) { say("2: ", m.text) }
 }
 ```
 
 ```text
-true
-[2]
-Hello
-Tsugi
+0: true
+1: [2]
+2: Hello
+2: Tsugi
 ```
 
 ## Using one
@@ -743,16 +748,16 @@ does not split it.
 
 ```typescript
 let main() {
-  say(/\s*,\s*/.splitted("a , b,c,, d"))
-  if let .ok(empty) = RegExp("") { say(empty.splitted("abc")) }
-  say(/-/.splitted("-a-"))
+  say("0: ", /\s*,\s*/.splitted("a , b,c,, d"))
+  if let .ok(empty) = RegExp("") { say("1: ", empty.splitted("abc")) }
+  say("2: ", /-/.splitted("-a-"))
 }
 ```
 
 ```text
-[a, b, c, , d]
-[a, b, c]
-[, a, ]
+0: [a, b, c, , d]
+1: [a, b, c]
+2: [, a, ]
 ```
 
 ### `Match<T>`
@@ -774,21 +779,21 @@ Places count units: characters in Unicode mode, so that `s[m.range]` of a
 let main() {
   let s = "née 2026-12-07"
   if let m = /(?<y>\d+)-(?<m>\d+)-(\d+)?/.exec(s) {
-    say(m.index)
-    say(m.range)
-    say(s[m.range])
-    say(m.named['y'] ?? "")
-    say(m.captures)
+    say("0: ", m.index)
+    say("1: ", m.range)
+    say("2: ", s[m.range])
+    say("3: ", m.named['y'] ?? "")
+    say("4: ", m.captures)
   }
 }
 ```
 
 ```text
-4
-4..<14
-2026-12-07
-2026
-[some(2026-12-07), some(2026), some(12), some(07)]
+0: 4
+1: 4..<14
+2: 2026-12-07
+3: 2026
+4: [some(2026-12-07), some(2026), some(12), some(07)]
 ```
 
 ### Replacing
@@ -813,16 +818,16 @@ itself.
 ```typescript
 let main() {
   let re = /(?<w>\w+)@(\w+)/
-  say(re.replaceAll("me@here you@there", with: "$2:${w}"))
-  say(/o/.replace("foo", with: "[$&]"))
-  say(/o/.replaceAll("foo", with: "$$"))
+  say("0: ", re.replaceAll("me@here you@there", with: "$2:${w}"))
+  say("1: ", /o/.replace("foo", with: "[$&]"))
+  say("2: ", /o/.replaceAll("foo", with: "$$"))
 }
 ```
 
 ```text
-here:me there:you
-f[o]o
-f$$
+0: here:me there:you
+1: f[o]o
+2: f$$
 ```
 
 `replaceWith` and `replaceAllWith` take a function in place of the text:
@@ -832,17 +837,17 @@ as it is, with no `$` in it read.
 ```typescript
 let main() {
   let prices = "tea $3, cake $12"
-  say(/\$(\d+)/.replaceAllWith(prices, { m in
+  say("0: ", /\$(\d+)/.replaceAllWith(prices, { m in
     let n = Int64::parse((m.captures[1] ?? "0").bytes) ?? 0
     "$" ++ (n * 2).text()
   }))
-  say(/\w+/.replaceWith("hello world", { m in "<" ++ m.text ++ ">" }))
+  say("1: ", /\w+/.replaceWith("hello world", { m in "<" ++ m.text ++ ">" }))
 }
 ```
 
 ```text
-tea $6, cake $24
-<hello> world
+0: tea $6, cake $24
+1: <hello> world
 ```
 
 ## The engine

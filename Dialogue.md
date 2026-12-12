@@ -1092,4 +1092,16 @@ its values one after another and then the newline, as Perl's does, and
 "Order of the `say`, from 0": the label is the place of the `say` in
 its example, not the line it is on, which every edit above it would
 change. "Examples with two or more `say`": one line of output has
-nothing to be told apart from.
+nothing to be told apart from. Then a correction that was owed: a
+template between backticks, `` say(`0: ${x}`) ``, had been able to write
+a label all along, so the change to `say` was not needed for the
+labels, and Dan was asked which form the examples should take. "Option
+A. Just make `say(...)` simply a variadic function. Nothing fancier":
+the form as first written, and `say` with several values stays. A
+variadic function of tsugi takes values of one type, which a label and
+an array are not, so the compilers join the texts instead and nothing
+else of the language moved. 1,605 `say`s in 322 examples have a label
+now. Four kinds do not: the only `say` of an example, a `say` that
+only ends a line `print` began, a `say` inside source handed to
+`World.eval`, and the example of `lazy`, where the lines begin with
+what `print` wrote from inside the walk.

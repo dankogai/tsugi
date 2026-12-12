@@ -20,17 +20,17 @@ let area(s:Shape):I64 {
 
 let main() {
   let s:Shape = .rect(3, 4)
-  say(area(s))
-  say(area(.circle(2)))
+  say("0: ", area(s))
+  say("1: ", area(.circle(2)))
   let t = Shape.empty
-  say(area(t))
+  say("2: ", area(t))
 }
 ```
 
 ```text
-12
-12
-0
+0: 12
+1: 12
+2: 0
 ```
 
 ## Making one
@@ -54,21 +54,21 @@ let name(c:Color):Bytes { if c == .red { 'stop' } else { 'go' } }
 let main() {
   let a:Color = .red
   let b = Color.green
-  say(name(a))
-  say(name(.green))
-  say([Color.red, .green])
-  say(b == .green)
+  say("0: ", name(a))
+  say("1: ", name(.green))
+  say("2: ", [Color.red, .green])
+  say("3: ", b == .green)
   let c = if b == a { Color.red } else { .green }
-  say(c)
+  say("4: ", c)
 }
 ```
 
 ```text
-stop
-go
-[red, green]
-true
-green
+0: stop
+1: go
+2: [red, green]
+3: true
+4: green
 ```
 
 Where nothing says which union is meant, as in `let c = .red`, the dot
@@ -92,15 +92,15 @@ extend Worker {
 let main() {
   var w = Worker(.idle, 3)
   w.start()
-  say(w.isIdle())
+  say("0: ", w.isIdle())
   w.stop()
-  say(w.isIdle())
+  say("1: ", w.isIdle())
 }
 ```
 
 ```text
-false
-true
+0: false
+1: true
 ```
 
 ## Taking one apart
@@ -130,14 +130,14 @@ let eval(e:Expr):I64 {
 
 let main() {
   let e:Expr = .add(.num(1), .mul(.num(2), .num(3)))
-  say(eval(e))
-  if let .add(first, _) = e { say(eval(first)) }
+  say("0: ", eval(e))
+  if let .add(first, _) = e { say("1: ", eval(first)) }
 }
 ```
 
 ```text
-7
-1
+0: 7
+1: 1
 ```
 
 A union may refer to itself, as `Expr` does, and to types declared later.
@@ -162,14 +162,14 @@ let describe(n:Node):Bytes {
 }
 
 let main() {
-  say(describe(.call(args: [.leaf(1)], name: 'f')))
-  say(describe(.call('g', [])))
+  say("0: ", describe(.call(args: [.leaf(1)], name: 'f')))
+  say("1: ", describe(.call('g', [])))
 }
 ```
 
 ```text
-f with 1
-g with 0
+0: f with 1
+1: g with 0
 ```
 
 ## `nil`
@@ -189,17 +189,17 @@ let length<T>(l:List<T>):I64 {
 
 let main() {
   let l:List<I64> = .cons(1, .cons(2, nil))
-  say(length(l))
+  say("0: ", length(l))
   let none:List<Bytes> = nil
-  say(length(none))
-  say(length(List<I64>.nil))
+  say("1: ", length(none))
+  say("2: ", length(List<I64>.nil))
 }
 ```
 
 ```text
-2
-0
-0
+0: 2
+1: 0
+2: 0
 ```
 
 The standard `T?` is such a union, `union Option<T> { .some(T), nil }`;
@@ -265,19 +265,19 @@ let main() {
   let d = Door.open
   let f = File.open('notes.txt')
   match d {
-    .open => say('come in'),
-    .closed => say('knock'),
+    .open => say("0: ", 'come in'),
+    .closed => say("1: ", 'knock'),
   }
   match f {
-    .open(name) => say(name),
-    .missing => say('no file'),
+    .open(name) => say("2: ", name),
+    .missing => say("3: ", 'no file'),
   }
 }
 ```
 
 ```text
-come in
-notes.txt
+0: come in
+2: notes.txt
 ```
 
 ## Functions and traits
@@ -309,14 +309,14 @@ extend Shape {
 }
 
 let main() {
-  say(Shape.circle(1).grown())
-  say([Shape.square(2), .circle(3)])
+  say("0: ", Shape.circle(1).grown())
+  say("1: ", [Shape.square(2), .circle(3)])
 }
 ```
 
 ```text
-circle of 2
-[square of 2, circle of 3]
+0: circle of 2
+1: [square of 2, circle of 3]
 ```
 
 A union whose choices hold nothing is better declared an `enum`, which
@@ -355,16 +355,16 @@ let main() {
   t[1] = .leaf(7)
   t[0] = .node([])
   t[0][2] = .leaf(9)
-  if let .leaf(n) = t[0][2] { say(n) }
-  if let .node(kids) = t[0] { say(kids.count) }
-  if let .leaf(n) = t[1] { say(n) }
+  if let .leaf(n) = t[0][2] { say("0: ", n) }
+  if let .node(kids) = t[0] { say("1: ", kids.count) }
+  if let .leaf(n) = t[1] { say("2: ", n) }
 }
 ```
 
 ```text
-9
-3
-7
+0: 9
+1: 3
+2: 7
 ```
 
 The rules are stated in full in the [reference](reference.md#unions).

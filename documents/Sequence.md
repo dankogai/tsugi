@@ -7,20 +7,23 @@ your own that says how.
 ```typescript
 let main() {
   let xs = [1, 2, 3, 4]
-  say(xs.map { $0 * $0 })
-  say(xs.filter { $0 % 2 == 0 })
-  say(xs.reduce(0) { $0 + $1 })
-  say(xs.flatMap { [$0, $0 * 10] })
-  say(xs.filter { $0 > 1 }.map { $0.text().bytes }.reduce('') { $0 ++ $1 })
+  say("0: ", xs.map { $0 * $0 })
+  say("1: ", xs.filter { $0 % 2 == 0 })
+  say("2: ", xs.reduce(0) { $0 + $1 })
+  say("3: ", xs.flatMap { [$0, $0 * 10] })
+  say(
+    "4: ",
+    xs.filter { $0 > 1 }.map { $0.text().bytes }.reduce('') { $0 ++ $1 },
+  )
 }
 ```
 
 ```text
-[1, 4, 9, 16]
-[2, 4]
-10
-[1, 10, 2, 20, 3, 30, 4, 40]
-234
+0: [1, 4, 9, 16]
+1: [2, 4]
+2: 10
+3: [1, 10, 2, 20, 3, 30, 4, 40]
+4: 234
 ```
 
 ## What every sequence has
@@ -76,36 +79,36 @@ let main() {
 ```typescript
 let main() {
   let xs = [3, 1, 4, 1, 5]
-  say(xs.first)
-  say(xs.shift())
-  say(xs.shift(3))
-  say(xs.prefix(while: { $0 != 4 }))
-  say(xs.zip('abc'))
+  say("0: ", xs.first)
+  say("1: ", xs.shift())
+  say("2: ", xs.shift(3))
+  say("3: ", xs.prefix(while: { $0 != 4 }))
+  say("4: ", xs.zip('abc'))
   for (i, x) in xs.enumerated() {
     if i % 2 == 0 { print(x) }
   }
   say('')
   // Each element with the one after it.
-  say(xs.zip(xs.shift()).map { $0.1 - $0.0 })
+  say("5: ", xs.zip(xs.shift()).map { $0.1 - $0.0 })
   // How many there are of each.
   let none:[I64:I64] = [:]
-  say(xs.reduce(into: none) { (var count, x) in
+  say("6: ", xs.reduce(into: none) { (var count, x) in
     count[x] = (count[x] ?? 0) + 1
   })
-  say(xs.reduce(into: 0) { $0 += $1 })
+  say("7: ", xs.reduce(into: 0) { $0 += $1 })
 }
 ```
 
 ```text
-some(3)
-[1, 4, 1, 5]
-[1, 5]
-[3, 1]
-[(3, a), (1, b), (4, c)]
+0: some(3)
+1: [1, 4, 1, 5]
+2: [1, 5]
+3: [3, 1]
+4: [(3, a), (1, b), (4, c)]
 345
-[-2, 3, -3, 4]
-[3: 1, 1: 2, 4: 1, 5: 1]
-14
+5: [-2, 3, -3, 4]
+6: [3: 1, 1: 2, 4: 1, 5: 1]
+7: 14
 ```
 
 ## In order
@@ -142,36 +145,36 @@ place, and so is declared `var` and called only on a `var`. Arrays,
 ```typescript
 let main() {
   let xs = [3, 1, 4, 1, 5]
-  say(xs.sorted(by: { a, b in a < b }))
-  say(xs.reversed())
-  say(xs.every { $0 > 0 })
-  say(xs.some { $0 > 4 })
-  say(xs.splitted(separator: 1))
+  say("0: ", xs.sorted(by: { a, b in a < b }))
+  say("1: ", xs.reversed())
+  say("2: ", xs.every { $0 > 0 })
+  say("3: ", xs.some { $0 > 4 })
+  say("4: ", xs.splitted(separator: 1))
   var ys = [2, 7, 1]
   ys.sort(by: { a, b in a > b })
-  say(ys)
+  say("5: ", ys)
   let words = 'the cat sat'.splitted(separator: ' ')
-  say(words.reversed().joined(separator: ' '))
-  say([[1, 2], [3]].joined(separator: [0]))
-  say("héllo".sorted(by: { a, b in a < b }))
+  say("6: ", words.reversed().joined(separator: ' '))
+  say("7: ", [[1, 2], [3]].joined(separator: [0]))
+  say("8: ", "héllo".sorted(by: { a, b in a < b }))
   // Sorted by length, and the words of one length as they were.
-  say('to be or not to be'.splitted(' ').sorted(by: { a, b in
+  say("9: ", 'to be or not to be'.splitted(' ').sorted(by: { a, b in
     a.count < b.count
   }))
 }
 ```
 
 ```text
-[1, 1, 3, 4, 5]
-[5, 1, 4, 1, 3]
-true
-true
-[[3], [4], [5]]
-[7, 2, 1]
-sat cat the
-[1, 2, 0, 3]
-hlloé
-[to, be, or, to, be, not]
+0: [1, 1, 3, 4, 5]
+1: [5, 1, 4, 1, 3]
+2: true
+3: true
+4: [[3], [4], [5]]
+5: [7, 2, 1]
+6: sat cat the
+7: [1, 2, 0, 3]
+8: hlloé
+9: [to, be, or, to, be, not]
 ```
 
 ### `Joinable`
@@ -200,22 +203,22 @@ each time it is asked, so two walks never disturb each other.
 ```typescript
 let main() {
   let it = ['a', 'b'].iterator()
-  say(it.next())
-  say(it.next())
-  say(it.next())
+  say("0: ", it.next())
+  say("1: ", it.next())
+  say("2: ", it.next())
   let again = [1, 2, 3].iterator()
-  say(again.next())
+  say("3: ", again.next())
   // What is left of a walk is a sequence too.
-  say(again.map { $0 * 10 })
+  say("4: ", again.map { $0 * 10 })
 }
 ```
 
 ```text
-some(a)
-some(b)
-nil
-some(1)
-[20, 30]
+0: some(a)
+1: some(b)
+2: nil
+3: some(1)
+4: [20, 30]
 ```
 
 ## The standard sequences
@@ -237,16 +240,16 @@ A [`Text`](Text.md) is one too, of its characters, and its
 ```typescript
 let main() {
   let stock = ['apples': 3, 'pears': 0, 'plums': 12]
-  say(stock.filter { $0.value > 0 }.map { $0.key })
-  say(stock.reduce(0) { sum, each in sum + each.value })
-  say(Set([3, 1, 3]).map { $0 + 1 })
+  say("0: ", stock.filter { $0.value > 0 }.map { $0.key })
+  say("1: ", stock.reduce(0) { sum, each in sum + each.value })
+  say("2: ", Set([3, 1, 3]).map { $0 + 1 })
 }
 ```
 
 ```text
-[apples, plums]
-15
-[4, 2]
+0: [apples, plums]
+1: 15
+2: [4, 2]
 ```
 
 ## A sequence of your own
@@ -272,18 +275,18 @@ extend Countdown:Sequence<I64> {
 
 let main() {
   let c = Countdown(4)
-  say(c.map { $0 * 2 })
-  say(c.filter { $0 % 2 == 1 })
-  say(c.reduce('') { $0 ++ $1.text().bytes })
-  say(c.flatMap { n in Countdown(n) })
+  say("0: ", c.map { $0 * 2 })
+  say("1: ", c.filter { $0 % 2 == 1 })
+  say("2: ", c.reduce('') { $0 ++ $1.text().bytes })
+  say("3: ", c.flatMap { n in Countdown(n) })
 }
 ```
 
 ```text
-[8, 6, 4, 2]
-[3, 1]
-4321
-[4, 3, 2, 1, 3, 2, 1, 2, 1, 1]
+0: [8, 6, 4, 2]
+1: [3, 1]
+2: 4321
+3: [4, 3, 2, 1, 3, 2, 1, 2, 1, 1]
 ```
 
 ## `for`
@@ -306,24 +309,24 @@ extend Countdown:Sequence<I64> {
 }
 
 let main() {
-  for n in Countdown(3) { say(n) }
+  for n in Countdown(3) { say("0: ", n) }
   for (name, age) in ['ada': 36, 'bob': 41] {
-    say(name ++ ' is ' ++ age.text().bytes)
+    say("1: ", name ++ ' is ' ++ age.text().bytes)
   }
   for x in Set([2, 7, 2]) {
     if x == 2 { continue }
-    say(x)
+    say("2: ", x)
   }
 }
 ```
 
 ```text
-3
-2
-1
-ada is 36
-bob is 41
-7
+0: 3
+0: 2
+0: 1
+1: ada is 36
+1: bob is 41
+2: 7
 ```
 
 The loop asks for one iterator and takes what `next` hands out until it
@@ -341,18 +344,18 @@ let total<S:Sequence<I64>>(s:S):I64 { s.reduce(0) { $0 + $1 } }
 let count<E, S:Sequence<E>>(s:S):I64 { s.reduce(0) { n, x in n + 1 } }
 
 let main() {
-  say(total([1, 2, 3]))
-  say(total(Set([5, 5, 6])))
-  say(count(['a': 1, 'b': 2]))
-  say(count('a b c'.splitted(' ')))
+  say("0: ", total([1, 2, 3]))
+  say("1: ", total(Set([5, 5, 6])))
+  say("2: ", count(['a': 1, 'b': 2]))
+  say("3: ", count('a b c'.splitted(' ')))
 }
 ```
 
 ```text
-6
-11
-2
-3
+0: 6
+1: 11
+2: 2
+3: 3
 ```
 
 ## `lazy`

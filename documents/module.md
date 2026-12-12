@@ -33,19 +33,19 @@ use geometry
 let main() {
   let origin = geometry.Point(0, 0)
   let r = geometry.Shape.rect(origin, geometry.Point(3, 4))
-  say(geometry.area(r))
-  say(geometry.area(.dot(origin)))
+  say("0: ", geometry.area(r))
+  say("1: ", geometry.area(.dot(origin)))
   match r {
-    .rect(_, far) => say(far.x),
-    .dot(_) => say('a dot'),
+    .rect(_, far) => say("2: ", far.x),
+    .dot(_) => say("3: ", 'a dot'),
   }
 }
 ```
 
 ```text
-12
-0
-3
+0: 12
+1: 0
+2: 3
 ```
 
 `width` is not exported, so it is `geometry.tsugi`'s own:
@@ -124,13 +124,13 @@ without the module's name, each under its own name or, with `as`, another.
 use { area, Point as P, Shape } from './geometry.tsugi'
 
 let corner:P = P(3, 4)
-say(area(Shape.rect(P(0, 0), corner)))
-say(area(.dot(corner)))
+say("0: ", area(Shape.rect(P(0, 0), corner)))
+say("1: ", area(.dot(corner)))
 ```
 
 ```text
-12
-0
+0: 12
+1: 0
 ```
 
 - What can be named is what the module declares at its top and exports: a
@@ -199,18 +199,18 @@ A file that uses it:
 use bank from './account.tsugi'
 
 let a = bank.open('ann').deposit(2500)
-say(a.afterFee().cents)
-say((bank.opened, bank.noted(), bank.limit))
+say("0: ", a.afterFee().cents)
+say("1: ", (bank.opened, bank.noted(), bank.limit))
 bank.opened = 10
-say(bank.opened)
-say(bank.Account::empty.owner)
+say("2: ", bank.opened)
+say("3: ", bank.Account::empty.owner)
 ```
 
 ```text
-2475
-(1, 1, 1000000)
-10
-nobody
+0: 2475
+1: (1, 1, 1000000)
+2: 10
+3: nobody
 ```
 
 `a.fee()` there is an error, `` `account.Account::fee` is not exported by

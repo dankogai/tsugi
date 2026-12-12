@@ -11,15 +11,15 @@ let main() {
   var n = 1
   let r = n^
   r^ = 5
-  say(n)
+  say("0: ", n)
   bump(n^)
-  say(n)
+  say("1: ", n)
 }
 ```
 
 ```text
-5
-6
+0: 5
+1: 6
 ```
 
 `^` is written after what it applies to, as `.name` is, and binds as
@@ -81,16 +81,16 @@ let main() {
   let b = shared
   a^.n += 1
   b^.n += 1
-  say(shared^.n)
+  say("0: ", shared^.n)
   var copy = shared^
   copy.n = 100
-  say(shared^.n)
+  say("1: ", shared^.n)
 }
 ```
 
 ```text
-2
-2
+0: 2
+1: 2
 ```
 
 ## Equality
@@ -122,15 +122,15 @@ let total(head:Node^):I64 {
 
 let main() {
   let list = Node^(1, .some(Node^(2, .some(Node^(3, nil)))))
-  say(total(list))
+  say("0: ", total(list))
   list^.value = 10
-  say(total(list))
+  say("1: ", total(list))
 }
 ```
 
 ```text
-6
-15
+0: 6
+1: 15
 ```
 
 `struct Tree { .kids:[Tree] }` is an error, `` `Tree` holds a value of its

@@ -9,20 +9,20 @@ for arrays and dictionaries alike.
 ```typescript
 let main() {
   var sion = SION::parse("[\"name\": \"tsugi\", \"pi\": 0x1.921fb54442d18p+1]")
-  say(sion["name"])
-  say(sion["pi"].float ?? 0.0)
+  say("0: ", sion["name"])
+  say("1: ", sion["pi"].float ?? 0.0)
   sion["tags"][0] = .string("wasm")
   sion[42] = .bool(true)
-  say(sion)
-  say(sion["tags"][5].error)
+  say("2: ", sion)
+  say("3: ", sion["tags"][5].error)
 }
 ```
 
 ```text
-"tsugi"
-3.1415926535897931
-["name":"tsugi","pi":0x1.921fb54442d18p+1,"tags":["wasm"],42:true]
-some(indexOutOfRange(5))
+0: "tsugi"
+1: 3.1415926535897931
+2: ["name":"tsugi","pi":0x1.921fb54442d18p+1,"tags":["wasm"],42:true]
+3: some(indexOutOfRange(5))
 ```
 
 It is part of the [standard library](Toplevel.md), and works as
@@ -54,17 +54,17 @@ let main() {
     .int(7): .array([.float(1.5), nil, .data('hi')]),
     nil: .date(Date(0.0)),
   ])
-  say(sion)
+  say("0: ", sion)
   match sion["id"] {
-    .int(n) => say(n + 1),
-    _ => say("not an integer"),
+    .int(n) => say("1: ", n + 1),
+    _ => say("2: ", "not an integer"),
   }
 }
 ```
 
 ```text
-["id":7,7:[0x1.8p0,nil,.Data("aGk=")],nil:.Date(0x0p0)]
-8
+0: ["id":7,7:[0x1.8p0,nil,.Data("aGk=")],nil:.Date(0x0p0)]
+1: 8
 ```
 
 - An integer is not the float of the same value: `.int(1) != .float(1.0)`.
@@ -99,17 +99,17 @@ let main() {
     "sizes": [1, 2.5, -3],
     7: ["raw": 'bytes', true: nil],
   ]
-  say(sion)
+  say("0: ", sion)
   sion["more"] = [[:], []]
-  say(sion)
-  say((sion["name"] == "tsugi", sion["sizes"][1] == 2.5, sion[7].count))
+  say("1: ", sion)
+  say("2: ", (sion["name"] == "tsugi", sion["sizes"][1] == 2.5, sion[7].count))
 }
 ```
 
 ```text
-["name":"tsugi","sizes":[1,0x1.4p+1,-3],7:["raw":.Data("Ynl0ZXM="),true:nil]]
-["name":"tsugi","sizes":[1,0x1.4p+1,-3],7:["raw":.Data("Ynl0ZXM="),true:nil],"more":[[:],[]]]
-(true, true, 2)
+0: ["name":"tsugi","sizes":[1,0x1.4p+1,-3],7:["raw":.Data("Ynl0ZXM="),true:nil]]
+1: ["name":"tsugi","sizes":[1,0x1.4p+1,-3],7:["raw":.Data("Ynl0ZXM="),true:nil],"more":[[:],[]]]
+2: (true, true, 2)
 ```
 
 - A SION is wanted where the type says so: a variable or a field
@@ -147,18 +147,18 @@ let main() {
 
 ```typescript
 let main() {
-  say(SION::parse("[42, 0x2a, 0b101010, 42.0, 4.2e1]"))
-  say(SION::parse("[\"k\": 1 // one\n \"l\": [true nil] ]"))
-  say(SION(string: '[:]').kind)
-  say(SION::parse("[1: 2, 3]").error)
+  say("0: ", SION::parse("[42, 0x2a, 0b101010, 42.0, 4.2e1]"))
+  say("1: ", SION::parse("[\"k\": 1 // one\n \"l\": [true nil] ]"))
+  say("2: ", SION(string: '[:]').kind)
+  say("3: ", SION::parse("[1: 2, 3]").error)
 }
 ```
 
 ```text
-[42,42,42,0x1.5p+5,0x1.5p+5]
-["k":1,"l":[true,nil]]
-Dictionary
-some(syntax(8: expected `:` after a key))
+0: [42,42,42,0x1.5p+5,0x1.5p+5]
+1: ["k":1,"l":[true,nil]]
+2: Dictionary
+3: some(syntax(8: expected `:` after a key))
 ```
 
 ## Reaching in
@@ -172,23 +172,23 @@ same `.error`.
 ```typescript
 let main() {
   let sion = SION::parse("[\"a\": [[\"b\": 1], [\"b\": 2]], 3: \"three\"]")
-  say(sion["a"][1]["b"])
-  say(sion[3])
+  say("0: ", sion["a"][1]["b"])
+  say("1: ", sion[3])
   let key:SION = .int(3)
-  say(sion[key])
-  say(sion["a"][2]["b"].error)
-  say(sion["x"]["y"].error)
-  say(sion[3][0].error)
+  say("2: ", sion[key])
+  say("3: ", sion["a"][2]["b"].error)
+  say("4: ", sion["x"]["y"].error)
+  say("5: ", sion[3][0].error)
 }
 ```
 
 ```text
-2
-"three"
-"three"
-some(indexOutOfRange(2))
-some(keyNonexistent("x"))
-some(notSubscriptable(String))
+0: 2
+1: "three"
+2: "three"
+3: some(indexOutOfRange(2))
+4: some(keyNonexistent("x"))
+5: some(notSubscriptable(String))
 ```
 
 What a value holds is asked by kind. Each of these is `nil` for a value
@@ -236,15 +236,15 @@ let main() {
   sion["user"]["name"] = .string("ada")
   sion["user"]["born"] = .date(Date(year: 1815, month: 12, day: 10))
   sion["primes"][2] = .int(5)
-  say(sion)
+  say("0: ", sion)
   let user:SION = .string("user")
-  say(sion.removing(user))
+  say("1: ", sion.removing(user))
 }
 ```
 
 ```text
-["user":["name":"ada","born":.Date(-0x1.21c815p+32)],"primes":[nil,nil,5]]
-["primes":[nil,nil,5]]
+0: ["user":["name":"ada","born":.Date(-0x1.21c815p+32)],"primes":[nil,nil,5]]
+1: ["primes":[nil,nil,5]]
 ```
 
 ## Writing
@@ -260,14 +260,14 @@ let main() {
 ```typescript
 let main() {
   let sion = SION::parse("[\"a\": [1, 1.0, [:]], 2: .Data(\"aGk=\")]")
-  say(SION::stringify(sion))
-  say(SION::stringify(sion, space: 2))
+  say("0: ", SION::stringify(sion))
+  say("1: ", SION::stringify(sion, space: 2))
 }
 ```
 
 ```text
-["a":[1,0x1p0,[:]],2:.Data("aGk=")]
-[
+0: ["a":[1,0x1p0,[:]],2:.Data("aGk=")]
+1: [
   "a": [
     1,
     0x1p0,
@@ -286,18 +286,21 @@ dictionary of its own or of any [map](Map.md).
 
 ```typescript
 let main() {
-  say(SION::parse("[\"x\": 1, \"y\": 2]") == SION::parse("[\"y\": 2, \"x\": 1]"))
-  say(SION::parse("1") == SION::parse("1.0"))
+  say(
+    "0: ",
+    SION::parse("[\"x\": 1, \"y\": 2]") == SION::parse("[\"y\": 2, \"x\": 1]"),
+  )
+  say("1: ", SION::parse("1") == SION::parse("1.0"))
   var seen:[SION:Bytes] = [:]
   seen[SION::parse("[1, 2]")] = 'a pair'
-  say(seen[SION::parse("[1,2]")])
+  say("2: ", seen[SION::parse("[1,2]")])
 }
 ```
 
 ```text
-true
-false
-some(a pair)
+0: true
+1: false
+2: some(a pair)
 ```
 
 ## Keys in order
@@ -312,23 +315,23 @@ whether the first is before the second.
 ```typescript
 let main() {
   let sion = SION::parse("[\"b\": 1, 2.5: 4, \"a\": [\"z\": nil, 9: 3, 10: 2]]")
-  say(sion.sorted())
-  say(sion.sorted(by: { k0, k1 in k0 > k1 }))
+  say("0: ", sion.sorted())
+  say("1: ", sion.sorted(by: { k0, k1 in k0 > k1 }))
   print(sion.sorted().toYAML())
-  say(sion)
+  say("2: ", sion)
 }
 ```
 
 ```text
-[0x1.4p+1:4,"a":[9:3,10:2,"z":nil],"b":1]
-["b":1,"a":["z":nil,10:2,9:3],0x1.4p+1:4]
+0: [0x1.4p+1:4,"a":[9:3,10:2,"z":nil],"b":1]
+1: ["b":1,"a":["z":nil,10:2,9:3],0x1.4p+1:4]
 2.5: 4
 a:
   9: 3
   10: 2
   z: ~
 b: 1
-["b":1,0x1.4p+1:4,"a":["z":nil,9:3,10:2]]
+2: ["b":1,0x1.4p+1:4,"a":["z":nil,9:3,10:2]]
 ```
 
 The order with no function given is that of `<`, which a `SION` has
@@ -342,14 +345,14 @@ points; arrays by the first item that differs.
 ```typescript
 let main() {
   let mixed = SION::parse("[\"b\", 2, [1], nil, 1.5, \"B\", true, [:], -1]")
-  say((mixed.array ?? []).sorted(by: { $0 < $1 }))
-  say(SION.int(2) < SION.float(2.5))
+  say("0: ", (mixed.array ?? []).sorted(by: { $0 < $1 }))
+  say("1: ", SION.int(2) < SION.float(2.5))
 }
 ```
 
 ```text
-[nil, true, -1, 0x1.8p0, 2, "B", "b", [1], [:]]
-true
+0: [nil, true, -1, 0x1.8p0, 2, "B", "b", [1], [:]]
+1: true
 ```
 
 ## Walking
@@ -373,27 +376,27 @@ let leaves(sion:SION, at:Text):[Text] {
 
 let main() {
   let sion = SION::parse("[\"name\": \"tsugi\", \"tags\": [\"wasm\", nil], 7: true]")
-  for (key, value) in sion { say((key, value)) }
-  for (key, value) in sion["tags"] { say((key, value)) }
-  say(sion.map({ $0.key }))
-  say(sion.filter({ $0.value.string != nil }).count)
-  for pair in sion["name"] { say(pair) }
-  for line in leaves(sion, "") { say(line) }
+  for (key, value) in sion { say("0: ", (key, value)) }
+  for (key, value) in sion["tags"] { say("1: ", (key, value)) }
+  say("2: ", sion.map({ $0.key }))
+  say("3: ", sion.filter({ $0.value.string != nil }).count)
+  for pair in sion["name"] { say("4: ", pair) }
+  for line in leaves(sion, "") { say("5: ", line) }
 }
 ```
 
 ```text
-("name", "tsugi")
-("tags", ["wasm",nil])
-(7, true)
-(0, "wasm")
-(1, nil)
-["name", "tags", 7]
-1
-/"name" = "tsugi"
-/"tags"/0 = "wasm"
-/"tags"/1 = nil
-/7 = true
+0: ("name", "tsugi")
+0: ("tags", ["wasm",nil])
+0: (7, true)
+1: (0, "wasm")
+1: (1, nil)
+2: ["name", "tags", 7]
+3: 1
+5: /"name" = "tsugi"
+5: /"tags"/0 = "wasm"
+5: /"tags"/1 = nil
+5: /7 = true
 ```
 
 - It is one level at a time: to go to the bottom, a function calls
@@ -425,31 +428,34 @@ So `collect` always sees what is below it already done.
 let main() {
   let sion = SION::parse("[\"a\": [1, 2.5, [\"b\": nil]], \"c\": 4]")
   // How many values that hold no others, and how deep it goes.
-  say(sion.walk({ _ in 1 }, { node, pairs, depth in
+  say("0: ", sion.walk({ _ in 1 }, { node, pairs, depth in
     pairs.reduce(0) { $0 + $1.value }
   }))
-  say(sion.walk({ _ in 0 }, { node, pairs, depth in
+  say("1: ", sion.walk({ _ in 0 }, { node, pairs, depth in
     pairs.reduce(depth) { if $1.value > $0 { $1.value } else { $0 } }
   }))
   // Each integer ten times itself.
-  say(sion.walked(visit: { if let n = $0.int { .int(n * 10) } else { $0 } }))
+  say(
+    "2: ",
+    sion.walked(visit: { if let n = $0.int { .int(n * 10) } else { $0 } }),
+  )
   // Without what is nil, at any depth.
-  say(sion.walked(collect: { node, pairs, depth in
+  say("3: ", sion.walked(collect: { node, pairs, depth in
     node.rebuilt(pairs.filter { !$0.value.isNil })
   }))
   // No deeper than one level.
-  say(sion.walked(collect: { node, pairs, depth in
+  say("4: ", sion.walked(collect: { node, pairs, depth in
     if depth < 1 { node.rebuilt(pairs) } else { .string("...") }
   }))
 }
 ```
 
 ```text
-4
-2
-["a":[10,0x1.4p+1,["b":nil]],"c":40]
-["a":[1,0x1.4p+1,[:]],"c":4]
-["a":"...","c":4]
+0: 4
+1: 2
+2: ["a":[10,0x1.4p+1,["b":nil]],"c":40]
+3: ["a":[1,0x1.4p+1,[:]],"c":4]
+4: ["a":"...","c":4]
 ```
 
 - `walk` makes a value of any one type, so both functions are needed:
@@ -481,14 +487,14 @@ let main() {
 ```typescript
 let main() {
   let sion = SION::parse("[\"n\": 1, \"x\": 1.5, 2: .Data(\"aGk=\"), nil: nil]")
-  say(sion.toJSON())
-  say(JSON::parse("{\"a\": [1, 1.5, 1e300]}").toSION())
+  say("0: ", sion.toJSON())
+  say("1: ", JSON::parse("{\"a\": [1, 1.5, 1e300]}").toSION())
 }
 ```
 
 ```text
-{"n":1,"x":1.5,"2":"aGk=","nil":null}
-["a":[1,0x1.8p0,0x1.7e43c8800759cp+996]]
+0: {"n":1,"x":1.5,"2":"aGk=","nil":null}
+1: ["a":[1,0x1.8p0,0x1.7e43c8800759cp+996]]
 ```
 
 ## MessagePack and CBOR
@@ -506,21 +512,21 @@ A SION is written as bytes in either of two formats, and read back:
 let main() {
   let sion = SION::parse("[\"id\": 7, \"tags\": [\"a\", nil], 1.5: true]")
   let packed = sion.toMsgPack()
-  say((packed.count, packed.toHex()))
-  say(SION(msgPack: packed) == sion)
+  say("0: ", (packed.count, packed.toHex()))
+  say("1: ", SION(msgPack: packed) == sion)
   let coded = sion.toCBOR()
-  say((coded.count, coded.toHex()))
-  say(SION(cbor: coded))
-  say(SION(cbor: 'not CBOR').error)
+  say("2: ", (coded.count, coded.toHex()))
+  say("3: ", SION(cbor: coded))
+  say("4: ", SION(cbor: 'not CBOR').error)
 }
 ```
 
 ```text
-(24, 83a2696407a47461677392a161c0cb3ff8000000000000c3)
-true
-(18, a3626964076474616773826161f6f93e00f5)
-["id":7,"tags":["a",nil],0x1.8p0:true]
-some(syntax(1: the bytes end before the value does))
+0: (24, 83a2696407a47461677392a161c0cb3ff8000000000000c3)
+1: true
+2: (18, a3626964076474616773826161f6f93e00f5)
+3: ["id":7,"tags":["a",nil],0x1.8p0:true]
+4: some(syntax(1: the bytes end before the value does))
 ```
 
 Each kind has its place in both:
@@ -558,22 +564,22 @@ bin, or a byte string.
 let main() {
   // 2 to the 64th, a bignum of CBOR's: tag 2 and nine bytes.
   let big = SION(cbor: Bytes(hex: 'c249010000000000000000') ?? '')
-  say((big.kind, big))
-  say(big.toCBOR().toHex())
-  say(big.toMsgPack().toHex())
+  say("0: ", (big.kind, big))
+  say("1: ", big.toCBOR().toHex())
+  say("2: ", big.toMsgPack().toHex())
   // An ext of MessagePack's, of type 5, and a date.
   let both = SION(msgPack: Bytes(hex: '92d40507d6ff00000e10') ?? '')
-  say(both)
-  say(both.toMsgPack().toHex())
+  say("3: ", both)
+  say("4: ", both.toMsgPack().toHex())
 }
 ```
 
 ```text
-(Ext, .Ext("wkkBAAAAAAAAAAA="))
-c249010000000000000000
-c40bc249010000000000000000
-[.Ext("1AUH"),.Date(0x1.c2p+11)]
-92d40507d6ff00000e10
+0: (Ext, .Ext("wkkBAAAAAAAAAAA="))
+1: c249010000000000000000
+2: c40bc249010000000000000000
+3: [.Ext("1AUH"),.Date(0x1.c2p+11)]
+4: 92d40507d6ff00000e10
 ```
 
 - Reading does not fail: bytes that are not of the format are an
@@ -611,18 +617,18 @@ binary form too, which only Apple's own programs read: it is not here.
 ```typescript
 let main() {
   let sion = SION(yaml: "name: tsugi\ntags: [wasm, wasi]\nbuilt: 2026-12-11\n")
-  say(sion)
+  say("0: ", sion)
   print(sion.toYAML())
   print(sion.toTOML())
   print(sion.toXML())
-  say(SION(xml: sion.toXML()) == sion)
-  say(SION(toml: "name = 'tsugi'\n[built]\nday = 2026-12-11\n"))
-  say(SION(yaml: "a: [1, 2").error)
+  say("1: ", SION(xml: sion.toXML()) == sion)
+  say("2: ", SION(toml: "name = 'tsugi'\n[built]\nday = 2026-12-11\n"))
+  say("3: ", SION(yaml: "a: [1, 2").error)
 }
 ```
 
 ```text
-["name":"tsugi","tags":["wasm","wasi"],"built":.Date(0x1.ac6cf4p+30)]
+0: ["name":"tsugi","tags":["wasm","wasi"],"built":.Date(0x1.ac6cf4p+30)]
 name: tsugi
 tags:
   - wasm
@@ -646,9 +652,9 @@ built = 2026-12-11T00:00:00Z
 	<date>2026-12-11T00:00:00Z</date>
 </dict>
 </plist>
-true
-["name":"tsugi","built":["day":.Date(0x1.ac6cf4p+30)]]
-some(syntax(8: expected `,` or `]`))
+1: true
+2: ["name":"tsugi","built":["day":.Date(0x1.ac6cf4p+30)]]
+3: some(syntax(8: expected `,` or `]`))
 ```
 
 Each kind has its place in the three, or the nearest there is:
@@ -755,18 +761,18 @@ let main() {
     "[[stage]]\nname = \"stage0\"\nin = \"TypeScript\"\n\n" ++
     "[[stage]]\nname = \"compiler\"\nin = \"tsugi\"\n"
   let sion = SION(toml: toml)
-  say(sion)
-  say(sion["stage"][1]["in"])
-  say(sion.toTOML() == toml)
-  say(SION(toml: "a = 1\na = 2").error)
+  say("0: ", sion)
+  say("1: ", sion["stage"][1]["in"])
+  say("2: ", sion.toTOML() == toml)
+  say("3: ", SION(toml: "a = 1\na = 2").error)
 }
 ```
 
 ```text
-["title":"tsugi","made":["of":"wasm"],"stage":[["name":"stage0","in":"TypeScript"],["name":"compiler","in":"tsugi"]]]
-"tsugi"
-true
-some(syntax(6: a key that is given twice))
+0: ["title":"tsugi","made":["of":"wasm"],"stage":[["name":"stage0","in":"TypeScript"],["name":"compiler","in":"tsugi"]]]
+1: "tsugi"
+2: true
+3: some(syntax(6: a key that is given twice))
 ```
 
 A date-time is a `.date`: one with no offset, and a date with no time,

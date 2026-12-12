@@ -5,20 +5,20 @@ anything: a handful of functions, a few values, and the standard types.
 
 ```typescript
 let main() {
-  say('hello')
+  say("0: ", 'hello')
   let squares = array(5) { $0 * $0 }
-  say(squares)
+  say("1: ", squares)
   let powers = sequence(first: 1) {
     if $0 < 100 { .some($0 * 2) } else { nil }
   }
-  say(powers.map { $0 })
+  say("2: ", powers.map { $0 })
 }
 ```
 
 ```text
-hello
-[0, 1, 4, 9, 16]
-[1, 2, 4, 8, 16, 32, 64, 128]
+0: hello
+1: [0, 1, 4, 9, 16]
+2: [1, 2, 4, 8, 16, 32, 64, 128]
 ```
 
 ## At a glance
@@ -87,22 +87,22 @@ also be written with `STD::` in front. A file that declares its own `log`
 still reaches the standard one that way.
 
 ```typescript
-let log(message:Bytes) { say('log: ' ++ message) }
+let log(message:Bytes) { say("0: ", 'log: ' ++ message) }
 
 let main() {
   log('starting')
-  say(STD::log(STD::exp(1.0)))
+  say("1: ", STD::log(STD::exp(1.0)))
   STD::say(STD::array(3, { i in i * 10 }))
   let s:STD::Text = STD::Text('text')
-  say(s.count)
+  say("2: ", s.count)
 }
 ```
 
 ```text
-log: starting
-1
+0: log: starting
+1: 1
 [0, 10, 20]
-4
+2: 4
 ```
 
 - `STD` is a namespace and nothing else. It is no value, `let s = STD` is
@@ -125,16 +125,16 @@ let main() {
   print('one ')
   print(2)
   say(' three')
-  say([1.5, 2.5])
-  say((name: 'tsugi', year: 2026))
+  say("0: ", [1.5, 2.5])
+  say("1: ", (name: 'tsugi', year: 2026))
   warn('this goes to standard error')
 }
 ```
 
 ```text
 one 2 three
-[1.5, 2.5]
-(tsugi, 2026)
+0: [1.5, 2.5]
+1: (tsugi, 2026)
 ```
 
 Nothing is buffered: what they write has been handed to the host when
@@ -191,14 +191,14 @@ it may stand where a value of any type is expected, as `return` may.
 ```typescript
 let main() {
   let n = if let n = I64::parse('42') { n } else { exit(1) }
-  say(n)
+  say("0: ", n)
   exit(0)
-  say('never')
+  say("1: ", 'never')
 }
 ```
 
 ```text
-42
+0: 42
 ```
 
 A program that reaches its end ends with status 0.
@@ -210,18 +210,18 @@ order, with its index. `bytes(xs)` makes `Bytes` of an array of `Byte`.
 
 ```typescript
 let main() {
-  say(array(4) { $0 * 10 })
-  say(array(3) { i in 'ab'.slice(0, i) })
-  say(bytes([Byte(116), Byte(115), Byte(117), Byte(103), Byte(105)]))
-  say(bytes(array(26) { Byte(97 + $0) }))
+  say("0: ", array(4) { $0 * 10 })
+  say("1: ", array(3) { i in 'ab'.slice(0, i) })
+  say("2: ", bytes([Byte(116), Byte(115), Byte(117), Byte(103), Byte(105)]))
+  say("3: ", bytes(array(26) { Byte(97 + $0) }))
 }
 ```
 
 ```text
-[0, 10, 20, 30]
-[, a, ab]
-tsugi
-abcdefghijklmnopqrstuvwxyz
+0: [0, 10, 20, 30]
+1: [, a, ab]
+2: tsugi
+3: abcdefghijklmnopqrstuvwxyz
 ```
 
 ## `sequence`
@@ -271,20 +271,20 @@ let main() {
     if n > 100 { break }
     small.push(n)
   }
-  say(small)
+  say("0: ", small)
 
   let down = sequence(state: Countdown(3), next: { var c in
     if c.left == 0 { return nil }
     c.left -= 1
     .some(c.left + 1)
   })
-  say(down.map { $0 })
+  say("1: ", down.map { $0 })
 }
 ```
 
 ```text
-[0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89]
-[3, 2, 1]
+0: [0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89]
+1: [3, 2, 1]
 ```
 
 - The result is an `Iterator<T>`, which is a `Sequence<T>`: `for` walks
@@ -311,19 +311,19 @@ declares. `World()` makes another.
 
 ```typescript
 let main() {
-  say(eval("let square(n:I64):I64 { n * n }"))
-  say(eval("square(12)"))
-  say(global.eval("square(1.5)"))
+  say("0: ", eval("let square(n:I64):I64 { n * n }"))
+  say("1: ", eval("square(12)"))
+  say("2: ", global.eval("square(1.5)"))
   var fresh = World()
-  say(fresh.eval("square(2)"))
+  say("3: ", fresh.eval("square(2)"))
 }
 ```
 
 ```text
-ok(())
-ok(144)
-err(1:8: argument 1 of `square` must be Int64, found Float64)
-err(1:1: unknown function `square`)
+0: ok(())
+1: ok(144)
+2: err(1:8: argument 1 of `square` must be Int64, found Float64)
+3: err(1:1: unknown function `square`)
 ```
 
 A program has `World`, `eval` and `global`, and the compiler and
@@ -339,16 +339,16 @@ stands.
 ```typescript
 let main() {
   let found:I64? = nil
-  say(found)
-  say(found ?? 0)
-  say(true && !false)
+  say("0: ", found)
+  say("1: ", found ?? 0)
+  say("2: ", true && !false)
 }
 ```
 
 ```text
-nil
-0
-true
+0: nil
+1: 0
+2: true
 ```
 
 ## Types and conversions
@@ -390,22 +390,22 @@ A type's name, called, converts to it:
 
 ```typescript
 let main() {
-  say(I64(3.99))
-  say(U8(200) &+ U8(100))
-  say(F64(7) / 2.0)
-  say(F64('1.5e3'))
-  say(Byte(65))
-  say(Set([3, 1, 3]).count)
+  say("0: ", I64(3.99))
+  say("1: ", U8(200) &+ U8(100))
+  say("2: ", F64(7) / 2.0)
+  say("3: ", F64('1.5e3'))
+  say("4: ", Byte(65))
+  say("5: ", Set([3, 1, 3]).count)
 }
 ```
 
 ```text
-3
-44
-3.5
-1500
-A
-2
+0: 3
+1: 44
+2: 3.5
+3: 1500
+4: A
+5: 2
 ```
 
 A conversion to an integer type traps when the number does not fit, as

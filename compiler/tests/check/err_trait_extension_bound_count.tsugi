@@ -1,0 +1,10 @@
+// It names each of the trait's parameters.
+trait Container<Item> { let .items():[Item] }
+extend Container<T:Printable> {
+  let .labels():[Bytes] { .items().map { $0.text().bytes } }
+}
+struct Opaque { .n:I64 }
+struct Box<T> { .held:[T] }
+extend Box<T>:Container<T> { let .items():[T] { .held } }
+extend Container<A, B> { let .none():I64 { 0 } }
+let main() { }

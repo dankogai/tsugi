@@ -1,0 +1,4 @@
+// A trait without parameters has none to name.
+trait Named { let .name:Bytes }
+extend Named<T:Printable> { let .loud:Bytes { .name } }
+let main() { }

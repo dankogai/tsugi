@@ -1,0 +1,1 @@
+err_trait_extension_bound_none.tsugi:3:8: error: `Named` takes 0 type argument(s), found 1

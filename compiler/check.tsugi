@@ -1933,8 +1933,7 @@ let declareTraits(program:ast.Program, var info:Info) {
 let extendedTrait(info:Info, d:ast.ImplDecl):Bytes {
   if present(d.forTrait) { return '' }
   match d.target {
-    .namedType(pos, name, q, args, _, _) => {
-      if args.count > 0 { return '' }
+    .namedType(pos, name, q, _, _, _) => {
       if !present(q) && isType(info, ast.bare(d.mod, name)) {
         return ''
       }
@@ -1969,10 +1968,15 @@ let declareDefaults(
   full:Bytes,
 ) {
   var t = ast.sure(info.traits[full])
-  if d.tparams.count > 0 {
+  // `extend Sequence<Element:Comparable>` names the trait's parameters
+  // again, as it likes, and gives its functions only where they are of
+  // those traits.
+  let named = d.tparams.count > 0
+  if named && d.tparams.count != t.params.count {
     ast.fail(
-      d.tparams[0].pos,
-      'an extension of a trait has the trait\'s own type parameters',
+      typePos(d.target),
+      '`' ++ t.short ++ '` takes ' ++ t.params.count.text().bytes ++
+        ' type argument(s), found ' ++ d.tparams.count.text().bytes,
     )
   }
   if d.globals.count > 0 {
@@ -1980,6 +1984,22 @@ let declareDefaults(
   }
   let me = ast.Type.paramTy(name: 'Self')
   selfType = .some(me)
+  var scope = ['Self']
+  var asked:[[Bytes]] = []
+  var askedArgs:[[[ast.Type]]] = []
+  if named {
+    scope = scope ++ typeParams(d.tparams, info, d.mod)
+    asked = boundsOf(d.tparams, info, d.mod)
+    askedArgs = boundArgsOf(d.tparams, info, d.mod, scope)
+  } else {
+    scope = scope ++ t.params
+    let none:[Bytes] = []
+    let nothing:[[ast.Type]] = []
+    for _ in t.params {
+      asked.push(none)
+      askedArgs.push(nothing)
+    }
+  }
   for var m in d.methods {
     // The `set` of a subscript is a function of the type, given the
     // variable to change.
@@ -2010,12 +2030,7 @@ let declareDefaults(
     if m.short.startsWith('[') && !m.short.endsWith('=') {
       // The subscripts of a trait, asked for or given, are told apart
       // by what they take, as a type's are.
-      let takes = resolveType(
-        info,
-        d.mod,
-        ['Self'] ++ t.params,
-        m.params[1].ty,
-      )
+      let takes = resolveType(info, d.mod, scope, m.params[1].ty)
       for other in info.fns.keys() {
         if !other.startsWith(full ++ '::[') || !other.endsWith(']') {
           continue
@@ -2031,12 +2046,12 @@ let declareDefaults(
         }
       }
     }
-    var outer = [ast.TypeParam { name: 'Self', pos: m.pos, bounds: [] }]
-    for p in t.params {
+    var outer:[ast.TypeParam] = []
+    for p in scope {
       outer.push(ast.TypeParam { name: p, pos: m.pos, bounds: [] })
     }
     let all = outer ++ m.tparams
-    let names = ['Self'] ++ t.params ++ typeParams(m.tparams, info, d.mod)
+    let names = scope ++ typeParams(m.tparams, info, d.mod)
     for p in m.tparams {
       if ast.indexOf(names, p.name) < outer.count {
         ast.fail(
@@ -2046,20 +2061,14 @@ let declareDefaults(
       }
     }
     var given:[ast.Type] = []
-    for p in t.params { given.push(.paramTy(name: p)) }
-    let none:[Bytes] = []
-    let nothing:[[ast.Type]] = []
+    for n in 1 ..< scope.count { given.push(.paramTy(name: scope[n])) }
     // `Self` has the traits this one refines too.
     let supers = refined(info, full)
     let unasked:[ast.Type] = []
     var mine = [given]
     for _ in supers { mine.push(unasked) }
-    var bounds:[[Bytes]] = [[full] ++ supers]
-    var boundArgs:[[[ast.Type]]] = [mine]
-    for p in t.params {
-      bounds.push(none)
-      boundArgs.push(nothing)
-    }
+    let bounds:[[Bytes]] = [[full] ++ supers] ++ asked
+    let boundArgs:[[[ast.Type]]] = [mine] ++ askedArgs
     var params:[ast.Type] = []
     for p in m.params { params.push(resolveType(info, d.mod, names, p.ty)) }
     if m.local && keeps(d.mod) { info.local[name] = d.mod.name }
@@ -2812,7 +2821,7 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
         // the type's extension for that trait settles: any after those
         // are the function's own.
         let renamed = ast.bind(from.tparams, mine)
-        let settled = settle(info, r, mine, giving)
+        let settled = settle(info, r, mine, giving, g)
         let had = if subscript { theirs } else { has }
         fit(
           info,
@@ -2830,6 +2839,7 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
           settable,
         )
         everywhere(info, r, made, had, from.bounds, from.boundArgs, renamed)
+        wherever(info, r, made, had, g, gives.params.count, settled)
         forward(
           var program,
           var info,
@@ -2875,14 +2885,21 @@ let adopt(var program:ast.Program, var info:Info, r:Refines) {
   }
 }
 
-// The parameters of the trait `t`, as the extension of the type of `r`
-// for that trait settles them, and `Self`.
-let settle(info:Info, r:Refines, mine:[ast.Type], t:Bytes):[Bytes:ast.Type] {
+// `Self` and the parameters of the trait `t`, by the names that `g`, a
+// function its extension gives, has for them, as the extension of the
+// type of `r` for that trait settles them.
+let settle(
+  info:Info,
+  r:Refines,
+  mine:[ast.Type],
+  t:Bytes,
+  g:FnSig,
+):[Bytes:ast.Type] {
   let gives = ast.sure(info.traits[t])
   let from = ast.sure(info.impls[implKey(t, r.head)])
   let renamed = ast.bind(from.tparams, mine)
   ast.bind(
-    ['Self'] ++ gives.params,
+    g.tparams.slice(0, 1 + gives.params.count),
     [r.target] ++ ast.substAll(from.traitArgs, renamed),
   )
 }
@@ -2902,7 +2919,7 @@ let gift(
     for short in gives.defaults.keys() {
       if !short.startsWith('[') || short.endsWith(']') == set { continue }
       let g = ast.sure(info.fns[ast.sure(gives.defaults[short])])
-      let theirs = ast.subst(g.params[1], settle(info, r, mine, t))
+      let theirs = ast.subst(g.params[1], settle(info, r, mine, t, g))
       if subscriptHead(theirs) == subscriptHead(takes) { return (t, short) }
     }
   }
@@ -2973,6 +2990,51 @@ let everywhere(
           r.pos,
           '`' ++ r.shown ++ '` has `' ++ name ++ '` only where `' ++
             made.tparams[i] ++ '` is `' ++ ast.sure(info.traits[b]).short ++
+            '`: this extension must ask for that too',
+        )
+      }
+    }
+  }
+}
+
+// Fails unless `name`, which an extension of a trait gives as `g`, is
+// there for every type the extension of `r` is for: what `g` asks of the
+// trait's `n` parameters, which `settled` has as the type makes them,
+// this extension asks of the type parameter of its own that one is. Of
+// any other type, the call in the function that passes it on is refused.
+let wherever(
+  info:Info,
+  r:Refines,
+  made:ImplInfo,
+  name:Bytes,
+  g:FnSig,
+  n:I64,
+  settled:[Bytes:ast.Type],
+) {
+  for i in 1 ..< n + 1 {
+    let k = match ast.sure(settled[g.tparams[i]]) {
+      .paramTy(p) => ast.indexOf(made.tparams, p),
+      _ => -1,
+    }
+    if k < 0 { continue }
+    for j in 0 ..< g.bounds[i].count {
+      let b = g.bounds[i][j]
+      let at = ast.indexOf(made.bounds[k], b)
+      var theirs:[ast.Type] = []
+      if i < g.boundArgs.count && j < g.boundArgs[i].count {
+        theirs = ast.substAll(g.boundArgs[i][j], settled)
+      }
+      var ours:[ast.Type] = []
+      if at >= 0 && k < made.boundArgs.count && at < made.boundArgs[k].count {
+        ours = made.boundArgs[k][at]
+      }
+      var same = at >= 0 && theirs.count == ours.count
+      if same { same = unifyAll(theirs, ours) }
+      if !same {
+        ast.fail(
+          r.pos,
+          '`' ++ r.shown ++ '` has `' ++ name ++ '` only where `' ++
+            made.tparams[k] ++ '` is `' ++ ast.sure(info.traits[b]).short ++
             '`: this extension must ask for that too',
         )
       }

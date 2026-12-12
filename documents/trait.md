@@ -449,8 +449,9 @@ let main() {
 
 ## Extending a trait
 
-`extend Trait { ... }`, with no type before the colon and none after,
-gives functions and properties to every type that implements the trait.
+`extend Trait { ... }`, with a trait where a type would be and none
+after a colon, gives functions and properties to every type that
+implements the trait.
 Their bodies use what the trait asks for, so a type writes the one
 function the trait needs and has all the others.
 
@@ -514,6 +515,9 @@ let main() {
   variables.
 - A trait may be extended in any file, any number of times, but with
   each name once.
+- An extension may ask something of the trait's parameters,
+  `extend Sequence<Element:Comparable>`:
+  [below](#extensions-with-bounds).
 
 ## Traits with parameters
 
@@ -573,6 +577,82 @@ let main() {
   with a type parameter that is then whatever the type makes it.
 - A type implements a trait once, so its arguments follow from the
   type: a `Pair` is a `Container<I64>` and nothing else.
+
+## Extensions with bounds
+
+An extension of a trait may name the trait's parameters again and say
+what they must be. What it gives is then there only for the types of
+the trait that make them so.
+
+```typescript
+trait Container<Item> {
+  let .items():[Item]
+}
+
+// For every Container.
+extend Container {
+  let .size:I64 { .items().count }
+}
+
+// Only where the items are Printable.
+extend Container<Item:Printable> {
+  let .labels():[Text] { .items().map { $0.text() } }
+}
+
+// The parameter under another name, and another trait.
+extend Container<E:Comparable> {
+  let .largest:E? { .items().sorted { $0 > $1 }.first }
+}
+
+struct Opaque { .n:I64 }
+
+struct Box<T> { .held:[T] }
+extend Box<T>:Container<T> {
+  let .items():[T] { .held }
+}
+
+let top<C:Container<E>, E:Comparable>(c:C):E? { c.largest }
+
+// A standard trait is extended the same way.
+extend Sequence<Element:Comparable> {
+  let .least:Element? { .sorted { $0 < $1 }.first }
+}
+
+let main() {
+  say("0: ", Box([3, 9, 4]).labels())
+  say("1: ", Box([3, 9, 4]).largest)
+  say("2: ", Box([Opaque(1)]).size)
+  say("3: ", top(Box(['b', 'a'])))
+  say("4: ", [2.5, 1.5].least)
+  say("5: ", 'tsugi'.least)
+}
+```
+
+```text
+0: [3, 9, 4]
+1: some(9)
+2: 1
+3: some(b)
+4: some(1.5)
+5: some(g)
+```
+
+- It names every parameter of the trait, in order, under the trait's
+  names or its own, `E` for `Item`, and follows each with the traits it
+  asks for, if any: `extend Table<K, V:Printable>`.
+- `Box([Opaque(1)])` has `size` and neither of the others:
+  `.labels()` on it is refused, "`Opaque` does not implement
+  `Printable`".
+- A generic function has them where it asks its own type parameter for
+  the same, as `top` does; without `E:Comparable` the answer is "`E` is
+  not known to implement `Comparable`; declare it `E:Comparable`".
+- Inside, the parameter is of those traits, and what another extension
+  gives under the same bounds can be called.
+- A trait still has each name once, whatever its extensions ask for:
+  not one `labels` for `Printable` items and another for the rest.
+- An extension that [counts](#what-the-type-already-has) such a
+  function for another trait asks its type parameter for the same:
+  `extend Box<T:Printable>:Labelled {}`.
 
 ## Generic functions
 
@@ -1288,7 +1368,8 @@ types are a table instead:
 ## What a trait does not have
 
 - A trait refines only traits without type parameters.
-- A trait's parameters cannot have bounds.
+- A trait's parameters cannot have bounds where it is declared; an
+  [extension of it](#extensions-with-bounds) can.
 - A trait is not a type: there is no value "of some `Described`", only
   generic functions over types that implement it.
 - A type has one function of each name, so it implements two traits

@@ -1,0 +1,37 @@
+// What an extension of another module's trait gives where the trait's
+// parameter is of a trait: on that module's type, on one of this
+// file's, and counted for a trait of this file.
+use stores
+
+struct Tape<T> { .cells:[T] }
+extend Tape<T>:stores.Stored<T> {
+  let .all():[T] { .cells }
+}
+
+// This file's own, for the same trait.
+extend stores.Stored<E:Equatable> {
+  let .holds(x:E):Bool {
+    for y in .all() { if x == y { return true } }
+    false
+  }
+}
+
+trait Listed {
+  let .listed():Bytes
+}
+extend Tape<T:Printable>:Listed {}
+extend stores.Shelf:Listed {}
+
+let shown<L:Listed>(x:L):Bytes { '<' ++ x.listed() ++ '>' }
+
+let main() {
+  let shelf = stores.Shelf(['b', 'a'])
+  say(shelf.listed())
+  say(stores.lowest(shelf))
+  say(shelf.holds('a'))
+  let tape = Tape([1.5, 2.5])
+  say(tape.listed())
+  say(tape.holds(3.5))
+  say(shown(tape))
+  say(shown(shelf))
+}

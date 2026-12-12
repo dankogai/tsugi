@@ -990,9 +990,9 @@ parameters have no bounds.
 extend Trait { let .name(...) ... { body } ... }
 ```
 
-An extension whose target is a trait, with no type parameters and no
-second trait, gives functions and properties of values, and
-[subscripts](#subscripts), to every type that implements the trait.
+An extension whose target is a trait, with no second trait, gives
+functions and properties of values, and [subscripts](#subscripts), to
+every type that implements the trait.
 
 - In it `self` has the type `Self`, a type parameter bound by the trait,
   and the trait's own parameters are in scope by their names. Its
@@ -1007,6 +1007,12 @@ second trait, gives functions and properties of values, and
   the trait, and `T::(infix ±)(a, b)`, call the trait's, unless the type
   has its own.
 - A trait has each such name once, and none that it also asks for.
+- `extend Trait<A:Bound, B> { ... }` names every parameter of the trait
+  again, in order and by any names, each with the traits it asks for.
+  Those names are then the ones in scope, and what the extension gives
+  is there only for a type that makes the parameters of those traits:
+  for a type parameter, where its own bounds say so. Without `<...>`
+  the trait's own names are in scope and nothing is asked.
 - An extension that names the trait may declare a function that an
   extension of the trait gives; it is then the type's own.
 

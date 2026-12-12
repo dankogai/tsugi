@@ -1,0 +1,18 @@
+// Evaluated code extends a trait where its parameter is of a trait.
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
+let show(var w:World, src:Bytes) {
+  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).text().bytes))
+}
+
+var w = World()
+show(var w, 'trait Held<E> { let .all():[E] }')
+show(var w, 'extend Held<E:Comparable> {' ++
+  ' let .top:E? { .all().sorted { $0 > $1 }.first } }')
+show(var w, 'struct Box<T> { .held:[T] }')
+show(var w, 'extend Box<T>:Held<T> { let .all():[T] { .held } }')
+show(var w, 'Box([3, 9, 4]).top')
+show(var w, 'struct Opaque { .n:I64 }')
+show(var w, 'Box([Opaque(1)]).top')
+show(var w, 'extend Sequence<Element:Comparable> {' ++
+  ' let .least:Element? { .sorted { $0 < $1 }.first } }')
+show(var w, '[2.5, 1.5].least')

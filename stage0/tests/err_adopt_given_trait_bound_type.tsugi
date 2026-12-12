@@ -1,0 +1,13 @@
+// And not for a type that makes the trait's parameter something else.
+trait Container<Item> { let .items():[Item] }
+extend Container<T:Printable> {
+  let .labels():[Bytes] { .items().map { $0.text().bytes } }
+}
+struct Opaque { .n:I64 }
+struct Box<T> { .held:[T] }
+extend Box<T>:Container<T> { let .items():[T] { .held } }
+trait Labelled { let .labels():[Bytes] }
+struct Bag { .held:[Opaque] }
+extend Bag:Container<Opaque> { let .items():[Opaque] { .held } }
+extend Bag:Labelled {}
+let main() { }

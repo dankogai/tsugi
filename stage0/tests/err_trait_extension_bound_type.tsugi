@@ -1,0 +1,10 @@
+// What the extension gives is not there for a type that makes the
+// trait's parameter no Printable.
+trait Container<Item> { let .items():[Item] }
+extend Container<T:Printable> {
+  let .labels():[Bytes] { .items().map { $0.text().bytes } }
+}
+struct Opaque { .n:I64 }
+struct Box<T> { .held:[T] }
+extend Box<T>:Container<T> { let .items():[T] { .held } }
+let main() { say(Box([Opaque(1)]).labels()) }

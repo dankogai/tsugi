@@ -1,0 +1,20 @@
+// A trait, what its extension gives where the parameter is Printable,
+// and something of the kind that the module keeps to itself.
+export trait Stored<E> {
+  let .all():[E]
+}
+
+export extend Stored<E:Printable> {
+  let .listed():Bytes { .all().map { $0.text().bytes }.joined(separator: ' ') }
+}
+
+extend Stored<E:Comparable> {
+  let .first:E? { .all().sorted { $0 < $1 }.first }
+}
+
+export struct Shelf { .books:[Bytes] }
+extend Shelf:Stored<Bytes> {
+  let .all():[Bytes] { .books }
+}
+
+export let lowest(s:Shelf):Bytes? { s.first }

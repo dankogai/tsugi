@@ -1,0 +1,10 @@
+// Nor for a type parameter that is not asked for it.
+trait Container<Item> { let .items():[Item] }
+extend Container<T:Printable> {
+  let .labels():[Bytes] { .items().map { $0.text().bytes } }
+}
+struct Opaque { .n:I64 }
+struct Box<T> { .held:[T] }
+extend Box<T>:Container<T> { let .items():[T] { .held } }
+let f<C:Container<E>, E>(c:C):[Bytes] { c.labels() }
+let main() { }

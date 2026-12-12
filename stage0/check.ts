@@ -1518,9 +1518,7 @@ export function check(program: Program): Info {
   // own. They are known before the types' own extensions are looked at.
   const extended = (d: ImplDecl): string | undefined => {
     const t = d.target;
-    if (d.trait !== undefined || t.k !== "name" || t.args.length > 0) {
-      return undefined;
-    }
+    if (d.trait !== undefined || t.k !== "name") return undefined;
     if (t.mod === undefined && isType(info, bare(d.mod, t.name))) {
       return undefined;
     }
@@ -1538,10 +1536,15 @@ export function check(program: Program): Info {
     const full = extended(d);
     if (full === undefined) continue;
     const trait = info.traits.get(full)!;
-    if (d.tparams.length > 0) {
+    // `extend Sequence<Element:Comparable>` names the trait's parameters
+    // again, as it likes, and gives its functions only where they are
+    // of those traits.
+    const named = d.tparams.length > 0;
+    if (named && d.tparams.length !== trait.params.length) {
       fail(
-        d.tparams[0].pos,
-        "an extension of a trait has the trait's own type parameters",
+        d.target.pos,
+        "`" + trait.short + "` takes " + trait.params.length +
+          " type argument(s), found " + d.tparams.length,
       );
     }
     if (d.globals.length > 0) {
@@ -1549,6 +1552,15 @@ export function check(program: Program): Info {
     }
     const self: Type = { k: "param", name: "Self" };
     selfType = self;
+    const mine = ["Self"].concat(
+      named ? typeParams(d.tparams, info, d.mod) : trait.params,
+    );
+    const asked = named
+      ? boundsOf(d.tparams, info, d.mod)
+      : trait.params.map((): string[] => []);
+    const askedArgs = named
+      ? boundArgsOf(d.tparams, info, d.mod, mine)
+      : trait.params.map((): Type[][] => []);
     for (const m of d.methods) {
       // The `set` of a subscript is a function of the type, given the
       // variable to change.
@@ -1584,12 +1596,7 @@ export function check(program: Program): Info {
       if (m.short.startsWith("[") && !m.short.endsWith("=")) {
         // The subscripts of a trait, asked for or given, are told apart
         // by what they take, as a type's are.
-        const takes = resolveType(
-          info,
-          d.mod,
-          ["Self", ...trait.params],
-          m.params[1].ty,
-        );
+        const takes = resolveType(info, d.mod, mine, m.params[1].ty);
         for (const [other, f] of info.fns) {
           if (
             other.startsWith(full + "::[") && other.endsWith("]") &&
@@ -1603,35 +1610,29 @@ export function check(program: Program): Info {
           }
         }
       }
-      const outer: TypeParam[] = ["Self", ...trait.params].map((name) => ({
+      const outer: TypeParam[] = mine.map((name) => ({
         name,
         pos: m.pos,
         bounds: [],
       }));
       const all = outer.concat(m.tparams);
-      const names = ["Self", ...trait.params].concat(
-        typeParams(m.tparams, info, d.mod),
-      );
+      const names = mine.concat(typeParams(m.tparams, info, d.mod));
       for (const p of m.tparams) {
         if (names.indexOf(p.name) < outer.length) {
           fail(p.pos, "type parameter `" + p.name + "` is defined twice");
         }
       }
-      const given = trait.params.map((name): Type => ({ k: "param", name }));
+      const given = mine.slice(1).map((name): Type => ({ k: "param", name }));
       // `Self` has the traits this one refines too.
       const supers = refined(info, full);
       if (m.local && keeps(d.mod)) info.local.set(name, d.mod.name);
       info.fns.set(name, {
         tparams: names,
-        bounds: [[full, ...supers], ...trait.params.map(() => [])].concat(
+        bounds: [[full, ...supers], ...asked].concat(
           boundsOf(m.tparams, info, d.mod),
         ),
-        boundArgs: [
-          [given, ...supers.map(() => [])],
-          ...trait.params.map(() => []),
-        ].concat(
-          boundArgsOf(m.tparams, info, d.mod, names),
-        ),
+        boundArgs: [[given, ...supers.map((): Type[] => [])], ...askedArgs]
+          .concat(boundArgsOf(m.tparams, info, d.mod, names)),
         params: m.params.map((p) => resolveType(info, d.mod, names, p.ty)),
         ret: m.ret ? resolveType(info, d.mod, names, m.ret) : UNIT,
         self: m.self === true,
@@ -2203,13 +2204,14 @@ export function check(program: Program): Info {
       // of that trait: `plusChecked` of an Integer. A subscript it gives
       // is the one that takes the same, whatever it is named there.
       let theirs = name;
-      // The trait's own parameters, as the type's extension for that
-      // trait settles them, and `Self`.
-      const settle = (t: string) => {
+      // `Self` and the trait's own parameters, by the names that `g`, a
+      // function its extension gives, has for them, as the type's
+      // extension for that trait settles them.
+      const settle = (t: string, g: FnSig) => {
         const gives = info.traits.get(t)!;
         const from = info.impls.get(implKey(t, r.head))!;
         const renamed = bind(from.tparams, mine);
-        const settled = bind(["Self", ...gives.params], [
+        const settled = bind(g.tparams.slice(0, 1 + gives.params.length), [
           r.target,
           ...from.traitArgs.map((t) => subst(t, renamed)),
         ]);
@@ -2223,10 +2225,8 @@ export function check(program: Program): Info {
             if (!short.startsWith("[") || short.endsWith("]") === set) {
               continue;
             }
-            const takes = subst(
-              info.fns.get(given)!.params[1],
-              settle(t).settled,
-            );
+            const g = info.fns.get(given)!;
+            const takes = subst(g.params[1], settle(t, g).settled);
             if (subscriptHead(takes) === subscriptHead(want.params[1])) {
               return [t, short];
             }
@@ -2243,9 +2243,9 @@ export function check(program: Program): Info {
         );
       }
       if (giving !== undefined) {
-        const { gives, from, renamed, settled } = settle(giving);
-        const given = gives.defaults.get(theirs)!;
+        const given = info.traits.get(giving)!.defaults.get(theirs)!;
         const g = info.fns.get(given)!;
+        const { gives, from, renamed, settled } = settle(giving, g);
         const reach = info.local.get(given);
         if (
           (reach === undefined || reach === r.d.mod.name) && !g.variadic
@@ -2255,6 +2255,32 @@ export function check(program: Program): Info {
           if (subscript) has = theirs;
           fit(g, 1 + gives.params.length, settled);
           everywhere(from.bounds, from.boundArgs, renamed);
+          // And what it asks of the trait's parameters, where one is a
+          // type parameter of this extension; of any other type, the
+          // call in the function that passes it on is refused.
+          for (let i = 1; i <= gives.params.length; i++) {
+            const arg = settled.get(g.tparams[i])!;
+            const k = arg.k === "param" ? r.impl.tparams.indexOf(arg.name) : -1;
+            if (k < 0) continue;
+            g.bounds[i].forEach((b, j) => {
+              const n = r.impl.bounds[k].indexOf(b);
+              const theirs = (g.boundArgs?.[i]?.[j] ?? []).map((t) =>
+                subst(t, settled)
+              );
+              const ours = n < 0 ? [] : r.impl.boundArgs[k]?.[n] ?? [];
+              if (
+                n < 0 || theirs.length !== ours.length ||
+                theirs.some((t, m) => !unify(t, ours[m]))
+              ) {
+                fail(
+                  r.pos,
+                  "`" + r.shown + "` has `" + has + "` only where `" +
+                    r.impl.tparams[k] + "` is `" + info.traits.get(b)!.short +
+                    "`: this extension must ask for that too",
+                );
+              }
+            });
+          }
           forward();
           continue;
         }

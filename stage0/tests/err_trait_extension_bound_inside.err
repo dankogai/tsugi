@@ -1,0 +1,1 @@
+err_trait_extension_bound_inside.tsugi:9:43: error: `Item` is not known to implement `Printable`; declare it `Item:Printable`

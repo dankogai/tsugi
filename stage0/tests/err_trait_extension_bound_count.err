@@ -1,0 +1,1 @@
+err_trait_extension_bound_count.tsugi:9:8: error: `Container` takes 1 type argument(s), found 2

@@ -1139,3 +1139,22 @@ counts by the same rule, so `extend Array<T>:Mapped<T> {}` is enough,
 hidden function that passes the call on has the type parameters too.
 The error "a trait's function cannot be generic" is gone, and a
 property, a subscript and the function of an operator still have none.
+
+Dan then asked about "Now let a trait's parameters have bounds", and
+was told that a bound on the trait itself is a promise every type of
+the trait keeps, so `trait Container<Item:Printable>` would leave no
+Container of anything else; that a `Sequence` should not need
+`Comparable` elements for `sorted()` to exist; and that the more
+useful thing is a bound on an extension of the trait, which was on no
+list. "Now let an extension of a trait carry a bound".
+`extend Container<Item:Printable> { ... }` names the trait's
+parameters again, by the trait's names or its own, and what it gives
+is there only for the types of the trait that make them so: a call on
+any other is refused where it is written, and a generic function has
+it where its own type parameter is asked for the same. The parser
+already read it, as it reads `extend Box<T:Printable>`; the checker
+had refused it with "an extension of a trait has the trait's own type
+parameters", which is gone. A trait still has each name once, whatever
+its extensions ask, and an extension that counts such a function for
+another trait must ask for the same. Core is as it was: nothing there
+uses the new form yet.

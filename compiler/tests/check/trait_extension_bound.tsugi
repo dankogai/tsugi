@@ -1,0 +1,116 @@
+// An extension of a trait names the trait's parameters again and says
+// what they must be: its functions are there only for the types of the
+// trait that make them so.
+trait Container<Item> {
+  let .items():[Item]
+}
+
+// For every Container.
+extend Container {
+  let .size:I64 { .items().count }
+}
+
+// Under the trait's own name for the parameter.
+extend Container<Item:Printable> {
+  let .labels():[Bytes] { .items().map { $0.text().bytes } }
+  // One of them calls another.
+  let .label:Bytes { .labels().joined(separator: '+') }
+}
+
+// Under a name of the extension's own, with two traits, a function with
+// a type parameter of its own, and a subscript.
+extend Container<E:Comparable + Printable> {
+  let .largest:E? {
+    var best:E? = nil
+    for x in .items() {
+      if let b = best { if x > b { best = .some(x) } } else { best = .some(x) }
+    }
+    best
+  }
+  let .above<N:Printable>(floor:E, note:N):[Bytes] {
+    var out:[Bytes] = []
+    for x in .items() {
+      if x > floor { out.push(note.text().bytes ++ x.text().bytes) }
+    }
+    out
+  }
+  let ([over:E]):I64 {
+    var n = 0
+    for x in .items() { if x > over { n += 1 } }
+    n
+  }
+}
+
+// A trait given a type: only a Container of some Sequence of I64.
+extend Container<S:Sequence<I64>> {
+  let .sums():[I64] { .items().map { $0.reduce(0) { $0 + $1 } } }
+}
+
+struct Opaque { .n:I64 }
+
+struct Pair { .a:I64, .b:I64 }
+extend Pair:Container<I64> {
+  let .items():[I64] { [.a, .b] }
+}
+
+struct Box<T> { .held:[T] }
+extend Box<T>:Container<T> {
+  let .items():[T] { .held }
+}
+
+// A generic function has them where it asks its type parameter for the
+// same.
+let biggest<C:Container<E>, E:Comparable + Printable>(c:C):E? { c.largest }
+let named<C:Container<E>, E:Printable>(c:C):Bytes { c.label }
+let count<C:Container<E>, E>(c:C):I64 { c.size }
+
+// Counted for another trait, where the extension asks for the same.
+trait Labelled {
+  let .labels():[Bytes]
+}
+extend Box<T:Printable>:Labelled {}
+extend Pair:Labelled {}
+let all<L:Labelled>(x:L):I64 { x.labels().count }
+
+// A trait of two parameters, of which one is asked something.
+trait Table<K, V> {
+  let .rows():[(K, V)]
+}
+extend Table<K, V:Printable> {
+  let .values():[Bytes] { .rows().map { $0.1.text().bytes } }
+}
+struct Ages { .held:[(Opaque, I64)] }
+extend Ages:Table<Opaque, I64> {
+  let .rows():[(Opaque, I64)] { .held }
+}
+
+// A standard trait is extended the same way.
+extend Sequence<Element:Comparable> {
+  let .least:Element? {
+    var best:Element? = nil
+    for x in self {
+      if let b = best { if x < b { best = .some(x) } } else { best = .some(x) }
+    }
+    best
+  }
+}
+
+let main() {
+  say(Pair(3, 4).labels())
+  say(Pair(3, 4).label)
+  say(Pair(3, 4).largest)
+  say(Box(['b', 'a']).largest)
+  say(Box([1, 5, 9]).above(4, true))
+  say(Box([1, 5, 9])[4])
+  say(Box([[1, 2], [3]]).sums())
+  // What asks nothing is there for any Container.
+  say(Box([Opaque(1)]).size)
+  say(count(Box([Opaque(1), Opaque(2)])))
+  say(biggest(Pair(7, 5)))
+  say(named(Box([1.5, 2.5])))
+  say(all(Box([true])) + all(Pair(1, 2)))
+  say(Ages([(Opaque(1), 30), (Opaque(2), 41)]).values())
+  say([3, 1, 2].least)
+  say('tsugi'.least)
+  say(['b': 1, 'a': 2].keys().least)
+}

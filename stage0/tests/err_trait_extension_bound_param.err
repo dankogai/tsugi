@@ -1,0 +1,1 @@
+err_trait_extension_bound_param.tsugi:9:41: error: `E` is not known to implement `Printable`; declare it `E:Printable`

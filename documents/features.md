@@ -357,7 +357,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   what the trait asks for; a type's own function of that name wins. A
   trait may take types, `trait Sequence<Element>`, which each type
   settles (`extend Array<T>:Sequence<T>`) and a bound may ask for
-  (`<S:Sequence<I64>>`)
+  (`<S:Sequence<I64>>`). An extension of a trait may ask something of
+  them, `extend Sequence<Element:Comparable> { ... }`, and what it gives
+  is there only for the types that make them so
 - sequences: arrays, maps, sets and `Bytes` are `Sequence`s, and so is any type
   with `iterator()`. Every one has `map`, `filter`, `reduce` and
   `flatMap`: `xs.filter { $0 > 1 }.map { $0 * 2 }`,

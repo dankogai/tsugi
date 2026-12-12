@@ -1,0 +1,1 @@
+err_trait_extension_bound_type.tsugi:10:18: error: `Opaque` does not implement `Printable`

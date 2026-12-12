@@ -1,0 +1,11 @@
+// An extension counts what the trait's gives only where it is given.
+trait Container<Item> { let .items():[Item] }
+extend Container<T:Printable> {
+  let .labels():[Bytes] { .items().map { $0.text().bytes } }
+}
+struct Opaque { .n:I64 }
+struct Box<T> { .held:[T] }
+extend Box<T>:Container<T> { let .items():[T] { .held } }
+trait Labelled { let .labels():[Bytes] }
+extend Box<T>:Labelled {}
+let main() { }

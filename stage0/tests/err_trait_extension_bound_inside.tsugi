@@ -1,0 +1,10 @@
+// Nor in an extension of the trait that does not ask for it.
+trait Container<Item> { let .items():[Item] }
+extend Container<T:Printable> {
+  let .labels():[Bytes] { .items().map { $0.text().bytes } }
+}
+struct Opaque { .n:I64 }
+struct Box<T> { .held:[T] }
+extend Box<T>:Container<T> { let .items():[T] { .held } }
+extend Container { let .twice():[Bytes] { .labels() ++ .labels() } }
+let main() { }

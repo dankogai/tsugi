@@ -271,7 +271,9 @@ let main() {
 - Each is worked out in Float64 and rounded once to the parts' type. They
   are within a few ulps of the true value, and keep the special values of
   C11's Annex G: the infinities, the `nan`s, and the sign of a zero on a
-  branch cut.
+  branch cut. Where Annex G leaves the sign of a zero open, the zero is
+  positive, so that the answer is the same on every machine: the sign of
+  a `nan` is the machine's, `-` on x86 and `+` on ARM.
 
 ```typescript
 let main() {

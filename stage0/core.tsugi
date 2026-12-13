@@ -3592,14 +3592,16 @@ let complexAcosh(z:Complex<F64>):Complex<F64> {
 }
 
 // atanh z, log((1 + z) / (1 - z)) / 2; past 2^500 it is 1/z + i pi/2.
-// With an infinity or a nan, as Annex G says.
+// With an infinity or a nan, as Annex G says. Where it leaves the sign of
+// a zero open, that of nan + i inf, the zero is positive: the sign of a nan
+// is the machine's, and the answer would differ from one to another.
 let complexAtanh(z:Complex<F64>):Complex<F64> {
   let x = z.real
   let y = z.imag
   let halfPi = 1.5707963267948966
   if infinite64(x) || infinite64(y) {
     let t = if y != y { y } else { copysign64(halfPi, y) }
-    return cplx(copysign64(0.0, x), t)
+    return cplx(if x != x { 0.0 } else { copysign64(0.0, x) }, t)
   }
   if x != x || y != y {
     if x == 0.0 { return cplx(x, y) }

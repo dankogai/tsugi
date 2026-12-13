@@ -1295,3 +1295,13 @@ it also sees that the files made from core and the compiler kept in
 `bootstrap/` are what stage0 makes of the sources now. wasmtime is
 pinned to 51.0.0, for its `latest` is whichever release came last,
 which was a patch of version 48.
+
+The first run of the CI passed on macOS and failed one test on Ubuntu,
+`complex_functions.tsugi`. WebAssembly leaves the sign of a `nan` made
+by arithmetic to the machine: `0.0 / 0.0` is negative on x86 and
+positive on ARM. `atanh(nan + inf.i)` gave its real part the sign of the
+`nan`, as Annex G allows, so it was `-0.0` on the one and `0.0` on the
+other. Now that zero is positive wherever Annex G leaves it open, and the
+test asks it of a negative `nan` too, which an ARM machine makes with
+`-`. And `bootstrap/test.sh` shows what differs when a test fails, where
+it only said that one did.

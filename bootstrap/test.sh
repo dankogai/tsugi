@@ -69,6 +69,7 @@ for source in *.tsugi */main.tsugi; do
     else
       failed=$((failed + 1))
       echo "FAIL $source: the error differs" >&2
+      diff "$base.err" "$work/err" | head -20 >&2 || true
     fi
     continue
   fi
@@ -97,6 +98,9 @@ for source in *.tsugi */main.tsugi; do
   else
     failed=$((failed + 1))
     echo "FAIL $source: status $status" >&2
+    # What it printed that it should not have, and what it did not.
+    diff "$base.out" "$work/out" | head -20 >&2 || true
+    diff "$wanted" "$work/err" | head -20 >&2 || true
   fi
 done
 echo "$passed passed, $failed failed"
@@ -176,6 +180,8 @@ for engine in deno node bun; do
         "$root/bin/tsugi-js" $program >"$work/out" 2>"$work/err" || true
       if ! cmp -s "$work/out" "$want" || [ -s "$work/err" ]; then
         echo "FAIL $source: built with --js, $engine prints something else" >&2
+        diff "$want" "$work/out" | head -20 >&2 || true
+        head -20 "$work/err" >&2
         exit 1
       fi
     done

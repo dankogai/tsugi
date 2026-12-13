@@ -45,6 +45,7 @@ let main() {
   say(asinh(Complex(real: inf, imag: inf)))
   say(acos(Complex(real: -inf, imag: 1.0)))
   say(atanh(Complex(real: nan, imag: inf)))
+  say(atanh(Complex(real: -nan, imag: inf)))
   // A generic function of ElementaryFunctions takes floats and complex
   // numbers alike.
   say(twice(0.5))

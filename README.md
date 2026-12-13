@@ -2,7 +2,9 @@
 
 # tsugi
 
-[![CI](https://github.com/dankogai/tsugi/actions/workflows/ci-ubuntu.yml/badge.svg)](https://github.com/dankogai/tsugi/actions/workflows/ci-ubuntu.yml)
+[![CI (Ubuntu)](https://github.com/dankogai/tsugi/actions/workflows/ci-ubuntu.yml/badge.svg)](https://github.com/dankogai/tsugi/actions/workflows/ci-ubuntu.yml)
+[![CI (macOS)](https://github.com/dankogai/tsugi/actions/workflows/ci-macos.yml/badge.svg)](https://github.com/dankogai/tsugi/actions/workflows/ci-macos.yml)
+[![stage0](https://github.com/dankogai/tsugi/actions/workflows/stage0.yml/badge.svg)](https://github.com/dankogai/tsugi/actions/workflows/stage0.yml)
 
 The tsugi programming language: statically typed, garbage-collected, with
 unions and pattern matching, compiled to WebAssembly.

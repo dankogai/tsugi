@@ -1,0 +1,48 @@
+# stage0, the compiler in TypeScript that tsugi was first built with, and its
+# golden tests, which take about an hour. tsugi builds itself, and ci.yml
+# tests that on every push; this runs only when asked, from the Actions tab
+# or by `gh workflow run stage0.yml`.
+name: stage0
+
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: The runners to use
+        type: choice
+        options: [both, ubuntu-latest, macos-latest]
+        default: both
+
+permissions:
+  contents: read
+
+jobs:
+  stage0:
+    name: stage0 (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.os == 'both' && '["ubuntu-latest", "macos-latest"]' || format('["{0}"]', inputs.os)) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    defaults:
+      run:
+        working-directory: stage0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Formatted
+        run: deno fmt --check *.ts ../host/*.js
+      - name: Type-checked
+        run: deno task check
+      # What is made from core.tsugi, the runtime and the compiler's sources
+      # is kept in compiler/, and must be what they make now.
+      - name: What is embedded is up to date
+        run: deno task embed && git diff --exit-code
+      # stage0 builds the compiler into the module kept in bootstrap/.
+      - name: stage0 builds bootstrap/tsugi.wasm
+        run: deno task bootstrap && git diff --exit-code
+      - name: The golden tests
+        run: deno task test

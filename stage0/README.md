@@ -13,6 +13,11 @@ deno task tsugi0 build tests/expr.tsugi   # write tests/expr.wasm
 deno task test                            # golden tests in tests/
 ```
 
+The CI does not run these on each push, for tsugi builds itself and
+`bootstrap/test.sh` tests that. They take about an hour; the `stage0`
+workflow runs them, with the format, the types and the files made from
+core, when asked: `gh workflow run stage0.yml`.
+
 | File         | Role                                                   |
 | ------------ | ------------------------------------------------------ |
 | `lexer.ts`   | source text to tokens                                  |

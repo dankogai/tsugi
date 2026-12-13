@@ -2,6 +2,8 @@
 
 # tsugi
 
+[![CI](https://github.com/dankogai/tsugi/actions/workflows/ci.yml/badge.svg)](https://github.com/dankogai/tsugi/actions/workflows/ci.yml)
+
 The tsugi programming language: statically typed, garbage-collected, with
 unions and pattern matching, compiled to WebAssembly.
 
@@ -136,6 +138,7 @@ compiler.
 | [documents](documents/README.md) | the tour, the reference and a page for each type |
 | [examples](examples/)    | whole programs                                         |
 | [benchmark](benchmark/README.md) | `BigInt` against the JavaScript engine's own, and vectors against numbers one at a time |
+| `.github/workflows`      | the CI: `ci.yml` runs `bootstrap/test.sh` on Ubuntu and macOS for each push and pull request that changes more than documents, and `stage0.yml` runs stage0's tests when asked |
 
 ## Past and future
 

@@ -1285,3 +1285,13 @@ lane, for no lane is wide enough to hold its products.
 files, which is to say that nobody else could use them. Dan chose the
 MIT License: the text is in `LICENSE`, the README ends by naming it,
 and the VS Code extension's `package.json` says it too.
+
+"Now set up the GitHub Actions CI", on Ubuntu and on macOS, where tsugi
+is written. tsugi builds itself, so `ci.yml` runs `bootstrap/test.sh`
+for each push to main and each pull request, and not for one that
+changes only documents, which no test reads. stage0, whose tests take
+an hour, has a workflow of its own, `stage0.yml`, run only when asked:
+it also sees that the files made from core and the compiler kept in
+`bootstrap/` are what stage0 makes of the sources now. wasmtime is
+pinned to 51.0.0, for its `latest` is whichever release came last,
+which was a patch of version 48.

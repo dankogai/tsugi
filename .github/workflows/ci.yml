@@ -1,0 +1,54 @@
+# The compiler, built by the one kept in bootstrap/, builds itself and is put
+# through the golden tests: bootstrap/test.sh, with wasmtime alone and then
+# with Deno, Node and Bun for what is built with `--js`. A push or pull
+# request that changes only documents is not run. stage0 is not run here:
+# stage0.yml runs it when asked.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - LICENSE
+      - assets/**
+  pull_request:
+    paths-ignore:
+      - "**.md"
+      - LICENSE
+      - assets/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request stops the run before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bootstrap:
+    name: bootstrap (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      # Pinned: wasmtime's `latest` is the release made last, which may be
+      # a patch of an older version.
+      - uses: bytecodealliance/actions/wasmtime/setup@v1
+        with:
+          version: "51.0.0"
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@v2
+      - name: The compiler builds itself and passes the golden tests
+        run: sh bootstrap/test.sh

@@ -1264,3 +1264,11 @@ written by Dan to show as much as fits: "function as just an object",
 line was `say(fizzbuzz(i))`; Claude suggested handing the function
 itself to `map`, `(1...15).map(fizzbuzz)`, so that it is a value there,
 and Dan chose that.
+
+"Add the i16x8 multiply the same way." `&*` of a `VI16x8` was already
+the one instruction `i16x8.mul`, but `*`, which traps, went lane by lane
+in core.tsugi. Now the eight products are worked out in lanes of 32
+bits, low half and high half, narrowed back the way that saturates,
+and compared with `i16x8.mul`: where they differ, a product did not
+fit. A hundred million steps of it went from 1.91 to 0.18 seconds in
+wasmtime.

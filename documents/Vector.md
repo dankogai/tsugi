@@ -103,13 +103,14 @@ so `&*` and `*` of a `VI8x16` are a few instructions: the bytes are
 multiplied into lanes of sixteen bits, which hold every product, and
 the low byte of each is the answer. `*` also narrows them to bytes the
 other way, which keeps a product that does not fit at the least or the
-greatest byte, and traps where the two differ. The rest are worked out
-in core.tsugi:
+greatest byte, and traps where the two differ. `*` of a `VI16x8` is
+done the same way in lanes of 32 bits, beside `&*`, which is its one
+instruction. The rest are worked out in core.tsugi:
 
 - `+`, `-` and `-v` of integers are the instruction that wraps around,
   and a few more that see whether a lane's sign came out wrong.
-- `*` of the other integers, `/`, `%` and `&/`, and `%` of floats are
-  worked out lane by lane, for WebAssembly divides no integers.
+- `*` of `Int32`s and `Int64`s, `/`, `%` and `&/`, and `%` of floats
+  are worked out lane by lane, for WebAssembly divides no integers.
 - `<<` and `>>` are `&<<` and `&>>` once the count is seen to.
 
 [benchmark/README.md](../benchmark/README.md#simd) measures what that

@@ -984,18 +984,22 @@ export function emit(program: Program, info: Info): string {
       locals.push("(local " + name + " " + localType(t) + ")");
       return name;
     }
-    // `l * r`, or `l &* r` if `checked` is false, of two vectors of bytes,
-    // of type `t`, which no one instruction multiplies: the products of
-    // the low eight lanes and of the high eight, each in a lane of sixteen
-    // bits, and then the low byte of each. `*` traps where a product does
-    // not fit, which is where narrowing it to a byte, which saturates,
-    // gives another byte.
-    function bytesTimes(checked: boolean, t: Type, l: string, r: string) {
+    // `l * r`, or `l &* r` if `checked` is false, of two vectors of bytes
+    // or of Int16s, of type `t`, worked out in lanes of twice the size,
+    // where every product fits: those of the low half of the lanes and of
+    // the high half. `&*` of bytes, which no one instruction multiplies,
+    // is then the low byte of each. `*` traps where a product does not
+    // fit, which is where narrowing the products, which saturates, gives
+    // other lanes than wrapping them around.
+    function vecTimes(checked: boolean, t: Type, l: string, r: string) {
+      const shape = t.k === "vec" ? t.shape : "";
+      const bytes = shape === "i8x16";
+      const wider = bytes ? "i16x8" : "i32x4";
       const a = temp(t);
       const b = temp(t);
       const half = (h: string) =>
-        "(i16x8.extmul_" + h + "_i8x16_s " + get(a, t) + " " + get(b, t) +
-        ")";
+        "(" + wider + ".extmul_" + h + "_" + shape + "_s " + get(a, t) +
+        " " + get(b, t) + ")";
       const set = "(block (result v128) (local.set " + a + " " + l +
         ") (local.set " + b + " " + r + ") ";
       const low = (x: string, y: string) =>
@@ -1006,10 +1010,13 @@ export function emit(program: Program, info: Info): string {
       const hi = temp(t);
       const out = temp(t);
       const [gl, gh, go] = [get(lo, t), get(hi, t), get(out, t)];
+      const wrapped = bytes
+        ? low(gl, gh)
+        : "(i16x8.mul " + get(a, t) + " " + get(b, t) + ")";
       return set + "(local.set " + lo + " " + half("low") + ") (local.set " +
-        hi + " " + half("high") + ") (local.set " + out + " " + low(gl, gh) +
-        ") (if (i32.eqz (i8x16.all_true (i8x16.eq " + go +
-        " (i8x16.narrow_i16x8_s " + gl + " " + gh +
+        hi + " " + half("high") + ") (local.set " + out + " " + wrapped +
+        ") (if (i32.eqz (" + shape + ".all_true (" + shape + ".eq " + go +
+        " (" + shape + ".narrow_" + wider + "_s " + gl + " " + gh +
         ")))) (then (unreachable))) " + go + ")";
     }
     // Whether `l` and `r`, of type `t`, are identical, which is `===`.
@@ -1640,8 +1647,12 @@ export function emit(program: Program, info: Info): string {
             return e.op === "!=" ? "(i32.eqz " + call + ")" : call;
           }
           if (lt.k === "vec") {
-            if (lt.shape === "i8x16" && (e.op === "*" || e.op === "&*")) {
-              return bytesTimes(e.op === "*", lt, l, r);
+            const bytes = lt.shape === "i8x16";
+            if (
+              (bytes && e.op === "&*") ||
+              (e.op === "*" && (bytes || lt.shape === "i16x8"))
+            ) {
+              return vecTimes(e.op === "*", lt, l, r);
             }
             return vecBinary(e.op, lt.shape, l, r);
           }

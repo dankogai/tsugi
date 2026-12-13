@@ -1317,11 +1317,6 @@ extend VI16x8 {
     vecOverflow((self & r) &>> 15 != VI16x8::zero)
     r
   }
-  let .times(b:VI16x8):VI16x8 {
-    VI16x8(self.0 * b.0, self.1 * b.1, self.2 * b.2, self.3 * b.3, self.4 * b.4\
-,
-      self.5 * b.5, self.6 * b.6, self.7 * b.7)
-  }
   let .div(b:VI16x8):VI16x8 {
     VI16x8(self.0 / b.0, self.1 / b.1, self.2 / b.2, self.3 / b.3, self.4 / b.4\
 ,

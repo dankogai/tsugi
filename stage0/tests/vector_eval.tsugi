@@ -29,6 +29,8 @@ let main() {
   show(var w, 'VI8x16(repeating: 100) &+ VI8x16(repeating: 100)')
   show(var w, 'VI8x16(repeating: 100) + VI8x16(repeating: 100)')
   show(var w, 'VI16x8(repeating: 300) * VI16x8(repeating: 300)')
+  show(var w, 'VI16x8(repeating: -256) * VI16x8(repeating: 128)')
+  show(var w, 'VI16x8(repeating: I16::min) * VI16x8(repeating: -1)')
   show(var w, 'VI8x16(repeating: -16) * VI8x16(repeating: 8)')
   show(var w, 'VI8x16(repeating: -128) * VI8x16(repeating: -1)')
   show(var w, 'VI8x16(repeating: 100) &* VI8x16(repeating: 3)')

@@ -600,7 +600,9 @@ work list. Nothing unreachable is emitted.
   `*` and `&*` of bytes, which it lacks, are the products in lanes of
   sixteen bits, `i16x8.extmul_low_i8x16_s` and `_high_`, and an
   `i8x16.shuffle` of their low bytes; `*` compares that with
-  `i8x16.narrow_i16x8_s` of them, which saturates. The checker makes
+  `i8x16.narrow_i16x8_s` of them, which saturates. `*` of Int16s is
+  the same in lanes of 32 bits, `i32x4.extmul_low_i16x8_s` and the
+  rest, beside an `i16x8.mul`. The checker makes
   the others calls of the vector's functions in core.tsugi, `a + b`
   being `a.plus(b)`, as it does for a struct.
 - **Unions.** `union T { .a, .b(I64) }` becomes an empty struct type `$T` and

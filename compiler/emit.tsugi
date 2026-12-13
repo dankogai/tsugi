@@ -1343,33 +1343,43 @@ extend Code {
     name
   }
 
-  // `l * r`, or `l &* r` if `checked` is false, of two vectors of bytes,
-  // of type `t`, which no one instruction multiplies: the products of the
-  // low eight lanes and of the high eight, each in a lane of sixteen bits,
-  // and then the low byte of each. `*` traps where a product does not
-  // fit, which is where narrowing it to a byte, which saturates, gives
-  // another byte.
-  var .bytesTimes(checked:Bool, t:ast.Type, l:Bytes, r:Bytes):Bytes {
+  // `l * r`, or `l &* r` if `checked` is false, of two vectors of bytes
+  // or of Int16s, of type `t`, worked out in lanes of twice the size, where
+  // every product fits: those of the low half of the lanes and of the high
+  // half. `&*` of bytes, which no one instruction multiplies, is then the
+  // low byte of each. `*` traps where a product does not fit, which is
+  // where narrowing the products, which saturates, gives other lanes than
+  // wrapping them around.
+  var .vecTimes(checked:Bool, t:ast.Type, l:Bytes, r:Bytes):Bytes {
+    let shape = ast.vecShape(t)
+    let bytes = shape == 'i8x16'
+    let wider = if bytes { 'i16x8' } else { 'i32x4' }
     let a = .temp(t)
     let b = .temp(t)
     let ga = localGet(a, t)
     let gb = localGet(b, t)
-    let low = '(i16x8.extmul_low_i8x16_s ' ++ ga ++ ' ' ++ gb ++ ')'
-    let high = '(i16x8.extmul_high_i8x16_s ' ++ ga ++ ' ' ++ gb ++ ')'
+    let of = '_' ++ shape ++ '_s ' ++ ga ++ ' ' ++ gb ++ ')'
+    let low = '(' ++ wider ++ '.extmul_low' ++ of
+    let high = '(' ++ wider ++ '.extmul_high' ++ of
     let set = '(block (result v128) (local.set ' ++ a ++ ' ' ++ l ++
       ') (local.set ' ++ b ++ ' ' ++ r ++ ') '
-    let bytes = '(i8x16.shuffle 0 2 4 6 8 10 12 14 16 18 20 22 24 26 28 30 '
-    if !checked { return set ++ bytes ++ low ++ ' ' ++ high ++ '))' }
+    let shuffle = '(i8x16.shuffle 0 2 4 6 8 10 12 14 16 18 20 22 24 26 28 30 '
+    if !checked { return set ++ shuffle ++ low ++ ' ' ++ high ++ '))' }
     let lo = .temp(t)
     let hi = .temp(t)
     let out = .temp(t)
     let gl = localGet(lo, t)
     let gh = localGet(hi, t)
     let go = localGet(out, t)
+    let wrapped = if bytes {
+      shuffle ++ gl ++ ' ' ++ gh ++ ')'
+    } else {
+      '(i16x8.mul ' ++ ga ++ ' ' ++ gb ++ ')'
+    }
     set ++ '(local.set ' ++ lo ++ ' ' ++ low ++ ') (local.set ' ++ hi ++
-      ' ' ++ high ++ ') (local.set ' ++ out ++ ' ' ++ bytes ++ gl ++ ' ' ++
-      gh ++ ')) (if (i32.eqz (i8x16.all_true (i8x16.eq ' ++ go ++
-      ' (i8x16.narrow_i16x8_s ' ++ gl ++ ' ' ++ gh ++
+      ' ' ++ high ++ ') (local.set ' ++ out ++ ' ' ++ wrapped ++
+      ') (if (i32.eqz (' ++ shape ++ '.all_true (' ++ shape ++ '.eq ' ++ go ++
+      ' (' ++ shape ++ '.narrow_' ++ wider ++ '_s ' ++ gl ++ ' ' ++ gh ++
       ')))) (then (unreachable))) ' ++ go ++ ')'
   }
 
@@ -2140,8 +2150,10 @@ extend Code {
     }
     if k == 'vec' {
       let shape = ast.vecShape(lt)
-      if shape == 'i8x16' && (op == '*' || op == '&*') {
-        return .bytesTimes(op == '*', lt, l, r)
+      let bytes = shape == 'i8x16'
+      let wide = op == '*' && (bytes || shape == 'i16x8')
+      if (bytes && op == '&*') || wide {
+        return .vecTimes(op == '*', lt, l, r)
       }
       return vecBinary(op, shape, l, r)
     }

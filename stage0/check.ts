@@ -406,13 +406,13 @@ function isFloat(t: Type): boolean {
 
 // Whether `op` on vectors of `shape` is a few instructions of
 // WebAssembly's: the arithmetic of floats, of integers the forms that wrap
-// around and the bits, and `*` of bytes, which is worked out in lanes of
-// twice the size. The rest are functions of the vector in core.tsugi,
-// which work out each lane as its number would: `a + b` is `a.plus(b)`,
-// and traps if a lane does not fit.
+// around and the bits, and `*` of bytes and of Int16s, which is worked
+// out in lanes of twice the size. The rest are functions of the vector in
+// core.tsugi, which work out each lane as its number would: `a + b` is
+// `a.plus(b)`, and traps if a lane does not fit.
 function vecNative(op: string, shape: string): boolean {
   if (shape[0] === "f") return ["+", "-", "*", "/"].includes(op);
-  if (op === "*") return shape === "i8x16";
+  if (op === "*") return shape === "i8x16" || shape === "i16x8";
   return ["&+", "&-", "&*", "&", "|", "~", "&<<", "&>>"].includes(op);
 }
 

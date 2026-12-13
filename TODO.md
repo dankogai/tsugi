@@ -115,8 +115,8 @@ golden tests there. What is left before stage0 can go:
   another, lane by lane and bit for bit; comparing lane by lane into a
   mask, and choosing by one; the functions of the floats, `sqrt`, `abs`,
   `min` and the rest; unsigned lanes; loading and storing them in
-  `Bytes`; and `&*` of bytes, and `*` of the integers, in a few
-  instructions rather than lane by lane.
+  `Bytes`; and `*` of the integers wider than a byte in a few
+  instructions rather than lane by lane, as it is of bytes.
 
 ## Hosts
 

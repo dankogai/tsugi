@@ -596,9 +596,13 @@ work list. Nothing unreachable is emitted.
 - **Vectors.** `VI32x4(a, b, c, d)` is a `splat` of `a` and a
   `replace_lane` of each lane after it, and `v.2` an `extract_lane`. The
   operators that WebAssembly has for the shape are its instructions,
-  `&+` an `i32x4.add` and `==` an `i32x4.eq` under `i32x4.all_true`; the
-  checker makes the others calls of the vector's functions in core.tsugi,
-  `a + b` being `a.plus(b)`, as it does for a struct.
+  `&+` an `i32x4.add` and `==` an `i32x4.eq` under `i32x4.all_true`.
+  `*` and `&*` of bytes, which it lacks, are the products in lanes of
+  sixteen bits, `i16x8.extmul_low_i8x16_s` and `_high_`, and an
+  `i8x16.shuffle` of their low bytes; `*` compares that with
+  `i8x16.narrow_i16x8_s` of them, which saturates. The checker makes
+  the others calls of the vector's functions in core.tsugi, `a + b`
+  being `a.plus(b)`, as it does for a struct.
 - **Unions.** `union T { .a, .b(I64) }` becomes an empty struct type `$T` and
   final subtypes `$T.a` and `$T.b`. Constructing is `struct.new`; matching is
   `ref.test` and `ref.cast`. Comparing with a choice that holds nothing,

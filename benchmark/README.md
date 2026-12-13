@@ -116,35 +116,38 @@ faster the vector is.
 
 | Work | Numbers | V8 scalar | V8 vector | | wasmtime scalar | wasmtime vector | |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| wrap | 2 `I64` / `VI64x2` | 19 ms | 62 ms | 0.3x | 15 ms | 61 ms | 0.2x |
-| check | 2 `I64` / `VI64x2` | 21 ms | 30 ms | 0.7x | 50 ms | 112 ms | 0.4x |
-| wrap | 4 `I32` / `VI32x4` | 46 ms | 15 ms | 3.0x | 20 ms | 25 ms | 0.8x |
-| check | 4 `I32` / `VI32x4` | 46 ms | 29 ms | 1.6x | 101 ms | 112 ms | 0.9x |
-| wrap | 8 `I16` / `VI16x8` | 62 ms | 15 ms | 4.1x | 41 ms | 25 ms | 1.6x |
-| check | 8 `I16` / `VI16x8` | 87 ms | 29 ms | 3.0x | 198 ms | 112 ms | 1.8x |
-| wrap | 16 `I8` / `VI8x16` | 108 ms | 282 ms | 0.4x | 81 ms | 245 ms | 0.3x |
-| check | 16 `I8` / `VI8x16` | 169 ms | 29 ms | 5.9x | 393 ms | 112 ms | 3.5x |
-| float | 2 `F64` / `VF64x2` | 36 ms | 36 ms | 1.0x | 35 ms | 35 ms | 1.0x |
-| float | 4 `F32` / `VF32x4` | 36 ms | 36 ms | 1.0x | 35 ms | 35 ms | 1.0x |
+| wrap | 2 `I64` / `VI64x2` | 17 ms | 61 ms | 0.3x | 16 ms | 62 ms | 0.3x |
+| check | 2 `I64` / `VI64x2` | 21 ms | 30 ms | 0.7x | 51 ms | 113 ms | 0.4x |
+| wrap | 4 `I32` / `VI32x4` | 46 ms | 15 ms | 3.0x | 21 ms | 26 ms | 0.8x |
+| check | 4 `I32` / `VI32x4` | 46 ms | 29 ms | 1.6x | 102 ms | 113 ms | 0.9x |
+| wrap | 8 `I16` / `VI16x8` | 62 ms | 15 ms | 4.1x | 42 ms | 27 ms | 1.6x |
+| check | 8 `I16` / `VI16x8` | 87 ms | 29 ms | 3.1x | 200 ms | 113 ms | 1.8x |
+| wrap | 16 `I8` / `VI8x16` | 108 ms | 36 ms | 3.0x | 83 ms | 48 ms | 1.7x |
+| check | 16 `I8` / `VI8x16` | 171 ms | 29 ms | 6.0x | 395 ms | 114 ms | 3.5x |
+| float | 2 `F64` / `VF64x2` | 36 ms | 36 ms | 1.0x | 37 ms | 37 ms | 1.0x |
+| float | 4 `F32` / `VF32x4` | 36 ms | 36 ms | 1.0x | 37 ms | 37 ms | 1.0x |
 
-Starting a program that does nothing: 0.28 ms in V8, 8.36 ms in wasmtime.
+Starting a program that does nothing: 0.24 ms in V8, 6.95 ms in wasmtime.
 
 Measured on an Apple M1 with Deno 2.9.8 (V8 15.0) and wasmtime 51.0.0.
 
 What the numbers say:
 
 - A vector pays where there are many lanes and its work is the
-  machine's: eight `Int16`s are 4 times faster in V8 and 1.6 to 1.8
-  times in wasmtime, sixteen `Int8`s checked 6 and 3.5 times. A step on
-  a vector takes about the same time whatever its shape; a step on the
-  numbers one at a time takes longer the more of them there are,
-  and longer still for a size smaller than 64 bits, which is wrapped
-  or checked once more after each operation.
+  machine's: eight `Int16`s are 3 to 4 times faster in V8 and 1.6 to
+  1.8 times in wasmtime, sixteen `Int8`s 3 to 6 times and 1.7 to 3.5.
+  A step on a vector takes about the same time whatever its shape; a
+  step on the numbers one at a time takes longer the more of them there
+  are, and longer still for a size smaller than 64 bits, which is
+  wrapped or checked once more after each operation.
 - Two `Int64`s gain nothing. The M1 has no instruction that multiplies
   lanes of 64 bits, so `&*` of a `VI64x2` is put together out of
   several, 3 to 4 times slower than two multiplications of numbers.
-- `&*` of sixteen `Int8`s is slower too: WebAssembly multiplies no
-  bytes, and core.tsugi multiplies them lane by lane.
+- WebAssembly multiplies no bytes, so `&*` of sixteen `Int8`s is three
+  instructions: two that multiply eight bytes each into lanes of
+  sixteen bits, and one that takes the low byte of each. It is 3 times
+  faster than the numbers in V8; done lane by lane, as at first, it was
+  2.6 times slower.
 - `+` and `-` of integers are functions of core.tsugi, which V8 puts in
   place and wasmtime calls. A call costs a vector more than it costs a
   number, for the vectors are saved and loaded around it, and so

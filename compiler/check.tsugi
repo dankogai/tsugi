@@ -242,15 +242,16 @@ let laneOf(name:Bytes):I64 {
   I64(digits)
 }
 
-// Whether `op` on vectors of `shape` is one instruction of WebAssembly's:
-// the arithmetic of floats, and of integers the forms that wrap around
-// and the bits. The rest are functions of the vector in core.tsugi, which
-// work out each lane as its number would: `a + b` is `a.plus(b)`, and
-// traps if a lane does not fit.
+// Whether `op` on vectors of `shape` is a few instructions of
+// WebAssembly's: the arithmetic of floats, of integers the forms that wrap
+// around and the bits, and `*` of bytes, which is worked out in lanes of
+// twice the size. The rest are functions of the vector in core.tsugi,
+// which work out each lane as its number would: `a + b` is `a.plus(b)`,
+// and traps if a lane does not fit.
 let vecNative(op:Bytes, shape:Bytes):Bool {
   if shape[0] == 'f' { return ast.has(['+', '-', '*', '/'], op) }
-  if op == '&*' { return shape != 'i8x16' }
-  ast.has(['&+', '&-', '&', '|', '~', '&<<', '&>>'], op)
+  if op == '*' { return shape == 'i8x16' }
+  ast.has(['&+', '&-', '&*', '&', '|', '~', '&<<', '&>>'], op)
 }
 
 // Whether `op` of a `t` is the function of a vector in core.tsugi.

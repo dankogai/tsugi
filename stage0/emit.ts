@@ -984,6 +984,34 @@ export function emit(program: Program, info: Info): string {
       locals.push("(local " + name + " " + localType(t) + ")");
       return name;
     }
+    // `l * r`, or `l &* r` if `checked` is false, of two vectors of bytes,
+    // of type `t`, which no one instruction multiplies: the products of
+    // the low eight lanes and of the high eight, each in a lane of sixteen
+    // bits, and then the low byte of each. `*` traps where a product does
+    // not fit, which is where narrowing it to a byte, which saturates,
+    // gives another byte.
+    function bytesTimes(checked: boolean, t: Type, l: string, r: string) {
+      const a = temp(t);
+      const b = temp(t);
+      const half = (h: string) =>
+        "(i16x8.extmul_" + h + "_i8x16_s " + get(a, t) + " " + get(b, t) +
+        ")";
+      const set = "(block (result v128) (local.set " + a + " " + l +
+        ") (local.set " + b + " " + r + ") ";
+      const low = (x: string, y: string) =>
+        "(i8x16.shuffle 0 2 4 6 8 10 12 14 16 18 20 22 24 26 28 30 " + x +
+        " " + y + ")";
+      if (!checked) return set + low(half("low"), half("high")) + ")";
+      const lo = temp(t);
+      const hi = temp(t);
+      const out = temp(t);
+      const [gl, gh, go] = [get(lo, t), get(hi, t), get(out, t)];
+      return set + "(local.set " + lo + " " + half("low") + ") (local.set " +
+        hi + " " + half("high") + ") (local.set " + out + " " + low(gl, gh) +
+        ") (if (i32.eqz (i8x16.all_true (i8x16.eq " + go +
+        " (i8x16.narrow_i16x8_s " + gl + " " + gh +
+        ")))) (then (unreachable))) " + go + ")";
+    }
     // Whether `l` and `r`, of type `t`, are identical, which is `===`.
     function identical(t: Type, l: string, r: string, pos: Pos): string {
       if (wide(t)) return "(i64.eq " + l + " " + r + ")";
@@ -1611,7 +1639,12 @@ export function emit(program: Program, info: Info): string {
               " " + r + ")";
             return e.op === "!=" ? "(i32.eqz " + call + ")" : call;
           }
-          if (lt.k === "vec") return vecBinary(e.op, lt.shape, l, r);
+          if (lt.k === "vec") {
+            if (lt.shape === "i8x16" && (e.op === "*" || e.op === "&*")) {
+              return bytesTimes(e.op === "*", lt, l, r);
+            }
+            return vecBinary(e.op, lt.shape, l, r);
+          }
           if (typeOf(e.l).k === "bytes") {
             const eq = "(call " + helper(typeOf(e.l), "eq") + " " + l + " " +
               r + ")";

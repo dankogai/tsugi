@@ -98,14 +98,18 @@ let main() {
 
 Each operator that WebAssembly has for the shape is one instruction:
 `&+`, `&-`, `&*`, `&`, `|`, `~`, `~v`, `&<<` and `&>>` of integers, and
-`+`, `-`, `*`, `/` and `-v` of floats. The rest are worked out in
-core.tsugi:
+`+`, `-`, `*`, `/` and `-v` of floats. WebAssembly multiplies no bytes,
+so `&*` and `*` of a `VI8x16` are a few instructions: the bytes are
+multiplied into lanes of sixteen bits, which hold every product, and
+the low byte of each is the answer. `*` also narrows them to bytes the
+other way, which keeps a product that does not fit at the least or the
+greatest byte, and traps where the two differ. The rest are worked out
+in core.tsugi:
 
 - `+`, `-` and `-v` of integers are the instruction that wraps around,
   and a few more that see whether a lane's sign came out wrong.
-- `*` of integers, `/`, `%` and `&/`, and `%` of floats are worked out
-  lane by lane, for WebAssembly divides no integers. Nor does it
-  multiply bytes, so `&*` of a `VI8x16` is lane by lane too.
+- `*` of the other integers, `/`, `%` and `&/`, and `%` of floats are
+  worked out lane by lane, for WebAssembly divides no integers.
 - `<<` and `>>` are `&<<` and `&>>` once the count is seen to.
 
 [benchmark/README.md](../benchmark/README.md#simd) measures what that

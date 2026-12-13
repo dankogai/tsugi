@@ -260,6 +260,7 @@ let section(var out:[I64], id:I64, count:I64, body:[I64]) {
 //   types    two types
 //   ref      a reference type; the code is one more if it can be null
 //   lane     the number of a lane of a vector
+//   lanes    the numbers of sixteen lanes of two vectors of bytes
 //   v128     a vector of two i64s, as `i64x2 0 0` writes it
 struct Op { .code:I64, .imm:Bytes, .align:I64 = 0 }
 
@@ -376,6 +377,10 @@ let table():[Bytes:Op] {
     let replace = lanes[i] + if i < 2 { 2 } else { 1 }
     put(var ops, shapes[i] ++ '.replace_lane', replace, 'lane')
   }
+  put(var ops, 'i8x16.shuffle', 0xfd0d, 'lanes')
+  put(var ops, 'i8x16.narrow_i16x8_s', 0xfd65, '')
+  put(var ops, 'i16x8.extmul_low_i8x16_s', 0xfd9c, '')
+  put(var ops, 'i16x8.extmul_high_i8x16_s', 0xfd9d, '')
   put(var ops, 'i8x16.eq', 0xfd23, '')
   put(var ops, 'i16x8.eq', 0xfd2d, '')
   put(var ops, 'i32x4.eq', 0xfd37, '')
@@ -969,6 +974,9 @@ extend Body {
     } else if imm == 'lane' {
       after.push(integer(atom(xs[1])))
       i = 2
+    } else if imm == 'lanes' {
+      for k in 1 ... 16 { after.push(integer(atom(xs[k]))) }
+      i = 17
     } else if imm == 'v128' {
       // `i64x2 a b`: the sixteen bytes of the two, the low one first.
       for n in [integer(atom(xs[2])), integer(atom(xs[3]))] {

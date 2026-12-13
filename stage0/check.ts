@@ -404,15 +404,16 @@ function isFloat(t: Type): boolean {
   return t.k === "float" || t.k === "float32";
 }
 
-// Whether `op` on vectors of `shape` is one instruction of WebAssembly's:
-// the arithmetic of floats, and of integers the forms that wrap around
-// and the bits. The rest are functions of the vector in core.tsugi, which
-// work out each lane as its number would: `a + b` is `a.plus(b)`, and
-// traps if a lane does not fit.
+// Whether `op` on vectors of `shape` is a few instructions of
+// WebAssembly's: the arithmetic of floats, of integers the forms that wrap
+// around and the bits, and `*` of bytes, which is worked out in lanes of
+// twice the size. The rest are functions of the vector in core.tsugi,
+// which work out each lane as its number would: `a + b` is `a.plus(b)`,
+// and traps if a lane does not fit.
 function vecNative(op: string, shape: string): boolean {
   if (shape[0] === "f") return ["+", "-", "*", "/"].includes(op);
-  if (op === "&*") return shape !== "i8x16";
-  return ["&+", "&-", "&", "|", "~", "&<<", "&>>"].includes(op);
+  if (op === "*") return shape === "i8x16";
+  return ["&+", "&-", "&*", "&", "|", "~", "&<<", "&>>"].includes(op);
 }
 
 // Gives the closure `e` the name `name`, if it is one and has none.

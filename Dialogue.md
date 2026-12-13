@@ -1243,3 +1243,16 @@ numbers one at a time and on vectors: eight `Int16`s go 4 times faster
 in V8 and sixteen `Int8`s 6 times, while two `Int64`s are slower, for
 the M1 cannot multiply lanes of 64 bits in one instruction, and steps
 that each wait for the one before gain nothing.
+
+"Add VI8x16 multiply with widen and narrow instructions." WebAssembly
+has no instruction that multiplies bytes, and `&*` of a `VI8x16` had
+been worked out lane by lane in core.tsugi, slower than sixteen
+numbers one at a time. Now two instructions multiply the low eight
+bytes and the high eight into lanes of sixteen bits, which hold every
+product, and a shuffle takes the low byte of each. `*`, which traps,
+had gone lane by lane too: it now also narrows the products to bytes
+the way that saturates, and traps where that gives other bytes than
+the shuffle does. Both compilers emit it, and the assembler of the
+compiler in tsugi learned the four instructions. The benchmark's byte
+work went from 282 to 36 milliseconds in V8, and from 245 to 48 in
+wasmtime, 3 and 1.7 times faster than the sixteen numbers.

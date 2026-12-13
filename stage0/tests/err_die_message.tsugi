@@ -1,1 +1,1 @@
-let main() { die(status: 1, message: 'not Text') }
+let main() { die(status: 1, message: 1.5) }

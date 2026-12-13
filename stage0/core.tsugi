@@ -5350,9 +5350,14 @@ let warn<T:Printable>(x:T) {
 }
 
 // What `die(status: s, message: m)` is made of: the compilers make it
-// `exit(_die(s, m, 'door.tsugi line 42: '))`.
-let _die(status:I32, message:Text, at:Bytes):I64 {
-  writeFd(2, at ++ message._bytes ++ '\n')
+// `exit(_die('door.tsugi line 42: ', status: s, message: m))`, and the
+// same of `_dieBytes` when `m` is `Bytes` or left out.
+let _die(at:Bytes, status:I32 = 1, message:Text = Text('died')):I64 {
+  _dieBytes(at, status, message._bytes)
+}
+
+let _dieBytes(at:Bytes, status:I32 = 1, message:Bytes = 'died'):I64 {
+  writeFd(2, at ++ message ++ '\n')
   I64(status)
 }
 

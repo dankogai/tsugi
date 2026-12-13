@@ -1,1 +1,1 @@
-let main() { die(Text('no status')) }
+let main() { die(1, Text('a'), Text('b')) }

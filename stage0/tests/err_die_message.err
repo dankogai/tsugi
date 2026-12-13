@@ -1,1 +1,1 @@
-err_die_message.tsugi:1:38: error: argument 2 of `die` must be Text, found Bytes
+err_die_message.tsugi:1:38: error: the message of `die` must be Text or Bytes, found Float64

@@ -1695,7 +1695,7 @@ literal is what it is alone: `after('a')` is of `Bytes`, and
 | `array(n, f)`       | `Int64`, `(I64):T`     | `[T]`  | `[f(0), f(1), ..., f(n-1)]`, computed in that order          |
 | `bytes(xs)`         | `[Byte]`           | `Bytes`     | the bytes `xs`                                               |
 | `exit(n)`           | `Int64`                 | never returns | ends the program with status `n`                           |
-| `die(status: n, message: m)` | `Int32`, `Text` | never returns | writes where it is called, `m` and a newline to standard error, and ends the program with status `n` |
+| `die(status: n, message: m)` | `Int32`, `Text` or `Bytes` | never returns | writes where it is called, `m` and a newline to standard error, and ends the program with status `n`; `n` is 1 and `m` `died` if left out |
 | `sequence(first: x, next: f)` | `T`, `(T):T?` | `Iterator<T>` | `x`, `f(x)`, `f(f(x))` and so on until `f` gives `nil`, each worked out when it is asked for |
 | `sequence(state: s, next: f)` | `S`, `(var S):T?` | `Iterator<T>` | `f(var s)` again and again until it gives `nil`; `f` changes `s` to remember |
 | `I64(x)` `Int64(x)` | `Float64` or `Float32`  | `Int64`     | `x` without its fraction                                     |
@@ -2096,8 +2096,9 @@ Equal keys must have equal `hashValue`s, which says nothing without
   the line, `door.tsugi line 42: check the fridge door!`. A call through
   a value of `warn` cannot know where it is, and writes its values alone.
   `die(status: n, message: m)` writes `m` so, and then ends the program
-  as `exit(n)` does; the names of its arguments may be left out, but not
-  given in another order.
+  as `exit(n)` does. `m` is `Text` or `Bytes`; `n` is 1 if it is left out,
+  and `m` `died`, so `die()` and `die(m)` are as Perl's. The names of its
+  arguments may be left out, but not given in another order.
 - Nothing is buffered: what `print`, `say`, `warn`, `eprint` and
   `writeFile` write has been handed to the host when they return.
 - `exit(n)` ends the program at once. Because it never returns it may stand

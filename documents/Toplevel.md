@@ -215,8 +215,10 @@ door.tsugi line 42: check the fridge door!
 ```
 
 `die(status: n, message: m)` writes `m` in the same way, and then ends
-the program with status `n`, as `exit(n)` does. `n` is an `Int32` and `m`
-is `Text`.
+the program with status `n`, as `exit(n)` does. `n` is an `Int32`, and 1
+if it is left out; `m` is `Text` or `Bytes`, and `died` if it is left out.
+So `die()` alone writes `door.tsugi line 42: died`, and one value alone is
+the message, `die('no such door')`, as in Perl.
 
 ```typescript
 let half(n:I64):I64 {
@@ -226,7 +228,7 @@ let half(n:I64):I64 {
 
 let main() {
   say("0: ", half(42))
-  let n = I64::parse('7') ?? die(status: 1, message: "not a number")
+  let n = I64::parse('7') ?? die("not a number")
   say("1: ", half(n))
 }
 ```
@@ -245,6 +247,8 @@ standard error and ends with status 2.
   a value of any type is expected, and it is not a value. The names of
   its arguments may be left out, `die(2, m)`, but not given in another
   order.
+- Perl's `die` ends with status 255 if nothing else tells it, but a WASI
+  host such as wasmtime takes only 0 to 125, so tsugi's ends with 1.
 - `warn` is a standard function and a value, but only a call by its name
   knows where it is: one through a value, `let w = warn` and then `w(x)`,
   writes `x` alone. A closure that calls it, `{ warn($0) }`, says where

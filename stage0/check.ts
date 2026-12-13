@@ -246,7 +246,7 @@ const BUILTIN_FNS = [
   "sequence",
 ];
 const SEQUENCE = "`sequence` takes `first:` or `state:`, and then `next:`";
-const DIE = "`die` takes `status:` and then `message:`";
+const DIE = "`die` takes `status:`, `message:`, or both in that order";
 // Where a call of `warn` or `die` is, as it writes it in front of what it
 // writes: `door.tsugi line 42: `, a literal of the bytes of that.
 function located(pos: Pos): Expr {
@@ -4742,21 +4742,50 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (name === "die") {
           // `die(status: s, message: m)` writes where it is called, `m`
           // and a newline to standard error, and ends the program with
-          // status `s`: it is `exit(_die(s, m, 'door.tsugi line 42: '))`
-          // of core.tsugi.
+          // status `s`: it is
+          // `exit(_die('door.tsugi line 42: ', status: s, message: m))`
+          // of core.tsugi, or `_dieBytes` if `m` is Bytes or left out.
+          // Either may be left out, and one value alone is the message.
           const given = e.labels ?? [];
-          if (
-            given.some((l, i) => l !== "" && l !== ["status", "message"][i])
-          ) {
+          const n = e.args.length;
+          if (n > 2) {
+            fail(e.pos, "`die` takes 0 to 2 argument(s), found " + n);
+          }
+          const names = n === 2
+            ? ["status", "message"]
+            : n === 1 && given[0] === "status"
+            ? ["status"]
+            : n === 1
+            ? ["message"]
+            : [];
+          if (given.some((l, i) => l !== "" && l !== names[i])) {
             fail(e.pos, DIE);
           }
-          const text: Type = { k: "adt", name: STRING, args: [] };
-          args(e.pos, "`die`", e.args, [INT_TYPES.I32, text]);
+          let callee = "core._dieBytes";
+          names.forEach((what, i) => {
+            const arg = e.args[i];
+            if (what === "status") {
+              expect(arg, INT_TYPES.I32, "the status of `die`");
+              return;
+            }
+            if (oneByte(arg)) expect(arg, BYTES, "the message of `die`");
+            const t = prune(expr(arg));
+            if (t.k === "adt" && t.name === STRING) {
+              callee = "core._die";
+            } else if (!unify(t, BYTES)) {
+              fail(
+                arg.pos,
+                "the message of `die` must be Text or Bytes, found " +
+                  showType(t),
+              );
+            }
+          });
           e.args = [{
             k: "call",
             pos: e.pos,
-            callee: { k: "var", pos: e.pos, name: "core._die" },
-            args: [...e.args, located(e.pos)],
+            callee: { k: "var", pos: e.pos, name: callee },
+            args: [located(e.pos), ...e.args],
+            labels: ["", ...names],
           }];
           e.labels = undefined;
           name = "exit";

@@ -1,0 +1,5 @@
+// `die()` alone, like Perl's, says where and `died`, and ends with status 1.
+let main() {
+  say('before')
+  die()
+}

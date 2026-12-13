@@ -1,0 +1,13 @@
+// The message of `die` may be Bytes as well as Text, and alone it is the
+// message: the status is then 1.
+let check(open:Bool) {
+  if open { die('check the fridge door!') }
+}
+
+let main() {
+  check(false)
+  say('shut')
+  if args().count > 0 { die(message: 'labelled') }
+  if args().count > 0 { die(status: 4) }
+  check(true)
+}

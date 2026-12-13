@@ -7828,7 +7828,7 @@ let capital(name:Bytes):Bytes {
 }
 
 let sequenceTakes = \'`sequence` takes `first:` or `state:`, and then `next:`\'
-let dieTakes = \'`die` takes `status:` and then `message:`\'
+let dieTakes = \'`die` takes `status:`, `message:`, or both in that order\'
 
 // Where a call of `warn` or `die` is, as it writes it in front of what it
 // writes: `door.tsugi line 42: `, a literal of the bytes of that.
@@ -14229,19 +14229,60 @@ e) {
     if called == \'die\' {
       // `die(status: s, message: m)` writes where it is called, `m` and a
       // newline to standard error, and ends the program with status `s`:
-      // it is `exit(_die(s, m, \'door.tsugi line 42: \'))` of core.tsugi.
-      let names = [\'status\', \'message\']
+      // it is `exit(_die(\'door.tsugi line 42: \', status: s, message: m))`
+      // of core.tsugi, or `_dieBytes` if `m` is Bytes or left out. Either
+      // may be left out, and one value alone is the message.
+      let n = args.count
+      if n > 2 {
+        ast.fail(
+          e.pos,
+          \'`die` takes 0 to 2 argument(s), found \' ++ n.text().bytes,
+        )
+      }
+      let first = if labels.count > 0 { labels[0] } else { \'\' }
+      let names = if n == 2 {
+        [\'status\', \'message\']
+      } else if n == 1 && first == \'status\' {
+        [\'status\']
+      } else if n == 1 {
+        [\'message\']
+      } else {
+        []
+      }
       for i in 0 ..< labels.count {
         if labels[i] != \'\' && (i >= names.count || labels[i] != names[i]) {
           ast.fail(e.pos, dieTakes)
         }
       }
-      let status = ast.Type.sizedTy(bits: 32, signed: true)
-      let text = ast.Type.adtTy(name: stringName, args: [])
-      .args(e.pos, \'`die`\', var args, [status, text], 0)
+      var dies = \'core._dieBytes\'
+      for i in 0 ..< names.count {
+        if names[i] == \'status\' {
+          let status = ast.Type.sizedTy(bits: 32, signed: true)
+          .expect(var args[i], status, \'the status of `die`\')
+          continue
+        }
+        if oneByte(args[i]) {
+          .expect(var args[i], .bytesTy, \'the message of `die`\')
+        }
+        let t = ast.prune(.infer(var args[i]))
+        let isText = match t {
+          .adtTy(name: name) => name == stringName,
+          _ => false,
+        }
+        if isText {
+          dies = \'core._die\'
+        } else if !unify(t, .bytesTy) {
+          ast.fail(
+            args[i].pos,
+            \'the message of `die` must be Text or Bytes, found \' ++
+              ast.showType(t),
+          )
+        }
+      }
       args = [ast.expr(pos: e.pos, node: .callExpr(
-        callee: variable(e.pos, \'core._die\'),
-        args: args ++ [located(e.pos)],
+        callee: variable(e.pos, dies),
+        args: [located(e.pos)] ++ args,
+        labels: [\'\'] ++ names,
       ))]
       .args(e.pos, \'`exit`\', var args, [.intTy], 0)
       .direct(var e, callee, args, \'%exit\', [])

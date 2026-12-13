@@ -1,1 +1,1 @@
-err_die_labels.tsugi:1:14: error: `die` takes `status:` and then `message:`
+err_die_labels.tsugi:1:14: error: `die` takes `status:`, `message:`, or both in that order

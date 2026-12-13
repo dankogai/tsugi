@@ -1209,3 +1209,15 @@ core one message of RegExp; those, and the two Brainfuck examples, now
 use `eprint`, so that none of them says which line of the compiler it
 came from. The message of `die` is `Text`, as asked, so a literal in
 single quotes, which is `Bytes`, has to be converted.
+
+"Let `die` take a Bytes message too", and "`die()`'s default `status`
+value is `-1`. so you can `die()` with just `message` or you can even
+omit it in which case `message` defaults to `"died"`, like Perl." A
+status of -1 did not survive wasmtime, which takes only 0 to 125 and
+answers anything else with a trace of its own and status 1, as it does
+Perl's 255; asked, Dan chose 1. So `die()` writes `door.tsugi line 42:
+died` and ends with 1, `die(m)` takes one value as the message, as Perl
+does, and `die(status: 4)` says `died`. A `Text` message goes to core's
+`_die` and a `Bytes` one, or none, to `_dieBytes`, each with the two
+defaults, and the compilers pass on only what was written. Labels still
+go in the order `status:` and then `message:`.

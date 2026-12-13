@@ -411,7 +411,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `writeFile(path, data)` to write a whole file (a
   `Result<Unit, FileError>` says whether it worked, and why not),
   `exit(n)` to end the program with a status, and
-  `die(status: n, message: m)` to say where and why first
+  `die(status: n, message: m)` to say where and why first, `die(m)` and
+  `die()` with status 1
 - `Unit`, the type of nothing, where a type is wanted: `Result<Unit, E>`,
   `[Unit]`, a closure that returns nothing passed where `(A):B` is
   expected. `()` is its value, as in `.ok(())`

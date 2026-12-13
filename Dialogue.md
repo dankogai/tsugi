@@ -1349,3 +1349,7 @@ compiler or to core does, and `ci-macos.yml` still only when asked.
 `stage0.yml` runs for one that changes a file in `stage0/`, on Ubuntu,
 and when asked. Then Dan had GitHub run the stage0 and macOS workflows,
 to turn every badge green.
+
+"Add bootstrap/test.sh and bin/tsugi to ci-ubuntu paths": a change to
+the scripts that build and test the compiler runs `ci-ubuntu.yml` as a
+new `tsugi.wasm` does.

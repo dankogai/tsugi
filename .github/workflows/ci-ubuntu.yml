@@ -2,17 +2,24 @@
 # through the golden tests: bootstrap/test.sh, with wasmtime alone and then
 # with Deno, Node and Bun for what is built with `--js`. On Ubuntu, for each
 # push to main and each pull request that changes bootstrap/tsugi.wasm,
-# which every change to the compiler or to core.tsugi does; anything else
-# runs it only when asked. ci-macos.yml does the same on macOS when asked,
-# and stage0.yml runs stage0.
+# which every change to the compiler or to core.tsugi does, or the scripts
+# that run it, bootstrap/test.sh and bin/tsugi; anything else runs it only
+# when asked. ci-macos.yml does the same on macOS when asked, and
+# stage0.yml runs stage0.
 name: CI (Ubuntu)
 
 on:
   push:
     branches: [main]
-    paths: [bootstrap/tsugi.wasm]
+    paths:
+      - bootstrap/tsugi.wasm
+      - bootstrap/test.sh
+      - bin/tsugi
   pull_request:
-    paths: [bootstrap/tsugi.wasm]
+    paths:
+      - bootstrap/tsugi.wasm
+      - bootstrap/test.sh
+      - bin/tsugi
   workflow_dispatch:
 
 permissions:

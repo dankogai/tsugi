@@ -1353,3 +1353,9 @@ to turn every badge green.
 "Add bootstrap/test.sh and bin/tsugi to ci-ubuntu paths": a change to
 the scripts that build and test the compiler runs `ci-ubuntu.yml` as a
 new `tsugi.wasm` does.
+
+The first run of the stage0 workflow failed one test of 1068,
+`promise.tsugi --js`: `fast`, a `sleep` of 20 milliseconds, came before
+those of none, for the program had not ended within those 20 on
+GitHub's runner. Its sleeps are now five times as far apart, 100
+milliseconds and more, and what it prints is the same.

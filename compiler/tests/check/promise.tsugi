@@ -21,13 +21,13 @@ let main() {
   Promise::all([tick(1), tick(2), tick(3)]).await { vs in say(vs) }
   let none:[Promise<I64>] = []
   Promise::all(none).await { vs in say(vs) }
-  let racers = [sleep(0.06).then { 'slow' }, sleep(0.02).then { 'fast' }]
+  let racers = [sleep(0.3).then { 'slow' }, sleep(0.1).then { 'fast' }]
   Promise::race(racers).await { v in say(v) }
-  sleep(0.04).await { u in say('second') }
+  sleep(0.2).await { u in say('second') }
   sleep(0.0).await { u in say('at once') }
   sleep(-1.0).await { u in say('at once too') }
   for n in [5, 3, 1] {
-    sleep(0.08 + 0.01 * F64(n)).await { u in say(('timer', n)) }
+    sleep(0.4 + 0.05 * F64(n)).await { u in say(('timer', n)) }
   }
   say(Promise::resolved('there').isResolved)
   Promise::resolved('there').then { $0.count }.await { n in say(n) }

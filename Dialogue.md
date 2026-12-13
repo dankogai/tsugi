@@ -1333,3 +1333,10 @@ small program takes 0.7 seconds rather than 1.8. wasmtime 51 keeps it
 unasked, so this changes nothing here, but it asks it of any wasmtime.
 The program that `bin/tsugi run` makes is not kept, for it is made anew
 each time.
+
+GitHub noted that its macOS runners were few and might keep a job
+waiting. Dan had the CI split: `ci-ubuntu.yml` runs `bootstrap/test.sh`
+for each push and pull request, and `ci-macos.yml` runs it on macOS only
+when asked, for tsugi is written on macOS and its tests are run there
+before each push. `stage0.yml` now runs on Ubuntu unless asked for macOS
+or both.

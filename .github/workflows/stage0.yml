@@ -1,7 +1,8 @@
 # stage0, the compiler in TypeScript that tsugi was first built with, and its
-# golden tests, which take about an hour. tsugi builds itself, and ci.yml
-# tests that on every push; this runs only when asked, from the Actions tab
-# or by `gh workflow run stage0.yml`.
+# golden tests, which take about an hour. tsugi builds itself, and
+# ci-ubuntu.yml tests that on every push; this runs only when asked, from the
+# Actions tab or by `gh workflow run stage0.yml`, on Ubuntu unless asked for
+# macOS or both.
 name: stage0
 
 on:
@@ -10,8 +11,8 @@ on:
       os:
         description: The runners to use
         type: choice
-        options: [both, ubuntu-latest, macos-latest]
-        default: both
+        options: [ubuntu-latest, macos-latest, both]
+        default: ubuntu-latest
 
 permissions:
   contents: read

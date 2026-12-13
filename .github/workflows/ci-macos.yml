@@ -1,0 +1,32 @@
+# bootstrap/test.sh, as ci-ubuntu.yml runs it, on macOS. tsugi is written on
+# macOS and tested there before each push, and GitHub's macOS runners are
+# few, so this runs only when asked, from the Actions tab or by
+# `gh workflow run ci-macos.yml`.
+name: CI (macOS)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      # Pinned: wasmtime's `latest` is the release made last, which may be
+      # a patch of an older version.
+      - uses: bytecodealliance/actions/wasmtime/setup@v1
+        with:
+          version: "51.0.0"
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@v2
+      - name: The compiler builds itself and passes the golden tests
+        run: sh bootstrap/test.sh

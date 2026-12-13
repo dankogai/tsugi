@@ -1,9 +1,10 @@
 # The compiler, built by the one kept in bootstrap/, builds itself and is put
 # through the golden tests: bootstrap/test.sh, with wasmtime alone and then
-# with Deno, Node and Bun for what is built with `--js`. A push or pull
-# request that changes only documents is not run. stage0 is not run here:
-# stage0.yml runs it when asked.
-name: CI
+# with Deno, Node and Bun for what is built with `--js`. On Ubuntu, for each
+# push to main and each pull request, except one that changes only
+# documents. ci-macos.yml does the same on macOS when asked, and stage0.yml
+# runs stage0.
+name: CI (Ubuntu)
 
 on:
   push:
@@ -29,12 +30,7 @@ concurrency:
 
 jobs:
   bootstrap:
-    name: bootstrap (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7

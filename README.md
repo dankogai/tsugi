@@ -142,3 +142,7 @@ compiler.
 tsugi is written in a dialogue: Dan asks and decides, and Claude builds.
 [Dialogue.md](Dialogue.md) is how it came to be what it is, and
 [TODO.md](TODO.md) what it does not have yet.
+
+## License
+
+The [MIT License](LICENSE).

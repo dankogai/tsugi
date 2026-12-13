@@ -1280,3 +1280,8 @@ half and high half, and compared with the products instead: where they
 differ, a product did not fit. A hundred million steps of it went from
 1.47 to 0.20 seconds in wasmtime. That leaves `*` of `VI64x2` lane by
 lane, for no lane is wide enough to hold its products.
+
+"MIT." Asked what else 0.1.0 wants, Claude found no license among the
+files, which is to say that nobody else could use them. Dan chose the
+MIT License: the text is in `LICENSE`, the README ends by naming it,
+and the VS Code extension's `package.json` says it too.

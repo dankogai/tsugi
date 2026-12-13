@@ -1,0 +1,7 @@
+// `die` takes its message as Text, which a literal in double quotes is.
+let main() {
+  warn("the fridge is open: ", "冷蔵庫".count)
+  let door = "fridge door"
+  say("checking the " ++ door)
+  die(status: 42, message: "check the " ++ door ++ "!")
+}

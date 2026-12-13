@@ -1189,3 +1189,23 @@ about such a call used to show the longer name, "which `sortBy`
 changes": it now shows the name as written. The documents said that
 `Bytes` has `reverse()` and `sort(by:)`, which it never had; they no
 longer do.
+
+"make `warn()` as informative as Perl's, prints information AND
+location. and its fatal version `die(status:I32,message:Text).`", with
+the place first, `door.tsugi line 42: check the fridge door!`, where Perl
+puts it last, and `eprint` and `exit` left as the plainer two. Only the
+compiler knows where a call is, so it writes the place in: a call of the
+standard `warn` by its name becomes `warn('door.tsugi line 42: ', x)`,
+and `die(status: s, message: m)` becomes `exit(_die(s, m, 'door.tsugi
+line 42: '))` of core, where `_die` writes and gives back the status.
+`die` is built in, as `exit` is, because a function of core cannot
+return nothing in a match arm beside `say` and something in one beside
+a number. `warn` stays a function and a value, but a call through a
+value cannot know its place and writes the message alone. The file is
+named as the compiler was given it, so `tsugi run src/door.tsugi` says
+`src/door.tsugi`, a module by its path from there, and code that `eval`
+runs is `eval`. The compiler wrote its own errors with `warn`, and
+core one message of RegExp; those, and the two Brainfuck examples, now
+use `eprint`, so that none of them says which line of the compiler it
+came from. The message of `die` is `Text`, as asked, so a literal in
+single quotes, which is `Bytes`, has to be converted.

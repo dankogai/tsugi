@@ -241,10 +241,22 @@ const UNSIZED: Record<string, string> = {
 const BUILTIN_FNS = [
   "array",
   "bytes",
+  "die",
   "exit",
   "sequence",
 ];
 const SEQUENCE = "`sequence` takes `first:` or `state:`, and then `next:`";
+const DIE = "`die` takes `status:` and then `message:`";
+// Where a call of `warn` or `die` is, as it writes it in front of what it
+// writes: `door.tsugi line 42: `, a literal of the bytes of that.
+function located(pos: Pos): Expr {
+  const where = (pos.file ?? "") + " line " + pos.line + ": ";
+  let value = "";
+  for (const b of new TextEncoder().encode(where)) {
+    value += String.fromCharCode(b);
+  }
+  return { k: "str", pos, value };
+}
 // What `Bytes` and arrays can do that is not written in tsugi.
 const BUILTIN_METHODS = ["slice", "push", "pop"];
 
@@ -4593,6 +4605,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (big) name = "core.powBigInt";
           else if (integerPower(e)) name = "core.powInteger";
         }
+        // `warn(x)` begins with where it is called, as `die` does:
+        // `warn('door.tsugi line 42: ', x)`.
+        if (
+          name === "core.warn" && e.args.length > 0 &&
+          !(e.labels ?? []).some((l) => l !== "")
+        ) {
+          e.args.unshift(located(e.pos));
+        }
         // `say(a, b, c)` writes the texts of its values one after
         // another: it is `say(_texts(_texts(a, b), c))` of core.tsugi,
         // and so it is with `print`, `warn` and `eprint`.
@@ -4718,6 +4738,28 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           args(e.pos, "`array`", e.args, [INT, f]);
           e.direct = name;
           return { k: "array", elem };
+        }
+        if (name === "die") {
+          // `die(status: s, message: m)` writes where it is called, `m`
+          // and a newline to standard error, and ends the program with
+          // status `s`: it is `exit(_die(s, m, 'door.tsugi line 42: '))`
+          // of core.tsugi.
+          const given = e.labels ?? [];
+          if (
+            given.some((l, i) => l !== "" && l !== ["status", "message"][i])
+          ) {
+            fail(e.pos, DIE);
+          }
+          const text: Type = { k: "adt", name: STRING, args: [] };
+          args(e.pos, "`die`", e.args, [INT_TYPES.I32, text]);
+          e.args = [{
+            k: "call",
+            pos: e.pos,
+            callee: { k: "var", pos: e.pos, name: "core._die" },
+            args: [...e.args, located(e.pos)],
+          }];
+          e.labels = undefined;
+          name = "exit";
         }
         if (name === "exit") {
           // Like `return`, it never comes back, so it fits anywhere.

@@ -1489,38 +1489,39 @@ nothing.txt: no such file or directory
 
 ## Output
 
-`say` writes to standard output. `warn` does the same to standard error,
+`say` writes to standard output and `eprint` to standard error,
 `writeFile` writes a whole file, and `exit` ends the program with a status
-for whoever ran it.
+for whoever ran it. `warn` and `die` are for messages that say where in
+the program they come from, as Perl's do: `warn(x)` writes
+`copy.tsugi line 12: ` before `x` and a newline, and
+`die(status: n, message: m)` writes `m` so and then ends the program with
+status `n`.
 
 ```typescript
 let main() {
   let names = args()
   if names.count != 2 {
-    warn('usage: copy FROM TO')
+    eprint('usage: copy FROM TO\n')
     exit(2)
   }
   let text = match readFile(names[0]) {
     .ok(t) => t,
-    .err(why) => {
-      warn(names[0] ++ ': ' ++ why.text().bytes)
-      exit(1)
-    }
+    .err(why) => die(status: 1, message: Text(names[0]) ++ ": " ++ why.text()),
   }
   if let .err(why) = writeFile(names[1], text) {
-    warn(names[1] ++ ': ' ++ why.text().bytes)
+    warn(names[1], ': ', why)
     exit(1)
   }
 }
 ```
 
-`exit` never returns, which is why the `.err` arm above can end in it where
-`Bytes` is expected. `writeFile` replaces the file if it exists. It has
-nothing to hand back when it works, only a reason when it does not, so it
-returns a `Result<Unit, FileError>`.
+`exit` and `die` never return, which is why the `.err` arm above can end in
+one where `Bytes` is expected. `writeFile` replaces the file if it exists.
+It has nothing to hand back when it works, only a reason when it does not,
+so it returns a `Result<Unit, FileError>`.
 
-`print` and `eprint` are `say` and `warn` without the newline, for
-output that is put together a piece at a time.
+`print` is `say` without the newline, for output that is put together a
+piece at a time, and `eprint` is the same to standard error.
 
 ## Failures
 

@@ -27,7 +27,7 @@ let main() {
 | ----------------------------- | -------------------------- | ---------------------------------------- |
 | `say(x)`                      | nothing                    | writes `x` and a newline                 |
 | `print(x)`                    | nothing                    | writes `x`                               |
-| `warn(x)`                     | nothing                    | as `say`, to standard error              |
+| `warn(x)`                     | nothing                    | as `say`, to standard error, after [where it is called](#warn-and-die) |
 | `eprint(x)`                   | nothing                    | as `print`, to standard error            |
 | `input()`                     | `Bytes`                    | all of standard input that is left       |
 | `readLine()`                  | `Bytes?`                   | the next line of it, `nil` at the end    |
@@ -36,6 +36,7 @@ let main() {
 | `writeFile(path, data)`       | `Result<Unit, FileError>`  | makes the file hold `data`               |
 | `makeDirectory(path)`         | `Result<Unit, FileError>`  | makes the directory, and those above it  |
 | `exit(n)`                     | never returns              | ends the program with status `n`         |
+| `die(status: n, message: m)`  | never returns              | [as `warn(m)`, then as `exit(n)`](#warn-and-die) |
 | `sleep(seconds)`              | `Promise<Unit>`            | [resolved](Promise.md) that much later; `seconds` a `Float64` or a [`Duration`](Duration.md) |
 | `fetch(url)`, `fetch(url, method: m, headers: h, body: b)` | `Promise<Result<Response, FetchError>>` | what a server answers, [with `--js`](Promise.md#in-a-javascript-engine---js-and-fetch) |
 | a name from `use { name():T } from './file.js'` | as declared | a function of a [JavaScript module](JavaScript.md), with `--js` |
@@ -61,7 +62,7 @@ types, [further down](#types-and-conversions).
 The names above are of two kinds, and the difference shows only when a
 program tries to reuse one.
 
-- `array`, `bytes`, `exit` and `sequence` are **built in**. The compiler
+- `array`, `bytes`, `die`, `exit` and `sequence` are **built in**. The compiler
   knows them, a program cannot declare a function of the same name, and
   they are not values: `let f = exit` is an error. A local variable may
   still hide one.
@@ -202,6 +203,53 @@ let main() {
 ```
 
 A program that reaches its end ends with status 0.
+
+## `warn` and `die`
+
+`warn` and `die` say where in the program they are called, as Perl's do,
+but before the message rather than after it. On line 42 of `door.tsugi`,
+`warn('check the fridge door!')` writes to standard error
+
+```text
+door.tsugi line 42: check the fridge door!
+```
+
+`die(status: n, message: m)` writes `m` in the same way, and then ends
+the program with status `n`, as `exit(n)` does. `n` is an `Int32` and `m`
+is `Text`.
+
+```typescript
+let half(n:I64):I64 {
+  if n % 2 != 0 { die(status: 2, message: "odd: " ++ Text(n)) }
+  n / 2
+}
+
+let main() {
+  say("0: ", half(42))
+  let n = I64::parse('7') ?? die(status: 1, message: "not a number")
+  say("1: ", half(n))
+}
+```
+
+```text
+0: 21
+```
+
+Run as `half.tsugi`, it then writes `half.tsugi line 2: odd: 7` to
+standard error and ends with status 2.
+
+- The file is named as the compiler was given it, and a module by its
+  path from there: `tsugi run src/door.tsugi` says `src/door.tsugi`.
+  Code that `eval` runs is `eval`.
+- `die` is built in, like `exit`: it never returns, so it may stand where
+  a value of any type is expected, and it is not a value. The names of
+  its arguments may be left out, `die(2, m)`, but not given in another
+  order.
+- `warn` is a standard function and a value, but only a call by its name
+  knows where it is: one through a value, `let w = warn` and then `w(x)`,
+  writes `x` alone. A closure that calls it, `{ warn($0) }`, says where
+  the closure is.
+- `eprint` and `exit` are the two without the place.
 
 ## `array` and `bytes`
 

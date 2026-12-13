@@ -245,7 +245,7 @@ let unsized(name:Bytes):Bytes? {
   nil
 }
 
-let builtinFns = ['array', 'bytes', 'exit', 'sequence']
+let builtinFns = ['array', 'bytes', 'die', 'exit', 'sequence']
 
 // `name` with its first letter in upper case.
 let capital(name:Bytes):Bytes {
@@ -256,6 +256,15 @@ let capital(name:Bytes):Bytes {
 }
 
 let sequenceTakes = '`sequence` takes `first:` or `state:`, and then `next:`'
+let dieTakes = '`die` takes `status:` and then `message:`'
+
+// Where a call of `warn` or `die` is, as it writes it in front of what it
+// writes: `door.tsugi line 42: `, a literal of the bytes of that.
+let located(pos:ast.Pos):ast.Expr {
+  let file = if pos.file == '' { ast.mainFile } else { pos.file }
+  let where = file ++ ' line ' ++ pos.line.text().bytes ++ ': '
+  ast.expr(pos: pos, node: .strExpr(value: where))
+}
 
 // What `Bytes` and arrays can do that is not written in tsugi.
 let builtinMethods = ['slice', 'push', 'pop']
@@ -6399,11 +6408,13 @@ extend Checker {
   }
 
   // `reads`: what was written is a property, and this call reads it.
+  // `folded`: the values of `say` and the rest are one already.
   var .call(
     var e:ast.Expr,
     written:ast.Expr,
     given:[ast.Expr],
     reads:Bool,
+    folded:Bool = false,
   ):ast.Type {
     var name = .global(written)
     // The name as written, when that of the first argument was added to
@@ -6453,17 +6464,23 @@ extend Checker {
     // with `print`, `warn` and `eprint`.
     var named = false
     for l in labels { named = named || l != '' }
-    if ast.has(writers, name ?? '') && given.count > 1 && !named {
-      var all = given[0]
-      for i in 1 ..< given.count {
-        let next = given[i]
+    var values = given
+    // `warn(x)` begins with where it is called, as `die` does:
+    // `warn('door.tsugi line 42: ', x)`.
+    if (name ?? '') == 'core.warn' && given.count > 0 && !named && !folded {
+      values = [located(e.pos)] ++ given
+    }
+    if ast.has(writers, name ?? '') && values.count > 1 && !named {
+      var all = values[0]
+      for i in 1 ..< values.count {
+        let next = values[i]
         all = ast.expr(pos: next.pos, node: .callExpr(
           callee: variable(next.pos, 'core._texts'),
           args: [all, next],
         ))
       }
       e.node = .callExpr(callee: written, args: [all])
-      return .call(var e, written, [all], reads)
+      return .call(var e, written, [all], reads, true)
     }
     // Set when the call is `Type::name(...)` on a type parameter.
     var selfTy:ast.Type? = nil
@@ -6584,6 +6601,27 @@ extend Checker {
       .args(e.pos, '`array`', var args, [.intTy, f], 0)
       .direct(var e, callee, args, called, [])
       return .arrayTy(elem: elem)
+    }
+    if called == 'die' {
+      // `die(status: s, message: m)` writes where it is called, `m` and a
+      // newline to standard error, and ends the program with status `s`:
+      // it is `exit(_die(s, m, 'door.tsugi line 42: '))` of core.tsugi.
+      let names = ['status', 'message']
+      for i in 0 ..< labels.count {
+        if labels[i] != '' && (i >= names.count || labels[i] != names[i]) {
+          ast.fail(e.pos, dieTakes)
+        }
+      }
+      let status = ast.Type.sizedTy(bits: 32, signed: true)
+      let text = ast.Type.adtTy(name: stringName, args: [])
+      .args(e.pos, '`die`', var args, [status, text], 0)
+      args = [ast.expr(pos: e.pos, node: .callExpr(
+        callee: variable(e.pos, 'core._die'),
+        args: args ++ [located(e.pos)],
+      ))]
+      .args(e.pos, '`exit`', var args, [.intTy], 0)
+      .direct(var e, callee, args, '%exit', [])
+      return diverge()
     }
     if called == 'exit' {
       // Like `return`, it never comes back, so it fits anywhere.

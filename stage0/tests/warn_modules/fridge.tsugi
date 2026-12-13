@@ -1,0 +1,4 @@
+export let check(open:Bool) {
+  warn('checking')
+  if open { die(status: 1, message: Text('check the fridge door!')) }
+}

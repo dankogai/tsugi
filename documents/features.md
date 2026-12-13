@@ -404,12 +404,14 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   an `I64?`, `nil` unless all of `s` is an integer that fits, as
   `U8::parse(s)` and that of every other integer type is for its own
 - output: `say(x)` writes `x` and a newline to standard output, and
-  `warn(x)` to standard error, as in Perl; `print(x)` and `eprint(x)` are
-  the two without the newline; each takes several values, written one
-  after another with nothing between, `say('x = ', x)`;
+  `warn(x)` to standard error after where it is called, as in Perl,
+  `door.tsugi line 42: x`; `print(x)` and `eprint(x)` are the two without
+  the newline, and `eprint` without the place; each takes several values,
+  written one after another with nothing between, `say('x = ', x)`;
   `writeFile(path, data)` to write a whole file (a
-  `Result<Unit, FileError>` says whether it worked, and why not), and
-  `exit(n)` to end the program with a status
+  `Result<Unit, FileError>` says whether it worked, and why not),
+  `exit(n)` to end the program with a status, and
+  `die(status: n, message: m)` to say where and why first
 - `Unit`, the type of nothing, where a type is wanted: `Result<Unit, E>`,
   `[Unit]`, a closure that returns nothing passed where `(A):B` is
   expected. `()` is its value, as in `.ok(())`

@@ -38,12 +38,12 @@ let showTok(t:lexer.Tok):Bytes {
 }
 
 let usage() {
-  warn('usage: tsugi tokens FILE.tsugi\n' ++
+  eprint('usage: tsugi tokens FILE.tsugi\n' ++
     '       tsugi tree FILE.tsugi\n' ++
     '       tsugi check FILE.tsugi\n' ++
     '       tsugi wat [--js] FILE.tsugi\n' ++
     '       tsugi build [--js] FILE.tsugi [OUT.wasm]\n' ++
-    '       tsugi needs FILE.tsugi')
+    '       tsugi needs FILE.tsugi\n')
   exit(2)
 }
 
@@ -52,7 +52,7 @@ let build(file:Bytes, target:Bytes, js:Bool) {
   let info = check.check(var program)
   let wat = emit.emit(program, info)
   if let .err(why) = writeFile(target, assemble.assemble(wat)) {
-    warn(ast.shown(target ++ ': cannot write: ' ++ why.text().bytes))
+    eprint(ast.shown(target ++ ': cannot write: ' ++ why.text().bytes), '\n')
     exit(1)
   }
 }
@@ -109,7 +109,7 @@ let main() {
       }
     }
     .err(why) => {
-      warn(ast.shown(file ++ ': cannot read: ' ++ why.text().bytes))
+      eprint(ast.shown(file ++ ': cannot read: ' ++ why.text().bytes), '\n')
       exit(1)
     }
   }

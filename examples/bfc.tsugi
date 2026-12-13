@@ -151,7 +151,7 @@ let write(ops:[Op], indent:Bytes) {
 }
 
 let fail(what:Bytes):Bytes {
-  warn('bfc: ' ++ what)
+  eprint('bfc: ' ++ what ++ '\n')
   exit(1)
 }
 

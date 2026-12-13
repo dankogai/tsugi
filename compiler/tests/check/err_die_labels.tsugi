@@ -1,0 +1,1 @@
+let main() { die(message: Text('x'), status: 1) }

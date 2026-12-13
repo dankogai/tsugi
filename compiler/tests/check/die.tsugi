@@ -1,0 +1,29 @@
+// `warn` writes where it is called, its values and a newline to standard
+// error; `die(status:message:)` writes so its message, and ends the
+// program with that status. Neither returns a value of its own, and
+// `die` never returns, so it fits where a value of any type is wanted.
+struct Fridge { .open:Bool }
+
+let shut(f:Fridge):I64 {
+  if f.open { die(status: 3, message: Text('check the fridge door!')) }
+  0
+}
+
+let report(f:(Bytes):Unit) { f('through a closure') }
+
+let main() {
+  warn('one value')
+  warn('several ', 2, ' values ', [1.5])
+  // Called through a value, it cannot know where it is.
+  let w = warn
+  w('as a value')
+  report { warn($0) }
+  let n = match args().count {
+    0 => 1,
+    _ => die(2, Text('no arguments, please')),
+  }
+  say(n)
+  say(shut(Fridge { open: false }))
+  say(shut(Fridge { open: true }))
+  say('never')
+}

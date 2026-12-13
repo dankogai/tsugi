@@ -81,7 +81,7 @@ let run(code:Bytes, to:[I64]) {
 }
 
 let fail(what:Bytes):Bytes {
-  warn('bfi: ' ++ what)
+  eprint('bfi: ' ++ what ++ '\n')
   exit(1)
 }
 

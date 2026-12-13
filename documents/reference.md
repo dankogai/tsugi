@@ -1587,7 +1587,7 @@ pattern has no names for its members; a value of type
   for which `bump(5)` is `counter.bump(5)`. The value before the dot is
   worked out once, when the function is made. This covers `slice`, `push`
   and `pop` as well.
-- `array`, `bytes`, `exit` and the conversions `I64(x)` and `F64(x)` are the
+- `array`, `bytes`, `die`, `exit` and the conversions `I64(x)` and `F64(x)` are the
   exceptions: they can be called but are not values, and neither are
   `Array::push` and the other built-in four by their full names.
 
@@ -1695,6 +1695,7 @@ literal is what it is alone: `after('a')` is of `Bytes`, and
 | `array(n, f)`       | `Int64`, `(I64):T`     | `[T]`  | `[f(0), f(1), ..., f(n-1)]`, computed in that order          |
 | `bytes(xs)`         | `[Byte]`           | `Bytes`     | the bytes `xs`                                               |
 | `exit(n)`           | `Int64`                 | never returns | ends the program with status `n`                           |
+| `die(status: n, message: m)` | `Int32`, `Text` | never returns | writes where it is called, `m` and a newline to standard error, and ends the program with status `n` |
 | `sequence(first: x, next: f)` | `T`, `(T):T?` | `Iterator<T>` | `x`, `f(x)`, `f(f(x))` and so on until `f` gives `nil`, each worked out when it is asked for |
 | `sequence(state: s, next: f)` | `S`, `(var S):T?` | `Iterator<T>` | `f(var s)` again and again until it gives `nil`; `f` changes `s` to remember |
 | `I64(x)` `Int64(x)` | `Float64` or `Float32`  | `Int64`     | `x` without its fraction                                     |
@@ -2053,8 +2054,8 @@ Equal keys must have equal `hashValue`s, which says nothing without
 | `makeDirectory(path)` | `Result<Unit, FileError>` | makes the directory at `path`, and those it is to be in that are not there; one that is there is left as it is |
 | `print(x)`        | nothing          | writes `x.text()` to standard output                              |
 | `say(x)`          | nothing          | as `print(x)`, with a newline after it                            |
-| `warn(x)`         | nothing          | as `say(x)`, to standard error                                    |
-| `eprint(x)`       | nothing          | as `warn(x)`, without the newline                                 |
+| `warn(x)`         | nothing          | as `say(x)`, to standard error, after where it is called          |
+| `eprint(x)`       | nothing          | as `print(x)`, to standard error                                  |
 
 - `input()` returns when input ends, so a second call gives empty `Bytes`.
 - `readLine()` returns as soon as a line has come. The line is without its
@@ -2090,6 +2091,13 @@ Equal keys must have equal `hashValue`s, which says nothing without
   `say('x = ', x)` writes `x = 1`. The values are worked out from the
   first to the last. As a value, `xs.map(say)`, each is the function
   of one value.
+- `warn` begins with where it is called, as Perl's ends with it: the file
+  as the compiler was given it, a module's by its path from there, and
+  the line, `door.tsugi line 42: check the fridge door!`. A call through
+  a value of `warn` cannot know where it is, and writes its values alone.
+  `die(status: n, message: m)` writes `m` so, and then ends the program
+  as `exit(n)` does; the names of its arguments may be left out, but not
+  given in another order.
 - Nothing is buffered: what `print`, `say`, `warn`, `eprint` and
   `writeFile` write has been handed to the host when they return.
 - `exit(n)` ends the program at once. Because it never returns it may stand
@@ -2363,7 +2371,8 @@ the details.
   way at once, is `.err` of the trap's message after the line and column
   of what trapped, or of the call that led into the standard library if
   it trapped there; what ran before it stays done. `exit(n)` there ends
-  only the `eval`, which is `.err` of `exit(n)`.
+  only the `eval`, which is `.err` of `exit(n)`, and so does `die`, after
+  it writes its message.
 - The interpreter keeps its calls in its own memory, not on the stack, so
   evaluated code recurses as deeply as compiled code.
 - `use name` in the source loads `name.tsugi`, and the modules it uses,

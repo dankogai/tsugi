@@ -23,8 +23,8 @@ export let shown(b:Bytes):Text { Text::fromUTF8(b) ?? Text(b.escape()) }
 export let fail(pos:Pos, message:Bytes) {
   if let hook = failHook { hook(pos, message) }
   let file = if pos.file == '' { mainFile } else { pos.file }
-  warn(shown(file ++ ':' ++ pos.line.text().bytes ++ ':' ++
-    pos.col.text().bytes ++ ': error: ' ++ message))
+  eprint(shown(file ++ ':' ++ pos.line.text().bytes ++ ':' ++
+    pos.col.text().bytes ++ ': error: ' ++ message), '\n')
   exit(1)
 }
 
@@ -40,7 +40,7 @@ export let sure<T>(found:T?):T {
   if let x = found { return x }
   let missing = 'the compiler expected something that is missing'
   if let hook = failHook { hook(Pos { line: 0, col: 0, file: '' }, missing) }
-  warn(missing)
+  eprint(missing ++ '\n')
   exit(70)
 }
 

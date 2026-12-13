@@ -15,7 +15,7 @@ recursive union Sexp {
 }
 
 let fail(message:Bytes) {
-  warn('the assembler met what it should not: ' ++ message)
+  eprint('the assembler met what it should not: ' ++ message ++ '\n')
   exit(70)
 }
 

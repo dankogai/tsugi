@@ -12,7 +12,7 @@ let main() {
   say('')
   eprint('to ')
   eprint('stderr')
-  warn('')
+  eprint('\n')
 
   say('tsugi'.startsWith('tsu'))
   say('tsugi'.startsWith('sugi'))

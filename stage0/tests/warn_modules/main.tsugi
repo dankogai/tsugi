@@ -1,0 +1,8 @@
+// `warn` and `die` in a module say the module's file.
+use fridge
+
+let main() {
+  warn('in main')
+  fridge.check(false)
+  fridge.check(true)
+}

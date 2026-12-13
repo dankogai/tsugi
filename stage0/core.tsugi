@@ -5343,9 +5343,17 @@ let say<T:Printable>(x:T) {
   writeFd(1, x.text()._bytes ++ '\n')
 }
 
-// As say, to standard error.
+// As say, to standard error. Called by its name, it begins with where it
+// is called: the compilers make `warn(x)` `warn('door.tsugi line 42: ', x)`.
 let warn<T:Printable>(x:T) {
   writeFd(2, x.text()._bytes ++ '\n')
+}
+
+// What `die(status: s, message: m)` is made of: the compilers make it
+// `exit(_die(s, m, 'door.tsugi line 42: '))`.
+let _die(status:I32, message:Text, at:Bytes):I64 {
+  writeFd(2, at ++ message._bytes ++ '\n')
+  I64(status)
 }
 
 // As print, to standard error.
@@ -18819,9 +18827,9 @@ let rxAbortThen = 4
 
 // Gives up a search that went back more than `limit` times: traps.
 let rxGiveUp(limit:I64):I64 {
-  warn(
+  eprint(
     'RegExp: a search went back more than ' ++ limit.text()._bytes ++
-      ' times; (*LIMIT_MATCH=n) sets how many',
+      ' times; (*LIMIT_MATCH=n) sets how many\n',
   )
   ''.slice(1, 0).count
 }

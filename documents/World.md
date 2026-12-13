@@ -193,7 +193,9 @@ let main() {
   and what ran before the failure did what it did. A variable whose
   initializer failed has its initializer run again when it is next read.
 - `exit(n)` ends the `eval`, not the program: it is an `.err` of
-  `exit(n)`, with no place, and what ran before it did what it did.
+  `exit(n)`, with no place, and what ran before it did what it did. So
+  does `die(status: n, message: m)`, after it writes its message, whose
+  place is in the file `eval`: `eval line 3: m`.
 
 ## Recursion
 

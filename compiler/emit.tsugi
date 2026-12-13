@@ -1343,17 +1343,20 @@ extend Code {
     name
   }
 
-  // `l * r`, or `l &* r` if `checked` is false, of two vectors of bytes
-  // or of Int16s, of type `t`, worked out in lanes of twice the size, where
-  // every product fits: those of the low half of the lanes and of the high
-  // half. `&*` of bytes, which no one instruction multiplies, is then the
-  // low byte of each. `*` traps where a product does not fit, which is
+  // `l * r`, or `l &* r` if `checked` is false, of two vectors of bytes,
+  // Int16s or Int32s, of type `t`, worked out in lanes of twice the size,
+  // where every product fits: those of the low half of the lanes and of the
+  // high half. `&*` of bytes, which no one instruction multiplies, is then
+  // the low byte of each. `*` traps where a product does not fit, which is
   // where narrowing the products, which saturates, gives other lanes than
-  // wrapping them around.
+  // wrapping them around. No instruction narrows Int64s, so the wrapped
+  // Int32s are widened again to be compared with them.
   var .vecTimes(checked:Bool, t:ast.Type, l:Bytes, r:Bytes):Bytes {
     let shape = ast.vecShape(t)
     let bytes = shape == 'i8x16'
-    let wider = if bytes { 'i16x8' } else { 'i32x4' }
+    let wider = if bytes {
+      'i16x8'
+    } else if shape == 'i16x8' { 'i32x4' } else { 'i64x2' }
     let a = .temp(t)
     let b = .temp(t)
     let ga = localGet(a, t)
@@ -1374,13 +1377,20 @@ extend Code {
     let wrapped = if bytes {
       shuffle ++ gl ++ ' ' ++ gh ++ ')'
     } else {
-      '(i16x8.mul ' ++ ga ++ ' ' ++ gb ++ ')'
+      '(' ++ shape ++ '.mul ' ++ ga ++ ' ' ++ gb ++ ')'
+    }
+    let fits = if wider == 'i64x2' {
+      let widened = '_i32x4_s ' ++ go ++ '))'
+      '(i64x2.all_true (v128.and (i64x2.eq ' ++ gl ++
+        ' (i64x2.extend_low' ++ widened ++ ' (i64x2.eq ' ++ gh ++
+        ' (i64x2.extend_high' ++ widened ++ '))'
+    } else {
+      '(' ++ shape ++ '.all_true (' ++ shape ++ '.eq ' ++ go ++ ' (' ++
+        shape ++ '.narrow_' ++ wider ++ '_s ' ++ gl ++ ' ' ++ gh ++ ')))'
     }
     set ++ '(local.set ' ++ lo ++ ' ' ++ low ++ ') (local.set ' ++ hi ++
       ' ' ++ high ++ ') (local.set ' ++ out ++ ' ' ++ wrapped ++
-      ') (if (i32.eqz (' ++ shape ++ '.all_true (' ++ shape ++ '.eq ' ++ go ++
-      ' (' ++ shape ++ '.narrow_' ++ wider ++ '_s ' ++ gl ++ ' ' ++ gh ++
-      ')))) (then (unreachable))) ' ++ go ++ ')'
+      ') (if (i32.eqz ' ++ fits ++ ') (then (unreachable))) ' ++ go ++ ')'
   }
 
   // Whether `l` and `r`, of type `t`, are identical, which is `===`.
@@ -2151,7 +2161,7 @@ extend Code {
     if k == 'vec' {
       let shape = ast.vecShape(lt)
       let bytes = shape == 'i8x16'
-      let wide = op == '*' && (bytes || shape == 'i16x8')
+      let wide = op == '*' && shape[0] == 'i' && shape != 'i64x2'
       if (bytes && op == '&*') || wide {
         return .vecTimes(op == '*', lt, l, r)
       }

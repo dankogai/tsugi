@@ -984,17 +984,18 @@ export function emit(program: Program, info: Info): string {
       locals.push("(local " + name + " " + localType(t) + ")");
       return name;
     }
-    // `l * r`, or `l &* r` if `checked` is false, of two vectors of bytes
-    // or of Int16s, of type `t`, worked out in lanes of twice the size,
+    // `l * r`, or `l &* r` if `checked` is false, of two vectors of bytes,
+    // Int16s or Int32s, of type `t`, worked out in lanes of twice the size,
     // where every product fits: those of the low half of the lanes and of
     // the high half. `&*` of bytes, which no one instruction multiplies,
     // is then the low byte of each. `*` traps where a product does not
     // fit, which is where narrowing the products, which saturates, gives
-    // other lanes than wrapping them around.
+    // other lanes than wrapping them around. No instruction narrows Int64s,
+    // so the wrapped Int32s are widened again to be compared with them.
     function vecTimes(checked: boolean, t: Type, l: string, r: string) {
       const shape = t.k === "vec" ? t.shape : "";
       const bytes = shape === "i8x16";
-      const wider = bytes ? "i16x8" : "i32x4";
+      const wider = bytes ? "i16x8" : shape === "i16x8" ? "i32x4" : "i64x2";
       const a = temp(t);
       const b = temp(t);
       const half = (h: string) =>
@@ -1012,12 +1013,17 @@ export function emit(program: Program, info: Info): string {
       const [gl, gh, go] = [get(lo, t), get(hi, t), get(out, t)];
       const wrapped = bytes
         ? low(gl, gh)
-        : "(i16x8.mul " + get(a, t) + " " + get(b, t) + ")";
+        : "(" + shape + ".mul " + get(a, t) + " " + get(b, t) + ")";
+      const same = (x: string, h: string) =>
+        "(i64x2.eq " + x + " (i64x2.extend_" + h + "_i32x4_s " + go + "))";
+      const fits = wider === "i64x2"
+        ? "(i64x2.all_true (v128.and " + same(gl, "low") + " " +
+          same(gh, "high") + "))"
+        : "(" + shape + ".all_true (" + shape + ".eq " + go + " (" + shape +
+          ".narrow_" + wider + "_s " + gl + " " + gh + ")))";
       return set + "(local.set " + lo + " " + half("low") + ") (local.set " +
         hi + " " + half("high") + ") (local.set " + out + " " + wrapped +
-        ") (if (i32.eqz (" + shape + ".all_true (" + shape + ".eq " + go +
-        " (" + shape + ".narrow_" + wider + "_s " + gl + " " + gh +
-        ")))) (then (unreachable))) " + go + ")";
+        ") (if (i32.eqz " + fits + ") (then (unreachable))) " + go + ")";
     }
     // Whether `l` and `r`, of type `t`, are identical, which is `===`.
     function identical(t: Type, l: string, r: string, pos: Pos): string {
@@ -1648,10 +1654,8 @@ export function emit(program: Program, info: Info): string {
           }
           if (lt.k === "vec") {
             const bytes = lt.shape === "i8x16";
-            if (
-              (bytes && e.op === "&*") ||
-              (e.op === "*" && (bytes || lt.shape === "i16x8"))
-            ) {
+            const wide = lt.shape[0] === "i" && lt.shape !== "i64x2";
+            if ((bytes && e.op === "&*") || (e.op === "*" && wide)) {
               return vecTimes(e.op === "*", lt, l, r);
             }
             return vecBinary(e.op, lt.shape, l, r);

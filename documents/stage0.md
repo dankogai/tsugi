@@ -602,7 +602,10 @@ work list. Nothing unreachable is emitted.
   `i8x16.shuffle` of their low bytes; `*` compares that with
   `i8x16.narrow_i16x8_s` of them, which saturates. `*` of Int16s is
   the same in lanes of 32 bits, `i32x4.extmul_low_i16x8_s` and the
-  rest, beside an `i16x8.mul`. The checker makes
+  rest, beside an `i16x8.mul`. `*` of Int32s has products in lanes of
+  64 bits and an `i32x4.mul`, and with no narrowing there compares the
+  products with `i64x2.extend_low_i32x4_s` and `_high_` of the wrapped
+  lanes, under a `v128.and` of the two `i64x2.eq`. The checker makes
   the others calls of the vector's functions in core.tsugi, `a + b`
   being `a.plus(b)`, as it does for a struct.
 - **Unions.** `union T { .a, .b(I64) }` becomes an empty struct type `$T` and

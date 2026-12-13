@@ -1361,9 +1361,6 @@ extend VI32x4 {
     vecOverflow((self & r) &>> 31 != VI32x4::zero)
     r
   }
-  let .times(b:VI32x4):VI32x4 {
-    VI32x4(self.0 * b.0, self.1 * b.1, self.2 * b.2, self.3 * b.3)
-  }
   let .div(b:VI32x4):VI32x4 {
     VI32x4(self.0 / b.0, self.1 / b.1, self.2 / b.2, self.3 / b.3)
   }

@@ -1272,3 +1272,11 @@ bits, low half and high half, narrowed back the way that saturates,
 and compared with `i16x8.mul`: where they differ, a product did not
 fit. A hundred million steps of it went from 1.91 to 0.18 seconds in
 wasmtime.
+
+"Add the i32x4 multiply the same way." WebAssembly has the products in
+lanes of 64 bits, `i64x2.extmul_low_i32x4_s` and `_high_`, but nothing
+to narrow them back. So the wrapped `i32x4.mul` is widened again, low
+half and high half, and compared with the products instead: where they
+differ, a product did not fit. A hundred million steps of it went from
+1.47 to 0.20 seconds in wasmtime. That leaves `*` of `VI64x2` lane by
+lane, for no lane is wide enough to hold its products.

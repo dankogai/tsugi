@@ -1326,3 +1326,10 @@ names. `world_url.tsugi` writes `.tsugi/` and `tsugi.lock` where the
 others are compiled, so it runs alone, after them. Two failures planted
 in a copy, a wrong line of an `.out` and of an `.err`, were the two it
 told of, with what differed.
+
+"Add `-C cache=y` to bin/tsugi too." What wasmtime makes of the
+compiler, a second's work, is then kept and found again: a build of a
+small program takes 0.7 seconds rather than 1.8. wasmtime 51 keeps it
+unasked, so this changes nothing here, but it asks it of any wasmtime.
+The program that `bin/tsugi run` makes is not kept, for it is made anew
+each time.

@@ -28,8 +28,12 @@
 #   bin/tsugi fetch FILE.tsugi
 here=$(dirname "$0")
 compiler=${TSUGI_WASM:-$here/../bootstrap/tsugi.wasm}
+# The compiler makes much and keeps little: begun with a heap of 1 GiB
+# rather than wasmtime's small one, it compiles three or four times as fast.
+heap="-O gc-heap-initial-size=1073741824"
 compile() {
-  wasmtime run --dir . --dir .. --dir / "$compiler" "$@"
+  # shellcheck disable=SC2086
+  wasmtime run $heap --dir . --dir .. --dir / "$compiler" "$@"
 }
 
 # Fetches what the program of the file $1 uses by URL and has not got, and
@@ -94,7 +98,8 @@ build | wat | check)
   ;;
 esac
 if [ "${1:-}" != run ]; then
-  exec wasmtime run --dir . --dir .. --dir / "$compiler" "$@"
+  # shellcheck disable=SC2086
+  exec wasmtime run $heap --dir . --dir .. --dir / "$compiler" "$@"
 fi
 shift
 if [ "${1:-}" = --js ]; then

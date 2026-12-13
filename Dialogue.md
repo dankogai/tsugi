@@ -1305,3 +1305,14 @@ other. Now that zero is positive wherever Annex G leaves it open, and the
 test asks it of a negative `nan` too, which an ARM machine makes with
 `-`. And `bootstrap/test.sh` shows what differs when a test fails, where
 it only said that one did.
+
+"CI takes too long. It may be due to wasmtime... should we switch to
+deno or node?" Not the engine but its heap: of the half hour that
+`bootstrap/test.sh` took, nearly all went to compiling the tests, four
+seconds each, and running them took a fiftieth of one. The compiler
+makes much and keeps little, and wasmtime begins with a small heap and
+grows it by collecting again and again. Begun at 1 GiB, with
+`-O gc-heap-initial-size=1073741824`, a test compiles in a second, as
+fast as under V8, and the compiler builds itself in 7 seconds rather
+than 20. So wasmtime stays, and `bin/tsugi` and `bootstrap/test.sh` give
+the compiler that heap.

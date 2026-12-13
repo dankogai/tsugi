@@ -23,14 +23,23 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+# The compiler makes much and keeps little. wasmtime begins with a small
+# heap for that, and grows it by collecting again and again: begun at 1 GiB,
+# it compiles three or four times as fast. A module compiled ahead of time
+# must be run with the heap it was compiled for.
+heap="-O gc-heap-initial-size=1073741824"
+
 cd "$root"
 mkdir -p "$work/build"
 cp -R compiler "$work/compiler"
 cd "$work"
-wasmtime run --dir . "$root/bootstrap/tsugi.wasm" \
+# shellcheck disable=SC2086
+wasmtime run $heap --dir . "$root/bootstrap/tsugi.wasm" \
   build compiler/main.tsugi build/1.wasm
-wasmtime run --dir . build/1.wasm build compiler/main.tsugi build/2.wasm
-wasmtime run --dir . build/2.wasm build compiler/main.tsugi build/3.wasm
+# shellcheck disable=SC2086
+wasmtime run $heap --dir . build/1.wasm build compiler/main.tsugi build/2.wasm
+# shellcheck disable=SC2086
+wasmtime run $heap --dir . build/2.wasm build compiler/main.tsugi build/3.wasm
 if ! cmp -s build/2.wasm build/3.wasm; then
   echo "the compiler does not build itself into itself" >&2
   exit 1
@@ -38,9 +47,11 @@ fi
 echo "ok   the compiler builds itself"
 
 # Compiled once for the machine, so that each test starts at once.
-wasmtime compile -o "$work/tsugi.cwasm" build/3.wasm
+# shellcheck disable=SC2086
+wasmtime compile $heap -o "$work/tsugi.cwasm" build/3.wasm
 tsugi() {
-  wasmtime run --allow-precompiled --dir . "$work/tsugi.cwasm" "$@"
+  # shellcheck disable=SC2086
+  wasmtime run $heap --allow-precompiled --dir . "$work/tsugi.cwasm" "$@"
 }
 
 cp -R "$root/stage0/tests" "$work/tests"

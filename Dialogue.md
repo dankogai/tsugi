@@ -1359,3 +1359,28 @@ The first run of the stage0 workflow failed one test of 1068,
 those of none, for the program had not ended within those 20 on
 GitHub's runner. Its sleeps are now five times as far apart, 100
 milliseconds and more, and what it prints is the same.
+
+"Add random features!! * `Bool::random()` is practically a coin-toss.
+* `I::random(range)` ... * `F::random()` ... * `Sequence::random(seed:I64)`
+is a lazy infinite random generator ... * `xs.shuffle()` shuffles the array
+`xs`. `.shuffled()` creates a new shuffled array from `xs`. * Do we need
+something like `Sys::srand()`?" Claude proposed a design, and Dan
+agreed with one change: "Rename `Random` to `RandomStream` for the random
+generator. `Random` does not look like a generator enough." So
+`Bool::random()`, `I64::random(1 ... 6)` and the rest of the integer
+types, `F64::random(from: a, to: b)`, `xs.shuffle()`, `s.shuffled()` and
+`xs.randomElement()` draw on the host's random bytes, or, given
+`using: g`, on a stream of xoshiro256** seeded by SplitMix64, the
+same on any machine and in a `World`. There is no
+`srand()`. A stream's copies share its state, so `using: g` needs no
+`var`; the range has no label, for `in` cannot name a parameter; and
+`BigInt`, which has no ranges, has no `random`. An integer of a range is
+drawn with a mask and drawn again where it overshoots, never with `%`.
+[Random.md](documents/Random.md) has them.
+
+Then Dan changed it back: "Change `RandomStream` back to `Random` and
+name the generator function `Random::stream(seed:)`. `Random` can be a
+great namespace where you can `extend` in the future." So the type is
+`Random`: `Random::stream(seed: 42)` is the stream of a seed,
+`Random::stream()` one of a seed from the host, and `Random()` the
+host's random bytes themselves, what `using:` is when it is left out.

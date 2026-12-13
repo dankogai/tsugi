@@ -50,6 +50,8 @@ let main() {
 | `xs.reverse()`   |         | turns the array round, in place                         |
 | `xs.sort(by: f)` |         | sorts it in place: `f(a, b)` is whether `a` goes first  |
 | `xs.sort()`      |         | sorts it in place from the least up, if `T:Comparable` |
+| `xs.shuffle()`   |         | puts it in an order chosen at random, in place: see [Random.md](Random.md) |
+| `xs.randomElement()` | `T?` | one of the elements, chosen at random, or `nil`        |
 
 - An array is a [sequence](Sequence.md), with all that every sequence
   has: `xs.reversed()` and `xs.sorted(by: f)` are new arrays, and

@@ -273,8 +273,12 @@ trait Integer: Numeric + Comparable + Printable {
 // `x.hex` writes it. `plusNocheck` and the others are `&+`, `&-`, `&*`
 // and `&/`, which wrap around where the result does not fit. `pow` is
 // `base ** exponent`, modulo `mod` unless that is 0: see `powInteger`.
+// `random(range)` is one of the integers of `range`, every one alike to
+// come, from the host's random bytes or from `using`: of the whole type if
+// no range is given. An empty range traps.
 trait FixedWidthInteger: Integer + Strideable {
   let .hex:Text
+  let ::random(range:Range<Self>, using:Random):Self
   let .plusNocheck(y:Self):Self
   let .minusNocheck(y:Self):Self
   let .timesNocheck(y:Self):Self
@@ -370,6 +374,9 @@ extend Bool:Numeric {
 }
 
 extend Bool {
+  // A coin tossed: `true` or `false`, alike, from the host's random bytes
+  // or from `using`.
+  let ::random(using:Random = Random()):Bool { using.next() < 0 }
   let .i64:I64 { if self { 1 } else { 0 } }
   let .rem(y:Bool):Bool { bitOf(.i64 % y.i64) }
   let .plusNocheck(y:Bool):Bool { self != y }
@@ -663,9 +670,11 @@ trait FloatingPoint: Numeric + ElementaryFunctions + Printable {
   let ::log1p(x:Self):Self
   let ::log2(x:Self):Self
   let ::sign(x:Self):Self
-  // A number from 0 up to but not 1, every one of the evenly spaced numbers
-  // of the type's significand alike to come, from the host's random bytes.
-  let ::random():Self
+  // A number from `from` up to but not `to`, 0 and 1 unless given: of 0 and
+  // 1, every one of the evenly spaced numbers of the type's significand
+  // alike to come, from the host's random bytes or from `using`. A range
+  // that is empty or not finite traps.
+  let ::random(from:Self, to:Self, using:Random):Self
   let .f64:F64
   let ::fromF64(x:F64):Self
   let .hex:Text
@@ -794,6 +803,10 @@ extend I8:FixedWidthInteger {
     powInteger(base, exponent, mod)
   }
   let .hex:Text { .textRadix(16, sign: true, prefix: true) }
+  let ::random(
+    range:Range<I8> = I8::min ... I8::max,
+    using:Random = Random(),
+  ):I8 { randomInRange(range, using) }
 }
 extend I8:SignedInteger { let .unaryMinus():I8 { -self } }
 extend I16:Strideable {
@@ -818,6 +831,10 @@ extend I16:FixedWidthInteger {
     powInteger(base, exponent, mod)
   }
   let .hex:Text { .textRadix(16, sign: true, prefix: true) }
+  let ::random(
+    range:Range<I16> = I16::min ... I16::max,
+    using:Random = Random(),
+  ):I16 { randomInRange(range, using) }
 }
 extend I16:SignedInteger { let .unaryMinus():I16 { -self } }
 extend I32:Strideable {
@@ -842,6 +859,10 @@ extend I32:FixedWidthInteger {
     powInteger(base, exponent, mod)
   }
   let .hex:Text { .textRadix(16, sign: true, prefix: true) }
+  let ::random(
+    range:Range<I32> = I32::min ... I32::max,
+    using:Random = Random(),
+  ):I32 { randomInRange(range, using) }
 }
 extend I32:SignedInteger { let .unaryMinus():I32 { -self } }
 extend I64:Strideable {
@@ -866,6 +887,10 @@ extend I64:FixedWidthInteger {
     powInteger(base, exponent, mod)
   }
   let .hex:Text { .textRadix(16, sign: true, prefix: true) }
+  let ::random(
+    range:Range<I64> = I64::min ... I64::max,
+    using:Random = Random(),
+  ):I64 { randomInRange(range, using) }
 }
 extend I64:SignedInteger { let .unaryMinus():I64 { -self } }
 extend U8:Strideable {
@@ -890,6 +915,10 @@ extend U8:FixedWidthInteger {
     powInteger(base, exponent, mod)
   }
   let .hex:Text { .textRadix(16, prefix: true) }
+  let ::random(
+    range:Range<U8> = U8::min ... U8::max,
+    using:Random = Random(),
+  ):U8 { randomInRange(range, using) }
 }
 extend U8:UnsignedInteger {}
 extend U16:Strideable {
@@ -914,6 +943,10 @@ extend U16:FixedWidthInteger {
     powInteger(base, exponent, mod)
   }
   let .hex:Text { .textRadix(16, prefix: true) }
+  let ::random(
+    range:Range<U16> = U16::min ... U16::max,
+    using:Random = Random(),
+  ):U16 { randomInRange(range, using) }
 }
 extend U16:UnsignedInteger {}
 extend U32:Strideable {
@@ -938,6 +971,10 @@ extend U32:FixedWidthInteger {
     powInteger(base, exponent, mod)
   }
   let .hex:Text { .textRadix(16, prefix: true) }
+  let ::random(
+    range:Range<U32> = U32::min ... U32::max,
+    using:Random = Random(),
+  ):U32 { randomInRange(range, using) }
 }
 extend U32:UnsignedInteger {}
 extend U64:Strideable {
@@ -979,6 +1016,10 @@ extend U64:FixedWidthInteger {
     powInteger(base, exponent, mod)
   }
   let .hex:Text { .textRadix(16, prefix: true) }
+  let ::random(
+    range:Range<U64> = U64::min ... U64::max,
+    using:Random = Random(),
+  ):U64 { randomInRange(range, using) }
 }
 extend U64:UnsignedInteger {}
 
@@ -1010,8 +1051,16 @@ extend F64:FloatingPoint {
   let ::log1p(x:F64):F64 { mathLog1p(x) }
   let ::log2(x:F64):F64 { mathLog2(x) }
   let ::sign(x:F64):F64 { mathSign(x) }
-  let ::random():F64 {
-    F64((randomBits() >> 11) & 0x1fffffffffffff) * 0x1p-53
+  let ::random(
+    from:F64 = 0.0,
+    to:F64 = 1.0,
+    using:Random = Random(),
+  ):F64 {
+    randomFloatRange(from, to)
+    var x = from + (to - from) * randomUnit64(using)
+    // Rounding may make it `to`, which it is not to be.
+    while x >= to { x = from + (to - from) * randomUnit64(using) }
+    x
   }
   let .f64:F64 { self }
   let ::fromF64(x:F64):F64 { x }
@@ -1065,7 +1114,16 @@ extend F32:FloatingPoint {
   let ::log1p(x:F32):F32 { F32(mathLog1p(F64(x))) }
   let ::log2(x:F32):F32 { F32(mathLog2(F64(x))) }
   let ::sign(x:F32):F32 { F32(mathSign(F64(x))) }
-  let ::random():F32 { F32(F64((randomBits() >> 40) & 0xffffff) * 0x1p-24) }
+  let ::random(
+    from:F32 = 0.0,
+    to:F32 = 1.0,
+    using:Random = Random(),
+  ):F32 {
+    randomFloatRange(F64(from), F64(to))
+    var x = from + (to - from) * randomUnit32(using)
+    while x >= to { x = from + (to - from) * randomUnit32(using) }
+    x
+  }
   let .f64:F64 { F64(self) }
   let ::fromF64(x:F64):F32 { F32(x) }
   let .hex:Text {
@@ -3070,6 +3128,136 @@ let trunc<F:FloatingPoint>(x:F):F { x.trunc() }
 // As JavaScript's, a Float64: `F32::random()` is the one of a Float32.
 let random():F64 { F64::random() }
 
+// ---- Random numbers ----
+
+// The four words of a `Random` stream, which xoshiro256** turns over.
+struct RandomState { .a:U64, .b:U64, .c:U64, .d:U64 }
+
+// What each `random` draws on, given as `using:`. `Random()` is the host's
+// random bytes themselves, what they draw on unless they are given another.
+// `Random::stream(seed: n)` is a stream of Int64s that the same seed always
+// makes the same, on any machine: xoshiro256** by Blackman and Vigna. The
+// copies of a stream share its state, so that what one draws, the others
+// do not draw again.
+struct Random { .state:RandomState^? = nil }
+
+extend Random {
+  // A stream of the seed, or, without one, of a seed from the host's random
+  // bytes. SplitMix64 turns the seed into the four words, as xoshiro's
+  // makers advise; they are never all 0, which would give nothing but 0.
+  let ::stream(seed:I64 = randomBits()):Random {
+    var x = U64::fromI64(seed)
+    let a = splitMix64(var x)
+    let b = splitMix64(var x)
+    let c = splitMix64(var x)
+    let d = splitMix64(var x)
+    Random(.some(RandomState(a, b, c, d)^))
+  }
+
+  // The next of its Int64s.
+  let .next():I64 {
+    match .state {
+      .some(r) => xoshiroNext(r),
+      nil => randomBits(),
+    }
+  }
+
+  // Its Int64s, one after another for ever: each walk draws on it.
+  let .lazy:Lazy<I64> {
+    let g = self
+    Lazy({ Iterator({ .some(g.next()) }) })
+  }
+}
+
+// What xoshiro256** gives of the four words `r` refers to, which it turns
+// over for the next.
+let xoshiroNext(r:RandomState^):I64 {
+  let b = r^.b
+  let out = rotateLeft64(b &* 5, 7) &* 9
+  let t = b &<< 17
+  r^.c = r^.c ~ r^.a
+  r^.d = r^.d ~ r^.b
+  r^.b = r^.b ~ r^.c
+  r^.a = r^.a ~ r^.d
+  r^.c = r^.c ~ t
+  r^.d = rotateLeft64(r^.d, 45)
+  out.i64
+}
+
+// The next word that SplitMix64 makes of `x`, which it moves on.
+let splitMix64(var x:U64):U64 {
+  x = x &+ 0x9e3779b97f4a7c15
+  var z = x
+  z = (z ~ (z >> 30)) &* 0xbf58476d1ce4e5b9
+  z = (z ~ (z >> 27)) &* 0x94d049bb133111eb
+  z ~ (z >> 31)
+}
+
+// The bits of `x` turned `k` places to the left, those that leave on the
+// left coming back on the right.
+let rotateLeft64(x:U64, k:U64):U64 { (x &<< k) | (x >> (64 - k)) }
+
+// One of 0 to `most`, every one alike to come: the bits up to the highest
+// of `most`, drawn again where they come to more, which is less than half
+// of the times. Fewer bits than that would come to some numbers more
+// often than to others.
+let randomUpTo(most:U64, using:Random):U64 {
+  var mask = most
+  mask = mask | (mask >> 1)
+  mask = mask | (mask >> 2)
+  mask = mask | (mask >> 4)
+  mask = mask | (mask >> 8)
+  mask = mask | (mask >> 16)
+  mask = mask | (mask >> 32)
+  var x = U64::fromI64(using.next()) & mask
+  while x > most { x = U64::fromI64(using.next()) & mask }
+  x
+}
+
+// `I::random(range)`. The integers are counted as words of 64 bits, which
+// hold how far apart any two of a type are.
+let randomInRange<I:FixedWidthInteger>(range:Range<I>, using:Random):I {
+  if range.isEmpty {
+    writeFd(2, 'random of an empty range\n')
+    ''.slice(1, 0)
+  }
+  let low = U64::fromI64(range.lowerBound.i64)
+  var most = U64::fromI64(range.upperBound.i64) &- low
+  if !range.closed { most = most &- 1 }
+  I::fromI64((low &+ randomUpTo(most, using)).i64)
+}
+
+// A Float64 and a Float32 from 0 up to but not 1, with all the bits their
+// significands hold.
+let randomUnit64(using:Random):F64 {
+  F64((using.next() >> 11) & 0x1fffffffffffff) * 0x1p-53
+}
+let randomUnit32(using:Random):F32 {
+  F32(F64((using.next() >> 40) & 0xffffff) * 0x1p-24)
+}
+
+// Traps unless there are numbers from `from` up to `to`, a finite way.
+let randomFloatRange(from:F64, to:F64) {
+  let span = to - from
+  if !(from < to) || span - span != 0.0 {
+    writeFd(2, 'random of an empty or unbounded range\n')
+    ''.slice(1, 0)
+  }
+}
+
+// Puts the elements of `xs` in an order chosen at random, every order
+// alike to come: Fisher and Yates's shuffle, from the last place down.
+let shuffleValues<T>(var xs:[T], using:Random) {
+  var i = xs.count - 1
+  while i > 0 {
+    let j = randomUpTo(U64::fromI64(i), using).i64
+    let t = xs[i]
+    xs[i] = xs[j]
+    xs[j] = t
+    i -= 1
+  }
+}
+
 // `x + yi`, C11's `double complex` and `float complex`: a complex number
 // of either float type. `Complex(real: x, imag: y)` makes one, and so does
 // `Complex(abs: r, arg: t)`, which is r(cos t + i sin t). `y.i` is `yi`,
@@ -5053,6 +5241,13 @@ extend Sequence {
     out
   }
 
+  // The elements in an order chosen at random, as `shuffle` puts an array.
+  let .shuffled(using:Random = Random()):[Element] {
+    var out = .array()
+    shuffleValues(var out, using)
+    out
+  }
+
   // `sorted(by:)`: the elements in the order that `by` says, where
   // `by(a, b)` is whether `a` goes before `b`. Elements of which neither
   // goes before the other keep their order.
@@ -5158,6 +5353,19 @@ extend Array<T:Joinable> {
 extend Array<T> {
   // Turns the array round, in place.
   var .reverse() { reverseValues(var self) }
+
+  // Puts the elements in an order chosen at random, in place, every order
+  // alike to come, from the host's random bytes or from `using`.
+  var .shuffle(using:Random = Random()) {
+    shuffleValues(var self, using)
+  }
+
+  // `randomElement()`: one of the elements, every one alike to come, or nil
+  // if there are none.
+  let .randomElement(using:Random = Random()):T? {
+    if .count == 0 { return nil }
+    .some(self[randomUpTo(U64::fromI64(.count - 1), using).i64])
+  }
 
   // `sort(by:)`: sorts the array in place, as `sorted(by:)` gives it.
   var .sortBy(by:(T, T):Bool) { sortValues(var self, by) }

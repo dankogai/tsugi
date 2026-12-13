@@ -1,0 +1,23 @@
+// A random integer of an empty range, and a random float between two that
+// have none between them, or no end, trap. What a World works out with a
+// stream is what a compiled program does.
+let show(var w:World, src:Bytes) {
+  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).text().bytes))
+}
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
+
+let main() {
+  var w = World()
+  show(var w, 'I64::random(3 ... 3)')
+  show(var w, 'I64::random(1 ..< 1)')
+  show(var w, 'U8::random(5 ... 4)')
+  show(var w, 'F64::random(from: 1.0, to: 1.0)')
+  show(var w, 'F64::random(from: 2.0, to: 1.0)')
+  show(var w, 'F64::random(from: 0.0, to: 1.0 / 0.0)')
+  show(var w, 'F32::random(from: 0.0 / 0.0, to: 1.0)')
+  show(var w, 'Random::stream(seed: 42).next()')
+  show(var w, 'let s = Random::stream(seed: 7)')
+  show(var w, '(0 ..< 12).map { n in I64::random(1 ... 6, using: s) }')
+  show(var w, '[1, 2, 3, 4, 5].shuffled(using: Random::stream(seed: 7))')
+  show(var w, 'Bool::random(using: Random::stream(seed: 1))')
+}

@@ -1114,12 +1114,12 @@ Ten more traits say what kind of number a type is.
 | `Numeric`         | every integer and float type, `Bool`, `BigInt` | `x.abs()`; and `Arithmetic` |
 | `Strideable`      | `I8` to `I64`, `U8` to `U64`, `Byte` | `T::max`, `T::min`, `x.advanced(by: n)`, `x.distance(to: y)`: what a [range](Range.md) is of; and `Comparable` |
 | `Integer`         | `I8` to `I64`, `U8` to `U64`, `BigInt` | `x.i64`, `T::fromI64(n)`, `T::parse(s)`, and `a.rem(b)`, which is `%`; and `Numeric`, `Comparable` and `Printable` |
-| `FixedWidthInteger` | `I8` to `I64`, `U8` to `U64`      | `x.hex`, `T::pow(base, exponent, mod)`, and `a.plusNocheck(b)`, `minusNocheck`, `timesNocheck` and `divNocheck`, which are `&+`, `&-`, `&*` and `&/`; and `Integer` and `Strideable` |
+| `FixedWidthInteger` | `I8` to `I64`, `U8` to `U64`      | `x.hex`, `T::pow(base, exponent, mod)`, `T::random(range, using)`, and `a.plusNocheck(b)`, `minusNocheck`, `timesNocheck` and `divNocheck`, which are `&+`, `&-`, `&*` and `&/`; and `Integer` and `Strideable` |
 | `SignedInteger`   | `I8`, `I16`, `I32`, `I64`, `BigInt` | `a.unaryMinus()`, which is `-a`; and `Integer` |
 | `UnsignedInteger` | `U8`, `U16`, `U32`, `U64`           | nothing but `Integer`         |
 | `BinaryInteger`   | `I8` to `I64`, `U8` to `U64`, `BigInt` | what [`n.bits`](Integers.md#bits) shows; and `Integer` |
 | `ElementaryFunctions` | `F64`, `F32`, `Complex<F>`      | `T::exp(x)`, `T::log(x)`, `T::pow(x, y)`, `x.sqrt()`, and the trigonometric and hyperbolic functions and their inverses: `T::sin(x)` to `T::atanh(x)` |
-| `FloatingPoint`   | `F64`, `F32`                        | `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`, `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude`, `T::ulpOfOne`, the rest of the functions of JavaScript's `Math`, `T::atan2(y, x)` and the others of [FloatingPoint.md](FloatingPoint.md#the-functions-of-math), `x.f64`, `T::fromF64(x)`, `x.hex`, `a.unaryMinus()`, `a.rem(b)`; and `Numeric`, `ElementaryFunctions` and `Printable` |
+| `FloatingPoint`   | `F64`, `F32`                        | `T::nan`, `T::infinity`, `T::pi`, `T::greatestFiniteMagnitude`, `T::leastNormalMagnitude`, `T::leastNonzeroMagnitude`, `T::ulpOfOne`, the rest of the functions of JavaScript's `Math`, `T::atan2(y, x)` and the others of [FloatingPoint.md](FloatingPoint.md#the-functions-of-math), `x.f64`, `T::fromF64(x)`, `x.hex`, `T::random(from, to, using)`, `a.unaryMinus()`, `a.rem(b)`; and `Numeric`, `ElementaryFunctions` and `Printable` |
 
 ```typescript
 let span<T:FixedWidthInteger>(x:T):Bytes {

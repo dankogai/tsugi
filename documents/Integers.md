@@ -415,6 +415,8 @@ let main() {
   [`Byte`](Range.md#bytes) is: it has `x.advanced(by: n)`, the integer
   `n` steps on, and `x.distance(to: y)`, how many steps away `y` is, an
   `Int64`: what a [range](Range.md) is walked and counted with.
+  `T::random()` is any value of the type, and `T::random(1 ... 6)` one of
+  a range, every one alike: see [Random.md](Random.md).
 - Every number is a `Numeric`, with `x.abs()`, the number without its
   sign. The least value of a signed type has no positive, and traps.
 - `Numeric` refines `Arithmetic`, which asks for the arithmetic, so a

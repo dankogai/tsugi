@@ -85,6 +85,7 @@ The [documents](documents/) folder has the full story:
   [Promise](documents/Promise.md),
   [JSON](documents/JSON.md), [SION](documents/SION.md),
   [Date](documents/Date.md), [Duration](documents/Duration.md),
+  [Random](documents/Random.md),
   [Tuple](documents/Tuple.md) and [Vector](documents/Vector.md)
 - [types](documents/type.md), and what a program declares:
   [Function](documents/Function.md), [struct](documents/struct.md),

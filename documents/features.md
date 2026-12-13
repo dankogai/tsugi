@@ -96,6 +96,12 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `pow(x, y)`, `sqrt`, `cbrt`, `hypot(x, y)`, `sign`, `abs` and the rest;
   fdlibm's, ported to tsugi, each within an ulp or two; and `random()`,
   from WASI's `random_get`
+- [random](Random.md) values of every number type and `Bool`:
+  `Bool::random()`, `I64::random(1 ... 6)`, `U8::random()`,
+  `F64::random(from: a, to: b)`, `xs.shuffle()`, `s.shuffled()` and
+  `xs.randomElement()`, from the host's random bytes or, with `using:`,
+  from a stream, `Random::stream(seed: 42)`, xoshiro256**, the same on
+  any machine
 - `F64(text)` reads a float the way C's `strtod` does: optional white space
   and sign, then decimal (`1.5`, `.5`, `1e-3`), a hex float (`0x1.8p1`),
   `inf`/`infinity` or `nan` in any case; whatever follows the number is

@@ -289,7 +289,9 @@ let main() {
   is a Float32. Each takes 64 bits from WASI's `random_get`, which asks the
   host for bytes fit for a key, and makes of them one of the evenly spaced
   numbers its significand can hold: 2⁵³ of them for a Float64, 2²⁴ for a
-  Float32. There is no seed to set.
+  Float32. `F64::random(from: a, to: b)` is from `a` up to but not `b`,
+  and `using: g` draws on a stream, `Random::stream(seed: n)`, which a
+  seed makes the same each time: see [Random.md](Random.md).
 - They are fdlibm's, the library behind JavaScript's own, written in tsugi.
   Each is within an ulp of the true value, but for `sinh`, `cosh` and
   `tanh`, which are within two. Arguments are reduced exactly, so

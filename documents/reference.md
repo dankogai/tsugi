@@ -2413,6 +2413,8 @@ happen. There is no way to catch a trap, except in code that a
 | `I64(x)`, `U8(x)` and the others, `Byte(n)` | the number does not fit the type, or is NaN |
 | reading a top-level variable  | its initializer has not run yet and it holds a reference |
 | a `RegExp` search             | it goes back more than 10,000,000 times, or as many as `(*LIMIT_MATCH=n)` says |
+| `T::random(range)`            | the range is empty: see [Random.md](Random.md)         |
+| `F64::random(from: a, to: b)` | `a` is not less than `b`, or `b - a` is not finite     |
 
 `&+`, `&-` and `&*` do not trap: a result that does not fit wraps around,
 at the size of its type, as `&/` does for the least signed value by -1.

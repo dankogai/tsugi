@@ -130,6 +130,7 @@ place, and so is declared `var` and called only on a `var`. Arrays and
 | `s.reversed()`          | `s.reverse()`       | the last first                  |
 | `s.sorted(by: f)`       | `s.sort(by: f)`     | in the order `f` says           |
 | `s.sorted()`            | `s.sort()`          | from the least up               |
+| `s.shuffled()`          | `s.shuffle()`       | in an order chosen [at random](Random.md) |
 | `s.min` `s.max`         |                     | the least and the greatest element, or `nil` |
 | `parts.joined(separator: sep)` |              | `parts` with `sep` between each two |
 | `s.splitted(separator: sep)` |                | the pieces between each `sep`   |

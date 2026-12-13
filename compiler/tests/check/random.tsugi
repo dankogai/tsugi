@@ -22,4 +22,29 @@ let main() {
   // Two in a row are all but never the same.
   say(random() != random())
   say(STD::random() < 1.0)
+  // Without a stream, the rest draw on the host's random bytes too: a
+  // coin, the integers of a range, and floats between two.
+  var heads = 0
+  var faces = [0, 0, 0, 0, 0, 0]
+  var inside = true
+  for i in 0 ..< 6000 {
+    if Bool::random() { heads += 1 }
+    let d = I64::random(1 ... 6)
+    faces[d - 1] += 1
+    let x = F64::random(from: -2.0, to: 3.0)
+    let y = F32::random(from: 1.0, to: 1.5)
+    let b = U8::random(10 ..< 20)
+    inside = inside && x >= -2.0 && x < 3.0 && y >= 1.0 && y < 1.5
+    inside = inside && b >= 10 && b < 20
+  }
+  say(heads > 2700 && heads < 3300, ' ', inside)
+  say(faces.every { $0 > 850 && $0 < 1150 })
+  // A shuffle keeps the elements, and two are all but never the same.
+  var xs = (1 ... 52).array()
+  xs.shuffle()
+  say(xs.sorted() == (1 ... 52).array(), ' ', xs != (1 ... 52).array())
+  say((1 ... 52).shuffled() != (1 ... 52).shuffled())
+  let host = Random()
+  let seeded = Random::stream()
+  say([3, 4].randomElement() != nil, ' ', seeded.next() != host.next())
 }

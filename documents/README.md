@@ -36,6 +36,7 @@ Each standard type has a page of its own:
 | [SION.md](SION.md)                   | `SION`, which holds more than JSON           |
 | [Date.md](Date.md)                   | `Date`: a moment, its calendar and its text  |
 | [Duration.md](Duration.md)           | `Duration`: a length of time                 |
+| [Random.md](Random.md)               | `Random`, `random`, `shuffle` and streams    |
 | [Tuple.md](Tuple.md)                 | `(A, B)`                                     |
 | [Vector.md](Vector.md)               | `VI32x4` and the other vectors of 128 bits   |
 | [World.md](World.md)                 | `World`, `Value`, `eval` and `global`        |

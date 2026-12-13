@@ -191,6 +191,9 @@ export type Type =
   | { k: "bool" }
   | { k: "float" }
   | { k: "float32" }
+  // A vector of 128 bits, its lanes all of one number type: `VI32x4` is
+  // `{ k: "vec", shape: "i32x4" }`, the shape as WebAssembly names it.
+  | { k: "vec"; shape: string }
   | { k: "bytes" }
   | { k: "unit" }
   | { k: "array"; elem: Type }
@@ -256,6 +259,35 @@ export function byteText(n: number): string {
 }
 export const FLOAT: Type = { k: "float" };
 export const FLOAT32: Type = { k: "float32" };
+
+// The shapes of the vectors, each the type of its lanes and how many
+// there are of them. The vector is named after it: `VI8x16` and so on.
+export const VEC_SHAPES = [
+  "i8x16",
+  "i16x8",
+  "i32x4",
+  "i64x2",
+  "f32x4",
+  "f64x2",
+];
+export function vecName(shape: string): string {
+  return "V" + shape[0].toUpperCase() + shape.slice(1);
+}
+// The type of a vector of the name, if it is one.
+export function vecNamed(name: string): Type | undefined {
+  const shape = name.startsWith("V")
+    ? name[1].toLowerCase() + name.slice(2)
+    : "";
+  return VEC_SHAPES.includes(shape) ? { k: "vec", shape } : undefined;
+}
+export function vecLane(shape: string): Type {
+  const bits = shape.slice(1, shape.indexOf("x"));
+  if (shape[0] === "f") return bits === "32" ? FLOAT32 : FLOAT;
+  return INT_TYPES["I" + bits];
+}
+export function vecCount(shape: string): number {
+  return Number(shape.slice(shape.indexOf("x") + 1));
+}
 export const BYTES: Type = { k: "bytes" };
 export const UNIT: Type = { k: "unit" };
 
@@ -339,6 +371,8 @@ export function showType(t: Type): string {
       return "Float64";
     case "float32":
       return "Float32";
+    case "vec":
+      return vecName(t.shape);
     case "bytes":
       return "Bytes";
     case "array": {
@@ -885,6 +919,8 @@ export function typeHead(t: Type): string | undefined {
       return "Float64";
     case "float32":
       return "Float32";
+    case "vec":
+      return vecName(t.shape);
     case "bool":
       return "Bool";
     case "bytes":

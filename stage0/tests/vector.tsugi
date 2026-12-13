@@ -1,0 +1,64 @@
+// The vectors of 128 bits: made of their lanes or of one in every lane,
+// read lane by lane, worked on whole, and kept wherever a value is.
+let same<T:Equatable>(a:T, b:T):Bool { a == b }
+
+struct Pixel { .rgba:VI16x8, .weight:VF32x4 }
+
+let lanes = VI32x4(0xde, 0xad, 0xbe, 0xef)
+var later = VI64x2::zero
+
+let main() {
+  let v = VI32x4(0xde, 0xad, 0xbe, 0xef)
+  let w = VI32x4(repeating: 2)
+  say(v)
+  say(v.0, ' ', v.1, ' ', v.2, ' ', v.3)
+  // Arithmetic, checked and wrapping.
+  say(v + w, ' ', v - w, ' ', v * w, ' ', v / w, ' ', v % w)
+  say(v &+ w, ' ', v &- w, ' ', v &* w, ' ', v &/ w, ' ', -v, ' ', +v)
+  // The bits.
+  say(v & w, ' ', v | w, ' ', v ~ w, ' ', ~v)
+  say(v << 2, ' ', v >> 1, ' ', v << -1, ' ', v >> -1)
+  say(v << 32, ' ', -v >> 40, ' ', v &<< 33, ' ', -v &>> 33)
+  // Equal where every lane is.
+  say(v == v, ' ', v != w, ' ', v == w, ' ', same(v, lanes))
+  say(v === v, ' ', v !== w)
+  // Each shape.
+  let b = VI8x16(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, -128)
+  say(b &* b, ' ', b.15, ' ', b &+ b, ' ', b &- b)
+  say(b << 1, ' ', b >> 9, ' ', b / VI8x16(repeating: 3))
+  let h = VI16x8(repeating: 300)
+  say(h &* h, ' ', h * VI16x8(1, 2, 3, 4, 5, 6, 7, 8), ' ', h.7)
+  let q = VI64x2(I64::max, -1)
+  say(q &+ q, ' ', q &* q, ' ', q.0, ' ', -VI64x2(1, -2))
+  let f = VF64x2(1.5, -2.25)
+  say(f + f, ' ', f - f, ' ', f * f, ' ', f / f, ' ', -f, ' ', f.1)
+  say(f % VF64x2(1.0, 1.0), ' ', f == f, ' ', f != f)
+  let g = VF32x4(1.5, 2.5, 3.5, 0.1)
+  say(g * g, ' ', g.3, ' ', VF32x4::zero, ' ', g % VF32x4(repeating: 1.0))
+  // A nan is not equal to itself, but is identical.
+  let nan = VF64x2(0.0 / 0.0, 1.0)
+  say(nan == nan, ' ', nan === nan, ' ', VF64x2(0.0, 0.0) === VF64x2(-0.0, 0.0))
+  // Kept in a variable, an array, a struct, an optional and a closure.
+  var x = VI32x4(1, 2, 3, 4)
+  x &+= x
+  x = x &* VI32x4(repeating: 3)
+  say(x)
+  var xs = [VI16x8(repeating: 1), VI16x8(repeating: 2)]
+  xs.push(xs[0] &+ xs[1])
+  say(xs, ' ', xs.count)
+  let p = Pixel { rgba: VI16x8(1, 2, 3, 4, 5, 6, 7, 8), weight: g }
+  say(p.rgba.3, ' ', p.weight.0)
+  let maybe:VF64x2? = .some(f)
+  if let m = maybe { say(m.0) }
+  let twice = { (a:VI32x4) in a &+ a &+ x }
+  say(twice(w))
+  say(later, ' ', lanes)
+  later = VI64x2(5, 6)
+  say(later)
+  // As keys of a map.
+  var seen:[VI8x16:Bytes] = [:]
+  seen[b] = 'b'
+  seen[VI8x16::zero] = 'zero'
+  say(seen[b] ?? '', ' ', seen[VI8x16(repeating: 0)] ?? '', ' ', seen.count)
+  say(VI32x4.name, ' ', VF64x2.name)
+}

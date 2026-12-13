@@ -1,0 +1,1 @@
+let main() { say(VI8x16(repeating: 200)) }

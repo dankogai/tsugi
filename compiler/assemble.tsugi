@@ -244,7 +244,8 @@ let section(var out:[I64], id:I64, count:I64, body:[I64]) {
 }
 
 // An instruction: its code, which is 0xfb00 and more for one that follows
-// the byte 0xfb, and what is written after it.
+// the byte 0xfb, and 0xfd00 and more for one that follows 0xfd, and what is
+// written after it.
 //   ""       nothing
 //   local, global, func, type, label, data
 //            the number of one of those
@@ -258,6 +259,8 @@ let section(var out:[I64], id:I64, count:I64, body:[I64]) {
 //   bytes    a type and the number of a data segment
 //   types    two types
 //   ref      a reference type; the code is one more if it can be null
+//   lane     the number of a lane of a vector
+//   v128     a vector of two i64s, as `i64x2 0 0` writes it
 struct Op { .code:I64, .imm:Bytes, .align:I64 = 0 }
 
 let put(var ops:[Bytes:Op], name:Bytes, code:I64, imm:Bytes) {
@@ -359,6 +362,43 @@ let table():[Bytes:Op] {
   put(var ops, 'array.copy', 0xfb11, 'types')
   put(var ops, 'ref.test', 0xfb14, 'ref')
   put(var ops, 'ref.cast', 0xfb16, 'ref')
+  // The vectors of 128 bits, of each shape: those of integers, whose
+  // instructions are numbered from where each shape's begin, and those of
+  // floats.
+  put(var ops, 'v128.const', 0xfd0c, 'v128')
+  let shapes = ['i8x16', 'i16x8', 'i32x4', 'i64x2', 'f32x4', 'f64x2']
+  let lanes = [0xfd15, 0xfd18, 0xfd1b, 0xfd1d, 0xfd1f, 0xfd21]
+  for i in 0 ..< 6 {
+    put(var ops, shapes[i] ++ '.splat', 0xfd0f + i, '')
+    // Of a lane of eight or sixteen bits, as a signed i32.
+    let lane = if i < 2 { '.extract_lane_s' } else { '.extract_lane' }
+    put(var ops, shapes[i] ++ lane, lanes[i], 'lane')
+    let replace = lanes[i] + if i < 2 { 2 } else { 1 }
+    put(var ops, shapes[i] ++ '.replace_lane', replace, 'lane')
+  }
+  put(var ops, 'i8x16.eq', 0xfd23, '')
+  put(var ops, 'i16x8.eq', 0xfd2d, '')
+  put(var ops, 'i32x4.eq', 0xfd37, '')
+  put(var ops, 'i64x2.eq', 0xfdd6, '')
+  run(var ops, 0xfd41, 'f32x4.', ['eq', 'ne'])
+  run(var ops, 0xfd47, 'f64x2.', ['eq', 'ne'])
+  run(var ops, 0xfd4d, 'v128.', ['not', 'and', 'andnot', 'or', 'xor'])
+  for i in 0 ..< 4 {
+    let base = 0xfd60 + 0x20 * i
+    put(var ops, shapes[i] ++ '.neg', base + 0x01, '')
+    put(var ops, shapes[i] ++ '.all_true', base + 0x03, '')
+    put(var ops, shapes[i] ++ '.shl', base + 0x0b, '')
+    put(var ops, shapes[i] ++ '.shr_s', base + 0x0c, '')
+    put(var ops, shapes[i] ++ '.add', base + 0x0e, '')
+    put(var ops, shapes[i] ++ '.sub', base + 0x11, '')
+    if i > 0 { put(var ops, shapes[i] ++ '.mul', base + 0x15, '') }
+  }
+  for i in 0 ..< 2 {
+    let base = 0xfde0 + 0x0c * i
+    let shape = shapes[4 + i]
+    put(var ops, shape ++ '.neg', base + 0x01, '')
+    run(var ops, base + 0x04, shape ++ '.', ['add', 'sub', 'mul', 'div'])
+  }
   ops
 }
 
@@ -418,6 +458,8 @@ extend Assembler {
           0x7d
         } else if text == 'f64' {
           0x7c
+        } else if text == 'v128' {
+          0x7b
         } else {
           failAs('unknown type ' ++ text)
         })
@@ -807,7 +849,10 @@ extend Body {
   }
 
   var .code(code:I64) {
-    if code >= 0xfb00 {
+    if code >= 0xfd00 {
+      .out.push(0xfd)
+      u(var .out, code - 0xfd00)
+    } else if code >= 0xfb00 {
       .out.push(0xfb)
       u(var .out, code - 0xfb00)
     } else {
@@ -921,6 +966,15 @@ extend Body {
       let bits = F64(atom(xs[1])).bits()
       for k in 0 ..< 8 { after.push(bits >> (8 * k) & 0xff) }
       i = 2
+    } else if imm == 'lane' {
+      after.push(integer(atom(xs[1])))
+      i = 2
+    } else if imm == 'v128' {
+      // `i64x2 a b`: the sixteen bytes of the two, the low one first.
+      for n in [integer(atom(xs[2])), integer(atom(xs[3]))] {
+        for k in 0 ..< 8 { after.push(n >> (8 * k) & 0xff) }
+      }
+      i = 4
     } else if imm == 'mem' {
       u(var after, op.align)
       u(var after, 0)

@@ -575,6 +575,7 @@ work list. Nothing unreachable is emitted.
 | `Int64`       | `i64`                                                             |
 | `Float64`     | `f64`                                                             |
 | `Float32`     | `f32`                                                             |
+| `VI32x4` and every vector | `v128`; a lane of fewer than 64 bits goes in and out as an `i32` |
 | `Bool`        | `i32`, 0 or 1                                                     |
 | `Bytes`       | `(ref $Bytes)`, a GC array of `i8`                                |
 | `[T]`    | a GC struct of a GC array of `T`'s representation, the number of its elements in use, and its shared flag |
@@ -592,6 +593,12 @@ work list. Nothing unreachable is emitted.
   changed, `a.b[i].c = v`, is made unique on the way in and put back. A
   function declared `var .name` is given a unique `self`, which it changes
   where it is.
+- **Vectors.** `VI32x4(a, b, c, d)` is a `splat` of `a` and a
+  `replace_lane` of each lane after it, and `v.2` an `extract_lane`. The
+  operators that WebAssembly has for the shape are its instructions,
+  `&+` an `i32x4.add` and `==` an `i32x4.eq` under `i32x4.all_true`; the
+  checker makes the others calls of the vector's functions in core.tsugi,
+  `a + b` being `a.plus(b)`, as it does for a struct.
 - **Unions.** `union T { .a, .b(I64) }` becomes an empty struct type `$T` and
   final subtypes `$T.a` and `$T.b`. Constructing is `struct.new`; matching is
   `ref.test` and `ref.cast`. Comparing with a choice that holds nothing,

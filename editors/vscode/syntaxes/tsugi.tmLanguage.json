@@ -1174,7 +1174,7 @@
         },
         {
           "name": "support.type.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:Int8|Int16|Int32|Int64|UInt8|UInt16|UInt32|UInt64|I8|I16|I32|I64|U8|U16|U32|U64|Float32|Float64|F32|F64|BigInt|Byte|Bytes|Bool|Nil|Unit|String|Character|Array|Map|Option|Ref|Result|Set|Range|Iterator)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:Int8|Int16|Int32|Int64|UInt8|UInt16|UInt32|UInt64|I8|I16|I32|I64|U8|U16|U32|U64|Float32|Float64|F32|F64|VI8x16|VI16x8|VI32x4|VI64x2|VF32x4|VF64x2|BigInt|Byte|Bytes|Bool|Nil|Unit|String|Character|Array|Map|Option|Ref|Result|Set|Range|Iterator)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "entity.name.type.tsugi",

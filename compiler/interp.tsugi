@@ -1159,6 +1159,8 @@ export extend Machine {
   }
 
   var .place(adt:Bytes, name:Bytes):I64 {
+    // `v.2` of a vector is its lane 2.
+    if let _ = ast.vecNamed(adt) { return I64(name.slice(1, name.count)) }
     var known = .places[adt] ?? [:]
     if let at = known[name] { return at }
     let info = .info.adts[adt] ?? bad('the struct ' ++ adt)
@@ -1656,6 +1658,13 @@ export extend Machine {
       .give(.choice(adt, ctor, given))
     } else if conv == 'Float64' || conv == 'Float32' {
       .toFloat(f, conv, args, given)
+    } else if let vec = ast.vecNamed(conv) {
+      // A vector is a record of its lanes, as a tuple is of its members.
+      var lanes = given
+      while lanes.count < ast.vecCount(ast.vecShape(vec)) {
+        lanes.push(given[0])
+      }
+      .give(.record(conv, lanes))
     } else {
       .give(.toInt(.typeOf(e, f), .typeOf(args[0], f), given[0]))
     }
@@ -1695,6 +1704,18 @@ export extend Machine {
     match v {
       .float(x) => .float(-x),
       .float32(x) => .float32(-x),
+      .record(of, lanes) => {
+        // `-v` of floats, and `~v` of integers.
+        var out:[Value] = []
+        for x in lanes {
+          out.push(match x {
+            .float(y) => .float(-y),
+            .float32(y) => .float32(-y),
+            _ => .int(intOf(x) ~ -1),
+          })
+        }
+        .record(of, out)
+      }
       .int(n) => {
         let t = .typeOf(e, f)
         if op != '-' { return intValue(wrapTo(t, n ~ -1)) }
@@ -1937,6 +1958,7 @@ export extend Machine {
       return .some(boolValue(if op == '===' { same } else { !same }))
     }
     let k = ast.kind(lt)
+    if k == 'vec' { return .some(vecBinary(op, lt, l, r)) }
     let equality = op == '==' || op == '!='
     let ordering = op == '>' || op == '<' || op == '<=' || op == '>='
     let simple = wide(lt) || k == 'float' || k == 'float32' ||
@@ -1954,6 +1976,16 @@ export extend Machine {
 
   // `===`: the same number, or the same object.
   let .identical(t:ast.Type, l:Value, r:Value):Bool {
+    let shape = ast.vecShape(t)
+    if shape != '' {
+      // Lane by lane.
+      let a = fieldsOf(l)
+      let b = fieldsOf(r)
+      for i in 0 ..< a.count {
+        if !.identical(ast.vecLane(shape), a[i], b[i]) { return false }
+      }
+      return true
+    }
     match l {
       .int(a) => a == intOf(r),
       .bool(a) => a == boolOf(r),
@@ -2606,6 +2638,33 @@ let signedOver(op:I64, a:I64, b:I64, r:I64):Bool {
 // 63 being 63.
 let rightOf(a:I64, by:I64):I64 {
   if below(by, 64) { a >> by } else { a >> 63 }
+}
+
+// `l op r` of two vectors of the type `t`, the operators that are one
+// instruction of WebAssembly's, lane by lane: `==` where every lane is.
+// `&<<` and `&>>` shift every lane by the same number.
+let vecBinary(op:Bytes, t:ast.Type, l:Value, r:Value):Value {
+  let shape = ast.vecShape(t)
+  let lane = ast.vecLane(shape)
+  let a = fieldsOf(l)
+  let equality = op == '==' || op == '!='
+  var out:[Value] = []
+  for i in 0 ..< a.count {
+    let b = match r {
+      .record(_, lanes) => lanes[i],
+      _ => r,
+    }
+    let given = if equality { '==' } else { op }
+    out.push(match a[i] {
+      .float(x) => floatBinary(given, x, floatOf(b)),
+      .float32(x) => float32Binary(given, x, float32Of(b)),
+      _ => intBinary(given, lane, intOf(a[i]), intOf(b)),
+    })
+  }
+  if !equality { return .record(ast.vecName(shape), out) }
+  var all = true
+  for x in out { all = all && boolOf(x) }
+  boolValue(all == (op == '=='))
 }
 
 let floatBinary(op:Bytes, a:F64, b:F64):Value {

@@ -1,0 +1,38 @@
+// Vectors in a World: the same as compiled, and where a lane does not fit
+// or is divided by zero, an error in place of the trap.
+let show(var w:World, src:Bytes) {
+  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).text().bytes))
+}
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
+
+let main() {
+  var w = World()
+  show(var w, 'let v = VI32x4(0xde, 0xad, 0xbe, 0xef)')
+  show(var w, 'let f = VF32x4(1.5, -2.5, 0.1, 4.0)')
+  show(var w, 'v')
+  show(var w, 'v.3')
+  show(var w, 'v + v')
+  show(var w, 'v &* v &- v')
+  show(var w, 'v / VI32x4(repeating: 7)')
+  show(var w, 'v % VI32x4(repeating: 7)')
+  show(var w, '-v')
+  show(var w, '~v & VI32x4(repeating: 0xff)')
+  show(var w, 'v << 3')
+  show(var w, 'v >> -2')
+  show(var w, 'v &<< 33')
+  show(var w, 'v == v')
+  show(var w, 'v != v')
+  show(var w, 'f * f + f')
+  show(var w, '-f')
+  show(var w, 'f % VF32x4(repeating: 1.0)')
+  show(var w, 'say(f)')
+  show(var w, 'VI8x16(repeating: 100) &+ VI8x16(repeating: 100)')
+  show(var w, 'VI8x16(repeating: 100) + VI8x16(repeating: 100)')
+  show(var w, 'VI16x8(repeating: 300) * VI16x8(repeating: 300)')
+  show(var w, '-VI64x2(1, I64::min)')
+  show(var w, 'VI32x4(repeating: I32::min) &/ VI32x4(repeating: 0 - 1)')
+  show(var w, 'VI32x4(repeating: I32::min) / VI32x4(repeating: 0 - 1)')
+  show(var w, 'v / VI32x4(1, 2, 0, 4)')
+  show(var w, 'VF64x2(0.0 / 0.0, 1.0) === VF64x2(0.0 / 0.0, 1.0)')
+  show(var w, 'VF64x2(0.0 / 0.0, 1.0) == VF64x2(0.0 / 0.0, 1.0)')
+}

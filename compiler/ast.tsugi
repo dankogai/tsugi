@@ -398,6 +398,9 @@ export recursive union Type {
   .boolTy,
   .floatTy,
   .float32Ty,
+  // A vector of 128 bits, its lanes all of one number type: `VI32x4` is
+  // `.vecTy('i32x4')`, the shape as WebAssembly names it.
+  .vecTy(shape:Bytes),
   .bytesTy,
   .unitTy,
   .arrayTy(elem:Type),
@@ -448,6 +451,7 @@ export let kind(t:Type):Bytes {
     .boolTy => 'bool',
     .floatTy => 'float',
     .float32Ty => 'float32',
+    .vecTy => 'vec',
     .bytesTy => 'bytes',
     .unitTy => 'unit',
     .arrayTy => 'array',
@@ -565,6 +569,46 @@ export let intType(name:Bytes):Type? {
   nil
 }
 
+// The shapes of the vectors, each the type of its lanes and how many
+// there are of them. The vector is named after it: `VI8x16` and so on.
+export let vecShapes = ['i8x16', 'i16x8', 'i32x4', 'i64x2', 'f32x4', 'f64x2']
+
+export let vecName(shape:Bytes):Bytes {
+  'V' ++ (if shape[0] == 'f' { 'F' } else { 'I' }) ++
+    shape.slice(1, shape.count)
+}
+
+// The type of a vector of the name, if it is one.
+export let vecNamed(name:Bytes):Type? {
+  for shape in vecShapes {
+    if name == vecName(shape) { return .some(.vecTy(shape)) }
+  }
+  nil
+}
+
+// Where the `x` of a shape is.
+let vecCross(shape:Bytes):I64 { if shape == 'i8x16' { 2 } else { 3 } }
+
+export let vecLane(shape:Bytes):Type {
+  let bits = shape.slice(1, vecCross(shape))
+  if shape[0] == 'f' {
+    return if bits == '32' { .float32Ty } else { .floatTy }
+  }
+  sure(intType('I' ++ bits))
+}
+
+// The shape of the vector type `t`, or '' if it is not one.
+export let vecShape(t:Type):Bytes {
+  match prune(t) {
+    .vecTy(shape) => shape,
+    _ => '',
+  }
+}
+
+export let vecCount(shape:Bytes):I64 {
+  I64(shape.slice(vecCross(shape) + 1, shape.count))
+}
+
 export let isInteger(t:Type):Bool {
   let k = kind(t)
   k == 'int' || k == 'sized'
@@ -582,6 +626,7 @@ export let showType(t:Type):Bytes {
     .boolTy => 'Bool',
     .floatTy => 'Float64',
     .float32Ty => 'Float32',
+    .vecTy(shape) => vecName(shape),
     .bytesTy => 'Bytes',
     .unitTy => 'Unit',
     .arrayTy(elem) => {
@@ -643,6 +688,7 @@ export let typeHead(t:Type):Bytes? {
     .byteTy => .some('Byte'),
     .floatTy => .some('Float64'),
     .float32Ty => .some('Float32'),
+    .vecTy(shape) => .some(vecName(shape)),
     .boolTy => .some('Bool'),
     .bytesTy => .some('Bytes'),
     .unitTy => .some('Unit'),

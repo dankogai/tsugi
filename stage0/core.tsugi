@@ -1220,6 +1220,351 @@ extend Float32 {
   let sqrt1_2:F32 = 0.7071067811865476
 }
 
+// The vectors of 128 bits: `VI32x4` holds four Int32s side by side, and
+// one instruction works on all of them. What is not one instruction is
+// here, lane by lane or out of those that are: `a + b` of integers traps
+// where a lane does not fit, as `+` of its numbers does, and `a &+ b`
+// wraps around. A vector is printed as a tuple of its lanes.
+
+// Traps as an integer that does not fit does.
+let vecOverflow(overflowed:Bool) { if overflowed { let _ = I64::max + 1 } }
+
+extend VI8x16 {
+  let zero = VI8x16(repeating: 0)
+
+  // A lane overflows where the sign of what it gives is not the one the
+  // numbers it is made of say: both of `a + b` against it, one of `a - b`.
+  let .plus(b:VI8x16):VI8x16 {
+    let r = self &+ b
+    vecOverflow(((self ~ r) & (b ~ r)) &>> 7 != VI8x16::zero)
+    r
+  }
+  let .minus(b:VI8x16):VI8x16 {
+    let r = self &- b
+    vecOverflow(((self ~ b) & (self ~ r)) &>> 7 != VI8x16::zero)
+    r
+  }
+  let .unaryMinus():VI8x16 {
+    let r = VI8x16::zero &- self
+    vecOverflow((self & r) &>> 7 != VI8x16::zero)
+    r
+  }
+
+  // WebAssembly multiplies no bytes, and divides no integers: these are
+  // worked out lane by lane.
+  let .timesNocheck(b:VI8x16):VI8x16 {
+    VI8x16(self.0 &* b.0, self.1 &* b.1, self.2 &* b.2, self.3 &* b.3,
+      self.4 &* b.4, self.5 &* b.5, self.6 &* b.6, self.7 &* b.7, self.8 &* b.8,
+      self.9 &* b.9, self.10 &* b.10, self.11 &* b.11, self.12 &* b.12,
+      self.13 &* b.13, self.14 &* b.14, self.15 &* b.15)
+  }
+  let .times(b:VI8x16):VI8x16 {
+    VI8x16(self.0 * b.0, self.1 * b.1, self.2 * b.2, self.3 * b.3, self.4 * b.4,
+      self.5 * b.5, self.6 * b.6, self.7 * b.7, self.8 * b.8, self.9 * b.9,
+      self.10 * b.10, self.11 * b.11, self.12 * b.12, self.13 * b.13,
+      self.14 * b.14, self.15 * b.15)
+  }
+  let .div(b:VI8x16):VI8x16 {
+    VI8x16(self.0 / b.0, self.1 / b.1, self.2 / b.2, self.3 / b.3, self.4 / b.4,
+      self.5 / b.5, self.6 / b.6, self.7 / b.7, self.8 / b.8, self.9 / b.9,
+      self.10 / b.10, self.11 / b.11, self.12 / b.12, self.13 / b.13,
+      self.14 / b.14, self.15 / b.15)
+  }
+  let .divNocheck(b:VI8x16):VI8x16 {
+    VI8x16(self.0 &/ b.0, self.1 &/ b.1, self.2 &/ b.2, self.3 &/ b.3,
+      self.4 &/ b.4, self.5 &/ b.5, self.6 &/ b.6, self.7 &/ b.7, self.8 &/ b.8,
+      self.9 &/ b.9, self.10 &/ b.10, self.11 &/ b.11, self.12 &/ b.12,
+      self.13 &/ b.13, self.14 &/ b.14, self.15 &/ b.15)
+  }
+  let .rem(b:VI8x16):VI8x16 {
+    VI8x16(self.0 % b.0, self.1 % b.1, self.2 % b.2, self.3 % b.3, self.4 % b.4,
+      self.5 % b.5, self.6 % b.6, self.7 % b.7, self.8 % b.8, self.9 % b.9,
+      self.10 % b.10, self.11 % b.11, self.12 % b.12, self.13 % b.13,
+      self.14 % b.14, self.15 % b.15)
+  }
+
+  // `v << n` and `v >> n` shift every lane as `<<` and `>>` shift its
+  // number: the other way by a negative count, and past every bit by
+  // too great a one.
+  let .shiftLeft(n:I8):VI8x16 {
+    if n >= 8 { return VI8x16::zero }
+    if n >= 0 { return self &<< n }
+    self &>> (if n <= -7 { 7 } else { -n })
+  }
+  let .shiftRight(n:I8):VI8x16 {
+    if n <= -8 { return VI8x16::zero }
+    if n < 0 { return self &<< -n }
+    self &>> (if n >= 7 { 7 } else { n })
+  }
+}
+
+extend VI16x8 {
+  let zero = VI16x8(repeating: 0)
+
+  let .plus(b:VI16x8):VI16x8 {
+    let r = self &+ b
+    vecOverflow(((self ~ r) & (b ~ r)) &>> 15 != VI16x8::zero)
+    r
+  }
+  let .minus(b:VI16x8):VI16x8 {
+    let r = self &- b
+    vecOverflow(((self ~ b) & (self ~ r)) &>> 15 != VI16x8::zero)
+    r
+  }
+  let .unaryMinus():VI16x8 {
+    let r = VI16x8::zero &- self
+    vecOverflow((self & r) &>> 15 != VI16x8::zero)
+    r
+  }
+  let .times(b:VI16x8):VI16x8 {
+    VI16x8(self.0 * b.0, self.1 * b.1, self.2 * b.2, self.3 * b.3, self.4 * b.4,
+      self.5 * b.5, self.6 * b.6, self.7 * b.7)
+  }
+  let .div(b:VI16x8):VI16x8 {
+    VI16x8(self.0 / b.0, self.1 / b.1, self.2 / b.2, self.3 / b.3, self.4 / b.4,
+      self.5 / b.5, self.6 / b.6, self.7 / b.7)
+  }
+  let .divNocheck(b:VI16x8):VI16x8 {
+    VI16x8(self.0 &/ b.0, self.1 &/ b.1, self.2 &/ b.2, self.3 &/ b.3,
+      self.4 &/ b.4, self.5 &/ b.5, self.6 &/ b.6, self.7 &/ b.7)
+  }
+  let .rem(b:VI16x8):VI16x8 {
+    VI16x8(self.0 % b.0, self.1 % b.1, self.2 % b.2, self.3 % b.3, self.4 % b.4,
+      self.5 % b.5, self.6 % b.6, self.7 % b.7)
+  }
+  let .shiftLeft(n:I16):VI16x8 {
+    if n >= 16 { return VI16x8::zero }
+    if n >= 0 { return self &<< n }
+    self &>> (if n <= -15 { 15 } else { -n })
+  }
+  let .shiftRight(n:I16):VI16x8 {
+    if n <= -16 { return VI16x8::zero }
+    if n < 0 { return self &<< -n }
+    self &>> (if n >= 15 { 15 } else { n })
+  }
+}
+
+extend VI32x4 {
+  let zero = VI32x4(repeating: 0)
+
+  let .plus(b:VI32x4):VI32x4 {
+    let r = self &+ b
+    vecOverflow(((self ~ r) & (b ~ r)) &>> 31 != VI32x4::zero)
+    r
+  }
+  let .minus(b:VI32x4):VI32x4 {
+    let r = self &- b
+    vecOverflow(((self ~ b) & (self ~ r)) &>> 31 != VI32x4::zero)
+    r
+  }
+  let .unaryMinus():VI32x4 {
+    let r = VI32x4::zero &- self
+    vecOverflow((self & r) &>> 31 != VI32x4::zero)
+    r
+  }
+  let .times(b:VI32x4):VI32x4 {
+    VI32x4(self.0 * b.0, self.1 * b.1, self.2 * b.2, self.3 * b.3)
+  }
+  let .div(b:VI32x4):VI32x4 {
+    VI32x4(self.0 / b.0, self.1 / b.1, self.2 / b.2, self.3 / b.3)
+  }
+  let .divNocheck(b:VI32x4):VI32x4 {
+    VI32x4(self.0 &/ b.0, self.1 &/ b.1, self.2 &/ b.2, self.3 &/ b.3)
+  }
+  let .rem(b:VI32x4):VI32x4 {
+    VI32x4(self.0 % b.0, self.1 % b.1, self.2 % b.2, self.3 % b.3)
+  }
+  let .shiftLeft(n:I32):VI32x4 {
+    if n >= 32 { return VI32x4::zero }
+    if n >= 0 { return self &<< n }
+    self &>> (if n <= -31 { 31 } else { -n })
+  }
+  let .shiftRight(n:I32):VI32x4 {
+    if n <= -32 { return VI32x4::zero }
+    if n < 0 { return self &<< -n }
+    self &>> (if n >= 31 { 31 } else { n })
+  }
+}
+
+extend VI64x2 {
+  let zero = VI64x2(repeating: 0)
+
+  let .plus(b:VI64x2):VI64x2 {
+    let r = self &+ b
+    vecOverflow(((self ~ r) & (b ~ r)) &>> 63 != VI64x2::zero)
+    r
+  }
+  let .minus(b:VI64x2):VI64x2 {
+    let r = self &- b
+    vecOverflow(((self ~ b) & (self ~ r)) &>> 63 != VI64x2::zero)
+    r
+  }
+  let .unaryMinus():VI64x2 {
+    let r = VI64x2::zero &- self
+    vecOverflow((self & r) &>> 63 != VI64x2::zero)
+    r
+  }
+  let .times(b:VI64x2):VI64x2 {
+    VI64x2(self.0 * b.0, self.1 * b.1)
+  }
+  let .div(b:VI64x2):VI64x2 {
+    VI64x2(self.0 / b.0, self.1 / b.1)
+  }
+  let .divNocheck(b:VI64x2):VI64x2 {
+    VI64x2(self.0 &/ b.0, self.1 &/ b.1)
+  }
+  let .rem(b:VI64x2):VI64x2 {
+    VI64x2(self.0 % b.0, self.1 % b.1)
+  }
+  let .shiftLeft(n:I64):VI64x2 {
+    if n >= 64 { return VI64x2::zero }
+    if n >= 0 { return self &<< n }
+    self &>> (if n <= -63 { 63 } else { -n })
+  }
+  let .shiftRight(n:I64):VI64x2 {
+    if n <= -64 { return VI64x2::zero }
+    if n < 0 { return self &<< -n }
+    self &>> (if n >= 63 { 63 } else { n })
+  }
+}
+
+extend VF32x4 {
+  let zero = VF32x4(repeating: 0.0)
+  let .rem(b:VF32x4):VF32x4 {
+    VF32x4(self.0 % b.0, self.1 % b.1, self.2 % b.2, self.3 % b.3)
+  }
+}
+
+extend VF64x2 {
+  let zero = VF64x2(repeating: 0.0)
+  let .rem(b:VF64x2):VF64x2 {
+    VF64x2(self.0 % b.0, self.1 % b.1)
+  }
+}
+
+extend VI8x16:Equatable { let .equals(b:VI8x16):Bool { self == b } }
+extend VI16x8:Equatable { let .equals(b:VI16x8):Bool { self == b } }
+extend VI32x4:Equatable { let .equals(b:VI32x4):Bool { self == b } }
+extend VI64x2:Equatable { let .equals(b:VI64x2):Bool { self == b } }
+extend VF32x4:Equatable { let .equals(b:VF32x4):Bool { self == b } }
+extend VF64x2:Equatable { let .equals(b:VF64x2):Bool { self == b } }
+
+extend VI8x16:Printable {
+  let .text():Text {
+    textOf('(' ++ self.0.text()._bytes ++ ', ' ++
+      self.1.text()._bytes ++ ', ' ++
+      self.2.text()._bytes ++ ', ' ++
+      self.3.text()._bytes ++ ', ' ++
+      self.4.text()._bytes ++ ', ' ++
+      self.5.text()._bytes ++ ', ' ++
+      self.6.text()._bytes ++ ', ' ++
+      self.7.text()._bytes ++ ', ' ++
+      self.8.text()._bytes ++ ', ' ++
+      self.9.text()._bytes ++ ', ' ++
+      self.10.text()._bytes ++ ', ' ++
+      self.11.text()._bytes ++ ', ' ++
+      self.12.text()._bytes ++ ', ' ++
+      self.13.text()._bytes ++ ', ' ++
+      self.14.text()._bytes ++ ', ' ++
+      self.15.text()._bytes ++ ')')
+  }
+}
+extend VI16x8:Printable {
+  let .text():Text {
+    textOf('(' ++ self.0.text()._bytes ++ ', ' ++
+      self.1.text()._bytes ++ ', ' ++
+      self.2.text()._bytes ++ ', ' ++
+      self.3.text()._bytes ++ ', ' ++
+      self.4.text()._bytes ++ ', ' ++
+      self.5.text()._bytes ++ ', ' ++
+      self.6.text()._bytes ++ ', ' ++
+      self.7.text()._bytes ++ ')')
+  }
+}
+extend VI32x4:Printable {
+  let .text():Text {
+    textOf('(' ++ self.0.text()._bytes ++ ', ' ++
+      self.1.text()._bytes ++ ', ' ++
+      self.2.text()._bytes ++ ', ' ++
+      self.3.text()._bytes ++ ')')
+  }
+}
+extend VI64x2:Printable {
+  let .text():Text {
+    textOf('(' ++ self.0.text()._bytes ++ ', ' ++
+      self.1.text()._bytes ++ ')')
+  }
+}
+extend VF32x4:Printable {
+  let .text():Text {
+    textOf('(' ++ self.0.text()._bytes ++ ', ' ++
+      self.1.text()._bytes ++ ', ' ++
+      self.2.text()._bytes ++ ', ' ++
+      self.3.text()._bytes ++ ')')
+  }
+}
+extend VF64x2:Printable {
+  let .text():Text {
+    textOf('(' ++ self.0.text()._bytes ++ ', ' ++
+      self.1.text()._bytes ++ ')')
+  }
+}
+
+extend VI8x16:Hashable {
+  let .hashValue:I64 {
+    var h = 3
+    h = (h &+ self.0.hashValue) &* 0x100000001b3
+    h = (h &+ self.1.hashValue) &* 0x100000001b3
+    h = (h &+ self.2.hashValue) &* 0x100000001b3
+    h = (h &+ self.3.hashValue) &* 0x100000001b3
+    h = (h &+ self.4.hashValue) &* 0x100000001b3
+    h = (h &+ self.5.hashValue) &* 0x100000001b3
+    h = (h &+ self.6.hashValue) &* 0x100000001b3
+    h = (h &+ self.7.hashValue) &* 0x100000001b3
+    h = (h &+ self.8.hashValue) &* 0x100000001b3
+    h = (h &+ self.9.hashValue) &* 0x100000001b3
+    h = (h &+ self.10.hashValue) &* 0x100000001b3
+    h = (h &+ self.11.hashValue) &* 0x100000001b3
+    h = (h &+ self.12.hashValue) &* 0x100000001b3
+    h = (h &+ self.13.hashValue) &* 0x100000001b3
+    h = (h &+ self.14.hashValue) &* 0x100000001b3
+    h = (h &+ self.15.hashValue) &* 0x100000001b3
+    h
+  }
+}
+extend VI16x8:Hashable {
+  let .hashValue:I64 {
+    var h = 3
+    h = (h &+ self.0.hashValue) &* 0x100000001b3
+    h = (h &+ self.1.hashValue) &* 0x100000001b3
+    h = (h &+ self.2.hashValue) &* 0x100000001b3
+    h = (h &+ self.3.hashValue) &* 0x100000001b3
+    h = (h &+ self.4.hashValue) &* 0x100000001b3
+    h = (h &+ self.5.hashValue) &* 0x100000001b3
+    h = (h &+ self.6.hashValue) &* 0x100000001b3
+    h = (h &+ self.7.hashValue) &* 0x100000001b3
+    h
+  }
+}
+extend VI32x4:Hashable {
+  let .hashValue:I64 {
+    var h = 3
+    h = (h &+ self.0.hashValue) &* 0x100000001b3
+    h = (h &+ self.1.hashValue) &* 0x100000001b3
+    h = (h &+ self.2.hashValue) &* 0x100000001b3
+    h = (h &+ self.3.hashValue) &* 0x100000001b3
+    h
+  }
+}
+extend VI64x2:Hashable {
+  let .hashValue:I64 {
+    var h = 3
+    h = (h &+ self.0.hashValue) &* 0x100000001b3
+    h = (h &+ self.1.hashValue) &* 0x100000001b3
+    h
+  }
+}
+
 // The functions of JavaScript's `Math`, which `F64::sin` and the rest call.
 // Most are fdlibm 5.3's, as V8 had them in src/base/ieee754.cc, under this
 // notice:

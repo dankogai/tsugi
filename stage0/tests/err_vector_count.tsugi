@@ -1,0 +1,1 @@
+let main() { say(VI32x4(repeating: 1) &<< I64(2)) }

@@ -198,7 +198,7 @@ let intNames = [
 let builtinTypes = intNames ++ [
   'Bool', 'Byte', 'Bytes', 'Array', 'Int', 'Float', 'Float64', 'F64',
   'Float32', 'F32', 'Self', 'Unit',
-]
+] ++ ast.vecShapes.map { ast.vecName($0) }
 
 // The number types say their size: `Int64` and `Float64`, with `I64` and
 // `F64` as shorter names for the same two types. Each name also converts to
@@ -219,12 +219,43 @@ let simpleTypesMade():[Bytes:ast.Type] {
   out['Bool'] = .boolTy
   out['Bytes'] = .bytesTy
   out['Unit'] = .unitTy
+  for shape in ast.vecShapes { out[ast.vecName(shape)] = .vecTy(shape) }
   out
 }
 
 let isFloat(t:ast.Type):Bool {
   let k = ast.kind(t)
   k == 'float' || k == 'float32'
+}
+
+// The lane of a vector that `v.n` names, its field `_n`, or 99 if the
+// name is not of one.
+let laneOf(name:Bytes):I64 {
+  let digits = name.slice(1, name.count)
+  if !name.startsWith('_') || digits.count < 1 || digits.count > 2 {
+    return 99
+  }
+  if digits.count == 2 && digits[0] == '0' { return 99 }
+  for d in digits {
+    if d < '0' || d > '9' { return 99 }
+  }
+  I64(digits)
+}
+
+// Whether `op` on vectors of `shape` is one instruction of WebAssembly's:
+// the arithmetic of floats, and of integers the forms that wrap around
+// and the bits. The rest are functions of the vector in core.tsugi, which
+// work out each lane as its number would: `a + b` is `a.plus(b)`, and
+// traps if a lane does not fit.
+let vecNative(op:Bytes, shape:Bytes):Bool {
+  if shape[0] == 'f' { return ast.has(['+', '-', '*', '/'], op) }
+  if op == '&*' { return shape != 'i8x16' }
+  ast.has(['&+', '&-', '&', '|', '~', '&<<', '&>>'], op)
+}
+
+// Whether `op` of a `t` is the function of a vector in core.tsugi.
+let vecOwned(op:Bytes, t:ast.Type):Bool {
+  ast.vecShape(t) != '' && !vecNative(op, ast.vecShape(t))
 }
 
 // What a float is made of: sign * significand * 2^exponent.
@@ -605,6 +636,10 @@ let unify(x:ast.Type, y:ast.Type):Bool {
     },
     .sizedTy(b1, s1) => match b {
       .sizedTy(b2, s2) => b1 == b2 && s1 == s2,
+      _ => false,
+    },
+    .vecTy(s1) => match b {
+      .vecTy(s2) => s1 == s2,
       _ => false,
     },
     _ => ast.kind(a) == ast.kind(b),
@@ -4278,6 +4313,24 @@ extend Checker {
         'cannot infer the type of the value before `.' ++ name ++ '`',
       )
     }
+    match t {
+      .vecTy(shape) => {
+        // `v.0` is the first lane of a vector, as of a tuple.
+        if laneOf(name) >= ast.vecCount(shape) {
+          let shown = if name.startsWith('_') {
+            name.slice(1, name.count)
+          } else {
+            name
+          }
+          ast.fail(
+            pos,
+            '`' ++ ast.showType(t) ++ '` has no lane `' ++ shown ++ '`',
+          )
+        }
+        return ast.vecLane(shape)
+      }
+      _ => {}
+    }
     let adt = .structOf(t) ?? ast.failAs(
       pos,
       'a value of type ' ++ ast.showType(t) ++ ' has no fields',
@@ -4674,6 +4727,9 @@ extend Checker {
     } else if bare && ast.has(float32Names, tyName) {
       head = 'Float32'
       itself = .some(.float32Ty)
+    } else if bare && present(ast.vecNamed(tyName)) {
+      head = tyName
+      itself = ast.vecNamed(tyName)
     } else if bare && ast.has(['Bool', 'Byte', 'Bytes', 'Array'], tyName) {
       head = tyName
     } else {
@@ -5454,7 +5510,9 @@ extend Checker {
           }
           let t = ast.prune(.expr(var operand, hint, false))
           negated = false
-          if owned(t) {
+          // `-v` of a vector of integers traps as `-x` of its lanes does.
+          let shape = ast.vecShape(t)
+          if owned(t) || (shape != '' && shape[0] == 'i' && op == '-') {
             let callee = ast.Node.fieldExpr(
               e: operand,
               name: ast.sure(unaryOps[op]),
@@ -5470,7 +5528,7 @@ extend Checker {
           // With nothing else to go on, a number is an Int.
           if k == 'meta' {
             unify(t, .intTy)
-          } else if !ast.isInteger(t) && !isFloat(t) {
+          } else if !ast.isInteger(t) && !isFloat(t) && k != 'vec' {
             ast.fail(
               operand.pos,
               'operand of `' ++ op ++ '` must be a number, found ' ++
@@ -5490,6 +5548,13 @@ extend Checker {
         if op == '~' {
           let t = ast.prune(.expr(var operand, hint, false))
           if ast.kind(t) == 'sized' { return t }
+          let shape = ast.vecShape(t)
+          if shape != '' {
+            if shape[0] == 'f' {
+              ast.fail(e.pos, '`~` is not defined for ' ++ ast.showType(t))
+            }
+            return t
+          }
           if isBig(t) || isBit(t) {
             // `~x` of a BigInt is `x.bitNot()`, and so it is of a Bool.
             let callee = ast.Node.fieldExpr(
@@ -7305,6 +7370,36 @@ extend Checker {
     drop:Bool,
   ):ast.Type {
     let bare = !present(q)
+    if bare && present(ast.vecNamed(name)) {
+      // `VI32x4(a, b, c, d)` is a vector of its lanes, as a tuple is of its
+      // members, and `VI32x4(repeating: x)` one of `x` in each.
+      let shape = ast.vecShape(ast.sure(ast.vecNamed(name)))
+      let lane = ast.vecLane(shape)
+      let what = '`' ++ name ++ '`'
+      if labels.count > 0 {
+        if labels.count != 1 || labels[0] != 'repeating' || given.count != 1 {
+          ast.fail(
+            e.pos,
+            what ++ ' takes its lanes, or `repeating:` and the one ' ++
+              'that is in every lane',
+          )
+        }
+        .expect(var given[0], lane, 'argument 1 of ' ++ what)
+      } else {
+        var lanes:[ast.Type] = []
+        for _ in 0 ..< ast.vecCount(shape) { lanes.push(lane) }
+        .args(e.pos, what, var given, lanes, 0)
+      }
+      e.node = .ctorExpr(
+        name: name,
+        mod: q,
+        args: given,
+        labels: [],
+        conv: name,
+        written: written,
+      )
+      return .vecTy(shape)
+    }
     // F64(n) converts an integer and F64(text) reads a number, the way
     // C's strtod does; I64(x) drops the fraction of a float.
     let single = ast.has(float32Names, name)
@@ -7913,6 +8008,25 @@ extend Checker {
         let t = ast.prune(.infer(var l))
         onBig = isBig(t)
         onBit = !shift && isBit(t)
+        let shape = ast.vecShape(t)
+        if shape != '' {
+          // Of a vector of integers, `v << n` is `v.shiftLeft(n)`: each
+          // lane shifted as its number is, by `n` of the lanes' type.
+          if shape[0] == 'f' {
+            ast.fail(
+              e.pos,
+              '`' ++ op ++ '` is not defined for ' ++ ast.showType(t),
+            )
+          }
+          if shift {
+            let callee = ast.Node.fieldExpr(e: l, name: big, namePos: e.pos)
+            e.node = .callExpr(
+              callee: ast.expr(pos: e.pos, node: callee),
+              args: [r],
+            )
+            return .inner(var e, hint, false)
+          }
+        }
       }
       if !onBig && !shift && !literal(r) {
         let t = ast.prune(.infer(var r))
@@ -7971,6 +8085,21 @@ extend Checker {
         .expect(var r, left, what)
         return left
       }
+      let shape = ast.vecShape(left)
+      if shape != '' {
+        // Each lane of a vector of integers is shifted by the same count,
+        // of the lanes' type.
+        if shape[0] == 'f' {
+          ast.fail(
+            e.pos,
+            '`' ++ op ++ '` is not defined for ' ++ ast.showType(left),
+          )
+        }
+        let shifts = op == '&<<' || op == '&>>'
+        .expect(var l, left, what)
+        .expect(var r, if shifts { ast.vecLane(shape) } else { left }, what)
+        return left
+      }
       .expect(var l, .intTy, what)
       .expect(var r, .intTy, what)
       return .intTy
@@ -8009,12 +8138,29 @@ extend Checker {
       }
       // And on a Bool, which is an integer of one bit with its
       // arithmetic in core.tsugi.
-      let leftOwned = if let t = lt { owned(t) || isBit(t) } else { false }
+      if let t = lt {
+        let shape = ast.vecShape(t)
+        if shape != '' && shape[0] == 'f' && op.startsWith('&') {
+          ast.fail(
+            e.pos,
+            '`' ++ op ++ '` is not defined for ' ++ ast.showType(t),
+          )
+        }
+      }
+      let leftOwned = if let t = lt {
+        owned(t) || isBit(t) || vecOwned(op, t)
+      } else {
+        false
+      }
       var rt:ast.Type? = nil
       if !literal(r) && !leftOwned {
         rt = .some(ast.prune(.expr(var r, nil, false)))
       }
-      let rightOwned = if let t = rt { owned(t) || isBit(t) } else { false }
+      let rightOwned = if let t = rt {
+        owned(t) || isBit(t) || vecOwned(op, t)
+      } else {
+        false
+      }
       if leftOwned || rightOwned {
         let t = ast.sure(if leftOwned { lt } else { rt })
         var other = if leftOwned { r } else { l }
@@ -8097,7 +8243,7 @@ extend Checker {
       unify(left, right)
       left = ast.prune(left)
     } else {
-      if !ast.isInteger(left) && !isFloat(left) {
+      if !ast.isInteger(left) && !isFloat(left) && ast.kind(left) != 'vec' {
         ast.fail(
           l.pos,
           what ++ ' must be a number, found ' ++ ast.showType(left),
@@ -8659,6 +8805,9 @@ extend Checker {
         }
         if ast.isTuple(t) {
           ast.fail(namePos, 'a member of a tuple cannot be assigned to')
+        }
+        if k == 'vec' {
+          ast.fail(namePos, 'a lane of a vector cannot be assigned to')
         }
         let fieldTy = .field(t, name, namePos)
         if k != 'adt' {

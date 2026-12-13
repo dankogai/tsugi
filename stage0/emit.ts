@@ -4,6 +4,7 @@
 //   Int64   i64
 //   Bool    i32
 //   Float64 f64
+//   VI32x4  v128, and so every vector
 //   Bytes   (ref $Bytes), a GC array of i8
 //   Array   (ref $Array<T>), a struct of a GC array of T's representation
 //           ($Array<T>.data) and how many of its elements are in use, so
@@ -42,6 +43,7 @@ import {
   subst,
   type Type,
   typeHead,
+  vecName,
 } from "./ast.ts";
 import { type FnSig, implKey, type Info, MATH_ONE, MATH_TWO } from "./check.ts";
 import {
@@ -215,6 +217,8 @@ function mangle(t: Type): string {
       return "Float64";
     case "float32":
       return "Float32";
+    case "vec":
+      return vecName(t.shape);
     case "bytes":
       return "Bytes";
     case "array":
@@ -270,6 +274,74 @@ const FLOAT_OPS: Record<string, string> = {
   "==": "f64.eq",
   "!=": "f64.ne",
 };
+
+// A lane of a vector of `shape`, as an instruction is given it: an
+// integer of fewer than 64 bits as an i32, which tsugi keeps as an i64.
+function laneIn(shape: string, code: string): string {
+  return shape[0] === "i" && shape !== "i64x2"
+    ? "(i32.wrap_i64 " + code + ")"
+    : code;
+}
+
+// Lane `n` of the vector `code`, as tsugi keeps a number of its type.
+function laneOut(shape: string, n: number, code: string): string {
+  if (shape[0] === "f" || shape === "i64x2") {
+    return "(" + shape + ".extract_lane " + n + " " + code + ")";
+  }
+  const signed = shape === "i32x4" ? "" : "_s";
+  return "(i64.extend_i32_s (" + shape + ".extract_lane" + signed + " " + n +
+    " " + code + "))";
+}
+
+// A vector of `shape` of the lanes `lanes`, worked out in order: the
+// first in every lane, and each after it in its own.
+function vecMake(shape: string, lanes: string[]): string {
+  let code = "(" + shape + ".splat " + laneIn(shape, lanes[0]) + ")";
+  for (let n = 1; n < lanes.length; n++) {
+    code = "(" + shape + ".replace_lane " + n + " " + code + " " +
+      laneIn(shape, lanes[n]) + ")";
+  }
+  return code;
+}
+
+// The vector of the integers of the same size as the floats of `shape`,
+// which a comparison of them gives.
+function vecMask(shape: string): string {
+  return shape === "f32x4" ? "i32x4" : shape === "f64x2" ? "i64x2" : shape;
+}
+
+// `l op r` on two vectors of `shape`, an operator that the checker left as
+// one instruction; `&<<` and `&>>` shift by a lane's number.
+function vecBinary(op: string, shape: string, l: string, r: string): string {
+  const of = (code: string) => "(" + code + " " + l + " " + r + ")";
+  const bits: Record<string, string> = {
+    "&": "v128.and",
+    "|": "v128.or",
+    "~": "v128.xor",
+  };
+  if (bits[op] !== undefined) return of(bits[op]);
+  if (op === "==" || op === "!=") {
+    const all = "(" + vecMask(shape) + ".all_true " + of(shape + ".eq") + ")";
+    return op === "==" ? all : "(i32.eqz " + all + ")";
+  }
+  if (op === "&<<" || op === "&>>") {
+    const code = shape + (op === "&<<" ? ".shl " : ".shr_s ");
+    const by = shape === "i64x2"
+      ? "(i32.wrap_i64 " + r + ")"
+      : laneIn(shape, r);
+    return "(" + code + l + " " + by + ")";
+  }
+  const names: Record<string, string> = {
+    "+": "add",
+    "-": "sub",
+    "*": "mul",
+    "/": "div",
+    "&+": "add",
+    "&-": "sub",
+    "&*": "mul",
+  };
+  return of(shape + "." + names[op]);
+}
 
 // What the closure `f` gives, if it gives the same every time without
 // doing anything else: a number or a Bool, written out, or made of such
@@ -542,6 +614,7 @@ export function emit(program: Program, info: Info): string {
     if (t.k === "bool") return "i32";
     if (t.k === "float") return "f64";
     if (t.k === "float32") return "f32";
+    if (t.k === "vec") return "v128";
     if (t.k === "unit") return "i32";
     return "(ref " + heapType(t) + ")";
   }
@@ -917,6 +990,9 @@ export function emit(program: Program, info: Info): string {
       if (t.k === "bool" || t.k === "unit") {
         return "(i32.eq " + l + " " + r + ")";
       }
+      if (t.k === "vec" && t.shape[0] === "i") {
+        return "(i8x16.all_true (i8x16.eq " + l + " " + r + "))";
+      }
       if (t.k === "adt" && t.name === "core.BigInt") {
         // A number, whatever it is made of: the same number, the work of
         // `bigSame` in core.tsugi.
@@ -932,6 +1008,15 @@ export function emit(program: Program, info: Info): string {
       const b = temp(t);
       const set = "(block (result i32) (local.set " + a + " " + l +
         ") (local.set " + b + " " + r + ") ";
+      if (t.k === "vec") {
+        // Lane by lane, the same bits or both nan, as of the floats.
+        const i = vecMask(t.shape);
+        const nan = (x: string) =>
+          "(" + t.shape + ".ne " + get(x, t) + " " + get(x, t) + ")";
+        return set + "(" + i + ".all_true (v128.or (" + i + ".eq " +
+          get(a, t) + " " + get(b, t) + ") (v128.and " + nan(a) + " " +
+          nan(b) + "))))";
+      }
       if (t.k === "float" || t.k === "float32") {
         // The same bits, or both nan, whatever a nan's bits are.
         const [f, i] = t.k === "float" ? ["f64", "i64"] : ["f32", "i32"];
@@ -1348,6 +1433,7 @@ export function emit(program: Program, info: Info): string {
           return "(struct.new " + struct + " " + alloc + ")";
         }
         case "ctor":
+          if (ty.k === "vec") return vecMake(ty.shape, e.args.map(expr));
           // Traps on NaN and on anything outside the range of Int64.
           if (e.conv !== undefined && wide(ty)) {
             // To an integer, or a byte: traps if the number does not fit,
@@ -1434,6 +1520,9 @@ export function emit(program: Program, info: Info): string {
             return fnValue(e.fn, targs, e.pos);
           }
           const t = typeOf(e.e);
+          if (t.k === "vec") {
+            return laneOut(t.shape, Number(e.name.slice(1)), expr(e.e));
+          }
           return read(
             "(struct.get " + heapType(t) + " " + fieldIndex(t, e.name) +
               " " + expr(e.e) + ")",
@@ -1464,6 +1553,12 @@ export function emit(program: Program, info: Info): string {
           }
           if (e.op === "-" && ty.k === "float32") {
             return "(f32.neg " + expr(e.e) + ")";
+          }
+          if (e.op === "-" && ty.k === "vec") {
+            return "(" + ty.shape + ".neg " + expr(e.e) + ")";
+          }
+          if (e.op === "~" && ty.k === "vec") {
+            return "(v128.not " + expr(e.e) + ")";
           }
           if (e.op === "-") {
             const [low] = intRange(ty);
@@ -1499,7 +1594,7 @@ export function emit(program: Program, info: Info): string {
           const equality = e.op === "==" || e.op === "!=";
           const ordering = [">", "<", "<=", ">="].includes(e.op);
           const simple = wide(lt) || lt.k === "float" ||
-            lt.k === "float32" ||
+            lt.k === "float32" || lt.k === "vec" ||
             (equality && (lt.k === "bool" || lt.k === "bytes"));
           if ((equality || ordering) && !simple) {
             // Not a machine comparison: the type's `Equatable` or `Comparable` impl, or
@@ -1516,6 +1611,7 @@ export function emit(program: Program, info: Info): string {
               " " + r + ")";
             return e.op === "!=" ? "(i32.eqz " + call + ")" : call;
           }
+          if (lt.k === "vec") return vecBinary(e.op, lt.shape, l, r);
           if (typeOf(e.l).k === "bytes") {
             const eq = "(call " + helper(typeOf(e.l), "eq") + " " + l + " " +
               r + ")";
@@ -1815,6 +1911,8 @@ export function emit(program: Program, info: Info): string {
       ? "(f64.const 0)"
       : t.k === "float32"
       ? "(f32.const 0)"
+      : t.k === "vec"
+      ? "(v128.const i64x2 0 0)"
       : t.k === "bool"
       ? "(i32.const 0)"
       : "(ref.null " + heapType(t) + ")";

@@ -111,6 +111,12 @@ golden tests there. What is left before stage0 can go:
   `0.10000000000000001`.
 - A fast path for reading and printing floats. Both are exact but do long
   arithmetic every time.
+- More of the [vectors](documents/Vector.md): converting one shape to
+  another, lane by lane and bit for bit; comparing lane by lane into a
+  mask, and choosing by one; the functions of the floats, `sqrt`, `abs`,
+  `min` and the rest; unsigned lanes; loading and storing them in
+  `Bytes`; and `&*` of bytes, and `*` of the integers, in a few
+  instructions rather than lane by lane.
 
 ## Hosts
 

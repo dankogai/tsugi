@@ -52,6 +52,11 @@ import {
   type TypeParam,
   UNIT,
   varsOf,
+  VEC_SHAPES,
+  vecCount,
+  vecLane,
+  vecName,
+  vecNamed,
 } from "./ast.ts";
 import { BUILTIN_INFIX } from "./parser.ts";
 
@@ -225,6 +230,7 @@ const BUILTIN_TYPES = [
   "F32",
   "Self",
   "Unit",
+  ...VEC_SHAPES.map(vecName),
 ];
 // The number types say their size: `Int64` and `Float64`, with `I64` and
 // `F64` as shorter names for the same two types. Each name also converts to
@@ -386,6 +392,7 @@ function unify(a: Type, b: Type): boolean {
   if (a.k === "sized" && b.k === "sized") {
     return a.bits === b.bits && a.signed === b.signed;
   }
+  if (a.k === "vec" && b.k === "vec") return a.shape === b.shape;
   return a.k === b.k && (a.k === "int" || a.k === "bool" || a.k === "float" ||
     a.k === "byte" ||
     a.k === "float32" ||
@@ -395,6 +402,17 @@ function unify(a: Type, b: Type): boolean {
 
 function isFloat(t: Type): boolean {
   return t.k === "float" || t.k === "float32";
+}
+
+// Whether `op` on vectors of `shape` is one instruction of WebAssembly's:
+// the arithmetic of floats, and of integers the forms that wrap around
+// and the bits. The rest are functions of the vector in core.tsugi, which
+// work out each lane as its number would: `a + b` is `a.plus(b)`, and
+// traps if a lane does not fit.
+function vecNative(op: string, shape: string): boolean {
+  if (shape[0] === "f") return ["+", "-", "*", "/"].includes(op);
+  if (op === "&*") return shape !== "i8x16";
+  return ["&+", "&-", "&", "|", "~", "&<<", "&>>"].includes(op);
 }
 
 // Gives the closure `e` the name `name`, if it is one and has none.
@@ -1146,6 +1164,7 @@ function resolveType(
   else if (t.name === "Byte") ty = BYTE;
   else if (FLOAT_NAMES.includes(t.name)) ty = FLOAT;
   else if (FLOAT32_NAMES.includes(t.name)) ty = FLOAT32;
+  else if (vecNamed(t.name) !== undefined) ty = vecNamed(t.name)!;
   else if (UNSIZED[t.name] !== undefined) fail(t.pos, UNSIZED[t.name]);
   else if (t.name === "Bool") ty = BOOL;
   else if (t.name === "Bytes") ty = BYTES;
@@ -3498,6 +3517,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (t.k === "meta") {
       fail(pos, "cannot infer the type of the value before `." + name + "`");
     }
+    if (t.k === "vec") {
+      // `v.0` is the first lane of a vector, as of a tuple.
+      const lane = /^_(0|[1-9][0-9]?)$/.exec(name);
+      if (lane === null || Number(lane[1]) >= vecCount(t.shape)) {
+        const shown = name.startsWith("_") ? name.slice(1) : name;
+        fail(pos, "`" + showType(t) + "` has no lane `" + shown + "`");
+      }
+      return vecLane(t.shape);
+    }
     const adt = t.k === "adt" ? info.adts.get(t.name)! : undefined;
     if (adt === undefined || t.k !== "adt" || adt.fields === undefined) {
       fail(pos, "a value of type " + showType(t) + " has no fields");
@@ -3811,6 +3839,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     } else if (e.mod === undefined && FLOAT32_NAMES.includes(e.tyName)) {
       head = "Float32";
       self = FLOAT32;
+    } else if (e.mod === undefined && vecNamed(e.tyName) !== undefined) {
+      head = e.tyName;
+      self = vecNamed(e.tyName);
     } else if (
       e.mod === undefined &&
       ["Bool", "Byte", "Bytes", "Array"].includes(e.tyName)
@@ -5035,6 +5066,36 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return made;
       }
       case "ctor": {
+        const vec = e.mod === undefined ? vecNamed(e.name) : undefined;
+        if (vec?.k === "vec") {
+          // `VI32x4(a, b, c, d)` is a vector of its lanes, as a tuple is of
+          // its members, and `VI32x4(repeating: x)` one of `x` in each.
+          const lane = vecLane(vec.shape);
+          const what = "`" + e.name + "`";
+          if (e.labels !== undefined) {
+            if (
+              e.labels.length !== 1 || e.labels[0] !== "repeating" ||
+              e.args.length !== 1
+            ) {
+              fail(
+                e.pos,
+                what + " takes its lanes, or `repeating:` and the one " +
+                  "that is in every lane",
+              );
+            }
+            e.labels = undefined;
+            expect(e.args[0], lane, "argument 1 of " + what);
+          } else {
+            args(
+              e.pos,
+              what,
+              e.args,
+              Array(vecCount(vec.shape)).fill(lane),
+            );
+          }
+          e.conv = e.name;
+          return vec;
+        }
         // F64(n) converts an integer and F64(text) reads a number, the way
         // C's strtod does; I64(x) drops the fraction of a float.
         const single = FLOAT32_NAMES.includes(e.name);
@@ -5665,7 +5726,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           negated = e.op === "-" && e.e.k === "int";
           const t = prune(expr(e.e, hint));
           negated = false;
-          if (t.k === "adt" || t.k === "param") {
+          // `-v` of a vector of integers traps as `-x` of its lanes does.
+          const own = t.k === "vec" && t.shape[0] === "i" && e.op === "-";
+          if (t.k === "adt" || t.k === "param" || own) {
             const callee: Expr = {
               k: "field",
               pos: e.pos,
@@ -5678,7 +5741,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           // With nothing else to go on, a number is an Int.
           if (t.k === "meta") unify(t, INT);
-          else if (!isInteger(t) && !isFloat(t)) {
+          else if (!isInteger(t) && !isFloat(t) && t.k !== "vec") {
             fail(
               e.e.pos,
               "operand of `" + e.op + "` must be a number, found " +
@@ -5693,6 +5756,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (e.op === "~") {
           const t = prune(expr(e.e, hint));
           if (t.k === "sized") return t;
+          if (t.k === "vec") {
+            if (t.shape[0] === "f") {
+              fail(e.pos, "`~` is not defined for " + showType(t));
+            }
+            return t;
+          }
           if (isBig(t) || t.k === "bool") {
             // `~x` of a BigInt is `x.bitNot()`, and so it is of a Bool.
             const callee: Expr = {
@@ -5817,6 +5886,24 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // `a.shiftLeft(n)`, with `n` an Int64.
           const shift = e.op === "<<" || e.op === ">>";
           const lt = literal(e.l) ? undefined : prune(expr(e.l));
+          if (lt?.k === "vec") {
+            // Of a vector of integers, `v << n` is `v.shiftLeft(n)`: each
+            // lane shifted as its number is, by `n` of the lanes' type.
+            if (lt.shape[0] === "f") {
+              fail(e.pos, "`" + e.op + "` is not defined for " + showType(lt));
+            }
+            if (shift) {
+              const callee: Expr = {
+                k: "field",
+                pos: e.pos,
+                e: e.l,
+                name: BIG_OPS[e.op],
+                namePos: e.pos,
+              };
+              Object.assign(e, { k: "call", callee, args: [e.r] });
+              return exprInner(e, hint, drop);
+            }
+          }
           const rt = shift || isBig(lt) || literal(e.r)
             ? undefined
             : prune(expr(e.r));
@@ -5869,6 +5956,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             expect(e.r, left, what);
             return left;
           }
+          if (left.k === "vec") {
+            // Each lane of a vector of integers is shifted by the same
+            // count, of the lanes' type.
+            if (left.shape[0] === "f") {
+              fail(
+                e.pos,
+                "`" + e.op + "` is not defined for " + showType(left),
+              );
+            }
+            const shifts = e.op === "&<<" || e.op === "&>>";
+            expect(e.l, left, what);
+            expect(e.r, shifts ? vecLane(left.shape) : left, what);
+            return left;
+          }
           expect(e.l, INT, what);
           expect(e.r, INT, what);
           return INT;
@@ -5912,7 +6013,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // arithmetic in core.tsugi.
           const own = (t: Type | undefined) =>
             t !== undefined &&
-            (t.k === "adt" || t.k === "param" || t.k === "bool");
+            (t.k === "adt" || t.k === "param" || t.k === "bool" ||
+              (t.k === "vec" && !vecNative(e.op, t.shape)));
+          if (lt?.k === "vec" && lt.shape[0] === "f" && e.op.startsWith("&")) {
+            fail(e.pos, "`" + e.op + "` is not defined for " + showType(lt));
+          }
           let rt: Type | undefined = undefined;
           if (!literal(e.r) && (lt === undefined || !own(lt))) {
             rt = prune(expr(e.r));
@@ -5979,7 +6084,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           unify(l, r);
           l = prune(l);
         } else {
-          if (!isInteger(l) && !isFloat(l)) {
+          if (!isInteger(l) && !isFloat(l) && l.k !== "vec") {
             fail(e.l.pos, what + " must be a number, found " + showType(l));
           }
           expect(e.r, l, what);
@@ -6658,6 +6763,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           if (base.k === "adt" && isTupleName(base.name)) {
             fail(target.namePos, "a member of a tuple cannot be assigned to");
+          }
+          if (base.k === "vec") {
+            fail(target.namePos, "a lane of a vector cannot be assigned to");
           }
           const t = field(base, target.name, target.namePos);
           if (base.k !== "adt") {

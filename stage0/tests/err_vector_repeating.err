@@ -1,0 +1,1 @@
+err_vector_repeating.tsugi:1:18: error: `VI16x8` takes its lanes, or `repeating:` and the one that is in every lane

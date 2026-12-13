@@ -4,6 +4,7 @@
 //   Int64   i64
 //   Bool    i32
 //   Float64 f64
+//   VI32x4  v128, and so every vector
 //   Bytes   (ref $Bytes), a GC array of i8
 //   Array   (ref $Array<T>), a struct of a GC array of T's representation
 //           ($Array<T>.data) and how many of its elements are in use, so
@@ -177,6 +178,77 @@ let fitted(t:ast.Type, code:Bytes):Bytes {
 // ordering and shifts; the smaller types are numbers an Int64 holds.
 // `<<` and `>>` are Swift's smart shifts, and `&<<` and `&>>` shift by the
 // count modulo the number of bits.
+// A lane of a vector of `shape`, as an instruction is given it: an integer
+// of fewer than 64 bits as an i32, which tsugi keeps as an i64.
+let laneIn(shape:Bytes, code:Bytes):Bytes {
+  if shape[0] == 'i' && shape != 'i64x2' {
+    '(i32.wrap_i64 ' ++ code ++ ')'
+  } else {
+    code
+  }
+}
+
+// Lane `n` of the vector `code`, as tsugi keeps a number of its type.
+let laneOut(shape:Bytes, n:I64, code:Bytes):Bytes {
+  let at = n.text().bytes
+  if shape[0] == 'f' || shape == 'i64x2' {
+    return '(' ++ shape ++ '.extract_lane ' ++ at ++ ' ' ++ code ++ ')'
+  }
+  let signed = if shape == 'i32x4' { '' } else { '_s' }
+  '(i64.extend_i32_s (' ++ shape ++ '.extract_lane' ++ signed ++ ' ' ++ at ++
+    ' ' ++ code ++ '))'
+}
+
+// A vector of `shape` of the lanes `lanes`, worked out in order: the first
+// in every lane, and each after it in its own.
+let vecMake(shape:Bytes, lanes:[Bytes]):Bytes {
+  var code = '(' ++ shape ++ '.splat ' ++ laneIn(shape, lanes[0]) ++ ')'
+  for n in 1 ..< lanes.count {
+    code = '(' ++ shape ++ '.replace_lane ' ++ n.text().bytes ++ ' ' ++ code ++
+      ' ' ++ laneIn(shape, lanes[n]) ++ ')'
+  }
+  code
+}
+
+// The vector of the integers of the same size as the floats of `shape`,
+// which a comparison of them gives.
+let vecMask(shape:Bytes):Bytes {
+  if shape == 'f32x4' {
+    'i32x4'
+  } else if shape == 'f64x2' {
+    'i64x2'
+  } else {
+    shape
+  }
+}
+
+// `l op r` on two vectors of `shape`, an operator that the checker left as
+// one instruction; `&<<` and `&>>` shift by a lane's number.
+let vecBinary(op:Bytes, shape:Bytes, l:Bytes, r:Bytes):Bytes {
+  let of = { (code:Bytes):Bytes in '(' ++ code ++ ' ' ++ l ++ ' ' ++ r ++ ')' }
+  let bits:[Bytes:Bytes] = ['&': 'v128.and', '|': 'v128.or', '~': 'v128.xor']
+  if let code = bits[op] { return of(code) }
+  if op == '==' || op == '!=' {
+    let all = '(' ++ vecMask(shape) ++ '.all_true ' ++ of(shape ++ '.eq') ++
+      ')'
+    return if op == '==' { all } else { '(i32.eqz ' ++ all ++ ')' }
+  }
+  if op == '&<<' || op == '&>>' {
+    let code = shape ++ if op == '&<<' { '.shl ' } else { '.shr_s ' }
+    let by = if shape == 'i64x2' {
+      '(i32.wrap_i64 ' ++ r ++ ')'
+    } else {
+      laneIn(shape, r)
+    }
+    return '(' ++ code ++ l ++ ' ' ++ by ++ ')'
+  }
+  let names:[Bytes:Bytes] = [
+    '+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '&+': 'add', '&-': 'sub',
+    '&*': 'mul',
+  ]
+  of(shape ++ '.' ++ ast.sure(names[op]))
+}
+
 let intBinary(op:Bytes, t:ast.Type, l:Bytes, r:Bytes):Bytes {
   var bits = 64
   var signed = true
@@ -254,6 +326,7 @@ let mangle(t:ast.Type):Bytes {
     .boolTy => 'Bool',
     .floatTy => 'Float64',
     .float32Ty => 'Float32',
+    .vecTy(shape) => ast.vecName(shape),
     .bytesTy => 'Bytes',
     .arrayTy(elem) => 'Array<' ++ mangle(elem) ++ '>',
     .unitTy => 'Unit',
@@ -859,6 +932,7 @@ extend Emitter {
     if k == 'bool' { return 'i32' }
     if k == 'float' { return 'f64' }
     if k == 'float32' { return 'f32' }
+    if k == 'vec' { return 'v128' }
     if k == 'unit' { return 'i32' }
     '(ref ' ++ .heapType(t) ++ ')'
   }
@@ -1276,6 +1350,10 @@ extend Code {
     if k == 'bool' || k == 'unit' {
       return '(i32.eq ' ++ l ++ ' ' ++ r ++ ')'
     }
+    let shape = ast.vecShape(t)
+    if k == 'vec' && shape[0] == 'i' {
+      return '(i8x16.all_true (i8x16.eq ' ++ l ++ ' ' ++ r ++ '))'
+    }
     if k == 'adt' && adtName(t) == 'core.BigInt' {
       // A number, whatever it is made of: the same number, the work of
       // `bigSame` in core.tsugi.
@@ -1293,6 +1371,15 @@ extend Code {
     let gb = localGet(b, t)
     let set = '(block (result i32) (local.set ' ++ a ++ ' ' ++ l ++
       ') (local.set ' ++ b ++ ' ' ++ r ++ ') '
+    if k == 'vec' {
+      // Lane by lane, the same bits or both nan, as of the floats.
+      let i = vecMask(shape)
+      let nan = { (x:Bytes):Bytes in
+        '(' ++ shape ++ '.ne ' ++ x ++ ' ' ++ x ++ ')'
+      }
+      return set ++ '(' ++ i ++ '.all_true (v128.or (' ++ i ++ '.eq ' ++ ga ++
+        ' ' ++ gb ++ ') (v128.and ' ++ nan(ga) ++ ' ' ++ nan(gb) ++ '))))'
+    }
     if k == 'float' || k == 'float32' {
       // The same bits, or both nan, whatever a nan's bits are.
       let f = if k == 'float' { 'f64' } else { 'f32' }
@@ -1598,6 +1685,10 @@ extend Code {
           return .em^.fnValue(f, ast.substAll(targs, .w.env), e.pos)
         }
         let t = .typeOf(inner)
+        if ast.kind(t) == 'vec' {
+          let lane = I64(name.slice(1, name.count))
+          return laneOut(ast.vecShape(t), lane, .expr(inner))
+        }
         let h = .em^.heapType(t)
         let index = .em^.fieldIndex(t, name).text().bytes
         read('(struct.get ' ++ h ++ ' ' ++ index ++ ' ' ++ .expr(inner) ++ ')')
@@ -1628,6 +1719,12 @@ extend Code {
         }
         if op == '-' && ast.kind(ty) == 'float' {
           return '(f64.neg ' ++ .expr(inner) ++ ')'
+        }
+        if op == '-' && ast.kind(ty) == 'vec' {
+          return '(' ++ ast.vecShape(ty) ++ '.neg ' ++ .expr(inner) ++ ')'
+        }
+        if op == '~' && ast.kind(ty) == 'vec' {
+          return '(v128.not ' ++ .expr(inner) ++ ')'
         }
         if op == '-' {
           let code = .expr(inner)
@@ -1876,6 +1973,11 @@ extend Code {
     ctor:Bytes,
     conv:Bytes,
   ):Bytes {
+    if ast.kind(ty) == 'vec' {
+      var lanes:[Bytes] = []
+      for a in args { lanes.push(.expr(a)) }
+      return vecMake(ast.vecShape(ty), lanes)
+    }
     if wide(ty) {
       // To an integer, or a byte: traps if the number does not fit, or is
       // not one.
@@ -1998,7 +2100,7 @@ extend Code {
     }
     let equality = op == '==' || op == '!='
     let ordering = op == '>' || op == '<' || op == '<=' || op == '>='
-    let simple = wide(lt) || k == 'float' || k == 'float32' ||
+    let simple = wide(lt) || k == 'float' || k == 'float32' || k == 'vec' ||
       (equality && (k == 'bool' || k == 'bytes'))
     if (equality || ordering) && !simple {
       // Not a machine comparison.
@@ -2006,6 +2108,7 @@ extend Code {
       let call = '(call ' ++ f ++ ' ' ++ l ++ ' ' ++ r ++ ')'
       return if op == '!=' { '(i32.eqz ' ++ call ++ ')' } else { call }
     }
+    if k == 'vec' { return vecBinary(op, ast.vecShape(lt), l, r) }
     if k == 'bytes' {
       let eq = '(call ' ++ .em^.helper(lt, 'eq') ++ ' ' ++ l ++ ' ' ++ r ++ ')'
       return if op == '==' { eq } else { '(i32.eqz ' ++ eq ++ ')' }
@@ -2334,6 +2437,8 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
       '(f64.const 0)'
     } else if k == 'float32' {
       '(f32.const 0)'
+    } else if k == 'vec' {
+      '(v128.const i64x2 0 0)'
     } else if k == 'bool' {
       '(i32.const 0)'
     } else {

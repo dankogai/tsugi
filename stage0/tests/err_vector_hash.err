@@ -1,0 +1,1 @@
+err_vector_hash.tsugi:1:18: error: `VF32x4` does not implement `Hashable`

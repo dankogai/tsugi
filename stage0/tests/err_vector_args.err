@@ -1,0 +1,1 @@
+err_vector_args.tsugi:1:18: error: `VI32x4` takes 4 argument(s), found 3

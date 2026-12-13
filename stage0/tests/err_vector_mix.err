@@ -1,0 +1,1 @@
+err_vector_mix.tsugi:1:42: error: operand of `&+` must be VI32x4, found VI16x8

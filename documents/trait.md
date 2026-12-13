@@ -1366,7 +1366,10 @@ types are a table instead:
   seconds as a `Float64`.
 - A type that is of the gray traits only is not drawn. `Character`,
   `Date` and `nil` are of all four; an optional, a `Result`, a `RegExp`
-  and a `GaussianInt<I>` are `Equatable` and `Printable`.
+  and a `GaussianInt<I>` are `Equatable` and `Printable`; the
+  [vectors](Vector.md) of integers, `VI8x16` to `VI64x2`, are
+  `Equatable`, `Hashable` and `Printable`, and those of floats, `VF32x4`
+  and `VF64x2`, `Equatable` and `Printable`.
 - A type of the program's joins the tree with an
   [`extend`](#what-the-type-already-has), and a trait of the program's
   with what it [refines](#refining-a-trait).

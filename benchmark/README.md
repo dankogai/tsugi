@@ -7,6 +7,8 @@ How fast tsugi is at something, measured against something else.
 | [bigint.tsugi](bigint.tsugi) | work for [`BigInt`](../documents/BigInt.md): `bigint.wasm NAME N` does the work `NAME` at the size `N` |
 | [bigint.js](bigint.js)       | the same work with the `BigInt` of the JavaScript engine |
 | [run.ts](run.ts)             | runs both, the first with each `BigInt`, checks that they say the same, and prints the table below |
+| [simd.tsugi](simd.tsugi)     | work for the [vectors](../documents/Vector.md): `simd.wasm WORK SHAPE WAY N` does the work `WORK` on as many numbers as a vector of `SHAPE` holds, one at a time or in the vector |
+| [simd.ts](simd.ts)           | runs it both ways, checks that they say the same, and prints the table under [SIMD](#simd) |
 
 ```sh
 cd benchmark
@@ -86,3 +88,70 @@ What the numbers say:
   host does for `--js`.
 - Nothing changes under wasmtime: a program built with `--js` does not
   run there, and one built without is as it was.
+
+## SIMD
+
+```sh
+cd benchmark
+deno run --config ../stage0/deno.json --allow-read --allow-write --allow-run=wasmtime simd.ts
+```
+
+It takes about twenty seconds.
+
+A [vector](../documents/Vector.md) of 128 bits holds two `Int64`s, four
+`Int32`s and so on, and one instruction works on all of them. Each piece
+of work here is done both ways on the same numbers: **scalar** keeps
+each number in a variable of its own, two `I64`s for `VI64x2`, and
+works on them one at a time in the same loop; **vector** keeps them in
+one vector. Each step of the loop is
+
+- **wrap**: `x = x &* a &+ b`, which wraps around;
+- **check**: `x = x + a - a`, which would trap if it did not fit;
+- **float**: `x = x * a + b`, of floats.
+
+Each is ten million steps, run in V8, in this process, and in wasmtime.
+The quickest of five runs counts, less what it takes to start a program
+that does nothing. The number after the two times is how many times
+faster the vector is.
+
+| Work | Numbers | V8 scalar | V8 vector | | wasmtime scalar | wasmtime vector | |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| wrap | 2 `I64` / `VI64x2` | 19 ms | 62 ms | 0.3x | 15 ms | 61 ms | 0.2x |
+| check | 2 `I64` / `VI64x2` | 21 ms | 30 ms | 0.7x | 50 ms | 112 ms | 0.4x |
+| wrap | 4 `I32` / `VI32x4` | 46 ms | 15 ms | 3.0x | 20 ms | 25 ms | 0.8x |
+| check | 4 `I32` / `VI32x4` | 46 ms | 29 ms | 1.6x | 101 ms | 112 ms | 0.9x |
+| wrap | 8 `I16` / `VI16x8` | 62 ms | 15 ms | 4.1x | 41 ms | 25 ms | 1.6x |
+| check | 8 `I16` / `VI16x8` | 87 ms | 29 ms | 3.0x | 198 ms | 112 ms | 1.8x |
+| wrap | 16 `I8` / `VI8x16` | 108 ms | 282 ms | 0.4x | 81 ms | 245 ms | 0.3x |
+| check | 16 `I8` / `VI8x16` | 169 ms | 29 ms | 5.9x | 393 ms | 112 ms | 3.5x |
+| float | 2 `F64` / `VF64x2` | 36 ms | 36 ms | 1.0x | 35 ms | 35 ms | 1.0x |
+| float | 4 `F32` / `VF32x4` | 36 ms | 36 ms | 1.0x | 35 ms | 35 ms | 1.0x |
+
+Starting a program that does nothing: 0.28 ms in V8, 8.36 ms in wasmtime.
+
+Measured on an Apple M1 with Deno 2.9.8 (V8 15.0) and wasmtime 51.0.0.
+
+What the numbers say:
+
+- A vector pays where there are many lanes and its work is the
+  machine's: eight `Int16`s are 4 times faster in V8 and 1.6 to 1.8
+  times in wasmtime, sixteen `Int8`s checked 6 and 3.5 times. A step on
+  a vector takes about the same time whatever its shape; a step on the
+  numbers one at a time takes longer the more of them there are,
+  and longer still for a size smaller than 64 bits, which is wrapped
+  or checked once more after each operation.
+- Two `Int64`s gain nothing. The M1 has no instruction that multiplies
+  lanes of 64 bits, so `&*` of a `VI64x2` is put together out of
+  several, 3 to 4 times slower than two multiplications of numbers.
+- `&*` of sixteen `Int8`s is slower too: WebAssembly multiplies no
+  bytes, and core.tsugi multiplies them lane by lane.
+- `+` and `-` of integers are functions of core.tsugi, which V8 puts in
+  place and wasmtime calls. A call costs a vector more than it costs a
+  number, for the vectors are saved and loaded around it, and so
+  `check` in wasmtime is no faster for four `Int32`s and slower for two
+  `Int64`s.
+- `float` is no faster either way. Each step waits for the one before,
+  and the two numbers wait side by side as the one vector does: what
+  is measured is how long a multiplication and an addition take, not
+  how many can be done at once. Work on many numbers at once, such as
+  arrays of them, is where a vector of floats would tell.

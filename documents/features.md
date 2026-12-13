@@ -81,6 +81,11 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - `Float32` has all that `Float64` has: a float literal is one where one
   is wanted (`let x:F32 = 0.1`, `2.0 * x`), `F32(y)` and `F64(x)` convert
   between the two, and `say(x)` writes nine digits, as C's `%.9g`
+- vectors of 128 bits, WebAssembly's SIMD: `VI8x16`, `VI16x8`, `VI32x4`,
+  `VI64x2`, `VF32x4` and `VF64x2`, made and read as tuples of their lanes
+  (`VI32x4(0xde, 0xad, 0xbe, 0xef)`, `VI32x4(repeating: 2)`, `v.0`), with
+  every operator their lanes' numbers have, done to each lane: `+` traps
+  where a lane does not fit and `&+` wraps around, in one instruction
 - math functions of the floats: `x.sqrt()`, `x.abs()`, `x.ceil()`,
   `x.floor()`, `x.trunc()`, `x.round()`, `x.roundEven()`, `x.min(y)`,
   `x.max(y)` and `x.copysign(y)`

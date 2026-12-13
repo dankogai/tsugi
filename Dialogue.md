@@ -1221,3 +1221,25 @@ does, and `die(status: 4)` says `died`. A `Text` message goes to core's
 `_die` and a `Bytes` one, or none, to `_dieBytes`, each with the two
 defaults, and the compilers pass on only what was written. Labels still
 go in the order `status:` and then `message:`.
+
+"Let's support v128 SIMD": "All lanes like `VI8x16`, `VI16x8`,`VI32x4`,
+`VI64x2`,`VF32x4`and `VF64x2` with Tuple Interface like
+`VI32x4(0xde,0xad,0xbe,0xef)`", "All arithmetics each single numerics
+have", and "Benchmark against single values like two `I64` vs
+`VI64x2`." Each vector is a type of its own in both compilers, a
+`v128` in the wasm, made of its lanes as a tuple is and read the same
+way, `v.0`; `VI32x4(repeating: x)` has `x` in every lane. Every
+operator of a lane's number is the vector's, done to each lane, `+`
+trapping where a lane does not fit as `+` of the number does. What
+WebAssembly does in one instruction is that instruction: `&+`, `&-`,
+`&*`, the bits and `&<<` of integers, and the arithmetic of floats. The
+rest is written once in core.tsugi out of those: `+` and `-` look at
+the signs after the addition that wraps, and `*` of integers, `/` and
+`%` go lane by lane, as WebAssembly has no division of integers and no
+multiplication of bytes. The assembler of the compiler written in tsugi
+learned the instructions after the byte 0xfd, and `eval` keeps a vector
+as a record of its lanes. The benchmark does the same steps on
+numbers one at a time and on vectors: eight `Int16`s go 4 times faster
+in V8 and sixteen `Int8`s 6 times, while two `Int64`s are slower, for
+the M1 cannot multiply lanes of 64 bits in one instruction, and steps
+that each wait for the one before gain nothing.

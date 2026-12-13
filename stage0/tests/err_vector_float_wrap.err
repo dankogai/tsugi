@@ -1,0 +1,1 @@
+err_vector_float_wrap.tsugi:1:35: error: `&+` is not defined for VF64x2

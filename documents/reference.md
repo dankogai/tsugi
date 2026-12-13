@@ -126,6 +126,7 @@ own](literals.md#a-type-made-of-what-is-written-out) may declare them.
 | `Byte`                   | one element of a `Bytes`; see [Bytes.md](Bytes.md#byte)   |
 | `Float64`, or `F64`      | IEEE 754 binary64; see [FloatingPoint.md](FloatingPoint.md) |
 | `Float32`, or `F32`      | IEEE 754 binary32; see [FloatingPoint.md](FloatingPoint.md#float32)   |
+| `VI8x16` `VI16x8` `VI32x4` `VI64x2` `VF32x4` `VF64x2` | a vector of 128 bits, its lanes of `I8` to `I64`, `F32` or `F64`; see [Vector.md](Vector.md) |
 | `Bool`, or `Bit`         | `true` and `false`, the integer of one bit; see [Bool.md](Bool.md#a-bit) |
 | `Nil`                    | `nil` and nothing else; see [Optional.md](Optional.md#nil) |
 | `Bytes`                  | a sequence of `Byte`                                      |
@@ -147,7 +148,7 @@ Each of the standard types has a page of its own, with examples:
 [Integers](Integers.md), [BigInt](BigInt.md),
 [FloatingPoint](FloatingPoint.md), [Bool](Bool.md), [Bytes](Bytes.md), [Array](Array.md), [Map](Map.md),
 [Optional](Optional.md), [Ref](Ref.md), [Result](Result.md),
-[Promise](Promise.md) and [Tuple](Tuple.md).
+[Promise](Promise.md), [Tuple](Tuple.md) and [Vector](Vector.md).
 [type.md](type.md) maps them all, and [Function.md](Function.md),
 [struct.md](struct.md), [union.md](union.md) and [trait.md](trait.md) go
 through what a program declares.
@@ -1380,6 +1381,7 @@ type, and never calls `equals`:
 | ----------------------------- | ----------------------------------------------- |
 | `Int64`, `Bool`, `Unit`       | they are equal                                  |
 | `Float64`, `Float32`          | they have the same bits, or both are `nan`      |
+| a vector                      | every lane is identical to the other's          |
 | a union                       | they are the same object, or the same choice without fields: `nil === nil` |
 | any other type                | they are the same object                        |
 
@@ -2022,7 +2024,8 @@ trait Hashable: Equatable { let .hashValue:I64 }
 Equal keys must have equal `hashValue`s, which says nothing without
 `==`: so a type is `Hashable` only once it is `Equatable`, and a
 `K:Hashable` has `==` and can be a key. `Int64`, `Bool` and `Bytes` implement
-`Hashable`, and `[T]` when `T` does; `Float64` and `Float32` do not.
+`Hashable`, and `[T]` when `T` does, and so do the vectors of integers;
+`Float64` and `Float32` do not, nor do the vectors of floats.
 
 | Written            | Type          | Does                                                        |
 | ------------------ | ------------- | ----------------------------------------------------------- |

@@ -88,8 +88,8 @@ The [documents](documents/) folder has the full story:
   [Result](documents/Result.md),
   [Promise](documents/Promise.md),
   [JSON](documents/JSON.md), [SION](documents/SION.md),
-  [Date](documents/Date.md), [Duration](documents/Duration.md) and
-  [Tuple](documents/Tuple.md)
+  [Date](documents/Date.md), [Duration](documents/Duration.md),
+  [Tuple](documents/Tuple.md) and [Vector](documents/Vector.md)
 - [types](documents/type.md), and what a program declares:
   [Function](documents/Function.md), [struct](documents/struct.md),
   [union](documents/union.md), [trait](documents/trait.md), with
@@ -143,7 +143,7 @@ compiler.
 | [editors](editors/vscode/README.md) | syntax coloring for Visual Studio Code      |
 | [documents](documents/README.md) | the tour, the reference and a page for each type |
 | [examples](examples/)    | whole programs                                         |
-| [benchmark](benchmark/README.md) | `BigInt` against the JavaScript engine's own   |
+| [benchmark](benchmark/README.md) | `BigInt` against the JavaScript engine's own, and vectors against numbers one at a time |
 
 ## Past and future
 

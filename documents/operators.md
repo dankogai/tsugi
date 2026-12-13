@@ -43,6 +43,10 @@ From loosest to tightest binding, in Swift's precedence groups:
   is](literals.md#a-type-made-of-what-is-written-out) wherever such a
   type is wanted: `z == 1.0` where `z` is complex, and `x == 0` beside a
   [`BigInt`](BigInt.md#with-other-numbers).
+- A [vector](Vector.md) has every operator of its lanes' numbers, which
+  it does to each lane: `VI32x4` has `+` and `&+`, the bits and the
+  shifts, and `VF64x2` the arithmetic of floats. Its shifts are by a
+  number of the lanes' type, the same for every lane.
 - Postfix forms bind tighter than unary ones, so `-x.abs()` is `-(x.abs())`.
 - As in Swift, a binary operator has space on both sides or on neither, and
   a unary one is written against its operand: `a + b`, `a+b` and `-x`, but

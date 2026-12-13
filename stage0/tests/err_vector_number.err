@@ -1,0 +1,1 @@
+err_vector_number.tsugi:1:41: error: argument 1 of `plus` must be VI32x4, found Int64

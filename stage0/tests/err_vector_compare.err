@@ -1,0 +1,1 @@
+err_vector_compare.tsugi:1:39: error: `VI32x4` does not implement `Comparable`

@@ -13,6 +13,7 @@ a program declares, and how types are written.
 | `BigInt`                 | a whole number of any size           | [BigInt.md](BigInt.md)               |
 | `Byte`                   | one byte of a `Bytes`                | [Bytes.md](Bytes.md#byte)            |
 | `Float64`, `Float32`     | a floating-point number              | [FloatingPoint.md](FloatingPoint.md) |
+| `VI8x16` to `VF64x2`     | numbers side by side in 128 bits     | [Vector.md](Vector.md)               |
 | `Bool`                   | `true` or `false`                    | [Bool.md](Bool.md)                   |
 | `Bytes`                  | bytes, which is also text            | [Bytes.md](Bytes.md)                 |
 | `[T]`, or `Array<T>`     | values of `T` in a row               | [Array.md](Array.md)                 |

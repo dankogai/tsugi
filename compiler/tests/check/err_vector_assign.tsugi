@@ -1,0 +1,4 @@
+let main() {
+  var v = VI64x2(1, 2)
+  v.0 = 3
+}

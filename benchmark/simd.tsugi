@@ -1,0 +1,414 @@
+// The work that benchmark/simd.ts times: the same arithmetic on numbers
+// one at a time and on a vector of them.
+//
+//   simd.wasm WORK SHAPE WAY N
+//
+// does N steps of WORK on as many numbers as the vector of SHAPE has
+// lanes, the vector `VI32x4` for `i32x4`, and says what they add up to.
+// WAY `scalar` keeps each number in a variable of its own, four Int32s,
+// and `vector` all of them in one vector. Each step is
+//
+//   wrap    x = x &* a &+ b, which wraps around
+//   check   x = x + a - a, which would trap if it did not fit
+//   float   x = x * a + b, of floats
+//
+// with `a` and `b` the same in every lane. Both ways say the same. The
+// steps are counted with `&+`, which is one instruction, so that nothing
+// but the work is called.
+
+let wrapI64(n:I64):I64 {
+  var x0:I64 = 1
+  var x1:I64 = 2
+  let a:I64 = 5
+  let b:I64 = 3
+  var i = 0
+  while i < n {
+    x0 = x0 &* a &+ b
+    x1 = x1 &* a &+ b
+    i = i &+ 1
+  }
+  x0 &+ x1
+}
+
+let wrapVI64x2(n:I64):I64 {
+  var x = VI64x2(1, 2)
+  let a = VI64x2(repeating: 5)
+  let b = VI64x2(repeating: 3)
+  var i = 0
+  while i < n {
+    x = x &* a &+ b
+    i = i &+ 1
+  }
+  x.0 &+ x.1
+}
+
+let checkI64(n:I64):I64 {
+  var x0:I64 = 1
+  var x1:I64 = 2
+  let a:I64 = 5
+  var i = 0
+  while i < n {
+    x0 = x0 + a - a
+    x1 = x1 + a - a
+    i = i &+ 1
+  }
+  x0 &+ x1
+}
+
+let checkVI64x2(n:I64):I64 {
+  var x = VI64x2(1, 2)
+  let a = VI64x2(repeating: 5)
+  var i = 0
+  while i < n {
+    x = x + a - a
+    i = i &+ 1
+  }
+  x.0 &+ x.1
+}
+
+let wrapI32(n:I64):I64 {
+  var x0:I32 = 1
+  var x1:I32 = 2
+  var x2:I32 = 3
+  var x3:I32 = 4
+  let a:I32 = 5
+  let b:I32 = 3
+  var i = 0
+  while i < n {
+    x0 = x0 &* a &+ b
+    x1 = x1 &* a &+ b
+    x2 = x2 &* a &+ b
+    x3 = x3 &* a &+ b
+    i = i &+ 1
+  }
+  I64(x0) &+ I64(x1) &+ I64(x2) &+ I64(x3)
+}
+
+let wrapVI32x4(n:I64):I64 {
+  var x = VI32x4(1, 2, 3, 4)
+  let a = VI32x4(repeating: 5)
+  let b = VI32x4(repeating: 3)
+  var i = 0
+  while i < n {
+    x = x &* a &+ b
+    i = i &+ 1
+  }
+  I64(x.0) &+ I64(x.1) &+ I64(x.2) &+ I64(x.3)
+}
+
+let checkI32(n:I64):I64 {
+  var x0:I32 = 1
+  var x1:I32 = 2
+  var x2:I32 = 3
+  var x3:I32 = 4
+  let a:I32 = 5
+  var i = 0
+  while i < n {
+    x0 = x0 + a - a
+    x1 = x1 + a - a
+    x2 = x2 + a - a
+    x3 = x3 + a - a
+    i = i &+ 1
+  }
+  I64(x0) &+ I64(x1) &+ I64(x2) &+ I64(x3)
+}
+
+let checkVI32x4(n:I64):I64 {
+  var x = VI32x4(1, 2, 3, 4)
+  let a = VI32x4(repeating: 5)
+  var i = 0
+  while i < n {
+    x = x + a - a
+    i = i &+ 1
+  }
+  I64(x.0) &+ I64(x.1) &+ I64(x.2) &+ I64(x.3)
+}
+
+let wrapI16(n:I64):I64 {
+  var x0:I16 = 1
+  var x1:I16 = 2
+  var x2:I16 = 3
+  var x3:I16 = 4
+  var x4:I16 = 5
+  var x5:I16 = 6
+  var x6:I16 = 7
+  var x7:I16 = 8
+  let a:I16 = 5
+  let b:I16 = 3
+  var i = 0
+  while i < n {
+    x0 = x0 &* a &+ b
+    x1 = x1 &* a &+ b
+    x2 = x2 &* a &+ b
+    x3 = x3 &* a &+ b
+    x4 = x4 &* a &+ b
+    x5 = x5 &* a &+ b
+    x6 = x6 &* a &+ b
+    x7 = x7 &* a &+ b
+    i = i &+ 1
+  }
+  I64(x0) &+ I64(x1) &+ I64(x2) &+ I64(x3) &+ I64(x4) &+ I64(x5) &+ I64(x6) &+
+    I64(x7)
+}
+
+let wrapVI16x8(n:I64):I64 {
+  var x = VI16x8(1, 2, 3, 4, 5, 6, 7, 8)
+  let a = VI16x8(repeating: 5)
+  let b = VI16x8(repeating: 3)
+  var i = 0
+  while i < n {
+    x = x &* a &+ b
+    i = i &+ 1
+  }
+  I64(x.0) &+ I64(x.1) &+ I64(x.2) &+ I64(x.3) &+ I64(x.4) &+ I64(x.5) &+
+    I64(x.6) &+ I64(x.7)
+}
+
+let checkI16(n:I64):I64 {
+  var x0:I16 = 1
+  var x1:I16 = 2
+  var x2:I16 = 3
+  var x3:I16 = 4
+  var x4:I16 = 5
+  var x5:I16 = 6
+  var x6:I16 = 7
+  var x7:I16 = 8
+  let a:I16 = 5
+  var i = 0
+  while i < n {
+    x0 = x0 + a - a
+    x1 = x1 + a - a
+    x2 = x2 + a - a
+    x3 = x3 + a - a
+    x4 = x4 + a - a
+    x5 = x5 + a - a
+    x6 = x6 + a - a
+    x7 = x7 + a - a
+    i = i &+ 1
+  }
+  I64(x0) &+ I64(x1) &+ I64(x2) &+ I64(x3) &+ I64(x4) &+ I64(x5) &+ I64(x6) &+
+    I64(x7)
+}
+
+let checkVI16x8(n:I64):I64 {
+  var x = VI16x8(1, 2, 3, 4, 5, 6, 7, 8)
+  let a = VI16x8(repeating: 5)
+  var i = 0
+  while i < n {
+    x = x + a - a
+    i = i &+ 1
+  }
+  I64(x.0) &+ I64(x.1) &+ I64(x.2) &+ I64(x.3) &+ I64(x.4) &+ I64(x.5) &+
+    I64(x.6) &+ I64(x.7)
+}
+
+let wrapI8(n:I64):I64 {
+  var x0:I8 = 1
+  var x1:I8 = 2
+  var x2:I8 = 3
+  var x3:I8 = 4
+  var x4:I8 = 5
+  var x5:I8 = 6
+  var x6:I8 = 7
+  var x7:I8 = 8
+  var x8:I8 = 9
+  var x9:I8 = 10
+  var x10:I8 = 11
+  var x11:I8 = 12
+  var x12:I8 = 13
+  var x13:I8 = 14
+  var x14:I8 = 15
+  var x15:I8 = 16
+  let a:I8 = 5
+  let b:I8 = 3
+  var i = 0
+  while i < n {
+    x0 = x0 &* a &+ b
+    x1 = x1 &* a &+ b
+    x2 = x2 &* a &+ b
+    x3 = x3 &* a &+ b
+    x4 = x4 &* a &+ b
+    x5 = x5 &* a &+ b
+    x6 = x6 &* a &+ b
+    x7 = x7 &* a &+ b
+    x8 = x8 &* a &+ b
+    x9 = x9 &* a &+ b
+    x10 = x10 &* a &+ b
+    x11 = x11 &* a &+ b
+    x12 = x12 &* a &+ b
+    x13 = x13 &* a &+ b
+    x14 = x14 &* a &+ b
+    x15 = x15 &* a &+ b
+    i = i &+ 1
+  }
+  I64(x0) &+ I64(x1) &+ I64(x2) &+ I64(x3) &+ I64(x4) &+ I64(x5) &+ I64(x6) &+
+    I64(x7) &+ I64(x8) &+ I64(x9) &+ I64(x10) &+ I64(x11) &+ I64(x12) &+
+    I64(x13) &+ I64(x14) &+ I64(x15)
+}
+
+let wrapVI8x16(n:I64):I64 {
+  var x = VI8x16(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
+  let a = VI8x16(repeating: 5)
+  let b = VI8x16(repeating: 3)
+  var i = 0
+  while i < n {
+    x = x &* a &+ b
+    i = i &+ 1
+  }
+  I64(x.0) &+ I64(x.1) &+ I64(x.2) &+ I64(x.3) &+ I64(x.4) &+ I64(x.5) &+
+    I64(x.6) &+ I64(x.7) &+ I64(x.8) &+ I64(x.9) &+ I64(x.10) &+ I64(x.11) &+
+    I64(x.12) &+ I64(x.13) &+ I64(x.14) &+ I64(x.15)
+}
+
+let checkI8(n:I64):I64 {
+  var x0:I8 = 1
+  var x1:I8 = 2
+  var x2:I8 = 3
+  var x3:I8 = 4
+  var x4:I8 = 5
+  var x5:I8 = 6
+  var x6:I8 = 7
+  var x7:I8 = 8
+  var x8:I8 = 9
+  var x9:I8 = 10
+  var x10:I8 = 11
+  var x11:I8 = 12
+  var x12:I8 = 13
+  var x13:I8 = 14
+  var x14:I8 = 15
+  var x15:I8 = 16
+  let a:I8 = 5
+  var i = 0
+  while i < n {
+    x0 = x0 + a - a
+    x1 = x1 + a - a
+    x2 = x2 + a - a
+    x3 = x3 + a - a
+    x4 = x4 + a - a
+    x5 = x5 + a - a
+    x6 = x6 + a - a
+    x7 = x7 + a - a
+    x8 = x8 + a - a
+    x9 = x9 + a - a
+    x10 = x10 + a - a
+    x11 = x11 + a - a
+    x12 = x12 + a - a
+    x13 = x13 + a - a
+    x14 = x14 + a - a
+    x15 = x15 + a - a
+    i = i &+ 1
+  }
+  I64(x0) &+ I64(x1) &+ I64(x2) &+ I64(x3) &+ I64(x4) &+ I64(x5) &+ I64(x6) &+
+    I64(x7) &+ I64(x8) &+ I64(x9) &+ I64(x10) &+ I64(x11) &+ I64(x12) &+
+    I64(x13) &+ I64(x14) &+ I64(x15)
+}
+
+let checkVI8x16(n:I64):I64 {
+  var x = VI8x16(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
+  let a = VI8x16(repeating: 5)
+  var i = 0
+  while i < n {
+    x = x + a - a
+    i = i &+ 1
+  }
+  I64(x.0) &+ I64(x.1) &+ I64(x.2) &+ I64(x.3) &+ I64(x.4) &+ I64(x.5) &+
+    I64(x.6) &+ I64(x.7) &+ I64(x.8) &+ I64(x.9) &+ I64(x.10) &+ I64(x.11) &+
+    I64(x.12) &+ I64(x.13) &+ I64(x.14) &+ I64(x.15)
+}
+
+let floatF64(n:I64):F64 {
+  var x0:F64 = 1.0
+  var x1:F64 = 2.0
+  let a:F64 = 0.5
+  let b:F64 = 1.0
+  var i = 0
+  while i < n {
+    x0 = x0 * a + b
+    x1 = x1 * a + b
+    i = i &+ 1
+  }
+  x0 + x1
+}
+
+let floatVF64x2(n:I64):F64 {
+  var x = VF64x2(1.0, 2.0)
+  let a = VF64x2(repeating: 0.5)
+  let b = VF64x2(repeating: 1.0)
+  var i = 0
+  while i < n {
+    x = x * a + b
+    i = i &+ 1
+  }
+  x.0 + x.1
+}
+
+let floatF32(n:I64):F64 {
+  var x0:F32 = 1.0
+  var x1:F32 = 2.0
+  var x2:F32 = 3.0
+  var x3:F32 = 4.0
+  let a:F32 = 0.5
+  let b:F32 = 1.0
+  var i = 0
+  while i < n {
+    x0 = x0 * a + b
+    x1 = x1 * a + b
+    x2 = x2 * a + b
+    x3 = x3 * a + b
+    i = i &+ 1
+  }
+  F64(x0) + F64(x1) + F64(x2) + F64(x3)
+}
+
+let floatVF32x4(n:I64):F64 {
+  var x = VF32x4(1.0, 2.0, 3.0, 4.0)
+  let a = VF32x4(repeating: 0.5)
+  let b = VF32x4(repeating: 1.0)
+  var i = 0
+  while i < n {
+    x = x * a + b
+    i = i &+ 1
+  }
+  F64(x.0) + F64(x.1) + F64(x.2) + F64(x.3)
+}
+
+let run(work:Bytes, shape:Bytes, way:Bytes, n:I64):Bytes {
+  let scalar = way == 'scalar'
+  if work == 'wrap' && shape == 'i64x2' {
+    return (if scalar { wrapI64(n) } else { wrapVI64x2(n) }).text().bytes
+  }
+  if work == 'check' && shape == 'i64x2' {
+    return (if scalar { checkI64(n) } else { checkVI64x2(n) }).text().bytes
+  }
+  if work == 'wrap' && shape == 'i32x4' {
+    return (if scalar { wrapI32(n) } else { wrapVI32x4(n) }).text().bytes
+  }
+  if work == 'check' && shape == 'i32x4' {
+    return (if scalar { checkI32(n) } else { checkVI32x4(n) }).text().bytes
+  }
+  if work == 'wrap' && shape == 'i16x8' {
+    return (if scalar { wrapI16(n) } else { wrapVI16x8(n) }).text().bytes
+  }
+  if work == 'check' && shape == 'i16x8' {
+    return (if scalar { checkI16(n) } else { checkVI16x8(n) }).text().bytes
+  }
+  if work == 'wrap' && shape == 'i8x16' {
+    return (if scalar { wrapI8(n) } else { wrapVI8x16(n) }).text().bytes
+  }
+  if work == 'check' && shape == 'i8x16' {
+    return (if scalar { checkI8(n) } else { checkVI8x16(n) }).text().bytes
+  }
+  if work == 'float' && shape == 'f64x2' {
+    return (if scalar { floatF64(n) } else { floatVF64x2(n) }).text().bytes
+  }
+  if work == 'float' && shape == 'f32x4' {
+    return (if scalar { floatF32(n) } else { floatVF32x4(n) }).text().bytes
+  }
+  ''
+}
+
+let main() {
+  let given = args()
+  if given.count < 4 { return }
+  say(run(given[0], given[1], given[2], I64::parse(given[3]) ?? 0))
+}

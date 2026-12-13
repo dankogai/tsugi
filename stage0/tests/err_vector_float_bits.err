@@ -1,0 +1,1 @@
+err_vector_float_bits.tsugi:1:41: error: `&` is not defined for VF32x4

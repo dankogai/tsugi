@@ -1316,3 +1316,13 @@ grows it by collecting again and again. Begun at 1 GiB, with
 fast as under V8, and the compiler builds itself in 7 seconds rather
 than 20. So wasmtime stays, and `bin/tsugi` and `bootstrap/test.sh` give
 the compiler that heap.
+
+"Run the tests in parallel too." `bootstrap/test.sh` runs each golden
+test by running itself with `--golden` and the file, as many at once as
+there are processors, or as `TSUGI_JOBS` says, through `xargs -P`. Each
+keeps what it printed, and whether it passed, under a name of its own,
+and the failures are told after all have run, in the order of their
+names. `world_url.tsugi` writes `.tsugi/` and `tsugi.lock` where the
+others are compiled, so it runs alone, after them. Two failures planted
+in a copy, a wrong line of an `.out` and of an `.err`, were the two it
+told of, with what differed.

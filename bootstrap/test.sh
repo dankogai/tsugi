@@ -17,17 +17,87 @@
 #      of JavaScript modules and are built no other way.
 #
 # Run it from anywhere: sh bootstrap/test.sh
+#
+# The golden tests run side by side, as many at once as the machine has
+# processors, or as TSUGI_JOBS says.
 set -eu
-
-root=$(cd "$(dirname "$0")/.." && pwd)
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
 
 # The compiler makes much and keeps little. wasmtime begins with a small
 # heap for that, and grows it by collecting again and again: begun at 1 GiB,
 # it compiles three or four times as fast. A module compiled ahead of time
 # must be run with the heap it was compiled for.
 heap="-O gc-heap-initial-size=1073741824"
+
+tsugi() {
+  # shellcheck disable=SC2086
+  wasmtime run $heap --allow-precompiled --dir . "$work/tsugi.cwasm" "$@"
+}
+
+# The golden test of the file $1, in the directory of the tests: it passes
+# if it fails to compile with the error of NAME.err, or compiles and prints
+# NAME.out, and NAME.stderr if there is one, and ends with NAME.status or 0.
+# What it comes to is kept in $work/results: NAME.pass, or NAME.fail, which
+# says why.
+golden() {
+  source=$1
+  base=${source%.tsugi}
+  base=${base%/main}
+  out=$work/results/$base.out
+  err=$work/results/$base.err
+  fail=$work/results/$base.fail
+  status=0
+  tsugi build "$source" "$base.wasm" >"$out" 2>"$err" || status=$?
+  if [ -f "$base.err" ]; then
+    # It must not compile, and say why.
+    if [ "$status" -eq 1 ] && cmp -s "$err" "$base.err"; then
+      : >"$work/results/$base.pass"
+    else
+      echo "FAIL $source: the error differs" >"$fail"
+      diff "$base.err" "$err" | head -20 >>"$fail" || true
+    fi
+    return 0
+  fi
+  if [ "$status" -ne 0 ]; then
+    echo "FAIL $source: does not compile" >"$fail"
+    head -20 "$err" >>"$fail"
+    return 0
+  fi
+  # Its arguments are the lines of NAME.args.
+  set --
+  if [ -f "$base.args" ]; then
+    while IFS= read -r arg; do set -- "$@" "$arg"; done <"$base.args"
+  fi
+  input=/dev/null
+  if [ -f "$base.in" ]; then input=$base.in; fi
+  status=0
+  wasmtime run --dir . "$base.wasm" "$@" \
+    <"$input" >"$out" 2>"$err" || status=$?
+  want=0
+  if [ -f "$base.status" ]; then want=$(cat "$base.status"); fi
+  wanted=/dev/null
+  if [ -f "$base.stderr" ]; then wanted=$base.stderr; fi
+  if cmp -s "$out" "$base.out" && cmp -s "$err" "$wanted" &&
+    [ "$status" -eq "$want" ]; then
+    : >"$work/results/$base.pass"
+  else
+    echo "FAIL $source: status $status" >"$fail"
+    # What it printed that it should not have, and what it did not.
+    diff "$base.out" "$out" | head -20 >>"$fail" || true
+    diff "$wanted" "$err" | head -20 >>"$fail" || true
+  fi
+}
+
+# This script runs itself so for each golden test, below.
+if [ "${1:-}" = --golden ]; then
+  work=$TSUGI_TEST_WORK
+  cd "$work/tests"
+  golden "$2"
+  exit 0
+fi
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 
 cd "$root"
 mkdir -p "$work/build"
@@ -49,10 +119,6 @@ echo "ok   the compiler builds itself"
 # Compiled once for the machine, so that each test starts at once.
 # shellcheck disable=SC2086
 wasmtime compile $heap -o "$work/tsugi.cwasm" build/3.wasm
-tsugi() {
-  # shellcheck disable=SC2086
-  wasmtime run $heap --allow-precompiled --dir . "$work/tsugi.cwasm" "$@"
-}
 
 cp -R "$root/stage0/tests" "$work/tests"
 # The examples are tested with them, each against the NAME.out beside it.
@@ -63,57 +129,35 @@ cd "$work/tests"
 # Where output.tsugi must find that it may not write.
 mkdir forbidden
 chmod 555 forbidden
+mkdir "$work/results"
+# One that uses a JavaScript module is for a JavaScript engine, below.
+# world_url.tsugi writes .tsugi/ and tsugi.lock where the others are
+# compiled, so it runs alone, after them.
+for source in *.tsugi */main.tsugi; do
+  case $source in js* | world_url.tsugi) ;; *) echo "$source" ;; esac
+done >"$work/golden"
+jobs=${TSUGI_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
+# One that ends otherwise than by a result is counted below as without one.
+TSUGI_TEST_WORK=$work xargs -n 1 -P "$jobs" \
+  sh "$root/bootstrap/test.sh" --golden <"$work/golden" || true
+echo world_url.tsugi >>"$work/golden"
+golden world_url.tsugi
 passed=0
 failed=0
-for source in *.tsugi */main.tsugi; do
-  # One that uses a JavaScript module is for a JavaScript engine, below.
-  case $source in js*) continue ;; esac
+while IFS= read -r source; do
   base=${source%.tsugi}
   base=${base%/main}
-  rm -f "$work/out" "$work/err"
-  status=0
-  tsugi build "$source" "$base.wasm" >"$work/out" 2>"$work/err" || status=$?
-  if [ -f "$base.err" ]; then
-    # It must not compile, and say why.
-    if [ "$status" -eq 1 ] && cmp -s "$work/err" "$base.err"; then
-      passed=$((passed + 1))
-    else
-      failed=$((failed + 1))
-      echo "FAIL $source: the error differs" >&2
-      diff "$base.err" "$work/err" | head -20 >&2 || true
-    fi
-    continue
-  fi
-  if [ "$status" -ne 0 ]; then
-    failed=$((failed + 1))
-    echo "FAIL $source: does not compile" >&2
-    continue
-  fi
-  # Its arguments are the lines of NAME.args.
-  set --
-  if [ -f "$base.args" ]; then
-    while IFS= read -r arg; do set -- "$@" "$arg"; done <"$base.args"
-  fi
-  input=/dev/null
-  if [ -f "$base.in" ]; then input=$base.in; fi
-  status=0
-  wasmtime run --dir . "$base.wasm" "$@" \
-    <"$input" >"$work/out" 2>"$work/err" || status=$?
-  want=0
-  if [ -f "$base.status" ]; then want=$(cat "$base.status"); fi
-  wanted=/dev/null
-  if [ -f "$base.stderr" ]; then wanted=$base.stderr; fi
-  if cmp -s "$work/out" "$base.out" && cmp -s "$work/err" "$wanted" &&
-    [ "$status" -eq "$want" ]; then
+  if [ -f "$work/results/$base.pass" ]; then
     passed=$((passed + 1))
   else
     failed=$((failed + 1))
-    echo "FAIL $source: status $status" >&2
-    # What it printed that it should not have, and what it did not.
-    diff "$base.out" "$work/out" | head -20 >&2 || true
-    diff "$wanted" "$work/err" | head -20 >&2 || true
+    if [ -f "$work/results/$base.fail" ]; then
+      cat "$work/results/$base.fail" >&2
+    else
+      echo "FAIL $source: no result" >&2
+    fi
   fi
-done
+done <"$work/golden"
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]
 

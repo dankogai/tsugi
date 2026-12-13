@@ -1,11 +1,16 @@
 # stage0, the compiler in TypeScript that tsugi was first built with, and its
-# golden tests, which take about an hour. tsugi builds itself, and
-# ci-ubuntu.yml tests that on every push; this runs only when asked, from the
-# Actions tab or by `gh workflow run stage0.yml`, on Ubuntu unless asked for
-# macOS or both.
+# golden tests, which take about an hour. It runs on Ubuntu for each push to
+# main and each pull request that changes a file in stage0/, and when asked,
+# from the Actions tab or by `gh workflow run stage0.yml`, on Ubuntu unless
+# asked for macOS or both.
 name: stage0
 
 on:
+  push:
+    branches: [main]
+    paths: [stage0/**]
+  pull_request:
+    paths: [stage0/**]
   workflow_dispatch:
     inputs:
       os:
@@ -23,7 +28,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.os == 'both' && '["ubuntu-latest", "macos-latest"]' || format('["{0}"]', inputs.os)) }}
+        # A push or a pull request asks for nothing, and runs on Ubuntu.
+        os: >-
+          ${{ fromJSON(inputs.os == 'both' &&
+          '["ubuntu-latest", "macos-latest"]' ||
+          format('["{0}"]', inputs.os || 'ubuntu-latest')) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 240
     defaults:

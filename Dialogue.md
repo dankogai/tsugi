@@ -1340,3 +1340,12 @@ for each push and pull request, and `ci-macos.yml` runs it on macOS only
 when asked, for tsugi is written on macOS and its tests are run there
 before each push. `stage0.yml` now runs on Ubuntu unless asked for macOS
 or both.
+
+"Make sure ci-ubuntu.yml and ci-macos are run only when tsugi.wasm is
+updated", for a change to the documents or the examples spends GitHub's
+runners on nothing. `ci-ubuntu.yml` now runs for a push or a pull
+request that changes `bootstrap/tsugi.wasm`, as every change to the
+compiler or to core does, and `ci-macos.yml` still only when asked.
+`stage0.yml` runs for one that changes a file in `stage0/`, on Ubuntu,
+and when asked. Then Dan had GitHub run the stage0 and macOS workflows,
+to turn every badge green.

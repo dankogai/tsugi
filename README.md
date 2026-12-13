@@ -140,7 +140,7 @@ compiler.
 | [documents](documents/README.md) | the tour, the reference and a page for each type |
 | [examples](examples/)    | whole programs                                         |
 | [benchmark](benchmark/README.md) | `BigInt` against the JavaScript engine's own, and vectors against numbers one at a time |
-| `.github/workflows`      | the CI: `ci-ubuntu.yml` runs `bootstrap/test.sh` on Ubuntu for each push and pull request that changes more than documents; `ci-macos.yml` runs it on macOS, and `stage0.yml` stage0's tests, when asked |
+| `.github/workflows`      | the CI: `ci-ubuntu.yml` runs `bootstrap/test.sh` on Ubuntu for each push and pull request that changes `bootstrap/tsugi.wasm`, and `stage0.yml` stage0's tests for each that changes `stage0/`; `ci-macos.yml` runs `bootstrap/test.sh` on macOS when asked |
 
 ## Past and future
 

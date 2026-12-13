@@ -6,22 +6,14 @@ The tsugi programming language: statically typed, garbage-collected, with
 unions and pattern matching, compiled to WebAssembly.
 
 ```ts
-recursive union Expr {
-  .num(I64),
-  .add(Expr, Expr),
-  .neg(Expr),
+let fizzbuzz(n:I64):Text {
+  var fb = "" // type is inferred as Text
+  if n % 3 == 0 { fb = fb ++ "fizz" }
+  if n % 5 == 0 { fb ++=     "buzz" }
+  fb.count != 0 ? fb : n.text()
 }
 
-let eval(e:Expr):I64 {
-  match e {
-    .num(n)    => n,
-    .add(a, b) => eval(a) + eval(b),
-    .neg(a)    => 0 - eval(a),
-  }
-}
-
-let e:Expr = .add(.num(1), .neg(.num(2)))
-say(eval(e))
+for s in (1...15).map(fizzbuzz) { say(s) }
 ```
 
 ## Using it

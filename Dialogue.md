@@ -1256,3 +1256,11 @@ the shuffle does. Both compilers emit it, and the assembler of the
 compiler in tsugi learned the four instructions. The benchmark's byte
 work went from 282 to 36 milliseconds in V8, and from 245 to 48 in
 wasmtime, 3 and 1.7 times faster than the sixteen numbers.
+
+"The toplevel `README.md`'s code synopsis contains the word `eval`,
+which is a toplevel function name", so a FizzBuzz takes its place,
+written by Dan to show as much as fits: "function as just an object",
+"sequence concat operator is `++`" and "type inference". Its last
+line was `say(fizzbuzz(i))`; Claude suggested handing the function
+itself to `map`, `(1...15).map(fizzbuzz)`, so that it is a value there,
+and Dan chose that.

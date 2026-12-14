@@ -26,8 +26,9 @@ const THEME = {
     accent4: "8C9BC4",
     accent5: "3F9A5B",
     accent6: "C8CBD6",
-    hlink: "F2B84B",
-    folHlink: "F2B84B",
+    // the mark's vermilion, which reads on the light slides and the dark
+    hlink: "E4572E",
+    folHlink: "E4572E",
   },
 };
 const CODE_FONT = "Menlo";
@@ -78,6 +79,11 @@ function parseSlide(text) {
     /<!--\s*layout:\s*(\w+)\s*-->/,
     (_, l) => ((slide.layout = l), ""),
   );
+  // "<!-- left: 3.6 -->" narrows the left column of a peeve
+  text = text.replace(
+    /<!--\s*left:\s*([\d.]+)\s*-->/,
+    (_, w) => ((slide.left = Number(w)), ""),
+  );
   text = text.replace(
     /<!--\s*notes:\s*([\s\S]*?)\s*-->/,
     (_, n) => ((slide.notes = n.replace(/\s+/g, " ")), ""),
@@ -101,8 +107,16 @@ function parseSlide(text) {
     else if (l.startsWith("> ")) {
       // "> **Who**: words" opens a turn; a line without it goes on
       const q = l.slice(2).trim();
-      const turn = q.match(/^\*\*(\w+)\*\*:\s*(.*)$/);
-      if (turn) slide.quotes.push({ who: turn[1], lines: [turn[2]] });
+      // "**[Who](url)**:" names a source to link to as well
+      const turn = q.match(/^\*\*(.+?)\*\*:\s*(.*)$/);
+      if (turn) {
+        const linked = turn[1].match(/^\[(.+)\]\((.+)\)$/);
+        slide.quotes.push({
+          who: linked ? linked[1] : turn[1],
+          url: linked ? linked[2] : "",
+          lines: [turn[2]],
+        });
+      }
       else if (slide.quotes.length) {
         slide.quotes[slide.quotes.length - 1].lines.push(q);
       } else slide.quotes.push({ who: "", lines: [q] });
@@ -215,6 +229,8 @@ const KEYWORDS = {
     "const let var function return if else for of in new true false null undefined",
   python: "def return if else for in import from True False None print",
   go: "func var for range if else return map package import",
+  rust: "fn let mut return if else for in match",
+  java: "return new if else for int void class public static",
   c: "int return if else for while",
 };
 const keywords = (lang) =>
@@ -454,6 +470,55 @@ function cards(slide, bullets, x, y, w, h, size = 16) {
   });
 }
 
+// cards in three columns, each a name and what it stands for; returns where
+// the row after them would begin
+function namedCards(slide, bullets, y0, h, size, gap = 0.25) {
+  const cols = 3;
+  const w = (W - 2 * MX - gap * (cols - 1)) / cols;
+  const rows = Math.ceil(bullets.length / cols);
+  bullets.forEach((b, i) => {
+    const [, name, what] = b.match(/^\*\*(.+?)\*\*:\s*(.*)$/);
+    const x = MX + (i % cols) * (w + gap);
+    const y = y0 + Math.floor(i / cols) * (h + gap);
+    slide.addShape(pres.ShapeType.roundRect, {
+      x,
+      y,
+      w,
+      h,
+      rectRadius: 0.08,
+      fill: { color: C.background2 },
+      line: { color: C.background2 },
+      objectName: `card ${name}`,
+    });
+    slide.addText(inline(name, {}, {}), {
+      x: x + 0.2,
+      y: y + 0.12,
+      w: w - 0.4,
+      h: 0.42,
+      margin: 0,
+      fontFace: CODE_FONT,
+      bold: true,
+      fontSize: 17,
+      color: C.accent2,
+      isTextBox: true,
+      objectName: `card name ${name}`,
+    });
+    slide.addText(inline(what, {}, { fontSize: 13, color: C.accent1 }), {
+      x: x + 0.2,
+      y: y + 0.58,
+      w: w - 0.4,
+      h: h - 0.7,
+      margin: 0,
+      valign: "top",
+      fontSize: size,
+      color: C.text2,
+      isTextBox: true,
+      objectName: `card text ${name}`,
+    });
+  });
+  return y0 + rows * (h + gap);
+}
+
 // --- Layouts -----------------------------------------------------------------
 
 const layouts = {
@@ -596,7 +661,7 @@ const layouts = {
     const tsugi = s.fences.filter(ours);
     const said = s.paragraphs[0];
     const bottom = said ? BOTTOM - 0.8 : BOTTOM, gap = 0.4;
-    const leftW = 4.9, rightX = MX + leftW + gap, rightW = W - MX - rightX;
+    const leftW = s.left || 4.9, rightX = MX + leftW + gap, rightW = W - MX - rightX;
     // both columns from one line, the pair in the middle of the room
     const tall = Math.max(
       column(slide, theirs, MX, TOP, leftW, bottom, false),
@@ -750,50 +815,40 @@ const layouts = {
   },
   cards(slide, s) {
     slide.addText(s.title, { placeholder: "title" });
-    const cols = 3, gap = 0.25, h = 1.6, y0 = TOP;
-    const w = (W - 2 * MX - gap * (cols - 1)) / cols;
-    const rows = Math.ceil(s.bullets.length / cols);
-    s.bullets.forEach((b, i) => {
-      const [, name, what] = b.match(/^\*\*(.+?)\*\*:\s*(.*)$/);
-      const x = MX + (i % cols) * (w + gap);
-      const y = y0 + Math.floor(i / cols) * (h + gap);
-      slide.addShape(pres.ShapeType.roundRect, {
-        x,
-        y,
-        w,
-        h,
-        rectRadius: 0.08,
-        fill: { color: C.background2 },
-        line: { color: C.background2 },
-        objectName: `card ${name}`,
-      });
-      slide.addText(inline(name, {}, {}), {
-        x: x + 0.2,
-        y: y + 0.12,
-        w: w - 0.4,
-        h: 0.42,
-        margin: 0,
-        fontFace: CODE_FONT,
-        bold: true,
-        fontSize: 17,
-        color: C.accent2,
-        isTextBox: true,
-        objectName: `card name ${name}`,
-      });
-      slide.addText(inline(what, {}, { fontSize: 13, color: C.accent1 }), {
-        x: x + 0.2,
-        y: y + 0.58,
-        w: w - 0.4,
-        h: h - 0.7,
-        margin: 0,
-        valign: "top",
-        fontSize: 15,
-        color: C.text2,
-        isTextBox: true,
-        objectName: `card text ${name}`,
-      });
+    const end = namedCards(slide, s.bullets, TOP, 1.6, 15);
+    point(slide, s.paragraphs[0], end + 0.1, 0.7);
+  },
+  // a saying, who said it, and what was taken from whom
+  steal(slide, s) {
+    slide.addText(s.title, { placeholder: "title" });
+    const q = s.quotes[0];
+    slide.addText(q.lines.join(" "), {
+      x: MX,
+      y: TOP - 0.05,
+      w: W - 2 * MX,
+      h: 0.7,
+      margin: 0,
+      fontFace: THEME.headFontFace,
+      italic: true,
+      fontSize: 32,
+      color: C.text1,
+      isTextBox: true,
+      objectName: "saying",
     });
-    point(slide, s.paragraphs[0], y0 + rows * (h + gap) + 0.1, 0.7);
+    slide.addText("— attributed to " + q.who, {
+      x: MX,
+      y: TOP + 0.65,
+      w: W - 2 * MX,
+      h: 0.35,
+      margin: 0,
+      fontSize: 15,
+      color: C.accent2,
+      isTextBox: true,
+      objectName: "attribution",
+      ...(q.url ? { hyperlink: { url: q.url } } : {}),
+    });
+    const end = namedCards(slide, s.bullets, TOP + 1.3, 1.45, 14, 0.22);
+    point(slide, s.paragraphs[0], end - 0.15, 0.6);
   },
   stats(slide, s) {
     slide.addText(s.title, { placeholder: "title" });

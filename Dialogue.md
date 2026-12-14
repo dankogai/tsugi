@@ -1505,3 +1505,31 @@ declarations, blocks, expressions and patterns, with what stage0 leaves
 out at the end. Claude ran each form it was unsure of, and found it had
 taken `x?` for an optional made of a value: it is a type written as a
 value, and after anything else an error.
+
+"Add a few more peeves": a RegExp that never splits a grapheme in the
+middle; functions and methods as ordinary values, with no `function`,
+`func` or `fn`, just `let` or `var`; true generics with traits; and
+Picasso's "Good artists copy; great artists steal", "so we stole as much
+as possible from great languages and we will in the future to come."
+[pet-peeves.md](slides/pet-peeves.md) has four more slides. JavaScript
+and Python replace the thumb of 👍🏽 and leave its skin tone, where
+tsugi's `/./` takes the whole character. JavaScript, Go and Rust each
+have a word for a function, where tsugi's `let` names one as it names
+any value, and `Dog(name: "Pochi").bark` keeps its dog. Java cannot
+write `new T()`, where `sum<T:Integer>` makes its zero with
+`T::fromI64(0)`, compiled for each type it is used at. The last, laid
+out anew, names what came from Swift, OCaml, Rust, JavaScript and Perl,
+and what comes next. Claude wrote the saying as "attributed to" Picasso,
+since no one has found where he said it, and links it as Dan asked.
+
+"One more peeve: A compiler language that can `eval()`." Slide 15 sets
+Go, Rust and C, which have none, and JavaScript, whose `eval` runs
+`double(1.5)` and checks nothing, beside a `World` that declares
+`double` in one `eval`, calls it in the next, and answers `double(1.5)`
+and `[1, 2][2]` with an `.err` each, the program going on. The error
+line is long, so a peeve may now say `<!-- left: 3.6 -->` to give
+tsugi's side the room.
+
+"Small fix: s/継ぎ目/継ぎ/ in the slide 2". The seam of the mark is a
+継ぎ, read tsugi as the name is, a join.
+

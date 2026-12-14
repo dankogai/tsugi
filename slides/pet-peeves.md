@@ -13,10 +13,10 @@ Statically typed, garbage-collected, compiled to WebAssembly.
 # The mark is the name
 
 - **次**: tsugi, "next", which the two halves of the mark read together
-- **継ぎ目**: tsugime, "a seam", the gap where the halves meet
+- **継ぎ**: tsugi too, "a join", the gap where the halves meet
 - **Rectilinear**: no diagonal line anywhere, like a seal
 
-<!-- notes: The mark is a filled square, like a seal. The vermilion left part suggests the radical 冫, its two bars split as that radical's strokes are; the indigo right part suggests 欠. Together they read 次, tsugi, and the seam between them is a 継ぎ目, tsugime. assets/README.md describes it. -->
+<!-- notes: The mark is a filled square, like a seal. The vermilion left part suggests the radical 冫, its two bars split as that radical's strokes are; the indigo right part suggests 欠. Together they read 次, tsugi, and the seam between them is a 継ぎ, tsugi again, a join. assets/README.md describes it. -->
 
 ---
 
@@ -69,6 +69,36 @@ say(s.bytes.count)
 A `Text` counts what a reader counts. Code points and UTF-8 are views, asked for by name.
 
 <!-- notes: JavaScript counts UTF-16 code units, Python code points; neither is what a person sees. tsugi's Text answers as Swift's String does: an element is a grapheme cluster, a Character. There is no UTF-16 view at all. And Bytes is a type of its own, in single quotes, so text and bytes never mix by accident. -->
+
+---
+
+<!-- layout: peeve -->
+# Peeve: a regex that cuts a character in half
+
+```js title="JavaScript"
+"👍🏽!".replace(/./u, "X")
+// "X🏽!"
+```
+
+```python title="Python"
+re.sub(".", "X", "👍🏽!", count=1)
+# 'X🏽!'
+```
+
+```tsugi title="tsugi"
+let s = "👍🏽!"
+say(/./.replace(s, with: "X"))
+say(/^.$/.test("e\u{301}"))
+```
+
+```text
+X!
+true
+```
+
+A regular expression matches characters as `Text` counts them, never part of one.
+
+<!-- notes: JavaScript's /./u and Python's . match a code point, so a thumb with a skin tone, or an e with an accent written after it, comes apart. In tsugi the unit of matching is a grapheme cluster, the same Character that Text counts: . is a whole character, and /e/ does not match the first half of e with an accent. Bytes mode, /.../b, matches byte by byte when that is what is wanted. -->
 
 ---
 
@@ -268,6 +298,116 @@ cannot read: no such file or directory
 ---
 
 <!-- layout: peeve -->
+# Peeve: function, func, fn
+
+```js title="JavaScript"
+function square(x) { return x * x }
+const speak = dog.bark
+speak()  // this is undefined
+```
+
+```go title="Go"
+func square(x int) int { return x * x }
+```
+
+```rust title="Rust"
+fn square(x: i64) -> i64 { x * x }
+```
+
+```tsugi title="tsugi"
+let square(x:I64):I64 { x * x }
+var op = square    // a value
+op = { $0 + 1 }    // so is this
+say(op(5))
+
+struct Dog { .name:Text }
+let Dog.bark():Text { .name ++ ": woof" }
+let speak = Dog(name: "Pochi").bark
+say(speak())
+```
+
+```text
+6
+Pochi: woof
+```
+
+A function is a value, so `let` names it as it names any other. A method keeps its value.
+
+<!-- notes: There is no fn. let add(a:I64, b:I64):I64 { a + b } is the short way to write let add:(I64, I64):I64 = { a, b in a + b }, and var instead of let means the name can be given another function later. A method is declared the same way, with the dot it is called with: let Dog.bark(). Taken without its parentheses, dog.bark is the function with the dog already in hand, where JavaScript's obj.method forgets obj unless bound by hand. -->
+
+---
+
+<!-- layout: peeve -->
+# Peeve: generics that forget their types
+
+```java title="Java"
+<T> T zero() {
+    return new T();  // error
+}
+List<int> xs;        // error
+// T is erased, and boxed
+```
+
+```tsugi title="tsugi"
+let sum<T:Integer>(xs:[T]):T {
+  var total = T::fromI64(0)
+  for x in xs { total += x }
+  total
+}
+say(sum([1, 2, 3]))
+say(sum([U8(200), U8(55)]))
+say(sum([10n ** 30, 1n]))
+```
+
+```text
+6
+255
+1000000000000000000000000000001n
+```
+
+Compiled for each type: nothing boxed, and `T::fromI64` is a direct call.
+
+<!-- notes: Java erases a type parameter when the program runs, so new T() cannot be written, and an int has to be boxed to go in a List. tsugi copies a generic function for each type it is used at: sum at U8 is a function of its own, adding bytes, with nothing boxed and nothing looked up. A trait is a set of functions a type promises, static ones included, and a bound like T:Integer is how generic code may use them. Traits are not types, so there is nothing to dispatch at run time. -->
+
+---
+
+<!-- layout: peeve -->
+<!-- left: 3.6 -->
+# Peeve: compiled means no eval
+
+```go title="Go, Rust, C"
+// no eval at all:
+// write an interpreter
+```
+
+```js title="JavaScript"
+const double = n => n * 2
+eval("double(1.5)")  // 3
+// and nothing checked
+```
+
+```tsugi title="tsugi"
+var w = World()
+say(w.eval("let double(n:I64):I64 { n * 2 }"))
+say(w.eval("double(21)"))
+say(w.eval("double(1.5)"))
+say(w.eval("[1, 2][2]"))
+```
+
+```text
+ok(())
+ok(42)
+err(1:8: argument 1 of `double` must be Int64, found Float64)
+err(1:1: index out of range)
+```
+
+Compiled, and still `eval`: checked as strictly, a mistake comes back as a value.
+
+<!-- notes: A World carries the compiler's own lexer, parser and checker, and an interpreter. What eval declares stays in the World for the next eval, so a program can grow a language of its own at run time, or be a REPL. A type error and a trap are both an .err, with line and column, and the program goes on. Only a program that names World, eval or global carries it, about a megabyte more; every other program is as it would be without it. Evaluated code is interpreted, several hundred times slower than compiled code. -->
+
+---
+
+<!-- layout: peeve -->
 # Peeve: a map in a different order every run
 
 ```go title="Go"
@@ -372,6 +512,24 @@ The compiler builds itself, and that build builds itself again, the same to the 
 Dialogue.md tells every request in order, in the words it was asked in. design.md says what the decisions came to.
 
 <!-- notes: tsugi was designed by Dan Kogai and written with Claude Code, a request at a time. Kelvin, a quieter alternative to C, is grown the same way by another instance. The 1,085 are bootstrap/test.sh's, run with wasmtime, Deno, Node and Bun; stage0's own suite runs 1,073 more checks that compare the two compilers. -->
+
+---
+
+<!-- layout: steal -->
+# Stolen, on purpose
+
+> **[Pablo Picasso](https://www.google.com/search?kgmid=%2Fm%2F060_7&q=picasso+great+artist+steal+meaning+pablo+picasso)**: Good artists copy; great artists steal.
+
+- **Swift**: `let`, `var`, `T?`, `if let`, `$0`, a closure after the call, `&+`, `Character`
+- **OCaml**: unions, a `match` that covers every choice, types inferred
+- **Rust**: `trait`, `Result`, generics compiled for each type
+- **JavaScript**: `push` and `shift`, `${}`, `42n`, `/regexp/`, a map in the order it was set
+- **Perl**: regular expressions as PCRE has them, `(*SKIP)` and callouts included
+- **Next**: whatever a great language does better tomorrow
+
+So we stole as much as we could from great languages, and will go on stealing.
+
+<!-- notes: The line is usually attributed to Picasso; T. S. Eliot wrote a close cousin, "Immature poets imitate; mature poets steal". tsugi invents as little as it can. Where a great language already found the answer, tsugi takes it, names and all, so that what a reader already knows carries over. design.md says, decision by decision, where each one came from. -->
 
 ---
 

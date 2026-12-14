@@ -6,7 +6,7 @@ use; the `.pptx`, `.key` and `.pdf` beside it are made from it.
 
 | Source | Is |
 | --- | --- |
-| [pet-peeves.md](pet-peeves.md) | tsugi by the pet peeves of other languages that it fixes, 18 slides: [PDF](pet-peeves.pdf) |
+| [pet-peeves.md](pet-peeves.md) | tsugi by the pet peeves of other languages that it fixes, 23 slides: [PDF](pet-peeves.pdf) |
 
 ## Render
 
@@ -29,10 +29,14 @@ npm run render      # checks the code, then writes the .pptx, .key and .pdf
 
 - Slides are split by a line of `---`.
 - `<!-- layout: name -->` picks the layout, one of `build.js`'s `layouts`:
-  `title`, `mark`, `code`, `peeve`, `errors`, `quote`, `cards`, `stats`,
-  `try` and `closing`.
+  `title`, `mark`, `code`, `peeve`, `errors`, `quote`, `cards`, `steal`,
+  `stats`, `try` and `closing`.
 - `peeve` puts the blocks of other languages on the left and tsugi's on
   the right, each with what it prints or the error it gives.
+  `<!-- left: 3.6 -->` makes the left column narrower than its 4.9 inches,
+  where tsugi's side needs the room.
+- `steal` has a saying, `> **[Who](url)**: words`, above cards of what was
+  taken from whom.
 - `<!-- notes: ... -->` holds the speaker notes.
 - `tsugi-icon.png` and `tsugi-icon-dark.png` are `../assets/tsugi-icon.svg`
   made into pictures, the second on the dark slides' color.
@@ -40,5 +44,5 @@ npm run render      # checks the code, then writes the .pptx, .key and .pdf
 ## Known limits
 
 - Code is set in Menlo, which PowerPoint on Windows replaces.
-- The overflow on slide 10 traps with wasmtime's own words, which do not
+- The overflow on slide 11 traps with wasmtime's own words, which do not
   say "overflow".

@@ -1285,9 +1285,10 @@ let main() {
 10: true
 ```
 
-Arrays, `Bytes` and structs are references: assigning one to another name
-does not copy it, and a change made through one name is visible through the
-other.
+Arrays and structs are values: assigning one to another name gives a copy,
+made only when one of them is changed, so a change made through one name is
+not seen through the other. `Bytes` are not changed at all. What is meant to
+be shared is held through a [link](Link.md), `T^`.
 
 ## Growing arrays, and maps
 

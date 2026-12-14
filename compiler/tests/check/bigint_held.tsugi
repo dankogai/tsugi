@@ -99,7 +99,7 @@ let main() {
   bump(var n, by: limit)
   say(n - limit)
 
-  // Top-level variables and references.
+  // Top-level variables and links.
   total += limit
   total *= 2n
   seen.push(total)

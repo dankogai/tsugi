@@ -1,0 +1,1 @@
+err_link_global.tsugi:4:11: error: `total` is a top-level `var`: only a local one has a link made to it

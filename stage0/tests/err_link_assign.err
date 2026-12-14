@@ -1,0 +1,1 @@
+err_link_assign.tsugi:3:3: error: `^` makes a link here, which cannot be assigned to: the value before it is a `Int64`

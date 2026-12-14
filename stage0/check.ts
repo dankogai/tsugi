@@ -274,7 +274,7 @@ const RANGE = "core.Range";
 const WRITERS = ["core.say", "core.print", "core.warn", "core.eprint"];
 const NO_RANGE = "a range is of integers or of `Byte`s, not of ";
 const STRING = "core.Text";
-const REF = "core.Ref";
+const LINK = "core.Link";
 // The ranges with one end, as the parser names them, and what in
 // core.tsugi makes each.
 const ONE_SIDED: Record<string, string> = {
@@ -682,17 +682,17 @@ function changes(params: { mut?: boolean }[], self?: boolean): boolean {
 
 // Refuses a type of `types` that holds a value of its own type, through
 // other types or not, unless one of the unions around the loop is
-// declared `recursive` or the loop goes through a reference: a value is
+// declared `recursive` or the loop goes through a link: a value is
 // made of the values it holds, and only such a union says that it may go
-// on without end. A reference holds no value of its own.
+// on without end. A link holds no value of its own.
 function noLoops(types: TypeDecl[], info: Info) {
   // The types that a value of `name` holds values of, as its fields say:
-  // a function holds none, and nor does a reference.
+  // a function holds none, and nor does a link.
   const held = (name: string): string[] => {
     const out: string[] = [];
     const walk = (t: Type) => {
       if (t.k === "array") walk(t.elem);
-      else if (t.k === "adt" && t.name !== REF) {
+      else if (t.k === "adt" && t.name !== LINK) {
         if (!out.includes(t.name)) out.push(t.name);
         t.args.forEach(walk);
       }
@@ -719,7 +719,7 @@ function noLoops(types: TypeDecl[], info: Info) {
       d.pos,
       "`" + d.short + "` holds a value of its own type: " +
         (d.fields !== undefined
-          ? "hold a reference to one instead, a `" + d.short + "^`"
+          ? "hold a link to one instead, a `" + d.short + "^`"
           : "declare it `recursive union " + d.short + "`"),
     );
   }
@@ -2676,12 +2676,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     let root = e;
     while (
       root.k === "index" ||
-      (root.k === "field" && !root.deref && variable(root) === undefined)
+      (root.k === "field" && !root.follow && variable(root) === undefined)
     ) {
       root = root.e;
     }
-    // What a reference refers to can always be changed.
-    if (root.k === "field" && root.deref) return;
+    // What a link links to can always be changed.
+    if (root.k === "field" && root.follow) return;
     let name: string;
     if (root.k === "var" && root.global === undefined) {
       // What the compiler names for itself, such as the iterator of a
@@ -2719,8 +2719,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // given.
   function inout(arg: Expr & { k: "inout" }, want: Type, which: string) {
     const place = arg.e;
-    // What is given is a reference to the variable.
-    arg.ty = { k: "adt", name: REF, args: [want] };
+    // What is given is a link to the variable.
+    arg.ty = { k: "adt", name: LINK, args: [want] };
     typed.push(arg);
     if (place.k === "var") {
       const b = lookup(place.name);
@@ -2749,8 +2749,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     fail(
       place.pos,
-      which + " is given a local `var`, `var x`, or what a reference " +
-        "refers to, `var r^`",
+      which + " is given a local `var`, `var x`, or what a link links " +
+        "to, `var r^`",
     );
   }
 
@@ -2934,7 +2934,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // hidden `var` that holds a copy of it, which is written back once the
   // call returns, `{ let %i = i; var %v = a[%i]; let %r = f(var %v);
   // a[%i] = %v; %r }`, or with no `%r` if what it returns is dropped.
-  // Each index, and what each reference on the way is, is worked out once,
+  // Each index, and what each link on the way is, is worked out once,
   // before the call.
   function copyArgs(e: Expr & { k: "call" }, drop: boolean) {
     const pos = e.pos;
@@ -2948,9 +2948,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     const args = e.args.map((arg): Expr => {
       if (arg.k !== "inout" || !copied(arg.e)) return arg;
       const parts = new Map<Expr, string>();
-      // `r^`, checked or not, is kept as the reference.
+      // `r^`, checked or not, is kept as the link.
       const caret = (p: Expr) =>
-        p.k === "caret" || (p.k === "field" && p.deref === true);
+        p.k === "caret" || (p.k === "field" && p.follow === true);
       const fix = (p: Expr) => {
         if (caret(p)) {
           const r = (p as Expr & { k: "caret" }).e;
@@ -3029,13 +3029,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     Object.assign(e, made);
   }
 
-  // `r^`, where `r` is a reference: the one field of its Ref.
-  function deref(e: Expr) {
+  // `r^`, where `r` is a link: the one field of its Link.
+  function followLink(e: Expr) {
     Object.assign(e, {
       k: "field",
-      name: "_referent",
+      name: "_target",
       namePos: e.pos,
-      deref: true,
+      follow: true,
     });
   }
 
@@ -4357,14 +4357,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         const t = prune(
           expr(
             e.e,
-            want?.k === "adt" && want.name === REF ? want.args[0] : undefined,
+            want?.k === "adt" && want.name === LINK ? want.args[0] : undefined,
           ),
         );
-        if (t.k === "adt" && t.name === REF) {
-          deref(e);
+        if (t.k === "adt" && t.name === LINK) {
+          followLink(e);
           return t.args[0];
         }
-        // A reference to a local `var` shares it; to anything else, a new
+        // A link to a local `var` shares it; to anything else, a new
         // `var` that holds a copy of it.
         if (e.e.k === "var" && e.e.global !== undefined) {
           const g = info.globals.get(e.e.global)!;
@@ -4372,7 +4372,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             fail(
               e.pos,
               "`" + e.e.name + "` is a top-level `var`: only a local one " +
-                "has a reference made to it",
+                "has a link made to it",
             );
           }
         }
@@ -4383,7 +4383,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             e.local = b.local;
           }
         }
-        return { k: "adt", name: REF, args: [t] };
+        return { k: "adt", name: LINK, args: [t] };
       }
       case "type":
         return fail(e.pos, NOT_VALUE);
@@ -6622,14 +6622,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           expect(e.value, b.ty, "assigned value");
         } else if (target.k === "caret") {
           const t = prune(expr(target.e));
-          if (t.k !== "adt" || t.name !== REF) {
+          if (t.k !== "adt" || t.name !== LINK) {
             fail(
               target.pos,
-              "`^` makes a reference here, which cannot be assigned to: " +
+              "`^` makes a link here, which cannot be assigned to: " +
                 "the value before it is a `" + showType(t) + "`",
             );
           }
-          deref(target);
+          followLink(target);
           expect(e.value, t.args[0], "assigned value");
         } else if (target.k === "index") {
           // What is assigned into stays as it is written: the `set` of a

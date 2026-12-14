@@ -327,7 +327,7 @@ On a value that is not an integer, `a | b` is `a.union(b)`, `a & b` is
 [set](Set.md), and of any type that has those functions. On a
 [`BigInt`](BigInt.md#bits) they are of its bits, as on an integer, and
 `<<` and `>>` shift it by an `Int64`; it has no `&<<` or `&>>`. `^` is no
-operator on numbers: it makes and follows [references](Ref.md).
+operator on numbers: it makes and follows [links](Link.md).
 
 ## Joining and falling back
 

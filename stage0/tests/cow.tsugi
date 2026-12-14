@@ -1,5 +1,5 @@
 // Structs, arrays and maps are values: another name for one is a copy,
-// made when one of them is changed. A reference is shared.
+// made when one of them is changed. A link is shared.
 
 struct P { .x:I64, .xs:[I64] }
 
@@ -89,7 +89,7 @@ let main() {
   say(f)
   say(g)
 
-  // A closure shares the `var` it captures, and a reference is shared.
+  // A closure shares the `var` it captures, and a link is shared.
   var k = [1]
   let add = { (v:I64) in k.push(v) }
   add(2)

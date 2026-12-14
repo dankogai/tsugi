@@ -318,7 +318,7 @@ let rangeName = 'core.Range'
 // one value or several.
 let writers = ['core.say', 'core.print', 'core.warn', 'core.eprint']
 let stringName = 'core.Text'
-let refName = 'core.Ref'
+let linkName = 'core.Link'
 
 // The ranges with one end, as the parser names them, and what in
 // core.tsugi makes each.
@@ -1800,7 +1800,7 @@ let noLoops(types:[ast.TypeDecl], info:Info) {
     var seen:[Bytes:Bool] = [:]
     if loopsBack(d.name, d.name, info, var seen) {
       let fix = if d.isStruct {
-        'hold a reference to one instead, a `' ++ d.short ++ '^`'
+        'hold a link to one instead, a `' ++ d.short ++ '^`'
       } else {
         'declare it `recursive union ' ++ d.short ++ '`'
       }
@@ -1828,7 +1828,7 @@ let loopsBack(name:Bytes, start:Bytes, info:Info, var seen:[Bytes:Bool]):Bool {
 }
 
 // The types that a value of `name` holds values of, as its fields say: a
-// function holds none, and nor does a reference.
+// function holds none, and nor does a link.
 let held(name:Bytes, info:Info):[Bytes] {
   var out:[Bytes] = []
   let adt = ast.sure(info.adts[name])
@@ -1843,7 +1843,7 @@ let heldIn(t:ast.Type, var out:[Bytes]) {
   match t {
     .arrayTy(elem) => heldIn(elem, var out),
     .adtTy(name, args, _) => {
-      if name == refName { return }
+      if name == linkName { return }
       if !ast.has(out, name) { out.push(name) }
       for a in args { heldIn(a, var out) }
     }
@@ -3812,9 +3812,9 @@ extend Checker {
     while true {
       match root.node {
         .indexExpr(e: inner) => { root = inner }
-        .fieldExpr(e: inner, deref: deref) => {
-          // What a reference refers to can always be changed.
-          if deref { return }
+        .fieldExpr(e: inner, follow: follow) => {
+          // What a link links to can always be changed.
+          if follow { return }
           if present(.variable(root)) { break }
           root = inner
         }
@@ -5698,8 +5698,8 @@ extend Checker {
   // be a local `var`, which is shared with the call, or `r^`, whose `r` is
   // given.
   var .inout(var arg:ast.Expr, want:ast.Type, which:Bytes) {
-    // What is given is a reference to the variable.
-    arg.ty = .some(.adtTy(name: refName, args: [want]))
+    // What is given is a link to the variable.
+    arg.ty = .some(.adtTy(name: linkName, args: [want]))
     .typed.push(arg)
     var place = arg
     match arg.node {
@@ -5737,8 +5737,8 @@ extend Checker {
     }
     ast.fail(
       place.pos,
-      which ++ ' is given a local `var`, `var x`, or what a reference ' ++
-        'refers to, `var r^`',
+      which ++ ' is given a local `var`, `var x`, or what a link links ' ++
+        'to, `var r^`',
     )
   }
 
@@ -5894,7 +5894,7 @@ extend Checker {
           global: global,
         ),
       ),
-      .fieldExpr(e, name, namePos, function, targs, global, dot, deref) => {
+      .fieldExpr(e, name, namePos, function, targs, global, dot, follow) => {
         ast.expr(
           pos: p.pos,
           node: .fieldExpr(
@@ -5905,7 +5905,7 @@ extend Checker {
             targs: targs,
             global: global,
             dot: dot,
-            deref: deref,
+            follow: follow,
           ),
         )
       }
@@ -6004,7 +6004,7 @@ extend Checker {
   // hidden `var` that holds a copy of it, which is written back once the
   // call returns, `{ let %i = i; var %v = a[%i]; let %r = f(var %v);
   // a[%i] = %v; %r }`, or with no `%r` if what it returns is dropped.
-  // Each index, and what each reference on the way is, is worked out once,
+  // Each index, and what each link on the way is, is worked out once,
   // before the call.
   var .copyArgs(var e:ast.Expr, drop:Bool) {
     let pos = e.pos
@@ -6099,11 +6099,11 @@ extend Checker {
   }
 
   // What the place `p` is reached through, worked out once into hidden
-  // variables, `parts`: each index, and what each reference on the way is.
+  // variables, `parts`: each index, and what each link on the way is.
   var .fixPlace(p:ast.Expr, var stmts:[ast.Stmt], var parts:[Bytes]) {
     match p.node {
-      // `r^` checked, which is kept as the reference.
-      .fieldExpr(e: inner, deref: true) => {
+      // `r^` checked, which is kept as the link.
+      .fieldExpr(e: inner, follow: true) => {
         parts.push(.hide(var stmts, inner, false, inner.pos))
       }
       .fieldExpr(e: inner) => .fixPlace(inner, var stmts, var parts),
@@ -6118,15 +6118,15 @@ extend Checker {
     }
   }
 
-  // `e^`: what the reference `e` refers to, or else a reference to `e`. One
-  // to a local `var` shares it; to anything else, a new `var` that holds a
-  // copy of it.
+  // `e^`: what the link `e` links to, or else a link to `e`. One to a
+  // local `var` shares it; to anything else, a new `var` that holds a copy
+  // of it.
   var .caret(var e:ast.Expr, var inner:ast.Expr, hint:ast.Type?):ast.Type {
     var want:ast.Type? = nil
     if let h = hint {
       match ast.prune(h) {
         .adtTy(name, args, _) => {
-          if name == refName { want = .some(args[0]) }
+          if name == linkName { want = .some(args[0]) }
         }
         _ => {}
       }
@@ -6134,8 +6134,8 @@ extend Checker {
     let t = ast.prune(.expr(var inner, want, false))
     match t {
       .adtTy(name, args, _) => {
-        if name == refName {
-          deref(var e, inner)
+        if name == linkName {
+          followLink(var e, inner)
           return args[0]
         }
       }
@@ -6148,7 +6148,7 @@ extend Checker {
             ast.fail(
               e.pos,
               '`' ++ name ++ '` is a top-level `var`: only a local one ' ++
-                'has a reference made to it',
+                'has a link made to it',
             )
           }
         }
@@ -6163,7 +6163,7 @@ extend Checker {
       }
       _ => {}
     }
-    .adtTy(name: refName, args: [t], labels: [])
+    .adtTy(name: linkName, args: [t], labels: [])
   }
 
   var .varExpr(var e:ast.Expr, name:Bytes):ast.Type {
@@ -8669,8 +8669,8 @@ extend Checker {
         let t = ast.prune(.infer(var inner))
         match t {
           .adtTy(name, args, _) => {
-            if name == refName {
-              deref(var target, inner)
+            if name == linkName {
+              followLink(var target, inner)
               .expect(var value, args[0], 'assigned value')
               return .unitTy
             }
@@ -8679,7 +8679,7 @@ extend Checker {
         }
         ast.fail(
           target.pos,
-          '`^` makes a reference here, which cannot be assigned to: ' ++
+          '`^` makes a link here, which cannot be assigned to: ' ++
             'the value before it is a `' ++ ast.showType(t) ++ '`',
         )
       }
@@ -9252,7 +9252,7 @@ let allOpen(ps:[ast.Pattern]):Bool {
 // in the order `fixPlace` made them, from `at` on.
 let rebuilt(p:ast.Expr, parts:[Bytes], var at:I64):ast.Expr {
   match p.node {
-    .fieldExpr(deref: true) => {
+    .fieldExpr(follow: true) => {
       let r = variable(p.pos, parts[at])
       at += 1
       ast.expr(pos: p.pos, node: .caretExpr(e: r))
@@ -9280,9 +9280,9 @@ let rebuilt(p:ast.Expr, parts:[Bytes], var at:I64):ast.Expr {
   }
 }
 
-// `r^`, where `r` is a reference: the one field of its Ref.
-let deref(var e:ast.Expr, inner:ast.Expr) {
-  e.node = .fieldExpr(e: inner, name: '_referent', namePos: e.pos, deref: true)
+// `r^`, where `r` is a link: the one field of its Link.
+let followLink(var e:ast.Expr, inner:ast.Expr) {
+  e.node = .fieldExpr(e: inner, name: '_target', namePos: e.pos, follow: true)
 }
 
 let isNamed(t:ast.Type, full:Bytes):Bool {

@@ -624,7 +624,7 @@ export function parse(
       const twice = toks[i].text === "??";
       const pos = toks[i++].pos;
       if (toks[i - 1].text === "^") {
-        t = { k: "name", pos, name: "Ref", args: [t], std: true };
+        t = { k: "name", pos, name: "Link", args: [t], std: true };
         continue;
       }
       t = { k: "name", pos, name: "Option", args: [t], std: true };
@@ -2537,7 +2537,7 @@ export function parse(
     return unary();
   }
 
-  // `^` makes or follows a reference; written between two values, or as
+  // `^` makes or follows a link; written between two values, or as
   // `^=`, it is taken for the exclusive or of C.
   function noXor() {
     const next = toks[i + 1];
@@ -2809,7 +2809,7 @@ export function parse(
       // `Name<A, B>` is a type, with its arguments; called, or given its
       // fields, it makes a value of that type.
       let written: TypeExpr[] | undefined = undefined;
-      // `Name^(args)` makes a value and a reference to it.
+      // `Name^(args)` makes a value and a link to it.
       const caret = () =>
         at("op", "^") && toks[i + 1].k === "op" && toks[i + 1].text === "(" &&
         !newline();

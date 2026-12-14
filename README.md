@@ -81,7 +81,7 @@ The [documents](documents/) folder has the full story:
   [Set](documents/Set.md), [Range](documents/Range.md),
   [RegExp](documents/RegExp.md),
   [Sequence](documents/Sequence.md),
-  [Optional](documents/Optional.md), [Ref](documents/Ref.md),
+  [Optional](documents/Optional.md), [Link](documents/Link.md),
   [Result](documents/Result.md),
   [Promise](documents/Promise.md),
   [JSON](documents/JSON.md), [SION](documents/SION.md),
@@ -120,7 +120,7 @@ compiler.
   that polymorphic recursion is rejected.
 - **Values, copied on write.** A struct, an array, a map and a set are
   values, as in Swift. What is meant to be shared is held through a
-  reference, `T^`.
+  link, `T^`.
 - **Closures copy a `let` and share a `var`.**
 - **No C FFI.** The outside world is reached through WASI and host imports.
 - **Self-hosting early.** The compiler is written in tsugi and builds

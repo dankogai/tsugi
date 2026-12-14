@@ -133,7 +133,7 @@ own](literals.md#a-type-made-of-what-is-written-out) may declare them.
 | `[T]`, or `Array<T>`     | a sequence of `T` that can grow at its end                |
 | `[K:V]`, or `Map<K, V>` | keys of type `K`, each with a value of type `V`           |
 | `T?`, or `Option<T>`     | `.some(x)` with an `x` of type `T`, or `nil`, also written `nil` |
-| `T^`, or `Ref<T>`        | a [reference](#references) to a `var` that holds a `T`    |
+| `T^`, or `Link<T>`       | a [link](#links) to a `var` that holds a `T`              |
 | `( Type )`               | the type itself; for grouping, as in `((A):R)?`           |
 | `(A, B)`, `(a:A, b:B)` | a [tuple](#tuples) of an `A` and a `B`, two to eight      |
 | `()`                     | `Unit`                                                    |
@@ -147,7 +147,7 @@ own](literals.md#a-type-made-of-what-is-written-out) may declare them.
 Each of the standard types has a page of its own, with examples:
 [Integers](Integers.md), [BigInt](BigInt.md),
 [FloatingPoint](FloatingPoint.md), [Bool](Bool.md), [Bytes](Bytes.md), [Array](Array.md), [Map](Map.md),
-[Optional](Optional.md), [Ref](Ref.md), [Result](Result.md),
+[Optional](Optional.md), [Link](Link.md), [Result](Result.md),
 [Promise](Promise.md), [Tuple](Tuple.md) and [Vector](Vector.md).
 [type.md](type.md) maps them all, and [Function.md](Function.md),
 [struct.md](struct.md), [union.md](union.md) and [trait.md](trait.md) go
@@ -156,10 +156,10 @@ through what a program declares.
 literal and operator at work.
 
 `[T]`, `[K:V]`, `T?` and `T^` are short forms of `Array<T>`, `Map<K, V>`,
-`Option<T>` and `Ref<T>`. Either may be written and error messages use the
+`Option<T>` and `Link<T>`. Either may be written and error messages use the
 short ones. `?` and `^` apply to the type just before them, so `(A):R?`
 returns an optional `R`, `[T]?` is an optional array where `[T?]` is an
-array of optionals, and `T^?` is an optional reference.
+array of optionals, and `T^?` is an optional link.
 The long names are still what `extend` and `::` take: `extend Array<T>`,
 `Map<K, V>`, `Int64::parse`. The short forms always mean the standard types,
 even in a file that declares an `Option` of its own.
@@ -224,10 +224,12 @@ itself, and has no arithmetic.
 - On a value, `.name` is a field or a function as before: a type is meant
   only when what is written is the name of one.
 
-`Bytes`, arrays and structs are **references**. Binding one to another name,
-passing it, or storing it does not copy it, and a store through one name is
-seen through all of them. Numbers, `Bool`, functions and union values cannot be
-changed once made, so the question does not arise for them.
+Arrays, structs, maps and sets are **values**. Binding one to another name,
+passing it, or storing it gives a copy, made only when one of them is
+changed, so a store through one name is not seen through another; see
+[`let` and `var`](#let-and-var). What is meant to be shared is held through
+a [link](#links). `Bytes`, numbers, `Bool`, functions and union values
+cannot be changed once made, so the question does not arise for them.
 
 ## Declarations
 
@@ -362,7 +364,7 @@ struct Name { .field:Type, .rest:Type... }
 
 A struct cannot hold a value of its own type, directly or by way of
 arrays, maps, other structs and unions that are not `recursive`: it holds
-a [reference](#references) to one instead, `.next:Name^?`.
+a [link](#links) to one instead, `.next:Name^?`.
 
 The last field may be variadic. Its type is `[Type]`, and it holds the
 values given with no name after those of the other fields; with none it
@@ -399,7 +401,7 @@ The name of the type makes a value of it. There is no `new`.
   from what is expected, or written after the name, when they are checked
   against the values.
 - An [alias](#type-aliases) of a struct makes one the same way.
-- `Name^(a, b)` makes one and a [reference](#references) to it.
+- `Name^(a, b)` makes one and a [link](#links) to it.
 - The form in braces is the same value written as a literal, always by
   name.
 - Only a struct is made by the name of its type; a value of a union is
@@ -1255,29 +1257,30 @@ let main() {
   made when it is needed, as in Swift: a value that a second variable,
   field or element may hold is flagged, and changing a flagged one changes
   a copy of it instead, which nothing else holds. What is meant to be
-  shared is held through a [reference](#references).
+  shared is held through a [link](#links).
 - A parameter declared `var` is the caller's variable, which the call
   gives as `var x`: a local `var`, `var r^`, or an element or a field of a
   variable, `var a[i]`, which is copied in and put back when the call
   returns. A `let` cannot be given; nor can a value a call makes. The
   type of such a function says so, `(var I64):Unit`.
-- What a [reference](#references) refers to is always a `var`, `r^.x = v`,
-  though the reference is a `let`.
+- What a [link](#links) links to is always a `var`, `r^.x = v`, though
+  the link is a `let`.
 
-### References
+### Links
 
-`T^` is a reference to a `var` that holds a `T`; `x^` makes one and `r^`
-follows one. [Ref.md](Ref.md) has examples.
+`T^` is a link to a `var` that holds a `T`; `x^` makes one and `r^`
+follows one. [Link.md](Link.md) has examples, and says why it is called a
+link.
 
-- `x^`, where `x` is a local `var`, is a reference to `x` itself, which
-  both then share. For any other value it is a reference to a new `var`
-  that holds it: `10^`, `p^` where `p` is a `let`. A top-level `var` has
-  no reference made to it.
-- `r^`, where `r` is a reference, is what it refers to: a `var`, which
+- `x^`, where `x` is a local `var`, is a link to `x` itself, which both
+  then share. For any other value it is a link to a new `var` that holds
+  it: `10^`, `p^` where `p` is a `let`. A top-level `var` has no link
+  made to it.
+- `r^`, where `r` is a link, is what it links to: a `var`, which
   can be assigned to and changed through, whether `r` is a `let` or not.
 - Which of the two `^` is depends on the type of what comes before it.
 - `Name^(args)` is `Name(args)^`.
-- Two references are equal when they refer to the same `var`.
+- Two links are equal when they link to the same `var`.
 - `^` between two values, `a ^ b`, or as `^=`, is an error: the exclusive
   or of two integers is `a ~ b`.
 
@@ -1318,7 +1321,7 @@ From loosest to tightest binding, in Swift's precedence groups:
 | unary `~`                   | integers, a `Bool`                   | every bit flipped; level of unary `-` |
 | `try`                       | `Result<T, E>`, `T?`                 | the value, or else the function returns the failure; level of unary `-` |
 | `await`                     | `Promise<T>`                         | the value, when it is there; in an `async` function; level of unary `-` |
-| `f(args)` `x[i]` `x.name` `x^` |                                   | calls, indexing, fields, [references](#references) |
+| `f(args)` `x[i]` `x.name` `x^` |                                   | calls, indexing, fields, [links](#links) |
 
 Binary operators of one level group left to right, except `? :`, `??` and
 `**`, which group right to left, and comparisons, ranges and shifts, which cannot be
@@ -2196,7 +2199,7 @@ error. [RegExp.md](RegExp.md) has the whole syntax.
 - `/` begins a literal at the start of an expression, after an operator
   or `(` `[` `{` `,` `:` `=`, and after a keyword other than `self`,
   `true`, `false` and `nil`. After anything else it divides, and after
-  the `^` of a reference, `r^ / 2`. The literal
+  the `^` of a link, `r^ / 2`. The literal
   ends at the next `/` not escaped and not inside `[...]`, on the same
   line.
 - The switches are `i` `m` `s` `x` `xx` `n` and one of `b` (bytes mode)
@@ -2418,7 +2421,7 @@ happen. There is no way to catch a trap, except in code that a
 | `a / b`, `a % b` on integers  | `b` is zero, or `a` is the least of a signed type and `b` is -1 |
 | `a &/ b`                      | `b` is zero                                            |
 | `I64(x)`, `U8(x)` and the others, `Byte(n)` | the number does not fit the type, or is NaN |
-| reading a top-level variable  | its initializer has not run yet and it holds a reference |
+| reading a top-level variable  | its initializer has not run yet and it holds a link |
 | a `RegExp` search             | it goes back more than 10,000,000 times, or as many as `(*LIMIT_MATCH=n)` says |
 | `T::random(range)`            | the range is empty: see [Random.md](Random.md)         |
 | `F64::random(from: a, to: b)` | `a` is not less than `b`, or `b - a` is not finite     |

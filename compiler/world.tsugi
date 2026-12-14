@@ -441,7 +441,7 @@ let forget<V>(var m:[Bytes:V], mark:I64) {
 
 // A value as a program that evaluates it sees it, of type `t`: a `Text`,
 // a map and a set are their own variants rather than the structs they are
-// made of, and a reference what it refers to. It is worked out without
+// made of, and a link what it links to. It is worked out without
 // recursion, as deep as the interpreter can make a value: what is inside a
 // value is exported first, and kept in `made` until the value is.
 let exported(m:interp.Machine, v:Value, t:ast.Type):Value {
@@ -492,7 +492,7 @@ let exporting(m:interp.Machine, v:Value, t:ast.Type):Export {
       } else if name == 'core.Set' {
         // A set is the keys of a map.
         for k in liveOf(interp.fieldsOf(v)[0]).0 { add(k, args[0]) }
-      } else if name == 'core.Ref' {
+      } else if name == 'core.Link' {
         add(interp.cellOf(v)^, args[0])
       } else if name == 'core.Value' {
         // A Value of the program is the Value it is: what it holds is
@@ -557,7 +557,7 @@ let exportOne(v:Value, t:ast.Type, inside:[Value]):Value {
         return .map(inside.slice(0, half), inside.slice(half, inside.count))
       }
       if name == 'core.Set' { return .set(inside) }
-      if name == 'core.Ref' { return .record(name, inside) }
+      if name == 'core.Link' { return .record(name, inside) }
       if name == 'core.Value' { return decoded(v, inside) }
       match v {
         .record(of, fields) => {

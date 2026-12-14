@@ -469,14 +469,14 @@ let paramsOf(t:ast.Type):[ast.Type] {
 }
 
 // What a function of type `t` is passed: a parameter declared `var` as a
-// reference to the variable, which is the box that keeps it.
+// link to the variable, which is the box that keeps it.
 let passed(t:ast.Type):[ast.Type] {
   match t {
     .fnTy(params, _, vars) => {
       var out:[ast.Type] = []
       for i in 0 ..< params.count {
         if i < vars.count && vars[i] {
-          out.push(.adtTy(name: 'core.Ref', args: [params[i]]))
+          out.push(.adtTy(name: 'core.Link', args: [params[i]]))
         } else {
           out.push(params[i])
         }
@@ -567,12 +567,12 @@ let open0(p:ast.Pattern):Bool {
 }
 
 // The variable that the place `e` is part of: `a` of `a.b[i]`, or `r^`,
-// which stands for what it refers to.
+// which stands for what it links to.
 let root(e:ast.Expr):ast.Expr {
   var at = e
   while true {
     match at.node {
-      .fieldExpr(e: inner, deref: false) => { at = inner }
+      .fieldExpr(e: inner, follow: false) => { at = inner }
       .indexExpr(e: inner) => { at = inner }
       _ => { return at }
     }
@@ -942,9 +942,9 @@ extend Emitter {
   }
 
   // The type of a box that keeps a `t`, which a function, the lambdas
-  // that capture a `var` of it and the references made to it share: a `t^`.
+  // that capture a `var` of it and the links made to it share: a `t^`.
   var .boxType(t:ast.Type):Bytes {
-    .heapType(.adtTy(name: 'core.Ref', args: [t]))
+    .heapType(.adtTy(name: 'core.Link', args: [t]))
   }
 
   var .result(t:ast.Type):Bytes {
@@ -983,7 +983,7 @@ extend Emitter {
   }
 
   // Whether a value of `t` is copied when it is changed while something
-  // else holds it: an array, or a struct other than a reference. Such a
+  // else holds it: an array, or a struct other than a link. Such a
   // value carries a flag, its last field, that is set once a second
   // variable, field or element may hold it, and is never cleared; what
   // changes it changes a copy instead, which is its own (see `owned` and
@@ -991,7 +991,7 @@ extend Emitter {
   let .cow(t:ast.Type):Bool {
     let k = ast.kind(t)
     if k == 'array' { return true }
-    k == 'adt' && adtName(t) != 'core.Ref' && !.isHost(t) &&
+    k == 'adt' && adtName(t) != 'core.Link' && !.isHost(t) &&
       ast.sure(.info.adts[adtName(t)]).isStruct
   }
 
@@ -1509,7 +1509,7 @@ extend Code {
 
   // Whether the place `e` can be reached in some other way than through
   // the local variable it starts at: a top-level variable, a local a
-  // closure shares, or what a reference refers to.
+  // closure shares, or what a link links to.
   let .reachable(e:ast.Expr):Bool {
     let r = root(e)
     match r.node {
@@ -1687,7 +1687,7 @@ extend Code {
         }
       }
       .caretExpr(e: inner, local: local) => {
-        // A `var` kept in a box is shared by a reference to it, which is
+        // A `var` kept in a box is shared by a link to it, which is
         // the box itself.
         if let l = local { return '(ref.as_non_null (local.get $' ++ l ++ '))' }
         '(struct.new ' ++ .em^.heapType(ty) ++ ' ' ++ .owned(inner) ++ ')'

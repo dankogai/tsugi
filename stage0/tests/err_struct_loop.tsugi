@@ -1,2 +1,2 @@
-// A struct that holds itself, here through an array, does so by reference.
+// A struct that holds itself, even through an array, is refused.
 struct Tree { .value:I64, .kids:[Tree] }

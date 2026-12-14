@@ -1416,3 +1416,15 @@ prints `tsugi 0.1.0-dev`, and `deno task tsugi0 --version`
 `tsugi0 0.1.0-dev`. The number is as Semantic Versioning has it, `-dev`
 until 0.1.0 is released, and is written in `compiler/main.tsugi` and in
 `stage0/main.ts`; `bootstrap/test.sh` sees that the two agree.
+
+"Let us change the terminology a little bit": `T^` had been called a
+reference to `T`, and the word was doing too much, with both `Ref.md`
+and `reference.md` in `documents/`. Dan proposed calling it a link,
+since C calls it a pointer, Perl a reference, "pointer" is abhorred and
+"reference" means too many things; "Yes, rename all" followed. `T^` is
+now short for `Link<T>`, `Ref.md` is `Link.md` and opens with why the
+name was chosen, and the error messages of both compilers say link. The
+tests of links were renamed with them, and the editor grammar colors
+`Link`. A few pages still said that arrays, `Bytes` and structs are
+references, from before arrays and structs became values copied on
+write; they say values now, and that `Bytes` are not changed.

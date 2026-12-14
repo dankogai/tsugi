@@ -53,7 +53,7 @@ let main() {
   say(cut)
   say(Counter::from(-4).n)
 
-  // An element, a field, a top-level `var` or what a reference refers to
+  // An element, a field, a top-level `var` or what a link links to
   // is given as well: the call works on it, and it is set when the call
   // returns.
   var xs = [1, 2, 3]

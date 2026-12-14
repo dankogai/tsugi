@@ -196,10 +196,10 @@ function intBinary(op: string, t: Type, l: string, r: string): string {
 }
 
 // What a function of type `t` is passed: a parameter declared `var` as a
-// reference to the variable, which is the box that keeps it.
+// link to the variable, which is the box that keeps it.
 function passed(t: Type & { k: "fn" }): Type[] {
   return t.params.map((p, n) =>
-    t.vars?.[n] ? { k: "adt", name: "core.Ref", args: [p] } : p
+    t.vars?.[n] ? { k: "adt", name: "core.Link", args: [p] } : p
   );
 }
 
@@ -388,9 +388,9 @@ export function emit(program: Program, info: Info): string {
   const envTypes: string[] = [];
 
   // The type of a box that keeps a `t`, which a function, the lambdas that
-  // capture a `var` of it and the references made to it share: a `t^`.
+  // capture a `var` of it and the links made to it share: a `t^`.
   function boxType(t: Type): string {
-    return heapType({ k: "adt", name: "core.Ref", args: [t] });
+    return heapType({ k: "adt", name: "core.Link", args: [t] });
   }
   // Functions that adapt a top-level function to the closure convention.
   const wrappers = new Map<string, string>();
@@ -652,14 +652,14 @@ export function emit(program: Program, info: Info): string {
   }
 
   // Whether a value of `t` is copied when it is changed while something
-  // else holds it: an array, or a struct other than a reference. Such a
+  // else holds it: an array, or a struct other than a link. Such a
   // value carries a flag, its last field, that is set once a second
   // variable, field or element may hold it, and is never cleared; what
   // changes it changes a copy instead, which is its own (see `owned` and
   // `mutable`).
   function cow(t: Type): boolean {
     if (t.k === "array") return true;
-    return t.k === "adt" && t.name !== "core.Ref" && !isHost(t) &&
+    return t.k === "adt" && t.name !== "core.Link" && !isHost(t) &&
       info.adts.get(t.name)!.fields !== undefined;
   }
 
@@ -1152,16 +1152,16 @@ export function emit(program: Program, info: Info): string {
     }
 
     // The variable that the place `e` is part of: `a` of `a.b[i]`, or
-    // `r^`'s `r`, which stands for what it refers to.
+    // `r^`'s `r`, which stands for what it links to.
     function root(e: Expr): Expr {
       let at = e;
-      while ((at.k === "field" && !at.deref) || at.k === "index") at = at.e;
+      while ((at.k === "field" && !at.follow) || at.k === "index") at = at.e;
       return at;
     }
 
     // Whether the place `e` can be reached in some other way than through
     // the local variable it starts at: a top-level variable, a local a
-    // closure shares, or what a reference refers to.
+    // closure shares, or what a link links to.
     function reachable(e: Expr): boolean {
       const r = root(e);
       if (r.k === "field") return true;
@@ -1303,7 +1303,7 @@ export function emit(program: Program, info: Info): string {
           if (e.e.k !== "field") throw new Error("bad `var` argument");
           return expr(e.e.e);
         case "caret":
-          // A `var` kept in a box is shared by a reference to it, which is
+          // A `var` kept in a box is shared by a link to it, which is
           // the box itself.
           if (e.local !== undefined) {
             return "(ref.as_non_null (local.get $" + e.local + "))";

@@ -404,7 +404,7 @@ let main() {
   what a call may change can be seen where it is made. Leaving it out,
   or writing it for a parameter that is not declared `var`, is an error.
 - What is given is a variable: a local `var`, `var x`; what a
-  [reference](Ref.md) refers to, `var r^`; or an element or a field of a
+  [link](Link.md) links to, `var r^`; or an element or a field of a
   variable, `var xs[i]` or `var p.x`, including a top-level `var`. A
   `let` is not given, nor a literal or what a call returns.
 - An element, a field or a top-level `var` is worked on as a copy, which

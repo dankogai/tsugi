@@ -20,7 +20,7 @@ a program declares, and how types are written.
 | `[K:V]`, or `Map<K, V>` | a `V` for each key `K`               | [Map.md](Map.md)                     |
 | `Set<T>`                 | values of `T`, each at most once     | [Set.md](Set.md)                     |
 | `T?`, or `Option<T>`     | a `T`, or `nil`                      | [Optional.md](Optional.md)           |
-| `T^`, or `Ref<T>`        | a reference to a `var` of a `T`      | [Ref.md](Ref.md)                     |
+| `T^`, or `Link<T>`       | a link to a `var` of a `T`           | [Link.md](Link.md)                   |
 | `Result<T, E>`           | a `T`, or an `E` that says why not   | [Result.md](Result.md)               |
 | `Promise<T>`             | a `T` that may not be there yet      | [Promise.md](Promise.md)             |
 | `JSON`                   | a value of JSON's                    | [JSON.md](JSON.md)                   |

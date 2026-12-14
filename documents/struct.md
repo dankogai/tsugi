@@ -164,7 +164,7 @@ let main() {
 
 Giving a struct another name copies it: a change through one name is not
 seen through the other. What both are meant to share is held through a
-[reference](Ref.md), `Point^`.
+[link](Link.md), `Point^`.
 
 ```typescript
 struct Point { .x:I64, .y:I64 }
@@ -203,7 +203,7 @@ changed where it is.
 ## Holding its own type
 
 A struct cannot hold a value of its own type, as that would go on without
-end. It holds a [reference](Ref.md) to one, which may be `nil`:
+end. It holds a [link](Link.md) to one, which may be `nil`:
 `struct Node { .value:I64, .next:Node^? }`.
 
 ## Functions and properties

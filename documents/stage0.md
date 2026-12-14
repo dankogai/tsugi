@@ -236,7 +236,7 @@ each module's after those of the modules it imports. The checker turns each
 initializer into the body of a hidden function `name%init` and checks it like
 any other, in that order, before the real functions, so that every variable's
 type is known by then. The emitter declares a wasm global per variable
-(nullable if a reference) and has `_start` set each from its function before
+(nullable if a wasm reference) and has `_start` set each from its function before
 calling `main`.
 
 A statement at the top of the file being compiled is kept among those
@@ -584,7 +584,7 @@ work list. Nothing unreachable is emitted.
 | function      | a GC struct whose first field is a reference to the code          |
 | nothing       | no value at all                                                   |
 
-- **Copy on write.** An array, and a struct other than `Ref`, is a value
+- **Copy on write.** An array, and a struct other than `Link`, is a value
   that is changed in place only while nothing else holds it. Its last
   field, an `i32`, is set once a second variable, field or element may
   hold it, and is never cleared: `$T.share` sets it on what is stored,
@@ -673,7 +673,7 @@ the array with that value in every element at once.
 
 An array's storage doubles when `push` finds it full; the spare elements hold
 copies of the pushed value until they are used, since WebAssembly has no
-default for a reference that cannot be null.
+default for a wasm reference that cannot be null.
 
 A map literal becomes calls to `core.mapNew` and `core.mapWith`, `m[k]` a
 call to `core.mapGet` and `m[k] = v` to `core.mapSet`. The checker records that the key type must implement `Hashable`

@@ -29,7 +29,7 @@ Each standard type has a page of its own:
 | [Range.md](Range.md)                 | `Range<I>`, `a ..< b`, `a ... b` and slices  |
 | [RegExp.md](RegExp.md)               | `RegExp`, `/pattern/` and `Match<T>`         |
 | [Optional.md](Optional.md)           | `T?`                                         |
-| [Ref.md](Ref.md)                     | `T^`, `x^` and `r^`                          |
+| [Link.md](Link.md)                   | `T^`, `x^` and `r^`                          |
 | [Result.md](Result.md)               | `Result<T, E>`                               |
 | [Promise.md](Promise.md)             | `Promise<T>`, `async`, `await` and `fetch`   |
 | [JSON.md](JSON.md)                   | `JSON`: read, reached into and written       |

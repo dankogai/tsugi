@@ -26,9 +26,8 @@ use check
 // What the program being run has that `Value` has no choice of its own
 // for, held as a `.function`: a function, a box, or an array.
 //
-// A box is the `var` that a reference to it, a lambda that captures it and
-// a parameter declared `var` that is given it share. A reference is its
-// box.
+// A box is the `var` that a link to it, a lambda that captures it and a
+// parameter declared `var` that is given it share. A link is its box.
 export union Held { .code(Fn), .box(Value^), .list(List^) }
 
 // A function as a value: a top-level function at its type arguments, or a
@@ -154,7 +153,7 @@ let giving(f:Frame, args:[ast.Expr], from:I64, given:[Value]) {
 // The local variable a place begins at, or what else it begins at.
 let rootOf(e:ast.Expr):ast.Expr {
   match e.node {
-    .fieldExpr(e: inner, global: nil, deref: false) => rootOf(inner),
+    .fieldExpr(e: inner, global: nil, follow: false) => rootOf(inner),
     .indexExpr(e: inner) => rootOf(inner),
     _ => e,
   }
@@ -213,7 +212,7 @@ extend Frame {
   }
 
   // Gives the parameter `name`, declared `var`, the caller's variable: the
-  // box that the reference `r` it is given is.
+  // box that the link `r` it is given is.
   let .share(name:Bytes, r:Value) { .set(name, r) }
 
   // What the local `name` holds: its value, or its box.
@@ -257,7 +256,7 @@ extend Frame {
   // Whether the value of `e`, given to a parameter that is a `let`, is
   // held elsewhere too: one read from a place that the callee could reach
   // and change another way than through its parameter, as a top-level
-  // variable, a local that a lambda shares, or what a reference refers to.
+  // variable, a local that a lambda shares, or what a link links to.
   let .given(e:ast.Expr):Bool {
     match e.node {
       .blockExpr => return false,
@@ -1215,7 +1214,7 @@ export extend Machine {
         function: function,
         targs: targs,
         global: glob,
-        deref: deref,
+        follow: follow,
       ) => {
         if let g = glob { return .globals[g] }
         if let named = function {
@@ -1223,7 +1222,7 @@ export extend Machine {
           return .some(.function(.code(fv)))
         }
         let whole = .quick(inner, f) ?? return nil
-        if deref { return .some(cellOf(whole)^) }
+        if follow { return .some(cellOf(whole)^) }
         match whole {
           .record(adt, fields) => .some(fields[.field(e, adt, name)]),
           _ => nil,
@@ -1427,9 +1426,9 @@ export extend Machine {
         .construct(e, f, args, .take(args.count), adt, ctor, conv)
       }
       .recordExpr(fields: inits, adt: adt) => .recordOf(inits, adt),
-      .fieldExpr(name: name, deref: deref) => {
+      .fieldExpr(name: name, follow: follow) => {
         let whole = .vals.pop()
-        if deref {
+        if follow {
           .give(cellOf(whole)^)
           return
         }
@@ -2098,17 +2097,17 @@ export extend Machine {
 
   // The parts of the place `e` that are worked out, in order, before the
   // place is known: a top-level variable, which is made if it is not yet;
-  // the reference of `r^`; each index of an array; or `e` itself if it is
+  // the link of `r^`; each index of an array; or `e` itself if it is
   // a value that nothing holds.
   let .placeParts(e:ast.Expr, f:Frame, var parts:[ast.Expr]) {
     match e.node {
       .varExpr(local: local, global: glob) => {
         if glob != nil || local == nil { parts.push(e) }
       }
-      .fieldExpr(e: inner, global: glob, deref: deref) => {
+      .fieldExpr(e: inner, global: glob, follow: follow) => {
         if glob != nil {
           parts.push(e)
-        } else if deref {
+        } else if follow {
           parts.push(inner)
         } else {
           .placeParts(inner, f, var parts)
@@ -2145,12 +2144,12 @@ export extend Machine {
         }
         Place(.none(take()))
       }
-      .fieldExpr(e: inner, name: name, global: glob, deref: deref) => {
+      .fieldExpr(e: inner, name: name, global: glob, follow: follow) => {
         if let g = glob {
           take()
           return Place(.global(g))
         }
-        if deref { return Place(.box(cellOf(take()))) }
+        if follow { return Place(.box(cellOf(take()))) }
         var p = .placeOf(inner, f, given, var next)
         p.ways.push(.field(e, name))
         p

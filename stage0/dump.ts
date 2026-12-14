@@ -212,7 +212,7 @@ export function dump(program: Program): string {
         head(
           " " + e.name + " " + at(e.namePos) + note("fn", e.fn) +
             targs(e.targs) + note("global", e.global) +
-            (e.deref ? " deref" : ""),
+            (e.follow ? " follow" : ""),
         );
         return expr(e.e, d, "");
       case "caret":

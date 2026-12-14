@@ -177,7 +177,7 @@ through another. The copy is made only when it is needed: until one of
 them is changed, `a` and `b` hold the very same array, as `===` says, and
 the change copies it first. An array that nothing else holds is changed
 where it is. What is meant to be shared is held through a
-[reference](Ref.md), `[I64]^`.
+[link](Link.md), `[I64]^`.
 
 ## Comparing and printing
 

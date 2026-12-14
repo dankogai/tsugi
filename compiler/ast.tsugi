@@ -416,7 +416,7 @@ export recursive union Type {
 
 // `sol` is filled in by unification. `div` marks the type of `return`,
 // `break` and `continue`, which never produce a value and so fit anywhere.
-// Every copy of a variable shares its `sol`, in a cell it refers to, so
+// Every copy of a variable shares its `sol`, in a cell it links to, so
 // that solving one solves it wherever it is.
 export struct Meta { .id:I64, .div:Bool, ._cell:MetaCell^ }
 export struct MetaCell { .sol:Type? }
@@ -649,7 +649,7 @@ export let showType(t:Type):Bytes {
         let inner = showType(args[0])
         return if isFn(args[0]) { '(' ++ inner ++ ')?' } else { inner ++ '?' }
       }
-      if name == 'core.Ref' {
+      if name == 'core.Link' {
         let inner = showType(args[0])
         return if isFn(args[0]) { '(' ++ inner ++ ')^' } else { inner ++ '^' }
       }
@@ -835,8 +835,8 @@ export recursive union Node {
   // Option of the type that `e` is.
   .writtenType(t:TypeExpr),
   .optionalExpr(e:Expr),
-  // `e^`: what the reference `e` refers to or, if `e` is not one, a
-  // reference to it. The checker makes the first a `.fieldExpr`, `deref`,
+  // `e^`: what the link `e` links to or, if `e` is not one, a link to
+  // it. The checker makes the first a `.fieldExpr`, `follow`,
   // and sets `local` on the second when `e` is a `var` it shares.
   .caretExpr(e:Expr, local:Bytes? = nil),
   // `var e`, given to a parameter declared `var`: the variable `e` itself,
@@ -934,8 +934,8 @@ export recursive union Node {
     global:Bytes? = nil,
     // Written `.name`, with nothing before the dot.
     dot:Bool = false,
-    // `r^`: the one field of a Ref, which can always be changed.
-    deref:Bool = false,
+    // `r^`: the one field of a Link, which can always be changed.
+    follow:Bool = false,
   ),
   // `Type::name`: something that belongs to a type rather than to one of
   // its values. The checker turns it into a `.varExpr`. `head` is the

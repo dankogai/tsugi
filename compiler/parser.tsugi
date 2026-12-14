@@ -862,7 +862,7 @@ extend Parser {
       let twice = .tok().text == '??'
       let pos = .next().pos
       if .peek(-1).text == '^' {
-        t = .namedType(pos: pos, name: 'Ref', args: [t], std: true)
+        t = .namedType(pos: pos, name: 'Link', args: [t], std: true)
         continue
       }
       t = .namedType(pos: pos, name: 'Option', args: [t], std: true)
@@ -2953,7 +2953,7 @@ extend Parser {
     .unary()
   }
 
-  // `^` makes or follows a reference; written between two values, or as
+  // `^` makes or follows a link; written between two values, or as
   // `^=`, it is taken for the exclusive or of C.
   let .noXor() {
     let here = .tok().pos
@@ -3462,7 +3462,7 @@ extend Parser {
     if boxed { expression(pos, .caretExpr(e: made)) } else { made }
   }
 
-  // `Name^(args)` makes a value and a reference to it.
+  // `Name^(args)` makes a value and a link to it.
   let .caretCall():Bool {
     .isOp('^') && .peek(1).kind == .op && .peek(1).text == '(' && !.newline()
   }

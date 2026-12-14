@@ -47,7 +47,7 @@ let keywords = [
 // Operators are runs of these characters, as Swift has them in ASCII:
 // `a +- b` is the one operator `+-`. A run that begins with `..` may hold
 // dots too, as `...` and `..<` do. `?` and `^` are tokens alone, for an
-// optional and a reference, and so is `??`. Beyond ASCII, Swift's
+// optional and a link, and so is `??`. Beyond ASCII, Swift's
 // operator characters are in `operatorHeads` and `operatorMarks`.
 let operatorBytes = '/=-+!*%<>&|~'
 // The other tokens that are not words, numbers or literals, longest first.
@@ -256,7 +256,7 @@ extend Lexer {
 
   // Whether a `/` here begins a RegExp rather than dividing: after
   // nothing, after an operator but those a value ends with, `)`, `]`,
-  // `}` and the `^` of a reference, at the start of a template's `${`,
+  // `}` and the `^` of a link, at the start of a template's `${`,
   // and after a keyword but those that are values.
   let .opens():Bool {
     if .toks.count == 0 { return true }

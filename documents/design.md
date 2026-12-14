@@ -402,6 +402,9 @@ round-trip its own numbers cannot be trusted with them. See
   counterparts in most garbage-collected languages. Operations that build a
   new sequence (`++`, `slice`) always return a fresh one, so sharing only
   happens where the program shares.
+  (Not any more: arrays, structs, maps and sets are values, copied on
+  write as in Swift; `Bytes` are not changed; and what is meant to be
+  shared is held through a [link](Link.md), `T^`.)
 - Numbers, `Bool`, functions and union values cannot be changed at all.
 - A top-level `let` or `var` is allowed, because a compiler is full of
   tables and counters and threading them through every function helps

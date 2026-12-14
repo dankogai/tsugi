@@ -1,9 +1,9 @@
-// References: `T^` is a reference to a `T`, `x^` makes one, `r^` follows
-// one. A reference to a local `var` shares it; to any other value, a new
-// `var` that holds it. What a reference refers to can always be changed.
+// Links: `T^` is a link to a `T`, `x^` makes one, `r^` follows one. A
+// link to a local `var` shares it; to any other value, a new `var` that
+// holds it. What a link links to can always be changed.
 struct Point { .x:I64, .y:I64 }
 
-// A list that is linked through references.
+// A list that is linked through links.
 struct List<T> { .value:T, .next:List<T>^? }
 
 let bump(r:I64^) { r^ += 1 }
@@ -45,7 +45,7 @@ let main() {
   bump(c)
   say(c^)
 
-  // A `var` that a closure captures is shared with its references too.
+  // A `var` that a closure captures is shared with its links too.
   var count = 0
   let add = { count += 1 }
   let s = count^
@@ -54,13 +54,13 @@ let main() {
   s^ += 10
   say(count)
 
-  // Linked through references, and changed through any of them.
+  // Linked through links, and changed through any of them.
   let list = List^(1, .some(List^(2, .some(List^(3, nil)))))
   say(sum(list))
   list^.value = 100
   say(sum(list))
 
-  // Two references are equal when they refer to the same `var`.
+  // Two links are equal when they link to the same `var`.
   say(r == n^)
   say(r == 5^)
   let rs:[I64^] = [n^, c]

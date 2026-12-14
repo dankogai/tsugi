@@ -1,8 +1,14 @@
-# Ref
+# Link
 
-`T^` is a reference to a `T`: a way to a `var` that every copy of the
-reference shares. It is short for `Ref<T>`. `x^` makes one, and `r^`
-follows one to what it refers to.
+`T^` is a link to a `T`: a way to a `var` that every copy of the link
+shares. It is short for `Link<T>`. `x^` makes one, and `r^` follows one
+to what it links to.
+
+C calls such a thing a pointer, and Perl a reference. "Pointer" brings
+C's dangers to mind, and "reference" already means too many things, this
+language's [reference](reference.md) among them. So tsugi calls it a
+link. Unlike a pointer of C, a link has no arithmetic, never dangles, and
+is never `nil` unless its type is optional, `T^?`.
 
 ```typescript
 let bump(r:I64^) { r^ += 1 }
@@ -23,21 +29,21 @@ let main() {
 ```
 
 `^` is written after what it applies to, as `.name` is, and binds as
-tightly: `p^.x` is the field `x` of what `p` refers to.
+tightly: `p^.x` is the field `x` of what `p` links to.
 
 ## Making one
 
-`x^`, where `x` is not a reference, makes one:
+`x^`, where `x` is not a link, makes one:
 
 - to `x` itself when `x` is a local `var`, a parameter declared `var`
   among them. The two are then one variable: what is assigned through
   either is seen through the other, and a closure that captures `x`
   shares it too;
 - to a new `var` that holds the value of `x` for anything else: a `let`,
-  a literal, what a call returns. `10^` is a reference to a new `var`
-  that holds `10`.
+  a literal, what a call returns. `10^` is a link to a new `var` that
+  holds `10`.
 
-`Name^(args)` makes a value of the struct `Name` and a reference to it, as
+`Name^(args)` makes a value of the struct `Name` and a link to it, as
 `Name(args)^` does:
 
 ```typescript
@@ -54,23 +60,23 @@ let main() {
 5
 ```
 
-A reference is not made to a top-level `var`; that is an error.
+A link is not made to a top-level `var`; that is an error.
 
 ## Following one
 
-`r^`, where `r` is a reference, is what it refers to. It is always a
-`var`: it can be assigned to, `r^ = v`, its fields and elements changed,
-`r^.x = v` and `r^.push(v)`, and a function declared `var` called on it,
-even when `r` itself is a `let`. The reference is a value like any other:
-a `let` one cannot be assigned another, and there is no arithmetic on one.
+`r^`, where `r` is a link, is what it links to. It is always a `var`: it
+can be assigned to, `r^ = v`, its fields and elements changed, `r^.x = v`
+and `r^.push(v)`, and a function declared `var` called on it, even when
+`r` itself is a `let`. The link is a value like any other: a `let` one
+cannot be assigned another, and there is no arithmetic on one.
 
 ## Sharing a value
 
 A struct, an array, a map and a set are values: another name for one is a
-copy of it, which changes apart. A reference is how two parts of a
-program share one instead. Every copy of the reference refers to the same
-`var`; what that `var` holds is a value as any other, and a copy of it,
-`r^` given another name, changes apart again.
+copy of it, which changes apart. A link is how two parts of a program
+share one instead. Every copy of the link links to the same `var`; what
+that `var` holds is a value as any other, and a copy of it, `r^` given
+another name, changes apart again.
 
 ```typescript
 struct Counter { .n:I64 }
@@ -95,15 +101,14 @@ let main() {
 
 ## Equality
 
-Two references are equal, `==`, when they refer to the same `var`. A
-reference is `Equatable` whatever it refers to, so `r != nil` can be
-asked of a `T^?`.
+Two links are equal, `==`, when they link to the same `var`. A link is
+`Equatable` whatever it links to, so `r != nil` can be asked of a `T^?`.
 
 ## Holding its own type
 
 A struct cannot hold a value of its own type, through its fields or
 through other types: that would be a value that goes on without end. It
-holds a reference to one instead. A list linked through references:
+holds a link to one instead. A list linked through links:
 
 ```typescript
 struct Node { .value:I64, .next:Node^? }
@@ -134,5 +139,5 @@ let main() {
 ```
 
 `struct Tree { .kids:[Tree] }` is an error, `` `Tree` holds a value of its
-own type: hold a reference to one instead, a `Tree^` ``. A union may hold
+own type: hold a link to one instead, a `Tree^` ``. A union may hold
 its own type when it is declared [`recursive`](union.md#recursive).

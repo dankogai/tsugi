@@ -215,9 +215,12 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `(42).text()` is `"42"`, a Text, and so is `x.toString()`. The text
   of Bytes is only for ASCII: escape them first, `bs.escape()`
 - mutation: `var x = 0` declares a variable that `x = x + 1` can assign
-  to, and `xs[i] = v` stores into an `Array` or `Bytes`. Those two are
-  references: a change through one name is seen through every other, and
-  `++` and `slice` always make a new one. A change is made only through a
+  to, and `xs[i] = v` stores into an `Array`. Arrays are values: another
+  name for one is a copy, made only when one of them is changed, so a
+  change through one name is not seen through another; what is meant to
+  be shared is held through a [link](Link.md), `T^`. `++` and `slice`
+  always make a new one, and `Bytes` are not changed at all. A change is
+  made only through a
   `var`: `xs.push(v)`, `xs[i] = v` and `p.x = v` are errors when `xs` or
   `p` is a `let`, and a function that changes `self` is declared
   `var .name(...)`, which only a `var` can call. `for var x in xs`,
@@ -250,7 +253,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `zs == [0, 1, 2]`.
   `Point { x: 3, y: 4 }` is the same thing written as a literal. `p.x`
   reads a field and `p.x = 3` assigns one. Structs can be generic, as in
-  `struct Pair<A, B> { .first:A, .second:B }`, and like arrays are references
+  `struct Pair<A, B> { .first:A, .second:B }`, and like arrays are values
 - [modules](module.md): every file is one. `use geometry` loads `geometry.tsugi` from
   beside the file that says so, and `use geometry from './lib/shapes.tsugi'`
   the file at that path from it, as an `import` of JavaScript does. What

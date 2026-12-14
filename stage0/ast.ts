@@ -394,7 +394,7 @@ export function showType(t: Type): string {
         const inner = showType(t.args[0]);
         return (prune(t.args[0]).k === "fn" ? "(" + inner + ")" : inner) + "?";
       }
-      if (t.name === "core.Ref") {
+      if (t.name === "core.Link") {
         const inner = showType(t.args[0]);
         return (prune(t.args[0]).k === "fn" ? "(" + inner + ")" : inner) + "^";
       }
@@ -518,8 +518,8 @@ export type Expr =
     // Option of the type that `e` is.
     | { k: "type"; t: TypeExpr }
     | { k: "optional"; e: Expr }
-    // `e^`: what the reference `e` refers to or, if `e` is not one, a
-    // reference to it. The checker makes the first a `field`, `deref`, and
+    // `e^`: what the link `e` links to or, if `e` is not one, a link to
+    // it. The checker makes the first a `field`, `follow`, and
     // sets `local` on the second when `e` is a `var` it shares.
     | { k: "caret"; e: Expr; local?: string }
     // `var e`, given to a parameter declared `var`: the variable `e`
@@ -622,8 +622,8 @@ export type Expr =
       namePos: Pos;
       // Written `.name`, with nothing before the dot.
       dot?: boolean;
-      // `r^`: the one field of a Ref, which can always be changed.
-      deref?: boolean;
+      // `r^`: the one field of a Link, which can always be changed.
+      follow?: boolean;
       fn?: string;
       targs?: Type[];
       global?: string;

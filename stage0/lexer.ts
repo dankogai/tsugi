@@ -52,7 +52,7 @@ const KEYWORDS = [
 // Operators are runs of these characters, as Swift has them in ASCII:
 // `a +- b` is the one operator `+-`. A run that begins with `.` may hold
 // dots too, as `...` and `..<` do. `?` and `^` are tokens alone, for an
-// optional and a reference, and so is `??`.
+// optional and a link, and so is `??`.
 const OP_CHARS = "/=-+!*%<>&|~";
 // The other tokens that are not words, numbers or literals, longest first.
 const PUNCTUATION = [
@@ -243,7 +243,7 @@ function isIdent(c: string): boolean {
 
 // Whether a `/` after `last` begins a RegExp rather than dividing: after
 // nothing, after an operator but those a value ends with, `)`, `]`, `}`
-// and the `^` of a reference, and after a keyword but those that are
+// and the `^` of a link, and after a keyword but those that are
 // values.
 function opens(last: Tok | undefined): boolean {
   if (last === undefined) return true;

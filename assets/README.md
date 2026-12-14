@@ -6,7 +6,7 @@ bottom since the strokes of 冫 are not connected. The right, wider
 indigo part suggests 欠, with its top shaved and a square notch at the
 bottom. Both outer edges are shaved by the seam-gap thickness between
 the bars. Together they read 次, and the seam between them is the
-継ぎ目. Everything is rectilinear: no diagonal lines.
+継ぎ. Everything is rectilinear: no diagonal lines.
 
 - `tsugi-logo.svg` — stacked lockup
 - `tsugi-logo-horizontal.svg` — horizontal lockup

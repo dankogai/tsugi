@@ -1533,3 +1533,6 @@ tsugi's side the room.
 "Small fix: s/継ぎ目/継ぎ/ in the slide 2". The seam of the mark is a
 継ぎ, read tsugi as the name is, a join.
 
+"Fix 継ぎ目 in assets/README.md too": the description of the mark now
+calls its seam the 継ぎ, as the slide does.
+

@@ -1428,3 +1428,14 @@ tests of links were renamed with them, and the editor grammar colors
 `Link`. A few pages still said that arrays, `Bytes` and structs are
 references, from before arrays and structs became values copied on
 write; they say values now, and that `Bytes` are not changed.
+
+"Let's make `tsugi --version` a little more verbose, like `tsugi
+0.1.0-dev (118e367)`": it now says the commit too, `tsugi 0.1.0-dev
+(0b780c3)`, and so does `deno task tsugi0 --version`. A commit cannot
+hold its own name, and the compiler kept in `bootstrap/` must be the one
+its sources build, so the commit is not built in: `bin/tsugi` and
+stage0 ask git for the commit of the checkout they are in when asked
+for the version, and say the version alone where there is none.
+"Rebuild the vsix with the Link grammar": the package VS Code installs
+from, which git does not keep, was made again of the extension as it is
+now, the grammar that colors `Link` among it.

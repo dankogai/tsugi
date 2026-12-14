@@ -3,7 +3,7 @@
     "watr": "npm:watr@^5.13.8"
   },
   "tasks": {
-    "tsugi0": "deno run --allow-read --allow-write main.ts",
+    "tsugi0": "deno run --allow-read --allow-write --allow-run=git main.ts",
     "test": "deno test --allow-read",
     "check": "deno check main.ts test.ts compiler_test.ts embed.ts ../host/tsugi.js ../host/deno.js ../host/node.js",
     "embed": "deno run --allow-read=.,../compiler --allow-write=../compiler embed.ts",

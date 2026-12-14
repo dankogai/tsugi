@@ -3,7 +3,8 @@
 //   deno task tsugi0 run   FILE.tsugi [ARG...] compile and run
 //   deno task tsugi0 wat   FILE.tsugi          print the generated WAT
 //   deno task tsugi0 build FILE.tsugi [OUT]    write a .wasm (default: FILE.wasm)
-//   deno task tsugi0 --version                 print `tsugi0` and the version
+//   deno task tsugi0 --version                 print `tsugi0`, the version and
+//                                              the commit of the checkout
 //
 // With `--js` after the command the program is built for a JavaScript
 // engine, whose BigInt is then the program's: `tsugi0 build --js FILE.tsugi`.
@@ -27,9 +28,28 @@ const USAGE =
 // until the release it leads to is made.
 const VERSION = "0.1.0-dev";
 
+// The commit of the checkout this file is in, as git has it, or "" where
+// there is no git, no checkout, or no leave to run it.
+async function commit(): Promise<string> {
+  const run = { name: "run", command: "git" } as const;
+  if (Deno.permissions.querySync(run).state !== "granted") return "";
+  try {
+    const dir = new URL("..", import.meta.url).pathname;
+    const out = await new Deno.Command("git", {
+      args: ["-C", dir, "rev-parse", "--short", "HEAD"],
+      stdout: "piped",
+      stderr: "null",
+    }).output();
+    return out.success ? new TextDecoder().decode(out.stdout).trim() : "";
+  } catch {
+    return "";
+  }
+}
+
 async function main(given: string[]): Promise<number> {
   if (given.length === 1 && given[0] === "--version") {
-    console.log(`tsugi0 ${VERSION}`);
+    const at = await commit();
+    console.log(`tsugi0 ${VERSION}` + (at === "" ? "" : ` (${at})`));
     return 0;
   }
   const js = given[1] === "--js";

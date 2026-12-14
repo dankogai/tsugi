@@ -9,7 +9,7 @@
 #      literals in compiler/tests/string;
 #   4. a program reads files by paths that begin with `..` and with `/`;
 #   5. `bin/tsugi run` builds a program and runs it, and `--version`
-#      says the version that stage0 does;
+#      says the version that stage0 does and the commit of the checkout;
 #   6. where there is Deno, Node or Bun, the tests of BigInt and of Promise
 #      are built with `--js` and run by bin/tsugi-js, a JavaScript engine's
 #      BigInt and Promise in place of tsugi's own, and must print the same;
@@ -201,10 +201,13 @@ if [ "$got" != "$want" ]; then
 fi
 echo "ok   tsugi needs"
 
-# `bin/tsugi --version` says the version that stage0 says it is.
+# `bin/tsugi --version` says the version that stage0 says it is, and the
+# commit of the checkout where there is one.
 got=$(TSUGI_WASM="$work/build/3.wasm" "$root/bin/tsugi" --version)
 want=$(sed -n 's/^const VERSION = "\(.*\)";$/tsugi \1/p' \
   "$root/stage0/main.ts")
+commit=$(git -C "$root" rev-parse --short HEAD 2>/dev/null) || commit=
+if [ -n "$commit" ]; then want="$want ($commit)"; fi
 if [ -z "$want" ] || [ "$got" != "$want" ]; then
   echo "FAIL tsugi --version: $got, where stage0 says $want" >&2
   exit 1

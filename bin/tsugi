@@ -26,6 +26,10 @@
 # nothing else:
 #
 #   bin/tsugi fetch FILE.tsugi
+#
+# `bin/tsugi --version` says the version, and the commit of the checkout it
+# is in, as git has it: `tsugi 0.1.0-dev (118e367)`. Where there is no git
+# or no checkout it says the version alone, as the compiler does.
 here=$(dirname "$0")
 compiler=${TSUGI_WASM:-$here/../bootstrap/tsugi.wasm}
 # The compiler makes much and keeps little: begun with a heap of 1 GiB
@@ -83,6 +87,15 @@ named() {
 }
 
 case "${1:-}" in
+--version)
+  if [ $# -eq 1 ]; then
+    said=$(compile --version) || exit $?
+    commit=$(git -C "$here/.." rev-parse --short HEAD 2>/dev/null) || commit=
+    if [ -n "$commit" ]; then said="$said ($commit)"; fi
+    echo "$said"
+    exit 0
+  fi
+  ;;
 fetch)
   if [ $# -ne 2 ]; then
     echo "usage: tsugi fetch FILE.tsugi" >&2

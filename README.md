@@ -30,6 +30,7 @@ bin/tsugi run hello.tsugi         # build it and run it
 bin/tsugi build hello.tsugi       # or write hello.wasm
 wasmtime run --dir . hello.wasm   # and run that
 sh bootstrap/test.sh              # build the compiler with itself and test it
+bin/tsugi --version               # tsugi 0.1.0-dev
 ```
 
 `--dir .` lets a program see the directory it is run in. To open

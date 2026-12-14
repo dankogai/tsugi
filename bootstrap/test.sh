@@ -8,7 +8,8 @@
 #      stage0/test.ts describes, the examples, and the tests of `String`
 #      literals in compiler/tests/string;
 #   4. a program reads files by paths that begin with `..` and with `/`;
-#   5. `bin/tsugi run` builds a program and runs it;
+#   5. `bin/tsugi run` builds a program and runs it, and `--version`
+#      says the version that stage0 does;
 #   6. where there is Deno, Node or Bun, the tests of BigInt and of Promise
 #      are built with `--js` and run by bin/tsugi-js, a JavaScript engine's
 #      BigInt and Promise in place of tsugi's own, and must print the same;
@@ -199,6 +200,16 @@ if [ "$got" != "$want" ]; then
   exit 1
 fi
 echo "ok   tsugi needs"
+
+# `bin/tsugi --version` says the version that stage0 says it is.
+got=$(TSUGI_WASM="$work/build/3.wasm" "$root/bin/tsugi" --version)
+want=$(sed -n 's/^const VERSION = "\(.*\)";$/tsugi \1/p' \
+  "$root/stage0/main.ts")
+if [ -z "$want" ] || [ "$got" != "$want" ]; then
+  echo "FAIL tsugi --version: $got, where stage0 says $want" >&2
+  exit 1
+fi
+echo "ok   tsugi --version: $got"
 
 # A program built with `--js` has the BigInt and the Promise of a
 # JavaScript engine, and prints what it does with tsugi's own; with a

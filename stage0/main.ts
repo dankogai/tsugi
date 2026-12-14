@@ -3,6 +3,7 @@
 //   deno task tsugi0 run   FILE.tsugi [ARG...] compile and run
 //   deno task tsugi0 wat   FILE.tsugi          print the generated WAT
 //   deno task tsugi0 build FILE.tsugi [OUT]    write a .wasm (default: FILE.wasm)
+//   deno task tsugi0 --version                 print `tsugi0` and the version
 //
 // With `--js` after the command the program is built for a JavaScript
 // engine, whose BigInt is then the program's: `tsugi0 build --js FILE.tsugi`.
@@ -20,9 +21,17 @@ import {
 import { shellHost } from "../host/deno.js";
 
 const USAGE =
-  "usage: tsugi0 run [--js] FILE.tsugi [ARG...] | wat [--js] FILE.tsugi | build [--js] FILE.tsugi [OUT.wasm]";
+  "usage: tsugi0 run [--js] FILE.tsugi [ARG...] | wat [--js] FILE.tsugi | build [--js] FILE.tsugi [OUT.wasm] | --version";
+
+// The version of tsugi, the same as compiler/main.tsugi says: `-dev`
+// until the release it leads to is made.
+const VERSION = "0.1.0-dev";
 
 async function main(given: string[]): Promise<number> {
+  if (given.length === 1 && given[0] === "--version") {
+    console.log(`tsugi0 ${VERSION}`);
+    return 0;
+  }
   const js = given[1] === "--js";
   const args = js ? [given[0], ...given.slice(2)] : given;
   const options = {

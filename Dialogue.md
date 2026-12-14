@@ -1410,3 +1410,9 @@ true of. Where JavaScript's give -1 or `undefined`, these give `nil`, and
 `splice` traps as `slice` does where JavaScript's would count from the
 end or stop at it. `shift` stays what it was, a new array of all but the
 first, so `xs.splice(0, 1)` takes the first out.
+
+"Add a version number and tsugi --version": `bin/tsugi --version`
+prints `tsugi 0.1.0-dev`, and `deno task tsugi0 --version`
+`tsugi0 0.1.0-dev`. The number is as Semantic Versioning has it, `-dev`
+until 0.1.0 is released, and is written in `compiler/main.tsugi` and in
+`stage0/main.ts`; `bootstrap/test.sh` sees that the two agree.

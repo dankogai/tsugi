@@ -2648,7 +2648,12 @@ From the `stage0` directory:
 deno task tsugi0 run   FILE.tsugi [ARG...] # compile and run, with arguments
 deno task tsugi0 wat   FILE.tsugi          # print the WebAssembly text
 deno task tsugi0 build FILE.tsugi [OUT]    # write FILE.wasm, or OUT
+deno task tsugi0 --version                 # tsugi0 0.1.0-dev
 ```
+
+The compiler in tsugi, `bin/tsugi`, says `tsugi 0.1.0-dev` to
+`--version`. The version is as Semantic Versioning has it, the same of
+both compilers: `-dev` until the release it leads to is made.
 
 An error is reported as `file:line:column: error: message`, and compilation
 stops at the first one. The compiled module imports `fd_write`, `fd_read`,

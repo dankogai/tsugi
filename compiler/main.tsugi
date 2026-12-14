@@ -12,6 +12,7 @@
 //   needs FILE.tsugi    print the modules the program uses by URL that
 //                       have not been fetched, each with the file it is
 //                       fetched to: bin/tsugi fetches them
+//   --version           print `tsugi` and the version
 //
 // With `--js` after `wat` or `build` the program is built for a JavaScript
 // engine, whose BigInt is then the program's: `tsugi build --js FILE.tsugi`.
@@ -37,13 +38,19 @@ let showTok(t:lexer.Tok):Bytes {
     t.kind.text().bytes ++ ' ' ++ text ++ fix
 }
 
+// The version of tsugi, as Semantic Versioning has it: `-dev` until the
+// release it leads to is made. stage0/main.ts says the same, and
+// bootstrap/test.sh sees that it does.
+let version():Bytes { '0.1.0-dev' }
+
 let usage() {
   eprint('usage: tsugi tokens FILE.tsugi\n' ++
     '       tsugi tree FILE.tsugi\n' ++
     '       tsugi check FILE.tsugi\n' ++
     '       tsugi wat [--js] FILE.tsugi\n' ++
     '       tsugi build [--js] FILE.tsugi [OUT.wasm]\n' ++
-    '       tsugi needs FILE.tsugi\n')
+    '       tsugi needs FILE.tsugi\n' ++
+    '       tsugi --version\n')
   exit(2)
 }
 
@@ -59,6 +66,10 @@ let build(file:Bytes, target:Bytes, js:Bool) {
 
 let main() {
   var argv = args()
+  if argv.count == 1 && argv[0] == '--version' {
+    say('tsugi ' ++ version())
+    return
+  }
   // `--js` after the command: for a JavaScript engine.
   var js = false
   if argv.count > 1 && argv[1] == '--js' &&

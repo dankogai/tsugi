@@ -11,6 +11,7 @@ deno task tsugi0 run tests/expr.tsugi     # compile and run
 deno task tsugi0 wat tests/expr.tsugi     # show the generated WAT
 deno task tsugi0 build tests/expr.tsugi   # write tests/expr.wasm
 deno task test                            # golden tests in tests/
+deno task tsugi0 --version                # tsugi0 and the version
 ```
 
 tsugi builds itself, and `bootstrap/test.sh` tests that. These take

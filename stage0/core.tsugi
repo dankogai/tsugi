@@ -4229,7 +4229,7 @@ let floatText(
   expsign:Bool,
 ):Text {
   if radix == 10 {
-    let d = digitsOf(floatBits(x), keep)
+    let d = shortestDigits(floatBits(x), keep == 9)
     let plus = sign && d[0] != Byte(45) && d != 'nan'
     return textOf(if plus { '+' ++ d } else { d })
   }
@@ -4372,9 +4372,10 @@ extend Byte:Strideable {
 }
 extend U8 { let .byte:Byte { Byte(self) } }
 
-// A Float32 is a Float64 exactly, so its digits are that one's: nine.
+// A Float32 is a Float64 exactly, but its digits are the fewest that read
+// back as the Float32: nine at most.
 extend Float32:Printable {
-  let .text():Text { textOf(digitsOf(floatBits(F64(self)), 9)) }
+  let .text():Text { textOf(shortestDigits(floatBits(F64(self)), true)) }
 }
 extend Bool:Printable {
   let .text():Text { textOf(if self { 'true' } else { 'false' }) }
@@ -6477,27 +6478,6 @@ let trimLimbs(limbs:[I64], n:I64):I64 {
   used
 }
 
-// The decimal digits of the number, most significant first, each 0..9.
-let digits(limbs:[I64], n:I64):[I64] {
-  var out = array(n * 9, { i in 0 })
-  var i = 0
-  while i < n {
-    var v = limbs[n - 1 - i]
-    var j = 8
-    while j >= 0 {
-      out[i * 9 + j] = v % 10
-      v = v / 10
-      j = j - 1
-    }
-    i = i + 1
-  }
-  var zeros = 0
-  while zeros < out.count - 1 && out[zeros] == 0 {
-    zeros = zeros + 1
-  }
-  out.slice(zeros, out.count)
-}
-
 // Digits `from` up to `to` of `ds` as text; digits past the end are zeros.
 let text(ds:[I64], from:I64, to:I64):Bytes {
   bytes(array(to - from, { i in
@@ -6511,18 +6491,31 @@ let natural(n:I64):Bytes {
   if n < 10 { last } else { natural(n / 10) ++ last }
 }
 
-// What print does with a Float64, given its bits: the text C's
-// printf("%.17g") produces. Seventeen significant digits are enough to tell
-// any two Float64 apart, so reading the text back gives the same number.
-//
-// The value is m * 2^e for integers m and e. That is an integer when e >= 0,
-// and otherwise m * 5^-e with the decimal point moved -e places, so either
-// way its exact decimal digits come from multiplying up one long integer.
-let decimal(bits:I64):Bytes { digitsOf(bits, 17) }
+// What print does with a Float64, given its bits: the fewest significant
+// digits that read back as the same number, as JavaScript, Swift and
+// Python write it, `0.1` and not `0.10000000000000001`, laid out as C's
+// printf("%.17g") lays out its seventeen.
+let decimal(bits:I64):Bytes { shortestDigits(bits, false) }
 
-// The same with `keep` significant digits. Nine tell any two Float32
-// apart, as printf("%.9g") has it.
-let digitsOf(bits:I64, keep:I64):Bytes {
+// The digits of a number, most significant first and the first not 0,
+// and `point`, where the decimal point goes: the number is d.ddd * 10^point.
+// `more` if there are digits past those, not all 0, which is all that
+// they matter to telling one number from one of fewer digits.
+struct DecimalDigits { .ds:[I64], .point:I64, .more:Bool }
+
+// The same of a Float64, given its bits, or, if `single`, of the Float32
+// it is exactly: the fewest digits that the reader of its type turns back
+// into it. Seventeen do for any Float64 and nine for any Float32, and
+// those, with `e` past them or 4 places before 1, are the layout.
+//
+// The value is m * 2^e for integers m and e, and the numbers that read
+// back as it are those nearer to it than to the floats on either side:
+// from halfway down to the one below to halfway up to the one above, the
+// ends too when m is even, as the reader takes a tie to the even. Of each
+// count of digits, from as many as the two ends share, the nearest to the
+// value and the next nearest are tried; the first in that interval is the
+// text.
+let shortestDigits(bits:I64, single:Bool):Bytes {
   let neg = bits < 0
   // Clear the sign bit: adding 2^63 wraps around.
   let rest = if neg { bits + 9223372036854775807 + 1 } else { bits }
@@ -6540,96 +6533,262 @@ let digitsOf(bits:I64, keep:I64):Bytes {
     m = frac + 4503599627370496
     e = exp - 1075
   }
-
-  var limbs = array(90, { i in 0 })
-  limbs[0] = m % 1000000000
-  limbs[1] = m / 1000000000
-  var n = 2
-  // How many of the digits come after the decimal point.
-  var places = 0
-  if e >= 0 {
-    while e >= 29 {
-      n = mul(var limbs, n, 536870912, 0)
-      e = e - 29
+  var keep = 17
+  // A Float32 holds 24 bits, of an exponent from 2^-149 up.
+  var least = 0 - 1074
+  var top = 4503599627370496
+  if single {
+    keep = 9
+    least = 0 - 149
+    top = 8388608
+    while m % 2 == 0 && e < least {
+      m = m / 2
+      e = e + 1
     }
-    while e > 0 {
-      n = mul(var limbs, n, 2, 0)
-      e = e - 1
-    }
-  } else {
-    places = 0 - e
-    var k = places
-    while k >= 12 {
-      n = mul(var limbs, n, 244140625, 0)
-      k = k - 12
-    }
-    while k > 0 {
-      n = mul(var limbs, n, 5, 0)
-      k = k - 1
+    while m >= 16777216 {
+      m = m / 2
+      e = e + 1
     }
   }
-  while n > 1 && limbs[n - 1] == 0 {
-    n = n - 1
-  }
-  let all = digits(limbs, n)
-  // The value is d.ddd... * 10^x.
-  var x = all.count - 1 - places
+  // The float below is nearer when m is the least of its exponent, but
+  // for the least exponent of all.
+  let gap = if m == top && e > least { 1 } else { 2 }
+  let power = PowerLimbs::of(e - 2)
+  let v = power.times(4 * m)
+  let low = power.times(4 * m - gap)
+  let high = power.times(4 * m + 2)
+  let ends = m % 2 == 0
 
-  // Keep that many digits, rounding to nearest and a tie to the even digit.
-  var sig = array(keep, { i in 0 })
+  var k = sharedDigits(low, high)
+  var sig = v
+  while k <= keep {
+    let down = truncatedDigits(v, k)
+    let up = nextDigits(down)
+    let nearUp = roundsUp(v, k, down)
+    let near = if nearUp { up } else { down }
+    let far = if nearUp { down } else { up }
+    if within(near, low, high, ends) {
+      sig = near
+      break
+    }
+    if within(far, low, high, ends) {
+      sig = far
+      break
+    }
+    k = k + 1
+  }
+  sign ++ laidOut(sig, keep)
+}
+
+// The count of digits to try first: those `low` and `high` share. No
+// number of fewer is between them, but for `low` itself when it has no
+// more digits than they share, when the count from 1 is tried.
+let sharedDigits(low:DecimalDigits, high:DecimalDigits):I64 {
+  if low.point != high.point { return 1 }
   var i = 0
-  while i < keep && i < all.count {
-    sig[i] = all[i]
+  while i < low.ds.count && i < high.ds.count && low.ds[i] == high.ds[i] {
     i = i + 1
   }
-  if all.count > keep {
-    var up = all[keep] > 5
-    if all[keep] == 5 {
-      up = sig[keep - 1] % 2 == 1
-      var j = keep + 1
-      while j < all.count {
-        if all[j] != 0 { up = true }
-        j = j + 1
-      }
-    }
-    if up {
-      var j = keep - 1
-      while j >= 0 {
-        if sig[j] < 9 {
-          sig[j] = sig[j] + 1
-          break
-        }
-        sig[j] = 0
-        j = j - 1
-      }
-      // All nines rolled over: 9.99... became 10.0...
-      if j < 0 {
-        sig[0] = 1
-        x = x + 1
-      }
-    }
+  if i == 0 || low.ds.count <= i { 1 } else { i }
+}
+
+// `k` digits of `d`, the rest dropped; zeros past its end.
+let truncatedDigits(d:DecimalDigits, k:I64):DecimalDigits {
+  var ds:[I64] = []
+  var i = 0
+  while i < k {
+    ds.push(if i < d.ds.count { d.ds[i] } else { 0 })
+    i = i + 1
   }
-  // %g drops trailing zeros.
-  var used = keep
+  DecimalDigits { ds: ds, point: d.point, more: false }
+}
+
+// The next number of as many digits: `d` and one in its last place, 9.99
+// becoming 10.0.
+let nextDigits(d:DecimalDigits):DecimalDigits {
+  var ds = d.ds.slice(0, d.ds.count)
+  var j = ds.count - 1
+  while j >= 0 {
+    if ds[j] < 9 {
+      ds[j] = ds[j] + 1
+      return DecimalDigits { ds: ds, point: d.point, more: false }
+    }
+    ds[j] = 0
+    j = j - 1
+  }
+  ds[0] = 1
+  DecimalDigits { ds: ds, point: d.point + 1, more: false }
+}
+
+// Whether `d` of `k` digits is nearer to `down`'s next than to `down`:
+// what it drops is more than half of the last place kept, or half, the
+// last kept digit odd, as a tie goes to the even.
+let roundsUp(d:DecimalDigits, k:I64, down:DecimalDigits):Bool {
+  if d.ds.count <= k { return false }
+  if d.ds[k] != 5 { return d.ds[k] > 5 }
+  if d.more || d.ds.count > k + 1 { return true }
+  down.ds[k - 1] % 2 == 1
+}
+
+// Whether `c` is between `low` and `high`, or at either if `ends`.
+let within(
+  c:DecimalDigits,
+  low:DecimalDigits,
+  high:DecimalDigits,
+  ends:Bool,
+):Bool {
+  let a = compareDigits(c, low)
+  let b = compareDigits(c, high)
+  if ends { a >= 0 && b <= 0 } else { a > 0 && b < 0 }
+}
+
+// -1, 0 or 1 as `a` is less than, the same as or more than `b`, of two
+// numbers above 0.
+let compareDigits(a:DecimalDigits, b:DecimalDigits):I64 {
+  if a.point != b.point { return if a.point < b.point { 0 - 1 } else { 1 } }
+  let n = if a.ds.count > b.ds.count { a.ds.count } else { b.ds.count }
+  var i = 0
+  while i < n {
+    let x = if i < a.ds.count { a.ds[i] } else { 0 }
+    let y = if i < b.ds.count { b.ds[i] } else { 0 }
+    if x != y { return if x < y { 0 - 1 } else { 1 } }
+    i = i + 1
+  }
+  if a.more == b.more { 0 } else if a.more { 1 } else { 0 - 1 }
+}
+
+// 2^e as a long integer of limbs, each nine decimal digits, the lowest
+// first: if e < 0, 5^-e, with the decimal point `places` = -e digits from
+// the right. Times an integer m it is m * 2^e.
+struct PowerLimbs { .limbs:[I64], .n:I64, .places:I64 }
+
+extend PowerLimbs {
+  let ::of(e:I64):PowerLimbs {
+    var limbs = array(90, { i in 0 })
+    limbs[0] = 1
+    var n = 1
+    var k = if e < 0 { 0 - e } else { e }
+    if e >= 0 {
+      while k >= 29 {
+        n = mul(var limbs, n, 536870912, 0)
+        k = k - 29
+      }
+      while k > 0 {
+        n = mul(var limbs, n, 2, 0)
+        k = k - 1
+      }
+    } else {
+      while k >= 12 {
+        n = mul(var limbs, n, 244140625, 0)
+        k = k - 12
+      }
+      while k > 0 {
+        n = mul(var limbs, n, 5, 0)
+        k = k - 1
+      }
+    }
+    PowerLimbs { limbs: limbs, n: n, places: if e < 0 { 0 - e } else { 0 } }
+  }
+
+  // The exact decimal digits of m * 2^e, m above 0 and below 2^57: the
+  // limbs times each nine digits of m, put together.
+  let .times(m:I64):DecimalDigits {
+    let parts = [m % 1000000000, m / 1000000000 % 1000000000,
+      m / 1000000000000000000]
+    var out = array(.n + 4, { i in 0 })
+    var j = 0
+    while j < 3 {
+      let f = parts[j]
+      var carry = 0
+      var i = 0
+      while i < .n {
+        let v = out[i + j] + .limbs[i] * f + carry
+        out[i + j] = v % 1000000000
+        carry = v / 1000000000
+        i = i + 1
+      }
+      var t = .n + j
+      while carry > 0 {
+        let v = out[t] + carry
+        out[t] = v % 1000000000
+        carry = v / 1000000000
+        t = t + 1
+      }
+      j = j + 1
+    }
+    leadingDigits(out, trimLimbs(out, .n + 4), .places)
+  }
+}
+
+// The first 18 digits of the integer of `n` limbs, with the decimal
+// point `places` digits from the right, the zeros at the end dropped:
+// more than any float needs, as none needs more than 17.
+let leadingDigits(limbs:[I64], n:I64, places:I64):DecimalDigits {
+  var ds:[I64] = []
+  var more = false
+  var count = 0
+  var i = n - 1
+  while i >= 0 {
+    let v = limbs[i]
+    var size = 9
+    // The top limb has no zeros before its digits.
+    if i == n - 1 {
+      size = 1
+      var p = 10
+      while size < 9 && v >= p {
+        size = size + 1
+        p = p * 10
+      }
+    }
+    count = count + size
+    if ds.count >= 18 {
+      if v != 0 { more = true }
+    } else {
+      var div = 1
+      var k = 1
+      while k < size {
+        div = div * 10
+        k = k + 1
+      }
+      while div > 0 {
+        let d = v / div % 10
+        if ds.count < 18 { ds.push(d) } else if d != 0 { more = true }
+        div = div / 10
+      }
+    }
+    i = i - 1
+  }
+  var used = ds.count
+  while used > 1 && ds[used - 1] == 0 {
+    used = used - 1
+  }
+  DecimalDigits { ds: ds.slice(0, used), point: count - 1 - places, more: more }
+}
+
+// The digits as %g lays out `keep` of them, the zeros at the end dropped:
+// with an exponent if it is below -4 or `keep` or more, `1e+21`.
+let laidOut(d:DecimalDigits, keep:I64):Bytes {
+  let sig = d.ds
+  let x = d.point
+  var used = sig.count
   while used > 1 && sig[used - 1] == 0 {
     used = used - 1
   }
-
   if x < 0 - 4 || x >= keep {
     let point = if used > 1 { '.' ++ text(sig, 1, used) } else { '' }
     let mark = if x < 0 { 'e-' } else { 'e+' }
     let size = if x < 0 { 0 - x } else { x }
     let pad = if size < 10 { '0' } else { '' }
-    return sign ++ text(sig, 0, 1) ++ point ++ mark ++ pad ++ natural(size)
+    return text(sig, 0, 1) ++ point ++ mark ++ pad ++ natural(size)
   }
   if x < 0 {
     let zeros = '0.000'.slice(0, 1 - x)
-    return sign ++ zeros ++ text(sig, 0, used)
+    return zeros ++ text(sig, 0, used)
   }
   if used <= x + 1 {
-    return sign ++ text(sig, 0, x + 1)
+    return text(sig, 0, x + 1)
   }
-  sign ++ text(sig, 0, x + 1) ++ '.' ++ text(sig, x + 1, used)
+  text(sig, 0, x + 1) ++ '.' ++ text(sig, x + 1, used)
 }
 
 // ---- Reading a Float64 from text ----

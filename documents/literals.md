@@ -52,10 +52,10 @@ let main() {
 7: 4294967295
 8: 1.5
 9: 6.02e+23
-10: 0.0025000000000000001
+10: 0.0025
 11: 12
-12: 0.100000001
-13: 0.10000000000000001
+12: 0.1
+13: 0.1
 ```
 
 - An integer is decimal or, after `0x`, `0o` or `0b`, hexadecimal, octal
@@ -72,7 +72,9 @@ let main() {
   exactly.
 - A float literal is a `Float32` where one is wanted and a `Float64` where
   nothing says. It is rounded once to the nearest float of that type, a tie
-  going to the even one, and one too large for the type is an error.
+  going to the even one, and one too large for the type is an error. So
+  `single` above is not the `Float64` `0.1`, though each is written `0.1`:
+  `F64(single)` is 0.10000000149011612.
 - A `_` may stand between two digits, to group them: `1_000_000`,
   `0xffff_ffff`, `0b1010_1010`, `6.022_140_76e23`, `1e1_0`. It changes
   nothing. It goes between digits only, so `1_`, `1_.5`, `1e_5` and

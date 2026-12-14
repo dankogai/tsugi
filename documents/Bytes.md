@@ -295,7 +295,7 @@ let main() {
 
 ```text
 0: n is 42
-1: pi is about 3.1400000000000001
+1: pi is about 3.14
 2: ready: true
 3: 42
 4: 2500

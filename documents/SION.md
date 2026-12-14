@@ -20,7 +20,7 @@ let main() {
 
 ```text
 0: "tsugi"
-1: 3.1415926535897931
+1: 3.141592653589793
 2: ["name":"tsugi","pi":0x1.921fb54442d18p+1,"tags":["wasm"],42:true]
 3: some(indexOutOfRange(5))
 ```

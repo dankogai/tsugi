@@ -32,8 +32,8 @@ let main() {
 
 ```text
 0: 0.30000000000000004
-1: 0.33333333333333331
-2: 9.9999999999999992e+22
+1: 0.3333333333333333
+2: 1e+23
 3: 3
 4: inf
 5: -inf
@@ -71,21 +71,21 @@ names: `F64::pi` or `Float64::pi`. `Float32` has the same, as `F32`s.
 | `F64::zero`     | zero, with a positive sign | `0`                    |
 | `F64::nan`      | not a number               | `nan`                  |
 | `F64::infinity` | above every number         | `inf`                  |
-| `F64::pi`       | π                          | `3.1415926535897931`   |
+| `F64::pi`       | π                          | `3.141592653589793`    |
 | `F64::greatestFiniteMagnitude` | the last number below infinity | `1.7976931348623157e+308` |
 | `F64::leastNormalMagnitude` | the least with a full significand | `2.2250738585072014e-308` |
-| `F64::leastNonzeroMagnitude` | the least above zero | `4.9406564584124654e-324` |
-| `F64::ulpOfOne` | the step from 1 to the next number | `2.2204460492503131e-16` |
+| `F64::leastNonzeroMagnitude` | the least above zero | `5e-324` |
+| `F64::ulpOfOne` | the step from 1 to the next number | `2.220446049250313e-16` |
 | `F64::radix`    | the base of the exponent, an `Int64` | `2`          |
 | `F64::exponentBitCount` | the bits of the exponent, an `Int64` | `11` |
 | `F64::significandBitCount` | and of the significand | `52`            |
-| `F64::e`        | e, the base of `ln`        | `2.7182818284590451`   |
-| `F64::ln2`      | the natural logarithm of 2 | `0.69314718055994529`  |
-| `F64::ln10`     | and of 10                  | `2.3025850929940459`   |
+| `F64::e`        | e, the base of `ln`        | `2.718281828459045`    |
+| `F64::ln2`      | the natural logarithm of 2 | `0.6931471805599453`   |
+| `F64::ln10`     | and of 10                  | `2.302585092994046`    |
 | `F64::log2e`    | the logarithm of e, base 2 | `1.4426950408889634`   |
-| `F64::log10e`   | and base 10                | `0.43429448190325182`  |
+| `F64::log10e`   | and base 10                | `0.4342944819032518`   |
 | `F64::sqrt2`    | the square root of 2       | `1.4142135623730951`   |
-| `F64::sqrt1_2`  | and of one half            | `0.70710678118654757`  |
+| `F64::sqrt1_2`  | and of one half            | `0.7071067811865476`   |
 
 ```typescript
 let area(r:F64):F64 { F64::pi * r * r }
@@ -139,7 +139,7 @@ let main() {
 ```text
 0: (1.5, -1.5, 1.5)
 1: (-1, -1)
-2: (1, 3.4694469519536142e-18)
+2: (1, 3.469446951953614e-18)
 3: (nan, nan, 2)
 4: 5
 5: (1.5, 0.25)
@@ -248,8 +248,8 @@ let main() {
 ```text
 0: 0.49999999999999994
 1: -1
-2: 2.3561944901923448
-3: 2.7182818284590451
+2: 2.356194490192345
+3: 2.718281828459045
 4: 1
 5: 3
 6: 1.4142135623730951
@@ -257,7 +257,7 @@ let main() {
 8: 5
 9: -0
 10: 3
-11: 0.52359879
+11: 0.5235988
 ```
 
 | Function                     | Is                                                         |
@@ -351,7 +351,7 @@ let main() {
 
 ```text
 0: 0.10000000149011612
-1: 0.100000001
+1: 0.1
 2: (0.0+2.0.i)
 3: (1.5+2.0.i)
 ```
@@ -385,9 +385,9 @@ let main() {
 ```
 
 ```text
-0: 0.100000001
-1: 0.10000000000000001
-2: 1.70000005
+0: 0.1
+1: 0.1
+2: 1.7
 3: 1.5
 4: 0.10000000149011612
 5: true
@@ -406,9 +406,9 @@ let main() {
   `Float64`, and `inf` if it is too large; `F64(x)` is the same number
   exactly. `F32(n)` and `I64(x)` convert to and from `Int64` as they do
   for a `Float64`.
-- `say(x)` writes nine significant digits, as C's `printf('%.9g')` does:
-  enough to tell any two `Float32` apart, so the text reads back as the
-  same number with `F32(text)`.
+- `say(x)` writes the fewest significant digits that read back as the
+  same `Float32` with `F32(text)`, nine at most: `F32(0.1)` is `0.1`,
+  though it is the `Float64` 0.100000001490116119384765625.
 - `F32(text)` reads as `F64(text)` does, and rounds once, to a `Float32`.
 - `x.hex` is the hex float text of the number, the same as that of
   `F64(x)`. `x.bits()` is its 32 bits as an integer from 0 to 2³² - 1.
@@ -544,7 +544,7 @@ let main() {
 ```
 
 ```text
-0: 0.10000000000000001
+0: 0.1
 1: +0x1.999999999999ap-4
 2: true
 3: true
@@ -553,12 +553,14 @@ let main() {
 
 ### Decimal: `say(x)`
 
-`print` writes a float exactly as C's `printf('%.17g', x)` does.
+`print` writes the fewest significant digits that read back as the very
+same float, as JavaScript, Swift and Python do, laid out as C's
+`printf('%.17g', x)` lays out its seventeen.
 
-- Seventeen significant digits, correctly rounded, with trailing zeros
-  dropped. Seventeen is the number that guarantees no two different floats
-  are written the same, so the text can always be read back to the very same
-  float.
+- The digits are as few as can be: `0.1` is written `0.1`, though the
+  float is not exactly one tenth, for no other float is nearer to `0.1`.
+  Where more than one text of that many digits reads back, the one
+  nearest the float is written. Seventeen always do, so none is longer.
 - If the decimal exponent is from -4 to 16 the number is written plainly;
   otherwise it is written with `e`, a signed exponent of at least two digits.
 - A minus sign for negative numbers, including negative zero; no plus sign.
@@ -566,23 +568,24 @@ let main() {
 | Value                  | Printed                   |
 | ---------------------- | ------------------------- |
 | `1.0`                  | `1`                       |
-| `0.1`                  | `0.10000000000000001`     |
+| `0.1`                  | `0.1`                     |
+| `0.1 + 0.2`            | `0.30000000000000004`     |
 | `100000.0`             | `100000`                  |
 | `1e16`                 | `10000000000000000`       |
 | `1e17`                 | `1e+17`                   |
 | `0.0001`               | `0.0001`                  |
-| `0.00001`              | `1.0000000000000001e-05`  |
-| `1e23`                 | `9.9999999999999992e+22`  |
+| `0.00001`              | `1e-05`                   |
+| `1e23`                 | `1e+23`                   |
 | `-0.0`                 | `-0`                      |
 | the largest float      | `1.7976931348623157e+308` |
-| the smallest above 0   | `4.9406564584124654e-324` |
+| the smallest above 0   | `5e-324`                  |
 | `1.0 / 0.0`            | `inf`                     |
 | `-1.0 / 0.0`           | `-inf`                    |
 | `0.0 / 0.0`            | `nan`                     |
 
-The digits are honest rather than pretty: `0.1` is not exactly one tenth, and
-seventeen digits show it. Printing the shortest text that reads back, `0.1`,
-is not done yet.
+`0.1 + 0.2` is not the float nearest to 0.3, which is written `0.3`, so it
+needs seventeen digits to tell the two apart. The exact value of a float,
+all its digits, is in `x.hex`, below.
 
 ### Hexadecimal: `x.hex`
 
@@ -623,7 +626,7 @@ the others `false`. They come in any order:
 
 | Argument         | Does                                                   |
 | ---------------- | ------------------------------------------------------ |
-| `radix: 10`      | decimal, as `printf('%.17g')`; or `16`, a hex float    |
+| `radix: 10`      | decimal, as `say` writes it; or `16`, a hex float      |
 | `sign: true`     | a `+` before a number that is not negative, nor `nan`  |
 | `prefix: true`   | `0x` before the hex digits                             |
 | `expsign: true`  | a `+` before a positive exponent of a hex float        |
@@ -651,7 +654,8 @@ let main() {
 
 - A radix other than 10 or 16 traps. Floats have no `.oct` or `.bin`.
 - A minus sign is always written: `sign:` adds only the `+`.
-- A `Float32` takes the same arguments, with nine digits in decimal.
+- A `Float32` takes the same arguments, with the fewest digits that read
+  back as the `Float32` in decimal.
 
 `x.bits()` is the same 64 bits as an `Int64`: `(1.0).bits()` is
 `4607182418800017408`, which is `0x3ff0000000000000`.

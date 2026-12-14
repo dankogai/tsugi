@@ -1168,7 +1168,7 @@ let main() {
 9: (3.0-4.0.i)
 10: err(overflow)
 11: 1.7976931348623157e+308
-12: 3.40282347e+38
+12: 3.4028235e+38
 ```
 
 - `T::max` and `T::min` are [properties of the type](#what-a-trait-can-ask-for),

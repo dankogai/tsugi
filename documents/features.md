@@ -61,8 +61,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   out of range
 - float literals in decimal (`1.5`, `6.02e23`) or as C hex floats
   (`0x1.8p1`, hex digits then a power of two), rounded to nearest, ties to even
-- `say(x)` writes a float the way C's `printf('%.17g')` does: decimal, and
-  with enough digits to be lossless (`0.1` prints as `0.10000000000000001`)
+- `say(x)` writes a float in the fewest digits that read back as it, as
+  JavaScript does (`0.1` prints as `0.1`, `0.1 + 0.2` as
+  `0.30000000000000004`), laid out as C's `printf('%.17g')`
 - `x.hex` is the float as hex float text. The value always has its sign,
   and so does the exponent unless it is zero: `+0x1.8p+1`, `-0x1p-3`,
   `+0x1p0`, `-0x0p0`. It is short for `x.text(radix: 16, sign: true,
@@ -80,7 +81,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `F64::log10e`, `F64::sqrt2` and `F64::sqrt1_2`
 - `Float32` has all that `Float64` has: a float literal is one where one
   is wanted (`let x:F32 = 0.1`, `2.0 * x`), `F32(y)` and `F64(x)` convert
-  between the two, and `say(x)` writes nine digits, as C's `%.9g`
+  between the two, and `say(x)` writes the fewest digits that read back
+  as the `Float32`, nine at most
 - vectors of 128 bits, WebAssembly's SIMD: `VI8x16`, `VI16x8`, `VI32x4`,
   `VI64x2`, `VF32x4` and `VF64x2`, made and read as tuples of their lanes
   (`VI32x4(0xde, 0xad, 0xbe, 0xef)`, `VI32x4(repeating: 2)`, `v.0`), with

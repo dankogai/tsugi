@@ -72,8 +72,8 @@ let main() {
 
 There is one kind of number, a [`Float64`](FloatingPoint.md), as in
 JavaScript: `JSON::parse("1")` is `.number(1.0)`, and is written back as
-`1`. A number is written as `say` writes a float, in up to seventeen
-digits, so that it reads back to the same one; `nan` and the infinities,
+`1`. A number is written as `say` writes a float, in the fewest digits
+that read back to the same one; `nan` and the infinities,
 which JSON does not have, are written `null`.
 
 ## Written in the program

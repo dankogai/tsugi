@@ -69,7 +69,7 @@ false
 0x1.8p0
 <real>1</real>
 0x1p0
-<real>1.0000000000000001e+300</real>
+<real>1e+300</real>
 0x1.7e43c8800759cp+996
 <real>nan</real>
 nan

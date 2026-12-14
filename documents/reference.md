@@ -1065,8 +1065,8 @@ These types implement them from the start:
 | Type                  | `Equatable`              | `Comparable`                                  | `Printable`                         |
 | --------------------- | ------------------------ | --------------------------------------------- | ----------------------------------- |
 | `Int64`               | yes                      | yes                                           | decimal                             |
-| `Float64`             | `nan` equals nothing     | `nan` is neither below nor above anything     | as C's `%.17g`                      |
-| `Float32`             | `nan` equals nothing     | `nan` is neither below nor above anything     | as C's `%.9g`                       |
+| `Float64`             | `nan` equals nothing     | `nan` is neither below nor above anything     | the fewest digits that read back, laid out as C's `%.17g`      |
+| `Float32`             | `nan` equals nothing     | `nan` is neither below nor above anything     | the fewest digits that read back as the `Float32`      |
 | `Bool`                | yes                      | `false < true`                                | `true`, `false`                     |
 | `Bytes`               | same bytes               | byte by byte; a prefix comes first            | the bytes themselves; traps past ASCII |
 | `[T]`            | same length and elements | element by element; a prefix comes first      | `[a, b, c]`                         |
@@ -2146,7 +2146,7 @@ knows about UTF-8 or about upper and lower case.
 | `b.flip()`              |         | turns the `Bool` `b` over where it is, a `var`, an element or a field: `n.bits[i].flip()` |
 | `n.text(radix: r, sign: s, prefix: p)` | `Text`         | the integer `n` in base `r`, 2 to 36, 10 if left out; `+` before a positive `n` if `s`, and `0x`, `0o` or `0b` for 16, 8 and 2 if `p`; see [Integers.md](Integers.md#in-other-bases) |
 | `n.hex` `n.oct` `n.bin` | `Text`         | `n.text(radix: 16, sign: true, prefix: true)` and the same of 8 and 2; no sign for an unsigned `n` |
-| `x.text(radix: r, sign: s, prefix: p, expsign: e)` | `Text`         | the float `x` in decimal, as `%.17g`, or with `radix: 16` a hex float; see [FloatingPoint.md](FloatingPoint.md#choosing-the-form-xtext) |
+| `x.text(radix: r, sign: s, prefix: p, expsign: e)` | `Text`         | the float `x` in decimal, as `say` writes it, or with `radix: 16` a hex float; see [FloatingPoint.md](FloatingPoint.md#choosing-the-form-xtext) |
 | `x.hex`                 | `Text`         | the `Float64` `x` as hex float text, `x.text(radix: 16, sign: true, prefix: true, expsign: true)`; see [FloatingPoint.md](FloatingPoint.md) |
 | `x.bits()`              | `Int64` | the 64 bits of the `Float64` `x`, read as an integer |
 | `x.sqrt()` `x.abs()` `x.ceil()` `x.floor()` `x.trunc()` `x.round()` `x.roundEven()` | as `x` | of a float: the square root, the number without its sign, and the whole number above, below, toward zero and nearest; see [FloatingPoint.md](FloatingPoint.md#math) |

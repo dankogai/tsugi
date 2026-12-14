@@ -1384,3 +1384,17 @@ great namespace where you can `extend` in the future." So the type is
 `Random`: `Random::stream(seed: 42)` is the stream of a seed,
 `Random::stream()` one of a seed from the host, and `Random()` the
 host's random bytes themselves, what `using:` is when it is left out.
+
+"What else is missing before 0.1.0?" Claude named, first, what a
+newcomer meets at once: `say(0.1)` wrote `0.10000000000000001`. "Yes,
+start floats": a float is now written in the fewest digits that read
+back as it, as JavaScript, Swift and Python write it, `0.1`, and
+`0.30000000000000004` for `0.1 + 0.2`; a `Float32` in the fewest that
+read back as the `Float32`. The layout is `%.17g`'s still, so nothing
+else in any output moved. The exact digits of the float and of the two
+midpoints to its neighbours come from one long power of two or five;
+from as many digits as the two midpoints share, the nearest text and the
+next are tried against them. Sixty thousand random floats of every
+exponent, and every power of two and its neighbours, came out as Python
+writes them. It is about twice as slow as the seventeen digits were;
+a fast path stays in [TODO.md](TODO.md).

@@ -355,7 +355,8 @@ change is visible.
 A float can be written as text and read back without changing, in either of
 two forms:
 
-- `print` writes C's `%.17g`: decimal, and long enough to be lossless.
+- `print` writes the fewest decimal digits that read back as the same
+  float, laid out as C's `%.17g`: lossless, and `0.1` for `0.1`.
 - `.hex` writes a hex float, which is the bits themselves.
 
 `F64(text)` reads both, as flexibly as C's `strtod`, and always produces the

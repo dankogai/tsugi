@@ -735,9 +735,13 @@ and so on) can be called from `core.tsugi` and nowhere else. Both need exact ari
 hundreds of digits, which is far easier to write and to check in tsugi than
 in WebAssembly text. It is also the first tsugi code the compiler depends on.
 
-- `decimal(bits)` produces the `%.17g` text. A float is `m × 2^e`; that is an
-  integer when `e >= 0`, and `m × 5^-e` with the decimal point shifted
-  otherwise, so its exact digits come from multiplying up one long integer.
+- `decimal(bits)` produces the fewest digits that read back as the float,
+  laid out as `%.17g`. A float is `m × 2^e`; that is an integer when
+  `e >= 0`, and `m × 5^-e` with the decimal point shifted otherwise, so
+  its exact digits come from multiplying up one long integer. Those of
+  the two midpoints to the floats on either side bound the digits that
+  read back, and of each count of digits from one up, the nearest to
+  the float and the next are tried against them.
 - `parse(text)` returns the bits of the nearest float. Decimal digits become
   one long integer, scaled by powers of five and two into an integer times a
   power of two, whose leading 55 bits are then rounded once.

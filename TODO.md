@@ -107,8 +107,6 @@ golden tests there. What is left before stage0 can go:
 - A `BigInt` as a pattern of `match` and as the end of a range; and a
   quotient and decimal text of very large ones in less than the square
   of their size.
-- Printing the shortest decimal that reads back: `0.1` rather than
-  `0.10000000000000001`.
 - A fast path for reading and printing floats. Both are exact but do long
   arithmetic every time.
 - More of the [vectors](documents/Vector.md): converting one shape to

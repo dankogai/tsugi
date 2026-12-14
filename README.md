@@ -70,6 +70,7 @@ The [documents](documents/) folder has the full story:
 
 - [tour](documents/tour.md): the language by example
 - [reference](documents/reference.md): every rule and built-in
+- [grammar](documents/grammar.md): the syntax, from tokens to declarations
 - a page for each standard type:
   [Integers](documents/Integers.md),
   [BigInt](documents/BigInt.md),

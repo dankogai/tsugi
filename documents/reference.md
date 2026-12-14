@@ -1,7 +1,8 @@
 # tsugi reference
 
 This states the rules of the language as stage0 implements them. For a
-gentler introduction read [tour.md](tour.md) first.
+gentler introduction read [tour.md](tour.md) first, and for the syntax
+alone, rule by rule, [grammar.md](grammar.md).
 
 ## Source text
 

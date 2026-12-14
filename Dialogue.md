@@ -1496,3 +1496,12 @@ theirs. `check.js` runs every tsugi block with `bin/tsugi` and compares
 what it prints with the slide. Then "Yes, render them": `build.js`, made
 from Kelvin's for tsugi's layouts and the colors of its mark, writes the
 `.pptx` with pptxgenjs, and Keynote the `.key` and the `.pdf`.
+
+"We'd better add grammar.md". [documents/grammar.md](documents/grammar.md)
+is the syntax of tsugi in EBNF, read off the lexer and the parser of the
+compiler written in tsugi: tokens, where a line ending matters and where
+it does not, files, `use`, operators of a file's own, types,
+declarations, blocks, expressions and patterns, with what stage0 leaves
+out at the end. Claude ran each form it was unsure of, and found it had
+taken `x?` for an optional made of a value: it is a type written as a
+value, and after anything else an error.

@@ -4,6 +4,7 @@
 | ---------------------------- | -------------------------------------------------------- |
 | [tour.md](tour.md)           | the language by example, start here                      |
 | [reference.md](reference.md) | every construct, rule and built-in, stated precisely     |
+| [grammar.md](grammar.md)     | the syntax, from tokens to declarations, in EBNF         |
 | [design.md](design.md)       | the decisions behind the language and why they were made |
 | [stage0.md](stage0.md)       | how the bootstrap compiler works inside                  |
 | [features.md](features.md)   | everything the language has, a line or a few each        |

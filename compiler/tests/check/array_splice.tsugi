@@ -1,0 +1,41 @@
+// An array changed in the middle, as JavaScript's: `splice` takes some
+// elements out, puts others in their place and gives back those it took,
+// and `unshift` puts some before the first. An array is searched for an
+// element, or for one that a function is true of, from either end.
+let show(var w:World, src:Bytes) {
+  say(utf8(src ++ ' => ' ++ w.eval(utf8(src)).text().bytes))
+}
+let utf8(b:Bytes):String { String::fromUTF8(b) ?? String('') }
+
+let main() {
+  var xs = [10, 20, 30, 40, 50]
+  say(xs.splice(1, 2), ' ', xs)
+  say(xs.splice(1, 0, 21, 22, 23), ' ', xs)
+  say(xs.splice(xs.count, 0, 99), ' ', xs)
+  say(xs.splice(0, 1, 11), ' ', xs)
+  xs.unshift(1, 2)
+  say(xs)
+  xs.unshift()
+  say(xs.splice(2, 0), ' ', xs.count)
+  // Searching for an element.
+  say(xs.indexOf(22), ' ', xs.indexOf(7), ' ', xs.includes(50))
+  var ys = [3, 1, 4, 1, 5]
+  say(ys.indexOf(1), ' ', ys.lastIndexOf(1), ' ', ys.includes(9))
+  // And for one that `f` is true of.
+  say(ys.find { $0 > 3 }, ' ', ys.findIndex { $0 > 3 })
+  say(ys.findLast { $0 < 4 }, ' ', ys.findLastIndex { $0 < 4 })
+  say(ys.find { $0 > 9 }, ' ', ys.findLastIndex { $0 > 9 })
+  let words = ['pear', 'fig', 'plum']
+  say(words.find { $0.count == 4 }, ' ', words.includes('fig'))
+  let none:[I64] = []
+  say(none.indexOf(1), ' ', none.find { $0 > 0 }, ' ', none.includes(1))
+  // `splice` traps as `slice` does, past either end or with a count
+  // below 0; and is of a `var` array only.
+  var w = World()
+  show(var w, 'var a = [1, 2, 3]')
+  show(var w, 'a.splice(1, 5)')
+  show(var w, 'a.splice(4, 0)')
+  show(var w, 'a.splice(1, 0 - 1)')
+  show(var w, 'a.splice(1, 1, 7, 8)')
+  show(var w, 'a')
+}

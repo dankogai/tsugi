@@ -1,7 +1,7 @@
 # Array
 
 `[T]`, or `Array<T>`, is a sequence of values of one type that can grow at
-its end.
+its end, and be changed and searched anywhere.
 
 ```typescript
 let main() {
@@ -52,6 +52,11 @@ let main() {
 | `xs.sort()`      |         | sorts it in place from the least up, if `T:Comparable` |
 | `xs.shuffle()`   |         | puts it in an order chosen at random, in place: see [Random.md](Random.md) |
 | `xs.randomElement()` | `T?` | one of the elements, chosen at random, or `nil`        |
+| `xs.splice(i, n, ys...)` | `[T]` | takes `n` elements from `i` out, puts `ys` in their place, and gives those it took: [below](#in-the-middle) |
+| `xs.unshift(ys...)` |      | puts `ys` before the first element                      |
+| `xs.indexOf(x)`  | `Int64?` | the index of the first element equal to `x`, or `nil`  |
+| `xs.includes(x)` | `Bool`  | whether an element is equal to `x`                      |
+| `xs.find(f)`     | `T?`    | the first element of which `f` is true, or `nil`        |
 
 - An array is a [sequence](Sequence.md), with all that every sequence
   has: `xs.reversed()` and `xs.sorted(by: f)` are new arrays, and
@@ -59,12 +64,59 @@ let main() {
   `parts.joined(separator: sep)` are [there too](Sequence.md#in-order).
 
 - An array is changed only through a `var`: `push`, `pop`, `xs[i] = x`,
-  `reverse` and `sort` are errors on a `let`. `let ys = xs` is a
+  `splice`, `unshift`, `reverse` and `sort` are errors on a `let`. `let ys = xs` is a
   copy: what `xs` does after is not seen through `ys`. See
   [`let` and `var`](reference.md#let-and-var).
 - `xs.count` cannot be assigned to; use `push` and `pop`.
 - An array of arrays is `[[T]]`, and `[T]?` is an optional array where
   `[T?]` is an array of optionals.
+
+## In the middle
+
+As JavaScript's, `splice` changes an array anywhere, and the array is
+searched for an element, or for one that a function is true of.
+
+```typescript
+let main() {
+  var xs = [10, 20, 30, 40]
+  say("0: ", xs.splice(1, 2), ' ', xs)
+  xs.splice(1, 0, 21, 22)
+  say("1: ", xs)
+  xs.unshift(0)
+  say("2: ", xs)
+  say("3: ", xs.indexOf(22), ' ', xs.indexOf(99), ' ', xs.includes(40))
+  let ys = [3, 1, 4, 1, 5]
+  say("4: ", ys.lastIndexOf(1), ' ', ys.find { $0 > 3 })
+  say("5: ", ys.findIndex { $0 > 3 }, ' ', ys.findLast { $0 < 4 })
+  say("6: ", ys.findLastIndex { $0 > 9 })
+}
+```
+
+```text
+0: [20, 30] [10, 40]
+1: [10, 21, 22, 40]
+2: [0, 10, 21, 22, 40]
+3: some(3) nil true
+4: some(3) some(4)
+5: some(2) some(1)
+6: nil
+```
+
+- `xs.splice(i, n, ys...)` takes the `n` elements from `i` out, puts the
+  `ys` in their place and gives back those it took: `xs.splice(i, 0, x)`
+  puts `x` before the element at `i`, and `xs.splice(i, 1)` takes that
+  one out. It traps as `xs.slice(i, i + n)` does, where JavaScript's
+  would count from the end or stop at it.
+- `xs.unshift(ys...)` puts the `ys` before the first element, in their
+  order. As a sequence's, `xs.shift()` gives a new array of all but the
+  first: to take the first out, `xs.splice(0, 1)`.
+- `xs.indexOf(x)` and `xs.lastIndexOf(x)` are the index of the first and
+  of the last element equal to `x`, and `xs.includes(x)` whether there is
+  one: of an array whose elements are `Equatable`. Where JavaScript's
+  give -1, these give `nil`.
+- `xs.find(f)` and `xs.findLast(f)` are the first and the last element
+  of which `f` is true, and `xs.findIndex(f)` and `xs.findLastIndex(f)`
+  their indexes, each `nil` if there is none.
 
 ## Loops
 
@@ -219,4 +271,5 @@ A variadic parameter, `xs:I64...`, is an array of the arguments given.
 | `xs[i]`, `xs[i] = x` | `i` is negative or not less than `xs.count` |
 | `xs.pop()`       | `xs` is empty                               |
 | `xs.slice(a, b)`, `xs[a ..< b]` | not `0 <= a <= b <= xs.count` |
+| `xs.splice(i, n, ys...)` | not `0 <= i <= i + n <= xs.count` |
 | `array(n, f)`    | `n` is negative or larger than 2³¹ - 1      |

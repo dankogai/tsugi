@@ -5370,6 +5370,66 @@ extend Array<T> {
 
   // `sort(by:)`: sorts the array in place, as `sorted(by:)` gives it.
   var .sortBy(by:(T, T):Bool) { sortValues(var self, by) }
+
+  // As JavaScript's: takes the `deleteCount` elements from `start` out of
+  // the array, puts `items` in their place, and gives back those it took.
+  // `xs.splice(i, 0, x)` puts `x` before the element at `i`, and
+  // `xs.splice(i, 1)` takes that one out. It traps as `xs.slice(start,
+  // start + deleteCount)` does, if they are not all in the array.
+  var .splice(start:I64, deleteCount:I64, items:T...):[T] {
+    spliceValues(var self, start, deleteCount, items)
+  }
+
+  // Puts `items` before the first element, in their order.
+  var .unshift(items:T...) {
+    let _ = spliceValues(var self, 0, 0, items)
+  }
+
+  // `find(f)`: the first element for which `f` is true, or nil if there is
+  // none; `findIndex(f)` its index. `findLast(f)` and `findLastIndex(f)`
+  // look from the end.
+  let .find(f:(T):Bool):T? {
+    for x in self {
+      if f(x) { return .some(x) }
+    }
+    nil
+  }
+  let .findIndex(f:(T):Bool):I64? {
+    var i = 0
+    while i < .count {
+      if f(self[i]) { return .some(i) }
+      i += 1
+    }
+    nil
+  }
+  let .findLast(f:(T):Bool):T? {
+    var i = .count - 1
+    while i >= 0 {
+      if f(self[i]) { return .some(self[i]) }
+      i -= 1
+    }
+    nil
+  }
+  let .findLastIndex(f:(T):Bool):I64? {
+    var i = .count - 1
+    while i >= 0 {
+      if f(self[i]) { return .some(i) }
+      i -= 1
+    }
+    nil
+  }
+}
+
+// `xs.splice(start, deleteCount, items...)`, which see.
+let spliceValues<T>(var xs:[T], start:I64, deleteCount:I64, items:[T]):[T] {
+  let gone = xs.slice(start, start + deleteCount)
+  let rest = xs.slice(start + deleteCount, xs.count)
+  while xs.count > start {
+    let _ = xs.pop()
+  }
+  for x in items { xs.push(x) }
+  for x in rest { xs.push(x) }
+  gone
 }
 
 extend Array<T:Comparable> {
@@ -5378,6 +5438,31 @@ extend Array<T:Comparable> {
 }
 
 extend Array<T:Equatable> {
+  // As JavaScript's: the index of the first element that is `x`, or nil if
+  // none is; `lastIndexOf(x)` that of the last; and whether one is.
+  let .indexOf(x:T):I64? {
+    var i = 0
+    while i < .count {
+      if self[i] == x { return .some(i) }
+      i += 1
+    }
+    nil
+  }
+  let .lastIndexOf(x:T):I64? {
+    var i = .count - 1
+    while i >= 0 {
+      if self[i] == x { return .some(i) }
+      i -= 1
+    }
+    nil
+  }
+  let .includes(x:T):Bool {
+    for y in self {
+      if y == x { return true }
+    }
+    false
+  }
+
   let .splitted(separator:T):[[T]] {
     var parts:[[T]] = []
     var piece:[T] = []

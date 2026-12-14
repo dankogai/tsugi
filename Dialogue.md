@@ -1398,3 +1398,15 @@ next are tried against them. Sixty thousand random floats of every
 exponent, and every power of two and its neighbours, came out as Python
 writes them. It is about twice as slow as the seventeen digits were;
 a fast path stays in [TODO.md](TODO.md).
+
+"Before we push, let's fix Array": arrays could grow and shrink only at
+their end, and be searched only by a loop. Now, as JavaScript's,
+`xs.splice(i, n, items...)` takes `n` elements from `i` out, puts the
+items in their place and gives back those it took, and
+`xs.unshift(items...)` puts some before the first; `indexOf`,
+`lastIndexOf` and `includes` search for an element, and `find`,
+`findIndex`, `findLast` and `findLastIndex` for one that a function is
+true of. Where JavaScript's give -1 or `undefined`, these give `nil`, and
+`splice` traps as `slice` does where JavaScript's would count from the
+end or stop at it. `shift` stays what it was, a new array of all but the
+first, so `xs.splice(0, 1)` takes the first out.

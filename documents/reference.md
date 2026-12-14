@@ -1827,6 +1827,12 @@ have functions of their own, and a sequence of `Equatable`, of
 | `s.splitted(separator: sep)` | `Bytes`, `Text`    | `[Bytes]`, `[Text]` | the pieces between each `sep`, one more than there are separators |
 | `xs.splitted(separator: x)` | `Sequence<T>`, `T:Equatable` | `[[T]]` | the pieces between each element equal to `x` |
 | `parts.joined(separator: sep)` | `Sequence<T>`, `T:Joinable` | `T` | `parts` one after another, `sep` between each two |
+| `xs.splice(start, n, items...)` | `[T]`         | `[T]`       | takes `n` elements from `start` out, puts `items` in their place, in place, and gives those it took; traps as `xs.slice(start, start + n)` does |
+| `xs.unshift(items...)`  | `[T]`              |             | puts `items` before the first element, in place |
+| `xs.indexOf(x)` `xs.lastIndexOf(x)` | `[T]`, `T:Equatable` | `Int64?` | the index of the first or the last element equal to `x`; `nil` if none is |
+| `xs.includes(x)`        | `[T]`, `T:Equatable` | `Bool`    | whether an element is equal to `x`         |
+| `xs.find(f)` `xs.findLast(f)` | `[T]`        | `T?`        | the first or the last element of which `f` is true; `nil` if there is none |
+| `xs.findIndex(f)` `xs.findLastIndex(f)` | `[T]` | `Int64?` | the index of that element                  |
 
 `s.sorted(by: f)` is the function `sortedBy` and `s.sort(by: f)` is
 `sortBy`, which are of any sequence and any array; `sorted` and `sort`
@@ -2405,6 +2411,7 @@ happen. There is no way to catch a trap, except in code that a
 | ----------------------------- | ------------------------------------------------------ |
 | `x[i]`, `x[i] = v`            | `i` is negative or not less than `x.count`              |
 | `x.slice(a, b)`, `x[a ..< b]` | not `0 <= a <= b <= x.count`                           |
+| `xs.splice(i, n, ys...)`      | not `0 <= i <= i + n <= xs.count`                      |
 | `array(n, f)`                 | `n` is negative or larger than 2^31 - 1                |
 | `xs.pop()`                     | `xs` is empty                                          |
 | `a + b`, `a - b`, `a * b`, `-a`, `x.abs()` on integers | the result does not fit the type |

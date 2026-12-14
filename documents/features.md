@@ -152,7 +152,10 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   point, a `U32`, `.name`, `.category`, `.isLetter` and the like,
   `.combining`, `.upper`, `.decomposition`, `.script` and `.hasProperty('Emoji')`
 - arrays: `[T]` (or `Array<T>`), written `[1, 2, 3]`, which grows at its end: `xs.push(x)`
-  and `xs.pop()`
+  and `xs.pop()`; changed anywhere with `xs.splice(i, n, ys...)` and
+  `xs.unshift(ys...)`, and searched with `xs.indexOf(x)`,
+  `xs.lastIndexOf(x)`, `xs.includes(x)`, `xs.find(f)`, `xs.findIndex(f)`,
+  `xs.findLast(f)` and `xs.findLastIndex(f)`, as JavaScript's are
 - maps: `[K:V]` (or `Map<K, V>`), written `['a': 1, 'b': 2]` or `[:]` when
   empty. `m[k]` is an
   `V?`, `m[k] = v` sets a key, and there are `m.count`, `m.has(k)`,

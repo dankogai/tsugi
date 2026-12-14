@@ -895,6 +895,8 @@ let standardFns = [
   'fetch',
   // The eval library's, when a program has it.
   'eval',
+  // And `Sys`'s, which only this compiler has.
+  'typenameOf',
 ]
 
 // Top-level variables of `core` that every module can read by their bare
@@ -927,6 +929,12 @@ let intrinsics:[Bytes:Intrinsic] = [
   'clockNow': Intrinsic { params: [], ret: .intTy },
   'clockTime': Intrinsic { params: [], ret: .intTy },
   'clockSleep': Intrinsic { params: [.intTy], ret: .unitTy },
+  // What core's `Sys` calls, which stage0 has not: the environment, the
+  // directories the program is let into, and what kind of thing a file
+  // descriptor is.
+  'environ': Intrinsic { params: [], ret: .bytesTy },
+  'preopens': Intrinsic { params: [], ret: .bytesTy },
+  'fdKind': Intrinsic { params: [.intTy], ret: .intTy },
   // What the eval library unwinds with: `raise(why)` leaves every function
   // up to the nearest `catching(f)`, which hands back `why`, or '' if `f`
   // finished.
@@ -990,6 +998,8 @@ let intrinsics:[Bytes:Intrinsic] = [
   'jsSame': Intrinsic { params: [jsValue, jsValue], ret: .boolTy },
   'jsAdopt': Intrinsic { params: [jsValue], ret: jsPromise },
   'jsSettled': Intrinsic { params: [jsPromise], ret: jsValue },
+  // And what the host says of where the program runs, for `Sys`.
+  'jsAbout': Intrinsic { params: [.intTy], ret: jsValue },
 ]
 
 // The instructions WebAssembly has for a float, of one operand and of two,

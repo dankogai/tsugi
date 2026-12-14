@@ -1,10 +1,12 @@
 // The source of `core`, the module that is part of every program,
 // of the two files either of which is its BigInt, of the two either
 // of which is its Promise, and of what a program built for a
-// JavaScript engine has besides.
+// JavaScript engine has besides; and of `Sys`, which only this
+// compiler has.
 //
 // This file is made from core.tsugi, bigint.tsugi, bigint_js.tsugi,
-// promise.tsugi, promise_js.tsugi and value_js.tsugi of stage0 by
+// promise.tsugi, promise_js.tsugi and value_js.tsugi of stage0, and
+// sys.tsugi, sys_wasi.tsugi and sys_js.tsugi of compiler/core, by
 // `deno task embed`. Change them there.
 
 export let source = '''\
@@ -26770,5 +26772,154 @@ let jsAwait<T>(given:JSValue, take:(JSValue):T):Promise<T> {
     p.resolve(take(jsSettled(waited)))
   })
   p
+}
+'''
+
+export let sys = '''\
+// ---- Sys, and the name of a type ----
+
+// More of core, which only the compiler in tsugi has, and which it gives
+// a program that names `Sys` or `typenameOf`: what a program can learn of
+// where it runs, and the name of the type of a value. stage0 has none of
+// it, so what it says in words is a Text. sys_wasi.tsugi and sys_js.tsugi
+// have the rest of `Sys`, what is said one way under WASI and another in
+// a JavaScript engine.
+
+// The name of the type of `value`, as `T.name` has it: of the type the
+// compiler sees, so a union\'s name and not that of the choice it holds.
+let typenameOf<T>(value:T):Text { textOf(T.name) }
+
+// Where a program runs. It has no values: what it says is its own, as
+// `Sys::version`.
+struct Sys {}
+
+extend Sys {
+  // The version of the compiler that built the program, as
+  // `tsugi --version` says it.
+  let ::version:Text = "0.1.0-dev"
+
+  // The environment variables, by name. One whose name or value is not
+  // UTF-8 is left out.
+  let ::environment:[Text:Text] = sysEnvironment()
+
+  // The environment variable `name`, or `nil` where it is not set.
+  let ::env(name:Text):Text? { Sys::environment[name] }
+
+  // The directories the program is let into, as the host names them. One
+  // whose name is not UTF-8 is left out.
+  let ::directories:[Text] = sysTexts(preopens())
+
+  // Whether the file descriptor `fd`, 0, 1 or 2 for the standard ones, is
+  // a terminal: a character device, as WASI says.
+  let ::isTerminal(fd:I64):Bool { fdKind(fd) == 2 }
+}
+
+// The pieces of `zs` that each end in a zero byte, those of them that are
+// UTF-8, as Texts.
+let sysTexts(zs:Bytes):[Text] {
+  var out:[Text] = []
+  var from = 0
+  for i in 0 ..< zs.count {
+    if zs[i].u8 != 0 { continue }
+    if let t = Text::fromUTF8(zs.slice(from, i)) { out.push(t) }
+    from = i + 1
+  }
+  out
+}
+
+// The environment, from `NAME=value` and a zero byte for each variable. A
+// name ends at its first `=`.
+let sysEnvironment():[Text:Text] {
+  var out:[Text:Text] = [:]
+  var from = 0
+  let zs = environ()
+  for i in 0 ..< zs.count {
+    if zs[i].u8 != 0 { continue }
+    var eq = from
+    while eq < i && zs[eq].u8 != 61 { eq += 1 }
+    if eq < i {
+      if let name = Text::fromUTF8(zs.slice(from, eq)) {
+        if let value = Text::fromUTF8(zs.slice(eq + 1, i)) {
+          out[name] = value
+        }
+      }
+    }
+    from = i + 1
+  }
+  out
+}
+'''
+
+export let sysWASI = '''\
+// ---- Sys under WASI ----
+
+// The rest of `Sys` for a program built for WASI, which does not say what
+// system or machine it runs on, nor more of the host.
+
+extend Sys {
+  // How the program was built: for WASI.
+  let ::target:Text = "wasi"
+
+  // The system it runs on, which WASI does not say: `"wasi"`, as CPython
+  // has it there.
+  let ::platform:Text = "wasi"
+
+  // The machine it runs on, which WASI does not say either.
+  let ::arch:Text = "wasm32"
+
+  // What only a JavaScript engine says: the engine and its version, the
+  // process, the working directory and the number of logical processors.
+  let ::host:Text? = nil
+  let ::pid:I64? = nil
+  let ::cwd:Text? = nil
+  let ::cpus:I64? = nil
+}
+'''
+
+export let sysJS = '''\
+// ---- Sys in a JavaScript engine ----
+
+// The rest of `Sys` for a program built with `--js`, as the host says it.
+// Its names are Node\'s. What the host does not say is as under WASI, or
+// `nil`: a page says nothing of the system it runs on.
+
+extend Sys {
+  // How the program was built: for a JavaScript engine.
+  let ::target:Text = "js"
+
+  // The system it runs on, as Node\'s `process.platform` names it:
+  // `"darwin"`, `"linux"`, `"win32"` and the rest.
+  let ::platform:Text = sysAboutText(0) ?? "wasi"
+
+  // The machine it runs on, as Node\'s `process.arch` names it: `"arm64"`,
+  // `"x64"` and the rest.
+  let ::arch:Text = sysAboutText(1) ?? "wasm32"
+
+  // The engine and its version, as `"deno 2.1.4"`.
+  let ::host:Text? = sysAboutText(2)
+
+  // The number of the process.
+  let ::pid:I64? = sysAboutInt(3)
+
+  // The working directory.
+  let ::cwd:Text? = sysAboutText(4)
+
+  // How many logical processors there are.
+  let ::cpus:I64? = sysAboutInt(5)
+}
+
+// What the host says of where the program runs, by the number it is
+// asked with, or `nil` where it says nothing.
+let sysAbout(which:I64):JSValue? {
+  let v = jsAbout(which)
+  if jsKind(v) == \'null\' { nil } else { .some(v) }
+}
+
+let sysAboutText(which:I64):Text? {
+  if let v = sysAbout(which) { .some(jsToText(v)) } else { nil }
+}
+
+let sysAboutInt(which:I64):I64? {
+  if let v = sysAbout(which) { .some(jsInt(v)) } else { nil }
 }
 '''

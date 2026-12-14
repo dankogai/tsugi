@@ -13,7 +13,9 @@
 // @ts-check
 
 import fs from "node:fs";
+import os from "node:os";
 import process from "node:process";
+import tty from "node:tty";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { command } from "./tsugi.js";
 
@@ -34,7 +36,8 @@ export function errno(e) {
 
 /**
  * The world as the shell has it, for a program with the command line
- * `args`: the standard streams, and files by the paths the program gives.
+ * `args`: the standard streams, files by the paths the program gives, the
+ * environment, and what `Sys` says.
  * @param {string[]} args
  * @returns {import("./tsugi.js").Host}
  */
@@ -55,7 +58,24 @@ export function shellHost(args) {
       }
     }
   };
+  /** @type {Record<string, string>} */
+  const env = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined) env[name] = value;
+  }
+  // Bun runs this file too, and says so.
+  const bun = process.versions.bun;
   return {
+    env,
+    terminal: (fd) => tty.isatty(fd),
+    about: {
+      platform: process.platform,
+      arch: process.arch,
+      host: bun ? "bun " + bun : "node " + process.versions.node,
+      pid: process.pid,
+      cwd: process.cwd(),
+      cpus: os.availableParallelism?.() ?? os.cpus().length,
+    },
     write: (bytes) => all(1, bytes),
     error: (bytes) => all(2, bytes),
     writeFile: (path, data) => {

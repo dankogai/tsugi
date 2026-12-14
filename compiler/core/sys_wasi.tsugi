@@ -1,0 +1,23 @@
+// ---- Sys under WASI ----
+
+// The rest of `Sys` for a program built for WASI, which does not say what
+// system or machine it runs on, nor more of the host.
+
+extend Sys {
+  // How the program was built: for WASI.
+  let ::target:Text = "wasi"
+
+  // The system it runs on, which WASI does not say: `"wasi"`, as CPython
+  // has it there.
+  let ::platform:Text = "wasi"
+
+  // The machine it runs on, which WASI does not say either.
+  let ::arch:Text = "wasm32"
+
+  // What only a JavaScript engine says: the engine and its version, the
+  // process, the working directory and the number of logical processors.
+  let ::host:Text? = nil
+  let ::pid:I64? = nil
+  let ::cwd:Text? = nil
+  let ::cpus:I64? = nil
+}

@@ -15,7 +15,8 @@
 #
 # The first runs it under wasmtime, which takes a module from a file: one
 # is written where temporary files go and removed when the program ends.
-# The program is let into the directories the compiler is. The second is
+# The program is let into the directories the compiler is, and given the
+# environment. The second is
 # bin/tsugi-js: a JavaScript engine builds the program in memory, for its
 # own BigInt, and runs it there, with nothing written.
 #
@@ -137,4 +138,4 @@ trap 'rm -rf "$work"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 fetching "$file" "$work/errors" build "$file" "$work/program.wasm" || exit $?
-wasmtime run --dir . --dir .. --dir / "$work/program.wasm" "$@"
+wasmtime run -S inherit-env --dir . --dir .. --dir / "$work/program.wasm" "$@"

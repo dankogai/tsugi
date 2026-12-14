@@ -210,7 +210,9 @@ itself, and has no arithmetic.
   `(I64):Bool` gives `(Int64):Bool`.
 - Inside a generic function, `T.name` is the name of what `T` is in that
   use of it, and `[T].name` of an array of them. `Self.name` works where
-  `Self` does.
+  `Self` does. So the compiler in tsugi has
+  [`typenameOf(x)`](Sys.md#typenameof), the name of the type of a value,
+  as a Text.
 - What is written before `.name` is a name, a name with its type
   arguments, `[T]`, `[K:V]` or any of these followed by `?`, and the
   arguments may be any types. A function type and a `T??` are asked by
@@ -2665,8 +2667,9 @@ module is run by itself, `wasmtime run bootstrap/tsugi.wasm --version`.
 An error is reported as `file:line:column: error: message`, and compilation
 stops at the first one. The compiled module imports `fd_write`, `fd_read`,
 `fd_close`, `path_open`, `path_create_directory`, `fd_fdstat_get`,
-`fd_prestat_get`, `fd_prestat_dir_name`,
-`proc_exit`, `args_sizes_get` and `args_get` from
+`fd_prestat_get`, `fd_prestat_dir_name`, `proc_exit`, `args_sizes_get`,
+`args_get`, `random_get`, `clock_time_get`, `poll_oneoff`,
+`environ_sizes_get` and `environ_get` from
 `wasi_snapshot_preview1`, exports `_start` and `memory`, and needs a runtime
 with the WebAssembly garbage collection proposal; a program that uses
 [`eval`](#evaluation) needs the exception handling proposal too. One built

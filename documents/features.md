@@ -98,6 +98,10 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `pow(x, y)`, `sqrt`, `cbrt`, `hypot(x, y)`, `sign`, `abs` and the rest;
   fdlibm's, ported to tsugi, each within an ulp or two; and `random()`,
   from WASI's `random_get`
+- [`Sys`](Sys.md), what a program can learn of where it runs: the
+  version, the system, the environment, the directories it is let into
+  and whether it writes to a terminal; and `typenameOf(x)`, the name of
+  the type of a value. Only the compiler in tsugi has them
 - [random](Random.md) values of every number type and `Bool`:
   `Bool::random()`, `I64::random(1 ... 6)`, `U8::random()`,
   `F64::random(from: a, to: b)`, `xs.shuffle()`, `s.shuffled()` and

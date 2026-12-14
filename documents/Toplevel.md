@@ -52,6 +52,7 @@ let main() {
 | `conj(z)` `proj(z)`           | as `z`                     | the conjugate of a complex number, and its projection |
 | `eval(source)`                | `Result<Value, Text>`      | runs tsugi source, as `global.eval`      |
 | `global`                      | `World`                    | the World that `eval` runs in            |
+| `typenameOf(x)`               | `Text`                     | the name of the type of `x`, as [Sys.md](Sys.md#typenameof) has it |
 
 A type's name called as a function converts to that type: `I64(x)`,
 `U8(x)`, `F64(x)`, `Byte(n)`, `Set(xs)`, `Text(x)`. Those are listed with their
@@ -429,6 +430,7 @@ Every standard type is known by its bare name, and several by two:
 | `SION`, `SIONError`                               | [SION.md](SION.md)                   |
 | `Date`                                            | [Date.md](Date.md)                   |
 | `Duration`, `DurationParts`, `Elapsing`           | [Duration.md](Duration.md)           |
+| `Sys`                                             | [Sys.md](Sys.md)                     |
 | `Sequence<T>`, `Iterator<T>`, `Lazy<T>`           | [Sequence.md](Sequence.md)           |
 | `Unit`                                            | [type.md](type.md)                   |
 | `World`, `Value`                                  | [World.md](World.md)                 |

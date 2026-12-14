@@ -1,0 +1,72 @@
+// ---- Sys, and the name of a type ----
+
+// More of core, which only the compiler in tsugi has, and which it gives
+// a program that names `Sys` or `typenameOf`: what a program can learn of
+// where it runs, and the name of the type of a value. stage0 has none of
+// it, so what it says in words is a Text. sys_wasi.tsugi and sys_js.tsugi
+// have the rest of `Sys`, what is said one way under WASI and another in
+// a JavaScript engine.
+
+// The name of the type of `value`, as `T.name` has it: of the type the
+// compiler sees, so a union's name and not that of the choice it holds.
+let typenameOf<T>(value:T):Text { textOf(T.name) }
+
+// Where a program runs. It has no values: what it says is its own, as
+// `Sys::version`.
+struct Sys {}
+
+extend Sys {
+  // The version of the compiler that built the program, as
+  // `tsugi --version` says it.
+  let ::version:Text = "0.1.0-dev"
+
+  // The environment variables, by name. One whose name or value is not
+  // UTF-8 is left out.
+  let ::environment:[Text:Text] = sysEnvironment()
+
+  // The environment variable `name`, or `nil` where it is not set.
+  let ::env(name:Text):Text? { Sys::environment[name] }
+
+  // The directories the program is let into, as the host names them. One
+  // whose name is not UTF-8 is left out.
+  let ::directories:[Text] = sysTexts(preopens())
+
+  // Whether the file descriptor `fd`, 0, 1 or 2 for the standard ones, is
+  // a terminal: a character device, as WASI says.
+  let ::isTerminal(fd:I64):Bool { fdKind(fd) == 2 }
+}
+
+// The pieces of `zs` that each end in a zero byte, those of them that are
+// UTF-8, as Texts.
+let sysTexts(zs:Bytes):[Text] {
+  var out:[Text] = []
+  var from = 0
+  for i in 0 ..< zs.count {
+    if zs[i].u8 != 0 { continue }
+    if let t = Text::fromUTF8(zs.slice(from, i)) { out.push(t) }
+    from = i + 1
+  }
+  out
+}
+
+// The environment, from `NAME=value` and a zero byte for each variable. A
+// name ends at its first `=`.
+let sysEnvironment():[Text:Text] {
+  var out:[Text:Text] = [:]
+  var from = 0
+  let zs = environ()
+  for i in 0 ..< zs.count {
+    if zs[i].u8 != 0 { continue }
+    var eq = from
+    while eq < i && zs[eq].u8 != 61 { eq += 1 }
+    if eq < i {
+      if let name = Text::fromUTF8(zs.slice(from, eq)) {
+        if let value = Text::fromUTF8(zs.slice(eq + 1, i)) {
+          out[name] = value
+        }
+      }
+    }
+    from = i + 1
+  }
+  out
+}

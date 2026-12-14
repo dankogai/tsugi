@@ -1,0 +1,45 @@
+// ---- Sys in a JavaScript engine ----
+
+// The rest of `Sys` for a program built with `--js`, as the host says it.
+// Its names are Node's. What the host does not say is as under WASI, or
+// `nil`: a page says nothing of the system it runs on.
+
+extend Sys {
+  // How the program was built: for a JavaScript engine.
+  let ::target:Text = "js"
+
+  // The system it runs on, as Node's `process.platform` names it:
+  // `"darwin"`, `"linux"`, `"win32"` and the rest.
+  let ::platform:Text = sysAboutText(0) ?? "wasi"
+
+  // The machine it runs on, as Node's `process.arch` names it: `"arm64"`,
+  // `"x64"` and the rest.
+  let ::arch:Text = sysAboutText(1) ?? "wasm32"
+
+  // The engine and its version, as `"deno 2.1.4"`.
+  let ::host:Text? = sysAboutText(2)
+
+  // The number of the process.
+  let ::pid:I64? = sysAboutInt(3)
+
+  // The working directory.
+  let ::cwd:Text? = sysAboutText(4)
+
+  // How many logical processors there are.
+  let ::cpus:I64? = sysAboutInt(5)
+}
+
+// What the host says of where the program runs, by the number it is
+// asked with, or `nil` where it says nothing.
+let sysAbout(which:I64):JSValue? {
+  let v = jsAbout(which)
+  if jsKind(v) == 'null' { nil } else { .some(v) }
+}
+
+let sysAboutText(which:I64):Text? {
+  if let v = sysAbout(which) { .some(jsToText(v)) } else { nil }
+}
+
+let sysAboutInt(which:I64):I64? {
+  if let v = sysAbout(which) { .some(jsInt(v)) } else { nil }
+}

@@ -19,11 +19,15 @@ let libraryModules = [
   'sha256',
 ]
 
-// Whether a file names what the eval library has: `World`, `eval` or
-// `global`, where it is not a field or a method (after a dot), a label or a
-// parameter (before a colon), a variable being declared, or something the
-// file declares itself.
-let wantsLibrary(toks:[lexer.Tok], parsed:ast.Program):Bool {
+// Whether a file names one of `upper` or `lower`, where it is not a field
+// or a method (after a dot), a label or a parameter (before a colon), a
+// variable being declared, or something the file declares itself.
+let names(
+  toks:[lexer.Tok],
+  parsed:ast.Program,
+  upper:[Bytes],
+  lower:[Bytes],
+):Bool {
   var own:[Bytes] = []
   for d in parsed.types { own.push(d.short) }
   for d in parsed.fns { own.push(d.short) }
@@ -31,9 +35,9 @@ let wantsLibrary(toks:[lexer.Tok], parsed:ast.Program):Bool {
   for i in 0 ..< toks.count {
     let t = toks[i]
     let named = if t.kind == .upper {
-      t.text == 'World'
+      ast.has(upper, t.text)
     } else {
-      t.kind == .lower && (t.text == 'eval' || t.text == 'global')
+      t.kind == .lower && ast.has(lower, t.text)
     }
     if !named || ast.has(own, t.text) { continue }
     if i > 0 && ast.has(['.', 'let', 'var'], toks[i - 1].text) { continue }
@@ -51,6 +55,9 @@ struct Loader {
   .program:ast.Program,
   .loaded:[Bytes] = [],
   .library:Bool = false,
+  // Whether a file names `Sys` or `typenameOf`, which are more of core
+  // that a program has only then.
+  .sys:Bool = false,
   // The tokens of each file read, by its path.
   .lexed:[Bytes:[lexer.Tok]] = [:],
   // `tsugi.lock`, beside the main file.
@@ -87,8 +94,12 @@ extend Loader {
       j += 1
     }
     let parsed = parser.parse(toks, mod, hidden, operators: imported)
-    if !hidden && mod != 'core' && wantsLibrary(toks, parsed) {
-      .library = true
+    if !hidden && mod != 'core' {
+      // What the eval library has: `World`, `eval` and `global`.
+      if names(toks, parsed, ['World'], ['eval', 'global']) {
+        .library = true
+      }
+      if names(toks, parsed, ['Sys'], ['typenameOf']) { .sys = true }
     }
     for t in parsed.types { .program.types.push(t) }
     for a in parsed.aliases { .program.aliases.push(a) }
@@ -226,6 +237,16 @@ export let load(path:Bytes, js:Bool = false):ast.Program {
   if loader.library {
     loader.add('world.tsugi', 'core', library.source('world'), true)
     loader.add('value.tsugi', 'core', library.source('value'), true)
+  }
+  // And `Sys`, for a program that names it: stage0 has none of it, so a
+  // program that does not is the same module from either compiler.
+  if loader.sys {
+    loader.add('sys.tsugi', 'core', corelib.sys)
+    if js {
+      loader.add('sys_js.tsugi', 'core', corelib.sysJS)
+    } else {
+      loader.add('sys_wasi.tsugi', 'core', corelib.sysWASI)
+    }
   }
   // core's come before everyone else's, which may wait at their tops.
   var main:ast.FnDecl? = nil

@@ -50,7 +50,7 @@ Deno asks before a program reaches a server. `bin/tsugi-js` does not
 allow it beforehand; to do so, run the host with what it may reach:
 
 ```sh
-deno run --allow-read --allow-write --allow-env=TSUGI_WASM \
+deno run --allow-read --allow-write --allow-env \
   --allow-net=example.com host/deno.js --js program.tsugi
 ```
 
@@ -99,9 +99,11 @@ const status = run(wasm, memoryHost({
 - A `Host` is what a program sees of the world: `write` and `error` take
   what it prints, `args` is its command line, `stdin` fills a buffer,
   and `readFile`, `writeFile` and `makeDirectory` are its files and
-  directories. `memoryHost` makes one
-  that is all in memory; `shellHost` of `deno.js` and of `node.js` is the
-  shell's.
+  directories. `env`, `terminal` and `about`, if it has them, are its
+  environment, which of its standard streams are terminals, and what
+  [`Sys`](../documents/Sys.md) says of where it runs. `memoryHost` makes
+  one that is all in memory; `shellHost` of `deno.js` and of `node.js` is
+  the shell's.
 - `load(name)`, if a `Host` has it, gives the
   [JavaScript module](../documents/JavaScript.md) that a program uses by
   that name, its path from the program's main file: what `import()`

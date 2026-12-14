@@ -32,7 +32,8 @@ deno task tsugi0 run ../compiler/main.tsugi build tests/expr.tsugi
 | `dump.tsugi`    | a tree as text, for comparing           | same text as `dump.ts`             |
 | `emit.tsugi`    | the checked tree to WAT                 | same WAT as `emit.ts`              |
 | `runtime.tsugi` | the WAT prelude                         | made from `runtime.ts`             |
-| `corelib.tsugi` | the source of `core`                    | made from `core.tsugi`, the two of `BigInt` and the two of `Promise` |
+| `corelib.tsugi` | the source of `core`                    | made from `core.tsugi`, the two of `BigInt` and the two of `Promise`, and `core/` |
+| `core/`         | more of `core`: [`Sys`](../documents/Sys.md) and `typenameOf` | its own; stage0 has none of it |
 | `assemble.tsugi` | WAT to a wasm module                   | same bytes as stage0's assembler   |
 | `main.tsugi`    | command line: `tokens`, `tree`, `check`, `wat`, `build`, `needs` |           |
 
@@ -42,8 +43,11 @@ repository, and on the samples in `compiler/tests`, and has the compiler
 build itself twice over. The compiler carries the runtime prelude and the
 source of `core` inside itself: `runtime.tsugi` and `corelib.tsugi` are
 written by `deno task embed`, which is to be run after changing `runtime.ts`,
-`core.tsugi` or one of the other files of core in `stage0`, and a test
-fails if it was not.
+`core.tsugi` or one of the other files of core in `stage0` or in
+`compiler/core`, and a test fails if it was not. Those of `compiler/core`
+are more of core that only this compiler has, in Text literals, which
+stage0 does not read: a program has them when it names `Sys` or
+`typenameOf`, so any other is the same module from either compiler.
 
 `bootstrap/tsugi.wasm` is a compiler built earlier, kept so that the
 compiler can be built without stage0. It need not be the newest, only able

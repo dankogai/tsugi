@@ -39,6 +39,13 @@
  *             programs that use none
  *   fetch     what a program's `fetch` asks a server with, in place of
  *             the engine's own `fetch`, and called as that is
+ *   env       the environment variables, by name; none if it is not given
+ *   terminal  whether standard input (0), output (1) or error (2) is a
+ *             terminal; none is if it is not given
+ *   about     what `Sys` of a program built with `--js` says of where it
+ *             runs, as Node names it: `platform` and `arch`, `host`, the
+ *             engine and its version, `pid`, `cwd` and `cpus`. What is
+ *             missing is `nil` to the program
  * @typedef {{
  *   write: (bytes: Uint8Array) => void,
  *   error: (bytes: Uint8Array) => void,
@@ -49,6 +56,9 @@
  *   makeDirectory: (path: string) => number,
  *   load?: (name: string) => Promise<Record<string, unknown>>,
  *   fetch?: typeof fetch,
+ *   env?: Record<string, string>,
+ *   terminal?: (fd: number) => boolean,
+ *   about?: About,
  * }} Host
  */
 
@@ -166,11 +176,36 @@ function unfit(x, wanted) {
   );
 }
 
+/**
+ * @typedef {{
+ *   platform?: string,
+ *   arch?: string,
+ *   host?: string,
+ *   pid?: number,
+ *   cwd?: string,
+ *   cpus?: number,
+ * }} About
+ */
+
+// What `about` gives, by the number core asks with.
+const ABOUT = /** @type {const} */ ([
+  "platform",
+  "arch",
+  "host",
+  "pid",
+  "cwd",
+  "cpus",
+]);
+
 // The values of this engine, for a program that uses the functions of a
 // JavaScript module: what the module `value` of its imports is. `memory`
-// gives the program's memory, which text and bytes cross through.
-/** @param {() => WebAssembly.Memory} memory */
-export function jsValue(memory) {
+// gives the program's memory, which text and bytes cross through, and
+// `about` what the host says of where the program runs.
+/**
+ * @param {() => WebAssembly.Memory} memory
+ * @param {About} [about]
+ */
+export function jsValue(memory, about = {}) {
   // What `part` gathers, and the bytes that `copy` hands over.
   /** @type {Uint8Array[]} */
   let parts = [];
@@ -213,6 +248,12 @@ export function jsValue(memory) {
       );
     },
     null: () => NULL,
+    // One thing the host says of where the program runs: a string, or a
+    // number as a BigInt; or null where it says nothing.
+    about: (which) => {
+      const x = about[ABOUT[Number(which)]];
+      return typeof x === "number" ? BigInt(x) : x ?? NULL;
+    },
     out: real,
     bool: (b) => b !== 0,
     truth: (x) => typeof x === "boolean" ? (x ? 1 : 0) : unfit(x, "a Bool"),
@@ -418,6 +459,9 @@ function prepare(host) {
   const BADF = 8;
   const encoder = new TextEncoder();
   const argv = host.args.map((a) => encoder.encode(a + "\0"));
+  const environ = Object.entries(host.env ?? {}).map(([name, value]) =>
+    encoder.encode(name + "=" + value + "\0")
+  );
   // Open files: their contents and how far they have been read.
   /** @type {Map<number, { data: Uint8Array, at: number }>} */
   const files = new Map();
@@ -468,7 +512,7 @@ function prepare(host) {
   }, (e) => {
     if (!over) failed(e);
   }, host.fetch ?? ((url, how) => fetch(url, how)));
-  const value = jsValue(() => memory);
+  const value = jsValue(() => memory, host.about);
   /** @type {Record<string, (...given: any[]) => number>} */
   const wasi = {
     fd_read(fd, iovs, iovsLen, nread) {
@@ -511,9 +555,16 @@ function prepare(host) {
     },
     // Only the kind is asked for: 4, a regular file, which is all that
     // `readFile` hands over.
+    // A file is a file, 4, and a standard stream a character device, 2,
+    // if it is a terminal, or else a kind the host does not say, 0.
     fd_fdstat_get(fd, into) {
-      if (!files.has(fd) && !writing.has(fd)) return BADF;
-      new Uint8Array(memory.buffer, into, 24).fill(0)[0] = 4;
+      const stdio = fd >= 0 && fd <= 2;
+      if (!stdio && !files.has(fd) && !writing.has(fd)) return BADF;
+      new Uint8Array(memory.buffer, into, 24).fill(0)[0] = !stdio
+        ? 4
+        : host.terminal?.(fd)
+        ? 2
+        : 0;
       return 0;
     },
     fd_prestat_get(fd, into) {
@@ -577,6 +628,23 @@ function prepare(host) {
       const view = new DataView(memory.buffer);
       view.setUint32(count, argv.length, true);
       view.setUint32(size, argv.reduce((n, a) => n + a.length, 0), true);
+      return 0;
+    },
+    environ_sizes_get(count, size) {
+      const view = new DataView(memory.buffer);
+      view.setUint32(count, environ.length, true);
+      view.setUint32(size, environ.reduce((n, e) => n + e.length, 0), true);
+      return 0;
+    },
+    environ_get(pointers, buffer) {
+      const view = new DataView(memory.buffer);
+      for (let i = 0; i < environ.length; i++) {
+        view.setUint32(pointers + i * 4, buffer, true);
+        new Uint8Array(memory.buffer, buffer, environ[i].length).set(
+          environ[i],
+        );
+        buffer += environ[i].length;
+      }
       return 0;
     },
     random_get(buffer, len) {
@@ -752,7 +820,8 @@ export async function runAsync(wasm, host) {
  * reads from and writes to, `input` as its standard input, and what it
  * prints handed to `write` and `error`, or dropped. `load` is how it gets
  * a JavaScript module, which is nothing in memory, if it does, and `fetch`
- * what it asks a server with, if not the engine's.
+ * what it asks a server with, if not the engine's. `env` and `about` are
+ * the Host's, if they are given.
  * @param {{
  *   files?: Map<string, Uint8Array>,
  *   args?: string[],
@@ -761,6 +830,8 @@ export async function runAsync(wasm, host) {
  *   error?: (bytes: Uint8Array) => void,
  *   load?: Host["load"],
  *   fetch?: Host["fetch"],
+ *   env?: Host["env"],
+ *   about?: Host["about"],
  * }} [given]
  * @returns {Host}
  */
@@ -788,6 +859,8 @@ export function memoryHost(given = {}) {
     makeDirectory: () => 0,
     load: given.load,
     fetch: given.fetch,
+    env: given.env,
+    about: given.about,
   };
 }
 

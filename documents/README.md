@@ -37,6 +37,7 @@ Each standard type has a page of its own:
 | [Date.md](Date.md)                   | `Date`: a moment, its calendar and its text  |
 | [Duration.md](Duration.md)           | `Duration`: a length of time                 |
 | [Random.md](Random.md)               | `Random`, `random`, `shuffle` and streams    |
+| [Sys.md](Sys.md)                     | `Sys`, where a program runs, and `typenameOf` |
 | [Tuple.md](Tuple.md)                 | `(A, B)`                                     |
 | [Vector.md](Vector.md)               | `VI32x4` and the other vectors of 128 bits   |
 | [World.md](World.md)                 | `World`, `Value`, `eval` and `global`        |

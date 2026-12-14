@@ -4,11 +4,12 @@
 //   runtime.tsugi  the runtime prelude, the WAT of runtime.ts
 //   corelib.tsugi  the sources of core.tsugi, bigint.tsugi,
 //                  bigint_js.tsugi, promise.tsugi, promise_js.tsugi and
-//                  value_js.tsugi
+//                  value_js.tsugi, and of ../compiler/core, the more of
+//                  core that only the compiler in tsugi has
 //   library.tsugi  the sources of the eval library
 //
 // Run it with `deno task embed` after changing runtime.ts, one of those
-// six or a file of the eval library.
+// files or a file of the eval library.
 
 import {
   RUNTIME_FUNCS,
@@ -73,17 +74,22 @@ export function corelibTsugi(): string {
   return "// The source of `core`, the module that is part of every program,\n" +
     "// of the two files either of which is its BigInt, of the two either\n" +
     "// of which is its Promise, and of what a program built for a\n" +
-    "// JavaScript engine has besides.\n" +
+    "// JavaScript engine has besides; and of `Sys`, which only this\n" +
+    "// compiler has.\n" +
     "//\n" +
     "// This file is made from core.tsugi, bigint.tsugi, bigint_js.tsugi,\n" +
-    "// promise.tsugi, promise_js.tsugi and value_js.tsugi of stage0 by\n" +
+    "// promise.tsugi, promise_js.tsugi and value_js.tsugi of stage0, and\n" +
+    "// sys.tsugi, sys_wasi.tsugi and sys_js.tsugi of compiler/core, by\n" +
     "// `deno task embed`. Change them there.\n\n" +
     lines("source", read("core.tsugi")) + "\n" +
     lines("bigint", read("bigint.tsugi")) + "\n" +
     lines("bigintJS", read("bigint_js.tsugi")) + "\n" +
     lines("promise", read("promise.tsugi")) + "\n" +
     lines("promiseJS", read("promise_js.tsugi")) + "\n" +
-    lines("valueJS", read("value_js.tsugi"));
+    lines("valueJS", read("value_js.tsugi")) + "\n" +
+    lines("sys", read("../compiler/core/sys.tsugi")) + "\n" +
+    lines("sysWASI", read("../compiler/core/sys_wasi.tsugi")) + "\n" +
+    lines("sysJS", read("../compiler/core/sys_js.tsugi"));
 }
 
 // The sources of the eval library, which the compiler hands a program that

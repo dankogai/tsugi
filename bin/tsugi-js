@@ -23,7 +23,7 @@ if [ -z "$engine" ]; then
 fi
 case "$engine" in
 deno)
-  exec deno run --allow-read --allow-write --allow-env=TSUGI_WASM \
+  exec deno run --allow-read --allow-write --allow-env \
     "$here/../host/deno.js" "$@"
   ;;
 node | bun)

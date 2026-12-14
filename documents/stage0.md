@@ -108,7 +108,8 @@ Some things differ by necessity:
   anywhere in particular, so the compiler carries the text of `core.tsugi`
   in `corelib.tsugi`, which `embed.ts` also writes, as one literal too,
   with `bigint.tsugi`, `bigint_js.tsugi` and the other files of core as
-  more.
+  more, and those of `compiler/core`, which only that compiler has:
+  [`Sys`](Sys.md) and `typenameOf`.
   It writes `library.tsugi` as well, the sources of the
   [eval library](#the-eval-library), a literal each. A test checks that
   the three files are what `embed.ts` would write now.

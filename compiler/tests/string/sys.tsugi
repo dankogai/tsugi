@@ -1,0 +1,23 @@
+// `Sys` and `typenameOf`, which only the compiler in tsugi has. What `Sys`
+// says differs from one machine to another, so this says only what is the
+// same on every one: under wasmtime with the directory `.` alone and no
+// environment, and in a JavaScript engine, as sys.js.out has it.
+
+recursive union Tree { .leaf(I64), .node(Tree, Tree) }
+struct Pair<A, B> { .first:A, .second:B }
+
+say("0: ", Sys::target)
+say("1: ", Sys::platform == "wasi", " ", Sys::arch == "wasm32")
+say("2: ", Sys::host == nil, " ", Sys::pid == nil, " ", Sys::cwd == nil)
+say("3: ", Sys::cpus == nil)
+say("4: ", Sys::directories)
+say("5: ", Sys::environment.count == 0)
+say("6: ", Sys::env("TSUGI_NO_SUCH_VARIABLE"))
+say("7: ", Sys::isTerminal(1), " ", Sys::isTerminal(2))
+say("8: ", typenameOf(1), " ", typenameOf(1.5), " ", typenameOf("text"))
+let none:I64? = nil
+say("9: ", typenameOf([1: 'a']), " ", typenameOf(3^))
+say("10: ", typenameOf(none))
+let pair = Pair(first: 1, second: "b")
+say("11: ", typenameOf(Tree.leaf(1)), " ", typenameOf(pair))
+say("12: ", typenameOf({ (x:I64) in x > 0 }), " ", typenameOf((1, true)))

@@ -1451,3 +1451,18 @@ platform as `"wasi"` where it cannot tell, and what only a JavaScript
 engine knows, as `nil` elsewhere. Dan's two changes to it: `Sys` is of
 the compiler in tsugi alone, so it speaks in `Text`; and beside it
 `typenameOf<T>(value:T):Text` at the top level.
+
+"Start implementing typenameOf and Sys": they are more of core that only
+the compiler in tsugi has, in `compiler/core`, which `deno task embed`
+carries into it with the rest of core. A program has them when one of
+its files names `Sys` or `typenameOf`, as it has the eval library when
+it names `eval`, so every other program is still the same module from
+either compiler. The runtime, which both share, asks WASI for the
+environment and for the directories the program is let into, and what
+kind of thing a file descriptor is; the JavaScript host gives the
+environment too, and with `--js` says the system, the machine, the
+engine, the process, the working directory and the processors, which
+WASI does not. `bin/tsugi run` and `bin/tsugi-js` now give a program the
+environment. `typenameOf(x)` is `T.name` as a Text. What is left, `Sys`
+in the World of `eval` and the Bytes of what is not UTF-8, is in
+[TODO.md](TODO.md).

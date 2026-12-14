@@ -1,8 +1,7 @@
 // The host of a tsugi program on Deno: the world as the shell has it, and
 // run by itself, tsugi.js's command line.
 //
-//   deno run --allow-read --allow-write --allow-env=TSUGI_WASM \
-//     deno.js FILE.wasm [ARG...]
+//   deno run --allow-read --allow-write --allow-env deno.js FILE.wasm [ARG...]
 //   ... deno.js [--js] FILE.tsugi [ARG...]
 //
 // The second builds the program in memory, with the compiler kept in
@@ -30,14 +29,38 @@ export function errno(e) {
   return 29;
 }
 
+// Deno's names for a system and a machine, as Node has them.
+/** @type {Record<string, string>} */
+const PLATFORM = { windows: "win32" };
+/** @type {Record<string, string>} */
+const ARCH = { x86_64: "x64", aarch64: "arm64" };
+
+/**
+ * Whether Deno was let do this, without asking whoever runs it.
+ * @param {Deno.PermissionDescriptor} what
+ */
+const granted = (what) => Deno.permissions.querySync(what).state === "granted";
+
 /**
  * The world as the shell has it, for a program with the command line
- * `args`: the standard streams, and files by the paths the program gives.
+ * `args`: the standard streams, files by the paths the program gives, the
+ * environment if Deno was let read it, and what `Sys` says.
  * @param {string[]} args
  * @returns {import("./tsugi.js").Host}
  */
 export function shellHost(args) {
+  const streams = [Deno.stdin, Deno.stdout, Deno.stderr];
   return {
+    env: granted({ name: "env" }) ? Deno.env.toObject() : {},
+    terminal: (fd) => streams[fd]?.isTerminal() ?? false,
+    about: {
+      platform: PLATFORM[Deno.build.os] ?? Deno.build.os,
+      arch: ARCH[Deno.build.arch] ?? Deno.build.arch,
+      host: "deno " + Deno.version.deno,
+      pid: Deno.pid,
+      cwd: granted({ name: "read" }) ? Deno.cwd() : undefined,
+      cpus: navigator.hardwareConcurrency,
+    },
     write: (bytes) => {
       try {
         Deno.stdout.writeSync(bytes);

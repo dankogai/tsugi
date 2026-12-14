@@ -1,0 +1,13 @@
+0: wasi
+1: true true
+2: true true true
+3: true
+4: [.]
+5: true
+6: nil
+7: false false
+8: Int64 Float64 Text
+9: [Int64:Bytes] Int64^
+10: Int64?
+11: Tree Pair<Int64, Text>
+12: (Int64):Bool (Int64, Bool)

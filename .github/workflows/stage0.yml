@@ -1,6 +1,7 @@
 # stage0, the compiler in TypeScript that tsugi was first built with, and its
 # golden tests, which take about an hour. It runs on Ubuntu for each push to
-# main and each pull request that changes a file in stage0/, and when asked,
+# main and each pull request that changes a file in stage0/, or in
+# compiler/core/, which is embedded with core.tsugi, and when asked,
 # from the Actions tab or by `gh workflow run stage0.yml`, on Ubuntu unless
 # asked for macOS or both.
 name: stage0
@@ -8,9 +9,9 @@ name: stage0
 on:
   push:
     branches: [main]
-    paths: [stage0/**]
+    paths: [stage0/**, compiler/core/**]
   pull_request:
-    paths: [stage0/**]
+    paths: [stage0/**, compiler/core/**]
   workflow_dispatch:
     inputs:
       os:

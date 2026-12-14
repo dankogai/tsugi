@@ -140,10 +140,11 @@ function compiler(): Uint8Array {
 }
 
 // The tests in compiler/tests/string have `String` literals in them, which
-// stage0 does not read: bootstrap/test.sh runs those.
+// stage0 does not read: bootstrap/test.sh runs those. So has the more of
+// core in compiler/core, which only the compiler in tsugi has.
 const files = [
   ...sources("compiler/").filter((f) =>
-    !f.startsWith("compiler/tests/string/")
+    !f.startsWith("compiler/tests/string/") && !f.startsWith("compiler/core/")
   ),
   ...sources("stage0/tests/"),
   "stage0/core.tsugi",

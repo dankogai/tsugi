@@ -8,14 +8,16 @@
 #      stage0/test.ts describes, the examples, and the tests of `String`
 #      literals in compiler/tests/string;
 #   4. a program reads files by paths that begin with `..` and with `/`;
-#   5. `bin/tsugi run` builds a program and runs it, and `--version`
-#      says the version that stage0 does and the commit of the checkout;
+#   5. `bin/tsugi run` builds a program and runs it, with the environment,
+#      `--version` says the version that stage0 does and the commit of the
+#      checkout, and `Sys::version` says the same version;
 #   6. where there is Deno, Node or Bun, the tests of BigInt and of Promise
 #      are built with `--js` and run by bin/tsugi-js, a JavaScript engine's
 #      BigInt and Promise in place of tsugi's own, and must print the same;
-#      and `fetch`, which only such an engine has, what fetch.js.out says;
-#      and the tests whose names begin with `js`, which use the functions
-#      of JavaScript modules and are built no other way.
+#      and `fetch`, which only such an engine has, what fetch.js.out says,
+#      and `Sys`, what sys.js.out says; and the tests whose names begin
+#      with `js`, which use the functions of JavaScript modules and are
+#      built no other way.
 #
 # Run it from anywhere: sh bootstrap/test.sh
 #
@@ -214,6 +216,19 @@ if [ -z "$want" ] || [ "$got" != "$want" ]; then
 fi
 echo "ok   tsugi --version: $got"
 
+# A program that names `Sys` is told the version the compiler says, and
+# `bin/tsugi run` gives it the environment.
+echo 'say(Sys::version, " ", Sys::env("TSUGI_TEST_SYS"))' >"$work/sys.tsugi"
+got=$(TSUGI_TEST_SYS=given TSUGI_WASM="$work/build/3.wasm" \
+  "$root/bin/tsugi" run "$work/sys.tsugi")
+want=$(sed -n 's/^const VERSION = "\(.*\)";$/\1 some(given)/p' \
+  "$root/stage0/main.ts")
+if [ "$got" != "$want" ]; then
+  echo "FAIL Sys::version and the environment: $got, not $want" >&2
+  exit 1
+fi
+echo "ok   Sys::version and the environment: $got"
+
 # A program built with `--js` has the BigInt and the Promise of a
 # JavaScript engine, and prints what it does with tsugi's own; with a
 # NAME.js.out, it prints that instead. It needs such an engine to run: each
@@ -228,7 +243,7 @@ for engine in deno node bun; do
   command -v "$engine" >/dev/null 2>&1 || continue
   ran=$((ran + 1))
   for source in bigint*.tsugi async*.tsugi promise*.tsugi fetch.tsugi \
-    js*.tsugi js*/main.tsugi; do
+    sys.tsugi js*.tsugi js*/main.tsugi; do
     base=${source%.tsugi}
     name=${base%/main}
     if [ -f "$name.err" ]; then

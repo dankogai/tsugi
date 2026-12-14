@@ -148,6 +148,10 @@ export const RUNTIME_FUNCS = `
     (func $%wasi.clock_time_get (param i32 i64 i32) (result i32)))
   (import "wasi_snapshot_preview1" "poll_oneoff"
     (func $%wasi.poll_oneoff (param i32 i32 i32 i32) (result i32)))
+  (import "wasi_snapshot_preview1" "environ_sizes_get"
+    (func $%wasi.environ_sizes_get (param i32 i32) (result i32)))
+  (import "wasi_snapshot_preview1" "environ_get"
+    (func $%wasi.environ_get (param i32 i32) (result i32)))
   (memory (export "memory") 1)
   (global $%rt.failed (mut i32) (i32.const 0))
   (global $%rt.argc (mut i32) (i32.const -1))
@@ -504,6 +508,96 @@ export const RUNTIME_FUNCS = `
         (br $copy)))
     (ref.as_non_null (local.get $r)))
 
+  ;; $n bytes of memory from $p, as Bytes.
+  (func $%rt.fromMemory (param $p i32) (param $n i32) (result (ref $Bytes))
+    (local $r (ref null $Bytes)) (local $j i32)
+    (local.set $r (array.new_default $Bytes (local.get $n)))
+    (block $copied
+      (loop $copy
+        (br_if $copied (i32.ge_u (local.get $j) (local.get $n)))
+        (array.set $Bytes (local.get $r) (local.get $j)
+          (i32.load8_u (i32.add (local.get $p) (local.get $j))))
+        (local.set $j (i32.add (local.get $j) (i32.const 1)))
+        (br $copy)))
+    (ref.as_non_null (local.get $r)))
+
+  ;; The environment as WASI gives it: each variable, \`NAME=value\`, and a
+  ;; zero byte after it. Every call grows memory to hold the pointers to
+  ;; them and them, so only one should be made; nothing if it fails.
+  (func $%rt.environ (result (ref $Bytes))
+    (local $base i32) (local $at i32)
+    (if (call $%wasi.environ_sizes_get (i32.const 0) (i32.const 4))
+      (then (return (array.new_default $Bytes (i32.const 0)))))
+    (local.set $base (memory.grow (i32.shr_u
+      (i32.add (i32.const 65535) (i32.add (i32.load (i32.const 4))
+        (i32.mul (i32.load (i32.const 0)) (i32.const 4))))
+      (i32.const 16))))
+    (if (i32.eq (local.get $base) (i32.const -1))
+      (then (return (array.new_default $Bytes (i32.const 0)))))
+    (local.set $base (i32.shl (local.get $base) (i32.const 16)))
+    (local.set $at (i32.add (local.get $base)
+      (i32.mul (i32.load (i32.const 0)) (i32.const 4))))
+    (if (call $%wasi.environ_get (local.get $base) (local.get $at))
+      (then (return (array.new_default $Bytes (i32.const 0)))))
+    (call $%rt.fromMemory (local.get $at) (i32.load (i32.const 4))))
+
+  ;; The names of the directories the host opened for the program, in the
+  ;; order of their descriptors, each with a zero byte after it: counted
+  ;; once, and then copied into Bytes of that length.
+  (func $%rt.preopens (result (ref $Bytes))
+    (local $r (ref null $Bytes)) (local $fd i32) (local $m i32)
+    (local $at i32) (local $i i32) (local $copying i32)
+    (local.set $r (array.new_default $Bytes (i32.const 0)))
+    (block $both
+      (loop $pass
+        (local.set $fd (i32.const 3))
+        (local.set $at (i32.const 0))
+        (block $known
+          (loop $each
+            ;; Its kind at 0, 0 for a directory, and the length of its name
+            ;; at 4; the first descriptor the host did not open ends them.
+            (br_if $known
+              (call $%wasi.fd_prestat_get (local.get $fd) (i32.const 0)))
+            (block $no
+              (br_if $no (i32.load8_u (i32.const 0)))
+              (local.set $m (i32.load (i32.const 4)))
+              (br_if $no (i32.gt_u (local.get $m) (i32.const 32000)))
+              (br_if $no (call $%wasi.fd_prestat_dir_name
+                (local.get $fd) (i32.const 32784) (local.get $m)))
+              (if (local.get $copying)
+                (then
+                  (local.set $i (i32.const 0))
+                  (block $copied
+                    (loop $copy
+                      (br_if $copied (i32.ge_u (local.get $i) (local.get $m)))
+                      (array.set $Bytes (local.get $r)
+                        (i32.add (local.get $at) (local.get $i))
+                        (i32.load8_u
+                          (i32.add (i32.const 32784) (local.get $i))))
+                      (local.set $i (i32.add (local.get $i) (i32.const 1)))
+                      (br $copy)))))
+              (local.set $at (i32.add (local.get $at)
+                (i32.add (local.get $m) (i32.const 1)))))
+            (local.set $fd (i32.add (local.get $fd) (i32.const 1)))
+            (br $each)))
+        (br_if $both (local.get $copying))
+        (local.set $copying (i32.const 1))
+        (local.set $r (array.new_default $Bytes (local.get $at)))
+        (br $pass)))
+    (ref.as_non_null (local.get $r)))
+
+  ;; What the descriptor $fd is, as the first byte of what fd_fdstat_get
+  ;; writes says: 2 for a character device, a terminal among them, 4 for
+  ;; a file, 0 for what the host does not say. Less than 0, the host's
+  ;; number for why it cannot say, made negative.
+  (func $%rt.fdKind (param $fd i64) (result i64)
+    (local $e i32)
+    (local.set $e (call $%wasi.fd_fdstat_get
+      (i32.wrap_i64 (local.get $fd)) (i32.const 0)))
+    (if (local.get $e)
+      (then (return (i64.sub (i64.const 0) (i64.extend_i32_u (local.get $e))))))
+    (i64.extend_i32_u (i32.load8_u (i32.const 0))))
+
   (func $%rt.write (param $ptr i32) (param $len i32)
     (i32.store (i32.const 0) (local.get $ptr))
     (i32.store (i32.const 4) (local.get $len))
@@ -752,6 +846,7 @@ export const RUNTIME_JS_IMPORTS = "\n" +
     (func $%rt.jsAdopt (param (ref extern)) (result (ref extern))))
   (import "promise" "value"
     (func $%rt.jsSettled (param (ref extern)) (result (ref extern))))
+  (import "value" "about" (func $%rt.jsAbout (param i64) (result (ref extern))))
   (import "value" "part" (func $%jv.part (param i32 i32)))
   (import "value" "string" (func $%jv.string (result (ref extern))))
   (import "value" "bytes" (func $%jv.bytes (result (ref extern))))

@@ -1,0 +1,187 @@
+// CSV: rows of fields, as RFC 4180 writes them.
+//
+//   use { CSV } from './modules/csv.tsugi'
+//
+//   CSV::parse("name,age\nDan,30")   // .ok([[name, age], [Dan, 30]])
+//   CSV::records("name,age\nDan,30") // .ok([[age: 30, name: Dan]])
+//   CSV::write([["a,b", "c"]])       // "\"a,b\",c\n"
+//
+// A field is separated from the next by a comma, or by what `separator:`
+// says, `'\t'` for TSV; a row from the next by a line feed, or a carriage
+// return and one. A field in double quotes may hold the separator, line
+// ends and quotes, each of those written twice.
+
+// What is wrong with a CSV text, and on which line of it.
+export union CSVError {
+  // A quoted field that is not closed before the text ends.
+  .unclosedQuote(line:I64),
+  // Something other than the separator or a line end after a closing quote.
+  .textAfterQuote(line:I64),
+}
+
+extend CSVError:Printable {
+  let .text():Text {
+    match self {
+      .unclosedQuote(line) => `line ${line}: a quote is not closed`,
+      .textAfterQuote(line) => `line ${line}: text after a closing quote`,
+    }
+  }
+}
+
+extend CSVError:Equatable {
+  let .equals(b:CSVError):Bool { self.text() == b.text() }
+}
+
+// The functions of CSV, a namespace: it has no values.
+export struct CSV {}
+
+extend CSV {
+  // The rows of `text`, each an array of its fields. An empty line is a row
+  // of no fields; the line end after the last row may be there or not.
+  export let ::parse(
+    text:Text,
+    separator:Byte = ',',
+  ):Result<[[Text]], CSVError> {
+    let bs = text.bytes
+    let n = bs.count
+    var rows:[[Text]] = []
+    var row:[Text] = []
+    var field:[Byte] = []
+    var line = 1
+    // Whether the row has begun: a field has been read into it, or a
+    // separator.
+    var begun = false
+    var i = 0
+    while i < n {
+      let b = bs[i]
+      if b == '"' && field.count == 0 {
+        // A quoted field, to its closing quote.
+        let first = line
+        i += 1
+        var closed = false
+        while i < n {
+          let c = bs[i]
+          if c == '"' {
+            if i + 1 < n && bs[i + 1] == '"' {
+              field.push('"')
+              i += 2
+              continue
+            }
+            closed = true
+            i += 1
+            break
+          }
+          if c == '\n' { line += 1 }
+          field.push(c)
+          i += 1
+        }
+        if !closed { return .err(.unclosedQuote(line: first)) }
+        begun = true
+        if i < n && bs[i] != separator && bs[i] != '\n' && bs[i] != '\r' {
+          return .err(.textAfterQuote(line: line))
+        }
+        continue
+      }
+      if b == separator {
+        row.push(csvText(field))
+        field = []
+        begun = true
+        i += 1
+        continue
+      }
+      if b == '\n' || b == '\r' {
+        if begun || field.count > 0 { row.push(csvText(field)) }
+        rows.push(row)
+        row = []
+        field = []
+        begun = false
+        line += 1
+        // A carriage return and a line feed are one line end.
+        if b == '\r' && i + 1 < n && bs[i + 1] == '\n' { i += 1 }
+        i += 1
+        continue
+      }
+      field.push(b)
+      begun = true
+      i += 1
+    }
+    if begun || field.count > 0 {
+      row.push(csvText(field))
+      rows.push(row)
+    }
+    .ok(rows)
+  }
+
+  // The rows after the first, each a map from the name its column has in
+  // the first row to its field. A field past the names has none, and is
+  // left out; so is a name past the fields.
+  export let ::records(
+    text:Text,
+    separator:Byte = ',',
+  ):Result<[[Text:Text]], CSVError> {
+    match CSV::parse(text, separator: separator) {
+      .err(why) => .err(why),
+      .ok(rows) => {
+        if rows.count == 0 { return .ok([]) }
+        let names = rows[0]
+        var out:[[Text:Text]] = []
+        for row in rows.shift() {
+          var record:[Text:Text] = [:]
+          let n = if row.count < names.count { row.count } else { names.count }
+          for i in 0 ..< n {
+            record[names[i]] = row[i]
+          }
+          out.push(record)
+        }
+        .ok(out)
+      }
+    }
+  }
+
+  // The text of `rows`, each ending in a line feed, or with `crlf: true` in
+  // a carriage return and a line feed, as RFC 4180 has it. A field that
+  // holds the separator, a quote or a line end is quoted, and so is the
+  // one empty field of a row, which would be a row of none otherwise.
+  export let ::write(
+    rows:[[Text]],
+    separator:Byte = ',',
+    crlf:Bool = false,
+  ):Text {
+    let sep = csvText([separator])
+    let end = if crlf { "\r\n" } else { "\n" }
+    var out = ""
+    for row in rows {
+      if row.count == 1 && row[0].bytes.count == 0 {
+        out ++= "\"\"" ++ end
+        continue
+      }
+      var first = true
+      for field in row {
+        if !first { out ++= sep }
+        first = false
+        out ++= csvQuoted(field, separator)
+      }
+      out ++= end
+    }
+    out
+  }
+}
+
+// The Text of bytes cut from a Text at its ASCII, which are UTF-8 still.
+let csvText(bs:[Byte]):Text { Text::fromUTF8(bytes(bs)) ?? "" }
+
+// A field as it is written: in quotes, each doubled, if it needs them.
+let csvQuoted(field:Text, separator:Byte):Text {
+  let bs = field.bytes
+  let needs = bs.some { b in
+    b == separator || b == '"' || b == '\n' || b == '\r'
+  }
+  if !needs { return field }
+  var out:[Byte] = ['"']
+  for b in bs {
+    if b == '"' { out.push('"') }
+    out.push(b)
+  }
+  out.push('"')
+  csvText(out)
+}

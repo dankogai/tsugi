@@ -1,0 +1,211 @@
+// SemanticVersion: a version number as Semantic Versioning 2.0.0 has it,
+// https://semver.org.
+//
+//   use { SemanticVersion } from './modules/semanticVersion.tsugi'
+//
+//   let v = SemanticVersion::parse("1.2.3-beta.2+build.7") // an optional
+//   SemanticVersion(major: 1, minor: 2, patch: 3)          // 1.2.3
+//   v1 < v2, v.nextMinor(), v.isPrerelease
+//
+// Versions are ordered by their precedence: by the three numbers, and a
+// version before its release, `1.2.3-beta`, before the release, `1.2.3`.
+// What is after the `+`, the build, is not part of it: two versions that
+// differ only there are equal.
+
+export struct SemanticVersion {
+  .major:I64,
+  .minor:I64,
+  .patch:I64,
+  // The identifiers after the `-`: `["beta", "2"]` of `1.2.3-beta.2`.
+  .prerelease:[Text] = [],
+  // And those after the `+`: `["build", "7"]` of `1.2.3+build.7`.
+  .build:[Text] = [],
+}
+
+extend SemanticVersion {
+  // The version that `text` writes, or `nil` if it writes none: three
+  // numbers without leading zeros, joined by dots, then perhaps a `-` and
+  // identifiers of letters, digits and `-` joined by dots, of which those
+  // all digits have no leading zeros, and then perhaps a `+` and more such
+  // identifiers.
+  export let ::parse(text:Text):SemanticVersion? {
+    let bs = text.bytes
+    var end = bs.count
+    var build:[Text] = []
+    if let plus = semverFind(bs, '+', end) {
+      build = semverSplit(bs.slice(plus + 1, end))
+      end = plus
+      if !build.every({ id in semverIdentifier(id, false) }) { return nil }
+    }
+    var prerelease:[Text] = []
+    if let minus = semverFind(bs, '-', end) {
+      prerelease = semverSplit(bs.slice(minus + 1, end))
+      end = minus
+      if !prerelease.every({ id in semverIdentifier(id, true) }) {
+        return nil
+      }
+    }
+    let numbers = semverSplit(bs.slice(0, end))
+    if numbers.count != 3 { return nil }
+    var parts:[I64] = []
+    for n in numbers {
+      if let v = semverNumber(n) { parts.push(v) } else { return nil }
+    }
+    .some(SemanticVersion(
+      major: parts[0],
+      minor: parts[1],
+      patch: parts[2],
+      prerelease: prerelease,
+      build: build,
+    ))
+  }
+
+  // Whether it is a version before a release: it has identifiers after a
+  // `-`.
+  export let .isPrerelease:Bool { self.prerelease.count > 0 }
+
+  // The next version of each kind, as npm's `version` makes them. A
+  // version before a release is followed by that release, where it is of
+  // the kind asked for: `1.3.0-beta`'s next minor is `1.3.0`.
+  export let .nextMajor():SemanticVersion {
+    let released = self.isPrerelease && self.minor == 0 && self.patch == 0
+    SemanticVersion(
+      major: if released { self.major } else { self.major + 1 },
+      minor: 0,
+      patch: 0,
+    )
+  }
+
+  export let .nextMinor():SemanticVersion {
+    let released = self.isPrerelease && self.patch == 0
+    SemanticVersion(
+      major: self.major,
+      minor: if released { self.minor } else { self.minor + 1 },
+      patch: 0,
+    )
+  }
+
+  export let .nextPatch():SemanticVersion {
+    SemanticVersion(
+      major: self.major,
+      minor: self.minor,
+      patch: if self.isPrerelease { self.patch } else { self.patch + 1 },
+    )
+  }
+}
+
+// As it is written: `1.2.3-beta.2+build.7`.
+extend SemanticVersion:Printable {
+  let .text():Text {
+    var out = `${self.major}.${self.minor}.${self.patch}`
+    if self.prerelease.count > 0 {
+      out ++= "-" ++ semverJoined(self.prerelease)
+    }
+    if self.build.count > 0 { out ++= "+" ++ semverJoined(self.build) }
+    out
+  }
+}
+
+// Equal in precedence: the build does not count.
+extend SemanticVersion:Equatable {
+  let .equals(b:SemanticVersion):Bool { semverCompare(self, b) == 0 }
+}
+
+extend SemanticVersion:Comparable {
+  let .less(b:SemanticVersion):Bool { semverCompare(self, b) < 0 }
+}
+
+// Less than 0, 0 or more than 0, as `a` comes before `b`, with it or after
+// it. Identifiers after a `-` are compared one by one: those all digits as
+// numbers, before those that are not, which are compared by their ASCII;
+// and fewer of them, all equal, come first.
+let semverCompare(a:SemanticVersion, b:SemanticVersion):I64 {
+  let numbers = [
+    (a.major, b.major), (a.minor, b.minor), (a.patch, b.patch),
+  ]
+  for (x, y) in numbers {
+    if x != y { return if x < y { -1 } else { 1 } }
+  }
+  let p = a.prerelease
+  let q = b.prerelease
+  // A version with none is the release, after those before it.
+  if p.count == 0 || q.count == 0 { return q.count - p.count }
+  var i = 0
+  while i < p.count && i < q.count {
+    let m = semverNumber(p[i])
+    let n = semverNumber(q[i])
+    if let x = m {
+      if let y = n {
+        if x != y { return if x < y { -1 } else { 1 } }
+      } else {
+        return -1
+      }
+    } else if let _ = n {
+      return 1
+    } else if p[i] != q[i] {
+      return if p[i] < q[i] { -1 } else { 1 }
+    }
+    i += 1
+  }
+  p.count - q.count
+}
+
+// Where the byte `b` first is in `bs`, before `end`.
+let semverFind(bs:Bytes, b:Byte, end:I64):I64? {
+  for i in 0 ..< end {
+    if bs[i] == b { return .some(i) }
+  }
+  nil
+}
+
+// The pieces of `bs` between its dots, each a Text: the empty ones too.
+let semverSplit(bs:Bytes):[Text] {
+  var out:[Text] = []
+  var from = 0
+  for i in 0 ... bs.count {
+    if i == bs.count || bs[i] == '.' {
+      out.push(Text::fromUTF8(bs.slice(from, i)) ?? "")
+      from = i + 1
+    }
+  }
+  out
+}
+
+// The number that `s` writes in decimal digits, without a leading zero
+// unless it is 0, or `nil`; and `nil` if it does not fit an `I64`.
+let semverNumber(s:Text):I64? {
+  let bs = s.bytes
+  if bs.count == 0 || (bs.count > 1 && bs[0] == '0') { return nil }
+  var n = 0
+  for b in bs {
+    if b < '0' || b > '9' { return nil }
+    let d = I64(b.u8) - 48
+    if n > (I64::max - d) / 10 { return nil }
+    n = n * 10 + d
+  }
+  .some(n)
+}
+
+// Whether `s` is an identifier: one or more letters, digits and `-`. One
+// after a `-` that is all digits must have no leading zero.
+let semverIdentifier(s:Text, prerelease:Bool):Bool {
+  let bs = s.bytes
+  if bs.count == 0 { return false }
+  var digits = true
+  for b in bs {
+    let letter = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+    let digit = b >= '0' && b <= '9'
+    if !letter && !digit && b != '-' { return false }
+    if !digit { digits = false }
+  }
+  !(prerelease && digits && bs.count > 1 && bs[0] == '0')
+}
+
+let semverJoined(ids:[Text]):Text {
+  var out = ""
+  for id in ids {
+    if out.bytes.count > 0 { out ++= "." }
+    out ++= id
+  }
+  out
+}

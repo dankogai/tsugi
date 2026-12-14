@@ -48,7 +48,7 @@ And so has each kind of declaration:
 | ---------------------- | -------------------------------------------------- |
 | [type.md](type.md)     | the types at a glance, `enum` and `typealias`      |
 | [Function.md](Function.md) | functions: `let`, closures, `$0` and `$`, types |
-| [module.md](module.md) | modules: `use`, `export`, paths and `STD::`        |
+| [module.md](module.md) | modules: `use`, `export`, paths, `STD::` and `modules/` |
 | [struct.md](struct.md) | `struct`: fields, constructing, functions          |
 | [union.md](union.md)   | `union`: choices, `match`, `nil`                   |
 | [trait.md](trait.md)   | `trait`: promises, bounds, standard traits, a tree  |

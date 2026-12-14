@@ -1,0 +1,20 @@
+// modules/csv.tsugi, which bootstrap/test.sh puts beside the tests: CSV
+// read, as records, and written, in Text literals that stage0 does not
+// read.
+use { CSV, CSVError } from './modules/csv.tsugi'
+
+say("0: ", CSV::parse("name,age\nDan,30"))
+say("1: ", CSV::parse("a,\"b,c\",\"say \"\"hi\"\"\"\r\nx,\"two\nlines\"\n"))
+say("2: ", CSV::parse("a\tb\n1\t2", separator: '\t'))
+say("3: ", CSV::parse("\n\n,\n"))
+say("4: ", CSV::parse("x,\"open"))
+say("5: ", CSV::parse("\"a\"b"))
+say("6: ", CSV::records("name,age\nDan,30\nAnn,25,extra\nBob"))
+let rows = [["a,b", "c"], ["say \"hi\"", "two\nlines"], [], [""], ["", ""]]
+let written = CSV::write(rows)
+print(written)
+say("7: ", CSV::parse(written) == .ok(rows))
+say("8: ", CSV::write([["x", "y"]], crlf: true) == "x,y\r\n")
+say("9: ", CSV::parse("") == .ok([]))
+let why:CSVError = .unclosedQuote(line: 3)
+say("10: ", why)

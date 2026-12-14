@@ -320,6 +320,70 @@ STD::say(21)
 - `use core` is an error: `core` is the compiler's own name for the
   module that `STD` is.
 
+## The modules in `modules/`
+
+The folder [`modules/`](../modules) of the repository holds modules that
+are not the standard library: small and of use, and examples of how a
+module is written. Each is a file named in lower case that exports types
+named with a capital, whose functions are reached with `::`.
+
+| File                                                       | Exports                       | Is                                         |
+| ---------------------------------------------------------- | ----------------------------- | ------------------------------------------ |
+| [`csv.tsugi`](../modules/csv.tsugi)                         | `CSV`, `CSVError`             | rows of fields, read and written, RFC 4180 |
+| [`semanticVersion.tsugi`](../modules/semanticVersion.tsugi) | `SemanticVersion`             | version numbers, read, ordered and bumped  |
+
+```typescript
+use { CSV } from './modules/csv.tsugi'
+use { SemanticVersion } from './modules/semanticVersion.tsugi'
+
+// Whether the version `have` is at least `need`.
+let enough(have:Text, need:Text):Bool {
+  if let h = SemanticVersion::parse(have) {
+    if let n = SemanticVersion::parse(need) { return h >= n }
+  }
+  false
+}
+
+let main() {
+  let tools = "tool,have,need\nwasmtime,40.0.0,38.0.0\n" ++
+    "deno,2.5.6,2.6.0\nnode,24.0.0-rc.1,24.0.0\n"
+  match CSV::records(tools) {
+    .err(why) => say("not CSV: ", why),
+    .ok(records) => {
+      var rows = [["tool", "enough"]]
+      for r in records {
+        let ok = enough(r["have"] ?? "", r["need"] ?? "")
+        rows.push([r["tool"] ?? "", `${ok}`])
+      }
+      print(CSV::write(rows))
+    },
+  }
+}
+```
+
+```text
+tool,enough
+wasmtime,true
+deno,false
+node,false
+```
+
+- The path above is from a program at the root of a checkout. Anywhere
+  else, `use { CSV } from
+  'https://raw.githubusercontent.com/dankogai/tsugi/main/modules/csv.tsugi'`
+  fetches it once, as [Elsewhere](#elsewhere) says.
+- `CSV::parse(text)` is a `Result` of the rows, each an array of its
+  fields, and `CSV::records(text)` of maps from the names in the first
+  row; `separator: '\t'` reads TSV. A `CSVError` says which line is
+  wrong. `CSV::write(rows)` quotes the fields that need it.
+- `SemanticVersion::parse(text)` is an optional, `nil` for what
+  [semver.org](https://semver.org) does not allow. A version is
+  `Comparable` by precedence, where `1.0.0-rc.1 < 1.0.0` and the build
+  after a `+` does not count, and `Printable`; `nextMajor()`,
+  `nextMinor()` and `nextPatch()` are what npm's `version` makes of it.
+- They are written with `Text` literals, so they are for the compiler in
+  tsugi, `bin/tsugi`, and not for stage0.
+
 ## Elsewhere
 
 | Module                         | Written                                                  | See                                             |

@@ -108,7 +108,8 @@ The [documents](documents/) folder has the full story:
 
 And the [examples](examples/) folder has whole programs: a quine, the
 lambda calculus, the SKI combinators, and a Brainf*ck interpreter and
-compiler.
+compiler. The [modules](modules/README.md) folder has modules for a program
+to `use`: `CSV`, and `SemanticVersion` for version numbers.
 
 ## Design
 
@@ -141,8 +142,9 @@ compiler.
 | [editors](editors/vscode/README.md) | syntax coloring for Visual Studio Code      |
 | [documents](documents/README.md) | the tour, the reference and a page for each type |
 | [examples](examples/)    | whole programs                                         |
+| [modules](modules/README.md) | modules to `use`: `CSV` and `SemanticVersion`        |
 | [benchmark](benchmark/README.md) | `BigInt` against the JavaScript engine's own, and vectors against numbers one at a time |
-| `.github/workflows`      | the CI: `ci-ubuntu.yml` runs `bootstrap/test.sh` on Ubuntu for each push and pull request that changes `bootstrap/tsugi.wasm`, `bootstrap/test.sh` or `bin/tsugi`, and `stage0.yml` stage0's tests for each that changes `stage0/`; `ci-macos.yml` runs `bootstrap/test.sh` on macOS when asked |
+| `.github/workflows`      | the CI: `ci-ubuntu.yml` runs `bootstrap/test.sh` on Ubuntu for each push and pull request that changes `bootstrap/tsugi.wasm`, `bootstrap/test.sh`, `bin/tsugi` or `modules/`, and `stage0.yml` stage0's tests for each that changes `stage0/`; `ci-macos.yml` runs `bootstrap/test.sh` on macOS when asked |
 
 ## Past and future
 

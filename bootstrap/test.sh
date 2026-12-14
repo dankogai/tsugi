@@ -128,6 +128,9 @@ cp -R "$root/stage0/tests" "$work/tests"
 cp "$root"/examples/*.tsugi "$root"/examples/*.out "$work/tests/"
 # And so are the tests of `String` literals, which stage0 does not read.
 cp "$root"/compiler/tests/string/* "$work/tests/"
+# Those of the modules in modules/ use them from ./modules, as a program would:
+# into the folder of the test of that name, whose files are named otherwise.
+cp "$root"/modules/*.tsugi "$work/tests/modules/"
 cd "$work/tests"
 # Where output.tsugi must find that it may not write.
 mkdir forbidden

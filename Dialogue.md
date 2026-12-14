@@ -1466,3 +1466,21 @@ WASI does not. `bin/tsugi run` and `bin/tsugi-js` now give a program the
 environment. `typenameOf(x)` is `T.name` as a Text. What is left, `Sys`
 in the World of `eval` and the Bytes of what is not UTF-8, is in
 [TODO.md](TODO.md).
+
+"I want a (couple of) simple modules to showcase the use of `use`.
+Simple, easy yet useful. ... Oh, dig a `module` folder for them." Of
+what Claude offered, Dan kept the two that are of use where there is no
+terminal, and named them: "module names should start with caps. so their
+names are `CSV` and `SemanticVersion`." A module's name begins in lower
+case in tsugi, which is how `geometry.area` and `Random::stream` are told
+apart, so Dan settled it: "module names in lower case but they `export`
+in CAPS. `csv.tsugi` exports `CSV`." And before it went out: "rename
+`module/` folder `modules/`. The rest of our folders respect English
+plurals." [modules/](modules/README.md) has
+`csv.tsugi`, whose `CSV::parse`, `CSV::records` and `CSV::write` read and
+write RFC 4180, and `semanticVersion.tsugi`, whose `SemanticVersion` is
+read, ordered and bumped as semver.org and npm have it. They are used by
+path from a checkout, or by URL from anywhere, and their tests are among
+those of `bootstrap/test.sh`, which CI now runs when `modules/` changes.
+Dan also asked "What if I say rename `Sequence` to `Series`", and on
+hearing that a series is a sum in mathematics, let it be.

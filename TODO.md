@@ -124,6 +124,52 @@ golden tests there. What is left before stage0 can go:
   does not hold the page, and shows what it prints as it prints it; and
   standard input that waits for the reader.
 
+## Sys, and the name of a type
+
+What a program can learn of where it runs, in a type that is a namespace
+as `Random` is, `Sys::version`; and the name of the type of a value. Both
+are of the compiler in tsugi alone, not of stage0, so what they say in
+words is a `Text`.
+
+- `typenameOf<T>(value:T):Text` at the top level: `T.name` as a `Text`,
+  `typenameOf(1)` being `"Int64"` and `typenameOf(3^)` `"Int64^"`. It is
+  the type the compiler sees, so a union value gives the union's name and
+  not that of its choice.
+- Known when the program is compiled: `Sys::version`, `"0.1.0-dev"`, the
+  version of the compiler that built it; and `Sys::target`, `"wasi"`, or
+  `"js"` for a program built with `--js`.
+- Through WASI, so everywhere:
+
+  | Name                  | Type          | What it is                                       |
+  | --------------------- | ------------- | ------------------------------------------------ |
+  | `Sys::environment`    | `[Text:Text]` | the environment variables                        |
+  | `Sys::env(name:Text)` | `Text?`       | one of them, `nil` where it is not set           |
+  | `Sys::directories`    | `[Text]`      | the directories the program is let into          |
+  | `Sys::isTerminal(fd)` | `Bool`        | whether 0, 1 or 2 is a terminal                  |
+  | `Sys::platform`       | `Text`        | `"darwin"`, `"linux"`, `"win32"`, else `"wasi"`  |
+  | `Sys::arch`           | `Text`        | `"arm64"`, `"x64"`, else `"wasm32"`              |
+
+  WASI does not say what system it runs on, so `Sys::platform` is
+  `"wasi"` there, as CPython's is; where the host says, the names are
+  those of Node's `process.platform`.
+- With `--js` only, `nil` under WASI: `Sys::host:Text?`, the engine and
+  its version, `"deno 2.1.4"`; `Sys::pid:I64?`; `Sys::cwd:Text?`, as
+  WASI's preview 1 has no working directory; and `Sys::cpus:I64?`, the
+  logical processors.
+- Not in it: which compiler built the program, as both make the same
+  module; the commit, which a module cannot hold, as `--version` asks git
+  for it; what already has a name, `args()`, `exit()`, `input()`, `Date`,
+  `Random` and `sleep`; and what cannot differ, the byte order, the path
+  separator and the end of a line.
+- The environment and paths are bytes from the system and need not be
+  UTF-8; as a `Text` the bytes that are not are changed. A `Bytes` form
+  beside each, `Sys::envBytes(name)`, if a program needs it.
+- `environ_sizes_get` and `environ_get` are new imports from WASI, and
+  wasmtime gives a program no environment unasked: `bin/tsugi run` passes
+  it on, `-S inherit-env`. The imports listed in
+  [the reference](documents/reference.md#the-compiler) want
+  `clock_time_get`, `poll_oneoff` and `random_get` already.
+
 ## Tooling
 
 - More than one error per compilation.

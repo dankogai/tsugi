@@ -1439,3 +1439,15 @@ for the version, and say the version alone where there is none.
 "Rebuild the vsix with the Link grammar": the package VS Code installs
 from, which git does not keep, was made again of the extension as it is
 now, the grammar that colors `Link` among it.
+
+"How do we introspect the type and typename of a value?": a value has
+no type to ask at run time, but a generic function has its `T`, so
+`let typeOf<T>(x:T):Bytes { T.name }` gives the name of what the
+compiler sees. "Consider adding a built-in module `Sys`": the plan, in
+[TODO.md](TODO.md), is a namespace as `Random` is, with what is known
+when a program is compiled, `Sys::version` and `Sys::target`, what WASI
+tells, the environment, the directories, the terminals, and the
+platform as `"wasi"` where it cannot tell, and what only a JavaScript
+engine knows, as `nil` elsewhere. Dan's two changes to it: `Sys` is of
+the compiler in tsugi alone, so it speaks in `Text`; and beside it
+`typenameOf<T>(value:T):Text` at the top level.

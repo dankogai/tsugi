@@ -1248,7 +1248,7 @@
       "patterns": [
         {
           "name": "support.function.tsugi",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?<!\\.)(?:say|print|warn|eprint|input|readLine|args|readFile|writeFile|makeDirectory|exit|die|array|bytes|sequence|eval)(?=\\()"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?<!\\.)(?:say|print|warn|eprint|input|readLine|args|readFile|writeFile|makeDirectory|exit|die|array|bytes|sequence|eval|typenameOf)(?=\\()"
         },
         {
           "name": "support.function.math.tsugi",

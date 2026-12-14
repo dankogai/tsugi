@@ -1,0 +1,13 @@
+{
+  "name": "tsugi-slides",
+  "private": true,
+  "description": "Slides about tsugi, rendered from their Markdown",
+  "scripts": {
+    "check": "node check.js",
+    "pptx": "node build.js",
+    "render": "npm run check && npm run pptx && osascript keynote.applescript \"$PWD/pet-peeves.pptx\""
+  },
+  "dependencies": {
+    "pptxgenjs": "4.0.1"
+  }
+}

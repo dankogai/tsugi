@@ -1484,3 +1484,15 @@ path from a checkout, or by URL from anywhere, and their tests are among
 those of `bootstrap/test.sh`, which CI now runs when `modules/` changes.
 Dan also asked "What if I say rename `Sequence` to `Series`", and on
 hearing that a series is a sum in mathematics, let it be.
+
+"I want a set of slides like yet another language I am growing with
+another instances of you called kelvin ... Would you dig `silides/`
+directory and draft pet-peeves :-?" [slides/](slides/README.md) has
+`pet-peeves.md`, in the Markdown of Kelvin's intro slides: tsugi by the
+pet peeves of other languages that it answers, an emoji four long, a
+sort that puts 10 before 9, a list that changes under another name, a
+map in a new order every run, and more, each with tsugi's code beside
+theirs. `check.js` runs every tsugi block with `bin/tsugi` and compares
+what it prints with the slide. Then "Yes, render them": `build.js`, made
+from Kelvin's for tsugi's layouts and the colors of its mark, writes the
+`.pptx` with pptxgenjs, and Keynote the `.key` and the `.pdf`.

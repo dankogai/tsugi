@@ -1547,3 +1547,14 @@ but a RegExp; now it has `startsWith`, `endsWith`, `includes`, `indexOf` and
 made of two code points. `splitted` did find one, and cut the accent off; it
 no longer does. And `bin/tsugi` can be run by a link to it from a directory of
 `PATH`.
+
+"Before releasing 0.1.0, I want to set up an advertising site": free of
+charge, under `tsugi` or `tsugi-lang`, static but with "interactive tutorial
+pages and notebook". Dan made a free GitHub organization, and
+<https://tsugi-lang.github.io> has a repository of its own there. Its pages are
+made from this one: each chapter of [the tour](documents/tour.md) is a page,
+and each example in it a program to change and run in the browser, by the same
+compiler and the same [host](host/README.md), in a worker that can be stopped.
+Making it showed that the tour still ran its programs with stage0, which reads
+no `"..."`, and said that text is `Bytes`; it now uses `bin/tsugi` and begins
+its chapter on text with `Text`.

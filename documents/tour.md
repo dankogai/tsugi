@@ -5,10 +5,10 @@ types, pattern matching and type inference, compiled to WebAssembly. This
 tour walks through it by example. For the exact rules see
 [reference.md](reference.md).
 
-To run a program, save it as `hello.tsugi` and, from the `stage0` directory:
+To run a program, save it as `hello.tsugi` and:
 
 ```bash
-deno task tsugi0 run hello.tsugi
+bin/tsugi run hello.tsugi
 ```
 
 ## Hello
@@ -1457,7 +1457,7 @@ let main() {
 ```
 
 ```bash
-printf 'a\nb\n' | deno task tsugi0 run count.tsugi
+printf 'a\nb\n' | bin/tsugi run count.tsugi
 ```
 
 ```text
@@ -1465,11 +1465,11 @@ printf 'a\nb\n' | deno task tsugi0 run count.tsugi
 ```
 
 ```bash
-deno task tsugi0 run count.tsugi main.ts nothing.txt
+bin/tsugi run count.tsugi hello.tsugi nothing.txt
 ```
 
 ```text
-main.ts: 64
+hello.tsugi: 1
 nothing.txt: no such file or directory
 ```
 
@@ -1622,8 +1622,37 @@ its statements, and in what its variables are made of, a module's too.
 
 ## Text
 
-Text is `Bytes`, and a handful of standard functions take it apart and put
-it together:
+Between double quotes is a `Text`: characters, as a reader counts them,
+whatever they are made of. A template, between backticks, is a `Text` too,
+with the text of a value where `${value}` is.
+
+```typescript
+let main() {
+  let s = "naïve 👨‍👩‍👧"
+  say("0: ", s.count, ' ', s.codepoints.count, ' ', s.bytes.count)
+  say("1: ", s[2], ' ', s[..<5])
+  say("2: ", s.reversed())
+  say("3: ", s.indexOf("v"), ' ', s.includes("👩"))
+  say("4: ", s.splitted(" "))
+  say("5: ", `${s.upper()}!`)
+}
+```
+
+```text
+0: 7 11 25
+1: ï naïve
+2: 👨‍👩‍👧 evïan
+3: some(3) false
+4: [naïve, 👨‍👩‍👧]
+5: NAÏVE 👨‍👩‍👧!
+```
+
+A place is counted in characters, and what is searched for is whole
+characters: the family is one, so no woman is found in it.
+[Text.md](Text.md) has the rest, and [RegExp.md](RegExp.md) the patterns.
+
+Between single quotes are `Bytes`, which are numbers from 0 to 255, written
+as ASCII. A handful of functions take them apart and put them together:
 
 ```typescript
 let main() {

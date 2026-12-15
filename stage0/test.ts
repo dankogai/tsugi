@@ -58,6 +58,29 @@ function echo(url: string, how: RequestInit = {}): Response {
   return new Response(said.join(" "), { status: Number(name) || 200 });
 }
 
+// Each of the mistakes that stop a program says why and at which line, and
+// ends it with the status 70: tests/trap/main.tsugi makes the one whose
+// number it is given, and tests/trap.cases is what they all write.
+Deno.test("trap: what stops a program", () => {
+  dir = tests;
+  const wasm = compileToWasm("trap/main.tsugi", read);
+  let said = "";
+  for (let n = 0; n < Number(read("trap.out")); n++) {
+    const decoder = new TextDecoder();
+    const status = run(wasm, {
+      write: (bytes) => said += decoder.decode(bytes),
+      error: (bytes) => said += decoder.decode(bytes),
+      args: ["trap", String(n)],
+      stdin: () => 0,
+      readFile: () => 2,
+      writeFile: () => 2,
+      makeDirectory: () => 2,
+    });
+    if (status !== 70) said += "case " + n + ": status " + status + "\n";
+  }
+  equal(said, read("trap.cases")!);
+});
+
 function equal(actual: string, expected: string) {
   if (actual !== expected) {
     throw new Error(

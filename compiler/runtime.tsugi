@@ -45,6 +45,8 @@ export let funcs = '''\
   (memory (export "memory") 1)
   (global $%rt.failed (mut i32) (i32.const 0))
   (global $%rt.argc (mut i32) (i32.const -1))
+  ;; Where the program called core last: see `$%rt.trap`.
+  (global $%rt.at (mut i32) (i32.const 0))
   (global $%rt.argv (mut i32) (i32.const 0))
 
   ;; Everything that can still be read from a file descriptor. If the
@@ -520,89 +522,247 @@ ose
     (i32.store8 (i32.const 16) (i32.const 10))
     (call $%rt.write (i32.const 16) (i32.const 1)))
 
-  ;; Digits are produced from a non-positive value so that the most negative
-  ;; Int needs no special case.
+  ;; What stops a program that went wrong writes to standard error where
+  ;; that was and why, `door.tsugi line 42: index out of range`, and ends
+  ;; the program with the status 70. The emitter writes `$%rt.texts`, the
+  ;; texts that a trap is written with, and `$%rt.files`, the files of the
+  ;; program, each one after the other with a zero byte after each, and
+  ;; names one by its place: of the texts, the first few are those that
+  ;; this prelude uses.
+  ;;
+  ;; Where it was is a number, `$at`: the line, and in the lowest 10 bits
+  ;; the file. In core it is 0, as a line of core says nothing to whom the
+  ;; program is: then it is the line that called core last, which the
+  ;; program leaves in `$%rt.at`; and if that is 0 too, nobody knows.
+  (func $%rt.trap (param $why i32) (param $at i32)
+    (call $%rt.trapWith
+      (call $%rt.nth (call $%rt.texts) (local.get $why)) (local.get $at)))
+
+  (func $%rt.overflow (param $at i32)
+    (call $%rt.trap (i32.const 2) (local.get $at)))
+
+  (func $%rt.byZero (param $at i32)
+    (call $%rt.trap (i32.const 3) (local.get $at)))
+
+  (func $%rt.trapWith (param $why (ref $Bytes)) (param $at i32)
+    (local $s (ref null $Bytes))
+    (local.set $s (array.new_default $Bytes (i32.const 0)))
+    (if (i32.eqz (local.get $at))
+      (then (local.set $at (global.get $%rt.at))))
+    (if (local.get $at)
+      (then
+        (local.set $s (call $%rt.join
+          (call $%rt.nth (call $%rt.files)
+            (i32.and (local.get $at) (i32.const 1023)))
+          (call $%rt.nth (call $%rt.texts) (i32.const 0))))
+        (local.set $s (call $%rt.join (ref.as_non_null (local.get $s))
+          (call $%rt.digits (i32.shr_u (local.get $at) (i32.const 10)))))
+        (local.set $s (call $%rt.join (ref.as_non_null (local.get $s))
+          (call $%rt.nth (call $%rt.texts) (i32.const 1))))))
+    (local.set $s (call $%rt.join (ref.as_non_null (local.get $s))
+      (local.get $why)))
+    (local.set $s (call $%rt.join (ref.as_non_null (local.get $s))
+      (array.new_fixed $Bytes 1 (i32.const 10))))
+    (drop (call $%rt.writeFd (i64.const 2) (ref.as_non_null (local.get $s))))
+    (call $%rt.exit (i64.const 70)))
+
+  ;; The text at place $n of those in $s.
+  (func $%rt.nth (param $s (ref $Bytes)) (param $n i32) (result (ref $Bytes))
+    (local $i i32) (local $from i32) (local $r (ref null $Bytes))
+    (block $found
+      (loop $next
+        (if (i32.eqz (array.get_u $Bytes (local.get $s) (local.get $i)))
+          (then
+            (br_if $found (i32.eqz (local.get $n)))
+            (local.set $n (i32.sub (local.get $n) (i32.const 1)))
+            (local.set $from (i32.add (local.get $i) (i32.const 1)))))
+        (local.set $i (i32.add (local.get $i) (i32.const 1)))
+        (br $next)))
+    (local.set $n (i32.sub (local.get $i) (local.get $from)))
+    (local.set $r (array.new_default $Bytes (local.get $n)))
+    (array.copy $Bytes $Bytes (local.get $r) (i32.const 0)
+      (local.get $s) (local.get $from) (local.get $n))
+    (ref.as_non_null (local.get $r)))
+
+  (func $%rt.join (param $a (ref $Bytes)) (param $b (ref $Bytes))
+    (result (ref $Bytes))
+    (local $n i32) (local $m i32) (local $r (ref null $Bytes))
+    (local.set $n (array.len (local.get $a)))
+    (local.set $m (array.len (local.get $b)))
+    (local.set $r
+      (array.new_default $Bytes (i32.add (local.get $n) (local.get $m))))
+    (array.copy $Bytes $Bytes (local.get $r) (i32.const 0)
+      (local.get $a) (i32.const 0) (local.get $n))
+    (array.copy $Bytes $Bytes (local.get $r) (local.get $n)
+      (local.get $b) (i32.const 0) (local.get $m))
+    (ref.as_non_null (local.get $r)))
+
+  (func $%rt.digits (param $n i32) (result (ref $Bytes))
+    (local $s (ref null $Bytes))
+    (local.set $s (array.new_default $Bytes (i32.const 0)))
+    (loop $next
+      (local.set $s (call $%rt.join
+        (array.new_fixed $Bytes 1
+          (i32.add (i32.const 48)
+            (i32.rem_u (local.get $n) (i32.const 10))))
+        (ref.as_non_null (local.get $s))))
+      (local.set $n (i32.div_u (local.get $n) (i32.const 10)))
+      (br_if $next (local.get $n)))
+    (ref.as_non_null (local.get $s)))
+
+  ;; $n, if it is from $low to $high; $why says what it is if not.
   (func $%rt.fit (param $n i64) (param $low i64) (param $high i64)
-    (result i64)
-    (if (i64.lt_s (local.get $n) (local.get $low)) (then (unreachable)))
-    (if (i64.gt_s (local.get $n) (local.get $high)) (then (unreachable)))
+    (param $why i32) (param $at i32) (result i64)
+    (if (i32.or (i64.lt_s (local.get $n) (local.get $low))
+          (i64.gt_s (local.get $n) (local.get $high)))
+      (then (call $%rt.trap (local.get $why) (local.get $at))
+        (unreachable)))
     (local.get $n))
 
-  (func $%rt.fitu (param $n i64) (param $high i64) (result i64)
-    (if (i64.gt_u (local.get $n) (local.get $high)) (then (unreachable)))
+  (func $%rt.fitu (param $n i64) (param $high i64) (param $why i32)
+    (param $at i32) (result i64)
+    (if (i64.gt_u (local.get $n) (local.get $high))
+      (then (call $%rt.trap (local.get $why) (local.get $at))
+        (unreachable)))
     (local.get $n))
+
+  ;; The Int64 or the UInt64 of a float, without its fraction. 2 to the
+  ;; 63rd and to the 64th are floats, and the ones before them fit.
+  (func $%rt.whole (param $x f64) (param $why i32) (param $at i32)
+    (result i64)
+    (if (f64.ne (local.get $x) (local.get $x))
+      (then (call $%rt.trap (i32.const 4) (local.get $at))
+        (unreachable)))
+    (if (i32.or
+          (f64.lt (local.get $x)
+            (f64.reinterpret_i64 (i64.const 0xc3e0000000000000)))
+          (f64.ge (local.get $x)
+            (f64.reinterpret_i64 (i64.const 0x43e0000000000000))))
+      (then (call $%rt.trap (local.get $why) (local.get $at))
+        (unreachable)))
+    (i64.trunc_f64_s (local.get $x)))
+
+  (func $%rt.wholeu (param $x f64) (param $why i32) (param $at i32)
+    (result i64)
+    (if (f64.ne (local.get $x) (local.get $x))
+      (then (call $%rt.trap (i32.const 4) (local.get $at))
+        (unreachable)))
+    (if (i32.or
+          (f64.le (local.get $x)
+            (f64.reinterpret_i64 (i64.const 0xbff0000000000000)))
+          (f64.ge (local.get $x)
+            (f64.reinterpret_i64 (i64.const 0x43f0000000000000))))
+      (then (call $%rt.trap (local.get $why) (local.get $at))
+        (unreachable)))
+    (i64.trunc_f64_u (local.get $x)))
 
   ;; Integer arithmetic that traps where the exact result does not fit, as
   ;; Swift\'s does: of Int64, and of UInt64 with a u. The smaller types are
   ;; worked out exactly in an i64 and then brought to fit.
-  (func $%rt.add (param $a i64) (param $b i64) (result i64)
+  (func $%rt.add (param $a i64) (param $b i64) (param $at i32)
+    (result i64)
     (local $r i64)
     (local.set $r (i64.add (local.get $a) (local.get $b)))
     (if (i64.lt_s
           (i64.and (i64.xor (local.get $a) (local.get $r))
             (i64.xor (local.get $b) (local.get $r)))
           (i64.const 0))
-      (then (unreachable)))
+      (then (call $%rt.overflow (local.get $at)) (unreachable)))
     (local.get $r))
 
-  (func $%rt.sub (param $a i64) (param $b i64) (result i64)
+  (func $%rt.sub (param $a i64) (param $b i64) (param $at i32)
+    (result i64)
     (local $r i64)
     (local.set $r (i64.sub (local.get $a) (local.get $b)))
     (if (i64.lt_s
           (i64.and (i64.xor (local.get $a) (local.get $b))
             (i64.xor (local.get $a) (local.get $r)))
           (i64.const 0))
-      (then (unreachable)))
+      (then (call $%rt.overflow (local.get $at)) (unreachable)))
     (local.get $r))
 
-  (func $%rt.mul (param $a i64) (param $b i64) (result i64)
+  (func $%rt.mul (param $a i64) (param $b i64) (param $at i32)
+    (result i64)
     (local $r i64)
     (local.set $r (i64.mul (local.get $a) (local.get $b)))
     (if (i64.eq (local.get $a) (i64.const -1))
       (then
         (if (i64.eq (local.get $b) (i64.const 0x8000000000000000))
-          (then (unreachable)))
+          (then (call $%rt.overflow (local.get $at)) (unreachable)))
         (return (local.get $r))))
     (if (i64.eqz (local.get $a)) (then (return (i64.const 0))))
     (if (i64.ne (i64.div_s (local.get $r) (local.get $a)) (local.get $b))
-      (then (unreachable)))
+      (then (call $%rt.overflow (local.get $at)) (unreachable)))
     (local.get $r))
 
-  (func $%rt.neg (param $a i64) (result i64)
+  (func $%rt.neg (param $a i64) (param $at i32) (result i64)
     (if (i64.eq (local.get $a) (i64.const 0x8000000000000000))
-      (then (unreachable)))
+      (then (call $%rt.overflow (local.get $at)) (unreachable)))
     (i64.sub (i64.const 0) (local.get $a)))
 
   ;; The remainder of a signed integer whose least value is $low: of that
   ;; by -1 the quotient does not fit, and so it traps as the quotient would.
-  (func $%rt.rem (param $a i64) (param $b i64) (param $low i64) (result i64)
+  (func $%rt.rem (param $a i64) (param $b i64) (param $low i64)
+    (param $at i32) (result i64)
+    (if (i64.eqz (local.get $b))
+      (then (call $%rt.byZero (local.get $at)) (unreachable)))
     (if (i32.and (i64.eq (local.get $b) (i64.const -1))
           (i64.eq (local.get $a) (local.get $low)))
-      (then (unreachable)))
+      (then (call $%rt.overflow (local.get $at)) (unreachable)))
     (i64.rem_s (local.get $a) (local.get $b)))
 
+  ;; The quotients, which trap where there is none.
+  (func $%rt.div (param $a i64) (param $b i64) (param $at i32)
+    (result i64)
+    (if (i64.eqz (local.get $b))
+      (then (call $%rt.byZero (local.get $at)) (unreachable)))
+    (if (i32.and (i64.eq (local.get $b) (i64.const -1))
+          (i64.eq (local.get $a) (i64.const 0x8000000000000000)))
+      (then (call $%rt.overflow (local.get $at)) (unreachable)))
+    (i64.div_s (local.get $a) (local.get $b)))
+
+  (func $%rt.divu (param $a i64) (param $b i64) (param $at i32)
+    (result i64)
+    (if (i64.eqz (local.get $b))
+      (then (call $%rt.byZero (local.get $at)) (unreachable)))
+    (i64.div_u (local.get $a) (local.get $b)))
+
+  (func $%rt.remu (param $a i64) (param $b i64) (param $at i32)
+    (result i64)
+    (if (i64.eqz (local.get $b))
+      (then (call $%rt.byZero (local.get $at)) (unreachable)))
+    (i64.rem_u (local.get $a) (local.get $b)))
+
   ;; &/ of Int64: the least by -1 wraps around to itself.
-  (func $%rt.divw (param $a i64) (param $b i64) (result i64)
+  (func $%rt.divw (param $a i64) (param $b i64) (param $at i32)
+    (result i64)
+    (if (i64.eqz (local.get $b))
+      (then (call $%rt.byZero (local.get $at)) (unreachable)))
     (if (result i64) (i64.eq (local.get $b) (i64.const -1))
       (then (i64.sub (i64.const 0) (local.get $a)))
       (else (i64.div_s (local.get $a) (local.get $b)))))
 
-  (func $%rt.addu (param $a i64) (param $b i64) (result i64)
+  (func $%rt.addu (param $a i64) (param $b i64) (param $at i32)
+    (result i64)
     (local $r i64)
     (local.set $r (i64.add (local.get $a) (local.get $b)))
-    (if (i64.lt_u (local.get $r) (local.get $a)) (then (unreachable)))
+    (if (i64.lt_u (local.get $r) (local.get $a))
+      (then (call $%rt.overflow (local.get $at)) (unreachable)))
     (local.get $r))
 
-  (func $%rt.subu (param $a i64) (param $b i64) (result i64)
-    (if (i64.lt_u (local.get $a) (local.get $b)) (then (unreachable)))
+  (func $%rt.subu (param $a i64) (param $b i64) (param $at i32)
+    (result i64)
+    (if (i64.lt_u (local.get $a) (local.get $b))
+      (then (call $%rt.overflow (local.get $at)) (unreachable)))
     (i64.sub (local.get $a) (local.get $b)))
 
-  (func $%rt.mulu (param $a i64) (param $b i64) (result i64)
+  (func $%rt.mulu (param $a i64) (param $b i64) (param $at i32)
+    (result i64)
     (local $r i64)
     (local.set $r (i64.mul (local.get $a) (local.get $b)))
     (if (i64.eqz (local.get $a)) (then (return (i64.const 0))))
     (if (i64.ne (i64.div_u (local.get $r) (local.get $a)) (local.get $b))
-      (then (unreachable)))
+      (then (call $%rt.overflow (local.get $at)) (unreachable)))
     (local.get $r))
 
   ;; Swift\'s smart shifts of an integer of $bits bits, held in an i64 as
@@ -645,6 +805,8 @@ ose
       (then (i64.shr_u (local.get $x) (local.get $n)))
       (else (i64.const 0))))
 
+  ;; Digits are produced from a non-positive value so that the most negative
+  ;; Int needs no special case.
   (func $%rt.print_int (param $n i64)
     (local $p i32) (local $neg i32)
     (local.set $p (i32.const 47))
@@ -856,7 +1018,7 @@ export let jsFuncs = '''\
     (local $r (ref null extern))
     (local.set $r (call $%js.div (local.get $x) (local.get $y)))
     (if (ref.is_null (local.get $r))
-      (then (drop (i64.div_s (i64.const 1) (i64.const 0)))))
+      (then (call $%rt.byZero (i32.const 0))))
     (ref.as_non_null (local.get $r)))
 
   (func $%rt.jsRem (param $x (ref extern)) (param $y (ref extern))
@@ -864,7 +1026,7 @@ export let jsFuncs = '''\
     (local $r (ref null extern))
     (local.set $r (call $%js.rem (local.get $x) (local.get $y)))
     (if (ref.is_null (local.get $r))
-      (then (drop (i64.div_s (i64.const 1) (i64.const 0)))))
+      (then (call $%rt.byZero (i32.const 0))))
     (ref.as_non_null (local.get $r)))
 
   ;; The digits of a BigInt that is not negative, in a radix.

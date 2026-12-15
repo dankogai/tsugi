@@ -567,7 +567,7 @@ int         = [ "-" ] intLit ;
   bytes, whose `Bytes` literals are one byte each.
 - `'yes'` matches `Bytes`, or the one `Byte` it is, and `"yes"` a `Text`.
 
-See [union.md](union.md#match) and the
+See [union.md](union.md#taking-one-apart) and the
 [reference](reference.md#patterns).
 
 ## An example

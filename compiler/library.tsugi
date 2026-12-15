@@ -8568,6 +8568,8 @@ let intrinsics:[Bytes:Intrinsic] = [
   // up to the nearest `catching(f)`, which hands back `why`, or \'\' if `f`
   // finished.
   \'raise\': Intrinsic { params: [.bytesTy], ret: .unitTy },
+  // Stops the program, saying why, as `exit` ends it: it does not return.
+  \'trap\': Intrinsic { params: [.bytesTy], ret: .unitTy },
   \'catching\': Intrinsic {
     params: [.fnTy(params: [], ret: .unitTy)],
     ret: .bytesTy,
@@ -14312,7 +14314,7 @@ e) {
       if let intrinsic = known {
         .args(e.pos, \'`\' ++ short ++ \'`\', var args, intrinsic.params, 0)
         .direct(var e, callee, args, \'%\' ++ short, [])
-        return intrinsic.ret
+        return if short == \'trap\' { diverge() } else { intrinsic.ret }
       }
     }
     if called.startsWith(\'%\') {
@@ -18840,6 +18842,7 @@ export extend Machine {
       .exited = true
       raise(\'exit(\' ++ intOf(a).text().bytes ++ \')\')
     }
+    if d == \'%trap\' { raise(bytesOf(a)) }
     if d == \'%floatBits\' { return .int(floatBits(floatOf(a))) }
     if d == \'%floatBits32\' { return .int(floatBits32(float32Of(a))) }
     if d == \'%floatFromBits\' { return .float(floatFromBits(intOf(a))) }

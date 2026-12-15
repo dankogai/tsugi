@@ -143,8 +143,10 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   backticks, `` `n is ${n}` ``, where `${value}` is the text of a value.
   `s.codepoints` and `s.bytes` are its other two views. `s[n]` is the
   character at place `n` and `s[m ..< n]` the Text of a
-  [range](Range.md) of places, counted in characters. stage0 has the
-  type but reads no literal of it
+  [range](Range.md) of places, counted in characters. `s.startsWith(t)`,
+  `s.endsWith(t)`, `s.includes(t)`, `s.indexOf(t, from: n)`,
+  `s.lastIndexOf(t)` and `s.splitted(separator: t)` find whole characters,
+  never a part of one. stage0 has the type but reads no literal of it
 - the Unicode Character Database, as Python's `unicodedata` has it:
   `s.normalize()` (`form: .nfc`, `.nfd`, `.nfkc` or `.nfkd`); `s.upper()`,
   `s.lower()` and `s.fold()` by the full case mappings, `ß` to `SS` and a
@@ -168,7 +170,9 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   which refines `Equatable`: integers, `Bool`, `Bytes`, arrays of those, or your own
 - on both `Bytes` and arrays: `x.count`, `x[i]` (a `Byte` for
   `Bytes`), `x.slice(from, to)`, which is also `x[from ..< to]`, and
-  `a ++ b`. A bad index or range traps
+  `a ++ b`. A bad index or range traps, and a trap says what was wrong and
+  where, `door.tsugi line 42: index out of range`, and ends the program with
+  the status 70
 - `Range<I>`, the integers from one to another, as a value:
   `first ... last` includes `last` and `first ..< finish` stops before
   `finish`, of any integer type and with any sign, `-1 ... +1`. A range

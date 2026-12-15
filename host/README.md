@@ -117,5 +117,6 @@ const status = run(wasm, memoryHost({
   asks a server with, in place of the engine's own and called as that
   is: to say which servers a program may reach, or to answer it without
   one.
-- A trap, such as a division by zero, is thrown as a
-  `WebAssembly.RuntimeError`.
+- A [trap](../documents/reference.md#traps), such as a division by zero, is
+  written by way of `host.error`, and the status is 70. What the engine stops
+  by itself, as calls nested too deep, is thrown as it throws it.

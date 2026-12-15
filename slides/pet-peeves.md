@@ -256,10 +256,10 @@ say(I64::max + 1)
 ```
 
 ```text
-wasm trap: wasm `unreachable` instruction executed
+p.tsugi line 1: integer overflow
 ```
 
-<!-- notes: An integer sum that does not fit stops the program on the spot, as does an index out of range. tsugi has no exceptions; a mistake in the program traps. Where wrapping is meant, as in a hash, it is written &+ and &*, as in Swift. Where bad input is ordinary, the operation returns a Result instead, like plusChecked. The trap's message is still wasmtime's own; saying "overflow" there is on the list. -->
+<!-- notes: An integer sum that does not fit stops the program on the spot, as does an index out of range. tsugi has no exceptions; a mistake in the program traps. Where wrapping is meant, as in a hash, it is written &+ and &*, as in Swift. Where bad input is ordinary, the operation returns a Result instead, like plusChecked. The trap says what was wrong and at which line. -->
 
 ---
 

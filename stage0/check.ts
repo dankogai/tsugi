@@ -981,6 +981,8 @@ const INTRINSICS: Record<string, { params: Type[]; ret: Type }> = {
   // up to the nearest `catching(f)`, which hands back `why`, or '' if `f`
   // finished.
   raise: { params: [BYTES], ret: UNIT },
+  // Stops the program, saying why, as `exit` ends it: it does not return.
+  trap: { params: [BYTES], ret: UNIT },
   catching: { params: [{ k: "fn", params: [], ret: UNIT }], ret: BYTES },
   ...jsIntrinsics(),
 };
@@ -4735,7 +4737,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (intrinsic !== undefined) {
             args(e.pos, "`" + short + "`", e.args, intrinsic.params);
             e.direct = "%" + short;
-            return intrinsic.ret;
+            return short === "trap" ? diverge() : intrinsic.ret;
           }
         }
         if (name !== undefined && name.startsWith("%")) {

@@ -8,6 +8,6 @@
     "check": "deno check main.ts test.ts compiler_test.ts embed.ts ../host/tsugi.js ../host/deno.js ../host/node.js",
     "embed": "deno run --allow-read=.,../compiler --allow-write=../compiler embed.ts",
     "unicode": "deno run --allow-read --allow-write unicode.ts",
-    "bootstrap": "deno run --allow-read --allow-write main.ts build ../compiler/main.tsugi ../bootstrap/tsugi.wasm"
+    "bootstrap": "cd .. && deno run --allow-read --allow-write stage0/main.ts build compiler/main.tsugi bootstrap/tsugi.wasm"
   }
 }

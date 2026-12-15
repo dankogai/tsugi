@@ -1,0 +1,4 @@
+// A module whose own line a trap in it is at.
+export let third(xs:[I64]):I64 {
+  xs[2]
+}

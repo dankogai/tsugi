@@ -11,7 +11,17 @@
 #
 # The engine is Deno, or Node, or Bun, whichever is found first, or the one
 # that TSUGI_JS names. The program may read and write any file.
-here=$(dirname "$0")
+# Where this file itself is: what runs it may be a link to it, in a
+# directory of PATH, or a link to that.
+self=$0
+while [ -L "$self" ]; do
+  to=$(readlink "$self")
+  case "$to" in
+  /*) self=$to ;;
+  *) self=$(dirname "$self")/$to ;;
+  esac
+done
+here=$(dirname "$self")
 engine=${TSUGI_JS:-}
 if [ -z "$engine" ]; then
   for found in deno node bun; do

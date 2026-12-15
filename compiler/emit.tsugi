@@ -65,6 +65,9 @@ struct Work {
   // that is `self`: the value it changes, which its caller has made sure
   // nothing else holds.
   .selfLocal:Bytes? = nil,
+  // Whether the code is the program's rather than core's or the eval
+  // library's, so that a line of it is one to show.
+  .mine:Bool,
 }
 
 // A field of a concrete struct type.
@@ -160,16 +163,34 @@ let wrapping(text:Bytes):I64 {
   n
 }
 
+// The texts that every trap is written with, and those that the prelude
+// itself gives as the reason for one, by their places there.
+let traps = [
+  ' line ',
+  ': ',
+  'integer overflow',
+  'division by zero',
+  'cannot convert nan to an integer',
+]
+let overflow = ' (i32.const 2)'
+
 // `code`, the exact result of arithmetic on integers of type `t` smaller
-// than 64 bits, which traps if it does not fit `t`.
-let fitted(t:ast.Type, code:Bytes):Bytes {
+// than 64 bits, which traps if it does not fit `t`. `at` is what a trap is
+// told of where it is, here and below: see `$%rt.trap` of the prelude.
+let fitted(t:ast.Type, code:Bytes, at:Bytes):Bytes {
   let range = intRange(t)
   if range.0 == 0 {
     return '(call $%rt.fitu ' ++ code ++ ' (i64.const ' ++
-      range.1.text().bytes ++ '))'
+      range.1.text().bytes ++ ')' ++ overflow ++ at ++ ')'
   }
   '(call $%rt.fit ' ++ code ++ ' (i64.const ' ++ range.0.text().bytes ++
-    ') (i64.const ' ++ range.1.text().bytes ++ '))'
+    ') (i64.const ' ++ range.1.text().bytes ++ ')' ++ overflow ++ at ++ ')'
+}
+
+// Whether `code` is a number above 0 that is written out: dividing by it
+// never traps, so it is one instruction, which an engine can make faster.
+let divides(code:Bytes):Bool {
+  code.startsWith('(i64.const ') && code[11].u8 > 48 && code[11].u8 < 58
 }
 
 // `l op r` on two integers of type `t`. `+`, `-` and `*` trap where the
@@ -249,7 +270,7 @@ let vecBinary(op:Bytes, shape:Bytes, l:Bytes, r:Bytes):Bytes {
   of(shape ++ '.' ++ ast.sure(names[op]))
 }
 
-let intBinary(op:Bytes, t:ast.Type, l:Bytes, r:Bytes):Bytes {
+let intBinary(op:Bytes, t:ast.Type, l:Bytes, r:Bytes, at:Bytes):Bytes {
   var bits = 64
   var signed = true
   match t {
@@ -266,26 +287,30 @@ let intBinary(op:Bytes, t:ast.Type, l:Bytes, r:Bytes):Bytes {
   }
   let width = ' (i64.const ' ++ bits.text().bytes ++ ')'
   if op == '+' || op == '-' || op == '*' {
-    if !word { return fitted(t, of(ast.sure(intOps[op]))) }
+    if !word { return fitted(t, of(ast.sure(intOps[op])), at) }
     let name = if op == '+' { 'add' } else if op == '-' { 'sub' } else {
       'mul'
     }
-    return call(if signed { name } else { name ++ 'u' }, '')
+    return call(if signed { name } else { name ++ 'u' }, at)
   }
   if op == '&+' || op == '&-' || op == '&*' {
     return wrapped(t, of(ast.sure(intOps[op.slice(1, 2)])))
   }
   if op == '/' {
-    if !word && signed { return fitted(t, of('i64.div_s')) }
-    return of(if signed { 'i64.div_s' } else { 'i64.div_u' })
+    if divides(r) { return of(if signed { 'i64.div_s' } else { 'i64.div_u' }) }
+    if !signed { return call('divu', at) }
+    return if word { call('div', at) } else { fitted(t, call('div', at), at) }
   }
   if op == '&/' {
-    if word && signed { return call('divw', '') }
-    return wrapped(t, of(if signed { 'i64.div_s' } else { 'i64.div_u' }))
+    if divides(r) { return of(if signed { 'i64.div_s' } else { 'i64.div_u' }) }
+    if !signed { return call('divu', at) }
+    return if word { call('divw', at) } else { wrapped(t, call('div', at)) }
   }
   if op == '%' {
-    if !signed { return of(if word { 'i64.rem_u' } else { 'i64.rem_s' }) }
-    return call('rem', ' (i64.const ' ++ intRange(t).0.text().bytes ++ ')')
+    if divides(r) { return of(if signed { 'i64.rem_s' } else { 'i64.rem_u' }) }
+    if !signed { return call('remu', at) }
+    let low = intRange(t).0.text().bytes
+    return call('rem', ' (i64.const ' ++ low ++ ')' ++ at)
   }
   if op == '<<' {
     return wrapped(t, call(if signed { 'shl' } else { 'shlu' }, width))
@@ -585,8 +610,8 @@ let localGet(local:Bytes, t:ast.Type):Bytes {
   if isRef(t) { '(ref.as_non_null ' ++ g ++ ')' } else { g }
 }
 
-// A top-level variable. Like a local it is nullable if a reference, and
-// null until its initializer has run.
+// A top-level variable whose initializer has run. Like a local it is
+// nullable if a reference.
 let globalGet(name:Bytes, t:ast.Type):Bytes {
   let g = '(global.get $' ++ name ++ ')'
   if isRef(t) { '(ref.as_non_null ' ++ g ++ ')' } else { g }
@@ -661,6 +686,8 @@ struct Emitter {
   .decls:[Bytes: ast.FnDecl] = [:],
   .work:[Work] = [],
   .fnSeen:[Bytes:Bool] = [:],
+  // Those of them that are core's, or the eval library's.
+  .theirs:[Bytes:Bool] = [:],
   .types:[ast.Type] = [],
   .typeSeen:[Bytes:Bool] = [:],
   .envTypes:[Bytes] = [],
@@ -678,6 +705,59 @@ struct Emitter {
   // What the module imports of JavaScript modules: a function for each
   // that a file uses and something calls.
   .uses:[Bytes] = [],
+  // The texts that traps are written with, and the files whose lines they
+  // name, each by its place: see `$%rt.trap` of the prelude.
+  .texts:Places = placesOf(traps),
+  .files:Places = Places(),
+}
+
+// Texts, each once, and where each is among them.
+struct Places { .all:[Bytes] = [], .index:[Bytes:I64] = [:] }
+
+extend Places {
+  // The place of `s`, which is put last if it is new.
+  var .of(s:Bytes):I64 {
+    if let i = .index[s] { return i }
+    let i = .all.count
+    .index[s] = i
+    .all.push(s)
+    i
+  }
+
+  // The function `name` that gives all of them, a zero byte after each,
+  // and the data it makes them of.
+  let .table(name:Bytes):(Bytes, Bytes) {
+    var data:[Byte] = []
+    var n = 0
+    for s in .all {
+      for b in s {
+        hexTo(var data, b)
+        n += 1
+      }
+      hexTo(var data, Byte(0))
+      n += 1
+    }
+    (
+      '  (data ' ++ name ++ '.data "' ++ bytes(data) ++ '")',
+      '  (func ' ++ name ++ ' (result (ref $Bytes)) (array.new_data $Bytes ' ++
+        name ++ '.data (i32.const 0) (i32.const ' ++ n.text().bytes ++ ')))',
+    )
+  }
+}
+
+let placesOf(all:[Bytes]):Places {
+  var out = Places()
+  for s in all { out.of(s) }
+  out
+}
+
+// Adds `b` to `data` as a string of WAT has any byte: `\` and two hex
+// digits.
+let hexTo(var data:[Byte], b:Byte) {
+  let c = I64(b)
+  data.push(Byte(92))
+  data.push(hexDigits[c / 16])
+  data.push(hexDigits[c % 16])
 }
 
 // The name of a type as value_js.tsugi has it: `Text` of `core.Text`.
@@ -737,6 +817,8 @@ extend Emitter {
         })
         inout.push(isVar(sig.vars, i))
       }
+      let mine = decl.mod.name != 'core' && !decl.mod.library
+      if !mine { .theirs[wasmName] = true }
       .work.push(Work {
         name: wasmName,
         root: wasmName,
@@ -747,6 +829,7 @@ extend Emitter {
         body: decl.body,
         boxed: decl.boxed,
         selfLocal: if sig.changes { .some(decl.params[0].local) } else { nil },
+        mine: mine,
       })
     }
     wasmName
@@ -765,7 +848,12 @@ extend Emitter {
     if !.wrappers.has(wrapper) {
       var header = '(func ' ++ wrapper ++ ' (type ' ++ fnType ++ '.code)' ++
         ' (param $%clo (ref ' ++ fnType ++ '))'
-      var call = '(call ' ++ target
+      // Called through a value, core does not know from where.
+      var call = if .theirs.has(target) {
+        '(global.set $%rt.at (i32.const 0)) '
+      } else {
+        ''
+      } ++ '(call ' ++ target
       let given = passed(ty)
       for i in 0 ..< params.count {
         header ++= ' (param $%' ++ i.text().bytes ++ ' ' ++
@@ -1074,6 +1162,12 @@ extend Emitter {
     name
   }
 
+  // What an operation written out below does where it cannot be done.
+  var .trap(why:Bytes):Bytes {
+    ' (then (call $%rt.trap (i32.const ' ++ .texts.of(why).text().bytes ++
+      ') (local.get $at)) (unreachable)))'
+  }
+
   // The name of the function that does `op` on the type `t`, which is
   // written out the first time it is asked for.
   var .helper(t:ast.Type, op:Bytes):Bytes {
@@ -1098,21 +1192,22 @@ extend Emitter {
     let stored = if isArray { .valType(elemOf(t)) } else { 'i32' }
     let passed = if isArray { .valType(elemOf(t)) } else { 'i64' }
     var lines:[Bytes] = []
+    let at = ' (param $at i32)'
     if op == 'set' {
       // Only an Array: Bytes are not changed.
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
-        ') (param $i i64) (param $v ' ++ passed ++ ')')
+        ') (param $i i64) (param $v ' ++ passed ++ ')' ++ at)
       lines.push('(if (i64.ge_u (local.get $i) (i64.extend_i32_u ' ++
-        s.size(a) ++ ')) (then (unreachable)))')
+        s.size(a) ++ '))' ++ .trap('index out of range'))
       lines.push('(array.set ' ++ d ++ ' ' ++ s.data(a) ++
         ' (i32.wrap_i64 (local.get $i)) (local.get $v)))')
     } else if op == 'get' {
       let elem = s.at(a, '(i32.wrap_i64 (local.get $i))')
       let out = if isArray { .valType(elemOf(t)) } else { 'i64' }
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
-        ') (param $i i64) (result ' ++ out ++ ')')
+        ') (param $i i64)' ++ at ++ ' (result ' ++ out ++ ')')
       lines.push('(if (i64.ge_u (local.get $i) (i64.extend_i32_u ' ++
-        s.size(a) ++ ')) (then (unreachable)))')
+        s.size(a) ++ '))' ++ .trap('index out of range'))
       lines.push(if isBytes {
         '(i64.extend_i32_u ' ++ elem ++ '))'
       } else {
@@ -1120,15 +1215,14 @@ extend Emitter {
       })
     } else if op == 'slice' {
       lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++
-        ') (param $from i64) (param $to i64) (result ' ++ ref ++ ')')
+        ') (param $from i64) (param $to i64)' ++ at ++ ' (result ' ++ ref ++
+        ')')
       lines.push('(local $r (ref null ' ++ d ++
         ')) (local $n i32) (local $i i32)')
       lines.push('(if (i64.gt_u (local.get $to) (i64.extend_i32_u ' ++
-        s.size(a) ++ ')) (then (unreachable)))')
-      lines.push(
-        '(if (i64.gt_u (local.get $from) (local.get $to))' ++
-          ' (then (unreachable)))',
-      )
+        s.size(a) ++ '))' ++ .trap('slice out of range'))
+      lines.push('(if (i64.gt_u (local.get $from) (local.get $to))' ++
+        .trap('slice out of range'))
       lines.push('(local.set $i (i32.wrap_i64 (local.get $from)))')
       lines.push(
         '(local.set $n (i32.sub (i32.wrap_i64 (local.get $to))' ++
@@ -1170,9 +1264,9 @@ extend Emitter {
     } else if op == 'fill' {
       // array(n, f) where f gives the same number or Bool every time.
       lines.push('(func ' ++ name ++ ' (param $n i64) (param $v ' ++ stored ++
-        ') (result ' ++ ref ++ ')')
+        ')' ++ at ++ ' (result ' ++ ref ++ ')')
       lines.push('(if (i64.gt_u (local.get $n) (i64.const 0x7fffffff))' ++
-        ' (then (unreachable)))')
+        .trap('cannot make an array of that size'))
       lines.push(s.whole('(array.new ' ++ d ++
         ' (local.get $v) (i32.wrap_i64 (local.get $n)))') ++ ')')
     } else if op == 'make' {
@@ -1186,10 +1280,10 @@ extend Emitter {
         '(i64.extend_i32_u (local.get $i)) (struct.get ' ++ f ++
         ' 0 (local.get $f)))' ++ fill
       lines.push('(func ' ++ name ++ ' (param $n i64) (param $f (ref ' ++ f ++
-        ')) (result ' ++ ref ++ ')')
+        '))' ++ at ++ ' (result ' ++ ref ++ ')')
       lines.push('(local $r (ref null ' ++ d ++ ')) (local $i i32)')
       lines.push('(if (i64.gt_u (local.get $n) (i64.const 0x7fffffff))' ++
-        ' (then (unreachable)))')
+        .trap('cannot make an array of that size'))
       lines.push('(if (i64.eqz (local.get $n)) (then (return ' ++ empty ++
         ')))')
       lines.push('(local.set $r (array.new ' ++ d ++ ' ' ++ first ++
@@ -1209,7 +1303,7 @@ extend Emitter {
       // bytes(xs): every element must already be a byte.
       let ints = .heapType(.arrayTy(elem: .byteTy))
       lines.push('(func ' ++ name ++ ' (param $a (ref ' ++ ints ++
-        ')) (result ' ++ ref ++ ')')
+        '))' ++ at ++ ' (result ' ++ ref ++ ')')
       lines.push('(local $r (ref null ' ++ h ++
         ')) (local $i i32) (local $x i64)')
       lines.push('(local.set $r (array.new_default ' ++ h ++ ' (struct.get ' ++
@@ -1219,9 +1313,8 @@ extend Emitter {
         ints ++ ' 1 ' ++ a ++ ')))')
       lines.push('  (local.set $x (array.get ' ++ ints ++
         '.data (struct.get ' ++ ints ++ ' 0 ' ++ a ++ ') (local.get $i)))')
-      lines.push(
-        '  (if (i64.gt_u (local.get $x) (i64.const 255)) (then (unreachable)))',
-      )
+      lines.push('  (if (i64.gt_u (local.get $x) (i64.const 255))' ++
+        .trap('the number does not fit in Byte'))
       lines.push('  (array.set ' ++ h ++
         ' (local.get $r) (local.get $i) (i32.wrap_i64 (local.get $x)))')
       lines.push('  (local.set $i (i32.add (local.get $i) (i32.const 1)))')
@@ -1251,11 +1344,12 @@ extend Emitter {
       lines.push('(struct.set ' ++ h ++ ' 1 ' ++ a ++
         ' (i32.add (local.get $n) (i32.const 1))))')
     } else if op == 'pop' {
-      lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++ ') (result ' ++
-        stored ++ ')')
+      lines.push('(func ' ++ name ++ ' (param $a ' ++ ref ++ ')' ++ at ++
+        ' (result ' ++ stored ++ ')')
       lines.push('(local $n i32)')
       lines.push('(local.set $n ' ++ s.size(a) ++ ')')
-      lines.push('(if (i32.eqz (local.get $n)) (then (unreachable)))')
+      lines.push('(if (i32.eqz (local.get $n))' ++
+        .trap('pop from an empty array'))
       lines.push('(local.set $n (i32.sub (local.get $n) (i32.const 1)))')
       lines.push('(struct.set ' ++ h ++ ' 1 ' ++ a ++ ' (local.get $n))')
       lines.push('(array.get ' ++ d ++ ' ' ++ s.data(a) ++
@@ -1286,12 +1380,7 @@ extend Emitter {
       // Collected a byte at a time, and made Bytes once: a long literal
       // would take long to grow a Bytes at a time.
       var data:[Byte] = []
-      for b in value {
-        let c = I64(b)
-        data.push(Byte(92))
-        data.push(hexDigits[c / 16])
-        data.push(hexDigits[c % 16])
-      }
+      for b in value { hexTo(var data, b) }
       .strings[value] = Str {
         id: '$str.' ++ .strings.count.text().bytes,
         len: value.count,
@@ -1332,6 +1421,41 @@ extend Code {
     .loops[.loops.count - 1]
   }
 
+  // Where `pos` is, as a trap is given it: 0 in what is not the
+  // program's own, and past what the number holds.
+  var .where(pos:ast.Pos):I64 {
+    if !.w.mine || pos.file == '' || pos.line >= 1 << 21 { return 0 }
+    let file = .em^.files.of(pos.file)
+    if file < 1024 { pos.line * 1024 + file } else { 0 }
+  }
+
+  var .at(pos:ast.Pos):Bytes {
+    ' (i32.const ' ++ .where(pos).text().bytes ++ ')'
+  }
+
+  // What goes after the arguments of a call of `target`: a note of where
+  // it is, if that is core's and may trap.
+  var .noted(target:Bytes, pos:ast.Pos):Bytes {
+    if !.w.mine || !.em^.theirs.has(target) { return '' }
+    ' (global.set $%rt.at' ++ .at(pos) ++ ')'
+  }
+
+  // A top-level variable, which is null until its initializer has run.
+  // Only the program's own may be read before that, as core's are made
+  // first.
+  var .readGlobal(name:Bytes, t:ast.Type, pos:ast.Pos):Bytes {
+    if !isRef(t) || !.w.mine || name.startsWith('core.') {
+      return globalGet(name, t)
+    }
+    let made = .label('made')
+    let out = .em^.valType(t)
+    let why = '`' ++ name ++ '` is used before it is given a value'
+    let n = .em^.texts.of(why).text().bytes
+    '(block ' ++ made ++ ' (result ' ++ out ++ ') (br_on_non_null ' ++ made ++
+      ' (global.get $' ++ name ++ ')) (call $%rt.trap (i32.const ' ++ n ++
+      ')' ++ .at(pos) ++ ') (unreachable))'
+  }
+
   // The concrete type of `e` in this instance.
   let .typeOf(e:ast.Expr):ast.Type { ast.subst(ast.sure(e.ty), .w.env) }
 
@@ -1351,7 +1475,13 @@ extend Code {
   // where narrowing the products, which saturates, gives other lanes than
   // wrapping them around. No instruction narrows Int64s, so the wrapped
   // Int32s are widened again to be compared with them.
-  var .vecTimes(checked:Bool, t:ast.Type, l:Bytes, r:Bytes):Bytes {
+  var .vecTimes(
+    checked:Bool,
+    t:ast.Type,
+    l:Bytes,
+    r:Bytes,
+    pos:ast.Pos,
+  ):Bytes {
     let shape = ast.vecShape(t)
     let bytes = shape == 'i8x16'
     let wider = if bytes {
@@ -1390,7 +1520,8 @@ extend Code {
     }
     set ++ '(local.set ' ++ lo ++ ' ' ++ low ++ ') (local.set ' ++ hi ++
       ' ' ++ high ++ ') (local.set ' ++ out ++ ' ' ++ wrapped ++
-      ') (if (i32.eqz ' ++ fits ++ ') (then (unreachable))) ' ++ go ++ ')'
+      ') (if (i32.eqz ' ++ fits ++ ') (then (call $%rt.overflow' ++
+      .at(pos) ++ ') (unreachable))) ' ++ go ++ ')'
   }
 
   // Whether `l` and `r`, of type `t`, are identical, which is `===`.
@@ -1592,7 +1723,7 @@ extend Code {
       .varExpr(local: local, function: nil, global: g) => {
         if let name = g {
           return '(block (result ' ++ ref ++ ') (global.set $' ++ name ++
-            ' ' ++ .unique(t, globalGet(name, t)) ++ ') ' ++
+            ' ' ++ .unique(t, .readGlobal(name, t, e.pos)) ++ ') ' ++
             globalGet(name, t) ++ ')'
         }
         let l = ast.sure(local)
@@ -1610,7 +1741,7 @@ extend Code {
       .fieldExpr(e: inner, name: name, function: nil, global: g) => {
         if let gname = g {
           return '(block (result ' ++ ref ++ ') (global.set $' ++ gname ++
-            ' ' ++ .unique(t, globalGet(gname, t)) ++ ') ' ++
+            ' ' ++ .unique(t, .readGlobal(gname, t, e.pos)) ++ ') ' ++
             globalGet(gname, t) ++ ')'
         }
         let ct = .typeOf(inner)
@@ -1629,12 +1760,12 @@ extend Code {
         let c = .temp(ct)
         let n = .temp(.intTy)
         let read = '(call ' ++ .em^.helper(ct, 'get') ++ ' ' ++
-          localGet(c, ct) ++ ' (local.get ' ++ n ++ '))'
+          localGet(c, ct) ++ ' (local.get ' ++ n ++ ')' ++ .at(e.pos) ++ ')'
         '(block (result ' ++ ref ++ ') (local.set ' ++ c ++ ' ' ++
           .mutable(inner) ++ ') (local.set ' ++ n ++ ' ' ++ .expr(i) ++
           ') (call ' ++ .em^.helper(ct, 'set') ++ ' ' ++ localGet(c, ct) ++
-          ' (local.get ' ++ n ++ ') ' ++ .unique(t, read) ++ ') ' ++ read ++
-          ')'
+          ' (local.get ' ++ n ++ ') ' ++ .unique(t, read) ++ .at(e.pos) ++
+          ') ' ++ read ++ ')'
       }
       _ => .unique(t, .expr(e)),
     }
@@ -1698,7 +1829,7 @@ extend Code {
         targs: targs,
         global: glob,
       ) => {
-        if let g = glob { return globalGet(g, ty) }
+        if let g = glob { return .readGlobal(g, ty, e.pos) }
         if let f = function {
           return .em^.fnValue(f, ast.substAll(targs, .w.env), e.pos)
         }
@@ -1730,7 +1861,7 @@ extend Code {
         targs: targs,
         global: glob,
       ) => {
-        if let g = glob { return globalGet(g, ty) }
+        if let g = glob { return .readGlobal(g, ty, e.pos) }
         if let f = function {
           return .em^.fnValue(f, ast.substAll(targs, .w.env), e.pos)
         }
@@ -1754,13 +1885,15 @@ extend Code {
       .mapExpr => bug('the checker replaces a map literal'),
       .indexExpr(inner, i) => {
         let t = .typeOf(inner)
-        let f = if ast.kind(t) == 'adt' {
-          .em^.fnRef('core.mapGet', adtArgs(t), e.pos)
-        } else {
-          .em^.helper(t, 'get')
+        if ast.kind(t) == 'adt' {
+          let f = .em^.fnRef('core.mapGet', adtArgs(t), e.pos)
+          let target = .expr(inner)
+          return '(call ' ++ f ++ ' ' ++ target ++ ' ' ++ .expr(i) ++ ')'
         }
+        let f = .em^.helper(t, 'get')
         let target = .expr(inner)
-        read('(call ' ++ f ++ ' ' ++ target ++ ' ' ++ .expr(i) ++ ')')
+        read('(call ' ++ f ++ ' ' ++ target ++ ' ' ++ .expr(i) ++
+          .at(e.pos) ++ ')')
       }
       .unaryExpr(op, inner) => {
         if op == '+' { return .expr(inner) }
@@ -1778,8 +1911,14 @@ extend Code {
         }
         if op == '-' {
           let code = .expr(inner)
-          if ast.kind(ty) == 'int' { return '(call $%rt.neg ' ++ code ++ ')' }
-          return fitted(ty, '(i64.sub (i64.const 0) ' ++ code ++ ')')
+          if ast.kind(ty) == 'int' {
+            return '(call $%rt.neg ' ++ code ++ .at(e.pos) ++ ')'
+          }
+          return fitted(
+            ty,
+            '(i64.sub (i64.const 0) ' ++ code ++ ')',
+            .at(e.pos),
+          )
         }
         if op == '~' {
           return wrapped(
@@ -1840,7 +1979,7 @@ extend Code {
     if direct == .some('array') {
       if let v = constantOf(args[1]) {
         return '(call ' ++ .em^.helper(ty, 'fill') ++ ' ' ++ .value(args[0]) ++
-          ' ' ++ .expr(v) ++ ')'
+          ' ' ++ .expr(v) ++ .at(e.pos) ++ ')'
       }
     }
     // What a function changes, `self` of one declared `var .name` and the
@@ -1895,16 +2034,18 @@ extend Code {
     }
     if d == '%push' || d == '%pop' || d == '%slice' {
       let op = d.slice(1, d.count)
-      let code = '(call ' ++ .em^.helper(.typeOf(args[0]), op) ++ given ++ ')'
+      let where = if d == '%push' { '' } else { .at(e.pos) }
+      let code = '(call ' ++ .em^.helper(.typeOf(args[0]), op) ++ given ++
+        where ++ ')'
       // What `pop` hands back of an array of Unit is the 0 kept there.
       if d == '%pop' && ast.isUnit(ty) { return '(drop ' ++ code ++ ')' }
       return code
     }
     if d == 'array' {
-      return '(call ' ++ .em^.helper(ty, 'make') ++ given ++ ')'
+      return '(call ' ++ .em^.helper(ty, 'make') ++ given ++ .at(e.pos) ++ ')'
     }
     if d == 'bytes' {
-      return '(call ' ++ .em^.helper(ty, 'from') ++ given ++ ')'
+      return '(call ' ++ .em^.helper(ty, 'from') ++ given ++ .at(e.pos) ++ ')'
     }
     if d.count > 3 {
       // An instruction of WebAssembly's own, such as `%sqrt64`.
@@ -1942,18 +2083,22 @@ extend Code {
       // Nothing follows; saying so lets it stand where a value is due.
       return '(unreachable (call $%rt.exit' ++ given ++ '))'
     }
+    if d == '%trap' {
+      return '(unreachable (call $%rt.trapWith' ++ given ++ .at(e.pos) ++ '))'
+    }
     if d.startsWith('%') {
       // The host's BigInt: the module then asks for all of it.
       if d.startsWith('%js') { .em^.js = true }
       return '(call $%rt.' ++ d.slice(1, d.count) ++ given ++ ')'
     }
     let f = .em^.fnRef(d, ast.substAll(targs, .w.env), e.pos)
-    let call = '(call ' ++ f ++ given ++ ')'
     // A BigInt of the host's that is written out is made once.
     if .em^.hostBig() {
-      if let digits = written(d, args) { return .em^.once(digits, call) }
+      if let digits = written(d, args) {
+        return .em^.once(digits, '(call ' ++ f ++ given ++ ')')
+      }
     }
-    call
+    '(call ' ++ f ++ given ++ .noted(f, e.pos) ++ ')'
   }
 
   var .lambda(
@@ -2012,6 +2157,7 @@ extend Code {
       }),
       boxed: .w.boxed,
       selfLocal: .w.selfLocal,
+      mine: .w.mine,
     })
     '(struct.new ' ++ shape ++ ' ' ++ alloc ++ ')'
   }
@@ -2035,31 +2181,34 @@ extend Code {
       let fk = ast.kind(from)
       let range = intRange(ty)
       let const = { (n:I64):Bytes in '(i64.const ' ++ n.text().bytes ++ ')' }
+      let fits = 'the number does not fit in ' ++ ast.showType(ty)
+      let why = ' (i32.const ' ++ .em^.texts.of(fits).text().bytes ++ ')' ++
+        .at(e.pos) ++ ')'
       var code = .expr(args[0])
       var big = unsigned64(from)
       let float = fk == 'float' || fk == 'float32'
       if float {
-        let f = if fk == 'float32' { 'f32' } else { 'f64' }
         big = unsigned64(ty)
-        let sign = if big { '_u ' } else { '_s ' }
-        code = '(i64.trunc_' ++ f ++ sign ++ code ++ ')'
+        if fk == 'float32' { code = '(f64.promote_f32 ' ++ code ++ ')' }
+        let whole = if big { '(call $%rt.wholeu ' } else { '(call $%rt.whole ' }
+        code = whole ++ code ++ why
       }
       if big {
         // An unsigned 64 bits, which fit a UInt64 as they are.
         if unsigned64(ty) { return code }
-        return '(call $%rt.fitu ' ++ code ++ ' ' ++ const(range.1) ++ ')'
+        return '(call $%rt.fitu ' ++ code ++ ' ' ++ const(range.1) ++ why
       }
       if ast.kind(ty) == 'int' { return code }
       if unsigned64(ty) {
         return '(call $%rt.fit ' ++ code ++ ' (i64.const 0) ' ++
-          const(intMost) ++ ')'
+          const(intMost) ++ why
       }
       if fk != 'int' && !float {
         let has = intRange(from)
         if has.0 >= range.0 && has.1 <= range.1 { return code }
       }
       return '(call $%rt.fit ' ++ code ++ ' ' ++ const(range.0) ++ ' ' ++
-        const(range.1) ++ ')'
+        const(range.1) ++ why
     }
     if conv == 'Float64' || conv == 'Float32' {
       // core.tsugi answers with the bits of the number: `compose` of a
@@ -2163,7 +2312,7 @@ extend Code {
       let bytes = shape == 'i8x16'
       let wide = op == '*' && shape[0] == 'i' && shape != 'i64x2'
       if (bytes && op == '&*') || wide {
-        return .vecTimes(op == '*', lt, l, r)
+        return .vecTimes(op == '*', lt, l, r, e.pos)
       }
       return vecBinary(op, shape, l, r)
     }
@@ -2184,7 +2333,7 @@ extend Code {
     if k == 'float' {
       return '(' ++ ast.sure(floatOps[op]) ++ ' ' ++ l ++ ' ' ++ r ++ ')'
     }
-    intBinary(op, lt, l, r)
+    intBinary(op, lt, l, r, .at(e.pos))
   }
 
   var .matching(ty:ast.Type, scrut:ast.Expr, arms:[ast.Arm]):Bytes {
@@ -2226,7 +2375,8 @@ extend Code {
         let f = .em^.helper(t, 'set')
         let whole = .mutable(inner)
         let at = .expr(i)
-        '(call ' ++ f ++ ' ' ++ whole ++ ' ' ++ at ++ ' ' ++ stored ++ ')'
+        '(call ' ++ f ++ ' ' ++ whole ++ ' ' ++ at ++ ' ' ++ stored ++
+          .at(target.pos) ++ ')'
       }
       .varExpr(local: local, global: glob) => {
         if let g = glob { return '(global.set $' ++ g ++ ' ' ++ stored ++ ')' }
@@ -2612,10 +2762,16 @@ export let emit(program:ast.Program, info:check.Info):Bytes {
   for s in em.strings.values() {
     parts.push('  (data ' ++ s.id ++ ' "' ++ s.data ++ '")')
   }
+  let texts = em.texts.table('$%rt.texts')
+  let files = em.files.table('$%rt.files')
+  parts.push(texts.0)
+  parts.push(files.0)
   if em.funcRefs.count > 0 {
     let refs = em.funcRefs.joined(separator: ' ')
     parts.push('  (elem declare func ' ++ refs ++ ')')
   }
+  parts.push(texts.1)
+  parts.push(files.1)
   for f in fns { parts.push(f) }
   for w in em.wrappers.values() { parts.push(w) }
   for h in em.helpers.values() { parts.push(h) }

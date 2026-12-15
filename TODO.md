@@ -54,9 +54,8 @@ golden tests there. What is left before stage0 can go:
   types, an extension for one instance of a generic
   type (`Array<Bytes>`).
 - Trait values, where the extension is chosen at run time.
-- More of `Text`: searching, splitting, a
-  literal for a `Character`, Text literals as patterns, and a way of
-  keeping where a character is, so that `s[n]` need not walk.
+- More of `Text`: a literal for a `Character`, and a way of keeping where a
+  character is, so that `s[n]` need not walk.
 - Struct patterns in `match`, and `while let`.
 - Full exhaustiveness checking. Nested patterns currently need a catch-all
   arm.

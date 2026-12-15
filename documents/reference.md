@@ -661,7 +661,7 @@ after those of the modules it imports, and within a file from top to bottom,
 each in its place among the [statements](#the-program) there.
 An initializer may be any expression and may call functions. It cannot name
 its own variable or one declared further down. A function it calls can, and
-then finds no value there yet: the program traps if the variable holds
+then finds no value there yet: the program [traps](#traps) if the variable holds
 `Bytes`, an array, a struct, a union or a function, and reads `0`, `0.0` or
 `false` otherwise.
 
@@ -1929,6 +1929,9 @@ where `"` and a backtick are errors:
 | `s.encodeURIComponent()`         | `Text`       | as JavaScript's: letters, digits and `-_.!~*'()` as they are, other bytes of the UTF-8 `%` and two upper-case hex digits |
 | `s.decodeURIComponent()`         | `Text?`      | as JavaScript's: each `%` and two hex digits the byte they are; `nil` if a `%` lacks them or the bytes are not UTF-8 |
 | `s.concat(t)`, `s ++ t`          | `Text`       | `s` and then `t`                                |
+| `s.startsWith(t)` `s.endsWith(t)` `s.includes(t)` | `Bool` | whether the Text `t` is at the start of `s`, at the end, or anywhere, as whole characters |
+| `s.indexOf(t, from: n)` `s.lastIndexOf(t)` | `Int64?` | the place of the first `t` in `s`, at `n` or later if it is given, and of the last; `nil` if there is none |
+| `s.splitted(separator: t)`       | `[Text]`     | the pieces of `s` between each `t`, as whole characters |
 | `s[n]`                           | `Character`  | the character at place `n`, an `Int64`; traps unless `0 <= n < s.count` |
 | `s[r]`                           | `Text`       | with `r` a `Range<Int64>`, the characters at its places; traps unless `0 <= a <= b <= s.count` for `a ..< b`. `s[a...]`, `s[...b]` and `s[..<b]` are as for an array |
 | `c.codepoints` `c.bytes`         | as above     | of a `Character`                                |
@@ -2412,6 +2415,21 @@ the details.
 Some mistakes cannot be caught by the compiler and stop the program when they
 happen. There is no way to catch a trap, except in code that a
 [`World`](#evaluation) runs, where a trap is an `.err`.
+
+A trap writes what was wrong to standard error, after the file and the line
+it happened at, as [`die`](#built-in-functions) does, and the program ends with the
+status 70:
+
+```text
+half.tsugi line 3: division by zero
+```
+
+The file is named as the compiler was given it, or for a module as it was
+found. What traps inside the standard library is at the line of the program
+that called it. Where that is not known, as of a function of the library that
+was passed as a value, the message stands alone. Two things end a program in
+the host's own words: calls nested deeper than its stack, and more memory
+than there is.
 
 | Operation                     | Traps when                                             |
 | ----------------------------- | ------------------------------------------------------ |

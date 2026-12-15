@@ -1790,6 +1790,7 @@ export extend Machine {
       .exited = true
       raise('exit(' ++ intOf(a).text().bytes ++ ')')
     }
+    if d == '%trap' { raise(bytesOf(a)) }
     if d == '%floatBits' { return .int(floatBits(floatOf(a))) }
     if d == '%floatBits32' { return .int(floatBits32(float32Of(a))) }
     if d == '%floatFromBits' { return .float(floatFromBits(intOf(a))) }

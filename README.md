@@ -33,6 +33,12 @@ sh bootstrap/test.sh              # build the compiler with itself and test it
 bin/tsugi --version               # tsugi 0.1.0-dev (118e367)
 ```
 
+To have `tsugi` as a command, link to it from a directory of your `PATH`:
+
+```bash
+ln -s "$PWD/bin/tsugi" ~/.local/bin/tsugi
+```
+
 `--dir .` lets a program see the directory it is run in. To open
 `../notes.txt` it has to be given `--dir ..` as well, and `--dir /` for a
 whole path such as `/etc/hosts`. `bin/tsugi` gives the compiler all three,

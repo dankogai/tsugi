@@ -44,5 +44,3 @@ npm run render      # checks the code, then writes the .pptx, .key and .pdf
 ## Known limits
 
 - Code is set in Menlo, which PowerPoint on Windows replaces.
-- The overflow on slide 11 traps with wasmtime's own words, which do not
-  say "overflow".

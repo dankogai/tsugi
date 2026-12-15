@@ -603,6 +603,11 @@ let main() {
 | `s.sorted(by: f)`           | its characters in the order `f` says                     |
 | `s.sorted()`                | its characters from the least up                         |
 | `s.min` `s.max`             | its least and its greatest character, a `Character?`     |
+| `s.startsWith(t)` `s.endsWith(t)` | whether `s` begins or ends with the Text `t`       |
+| `s.includes(t)`             | whether `t` is anywhere in `s`                           |
+| `s.indexOf(t)`              | the place of the first `t` in `s`, an `I64?`             |
+| `s.indexOf(t, from: n)`     | the same, of those at the place `n` or later             |
+| `s.lastIndexOf(t)`          | the place of the last                                    |
 | `s.splitted(separator: sep)` | the pieces of `s` between each `sep`, a `[Text]`         |
 | `parts.joined(separator: sep)` | the Texts `parts` with `sep` between each two            |
 | `s.reverse()` `s.sort(by: f)` `s.sort()` | the same as `reversed` and `sorted`, changing `s` in place |
@@ -620,6 +625,44 @@ let main() {
 - `repeat` with a negative count traps.
 - `reversed` keeps each character whole: `é` keeps its accent, and a flag
   stays one flag. `sorted` compares characters as `<` does.
+
+## Searching
+
+```typescript
+let main() {
+  let s = "a→b→c, cafe\u{301}"
+  say("0: ", s.startsWith("a→"), ' ', s.endsWith("c"))
+  say("1: ", s.includes("b→c"), ' ', s.includes("c→b"))
+  say("2: ", s.indexOf("→"), ' ', s.indexOf("→", from: 2), ' ', s.indexOf("x"))
+  say("3: ", s.lastIndexOf("→"))
+  say("4: ", s.splitted("→"))
+  say("5: ", s.includes("e"), ' ', s.bytes.find('e') != nil)
+  say("6: ", s.includes("é"), ' ', s.normalize().includes("é"))
+  if let i = s.indexOf(", ") { say("7: ", s[..<i]) }
+}
+```
+
+```text
+0: true false
+1: true false
+2: some(1) some(3) nil
+3: some(3)
+4: [a, b, c, café]
+5: false true
+6: false true
+7: a→b→c
+```
+
+- What is found is whole characters. The last one of `s` is an `e` and an
+  accent, so there is no `e` in it, though there is in its `bytes`; nor is
+  one person found in a family of three. A [`RegExp`](RegExp.md) matches
+  by characters too.
+- The texts are compared as they are written. An `é` of one code point and
+  one of two are different, as they are to `==`: [normalize](#normalization-and-case)
+  both first where either may come.
+- A place is counted in characters, so `s[i]` and `s[i...]` take it.
+- An empty `t` is at the start, at the end and at every place between, but
+  an empty `sep` separates nothing.
 
 ## Code points
 
@@ -735,8 +778,6 @@ let main() {
 
 - A way of keeping where a character is, so that going back there is
   free.
-- Searching and splitting, but for what a [`RegExp`](RegExp.md) does:
-  `/é/.test(s)`, `/\s+/.splitted(s)`.
 - A literal for a `Character`.
 - Literals in stage0.
 

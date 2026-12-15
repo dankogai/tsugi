@@ -8,7 +8,9 @@
 #      stage0/test.ts describes, the examples, and the tests of `String`
 #      literals in compiler/tests/string;
 #   4. a program reads files by paths that begin with `..` and with `/`;
-#   5. `bin/tsugi run` builds a program and runs it, with the environment,
+#   5. each of the mistakes that stop a program says why and where;
+#      `bin/tsugi run` builds a program and runs it, with the environment,
+#      also by a link to it,
 #      `--version` says the version that stage0 does and the commit of the
 #      checkout, and `Sys::version` says the same version;
 #   6. where there is Deno, Node or Bun, the tests of BigInt and of Promise
@@ -184,9 +186,26 @@ if [ "$got" != "$want" ]; then
 fi
 echo "ok   paths out of the directory"
 
+# What stops a program says why and at which line, and ends it with the
+# status 70: each of the cases of trap/main.tsugi, as trap.cases has them.
+cd "$work/tests"
+cases=$(wasmtime run trap.wasm)
+case=0
+while [ "$case" -lt "$cases" ]; do
+  status=0
+  wasmtime run trap.wasm "$case" 2>&1 || status=$?
+  if [ "$status" -ne 70 ]; then echo "case $case: status $status"; fi
+  case=$((case + 1))
+done >"$work/out"
+if [ "$cases" -eq 0 ] || ! cmp -s "$work/out" trap.cases; then
+  echo "FAIL traps" >&2
+  diff trap.cases "$work/out" | head -20 >&2 || true
+  exit 1
+fi
+echo "ok   $cases traps say why and where"
+
 # `bin/tsugi run` builds a program and runs it at once, with the compiler
 # just built.
-cd "$work/tests"
 set --
 while IFS= read -r arg; do set -- "$@" "$arg"; done <input.args
 TSUGI_WASM="$work/build/3.wasm" "$root/bin/tsugi" run input.tsugi "$@" \
@@ -196,6 +215,19 @@ if ! cmp -s "$work/out" input.out; then
   exit 1
 fi
 echo "ok   tsugi run"
+
+# It and bin/tsugi-js find what is beside them when run by a link, or by a
+# link to one, as from a directory of PATH.
+mkdir "$work/bin" "$work/links"
+ln -s "$root/bin/tsugi" "$work/links/tsugi"
+ln -s ../links/tsugi "$work/bin/tsugi"
+got=$(PATH="$work/bin:$PATH" env tsugi --version) || true
+want=$("$root/bin/tsugi" --version)
+if [ "$got" != "$want" ]; then
+  echo "FAIL tsugi by a link: $got, not $want" >&2
+  exit 1
+fi
+echo "ok   tsugi by a link"
 
 # What a program uses by URL and has not got, and where it is fetched to.
 got=$(tsugi needs err_use_url_unfetched.tsugi; tsugi needs use_url/main.tsugi)

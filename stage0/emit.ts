@@ -73,6 +73,9 @@ type Work = {
   // that is `self`: the value it changes, which its caller has made sure
   // nothing else holds.
   self?: string;
+  // Whether the code is the program's rather than core's or the eval
+  // library's, so that a line of it is one to show.
+  mine: boolean;
 };
 
 // Present on lambdas. `fnType` is the wasm closure type the lambda is used
@@ -122,14 +125,32 @@ function wrapped(t: Type, code: string): string {
   return "(i64.shr_s (i64.shl " + code + by + by;
 }
 
+// The texts that every trap is written with, and those that the prelude
+// itself gives as the reason for one, by their places there.
+const TRAPS = [
+  " line ",
+  ": ",
+  "integer overflow",
+  "division by zero",
+  "cannot convert nan to an integer",
+];
+const OVERFLOW = " (i32.const " + TRAPS.indexOf("integer overflow") + ")";
+
 // `code`, the exact result of arithmetic on integers of type `t` smaller
-// than 64 bits, which traps if it does not fit `t`.
-function fitted(t: Type, code: string): string {
+// than 64 bits, which traps if it does not fit `t`. `at` is what a trap is
+// told of where it is, here and below: see `$%rt.trap`.
+function fitted(t: Type, code: string, at: string): string {
   const [low, high] = intRange(t);
-  return low === 0n
-    ? "(call $%rt.fitu " + code + " (i64.const " + high + "))"
+  return (low === 0n
+    ? "(call $%rt.fitu " + code + " (i64.const " + high + ")"
     : "(call $%rt.fit " + code + " (i64.const " + low + ") (i64.const " +
-      high + "))";
+      high + ")") + OVERFLOW + at + ")";
+}
+
+// Whether `code` is a number above 0 that is written out: dividing by it
+// never traps, so it is one instruction, which an engine can make faster.
+function divides(code: string): boolean {
+  return /^\(i64\.const [1-9]\d*\)$/.test(code);
 }
 
 // `l op r` on two integers of type `t`. `+`, `-` and `*` trap where the
@@ -138,36 +159,45 @@ function fitted(t: Type, code: string): string {
 // ordering and shifts; the smaller types are numbers an Int64 holds.
 // `<<` and `>>` are Swift's smart shifts, and `&<<` and `&>>` shift by the
 // count modulo the number of bits.
-function intBinary(op: string, t: Type, l: string, r: string): string {
+function intBinary(
+  op: string,
+  t: Type,
+  l: string,
+  r: string,
+  at: string,
+): string {
   const bits = t.k === "sized" ? t.bits : 64;
   const signed = t.k !== "sized" || t.signed;
   const word = bits === 64;
   const of = (code: string) => "(" + code + " " + l + " " + r + ")";
   const call = (name: string, ...more: string[]) =>
     "(call $%rt." + name + " " + l + " " + r +
-    more.map((m) => " " + m).join("") + ")";
-  const width = "(i64.const " + bits + ")";
+    more.join("") + ")";
+  const width = " (i64.const " + bits + ")";
   switch (op) {
     case "+":
     case "-":
     case "*": {
       const name = { "+": "add", "-": "sub", "*": "mul" }[op];
-      if (!word) return fitted(t, of(INT_OPS[op]));
-      return call(signed ? name : name + "u");
+      if (!word) return fitted(t, of(INT_OPS[op]), at);
+      return call(signed ? name : name + "u", at);
     }
     case "&+":
     case "&-":
     case "&*":
       return wrapped(t, of(INT_OPS[op.slice(1)]));
     case "/":
-      if (!word && signed) return fitted(t, of("i64.div_s"));
-      return of(signed ? "i64.div_s" : "i64.div_u");
+      if (divides(r)) return of(signed ? "i64.div_s" : "i64.div_u");
+      if (!signed) return call("divu", at);
+      return word ? call("div", at) : fitted(t, call("div", at), at);
     case "&/":
-      if (word && signed) return call("divw");
-      return wrapped(t, of(signed ? "i64.div_s" : "i64.div_u"));
+      if (divides(r)) return of(signed ? "i64.div_s" : "i64.div_u");
+      if (!signed) return call("divu", at);
+      return word ? call("divw", at) : wrapped(t, call("div", at));
     case "%":
-      if (!signed) return of(word ? "i64.rem_u" : "i64.rem_s");
-      return call("rem", "(i64.const " + intRange(t)[0] + ")");
+      if (divides(r)) return of(signed ? "i64.rem_s" : "i64.rem_u");
+      if (!signed) return call("remu", at);
+      return call("rem", " (i64.const " + intRange(t)[0] + ")", at);
     case "<<":
       return wrapped(t, call(signed ? "shl" : "shlu", width));
     case ">>":
@@ -382,6 +412,8 @@ export function emit(program: Program, info: Info): string {
   // Work lists: entries are appended as they are first referred to.
   const work: Work[] = [];
   const fnSeen = new Set<string>();
+  // Those of them that are core's, or the eval library's.
+  const theirs = new Set<string>();
   const typeInstances: Type[] = [];
   const typeSeen = new Set<string>();
   // Closure structs of capturing lambdas, already rendered.
@@ -545,6 +577,8 @@ export function emit(program: Program, info: Info): string {
         return wasmName;
       }
       const env = bind(sig.tparams, targs);
+      const mine = decl.mod.name !== "core" && decl.mod.library !== true;
+      if (!mine) theirs.add(wasmName);
       work.push({
         name: wasmName,
         root: wasmName,
@@ -558,6 +592,7 @@ export function emit(program: Program, info: Info): string {
         body: decl.body,
         boxed: decl.boxed ?? new Set(),
         self: sig.changes ? decl.params[0].local : undefined,
+        mine,
       });
     }
     return wasmName;
@@ -576,7 +611,10 @@ export function emit(program: Program, info: Info): string {
     if (!wrappers.has(wrapper)) {
       let header = "(func " + wrapper + " (type " + fnType + ".code)" +
         " (param $%clo (ref " + fnType + "))";
-      let call = "(call " + target;
+      // Called through a value, core does not know from where.
+      let call =
+        (theirs.has(target) ? "(global.set $%rt.at (i32.const 0)) " : "") +
+        "(call " + target;
       const given = passed(ty);
       for (let i = 0; i < params.length; i++) {
         header += " (param $%" + i + " " + valType(given[i]) + ")";
@@ -775,33 +813,41 @@ export function emit(program: Program, info: Info): string {
     const stored = t.k === "array" ? valType(t.elem) : "i32";
     const passed = t.k === "array" ? valType(t.elem) : "i64";
     const lines: string[] = [];
+    // What the operation does where it cannot be done.
+    const trap = (why: string) =>
+      " (then (call $%rt.trap (i32.const " + text(why) +
+      ") (local.get $at)) (unreachable)))";
+    const given = " (param $at i32)";
     if (op === "set") {
       // Only an Array: Bytes are not changed.
       lines.push(
         "(func " + name + " (param $a " + ref + ") (param $i i64) (param $v " +
-          passed + ")",
+          passed + ")" + given,
         "(if (i64.ge_u (local.get $i) (i64.extend_i32_u " + size(a) +
-          ")) (then (unreachable)))",
+          "))" + trap("index out of range"),
         "(array.set " + d + " " + data(a) + " (i32.wrap_i64 (local.get $i)) " +
           "(local.get $v)))",
       );
     } else if (op === "get") {
       const elem = at(a, "(i32.wrap_i64 (local.get $i))");
       lines.push(
-        "(func " + name + " (param $a " + ref + ") (param $i i64) (result " +
+        "(func " + name + " (param $a " + ref + ") (param $i i64)" + given +
+          " (result " +
           (t.k === "array" ? valType(t.elem) : "i64") + ")",
         "(if (i64.ge_u (local.get $i) (i64.extend_i32_u " + size(a) +
-          ")) (then (unreachable)))",
+          "))" + trap("index out of range"),
         t.k === "bytes" ? "(i64.extend_i32_u " + elem + "))" : elem + ")",
       );
     } else if (op === "slice") {
       lines.push(
         "(func " + name + " (param $a " + ref +
-          ") (param $from i64) (param $to i64) (result " + ref + ")",
+          ") (param $from i64) (param $to i64)" + given + " (result " + ref +
+          ")",
         "(local $r (ref null " + d + ")) (local $n i32) (local $i i32)",
         "(if (i64.gt_u (local.get $to) (i64.extend_i32_u " + size(a) +
-          ")) (then (unreachable)))",
-        "(if (i64.gt_u (local.get $from) (local.get $to)) (then (unreachable)))",
+          "))" + trap("slice out of range"),
+        "(if (i64.gt_u (local.get $from) (local.get $to))" +
+          trap("slice out of range"),
         "(local.set $i (i32.wrap_i64 (local.get $from)))",
         "(local.set $n (i32.sub (i32.wrap_i64 (local.get $to)) (local.get $i)))",
         "(if (i32.eqz (local.get $n)) (then (return " + empty + ")))",
@@ -838,9 +884,9 @@ export function emit(program: Program, info: Info): string {
       // array(n, f) where f gives the same number or Bool every time.
       lines.push(
         "(func " + name + " (param $n i64) (param $v " + stored +
-          ") (result " + ref + ")",
+          ")" + given + " (result " + ref + ")",
         "(if (i64.gt_u (local.get $n) (i64.const 0x7fffffff))" +
-          " (then (unreachable)))",
+          trap("cannot make an array of that size"),
         whole(
           "(array.new " + d + " (local.get $v) (i32.wrap_i64 (local.get $n)))",
         ) + ")",
@@ -855,10 +901,10 @@ export function emit(program: Program, info: Info): string {
         " 0 (local.get $f)))" + (t.elem.k === "unit" ? " (i32.const 0)" : "");
       lines.push(
         "(func " + name + " (param $n i64) (param $f (ref " + f +
-          ")) (result " + ref + ")",
+          "))" + given + " (result " + ref + ")",
         "(local $r (ref null " + d + ")) (local $i i32)",
         "(if (i64.gt_u (local.get $n) (i64.const 0x7fffffff))" +
-          " (then (unreachable)))",
+          trap("cannot make an array of that size"),
         "(if (i64.eqz (local.get $n)) (then (return " + empty + ")))",
         "(local.set $r (array.new " + d + " " + call("(i64.const 0)") +
           " (i32.wrap_i64 (local.get $n))))",
@@ -875,7 +921,8 @@ export function emit(program: Program, info: Info): string {
       // bytes(xs): every element must already be a byte.
       const ints = heapType({ k: "array", elem: { k: "byte" } });
       lines.push(
-        "(func " + name + " (param $a (ref " + ints + ")) (result " + ref + ")",
+        "(func " + name + " (param $a (ref " + ints + "))" + given +
+          " (result " + ref + ")",
         "(local $r (ref null " + h + ")) (local $i i32) (local $x i64)",
         "(local.set $r (array.new_default " + h + " (struct.get " + ints +
           " 1 " + a + ")))",
@@ -884,7 +931,8 @@ export function emit(program: Program, info: Info): string {
           a + ")))",
         "  (local.set $x (array.get " + ints + ".data (struct.get " + ints +
           " 0 " + a + ") (local.get $i)))",
-        "  (if (i64.gt_u (local.get $x) (i64.const 255)) (then (unreachable)))",
+        "  (if (i64.gt_u (local.get $x) (i64.const 255))" +
+          trap("the number does not fit in Byte"),
         "  (array.set " + h +
           " (local.get $r) (local.get $i) (i32.wrap_i64 (local.get $x)))",
         "  (local.set $i (i32.add (local.get $i) (i32.const 1)))",
@@ -913,10 +961,11 @@ export function emit(program: Program, info: Info): string {
       );
     } else if (op === "pop") {
       lines.push(
-        "(func " + name + " (param $a " + ref + ") (result " + stored + ")",
+        "(func " + name + " (param $a " + ref + ")" + given + " (result " +
+          stored + ")",
         "(local $n i32)",
         "(local.set $n " + size(a) + ")",
-        "(if (i32.eqz (local.get $n)) (then (unreachable)))",
+        "(if (i32.eqz (local.get $n))" + trap("pop from an empty array"),
         "(local.set $n (i32.sub (local.get $n) (i32.const 1)))",
         "(struct.set " + h + " 1 " + a + " (local.get $n))",
         "(array.get " + d + " " + data(a) + " (local.get $n)))",
@@ -942,6 +991,29 @@ export function emit(program: Program, info: Info): string {
     }
     helpers.set(name, "  " + lines.join("\n    "));
     return name;
+  }
+
+  // The texts that traps are written with, and the files whose lines they
+  // name, each by its place: see `$%rt.trap`.
+  const texts = [...TRAPS];
+  const files: string[] = [];
+  function placeIn(list: string[], s: string): number {
+    const i = list.indexOf(s);
+    return i < 0 ? list.push(s) - 1 : i;
+  }
+  const text = (why: string) => placeIn(texts, why);
+  // The function `name` that gives all of `list`, a zero byte after each,
+  // and the data it makes them of.
+  function table(name: string, list: string[]): [string, string] {
+    const all = list.map((s) => s + "\0").join("");
+    const bytes = new TextEncoder().encode(all);
+    return [
+      "  (data " + name + '.data "' +
+      [...bytes].map((b) => "\\" + b.toString(16).padStart(2, "0")).join("") +
+      '")',
+      "  (func " + name + " (result (ref $Bytes)) (array.new_data $Bytes " +
+      name + ".data (i32.const 0) (i32.const " + bytes.length + ")))",
+    ];
   }
 
   // Bytes literals become passive data segments, one per distinct value.
@@ -973,6 +1045,21 @@ export function emit(program: Program, info: Info): string {
         ? loops[loops.length - 1]
         : loops.findLast((l) => l.name === name)!;
 
+    // Where `pos` is, as a trap is given it: 0 in what is not the
+    // program's own, and past what the number holds.
+    function where(pos: Pos): number {
+      if (!w.mine || pos.file === undefined || pos.line >= 1 << 21) return 0;
+      const file = placeIn(files, pos.file);
+      return file < 1024 ? pos.line * 1024 + file : 0;
+    }
+    const at = (pos: Pos) => " (i32.const " + where(pos) + ")";
+    // What goes after the arguments of a call of `target`: a note of where
+    // it is, if that is core's and may trap.
+    const noted = (target: string, pos: Pos) =>
+      w.mine && theirs.has(target)
+        ? " (global.set $%rt.at" + at(pos) + ")"
+        : "";
+
     // The concrete type of `e` in this instance.
     function typeOf(e: Expr): Type {
       return subst(e.ty!, w.env);
@@ -992,7 +1079,13 @@ export function emit(program: Program, info: Info): string {
     // fit, which is where narrowing the products, which saturates, gives
     // other lanes than wrapping them around. No instruction narrows Int64s,
     // so the wrapped Int32s are widened again to be compared with them.
-    function vecTimes(checked: boolean, t: Type, l: string, r: string) {
+    function vecTimes(
+      checked: boolean,
+      t: Type,
+      l: string,
+      r: string,
+      pos: Pos,
+    ) {
       const shape = t.k === "vec" ? t.shape : "";
       const bytes = shape === "i8x16";
       const wider = bytes ? "i16x8" : shape === "i16x8" ? "i32x4" : "i64x2";
@@ -1023,7 +1116,8 @@ export function emit(program: Program, info: Info): string {
           ".narrow_" + wider + "_s " + gl + " " + gh + ")))";
       return set + "(local.set " + lo + " " + half("low") + ") (local.set " +
         hi + " " + half("high") + ") (local.set " + out + " " + wrapped +
-        ") (if (i32.eqz " + fits + ") (then (unreachable))) " + go + ")";
+        ") (if (i32.eqz " + fits + ") (then (call $%rt.overflow" + at(pos) +
+        ") (unreachable))) " + go + ")";
     }
     // Whether `l` and `r`, of type `t`, are identical, which is `===`.
     function identical(t: Type, l: string, r: string, pos: Pos): string {
@@ -1131,10 +1225,20 @@ export function emit(program: Program, info: Info): string {
       return "(local.set $" + local + " " + code + ")";
     }
     // A top-level variable. Like a local it is nullable if a reference,
-    // and null until its initializer has run.
-    function globalGet(name: string, t: Type): string {
+    // and null until its initializer has run. Only the program's own may
+    // be read before that, as core's are made first.
+    function globalGet(name: string, t: Type, pos?: Pos): string {
       const g = "(global.get $" + name + ")";
-      return isRef(t) ? "(ref.as_non_null " + g + ")" : g;
+      if (!isRef(t)) return g;
+      if (!w.mine || pos === undefined || name.startsWith("core.")) {
+        return "(ref.as_non_null " + g + ")";
+      }
+      const made = label("made");
+      return "(block " + made + " (result " + valType(t) +
+        ") (br_on_non_null " + made + " " + g +
+        ") (call $%rt.trap (i32.const " +
+        text("`" + name + "` is used before it is given a value") + ")" +
+        at(pos) + ") (unreachable))";
     }
 
     // The value of `e` to keep or pass on: for Unit, the 0 that stands for
@@ -1219,7 +1323,7 @@ export function emit(program: Program, info: Info): string {
       if (e.k === "var" && e.fn === undefined) {
         if (e.global !== undefined) {
           return "(block (result " + ref + ") (global.set $" + e.global +
-            " " + unique(globalGet(e.global, t)) + ") " +
+            " " + unique(globalGet(e.global, t, e.pos)) + ") " +
             globalGet(e.global, t) + ")";
         }
         const local = e.local!;
@@ -1237,7 +1341,7 @@ export function emit(program: Program, info: Info): string {
       if (e.k === "field" && e.fn === undefined) {
         if (e.global !== undefined) {
           return "(block (result " + ref + ") (global.set $" + e.global +
-            " " + unique(globalGet(e.global, t)) + ") " +
+            " " + unique(globalGet(e.global, t, e.pos)) + ") " +
             globalGet(e.global, t) + ")";
         }
         const ct = typeOf(e.e);
@@ -1254,11 +1358,11 @@ export function emit(program: Program, info: Info): string {
         const c = temp(ct);
         const i = temp({ k: "int" });
         const read = "(call " + helper(ct, "get") + " " + get(c, ct) + " " +
-          "(local.get " + i + "))";
+          "(local.get " + i + ")" + at(e.pos) + ")";
         return "(block (result " + ref + ") (local.set " + c + " " +
           mutable(e.e) + ") (local.set " + i + " " + expr(e.i) + ") (call " +
           helper(ct, "set") + " " + get(c, ct) + " (local.get " + i + ") " +
-          unique(read) + ") " + read + ")";
+          unique(read) + at(e.pos) + ") " + read + ")";
       }
       return unique(expr(e));
     }
@@ -1314,7 +1418,7 @@ export function emit(program: Program, info: Info): string {
         case "try":
           throw new Error("the checker replaces `try`");
         case "var": {
-          if (e.global !== undefined) return globalGet(e.global, ty);
+          if (e.global !== undefined) return globalGet(e.global, ty, e.pos);
           if (e.fn === undefined) {
             return ty.k === "unit" ? "" : readLocal(e.local!, ty);
           }
@@ -1326,7 +1430,7 @@ export function emit(program: Program, info: Info): string {
             const v = constantOf(e.args[1]);
             if (v !== undefined) {
               return "(call " + helper(ty, "fill") + " " + value(e.args[0]) +
-                " " + expr(v) + ")";
+                " " + expr(v) + at(e.pos) + ")";
             }
           }
           // What a function changes, `self` of one declared `var .name`
@@ -1367,17 +1471,19 @@ export function emit(program: Program, info: Info): string {
           }
           if (e.direct === "%push" || e.direct === "%pop") {
             const code = "(call " +
-              helper(typeOf(e.args[0]), e.direct.slice(1)) + args + ")";
+              helper(typeOf(e.args[0]), e.direct.slice(1)) + args +
+              (e.direct === "%pop" ? at(e.pos) : "") + ")";
             return e.direct === "%pop" ? read(code) : code;
           }
           if (e.direct === "%slice") {
-            return "(call " + helper(typeOf(e.args[0]), "slice") + args + ")";
+            return "(call " + helper(typeOf(e.args[0]), "slice") + args +
+              at(e.pos) + ")";
           }
           if (e.direct === "array") {
-            return "(call " + helper(ty, "make") + args + ")";
+            return "(call " + helper(ty, "make") + args + at(e.pos) + ")";
           }
           if (e.direct === "bytes") {
-            return "(call " + helper(ty, "from") + args + ")";
+            return "(call " + helper(ty, "from") + args + at(e.pos) + ")";
           }
           const math = /^%([a-z]+)(64|32)$/.exec(e.direct);
           if (math !== null && [...MATH_ONE, ...MATH_TWO].includes(math[1])) {
@@ -1414,16 +1520,22 @@ export function emit(program: Program, info: Info): string {
             // Nothing follows; saying so lets it stand where a value is due.
             return "(unreachable (call $%rt.exit" + args + "))";
           }
+          if (e.direct === "%trap") {
+            return "(unreachable (call $%rt.trapWith" + args + at(e.pos) +
+              "))";
+          }
           if (e.direct.startsWith("%")) {
             // The host's BigInt: the module then asks for all of it.
             if (e.direct.startsWith("%js")) js = true;
             return "(call $%rt." + e.direct.slice(1) + args + ")";
           }
           const targs = e.targs!.map((t) => subst(t, w.env));
-          const call = "(call " + fnRef(e.direct, targs, e.pos) + args + ")";
+          const target = fnRef(e.direct, targs, e.pos);
           // A BigInt of the host's that is written out is made once.
           const digits = hostBig ? written(e.direct, e.args) : undefined;
-          return digits === undefined ? call : once(digits, call);
+          return digits === undefined
+            ? "(call " + target + args + noted(target, e.pos) + ")"
+            : once(digits, "(call " + target + args + ")");
         }
         case "callee":
           // Inside a closure, `$` is the closure it was called through.
@@ -1470,6 +1582,7 @@ export function emit(program: Program, info: Info): string {
             closure: { fnType, struct, captures, self: e.nameLocal },
             boxed: w.boxed,
             self: w.self,
+            mine: w.mine,
           });
           return "(struct.new " + struct + " " + alloc + ")";
         }
@@ -1483,21 +1596,25 @@ export function emit(program: Program, info: Info): string {
             const unsigned = (t: Type) => t.k === "sized" && t.bits === 64;
             const [low, high] = intRange(ty);
             const max = "(i64.const " + 9223372036854775807n + ")";
+            const why = " (i32.const " +
+              text("the number does not fit in " + showType(ty)) + ")" +
+              at(e.pos) + ")";
             let code = expr(e.args[0]);
             let big = unsigned(from);
             if (from.k === "float" || from.k === "float32") {
-              const f = from.k === "float32" ? "f32" : "f64";
               big = unsigned(ty);
-              code = "(i64.trunc_" + f + (big ? "_u " : "_s ") + code + ")";
+              if (from.k === "float32") code = "(f64.promote_f32 " + code + ")";
+              code = "(call $%rt.whole" + (big ? "u " : " ") + code + why;
             }
             if (big) {
               // An unsigned 64 bits, which fit a UInt64 as they are.
               if (unsigned(ty)) return code;
-              return "(call $%rt.fitu " + code + " (i64.const " + high + "))";
+              return "(call $%rt.fitu " + code + " (i64.const " + high + ")" +
+                why;
             }
             if (ty.k === "int") return code;
             if (unsigned(ty)) {
-              return "(call $%rt.fit " + code + " (i64.const 0) " + max + ")";
+              return "(call $%rt.fit " + code + " (i64.const 0) " + max + why;
             }
             if (
               from.k !== "int" && from.k !== "float" && from.k !== "float32"
@@ -1506,7 +1623,7 @@ export function emit(program: Program, info: Info): string {
               if (l >= low && h <= high) return code;
             }
             return "(call $%rt.fit " + code + " (i64.const " + low +
-              ") (i64.const " + high + "))";
+              ") (i64.const " + high + ")" + why;
           }
           if (e.conv === "Float64" || e.conv === "Float32") {
             // core.tsugi answers with the bits of the number: `compose`
@@ -1555,7 +1672,7 @@ export function emit(program: Program, info: Info): string {
             (cow(ty) ? " (i32.const 0)" : "") + "))";
         }
         case "field": {
-          if (e.global !== undefined) return globalGet(e.global, ty);
+          if (e.global !== undefined) return globalGet(e.global, ty, e.pos);
           if (e.fn !== undefined) {
             const targs = e.targs!.map((t) => subst(t, w.env));
             return fnValue(e.fn, targs, e.pos);
@@ -1584,7 +1701,7 @@ export function emit(program: Program, info: Info): string {
           }
           return read(
             "(call " + helper(t, "get") + " " + expr(e.e) +
-              " " + expr(e.i) + ")",
+              " " + expr(e.i) + at(e.pos) + ")",
           );
         }
         case "unary":
@@ -1604,8 +1721,12 @@ export function emit(program: Program, info: Info): string {
           if (e.op === "-") {
             const [low] = intRange(ty);
             return low === -(1n << 63n)
-              ? "(call $%rt.neg " + expr(e.e) + ")"
-              : fitted(ty, "(i64.sub (i64.const 0) " + expr(e.e) + ")");
+              ? "(call $%rt.neg " + expr(e.e) + at(e.pos) + ")"
+              : fitted(
+                ty,
+                "(i64.sub (i64.const 0) " + expr(e.e) + ")",
+                at(e.pos),
+              );
           }
           if (e.op === "~") {
             return wrapped(ty, "(i64.xor " + expr(e.e) + " (i64.const -1))");
@@ -1656,7 +1777,7 @@ export function emit(program: Program, info: Info): string {
             const bytes = lt.shape === "i8x16";
             const wide = lt.shape[0] === "i" && lt.shape !== "i64x2";
             if ((bytes && e.op === "&*") || (e.op === "*" && wide)) {
-              return vecTimes(e.op === "*", lt, l, r);
+              return vecTimes(e.op === "*", lt, l, r, e.pos);
             }
             return vecBinary(e.op, lt.shape, l, r);
           }
@@ -1676,7 +1797,7 @@ export function emit(program: Program, info: Info): string {
             return "(" + FLOAT_OPS[e.op].replace("f64", "f32") + " " + l +
               " " + r + ")";
           }
-          return intBinary(e.op, lt, l, r);
+          return intBinary(e.op, lt, l, r, at(e.pos));
         }
         case "if": {
           const els = e.else === undefined
@@ -1738,7 +1859,7 @@ export function emit(program: Program, info: Info): string {
             }
             return "(call " + helper(typeOf(target.e), "set") + " " +
               mutable(target.e) + " " + expr(target.i) + " " + stored +
-              ")";
+              at(target.pos) + ")";
           }
           if (
             (target.k === "var" || target.k === "field") &&
@@ -2050,6 +2171,8 @@ export function emit(program: Program, info: Info): string {
   const data = [...strings.values()].map((s) =>
     "  (data " + s.id + ' "' + s.data + '")'
   );
+  const [textsData, textsFn] = table("$%rt.texts", texts);
+  const [filesData, filesFn] = table("$%rt.files", files);
   // The tag that `raise` throws, if anything does.
   const tag = raises ? ["  (tag $%fail (param (ref $Bytes)))"] : [];
   const elem = funcRefs.length === 0
@@ -2068,7 +2191,11 @@ export function emit(program: Program, info: Info): string {
       ...constants,
       ...tag,
       ...data,
+      textsData,
+      filesData,
       ...elem,
+      textsFn,
+      filesFn,
       ...fns,
       ...wrappers.values(),
       ...helpers.values(),

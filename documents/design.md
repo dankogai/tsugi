@@ -470,3 +470,13 @@ would hide the bug. Where wrapping around is what is meant, as in a hash, it
 is written so: `h &* 31`, as in Swift. Where bad input is ordinary rather
 than a bug, the operation returns something testable instead: `F64` of
 text that is not a number is `nan`, and `a.plusChecked(b)` is a `Result`.
+
+A trap says what was wrong and at which line:
+`door.tsugi line 42: index out of range`. WebAssembly's own traps know
+neither, so the compiler checks first and writes the message itself; a program
+carries its messages and the names of its files, and each operation that may
+trap carries its line. The compiler, compiled so, is 1% larger and 4% slower.
+The program then ends with the status 70, which is
+`EX_SOFTWARE` in BSD's `sysexits.h`, an error inside the program: 134, what a
+trap of WebAssembly gives under wasmtime, is more than a program may exit
+with there.

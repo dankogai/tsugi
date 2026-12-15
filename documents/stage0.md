@@ -283,7 +283,8 @@ payload is the `Bytes`; `catching(f)` calls `f` inside a `try_table` that
 catches it, and gives `''` if `f` returned, else the message. The tag is
 in the module only if one of them is used. A `World` sets `ast.failHook`
 so that a compile error raises instead of exiting, and the interpreter
-raises where compiled code would trap, and for `exit`.
+raises where compiled code would trap, and for `exit`. A third, `trap(why)`,
+is how core itself [stops a program](#traps), and in the interpreter raises.
 
 The checker can be run a piece at a time: `checkMore(program, info,
 whole)` checks more declarations against the `Info` of those before. A
@@ -755,6 +756,31 @@ is plain JavaScript, so that Deno, Node, Bun and a browser all take it;
 `deno.js` and `node.js` beside it have the files and streams of the shell,
 and [its README](../host/README.md) the rest.
 
+### Traps
+
+What may trap is checked by code that calls `$%rt.trap(why, at)`, which
+writes `FILE line N: REASON` to standard error and exits with 70. `why` is the
+number of a text among the module's reasons, and `at` an `i32`: the line times
+1024, and the number of the file. The emitter gathers both as it goes, and
+writes them last, as the passive data segments that `$%rt.texts` and
+`$%rt.files` read, each text ended by a zero. The first five reasons are those
+that `runtime.ts` names by number.
+
+Every helper that may trap takes `at` as its last parameter. In core and the
+eval library it is 0, which means the global `$%rt.at`: the program sets that,
+just before it calls a function of theirs, to its own line, so that a trap
+inside is at the line that called. A function of core made a value sets it to
+0 when it is called, since who called is not known, and the message then
+stands alone. After core has called a closure of the program's, a trap in core
+may be at the line of the last call to core in that closure.
+
+`/` and `%` by a literal above 0 cannot trap and are the one instruction.
+By anything else, `$%rt.div` and the like look at the divisor first. A float
+becomes an integer by `$%rt.whole`, which looks whether it is one of the type.
+A plain `unreachable` is left only where nothing gets: after the arms of a
+`match` that was checked to be exhaustive, after a call that never returns,
+and for an array or `Bytes` grown past what an `i32` can count.
+
 ### BigInt by a JavaScript engine
 
 `tsugi0 build --js FILE.tsugi`, and `tsugi build --js` of the compiler in
@@ -967,6 +993,9 @@ Text makes of it and `NormalizationTest.txt` against `normalize`.
 | `NAME/main.tsugi` and `NAME.out` or `.err` | the same, for a program of several modules |
 | `NAME.in`, `NAME.args`               | optional: standard input, and arguments one per line |
 | `NAME.stderr`, `NAME.status`         | optional: what it must write to standard error, and its exit status; otherwise nothing and 0 |
+
+`trap/main.tsugi` is run once for each of its ways to stop, whose number it is
+given, and `trap.cases` has what they all write.
 
 A test program's `readFile` reads from `tests/`. What it writes with
 `writeFile` is kept in memory, where it can read it back, and a path

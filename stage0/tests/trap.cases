@@ -1,0 +1,39 @@
+trap/main.tsugi line 17: index out of range
+trap/main.tsugi line 18: index out of range
+trap/main.tsugi line 21: index out of range
+trap/main.tsugi line 23: slice out of range
+trap/main.tsugi line 24: slice out of range
+trap/main.tsugi line 27: pop from an empty array
+trap/main.tsugi line 29: integer overflow
+trap/main.tsugi line 30: integer overflow
+trap/main.tsugi line 31: integer overflow
+trap/main.tsugi line 32: integer overflow
+trap/main.tsugi line 33: integer overflow
+trap/main.tsugi line 34: integer overflow
+trap/main.tsugi line 35: integer overflow
+trap/main.tsugi line 36: division by zero
+trap/main.tsugi line 37: division by zero
+trap/main.tsugi line 38: integer overflow
+trap/main.tsugi line 39: division by zero
+trap/main.tsugi line 40: division by zero
+trap/main.tsugi line 41: the number does not fit in Int8
+trap/main.tsugi line 42: the number does not fit in UInt64
+trap/main.tsugi line 43: cannot convert nan to an integer
+trap/main.tsugi line 44: the number does not fit in Int64
+trap/main.tsugi line 45: the number does not fit in UInt8
+trap/main.tsugi line 46: cannot make an array of that size
+trap/main.tsugi line 47: cannot make an array of that size
+trap/main.tsugi line 51: slice out of range
+trap/main.tsugi line 53: the number does not fit in Int8
+trap/main.tsugi line 54: division by zero
+trap/main.tsugi line 55: the text is not an integer that fits the type
+trap/main.tsugi line 56: integer overflow
+trap/main.tsugi line 57: text(radix:) takes 2 to 36
+trap/main.tsugi line 58: index out of range
+trap/main.tsugi line 59: a stride by 0 goes nowhere
+trap/main.tsugi line 60: integer overflow
+trap/main.tsugi line 61: integer overflow
+trap/far.tsugi line 3: index out of range
+trap/main.tsugi line 14: index out of range
+trap/main.tsugi line 65: division by zero
+division by zero

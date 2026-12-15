@@ -1536,3 +1536,14 @@ tsugi's side the room.
 "Fix 継ぎ目 in assets/README.md too": the description of the mark now
 calls its seam the 継ぎ, as the slide does.
 
+"Now let me check again what is left before 0.1.0", and then "Let's fix all
+you listed as "Fix before tagging"." There were three. A program that trapped
+ended in wasmtime's "`unreachable` instruction executed"; now it says
+`door.tsugi line 42: index out of range` and ends with the status 70, under
+wasmtime and in a JavaScript engine alike, and a trap inside the standard
+library is at the line that called it. A `Text` had no way to look for another
+but a RegExp; now it has `startsWith`, `endsWith`, `includes`, `indexOf` and
+`lastIndexOf`, which find whole characters, so that there is no `e` in an `é`
+made of two code points. `splitted` did find one, and cut the accent off; it
+no longer does. And `bin/tsugi` can be run by a link to it from a directory of
+`PATH`.

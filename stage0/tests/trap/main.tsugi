@@ -1,0 +1,80 @@
+// What stops a program says what was wrong and at which line, of this file
+// or of a module, and ends it with the status 70. Run with a number, this
+// does what stops it; trap.cases has what it then writes.
+use far
+
+let early = first()
+let words = ['not yet']
+let first():I64 { if args().count > 1 { words.count } else { 0 } }
+
+let zero(n:I64):I64 { n - n }
+let wrong(x:F64):F64 { x - x }
+
+// Called by its name, and through a value.
+let nth<T>(xs:[T], n:I64):T { xs[n] }
+
+let cases:[():Unit] = [
+  { say([1, 2][zero(1) + 2]) },
+  { say('ab'[zero(1) - 1]) },
+  {
+    var xs = [1]
+    xs[zero(1) + 1] = 2
+  },
+  { say([1, 2].slice(1, zero(1))) },
+  { say('abc'[2 ..< 4]) },
+  {
+    var xs:[I64] = []
+    say(xs.pop())
+  },
+  { say(I64::max + args().count) },
+  { say(I64::min - args().count) },
+  { say(I64::max * (args().count + 1)) },
+  { say(-(I64::min + zero(1))) },
+  { say(I8(100) + I8(27 + args().count)) },
+  { say(U8(0) - U8(args().count)) },
+  { say(U64::max + U64(args().count)) },
+  { say(1 / zero(1)) },
+  { say(1 % zero(1)) },
+  { say(I64::min / (zero(1) - 1)) },
+  { say(U8(1) / U8(zero(1))) },
+  { say(1 &/ zero(1)) },
+  { say(I8(127 + args().count)) },
+  { say(U64(zero(1) - 1)) },
+  { say(I64(wrong(1.0 / 0.0))) },
+  { say(I64(1e19)) },
+  { say(U8(F32(256.0))) },
+  { say(array(zero(1) - 1, { $0 }).count) },
+  { say(array(zero(1) - 1, { 0 }).count) },
+  // A line of core says nothing, so these are at the line that calls it.
+  {
+    var xs = [1, 2]
+    say(xs.splice(1, 2))
+  },
+  { say(I8(1000n)) },
+  { say(1n / 0n) },
+  { say(I64(Text('12x'))) },
+  { say((2 ** 63)) },
+  { say(5.text(radix: 1)) },
+  { say(Text('abc')[3]) },
+  { say((0 ..< 4).stride(by: zero(1)).array()) },
+  { say(VI32x4(1, 2, 3, I32::max) + VI32x4(1, 1, 1, 1)) },
+  { say(VI32x4(1, 2, 3, I32::max) * VI32x4(2, 2, 2, 2)) },
+  // In a module, in generic code, and in a function core calls.
+  { say(far.third([1, 2])) },
+  { say(nth(['a'], 1)) },
+  { say([0, 1].map({ 10 / $0 })) },
+  // Through a value, core does not know where it is called.
+  {
+    let f = I64::rem
+    say([1].map({ f($0, 0) }))
+  },
+]
+
+let main() {
+  if args().count == 0 {
+    say(cases.count)
+    return
+  }
+  cases[I64::parse(args()[0]) ?? 0]()
+  say('never')
+}

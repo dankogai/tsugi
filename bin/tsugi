@@ -31,7 +31,17 @@
 # `bin/tsugi --version` says the version, and the commit of the checkout it
 # is in, as git has it: `tsugi 0.1.0-dev (118e367)`. Where there is no git
 # or no checkout it says the version alone, as the compiler does.
-here=$(dirname "$0")
+# Where this file itself is: what runs it may be a link to it, in a
+# directory of PATH, or a link to that.
+self=$0
+while [ -L "$self" ]; do
+  to=$(readlink "$self")
+  case "$to" in
+  /*) self=$to ;;
+  *) self=$(dirname "$self")/$to ;;
+  esac
+done
+here=$(dirname "$self")
 compiler=${TSUGI_WASM:-$here/../bootstrap/tsugi.wasm}
 # The compiler makes much and keeps little: begun with a heap of 1 GiB
 # rather than wasmtime's small one, it compiles three or four times as fast.

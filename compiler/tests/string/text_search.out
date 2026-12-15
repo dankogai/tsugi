@@ -1,0 +1,23 @@
+0: true false true
+1: true false true
+2: true false true
+3: some(1) some(3) nil
+4: some(3) nil
+4: some(0)
+5: some(11) nil
+6: some(0) some(11) nil
+7: some(1)
+7: some(0) some(0)
+8: false false
+8: false
+9: some(5) false false
+10: false true
+11: some(4) [café , ] some(5)
+12: 3 some(2)
+12: false
+13: [👨‍👩‍👧 , ]
+14: nil some(1)
+15: false [a, b]
+16: [a, b, , c, ] [abc]
+16: 1
+17: true [café , ]

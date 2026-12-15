@@ -1,0 +1,1 @@
+err_plus_text.tsugi:2:6: error: `Text` has no function `plus`; `++` joins two of them

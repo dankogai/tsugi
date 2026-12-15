@@ -12,7 +12,8 @@
 #      `bin/tsugi run` builds a program and runs it, with the environment,
 #      also by a link to it,
 #      `--version` says the version that stage0 does and the commit of the
-#      checkout, and `Sys::version` says the same version;
+#      checkout, and `Sys::version` says the same version; and it says how
+#      it is used, and what to do where there is no wasmtime;
 #   6. where there is Deno, Node or Bun, the tests of BigInt and of Promise
 #      are built with `--js` and run by bin/tsugi-js, a JavaScript engine's
 #      BigInt and Promise in place of tsugi's own, and must print the same;
@@ -250,6 +251,63 @@ if [ -z "$want" ] || [ "$got" != "$want" ]; then
   exit 1
 fi
 echo "ok   tsugi --version: $got"
+
+# But not the commit of a checkout that tsugi is only a part of.
+mkdir -p "$work/other/tsugi/bin" "$work/other/tsugi/bootstrap"
+cp "$root/bin/tsugi" "$work/other/tsugi/bin/"
+cp "$work/build/3.wasm" "$work/other/tsugi/bootstrap/tsugi.wasm"
+if git -C "$work/other" init -q 2>/dev/null; then
+  git -C "$work/other" -c user.name=test -c user.email=test@example.com \
+    commit -q --allow-empty --no-gpg-sign -m test
+  got=$("$work/other/tsugi/bin/tsugi" --version)
+  if [ "$got" != "${want% (*}" ]; then
+    echo "FAIL tsugi --version in another checkout: $got" >&2
+    exit 1
+  fi
+  echo "ok   tsugi --version in another checkout: $got"
+fi
+
+# What `bin/tsugi` says to who does not know it: the last of what it says,
+# and its status, for each command line.
+says() {
+  want=$1
+  shift
+  status=0
+  said=$(TSUGI_WASM="$work/build/3.wasm" "$@" 2>&1) || status=$?
+  got="$status $(printf '%s\n' "$said" | tail -1)"
+  if [ "$got" != "$want" ]; then
+    echo "FAIL $*: $got, not $want" >&2
+    exit 1
+  fi
+}
+site="The language by example: https://tsugi-lang.github.io"
+says "0 $site" "$root/bin/tsugi" help
+says "0 $site" "$root/bin/tsugi" --help
+says "2 $site" "$root/bin/tsugi"
+says "2 tsugi: to run a program: tsugi run a.tsugi" "$root/bin/tsugi" a.tsugi
+says '2 tsugi: there is no command `walk`; see tsugi help' \
+  "$root/bin/tsugi" walk a.tsugi
+says "2 usage: tsugi run [--js] FILE.tsugi [ARG...]" "$root/bin/tsugi" run
+says "2 usage: tsugi build [--js] FILE.tsugi [OUT.wasm]" \
+  "$root/bin/tsugi" build --js
+says "2 usage: tsugi check [--js] FILE.tsugi" \
+  "$root/bin/tsugi" check input.tsugi input.tsugi
+says "0 " "$root/bin/tsugi" check input.tsugi
+says "0 " "$root/bin/tsugi" check --js js_use.tsugi
+says "1 $(cat err_method_none.err)" "$root/bin/tsugi" check err_method_none.tsugi
+# Without wasmtime, and with one that is too old.
+mkdir "$work/without" "$work/old"
+for tool in sh dirname readlink; do
+  ln -s "$(command -v $tool)" "$work/without/$tool"
+done
+printf '#!/bin/sh\necho "wasmtime 46.0.1 (0123abc 2026-06-22)"\n' \
+  >"$work/old/wasmtime"
+chmod +x "$work/old/wasmtime"
+says "127 Install it from https://wasmtime.dev, version 47 or later." \
+  env PATH="$work/without" "$root/bin/tsugi" run input.tsugi
+says "1 tsugi: this is wasmtime 46, and it takes 47 or later: https://wasmtime.dev" \
+  env PATH="$work/old:$PATH" "$root/bin/tsugi" run input.tsugi
+echo "ok   tsugi says how it is used, and what it lacks"
 
 # A program that names `Sys` is told the version the compiler says, and
 # `bin/tsugi run` gives it the environment.

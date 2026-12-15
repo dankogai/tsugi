@@ -1558,3 +1558,16 @@ compiler and the same [host](host/README.md), in a worker that can be stopped.
 Making it showed that the tour still ran its programs with stage0, which reads
 no `"..."`, and said that text is `Bytes`; it now uses `bin/tsugi` and begins
 its chapter on text with `Text`.
+
+"Now check again what is left before 0.1.0", and then "Yes, fix them". Claude
+took a fresh clone and did what someone new to tsugi would, and the language
+was ready but its command was not. `bin/tsugi` said how it is used without
+naming `run`; now `bin/tsugi help` says what each command does, and a file
+with no command before it is answered with the command to type. `check` printed
+the whole program as the checker had left it, which is for comparing with
+stage0 and is now `typed`; `check` prints what is wrong, or nothing. Without
+wasmtime it says where to get it, and with one before 47, the first to have
+garbage collection and exceptions unasked, that it is too old. `--version` no
+longer gives the commit of a repository that tsugi was only unpacked in. And
+`"a" + "b"`, where "`Text` has no function `plus`", now adds that `++` joins
+two of them.

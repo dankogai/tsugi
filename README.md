@@ -23,13 +23,16 @@ for s in (1...15).map(fizzbuzz) { say(s) }
 ## Using it
 
 The compiler is a WASI program, kept built in `bootstrap/tsugi.wasm`. With
-[wasmtime](https://wasmtime.dev) installed, nothing else is needed:
+[wasmtime](https://wasmtime.dev) 47 or later installed, nothing else is
+needed:
 
 ```bash
 bin/tsugi run hello.tsugi         # build it and run it
 bin/tsugi build hello.tsugi       # or write hello.wasm
 wasmtime run --dir . hello.wasm   # and run that
+bin/tsugi check hello.tsugi       # only say what is wrong with it
 sh bootstrap/test.sh              # build the compiler with itself and test it
+bin/tsugi help                    # every command
 bin/tsugi --version               # tsugi 0.1.0-dev (118e367)
 ```
 

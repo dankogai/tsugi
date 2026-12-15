@@ -14,7 +14,7 @@ It is used as [`bin/tsugi`](../bin/tsugi), which runs the module kept in
 cd stage0
 deno task tsugi0 run ../compiler/main.tsugi tokens tests/expr.tsugi
 deno task tsugi0 run ../compiler/main.tsugi tree tests/expr.tsugi
-deno task tsugi0 run ../compiler/main.tsugi check tests/expr.tsugi
+deno task tsugi0 run ../compiler/main.tsugi typed tests/expr.tsugi
 deno task tsugi0 run ../compiler/main.tsugi wat tests/expr.tsugi
 deno task tsugi0 run ../compiler/main.tsugi build tests/expr.tsugi
 ```
@@ -35,7 +35,7 @@ deno task tsugi0 run ../compiler/main.tsugi build tests/expr.tsugi
 | `corelib.tsugi` | the source of `core`                    | made from `core.tsugi`, the two of `BigInt` and the two of `Promise`, and `core/` |
 | `core/`         | more of `core`: [`Sys`](../documents/Sys.md) and `typenameOf` | its own; stage0 has none of it |
 | `assemble.tsugi` | WAT to a wasm module                   | same bytes as stage0's assembler   |
-| `main.tsugi`    | command line: `tokens`, `tree`, `check`, `wat`, `build`, `needs` |           |
+| `main.tsugi`    | command line: `build`, `check`, `wat`, `needs`, and for comparing with stage0 `tokens`, `tree` and `typed` |           |
 
 `deno task test` compares the two lexers, the two parsers, the two checkers,
 the two emitters and the two assemblers on every tsugi source in the

@@ -1,0 +1,1 @@
+err_plus_bytes.tsugi:3:14: error: operand of `+` must be a number, found Bytes; `++` joins two of them

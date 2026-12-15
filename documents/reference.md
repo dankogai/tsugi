@@ -2666,7 +2666,24 @@ use { now():Float64, label(seconds:Float64):Text as stamp } from './clock.js'
 
 ## The compiler
 
-From the `stage0` directory:
+`bin/tsugi` is the compiler in tsugi, run by
+[wasmtime](https://wasmtime.dev) 47 or later:
+
+```bash
+bin/tsugi run   FILE.tsugi [ARG...]        # compile and run, with arguments
+bin/tsugi build FILE.tsugi [OUT]           # write FILE.wasm, or OUT
+bin/tsugi check FILE.tsugi                 # say what is wrong, or nothing
+bin/tsugi fetch FILE.tsugi                 # fetch the modules it uses by URL
+bin/tsugi wat   FILE.tsugi                 # print the WebAssembly text
+bin/tsugi help                             # say all this
+bin/tsugi --version                        # tsugi 0.1.0-dev (118e367)
+```
+
+`run`, `build`, `check` and `wat` take `--js` before the file, for a
+[JavaScript engine](JavaScript.md). `check` prints nothing of a program that
+would compile, and its status is 0; it is 1 of one that would not.
+
+stage0, the compiler in TypeScript, from the `stage0` directory:
 
 ```bash
 deno task tsugi0 run   FILE.tsugi [ARG...] # compile and run, with arguments
@@ -2675,12 +2692,11 @@ deno task tsugi0 build FILE.tsugi [OUT]    # write FILE.wasm, or OUT
 deno task tsugi0 --version                 # tsugi0 0.1.0-dev (118e367)
 ```
 
-The compiler in tsugi, `bin/tsugi`, says `tsugi 0.1.0-dev (118e367)` to
-`--version`. The version is as Semantic Versioning has it, the same of
+The version is as Semantic Versioning has it, the same of
 both compilers: `-dev` until the release it leads to is made. In
 parentheses is the commit of the checkout the compiler is run from, as
 `git rev-parse --short HEAD` gives it; where there is no git or no
-checkout, the version is said alone, and so it is when the compiler's
+checkout, or tsugi is only a part of one, the version is said alone, and so it is when the compiler's
 module is run by itself, `wasmtime run bootstrap/tsugi.wasm --version`.
 
 An error is reported as `file:line:column: error: message`, and compilation

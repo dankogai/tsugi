@@ -1,5 +1,6 @@
 #!/bin/sh
 # The tsugi compiler, run by wasmtime from the module kept in bootstrap/.
+# `bin/tsugi help` says what it does.
 #
 #   bin/tsugi build FILE.tsugi [OUT.wasm]
 #   wasmtime run --dir . FILE.wasm
@@ -30,7 +31,8 @@
 #
 # `bin/tsugi --version` says the version, and the commit of the checkout it
 # is in, as git has it: `tsugi 0.1.0-dev (118e367)`. Where there is no git
-# or no checkout it says the version alone, as the compiler does.
+# or no checkout, or tsugi is only a part of one, it says the version alone,
+# as the compiler does.
 # Where this file itself is: what runs it may be a link to it, in a
 # directory of PATH, or a link to that.
 self=$0
@@ -50,6 +52,52 @@ compiler=${TSUGI_WASM:-$here/../bootstrap/tsugi.wasm}
 # so unasked, and this asks it of any. The program is not kept: it is made
 # anew each time.
 options="-O gc-heap-initial-size=1073741824 -C cache=y"
+
+# What to type, and what it does.
+help() {
+  cat <<'END'
+tsugi compiles programs written in tsugi to WebAssembly.
+
+  tsugi run FILE.tsugi [ARG...]         build a program and run it
+  tsugi build FILE.tsugi [OUT.wasm]     write it as FILE.wasm, or OUT.wasm
+  tsugi check FILE.tsugi                say what is wrong with it, if anything
+  tsugi fetch FILE.tsugi                fetch the modules it uses by URL
+  tsugi wat FILE.tsugi                  print it as the text of WebAssembly
+  tsugi help                            say this
+  tsugi --version                       say which tsugi this is
+
+With --js after run, build, check or wat, a program is for a JavaScript
+engine, Deno, Node or Bun, and may use its modules:
+
+  tsugi run --js FILE.tsugi [ARG...]
+
+The language by example: https://tsugi-lang.github.io
+END
+}
+
+# Stops if what runs the compiler is not there, or is too old: 47 is the
+# first wasmtime that has what a program needs without being asked.
+needs_wasmtime() {
+  if ! command -v wasmtime >/dev/null 2>&1; then
+    echo "tsugi: wasmtime is not found: it runs the compiler and programs." >&2
+    echo "Install it from https://wasmtime.dev, version 47 or later." >&2
+    exit 127
+  fi
+  major=$(wasmtime --version 2>/dev/null) || major=
+  major=${major#wasmtime }
+  major=${major%%.*}
+  case "$major" in
+  '' | *[!0-9]*) ;; # It does not say as it did: let it try.
+  *)
+    if [ "$major" -lt 47 ]; then
+      echo "tsugi: this is wasmtime $major, and it takes 47 or later:" \
+        "https://wasmtime.dev" >&2
+      exit 1
+    fi
+    ;;
+  esac
+}
+
 compile() {
   # shellcheck disable=SC2086
   wasmtime run $options --dir . --dir .. --dir / "$compiler" "$@"
@@ -98,49 +146,86 @@ named() {
 }
 
 case "${1:-}" in
---version)
-  if [ $# -eq 1 ]; then
-    said=$(compile --version) || exit $?
-    commit=$(git -C "$here/.." rev-parse --short HEAD 2>/dev/null) || commit=
-    if [ -n "$commit" ]; then said="$said ($commit)"; fi
-    echo "$said"
-    exit 0
-  fi
+'')
+  help >&2
+  exit 2
   ;;
+help | --help | -h)
+  help
+  exit 0
+  ;;
+--version)
+  needs_wasmtime
+  said=$(compile --version) || exit $?
+  # Where this is in its checkout: nothing, unless the checkout is of
+  # something else that tsugi has been put in.
+  inside=$(git -C "$here/.." rev-parse --show-prefix 2>/dev/null) || inside=
+  commit=$(git -C "$here/.." rev-parse --short HEAD 2>/dev/null) || commit=
+  if [ -z "$inside" ] && [ -n "$commit" ]; then said="$said ($commit)"; fi
+  echo "$said"
+  exit 0
+  ;;
+run | build | check | wat | fetch | tokens | tree | typed | needs) ;;
+*)
+  case "$1" in
+  *.tsugi) echo "tsugi: to run a program: tsugi run $1" >&2 ;;
+  *) echo "tsugi: there is no command \`$1\`; see tsugi help" >&2 ;;
+  esac
+  exit 2
+  ;;
+esac
+
+# What each takes, if it is given something else.
+usage() {
+  echo "usage: tsugi $1" >&2
+  exit 2
+}
+
+case "$1" in
 fetch)
-  if [ $# -ne 2 ]; then
-    echo "usage: tsugi fetch FILE.tsugi" >&2
-    exit 2
-  fi
+  if [ $# -ne 2 ]; then usage "fetch FILE.tsugi"; fi
+  needs_wasmtime
   fetch "$2"
   exit $?
   ;;
 build | wat | check)
   file=$(named "$@")
-  if [ -n "$file" ]; then
-    errors=$(mktemp) || exit 1
-    trap 'rm -f "$errors"' EXIT
-    fetching "$file" "$errors" "$@"
-    exit $?
+  most=2
+  out=
+  if [ "$1" = build ]; then
+    most=3
+    out=" [OUT.wasm]"
   fi
+  if [ "${2:-}" = --js ]; then most=$((most + 1)); fi
+  if [ -z "$file" ] || [ $# -gt "$most" ]; then
+    usage "$1 [--js] FILE.tsugi$out"
+  fi
+  needs_wasmtime
+  errors=$(mktemp) || exit 1
+  trap 'rm -f "$errors"' EXIT
+  fetching "$file" "$errors" "$@"
+  exit $?
   ;;
 esac
-if [ "${1:-}" != run ]; then
+if [ "$1" != run ]; then
+  needs_wasmtime
   # shellcheck disable=SC2086
   exec wasmtime run $options --dir . --dir .. --dir / "$compiler" "$@"
 fi
 shift
-if [ "${1:-}" = --js ]; then
+if [ $# -eq 0 ] || { [ "$1" = --js ] && [ $# -eq 1 ]; }; then
+  usage "run [--js] FILE.tsugi [ARG...]"
+fi
+if [ "$1" = --js ]; then
   # What it uses by URL is fetched first: the engine builds from files.
-  if [ -n "${2:-}" ] && [ -n "$(compile needs "$2" 2>/dev/null)" ]; then
+  # Without wasmtime there is no fetching, but a program that needs none
+  # runs all the same.
+  if [ -n "$(compile needs "$2" 2>/dev/null)" ]; then
     fetch "$2" || exit 1
   fi
   exec "$here/tsugi-js" "$@"
 fi
-if [ $# -eq 0 ]; then
-  echo "usage: tsugi run [--js] FILE.tsugi [ARG...]" >&2
-  exit 2
-fi
+needs_wasmtime
 file=$1
 shift
 work=$(mktemp -d) || exit 1

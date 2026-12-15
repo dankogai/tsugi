@@ -300,6 +300,11 @@ function isBig(t: Type | undefined): boolean {
 function isTextual(t: Type): boolean {
   return t.k === "bytes" || (t.k === "adt" && t.name === "core.Text");
 }
+// What to add of `+` after a value of type `t`, which another language would
+// have join two.
+function joins(t: Type): string {
+  return t.k === "array" || isTextual(t) ? "; `++` joins two of them" : "";
+}
 // What makes a number type of core's of its text: `Complex(text)`.
 const OF_TEXT: Record<string, string> = {
   "core.BigInt": "core.bigIntOfText",
@@ -3640,6 +3645,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         "`" + showType(t) + "` has no function `" + m + "`" +
           (m === "len" || m === COUNT
             ? "; the number of items is `." + COUNT + "`, without `()`"
+            : m === "plus"
+            ? joins(t)
             : ""),
       );
     }
@@ -6088,7 +6095,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           l = prune(l);
         } else {
           if (!isInteger(l) && !isFloat(l) && l.k !== "vec") {
-            fail(e.l.pos, what + " must be a number, found " + showType(l));
+            fail(
+              e.l.pos,
+              what + " must be a number, found " + showType(l) +
+                (e.op === "+" ? joins(l) : ""),
+            );
           }
           expect(e.r, l, what);
         }

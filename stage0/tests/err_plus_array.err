@@ -1,0 +1,1 @@
+err_plus_array.tsugi:1:14: error: operand of `+` must be a number, found [Int64]; `++` joins two of them

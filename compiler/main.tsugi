@@ -44,11 +44,12 @@ let showTok(t:lexer.Tok):Bytes {
 let version():Bytes { '0.1.0-dev' }
 
 let usage() {
-  eprint('usage: tsugi tokens FILE.tsugi\n' ++
-    '       tsugi tree FILE.tsugi\n' ++
-    '       tsugi check FILE.tsugi\n' ++
+  eprint('usage: tsugi build [--js] FILE.tsugi [OUT.wasm]\n' ++
+    '       tsugi check [--js] FILE.tsugi\n' ++
     '       tsugi wat [--js] FILE.tsugi\n' ++
-    '       tsugi build [--js] FILE.tsugi [OUT.wasm]\n' ++
+    '       tsugi tokens FILE.tsugi\n' ++
+    '       tsugi tree FILE.tsugi\n' ++
+    '       tsugi typed FILE.tsugi\n' ++
     '       tsugi needs FILE.tsugi\n' ++
     '       tsugi --version\n')
   exit(2)
@@ -73,7 +74,7 @@ let main() {
   // `--js` after the command: for a JavaScript engine.
   var js = false
   if argv.count > 1 && argv[1] == '--js' &&
-    (argv[0] == 'build' || argv[0] == 'wat') {
+    (argv[0] == 'build' || argv[0] == 'check' || argv[0] == 'wat') {
     js = true
     argv = [argv[0]] ++ argv.slice(2, argv.count)
   }
@@ -96,7 +97,14 @@ let main() {
     for line in compile.needs(file) { say(ast.shown(line)) }
     return
   }
+  // Says what is wrong, or nothing.
   if argv[0] == 'check' {
+    var program = compile.load(file, js)
+    check.check(var program)
+    return
+  }
+  // The checked program, for comparing with stage0's.
+  if argv[0] == 'typed' {
     var program = compile.load(file)
     let info = check.check(var program)
     dump.program(program)

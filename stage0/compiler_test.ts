@@ -73,7 +73,7 @@ function tree(file: string): string {
   return dump(parse(lex(read(file)!, file), ""));
 }
 
-// And `tsugi check FILE`, which takes the file as the main one of a program.
+// And `tsugi typed FILE`, which takes the file as the main one of a program.
 function checked(file: string): string {
   const program = load(file, read);
   const info = check(program);
@@ -188,7 +188,7 @@ Deno.test(
 
 Deno.test(
   "compiler: checker agrees with stage0 on " + files.length + " files",
-  () => agree("check", checked),
+  () => agree("typed", checked),
 );
 
 Deno.test(

@@ -36,11 +36,15 @@ async function commit(): Promise<string> {
   try {
     const dir = new URL("..", import.meta.url).pathname;
     const out = await new Deno.Command("git", {
-      args: ["-C", dir, "rev-parse", "--short", "HEAD"],
+      args: ["-C", dir, "rev-parse", "--show-prefix", "--short", "HEAD"],
       stdout: "piped",
       stderr: "null",
     }).output();
-    return out.success ? new TextDecoder().decode(out.stdout).trim() : "";
+    if (!out.success) return "";
+    // The first line is where `dir` is in its checkout: nothing, unless the
+    // checkout is of something else that tsugi has been put in.
+    const [inside, hash] = new TextDecoder().decode(out.stdout).split("\n");
+    return inside === "" ? hash : "";
   } catch {
     return "";
   }

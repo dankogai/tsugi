@@ -351,6 +351,15 @@ let isTextual(t:ast.Type):Bool {
     _ => false,
   }
 }
+// What to add of `+` after a value of type `t`, which another language would
+// have join two.
+let joins(t:ast.Type):Bytes {
+  if ast.kind(t) == 'array' || isTextual(t) {
+    '; `++` joins two of them'
+  } else {
+    ''
+  }
+}
 // What makes a number type of core's of its text: `Complex(text)`.
 let ofText:[Bytes:Bytes] = [
   'core.BigInt': 'core.bigIntOfText',
@@ -4487,6 +4496,8 @@ extend Checker {
     }
     let hint = if m == 'len' || m == count {
       '; the number of items is `.' ++ count ++ '`, without `()`'
+    } else if m == 'plus' {
+      joins(t)
     } else {
       ''
     }
@@ -8259,7 +8270,8 @@ extend Checker {
       if !ast.isInteger(left) && !isFloat(left) && ast.kind(left) != 'vec' {
         ast.fail(
           l.pos,
-          what ++ ' must be a number, found ' ++ ast.showType(left),
+          what ++ ' must be a number, found ' ++ ast.showType(left) ++
+            (op == '+' ? joins(left) : ''),
         )
       }
       .expect(var r, left, what)

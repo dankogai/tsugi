@@ -1579,3 +1579,11 @@ do yet, for someone who has not met it. Before it, [TODO.md](TODO.md) was read
 again, and lost the properties with a getter and a setter, which tsugi has had
 for days. The README now begins with the way to try tsugi in the browser.
 Then "tag v0.1.0 and make the GitHub Release", whose text is the changelog's.
+
+"Then move the documents checker into the repository." What had checked the
+examples of the documents was a script that only Claude had, and it called
+seven right ones wrong. [documents/check.mjs](documents/check.mjs) is written
+anew and calls none so: a file that a page names, `geometry.tsugi`, is there
+for the examples after it, an example that shows an error must give it, and a
+program has only what the page says it has. It follows the links of every
+page too.

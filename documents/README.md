@@ -75,4 +75,11 @@ the compiler disagree, the compiler's tests in `stage0/tests` are the
 authority, and the document is the bug.
 
 Every complete program in these documents has been compiled and run, and the
-output shown beneath it is what it printed.
+output shown beneath it is what it printed. [`check.mjs`](check.mjs) sees that
+it still is, and that every link in the Markdown of the repository leads
+somewhere. It needs wasmtime, and Node or Deno, and takes about a minute:
+
+```bash
+node documents/check.mjs                     # all of them
+node documents/check.mjs documents/Text.md   # or some
+```

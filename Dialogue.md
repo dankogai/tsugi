@@ -1571,3 +1571,11 @@ garbage collection and exceptions unasked, that it is too old. `--version` no
 longer gives the commit of a repository that tsugi was only unpacked in. And
 `"a" + "b"`, where "`Text` has no function `plus`", now adds that `++` joins
 two of them.
+
+"Yes, start the release". The version is `0.1.0`, with no `-dev`, in both
+compilers and in `Sys::version`. [CHANGELOG.md](CHANGELOG.md) begins with it:
+what the language and its library have, where tsugi runs, and what it cannot
+do yet, for someone who has not met it. Before it, [TODO.md](TODO.md) was read
+again, and lost the properties with a getter and a setter, which tsugi has had
+for days. The README now begins with the way to try tsugi in the browser.
+Then "tag v0.1.0 and make the GitHub Release", whose text is the changelog's.

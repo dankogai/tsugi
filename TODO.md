@@ -24,8 +24,6 @@ golden tests there. What is left before stage0 can go:
   could hand a `Result` up to `main`.
 - More of sequences: a lazy `flatMap`.
 - More of `Range`: ends that are not integers, and assigning to a slice.
-- Properties with a getter and a setter, as in Swift, read and assigned
-  like fields: `x.count` is the first property, and is built in.
 - More of `JSON` and `SION`: several items one after another in
   MessagePack and CBOR, and CBOR's keys in its fixed order; and
   several documents in one text of YAML, and its comments kept.

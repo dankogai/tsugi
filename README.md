@@ -20,6 +20,10 @@ let fizzbuzz(n:I64):Text {
 for s in (1...15).map(fizzbuzz) { say(s) }
 ```
 
+Try it in the browser, with nothing to install:
+[tsugi-lang.github.io](https://tsugi-lang.github.io) has the tour and a
+notebook.
+
 ## Using it
 
 The compiler is a WASI program, kept built in `bootstrap/tsugi.wasm`. With
@@ -33,7 +37,7 @@ wasmtime run --dir . hello.wasm   # and run that
 bin/tsugi check hello.tsugi       # only say what is wrong with it
 sh bootstrap/test.sh              # build the compiler with itself and test it
 bin/tsugi help                    # every command
-bin/tsugi --version               # tsugi 0.1.0-dev (118e367)
+bin/tsugi --version               # tsugi 0.1.0 (118e367)
 ```
 
 To have `tsugi` as a command, link to it from a directory of your `PATH`:
@@ -159,7 +163,8 @@ to `use`: `CSV`, and `SemanticVersion` for version numbers.
 ## Past and future
 
 tsugi is written in a dialogue: Dan asks and decides, and Claude builds.
-[Dialogue.md](Dialogue.md) is how it came to be what it is, and
+[Dialogue.md](Dialogue.md) is how it came to be what it is,
+[CHANGELOG.md](CHANGELOG.md) what each release has, and
 [TODO.md](TODO.md) what it does not have yet.
 
 ## License

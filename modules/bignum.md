@@ -47,6 +47,8 @@ the same folder, or at the same URL.
 - Only a [`Rational`](rational.md) may have no end in binary, and is then rounded
   to `BigFloat::precision` bits, if no `precision` is given. `BigFloat("0.1")` is
   `BigFloat(text: "0.1")`.
+- `Complex<BigFloat>(z)` converts each part of a complex number, whatever they
+  are: `Complex<BigFloat>(third.i)`, and `Complex<BigRat>(z)` back.
 - A program's own type can be given to `BigFloat(x)` and `BigRat(x)` as well, as
   a [`RealNumber`](rational.md#making-one).
 - What is read is a decimal, `-1.5e-3`, a hex float, `0x1.8p+1`, `inf` or

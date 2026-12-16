@@ -3420,6 +3420,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   function converted(
     e: Expr & { k: "ctor" },
     t: Type & { k: "adt" },
+    known?: Type,
   ): Expr | undefined {
     const x = e.args[0];
     const has = (name: string) => info.fns.has(t.name + "::" + name);
@@ -3451,7 +3452,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return x;
       }
       // What is written out is not looked at yet: it may be of another type.
-      const of = !numeral(x) ? prune(expr(x)) : floating(x) ? FLOAT : INT;
+      const of = known !== undefined
+        ? prune(known)
+        : !numeral(x)
+        ? prune(expr(x))
+        : floating(x)
+        ? FLOAT
+        : INT;
       if (of.k === "adt" && of.name === t.name) {
         const open = t.args.some((a) => prune(a).k === "meta");
         if (open || showType(of) === showType(t)) {
@@ -3467,21 +3474,27 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         if (t.name === "core.Complex" || t.name === "core.GaussianInt") {
           // The real part is made of any number, one of the type of the
           // parts; and that, if nothing says what it is, is the number's
-          // own where it can be one, or else Float64 or Int64.
+          // own where it can be one, or else Float64 or Int64. Both parts of
+          // a complex number are made so.
           const whole = t.name === "core.GaussianInt";
+          const complex = of.k === "adt" &&
+            (of.name === "core.Complex" || of.name === "core.GaussianInt");
+          const own = complex ? prune(of.args[0]) : of;
           const part = wants.k !== "meta"
             ? wants
-            : (whole ? isInteger(of) : isFloat(of)) ||
+            : (whole ? isInteger(own) : isFloat(own)) ||
                 traitArgsOf(
                     whole ? "core.FixedWidthInteger" : "core.FloatingPoint",
-                    of,
+                    own,
                   ) !== undefined
-            ? of
+            ? own
             : whole
             ? INT
             : FLOAT;
           unify(wants, part);
-          return made("fromReal", [asPart(x, of, part)]);
+          return complex
+            ? partsMade(x, t.name, own, part)
+            : made("fromReal", [asPart(x, own, part)]);
         }
         if (wants.k === "meta" || showType(wants) === showType(of)) {
           return made("fromReal");
@@ -3501,7 +3514,36 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     if (isInteger(part) || isFloat(part)) return made1(showType(part), x);
     if (part.k !== "adt") return x;
     const e: Expr = { k: "ctor", pos: x.pos, name: "", args: [x] };
-    return converted(e as Expr & { k: "ctor" }, part) ?? x;
+    return converted(e as Expr & { k: "ctor" }, part, of) ?? x;
+  }
+
+  // `x`, a complex number of parts of type `of`, as the `name` of parts of
+  // type `part`: `{ let z = x; Complex::_of(T(z.real), T(z.imag)) }`.
+  function partsMade(x: Expr, name: string, of: Type, part: Type): Expr {
+    const pos = x.pos;
+    const hidden = "%v" + copies++;
+    const args = ["real", "imag"].map((name) => {
+      const z: Expr = { k: "var", pos, name: hidden };
+      return asPart({ k: "field", pos, e: z, name, namePos: pos }, of, part);
+    });
+    return {
+      k: "block",
+      pos,
+      stmts: [{ k: "let", pos, name: hidden, init: x, mut: false }],
+      tail: {
+        k: "call",
+        pos,
+        callee: {
+          k: "static",
+          pos,
+          tyName: name,
+          name: "_of",
+          namePos: pos,
+          head: name,
+        },
+        args,
+      },
+    };
   }
 
   // `t` if it is a number type, as a hint for a number written out.
@@ -5943,9 +5985,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             }
             const value = converted(e, type);
             if (value !== undefined) {
+              // The value itself has been looked at, and is not again.
+              const known = value.ty;
               replace(e, { ...value, pos: e.pos });
-              const t = exprInner(e, type, drop);
-              unify(t, type);
+              unify(known ?? exprInner(e, type, drop), type);
               return type;
             }
             if (e.labels !== undefined) {

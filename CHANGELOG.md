@@ -56,6 +56,8 @@ No program has to be changed, unless it relies on how a whole float is written.
   `Float32`, `Byte(b)`, `Complex(1)`, `GaussianInt(n)`, `BigRat(0.5)`,
   `BigFloat(1.0)`, and `F64(r)`, `I64(r)` and the others of those. Each was an
   error. `Real(x)` does too, where `Real` is another name for a `Float64`.
+- `Complex<F32>(z)` and `GaussianInt<I8>(z)` convert the parts of a complex
+  number of either type: `Complex<BigFloat>(1n.over(3).i)`, `Complex(1 + 2.i)`.
 - `T(x)` of a program's own struct is `T::from(x)`, if it has that function and
   more fields than one, and `T(x, label: y)` is `T::from(x, label: y)`.
 - `let (x, y) = (3, 4)` at the top of a file, `var` and `export` too. It was for

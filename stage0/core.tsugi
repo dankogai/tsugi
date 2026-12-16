@@ -3284,6 +3284,9 @@ extend Complex<F:FloatingPoint> {
     real: F::fromF64(0.0),
     imag: F::fromF64(0.0),
   )
+  // What the compiler makes of `Complex<F>(z)`, where the parts of `z` are of
+  // another type: both are converted to `F` first.
+  let ::_of(real:F, imag:F):Complex<F> { Complex(real: real, imag: imag) }
   // `x + 0i`, which is what `x + z` makes of `x`.
   let ::fromReal(real:F):Complex<F> {
     Complex(real: real, imag: F::fromF64(0.0))
@@ -3882,6 +3885,10 @@ struct GaussianInt<I> {
 }
 
 extend GaussianInt<I:FixedWidthInteger> {
+  // As that of a Complex, for `GaussianInt<I>(z)`.
+  let ::_of(real:I, imag:I):GaussianInt<I> {
+    GaussianInt(real: real, imag: imag)
+  }
   // 0 + 0i.
   let ::origin:GaussianInt<I> = GaussianInt(
     real: I::fromI64(0),

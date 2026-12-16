@@ -1717,3 +1717,9 @@ has no fractional part, unless it has exponent like `1e0` and `-0x0p0`." So
 and TOML their floats, each with a helper of its own; now the text of a float
 does it, and the helpers are gone. A `JSON` still writes `1`, for JSON has one
 kind of number, and JavaScript writes it so.
+
+"`BigFloat(1n.over(1n))` works but `Complex<BigFloat>(1n.over(1n).i)` does not.
+Neither does `Complex<BigRat>(BigFloat(1.0).i)`. Please make them work". Claude
+had tried every type with every number, and left the complex ones out as not
+real. A complex number is now converted to another by its parts, `Complex` and
+`GaussianInt` alike.

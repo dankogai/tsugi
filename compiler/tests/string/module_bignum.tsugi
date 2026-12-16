@@ -185,3 +185,17 @@ struct Cents { .n:I64 }
 extend Cents:RealNumber { let .bigRat:BigRat { BigInt(.n).over(100) } }
 say("44: ", BigFloat(Cents(1250)), ' ', BigRat(Cents(1250)), ' ',
   Rational<I64>(Cents(5)), ' ', Complex<BigFloat>(Cents(25)))
+
+// A complex number of BigFloats or BigRats of any other.
+let aThird = 1n.over(3)
+let plain = 1.5 + 2.0.i
+typealias BigZ = Complex<BigFloat>
+let inF64<T:FloatingPoint>(z:Complex<T>):Complex<F64> { Complex<F64>(z) }
+say("45: ", BigZ(1n.over(1n).i), ' ', Complex<BigRat>(BigFloat(1.0).i), ' ',
+  BigZ(aThird + aThird.i), ' ', BigZ(plain), ' ', Complex<BigRat>(plain))
+say("46: ", BigZ(1 + 2.i), ' ', Complex<BigRat>(1 + 2.i), ' ',
+  Complex<F32>(aThird.i), ' ', Complex<F64>(BigZ(plain)), ' ',
+  GaussianInt<I64>(7n.over(2) + BigRat(-2.25).i))
+let wanted:BigZ = Complex(aThird.i)
+say("47: ", wanted, ' ', BigZ(wanted) == wanted, ' ', inF64(wanted), ' ',
+  inF64(aThird.i))

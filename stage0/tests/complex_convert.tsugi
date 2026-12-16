@@ -1,0 +1,21 @@
+// A complex number of parts of one type is made of one of another, each
+// part converted as its type does: exactly, rounded or without its fraction.
+var count = 0
+let once():Complex<F64> { count += 1; -2.5 + 3.5.i }
+let wide<T:FloatingPoint>(z:Complex<T>):Complex<F64> { Complex<F64>(z) }
+typealias Single = Complex<F32>
+
+let main() {
+  let z = 1.5 + 2.0.i
+  say('0: ', Complex<F32>(z), ' ', Complex<F64>(F32(0.1).i), ' ', Single(z))
+  say('1: ', Complex(1 + 2.i), ' ', Complex<F32>(U8(1) + U8(2).i))
+  say('2: ', GaussianInt(z), ' ', GaussianInt<I8>(1 + 2.i), ' ',
+    GaussianInt(U8(1) + U8(2).i), ' ', GaussianInt<I16>(F32(-3.9).i))
+  // It is worked out once.
+  say('3: ', Complex<F32>(once()), ' ', GaussianInt<I16>(once()), ' ', count)
+  // The type that is wanted says what the parts are.
+  let v:Complex<F32> = Complex(z)
+  let g:GaussianInt<I32> = GaussianInt(3 + 4.i)
+  say('4: ', v, ' ', g, ' ', Complex(z) == z, ' ', Complex(F32(1.0).i))
+  say('5: ', wide(z), ' ', wide(F32(0.5).i))
+}

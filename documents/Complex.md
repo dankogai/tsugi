@@ -70,6 +70,9 @@ let main() {
   is x + 0i. Its parts are what is written, `Complex<F32>(x)`, or wanted; or
   else of the type of `x`, and `Float64`s where `x` is an integer. Of an `x` that
   is of the parts' type already it is `Complex::fromReal(x)`.
+- `Complex<F32>(z)` of a complex number is one with parts of that type, each
+  converted as `F32(x)` does. So it is of a `GaussianInt`: `Complex(1 + 2.i)` is
+  `1.0 + 2.0.i`; and `GaussianInt(z)` leaves the fractions of the parts out.
 - A float written out where a complex number is wanted is x + 0i:
   `let z:Complex<F64> = 1.5`, an argument, an item of a
   `[Complex<F32>]`, where it is a `Float32`. It is made by

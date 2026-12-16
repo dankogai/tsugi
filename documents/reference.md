@@ -1760,6 +1760,7 @@ with it whether that would have been a `Text` or `Bytes`.
 | `I64(x)` `U8(x)` and each other integer type, `BigInt(x)` | a `BigInt`, or any type with a `whole` | that type | that of `x.whole`, the number without its fraction; traps if it does not fit |
 | `BigInt(x)`         | any integer or float    | `BigInt`    | `x` without its fraction; traps if it is `nan` or an infinity |
 | `Complex(x)` `GaussianInt(x)` | any of these numbers | that type | `x` + 0i, of the parts that are written, `Complex<F32>(x)`, or wanted; or else of the type of `x`, if it can be one's, and `Float64` or `Int64` if not |
+| `Complex(z)` `GaussianInt(z)` | either of these | that type | each part of `z` converted to the type of the parts, which is found as above |
 | `F32(...)` `Float32(...)` | as `F64`          | `Float32`   | from an `Int64`, from text, and from a sign, an exponent and a significand, as `F64` |
 | `F64(s)` `Float64(s)` | `Text` or `Bytes`     | `Float64`   | the number that `s` starts with, and `nan` if none; see [FloatingPoint.md](FloatingPoint.md) |
 | `BigInt(s)` | `Text` or `Bytes`     | `BigInt`   | the integer that all of `s` is, with its `n` or without; traps if it is none; see [BigInt.md](BigInt.md#as-text) |

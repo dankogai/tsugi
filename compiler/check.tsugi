@@ -7812,6 +7812,7 @@ extend Checker {
     var given:[ast.Expr],
     labels:[Bytes],
     t:ast.Type,
+    known:ast.Type? = nil,
   ):ast.Expr? {
     var full = ''
     var targs:[ast.Type] = []
@@ -7838,7 +7839,9 @@ extend Checker {
         return .some(given[0])
       }
       // What is written out is not looked at yet: it may be of another type.
-      let of = if !numeral(given[0]) {
+      let of = if let its = known {
+        ast.prune(its)
+      } else if !numeral(given[0]) {
         ast.prune(.infer(var given[0]))
       } else if floating(given[0]) {
         ast.Type.floatTy
@@ -7865,20 +7868,33 @@ extend Checker {
         if full == 'core.Complex' || full == 'core.GaussianInt' {
           // The real part is made of any number, one of the type of the
           // parts; and that, if nothing says what it is, is the number's
-          // own where it can be one, or else Float64 or Int64.
+          // own where it can be one, or else Float64 or Int64. Both parts of
+          // a complex number are made so.
           let whole = full == 'core.GaussianInt'
+          var own = of
+          var complex = false
+          match of {
+            .adtTy(name, args, _) => {
+              if name == 'core.Complex' || name == 'core.GaussianInt' {
+                complex = true
+                own = ast.prune(args[0])
+              }
+            }
+            _ => {}
+          }
           let parts = if whole { 'core.FixedWidthInteger' } else {
             'core.FloatingPoint'
           }
-          let own = (if whole { ast.isInteger(of) } else { isFloat(of) }) ||
-            present(.traitArgsOf(parts, of))
-          let part = if !open { wants } else if own { of } else if whole {
+          let fits = (if whole { ast.isInteger(own) } else { isFloat(own) }) ||
+            present(.traitArgsOf(parts, own))
+          let part = if !open { wants } else if fits { own } else if whole {
             ast.Type.intTy
           } else {
             .floatTy
           }
           unify(wants, part)
-          let real = .asPart(given[0], of, part)
+          if complex { return .some(.partsMade(given[0], full, own, part)) }
+          let real = .asPart(given[0], own, part)
           return .some(madeBy(pos, full, 'fromReal', labels, [real]))
         }
         if open || ast.showType(wants) == ast.showType(of) {
@@ -7903,7 +7919,32 @@ extend Checker {
       return numberOf(ast.showType(part), x)
     }
     var given = [x]
-    .converted(x.pos, var given, [], part) ?? x
+    .converted(x.pos, var given, [], part, .some(of)) ?? x
+  }
+
+  // `x`, a complex number of parts of type `of`, as the `name` of parts of
+  // type `part`: `{ let z = x; Complex::_of(T(z.real), T(z.imag)) }`.
+  var .partsMade(
+    x:ast.Expr,
+    name:Bytes,
+    of:ast.Type,
+    part:ast.Type,
+  ):ast.Expr {
+    let pos = x.pos
+    let hidden = '%v' ++ .copies.text().bytes
+    .copies += 1
+    var args:[ast.Expr] = []
+    for own in ['real', 'imag'] {
+      let z = ast.expr(pos, .varExpr(name: hidden))
+      let node = ast.Node.fieldExpr(e: z, name: own, namePos: pos)
+      args.push(.asPart(ast.expr(pos, node), of, part))
+    }
+    let init = ast.stmt(
+      pos: pos,
+      node: .letStmt(name: hidden, ann: nil, init: x, mut: false),
+    )
+    let made = madeBy(pos, name, '_of', [], args)
+    ast.expr(pos, .blockExpr(stmts: [init], tail: .some(made)))
   }
 
   var .setOf(
@@ -8414,8 +8455,11 @@ extend Checker {
           .adtTy(full, targs, _) => {
             if written.count == 0 { wantedArgs(full, targs, hint) }
             if let value = .converted(e.pos, var given, labels, wanted) {
+              // The value itself has been looked at, and is not again.
               e.node = value.node
-              unify(.inner(var e, .some(wanted), drop), wanted)
+              if let known = value.ty { unify(known, wanted) } else {
+                unify(.inner(var e, .some(wanted), drop), wanted)
+              }
               return wanted
             }
           }

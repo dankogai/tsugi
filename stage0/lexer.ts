@@ -246,12 +246,15 @@ function isIdent(c: string): boolean {
 }
 
 // Whether a `/` after `last` begins a RegExp rather than dividing: after
-// nothing, after an operator but those a value ends with, `)`, `]`, `}`
-// and the `^` of a link, and after a keyword but those that are
-// values.
+// nothing, after an operator but those a value ends with, `)`, `]`, `}`,
+// the `^` of a link and the `!` after an optional, and after a keyword but
+// those that are values.
 function opens(last: Tok | undefined): boolean {
   if (last === undefined) return true;
-  if (last.k === "op") return ![")", "]", "}", "^"].includes(last.text);
+  if (last.k === "op") {
+    return ![")", "]", "}", "^"].includes(last.text) &&
+      !(last.text === "!" && last.fix === "postfix");
+  }
   if (last.k === "kw") {
     return !["self", "true", "false", "nil"].includes(last.text);
   }
@@ -298,6 +301,13 @@ export function lex(src: string, file?: string): Tok[] {
   // a comma, a `;` or a `:` before it counts as space, and so does a
   // closing one or a comment after it; a `.` after it counts as space if
   // nothing is before it.
+  // Whether the `!` from `k` to `end` is after a value, and not between two
+  // or before one.
+  function afterValue(k: number, end: number): boolean {
+    return k > 0 && !" \t\r\n([{,;:".includes(src[k - 1]) &&
+      (fixity(k, end) === "postfix" || "([?^".includes(src[end]));
+  }
+
   function fixity(k: number, end: number): Fix {
     const left = k > 0 && !" \t\r\n([{,;:".includes(src[k - 1]);
     const after = src[end];
@@ -575,6 +585,20 @@ export function lex(src: string, file?: string): Tok[] {
     if (run > i) {
       const text = src.slice(i, run);
       const fix = fixity(i, run);
+      if (/^!+$/.test(text) && afterValue(i, run)) {
+        // `x!` is the value of an optional, and `x!!` of one in another:
+        // what follows may touch it, as in `x![0]`.
+        for (const one of text) {
+          toks.push({
+            k: "op",
+            text: one,
+            pos: { line, col, file },
+            fix: "postfix",
+          });
+          advance(1);
+        }
+        continue;
+      }
       if (/^>+=?$/.test(text)) {
         // `>>` also ends two lists of type arguments, so a run of `>`
         // is a token each, the last with its `=`; the parser makes a

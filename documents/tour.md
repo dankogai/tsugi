@@ -1350,7 +1350,9 @@ let main() {
 Reading a map gives an `Option`, because the key may not be there. Two
 short forms save writing a `match` each time: `if let` runs its block when
 there is a value, binding it to the name, and `a ?? b` is the value of `a`
-if it has one and `b` if not.
+if it has one and `b` if not. Two more are for what is done with it: `a?.name`
+is the `name` of the value if there is one, as an optional, and `a!` is the
+value itself, which stops the program if there is none.
 
 ```typescript
 let main() {
@@ -1364,6 +1366,8 @@ let main() {
     say("2: ", 'no zoe')
   }
   say("3: ", ages['zoe'] ?? 0)
+  say("4: ", (ages['ann']?.text(), ages['zoe']?.text()))
+  say("5: ", ages['bob']! + 1)
 }
 ```
 
@@ -1371,6 +1375,8 @@ let main() {
 0: 32
 2: no zoe
 3: 0
+4: (some(31), nil)
+5: 28
 ```
 
 `if let` takes any pattern, `if let .rect(w, h) = shape { ... }`; a bare

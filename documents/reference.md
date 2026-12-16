@@ -29,7 +29,8 @@ alone, rule by rule, [grammar.md](grammar.md).
   is a token each, so that `>>` can close two lists of type arguments.
   `?`, `??` and `^` are tokens of their own. A `?` with space before it is
   the operator of `cond ? a : b`; one that touches what is before it
-  marks an optional.
+  marks an optional. So is a `!` that touches a value before it, and has
+  after it a space, a `.`, a bracket or the end: `x!`, `x!.name`, `x![0]`.
 - The spaces around an operator say where it stands, as in Swift. With
   space on both sides or on neither, `a + b` or `a+b`, it is between two
   values; with space before it only, `-x`, it is before one; and with
@@ -1326,6 +1327,8 @@ From loosest to tightest binding, in Swift's precedence groups:
 | `try`                       | `Result<T, E>`, `T?`                 | the value, or else the function returns the failure; level of unary `-` |
 | `await`                     | `Promise<T>`                         | the value, when it is there; in an `async` function; level of unary `-` |
 | `f(args)` `x[i]` `x.name` `x^` |                                   | calls, indexing, fields, [links](#links) |
+| `x!`                        | `T?`                                 | the value, or else a [trap](#traps); level of `x.name` |
+| `x?.name` `x?[i]` `x?(args)` `x?^` | `T?`                          | that, and all that follows it, of the value, as an optional; `nil` if there is none: see [Optional.md](Optional.md#asking-for-more-e) |
 
 Binary operators of one level group left to right, except `? :`, `??` and
 `**`, which group right to left, and comparisons, ranges and shifts, which cannot be
@@ -2451,6 +2454,7 @@ is ends it in the host's own words.
 | `xs.splice(i, n, ys...)`      | not `0 <= i <= i + n <= xs.count`                      |
 | `array(n, f)`                 | `n` is negative or larger than 2^31 - 1                |
 | `xs.pop()`                     | `xs` is empty                                          |
+| `x!`                          | `x` is `nil`                                           |
 | `a + b`, `a - b`, `a * b`, `-a`, `x.abs()` on integers | the result does not fit the type |
 | `a / b`, `a % b` on integers  | `b` is zero, or `a` is the least of a signed type and `b` is -1 |
 | `a &/ b`                      | `b` is zero                                            |

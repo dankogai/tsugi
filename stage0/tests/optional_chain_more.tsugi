@@ -1,0 +1,57 @@
+// `?.` and `!` in statements, in closures, on links, where a value is
+// awaited, and where `nil` is a choice of another type too.
+var log:[I64] = []
+let add = { (n:I64) in log.push(n); n }
+let f:((I64):I64)? = .some(add)
+let g:((I64):Unit)? = .some { say($0) }
+let h:((I64):I64)? = nil
+f?(3)
+g?(4)
+h?(4)
+say(g?(5))
+say(log)
+let x:I64? = .some(6)
+f!(5)
+let y = if true { x?.text() } else { nil }
+say(y)
+say(x! / 2)
+let c = x!
+let d = x! % 4; say(c, d)
+if x! > 3 { say('big') }
+if x?.text() == .some(Text('6')) { say('six') }
+let l = [1]^
+let q:[I64]^? = .some(l)
+q!^.push(2)
+q?^.push(5)
+q!^[0] = 9
+say(l^)
+struct Node { .value:I64, .next:Node^? }
+let one = Node(1, .some(Node(2, nil)^))
+say(one.next?^.value, one.next?^.next?^.value)
+let main2 = { () in f?(1) }
+say(main2())
+let u:U8? = .some(200)
+let v:U8 = u!
+say(v)
+async let later(n:I64):I64? { await sleep(0.001); .some(n) }
+say((await later(3))!, (await later(4))?.text())
+f?(await later(8) ?? 0)
+say(f?((await later(9))!))
+say(log)
+let word = match x { .some(_) => x!.text().bytes, nil => 'none' }
+say(word)
+say(!(x! == 6))
+for i in 0 ..< x! / 3 { print(i) }
+say('')
+struct Box { .json:JSON, .f:(I64):Unit }
+let box:Box? = .some(Box(JSON::parse('[1,null]'), { say('got ', $0) }))
+let no:Box? = nil
+say(1, ' ', box?.json, ' ', no?.json)
+let j = box?.json ?? JSON::parse('2')
+say(j)
+let each = { box?.f(1); no?.f(1) }
+each()
+match 1 { 1 => box?.f(2), _ => no?.f(3) }
+let go(x:Box?) { x?.f(7) }
+go(box)
+go(no)

@@ -66,7 +66,7 @@ without a dot, the empty one, and `T?` is `union Option<T> { .some(T),
 nil }`.
 
 **Short forms for what is written most.** A value that may be missing is
-everywhere, so it has `if let` and `??` beside `match`. A field that usually
+everywhere, so it has `if let`, `??`, `?.` and `!` beside `match`. A field that usually
 starts the same way can say so once, with a default. A choice with more
 than two or three fields can name them, so that two of the same type cannot
 be swapped unnoticed. Each is defined by what it is short for, and adds no

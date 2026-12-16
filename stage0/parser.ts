@@ -2688,12 +2688,68 @@ export function parse(
     }
   }
 
+  // Whether `e`, as it is written, can be a type with a `?` after it, as
+  // in `I64?.name`, and not a value.
+  function typeLike(e: Expr): boolean {
+    switch (e.k) {
+      case "type":
+      case "optional":
+        return true;
+      case "ctor":
+        return e.std ? e.name !== "nil" && e.args.every(typeLike) : true;
+      case "array":
+        return e.elems.length === 1 && typeLike(e.elems[0]);
+      case "map":
+        return e.entries.length === 1 && typeLike(e.entries[0].key) &&
+          typeLike(e.entries[0].value);
+      case "caret":
+        return typeLike(e.e);
+    }
+    return false;
+  }
+
+  // Whether the `?` that is next asks for something of the value `e`, if
+  // there is one: `e?.name`, `e?[i]`, `e?(x)` or `e?^`, with no space.
+  function asks(e: Expr): boolean {
+    const here = toks[i].pos;
+    const next = toks[i + 1];
+    return next.k === "op" && [".", "[", "(", "^"].includes(next.text) &&
+      next.pos.line === here.line && next.pos.col === here.col + 1 &&
+      !typeLike(e);
+  }
+
+  // `e` taken apart: `body` of its value, which is called `name` there, or
+  // `none` if it is `nil`.
+  function taken(
+    e: Expr,
+    pos: Tok["pos"],
+    name: string,
+    body: Expr,
+    none: Expr,
+  ): Expr {
+    return {
+      k: "match",
+      pos,
+      scrut: e,
+      arms: [
+        { pat: some({ k: "bind", pos, name }), body },
+        { pat: { k: "wild", pos }, body: none },
+      ],
+    };
+  }
+
   function postfix(): Expr {
     // An `if`, `match` or block ends where its braces do, unless it was
     // put in parentheses.
     const wrapped = at("op", "(");
-    let e = primary();
-    if (blockLike(e) && !wrapped) return e;
+    const e = primary();
+    return blockLike(e) && !wrapped ? e : suffixed(e, false);
+  }
+
+  // `e` and what follows it. After a `?.`, `chained`, that is all that is
+  // asked of the value there may be, up to an operator declared to go after
+  // a value.
+  function suffixed(e: Expr, chained: boolean): Expr {
     // At the start of a line each of these begins something new: a
     // parenthesized expression, an array, or `.name` for `self.name`.
     let trailed = false;
@@ -2718,8 +2774,22 @@ export function parse(
         t.k === "op" && t.fix === "postfix" && table.postfix.includes(t.text)
       ) {
         // An operator declared to go after a value, as `x°`.
+        if (chained) break;
         i++;
         e = { k: "unary", pos: t.pos, op: "x" + t.text, e };
+        continue;
+      }
+      if (at("op", "!") && t.fix === "postfix" && !fresh()) {
+        // `e!` is the value of `e`, which must have one.
+        i++;
+        trailed = false;
+        const pos = t.pos;
+        e = taken(e, pos, "%sure", { k: "var", pos, name: "%sure" }, {
+          k: "call",
+          pos,
+          callee: { k: "var", pos, name: "core.foundNil" },
+          args: [],
+        });
         continue;
       }
       if (
@@ -2729,7 +2799,14 @@ export function parse(
       ) break;
       trailed = false;
       // `T?` is a type: the Option of the type before it.
-      if (optionalMark()) {
+      if (optionalMark() && asks(e)) {
+        // `e?.name` is `.some` of what that gives of the value of `e`, or
+        // `nil`, and so for all that follows: see `One or nil`.
+        const pos = toks[i++].pos;
+        const body = suffixed({ k: "var", pos, name: "%maybe" }, true);
+        const none: Expr = { k: "ctor", pos, name: "nil", args: [], std: true };
+        e = taken(e, pos, "%maybe", body, none);
+      } else if (optionalMark()) {
         spacedChoice();
         i++;
         e = { k: "optional", pos: e.pos, e };

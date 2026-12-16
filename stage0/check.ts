@@ -2683,6 +2683,20 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       info.fns.has(own(name));
   }
 
+  // Whether `p` is what the parser writes for `?.`: see `taken` there.
+  function maybe(p: Pattern): boolean {
+    return p.k === "ctor" && p.args[0]?.k === "bind" &&
+      p.args[0].name === "%maybe";
+  }
+
+  // `!` or `?` if that is what took `e` out of an optional: see `taken` in
+  // parser.ts.
+  function insideBy(e: Expr): string | undefined {
+    if (e.k === "var" && e.name === "%maybe") return "?";
+    const first = e.k === "match" ? e.arms[0]?.body : undefined;
+    return first?.k === "var" && first.name === "%sure" ? "!" : undefined;
+  }
+
   // Refuses to change what `e` holds, which `how` says, when the variable
   // it is reached through is a `let`: `xs` in `xs[i] = v`, `p.at.x = v`
   // and `xs.push(v)`; and when it is a value that no variable holds, such
@@ -2698,6 +2712,14 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     // What a link links to can always be changed.
     if (root.k === "field" && root.follow) return;
+    const by = insideBy(root);
+    if (by !== undefined) {
+      fail(
+        e.pos,
+        "`" + by + "` gives a copy of what the optional holds, " + how +
+          ": change it in a `var`, and put that back",
+      );
+    }
     let name: string;
     if (root.k === "var" && root.global === undefined) {
       // What the compiler names for itself, such as the iterator of a
@@ -4194,6 +4216,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       scopes.pop();
       return t;
     };
+    // `a?.b` is an optional even where `b` has a `nil` of its own, and is
+    // nothing at all if `b` is.
+    const asked = arms !== undefined && maybe(arms[0].pat);
     const want = hint === undefined ? undefined : prune(hint);
     // What is wanted of a side that is not an optional yet, and of one
     // that is.
@@ -4218,7 +4243,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         // it if not.
         result = want !== undefined && option(want) !== undefined
           ? want
-          : t.k === "unit" || choiceOf(t, "nil") !== undefined
+          : t.k === "unit" || option(t) !== undefined ||
+              !asked && choiceOf(t, "nil") !== undefined
           ? t
           : { k: "adt", name: "core.Option", args: [t] };
         whole = whole ?? result;
@@ -4242,6 +4268,13 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     for (let i = 0; i < sides.length; i++) {
       if (!nils[i]) continue;
+      if (asked && result?.k === "unit") {
+        arms![i].body = sides[i] = {
+          k: "block",
+          pos: sides[i].pos,
+          stmts: [],
+        };
+      }
       // Beside sides that do not come back, `nil` is what is wanted.
       const t = side(i, result ?? hint);
       if (result === undefined) result = t;
@@ -6155,6 +6188,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       case "match": {
         const scrut = expr(e.scrut);
         if (e.arms.length === 0) fail(e.pos, "`match` has no arms");
+        if (drop && maybe(e.arms[0].pat)) {
+          // `a?.f()` as a statement: without a value there is nothing to do.
+          const pos = e.pos;
+          e.arms[1].body = { k: "block", pos, stmts: [] };
+        }
         // Beside a `nil` that is written out, the other arms are put in
         // `.some(...)`.
         const sides = drop ? undefined : sidesOf(e);

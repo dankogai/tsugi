@@ -11,6 +11,10 @@ No program has to be changed, unless it relied on the first that is fixed.
 
 ### Added
 
+- `a?.b`, which asks for more of an optional if it holds a value and is `nil`
+  if not, for a whole row of them: `a?.b.c()?.d`, `a?[i]`, `f?(x)`.
+- `a!`, the value that an optional holds. A `nil` there stops the program, and
+  says at which line.
 - `fetch` takes a `Text` as well as `Bytes`, for its URL and for all else that
   it is given: `fetch("https://...", method: "POST", body: JSON::stringify(v))`.
 

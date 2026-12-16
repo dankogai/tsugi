@@ -456,6 +456,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   at one field and no other
 - `if let x = m[k] { ... } else { ... }` for a value that may be missing
   (any pattern works: `if let .box(w, h) = s`), and `m[k] ?? 0` for a default
+- `a?.b.c()`, which asks for more of what may be missing and is `nil` if it
+  is, `a?[i]` and `f?(x)` too, and `a!` where it cannot be missing
 - `x += 1`, and `-=` `*=` `/=` `%=` `**=` `++=` `&=` `|=` `~=` `<<=` `>>=`,
   and `&+=` `&-=` `&*=` `&/=` `&**=` `&<<=` `&>>=`
 - three kinds of type: `struct Point { .x:I64, .y:I64 }` has all of its

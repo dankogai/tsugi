@@ -3836,6 +3836,22 @@ extend Checker {
       .info.fns.has(.own(name))
   }
 
+  // `!` or `?` if that is what took `e` out of an optional: see `taken` in
+  // parser.tsugi.
+  let .insideBy(e:ast.Expr):Bytes? {
+    match e.node {
+      .varExpr(name: name) => name == '%maybe' ? '?' : nil,
+      .matchExpr(_, arms, _) => {
+        if arms.count == 0 { return nil }
+        match arms[0].body.node {
+          .varExpr(name: name) => name == '%sure' ? '!' : nil,
+          _ => nil,
+        }
+      }
+      _ => nil,
+    }
+  }
+
   // Refuses to change what `e` holds, which `how` says, when the variable
   // it is reached through is a `let`: `xs` in `xs[i] = v`, `p.at.x = v`
   // and `xs.push(v)`; and when it is a value that no variable holds, such
@@ -3854,6 +3870,13 @@ extend Checker {
         }
         _ => { break }
       }
+    }
+    if let by = .insideBy(root) {
+      ast.fail(
+        e.pos,
+        '`' ++ by ++ '` gives a copy of what the optional holds, ' ++ how ++
+          ': change it in a `var`, and put that back',
+      )
     }
     var name = ''
     match root.node {
@@ -5024,6 +5047,9 @@ extend Checker {
       if !ast.bareNil(s) { plain = true }
     }
     if !some || !plain { return nil }
+    // `a?.b` is an optional even where `b` has a `nil` of its own, and is
+    // nothing at all if `b` is.
+    let asked = arms.count > 0 && maybe(arms[0].pat)
     var want:ast.Type? = nil
     if let h = hint { want = .some(ast.prune(h)) }
     // What is wanted of a side that is not an optional yet, and of one
@@ -5061,7 +5087,8 @@ extend Checker {
         // it if not.
         if wanted {
           all = want ?? t
-        } else if !ast.isUnit(t) && !present(.choiceOf(.some(t), 'nil')) {
+        } else if !ast.isUnit(t) && !present(optionOf(t)) &&
+          (asked || !present(.choiceOf(.some(t), 'nil'))) {
           all = .adtTy(name: 'core.Option', args: [t])
         }
         result = .some(all)
@@ -5091,6 +5118,11 @@ extend Checker {
     for i in 0 ..< sides.count {
       if !bare[i] { continue }
       var b = sides[i]
+      if asked {
+        if let all = result {
+          if ast.isUnit(all) { b.node = .blockExpr(stmts: [], tail: nil) }
+        }
+      }
       // Beside sides that do not come back, `nil` is what is wanted.
       let h = if present(result) { result } else { hint }
       let t = .side(var b, h, arms, i, scrut)
@@ -8342,6 +8374,11 @@ extend Checker {
     let scrutTy = .infer(var scrut)
     if arms.count == 0 { ast.fail(e.pos, '`match` has no arms') }
     var result:ast.Type? = nil
+    if quiet && maybe(arms[0].pat) {
+      // `a?.f()` as a statement: without a value there is nothing to do.
+      var none = arms[1].body
+      none.node = .blockExpr(stmts: [], tail: nil)
+    }
     // Beside a `nil` that is written out, the other arms are put in
     // `.some(...)`.
     var sides:[ast.Expr] = if quiet { [] } else { ast.sidesOf(e) }
@@ -9296,6 +9333,20 @@ extend Checker {
     for d in .duties {
       .entail(d.forTrait, d.args, zonk(d.ty, d.pos), d.pos)
     }
+  }
+}
+
+// Whether `p` is what the parser writes for `?.`: see `taken` there.
+let maybe(p:ast.Pattern):Bool {
+  match p.node {
+    .ctorPat(args: args) => {
+      if args.count == 0 { return false }
+      match args[0].node {
+        .bindPat(name: name) => name == '%maybe',
+        _ => false,
+      }
+    }
+    _ => false,
   }
 }
 

@@ -260,12 +260,15 @@ extend Lexer {
 
   // Whether a `/` here begins a RegExp rather than dividing: after
   // nothing, after an operator but those a value ends with, `)`, `]`,
-  // `}` and the `^` of a link, at the start of a template's `${`,
-  // and after a keyword but those that are values.
+  // `}`, the `^` of a link and the `!` after an optional, at the start of a
+  // template's `${`, and after a keyword but those that are values.
   let .opens():Bool {
     if .toks.count == 0 { return true }
     let last = .toks[.toks.count - 1]
-    if last.kind == .op { return !has([')', ']', '}', '^'], last.text) }
+    if last.kind == .op {
+      return !has([')', ']', '}', '^'], last.text) &&
+        !(last.text == '!' && last.fix == .postfix)
+    }
     if last.kind == .tmplHead || last.kind == .tmplMid { return true }
     if last.kind == .kw {
       return !has(['self', 'true', 'false', 'nil'], last.text)
@@ -388,6 +391,13 @@ extend Lexer {
       !oneOf(after, next)
     }
     if left == right { .infix } else if left { .postfix } else { .prefix }
+  }
+
+  // Whether the `!` from `k` to `end` is after a value, and not between two
+  // or before one.
+  let .afterValue(k:I64, end:I64):Bool {
+    k > 0 && !oneOf(' \t\r\n([{,;:', .at(k - 1)) &&
+      (.fixity(k, end) == .postfix || oneOf('([?^', .at(end)))
   }
 
   let .startsWith(part:Bytes):Bool {
@@ -846,6 +856,15 @@ extend Lexer {
     if run > .i {
       let text = .src.slice(.i, run)
       let fix = .fixity(.i, run)
+      if text.every({ I64($0) == 33 }) && .afterValue(.i, run) {
+        // `x!` is the value of an optional, and `x!!` of one in another:
+        // what follows may touch it, as in `x![0]`.
+        while .i < run {
+          .pushOperator('!', .pos(), .postfix)
+          .skip(1)
+        }
+        return
+      }
       let last = I64(text[text.count - 1])
       let closers = text.slice(0, text.count - 1).every({ I64($0) == 62 })
       if closers && (last == 62 || last == 61) && I64(text[0]) == 62 {

@@ -352,7 +352,9 @@ let main() {
 ```
 
 `a ++ b` is a new `Bytes` or array of both. `a ?? b` is the `x` of a `.some(x)`,
-or else `b`, which is worked out only then.
+or else `b`, which is worked out only then. After an optional, `a!` is its
+value for certain, and `a?.name` asks for more of it if there is one: both are
+in [Optional.md](Optional.md#asking-for-more-e).
 
 ## Assigning
 

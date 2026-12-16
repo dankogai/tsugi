@@ -52,7 +52,8 @@ let main() {
 | `m.values()`   | `[V]`    | a new array of the values, in the order of their keys   |
 
 - `m[k]` is an [optional](Optional.md), since the key may not be there.
-  `??` gives a value to use instead, and `if let` runs only when it is.
+  `??` gives a value to use instead, `if let` runs only when it is, `m[k]?.f()`
+  asks for more of it, and `m[k]!` is for a key that is sure to be there.
 - Keys are kept in the order they were first set. Setting the value of a
   key that is there does not move it; removing it and setting it again
   does.

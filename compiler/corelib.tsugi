@@ -4596,6 +4596,9 @@ let asyncLoop(step:(():Unit):Unit) {
 // A value that may be missing.
 union Option<T> { .some(T), nil }
 
+// What `x!` comes to if `x` is `nil`.
+let foundNil<T>():T { trap(\'`!` found nil\') }
+
 // ---- Link ----
 
 // `T^`: a link to a `T`, which every copy of it shares and which can

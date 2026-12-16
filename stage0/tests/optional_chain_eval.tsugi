@@ -1,0 +1,5 @@
+// `?.` and `!` in a World.
+var w = World()
+say(w.eval(Text('let a:[I64]? = .some([1,2]); (a?.count, a![1])')))
+say(w.eval(Text('let n:[I64]? = nil; n?.count')))
+say(w.eval(Text('n![0]')))

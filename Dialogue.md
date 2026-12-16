@@ -1625,3 +1625,12 @@ stage0 reads each file once and not three times, and the files are shared
 among processes, one for each processor. Claude shared them among the workers
 of one process first, and eight of those took longer than one: V8 has a single
 lock for the WebAssembly of them all.
+
+"I have found big missing features", Dan wrote then: "The postfix `!` for
+`Optional`. Optional chaining `?.` also appears to be missing." Both were, and
+nobody had decided so. Each is a `match` that the parser writes, as `??` is:
+`a?.b.c()` is `match a { .some(x) => x.b.c(), nil => nil }`, and the rule that
+puts the other arms beside a `nil` in `.some(...)`, and leaves one that is an
+optional already, was just what it needed. What they give is a copy, though,
+and `a!.push(3)` would have changed that and nothing else without a word; so
+it is an error, until it can change what the optional holds.

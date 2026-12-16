@@ -465,12 +465,17 @@ suffix      = "(" commas(argument) ")"
             | "[" expr "]"
             | "." ( label | intLit | "nil" )
             | "?"
+            | "!"
             | "^"
             | (an operator declared postfix)
             | closure ;
 argument    = [ label ":" ] [ "var" ] expr ;
 ```
 
+- A `?` after a type is an optional of it, as in `Int64?.name`. After a value,
+  `.`, `[`, `(` or `^` comes right after it, and it asks that of the value an
+  optional holds, with all the suffixes that follow but an operator declared
+  postfix. `!` is the value itself.
 - `t.0` is the first member of a tuple, and `Type.nil` the choice `nil` of a
   union.
 - `x^` follows a link. `?` follows only a type written as a value, below.

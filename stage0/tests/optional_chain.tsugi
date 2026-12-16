@@ -1,0 +1,25 @@
+// `x!` is the value of an optional, which must have one, and `a?.b` asks
+// for `b` of it if there is one, and is an optional itself.
+struct P { .name:Bytes, .nick:Bytes?, .xs:[I64] }
+extend P {
+  let .twice(n:I64):I64 { n * 2 }
+  let .none:I64? { nil }
+}
+let a:P? = .some(P('ab', .some('bb'), [1, 2]))
+let n:P? = nil
+say(a!.name, ' ', a!.xs[1], ' ', a!.nick!, ' ', a!.nick!.count)
+say(a?.name, n?.name)
+say(a?.nick, a?.nick?.count, n?.nick?.count, a?.none)
+say(a?.xs[0], a?.twice(4), a?.name.count)
+let f:((I64):I64)? = .some { $0 + 1 }
+say(f!(3), ' ', f?(3))
+let xs:[I64]? = .some([7, 8])
+say(xs![1], ' ', xs?[1], ' ', xs?.map { $0 * 2 })
+let t:(I64, Bytes)? = .some((1, 'x'))
+say(t?.1, t!.0)
+let oo:I64?? = .some(.some(5))
+say(oo!!, ' ', oo! == .some(5), ' ', -oo!!, ' ', oo!! + 1)
+say(I64?.name, I64?.some(2), [I64]?.name, (I64, U8)?.name)
+say(a === nil ? 1 : 2, a?.twice(1) ?? 0)
+let m = ['a': 1]
+say(m['a']! + 1)

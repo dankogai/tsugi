@@ -482,6 +482,43 @@ let some(p:ast.Pattern):ast.Pattern {
   )
 }
 
+// Whether `e`, as it is written, can be a type with a `?` after it, as in
+// `I64?.name`, and not a value.
+let typeLike(e:ast.Expr):Bool {
+  match e.node {
+    .writtenType => true,
+    .optionalExpr => true,
+    .ctorExpr(name: name, args: args, std: std) => {
+      if !std { return true }
+      for a in args { if !typeLike(a) { return false } }
+      name != 'nil'
+    }
+    .arrayExpr(elems) => elems.count == 1 && typeLike(elems[0]),
+    .mapExpr(entries: entries) => {
+      entries.count == 1 && typeLike(entries[0].key) &&
+        typeLike(entries[0].value)
+    }
+    .caretExpr(e: inner) => typeLike(inner),
+    _ => false,
+  }
+}
+
+// `e` taken apart: `body` of its value, which is called `name` there, or
+// `none` if it is `nil`.
+let taken(
+  e:ast.Expr,
+  pos:ast.Pos,
+  name:Bytes,
+  body:ast.Expr,
+  none:ast.Expr,
+):ast.Expr {
+  let bound = ast.pattern(pos: pos, node: .bindPat(name: name))
+  expression(pos, .matchExpr(scrut: e, arms: [
+    ast.Arm { pat: some(bound), body: body },
+    ast.Arm { pat: wild(pos), body: none },
+  ]))
+}
+
 // The types the compiler itself has, which core does not declare: `STD::`
 // before one adds nothing, and `STD::F64` is `F64`.
 let builtInTypes = [
@@ -3097,12 +3134,29 @@ extend Parser {
     }
   }
 
+  // Whether the `?` that is next asks for something of the value `e`, if
+  // there is one: `e?.name`, `e?[i]`, `e?(x)` or `e?^`, with no space.
+  let .asks(e:ast.Expr):Bool {
+    let here = .tok().pos
+    let next = .peek(1)
+    next.kind == .op && lexer.has(['.', '[', '(', '^'], next.text) &&
+      next.pos.line == here.line && next.pos.col == here.col + 1 &&
+      !typeLike(e)
+  }
+
   var .postfix():ast.Expr {
     // An `if`, `match` or block ends where its braces do, unless it was
     // put in parentheses.
     let wrapped = .isOp('(')
-    var e = .primary()
-    if blockLike(e) && !wrapped { return e }
+    let e = .primary()
+    if blockLike(e) && !wrapped { e } else { .suffixed(e, false) }
+  }
+
+  // `e` and what follows it. After a `?.`, `chained`, that is all that is
+  // asked of the value there may be, up to an operator declared to go after
+  // a value.
+  var .suffixed(of:ast.Expr, chained:Bool):ast.Expr {
+    var e = of
     // At the start of a line each of these begins something new: a
     // parenthesized expression, an array, or `.name` for `self.name`.
     var trailed = false
@@ -3130,8 +3184,20 @@ extend Parser {
       if after.kind == .op && after.fix == .postfix &&
         lexer.has(.table.postfix, after.text) {
         // An operator declared to go after a value, as `x°`.
+        if chained { break }
         .i += 1
         e = expression(after.pos, .unaryExpr(op: 'x' ++ after.text, e: e))
+        continue
+      }
+      if .isOp('!') && after.fix == .postfix && !.fresh() {
+        // `e!` is the value of `e`, which must have one.
+        .i += 1
+        trailed = false
+        let pos = after.pos
+        let sure = expression(pos, .varExpr(name: '%sure'))
+        let found = expression(pos, .varExpr(name: 'core.foundNil'))
+        let none = expression(pos, .callExpr(callee: found, args: []))
+        e = taken(e, pos, '%sure', sure, none)
         continue
       }
       if !(.isOp('(') || .isOp('[') || .isOp('.') || .optionalMark() ||
@@ -3140,7 +3206,21 @@ extend Parser {
       }
       trailed = false
       // `T?` is a type: the Option of the type before it.
-      if .optionalMark() {
+      if .optionalMark() && .asks(e) {
+        // `e?.name` is `.some` of what that gives of the value of `e`, or
+        // `nil`, and so for all that follows: see `One or nil`.
+        let pos = .next().pos
+        let there = expression(pos, .varExpr(name: '%maybe'))
+        let body = .suffixed(there, true)
+        let none = expression(pos, .ctorExpr(
+          name: 'nil',
+          mod: nil,
+          args: [],
+          labels: [],
+          std: true,
+        ))
+        e = taken(e, pos, '%maybe', body, none)
+      } else if .optionalMark() {
         .spacedChoice()
         .i += 1
         e = expression(e.pos, .optionalExpr(e: e))

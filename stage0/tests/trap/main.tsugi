@@ -68,6 +68,7 @@ let cases:[():Unit] = [
     let f = I64::rem
     say([1].map({ f($0, 0) }))
   },
+  { say(words.find { $0.count < 0 }!) },
 ]
 
 let main() {

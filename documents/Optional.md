@@ -50,6 +50,8 @@ let main() {
 | `c ? x : nil`                   | [makes one](#one-or-nil): `.some(x)` if `c`, or else `nil` |
 | `match e { p => x, _ => nil }`  | [makes one](#one-or-nil) likewise                      |
 | `e ?? other`                    | the `x` of `.some(x)`, or else `other`                 |
+| `e!`                            | the `x` of `.some(x)`; a `nil` [stops the program](#the-value-for-certain-e) |
+| `e?.name` `e?.f(a)` `e?[i]`     | [asks it](#asking-for-more-e) of the `x` of `.some(x)`, as an optional; `nil` if `e` is |
 | `if let name = e { ... }`       | runs with `name` as the `x` of `.some(x)`              |
 | `if let .some(p) = e { ... } else { ... }` | the same with any pattern `p`, and an `else` |
 | `if var name = e { ... }`       | the same, with `name` a `var`                          |
@@ -154,6 +156,102 @@ let main() {
 
 `try` on an optional needs a function that returns an optional; it does
 not turn a `nil` into the `.err` of a [`Result`](Result.md).
+
+## Asking for more: `e?.`
+
+`e?.name` is the `name` of the value `e` holds, if it holds one, and `nil`
+otherwise. It is an optional, whatever `name` is.
+
+```typescript
+struct City { .name:Bytes, .twin:City^? }
+struct Person { .name:Bytes, .city:City?, .scores:[I64] }
+
+let main() {
+  let pisa = City('Pisa', nil)^
+  let ann:Person? = .some(Person('Ann', .some(City('Jena', .some(pisa))), [3, 5]))
+  let bob:Person? = .some(Person('Bob', nil, []))
+  let nobody:Person? = nil
+  say("0: ", (ann?.name, nobody?.name))
+  say("1: ", (ann?.city?.name, bob?.city?.name, nobody?.city?.name))
+  say("2: ", ann?.city?.twin?^.name.count)
+  say("3: ", (ann?.scores[1], ann?.scores.map { $0 * 2 }))
+  say("4: ", bob?.city?.name ?? 'nowhere')
+  let shout:((Bytes):Unit)? = .some { say("5: ", $0 ++ '!') }
+  shout?('hey')
+  let hush:((Bytes):Unit)? = nil
+  hush?('never')
+}
+```
+
+```text
+0: (some(Ann), nil)
+1: (some(Jena), nil, nil)
+2: some(4)
+3: (some(5), some([6, 10]))
+4: nowhere
+5: hey!
+```
+
+- The first `nil` ends it: nothing that follows is asked, nor are the
+  arguments of a call worked out. So `ann?.name.count` needs one `?` and not
+  two: `.count` is asked of the name, only if there is one.
+- What is an optional already is not put in another: `ann?.city` is a
+  `City?`, as `.city` is.
+- `e?.f()` of an `f` that gives nothing gives nothing, and can be a
+  statement. So can one that gives a value, as `e.f()` can.
+- `e?[i]` asks for an element, `e?(a)` calls a function, and `e?^` follows a
+  [link](Link.md). The `?` touches what is before it and what is after it:
+  with a space before it, it is the one of `cond ? a : b`.
+- Parentheses end it: `(ann?.city)?.name`. So does an operator, as in
+  `ann?.city?.name ?? 'nowhere'`.
+
+## The value for certain: `e!`
+
+`e!` is the value that `e` holds. If it holds none the program
+[traps](reference.md#traps), so it is for where you know better than the
+compiler.
+
+```typescript
+let main() {
+  let ages = ['ann': 31, 'bob': 27]
+  say("0: ", ages['ann']! + 1)
+  let words:[Bytes]? = .some(['a', 'bc'])
+  say("1: ", (words!.count, words![1]))
+  say("2: ", ages['zoe']!)
+}
+```
+
+ends with
+
+```text
+main.tsugi line 6: `!` found nil
+```
+
+- It binds as `.name` does, so `-ages['ann']!` is `-(ages['ann']!)`, and it
+  can stand in a `?.`: `ann?.city!.name`.
+- It touches what is before it. An operator after it has a space before it,
+  as after any operator: `n! + 1`, since `!+` would be an operator of its own.
+- `x != y` is not equal, as ever.
+- It is for an optional alone. `try` is for a [`Result`](Result.md) too.
+
+What `!` and `?` give is a copy, so nothing can be changed by it:
+`words!.push('d')` is an error. What a [link](Link.md) in it leads to can be.
+Otherwise take the value into a `var`, change that, and put it back:
+
+```typescript
+let main() {
+  var lists = ['a': [1]]
+  if var list = lists['a'] {
+    list.push(2)
+    lists['a'] = list
+  }
+  say("0: ", lists)
+}
+```
+
+```text
+0: [a: [1, 2]]
+```
 
 ## One or `nil`
 

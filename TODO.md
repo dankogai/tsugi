@@ -90,8 +90,9 @@ golden tests there. What is left before stage0 can go:
 ## eval
 
 - Speed: evaluated code runs several hundred times slower than compiled,
-  and a first `eval` takes about forty milliseconds, to read the
-  standard library.
+  and a first `eval` takes about a fifth of a second, to read and check
+  the standard library. Run by `wasmtime run` alone, without the larger heap
+  that `bin/tsugi run` gives it, it takes over three times as long.
 
 ## Numbers
 
@@ -133,6 +134,8 @@ golden tests there. What is left before stage0 can go:
 ## Tooling
 
 - More than one error per compilation.
+- At which line calls nest too deeply: the host stops the program, and what
+  it says names no line of it.
 - A formatter.
 - More for an editor than colors: the
   [VS Code extension](editors/vscode/README.md) knows the words and not the

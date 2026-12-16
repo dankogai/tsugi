@@ -1,0 +1,1 @@
+err_word_class.tsugi:1:1: error: there is no `class`: a type with fields is declared with `struct`, `struct Name { .field:T }`

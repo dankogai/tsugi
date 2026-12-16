@@ -1,0 +1,101 @@
+// cow_kept.tsugi, evaluated: the interpreter keeps and lends values by counts of
+// its own.
+
+var w = World()
+let r = w.eval(Text('''
+var kept:[[I64]] = []
+let keep(xs:[I64]) { kept.push(xs) }
+let same<T>(x:T):T { x }
+
+struct P { .x:I64 }
+var ps:[P] = []
+let keepP(p:P) { ps.push(p) }
+extend P { var .go() { keepP(self); .x = 99 } }
+
+var ms:[[I64:I64]] = []
+let keepM(m:[I64:I64]) { ms.push(m) }
+extend Map<K:Hashable, V> {
+  var .go(f:([K:V]):Unit, k:K, v:V) { f(self); self[k] = v }
+}
+
+// `self` of a function that changes it, kept before it does.
+extend Array<T> {
+  var .byCall(f:([T]):Unit) { f(self); self[0] = self[1] }
+  var .byPush(f:([T]):Unit) { f(self); self.push(self[0]) }
+  var .byLet():[T] { let a = self; self[0] = self[1]; a }
+  var .byLiteral():[[T]] { let a = [self]; self[0] = self[1]; a }
+  var .byChoice():[T]? { let a:[T]? = .some(self); self[0] = self[1]; a }
+  var .byTuple():([T], I64) { let a = (self, 1); self[0] = self[1]; a }
+  var .byGeneric():[T] { let a = same(self); self[0] = self[1]; a }
+  let .copy():[T] { self }
+  var .byMethod():[T] { let a = .copy(); self[0] = self[1]; a }
+  var .byTernary(b:Bool):[T] { let a = b ? self : []; self[0] = self[1]; a }
+  // What is added may be the array itself.
+  var .addAll(ys:[T]) {
+    var i = 0
+    while i < ys.count && i < 9 { self.push(ys[i]); i += 1 }
+  }
+  var .during(f:():Unit) { f(); self[0] = self[1] }
+}
+let byVar(var xs:[I64]) { keep(xs); xs[0] = 99 }
+
+var xs = [1, 2]
+xs.byCall(keep)
+say(kept, xs)
+xs = [3, 4]; xs.byPush(keep)
+say(kept, xs)
+xs = [5, 6]; byVar(var xs)
+say(kept, xs)
+xs = [1, 2]; say(xs.byLet(), xs)
+xs = [1, 2]; say(xs.byLiteral(), xs)
+xs = [1, 2]; say(xs.byChoice(), xs)
+xs = [1, 2]; say(xs.byTuple(), xs)
+xs = [1, 2]; say(xs.byGeneric(), xs)
+xs = [1, 2]; say(xs.byMethod(), xs)
+xs = [1, 2]; say(xs.byTernary(true), xs)
+var p = P(1)
+p.go()
+say(ps[0].x, p.x)
+var m = [1: 2]
+m.go(keepM, 1, 99)
+say(ms, m)
+
+// An array added to itself.
+xs = [1, 2]; xs.addAll(xs)
+say(xs)
+
+// Read by a function while something else changes it.
+let top(a:[I64]) { xs[0] = 7; say(a, xs) }
+top(xs)
+kept = []
+xs = [1, 2]; xs.during({ () in keep(xs) })
+say(kept, xs)
+
+// An argument, an operand and an index, worked out before what changes it.
+let two(a:[I64], n:I64) { say(a, n) }
+let local() {
+  var ys = [1, 2, 3]
+  two(ys, ys.pop())
+  say(ys ++ [ys.pop()], ys)
+  var zs = [[1, 2], [3, 4]]
+  let grow = { (n:I64):I64 in zs[0].push(n); n }
+  say(zs[0] ++ [grow(5)], zs)
+  zs[1][0] = grow(6) + zs[0].count
+  say(zs)
+  let a = ys.count > 0 ? ys : []
+  ys[0] = 9
+  say(a, ys)
+}
+local()
+
+// A parameter that a closure keeps.
+let later(a:[I64]):():I64 { { () in a[0] } }
+let closure():I64 {
+  var ys = [1, 2]
+  let f = later(ys)
+  ys[0] = 9
+  f()
+}
+say(closure())
+'''))
+if r.text() != Text('ok(())') { say(r) }

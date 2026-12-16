@@ -1,0 +1,2 @@
+﻿// A file may begin with a byte order mark, which says nothing.
+say('read')

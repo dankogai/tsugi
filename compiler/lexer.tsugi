@@ -234,6 +234,10 @@ let inDecimal(digits:Bytes, base:I64):Bytes {
   text
 }
 
+// What begins a comment in other languages.
+export let noBlockComment = 'there is no `/*`: a comment begins with ' ++
+  '`//`, and the end of the line ends it'
+
 struct Lexer {
   .src:Bytes,
   .file:Bytes,
@@ -273,6 +277,7 @@ extend Lexer {
   // escaped nor in a class, on the same line, and the letters right after
   // it are its switches. Its text is the switches, `/` and the source.
   var .regexp(pos:ast.Pos) {
+    if .at(.i + 1) == 42 { ast.fail(pos, noBlockComment) }
     var j = .i + 1
     var inClass = false
     while true {
@@ -887,6 +892,8 @@ extend Lexer {
   }
 
   var .run() {
+    // A byte order mark, which some editors begin a file with, says nothing.
+    if .startsWith('\xef\xbb\xbf') { .i = 3 }
     while .i < .src.count {
       let c = I64(.src[.i])
       if c == space || c == tab {

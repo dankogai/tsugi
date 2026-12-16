@@ -1,0 +1,1 @@
+err_word_const.tsugi:2:3: error: there is no `const`: `let name = value` declares what does not change, and `var` what does

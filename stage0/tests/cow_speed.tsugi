@@ -1,0 +1,36 @@
+// What is only lent to a function is not copied when it is changed after:
+// each of these would take minutes if it were, at every turn.
+
+let n = 200000
+let at(xs:[I64], i:I64):I64 { xs[i] }
+
+// A map and a set, filled.
+let fill():I64 {
+  var m:[I64:I64] = [:]
+  var s = Set<I64>()
+  for i in 0 ..< n {
+    m[i * 7] = i
+    s.insert(i * 3)
+  }
+  m.count + s.count
+}
+say(fill())
+
+// At the top level, where a function could reach it another way.
+var xs = array(n) { $0 }
+for i in 0 ..< n { xs[i] = at(xs, i) + 1 }
+say(xs[n - 1])
+var m:[I64:I64] = [:]
+for i in 0 ..< n { if !m.has(i) { m[i] = m.count } }
+say(m.count, m[n - 1])
+
+// A `var` parameter, and one that a closure has.
+let bump(var ys:[I64], i:I64) { ys[i] = at(ys, i) + 1 }
+let caught():I64 {
+  var ys = array(n) { $0 }
+  for i in 0 ..< n { bump(var ys, i) }
+  let add = { (i:I64) in ys[i] = at(ys, i) + 1 }
+  for i in 0 ..< n { add(i) }
+  ys[n - 1]
+}
+say(caught())

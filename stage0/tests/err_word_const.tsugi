@@ -1,0 +1,4 @@
+let main() {
+  const x = 1
+  say(x)
+}

@@ -403,8 +403,43 @@ let assignable(e:ast.Expr, static:Bool):Bool {
 let notAssignable = 'only a variable, element or field can be assigned to'
 
 let describe(t:lexer.Tok):Bytes {
-  if t.kind == .eof { 'end of file' } else { '`' ++ t.text ++ '`' }
+  if t.kind == .eof { return 'end of file' }
+  // What goes on with a template, or ends it, begins with a `}`.
+  if t.kind == .tmplMid || t.kind == .tmplTail { return '`}`' }
+  if t.text != '' { return '`' ++ t.text ++ '`' }
+  if t.kind == .strLit { '`\'\'`' } else { '`""`' }
 }
+
+// Words that other languages have where tsugi has something else, and what
+// that is. Each is a name like any other, so it is spoken of only where the
+// program cannot be read.
+let noFn = 'a function is declared with `let`, ' ++
+  '`let name(x:T):R { ... }`, and written as a value in braces, ' ++
+  '`{ x in ... }`'
+let noTrait = 'what types have in common is declared with `trait`, ' ++
+  '`trait Name { ... }`'
+let elseIf = 'it is written `else if`'
+let foreign = [
+  'func': noFn,
+  'function': noFn,
+  'fun': noFn,
+  'def': noFn,
+  'class': 'a type with fields is declared with `struct`, ' ++
+    '`struct Name { .field:T }`',
+  'interface': noTrait,
+  'protocol': noTrait,
+  'const': '`let name = value` declares what does not change, and `var` ' ++
+    'what does',
+  'mut': '`var name = value` declares what changes',
+  'elif': elseIf,
+  'elsif': elseIf,
+  'elseif': elseIf,
+  'switch': 'it is written `match x { ... }`',
+  'foreach': 'it is written `for x in xs { ... }`',
+  'and': 'it is written `&&`',
+  'or': 'it is written `||`',
+  'not': 'it is written `!`',
+]
 
 let expression(pos:ast.Pos, node:ast.Node):ast.Expr {
   ast.expr(pos: pos, node: node)
@@ -586,8 +621,31 @@ extend Parser {
     .tok().kind == .kw && .tok().text == text
   }
 
+  // Fails if `t` is a word of another language.
+  let .foreign(t:lexer.Tok) {
+    if t.kind == .lower {
+      if let why = foreign[t.text] {
+        ast.fail(t.pos, 'there is no `' ++ t.text ++ '`: ' ++ why)
+      }
+    }
+  }
+
+  // Fails if what cannot be read here is a word of another language, or
+  // comes after one, or begins a comment of one.
+  let .stray() {
+    let t = .tok()
+    if t.kind == .op && t.text.startsWith('/*') {
+      ast.fail(t.pos, lexer.noBlockComment)
+    }
+    if t.text == 'and' || t.text == 'or' { .foreign(t) }
+    if t.kind != .op && t.kind != .eof && .i > 0 && !.newline() {
+      .foreign(.peek(-1))
+    }
+  }
+
   var .expect(kind:lexer.TokKind, what:Bytes):lexer.Tok {
     if .tok().kind != kind {
+      .stray()
       ast.fail(
         .tok().pos,
         'expected ' ++ what ++ ', found ' ++ describe(.tok()),
@@ -602,6 +660,7 @@ extend Parser {
 
   var .op(text:Bytes):lexer.Tok {
     if !.isOp(text) {
+      .stray()
       ast.fail(
         .tok().pos,
         'expected `' ++ text ++ '`, found ' ++ describe(.tok()),
@@ -612,6 +671,7 @@ extend Parser {
 
   var .kw(text:Bytes):lexer.Tok {
     if !.isKw(text) {
+      .stray()
       ast.fail(
         .tok().pos,
         'expected `' ++ text ++ '`, found ' ++ describe(.tok()),
@@ -748,6 +808,7 @@ extend Parser {
   var .end() {
     if .accept(';') { return }
     if .isOp('}') || .tok().kind == .eof || .newline() { return }
+    .stray()
     ast.fail(
       .tok().pos,
       'expected `;` or a new line, found ' ++ describe(.tok()),
@@ -1093,9 +1154,7 @@ extend Parser {
   let .noFn() {
     ast.fail(
       .tok().pos,
-      'there is no `fn`: a function is declared with `let`, ' ++
-        '`let name(x:T):R { ... }`, and written as a value in braces, ' ++
-        '`{ x in ... }`',
+      'there is no `fn`: ' ++ noFn,
     )
   }
 
@@ -1594,6 +1653,7 @@ extend Parser {
     .asyncWord()
     if .isKw('fn') { .noFn() }
     if !.isKw('let') && !.isKw('var') {
+      .foreign(.tok())
       ast.fail(
         .tok().pos,
         'expected `let` or `var`, found ' ++ describe(.tok()),
@@ -2668,6 +2728,7 @@ extend Parser {
       } else if blockLike(e) && .closed() {
         stmts.push(statement(e, false))
       } else {
+        .stray()
         ast.fail(
           .tok().pos,
           'expected `;`, a new line or `}`, found ' ++ describe(.tok()),
@@ -2828,6 +2889,7 @@ extend Parser {
       lexer.has(prefixOps, text) || lexer.has(.table.prefix, text) ||
       lexer.has(.table.postfix, text)
     if t.fix != .unset && !known {
+      if text.startsWith('/*') { ast.fail(t.pos, lexer.noBlockComment) }
       ast.fail(
         t.pos,
         '`' ++ text ++ '` is not an operator between two values: declare ' ++
@@ -3875,6 +3937,7 @@ extend Parser {
         .inAsync = false
         let ended = .accept(';') || .tok().kind == .eof || .newline()
         if !ended && !(blockLike(e) && .closed()) {
+          .stray()
           ast.fail(
             .tok().pos,
             'expected `;` or a new line, found ' ++ describe(.tok()),

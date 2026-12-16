@@ -7,6 +7,7 @@ alone, rule by rule, [grammar.md](grammar.md).
 ## Source text
 
 - A program is one or more files of UTF-8 text with the extension `.tsugi`.
+  A byte order mark at the start of a file is passed over.
 - White space separates tokens and is otherwise ignored.
 - A comment runs from `//` to the end of the line.
 - Names are made of letters, digits and `_`, and do not start with a
@@ -1407,7 +1408,11 @@ bits, so `1 &<< 64` is 1. `>>` fills with the sign bit;
 there is no shift that fills with zeros. `<<` and `>>` must be written
 without a space inside.
 
-Operands, arguments and elements are evaluated left to right. The fields of a
+Operands, arguments and elements are evaluated left to right, and each stays
+what it was when it was evaluated: `f(xs, xs.pop())` is given the `xs` from
+before the `pop`. What a call or an assignment changes is the variable as it is
+once the rest has been evaluated: `xs.push(xs.pop())` leaves `xs` as it was.
+The fields of a
 struct or choice are evaluated in the order they are declared,
 however they are written.
 
@@ -2427,9 +2432,13 @@ half.tsugi line 3: division by zero
 The file is named as the compiler was given it, or for a module as it was
 found. What traps inside the standard library is at the line of the program
 that called it. Where that is not known, as of a function of the library that
-was passed as a value, the message stands alone. Two things end a program in
-the host's own words: calls nested deeper than its stack, and more memory
-than there is.
+was passed as a value, the message stands alone.
+
+Two things are stopped by the host and not by the program, which then cannot
+say where. Calls nested deeper than the host's stack, some ten thousand or
+more of them, end it with the status 134: `tsugi run` says that they `nest too
+deeply`, under wasmtime after what wasmtime says. And more memory than there
+is ends it in the host's own words.
 
 | Operation                     | Traps when                                             |
 | ----------------------------- | ------------------------------------------------------ |

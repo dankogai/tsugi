@@ -440,6 +440,16 @@ function wait(ms) {
   }
 }
 
+/**
+ * Whether `e` is what an engine throws when calls nest deeper than its
+ * stack: V8 and JavaScriptCore a RangeError, SpiderMonkey its own error.
+ * @param {unknown} e
+ */
+function tooDeep(e) {
+  return e instanceof Error &&
+    /maximum call stack|too much recursion/i.test(e.message);
+}
+
 // What a module imports, for a program that sees the world as `host`;
 // `start`, which runs an instance made with those and gives its exit
 // status; and `finish`, the Promise of that status once the program has
@@ -494,6 +504,10 @@ function prepare(host) {
     if (asked.length === 0) throw e;
     for (const a of asked.splice(0)) a.fail(e);
   };
+  const sayTooDeep = () => {
+    host.error(encoder.encode("calls nest too deeply\n"));
+    return 134;
+  };
   const promise = jsPromise(() => memory, (id) => {
     if (over) return;
     try {
@@ -502,6 +516,11 @@ function prepare(host) {
       if (exiting.length > 0 && e === exiting[0]) {
         over = true;
         status = exiting[0].status;
+        return;
+      }
+      if (tooDeep(e)) {
+        over = true;
+        status = sayTooDeep();
         return;
       }
       failed(e);
@@ -714,8 +733,9 @@ function prepare(host) {
         /** @type {() => void} */ (instance.exports._start)();
       } catch (e) {
         over = true;
-        if (exiting.length === 0 || e !== exiting[0]) throw e;
-        status = exiting[0].status;
+        if (exiting.length > 0 && e === exiting[0]) status = exiting[0].status;
+        else if (tooDeep(e)) status = sayTooDeep();
+        else throw e;
       }
       return status;
     },

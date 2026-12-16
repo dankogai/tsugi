@@ -691,10 +691,16 @@ export function emit(program: Program, info: Info): string {
 
   // Whether a value of `t` is copied when it is changed while something
   // else holds it: an array, or a struct other than a link. Such a
-  // value carries a flag, its last field, that is set once a second
-  // variable, field or element may hold it, and is never cleared; what
-  // changes it changes a copy instead, which is its own (see `owned` and
-  // `mutable`).
+  // value carries a flag, its last field, of three parts:
+  //
+  // - 1 once a second variable, field or element may hold it, which stays.
+  //   What changes it changes a copy instead, its own (see `owned` and
+  //   `mutable`).
+  // - 2 for each call under way of a function that changes it, where it is:
+  //   whatever else is to hold it meanwhile is given a copy.
+  // - 65536 for each call under way that it is lent to, as a parameter that
+  //   only reads it, if it could be changed by another way meanwhile. What
+  //   changes it then changes a copy.
   function cow(t: Type): boolean {
     if (t.k === "array") return true;
     return t.k === "adt" && t.name !== "core.Link" && !isHost(t) &&
@@ -706,10 +712,12 @@ export function emit(program: Program, info: Info): string {
     return t.k === "array" ? 2 : recordFields(t).length;
   }
 
-  // `$T.share`, which sets the flag of a `T` and gives it back; `$T.copy`,
-  // a copy of it whose own flag is clear, though what it holds is now held
-  // twice and so flagged; `$T.unique`, a `T` that nothing else holds: the
-  // one given, or a copy of it if its flag is set.
+  // `$T.share`, which says that a `T` is held twice and gives it back, or
+  // a copy if it is being changed; `$T.copy`, a copy of it whose own flag
+  // is clear, though what it holds is now held twice and so flagged;
+  // `$T.unique`, a `T` that nothing else holds: the one given, or a copy
+  // of it if it is held twice or lent; `$T.lend`, the `T` given, or a copy
+  // of it if it is being changed.
   function cowHelper(t: Type, op: string): string {
     const h = heapType(t);
     const name = h + "." + op;
@@ -718,6 +726,7 @@ export function emit(program: Program, info: Info): string {
     const ref = "(ref " + h + ")";
     const a = "(local.get $a)";
     const flag = flagField(t);
+    const flagOf = "(struct.get " + h + " " + flag + " " + a + ")";
     const head = "(func " + name + " (param $a " + ref + ") (result " + ref +
       ")";
     const lines: string[] = [];
@@ -727,15 +736,25 @@ export function emit(program: Program, info: Info): string {
     if (op === "share") {
       lines.push(
         head,
-        "(struct.set " + h + " " + flag + " " + a + " (i32.const 1))",
+        "(if (i32.and " + flagOf + " (i32.const 65534)) (then (return (call " +
+          cowHelper(t, "copy") + " " + a + "))))",
+        "(struct.set " + h + " " + flag + " " + a + " (i32.or " + flagOf +
+          " (i32.const 1)))",
         a + ")",
+      );
+    } else if (op === "lend") {
+      lines.push(
+        head,
+        "(if (result " + ref + ") (i32.and " + flagOf +
+          " (i32.const 65534)) (then (call " + cowHelper(t, "copy") + " " +
+          a + ")) (else " + a + ")))",
       );
     } else if (op === "unique") {
       lines.push(
         head,
-        "(if (result " + ref + ") (struct.get " + h + " " + flag + " " + a +
-          ") (then (call " + cowHelper(t, "copy") + " " + a + ")) (else " +
-          a + ")))",
+        "(if (result " + ref + ") (i32.and " + flagOf +
+          " (i32.const -65535)) (then (call " + cowHelper(t, "copy") + " " +
+          a + ")) (else " + a + ")))",
       );
     } else if (t.k === "array") {
       const d = h + ".data";
@@ -757,7 +776,7 @@ export function emit(program: Program, info: Info): string {
         lines.push(
           "(block $done (loop $next",
           "  (br_if $done (i32.ge_u (local.get $i) (local.get $n)))",
-          "  (drop " +
+          "  (array.set " + d + " (local.get $r) (local.get $i) " +
             shared(t.elem, elem("(local.get $r)", "(local.get $i)")) + ")",
           "  (local.set $i (i32.add (local.get $i) (i32.const 1)))",
           "  (br $next)))",
@@ -1259,7 +1278,10 @@ export function emit(program: Program, info: Info): string {
     // `r^`'s `r`, which stands for what it links to.
     function root(e: Expr): Expr {
       let at = e;
-      while ((at.k === "field" && !at.follow) || at.k === "index") at = at.e;
+      while (
+        (at.k === "field" && !at.follow && at.global === undefined) ||
+        at.k === "index"
+      ) at = at.e;
       return at;
     }
 
@@ -1303,12 +1325,163 @@ export function emit(program: Program, info: Info): string {
       return owned(e);
     }
 
-    // The value of `e` given to a parameter that is a `let`, which only
-    // reads it: flagged only if the callee could reach and change where it
-    // is held another way.
-    function given(e: Expr): string {
-      if (cow(typeOf(e)) && place(e) && reachable(e)) return owned(e);
-      return value(e);
+    // Whether a call of `direct` changes the first thing it is given:
+    // `self` of one declared `var .name`, or the array `push` and `pop`
+    // work on.
+    function changing(direct?: string): boolean {
+      return direct === "%push" || direct === "%pop" ||
+        (direct !== undefined && info.fns.get(direct)?.changes === true);
+    }
+
+    // Whether working out `e` surely changes no variable but one in a box,
+    // where `calls` says whether a call of a function, by its full name or
+    // "" for a function value, may change one. Without it, whether working
+    // out `e` surely changes nothing and keeps nothing that is there: only
+    // the length of an array is then asked for by a call.
+    function quiet(e: Expr, calls?: (direct: string) => boolean): boolean {
+      const all = (es: Expr[]) => es.every((x) => quiet(x, calls));
+      const kept = (es: Expr[]) =>
+        all(es) &&
+        (calls !== undefined || !es.some((x) =>
+          ["var", "field", "index", "if", "block"].includes(x.k)
+        ));
+      switch (e.k) {
+        case "int":
+        case "bool":
+        case "float":
+        case "str":
+        case "typename":
+        case "var":
+        case "callee":
+        case "lambda":
+          return true;
+        case "field":
+        case "unary":
+          return quiet(e.e, calls);
+        case "index":
+          return all([e.e, e.i]);
+        case "binary":
+          return all([e.l, e.r]);
+        case "if":
+          return all([e.cond, e.then]) &&
+            (e.else === undefined || quiet(e.else, calls));
+        case "match":
+          return calls !== undefined && quiet(e.scrut, calls) &&
+            e.arms.every((a) => quiet(a.body, calls));
+        case "inout":
+          // A variable's box: what is given it changes it later.
+          return e.local !== undefined || quiet(e.e, calls);
+        case "block":
+          return e.stmts.length === 0 &&
+            (e.tail === undefined || quiet(e.tail, calls));
+        case "ctor":
+          return kept(e.args);
+        case "array":
+          return kept(e.elems);
+        case "call":
+          return (calls === undefined
+            ? e.direct === "%len"
+            : !calls(e.direct ?? "")) &&
+            all(e.args) && (e.direct !== undefined || quiet(e.callee, calls));
+        default:
+          return false;
+      }
+    }
+
+    // Whether `es`, which come after the place `target` in the source, are
+    // to be worked out before it is made ready to be changed: they may
+    // change or keep it, or what it is part of, so that it would have to be
+    // made ready again. Where finding the place takes a call, what is
+    // written first is done first all the same.
+    function early(target: Expr, es: Expr[]): boolean {
+      if (!place(target) || es.every((x) => quiet(x))) return false;
+      let at = target;
+      while (place(at) && (at.k === "field" || at.k === "index")) {
+        if (at.k === "field" && at.global !== undefined) return true;
+        if (at.k === "index" && !quiet(at.i)) return false;
+        at = at.e;
+      }
+      return quiet(at);
+    }
+
+    // `by` added to the flag of what is in the local `name`, a `t`, or
+    // taken from it.
+    function mark(name: string, t: Type, op: "add" | "sub", by: number) {
+      const at = heapType(t) + " " + flagField(t) + " " + get(name, t);
+      return " (struct.set " + at + " (i32." + op + " (struct.get " + at +
+        ") (i32.const " + by + ")))";
+    }
+
+    // The value of `e`, kept in a local and marked with `by` while the call
+    // it is given to is under way: what comes before the call, and after.
+    function during(code: string, t: Type, by: number): [string, string] {
+      const name = temp(t);
+      return [
+        "(ref.as_non_null (local.tee " + name + " " + code + "))" +
+        mark(name, t, "add", by),
+        mark(name, t, "sub", by),
+      ];
+    }
+
+    // Whether the place `part` may be a part of the place `e`, and not all
+    // of it, where both begin at the same variable.
+    function within(part: Expr, e: Expr): boolean {
+      const steps = (x: Expr): string[] =>
+        x.k === "field" && !x.follow && x.global === undefined
+          ? [...steps(x.e), x.name]
+          : x.k === "index"
+          ? [...steps(x.e), "[]"]
+          : [];
+      const [inner, outer] = [steps(part), steps(e)];
+      return inner.length > outer.length &&
+        outer.every((s, i) => s === inner[i]);
+    }
+
+    // Argument `i` of `args`, given to a parameter of `direct` that is a
+    // `let`, which only reads it, and what is to follow the call. It is
+    // lent if where it is held could be changed meanwhile: by the callee,
+    // which could reach it another way, or by an argument after it.
+    function given(args: Expr[], i: number, direct?: string): [string, string] {
+      const e = args[i];
+      const t = typeOf(e);
+      if (!cow(t)) return [value(e), ""];
+      const after = args.slice(i + 1);
+      const still = after.every((x) => quiet(x, changing));
+      const changes = changing(direct);
+      const lent = (): [string, string] =>
+        during(
+          "(call " + cowHelper(t, "lend") + " " + value(e) + ")",
+          t,
+          65536,
+        );
+      // `self` of a function that changes it is changed where it is, lent
+      // or not.
+      const self = e.k === "var" && e.local !== undefined &&
+        e.local === w.self;
+      if (!place(e)) {
+        // What one of these gives may be held anywhere.
+        const side = e.k === "if" || e.k === "match" || e.k === "block";
+        return side ? lent() : [value(e), ""];
+      }
+      if (direct !== undefined && (direct[0] === "%" || direct === "bytes")) {
+        // Read at once, and by nothing of the program's.
+        const calm = reachable(e) ? after.every((x) => quiet(x)) : still;
+        return calm ? [value(e), ""] : self ? [owned(e), ""] : lent();
+      }
+      if (changes) {
+        const [mine, other] = [root(e), root(args[0])];
+        const same = mine.k === "var" && other.k === "var" &&
+          mine.local === other.local && mine.global === other.global;
+        if (still && !same && !reachable(e)) return [value(e), ""];
+        // What the callee changes is part of this, and changed where it is.
+        if (same && within(args[0], e)) {
+          return ["(call " + cowHelper(t, "copy") + " " + value(e) + ")", ""];
+        }
+        return lent();
+      }
+      if (still && !reachable(e)) return [value(e), ""];
+      if (self) return [owned(e), ""];
+      return during(value(e), t, 65536);
     }
 
     // The value at the place `e`, about to be changed: one that nothing
@@ -1365,6 +1538,166 @@ export function emit(program: Program, info: Info): string {
           unique(read) + at(e.pos) + ") " + read + ")";
       }
       return unique(expr(e));
+    }
+
+    // `code`, which gives a `ty`, and `after`, which is to follow it.
+    function followed(ty: Type, code: string, after: string): string {
+      if (after === "") return code;
+      const gives = ty.k === "unit" ? "" : " (result " + valType(ty) + ")";
+      return "(block" + gives + " " + code + after + ")";
+    }
+
+    // The call `e`, which gives a `ty`, of the arguments written in `args`.
+    function called(e: Expr & { k: "call" }, ty: Type, args: string): string {
+      if (e.direct === undefined) {
+        // Evaluate the closure once: it is both an argument and the
+        // place the code pointer comes from.
+        const fnTy = typeOf(e.callee);
+        const fnType = heapType(fnTy);
+        const clo = temp(fnTy);
+        return "(call_ref " + fnType + ".code (ref.as_non_null (local.tee " +
+          clo + " " + expr(e.callee) + "))" + args + " (struct.get " +
+          fnType + " 0 " + get(clo, fnTy) + "))";
+      }
+      if (e.direct === "%len") {
+        const t = typeOf(e.args[0]);
+        if (t.k === "array") {
+          return "(i64.extend_i32_u (struct.get " + heapType(t) + " 1" +
+            args + "))";
+        }
+        return "(i64.extend_i32_u (array.len" + args + "))";
+      }
+      if (e.direct === "%push" || e.direct === "%pop") {
+        const code = "(call " +
+          helper(typeOf(e.args[0]), e.direct.slice(1)) + args +
+          (e.direct === "%pop" ? at(e.pos) : "") + ")";
+        return e.direct === "%pop" && ty.k === "unit"
+          ? "(drop " + code + ")"
+          : code;
+      }
+      if (e.direct === "%slice") {
+        return "(call " + helper(typeOf(e.args[0]), "slice") + args +
+          at(e.pos) + ")";
+      }
+      if (e.direct === "array") {
+        return "(call " + helper(ty, "make") + args + at(e.pos) + ")";
+      }
+      if (e.direct === "bytes") {
+        return "(call " + helper(ty, "from") + args + at(e.pos) + ")";
+      }
+      const math = /^%([a-z]+)(64|32)$/.exec(e.direct);
+      if (math !== null && [...MATH_ONE, ...MATH_TWO].includes(math[1])) {
+        // An instruction of WebAssembly's own.
+        return "(f" + math[2] + "." + math[1] + args + ")";
+      }
+      if (e.direct === "%floatBits32") {
+        return "(i64.extend_i32_u (i32.reinterpret_f32" + args + "))";
+      }
+      if (e.direct === "%floatBits") {
+        return "(i64.reinterpret_f64" + args + ")";
+      }
+      if (e.direct === "%floatFromBits") {
+        return "(f64.reinterpret_i64" + args + ")";
+      }
+      if (e.direct === "%raise") {
+        raises = true;
+        return "(throw $%fail" + args + ")";
+      }
+      if (e.direct === "%catching") {
+        // '' if the closure finishes, or what it raised.
+        raises = true;
+        const fnTy = typeOf(e.args[0]);
+        const fnType = heapType(fnTy);
+        const clo = temp(fnTy);
+        const caught = label("caught");
+        return "(block " + caught + " (result (ref $Bytes)) (try_table" +
+          " (catch $%fail " + caught + ") (call_ref " + fnType +
+          ".code (ref.as_non_null (local.tee " + clo + args + "))" +
+          " (struct.get " + fnType + " 0 " + get(clo, fnTy) + ")))" +
+          " (array.new_fixed $Bytes 0))";
+      }
+      if (e.direct === "%exit") {
+        // Nothing follows; saying so lets it stand where a value is due.
+        return "(unreachable (call $%rt.exit" + args + "))";
+      }
+      if (e.direct === "%trap") {
+        return "(unreachable (call $%rt.trapWith" + args + at(e.pos) +
+          "))";
+      }
+      if (e.direct.startsWith("%")) {
+        // The host's BigInt: the module then asks for all of it.
+        if (e.direct.startsWith("%js")) js = true;
+        return "(call $%rt." + e.direct.slice(1) + args + ")";
+      }
+      const targs = e.targs!.map((t) => subst(t, w.env));
+      const target = fnRef(e.direct, targs, e.pos);
+      // A BigInt of the host's that is written out is made once.
+      const digits = hostBig ? written(e.direct, e.args) : undefined;
+      return digits === undefined
+        ? "(call " + target + args + noted(target, e.pos) + ")"
+        : once(digits, "(call " + target + args + ")");
+    }
+
+    // The operator of `e`, which gives a `ty`, between `l` and `r`.
+    function joined(
+      e: Expr & { k: "binary" },
+      ty: Type,
+      l: string,
+      r: string,
+    ): string {
+      if (e.op === "++") {
+        return "(call " + helper(ty, "concat") + " " + l + " " + r + ")";
+      }
+      const lt = typeOf(e.l);
+      if (e.op === "===" || e.op === "!==") {
+        const same = identical(lt, l, r, e.pos);
+        return e.op === "===" ? same : "(i32.eqz " + same + ")";
+      }
+      const equality = e.op === "==" || e.op === "!=";
+      const ordering = [">", "<", "<=", ">="].includes(e.op);
+      const simple = wide(lt) || lt.k === "float" ||
+        lt.k === "float32" || lt.k === "vec" ||
+        (equality && (lt.k === "bool" || lt.k === "bytes"));
+      if ((equality || ordering) && !simple) {
+        // Not a machine comparison: the type's `Equatable` or `Comparable` impl, or
+        // for the other orderings core's functions built on `lt`.
+        const fns: Record<string, string> = {
+          "==": "core.Equatable::equals",
+          "!=": "core.Equatable::equals",
+          "<": "core.Comparable::less",
+          ">": "core.gt",
+          "<=": "core.le",
+          ">=": "core.ge",
+        };
+        const call = "(call " + fnRef(fns[e.op], [lt], e.pos) + " " + l +
+          " " + r + ")";
+        return e.op === "!=" ? "(i32.eqz " + call + ")" : call;
+      }
+      if (lt.k === "vec") {
+        const bytes = lt.shape === "i8x16";
+        const wide = lt.shape[0] === "i" && lt.shape !== "i64x2";
+        if ((bytes && e.op === "&*") || (e.op === "*" && wide)) {
+          return vecTimes(e.op === "*", lt, l, r, e.pos);
+        }
+        return vecBinary(e.op, lt.shape, l, r);
+      }
+      if (typeOf(e.l).k === "bytes") {
+        const eq = "(call " + helper(typeOf(e.l), "eq") + " " + l + " " +
+          r + ")";
+        return e.op === "==" ? eq : "(i32.eqz " + eq + ")";
+      }
+      if (typeOf(e.l).k === "bool") {
+        return "(" + (e.op === "==" ? "i32.eq" : "i32.ne") + " " + l +
+          " " + r + ")";
+      }
+      if (typeOf(e.l).k === "float") {
+        return "(" + FLOAT_OPS[e.op] + " " + l + " " + r + ")";
+      }
+      if (typeOf(e.l).k === "float32") {
+        return "(" + FLOAT_OPS[e.op].replace("f64", "f32") + " " + l +
+          " " + r + ")";
+      }
+      return intBinary(e.op, lt, l, r, at(e.pos));
     }
 
     // One folded instruction that leaves the value of `e` (nothing for Unit).
@@ -1433,109 +1766,33 @@ export function emit(program: Program, info: Info): string {
                 " " + expr(v) + at(e.pos) + ")";
             }
           }
-          // What a function changes, `self` of one declared `var .name`
-          // and the array `push` and `pop` work on, is made its own first.
-          const changes = e.direct === "%push" || e.direct === "%pop" ||
-            (e.direct !== undefined && info.fns.get(e.direct)?.changes ===
-                true);
-          // The length of an array is read where it is, and nothing holds
-          // the array after.
-          const args = e.args.map((a, i) =>
-            " " +
-            (i === 0 && changes
-              ? mutable(a)
-              : i === 1 && e.direct === "%push"
-              ? owned(a)
-              : e.direct === "%len"
-              ? value(a)
-              : given(a))
-          ).join("");
-          if (e.direct === undefined) {
-            // Evaluate the closure once: it is both an argument and the
-            // place the code pointer comes from.
-            const fnTy = typeOf(e.callee);
-            const fnType = heapType(fnTy);
-            const clo = temp(fnTy);
-            return "(call_ref " + fnType +
-              ".code (ref.as_non_null (local.tee " +
-              clo + " " + expr(e.callee) + "))" + args + " (struct.get " +
-              fnType + " 0 " + get(clo, fnTy) + "))";
-          }
-          if (e.direct === "%len") {
-            const t = typeOf(e.args[0]);
-            if (t.k === "array") {
-              return "(i64.extend_i32_u (struct.get " + heapType(t) + " 1" +
-                args + "))";
+          // What a function changes is made its own first, and while one
+          // declared `var .name` runs it is marked as being changed.
+          const changes = changing(e.direct);
+          const ahead = changes && early(e.args[0], e.args.slice(1));
+          let before = "";
+          let after = "";
+          const parts = e.args.map((a, i) => {
+            let code: [string, string];
+            if (i === 0 && changes) {
+              const t = typeOf(a);
+              code = cow(t) && e.direct![0] !== "%"
+                ? during(mutable(a), t, 2)
+                : [mutable(a), ""];
+            } else if (i === 1 && e.direct === "%push") {
+              code = [owned(a), ""];
+            } else {
+              code = given(e.args, i, e.direct);
             }
-            return "(i64.extend_i32_u (array.len" + args + "))";
-          }
-          if (e.direct === "%push" || e.direct === "%pop") {
-            const code = "(call " +
-              helper(typeOf(e.args[0]), e.direct.slice(1)) + args +
-              (e.direct === "%pop" ? at(e.pos) : "") + ")";
-            return e.direct === "%pop" ? read(code) : code;
-          }
-          if (e.direct === "%slice") {
-            return "(call " + helper(typeOf(e.args[0]), "slice") + args +
-              at(e.pos) + ")";
-          }
-          if (e.direct === "array") {
-            return "(call " + helper(ty, "make") + args + at(e.pos) + ")";
-          }
-          if (e.direct === "bytes") {
-            return "(call " + helper(ty, "from") + args + at(e.pos) + ")";
-          }
-          const math = /^%([a-z]+)(64|32)$/.exec(e.direct);
-          if (math !== null && [...MATH_ONE, ...MATH_TWO].includes(math[1])) {
-            // An instruction of WebAssembly's own.
-            return "(f" + math[2] + "." + math[1] + args + ")";
-          }
-          if (e.direct === "%floatBits32") {
-            return "(i64.extend_i32_u (i32.reinterpret_f32" + args + "))";
-          }
-          if (e.direct === "%floatBits") {
-            return "(i64.reinterpret_f64" + args + ")";
-          }
-          if (e.direct === "%floatFromBits") {
-            return "(f64.reinterpret_i64" + args + ")";
-          }
-          if (e.direct === "%raise") {
-            raises = true;
-            return "(throw $%fail" + args + ")";
-          }
-          if (e.direct === "%catching") {
-            // '' if the closure finishes, or what it raised.
-            raises = true;
-            const fnTy = typeOf(e.args[0]);
-            const fnType = heapType(fnTy);
-            const clo = temp(fnTy);
-            const caught = label("caught");
-            return "(block " + caught + " (result (ref $Bytes)) (try_table" +
-              " (catch $%fail " + caught + ") (call_ref " + fnType +
-              ".code (ref.as_non_null (local.tee " + clo + args + "))" +
-              " (struct.get " + fnType + " 0 " + get(clo, fnTy) + ")))" +
-              " (array.new_fixed $Bytes 0))";
-          }
-          if (e.direct === "%exit") {
-            // Nothing follows; saying so lets it stand where a value is due.
-            return "(unreachable (call $%rt.exit" + args + "))";
-          }
-          if (e.direct === "%trap") {
-            return "(unreachable (call $%rt.trapWith" + args + at(e.pos) +
-              "))";
-          }
-          if (e.direct.startsWith("%")) {
-            // The host's BigInt: the module then asks for all of it.
-            if (e.direct.startsWith("%js")) js = true;
-            return "(call $%rt." + e.direct.slice(1) + args + ")";
-          }
-          const targs = e.targs!.map((t) => subst(t, w.env));
-          const target = fnRef(e.direct, targs, e.pos);
-          // A BigInt of the host's that is written out is made once.
-          const digits = hostBig ? written(e.direct, e.args) : undefined;
-          return digits === undefined
-            ? "(call " + target + args + noted(target, e.pos) + ")"
-            : once(digits, "(call " + target + args + ")");
+            after += code[1];
+            if (i === 0 || !ahead) return " " + code[0];
+            const t = typeOf(a);
+            const name = temp(t);
+            before += " (local.set " + name + " " + code[0] + ")";
+            return " " + get(name, t);
+          });
+          const args = before + parts.join("");
+          return followed(ty, called(e, ty, args), after);
         }
         case "callee":
           // Inside a closure, `$` is the closure it was called through.
@@ -1558,8 +1815,16 @@ export function emit(program: Program, info: Info): string {
                 fields += " (field (ref " + boxType(c.ty) + "))";
                 alloc += " (ref.as_non_null (local.get $" + c.local + "))";
               } else {
+                // A parameter is only lent, and the closure may outlast
+                // the call.
+                const v = get("$" + c.local, c.ty);
+                const lent = cow(c.ty) && c.local !== w.self &&
+                  w.params.some((p) => p.local === c.local);
                 fields += " (field " + valType(c.ty) + ")";
-                alloc += " " + get("$" + c.local, c.ty);
+                alloc += " " +
+                  (lent
+                    ? "(call " + cowHelper(c.ty, "share") + " " + v + ")"
+                    : v);
               }
             }
             envTypes.push(
@@ -1695,13 +1960,22 @@ export function emit(program: Program, info: Info): string {
           throw new Error("the checker replaces a map literal");
         case "index": {
           const t = typeOf(e.e);
+          const [from, after] = given([e.e, e.i], 0, "%get");
           if (t.k === "adt") {
-            return "(call " + fnRef("core.mapGet", t.args, e.pos) + " " +
-              expr(e.e) + " " + expr(e.i) + ")";
+            return followed(
+              ty,
+              "(call " + fnRef("core.mapGet", t.args, e.pos) + " " + from +
+                " " + expr(e.i) + ")",
+              after,
+            );
           }
-          return read(
-            "(call " + helper(t, "get") + " " + expr(e.e) +
-              " " + expr(e.i) + at(e.pos) + ")",
+          return followed(
+            ty,
+            read(
+              "(call " + helper(t, "get") + " " + from + " " + expr(e.i) +
+                at(e.pos) + ")",
+            ),
+            after,
           );
         }
         case "unary":
@@ -1735,69 +2009,17 @@ export function emit(program: Program, info: Info): string {
         case "binary": {
           const test = choiceTest(e.op, e.l, e.r);
           if (test !== undefined) return test;
-          const l = value(e.l);
-          const r = value(e.r);
           if (e.op === "&&") {
-            return "(if (result i32) " + l + " (then " + r +
+            return "(if (result i32) " + expr(e.l) + " (then " + expr(e.r) +
               ") (else (i32.const 0)))";
           }
           if (e.op === "||") {
-            return "(if (result i32) " + l + " (then (i32.const 1)) (else " +
-              r + "))";
+            return "(if (result i32) " + expr(e.l) +
+              " (then (i32.const 1)) (else " + expr(e.r) + "))";
           }
-          if (e.op === "++") {
-            return "(call " + helper(ty, "concat") + " " + l + " " + r + ")";
-          }
-          const lt = typeOf(e.l);
-          if (e.op === "===" || e.op === "!==") {
-            const same = identical(lt, l, r, e.pos);
-            return e.op === "===" ? same : "(i32.eqz " + same + ")";
-          }
-          const equality = e.op === "==" || e.op === "!=";
-          const ordering = [">", "<", "<=", ">="].includes(e.op);
-          const simple = wide(lt) || lt.k === "float" ||
-            lt.k === "float32" || lt.k === "vec" ||
-            (equality && (lt.k === "bool" || lt.k === "bytes"));
-          if ((equality || ordering) && !simple) {
-            // Not a machine comparison: the type's `Equatable` or `Comparable` impl, or
-            // for the other orderings core's functions built on `lt`.
-            const fns: Record<string, string> = {
-              "==": "core.Equatable::equals",
-              "!=": "core.Equatable::equals",
-              "<": "core.Comparable::less",
-              ">": "core.gt",
-              "<=": "core.le",
-              ">=": "core.ge",
-            };
-            const call = "(call " + fnRef(fns[e.op], [lt], e.pos) + " " + l +
-              " " + r + ")";
-            return e.op === "!=" ? "(i32.eqz " + call + ")" : call;
-          }
-          if (lt.k === "vec") {
-            const bytes = lt.shape === "i8x16";
-            const wide = lt.shape[0] === "i" && lt.shape !== "i64x2";
-            if ((bytes && e.op === "&*") || (e.op === "*" && wide)) {
-              return vecTimes(e.op === "*", lt, l, r, e.pos);
-            }
-            return vecBinary(e.op, lt.shape, l, r);
-          }
-          if (typeOf(e.l).k === "bytes") {
-            const eq = "(call " + helper(typeOf(e.l), "eq") + " " + l + " " +
-              r + ")";
-            return e.op === "==" ? eq : "(i32.eqz " + eq + ")";
-          }
-          if (typeOf(e.l).k === "bool") {
-            return "(" + (e.op === "==" ? "i32.eq" : "i32.ne") + " " + l +
-              " " + r + ")";
-          }
-          if (typeOf(e.l).k === "float") {
-            return "(" + FLOAT_OPS[e.op] + " " + l + " " + r + ")";
-          }
-          if (typeOf(e.l).k === "float32") {
-            return "(" + FLOAT_OPS[e.op].replace("f64", "f32") + " " + l +
-              " " + r + ")";
-          }
-          return intBinary(e.op, lt, l, r, at(e.pos));
+          const [l, after] = given([e.l, e.r], 0, "%" + e.op);
+          const [r, last] = given([e.l, e.r], 1, "%" + e.op);
+          return followed(ty, joined(e, ty, l, r), after + last);
         }
         case "if": {
           const els = e.else === undefined
@@ -1857,9 +2079,17 @@ export function emit(program: Program, info: Info): string {
             if (t.k === "adt") {
               throw new Error("the checker replaces `m[k] = v`");
             }
-            return "(call " + helper(typeOf(target.e), "set") + " " +
-              mutable(target.e) + " " + expr(target.i) + " " + stored +
-              at(target.pos) + ")";
+            const set = "(call " + helper(t, "set") + " ";
+            if (early(target.e, [e.value])) {
+              const i = temp({ k: "int" });
+              const v = temp(typeOf(e.value));
+              return "(block (local.set " + i + " " + expr(target.i) +
+                ") (local.set " + v + " " + stored + ") " + set +
+                mutable(target.e) + " (local.get " + i + ") " +
+                get(v, typeOf(e.value)) + at(target.pos) + "))";
+            }
+            return set + mutable(target.e) + " " + expr(target.i) + " " +
+              stored + at(target.pos) + ")";
           }
           if (
             (target.k === "var" || target.k === "field") &&
@@ -1869,9 +2099,14 @@ export function emit(program: Program, info: Info): string {
           }
           if (target.k === "field") {
             const t = typeOf(target.e);
-            return "(struct.set " + heapType(t) + " " +
-              fieldIndex(t, target.name) + " " + mutable(target.e) + " " +
-              stored + ")";
+            const set = "(struct.set " + heapType(t) + " " +
+              fieldIndex(t, target.name) + " ";
+            if (early(target.e, [e.value])) {
+              const v = temp(typeOf(e.value));
+              return "(block (local.set " + v + " " + stored + ") " + set +
+                mutable(target.e) + " " + get(v, typeOf(e.value)) + "))";
+            }
+            return set + mutable(target.e) + " " + stored + ")";
           }
           if (target.k !== "var") throw new Error("bad assignment target");
           if (target.local === w.self) {

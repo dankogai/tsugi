@@ -1587,3 +1587,18 @@ anew and calls none so: a file that a page names, `geometry.tsugi`, is there
 for the examples after it, an example that shows an error must give it, and a
 program has only what the page says it has. It follows the links of every
 page too.
+
+"Now check what is left to do for 0.1.1", the day tsugi was made known. Nobody
+had reported anything yet, so Claude looked: at what someone new would type,
+at thousands of programs damaged at random, and at what grows slow as it grows
+large. It found two faults as old as copying on write, of December 8. A
+function that changes `self` and hands it to another first let that one keep
+an array that went on changing; and a map copied itself for each new key. "Fix
+them all", Dan said, and the two turned out to be one question: who else holds
+this value, and for how long. A value now also counts the calls it is lent to
+and the calls that are changing it, and is marked as shared for good only when
+something keeps it. To know that it was right, Claude had programs made at
+random, in which each argument changes what the others read, and compared what
+they print with a model that copies every value it gives. The first answers
+were wrong in one of twelve, the last in none of thousands, and the compiler
+builds itself a little faster than before.

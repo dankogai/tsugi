@@ -52,7 +52,13 @@ export struct Fn {
 // unless `shared` says that something else may hold it too, as the flag of
 // an array does in a compiled program; then it changes a copy instead,
 // which is put where the array was. See `share`.
-export struct List { .xs:[Value] = [], .shared:Bool = false }
+export struct List {
+  .xs:[Value] = [],
+  .shared:Bool = false,
+  // How many calls under way it is lent to, which read it: what changes it
+  // meanwhile changes a copy.
+  .lent:I64 = 0,
+}
 
 // A new box, holding `v`.
 let boxOf(v:Value):Value {
@@ -121,6 +127,27 @@ let share(v:Value) {
   }
 }
 
+// Whether there is an array in `v` that a variable may hold.
+let hasList(v:Value):Bool {
+  match v {
+    .function(.list(_)) => true,
+    .record(_, fields) => {
+      for x in fields { if hasList(x) { return true } }
+      false
+    }
+    _ => false,
+  }
+}
+
+// `n` more calls under way, or less, that the arrays in `v` are lent to.
+let lend(v:Value, n:I64) {
+  match v {
+    .function(.list(l)) => { l^.lent += n }
+    .record(_, fields) => { for x in fields { lend(x, n) } }
+    _ => {}
+  }
+}
+
 // Whether the value of `e`, once it is kept, is held elsewhere too: as a
 // compiled program's `owned` says, one read from a variable, a field or
 // an element, or that a block, an `if` or a `match` gives.
@@ -142,11 +169,29 @@ let owned(e:ast.Expr, v:Value):Value {
   v
 }
 
-// Shares what a call is given, `given`, for its arguments `args` from the
-// one at `from` on, as `Frame.given` says.
-let giving(f:Frame, args:[ast.Expr], from:I64, given:[Value]) {
+// What of `given`, which a call is given for its arguments `args` from the
+// one at `from` on, could be changed by another way meanwhile, as
+// `Frame.given` says, and so is lent to the call. If that is not the first,
+// the call changes the first, and what may be part of it is lent too.
+let lending(f:Frame, args:[ast.Expr], from:I64, given:[Value]):[Value] {
+  var out:[Value] = []
   for i in 0 ..< given.count {
-    if f.given(args[from + i]) { share(given[i]) }
+    let e = args[from + i]
+    if f.given(e) || from > 0 && kept(e) && sameRoot(e, args[0]) {
+      if hasList(given[i]) { out.push(given[i]) }
+    }
+  }
+  out
+}
+
+// Whether the place `e` may be part of the same variable as `other`: what
+// is no place, as an `if`, may give any.
+let sameRoot(e:ast.Expr, other:ast.Expr):Bool {
+  match (rootOf(e).node, rootOf(other).node) {
+    (.varExpr(local: .some(a)), .varExpr(local: .some(b))) => a == b,
+    (.varExpr, .varExpr) => false,
+    (.varExpr, _) => false,
+    _ => true,
   }
 }
 
@@ -176,6 +221,8 @@ export struct Frame {
   .captured:[Bytes:Value] = noValues,
   .callee:Value = nothing,
   .boxed:[Bytes:Bool] = noBoxed,
+  // `self` of a function that changes it, or ''.
+  .changed:Bytes = '',
   ._slots:Slots^ = Slots^(),
 }
 
@@ -259,9 +306,9 @@ extend Frame {
   // variable, a local that a lambda shares, or what a link links to.
   let .given(e:ast.Expr):Bool {
     match e.node {
-      .blockExpr => return false,
-      .ifExpr => return false,
-      .matchExpr => return false,
+      .blockExpr => return true,
+      .ifExpr => return true,
+      .matchExpr => return true,
       _ => {}
     }
     if !kept(e) { return false }
@@ -561,6 +608,13 @@ export union Task {
   .negate,
   // The bits on top as a Float64, or a Float32.
   .bitsToFloat(single:Bool),
+  // The value on top, read from a place that what is worked out next may
+  // change, is lent until all the parts are there.
+  .lend,
+  // The parts, whose values are on top, are all there.
+  .settle(parts:[ast.Expr], f:Frame),
+  // The call that these were lent to has ended.
+  .takeBack(lent:[Value]),
   // A call of a function declared `var .name` has ended: `self` of it, the
   // local `local` of `f`, is put back where it came from.
   .putBack(p:Place, f:Frame, local:Bytes),
@@ -843,6 +897,14 @@ export extend Machine {
         }
       }
       .negate => .give(.bool(!boolOf(.vals.pop()))),
+      .lend => lend(.vals[.vals.count - 1], 1),
+      .settle(parts, f) => {
+        let from = .vals.count - parts.count
+        for i in 0 ..< parts.count {
+          if .disturbed(parts, i, f) { lend(.vals[from + i], -1) }
+        }
+      }
+      .takeBack(lent) => { for v in lent { lend(v, -1) } }
       .bitsToFloat(single) => {
         let bits = intOf(.vals.pop())
         .give(if single {
@@ -964,6 +1026,7 @@ export extend Machine {
       }
     }
     if let p = back {
+      frame.changed = decl.params[0].local
       .todo.push(Task.putBack(p, frame, decl.params[0].local))
     }
     .enter(decl.body, frame)
@@ -1372,12 +1435,51 @@ export extend Machine {
       return
     }
     .todo.push(rested(e, f, 1))
+    var lent = false
+    for n in 0 ..< parts.count - 1 {
+      if .disturbed(parts, n, f) {
+        lent = true
+        if n < first { lend(.vals[.vals.count - first + n], 1) }
+      }
+    }
+    if lent { .todo.push(Task.settle(parts, f)) }
     var i = parts.count - 1
     while i > first {
+      if lent && .disturbed(parts, i, f) { .todo.push(.lend) }
       .todo.push(Task.work(parts[i], f))
       i -= 1
     }
+    if lent && .disturbed(parts, first, f) { .todo.push(.lend) }
     .start(parts[first], f)
+  }
+
+  // Lends `lent` to the call that is about to be made.
+  var .lendAll(lent:[Value]) {
+    if lent.count == 0 { return }
+    for v in lent { lend(v, 1) }
+    .todo.push(Task.takeBack(lent))
+  }
+
+  // Whether the value of part `i` of `parts` is held where a part after it
+  // may change it.
+  let .disturbed(parts:[ast.Expr], i:I64, f:Frame):Bool {
+    if i == parts.count - 1 || !kept(parts[i]) { return false }
+    let t = ast.prune(ast.sure(parts[i].ty))
+    let plain = match t {
+      .intTy => true,
+      .boolTy => true,
+      .floatTy => true,
+      .bytesTy => true,
+      _ => false,
+    }
+    if plain { return false }
+    if f.given(parts[i]) { return !ast.stillFrom(parts, i + 1) }
+    let fns = .info.fns
+    let changing = { (d:Bytes):Bool in
+      if d == '%push' || d == '%pop' { return true }
+      if let sig = fns[d] { sig.changes } else { false }
+    }
+    !ast.quietFrom(parts, i + 1, changing)
   }
 
   // Works out `parts` in order, leaving their values on the list.
@@ -1399,7 +1501,7 @@ export extend Machine {
         if at == 2 {
           let fv = .vals.pop()
           let given = .take(args.count)
-          giving(f, args, 0, given)
+          .lendAll(lending(f, args, 0, given))
           .callValue(fv, given)
         } else if let d = direct {
           if .changes(e, d) {
@@ -1412,7 +1514,7 @@ export extend Machine {
             if d == '%push' {
               owned(args[1], rest[0])
             } else {
-              giving(f, args, 1, rest)
+              .lendAll(lending(f, args, 1, rest))
             }
             .changing(e, f, d, p, rest, targs)
           } else {
@@ -1446,7 +1548,10 @@ export extend Machine {
         let given = .take(2)
         .index(f, inner, given[0], given[1])
       }
-      .unaryExpr(op, _) => .give(.unary(e, f, op, .vals.pop())),
+      .unaryExpr(op, _) => {
+        let v = .vals.pop()
+        .give(.unary(e, f, op, v))
+      }
       .inoutExpr => .give(.vals.pop()),
       .caretExpr(e: inner, local: local) => {
         let v = .vals.pop()
@@ -1626,7 +1731,13 @@ export extend Machine {
     var captured = noValues
     if captures.count > 0 {
       captured = [:]
-      for c in captures { captured[c.local] = f.held(c.local) }
+      for c in captures {
+        let v = f.held(c.local)
+        // A parameter is only lent, and the function may outlast the call.
+        if c.local != f.changed && !f.inBox(c.local) &&
+          ast.has(f.params, c.local) { share(v) }
+        captured[c.local] = v
+      }
     }
     var locals:[Bytes] = []
     for p in params { locals.push(p.local) }
@@ -1735,7 +1846,7 @@ export extend Machine {
     targs:[ast.Type],
   ) {
     if e.place >= 0 {
-      giving(f, args, 0, given)
+      .lendAll(lending(f, args, 0, given))
       .callWith(.calleeAt[e.place], substAllIn(targs, f), given)
     } else if d.startsWith('%') {
       .give(.builtin(d, given))
@@ -1755,7 +1866,7 @@ export extend Machine {
       }
       .give(.bytes(bytes(out)))
     } else {
-      giving(f, args, 0, given)
+      .lendAll(lending(f, args, 0, given))
       .callWith(.calleeOf(e, d), substAllIn(targs, f), given)
     }
   }
@@ -1893,11 +2004,15 @@ export extend Machine {
         }
         return
       }
+      if .disturbed([left, right], 0, f) {
+        lend(.vals[.vals.count - 1], 1)
+      }
       .after(e, f, right, 2)
       return
     }
     let r = .vals.pop()
     let l = .vals.pop()
+    if .disturbed([left, right], 0, f) { lend(l, -1) }
     if let v = .operate(left, f, op, l, r) {
       .give(v)
       return
@@ -2193,7 +2308,7 @@ export extend Machine {
     while true {
       match v {
         .function(.list(l)) => {
-          if l^.shared {
+          if l^.shared || l^.lent > 0 {
             v = .function(.list(copied(l)))
             .put(at, v)
           }
@@ -2262,7 +2377,7 @@ export extend Machine {
         .element(n) => {
           let l = listIn(whole)
           if n < 0 || n >= l^.xs.count { raise('index out of range') }
-          if !l^.shared {
+          if !l^.shared && l^.lent == 0 {
             l^.xs[n] = part
             return
           }

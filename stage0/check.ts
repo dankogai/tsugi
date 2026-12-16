@@ -331,6 +331,15 @@ const ARITH_OPS: Record<string, string> = {
   "&*": "timesNocheck",
   "&/": "divNocheck",
 };
+// The operator that a call of the function `name` is made of.
+function operatorOf(name: string): string | undefined {
+  if (name === "concat") return "++";
+  for (const ops of [ARITH_OPS, SET_OPS, BIG_OPS]) {
+    const op = Object.keys(ops).find((op) => ops[op] === name);
+    if (op !== undefined) return op;
+  }
+  return undefined;
+}
 const UNARY_OPS: Record<string, string> = {
   "-": "unaryMinus",
   "+": "unaryPlus",
@@ -3421,6 +3430,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           : what === "`asyncReturn`"
           // What an `async` function resolves its Promise with.
           ? "returned value"
+          : what.startsWith("operand ")
+          ? what
           : "argument " + (i + 1 - skip) + " of " + what,
       );
       // What this argument is may say what the next one takes.
@@ -4961,7 +4972,18 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             const pos = rest.length > 0 ? rest[0].pos : e.pos;
             e.args.push({ k: "array", pos, elems: rest });
           }
-          args(e.pos, "`" + shown + "`", e.args, params, skip, f.vars);
+          // One that an operator stands for is spoken of as the operator.
+          const op = callee.k === "field" && callee.namePos === callee.pos
+            ? operatorOf(callee.name)
+            : undefined;
+          args(
+            e.pos,
+            op === undefined ? "`" + shown + "`" : "operand of `" + op + "`",
+            e.args,
+            params,
+            skip,
+            f.vars,
+          );
           if (f.changes) {
             // The `set` of a property is called by assigning to it.
             changed(

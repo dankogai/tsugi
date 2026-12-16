@@ -5,6 +5,36 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 would, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.1.1, not released yet
+
+No program has to be changed, unless it relied on the first of these.
+
+### Fixed
+
+- **What was kept of a value could change after.** A function that changes
+  `self` and first keeps it, or hands it to a function that does, kept the very
+  array, map or struct that it went on to change, and not what it was then.
+  `xs.addAll(xs)` could add what it had just added, and `f(xs, xs.pop())` gave
+  `f` an `xs` with the last element gone. The same was so in `eval`.
+- **Filling a map or a set took time by the square of its size**, as every new
+  key copied all of it. So did changing an array, a map or a struct at the top
+  level, or in a closure's variable, after giving it to a function. A map of
+  20,000 keys that took three seconds now takes a few thousandths of one.
+- **A first `eval` takes a fifth of a second and not two.** `tsugi run` begins a
+  program with a heap of 256 MiB, which helps any that makes much; one that
+  makes little takes no more memory than before.
+- Calls that nest too deeply end in those words, and not only in a list of
+  addresses.
+- A file that begins with a byte order mark is read like any other.
+
+### Clearer errors
+
+- The words of other languages are answered with tsugi's: `func`, `class`,
+  `interface`, `const`, `elif`, `switch`, `foreach`, `and`, `or`, `not`
+  and some more, and `/* ... */`.
+- `"x is " ++ 3` speaks of `++`, and no longer of a function `concat` that the
+  program does not name; and so do the other operators that are functions.
+
 ## 0.1.0, 2026-12-16
 
 The first release. tsugi is a statically typed, garbage-collected language

@@ -225,6 +225,10 @@ function within(ranges: number[], cp: number): boolean {
   return false;
 }
 
+// What begins a comment in other languages.
+export const NO_BLOCK_COMMENT = "there is no `/*`: a comment begins with " +
+  "`//`, and the end of the line ends it";
+
 function isDigit(c: string): boolean {
   return c >= "0" && c <= "9";
 }
@@ -257,7 +261,8 @@ function opens(last: Tok | undefined): boolean {
 // `file` is recorded in every position, for error messages.
 export function lex(src: string, file?: string): Tok[] {
   const toks: Tok[] = [];
-  let i = 0;
+  // A byte order mark, which some editors begin a file with, says nothing.
+  let i = src[0] === "\ufeff" ? 1 : 0;
   let line = 1;
   let col = 1;
 
@@ -317,6 +322,7 @@ export function lex(src: string, file?: string): Tok[] {
     const pos: Pos = { line, col, file };
     const last = toks[toks.length - 1];
     if (c === "/" && opens(last)) {
+      if (src[i + 1] === "*") fail(pos, NO_BLOCK_COMMENT);
       // `/source/switches`: a RegExp. It ends at a `/` that is neither
       // escaped nor in a class, on the same line, and the letters right
       // after it are its switches. Its text is the switches, `/` and the

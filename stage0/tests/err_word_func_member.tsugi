@@ -1,0 +1,2 @@
+struct P { .x:I64 }
+extend P { func .twice():I64 { .x * 2 } }

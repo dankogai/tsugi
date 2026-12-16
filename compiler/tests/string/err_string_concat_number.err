@@ -1,0 +1,1 @@
+err_string_concat_number.tsugi:1:16: error: operand of `++` must be Text, found Int64

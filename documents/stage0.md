@@ -316,6 +316,12 @@ is begun at once, recursing only as deeply as the source is nested. A
 value that `eval` hands back is made of the interpreter's own without
 recursion either.
 
+An array of the program's is a `List`, with the flag that a compiled one has
+and, for the calls it is lent to, a count of its own. A task takes the count
+back when the call has ended. `self` of a function that changes it needs no
+count: the machine looks at the flag before every change, and puts `self` back
+where it came from at the end.
+
 The interpreter keeps what it has looked up. A call finds the function it
 names, its declaration and the extensions it may dispatch to once, in
 `Machine.callees`; a struct's field, once, the place it is at, in the
@@ -588,13 +594,29 @@ work list. Nothing unreachable is emitted.
 
 - **Copy on write.** An array, and a struct other than `Link`, is a value
   that is changed in place only while nothing else holds it. Its last
-  field, an `i32`, is set once a second variable, field or element may
-  hold it, and is never cleared: `$T.share` sets it on what is stored,
-  returned or bound from a place, and `$T.unique` gives what is about to
-  be changed, copying it first if it is set. Each part of a place that is
-  changed, `a.b[i].c = v`, is made unique on the way in and put back. A
-  function declared `var .name` is given a unique `self`, which it changes
-  where it is.
+  field, an `i32`, says whether something may. The lowest bit is set once a
+  second variable, field or element may hold it, and is never cleared:
+  `$T.share` sets it on what is stored, returned or bound from a place, and
+  `$T.unique` gives what is about to be changed, copying it first if it is
+  set. Each part of a place that is changed, `a.b[i].c = v`, is made unique
+  on the way in and put back.
+
+  The rest of the field counts calls under way, and goes back to what it was
+  when they end. A function declared `var .name` is given a unique `self`,
+  which it changes where it is, and 2 is added to the field meanwhile:
+  `$T.share` then gives a copy, so that what the function keeps of `self`
+  stays as it was. A parameter that only reads is given the value itself. If
+  something else could change it before the call ends, as where it is at the
+  top level or in a closure's variable, it is lent, and 65536 is added
+  meanwhile: `$T.unique` then copies. A call that is left by a `return` or a
+  `raise` in an argument leaves its count behind, which costs a copy later
+  and no more.
+
+  What an argument may do to one before it, or to what a function is about to
+  change, is seen by `quiet`: `f(xs, xs.pop())` is given `xs` as it was. The
+  one that cannot be lent is `self` in a function that changes it, so
+  `.f(.xs.pop())` there copies `self`, and `.xs` with it. In a loop over a long
+  array it is better written in two: `let x = .xs.pop()`, then `.f(x)`.
 - **Vectors.** `VI32x4(a, b, c, d)` is a `splat` of `a` and a
   `replace_lane` of each lane after it, and `v.2` an `extract_lane`. The
   operators that WebAssembly has for the shape are its instructions,

@@ -34,7 +34,7 @@ import {
   wrongJS,
 } from "./ast.ts";
 import { rewriteAsync } from "./awaits.ts";
-import { lex } from "./lexer.ts";
+import { lex, NO_BLOCK_COMMENT } from "./lexer.ts";
 import { checkRegExp } from "./regexp.ts";
 import type { Fix, Tok, TokKind } from "./lexer.ts";
 
@@ -134,6 +134,46 @@ export const PREFIX_METHODS: Record<string, string> = {
   "+": "unaryPlus",
 };
 
+// How a message shows the token `t`. What a `Bytes` literal holds is shown
+// as the text that its bytes are.
+function shownTok(t: Tok): string {
+  if (t.k === "eof") return "end of file";
+  if (t.k !== "str") return "`" + t.text + "`";
+  const bytes = Uint8Array.from(t.text, (c) => c.charCodeAt(0));
+  return "`" + (new TextDecoder().decode(bytes) || "''") + "`";
+}
+
+// Words that other languages have where tsugi has something else, and what
+// that is. Each is a name like any other, so it is spoken of only where the
+// program cannot be read.
+const NO_FN = "a function is declared with `let`, " +
+  "`let name(x:T):R { ... }`, and written as a value in braces, " +
+  "`{ x in ... }`";
+const NO_TRAIT = "what types have in common is declared with `trait`, " +
+  "`trait Name { ... }`";
+const ELSE_IF = "it is written `else if`";
+const FOREIGN: Record<string, string> = {
+  func: NO_FN,
+  function: NO_FN,
+  fun: NO_FN,
+  def: NO_FN,
+  class: "a type with fields is declared with `struct`, " +
+    "`struct Name { .field:T }`",
+  interface: NO_TRAIT,
+  protocol: NO_TRAIT,
+  const: "`let name = value` declares what does not change, and `var` " +
+    "what does",
+  mut: "`var name = value` declares what changes",
+  elif: ELSE_IF,
+  elsif: ELSE_IF,
+  elseif: ELSE_IF,
+  switch: "it is written `match x { ... }`",
+  foreach: "it is written `for x in xs { ... }`",
+  and: "it is written `&&`",
+  or: "it is written `||`",
+  not: "it is written `!`",
+};
+
 // The declaration of a precedence group or an operator that begins at
 // token `j`, at the start of a line, if one does: what it declares, and
 // the token after it.
@@ -147,7 +187,6 @@ export function operatorDecl(
   }
   const isOp = (k: number, text: string) =>
     toks[k].k === "op" && toks[k].text === text;
-  const shown = (t: Tok) => t.k === "eof" ? "end of file" : "`" + t.text + "`";
   if (
     t.text === "precedencegroup" && toks[j + 1].k === "upper" &&
     isOp(j + 2, "{")
@@ -168,7 +207,7 @@ export function operatorDecl(
         fail(
           key.pos,
           "a precedence group says `higherThan:`, `lowerThan:`, " +
-            "`associativity:` or `assignment:`, found " + shown(key),
+            "`associativity:` or `assignment:`, found " + shownTok(key),
         );
       }
       if (said.includes(key.text)) {
@@ -195,7 +234,7 @@ export function operatorDecl(
             fail(
               toks[k].pos,
               "expected the name of a precedence group, found " +
-                shown(toks[k]),
+                shownTok(toks[k]),
             );
           }
           names.push(toks[k++].text);
@@ -213,7 +252,7 @@ export function operatorDecl(
   ) {
     const o = toks[j + 2];
     if (o.k !== "op" || o.fix === undefined) {
-      fail(o.pos, "expected an operator, found " + shown(o));
+      fail(o.pos, "expected an operator, found " + shownTok(o));
     }
     const op: OpDecl = {
       text: o.text,
@@ -229,7 +268,7 @@ export function operatorDecl(
           fail(
             toks[k + 1].pos,
             "expected the name of a precedence group, found " +
-              shown(toks[k + 1]),
+              shownTok(toks[k + 1]),
           );
         }
         op.group = toks[k + 1].text;
@@ -442,11 +481,28 @@ export function parse(
   function at(k: TokKind, text?: string): boolean {
     return toks[i].k === k && (text === undefined || toks[i].text === text);
   }
-  function describe(t: Tok): string {
-    return t.k === "eof" ? "end of file" : "`" + t.text + "`";
+  const describe = shownTok;
+  // Fails if `t` is a word of another language.
+  function foreign(t: Tok) {
+    if (t.k === "lower" && Object.hasOwn(FOREIGN, t.text)) {
+      fail(t.pos, "there is no `" + t.text + "`: " + FOREIGN[t.text]);
+    }
+  }
+  // Fails if what cannot be read here is a word of another language, or
+  // comes after one, or begins a comment of one.
+  function stray() {
+    const t = toks[i];
+    if (t.k === "op" && t.text.startsWith("/*")) {
+      fail(t.pos, NO_BLOCK_COMMENT);
+    }
+    if (t.text === "and" || t.text === "or") foreign(t);
+    if (t.k !== "op" && t.k !== "eof" && i > 0 && !newline()) {
+      foreign(toks[i - 1]);
+    }
   }
   function expect(k: TokKind, text: string | undefined, what: string): Tok {
     if (!at(k, text)) {
+      stray();
       fail(toks[i].pos, "expected " + what + ", found " + describe(toks[i]));
     }
     return toks[i++];
@@ -517,6 +573,7 @@ export function parse(
   function end() {
     if (accept(";")) return;
     if (at("op", "}") || at("eof") || newline()) return;
+    stray();
     fail(
       toks[i].pos,
       "expected `;` or a new line, found " + describe(toks[i]),
@@ -837,9 +894,7 @@ export function parse(
   function noFn(): never {
     return fail(
       toks[i].pos,
-      "there is no `fn`: a function is declared with `let`, " +
-        "`let name(x:T):R { ... }`, and written as a value in braces, " +
-        "`{ x in ... }`",
+      "there is no `fn`: " + NO_FN,
     );
   }
   const STATIC_LET = "a property of the type is declared with `let`";
@@ -1317,6 +1372,7 @@ export function parse(
     asyncWord();
     if (at("kw", "fn")) noFn();
     if (!at("kw", "let") && !at("kw", "var")) {
+      foreign(toks[i]);
       fail(toks[i].pos, "expected `let` or `var`, found " + describe(toks[i]));
     }
     return toks[i++];
@@ -2218,6 +2274,7 @@ export function parse(
       } else if (blockLike(e) && closed()) {
         stmts.push({ k: "expr", pos: e.pos, e, semi: false });
       } else {
+        stray();
         fail(
           toks[i].pos,
           "expected `;`, a new line or `}`, found " + describe(toks[i]),
@@ -2403,6 +2460,7 @@ export function parse(
       PREFIX.includes(text) || table.prefix.includes(text) ||
       table.postfix.includes(text);
     if (t.fix !== undefined && !known) {
+      if (text.startsWith("/*")) fail(t.pos, NO_BLOCK_COMMENT);
       fail(
         t.pos,
         "`" + text + "` is not an operator between two values: declare " +
@@ -3417,6 +3475,7 @@ export function parse(
       if (
         !accept(";") && !at("eof") && !newline() && !(blockLike(e) && closed())
       ) {
+        stray();
         fail(
           toks[i].pos,
           "expected `;` or a new line, found " + describe(toks[i]),

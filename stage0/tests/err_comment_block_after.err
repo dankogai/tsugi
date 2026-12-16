@@ -1,0 +1,1 @@
+err_comment_block_after.tsugi:2:1: error: there is no `/*`: a comment begins with `//`, and the end of the line ends it

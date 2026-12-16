@@ -1,0 +1,5 @@
+say(1)
+/**
+ * A comment.
+ */
+say(2)

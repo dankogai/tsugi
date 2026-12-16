@@ -987,6 +987,95 @@ export recursive union Node {
   .continueExpr(label:Bytes?),
 }
 
+// Whether working out `e` surely changes no variable but one in a box,
+// where `calls` says whether a call of a function, by its full name or ''
+// for a function value, may change one. With `keeps`, what keeps a value
+// that is held elsewhere is not quiet either.
+export let quiet(e:Expr, calls:(Bytes):Bool, keeps:Bool = false):Bool {
+  match e.node {
+    .intExpr => true,
+    .boolExpr => true,
+    .floatExpr => true,
+    .strExpr => true,
+    .typeNameExpr => true,
+    .varExpr => true,
+    .calleeExpr => true,
+    .lambdaExpr => true,
+    .fieldExpr(e: inner) => quiet(inner, calls, keeps),
+    .unaryExpr(e: inner) => quiet(inner, calls, keeps),
+    .indexExpr(e: inner, i: i) => {
+      quiet(inner, calls, keeps) && quiet(i, calls, keeps)
+    }
+    .binaryExpr(l: l, r: r) => {
+      quiet(l, calls, keeps) && quiet(r, calls, keeps)
+    }
+    .ifExpr(cond: cond, then: then, otherwise: otherwise) => {
+      if !quiet(cond, calls, keeps) { return false }
+      if !quiet(then, calls, keeps) { return false }
+      if let other = otherwise { quiet(other, calls, keeps) } else { true }
+    }
+    .matchExpr(scrut: scrut, arms: arms) => {
+      if keeps || !quiet(scrut, calls) { return false }
+      for a in arms { if !quiet(a.body, calls) { return false } }
+      true
+    }
+    // A variable's box: what is given it changes it later.
+    .inoutExpr(e: inner, local: local) => {
+      local != nil || quiet(inner, calls, keeps)
+    }
+    .blockExpr(stmts: stmts, tail: tail) => {
+      if stmts.count > 0 { return false }
+      if let last = tail { quiet(last, calls, keeps) } else { true }
+    }
+    .ctorExpr(args: args) => {
+      quietFrom(args, 0, calls, keeps) && (!keeps || newMade(args))
+    }
+    .arrayExpr(elems: elems) => {
+      quietFrom(elems, 0, calls, keeps) && (!keeps || newMade(elems))
+    }
+    .callExpr(callee: callee, args: args, direct: direct) => {
+      !calls(direct ?? '') && quietFrom(args, 0, calls, keeps) &&
+        (direct != nil || quiet(callee, calls, keeps))
+    }
+    _ => false,
+  }
+}
+
+// Whether all of `es` from the one at `from` on are `quiet`.
+export let quietFrom(
+  es:[Expr],
+  from:I64,
+  calls:(Bytes):Bool,
+  keeps:Bool = false,
+):Bool {
+  for i in from ..< es.count {
+    if !quiet(es[i], calls, keeps) { return false }
+  }
+  true
+}
+
+// Whether working out all of `es` from the one at `from` on surely changes
+// nothing and keeps nothing that is there: only the length of an array is
+// then asked for by a call.
+export let stillFrom(es:[Expr], from:I64):Bool {
+  quietFrom(es, from, { d in d != '%len' }, true)
+}
+
+// Whether none of `es` gives what a variable, a field or an element holds.
+let newMade(es:[Expr]):Bool {
+  for e in es {
+    match e.node {
+      .varExpr => return false,
+      .fieldExpr => return false,
+      .indexExpr => return false,
+      .ifExpr => return false,
+      .blockExpr => return false,
+      _ => {}
+    }
+  }
+  true
+}
+
 // `local` comes from the checker.
 // `mut` for one declared `var name`: it can be assigned to in the body.
 export struct LambdaParam {

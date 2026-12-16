@@ -13,7 +13,8 @@
 #      also by a link to it,
 #      `--version` says the version that stage0 does and the commit of the
 #      checkout, and `Sys::version` says the same version; and it says how
-#      it is used, and what to do where there is no wasmtime;
+#      it is used, and what to do where there is no wasmtime, and what
+#      stopped a program whose calls nest too deeply;
 #   6. where there is Deno, Node or Bun, the tests of BigInt and of Promise
 #      are built with `--js` and run by bin/tsugi-js, a JavaScript engine's
 #      BigInt and Promise in place of tsugi's own, and must print the same;
@@ -321,6 +322,19 @@ if [ "$got" != "$want" ]; then
   exit 1
 fi
 echo "ok   Sys::version and the environment: $got"
+
+# Calls that nest deeper than the stack: what stops them says no more than
+# that, and tsugi what it comes to, with the same status in either host.
+echo 'let deep(n:I64):I64 { 1 + deep(n + 1) }
+say(deep(0))' >deep.tsugi
+says "134 tsugi: deep.tsugi: calls nest too deeply: does a function call \
+itself without end?" "$root/bin/tsugi" run deep.tsugi
+for engine in deno node bun; do
+  command -v "$engine" >/dev/null 2>&1 || continue
+  says "134 calls nest too deeply" \
+    env TSUGI_JS="$engine" "$root/bin/tsugi" run --js deep.tsugi
+done
+echo "ok   calls that nest too deeply"
 
 # A program built with `--js` has the BigInt and the Promise of a
 # JavaScript engine, and prints what it does with tsugi's own; with a

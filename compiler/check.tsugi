@@ -375,6 +375,19 @@ let arithOps = [
   '&+': 'plusNocheck', '&-': 'minusNocheck', '&*': 'timesNocheck',
   '&/': 'divNocheck',
 ]
+// The operator that a call of the function `name` is made of.
+let operatorOf(name:Bytes):Bytes? {
+  if name == 'concat' { return .some('++') }
+  for op in binaryOps {
+    for named in [arithOps[op], setOps[op], bigOps[op]] {
+      if named == .some(name) { return .some(op) }
+    }
+  }
+  nil
+}
+let binaryOps = [
+  '+', '-', '*', '/', '%', '&+', '&-', '&*', '&/', '|', '&', '~', '<<', '>>',
+]
 let unaryOps = ['-': 'unaryMinus', '+': 'unaryPlus']
 
 // `x.count`, how many items a Bytes or an Array holds, is read like a field:
@@ -4132,6 +4145,8 @@ extend Checker {
       } else if what == '`asyncReturn`' {
         // What an `async` function resolves its Promise with.
         'returned value'
+      } else if what.startsWith('operand ') {
+        what
       } else {
         'argument ' ++ (i + 1 - skip).text().bytes ++ ' of ' ++ what
       }
@@ -6509,6 +6524,8 @@ extend Checker {
     // The name as written, when that of the first argument was added to
     // it: `sort` of `xs.sort(by: f)`.
     var spelled = ''
+    // The operator, if the program has one and the checker made the call.
+    var operator:Bytes? = nil
     // The names the arguments are given, one for each up to the last
     // named one, '' where none is written.
     var labels = match e.node {
@@ -6607,6 +6624,9 @@ extend Checker {
         }
       }
       .fieldExpr(e: var base, name: short, namePos: namePos) => {
+        if namePos.line == callee.pos.line && namePos.col == callee.pos.col {
+          operator = operatorOf(short)
+        }
         if !present(name) && !present(.variable(written)) {
           // Unless it is a struct's field holding a function, the name
           // after the dot is a function of the value's type, and the value
@@ -6894,7 +6914,13 @@ extend Checker {
         given = args.slice(0, own)
         given.push(ast.expr(pos: pos, node: .arrayExpr(elems: rest)))
       }
-      .args(e.pos, '`' ++ shown ++ '`', var given, params, skip, f.vars)
+      // One that an operator stands for is spoken of as the operator.
+      let what = if let op = operator {
+        'operand of `' ++ op ++ '`'
+      } else {
+        '`' ++ shown ++ '`'
+      }
+      .args(e.pos, what, var given, params, skip, f.vars)
       if f.changes {
         // The `set` of a property is called by assigning to it.
         let how = if shown.endsWith('=') {

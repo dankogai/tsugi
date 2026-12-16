@@ -597,12 +597,34 @@ let root(e:ast.Expr):ast.Expr {
   var at = e
   while true {
     match at.node {
-      .fieldExpr(e: inner, follow: false) => { at = inner }
+      .fieldExpr(e: inner, follow: false, global: nil) => { at = inner }
       .indexExpr(e: inner) => { at = inner }
       _ => { return at }
     }
   }
   at
+}
+
+// Whether the place `part` may be a part of the place `e`, and not all of
+// it, where both begin at the same variable.
+let within(part:ast.Expr, e:ast.Expr):Bool {
+  let inner = stepsOf(part)
+  let outer = stepsOf(e)
+  if inner.count <= outer.count { return false }
+  for i in 0 ..< outer.count { if inner[i] != outer[i] { return false } }
+  true
+}
+
+// The way from the variable that the place `e` begins at: the names of the
+// fields, and `[]` for an element.
+let stepsOf(e:ast.Expr):[Bytes] {
+  match e.node {
+    .fieldExpr(e: inner, name: name, follow: false, global: nil) => {
+      stepsOf(inner) ++ [name]
+    }
+    .indexExpr(e: inner) => stepsOf(inner) ++ ['[]'],
+    _ => [],
+  }
 }
 
 let localGet(local:Bytes, t:ast.Type):Bytes {
@@ -1072,10 +1094,16 @@ extend Emitter {
 
   // Whether a value of `t` is copied when it is changed while something
   // else holds it: an array, or a struct other than a link. Such a
-  // value carries a flag, its last field, that is set once a second
-  // variable, field or element may hold it, and is never cleared; what
-  // changes it changes a copy instead, which is its own (see `owned` and
-  // `mutable`).
+  // value carries a flag, its last field, of three parts:
+  //
+  // - 1 once a second variable, field or element may hold it, which stays.
+  //   What changes it changes a copy instead, its own (see `owned` and
+  //   `mutable`).
+  // - 2 for each call under way of a function that changes it, where it is:
+  //   whatever else is to hold it meanwhile is given a copy.
+  // - 65536 for each call under way that it is lent to, as a parameter that
+  //   only reads it, if it could be changed by another way meanwhile. What
+  //   changes it then changes a copy.
   let .cow(t:ast.Type):Bool {
     let k = ast.kind(t)
     if k == 'array' { return true }
@@ -1097,10 +1125,12 @@ extend Emitter {
     }
   }
 
-  // `$T.share`, which sets the flag of a `T` and gives it back; `$T.copy`,
-  // a copy of it whose own flag is clear, though what it holds is now held
-  // twice and so flagged; `$T.unique`, a `T` that nothing else holds: the
-  // one given, or a copy of it if its flag is set.
+  // `$T.share`, which says that a `T` is held twice and gives it back, or
+  // a copy if it is being changed; `$T.copy`, a copy of it whose own flag
+  // is clear, though what it holds is now held twice and so flagged;
+  // `$T.unique`, a `T` that nothing else holds: the one given, or a copy
+  // of it if it is held twice or lent; `$T.lend`, the `T` given, or a copy
+  // of it if it is being changed.
   var .cowHelper(t:ast.Type, op:Bytes):Bytes {
     let h = .heapType(t)
     let name = h ++ '.' ++ op
@@ -1109,18 +1139,27 @@ extend Emitter {
     let ref = '(ref ' ++ h ++ ')'
     let a = '(local.get $a)'
     let flag = .flagField(t).text().bytes
+    let flagOf = '(struct.get ' ++ h ++ ' ' ++ flag ++ ' ' ++ a ++ ')'
     let head = '(func ' ++ name ++ ' (param $a ' ++ ref ++ ') (result ' ++
       ref ++ ')'
     var lines:[Bytes] = []
     if op == 'share' {
       lines.push(head)
+      lines.push('(if (i32.and ' ++ flagOf ++
+        ' (i32.const 65534)) (then (return (call ' ++
+        .cowHelper(t, 'copy') ++ ' ' ++ a ++ '))))')
       lines.push('(struct.set ' ++ h ++ ' ' ++ flag ++ ' ' ++ a ++
-        ' (i32.const 1))')
+        ' (i32.or ' ++ flagOf ++ ' (i32.const 1)))')
       lines.push(a ++ ')')
+    } else if op == 'lend' {
+      lines.push(head)
+      lines.push('(if (result ' ++ ref ++ ') (i32.and ' ++ flagOf ++
+        ' (i32.const 65534)) (then (call ' ++ .cowHelper(t, 'copy') ++ ' ' ++
+        a ++ ')) (else ' ++ a ++ ')))')
     } else if op == 'unique' {
       lines.push(head)
-      lines.push('(if (result ' ++ ref ++ ') (struct.get ' ++ h ++ ' ' ++
-        flag ++ ' ' ++ a ++ ') (then (call ' ++ .cowHelper(t, 'copy') ++
+      lines.push('(if (result ' ++ ref ++ ') (i32.and ' ++ flagOf ++
+        ' (i32.const -65535)) (then (call ' ++ .cowHelper(t, 'copy') ++
         ' ' ++ a ++ ')) (else ' ++ a ++ ')))')
     } else if ast.kind(t) == 'array' {
       let d = h ++ '.data'
@@ -1142,7 +1181,8 @@ extend Emitter {
         let at = '(array.get ' ++ d ++ ' (local.get $r) (local.get $i))'
         lines.push('(block $done (loop $next')
         lines.push('  (br_if $done (i32.ge_u (local.get $i) (local.get $n)))')
-        lines.push('  (drop ' ++ .shared(elem, at) ++ ')')
+        lines.push('  (array.set ' ++ d ++
+          ' (local.get $r) (local.get $i) ' ++ .shared(elem, at) ++ ')')
         lines.push('  (local.set $i (i32.add (local.get $i) (i32.const 1)))')
         lines.push('  (br $next)))')
       }
@@ -1697,14 +1737,113 @@ extend Code {
     .owned(e)
   }
 
-  // The value of `e` given to a parameter that is a `let`, which only
-  // reads it: flagged only if the callee could reach and change where it
-  // is held another way.
-  var .given(e:ast.Expr):Bytes {
-    if .em^.cow(.typeOf(e)) && .place(e) && .reachable(e) {
-      return .owned(e)
+  // Whether a call of `direct` changes the first thing it is given: `self`
+  // of one declared `var .name`, or the array `push` and `pop` work on.
+  let .changing(direct:Bytes?):Bool {
+    let name = direct ?? ''
+    if name == '%push' || name == '%pop' { return true }
+    if let sig = .em^.info.fns[name] { sig.changes } else { false }
+  }
+
+  // Whether `es`, which come after the place `target` in the source, are
+  // to be worked out before it is made ready to be changed: they may
+  // change or keep it, or what it is part of, so that it would have to be
+  // made ready again. Where finding the place takes a call, what is
+  // written first is done first all the same.
+  let .early(target:ast.Expr, es:[ast.Expr]):Bool {
+    if !.place(target) || ast.stillFrom(es, 0) { return false }
+    var at = target
+    while .place(at) {
+      match at.node {
+        .fieldExpr(e: inner, global: glob) => {
+          if glob != nil { return true }
+          at = inner
+        }
+        .indexExpr(inner, i) => {
+          if !ast.stillFrom([i], 0) { return false }
+          at = inner
+        }
+        _ => break,
+      }
     }
-    .value(e)
+    ast.stillFrom([at], 0)
+  }
+
+  // `by` added to the flag of what is in the local `name`, a `t`, or taken
+  // from it.
+  var .mark(name:Bytes, t:ast.Type, op:Bytes, by:Bytes):Bytes {
+    let at = .em^.heapType(t) ++ ' ' ++ .em^.flagField(t).text().bytes ++
+      ' ' ++ localGet(name, t)
+    ' (struct.set ' ++ at ++ ' (i32.' ++ op ++ ' (struct.get ' ++ at ++
+      ') (i32.const ' ++ by ++ ')))'
+  }
+
+  // The value that `code` gives, a `t`, kept in a local and marked with
+  // `by` while the call it is given to is under way: what comes before the
+  // call, and after.
+  var .during(code:Bytes, t:ast.Type, by:Bytes):(Bytes, Bytes) {
+    let name = .temp(t)
+    let before = '(ref.as_non_null (local.tee ' ++ name ++ ' ' ++ code ++
+      '))' ++ .mark(name, t, 'add', by)
+    (before, .mark(name, t, 'sub', by))
+  }
+
+  // The value of `e`, a `t`, lent to the call it is given to, or a copy of
+  // it if it is being changed.
+  var .lent(e:ast.Expr, t:ast.Type):(Bytes, Bytes) {
+    let code = '(call ' ++ .em^.cowHelper(t, 'lend') ++ ' ' ++ .value(e) ++
+      ')'
+    .during(code, t, '65536')
+  }
+
+  // Argument `i` of `args`, given to a parameter of `direct` that is a
+  // `let`, which only reads it, and what is to follow the call. It is lent
+  // if where it is held could be changed meanwhile: by the callee, which
+  // could reach it another way, or by an argument after it.
+  var .given(args:[ast.Expr], i:I64, direct:Bytes?):(Bytes, Bytes) {
+    let e = args[i]
+    let t = .typeOf(e)
+    if !.em^.cow(t) { return (.value(e), '') }
+    let still = ast.quietFrom(args, i + 1) { d in .changing(.some(d)) }
+    let changes = .changing(direct)
+    // `self` of a function that changes it is changed where it is, lent or
+    // not.
+    let mine = .isSelf(e)
+    if !.place(e) {
+      // What one of these gives may be held anywhere.
+      let side = match e.node {
+        .ifExpr => true,
+        .matchExpr => true,
+        .blockExpr => true,
+        _ => false,
+      }
+      return if side { .lent(e, t) } else { (.value(e), '') }
+    }
+    let name = direct ?? ''
+    if name.startsWith('%') || name == 'bytes' {
+      // Read at once, and by nothing of the program's.
+      let calm = if .reachable(e) { ast.stillFrom(args, i + 1) } else { still }
+      if calm { return (.value(e), '') }
+      return if mine { (.owned(e), '') } else { .lent(e, t) }
+    }
+    if changes {
+      let same = match (root(e).node, root(args[0]).node) {
+        (.varExpr(local: a, global: b), .varExpr(local: c, global: d)) => {
+          a == c && b == d
+        }
+        _ => false,
+      }
+      if still && !same && !.reachable(e) { return (.value(e), '') }
+      // What the callee changes is part of this, and changed where it is.
+      if same && within(args[0], e) {
+        return ('(call ' ++ .em^.cowHelper(t, 'copy') ++ ' ' ++ .value(e) ++
+          ')', '')
+      }
+      return .lent(e, t)
+    }
+    if still && !.reachable(e) { return (.value(e), '') }
+    if mine { return (.owned(e), '') }
+    .during(.value(e), t, '65536')
   }
 
   // `code`, made a `t` that nothing else holds.
@@ -1885,15 +2024,16 @@ extend Code {
       .mapExpr => bug('the checker replaces a map literal'),
       .indexExpr(inner, i) => {
         let t = .typeOf(inner)
+        let (target, after) = .given([inner, i], 0, .some('%get'))
         if ast.kind(t) == 'adt' {
           let f = .em^.fnRef('core.mapGet', adtArgs(t), e.pos)
-          let target = .expr(inner)
-          return '(call ' ++ f ++ ' ' ++ target ++ ' ' ++ .expr(i) ++ ')'
+          let code = '(call ' ++ f ++ ' ' ++ target ++ ' ' ++ .expr(i) ++ ')'
+          return .followed(ty, code, after)
         }
         let f = .em^.helper(t, 'get')
-        let target = .expr(inner)
-        read('(call ' ++ f ++ ' ' ++ target ++ ' ' ++ .expr(i) ++
+        let code = read('(call ' ++ f ++ ' ' ++ target ++ ' ' ++ .expr(i) ++
           .at(e.pos) ++ ')')
+        .followed(ty, code, after)
       }
       .unaryExpr(op, inner) => {
         if op == '+' { return .expr(inner) }
@@ -1982,36 +2122,59 @@ extend Code {
           ' ' ++ .expr(v) ++ .at(e.pos) ++ ')'
       }
     }
-    // What a function changes, `self` of one declared `var .name` and the
-    // array `push` and `pop` work on, is made its own first.
+    // What a function changes is made its own first, and while one declared
+    // `var .name` runs it is marked as being changed.
     let name = direct ?? ''
-    var changes = name == '%push' || name == '%pop'
-    if let sig = .em^.info.fns[name] { if sig.changes { changes = true } }
-    // The length of an array is read where it is, and nothing holds the
-    // array after.
+    let changes = .changing(direct)
+    let ahead = changes && .early(args[0], args.slice(1, args.count))
+    var before = ''
     var given = ''
+    var after = ''
     for i in 0 ..< args.count {
-      given ++= ' ' ++ if i == 0 && changes {
-        .mutable(args[i])
+      let (code, then) = if i == 0 && changes {
+        let t = .typeOf(args[i])
+        if .em^.cow(t) && !name.startsWith('%') {
+          .during(.mutable(args[i]), t, '2')
+        } else {
+          (.mutable(args[i]), '')
+        }
       } else if i == 1 && name == '%push' {
-        .owned(args[i])
-      } else if name == '%len' {
-        .value(args[i])
+        (.owned(args[i]), '')
       } else {
-        .given(args[i])
+        .given(args, i, direct)
+      }
+      after ++= then
+      if i == 0 || !ahead {
+        given ++= ' ' ++ code
+      } else {
+        let t = .typeOf(args[i])
+        let name = .temp(t)
+        before ++= ' (local.set ' ++ name ++ ' ' ++ code ++ ')'
+        given ++= ' ' ++ localGet(name, t)
       }
     }
+    given = before ++ given
     if let d = direct {
-      return .direct(e, ty, d, args, given, targs)
+      return .followed(ty, .direct(e, ty, d, args, given, targs), after)
     }
     // Evaluate the closure once: it is both an argument and the place the
     // code pointer comes from.
     let fnTy = .typeOf(callee)
     let fnType = .em^.heapType(fnTy)
     let clo = .temp(fnTy)
-    '(call_ref ' ++ fnType ++ '.code (ref.as_non_null (local.tee ' ++ clo ++
-      ' ' ++ .expr(callee) ++ '))' ++ given ++ ' (struct.get ' ++ fnType ++
-      ' 0 ' ++ localGet(clo, fnTy) ++ '))'
+    let code = '(call_ref ' ++ fnType ++ '.code (ref.as_non_null (local.tee ' ++
+      clo ++ ' ' ++ .expr(callee) ++ '))' ++ given ++ ' (struct.get ' ++
+      fnType ++ ' 0 ' ++ localGet(clo, fnTy) ++ '))'
+    .followed(ty, code, after)
+  }
+
+  // The call `code`, which gives a `ty`, and `after`, which is to follow it.
+  var .followed(ty:ast.Type, code:Bytes, after:Bytes):Bytes {
+    if after == '' { return code }
+    let gives = if ast.isUnit(ty) { '' } else {
+      ' (result ' ++ .em^.valType(ty) ++ ')'
+    }
+    '(block' ++ gives ++ ' ' ++ code ++ after ++ ')'
   }
 
   // A call of the top-level or built-in function `d`, whose arguments are
@@ -2125,8 +2288,14 @@ extend Code {
           fields ++= ' (field (ref ' ++ .em^.boxType(c.ty) ++ '))'
           alloc ++= ' (ref.as_non_null (local.get $' ++ c.local ++ '))'
         } else {
+          // A parameter is only lent, and the closure may outlast the
+          // call.
+          let v = localGet('$' ++ c.local, c.ty)
+          var lent = false
+          for p in .w.params { if p.local == c.local { lent = true } }
+          if .w.selfLocal == .some(c.local) { lent = false }
           fields ++= ' (field ' ++ .em^.valType(c.ty) ++ ')'
-          alloc ++= ' ' ++ localGet('$' ++ c.local, c.ty)
+          alloc ++= ' ' ++ if lent { .shared(c.ty, v) } else { v }
         }
       }
       .em^.envTypes.push('(type ' ++ shape ++ ' (sub final ' ++ fnType ++
@@ -2277,16 +2446,29 @@ extend Code {
     right:ast.Expr,
   ):Bytes {
     if let test = .choiceTest(op, left, right) { return test }
-    let l = .value(left)
-    let r = .value(right)
     if op == '&&' {
-      return '(if (result i32) ' ++ l ++ ' (then ' ++ r ++
-        ') (else (i32.const 0)))'
+      return '(if (result i32) ' ++ .expr(left) ++ ' (then ' ++
+        .expr(right) ++ ') (else (i32.const 0)))'
     }
     if op == '||' {
-      return '(if (result i32) ' ++ l ++ ' (then (i32.const 1)) (else ' ++
-        r ++ '))'
+      return '(if (result i32) ' ++ .expr(left) ++
+        ' (then (i32.const 1)) (else ' ++ .expr(right) ++ '))'
     }
+    let (l, after) = .given([left, right], 0, .some('%' ++ op))
+    let (r, last) = .given([left, right], 1, .some('%' ++ op))
+    .followed(ty, .joined(e, ty, op, left, l, r), after ++ last)
+  }
+
+  // The operator `op` of `e`, which gives a `ty`, between `l` and `r`, of
+  // which `l` is what `left` is written as.
+  var .joined(
+    e:ast.Expr,
+    ty:ast.Type,
+    op:Bytes,
+    left:ast.Expr,
+    l:Bytes,
+    r:Bytes,
+  ):Bytes {
     if op == '++' {
       return '(call ' ++ .em^.helper(ty, 'concat') ++ ' ' ++ l ++ ' ' ++ r ++
         ')'
@@ -2372,11 +2554,20 @@ extend Code {
         if ast.kind(t) == 'adt' {
           return bug('the checker replaces `m[k] = v`')
         }
-        let f = .em^.helper(t, 'set')
+        let set = '(call ' ++ .em^.helper(t, 'set') ++ ' '
+        if .early(inner, [value]) {
+          let n = .temp(.intTy)
+          let vt = .typeOf(value)
+          let v = .temp(vt)
+          let at = .expr(i)
+          return '(block (local.set ' ++ n ++ ' ' ++ at ++ ') (local.set ' ++
+            v ++ ' ' ++ stored ++ ') ' ++ set ++ .mutable(inner) ++
+            ' (local.get ' ++ n ++ ') ' ++ localGet(v, vt) ++
+            .at(target.pos) ++ '))'
+        }
         let whole = .mutable(inner)
         let at = .expr(i)
-        '(call ' ++ f ++ ' ' ++ whole ++ ' ' ++ at ++ ' ' ++ stored ++
-          .at(target.pos) ++ ')'
+        set ++ whole ++ ' ' ++ at ++ ' ' ++ stored ++ .at(target.pos) ++ ')'
       }
       .varExpr(local: local, global: glob) => {
         if let g = glob { return '(global.set $' ++ g ++ ' ' ++ stored ++ ')' }
@@ -2408,8 +2599,14 @@ extend Code {
         let t = .typeOf(inner)
         let h = .em^.heapType(t)
         let at = .em^.fieldIndex(t, name).text().bytes
-        let whole = .mutable(inner)
-        '(struct.set ' ++ h ++ ' ' ++ at ++ ' ' ++ whole ++ ' ' ++ stored ++ ')'
+        let set = '(struct.set ' ++ h ++ ' ' ++ at ++ ' '
+        if .early(inner, [value]) {
+          let vt = .typeOf(value)
+          let v = .temp(vt)
+          return '(block (local.set ' ++ v ++ ' ' ++ stored ++ ') ' ++ set ++
+            .mutable(inner) ++ ' ' ++ localGet(v, vt) ++ '))'
+        }
+        set ++ .mutable(inner) ++ ' ' ++ stored ++ ')'
       }
       _ => bug('bad assignment target'),
     }

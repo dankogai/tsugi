@@ -1,0 +1,7 @@
+// The words of other languages are names like any other.
+let def = 1
+let and = def + 1
+var const = [def, and]
+let not(b:Bool):Bool { !b }
+const.push(3)
+say(const, not(true))

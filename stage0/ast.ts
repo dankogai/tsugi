@@ -275,10 +275,8 @@ export function vecName(shape: string): string {
 }
 // The type of a vector of the name, if it is one.
 export function vecNamed(name: string): Type | undefined {
-  const shape = name.startsWith("V")
-    ? name[1].toLowerCase() + name.slice(2)
-    : "";
-  return VEC_SHAPES.includes(shape) ? { k: "vec", shape } : undefined;
+  const shape = VEC_SHAPES.find((s) => vecName(s) === name);
+  return shape === undefined ? undefined : { k: "vec", shape };
 }
 export function vecLane(shape: string): Type {
   const bits = shape.slice(1, shape.indexOf("x"));

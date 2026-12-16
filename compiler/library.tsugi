@@ -998,6 +998,95 @@ export recursive union Node {
   .continueExpr(label:Bytes?),
 }
 
+// Whether working out `e` surely changes no variable but one in a box,
+// where `calls` says whether a call of a function, by its full name or \'\'
+// for a function value, may change one. With `keeps`, what keeps a value
+// that is held elsewhere is not quiet either.
+export let quiet(e:Expr, calls:(Bytes):Bool, keeps:Bool = false):Bool {
+  match e.node {
+    .intExpr => true,
+    .boolExpr => true,
+    .floatExpr => true,
+    .strExpr => true,
+    .typeNameExpr => true,
+    .varExpr => true,
+    .calleeExpr => true,
+    .lambdaExpr => true,
+    .fieldExpr(e: inner) => quiet(inner, calls, keeps),
+    .unaryExpr(e: inner) => quiet(inner, calls, keeps),
+    .indexExpr(e: inner, i: i) => {
+      quiet(inner, calls, keeps) && quiet(i, calls, keeps)
+    }
+    .binaryExpr(l: l, r: r) => {
+      quiet(l, calls, keeps) && quiet(r, calls, keeps)
+    }
+    .ifExpr(cond: cond, then: then, otherwise: otherwise) => {
+      if !quiet(cond, calls, keeps) { return false }
+      if !quiet(then, calls, keeps) { return false }
+      if let other = otherwise { quiet(other, calls, keeps) } else { true }
+    }
+    .matchExpr(scrut: scrut, arms: arms) => {
+      if keeps || !quiet(scrut, calls) { return false }
+      for a in arms { if !quiet(a.body, calls) { return false } }
+      true
+    }
+    // A variable\'s box: what is given it changes it later.
+    .inoutExpr(e: inner, local: local) => {
+      local != nil || quiet(inner, calls, keeps)
+    }
+    .blockExpr(stmts: stmts, tail: tail) => {
+      if stmts.count > 0 { return false }
+      if let last = tail { quiet(last, calls, keeps) } else { true }
+    }
+    .ctorExpr(args: args) => {
+      quietFrom(args, 0, calls, keeps) && (!keeps || newMade(args))
+    }
+    .arrayExpr(elems: elems) => {
+      quietFrom(elems, 0, calls, keeps) && (!keeps || newMade(elems))
+    }
+    .callExpr(callee: callee, args: args, direct: direct) => {
+      !calls(direct ?? \'\') && quietFrom(args, 0, calls, keeps) &&
+        (direct != nil || quiet(callee, calls, keeps))
+    }
+    _ => false,
+  }
+}
+
+// Whether all of `es` from the one at `from` on are `quiet`.
+export let quietFrom(
+  es:[Expr],
+  from:I64,
+  calls:(Bytes):Bool,
+  keeps:Bool = false,
+):Bool {
+  for i in from ..< es.count {
+    if !quiet(es[i], calls, keeps) { return false }
+  }
+  true
+}
+
+// Whether working out all of `es` from the one at `from` on surely changes
+// nothing and keeps nothing that is there: only the length of an array is
+// then asked for by a call.
+export let stillFrom(es:[Expr], from:I64):Bool {
+  quietFrom(es, from, { d in d != \'%len\' }, true)
+}
+
+// Whether none of `es` gives what a variable, a field or an element holds.
+let newMade(es:[Expr]):Bool {
+  for e in es {
+    match e.node {
+      .varExpr => return false,
+      .fieldExpr => return false,
+      .indexExpr => return false,
+      .ifExpr => return false,
+      .blockExpr => return false,
+      _ => {}
+    }
+  }
+  true
+}
+
 // `local` comes from the checker.
 // `mut` for one declared `var name`: it can be assigned to in the body.
 export struct LambdaParam {
@@ -1715,6 +1804,10 @@ let inDecimal(digits:Bytes, base:I64):Bytes {
   text
 }
 
+// What begins a comment in other languages.
+export let noBlockComment = \'there is no `/*`: a comment begins with \' ++
+  \'`//`, and the end of the line ends it\'
+
 struct Lexer {
   .src:Bytes,
   .file:Bytes,
@@ -1755,6 +1848,7 @@ extend Lexer {
   // escaped nor in a class, on the same line, and the letters right after
   // it are its switches. Its text is the switches, `/` and the source.
   var .regexp(pos:ast.Pos) {
+    if .at(.i + 1) == 42 { ast.fail(pos, noBlockComment) }
     var j = .i + 1
     var inClass = false
     while true {
@@ -2372,6 +2466,8 @@ extend Lexer {
   }
 
   var .run() {
+    // A byte order mark, which some editors begin a file with, says nothing.
+    if .startsWith(\'\\xef\\xbb\\xbf\') { .i = 3 }
     while .i < .src.count {
       let c = I64(.src[.i])
       if c == space || c == tab {
@@ -3948,8 +4044,44 @@ let assignable(e:ast.Expr, static:Bool):Bool {
 let notAssignable = \'only a variable, element or field can be assigned to\'
 
 let describe(t:lexer.Tok):Bytes {
-  if t.kind == .eof { \'end of file\' } else { \'`\' ++ t.text ++ \'`\' }
+  if t.kind == .eof { return \'end of file\' }
+  // What goes on with a template, or ends it, begins with a `}`.
+  if t.kind == .tmplMid || t.kind == .tmplTail { return \'`}`\' }
+  if t.text != \'\' { return \'`\' ++ t.text ++ \'`\' }
+  if t.kind == .strLit { \'`\\\'\\\'`\' } else { \'`""`\' }
 }
+
+// Words that other languages have where tsugi has something else, and what
+// that is. Each is a name like any other, so it is spoken of only where the
+// program cannot be read.
+let noFn = \'a function is declared with `let`, \' ++
+  \'`let name(x:T):R { ... }`, and written as a value in braces, \' ++
+  \'`{ x in ... }`\'
+let noTrait = \'what types have in common is declared with `trait`, \' ++
+  \'`trait Name { ... }`\'
+let elseIf = \'it is written `else if`\'
+let foreign = [
+  \'func\': noFn,
+  \'function\': noFn,
+  \'fun\': noFn,
+  \'def\': noFn,
+  \'class\': \'a type with fields is declared with `struct`, \' ++
+    \'`struct Name { .field:T }`\',
+  \'interface\': noTrait,
+  \'protocol\': noTrait,
+  \'const\': \'`let name = value` declares what does not change, and `var` \' +\
++
+    \'what does\',
+  \'mut\': \'`var name = value` declares what changes\',
+  \'elif\': elseIf,
+  \'elsif\': elseIf,
+  \'elseif\': elseIf,
+  \'switch\': \'it is written `match x { ... }`\',
+  \'foreach\': \'it is written `for x in xs { ... }`\',
+  \'and\': \'it is written `&&`\',
+  \'or\': \'it is written `||`\',
+  \'not\': \'it is written `!`\',
+]
 
 let expression(pos:ast.Pos, node:ast.Node):ast.Expr {
   ast.expr(pos: pos, node: node)
@@ -4134,8 +4266,31 @@ extend Parser {
     .tok().kind == .kw && .tok().text == text
   }
 
+  // Fails if `t` is a word of another language.
+  let .foreign(t:lexer.Tok) {
+    if t.kind == .lower {
+      if let why = foreign[t.text] {
+        ast.fail(t.pos, \'there is no `\' ++ t.text ++ \'`: \' ++ why)
+      }
+    }
+  }
+
+  // Fails if what cannot be read here is a word of another language, or
+  // comes after one, or begins a comment of one.
+  let .stray() {
+    let t = .tok()
+    if t.kind == .op && t.text.startsWith(\'/*\') {
+      ast.fail(t.pos, lexer.noBlockComment)
+    }
+    if t.text == \'and\' || t.text == \'or\' { .foreign(t) }
+    if t.kind != .op && t.kind != .eof && .i > 0 && !.newline() {
+      .foreign(.peek(-1))
+    }
+  }
+
   var .expect(kind:lexer.TokKind, what:Bytes):lexer.Tok {
     if .tok().kind != kind {
+      .stray()
       ast.fail(
         .tok().pos,
         \'expected \' ++ what ++ \', found \' ++ describe(.tok()),
@@ -4150,6 +4305,7 @@ extend Parser {
 
   var .op(text:Bytes):lexer.Tok {
     if !.isOp(text) {
+      .stray()
       ast.fail(
         .tok().pos,
         \'expected `\' ++ text ++ \'`, found \' ++ describe(.tok()),
@@ -4160,6 +4316,7 @@ extend Parser {
 
   var .kw(text:Bytes):lexer.Tok {
     if !.isKw(text) {
+      .stray()
       ast.fail(
         .tok().pos,
         \'expected `\' ++ text ++ \'`, found \' ++ describe(.tok()),
@@ -4296,6 +4453,7 @@ extend Parser {
   var .end() {
     if .accept(\';\') { return }
     if .isOp(\'}\') || .tok().kind == .eof || .newline() { return }
+    .stray()
     ast.fail(
       .tok().pos,
       \'expected `;` or a new line, found \' ++ describe(.tok()),
@@ -4647,9 +4805,7 @@ xt)
   let .noFn() {
     ast.fail(
       .tok().pos,
-      \'there is no `fn`: a function is declared with `let`, \' ++
-        \'`let name(x:T):R { ... }`, and written as a value in braces, \' ++
-        \'`{ x in ... }`\',
+      \'there is no `fn`: \' ++ noFn,
     )
   }
 
@@ -5159,6 +5315,7 @@ of
     .asyncWord()
     if .isKw(\'fn\') { .noFn() }
     if !.isKw(\'let\') && !.isKw(\'var\') {
+      .foreign(.tok())
       ast.fail(
         .tok().pos,
         \'expected `let` or `var`, found \' ++ describe(.tok()),
@@ -6240,6 +6397,7 @@ ion
       } else if blockLike(e) && .closed() {
         stmts.push(statement(e, false))
       } else {
+        .stray()
         ast.fail(
           .tok().pos,
           \'expected `;`, a new line or `}`, found \' ++ describe(.tok()),
@@ -6402,6 +6560,7 @@ prefix) {
       lexer.has(prefixOps, text) || lexer.has(.table.prefix, text) ||
       lexer.has(.table.postfix, text)
     if t.fix != .unset && !known {
+      if text.startsWith(\'/*\') { ast.fail(t.pos, lexer.noBlockComment) }
       ast.fail(
         t.pos,
         \'`\' ++ text ++ \'` is not an operator between two values: declare \' \
@@ -7464,6 +7623,7 @@ prefix) {
         .inAsync = false
         let ended = .accept(\';\') || .tok().kind == .eof || .newline()
         if !ended && !(blockLike(e) && .closed()) {
+          .stray()
           ast.fail(
             .tok().pos,
             \'expected `;` or a new line, found \' ++ describe(.tok()),
@@ -7995,6 +8155,20 @@ let arithOps = [
 \'rem\',
   \'&+\': \'plusNocheck\', \'&-\': \'minusNocheck\', \'&*\': \'timesNocheck\',
   \'&/\': \'divNocheck\',
+]
+// The operator that a call of the function `name` is made of.
+let operatorOf(name:Bytes):Bytes? {
+  if name == \'concat\' { return .some(\'++\') }
+  for op in binaryOps {
+    for named in [arithOps[op], setOps[op], bigOps[op]] {
+      if named == .some(name) { return .some(op) }
+    }
+  }
+  nil
+}
+let binaryOps = [
+  \'+\', \'-\', \'*\', \'/\', \'%\', \'&+\', \'&-\', \'&*\', \'&/\', \'|\', \'&\
+\', \'~\', \'<<\', \'>>\',
 ]
 let unaryOps = [\'-\': \'unaryMinus\', \'+\': \'unaryPlus\']
 
@@ -11787,6 +11961,8 @@ extend Checker {
       } else if what == \'`asyncReturn`\' {
         // What an `async` function resolves its Promise with.
         \'returned value\'
+      } else if what.startsWith(\'operand \') {
+        what
       } else {
         \'argument \' ++ (i + 1 - skip).text().bytes ++ \' of \' ++ what
       }
@@ -14179,6 +14355,8 @@ e) {
     // The name as written, when that of the first argument was added to
     // it: `sort` of `xs.sort(by: f)`.
     var spelled = \'\'
+    // The operator, if the program has one and the checker made the call.
+    var operator:Bytes? = nil
     // The names the arguments are given, one for each up to the last
     // named one, \'\' where none is written.
     var labels = match e.node {
@@ -14278,6 +14456,9 @@ e) {
         }
       }
       .fieldExpr(e: var base, name: short, namePos: namePos) => {
+        if namePos.line == callee.pos.line && namePos.col == callee.pos.col {
+          operator = operatorOf(short)
+        }
         if !present(name) && !present(.variable(written)) {
           // Unless it is a struct\'s field holding a function, the name
           // after the dot is a function of the value\'s type, and the value
@@ -14566,7 +14747,13 @@ e) {
         given = args.slice(0, own)
         given.push(ast.expr(pos: pos, node: .arrayExpr(elems: rest)))
       }
-      .args(e.pos, \'`\' ++ shown ++ \'`\', var given, params, skip, f.vars)
+      // One that an operator stands for is spoken of as the operator.
+      let what = if let op = operator {
+        \'operand of `\' ++ op ++ \'`\'
+      } else {
+        \'`\' ++ shown ++ \'`\'
+      }
+      .args(e.pos, what, var given, params, skip, f.vars)
       if f.changes {
         // The `set` of a property is called by assigning to it.
         let how = if shown.endsWith(\'=\') {
@@ -17113,7 +17300,13 @@ export struct Fn {
 // unless `shared` says that something else may hold it too, as the flag of
 // an array does in a compiled program; then it changes a copy instead,
 // which is put where the array was. See `share`.
-export struct List { .xs:[Value] = [], .shared:Bool = false }
+export struct List {
+  .xs:[Value] = [],
+  .shared:Bool = false,
+  // How many calls under way it is lent to, which read it: what changes it
+  // meanwhile changes a copy.
+  .lent:I64 = 0,
+}
 
 // A new box, holding `v`.
 let boxOf(v:Value):Value {
@@ -17182,6 +17375,27 @@ let share(v:Value) {
   }
 }
 
+// Whether there is an array in `v` that a variable may hold.
+let hasList(v:Value):Bool {
+  match v {
+    .function(.list(_)) => true,
+    .record(_, fields) => {
+      for x in fields { if hasList(x) { return true } }
+      false
+    }
+    _ => false,
+  }
+}
+
+// `n` more calls under way, or less, that the arrays in `v` are lent to.
+let lend(v:Value, n:I64) {
+  match v {
+    .function(.list(l)) => { l^.lent += n }
+    .record(_, fields) => { for x in fields { lend(x, n) } }
+    _ => {}
+  }
+}
+
 // Whether the value of `e`, once it is kept, is held elsewhere too: as a
 // compiled program\'s `owned` says, one read from a variable, a field or
 // an element, or that a block, an `if` or a `match` gives.
@@ -17203,11 +17417,29 @@ let owned(e:ast.Expr, v:Value):Value {
   v
 }
 
-// Shares what a call is given, `given`, for its arguments `args` from the
-// one at `from` on, as `Frame.given` says.
-let giving(f:Frame, args:[ast.Expr], from:I64, given:[Value]) {
+// What of `given`, which a call is given for its arguments `args` from the
+// one at `from` on, could be changed by another way meanwhile, as
+// `Frame.given` says, and so is lent to the call. If that is not the first,
+// the call changes the first, and what may be part of it is lent too.
+let lending(f:Frame, args:[ast.Expr], from:I64, given:[Value]):[Value] {
+  var out:[Value] = []
   for i in 0 ..< given.count {
-    if f.given(args[from + i]) { share(given[i]) }
+    let e = args[from + i]
+    if f.given(e) || from > 0 && kept(e) && sameRoot(e, args[0]) {
+      if hasList(given[i]) { out.push(given[i]) }
+    }
+  }
+  out
+}
+
+// Whether the place `e` may be part of the same variable as `other`: what
+// is no place, as an `if`, may give any.
+let sameRoot(e:ast.Expr, other:ast.Expr):Bool {
+  match (rootOf(e).node, rootOf(other).node) {
+    (.varExpr(local: .some(a)), .varExpr(local: .some(b))) => a == b,
+    (.varExpr, .varExpr) => false,
+    (.varExpr, _) => false,
+    _ => true,
   }
 }
 
@@ -17237,6 +17469,8 @@ export struct Frame {
   .captured:[Bytes:Value] = noValues,
   .callee:Value = nothing,
   .boxed:[Bytes:Bool] = noBoxed,
+  // `self` of a function that changes it, or \'\'.
+  .changed:Bytes = \'\',
   ._slots:Slots^ = Slots^(),
 }
 
@@ -17320,9 +17554,9 @@ extend Frame {
   // variable, a local that a lambda shares, or what a link links to.
   let .given(e:ast.Expr):Bool {
     match e.node {
-      .blockExpr => return false,
-      .ifExpr => return false,
-      .matchExpr => return false,
+      .blockExpr => return true,
+      .ifExpr => return true,
+      .matchExpr => return true,
       _ => {}
     }
     if !kept(e) { return false }
@@ -17625,6 +17859,13 @@ export union Task {
   .negate,
   // The bits on top as a Float64, or a Float32.
   .bitsToFloat(single:Bool),
+  // The value on top, read from a place that what is worked out next may
+  // change, is lent until all the parts are there.
+  .lend,
+  // The parts, whose values are on top, are all there.
+  .settle(parts:[ast.Expr], f:Frame),
+  // The call that these were lent to has ended.
+  .takeBack(lent:[Value]),
   // A call of a function declared `var .name` has ended: `self` of it, the
   // local `local` of `f`, is put back where it came from.
   .putBack(p:Place, f:Frame, local:Bytes),
@@ -17907,6 +18148,14 @@ export extend Machine {
         }
       }
       .negate => .give(.bool(!boolOf(.vals.pop()))),
+      .lend => lend(.vals[.vals.count - 1], 1),
+      .settle(parts, f) => {
+        let from = .vals.count - parts.count
+        for i in 0 ..< parts.count {
+          if .disturbed(parts, i, f) { lend(.vals[from + i], -1) }
+        }
+      }
+      .takeBack(lent) => { for v in lent { lend(v, -1) } }
       .bitsToFloat(single) => {
         let bits = intOf(.vals.pop())
         .give(if single {
@@ -18028,6 +18277,7 @@ export extend Machine {
       }
     }
     if let p = back {
+      frame.changed = decl.params[0].local
       .todo.push(Task.putBack(p, frame, decl.params[0].local))
     }
     .enter(decl.body, frame)
@@ -18436,12 +18686,51 @@ export extend Machine {
       return
     }
     .todo.push(rested(e, f, 1))
+    var lent = false
+    for n in 0 ..< parts.count - 1 {
+      if .disturbed(parts, n, f) {
+        lent = true
+        if n < first { lend(.vals[.vals.count - first + n], 1) }
+      }
+    }
+    if lent { .todo.push(Task.settle(parts, f)) }
     var i = parts.count - 1
     while i > first {
+      if lent && .disturbed(parts, i, f) { .todo.push(.lend) }
       .todo.push(Task.work(parts[i], f))
       i -= 1
     }
+    if lent && .disturbed(parts, first, f) { .todo.push(.lend) }
     .start(parts[first], f)
+  }
+
+  // Lends `lent` to the call that is about to be made.
+  var .lendAll(lent:[Value]) {
+    if lent.count == 0 { return }
+    for v in lent { lend(v, 1) }
+    .todo.push(Task.takeBack(lent))
+  }
+
+  // Whether the value of part `i` of `parts` is held where a part after it
+  // may change it.
+  let .disturbed(parts:[ast.Expr], i:I64, f:Frame):Bool {
+    if i == parts.count - 1 || !kept(parts[i]) { return false }
+    let t = ast.prune(ast.sure(parts[i].ty))
+    let plain = match t {
+      .intTy => true,
+      .boolTy => true,
+      .floatTy => true,
+      .bytesTy => true,
+      _ => false,
+    }
+    if plain { return false }
+    if f.given(parts[i]) { return !ast.stillFrom(parts, i + 1) }
+    let fns = .info.fns
+    let changing = { (d:Bytes):Bool in
+      if d == \'%push\' || d == \'%pop\' { return true }
+      if let sig = fns[d] { sig.changes } else { false }
+    }
+    !ast.quietFrom(parts, i + 1, changing)
   }
 
   // Works out `parts` in order, leaving their values on the list.
@@ -18463,7 +18752,7 @@ export extend Machine {
         if at == 2 {
           let fv = .vals.pop()
           let given = .take(args.count)
-          giving(f, args, 0, given)
+          .lendAll(lending(f, args, 0, given))
           .callValue(fv, given)
         } else if let d = direct {
           if .changes(e, d) {
@@ -18476,7 +18765,7 @@ export extend Machine {
             if d == \'%push\' {
               owned(args[1], rest[0])
             } else {
-              giving(f, args, 1, rest)
+              .lendAll(lending(f, args, 1, rest))
             }
             .changing(e, f, d, p, rest, targs)
           } else {
@@ -18510,7 +18799,10 @@ export extend Machine {
         let given = .take(2)
         .index(f, inner, given[0], given[1])
       }
-      .unaryExpr(op, _) => .give(.unary(e, f, op, .vals.pop())),
+      .unaryExpr(op, _) => {
+        let v = .vals.pop()
+        .give(.unary(e, f, op, v))
+      }
       .inoutExpr => .give(.vals.pop()),
       .caretExpr(e: inner, local: local) => {
         let v = .vals.pop()
@@ -18690,7 +18982,13 @@ export extend Machine {
     var captured = noValues
     if captures.count > 0 {
       captured = [:]
-      for c in captures { captured[c.local] = f.held(c.local) }
+      for c in captures {
+        let v = f.held(c.local)
+        // A parameter is only lent, and the function may outlast the call.
+        if c.local != f.changed && !f.inBox(c.local) &&
+          ast.has(f.params, c.local) { share(v) }
+        captured[c.local] = v
+      }
     }
     var locals:[Bytes] = []
     for p in params { locals.push(p.local) }
@@ -18799,7 +19097,7 @@ export extend Machine {
     targs:[ast.Type],
   ) {
     if e.place >= 0 {
-      giving(f, args, 0, given)
+      .lendAll(lending(f, args, 0, given))
       .callWith(.calleeAt[e.place], substAllIn(targs, f), given)
     } else if d.startsWith(\'%\') {
       .give(.builtin(d, given))
@@ -18819,7 +19117,7 @@ export extend Machine {
       }
       .give(.bytes(bytes(out)))
     } else {
-      giving(f, args, 0, given)
+      .lendAll(lending(f, args, 0, given))
       .callWith(.calleeOf(e, d), substAllIn(targs, f), given)
     }
   }
@@ -18958,11 +19256,15 @@ export extend Machine {
         }
         return
       }
+      if .disturbed([left, right], 0, f) {
+        lend(.vals[.vals.count - 1], 1)
+      }
       .after(e, f, right, 2)
       return
     }
     let r = .vals.pop()
     let l = .vals.pop()
+    if .disturbed([left, right], 0, f) { lend(l, -1) }
     if let v = .operate(left, f, op, l, r) {
       .give(v)
       return
@@ -19258,7 +19560,7 @@ export extend Machine {
     while true {
       match v {
         .function(.list(l)) => {
-          if l^.shared {
+          if l^.shared || l^.lent > 0 {
             v = .function(.list(copied(l)))
             .put(at, v)
           }
@@ -19327,7 +19629,7 @@ export extend Machine {
         .element(n) => {
           let l = listIn(whole)
           if n < 0 || n >= l^.xs.count { raise(\'index out of range\') }
-          if !l^.shared {
+          if !l^.shared && l^.lent == 0 {
             l^.xs[n] = part
             return
           }

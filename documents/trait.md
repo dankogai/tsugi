@@ -1194,7 +1194,9 @@ let main() {
   has `T::sin` and `x.sqrt()` as it always had, and a function of
   `ElementaryFunctions` takes [complex numbers](Complex.md#functions) as
   well as floats. `sin`, `exp`, `sqrt` and the others at the top are
-  such functions.
+  such functions. Two types of [`modules/`](module.md#the-modules-in-modules)
+  are `FloatingPoint` as well, and so such a function takes them too:
+  [`BigRat`](../modules/rational.md) and [`BigFloat`](../modules/bignum.md).
 - `Arithmetic` asks for the arithmetic, and `Numeric` refines it, as
   `Integer` and `FloatingPoint` refine `Numeric`: so `a + b` of a
   `T:Arithmetic` or of a `T:Numeric` is `a.plus(b)`, which on a number

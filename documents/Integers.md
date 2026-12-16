@@ -605,6 +605,10 @@ let main() {
 C's `div` gives: the quotient rounded toward zero, and the remainder with
 the sign of `n`. It traps where `/` does.
 
+With the module [`rational`](../modules/rational.md), `n.over(d)` is the
+fraction itself, `(1/3)`, and with [`prime`](../modules/prime.md) `n.isPrime`
+tells whether an integer is prime.
+
 ## Traps
 
 | Operation        | Traps when                                             |

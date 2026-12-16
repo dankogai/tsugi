@@ -4632,6 +4632,8 @@ extend Checker {
   // have been meant, the message says so.
   var .unknownBase(base:ast.Expr) {
     match base.node {
+      // A `Type::name` that was looked at before is known by what it names.
+      .varExpr(global: .some(_)) => {}
       .varExpr(name: name) => {
         if name == 'self' && !.isLocal('self') { .noSelf(base.pos) }
         if !.isLocal(name) && !.info.fns.has(ast.bare(.mod, name)) &&

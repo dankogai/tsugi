@@ -276,6 +276,10 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   `use geometry from 'https://example.com/lib/geometry.tsugi'`:
   `bin/tsugi` fetches it once into `.tsugi/` beside the program, and
   `tsugi.lock` there keeps its SHA-256, which the compiler holds it to.
+- [`modules/`](../modules/README.md) has some to use:
+  [fractions](../modules/rational.md), [floats of any
+  precision](../modules/bignum.md), [primes](../modules/prime.md),
+  [CSV](../modules/csv.md) and [version numbers](../modules/semanticVersion.md)
 - `use { now():Float64, label(s:Float64):Text as stamp } from
   './clock.js'`, in a program built with `--js`: the functions of a
   [JavaScript module](JavaScript.md), each with the type the file gives

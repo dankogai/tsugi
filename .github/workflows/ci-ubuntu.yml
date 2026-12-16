@@ -15,13 +15,13 @@ on:
       - bootstrap/tsugi.wasm
       - bootstrap/test.sh
       - bin/tsugi
-      - modules/**
+      - modules/**.tsugi
   pull_request:
     paths:
       - bootstrap/tsugi.wasm
       - bootstrap/test.sh
       - bin/tsugi
-      - modules/**
+      - modules/**.tsugi
   workflow_dispatch:
 
 permissions:

@@ -1764,6 +1764,10 @@ was built then:
 use { area, Point } from 'https://example.com/lib/geometry.tsugi'
 ```
 
+The folder [`modules/`](../modules/README.md) of tsugi's repository has some to
+begin with: fractions, floating-point numbers of any precision, primes, CSV and
+version numbers.
+
 And in a program built with `--js`, for a JavaScript engine, a module may
 be JavaScript. It has no types, so the file says what type each function
 it uses has, and [JavaScript.md](JavaScript.md) has the rest:

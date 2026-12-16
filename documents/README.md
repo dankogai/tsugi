@@ -63,6 +63,17 @@ And four pages cut across the types:
 | [Toplevel.md](Toplevel.md)   | the functions and values known by bare name    |
 | [JavaScript.md](JavaScript.md) | the functions of JavaScript modules, and `JSValue` |
 
+The modules in [`../modules`](../modules) are no part of the standard library.
+Each has a page beside it:
+
+| Document                                             | Covers                                      |
+| ---------------------------------------------------- | ------------------------------------------- |
+| [rational.md](../modules/rational.md)                | `Rational<I>`, `BigRat` and `n.over(d)`     |
+| [bignum.md](../modules/bignum.md)                    | `BigFloat`, floats of any precision         |
+| [prime.md](../modules/prime.md)                      | `n.isPrime`, `n.nextPrime` and `I64::primes` |
+| [csv.md](../modules/csv.md)                          | `CSV`: rows of fields, read and written     |
+| [semanticVersion.md](../modules/semanticVersion.md)  | `SemanticVersion`: versions, in order       |
+
 Structs, unions, enums and functions are types a program declares; the
 tour and the reference cover them.
 

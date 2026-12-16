@@ -422,6 +422,11 @@ let main() {
 - `==`, `<` and the others, `===`, `say`, arrays, structs and tuples all
   take a `Float32` as they take a `Float64`, and so does `%`.
 
+For more bits than 53 there is the module [`bignum`](../modules/bignum.md),
+whose `BigFloat` has as many as you say and every function that a `Float64`
+has; and for none lost at all [`rational`](../modules/rational.md), whose
+`BigRat` is an exact fraction.
+
 ## Floats and integers do not mix
 
 ```ts

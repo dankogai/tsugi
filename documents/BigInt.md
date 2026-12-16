@@ -398,6 +398,12 @@ a `FixedWidthInteger`, which asks for a greatest and a least value and
 for arithmetic that wraps around: a function of `T:FixedWidthInteger`
 does not take one.
 
+Of the modules in [`modules/`](module.md#the-modules-in-modules),
+[`rational`](../modules/rational.md) makes exact fractions of two BigInts,
+`1n.over(3)`, [`bignum`](../modules/bignum.md) has floating-point numbers of
+any precision, and [`prime`](../modules/prime.md) tells whether a BigInt is
+prime, `n.isPrime`.
+
 ## Traps
 
 | Operation               | Traps when                                      |

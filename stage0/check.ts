@@ -3713,6 +3713,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   // Fails if the name before a dot is nothing at all: where a module may
   // have been meant, the message says so.
   function unknownBase(base: Expr) {
+    // A `Type::name` that was looked at before is known by what it names.
+    if (base.k === "var" && base.global !== undefined) return;
     if (
       base.k === "var" && base.name === "self" &&
       lookup("self") === undefined

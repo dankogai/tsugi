@@ -1663,3 +1663,10 @@ so `BigRat::pi` asked for a type annotation, and `.n << .k` was never a shift of
 a `BigInt`. Claude held the functions against mpmath, at 1 to 333 bits, and the
 primes against sympy. At 1 bit a sine was wrong: a number halfway between two
 was rounded as if its sine were the number itself, which it is just below.
+
+"Each module deserves its own document", Dan wrote when the three were there,
+"Write `modules/*.md`and edit documents/* where applicable." So each of the five
+has a page beside it, and the others point there. Writing them found what the
+tests had not: `for p in U8::primes`, the first thing that one would write, was
+"unknown variable or module `primes`". `for` looks at what is no array twice,
+and the second time it no longer knew what the name had meant.

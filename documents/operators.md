@@ -153,7 +153,7 @@ let main() {
 - So is a `BigInt`, beside a type of another kind. Where `fromReal` takes
   integers, a number written with a point is made one of the type by its
   [`fromFloatLiteral`](literals.md#a-type-made-of-what-is-written-out), if
-  it has that: so `BigRat`, of [`modules/`](module.md#rational-numbers),
+  it has that: so `BigRat`, of [`rational`](../modules/rational.md),
   has `x + 1`, `x + 1n` and `x + 0.5`.
 - `**`, and an operator a program declares, does it for a number written
   out, where its function takes two of the type and none takes the

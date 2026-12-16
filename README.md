@@ -123,7 +123,10 @@ The [documents](documents/) folder has the full story:
 And the [examples](examples/) folder has whole programs: a quine, the
 lambda calculus, the SKI combinators, and a Brainf*ck interpreter and
 compiler. The [modules](modules/README.md) folder has modules for a program
-to `use`: `CSV`, and `SemanticVersion` for version numbers.
+to `use`, each with a page of its own: [fractions](modules/rational.md),
+[floating-point numbers of any precision](modules/bignum.md),
+[primes](modules/prime.md), [CSV](modules/csv.md) and [version
+numbers](modules/semanticVersion.md).
 
 ## Design
 

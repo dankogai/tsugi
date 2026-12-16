@@ -21,6 +21,8 @@ No program has to be changed.
   with every function that a `Float64` has.
 - `modules/prime.tsugi`: `n.isPrime`, `n.nextPrime` and `n.prevPrime` of every
   integer type, and its primes in order, `I64::primes`.
+- A page for each module in `modules/`: `rational.md`, `bignum.md`, `prime.md`,
+  `csv.md` and `semanticVersion.md`.
 - A `BigInt` beside a value of a type whose `fromReal` takes one is made one
   of it in arithmetic, `x + n`; and so is `0.5` beside a type whose `fromReal`
   takes integers, by its `fromFloatLiteral`.
@@ -32,6 +34,8 @@ No program has to be changed.
   for a type annotation.
 - `.n << .k` in an `extend` is a shift of a `BigInt` where the field `n` is
   one, and so are `.n & .m` and the others. It was taken for one of `Int64`s.
+- `for x in Type::name` walks a variable of a type that is a `Lazy`, or any
+  other sequence but an array. It was an error, an unknown variable `name`.
 - In an `async` function nothing after `a?.f(await b)` was run if `a` was
   `nil`, where that is a statement of its own.
 

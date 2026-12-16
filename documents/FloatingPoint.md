@@ -668,6 +668,39 @@ let main() {
 `x.bits()` is the same 64 bits as an `Int64`: `(1.0).bits()` is
 `4607182418800017408`, which is `0x3ff0000000000000`.
 
+### So many decimals: `x.text(decimals: n)`
+
+`x.text(decimals: n)` has `n` digits after the point, the zeros at its end
+too, as prices and the columns of a table want it. `sign: true` writes a `+`
+here as well, and the two come in either order.
+
+```typescript
+let main() {
+  say("0: ", 3.0.text(decimals: 2), " ", 3.14159.text(decimals: 2))
+  say("1: ", 2.5.text(decimals: 0), " ", (-2.5).text(decimals: 0))
+  say("2: ", 1.5.text(decimals: 1, sign: true))
+  say("3: ", 1.005.text(decimals: 2), " ", 1.005.text(decimals: 20))
+  say("4: ", 1e22.text(decimals: 0), " ", (-0.001).text(decimals: 2))
+}
+```
+
+```text
+0: 3.00 3.14
+1: 3 -3
+2: +1.5
+3: 1.00 1.00499999999999989342
+4: 10000000000000000000000 -0.00
+```
+
+- The last digit is rounded, from the number as it is exactly, and a half goes
+  away from zero, as with `x.round()`. `1.005` has no `Float64`: the nearest is
+  a little less, so that it becomes `1.00`. A
+  [`BigRat`](../modules/rational.md#as-text) holds it exactly.
+- It never has an exponent, however great the number is.
+- The sign stays where only zeros are left of the number. `nan` and `inf` are
+  written as ever.
+- `n` less than 0 traps.
+
 ### `nan`
 
 A NaN is written `nan` in both forms, never with a sign, whatever its bits.

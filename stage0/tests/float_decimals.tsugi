@@ -1,0 +1,26 @@
+// `x.text(decimals: n)`: `n` digits after the point, of the number as it is
+// exactly, the last one rounded and a half going away from zero.
+let main() {
+  let xs = [0.0, -0.0, 3.0, 3.14159, 0.5, 1.5, 2.5, -2.5, -0.001, 999.995]
+  for x in xs {
+    say('0: ', x.text(decimals: 0), ' ', x.text(decimals: 2))
+  }
+  // 1.005 is a little less than that, and 0.125 is as it says.
+  say('1: ', (1.005).text(decimals: 2), ' ', (0.125).text(decimals: 2))
+  say('2: ', (0.1).text(decimals: 20), ' ', F32(0.1).text(decimals: 20))
+  say('3: ', (1.5).text(decimals: 1, sign: true))
+  say('4: ', (0.0).text(sign: true, decimals: 1), ' ', (1.5).text(sign: true))
+  say('5: ', (-1.5).text(sign: true, decimals: 3))
+  say('6: ', (1e22).text(decimals: 1), ' ', (1e-9).text(decimals: 8))
+  for x in [F64::nan, F64::infinity, -F64::infinity] {
+    say('7: ', x.text(decimals: 2), ' ', x.text(decimals: 2, sign: true))
+  }
+  // All the digits there are, of the greatest and of the least.
+  let big = F64::greatestFiniteMagnitude.text(decimals: 0)
+  let small = F64::leastNonzeroMagnitude.text(decimals: 1080).bytes
+  say('8: ', big)
+  say('9: ', small.count, ' ', small.slice(320, 340))
+  say('10: ', small.slice(1060, 1082))
+  say('11: ', F32(16777216.0).text(decimals: 1))
+  say('12: ', F32(2.5).text(decimals: 0))
+}

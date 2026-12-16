@@ -82,6 +82,7 @@ let cases:[():Unit] = [
     var m = ['k': [1]]
     m['k']![1] = 2
   },
+  { say((1.5).text(decimals: -1)) },
 ]
 
 let main() {

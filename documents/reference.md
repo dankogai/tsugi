@@ -2211,6 +2211,7 @@ knows about UTF-8 or about upper and lower case.
 | `n.text(radix: r, sign: s, prefix: p)` | `Text`         | the integer `n` in base `r`, 2 to 36, 10 if left out; `+` before a positive `n` if `s`, and `0x`, `0o` or `0b` for 16, 8 and 2 if `p`; see [Integers.md](Integers.md#in-other-bases) |
 | `n.hex` `n.oct` `n.bin` | `Text`         | `n.text(radix: 16, sign: true, prefix: true)` and the same of 8 and 2; no sign for an unsigned `n` |
 | `x.text(radix: r, sign: s, prefix: p, expsign: e)` | `Text`         | the float `x` in decimal, as `say` writes it, or with `radix: 16` a hex float; see [FloatingPoint.md](FloatingPoint.md#choosing-the-form-xtext) |
+| `x.text(decimals: n, sign: s)` | `Text`    | the float `x` with `n` digits after its point; see [FloatingPoint.md](FloatingPoint.md#so-many-decimals-xtextdecimals-n) |
 | `x.hex`                 | `Text`         | the `Float64` `x` as hex float text, `x.text(radix: 16, sign: true, prefix: true, expsign: true)`; see [FloatingPoint.md](FloatingPoint.md) |
 | `x.bits()`              | `Int64` | the 64 bits of the `Float64` `x`, read as an integer |
 | `x.sqrt()` `x.abs()` `x.ceil()` `x.floor()` `x.trunc()` `x.round()` `x.roundEven()` | as `x` | of a float: the square root, the number without its sign, and the whole number above, below, toward zero and nearest; see [FloatingPoint.md](FloatingPoint.md#math) |

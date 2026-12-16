@@ -7,10 +7,13 @@ that a program has to be changed too; this file will say how.
 
 ## 0.1.3, not released yet
 
-No program has to be changed.
+No program has to be changed, unless it gives `Float64` or `Float32` a
+`textDecimals` of its own.
 
 ### Added
 
+- `x.text(decimals: 2)`, a float with so many digits after its point: `3.00` of
+  `3.0`. So of a `BigRat` and of a `BigFloat`.
 - `Complex<BigFloat>(text)` and `Complex<BigRat>(text)`, and so for parts of
   any type that is read from text, are what `z.text()` and `z.hex` write. Each
   was an error.

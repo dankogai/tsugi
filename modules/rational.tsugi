@@ -184,6 +184,15 @@ export extend Rational<I:Integer> {
   // The same number of two BigInts.
   let .bigRat:BigRat { Rational(num: bigOf(.num), den: bigOf(.den)) }
 
+  // `x.text(decimals: 2)`: with so many digits after the point, as a Float64
+  // has it: the last one rounded, and a half going away from zero.
+  let .textDecimals(decimals:I64, sign:Bool = false):Text {
+    fixedText(.bigRat, decimals, sign)
+  }
+  let .textSign(sign:Bool, decimals:I64):Text {
+    fixedText(.bigRat, decimals, sign)
+  }
+
   // The nearest Float64.
   let .f64:F64 { nearestF64(.bigRat) }
   // The nearest Float32, `F32(r)`.
@@ -450,6 +459,24 @@ let compared<I:Integer>(x:Rational<I>, y:Rational<I>):I64 {
     way = -way
   }
   0
+}
+
+// `x` with `decimals` digits after the point.
+export let fixedText(x:BigRat, decimals:I64, sign:Bool):Text {
+  if decimals < 0 { die("text(decimals:) takes 0 or more") }
+  if x.isNaN { return "nan" }
+  let before = if x.signum < 0 { "-" } else if sign { "+" } else { "" }
+  if x.isInfinite { return before ++ "inf" }
+  let den = x.den.abs()
+  let n = (x.num.abs() * 10n ** BigInt(decimals) * 2n + den) / (den * 2n)
+  // Without the `n` of a BigInt, and with a digit before the point.
+  var digits = n.textRadix(10).bytes
+  digits = digits.slice(0, digits.count - 1)
+  while digits.count <= decimals { digits = '0' ++ digits }
+  if decimals == 0 { return before ++ Text(digits) }
+  let point = digits.count - decimals
+  let fraction = digits.slice(point, digits.count)
+  before ++ Text(digits.slice(0, point) ++ '.' ++ fraction)
 }
 
 // `n` as an integer of type `I`.

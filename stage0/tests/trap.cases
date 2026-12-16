@@ -41,3 +41,4 @@ trap/main.tsugi line 71: `!` found nil
 trap/main.tsugi line 75: `!` found nil
 trap/main.tsugi line 79: `!` found nil
 trap/main.tsugi line 83: index out of range
+trap/main.tsugi line 85: text(decimals:) takes 0 or more

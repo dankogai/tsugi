@@ -1741,3 +1741,10 @@ could not be read back from what it had written of itself, and a `BigFloat`
 had a `hex` and no `text(radix: 16)`. A complex number now cuts its text in
 two and lets the type of its parts read each half, so that fractions came
 along for nothing.
+
+Of two things the list of what was left had besides, Dan kept one:
+"`.text(decimals:n)` is nice." The other was `[1, 2, 3].sum`, which first lost
+its place among the properties, "It is NOT AN COMPUTED PROPERTY. `[1,2,3].sum()`
+is it", and once made was taken out again: "That is not special enough since it
+can handle only numbers." It is `reduce(0) { a, v in a + v }`, and a product is
+`reduce(1) { a, v in a * v }`.

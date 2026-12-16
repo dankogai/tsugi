@@ -192,6 +192,9 @@ say("1: ", BigFloat(text: "0.1") * 3, " ", 0.1 * 3.0)
   exponent, which `sign: true`, `prefix: true` and `expsign: true` put there, as
   [those of a `Float64`](../documents/FloatingPoint.md#choosing-the-form-xtext)
   do. `sign: true` alone writes `+0.1`.
+- `x.text(decimals: 30)` has 30 digits after the point, as [that of a
+  `Float64`](../documents/FloatingPoint.md#so-many-decimals-xtextdecimals-n)
+  has: `BigFloat::pi.text(decimals: 30)` is `3.141592653589793238462643383280`.
 
 ## Complex numbers
 

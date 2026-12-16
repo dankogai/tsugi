@@ -260,3 +260,17 @@ say("58: ", same.every {
     $0.hex == b.hex
 })
 BigFloat::precision = kept
+
+// So many digits after the point, as a Float64 has them.
+let numbers = [0.1, 123.456, -5.5, 0.00048828125, 1e22, -0.001, 2.5]
+say("59: ", numbers.every { x in
+  (0 ..< 12).every { n in
+    let t = x.text(decimals: n)
+    t == BigFloat(x).text(decimals: n) && t == BigRat(x).text(decimals: n)
+  }
+})
+say("60: ", BigFloat::pi.text(decimals: 30), ' ',
+  BigFloat(0).text(sign: true, decimals: 1), ' ',
+  BigFloat(1).shifted(by: -1000000000000).text(decimals: 3), ' ',
+  (-BigFloat::infinity).text(decimals: 3), ' ',
+  BigFloat::nan.text(decimals: 3))

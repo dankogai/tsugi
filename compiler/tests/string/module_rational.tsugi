@@ -177,3 +177,12 @@ say("58: ", 0.5.bigRat, ' ', U8(200).bigRat, ' ', (1n << 70).bigRat)
 // The nearest Float32, and not that to the nearest Float64.
 let nearly = 1 + (1n.over(1n << 24)) + 1n.over(1n << 80)
 say("59: ", F32(nearly).hex, ' ', F32(F64(nearly)).hex)
+
+// In decimal, with so many digits after the point.
+let aThird = 1n.over(3)
+say("60: ", aThird.text(decimals: 5), ' ', (-aThird).text(decimals: 0), ' ',
+  (-2n.over(3)).text(decimals: 1), ' ', aThird.text(sign: true, decimals: 2))
+say("61: ", 5.over(2).text(decimals: 0), ' ',
+  5.over(2).text(decimals: 3, sign: true), ' ', BigRat::nan.text(decimals: 2),
+  ' ', (-BigRat::infinity).text(decimals: 2), ' ',
+  BigRat(text: "1.005").text(decimals: 2))

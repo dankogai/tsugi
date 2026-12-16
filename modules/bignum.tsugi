@@ -18,7 +18,8 @@
 //
 // After dankogai/swift-bignum's BigFloat.swift.
 use {
-  BigFloatingPoint, BigRat, RealNumber, complexOf, complexRatio, written,
+  BigFloatingPoint, BigRat, RealNumber, complexOf, complexRatio, fixedText,
+  written,
 } from './rational.tsugi'
 
 // `mantissa * 2 ** scale`. What the functions here make has an odd mantissa,
@@ -484,7 +485,21 @@ export extend BigFloat {
     radix:I64 = 10,
     prefix:Bool = false,
     expsign:Bool = false,
-  ):Text { .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign) }
+    decimals:I64 = I64::min,
+  ):Text {
+    if decimals != I64::min { return .textDecimals(decimals, sign: sign) }
+    .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
+  }
+  // `x.text(decimals: 2)`: so many digits after the point, of the number
+  // exactly, the last one rounded and a half going away from zero.
+  let .textDecimals(decimals:I64, sign:Bool = false):Text {
+    // A number too small to have any of them is not written out first.
+    var x = self
+    if .isFinite && decimals >= 0 && size(self) / 4 < -decimals - 1 {
+      x = BigFloat(-decimals * 4 - 4, BigInt(.signum))
+    }
+    fixedText(x.bigRat, decimals, sign)
+  }
   let .textPrefix(
     prefix:Bool,
     radix:I64 = 10,

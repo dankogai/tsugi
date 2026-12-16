@@ -247,6 +247,25 @@ say("3: ", length([x, x], 256).den.bitWidth)
 is `(+0x1n/0x3n)`. Both read back as the number, and so do those of a complex
 number: `Complex<BigRat>("((1n/3n)+(2n/3n).i)")`.
 
+`x.text(decimals: 2)` is the number in decimal, with so many digits after the
+point, as [that of a
+`Float64`](../documents/FloatingPoint.md#so-many-decimals-xtextdecimals-n) is:
+the last one rounded, and a half going away from zero.
+
+```typescript
+use { BigRat } from './modules/rational.tsugi'
+
+let third = 1n.over(3)
+say("0: ", third, " ", third.text(decimals: 5), " ", (-third).text(decimals: 1))
+let price = BigRat(text: "1.005")
+say("1: ", price.text(decimals: 2), " ", 1.005.text(decimals: 2))
+```
+
+```text
+0: (1n/3n) 0.33333 -0.3
+1: 1.01 1.00
+```
+
 ## See also
 
 - [`bignum.md`](bignum.md): `BigFloat`, which rounds and is written in decimal

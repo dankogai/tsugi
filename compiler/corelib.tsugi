@@ -1184,6 +1184,12 @@ extend Float64 {
     floatText(self, 17, radix, sign, prefix, expsign)
   }
 
+  // `x.text(decimals: n)`: `n` digits after the point, of the number as it
+  // is exactly, the last one rounded and a half going away from zero.
+  let .textDecimals(decimals:I64, sign:Bool = false):Text {
+    fixedText(self, decimals, sign)
+  }
+
   // `x.text(sign: s)`, `x.text(prefix: p)` and `x.text(expsign: e)`,
   // the arguments in any order: `radix` is 10 when it is not given.
   let .textSign(
@@ -1191,7 +1197,9 @@ extend Float64 {
     radix:I64 = 10,
     prefix:Bool = false,
     expsign:Bool = false,
+    decimals:I64 = I64::min,
   ):Text {
+    if decimals != I64::min { return .textDecimals(decimals, sign: sign) }
     .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
   }
   let .textPrefix(
@@ -1253,12 +1261,17 @@ extend Float32 {
   ):Text {
     floatText(F64(self), 9, radix, sign, prefix, expsign)
   }
+  let .textDecimals(decimals:I64, sign:Bool = false):Text {
+    fixedText(F64(self), decimals, sign)
+  }
   let .textSign(
     sign:Bool,
     radix:I64 = 10,
     prefix:Bool = false,
     expsign:Bool = false,
+    decimals:I64 = I64::min,
   ):Text {
+    if decimals != I64::min { return .textDecimals(decimals, sign: sign) }
     .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign)
   }
   let .textPrefix(
@@ -4337,6 +4350,61 @@ let floatText(
     i += 1
   }
   textOf(bytes(out))
+}
+
+// `x` with `decimals` digits after the point, and none and no point for 0.
+// It is `m / 2^k` or `m * 2^k`, and `m * 5^p / 2^(k - p)` is that times 10^p.
+let fixedText(x:F64, decimals:I64, sign:Bool):Text {
+  if decimals < 0 { trap(\'text(decimals:) takes 0 or more\') }
+  if x != x { return textOf(\'nan\') }
+  let before = if floatBits(x) < 0 { \'-\' } else if sign { \'+\' } else { \'\'\
+ }
+  if abs64(x) == 1.0 / 0.0 { return textOf(before ++ \'inf\') }
+  let bits = floatBits(x) & I64::max
+  let field = bits >> 52
+  let e = if field == 0 { -1074 } else { field - 1075 }
+  var m = bits & 0xf_ffff_ffff_ffff
+  if field != 0 { m = m | 0x10_0000_0000_0000 }
+  // The most are the 767 digits of the greatest of the subnormal numbers.
+  var limbs = array(90, { i in 0 })
+  limbs[0] = m % 1000000000
+  limbs[1] = m / 1000000000
+  var n = trimLimbs(limbs, 2)
+  for _ in 0 ..< e { n = mul(var limbs, n, 2, 0) }
+  let places = if e > 0 { 0 } else if decimals < -e { decimals } else { -e }
+  for _ in 0 ..< places { n = mul(var limbs, n, 5, 0) }
+  var down = if e > 0 { 0 } else { -e - places }
+  // Half of what is divided by is added, when there is but one 2 to go.
+  while down > 1 {
+    let by = if down > 30 { 29 } else { down - 1 }
+    let _ = div(var limbs, n, 1 << by)
+    n = trimLimbs(limbs, n)
+    down = down - by
+  }
+  if down == 1 {
+    n = mul(var limbs, n, 1, 1)
+    let _ = div(var limbs, n, 2)
+    n = trimLimbs(limbs, n)
+  }
+  var digits:[Byte] = []
+  for i in 0 ..< n {
+    var v = limbs[i]
+    for _ in 0 ..< 9 {
+      digits.push(Byte(48 + v % 10))
+      v = v / 10
+    }
+  }
+  while digits.count <= places { digits.push(Byte(48)) }
+  while digits.count > places + 1 && digits[digits.count - 1] == Byte(48) {
+    let _ = digits.pop()
+  }
+  digits.reverse()
+  let all = bytes(digits)
+  let whole = all.slice(0, all.count - places)
+  if decimals == 0 { return textOf(before ++ whole) }
+  let rest = bytes(array(decimals - places, { i in Byte(48) }))
+  let fraction = all.slice(all.count - places, all.count) ++ rest
+  textOf(before ++ whole ++ \'.\' ++ fraction)
 }
 extend U8:Printable { let .text():Text { I64(self).text() } }
 extend U8 {

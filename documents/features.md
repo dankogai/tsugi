@@ -69,6 +69,7 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   and so does the exponent unless it is zero: `+0x1.8p+1`, `-0x1p-3`,
   `+0x1p0`, `-0x0p0`. It is short for `x.text(radix: 16, sign: true,
   prefix: true, expsign: true)`, each of which may be left out
+- `x.text(decimals: 2)` is the float with two digits after its point, `3.00`
 - `n.text(radix: 16)` is an integer in another base, 2 to 36, and `n.hex`,
   `n.oct` and `n.bin` are short for that with `sign: true, prefix: true`:
   `42.hex` is `+0x2a` and `0.hex` is `0x0`

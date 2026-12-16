@@ -1,0 +1,19 @@
+// A float is written with a point, `.0` where it has no fraction, unless it
+// has an exponent. The numbers of a JSON are written as JavaScript does.
+let main() {
+  let some:F64? = .some(3.0)
+  say('0: ', 1.0, ' ', -1.0, ' ', 0.0, ' ', -0.0, ' ', 1e0, ' ', 100.0)
+  say('1: ', F32(1.0), ' ', F32(-0.0), ' ', F32(16777216.0), ' ', F32(0.5))
+  say('2: ', 1e16, ' ', 1e17, ' ', 1e-4, ' ', 1e-5, ' ', F32(1e20))
+  say('3: ', F64::nan, ' ', F64::infinity, ' ', -F32::infinity)
+  say('4: ', 1.0.hex, ' ', (-0.0).hex, ' ', 2.0.text(radix: 16))
+  say('5: ', 2.0.text(sign: true), ' ', (-2.0).text(sign: true), ' ',
+    F32(2.0).text(radix: 10), ' ', 1e17.text(sign: true))
+  say('6: ', [1.0, 2.5], ' ', (1.0, 2), ' ', some, ' ',
+    Complex(1.0), ' ', VF64x2(1.0, 2.0))
+  say('7: ', Text(4.0), ' ', 4.0.toString(), ' ', 4.0.text().count)
+  say('8: ', JSON.array([.number(1.0), .number(-0.0), .number(1.5),
+    .number(1e21)]))
+  say('9: ', SION.float(1.0), ' ', SION.float(1.0).toYAML(), ' ',
+    F64(1.0.text()) == 1.0)
+}

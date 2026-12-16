@@ -158,6 +158,7 @@ extend World {
       s^.usedIds.slice(0, s^.usedIds.count),
       names: s^.usedNames.slice(0, s^.usedNames.count),
       fulls: s^.usedFulls.slice(0, s^.usedFulls.count),
+      temps: s^.count << 32,
     )
     // The modules it uses that the World has not loaded come before it.
     var program = ast.Program()

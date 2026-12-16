@@ -55,8 +55,8 @@ let main() {
 | `typenameOf(x)`               | `Text`                     | the name of the type of `x`, as [Sys.md](Sys.md#typenameof) has it |
 
 A type's name called as a function converts to that type: `I64(x)`,
-`U8(x)`, `F64(x)`, `Byte(n)`, `Set(xs)`, `Text(x)`. Those are listed with their
-types, [further down](#types-and-conversions).
+`U8(x)`, `F64(x)`, `Byte(n)`, `Set(xs)`, `Text(x)`. A number type takes a number
+of any other that is not complex. Those are listed with their types, [further down](#types-and-conversions).
 
 ## Two kinds of name
 
@@ -103,7 +103,7 @@ let main() {
 
 ```text
 0: log: starting
-1: 1
+1: 1.0
 [0, 10, 20]
 2: 4
 ```
@@ -458,7 +458,7 @@ let main() {
 0: 3
 1: 44
 2: 3.5
-3: 1500
+3: 1500.0
 4: A
 5: 2
 ```

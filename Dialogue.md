@@ -1670,3 +1670,50 @@ has a page beside it, and the others point there. Writing them found what the
 tests had not: `for p in U8::primes`, the first thing that one would write, was
 "unknown variable or module `primes`". `for` looks at what is no array twice,
 and the second time it no longer knew what the name had meant.
+
+"`N::primes` should be `N::primes(from:N=2)`", Dan wrote of `prime`. It had
+been a property of the type, as in swift-bignum and kelvin, and began at 2
+whatever one wanted: now `I64::primes(from: 100)` begins with 101.
+
+Dan tried the fractions in a complex number: `(0n.over(1n)) + (1n.over(1n)).i`
+had "no field `i`", where "I am expecting the same result as"
+`Complex(0n.over(1n), 1n.over(1n))`. `.i` had been given to the two floats by
+name, and is now every `FloatingPoint`'s; and what stands beside a complex
+number is made one if it is of the type of the parts, not only if it is a
+number of the core's. The sum then came out of `Float64`s, with a third that
+was none, so sums and `==` now go by the parts.
+Products still did not.
+
+That was the next request: "Add `BigFloatingPoint` trait that provides an
+optional `:precision` argument", so that one writes `sqrt(bx, precision:256)`,
+and "`BigComplex` trait as the same manner, like `sqrt(bx+by.i,
+precision:256)`". The traits are in the modules, where Dan wanted them. But
+`sqrt` is the core's and knows no `precision`, and a module that brought its own
+would have taken `sqrt(2.0)` away. So the rule by which `xs.prefix(while: f)`
+finds `prefixWhile` was widened: a function given a name that it has no
+parameter of asks the type of its first argument. And a complex number of
+`BigFloat`s no longer works in `Float64` when nothing is said: its type is asked
+first, and only says nothing where it is a `Float64` or a `Float32`.
+
+Claude had shown the new trait with a `let (bx, by) = ...` at the top of a file,
+and Dan tried it: "looks like we have yet to support `let (x, y) = (3, 4)`
+construct". It was there in a block, and the reference said that it was "not the
+top level", with no reason given. There was none, and now it works there, with
+`var` and `export` as well.
+
+"BigFloat(1.0) doesn't work while BigFloat(1) does. THAT IS ABSURD!! Check
+number constructors!!" Neither did, when Claude tried them, which was no better:
+`BigFloat(x)` meant the first of its two fields. So every type was given every
+number, and the table had holes in the core as well. `F64(1)` was a number and
+`F64(1.0)` an error, since a `Float64` needs no converting; `F32` took no
+`BigInt` and `BigInt` no `Float32`; `Complex(1.0)` missed a field, and
+`Complex<F32>(text)` read a `Complex<F64>` without a word. Now a number's type
+takes any number that is not complex. A module's type joins in with a function
+named `from`, as `T(label: x)` had long been `fromLabel`.
+
+"When you stringify a floating-point value, do not omit `.0` even if the value
+has no fractional part, unless it has exponent like `1e0` and `-0x0p0`." So
+`say(1.0)` writes `1.0`. A `Complex` had always written its parts so, and YAML
+and TOML their floats, each with a helper of its own; now the text of a float
+does it, and the helpers are gone. A `JSON` still writes `1`, for JSON has one
+kind of number, and JavaScript writes it so.

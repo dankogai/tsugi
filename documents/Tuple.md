@@ -73,6 +73,9 @@ let main() {
 
 - `let (a, b) = t` and `var (a, b) = t` declare a variable for each
   member; `_` in place of a name declares none, and parentheses nest.
+  At the top of a file it declares [top-level
+  variables](reference.md#top-level-variables), and after `export` each of
+  them is exported.
 - `(a, b) = t` assigns each member to what stands in its place. The right
   side is worked out whole before anything is assigned, so
   `(x, y) = (y, x)` swaps `x` and `y`.

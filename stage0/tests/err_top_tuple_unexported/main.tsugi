@@ -1,0 +1,2 @@
+use config
+say(config.secret)

@@ -34,7 +34,7 @@ let main() {
 0: 0.30000000000000004
 1: 0.3333333333333333
 2: 1e+23
-3: 3
+3: 3.0
 4: inf
 5: -inf
 6: nan
@@ -68,7 +68,7 @@ names: `F64::pi` or `Float64::pi`. `Float32` has the same, as `F32`s.
 
 | Constant        | Is                         | Prints as              |
 | --------------- | -------------------------- | ---------------------- |
-| `F64::zero`     | zero, with a positive sign | `0`                    |
+| `F64::zero`     | zero, with a positive sign | `0.0`                  |
 | `F64::nan`      | not a number               | `nan`                  |
 | `F64::infinity` | above every number         | `inf`                  |
 | `F64::pi`       | π                          | `3.141592653589793`    |
@@ -138,10 +138,10 @@ let main() {
 
 ```text
 0: (1.5, -1.5, 1.5)
-1: (-1, -1)
-2: (1, 3.469446951953614e-18)
-3: (nan, nan, 2)
-4: 5
+1: (-1, -1.0)
+2: (1.0, 3.469446951953614e-18)
+3: (nan, nan, 2.0)
+4: 5.0
 5: (1.5, 0.25)
 ```
 
@@ -186,16 +186,16 @@ let main() {
 
 ```text
 0: 1.4142135623730951
-1: 5
+1: 5.0
 2: 2.5
-3: 3
-4: 2
-5: -2
-6: 3
-7: 2
+3: 3.0
+4: 2.0
+5: -2.0
+6: 3.0
+7: 2.0
 8: 1.5
 9: 2.5
-10: -3
+10: -3.0
 11: nan
 ```
 
@@ -247,15 +247,15 @@ let main() {
 
 ```text
 0: 0.49999999999999994
-1: -1
+1: -1.0
 2: 2.356194490192345
 3: 2.718281828459045
-4: 1
-5: 3
+4: 1.0
+5: 3.0
 6: 1.4142135623730951
-7: -3
-8: 5
-9: -0
+7: -3.0
+8: 5.0
+9: -0.0
 10: 3
 11: 0.5235988
 ```
@@ -451,7 +451,7 @@ let main() {
 0: 3.5
 1: 3
 2: -3
-3: 9007199254740992
+3: 9007199254740992.0
 ```
 
 - `F64(n)` gives the float nearest to the integer `n`. Integers beyond 2⁵³
@@ -477,10 +477,10 @@ let main() {
 
 ```text
 0: 1.5
-1: -20
+1: -20.0
 2: inf
 3: nan
-4: 9007199254740992
+4: 9007199254740992.0
 ```
 
 - `sign` is `1` or `-1`, and `0` makes `nan`, whatever the rest. Of any
@@ -568,20 +568,23 @@ same float, as JavaScript, Swift and Python do, laid out as C's
   nearest the float is written. Seventeen always do, so none is longer.
 - If the decimal exponent is from -4 to 16 the number is written plainly;
   otherwise it is written with `e`, a signed exponent of at least two digits.
+- A number written plainly always has a point, with `.0` where it has no
+  fraction: `1.0` is written `1.0`, and only an integer `1`. One with an
+  exponent has none to add, `1e+17`, nor has a hex float, `+0x1p0`.
 - A minus sign for negative numbers, including negative zero; no plus sign.
 
 | Value                  | Printed                   |
 | ---------------------- | ------------------------- |
-| `1.0`                  | `1`                       |
+| `1.0`                  | `1.0`                     |
 | `0.1`                  | `0.1`                     |
 | `0.1 + 0.2`            | `0.30000000000000004`     |
-| `100000.0`             | `100000`                  |
-| `1e16`                 | `10000000000000000`       |
+| `100000.0`             | `100000.0`                |
+| `1e16`                 | `10000000000000000.0`     |
 | `1e17`                 | `1e+17`                   |
 | `0.0001`               | `0.0001`                  |
 | `0.00001`              | `1e-05`                   |
 | `1e23`                 | `1e+23`                   |
-| `-0.0`                 | `-0`                      |
+| `-0.0`                 | `-0.0`                    |
 | the largest float      | `1.7976931348623157e+308` |
 | the smallest above 0   | `5e-324`                  |
 | `1.0 / 0.0`            | `inf`                     |
@@ -709,12 +712,12 @@ let main() {
 ```
 
 ```text
-0: 42
+0: 42.0
 1: 3.25
 2: -0.001
-3: 3
+3: 3.0
 4: -inf
-5: 9007199254740992
+5: 9007199254740992.0
 6: inf
 7: nan
 ```

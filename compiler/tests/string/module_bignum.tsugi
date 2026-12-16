@@ -1,6 +1,6 @@
 // modules/bignum.tsugi, which bootstrap/test.sh puts beside the tests.
-use { BigFloat } from './modules/bignum.tsugi'
-use { BigRat } from './modules/rational.tsugi'
+use { BigComplex, BigFloat } from './modules/bignum.tsugi'
+use { BigRat, Rational, RealNumber } from './modules/rational.tsugi'
 
 let two:BigFloat = 2
 let third = 1 / BigFloat(text: "3")
@@ -108,3 +108,80 @@ say("26: ", norm([1.5 * two, 4]), ' ', norm([3.0, 4.0]))
 let r = BigFloat::random(third, two, Random::stream(seed: 1))
 say("27: ", third <= r && r < two, ' ',
   r == BigFloat::random(third, two, Random::stream(seed: 1)))
+
+// A complex number of them: sums and `==` are exact.
+let tenth = BigFloat(text: "0.1")
+let z = tenth + tenth.i
+say("28: ", z, ' ', z == Complex(tenth, tenth), ' ', z + tenth, ' ', 1 - z)
+
+// BigComplex: a `precision` for the functions of one, of either type.
+let w = BigFloat(text: "1.5") + BigFloat(text: "-2").i
+let names:[(Text, (Complex<BigFloat>, I64):Complex<BigFloat>)] = [
+  ("acos", { z, p in acos(z, precision: p) }),
+  ("acosh", { z, p in acosh(z, precision: p) }),
+  ("asin", { z, p in asin(z, precision: p) }),
+  ("asinh", { z, p in asinh(z, precision: p) }),
+  ("atan", { z, p in atan(z, precision: p) }),
+  ("atanh", { z, p in atanh(z, precision: p) }),
+  ("cos", { z, p in cos(z, precision: p) }),
+  ("cosh", { z, p in cosh(z, precision: p) }),
+  ("exp", { z, p in exp(z, precision: p) }),
+  ("log", { z, p in log(z, precision: p) }),
+  ("sin", { z, p in sin(z, precision: p) }),
+  ("sinh", { z, p in sinh(z, precision: p) }),
+  ("sqrt", { z, p in sqrt(z, precision: p) }),
+  ("tan", { z, p in tan(z, precision: p) }),
+  ("tanh", { z, p in tanh(z, precision: p) }),
+]
+for (name, f) in names {
+  let z = f(w, 200)
+  // Less precise ones are that rounded, and near what the Float64s give.
+  let far = (z - f(w, 90)).abs.f64 / z.abs.f64
+  say("29: ", name, ' ', z.real.round(precision: 80), ' ',
+    z.imag.round(precision: 80), ' ', far < 1e-26)
+}
+say("30: ", sqrt(w) == sqrt(w, precision: 128), ' ', w.sqrt(precision: 20))
+say("31: ", pow(w, w, precision: 40), ' ', w ** w == w.pow(w, precision: 128))
+say("32: ", w * w, ' ', w / w, ' ', w.div(w * w, precision: 20), ' ',
+  w.times(w, precision: 3), ' ', w.plus(1 + w, precision: 3), ' ',
+  w.minus(w.round(precision: 1), precision: 3))
+say("33: ", w.abs(precision: 20), ' ', w.arg(precision: 20), ' ', w.abs)
+let spin<Z:BigComplex>(z:Z):Z {
+  exp(z, precision: 64).times(z, precision: 64)
+}
+say("34: ", spin(w), ' ', spin(1n.over(3) + 1n.over(3).i).f64)
+let most = BigFloat::infinity
+let vast = BigFloat(text: "1e1000000")
+let none = BigFloat::zero
+say("35: ", log(most + most.i), ' ', atan(most + tenth.i), ' ',
+  w / (none + none.i), ' ', w / (most + none.i))
+say("36: ", log(vast + vast.i), ' ', sqrt(vast - vast.i), ' ', asin(vast + w))
+say("37: ", acos(2 + none.i), ' ', atanh(2 + none.i), ' ', atan(2 * tenth.i))
+say("38: ", Complex(abs: 2 * two, arg: BigFloat::pi / 4), ' ',
+  (1 + two.i) ** (-2 + none.i))
+
+// A BigFloat of any number that is not complex, and those of it.
+let count = 7
+let half = F32(0.5)
+let seventh = 1n.over(7)
+say("39: ", BigFloat(1), ' ', BigFloat(1.0), ' ', BigFloat(-0.1), ' ',
+  BigFloat(count), ' ', BigFloat(U64::max), ' ', BigFloat(half), ' ',
+  BigFloat(3n), ' ', BigFloat(seventh), ' ', BigFloat(BigFloat(2)))
+say("40: ", BigFloat(seventh, precision: 20), ' ',
+  BigFloat(count, precision: 2), ' ', BigFloat("0.1", precision: 20), ' ',
+  BigFloat("0.1") == BigFloat(text: "0.1"), ' ', BigFloat("x"))
+let long = (1n << 300) + 1
+say("41: ", BigRat(BigFloat(long)) == BigRat(long), ' ',
+  BigFloat(F64::nan), ' ', BigFloat(-F64::infinity))
+say("42: ", F64(BigFloat(seventh)), ' ', F32(BigFloat(seventh)), ' ',
+  I64(BigFloat(-7.9)), ' ', U8(BigFloat(255.5)), ' ', BigInt(BigFloat(1e20)),
+  ' ', F32(BigFloat("1e999999999")), ' ', F32(BigFloat("-1e-45")))
+say("43: ", Complex(BigFloat(2)), ' ', Complex<BigFloat>(1), ' ',
+  Complex<BigFloat>(0.5), ' ', Complex<BigFloat>(count), ' ',
+  Complex<BigFloat>(seventh), ' ', Complex<F32>(BigFloat(seventh)))
+
+// A program's own number joins them by one property.
+struct Cents { .n:I64 }
+extend Cents:RealNumber { let .bigRat:BigRat { BigInt(.n).over(100) } }
+say("44: ", BigFloat(Cents(1250)), ' ', BigRat(Cents(1250)), ' ',
+  Rational<I64>(Cents(5)), ' ', Complex<BigFloat>(Cents(25)))

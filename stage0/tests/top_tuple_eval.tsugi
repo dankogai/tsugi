@@ -1,0 +1,12 @@
+// A tuple taken apart at the top of a piece: its variables are there for
+// the pieces that follow.
+var w = World()
+let show(src:Bytes) { say(src, ' => ', w.eval(Text(src))) }
+
+show('let (x, y) = (3, 4)')
+show('x + y')
+show('var (a, (b, _)) = (x * 2, (y * 2, 0)); a + b')
+show('(a, b) = (b, a)')
+show('let (u, v) = (a, b); (u, v)')
+show('let (u, v, z) = (1, 2)')
+show('(u, v)')

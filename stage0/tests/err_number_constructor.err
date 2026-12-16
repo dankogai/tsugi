@@ -1,0 +1,1 @@
+err_number_constructor.tsugi:2:9: error: argument 1 of `F32` must be a number, Bytes or Text, found Complex<Float64>

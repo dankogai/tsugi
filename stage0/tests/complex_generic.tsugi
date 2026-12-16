@@ -1,0 +1,39 @@
+// `x.i` is of any FloatingPoint, and a value of the type that `fromReal`
+// takes is made one beside the other, on either side.
+let make<F:FloatingPoint>(x:F, y:F):Complex<F> { x + y.i }
+let turn<F:FloatingPoint>(x:F, z:Complex<F>):[Complex<F>] {
+  [x + z, z + x, x - z, z - x, x * z, z * x, x / z, z / x]
+}
+
+struct Cents { .n:I64 }
+struct Purse { .cents:Cents, .coins:I64 }
+extend Purse {
+  let ::fromReal(c:Cents):Purse { Purse(cents: c, coins: 1) }
+  let .plus(p:Purse):Purse {
+    Purse(cents: Cents(n: .cents.n + p.cents.n), coins: .coins + p.coins)
+  }
+}
+extend Cents {
+  let .plus(c:Cents):Cents { Cents(n: .n + c.n) }
+}
+
+let main() {
+  say('0: ', make(1.0, 2.0), ' ', make(F32(0.1), F32(0.2)))
+  for z in turn(2.0, 1.0 + 1.0.i) { say('1: ', z) }
+  for z in turn(F32(0.1), make(F32(1.0), F32(3.0))) { say('2: ', z) }
+  let c = Cents(n: 5)
+  let p = Purse(cents: Cents(n: 10), coins: 2)
+  let a = c + p
+  let b = p + c
+  say('3: ', a.cents.n, ' ', a.coins, ' ', b.cents.n, ' ', b.coins)
+  say('4: ', (c + c).n, ' ', (p + p).coins)
+  var q = p
+  q += c
+  say('5: ', q.cents.n, ' ', q.coins)
+  // Equal by their parts.
+  let inf = 1.0 / 0.0
+  let nan = 0.0 / 0.0
+  say('6: ', inf + 1.0.i == inf + 1.0.i, ' ', inf + 1.0.i == -inf + 1.0.i)
+  say('7: ', nan + 1.0.i == nan + 1.0.i, ' ', 0.0.i == -(0.0.i))
+  say('8: ', -(0.0 + 1.0.i), ' ', conj(1.0 + 0.0.i))
+}

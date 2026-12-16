@@ -47,14 +47,23 @@ and of a `BigRat`:
 
 | Written                       | Is                                                        |
 | ----------------------------- | --------------------------------------------------------- |
+| `BigRat(x)`                   | the same number as `x`, of any type that is not complex: `BigRat(1)`, `BigRat(0.5)`, `BigRat(n)` |
 | `BigRat(text: "0.1")`         | the number that the text writes, exactly: `(1n/10n)`      |
 | `BigRat::parse("0.1")`        | a `BigRat?` of it                                         |
-| `let r:BigRat = 0.5`, `BigRat(f64: x)` | a `Float64`, exactly: `0.1` is `(3602879701896397n/36028797018963968n)` |
+| `let r:BigRat = 0.5`          | a `Float64`, exactly: `0.1` is `(3602879701896397n/36028797018963968n)` |
 | `r.bigRat`                    | any `Rational` as a `BigRat`                              |
 
 - What is read is a whole number, a decimal, `1.5e-3`, or a hex float,
   `0x1.8p1`; two of them with a `/` between; `inf` or `nan`; and any of
   these in parentheses, so that `r.text()` reads back as `r`.
+- `Rational<I64>(x)` is the same of any other integer type, and traps if a part
+  does not fit.
+- [`BigFloat(r)`](bignum.md#making-one) is the nearest `BigFloat` to a `BigRat`,
+  `F64(r)` and `F32(r)` the nearest of those, and `BigInt(r)` and `I64(r)` are
+  what it is without its fraction, `r.whole`.
+- What `BigRat(x)` takes is a `RealNumber`, the trait of the module that asks for
+  `x.bigRat`. Every integer and float has it, so `0.5.bigRat` is `(1n/2n)`, and
+  a program's type can: `extend Money:RealNumber { let .bigRat:BigRat { ... } }`.
 - `BigRat(text: s)` is nan where `s` writes no number, and
   `BigRat::parse(s)` is `nil`. So it is with more than 100,000 zeros,
   `1e100001`, which would be a number of that many digits.
@@ -143,7 +152,7 @@ say("5: ", 8n.over(27) ** x, " ", x ** 1000 == x.power(1000))
 ```
 
 ```text
-0: (1n/1n) 1
+0: (1n/1n) 1.0
 1: (21443n/65536n) (43293n/262144n)
 2: (3217n/1024n) (3217n/1024n)
 3: true
@@ -156,10 +165,7 @@ say("5: ", 8n.over(27) ** x, " ", x ** 1000 == x.power(1000))
 - What is not is the nearest fraction whose denominator is a power of 2 and
   whose numerator has `precision` bits. That is 128 unless the module's
   variable says otherwise, `rational.precision = 256`.
-- Each function takes another precision for one call, as a function of the
-  number: `x.sin(precision: 256)`, `x.sqrt(precision: 64)`,
-  `x.log(precision: 64)` and so on, and of two numbers
-  `x.pow(to: y, precision: 64)` and `y.atan2(over: x, precision: 64)`.
+- Each function takes another precision for one call, as below.
 - `BigRat::pi` is to `precision` bits, `BigRat::piTo(256)` to as many as it
   says, and `BigRat::ln2To(256)` is the natural logarithm of 2.
 - `x.round(precision: 64)` is the nearest of 64 bits. Exact arithmetic makes
@@ -174,12 +180,63 @@ say("5: ", 8n.over(27) ** x, " ", x ** 1000 == x.power(1000))
   least above 0 are 0.
 - `e ** x` past 2^(2^26) is infinite, and below one over that 0. The sine of an
   angle past 2^65536 is nan.
-- A [`Complex`](../documents/Complex.md) of them does its arithmetic and has
-  its functions by way of `Float64`, and has no more precision than that.
+- A [`Complex`](../documents/Complex.md) of them, `1n.over(2) + 1n.over(3).i`,
+  is exact in its arithmetic, in a whole power of up to 16,384 bits and where a
+  root is rational, and its functions have `precision` bits. With
+  [`bignum`](bignum.md#complex-numbers) a call can say how many.
 
 The values were compared with those of mpmath, 12,080 of them at 1 to 333 bits.
 Each is the nearest of so many bits, but for one that is closer than 2^-40 of
 its last bit to halfway between two.
+
+## BigFloatingPoint
+
+`BigRat` is also a `BigFloatingPoint`, and so is the
+[`BigFloat`](bignum.md) of `bignum`. It is the trait of the module for a
+`FloatingPoint` whose functions and arithmetic take a `precision`, the
+significant bits of what they give. Left out, it is the type's own.
+
+```typescript
+use { BigFloatingPoint } from './modules/rational.tsugi'
+
+let x = 2n.over(1)
+let third = 1n.over(3)
+say("0: ", sqrt(x, precision: 16), " ", x.sqrt(precision: 16))
+say("1: ", pow(x, third, precision: 16), " ", third.plus(1, precision: 8))
+
+// The length of a vector, of any such type.
+let length<F:BigFloatingPoint>(xs:[F], precision:I64):F {
+  let sum = xs.map({ $0 * $0 }).reduce(F::fromF64(0.0), { $0 + $1 })
+  sqrt(sum, precision: precision)
+}
+say("2: ", length([x, 3n.over(1), 6n.over(1)], 64))
+say("3: ", length([x, x], 256).den.bitWidth)
+```
+
+```text
+0: (46341n/32768n) (46341n/32768n)
+1: (41285n/32768n) (171n/128n)
+2: (7n/1n)
+3: 255
+```
+
+| Written                                              | Is                                |
+| ---------------------------------------------------- | --------------------------------- |
+| `sqrt(x, precision: p)`, `x.sqrt(precision: p)`      | the root of `p` bits; and so `acos` `acosh` `asin` `asinh` `atan` `atanh` `cbrt` `cos` `cosh` `exp` `expm1` `log` `log10` `log1p` `log2` `sin` `sinh` `tan` `tanh` |
+| `pow(x, y, precision: p)`, `x.pow(y, precision: p)`  | and of two: `atan2(y, x, precision: p)` and `hypot(x, y, precision: p)` |
+| `x.plus(y, precision: p)`                            | `x + y` rounded once to `p` bits; and so `minus`, `times` and `div` |
+| `x.round(precision: p)`                              | `x` itself, rounded               |
+| `F::piTo(p)`, `F::ln2To(p)`                          | pi and the natural logarithm of 2 |
+
+- `sqrt(x, precision: p)` needs no `use` of its own. `sqrt` is the standard one,
+  and [a name that it has no parameter
+  of](../documents/reference.md#calls-with-names) makes it the function of `x`.
+- What is rational stays exact: `sqrt(4n.over(9), precision: 16)` is `(2n/3n)`.
+  Only `round`, `divided(by:)` and the four of arithmetic always round.
+- A `BigFloatingPoint` is `Comparable`, and has `isNaN`, `isInfinite`,
+  `isFinite`, `isZero`, `signum`, `bitWidth` and `denominator` as well. A type
+  of your own is one by [an extension](../documents/trait.md) that has what the trait
+  asks for in [`rational.tsugi`](rational.tsugi).
 
 ## As text
 

@@ -29,8 +29,20 @@ say("11: ", big - (1n << 200), ' ', big.isSurelyPrime, ' ', big.isProbablePrime)
 say("12: ", (big * big).isPrime, ' ', (big * big.nextPrime).isSurelyPrime)
 say("13: ", (1n << 200) - (1n << 200).prevPrime!)
 
-say("14: ", U8::primes.array())
-say("15: ", I8::primes.array()[30], ' ', U16::primes.array().count)
-say("16: ", I64::primes.prefix(5).array(), ' ',
-  BigInt::primes.prefix(5).array())
-say("17: ", I64::primes.prefix(1000).reduce(0, { a, b in a + b }))
+say("14: ", U8::primes().array())
+say("15: ", I8::primes().array()[30], ' ', U16::primes().array().count)
+say("16: ", I64::primes().prefix(5).array(), ' ',
+  BigInt::primes().prefix(5).array())
+say("17: ", I64::primes().prefix(1000).reduce(0, { a, b in a + b }))
+
+// From a number on: the first is itself, if it is prime.
+say("18: ", I64::primes(from: 100).prefix(3).array(), ' ',
+  I64::primes(from: 101).prefix(2).array(), ' ',
+  I64::primes(from: -5).prefix(2).array())
+say("19: ", U8::primes(from: 240).array(), ' ', U8::primes(from: 252).array(),
+  ' ', U8::primes(from: 255).array(), ' ', I8::primes(from: 127).array())
+say("20: ", U64::primes(from: U64::max - 100).array())
+say("21: ", BigInt::primes(from: (1n << 64) - 59).prefix(2).array())
+let some = I64::primes(from: 2)
+for p in some { if p > 5 { break }; say("22: ", p) }
+say("23: ", some.prefix(2).array())

@@ -298,7 +298,7 @@ let main() {
 1: pi is about 3.14
 2: ready: true
 3: 42
-4: 2500
+4: 2500.0
 ```
 
 Everything `Printable` has `x.text()`, a [`Text`](Text.md), which is

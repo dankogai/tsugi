@@ -1,0 +1,2 @@
+// A Float64 has no `sqrtPrecision`, so the name is one that `sqrt` lacks.
+let main() { say(sqrt(2.0, precision: 5)) }

@@ -1,0 +1,5 @@
+// A Float32 is no part of a Complex<F64>, nor is one Complex of another.
+let sum<F:FloatingPoint, G:FloatingPoint>(x:F, z:Complex<G>):Complex<G> {
+  x + z
+}
+let main() { say(sum(1.0, 2.0.i)) }

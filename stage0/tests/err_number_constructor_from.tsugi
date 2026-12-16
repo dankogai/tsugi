@@ -1,0 +1,4 @@
+struct Pair { .a:I64, .b:I64 }
+extend Pair { let ::from(n:I64, by:I64 = 2):Pair { Pair(n / by, n % by) } }
+say(Pair(7, by: 3).b)
+say(Pair(7, to: 3).b)

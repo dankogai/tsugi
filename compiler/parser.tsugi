@@ -2741,13 +2741,7 @@ extend Parser {
     while !.isOp('}') {
       if (.isKw('let') || .isKw('var')) && .opAt(.i + 1, '(') {
         // `let (a, b) = pair` names the members of a tuple.
-        let mut = .next().text == 'var'
-        let to = .names()
-        let ann = if .accept(':') { Option.some(.typeExpr()) } else { nil }
-        .op('=')
-        let init = .expr()
-        .end()
-        .letTuple(to, init, ann, mut, var stmts)
+        .tupleDecl(.next(), var stmts)
         continue
       }
       if .isKw('async') && .toks[.i + 1].kind == .kw {
@@ -2864,6 +2858,51 @@ extend Parser {
     }
     let t = .expect(.lower, 'a variable name')
     .one(pos: t.pos, name: t.text)
+  }
+
+  // The rest of `let (a, b) = value` or `var (a, b):Type = value`, in a
+  // block or at the top of a file, as the variables that it makes.
+  var .tupleDecl(kw:lexer.Tok, var out:[ast.Stmt]) {
+    let to = .names()
+    let ann = if .accept(':') { Option.some(.typeExpr()) } else { nil }
+    .op('=')
+    let init = .expr()
+    .end()
+    .letTuple(to, init, ann, kw.text == 'var', var out)
+  }
+
+  // Those at the top of a file. The tuple is a hidden one, whose value is
+  // that of a block, where it is made sure to have as many members.
+  var .topTuple(kw:lexer.Tok, exported:Bool) {
+    var made:[ast.Stmt] = []
+    .tupleDecl(kw, var made)
+    for s in made {
+      match s.node {
+        .letStmt(name: name, init: init, mut: mut, arity: arity) => {
+          let value = if arity == 0 { init } else {
+            expression(
+              s.pos,
+              .blockExpr(
+                stmts: [s],
+                tail: .some(expression(s.pos, .varExpr(name: name))),
+              ),
+            )
+          }
+          let g = ast.globalDecl(
+            name: ast.qualify(.modName, name),
+            short: name,
+            mod: .mod,
+            pos: s.pos,
+            ann: nil,
+            init: value,
+            mut: mut,
+          )
+          g.access(exported && !name.startsWith('%'))
+          .program.globals.push(g)
+        }
+        _ => {}
+      }
+    }
   }
 
   var .letTuple(
@@ -3597,19 +3636,20 @@ extend Parser {
     let boxed = .caretCall()
     if boxed { .i += 1 }
     // Values with no name may follow the named ones, for a variadic field,
-    // but never come before them.
+    // but never come before them; or the first alone has none, as in
+    // `BigFloat(x, precision: 64)`.
     var labels:[Bytes] = []
     var bare:[Bool] = []
     let args:[ast.Expr] = if .isOp('(') {
       .list('(', ')', {
-        if let l = .fieldLabel() {
-          if bare.count > 0 {
-            ast.fail(pos, 'name every field of `' ++ name ++ '` or none')
-          }
-          labels.push(l)
-        } else {
-          bare.push(true)
+        let label = .fieldLabel()
+        let named = if let _ = label { true } else { false }
+        if bare.count == 1 && named && labels.count == 0 { labels.push('') }
+        let first = labels.count > 0 && labels[0] == ''
+        if if named { bare.count > 0 && !first } else { first } {
+          ast.fail(pos, 'name every field of `' ++ name ++ '` or none')
         }
+        if let l = label { labels.push(l) } else { bare.push(true) }
         .expr()
       })
     } else {
@@ -4015,10 +4055,14 @@ extend Parser {
           // A file may wait here: `gatherTop` of awaits does the rest,
           // when the whole program is there.
           .inAsync = true
-          let g = .letDecl(kw)
+          if .isOp('(') {
+            .topTuple(kw, exported)
+          } else {
+            let g = .letDecl(kw)
+            g.access(exported)
+            .program.globals.push(g)
+          }
           .inAsync = false
-          g.access(exported)
-          .program.globals.push(g)
         }
         .asyncTaken()
       } else {
@@ -4152,6 +4196,9 @@ export let parse(
   // of each.
   names:[Bytes] = [],
   fulls:[Bytes] = [],
+  // The number of the first tuple taken apart, which no other piece of a
+  // World may have.
+  temps:I64 = 0,
 ):ast.Program {
   var parser = Parser {
     toks: toks,
@@ -4159,6 +4206,7 @@ export let parse(
     mod: ast.module(modName, library, imports, ids, names, fulls),
     program: ast.Program(),
     later: later,
+    temps: temps,
     table: operatorTable(operators ++ [declarations(toks)]),
   }
   parser.run()

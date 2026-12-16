@@ -4,7 +4,7 @@
 //
 //   let two:BigFloat = 2
 //   sqrt(two)                      // 1.41421356237309504880168872420969807857
-//   two.sqrt(precision: 64)        // the same to 64 bits
+//   sqrt(two, precision: 64)       // the same to 64 bits
 //   BigFloat(text: "0.1")          // a tenth, to `BigFloat::precision` bits
 //   BigFloat::pi * two             // exactly twice as much
 //   BigFloat::precision = 256      // for all that follows
@@ -17,7 +17,9 @@
 // The functions are worked out as those of a BigRat, of `rational.tsugi`.
 //
 // After dankogai/swift-bignum's BigFloat.swift.
-use { BigRat, written } from './rational.tsugi'
+use {
+  BigFloatingPoint, BigRat, RealNumber, complexOf, complexRatio, written,
+} from './rational.tsugi'
 
 // `mantissa * 2 ** scale`. What the functions here make has an odd mantissa,
 // or is 0 times 1. There is one 0 and one nan, which has a scale that no
@@ -54,6 +56,16 @@ export extend BigFloat {
   let ::fromBigInt(n:BigInt):BigFloat { normal(n, 0) }
   let ::fromBigRat(r:BigRat, precision:I64 = BigFloat::precision):BigFloat {
     ofRat(r, precision)
+  }
+  // `BigFloat(x)` of any number that is not complex, and
+  // `BigFloat(x, precision: 64)`, the nearest of so many bits. Without a
+  // `precision` it is the same number, unless that has no end in binary.
+  let ::from<N:RealNumber>(x:N, precision:I64 = I64::max):BigFloat {
+    let r = x.bigRat
+    if precision != I64::max { return ofRat(r, precision) }
+    let places = r.den.bitWidth - 1
+    if r.isFinite && r.den == 1n << places { return normal(r.num, -places) }
+    ofRat(r, BigFloat::precision)
   }
   // `BigFloat(sign: -1, exponent: 3, significand: 5n)`: their product, with
   // 2 ** 3.
@@ -99,6 +111,12 @@ export extend BigFloat {
   let .exponent:I64 { .scale }
   let .significand:BigInt { .mantissa.abs() }
 
+  // The bits that the significand has, and what makes a whole number of it.
+  let .bitWidth:I64 { .mantissa.bitWidth }
+  let .denominator:BigFloat {
+    if .isFinite && .scale < 0 { BigFloat(-.scale, 1n) } else { ::one }
+  }
+
   // The number exactly.
   let .bigRat:BigRat {
     if .isNaN { return BigRat::nan }
@@ -113,6 +131,11 @@ export extend BigFloat {
       return F64(.signum) * (if size(self) > 0 { F64::infinity } else { 0.0 })
     }
     .bigRat.f64
+  }
+  // The nearest Float32, `F32(x)`.
+  let .f32:F32 {
+    if .isFinite && size(self).abs() > 2000 { return F32(.f64) }
+    .bigRat.f32
   }
   // The number without its fraction. One that is nan or infinite traps.
   let .whole:BigInt {
@@ -400,12 +423,142 @@ extend BigFloat:FloatingPoint {
   let ::fromF64(x:F64):BigFloat { ofF64(x) }
   // `+0x1.8p+1`, exactly.
   let .hex:Text { hexOf(self) }
+  // So that a Complex<BigFloat> has products that are exact, and quotients
+  // and functions to `BigFloat::precision` bits.
+  let ._complex(
+    f:Bytes,
+    z:Complex<BigFloat>,
+    w:Complex<BigFloat>,
+  ):Complex<BigFloat>? { .some(complexOf(f, z, w, BigFloat::precision)) }
 }
+
+extend BigFloat:BigFloatingPoint {}
+extend BigFloat:RealNumber {}
 
 // The fewest digits that read back as the number, of `BigFloat::precision`
 // bits or of its own if it has more: `0.1`, `1e+100`.
 extend BigFloat:Printable {
   let .text():Text { decimal(self) }
+}
+
+// ---- Complex numbers ----
+
+// A complex number of parts with as many bits as are asked for: one of
+// BigFloats, of BigRats, or of any other BigFloatingPoint. Each function
+// takes a `precision`, the significant bits of each part of what it gives,
+// and without one has that of the parts' type.
+//
+//   sqrt(x + y.i, precision: 256), z.sqrt(precision: 256), sqrt(z)
+//   pow(z, w, precision: 256), z.times(w, precision: 256)
+export trait BigComplex: Arithmetic + ElementaryFunctions {
+  let .roundPrecision(precision:I64):Self
+  let .plusPrecision(w:Self, precision:I64):Self
+  let .minusPrecision(w:Self, precision:I64):Self
+  let .timesPrecision(w:Self, precision:I64):Self
+  let .divPrecision(w:Self, precision:I64):Self
+  let .acosPrecision(precision:I64):Self
+  let .acoshPrecision(precision:I64):Self
+  let .asinPrecision(precision:I64):Self
+  let .asinhPrecision(precision:I64):Self
+  let .atanPrecision(precision:I64):Self
+  let .atanhPrecision(precision:I64):Self
+  let .cosPrecision(precision:I64):Self
+  let .coshPrecision(precision:I64):Self
+  let .expPrecision(precision:I64):Self
+  let .logPrecision(precision:I64):Self
+  let .sinPrecision(precision:I64):Self
+  let .sinhPrecision(precision:I64):Self
+  let .sqrtPrecision(precision:I64):Self
+  let .tanPrecision(precision:I64):Self
+  let .tanhPrecision(precision:I64):Self
+  let .powPrecision(w:Self, precision:I64):Self
+}
+
+extend Complex<F:BigFloatingPoint>:BigComplex {
+  // Each part to the nearest of so many bits.
+  let .roundPrecision(precision:I64):Complex<F> {
+    Complex(
+      real: .real.roundPrecision(precision),
+      imag: .imag.roundPrecision(precision),
+    )
+  }
+  let .plusPrecision(w:Complex<F>, precision:I64):Complex<F> {
+    (self + w).roundPrecision(precision)
+  }
+  let .minusPrecision(w:Complex<F>, precision:I64):Complex<F> {
+    (self - w).roundPrecision(precision)
+  }
+  let .timesPrecision(w:Complex<F>, precision:I64):Complex<F> {
+    (self * w).roundPrecision(precision)
+  }
+  let .divPrecision(w:Complex<F>, precision:I64):Complex<F> {
+    let (re, im, d) = complexRatio(self, w)
+    if d.isZero || !d.isFinite || !re.isFinite || !im.isFinite {
+      return self / w
+    }
+    Complex(
+      real: re.dividedBy(d, precision),
+      imag: im.dividedBy(d, precision),
+    )
+  }
+  let .acosPrecision(precision:I64):Complex<F> {
+    complexOf('acos', self, self, precision)
+  }
+  let .acoshPrecision(precision:I64):Complex<F> {
+    complexOf('acosh', self, self, precision)
+  }
+  let .asinPrecision(precision:I64):Complex<F> {
+    complexOf('asin', self, self, precision)
+  }
+  let .asinhPrecision(precision:I64):Complex<F> {
+    complexOf('asinh', self, self, precision)
+  }
+  let .atanPrecision(precision:I64):Complex<F> {
+    complexOf('atan', self, self, precision)
+  }
+  let .atanhPrecision(precision:I64):Complex<F> {
+    complexOf('atanh', self, self, precision)
+  }
+  let .cosPrecision(precision:I64):Complex<F> {
+    complexOf('cos', self, self, precision)
+  }
+  let .coshPrecision(precision:I64):Complex<F> {
+    complexOf('cosh', self, self, precision)
+  }
+  let .expPrecision(precision:I64):Complex<F> {
+    complexOf('exp', self, self, precision)
+  }
+  let .logPrecision(precision:I64):Complex<F> {
+    complexOf('log', self, self, precision)
+  }
+  let .sinPrecision(precision:I64):Complex<F> {
+    complexOf('sin', self, self, precision)
+  }
+  let .sinhPrecision(precision:I64):Complex<F> {
+    complexOf('sinh', self, self, precision)
+  }
+  let .sqrtPrecision(precision:I64):Complex<F> {
+    complexOf('sqrt', self, self, precision)
+  }
+  let .tanPrecision(precision:I64):Complex<F> {
+    complexOf('tan', self, self, precision)
+  }
+  let .tanhPrecision(precision:I64):Complex<F> {
+    complexOf('tanh', self, self, precision)
+  }
+  let .powPrecision(w:Complex<F>, precision:I64):Complex<F> {
+    complexOf('pow', self, w, precision)
+  }
+}
+
+export extend Complex<F:BigFloatingPoint> {
+  // |z| and the angle of z: `z.abs(precision: 256)`.
+  let .absPrecision(precision:I64):F {
+    .real.hypotPrecision(.imag, precision)
+  }
+  let .argPrecision(precision:I64):F {
+    .imag.atan2Over(.real, precision)
+  }
 }
 
 // ---- Rounding ----
@@ -722,7 +875,7 @@ let decimal(x:BigFloat):Text {
   if x.isNaN { return "nan" }
   let minus = if x.signum < 0 { "-" } else { "" }
   if x.isInfinite { return minus ++ "inf" }
-  if x.isZero { return "0" }
+  if x.isZero { return "0.0" }
   let (digits, point) = shortest(x)
   // The exponent of its first digit, as a Float64's, written out from -4 to
   // as many digits as the precision has.
@@ -740,7 +893,7 @@ let decimal(x:BigFloat):Text {
   if point <= 0 {
     return minus ++ Text('0.' ++ zeros(-point) ++ digits)
   }
-  if point >= n { return minus ++ Text(digits ++ zeros(point - n)) }
+  if point >= n { return minus ++ Text(digits ++ zeros(point - n) ++ '.0') }
   minus ++ Text(digits.slice(0, point) ++ '.' ++ digits.slice(point, n))
 }
 

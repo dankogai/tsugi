@@ -10,7 +10,7 @@ use prime from './modules/prime.tsugi'
 
 say("0: ", 97.isPrime, " ", 91.isPrime, " ", U8(251).isPrime)
 say("1: ", 100.nextPrime, " ", 100.prevPrime, " ", 2.prevPrime)
-say("2: ", I64::primes.prefix(10).array())
+say("2: ", I64::primes().prefix(10).array())
 say("3: ", ((1n << 521) - 1).isPrime)
 let big = (1n << 200).nextPrime
 say("4: 2 ** 200 + ", big - (1n << 200), ", ", big.isSurelyPrime)
@@ -36,35 +36,36 @@ say("4: 2 ** 200 + ", big - (1n << 200), ", ", big.isSurelyPrime)
 | `n.isProbablePrime` | whether it passes the Baillie-PSW test, and nothing more              |
 | `n.nextPrime`       | the least prime above `n`                                             |
 | `n.prevPrime`       | the greatest prime below `n`, or `nil` of 2 and what is below         |
-| `N::primes`         | the primes of the type `N`, from 2 up: a `Lazy<N>`                    |
+| `N::primes()`       | the primes of the type `N` in order: a `Lazy<N>`                      |
+| `N::primes(from: n)` | those from `n` up, `n` itself if it is one                           |
 
-- They are properties, read without `()`.
+- All but `primes` are properties, read without `()`.
 - `n.nextPrime` is of the type of `n`, and traps where the next one does not
   fit: `I8(127).nextPrime` would be 131. A `BigInt`'s always fits.
 - `-5.nextPrime` is `-(5.nextPrime)`, -7; `(-5).nextPrime` is 2.
 
 ## The primes in order
 
-`N::primes` ends with the greatest prime of the type, and `BigInt::primes` does
-not end. It is a [`Lazy`](../documents/Sequence.md#lazy), so nothing is worked
-out before it is asked for, and each walk begins at 2.
+`N::primes(from: n)` begins with the least prime that is no less than `n`, and
+`N::primes()` with 2. Either ends with the greatest prime of the type, but for
+those of `BigInt`, which do not end. It is a
+[`Lazy`](../documents/Sequence.md#lazy), so nothing is worked out before it is
+asked for, and each walk begins anew.
 
 ```typescript
 use prime from './modules/prime.tsugi'
 
-for p in U8::primes {
-  if p > U8(235) { say("0: ", p) }
-}
-say("1: ", U16::primes.array().count)
-say("2: ", I64::primes.prefix(while: { $0 < 40 }).array())
+for p in U8::primes(from: 235) { say("0: ", p) }
+say("1: ", U16::primes().array().count)
+say("2: ", I64::primes().prefix(while: { $0 < 40 }).array())
 
 // Primes two apart, the first five pairs of them.
-say("3: ", I64::primes.filter({ ($0 + 2).isPrime }).prefix(5).array())
+say("3: ", I64::primes().filter({ ($0 + 2).isPrime }).prefix(5).array())
 
 // What a number is made of.
 let factors(n:I64):[I64] {
   var (rest, out) = (n, [])
-  for p in I64::primes {
+  for p in I64::primes() {
     if p * p > rest { break }
     while rest % p == 0 {
       out.push(p)

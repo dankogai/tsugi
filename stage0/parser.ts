@@ -2236,13 +2236,7 @@ export function parse(
         toks[i + 1].text === "("
       ) {
         // `let (a, b) = pair` names the members of a tuple.
-        const mut = toks[i++].text === "var";
-        const to = names();
-        const ann = accept(":") ? typeExpr() : undefined;
-        op("=");
-        const init = expr();
-        end();
-        letTuple(to, init, ann, mut, stmts);
+        tupleDecl(toks[i++], stmts);
         continue;
       }
       if (at("kw", "async") && toks[i + 1].k === "kw") {
@@ -2380,6 +2374,39 @@ export function parse(
     }
     const t = expect("lower", undefined, "a variable name");
     return { pos: t.pos, name: t.text };
+  }
+  // The rest of `let (a, b) = value` or `var (a, b):Type = value`, in a
+  // block or at the top of a file, as the variables that it makes.
+  function tupleDecl(kw: Tok, out: Stmt[]) {
+    const to = names();
+    const ann = accept(":") ? typeExpr() : undefined;
+    op("=");
+    const init = expr();
+    end();
+    letTuple(to, init, ann, kw.text === "var", out);
+  }
+  // Those at the top of a file. The tuple is a hidden one, whose value is
+  // that of a block, where it is made sure to have as many members.
+  function topTuple(kw: Tok): GlobalDecl[] {
+    const made: Stmt[] = [];
+    tupleDecl(kw, made);
+    return made.map((s) => {
+      if (s.k !== "let") throw new Error("not a variable");
+      const pos = s.pos;
+      return {
+        name: qualify(modName, s.name),
+        short: s.name,
+        mod,
+        pos,
+        init: s.arity === undefined ? s.init : {
+          k: "block",
+          pos,
+          stmts: [s],
+          tail: { k: "var", pos, name: s.name },
+        },
+        mut: s.mut,
+      };
+    });
   }
   function letTuple(
     to: Names,
@@ -2977,16 +3004,23 @@ export function parse(
       const boxed = caret();
       if (boxed) i++;
       // Values with no name may follow the named ones, for a variadic
-      // field, but never come before them.
+      // field, but never come before them; or the first alone has none, as
+      // in `BigFloat(x, precision: 64)`.
       const labels: string[] = [];
-      let bare = false;
+      let bare = 0;
       const args = at("op", "(")
         ? list("(", ")", () => {
           const l = fieldLabel();
-          if (l === undefined) bare = true;
-          else if (bare) {
+          if (bare === 1 && l !== undefined && labels.length === 0) {
+            labels.push("");
+          }
+          if (
+            l === undefined ? labels[0] === "" : bare > 0 && labels[0] !== ""
+          ) {
             fail(pos, "name every field of `" + name + "` or none");
-          } else labels.push(l);
+          }
+          if (l === undefined) bare++;
+          else labels.push(l);
           return expr();
         })
         : [];
@@ -3529,7 +3563,11 @@ export function parse(
         // A file may wait here: `gatherTop` of awaits.ts does the rest,
         // when the whole program is there.
         inAsync = true;
-        program.globals.push(access(letDecl(kw), exported));
+        if (at("op", "(")) {
+          for (const g of topTuple(kw)) {
+            program.globals.push(access(g, exported && g.short[0] !== "%"));
+          }
+        } else program.globals.push(access(letDecl(kw), exported));
         inAsync = false;
       }
       asyncTaken();

@@ -6,7 +6,9 @@
 //   97.isPrime, 91.isPrime        // true, false
 //   100.nextPrime, 100.prevPrime  // 101, and .some(97)
 //   ((1n << 127) - 1).isPrime     // true
-//   I64::primes.prefix(5).array() // [2, 3, 5, 7, 11]
+//   I64::primes().prefix(5).array()
+//                                 // [2, 3, 5, 7, 11]
+//   I64::primes(from: 100)        // 101, 103, 107 and so on
 //   (1n << 200).nextPrime.isSurelyPrime
 //                                 // (isPrime: true, isProbable: true)
 //
@@ -60,26 +62,46 @@ export extend Integer {
   }
 }
 
-// `I64::primes`: the primes of the type in order, from 2 to its greatest,
-// and of BigInt without end.
-export extend I8 { let ::primes:Lazy<I8> = primesTo(.some(I8::max)) }
-export extend I16 { let ::primes:Lazy<I16> = primesTo(.some(I16::max)) }
-export extend I32 { let ::primes:Lazy<I32> = primesTo(.some(I32::max)) }
-export extend I64 { let ::primes:Lazy<I64> = primesTo(.some(I64::max)) }
-export extend U8 { let ::primes:Lazy<U8> = primesTo(.some(U8::max)) }
-export extend U16 { let ::primes:Lazy<U16> = primesTo(.some(U16::max)) }
-export extend U32 { let ::primes:Lazy<U32> = primesTo(.some(U32::max)) }
-export extend U64 { let ::primes:Lazy<U64> = primesTo(.some(U64::max)) }
-export extend BigInt { let ::primes:Lazy<BigInt> = primesTo(nil) }
+// `I64::primes()`: the primes of the type in order, from 2 to its greatest,
+// and of BigInt without end. `I64::primes(from: 100)` begins with 101, the
+// first that is no less.
+export extend I8 {
+  let ::primes(from:I8 = 2):Lazy<I8> { primesFrom(from, .some(I8::max)) }
+}
+export extend I16 {
+  let ::primes(from:I16 = 2):Lazy<I16> { primesFrom(from, .some(I16::max)) }
+}
+export extend I32 {
+  let ::primes(from:I32 = 2):Lazy<I32> { primesFrom(from, .some(I32::max)) }
+}
+export extend I64 {
+  let ::primes(from:I64 = 2):Lazy<I64> { primesFrom(from, .some(I64::max)) }
+}
+export extend U8 {
+  let ::primes(from:U8 = 2):Lazy<U8> { primesFrom(from, .some(U8::max)) }
+}
+export extend U16 {
+  let ::primes(from:U16 = 2):Lazy<U16> { primesFrom(from, .some(U16::max)) }
+}
+export extend U32 {
+  let ::primes(from:U32 = 2):Lazy<U32> { primesFrom(from, .some(U32::max)) }
+}
+export extend U64 {
+  let ::primes(from:U64 = 2):Lazy<U64> { primesFrom(from, .some(U64::max)) }
+}
+export extend BigInt {
+  let ::primes(from:BigInt = 2):Lazy<BigInt> { primesFrom(from, nil) }
+}
 
-let primesTo<I:Integer>(greatest:I?):Lazy<I> {
+let primesFrom<I:Integer>(first:I, greatest:I?):Lazy<I> {
   Lazy({
     let two = I::fromI64(2)
-    var last = I::fromI64(0)
+    var last = if first < two { two } else { first }
+    var begun = false
     Iterator({
-      if last < two {
-        last = two
-        return .some(last)
+      if !begun {
+        begun = true
+        if last.isPrime { return .some(last) }
       }
       let step = I::fromI64(stepUp(last))
       if let end = greatest {

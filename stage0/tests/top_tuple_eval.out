@@ -1,0 +1,7 @@
+let (x, y) = (3, 4) => ok(())
+x + y => ok(7)
+var (a, (b, _)) = (x * 2, (y * 2, 0)); a + b => ok(14)
+(a, b) = (b, a) => ok(())
+let (u, v) = (a, b); (u, v) => ok((8, 6))
+let (u, v, z) = (1, 2) => err(1:6: `u` is defined twice)
+(u, v) => ok((8, 6))

@@ -32,23 +32,48 @@ the same folder, or at the same URL.
 
 | Written                          | Is                                                     |
 | -------------------------------- | ------------------------------------------------------ |
+| `BigFloat(x)`                    | the same number as `x`, of any type that is not complex: `BigFloat(1)`, `BigFloat(0.5)`, `BigFloat(n)` |
+| `BigFloat(x, precision: 64)`     | the nearest to it of 64 bits                           |
 | `let x:BigFloat = 2`, `= 0.5`    | a number written out, as a `BigInt` or a `Float64`     |
 | `BigFloat(text: "0.1")`          | the nearest to what the text writes, or nan            |
 | `BigFloat::parse("0.1")`         | a `BigFloat?` of it, `nil` where it writes no number   |
-| `BigFloat(f64: x)`, `BigFloat(bigInt: n)` | the same number, exactly                      |
-| `BigFloat(bigRat: r)`            | the nearest to a [`BigRat`](rational.md)               |
 | `BigFloat(sign: -1, exponent: 3, significand: 5n)` | `-1 * 5 * 2 ** 3`                    |
 | `BigFloat(scale: 3, mantissa: -5n)` | the same, by its two fields                         |
 | `BigFloat::zero` `::one` `::pi` `::infinity` `::nan` | what they say                     |
 
-- **`let x:BigFloat = 0.1` is not a tenth**, but the `Float64` nearest to one,
-  which is written `0.100000000000000005551115123125782702118`. A number with
-  a point that is no sum of halves is better read from text.
-- A number in a variable says what it is: `BigFloat(bigInt: BigInt(n))` of an
-  `I64`. `BigFloat(2)` is an error, as a struct's fields are asked for.
+- **`BigFloat(0.1)` is not a tenth**, but the `Float64` nearest to one, which
+  is written `0.100000000000000005551115123125782702118`. A number with a point
+  that is no sum of halves is better read from text.
+- Only a [`Rational`](rational.md) may have no end in binary, and is then rounded
+  to `BigFloat::precision` bits, if no `precision` is given. `BigFloat("0.1")` is
+  `BigFloat(text: "0.1")`.
+- A program's own type can be given to `BigFloat(x)` and `BigRat(x)` as well, as
+  a [`RealNumber`](rational.md#making-one).
 - What is read is a decimal, `-1.5e-3`, a hex float, `0x1.8p+1`, `inf` or
-  `nan`. `text:`, `bigRat:` and `parse` take `precision:` too, as in
+  `nan`. `text:` and `parse` take `precision:` too, as in
   `BigFloat(text: "0.1", precision: 64)`.
+
+From a [`BigRat`](rational.md) and back:
+
+```typescript
+use { BigFloat } from './modules/bignum.tsugi'
+use { BigRat } from './modules/rational.tsugi'
+
+let third = 1n.over(3)
+let x = BigFloat(third)
+say("0: ", x)
+say("1: ", BigFloat(third, precision: 256))
+say("2: ", BigRat(x) == third, " ", BigRat(BigFloat(3n.over(8))))
+```
+
+```text
+0: 0.333333333333333333333333333333333333334
+1: 0.333333333333333333333333333333333333333333333333333333333333333333333333333335
+2: false (3n/8n)
+```
+
+A third has no end in binary, so `x` is only the nearest to it, and `BigRat(x)`
+is what `x` is, exactly. Three eighths come back as they were.
 
 ## What is exact, and what is rounded
 
@@ -60,8 +85,14 @@ the same folder, or at the same URL.
 | `sqrt(x)` `sin(x)` `x ** y` `atan2(y, x)` ... | the same                                  |
 | `x.round(precision: 64)`                  | the nearest to `x` of 64 bits                 |
 | `x.divided(by: y, precision: 64)`         | the nearest to `x / y` of 64 bits             |
-| `x.sqrt(precision: 64)`, `x.sin(precision: 64)`, ... | the nearest to that of 64 bits     |
-| `x.pow(to: y, precision: 64)`, `y.atan2(over: x, precision: 64)` | and of the functions of two |
+| `sqrt(x, precision: 64)`, `sin(x, precision: 64)`, ... | the nearest to that of 64 bits   |
+| `pow(x, y, precision: 64)`, `atan2(y, x, precision: 64)` | and of the functions of two    |
+| `x.plus(y, precision: 64)`, and `minus`, `times`, `div` | the arithmetic, rounded once    |
+
+Those with a `precision` are what makes it a
+[`BigFloatingPoint`](rational.md#bigfloatingpoint), the trait that it shares
+with `BigRat`. Each can be written as a function of the number too,
+`x.sqrt(precision: 64)`.
 
 `BigFloat::precision` is a variable, 128 at first. It is read at each call, so
 what it is set to holds for all that comes after.
@@ -120,7 +151,7 @@ say("3: ", x.divided(by: 3, precision: 24), " ", x.f64)
 A `BigFloat` is written with the fewest digits that read back as the same
 number of `BigFloat::precision` bits, as a `Float64` is with its 53, and in the
 same two forms: plainly where its exponent is from -4 up to about the number of
-digits it has, and with an `e` otherwise. `x.hex` is exact.
+digits it has, with `.0` if it is whole, and with an `e` otherwise. `x.hex` is exact.
 
 ```typescript
 use { BigFloat } from './modules/bignum.tsugi'
@@ -137,7 +168,7 @@ say("1: ", BigFloat(text: "0.1") * 3, " ", 0.1 * 3.0)
 0: 0.1 +0x1.99ap-4
 0: 1e-05 +0x1.4f8p-17
 0: 123.456 +0x1.edep+6
-0: 100000000000000000000000000000000000000 +0x1.2cep+126
+0: 100000000000000000000000000000000000000.0 +0x1.2cep+126
 0: 1e+40 +0x1.d64p+132
 0: -inf -inf
 0: 1e-999999 +0x1.2bap-3321925
@@ -150,6 +181,59 @@ say("1: ", BigFloat(text: "0.1") * 3, " ", 0.1 * 3.0)
   `Float64` beside it is.
 - `BigFloat(text: x.text())` is `x`, if `x` has no more than
   `BigFloat::precision` bits.
+
+## Complex numbers
+
+A [`Complex`](../documents/Complex.md) of `BigFloat`s, `x + y.i`, is a
+`BigComplex`, the trait of this module for a complex number whose functions and
+arithmetic take a `precision`, the bits of each part. So is one of
+[`BigRat`](rational.md)s, or of any other `BigFloatingPoint`.
+
+```typescript
+use { BigFloat, BigComplex } from './modules/bignum.tsugi'
+use { BigRat } from './modules/rational.tsugi'
+
+let x:BigFloat = 1
+let y:BigFloat = 2
+say("0: ", sqrt(x + y.i))
+say("1: ", sqrt(x + y.i, precision: 24))
+say("2: ", exp(BigFloat::pi.i / 3).real)
+say("3: ", (x + y.i) * (x - y.i), " ", (x + y.i).div(y + x.i, precision: 8))
+
+let square<Z:BigComplex>(z:Z, precision:I64):Z {
+  z.times(z, precision: precision)
+}
+say("4: ", square(x + y.i, 64), " ", square(1n.over(3) + 1n.over(2).i, 4))
+let r = 1n.over(3) + 1n.over(2).i
+say("5: ", r * r, " ", r / (r + 1), " ", sqrt(r * r))
+```
+
+```text
+0: (1.272019649514068964252422461737491491716+0.786151377757423286069558585842958929524.i)
+1: (1.2720196247100830078125+0.786151349544525146484375.i)
+2: 0.500000000000000000000000000000000000003
+3: (5.0+0.0.i) (0.80078125+0.6015625.i)
+4: (-3.0+4.0.i) ((-9n/64n)+(11n/32n).i)
+5: ((-5n/36n)+(1n/3n).i) ((25n/73n)+(18n/73n).i) ((1n/3n)+(1n/2n).i)
+```
+
+| Written                                             | Is                                  |
+| --------------------------------------------------- | ----------------------------------- |
+| `sqrt(z, precision: p)`, `z.sqrt(precision: p)`     | the root, each part of `p` bits; and so `acos` `acosh` `asin` `asinh` `atan` `atanh` `cos` `cosh` `exp` `log` `sin` `sinh` `tan` `tanh` |
+| `pow(z, w, precision: p)`, `z.pow(w, precision: p)` | `z ** w`                            |
+| `z.plus(w, precision: p)`                           | `z + w`, each part rounded once; and so `minus`, `times` and `div` |
+| `z.round(precision: p)`                             | `z` itself, each part rounded       |
+| `z.abs(precision: p)`, `z.arg(precision: p)`        | the size and the angle, real numbers |
+
+- Without a `precision`, `sqrt(z)`, `z ** w` and the others have that of the
+  parts: `BigFloat::precision`, or `precision` of `rational`. `+`, `-` and `*`
+  are exact, and so is `/` of `BigRat`s.
+- Each part is the nearest of its bits, however small it is beside the other, as
+  far as 7,200 values show that were compared with those of mpmath, of 1 to 200
+  bits. It is not so in a power that is not whole: there a part that should be
+  0, or is near it, may come out as some 2^-(`p` + 60) of the other.
+- There is no negative 0, so on a branch cut a function has the value that C has
+  for a part of `+0.0`: `acos` of 2 is `-1.3169...` times i.
 
 ## Infinite, nan and zero
 
@@ -168,9 +252,7 @@ say("1: ", BigFloat(text: "0.1") * 3, " ", 0.1 * 3.0)
 
 A `BigFloat` is `Equatable`, `Comparable`, `Hashable` and `Printable`.
 `BigFloat::random()` is from 0 up to but not 1, and takes `from:`, `to:` and
-`using:` as [that of a `Float64`](../documents/Random.md) does. A
-[`Complex`](../documents/Complex.md) of them does its arithmetic and has its
-functions by way of `Float64`, and has no more precision than that.
+`using:` as [that of a `Float64`](../documents/Random.md) does.
 
 ## See also
 

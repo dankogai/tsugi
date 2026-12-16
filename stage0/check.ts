@@ -3328,6 +3328,182 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     return i >= 0 && sig.bounds[i].includes("core.Integer");
   }
 
+  // `name(e)`, of one of core's number types.
+  function made1(name: string, e: Expr): Expr {
+    return { k: "ctor", pos: e.pos, name, args: [e] };
+  }
+  // `e.name`.
+  function reading(e: Expr, name: string): Expr {
+    return { k: "field", pos: e.pos, e, name, namePos: e.pos };
+  }
+  // The type of the property `name` of `e`, which is of type `t`; or
+  // Unit, if it has none.
+  function property(e: Expr, t: Type, name: string): Type {
+    return isProperty(t, name) ? prune(expr(reading(e, name))) : UNIT;
+  }
+  // Whether `e`, of type `t`, is a number that has a `whole`, an integer:
+  // itself without its fraction.
+  function hasWhole(e: Expr, t: Type): boolean {
+    if (t.k !== "adt" || isBig(t)) return false;
+    const whole = property(e, t, "whole");
+    return isInteger(whole) || isBig(whole);
+  }
+
+  // `Real(x)`, where `Real` is another name for a Float64, an integer or a
+  // Byte, is `Float64(x)`: that name is put in its place.
+  function plainly(e: Expr & { k: "ctor" }) {
+    if (info.aliases.size === 0) return;
+    const full = fullName(mod, e.mod, e.name, e.pos);
+    const alias = info.aliases.get(full);
+    if (alias === undefined || alias.params.length > 0) return;
+    const t = aliasType(info, alias);
+    if (!isInteger(t) && !isFloat(t) && t.k !== "byte" && t.k !== "bool") {
+      return;
+    }
+    if (e.mod !== undefined) reach(info, mod, full, e.pos);
+    e.name = showType(t);
+    e.mod = undefined;
+  }
+
+  // The type that `e`, `T(x)` or `T(x, name: y)`, makes of the value `x`:
+  // that of a struct, unless `x` would be all of its fields.
+  function madeOf(
+    e: Expr & { k: "ctor" },
+  ): Type & { k: "adt" } | undefined {
+    if (
+      e.of !== undefined || e.std || e.args.length === 0 ||
+      (e.labels === undefined ? e.args.length > 1 : e.labels[0] !== "")
+    ) return undefined;
+    const named = standard(
+      info,
+      mod,
+      e.mod,
+      e.name,
+      e.pos,
+      (n) => isType(info, n),
+    );
+    const alias = info.aliases.get(named);
+    const meant = alias === undefined ? undefined : subst(
+      aliasType(info, alias),
+      bind(alias.params, alias.params.map(fresh)),
+    );
+    const name = meant?.k === "adt" ? meant.name : named;
+    const adt = info.adts.get(name);
+    if (adt?.fields === undefined) return undefined;
+    const needed = adt.fields.filter((f) =>
+      f.default === undefined && !f.variadic
+    );
+    if (
+      e.labels === undefined &&
+      (needed.length < 2 || adt.fields.some((f) => f.variadic))
+    ) return undefined;
+    const t: Type = { k: "adt", name, args: adt.params.map(fresh) };
+    if (e.written !== undefined) {
+      unify(
+        t,
+        resolveType(info, mod, sig.tparams, {
+          k: "name",
+          pos: e.pos,
+          name: e.name,
+          mod: e.mod,
+          args: e.written,
+        }),
+      );
+    } else if (meant !== undefined) unify(t, meant);
+    return t;
+  }
+
+  // What makes a `t` of the value that `e`, `T(x)`, is given: `x` itself,
+  // if it is one; what `x` is where a `t` is wanted, if it is written out;
+  // or a call of `T::fromReal`, of `T::fromText`, or of `T::from`, which
+  // alone takes more than `x`. Nothing, if the type has none of them.
+  function converted(
+    e: Expr & { k: "ctor" },
+    t: Type & { k: "adt" },
+  ): Expr | undefined {
+    const x = e.args[0];
+    const has = (name: string) => info.fns.has(t.name + "::" + name);
+    const made = (name: string, args = e.args): Expr => ({
+      k: "call",
+      pos: e.pos,
+      callee: {
+        k: "static",
+        pos: e.pos,
+        tyName: t.name,
+        name,
+        namePos: e.pos,
+        head: t.name,
+      },
+      args,
+      labels: e.labels,
+    });
+    if (!has("from") && !has("fromReal")) return undefined;
+    if (e.labels === undefined) {
+      // One with a point is of what `from` makes of it, if there is one: that
+      // may be of more types than can be written out.
+      if (
+        numeral(x) &&
+        (floating(x)
+          ? has("fromFloatLiteral") && !has("from")
+          : has("fromIntegerLiteral"))
+      ) {
+        asLiteral(x, t);
+        return x;
+      }
+      // What is written out is not looked at yet: it may be of another type.
+      const of = !numeral(x) ? prune(expr(x)) : floating(x) ? FLOAT : INT;
+      if (of.k === "adt" && of.name === t.name) {
+        const open = t.args.some((a) => prune(a).k === "meta");
+        if (open || showType(of) === showType(t)) {
+          unify(t, of);
+          return x;
+        }
+      }
+      if (has("fromReal")) {
+        const f = info.fns.get(t.name + "::fromReal")!;
+        const env = bind(f.tparams, instantiate(f, e.pos));
+        unify(subst(f.ret, env), t);
+        const wants = prune(subst(f.params[0], env));
+        if (t.name === "core.Complex" || t.name === "core.GaussianInt") {
+          // The real part is made of any number, one of the type of the
+          // parts; and that, if nothing says what it is, is the number's
+          // own where it can be one, or else Float64 or Int64.
+          const whole = t.name === "core.GaussianInt";
+          const part = wants.k !== "meta"
+            ? wants
+            : (whole ? isInteger(of) : isFloat(of)) ||
+                traitArgsOf(
+                    whole ? "core.FixedWidthInteger" : "core.FloatingPoint",
+                    of,
+                  ) !== undefined
+            ? of
+            : whole
+            ? INT
+            : FLOAT;
+          unify(wants, part);
+          return made("fromReal", [asPart(x, of, part)]);
+        }
+        if (wants.k === "meta" || showType(wants) === showType(of)) {
+          return made("fromReal");
+        }
+      }
+      if (isTextual(of) && has("fromText")) return made("fromText");
+    } else if (has("fromText") && isTextual(prune(expr(x)))) {
+      return made("fromText");
+    }
+    if (has("from")) return made("from");
+    if (e.labels !== undefined || !has("fromReal")) return undefined;
+    return numeral(x) ? fromReal(x, t) : made("fromReal");
+  }
+  // `x`, a number of type `of`, as one of type `part`.
+  function asPart(x: Expr, of: Type, part: Type): Expr {
+    if (showType(of) === showType(part)) return x;
+    if (isInteger(part) || isFloat(part)) return made1(showType(part), x);
+    if (part.k !== "adt") return x;
+    const e: Expr = { k: "ctor", pos: x.pos, name: "", args: [x] };
+    return converted(e as Expr & { k: "ctor" }, part) ?? x;
+  }
+
   // `t` if it is a number type, as a hint for a number written out.
   function numberOr(t: Type): Type | undefined {
     return isInteger(t) || isFloat(t) ? t : undefined;
@@ -3363,6 +3539,22 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       head: t.name,
     };
     return { k: "call", pos: e.pos, callee, args: [e] };
+  }
+
+  // Whether `t`'s `fromReal` takes a value of the type `of`, one that is no
+  // number of core's: that of a `Complex<BigRat>` takes a `BigRat`.
+  function realOf(t: Type, of: Type): boolean {
+    if (t.k !== "adt" || (of.k !== "adt" && of.k !== "param")) return false;
+    const f = info.fns.get(t.name + "::fromReal");
+    if (f === undefined || f.params.length === 0) return false;
+    const env = bind(f.tparams, f.tparams.map(fresh));
+    unify(subst(f.ret, env), t);
+    const wants = prune(subst(f.params[0], env));
+    if (wants.k === "adt" ? of.k !== "adt" || wants.name !== of.name : false) {
+      return false;
+    }
+    return wants.k === of.k && showType(wants) === showType(of) &&
+      showType(of) !== showType(t);
   }
 
   // A number written out beside a value of a type that has `fromReal`
@@ -3624,8 +3816,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         pos,
         full + "%init" === f.name
           ? "`" + name + "` cannot be used in its own initializer"
-          : f.short.startsWith("%stmt") || f.short.startsWith("%eval") ||
-              f.short === "%top"
+          : ["%stmt", "%eval", "%t"].some((s) => f.short.startsWith(s))
           ? "`" + name + "` is used before it is given a value"
           : "`" + name + "` is declared after `" + f.short +
             "`, which cannot use it",
@@ -3786,6 +3977,25 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       );
     }
     return head + "::" + m;
+  }
+
+  // The function that the first name given to an argument picks, the one at
+  // `n`: `plusPrecision` of `x.plus(y, precision: p)`. After an argument
+  // without a name it does so only where `m` has no parameter of it. The
+  // names may begin `skip` places further on than `n` says.
+  function picked(
+    t: Type,
+    m: string,
+    labels: string[],
+    n: number,
+    skip = 0,
+  ): string | undefined {
+    const label = labels[n + skip];
+    const long = m + label[0].toUpperCase() + label.slice(1);
+    const f = onValue(t, long);
+    if (f === undefined || f.prop) return undefined;
+    if (n > 0 && onValue(t, m)?.names?.includes(label)) return undefined;
+    return long;
   }
 
   // The function `m` of a value of type `t`, if it has one.
@@ -4802,6 +5012,28 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             : "core.sequenceState";
           e.labels = undefined;
         }
+        // `sqrt(x, precision: n)`, of a name that `sqrt` has no parameter
+        // of, is `x.sqrt(precision: n)`, if the type of `x` has that.
+        const at = (e.labels ?? []).findIndex((l) => l !== "");
+        if (name !== undefined && at > 0) {
+          const f = info.fns.get(name);
+          const first = e.args[0];
+          const short = name.slice(name.lastIndexOf(".") + 1);
+          if (
+            f !== undefined && !f.variadic &&
+            !f.names?.includes(e.labels![at]) &&
+            first.k !== "inout" && !literal(first) &&
+            picked(prune(expr(first)), short, e.labels!, at - 1, 1)
+          ) {
+            const pos = e.callee.pos;
+            Object.assign(e, {
+              callee: { k: "field", pos, e: first, name: short, namePos: pos },
+              args: e.args.slice(1),
+              labels: e.labels!.slice(1),
+            });
+            return exprInner(e, hint, drop);
+          }
+        }
         // `pow` is two functions of core.tsugi as well, told apart by the
         // first argument: the one of integers, which may have a
         // `mod`, and the one of floats and complex numbers.
@@ -4872,19 +5104,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const adt = t.k === "adt" ? info.adts.get(t.name) : undefined;
           if (!adt?.fields?.some((f) => f.name === callee.name)) {
             // `xs.prefix(while: f)` is the function `prefixWhile`, if
-            // the type has one: the name of the first argument tells
+            // the type has one: the first name given to an argument tells
             // functions of one name apart.
-            const label = e.labels?.[0] ?? "";
-            if (label !== "") {
-              const long = callee.name + label[0].toUpperCase() +
-                label.slice(1);
-              const f = onValue(t, long);
-              if (f !== undefined && !f.prop) {
-                // The name has done its work, and is not a parameter's.
-                spelled = callee.name;
-                callee.name = long;
-                e.labels = ["", ...e.labels!.slice(1)];
-              }
+            const n = (e.labels ?? []).findIndex((l) => l !== "");
+            const long = n < 0
+              ? undefined
+              : picked(t, callee.name, e.labels!, n);
+            if (long !== undefined) {
+              // The name has done its work, and is not a parameter's.
+              spelled = callee.name;
+              callee.name = long;
+              e.labels = e.labels!.map((l, i) => i === n ? "" : l);
             }
             name = method(t, callee.name, callee.namePos);
             if (isProperty(t, callee.name) && !e.reads) {
@@ -5252,6 +5482,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
         return made;
       }
       case "ctor": {
+        if (e.of === undefined && !e.std) plainly(e);
+        // Only a type that is made of one value takes one with no name
+        // before others that have theirs: `BigFloat(x, precision: 64)`.
+        if (e.labels?.[0] === "" && madeOf(e) === undefined) {
+          fail(e.pos, "name every field of `" + e.name + "` or none");
+        }
         const vec = e.mod === undefined ? vecNamed(e.name) : undefined;
         if (vec?.k === "vec") {
           // `VI32x4(a, b, c, d)` is a vector of its lanes, as a tuple is of
@@ -5341,23 +5577,25 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             t = prune(expr(e.args[0]));
           }
           // The other float converts as well: to the nearest Float32, or
-          // to the same number as a Float64.
-          const other = single ? FLOAT : FLOAT32;
-          if (isBig(t) && !single) {
-            // `F64(x)` of a BigInt is `x.f64`.
-            Object.assign(e, {
-              k: "field",
-              e: e.args[0],
-              name: "f64",
-              namePos: e.pos,
-            });
-            return exprInner(e, hint, drop);
+          // to the same number as a Float64. One of the type is itself.
+          if (t.k === made.k) {
+            replace(e, { ...e.args[0], pos: e.pos });
+            return made;
           }
-          if (!isInteger(t) && t.k !== "bytes" && t.k !== other.k) {
+          if (!isInteger(t) && t.k !== "bytes" && !isFloat(t)) {
+            // Any other number says what it is as a float: `F64(x)` is
+            // `x.f64`, and `F32(x)` is `x.f32`, or that of its `f64`.
+            const read = [single ? "f32" : "f64", "f64"].find((p) =>
+              isFloat(property(e.args[0], t, p))
+            );
+            if (read !== undefined) {
+              e.args[0] = reading(e.args[0], read);
+              return exprInner(e, hint, drop);
+            }
             fail(
               e.args[0].pos,
-              "argument 1 of `" + e.name + "` must be an integer, " +
-                showType(other) + ", Bytes or Text, found " + showType(t),
+              "argument 1 of `" + e.name + "` must be a number, Bytes or " +
+                "Text, found " + showType(t),
             );
           }
           e.conv = showType(made);
@@ -5383,7 +5621,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (t.k === "meta") {
             fail(e.args[0].pos, "cannot infer the type of this argument");
           }
-          if (isBig(t) && made.k !== "byte") {
+          if (t.k === "byte" && made.k === "byte") {
+            replace(e, { ...e.args[0], pos: e.pos });
+            return BYTE;
+          }
+          if (isBig(t) && made.k === "byte") {
+            e.args[0] = made1("I64", e.args[0]);
+            return exprInner(e, hint, drop);
+          }
+          if (isBig(t)) {
             // `I64(x)` of a BigInt is the work of `integerOfBig` in
             // core.tsugi.
             Object.assign(e, {
@@ -5412,6 +5658,11 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           const fits = made.k === "byte"
             ? isInteger(t)
             : isInteger(t) || isFloat(t) || t.k === "byte";
+          if (!fits && made.k !== "byte" && hasWhole(e.args[0], t)) {
+            // Any other number is its `whole`, without its fraction.
+            e.args[0] = reading(e.args[0], "whole");
+            return exprInner(e, hint, drop);
+          }
           if (!fits) {
             fail(
               e.args[0].pos,
@@ -5442,6 +5693,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             // It is where `Bool(...)` was written.
             replace(e, { ...e.args[0], pos: e.pos });
             return BOOL;
+          }
+          if (isBig(t)) {
+            e.args[0] = made1("I64", e.args[0]);
+            return exprInner(e, hint, drop);
           }
           if (!isInteger(t)) {
             fail(
@@ -5558,6 +5813,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             // float without its fraction: the work of `bigIntOf` and of
             // `bigIntOfFloat` in core.tsugi.
             const t = prune(expr(e.args[0]));
+            const read = t.k === "float32"
+              ? made1("F64", e.args[0])
+              : hasWhole(e.args[0], t)
+              ? reading(e.args[0], "whole")
+              : undefined;
+            if (read !== undefined) {
+              e.args[0] = read;
+              return exprInner(e, hint, drop);
+            }
             const name = isBig(t)
               ? "core.bigIntOfBig"
               : isTextual(t)
@@ -5570,8 +5834,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             if (name === undefined) {
               fail(
                 e.args[0].pos,
-                "argument 1 of `BigInt` must be an integer, a Float64, " +
-                  "Bytes or Text, found " + showType(t),
+                "argument 1 of `BigInt` must be a number, Bytes or Text, " +
+                  "found " + showType(t),
               );
             }
             Object.assign(e, {
@@ -5584,17 +5848,17 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           if (
             (made === "core.Complex" || made === "core.GaussianInt") &&
             e.labels === undefined && e.args.length === 1 &&
-            isTextual(prune(expr(e.args[0])))
+            !numeral(e.args[0]) && isTextual(prune(expr(e.args[0])))
           ) {
             // `Complex(text)` is the number that `(1.0+2.0.i)` is, and
             // `GaussianInt(text)` the one that `(1+2.i)` is: the work of
             // `complexOfText`, `complex32OfText` and `gaussianOfText` in
             // core.tsugi. The parts are of the type that is wanted, or
             // else Float64 and Int64, as a number written out is.
-            const want = prune(hint ?? fresh());
-            const part = want.k === "adt" && want.name === made
-              ? prune(want.args[0])
-              : undefined;
+            const want = madeOf(e)!;
+            if (e.written === undefined) wantedArgs(made, want.args, hint);
+            const of = prune(want.args[0]);
+            const part = of.k === "meta" ? undefined : of;
             const name = part?.k === "float32"
               ? "core.complex32OfText"
               : OF_TEXT[made];
@@ -5603,10 +5867,12 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               callee: { k: "var", pos: e.pos, name },
               args: e.args,
             });
+            const pos = e.pos;
             const t = exprInner(e, hint, drop);
-            if (made === "core.GaussianInt" && t.k === "adt") {
-              if (part !== undefined && isInteger(part)) unify(t.args[0], part);
-              else if (prune(t.args[0]).k === "meta") unify(t.args[0], INT);
+            if (t.k === "adt" && part === undefined) {
+              if (prune(t.args[0]).k === "meta") unify(t.args[0], INT);
+            } else if (!unify(t, want)) {
+              fail(pos, "no `" + showType(want) + "` is read from text");
             }
             return t;
           }
@@ -5669,6 +5935,22 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               targs,
             });
             return ret;
+          }
+          const type = madeOf(e);
+          if (type !== undefined) {
+            if (e.written === undefined) {
+              wantedArgs(type.name, type.args, hint);
+            }
+            const value = converted(e, type);
+            if (value !== undefined) {
+              replace(e, { ...value, pos: e.pos });
+              const t = exprInner(e, type, drop);
+              unify(t, type);
+              return type;
+            }
+            if (e.labels !== undefined) {
+              fail(e.pos, "name every field of `" + e.name + "` or none");
+            }
           }
           if (decl !== undefined) {
             // A variadic field, the last, takes the values with no name
@@ -6190,7 +6472,9 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // On a struct, a union or a type parameter, `a + b` is
           // `a.plus(b)`. A number on the other side of a type that has
           // `fromReal` is made one of it first: `1.0 + z` is
-          // `Complex::fromReal(1.0).plus(z)`.
+          // `Complex::fromReal(1.0).plus(z)`. So is a value of any other
+          // type that `fromReal` takes, as a BigRat beside a
+          // `Complex<BigRat>`.
           // If neither side says its type, as in `.re * .re`, the left one
           // is worked out first, as it would be for numbers.
           const lt = !literal(e.l)
@@ -6209,22 +6493,23 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           }
           let rt: Type | undefined = undefined;
           const big = lt !== undefined && isBig(lt);
-          if (!literal(e.r) && (lt === undefined || big || !own(lt))) {
-            rt = prune(expr(e.r));
-          }
-          // A BigInt before a value of another such type is the number.
+          if (!literal(e.r)) rt = prune(expr(e.r));
+          // A BigInt before a value of another such type is the number, and
+          // so is what the `fromReal` of the one on the right takes.
           const left = own(lt) &&
             !(big && rt?.k === "adt" && !isBig(rt) &&
-              info.fns.has(rt.name + "::fromReal"));
+              info.fns.has(rt.name + "::fromReal")) &&
+            !(rt !== undefined && realOf(rt, lt!));
           if (left || own(rt)) {
             const t = left ? lt! : rt!;
             const other = left ? e.r : e.l;
-            const ot = left ? (literal(e.r) ? undefined : expr(e.r)) : lt;
+            const ot = left ? rt : lt;
             // Beside a BigInt only a number written out is: one in a
             // variable takes `BigInt(n)`.
             const number = ot === undefined || isBig(t)
               ? numeral(other)
-              : isInteger(prune(ot)) || isFloat(prune(ot)) || isBig(prune(ot));
+              : isInteger(prune(ot)) || isFloat(prune(ot)) ||
+                isBig(prune(ot)) || realOf(t, prune(ot));
             const promoted = number && t.k === "adt" &&
                 info.fns.has(t.name + "::fromReal")
               ? fromReal(other, t)
@@ -6395,7 +6680,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             // What it is declared to be is what is wanted of its value.
             const t = expr(
               s.init,
-              s.ann === undefined || s.arity !== undefined
+              s.ann === undefined
                 ? undefined
                 : resolveType(info, mod, sig.tparams, s.ann),
             );
@@ -6422,7 +6707,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
               if (!unify(t, want)) {
                 fail(
                   s.init.pos,
-                  "`" + s.name + "` is declared " + showType(want) +
+                  (s.arity === undefined ? "`" + s.name + "`" : "the tuple") +
+                    " is declared " + showType(want) +
                     " but initialized with " + showType(t),
                 );
               }

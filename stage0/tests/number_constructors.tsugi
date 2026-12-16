@@ -1,0 +1,78 @@
+// The name of a number type makes one of any other number: one of the type
+// itself, one written with a point and one without alike.
+typealias Real = F64
+typealias Small = F32
+typealias Nat = U16
+typealias Z = Complex<F32>
+
+let kind<T>(x:T):Bytes { T.name }
+
+let i = 3
+let u = U8(200)
+let f = 2.75
+let g = F32(0.1)
+let n = 12345678901234567890123n
+
+say('F64 ', F64(1), ' ', F64(1.0), ' ', F64(-0.5), ' ', F64(i), ' ', F64(u))
+say('F64 ', F64(f), ' ', F64(g), ' ', F64(n), ' ', F64('1.5'), ' ', Real(f))
+say('F32 ', F32(1), ' ', F32(1.0), ' ', F32(i), ' ', F32(f), ' ', F32(g))
+say('F32 ', F32(n), ' ', F32('1.5'), ' ', Small(1.5), ' ', Small(g))
+say('I64 ', I64(1), ' ', I64(1.0), ' ', I64(u), ' ', I64(f), ' ', I64(g))
+say('I64 ', I64(9n), ' ', I64('7'), ' ', I64(true), ' ', Nat(f), ' ', Nat(i))
+say('BigInt ', BigInt(1), ' ', BigInt(1.0), ' ', BigInt(f), ' ', BigInt(g))
+say('BigInt ', BigInt(n), ' ', BigInt(u), ' ', BigInt(F32(1e30)))
+say('Byte ', Byte(65), ' ', Byte(Byte(66)), ' ', Byte(67n), ' ', Bool(1n))
+
+// A complex number of a real one, its parts of what it is declared to be, or
+// of what the number is, if they can be, or else Float64s.
+say('Complex ', Complex(1), ' ', Complex(1.0), ' ', Complex(i), ' ', Complex(f))
+say('Complex ', Complex(n), ' ', Complex(Complex(1.0, 2.0)))
+say('Complex ', Z(1), ' ', Z(f))
+say('Complex ', kind(Complex(g)), ' ', kind(Complex(u)))
+let w:Complex<F32> = Complex(0.1)
+say('Complex ', w, ' ', Complex<F64>(0.1), ' ', Complex<F64>(g))
+say('GaussianInt ', GaussianInt(1), ' ', GaussianInt(i), ' ', GaussianInt(f))
+say('GaussianInt ', GaussianInt(9n), ' ', kind(GaussianInt(u)))
+say('GaussianInt ', GaussianInt<I8>(f), ' ', GaussianInt<I8>(1))
+
+// The nearest Float32 to a BigInt, and not that to its nearest Float64.
+let close = (1n << 60) + (1n << 36)
+say('nearest ', F32(close) == F32(F64(close)), ' ', F32(close + 1n).hex)
+say('nearest ', F32(-close - 1n).hex, ' ', F32(1n << 200), ' ', F32(0n))
+
+// A type of the program's: `from` makes one of a value with no name, and the
+// others keep theirs; two values are its two fields, as ever.
+struct Fixed { .units:I64, .places:I64 }
+extend Fixed {
+  let ::from(x:F64, places:I64 = 2):Fixed {
+    var scale = 1.0
+    for _ in 0 ..< places { scale *= 10.0 }
+    Fixed(I64((x * scale).round()), places)
+  }
+  let .f64:F64 { F64(.units.text().bytes ++ 'e-' ++ .places.text().bytes) }
+  let .whole:I64 { I64(.f64) }
+}
+extend Fixed:Printable {
+  let .text():Text {
+    Text(.units.text().bytes ++ '/10^' ++ .places.text().bytes)
+  }
+}
+let price = Fixed(12.345)
+say('Fixed ', price, ' ', Fixed(f, places: 1), ' ', Fixed(7, 1))
+say('Fixed ', Fixed(price))
+say('Fixed ', F64(price), ' ', F32(price), ' ', I64(price), ' ', BigInt(price))
+say('Fixed ', Complex<F64>(price), ' ', U8(Fixed(255.5)))
+
+// Written out, the number is of what the parts are made of.
+struct Half { .twice:I64, .spare:I64 }
+extend Half {
+  let ::fromReal(n:I8):Half { Half(I64(n) * 2, 0) }
+}
+say('Half ', Half(5).twice, ' ', Half(I8(-3)).twice)
+
+// Text is read as the type that is written, or wanted.
+let s = '(1.5+0.1.i)'
+let t:Complex<F32> = Complex(s)
+say('text ', kind(Complex<F32>(s)), ' ', kind(Z(s)), ' ', kind(t), ' ', t)
+say('text ', kind(Complex(s)), ' ', kind(GaussianInt<U8>('(1+2.i)')))
+say('text ', kind(GaussianInt('(1+2.i)')))

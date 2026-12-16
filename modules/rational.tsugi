@@ -7,7 +7,7 @@
 //   1.over(0), 0.over(0)           // (1/0) and (0/0): infinite, and nan
 //   BigRat(text: "0.1")            // (1n/10n), read exactly
 //   sqrt(2n.over(1))               // to `precision` bits, 128
-//   2n.over(1).sqrt(precision: 64) // or to as many as are asked for
+//   sqrt(2n.over(1), precision: 64) // or to as many as are asked for
 //
 // `n.over(d)` is n/d in lowest terms with the sign in the numerator.
 // `+`, `-`, `*`, `/` and `%` are exact. A `Rational<I64>` is of two Int64s,
@@ -43,9 +43,104 @@ extend BigInt:UnboundedInteger {
   let ::fromBigInt(x:BigInt):BigInt { x }
 }
 
+// A number that is a fraction of two integers, exactly, or nan or infinite:
+// each of core's that is not complex, and those of this module and of
+// `bignum.tsugi`. It is what `BigRat(x)` and `BigFloat(x)` are made of.
+export trait RealNumber {
+  let .bigRat:BigRat
+}
+
+extend I8:RealNumber {}
+extend I16:RealNumber {}
+extend I32:RealNumber {}
+extend I64:RealNumber {}
+extend U8:RealNumber {}
+extend U16:RealNumber {}
+extend U32:RealNumber {}
+extend U64:RealNumber {}
+extend BigInt:RealNumber {}
+extend F64:RealNumber { let .bigRat:BigRat { ratOfF64(self) } }
+extend F32:RealNumber { let .bigRat:BigRat { ratOfF64(.f64) } }
+extend Rational<I:Integer>:RealNumber {}
+
+// A floating-point number of as many bits as are asked for, which BigRat is,
+// and BigFloat of `bignum.tsugi`: each function takes a `precision`, the
+// significant bits of what it gives, and without one has the type's own.
+//
+//   sqrt(x, precision: 256), x.sqrt(precision: 256), sqrt(x)
+//   pow(x, y, precision: 256), x.plus(y, precision: 256)
+export trait BigFloatingPoint: FloatingPoint + Comparable {
+  let .isNaN:Bool
+  let .isInfinite:Bool
+  let .isFinite:Bool
+  let .isZero:Bool
+  // -1, 0 or 1.
+  let .signum:I64
+  // The bits of its significand, or of the longer of its two parts; and a
+  // whole number that times it is whole, which need not be the least.
+  let .bitWidth:I64
+  let .denominator:Self
+  let ::piTo(precision:I64):Self
+  let ::ln2To(precision:I64):Self
+  // The nearest of so many bits, and `x / y` to as many.
+  let .roundPrecision(precision:I64):Self
+  let .dividedBy(y:Self, precision:I64):Self
+  let .acosPrecision(precision:I64):Self
+  let .acoshPrecision(precision:I64):Self
+  let .asinPrecision(precision:I64):Self
+  let .asinhPrecision(precision:I64):Self
+  let .atanPrecision(precision:I64):Self
+  let .atanhPrecision(precision:I64):Self
+  let .cbrtPrecision(precision:I64):Self
+  let .cosPrecision(precision:I64):Self
+  let .coshPrecision(precision:I64):Self
+  let .expPrecision(precision:I64):Self
+  let .expm1Precision(precision:I64):Self
+  let .logPrecision(precision:I64):Self
+  let .log10Precision(precision:I64):Self
+  let .log1pPrecision(precision:I64):Self
+  let .log2Precision(precision:I64):Self
+  let .sinPrecision(precision:I64):Self
+  let .sinhPrecision(precision:I64):Self
+  let .sqrtPrecision(precision:I64):Self
+  let .tanPrecision(precision:I64):Self
+  let .tanhPrecision(precision:I64):Self
+  let .powTo(y:Self, precision:I64):Self
+  let .atan2Over(x:Self, precision:I64):Self
+}
+
+// What every one of them has besides, by way of those.
+export extend BigFloatingPoint {
+  // `x + y`, `x - y`, `x * y` and `x / y`, rounded once:
+  // `x.plus(y, precision: 64)`.
+  let .plusPrecision(y:Self, precision:I64):Self {
+    (self + y).roundPrecision(precision)
+  }
+  let .minusPrecision(y:Self, precision:I64):Self {
+    (self - y).roundPrecision(precision)
+  }
+  let .timesPrecision(y:Self, precision:I64):Self {
+    (self * y).roundPrecision(precision)
+  }
+  let .divPrecision(y:Self, precision:I64):Self { .dividedBy(y, precision) }
+  // `pow(x, y, precision: 64)`, `atan2(y, x, precision: 64)` and
+  // `hypot(x, y, precision: 64)`.
+  let .powPrecision(y:Self, precision:I64):Self { .powTo(y, precision) }
+  let .atan2Precision(x:Self, precision:I64):Self {
+    .atan2Over(x, precision)
+  }
+  let .hypotPrecision(y:Self, precision:I64):Self {
+    if .isInfinite || y.isInfinite { return Self::infinity }
+    (self * self + y * y).sqrtPrecision(precision)
+  }
+}
+
 export extend Integer {
   // `self / d`, in lowest terms: `6.over(-4)` is (-3/2).
   let .over(d:Self):Rational<Self> { reduced(self, d) }
+
+  // The same number as a BigRat.
+  let .bigRat:BigRat { Rational(num: bigOf(self), den: 1n) }
 }
 
 // ---- Of any integer type ----
@@ -58,6 +153,12 @@ export extend Rational<I:Integer> {
   // `r + 1`, and `let r:Rational<I64> = 1`.
   let ::fromReal(n:I):Rational<I> { whole(n) }
   let ::fromIntegerLiteral(n:I):Rational<I> { whole(n) }
+  // `Rational<I64>(x)`: any number that is not complex, exactly. One with a
+  // part that `I` is too small for traps.
+  let ::from<N:RealNumber>(x:N):Rational<I> {
+    let r = x.bigRat
+    Rational(num: fitted(r.num), den: fitted(r.den))
+  }
 
   let .isNaN:Bool { .den == I::fromI64(0) && .num == I::fromI64(0) }
   let .isInfinite:Bool { .den == I::fromI64(0) && .num != I::fromI64(0) }
@@ -75,6 +176,8 @@ export extend Rational<I:Integer> {
 
   // The nearest Float64.
   let .f64:F64 { nearestF64(.bigRat) }
+  // The nearest Float32, `F32(r)`.
+  let .f32:F32 { nearestF32(.bigRat) }
 
   let .unaryMinus():Rational<I> {
     Rational(num: I::fromI64(0) - .num, den: .den)
@@ -240,7 +343,8 @@ let divisor<I:Integer>(a:I, b:I):I {
   while y != zero {
     // The last of it, which is most of it, is done in Int64s.
     if let .some((s, t)) = bothWords(x, y) {
- return I::fromI64(wordDivisor(s, t)) }
+      return I::fromI64(wordDivisor(s, t))
+    }
     (x, y) = (y, x % y)
   }
   x
@@ -338,6 +442,13 @@ let compared<I:Integer>(x:Rational<I>, y:Rational<I>):I64 {
   0
 }
 
+// `n` as an integer of type `I`.
+let fitted<I:Integer>(n:BigInt):I {
+  let x = I::fromI64(n.i64)
+  if bigOf(x) == n { return x }
+  I::parse(n.textRadix(10).bytes) ?? die(`${n} does not fit in ${I.name}`)
+}
+
 let sized<I:Integer>(x:I):Bool { I::fromI64(x.i64) == x }
 
 // ---- Of BigInts ----
@@ -372,6 +483,14 @@ export extend Rational<I:UnboundedInteger> {
   // significant bits, of two as near the even one: `x.round(precision: 8)`.
   let .roundPrecision(precision:I64):Rational<I> {
     ::fromBigRat(ratNear(.bigRat, precision))
+  }
+
+  let .bitWidth:I64 { [.bigRat.num.bitWidth, .bigRat.den.bitWidth].max! }
+  let .denominator:Rational<I> { whole(.den) }
+
+  // `x / y`, rounded so: `x.divided(by: y, precision: 64)`.
+  let .dividedBy(y:Rational<I>, precision:I64):Rational<I> {
+    (self / y).roundPrecision(precision)
   }
 
   // `x ** n`, exactly.
@@ -496,8 +615,6 @@ extend Rational<I:UnboundedInteger>:FloatingPoint {
   let ::random(
     from:Rational<I>,
     to:Rational<I>,
-
-
     using:Random = Random(),
   ):Rational<I> {
     if !from.isFinite || !to.isFinite || !(from < to) {
@@ -519,6 +636,326 @@ extend Rational<I:UnboundedInteger>:FloatingPoint {
     let x = upright(.bigRat)
     `(${x.num.hex}/${x.den.textRadix(16, prefix: true)})`
   }
+  // So that a Complex<BigRat> has exact products and quotients, and
+  // functions to `precision` bits.
+  let ._complex(
+    f:Bytes,
+    z:Complex<Rational<I>>,
+    w:Complex<Rational<I>>,
+  ):Complex<Rational<I>>? { .some(complexOf(f, z, w, precision)) }
+}
+
+extend Rational<I:UnboundedInteger>:BigFloatingPoint {}
+
+// ---- Complex numbers ----
+
+// Those of any BigFloatingPoint. `bignum.tsugi` has them by the names that
+// take a `precision`. A BigFloatingPoint has no negative 0, so on a branch
+// cut the value is the one that continues from above, as C11 has it of +0.
+
+// What `f`, a function of core's Complex, gives of `z`, or of `z` and `w`,
+// to `p` bits. 'times' and 'div' are as exact as the type's own are.
+export let complexOf<F:BigFloatingPoint>(
+  f:Bytes,
+  z:Complex<F>,
+  w:Complex<F>,
+  p:I64,
+):Complex<F> {
+  let x = z.real
+  let y = z.imag
+  if !bounded(z) || !bounded(w) { return complexFar(f, z, w, p) }
+  if f == 'times' { return complexProduct(z, w) }
+  if f == 'div' {
+    let (re, im, d) = complexRatio(z, w)
+    if d.isZero { return complexFar(f, z, w, p) }
+    return Complex(real: re / d, imag: im / d)
+  }
+  let q = atLeastOne(p) + guard
+  if f == 'sqrt' { return complexRoot(x, y, p) }
+  if f == 'exp' { return complexTurned(x.expPrecision(q), y, p) }
+  if f == 'polar' { return complexTurned(x, y, p) }
+  if f == 'log' { return complexLog(z, p) }
+  if f == 'pow' { return complexPow(z, w, p) }
+  if f == 'sinh' { return complexSinh(x, y, p) }
+  if f == 'cosh' { return complexCosh(x, y, p) }
+  if f == 'tanh' { return complexTanh(x, y, p) }
+  if f == 'asin' { return complexAsin(x, y, p) }
+  if f == 'atanh' { return complexAtanh(x, y, p) }
+  // Those of i times the number, turned back.
+  if f == 'sin' { return back(complexSinh(-y, x, p)) }
+  if f == 'cos' { return complexCosh(-y, x, p) }
+  if f == 'tan' { return back(complexTanh(-y, x, p)) }
+  if f == 'asinh' { return back(complexAsin(-y, x, p)) }
+  if f == 'atan' { return back(complexAtanh(-y, x, p)) }
+  let b = complexRoot(F::fromF64(1.0) + x, y, q)
+  if f == 'acos' {
+    let a = complexRoot(F::fromF64(1.0) - x, y, q)
+    return Complex(
+      real: a.real.atan2Over(b.real, p) * F::fromF64(2.0),
+      imag: -(b.real * a.imag + b.imag * a.real).asinhPrecision(p),
+    )
+  }
+  if f == 'acosh' {
+    let a = complexRoot(x - F::fromF64(1.0), y, q)
+    return Complex(
+      real: (a.real * b.real + a.imag * b.imag).asinhPrecision(p),
+      imag: a.imag.atan2Over(b.real, p) * F::fromF64(2.0),
+    )
+  }
+  die(`no function ${Text(f)} of a complex number`)
+}
+
+let bounded<F:BigFloatingPoint>(z:Complex<F>):Bool {
+  z.real.isFinite && z.imag.isFinite
+}
+// -i times `z`.
+let back<F:BigFloatingPoint>(z:Complex<F>):Complex<F> {
+  Complex(real: z.imag, imag: -z.real)
+}
+// `a * b`, and 0 where one is, though the other be infinite.
+let product<F:BigFloatingPoint>(a:F, b:F):F {
+  if a.isZero || b.isZero { F::fromF64(0.0) } else { a * b }
+}
+
+let complexProduct<F:BigFloatingPoint>(
+  z:Complex<F>,
+  w:Complex<F>,
+):Complex<F> {
+  Complex(
+    real: z.real * w.real - z.imag * w.imag,
+    imag: z.real * w.imag + z.imag * w.real,
+  )
+}
+// The parts of `z / w`, and what each is to be divided by.
+export let complexRatio<F:BigFloatingPoint>(
+  z:Complex<F>,
+  w:Complex<F>,
+):(F, F, F) {
+  let n = complexProduct(z, Complex(real: w.real, imag: -w.imag))
+  (n.real, n.imag, w.real * w.real + w.imag * w.imag)
+}
+
+// r (cos t + i sin t), of an `r` that has bits to spare.
+let complexTurned<F:BigFloatingPoint>(r:F, t:F, p:I64):Complex<F> {
+  let q = atLeastOne(p) + guard
+  Complex(
+    real: product(r, t.cosPrecision(q)).roundPrecision(p),
+    imag: product(r, t.sinPrecision(q)).roundPrecision(p),
+  )
+}
+
+// The root of x + yi with a real part that is not negative. Where the size of
+// the number has an exact root the parts are roots of exact numbers, and
+// exact if those are squares; and else nothing is taken from what it is near.
+let complexRoot<F:BigFloatingPoint>(x:F, y:F, p:I64):Complex<F> {
+  let q = atLeastOne(p) + guard
+  let half = F::fromF64(0.5)
+  let square = x * x + y * y
+  let h = if y.isZero { x.abs() } else { square.sqrtPrecision(q) }
+  let minus = y.signum < 0
+  if h * h == square {
+    let im = ((h - x) * half).sqrtPrecision(p)
+    return Complex(
+      real: ((h + x) * half).sqrtPrecision(p),
+      imag: if minus { -im } else { im },
+    )
+  }
+  let t = ((h + x.abs()) * half).sqrtPrecision(q)
+  let other = y.abs().dividedBy(t + t, p)
+  let long = t.roundPrecision(p)
+  let (re, im) = if x.signum < 0 { (other, long) } else { (long, other) }
+  Complex(real: re, imag: if minus { -im } else { im })
+}
+
+let complexLog<F:BigFloatingPoint>(z:Complex<F>, p:I64):Complex<F> {
+  let square = z.real * z.real + z.imag * z.imag
+  Complex(
+    real: square.logPrecision(p) * F::fromF64(0.5),
+    imag: z.imag.atan2Over(z.real, p),
+  )
+}
+
+// The bits that a whole power may come to before it is worked out by way of
+// the logarithm.
+let mostComplexBits = 16384
+
+let complexPow<F:BigFloatingPoint>(
+  z:Complex<F>,
+  w:Complex<F>,
+  p:I64,
+):Complex<F> {
+  let one = F::fromF64(1.0)
+  let zero = F::fromF64(0.0)
+  let c = w.real
+  if w.imag.isZero {
+    if c.isZero { return Complex(real: one, imag: zero) }
+    if z.imag.isZero && (z.real.signum > 0 || z.real.signum < 0 &&
+      c.trunc() == c) {
+      return Complex(real: z.real.powTo(c, p), imag: zero)
+    }
+  }
+  if z.real.isZero && z.imag.isZero { return complexFar('pow', z, w, p) }
+  if w.imag.isZero {
+    if c == F::fromF64(0.5) { return complexRoot(z.real, z.imag, p) }
+    if c.trunc() == c && c.abs() <= F::fromF64(F64(mostComplexBits)) {
+      let n = I64(c.f64)
+      let bits = [z.real.bitWidth, z.imag.bitWidth].max!
+      if abs(n) * bits <= mostComplexBits { return complexPower(z, n, p) }
+    }
+  }
+  // e ** (w log z), with as many more bits as that has before its point.
+  let q = atLeastOne(p) + guard
+  let near = complexProduct(w, complexLog(z, q))
+  var most = [near.real.f64, near.imag.f64].map({ abs($0) }).max!
+  if !(most < 1e300) { most = 1e300 }
+  var more = 0
+  while most >= 1.0 {
+    most /= 2.0
+    more += 1
+  }
+  let l = complexProduct(w, complexLog(z, q + more))
+  complexTurned(l.real.expPrecision(q), l.imag, p)
+}
+
+// `z ** n`, each part exact before it is rounded, if its type is one that is.
+// The numbers multiplied are whole, with what they are to be divided by kept
+// apart, so that a BigRat is brought to lowest terms only once.
+let complexPower<F:BigFloatingPoint>(
+  z:Complex<F>,
+  n:I64,
+  p:I64,
+):Complex<F> {
+  let one = F::fromF64(1.0)
+  let by = z.real.denominator * z.imag.denominator
+  var all = Complex(real: one, imag: F::fromF64(0.0))
+  var over = one
+  var square = Complex(real: z.real * by, imag: z.imag * by)
+  var under = by
+  var left = abs(n)
+  while left > 0 {
+    if left & 1 == 1 {
+      all = complexProduct(all, square)
+      over = over * under
+    }
+    left = left >> 1
+    if left > 0 {
+      square = complexProduct(square, square)
+      under = under * under
+    }
+  }
+  if n < 0 {
+    let d = all.real * all.real + all.imag * all.imag
+    return Complex(
+      real: exactly(all.real * over, d, p),
+      imag: exactly(-all.imag * over, d, p),
+    )
+  }
+  Complex(real: exactly(all.real, over, p), imag: exactly(all.imag, over, p))
+}
+// `a / b`, exactly if the type's own division is exact and its numbers are
+// not rounded, as a BigRat's, and else of `p` bits.
+let exactly<F:BigFloatingPoint>(a:F, b:F, p:I64):F {
+  let x = a / b
+  if x * b == a { x.powTo(F::fromF64(1.0), p) } else { a.dividedBy(b, p) }
+}
+
+let complexSinh<F:BigFloatingPoint>(x:F, y:F, p:I64):Complex<F> {
+  let q = atLeastOne(p) + guard
+  Complex(
+    real: product(x.sinhPrecision(q), y.cosPrecision(q)).roundPrecision(p),
+    imag: product(x.coshPrecision(q), y.sinPrecision(q)).roundPrecision(p),
+  )
+}
+let complexCosh<F:BigFloatingPoint>(x:F, y:F, p:I64):Complex<F> {
+  let q = atLeastOne(p) + guard
+  Complex(
+    real: product(x.coshPrecision(q), y.cosPrecision(q)).roundPrecision(p),
+    imag: product(x.sinhPrecision(q), y.sinPrecision(q)).roundPrecision(p),
+  )
+}
+let complexTanh<F:BigFloatingPoint>(x:F, y:F, p:I64):Complex<F> {
+  let q = atLeastOne(p) + guard
+  let c = y.cosPrecision(q)
+  let s = y.sinPrecision(q)
+  // So far out that the rest of the sum below is nothing to e ** 2x.
+  if x.abs() > F::fromF64(F64(q)) {
+    let e = (x.abs() * F::fromF64(-2.0)).expPrecision(q)
+    return Complex(
+      real: F::fromF64(F64(x.signum)),
+      imag: (product(e, s * c) * F::fromF64(4.0)).roundPrecision(p),
+    )
+  }
+  let t = x.sinhPrecision(q)
+  let d = t * t + c * c
+  Complex(
+    real: (t * x.coshPrecision(q)).dividedBy(d, p),
+    imag: (s * c).dividedBy(d, p),
+  )
+}
+
+// Kahan's, in "Branch Cuts for Complex Elementary Functions". Each sum is
+// of two numbers with one sign.
+let complexAsin<F:BigFloatingPoint>(x:F, y:F, p:I64):Complex<F> {
+  let q = atLeastOne(p) + guard
+  let a = complexRoot(F::fromF64(1.0) - x, y, q)
+  let b = complexRoot(F::fromF64(1.0) + x, y, q)
+  Complex(
+    real: x.atan2Over(a.real * b.real + a.imag * b.imag, p),
+    imag: (a.real * b.imag + a.imag * b.real).asinhPrecision(p),
+  )
+}
+let complexAtanh<F:BigFloatingPoint>(x:F, y:F, p:I64):Complex<F> {
+  let q = atLeastOne(p) + guard
+  let one = F::fromF64(1.0)
+  let a = x.abs()
+  let d = (one - a) * (one - a) + y * y
+  let re = if d.isZero { F::infinity } else {
+    (a * F::fromF64(4.0)).dividedBy(d, q).log1pPrecision(p) * F::fromF64(0.25)
+  }
+  let im = (y + y).atan2Over((one - x) * (one + x) - y * y, p)
+  Complex(real: if x.signum < 0 { -re } else { re }, imag: im * F::fromF64(0.5))
+}
+
+// Where a part is infinite or nan, or the number 0 is divided by, what the
+// Float64s come to: 0, an infinity, nan, or a few quarters of pi.
+let complexFar<F:BigFloatingPoint>(
+  f:Bytes,
+  z:Complex<F>,
+  w:Complex<F>,
+  p:I64,
+):Complex<F> {
+  let a = Complex(real: within(z.real), imag: within(z.imag))
+  let b = Complex(real: within(w.real), imag: within(w.imag))
+  let r = if f == 'times' { a * b } else if f == 'div' { a / b }
+    else if f == 'sqrt' { sqrt(a) } else if f == 'exp' { exp(a) }
+    else if f == 'polar' { Complex(abs: a.real, arg: a.imag) }
+    else if f == 'log' { log(a) } else if f == 'pow' { pow(a, b) }
+    else if f == 'sinh' { sinh(a) } else if f == 'cosh' { cosh(a) }
+    else if f == 'tanh' { tanh(a) } else if f == 'sin' { sin(a) }
+    else if f == 'cos' { cos(a) } else if f == 'tan' { tan(a) }
+    else if f == 'asinh' { asinh(a) } else if f == 'acosh' { acosh(a) }
+    else if f == 'atanh' { atanh(a) } else if f == 'asin' { asin(a) }
+    else if f == 'acos' { acos(a) } else { atan(a) }
+  if f != 'log' && !f.startsWith('a') {
+    return Complex(real: F::fromF64(r.real), imag: F::fromF64(r.imag))
+  }
+  Complex(real: quarterly(r.real, p), imag: quarterly(r.imag, p))
+}
+// A number as a Float64 that is finite and not 0 where the number is.
+let within<F:BigFloatingPoint>(x:F):F64 {
+  let y = x.f64
+  if !x.isFinite || x.isZero { return y }
+  let sign = F64(x.signum)
+  if abs(y) > 1e300 { sign * 1e300 } else if abs(y) < 1e-300 {
+    sign * 1e-300
+  } else {
+    y
+  }
+}
+// The quarters of pi that `x` is, to `p` bits.
+let quarterly<F:BigFloatingPoint>(x:F64, p:I64):F {
+  if x - x != 0.0 || x == 0.0 { return F::fromF64(x) }
+  F::piTo(p) * F::fromF64(round(x / (F64::pi / 4.0))) * F::fromF64(0.25)
 }
 
 // ---- Rounding ----
@@ -593,15 +1030,29 @@ let tiny(x:BigRat, p:I64):Bool { -2 * size(x) > atLeastOne(p) + hardly + 2 }
 
 let nearestF64(x:BigRat):F64 {
   if x.isNaN { return F64::nan }
-  let sign = x.signum
-  if x.isInfinite { return F64(sign) * F64::infinity }
+  if x.isInfinite { return F64(x.signum) * F64::infinity }
+  let (sign, exponent, significand) = firstBits(x)
   if sign == 0 { return 0.0 }
+  F64(sign: sign, exponent: exponent, significand: significand)
+}
+let nearestF32(x:BigRat):F32 {
+  if !x.isFinite { return F32(nearestF64(x)) }
+  let (sign, exponent, significand) = firstBits(x)
+  if sign == 0 { return 0.0 }
+  F32(sign: sign, exponent: exponent, significand: significand)
+}
+// The first bits of `x`, which is finite, more than a Float64 has, as its
+// sign, an exponent and a significand. The last bit is set if `x` has any
+// after it, so that what is rounded to the nearest of them is that of `x`.
+let firstBits(x:BigRat):(I64, I64, I64) {
+  let sign = x.signum
+  if sign == 0 { return (0, 0, 0) }
   let a = x.abs()
   let s = 60 - size(a)
   let (n, d) = if s < 0 { (a.num, a.den << -s) } else { (a.num << s, a.den) }
   let (q, left) = n.quotRem(d)
   let m = q.i64 | (if left.isZero { 0 } else { 1 })
-  F64(sign: sign, exponent: -s, significand: m)
+  (sign, -s, m)
 }
 
 let ratOfF64(x:F64):BigRat {
@@ -871,8 +1322,6 @@ let ratPow(x:BigRat, y:BigRat, p:I64):BigRat {
     }
     let r = reduced(x.num, x.den)
     let wide = [r.num.bitWidth, r.den.bitWidth].max!
-
-
     if e.num.abs() * BigInt(wide) <= BigInt(mostExactBits) {
       return ratPower(r, e.num.i64)
     }
@@ -1191,7 +1640,6 @@ let digit(b:Byte, hex:Bool):Bool {
 let lowered(s:Bytes):Bytes {
   bytes(s.map({ b in if b >= 'A' && b <= 'Z' { Byte(b.u8 + 32) } else { b } }))
 }
-
 
 // The most zeros that a BigRat is given, of either base: past them a number
 // is not read.

@@ -210,7 +210,7 @@ let main() {
 11: b+a
 12: [1, 1, 3, 4, 5] some(1) some(5)
 13: [4, 3, 2, 1] some(u)
-14: [-1, 0.5, 2.5] some(fig) nil
+14: [-1.0, 0.5, 2.5] some(fig) nil
 ```
 
 ### `Joinable`

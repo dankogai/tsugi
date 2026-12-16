@@ -1,0 +1,2 @@
+let half<T:FloatingPoint>(x:T):Complex<T> { Complex<T>('(1.0+2.0.i)') }
+say(half(1.5))

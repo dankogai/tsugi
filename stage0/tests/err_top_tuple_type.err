@@ -1,0 +1,1 @@
+err_top_tuple_type.tsugi:1:39: error: the tuple is declared (Int64, (Float32, Bytes)) but initialized with (Int64, (Int64, Bytes))

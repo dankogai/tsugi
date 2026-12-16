@@ -70,7 +70,7 @@ Each has a page beside it:
 | ---------------------------------------------------- | ------------------------------------------- |
 | [rational.md](../modules/rational.md)                | `Rational<I>`, `BigRat` and `n.over(d)`     |
 | [bignum.md](../modules/bignum.md)                    | `BigFloat`, floats of any precision         |
-| [prime.md](../modules/prime.md)                      | `n.isPrime`, `n.nextPrime` and `I64::primes` |
+| [prime.md](../modules/prime.md)                      | `n.isPrime`, `n.nextPrime`, `I64::primes()`  |
 | [csv.md](../modules/csv.md)                          | `CSV`: rows of fields, read and written     |
 | [semanticVersion.md](../modules/semanticVersion.md)  | `SemanticVersion`: versions, in order       |
 

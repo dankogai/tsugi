@@ -1,0 +1,1 @@
+err_top_tuple_unexported/main.tsugi:2:5: error: `config.secret` is not exported by its module

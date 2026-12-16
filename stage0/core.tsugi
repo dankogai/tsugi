@@ -676,6 +676,15 @@ trait FloatingPoint: Numeric + ElementaryFunctions + Printable {
   let .f64:F64
   let ::fromF64(x:F64):Self
   let .hex:Text
+  // What the function or operator of a complex number named `f`, 'sin' or
+  // 'times', gives of `z` and `w`, of a type that Float64 is too narrow for,
+  // and else nil. Every Numeric has the one below, so a type need not say.
+  let ._complex(f:Bytes, z:Complex<Self>, w:Complex<Self>):Complex<Self>?
+}
+extend Numeric {
+  let ._complex(f:Bytes, z:Complex<Self>, w:Complex<Self>):Complex<Self>? {
+    nil
+  }
 }
 
 extend I8:Arithmetic {
@@ -3260,9 +3269,10 @@ let shuffleValues<T>(var xs:[T], using:Random) {
 // of either float type. `Complex(real: x, imag: y)` makes one, and so does
 // `Complex(abs: r, arg: t)`, which is r(cos t + i sin t). `y.i` is `yi`,
 // so `1.0 + 2.0.i` is one too: a float on either side of `+`, `-`, `*` or
-// `/` is taken as a complex number. The arithmetic and the functions work
-// in Float64 and round once to the type, and keep the infinities and the
-// signed zeros as C11's Annex G says.
+// `/` is taken as a complex number. Sums and differences are those of the
+// parts. Products, quotients and the functions work in Float64 and round
+// once to the type, and keep the infinities and the signed zeros as C11's
+// Annex G says; those of a type that has more bits are its own, `_complex`.
 struct Complex<F> {
   .real:F,
   .imag:F,
@@ -3285,6 +3295,8 @@ extend Complex<F:FloatingPoint> {
   }
   // r(cos t + i sin t): `Complex(abs: r, arg: t)`.
   let ::fromAbs(abs:F, arg:F):Complex<F> {
+    let z = Complex(real: abs, imag: arg)
+    if let own = abs._complex('polar', z, z) { return own }
     let r = abs.f64
     let t = arg.f64
     ::fromF64(cplx(r * mathCos(t), r * mathSin(t)))
@@ -3316,12 +3328,12 @@ extend Complex<F:FloatingPoint> {
   }
 
   // `-z`.
-  let .unaryMinus():Complex<F> { ::fromF64(cplx(-.real.f64, -.imag.f64)) }
+  let .unaryMinus():Complex<F> { Complex(real: -.real, imag: -.imag) }
 
   // `x - yi`, C11's `conj`, and the number on the Riemann sphere, `cproj`:
   // every infinity is the one of `+inf` and the sign of the imaginary part.
   let ::conj(z:Complex<F>):Complex<F> {
-    ::fromF64(cplx(z.real.f64, -z.imag.f64))
+    Complex(real: z.real, imag: -z.imag)
   }
   let ::proj(z:Complex<F>):Complex<F> {
     let x = z.real.f64
@@ -3343,15 +3355,17 @@ extend Complex<F:FloatingPoint> {
 // Numeric: its `abs` is a float.
 extend Complex<F:FloatingPoint>:Arithmetic {
   let .plus(w:Complex<F>):Complex<F> {
-    ::fromF64(cplx(.real.f64 + w.real.f64, .imag.f64 + w.imag.f64))
+    Complex(real: .real + w.real, imag: .imag + w.imag)
   }
   let .minus(w:Complex<F>):Complex<F> {
-    ::fromF64(cplx(.real.f64 - w.real.f64, .imag.f64 - w.imag.f64))
+    Complex(real: .real - w.real, imag: .imag - w.imag)
   }
   let .times(w:Complex<F>):Complex<F> {
-    ::fromF64(complexTimes(.f64, w.f64))
+    .real._complex('times', self, w) ?? ::fromF64(complexTimes(.f64, w.f64))
   }
-  let .div(w:Complex<F>):Complex<F> { ::fromF64(complexDiv(.f64, w.f64)) }
+  let .div(w:Complex<F>):Complex<F> {
+    .real._complex('div', self, w) ?? ::fromF64(complexDiv(.f64, w.f64))
+  }
   let .unaryPlus():Complex<F> { self }
 }
 
@@ -3361,63 +3375,98 @@ extend Complex<F:FloatingPoint>:Printable {
   let .text():Text {
     let im = .imag.text().bytes
     let sign = if im.startsWith('-') { '' } else { '+' }
-    let re = pointed(.real.text().bytes)
-    textOf('(' ++ re ++ sign ++ pointed(im) ++ '.i)')
+    let re = .real.text().bytes
+    textOf('(' ++ re ++ sign ++ im ++ '.i)')
   }
+}
+
+// Whether two parts are equal. A FloatingPoint need not be Equatable, and
+// two numbers of more bits than a Float64 may have one Float64: the sign of
+// what is between them tells those apart, and is nan between infinities.
+let samePart<F:FloatingPoint>(x:F, y:F):Bool {
+  if x.f64 != y.f64 { return false }
+  let s = F::sign(x - y).f64
+  s == 0.0 || s != s
 }
 
 // Equal parts, so a nan is equal to nothing.
 extend Complex<F:FloatingPoint>:Equatable {
   let .equals(w:Complex<F>):Bool {
-    .real.f64 == w.real.f64 && .imag.f64 == w.imag.f64
+    samePart(.real, w.real) && samePart(.imag, w.imag)
   }
 }
 
 // C11's `cacos`, `csin` and the others: `Complex<F64>::sin(z)`, and
 // `sin(z)`. `z.sqrt()` is `csqrt`, and `pow(z, w)` is `cpow`, e^(w log z).
 extend Complex<F:FloatingPoint>:ElementaryFunctions {
-  let ::acos(z:Complex<F>):Complex<F> { ::fromF64(complexAcos(z.f64)) }
-  let ::acosh(z:Complex<F>):Complex<F> { ::fromF64(complexAcosh(z.f64)) }
+  let ::acos(z:Complex<F>):Complex<F> {
+    z.real._complex('acos', z, z) ??
+      ::fromF64(complexAcos(z.f64))
+  }
+  let ::acosh(z:Complex<F>):Complex<F> {
+    z.real._complex('acosh', z, z) ??
+      ::fromF64(complexAcosh(z.f64))
+  }
   let ::asin(z:Complex<F>):Complex<F> {
-    ::fromF64(complexTurned(complexAsinh(complexTurn(z.f64))))
+    z.real._complex('asin', z, z) ??
+      ::fromF64(complexTurned(complexAsinh(complexTurn(z.f64))))
   }
-  let ::asinh(z:Complex<F>):Complex<F> { ::fromF64(complexAsinh(z.f64)) }
+  let ::asinh(z:Complex<F>):Complex<F> {
+    z.real._complex('asinh', z, z) ??
+      ::fromF64(complexAsinh(z.f64))
+  }
   let ::atan(z:Complex<F>):Complex<F> {
-    ::fromF64(complexTurned(complexAtanh(complexTurn(z.f64))))
+    z.real._complex('atan', z, z) ??
+      ::fromF64(complexTurned(complexAtanh(complexTurn(z.f64))))
   }
-  let ::atanh(z:Complex<F>):Complex<F> { ::fromF64(complexAtanh(z.f64)) }
+  let ::atanh(z:Complex<F>):Complex<F> {
+    z.real._complex('atanh', z, z) ??
+      ::fromF64(complexAtanh(z.f64))
+  }
   let ::cos(z:Complex<F>):Complex<F> {
-    ::fromF64(complexCosh(complexTurn(z.f64)))
+    z.real._complex('cos', z, z) ??
+      ::fromF64(complexCosh(complexTurn(z.f64)))
   }
-  let ::cosh(z:Complex<F>):Complex<F> { ::fromF64(complexCosh(z.f64)) }
-  let ::exp(z:Complex<F>):Complex<F> { ::fromF64(complexExp(z.f64)) }
-  let ::log(z:Complex<F>):Complex<F> { ::fromF64(complexLog(z.f64)) }
+  let ::cosh(z:Complex<F>):Complex<F> {
+    z.real._complex('cosh', z, z) ??
+      ::fromF64(complexCosh(z.f64))
+  }
+  let ::exp(z:Complex<F>):Complex<F> {
+    z.real._complex('exp', z, z) ??
+      ::fromF64(complexExp(z.f64))
+  }
+  let ::log(z:Complex<F>):Complex<F> {
+    z.real._complex('log', z, z) ??
+      ::fromF64(complexLog(z.f64))
+  }
   let ::pow(z:Complex<F>, w:Complex<F>):Complex<F> {
-    ::fromF64(complexPow(z.f64, w.f64))
+    z.real._complex('pow', z, w) ??
+      ::fromF64(complexPow(z.f64, w.f64))
   }
   let ::sin(z:Complex<F>):Complex<F> {
-    ::fromF64(complexTurned(complexSinh(complexTurn(z.f64))))
+    z.real._complex('sin', z, z) ??
+      ::fromF64(complexTurned(complexSinh(complexTurn(z.f64))))
   }
-  let ::sinh(z:Complex<F>):Complex<F> { ::fromF64(complexSinh(z.f64)) }
+  let ::sinh(z:Complex<F>):Complex<F> {
+    z.real._complex('sinh', z, z) ??
+      ::fromF64(complexSinh(z.f64))
+  }
   let ::tan(z:Complex<F>):Complex<F> {
-    ::fromF64(complexTurned(complexTanh(complexTurn(z.f64))))
+    z.real._complex('tan', z, z) ??
+      ::fromF64(complexTurned(complexTanh(complexTurn(z.f64))))
   }
-  let ::tanh(z:Complex<F>):Complex<F> { ::fromF64(complexTanh(z.f64)) }
-  let .sqrt():Complex<F> { ::fromF64(complexSqrt(.f64)) }
+  let ::tanh(z:Complex<F>):Complex<F> {
+    z.real._complex('tanh', z, z) ??
+      ::fromF64(complexTanh(z.f64))
+  }
+  let .sqrt():Complex<F> {
+    .real._complex('sqrt', self, self) ?? ::fromF64(complexSqrt(.f64))
+  }
 }
 
 // C11's `conj` and `cproj` of any complex number.
 let conj<F:FloatingPoint>(z:Complex<F>):Complex<F> { Complex::conj(z) }
 let proj<F:FloatingPoint>(z:Complex<F>):Complex<F> { Complex::proj(z) }
-
-// Decimal digits with a point, `1.0` for `1`; `1e+17`, `inf` and `nan`
-// stay as they are.
-let pointed(b:Bytes):Bytes {
-  for c in b {
-    if c == Byte(46) || c == Byte(101) || c == Byte(110) { return b }
-  }
-  b ++ '.0'
-}
 
 let cplx(re:F64, im:F64):Complex<F64> { Complex(real: re, imag: im) }
 let infinite64(x:F64):Bool { abs64(x) == 1.0 / 0.0 }
@@ -3990,6 +4039,17 @@ extend BigInt {
   // `let x:BigInt = 1`.
   let ::fromIntegerLiteral(n:I64):BigInt { BigInt::fromI64(n) }
 
+  // The nearest Float32, `F32(x)`: of its first bits, and one more that is
+  // set if any after them is.
+  let .f32:F32 {
+    if .isZero { return 0.0 }
+    let size = .abs()
+    let k = if size.bitWidth > 40 { size.bitWidth - 40 } else { 0 }
+    let first = size.shiftRight(k)
+    let odd = if first.shiftLeft(k).equals(size) { 0 } else { 1 }
+    F32(sign: .signum, exponent: k, significand: first.i64 | odd)
+  }
+
   // `base ** exponent`. A power below 0 is what `/` makes of it, as with
   // the other integers.
   let ::(infix **)(lhs:BigInt, rhs:BigInt):BigInt {
@@ -4211,11 +4271,12 @@ extend U32 {
 extend U64 {
   let .i:GaussianInt<U64> { GaussianInt(real: U64(0), imag: self) }
 }
-extend Float64 { let .i:Complex<F64> { Complex(real: 0.0, imag: self) } }
-extend Float32 { let .i:Complex<F32> { Complex(real: F32(0.0), imag: self) } }
+extend FloatingPoint {
+  let .i:Complex<Self> { Complex(real: Self::fromF64(0.0), imag: self) }
+}
 
 extend Float64:Printable {
-  let .text():Text { textOf(decimal(floatBits(self))) }
+  let .text():Text { textOf(pointed(decimal(floatBits(self)))) }
 }
 
 // `x`, of `keep` significant digits in base 10, as `textRadix` says.
@@ -4228,7 +4289,7 @@ let floatText(
   expsign:Bool,
 ):Text {
   if radix == 10 {
-    let d = shortestDigits(floatBits(x), keep == 9)
+    let d = pointed(shortestDigits(floatBits(x), keep == 9))
     let plus = sign && d[0] != Byte(45) && d != 'nan'
     return textOf(if plus { '+' ++ d } else { d })
   }
@@ -4373,7 +4434,9 @@ extend U8 { let .byte:Byte { Byte(self) } }
 // A Float32 is a Float64 exactly, but its digits are the fewest that read
 // back as the Float32: nine at most.
 extend Float32:Printable {
-  let .text():Text { textOf(shortestDigits(floatBits(F64(self)), true)) }
+  let .text():Text {
+    textOf(pointed(shortestDigits(floatBits(F64(self)), true)))
+  }
 }
 extend Bool:Printable {
   let .text():Text { textOf(if self { 'true' } else { 'false' }) }
@@ -6574,11 +6637,20 @@ let natural(n:I64):Bytes {
   if n < 10 { last } else { natural(n / 10) ++ last }
 }
 
-// What print does with a Float64, given its bits: the fewest significant
-// digits that read back as the same number, as JavaScript, Swift and
-// Python write it, `0.1` and not `0.10000000000000001`, laid out as C's
-// printf("%.17g") lays out its seventeen.
+// The digits of a Float64, given its bits: the fewest significant ones that
+// read back as the same number, as JavaScript, Swift and Python write it,
+// `0.1` and not `0.10000000000000001`, laid out as C's printf("%.17g") lays
+// out its seventeen.
 let decimal(bits:I64):Bytes { shortestDigits(bits, false) }
+
+// Those digits as a float's text has them, with a point: `1.0` for `1`, so
+// that it is no integer's. `1e+17`, `inf` and `nan` stay as they are.
+let pointed(b:Bytes):Bytes {
+  for c in b {
+    if c == Byte(46) || c == Byte(101) || c == Byte(110) { return b }
+  }
+  b ++ '.0'
+}
 
 // The digits of a number, most significant first and the first not 0,
 // and `point`, where the decimal point goes: the number is d.ddd * 10^point.
@@ -21880,7 +21952,7 @@ recursive union JSON {
 
 // A number as JSON writes one: there is none that is not finite.
 let jsonNumberText(x:F64):Bytes {
-  if x - x != 0.0 { 'null' } else { x.text()._bytes }
+  if x - x != 0.0 { 'null' } else { decimal(floatBits(x)) }
 }
 
 extend JSON {
@@ -23321,17 +23393,6 @@ extend SION {
 // SION text where keys are strings, and bytes in Base64 where there are
 // no bytes.
 
-// A float in decimal with a point or an exponent, so that it is not
-// read back as an integer. Not for `nan` or an infinity.
-let dataDecimal(x:F64):Bytes {
-  let text = x.text()._bytes
-  for k in 0 ..< text.count {
-    let c = I64(text[k])
-    if c == 46 || c == 101 { return text }
-  }
-  text ++ '.0'
-}
-
 // Whether all of `word` is a number in decimal: a sign if any, digits
 // with a point among them or before them if any, and an exponent if any.
 let dataDecimalWord(word:Bytes):Bool {
@@ -24314,7 +24375,7 @@ let yamlLine(var out:[Byte], value:SION, flow:Bool) {
       } else if x - x != 0.0 {
         if x > 0.0 { '.inf' } else { '-.inf' }
       } else {
-        dataDecimal(x)
+        x.text()._bytes
       })
     }
     .date(date) => {
@@ -24547,7 +24608,7 @@ let xmlValue(var out:[Byte], value:SION, level:I64) {
       } else if x - x != 0.0 {
         if x > 0.0 { '+infinity' } else { '-infinity' }
       } else {
-        x.text()._bytes
+        decimal(floatBits(x))
       })
     }
     .date(date) => {
@@ -25326,7 +25387,7 @@ let tomlValue(var out:[Byte], value:SION) {
       } else if x - x != 0.0 {
         if x > 0.0 { 'inf' } else { '-inf' }
       } else {
-        dataDecimal(x)
+        x.text()._bytes
       })
     }
     .date(date) => {

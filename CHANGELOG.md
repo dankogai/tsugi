@@ -7,7 +7,15 @@ that a program has to be changed too; this file will say how.
 
 ## 0.1.2, not released yet
 
-No program has to be changed.
+No program has to be changed, unless it relies on how a whole float is written.
+
+### Changed
+
+- A float with no fraction is written with its `.0`: `say(1.0)` writes `1.0`,
+  `say(-0.0)` writes `-0.0`, and so in an array, in `Text(x)` and in
+  `x.text()`, for `F64`, `F32` and `BigFloat`. It was written `1`, as the integer
+  is. What has an exponent has no `.0`, `1e+17` and `+0x1p0`, nor have the
+  numbers of a `JSON`, as in JavaScript.
 
 ### Added
 
@@ -20,15 +28,45 @@ No program has to be changed.
 - `modules/bignum.tsugi`: `BigFloat`, floating-point numbers of any precision,
   with every function that a `Float64` has.
 - `modules/prime.tsugi`: `n.isPrime`, `n.nextPrime` and `n.prevPrime` of every
-  integer type, and its primes in order, `I64::primes`.
+  integer type, and its primes in order, `I64::primes()` and
+  `I64::primes(from: n)`.
 - A page for each module in `modules/`: `rational.md`, `bignum.md`, `prime.md`,
   `csv.md` and `semanticVersion.md`.
 - A `BigInt` beside a value of a type whose `fromReal` takes one is made one
   of it in arithmetic, `x + n`; and so is `0.5` beside a type whose `fromReal`
   takes integers, by its `fromFloatLiteral`.
+- `x.i` of every `FloatingPoint`, a program's own and the `T` of a function
+  too. It was of `Float64` and `Float32` alone.
+- In arithmetic a value of the type that `fromReal` takes is made one beside the
+  other, whatever its type: `x + y.i` of two `BigRat`s. Only a number was.
+- Sums, differences and `==` of complex numbers are those of the parts, and so
+  exact where the parts are. They went by way of `Float64`.
+- `BigFloatingPoint` of `modules/rational.tsugi`, the trait of `BigRat` and
+  `BigFloat`, whose functions and arithmetic take a `precision`:
+  `sqrt(x, precision: 256)`, `x.plus(y, precision: 64)`.
+- `BigComplex` of `modules/bignum.tsugi`, the same of complex numbers of either:
+  `sqrt(x + y.i, precision: 256)`. Without a `precision` their products,
+  quotients and functions have that of the parts, and no longer a `Float64`'s.
+- The name of an argument picks the function of a value after arguments without
+  a name too, and in a call of a function that has no parameter of the name:
+  `f(x, y, label: z)` is `x.fLabel(y, z)`, if the type of `x` has that. Each was
+  an error.
+- `T(x)` makes one of a number of any other type, for every number type:
+  `F64(x)` of a `Float64` itself, `F32(n)` of a `BigInt`, `BigInt(x)` of a
+  `Float32`, `Byte(b)`, `Complex(1)`, `GaussianInt(n)`, `BigRat(0.5)`,
+  `BigFloat(1.0)`, and `F64(r)`, `I64(r)` and the others of those. Each was an
+  error. `Real(x)` does too, where `Real` is another name for a `Float64`.
+- `T(x)` of a program's own struct is `T::from(x)`, if it has that function and
+  more fields than one, and `T(x, label: y)` is `T::from(x, label: y)`.
+- `let (x, y) = (3, 4)` at the top of a file, `var` and `export` too. It was for
+  blocks alone.
 
 ### Fixed
 
+- `Complex<F32>(text)` and `GaussianInt<U8>(text)` are of the type that is
+  written. They were a `Complex<F64>` and a `GaussianInt<I64>`.
+- `let (x, y):(I64, F32) = (3, 2.5)`: the type that is written is what the
+  numbers are made of. It was an error, `2.5` being a `Float64`.
 - A property of a generic type is reached by an alias that has its arguments:
   `Z::origin` after `typealias Z = Complex<F64>`. It was an error that asked
   for a type annotation.

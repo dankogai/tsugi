@@ -1,5 +1,5 @@
 // modules/rational.tsugi
-use { Rational, BigRat } from './modules/rational.tsugi'
+use { Rational, BigRat, BigFloatingPoint } from './modules/rational.tsugi'
 use rational from './modules/rational.tsugi'
 
 // ---- Of any integer ----
@@ -125,3 +125,55 @@ say("39: ", norm([3n.over(5), 4n.over(5)]), ' ', norm([0.6, 0.8]))
 let r = BigRat::random(third, two, Random::stream(seed: 1))
 say("40: ", third <= r && r < two, ' ',
   r == BigRat::random(third, two, Random::stream(seed: 1)))
+
+// A complex number of them: sums and `==` are exact.
+var z = 0n.over(1n) + 1n.over(1n).i
+say("41: ", z, ' ', z == Complex(0n.over(1n), 1n.over(1n)))
+z += third
+say("42: ", z, ' ', third - third.i, ' ', third.i - third, ' ', -(1 + third.i))
+let near = third + 1n.over(1n << 200)
+say("43: ", third + third.i == third + near.i, ' ', third.f64 == near.f64)
+say("44: ", third.i * 3, ' ', 0.5 + third.i)
+
+// BigFloatingPoint: a `precision` for the functions by their bare names.
+say("45: ", sqrt(2n.over(1), precision: 24), ' ',
+  sqrt(2n.over(1)) == sqrt(2n.over(1), precision: 128), ' ',
+  sqrt(4n.over(9), precision: 24))
+say("46: ", pow(third, 2, precision: 24) == third.pow(to: 2, precision: 24),
+  ' ', atan2(third, third, precision: 24), ' ',
+  hypot(3n.over(5), 4n.over(5), precision: 24))
+say("47: ", third.plus(third, precision: 8), ' ',
+  third.minus(1, precision: 8), ' ', third.times(third, precision: 8), ' ',
+  third.div(third + 1, precision: 8), ' ', third.divided(by: 7, precision: 8))
+let wave<F:BigFloatingPoint>(x:F):F {
+  sin(x, precision: 60) * sin(x, precision: 60) +
+    cos(x, precision: 60) * cos(x, precision: 60)
+}
+say("48: ", wave(third).round(precision: 50))
+
+// Complex numbers: exact where they are rational.
+let i = 1n.over(1).i
+say("49: ", third.i * third.i, ' ', (1 + third.i) / (2 + third.i))
+say("50: ", sqrt(3n.over(9) + 4n.over(9).i), ' ', sqrt(-4 + 0 * i))
+say("51: ", (1 + third.i) ** (3 + 0 * i), ' ', (1 + i) ** (-3 + 0 * i))
+let root = sqrt(1 + third.i)
+say("52: ", (root * root - (1 + third.i)).abs < 1n.over(1n << 126))
+say("53: ", exp(BigRat::pi.i).real.round(precision: 100))
+
+// A Rational of any number that is not complex, and those of it.
+let seven = 7
+say("54: ", BigRat(1), ' ', BigRat(1.0), ' ', BigRat(-0.5), ' ', BigRat(seven),
+  ' ', BigRat(U64::max), ' ', BigRat(F32(0.1)), ' ', BigRat(3n), ' ',
+  BigRat(1.over(3)), ' ', BigRat("0.1"), ' ', BigRat(1n << 70))
+say("55: ", Rational(2), ' ', Rational(seven), ' ', Rational(U8(3)), ' ',
+  Rational<I64>(0.75), ' ', Rational<I8>(1n.over(-9)), ' ',
+  Rational<U64>(U64::max))
+say("56: ", F64(1n.over(3)), ' ', F32(1.over(3)), ' ', I64(22n.over(7)), ' ',
+  I8(-22.over(7)), ' ', BigInt(22.over(7)), ' ', F32(BigRat::infinity))
+say("57: ", Complex<BigRat>(1), ' ', Complex<BigRat>(0.5), ' ',
+  Complex<BigRat>(seven), ' ', Complex(1n.over(3)), ' ',
+  Complex<F64>(1n.over(3)))
+say("58: ", 0.5.bigRat, ' ', U8(200).bigRat, ' ', (1n << 70).bigRat)
+// The nearest Float32, and not that to the nearest Float64.
+let nearly = 1 + (1n.over(1n << 24)) + 1n.over(1n << 80)
+say("59: ", F32(nearly).hex, ' ', F32(F64(nearly)).hex)

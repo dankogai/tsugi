@@ -1,0 +1,4 @@
+export let (width, height) = (640, 480)
+export var (low, high) = (0, 9)
+let (secret, _) = (42, 0)
+export let tell():I64 { secret + low + high }

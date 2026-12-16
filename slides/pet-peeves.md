@@ -286,7 +286,7 @@ say([Shape.circle(r: 1.0), .rect(w: 2.0, h: 3.0)].map(area))
 
 ```text title="prints"
 cannot read: no such file or directory
-[3.141592653589793, 6]
+[3.141592653589793, 6.0]
 ```
 
 - **What can fail** says so in its type: `Result<Text, FileError>`

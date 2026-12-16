@@ -1,0 +1,1 @@
+err_number_constructor_from.tsugi:4:17: error: `Pair::from` has no parameter `to`

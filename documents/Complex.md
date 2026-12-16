@@ -58,12 +58,18 @@ let main() {
 
 - `Complex(real: x, imag: y)` is x + yi. The parts' type is the number's:
   two `F64`s make a `Complex<F64>`.
-- `y.i` is yi, of any float `y`, so `1.0 + 2.0.i` is 1 + 2i.
+- `y.i` is yi, of any float `y`, so `1.0 + 2.0.i` is 1 + 2i. Every
+  [`FloatingPoint`](trait.md#the-number-traits) has it, and so do
+  [`BigRat`](../modules/rational.md), [`BigFloat`](../modules/bignum.md) and
+  the `T` of a function of `T:FloatingPoint`.
 - `Complex(abs: r, arg: t)` is r(cos t + i sin t), the number at distance
   `r` from zero and angle `t` from the positive real axis. It is
   `Complex::fromAbs(r, arg: t)`, as [struct.md](struct.md#making-one) has
   it.
-- `Complex<F>::origin` is 0 + 0i. `Complex::fromReal(x)` is x + 0i.
+- `Complex<F>::origin` is 0 + 0i. `Complex(x)` of a number that is not complex
+  is x + 0i. Its parts are what is written, `Complex<F32>(x)`, or wanted; or
+  else of the type of `x`, and `Float64`s where `x` is an integer. Of an `x` that
+  is of the parts' type already it is `Complex::fromReal(x)`.
 - A float written out where a complex number is wanted is x + 0i:
   `let z:Complex<F64> = 1.5`, an argument, an item of a
   `[Complex<F32>]`, where it is a `Float32`. It is made by
@@ -114,7 +120,11 @@ let main() {
   asks for an `abs` of the type itself, and `z.abs` is a float.
 - A float beside a complex number, on either side, is taken as one:
   `1.0 / z` is `Complex::fromReal(1.0) / z`. It must be of the parts'
-  type.
+  type. A `BigRat` beside a `Complex<BigRat>` is taken so too.
+- `z + w`, `z - w`, `-z` and `z == w` are those of the parts. `*`, `/` and the
+  functions work in `Float64` and round to the parts' type. Those of a
+  `Complex<BigRat>` or `Complex<BigFloat>` have all the bits of their parts, and
+  take a `precision`: [`BigComplex`](../modules/bignum.md#complex-numbers).
 - `==` is equal parts, so a number with a `nan` part equals nothing.
   There is no `<`. Both sides of `==` and `!=` are complex: a float
   written out is made one there, `z == 1.0`, and a float in a variable
@@ -158,9 +168,9 @@ let main() {
 ```
 
 ```text
-0: 3
-1: 4
-2: 5
+0: 3.0
+1: 4.0
+2: 5.0
 3: 0.9272952180016122
 4: (6.000000000000001+7.999999999999999.i)
 5: (10.0+0.0.i)
@@ -308,7 +318,7 @@ let main() {
 ```
 
 ```text
-0: 2
+0: 2.0
 1: (1.4142135623730951+1.414213562373095.i)
 ```
 

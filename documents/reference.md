@@ -419,6 +419,14 @@ The name of the type makes a value of it. There is no `new`.
   `Complex::fromAbs(r, arg: t)`. This holds for any type with such a
   function, `Bytes(base64: s)` being `Bytes::fromBase64(s)`, and what it
   gives is what the function returns, an optional one as often as not.
+- `Name(x)`, one value with no label where the struct has more fields to
+  give, converts `x`. It is `x` itself if `x` is of the type; what `x` is
+  [where one is wanted](literals.md#a-type-made-of-what-is-written-out), if it
+  is a number written out; or else `Name::fromReal(x)` if that takes one of the
+  type of `x`, `Name::fromText(x)` of a `Text` or `Bytes`, and
+  `Name::from(x)`, whichever of them the type has. Where it has `from`, values
+  with labels may follow: `BigFloat(x, precision: 64)` is
+  `BigFloat::from(x, precision: 64)`. With none of them a field is missing.
 
 ### Tuples
 
@@ -444,7 +452,8 @@ members or more, and at most eight.
 - `let (a, b) = t` and `var (a, b) = t` declare a variable for each
   member; `_` in place of a name declares none, and parentheses nest:
   `let ((a, b), _) = t`. The value must be a tuple of as many members.
-  This is for a block, not the top level.
+  At the top of a file they are [top-level
+  variables](#top-level-variables).
 - `(a, b) = t` assigns each member to what stands in its place: a
   variable, element or field, `_`, or parentheses again. The right side
   is worked out whole before anything is assigned, so `(x, y) = (y, x)`
@@ -598,10 +607,12 @@ by name may come in any order: for `let box(width:I64, height:I64)`,
   neither does a variadic function, nor a built-in one but
   [`sequence`](#built-in-functions).
 
-In a call on a value, `value.name(label: x)`, the name of the first
+#### Calls with names
+
+In a call on a value, `value.name(label: x)`, the first name given to an
 argument may instead pick the function: if the type has a function
 `nameLabel`, the label with its first letter in upper case after the
-name, that is the one called, and the argument is its first.
+name, that is the one called, and the argument is one without a name.
 
 - `xs.prefix(2)` is `prefix`, and `xs.prefix(while: f)` is `prefixWhile`,
   which can also be called by that name.
@@ -610,7 +621,14 @@ name, that is the one called, and the argument is its first.
   `tank.fill()`, `tank.fill(by: 5)`, `tank.fill(to: 70)`.
 - Where the type has no such function, the name is that of a parameter
   of `name`.
-- It holds only for a call on a value.
+- After arguments without a name it is so only if `name` has no parameter of
+  that name: `x.plus(y, precision: 64)` is `x.plusPrecision(y, 64)`, as `plus`
+  takes no `precision`.
+- A call of a function that is no type's, with such a name after its first
+  argument and no parameter of it, is one on that argument, if its type has
+  the function: `sqrt(x, precision: 64)` is `x.sqrt(precision: 64)`, and so
+  `x.sqrtPrecision(64)`. The first argument is no number written out.
+- Otherwise it holds only for a call on a value.
 
 ### The program
 
@@ -653,9 +671,11 @@ report()
 let name = expr
 let name:Type = expr
 var name = expr
+let (name, name) = expr
 ```
 
-Declares one variable for the whole program. The type is that of the
+Declares one variable for the whole program, or one for each name in the
+parentheses that take a [tuple](#tuples) apart. The type is that of the
 initializer, which an annotation may state and sometimes must (`[]`, `[:]`);
 it cannot be generic or `Unit`. A `var` can be assigned to, from any
 function. The name must differ from every function and other top-level
@@ -807,9 +827,9 @@ let main() {
 ```
 
 ```text
-0: 212
-1: 0
-2: 10
+0: 212.0
+1: 0.0
+2: 10.0
 ```
 
 ### Subscripts
@@ -1075,7 +1095,7 @@ These types implement them from the start:
 | Type                  | `Equatable`              | `Comparable`                                  | `Printable`                         |
 | --------------------- | ------------------------ | --------------------------------------------- | ----------------------------------- |
 | `Int64`               | yes                      | yes                                           | decimal                             |
-| `Float64`             | `nan` equals nothing     | `nan` is neither below nor above anything     | the fewest digits that read back, laid out as C's `%.17g`      |
+| `Float64`             | `nan` equals nothing     | `nan` is neither below nor above anything     | the fewest digits that read back, laid out as C's `%.17g`, with a point: `1.0` |
 | `Float32`             | `nan` equals nothing     | `nan` is neither below nor above anything     | the fewest digits that read back as the `Float32`      |
 | `Bool`                | yes                      | `false < true`                                | `true`, `false`                     |
 | `Bytes`               | same bytes               | byte by byte; a prefix comes first            | the bytes themselves; traps past ASCII |
@@ -1377,7 +1397,8 @@ parameter they are the functions its traits ask for. Declaring
 rest: these are their methods. If the other operand
 is a number, a literal or of a number type or a `BigInt`, and the type has a
 function `::fromReal`, the number is first made `Type::fromReal(n)`: `1.0 + z`
-is `Complex::fromReal(1.0).plus(z)`. Where that takes integers and the type has
+is `Complex::fromReal(1.0).plus(z)`. So is an operand of any other type that is
+the one `::fromReal` takes. Where that takes integers and the type has
 `::fromFloatLiteral`, a literal with a point is made by that. Compound assignments follow, as `a += b`
 is `a = a + b`. Comparisons do not: both operands of `==`, `!=`, `<` and
 the rest are of one type, so `z == x` of a float `x` is an error, though
@@ -1731,10 +1752,14 @@ with it whether that would have been a `Text` or `Bytes`.
 | `Byte('a')`         | a `Bytes` literal of one byte | `Byte` | the byte it is; a literal of another length is an error |
 | `Bool(n)` `Bit(n)`  | any integer             | `Bool`      | `false` for 0 and `true` for 1; traps for any other, and `Bool(2)` written out is an error |
 | `I64(s)` `U8(s)` and each other integer type | `Text` or `Bytes` | that type | the integer that all of `s` is, as `Int64::parse` reads one; traps if it is none of the type, so `I64(n.text())` is `n` |
-| `Byte(n)`           | any integer             | `Byte`      | the byte with that number; traps unless 0 to 255             |
+| `Byte(n)`           | any integer, or a `Byte` | `Byte`     | the byte with that number; traps unless 0 to 255             |
 | `F64(n)` `Float64(n)` | any integer           | `Float64`   | the nearest float to `n`                                     |
-| `F64(x)` `Float64(x)` | `Float32`             | `Float64`   | the same number                                              |
-| `F32(x)` `Float32(x)` | `Float64`             | `Float32`   | the nearest `Float32` to `x`, `inf` if too large             |
+| `F64(x)` `Float64(x)` | either float          | `Float64`   | the same number                                              |
+| `F32(x)` `Float32(x)` | either float          | `Float32`   | the nearest `Float32` to `x`, `inf` if too large             |
+| `F64(x)` `F32(x)`   | a `BigInt`, or any type with an `f64` | that type | `x.f64`, and `x.f32` or that of `x.f64` |
+| `I64(x)` `U8(x)` and each other integer type, `BigInt(x)` | a `BigInt`, or any type with a `whole` | that type | that of `x.whole`, the number without its fraction; traps if it does not fit |
+| `BigInt(x)`         | any integer or float    | `BigInt`    | `x` without its fraction; traps if it is `nan` or an infinity |
+| `Complex(x)` `GaussianInt(x)` | any of these numbers | that type | `x` + 0i, of the parts that are written, `Complex<F32>(x)`, or wanted; or else of the type of `x`, if it can be one's, and `Float64` or `Int64` if not |
 | `F32(...)` `Float32(...)` | as `F64`          | `Float32`   | from an `Int64`, from text, and from a sign, an exponent and a significand, as `F64` |
 | `F64(s)` `Float64(s)` | `Text` or `Bytes`     | `Float64`   | the number that `s` starts with, and `nan` if none; see [FloatingPoint.md](FloatingPoint.md) |
 | `BigInt(s)` | `Text` or `Bytes`     | `BigInt`   | the integer that all of `s` is, with its `n` or without; traps if it is none; see [BigInt.md](BigInt.md#as-text) |
@@ -1750,6 +1775,9 @@ Built into `Bytes` and arrays, and called on a value:
 | `x[r]`           | `Bytes` or `[T]` | the same | with `r` a `Range<Int64>`: `x.slice(a, b)` for `a ..< b`, and `x.slice(a, b + 1)` for `a ... b`; a start of `Int64::min` is 0, and an end through `Int64::max` is `x.count`, so `x[a...]` is `x.slice(a, x.count)` and `x[..<b]` is `x.slice(0, b)` |
 | `xs.push(x)`     | `[T]`            | nothing  | adds `x` at the end of `xs`                                 |
 | `xs.pop()`       | `[T]`            | `T`      | removes the last element of `xs` and returns it             |
+
+Another name for one of these types converts as the type does: with
+`typealias Real = F64`, `Real(1)` is `F64(1)`.
 
 The names in the first table cannot be redefined, though a local variable
 may hide one, and they are not values.
@@ -1783,7 +1811,8 @@ struct BigInt { ... }
 arithmetic operators, C11's functions and Annex G's special values;
 `GaussianInt<I>` of a `FixedWidthInteger` `I` is one with integer
 parts, whose
-`/` rounds to the nearest. `y.i` is `yi` of any number `y`.
+`/` rounds to the nearest. `y.i` is `yi` of any number `y`,
+and of any `FloatingPoint`.
 [Complex.md](Complex.md) has them in full. A `BigInt` is an integer of
 any size, written `42n`: [BigInt.md](BigInt.md).
 

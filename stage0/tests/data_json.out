@@ -1,7 +1,7 @@
 {"name":"tsugi","tags":["wasm","wasi"],"stars":42,"ratio":0.5,"ok":true,"none":null}
 (Object, 6, Array, 2)
 ("tsugi", some(tsugi), nil, 0)
-(some(42), some(42), nil)
+(some(42), some(42.0), nil)
 (some(true), true, false)
 "wasi"
 some(["wasm", "wasi"])

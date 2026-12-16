@@ -1,0 +1,22 @@
+// A tuple taken apart at the top of a file, as in a block.
+let (x, y) = (3, 4)
+var (a, (b, _)):(I64, (F32, Bytes)) = (1, (2.5, 'unused'))
+let pair = (name: 'door', size: 42)
+let (name, size) = pair
+let (quot, rem) = 7.quotRem(2)
+let (_, _) = (say('made once'), 0)
+let (double, next) = ({ (n:I64) in n * 2 }, { (n:I64) in n + 1 })
+
+// They are the file's, for its functions too.
+let sum():I64 { x + y + a }
+let swap() { (a, b) = (a * 10, b + 1.0) }
+
+say('0: ', x, ' ', y, ' ', a, ' ', b, ' ', name, ' ', size)
+swap()
+a += 1
+say('1: ', a, ' ', b, ' ', sum(), ' ', quot, ' ', rem)
+var (p, q) = (x, y)
+(p, q) = (q, p)
+say('2: ', p, ' ', q, ' ', double(next(p)))
+let (one, two, three) = (p + q, (p, q), [p, q])
+say('3: ', one, ' ', two, ' ', three)

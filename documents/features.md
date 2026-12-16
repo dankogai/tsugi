@@ -63,7 +63,8 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
   (`0x1.8p1`, hex digits then a power of two), rounded to nearest, ties to even
 - `say(x)` writes a float in the fewest digits that read back as it, as
   JavaScript does (`0.1` prints as `0.1`, `0.1 + 0.2` as
-  `0.30000000000000004`), laid out as C's `printf('%.17g')`
+  `0.30000000000000004`), laid out as C's `printf('%.17g')`, and with `.0`
+  where it has no fraction: `1.0` prints as `1.0`
 - `x.hex` is the float as hex float text. The value always has its sign,
   and so does the exponent unless it is zero: `+0x1.8p+1`, `-0x1p-3`,
   `+0x1p0`, `-0x0p0`. It is short for `x.text(radix: 16, sign: true,
@@ -244,10 +245,10 @@ states the rules; what is missing is in [TODO.md](../TODO.md).
 - tuples: `(1, 'one')` is a value of the type `(I64, Bytes)`, with members
   `t.0` and `t.1`. Members may be named, `(name: 'tsugi', value: 42).value`,
   and the names are no part of the type: `(x:T, y:U)` is `(T, U)`.
-  `let (q, r) = divmod(7, 2)` names the members and `(x, y) = (y, x)`
-  swaps two variables. `(p, q)` is a pattern in `match` and `if let`, and
-  `for (key, value) in pairs` names the members of each element. Tuples
-  of two to eight members are printed,
+  `let (q, r) = divmod(7, 2)` names the members, in a block or at the top
+  of a file, and `(x, y) = (y, x)` swaps two variables. `(p, q)` is a
+  pattern in `match` and `if let`, and `for (key, value) in pairs` names
+  the members of each element. Tuples of two to eight members are printed,
   compared, ordered and used as keys of a map, member by member
 - structs: `struct Point { .x:I64, .y:I64 }` declares one, and the name
   of the type makes one: `Point(3, 4)`, the fields in the order declared,

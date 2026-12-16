@@ -150,6 +150,9 @@ let main() {
   one type, so `z == x` of a float `x` is an error. A float written out
   is another matter, `z == 1.0`: it is made complex as [a literal
   is](literals.md#a-type-made-of-what-is-written-out) wherever one is wanted.
+- So is a value of any other type, if it is the one that `fromReal` takes:
+  `r + z` of a `BigRat` `r` and a `Complex<BigRat>` `z` is
+  `Complex::fromReal(r).plus(z)`.
 - So is a `BigInt`, beside a type of another kind. Where `fromReal` takes
   integers, a number written with a point is made one of the type by its
   [`fromFloatLiteral`](literals.md#a-type-made-of-what-is-written-out), if

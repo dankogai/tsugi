@@ -265,17 +265,18 @@ let main() {
 5: 255
 6: 5
 7: 1.2676506002282294e+30
-8: 9007199254740992
+8: 9007199254740992.0
 9: inf
 ```
 
-- `BigInt(n)` takes an integer of any type, and `BigInt(x)` a `Float64`
+- `BigInt(n)` takes an integer of any type, and `BigInt(x)` a float of either
   without its fraction. A float that is `nan` or an infinity traps.
 - `I64(x)`, `U8(x)` and the others are the same number in that type, and
   trap if it does not fit. `x.i64` never traps: it is the lowest 64 bits,
   so it wraps around.
 - `F64(x)`, or `x.f64`, is the nearest `Float64`, a tie going to the even
-  one, and an infinity past the greatest.
+  one, and an infinity past the greatest. `F32(x)`, or `x.f32`, is the
+  nearest `Float32`.
 
 ## As text
 

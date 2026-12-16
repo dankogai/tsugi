@@ -67,14 +67,15 @@ let main() {
 
 ```text
 0: {"id":7,"tags":["a",null,true]}
-1: 8
+1: 8.0
 ```
 
 There is one kind of number, a [`Float64`](FloatingPoint.md), as in
 JavaScript: `JSON::parse("1")` is `.number(1.0)`, and is written back as
 `1`. A number is written as `say` writes a float, in the fewest digits
-that read back to the same one; `nan` and the infinities,
-which JSON does not have, are written `null`.
+that read back to the same one, but with no `.0` where it has no fraction,
+as JavaScript's `JSON.stringify` has it; `nan` and the infinities, which JSON
+does not have, are written `null`.
 
 ## Written in the program
 
@@ -221,7 +222,7 @@ let main() {
 ```text
 0: (some(3), nil, some(2.5), nil)
 1: (Object, 3, Array, 3)
-2: 6
+2: 6.0
 3: (n, Number)
 3: (x, Number)
 3: (list, Array)

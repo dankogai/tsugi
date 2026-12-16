@@ -42,7 +42,9 @@ A first value with a name the type has no field of calls a function of
 the type: `Celsius(fahrenheit: 212.0)` is `Celsius::fromFahrenheit(212.0)`,
 if `Celsius` has that function. It gives what the function returns. Any
 values after it are passed on with their names: `Complex(abs: r, arg: t)`
-is `Complex::fromAbs(r, arg: t)`.
+is `Complex::fromAbs(r, arg: t)`. With no label it is `from`, if one value is
+not all of the fields: `BigFloat(x)` is `BigFloat::from(x)`, and
+`BigFloat(x, precision: 64)` is `BigFloat::from(x, precision: 64)`.
 
 ```typescript
 struct Celsius { .degrees:F64 }
@@ -58,8 +60,8 @@ let main() {
 ```
 
 ```text
-0: 100
-1: 37
+0: 100.0
+1: 37.0
 ```
 
 ## Defaults

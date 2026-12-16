@@ -6682,13 +6682,7 @@ ion
     while !.isOp(\'}\') {
       if (.isKw(\'let\') || .isKw(\'var\')) && .opAt(.i + 1, \'(\') {
         // `let (a, b) = pair` names the members of a tuple.
-        let mut = .next().text == \'var\'
-        let to = .names()
-        let ann = if .accept(\':\') { Option.some(.typeExpr()) } else { nil }
-        .op(\'=\')
-        let init = .expr()
-        .end()
-        .letTuple(to, init, ann, mut, var stmts)
+        .tupleDecl(.next(), var stmts)
         continue
       }
       if .isKw(\'async\') && .toks[.i + 1].kind == .kw {
@@ -6805,6 +6799,51 @@ ion
     }
     let t = .expect(.lower, \'a variable name\')
     .one(pos: t.pos, name: t.text)
+  }
+
+  // The rest of `let (a, b) = value` or `var (a, b):Type = value`, in a
+  // block or at the top of a file, as the variables that it makes.
+  var .tupleDecl(kw:lexer.Tok, var out:[ast.Stmt]) {
+    let to = .names()
+    let ann = if .accept(\':\') { Option.some(.typeExpr()) } else { nil }
+    .op(\'=\')
+    let init = .expr()
+    .end()
+    .letTuple(to, init, ann, kw.text == \'var\', var out)
+  }
+
+  // Those at the top of a file. The tuple is a hidden one, whose value is
+  // that of a block, where it is made sure to have as many members.
+  var .topTuple(kw:lexer.Tok, exported:Bool) {
+    var made:[ast.Stmt] = []
+    .tupleDecl(kw, var made)
+    for s in made {
+      match s.node {
+        .letStmt(name: name, init: init, mut: mut, arity: arity) => {
+          let value = if arity == 0 { init } else {
+            expression(
+              s.pos,
+              .blockExpr(
+                stmts: [s],
+                tail: .some(expression(s.pos, .varExpr(name: name))),
+              ),
+            )
+          }
+          let g = ast.globalDecl(
+            name: ast.qualify(.modName, name),
+            short: name,
+            mod: .mod,
+            pos: s.pos,
+            ann: nil,
+            init: value,
+            mut: mut,
+          )
+          g.access(exported && !name.startsWith(\'%\'))
+          .program.globals.push(g)
+        }
+        _ => {}
+      }
+    }
   }
 
   var .letTuple(
@@ -7548,19 +7587,20 @@ prefix) {
     let boxed = .caretCall()
     if boxed { .i += 1 }
     // Values with no name may follow the named ones, for a variadic field,
-    // but never come before them.
+    // but never come before them; or the first alone has none, as in
+    // `BigFloat(x, precision: 64)`.
     var labels:[Bytes] = []
     var bare:[Bool] = []
     let args:[ast.Expr] = if .isOp(\'(\') {
       .list(\'(\', \')\', {
-        if let l = .fieldLabel() {
-          if bare.count > 0 {
-            ast.fail(pos, \'name every field of `\' ++ name ++ \'` or none\')
-          }
-          labels.push(l)
-        } else {
-          bare.push(true)
+        let label = .fieldLabel()
+        let named = if let _ = label { true } else { false }
+        if bare.count == 1 && named && labels.count == 0 { labels.push(\'\') }
+        let first = labels.count > 0 && labels[0] == \'\'
+        if if named { bare.count > 0 && !first } else { first } {
+          ast.fail(pos, \'name every field of `\' ++ name ++ \'` or none\')
         }
+        if let l = label { labels.push(l) } else { bare.push(true) }
         .expr()
       })
     } else {
@@ -7973,10 +8013,14 @@ prefix) {
           // A file may wait here: `gatherTop` of awaits does the rest,
           // when the whole program is there.
           .inAsync = true
-          let g = .letDecl(kw)
+          if .isOp(\'(\') {
+            .topTuple(kw, exported)
+          } else {
+            let g = .letDecl(kw)
+            g.access(exported)
+            .program.globals.push(g)
+          }
           .inAsync = false
-          g.access(exported)
-          .program.globals.push(g)
         }
         .asyncTaken()
       } else {
@@ -8112,6 +8156,9 @@ export let parse(
   // of each.
   names:[Bytes] = [],
   fulls:[Bytes] = [],
+  // The number of the first tuple taken apart, which no other piece of a
+  // World may have.
+  temps:I64 = 0,
 ):ast.Program {
   var parser = Parser {
     toks: toks,
@@ -8119,6 +8166,7 @@ export let parse(
     mod: ast.module(modName, library, imports, ids, names, fulls),
     program: ast.Program(),
     later: later,
+    temps: temps,
     table: operatorTable(operators ++ [declarations(toks)]),
   }
   parser.run()
@@ -11517,6 +11565,37 @@ let settled(f:FnSig, targs:[ast.Type], owner:ast.Type?, pos:ast.Pos) {
 }
 
 // Kinds of expression that only compute a value.
+// `full::name(args)`, with what is called written at `pos`.
+let madeBy(
+  pos:ast.Pos,
+  full:Bytes,
+  name:Bytes,
+  labels:[Bytes],
+  args:[ast.Expr],
+):ast.Expr {
+  let callee = ast.expr(
+    pos: pos,
+    node: .staticExpr(
+      tyName: full,
+      mod: nil,
+      name: name,
+      namePos: pos,
+      head: full,
+    ),
+  )
+  let node = ast.Node.callExpr(callee: callee, args: args, labels: labels)
+  ast.expr(pos: pos, node: node)
+}
+// `name(e)`, of one of core\'s number types.
+let numberOf(name:Bytes, e:ast.Expr):ast.Expr {
+  let node = ast.Node.ctorExpr(name: name, mod: nil, args: [e], labels: [])
+  ast.expr(pos: e.pos, node: node)
+}
+// `e.name`.
+let reading(e:ast.Expr, name:Bytes):ast.Expr {
+  ast.expr(pos: e.pos, node: .fieldExpr(e: e, name: name, namePos: e.pos))
+}
+
 // Where a value of the type `name` is wanted at some type arguments,
 // those are the ones it is made at, so that what it is made of knows what
 // is wanted of it in turn.
@@ -11661,6 +11740,14 @@ let owned(t:ast.Type):Bool {
     .paramTy(_) => true,
     _ => false,
   }
+}
+
+// The place of the first argument given by name, or -1.
+let firstNamed(labels:[Bytes]):I64 {
+  for i in 0 ..< labels.count {
+    if labels[i] != \'\' { return i }
+  }
+  -1
 }
 
 // Whether `e` is a literal of one byte, `\'a\'`.
@@ -12423,6 +12510,30 @@ extend Checker {
     ast.expr(pos: e.pos, node: .callExpr(callee: callee, args: [e]))
   }
 
+  // Whether `t`\'s `fromReal` takes a value of the type `of`, one that is no
+  // number of core\'s: that of a `Complex<BigRat>` takes a `BigRat`.
+  var .realOf(t:ast.Type, of:ast.Type):Bool {
+    let full = match t {
+      .adtTy(full, _, _) => full,
+      _ => { return false }
+    }
+    if !owned(of) { return false }
+    if let f = .info.fns[full ++ \'::fromReal\'] {
+      if f.params.count == 0 { return false }
+      let env = ast.bind(f.tparams, freshAll(f.tparams.count))
+      unify(ast.subst(f.ret, env), t)
+      let wants = ast.prune(ast.subst(f.params[0], env))
+      let same = match (wants, of) {
+        (.adtTy(a, _, _), .adtTy(b, _, _)) => a == b,
+        (.paramTy(_), .paramTy(_)) => true,
+        _ => false,
+      }
+      let shown = ast.showType(of)
+      return same && ast.showType(wants) == shown && shown != ast.showType(t)
+    }
+    false
+  }
+
   // A number written out beside a value of a type that has `fromReal`
   // is made one of it: `x ** 2` of a BigInt is `x ** BigInt::fromReal(2)`.
   // With `big`, only beside a BigInt, which is so in a comparison too:
@@ -12687,8 +12798,9 @@ extend Checker {
         ast.fail(pos, \'`\' ++ name ++ \'` cannot be used in its own initialize\
 r\')
       }
+      // `%t0` is the tuple of a `let (a, b) = t`, and `%top` what waits.
       if .f.short.startsWith(\'%stmt\') || .f.short.startsWith(\'%eval\') ||
-        .f.short == \'%top\' {
+        .f.short.startsWith(\'%t\') {
         ast.fail(pos, \'`\' ++ name ++ \'` is used before it is given a value\'\
 )
       }
@@ -12941,24 +13053,41 @@ r\')
     false
   }
 
-  // Whether `m` of a value of type `t` is a property.
-  // Whether `m` of a value of type `t` is a function to call.
-  let .isFunction(t:ast.Type, m:Bytes):Bool {
+  // The function `m` of a value of type `t`, if it has one.
+  let .function(t:ast.Type, m:Bytes):FnSig? {
     match t {
       .paramTy(name) => {
         for b in .boundsFor(name) {
-          if let f = .onValue(b ++ \'::\' ++ m) { return !f.prop }
+          if let f = .onValue(b ++ \'::\' ++ m) { return .some(f) }
         }
-        return false
+        return nil
       }
       _ => {}
     }
-    if let h = ast.typeHead(t) {
-      if let f = .onValue(.named(h, m)) { return !f.prop }
-    }
-    false
+    .onValue(.named(ast.typeHead(t) ?? return nil, m))
   }
 
+  // The function that the first name given to an argument picks:
+  // `plusPrecision` of `x.plus(y, precision: p)`, or \'\'. `after` an argument
+  // without a name it does so only where `m` has no parameter of it.
+  let .picked(t:ast.Type, m:Bytes, label:Bytes, after:Bool):Bytes {
+    let long = m ++ capital(label)
+    let f = .function(t, long) ?? return \'\'
+    if f.prop { return \'\' }
+    if after {
+      if let own = .function(t, m) {
+        if ast.has(own.names, label) { return \'\' }
+      }
+    }
+    long
+  }
+
+  // Whether `m` of a value of type `t` is a function to call.
+  let .isFunction(t:ast.Type, m:Bytes):Bool {
+    if let f = .function(t, m) { !f.prop } else { false }
+  }
+
+  // Whether `m` of a value of type `t` is a property.
   let .isProperty(t:ast.Type, m:Bytes):Bool {
     match t {
       .paramTy(name) => {
@@ -14985,6 +15114,37 @@ e) {
         \'core.sequenceState\'
       })
     }
+    // `sqrt(x, precision: n)`, of a name that `sqrt` has no parameter of, is
+    // `x.sqrt(precision: n)`, if the type of `x` has that.
+    let at = firstNamed(labels)
+    let free = name ?? \'\'
+    if at > 0 && .info.fns.has(free) && !literal(given[0]) {
+      let f = ast.sure(.info.fns[free])
+      var dot = free.count
+      while dot > 0 && free[dot - 1] != \'.\' { dot -= 1 }
+      let short = free.slice(dot, free.count)
+      let place = match given[0].node {
+        .inoutExpr => true,
+        _ => false,
+      }
+      if !f.variadic && !ast.has(f.names, labels[at]) && !place {
+        var first = given[0]
+        let t = ast.prune(.infer(var first))
+        if .picked(t, short, labels[at], at > 1) != \'\' {
+          let callee = ast.expr(
+            pos: written.pos,
+            node: .fieldExpr(e: first, name: short, namePos: written.pos),
+          )
+          let rest = given.slice(1, given.count)
+          e.node = .callExpr(
+            callee: callee,
+            args: rest,
+            labels: labels.slice(1, labels.count),
+          )
+          return .call(var e, callee, rest, false)
+        }
+      }
+    }
     // `pow` is two functions of core.tsugi as well, told apart by the
     // first argument: the one of integers, which may have a `mod`,
     // and the one of floats and complex numbers.
@@ -15074,16 +15234,17 @@ e) {
           let t = ast.prune(.infer(var base))
           if !.hasField(t, short) {
             // `xs.prefix(while: f)` is the function `prefixWhile`, if
-            // the type has one: the name of the first argument tells
+            // the type has one: the first name given to an argument tells
             // functions of one name apart.
             var m = short
-            if labels.count > 0 && labels[0] != \'\' {
-              let long = short ++ capital(labels[0])
-              if .isFunction(t, long) {
+            let n = firstNamed(labels)
+            if n >= 0 {
+              let long = .picked(t, short, labels[n], n > 0)
+              if long != \'\' {
                 // The name has done its work, and is not a parameter\'s.
                 spelled = short
                 m = long
-                labels = [\'\'] ++ labels.slice(1, labels.count)
+                labels[n] = \'\'
               }
             }
             name = .some(.method(t, m, namePos))
@@ -15806,6 +15967,202 @@ e) {
 
   // `Set(xs)` is the set of an array\'s elements: the work of `setOf` in
   // core.tsugi.
+  // The type of the property `name` of `e`, which is of type `t`; or Unit,
+  // if it has none.
+  var .property(e:ast.Expr, t:ast.Type, name:Bytes):ast.Type {
+    if !.isProperty(t, name) { return .unitTy }
+    var read = reading(e, name)
+    ast.prune(.infer(var read))
+  }
+  // Whether `e`, of type `t`, is a number that has a `whole`, an integer:
+  // itself without its fraction.
+  var .hasWhole(e:ast.Expr, t:ast.Type):Bool {
+    match t {
+      .adtTy => {}
+      _ => { return false }
+    }
+    if isBig(t) { return false }
+    let whole = .property(e, t, \'whole\')
+    ast.isInteger(whole) || isBig(whole)
+  }
+
+  // `Real(x)`, where `Real` is another name for a Float64, an integer or a
+  // Byte, is `Float64(x)`: that name.
+  var .plain(name:Bytes, q:Bytes?, pos:ast.Pos):Bytes? {
+    if .info.aliases.count == 0 { return nil }
+    let full = fullName(.mod, q, name, pos)
+    let alias = .info.aliases[full] ?? return nil
+    if alias.params.count > 0 { return nil }
+    let t = aliasType(.info, alias)
+    let k = ast.kind(t)
+    if !ast.isInteger(t) && !isFloat(t) && k != \'byte\' && !isBit(t) {
+      return nil
+    }
+    if present(q) { reach(.info, .mod, full, pos) }
+    .some(ast.showType(t))
+  }
+
+  // The type that `T(x)` or `T(x, name: y)` makes of the value `x`: that of
+  // a struct, unless `x` would be all of its fields.
+  var .madeOf(
+    pos:ast.Pos,
+    name:Bytes,
+    q:Bytes?,
+    given:[ast.Expr],
+    labels:[Bytes],
+    written:[ast.TypeExpr],
+  ):ast.Type? {
+    if given.count == 0 { return nil }
+    if labels.count == 0 && given.count > 1 { return nil }
+    if labels.count > 0 && labels[0] != \'\' { return nil }
+    let info = .info
+    var full = standard(info, .mod, q, name, pos, { n in isType(info, n) })
+    var meant:ast.Type? = nil
+    if let alias = .info.aliases[full] {
+      let of = ast.subst(
+        aliasType(.info, alias),
+        ast.bind(alias.params, freshAll(alias.params.count)),
+      )
+      meant = .some(of)
+      match of {
+        .adtTy(real, _, _) => { full = real }
+        _ => {}
+      }
+    }
+    let adt = .info.adts[full] ?? return nil
+    if !adt.isStruct { return nil }
+    var needed = 0
+    var variadic = false
+    for f in adt.fields {
+      if f.variadic { variadic = true } else if !present(f.default) {
+        needed += 1
+      }
+    }
+    if labels.count == 0 && (needed < 2 || variadic) { return nil }
+    let t = ast.Type.adtTy(name: full, args: freshAll(adt.params.count))
+    if written.count > 0 {
+      unify(t, resolveNamed(
+        .info,
+        .mod,
+        .sig.tparams,
+        pos,
+        name,
+        q,
+        written,
+        false,
+        [],
+      ))
+    } else if let of = meant {
+      unify(t, of)
+    }
+    .some(t)
+  }
+
+  // What makes a `t` of `given`, which is what `T(x)` is given: `x` itself,
+  // if it is one; what `x` is where a `t` is wanted, if it is written out;
+  // or a call of `T::fromReal`, of `T::fromText`, or of `T::from`, which
+  // alone takes more than `x`. Nothing, if the type has none of them.
+  var .converted(
+    pos:ast.Pos,
+    var given:[ast.Expr],
+    labels:[Bytes],
+    t:ast.Type,
+  ):ast.Expr? {
+    var full = \'\'
+    var targs:[ast.Type] = []
+    match t {
+      .adtTy(name, args, _) => {
+        full = name
+        targs = args
+      }
+      _ => {}
+    }
+    let fns = .info.fns
+    let has = { (name:Bytes) in fns.has(full ++ \'::\' ++ name) }
+    if !has(\'from\') && !has(\'fromReal\') { return nil }
+    if labels.count == 0 {
+      // One with a point is of what `from` makes of it, if there is one:
+      // that may be of more types than can be written out.
+      let literal = if floating(given[0]) {
+        has(\'fromFloatLiteral\') && !has(\'from\')
+      } else {
+        has(\'fromIntegerLiteral\')
+      }
+      if literal && numeral(given[0]) {
+        .asLiteral(var given[0], .some(t))
+        return .some(given[0])
+      }
+      // What is written out is not looked at yet: it may be of another type.
+      let of = if !numeral(given[0]) {
+        ast.prune(.infer(var given[0]))
+      } else if floating(given[0]) {
+        ast.Type.floatTy
+      } else {
+        .intTy
+      }
+      match of {
+        .adtTy(name, _, _) => {
+          var open = false
+          for a in targs { if ast.kind(ast.prune(a)) == \'meta\' { open = true \
+} }
+          if name == full && (open || ast.showType(of) == ast.showType(t)) {
+            unify(t, of)
+            return .some(given[0])
+          }
+        }
+        _ => {}
+      }
+      if has(\'fromReal\') {
+        let f = ast.sure(.info.fns[full ++ \'::fromReal\'])
+        let env = ast.bind(f.tparams, .instantiate(f, pos))
+        unify(ast.subst(f.ret, env), t)
+        let wants = ast.prune(ast.subst(f.params[0], env))
+        let open = ast.kind(wants) == \'meta\'
+        if full == \'core.Complex\' || full == \'core.GaussianInt\' {
+          // The real part is made of any number, one of the type of the
+          // parts; and that, if nothing says what it is, is the number\'s
+          // own where it can be one, or else Float64 or Int64.
+          let whole = full == \'core.GaussianInt\'
+          let parts = if whole { \'core.FixedWidthInteger\' } else {
+            \'core.FloatingPoint\'
+          }
+          let own = (if whole { ast.isInteger(of) } else { isFloat(of) }) ||
+            present(.traitArgsOf(parts, of))
+          let part = if !open { wants } else if own { of } else if whole {
+            ast.Type.intTy
+          } else {
+            .floatTy
+          }
+          unify(wants, part)
+          let real = .asPart(given[0], of, part)
+          return .some(madeBy(pos, full, \'fromReal\', labels, [real]))
+        }
+        if open || ast.showType(wants) == ast.showType(of) {
+          return .some(madeBy(pos, full, \'fromReal\', labels, given))
+        }
+      }
+      if isTextual(of) && has(\'fromText\') {
+        return .some(madeBy(pos, full, \'fromText\', labels, given))
+      }
+    } else if has(\'fromText\') && isTextual(ast.prune(.infer(var given[0]))) {
+      return .some(madeBy(pos, full, \'fromText\', labels, given))
+    }
+    if has(\'from\') { return .some(madeBy(pos, full, \'from\', labels, given))\
+ }
+    if labels.count > 0 || !has(\'fromReal\') { return nil }
+    if numeral(given[0]) { return .some(.fromReal(var given[0], t, full)) }
+    .some(madeBy(pos, full, \'fromReal\', labels, given))
+  }
+  // `x`, a number of type `of`, as one of type `part`.
+  var .asPart(x:ast.Expr, of:ast.Type, part:ast.Type):ast.Expr {
+    if ast.showType(of) == ast.showType(part) { return x }
+    if ast.isInteger(part) || isFloat(part) {
+      return numberOf(ast.showType(part), x)
+    }
+    var given = [x]
+    .converted(x.pos, var given, [], part) ?? x
+  }
+
   var .setOf(
     var e:ast.Expr,
     name:Bytes,
@@ -15859,6 +16216,30 @@ e) {
     hint:ast.Type?,
     drop:Bool,
   ):ast.Type {
+    if !std && !present(of) {
+      if let plain = .plain(name, q, e.pos) {
+        return .ctor(
+          var e,
+          plain,
+          nil,
+          var given,
+          labels,
+          std,
+          written,
+          of,
+          hint,
+          drop,
+        )
+      }
+    }
+    // Only a type that is made of one value takes one with no name before
+    // others that have theirs: `BigFloat(x, precision: 64)`.
+    if labels.count > 0 && labels[0] == \'\' {
+      if std || present(of) ||
+        !present(.madeOf(e.pos, name, q, given, labels, written)) {
+        ast.fail(e.pos, \'name every field of `\' ++ name ++ \'` or none\')
+      }
+    }
     let bare = !present(q)
     if bare && present(ast.vecNamed(name)) {
       // `VI32x4(a, b, c, d)` is a vector of its lanes, as a tuple is of its
@@ -15953,19 +16334,25 @@ e) {
       }
       let k = ast.kind(t)
       // The other float converts as well: to the nearest Float32, or to
-      // the same number as a Float64.
-      let other = if single { ast.Type.floatTy } else { .float32Ty }
-      if isBig(t) && !single {
-        // `F64(x)` of a BigInt is `x.f64`.
-        e.node = .fieldExpr(e: given[0], name: \'f64\', namePos: e.pos)
-        return .inner(var e, hint, drop)
+      // the same number as a Float64. One of the type is itself.
+      if k == ast.kind(made) {
+        e.node = given[0].node
+        return made
       }
-      if !ast.isInteger(t) && k != \'bytes\' && k != ast.kind(other) {
+      if !ast.isInteger(t) && k != \'bytes\' && !isFloat(t) {
+        // Any other number says what it is as a float: `F64(x)` is `x.f64`,
+        // and `F32(x)` is `x.f32`, or that of its `f64`.
+        for p in if single { [\'f32\', \'f64\'] } else { [\'f64\'] } {
+          if isFloat(.property(given[0], t, p)) {
+            let args = [reading(given[0], p)]
+            e.node = .ctorExpr(name: name, mod: q, args: args, labels: [])
+            return .inner(var e, hint, drop)
+          }
+        }
         ast.fail(
           given[0].pos,
-          \'argument 1 of `\' ++ name ++ \'` must be an integer, \' ++
-            ast.showType(other) ++ \', Bytes or Text, found \' ++
-            ast.showType(t),
+          \'argument 1 of `\' ++ name ++ \'` must be a number, Bytes or \' ++
+            \'Text, found \' ++ ast.showType(t),
         )
       }
       e.node = .ctorExpr(
@@ -16001,7 +16388,16 @@ e) {
       if k == \'meta\' {
         ast.fail(given[0].pos, \'cannot infer the type of this argument\')
       }
-      if isBig(t) && !toByte {
+      if k == \'byte\' && toByte {
+        e.node = given[0].node
+        return .byteTy
+      }
+      if isBig(t) && toByte {
+        let args = [numberOf(\'I64\', given[0])]
+        e.node = .ctorExpr(name: name, mod: q, args: args, labels: [])
+        return .inner(var e, hint, drop)
+      }
+      if isBig(t) {
         // `I64(x)` of a BigInt is the work of `integerOfBig` in
         // core.tsugi.
         let callee = variable(e.pos, \'core.integerOfBig\')
@@ -16026,6 +16422,12 @@ e) {
         ast.isInteger(t)
       } else {
         ast.isInteger(t) || isFloat(t) || k == \'byte\'
+      }
+      if !fits && !toByte && .hasWhole(given[0], t) {
+        // Any other number is its `whole`, without its fraction.
+        let args = [reading(given[0], \'whole\')]
+        e.node = .ctorExpr(name: name, mod: q, args: args, labels: [])
+        return .inner(var e, hint, drop)
       }
       if !fits {
         let wants = if toByte {
@@ -16071,6 +16473,11 @@ e) {
         // What holds `e` holds what it is in: that is what changes.
         e.node = given[0].node
         return .boolTy
+      }
+      if isBig(t) {
+        let args = [numberOf(\'I64\', given[0])]
+        e.node = .ctorExpr(name: name, mod: q, args: args, labels: [])
+        return .inner(var e, hint, drop)
       }
       if !ast.isInteger(t) {
         ast.fail(
@@ -16179,6 +16586,14 @@ e) {
         // without its fraction: the work of `bigIntOf` and of
         // `bigIntOfFloat` in core.tsugi.
         let t = ast.prune(.infer(var given[0]))
+        let wide = ast.kind(t) == \'float32\'
+        if wide || .hasWhole(given[0], t) {
+          let x = if wide { numberOf(\'F64\', given[0]) } else {
+            reading(given[0], \'whole\')
+          }
+          e.node = .ctorExpr(name: name, mod: q, args: [x], labels: [])
+          return .inner(var e, hint, drop)
+        }
         var made = \'\'
         if isBig(t) {
           made = \'core.bigIntOfBig\'
@@ -16191,8 +16606,8 @@ e) {
         } else {
           ast.fail(
             given[0].pos,
-            \'argument 1 of `BigInt` must be an integer, a Float64, \' ++
-              \'Bytes or Text, found \' ++ ast.showType(t),
+            \'argument 1 of `BigInt` must be a number, Bytes or Text, \' ++
+              \'found \' ++ ast.showType(t),
           )
         }
         e.node = .callExpr(callee: variable(e.pos, made), args: given)
@@ -16200,33 +16615,28 @@ e) {
       }
       let complex = named == \'core.Complex\' || named == \'core.GaussianInt\'
       if complex && labels.count == 0 && given.count == 1 {
-        if isTextual(ast.prune(.infer(var given[0]))) {
+        if !numeral(given[0]) && isTextual(ast.prune(.infer(var given[0]))) {
           // `Complex(text)` is the number that `(1.0+2.0.i)` is, and
           // `GaussianInt(text)` the one that `(1+2.i)` is: the work of
           // `complexOfText`, `complex32OfText` and `gaussianOfText` in
           // core.tsugi. The parts are of the type that is wanted, or
           // else Float64 and Int64, as a number written out is.
-          var part:ast.Type? = nil
-          match ast.prune(hint ?? fresh()) {
-            .adtTy(wanted, args, _) => {
-              if wanted == named { part = .some(ast.prune(args[0])) }
-            }
-            _ => {}
-          }
+          let want = ast.sure(.madeOf(e.pos, name, q, given, labels, written))
+          let parts = argsOf(.some(want))
+          if written.count == 0 { wantedArgs(named, parts, hint) }
+          let part = ast.kind(ast.prune(parts[0]))
           var made = ofText[named] ?? \'\'
-          if let p = part {
-            if ast.kind(p) == \'float32\' { made = \'core.complex32OfText\' }
-          }
+          if part == \'float32\' { made = \'core.complex32OfText\' }
           e.node = .callExpr(callee: variable(e.pos, made), args: given)
           let t = .inner(var e, hint, drop)
-          if named == \'core.GaussianInt\' {
-            let of = argsOf(.some(t))
-            let wanted = part ?? ast.Type.unitTy
-            if ast.isInteger(wanted) {
-              unify(of[0], wanted)
-            } else if ast.kind(ast.prune(of[0])) == \'meta\' {
-              unify(of[0], .intTy)
-            }
+          let of = argsOf(.some(t))
+          if part == \'meta\' {
+            if ast.kind(ast.prune(of[0])) == \'meta\' { unify(of[0], .intTy) }
+          } else if !unify(t, want) {
+            ast.fail(
+              e.pos,
+              \'no `\' ++ ast.showType(want) ++ \'` is read from text\',
+            )
           }
           return t
         }
@@ -16260,6 +16670,22 @@ e) {
       }
       if named == \'core.Set\' && labels.count == 0 && given.count == 1 {
         return .setOf(var e, name, q, var given, written, hint)
+      }
+      if let wanted = .madeOf(e.pos, name, q, given, labels, written) {
+        match wanted {
+          .adtTy(full, targs, _) => {
+            if written.count == 0 { wantedArgs(full, targs, hint) }
+            if let value = .converted(e.pos, var given, labels, wanted) {
+              e.node = value.node
+              unify(.inner(var e, .some(wanted), drop), wanted)
+              return wanted
+            }
+          }
+          _ => {}
+        }
+        if labels.count > 0 {
+          ast.fail(e.pos, \'name every field of `\' ++ name ++ \'` or none\')
+        }
       }
       if let adt = .info.adts[named] {
         if adt.isStruct {
@@ -16627,7 +17053,9 @@ e type `T`
     if let named = arithOps[op] {
       // On a struct, a union or a type parameter, `a + b` is `a.plus(b)`.
       // A number on the other side of a type that has `fromReal` is made
-      // one of it first: `1.0 + z` is `Complex::fromReal(1.0).plus(z)`.
+      // one of it first: `1.0 + z` is `Complex::fromReal(1.0).plus(z)`. So
+      // is a value of any other type that `fromReal` takes, as a BigRat
+      // beside a `Complex<BigRat>`.
       // If neither side says its type, as in `.re * .re`, the left one is
       // worked out first, as it would be for numbers.
       var lt:ast.Type? = nil
@@ -16654,10 +17082,11 @@ e type `T`
       }
       let big = if let t = lt { isBig(t) } else { false }
       var rt:ast.Type? = nil
-      if !literal(r) && (big || !leftOwned) {
+      if !literal(r) {
         rt = .some(ast.prune(.expr(var r, nil, false)))
       }
-      // A BigInt before a value of another such type is the number.
+      // A BigInt before a value of another such type is the number, and so
+      // is what the `fromReal` of the one on the right takes.
       if let t = rt {
         match t {
           .adtTy(full, _, _) => {
@@ -16667,6 +17096,7 @@ e type `T`
           }
           _ => {}
         }
+        if leftOwned && .realOf(t, ast.sure(lt)) { leftOwned = false }
       }
       let rightOwned = if let t = rt {
         owned(t) || isBit(t) || vecOwned(op, t)
@@ -16676,21 +17106,14 @@ e type `T`
       if leftOwned || rightOwned {
         let t = ast.sure(if leftOwned { lt } else { rt })
         var other = if leftOwned { r } else { l }
-        var ot:ast.Type? = lt
-        if leftOwned {
-          ot = if literal(r) {
-            nil
-          } else {
-            .some(.expr(var other, nil, false))
-          }
-        }
+        let ot = if leftOwned { rt } else { lt }
         // Beside a BigInt only a number written out is: one in a
         // variable takes `BigInt(n)`.
         let number = if isBig(t) {
           numeral(other)
         } else if let known = ot {
           let p = ast.prune(known)
-          ast.isInteger(p) || isFloat(p) || isBig(p)
+          ast.isInteger(p) || isFloat(p) || isBig(p) || .realOf(t, p)
         } else {
           numeral(other)
         }
@@ -16890,9 +17313,7 @@ t))
           // What it is declared to be is what is wanted of its value.
           var wanted:ast.Type? = nil
           if let written = ann {
-            if arity == 0 {
-              wanted = .some(resolveType(.info, .mod, .sig.tparams, written))
-            }
+            wanted = .some(resolveType(.info, .mod, .sig.tparams, written))
           }
           let t = .expr(var init, wanted, false)
           if arity > 0 {
@@ -16915,9 +17336,12 @@ t))
             let want = resolveType(.info, .mod, .sig.tparams, written)
             declared = want
             if !unify(t, want) {
+              let what = if arity == 0 { \'`\' ++ name ++ \'`\' } else {
+                \'the tuple\'
+              }
               ast.fail(
                 init.pos,
-                \'`\' ++ name ++ \'` is declared \' ++ ast.showType(want) ++
+                what ++ \' is declared \' ++ ast.showType(want) ++
                   \' but initialized with \' ++ ast.showType(t),
               )
             }
@@ -20999,6 +21423,7 @@ extend World {
       s^.usedIds.slice(0, s^.usedIds.count),
       names: s^.usedNames.slice(0, s^.usedNames.count),
       fulls: s^.usedFulls.slice(0, s^.usedFulls.count),
+      temps: s^.count << 32,
     )
     // The modules it uses that the World has not loaded come before it.
     var program = ast.Program()

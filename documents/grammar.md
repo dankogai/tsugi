@@ -332,13 +332,16 @@ See [struct.md](struct.md), [union.md](union.md) and [type.md](type.md).
 functionDecl = [ "async" ] "let" lowerName [ typeParams ] params
                [ ":" type ] block
              | "var" lowerName params [ ":" type ] block ;
-variableDecl = ( "let" | "var" ) lowerName [ ":" type ] "=" expr end ;
+variableDecl = ( "let" | "var" ) names [ ":" type ] "=" expr end ;
+names        = lowerName | "(" names "," names { "," names } [ "," ] ")" ;
 params       = "(" commas(param) ")" ;
 param        = [ "var" | "let" ] lowerName ":" type [ "=" expr | "..." ] ;
 ```
 
 - `var name(...) { ... }` is a variable that holds a function, and can be
   given another.
+- `let (a, (b, _)) = value` names the members of a tuple, and declares a
+  variable for each name but `_`.
 - A parameter declared `var` is the caller's variable, which the function
   may change; one written `let` is what it is anyway.
 - The parameters with defaults are the last ones, and a variadic
@@ -412,9 +415,7 @@ accessors   = "{" ( "get" block "set" block | "set" block "get" block ) "}" ;
 block       = "{" { item } "}" ;
 item        = ( "let" | "var" ) names [ ":" type ] "=" expr end
             | [ "async" ] ( "let" | "var" ) lowerName params [ ":" type ] block
-            | ( "let" | "var" ) lowerName [ ":" type ] "=" expr end
             | statement ;
-names       = lowerName | "(" names "," names { "," names } [ "," ] ")" ;
 statement   = expr [ assignOp expr ] ( end | (after a "}") ) ;
 assignOp    = "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "++=" | "&="
             | "|=" | "~=" | "<<=" | ">>=" | "&+=" | "&-=" | "&*="

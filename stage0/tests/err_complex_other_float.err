@@ -1,0 +1,1 @@
+err_complex_other_float.tsugi:3:7: error: operand of `+` must be F, found Complex<G>

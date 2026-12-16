@@ -821,8 +821,8 @@ let main() {
 ```
 
 ```text
-0: 212
-1: 10
+0: 212.0
+1: 10.0
 ```
 
 A subscript says what `value[i]` is. It is declared in parentheses, with

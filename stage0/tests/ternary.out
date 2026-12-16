@@ -9,7 +9,7 @@ left
 right
 2
 ([1, 4], [a: 1], [one, many])
-(first, second, 2)
+(first, second, 2.0)
 ([255], 2, [1,true])
 yes
 20

@@ -771,7 +771,7 @@ hundreds of digits, which is far easier to write and to check in tsugi than
 in WebAssembly text. It is also the first tsugi code the compiler depends on.
 
 - `decimal(bits)` produces the fewest digits that read back as the float,
-  laid out as `%.17g`. A float is `m × 2^e`; that is an integer when
+  laid out as `%.17g`, to which `pointed` adds the `.0` of a whole number. A float is `m × 2^e`; that is an integer when
   `e >= 0`, and `m × 5^-e` with the decimal point shifted otherwise, so
   its exact digits come from multiplying up one long integer. Those of
   the two midpoints to the floats on either side bound the digits that

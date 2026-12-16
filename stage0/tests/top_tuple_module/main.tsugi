@@ -1,0 +1,14 @@
+use config
+use { width, high } from './config.tsugi'
+
+async let soon(n:I64):I64 { n }
+
+let (area, (w, _)) = (width * config.height, (config.width, 'unused'))
+let (first, second) = (await soon(1), area + 1)
+var (x, y) = (first, await soon(2))
+let later():I64 { x + y + first + second }
+
+say('0: ', area, ' ', w, ' ', high, ' ', config.tell())
+config.low = 5
+(x, y) = (10, 20)
+say('1: ', config.tell(), ' ', later())

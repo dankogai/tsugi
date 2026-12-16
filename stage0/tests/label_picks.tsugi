@@ -1,0 +1,45 @@
+// The first name given to an argument picks a function, after others without
+// a name as well, and of the first argument's type too.
+trait Precise: Numeric {
+  let .sqrtPrecision(p:I64):Self
+  let .powPrecision(y:Self, p:I64):Self
+}
+extend Precise {
+  let .plusPrecision(y:Self, precision:I64, twice:Bool):Self {
+    let z = (self + y).sqrtPrecision(precision)
+    if twice { z + z } else { z }
+  }
+}
+struct Fix { .n:I64 }
+extend Fix:Arithmetic {
+  let .plus(y:Fix):Fix { Fix(n: .n + y.n) }
+  let .minus(y:Fix):Fix { Fix(n: .n - y.n) }
+  let .times(y:Fix):Fix { Fix(n: .n * y.n) }
+  let .div(y:Fix):Fix { Fix(n: .n / y.n) }
+  let .unaryPlus():Fix { self }
+}
+extend Fix:Numeric { let .abs():Fix { Fix(n: .n.abs()) } }
+extend Fix:Precise {
+  let .sqrtPrecision(p:I64):Fix { Fix(n: .n * 100 + p) }
+  let .powPrecision(y:Fix, p:I64):Fix { Fix(n: .n * 10000 + y.n * 100 + p) }
+}
+extend Fix {
+  // This has a parameter of the name, so it is its own.
+  let .scale(by:I64, plus:I64):Fix { Fix(n: .n * by + plus) }
+  let .scalePlus(a:I64, b:I64):Fix { Fix(n: 0) }
+}
+let root<F:Precise>(x:F):F { sqrt(x, precision: 7) }
+let hold(x:Fix, y:Fix):I64 { x.n + y.n }
+extend Fix { let .holdAs(y:Fix, n:I64):I64 { (.n + y.n) * n } }
+
+let main() {
+  let a = Fix(n: 2)
+  let b = Fix(n: 3)
+  say('0: ', sqrt(a, precision: 5).n, ' ', a.sqrt(precision: 5).n)
+  say('1: ', pow(a, b, precision: 5).n, ' ', a.pow(b, precision: 5).n)
+  say('2: ', a.plus(b, precision: 5, twice: true).n)
+  say('3: ', a.plus(b, precision: 5, false).n, ' ', root(a).n)
+  say('4: ', a.scale(2, plus: 1).n)
+  say('5: ', hold(a, b), ' ', hold(a, y: b), ' ', hold(a, b, as: 4))
+  say('6: ', pow(3, 4, mod: 5), ' ', sqrt(4.0))
+}

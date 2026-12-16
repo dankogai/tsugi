@@ -1,0 +1,27 @@
+F64 1.0 1.0 -0.5 3.0 200.0
+F64 2.75 0.10000000149011612 1.2345678901234568e+22 1.5 2.75
+F32 1.0 1.0 3.0 2.75 0.1
+F32 1.2345679e+22 1.5 1.5 0.1
+I64 1 1 200 2 0
+I64 9 7 1 2 3
+BigInt 1n 1n 2n 0n
+BigInt 12345678901234567890123n 200n 1000000015047466219876688855040n
+Byte A B C true
+Complex (1.0+0.0.i) (1.0+0.0.i) (3.0+0.0.i) (2.75+0.0.i)
+Complex (1.2345678901234568e+22+0.0.i) (1.0+2.0.i)
+Complex (1.0+0.0.i) (2.75+0.0.i)
+Complex Complex<Float32> Complex<Float64>
+Complex (0.1+0.0.i) (0.1+0.0.i) (0.10000000149011612+0.0.i)
+GaussianInt (1+0.i) (3+0.i) (2+0.i)
+GaussianInt (9+0.i) GaussianInt<UInt8>
+GaussianInt (2+0.i) (1+0.i)
+nearest true +0x1.000002p+60
+nearest -0x1.000002p+60 inf 0.0
+Fixed 1235/10^2 28/10^1 7/10^1
+Fixed 1235/10^2
+Fixed 12.35 12.35 12 12n
+Fixed (12.35+0.0.i) 255
+Half 10 -6
+text Complex<Float32> Complex<Float32> Complex<Float32> (1.5+0.1.i)
+text Complex<Float64> GaussianInt<UInt8>
+text GaussianInt<Int64>

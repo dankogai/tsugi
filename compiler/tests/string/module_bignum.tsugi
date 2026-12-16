@@ -1,0 +1,110 @@
+// modules/bignum.tsugi, which bootstrap/test.sh puts beside the tests.
+use { BigFloat } from './modules/bignum.tsugi'
+use { BigRat } from './modules/rational.tsugi'
+
+let two:BigFloat = 2
+let third = 1 / BigFloat(text: "3")
+say("0: ", two, ' ', third, ' ', sqrt(two), ' ', BigFloat::pi)
+say("1: ", two + 1, ' ', 1n - two, ' ', two * 0.75, ' ', two / 5, ' ', -two,
+  ' ', +two, ' ', two ** 100, ' ', two ** -1)
+
+// `+`, `-` and `*` are exact, and `/` is rounded.
+let x = BigFloat(text: "1e30") + BigFloat(0 - 100, 1n)
+say("2: ", x, ' ', x.significand.bitWidth, ' ',
+  x - BigFloat(text: "1e30") == BigFloat(-100, 1n))
+say("3: ", (third * third).significand.bitWidth, ' ',
+  third.significand.bitWidth, ' ', third * 3 == BigFloat::one)
+say("4: ", BigFloat(text: "1e10000") * BigFloat(text: "1e-9999"), ' ',
+  BigFloat(1 << 40, 1n) > BigFloat(1 << 39, 1n))
+var sum:BigFloat = 0.5
+sum += 1
+sum *= sum
+say("5: ", sum, ' ', sum.signum, ' ', sum.exponent, ' ', sum.significand, ' ',
+  sum.whole, ' ', sum.f64, ' ', sum.bigRat)
+
+// ---- Made of other numbers ----
+
+say("6: ", BigFloat(f64: 0.1), ' ', BigFloat(bigInt: 10n ** 20), ' ',
+  BigFloat(bigRat: 1n.over(7)))
+say("7: ", BigFloat(bigRat: 1n.over(7), precision: 24), ' ',
+  BigFloat(sign: -1, exponent: 3, significand: 5n))
+for s in [
+  "0.1", "-2e-3", "0x1.8p+1", " 42 ", "1e1000", "inf", "-infinity", "nan",
+  "1e99999999999999999999", "0",
+] {
+  say("8: ", s, ' is ', BigFloat::parse(s))
+}
+for s in ["", "one", "1.2.3", "1e", "0x", "1/3"] {
+  if BigFloat::parse(s) != nil { say("9: ", 'read ', s) }
+}
+say("10: ", BigFloat(text: "one"), ' ',
+  BigFloat(text: "0.1", precision: 24).f64 == F64(F32(0.1)))
+
+// ---- As text ----
+
+for s in [
+  "0.0001", "0.00001", "1e38", "1e39", "1e40", "1.5e40", "123.456", "-0.5",
+  "1e-1000000000",
+] {
+  say("11: ", BigFloat(text: s), ' ', BigFloat(text: s).round(precision: 8).hex)
+}
+say("12: ", two.hex, ' ', (-two).hex, ' ', BigFloat::zero.hex, ' ',
+  BigFloat::infinity.hex, ' ', BigFloat::nan.hex)
+
+// ---- Whole numbers, and what is left ----
+
+for s in ["2.5", "-2.5", "0.4", "-0.6", "7", "1e50"] {
+  let x = BigFloat(text: s)
+  say("13: ", x.floor(), ' ', x.ceil(), ' ', x.trunc(), ' ', x.round())
+}
+say("14: ", BigFloat(text: "7.5") % 2, ' ', BigFloat(text: "-7.5") % 2, ' ',
+  BigFloat(text: "1e100") % 7, ' ', two % BigFloat::infinity)
+
+// ---- Infinite, and nan ----
+
+let inf = BigFloat::infinity
+let nan = BigFloat::nan
+say("15: ", inf + 1, ' ', inf - inf, ' ', -inf * 2, ' ', 1 / inf, ' ', two / 0,
+  ' ', inf * 0, ' ', inf.isInfinite, ' ', nan.isNaN)
+say("16: ", nan == nan, ' ', nan != nan, ' ', nan < two, ' ', inf == inf, ' ',
+  -inf < inf, ' ', two < inf, ' ', two.max(nan))
+say("17: ",
+  [two, -inf, BigFloat::pi, third, inf, -two].sorted().map({ x in
+    x.round(precision: 10)
+  }))
+say("18: ", Set([two, 2, BigFloat(0, 2n), third]).count)
+
+// ---- The functions ----
+
+for f in [
+  BigFloat::sin, BigFloat::cos, BigFloat::tan, BigFloat::asin,
+  BigFloat::acos, BigFloat::atan, BigFloat::sinh, BigFloat::cosh,
+  BigFloat::tanh, BigFloat::asinh, BigFloat::atanh, BigFloat::exp,
+  BigFloat::expm1, BigFloat::log, BigFloat::log1p, BigFloat::log2,
+  BigFloat::log10, BigFloat::cbrt,
+] {
+  say("19: ", f(0.5), ' ', f(0), ' ', f(inf), ' ', f(BigFloat(-100000, 3n)).hex)
+}
+say("20: ", acosh(two), ' ', pow(two, 0.5) == sqrt(two), ' ',
+  hypot(3 * two, 4 * two), ' ', sign(-two))
+say("21: ", atan2(two, -two), ' ', atan2(two, BigFloat(1 << 40, 1n)).hex, ' ',
+  exp(two ** 40))
+say("22: ", two.sqrt(precision: 24), ' ', two.log(precision: 300), ' ',
+  two.divided(by: 3, precision: 10))
+say("23: ", BigFloat::piTo(400))
+
+BigFloat::precision = 256
+say("24: ", sqrt(two), ' ', BigFloat::pi, ' ', BigFloat::ulpOfOne.hex)
+BigFloat::precision = 53
+say("25: ", sqrt(two), ' ', BigFloat::pi, ' ',
+  BigFloat(text: "0.1") + BigFloat(text: "0.2"))
+BigFloat::precision = 128
+
+// What takes any float type takes a BigFloat.
+let norm<F:FloatingPoint>(xs:[F]):F {
+  sqrt(xs.reduce(F::fromF64(0.0), { s, x in s.plus(x.times(x)) }))
+}
+say("26: ", norm([1.5 * two, 4]), ' ', norm([3.0, 4.0]))
+let r = BigFloat::random(third, two, Random::stream(seed: 1))
+say("27: ", third <= r && r < two, ' ',
+  r == BigFloat::random(third, two, Random::stream(seed: 1)))

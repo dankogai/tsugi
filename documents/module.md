@@ -329,7 +329,10 @@ named with a capital, whose functions are reached with `::`.
 
 | File                                                       | Exports                       | Is                                         |
 | ---------------------------------------------------------- | ----------------------------- | ------------------------------------------ |
+| [`bignum.tsugi`](../modules/bignum.tsugi)                   | `BigFloat`                    | floating-point numbers of any precision    |
 | [`csv.tsugi`](../modules/csv.tsugi)                         | `CSV`, `CSVError`             | rows of fields, read and written, RFC 4180 |
+| [`prime.tsugi`](../modules/prime.tsugi)                     | `n.isPrime` of every integer  | whether an integer is prime, and the primes beside it |
+| [`rational.tsugi`](../modules/rational.tsugi)               | `Rational`, `BigRat`          | fractions of any integer type              |
 | [`semanticVersion.tsugi`](../modules/semanticVersion.tsugi) | `SemanticVersion`             | version numbers, read, ordered and bumped  |
 
 ```typescript
@@ -383,6 +386,92 @@ node,false
   `nextMinor()` and `nextPatch()` are what npm's `version` makes of it.
 - They are written with `Text` literals, so they are for the compiler in
   tsugi, `bin/tsugi`, and not for stage0.
+
+### Rational numbers
+
+`rational`, `bignum` and `prime` are of numbers. The first gives every integer
+type `n.over(d)`, a fraction, and that of `BigInt` is a `BigRat`.
+
+```typescript
+use { BigRat } from './modules/rational.tsugi'
+
+say("0: ", 1.over(3) + 1.over(6))
+say("1: ", 2.over(3) < 3.over(4), " ", 1.over(0))
+say("2: ", 1n.over(3) * 2 + 0.5)
+say("3: ", BigRat(text: "0.1") + BigRat(text: "0.2"))
+say("4: ", (2n.over(1)).sqrt(precision: 24), " ", sqrt(4n.over(9)))
+say("5: ", BigRat::pi.f64)
+```
+
+```text
+0: (1/2)
+1: true (1/0)
+2: (7n/6n)
+3: (3n/10n)
+4: (11863283n/8388608n) (2n/3n)
+5: 3.141592653589793
+```
+
+- `Rational<I>` takes `+`, `-`, `*`, `/`, `%` and the comparisons, all exact.
+  Of a type of a fixed size it traps where a part of the result does not fit.
+- A `BigRat` is a [`FloatingPoint`](trait.md#the-number-traits), so it has the
+  functions of one, and generic functions over one take it. What is not
+  rational is rounded, to 128 bits or as many as `precision:` says.
+
+### Floating-point numbers of any precision
+
+```typescript
+use { BigFloat } from './modules/bignum.tsugi'
+
+let two:BigFloat = 2
+say("0: ", sqrt(two))
+say("1: ", two.sqrt(precision: 64))
+say("2: ", BigFloat(text: "0.1") * 3)
+say("3: ", two ** 1000000)
+BigFloat::precision = 200
+say("4: ", BigFloat::pi)
+```
+
+```text
+0: 1.41421356237309504880168872420969807857
+1: 1.414213562373095048763788073031832936977
+2: 0.3000000000000000000000000000000000000002
+3: 9.90065622929589825069792361630190325073e+301029
+4: 3.141592653589793238462643383279502884197169399375105820974944
+```
+
+- `+`, `-`, `*` and `%` are exact, so a product has the bits of both its
+  factors; `/` and the functions are rounded to `BigFloat::precision` bits.
+- It is written with the fewest digits that read back as the same number of
+  `BigFloat::precision` bits. Line 1 is a number of 64 bits, with the digits
+  it takes to tell it from its neighbours of 128.
+- `bignum.tsugi` uses `rational.tsugi`, which must be beside it.
+
+### Primes
+
+```typescript
+use prime from './modules/prime.tsugi'
+
+say("0: ", 97.isPrime, " ", 91.isPrime)
+say("1: ", 100.nextPrime, " ", 100.prevPrime)
+say("2: ", I64::primes.prefix(8).array())
+say("3: ", ((1n << 127) - 1).isPrime)
+say("4: ", (1n << 200).nextPrime.isSurelyPrime)
+```
+
+```text
+0: true false
+1: 101 some(97)
+2: [2, 3, 5, 7, 11, 13, 17, 19]
+3: true
+4: (isPrime: true, isProbable: true)
+```
+
+- Below 3,317,044,064,679,887,385,961,981 the answer is proven. A greater
+  number that is said to be prime has passed a test that no composite is
+  known to pass, and `isSurelyPrime` says so.
+
+[modules/README.md](../modules/README.md) lists all that each of them has.
 
 ## Elsewhere
 

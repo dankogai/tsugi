@@ -1,0 +1,36 @@
+// modules/prime.tsugi, which bootstrap/test.sh puts beside the tests.
+use prime from './modules/prime.tsugi'
+
+say("0: ", (-3 ... 50).filter({ n in n.isPrime }))
+say("1: ", 97.isPrime, ' ', 91.isPrime, ' ', U8(251).isPrime, ' ', 97n.isPrime)
+say("2: ", 100.nextPrime, ' ', 100.prevPrime, ' ', (-5).nextPrime, ' ',
+  2.prevPrime)
+say("3: ", 3.prevPrime, ' ', 2.nextPrime, ' ', U8(250).nextPrime, ' ',
+  0n.nextPrime)
+
+// Numbers that pass for a prime to some of the bases, and the ends of 64
+// bits.
+let hard:[U64] = [
+  2047, 1373653, 25326001, 3215031751, 2152302898747, 3474749660383,
+  341550071728321, 3825123056546413051, 18446744073709551557,
+]
+say("4: ", hard.map({ n in n.isPrime }))
+say("5: ", I64::max.prevPrime, ' ', U64::max.prevPrime)
+say("6: ", (1n << 64).prevPrime, ' ', (1n << 64).nextPrime - (1n << 64))
+say("7: ", 18446744073709551557n.nextPrime)
+
+// Past them.
+say("8: ", (2 ... 130).filter({ p in ((1n << p) - 1).isPrime }))
+let end = 3317044064679887385961981n
+say("9: ", end.isSurelyPrime, ' ', end.prevPrime!.isSurelyPrime)
+say("10: ", 318665857834031151167461n.isPrime, ' ', (1n << 200).isProbablePrime)
+let big = (1n << 200).nextPrime
+say("11: ", big - (1n << 200), ' ', big.isSurelyPrime, ' ', big.isProbablePrime)
+say("12: ", (big * big).isPrime, ' ', (big * big.nextPrime).isSurelyPrime)
+say("13: ", (1n << 200) - (1n << 200).prevPrime!)
+
+say("14: ", U8::primes.array())
+say("15: ", I8::primes.array()[30], ' ', U16::primes.array().count)
+say("16: ", I64::primes.prefix(5).array(), ' ',
+  BigInt::primes.prefix(5).array())
+say("17: ", I64::primes.prefix(1000).reduce(0, { a, b in a + b }))

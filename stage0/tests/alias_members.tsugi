@@ -1,0 +1,60 @@
+// What belongs to a type is reached by an alias with its arguments, and a
+// number beside a type that has `fromReal` may be a BigInt, or have a point
+// where that takes integers.
+struct Pair<A, B> { .first:A, .second:B }
+
+extend Pair<A:Integer, B:Integer> {
+  let ::zero:Pair<A, B> = Pair(A::fromI64(0), B::fromI64(0))
+  let ::of(n:I64):Pair<A, B> { Pair(A::fromI64(n), B::fromI64(n + 1)) }
+  let .text():Text { Text(.first) ++ Text(' ') ++ Text(.second) }
+}
+
+typealias Both = Pair<I64, BigInt>
+typealias Swapped<A, B> = Pair<B, A>
+typealias Z = Complex<F64>
+
+struct Halves { .twice:BigInt, .shift:I64 }
+
+extend Halves {
+  let ::zero:Halves = Halves(0n, 0)
+  let ::fromReal(n:BigInt):Halves { Halves(n * 2, 0) }
+  let ::fromFloatLiteral(x:F64):Halves { Halves(BigInt(x * 2.0), 0) }
+  // A field's own name on the left of a shift, and on both sides.
+  let .shifted:BigInt { .twice << .shift }
+  let .both:BigInt { .twice & .twice }
+  let .five:BigInt { .twice | 5 }
+}
+extend Halves:Arithmetic {
+  let .plus(y:Halves):Halves { Halves(.twice + y.twice, .shift) }
+  let .minus(y:Halves):Halves { Halves(.twice - y.twice, .shift) }
+  let .times(y:Halves):Halves { Halves(.twice * y.twice / 2, .shift) }
+  let .div(y:Halves):Halves { Halves(.twice * 2 / y.twice, .shift) }
+  let .unaryPlus():Halves { self }
+}
+
+let main() {
+  say(Both::zero.text())
+  say(Both::of(3).text())
+  let s:Pair<U8, I64> = Swapped<I64, U8>::zero
+  say(s.text())
+  let t:Swapped<I8, U8> = Swapped::of(4)
+  say(t.text())
+  say(Z::origin)
+  let half:Halves = 0.5
+  say((half + 1).twice)
+  say((1 - half).twice)
+  let n = 10n ** 20
+  say((half + n).twice)
+  say((n - half).twice)
+  say((half * 2.5).twice)
+  say((2.5 / half).twice)
+  say((half + 0).twice)
+  var x = half
+  x += 1.5
+  x *= n
+  say(x.twice)
+  let y = Halves(3n, 4)
+  say(y.shifted)
+  say(y.both)
+  say(y.five)
+}

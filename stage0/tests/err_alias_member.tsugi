@@ -1,0 +1,5 @@
+typealias Z = Complex<F64>
+let main() {
+  let z:Complex<F32> = Z::origin
+  say(z)
+}

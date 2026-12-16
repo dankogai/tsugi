@@ -1,0 +1,127 @@
+// modules/rational.tsugi
+use { Rational, BigRat } from './modules/rational.tsugi'
+use rational from './modules/rational.tsugi'
+
+// ---- Of any integer ----
+
+say("0: ", 1.over(3), ' ', 6.over(-4), ' ', -6.over(4), ' ', 0.over(-5), ' ',
+  1n.over(3))
+say("1: ", 1.over(0), ' ', -5.over(0), ' ', 0.over(0))
+say("2: ", U8(200).over(U8(150)), ' ', I8(-128).over(I8(64)), ' ',
+  U64::max.over(U64(5)))
+say("3: ", Rational(num: 2, den: 4), ' ', Rational(num: 2, den: 4) == 1.over(2))
+say("4: ", Rational(num: 1, den: -2) < 0, ' ', Rational(num: 1, den: -2).abs())
+
+let a = 1.over(3)
+let b = -5.over(6)
+say("5: ", a + b, ' ', a - b, ' ', a * b, ' ', a / b, ' ', b % a, ' ', -a, ' ',
+  +a)
+say("6: ", a + 1, ' ', 1 - a, ' ', 3 * a, ' ', 1 / a, ' ', a / 0, ' ', b / 0)
+var c = a
+c += 1
+c *= c
+say("7: ", c, ' ', c.whole, ' ', c.num, ' ', c.den, ' ', c.f64)
+let one:Rational<I64> = 1
+say("8: ", one, ' ', U8(3).over(U8(4)) - U8(1).over(U8(2)))
+// What fits is reckoned, though the products on the way would not.
+say("9: ", (I64::max).over(2) * 2.over(I64::max), ' ',
+  1.over(I64::max) + 1.over(I64::max))
+say("10: ", I64::max.over(I64::max - 1) > (I64::max - 1).over(I64::max - 2))
+say("11: ", U64::max.over(U64(2)) > (U64::max - U64(1)).over(U64(2)))
+
+let some = [
+  7.over(2), -7.over(2), 5.over(2), 10.over(3), -10.over(3), 4.over(1),
+]
+say("12: ", some.map({ x in
+  (x.floor().num, x.ceil().num, x.trunc().num, x.round().num)
+}))
+say("13: ", a < b, ' ', a > b, ' ', a == 2.over(6), ' ', a != b, ' ', a.min(b),
+  ' ', a.max(b))
+say("14: ", [a, b, 1.over(2), -1.over(0), 1.over(0), 0.over(1)].sorted())
+say("15: ",
+  Set([1.over(2), 2.over(4), Rational(num: 3, den: 6), 1.over(3)]).count)
+say("16: ", a.signum, ' ', b.signum, ' ', a.isZero, ' ', (a - a).isZero)
+
+// ---- Infinite, and nan ----
+
+let inf = Rational<I64>::infinity
+let nan = Rational<I64>::nan
+say("17: ", inf + 1, ' ', inf - inf, ' ', inf * 0, ' ', -inf * 2, ' ', 1 / inf,
+  ' ', inf / inf)
+say("18: ", nan == nan, ' ', nan != nan, ' ', nan < a, ' ', inf == inf, ' ',
+  -inf < inf, ' ', a < inf)
+say("19: ", inf.isInfinite, ' ', nan.isNaN, ' ', a.isFinite, ' ', inf.f64, ' ',
+  nan.f64, ' ', nan.max(a))
+say("20: ", inf % a, ' ', a % inf, ' ', a % 0, ' ', inf.floor(), ' ',
+  nan.round())
+
+// ---- BigRat ----
+
+let third = 1n.over(3)
+say("21: ", third + 1, ' ', third + 2n, ' ', 2n * third, ' ', third.hex, ' ',
+  (-third).hex)
+say("22: ", BigRat::zero, ' ', BigRat::infinity, ' ', -BigRat::infinity, ' ',
+  BigRat::nan)
+say("23: ", third.f64, ' ', 1n.over(10).f64, ' ', (10n ** 400).over(1).f64, ' ',
+  1n.over(10n ** 320).f64)
+let half:BigRat = 0.5
+let three:BigRat = 3
+say("24: ", half, ' ', three, ' ', BigRat::fromF64(0.1), ' ',
+  BigRat::fromF64(-1.0 / 0.0))
+say("25: ", (10n ** 30).over(7) > (10n ** 30).over(8), ' ',
+  (10n ** 30).over(7).round())
+
+for s in [
+  "1/3", "(1n/3n)", "0.1", "-1.5e-3", "0x1.8p1", " 42 ", "+7n", "inf",
+  "-Infinity", "nan", "1e3/1.5", "1/0",
+] {
+  say("26: ", s, ' is ', BigRat::parse(s))
+}
+for s in [
+  "", "one", "1/", "/2", "1//2", "0x", "1e", "(1/2", "1 2", "--1", "1.2.3",
+] {
+  if BigRat::parse(s) != nil { say("27: ", 'read ', s) }
+}
+say("28: ", BigRat(text: "0.25"), ' ', BigRat(text: "a quarter"))
+
+// ---- The functions ----
+
+let two:BigRat = 2
+say("29: ", sqrt(two) * sqrt(two) == two, ' ', sqrt(two).den.bitWidth, ' ',
+  (two * 2 / 9).sqrt())
+say("30: ", two.sqrt(precision: 8), ' ', cbrt(8n.over(27)), ' ', sqrt(-two),
+  ' ', hypot(3n.over(1), 4n.over(1)))
+say("31: ", two ** 10, ' ', two ** -1, ' ', pow(4n.over(9), 0.5), ' ',
+  third ** 3, ' ', two.power(-3))
+say("32: ", BigRat::pi.f64, ' ', BigRat::pi.den.bitWidth, ' ', BigRat::piTo(8),
+  ' ', BigRat::ln2To(24).f64)
+for f in [
+  BigRat::sin, BigRat::cos, BigRat::tan, BigRat::asin, BigRat::acos,
+  BigRat::atan, BigRat::sinh, BigRat::cosh, BigRat::tanh, BigRat::asinh,
+  BigRat::atanh, BigRat::exp, BigRat::expm1, BigRat::log, BigRat::log1p,
+  BigRat::log2, BigRat::log10,
+] {
+  say("33: ", f(third).f64, ' ', f(0), ' ', f(BigRat::infinity), ' ',
+    f(BigRat::nan))
+}
+say("34: ", acosh(two).f64, ' ', acosh(third), ' ', atanh(1n.over(1)), ' ',
+  log2(8n.over(1)), ' ', log10(1n.over(1000)))
+say("35: ", atan2(1n.over(1), -1n.over(1)).f64, ' ',
+  atan2(BigRat::infinity, BigRat::infinity).f64)
+say("36: ", sign(-third), ' ', BigRat::ulpOfOne, ' ',
+  BigRat::greatestFiniteMagnitude)
+say("37: ", two.exp(precision: 64).den.bitWidth)
+
+rational.precision = 200
+say("38: ", log(two).den.bitWidth, ' ', log(two) == two.log(precision: 200))
+rational.precision = 128
+
+// What takes any float type takes a BigRat.
+let norm<F:FloatingPoint>(xs:[F]):F {
+  sqrt(xs.reduce(F::fromF64(0.0), { s, x in s.plus(x.times(x)) }))
+}
+say("39: ", norm([3n.over(5), 4n.over(5)]), ' ', norm([0.6, 0.8]))
+
+let r = BigRat::random(third, two, Random::stream(seed: 1))
+say("40: ", third <= r && r < two, ' ',
+  r == BigRat::random(third, two, Random::stream(seed: 1)))

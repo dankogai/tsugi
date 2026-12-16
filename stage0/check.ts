@@ -3334,19 +3334,31 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   }
 
   function fromReal(e: Expr, t: Type & { k: "adt" }): Expr {
+    let name = "fromReal";
     if (numeral(e)) {
       // A number written out is of the type `fromReal` wants for `t`:
       // `z + 1.0` of a Complex<F32> makes `1.0` a Float32.
       const f = info.fns.get(t.name + "::fromReal")!;
       const env = bind(f.tparams, instantiate(f, e.pos));
       unify(subst(f.ret, env), t);
-      if (f.params.length > 0) expr(e, prune(subst(f.params[0], env)));
+      const wants = f.params.length > 0
+        ? prune(subst(f.params[0], env))
+        : undefined;
+      // `x + 0.5` of a type whose `fromReal` takes integers is of what
+      // `0.5` is where a value of the type is wanted.
+      if (
+        floating(e) && wants !== undefined &&
+        (isInteger(wants) || isBig(wants)) &&
+        info.fns.has(t.name + "::fromFloatLiteral")
+      ) {
+        name = "fromFloatLiteral";
+      } else if (wants !== undefined) expr(e, wants);
     }
     const callee: Expr = {
       k: "static",
       pos: e.pos,
       tyName: t.name,
-      name: "fromReal",
+      name,
       namePos: e.pos,
       head: t.name,
     };
@@ -3931,6 +3943,8 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     // The type itself, where it is known: what `Self` is in a function
     // that a trait gives it.
     let self: Type | undefined = undefined;
+    // What an alias stands for, whose arguments are then the type's.
+    let owner: Type | undefined = undefined;
     if (e.mod === undefined && sig.tparams.includes(e.tyName)) {
       const i = sig.tparams.indexOf(e.tyName);
       for (const trait of sig.bounds[i]) {
@@ -3982,8 +3996,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
       const alias = info.aliases.get(head);
       if (alias !== undefined) {
         // The functions of a type are found by any of its names.
-        head = typeHead(aliasType(info, alias)) ??
+        const meant = aliasType(info, alias);
+        head = typeHead(meant) ??
           fail(e.namePos, "`" + e.tyName + "` has no `" + e.name + "`");
+        owner = subst(meant, bind(alias.params, alias.params.map(fresh)));
       } else if (!info.adts.has(head)) {
         fail(e.pos, "unknown type `" + e.tyName + "`");
       } else {
@@ -3996,7 +4012,7 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     }
     const full = head + "::" + e.name;
     if (info.globals.has(full)) return { global: full };
-    if (info.fns.has(full)) return { fn: full };
+    if (info.fns.has(full)) return { fn: full, owner };
     // The function of an operator that an extension of a trait gives.
     const given = inherited(info, head, e.name);
     if (given !== undefined && !info.fns.get(given)!.self) {
@@ -6053,7 +6069,10 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
           // written beside it made a BigInt first; `a << n` is
           // `a.shiftLeft(n)`, with `n` an Int64.
           const shift = e.op === "<<" || e.op === ">>";
-          const lt = literal(e.l) ? undefined : prune(expr(e.l));
+          // A `.name` may be a field, if nothing beside it says otherwise.
+          const alone = !literal(e.l) ||
+            !numeral(e.l) && (shift || literal(e.r));
+          const lt = alone ? prune(expr(e.l)) : undefined;
           if (lt?.k === "vec") {
             // Of a vector of integers, `v << n` is `v.shiftLeft(n)`: each
             // lane shifted as its number is, by `n` of the lanes' type.
@@ -6187,27 +6206,32 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             fail(e.pos, "`" + e.op + "` is not defined for " + showType(lt));
           }
           let rt: Type | undefined = undefined;
-          if (!literal(e.r) && (lt === undefined || !own(lt))) {
+          const big = lt !== undefined && isBig(lt);
+          if (!literal(e.r) && (lt === undefined || big || !own(lt))) {
             rt = prune(expr(e.r));
           }
-          if (own(lt) || own(rt)) {
-            const t = own(lt) ? lt! : rt!;
-            const other = own(lt) ? e.r : e.l;
-            const ot = own(lt) ? (literal(e.r) ? undefined : expr(e.r)) : lt;
+          // A BigInt before a value of another such type is the number.
+          const left = own(lt) &&
+            !(big && rt?.k === "adt" && !isBig(rt) &&
+              info.fns.has(rt.name + "::fromReal"));
+          if (left || own(rt)) {
+            const t = left ? lt! : rt!;
+            const other = left ? e.r : e.l;
+            const ot = left ? (literal(e.r) ? undefined : expr(e.r)) : lt;
             // Beside a BigInt only a number written out is: one in a
             // variable takes `BigInt(n)`.
             const number = ot === undefined || isBig(t)
               ? numeral(other)
-              : isInteger(prune(ot)) || isFloat(prune(ot));
+              : isInteger(prune(ot)) || isFloat(prune(ot)) || isBig(prune(ot));
             const promoted = number && t.k === "adt" &&
                 info.fns.has(t.name + "::fromReal")
               ? fromReal(other, t)
               : other;
             // A number written out before a Bool is the bit that it is.
-            if (t.k === "bool" && !own(lt) && literal(e.l)) {
+            if (t.k === "bool" && !left && literal(e.l)) {
               expect(e.l, BOOL, what);
             }
-            const [l, r] = own(lt) ? [e.l, promoted] : [promoted, e.r];
+            const [l, r] = left ? [e.l, promoted] : [promoted, e.r];
             const callee: Expr = {
               k: "field",
               pos: e.pos,

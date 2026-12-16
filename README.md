@@ -156,7 +156,7 @@ to `use`: `CSV`, and `SemanticVersion` for version numbers.
 | [editors](editors/vscode/README.md) | syntax coloring for Visual Studio Code      |
 | [documents](documents/README.md) | the tour, the reference and a page for each type |
 | [examples](examples/)    | whole programs                                         |
-| [modules](modules/README.md) | modules to `use`: `CSV` and `SemanticVersion`        |
+| [modules](modules/README.md) | modules to `use`: `CSV`, `SemanticVersion`, `Rational`, `BigFloat` and primes |
 | [benchmark](benchmark/README.md) | `BigInt` against the JavaScript engine's own, and vectors against numbers one at a time |
 | `.github/workflows`      | the CI: `ci-ubuntu.yml` runs `bootstrap/test.sh` on Ubuntu for each push and pull request that changes `bootstrap/tsugi.wasm`, `bootstrap/test.sh`, `bin/tsugi` or `modules/`, and `stage0.yml` stage0's tests for each that changes `stage0/`; `ci-macos.yml` runs `bootstrap/test.sh` on macOS when asked |
 

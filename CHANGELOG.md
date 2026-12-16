@@ -14,9 +14,24 @@ No program has to be changed.
 - What an optional holds is changed where it is, by `!` and by `?.`:
   `a!.push(3)`, `a?.n = 1`, `a! = v`, `m[k]! += 1`, `f(var a!)`. Each was an
   error.
+- `modules/rational.tsugi`: `Rational<I>`, a fraction of any integer type,
+  which `n.over(d)` makes, and `BigRat`, that of `BigInt`, which is a
+  `FloatingPoint`.
+- `modules/bignum.tsugi`: `BigFloat`, floating-point numbers of any precision,
+  with every function that a `Float64` has.
+- `modules/prime.tsugi`: `n.isPrime`, `n.nextPrime` and `n.prevPrime` of every
+  integer type, and its primes in order, `I64::primes`.
+- A `BigInt` beside a value of a type whose `fromReal` takes one is made one
+  of it in arithmetic, `x + n`; and so is `0.5` beside a type whose `fromReal`
+  takes integers, by its `fromFloatLiteral`.
 
 ### Fixed
 
+- A property of a generic type is reached by an alias that has its arguments:
+  `Z::origin` after `typealias Z = Complex<F64>`. It was an error that asked
+  for a type annotation.
+- `.n << .k` in an `extend` is a shift of a `BigInt` where the field `n` is
+  one, and so are `.n & .m` and the others. It was taken for one of `Int64`s.
 - In an `async` function nothing after `a?.f(await b)` was run if `a` was
   `nil`, where that is a statement of its own.
 

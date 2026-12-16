@@ -1,0 +1,381 @@
+// Whether an integer is prime, and the primes beside it, of every integer
+// type.
+//
+//   use prime from './modules/prime.tsugi'
+//
+//   97.isPrime, 91.isPrime        // true, false
+//   100.nextPrime, 100.prevPrime  // 101, and .some(97)
+//   ((1n << 127) - 1).isPrime     // true
+//   I64::primes.prefix(5).array() // [2, 3, 5, 7, 11]
+//   (1n << 200).nextPrime.isSurelyPrime
+//                                 // (isPrime: true, isProbable: true)
+//
+// Below 3317044064679887385961981, and of a number one less than a power of
+// 2, the answer is proven. Past that a number said to be prime has passed
+// the Baillie-PSW test, which no composite is known to pass, though none is
+// proven not to: `isSurelyPrime` tells the two apart. A number said not to
+// be prime is never one.
+//
+// The bases of the tests are always the same ones, so they are not for
+// numbers that an adversary chose.
+//
+// After dankogai/swift-bignum's Primality.swift and dankogai/kelvin's
+// Prime.k.
+
+// Whether a number is prime, and whether that is only probable.
+export struct Primality { .isPrime:Bool, .isProbable:Bool }
+
+extend Primality:Equatable {
+  let .equals(p:Primality):Bool {
+    .isPrime == p.isPrime && .isProbable == p.isProbable
+  }
+}
+extend Primality:Printable {
+  let .text():Text { `(isPrime: ${.isPrime}, isProbable: ${.isProbable})` }
+}
+
+export extend Integer {
+  let .isPrime:Bool { primality(self).isPrime }
+  let .isSurelyPrime:Primality { primality(self) }
+
+  // Baillie and PSW's test alone: that of Miller and Rabin to base 2, and a
+  // Lucas test. Below 2 ** 64 it is right too.
+  let .isProbablePrime:Bool {
+    if let n = word(self) { return wordIsPrime(n) }
+    self > Self::fromI64(0) && passesBoth(bigOf(self))
+  }
+
+  // The least prime above it. Where that does not fit the type it traps, as
+  // the sum would.
+  let .nextPrime:Self {
+    if self < Self::fromI64(2) { return Self::fromI64(2) }
+    self + Self::fromI64(stepUp(self))
+  }
+
+  // The greatest prime below it, or nil where there is none.
+  let .prevPrime:Self? {
+    if self <= Self::fromI64(2) { return nil }
+    if self == Self::fromI64(3) { return .some(Self::fromI64(2)) }
+    .some(self - Self::fromI64(stepDown(self)))
+  }
+}
+
+// `I64::primes`: the primes of the type in order, from 2 to its greatest,
+// and of BigInt without end.
+export extend I8 { let ::primes:Lazy<I8> = primesTo(.some(I8::max)) }
+export extend I16 { let ::primes:Lazy<I16> = primesTo(.some(I16::max)) }
+export extend I32 { let ::primes:Lazy<I32> = primesTo(.some(I32::max)) }
+export extend I64 { let ::primes:Lazy<I64> = primesTo(.some(I64::max)) }
+export extend U8 { let ::primes:Lazy<U8> = primesTo(.some(U8::max)) }
+export extend U16 { let ::primes:Lazy<U16> = primesTo(.some(U16::max)) }
+export extend U32 { let ::primes:Lazy<U32> = primesTo(.some(U32::max)) }
+export extend U64 { let ::primes:Lazy<U64> = primesTo(.some(U64::max)) }
+export extend BigInt { let ::primes:Lazy<BigInt> = primesTo(nil) }
+
+let primesTo<I:Integer>(greatest:I?):Lazy<I> {
+  Lazy({
+    let two = I::fromI64(2)
+    var last = I::fromI64(0)
+    Iterator({
+      if last < two {
+        last = two
+        return .some(last)
+      }
+      let step = I::fromI64(stepUp(last))
+      if let end = greatest {
+        if end - last < step { return nil }
+      }
+      last = last + step
+      .some(last)
+    })
+  })
+}
+
+// ---- The numbers tried ----
+
+// `x` as a UInt64, if it is one.
+let word<I:Integer>(x:I):U64? {
+  if x < I::fromI64(0) { return nil }
+  let n = x.i64
+  // One past the greatest Int64 is the same bits.
+  if I::fromI64(n) == x { return .some(U64::fromI64(n)) }
+  let b = bigOf(x)
+  if b.bitWidth <= 64 { .some(U64(b)) } else { nil }
+}
+
+// `x` as a BigInt.
+let bigOf<I:Integer>(x:I):BigInt {
+  let n = x.i64
+  if I::fromI64(n) == x {
+    let wrapped = n < 0 && x > I::fromI64(0)
+    return if wrapped { BigInt(n) + (1n << 64) } else { BigInt(n) }
+  }
+  // Only a BigInt is wider than that: 62 bits at a time.
+  let step = I::fromI64(1 << 62)
+  (bigOf(x / step) << 62) + BigInt((x % step).i64)
+}
+
+// How far above `x`, which is 2 or more, the next prime is.
+let stepUp<I:Integer>(x:I):I64 {
+  if x == I::fromI64(2) { return 1 }
+  var step = if (x % I::fromI64(2)).i64 == 0 { 1 } else { 2 }
+  if let n = word(x) {
+    // None is further than 2 ** 11 off, up to 2 ** 64.
+    let room = (U64::max - n).i64
+    while room < 0 || step <= room {
+      if wordIsPrime(n + U64(step)) { return step }
+      step += 2
+    }
+  }
+  let n = bigOf(x)
+  while !passesBoth(n + BigInt(step)) { step += 2 }
+  step
+}
+
+// How far below `x`, which is above 3, the one before is.
+let stepDown<I:Integer>(x:I):I64 {
+  var step = if (x % I::fromI64(2)).i64 == 0 { 1 } else { 2 }
+  if let n = word(x) {
+    while !wordIsPrime(n - U64(step)) { step += 2 }
+    return step
+  }
+  let n = bigOf(x)
+  while !passesBoth(n - BigInt(step)) { step += 2 }
+  step
+}
+
+let primality<I:Integer>(x:I):Primality {
+  if let n = word(x) { return Primality(wordIsPrime(n), false) }
+  if x < I::fromI64(0) { return Primality(false, false) }
+  let n = bigOf(x)
+  if hasSmallFactor(n) { return Primality(false, false) }
+  if (n & (n + 1)).isZero { return Primality(mersenneIsPrime(n), false) }
+  // The least composite that passes for all of these bases is this one:
+  // https://oeis.org/A014233
+  if n < 3317044064679887385961981n {
+    let all = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41].every({ a in
+      passes(n, BigInt(a))
+    })
+    return Primality(all, false)
+  }
+  let probably = passesBoth(n)
+  Primality(probably, probably)
+}
+
+// ---- Up to 64 bits ----
+
+let smallPrimes:[U64] = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37]
+
+let wordIsPrime(n:U64):Bool {
+  if n < U64(2) { return false }
+  for p in smallPrimes {
+    if n % p == U64(0) { return n == p }
+  }
+  if n < U64(41 * 41) { return true }
+  let m = Montgomery(modulus: n)
+  // Four bases are enough below the first, and the seven that Jim Sinclair
+  // found below 2 ** 64: https://miller-rabin.appspot.com
+  let bases:[U64] = if n < U64(3215031751) {
+    [2, 3, 5, 7]
+  } else {
+    [2, 325, 9375, 28178, 450775, 9780504, 1795265022]
+  }
+  bases.every({ a in m.passes(a) })
+}
+
+// Products modulo an odd number, without a division: what is kept for `a` is
+// `a * 2 ** 64` modulo it.
+struct Montgomery {
+  .n:U64,
+  // The inverse of `n` modulo 2 ** 64, and what is kept for 1.
+  .inverse:U64,
+  .one:U64,
+}
+
+extend Montgomery {
+  let ::fromModulus(n:U64):Montgomery {
+    // Each step has twice as many bits right, of which `n` itself has 3.
+    var x = n
+    for _ in 0 ..< 5 { x = x &* (U64(2) &- n &* x) }
+    Montgomery(n, x, (U64(0) &- n) % n)
+  }
+
+  let .times(a:U64, b:U64):U64 {
+    let high = highWord(a, b)
+    let less = highWord(a &* b &* .inverse, .n)
+    if high < less { high &- less &+ .n } else { high - less }
+  }
+
+  // What is kept for `a`: so many times 1, doubled and added up.
+  let .of(a:U64):U64 {
+    var sum = U64(0)
+    var bit = U64(1) << U64(63)
+    while bit != U64(0) {
+      sum = .plus(sum, sum)
+      if a & bit != U64(0) { sum = .plus(sum, .one) }
+      bit = bit >> U64(1)
+    }
+    sum
+  }
+  let .plus(a:U64, b:U64):U64 {
+    if a >= .n - b { a &- (.n - b) } else { a + b }
+  }
+
+  // Miller and Rabin's test of `n` to the base `a`.
+  let .passes(a:U64):Bool {
+    let base = .of(a % .n)
+    if base == U64(0) { return true }
+    var d = .n - U64(1)
+    var twos = 0
+    while d & U64(1) == U64(0) {
+      d = d >> U64(1)
+      twos += 1
+    }
+    var y = .one
+    var x = base
+    while d != U64(0) {
+      if d & U64(1) == U64(1) { y = .times(y, x) }
+      x = .times(x, x)
+      d = d >> U64(1)
+    }
+    let last = .n - .one
+    if y == .one || y == last { return true }
+    for _ in 1 ..< twos {
+      y = .times(y, y)
+      if y == last { return true }
+    }
+    false
+  }
+}
+
+// The upper 64 bits of the 128 of `a * b`.
+let highWord(a:U64, b:U64):U64 {
+  let half = U64(32)
+  let low = U64(0xffffffff)
+  let a0 = a & low
+  let a1 = a >> half
+  let b0 = b & low
+  let b1 = b >> half
+  let m = a1 &* b0 &+ ((a0 &* b0) >> half)
+  let k = a0 &* b1 &+ (m & low)
+  a1 &* b1 &+ (m >> half) &+ (k >> half)
+}
+
+// ---- Past 64 bits ----
+
+// The product of the primes from 3 to 47.
+let primorial = 307444891294245705n
+
+// Whether `n`, which is greater than them, has one of the first primes for a
+// factor.
+let hasSmallFactor(n:BigInt):Bool {
+  if n.i64 & 1 == 0 { return true }
+  let r = (n % primorial).i64
+  [3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47].some({ p in
+    r % p == 0
+  })
+}
+
+let passesBoth(n:BigInt):Bool {
+  !hasSmallFactor(n) && passes(n, 2n) && passesLucas(n)
+}
+
+// Miller and Rabin's test of an odd `n` to the base `a`: where `n` is prime,
+// 1 has no square roots but 1 and -1.
+let passes(n:BigInt, a:BigInt):Bool {
+  let last = n - 1
+  let twos = (last & -last).bitWidth - 1
+  var y = pow(a, last >> twos, n)
+  if y == 1 || y == last { return true }
+  for _ in 1 ..< twos {
+    y = y * y % n
+    if y == last { return true }
+  }
+  false
+}
+
+// The Lucas test with Selfridge's parameters: P is 1 and Q (1 - D) / 4, of
+// the first D of 5, -7, 9, -11 and so on that is no square modulo `n`.
+let passesLucas(n:BigInt):Bool {
+  var d = 5
+  while true {
+    let j = jacobi(d, n)
+    if j == 0 { return false }
+    if j < 0 { break }
+    // Every number is a square modulo a square, so there would be no end.
+    if d == 21 && isSquare(n) { return false }
+    d = if d < 0 { 2 - d } else { -2 - d }
+  }
+  let bigD = BigInt(d)
+  let q = BigInt((1 - d) / 4)
+  // U, V and Q ** k of the first bit of `n + 1`, and then of one more at a
+  // time.
+  let k = n + 1
+  var u = 1n
+  var v = 1n
+  var power = q
+  var i = k.bitWidth - 2
+  while i >= 0 {
+    u = u * v % n
+    v = (v * v - power * 2) % n
+    power = power * power % n
+    if ((k >> i) & 1n) == 1 {
+      let next = halved(u + v, n)
+      v = halved(bigD * u + v, n)
+      u = next
+      power = power * q % n
+    }
+    i -= 1
+  }
+  u.isZero
+}
+
+// Half of `x` modulo an odd `n`.
+let halved(x:BigInt, n:BigInt):BigInt {
+  (if x.i64 & 1 == 0 { x / 2 } else { (x + n) / 2 }) % n
+}
+
+// Jacobi's symbol of an odd `d` over an odd `n` above 0.
+let jacobi(d:I64, n:BigInt):I64 {
+  var sign = 1
+  let four = n.i64 & 3
+  if d < 0 && four == 3 { sign = -sign }
+  var b = d.abs()
+  if b & 3 == 3 && four == 3 { sign = -sign }
+  var a = (n % BigInt(b)).i64
+  while a != 0 {
+    while a & 1 == 0 {
+      a = a / 2
+      if b & 7 == 3 || b & 7 == 5 { sign = -sign }
+    }
+    (a, b) = (b, a)
+    if a & 3 == 3 && b & 3 == 3 { sign = -sign }
+    a = a % b
+  }
+  if b == 1 { sign } else { 0 }
+}
+
+// By Newton's way to the square root, from above.
+let isSquare(n:BigInt):Bool {
+  var x = 1n << ((n.bitWidth + 1) / 2)
+  while true {
+    let y = (x + n / x) / 2
+    if y >= x { break }
+    x = y
+  }
+  x * x == n
+}
+
+// Lucas and Lehmer's test of 2 ** p - 1, which is sure.
+let mersenneIsPrime(m:BigInt):Bool {
+  let p = m.bitWidth
+  if !wordIsPrime(U64(p)) { return false }
+  var s = 4n
+  for _ in 2 ..< p {
+    // 2 ** p is 1 modulo `m`, so the upper half is added to the lower.
+    let square = s * s - 2
+    s = (square & m) + (square >> p)
+    if s >= m { s = s - m }
+  }
+  s.isZero
+}

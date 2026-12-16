@@ -1649,3 +1649,17 @@ holds. For that an optional carries the flag that an array does, which says
 whether something else holds it too, and an element of a map is changed in the
 map itself. Trying it with `await` turned up a fault in what had just been
 released: nothing after `a?.f(await b)` was run where `a` was `nil`.
+
+"Before release 0.1.2, I want to add a few modules", Dan wrote then:
+`rational`, whose `n.over(d)` makes a `Rational<I>` and whose `BigRat`
+"conforms to `FloatingPoint`"; `bignum`, "arbitrary-precision floating-point
+arithmetics in `BigFloat`type"; and `prime`, "that adds primarity tests to
+integers". Dan had written all three before, in Swift and in kelvin, and those
+were the models. A `Rational<I>` is a `FloatingPoint` only where `I` is
+`BigInt`, and an extension of tsugi's is for every argument at once; but it may
+ask a trait of them, and a trait that only `BigInt` has says just that. The
+three turned up what nothing smaller had: an alias did not know its arguments,
+so `BigRat::pi` asked for a type annotation, and `.n << .k` was never a shift of
+a `BigInt`. Claude held the functions against mpmath, at 1 to 333 bits, and the
+primes against sympy. At 1 bit a sine was wrong: a number halfway between two
+was rounded as if its sine were the number itself, which it is just below.

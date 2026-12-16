@@ -1,0 +1,862 @@
+// BigFloat: floating-point numbers of any precision.
+//
+//   use { BigFloat } from './modules/bignum.tsugi'
+//
+//   let two:BigFloat = 2
+//   sqrt(two)                      // 1.41421356237309504880168872420969807857
+//   two.sqrt(precision: 64)        // the same to 64 bits
+//   BigFloat(text: "0.1")          // a tenth, to `BigFloat::precision` bits
+//   BigFloat::pi * two             // exactly twice as much
+//   BigFloat::precision = 256      // for all that follows
+//
+// `+`, `-`, `*` and `%` are exact. `/`, the square root and the other
+// functions are rounded to the nearest number of `BigFloat::precision`
+// significant bits, 128 unless it is set, or of as many as a call asks for.
+//
+// A BigFloat is a `FloatingPoint`, so whatever takes a float type takes it.
+// The functions are worked out as those of a BigRat, of `rational.tsugi`.
+//
+// After dankogai/swift-bignum's BigFloat.swift.
+use { BigRat, written } from './rational.tsugi'
+
+// `mantissa * 2 ** scale`. What the functions here make has an odd mantissa,
+// or is 0 times 1. There is one 0 and one nan, which has a scale that no
+// number has, and so have the infinities.
+export struct BigFloat { .scale:I64, .mantissa:BigInt }
+
+// A number of 2 ** (2 ** 61) and more is an infinity, and one over that 0.
+let mostScale = 1 << 61
+let endless = I64::max
+
+// Two numbers so many bits apart are not added bit by bit: the sum is the
+// greater.
+let widestGap = 1 << 20
+
+// What the functions of a BigRat are asked for the numbers up to: 2 to this
+// many. Of one further out they are plain.
+let nearby = 65536
+
+export extend BigFloat {
+  // The significant bits that a result has which is not exact.
+  var ::precision = 128
+
+  let ::zero:BigFloat = BigFloat(0, 0n)
+  let ::one:BigFloat = BigFloat(0, 1n)
+
+  // `x + 1`, and `let x:BigFloat = 1`, or `= 0.5`: a Float64 exactly, so
+  // that 0.1 is the Float64 nearest to a tenth. `BigFloat(text: "0.1")` is
+  // the BigFloat nearest to it.
+  let ::fromReal(n:BigInt):BigFloat { normal(n, 0) }
+  let ::fromIntegerLiteral(n:BigInt):BigFloat { normal(n, 0) }
+  let ::fromFloatLiteral(x:F64):BigFloat { ofF64(x) }
+
+  // `BigFloat(bigInt: n)`, exactly, and `BigFloat(bigRat: r)`, the nearest.
+  let ::fromBigInt(n:BigInt):BigFloat { normal(n, 0) }
+  let ::fromBigRat(r:BigRat, precision:I64 = BigFloat::precision):BigFloat {
+    ofRat(r, precision)
+  }
+  // `BigFloat(sign: -1, exponent: 3, significand: 5n)`: their product, with
+  // 2 ** 3.
+  let ::fromSign(sign:I64, exponent:I64, significand:BigInt):BigFloat {
+    normal(significand * BigInt(sign), exponent)
+  }
+
+  // The number that all of `text` writes, or nil: `1.5`, `-2e-3`, a hex
+  // float such as `0x1.8p+1`, `inf` or `nan`. It is the nearest of
+  // `precision` bits.
+  let ::parse<S:Matchable>(
+    text:S,
+    precision:I64 = BigFloat::precision,
+  ):BigFloat? {
+    let w = written(text._text) ?? return nil
+    if let kind = w.kind { return .some(ofRat(kind, precision)) }
+    .some(ofTens(w.digits, w.tens, precision).shifted(by: w.twos))
+  }
+  // `BigFloat(text: "0.1")`: the same, or nan if it is none, as `F64(text)`
+  // is.
+  let ::fromText<S:Matchable>(
+    text:S,
+    precision:I64 = BigFloat::precision,
+  ):BigFloat { ::parse(text, precision: precision) ?? ::nan }
+
+  // pi, and the natural logarithm of 2, to as many significant bits.
+  let ::piTo(precision:I64):BigFloat {
+    ofRat(BigRat::piTo(precision), precision)
+  }
+  let ::ln2To(precision:I64):BigFloat {
+    ofRat(BigRat::ln2To(precision), precision)
+  }
+
+  let .isNaN:Bool { .scale == endless && .mantissa.isZero }
+  let .isInfinite:Bool { .scale == endless && !.mantissa.isZero }
+  let .isFinite:Bool { .scale != endless }
+  let .isZero:Bool { .isFinite && .mantissa.isZero }
+
+  // -1, 0 or 1; a whole number; and a whole number that is not negative:
+  // `signum * significand * 2 ** exponent` is the number, as with `sign` it is
+  // of a Float64.
+  let .signum:I64 { .mantissa.signum }
+  let .exponent:I64 { .scale }
+  let .significand:BigInt { .mantissa.abs() }
+
+  // The number exactly.
+  let .bigRat:BigRat {
+    if .isNaN { return BigRat::nan }
+    if .isInfinite { return BigRat::infinity * BigInt(.signum) }
+    if .scale < 0 { .mantissa.over(1n << -.scale) } else {
+      (.mantissa << .scale).over(1n)
+    }
+  }
+  // The nearest Float64.
+  let .f64:F64 {
+    if .isFinite && size(self).abs() > 2000 {
+      return F64(.signum) * (if size(self) > 0 { F64::infinity } else { 0.0 })
+    }
+    .bigRat.f64
+  }
+  // The number without its fraction. One that is nan or infinite traps.
+  let .whole:BigInt {
+    if !.isFinite { die(`${self} has no whole number`) }
+    let n = .trunc()
+    n.mantissa << n.scale
+  }
+
+  // `x * 2 ** n`, exactly.
+  let .shiftedBy(n:I64):BigFloat {
+    if !.isFinite || .isZero { return self }
+    // Further than this is out of range from anywhere.
+    let far = mostScale * 2 + (mostScale - 1)
+    let by = if n > far { far } else if n < -far { -far } else { n }
+    if .scale > 0 && by > 0 && .scale > far - by {
+      return BigFloat(endless, BigInt(.signum))
+    }
+    if .scale < 0 && by < 0 && .scale < -far - by { return ::zero }
+    normal(.mantissa, .scale + by)
+  }
+
+  // The nearest of `precision` significant bits, and of two as near the
+  // even one: `x.round(precision: 24)`.
+  let .roundPrecision(precision:I64):BigFloat {
+    if .isFinite { nearest(.mantissa, .scale, precision) } else { self }
+  }
+  // `x / y`, to as many: `x.divided(by: y, precision: 256)`.
+  let .dividedBy(y:BigFloat, precision:I64):BigFloat {
+    quotient(self, y, precision)
+  }
+
+  let .unaryMinus():BigFloat { BigFloat(.scale, -.mantissa) }
+
+  // What is left of `x` once `y` is taken from it a whole number of times,
+  // toward zero: exactly.
+  let .rem(y:BigFloat):BigFloat {
+    if !.isFinite || y.isNaN || y.isZero { return ::nan }
+    if y.isInfinite || .isZero || size(self) < size(y) - 1 { return self }
+    let m = y.mantissa.abs()
+    if .scale <= y.scale {
+      return normal(.mantissa % (m << (y.scale - .scale)), .scale)
+    }
+    // Multiplied modulo `m`, as `x` may be very great.
+    let up = pow(2n, BigInt(.scale - y.scale), m)
+    normal(.mantissa * up % m, y.scale)
+  }
+
+  // The whole number at or below, at or above, toward zero, and nearest, a
+  // half going away from zero.
+  let .floor():BigFloat {
+    let n = .trunc()
+    if .signum < 0 && n != self { n - 1 } else { n }
+  }
+  let .ceil():BigFloat {
+    let n = .trunc()
+    if .signum > 0 && n != self { n + 1 } else { n }
+  }
+  let .trunc():BigFloat {
+    if !.isFinite || .scale >= 0 { return self }
+    if size(self) <= 0 { return ::zero }
+    let n = .mantissa.abs() >> -.scale
+    normal(n * BigInt(.signum), 0)
+  }
+  let .round():BigFloat {
+    if !.isFinite || .scale >= 0 { return self }
+    if size(self) < 0 { return ::zero }
+    let n = ((.mantissa.abs() >> (-.scale - 1)) + 1) >> 1
+    normal(n * BigInt(.signum), 0)
+  }
+
+  let .min(y:BigFloat):BigFloat {
+    if .isNaN || y.isNaN { ::nan } else if y < self { y } else { self }
+  }
+  let .max(y:BigFloat):BigFloat {
+    if .isNaN || y.isNaN { ::nan } else if self < y { y } else { self }
+  }
+
+  // The functions of one number, to as many significant bits as are asked
+  // for: `x.sin(precision: 256)`.
+  let .acosPrecision(precision:I64):BigFloat { acosOf(self, precision) }
+  let .acoshPrecision(precision:I64):BigFloat { acoshOf(self, precision) }
+  let .asinPrecision(precision:I64):BigFloat {
+    if tiny(self, precision) { return beside(self, 1, precision) }
+    if size(self) > 1 { return ::nan }
+    ofRat(.bigRat.asin(precision: precision), precision)
+  }
+  let .asinhPrecision(precision:I64):BigFloat { asinhOf(self, precision) }
+  let .atanPrecision(precision:I64):BigFloat {
+    if tiny(self, precision) { return beside(self, -1, precision) }
+    if great(self, precision) {
+      return turned(BigInt(.signum), 1, precision)
+    }
+    ofRat(.bigRat.atan(precision: precision), precision)
+  }
+  let .atanhPrecision(precision:I64):BigFloat {
+    if tiny(self, precision) { return beside(self, 1, precision) }
+    if size(self) > 1 { return ::nan }
+    ofRat(.bigRat.atanh(precision: precision), precision)
+  }
+  let .cbrtPrecision(precision:I64):BigFloat { rootOf(self, 3, precision) }
+  let .cosPrecision(precision:I64):BigFloat {
+    if tiny(self, precision) { return ::one }
+    if great(self, precision) { return ::nan }
+    ofRat(.bigRat.cos(precision: precision), precision)
+  }
+  let .coshPrecision(precision:I64):BigFloat {
+    if tiny(self, precision) { return ::one }
+    if size(self) > 24 {
+      return .abs().exp(precision: precision).shifted(by: -1)
+    }
+    ofRat(.bigRat.cosh(precision: precision), precision)
+  }
+  let .expPrecision(precision:I64):BigFloat { expOf(self, precision) }
+  let .expm1Precision(precision:I64):BigFloat {
+    if tiny(self, precision) { return beside(self, .signum, precision) }
+    if size(self) <= 24 {
+      return ofRat(.bigRat.expm1(precision: precision), precision)
+    }
+    if .signum < 0 { BigFloat(0, -1n) } else { expOf(self, precision) }
+  }
+  let .logPrecision(precision:I64):BigFloat { logOf(self, precision) }
+  let .log10Precision(precision:I64):BigFloat {
+    logToBase(self, 10n, precision)
+  }
+  let .log1pPrecision(precision:I64):BigFloat {
+    if tiny(self, precision) { return beside(self, -.signum, precision) }
+    if great(self, precision) { return logOf(self, precision) }
+    logOf(self + 1, precision)
+  }
+  let .log2Precision(precision:I64):BigFloat { logToBase(self, 2n, precision) }
+  let .sinPrecision(precision:I64):BigFloat {
+    if tiny(self, precision) { return beside(self, -1, precision) }
+    if great(self, precision) { return ::nan }
+    ofRat(.bigRat.sin(precision: precision), precision)
+  }
+  let .sinhPrecision(precision:I64):BigFloat {
+    if tiny(self, precision) { return beside(self, 1, precision) }
+    if size(self) > 24 {
+      let half = .abs().exp(precision: precision).shifted(by: -1)
+      return if .signum < 0 { -half } else { half }
+    }
+    ofRat(.bigRat.sinh(precision: precision), precision)
+  }
+  let .sqrtPrecision(precision:I64):BigFloat { rootOf(self, 2, precision) }
+  let .tanPrecision(precision:I64):BigFloat {
+    if tiny(self, precision) { return beside(self, 1, precision) }
+    if great(self, precision) { return ::nan }
+    ofRat(.bigRat.tan(precision: precision), precision)
+  }
+  let .tanhPrecision(precision:I64):BigFloat {
+    if tiny(self, precision) { return beside(self, -1, precision) }
+    if great(self, precision) { return BigFloat(0, BigInt(.signum)) }
+    ofRat(.bigRat.tanh(precision: precision), precision)
+  }
+  // And those of two: `x.pow(to: y, precision: 256)`, and the angle of
+  // (x, y), `y.atan2(over: x, precision: 256)`.
+  let .powTo(y:BigFloat, precision:I64):BigFloat { powOf(self, y, precision) }
+  let .atan2Over(x:BigFloat, precision:I64):BigFloat {
+    atan2Of(self, x, precision)
+  }
+}
+
+extend BigFloat:Arithmetic {
+  let .plus(y:BigFloat):BigFloat {
+    if !.isFinite || !y.isFinite {
+      if .isNaN || y.isNaN { return ::nan }
+      if .isFinite { return y }
+      return if y.isFinite || .signum == y.signum { self } else { ::nan }
+    }
+    if .isZero { return y }
+    if y.isZero { return self }
+    let gap = .scale - y.scale
+    if gap >= 0 {
+      if gap > widestGap { return greater(self, y, gap) }
+      normal((.mantissa << gap) + y.mantissa, y.scale)
+    } else {
+      if -gap > widestGap { return greater(y, self, -gap) }
+      normal((y.mantissa << -gap) + .mantissa, .scale)
+    }
+  }
+  let .minus(y:BigFloat):BigFloat { self + -y }
+  let .times(y:BigFloat):BigFloat {
+    if .isNaN || y.isNaN { return ::nan }
+    if !.isFinite || !y.isFinite {
+      let sign = .signum * y.signum
+      return if sign == 0 { ::nan } else { BigFloat(endless, BigInt(sign)) }
+    }
+    normal(.mantissa * y.mantissa, .scale + y.scale)
+  }
+  let .div(y:BigFloat):BigFloat { quotient(self, y, BigFloat::precision) }
+  let .unaryPlus():BigFloat { self }
+}
+
+extend BigFloat:Numeric {
+  let .abs():BigFloat { BigFloat(.scale, .mantissa.abs()) }
+}
+
+// nan equals nothing, itself included, and is less than nothing.
+extend BigFloat:Equatable {
+  let .equals(y:BigFloat):Bool {
+    !.isNaN && !y.isNaN && compared(self, y) == 0
+  }
+}
+extend BigFloat:Comparable {
+  let .less(y:BigFloat):Bool { !.isNaN && !y.isNaN && compared(self, y) < 0 }
+}
+extend BigFloat:Hashable {
+  let .hashValue:I64 {
+    let x = if .isFinite { normal(.mantissa, .scale) } else { self }
+    x.mantissa.hashValue &* 31 &+ x.scale.hashValue
+  }
+}
+
+extend BigFloat:ElementaryFunctions {
+  let ::acos(x:BigFloat):BigFloat { x.acosPrecision(BigFloat::precision) }
+  let ::acosh(x:BigFloat):BigFloat { x.acoshPrecision(BigFloat::precision) }
+  let ::asin(x:BigFloat):BigFloat { x.asinPrecision(BigFloat::precision) }
+  let ::asinh(x:BigFloat):BigFloat { x.asinhPrecision(BigFloat::precision) }
+  let ::atan(x:BigFloat):BigFloat { x.atanPrecision(BigFloat::precision) }
+  let ::atanh(x:BigFloat):BigFloat { x.atanhPrecision(BigFloat::precision) }
+  let ::cos(x:BigFloat):BigFloat { x.cosPrecision(BigFloat::precision) }
+  let ::cosh(x:BigFloat):BigFloat { x.coshPrecision(BigFloat::precision) }
+  let ::exp(x:BigFloat):BigFloat { x.expPrecision(BigFloat::precision) }
+  let ::log(x:BigFloat):BigFloat { x.logPrecision(BigFloat::precision) }
+  let ::pow(x:BigFloat, y:BigFloat):BigFloat {
+    x.powTo(y, BigFloat::precision)
+  }
+  let ::sin(x:BigFloat):BigFloat { x.sinPrecision(BigFloat::precision) }
+  let ::sinh(x:BigFloat):BigFloat { x.sinhPrecision(BigFloat::precision) }
+  let ::tan(x:BigFloat):BigFloat { x.tanPrecision(BigFloat::precision) }
+  let ::tanh(x:BigFloat):BigFloat { x.tanhPrecision(BigFloat::precision) }
+  let .sqrt():BigFloat { .sqrtPrecision(BigFloat::precision) }
+}
+
+// No finite number is the greatest, so that is the infinity, and none above
+// 0 the least, so those are 0. `ulpOfOne` is the step from 1 to the next of
+// `precision` bits.
+extend BigFloat:FloatingPoint {
+  let ::nan:BigFloat = BigFloat(endless, 0n)
+  let ::infinity:BigFloat = BigFloat(endless, 1n)
+  let ::pi:BigFloat = ::piTo(BigFloat::precision)
+  let ::greatestFiniteMagnitude:BigFloat = ::infinity
+  let ::leastNormalMagnitude:BigFloat = ::zero
+  let ::leastNonzeroMagnitude:BigFloat = ::zero
+  let ::ulpOfOne:BigFloat = BigFloat(1 - atLeastOne(BigFloat::precision), 1n)
+  let ::atan2(y:BigFloat, x:BigFloat):BigFloat {
+    y.atan2Over(x, BigFloat::precision)
+  }
+  let ::cbrt(x:BigFloat):BigFloat { x.cbrtPrecision(BigFloat::precision) }
+  let ::expm1(x:BigFloat):BigFloat { x.expm1Precision(BigFloat::precision) }
+  let ::hypot(x:BigFloat, y:BigFloat):BigFloat {
+    if x.isInfinite || y.isInfinite { return ::infinity }
+    (x * x + y * y).sqrtPrecision(BigFloat::precision)
+  }
+  let ::log10(x:BigFloat):BigFloat { x.log10Precision(BigFloat::precision) }
+  let ::log1p(x:BigFloat):BigFloat { x.log1pPrecision(BigFloat::precision) }
+  let ::log2(x:BigFloat):BigFloat { x.log2Precision(BigFloat::precision) }
+  let ::sign(x:BigFloat):BigFloat {
+    if x.isNaN { x } else { BigFloat(0, BigInt(x.signum)) }
+  }
+  // Of `precision` bits, each alike to come.
+  let ::random(
+    from:BigFloat = BigFloat::zero,
+    to:BigFloat = BigFloat::one,
+    using:Random = Random(),
+  ):BigFloat {
+    if !from.isFinite || !to.isFinite || !(from < to) {
+      die('random of an empty or unbounded range')
+    }
+    let p = atLeastOne(BigFloat::precision)
+    while true {
+      var n = 0n
+      var have = 0
+      while have < p {
+        n = (n << 32) + BigInt((using.next() >> 16) & 0xffffffff)
+        have += 32
+      }
+      let x = (from + (to - from) * normal(n, -have)).round(precision: p)
+      // Rounded, it may have come to the end, which is not one of them, or
+      // below a start of more bits.
+      if x < to && !(x < from) { return x }
+    }
+    from
+  }
+  let ::fromF64(x:F64):BigFloat { ofF64(x) }
+  // `+0x1.8p+1`, exactly.
+  let .hex:Text { hexOf(self) }
+}
+
+// The fewest digits that read back as the number, of `BigFloat::precision`
+// bits or of its own if it has more: `0.1`, `1e+100`.
+extend BigFloat:Printable {
+  let .text():Text { decimal(self) }
+}
+
+// ---- Rounding ----
+
+let atLeastOne(p:I64):I64 { if p < 1 { 1 } else { p } }
+
+// |x| is from 2 ** (size - 1) up to 2 ** size. An infinity and nan are past
+// every number.
+let size(x:BigFloat):I64 {
+  if x.isFinite { x.mantissa.bitWidth + x.scale } else { endless }
+}
+
+// `m * 2 ** e`, with an odd mantissa.
+let normal(m:BigInt, e:I64):BigFloat {
+  if m.isZero { return BigFloat::zero }
+  let twos = (m & -m).bitWidth - 1
+  let scale = e + twos
+  if scale > mostScale { return BigFloat(endless, BigInt(m.signum)) }
+  if scale < -mostScale { return BigFloat::zero }
+  BigFloat(scale, if twos == 0 { m } else { m >> twos })
+}
+
+// And that to `p` significant bits.
+let nearest(m:BigInt, e:I64, p:I64):BigFloat {
+  let a = m.abs()
+  let cut = a.bitWidth - atLeastOne(p)
+  if cut <= 0 { return normal(m, e) }
+  var top = a >> cut
+  let low = a - (top << cut)
+  let half = 1n << (cut - 1)
+  if low > half || low == half && top.i64 & 1 == 1 { top = top + 1 }
+  normal(if m.signum < 0 { -top } else { top }, e + cut)
+}
+
+let ofF64(x:F64):BigFloat {
+  if x != x { return BigFloat::nan }
+  if x - x != 0.0 { return BigFloat(endless, if x < 0.0 { -1n } else { 1n }) }
+  normal(BigInt(x.sign * x.significand), x.exponent)
+}
+
+let ofRat(r:BigRat, p:I64):BigFloat {
+  if r.isNaN { return BigFloat::nan }
+  if r.isInfinite { return BigFloat(endless, BigInt(r.signum)) }
+  // One with a power of 2 for a denominator is what there is already.
+  let bits = r.den.bitWidth - 1
+  if r.den == 1n << bits { return nearest(r.num, -bits, p) }
+  quotientOf(r.num, r.den, 0, p)
+}
+
+// `a / b * 2 ** e`, of integers.
+let quotientOf(a:BigInt, b:BigInt, e:I64, p:I64):BigFloat {
+  let s = atLeastOne(p) + 3 - (a.bitWidth - b.bitWidth)
+  let more = if s < 0 { 0 } else { s }
+  let (q, left) = (a.abs() << more).quotRem(b.abs())
+  // A last bit that says whether anything is left past the others.
+  let m = (q << 1) + (if left.isZero { 0n } else { 1n })
+  let sign = a.signum * b.signum
+  nearest(if sign < 0 { -m } else { m }, e - more - 1, p)
+}
+
+let quotient(x:BigFloat, y:BigFloat, p:I64):BigFloat {
+  if x.isNaN || y.isNaN { return BigFloat::nan }
+  if y.isZero || x.isInfinite {
+    if x.isZero || y.isInfinite { return BigFloat::nan }
+    let sign = if y.signum < 0 { -x.signum } else { x.signum }
+    return BigFloat(endless, BigInt(sign))
+  }
+  if y.isInfinite || x.isZero { return BigFloat::zero }
+  quotientOf(x.mantissa, y.mantissa, x.scale - y.scale, p)
+}
+
+// The sum of an `x` and a `y` whose scale is far less.
+let greater(x:BigFloat, y:BigFloat, gap:I64):BigFloat {
+  // Unless `y` is as long as that.
+  if y.mantissa.bitWidth < gap { return x }
+  normal((x.mantissa << gap) + y.mantissa, y.scale)
+}
+
+// The number next to `x`, past it if `way` is 1, and if it is -1 on the side
+// of 0, to `p` bits.
+let beside(x:BigFloat, way:I64, p:I64):BigFloat {
+  if x.isZero { return x }
+  let k = atLeastOne(p) + 40
+  nearest(x.mantissa * ((1n << k) + BigInt(way)), x.scale - k, p)
+}
+
+let compared(x:BigFloat, y:BigFloat):I64 {
+  let s = x.signum
+  let t = y.signum
+  if s != t { return if s < t { -1 } else { 1 } }
+  if x.isInfinite || y.isInfinite {
+    if x.scale == y.scale { return 0 }
+    return if x.isInfinite { s } else { -s }
+  }
+  if s == 0 { return 0 }
+  let a = size(x)
+  let b = size(y)
+  if a != b { return if a < b { -s } else { s } }
+  let gap = x.scale - y.scale
+  let m = if gap > 0 { x.mantissa << gap } else { x.mantissa }
+  let n = if gap < 0 { y.mantissa << -gap } else { y.mantissa }
+  if m == n { 0 } else if m < n { -1 } else { 1 }
+}
+
+// ---- The functions ----
+
+// How far 2 to the power of it is out of reach of the BigRats.
+let reach(p:I64):I64 { if p + 64 > nearby { p + 64 } else { nearby } }
+// Near enough to 0 that a function's curve there is its tangent, and 0.
+let tiny(x:BigFloat, p:I64):Bool {
+  x.isZero || x.isFinite && size(x) < -reach(p)
+}
+let great(x:BigFloat, p:I64):Bool {
+  x.isInfinite || x.isFinite && size(x) > reach(p)
+}
+
+// So many quarter turns.
+let turned(n:BigInt, quarters:I64, p:I64):BigFloat {
+  ofRat(BigRat::piTo(atLeastOne(p) + 64) * n * BigInt(quarters) / 2, p)
+}
+
+let rootOf(x:BigFloat, degree:I64, p:I64):BigFloat {
+  if x.isNaN || x.isZero { return x }
+  if x.signum < 0 && degree == 2 { return BigFloat::nan }
+  if x.isInfinite { return x }
+  // What its scale is past a multiple of the degree goes to the mantissa.
+  let over = ((x.scale % degree) + degree) % degree
+  let m = (x.mantissa << over).over(1n)
+  let r = if degree == 2 { m.sqrt(precision: p) } else { m.cbrt(precision: p) }
+  ofRat(r, p).shifted(by: (x.scale - over) / degree)
+}
+
+let expOf(x:BigFloat, p:I64):BigFloat {
+  if x.isNaN { return x }
+  if x.isZero || x.isFinite && size(x) < -atLeastOne(p) - 64 {
+    return BigFloat::one
+  }
+  // e ** x is 2 ** n times e ** r, whatever n is.
+  if size(x) > 62 || x.isInfinite {
+    return if x.signum < 0 { BigFloat::zero } else { BigFloat::infinity }
+  }
+  let whole = if size(x) > 0 { size(x) } else { 0 }
+  let ln2 = BigRat::ln2To(atLeastOne(p) + 72 + whole)
+  let v = x.bigRat
+  let n = (v / ln2).whole
+  ofRat((v - ln2 * n).exp(precision: p), p).shifted(by: n.i64)
+}
+
+let logOf(x:BigFloat, p:I64):BigFloat {
+  if x.isNaN || x.signum < 0 { return BigFloat::nan }
+  if x.isZero { return -BigFloat::infinity }
+  if x.isInfinite { return x }
+  let k = size(x)
+  if k.abs() <= nearby && x.scale > -nearby * 2 {
+    return ofRat(x.bigRat.log(precision: p), p)
+  }
+  // From 1/2 to 1, and the rest of its scale by the logarithm of 2.
+  let w = atLeastOne(p) + 72
+  let m = BigFloat(x.scale - k, x.mantissa).bigRat
+  ofRat(m.log(precision: w) + BigRat::ln2To(w + 64) * BigInt(k), p)
+}
+
+let logToBase(x:BigFloat, base:BigInt, p:I64):BigFloat {
+  let w = atLeastOne(p) + 64
+  let l = logOf(x, w)
+  if !l.isFinite { return l }
+  quotient(l, logOf(normal(base, 0), w), p)
+}
+
+// The bits that an exact power may come to before it is worked out by way
+// of the logarithm.
+let mostExactBits = 65536
+
+let powOf(x:BigFloat, y:BigFloat, p:I64):BigFloat {
+  if y.isZero { return BigFloat::one }
+  if x.isNaN || y.isNaN { return BigFloat::nan }
+  let a = x.abs()
+  if y.isInfinite {
+    if a == BigFloat::one { return BigFloat::nan }
+    return if (a > BigFloat::one) == (y.signum > 0) {
+      BigFloat::infinity
+    } else {
+      BigFloat::zero
+    }
+  }
+  let e = normal(y.mantissa, y.scale)
+  let odd = e.scale == 0
+  let minus = x.signum < 0 && odd
+  if x.signum < 0 && e.scale < 0 && x.isFinite && a != BigFloat::one {
+    return BigFloat::nan
+  }
+  if x.isZero || x.isInfinite {
+    let up = x.isInfinite == (y.signum > 0)
+    let z = if up { BigFloat::infinity } else { BigFloat::zero }
+    return if minus { -z } else { z }
+  }
+  if a == BigFloat::one {
+    if x.signum < 0 && e.scale < 0 { return BigFloat::nan }
+    return if minus { x } else { a }
+  }
+  if e.scale >= 0 && size(e) < 17 {
+    let n = (e.mantissa.abs() << e.scale).i64
+    if n * x.mantissa.bitWidth <= mostExactBits {
+      let m = x.mantissa ** BigInt(n)
+      // Its scale may be further out than an Int64 goes.
+      let scale = BigInt(x.scale) * BigInt(n)
+      let most = BigInt(mostScale) * 2
+      let held = (if scale > most {
+        most
+      } else if scale < -most {
+        -most
+      } else {
+        scale
+      }).i64
+      return if e.signum < 0 {
+        quotientOf(1n, m, -held, p)
+      } else {
+        nearest(m, held, p)
+      }
+    }
+  }
+  // e ** (y ln x), with as many more bits as y ln x has before its point.
+  let w = atLeastOne(p) + 64
+  var l = e * logOf(a, w)
+  let s = size(l)
+  if s > 0 && s <= 62 { l = e * logOf(a, w + s) }
+  let z = expOf(l, p)
+  if minus { -z } else { z }
+}
+
+let atan2Of(y:BigFloat, x:BigFloat, p:I64):BigFloat {
+  if x.isNaN || y.isNaN { return BigFloat::nan }
+  let side = if y.signum < 0 { -1n } else { 1n }
+  if y.isZero {
+    return if x.signum < 0 { BigFloat::piTo(p) } else { BigFloat::zero }
+  }
+  if x.isInfinite && y.isInfinite {
+    let quarter = turned(side, if x.signum < 0 { 3 } else { 1 }, p)
+    return quarter.shifted(by: -1)
+  }
+  if x.isZero || y.isInfinite { return turned(side, 1, p) }
+  if x.isInfinite {
+    return if x.signum < 0 { turned(side, 2, p) } else { BigFloat::zero }
+  }
+  // So far apart the angle is their quotient, or what that is beside.
+  let apart = size(y) - size(x)
+  if apart > reach(p) { return turned(side, 1, p) }
+  if apart < -reach(p) {
+    if x.signum < 0 { return turned(side, 2, p) }
+    return beside(quotient(y, x, atLeastOne(p) + 72), -1, p)
+  }
+  // Neither is further out than the other, so they are brought nearer 1.
+  let over = x.abs().shifted(by: -size(x)).bigRat
+  let up = y.shifted(by: -size(x)).bigRat
+  let z = if x.signum < 0 { -over } else { over }
+  ofRat(up.atan2(over: z, precision: p), p)
+}
+
+let acosOf(x:BigFloat, p:I64):BigFloat {
+  if tiny(x, p) { return turned(1n, 1, p) }
+  if size(x) > 1 { return BigFloat::nan }
+  ofRat(x.bigRat.acos(precision: p), p)
+}
+
+// Far out, these two are the logarithm of twice the number.
+let acoshOf(x:BigFloat, p:I64):BigFloat {
+  if x.isNaN || x.signum < 0 || tiny(x, p) { return BigFloat::nan }
+  if great(x, p) { return logOf(x.shifted(by: 1), p) }
+  ofRat(x.bigRat.acosh(precision: p), p)
+}
+let asinhOf(x:BigFloat, p:I64):BigFloat {
+  if tiny(x, p) { return beside(x, -1, p) }
+  if great(x, p) {
+    let l = logOf(x.abs().shifted(by: 1), p)
+    return if x.signum < 0 { -l } else { l }
+  }
+  ofRat(x.bigRat.asinh(precision: p), p)
+}
+
+// ---- As text ----
+
+// The powers of 10 that are reckoned exactly.
+let mostTens = 4096
+
+let ln10To(p:I64):BigRat { 10n.over(1).log(precision: p) }
+
+// 10 ** n times 2 ** -e, for the `e` given beside it, which makes it near 1:
+// a number of `w` bits that is right to a few of the last.
+let powerOfTen(n:I64, w:I64):(value:BigRat, scale:I64) {
+  let x = ln10To(w + 64) * BigInt(n)
+  let ln2 = BigRat::ln2To(w + 72)
+  let e = (x / ln2).whole
+  (value: (x - ln2 * e).exp(precision: w), scale: e.i64)
+}
+
+// `m * 10 ** n`, to `p` bits.
+let ofTens(m:BigInt, n:I64, p:I64):BigFloat {
+  if m.isZero || n == 0 { return nearest(m, 0, p) }
+  if n.abs() <= mostTens {
+    let ten = 10n ** BigInt(n.abs())
+    if n > 0 { return nearest(m * ten, 0, p) }
+    return quotientOf(m, ten, 0, p)
+  }
+  // Out of range from anywhere.
+  if n.abs() > mostScale >> 1 {
+    if n < 0 { return BigFloat::zero }
+    return BigFloat(endless, BigInt(m.signum))
+  }
+  let ten = powerOfTen(n, atLeastOne(p) + 128)
+  ofRat(ten.value * m, p).shifted(by: ten.scale)
+}
+
+let decimal(x:BigFloat):Text {
+  if x.isNaN { return "nan" }
+  let minus = if x.signum < 0 { "-" } else { "" }
+  if x.isInfinite { return minus ++ "inf" }
+  if x.isZero { return "0" }
+  let (digits, point) = shortest(x)
+  // The exponent of its first digit, as a Float64's, written out from -4 to
+  // as many digits as the precision has.
+  let e = point - 1
+  let most = atLeastOne(BigFloat::precision) * 30103 / 100000 + 1
+  let n = digits.count
+  if e < -4 || e > most {
+    let tail = if n > 1 { '.' ++ digits.slice(1, n) } else { '' }
+    let sign = if e < 0 { '-' } else { '+' }
+    let size = e.abs()
+    let pad = if size < 10 { '0' } else { '' }
+    let head = digits.slice(0, 1) ++ tail ++ 'e' ++ sign ++ pad
+    return minus ++ Text(head) ++ Text(size)
+  }
+  if point <= 0 {
+    return minus ++ Text('0.' ++ zeros(-point) ++ digits)
+  }
+  if point >= n { return minus ++ Text(digits ++ zeros(point - n)) }
+  minus ++ Text(digits.slice(0, point) ++ '.' ++ digits.slice(point, n))
+}
+
+let zeros(n:I64):Bytes {
+  var s = ''
+  for _ in 0 ..< n { s = s ++ '0' }
+  s
+}
+
+// The digits of |x|, and where its point comes, counted from before the
+// first: the fewest that are nearer to it than to any other number of that
+// many bits, by Steele and White's and Dragon4's way.
+let shortest(x:BigFloat):(Bytes, I64) {
+  let own = x.mantissa.bitWidth
+  let p = atLeastOne(BigFloat::precision)
+  let bits = if own > p { own } else { p }
+  let m = x.mantissa.abs() << (bits - own)
+  let e = x.scale - (bits - own)
+  let even = m.i64 & 1 == 0
+  // Below a power of 2 its neighbour is half as far.
+  let edge = own == 1
+  // x is `r / s`, and `up` and `down` are how far it may be off.
+  var r = m << 2
+  var s = 4n
+  var up = 2n
+  var down = if edge { 1n } else { 2n }
+  // How many digits it has before its point, or one too few: the logarithm
+  // of 2 to base 10 times its bits, rounded up.
+  let high = BigInt(size(x) - 1)
+  let (q, left) = if high.signum < 0 {
+    (high * 30102999566398119522n).quotRem(10n ** 20)
+  } else {
+    (high * 30102999566398119521n).quotRem(10n ** 20)
+  }
+  var k = q.i64 + (if left.signum > 0 { 1 } else { 0 })
+  if size(x).abs() <= mostTens * 3 && e.abs() <= mostTens * 8 {
+    if e > 0 {
+      r = r << e
+      up = up << e
+      down = down << e
+    } else {
+      s = s << -e
+    }
+    let ten = 10n ** BigInt(k.abs())
+    if k > 0 {
+      s = s * ten
+    } else {
+      r = r * ten
+      up = up * ten
+      down = down * ten
+    }
+  } else {
+    // Too far out for that, so the power of 10 is one of as many bits as
+    // leave no doubt, but in one number of a great many.
+    let ten = powerOfTen(-k, bits + 128)
+    let by = e + ten.scale
+    r = r * ten.value.num
+    up = up * ten.value.num
+    down = down * ten.value.num
+    s = s * ten.value.den
+    if by > 0 {
+      r = r << by
+      up = up << by
+      down = down << by
+    } else {
+      s = s << -by
+    }
+  }
+  let past = if even { r + up >= s } else { r + up > s }
+  if past {
+    k += 1
+  } else {
+    r = r * 10
+    up = up * 10
+    down = down * 10
+  }
+  var digits:[Byte] = []
+  while true {
+    let (d, left) = r.quotRem(s)
+    r = left
+    let low = if even { r <= down } else { r < down }
+    let high = if even { r + up >= s } else { r + up > s }
+    if low || high {
+      // The nearer of the last digit and the next, and halfway the even one.
+      let twice = r * 2
+      let odd = d.i64 & 1 == 1
+      let next = high && (!low || twice > s || twice == s && odd)
+      digits.push(digitOf(d.i64 + (if next { 1 } else { 0 })))
+      return (bytes(digits), k)
+    }
+    digits.push(digitOf(d.i64))
+    r = r * 10
+    up = up * 10
+    down = down * 10
+  }
+  ('', 0)
+}
+
+let digitOf(n:I64):Byte { Byte(48 + n) }
+
+let hexOf(x:BigFloat):Text {
+  if x.isNaN { return "nan" }
+  let sign = if x.signum < 0 { "-" } else { "+" }
+  if x.isInfinite { return sign ++ "inf" }
+  if x.isZero { return sign ++ "0x0p0" }
+  // The bits after the first, in fours.
+  let m = x.mantissa.abs()
+  let after = m.bitWidth - 1
+  let pad = (4 - after % 4) % 4
+  let twos = (m & -m).bitWidth - 1
+  let all = (m << pad).textRadix(16)
+  let digits = all._bytes.slice(1, 1 + (after + pad) / 4)
+  var n = digits.count
+  while n > 0 && digits[n - 1] == '0' { n -= 1 }
+  let tail = if n > 0 && twos < after { '.' ++ digits.slice(0, n) } else { '' }
+  let e = x.scale + after
+  let mark = if e > 0 { '+' } else { '' }
+  sign ++ Text('0x1' ++ tail ++ 'p' ++ mark) ++ Text(e)
+}

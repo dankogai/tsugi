@@ -479,7 +479,9 @@ other, and error messages use the type's own name.
   in any order on the right: `typealias Swapped<A, B> = Pair<B, A>`.
 - The name can be used wherever that of a type can: in a type, as
   `Name { field: ... }` if it names a struct, as `Name::function()`, and
-  in `extend Name`. Other modules write `module.Name`. A struct made by
+  in `extend Name`. `Name::member` is that of the type with the arguments the
+  alias gives it: after `typealias Z = Complex<F64>`, `Z::origin` is a
+  `Complex<Float64>`. Other modules write `module.Name`. A struct made by
   an alias has the types the alias gives it: with
   `typealias Named<V> = Pair<Bytes, V>`, the `first` of
   `Named { first: ..., second: ... }` must be `Bytes`.
@@ -1373,9 +1375,10 @@ On a struct, a union or a type parameter, `a + b` is `a.plus(b)`, `a - b`
 parameter they are the functions its traits ask for. Declaring
 `let T::(infix +)(lhs:Self, rhs:Self)` declares `.plus`, and so on for the
 rest: these are their methods. If the other operand
-is a number, a literal or of a number type, and the type has a function
-`::fromReal`, the number is first made `Type::fromReal(n)`: `1.0 + z` is
-`Complex::fromReal(1.0).plus(z)`. Compound assignments follow, as `a += b`
+is a number, a literal or of a number type or a `BigInt`, and the type has a
+function `::fromReal`, the number is first made `Type::fromReal(n)`: `1.0 + z`
+is `Complex::fromReal(1.0).plus(z)`. Where that takes integers and the type has
+`::fromFloatLiteral`, a literal with a point is made by that. Compound assignments follow, as `a += b`
 is `a = a + b`. Comparisons do not: both operands of `==`, `!=`, `<` and
 the rest are of one type, so `z == x` of a float `x` is an error, though
 a number written out is made of the other side's type [as a literal

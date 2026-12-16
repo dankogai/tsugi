@@ -1,0 +1,1 @@
+err_alias_member.tsugi:3:24: error: `z` is declared Complex<Float32> but initialized with Complex<Float64>

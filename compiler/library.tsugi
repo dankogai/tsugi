@@ -12391,6 +12391,7 @@ extend Checker {
   // `T::fromReal(e)`: the number `e` made a value of `t`, a type of core\'s
   // or the program\'s, for arithmetic with one. `full` is its name.
   var .fromReal(var e:ast.Expr, t:ast.Type, full:Bytes):ast.Expr {
+    var name = \'fromReal\'
     if numeral(e) {
       // A number written out is of the type `fromReal` wants for `t`:
       // `z + 1.0` of a Complex<F32> makes `1.0` a Float32.
@@ -12398,7 +12399,15 @@ extend Checker {
       let env = ast.bind(f.tparams, .instantiate(f, e.pos))
       unify(ast.subst(f.ret, env), t)
       if f.params.count > 0 {
-        .expr(var e, .some(ast.prune(ast.subst(f.params[0], env))), false)
+        let wants = ast.prune(ast.subst(f.params[0], env))
+        // `x + 0.5` of a type whose `fromReal` takes integers is of what
+        // `0.5` is where a value of the type is wanted.
+        if floating(e) && (ast.isInteger(wants) || isBig(wants)) &&
+          .info.fns.has(full ++ \'::fromFloatLiteral\') {
+          name = \'fromFloatLiteral\'
+        } else {
+          .expr(var e, .some(wants), false)
+        }
       }
     }
     let callee = ast.expr(
@@ -12406,7 +12415,7 @@ extend Checker {
       node: .staticExpr(
         tyName: full,
         mod: nil,
-        name: \'fromReal\',
+        name: name,
         namePos: e.pos,
         head: full,
       ),
@@ -13114,6 +13123,8 @@ r\')
     // The type itself, where it is known: what `Self` is in a function
     // that a trait gives it.
     var itself:ast.Type? = nil
+    // What an alias stands for, whose arguments are then the type\'s.
+    var owner:ast.Type? = nil
     if bare && ast.has(.sig.tparams, tyName) {
       for b in .boundsFor(tyName) {
         if .info.fns.has(b ++ \'::\' ++ name) {
@@ -13157,10 +13168,13 @@ e) {
       head = standard(info, .mod, q, tyName, pos, { n in isType(info, n) })
       if let alias = info.aliases[head] {
         // The functions of a type are found by any of its names.
-        head = ast.typeHead(aliasType(info, alias)) ?? ast.failAs(
+        let meant = aliasType(info, alias)
+        head = ast.typeHead(meant) ?? ast.failAs(
           namePos,
           \'`\' ++ tyName ++ \'` has no `\' ++ name ++ \'`\',
         )
+        let args = freshAll(alias.params.count)
+        owner = .some(ast.subst(meant, ast.bind(alias.params, args)))
       } else if let adt = .info.adts[head] {
         let args = freshAll(adt.params.count)
         itself = .some(.adtTy(name: head, args: args))
@@ -13170,7 +13184,9 @@ e) {
     }
     let full = head ++ \'::\' ++ name
     if .info.globals.has(full) { return Member { global: .some(full) } }
-    if .info.fns.has(full) { return Member { function: .some(full) } }
+    if .info.fns.has(full) {
+      return Member { function: .some(full), owner: owner }
+    }
     // The function of an operator that an extension of a trait gives.
     if let given = inherited(.info, head, name) {
       if !ast.sure(.info.fns[given]).takesSelf {
@@ -16485,7 +16501,8 @@ e type `T`
       // beside it the bit that it is. It has no shifts.
       var onBig = false
       var onBit = false
-      if !literal(l) {
+      // A `.name` may be a field, if nothing beside it says otherwise.
+      if !literal(l) || !numeral(l) && (shift || literal(r)) {
         let t = ast.prune(.infer(var l))
         onBig = isBig(t)
         onBit = !shift && isBit(t)
@@ -16628,14 +16645,26 @@ e type `T`
           )
         }
       }
-      let leftOwned = if let t = lt {
+      var leftOwned = if let t = lt {
         owned(t) || isBit(t) || vecOwned(op, t)
       } else {
         false
       }
+      let big = if let t = lt { isBig(t) } else { false }
       var rt:ast.Type? = nil
-      if !literal(r) && !leftOwned {
+      if !literal(r) && (big || !leftOwned) {
         rt = .some(ast.prune(.expr(var r, nil, false)))
+      }
+      // A BigInt before a value of another such type is the number.
+      if let t = rt {
+        match t {
+          .adtTy(full, _, _) => {
+            if big && !isBig(t) && .info.fns.has(full ++ \'::fromReal\') {
+              leftOwned = false
+            }
+          }
+          _ => {}
+        }
       }
       let rightOwned = if let t = rt {
         owned(t) || isBit(t) || vecOwned(op, t)
@@ -16659,7 +16688,7 @@ e type `T`
           numeral(other)
         } else if let known = ot {
           let p = ast.prune(known)
-          ast.isInteger(p) || isFloat(p)
+          ast.isInteger(p) || isFloat(p) || isBig(p)
         } else {
           numeral(other)
         }

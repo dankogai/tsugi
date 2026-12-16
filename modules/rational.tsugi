@@ -1,0 +1,1228 @@
+// Rational: a numerator over a denominator, of any integer type.
+//
+//   use { Rational, BigRat } from './modules/rational.tsugi'
+//
+//   1.over(3) + 1.over(6)          // (1/2), a Rational<I64>
+//   1n.over(3) + 1                 // (4n/3n), a Rational<BigInt>: a BigRat
+//   1.over(0), 0.over(0)           // (1/0) and (0/0): infinite, and nan
+//   BigRat(text: "0.1")            // (1n/10n), read exactly
+//   sqrt(2n.over(1))               // to `precision` bits, 128
+//   2n.over(1).sqrt(precision: 64) // or to as many as are asked for
+//
+// `n.over(d)` is n/d in lowest terms with the sign in the numerator.
+// `+`, `-`, `*`, `/` and `%` are exact. A `Rational<I64>` is of two Int64s,
+// and traps where one of them does not fit, as the arithmetic of Int64s
+// does; a `BigRat` holds them all.
+//
+// A BigRat is a `FloatingPoint`, so whatever takes a float type takes it:
+// `sin(x)`, `x ** y`, `hypot(x, y)`. What is rational is exact, and the rest
+// is rounded to `precision` significant bits.
+//
+// After dankogai/swift-bignum's Rational.swift.
+
+// The significant bits that a function of a BigRat gives where its value is
+// not rational, unless the call says how many.
+export var precision = 128
+
+// `num / den`. `Rational(num: n, den: d)` keeps the two as they are, and
+// `n.over(d)` is the one in lowest terms. There is one 0 and one nan.
+export struct Rational<I> { .num:I, .den:I }
+
+// Two BigInts: a fraction of any size.
+export typealias BigRat = Rational<BigInt>
+
+// The integers with no greatest, which is to say BigInt: what a Rational
+// has to be of to be a `FloatingPoint`.
+export trait UnboundedInteger: SignedInteger {
+  let .bigInt:BigInt
+  let ::fromBigInt(x:BigInt):Self
+}
+
+extend BigInt:UnboundedInteger {
+  let .bigInt:BigInt { self }
+  let ::fromBigInt(x:BigInt):BigInt { x }
+}
+
+export extend Integer {
+  // `self / d`, in lowest terms: `6.over(-4)` is (-3/2).
+  let .over(d:Self):Rational<Self> { reduced(self, d) }
+}
+
+// ---- Of any integer type ----
+
+export extend Rational<I:Integer> {
+  let ::zero:Rational<I> = whole(I::fromI64(0))
+  let ::infinity:Rational<I> = Rational(num: I::fromI64(1), den: I::fromI64(0))
+  let ::nan:Rational<I> = Rational(num: I::fromI64(0), den: I::fromI64(0))
+
+  // `r + 1`, and `let r:Rational<I64> = 1`.
+  let ::fromReal(n:I):Rational<I> { whole(n) }
+  let ::fromIntegerLiteral(n:I):Rational<I> { whole(n) }
+
+  let .isNaN:Bool { .den == I::fromI64(0) && .num == I::fromI64(0) }
+  let .isInfinite:Bool { .den == I::fromI64(0) && .num != I::fromI64(0) }
+  let .isFinite:Bool { .den != I::fromI64(0) }
+  let .isZero:Bool { .isFinite && .num == I::fromI64(0) }
+  // -1, 0 or 1, and 0 of nan too.
+  let .signum:I64 { signOf(.num) * (if .den < I::fromI64(0) { -1 } else { 1 }) }
+
+  // The number without its fraction, as an integer. One that is nan or
+  // infinite is a division by zero, and traps.
+  let .whole:I { .num / .den }
+
+  // The same number of two BigInts.
+  let .bigRat:BigRat { Rational(num: bigOf(.num), den: bigOf(.den)) }
+
+  // The nearest Float64.
+  let .f64:F64 { nearestF64(.bigRat) }
+
+  let .unaryMinus():Rational<I> {
+    Rational(num: I::fromI64(0) - .num, den: .den)
+  }
+  // `x % y`: what is left of `x` once `y` is taken from it a whole number of
+  // times, toward zero.
+  let .rem(y:Rational<I>):Rational<I> {
+    if !.isFinite || y.isNaN || y.isZero { return ::nan }
+    if y.isInfinite { return self }
+    self - y * (self / y).trunc()
+  }
+
+  // The whole number at or below, at or above, toward zero, and nearest, a
+  // half going away from zero.
+  let .floor():Rational<I> {
+    if !.isFinite { return self }
+    let x = upright(self)
+    let under = x.num % x.den < I::fromI64(0)
+    whole(if under { x.num / x.den - I::fromI64(1) } else { x.num / x.den })
+  }
+  let .ceil():Rational<I> {
+    if !.isFinite { return self }
+    let x = upright(self)
+    let over = x.num % x.den > I::fromI64(0)
+    whole(if over { x.num / x.den + I::fromI64(1) } else { x.num / x.den })
+  }
+  let .trunc():Rational<I> {
+    if .isFinite { whole(.num / .den) } else { self }
+  }
+  let .round():Rational<I> {
+    if !.isFinite { return self }
+    let zero = I::fromI64(0)
+    let one = I::fromI64(1)
+    let x = upright(self)
+    let q = x.num / x.den
+    let r = x.num % x.den
+    // Written so that twice `r` need not fit.
+    if r > zero && r >= x.den - r { return whole(q + one) }
+    if r < zero && zero - r >= x.den + r { return whole(q - one) }
+    whole(q)
+  }
+
+  let .min(y:Rational<I>):Rational<I> {
+    if .isNaN || y.isNaN { ::nan } else if y < self { y } else { self }
+  }
+  let .max(y:Rational<I>):Rational<I> {
+    if .isNaN || y.isNaN { ::nan } else if self < y { y } else { self }
+  }
+}
+
+extend Rational<I:Integer>:Arithmetic {
+  let .plus(y:Rational<I>):Rational<I> {
+    let a = upright(self)
+    let b = upright(y)
+    if !a.isFinite || !b.isFinite {
+      if a.isNaN || b.isNaN { return ::nan }
+      if a.isFinite { return b }
+      return if b.isFinite || a.signum == b.signum { a } else { ::nan }
+    }
+    // Knuth's: what the denominators share is taken out beforehand, so that
+    // the numbers on the way are as small as can be.
+    let g = common(a.den, b.den)
+    let over = a.den / g
+    let t = a.num * (b.den / g) + b.num * over
+    if t == I::fromI64(0) { return whole(t) }
+    let h = common(t, g)
+    Rational(num: t / h, den: over * (b.den / h))
+  }
+  let .minus(y:Rational<I>):Rational<I> {
+    let a = upright(self)
+    let b = upright(y)
+    if !a.isFinite || !b.isFinite { return a.plus(b.unaryMinus()) }
+    // As `plus` is, and not by way of `-y`, which an unsigned integer lacks.
+    let g = common(a.den, b.den)
+    let over = a.den / g
+    let t = a.num * (b.den / g) - b.num * over
+    if t == I::fromI64(0) { return whole(t) }
+    let h = common(t, g)
+    Rational(num: t / h, den: over * (b.den / h))
+  }
+  let .times(y:Rational<I>):Rational<I> {
+    let a = upright(self)
+    let b = upright(y)
+    if !a.isFinite || !b.isFinite {
+      if a.isNaN || b.isNaN || a.isZero || b.isZero { return ::nan }
+      return endless(a.signum * b.signum)
+    }
+    if a.isZero || b.isZero { return whole(I::fromI64(0)) }
+    let g = common(a.num, b.den)
+    let h = common(b.num, a.den)
+    Rational(num: (a.num / g) * (b.num / h), den: (a.den / h) * (b.den / g))
+  }
+  let .div(y:Rational<I>):Rational<I> {
+    let b = upright(y)
+    if b.isNaN { return b }
+    // By 0 it is an infinity with the sign of `self`, as 0 has none.
+    if b.num == I::fromI64(0) {
+      let a = upright(self)
+      return if a.isNaN || a.isZero { ::nan } else { endless(a.signum) }
+    }
+    if b.isInfinite {
+      return if .isFinite { whole(I::fromI64(0)) } else { ::nan }
+    }
+    .times(upright(Rational(num: b.den, den: b.num)))
+  }
+  let .unaryPlus():Rational<I> { self }
+}
+
+extend Rational<I:Integer>:Numeric {
+  let .abs():Rational<I> {
+    let x = upright(self)
+    if x.num < I::fromI64(0) { x.unaryMinus() } else { x }
+  }
+}
+
+// By value, whether the two are in lowest terms or not. nan equals nothing,
+// itself included, and is less than nothing.
+extend Rational<I:Integer>:Equatable {
+  let .equals(y:Rational<I>):Bool {
+    !.isNaN && !y.isNaN && compared(self, y) == 0
+  }
+}
+extend Rational<I:Integer>:Comparable {
+  let .less(y:Rational<I>):Bool {
+    !.isNaN && !y.isNaN && compared(self, y) < 0
+  }
+}
+extend Rational<I:Integer + Hashable>:Hashable {
+  let .hashValue:I64 {
+    let x = reduced(.num, .den)
+    x.num.hashValue &* 31 &+ x.den.hashValue
+  }
+}
+
+// `(1/3)`: each as it is written.
+extend Rational<I:Integer>:Printable {
+  let .text():Text { `(${.num}/${.den})` }
+}
+
+let whole<I:Integer>(n:I):Rational<I> { Rational(num: n, den: I::fromI64(1)) }
+
+let endless<I:Integer>(sign:I64):Rational<I> {
+  Rational(num: I::fromI64(sign), den: I::fromI64(0))
+}
+
+let signOf<I:Integer>(x:I):I64 {
+  let zero = I::fromI64(0)
+  if x < zero { -1 } else if x > zero { 1 } else { 0 }
+}
+
+// `x` with its sign in the numerator. Only one made as
+// `Rational(num:, den:)` has it elsewhere.
+let upright<I:Integer>(x:Rational<I>):Rational<I> {
+  let zero = I::fromI64(0)
+  if x.den < zero { Rational(num: zero - x.num, den: zero - x.den) } else { x }
+}
+
+// The greatest common divisor by Euclid's, of whichever sign.
+let divisor<I:Integer>(a:I, b:I):I {
+  let zero = I::fromI64(0)
+  var x = a
+  var y = b
+  while y != zero {
+    // The last of it, which is most of it, is done in Int64s.
+    if let .some((s, t)) = bothWords(x, y) {
+ return I::fromI64(wordDivisor(s, t)) }
+    (x, y) = (y, x % y)
+  }
+  x
+}
+
+let wordDivisor(a:I64, b:I64):I64 {
+  var x = a
+  var y = b
+  while y != 0 { (x, y) = (y, x % y) }
+  x
+}
+
+let bothWords<I:Integer>(x:I, y:I):(I64, I64)? {
+  if let a = word(x) {
+    if let b = word(y) { return .some((a, b)) }
+  }
+  nil
+}
+
+// And without its sign, of a `b` above 0.
+let common<I:Integer>(a:I, b:I):I {
+  let g = divisor(a, b)
+  if g < I::fromI64(0) { I::fromI64(0) - g } else { g }
+}
+
+let reduced<I:Integer>(n:I, d:I):Rational<I> {
+  let zero = I::fromI64(0)
+  if d == zero { return endless(signOf(n)) }
+  if n == zero { return whole(n) }
+  let g = divisor(n, d)
+  // Divided by one of the sign of `d`, which need not have a negative.
+  let h = if (g < zero) == (d < zero) { g } else { zero - g }
+  Rational(num: n / h, den: d / h)
+}
+
+// `x` as an Int64, if it is one.
+let word<I:Integer>(x:I):I64? {
+  let n = x.i64
+  if I::fromI64(n) == x && (n < 0) == (x < I::fromI64(0)) {
+    .some(n)
+  } else {
+    nil
+  }
+}
+
+// `x` as a BigInt.
+let bigOf<I:Integer>(x:I):BigInt {
+  let n = x.i64
+  if I::fromI64(n) == x {
+    // A UInt64 past the greatest Int64 wrapped around on the way.
+    let wrapped = n < 0 && x > I::fromI64(0)
+    return if wrapped { BigInt(n) + (1n << 64) } else { BigInt(n) }
+  }
+  // Only a BigInt is wider than that: 62 bits at a time.
+  let step = I::fromI64(1 << 62)
+  (bigOf(x / step) << 62) + BigInt((x % step).i64)
+}
+
+// -1, 0 or 1 as `x` is below, at or above `y`, neither of them nan.
+let compared<I:Integer>(x:Rational<I>, y:Rational<I>):I64 {
+  let zero = I::fromI64(0)
+  let s = x.signum
+  let t = y.signum
+  if s != t { return if s < t { -1 } else { 1 } }
+  if x.den == zero || y.den == zero {
+    if x.den == y.den { return 0 }
+    return if x.den == zero { s } else { -s }
+  }
+  var (a, b) = (x.num, x.den)
+  var (c, d) = (y.num, y.den)
+  if b == d && a == c { return 0 }
+  // Of a type with a size the products may not fit, so the two are taken
+  // apart as continued fractions, where nothing grows. What is past 64 bits
+  // is of a type without one.
+  if !(sized(a) && sized(b) && sized(c) && sized(d)) {
+    let l = a * d
+    let r = c * b
+    let way = signOf(b) * signOf(d)
+    return if l == r { 0 } else if l < r { -way } else { way }
+  }
+  var way = 1
+  while true {
+    let p = a / b
+    let q = c / d
+    if p != q { return if p < q { -way } else { way } }
+    let r = a % b
+    let u = c % d
+    if r == zero || u == zero {
+      return way * (signOf(r) * signOf(b) - signOf(u) * signOf(d))
+    }
+    (a, b) = (b, r)
+    (c, d) = (d, u)
+    way = -way
+  }
+  0
+}
+
+let sized<I:Integer>(x:I):Bool { I::fromI64(x.i64) == x }
+
+// ---- Of BigInts ----
+
+export extend Rational<I:UnboundedInteger> {
+  let ::fromBigRat(x:BigRat):Rational<I> {
+    Rational(num: I::fromBigInt(x.num), den: I::fromBigInt(x.den))
+  }
+
+  // `let r:BigRat = 0.5`: a Float64 exactly, so that 0.1 is the Float64
+  // nearest to a tenth, (3602879701896397n/36028797018963968n).
+  let ::fromFloatLiteral(x:F64):Rational<I> { ::fromBigRat(ratOfF64(x)) }
+
+  // The number that all of `text` writes, or nil: what `x.text()` gives,
+  // `(1n/3n)`, with the parentheses, or `/` and what follows, or neither;
+  // and each part a whole number, a decimal such as `0.1` or `1.5e-3`, or a
+  // hex float, read exactly. `inf` and `nan` are read too.
+  let ::parse<S:Matchable>(text:S):Rational<I>? {
+    match ratOfText(text._text) {
+      .some(x) => .some(::fromBigRat(x)),
+      nil => nil,
+    }
+  }
+  // `BigRat(text: "0.1")`: the same, or nan if it is none, as `F64(text)` is.
+  let ::fromText<S:Matchable>(text:S):Rational<I> { ::parse(text) ?? ::nan }
+
+  // pi, and the natural logarithm of 2, to as many significant bits.
+  let ::piTo(precision:I64):Rational<I> { ::fromBigRat(ratPi(precision)) }
+  let ::ln2To(precision:I64):Rational<I> { ::fromBigRat(ratLn2(precision)) }
+
+  // The nearest with a denominator that is a power of 2 and `precision`
+  // significant bits, of two as near the even one: `x.round(precision: 8)`.
+  let .roundPrecision(precision:I64):Rational<I> {
+    ::fromBigRat(ratNear(.bigRat, precision))
+  }
+
+  // `x ** n`, exactly.
+  let .power(n:I64):Rational<I> { ::fromBigRat(ratPower(.bigRat, n)) }
+
+  // The functions of one number, to as many significant bits as are asked
+  // for: `x.sin(precision: 256)`.
+  let .acosPrecision(precision:I64):Rational<I> {
+    ::fromBigRat(ratAcos(.bigRat, precision))
+  }
+  let .acoshPrecision(precision:I64):Rational<I> {
+    ::fromBigRat(ratAcosh(.bigRat, precision))
+  }
+  let .asinPrecision(precision:I64):Rational<I> {
+    ::fromBigRat(ratAsin(.bigRat, precision))
+  }
+  let .asinhPrecision(precision:I64):Rational<I> {
+    ::fromBigRat(ratAsinh(.bigRat, precision))
+  }
+  let .atanPrecision(precision:I64):Rational<I> {
+    ::fromBigRat(ratAtan(.bigRat, precision))
+  }
+  let .atanhPrecision(precision:I64):Rational<I> {
+    ::fromBigRat(ratAtanh(.bigRat, precision))
+  }
+  let .cbrtPrecision(precision:I64):Rational<I> {
+    ::fromBigRat(ratRoot(.bigRat, 3, precision))
+  }
+  let .cosPrecision(precision:I64):Rational<I> {
+    ::fromBigRat(ratCos(.bigRat, precision))
+  }
+  let .coshPrecision(precision:I64):Rational<I> {
+    ::fromBigRat(ratCosh(.bigRat, precision))
+  }
+  let .expPrecision(precision:I64):Rational<I> {
+    ::fromBigRat(ratExp(.bigRat, precision))
+  }
+  let .expm1Precision(precision:I64):Rational<I> {
+    ::fromBigRat(ratExpm1(.bigRat, precision))
+  }
+  let .logPrecision(precision:I64):Rational<I> {
+    ::fromBigRat(ratLog(.bigRat, precision))
+  }
+  let .log10Precision(precision:I64):Rational<I> {
+    ::fromBigRat(ratLogOf(.bigRat, 10n, precision))
+  }
+  let .log1pPrecision(precision:I64):Rational<I> {
+    ::fromBigRat(ratLog(.bigRat + 1, precision))
+  }
+  let .log2Precision(precision:I64):Rational<I> {
+    ::fromBigRat(ratLogOf(.bigRat, 2n, precision))
+  }
+  let .sinPrecision(precision:I64):Rational<I> {
+    ::fromBigRat(ratSin(.bigRat, precision))
+  }
+  let .sinhPrecision(precision:I64):Rational<I> {
+    ::fromBigRat(ratSinh(.bigRat, precision))
+  }
+  let .sqrtPrecision(precision:I64):Rational<I> {
+    ::fromBigRat(ratRoot(.bigRat, 2, precision))
+  }
+  let .tanPrecision(precision:I64):Rational<I> {
+    ::fromBigRat(ratTan(.bigRat, precision))
+  }
+  let .tanhPrecision(precision:I64):Rational<I> {
+    ::fromBigRat(ratTanh(.bigRat, precision))
+  }
+  // And those of two: `x.pow(to: y, precision: 256)`, and the angle of
+  // (x, y), `y.atan2(over: x, precision: 256)`.
+  let .powTo(y:Rational<I>, precision:I64):Rational<I> {
+    ::fromBigRat(ratPow(.bigRat, y.bigRat, precision))
+  }
+  let .atan2Over(x:Rational<I>, precision:I64):Rational<I> {
+    ::fromBigRat(ratAtan2(.bigRat, x.bigRat, precision))
+  }
+}
+
+extend Rational<I:UnboundedInteger>:ElementaryFunctions {
+  let ::acos(x:Rational<I>):Rational<I> { x.acosPrecision(precision) }
+  let ::acosh(x:Rational<I>):Rational<I> { x.acoshPrecision(precision) }
+  let ::asin(x:Rational<I>):Rational<I> { x.asinPrecision(precision) }
+  let ::asinh(x:Rational<I>):Rational<I> { x.asinhPrecision(precision) }
+  let ::atan(x:Rational<I>):Rational<I> { x.atanPrecision(precision) }
+  let ::atanh(x:Rational<I>):Rational<I> { x.atanhPrecision(precision) }
+  let ::cos(x:Rational<I>):Rational<I> { x.cosPrecision(precision) }
+  let ::cosh(x:Rational<I>):Rational<I> { x.coshPrecision(precision) }
+  let ::exp(x:Rational<I>):Rational<I> { x.expPrecision(precision) }
+  let ::log(x:Rational<I>):Rational<I> { x.logPrecision(precision) }
+  let ::pow(x:Rational<I>, y:Rational<I>):Rational<I> { x.powTo(y, precision) }
+  let ::sin(x:Rational<I>):Rational<I> { x.sinPrecision(precision) }
+  let ::sinh(x:Rational<I>):Rational<I> { x.sinhPrecision(precision) }
+  let ::tan(x:Rational<I>):Rational<I> { x.tanPrecision(precision) }
+  let ::tanh(x:Rational<I>):Rational<I> { x.tanhPrecision(precision) }
+  let .sqrt():Rational<I> { .sqrtPrecision(precision) }
+}
+
+// What a float has for having a size, a BigRat has none of: no finite number
+// is the greatest, so that is the infinity, and none above 0 the least, so
+// those are 0, and so is the step from 1 to the next.
+extend Rational<I:UnboundedInteger>:FloatingPoint {
+  let ::pi:Rational<I> = ::piTo(precision)
+  let ::greatestFiniteMagnitude:Rational<I> = ::infinity
+  let ::leastNormalMagnitude:Rational<I> = ::zero
+  let ::leastNonzeroMagnitude:Rational<I> = ::zero
+  let ::ulpOfOne:Rational<I> = ::zero
+  let ::atan2(y:Rational<I>, x:Rational<I>):Rational<I> {
+    y.atan2Over(x, precision)
+  }
+  let ::cbrt(x:Rational<I>):Rational<I> { x.cbrtPrecision(precision) }
+  let ::expm1(x:Rational<I>):Rational<I> { x.expm1Precision(precision) }
+  let ::hypot(x:Rational<I>, y:Rational<I>):Rational<I> {
+    if x.isInfinite || y.isInfinite { return ::infinity }
+    (x * x + y * y).sqrtPrecision(precision)
+  }
+  let ::log10(x:Rational<I>):Rational<I> { x.log10Precision(precision) }
+  let ::log1p(x:Rational<I>):Rational<I> { x.log1pPrecision(precision) }
+  let ::log2(x:Rational<I>):Rational<I> { x.log2Precision(precision) }
+  let ::sign(x:Rational<I>):Rational<I> {
+    if x.isNaN { x } else { whole(I::fromI64(x.signum)) }
+  }
+  // Of `precision` bits, each alike to come.
+  let ::random(
+    from:Rational<I>,
+    to:Rational<I>,
+
+
+    using:Random = Random(),
+  ):Rational<I> {
+    if !from.isFinite || !to.isFinite || !(from < to) {
+      die('random of an empty or unbounded range')
+    }
+    let bits = atLeastOne(precision)
+    var n = 0n
+    var have = 0
+    while have < bits {
+      n = (n << 32) + BigInt((using.next() >> 16) & 0xffffffff)
+      have += 32
+    }
+    let r = I::fromBigInt(n >> (have - bits)).over(I::fromBigInt(1n << bits))
+    from + (to - from) * r
+  }
+  let ::fromF64(x:F64):Rational<I> { ::fromBigRat(ratOfF64(x)) }
+  // `(+0x1n/0x3n)`.
+  let .hex:Text {
+    let x = upright(.bigRat)
+    `(${x.num.hex}/${x.den.textRadix(16, prefix: true)})`
+  }
+}
+
+// ---- Rounding ----
+
+// The bits worked with past those that are asked for, so that what is
+// rounded at the end is all but always the true value's nearest.
+let guard = 64
+
+// Where what a function adds to `x` is fewer parts of it than 2 to `p` and
+// this many, the value is the number next to `x`, and is not worked out.
+let hardly = 40
+
+let atLeastOne(p:I64):I64 { if p < 1 { 1 } else { p } }
+
+// How long `x` is: |x| is above 2 ** (size - 1) and below 2 ** (size + 1).
+let size(x:BigRat):I64 { x.num.bitWidth - x.den.bitWidth }
+
+let shifted(n:BigInt, by:I64):BigInt {
+  if by < 0 { n >> -by } else { n << by }
+}
+
+// `x * 2 ** w`, less its fraction.
+let fixed(x:BigRat, w:I64):BigInt {
+  if w < 0 { x.num / (x.den << -w) } else { (x.num << w) / x.den }
+}
+
+// `m * 2 ** e` in lowest terms.
+let dyadic(m:BigInt, e:I64):BigRat {
+  if m.isZero { return BigRat::zero }
+  if e >= 0 { return Rational(num: m << e, den: 1n) }
+  let twos = (m & -m).bitWidth - 1
+  if twos >= -e { return Rational(num: m >> -e, den: 1n) }
+  Rational(num: m >> twos, den: 1n << (-e - twos))
+}
+
+// `m * 2 ** e`, to `p` significant bits: the nearest, and of two as near the
+// even one.
+let rounded(m:BigInt, e:I64, p:I64):BigRat {
+  let a = m.abs()
+  let cut = a.bitWidth - atLeastOne(p)
+  if cut <= 0 { return dyadic(m, e) }
+  var top = a >> cut
+  let low = a - (top << cut)
+  let half = 1n << (cut - 1)
+  if low > half || low == half && top.i64 & 1 == 1 { top = top + 1 }
+  dyadic(if m.signum < 0 { -top } else { top }, e + cut)
+}
+
+// And `x`, which is finite.
+let ratNear(x:BigRat, p:I64):BigRat {
+  if !x.isFinite || x.isZero { return x }
+  let r = upright(x)
+  let s = atLeastOne(p) + 3 - size(r)
+  let a = r.num.abs()
+  let (n, d) = if s < 0 { (a, r.den << -s) } else { (a << s, r.den) }
+  let (q, left) = n.quotRem(d)
+  // A last bit that says whether anything is left past the others.
+  let m = (q << 1) + (if left.isZero { 0n } else { 1n })
+  rounded(if r.num.signum < 0 { -m } else { m }, -s - 1, p)
+}
+
+// The same of the number next to `x`: past it if `way` is 1, and if it is -1
+// on the side of 0. Where `x` is halfway between two of `p` bits, that says
+// which of them is the nearest.
+let ratBeside(x:BigRat, way:I64, p:I64):BigRat {
+  let k = atLeastOne(p) + hardly
+  ratNear(Rational(num: x.num * ((1n << k) + BigInt(way)), den: x.den << k), p)
+}
+
+// Whether the square of `x` is that small.
+let tiny(x:BigRat, p:I64):Bool { -2 * size(x) > atLeastOne(p) + hardly + 2 }
+
+let nearestF64(x:BigRat):F64 {
+  if x.isNaN { return F64::nan }
+  let sign = x.signum
+  if x.isInfinite { return F64(sign) * F64::infinity }
+  if sign == 0 { return 0.0 }
+  let a = x.abs()
+  let s = 60 - size(a)
+  let (n, d) = if s < 0 { (a.num, a.den << -s) } else { (a.num << s, a.den) }
+  let (q, left) = n.quotRem(d)
+  let m = q.i64 | (if left.isZero { 0 } else { 1 })
+  F64(sign: sign, exponent: -s, significand: m)
+}
+
+let ratOfF64(x:F64):BigRat {
+  if x != x { return BigRat::nan }
+  if x - x != 0.0 { return endless(if x < 0.0 { -1 } else { 1 }) }
+  dyadic(BigInt(x.sign * x.significand), x.exponent)
+}
+
+// ---- Roots ----
+
+// The whole part of the square root of `n`, as Python's `math.isqrt`: each
+// step has twice as many bits as the one before.
+let bigSqrt(n:BigInt):BigInt {
+  if n.isZero { return n }
+  let c = (n.bitWidth - 1) / 2
+  var a = 1n
+  var d = 0
+  var s = BigInt(c).bitWidth - 1
+  while s >= 0 {
+    let e = d
+    d = c >> s
+    a = (a << (d - e - 1)) + (n >> (2 * c - e - d + 1)) / a
+    s -= 1
+  }
+  if a * a > n { a - 1 } else { a }
+}
+
+// And of the cube root, by Newton's from above.
+let bigCbrt(n:BigInt):BigInt {
+  if n.isZero { return n }
+  var x = 1n << ((n.bitWidth + 2) / 3)
+  while true {
+    let y = (x * 2 + n / (x * x)) / 3
+    if y >= x { return x }
+    x = y
+  }
+  x
+}
+
+let bigRoot(n:BigInt, degree:I64):BigInt {
+  if degree == 2 { bigSqrt(n) } else { bigCbrt(n) }
+}
+
+// The square or the cube root: exactly where it is rational, and else the
+// nearest of `p` bits.
+let ratRoot(x:BigRat, degree:I64, p:I64):BigRat {
+  if x.isNaN || x.isZero { return x }
+  if x.signum < 0 {
+    return if degree == 2 { BigRat::nan } else { -ratRoot(-x, degree, p) }
+  }
+  if x.isInfinite { return x }
+  let r = reduced(x.num, x.den)
+  let a = bigRoot(r.num, degree)
+  let b = bigRoot(r.den, degree)
+  let k = BigInt(degree)
+  if a ** k == r.num && b ** k == r.den { return Rational(num: a, den: b) }
+  // So many bits that the root has three more than `p`, and by a power of 2
+  // that has a root itself. As it is not rational, something is left.
+  var s = degree * (atLeastOne(p) + 3) - size(r)
+  while s % degree != 0 { s += 1 }
+  let m = bigRoot(fixed(r, s), degree)
+  rounded((m << 1) + 1, -(s / degree) - 1, p)
+}
+
+// ---- pi and ln 2 ----
+
+// What was worked out of them before, for all who ask for no more bits.
+var keptPi = (bits: 0, value: 0n)
+var keptLn2 = (bits: 0, value: 0n)
+
+// atan(1 / n), or atanh(1 / n), times 2 ** w.
+let inverseOf(n:I64, w:I64, turning:Bool):BigInt {
+  let square = BigInt(n * n)
+  var t = (1n << w) / BigInt(n)
+  var sum = t
+  var k = 1
+  while !t.isZero {
+    t = t / square
+    k += 2
+    let part = t / BigInt(k)
+    sum = if turning && k % 4 == 3 { sum - part } else { sum + part }
+  }
+  sum
+}
+
+// pi * 2 ** w, by Machin's formula.
+let fixedPi(w:I64):BigInt {
+  if w > keptPi.bits {
+    let v = w + w / 8 + 64
+    let a = inverseOf(5, v + 16, true) * 16 - inverseOf(239, v + 16, true) * 4
+    keptPi = (bits: v, value: a >> 16)
+  }
+  keptPi.value >> (keptPi.bits - w)
+}
+
+// ln 2 * 2 ** w, by one like it.
+let fixedLn2(w:I64):BigInt {
+  if w > keptLn2.bits {
+    let v = w + w / 8 + 64
+    let a = inverseOf(26, v + 16, false) * 18 -
+      inverseOf(4801, v + 16, false) * 2 + inverseOf(8749, v + 16, false) * 8
+    keptLn2 = (bits: v, value: a >> 16)
+  }
+  keptLn2.value >> (keptLn2.bits - w)
+}
+
+let ratPi(p:I64):BigRat {
+  let w = atLeastOne(p) + guard
+  rounded(fixedPi(w), -w, p)
+}
+let ratLn2(p:I64):BigRat {
+  let w = atLeastOne(p) + guard
+  rounded(fixedLn2(w), -w, p)
+}
+
+// ---- exp and log ----
+
+// e ** (r / 2 ** w) times 2 ** w, of an |r| below 2 ** w: the series of a
+// number halved some times, which is then squared as often.
+let fixedExp(r:BigInt, w:I64):BigInt {
+  let halved = 2 + bigSqrt(BigInt(w)).i64 / 2
+  let v = w + halved + 8
+  let x = r << 8
+  var t = 1n << v
+  var sum = t
+  var k = 0
+  while !t.isZero {
+    k += 1
+    // Toward zero, so that it comes to 0.
+    t = t * x / (BigInt(k) << v)
+    sum = sum + t
+  }
+  for _ in 0 ..< halved { sum = (sum * sum) >> v }
+  sum >> (halved + 8)
+}
+
+// Past 2 ** (2 ** 26) a number is taken for an infinity, and below 1 over
+// that for 0: it would be 8 MiB of digits.
+let mostExponent = 1n << 26
+
+let ratExp(x:BigRat, p:I64):BigRat {
+  if x.isNaN { return x }
+  let sign = x.signum
+  let limit = if sign < 0 { BigRat::zero } else { BigRat::infinity }
+  if x.isInfinite { return limit }
+  let w = atLeastOne(p) + guard
+  if sign == 0 || size(x) < -w { return ratNear(1n.over(1), p) }
+  if size(x) > 27 { return limit }
+  // e ** x is 2 ** n times e ** r.
+  let n = fixed(x, 64) / fixedLn2(64)
+  if n.abs() > mostExponent { return limit }
+  let r = (fixed(x, w + 32) - n * fixedLn2(w + 32)) >> 32
+  rounded(fixedExp(r, w), n.i64 - w, p)
+}
+
+// e ** x - 1, which keeps its bits where x is near 0.
+let ratExpm1(x:BigRat, p:I64):BigRat {
+  if x.isNaN || x.isZero { return x }
+  let w = atLeastOne(p) + guard
+  let s = size(x)
+  if s < -atLeastOne(p) - hardly { return ratBeside(x, x.signum, p) }
+  let e = ratExp(x, if s < 0 { w - s } else { w })
+  if e.isInfinite { e } else { ratNear(e - 1, p) }
+}
+
+let ratLog(x:BigRat, p:I64):BigRat {
+  if x.isNaN || x.signum < 0 { return BigRat::nan }
+  if x.isZero { return -BigRat::infinity }
+  if x.isInfinite { return x }
+  // x is 2 ** k times n / d, which is from 2/3 to 4/3.
+  let r = upright(x)
+  var k = size(r)
+  var n = shifted(r.num, if k < 0 { -k } else { 0 })
+  var d = shifted(r.den, if k < 0 { 0 } else { k })
+  if n * 3 > d * 4 {
+    d = d << 1
+    k += 1
+  } else if n * 3 < d * 2 {
+    n = n << 1
+    k -= 1
+  }
+  let gap = n - d
+  var w = atLeastOne(p) + guard
+  var sum = 0n
+  if !gap.isZero {
+    // Its logarithm is twice atanh of this z, which near 1 is small, and
+    // takes as many more bits as that.
+    let z = Rational(num: gap.abs(), den: n + d)
+    let s = size(z)
+    if k == 0 && s < 0 {
+      if tiny(z, p) {
+        return ratBeside(Rational(num: gap * 2, den: n + d), 1, p)
+      }
+      w -= s
+    }
+    let a = fixed(z, w)
+    let square = (a * a) >> w
+    var t = a
+    var j = 1
+    sum = a
+    while !t.isZero {
+      t = (t * square) >> w
+      j += 2
+      sum = sum + t / BigInt(j)
+    }
+    sum = sum << 1
+    if gap.signum < 0 { sum = -sum }
+  }
+  if k != 0 {
+    let more = BigInt(k).bitWidth
+    sum = sum + ((fixedLn2(w + more) * BigInt(k)) >> more)
+  }
+  rounded(sum, -w, p)
+}
+
+// The logarithm to a base: exactly, where it is whole.
+let ratLogOf(x:BigRat, base:BigInt, p:I64):BigRat {
+  let w = atLeastOne(p) + guard
+  let l = ratLog(x, w)
+  if !l.isFinite { return l }
+  ratNear(l / ratLog(whole(base), w), p)
+}
+
+// ---- Powers ----
+
+let ratPower(x:BigRat, n:I64):BigRat {
+  if n == 0 { return whole(1n) }
+  if x.isNaN { return x }
+  let odd = n & 1 == 1
+  if x.isInfinite || x.isZero {
+    let sign = if odd { x.signum } else { x.signum.abs() }
+    return if x.isInfinite == (n > 0) {
+      endless(if sign == 0 { 1 } else { sign })
+    } else {
+      BigRat::zero
+    }
+  }
+  let r = reduced(x.num, x.den)
+  let e = BigInt(n).abs()
+  let y = Rational(num: r.num ** e, den: r.den ** e)
+  if n < 0 { upright(Rational(num: y.den, den: y.num)) } else { y }
+}
+
+// The power itself, exactly, of a whole `y` that does not make more of it
+// than this many bits, and else e ** (y ln x).
+let mostExactBits = 65536
+
+let ratPow(x:BigRat, y:BigRat, p:I64):BigRat {
+  if y.isZero { return whole(1n) }
+  if x.isNaN || y.isNaN { return BigRat::nan }
+  let a = x.abs()
+  if y.isInfinite {
+    if a == whole(1n) { return BigRat::nan }
+    return if (a > whole(1n)) == (y.signum > 0) {
+      BigRat::infinity
+    } else {
+      BigRat::zero
+    }
+  }
+  let e = reduced(y.num, y.den)
+  if e.den == 1n {
+    let odd = e.num.i64 & 1 == 1
+    // Of 0, 1 and the infinities only the sign of `y` matters, and whether
+    // it is odd.
+    if x.isZero || x.isInfinite || a == whole(1n) {
+      return ratPower(x, e.signum * (if odd { 1 } else { 2 }))
+    }
+    let r = reduced(x.num, x.den)
+    let wide = [r.num.bitWidth, r.den.bitWidth].max!
+
+
+    if e.num.abs() * BigInt(wide) <= BigInt(mostExactBits) {
+      return ratPower(r, e.num.i64)
+    }
+    if x.signum < 0 {
+      let z = ratPow(a, e, p)
+      return if odd { -z } else { z }
+    }
+  }
+  if x.isZero || x.isInfinite {
+    return if x.isZero == (y.signum < 0) {
+      BigRat::infinity
+    } else {
+      BigRat::zero
+    }
+  }
+  if x.signum < 0 { return BigRat::nan }
+  // `x ** 0.5` of a square, which the logarithm would only come near to.
+  if e.den == 2n || e.den == 3n {
+    let root = ratRoot(x, e.den.i64, p)
+    if ratPower(root, e.den.i64) == x { return ratPow(root, whole(e.num), p) }
+  }
+  let w = atLeastOne(p) + guard
+  // As many more bits as y ln x has before its point.
+  let l = e * ratLog(x, w)
+  let s = size(l)
+  if s <= 0 { return ratExp(l, p) }
+  if s > 27 { return ratExp(endless(l.signum), p) }
+  ratExp(e * ratLog(x, w + s), p)
+}
+
+// ---- Sines ----
+
+// An angle of 2 ** 65536 and more is past reckoning: its sine would need pi
+// to as many bits.
+let widestAngle = 65536
+
+// `x` less the nearest whole number of quarter turns, as `rest` over
+// 2 ** w, and which quarter that leaves it in.
+let quarters(x:BigRat, p:I64):(quarter:I64, rest:BigInt, w:I64) {
+  let s = size(x)
+  let need = atLeastOne(p) + guard
+  var w = if s < 0 { need - s } else { need }
+  let more = if s > 0 { s + 8 } else { 8 }
+  while true {
+    let a = fixed(x, w + more)
+    let quarter = fixedPi(w + more) >> 1
+    // The nearest: `>>` goes down.
+    let q = floorDiv((a << 1) + quarter, quarter << 1)
+    let rest = (a - q * quarter) >> more
+    // Beside a multiple of a quarter turn few bits are left, and it is done
+    // again with as many more.
+    if q.isZero || rest.bitWidth >= need {
+      return (quarter: (q & 3).i64, rest: rest, w: w)
+    }
+    w += need - rest.bitWidth + 8
+  }
+  (quarter: 0, rest: 0n, w: w)
+}
+
+let floorDiv(a:BigInt, b:BigInt):BigInt {
+  let (q, r) = a.quotRem(b)
+  if r.signum < 0 { q - 1 } else { q }
+}
+
+// The series of the sine and of the cosine of `r` over 2 ** w.
+let fixedSin(r:BigInt, w:I64):BigInt { turningSeries(r, r, w, 1) }
+let fixedCos(r:BigInt, w:I64):BigInt { turningSeries(1n << w, r, w, 0) }
+let turningSeries(first:BigInt, r:BigInt, w:I64, from:I64):BigInt {
+  let square = (r * r) >> w
+  var t = first
+  var sum = first
+  var k = from
+  while !t.isZero {
+    // Toward zero, so that it comes to 0.
+    t = -(t * square) / (BigInt((k + 1) * (k + 2)) << w)
+    sum = sum + t
+    k += 2
+  }
+  sum
+}
+
+// The sine of `x` a number of quarter turns on.
+let ratSine(x:BigRat, turns:I64, p:I64):BigRat {
+  if !x.isFinite || size(x) > widestAngle { return BigRat::nan }
+  let q = quarters(x, p)
+  let n = (q.quarter + turns) & 3
+  let m = if n & 1 == 0 { fixedSin(q.rest, q.w) } else { fixedCos(q.rest, q.w) }
+  rounded(if n >= 2 { -m } else { m }, -q.w, p)
+}
+
+let ratSin(x:BigRat, p:I64):BigRat {
+  if x.isZero { return x }
+  if x.isFinite && tiny(x, p) { return ratBeside(x, -1, p) }
+  ratSine(x, 0, p)
+}
+let ratCos(x:BigRat, p:I64):BigRat {
+  if x.isZero || x.isFinite && tiny(x, p) { return whole(1n) }
+  ratSine(x, 1, p)
+}
+let ratTan(x:BigRat, p:I64):BigRat {
+  if x.isZero { return x }
+  if !x.isFinite || size(x) > widestAngle { return BigRat::nan }
+  if tiny(x, p) { return ratBeside(x, 1, p) }
+  let q = quarters(x, p)
+  let s = fixedSin(q.rest, q.w)
+  let c = fixedCos(q.rest, q.w)
+  ratNear(upright(
+    if q.quarter & 1 == 0 {
+      Rational(num: s, den: c)
+    } else {
+      Rational(num: -c, den: s)
+    },
+  ), p)
+}
+
+// ---- Their inverses ----
+
+let ratAtan(x:BigRat, p:I64):BigRat {
+  if x.isNaN || x.isZero { return x }
+  let sign = x.signum
+  let turn = if sign < 0 { -ratPi(p) } else { ratPi(p) }
+  let need = atLeastOne(p) + guard
+  if x.isInfinite || size(x) > need { return turn / 2 }
+  let s = size(x)
+  if tiny(x, p) { return ratBeside(x, -1, p) }
+  let a = x.abs()
+  // Of one past 1, it is a quarter turn less the one of 1/x.
+  let far = a.num > a.den
+  let b = if far { Rational(num: a.den, den: a.num) } else { a }
+  let halved = 3 + bigSqrt(BigInt(need)).i64 / 4
+  let w = need + halved + 8 + (if s < 0 { -s } else { 0 })
+  let one = 1n << w
+  // Half of the angle whose tangent is t has t / (1 + sqrt(1 + t * t)).
+  var t = fixed(b, w)
+  for _ in 0 ..< halved {
+    t = (t << w) / (one + bigSqrt((one << w) + t * t))
+  }
+  let square = (t * t) >> w
+  var sum = t
+  var k = 1
+  while !t.isZero {
+    t = (t * square) >> w
+    k += 2
+    let part = t / BigInt(k)
+    sum = if k % 4 == 3 { sum - part } else { sum + part }
+  }
+  sum = sum << halved
+  if far { sum = (fixedPi(w) >> 1) - sum }
+  rounded(if sign < 0 { -sum } else { sum }, -w, p)
+}
+
+let ratAtan2(y:BigRat, x:BigRat, p:I64):BigRat {
+  if x.isNaN || y.isNaN { return BigRat::nan }
+  let side = if y.signum < 0 { -1n } else { 1n }
+  if y.isZero { return if x.signum < 0 { ratPi(p) } else { BigRat::zero } }
+  if x.isZero { return ratPi(p) * side / 2 }
+  if x.isInfinite && y.isInfinite {
+    let eighths = if x.signum < 0 { side * 3 } else { side }
+    return ratNear(ratPi(atLeastOne(p) + guard) * eighths / 4, p)
+
+  }
+  if y.isInfinite { return ratPi(p) * side / 2 }
+  if x.isInfinite {
+    return if x.signum < 0 { ratPi(p) * side } else { BigRat::zero }
+  }
+  let q = y / x
+  if x.signum > 0 { return ratAtan(q, p) }
+  let w = atLeastOne(p) + guard
+  ratNear(ratAtan(q, w) + ratPi(w) * side, p)
+}
+
+let ratAsin(x:BigRat, p:I64):BigRat {
+  if x.isNaN || x.isZero { return x }
+  let one = whole(1n)
+  let a = x.abs()
+  if a > one { return BigRat::nan }
+  if a == one { return ratPi(p) * BigInt(x.signum) / 2 }
+  if tiny(x, p) { return ratBeside(x, 1, p) }
+  let t = ratRoot(x * x / (one - x * x), 2, atLeastOne(p) + guard)
+  ratAtan(if x.signum < 0 { -t } else { t }, p)
+}
+
+// Twice the arc tangent of a root, in which nothing is lost near 1.
+let ratAcos(x:BigRat, p:I64):BigRat {
+  if x.isNaN { return x }
+  let one = whole(1n)
+  if x.abs() > one { return BigRat::nan }
+  if x == -one { return ratPi(p) }
+  ratAtan(ratRoot((one - x) / (one + x), 2, atLeastOne(p) + guard), p) * 2
+}
+
+// ---- The hyperbolic ones ----
+
+// Each is made of e ** x - 1, so that it keeps its bits near 0.
+let ratSinh(x:BigRat, p:I64):BigRat {
+  let w = atLeastOne(p) + guard
+  if !x.isFinite || x.isZero { return x }
+  if tiny(x, p) { return ratBeside(x, 1, p) }
+  let a = ratExpm1(x.abs(), w)
+  if a.isInfinite { return a * BigInt(x.signum) }
+  ratNear((a + a / (a + 1)) * BigInt(x.signum) / 2, p)
+}
+let ratCosh(x:BigRat, p:I64):BigRat {
+  if x.isNaN { return x }
+  let a = ratExp(x.abs(), atLeastOne(p) + guard)
+  if a.isInfinite { a } else { ratNear((a + 1 / a) / 2, p) }
+}
+let ratTanh(x:BigRat, p:I64):BigRat {
+  if x.isNaN || x.isZero { return x }
+  let w = atLeastOne(p) + guard
+  let sign = BigInt(x.signum)
+  if x.isInfinite || x.abs() > whole(BigInt(w)) { return whole(sign) }
+  if tiny(x, p) { return ratBeside(x, -1, p) }
+  let a = ratExpm1(x.abs() * 2, w)
+  ratNear(a / (a + 2) * sign, p)
+}
+
+// And of the logarithm of 1 + t, with all the bits of a small t.
+let ratAsinh(x:BigRat, p:I64):BigRat {
+  if !x.isFinite || x.isZero { return x }
+  let w = atLeastOne(p) + guard
+  if tiny(x, p) { return ratBeside(x, -1, p) }
+  let a = x.abs()
+  let square = a * a
+  let t = a + square / (ratRoot(square + 1, 2, w) + 1)
+  ratLog(t + 1, p) * BigInt(x.signum)
+}
+let ratAcosh(x:BigRat, p:I64):BigRat {
+  if x.isNaN || x < whole(1n) { return BigRat::nan }
+  if x.isInfinite { return x }
+  let w = atLeastOne(p) + guard
+  ratLog(x + ratRoot((x - 1) * (x + 1), 2, w), p)
+}
+let ratAtanh(x:BigRat, p:I64):BigRat {
+  if x.isNaN || x.isZero { return x }
+  let one = whole(1n)
+  let a = x.abs()
+  if a > one { return BigRat::nan }
+  if a == one { return endless(x.signum) }
+  ratLog((one + x) / (one - x), p) / 2
+}
+
+// ---- From text ----
+
+// What a number written as text is, exactly: `digits` times a power of 10
+// and one of 2, or an infinity or nan, which have neither. It is here for
+// `bignum.tsugi`, whose numbers may have powers that no BigRat could.
+export struct Written { .digits:BigInt, .tens:I64, .twos:I64, .kind:BigRat? }
+
+export let written(s:Bytes):Written? {
+  var i = 0
+  var end = s.count
+  while end > 0 && blank(s[end - 1]) { end -= 1 }
+  while i < end && blank(s[i]) { i += 1 }
+  let minus = i < end && s[i] == '-'
+  if i < end && (s[i] == '-' || s[i] == '+') { i += 1 }
+  let word = lowered(s.slice(i, end))
+  if word == 'inf' || word == 'infinity' {
+    let kind = if minus { -BigRat::infinity } else { BigRat::infinity }
+    return .some(Written(0n, 0, 0, .some(kind)))
+  }
+  if word == 'nan' { return .some(Written(0n, 0, 0, .some(BigRat::nan))) }
+  let hex = i + 1 < end && s[i] == '0' && (s[i + 1] == 'x' || s[i + 1] == 'X')
+  if hex { i += 2 }
+  var digits:[Byte] = []
+  var past = 0
+  var pointed = false
+  while i < end && (digit(s[i], hex) || s[i] == '.' && !pointed) {
+    if s[i] == '.' {
+      pointed = true
+    } else {
+      digits.push(s[i])
+      if pointed { past += 1 }
+    }
+    i += 1
+  }
+  if digits.count == 0 { return nil }
+  var power = 0
+  let mark = i < end && if hex {
+    s[i] == 'p' || s[i] == 'P'
+  } else {
+    s[i] == 'e' || s[i] == 'E'
+  }
+  if mark {
+    i += 1
+    let below = i < end && s[i] == '-'
+    if i < end && (s[i] == '-' || s[i] == '+') { i += 1 }
+    let from = i
+    while i < end && digit(s[i], false) { i += 1 }
+    if i == from { return nil }
+    // One further out than that is as good as that.
+    power = I64::parse(s.slice(from, i)) ?? mostPower
+    if power > mostPower { power = mostPower }
+    if below { power = -power }
+  } else if i < end && s[i] == 'n' && !pointed {
+    i += 1
+  }
+  if i != end { return nil }
+  let read = BigInt::parse((if hex { '0x' } else { '' }) ++ bytes(digits))
+  let size = read ?? return nil
+  let n = if minus { -size } else { size }
+  .some(if hex {
+    Written(n, 0, power - 4 * past, nil)
+  } else {
+    Written(n, power - past, 0, nil)
+  })
+}
+
+let mostPower = 1 << 61
+
+let blank(b:Byte):Bool { b == ' ' || b == '\t' || b == '\n' || b == '\r' }
+let digit(b:Byte, hex:Bool):Bool {
+  b >= '0' && b <= '9' ||
+    hex && (b >= 'a' && b <= 'f' || b >= 'A' && b <= 'F')
+}
+let lowered(s:Bytes):Bytes {
+  bytes(s.map({ b in if b >= 'A' && b <= 'Z' { Byte(b.u8 + 32) } else { b } }))
+}
+
+
+// The most zeros that a BigRat is given, of either base: past them a number
+// is not read.
+let mostTens = 100_000
+let mostTwos = 10_000_000
+
+let ratOfWritten(s:Bytes):BigRat? {
+  let w = written(s) ?? return nil
+  if let kind = w.kind { return .some(kind) }
+  if w.digits.isZero { return .some(BigRat::zero) }
+  if w.tens.abs() > mostTens || w.twos.abs() > mostTwos { return nil }
+  let ten = 10n ** BigInt(w.tens).abs()
+  var x = whole(w.digits)
+  x = if w.tens < 0 { x / ten } else { x * ten }
+  let two = 1n << w.twos.abs()
+  .some(if w.twos < 0 { x / two } else { x * two })
+}
+
+let ratOfText(s:Bytes):BigRat? {
+  var from = 0
+  var end = s.count
+  while end > from && blank(s[end - 1]) { end -= 1 }
+  while from < end && blank(s[from]) { from += 1 }
+  if end - from >= 2 && s[from] == '(' && s[end - 1] == ')' {
+    from += 1
+    end -= 1
+  }
+  var bar = from
+  while bar < end && s[bar] != '/' { bar += 1 }
+  let n = ratOfWritten(s.slice(from, bar)) ?? return nil
+  if bar == end { return .some(n) }
+  let d = ratOfWritten(s.slice(bar + 1, end)) ?? return nil
+  .some(n / d)
+}

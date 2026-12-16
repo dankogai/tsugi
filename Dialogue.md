@@ -1634,3 +1634,8 @@ puts the other arms beside a `nil` in `.some(...)`, and leaves one that is an
 optional already, was just what it needed. What they give is a copy, though,
 and `a!.push(3)` would have changed that and nothing else without a word; so
 it is an error, until it can change what the optional holds.
+
+"Then release 0.1.1 once it's pushed", Dan wrote, on the day of 0.1.0 still.
+It has what the first hours of a release turned up: copies that changed after
+they were kept, a map whose filling took the square of its size, and the two
+short forms for an optional that were not there until Dan looked for them.

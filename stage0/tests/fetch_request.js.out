@@ -9,3 +9,8 @@ no answer from fail
 (200, true, POST one [] 1:A)
 (200, true, GET two [x-b=B] 0:)
 (200, true, POST made [content-type=text/plain; x-count=1] 1:x)
+(200, true, GET text [] 0:)
+(200, true, POST text [] 7:in Text)
+(200, true, PUT text [x-a=1] 4:data)
+(200, true, GET half [x-b=2] 0:)
+(200, true, GET text [] 0:)

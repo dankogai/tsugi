@@ -93,22 +93,29 @@ let sleep<T:Elapsing>(time:T):Promise<Unit> {
 
 // The Promise of what the server at `url` answers, or of why there was no
 // answer: the engine's `fetch`, and the whole body with it. It is asked
-// by `method`, with `headers` and, if it is not empty, with `body`.
-let fetch(
-  url:Bytes,
-  method:Bytes = 'GET',
-  headers:[Bytes:Bytes] = [:],
-  body:Bytes = '',
+// by `method`, with `headers` and, if it is not empty, with `body`. Each of
+// these is a Text or Bytes.
+let fetch<
+  U:Matchable,
+  M:Matchable,
+  N:Matchable + Hashable,
+  V:Matchable,
+  B:Matchable,
+>(
+  url:U,
+  method:M = M::_make('GET'),
+  headers:[N:V] = [:],
+  body:B = B::_make(''),
 ):Promise<Result<Response, FetchError>> {
   let p = Promise<Result<Response, FetchError>>()
   // What the host keeps for the `jsFetch` that follows.
-  jsFetchSet(1, method)
+  jsFetchSet(1, method._text)
   for (name, value) in headers {
-    jsFetchSet(2, name)
-    jsFetchSet(3, value)
+    jsFetchSet(2, name._text)
+    jsFetchSet(3, value._text)
   }
-  if body.count > 0 { jsFetchSet(4, body) }
-  let request = jsFetch(url)
+  if body._text.count > 0 { jsFetchSet(4, body._text) }
+  let request = jsFetch(url._text)
   jsThen(request, asyncWait {
     let status = jsFetchStatus(request)
     if status < 0 {

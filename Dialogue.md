@@ -1602,3 +1602,17 @@ random, in which each argument changes what the others read, and compared what
 they print with a model that copies every value it gives. The first answers
 were wrong in one of twelve, the last in none of thousands, and the compiler
 builds itself a little faster than before.
+
+Dan then tried `fetch` in a browser, where `https://example.com/` was answered
+with "Load failed": a page may read only what a server lets others read. "Make
+`fetch()` accept Text as well as Bytes", Dan said next. `Matchable` was there
+for what is one or the other, but a type parameter needs something that says
+what it is, and `fetch(url)` says nothing of the body that it leaves out. So
+the checker has one rule more: what may be a `Text` or `Bytes`, and nothing
+says which, is `Bytes`. The URL, the method, the headers and the body are each
+of either kind, whatever the others are.
+
+"Can you implement top-level `await` like most JS runtimes?" It had been there
+since 0.1.0, but whoever read about `fetch` could not tell: the example put an
+`async let main()` around it. Now it has none, and asks for a file that a page
+may read, the LICENSE of tsugi, which was Dan's choice.

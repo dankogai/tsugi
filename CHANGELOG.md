@@ -7,7 +7,12 @@ that a program has to be changed too; this file will say how.
 
 ## 0.1.1, not released yet
 
-No program has to be changed, unless it relied on the first of these.
+No program has to be changed, unless it relied on the first that is fixed.
+
+### Added
+
+- `fetch` takes a `Text` as well as `Bytes`, for its URL and for all else that
+  it is given: `fetch("https://...", method: "POST", body: JSON::stringify(v))`.
 
 ### Fixed
 

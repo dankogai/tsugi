@@ -1361,7 +1361,8 @@ types are a table instead:
   a `Text` and its `codepoints`, the `bits` of an integer, `JSON` and
   `SION`, and what `lazy` and an iterator give.
 - [`Joinable`](Sequence.md#joinable) is what `joined` puts together;
-  `Matchable` is what a [`RegExp`](RegExp.md) looks through; and
+  `Matchable` is what a [`RegExp`](RegExp.md) looks through, and what
+  [`fetch`](Promise.md#in-a-javascript-engine---js-and-fetch) is given; and
   `Elapsing` is what `sleep` takes, a [`Duration`](Duration.md) or
   seconds as a `Float64`.
 - A type that is of the gray traits only is not drawn. `Character`,

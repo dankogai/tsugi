@@ -283,13 +283,15 @@ is the same and prints the same.
 was no answer.
 
 ```typescript
-async let main() {
-  match await fetch('https://example.com/') {
-    .ok(answer) => say((answer.status, answer.body.count)),
-    .err(why) => say(why),
-  }
+let url = "https://raw.githubusercontent.com/dankogai/tsugi/main/LICENSE"
+match await fetch(url) {
+  .ok(answer) => say((answer.status, answer.body.count)),
+  .err(why) => say(why),
 }
 ```
+
+It needs no function around it, as a file can [wait at its
+top](#at-the-top-of-a-file).
 
 It asks with `GET`, and nothing more than the URL, unless it is told
 otherwise. A method, headers and a body to send are what JavaScript's
@@ -301,7 +303,7 @@ async let main() {
     'https://example.com/notes',
     method: 'POST',
     headers: ['Content-Type': 'application/json'],
-    body: '{"text": "hello"}',
+    body: JSON::stringify(["text": "hello"]),
   )
   match answer {
     .ok(made) => say((made.status, made.isOk)),
@@ -310,26 +312,34 @@ async let main() {
 }
 ```
 
-| Parameter | Type            | Left out | Is                                    |
-| --------- | --------------- | -------- | ------------------------------------- |
-| `url`     | `Bytes`         |          | where to ask                          |
-| `method`  | `Bytes`         | `'GET'`  | how: `'POST'`, `'PUT'`, `'DELETE'`... |
-| `headers` | `[Bytes:Bytes]` | `[:]`    | a [map](Map.md), of each name to its value |
-| `body`    | `Bytes`         | `''`     | what to send, if it is not empty      |
+| Parameter | Left out | Is                                         |
+| --------- | -------- | ------------------------------------------ |
+| `url`     |          | where to ask                               |
+| `method`  | `'GET'`  | how: `'POST'`, `'PUT'`, `'DELETE'`...      |
+| `headers` | `[:]`    | a [map](Map.md), of each name to its value |
+| `body`    | `''`     | what to send, if it is not empty           |
 
+- Each is a [`Text`](Text.md) or [`Bytes`](Bytes.md), whichever the others
+  are, and so are the names and the values of the headers. A `Text` is sent
+  as its UTF-8.
 - They are arguments like any others, so they may be given in order too:
   `fetch(url, 'DELETE')`.
 - A method is written as a server reads it, in capitals.
 - A header's name is in any case, and its value is sent as the bytes it
-  is. Of a [`Text`](Text.md) `s`, `s.bytes` is what to send.
+  is.
 - An empty body is no body.
 - `answer.json()` is the body read as [`JSON`](JSON.md), and
-  `JSON::stringify(value).bytes` a body to send.
+  `JSON::stringify(value)` a body to send.
 - An answer with a status that is not of the 200s is an answer still:
   `.ok` of a `Response` whose `isOk` is false. `.err` is for no answer.
 - What an engine will not ask at all is an `.err` too, `.failed` with
   what the engine says of it, which differs from one engine to the next:
   a body with `GET` or `HEAD`, a header's name that is none.
+- In a browser, a page may read what another site answers only if that
+  site allows it, by a header `Access-Control-Allow-Origin` (CORS), as the
+  one above does. If not, it is an `.err` that says no more than
+  `Load failed` or `Failed to fetch`, though the same program runs from the
+  command line.
 - Not there yet: the headers of the answer, and a body that comes in
   parts. The whole body comes with the answer.
 

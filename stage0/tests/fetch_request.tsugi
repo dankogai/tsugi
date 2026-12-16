@@ -1,7 +1,8 @@
 // `fetch` asks by a method, with headers and with a body, each of which
-// may be given by its name. Built with `--js`, this test's host answers
-// `echo:` with what it was asked, and fetch_request.js.out is what this
-// prints; otherwise there is nothing to fetch with, whatever is asked.
+// may be given by its name, and is a Text or Bytes. Built with `--js`, this
+// test's host answers `echo:` with what it was asked, and
+// fetch_request.js.out is what this prints; otherwise there is nothing to
+// fetch with, whatever is asked.
 let show(r:Result<Response, FetchError>) {
   match r {
     .ok(answer) => say((answer.status, answer.isOk, answer.body)),
@@ -35,4 +36,11 @@ async let main() {
   headers['Content-Type'] = 'text/plain'
   headers['X-Count'] = '1'
   show(await fetch('echo:made', method: 'POST', headers: headers, body: 'x'))
+  // Each is a Text or Bytes, whatever the others are.
+  let url = Text('echo:text')
+  show(await fetch(url))
+  show(await fetch(url, body: Text('in Text'), method: Text('POST')))
+  show(await fetch(url, 'PUT', [Text('x-a'): Text('1')], Text('data')))
+  show(await fetch('echo:half', headers: ['x-b': Text('2')]))
+  show(await fetch(url, headers: [:]))
 }

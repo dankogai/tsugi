@@ -9211,7 +9211,16 @@ extend Checker {
       )
     }
 
-    // Inference is per function: everything must be solved by now.
+    // Inference is per function: everything must be solved by now. What
+    // may be a Text or Bytes, and nothing says which, is Bytes: `fetch(url)`
+    // leaves open what its `body` would have been.
+    .improve()
+    for d in .duties {
+      if d.forTrait == 'core.Matchable' &&
+        ast.kind(ast.prune(d.ty)) == 'meta' {
+        unify(d.ty, .bytesTy)
+      }
+    }
     .improve()
     for var e in .typed {
       e.ty = .some(zonk(ast.sure(e.ty), e.pos))

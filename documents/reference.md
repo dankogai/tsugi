@@ -1701,6 +1701,10 @@ waited for, not one of `[T]` or `(T):T`. With no such argument the
 literal is what it is alone: `after('a')` is of `Bytes`, and
 `after(Byte('a'))` of `Byte`.
 
+A type parameter that asks for `Matchable`, which `Text` and `Bytes` are,
+is `Bytes` if nothing else says which: `fetch(url)` leaves out the body, and
+with it whether that would have been a `Text` or `Bytes`.
+
 ## Built-in functions
 
 | Function            | Argument                | Result      | Does                                                         |

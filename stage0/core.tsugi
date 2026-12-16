@@ -16289,20 +16289,22 @@ LW6011LW7011LW8011LW9011LWa011LWb011LWc011LWe011LWf011LWg011LWh011LWi011LWj01\
 // the machine's, so a long text is no trouble.
 
 // What a RegExp matches: a Text or Bytes. `_text` is its UTF-8 or its
-// bytes, not copied; `_make(b)` is another of its kind, of `b`.
+// bytes, not copied; `T::_make(b)` is another of its kind, of `b`. A type
+// parameter that asks for this is `Bytes` if nothing says which, as where
+// an argument is left out: see `fetch`.
 trait Matchable {
   let ._text:Bytes
-  let ._make(b:Bytes):Self
+  let ::_make(b:Bytes):Self
 }
 
 extend Text:Matchable {
   let ._text:Bytes { ._bytes }
-  let ._make(b:Bytes):Text { Text { _bytes: utf8Repaired(b) } }
+  let ::_make(b:Bytes):Text { Text { _bytes: utf8Repaired(b) } }
 }
 
 extend Bytes:Matchable {
   let ._text:Bytes { self }
-  let ._make(b:Bytes):Bytes { b }
+  let ::_make(b:Bytes):Bytes { b }
 }
 
 // A compiled pattern. `source` and `switches` are as it was written;
@@ -20339,7 +20341,7 @@ let rxMatchOf<T:Matchable>(input:T, run:RxRun, regs:[I64]):Match<T> {
     let a = regs[k * 2]
     let b = regs[k * 2 + 1]
     if a >= 0 && b >= a {
-      captures.push(.some(input._make(run.piece(a, b))))
+      captures.push(.some(T::_make(run.piece(a, b))))
     } else {
       captures.push(nil)
     }
@@ -20353,7 +20355,7 @@ let rxMatchOf<T:Matchable>(input:T, run:RxRun, regs:[I64]):Match<T> {
   let end = if regs[1] >= regs[0] { regs[1] } else { regs[0] }
   Match {
     input: input,
-    text: input._make(run.piece(regs[0], end)),
+    text: T::_make(run.piece(regs[0], end)),
     index: regs[0],
     range: Range(regs[0], end, false),
     captures: captures,
@@ -20490,7 +20492,7 @@ let rxReplaceBy<T:Matchable>(
     }
   }
   out.push(run.piece(last, run.n))
-  s._make(out.joined(separator: ''))
+  T::_make(out.joined(separator: ''))
 }
 
 extend RegExp {
@@ -20579,7 +20581,7 @@ extend RegExp {
         if b == last {
           from = a + 1
         } else {
-          out.push(s._make(run.piece(last, a)))
+          out.push(T::_make(run.piece(last, a)))
           last = b
           from = if b > a { b } else { b + 1 }
         }
@@ -20587,7 +20589,7 @@ extend RegExp {
         break
       }
     }
-    out.push(s._make(run.piece(last, run.n)))
+    out.push(T::_make(run.piece(last, run.n)))
     out
   }
 }

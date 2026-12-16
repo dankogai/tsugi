@@ -7102,7 +7102,15 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
     );
   }
 
-  // Inference is per function: everything must be solved by now.
+  // Inference is per function: everything must be solved by now. What may
+  // be a Text or Bytes, and nothing says which, is Bytes: `fetch(url)`
+  // leaves open what its `body` would have been.
+  improve();
+  for (const d of duties) {
+    if (d.trait === "core.Matchable" && prune(d.ty).k === "meta") {
+      unify(d.ty, BYTES);
+    }
+  }
   improve();
   for (const e of typed) {
     e.ty = zonk(e.ty!, e.pos);

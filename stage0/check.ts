@@ -3518,13 +3518,22 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
   }
 
   // `x`, a complex number of parts of type `of`, as the `name` of parts of
-  // type `part`: `{ let z = x; Complex::_of(T(z.real), T(z.imag)) }`.
+  // type `part`: `{ let z = x; Complex::_of(T(z.real), T(z.imag)) }`. Or `x`
+  // is the texts of both parts, which the type itself reads.
   function partsMade(x: Expr, name: string, of: Type, part: Type): Expr {
     const pos = x.pos;
     const hidden = "%v" + copies++;
     const args = ["real", "imag"].map((name) => {
       const z: Expr = { k: "var", pos, name: hidden };
-      return asPart({ k: "field", pos, e: z, name, namePos: pos }, of, part);
+      const own: Expr = { k: "field", pos, e: z, name, namePos: pos };
+      if (!isTextual(of) || part.k !== "adt") return asPart(own, of, part);
+      const read = { pos, name: "fromText", namePos: pos, head: part.name };
+      return {
+        k: "call",
+        pos,
+        callee: { k: "static", tyName: part.name, ...read },
+        args: [own],
+      } as Expr;
     });
     return {
       k: "block",
@@ -5933,6 +5942,23 @@ function checkFn(f: FnDecl, info: Info, isGlobal = false) {
             if (e.written === undefined) wantedArgs(made, want.args, hint);
             const of = prune(want.args[0]);
             const part = of.k === "meta" ? undefined : of;
+            if (
+              made === "core.Complex" && part?.k === "adt" &&
+              info.fns.has(part.name + "::fromText")
+            ) {
+              // Parts of any other type, which reads each from its text.
+              const texts: Expr = {
+                k: "call",
+                pos: e.pos,
+                callee: { k: "var", pos: e.pos, name: "core.complexTexts" },
+                args: e.args,
+              };
+              const parts = partsMade(texts, made, BYTES, part);
+              replace(e, { ...parts, pos: e.pos });
+              const t = exprInner(e, want, drop);
+              unify(t, want);
+              return want;
+            }
             const name = part?.k === "float32"
               ? "core.complex32OfText"
               : OF_TEXT[made];

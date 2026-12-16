@@ -5,6 +5,18 @@ What changed in each release of tsugi, the newest first. Versions are as
 that raises the middle number, as 0.2.0 would, may change the language so
 that a program has to be changed too; this file will say how.
 
+## 0.1.3, not released yet
+
+No program has to be changed.
+
+### Added
+
+- `Complex<BigFloat>(text)` and `Complex<BigRat>(text)`, and so for parts of
+  any type that is read from text, are what `z.text()` and `z.hex` write. Each
+  was an error.
+- `x.text(radix: 16)` of a `BigFloat`, with `sign:`, `prefix:` and `expsign:`,
+  as a `Float64` has it.
+
 ## 0.1.2, 2026-12-17
 
 No program has to be changed, unless it relies on how a whole float is written.

@@ -234,6 +234,10 @@ let main() {
   read [as a float is](FloatingPoint.md#reading-f64text), but must be
   all of its place; text not written `(x+y.i)` reads as `nan` in both
   parts, as text that is no number is a `nan` float.
+- Parts of another type are read as that type reads its own:
+  `Complex<BigFloat>(text)` as [`BigFloat(text)`](../modules/bignum.md#making-one)
+  does, and `Complex<BigRat>(text)` fractions too, `((1n/3n)+(2n/3n).i)`. It is
+  an error where the type has no `fromText`.
 
 ### Functions
 

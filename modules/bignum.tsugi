@@ -422,7 +422,9 @@ extend BigFloat:FloatingPoint {
   }
   let ::fromF64(x:F64):BigFloat { ofF64(x) }
   // `+0x1.8p+1`, exactly.
-  let .hex:Text { hexOf(self) }
+  let .hex:Text {
+    .textRadix(16, sign: true, prefix: true, expsign: true)
+  }
   // So that a Complex<BigFloat> has products that are exact, and quotients
   // and functions to `BigFloat::precision` bits.
   let ._complex(
@@ -453,6 +455,48 @@ extend BigFloat:RealNumber {}
 // bits or of its own if it has more: `0.1`, `1e+100`.
 extend BigFloat:Printable {
   let .text():Text { decimal(self) }
+}
+
+// `x.text(radix: r, sign: s, prefix: p, expsign: e)`, as a Float64 has it, the
+// arguments in any order: in base 10, the digits that `text()` writes, and in
+// base 16 the number exactly, `1.8p1`. `sign` writes the `+` of a number that
+// is not negative, `prefix` the `0x`, and `expsign` the `+` of the exponent.
+export extend BigFloat {
+  let .textRadix(
+    radix:I64,
+    sign:Bool = false,
+    prefix:Bool = false,
+    expsign:Bool = false,
+  ):Text {
+    if radix != 10 && radix != 16 {
+      die("text(radix:) of a BigFloat takes 10 or 16")
+    }
+    if .isNaN { return "nan" }
+    let plus = if sign && .signum >= 0 { "+" } else { "" }
+    if radix == 10 { return plus ++ decimal(self) }
+    let minus = if .signum < 0 { "-" } else { "" }
+    if .isInfinite { return plus ++ minus ++ "inf" }
+    let base = if prefix { "0x" } else { "" }
+    plus ++ minus ++ base ++ hexDigits(.abs(), expsign)
+  }
+  let .textSign(
+    sign:Bool,
+    radix:I64 = 10,
+    prefix:Bool = false,
+    expsign:Bool = false,
+  ):Text { .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign) }
+  let .textPrefix(
+    prefix:Bool,
+    radix:I64 = 10,
+    sign:Bool = false,
+    expsign:Bool = false,
+  ):Text { .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign) }
+  let .textExpsign(
+    expsign:Bool,
+    radix:I64 = 10,
+    sign:Bool = false,
+    prefix:Bool = false,
+  ):Text { .textRadix(radix, sign: sign, prefix: prefix, expsign: expsign) }
 }
 
 // ---- Complex numbers ----
@@ -1008,13 +1052,11 @@ let shortest(x:BigFloat):(Bytes, I64) {
 
 let digitOf(n:I64):Byte { Byte(48 + n) }
 
-let hexOf(x:BigFloat):Text {
-  if x.isNaN { return "nan" }
-  let sign = if x.signum < 0 { "-" } else { "+" }
-  if x.isInfinite { return sign ++ "inf" }
-  if x.isZero { return sign ++ "0x0p0" }
+// What is after the `0x` of a hex float that is not negative: `1.8p1`.
+let hexDigits(x:BigFloat, expsign:Bool):Text {
+  if x.isZero { return "0p0" }
   // The bits after the first, in fours.
-  let m = x.mantissa.abs()
+  let m = x.mantissa
   let after = m.bitWidth - 1
   let pad = (4 - after % 4) % 4
   let twos = (m & -m).bitWidth - 1
@@ -1024,6 +1066,6 @@ let hexOf(x:BigFloat):Text {
   while n > 0 && digits[n - 1] == '0' { n -= 1 }
   let tail = if n > 0 && twos < after { '.' ++ digits.slice(0, n) } else { '' }
   let e = x.scale + after
-  let mark = if e > 0 { '+' } else { '' }
-  sign ++ Text('0x1' ++ tail ++ 'p' ++ mark) ++ Text(e)
+  let mark = if e > 0 && expsign { '+' } else { '' }
+  Text('1' ++ tail ++ 'p' ++ mark) ++ Text(e)
 }

@@ -1,0 +1,41 @@
+reads 1.5
+reads -0.25
+reads +0x1.8p0
+reads -0x1p-2
+0: true true
+reads (1.5)
+reads (0.25)
+1: (15.0+2.5.i)
+reads (1.5)
+reads (2)
+2: (15.0+20.0.i)
+reads 1e+5
+reads -2e-3
+3: (100000.0-0.002.i)
+reads 0x1e
+reads -0x1p-1
+4: (30.0-0.5.i)
+reads nan
+reads nan
+5: (nan+nan.i) (nan+nan.i)
+reads nan
+reads nan
+5: (nan+nan.i) (nan+nan.i)
+reads nan
+reads nan
+5: (nan+nan.i) (nan+nan.i)
+reads nan
+reads nan
+5: (nan+nan.i) (nan+nan.i)
+reads nan
+reads nan
+5: (nan+nan.i) (nan+nan.i)
+reads nan
+reads nan
+5: (nan+nan.i) (nan+nan.i)
+reads inf
+reads -inf
+6: (inf-inf.i)
+reads 1.0
+reads +2.0
+7: (1.0+2.0.i) 1

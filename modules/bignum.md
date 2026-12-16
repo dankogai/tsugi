@@ -52,7 +52,8 @@ the same folder, or at the same URL.
   to `BigFloat::precision` bits, if no `precision` is given. `BigFloat("0.1")` is
   `BigFloat(text: "0.1")`.
 - `Complex<BigFloat>(z)` converts each part of a complex number, whatever they
-  are: `Complex<BigFloat>(third.i)`, and `Complex<BigRat>(z)` back.
+  are: `Complex<BigFloat>(third.i)`, and `Complex<BigRat>(z)` back. And
+  `Complex<BigFloat>("(0.1+0.2.i)")` reads each from text.
 - A program's own type can be given to `BigFloat(x)` and `BigRat(x)` as well, as
   a [`RealNumber`](rational.md#making-one).
 - What is read is a decimal, `-1.5e-3`, a hex float, `0x1.8p+1`, `inf` or
@@ -187,6 +188,10 @@ say("1: ", BigFloat(text: "0.1") * 3, " ", 0.1 * 3.0)
   `Float64` beside it is.
 - `BigFloat(text: x.text())` is `x`, if `x` has no more than
   `BigFloat::precision` bits.
+- `x.text(radix: 16)` is `x.hex` without its `+`, its `0x` and the `+` of its
+  exponent, which `sign: true`, `prefix: true` and `expsign: true` put there, as
+  [those of a `Float64`](../documents/FloatingPoint.md#choosing-the-form-xtext)
+  do. `sign: true` alone writes `+0.1`.
 
 ## Complex numbers
 

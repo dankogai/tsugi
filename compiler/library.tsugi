@@ -16221,7 +16221,8 @@ e) {
   }
 
   // `x`, a complex number of parts of type `of`, as the `name` of parts of
-  // type `part`: `{ let z = x; Complex::_of(T(z.real), T(z.imag)) }`.
+  // type `part`: `{ let z = x; Complex::_of(T(z.real), T(z.imag)) }`. Or `x`
+  // is the texts of both parts, which the type itself reads.
   var .partsMade(
     x:ast.Expr,
     name:Bytes,
@@ -16235,7 +16236,15 @@ e) {
     for own in [\'real\', \'imag\'] {
       let z = ast.expr(pos, .varExpr(name: hidden))
       let node = ast.Node.fieldExpr(e: z, name: own, namePos: pos)
-      args.push(.asPart(ast.expr(pos, node), of, part))
+      let one = ast.expr(pos, node)
+      args.push(match ast.prune(part) {
+        .adtTy(full, _, _) => if isTextual(of) {
+          madeBy(pos, full, \'fromText\', [], [one])
+        } else {
+          .asPart(one, of, part)
+        },
+        _ => .asPart(one, of, part),
+      })
     }
     let init = ast.stmt(
       pos: pos,
@@ -16707,6 +16716,22 @@ e) {
           let parts = argsOf(.some(want))
           if written.count == 0 { wantedArgs(named, parts, hint) }
           let part = ast.kind(ast.prune(parts[0]))
+          match ast.prune(parts[0]) {
+            .adtTy(full, _, _) => {
+              let reads = .info.fns.has(full ++ \'::fromText\')
+              if named == \'core.Complex\' && reads {
+                // Parts of any other type, which reads each from its text.
+                let read = variable(e.pos, \'core.complexTexts\')
+                let node = ast.Node.callExpr(callee: read, args: given)
+                let texts = ast.expr(e.pos, node)
+                e.node = .partsMade(texts, named, .bytesTy, parts[0]).node
+                let t = .inner(var e, .some(want), drop)
+                unify(t, want)
+                return want
+              }
+            }
+            _ => {}
+          }
           var made = ofText[named] ?? \'\'
           if part == \'float32\' { made = \'core.complex32OfText\' }
           e.node = .callExpr(callee: variable(e.pos, made), args: given)

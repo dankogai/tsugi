@@ -1734,3 +1734,10 @@ Dan wrote, the third being a line of the TODO that was done.
 "Then release 0.1.2 once it's pushed", Dan wrote, the day after 0.1.0 and 0.1.1.
 It is a release of numbers: fractions, floats of any precision and primes as
 modules, types that make one of any number, and floats that look like floats.
+
+With 0.1.2 out, Dan had what was left looked at again, and first let the pages
+of the site use modules. Then came "Fix those two": a `Complex<BigFloat>`
+could not be read back from what it had written of itself, and a `BigFloat`
+had a `hex` and no `text(radix: 16)`. A complex number now cuts its text in
+two and lets the type of its parts read each half, so that fractions came
+along for nothing.

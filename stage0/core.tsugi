@@ -6568,6 +6568,37 @@ let complex32OfText<S:Matchable>(text:S):Complex<F32> {
   Complex(real: F32::nan, imag: F32::nan)
 }
 
+// Whether `s` is written as a part of a complex number is: a float, or what
+// stands in parentheses of its own, as a fraction does.
+let complexPart(s:Bytes):Bool {
+  if at(s, 0) != 40 { return wholeFloat(s) }
+  var i = 1
+  while i < s.count && at(s, i) != 41 { i = i + 1 }
+  i + 1 == s.count
+}
+
+// The texts of both parts of a complex number, for parts of any other type,
+// which reads them itself: `Complex<BigFloat>(text)`. Both are `nan` where
+// the text is not written as one.
+let complexTexts<S:Matchable>(text:S):(real:Bytes, imag:Bytes) {
+  if let inside = complexInside(text._text) {
+    var k = inside.count - 1
+    while k > 0 {
+      // `1.0+2.0`, `(1n/2n)+(1n/3n)`, and in hex, whose parts have their signs
+      // inside, `(+0x1n/0x2n)(-0x1n/0x3n)`.
+      let c = at(inside, k)
+      if c == 43 || c == 45 || c == 40 {
+        let apart = c == 43 && at(inside, k + 1) == 40
+        let re = inside.slice(0, k)
+        let im = inside.slice(if apart { k + 1 } else { k }, inside.count)
+        if complexPart(re) && complexPart(im) { return (real: re, imag: im) }
+      }
+      k = k - 1
+    }
+  }
+  (real: 'nan', imag: 'nan')
+}
+
 // `GaussianInt(text)`: the number that `(1+2.i)` is, the parts read as
 // `I64(text)` and the like read one. Text that is not so written, or
 // has a part that is no integer of the type, traps.

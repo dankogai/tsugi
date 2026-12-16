@@ -244,7 +244,8 @@ say("3: ", length([x, x], 256).den.bitWidth)
 ## As text
 
 `(1/3)`, each part as its type writes it: `(1n/3n)` of a `BigRat`. Its `.hex`
-is `(+0x1n/0x3n)`.
+is `(+0x1n/0x3n)`. Both read back as the number, and so do those of a complex
+number: `Complex<BigRat>("((1n/3n)+(2n/3n).i)")`.
 
 ## See also
 

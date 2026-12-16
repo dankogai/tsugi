@@ -1,0 +1,93 @@
+// A complex number is read from text as its parts are, if their type reads
+// any: here a Float64 in other clothes.
+struct Own { .x:F64 }
+extend Own:Printable {
+  let .text():Text { .x.text() }
+}
+extend Own:Equatable { let .equals(y:Own):Bool { .x == y.x } }
+extend Own:Arithmetic {
+  let .plus(y:Own):Own { Own(x: .x + y.x) }
+  let .minus(y:Own):Own { Own(x: .x - y.x) }
+  let .times(y:Own):Own { Own(x: .x * y.x) }
+  let .div(y:Own):Own { Own(x: .x / y.x) }
+  let .unaryPlus():Own { self }
+}
+extend Own:Numeric { let .abs():Own { Own(x: abs(.x)) } }
+extend Own:ElementaryFunctions {
+  let .sqrt():Own { Own(x: sqrt(.x)) }
+  let ::acos(a:Own):Own { Own(x: F64::acos(a.x)) }
+  let ::acosh(a:Own):Own { Own(x: F64::acosh(a.x)) }
+  let ::asin(a:Own):Own { Own(x: F64::asin(a.x)) }
+  let ::asinh(a:Own):Own { Own(x: F64::asinh(a.x)) }
+  let ::atan(a:Own):Own { Own(x: F64::atan(a.x)) }
+  let ::atanh(a:Own):Own { Own(x: F64::atanh(a.x)) }
+  let ::cos(a:Own):Own { Own(x: F64::cos(a.x)) }
+  let ::cosh(a:Own):Own { Own(x: F64::cosh(a.x)) }
+  let ::exp(a:Own):Own { Own(x: F64::exp(a.x)) }
+  let ::log(a:Own):Own { Own(x: F64::log(a.x)) }
+  let ::pow(a:Own, b:Own):Own { Own(x: F64::pow(a.x, b.x)) }
+  let ::sin(a:Own):Own { Own(x: F64::sin(a.x)) }
+  let ::sinh(a:Own):Own { Own(x: F64::sinh(a.x)) }
+  let ::tan(a:Own):Own { Own(x: F64::tan(a.x)) }
+  let ::tanh(a:Own):Own { Own(x: F64::tanh(a.x)) }
+}
+extend Own:FloatingPoint {
+  let .unaryMinus():Own { Own(x: -.x) }
+  let ::nan = Own(x: F64::nan)
+  let ::infinity = Own(x: F64::infinity)
+  let ::pi = Own(x: F64::pi)
+  let ::greatestFiniteMagnitude = Own(x: F64::greatestFiniteMagnitude)
+  let ::leastNormalMagnitude = Own(x: F64::leastNormalMagnitude)
+  let ::leastNonzeroMagnitude = Own(x: F64::leastNonzeroMagnitude)
+  let ::ulpOfOne = Own(x: F64::ulpOfOne)
+  let .ceil():Own { Own(x: ceil(.x)) }
+  let .floor():Own { Own(x: floor(.x)) }
+  let .trunc():Own { Own(x: trunc(.x)) }
+  let .round():Own { Own(x: round(.x)) }
+  let .min(b:Own):Own { Own(x: .x.min(b.x)) }
+  let .max(b:Own):Own { Own(x: .x.max(b.x)) }
+  let .rem(y:Own):Own { Own(x: .x % y.x) }
+  let ::atan2(a:Own, b:Own):Own { Own(x: F64::atan2(a.x, b.x)) }
+  let ::cbrt(a:Own):Own { Own(x: F64::cbrt(a.x)) }
+  let ::expm1(a:Own):Own { Own(x: F64::expm1(a.x)) }
+  let ::hypot(a:Own, b:Own):Own { Own(x: F64::hypot(a.x, b.x)) }
+  let ::log10(a:Own):Own { Own(x: F64::log10(a.x)) }
+  let ::log1p(a:Own):Own { Own(x: F64::log1p(a.x)) }
+  let ::log2(a:Own):Own { Own(x: F64::log2(a.x)) }
+  let ::sign(a:Own):Own { Own(x: F64::sign(a.x)) }
+  let ::random(from:Own, to:Own, using:Random):Own { from }
+  let .f64:F64 { .x }
+  let ::fromF64(x:F64):Own { Own(x: x) }
+  let .hex:Text { .x.hex }
+}
+extend Own {
+  // `(1.5)` is read as ten times as much, to tell it from `1.5`.
+  let ::fromText<S:Matchable>(text:S):Own {
+    let s = text._text
+    say('reads ', s)
+    if !s.startsWith('(') { return Own(x: F64(s)) }
+    Own(x: F64(s.slice(1, s.count - 1)) * 10.0)
+  }
+}
+
+let main() {
+  let z = Complex(real: Own(x: 1.5), imag: Own(x: -0.25))
+  say('0: ', Complex<Own>(z.text()) == z, ' ', Complex<Own>(z.hex) == z)
+  say('1: ', Complex<Own>('((1.5)+(0.25).i)'))
+  say('2: ', Complex<Own>('((1.5)(2).i)'))
+  say('3: ', Complex<Own>('(1e+5-2e-3.i)'))
+  say('4: ', Complex<Own>('(0x1e-0x1p-1.i)'))
+  // Of none of these is there a number, as of `Complex<F64>`.
+  for s in ['', '1.5', '(1.0+2.0)', '(1.0++2.0.i)', '((1)+).i)', '(a+1.0.i)'] {
+    say('5: ', Complex<Own>(s), ' ', Complex<F64>(s))
+  }
+  let w:Complex<Own> = Complex('(inf-inf.i)')
+  say('6: ', w)
+  // The text is asked for once.
+  var asked = 0
+  let next = { () in
+    asked += 1
+    '(1.0+2.0.i)'
+  }
+  say('7: ', Complex<Own>(next()), ' ', asked)
+}
